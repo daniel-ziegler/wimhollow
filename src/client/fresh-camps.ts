@@ -5,7 +5,7 @@ import { asked } from './quiet';
 import type { IsleId } from '../rules/isles-land';
 
 /** Those that are settled. They leave the list, and their links still open them. */
-const SETTLED: readonly IsleId[] = ['quiet', 'watch', 'well', 'terraces', 'lair', 'den', 'puffball', 'beds', 'shields', 'lamps', 'brothers', 'court', 'drill', 'tower'];
+const SETTLED: readonly IsleId[] = ['quiet', 'watch', 'well', 'terraces', 'lair', 'den', 'puffball', 'drill', 'tower', 'beds', 'shields', 'lamps', 'brothers', 'court'];
 /** people: how many it is meant for, with you. now: what is new in it since the last answer, for the camps of this round. */
 const camp = (id: IsleId, people: 2 | 3 | 4, name: string, line: string, now?: string, round = now ? 5 : 4): FreshRest & { opens: string } => ({
   id: `camp-${id}`, round, by: 'Tobias', where: 'lab', task: 'GDXMG', tests: 'done', name: `Camp: ${name}`, line, opens: `test=camps&isle=${id}&party=damage.${people}.good.later`, ...(SETTLED.includes(id) && { old: true as const }),
@@ -13,7 +13,7 @@ const camp = (id: IsleId, people: 2 | 3 | 4, name: string, line: string, now?: s
 });
 /** Lines of fresh.ts that stand before the camps while they wait for an answer, in this order, with the round each has there: what matters most for Tobias comes first, as on the project's status page. */
 export const AHEAD: readonly { readonly id: string; readonly round?: number }[] = [
-  { id: 'elements-run', round: 3 }, { id: 'halberd', round: 3 }, { id: 'pandragon', round: 3 }, { id: 'daggers', round: 5 }, { id: 'greatbow' }, { id: 'nightglass-shield', round: 2 }, { id: 'knightshift', round: 9 }, { id: 'mantis-last', round: 4 }, { id: 'lantern', round: 4 }, { id: 'white-pendant' }, { id: 'wand-elements', round: 8 }, { id: 'land-answers', round: 3 }, { id: 'crossbow', round: 2 },
+  { id: 'elements-run' }, { id: 'pandragon', round: 2 }, { id: 'daggers', round: 4 }, { id: 'halberd', round: 2 }, { id: 'greatbow' }, { id: 'nightglass-shield', round: 2 }, { id: 'busy-fight', round: 8 }, { id: 'knightshift', round: 7 }, { id: 'mantis-last', round: 4 }, { id: 'lantern', round: 4 }, { id: 'hit-stop' }, { id: 'from-where-it-is' }, { id: 'wooden-bow' }, { id: 'birch-three' }, { id: 'swing-rares' }, { id: 'wand-elements', round: 6 }, { id: 'land-answers', round: 3 }, { id: 'world-fires' }, { id: 'acorn-bash', round: 2 }, { id: 'crossbow', round: 2 }, { id: 'ember-clogs', round: 2 }, { id: 'cursor', round: 2 }, { id: 'short-tips', round: 2 }, { id: 'forked-twig', round: 2 },
 ];
 export const FRESH_CAMPS: readonly (FreshRest & { opens: string })[] = asked([
   // It has no copy in the lab, so it opens where it stands in the world.

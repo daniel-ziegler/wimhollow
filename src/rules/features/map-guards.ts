@@ -35,7 +35,7 @@ export const GUARDS: { readonly [M in MapId]?: Guard } = {
   rose_binding: { who: [['moletain', 'master'], ['oompaw', 'elite'], ['imp', 'elite'], ['imp', 'veteran']], stands: ['totem', 'banner', 'deadwood', 'rack', 'banner'] },
 };
 /** Where a whole camp stands in front of it, on land that has it (../camps-land.ts), and no pack is needed. */
-const CAMP_AT: { readonly [M in MapId]?: GameIsle } = { storm_staff: 'tower', clover_boots: 'drill', silver_shield: 'puffball', frostfang: 'band', cloud_staff: 'flock', edelweiss_spear: 'pass', rose_binding: 'quarry' };
+const CAMP_AT: { readonly [M in MapId]?: GameIsle } = { storm_staff: 'tower', clover_boots: 'drill', silver_shield: 'puffball', frostfang: 'band', cloud_staff: 'flock', edelweiss_spear: 'pass', rose_binding: 'quarry', ember_clogs: 'lamps' };
 export const GUARD_IDS = Object.keys(GUARDS) as MapId[];
 
 /** In tiles. from, to: how far they are from the puzzle. People solve it in peace, and see them on the way there. room: how far other homes stay away. ring: how far from their middle the things stand. */

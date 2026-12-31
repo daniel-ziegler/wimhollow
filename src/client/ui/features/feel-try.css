@@ -40,9 +40,7 @@
 .feel-strip .tags { grid-column: 1 / -1; display: flex; gap: .7rem; }
 .feel-strip .total { grid-column: 1 / -1; font-size: .8rem; opacity: .85; }
 .feel-strip .pip { --tint: #fff3c0; width: 1.7rem; height: 1.7rem; border-radius: 50%; display: grid; place-items: center; box-sizing: border-box; border: 2px solid var(--tint); opacity: .55; }
-.feel-strip .pip.named { width: auto; min-width: 2.6rem; padding: 0 .5rem; border-radius: 1rem; font-size: .78rem; }
 .feel-strip .pip.last { width: 2.2rem; height: 2.2rem; border-width: 3px; }
-.feel-strip .pip.named.last { width: auto; height: 2rem; font-size: .9rem; }
 .feel-strip .pip[data-element='fire'] { --tint: #ff8722; } .feel-strip .pip[data-element='lightning'] { --tint: #85fdff; } .feel-strip .pip[data-element='life'] { --tint: #86e67a; }
 .feel-strip .pip.done { opacity: .85; }
 .feel-strip .pip.now { opacity: 1; background: var(--tint); color: #1d1830; }

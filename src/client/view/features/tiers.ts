@@ -65,7 +65,7 @@ const STREAKS = { moonsliver: streakOf('moonsliver'), edelweiss_spear: streakOf(
 const JABS: { readonly [move: number]: number } = { 0: 1.1, 3: 2, 4: 1.4 };
 const GLINT = tuned('edelweiss_spear', 'Light on the tip, charging', { size: 1, spin: 1 }, { size: ['Size', 0, 4], spin: ['Spin', 0, 5] });
 
-const lastOf = () => WEAPONS.moonsliver.moves.length - 1;
+const LAST = WEAPONS.moonsliver.moves.length - 1;
 /** What the last stab of the Silver Sword sends. guessed: whose it is, until the server has told how far it flies. */
 interface Feather extends Omit<LanceOf, 'from'> { /** It isn't yours. */ quiet: boolean; colors: readonly number[]; guessed?: number | undefined; over?: boolean }
 interface Wave { x: number; z: number; far: number; soft: number; /** The Silver Hammer's own. */ bell?: true; at: number; ends: number; group: THREE.Group; paints: THREE.MeshBasicMaterial[] }
@@ -213,8 +213,8 @@ function live(game: Game): Scene {
       // The feather leaves with the stab itself. The server tells about it only a moment after the blade is out, which looks late.
       for (const [who, s] of fight.swings) {
         actor(who);
-        const person = game.people.get(who), since = msOf(s, now) - moveIn('moonsliver', lastOf()).contact + PLUMES.early;
-        if (s.weapon !== 'moonsliver' || s.move !== lastOf() || since < 0 || since > 150 || struck.has(s) || !person) continue;
+        const person = game.people.get(who), since = msOf(s, now) - moveIn('moonsliver', LAST).contact + PLUMES.early;
+        if (s.weapon !== 'moonsliver' || s.move !== LAST || since < 0 || since > 150 || struck.has(s) || !person) continue;
         struck.add(s);
         const { x, z } = who === game.you ? game.position : person.shown;
         const element = elementsOf(game).edges.get(who);

@@ -1,5 +1,4 @@
 // Every sound of a fight is made in code. Nothing plays before the first press, because browsers don't allow it.
-import { asUsual } from '../../../rules/features/blows';
 import { toneOf } from '../../songs';
 import { stringOf } from '../string-sound';
 import { elementsOf } from '../../elements';
@@ -168,7 +167,7 @@ export class FightSounds {
     // The recorded blow of a sword stands for everything but what the element adds.
     const recorded = !SOUND_LAB && !newSounds.on && h.t !== 'swing' && kinOf(h.weapon) === 'thorn_sword' && soundFiles.play('sword-hit', near * (0.8 + 0.25 * of.strong));
     const all = parts(of), rest = recorded ? [] : all.filter(p => p.layer !== 'element');
-    this.weaveAs(h.t === 'swing' ? `swing.${h.weapon}.${asUsual(h.weapon, nth)}` : again ? `hit.${h.weapon}.next` : `hit.${h.weapon}.${asUsual(h.weapon, nth)}`, rest.filter(p => !p.foe), at, near, pace);
+    this.weaveAs(h.t === 'swing' ? `swing.${h.weapon}.${nth}` : again ? `hit.${h.weapon}.next` : `hit.${h.weapon}.${nth}`, rest.filter(p => !p.foe), at, near, pace);
     if (h.t !== 'swing') this.weaveAs(`body.${h.kind}`, rest.filter(p => p.foe), at, near, pace);
     made.forEach((element, i) => this.weaveAs(`element.${element}`, (i ? parts({ ...of, element }) : all).filter(p => p.layer === 'element').map(p => ({ ...p, loud: p.loud * share })), at, near, pace));
     return h.t !== 'beaten';
@@ -355,7 +354,7 @@ export class FightSounds {
           else if (h.move === 5) { tone(t + 0.08, 0.32, 90, 230, 0.14, 'triangle'); hiss(t + 0.29, 0.15, 260 * p, 2200 * p, 0.85, 0.11); tone(t + 0.415, 0.46, 112, 25, 1.5); hiss(t + 0.415, 0.26, 1100, 130, 0.85, 0.004); tone(t + 0.42, 0.5, 1480 * p, 1420 * p, 0.09, 'triangle'); }
           else { hiss(t + 0.12, 0.09, 900 * p, 3600 * p, 0.55, 0.05); tone(t + 0.2, 0.12, 1250 * p, 700 * p, 0.2, 'triangle'); hiss(t + 0.22, 0.42, 170 * p, 2700 * p, 0.9, 0.34); tone(t + 0.22, 0.42, 60 * p, 270 * p, 0.45, 'triangle'); }
         }
-        else if (h.weapon === 'moonsliver') { const [after, long, high] = ([[0.07, 0.12, 4400], [0.03, 0.11, 3000], [0.03, 0.11, 3500], [0.03, 0.11, 3200], [0.3, 0.2, 4600], [0.05, 0.2, 3600]] as const)[asUsual(h.weapon, h.move)]!; hiss(t + after, long, 800 * p, high * p, [0.65, 0.42, 0.42, 0.45, 0.85, 0.75][asUsual(h.weapon, h.move)]!, long * 0.4); }
+        else if (h.weapon === 'moonsliver') { const [after, long, high] = ([[0.07, 0.12, 4400], [0.03, 0.11, 3000], [0.03, 0.11, 3500], [0.03, 0.11, 3200], [0.3, 0.2, 4600], [0.05, 0.2, 3600]] as const)[h.move]!; hiss(t + after, long, 800 * p, high * p, [0.65, 0.42, 0.42, 0.45, 0.85, 0.75][h.move]!, long * 0.4); }
         else if (kinOf(h.weapon) === 'acorn_maul') { hiss(t + 0.24, 0.2, 300 * p, 1200 * p, 0.55, 0.12); tone(t + 0.42, 0.3, 105, 32, 1); hiss(t + 0.42, 0.18, 700, 160, 0.5, 0.004); }
         // Big and slow: more air, and lower.
         else if (kinOf(h.weapon) === 'greatsword') {
@@ -368,8 +367,8 @@ export class FightSounds {
         break;
       // It rises out of the pendant and arrives in the weapon with a soft ring. A Rush is quicker and brighter. Pressed again, only the ring comes.
       case 'release': {
-        // Three quick breaths of air for the dashes of a Flit, each higher.
-        if (h.kind === 'white') { [0, 0.07, 0.14].forEach((later, i) => hiss(t + later, 0.15, (500 + 260 * i) * p, (1700 + 800 * i) * p, 0.26 + 0.05 * i, 0.04)); tone(t, 0.12, 150 * p, 70, 0.35); break; }
+        // Two quick breaths of air, the second higher.
+        if (h.kind === 'white') { [0, 0.08].forEach((later, i) => hiss(t + later, 0.15, (500 + 260 * i) * p, (1700 + 800 * i) * p, 0.26 + 0.05 * i, 0.04)); tone(t, 0.12, 150 * p, 70, 0.35); break; }
         const blue = h.kind === 'blue', rings = blue ? 0.24 : 0.12;
         if (!h.again) { hiss(t, rings + 0.1, blue ? 380 : 900, blue ? 2100 : 4200, 0.34, rings * 0.8); tone(t, rings + 0.08, blue ? 165 : 330, blue ? 495 : 880, 0.2, 'triangle'); }
         const at = t + (h.again ? 0 : rings); tone(at, 0.34, blue ? 494 : 880, blue ? 494 : 880, 0.13, 'triangle'); tone(at, 0.22, blue ? 988 : 1319, blue ? 988 : 1319, 0.06);
@@ -429,8 +428,8 @@ export class FightSounds {
       // A big drum: the stick, the skin whose tone falls, and what is below. Then the skin once more, softer.
       case 'drum': hiss(t, 0.05, 3200, 500, 1, 0.001); tone(t, 0.62, 168 * p, 58, 1.1); tone(t, 0.34, 252 * p, 96, 0.42, 'triangle'); tone(t, 0.42, 92, 30, 1); hiss(t + 0.02, 0.45, 620, 110, 0.5, 0.01); tone(t + 0.17, 0.4, 132 * p, 56, 0.4); break;
       case 'toll': [[262, 0.5, 1.3], [524, 0.3, 1], [629, 0.2, 0.8], [786, 0.16, 0.7], [1056, 0.12, 0.5]].forEach(([f, v, long]) => tone(t, long!, f!, f! * 0.995, v!)); tone(t, 0.36, 100, 34, 0.9); hiss(t, 0.3, 500, 2200, 0.3, 0.05); break;
-      // A cut of a Flit: the same air, harder and with an edge.
-      case 'dash': if (h.flit) { const q = 0.85 + Math.random() * 0.3; hiss(t, 0.055, 6800 * q, 3400 * q, 0.64, 0.004); hiss(t + 0.02, 0.19, 1500 * q, 5600 * q, 0.6, 0.07); hiss(t + 0.11 * q, 0.13, 3800, 1300 * p, 0.22, 0.03); tone(t + 0.012, 0.09, 175 * p, 66, 0.78); } else hiss(t, 0.24, 420 * p, 1900 * p, 0.45, 0.05); break;
+      // In a Flit: the same air, lighter and quicker. It hits nobody, so it has no edge.
+      case 'dash': if (h.flit) { const q = 0.9 + Math.random() * 0.2; hiss(t, 0.2, 620 * q, 3000 * q, 0.5, 0.045); hiss(t + 0.09, 0.16, 2600 * q, 900, 0.16, 0.05); } else hiss(t, 0.24, 420 * p, 1900 * p, 0.45, 0.05); break;
       // A fist thumps where a blade would ring.
       case 'thud': case 'hit':
         // The boss is big, so a blow on it has a deep thump under it.

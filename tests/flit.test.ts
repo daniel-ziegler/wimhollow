@@ -1,4 +1,4 @@
-// The Flit of the White Spirit Pendant: its dashes come on top of those of the boots, each cuts everyone on its way exactly once, and nothing of it is left afterwards.
+// The Flit of the White Spirit Pendant: for a while the boots hold one more dash and wait much shorter for it, it hurts nobody, and nothing of it is left afterwards.
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { DASH, STEP_MS } from '../src/rules/config';
@@ -30,23 +30,21 @@ function meadow() {
   return { ada, adventure, run, dash, shift: () => { adventure.receive(ada, { t: 'ask', feature: 'abilities', ask: { press: 'pendant', dir: 0, x: X, z: Z } } as never); } };
 }
 
-it('gives its dashes besides those of the boots, and each cuts once', () => {
-  const m = meadow(), before = m.ada.charge; m.shift();
-  expect(m.ada.extra).toBe(RELEASES.white.dashes);
-  const cuts = Array.from({ length: RELEASES.white.dashes }, () => m.dash());
-  for (const cut of cuts) { expect(cut.went).toBeGreaterThan(2); expect(cut.lost).toBeGreaterThan(0); expect(cut.lost).toBeCloseTo(cuts[0]!.lost, 5); }
-  expect(m.ada.charge).toBeGreaterThanOrEqual(before);
-  // The boots' own dash comes after them and cuts nobody.
-  expect(m.dash()).toMatchObject({ lost: 0 });
+it('gives the boots one more dash and a shorter wait, and hurts nobody', () => {
+  const m = meadow(), { charges, recharge } = m.ada.boots!; m.shift();
+  expect(m.ada.charge).toBe(charges + 1);
+  expect(m.ada.boots).toMatchObject({ charges: charges + 1, recharge: recharge * (1 - RELEASES.white.sooner) });
+  for (let i = 0; i <= charges; i++) { const { went, lost } = m.dash(); expect(went).toBeGreaterThan(2); expect(lost).toBe(0); }
 });
 it('is over after its time, and nothing of it stays', () => {
-  const m = meadow(); m.shift(); m.run(RELEASES.white.lasts + 1000); expect(m.ada.extra).toBe(0);
-  expect(m.dash()).toMatchObject({ lost: 0 });
+  const m = meadow(), before = { ...m.ada.boots! }; m.shift(); m.run(RELEASES.white.lasts + 1000);
+  expect(m.ada.boots).toEqual(before); expect(m.ada.charge).toBe(before.charges);
 });
-it('takes an element from a patch beside it, and a greater one counts twice', () => {
+it('takes an element from a patch beside it, a greater one counts twice, and only that hurts whoever people dash through', () => {
   for (const [patch, level] of [['fire_patch', 1], ['greater_fire', 2]] as const) {
-    const { ada, adventure } = meadow(); adventure.give(ada, { [patch]: 1 });
-    lay(adventure, ada, boardWith([['white_pendant', 1, 3, 0], [patch, 1, 4, 0]]));
+    const { ada, adventure, shift, dash } = meadow(); adventure.give(ada, { [patch]: 1 });
+    lay(adventure, ada, boardWith([['white_pendant', 1, 3, 0], [patch, 1, 4, 0], ['leather_boots', 0, 1, 3]]));
     expect(buildOf(adventure, ada).slots.pendant).toMatchObject({ elements: ['fire'], level });
+    expect(dash().lost).toBe(0); shift(); expect(dash().lost).toBeGreaterThan(0);
   }
 });

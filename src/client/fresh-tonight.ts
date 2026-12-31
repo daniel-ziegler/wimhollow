@@ -9,7 +9,7 @@ import { FRESH_SCREENS } from './fresh-screens';
 import { asked } from './quiet';
 
 type Stop = FreshRest & { opens: string };
-const FIGHTS: readonly Stop[] = FRESH.map(({ id, name, line, about, round, tests, by = 'Tobias', old }) => ({ id, name, line, by, where: 'lab', task: '', opens: `test=${id}`, ...(about && { about }), ...(round && { round }), ...(tests && { tests }), ...(old && { old }) }));
+const FIGHTS: readonly Stop[] = FRESH.map(({ id, name, line, about, round, tests, by = 'Tobias' }) => ({ id, name, line, by, where: 'lab', task: '', opens: `test=${id}`, ...(about && { about }), ...(round && { round }), ...(tests && { tests }) }));
 const ALL: readonly Stop[] = [...FIGHTS, ...FRESH_CAMPS, ...FRESH_REST.map(f => ({ ...f, opens: f.opens ?? `test=${f.id}` })), ...FRESH_SCREENS];
 /** look: the one thing to look at, in place of the longer text there. A line that is gone from its list leaves this one too. */
 const stop = (id: string, look?: string): Stop[] => { const f = ALL.find(f => f.id === id); return f ? [{ ...f, ...(look && { line: look }) }] : []; };

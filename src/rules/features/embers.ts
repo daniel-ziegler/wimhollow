@@ -2,7 +2,6 @@
 // What the Finisher puts on enemies is in stacks.ts. This only says when the blade shows it.
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
-import { burnsNow, laysFor } from './blows';
 import { FOR_NOW } from './build';
 import { SWUNG, WEAPONS, weaponOf } from './combat';
 import { wornBy } from './gear';
@@ -17,12 +16,7 @@ SWUNG.push((adventure, { player, move }) => {
   all.set(player, adventure.now + (move < last ? LIT.waits : LIT.after));
 });
 FOR_NOW.push((adventure, player, build) => {
-  const { weapon } = build.slots, chain = laysFor(adventure, player);
-  // A combo of one's own (blows.ts) says by itself which blows have the element.
-  if (chain && weapon) {
-    const all = [...new Set([...weapon.elements, ...weapon.embers ?? []])], on = all.length > 0 && burnsNow(adventure, player, chain);
-    return all.length ? { ...build, slots: { ...build.slots, weapon: { ...weapon, embers: all, elements: on ? all : [], element: on ? all[0]! : null } } } : build;
-  }
+  const { weapon } = build.slots;
   if (!weapon?.embers || adventure.now >= (until.get(adventure)?.get(player) ?? 0)) return build;
   const elements = [...new Set([...weapon.elements, ...weapon.embers])];
   return { ...build, slots: { ...build.slots, weapon: { ...weapon, elements, element: elements[0]! } } };

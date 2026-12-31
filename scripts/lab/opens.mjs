@@ -97,8 +97,7 @@ if (parts.includes('plain')) jobs.push(() => run('the plain link, with camps wai
     if (then && [f, then].some(c => c.opens.startsWith('stage='))) { await Promise.all([page.waitForNavigation({ timeout: 60_000 }), next()]); await page.waitForFunction(() => !document.getElementById('loading') && document.querySelector('#newer .bar .title')?.textContent, null, { timeout: 180_000 }); await tick(1500); }
     else if (then) { await next(); await tick(900); }
   }
-  // With nothing left after the camps, it begins again at the top.
-  const first = FRESH.find(f => waits(f) && !early.includes(f)) ?? early[0] ?? camps[0]; await Promise.all([page.waitForNavigation({ timeout: 60_000 }), next()]);
+  const first = FRESH.find(f => waits(f) && !early.includes(f)); await Promise.all([page.waitForNavigation({ timeout: 60_000 }), next()]);
   if (!page.url().endsWith(`/?test=${first.id}`)) wrong.push(`after the last camp it went to ${page.url()}`);
   says('the camps, one after the other', wrong); await close();
 }));
