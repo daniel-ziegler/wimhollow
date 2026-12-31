@@ -21,7 +21,9 @@ CORE = {'trunk1': 2.6, 'trunk2': 2.7, 'trunk3': 2.5, 'trunk4': 2.6, 'stump1': 2.
 LOG = [ground(-6.2 + 12.7 * i / 11, 1 - 2.1 * i / 11) + (.7,) for i in range(12)]
 feet, sheets, out = json.loads((HERE / 'rules/area-feet.json').read_text()), json.loads((SHEETS / 'sheets.json').read_text()), {}
 
+KEPT = {k: v for k, v in json.loads(OUT.read_text()).items() if k.startswith('bloom-')}  # set by hand, from where the stems and petals are
 for area, sheet in sheets.items():
+    if area == 'blooms': continue
     color = Image.open(SHEETS / f'{area}.webp').convert('RGBA'); solid = np.array(color)[..., 3] > 200
     nears = np.array(Image.open(SHEETS / f'{area}-near.webp').convert('L').resize(color.size, Image.NEAREST))
     for key, cards in sheet['cards'].items():
@@ -45,5 +47,6 @@ for area, sheet in sheets.items():
             a, b = cells[:, count.argmax()] / 4 - np.array([SIN, COS]) * .15
             circles.append((a, b, .45)); free = np.hypot(px - a, pz - b) > .52
         out[key] = circles
+out.update(KEPT)
 OUT.write_text(json.dumps({k: [[round(float(v), 2) for v in c] for c in cs] for k, cs in out.items()}, separators=(',', ':')).replace(']],"', ']],\n"') + '\n')
 print({k: len(v) for k, v in out.items() if len(v) > 4})
