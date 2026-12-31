@@ -69,7 +69,7 @@ const stateOf = (adventure: Adventure) => { let s = states.get(adventure); if (!
 
 const FINISHED = [
   { home: 'forest', arch: 1, left: 'butterfly', right: 'falling_star', crop: 'starberry', lit: 1 }, { home: 'forest', left: 'scarecrow', crop: 'dewberry' },
-  { home: 'mountain', arch: 1, left: 'sun_catcher', right: 'giant_melon', crop: 'edelweiss', golden: 1 }, { home: 'hollow', arch: 1, left: 'moonlight', right: 'tortoise', crop: 'moonmorel', cover: 1 },
+  { home: 'mountain', arch: 1, left: 'sun_catcher', right: 'giant_melon', crop: 'edelweiss', golden: 1 }, { home: 'hollow', arch: 1, left: 'moonlight', right: 'tortoise', crop: 'glowcap', cover: 1 },
 ] as const;
 
 type Put = (kind: ThingKind, at: { x: number; z: number }, state?: Thing['state']) => Thing;

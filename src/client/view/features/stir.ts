@@ -32,8 +32,8 @@ const madeOf = ({ kind, look }: Scenery): Matter | null => { if (kind !== 'grand
 /** The same for what people build and plant, and what else is a thing. What isn't here lets a swing pass. */
 const THINGS_OF: { readonly [K in ThingKind]?: Matter } = {
   wall: 'wood', door: 'wood', workbench: 'wood', chest: 'wood', storage_chest: 'wood', camp_chest: 'wood', hideaway: 'leaves', planter: 'wood', rain_chain: 'wood', cooking_fire: 'stone', stone_wall: 'stone', stone_gate: 'wood', lantern: 'wood', spirit_lamp: 'stone', canoe: 'wood', cairn_slab: 'stone', ruin_stone: 'stone', shrine: 'stone',
-  gem_plant: 'leaves', wild_dewberry: 'leaves', wild_bellsquash: 'leaves', wild_moonmorel: 'mushroom', wild_cloudberry: 'leaves', wild_starberry: 'leaves',
-  wild_elderberry: 'leaves', wild_lantern_gourd: 'leaves', wild_acorn_squash: 'leaves', wild_unicorn_carrot: 'leaves', wild_bilberry: 'leaves', wild_buckwheat: 'leaves', wild_button_squash: 'leaves', wild_heartbeet: 'leaves', wild_moon_truffle: 'mushroom',
+  gem_plant: 'leaves', wild_dewberry: 'leaves', wild_bellsquash: 'leaves', wild_moonmorel: 'leaves', wild_cloudberry: 'leaves', wild_starberry: 'leaves',
+  wild_elderberry: 'leaves', wild_lantern_gourd: 'leaves', wild_acorn_squash: 'leaves', wild_unicorn_carrot: 'leaves', wild_bilberry: 'leaves', wild_buckwheat: 'leaves', wild_button_squash: 'leaves', wild_heartbeet: 'leaves', wild_moon_truffle: 'leaves',
   bramble: 'leaves',
 };
 const MARKS_OF: { readonly [L in LandmarkLook]?: Matter } = { stakes: 'wood', banner: 'wood', pinwheel: 'wood', skep: 'wood', thistle: 'leaves', thistles: 'leaves', bellflower: 'leaves', fire: 'stone', watcher: 'stone', leaner: 'stone', stump: 'stone', honeypot: 'stone', caps: 'mushroom', smallcaps: 'mushroom' };

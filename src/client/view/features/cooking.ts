@@ -83,7 +83,7 @@ const disc = (tones: Tones) => bare(soft(new THREE.CylinderGeometry(1, 1, 0.02, 
 const starShape = () => { const s = new THREE.Shape(Array.from({ length: 28 }, (_, i) => { const a = i / 28 * TAU, r = i % 2 ? 0.72 : 1; return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r); })); return bare(part(new THREE.ShapeGeometry(s), 0xffe9a0)); };
 
 /** mix: also the seasoning, as the last one. */
-interface Cooks { mix: Part[]; dish: DishId | null; how: How; at: number; /** When the server is done with it, which tells one go from the next. */ until: number; from: { x: number; z: number } }
+interface Cooks { mix: Part[]; dish: DishId | null; how: How; at: number; /** So many times as fast as a beginner cooks. */ quick: number; /** When the server is done with it, which tells one go from the next. */ until: number; from: { x: number; z: number } }
 /** When the pot is done and the dish, or what went in, comes out again. */
 const DONE = COOKING.hop * 3 + COOKING.simmer;
 const M = new THREE.Matrix4(), at = (x: number, y: number, z: number, size: number | Three = 1, turn: Three = [0, 0, 0]) =>
@@ -120,14 +120,14 @@ function live(game: Game): Scene {
   const cooking = new Map<number, Cooks>();
   /** Notices when something starts to cook, and keeps it until the end of the show. */
   function cooks(fire: Thing, now: number): Cooks | null {
-    const { mix, dish, by, until, how = 'pot' } = fire.state as { mix: string; dish: string; by: number; until: number; how?: How };
+    const { mix, dish, by, until, how = 'pot', quick = 1 } = fire.state as { mix: string; dish: string; by: number; until: number; how?: How; quick?: number };
     let mine = cooking.get(fire.id) ?? null;
     if (mix && mine?.until !== until) {
       const who = game.people.get(by)?.shown ?? { x: fire.x + 0.8, z: fire.z + 0.8 };
-      cooking.set(fire.id, mine = { mix: mix.split(',').filter(isPart), dish: isDishId(dish) ? dish : null, how, at: now, until, from: { x: who.x - fire.x, z: who.z - fire.z } });
-      if (how === 'pan') flips.set(fire.id, { at: now });
+      cooking.set(fire.id, mine = { mix: mix.split(',').filter(isPart), dish: isDishId(dish) ? dish : null, how, at: now, quick, until, from: { x: who.x - fire.x, z: who.z - fire.z } });
+      if (how === 'pan') flips.set(fire.id, { at: now, quick });
     }
-    if (mine && now - mine.at > COOK_MS + 100 && !mix) { cooking.delete(fire.id); mine = null; }
+    if (mine && now - mine.at > COOK_MS / mine.quick + 100 && !mix) { cooking.delete(fire.id); mine = null; }
     return mine;
   }
   /** The outline of the upper part of each pot, unseen and nearer to the camera, so that no flame is ever drawn over its rim or what is in it. Only the flames in front lick at its lower part. It is drawn after everything solid and before the flames. */
@@ -157,7 +157,7 @@ function live(game: Game): Scene {
     fieldAt(y, BEHIND).glow({ x, y: 0.25, z }, 0.22 + 0.1 * hot);
   }
   function draw(fire: Thing, now: number) {
-    const k = kit!, { x, z } = fire, y = heightAt(x, z), s = now / 1000 + fire.id * 1.7, job = cooks(fire, now), ms = job ? now - job.at : -1;
+    const k = kit!, { x, z } = fire, y = heightAt(x, z), s = now / 1000 + fire.id * 1.7, job = cooks(fire, now), ms = job ? (now - job.at) * job.quick : -1;
     const step = stepOf(fire), how: How = job?.how ?? 'pot', inPan = how === 'pan', inOven = how === 'oven';
     const boils = job !== null && how === 'pot' ? job : null, busy = job && ms < DONE ? clamp((ms - COOKING.hop * 2) / 600) : 0;
     const landed = boils ? boils.mix.filter((_, i) => ms > COOKING.hop * (i + 1)).map(mainPlant) : [], hot = boils ? busy : 0, out = job ? clamp((ms - DONE) / COOKING.reveal) : 0, isOut = job !== null && ms >= DONE;
@@ -190,7 +190,7 @@ function live(game: Game): Scene {
       // It sizzles.
       for (let i = 0; i < 3 + Math.round(fries * 5); i++) { const t = (s * (0.42 + 0.3 * fries) + i * 0.33) % 1, a = i * 2.4; add(k.steam, at(to.x + Math.sin(a) * 0.14, y + PAN.y[step]! + 0.26 + t * (0.42 + 0.2 * fries), to.z + Math.cos(a) * 0.14, (0.034 + 0.02 * fries) * Math.sin(Math.PI * t) ** 0.7)); }
       // What fries shakes a little, and is flipped once: high and all the way round when its cook does it at the right moment, and a little by itself when nobody does.
-      const flip = flips.get(fire.id), since = flip ? (now - (flip.flipped ?? flip.at + FLIP.at + FLIP.good)) / (flip.well ? 760 : 480) : -1, toss = since > 0 && since < 1 ? 4 * since * (1 - since) : 0;
+      const flip = flips.get(fire.id), since = flip ? (now - (flip.flipped ?? flip.at + FLIP.at / flip.quick + FLIP.good)) / (flip.well ? 760 : 480) : -1, toss = since > 0 && since < 1 ? 4 * since * (1 - since) : 0;
       if (job && inPan && !isOut) job.mix.forEach((id, i) => {
         if (ms < COOKING.hop * (i + 1)) return;
         const a = i / job.mix.length * TAU + 0.5, up = Math.max(0, Math.sin(s * 11 + i * 1.9)) * 0.045 * fries + toss * (flip?.well ? 0.95 : 0.3), turn = toss && flip?.well ? since * TAU : 0;

@@ -3,6 +3,7 @@
 import { RARITIES } from '../../../rules/chopping';
 import { CRAFT_IDS, CRAFTS, FROM, levelAt, topOf, type Craft } from '../../../rules/professions';
 import { craftsHere, learned, trial } from '../../skills';
+import { RARITY_WORDS } from '../../../rules/rare';
 import { DISH_IDS, DISHES, FINE_SALAD, isShining } from '../../../rules/dishes';
 import { SPICE_IDS } from '../../../rules/spices';
 import { MADE } from '../../../rules/station';
@@ -31,7 +32,7 @@ import './feel-try.css';
 import './craft-try.css';
 
 const STAGES: Record<Stage, string> = { 0: 'The start', 1: 'First tools', 2: 'First bosses', 3: 'All' };
-const FINDS: Record<string, string> = { '': 'As usual', uncommon: 'Uncommon', rare: 'Rare', superb: 'Superb', epic: 'Epic' };
+const FINDS: Record<string, string> = { '': 'As usual', ...RARITY_WORDS };
 /** How many of a material one click gives. */
 const SOME = 5;
 

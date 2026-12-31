@@ -1,8 +1,7 @@
 // What food does for you and for everyone around right now, as the rules last told this browser. The icons by your health, the lights in the world and eating itself look here.
 import type { FoodNews } from '../rules/features/food';
-import { eater } from './skills';
 import { afterEating, buffsNow, canEat, type Buffs, type Eaten, type FoodId } from '../rules/food';
-import { SPICE, type Seasoned, type SpiceId } from '../rules/spices';
+import { SPICE, spicesIn, type Season, type Seasoned, type SpiceId } from '../rules/spices';
 import type { Game } from './game';
 
 /** Times are by this page's clock. */
@@ -13,12 +12,12 @@ export const fedOf = (game: Game, who = game.you): Fed => inGame(game).get(who) 
 export const buffsOf = (game: Game, who?: number): Buffs => buffsNow(fedOf(game, who).eaten, performance.now());
 
 /** Whether a dish with this spice works for someone. */
-const hasSpice = (game: Game, id: SpiceId) => fedOf(game).eaten.some(e => e.season === id && e.until > performance.now());
+const hasSpice = (game: Game, id: SpiceId) => fedOf(game).eaten.some(e => spicesIn(e.season).includes(id) && e.until > performance.now());
 
 const seasoned = new WeakMap<Game, Seasoned>();
 export const hearSeasoned = (game: Game, now: Seasoned) => { seasoned.set(game, now); };
-/** The spice on the dish of this kind that you eat next. */
-export const spiceOn = (game: Game, food: FoodId): SpiceId | undefined => seasoned.get(game)?.[food]?.[0];
+/** The spices on the dish of this kind that you eat next. */
+export const spiceOn = (game: Game, food: FoodId): Season | undefined => seasoned.get(game)?.[food]?.[0];
 
 /** Whom the guiding light has just led to a place. The drawing says so, and the screen, which may send something, tells the rules. */
 export const LED = new WeakSet<Game>();
@@ -34,9 +33,9 @@ export function keepSure(game: Game) {
   if (is !== sure.has(game.position)) { sure.clear(); if (is) sure.add(game.position); }
   if (hasSpice(game, 'cloudberry')) leaps.set(game.position, SPICE.airy); else leaps.clear();
 }
-export const wouldEat = (game: Game, food: FoodId): boolean => { const now = performance.now(), { eaten, healing } = fedOf(game); return canEat(eaten, healing && healing.until > now ? healing.food : null, food, now, spiceOn(game, food), eater()); };
+export const wouldEat = (game: Game, food: FoodId): boolean => { const now = performance.now(), { eaten, healing } = fedOf(game); return canEat(eaten, healing && healing.until > now ? healing.food : null, food, now, spiceOn(game, food)); };
 /** Which foods would make room if you ate this. */
 export function wouldLose(game: Game, food: FoodId): FoodId[] {
-  const { eaten } = fedOf(game), after = afterEating(eaten, food, performance.now(), spiceOn(game, food), eater());
+  const { eaten } = fedOf(game), after = afterEating(eaten, food, performance.now(), spiceOn(game, food));
   return after ? eaten.filter(e => e.until > performance.now() && !after.some(a => a.food === e.food)).map(e => e.food) : [];
 }

@@ -87,7 +87,7 @@ for (const squares of [4, 8, 16]) {
 }
 // Cooking is quick, and what goes in is what takes time: three plants a dish, from a garden like that and from the wild.
 const fruit = (squares: number) => kinds.reduce((sum, id) => { const { gives: [a, b] } = cropInfo(id); return sum + (a + b) / 2 / days(id); }, 0) / kinds.length * squares * ALIVE, WILD_A_DAY = 12;
-for (const squares of [4, 8, 16]) { const a = (fruit(squares) + WILD_A_DAY) / 3; console.log(`Cooking, ${squares} squares: ${a.toFixed(0)} dishes a day, ${[4, 7, 10].map(level => { const from = FROM.farming[level - 1]!, news = Math.min(DISH_IDS.length, Math.ceil(from / 5 * (level === 10 ? 1 : 0.75))), dishes = news + Math.max(0, from - news * 5); return `level ${level} after ${dishes} dishes, ${(dishes / a * ROUND_MS / 3_600_000).toFixed(1)} hours`; }).join(', ')}`); }
+for (const squares of [4, 8, 16]) { const a = (fruit(squares) + WILD_A_DAY) / 3; console.log(`Cooking, ${squares} squares: ${a.toFixed(0)} dishes a day, ${[4, 7, 10, 13, 16].map(level => { const from = FROM.cooking[level - 1]!, news = Math.min(DISH_IDS.length, Math.ceil(from / 5 * (level >= 10 ? 1 : 0.75))), dishes = news + Math.max(0, from - news * 5); return `level ${level} after ${dishes} dishes, ${(dishes / a * ROUND_MS / 3_600_000).toFixed(1)} hours`; }).join(', ')}`); }
 
 // ---- the four ways at level 16 ----
 // An hour of play with a quarter of it spent gathering, in stints of five minutes, and home once an hour, or every two hours for whoever stays out. Silver tools. How many rare finds of the usual luck, how many sure ones, and how much more of everything.

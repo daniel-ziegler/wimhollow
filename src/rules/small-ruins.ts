@@ -1,6 +1,7 @@
 // One small ruin in every area of the divided land, with a stone that somebody wrote on after the city sent its Spirit Tech away. Nothing they say is something to do: that is Wim's part.
 // What stops people there (small-ruins-solid.json) and how they look (client/view/small-ruins/) is painted and measured ahead by scripts/small-ruins/. They are part of the walking and not of the map, so the land keeps its name, and nothing of them is saved.
 import type { Solid, WorldMap } from './map';
+import { nowAt } from './moved';
 import solid from './small-ruins-solid.json';
 
 export interface SmallRuin { readonly id: string; readonly name: string; readonly x: number; readonly z: number; /** How far it reaches from its middle, across the screen and up it, along the ground. */ readonly wide: number; readonly deep: number; readonly text: string }
@@ -30,7 +31,7 @@ export const SMALL_RUINS: readonly SmallRuin[] = [
 
 const NONE: readonly SmallRuin[] = [];
 /** The small ruins of a land. Their places were picked for `divided-7`. */
-export const smallRuinsOn = (map: WorldMap): readonly SmallRuin[] => (map.divided && map.beachGate && map.mountain === 'climb' ? SMALL_RUINS : NONE);
+export const smallRuinsOn = (map: WorldMap): readonly SmallRuin[] => (map.divided && map.beachGate && map.mountain === 'climb' ? map.moved ? SMALL_RUINS.map(r => nowAt(map, r)) : SMALL_RUINS : NONE);
 /** From this wide on, a stone also stops what is thrown. */
 const TALL = 0.4;
 /** What stops people at them. */

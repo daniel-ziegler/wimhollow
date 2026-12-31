@@ -1,7 +1,6 @@
 // What you have learned about each profession and which knacks you picked, as the server last said. The lists are in rules/professions.ts.
 import type { Mark } from '../rules/features/hunt';
-import { beatOf, bigsOf, chainAfter, CRAFT_IDS, flies, KNACK, KNACKS, knacksAt, levelAt, NO_FLOW, stacksFrom, wideFrom, type Big, type Craft, type Flow, type KnackId } from '../rules/professions';
-import { eaterOf, type Eater } from '../rules/food';
+import { beatOf, chainAfter, CRAFT_IDS, flies, KNACK, KNACKS, knacksAt, levelAt, NO_FLOW, picksOf, stacksFrom, wideFrom, type Big, type Craft, type Flow, type KnackId } from '../rules/professions';
 
 export const learned: Record<Craft, number> = { gathering: 0, farming: 0, cooking: 0 };
 /** Whether gathering is on trial in this world (rules/gathers.ts), as the server said. Elsewhere it is no profession, and nothing here shows it. */
@@ -12,7 +11,7 @@ export const picked = new Set<KnackId>();
 /** Whether you picked it and are far enough for it. */
 export const hasKnack = (id: KnackId) => picked.has(id) && levelAt(KNACKS[id].craft, learned[KNACKS[id].craft]) >= KNACKS[id].at;
 /** The big levels of a profession where you can pick and haven't. */
-export const waiting = (craft: Craft): Big[] => bigsOf(craft).filter(at => levelAt(craft, learned[craft]) >= at && !knacksAt(craft, at).some(id => picked.has(id)));
+export const waiting = (craft: Craft): Big[] => picksOf(craft).filter(at => levelAt(craft, learned[craft]) >= at && !knacksAt(craft, at).some(id => picked.has(id)));
 export const anyWaiting = () => craftsHere().some(craft => waiting(craft).length > 0);
 /** What you are in the middle of. The browser counts your blows ahead, and the server has the last word. */
 export const flow: { -readonly [K in keyof Flow]: Flow[K] } = { ...NO_FLOW };
@@ -32,5 +31,3 @@ export function chainText(): string {
   if (chain < 2 || !(['hot_streak', 'in_flow', 'unbroken', 'fifth_beat', 'full_chain'] as const).some(hasKnack)) return '';
   return `${chain} in a row${hasKnack('hot_streak') ? `: finds +${Math.round(Math.min(KNACK.chain.most, chain) * KNACK.chain.luck * 100)}%` : ''}`;
 }
-/** What your cooking knacks do for whatever you eat. */
-export const eater = (): Eater => eaterOf(hasKnack('long_glow'), hasKnack('big_appetite'));

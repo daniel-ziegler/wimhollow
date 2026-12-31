@@ -2,7 +2,7 @@
 // Its color and its stone are those of the four steps in find-rank.ts, so a new find has them by itself. The stone has another shape for each step, so nobody needs the color to tell them apart.
 import type { ItemId } from '../../rules/items';
 import { TEST } from '../address';
-import { RANK_WORDS } from './find-rank';
+import { RARITY_WORDS } from '../../rules/rare';
 import { gearTop } from './gear-top-on';
 import { chooseCarried, menuButtons } from './menus-on';
 import { showLook } from './looks';
@@ -13,7 +13,7 @@ const marks = () => { showLook(); rareLook.on = gearTop.on; if (rareLook.on) doc
 marks();
 /** For the pocket or slot that holds it. */
 export const rareMark = (item: ItemId | null): string => { const rank = item && rareNow(item); return rank ? ` data-rare="${rank}"` : ''; };
-export const rareWords = (item: ItemId): string | null => { const rank = rareNow(item); return rank && RANK_WORDS[rank]; };
+export const rareWords = (item: ItemId): string | null => { const rank = rareNow(item); return rank && RARITY_WORDS[rank]; };
 
 /** On the page for trying the menus (/?test=gear-on-top): what you carry and how many slots you have, at the top. redraw: draws the bag, the chest and the hotbar again. */
 export function rareSwitch(redraw: () => void, ask: (carry: object) => void = () => {}) {

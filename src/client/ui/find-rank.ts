@@ -2,19 +2,17 @@
 // It follows from the rules, so a new find has it by itself. How it looks is in find-rank.css.
 import { FINDS as IN_TREES, WOODS, type Rarity } from '../../rules/chopping';
 import type { ItemId } from '../../rules/items';
-import { FINDS as IN_ROCKS } from '../../rules/mining';
-import { rarityOf } from '../../rules/rare';
+import { RARITY_WORDS, rarityOf } from '../../rules/rare';
 import './find-rank.css';
 
 export type Rank = Rarity;
-export const RANK_WORDS: Record<Rank, string> = { uncommon: 'Uncommon', rare: 'Rare', superb: 'Very rare', epic: 'Extremely rare' };
 /** Milliseconds that its line stays. Everything else stays 2800. */
 export const RANK_STAYS: Record<Rank, number> = { uncommon: 5000, rare: 6000, superb: 8000, epic: 10_000 };
 
-const EPIC = new Set<ItemId>([...Object.values(IN_TREES), ...Object.values(IN_ROCKS)].map(f => f.epic)), WOOD = new Set<ItemId>(Object.values(WOODS).map(w => w.wood));
+const WOOD = new Set<ItemId>(Object.values(WOODS).map(w => w.wood));
 /** The uncommon find of a purple tree or a birch is one more piece of its wood, which is nothing special. */
 const UNCOMMON = new Set<ItemId>(Object.values(IN_TREES).map(f => f.uncommon).filter(item => !WOOD.has(item)));
-export const rankOf = (item: ItemId): Rank | null => (EPIC.has(item) ? 'epic' : rarityOf(item) === 'very rare' ? 'superb' : rarityOf(item) ? 'rare' : UNCOMMON.has(item) ? 'uncommon' : null);
+export const rankOf = (item: ItemId): Rank | null => rarityOf(item) ?? (UNCOMMON.has(item) ? 'uncommon' : null);
 export const RANKS: readonly Rank[] = ['uncommon', 'rare', 'superb', 'epic'];
 /** The most special of these. */
 export const bestRank = (items: Iterable<ItemId>): Rank | null => RANKS[Math.max(-1, ...[...items].map(item => RANKS.indexOf(rankOf(item)!)))] ?? null;
@@ -38,7 +36,7 @@ const plate = (rank: Rank) => `<i class="glow"></i><i class="plate"><i class="sh
 
 const label = (rank: Rank, says: string) => `<small class="rank">${gem(rank)}<span>${says}</span></small>`;
 /** What a find's line holds. picture: as HTML. */
-export const findLine = (rank: Rank, picture: string, name: string) => `${plate(rank)}<i class="art">${picture}</i><span class="words">${label(rank, RANK_WORDS[rank])}<span class="name">${name}</span></span><b></b>`;
+export const findLine = (rank: Rank, picture: string, name: string) => `${plate(rank)}<i class="art">${picture}</i><span class="words">${label(rank, RARITY_WORDS[rank])}<span class="name">${name}</span></span><b></b>`;
 /** The same over a friend's tree or rock, without a picture, because the find itself is there. */
 export const foundLabel = (rank: Rank, says: string) => `${plate(rank)}${label(rank, says)}`;
 

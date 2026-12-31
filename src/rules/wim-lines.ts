@@ -69,6 +69,8 @@ export const WIM_LINES = {
   dusk: { part: ANY, when: 'Not said for now, because nights are calm. One minute before dusk, after your first dangerous night, on three evenings without a safe home', in: GEAR, text: 'Things get spooky when dark. Build home for safety.' },
   home: { part: ANY, when: 'Not said for now, because nights are calm. Your first home with walls all around and a light inside is done', in: GEAR, text: 'Walls! A light! Nothing spooky gets in here.' },
   chest: { part: ANY, when: 'You put your first things into a storage chest. Not said for now, because raids are paused', in: ALL, text: 'Ooh, treasure! Word gets around in this forest, you know.' },
+  'salt.some': { part: ANY, when: 'At the cooking station, when you put 3 spirit salt on a dish', in: GEAR, text: 'More.' },
+  'salt.full': { part: ANY, when: 'At the cooking station, when you put 10 spirit salt on a dish, which is the most', in: GEAR, text: 'Okay.' },
   'new.mole': { part: ANY, when: 'The first time you come close to a fence puzzle with two portals. He says it once', in: GEAR, text: 'Those portals? Mice hop right through. Rude.' },
   'new.hogs': { part: ANY, when: 'The first time you come close to a fence puzzle with thistlehogs. He says it once', in: GEAR, text: 'Two hogs. Fence them apart and they’ll cry.' },
   'make.gather': { part: ANY, when: 'You ask Wim, and still need things to make something. Pictures of them show below', in: ALL, text: 'For the {thing}, I think we need these:', fills: THING },

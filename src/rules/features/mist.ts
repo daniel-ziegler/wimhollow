@@ -4,6 +4,7 @@
 import type { Adventure } from '../adventure';
 import type { WorldMap } from '../map';
 import { LIGHT_AT } from '../market';
+import { inWest } from '../moved';
 import { mountainOf } from '../mountain';
 import type { Feature } from './feature';
 import { OBJECTS } from '../objects';
@@ -169,12 +170,13 @@ function step(adventure: Adventure) {
   }
 }
 
+const toLight = (adventure: Adventure, player: Player) => { const at = inWest(adventure.land.map, LIGHT_AT); return Math.hypot(player.x - at.x, player.z - at.z); };
 export const mist: Feature = {
   joined(adventure, player) { if (adventure.land.map.mountain) adventure.news('mist', { light: withLight(adventure).map(p => p.id), cleared: isMistCleared(adventure) } satisfies MistNews, player); },
   step,
   ask(adventure, player, { take }) {
     const { market, mountain } = adventure.land.map;
-    if (take !== true || !market || !mountain || isMistCleared(adventure) || hasLight(adventure, player) || isDown(adventure, player) || Math.hypot(player.x - LIGHT_AT.x, player.z - LIGHT_AT.z) > REACH) return;
+    if (take !== true || !market || !mountain || isMistCleared(adventure) || hasLight(adventure, player) || isDown(adventure, player) || toLight(adventure, player) > REACH) return;
     giveLight(adventure, player);
     adventure.news('mist', { got: 'light' } satisfies MistNews, player);
   },

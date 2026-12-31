@@ -2,7 +2,7 @@
 // - A patch, which is what goes on the patchwork board: a piece of stitched cloth behind it, in the shape of the pockets it takes.
 // - What people wear: a small badge with its slot.
 // - What opens a boss, or comes from one, and keys: a round medal behind it.
-// - A rare material: a gold star in the corner, and a violet one if it is very rare.
+// - A rare material: a gold star in the corner, and a violet one if it is epic or legendary.
 // - Everything else is plain. pictures.ts puts these into every picture of an item.
 import { itemInfo, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 import { isPatch, pieceOf, type Cell } from '../../rules/patchwork';
@@ -10,7 +10,7 @@ import { isWire, wireAlone } from './wire';
 import { ELEMENTS, NIGHT, outlineOf, trimOf, typeOf } from './patch-shapes';
 import { sews } from './stats';
 import { classOf } from './item-class';
-import { rarityOf } from '../../rules/rare';
+import { RARITY_WORDS, rarityOf } from '../../rules/rare';
 import { gemArt } from './find-rank';
 import { rareNow } from './rare-now';
 export { isPatch };
@@ -26,7 +26,7 @@ export function kindOf(item: ItemId): Kind {
 export function kindWord(item: ItemId): string {
   const { wear } = itemInfo(item);
   if (isPatch(item) && !sews()) return 'Patch';
-  if (kindOf(item) === 'material') { const rarity = rarityOf(item); return rarity ? rarity[0]!.toUpperCase() + rarity.slice(1) : ''; }
+  if (kindOf(item) === 'material') { const rarity = rarityOf(item); return rarity ? RARITY_WORDS[rarity] : ''; }
   return wear ? WEAR[wear] : classOf(item).split(' · ')[0]!;
 }
 
@@ -100,7 +100,7 @@ const badge = (slot: WearSlot) => `<rect x="4" y="4" width="92" height="92" rx="
 
 /** A rare thing's sign: the stone of its step while one of the looks in rare-look.ts is on, and else a star. */
 const sign = (item: ItemId) => { const rank = rareNow(item); return rank ? gemArt(rank) : star(item); }, isMarked = (item: ItemId) => !!(rareNow(item) ?? rarityOf(item));
-const star = (item: ItemId) => `<path d="M${Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2, r = i % 2 ? 22 : 45; return `${(50 + Math.sin(a) * r).toFixed(1)} ${(53 - Math.cos(a) * r).toFixed(1)}`; }).join('L')}Z" fill="${rarityOf(item) === 'very rare' ? '#c79bff' : '#ffc93d'}" stroke="${INK}" stroke-width="9" stroke-linejoin="round"/>`;
+const star = (item: ItemId) => `<path d="M${Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2, r = i % 2 ? 22 : 45; return `${(50 + Math.sin(a) * r).toFixed(1)} ${(53 - Math.cos(a) * r).toFixed(1)}`; }).join('L')}Z" fill="${rarityOf(item) === 'rare' ? '#ffc93d' : '#c79bff'}" stroke="${INK}" stroke-width="9" stroke-linejoin="round"/>`;
 
 const svg = (inside: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${inside}</svg>`;
 const address = (inside: string) => `url('data:image/svg+xml,${encodeURIComponent(svg(inside)).replace(/'/g, '%27')}')`;

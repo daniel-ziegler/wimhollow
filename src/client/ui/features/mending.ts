@@ -1,7 +1,7 @@
 // The ending on land with the larger market: what Wim says on the way back there, the moment when half of the city rebuilds itself, what he says about it, and then the last screen (ui/finished.ts).
 // The rules are in rules/features/mending.ts, and what flies and shines in view/features/mending.ts.
-import { GATE, MENDED, MENDS, type MendNews } from '../../../rules/features/mending';
-import { fromMarket } from '../../../rules/market';
+import { GATE, fromMarket } from '../../market-place';
+import { MENDED, MENDS, type MendNews } from '../../../rules/features/mending';
 import { between as smooth } from '../../../rules/numbers';
 import type { WimLineId } from '../../../rules/wim-lines';
 import { query } from '../../address';
