@@ -26,7 +26,7 @@ function stream(color: number, nth: number) {
   const g = new THREE.BufferGeometry(), uv: number[] = [], kind: number[] = [], index: number[] = [];
   for (const k of [GROUND, VEIL, ...STRANDS]) { const first = kind.length; for (let i = 0; i <= PARTS; i++) { uv.push(i / PARTS, -1, i / PARTS, 1); kind.push(k, k); if (i < PARTS) { const a = first + i * 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } } }
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(kind.length * 3), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 1)); g.setIndex(index);
-  const material = new THREE.ShaderMaterial({ ...LIGHT, uniforms: { uTone: { value: new THREE.Color(color) }, uAge: { value: 0 }, uLong: { value: 1 }, uWave: { value: -1 }, uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uLow: { value: new THREE.Vector2() }, uCam: { value: TO_CAMERA }, uSeed: { value: nth * 3.7 } },
+  const material = new THREE.ShaderMaterial({ ...LIGHT, uniforms: { uTone: { value: new THREE.Color(color) }, uAge: { value: 0 }, uMuch: { value: 1 }, uLong: { value: 1 }, uWave: { value: -1 }, uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uLow: { value: new THREE.Vector2() }, uCam: { value: TO_CAMERA }, uSeed: { value: nth * 3.7 } },
     vertexShader: `attribute float kind; varying vec2 vP; varying float vKind, vNear; uniform vec3 uA, uB, uCam; uniform vec2 uLow; uniform float uAge, uLong, uSeed;
 vec3 path(float t) { vec3 p = mix(uA, uB, t); p.y += ${RISES.toFixed(1)}*4.*t*(1. - t) + .16*sin(t*uLong*.7 - uAge*.8 + uSeed)*sin(3.1416*t); return p; }
 vec3 winds(float t, float k) {
@@ -41,7 +41,7 @@ void main() {
   else { float k = kind - 2.; p = winds(t, k); vNear = dot(p - path(t), uCam)*2.; p += normalize(cross(winds(t + .008, k) - winds(t - .008, k), uCam))*side*(.05 + .035*sin(t*uLong*1.3 - uAge*1.7 + k*2.)); }
   gl_Position = projectionMatrix*modelViewMatrix*vec4(p, 1.);
 }`,
-    fragmentShader: `varying vec2 vP; varying float vKind, vNear; uniform vec3 uTone; uniform float uAge, uLong, uWave, uSeed;
+    fragmentShader: `varying vec2 vP; varying float vKind, vNear; uniform vec3 uTone; uniform float uAge, uLong, uWave, uSeed, uMuch;
 ${NOISE}
 void main() {
   float s = vP.x*uLong, v = abs(vP.y), ends = smoothstep(0., .07, vP.x)*(1. - smoothstep(.93, 1., vP.x));
@@ -51,7 +51,7 @@ void main() {
   if (vKind < .5) { float n = mist(vec2(s*.5 - uAge*.35, vP.y*1.1 + uSeed)); a = (1. - smoothstep(.1, 1., v + .5*(n - .4)))*(.27 + .13*swell + .3*wave); tone = uTone; solid = .7; }
   else if (vKind < 1.5) { float n = mist(vec2(s*.62 - uAge*.6, vP.y*1.5 + uSeed + uAge*.08)), e = (1. - v)*.95 + (n - .5)*1.15; a = .24*smoothstep(.3, .52, e) + .18*smoothstep(.62, .8, e) + .1*swell*smoothstep(.5, .8, e) + .35*wave*smoothstep(.2, .6, e); tone = mix(uTone, pale, .35*smoothstep(.6, .9, e) + .4*wave); solid = .85; }
   else { a = (1. - smoothstep(.45, 1., v))*(.42 + .34*swell + .22*vNear + .5*wave); tone = mix(uTone, pale, .1 + .6*swell*swell + .3*wave); solid = .95; }
-  a = clamp(a, 0., 1.)*ends;
+  a = clamp(a, 0., 1.)*ends*uMuch;
   gl_FragColor = vec4(tone, 1.);
   #include <colorspace_fragment>
   gl_FragColor = vec4(gl_FragColor.rgb*a, a*solid);
@@ -101,7 +101,7 @@ void main() { float edge = 1. - abs(vN.z), rim = smoothstep(.55, .8, edge), band
     /** The leader got some of its health back. */
     heals() { healed = seen; },
     /** The lamps that burn, and where their leader is, or null once nobody is left to help. */
-    frame(now: number, links: readonly (readonly [x: number, z: number, look: BeamLook, to: number, ...rest: unknown[]])[], leader: { x: number; z: number } | null) {
+    frame(now: number, links: readonly (readonly [x: number, z: number, look: BeamLook, to: number, ...rest: unknown[]])[], leader: { x: number; z: number } | null, /** How brightly each burns. */ bright: (look: BeamLook) => number = () => 1) {
       seen = now;
       const has = new Set(leader ? links.map(l => l[2]) : []), age = now / 1000 % 1000, heal = (now - healed) / 1000 / HEALS, y = leader ? heightAt(leader.x, leader.z) : 0;
       for (const look of Object.keys(beams) as BeamLook[]) {
@@ -110,7 +110,7 @@ void main() { float edge = 1. - abs(vN.z), rim = smoothstep(.55, .8, edge), band
         if (!link || !leader) continue;
         const u = mesh.material.uniforms, low = heightAt(link[0], link[1]);
         (u.uA!.value as THREE.Vector3).set(link[0], low + FROM, link[1]); (u.uB!.value as THREE.Vector3).set(leader.x, y + TO, leader.z); (u.uLow!.value as THREE.Vector2).set(low, y);
-        u.uAge!.value = age; u.uLong!.value = Math.hypot(leader.x - link[0], leader.z - link[1]); u.uWave!.value = look === 'lampteal' && heal < 1 ? heal : -1;
+        u.uAge!.value = age; u.uMuch!.value = bright(look); u.uLong!.value = Math.hypot(leader.x - link[0], leader.z - link[1]); u.uWave!.value = look === 'lampteal' && heal < 1 ? heal : -1;
       }
       shell.visible = has.has('lampgold') && !!leader;
       if (leader) { shell.position.set(leader.x, y + 0.75, leader.z); (shell.material as THREE.ShaderMaterial).uniforms.uAge!.value = age; }
