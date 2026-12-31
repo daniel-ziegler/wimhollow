@@ -10,6 +10,7 @@ import { needsPlanter } from './features/farming';
 import { leave } from './features/storage';
 import type { GoneId } from './gone-items';
 import { hasPacks } from './packs-trial';
+import { isHigherThread, savedThreads, threadNote, threadOf, TOP_THREAD, type ThreadId } from './golden-thread';
 import { grownBag, growsIn, holds, isRecipeId, isRecipeOnTrial, listItems, isPast, RECIPES, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
 import { isPatch } from './patchwork';
@@ -194,11 +195,20 @@ export class Adventure {
   }
   /** What this person knows: the group's recipes, their own patches and what their own puzzles taught them (`isEachOwn`), or only their own while they go along the longer first trail by themselves. */
   recipesOf(player: Player): RecipeId[] {
+    // Of the Golden Threads everyone sees only the one of their next level.
+    const next = this.nextThread(player); return this.taughtTo(player).flatMap(id => (id !== 'golden_thread' ? [id] : next ? [next] : []));
+  }
+  /** The thread that someone can use next, or null for whoever has the very last. */
+  private nextThread(player: Player): ThreadId | null { const level = savedThreads(this.recall(threadNote(this.key(player)))) + 1; return level > TOP_THREAD ? null : threadOf(level); }
+  private taughtTo(player: Player): RecipeId[] {
     const own = this.ownRecipes(this.key(player));
     return (isOnOwn(this, player) ? own : [...new Set([...[...this.recipes].filter(id => !this.isOwn(id)), ...own.filter(id => isEachOwn(this) || this.isOwn(id))])]).filter(id => !isPast(id));
   }
   private ownRecipes(key: string): RecipeId[] { const own = this.recall(ownRecipes(key)); return [...ALWAYS, ...(Array.isArray(own) ? own.filter(isRecipeId) : [])]; }
-  hasLearned(player: Player, recipe: RecipeId) { return isOnOwn(this, player) || this.isOwn(recipe) ? this.ownRecipes(this.key(player)).includes(recipe) && !isPast(recipe) : this.knows(recipe) || (isEachOwn(this) && this.ownRecipes(this.key(player)).includes(recipe) && !isPast(recipe)); }
+  hasLearned(player: Player, recipe: RecipeId): boolean {
+    if (isHigherThread(recipe)) return this.hasLearned(player, 'golden_thread') && this.nextThread(player) === recipe;
+    return isOnOwn(this, player) || this.isOwn(recipe) ? this.ownRecipes(this.key(player)).includes(recipe) && !isPast(recipe) : this.knows(recipe) || (isEachOwn(this) && this.ownRecipes(this.key(player)).includes(recipe) && !isPast(recipe));
+  }
   /** Teaches this person alone while they go by themselves, where everyone's puzzles are their own (`isEachOwn`), and always with patches. Otherwise the group. */
   learnFor(player: Player, recipe: RecipeId): boolean {
     if (!this.has(recipe)) return false;

@@ -180,6 +180,11 @@ const SCENES: readonly (readonly [sound: SceneSound, name: string, says: string,
   ['sewn', 'The new pocket is sewn on', 'Half a second after that.', null],
   ['pick', 'Choosing an outfit: you look at one', '', null],
   ['wear', 'Choosing an outfit: you put it on', '', null],
+  ['spool', 'Golden Thread: it leaves your hand', '', null],
+  ['stitch', 'Golden Thread: each half turn around you', 'Six to twelve times, each higher than the one before.', null],
+  ['tighten', 'Golden Thread: it pulls tight', 'Runs into the next one.', null],
+  ['threaded', 'Golden Thread: it is in you', 'You burst open and come down stronger.', null],
+  ['unwound', 'Golden Thread: it falls off you', 'When you walk off or are hit.', null],
 ];
 const BIG: readonly Entry[] = [
   you('slash.cub.big', TONIGHT, 'Elite Thistle cub: its long last slash', 'It draws back for most of a second, then tears far ahead.', g => ({ t: 'slash', kind: 'cub', imp: -1, ...at(g), big: true } as unknown as Happening), { does: 'wait', meet: 'cub.elite', feel: sword, dread: true }),
