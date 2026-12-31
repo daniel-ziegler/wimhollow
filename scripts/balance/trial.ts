@@ -17,8 +17,10 @@ import { lastsAt } from '../../src/rules/features/kinds/lasting';
 import { rankOf } from '../../src/rules/features/kinds/ranks';
 import { lay, liftPockets } from '../../src/rules/features/patchwork';
 import { refill } from '../../src/rules/features/spirit';
-import { GROUNDS, islesLand, ISLE_IDS, onIsle, sideOf, upOf, type IsleId } from '../../src/rules/isles-land';
-import { LANDS } from '../../src/rules/lands';
+import { stagesOf } from '../../src/rules/features/camp-grounds';
+import { CAMP_SITES, localTo, onSite } from '../../src/rules/camps-land';
+import { GROUNDS, islesLand, ISLE_IDS, onIsle as onLab, sideOf as sideLab, upOf as upLab, type At, type IsleId } from '../../src/rules/isles-land';
+import { LANDS, WORLDS } from '../../src/rules/lands';
 import type { ServerMessage } from '../../src/rules/protocol';
 import { SPIRIT } from '../../src/rules/spirit';
 import { World, type Player } from '../../src/rules/world';
@@ -27,10 +29,13 @@ import { PLANS } from './isle-plans';
 
 SPIRIT.on = true;
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [], empty: true }, ISLES = { ...islesLand(), empty: true };
+/** PLACE=world: the camps where they stand in the game, with its own rules (features/camp-grounds/), and not the lab's. The scarier Elites of kinds/dread.ts are then only on with DREAD=1, because the game has only some of them. */
+const IN_WORLD = process.env.PLACE === 'world', PLACES = IN_WORLD ? LANDS[WORLDS.divided]() : ISLES, siteOf = (id: IsleId) => CAMP_SITES.find(s => s.id === id)!;
+const onIsle = (id: IsleId, at: At) => (IN_WORLD ? onSite(siteOf(id), at) : onLab(id, at)), sideOf = (id: IsleId, p: { x: number; z: number }) => (IN_WORLD ? localTo(siteOf(id), p.x, p.z)[0] : sideLab(id, p)), upOf = (id: IsleId, p: { x: number; z: number }) => (IN_WORLD ? localTo(siteOf(id), p.x, p.z)[1] : upLab(id, p));
 // What grows and lies about takes more than a second to lay out in each new world, and nobody here picks anything up.
 for (const id of ['gathering', 'wildCrops', 'mining'] as const) { const feature = FEATURES[id] as Feature; delete feature.open; delete feature.step; }
 export const BIGS = Object.fromEntries([...Object.entries(HUNTS).map(([id, h]) => [id, h.big] as const), ...PEAKS.map(p => [p.area as string, p.big] as const)].flatMap(([id, big]) => (big ? [[`strong-${id}`, big] as const] : [])));
-export const CAMP_IDS: readonly string[] = ISLE_IDS;
+export const CAMP_IDS: readonly string[] = IN_WORLD ? CAMP_SITES.map(s => s.id) : ISLE_IDS;
 export interface Member { role: Role; rows: readonly Row[] }
 export interface Foe { kind: ImpKind; rank: number; lasts: number }
 /** strength: how much more health everyone in the camp has than the game gives them. Their blows grow by its square root. 1 is the game. */
@@ -52,8 +57,8 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
   const worn = members.length * WORN / 4, by: Record<string, number> = {};
   let blow = 0;
   let now = 1e12, party: Party | null = null;
-  const isle = CAMP_IDS.includes(camp) ? camp as IsleId : null, land = isle ? ISLES : OPEN, luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, world = new World(land as never), { spawn } = OPEN, ids: number[] = [], healed = members.map(() => 0);
-  useDread(true);
+  const isle = CAMP_IDS.includes(camp) ? camp as IsleId : null, land = isle ? PLACES : OPEN, luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, world = new World(land as never), { spawn } = OPEN, ids: number[] = [], healed = members.map(() => 0);
+  useDread(!IN_WORLD || process.env.DREAD === "1");
   const tell = (m: ServerMessage) => {
     party?.hear(m);
     if (m.t === 'news' && m.feature === 'combat' && 'bit' in (m.news as object)) blow = (m.news as { did: number }).did;
@@ -70,7 +75,8 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
     liftPockets(adventure, p, 40); lay(adventure, p, boardWith(rows)); calmDown(p);
   });
   for (const kind of ['garden', 'bramble', 'cairns', 'chest', 'pickup'] as const) for (const thing of [...adventure.thingsOf(kind)]) adventure.remove(thing);
-  if (isle) enter(adventure, isle, ranks, true);
+  if (isle && IN_WORLD) { const to = onIsle(isle, GROUNDS[isle].begins); players.forEach((p, i) => adventure.moveTo(p, to.x + (i % 2), to.z)); adventure.step(); }
+  else if (isle) enter(adventure, isle, ranks, true);
   else {
     const who: readonly Foe[] = given ?? strongholdAt(BIGS[camp]!, danger)!.map(([kind, tier]) => ({ kind, rank: rankOf(tier), lasts: lastsAt(kind, danger, rankOf(tier), true) }));
     for (let i = 0; i < 60; i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
@@ -78,10 +84,10 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
   }
   for (const p of players) { standUp(adventure, p); refill(adventure, p, 1000); }
   const seen = new Set<number>(), stronger = () => { if (strength !== 1) for (const imp of impsIn(adventure).values()) if (!seen.has(imp.id)) { seen.add(imp.id); imp.lasts = (imp.lasts ?? 1) * strength; imp.hp *= strength; } };
-  const stage = isle && stageOf(adventure), plan = isle ? PLANS[isle] : [], guide = party.allies[lead]!, harder = Math.sqrt(strength) - 1, was = players.map(p => healthOf(adventure, p).health), down = players.map(() => false), falls = players.map(() => 0), lost = players.map(() => 0);
+  const stage = isle && (IN_WORLD ? stagesOf(adventure).get(isle)! : stageOf(adventure)), plan = isle ? PLANS[isle] : [], guide = party.allies[lead]!, harder = Math.sqrt(strength) - 1, was = players.map(p => healthOf(adventure, p).health), down = players.map(() => false), falls = players.map(() => 0), lost = players.map(() => 0);
   /** PULL=all: everyone who is in the camp from the start comes at once, as if people had run through it. Otherwise they come group by group. */
   let pulled = process.env.PULL !== 'all';
-  const alive = () => [...impsIn(adventure).values()].filter(i => i.state !== 'dead'), gap = (a: { x: number; z: number }) => Math.hypot(a.x - leader.x, a.z - leader.z);
+  const alive = () => [...impsIn(adventure).values()].filter(i => i.state !== 'dead' && (!IN_WORLD || !isle || Math.hypot(sideOf(isle, i), upOf(isle, i)) < 60)), gap = (a: { x: number; z: number }) => Math.hypot(a.x - leader.x, a.z - leader.z);
   const all = new Map<number, number>(), fell: number[] = [], walk = WALK !== '0', back = players.map(() => 0), far = isle ? onIsle(isle, GROUNDS[isle].begins) : { x: spawn.x > 45 ? 4 : spawn.x + 45, z: 4 };
   let goal = 0, lefts = -1, since = now, seconds = MOST, end: End = 'late', still = now;
   const { receive } = adventure, strikes = (at: { x: number; z: number }) => receive.call(adventure, leader, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(at.x - leader.x, at.z - leader.z), seen: now } });
