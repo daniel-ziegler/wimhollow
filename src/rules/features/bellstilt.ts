@@ -8,7 +8,6 @@ import { canBeHurt, drainPlayer, hurtPlayer, impsIn, isDown } from './combat';
 import { harmIn } from './difficulty';
 import type { Feature } from './feature';
 import type { Imp } from './imps';
-import { GUARD, isRaised } from './shield';
 import { pulses } from './healer';
 import { mend, showMended, SUPPORTERS, TEND } from './tending';
 import { round } from '../numbers';
@@ -24,12 +23,10 @@ function poison(adventure: Adventure, player: Player, damage: number) {
 }
 const leftOf = (adventure: Adventure, player: Player) => { const s = cloudsIn(adventure).sick.get(player); return s ? s.at - adventure.now + (s.parts - 1) * POISON.every : 0; };
 
-/** A strong one strikes too, and the poison is only for whoever has no shield up in front of it. */
+/** A strong one strikes too. */
 function strike(adventure: Adventure, player: Player, { by, dir, damage, strong }: Petal) {
   if (strong) {
-    const off = player.facing - dir - Math.PI, held = isRaised(adventure, player) && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) <= GUARD.arc;
     hurtPlayer(adventure, player, strong.blow, dir, 0.3, by);
-    if (held) return;
   }
   poison(adventure, player, damage);
 }

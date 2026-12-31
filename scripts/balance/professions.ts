@@ -93,7 +93,7 @@ for (const squares of [4, 8, 16]) { const a = (fruit(squares) + WILD_A_DAY) / 3;
 // An hour of play with a quarter of it spent gathering, in stints of five minutes, and home once an hour, or every two hours for whoever stays out. Silver tools. How many rare finds of the usual luck, how many sure ones, and how much more of everything.
 const WAYS: Record<string, { picks: KnackId[]; hours: number }> = {
   'nothing picked': { picks: [], hours: 1 }, 'chains': { picks: ['hot_streak', 'in_flow', 'unbroken', 'fifth_beat', 'full_chain'], hours: 1 }, 'runs': { picks: ['tailwind', 'flying_start', 'on_the_go', 'lucky_run', 'wind_walker'], hours: 1 },
-  'the hunt': { picks: ['marked', 'treasure_map', 'sixth_sense', 'collector', 'long_trail'], hours: 1 }, 'staying out, home each hour': { picks: ['far_from_home', 'trail_snack', 'new_ground', 'full_pack', 'grand_tour'], hours: 1 }, 'staying out, home every two hours': { picks: ['far_from_home', 'trail_snack', 'new_ground', 'full_pack', 'grand_tour'], hours: 2 },
+  'the hunt': { picks: ['marked', 'treasure_map', 'sixth_sense', 'collector', 'long_trail'], hours: 1 }, 'staying out, home each hour': { picks: ['big_bundles', 'trail_snack', 'new_ground', 'full_pack', 'grand_tour'], hours: 1 }, 'staying out, home every two hours': { picks: ['big_bundles', 'trail_snack', 'new_ground', 'full_pack', 'grand_tour'], hours: 2 },
 };
 const STINT = 300, STINTS = 3, HOURS = 40;
 for (const stray of [90, 130]) for (const [name, { picks, hours }] of Object.entries(WAYS)) {

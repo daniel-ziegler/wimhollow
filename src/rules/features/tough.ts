@@ -1,0 +1,71 @@
+// Three patches with which a tank earns their armor by what they do, in worlds with gear. Their strength is in PIECES (rules/patchwork.ts), and everything else about them is here.
+// The Turtle: each Finisher that hits brings a plate, and each plate takes part of one hit and breaks. The Burdock: armor for each enemy close by. The Red Kerchief: a dash through enemies makes them go for you, and gives armor for a moment.
+import type { Adventure, Note } from '../adventure';
+import { far } from '../numbers';
+import type { Player } from '../world';
+import { buildOf } from './build';
+import { ARMORS, enemiesNear, HURTS, isDown, STRUCK } from './combat';
+import type { Feature } from './feature';
+import { grudgesOf } from './grudges';
+import { isLast } from './healing';
+
+/** plates: how many there can be, how long after one comes the next, and after how long without a new one they fall off. least: no hit loses more than this part to one plate. burrs: how close an enemy has to be, in tiles from the edge of its body, and how many count. dares: how long the armor and the anger last. In milliseconds. */
+export const TOUGH = { plates: { most: 3, rests: 1500, lasts: 12_000, least: 0.6 }, burrs: { reach: 2.5, most: 5 }, dares: { lasts: 3000 } };
+/** What everyone sees of someone: how many plates, how many enemies the Burdock counts, and for how many milliseconds the Kerchief still flies. broke: a plate took part of a hit right now. */
+export interface ToughNews { by: number; plates: number; burrs: number; dares: number; broke?: true }
+
+interface Has { plates: number; /** When the last one came. */ came: number; burrs: number; /** Until when the Kerchief gives armor. */ dares: number; /** The dash that `met` is about, and whom it went through. */ dash: number; met: Set<object>; told: string }
+const all = new WeakMap<Player, Has>();
+const of = (player: Player): Has => all.get(player) ?? all.set(player, { plates: 0, came: -Infinity, burrs: 0, dares: 0, dash: -1, met: new Set(), told: '0 0 0' }).get(player)!;
+/** Tells everyone, but only when something changed. */
+function tell(adventure: Adventure, player: Player, broke = false) {
+  const has = of(player), text = `${has.plates} ${has.burrs} ${has.dares}`;
+  if (text === has.told && !broke) return;
+  has.told = text;
+  adventure.news('tough', { by: player.id, plates: has.plates, burrs: has.burrs, dares: Math.max(0, has.dares - adventure.now), ...(broke && { broke }) } satisfies ToughNews as unknown as Note);
+}
+
+STRUCK.push((adventure, { player, move, who }) => {
+  if ('aside' in who && who.aside || !buildOf(adventure, player).slots.weapon?.plates || !isLast(adventure, player, move)) return;
+  const has = of(player);
+  if (adventure.now < has.came + TOUGH.plates.rests) return;
+  has.came = adventure.now; has.plates = Math.min(TOUGH.plates.most, has.plates + 1); tell(adventure, player);
+});
+HURTS.push((adventure, player, damage) => {
+  const has = of(player), part = has.plates ? buildOf(adventure, player).slots.weapon?.plates ?? 0 : 0;
+  if (!part || damage <= 0) return damage;
+  has.plates--; tell(adventure, player, true);
+  return damage * (1 - Math.min(TOUGH.plates.least, part));
+});
+ARMORS.push((adventure, player) => {
+  const has = all.get(player);
+  if (!has) return 0;
+  const build = buildOf(adventure, player);
+  return has.burrs * build.clings + (adventure.now < has.dares ? build.slots.boots?.dares ?? 0 : 0);
+});
+
+export const tough: Feature = {
+  gear: true,
+  joined(adventure, player) { for (const other of adventure.players.values()) { const has = all.get(other); if (has && (has.plates || has.burrs || has.dares > adventure.now)) adventure.news('tough', { by: other.id, plates: has.plates, burrs: has.burrs, dares: Math.max(0, has.dares - adventure.now) } satisfies ToughNews as unknown as Note, player); } },
+  left(_, player) { all.delete(player); },
+  step(adventure) {
+    for (const player of adventure.players.values()) {
+      const build = buildOf(adventure, player), { weapon, boots } = build.slots, down = isDown(adventure, player);
+      if (!all.has(player) && !weapon?.plates && !build.clings && !boots?.dares) continue;
+      const has = of(player);
+      if (has.plates && (down || !weapon?.plates || adventure.now > has.came + TOUGH.plates.lasts)) has.plates = 0;
+      has.burrs = build.clings && !down ? Math.min(TOUGH.burrs.most, enemiesNear(adventure, player, TOUGH.burrs.reach + 2).filter(who => !('aside' in who && who.aside) && far(who, player) - ('radius' in who ? who.radius : 0.3) <= TOUGH.burrs.reach).length) : 0;
+      if (down || !boots?.dares) has.dares = 0;
+      else if (player.dash) {
+        if (has.dash !== player.dashes) { has.dash = player.dashes; has.met.clear(); }
+        for (const who of enemiesNear(adventure, player, 1.5)) {
+          if (has.met.has(who) || 'aside' in who && who.aside || far(who, player) >= 0.6 + ('radius' in who ? who.radius : 0.3)) continue;
+          has.met.add(who); has.dares = adventure.now + TOUGH.dares.lasts;
+          const id = 'kind' in who ? who.id : who.mind?.id;
+          if (id !== undefined) grudgesOf(adventure).taunt(player, [id], TOUGH.dares.lasts * boots.efficacy);
+        }
+      }
+      tell(adventure, player);
+    }
+  },
+};

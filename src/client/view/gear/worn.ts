@@ -86,6 +86,8 @@ export function acornShield(): Shape {
     ...scales(0.258, 0.17, 0.12, [woods[1], 0x9a5d46], 3, 16).map(g => g.translate(0, y + 0.085, 0)),
     piece(new THREE.CylinderGeometry(0.03, 0.04, 0.08, 9), woods[0], [0.005, y + 0.29, 0], [0, 0, -0.15]),
     piece(new THREE.TorusGeometry(0.07, 0.02, 8, 20), woods[1], [0, y - 0.045, 0.084]), piece(ball(14, 10), CARVED, [0, y - 0.045, 0.084], O, [0.062, 0.062, 0.04]),
+    // The strap behind it, which the hand goes through.
+    rod([[0, y - 0.1, -0.05], [0, y - 0.055, -0.135], [0, y + 0.055, -0.135], [0, y + 0.1, -0.05]], 0.018, woods[1], 8),
   ]) };
 }
 

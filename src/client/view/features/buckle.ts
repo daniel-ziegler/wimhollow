@@ -9,6 +9,7 @@ import type { FeatureView, Scene } from './scene';
 import { tuned } from '../../tune';
 import { gale, galeLasts, type GaleOf } from '../wind/gale';
 import { airOf } from '../wind/wind';
+import { actor, hush, isQuiet } from '../../others';
 
 type Made = NonNullable<BuckleNews['element']>;
 /** ends: how long the air is on its way, in milliseconds. size: of the fire in the middle. */
@@ -27,12 +28,12 @@ const GALE = tuned('leather_boots', 'Wind where a dash ends', { runs: 280, fades
 const DUST = [0xe9dcc0, 0xd8c49c];
 /** Its light and its shade. */
 const AIR = [new THREE.Color(0xf6fffc), new THREE.Color(0x9fdcd2)] as const;
-interface Bang { at: number; x: number; z: number; element: Made }
+interface Bang { at: number; x: number; z: number; element: Made; /** Somebody else's. */ quiet: boolean }
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), elements = elementsOf(game), air = airOf(game);
   /** What came since the last picture. The server sends one for each element of a burst. */
-  let fresh: BuckleNews[] = [], bangs: Bang[] = [], gales: GaleOf[] = [];
+  let fresh: BuckleNews[] = [], bangs: Bang[] = [], gales: (GaleOf & { quiet: boolean })[] = [];
   /** The living part of an element, or false if it is all air. */
   const alive = (element: Made, x: number, z: number, size: number, r: number) => {
     if (element !== 'fire' && element !== 'lightning') return false;
@@ -43,7 +44,7 @@ function live(game: Game): Scene {
     const { x, z, reach, heals, pops } = all[0]!, own = all.flatMap(m => m.element ?? []), made: readonly Made[] = own.length ? own : [pops ? 'fire' : heals ? 'life' : 'wind'];
     if (all[0]!.rings) {
       const others = made.filter(e => e !== 'wind'); if (others.length) air.slashes?.ring(others, x, z, reach, now); if (others.length === made.length) return;
-      gales.push({ x, z, far: reach, at: now, seed: Math.random(), tint: AIR });
+      gales.push({ x, z, far: reach, at: now, seed: Math.random(), tint: AIR, quiet: isQuiet() });
       air.burst({ element: 'wind', x, z, from: 0.4, far: reach, at: now, ends: now + GALE.runs, air: 0, things: GALE.carries, high: 0.45, half: OPEN });
       air.bits?.throw('dust', Math.round(GALE.dust), x, z, 0, Math.PI, 1.6 * reach, DUST); return;
     }
@@ -54,7 +55,7 @@ function live(game: Game): Scene {
     });
     if (!pops) return;
     const many = Math.round(BANGS.many * reach), turn = Math.random() * 6.28;
-    for (let i = 0; i < many; i++) { const part = (i + 0.6) / many, a = turn + i * TURN, r = reach * (0.2 + 0.72 * Math.sqrt(part)); bangs.push({ at: now + BANGS.over * part * (0.85 + 0.3 * Math.random()), x: x + Math.sin(a) * r, z: z + Math.cos(a) * r, element: made[i % made.length]! }); }
+    for (let i = 0; i < many; i++) { const part = (i + 0.6) / many, a = turn + i * TURN, r = reach * (0.2 + 0.72 * Math.sqrt(part)); bangs.push({ at: now + BANGS.over * part * (0.85 + 0.3 * Math.random()), x: x + Math.sin(a) * r, z: z + Math.cos(a) * r, element: made[i % made.length]!, quiet: isQuiet() }); }
   };
   return {
     group,
@@ -65,10 +66,11 @@ function live(game: Game): Scene {
       if (!m.heals) fight.note({ t: 'clink', by: m.by, x: m.x, z: m.z, dir: m.dir, weapon: 'fists', heavy: false });
     },
     frame(now) {
-      while (fresh.length) { const [first] = fresh as [BuckleNews], same = (m: BuckleNews) => m.by === first.by && m.x === first.x && m.z === first.z && m.pops === first.pops; begin(fresh.filter(same), now); fresh = fresh.filter(m => !same(m)); }
-      gales = gales.filter(g => now - g.at < galeLasts(GALE)); for (const g of gales) gale(air, g, GALE, now);
+      while (fresh.length) { const [first] = fresh as [BuckleNews], same = (m: BuckleNews) => m.by === first.by && m.x === first.x && m.z === first.z && m.pops === first.pops; actor(first.by); begin(fresh.filter(same), now); actor(null); fresh = fresh.filter(m => !same(m)); }
+      gales = gales.filter(g => now - g.at < galeLasts(GALE)); for (const g of gales) { hush(g.quiet); gale(air, g, GALE, now); } hush(false);
       if (!bangs.length) return;
-      for (const { x, z, element } of bangs.filter(b => b.at <= now)) if (!alive(element, x, z, BANGS.size, BANGS.wide)) air.burst({ element, x, z, from: 0.1, far: BANGS.wide, at: now, ends: now + 150, air: 0.8, things: 0.8, half: OPEN });
+      for (const { x, z, element, quiet } of bangs.filter(b => b.at <= now)) { hush(quiet); if (!alive(element, x, z, BANGS.size, BANGS.wide)) air.burst({ element, x, z, from: 0.1, far: BANGS.wide, at: now, ends: now + 150, air: 0.8, things: 0.8, half: OPEN }); }
+      hush(false);
       bangs = bangs.filter(b => b.at > now);
     },
   };

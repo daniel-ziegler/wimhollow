@@ -1,6 +1,7 @@
 // The playground for gathering and crafting (?test=craft): any tool, material and recipe with one click, and nothing takes long. What stands there comes from rules/features/yard-try.ts.
 // "Copy this setup" makes a link that opens the same again. For a new kind of thing to try, such as cooking, add a section at the end.
 import { RARITIES } from '../../../rules/chopping';
+import { RARITY_WORDS } from '../../../rules/rare';
 import { CRAFT_IDS, CRAFTS, FROM, levelAt, topOf, type Craft } from '../../../rules/professions';
 import { craftsHere, learned, trial } from '../../skills';
 import { DISH_IDS, DISHES, FINE_SALAD, isShining } from '../../../rules/dishes';
@@ -31,7 +32,7 @@ import './feel-try.css';
 import './craft-try.css';
 
 const STAGES: Record<Stage, string> = { 0: 'The start', 1: 'First tools', 2: 'First bosses', 3: 'All' };
-const FINDS: Record<string, string> = { '': 'As usual', uncommon: 'Uncommon', rare: 'Rare', superb: 'Superb', epic: 'Epic' };
+const FINDS: Record<string, string> = { '': 'As usual', ...RARITY_WORDS };
 /** How many of a material one click gives. */
 const SOME = 5;
 
@@ -170,6 +171,7 @@ export function craftPage(app: App) {
         if (__TRY__ && about) asks({ give: readBag(about.bag) });
         if (about) shrineFor(about);
         if (about?.book) asks({ book: true });
+        if (about?.outfits) asks({ outfits: true });
         if (speed !== 1) asks({ speed });
         if (find) asks({ find });
         if (about?.id === 'finds') setTimeout(() => findTry.showAll(), 600);

@@ -1,5 +1,6 @@
 // The goals as they stand for you, and the big places in the world that each one is about.
 // The list at the top right shows them (ui/features/goals.ts), and the places sparkle (view/features/goals.ts).
+import { menus } from './ui/menus-on';
 import { caveIn, isGiven, isUp, risesOn, signOf } from '../rules/cave';
 import { canoeSpot, towardsRiver, type Berth } from '../rules/features/canoe';
 import { DROPS } from '../rules/features/drops';
@@ -26,17 +27,15 @@ import { fightOf } from './fight';
 import type { Game } from './game';
 import { buildGoals } from './builds';
 import { workGoals } from './next-patch';
-import { wishGoals } from './wanted';
 import { wayOffBeach } from './beach-gate';
 import { remembersSoon, waitsToRemember } from './memory';
-import { REMEMBERS_AT } from '../rules/market';
+import { LIGHT_AT, REMEMBERS_AT } from './market-place';
 import { goesBack, hasMoonPiece, moonDoor, toMarket } from './market';
 import { mendStageOf } from './mending';
 import { traderIn } from './trader';
 import { towerOf, towerStageOf } from './tower';
 import { mistOf } from './mist';
 import { oldOn, oldStates } from './old-puzzles';
-import { LIGHT_AT } from '../rules/market';
 import { mountainOf } from '../rules/mountain';
 import { LESSON, placeOfGarden } from '../rules/features/puzzle-places';
 import { GUIDE_STEPS, INTRO_STEPS, TUFTS, type GuideStep } from '../rules/features/guide-steps';
@@ -473,7 +472,7 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
 /** The first thing to make in the world with gear, in the bag itself. The others may have put one down already. */
 function benchGoal(game: Game, done: boolean): Goal {
   const needs = listItems(RECIPES.workbench.needs), all = needs.reduce((sum, [, of]) => sum + of, 0), have = needs.reduce((sum, [item, of]) => sum + Math.min(of, game.bag[item] ?? 0), 0);
-  const text = done ? 'Make a workbench' : game.bag.workbench ? 'Put your workbench down' : have === all ? 'Craft a workbench: open your bag, then Recipes' : `Gather ${needs.map(([item, of]) => `${of} ${item === 'branch' ? 'branches' : 'stones'}`).join(' and ')} for a workbench`;
+  const text = done ? 'Make a workbench' : game.bag.workbench ? 'Put your workbench down' : have === all ? menus.small ? `Craft a workbench: open Crafting` : 'Craft a workbench: open your bag, then Recipes' : `Gather ${needs.map(([item, of]) => `${of} ${item === 'branch' ? 'branches' : 'stones'}`).join(' and ')} for a workbench`;
   const names: Names = game.bag.workbench ? { workbench: 'workbench' } : have === all ? {} : { branches: 'branch', stones: 'stone' };
   return { text, done, id: 'bench', names, ...(!game.bag.workbench && game.recipes.has('workbench') && { crafts: ['workbench'] as const }), ...(done || game.bag.workbench || have === all ? {} : { count: `${have}/${all}` }), places: () => [] };
 }
@@ -508,7 +507,7 @@ function towerGoal(game: Game): Goal[] {
 /** With the light from the temple. */
 const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: mistOf(game).north ? 'Clear the mountain mist in the north' : 'Clear the mountain mist', done: false, id: 'mist', story: true, about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
 /** The weapon and the Wartlock are your own, and on land where they lie in the ground the puzzles too. */
-export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...buildGoals(game), ...wishGoals(game), ...workGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
+export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...buildGoals(game), ...workGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
 function usualGoals(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {
     const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...onward(game, told)];

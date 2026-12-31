@@ -63,6 +63,8 @@ export class Save {
     return row ? { name: String(row.name), look: Number(row.look), x: Number(row.x), z: Number(row.z), facing: Number(row.facing) } : null;
   }
 
+  /** Everyone who has been there, for a move to other land. */
+  playerKeys(): string[] { return this.db.run('SELECT key FROM players').map(r => String(r.key)); }
   playerCount(): number { return Number(this.db.run('SELECT count(*) AS n FROM players')[0]!.n); }
 
   putPlayer(key: string, p: SavedPlayer, now: number) {

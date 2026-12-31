@@ -1,5 +1,6 @@
 // Nobody misses Ondalo at the end of the river: each person has the goal until their own first talk, and Wim comes for whoever walks off.
 import { expect, it, vi } from 'vitest';
+import { inWest } from '../src/rules/moved';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { FEATURES } from '../src/rules/features';
@@ -12,7 +13,7 @@ import { IN_THE_WAY, OUTSIDE_GATE } from '../src/rules/trader-beach';
 import { World, type Player } from '../src/rules/world';
 
 vi.stubGlobal('__TRY__', '?alone');
-for (const name of ['window', 'document']) vi.stubGlobal(name, { addEventListener() {}, querySelector: () => null, getElementById: () => null });
+for (const name of ['window', 'document']) vi.stubGlobal(name, { addEventListener() {}, querySelector: () => null, getElementById: () => null, documentElement: { classList: { toggle() {} } } });
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {} })); vi.stubGlobal('localStorage', { getItem: () => null, setItem() {} });
 const { Companion } = await import('../src/client/companion'), { Game } = await import('../src/client/game'), { goalsLeft, hearGoals } = await import('../src/client/goals'), { hearMarket } = await import('../src/client/market');
 
@@ -71,7 +72,7 @@ it('has Wim come back for whoever walks away, say so once, and lead them to Onda
   for (let i = 0; i < 900; i++) frame();
   // On the beach it shows where to go, without a word and without calling.
   expect(far(wim.at, stands)).toBeLessThan(4); expect(said).toEqual([]); expect(wim.call).toBeNull();
-  const way = [{ x: 26, z: 219.3 }, OUTSIDE_GATE, { x: 38.5, z: 221.6 }, { x: 43, z: 224.6 }];
+  const way = [{ x: 26, z: 219.3 }, OUTSIDE_GATE, { x: 38.5, z: 221.6 }, { x: 43, z: 224.6 }].map(at => inWest(map, at));
   for (const to of way) for (let i = 0; i < 400 && far(to, me) > 0.3; i++) frame(to);
   expect(around(), `Ada at ${me.x} ${me.z}`).toBe(false);
   for (let i = 0; i < 60; i++) frame();

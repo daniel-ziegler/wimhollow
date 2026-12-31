@@ -32,6 +32,16 @@ export function placesFor({ mine, size }: Group): Place[] {
   return size === 4 ? [...rest, PLACES.archer] : rest;
 }
 
+/** What a group of so many still lacks beside people in these roles: a tank, a healer, a sword and an archer, in that order. */
+export function missingPlaces(roles: readonly Role[], size: number): Place[] {
+  const all: Place[] = [PLACES.tank, PLACES.healer, PLACES.sword, PLACES.archer];
+  for (const role of roles) { const at = all.findIndex(p => p.role === role); if (at >= 0) all.splice(at, 1); }
+  return all.slice(0, Math.max(0, size - roles.length));
+}
+
+/** The computer's ally for each of these roles, as somebody chose them. */
+export const placesOf = (roles: readonly Role[]): Place[] => ROLES.filter(r => roles.includes(r)).map(r => (r === 'damage' ? PLACES.sword : PLACES[r]));
+
 const isOne = <T extends string>(all: readonly T[], value: unknown): value is T => (all as readonly unknown[]).includes(value);
 /** Reads "healer.4.good.first", in any order and with parts left out, or what a page asked for. Null for anything else. */
 export function groupOf(asked: unknown): Group | null {

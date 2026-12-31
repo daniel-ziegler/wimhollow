@@ -5,6 +5,7 @@ import { heightOf, outOf, packOf, partOf, roomOf, standsOf, turnOf, into, type P
 import type { Thing } from '../../../rules/things';
 import { furnishing as mine } from '../../furnishing';
 import type { Game } from '../../game';
+import { floorAt } from '../../../rules/spots';
 import { footingAt } from '../forest/soil';
 import { Batch } from '../ink';
 import { COLORS } from '../palette';
@@ -86,7 +87,7 @@ class Furniture implements Scene {
     this.group.add(this.held, this.mark);
   }
   first() { const mark = new THREE.Mesh(this.mark.geometry, this.mark.material); mark.frustumCulled = false; return [mark]; }
-  private high(at: Stands) { const { land } = this.game; return footingAt(land.map, at.x, at.z) + heightOf(land, at) + (land.thingsOn(Math.floor(at.x), Math.floor(at.z)).some(t => t.kind === 'floor') ? BOARDS : 0); }
+  private high(at: Stands) { const { land } = this.game; return footingAt(land.map, at.x, at.z) + heightOf(land, at) + (floorAt(land, at) ? BOARDS : 0); }
 
   private lay(all: readonly Thing[]) {
     const places = new Map<PieceId, { at: THREE.Matrix4[]; ids: number[] }>(), lamps: Lamp[] = [];

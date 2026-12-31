@@ -40,6 +40,12 @@ export function formPicture(points: readonly { x: number; y: number }[], stony: 
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${(24 + (p.x - left - wide / 2) * size).toFixed(1)} ${(24 + (p.y - top - tall / 2) * size).toFixed(1)}`).join(' ');
   return svg(`<path d="${d}" stroke-width="12"/><path d="${d}" stroke="${stony ? stone.light : wood.light}" stroke-width="8"/><path d="${d}" stroke="${stony ? stone.dark : wood.shade}" stroke-width="1.6" stroke-dasharray="${stony ? '1 7' : '5 4'}"/>`);
 }
+/** A floor as it lies on the screen, from its four corners in any size. */
+export function floorPicture(corners: readonly { x: number; y: number }[]) {
+  const size = 34 / Math.max(...[corners.map(p => p.x), corners.map(p => p.y)].map(at => Math.max(...at) - Math.min(...at)), 1e-6), at = corners.map(p => ({ x: 24 + p.x * size, y: 24 + p.y * size }));
+  const word = (p: { x: number; y: number }) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`, on = (a: number, b: number, t: number) => ({ x: at[a]!.x + (at[b]!.x - at[a]!.x) * t, y: at[a]!.y + (at[b]!.y - at[a]!.y) * t });
+  return svg([0, 1, 2].map(i => shape(`M${[on(0, 1, i / 3), on(0, 1, (i + 1) / 3), on(3, 2, (i + 1) / 3), on(3, 2, i / 3)].map(word).join(' L')}Z`, i % 2 ? wood.mid : wood.light)).join(''));
+}
 export const TURN = svg(`<path d="M38 24a14 14 0 1 1-5-10.700" stroke-width="8"/><path d="M27 15.500l12 2.500l1-12Z" fill="${INK}" stroke-width="5"/><path d="M38 24a14 14 0 1 1-5-10.700" stroke="#fbf3dc" stroke-width="4"/><path d="M29 14.500l9 2l.8-9Z" fill="#fbf3dc" stroke="#fbf3dc" stroke-width="1.5"/>`);
 
 // The pale edge keeps them visible in front of dark leaves.

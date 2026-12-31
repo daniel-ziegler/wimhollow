@@ -1,6 +1,7 @@
 // Lightning between two places in the world: a jagged line that arches over the ground, runs from one end to the other, and lets go where it began.
 // It has a real place, so whoever stands in front of it covers it.
 import * as THREE from 'three';
+import { fades } from '../others';
 
 const POINTS = 72, LAYERS = [1, 0.7, 0.36] as const;
 export interface End { x: number; y: number; z: number }
@@ -16,7 +17,7 @@ export class Bolt {
     this.at = new THREE.BufferAttribute(new Float32Array(tint.length), 3); this.at.setUsage(THREE.DynamicDrawUsage);
     LAYERS.forEach((_, k) => { c.set(colors[k]!); for (let i = 0; i < POINTS; i++) { const n = (k * POINTS + i) * 2; c.toArray(tint, n * 3); c.toArray(tint, n * 3 + 3); if (i) index.push(n - 2, n - 1, n, n, n - 1, n + 1); } });
     shape.setAttribute('position', this.at); shape.setAttribute('color', new THREE.BufferAttribute(tint, 3)); shape.setIndex(index);
-    this.mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
+    this.mesh = new THREE.Mesh(shape, fades(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false })));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 9;
   }
   /** Another shape. */

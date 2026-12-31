@@ -4,7 +4,7 @@
 import { nearestAlong, stepOf } from './station';
 import { HIDEAWAY, type HideawayLook } from './hideaways';
 import { ROCK_WIDE } from './mining';
-import { RARE_FOOT, SMALL_FOOT } from './rare-tree';
+import { RARE_FOOT } from './rare-tree';
 import { nearestOnWall } from './wall-forms';
 import { nearestOnPiece, roundness } from './furniture';
 
@@ -66,19 +66,21 @@ export const THINGS = {
   /** Crops that grow wild, back after a while. See features/wild-crops.ts. */
   wild_dewberry: { name: 'Dewberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_bellsquash: { name: 'Bellsquash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_moonmorel: { name: 'Moonmorels', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_moonmorel: { name: 'Starry bilberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_cloudberry: { name: 'Cloudberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_starberry: { name: 'Star berries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   /** A rock to mine, see features/mining.ts. ore is what it is of, by its name in rules/mining.ts, and shape only changes its looks. While it is gone, until says when it comes back. */
   ore_rock: { name: 'Rock', radius: s => (s.gone ? 0 : ROCK_WIDE), state: { ore: 'stone', shape: 0, gone: false, until: 0 } },
-  /** A rare tree to cut with an axe, see features/chopping.ts and rare-trees.ts. wood is which, by its name in rules/chopping.ts. While it is gone, it sleeps as a small one, and until says when it is back. fled: how often it got away since someone last had its wood. */
-  rare_tree: { name: 'Rare tree', radius: ({ gone }) => (gone ? SMALL_FOOT : RARE_FOOT), state: { wood: 'golden', gone: false, until: 0, fled: 0 } },
+  /** A rare tree to cut with an axe, see features/chopping.ts and rare-trees.ts. wood is which, by its name in rules/chopping.ts. It never comes back where it stood: the next one is a new thing somewhere else. fled: 1 if it got away from people and is here now, so that nothing shows them where it went. gone and until are only in older saves. */
+  rare_tree: { name: 'Rare tree', radius: RARE_FOOT, state: { wood: 'golden', gone: false, until: 0, fled: 0 } },
   /** Worlds from before every tree could be cut had these. features/chopping.ts takes them away. */
   wood_tree: { name: 'Tree', radius: 0, state: { wood: 'birch', gone: false, until: 0 } },
   /** Lies on the river, or on the sand once somebody rode it down. ridden: someone is in it, and then it is drawn where they are. See features/canoe.ts. */
   canoe: { name: 'Canoe', radius: 0, state: { turn: 0, afloat: true, ridden: false }, use: s => (s.ridden ? null : s.afloat ? 'Get in' : 'Take') },
   /** The trader at the end of the river. It never leaves its place, see features/trader.ts. */
   trader: { name: 'Ondalo', radius: 0.68, state: {} },
+  /** Whoever sells the maps that lead to weapons, see features/weapon-maps.ts. For now a board that stands in for them, only on the test page. */
+  mapmaker: { name: 'Map board', radius: 0.5, state: {} },
   /** The cook in the Mushroom Hollow and its pot, see features/cook.ts. */
   mushroom_cook: { name: 'Mushroom cook', radius: 0.6, state: {} },
   cook_pot: { name: 'Pot of soup', radius: 0.66, state: {} },
@@ -96,15 +98,15 @@ export const THINGS = {
   spirit_cave: { name: 'Old cave', radius: s => (s.open ? 0 : 0.8), state: { of: 'even-2', open: false, read: false, given: false, by: 0 } },
   /** The round spots of that cave that nobody walks through. */
   cave_stone: { name: 'Old stone', radius: s => Number(s.wide), state: { wide: 0.4 } },
-  wild_elderberry: { name: 'Moonlit elderberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_elderberry: { name: 'Unicorn carrots', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_lantern_gourd: { name: 'Acorn squash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_acorn_squash: { name: 'Acorn squash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_unicorn_carrot: { name: 'Unicorn carrots', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_bilberry: { name: 'Starry bilberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_buckwheat: { name: 'Gilded buckwheat', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_buckwheat: { name: 'Starry bilberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_button_squash: { name: 'Bellsquash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_heartbeet: { name: 'Heartbeets', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_moon_truffle: { name: 'Moonmorels', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_moon_truffle: { name: 'Starry bilberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   workbench: { name: 'Workbench', radius: 0.65, state: {}, use: () => 'Craft' },
   /** A fire with a pot. While something cooks, mix lists what is in it, dish says what comes out, and until says when, and by is who cooks. step says how far it has grown, see station.ts. See features/cooking.ts. */
   cooking_fire: { name: 'Cooking fire', radius: 0.62, state: { mix: '', dish: '', until: 0, by: 0, step: 1 }, use: s => (s.mix ? null : 'Cook') },

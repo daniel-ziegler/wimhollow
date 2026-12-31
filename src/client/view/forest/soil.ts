@@ -2,7 +2,7 @@
 import { discAt } from '../discs';
 import { GATE, onMountain } from '../../../rules/mountain';
 import { bigRootHigh, heapHigh } from '../areas/heaps';
-import { marketOf } from '../../../rules/market';
+import { marketOf } from '../../market-place';
 import { heightAt, isUpThere } from '../mountain/ground';
 import * as THREE from 'three';
 import type { Scenery, WorldMap } from '../../../rules/map';

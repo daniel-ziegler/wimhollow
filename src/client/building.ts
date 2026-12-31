@@ -12,7 +12,7 @@ class Building {
   /** Whether the wand is out, so that the ground is for building. */
   out = false;
   tool: WandTool = 'wall';
-  /** How a wall is to stand (rules/wall-forms.ts). A straight one turns by itself. */
+  /** How a wall, floor or door is to stand (rules/wall-forms.ts, formFor in building-plan.ts). A straight wall turns by itself. */
   form: Form = STRAIGHT;
   turn = 0;
   /** What is in hand: the wand, or a stone wall. */

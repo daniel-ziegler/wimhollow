@@ -22,8 +22,10 @@ export const PLACES = { flax: 'Brook flax', birch: 'A green tree', oak: 'A purpl
 type PlaceId = keyof typeof PLACES;
 /** Axe and pickaxe of one material each, from the worst to the best, to feel what each makes of the harder trees and rocks. */
 export const KITS = ['Stone', 'Amber', 'Silver', 'Rose', 'Night'] as const;
-/** go: one of PLACES. tools: one of KITS, by its number. almost: one point short of the next level. way: every knack of this one that the level has. long: as if they had been out for long. */
-export interface GatherAsk { level?: unknown; almost?: unknown; way?: unknown; go?: unknown; long?: unknown; tools?: unknown }
+/** go: one of PLACES. tools: one of KITS, by its number. almost: one point short of the next level. way: every knack of this one that the level has. long: as if they had been out for long. haul: PILES. */
+export interface GatherAsk { level?: unknown; almost?: unknown; way?: unknown; go?: unknown; long?: unknown; haul?: unknown; tools?: unknown }
+/** What the panel hands out at once, to see how large your stacks are. */
+const PILES = { branch: 150, stone: 150, amber: 75, birch_wood: 75, glowcap: 45 } as const;
 /** Where they began, for each world that has the panel. */
 const trying = new WeakMap<Adventure, { x: number; z: number }>();
 export const isTrying = (adventure: Adventure) => trying.has(adventure);
@@ -59,7 +61,7 @@ export function startGathering(adventure: Adventure, player: Player) {
   bringBench(adventure, player);
   adventure.news('knacks', { panel: true }, player);
 }
-export function askGathering(adventure: Adventure, player: Player, { level, almost, way, long, go, tools }: GatherAsk) {
+export function askGathering(adventure: Adventure, player: Player, { level, almost, way, long, go, tools, haul }: GatherAsk) {
   const from = FROM.gathering, now = learnedOf(adventure, player, 'gathering'), points = typeof level === 'number' ? from[level - 1] : almost === true ? (from[levelAt('gathering', now)] ?? now + 1) - 1 : undefined;
   if (points !== undefined) {
     setLearned(adventure, player, 'gathering', points);
@@ -75,5 +77,6 @@ export function askGathering(adventure: Adventure, player: Player, { level, almo
     for (const id of [...AXE_IDS, ...PICK_IDS]) { const had = adventure.bag(player)[id] ?? 0; if (had) adventure.take(player, { [id]: had }); }
     adventure.give(player, { [AXE_IDS[tools]!]: 1, [PICK_IDS[tools]!]: 1 });
   }
+  if (haul === true) adventure.give(player, PILES);
   if (long === true) setOuting(adventure, player, KNACK.out.from);
 }
