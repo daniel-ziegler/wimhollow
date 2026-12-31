@@ -6,6 +6,7 @@ import { earlyHarm, LATE_XP, warnEarly } from '../late';
 import type { Player } from '../../world';
 import { far, round } from '../../numbers';
 import { onlyOf } from '../one-attack';
+import { GUARD } from './alike';
 import { BOSS, Boss, steps } from './boss';
 import { ahead, isIn, wayTo, type Mark, type Spot } from './marks';
 
@@ -16,7 +17,7 @@ const WEAPONS = Object.keys(MOVES) as KnightWeapon[];
 
 /** Everything to tune about his fight, in seconds and tiles. What has three numbers is for his three stages. */
 export const WATCH = {
-  health: 3500, radius: 0.75, body: 0.5, stagger: 560,
+  health: 3500, radius: 0.75, body: 0.5, stagger: 930,
   /** He walks slowly. Only his moves are fast. `far`: from this far away he hurries. */
   walks: { speed: 2.9, far: 8, hurries: 4.6, rests: 0.3, /** With the hammer, which he drags behind him. */ drags: 0.85 },
   /** From the end of one big attack to the next, and from one sudden move to the next. In between he hits whoever he is after. first: how long after he got up. */
@@ -80,6 +81,7 @@ export class Knightshift extends Boss {
   readonly name = 'Brightbeard';
   readonly alone = WATCH.health; readonly radius = WATCH.radius; readonly body = WATCH.body;
   protected override readonly pace = 1; protected override readonly bar = WATCH.stagger;
+  protected override get lies() { return GUARD.stunned; }
   /** Nothing wakes him yet but the lab. */
   protected readonly key = null;
   protected lockedFor() { return 'He doesn’t look up.'; }
@@ -127,6 +129,8 @@ export class Knightshift extends Boss {
     this.begun = 0;
     // Everybody else has to begin with his first stage.
     if (act === 'home') this.stage = 1;
+    // A stun holds everything up. Otherwise his next big attack would be due by the time it is over, with everybody close.
+    if (act === 'stunned') { const lies = steps(this.lies); this.bigAt += lies; this.moveAt += lies; }
     if (act === 'rises') { this.bigs = 0; this.swaps = false; this.bigAt = this.step + steps(big.first); this.moveAt = this.step + steps(moves.first); }
     for (const w of WEAPONS) if (act === MOVES[w].hits || act === MOVES[w].moves || act === MOVES[w].big) this.weapon = w;
     if (act === MOVES[this.weapon].big) { this.bigs++; this.swaps = !SHIFT.weapon && (this.bigs > 1 || this.adventure.random() < WATCH.draws.chance); this.bigAt = Infinity; }
@@ -262,7 +266,7 @@ export class Knightshift extends Boss {
   /** What everybody has to dodge always comes, however fast people fill his bar. */
   protected override get steady() { return this.act === MOVES[this.weapon].big || this.act === 'draws'; }
   /** What fills a part of his bar, however long it is, does half of it, as with the last Seamantis. */
-  protected override shake(part: number) { super.shake(part * 0.5); }
+  protected override shake(part: number) { super.shake(part * GUARD.sparks); }
   protected override get untouched() { return this.act === 'kneels' || this.act === 'rises'; }
 
   protected run(now: number) {
