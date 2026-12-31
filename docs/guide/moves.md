@@ -32,7 +32,7 @@ All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, 
 - **"shakes"**: it went back and forth within a few pictures.
 - **"IN THE FACE"**, **"IN THE COAT"**: a drawn bow went into the face, the hood, the clothes or the feet.
 - The numbers are in the figure's own units, which is 42 tall, and the time is counted from the start of that act. Under 3 nobody sees it. The short stop of a heavy weapon as it hits shows up as a jump and is meant.
-- `--acts "swings,walking"` plays only those, and `--again` reads the last recordings again. They are in `/tmp/shakes/`, one list of places for each picture.
+- `--acts "swings,walking"` plays only those, and `--again` reads the last recordings again. They are in `/tmp/shakes/`, one list of places for each picture. `--with over=new` adds something to the address, here a switch that is on trial.
 
 - **Dashes and swings:** `dash into swings` and `dash into right click` go from one into the other, also away from the mouse, and `all around` swings in all eight directions. Between the two, `gait.ts` lets the body lean only as far as the further one asks for (`leans`). Never add the two up.
 - **Turning around for a blow** is in `pivot.ts`: from the click on, also while a dash still carries them the other way, head first, and the same way around as the blow goes. The blow itself is never later for it. `?test=feel&pivot=today` is the way from before.
@@ -67,7 +67,7 @@ One movement from drawing back to the catch.
 
 **How calm an attack is:** `CALMER` beside it says for how much longer each blow is drawn back and rests, on top of the cut as it was drawn. `contact` and `time` in `WEAPONS` already hold that time, so change both together. Two sliders on `/?test=feel`, Windup and Wait, move it for all swinging weapons at once (`RHYTHM` in `swing-knobs.ts`), and the time of a combo with what is worn stands below them. Patches make it quicker.
 
-`npm run paths -- --weapons moonsliver,frostfang` draws the way of the tip through the whole combo, before and after, into `/tmp/paths/paths.png`: slow is blue and fast is red, and the red ring is the hit. Below are the speed of the tip (red), the body (green), the arm (blue) and the blade (black). A good strike is one clean arc with one peak. A corner between two strikes is a kink, unless it is dark blue and tiny.
+`npm run paths -- --weapons moonsliver,frostfang` draws the way of the tip through the whole combo, before and after, into `/tmp/paths/paths.png`: slow is blue and fast is red, and the red ring is the hit. Below are the speed of the tip (red), the body (green), the arm (blue) and the blade (black). A good strike is one clean arc with one peak. A corner between two strikes is a kink, unless it is dark blue and tiny. `--rounds uou` draws three rounds in a row, the second from the other side (`turned.ts`).
 
 **A light weapon that comes down from above** isn't given the timing of a heavy one (`slams()`, for the Silver Greatsword and the Thistle Hammer): the Wooden Sword got worse with it. It has `hangs` instead (`BEST` in `features/combat.ts`): the blade flows out of the slash before, is drawn back until it hangs still, and falls on its own arc, with its own timing. The body stays upright for it (`lean` near 0, which would tip the legs too) and only the chest arches (`bend`), while the blade goes back much further than the arm (`FURTHER`): Tobias wants every overhead blow so. How far that arc leans to the side (`FURTHER.tip`) also decides whether the camera sees its trail from the edge.
 

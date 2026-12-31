@@ -23,4 +23,6 @@ export const PLANS: { readonly [I in IsleId]: readonly Goal[] } = {
 /** The camps that only stand in the world, for PLACE=world. In the Frozen Five OUT=1 frees the next one while one still fights, and so on. */
 export const WORLD_PLANS: { readonly [camp: string]: readonly Goal[] } = {
   frozen: [{ go: [14, -16.4] }, { go: [10, -13] }, { hit: 'icemole', at: [-5, -14], calm: true }, { hit: 'icewolf', at: [8, 0], calm: true }, { hit: 'icebark', at: [8, 11], calm: true }, { hit: 'icehorn', at: [-13, 10], calm: true }, { hit: 'icelarge', at: [-5, 9], calm: true }, { clear: true }, { open: [-1.4, 10.6] }],
+  barracks: [{ go: [0, -36] }, { go: [0, -30] }, { go: [-13, -20] }, { hit: 'drum', at: [-20.4, -10] }, { go: [-19, -12] }, { go: [0, -30] }, { go: [13, -20] }, { hit: 'drum', at: [20.4, -10] }, { go: [19, -12] }, { go: [8, 0] }, { clear: true }, { open: [3.4, 7.4] }],
+  larder: [{ go: [0, -36] }, { go: [0, -30] }, { hit: 'hoardgold', at: [5.4, -26.4] }, { go: [-8, -20] }, { go: [-19, -13] }, { hit: 'hoardgreen', at: [-22.6, -8.6] }, { go: [0, -6] }, { go: [19, 0] }, { hit: 'hoardred', at: [23, 5] }, { clear: true }, { go: [13, -2.6] }, { go: [11, 5] }, { go: [5, 8.4] }, { open: [3.6, 8.8] }],
 };
