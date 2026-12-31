@@ -1,7 +1,7 @@
 // The panel of the page where several people fight the camps together (/?test=together). What it shows comes from the server (client/allies/together.ts), and whatever anybody presses there counts for everyone.
 import { buildCards, BUILDS, mine, TOGETHER } from '../../together';
 import { CAMPS, IN_ORDER } from '../../../rules/features/isles';
-import type { IsleNews } from '../../../rules/features/isles/stage';
+import type { IsleNews } from '../../../rules/features/camp-grounds/stage';
 import { useDread } from '../../../rules/features/kinds/dread';
 import { setHarder } from '../../../rules/features/kinds/ranks';
 import type { IsleId } from '../../../rules/isles-land';

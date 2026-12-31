@@ -1,6 +1,6 @@
 // The two sides of the pages for trying things: combat (/?test=feel), and gathering and crafting (/?test=craft). Each is a stack of sections: drag one by its heading to another place or to the other side, or press the heading to fold it.
 // A whole side folds away into a small tab. This browser remembers all of it. A phone has room for one side at a time, and begins with none.
-import { TRY } from '../address';
+import { SOUND_LAB, TRY } from '../address';
 import { side as corner } from './features/screen';
 import { kept, keptHere } from './pane';
 import './sides.css';
@@ -20,7 +20,7 @@ interface Layout { left: string[]; right: string[]; /** Sections that are folded
 
 const CRAFT = TRY.includes('show=craft');
 /** Whether this page has them at all. */
-export const sidesOn = () => CRAFT || TRY.includes('show=feel');
+export const sidesOn = () => !SOUND_LAB && (CRAFT || TRY.includes('show=feel'));
 /** Where everything stands at first. What isn't named here comes last on its side. */
 const HOME: Layout = CRAFT ? { left: ['comments', 'place', 'sliders'], right: ['recipes', 'cooking', 'tools', 'materials', 'equipment'], closed: ['sliders'] }
   : { left: ['todo', 'busy', 'aggro', 'sources', 'starts', 'fierce-starts', 'comments', 'sliders'], right: ['gear', 'food', 'elements', 'patches', 'fight', 'reacts', 'sounds', 'mix'], closed: [] };

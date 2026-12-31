@@ -1,6 +1,6 @@
 import type { At } from '../../isles-land';
 import type { LandmarkLook } from '../../things';
-import { FRONT, type Camp, type Gate, type Stage, type Who } from './stage';
+import { FRONT, type Camp, type Gate, type OnStage, type Who } from './stage';
 
 /** Where they come out, and the hut in front of which. */
 const HUTS: readonly { at: At; look: LandmarkLook; out: At }[] = [
@@ -23,7 +23,7 @@ export const quiet: Camp = {
   name: 'The Too-Quiet Camp', people: 'Two or more', size: 'medium', group: 4, level: 5, kind: 'struggle',
   line: 'The soup is hot, the washing is out, a locked chest stands in the middle, and only one of them is up: the watchman, who has the key. Once he sees you he beats the drum, and the gate falls shut. For a minute and a half they come out of the huts one after the other, always equally fast, whatever you do. Beat them quickly and there are never many. Be slow, and they bury you.',
   gives: { blue_silk: 3, golden_acorn: 4, beeswax: 3, gem_seed: 3 },
-  build(s: Stage) {
+  build(s: OnStage) {
     s.palisade([-8.6, -16.4], [-1.6, -15]); s.palisade([1.6, -15], [8.6, -16.4]); s.put('gatearch', 0, -15, FRONT);
     // Everything looks as if they had left a moment ago.
     s.put('cookpot', -4.6, -6.4, FRONT); s.put('logseat', -6.8, -6.8, FRONT + 1); s.put('logseat', -4.6, -4, FRONT); s.put('laundry', 5.4, 0.4, FRONT); s.put('crates', 7.4, -9.6, FRONT); s.put('bunting', -4.8, 0.8, FRONT); s.put('bedroll', -15, -5.4, FRONT + 0.2); s.put('loot', 15.4, -5, FRONT); s.put('fire', 5, -6.4); s.put('logseat', 7, -6, FRONT + 0.9);

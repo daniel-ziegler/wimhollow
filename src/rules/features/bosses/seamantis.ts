@@ -3,7 +3,7 @@
 import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';
 import { addFoe, freeAt, hurtPlayer, isDown, removeFoe, type Foe } from '../combat';
-import { itemInfo, type Items } from '../../items';
+import { itemInfo, type ItemId, type Items } from '../../items';
 import { FROM_MANTIS } from '../../teaches';
 import { hasOwnReached, isIntro, isOnOwn, waitsFor } from '../guide-steps';
 import { canSew } from '../patchwork';
@@ -108,7 +108,7 @@ export class Seamantis extends Boss {
   private shots: { from: Spot; way: number; at: number; met: Set<number> }[] = [];
   private seams: { way: number; from: Spot; at: number; met: Set<number> }[] = [];
 
-  protected readonly key = 'golden_thimble';
+  protected readonly key: ItemId | null = 'golden_thimble';
   protected lockedFor(p: Player) {
     const waits = waitsFor(this.adventure, p);
     return waits ? WAITS[waits.why] : this.counts(p) ? 'Nothing gets through this silk. A Golden Thimble would wake what’s inside.' : 'She sleeps on. There is more to learn before you can fight her.';

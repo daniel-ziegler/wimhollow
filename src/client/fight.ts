@@ -186,6 +186,8 @@ export type Happening =
   | { t: 'crag'; sound: 'rise' | 'crumble' | 'crack' | 'blast' | 'bounce'; x: number; z: number }
   /** Something that one of the later bosses does, by the name of its sound. */
   | { t: 'boss'; sound: string; x: number; z: number }
+  /** What the Wartlock does in its fight. */
+  | { t: 'wartlock'; sound: WartlockSound; x: number; z: number }
   | { t: 'tuft'; who: number; x: number; z: number; item: ItemId }
   | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot' | 'stunned' | 'crouch' | 'spring' | 'snarl' | 'snap' | 'peel' | 'brace' | 'toot' | 'blow' | 'plug' | 'topple' | 'emerge' | 'slap' | 'dive' | 'dizzy'); kind: ImpKind; x: number; z: number };
 
@@ -196,6 +198,8 @@ export interface Harm { who: number | 'boss'; by: number; much: number; x: numbe
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 const sourceIn = (m: Record<string, unknown>): Source => (typeof m.from === 'string' ? m.from as Source : m.extra ? 'patch' : 'swing');
 const weaponIn = (m: Record<string, unknown>): WeaponName => (isWeapon(m.weapon) ? m.weapon : 'fists');
+
+export type WartlockSound = 'claw' | 'smash' | 'rush' | 'gathers' | 'throws' | 'pours' | 'bursts' | 'great' | 'quenched';
 
 export class Fight {
   readonly imps = new Map<number, SeenImp>();

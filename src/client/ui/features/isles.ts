@@ -3,7 +3,7 @@
 import { query, REST, TRY } from '../../address';
 import { CAMPS, IN_ORDER } from '../../../rules/features/isles';
 import { setHarder } from '../../../rules/features/kinds/ranks';
-import type { Camp, IsleNews } from '../../../rules/features/isles/stage';
+import type { Camp, IsleNews } from '../../../rules/features/camp-grounds/stage';
 import { isIsle, onIsle, type At, type IsleId } from '../../../rules/isles-land';
 import { ITEMS, type ItemId } from '../../../rules/items';
 import type { Group } from '../../allies/roles';
