@@ -182,7 +182,8 @@ export class Alone {
       const group = STAGE === null ? null : groupOf(query.get('party'));
       if (group) {
         const had = { ...adventure.bag(this.you) };
-        adventure.take(this.you, had); adventure.give(this.you, { deeper_backpack: 3 });
+        // It would come back by itself, and be shown big.
+        delete had.golden_thimble; adventure.take(this.you, had); adventure.give(this.you, { deeper_backpack: 3 });
         prepareFeel(adventure, this.you); for (const loot of [...adventure.thingsOf('loot')]) adventure.remove(loot); wearFeel(adventure, this.you, feelAs(group));
       }
       this.behind = 0;
@@ -323,7 +324,7 @@ export class Alone {
   private plays: Group | null = null; private wears: number | null = null;
   /** On the page of the camps everyone wears what people have at the level that a camp is meant for. Only when that changes, so that what somebody sews there themselves stays. */
   private kitted(isle: IsleId) {
-    const { adventure, you } = this, { level } = CAMPS_OF[isle], role = this.plays?.mine ?? 'damage';
+    const { adventure, you } = this, level = CAMPS_OF[isle].level === 9 ? 10 : CAMPS_OF[isle].level, role = this.plays?.mine ?? 'damage';
     if (!adventure || this.wears === level || this.plays?.gear === 'first') return;
     this.wears = level; wearKit(adventure, you, role === 'tank' ? 'Tank' : role === 'healer' ? 'Healer' : 'Sword', level);
     for (const { player, place } of this.helpers?.members ?? []) wearKit(adventure, player, place, level);
