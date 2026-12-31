@@ -9,6 +9,7 @@ import { isGathered, isItemId, type ItemId } from '../items';
 import type { Land } from '../land';
 import { tileAt, type Scenery } from '../map';
 import { CROP_IDS, CROPS, isGrown, WILD_KINDS, wildCrop } from '../crops';
+import { hasPlenty, PICKED } from '../plenty';
 import { FIND_TEACHES } from '../professions';
 import type { Thing } from '../things';
 import { hasTaken, justFound } from './bag';
@@ -28,6 +29,7 @@ import { GARDENS, reachOf, type Garden } from './puzzle-board';
 import { gardensLaid } from './puzzle-places';
 import { givesMore, underMoon } from './fed';
 import { found, haulOf } from './found';
+import { forgetDue, forgetGroups, hasGroups, layGlowcaps, picked } from './sprouts';
 import { noteOf, sporeFrom } from './wild-crops';
 
 /** What teaches gathering when people pick it up. */
@@ -150,6 +152,7 @@ function layAgain(adventure: Adventure, items: readonly string[]) {
   const [x, z] = adventure.land.map.places!.firstImps, ofTrail = (t: Thing) => t.state.item === 'reed' && Boolean(adventure.recall('guide:stop')) && Math.hypot(t.x - x, t.z - z) < 8;
   for (const thing of adventure.thingsOf('pickup')) if (items.some(item => isLying(thing, item, adventure.land)) && isOut(adventure.land, thing) && !ofTrail(thing)) adventure.remove(thing);
   for (const thing of [...adventure.things.values()]) if (wildCrop(thing)) adventure.remove(thing);
+  forgetDue(adventure, () => true); forgetGroups(adventure);
   for (const item of items) adventure.remember(`gathering:${item}`, false);
   for (const kind of WILD_KINDS) adventure.remember(noteOf(kind), false);
   adventure.remember('gathering:ponds', false);
@@ -172,6 +175,10 @@ function* lay(adventure: Adventure): Generator<void, void> {
   const { places } = adventure.land.map, lying: typeof LYING = { ...LYING, ...(adventure.gear && GEAR_LYING) };
   if (places && adventure.recall('gathering:spread') !== SPREAD) layAgain(adventure, Object.keys(lying));
   if (places) for (const [item, spots] of Object.entries(WIDE_LYING)) lying[item as Lying] = a => spots(a.land, closedWithGear(a), hides);
+  // Those in groups are laid at the end. A world from before that gets all edelweiss back too, once, because nothing would sprout for what was picked.
+  const plenty = adventure.gear && hasPlenty(adventure.land.map), regroup = plenty && !hasGroups(adventure);
+  if (plenty) delete lying.glowcap;
+  if (regroup) { for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'edelweiss') adventure.remove(thing); adventure.remember('gathering:edelweiss', false); }
   // Gem seeds come later on the longer first trail.
   if (isIntro(adventure)) { waiting.add(adventure); delete lying.gem_seed; for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'gem_seed') adventure.remove(thing); adventure.remember('gathering:gem_seed', false); }
   const kept = places ? adventure.thingsOf('pickup') : [];
@@ -195,6 +202,7 @@ function* lay(adventure: Adventure): Generator<void, void> {
     if (item !== 'rose_truffle') adventure.remember(key, true);
     yield;
   }
+  if (regroup) { layGlowcaps(adventure); yield; }
   if (!adventure.recall('gathering:ponds')) { layAtPonds(adventure, closedWithGear(adventure), (x, z) => hidden(adventure.land, x, z)); adventure.remember('gathering:ponds', true); }
 }
 export const gathering: Feature = {
@@ -214,7 +222,8 @@ export const gathering: Feature = {
       hasTaken(adventure, player);
       // Twigs, stones, ice and gem seeds aren't worth a harvest moon.
       // It is never less than what lies there. Twigs and stones lie everywhere and teach nothing.
-      const teaches = isGathered(item) ? RARE_LYING.has(item) ? FIND_TEACHES.rare : COMMON_LYING.has(item) ? FIND_TEACHES.common : 0 : 0, haul = isGathered(item) ? haulOf(adventure, player, { [item]: 1 }, 'ground', teaches ? item : null) : { [item]: 1 };
+      const teaches = isGathered(item) ? RARE_LYING.has(item) ? FIND_TEACHES.rare : COMMON_LYING.has(item) ? FIND_TEACHES.common : 0 : 0, rare = (item === 'glowcap' || item === 'edelweiss') && hasPlenty(adventure.land.map) ? PICKED[item] : 0;
+      const haul = isGathered(item) ? haulOf(adventure, player, { [item]: rare || 1 }, rare ? 'plant' : 'ground', teaches ? item : null) : { [item]: 1 };
       adventure.give(player, PLANTS.has(item) ? underMoon(adventure, player, haul) : haul);
       if (teaches) found(adventure, player, item, teaches);
       if (CROP_FRUITS.has(item) && givesMore(adventure, player)) adventure.give(player, { [item]: 1 });
@@ -222,7 +231,7 @@ export const gathering: Feature = {
       sporeFrom(adventure, player, item);
       if (item === 'chest_key') keyTaken(adventure, player);
       const wait = backAfter(adventure, thing);
-      if (wait) adventure.change(thing, { gone: true, until: adventure.now + wait }); else { tookExtra(adventure, thing); adventure.remove(thing); }
+      if (wait) adventure.change(thing, { gone: true, until: adventure.now + wait }); else { tookExtra(adventure, thing); picked(adventure, thing); adventure.remove(thing); }
     },
   },
 };
