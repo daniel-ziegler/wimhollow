@@ -6,6 +6,7 @@ import { noise } from '../../../rules/forest';
 import { PAST } from '../../../rules/cave';
 import { furrow, along } from '../../fencing';
 import { letters, longOf } from '../ruin/letters';
+import { finished } from '../ahead';
 import { bare, creased, join, put } from '../shapes';
 import { soft, toward, tube, turned, type Corner, type Three, type Tones } from '../soft';
 import { circle, hewn, line, MOSS, stone, tint } from './cave-shapes';
@@ -45,7 +46,6 @@ function* aroundSlowly(R: number): Generator<void, { solid: Shape[]; runes: Shap
   }
   return { solid, runes };
 }
-export function finished<T>(work: Generator<void, T>): T { for (;;) { const part = work.next(); if (part.done) return part.value; } }
 const around = (R: number) => finished(aroundSlowly(R));
 /** The round stone that stacked stones stand on: paved, with nothing on it that people have to understand. */
 export function paved(R: number) {

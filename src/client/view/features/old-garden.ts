@@ -1,6 +1,7 @@
 // All the shapes of an old fence puzzle that take long to make. A worker makes them while somebody walks there (../crop-worker.ts), and without one they are made in small parts.
 import type { Garden } from '../../../rules/features/puzzle-board';
-import { clods, disc, discSlowly, finished, flagWayOf, goalFlag, keep, SAYS, staff, stoneMouse, tablet } from './ancient';
+import { clods, disc, discSlowly, flagWayOf, goalFlag, keep, SAYS, staff, stoneMouse, tablet } from './ancient';
+import { finished } from '../ahead';
 import { keepPortals, portalsSlowly } from './portals';
 
 /** What all old ones share. */

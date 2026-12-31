@@ -5,7 +5,7 @@ import { bare, join, put } from '../shapes';
 import { soft, turned, type Three, type Tones } from '../soft';
 import { Batch, line } from '../ink';
 import { hewn, line as ribbon } from './cave-shapes';
-import { finished } from './ancient';
+import { finished } from '../ahead';
 
 const TAU = Math.PI * 2, FACING_YOU = 0.733; // the way to the camera
 const FRAME: Tones = [0x2b2546, 0x473d68, 0x6b5f8e], KEYS: Tones = [0x7a4a3a, 0xc08a4c, 0xf2cf88], POOL: Tones = [0x3a3aa8, 0x5a58d8, 0x7d78f0], MOTE: Tones = [0x8f86ff, 0xc4bcff, 0xf4f0ff];
