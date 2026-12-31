@@ -27,7 +27,7 @@ export function countsStill(ms: number): number {
 const TOGETHER = 200;
 
 /** The number of each boss here. Other enemies have their own, which start at 1. */
-export const BOSS_IDS = { wartlock: 0, seamantis: -1, bellwether: -2, knightshift: -3 } as const;
+export const BOSS_IDS = { wartlock: 0, seamantis: -1, bellwether: -2, knightshift: -3, snufferer: -4 } as const;
 export const TOAD_ID = BOSS_IDS.wartlock;
 /** What a boss tells about itself, so that it can be taunted and angry at a healer. It is part of its `Foe`. */
 export interface Mind {

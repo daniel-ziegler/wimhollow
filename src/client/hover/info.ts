@@ -99,7 +99,7 @@ const packs = (thing: Thing) => { const word = removeWord(thing); return word &&
 const emptied = ({ kind, state }: Thing) => (kind === 'hideaway' || kind === 'chest') && state.open === true;
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const BOSSES: Readonly<Record<'wartlock' | BossKind, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; }, knightshift: 'The Knightshift' };
+const BOSSES: Readonly<Record<'wartlock' | BossKind, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; }, knightshift: 'The Knightshift', snufferer: 'The Snufferer' };
 
 export class Around {
   private flame: THREE.Mesh[] | null = null;

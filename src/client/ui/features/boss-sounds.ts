@@ -26,6 +26,14 @@ export const BOSS_SOUNDS: Readonly<Record<string, (tools: Tools) => void>> = {
   // The clock of the old city, and the quiet before his watchmen come.
   tick: ({ t, p, tone, hiss }) => { hiss(t, 0.03, 5200, 2600, 0.5, 0.001); tone(t, 0.07, 1900 * p, 1500 * p, 0.2, 'square'); tone(t, 0.16, 210, 120, 0.45, 'triangle'); },
   hush: ({ t, tone, hiss }) => { hiss(t, 1.3, 300, 1500, 0.4, 0.7); [196, 233, 294].forEach((f, i) => tone(t + i * 0.16, 1.2, f, f * 0.99, 0.13, 'triangle')); },
+  // Large soft wings, a low breath under a hood, and what happens to lamps.
+  gusts: ({ t, p, tone, hiss }) => { hiss(t, 0.42, 220 * p, 900 * p, 0.75, 0.12); tone(t, 0.34, 120, 48, 0.6); },
+  looms: ({ t, tone, hiss }) => { hiss(t + 0.35, 1.2, 160, 620, 0.5, 0.5); [87, 92].forEach(f => tone(t + 0.5, 1.5, f, f * 0.8, 0.3, 'triangle')); },
+  flutters: ({ t, p, tone, hiss }) => { for (let i = 0; i < 9; i++) hiss(t + i * 0.055, 0.045, 700 * p, 1700 * p, 0.34, 0.012); [740, 622, 698].forEach((f, i) => tone(t + i * 0.12, 0.12, f, f * 0.94, 0.08, 'triangle')); },
+  dims: ({ t, tone, hiss }) => { hiss(t, 2.6, 1500, 120, 0.42, 0.3); [392, 311, 233, 175].forEach((f, i) => tone(t + i * 0.55, 0.8, f, f * 0.92, 0.17, 'triangle')); },
+  lampout: ({ t, tone, hiss }) => { hiss(t, 0.3, 2600, 500, 0.4, 0.004); tone(t, 0.25, 520, 210, 0.14, 'triangle'); },
+  lit: ({ t, tone, hiss }) => { hiss(t, 0.12, 900, 3200, 0.3, 0.02); [523, 784].forEach((f, i) => tone(t + 0.04 + i * 0.07, 0.3, f, f, 0.16, 'triangle')); },
+  blazes: ({ t, p, tone, hiss }) => { hiss(t, 0.5, 420 * p, 1900 * p, 0.75, 0.05); hiss(t + 0.12, 0.6, 900, 240, 0.5, 0.05); tone(t, 0.4, 130, 52, 0.6); },
   // Scissors, needles and thread.
   snips: ({ t, hiss, tone }) => { for (const d of [0.7, 1.35]) { hiss(t + d, 0.07, 3200, 6400, 0.5, 0.02); tone(t + d + 0.05, 0.12, 2900, 2700, 0.12, 'triangle'); } },
   snip: ({ t, tone, hiss }) => { hiss(t, 0.1, 2600, 6800, 0.8, 0.02); tone(t + 0.04, 0.22, 2500, 2350, 0.2, 'triangle'); tone(t + 0.04, 0.09, 420, 180, 0.4); },

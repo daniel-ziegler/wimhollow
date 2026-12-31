@@ -122,6 +122,7 @@ export class Adventuring implements App {
   restMouse() { this.links.restMouse(); }
   ground(clientX: number, clientY: number, high?: number) { return this.view.ground(clientX, clientY, high); }
   look(at: Look | null) { this.view.look = at; }
+  room(at: { tall: number; up: number } | null) { this.view.room = at; }
   get looking() { return this.view.look; }
   get using() { return this.offer ?? this.target; }
   pin(element: HTMLElement, at: Pin | null) { if (at) this.view.pins.set(element, at); else { this.view.pins.delete(element); element.hidden = true; } }

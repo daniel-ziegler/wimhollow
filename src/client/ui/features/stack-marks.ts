@@ -28,7 +28,7 @@ const ROOM = { stars: 0.24, warns: 0.42, takes: 45 };
 /** How much room is taken above the health bar of this enemy, below the symbols. */
 export const roomOver = (imp: SeenImp) => (rankWays.tier === 'body' || tierOf(imp.rank) === 'grunt' ? 0 : ROOM.stars + overStars(imp.kind, imp.rank, kindOf(imp).power?.size ?? 1)) + (imp.warns ? ROOM.warns : 0);
 /** Over the head of a boss, in tiles. Its health is at the top of the screen. */
-const BOSS = { wartlock: 3.9, bellwether: 3.6, seamantis: 3.9, knightshift: 2.5 } as const;
+const BOSS = { wartlock: 3.9, bellwether: 3.6, seamantis: 3.9, knightshift: 2.5, snufferer: 5.6 } as const;
 /** They fade in the last moments of their stacks, in milliseconds. */
 const FADES = 500;
 /** Over the frame of the bar, in tiles. The view looks down at this angle, so a tile that stands up is shorter on the screen than one that lies across it. */

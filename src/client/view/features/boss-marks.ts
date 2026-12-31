@@ -13,7 +13,7 @@ export const flat = (color: number, opacity: number) => new THREE.MeshBasicMater
 /** A strip or a fan that is on the ground now. */
 interface Shown { mark: Extract<Mark, { shape: 'lane' | 'wedge' }>; group: THREE.Group; mesh: StripMesh; look: StripLook; side: 1 | -1; age: number; lands: number; turns: boolean; off: number }
 /** What each strip and wedge of theirs looks like. */
-const WAYS: Readonly<Record<string, StripLook>> = { stitch: 'shears', seam: 'seam', thread: 'thread', slash: 'slash', horns: 'horns', '': 'bolt', trick: 'bolt' };
+const WAYS: Readonly<Record<string, StripLook>> = { stitch: 'shears', seam: 'seam', thread: 'thread', slash: 'slash', horns: 'horns', charge: 'charge', '': 'bolt', trick: 'bolt' };
 const FADES = 0.22;
 
 export class Marks {
