@@ -95,10 +95,10 @@ export function shoot(adventure: Adventure, by: Player, piece: SlotBuild, way: B
   send(adventure, press, way, { x: by.x + Math.sin(dir) * start, z: by.z + Math.cos(dir) * start }, dir, way.stays && to !== null ? Math.max(0.1, Math.min(far, to - start)) : far, grown(way.size, charge) * piece.bigger, way.part);
 }
 /** The plain bolt that a patch throws (casts.ts). It throws nobody back, as with its Fireball. */
-export function flingBolt(adventure: Adventure, by: Player, dir: number, damage: number, own: readonly Element[]) {
+export function flingBolt(adventure: Adventure, by: Player, dir: number, damage: number, own: readonly Element[], might = 1) {
   const { weapon } = buildOf(adventure, by).slots, way = BOLTS.none!;
   if (!weapon) return;
-  const piece: SlotBuild = { ...weapon, elements: own, element: own[0] ?? null, bigger: 1 }, start = adventure.land.stopsShot(by.x + Math.sin(dir) * START, by.z + Math.cos(dir) * START, 0.06) ? 0 : START;
+  const piece: SlotBuild = { ...weapon, elements: own, element: own[0] ?? null, might, bigger: 1 }, start = adventure.land.stopsShot(by.x + Math.sin(dir) * START, by.z + Math.cos(dir) * START, 0.06) ? 0 : START;
   send(adventure, { by, piece, damage, stagger: 0, charge: 0, heard: new Set(), struck: false, stacks: new Map(), flung: true }, way, { x: by.x + Math.sin(dir) * start, z: by.z + Math.cos(dir) * start }, dir, 9, way.size[1], way.part);
 }
 const coneOf = ({ far, half }: NonNullable<BoltWay['pours']>, piece: SlotBuild, charge: number) => ({ far: round(grown(far, charge) * piece.bigger), half: round(grown(half, charge)) });
@@ -106,7 +106,7 @@ const coneOf = ({ far, half }: NonNullable<BoltWay['pours']>, piece: SlotBuild, 
 function strike(adventure: Adventure, press: Press, who: Enemy, dir: number, part: number, push: number, { drag = false, soft = false, stacks = Infinity } = {}) {
   const { by: player, heard, piece } = press, damage = round(press.damage * part), move = heard.size ? 0 : LAST;
   if (press.flung) dealsAs('ability', () => { harm(adventure, player, who, damage); }); else if (soft) dealsAs('ability', () => { slowly(adventure, player, who, damage, much => { harm(adventure, player, who, much); }); }); else wield(adventure, player, who, dir, { damage, stagger: press.stagger * part, push, ...(!push && { still: true }), ...(drag && push > 0 && { drag }) });
-  if (press.flung) { if (piece.elements.length) soak(adventure, player, piece.elements, [{ who, damage }]); return; }
+  if (press.flung) { if (piece.elements.length) soak(adventure, player, piece.elements, [{ who, damage }], false, piece.might); return; }
   const has = press.stacks.get(who) ?? 0; press.stacks.set(who, has + 1);
   if (heard.has(who)) { if (SPIRIT.on && has < stacks) soak(adventure, player, piece.elements.slice(0, 1), [{ who, damage }]); return; }
   heard.add(who);

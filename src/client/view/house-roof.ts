@@ -100,7 +100,7 @@ function dormerShape(look: Look, high: number, slope: number): THREE.BufferGeome
   const half = straw ? 0.6 : 0.35, xs = Array.from({ length: 17 }, (_, i) => -half + 2 * half * i / 16), wall = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-half, foot - 0.12), ...xs.map(x => new THREE.Vector2(x, Math.max(foot - 0.1, foot + over(x) - 0.06))), new THREE.Vector2(half, foot - 0.12)]), { depth: 0.08, bevelEnabled: false }).translate(0, 0, FACE - 0.08);
   wall.computeVertexNormals(); all.push(bare(soft(wall, tones[0]!)));
   const w = straw ? 0.25 : 0.19, sill = foot + 0.07, spring = sill + (straw ? 0.28 : 0.2), arch = (r: number, low: number, z: number, deep: number, of: Tones) => { const s = new THREE.Shape(); s.moveTo(-r, low); s.lineTo(r, low); s.lineTo(r, spring); s.absarc(0, spring, r, 0, Math.PI, false); s.lineTo(-r, low); const g = new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, z); g.computeVertexNormals(); return soft(g, of); };
-  all.push(arch(w + 0.045, sill - 0.03, FACE - 0.02, 0.05, trim), bare(arch(w, sill, FACE + 0.02, 0.02, PANE)), box(0.026, spring + w - sill, 0.03, bar, [0, (sill + spring + w) / 2, FACE + 0.045]), box(w * 2, 0.026, 0.03, bar, [0, spring, FACE + 0.045]), box(w * 2 + 0.2, 0.06, 0.14, trim, [0, sill - 0.03, FACE + 0.03]));
+  all.push(arch(w + 0.045, sill - 0.03, FACE - 0.02, 0.05, trim), bare(arch(w, sill, FACE + 0.02, 0.02, PANE)), box(0.042, spring + w - sill, 0.03, bar, [0, (sill + spring + w) / 2, FACE + 0.045]), box(w * 2, 0.042, 0.028, bar, [0, spring, FACE + 0.045]), box(w * 2 + 0.2, 0.06, 0.14, trim, [0, sill - 0.03, FACE + 0.03]));
   return all;
 }
 

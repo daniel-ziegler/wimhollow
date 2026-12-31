@@ -16,6 +16,7 @@ import { pressedAt } from '../pace';
 import { closestIn, Seen } from '../seen';
 import type { Game, Person } from '../game';
 import type { Clear } from '../keep-clear';
+import { fly, shardShape } from '../shards';
 import { TO_CAMERA } from '../mining/rock';
 import { Bits } from '../view/features/bits';
 import type { Near, Scene } from '../view/features/scene';
@@ -123,7 +124,7 @@ export class Chopping implements Scene {
   private readonly cutsShown = Array.from({ length: 4 }, () => [flat(slashShape(0.2), GOLD, 17), flat(slashShape(0.09), 0xffffff, 18)] as const); private slashes: Slash[] = [];
   private readonly wedges: { at: THREE.Vector3; speed: THREE.Vector3; turn: THREE.Quaternion; axis: THREE.Vector3; age: number; look: TreeLook; size: number; tall: number; floor: number }[] = [];
   private readonly flash = [flat(starShape(0.34), GOLD, 16), flat(starShape(0.3), CREAM, 17)]; private flashed = { at: -1e9, size: 1 };
-  private readonly wave = flat(new THREE.RingGeometry(0.9, 1, 40), CREAM, 16);
+  private readonly wave = flat(shardShape(), CREAM, 16);
   /** A Shockwave runs over the ground: a band of light with a thin line of ink at its edge. */
   private readonly ripples = [lying(0.9, 0.99, CREAM), lying(0.99, 1.01, INK)]; private rolls = { x: 0, z: 0, reach: 1, at: -1e9 };
   private readonly dot = [flat(new THREE.CircleGeometry(0.085, 20), INK, 14), flat(new THREE.CircleGeometry(0.055, 20), CREAM, 15)]; private readonly glint = flat(starShape(0.2), 0xffffff, 16);
@@ -801,7 +802,7 @@ export class Chopping implements Scene {
     this.flash.forEach((f, i) => { f.visible = q < 1; f.scale.setScalar(this.flashed.size * (i ? 0.62 : 1) * (q < 0.3 ? 0.6 + q * 1.5 : 1.05 - (q - 0.3) * 1.4)); });
     const { rolls } = this, goes = (now - rolls.at) / QUAKE.lasts;
     for (const [i, m] of this.ripples.entries()) { m.visible = goes >= 0 && goes < 1; if (!m.visible) continue; m.position.set(rolls.x, heightAt(rolls.x, rolls.z) + 0.12, rolls.z); m.scale.setScalar(rolls.reach * (0.12 + 0.88 * out3(goes))); paint(m, i ? INK : CREAM, (i ? 0.9 : 0.75) * (1 - goes ** 2)); }
-    const w = (now - this.flashed.at) / 380; this.wave.visible = w < 1; this.wave.scale.setScalar(this.flashed.size * (0.4 + 1.3 * out3(clamp(w)))); paint(this.wave, CREAM, 0.8 * (1 - clamp(w)));
+    fly(this.wave, (now - this.flashed.at) / 380); this.wave.scale.setScalar(this.flashed.size * 1.7);
     this.cutsShown.forEach((pair, i) => { const s = this.slashes[i], p = s ? (now - s.from) / 300 : 1; pair.forEach((m, k) => { m.visible = !!s && p < 1; if (!s || p >= 1) return; const goes = out3(clamp(p / 0.35)), fades = 1 - clamp((p - 0.35) / 0.65); m.position.copy(s.at); m.quaternion.copy(upright(s.turn)); m.scale.set(s.size * (0.25 + 0.75 * goes), s.size * (0.25 + 0.75 * fades), 1); paint(m, k ? 0xffffff : s.color, Math.min(1, fades * 1.6)); }); });
   }
   /** The track of the light: gold where a blow is perfect, teal where it is good and thin dashes where it misses, and the light itself with its tail. Every part is exactly as wide as the rules say. */

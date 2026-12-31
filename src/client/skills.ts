@@ -1,8 +1,6 @@
 // What you have learned about each profession and which knacks you picked, as the server last said. The lists are in rules/professions.ts.
 import { armsFrom, CRAFT_IDS, KNACK, KNACKS, landed, levelAt, NO_FLOW, openPicks, stacksFrom, waterFrom, wideFrom, type Big, type Craft, type Flow, type KnackId } from '../rules/professions';
 
-/** Whether the older trial of gathering is on, which no world has any more. */
-export const trial = { on: false };
 export const learned = Object.fromEntries(CRAFT_IDS.map(craft => [craft, 0])) as Record<Craft, number>;
 /** In the order that you picked them. */
 export const picked = new Set<KnackId>();
