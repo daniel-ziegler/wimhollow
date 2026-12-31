@@ -13,6 +13,8 @@ import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { LANDS, WORLDS, STAYED } from '../src/rules/lands';
 import type { Player } from '../src/rules/world';
 import { World } from '../src/rules/world';
+import { RARE_DROPS } from '../src/rules/features/drops';
+import { RARE_KINDS } from '../src/rules/features/rares';
 
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 function world(seed = 1) {
@@ -117,3 +119,33 @@ it('the villages of the imps stand only in worlds that began with them, and an o
   expect(now.huts).toBeGreaterThan(1); expect(now.homes.length).toBeGreaterThan(2); expect(now.homes.every(d => d.stays)).toBe(true);
   expect(before.huts).toBe(0); expect(before.homes.length).toBeGreaterThan(3); expect(before.homes.some(d => d.stays)).toBe(false);
 }, 60_000);
+
+it('of each rare enemy only one is there, in another area each night, and it gives its rare thing once a night', () => {
+  let now = nextNight(1e12) + 1000, n = 5;
+  const keep = () => {}, begin = (notes: typeof NEW_ADVENTURE.notes = []) => {
+    const made = new World(LANDS[WORLDS.divided]()), adventure = new Adventure(made, { ...structuredClone(NEW_ADVENTURE), notes }, { now: () => now, random: () => (n = (n * 16807) % 2147483647) / 2147483647, cleared: keep, tell: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, true, true);
+    adventure.remember('guide:step', 99);
+    const ada = made.join('Ada', 0); adventure.joined(ada);
+    return { adventure, ada, dens: densOf(adventure).finish() };
+  };
+  let w = begin();
+  const run = (ms: number) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; FEATURES.combat.step!(w.adventure); } };
+  const there = (kind: string, home: { x: number; z: number }) => { w.adventure.moveTo(w.ada, 5, 5); run(500); w.adventure.moveTo(w.ada, home.x + 20, home.z); run(1000); return [...impsIn(w.adventure).values()].filter(i => i.kind === kind && i.state !== 'dead' && far(i, home) < 12); };
+  for (const kind of RARE_KINDS) {
+    const homes = w.dens.all.filter(d => d.rare === kind), first = w.dens.rareHome(kind)!, item = RARE_DROPS[kind], has = () => w.adventure.bag(w.ada)[item] ?? 0;
+    expect(homes.length, kind).toBeGreaterThan(2);
+    for (const home of homes) expect(there(kind, home), kind).toHaveLength(home === first ? 1 : 0);
+    // All of its parts have to go. The last one brings the find, and only once.
+    const had = has();
+    there(kind, first);
+    for (let i = 0; i < 4000 && [...impsIn(w.adventure).values()].some(o => o.kind === kind && o.state !== 'dead'); i++) { for (const imp of impsIn(w.adventure).values()) if (imp.kind === kind && imp.state !== 'dead') harm(w.adventure, w.ada, imp, 500); run(STEP_MS); }
+    expect(has() - had, kind).toBe(1);
+    expect(there(kind, first), kind).toHaveLength(0);
+  }
+  // A world that starts again before the next night doesn't bring them back, and the next night they are somewhere else.
+  w = begin(w.adventure.noted('rare:').map(id => [`rare:${id}`, w.adventure.recall(`rare:${id}`)!]));
+  for (const kind of RARE_KINDS) { const home = w.dens.rareHome(kind)!; expect(there(kind, home), kind).toHaveLength(0); }
+  const before = RARE_KINDS.map(kind => w.dens.rareHome(kind)!);
+  now = nextNight(now) + 1000;
+  RARE_KINDS.forEach((kind, i) => { const home = w.dens.rareHome(kind)!; expect(home).not.toBe(before[i]); expect(there(kind, home), kind).toHaveLength(1); });
+}, 120_000);

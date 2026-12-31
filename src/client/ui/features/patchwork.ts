@@ -42,7 +42,7 @@ import { inGroups, MANY, ROLE_ROW, type Role } from '../patch-groups';
 import { BORDERS, widthsOf } from './patchwork-widths';
 import { appears, auras, back, bridge, edgeLit, LAYERS, GROUND, halo, LINE, linen, MOTES, picks, seam, veil, type Helps } from './patchwork-cloth';
 import { allOf, clothAt, clothsOf, clusterAt, framed, handleOf, inGroup, joined, placeGroup, toggled } from './patchwork-group';
-import { FREE, mostLogical, OTHERWISE, SNAP, type Spot as Near } from './patchwork-snap';
+import { mostLogical, OTHERWISE, SNAP, type Spot as Near } from './patchwork-snap';
 import { backAgain, between, fliers, SWAPS, play, showWay, swapMark, swapped, swapWays, type Swap } from './patchwork-swap';
 import { dusk, powers, roomForPiece, roomForPocket, ShowsHow, TINT, tints, verdict, whyNoRoom, withPockets } from './patchwork-place';
 import { stepsTip, sumCards } from './patchwork-sum';
@@ -732,8 +732,6 @@ export const patchwork: StartScreen = app => {
     /** How many patches do nothing. */
     const idle = (b: Board, does = work(b)) => b.pieces.filter((_, i) => whyNot(b, i, does)).length;
     // Where it doesn't fit, it still shows under the pointer, with a cross: in between the squares (follow), or on them as it was before.
-    const lies = preview && !preview.ok && !FREE.on ? h!.what === 'group' ? h!.cells.map(([x, y]) => { let dx = x - h!.at[0], dy = y - h!.at[1]; for (let i = 0; i < turn; i++) [dx, dy] = [-dy, dx]; return [hover![0] + dx, hover![1] + dy] as const; }) : preview.cells : null;
-    const no = lies ? `${h!.what === 'piece' && preview!.placed ? `<g opacity=".8">${plainBack(h!.item, lies)}${art(preview!.placed)}${side(preview!.placed)}</g>` : ''}${verdict(lies, 'no')}` : '';
     const rests = !!preview?.ok && (!!preview.placed && whyNot(shown, shown.pieces.findIndex(p => p.item === preview.placed!.item && p.x === preview.placed!.x && p.y === preview.placed!.y), does_) || h!.what === 'group' && idle(shown, does_) > idle(board));
     // A group and a pocket have their line already.
     const yes = preview?.ok ? (rests || h!.what === 'piece' ? verdict(preview.cells, rests ? 'idle' : 'fits') : '') + (makesRoom ? `<g class="ways" style="--wait:${SWAPS.wait}ms">${swapWays(makesRoom)}${preview.swap ? swapMark(preview.cells) : ''}</g>` : '') : '';
@@ -756,7 +754,6 @@ export const patchwork: StartScreen = app => {
       chainNumbers(shown.pieces, does_),
       [...new Set([...does_.off.keys(), ...does_.crowded.keys()])].map(id => (isDry(does_, id) ? dry : stopped)(cellsOf(shown.pieces[id]!))).join(''),
       latest && !shows ? `<g class="new-pocket"><path d="${around([latest], Q, 1, 14)}"/></g>` : '',
-      no,
       lesson && !(moving && preview?.ok) ? powers([lesson.pendant, ...[lesson.patch ?? lesson.move].flatMap(to => (to ? [to.cells] : []))]) : '',
       // What is picked shows above everything that is sewn, and only the handles above that.
       ringed,
@@ -1009,9 +1006,9 @@ export const patchwork: StartScreen = app => {
   /** The square below the middle of the one that hangs at the pointer. A group that is dragged a little past the edge stays at the edge. */
   const hovers = (e: PointerEvent) => { const [x, y] = exactly(e); aim = [x - slips[0], y - slips[1]]; return inside(aim, held?.what === 'group' ? 2 : 0); };
   /** What would come of letting go now, to see whether anything changed since the last move. */
-  const outcome = () => { if (!held || !hover || fights) return ''; const { cells, placed, ok, swap: s } = best(held, hover); return JSON.stringify(FREE.on ? ok ? [cells, placed, !!s] : reasonOf(held, cells) : [hover, ok, cells, placed, !!s]); };
+  const outcome = () => { if (!held || !hover || fights) return ''; const { cells, placed, ok, swap: s } = best(held, hover); return JSON.stringify(ok ? [cells, placed, !!s] : reasonOf(held, cells)); };
   let shows = '';
-  const redraws = (was: Cell | null) => { const now = outcome(); if (now === shows && (FREE.on ? !was === !hover : was?.join() === hover?.join())) return false; shows = now; return true; };
+  const redraws = (was: Cell | null) => { const now = outcome(); if (now === shows && !was === !hover) return false; shows = now; return true; };
   /** What hangs at the pointer, drawn anew only when it changes. slips: how far the pointer is from the middle of the square it has, in squares, so that nothing jumps when it is lifted. */
   let hung = '', slips: readonly [number, number] = [0, 0], lifted: Element | null = null;
   function hang(h: Held, way: number, square: number) {
@@ -1025,9 +1022,9 @@ export const patchwork: StartScreen = app => {
   function follow() {
     const h = held, moving = !!drag?.moving;
     // What was clicked in the list hangs there only over the board.
-    if (!h || !(moving || FREE.on && mouse && hover && 'from' in h && h.from < 0)) { if (!drag || moving) ghost.hidden = true; return; }
+    if (!h || !(moving || mouse && hover && 'from' in h && h.from < 0)) { if (!drag || moving) ghost.hidden = true; return; }
     const tried = hover && !fights ? best(h, hover) : null;
-    if (tried && (tried.ok ? !isHome(h, tried) : !FREE.on)) { ghost.hidden = true; return; }
+    if (tried?.ok && !isHome(h, tried)) { ghost.hidden = true; return; }
     hang(h, turn, grab); ghost.classList.toggle('no', !!tried && !tried.ok);
     if (!moving && mouse) moves(mouse);
     ghost.hidden = false;

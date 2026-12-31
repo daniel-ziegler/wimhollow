@@ -4,7 +4,7 @@
 import { campAt } from '../camps-land';
 import { hasReached, isIntro, isOnOwn, needsImps } from './guide-steps';
 import type { Adventure } from '../adventure';
-import { climbAt, CLIMB_SHRINES } from '../climb';
+import { climbAt, CLIMB_FREE, CLIMB_SHRINES } from '../climb';
 import { fromMountain, mountainOf, onMountain } from '../mountain';
 import type { ThingKind } from '../things';
 import { arrivalOn } from '../waterfall';
@@ -19,6 +19,7 @@ import { manyIn } from './difficulty';
 import { LASTING, lastsAt } from './kinds/lasting';
 import { CAMPS, campSize, crewFor, evenOut } from './camps';
 import { BIG_ROOM, bigOf, homesUp, HUNT_BACK, HUNTS, strongholdAt, type Big, type Hunt } from './hunts';
+import { BEATEN_RARE, QUESTS, RARE, RARE_KINDS, RARES, tierAt, turnOf, type RareKind } from './rares';
 import { mistAt } from './mist';
 import { LIVES, peakAt, PEAKS, placeOf } from './area-mix';
 import { dangerOf, ranksFor } from './tier-spread';
@@ -129,6 +130,8 @@ export interface Den extends Spot {
   crew?: readonly ImpKind[] | null;
   /** Whether it was lived in before. The first time it is exactly at its spot. */
   used: boolean;
+  /** One of the homes of a rare enemy (rares.ts), which is in only one of them at a time. */
+  readonly rare?: RareKind;
   /** In a village (villages.ts), where each group has its own place. */
   readonly stays?: true;
 }
@@ -259,6 +262,31 @@ export class Dens {
     // Every second home of a hunting ground with crews is a pack, because camps only come back at night and nobody could hunt there otherwise.
     let nth = 0;
     if (adventure.gear) for (const den of this.all) if (den !== this.first && !den.start && !gentle.has(den)) den.crew = den.hunt?.crews ? !den.big && nth++ % 2 ? null : den.hunt.crews[Math.floor(random() * den.hunt.crews.length)]! : crewFor(den, this.fromStart(den), roomAt(adventure.land, den.x, den.z), random);
+    if (places && adventure.gear) yield* this.planRares();
+  }
+  /** One home for each rare enemy in each of its areas, between the others, and away from camps, bosses and whatever people come there for. */
+  private *planRares(): Generator<void> {
+    const { adventure } = this, { land } = adventure, { map } = land, made = this.made(), others = [...this.all];
+    const quests = [...adventure.things.values()].filter(t => QUESTS.has(t.kind)), bosses = [map.boss, map.mantis, map.ram].filter(b => b !== undefined);
+    const gap = (at: Spot) => Math.min(...others.map(d => far(d, at)));
+    const good = (at: Spot, up: boolean, inHollow: boolean) => gap(at) >= RARE.apart && (up ? this.isGoodUp(at) : this.isGood(at, inHollow)) && this.isLonely(at, false, made) && (up || roomAt(land, at.x, at.z) >= RARE.room)
+      && !quests.some(t => far(t, at) < RARE.quest) && !bosses.some(b => far(b, at) < RARE.boss) && !campAt(map, at.x, at.z, RARE.camp);
+    const settle = (kind: RareKind, spots: readonly Spot[], inHollow: boolean, up: boolean) => {
+      const best = spots.map(at => ({ at, off: gap(at) })).sort((a, b) => b.off - a.off).find(({ at }) => !this.all.some(d => d.rare === kind && far(d, at) < RARE.other) && good(at, up, inHollow));
+      if (best) this.all.push({ x: best.at.x, z: best.at.z, kind, rare: kind, inHollow, ...(up && { onMountain: true as const }), left: 0, due: 0, used: false });
+    };
+    for (const kind of RARE_KINDS) {
+      const lives = RARES[kind];
+      if ('up' in lives) { if (map.mountain === 'climb') for (const area of lives.up) { settle(kind, CLIMB_FREE.get(area) ?? [], false, true); yield; } continue; }
+      for (const place of lives.in) {
+        // Around the homes that are in this area already, because it can be anywhere on the land and of any shape.
+        const homes = others.filter(d => !d.onMountain && placeOf(land, d) === place), inHollow = homes.some(d => d.inHollow);
+        if (!homes.length) continue;
+        const spots = Array.from({ length: RARE.tries }, () => { const by = homes[Math.floor(adventure.random() * homes.length)]!, way = adventure.random() * Math.PI * 2, r = RARE.apart * (1 + adventure.random()); return { x: by.x + Math.sin(way) * r, z: by.z + Math.cos(way) * r }; });
+        settle(kind, spots.filter(at => placeOf(land, at) === place), inHollow, false);
+        yield;
+      }
+    }
   }
   /** The homes in each area, all of one kind and close together, and the first imps, close to where the first trail ends. */
   private planAreas(regions: readonly Region[]) {
@@ -341,7 +369,7 @@ export class Dens {
     return this.imps.spawn(at.x, at.z, null, kind, rank, lastsAt(kind, dangerOf(this.adventure, den, this.fromStart(den)), rank, this.strong(den) !== null));
   }
   /** How many live together there this time. Only near the start does it matter how many people play. Elsewhere the difficulty changes it, and never for the first imps. */
-  private size(den: Den): number { if (den.start) return Math.min(START.most, START.many + Math.floor(this.adventure.players.size / START.each)); const strong = this.strong(den); if (strong) return strong.length; return den === this.first ? (isIntro(this.adventure) ? this.usual(den) : WIDE.later) : manyIn(this.adventure, this.usual(den)); }
+  private size(den: Den): number { if (den.rare) return 1; if (den.start) return Math.min(START.most, START.many + Math.floor(this.adventure.players.size / START.each)); const strong = this.strong(den); if (strong) return strong.length; return den === this.first ? (isIntro(this.adventure) ? this.usual(den) : WIDE.later) : manyIn(this.adventure, this.usual(den)); }
   private usual(den: Den): number {
     if (den.crew && !den.group) return campSize(dangerOf(this.adventure, den, this.fromStart(den)), () => this.adventure.random());
     const { few } = this.habit(den), group = den.group ?? this.habit(den).group, sum = group.reduce((a, b) => a + b, 0);
@@ -356,11 +384,15 @@ export class Dens {
   /** Who lives there, if it is a stronghold now. */
   strong(den: Den) { return den.big ? strongholdAt(den.big, dangerOf(this.adventure, den, this.fromStart(den))) : null; }
   /** Whether several kinds live there together, or it is a stronghold. Tobias wants all of those whole again each night, and not after some minutes as packs of one kind. */
-  isCamp(den: Den): boolean { return den !== this.first && (!!den.crew || this.strong(den) !== null); }
+  isCamp(den: Den): boolean { return den !== this.first && (!!den.crew || !!den.rare || this.strong(den) !== null); }
   /** How long after one of them was beaten it is full again. */
   backOf(den: Den): number { const { moment } = this.adventure; return this.isCamp(den) ? nextNight(moment) - moment : den.hunt ? HUNT_BACK : den.start ? START.back : den === this.first ? WIDE.soon : DENS.back; }
   /** One of its enemies was beaten. */
-  beaten(den: Den, extra = false) { if (extra) { den.more = Math.max(0, (den.more ?? 0) - 1); return; } den.left = Math.max(0, den.left - 1); den.short = true; den.due = this.adventure.now + this.backOf(den); den.soon = this.adventure.now + DENS.soon; if (!den.left && this.strong(den)) this.adventure.remember(BEATEN + this.nameOf(den), this.adventure.moment + this.backOf(den)); }
+  beaten(den: Den, extra = false) { if (extra) { den.more = Math.max(0, (den.more ?? 0) - 1); return; } den.left = Math.max(0, den.left - 1); den.short = true; den.due = this.adventure.now + this.backOf(den); den.soon = this.adventure.now + DENS.soon; if (den.rare) this.adventure.remember(BEATEN_RARE + den.rare, this.adventure.moment + this.backOf(den)); if (!den.left && this.strong(den)) this.adventure.remember(BEATEN + this.nameOf(den), this.adventure.moment + this.backOf(den)); }
+  /** Where a rare enemy is now, or would be if nobody had beaten it. */
+  rareHome(kind: RareKind): Den | null { const homes = this.all.filter(d => d.rare === kind); return homes[turnOf(kind, this.adventure.moment, homes.length)] ?? null; }
+  /** Whether it is in this one of its homes, and nobody has beaten it since the last night. */
+  private isIn(den: Den & { readonly rare: RareKind }): boolean { return this.rareHome(den.rare) === den && Number(this.adventure.recall(BEATEN_RARE + den.rare) ?? 0) <= this.adventure.moment; }
   /** Which stronghold it is: its area, and the how many-th there. Its spot is another one each time the world starts. */
   private nameOf(den: Den) { return `${den.region?.id ?? this.adventure.land.map.mountain}:${den.kind}:${this.all.filter(d => d.big === den.big).indexOf(den)}`; }
   /** A stronghold that was beaten stays so until the night, also when the world was asleep since then, or people would only have to come back for its prize. */
@@ -380,12 +412,13 @@ export class Dens {
       if (den === this.first || den.start ? waits : calm && quiet) continue;
       const here = living.get(den) ?? [], near = Math.min(Infinity, ...people.map(p => Math.min(far(p, den), ...here.map(imp => far(p, imp)))));
       if (here.length && near > DENS.sleeps) { for (const imp of here) this.imps.all.delete(imp.id); continue; }
+      if (den.rare && !here.length && !this.isIn(den as Den & { readonly rare: RareKind })) continue;
       if (den.crew || den.big) this.call(here);
       if (quiet && !here.length) continue;
       const extra = here.filter(imp => imp.night);
       // Each at a time of its own (goAway in imps.ts).
       if (ending) { for (const imp of extra) imp.leaves ??= now + this.adventure.random() * NIGHT.goes.over; }
-      else if (night !== null && !extra.length && !(calm && (den === this.first || den.start))) this.fill(den, night, people);
+      else if (night !== null && !den.rare && !extra.length && !(calm && (den === this.first || den.start))) this.fill(den, night, people);
       if (here.length > extra.length) {
         // Those who were left of a camp make room for all of them, unless somebody could see it or is in a fight with them.
         if (!den.short || now < den.due || !this.isCamp(den) || near < DENS.unseen || here.some(imp => imp.target !== null)) continue;
@@ -432,6 +465,7 @@ export class Dens {
   /** The ranks of so many who live there, the leader first. fresh: whether all of them come. */
   ranksOf(den: Den, many: number, fresh: boolean): number[] {
     const { adventure } = this, way = this.fromStart(den), strong = this.strong(den);
+    if (den.rare) return [rankOf(tierAt(dangerOf(adventure, den, way)))];
     // Of those who were left the strongest are gone, or people would beat the leader again and again.
     if (strong) return (fresh ? strong : strong.slice(-many)).map(([, tier]) => rankOf(tier));
     const rolled = ranksFor(adventure, den, way, many);

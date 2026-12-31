@@ -2,7 +2,7 @@
 // call to the graphics chip of its own: about 50 for one Totterstack. Fused, there is one call for all colors, one for all lines and one for all shadows.
 // The figure still moves and hides its own parts as before. They stay in the scene, and only say where they are. Those that never move by themselves leave it.
 import * as THREE from 'three';
-import { MOST_PARTS, paintForParts, shadow } from './ink';
+import { fill, MOST_PARTS, paintForParts, shadow } from './ink';
 import { simpler } from './simpler';
 
 const simple = new WeakMap<THREE.BufferGeometry, Map<string, THREE.BufferGeometry>>();
@@ -183,6 +183,8 @@ export class Fused extends THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial
   constructor(private readonly places: Places, private readonly leads: boolean, private readonly whole: Whole, paint: THREE.ShaderMaterial, readonly boundingSphere: THREE.Sphere, private readonly only?: readonly boolean[]) {
     super(shapeOf(whole, places.nodes.map((_, i) => only?.[i] ?? true)), paint);
   }
+  /** The same parts once more, in another paint. */
+  again(paint: THREE.ShaderMaterial) { return new Fused(this.places, false, this.whole, paint, this.boundingSphere, this.only); }
   /** Three.js calls this once for each picture. This is the last thing in its figure, so every part is in its place by now. */
   override updateMatrixWorld(force?: boolean) {
     super.updateMatrixWorld(force);
@@ -235,5 +237,17 @@ export function fuse(figure: THREE.Object3D, except: readonly THREE.BufferGeomet
     partsOf.set(fused, add => nodes.forEach((n, k) => { if (gone[k] && places.shows[k]) add(shapes[k]!, n.matrixWorld); }));
     if (first.material instanceof THREE.MeshBasicMaterial) { const own = { flash: first.material, places, whole, around, culled: first.frustumCulled }, list = skins.get(figure); if (list) list.push(own); else skins.set(figure, [own]); }
     for (const part of parts) if (resting.has(part)) part.removeFromParent(); else part.layers.disableAll();
+  }
+}
+
+/** Makes a fused figure see-through as one whole, over everything it hides, people and marks on the ground too. line: the paint of its ink line. much: 1 for solid. */
+export function veil(figure: THREE.Object3D, line: THREE.Material, much: number) {
+  const paints = [fill, line].map(paintForParts);
+  for (const part of figure.children.filter((o): o is Fused => o instanceof Fused && paints.includes(o.material))) {
+    // First only how near it is, so that none of its parts shows through another.
+    const like = (own: Partial<THREE.ShaderMaterial>) => { const paint = part.material.clone(); paint.uniforms = part.material.uniforms; paint.transparent = true; return Object.assign(paint, own); };
+    const near = part.again(like({ colorWrite: false }));
+    near.renderOrder = 3.4; near.frustumCulled = part.frustumCulled; figure.add(near);
+    part.material = like({ blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor, blendAlpha: much, depthWrite: false }); part.renderOrder = 3.5;
   }
 }
