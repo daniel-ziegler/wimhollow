@@ -23,7 +23,7 @@ export const STAGES = [1, 2 / 3, 1 / 3] as const;
 export const TURNS = { bursts: 1.3, lasts: 2.1 };
 /** Once, in stage 2, below `at` of her health: she stands still, and nothing hurts her, while shadows crawl to her from the edge of the glade, for her to drink. Each one that gets there gives her its part of `heals`. Once all of them are gone she is stunned, so stopping every one pays.
  * each, more: how many for each person, and on top of that. health: of each. from: how far away they begin, in tiles. begins, crawls: when they set out, and how long they take to her, in seconds. */
-export const FEAST = { at: 0.5, each: 2, more: 2, health: 220, from: 10, begins: 1.4, crawls: 11, heals: 0.3, ends: 0.8 };
+export const FEAST = { at: 0.5, each: 2, more: 2, health: 160, from: 10, begins: 1.4, crawls: 11, heals: 0.3, ends: 0.8 };
 /** The tide: first the circle around her is hit and then everything outside of it, or the other way around, and so on. Whoever stays at its edge has one step to go. Her scissors tell what comes first, before anything shows: high up for the circle, down low for the outside.
  * first: when the first one lands, next: from one to the next, shows: how long before, in seconds. close: how far the circle goes. safe: this much of it is safe when the outside is hit. far: how far the outside goes. times: how many in each stage. */
 export const TIDES = { first: 2.2, next: 1.35, shows: 1.5, close: 6, safe: 4.8, far: 15, times: [2, 3, 4], ends: 0.6, hurts: HEAVY * 1.4 } as const;
