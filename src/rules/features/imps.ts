@@ -426,7 +426,10 @@ export class Imps {
     this.homes = safeGround(this.adventure); this.isNight = nightNow(this.adventure) !== null;
   }
 
+  /** How many may still look for a new way in this step. */
+  private looks = 0;
   step() {
+    this.looks = 2;
     for (const imp of this.all.values()) {
       if (this.adventure.gear) this.resent(imp);
       const was = { facing: imp.facing, dir: imp.dir };
@@ -582,7 +585,11 @@ export class Imps {
   /** Goes around whatever is in the way. most: how far to look for one. */
   private walkTo(imp: Imp, goal: { x: number; z: number }, most: number, speed: number) {
     const { now, land } = this.adventure, own = kindOf(imp);
-    if (!imp.via || now >= imp.via.until || far(imp, imp.via) < 0.2) imp.via = { ...wayAround(land, imp, goal, most), until: now + 500 };
+    // Looking all around for a place that can't be reached takes long, so it does that half as often, and only two look anew in one step while they still have a way.
+    if (!imp.via || far(imp, imp.via) < 0.2 || (now >= imp.via.until && this.looks > 0)) {
+      this.looks--;
+      const next = wayAround(land, imp, goal, most); imp.via = { x: next.x, z: next.z, until: now + (next.short ? 1000 : 500) };
+    }
     const straight = Math.atan2(imp.via.x - imp.x, imp.via.z - imp.z), way = own.room ? wayRound(land, imp, straight, far(imp, imp.via), own.room, imp.side) : null;
     if (way) imp.side = way.side;
     const angle = way?.angle ?? this.around(imp, straight, far(imp, imp.via)), k = Math.min(1, STEP * 9);
