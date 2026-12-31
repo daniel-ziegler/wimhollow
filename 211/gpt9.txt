@@ -1,0 +1,70 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press KEY                   a short press of any key (put the key in place of KEY), also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. It does nothing while a window is open on the screen. You can walk with keys too
+press KEY x4                  four times
+hold KEY 1500               hold a key for so many milliseconds, at most 6000
+hold KEY+KEY 800             two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold KEY 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+WASD walk, click hit, E interact, I inventory, M map. Have 5 stones and 5 branches for workbench. Crystal needs power; Ondalo may help. Puzzle is purple glowing slab near ruined stone tablet, north of southern fork.
+
+WHAT YOU DID SO FAR (you have played for about 2 minutes 2 seconds)
+Turn 0. You thought: I start a new game with the settings as they are.
+   You did: wait 500; click 640 325; wait 800; click 690 553; wait 1000
+Turn 1. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 2. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 3. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 4. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+   Words that came up and went away again meanwhile: "But now you awake!"
+Turn 5. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 6000
+Turn 6. You thought: Here goes, I look around first.
+   You did: wait 1500
+Turn 7. You thought: I keep watching.
+   You did: wait 6000; wait 6000
+Turn 8. You thought: Oh, the little bunny ears are adorable. I want a forest green cloak with a golden scarf, then let's see where we're going.
+   You did: click 1185 286; click 1098 357; click 923 478; click 968 595; click 758 438; wait 1000; click 1103 697; wait 5000
+   Words that came up and went away again meanwhile: "HoodLittle ears" "CloakFern" "RimButter" "ScarfSunflower"
+Turn 9. You thought: That little spirit seems friendly. I'll head off the rocks and see if I can pick up those sticks or knock something out of a tree.
+   You did: walk 702 379; wait 2500; walk 819 420; press E; click 650 403 x3; walk 1007 337; press E; walk 916 244; click 640 340 x5; wait 1500
+   Words that came up and went away again meanwhile: "ETake" "Branch" "Good dry wood, for a workbench and for walls."
+Turn 10. You thought: Both stones and branches are for a workbench, so I'll gather a few of each. Then I want to check out that floating blue crystal upstream.
+   You did: walk 700 460; press E; walk 505 544; press E; walk 992 501; press E; walk 750 379; press E; walk 345 94; press E
+   Words that came up and went away again meanwhile: "ETake" "Branch" "EPet"
+Turn 11. You thought: Ah, the crystal needs power, and I have no idea who Ondalo is yet. I'll grab those sticks and follow the path north to see what's up there.
+   You did: walk 687 254; press E; walk 778 180; press E; walk 686 151; press E; walk 728 65; hold W 2500; press M
+   Words that came up and went away again meanwhile: "Branch" "Stone"
+Turn 12. You thought: Oh, the actual dirt path is back south! I'll head back past the crystal and check out that little striped marker by the pond.
+   You did: press M; hold S 2600; hold S+A 1000; hold S 2800; press E; hold S 2200; press E; press M
+   Words that came up and went away again meanwhile: "ETouch"
+Turn 13. You thought: That blue glow at the southern end of the path looks promising. I'll head around the waterfall and see if that's our puzzle.
+   You did: press M; hold S+D 1800; hold S 2500; press E; hold S+D 1800; hold S 3500; press E; wait 1500; press M
+Turn 14. You thought: Huh, I'm still way north of the fork. I'll try walking farther east before heading straight down the trail.
+   You did: press M; hold D 2200; hold S+D 3000; hold S 4500; hold S+D 1800; hold S 5000; press E; wait 1500; press M
+   Words that came up and went away again meanwhile: "A game, how fun."
+Turn 15. You thought: Oops, I ran right past the puzzle! That stone tablet just north of me probably explains what to do with the glowing purple thing.
+   You did: press M; hold W+A 1200; hold W 2100; press E; wait 2500; press M
+
+It is your turn now.
