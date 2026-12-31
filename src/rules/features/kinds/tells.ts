@@ -11,7 +11,8 @@ export const TELLS = { on: false };
  * imp: `again` for every slash after the first, which shows long enough already. It stands still and doesn't turn for `lock` longer before each.
  * cub: `wind` for a plain slash. An Elite's draws back longer as it is (`drawn` in place of it). `rend` for its last, big one, of which it stands still for `lock` longer.
  * totter: a slam after the first comes at least so late (`least`), however strong the tower is. `sweep` for the big one all around it. One that slams three times rests for `rests` less. */
-export const LONGER = { imp: { again: 100, lock: 60 }, cub: { wind: 170, drawn: 60, rend: 150, lock: 60 }, totter: { least: 430, sweep: 200, rests: 300 } };
+// (thistlurk: it draws back for `wind` longer, stands still and doesn't turn for `lock` more of that, and rests that much less. rock: how much longer a Snare imp holds its rock up.)
+export const LONGER = { thistlurk: { wind: 130, lock: 40 }, rock: { wind: 120 }, imp: { again: 100, lock: 60 }, cub: { wind: 170, drawn: 60, rend: 150, lock: 60 }, totter: { least: 430, sweep: 200, rests: 300 } };
 export function useTells(on: boolean) { if (TELLS.on !== on) { TELLS.on = on; for (const forget of FORGET) forget(); } }
 /** `ms` with the swings that announce themselves, and nothing without. */
 export const longer = (ms: number): number => (TELLS.on ? ms : 0);
@@ -29,14 +30,16 @@ export type PaceId = keyof typeof PACES;
 export const isPace = (id: string | undefined): id is PaceId => id !== undefined && Object.hasOwn(PACES, id);
 export const PACE: { now: PaceId } = { now: 'today' };
 /** The kinds that all of this is about so far. */
-const TOLD: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'totter']);
+const TOLD: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'totter', 'thistlurk', 'moletain', 'netter']);
 export const tempoOf = (kind: ImpKind) => PACES[TOLD.has(kind) ? PACE.now : 'today'];
 /** The `form` of the cub's big slash, REND in thistle-cub.ts. */
 const TEARS = 1;
 /** A slam takes a lot as it is, so it gains only this part of `hits`. */
 const SLAMS = 0.5;
+/** Attacks that keep their mark, of the kinds that have both: a whirl of an Elite's, which comes back, one from far away, and the charge under the ground. */
+const isBig = (imp: Imp) => (imp.kind === 'thistlurk' && (isScary(imp) || !!imp.memory.closing)) || (imp.kind === 'moletain' && imp.state === 'spring');
 /** So many times as much for what it hits with right now. */
-export const weightOf = (imp: Imp): number => ((imp.kind === 'cub' && imp.form === TEARS) || (imp.kind === 'totter' && isScary(imp) && (imp.memory.slams ?? 0) > 1) ? 1 : 1 + (tempoOf(imp.kind).hits - 1) * (imp.kind === 'totter' ? SLAMS : 1));
+export const weightOf = (imp: Imp): number => (isBig(imp) || (imp.kind === 'cub' && imp.form === TEARS) || (imp.kind === 'totter' && isScary(imp) && (imp.memory.slams ?? 0) > 1) ? 1 : 1 + (tempoOf(imp.kind).hits - 1) * (imp.kind === 'totter' ? SLAMS : 1));
 /** Whether the round that it is in ends with its big attack. Call `rounds` once as each begins. */
 export const endsBig = (imp: Imp): boolean => (imp.memory.rounds ?? 1) % tempoOf(imp.kind).big === 0;
 export const rounds = (imp: Imp) => { imp.memory.rounds = (imp.memory.rounds ?? 0) + 1; };
