@@ -74,7 +74,7 @@ export const GEAR_ITEMS = {
   ramhorn_bow: { name: 'Birch Bow', group: 'weapons', wear: 'weapon', bow: true },
   cloud_staff: { name: 'Silver Wand', group: 'weapons', wear: 'weapon' },
   /** One of the endgame weapons. A late boss teaches its recipe, see FROM_BOSSES in teaches.ts. */
-  moonwood_lantern: { name: 'Moonwood Lantern', group: 'weapons', wear: 'weapon' },
+  moonwood_lantern: { name: 'Moonwood Harp', group: 'weapons', wear: 'weapon' },
   nightglass_halberd: { name: 'Nightglass Halberd', group: 'weapons', wear: 'weapon', both: true },
   nightglass_daggers: { name: 'Nightglass Daggers', group: 'weapons', wear: 'weapon' },
   edelweiss_spear: { name: 'Silver Spear', group: 'weapons', wear: 'weapon', both: true },
@@ -104,6 +104,8 @@ export const GEAR_ITEMS = {
   // What goes on the patchwork board.
   // One small patch for each element. Its arrow turns what it points at into that.
   fire_patch: { name: 'Fire Patch', group: 'weapons' }, lightning_patch: { name: 'Lightning Patch', group: 'weapons' }, life_patch: { name: 'Life Patch', group: 'weapons' },
+  // On trial, only on boards of the lab (LAB_ONLY in items.ts).
+  lesser_fire: { name: 'Lesser Fire Patch', group: 'weapons' }, greater_fire: { name: 'Greater Fire Patch', group: 'weapons' }, lesser_wind: { name: 'Lesser Wind Patch', group: 'weapons' }, greater_wind: { name: 'Greater Wind Patch', group: 'weapons' }, spirit_bolt: { name: 'Spirit Bolt', group: 'weapons' }, seed_pod: { name: 'Seed Pod', group: 'weapons' },
   fireball_patch: { name: 'Fireball', group: 'weapons' }, bolt_patch: { name: 'Lightning Bolt', group: 'weapons' }, healing_patch: { name: 'Healing Light', group: 'weapons' }, knife_patch: { name: 'Throwing Knives', group: 'weapons' },
   whirlwind_patch: { name: 'Whirlwind', group: 'weapons' }, claw_patch: { name: 'Shadow Claw', group: 'weapons' }, sunbeam_patch: { name: 'Sunbeam', group: 'weapons' },
   wind_patch: { name: 'Wind Patch', group: 'weapons' }, shadow_patch: { name: 'Shadow Patch', group: 'weapons' }, radiance_patch: { name: 'Radiance Patch', group: 'weapons' },

@@ -1,4 +1,5 @@
 // Small islands with one enemy camp each, for the page where camps are tried (/?test=camps). Only the ground is here. Who lives there and what happens is in features/isles/.
+import { type AreaId, AREAS } from './areas-map';
 import type { LandmarkLook } from './things';
 import type { Deck } from './decks';
 import { atRockFace, stepDown } from './divided-land';
@@ -32,10 +33,10 @@ interface Ground {
   readonly boards?: readonly (readonly [fromRight: number, fromUp: number, toRight: number, toUp: number])[];
   /** A path of bare earth, from spot to spot. */
   readonly paths: readonly (readonly At[])[];
-  /** Purple ground, like the Mushroom Hollow. */
+  /** The area of the world that it belongs to, so that its ground looks like there. */
+  readonly home?: AreaId;
+  /** Violet ground without an area of its own, like the Mushroom Hollow. */
   readonly hollow?: true;
-  /** The same in one place only, right, up and how far. */
-  readonly darkness?: readonly [right: number, up: number, radius: number];
   /** Its edge is of rocks, without trees. */
   readonly rocky?: true;
   /** Where the ground steps up, from the right end to the left one: a rock face, with stairs where a path crosses it. Everyone walks on flat ground, see drops.ts. */
@@ -63,6 +64,7 @@ export const isIsle = (value: unknown): value is IsleId => ISLE_IDS.some(id => i
 
 export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
   watch: {
+    home: 'giants',
     // A cliff with a forest around its foot, so that it can stand anywhere in the world. Its rock face is climbed in two parts, with a ledge between them, and the village lies on top.
     begins: [3, -36.4], woods: 5,
     ground: [[3, -36, 1, -34, 5.4], [0, -29, 0, -22, 15], [0, -10, 0, 8, 17.4], [0, 16, 0, 18, 13.4]],
@@ -80,24 +82,26 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
       ...edged([[10.1, 12.6], [8.6, 20.8], [5.3, 24.2], [0, 25.4], [-5.3, 24.2], [-8.6, 20.8], [-10.4, 12.6]])],
   },
   lamps: {
+    home: 'glow',
     begins: [0, -23],
-    // The leader's hill stands in the middle, behind a wall of rock that nobody gets up, so that everybody sees it right away and has to go around. At the left and at the right, over the water, a flight of stairs leads to a ledge with a lamp, and from there a neck of land to the hill.
+    // The leader's hill stands in the middle, behind a wall of rock that nobody gets up, so that everybody sees it right away and has to go around. At the left and at the right, over the water, a flight of stairs leads to a ledge with a glowing stone, and from there a neck of land to the hill.
     // The dark hollow lies behind the left ledge.
     ground: [[0, -24, 0, -19, 4.8], [0, -12.6, 0, -11.4, 6.8], [-6, -11.6, -14.4, -10.8, 4], [6, -11.6, 14.4, -10.8, 4], [0, 0.4, 0, 4.4, 8], [-14.8, -2.6, -14.8, 0.6, 5.2], [14.8, -2.6, 14.8, 0.6, 5.2], [-9.6, 4, -7, 4, 2.3], [9.6, 4, 7, 4, 2.3], [-14.4, 5, -14, 7, 2.8], [-14, 11.2, -13.4, 11.6, 5.4], [-8.6, 10.6, -6, 9.4, 2]],
     ponds: [[-8.7, -5.4, -8.6, -1.2, 1.3], [8.7, -5.4, 8.6, -1.2, 1.3]],
     paths: [[[0, -27], [0, -13.4], [0, -11.4]], [[0, -12.4], [-8, -11.6], [-14, -10.8], [-14.8, -7], [-14.8, -2], [-13.4, 2.6], [-9, 4], [-3, 2.4], [0, 1.8]], [[0, -12.4], [8, -11.6], [14, -10.8], [14.8, -7], [14.8, -2], [13.4, 2.6], [9, 4], [3, 2.4], [0, 1.8]], [[-13.8, 3], [-14, 9.6]], [[-12, 10.6], [-8, 10.2], [-4, 6], [-1, 3]]],
     stairs: ['stairlogs', 'stairlogs', 'stairstones'], highs: [STEP_HIGH, 2.6, STEP_HIGH],
     rims: [[[19.8, -5.8], [14.8, -6.4], [10, -6]], [[7, -5], [3.6, -5.5], [-3.6, -5.5], [-7, -5]], [[-10, -6], [-14.8, -6.4], [-19.8, -5.8]]],
-    darkness: [-13.8, 11.4, 6.4],
     bare: [[-7, -4, 7, -4, 2], [-10, -8.4, 10, -8.4, 3]],
     stands: [[-18.6, -1.4, 'rock', 1.2], [-11, -2.4, 'rock', 1.1], [-19, 2, 'bush'], [-17, 14.6, 'mushroom', 1.2], [-10.6, 14.8, 'mushroom', 1.1], [-18, 9.4, 'mushroom'], [-10.8, 7.6, 'mushroom', 0.8], [18.8, 2.4, 'bush'], [11, -2.6, 'rock', 1.1], [-5.4, -15.2, 'bush'], [5.6, -15, 'rock', 1.1], [-6.8, 7, 'rock', 1.1], [6.8, 7, 'bush'], [-6.6, -1.6, 'rock', 0.9], [6.6, -1.6, 'rock', 0.9]],
   },
   quiet: {
+    home: 'birches',
     begins: [0, -25], bare: [[-9, -15.8, 9, -15.8, 2.4]], ground: [[0, -25, 0, -20, 5], [0, -9.4, 0, -6, 9.8], [-10, -4, -13, -3.4, 5.2], [10, -4, 13, -3.4, 5.2], [0, 6, 0, 13, 8.8]],
     paths: [[[0, -28], [0, -4], [0, 11], [-1.6, 11.8], [1.6, 11.8], [1.6, 14.2], [-1.6, 14.2]], [[-12, -4.6], [0, -5.4], [12, -4.6]]], stairs: ['stairlogs'], rims: [[[9.8, 3.4], [5, 4.1], [0, 4.3], [-5, 4.1], [-9.8, 3.4]]],
     stands: [[-8.8, -12.6, 'bush'], [8.8, -13, 'bush'], [-16.6, -1.4, 'rock', 1.1], [16.8, -1.6, 'bush'], [-8.4, 1.6, 'rock', 1.1], [8.6, 1.4, 'rock', 1.1], [-8, 15.4, 'bush'], [8, 14.8, 'bush']],
   },
   harbour: {
+    home: 'brook',
     begins: [-5, -24],
     ground: [[-8, -23, -2, -22, 5.2], [7.4, -6.4, 9.6, -4.4, 5.4], [-6, 12.6, -2.6, 13.6, 4.8], [12, 4, 12.2, 4.4, 2.8], [13, 16, 15, 17, 6.6]],
     // Over the water: to the yard, to the market and its three rows, on to the smokehouse and the ship, and the short way over the small island.
@@ -106,6 +110,7 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
     stands: [[-12.4, -24, 'bush'], [2.4, -20.4, 'rock', 0.9], [13.6, -4, 'bush'], [4.2, -2.6, 'rock', 0.9], [-9.8, 11, 'rock', 1], [20, 16.4, 'bush'], [8.4, 11.8, 'rock', 0.9]],
   },
   terraces: {
+    home: 'flowers',
     begins: [3, -26],
     // It winds up the hill: each step reaches out to the other side than the one below, so that people look down on where they have been.
     ground: [[3, -26, 3, -20, 4.8], [0, -13, 6, -12.6, 5.6], [-9, -3.6, 0, -3.4, 5.4], [1, 5, 9, 5.4, 5.4], [-3, 15, 2.6, 15, 7.6], [0, 7, 0, 13, 7.6], [-1, 16, -1, 19, 9.8]],
@@ -114,6 +119,7 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
     stands: [[-3.6, -16, 'bush'], [10.6, -12, 'bush'], [-13, -5.4, 'bush'], [-13.2, -1.4, 'rock', 1.1], [13.2, 3.4, 'bush'], [12.6, 7.4, 'rock', 1.1], [-8.4, 14.6, 'bush'], [7, 15.6, 'bush']],
   },
   den: {
+    home: 'giants',
     // As in a good zoo: rock all around, a waterhole, ledges to lie on in the sun, and a cave in the shade. Nothing here is made by anybody.
     begins: [0, -27], rocky: true,
     ground: [[0, -28, 0, -20, 5.4], [0, -11, 0, -9, 13.4], [-6, -3, -11, 4, 8.4], [6, -3, 11, 4, 8.4], [-6, 8, 6, 8, 4], [0, 14, 0, 18, 11.6]], ponds: [[-1, -9.6, 0.8, -8.8, 2], [0, -1, 0, 3.6, 2.2]],
@@ -135,7 +141,8 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
     stands: [[-7.6, -14.4, 'rock', 1], [8, -14.8, 'rock', 0.9], [-3.4, -4.8, 'rock', 1.3], [3.4, -4.8, 'rock', 1.2], [-14.6, -8.4, 'bush'], [14.8, -9, 'bush'], [6.6, 13.4, 'rock', 0.8]],
   },
   court: {
-    begins: [0, -26], hollow: true,
+    home: 'caps',
+    begins: [0, -26],
     ground: [[0, -26, 0, -20, 4.8], [0, -13.6, 0, -13, 6.4], [0, -1, 0, 0, 10.4], [-9, 1, -13, 3, 2.6], [-16.6, 4.4, -16, 4.6, 6], [9, 1, 13, 3, 2.6], [16.6, 4.4, 16, 4.6, 6], [0, 14, 0, 18.6, 8.8]],
     paths: [[[0, -29], [0, -9]], [[-8, 0], [-14, 3.4]], [[8, 0], [14, 3.4]], [[0, 5], [0, 19]]],
     stairs: ['stairroots'],
@@ -163,6 +170,7 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
     stands: [[-7.6, -5.4, 'mushroom', 1.2], [7.6, -5.2, 'mushroom', 1.1], [-9, 1, 'mushroom', 1.1], [9, 1.4, 'mushroom', 1.2], [-6.8, 6.8, 'mushroom', 1.2], [6.8, 7, 'mushroom', 1.1], [-3.6, -8.8, 'mushroom', 0.8], [3.8, -8.8, 'mushroom', 0.8], [-9.4, -2.4, 'mushroom', 0.8], [9.2, -2, 'mushroom', 0.8], [-8.8, 4.4, 'mushroom', 0.8], [8.6, 4.8, 'mushroom', 0.8]],
   },
   lair: {
+    home: 'birches',
     // One rock with a flat top, where an old mother lies and looks out.
     begins: [0, -20], rocky: true, ground: [[0, -20, 0, -14, 5.4], [0, -5, 0, -3, 10.4], [0, 5, 0, 6, 10]],
     paths: [[[0, -24], [0, -12], [-3.4, -7], [-3.4, 2], [0, 6]]], dust: [[-0.4, 6, 0.8, 7, 2.6]],
@@ -172,6 +180,7 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
   },
   // ---- a large one: three times as much ground, with several ways ----
   town: {
+    home: 'shelves',
     begins: [-18, -51],
     // Three tongues of land in a bay, a long ledge above them, and the chief's rock.
     ground: [[-20, -49, -15, -46, 6.8], [-20, -42, -20, -32, 7], [-27, -23, -25, -8, 9], [-14, -8, 14, -8, 6.6], [27, -22, 26, -8, 8.8], [-26, 8, -22, 11, 10.4], [-14, 10, 14, 10, 7.4], [-15, 0, 15, 0, 6], [24, 11, 27, 8, 10.4], [0, 14, 0, 22, 8], [0, 29, 0, 33, 11.6]],
@@ -185,6 +194,7 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
   },
   // ---- each about one thing, see features/camp-grounds/ideas.ts ----
   shields: {
+    home: 'puffs',
     // A gap between rocks, and a narrow way around it on each side.
     begins: [0, -26], rocky: true, ground: [[0, -27, 0, -18, 5.4], [0, -9, 0, -3, 12.4], [0, 6, 0, 10, 10.6]],
     paths: [[[0, -30], [0, 8]], [[0, -16], [-6, -13.6], [-9.4, -8], [-9.4, -1], [-4, 3.4]], [[0, -16], [6, -13.6], [9.4, -8], [9.4, -1], [4, 3.4]]], dust: [[-1, 6, 1, 7, 3]],
@@ -192,12 +202,14 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
     stands: [[-4.6, -14.6, 'rock', 0.8], [4.8, -14.4, 'rock', 0.9]],
   },
   well: {
+    home: 'puffs',
     begins: [-1, -26], ground: [[-2, -27, 1, -22, 5.6], [0, 0, 0, 0.4, 7.4], [-18, 1.6, -16.6, 2.4, 5], [16.4, -2.4, 18, -1.4, 4.8], [0.6, 18, 3, 18.4, 5]],
     boards: [[0, -17.6, 0, -6.6], [-13, 1.8, -6.6, 0.8], [12.8, -1.8, 6.6, -0.8], [1.6, 14.2, 0.8, 6.8]],
     paths: [[[-1, -30], [0, -17.6]], [[-17, 2], [-12.6, 1.8]], [[17, -2], [12.4, -1.8]], [[1.8, 18], [1.6, 13.8]]], dust: [[0, 0, 0, 0.6, 5.4]], bare: [[0, -20, 0, -17, 5], [-14, 1, -13, 2, 3]],
     stands: [[-6, -25.6, 'bush'], [5, -26, 'bush'], [-21, 4.4, 'bush'], [20.8, 1, 'bush'], [7, 20, 'bush'], [-3.4, 18.4, 'rock', 1], [6.2, -4, 'rock', 0.9], [-20.4, 1, 'rock', 0.9]],
   },
   brothers: {
+    home: 'shelves',
     // Two rocks in the water with a bridge between them, below a third one with the chest.
     begins: [0, -27], rocky: true, ground: [[0, -28, 0, -19, 5.4], [0, -11, 0, -10, 8.6], [-5, -6, -12, 1, 4.4], [5, -6, 12, 1, 4.4], [-14, 4, -14, 6.4, 8], [14, 4, 14, 6, 8], [-12, 11, -4, 15.6, 3.8], [12, 11, 4, 15.6, 3.8], [0, 16, 0, 17, 5.6]],
     boards: [[-7.4, 4.8, 7.4, 4.4]],
@@ -207,6 +219,7 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
     stands: [[-3.6, -17, 'rock', 0.9], [-17.6, -1.6, 'rock', 1.1], [17.8, -2, 'rock', 1.1]],
   },
   beds: {
+    home: 'flowers',
     begins: [2, -26], ground: [[2, -27, 2, -20, 5.2], [0, -10, 2, -9.6, 11.4], [0, 4, 0, 6, 12.6], [0, 17, 0, 19, 10.4]], ponds: [[8.8, -4.6, 9, -4.4, 1.5], [-10, 7, -10, 7.4, 1.5], [-7.6, 20.4, -7.4, 20.8, 1.5]],
     paths: [[[2, -30], [2, -18], [-2, -12], [-6, -6], [-6, 1], [0, 3], [5, 6], [6, 13], [2, 16], [0, 21]]], stairs: ['stairlogs', 'stairlogs'],
     rims: [[[13, 0.4], [8, -1.6], [2, -2.4], [-2, -2.6], [-6, -2.8], [-10, -2.4], [-14, -0.6]], [[13, 12.6], [9, 10.6], [6, 10], [2, 9.8], [-2, 10.4], [-7, 11.8], [-13, 14]]],
@@ -280,12 +293,8 @@ export function islesLand(): WorldMap {
     const [r, u] = localOf(id, x, z);
     return Math.min(99, 0.9 - within(GROUNDS[id].dust ?? [], r, u), ...GROUNDS[id].paths.flatMap(p => p.slice(1).map((b, i) => away(r, u, p[i]!, b)))) + (noise(x * 0.7, z * 0.7, 613) - 0.5) * 0.8;
   };
-  const purple = (x: number, z: number) => { 
-    const id = isleAt(x, z), { hollow, darkness } = id ? GROUNDS[id] : {};
-    if (!id || !darkness) return hollow ? 1 : 0;
-    const [r, u] = localOf(id, x, z);
-    return Math.max(0, Math.min(1, (darkness[2] - Math.hypot(r - darkness[0], u - darkness[1])) / 1.5));
-  };
+  const purple = (x: number, z: number) => { const id = isleAt(x, z), at = id && GROUNDS[id]; return at && (at.hollow || AREAS.find(a => a.id === at.home)?.hollow) ? 1 : 0; };
+  const homes = (x: number, z: number) => { const id = isleAt(x, z); return AREAS.findIndex(a => a.id === (id && GROUNDS[id].home)); };
   /** Whether somebody stands on planks there. Past the end of one there is only something where it goes on, on land or on another one. */
   const onBoards = (x: number, z: number) => { const id = isleAt(x, z), boards = id && GROUNDS[id].boards; if (!boards) return false; const [r, u] = localOf(id, x, z); const near = boards.filter(b => away(r, u, [b[0], b[1]], [b[2], b[3]]) < 1.15), past = ([a, b, c, d]: (typeof boards)[number]) => { const t = ((r - a) * (c - a) + (u - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2); return t < 0 || t > 1; };
     return near.length > 1 || near.some(b => !past(b)) || (near.length > 0 && shore(x, z) > -1.6); };
@@ -315,10 +324,10 @@ export function islesLand(): WorldMap {
       const dark = purple(at.x, at.z) > 0.5;
       // None in front of a cliff that people should see.
       const hides = (id === 'watch' && Math.abs(r) < 13 && u < -20) || (id === 'supper' && u < -6) || (large && u < 0);
-      if (behind && !rocky && !hides) { if (roll < 0.85) put(dark ? 'hollowtree' : roll < 0.4 ? 'pine' : 'oak', at, size); } else if (roll < (rocky ? 0.3 : 0.2)) put(rocky || roll < 0.08 || dark ? 'rock' : 'bush', at, rocky ? size : 0.9);
+      if (behind && !rocky && !hides) { if (roll < 0.85) put(dark ? 'hollowtree' : roll < 0.4 ? 'pine' : 'oak', at, size); } else if (roll < (rocky ? 0.3 : 0.2)) put(rocky || roll < 0.08 ? 'rock' : 'bush', at, rocky ? size : 0.9);
     }
   }
   const chunks = new Map<number, Scenery[]>();
   for (const s of scenery) { const key = Math.floor(s.z / CHUNK) * 1000 + Math.floor(s.x / CHUNK); chunks.set(key, [...chunks.get(key) ?? [], s]); }
-  return { ...land, size: SIZE, tiles, scenery, solids: [...land.solids ?? [], ...steps.flatMap(s => s.faces), ...scenery.flatMap(s => (s.shape === undefined ? [] : greatSolids(s, s.shape)))], spawn: onIsle('watch', GROUNDS.watch.begins), calm: true, wild: { ...land.wild!, drops, decks, shore, path, hollow: purple, area: () => -1, deep: () => 99, scenery: (cx, cz) => chunks.get(cz * 1000 + cx) ?? [], trees: true } };
+  return { ...land, size: SIZE, tiles, scenery, solids: [...land.solids ?? [], ...steps.flatMap(s => s.faces), ...scenery.flatMap(s => (s.shape === undefined ? [] : greatSolids(s, s.shape)))], spawn: onIsle('watch', GROUNDS.watch.begins), calm: true, wild: { ...land.wild!, drops, decks, shore, path, hollow: purple, area: () => -1, deep: () => 99, homes, scenery: (cx, cz) => chunks.get(cz * 1000 + cx) ?? [], trees: true } };
 }

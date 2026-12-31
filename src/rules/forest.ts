@@ -45,6 +45,8 @@ export interface Wild {
   apron?(x: number, z: number): Tile;
   /** Which of the areas in areas-map.ts this is in, by its place in the list, or -1. */
   area?(x: number, z: number): number;
+  /** The area that the ground looks like, for drawing only: the lab's islands lie in none. */
+  homes?(x: number, z: number): number;
   /** Tiles from here to the edge of that area. */
   deep?(x: number, z: number): number;
   /** Bridges and stones that people walk on over water. */

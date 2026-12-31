@@ -30,6 +30,8 @@ import './trader.css';
 const MEETS = ['Oh, another being.', 'I’m Ondalo. I was born of a flower some years back.', 'I wander the world collecting trinkets. Come see them.'];
 /** Before the last of those, once for everyone, also for whoever has met it before: Becca wants people to know that its waystone works from the start. */
 const STONE_WORKS = () => `See the waystone over there? It’s already awake. ${hands.touch ? 'Open your map and tap it' : 'Press M and click it on your map'}, and you can always come back here.`;
+/** Under its wares, while there are waystones that you haven't been to. */
+const FARTHER = 'Found a waystone on your way? Come back, and I’ll help you wake it.';
 export const ABOUT: Readonly<Record<Ware, string>> = { homeward_button: 'Takes you home from anywhere, if you stand still for a moment. It never wears out and takes no room.', deeper_backpack: 'Nine more slots for your inventory.' };
 /** Why it wants the rarest thing in a price. */
 const WHY: { readonly [I in ItemId]?: string } = { beeswax: 'Wax keeps the rain out of my pack.', bell_petal: 'I woke up in a flower just like this one.', brook_flax: 'Brook flax makes the best bags. It grows right behind my gate.' };
@@ -116,7 +118,7 @@ export const trader: StartScreen = app => {
   function close() { gives = null; if (open) met = performance.now(); since = null; open = false; wares.hidden = true; drawn = ''; app.pin(bubble, null); }
   function show() {
     open = true; wares.hidden = false; thanks = ''; fresh = []; digs = '';
-    page = canBring(game.bag) || sold().every(ware => !priceOf(ware, game.bag)) && (!buildsNow.stall || packOf(game.bag) === PACK_ITEMS.at(-1)) && LESSON_IDS.every(id => game.recipes.has(id)) && PACK_IDS.every(id => furnishing.has.packs.includes(id)) && (!hasWaystones(game.land.map) || WAYSTONE_IDS.every(id => waystoneOf(id).free || waystonesOf(game).bought.has(id))) ? 'asks' : 'trade';
+    page = canBring(game.bag) || sold().every(ware => !priceOf(ware, game.bag)) && (!buildsNow.stall || packOf(game.bag) === PACK_ITEMS.at(-1)) && LESSON_IDS.every(id => game.recipes.has(id)) && PACK_IDS.every(id => furnishing.has.packs.includes(id)) && stones().every(id => waystonesOf(game).bought.has(id)) ? 'asks' : 'trade';
     if (!asks.now) app.ask('requests', { hear: true });
     draw();
   }
@@ -141,12 +143,13 @@ export const trader: StartScreen = app => {
     return `<article class="packs"><h3>Backpacks</h3><p>${mine === PACK_ITEMS.at(-1) ? 'You have the largest one there is.' : `You have ${SLOTS + spacesIn(bag)} slots.${mine ? '' : ' You can go straight for the best one.'}`}</p>${mine === PACK_ITEMS.at(-1) ? '' : `<p class="says"><q>${WHY.brook_flax}</q></p>`}<div class="three">${PACK_ITEMS.map(one).join('')}</div></article>`;
   }
   const patchCard = (id: StallPatch) => `<article><div class="art">${picture(id, false, true)}</div><div><h3>${itemInfo(id).name}</h3><p>${PATCHES[id].gets}</p></div>${pay(STALL[id], `data-patch="${id}"`, 'Trade', PATCHES[id].says)}</article>`;
-  /** The waystones, the cheapest first. Those on the mountain come once the mist before it is gone. */
+  /** The waystones that you have been to, the cheapest first. Tobias wanted nothing here that you can't use yet, so all others are only one line (`FARTHER`). Those on the mountain come once the mist before it is gone. */
   function stones() {
     if (!hasWaystones(game.land.map)) return [];
-    const { mountain } = waystonesOf(game), cost = (id: WaystoneId) => stonePrice(id).glow_gem! * 100 + stonePrice(id).glowcap!;
-    return WAYSTONE_IDS.filter(id => !waystoneOf(id).free && (mountain || !waystoneOf(id).mountain)).sort((a, b) => cost(a) - cost(b));
+    const { mountain, lit, bought } = waystonesOf(game), cost = (id: WaystoneId) => stonePrice(id).glow_gem! * 100 + stonePrice(id).glowcap!;
+    return WAYSTONE_IDS.filter(id => !waystoneOf(id).free && (bought.has(id) || lit.has(id) && (mountain || !waystoneOf(id).mountain))).sort((a, b) => cost(a) - cost(b));
   }
+  const isFarther = () => hasWaystones(game.land.map) && WAYSTONE_IDS.some(id => !waystoneOf(id).free && !waystonesOf(game).lit.has(id) && !waystonesOf(game).bought.has(id));
   function stoneCard(id: WaystoneId) {
     const { name } = waystoneOf(id), has = waystonesOf(game).bought.has(id), press = hands.touch ? 'tap' : 'click';
     return `<article class="${has ? 'yours' : ''}"><div class="art">${STONE}</div><div><h3>Waystone: ${name}</h3><p>${has ? `Yours. Open the map and ${press} it to teleport there.` : `Unlocks teleporting to ${name}. Open the map and ${press} its waystone.`}</p></div>${has ? '' : pay(stonePrice(id), `data-stone="${id}"`, 'Trade', buildsNow.stall ? CAPS : '')}</article>`;
@@ -180,7 +183,7 @@ export const trader: StartScreen = app => {
   function draw() {
     if (!open) return;
     const { bag } = game, ready = canBring(bag), tab = (id: typeof page, name: string) => `<button type="button" data-page="${id}" aria-pressed="${page === id}">${name}</button>`, head = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2>Ondalo</h2><div class="tabs">${tab('trade', 'Wares')}${tab('asks', `Requests${ready ? `<b aria-label="${ready} you can fill">${ready}</b>` : ''}`)}${tab('who', 'Story')}</div>`;
-    const html = page === 'who' ? `${head}<div class="who">${WHO.map(line => `<p>${line}</p>`).join('')}</div></div>` : page === 'asks' ? `${head}${askCards(bag, thanks)}</div>` : `${head}${buildsNow.stall ? stall() : `<div class="all">${buildsNow.stall ? backpackCard() : ''}${sold().map(wareCard).join('')}${LESSON_IDS.map(lessonCard).join('')}${furnitureCards(pay)}${stones().map(stoneCard).join('')}</div>`}</div>`;
+    const html = page === 'who' ? `${head}<div class="who">${WHO.map(line => `<p>${line}</p>`).join('')}</div></div>` : page === 'asks' ? `${head}${askCards(bag, thanks)}</div>` : `${head}${buildsNow.stall ? stall() : `<div class="all">${buildsNow.stall ? backpackCard() : ''}${sold().map(wareCard).join('')}${LESSON_IDS.map(lessonCard).join('')}${furnitureCards(pay)}${stones().map(stoneCard).join('')}</div>${isFarther() ? `<p class="farther"><q>${FARTHER}</q></p>` : ''}`}</div>`;
     if (html === drawn) return;
     const top = fresh.join() === seen ? wares.querySelector('.in')?.scrollTop ?? 0 : 0;
     seen = fresh.join();

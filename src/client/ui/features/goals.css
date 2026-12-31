@@ -36,6 +36,13 @@
 #tracks #goals li { position: relative; isolation: isolate; }
 #tracks #goals li::before { content: ""; position: absolute; z-index: -1; inset: calc(-3 * var(--p)) calc(-7 * var(--p)); border-radius: calc(9 * var(--p)); background: transparent; transition: background-color .8s; }
 #tracks #goals li.done::before { background-color: rgb(220 236 140 / .2); transition-duration: .2s; }
+/* The one that both maps show, with a mark like theirs in its circle. A click on another one puts that on top. */
+#tracks #goals li.leads::before { background-color: rgb(251 243 220 / .17); box-shadow: inset 0 0 0 max(1px, 1.5 * var(--p)) rgb(251 243 220 / .34); }
+#tracks #goals li.leads i { border-color: #fff; background: radial-gradient(#7fd4ff 0 48%, transparent 52%); }
+#tracks #goals li.can { cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+#tracks #goals li.can::after { content: ""; position: absolute; z-index: -1; inset: calc(-4.5 * var(--p)) calc(-7 * var(--p)); }
+#tracks #goals li.can:is(:hover, :focus-visible)::before { background-color: rgb(251 243 220 / .12); transition-duration: .15s; }
+#tracks #goals li.can:is(:hover, :focus-visible) i { border-color: #fff; }
 /* One that has just come, in Wim's blue. */
 #tracks #goals li.new::before { background-color: rgb(127 212 255 / .26); transition-duration: .2s; animation: goal-lit 1.2s ease-in-out 2; }
 #tracks #goals li.new i { border-color: #a9e3ff; }

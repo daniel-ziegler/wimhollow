@@ -69,6 +69,7 @@
 #wares .who p + p { margin-top: .7rem; }
 
 /* On trial: what it has just taken out of its bag (`&stall`). */
+#wares .farther { margin: .9rem .5rem .1rem; text-align: center; font-style: italic; } #wares .farther q { quotes: '“' '”'; }
 #wares .digs { margin: 0 0 .7rem; text-align: center; color: #ffdf86; font: 600 1.15rem/1.25 Fredoka, sans-serif; }
 #wares .few { gap: .6rem; }
 #wares .few article { grid-template-columns: 4.2rem 1fr; gap: .35rem .8rem; padding: .55rem .7rem; }

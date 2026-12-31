@@ -1,4 +1,4 @@
-// What the three lamps of a camp do for its leader (rules/features/camp-grounds/lamps.ts), so that nobody misses it: a stream of light from each lamp to the leader, thin strands in a torn veil that light the ground they pass,
+// What the three glowing stones of a camp do for its leader (rules/features/camp-grounds/lamps.ts), so that nobody misses it: a stream of light from each lamp to the leader, thin strands in a torn veil that light the ground they pass,
 // and on the leader itself flames for red, a shell for gold, and for green a wave that comes along the beam and rises around it as it heals.
 import * as THREE from 'three';
 import { heightAt } from '../mountain/ground';
@@ -8,10 +8,10 @@ import { bare, join, part } from '../shapes';
 import { WorldFires } from '../world-fires';
 
 const { golds, corals, teals, violets } = COLORS;
-export type BeamLook = 'lampred' | 'lampgold' | 'lampteal';
-const TONES: Record<BeamLook, number> = { lampred: corals[2], lampgold: golds[1], lampteal: teals[2] };
+export type BeamLook = 'stonered' | 'stonegold' | 'stoneteal';
+const TONES: Record<BeamLook, number> = { stonered: corals[2], stonegold: golds[1], stoneteal: teals[2] };
 /** In tiles: how high a stream begins and ends, and how far it rises in between. HEALS: seconds that a wave takes. */
-const FROM = 1.75, TO = 0.95, RISES = 2.2, PARTS = 72, HEALS = 0.9;
+const FROM = 1.5, TO = 0.95, RISES = 2.2, PARTS = 72, HEALS = 0.9;
 /** From the ground to the camera, which never turns. */
 const TO_CAMERA = new THREE.Vector3(0.5, 0.75, 0.55).normalize();
 /** Light lies over the land and lets it shine through: `solid` is how much of what is behind it goes. */
@@ -140,12 +140,12 @@ void main() { float edge = 1. - abs(vN.z), rim = smoothstep(.55, .8, edge), band
         if (!link || !leader) continue;
         const u = mesh.material.uniforms, low = heightAt(link[0], link[1]);
         (u.uA!.value as THREE.Vector3).set(link[0], low + FROM, link[1]); (u.uB!.value as THREE.Vector3).set(leader.x, y + TO, leader.z); (u.uLow!.value as THREE.Vector2).set(low, y);
-        u.uAge!.value = age; u.uMuch!.value = bright(look); u.uLong!.value = Math.hypot(leader.x - link[0], leader.z - link[1]); u.uWave!.value = look === 'lampteal' && heal < 1 ? heal : -1;
+        u.uAge!.value = age; u.uMuch!.value = bright(look); u.uLong!.value = Math.hypot(leader.x - link[0], leader.z - link[1]); u.uWave!.value = look === 'stoneteal' && heal < 1 ? heal : -1;
       }
-      shell.visible = has.has('lampgold') && !!leader;
+      shell.visible = has.has('stonegold') && !!leader;
       if (leader) { shell.position.set(leader.x, y + 0.75, leader.z); (shell.material as THREE.ShaderMaterial).uniforms.uAge!.value = age; }
-      flames.place(!leader || !has.has('lampred') ? [] : Array.from({ length: 12 }, (_, i) => { const way = i / 12 * Math.PI * 2 + 0.3; return { x: leader.x + Math.sin(way), y: y + 0.05, z: leader.z + Math.cos(way), size: 0.42, tall: 1.3 + 0.35 * (i * 5 % 3), color: 'red' as const }; }), now);
-      rings.place(!leader || !has.has('lampteal') ? [] : [0, 0.33, 0.66].map(from => { const t = (now / 1500 + from) % 1, size = (heal < 1.4 ? 1.35 : 0.95) * Math.min(1, t * 5, (1 - t) * 5); return one.clone().makeScale(size, 1, size).setPosition(leader.x, y + 0.1 + 1.7 * t, leader.z); }));
+      flames.place(!leader || !has.has('stonered') ? [] : Array.from({ length: 12 }, (_, i) => { const way = i / 12 * Math.PI * 2 + 0.3; return { x: leader.x + Math.sin(way), y: y + 0.05, z: leader.z + Math.cos(way), size: 0.42, tall: 1.3 + 0.35 * (i * 5 % 3), color: 'red' as const }; }), now);
+      rings.place(!leader || !has.has('stoneteal') ? [] : [0, 0.33, 0.66].map(from => { const t = (now / 1500 + from) % 1, size = (heal < 1.4 ? 1.35 : 0.95) * Math.min(1, t * 5, (1 - t) * 5); return one.clone().makeScale(size, 1, size).setPosition(leader.x, y + 0.1 + 1.7 * t, leader.z); }));
     },
   };
 }
