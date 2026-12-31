@@ -19,7 +19,7 @@ const ownOf = (adventure: Adventure, player: Player): RiddleId[] => { const save
 function placesSeen(adventure: Adventure, player: Player): Set<RiddlePlace> {
   const many = new Map<RiddlePlace, number>();
   for (const square of seenBy(player)) { const { x, z } = middleOfSquare(square), place = riddlePlaceAt(adventure.land, x, z); many.set(place, (many.get(place) ?? 0) + 1); }
-  return new Set([...beenTo(adventure, player), riddlePlaceAt(adventure.land, player.x, player.z), ...[...many].filter(([, n]) => n >= ENOUGH).map(([place]) => place)]);
+  return new Set([...[...beenTo(adventure, player)].filter(id => id !== 'westdoor' && id !== 'southdoor'), riddlePlaceAt(adventure.land, player.x, player.z), ...[...many].filter(([, n]) => n >= ENOUGH).map(([place]) => place)]);
 }
 const tell = (adventure: Adventure, player: Player) => adventure.news('riddles', { been: [...placesSeen(adventure, player)], own: ownOf(adventure, player) } satisfies RiddleNews, player);
 
