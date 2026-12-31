@@ -9,7 +9,6 @@ import { buildOf, type SlotBuild } from './build';
 import { foesIn, harm, impsIn, isDown, type Foe } from './combat';
 import type { Feature } from './feature';
 import type { Imp } from './imps';
-import { dealsAs } from './sources';
 
 type Enemy = Imp | Foe;
 /** parts: into how many everything goes, of which the first comes at once. beat: from one to the next, in milliseconds. */
@@ -71,7 +70,7 @@ export const simmer: Feature = {
       if (now >= pot.next) {
         const much = tenth(pot.waits.shift() ?? 0); pot.next += SIMMER.beat;
         tell(adventure, { t: 'beat', who: 'kind' in who ? who.id : 0, x: round(who.x), z: round(who.z), much });
-        dealsAs('simmer', () => { harm(adventure, player, who, much, buildOf(adventure, player).slots.weapon); });
+        harm(adventure, player, who, much, buildOf(adventure, player).slots.weapon);
         if (!pot.waits.length || isGone(adventure, who)) { pots.delete(who); continue; }
       }
       on.set(who, (on.get(who) ?? 0) + left(pot));

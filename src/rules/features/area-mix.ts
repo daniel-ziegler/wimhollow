@@ -16,7 +16,7 @@ export function placeOf({ map }: Land, at: Spot): Place {
 }
 
 type Amounts = { readonly [P in Place]?: number };
-/** How many of each thing there are in each place. Raise SPREAD after a change here or to the outline of the land, so that worlds people already play in get it too. */
+/** How many of each thing there are in each place. The old spirit has a riddle about each place (../riddles.ts), so change those too. Raise SPREAD after a change here or to the outline of the land, so that worlds people already play in get it too. */
 export const AMOUNTS = {
   branch: { meadow: 60, giants: 8, birches: 12, flowers: 3, brook: 4 },
   stone: { meadow: 22, giants: 3, birches: 3, flowers: 3, brook: 14, 'region-down': 2 },
@@ -25,9 +25,7 @@ export const AMOUNTS = {
   golden_acorn: { meadow: 2, giants: 9, 'region-camp2': 1 },
   // Those beside ponds don't count: each pond has none, one or two by its size, see `reedsAtPonds` in gathering-wide.ts.
   reed: { meadow: 14, brook: 22 },
-  // For bags, and only here, close to Ondalo's beach: see gathering-wide.ts. Each further person in a group brings as many again (gathering-more.ts).
-  brook_flax: { brook: 14 },
-  glowcap: { hollow: 24, caps: 4, glow: 14, shelves: 4, puffs: 4, 'region-caps': 3, 'region-bells': 5 },
+  // Glowcaps are in GLOWCAPS in plenty.ts.
   // Golden acorns in the Hollow, see HOLLOW in gathering.ts. Beside those of the first part of it, which `truffleSpots` in crow.ts picks.
   rose_truffle: { caps: 6 },
   moon_moss: { hollow: 6, caps: 2, shelves: 12, 'region-bells': 1 },

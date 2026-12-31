@@ -42,8 +42,7 @@ it('no enemy appears in its light, on the ground or on the mountain, and they co
     for (let a = 0; a < 6; a++) expect(spawnFoe(w.adventure, 'imp', home.x + Math.sin(a) * (LAMPLIGHT_REACH - 0.1), home.z + Math.cos(a) * (LAMPLIGHT_REACH - 0.1))).toBe(null);
     w.adventure.remove(lamp); w.skip(DENS.back + 11_000);
     // Some kinds need much room, so they may try a few times. The neighbors may have beaten Ada, who then woke up elsewhere.
-    // A beaten camp waits until nobody is closer than DENS.unseen, so not exactly that far.
-    for (let i = 0; i < 20 && !living(w, home).length; i++) { w.at(home.x + DENS.unseen + 4, home.z); w.skip(10_000); w.run(200); }
+    for (let i = 0; i < 20 && !living(w, home).length; i++) { w.at(home.x + 20, home.z); w.skip(10_000); w.run(200); }
     expect(living(w, home).length, `${home.kind} back`).toBeGreaterThan(0);
   }
   expect(w.inside).toEqual([]);

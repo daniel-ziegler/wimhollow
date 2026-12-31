@@ -7,7 +7,6 @@ import { acrossOf } from '../../makings/ways';
 import type { Element } from '../../pack/look';
 import { COLORS } from '../palette';
 import type { Bits } from './bits';
-import { small } from '../../others';
 
 const DUST = [0xe6d9ba];
 
@@ -50,7 +49,7 @@ export class Gashes {
     right.set(1, 0, 0).applyQuaternion(facing); up.set(0, 1, 0).applyQuaternion(facing);
     // A cut to the side runs a little downhill, as an arm does.
     if (across === null) way.set(0, -1, 0); else way.set(Math.cos(dir) * across, -0.25, -Math.sin(dir) * across);
-    mark.at = now; mark.size = size * small();
+    mark.at = now; mark.size = size;
     mark.mesh.position.set(x, y, z); mark.mesh.quaternion.copy(facing); mark.mesh.rotateZ(Math.atan2(way.dot(up), way.dot(right)));
   }
   frame(now: number) {

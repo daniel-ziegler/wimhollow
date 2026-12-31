@@ -9,6 +9,7 @@ import type { Land } from '../land';
 import { CLIMB_FREE } from '../climb';
 import { fromMountain, mountainOf } from '../mountain';
 import { far } from '../numbers';
+import { FARM_ONLY, hasPlenty } from '../plenty';
 import { FIND_TEACHES } from '../professions';
 import { inCanoesWay } from '../ride';
 import type { Player } from '../world';
@@ -144,7 +145,7 @@ export const finds: Feature = {
   use: {
     hideaway(adventure, player, thing) {
       if (thing.state.open) return;
-      const purple = inHollow(adventure.land, thing) > 0.5, holds = HOLDS[whereIs(adventure.land, thing)] ?? HOLDS[purple ? 'hollow' : 'meadow']!, { fruit, seed } = CROPS[oneOf(adventure, holds.crops)], gives = { [seed]: 1, [fruit]: 2, ...oneOf(adventure, holds.things) };
+      const purple = inHollow(adventure.land, thing) > 0.5, holds = HOLDS[whereIs(adventure.land, thing)] ?? HOLDS[purple ? 'hollow' : 'meadow']!, crop: CropId = oneOf(adventure, holds.crops), { fruit, seed } = CROPS[crop], bare = hasPlenty(adventure.land.map) && FARM_ONLY.includes(crop), gives = { [seed]: bare ? 2 : 1, ...(!bare && { [fruit]: 2 }), ...oneOf(adventure, holds.things) };
       adventure.change(thing, { open: true, until: adventure.now + HIDEAWAY.back });
       for (const one of adventure.players.values()) if (far(one, thing) < WHERE.shares) find(adventure, one, String(thing.state.look), gives);
       if (adventure.random() < PAGE) findPage(adventure, purple ? 'hollow' : 'forest', player);

@@ -61,8 +61,6 @@ export interface Wild {
   coast?: Coast;
   /** Nothing grows here but grass and daisies. */
   plain?: true;
-  /** Beside that: where a thicket of ferns grows on it. */
-  ferns?(x: number, z: number): boolean;
   /** But trees stand on it, so the page makes their shapes. */
   trees?: true;
   /** What stands in one chunk. */

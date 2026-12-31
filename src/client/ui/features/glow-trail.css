@@ -1,6 +1,0 @@
-/* The orange arrow at the floating glow cap. Its tip is at 0, 0. */
-#glow-arrow { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 4; pointer-events: none; }
-#glow-arrow svg { position: absolute; left: -26px; top: -57px; width: 52px; height: 60px; overflow: visible; animation: glow-arrow 0.9s ease-in-out infinite alternate; }
-#glow-arrow path { fill: #ff9a2e; stroke: #3b1d12; stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
-@keyframes glow-arrow { from { transform: translateY(-9px); } to { transform: translateY(0); } }
-@media (prefers-reduced-motion: reduce) { #glow-arrow svg { animation: none; } }

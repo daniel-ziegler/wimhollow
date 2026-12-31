@@ -86,7 +86,7 @@ export abstract class BossFigure {
   /** Without any red: asleep, or beaten. */
   protected calm(on: boolean) { this.light.shows(!on); }
   /** A blow landed. strong: 1 for most. bright: how white it gets. */
-  hurt(strong: number, bright: number, /** Not for the blows of others, see others.ts. */ jolts = true) { if (jolts) this.jolt = strong; this.light.hurt(strong, bright); }
+  hurt(strong: number, bright: number) { this.jolt = strong; this.light.hurt(strong, bright); }
   /** Goes on while the picture holds still. */
   shine(ms: number) { this.light.shine(ms); }
   /** What elements leave on it. */

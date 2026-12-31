@@ -1,10 +1,9 @@
 // The front door. Cloudflare serves scripts and pictures before this runs, so only /api/ requests get here, and the page itself (lab.ts).
-import { codeIsSet, codeMatches, hasNotePass, hasPass, isAging, makeNotePass, makePassCookie, readsNotes, readsSpeeds, isKey } from './door';
+import { codeIsSet, codeMatches, hasNotePass, hasPass, isAging, makeNotePass, makePassCookie, readsNotes, readsSpeeds } from './door';
 import { ALPHA } from '../rules/alpha';
 import { ATTEMPTS_PATH } from '../rules/attempts';
-import { TEAM_PRINT, FRIENDS_ASKS, FRIENDS_PATH, isWorldId, newWorldId, readCode as inviteCode, type FriendsAsk } from '../rules/friends';
+import { FRIENDS_ASKS, FRIENDS_PATH, isWorldId, newWorldId, readCode as inviteCode, type FriendsAsk } from '../rules/friends';
 import { HOME, isSharedWorld } from '../rules/lands';
-import { KEY_PRINT, KNOCKS, TOGETHER } from '../rules/together';
 import { ANSWERS_PATH, copyFrom, isMine, MINE, MOST, NOTE_PASS_PATH, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
 import { PLAYTEST_PATH } from '../rules/playtest';
 import { MOST_PICTURE, MOST_REPORT, REPORT_DONE_PATH, REPORT_PICTURE_PATH, REPORTS_PATH } from '../rules/reports';
@@ -58,13 +57,6 @@ export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return page(request, env.ASSETS);
-    // The camps for several people (/?test=together): whoever has the key from the link comes in. It arrives as a protocol of the connection, so that it is in no address.
-    if (url.pathname === '/api/together') {
-      const [knocks, key] = (request.headers.get('Sec-WebSocket-Protocol') ?? '').split(',').map(p => p.trim());
-      if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket' || request.headers.get('Origin') !== url.origin) return answer(403, { state: 'wrong-site' });
-      if (knocks !== KNOCKS || !key || !(await isKey(key, KEY_PRINT))) return answer(401, { state: 'outside' });
-      return env.WORLD.getByName(TOGETHER).fetch(request);
-    }
     // Friends' worlds need no family code: an invite code opens them, and then a secret of one's own.
     if (url.pathname.startsWith(`${FRIENDS_PATH}/`)) return friends(request, env, url);
     if (url.pathname === '/api/world' && url.searchParams.has('friends')) {
@@ -237,7 +229,7 @@ async function friends(request: Request, env: Env, url: URL): Promise<Response> 
   let id = asks.id;
   if (what === 'make') {
     // On the prototype and test copies only the team opens worlds. Whoever has their invite code can still come.
-    if (!ALPHA && !(typeof asks.team === 'string' && await isKey(asks.team, TEAM_PRINT)) && !(codeIsSet(env.FAMILY_CODE) && await hasPass(env.FAMILY_CODE, request.headers.get('Cookie'), Date.now()))) return answer(401, { state: 'outside' });
+    if (!ALPHA && !(codeIsSet(env.FAMILY_CODE) && await hasPass(env.FAMILY_CODE, request.headers.get('Cookie'), Date.now()))) return answer(401, { state: 'outside' });
     if (!(await env.GUESSES.limit({ key: `open ${from}` })).success || !(await codes.mayOpenWorld(from))) return answer(429, { state: 'wait' });
     id = newWorldId(randomBytes);
   } else if (what === 'join') {

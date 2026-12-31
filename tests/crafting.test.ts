@@ -109,7 +109,7 @@ describe('crafting', () => {
     ada.give(NINE); room.step(); ada.give({ ...needsFor('planter', 2), stone: 20, branch: 40 }); ada.give(needsFor('garden_plot', 1)); ada.walkToBench();
     ada.craft('planter', 1); now += STEP_MS; room.step();
     expect([packed().fresh, packed().bar.includes('planter'), ada.bag().planter]).toEqual(['planter', false, 1]);
-    ada.say({ t: 'ask', feature: 'bag', ask: { item: 'stone', slot: FRESH } });
+    ada.say({ t: 'ask', feature: 'bag', ask: { item: 'stone', slot: 9 } });
     expect(packed().fresh).toBe('planter');
     ada.craft('garden_plot', 1); now += STEP_MS; room.step();
     expect([packed().fresh, packed().bar.includes('planter'), ada.bag().planter, ada.bag().garden_plot]).toEqual(['garden_plot', false, 1, 1]);
@@ -136,7 +136,7 @@ describe('crafting', () => {
     ada.walkToBench(); ada.craft('planter', 1); ada.craft('axe_stone', 1); ada.craft('builders_wand', 1); ada.craft('thorn_sword', 1); wait(FOUND_MS + 1);
     expect([packed().fresh, ada.bag().axe_stone, ada.bag().builders_wand, ada.bag().thorn_sword, packed().bar.some(item => item === 'axe_stone' || item === 'builders_wand' || item === 'thorn_sword')]).toEqual(['planter', 1, 1, 1, false]);
     // Then it goes to the bar too, even out of their hand.
-    free(4); ada.say({ t: 'ask', feature: 'bag', ask: { hand: 'planter', at: FRESH } }); wait(MADE_MS);
+    free(5); ada.say({ t: 'ask', feature: 'bag', ask: { hand: 'planter', at: FRESH } }); wait(MADE_MS);
     expect([packed().fresh, packed().bar.includes('planter'), ada.bag().planter]).toEqual([null, true, 1]);
   });
   // Those of the world with gear are only known there. It takes a while to make, so one is there for all of them.

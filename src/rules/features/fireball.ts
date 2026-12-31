@@ -24,8 +24,6 @@ export const FIREBALL = {
   into: 0.55,
   /** `damage` is for what it hits first, and `near` for whatever else is within `blast` of there. */
   damage: 14, near: 8, stagger: 10, push: 3, blast: 1.5,
-  /** How wide one is that never turns, so that a step to the side isn't enough to get away. */
-  straight: 0.45,
 } as const;
 /** How far in front of someone it begins. */
 const START = 0.45;
@@ -36,14 +34,14 @@ const EARLY = 150;
 export const hasFireball = (worn: Worn): boolean => worn.pendant === 'fire_pendant';
 
 export type FireballNews =
-  | { t: 'ball'; id: number; by: number; x: number; z: number; way: number; far: number; /** Whom it turns to, as x and z. */ to?: [number, number]; /** A patch threw it: it never turns, and `to` is where it was aimed. */ flung?: true }
+  | { t: 'ball'; id: number; by: number; x: number; z: number; way: number; far: number; /** Whom it turns to, as x and z. */ to?: [number, number] }
   | { t: 'burst'; id: number; x: number; z: number }
   /** It went around a bend: every spot on its way, x and z by turns, where it flies now, and whom it turns to. */
   | { t: 'bend'; id: number; path: number[]; way: number; to?: [number, number] }
   /** Only to whoever threw it, where a board can make this quicker: ready again in so many milliseconds. */
   | { t: 'ready'; ms: number };
 
-interface Ball { id: number; by: Player; x: number; z: number; way: number; left: number; radius: number; /** Whom it turns to. */ to: ReturnType<typeof enemiesNear>[number] | null; /** Whom it is flying into. */ meets: ReturnType<typeof touched>; /** How strong it is. */ part: number; /** What it is made of besides fire. */ own: readonly Element[]; /** It never turns. */ flung: boolean }
+interface Ball { id: number; by: Player; x: number; z: number; way: number; left: number; radius: number; /** Whom it turns to. */ to: ReturnType<typeof enemiesNear>[number] | null; /** Whom it is flying into. */ meets: ReturnType<typeof touched>; /** How strong it is. */ part: number; /** What it is made of besides fire. */ own: readonly Element[] }
 interface Spells { next: number; balls: Ball[]; ready: Map<string, number>; later: { at: number; run: () => void }[] }
 const worlds = new WeakMap<Adventure, Spells>();
 const spellsIn = (adventure: Adventure): Spells => worlds.get(adventure) ?? worlds.set(adventure, { next: 1, balls: [], ready: new Map(), later: [] }).get(adventure)!;
@@ -73,7 +71,7 @@ function fly(adventure: Adventure, ball: Ball, far: number, turns = true): boole
   // In small pieces, so that it can't pass through a thin wall or a small enemy.
   const parts = Math.ceil(far / 0.2), path: number[] = [], most = (FIREBALL.seeks.turns * far) / FIREBALL.speed / parts, was = ball.way;
   const bent = () => { if (ball.way !== was) tell(adventure, { t: 'bend', id: ball.id, path, way: round(ball.way), ...at(ball) }); };
-  if (turns && !ball.meets && !ball.flung) ball.to = follows(adventure, ball);
+  if (turns && !ball.meets) ball.to = follows(adventure, ball);
   for (let i = 0; i < parts; i++) {
     if (ball.to && !ball.meets) ball.way = wrap(ball.way + Math.max(-most, Math.min(most, besides(ball, ball.to))));
     const long = Math.min(far / parts, ball.left), x = ball.x + Math.sin(ball.way) * long, z = ball.z + Math.cos(ball.way) * long;
@@ -90,11 +88,11 @@ function fly(adventure: Adventure, ball: Ball, far: number, turns = true): boole
   return true;
 }
 
-/** One ball. An enemy or a wall right in front of them stops it at once. aimed: a patch throws it, straight to there, or straight on for null. */
-export function send(adventure: Adventure, player: Player, way: number, bigger: number, part: number, own: readonly Element[] = [], aimed?: { x: number; z: number } | null) {
-  const spells = spellsIn(adventure), far = FIREBALL.range * bigger, flung = aimed !== undefined, ball: Ball = { id: spells.next++, by: player, x: player.x, z: player.z, way, left: far, radius: (flung ? FIREBALL.straight : FIREBALL.radius) * bigger, to: null, meets: null, part, own, flung };
-  if (!flung) ball.to = follows(adventure, ball);
-  tell(adventure, { t: 'ball', id: ball.id, by: player.id, x: round(ball.x + Math.sin(way) * START), z: round(ball.z + Math.cos(way) * START), way: round(way), far: round(far), ...at(ball), ...(flung && { flung }), ...(aimed && { to: [round(aimed.x), round(aimed.z)] }) });
+/** One ball. An enemy or a wall right in front of them stops it at once. */
+export function send(adventure: Adventure, player: Player, way: number, bigger: number, part: number, own: readonly Element[] = []) {
+  const spells = spellsIn(adventure), far = FIREBALL.range * bigger, ball: Ball = { id: spells.next++, by: player, x: player.x, z: player.z, way, left: far, radius: FIREBALL.radius * bigger, to: null, meets: null, part, own };
+  ball.to = follows(adventure, ball);
+  tell(adventure, { t: 'ball', id: ball.id, by: player.id, x: round(ball.x + Math.sin(way) * START), z: round(ball.z + Math.cos(way) * START), way: round(way), far: round(far), ...at(ball) });
   if (fly(adventure, ball, START, false)) spells.balls.push(ball);
 }
 

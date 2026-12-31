@@ -8,14 +8,14 @@ import type { RibbonPoint, Wind } from './wind';
 
 const FULL = Math.PI * 2, HEART: Tint = [new THREE.Color(0xffffff), new THREE.Color(0xeafaf6)];
 
-export interface GaleOf { x: number; z: number; far: number; at: number; seed: number; tint: Tint; /** Of the bright line in each broad stroke. White without it. */ heart?: Tint }
+export interface GaleOf { x: number; z: number; far: number; at: number; seed: number; tint: Tint }
 /** runs: how long a stroke is on its way, in milliseconds. fades: how long its tail takes to follow. strokes: how many broad ones, and there are as many thin ones between them. turns: how far they bend around, in radians. wide: half of the breadth of a broad one, in tiles. */
 export interface GaleLook { runs: number; fades: number; strokes: number; turns: number; wide: number; strong: number }
 /** The longest that any part of it can be seen. */
 export const galeLasts = ({ runs, fades }: GaleLook) => (runs + fades) * 1.45;
 
 /** Draws it for one picture. */
-export function gale(air: Wind, { x, z, far, at, seed, tint, heart = HEART }: GaleOf, { runs, fades, strokes, turns, wide, strong }: GaleLook, now: number) {
+export function gale(air: Wind, { x, z, far, at, seed, tint }: GaleOf, { runs, fades, strokes, turns, wide, strong }: GaleLook, now: number) {
   const many = Math.max(1, Math.round(strokes)), side = seed < 0.5 ? 1 : -1;
   for (let i = 0; i < many * 2; i++) {
     const thin = i % 2 === 1, own = (i * 0.618 + seed) % 1, other = (i * 0.414 + seed * 3) % 1, late = (thin ? 0.14 : 0) + 0.16 * other, t = (now - at) / runs - late;
@@ -37,6 +37,6 @@ export function gale(air: Wind, { x, z, far, at, seed, tint, heart = HEART }: Ga
     };
     const much = strong * smooth(clamp(t * 7)) * (thin ? 0.75 : 1);
     show(tint, much * 0.85, tail, head, wide * (thin ? 0.38 : 0.8 + 0.4 * other), 0.05, 0);
-    if (!thin) show(heart, much, mix(tail, head, 0.5), mix(tail, head, 0.97), wide * 0.2, -0.3, 0.05);
+    if (!thin) show(HEART, much, mix(tail, head, 0.5), mix(tail, head, 0.97), wide * 0.2, -0.3, 0.05);
   }
 }

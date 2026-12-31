@@ -9,7 +9,7 @@ import { kept } from './ui/pane';
 export interface Friend { readonly id: string; readonly title: string; readonly name: string; readonly host: boolean; readonly played: number; /** The host's: what makes another browser the host. */ readonly key?: string }
 
 /** Never change these: people's worlds are found by them. */
-const LIST = 'friends', TEAM = 'friends-team', SECRET = 'friends-secret', NAME = 'friends-name';
+const LIST = 'friends', SECRET = 'friends-secret', NAME = 'friends-name';
 const WORDS: Record<FriendsNo, string> = {
   'no-world': 'No world has that code. Your friend may have a newer one.',
   'name-taken': 'Someone in that world has this name already. Pick another. If it’s you on a new device, ask your host to press “New device” beside your name first.',
@@ -54,7 +54,7 @@ export const friends = {
   find: (id: string) => read().find(f => f.id === id) ?? null,
   get name() { const name = kept.read<string>(NAME); return typeof name === 'string' ? name : ''; },
   async make(title: string, name: string, difficulty: Difficulty): Promise<{ friend: Friend; code: string }> {
-    const key = random(), world = await ask<{ id: string; title: string; name: string; code: string }>('make', { title, name, difficulty, key, team: kept.read<string>(TEAM) });
+    const key = random(), world = await ask<{ id: string; title: string; name: string; code: string }>('make', { title, name, difficulty, key });
     kept.write(NAME, name);
     return { friend: remember({ id: world.id, title: world.title, name: world.name, host: true, played: Date.now(), key }), code: world.code };
   },
@@ -98,14 +98,6 @@ export function returning(): HostLink | null {
   history.replaceState(null, '', location.pathname + location.search);
   return { id, key };
 }
-/** Whether this page was opened with the link for trying this version. Its key opens worlds without the family code, and this browser keeps it. */
-export function byTeam(): boolean {
-  const key = /^#team=([0-9a-f]{64})$/.exec(location.hash)?.[1];
-  if (!key) return false;
-  kept.write(TEAM, key); history.replaceState(null, '', location.pathname + location.search);
-  return true;
-}
-export const hasTeamKey = () => isSecret(kept.read(TEAM));
 /** The code that this page was opened with, once. */
 export function invited(): string {
   const code = /^#join=([\w-]{1,20})$/.exec(location.hash)?.[1] ?? '';

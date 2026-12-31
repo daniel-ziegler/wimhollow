@@ -1,19 +1,16 @@
-// Light on somebody's own body while something makes them stronger, so that it needs nothing around them: the energy of a pendant (features/release.ts), and a friend's protection (features/healing.ts).
-// Those two say here how much of it there is, and people.ts draws it over the person with `inkBody` (ink.ts). docs/guide/effects.md says why it looks like this.
+// Light on somebody's own body while something makes them stronger, so that it needs nothing around them: the energy of a pendant (features/release.ts).
+// That file says here how much of it there is, and people.ts draws it over the person with `inkBody` (ink.ts).
 import * as THREE from 'three';
 import type { Energy } from '../../rules/spirit';
 import type { Glow } from './aura';
-import { shareOf } from '../others';
 
-/** power, front, draw, flow, guard and covers are explained at `inkBody`. at: where the pendant hangs, in the world, which people.ts works out in each picture. */
-export interface BodyLight { kind: Energy; power: number; front: number; draw: number; flow: number; guard: number; covers: number; readonly at: THREE.Vector3; seen: boolean }
+/** power, front, draw and flow are explained at `inkBody`. at: where the pendant hangs, in the world, which people.ts works out in each picture. */
+export interface BodyLight { kind: Energy; power: number; front: number; draw: number; flow: number; readonly at: THREE.Vector3; seen: boolean }
 const all = new Map<number, BodyLight>();
-export const bodyLight = (who: number): BodyLight | undefined => all.get(who);
-export const lightUp = (who: number): BodyLight => { let own = all.get(who); if (!own) all.set(who, own = { kind: 'yellow', power: 0, front: 0, draw: 0, flow: 0, guard: 0, covers: 0, at: new THREE.Vector3(), seen: false }); return own; };
+export const lightUp = (who: number): BodyLight => { let own = all.get(who); if (!own) all.set(who, own = { kind: 'yellow', power: 0, front: 0, draw: 0, flow: 0, at: new THREE.Vector3(), seen: false }); return own; };
 
 /** From the edge in. */
 export const POWERS: Record<Energy, readonly [string, string, string]> = { yellow: ['#d9822b', '#ffc93c', '#fff6cf'], blue: ['#2f6fd0', '#5cb8ff', '#effaff'] };
-export const GUARD_TONES = ['#3f8f43', '#a5ea7c', '#f3ffdc'] as const;
 /** Where a pendant hangs: on the chest, just under the scarf, in the figure's own units. */
 const HANGS = [0, 19.5, 6.2] as const;
 /** The middle of the face, which stays clear. */
@@ -23,19 +20,17 @@ const FACE = [0, 33, 6] as const;
 export function lit(paint: THREE.ShaderMaterial, who: number, up: THREE.Object3D, foot: number): boolean {
   const own = all.get(who); if (!own) return false;
   up.updateWorldMatrix(true, false); own.at.set(...HANGS).applyMatrix4(up.matrixWorld); own.seen = true;
-  if (own.power < 0.01 && own.guard < 0.01) return false;
+  if (own.power < 0.01) return false;
   const u = paint.uniforms, tones = (name: string, colors: readonly string[]) => (u[name]!.value as THREE.Color[]).forEach((c, i) => c.set(colors[i]!));
-  tones('uPowers', POWERS[own.kind]); tones('uGuards', GUARD_TONES); (u.uFrom!.value as THREE.Vector3).copy(own.at); (u.uFace!.value as THREE.Vector3).set(...FACE).applyMatrix4(up.matrixWorld);
-  u.uFoot!.value = foot; u.uPower!.value = own.power * shareOf(who); u.uFront!.value = own.front; u.uDraw!.value = own.draw; u.uFlow!.value = own.flow; u.uGuard!.value = own.guard * shareOf(who); u.uCovers!.value = own.covers;
+  tones('uPowers', POWERS[own.kind]); (u.uFrom!.value as THREE.Vector3).copy(own.at); (u.uFace!.value as THREE.Vector3).set(...FACE).applyMatrix4(up.matrixWorld);
+  u.uFoot!.value = foot; u.uPower!.value = own.power; u.uFront!.value = own.front; u.uDraw!.value = own.draw; u.uFlow!.value = own.flow;
   return true;
 }
-/** What shows around their body (aura.ts): the shell of a protection, or else the soft light of a stronger hit that waits for them. */
-export function glowOf(who: number): Glow | null {
-  const own = all.get(who); if (!own) return null;
-  if (own.guard > 0.01) return { colors: GUARD_TONES, shown: own.guard * shareOf(who), covers: own.covers, shell: 1 };
-  if (own.kind === 'blue' && own.power > 0.01) return { colors: POWERS.blue, shown: READY * Math.min(1, own.power / 0.3) * (1 - own.draw) * shareOf(who), covers: 9, shell: 0 };
-  return null;
+/** How strong the soft light around your own body is, and around somebody else's, so that a group isn't one large glow. */
+const READY = 0.8, FRIENDS = 0.3;
+/** What shows around their body (aura.ts): the soft light of a stronger hit that waits for them. */
+export function glowOf(who: number, yours: boolean): Glow | null {
+  const own = all.get(who); if (!own || own.kind !== 'blue' || own.power < 0.01) return null;
+  return { colors: POWERS.blue, shown: (yours ? READY : READY * FRIENDS) * Math.min(1, own.power / 0.3) * (1 - own.draw), covers: 9, shell: 0 };
 }
-/** How strong the soft light is. */
-const READY = 0.8;
 export const forgetLight = (who: number) => { all.delete(who); };

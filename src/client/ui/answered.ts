@@ -18,7 +18,5 @@ let open: Entry | null = null, opened = () => {};
 export const openEntry = () => open;
 /** Say which entry is open, or null for none. The panel then asks how it feels, unless it was answered before. */
 export function askAbout(entry: Entry | null) { open = entry; opened(); }
-/** A page that has several entries at once, such as the camps: which ones it can open without loading, and how. */
-export const without = { loads: null as { has(id: string): boolean; go(id: string): void } | null };
 /** For the panel itself. */
 export const onOpened = (changed: () => void) => { opened = changed; };

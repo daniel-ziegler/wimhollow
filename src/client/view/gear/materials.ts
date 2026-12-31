@@ -32,21 +32,6 @@ export const reed = () => {
     // Grass around its foot, so that it grows out of the ground and doesn't stand on it.
     ...Array.from({ length: 13 }, (_, i) => { const side = (i - 6) / 6, own = (i * 0.618) % 1; return blade(256 + side * 125, 4 + 26 * side * side, side * 40 + (own - 0.5) * 36, 60 + 70 * own, 20, 0.15 - 0.06 * side * side + own * 0.02, 0.92 + 0.16 * own, TUFT); }));
 };
-const FLAX: Tones = [0x3d6fb5, 0x7db4ec, 0xcfe8fd];
-/** What stands in a clump of flax: where its flower is, how far up, how large, and how it is turned. */
-const FLOWERS: readonly (readonly [x: number, y: number, z: number, size: number, turn: number])[] = [[-0.27, 0.5, 0, 0.92, 0.2], [0.25, 0.56, 0.01, 0.98, 0.9], [-0.1, 0.72, 0.03, 1.12, 0.5], [0.1, 0.4, 0.07, 1, 0.1], [-0.15, 0.3, 0.1, 0.78, 0.7]];
-/** Brook flax: slim stems with small leaves, and sky-blue flowers with five round petals, so that people know it from afar. Seen from the front, as reed is. */
-export const brookFlax = () => {
-  const stem = (x: number, y: number, z: number) => thin(round(tube([[x * 0.22, 0, z * 0.5], [x * 0.55, y * 0.5, z * 0.8], [x, y, z]], () => 0.011, 10, 7), TONES.leaf));
-  const leaves = (x: number, y: number, z: number, i: number) => [0.2, 0.36, 0.52, 0.68].map((t, k) => { const side = (k + i) % 2 ? 1 : -1, w = 0.22 + (1 - 0.22) * t; return thin(round(petal({ long: 0.15 - t * 0.05, wide: 0.034, thick: 0.01, bend: -0.2, tip: 1.6, sides: 6 }), TONES.leaf, [x * w * 0.95, y * t, z * 0.8], [0, 0, side * -0.85], 1, veined)); });
-  const flower = ([x, y, z, size, turn]: (typeof FLOWERS)[number]) => [
-    ...Array.from({ length: 5 }, (_, i) => round(petal({ long: 0.125 * size, wide: 0.115 * size, thick: 0.016, bend: -0.15, cup: 0.12, belly: 0.66, tip: 0.9, rows: 10, sides: 12 }), FLAX, [x, y, z + 0.02], [0.12, 0, (i + turn) / 5 * TAU], 1, c => { toward(c, color(0xf4fbff), 0.75 * Math.max(0, 0.34 - c.l.y) / 0.34); if (c.l.y > 0.3 && Math.abs(c.l.x) < 0.12) times(c, 0.9); })),
-    round(ball(10, 8), TONES.gold, [x, y, z + 0.045], O, [0.026 * size, 0.026 * size, 0.02])];
-  // A few buds that hang over, higher than most flowers.
-  const buds = ([[0.17, 0.75, -0.02], [-0.33, 0.68, -0.03], [0.34, 0.36, 0.02]] as const).flatMap(([x, y, z]) => [stem(x, y, z), round(ball(10, 8), FLAX, [x + 0.004, y + 0.025, z], [0, 0, -x], [0.026, 0.042, 0.026]), round(ball(10, 6), TONES.leaf, [x, y - 0.002, z], O, [0.024, 0.022, 0.024])]);
-  return one(...FLOWERS.flatMap((f, i) => [stem(f[0], f[1], f[2]), ...leaves(f[0], f[1], f[2], i), ...flower(f)]), ...buds,
-    ...Array.from({ length: 9 }, (_, i) => { const s = (i - 4) / 4; return thin(round(petal({ long: 0.2 - Math.abs(s) * 0.05 + (i % 3) * 0.02, wide: 0.045, thick: 0.012, bend: -0.2, tip: 1.6, sides: 6 }), TUFT, [s * 0.1, 0, 0.06 - Math.abs(s) * 0.05], [0.1, 0, -s * 1.05], 1, veined)); }));
-};
 /** With a finer line around it, for what is slim. */
 function thin(shape: THREE.BufferGeometry) { const out = shape.getAttribute('aOut'); for (let i = 0; i < out.count; i++) out.setXYZ(i, out.getX(i) * 0.5, out.getY(i) * 0.5, out.getZ(i) * 0.5); return shape; }
 /** A cushion of pale moss, grown in the shape of a moon. */

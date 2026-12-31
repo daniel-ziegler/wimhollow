@@ -4,8 +4,7 @@ import { CLIMB_FREE, CLIMB_HOMES, type ClimbId } from '../climb';
 import { far } from '../numbers';
 import type { ItemId } from '../items';
 import type { ImpKind } from './kinds';
-import { DREAD } from './kinds/dread';
-import { isFrom, rankOf, type TierId } from './kinds/ranks';
+import type { TierId } from './kinds/ranks';
 
 type Spot = { readonly x: number; readonly z: number };
 export interface Hunt {
@@ -31,16 +30,9 @@ export const STRONGHOLD = {
   silk: 0.25,
   /** And so many times the usual chance for rarer things (rarer.ts), for the same reason as the prize. */
   rare: 3,
-  /** With the scary Elites (kinds/dread.ts) only so many of them, the leader first, are above a Veteran. In `npm run balance:gains` groups win against all of them too, but fall about twice as often for hardly more silk. */
-  scary: 2,
 };
 /** Who is in a stronghold of this danger, or null if it is a usual home. */
-export function strongholdAt(big: Big, danger: number): Big['camps'][number]['who'] | null {
-  const who = danger >= RAISES ? big.camps.findLast(c => danger >= c.from)?.who ?? null : null;
-  if (!who || !DREAD.on) return who;
-  let left = STRONGHOLD.scary;
-  return who.map(one => (!isFrom('elite', rankOf(one[1])) || left-- > 0 ? one : [one[0], 'veteran'] as const));
-}
+export const strongholdAt = (big: Big, danger: number) => (danger >= RAISES ? big.camps.findLast(c => danger >= c.from)?.who ?? null : null);
 /** A beaten pack of one kind is full again there after this long, in milliseconds, and any other after DENS.back. Camps and strongholds come back each night (`isCamp` in dens.ts). About as long as somebody alone takes for a round. Several people are faster, so they never wait long, and with DENS.back they beat hardly more than one person did. */
 export const HUNT_BACK = 60_000;
 

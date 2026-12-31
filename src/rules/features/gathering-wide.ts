@@ -1,9 +1,7 @@
 // Where things lie on land that has places of its own (rules/wide-map.ts): just enough beside the start for the first workbench, and out in the world a few here and there instead of everything at once.
 import { chance } from '../forest';
-import { behindGrand, type Lying } from './gathering';
+import type { Lying } from './gathering';
 import type { Land } from '../land';
-import { glowcapSpots } from '../hollow';
-import { partsOf } from '../hollow-wide';
 import { climbSpots } from '../climb';
 import { fromMountain } from '../mountain';
 import { far } from '../numbers';
@@ -21,8 +19,6 @@ const FIRST = { branch: { most: 18, apart: 2.6 }, stone: { most: 17, apart: 2.6 
 const NEAR = { branch: { most: 20, apart: 5 }, stone: { most: 20, apart: 5 } } as const, NEAR_REACH = 60;
 /** Gem seeds in the forest without a name lie no farther from the start than this, or nobody finds their first ones. */
 const SEEDS_NEAR = 105;
-/** How far from the beach brook flax grows, in tiles. */
-const FLAX_NEAR = 130;
 type Closed = Parameters<typeof open>[1];
 
 /** Whether a spot is out in the open world, clear of the hedge. */
@@ -156,16 +152,7 @@ export const WIDE_LYING: { readonly [I in Lying]?: (land: Land, closed: Closed, 
   gem_seed: (land, closed, hides) => outside(land, closed, hides, 'gem_seed', grass(land, 221).filter(s => far(s, land.map.spawn) < SEEDS_NEAR || placeOf(land, s) !== 'meadow'), 223),
   golden_acorn: (land, closed, hides) => outside(land, closed, hides, 'golden_acorn', [...underOaks(land), ...grassIn(land, 233, 'giants')], 231, 45),
   reed: (land, closed, hides) => reedsAtPonds(land, closed, hides, outside(land, closed, hides, 'reed', shore(land, 0.35, 1.1, 241), 243)).filter(offTheLanding(land)),
-  // Within FLAX_NEAR of where people step out of the canoe, so that the way from there and back is short. On land whose brook is further off, all along it.
-  brook_flax: (land, closed, hides) => {
-    const all = shore(land, 0.5, 2, 245).filter(s => placeOf(land, s) === 'brook'), out = land.map.wild?.river?.ride?.out, near = out ? all.filter(s => far(s, { x: out[0], z: out[1] }) < FLAX_NEAR) : [], behind = behindGrand(land), off = offTheLanding(land);
-    return outside(land, closed, hides, 'brook_flax', near.length > 60 ? near : all, 247, 20, s => !behind(s) && off(s));
-  },
-  glowcap: (land, closed, hides) => {
-    // Beside the mushroom families of the first part of the Hollow, and on open ground everywhere in it.
-    const families = partsOf(land.map.wild).flatMap(({ at, families }) => glowcapSpots(at, (x, z) => land.isFree(x, z, 0.35), families)), covered = vineCovers(land);
-    return outside(land, closed, hides, 'glowcap', [...families, ...purple(land, 261)], 263, 24, s => !covered(s));
-  },
+  // Glowcaps grow in groups, see sprouts.ts.
   rose_truffle: (land, closed, hides) => {
     // Beside the mushroom families, some of them close to the stone puzzle, because the crow there wants them.
     const old = truffleSpots(land, hides).filter(s => placeOf(land, s) !== 'caps');

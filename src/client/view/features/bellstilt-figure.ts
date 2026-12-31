@@ -6,7 +6,8 @@ import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { BELLSTILT } from '../../../rules/features/bellstilt-cloud';
 import { wrap } from '../../../rules/features/imps';
-import { reactsFor, whiteAt } from './reacts';
+import { reactsOf } from '../../../rules/features/reacts';
+import { whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { ball, softBrow, eye, MARK, onEgg, petal, piece, spot, type Egg } from '../face';
 import { tube as bent } from '../model';
@@ -204,7 +205,7 @@ export class BellstiltFigure implements Figure {
   get core(): Core { return { on: this.bell, at: [0, -0.4, 0], wide: 0.36 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
     this.id = imp.id; bells.set(imp.id, this.bell);
-    const time = now / 1000 + imp.id * 1.7, t = imp.t, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsFor(imp);
+    const time = now / 1000 + imp.id * 1.7, t = imp.t, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind);
     // Your own blow shows at once, and the server's answer follows.
     const state = sinceHit < 0.25 && imp.state !== 'dead' && imp.state !== 'topple' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
     let size = 1, high = HIGH, pitch = -0.1, roll = 0, tall = 1, wide = 1, hot = 0, mood: Mood = 'calm';

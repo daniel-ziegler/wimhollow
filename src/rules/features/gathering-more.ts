@@ -1,7 +1,6 @@
 // More to pick up where it is needed: extra sticks, stones and gem seeds while several people play, and stones that every pond always has. And fewer around the start once the Seamantis is beaten.
 // The extra stones are for the first tools and walls, so they end once the Seamantis was beaten.
 import type { Adventure } from '../adventure';
-import { GROWS_BACK_MS } from '../config';
 import { chance } from '../forest';
 import type { Land } from '../land';
 import { tileAt } from '../map';
@@ -14,11 +13,9 @@ import { pondsOn, startPond } from './gathering-wide';
 import { hasReached, isOnOwn, wasMantisBeaten } from './guide-steps';
 
 /** What there is more of in a group, because everyone needs it for their first tools. Not reeds: Tobias wants at most two around a pond. */
-const SHARED: readonly unknown[] = ['branch', 'stone', 'gem_seed', 'brook_flax'];
+const SHARED: readonly unknown[] = ['branch', 'stone', 'gem_seed'];
 /** For each further person who plays, this share of what lies there gets one more beside it. Up to MOST people count. */
 const SHARE = 0.6, MOST = 4;
-/** Of brook flax all of it, because friends who start together all want their first bags at once. */
-const shareOf = (item: unknown) => (item === 'brook_flax' ? 1 : SHARE);
 /** The extra ones come where nobody is this close, in tiles. */
 const UNSEEN = 14;
 /** How often to look, and how many come at once, so that a group arriving isn't hundreds of messages in one moment. */
@@ -68,20 +65,9 @@ export function isCalmed(adventure: Adventure, { x, z, state }: Pick<Thing, 'x' 
   const { map } = adventure.land;
   return (state.item === 'branch' || state.item === 'stone') && adventure.intro && far(map.spawn, { x, z }) < CALM.reach && (map.wild?.start?.(x, z) ?? true) && hasReached(adventure, 'sew') && wasMantisBeaten(adventure);
 }
-/** Nobody shall come to an empty brook: while fewer than this many flax plants stand there for each person who plays, picked ones are back after `back` milliseconds. */
-const FLAX = { each: 3, back: 2 * 60_000 } as const;
-const scarce = new WeakMap<Adventure, { at: number; is: boolean }>();
-function isFlaxScarce(adventure: Adventure): boolean {
-  const known = scarce.get(adventure);
-  if (known && adventure.now - known.at < EVERY_MS) return known.is;
-  const is = adventure.thingsOf('pickup').filter(t => t.state.item === 'brook_flax' && !t.state.gone).length < FLAX.each * Math.min(MOST, Math.max(1, adventure.players.size));
-  scarce.set(adventure, { at: adventure.now, is });
-  return is;
-}
 /** When something taken is there again. */
 export function returnsAt(adventure: Adventure, thing: Thing): number {
   const until = Number(thing.state.until);
-  if (thing.state.item === 'brook_flax' && isFlaxScarce(adventure)) return until - GROWS_BACK_MS + FLAX.back;
   return !thing.state.pond && isCalmed(adventure, thing) && [...adventure.players.values()].some(p => isOnOwn(adventure, p)) ? until - CALM.back + CALM.onTrail : until;
 }
 const calmedAt = new WeakMap<Adventure, number>();
@@ -126,7 +112,7 @@ export function layForGroup(adventure: Adventure, closed: () => Closed, hidden: 
     if (near < UNSEEN + 4) continue;
     for (let group = 2; group <= many; group++) {
       const key = `${thing.id}:${group}`;
-      if (chance(thing.id, group, 337) < shareOf(thing.state.item) && !have.has(key) && !none.has(key)) wanted.push({ thing, group, key, near });
+      if (chance(thing.id, group, 337) < SHARE && !have.has(key) && !none.has(key)) wanted.push({ thing, group, key, near });
     }
   }
   if (!wanted.length) return;

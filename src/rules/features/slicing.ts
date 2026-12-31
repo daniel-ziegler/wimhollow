@@ -1,7 +1,6 @@
 // Chopping, at the board of a cooking station: three star berries become a salad, without a fire. How the chopping goes is up to whoever holds the knife, in the browser: view/slicing/table.ts.
 // The berries leave the bag when a round begins and come back if it is left before the end. Chopped on the beat, a better version is likelier.
 import type { Adventure } from '../adventure';
-import { chestsBy, takeWith } from './storage';
 import type { DishId } from '../dishes';
 import type { ItemId, Items } from '../items';
 import { can, stepOf } from '../station';
@@ -36,7 +35,7 @@ const roundsIn = (adventure: Adventure) => { let all = rounds.get(adventure); if
 const near = ({ land }: Adventure, table: Thing, player: Player) => farFrom(table, player) <= TABLE_REACH && land.reaches(player, table);
 
 function begin(adventure: Adventure, player: Player, table: Thing) {
-  if (roundsIn(adventure).has(player) || isDown(adventure, player) || !near(adventure, table, player) || !takeWith(adventure, player, NEEDS, chestsBy(adventure.land, table))) return;
+  if (roundsIn(adventure).has(player) || isDown(adventure, player) || !near(adventure, table, player) || !adventure.take(player, NEEDS)) return;
   adventure.remember(boardOf(adventure, player), true);
   roundsIn(adventure).set(player, { table: table.id, since: adventure.now });
   adventure.news('slicing', { begin: table.id } satisfies SlicingNews, player);

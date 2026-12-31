@@ -1,5 +1,5 @@
 // A tiny shield at the rim of your face, for as long as you have any armor. Its tooltip says how much, and what that takes off a hit. Its look is in combat.css.
-// The number comes from the server, which adds it up for each hit (`armorOf` in rules/features/combat.ts), so gear, patches, food and what only lasts a moment are all in it.
+// The number comes from the server, which adds it up for each hit (`armorOf` in rules/features/combat.ts), so everything that gives any is in it.
 import { lessBy } from '../../../rules/features/shield';
 import { buffSign } from '../buff-signs';
 import { bullet, STATS } from '../effect';

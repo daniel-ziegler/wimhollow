@@ -35,7 +35,7 @@ export class BossLight {
   /** Whether it shows red at all. */
   shows(red: boolean) { for (const m of this.red) m.visible = red; }
   /** A blow landed. strong: 1 for most, and more for a heavy one. bright: how white it gets. */
-  hurt(strong: number, bright: number) { if (bright < this.bright && this.since < 150) return; this.strong = strong; this.bright = bright; this.since = 0; }
+  hurt(strong: number, bright: number) { this.strong = strong; this.bright = bright; this.since = 0; }
   /** Goes on while the picture holds still. Its outline is white for a moment too, which shows behind trees. */
   shine(ms: number) {
     this.since += ms;

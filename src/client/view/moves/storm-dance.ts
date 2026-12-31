@@ -3,11 +3,11 @@
 // All of it is one closed curve through the keys below: the last sweep runs on into the first slash of the next round. So nothing can stop where one swing ends and the next begins. Only the first slash out of standing still begins as a cut in features/combat.ts.
 import { clamp } from '../../../rules/numbers';
 import { tuned } from '../../tune';
-import type { Blade, More } from '../../game';
+import type { Blade } from '../../game';
 import type { Stance } from '../features/combat';
 
 /** A moment of a swing. */
-export interface Moment { stance: Stance; blade: Blade; spin?: number; hop: number; more?: More | null }
+export interface Moment { stance: Stance; blade: Blade; spin?: number; hop: number }
 type Moves = (ms: number) => Moment;
 /** Where they are at a moment. go: which way the staff points, counted on over all turns, and spin: how far the whole body has turned, in radians, both seen from the way of the blow. hand: which way the arms reach, and far: how far. */
 interface Key { at: number; go: number; spin: number; rise: number; hand: readonly [yaw: number, elev: number]; far: number; body: Stance; hop?: number; glow?: number; /** How far the hands have slid down to the end of the staff, in tiles. */ slide?: number }
