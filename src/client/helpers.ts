@@ -11,6 +11,7 @@ import { placesFor, type Group } from './allies/roles';
 import { GREAT, HUNT, isTucked, LOB, TOAD, toadOf, type ToadNews } from '../rules/features/toad';
 import type { IsleNews } from '../rules/features/camp-grounds/stage';
 import type { ServerMessage } from '../rules/protocol';
+import { LEAVES_NOTHING } from '../rules/features/storage';
 import type { Player, World } from '../rules/world';
 
 interface Helper { player: Player; seq: number; freeAt: number; blows: number; /** In a camp: where they were a moment ago, to notice that a fence holds them up. */ was?: { x: number; z: number; at: number } }
@@ -58,6 +59,7 @@ export class Helpers {
   /** One more beside the leader. */
   private join(name: string, beside: number): Player {
     const n = this.all.length + 1, { x, z } = this.leader, { land } = this.adventure, wants = { x: x + (n % 2 ? beside : -beside), z: z + 0.5 }, at = land.canWalk(wants.x, wants.z) ? wants : { x, z }, player = this.world.join(name, n * 3, { ...at, facing: 0 });
+    LEAVES_NOTHING.add(player);
     this.all.push({ player, seq: 0, freeAt: 0, blows: 0 });
     this.tell({ t: 'joined', player: { id: player.id, name: player.name, look: player.look, x: player.x, z: player.z, facing: 0 } });
     return player;
