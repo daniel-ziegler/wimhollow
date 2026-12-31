@@ -40,6 +40,10 @@ export const MOMENTS = {
 export const COMES_WITH: { readonly [R in RecipeId]?: readonly RecipeId[] } = { thorn_sword: ['stone_wall', 'lantern'], pick_stone: ['branch'] };
 /** Only Ondalo teaches these, for a price (features/trader.ts). */
 export const FROM_TRADER = ['spirit_lamp'] as const satisfies readonly RecipeId[];
+/** Only the puzzle at the end of its map teaches this (weapon-maps.ts), so in a world without maps nothing does. */
+export const FROM_MAPS: readonly RecipeId[] = ['rose_binding'];
+/** The endgame weapons, which only the late bosses teach, each on someone's first win. No puzzle does. */
+export const FROM_BOSSES: readonly RecipeId[] = ['nightglass_daggers'];
 /** These come once the way to the mountain is open: they take something that only the mountain has, and the Clover Boots are too good to have before. */
 export const LATE: readonly RecipeId[] = ['clover_boots', 'magpie_nest', 'queen_bee', 'gem_heart', 'frostfang', 'bellringer', 'ramhorn_bow', 'cloud_staff', 'edelweiss_spear', 'storm_staff', 'silver_shield'];
 
