@@ -160,6 +160,8 @@ export const STAGES: readonly Stage[] = [
   { id: 'stump-spirit', name: 'Burlwick on the stump', about: 'Wake it, give it the cook’s soup and see what it sells', at: () => ({ x: SPIRIT_AT.x + 4.5, z: SPIRIT_AT.z + 2 }), cooks: true, level: 4, xp: 50,
     // Enough for the Spirit Mount and a map.
     bag: { reed: 9, glow_gem: 30, amber: 16, glowcap: 20, pale_silk: 4, thistle_tuft: 9, branch: 20, stone: 20, beeswax: 5 } },
+  // It has just noticed the soup and drinks it (client/ui/features/stump-spirit.ts).
+  { id: 'burlwick-soup', name: 'Burlwick drinks the soup', about: 'He is awake, takes the cook’s soup and drinks it', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), cooks: true, bag: { reed: 9, glow_gem: 30, amber: 16 } },
   // The old spirit is awake and shows the mount at once (client/ui/features/stump-spirit.ts).
   { id: 'spirit-mount', name: 'Buying the Spirit Mount', about: 'The soup is drunk and Burlwick shows his prize: buy it, get the whistle and name it', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), cooks: true },
   // Its page of riddles opens at once (client/ui/features/stump-spirit.ts).
@@ -195,8 +197,8 @@ export const STAGES: readonly Stage[] = [
 
   {
     id: 'canoe', part: 'Down the river', name: 'The canoe', about: 'Put it on the river and ride to the beach', at: a => besideRiver(a.land.map), level: 5, xp: 90,
-    solves: ['hogs-small', 'hogs-mid', 'more-2'], learns: ['dragonfly', 'bramble_thorn', 'stag_beetle', 'quick_feather', 'lucky_penny'],
-    gets: { canoe: 1, fireball_patch: 1, dragonfly: 1 }, gone: ['ember'],
+    solves: ['hogs-small', 'hogs-mid', 'more-2'], learns: ['mosquito', 'bramble_thorn', 'stag_beetle', 'quick_feather', 'lucky_penny'],
+    gets: { canoe: 1, fireball_patch: 1, mosquito: 1 }, gone: ['ember'],
     sewn: { pockets: [[3, 3], [4, 3], [1, 2], [1, 3]], patches: [['fireball_patch', 3, 2, 0], ['ladybird', 3, 3, 0], ['fire_patch', 1, 2, 0], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] },
     bag: { birch_wood: 10, branch: 18, stone: 14, reed: 10, thistle_tuft: 8, glow_gem: 9, amber: 5, glowcap: 8, beeswax: 3, bark_curl: 2, starberry: 5 },
   },
@@ -239,7 +241,7 @@ export const STAGES: readonly Stage[] = [
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
 /** The stages that a land has a place for. */
-export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.late || !!lateHome(map, 'knightshift')) && (!s.nearly || map.divided) && (!s.rare || map.mountain === 'climb') && (!['cook', 'stump-spirit', 'spirit-mount', 'riddles', 'mount-bridge', 'last-maps'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
+export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.late || !!lateHome(map, 'knightshift')) && (!s.nearly || map.divided) && (!s.rare || map.mountain === 'climb') && (!['cook', 'stump-spirit', 'burlwick-soup', 'spirit-mount', 'riddles', 'mount-bridge', 'last-maps'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
 export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === id);
 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);
@@ -341,7 +343,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   if (stage.rides) giveSteed(adventure, player);
   if (stage.maps) hasBeen(adventure, player, stage.maps);
   if (stage.been) hasWalked(adventure, player, (x, z) => stage.been!.includes(riddlePlaceAt(land, x, z)));
-  if (all.cooks && hasCook(land.map)) { thank(adventure, player); setSpiritStage(adventure, player, id === 'stump-spirit' ? 'sent' : 'done'); }
+  if (all.cooks && hasCook(land.map)) { thank(adventure, player); setSpiritStage(adventure, player, id === 'stump-spirit' || id === 'burlwick-soup' ? 'sent' : 'done'); }
   if (STAGES.indexOf(stage) > STAGES.findIndex(s => s.id === 'canoe')) adventure.remember(`canoe:rode:${key}`, true);
   if (all.market) openBeachGate(adventure);
   if (all.market && land.map.market) {

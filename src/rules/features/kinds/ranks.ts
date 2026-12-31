@@ -125,6 +125,8 @@ export function setHarder(much: number) { HARDER.much = much; for (const forget 
 /** Only for a world that runs in one page. */
 export function setPower(id: TierId, key: keyof Power, value: number) { values[id][key] = value; for (const forget of FORGET) forget(); }
 
+/** Those that keep the health they had before harder.ts. Tobias chose that for the Bellstilt, because with double the health hardly anybody who came alone early on beat its home. */
+const OLD_HEALTH: ReadonlySet<ImpKind> = new Set<ImpKind>(['bellstilt']);
 /** What a kind's step comes to, with what it got on the way: multiples are multiplied, and the rest adds up. */
 export function powerOf(kind: ImpKind, rank: number): Power {
   const key = `${kind} ${rank}`;
@@ -135,7 +137,7 @@ export function powerOf(kind: ImpKind, rank: number): Power {
     for (const id of extrasOf(kind, rank)) for (const [k, value] of Object.entries(EXTRAS[id]) as [keyof Power, number][]) power[k] = TIMES.has(k) ? power[k] * value : power[k] + value;
     power.worth *= 1 + ABOVE.worth * above;
     if (HARDER.much && !isFinal(kind, rank)) {
-      for (const k of HARDER_KEYS) power[k] *= harderBy(k, stepOf(rank));
+      for (const k of HARDER_KEYS) if (k !== 'health' || !OLD_HEALTH.has(kind)) power[k] *= harderBy(k, stepOf(rank));
       power.haste = Math.max(values[tierOf(rank)].haste, Math.min(HARDER.quickest, power.haste));
     }
     known.set(key, power);

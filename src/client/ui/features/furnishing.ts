@@ -5,6 +5,7 @@ import { besideWalls, canHave, costOf, FURNITURE_FLOOR, hangs, heightOf, hungOn,
 import { closedOn, FURNISH_REACH, type FurnishingNews } from '../../../rules/features/furnishing';
 import { holds, itemInfo, listItems } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
+import { closedGround, whyRed } from '../why-red';
 import { TRAY, wand } from '../../building';
 import { fightOf } from '../../fight';
 import { furnishing as mine } from '../../furnishing';
@@ -77,9 +78,12 @@ export const furnishing: StartScreen = app => {
   }
   function judge() {
     const { held, at } = mine;
+    closedGround.at = null;
     if (!held || !at) { mine.why = null; return; }
     if (Math.hypot(at.x - game.position.x, at.z - game.position.z) > FURNISH_REACH) { mine.why = 'Too far away'; return; }
-    mine.why = refusalOf(here(), people(), closed, at, new Set([...(held.from ? [held.from] : []), ...kidsOf(held.from).map(t => t.id), ...waits.keys()]))?.why ?? null;
+    const refused = refusalOf(here(), people(), closed, at, new Set([...(held.from ? [held.from] : []), ...kidsOf(held.from).map(t => t.id), ...waits.keys()]));
+    mine.why = refused?.why ?? null;
+    if (refused?.near?.why.includes('puzzle')) closedGround.at = refused.near;
   }
   const settle = (at: Stands) => { mine.at = at; judge(); };
   /** The nearest spot around you where it fits, for a piece that no mouse leads yet. */
@@ -103,7 +107,7 @@ export const furnishing: StartScreen = app => {
     return null;
   }
 
-  const drop = () => { if (mine.held?.from) for (const id of [mine.held.from, ...kidsOf(mine.held.from).map(t => t.id)]) if (!waits.has(id)) mine.away.delete(id); mine.held = mine.at = mine.why = null; draw(); };
+  const drop = () => { closedGround.at = null; if (mine.held?.from) for (const id of [mine.held.from, ...kidsOf(mine.held.from).map(t => t.id)]) if (!waits.has(id)) mine.away.delete(id); mine.held = mine.at = mine.why = null; draw(); };
   const wait = (ids: readonly number[]) => { for (const id of ids) { mine.away.add(id); waits.set(id, performance.now() + WAITS_MS); } };
   function take(piece: PieceId) {
     if (!canMake(piece)) { const tile = box.querySelector(`[data-piece="${piece}"]`); tile?.classList.remove('no'); void (tile as HTMLElement | null)?.offsetWidth; tile?.classList.add('no'); return; }
@@ -189,11 +193,12 @@ export const furnishing: StartScreen = app => {
   window.addEventListener('pointermove', e => { if (mine.out || (TRAY && wand.out)) mouse = e.pointerType === 'mouse' && e.target === canvas ? { x: e.clientX, y: e.clientY } : null; }, true);
   function follow() { if (mouse && mine.held) { const from = mouse; settle(standAt(mine.held.piece, mine.held.way, high => under(from, high))); } }
 
+  let wide = 0;
   /** Its name over a piece, and why it can't stand there. */
   function name(at: Stands | null) {
-    const text = at ? `<b>${nameOf(at.piece)}</b>${mine.held && mine.why ? `<span>${mine.why}</span>` : ''}` : '';
-    if (text !== said) { says.innerHTML = said = text; says.classList.toggle('bad', !!(mine.held && mine.why)); }
-    app.pin(says, at ? { x: at.x, y: heightOf(game.land, at) + roomOf(at.piece).high + 0.15, z: at.z } : null);
+    const text = at ? `<b>${nameOf(at.piece)}</b>${mine.held && mine.why ? whyRed(mine.why) : ''}` : '';
+    if (text !== said) { says.innerHTML = said = text; says.classList.toggle('bad', !!(mine.held && mine.why)); says.hidden = false; wide = says.offsetWidth; }
+    app.pin(says, at ? { x: at.x, y: heightOf(game.land, at) + roomOf(at.piece).high + 0.15, z: at.z, wide } : null);
   }
 
   return {

@@ -9,6 +9,7 @@ import { feltNow, isSong, SONG, SONGS, type Felt } from '../songs';
 import { ABILITIES, type Ability } from './abilities';
 import { GUARDS } from './aid';
 import { buildOf, FOR_NOW, type Build, type Element, type SlotBuild } from './build';
+import { twiceOf } from './way-numbers';
 import { BROKEN, CASTS, enemiesNear, foesIn, grandOf, healthOf, impsIn, isDown, moveIn, special, STRUCK, SWUNG, weaponOf, WEAPONS, wield, type Foe } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
@@ -44,7 +45,7 @@ const wideOf = (who: Enemy) => ('radius' in who ? who.radius : 0.3);
 const isGone = (adventure: Adventure, who: Player | Enemy) => (isPlayer(adventure, who) ? isDown(adventure, who) : 'dashes' in who || ('kind' in who ? who.state === 'dead' || who.hp <= 0 || !impsIn(adventure).has(who.id) : !foesIn(adventure).has(who)));
 const holds = (adventure: Adventure, by: Player) => adventure.players.has(by.id) && !isDown(adventure, by) && weaponOf(wornBy(adventure, by)) === 'moonwood_lantern';
 const missing = (adventure: Adventure, who: Player) => { const { health, most } = healthOf(adventure, who); return 1 - health / most; };
-const might = (piece: SlotBuild | null) => (piece?.stronger ?? 1) * (piece?.twice ? 1.5 : 1);
+const might = (piece: SlotBuild | null) => (piece?.stronger ?? 1) * twiceOf(piece?.twice);
 
 const songOf = (adventure: Adventure, by: Player) => stateOf(adventure).plays.get(adventure.key(by)) ?? 0;
 const tellPlays = (adventure: Adventure, who: Player, to?: Player) => tell(adventure, { t: 'plays', who: who.id, song: songOf(adventure, who), ready: isReady(adventure, who) }, to);

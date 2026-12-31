@@ -1,4 +1,4 @@
-// How a pickaxe moves: up over the shoulder, down in 80 milliseconds, a hold with its point in the rock, and up again. It never bounces off.
+// How a pickaxe moves: up over the shoulder, down in 80 milliseconds, a hold with its point in the rock, and up again. Off a rock that is too hard for it, it bounces.
 import * as THREE from 'three';
 import type { Blade, Pose } from '../game';
 import { between, onBlade, SHOULDERED } from '../view/people';
@@ -9,6 +9,8 @@ import { HEAD, POINT } from '../view/gear/picks';
 const CALM: Stance = [0, 0, 0, 0, 0, 0, 0, 0];
 /** Ready with the pickaxe up, strained further back, and bent over the rock. */
 const UP: Stance = [-0.42, -0.16, -0.4, -0.55, 0, 0, 1, 0.3], STRAINED: Stance = [-0.75, -0.44, -1.4, -1, 0, 0, 1, 0.4], DOWN: Stance = [0.3, 0.38, 2.9, 1, 0, 0, 0.55, 0.5];
+/** Knocked back by a rock that didn't give. */
+const KNOCKED: Stance = [-0.6, -0.5, -1.9, -0.9, 0, 0, 1, 0.25];
 /** Angles go from ahead over the top to behind, in radians. */
 const RAISED = 2.05, FURTHEST = 2.85, TIP = 0.3;
 const AHEAD = new THREE.Vector3(0, 0, 1), OVER = new THREE.Vector3(-Math.sin(TIP), Math.cos(TIP), 0);
@@ -58,6 +60,11 @@ export function raised({ up, strain }: Arm, turn: number, now: number, from: Aim
 export function falling(t: number, aim: Aim, strain: number, turn: number): Pose {
   const fast = t * (0.4 + 0.6 * t);
   return poseOf(each(each(UP, STRAINED, strain), DOWN, smooth(t)), arc(mix(mix(RAISED, FURTHEST, strain), aim.angle, fast), mix(1.15, aim.far, t)), turn);
+}
+/** Off a rock that is too hard: thrown back over the shoulder and trembling, the body with it, and then lowered. t: from 0 to 1. */
+export function flung(aim: Aim, t: number, turn: number): Pose {
+  const back = out3(clamp(t / 0.34)), lowers = smooth(clamp((t - 0.45) / 0.55)), rings = Math.sin(t * 95) * 0.11 * Math.exp(-t * 6);
+  return poseOf(each(each(DOWN, KNOCKED, back), CALM, lowers), between(arc(mix(aim.angle, RAISED + 0.3, back) + rings, mix(aim.far, 1.2, back)), SHOULDERED, lowers), turn);
 }
 /** In the rock. It sinks in a little further while it is held there. */
 export const biting = (aim: Aim, t: number): Pose => poseOf(each(DOWN, [0.34, 0.42, 3.3, 1, 0, 0, 0.55, 0.5], out3(t)), arc(aim.angle - 0.035 * out3(t), aim.far), aim.turn);
