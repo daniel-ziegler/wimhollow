@@ -101,7 +101,7 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   else if (fight in BIGS) strongholdAt(BIGS[fight]!, DANGER)!.forEach(([kind, tier], i) => { const rank = rankOf(tier), foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, TIMES * lastsAt(kind, DANGER, rank, true)); if (foe) { foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
   else if (!camp) (MIXES[fight] ?? ELITES[fight]!).forEach(([kind, rank], i) => { const foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, fight in ELITES ? TIMES * lastsAt(kind, PARTS[(process.env.PART ?? 'middle') as 'middle'], rank) : undefined); if (foe) { foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
   places.forEach((place, i) => all.push({ name: place.name, taken: 0, healed: 0, downs: 0, minds: 0, saw: 0, still: 0, had: healthOf(adventure, players[i]!).health, down: false, was: { ...players[i]! } }));
-  const stage = camp && stageOf(adventure), plan = camp ? PLANS[camp] : [], lead: Ally = party.allies[0]!, most = camp ? 420 : 300, begun = performance.now();
+  const stage = camp && stageOf(adventure), plan = camp ? PLANS[camp] : [], lead: Ally = party.allies[0]!, most = camp ? 420 : fight === 'seamantis' && finals.LAST.on ? 720 : 300, begun = performance.now();
   const does: Record<string, number> = {}; let large = 0, was_ = '', told = '';
   const fell = places.map(() => false), back = places.map(() => 0);
   let wiped = false, goal = 0, lefts = -1, since = now, seconds = most, done = false, steps = 0;
