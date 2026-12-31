@@ -234,7 +234,7 @@ const BACK = 'toad:back';
 /** Lets it live where the land has a place for it. */
 function settle(adventure: Adventure) {
   const { boss: home } = adventure.land.map;
-  if (!home || !comesBack(adventure, 'wartlock', home, Number(adventure.recall(BACK) ?? 0), p => wakesFor(adventure, p) && !hasWon(adventure, p))) return;
+  if (!home || !comesBack(adventure, 'wartlock', home, Number(adventure.recall(BACK) ?? 0), p => (!wakesFor(adventure, p) ? null : hasWon(adventure, p) ? 'again' : 'first'))) return;
   wakeToad(adventure, home, true, home);
 }
 /** For trying it: it is back home at once. */
