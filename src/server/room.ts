@@ -1,5 +1,6 @@
 // Runs one world for everyone connected to it. Knows about connections, but not which host it runs on:
 // host-cloudflare.ts supplies the sockets, the timer and the database.
+import { bossesFor } from '../rules/features/bosses/worlds';
 import { BEAT_MS, MAX_PLAYERS, WALK_SPEED } from '../rules/config';
 import { Adventure } from '../rules/adventure';
 import { difficultyOf, setDifficulty, type Difficulty } from '../rules/features/difficulty';
@@ -83,8 +84,8 @@ export class Room {
     this.lastStep = this.lastBeat = this.lastSave = this.startedAt = now();
   }
 
-  /** Several worlds can run in one process, and only those with gear have the newer kind (rules/spirit.ts). So this comes first wherever something reaches the rules. */
-  private enter() { SPIRIT.on = this.extra?.gear === true; }
+  /** Several worlds can run in one process, and only those with gear have the newer kind (rules/spirit.ts). Which fight the Tollstorm has goes by the world too (rules/features/bosses/worlds.ts). So this comes first wherever something reaches the rules. */
+  private enter() { SPIRIT.on = this.extra?.gear === true; bossesFor(this.extra?.solo === true); }
 
   get empty() { return this.guests.size === 0; }
 

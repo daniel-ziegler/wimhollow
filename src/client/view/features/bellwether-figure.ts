@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import type { Core } from './cores';
 import { BOSS } from '../../../rules/features/bosses';
-import { RAM } from '../../../rules/features/bosses/bellwether';
+import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
+import { GATHER, RAM, ramLies, SQUALL } from '../../../rules/features/bosses/bellwether';
 import { even, eye, MARK, onEgg, piece, softBrow, spot, type Egg } from '../face';
 import { COLORS } from '../palette';
 import { bare, boulder, join, part, put } from '../shapes';
@@ -126,6 +127,17 @@ export class BellwetherFigure extends BossFigure {
       // It shakes the rain out of its fleece, rears and strikes its bell.
       const shake = over(age, 0.05, 0.35) * (1 - over(age, 0.8, 1.05)), rear = over(age, 0.95, 1.35) * (1 - over(age, 1.6, 1.82));
       roll += Math.sin(age * 30) * 0.12 * shake; neckY += Math.sin(age * 30 + 1.4) * 0.3 * shake; puff += 0.09 * shake; rears = rear * 0.72; neckX -= rear * 0.35; lift[0] = lift[1] = rear;
+    } else if (act === 'chase') {
+      // Head down, after you.
+      neckX += 0.34; pitch += 0.09; forward = 0.15;
+    } else if (act === 'swing') {
+      // Its whole body winds up to one side, with its head far back, trembles there for a moment, and whips across. The next one comes from the other side.
+      const dir = this.swings, lands = CHASE.lands * SWINGS.bellwether.slower, lasts = CHASE.lasts * SWINGS.bellwether.slower, back = over(age, 0, lands - 0.2), strain = over(age, lands - 0.3, lands - 0.1), hips = over(age, lands - 0.15, lands), cut = over(age, lands - 0.1, lands + 0.03), rest = over(age, lands + 0.18, lasts), stays = 1 - rest, wind = back + strain * 0.25;
+      part = String(dir); quick = 40;
+      neckY = dir * (-wind * 1.15 * (1 - cut) + 1.25 * cut * stays); neckZ = neckY * 0.45; neckX += (wind * 0.15 * (1 - cut) + cut * 0.35 * stays) - strain * (1 - cut) * 0.45;
+      roll += dir * (wind * 0.24 * (1 - hips) - 0.28 * hips * stays); forward = -wind * 0.75 * (1 - hips) + 1.15 * hips * stays; pitch += -wind * 0.12 * (1 - hips) + 0.2 * hips * stays;
+      y += Math.sin(over(age, lands - 0.2, lands + 0.06) * Math.PI) * 0.42 - wind * 0.2 * (1 - hips); tall = -strain * 0.13 * (1 - hips) + Math.sin(cut * Math.PI) * 0.12; puff += strain * 0.05 * (1 - hips); neckZ += Math.sin(age * 60) * 0.03 * strain * (1 - hips);
+      swing[0]! += (hips * stays - wind * (1 - hips)) * 0.3; swing[1]! += (hips * stays - wind * (1 - hips)) * 0.3;
     } else if (act === 'butt') {
       // Down to one side, and up across in one swing, with all of its weight behind it.
       const { lands, lasts } = RAM.butt, back = over(age, 0, lands - 0.18), hit = over(age, lands - 0.17, lands + 0.05), rest = over(age, lands + 0.15, lasts), wind = back * (1 - hit), swung = hit * (1 - rest);
@@ -145,6 +157,15 @@ export class BellwetherFigure extends BossFigure {
       const { lands, second } = RAM.toll, strokes = typeof more.strokes === 'number' ? more.strokes : 1, n = Math.min(strokes - 1, Math.max(0, Math.floor((age - lands - 0.12) / second) + 1)), after = n > 0 ? age - lands - 0.12 - (n - 1) * second : -1, wind = after >= 0 ? second - 0.12 : lands, t = after >= 0 ? after : age;
       const rear = over(t, 0.02, wind - 0.2) * (1 - over(t, wind - 0.16, wind + 0.02)), thud = t > wind ? Math.exp(-(t - wind) * 7) : 0;
       part = String(n); rears = rear * 0.8; neckX -= rear * 0.35; neckZ = Math.sin(t * 5) * 0.1 * rear; lift[0] = lift[1] = rear; y -= thud * 0.2; tall = rear * 0.07 - thud * 0.16; neckX += thud * 0.5; spread = thud * 0.12;
+    } else if (act === 'squall') {
+      // Its head goes up into the storm and its cloud swells more and more, until it rears and lets the thunder go. That happens at the end, whenever that is.
+      const { starts, clap, waits, every } = SQUALL, thunder = starts + (typeof more.volleys === 'number' ? more.volleys : SQUALL.times) * every + waits, up = over(age, 0, 0.7), beat = Math.sin(age * 5), grows = over(age, starts, thunder + clap - 0.3), late = age - thunder, rear = over(late, 0.1, clap - 0.25) * (1 - over(late, clap - 0.16, clap)), thud = late > clap ? Math.exp(-(late - clap) * 6) : 0;
+      storm = 1; neckX -= up * 0.55 + rear * 0.3 - thud * 0.9; neckZ = Math.sin(age * 2.5) * 0.18 * up; rears = rear * 0.95; puff += up * 0.05 + grows * 0.16 + up * beat * 0.02 - thud * 0.2; y += up * beat * 0.06 - thud * 0.35; roll += Math.sin(age * 2.5) * 0.07 * up; tall = rear * 0.1 - thud * 0.18; spread = up * 0.1 + thud * 0.3; lift[0] = lift[1] = rear;
+    } else if (act === 'gather') {
+      // Empty: the cloud is pale and thin, its legs give way and its bell hangs almost on the ground. It fills up again towards the end.
+      const down = over(age, 0, 0.4) * (1 - over(age, GATHER.lasts - 0.75, GATHER.lasts - 0.1)), fills = over(age, 0.8, GATHER.lasts), pant = Math.sin(age * 5.5); quick = 9;
+      storm = fills > 0.8 && more.dark === true ? 1 : 0; low = down * 0.85; neckX += down * (0.5 + pant * 0.05); neckZ = Math.sin(age * 1.7) * 0.14 * down; puff += -0.13 * down + 0.05 * fills + pant * 0.03 * down; roll += Math.sin(age * 1.7) * 0.04 * down; spread = down * 0.2;
+      const rear = over(age, GATHER.lasts - GATHER.ring + 0.15, GATHER.lasts - 0.2) * (1 - over(age, GATHER.lasts - 0.14, GATHER.lasts)); rears = rear * 0.7; lift[0] = lift[1] = rear;
     } else if (act === 'burst') {
       // It bleats at the sky, and swells and stamps as each cloud lets go.
       const up = over(age, 0, 0.55), beat = Math.sin(age * 6.5); neckX -= up * 0.65; neckZ = Math.sin(age * 3.2) * 0.2 * up; puff += up * 0.08 + up * beat * 0.03; roll += Math.sin(age * 3.25) * 0.08 * up; spread = up * 0.1; y += up * (beat * 0.07 - 0.06); tall = up * beat * 0.04; lift[0] = Math.max(0, Math.sin(age * 3.25)) * 0.18 * up; lift[1] = Math.max(0, -Math.sin(age * 3.25)) * 0.18 * up;
@@ -170,10 +191,10 @@ export class BellwetherFigure extends BossFigure {
       for (let i = 0; i < 4; i++) lift[i]! += on * Math.max(0, Math.sin(beat + (i === 0 || i === 3 ? 0 : Math.PI))) * 0.22;
     } else if (act === 'stuck') {
       // Its horns are in the boulder. It pulls and pulls, and comes loose at the end.
-      const out = over(age, BOSS.stunned - 0.3, BOSS.stunned), pull = Math.max(0, Math.sin(age * 5.2)) ** 2 * (1 - out), shock = Math.exp(-age * 6); quick = 34;
+      const out = over(age, ramLies() - 0.3, ramLies()), pull = Math.max(0, Math.sin(age * 5.2)) ** 2 * (1 - out), shock = Math.exp(-age * 6); quick = 34;
       neckX += 0.6 * (1 - out) - pull * 0.12; forward = 0.28 * (1 - out) - pull * 0.42 - out * 0.45; pitch += 0.09 * (1 - out) + shock * Math.sin(age * 42) * 0.09 - pull * 0.1; roll += Math.sin(age * 10.4) * 0.09 * pull; spread = 0.18 * (1 - out); tall = -shock * 0.16 + pull * 0.05; y -= 0.14 * (1 - out); swing[0] = swing[1] = 0.25 * pull; swing[2] = swing[3] = -0.25 - pull * 0.25;
     } else if (act === 'stunned') {
-      const down = over(age, 0, 0.35) * (1 - over(age, BOSS.stunned - 0.45, BOSS.stunned)); low = down; neckX += down * (0.55 + Math.cos(time * 3) * 0.12); neckZ = Math.sin(time * 3) * 0.3 * down; neckY += Math.cos(time * 3) * 0.2 * down; roll += Math.sin(time * 3 + 1) * 0.07 * down;
+      const down = over(age, 0, 0.35) * (1 - over(age, ramLies() - 0.45, ramLies())); low = down; neckX += down * (0.55 + Math.cos(time * 3) * 0.12); neckZ = Math.sin(time * 3) * 0.3 * down; neckY += Math.cos(time * 3) * 0.2 * down; roll += Math.sin(time * 3 + 1) * 0.07 * down;
     } else if (act === 'beaten') {
       // Its knees give way, it lies down, and then it comes apart into the air, its bell last (below).
       const down = over(age, 0.15, BOSS.falls), sways = Math.sin(age * 6) * 0.16 * (1 - down); low = down * 1.15; roll += sways; neckZ = -sways * 1.4; neckX += down * 0.62 - Math.sin(over(age, 0, 0.5) * Math.PI) * 0.6; storm = 0; const thud = age > BOSS.falls ? Math.exp(-(age - BOSS.falls) * 6) : 0; y -= thud * 0.1; tall = -thud * 0.1; puff += thud * 0.08;

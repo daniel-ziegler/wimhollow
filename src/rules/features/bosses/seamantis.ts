@@ -308,7 +308,7 @@ export class Seamantis extends Boss {
     shade.facing += Math.min(0.25, Math.max(-0.25, turnTo(shade.facing, way)));
     if (swung && far(shade, shade.of) < own.reach + 1.2) {
       shade.swing = 0;
-      this.warn({ shape: 'wedge', x: round(shade.x), z: round(shade.z), way: round(shade.facing), radius: own.reach, arc: own.arc }, own.lands, m => { if (this.shade === shade) { this.hurtIn(m, LIGHT, 0.8, m); this.did('slash', m, shade.facing); } }, { loose: true, look: 'shade' });
+      this.warn({ shape: 'wedge', x: round(shade.x), z: round(shade.z), way: round(shade.facing), radius: own.reach, arc: own.arc }, own.lands, m => { if (this.shade === shade) { this.hurtIn(m, LIGHT, 0.8, m); this.did('slash', m, shade.facing); } }, { loose: true, others: true, look: 'shade' });
     } else if (far(shade, shade.of) > own.near) adventure.land.walk(shade, { dx: Math.sin(way) * own.speed / 4.4, dz: Math.cos(way) * own.speed / 4.4 });
   }
   protected override ends() { this.seams = []; this.flies = null; this.untie('untied'); this.fade(); }
