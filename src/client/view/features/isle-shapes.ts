@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { LandmarkLook } from '../../../rules/things';
 import { COLORS } from '../palette';
-import { bare, block, leaf, boulder, fine, part, put } from '../shapes';
+import { bare, block, crystal, leaf, boulder, fine, part, put } from '../shapes';
 
 const { woods, stones, corals, golds, plums, pinks, violets, leaves, teals, ice, mist } = COLORS;
 type Shape = THREE.BufferGeometry;
@@ -63,6 +63,26 @@ function lamp(color: number | null, worn = 0): ReturnType<Drawn> {
       ...(out ? [part(boulder(0.2, 5), plums[0], 0, 1.24)] : []),
     ],
     ...(!out && cracks.length && { glow: [...cracks.map(([from, to]) => pole(from.clone().multiply(V(1.05, 1, 1.05)), to.clone().multiply(V(1.05, 1, 1.05)), 0.011, color))] }),
+  };
+}
+
+/** An old stone as tall as a person with their arms up. Its gray shell has split open at the front, and its heart glows in a color: each of the five shards of the shell comes off with a blow (`worn` from 0 to 4), and the heart gets smaller. One that is broken (`tones` null) is a dull stump between its pieces. */
+const SHARDS = [[-0.36, 0.06, 1.5, 0.2, 0.3], [0.38, 0.02, 1.25, -0.24, 0.29], [-0.16, -0.34, 1.95, 0.05, 0.36], [0.24, -0.32, 1.7, -0.1, 0.32], [0.06, 0.4, 0.62, 0.04, 0.24]] as const;
+const LOSES = [4, 1, 0, 3] as const;
+function glowStone(tones: readonly number[] | null, worn = 0): ReturnType<Drawn> {
+  const lost = tones ? LOSES.slice(0, worn) : [0, 1, 2, 3, 4], small = tones ? 1 - 0.07 * worn : 0.5;
+  const shard = (radius: number, tall: number, n: number) => crystal(radius, tall).rotateY(n * 1.3), heart = (radius: number, tall: number) => crystal(radius, tall);
+  const hearts = [[0, 0.02, 0.36, 1.62, 0], [-0.27, 0.16, 0.2, 0.95, 0.22], [0.28, 0.14, 0.21, 1.08, -0.2]] as const;
+  return {
+    solid: [
+      ...[0, 1, 2, 3, 4, 5].map(i => { const a = i * 1.05 + 0.3; return part(boulder(0.24 + 0.07 * (i % 3), i + 2), stones[1 + i % 3]!, Math.sin(a) * 0.52, 0.08, Math.cos(a) * 0.48); }),
+      ...SHARDS.map(([x, z, tall, lean, radius], n) => (lost as readonly number[]).includes(n)
+        ? put(part(shard(radius * 0.8, tall * 0.55, n), stones[1 + n % 3]!), [Math.sin(n * 2.2 + 0.6) * 0.62, 0.14, Math.cos(n * 2.2 + 0.6) * 0.62], [1.5, n * 2.2 + 0.6, 0])
+        : put(part(shard(radius, tall, n), stones[2 + n % 2]!), [x, 0, z], [z * 0.25, 0, lean])),
+      ...hearts.map(([x, z, radius, tall, lean], n) => put(part(heart(radius * (0.6 + 0.4 * small), tall * small), tones ? tones[2 - n % 2]! : plums[0]), [x, 0.05, z], [0.08, 0, lean])),
+    ],
+    // Light inside of it, which stays bright at night.
+    ...(tones && { glow: hearts.map(([x, z, radius, tall, lean]) => put(bare(part(new THREE.LatheGeometry([[0, 0], [radius * 0.4, tall * 0.2], [radius * 0.46, tall * 0.55], [0, tall * 0.86]].map(([a, b]) => new THREE.Vector2(a! * small, b! * small)), 6), golds[3])), [x + 0.02, 0.05, z + radius * (0.6 + 0.4 * small) * 0.72], [0.08, 0, lean])) }),
   };
 }
 
@@ -649,4 +669,5 @@ export const ISLE_SHAPES = {
   horn: () => ({ solid: smallHorn() }),
   horndown: () => ({ solid: [pole(V(0, 0, 0), V(0.05, 0.36, 0), 0.075, woods[1]), ...horn([V(-0.62, 0.42, 0.3), V(-0.4, 0.12, 0.36), V(0, 0.1, 0.4), V(0.4, 0.2, 0.42), V(0.6, 0.36, 0.5)], 0.055, 0.29), ...splinters(woods[2], 4)] }),
   lampred: worn => lamp(corals[2], worn), lampgold: worn => lamp(golds[1], worn), lampteal: worn => lamp(teals[2], worn), lampout: () => lamp(null),
+  stonered: worn => glowStone(corals, worn), stonegold: worn => glowStone(golds, worn), stoneteal: worn => glowStone(teals, worn), stoneout: () => glowStone(null),
 } satisfies { readonly [L in LandmarkLook]?: Drawn };
