@@ -280,6 +280,14 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         for (const w of [at.facing, at.facing + side * MANTIS.snip.apart]) air.stab(new THREE.Vector3(x + Math.sin(w) * 0.9, aboveYou(x, z) + 0.5, z + Math.cos(w) * 0.9), new THREE.Vector3(x + Math.sin(w) * MANTIS.snip.long, aboveYou(x, z) + 0.5, z + Math.cos(w) * MANTIS.snip.long), 0.16, tintOfBody('seamantis'), performance.now());
         break;
       }
+      // One of her dashes, and the snip at the end of it: the two blades meet in front of her.
+      case 'dash': note('swoosh'); burst('dust', x, 0.12, z, 14, 3.2, 1.4); burst('petal', x, 0.7, z, 8, 2.6, 1.1); break;
+      case 'clip': {
+        note('snip'); shake(0.16); const tip = ahead({ x, z }, way, 2.2), high = aboveYou(x, z) + 0.45;
+        for (const side of [-1, 1]) air.sweep({ x: x + Math.sin(way) * 0.6, z: z + Math.cos(way) * 0.6, y: 0.7, dir: way + side * 0.3, arc: 0.36, far: 2.5, deep: 0.3, back: side > 0, ms: 80, tint: tintOfBody('seamantis') }, performance.now());
+        air.stab(new THREE.Vector3(x + Math.sin(way) * 0.8, high, z + Math.cos(way) * 0.8), new THREE.Vector3(x + Math.sin(way) * 3.1, high, z + Math.cos(way) * 3.1), 0.14, tintOfBody('seamantis'), performance.now());
+        burst('petal', tip.x, 0.8, tip.z, 9, 3, 1.1); sparks.throw(tip.x, 0.7, tip.z, way, 16, 0.8, HOT); break;
+      }
       case 'seam': seams.push({ from: { x, z }, way, at: MANTIS.sew.from, shown: MANTIS.sew.from }); note('stitch'); break;
       case 'volley': note('swoosh'); note('thread'); shake(0.08); burst('petal', x, 1, z, 14, 3.6, 1.2); burst('dust', x, 0.15, z, 12, 3, 1.3); break;
       case 'shot': shots.push({ from: { x, z }, way, at: BURST.from, shown: 0 }); break;

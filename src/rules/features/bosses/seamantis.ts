@@ -51,7 +51,7 @@ export const THREAD = { strands: 5, holds: 11, every: 0.25, /** A swing has to g
 export const THROW = { throws: 0.76, still: 0.2, speed: 40, wide: 0.45, long: 10, /** From when it has landed to the next thing she does, in seconds. */ ends: 0.25 };
 /** Her large attacks, which Tobias asked for because she was too easy: needles in all directions, a big circle around her, and bands woven over the whole clearing. ?test=feel has sliders for these.
  * on: only in the combat lab for now, so the game has her as she was. first: her blows are as weak as at a first meeting there, whoever fights her. every: after so many of her other attacks comes one of these. pause: how long she rests after one, in seconds. rests: how long she rests after her other attacks, as a part of what it was. */
-export const LARGE = { on: false, first: false, /** Whether she also runs after people between her attacks, see CHASE. Tobias likes the fight without it, so it is a second version to try. */ chases: false, /** What she does next, for the buttons in the lab. */ next: null as null | 'pounce' | 'slash' | 'chase' | Big, every: 1, pause: 0.5, rests: 0.7 };
+export const LARGE = { on: false, first: false, /** Whether she also runs after people between her attacks, see CHASE. Tobias likes the fight without it, so it is a second version to try. */ chases: false, /** Whether she also dashes at people with a snip each time, see DART. On trial, like the chase. */ darts: false, /** What she does next, for the buttons in the lab. */ next: null as null | 'pounce' | 'slash' | 'chase' | 'dart' | Big, every: 1, pause: 0.5, rests: 0.7 };
 /** Needles fly out from her in all directions, one of them at you, and then again through the gaps. With `more` once more below half her health.
  * rays: how many at once. lands, next: how long the first and each further one is announced, in seconds. speed: in tiles a second. wide: to each side. */
 export const BURST = { rays: 8, lands: 1, next: 0.85, times: 3, more: 1, speed: 14, wide: 0.28, from: 0.9, long: 10, ends: 0.6, hurts: HEAVY };
@@ -59,6 +59,9 @@ export const BURST = { rays: 8, lands: 1, next: 0.85, times: 3, more: 1, speed: 
 export const HEM = { lands: 1.6, radius: 5.5, ends: 0.8, hurts: 33 };
 /** She weaves over the clearing: long bands of thread side by side, then across those, and so on. `apart`: from the middle of one to the next. wide: half of a band, in tiles. One always goes over whoever she is after, and it is safe between two. */
 export const WEAVE = { apart: 3.4, wide: 0.75, radius: 8.5, lands: 1.25, next: 1.15, times: 3, more: 1, ends: 0.6, hurts: HEAVY };
+/** She dashes at you with her scissors wide open and snips them shut at the end, a few times in a row, each time aimed anew. The strip that she runs along shows before, and the snip hits whoever is still in it: one step aside each time.
+ * first: from the beginning to the first snip, and every: from one to the next, in seconds. warns: how long before the snip the strip shows, from when on she no longer turns. runs: how long before it she dashes. least, most: how far she dashes, in tiles, and past: how much further the blades reach. wide: to each side. times: how many, and `more` below half her health. */
+export const DART = { first: 1.05, every: 0.85, warns: 0.6, runs: 0.2, least: 2.2, most: 5, past: 2.3, wide: 0.85, times: 3, more: 1, ends: 0.7, again: 7, hurts: LIGHT };
 /** How long she is stunned. */
 export const mantisLies = () => (LARGE.on ? GUARD.stunned : BOSS.stunned);
 const BIG = ['burst', 'weave', 'hem'] as const;
@@ -151,6 +154,7 @@ export class Seamantis extends Boss {
     return {
       swat: !this.chases && away < swat.radius - 0.3 ? 2 : 0, slash: away < 5 && this.isReady('slash') ? 5 : 0, pounce: this.isReady('pounce') ? 4 : 0, snip: away < snip.long - 1 ? (tied ? 9 : 4) : 0, sew: away > 2.6 && away < sew.long - 1 ? 4 : 0,
       tie: !tied && away < 9 && this.isReady('tie') ? 6 : 0, shade: this.weak && !this.gentle && !this.shade && away < 9 && this.isReady('shade') ? 5 : 0,
+      dart: LARGE.on && LARGE.darts && away < 9 && this.isReady('dart') ? 6 : 0,
     };
   }
   /** Whether everyone in the big circle has a way out of it, straight and without a tree in it. */
@@ -171,6 +175,15 @@ export class Seamantis extends Boss {
     }
   }
   private aimed = 0;
+  /** How far the dash goes that shows now, in tiles. */
+  private dash = 0;
+  /** One of her dashes: the strip shows, and she no longer turns. */
+  private dart() {
+    const { least, most, past, wide, warns, hurts } = DART, to = this.target && this.people.includes(this.target) ? this.target : null;
+    if (to) this.facing = wayTo(this, to);
+    this.dash = to ? Math.min(most, Math.max(least, far(this, to) - 1)) : least;
+    this.warn({ shape: 'lane', x: round(this.x), z: round(this.z), way: round(this.facing), long: round(this.dash + past), wide }, warns, m => { this.hurtIn(m, hurts, 0.8); this.did('clip', this, this.facing); }, { look: 'stitch' });
+  }
   /** They come on top of what she does otherwise, so she doesn't rest long after one. */
   protected override done(spent?: number) { super.done(spent); if (LARGE.on) this.rest *= LARGE.rests; }
   private rested() { this.done(this.chases ? undefined : 0); if (!this.chases) this.rest = steps(LARGE.pause); }
@@ -185,6 +198,7 @@ export class Seamantis extends Boss {
   /** Which way the first layer goes. */
   private woven = 0;
   protected override begins(act: string) {
+    if (act === 'dart') this.landed = 0;
     if (act === 'burst' || act === 'hem' || act === 'weave') { this.others = 0; this.landed = 0; this.bigs = this.bigs.filter(b => b !== act); }
     else if (act !== 'hop' && act !== 'chase' && act !== 'swing' && act !== 'wait' && act !== 'walk' && act !== 'rise' && act !== 'home' && !this.stuns.has(act)) this.others++;
     if (act === 'burst') { if (this.target) this.facing = wayTo(this, this.target); this.volley(BURST.lands, false); }
@@ -193,6 +207,7 @@ export class Seamantis extends Boss {
     if (this.stuns.has(act)) this.hops = false;
     const { swat, slash, snip, sew, tie, shade, pounce } = MANTIS;
     if (act === 'slash') { this.wait(act, slash.again); this.sweep(0); }
+    if (act === 'dart') this.wait(act, DART.again);
     if (act === 'pounce') { this.wait(act, pounce.again); this.bounces = this.weak ? 2 : 1; this.jumped = false; }
     if (act !== 'hop' && act !== 'chase' && act !== 'swing' && act !== 'wait' && act !== 'walk' && !this.stuns.has(act)) this.hops = !this.chases && this.adventure.random() < MANTIS.hop.often;
     if (act === 'swat') this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: swat.radius, arc: swat.arc }, swat.lands, m => { this.hurtIn(m, LIGHT, 1.4); this.did('swat'); }, { turns: true });
@@ -287,6 +302,15 @@ export class Seamantis extends Boss {
         const { lands, next, times, more, ends } = act === 'burst' ? BURST : WEAVE, all = times + (this.weak ? more : 0), last = lands + this.landed * next;
         if (this.landed < all - 1 && now >= last + 0.05) { this.landed++; const odd = this.landed % 2 === 1; if (act === 'burst') this.volley(next - 0.05, odd); else this.layer(next - 0.05, odd); }
         else if (now >= last + ends) this.rested();
+        break;
+      }
+      case 'dart': {
+        const { first, every, warns, runs, times, more, ends } = DART, all = times + (this.weak ? more : 0), snips = first + this.landed * every;
+        if (now < snips - warns) this.look(0.3);
+        if (this.at(snips - warns)) this.dart();
+        if (this.at(snips - runs)) this.did('dash', this, this.facing);
+        if (now >= snips - runs && now < snips) this.go(this.facing, this.dash / runs);
+        if (now >= snips + (this.landed < all - 1 ? 0.12 : ends)) { if (this.landed < all - 1) this.landed++; else this.done(); }
         break;
       }
       case 'hem': if (now >= HEM.lands + HEM.ends) this.rested(); break;
