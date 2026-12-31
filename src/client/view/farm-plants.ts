@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { Shape } from './gem-plant';
 import { glowcaps, TALL_CLUMP } from './gathered';
+import { heaped } from './heap';
 import { fine, join, put } from './shapes';
 import { mark, petal, rings, soft, times, TONES, toward, tube, veined, type Corner, type Three, type Tones } from './soft';
 
@@ -19,7 +20,7 @@ const stem = (points: Three[], from: number, to: number, tones: Tones, rows = 6,
 /** A leaf that starts at `at`, points the way `a` and leans out by `lean`: 0 is straight up, 1.57 is level. */
 const blade = (at: Three, a: number, lean: number, long: number, wide: number, tones: Tones, more: Partial<Parameters<typeof petal>[0]> = {}, paint: (c: Corner) => void = veined) =>
   fine(put(soft(petal({ long, wide, thick: 0.012, bend: 0.5, cup: 0.18, rows: 6, sides: 6, ...more }), tones, paint), at, [lean, a, 0]), 0.8);
-const mound = () => [ball([0, 0, 0], [0.24, 0.065, 0.24], EARTH, [0, 0, 0], undefined, 14, 6)];
+const mound = () => heaped(() => ball([0, 0, 0], [0.24, 0.065, 0.24], EARTH, [0, 0, 0], undefined, 14, 6));
 const blossom = (at: Three, size: number, turn: Three, petals: Tones = PALE, eye: Tones = GOLD, n = 5) => put(join([
   ...many(n, i => fine(soft(put(petal({ long: 0.95, wide: 0.85, thick: 0.06, bend: 0.25, belly: 0.6, tip: 0.8, rows: 4, sides: 5 }).rotateX(1.25), [0, 0, 0], [0, i * TAU / n, 0]), petals), 0.6)),
   fine(ball([0, 0.13, 0], [0.3, 0.17, 0.3], eye), 0.6)]), at, turn, size);

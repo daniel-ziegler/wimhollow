@@ -172,7 +172,7 @@ function live(game: Game): Scene {
         if (wild ? !real.state.gone : isRipe(real)) { ripeNow.add(real.id); grew.set(real.id, wild ?? cropOf(real)!); }
         else if (ripe.has(real.id)) plucked(real, grew.get(real.id)!, now);
         if (wild && !real.state.gone) wildNow.set(real.id, real);
-        if (wild) here.push({ id: thing.id, crop: wild, stage: !thing.state.gone ? RIPE : wild === 'moonmorel' ? RIPE - 2 : RIPE - 1, x: thing.x, y: aboveYou(thing.x, thing.z), z: thing.z });
+        if (wild) here.push({ id: thing.id, crop: wild, stage: !thing.state.gone ? RIPE : wild === 'moonmorel' ? RIPE - 2 : RIPE - 1, x: thing.x, y: aboveYou(thing.x, thing.z) - 0.02, z: thing.z, wild: true });
         if (thing.kind !== 'planter') continue;
         const { id, x, z, state } = thing, y = aboveYou(x, z), crop = cropOf(thing), wet = Number(state.wet);
         if (!arrived && wet > (wets.get(id) ?? 0) && wet > clock) poured.set(id, now);
@@ -197,7 +197,7 @@ function live(game: Game): Scene {
       for (const [id, thing] of wilds) {
         if (game.land.things.has(id)) continue;
         // It stands until the sickle is through.
-        if (stood.has(id)) { here.push({ id, crop: wildCrop(thing)!, stage: RIPE, x: thing.x, y: aboveYou(thing.x, thing.z), z: thing.z }); wildNow.set(id, thing); }
+        if (stood.has(id)) { here.push({ id, crop: wildCrop(thing)!, stage: RIPE, x: thing.x, y: aboveYou(thing.x, thing.z) - 0.02, z: thing.z, wild: true }); wildNow.set(id, thing); }
         else if (Math.hypot(thing.x - game.position.x, thing.z - game.position.z) < CLOSE) plucked(thing, wildCrop(thing)!, now);
       }
       wilds = wildNow;
