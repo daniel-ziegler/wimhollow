@@ -31,7 +31,7 @@ import { withWholePonds } from './whole-ponds';
 import { withWiderField } from './wider-field';
 import { FURTHER_LEFT, withPondsMoved, withWaterfall } from './waterfall';
 import { withIntroTrail } from './intro-land';
-import { withMarket } from './market';
+import { withCliffFeet, withMarket } from './market';
 import { inTheWay, WIDE, WIDE_GAPS, withOpenings, withPlaces } from './wide-land';
 import { CALM_DIRT, FURTHER_IN, HOLLOW_BY, NEAR_GLADE, TO_WIDE_HOLLOW, WIDE_DIRT, WIDE_GLADE, WIDE_PONDS } from './wide-map';
 import { wider, withoutLake } from './wider-land';
@@ -163,6 +163,8 @@ export const LANDS = {
   'divided-8': () => dividedWhole(),
   /** The same with a field nearly twice as large on the start plateau, everything west of it further off, and a third bridge out of the start. See wider-field.ts. */
   'divided-9': () => withWiderField(dividedWhole()),
+  /** The same with the foot of the cliff beside the moon door solid. See FEET in market.ts. */
+  'divided-10': () => withCliffFeet(withWiderField(dividedWhole())),
   /** A small meadow for testing one thing at a time, see docs/guide/test-links.md. */
   'meadow-1': meadow,
   /** The same with a few trees and a pond, for ?test=craft. */
