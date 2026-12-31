@@ -97,12 +97,16 @@ export class FightSounds {
   /** With the new sounds, blows that fall together make room for each other, so that a crowd doesn't turn into one dull rumble. Your own stay as they are. */
   private amid(h: Happening, game: Game, t: number): number {
     if (!newSounds.on) return 1;
-    this.blows = this.blows.filter(b => t - b < 0.2); const much = doerOf(h) === game.you ? 1 : 1 / Math.sqrt(1 + 0.6 * this.blows.length); this.blows.push(t); return much;
+    const mine = doerOf(h) === game.you, key = keyOf(h);
+    this.blows = this.blows.filter(b => t - b.at < 0.2);
+    // The same blow of somebody else twice in a moment adds nothing but noise.
+    const much = mine ? 1 : (this.blows.some(b => b.key === key && t - b.at < 0.16) ? 0.4 : 1) / Math.sqrt(1 + 0.6 * this.blows.length);
+    this.blows.push({ at: t, key }); return much;
   }
   /** When each person last hit something, on the clock of the audio: the further enemies of one blow sound softer. */
   private readonly struck = new Map<number, number>();
-  /** When the last blows fell, whoever dealt them. */
-  private blows: number[] = [];
+  /** The last blows, whoever dealt them. */
+  private blows: { at: number; key: string }[] = [];
   private woven: Woven | null = null;
   private weaver: Promise<Woven> | null = null;
   /** The sounds that are put together from parts (woven.ts). Their recordings come when somebody first wants them. */
@@ -229,7 +233,9 @@ export class FightSounds {
       const o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(high(from), when); o.frequency.exponentialRampToValueAtTime(high(to), when + length);
       g.gain.setValueCurveAtTime(Float32Array.from({ length: 40 }, (_, i) => { const x = i / 39 * lasts; return volume * Math.sin(Math.PI / 2 * (x < rise ? x / rise : Math.max(0, (lasts - x) / (lasts - rise)))) ** 2; }), when, length); o.connect(g).connect(out); o.start(when); o.stop(when + length + 0.01);
     };
-    const made = tune.take ? takesOf(key).find(one => one.id === tune.take)?.made : undefined; const tools: Tools = { t, p, tone, hiss, hum, play: parts => this.woven?.play(tuned(parts, { ...tune, loud: 1 }), t + tune.late / 1000, loud, 1, { out, pitch: tune.pitch * other, long: tune.long, vary: tune.vary }) }; if (made) { made(tools); return; }
+    /** The lantern's light goes up a scale from one to the next, whatever it is made of. */
+    const climbs = h.t === 'hop' ? 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, h.n)]! / 12) : 1;
+    const made = tune.take ? takesOf(key).find(one => one.id === tune.take)?.made : undefined; const tools: Tools = { t, p, tone, hiss, hum, play: parts => this.woven?.play(tuned(parts, { ...tune, loud: 1 }), t + tune.late / 1000, loud, 1, { out, pitch: tune.pitch * other * climbs, long: tune.long, vary: tune.vary }) }; if (made) { made(tools); return; }
     /** Whether lightning is in what they strike with. */
     const shocks = (who: number) => elementsOf(game).edges.get(who) === 'lightning';
     // The Drizzlepot is all water: it gurgles as it fills, and hisses and splashes as it pours. The deep ones are for when it is the last one left (kinds/drizzlepot-rage.ts).
