@@ -24,7 +24,7 @@ import type { Element } from '../../pack/look';
 import type { Beat } from './low-health';
 import { PuddleSounds } from './puddle-sounds';
 import { codedSources, inSeconds, recordings, strikesFrom, weaving, Woven, type Sources } from './woven';
-import { doerOf, loudness } from '../../others';
+import { doerOf, isHeard, loudness } from '../../others';
 
 const FAR = 14;
 /** What enemies do that people have to hear in time. Only with the new sounds. */
@@ -211,7 +211,7 @@ export class FightSounds {
     const a = this.audio;
     if (!a || !this.on) return;
     const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, close = alone ? 1 : (at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0) * loudness(h);
-    if (close <= 0) return;
+    if (close <= 0 || (!alone && !isHeard(h, performance.now()))) return;
     const t = a.currentTime + 0.001;
     const key = keyOf(h), tired = alone ? 1 : this.worn(key, t); this.to = this.wayOf(h, game, key, !!alone, h.t === 'bit' || h.t === 'fell' ? 1 : tired * Math.sqrt(close));
     if (weaving.on && this.weave(h, game, t, close, alone)) return;
