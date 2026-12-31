@@ -44,6 +44,8 @@ export class Stage {
   private asleep = '';
   /** What it says in the panel right now. */
   says = '';
+  /** Where it goes on from here once all are beaten, said after everything that is said then. */
+  leads = '';
   done = false;
   /** What else the chest gives, on top of what the camp always gives. */
   extra: Items = {};
@@ -97,7 +99,7 @@ export class Stage {
   gate(from: At, to: At, shut: LandmarkLook = 'stakes', fallen: LandmarkLook = 'stakesdown'): Gate {
     const posts = this.row(shut, [from, to], shut === 'stakes' ? 0.86 : 1.1), own = this;
     let open = false;
-    return { get open() { return open; }, fall() { if (open) return; open = true; for (const p of posts) own.change(p, fallen); if (own.stands) own.news({ t: 'sound', what: shut === 'stormdoor' ? 'storm' : 'gate' }); } };
+    return { posts, get open() { return open; }, fall() { if (open) return; open = true; for (const p of posts) own.change(p, fallen); if (own.stands) own.news({ t: 'sound', what: shut === 'stormdoor' ? 'storm' : 'gate' }); } };
   }
 
   squad(who: readonly Who[], { near = 7, sleeps = false }: { near?: number; sleeps?: boolean } = {}): Squad {
@@ -219,7 +221,7 @@ export class Stage {
   /** The camp is beaten for tonight, and everyone there gets what it gives. */
   finish(says = 'Camp cleared. It is full again tomorrow night.') {
     if (this.done) return;
-    this.done = true; this.says = says;
+    this.done = true; this.says = says + (this.leads && ` ${this.leads}`);
     const all: Partial<Record<ItemId, number>> = { ...this.camp.gives };
     for (const [item, many] of Object.entries(this.extra) as [ItemId, number][]) all[item] = (all[item] ?? 0) + many;
     this.give(all, this.camp.rare);
@@ -234,7 +236,7 @@ export class Stage {
   private tell() {
     // Once, and only after a moment: some camps send more of them as the first ones fall.
     if (this.done || (this.canEnd?.() ?? true)) { if (this.fought && !this.done && this.adventure.now - this.since > 800) { this.fought = false; this.canEnd = null; this.news({ t: 'sound', what: 'cleared' }); } } else { this.fought = true; this.since = this.adventure.now; }
-    if (this.ends && !this.done && !this.foesHere.length) this.says = 'All beaten. Open the chest.';
+    if (this.ends && !this.done && !this.foesHere.length) this.says = `All beaten. Open the chest.${this.leads && ` ${this.leads}`}`;
     const left = this.foesHere.length, what = `${this.says}|${left}|${this.done}`;
     if (what === this.told) return;
     this.told = what;
