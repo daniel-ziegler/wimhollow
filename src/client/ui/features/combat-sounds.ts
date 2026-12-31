@@ -443,10 +443,10 @@ export class FightSounds {
       case 'clink': tone(t, 0.07, 640 * p, 560, 0.35, 'triangle'); tone(t, 0.05, 1370 * p, 1250, 0.12); hiss(t, 0.03, 1500, 900, 0.25, 0.002); break;
       // A blow that something stops whole: a bright, wooden knock that rings on.
       case 'block': tone(t, 0.12, 300 * p, 150, 0.8); tone(t, 0.3, 1050 * p, 1030 * p, 0.2, 'triangle'); tone(t + 0.02, 0.36, 1575 * p, 1560 * p, 0.12); hiss(t, 0.05, 3000, 1400, 0.5, 0.002); break;
-      // The Moonwood Harp: one string for each bounce, on through the melody of its song. Another song begins with its chord, and the strong one is a full strum over a drum.
-      case 'hop': pluck(t, toneOf(h.song, h.n), 0.5); if (h.n % 4 === 0) pluck(t, toneOf(h.song, 0) / 2, 0.3, 0.9); break;
-      case 'song': SONG_CHORDS[h.song]!.forEach((step, i) => pluck(t + i * (h.song === 2 ? 0.07 : 0.045), toneOf(h.song, 0) * 2 ** (step / 12), 0.42, 1)); break;
-      case 'chorus': { tone(t, 0.34, 118, 46, 0.7); hiss(t, 0.3, 900, 3400, 0.16, 0.08); for (const [again, loud] of [[0, 0.55], [0.24, 0.42], [0.4, 0.5]] as const) SONG_CHORDS[h.song]!.forEach((step, i) => pluck(t + again + (again === 0.24 ? 3 - i : i) * 0.018, toneOf(h.song, 0) * 2 ** (step / 12), loud, 1.3)); break; }
+      // The Moonwood Harp: one soft, low string for each note as it sets out, on through the melody of its song, and two fainter ones as it bounces on. All later bounces are silent: with a string for each, Tobias found that it gets annoying. Another song begins with its chord, and the strong one is a full strum over a drum.
+      case 'hop': if ((h.hop ?? 0) < 3) pluck(t, toneOf(h.song, h.n) / 2, [0.24, 0.13, 0.07][h.hop ?? 0]!, 0.9); break;
+      case 'song': SONG_CHORDS[h.song]!.forEach((step, i) => pluck(t + i * (h.song === 2 ? 0.07 : 0.045), toneOf(h.song, 0) * 2 ** (step / 12), 0.24, 1)); break;
+      case 'chorus': { tone(t, 0.34, 118, 46, 0.7); hiss(t, 0.3, 900, 3400, 0.16, 0.08); for (const [again, loud] of [[0, 0.36], [0.36, 0.26]] as const) SONG_CHORDS[h.song]!.forEach((step, i) => pluck(t + again + i * 0.03, toneOf(h.song, 0) * 2 ** (step / 12), loud, 1.3)); break; }
       // Glass gives a little, one note higher with each crack. When it lets go, all of those notes come at once over a deep blow.
       case 'cracks': { const f = [784, 880, 1047, 1175, 1568][Math.min(4, h.n - 1)]!; hiss(t, 0.05, 6500, 2600, 0.42, 0.001); tone(t, 0.06, f * 2.4, f * 1.9, 0.12, 'square'); tone(t + 0.01, h.n > 4 ? 0.7 : 0.32, f, f * 1.003, 0.09 + 0.015 * h.n, 'triangle'); break; }
       case 'lets-out': { const much = h.n / 5; tone(t, 0.3 + 0.3 * much, 130, 34, 0.7 + 0.6 * much); hiss(t, 0.25 + 0.3 * much, 5200, 320, 0.45 + 0.4 * much, 0.004); [784, 880, 1047, 1175, 1568].slice(0, h.n).forEach((f, i) => tone(t + i * 0.022, 0.55 + 0.4 * much, f, f * 1.004, 0.1, 'triangle')); break; }
