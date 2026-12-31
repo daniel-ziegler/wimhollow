@@ -28,6 +28,10 @@ export const STYLE = {
     duskfern: { leaf: 0x493e86, petals: [], stamp: 'fern' }, dusktuft: { leaf: 0x963c81, petals: [], stamp: 'broad' }, spire: { leaf: 0x395e84, petals: [0x70d0cd, 0xea9bd7, 0xa587e6], stamp: 'lupin' }, snowbell: { leaf: 0x50509a, petals: [0xe6f0ff, 0xc8b4f4, 0xe6f0ff], stamp: 'wild' },
     lily: { leaf: 0x3f8a50, petals: [0xf0a3b4, 0xf6c6cc, 0xe88aa0] }, pad: { leaf: 0x66ab55, petals: [] }, boulder: { leaf: 0x86b458, petals: [0xb3a89f] },
   },
+  /** The three rare trees, from their sunniest leaves to their darkest. */
+  rare: {
+    golden: [0xfff0a0, 0xffd95c, 0xf5b93c, 0xdd9230, 0xb86c2c, 0x8f4e2c, 0x6a3a2c], moon: [0xf4faff, 0xcfe0ff, 0xa3bdf5, 0x7a94e0, 0x586fc0, 0x42529a, 0x303b74], ember: [0xffd9a0, 0xffab62, 0xf27c44, 0xd2523a, 0xa33a3e, 0x742d40, 0x4d2338],
+  },
   /** The Mushroom Hollow, where it differs from the woods around it. In the same order as above. */
   hollow: {
     grass: [0x816ab1, 0x9d84c4, 0x6f5aa1, 0x604e91], cleared: 0xa388b7, bank: 0x9678b2,
