@@ -39,17 +39,24 @@ export const fierceOf = (kind: ImpKind, rank: number): number => (isDread(kind, 
 export const mostOf = (kind: ImpKind, rank: number): number | undefined => (isDread(kind, rank) && FIERCE[tierOf(rank)] ? HEAVY.most : undefined);
 /** Whether this one has the attack of an Elite. */
 export const isScary = ({ kind, rank = 0, mild }: { readonly kind: ImpKind; readonly rank?: number; readonly mild?: number | undefined }) => !mild && isDread(kind, rank) && isFrom('elite', rank);
-/** In the wild one person often meets an Elite alone, and nobody wins alone against a scary one (`npm run balance:lone`). So there they are as before: `mild` stands on that enemy, with the part of its harm that is left, and `health` is the part of its health. The same goes for strongholds, where even good groups of four won only about half of their fights with the scary ones. Only the camps (camp-grounds/) have those, and Supper under the Rock and the Lone Pier go easy on whoever comes alone (`ease`). */
+/** In the wild one person often meets an Elite alone, and nobody wins alone against a scary one (`npm run balance:lone`). So there they are as before: `mild` stands on that enemy, with the part of its harm that is left, and `health` is the part of its health. The same goes for strongholds, where even good groups of four won only about half of their fights with the scary ones. Only the camps (camp-grounds/) have those, and those that are meant for one or two people go easy on so few (`ease`). */
 export const isWildMild = (kind: ImpKind, rank: number): boolean => !LIKED.has(kind) && isDread(kind, rank) && isFrom('elite', rank);
 /** Whether one that comes into the world here is such a mild one. The lab has only scary ones. */
 export const isMildAt = (map: WorldMap, kind: ImpKind, rank: number, at: { readonly x: number; readonly z: number }): boolean => !DREAD.below && isWildMild(kind, rank) && !inCampAt(map, at);
 export const mildOf = (kind: ImpKind, rank: number): { health: number; harm: number } => ({ health: 1 / sturdyOf(kind, rank), harm: 1 / fierceOf(kind, rank) });
-/** Makes one that nobody has touched yet mild, or as scary as it is meant to be. */
-export function ease(imp: { readonly kind: ImpKind; readonly rank: number; lasts?: number; mild?: number }, mild: boolean): boolean {
-  if (!!imp.mild === mild || !isWildMild(imp.kind, imp.rank)) return false;
-  const { health, harm } = mildOf(imp.kind, imp.rank);
-  imp.lasts = (imp.lasts ?? 1) * (mild ? health : 1 / health);
-  if (mild) imp.mild = harm; else delete imp.mild;
+/** What an Elite of a small camp is for so few people, next to a mild one: so many times its health and its harm. Only four meet it in full. With the full strength right from the second person on, a pair took seven times as long as somebody alone, and a friend made it harder (`npm run balance:crowds`). */
+export const FEW: { readonly [people: number]: { readonly health: number; readonly harm: number } } = { 1: { health: 1, harm: 1 }, 2: { health: 1.7, harm: 1 }, 3: { health: 2.5, harm: 1.3 } };
+const partFor = (kind: ImpKind, rank: number, people: number): { health: number; harm: number } => {
+  const few = FEW[people], mild = mildOf(kind, rank);
+  return few ? { health: Math.min(1, mild.health * few.health), harm: Math.min(1, mild.harm * few.harm) } : { health: 1, harm: 1 };
+};
+/** Settles one that nobody has touched yet for so many people: mild for one, sturdier for two and three, and as scary as it is meant to be from four on. Says whether anything changed. */
+export function ease(imp: { readonly kind: ImpKind; readonly rank: number; lasts?: number; mild?: number; eased?: number }, people: number): boolean {
+  const { kind, rank, eased = 4 } = imp, now = Math.min(4, Math.max(1, people));
+  if (eased === now || !isWildMild(kind, rank)) return false;
+  imp.lasts = (imp.lasts ?? 1) * partFor(kind, rank, now).health / partFor(kind, rank, eased).health;
+  imp.eased = now;
+  if (now < 4) imp.mild = partFor(kind, rank, now).harm; else delete imp.mild;
   return true;
 }
 /** Call it after any change of what makes them last longer. */
