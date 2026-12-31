@@ -17,7 +17,7 @@ export const drill: Camp = {
     s.noise([first, second], [['imp', 'elite', 0, 4.4], ['imp', 'veteran', 2, 5]], 'So much noise! Two more come down from the upper yard.');
     // The last one, with the drill master.
     s.put('chieftent', 0, 26.6, FRONT); s.put('drum', -7, 20.4, FRONT + 0.3); s.put('rack', 7.4, 20, FRONT - 0.3); s.put('banner', -5.4, 13); s.put('banner', 5.4, 13); s.put('stakes', 8.8, 14.6); s.put('stakes', -8.8, 15);
-    s.squad([['imp', 'champion', 0, 18], ['imp', 'elite', -3, 16.6], ['imp', 'elite', 3, 16.6], ['mender', 'veteran', 0, 20.6]], { near: 6.5 });
+    s.squad([['imp', 'master', 0, 18], ['imp', 'elite', -3, 16.6], ['imp', 'veteran', 3, 16.6], ['mender', 'veteran', 0, 20.6]], { near: 6.5 });
     s.says = 'Imps train here. Take one yard after the other.';
     s.lastChest(3.6, 23.4);
   },
