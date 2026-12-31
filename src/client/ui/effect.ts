@@ -15,7 +15,7 @@ import { ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 export type When = keyof typeof WHENS | { readonly nth: number; readonly of?: 'trigger' } | { readonly healed: number } | { readonly stacks: number } /** Which hits of a combo, from 1. */ | { readonly hits: readonly number[]; /** The last of them is the Finisher. */ readonly last?: true } /** The button was held for so many milliseconds. */ | { readonly held: number } /** No friend is within so many tiles. */ | { readonly alone: number; /** For so many milliseconds. */ readonly ms: number };
 export const WHENS = {
   hit: 'On Hit', finisher: 'Finisher', trigger: 'On Trigger', dash: 'On Dash', shift: 'On Shift', right: 'Right Click', kill: 'On Kill', hurt: 'When Hurt', heal: 'On Heal', fight: 'In Combat', right_next: 'Next Right Click', rush: 'On Kill during Rush', surge: 'On Surge', burning_kill: 'On Kill of a Burning enemy', dash_hit: 'Dash through an enemy', dash_end: 'End of the dash', use: 'On Use', harvest: 'On Harvest',
-  no_red: 'Without gear', over: 'Turned over', tap: 'Tapped', was_hit: 'When hit', nobody: 'No friend aimed at', stopped: 'When it stops a hit', perfect: 'Perfect blow', combo: 'During a Combo', shift_hit: 'On Hit during Rush', passes: 'When an arrow passes a friend', low: 'Below half health', night: 'At night',
+  no_red: 'Without gear', over: 'Turned over', tap: 'Tapped', was_hit: 'When hit', nobody: 'No friend aimed at', stopped: 'When it stops a hit', saved: 'When it saves someone', perfect: 'Perfect blow', combo: 'During a Combo', shift_hit: 'On Hit during Rush', passes: 'When an arrow passes a friend', low: 'Below half health', night: 'At night',
 } as const;
 /** Which piece a patch does something to: what its yellow arrows point at, or what lies at its red or green arrow. No line says so in words, because the arrow in front of it has that color. */
 export type At = 'front' | 'either' | 'back' | 'starts';
@@ -85,7 +85,7 @@ export type Does =
   /** A patch throws or casts something, called like the patch, and does is what that does. */ | { readonly k: 'spell'; readonly item: ItemId; readonly many?: number; readonly does: Does } | /** What it does besides, to so many more enemies, or to everyone else so near. state: every enemy hit gets one of these. */ { readonly k: 'splash'; readonly much: number; readonly within: number; readonly more?: number; readonly state?: Element }
   /** Whom a hit reaches, see SHAPES. */ | { readonly k: 'area'; readonly shape: Shape; readonly far?: number }
   /** Several blows, one after another. */ | { readonly k: 'blows'; readonly each: readonly number[]; readonly heals?: true }
-  | { readonly k: 'arrows'; readonly many: number } | { readonly k: 'fewer'; readonly part: number } | { readonly k: 'back'; readonly part: number } | { readonly k: 'away' } | { readonly k: 'fetches' } | /** On a hook. */ { readonly k: 'hooks' } | { readonly k: 'notices'; readonly far: number } | { readonly k: 'slips' } | { readonly k: 'strikes'; readonly sooner: number } | { readonly k: 'tip'; readonly from: number; readonly by: number }
+  | { readonly k: 'arrows'; readonly many: number } | { readonly k: 'fewer'; readonly part: number } | { readonly k: 'back'; readonly part: number } | { readonly k: 'away' } | { readonly k: 'fetches' } | /** On a hook. */ { readonly k: 'hooks' } | /** A light that goes from one to the next. */ { readonly k: 'hops'; readonly many: number } | /** Nothing brings them down. */ { readonly k: 'keeps'; readonly part: number } | { readonly k: 'notices'; readonly far: number } | { readonly k: 'slips' } | { readonly k: 'strikes'; readonly sooner: number } | { readonly k: 'tip'; readonly from: number; readonly by: number }
   | { readonly k: 'knife'; readonly much: number } | { readonly k: 'sticks'; readonly by: number } | { readonly k: 'returns'; readonly ms: number } | { readonly k: 'spins' } | { readonly k: 'jumps'; readonly many: number } | { readonly k: 'rays'; readonly many: number; readonly part: number } | { readonly k: 'seeks' | 'draws' | 'carries' }
   /** What an item is for, see USES. */ | { readonly k: 'use'; readonly use: keyof typeof USES; readonly many?: number; /** In place of many: a part. */ readonly percent?: number; readonly item?: ItemId; readonly names?: readonly string[] }
   /** Where to get it. */ | { readonly k: 'source'; readonly from: keyof typeof SOURCES | { readonly name: string }; readonly rarity?: Rarity; readonly needs?: ItemId } | { readonly k: 'leap' }
@@ -226,6 +226,8 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'sticks': return `your weapon deals ${signed(does.by)} damage per knife in the enemy`;
     case 'returns': return `each knife returns after ${time(does.ms)}, or when the enemy dies`;
     case 'spins': return 'spins while you can walk';
+    case 'hops': return `flies on from enemy to friend and back, up to ${n(does.many)} more times`;
+    case 'keeps': return `the next hit that would knock out ${who} leaves them with ${pct(does.part)} health instead`;
     case 'jumps': return `jumps to up to ${n(does.many)} more enemies`;
     case 'rays': return `shoots up to ${n(does.many)} rays at ${who}, together ${pct(does.part)} of the hit’s damage`;
     case 'draws': return `pulls ${who} into its middle`;

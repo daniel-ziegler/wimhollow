@@ -78,7 +78,7 @@ const LEADS = 8, NEAR = 13;
 /** Their right click is held down until it is full: who hears of it, and for how long, in milliseconds. */
 const HELD: { readonly [weapon: string]: readonly ['storm' | 'spear' | 'rightClicks', number] } = { storm_staff: ['storm', 2200], edelweiss_spear: ['spear', 850], bellringer: ['rightClicks', 800], willow_bow: ['rightClicks', 900] };
 /** How far away they stand with these. */
-const STANDS: { readonly [weapon: string]: number } = { bloom_staff: 5.2, cloud_staff: 4.8, ramhorn_bow: 6, willow_bow: 6 };
+const STANDS: { readonly [weapon: string]: number } = { bloom_staff: 5.2, cloud_staff: 4.8, moonwood_lantern: 5.2, ramhorn_bow: 6, willow_bow: 6 };
 
 /** How much it is worth to be nearer to where they want to be. Far away it counts less than getting out of the way, but never nothing, or they would stand still in front of a long straight way. */
 const wants = (gap: number) => (Math.min(12, gap) + Math.max(0, gap - 12) * 0.4) * 0.9;
@@ -342,8 +342,11 @@ export class Ally {
     const { adventure, now, foes } = scene, me = this.player, piece = buildOf(adventure, me).slots.weapon, reach = WEAPONS[name].reach * (piece?.bigger ?? 1), share = (p: Player) => { const { health, most } = healthOf(adventure, p); return health / most; };
     const friend = this.needy(scene), close = foes.find(f => f.awake && !f.boss && far(f, me) - f.radius < 1.9), own = share(me), turnsTo = (to: Spot, foe?: number) => FEATURES.healing.ask!(adventure, me, { turn: [to.x, to.z], ...(foe !== undefined && { foe }) }), punch = (to: Spot) => FEATURES.combat.ask!(adventure, me, { punch: to === me ? me.facing : wayFrom(me, to), seen: now - 100, at: [to.x, to.z] });
     if (piece?.item === 'harvest_sickle') { this.reap(scene, target, reach); return; }
+    const lantern = piece?.item === 'moonwood_lantern';
+    // The light around somebody is for the moment when they are nearly down.
+    if (lantern && now >= this.holdsAt && canSpend(adventure, me, rightCosts(piece.item))) { const weak = own < 0.3 ? me : friend && share(friend) < 0.35 && far(friend, me) < 9 ? friend : null; if (weak) { this.holdsAt = now + rightWait(piece.item); FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir: weak === me ? me.facing : wayFrom(me, weak), x: weak.x, z: weak.z }); } }
     // Whatever got through to them is pushed away.
-    if (close && piece && canSpend(adventure, me, rightCosts(piece.item))) FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir: wayFrom(me, close), x: close.x, z: close.z });
+    if (close && piece && !lantern && canSpend(adventure, me, rightCosts(piece.item))) FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir: wayFrom(me, close), x: close.x, z: close.z });
     // Energy goes into whoever is badly off: the wand's right click heals, and Shift makes it stronger or a staff faster.
     if (friend && share(friend) < 0.6 && piece && far(friend, me) < reach) {
       const pendant = buildOf(adventure, me).slots.pendant?.item, wand = piece.item === 'cloud_staff', dir = wayFrom(me, friend);
@@ -351,6 +354,8 @@ export class Ally {
       if (wand && now >= this.holdsAt && canSpend(adventure, me, rightCosts(piece.item))) { this.holdsAt = now + rightWait(piece.item); FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir, x: friend.x, z: friend.z }); }
     }
     if (own < 0.45 && livens(piece) && (!friend || share(friend) > own - 0.1)) { if (this.on !== me.id) { this.on = me.id; FEATURES.healing.ask!(adventure, me, { stop: true }); } punch(me); return; }
+    // The light finds whoever is hurt by itself, and does most when it begins at an enemy.
+    if (lantern && target && far(target, me) - target.radius < reach) { punch(target); return; }
     const to: Spot & { id: number } | null = friend && far(friend, me) < reach + 0.2 ? friend : !friend && target && !this.rests && far(target, me) - target.radius < reach ? target : null;
     if (!to) return;
     const key = to === friend ? friend.id : 1e6 + to.id;
