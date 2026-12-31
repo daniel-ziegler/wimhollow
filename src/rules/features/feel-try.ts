@@ -486,7 +486,9 @@ export function prepareFeel(adventure: Adventure, player: Player) {
   const has = [...new Set<ItemId | null>(['needle', ...BOOTS, ...choicesNow('weapon'), ...choicesNow('offhand'), ...choicesNow('pendant')])].filter(item => item !== null);
   // What these would teach by themselves, such as whetstones for a sickle, is known already, so that no scroll covers the fight.
   for (const recipe of has.flatMap(item => FROM_PARTS[item] ?? [])) adventure.learn(recipe);
-  adventure.give(player, Object.fromEntries([...has.map(item => [item, 1]), ...(Object.keys(PIECES) as ItemId[]).filter(item => isPatch(item) && !(SPIRIT.on && item === 'buckle')).map(item => [item, pieceOf(item)!.most ?? 6])]));
+  // Only what they lack: a bag goes by the name, so an ally who comes back still has everything, and a second set would fall on the ground around them.
+  const owned = adventure.bag(player), all: [ItemId, number][] = [...has.map((item): [ItemId, number] => [item, 1]), ...(Object.keys(PIECES) as ItemId[]).filter(item => isPatch(item) && !(SPIRIT.on && item === 'buckle')).map((item): [ItemId, number] => [item, pieceOf(item)!.most ?? 6])];
+  adventure.give(player, Object.fromEntries(all.flatMap(([item, count]) => { const lacks = count - (owned[item] ?? 0); return lacks > 0 ? [[item, lacks]] : []; })));
   liftPockets(adventure, player, 11);
   // Looked at already, so that the bag opens at the patchwork.
   bag.ask!(adventure, player, { old: [...recipesOf(true)] });
