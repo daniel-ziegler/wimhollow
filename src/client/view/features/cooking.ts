@@ -165,7 +165,7 @@ function live(game: Game): Scene {
       const t = (s * (0.32 + hot * 0.25) + i * 0.29) % 1, a = i * 2.1;
       add(k.steam, at(x + Math.sin(a) * 0.1 + 0.07 * Math.sin(t * 5 + i), y + BAR + SOUP + 0.12 + t * (0.62 + hot * 0.25), z + Math.cos(a) * 0.1, (0.04 + 0.024 * hot) * Math.sin(Math.PI * t) ** 0.7 * (1 + t * 0.4)));
     }
-    burning.push(...underPot(x, y + 0.1, z, 0.44 * (1 + 0.14 * hot), 0.3, 0.85));
+    burning.push(...underPot(x, y + 0.1, z, 0.44 * (1 + 0.14 * hot), 0.3, 1.25, BAR - 0.77, 0.29));
     if (step >= 2) {
       const to = beside(fire, PAN.x, PAN.z), fries = inPan ? busy : 0;
       if (step === 2) burning.push(...underPot(to.x, y + 0.14, to.z, 0.3, 0.26, 0.8));
