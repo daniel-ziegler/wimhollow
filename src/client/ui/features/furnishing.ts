@@ -9,7 +9,7 @@ import { furnishing as mine } from '../../furnishing';
 import { hands } from '../../hands';
 import { heightAt } from '../../view/mountain/ground';
 import { drawnIn } from '../drawn';
-import { pieceUrl } from '../furniture-pictures';
+import { packUrl, pieceUrl } from '../furniture-pictures';
 import { picture } from '../pictures';
 import type { StartScreen } from './screen';
 import './furnishing.css';
@@ -137,8 +137,8 @@ export const furnishing: StartScreen = app => {
       const kept = mine.has.kept[piece] ?? 0;
       return `<button type="button" data-piece="${piece}" class="${canMake(piece) ? '' : 'poor'}" aria-pressed="${held?.piece === piece}"><img src="${pieceUrl(piece)}" alt="" draggable="false"><b>${nameOf(piece)}</b>${kept ? `<em>${kept} put away</em>` : `<i>${listItems(costOf(piece)).map(([item, of]) => `<span class="${(bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}: you have ${bag[item] ?? 0}">${picture(item, false, true)}${of}</span>`).join('')}</i>`}</button>`;
     };
-    fill('.packs', PACK_IDS.map(id => `<button type="button" role="tab" data-pack="${id}" class="${mine.has.packs.includes(id) ? '' : 'none'}" aria-selected="${id === tab}" title="${PACKS[id].name}" aria-label="${PACKS[id].name}"><img src="${pieceUrl(`${id}_seat`)}" alt="" draggable="false"></button>`).join(''));
-    fill('h3', `${PACKS[tab].name}${owned ? '' : '<small>Ondalo sells this pack.</small>'}`);
+    fill('.packs', PACK_IDS.map(id => `<button type="button" role="tab" data-pack="${id}" class="${mine.has.packs.includes(id) ? '' : 'none'}" aria-selected="${id === tab}" title="${PACKS[id].name} Furniture Pack" aria-label="${PACKS[id].name} Furniture Pack"><img src="${packUrl(id)}" alt="" draggable="false"></button>`).join(''));
+    fill('h3', `${PACKS[tab].name} Furniture Pack${owned ? '' : '<small>Ondalo sells this pack.</small>'}`);
     tiles.draw(PARTS.map(part => tile(`${tab}_${part}`)));
     fill('footer', held ? `<button type="button" data-do="turn" ${hangs(held.piece) ? 'disabled' : ''}>${key('R')}Turn</button>${hands.touch ? '<button type="button" data-do="set" class="main">Set down</button>' : ''}<button type="button" data-do="away">${key('X')}Put away</button><button type="button" data-do="back">${key('Esc')}Cancel</button>` : `<p>${hands.touch ? 'Tap' : 'Click'} a piece here to make it, or one in your home to move it.</p>`);
   }

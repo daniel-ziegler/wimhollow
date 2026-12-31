@@ -192,12 +192,31 @@ const idsIn = (does: Buffs) => Object.keys(does) as BuffId[];
 const RENEWS = 0.5;
 /** The same food just starts its time over, but not within so many milliseconds, so that a second press by accident costs nothing. */
 const AGAIN = 5000;
+/** Eating takes this long, in milliseconds, with the button held all the time, and people walk at this part of their speed meanwhile. Tobias wants it to be a real cost in a fight, and long enough to see what makes room. */
+export const EATS = { takes: 3000, pace: 0.4 } as const;
 const tricksOn = (season?: Season) => spicesIn(season).filter(isTrick);
 /** Whether another food has each of these buffs at least as strong, and the same trick, until then. */
 const covered = ({ does, season }: Pick<Eaten, 'does' | 'season'>, until: number, by: readonly Eaten[]) => tricksOn(season).every(trick => by.some(e => tricksOn(e.season).includes(trick) && e.until >= until)) && idsIn(does).every(buff => by.some(e => (e.does[buff] ?? 0) >= does[buff]! && e.until >= until));
 const surpriseOf = (food: FoodId): Buffs => { const id = unboosted(food); return (isDishId(id) && DISHES[id].special) || {}; };
 /** Whether its surprise works. A friend who only got a share has none. */
 const surprises = ({ food, does }: Pick<Eaten, 'food' | 'does'>) => idsIn(surpriseOf(food)).some(buff => does[buff]);
+
+/** Each recipe works once for each person, whatever its version and its spices. */
+const sameRecipe = (a: FoodId, b: FoodId) => unboosted(a) === unboosted(b);
+const RANKS = { plain: 0, tasty: 1, delicious: 2 } as const satisfies Record<Version, number>;
+const rankOf = (food: FoodId) => RANKS[versionOf(food)];
+/** Whether this is the same recipe but weaker than what works already: a lower version, or the same one with nothing better about it. What was used up of the old one doesn't count any more. */
+function isWeaker(old: Eaten, next: Eaten): boolean {
+  if (!sameRecipe(old.food, next.food)) return false;
+  const more = (a: Eaten, b: Eaten) => idsIn(a.does).some(buff => a.does[buff]! > (b.does[buff] ?? 0) + 1e-9), trick = (a: Eaten, b: Eaten) => tricksOn(a.season).some(id => !tricksOn(b.season).includes(id)), by = rankOf(next.food) - rankOf(old.food);
+  if (by || more(next, old)) return by < 0 && !more(next, old);
+  return !(next.lasts > old.lasts || trick(next, old)) && (next.lasts < old.lasts || more(old, next) || trick(old, next));
+}
+/** The better one of the same recipe that still works for someone, which is why they don't feel like eating this. null if there is none. */
+export function betterOne(eaten: readonly Eaten[], healing: FoodId | null, food: FoodId, now: number, season?: Season, by: Eater = PLAIN_EATER): FoodId | null {
+  const next = eating(food, now, season, by);
+  return eaten.find(e => e.until > now && isWeaker(e, next))?.food ?? (healing && sameRecipe(healing, food) && rankOf(healing) > rankOf(food) ? healing : null);
+}
 
 /** What stays while someone eats, and what that does. The trick of a spice works as long as the dish, and in one that only heals as long as a dish made there would. */
 function eating(food: FoodId, now: number, season?: Season, by: Eater = PLAIN_EATER): Eaten {
@@ -209,7 +228,10 @@ const stays = (others: readonly Eaten[], next: Eaten) => others.filter(e => !cov
 /** What works after someone eats this too, or null if it would bring them nothing. The same buff from two foods doesn't add up: the stronger counts, and the weaker takes over when that one ends. When there are more than work at once for them, the one that ends the soonest makes room. */
 export function afterEating(eaten: readonly Eaten[], food: FoodId, now: number, season?: Season, by: Eater = PLAIN_EATER): Eaten[] | null {
   const next = eating(food, now, season, by), { lasts } = next, old = eaten.filter(e => e.until > now && !(FOODS[food].special && surprises(e) && e.food !== food));
-  const same = old.find(e => e.food === food), others = old.filter(e => e !== same);
+  const twins = old.filter(e => sameRecipe(e.food, food)), same = twins.find(e => rankOf(e.food) >= rankOf(food)), others = old.filter(e => !twins.includes(e));
+  if (twins.some(e => isWeaker(e, next))) return null;
+  // A better version always goes in the place of the one before.
+  if (twins.length && !same) return [...stays(others, next).slice(-(by.foods - 1)), next];
   if (same ? now + lasts - same.until < AGAIN || same.season === season && covered(next, now + lasts, others) : covered(next, now + lasts * RENEWS, old)) return null;
   const stay = stays(others, next);
   return [...stay.slice(Math.max(0, stay.length + 1 - by.foods)), next];
@@ -221,13 +243,13 @@ export const isShared = (food: FoodId): boolean => { const id = unboosted(food);
 export function afterShare(eaten: readonly Eaten[], food: FoodId, now: number, season?: Season, by: Eater = PLAIN_EATER): Eaten[] | null {
   const fixed = seasonOf(spicesIn(season).filter(id => !isTrick(id))), all = eating(food, now, fixed, by), hidden = surpriseOf(food);
   const next = { ...all, does: Object.fromEntries(Object.entries(all.does).filter(([buff]) => !Object.hasOwn(hidden, buff))) as Buffs };
-  const old = eaten.filter(e => e.until > now), same = old.find(e => e.food === food);
-  if (covered(next, now + next.lasts * RENEWS, old) || (same && surprises(same))) return null;
-  const stay = stays(old.filter(e => e !== same), next);
+  const old = eaten.filter(e => e.until > now), twins = old.filter(e => sameRecipe(e.food, food));
+  if (covered(next, now + next.lasts * RENEWS, old) || twins.some(e => surprises(e) || isWeaker(e, next))) return null;
+  const stay = stays(old.filter(e => !twins.includes(e)), next);
   return stay.length < by.foods ? [...stay, next] : null;
 }
 /** Whether someone would eat this now. healing: the food whose health is still coming back to them. */
-export const canEat = (eaten: readonly Eaten[], healing: FoodId | null, food: FoodId, now: number, season?: Season, by: Eater = PLAIN_EATER) => (FOODS[food].does || tricksOn(season).length ? afterEating(eaten, food, now, season, by) !== null : healing !== food);
+export const canEat = (eaten: readonly Eaten[], healing: FoodId | null, food: FoodId, now: number, season?: Season, by: Eater = PLAIN_EATER) => betterOne(eaten, healing, food, now, season, by) === null && (FOODS[food].does || tricksOn(season).length ? afterEating(eaten, food, now, season, by) !== null : healing !== food);
 /** Everything that works for them right now. */
 export const buffsNow = (eaten: readonly Eaten[], now: number): Buffs => {
   const all: { [B in BuffId]?: number } = {};
