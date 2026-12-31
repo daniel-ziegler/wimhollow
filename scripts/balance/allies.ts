@@ -97,7 +97,7 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   places.forEach((place, i) => party!.add(players[i]!, place));
   if (process.env.WITHOUT) players.forEach(p => { const all = boardOf(adventure, p); lay(adventure, p, { ...all, pieces: all.pieces.filter(q => !process.env.WITHOUT!.split('+').includes(q.item)) }); if (say) console.log(all.pieces.map(q => q.item).join(' ')); });
   // KIT=7 or KIT=10: good boards of that level as people come by them on the way (client/allies/kits.ts), instead of the best there are. The tank keeps its own, because the one from there can't hold a boss: it has no Acorn Rattle. At 7 it has only seven patches of them.
-  if (process.env.KIT) players.forEach(p => lift(adventure, p, Number(process.env.KIT)));
+  if (process.env.LIFT ?? process.env.KIT) players.forEach(p => lift(adventure, p, Number(process.env.LIFT ?? process.env.KIT)));
   if (process.env.EARLY) EARLY.harder = Number(process.env.EARLY);
   if (process.env.KIT) players.forEach((p, i) => { const level = Number(process.env.KIT) as 7 | 10, { name } = places[i]!; if (name === 'Tank') { if (level === 7) { const all = boardOf(adventure, p), sewn = all.pieces.filter(q => !pieceOf(q.item)?.free).sort((x, y) => Number(y.item === 'acorn_rattle') - Number(x.item === 'acorn_rattle') || Number(x.item === 'gem_heart') - Number(y.item === 'gem_heart')), few = new Set(sewn.slice(0, 7)); lay(adventure, p, { ...all, pieces: all.pieces.filter(q => pieceOf(q.item)?.free || few.has(q)) }); } if (say) console.log(boardOf(adventure, p).pieces.map(q => q.item).join(' ')); return; } for (const [item] of KITS[level][name] ?? KITS[level].Sword!) adventure.give(p, { [item]: 1 }); wearKit(adventure, p, name, level); if (say) console.log(boardOf(adventure, p).pieces.map(q => q.item).join(' ')); });
   // SWAP=bloom_staff:moonwood_lantern gives everybody who has the one the other instead.
@@ -115,7 +115,7 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   const stage = camp && stageOf(adventure), plan = camp ? PLANS[camp] : [], lead: Ally = party.allies[0]!, most = camp ? 420 : boss && (gearFor(fight) === 'best' || fight === 'knightshift' || fight === 'snufferer') ? Number(process.env.MOST ?? 720) : 300, begun = performance.now();
   const does: Record<string, number> = {}; let large = 0, was_ = '', told = '';
   const fell = places.map(() => false), back = places.map(() => 0);
-  let wiped = false, goal = 0, lefts = -1, since = now, seconds = most, done = false, steps = 0;
+  let wiped = false, stageWas = 0, goal = 0, lefts = -1, since = now, seconds = most, done = false, steps = 0;
   for (let t = 0; t < most * 1000; t += STEP_MS) {
     now += STEP_MS; steps++;
     const alive = [...impsIn(adventure).values()].filter(i => i.state !== 'dead'), at = plan[goal], big = boss === 'toad' ? toadOf(adventure) : boss ? bossesOf(adventure)[0] : null;
@@ -138,6 +138,8 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
       if (back[i]! > now) adventure.moveTo(p, FAR.x + i, FAR.z); else if (back[i]) { back[i] = 0; adventure.moveTo(p, big!.x + 5, big!.z + 5); }
     }
     if (players.every((p, i) => isDown(adventure, p) || back[i]! > now)) { wiped = true; if (process.env.LOSE) { seconds = t / 1000; break; } }
+    // Whoever comes back while the last one falls finds it whole again, at its first stage. That is the next try, and not this one.
+    if (process.env.LOSE && big && 'stage' in big) { if (big.stage < stageWas) { wiped = true; seconds = t / 1000; break; } stageWas = big.stage; }
     // An enemy that lost them went home, so whoever leads goes there.
     if (fight in BIGS && alive.length) { const gap = (f: { x: number; z: number }) => Math.hypot(f.x - leader.x, f.z - leader.z), foe = alive.reduce((a, b) => (gap(b) < gap(a) ? b : a)); lead.leads = gap(foe) > 6 ? { x: foe.x, z: foe.z, near: 3 } : null; }
     party.step(); world.step(STEP_MS); adventure.step();
