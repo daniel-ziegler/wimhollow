@@ -9,6 +9,9 @@ import { cookIn, cookStageOf, smellsSoup } from './cook';
 import type { FarmStep } from '../rules/features/farm-steps';
 import type { GoalsNews } from '../rules/features/goals';
 import { lateHome, type LateKind } from '../rules/features/late';
+import { CAMPS } from '../rules/features/camp-grounds';
+import { CLEARED } from '../rules/features/camp-grounds/stage';
+import { entranceOf } from '../rules/camps-land';
 import { BASICS } from '../rules/recipe-book';
 import { STATION } from '../rules/station';
 import { cookbook, mixOf } from './ui/cooking-page';
@@ -255,15 +258,15 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
     if (wild?.hollowAt && !old?.cave && !beenInHollow(game)) return [{ text: 'Follow the stone path to the Mushroom Hollow', done: false, id: 'to-hollow', story: true, reached: () => won() || Boolean(game.bag.waking_coal) || beenInHollow(game), about: 'now.stones', places: old?.places ?? big(cairnsIn(things) ?? wild.hollowAt) }];
     return wild?.hollowAt ? [{ text: old?.cave ? 'Look inside the cave in the Mushroom Hollow' : 'Solve the stacked stones puzzle in the Mushroom Hollow', done: false, id: 'hollow', story: true, reached: () => won() || Boolean(game.bag.waking_coal), about: 'now.stones', places: old?.places ?? big(cairnsIn(things) ?? wild.hollowAt) }] : [];
   }
-  const old = [...oldPuzzle(game), ...riverGoal(game, told)], puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
+  const old = [...oldPuzzle(game), ...riverGoal(game, told)], camp = campGoal(game, told), puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
   if (ram && !told.storm) {
     // Up there is nothing to do until the mist is gone. The market and its light come first, with goals of their own (`exploreGoal`, `mistGoal`).
-    if (mistOf(game).waits || mistOf(game).carries) return old;
-    if (bag.sky_bell) return [...old, { ...(awake ? { text: 'Beat the Tollstorm' } : { text: 'Wake the Tollstorm with your Sky Bell, and beat it', names: byName(['sky_bell']) }), done: false, id: 'bellwether', story: true, reached: rang, about: 'now.bell', places: big(ram, true) }];
+    if (mistOf(game).waits || mistOf(game).carries) return [...old, ...camp];
+    if (bag.sky_bell) return [...old, { ...(awake ? { text: 'Beat the Tollstorm' } : { text: 'Wake the Tollstorm with your Sky Bell, and beat it', names: byName(['sky_bell']) }), done: false, id: 'bellwether', story: true, reached: rang, about: 'now.bell', places: big(ram, true) }, ...camp];
     const garden = things.find(t => t.kind === 'garden' && placeOfGarden(String(t.state.board)) === 'garden6'), up = garden && atOld(game, String(garden.state.board));
-    return [...old, { text: up?.cave ? 'Look inside the cave on the mountain' : 'Solve the puzzle up on the mountain', done: false, id: 'mountain', story: true, reached: () => rang() || Boolean(game.bag.sky_bell), about: 'now.mountain', places: up?.places ?? big(garden) }];
+    return [...old, { text: up?.cave ? 'Look inside the cave on the mountain' : 'Solve the puzzle up on the mountain', done: false, id: 'mountain', story: true, reached: () => rang() || Boolean(game.bag.sky_bell), about: 'now.mountain', places: up?.places ?? big(garden) }, ...camp];
   }
-  const late = [...lateGoals(game, told), ...rareGoal(game, told), ...laterGoal(game, !!told.late)];
+  const late = [...lateGoals(game, told), ...rareGoal(game, told), ...camp, ...laterGoal(game, !!told.late)];
   return solved < puzzles.length ? [...old, ...late, { text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [], onMap: () => puzzles.filter(t => t.state.solved !== true && !t.state.waits).map(({ x, z }) => ({ x, z, wide: 2.4, ...STARS })) }] : [...old, ...late];
 }
 /** What comes after the story: the two bosses behind the storm doors, in whichever order, and then the Midnight Seamantis. */
@@ -286,6 +289,13 @@ function rareGoal(game: Game, { rare }: GoalsNews): Goal[] {
   if (!rare?.next || goesBack(game)) return [];
   const { kind, biome, x, z } = rare.next;
   return [{ text: `Hunt the rare ${IMP_KINDS[kind].one} near ${BIOMES[biome].replace(/^The/, 'the')}, until nightfall`, done: false, id: `rare.${kind}`, about: 'now.rare', reached: () => TOLD.get(game)?.rare?.beaten.includes(kind) === true, places: () => [{ x, z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] }];
+}
+/** One enemy camp at a time, which is what brings the most XP and silk on the way to the last level. While there is a rare enemy to hunt, that comes first, so that the list stays short. */
+function campGoal(game: Game, { camp, rare }: GoalsNews): Goal[] {
+  const id = camp?.next, site = game.land.map.camps?.find(site => site.id === id);
+  if (!id || !site || rare?.next || goesBack(game)) return [];
+  const { name, xp, level } = CAMPS[id];
+  return [{ text: `Clear an enemy camp for ${xp ?? CLEARED[level]} XP: ${name}`, done: false, id: `camp.${id}`, about: 'now.camp', reached: () => TOLD.get(game)?.camp?.beaten.includes(id) === true, places: () => [{ ...entranceOf(site), wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] }];
 }
 /** The patches of Golden silk, the strongest there are, and the first level that any of them comes at. */
 const GOLDEN = RECIPE_IDS.filter(id => 'golden_silk' in RECIPES[id].needs && isPatch(RECIPES[id].makes)), GOLDEN_FROM = Math.min(...GOLDEN.map(id => FROM_LEVEL[RECIPES[id].makes] ?? 1));
