@@ -13,16 +13,22 @@ const COLORS_OF = {
 export type FireColor = keyof typeof COLORS_OF;
 const COLORS = Object.keys(COLORS_OF) as FireColor[];
 /** Where its foot is. size: how wide it is at its foot, in tiles, about. tall: how many times as high as that. */
-/** open: one tall flame with licks at its sides, for campfires. low: wide, and it parts around the pot above it. drop: a single quiet flame, for lamps. */
-const SHAPES = ['open', 'low', 'drop'] as const;
+/** open: one tall flame with licks at its sides, for campfires. low: wide, and it parts around the pot above it. drop: a single quiet flame, for lamps. behind: what shows of a fire behind the pot over it. */
+const SHAPES = ['open', 'low', 'drop', 'behind'] as const;
 /** What hangs over a fire, as a ball: how high its middle is above the fire's foot, how wide it is from there to its side, and how far behind the fire it hangs. */
 interface Over { readonly up: number; readonly r: number; readonly far: number }
 export interface WorldFire { readonly x: number; readonly y: number; readonly z: number; readonly size: number; readonly tall?: number; readonly color?: FireColor; readonly shape?: (typeof SHAPES)[number]; readonly over?: Over }
 
 /** Along the ground toward the camera, which never turns. */
 export const NEARER = { x: 0.669, z: 0.743 } as const;
-/** A fire under a pot. far: how far in front of the middle it stands, in tiles, so that it licks up before the logs. up and r: the middle of the pot above the fire's foot, and half its width. The flame parts around it and licks up its sides. Without them, as under a flat pan, it only spreads. */
-export const underPot = (x: number, y: number, z: number, size: number, far: number, tall: number, up = 0, r = 0): WorldFire[] => [{ x: x + NEARER.x * far, y, z: z + NEARER.z * far, size, tall, shape: 'low', over: { up, r, far } }];
+/** A fire under a flat pan, which only spreads. far: how far in front of the middle it stands, in tiles, so that it licks up before the logs. */
+export const underPan = (x: number, y: number, z: number, size: number, far: number, tall: number): WorldFire[] => [{ x: x + NEARER.x * far, y, z: z + NEARER.z * far, size, tall, shape: 'low' }];
+/** A fire all around a pot, whose middle hangs `up` above the fire's foot and which is `r` to its side: one flame behind the pot, and one in front that licks up its sides and its front. */
+export function underPot(x: number, y: number, z: number, size: number, up: number, r: number): WorldFire[] {
+  // The front flame stands before the pot, so the pot never cuts it. It is raised by as much as makes its foot look as if it stood among the logs, just before the middle.
+  const near = r + 0.05, back = -(r + 0.05), lift = (near - r * 0.72) * 0.84, at = (far: number, high: number) => ({ x: x + NEARER.x * far, y: y + high, z: z + NEARER.z * far, size, over: { up: up - high, r, far } });
+  return [{ ...at(back, 0), shape: 'behind' }, { ...at(near, lift), shape: 'low' }];
+}
 const LAMP_FIRES = { lampred: 'red', lampgold: 'gold', lampteal: 'green' } as const;
 /** Whether a fire can burn there at all, asked before anything is worked out. */
 export const burnsAt = ({ kind, state }: Thing) => kind === 'lantern' || (kind === 'landmark' && (state.look === 'fire' || state.look === 'cookpot' || state.look === 'restfire' || Object.hasOwn(LAMP_FIRES, String(state.look))));
@@ -30,8 +36,8 @@ export const burnsAt = ({ kind, state }: Thing) => kind === 'lantern' || (kind =
 export function firesOf({ kind, x, z, state }: Thing, y: number): WorldFire[] {
   if (kind === 'lantern') return [{ x: x + NEARER.x * 0.13, y: y + 0.36, z: z + NEARER.z * 0.13, size: 0.2, tall: 1.9, shape: 'drop' }];
   if (state.look === 'fire') return [{ x, y: y + 0.1, z, size: 0.52, tall: 1.75 }];
-  if (state.look === 'cookpot') return underPot(x, y + 0.04, z, 0.42, 0.42, 1.3, 0.68, 0.53);
-  if (state.look === 'restfire') return underPot(x, y + 0.04, z, 0.37, 0.3, 1.5, 0.82, 0.235);
+  if (state.look === 'cookpot') return underPot(x, y + 0.04, z, 0.42, 0.68, 0.53);
+  if (state.look === 'restfire') return underPot(x, y + 0.04, z, 0.37, 0.82, 0.235);
   // The lamps of a camp burn lower with each blow (isle-shapes.ts).
   return [{ x, y: y + 1.24, z, size: 0.36 * (1 - 0.13 * Number(state.worn ?? 0)), tall: 1.4, shape: 'drop', color: LAMP_FIRES[state.look as keyof typeof LAMP_FIRES] }];
 }
@@ -44,7 +50,7 @@ void main() {
   // Where the middle of the pot is on this card, as the camera sees it, and its half width.
   vOver = vec2(dot(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), vec3(-${NEARER.x}*aOver.z, aOver.x, -${NEARER.z}*aOver.z)), aOver.y)/aAt.w;
   // Its card reaches as high as the licks beside the pot.
-  vTall = aOver.y > 0. ? (vOver.x + vOver.y*1.25)/${CARD.high.toFixed(2)} : aHow.x; vP = vec2((uv.x - .5)*2.*${CARD.half.toFixed(2)}, mix(-${CARD.low.toFixed(2)}, ${CARD.high.toFixed(2)}*vTall, uv.y));
+  vTall = aOver.y > 0. ? (vOver.x + vOver.y*1.7)/${CARD.high.toFixed(2)} : aHow.x; vP = vec2((uv.x - .5)*2.*${CARD.half.toFixed(2)}, mix(-${CARD.low.toFixed(2)}, ${CARD.high.toFixed(2)}*vTall, uv.y));
   // It stands upright and turns only to the side, so the ground never cuts it, and stones and logs in front of it hide its foot. The camera looks down, so it is drawn taller by as much as that shortens it.
   vec3 side = vec3(viewMatrix[0][0], 0., viewMatrix[2][0]); side /= max(length(side), .001);
   gl_Position = projectionMatrix*viewMatrix*vec4(aAt.xyz + (side*vP.x + vec3(0., vP.y/max(viewMatrix[1][1], .4), 0.))*aAt.w, 1.);
@@ -69,7 +75,7 @@ void main() {
   } else if (vShape == ${SHAPES.indexOf('low')} && vOver.y > 0.) {
     // Under a pot: it streams around it as water does around a stone, so one flame parts below and licks up both sides.
     // Above the pot's middle it goes straight up, so no lick bends in over the soup.
-    vec2 q = vP - vec2(0., vOver.x); float R = vOver.y, far = max(length(vec2(q.x, min(q.y, 0.))), R*.8), high = vOver.x + R*.8 - .3;
+    vec2 q = vP - vec2(0., vOver.x); float R = vOver.y, far = max(length(vec2(q.x, min(q.y, 0.))), R*.8), high = vOver.x + R*.8 - .3, apart = far/R;
     v = clamp(p.y/high, 0., 1.4);
     p.x = q.x*(1. - R*R*.9/(far*far)) + sway*.35*v*smoothstep(R, R*1.6, far);
     // It begins narrow at the logs, and opens like a cup toward the pot.
@@ -77,9 +83,21 @@ void main() {
     float bed = tongue(p, 0., 0., high*(.62 + .08*slow(1.2, 2.)), .82); outer = bed;
     // Two licks run up each side in turn, one close to the pot and one that bends away from it.
     for (int i = 0; i < 4; i++) { float side = float(i % 2)*2. - 1., outward = float(i/2); outer = join(outer, tongue(p, side*mix(.2, .46, outward), side*.12*outward, high*(mix(.68, .45, outward) + .5*slow(1.9, side + 6. + outward*5.)), mix(.3, .34, outward)), .3); }
-    // It laps a little over the pot's edge, never over its front, and lights it from below.
-    heart = bed + .1 - .7*q.x*q.x; float apart = far/R; outer = min(outer, (apart - .9)*3.5); inner = min(bed + .1, outer);
-    warm = (1. - smoothstep(.94, 1., length(q)/R))*smoothstep(.15, -1., q.y/R)*(.42 + .2*ns(vec2(T*5., vSeed + 3.)));
+    outer = min(outer, (apart - .9)*3.5);
+    // Its front: licks that follow the pot's roundness, together at its bottom and spread out at its middle. m runs across the pot from side to side, up is the height from its bottom.
+    float m = q.x/max(sqrt(max(R*R - min(q.y, 0.)*min(q.y, 0.), 0.)), R*.45), up = (q.y + R*1.06)/R, front = -1.;
+    for (int i = 0; i < 3; i++) {
+      float n = float(i), at = (n - 1.)*.56 + (slow(.6, n + 20.) - .5)*.16, top = .34 + .64*slow(1.7 + .15*n, n + 25.), k = clamp(up/top, 0., 1.);
+      front = join(front, (1. - k*k*(3. - 2.*k) + .4*k*(1. - k)) - abs(m - at - sway*.25*k)/mix(.75, .3, smoothstep(0., .55, k)) - max(up - top, 0.)*5., .25);
+    }
+    front = min(front, (up + .15)*6.); outer = join(outer, front, .3);
+    heart = tongue(vec2(q.x, p.y + .12), 0., sway*.3, 1.7 + .3*slow(2.2, 40.), 1.); outer = max(outer, heart - .4); inner = min(max(join(bed + .1, front - .12, .35), heart), outer + .1);
+    warm = (1. - smoothstep(.94, 1., length(q)/R))*smoothstep(.2, -1.1, q.y/R)*(.3 + .14*ns(vec2(T*5., vSeed + 3.)));
+  } else if (vShape == ${SHAPES.indexOf('behind')}) {
+    // Behind the pot only its tips show, beside the pot and over its far rim. It has no hot heart, so that it stays in the background.
+    vec2 q = vP - vec2(0., vOver.x); float R = vOver.y; outer = -1.; v = clamp(.55 + .45*q.y/(R*1.3), 0., 1.4);
+    for (int i = 0; i < 5; i++) { float n = float(i) - 2.; outer = join(outer, tongue(p, n*R*.4, n*R*.05 + sway*.4, vOver.x + R*(.55 + 1.1*slow(1.6 + .1*n, n + 30.) - .12*abs(n)), R*.42), .35); }
+    inner = min(outer - .1, .6);
   } else if (vShape == ${SHAPES.indexOf('low')}) {
     // Under a pot it can't rise, so it spreads: a low bed, whose tips lick outward along the pot.
     p.x += sway*.6*v;
@@ -103,7 +121,7 @@ void main() {
   // Flat tones, each inside the one before. The darkest is only a rim that grows toward the tips.
   vec3 color = mix(mix(mix(uColors[c], uColors[c + 1], part(.16*smoothstep(.2, .9, v), outer)), uColors[c + 2], part(.34, min(inner, outer))), uColors[c + 3], part(.68, min(min(inner, outer), heart) - .22*v));
   // Its light in the air around it, which is over well before the edge of the card.
-  vec2 g = vec2(vP.x/${CARD.half.toFixed(2)}, (vP.y - .42*vTall)/(vTall*.42 + ${CARD.low.toFixed(2)})); if (g.y > 0.) g.y *= .55; float light = 1. - smoothstep(0., .98, length(g)); light *= light*(.2 + .06*ns(vec2(T*5., vSeed)));
+  vec2 g = vec2(vP.x/${CARD.half.toFixed(2)}, (vP.y - .42*vTall)/(vTall*.42 + ${CARD.low.toFixed(2)})); if (g.y > 0.) g.y *= .55; float light = 1. - smoothstep(0., .98, length(g)); light *= vShape == ${SHAPES.indexOf('behind')} ? 0. : light*(.2 + .06*ns(vec2(T*5., vSeed)));
   if (a < .004 && light < .004 && warm < .004) discard;
   o = vec4(screen(color)*a + screen(uColors[c + 4])*(light*(1. - .8*a) + warm*(1. - a)), a);
 }`;
