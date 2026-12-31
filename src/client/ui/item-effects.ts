@@ -11,7 +11,7 @@ import { AT_HOME, HOME_IDS, HOMES, STARLIT, TRINKETS, type HomeId, type TrinketI
 import { cropFrom, cropInfo, lovesShade, OLD_CROPS, CROP_IDS, PAILS, RAIN_CHAIN, type PailId, SICKLES, type SickleId, WATER, WILD_KINDS, WILD_CROPS, type WildKind } from '../../rules/crops';
 import { FARM_ONLY } from '../../rules/plenty';
 import { POT } from '../../rules/dishes';
-import { BUFFS, foodWith, GLOWS, isEdible, NIGHT_CRITS, type BuffId, type Buffs, type FoodId } from '../../rules/food';
+import { BUFFS, CALM_HEALS, foodWith, GLOWS, isEdible, NIGHT_CRITS, type BuffId, type Buffs, type FoodId } from '../../rules/food';
 import { DASH } from '../../rules/config';
 import { SALT } from '../../rules/cooks';
 import { FIXED, isSeason, seasonParts, type Season } from '../../rules/spices';
@@ -330,7 +330,8 @@ export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[]
 export const SERVED: { on: ((item: FoodId) => Season | undefined) | null } = { on: null };
 const foodEffects = (item: FoodId, season?: Season, secret: (buff: string) => boolean = () => false): Effect[] => {
   const { heals, does = {}, lasts } = foodWith(item, season);
-  return [...(heals ? [{ does: { k: 'heal', much: heals.much * heals.times }, over: heals.each * heals.times } satisfies Effect] : []), ...(Object.entries(does) as [BuffId, number][]).filter(([id]) => !secret(id)).flatMap(([id, power]) => buffEffects(id, power, lasts))];
+  const all = heals && heals.much * heals.times, over = heals && heals.each * heals.times;
+  return [...(all && over ? [{ does: { k: 'heal', much: all * CALM_HEALS }, over } satisfies Effect, { when: 'fight', does: { k: 'heal', much: all }, over } satisfies Effect] : []), ...(Object.entries(does) as [BuffId, number][]).filter(([id]) => !secret(id)).flatMap(([id, power]) => buffEffects(id, power, lasts))];
 };
 /** All that a food or some of its buffs do, a line each, in plain words. */
 /** What a trinket does, without where it goes. */
