@@ -28,7 +28,7 @@ import type { Thing } from '../rules/things';
 import type { WimLineId } from '../rules/wim-lines';
 import type { BossKind } from '../rules/features/bosses/boss';
 import type { DishId } from '../rules/dishes';
-import { itemInfo, listItems, RECIPE_IDS, RECIPES, type ItemId, type RecipeId } from '../rules/items';
+import { itemInfo, listItems, RECIPE_IDS, RECIPES, type ItemId, type RecipeId, type Items } from '../rules/items';
 import { FROM_MANTIS } from '../rules/teaches';
 import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
@@ -527,7 +527,9 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
   const craft = (text: string, recipe: RecipeId, word = itemInfo(RECIPES[recipe].makes).name): Omit<Goal, 'done'> => {
     const missing = listItems(RECIPES[recipe].needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item]) => item), nowhere = () => [], says = { text, crafts: [recipe], names: { [word]: RECIPES[recipe].makes, workbench: 'workbench' } } as const;
     if (!missing.length) return { ...says, places: () => near('workbench', 1.8), line: 'go.make' };
-    if (missing.includes('branch') || missing.includes('stone')) return { ...says, places: nowhere, line: 'go.sticks' };
+    // How many are still to find, because people came back to the workbench one short.
+    const loose = (['branch', 'stone'] as const).flatMap(item => { const more = ((RECIPES[recipe].needs as Items)[item] ?? 0) - (bag[item] ?? 0); return more > 0 ? [`${more} more ${NAMES[item]![more === 1 ? 0 : 1]}`] : []; });
+    if (loose.length) return { ...says, text: `${text}: ${listed(loose)}`, places: nowhere, line: 'go.sticks' };
     if (missing.includes('birch_wood')) return { ...says, places: nowhere, hover: tree, line: 'go.wood' };
     if (missing.includes('glow_gem')) {
       const planters = things.filter(t => t.kind === 'planter');
