@@ -21,6 +21,8 @@ import { companionOf } from '../companion';
 import { ONDALO } from '../view/ondalo';
 import { traderIn } from '../trader';
 import { cookIn } from '../cook';
+import { spiritIn } from '../stump-spirit';
+import { SPIRIT } from '../view/stump-spirit';
 import { COOK } from '../view/mushroom-cook';
 import { crows } from '../view/features/crow';
 import { talkIn } from '../folk';
@@ -131,7 +133,8 @@ export class Around {
     const talk = talkIn(game);
     if (talk.figures) for (const [who, name, text] of [['moth', 'Moth', 'Lives by the pond. You can talk to her.'], ['heron', 'Heron', 'Lives by the pond. You can talk to him.']] as const) if (near(talk.at[who])) out.push({ key: `folk ${who}`, side: 'folk', id: 0, x: talk.at[who].x, z: talk.at[who].z, tall: who === 'moth' ? 1.25 : 1.35, wide: 0.4, low: who === 'moth' ? 0.5 : 0, shape: { figure: talk.figures[who] }, tell: () => ({ name, what: '', text, health: null, item: null, has: null }) });
     if (talk.sister && near(talk.sister)) { const { x, z, figure } = talk.sister; out.push({ key: 'folk sister', side: 'folk', id: 0, x, z, tall: 1.2, wide: 0.45, low: 0.45, shape: { figure }, tell: () => ({ name: 'The moth’s sister', what: 'Moth', text: talk.stage === 'home' ? 'Home again.' : 'Follows any light that is close.', health: null, item: null, has: null }) }); }
-    const trades = traderIn(game), cooks = cookIn(game);
+    const trades = traderIn(game), cooks = cookIn(game), sleeps = spiritIn(game);
+    if (sleeps?.figure?.visible && near(sleeps)) out.push({ key: 'folk stump', side: 'folk', id: 0, x: sleeps.x, z: sleeps.z, tall: SPIRIT.tall, wide: SPIRIT.wide * 0.8, low: 0, shape: figured(sleeps.figure), tell: () => ({ name: 'Old spirit', what: 'Spirit', text: 'Older than its stump, and not a morning person.', health: null, item: null, has: null }) });
     if (cooks?.figure && near(cooks)) out.push({ key: 'folk cook', side: 'folk', id: 0, x: cooks.x, z: cooks.z, tall: COOK.tall, wide: COOK.wide, low: 0, shape: figured(cooks.figure), tell: () => ({ name: 'Mushroom cook', what: 'Cook', text: 'Wears the lid of its own pot. Click to talk.', health: null, item: null, has: null }) });
     if (trades?.figure && near(trades)) out.push({ key: 'folk trader', side: 'folk', id: 0, x: trades.x, z: trades.z, tall: ONDALO.tall, wide: ONDALO.wide, low: 0, shape: figured(trades.figure), tell: () => ({ name: 'Ondalo', what: 'Trader', text: 'Carries a little of everything. Click to trade.', health: null, item: null, has: null }) });
     for (const [id, crow] of crows) if (near(crow)) out.push({ key: `folk crow ${id}`, side: 'folk', id: 0, x: crow.x, z: crow.z, tall: 1.3, wide: 0.35, low: 0.6, shape: { figure: crow.figure }, tell: () => ({ name: 'Crow', what: '', text: 'It has its eye on your bag.', health: null, item: null, has: null }) });

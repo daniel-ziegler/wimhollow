@@ -12,6 +12,8 @@ import { runOf } from './yard';
 const { woods, teals, golds, iron } = COLORS;
 /** How high a wall is. */
 export const TALL = 1.75;
+/** How high what is left of one is, where it would hide the room that you are in. */
+export const LOW = 0.3;
 const QUARTER = Math.PI / 2, BEAM = 0.13;
 type Way = 'boards' | 'bricks' | 'upright' | 'slabs' | 'plaster' | 'planks';
 interface Look { wall: Way; tones: readonly Tones[]; trim: Tones; bar: Tones; door: Tones; floor: 'boards' | 'flags' | 'checks'; ground: readonly [number, number, number]; base: Tones; roof: readonly number[] }
@@ -51,18 +53,20 @@ function pierced(bits: Bit[], middle: number): Bit[] {
     return [{ ...q, b: l }, { ...q, a: r }, { ...q, a, b, high: low }, { ...q, a, b, low: high }].filter(p => p.b - p.a > 0.02 && p.high - p.low > 0.02);
   });
 }
-export function wallShape(style: Style, form: Form, pane: boolean): THREE.BufferGeometry {
+/** low: only its very bottom, where the whole wall would hide the room that you are in (low.ts). */
+export function wallShape(style: Style, form: Form, pane: boolean, low = false): THREE.BufferGeometry {
   const { wall, tones, trim, bar, base } = LOOKS[style], { long, at, bend } = runOf(form), top = TALL - BEAM, bits: Bit[] = [], dark = tones.map(([deep]): Tones => [shade(deep, 0.7), shade(deep, 0.8), shade(deep, 0.95)]);
   const rail = (low: number, high: number, deep: number, of = trim) => bits.push({ a: 0, b: long, low, high, deep, tones: of, by: 1, open: [false, false] });
   const feet = (low: number) => { bits.push(...course(long, 0.33, 0, 0, low / 2, 0.2, [base], 1), ...course(long, 0.4, 0.5, low / 2, low, 0.2, [base], 2)); };
-  if (wall === 'bricks') { rail(0, top, 0.1, dark[0]); const rows = 7; for (let i = 0; i < rows; i++) bits.push(...course(long, 0.5, i % 2 ? 0.5 : 0, i * top / rows, (i + 1) * top / rows, 0.17, tones, i + 3)); }
+  if (low) { const of = wall === 'bricks' || wall === 'slabs' ? tones[0]! : wall === 'plaster' ? trim : base; rail(0, LOW - 0.07, 0.1, dark[0]); bits.push(...course(long, 0.33, 0, 0, (LOW - 0.07) / 2, 0.19, [of], 1), ...course(long, 0.4, 0.5, (LOW - 0.07) / 2, LOW - 0.07, 0.19, [of], 2)); }
+  else if (wall === 'bricks') { rail(0, top, 0.1, dark[0]); const rows = 7; for (let i = 0; i < rows; i++) bits.push(...course(long, 0.5, i % 2 ? 0.5 : 0, i * top / rows, (i + 1) * top / rows, 0.17, tones, i + 3)); }
   else if (wall === 'slabs') { rail(0.12, top, 0.12, dark[0]); rail(0, 0.13, 0.2, base); for (let i = 0; i < 2; i++) bits.push(...course(long, 1, i ? 0.5 : 0, i ? 0.87 : 0.13, i ? top : 0.87, 0.16, tones, i + 3, 0.04)); }
   else if (wall === 'plaster') { rail(0.5, top, 0.12, tones[0]); rail(0, 0.5, 0.1, dark[0]); bits.push(...course(long, 0.25, 0, 0, 0.5, 0.17, [trim], 5)); rail(0.5, 0.58, 0.21); }
   else if (wall === 'planks') { feet(0.2); rail(0.2, top, 0.1, dark[0]); const rows = 8, h = (top - 0.2) / rows; for (let i = 0; i < rows; i++) bits.push(...course(long, 1, roll(i, 4) * 0.8 + 0.1, 0.2 + i * h, 0.2 + (i + 1) * h, 0.15, tones, i + 3, 0.07)); }
   else { const high = style ? 0.2 : 0.37; feet(high); rail(high, top, 0.08, dark[0]); bits.push(...course(long, style ? 0.33 : 0.25, 0, high, top, 0.13, tones, 6, style ? 0.16 : 0.05)); if (!style) rail(0.37, 0.46, 0.18); }
-  rail(top, TALL, 0.23);
+  if (low) rail(LOW - 0.07, LOW, 0.21); else rail(top, TALL, 0.23);
   const made: THREE.BufferGeometry[] = [], gap = 0.006, middle = long / 2;
-  for (const q of pane ? pierced(bits, middle) : bits) {
+  for (const q of pane && !low ? pierced(bits, middle) : bits) {
     const pieces = bend ? Math.ceil((q.b - q.a) / 0.27) : 1;
     for (let i = 0; i < pieces; i++) {
       const a = q.a + (q.b - q.a) * i / pieces + (i === 0 && q.open[0] ? gap : 0), b = q.a + (q.b - q.a) * (i + 1) / pieces - (i === pieces - 1 && q.open[1] ? gap : 0), [x, z, turn] = at((a + b) / 2);
@@ -70,7 +74,7 @@ export function wallShape(style: Style, form: Form, pane: boolean): THREE.Buffer
       made.push(box(b - a + (bend && pieces > 1 ? 0.02 : 0), q.high - q.low - (q.deep > 0.12 && q.deep < 0.2 ? 0.01 : 0), q.deep, q.tones, [x, (q.low + q.high) / 2, z], turn, q.by, pieces > 1 || !q.open[0] || !q.open[1] ? 0.006 : 0.018));
     }
   }
-  if (pane) {
+  if (pane && !low) {
     const [x, z, turn] = at(middle), { half, low, high } = HOLE, tall = high - low, y = (low + high) / 2, deep = bend ? 0.32 : 0.24, frame: THREE.BufferGeometry[] = [];
     for (const s of [-1, 1]) frame.push(box(0.09, tall + 0.06, deep, trim, [s * (half + 0.02), y, 0]));
     frame.push(box(half * 2 + 0.24, 0.09, deep + 0.06, trim, [0, low - 0.02, 0]), box(half * 2 + 0.2, 0.09, deep + 0.02, trim, [0, high + 0.02, 0]), box(0.04, tall, 0.06, bar, [0, y, 0]), box(half * 2, 0.04, 0.06, bar, [0, y + 0.02, 0]));
@@ -80,19 +84,37 @@ export function wallShape(style: Style, form: Form, pane: boolean): THREE.Buffer
   return join(made);
 }
 /** Where walls meet or end. */
-export function postShape(style: Style, x: number, z: number): THREE.BufferGeometry {
+export function postShape(style: Style, x: number, z: number, low = false): THREE.BufferGeometry {
   const { trim } = LOOKS[style];
+  if (low) return join([box(0.24, LOW + 0.03, 0.24, trim, [x, LOW / 2 + 0.015, z]), box(0.28, 0.06, 0.28, trim, [x, LOW + 0.04, z], 0, 0.92)]);
   return join([box(0.24, TALL + 0.04, 0.24, trim, [x, TALL / 2 + 0.02, z]), box(0.3, 0.08, 0.3, trim, [x, TALL + 0.05, z], 0, 0.92)]);
 }
-/** The beam over a door is a look of its own, because it never moves. */
-export const doorBeam = (style: Style, long: number) => join([box(long + 0.02, 0.15, 0.28, LOOKS[style].trim, [0, TALL - 0.055, 0], 0, 0.94)]);
-export function doorShape(style: Style, open: boolean, long: number): THREE.BufferGeometry {
-  const { trim, door, base } = LOOKS[style], wide = long - 0.24, half = wide / 2, high = TALL - 0.13, metal: Tones = style === '' ? [shade(iron, 0.7), iron, shade(iron, 1.3)] : [shade(door[0], 0.8), door[0], door[1]];
-  const leaf = [...[-1, 0, 1].map(i => box(wide / 3 - 0.008, high - 0.07, 0.08, door, [i * (wide / 3 - 0.003), high / 2 + 0.03, 0], 0, i ? 0.95 : 1.06)), ...[0.4, high - 0.32].map(y => box(wide - 0.04, 0.09, 0.12, metal, [0, y, 0])),
-    ...[-0.07, 0.07].map(z => soft(new THREE.SphereGeometry(0.045, 10, 8).translate(half - 0.11, 0.8, z), [golds[0], golds[1], golds[2]]))];
-  return join([...[-1, 1].map(s => box(0.13, high, 0.24, trim, [s * (long / 2 - 0.06), high / 2, 0])), box(wide, 0.06, 0.24, base, [0, 0.03, 0]),
-    // It turns around its hinge.
-    ...leaf.map(p => (open ? put(p.translate(half, 0, 0), [-half, 0, 0.05], [0, -QUARTER, 0]) : p))]);
+/** The end where the other half of a double door is, along x: 1, -1, or 0 for a door by itself. */
+export type Half = -1 | 0 | 1;
+/** The beam over a door is a look of its own, because it never moves. The one over a double door is stronger, and its two halves meet at a stone with a gem. */
+export function doorBeam(style: Style, long: number, half: Half = 0) {
+  const { trim, base } = LOOKS[style];
+  if (!half) return join([box(long + 0.02, 0.15, 0.28, trim, [0, TALL - 0.055, 0], 0, 0.94)]);
+  const mid = half * long / 2;
+  return join([box(long + 0.02, 0.2, 0.3, trim, [0, TALL - 0.04, 0], 0, 0.94), box(long * 0.62, 0.07, 0.34, trim, [half * long * 0.19, TALL + 0.09, 0], 0, 1.06),
+    // Each half draws half of the stone.
+    box(0.14, 0.32, 0.38, base, [mid - half * 0.07, TALL - 0.02, 0], 0, 1.05), bare(put(part(new THREE.OctahedronGeometry(0.075), golds[1]!), [mid, TALL, 0.2], [0, 0, 0], [0.9, 1.15, 0.5])), bare(put(part(new THREE.OctahedronGeometry(0.075), golds[1]!), [mid, TALL, -0.2], [0, 0, 0], [0.9, 1.15, 0.5]))]);
+}
+/** half: with the other half of a double door at that end, both are one wide gate with its handles in the middle, and each turns at its outer side. */
+export function doorShape(style: Style, open: boolean, long: number, low = false, half: Half = 0): THREE.BufferGeometry {
+  const { trim, door, base } = LOOKS[style], high = low ? LOW + 0.05 : TALL - (half ? 0.14 : 0.13), metal: Tones = style === '' ? [shade(iron, 0.7), iron, shade(iron, 1.3)] : [shade(door[0], 0.8), door[0], door[1]];
+  // From its hinge at 0 to its other side, along x.
+  const side = half || 1, hinge = -side * (long / 2 - 0.12), wide = half ? long - 0.125 : long - 0.24, at = (far: number) => side * far, planks = half ? 4 : 3, each = wide / planks;
+  const leaf = [...Array.from({ length: planks }, (_, i) => box(each - 0.007, high - 0.07, 0.08, door, [at((i + 0.5) * each), high / 2 + 0.03, 0], 0, i % 2 ? 1.06 : 0.95)), ...(low ? [] : half ? [0.22, high - 0.2] : [0.4, high - 0.32]).map(y => box(wide - 0.04, 0.09, 0.12, metal, [at(wide / 2), y, 0]))];
+  if (half && !low) {
+    // A slanting board on each half, so that both together make a point at the top, and a long handle.
+    const rise = high - 0.52, run = wide - 0.16, lean = Math.atan2(rise, run) * side;
+    leaf.push(put(box(Math.hypot(rise, run), 0.085, 0.115, metal, [0, 0, 0]), [at(wide / 2), high / 2 + 0.01, 0], [0, 0, lean]), box(0.07, high - 0.12, 0.125, trim, [at(wide - 0.035), high / 2 + 0.03, 0]));
+    for (const z of [-0.085, 0.085]) leaf.push(soft(new THREE.CapsuleGeometry(0.026, 0.24, 4, 10).translate(at(wide - 0.1), 0.86, z), [golds[0], golds[1], golds[2]]), ...[0.74, 0.98].map(y => soft(new THREE.SphereGeometry(0.036, 8, 6).translate(at(wide - 0.1), y, z * 0.9), [golds[0], golds[1], golds[2]])));
+  } else if (!low) leaf.push(...[-0.07, 0.07].map(z => soft(new THREE.SphereGeometry(0.045, 10, 8).translate(at(wide - 0.11), 0.8, z), [golds[0], golds[1], golds[2]])));
+  return join([...[-1, 1].filter(s => s !== half).map(s => box(half ? 0.16 : 0.13, high, half ? 0.28 : 0.24, trim, [s * (long / 2 - 0.06), high / 2, 0])), box(half ? long : wide, 0.06, 0.24, base, [0, 0.03, 0]),
+    // It turns around its hinge, to the front.
+    ...leaf.map(p => put(p, [hinge, 0, open ? 0.05 : 0], [0, open ? -side * QUARTER : 0, 0]))]);
 }
 
 // ---- floors ----
@@ -184,8 +206,8 @@ export function stairsShape(style: Style, slanted: boolean): THREE.BufferGeometr
 }
 
 // ---- roofs ----
-/** How steep a roof is, how far it reaches out over the walls, and where it begins above its floor. */
-const SLOPE = 0.62, EAVES = 0.24, FOOT = TALL + 0.09, ROW = 0.25;
+/** How steep a roof is, how far it reaches out over the walls, and how high it is right over them: so high that not even a post reaches through it. */
+const SLOPE = 0.62, EAVES = 0.24, FOOT = TALL + 0.31;
 /** Something with this outline from above, whose top and bottom are this high. */
 function plate(line: readonly P[], top: (x: number, z: number) => number, under: (x: number, z: number) => number, color: number): THREE.BufferGeometry {
   const at: number[] = [], add = (p: P, high: (x: number, z: number) => number) => at.push(p[0], high(p[0], p[1]), p[1]);
@@ -200,12 +222,12 @@ function plate(line: readonly P[], top: (x: number, z: number) => number, under:
 }
 /** One tile of a roof, from the word that rules/roofs.ts gives it. */
 export function roofShape(style: Style, word: string): THREE.BufferGeometry {
-  const { roof, trim } = LOOKS[style], away = [...word].map(c => parseInt(c, 16) / 2), parts: THREE.BufferGeometry[] = [];
-  // On the sides without a neighbor it reaches out.
-  const out = { left: away[3] === 0, right: away[5] === 0, back: away[1] === 0, front: away[7] === 0 };
+  const { roof, trim, tones } = LOOKS[style], long = word.endsWith('t') ? Math.SQRT2 : 1, half = long / 2, away = [...word.slice(0, 9)].map(c => parseInt(c, 36) / 2 * long), parts: THREE.BufferGeometry[] = [], gable = word[13] === 'g', ROW = long / (long > 1 ? 6 : 4);
+  // On the sides without a neighbor it reaches out: down along a slope, and level past a gable.
+  const [left, right, back, front] = [...word.slice(9, 13)].map(Number) as [number, number, number, number], out = { left: left === 1, right: right === 1, back: back === 1, front: front === 1 };
   const point = (i: number): [number, number, number] => {
-    const col = i % 3, row = Math.floor(i / 3); let x = col / 2 - 0.5, z = row / 2 - 0.5, far = 0;
-    if (col === 0 && out.left) { x -= EAVES; far = 1; } if (col === 2 && out.right) { x += EAVES; far = 1; } if (row === 0 && out.back) { z -= EAVES; far = 1; } if (row === 2 && out.front) { z += EAVES; far = 1; }
+    const col = i % 3, row = Math.floor(i / 3); let x = (col - 1) * half, z = (row - 1) * half, far = 0;
+    if (col === 0 && out.left) { x -= EAVES; if (!gable) far = 1; } if (col === 2 && out.right) { x += EAVES; if (!gable) far = 1; } if (row === 0 && out.back) { z -= EAVES; far = 1; } if (row === 2 && out.front) { z += EAVES; far = 1; }
     return [x, away[i]! - far * EAVES, z];
   };
   const middle = point(4), slopes: { line: P[]; high: (x: number, z: number) => number; gx: number; gz: number }[] = [];
@@ -230,5 +252,15 @@ export function roofShape(style: Style, word: string): THREE.BufferGeometry {
       parts.push(bare(plate(tile, lies, (x, z) => high(x, z) - 0.03, shade(roof[Math.floor(roll(((u % 4) + 4) % 4 + (gx ? 5 : 0), ((v % 4) + 4) % 4) * roof.length)]!, 0.96 + 0.08 * roll(u, v)))));
     }
   }
-  return join(parts);
+  // The wall under a gable goes up to the roof.
+  if (gable) for (const [is, side] of [[left, -1], [right, 1]] as const) if (is) for (const [k, { line, high }] of slopes.entries()) {
+    const at = side * (half - 0.001), a = Math.min(...line.map(p => p[1])), b = Math.max(...line.map(p => p[1])), boards = 2;
+    if (line.filter(p => Math.sign(p[0]) === side && Math.abs(p[0]) > half - 0.01).length < 2) continue;
+    for (let i = 0; i < boards; i++) {
+      const from = Math.max(-half, a + (b - a) * i / boards), to = Math.min(half, a + (b - a) * (i + 1) / boards), of = tones[(i + k) % tones.length]!;
+      if (to - from > 0.02) parts.push(plate([[at - 0.07, from + 0.004], [at + 0.07, from + 0.004], [at + 0.07, to - 0.004], [at - 0.07, to - 0.004]], (_x, z) => high(at, z) - 0.05, () => TALL - 0.01, shade(of[1], 0.95 + 0.08 * roll(i, k))));
+    }
+    parts.push(plate([[at - 0.1, -half], [at + 0.1, -half], [at + 0.1, half], [at - 0.1, half]], () => TALL + 0.05, () => TALL - 0.03, trim[1]));
+  }
+  return long > 1 ? put(join(parts), [0, 0, 0], [0, QUARTER / 2, 0]) : join(parts);
 }

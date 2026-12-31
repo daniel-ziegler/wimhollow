@@ -4,6 +4,7 @@ import { breaks, LARDER, PLACES, RIDDLE, type FromLarder } from '../../../rules/
 import { itemInfo } from '../../../rules/items';
 import { companionOf } from '../../companion';
 import { cookIn, cookStageOf, hearCook, setSmell, smellSince, smellsSoup, tastes } from '../../cook';
+import { spiritIn, spiritStageOf } from '../../stump-spirit';
 import { fightOf } from '../../fight';
 import { hasWonHere } from '../../goals';
 import { COOK } from '../../view/mushroom-cook';
@@ -22,6 +23,8 @@ const WRONG = ['Hmm. No. That tastes of wet socks.', 'Pfff! Now it tastes of old
 /** So long Wim has to be there in peace before it speaks of the soup, in milliseconds. */
 const SNIFFS_MS = 1500;
 const THANKS = ['Mmm! There it is. You listen well.', 'Take my little fire, and my book. I know it all by heart.'], AGAIN = ['Stir, stir. Are you cooking yet?', 'Never trust a cook without a spot on the apron.', 'Glowcaps. Everybody tries the glowcaps first.'];
+/** What it asks of whoever knows how to cook now, by itself once they are close. Becca's idea: the two are old friends. */
+const FAVOR = ['Oh, one more thing! I have an old friend. He sleeps all day.', 'He’s on a big stump in the woods, west of the mushrooms. Take him this soup, while it’s warm.', 'And mind his temper.'];
 /** In tiles: how close you can talk to it, how far you can go until it stops, and from where Wim sees the pot. */
 const REACH = 3.4, LEAVES = 5.5, SEES = 9;
 /** With an angry enemy this close, a click fights. */
@@ -36,7 +39,7 @@ const CROSS = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke
 export const cook: StartScreen = app => {
   const { game } = app, fight = fightOf(game), wim = companionOf(game), hud = document.getElementById('hud')!, bubble = document.createElement('div'), panel = document.createElement('section');
   /** What it still has to say, and since when it says the first of that. */
-  let lines: string[] = [], since = 0, open = false, mix: (FromLarder | null)[] = Array(PLACES).fill(null), broken = -1, wrongs = 0, calm = 0, sent = false, says = '', chats = 0, gift = Infinity, seen = false;
+  let lines: string[] = [], favors = false, since = 0, open = false, mix: (FromLarder | null)[] = Array(PLACES).fill(null), broken = -1, wrongs = 0, calm = 0, sent = false, says = '', chats = 0, gift = Infinity, seen = false;
   bubble.id = 'cook-says'; bubble.className = 'wim-says'; bubble.hidden = true; bubble.setAttribute('role', 'status');
   panel.id = 'riddle'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'The cook’s riddle');
   hud.append(bubble, panel);
@@ -46,15 +49,20 @@ export const cook: StartScreen = app => {
   function say(all: readonly string[], after = 0) { lines = [...all]; since = performance.now() + after; bubble.innerHTML = `<h3>Mushroom cook</h3><p>${lines[0]}</p>`; }
   function goOn() {
     lines.shift();
-    if (lines.length) say(lines); else { app.pin(bubble, null); if (cookStageOf(game) === 'met') show(); }
+    if (lines.length) say(lines); else { app.pin(bubble, null); if (cookStageOf(game) === 'met') show(); if (favors) { favors = false; handOver(); } }
   }
-  function close() { open = false; panel.hidden = true; lines = []; sent = false; app.pin(bubble, null); }
+  const owesSoup = () => cookStageOf(game) === 'done' && spiritStageOf(game) === null && spiritIn(game) !== null;
+  function handOver() {
+    app.ask('stumpSpirit', { favor: true });
+    moments.tell({ title: 'A bowl of soup for a friend', rows: [{ picture: picture('heartbeet_soup'), name: 'Warm soup', text: 'Bring it to the old spirit on the stump' }] });
+  }
+  function close() { favors = false; open = false; panel.hidden = true; lines = []; sent = false; app.pin(bubble, null); }
   function show() { open = true; sent = false; says = ''; panel.hidden = false; draw(); }
   function talk() {
     if (open) { close(); return; }
     if (lines.length) { if (performance.now() > since) goOn(); return; }
     const stage = cookStageOf(game);
-    if (stage === 'met') show(); else if (stage === 'done') say([AGAIN[chats++ % AGAIN.length]!]); else { app.ask('cook', { hear: true }); say(HELLO); }
+    if (stage === 'met') show(); else if (owesSoup()) { favors = true; say(FAVOR); } else if (stage === 'done') say([AGAIN[chats++ % AGAIN.length]!]); else { app.ask('cook', { hear: true }); say(HELLO); }
   }
   function draw() {
     if (!open) return;
@@ -106,6 +114,7 @@ export const cook: StartScreen = app => {
         else if (now - (calm ||= now) > SNIFFS_MS) wim.leadsIn('new.soup');
       }
       if (!seen && smellSince(game) !== null && away() < SEES && smellsSoup(game, hasWonHere(game)) && wim.here && !wim.words) { seen = true; wim.remarks({ text: wimText('soup.near'), needs: [] }); }
+      if (!open && !lines.length && gift === Infinity && !moments.own && owesSoup() && away() < REACH && !isBusy() && !isCovered()) talk();
       if (!open && !lines.length) return;
       if (away() > LEAVES || fight.isDown) { close(); return; }
       if (!lines.length || now < since) return;

@@ -27,6 +27,8 @@ import { hideSection, section, sidesOn } from './sides';
 import { ToTestPanel } from './to-test';
 import { hands } from '../hands';
 import './notes.css';
+import { wand } from '../building';
+import { furnishing } from '../furnishing';
 
 const KEY = 'KeyN', TALK = 'KeyB', DRAFT = 'wimhollow-note', WIDEST = 1600, WAITS_MS = 20_000, PATIENCE_MS = 4000, ERRORS = 5, PICTURE_MS = 400, WINDOWS_MS = 1500, SHOWS = 20, WORDS = 400;
 const WRITES = 'input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable]';
@@ -35,6 +37,7 @@ const PROTOTYPE = prototypeOf(location.hostname);
 const NO_NOTES = 'This test copy can’t send notes. Enter copies yours, then paste it into the chat with Claude.';
 /** Whether B dictates here. In the ordinary game it builds. */
 const TALKS = canDictate && TEST !== null;
+const builds = () => wand.out || furnishing.out;
 export interface Around { game: Game; view: View; world: string; alone: boolean; using(): string | null; pointer(): { x: number; z: number } | null; say(text: string): void; /** Whether the world shows and nothing else needs the keys. */ ready(): boolean }
 
 const kept = { read: () => { try { return localStorage.getItem(DRAFT) ?? ''; } catch { return ''; } }, write: (text: string) => { try { localStorage.setItem(DRAFT, text); } catch { /* private browsing */ } } };
@@ -107,6 +110,8 @@ export class Notes {
     text.addEventListener('paste', e => { const file = [...e.clipboardData?.files ?? []].find(f => f.type.startsWith('image/')); if (file) { e.preventDefault(); void this.pasted(file); } });
     // Whoever begins to type goes on by hand, or the next words heard would write over it.
     text.addEventListener('input', () => this.dictation.drop());
+    // The focus stays in the text while a button is pressed. Without it the box gets lower, and the button would be gone from under the mouse before the click.
+    box.addEventListener('mousedown', e => { if (e.target instanceof Element && e.target.closest('button')) e.preventDefault(); });
     for (const type of ['pointerdown', 'wheel'] as const) box.addEventListener(type, e => e.stopPropagation());
     window.addEventListener('keydown', e => {
       // Whoever holds N a little longer doesn't want a row of them in the note.
@@ -120,7 +125,10 @@ export class Notes {
         else if (e.key === 'Enter' && !e.shiftKey && (!inside || e.target === text || e.target === code)) { e.preventDefault(); if (!e.repeat) void this.post(); }
         return;
       }
-      const talks = TALKS && e.code === TALK;
+      // Building stays on until it is ended, so there Escape is for this box first, and keeps what is in it.
+      if (e.code === 'Escape' && !box.hidden && !elsewhere && builds()) { e.preventDefault(); e.stopImmediatePropagation(); this.close(); return; }
+      // B is on the button that ends building, so there it only stops a dictation.
+      const talks = TALKS && e.code === TALK && (!builds() || this.dictation.state !== 'off');
       if ((e.code !== KEY && !talks) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || elsewhere || !this.around()?.ready()) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (talks) { this.turn(); return; }

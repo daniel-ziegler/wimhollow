@@ -1,3 +1,4 @@
+import { pairsOf } from './double-doors';
 import { solidsOf } from './big-trunks';
 import { bridgeSides, isOnBridge, nearestOnRail, type Rail } from './brook';
 import { rockBesideStairs } from './divided-land';
@@ -16,7 +17,7 @@ import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } fro
 import { OBJECTS, type PlacedObject } from './objects';
 import { farToUse, nearestOn, solidRadius, thingInfo, type Thing } from './things';
 import { lifts, tooSteep } from './house';
-import { formOf, isEnd, LARGE_CURVE, meets, tilesThrough } from './wall-forms';
+import { formOf, isEnd, isLarge, meets, tilesThrough } from './wall-forms';
 
 export interface Body { x: number; z: number; facing: number }
 /** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. pull: tiles that an attack moves them besides, along x and z. */
@@ -115,7 +116,7 @@ export class Land {
     if (stands) return tilesOf(stands).map(at => this.key(at.x, at.z));
     if (kind === 'cooking_fire') return [...new Set(along(thing, stepOf(thing)).map(p => this.key(Math.floor(p.x), Math.floor(p.z))))];
     const tx = Math.floor(x), tz = Math.floor(z), key = this.key(tx, tz);
-    return thingInfo(kind).grid === 'edge' && formOf(state) === LARGE_CURVE ? [key, this.key(tx - 1, tz), this.key(tx, tz - 1), this.key(tx - 1, tz - 1)] : [key];
+    return thingInfo(kind).grid === 'edge' && isLarge(formOf(state)) ? [key, this.key(tx - 1, tz), this.key(tx, tz - 1), this.key(tx - 1, tz - 1)] : [key];
   }
   /** How many raised floors and stairs there are. Without any, nobody has to ask how high they stand, see house.ts. */
   raises = 0;
@@ -471,7 +472,8 @@ export class Land {
     }
     // An open door leads you through its middle, because the keys walk at a slant to the walls.
     const door = this.doorwayAt(x, z);
-    if (door) {
+    // Both halves of a double door are one wide way, so nobody is led to the middle of one.
+    if (door && !(door.kind === 'door' && pairsOf(this.ofKind('door')).get(door.id)?.door.state.open)) {
       const alongZ = Number(door.state.turn) % 2 === 1, pull = (at: number, middle: number) => at + Math.max(-GUIDE, Math.min(GUIDE, middle - at));
       if (Math.abs(alongZ ? move.dx : move.dz) > length * 0.3) { if (alongZ) z = pull(z, door.z); else x = pull(x, door.x); }
     }

@@ -1,0 +1,5 @@
+/* What the old spirit on its stump says. */
+#stump-says { border-color: #6d6470; background: #f1ece6; color: #33293a; cursor: pointer; }
+#stump-says::after { border-color: #6d6470; }
+#stump-says h3 { margin: 0 0 .1rem; font: 600 1.15rem/1.2 Fredoka, sans-serif; color: #5d5470; }
+#stump-says.loud p { font-size: 1.12em; font-weight: 800; }

@@ -2,7 +2,7 @@
 import type { Style } from '../../../rules/house';
 import { LOOKS } from '../../view/house';
 
-export type What = 'wall' | 'window' | 'door' | 'floor' | 'deck' | 'stairs' | 'roof';
+export type What = 'wall' | 'window' | 'door' | 'floor' | 'deck' | 'stairs' | 'roof' | 'hip';
 type P = readonly [number, number];
 type Plane = (a: number, b: number) => P;
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
@@ -43,6 +43,14 @@ function stairs(style: Style): string {
   }
   return all.join('');
 }
+function gable(style: Style): string {
+  const { roof: colors, trim, tones } = LOOKS[style], on = ground(-3), top0: P = [on(0.5, 0)[0], on(0.5, 0)[1] - 13], top1: P = [on(0.5, 1)[0], on(0.5, 1)[1] - 13], all: string[] = [], mix = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const at = (a: number, b: number): P => mix(mix(on(1, 0), on(1, 1), a), mix(top0, top1, a), b);
+  all.push(shape([on(0, 1), top1, on(1, 1)], tones[0]![1]));
+  for (let row = 0; row < 4; row++) for (let k = 0; k < 4; k++) all.push(shape([at(k / 4, row / 4), at((k + 1) / 4, row / 4), at((k + 1) / 4, (row + 1) / 4), at(k / 4, (row + 1) / 4)], colors[(row * 2 + k) % colors.length]!));
+  const drop = ([x, y]: P): P => [x, y + 3];
+  return [...all, shape([on(1, 0), on(1, 1), drop(on(1, 1)), drop(on(1, 0))], trim[1]), shape([on(0, 1), top1, on(1, 1), drop(on(1, 1)), drop(top1), drop(on(0, 1))], trim[1])].join('');
+}
 function roof(style: Style): string {
   const { roof: colors, trim } = LOOKS[style], on = ground(), tip: P = [24, 6], all: string[] = [], mix = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
   for (const [side, [from, to]] of ([[on(0, 1), on(1, 1)], [on(1, 1), on(1, 0)]] as const).entries()) for (let row = 0; row < 4; row++) {
@@ -52,5 +60,5 @@ function roof(style: Style): string {
   const drop = ([x, y]: P): P => [x, y + 3];
   return [...all, shape([on(0, 1), on(1, 1), on(1, 0), drop(on(1, 0)), drop(on(1, 1)), drop(on(0, 1))], trim[1])].join('');
 }
-const DRAWN: { readonly [W in What]: (style: Style) => string } = { wall, window: style => wall(style, true), door, floor, deck: style => floor(style, 9), stairs, roof };
+const DRAWN: { readonly [W in What]: (style: Style) => string } = { wall, window: style => wall(style, true), door, floor, deck: style => floor(style, 9), stairs, roof: gable, hip: roof };
 export const housePicture = (what: What, style: Style) => `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#1d1830" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round">${DRAWN[what](style)}</svg>`;
