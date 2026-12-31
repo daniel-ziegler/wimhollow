@@ -1,5 +1,6 @@
 // The small menu that Escape opens once nothing else is left to close: how loud the sound and the music are, how large the interface is, how finely the picture is drawn, full screen, and a list of the keys, and the way out to the main menu. There is a small round button for it below the map too.
 // In a world of one's own also how hard fights are, and in the alpha whether play is recorded. It holds nothing else on purpose. Whoever plays alone has the world stand still behind it. A world with others goes on, and you can still walk.
+import { KEY } from '../keys';
 import { DEV, side } from './features/screen';
 import { hiddenSwitch } from './dev-mode';
 import { kept } from './pane';
@@ -47,17 +48,17 @@ const KEYS: readonly (readonly [keys: readonly string[], does: string])[] = [
   [['Scroll'], 'Go through the bar'],
   [['Ctrl', 'Scroll'], 'Zoom (or pinch on a trackpad)'],
   [['Q'], 'Put away, or drop from the inventory'],
-  [['I'], 'Inventory'],
-  [['P'], 'Patchwork, and all other menus'],
-  [['C'], 'Crafting'],
-  [['V'], 'Cooking'],
-  [['K'], 'Professions'],
-  [['B'], 'Build'],
+  [[KEY.inventory], 'Inventory'],
+  [[KEY.patchwork], 'Patchwork, and all other menus'],
+  [[KEY.crafting], 'Crafting'],
+  [[KEY.cooking], 'Cooking'],
+  [[KEY.professions], 'Professions'],
+  [[KEY.build], 'Build'],
   [['R', 'T'], 'Change or turn what you build'],
-  [['G'], 'Furnish, with a pack of furniture from Ondalo'],
-  [['M'], 'Map'],
-  [['H'], 'Go home, with the Homeward Button'],
-  [['V'], 'Blow the Spirit Whistle to call your mount, or get off it'],
+  [[KEY.furnish], 'Furnish, with a pack of furniture from Ondalo'],
+  [[KEY.map], 'Map'],
+  [[KEY.home], 'Go home, with the Homeward Button'],
+  [[KEY.mount], 'Blow the Spirit Whistle to call your mount, or get off it'],
   [['C'], 'Short or whole tooltip, while one shows'],
   [['Ctrl'], 'Hold it to explain words'],
   [['Esc'], 'Close, or this menu'],

@@ -228,6 +228,8 @@ export const trader: StartScreen = app => {
     key(code) { if ((!open && since === null) || code !== 'Escape') return false; leave(); return true; },
     frame(now) {
       comeBack(now);
+      // One of the menus was opened by its key, which would lie behind the shop.
+      if (open && document.getElementById('bag')?.hidden === false) leave();
       const at = traderIn(game);
       if (gives !== null) {
         const ms = now - gives;

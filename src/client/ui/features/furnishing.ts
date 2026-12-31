@@ -1,5 +1,6 @@
 // Furnishing a home. G, or the button with the chair, opens a list of the pieces in your packs with what each is made of. A click on one puts it in your hands, and a click on the ground sets it down.
 // R, the right button and the wheel turn it, X puts it away, and Escape gives up on it. A click on a piece that stands somewhere picks it up again. For fingers a tap moves it, and the buttons do the rest.
+import { isFor, KEY } from '../../keys';
 import { besideWalls, canHave, costOf, FURNITURE_FLOOR, hangs, heightOf, hungOn, into, isBasic, isHeld, isLittle, nameOf, outOf, PACKS, PACK_IDS, packOf, PARTS, refusalOf, roomOf, standsOf, type Closed, type Pack, type PieceId, type Stands } from '../../../rules/furniture';
 import { closedOn, FURNISH_REACH, type FurnishingNews } from '../../../rules/features/furnishing';
 import { holds, itemInfo, listItems } from '../../../rules/items';
@@ -36,7 +37,7 @@ const round = (n: number) => Math.round(n / STEP) * STEP;
 export const furnishing: StartScreen = app => {
   const { game } = app, fight = fightOf(game), canvas = document.getElementById('view') as HTMLCanvasElement, hud = document.getElementById('hud')!;
   const open = document.createElement('button'), box = document.createElement('section'), says = document.createElement('div');
-  open.id = 'furnish'; open.type = 'button'; open.hidden = true; open.setAttribute('aria-label', 'Furnish'); open.title = 'Furnish'; open.innerHTML = `${CHAIR}<kbd>G</kbd>`;
+  open.id = 'furnish'; open.type = 'button'; open.hidden = true; open.setAttribute('aria-label', 'Furnish'); open.title = 'Furnish'; open.innerHTML = `${CHAIR}<kbd>${KEY.furnish}</kbd>`;
   box.id = 'furniture'; box.hidden = true; box.setAttribute('aria-label', 'Furniture');
   says.id = 'furniture-says'; says.hidden = true; says.setAttribute('role', 'status');
   hud.append(open, box, says);
@@ -206,7 +207,7 @@ export const furnishing: StartScreen = app => {
     news(news) { const told = news as FurnishingNews; if ('packs' in told) { mine.has = told; draw(); mine.heard(); } },
     key(code) {
       if (tray?.key(code)) return true;
-      if (code === 'KeyG') { if (mine.out) end(); else begin(); return mine.has.packs.length > 0; }
+      if (isFor(code, 'furnish')) { if (mine.out) end(); else begin(); return mine.has.packs.length > 0; }
       if (!mine.out) return false;
       if (code === 'Escape') { if (mine.held) drop(); else end(); return true; }
       if (code === 'KeyQ') { end(); return true; }

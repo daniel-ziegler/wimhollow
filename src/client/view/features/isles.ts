@@ -1,6 +1,6 @@
 // What moves in the camps that are tried in the lab (/?test=camps): red ground before something hits it, dust, light from the lamps to their leader, and who sleeps. See rules/features/isles/.
 import * as THREE from 'three';
-import type { IsleNews } from '../../../rules/features/isles/stage';
+import type { IsleNews } from '../../../rules/features/camp-grounds/stage';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { Batch } from '../ink';
