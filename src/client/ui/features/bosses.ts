@@ -6,6 +6,7 @@ import './toad.css';
 import './bosses.css';
 import { bodiesOf, BOSS, BOSS_KINDS, type BossKind, type BossNews } from '../../../rules/features/bosses';
 import { RAM } from '../../../rules/features/bosses/bellwether';
+import { WATCH } from '../../../rules/features/bosses/knightshift';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import { MANTIS } from '../../../rules/features/bosses/seamantis';
 import { stormFell } from '../../shard';
@@ -16,7 +17,9 @@ import { side, type StartScreen } from './screen';
 const TRYING = BOSS_KINDS.some(kind => TRY.includes(`show=${kind}`));
 /** Its health shows for whoever is this near, in tiles. */
 const NEAR = 14;
-const NAMES: Record<BossKind, string> = { seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; } };
+const NAMES: Record<BossKind, string> = { seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; }, knightshift: 'The Knightshift' };
+/** The Knightshift has no song of his own yet, so he borrows the waltz of the Seamantis. */
+const songOf = (kind: BossKind) => `boss-${kind === 'knightshift' ? 'seamantis' : kind}` as const;
 /** Each time the Seamantis ties you, until you have jammed her scissors once. */
 const TIED = 'You’re tied! Hit the red bow to break free. Or lay the thread across her dashed lines to jam her.', JAMMED = 'jammed-her';
 /** The first times that she cuts your shadow loose. */
@@ -71,10 +74,10 @@ export const bosses: StartScreen = app => {
     news(news) {
       const m = news as BossNews, { kind } = m;
       if (m.t === 'boss') {
-        bossIs(`boss-${kind}`, m.act !== 'home' && m.act !== 'beaten', m, app.game.position);
+        bossIs(songOf(kind), m.act !== 'home' && m.act !== 'beaten', m, app.game.position);
         // The browser walks you by the same rules as the server, so it has to know what is in the way.
         const rocks = ((m.more.boulders ?? []) as [number, number, number][]).map(([, x, z]) => ({ x, z, radius: RAM.boulders.radius }));
-        app.game.land.setBodies(bodiesOf(kind), [...rocks, ...((m.act === 'beaten' && !(kind === 'seamantis' && m.age < MANTIS.farewell.stands)) || m.more.runs === true || m.more.air ? [] : [{ x: m.x, z: m.z, radius: (kind === 'bellwether' ? RAM : MANTIS).body }])]);
+        app.game.land.setBodies(bodiesOf(kind), [...rocks, ...((m.act === 'beaten' && !(kind === 'seamantis' && m.age < MANTIS.farewell.stands)) || m.more.runs === true || m.more.air ? [] : [{ x: m.x, z: m.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH }[kind].body }])]);
         if (kind === 'seamantis' && m.act === 'beaten') yields ??= { x: m.x, z: m.z, at: performance.now() - m.age * 1000 };
         if (kind === 'seamantis') { const mine = (m.more.shade as { of: number } | null | undefined)?.of === app.game.you, met = kept.read<number>(SHADOWS) ?? 0; if (mine && !shadowed && met < 3) { kept.write(SHADOWS, met + 1); app.say(SHADOW); } shadowed = mine; }
         if (kind === 'seamantis') tied(m.more.thread as Tie | null | undefined);
@@ -106,7 +109,7 @@ export const bosses: StartScreen = app => {
         // Everyone this near gets a share.
         if (Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < BOSS.shares) showVictory(NAMES[kind], kind === 'seamantis' ? AFTER : undefined);
         if (TRYING && kind !== 'seamantis') app.say(`You beat ${NAMES[kind].replace('The', 'the')} in ${Math.round((performance.now() - since) / 1000)} seconds!`);
-      } else if (m.t === 'gone') { bossGone(`boss-${kind}`); app.game.land.setBodies(bodiesOf(kind), []); if (kind === 'seamantis') { app.game.land.tethers.clear(); yields = null; app.pin(says, null); } hide(kind); }
+      } else if (m.t === 'gone') { bossGone(songOf(kind)); app.game.land.setBodies(bodiesOf(kind), []); if (kind === 'seamantis') { app.game.land.tethers.clear(); yields = null; app.pin(says, null); } hide(kind); }
     },
     frame(now) {
       if (!yields) return;

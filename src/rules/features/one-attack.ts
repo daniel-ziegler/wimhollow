@@ -7,8 +7,8 @@ import { REMADE } from './kinds/remade';
 import type { ToadAct } from './toad';
 
 export type GiantId = 'wartlock' | BossKind;
-export const GIANT_IDS: readonly GiantId[] = ['wartlock', 'seamantis', 'bellwether'];
-export const GIANT_NAMES: Readonly<Record<GiantId, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; } };
+export const GIANT_IDS: readonly GiantId[] = ['wartlock', 'seamantis', 'bellwether', 'knightshift'];
+export const GIANT_NAMES: Readonly<Record<GiantId, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; }, knightshift: 'The Knightshift' };
 export const isGiant = (id: string): id is GiantId => (GIANT_IDS as readonly string[]).includes(id);
 export type FoeId = ImpKind | GiantId;
 
@@ -75,6 +75,7 @@ export const ATTACKS = {
   bellwether: {
     butt: { name: 'Horns' }, charge: { name: 'Charge' }, toll: { name: 'Rings of the bell' }, fork: { name: 'Lightning in lanes' }, leap: { name: 'Jump with lightning' }, burst: { name: 'Lightning on spots' }, shed: { name: 'Shakes out lambs' }, wheel: { name: 'Wheel of lightning' }, squall: { name: 'Storm, then thunder', tip: 'Keep moving. When the large circle comes, stand behind a boulder or run out of it.' }, gather: { name: 'Empty after its storm', tip: 'Every blow does more now.' }, chase: { name: 'Runs after you and swings', tip: 'Dash just before it hits, or hold up a shield.' },
   },
+  knightshift: { cuts: { name: 'Three cuts, the last one late', tip: 'Wait for the third before you dash.' }, guard: { name: 'Raises his guard', tip: 'Hit it once and stop, or keep hitting and he strikes back.' }, lunge: { name: 'Lunge' }, chase: { name: 'Goes after you and swings', tip: 'Dash just before it hits, or hold up a shield.' } },
 } as const satisfies Record<FoeId, Record<string, Attack>>;
 /** One attack of one enemy, such as "fleecer.bites". */
 export interface OneAttack { readonly of: FoeId; readonly attack: string }

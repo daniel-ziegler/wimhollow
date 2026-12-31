@@ -4,6 +4,7 @@ import { BOSS, BOSS_KINDS, homeOf, type BossKind, type BossNews } from '../../..
 import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
 import { RAM, SQUALL, type LambAct } from '../../../rules/features/bosses/bellwether';
 import { ahead, cross, reachOf, type Rock, type Spot } from '../../../rules/features/bosses/marks';
+import { WATCH } from '../../../rules/features/bosses/knightshift';
 import { BURST, HEM, LARGE, MANTIS, THROW, THREAD } from '../../../rules/features/bosses/seamantis';
 import type { ItemId } from '../../../rules/items';
 import { fightOf } from '../../fight';
@@ -32,6 +33,7 @@ import { drivenBy } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
 import type { FeatureView, Scene } from './scene';
 import { bead, button, knot, needle, SeamantisFigure, wisp } from './seamantis-figure';
+import { KnightshiftFigure } from './knightshift-figure';
 import { SilkFigure } from './seamantis-silk';
 import { ribbon, tail, web, WEB } from './seamantis-large';
 import { far } from '../../../rules/numbers';
@@ -52,6 +54,7 @@ interface Shade extends Spot { of: number; facing: number; age: number; swing: n
 /** How wide each is down where the plants are, and how far out and how high a blow lands on it. */
 const SIZE: Record<BossKind, { wide: number; out: number; high: number; make: () => BossFigure }> = {
   bellwether: { wide: 1.7, out: 1.55, high: 1.15, make: () => (REMADE.on ? new TollstormFigure() : new BellwetherFigure()).fuse() }, seamantis: { wide: 1.3, out: 1.05, high: 1.2, make: () => new SeamantisFigure().fuse() },
+  knightshift: { wide: 0.7, out: 0.45, high: 1.35, make: () => new KnightshiftFigure().fuse() },
 };
 /** The silk bursts this long after she has begun to move in it, in seconds. */
 const BURSTS = 0.35, /** Above the grass of the mountain, which is a little uneven. */ OVER = 0.07, SEEN = 40, SIDES = 96;
@@ -214,7 +217,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'swing': {
         const { reach } = SWINGS[kind], ram = kind === 'bellwether';
         claw(kind, x, z, way, CHASE.arc, reach, { back: figure?.swungBack ?? false, deep: 0.5, ms: 110, ...(ram && { y: 0.7 }) }); note('swoosh'); shake(0.08);
-        const tip = ahead({ x, z }, way, reach * 0.7); burst(ram ? 'dust' : 'petal', tip.x, ram ? 0.15 : 0.9, tip.z, 7, 2.6, 1.1);
+        const tip = ahead({ x, z }, way, reach * 0.7); burst(kind === 'seamantis' ? 'petal' : 'dust', tip.x, kind === 'seamantis' ? 0.9 : 0.15, tip.z, 7, 2.6, 1.1);
         if (ram) for (const off of [-0.5, 0.5]) { const from = ahead(at, way + off * 0.5, 1.5), to = ahead(at, way + off, reach); lightning().spark(() => ({ x: from.x, y: 0.9, z: from.z }), () => ({ x: to.x, y: 0.25, z: to.z }), 1, 200, 0.2); }
         break;
       }
@@ -266,6 +269,11 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'lambzap': lightning().strike(x, z, 0.8); note('zap'); break;
       case 'lambgone': burst('dust', x, 0.4, z, 14, 2.2, 1.5); burst('ember', x, 0.5, z, 5, 2.4, 0.9); note('baa'); break;
       case 'lambburst': shake(0.14); lightning().strike(x, z, 1.4); burst('dust', x, 0.8, z, 16, 3, 1.7); note('zap'); note('crash'); break;
+      // The Knightshift
+      case 'cut0': case 'cut1': claw('knightshift', x, z, way, WATCH.cuts.arc[0], WATCH.cuts.radius[0], { y: 1.15, deep: 0.42, ms: 100, back: what === 'cut1' }); note('swoosh'); shake(0.05); break;
+      case 'cut2': { const e = ahead({ x, z }, way, 2.4); claw('knightshift', x, z, way, WATCH.cuts.arc[2], WATCH.cuts.radius[2], { y: 0.7, deep: 0.6, ms: 140 }); note('swoosh'); note('thud'); shake(0.24); burst('dust', e.x, 0.15, e.z, 24, 3.6, 1.6); burst('chunk', e.x, 0.15, e.z, 7, 3, 0.7); break; }
+      case 'thrust': air.stab(new THREE.Vector3(x + Math.sin(way) * 0.7, aboveYou(x, z) + 1.1, z + Math.cos(way) * 0.7), new THREE.Vector3(x + Math.sin(way) * WATCH.answer.long, aboveYou(x, z) + 1.1, z + Math.cos(way) * WATCH.answer.long), 0.22, tintOfBody('knightshift'), performance.now()); note('swoosh'); note('leap'); shake(0.1); burst('dust', x, 0.12, z, 14, 2.8, 1.3); break;
+      case 'parry': { const e = ahead({ x, z }, way, 0.8); note('clang'); shake(0.05); sparks.throw(e.x, 1.4, e.z, way, 26, 1.1, PALE); break; }
       // The Seamantis
       case 'slice': case 'sweep': { const n = what === 'sweep' ? 2 : 0, from = ahead({ x, z }, at.facing, MANTIS.slash.ahead); claw('seamantis', from.x, from.z, at.facing, MANTIS.slash.arc[n]!, MANTIS.slash.radius[n]!, { ms: n ? 150 : 90, back: slices++ % 2 === 1 }); note('swoosh'); if (n) { burst('petal', x, 0.9, z, 14, 3.4, 1.2); burst('dust', x, 0.15, z, 14, 3, 1.4); } break; }
       case 'pounce': if (LARGE.on) {
@@ -366,7 +374,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           burst('wool', x, y, z, 5, 1.5, 1.3); burst('ember', x, y, z, 1, 1.6, 0.9);
           if (Math.random() < 0.3) { const b = a + 1 + Math.random(); lightning().spark(() => ({ x, y, z }), () => ({ x: at.x + Math.sin(b) * r, y: y + 0.5, z: at.z + Math.cos(b) * r }), 0.9, 200); }
         }
-        fight.boss = act === 'beaten' ? null : { name: kind, x: at.x, z: at.z, radius: kind === 'bellwether' ? RAM.radius : MANTIS.radius, resting: act === 'home' };
+        fight.boss = act === 'beaten' ? null : { name: kind, x: at.x, z: at.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH }[kind].radius, resting: act === 'home' };
         while (blows[0] && blows[0].at <= now) blow(blows.shift()!.m);
         if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);
         const trembles = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;
@@ -391,7 +399,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           }
         }
         if (act !== shown) {
-          if (act === 'rise' && age < 1) fight.note({ t: 'boss', sound: kind === 'bellwether' ? 'bleat' : 'snips', x: at.x, z: at.z });
+          if (act === 'rise' && age < 1) fight.note({ t: 'boss', sound: { bellwether: 'bleat', seamantis: 'snips', knightshift: 'draws' }[kind], x: at.x, z: at.z });
           if (act === 'fork' || act === 'wheel' || act === 'toll') { const h = horns(); charged(); fight.note({ t: 'boss', sound: 'zap', x: h.x, z: h.z }); }
           if (act === 'burst') fight.note({ t: 'boss', sound: 'storm', x: at.x, z: at.z });
           shown = act;

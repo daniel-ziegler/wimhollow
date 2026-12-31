@@ -4,6 +4,7 @@ import type { WorldMap } from '../../map';
 import type { Feature } from '../feature';
 import { Bellwether } from './bellwether';
 import { backAt, missedNote, type Boss, type BossKind } from './boss';
+import { Knightshift } from './knightshift';
 import { type Spot } from './marks';
 import { Seamantis } from './seamantis';
 import type { Player } from '../../world';
@@ -14,6 +15,8 @@ export { bodiesOf, BOSS, type BossKind, type BossNews } from './boss';
 
 const KINDS: Readonly<Record<BossKind, { readonly home: (map: WorldMap) => Spot | undefined; readonly make: new (adventure: Adventure, home: Spot) => Boss }>> = {
   seamantis: { home: map => map.mantis, make: Seamantis }, bellwether: { home: map => map.ram, make: Bellwether },
+  // Only in the lab until the land has a place for him.
+  knightshift: { home: () => undefined, make: Knightshift },
 };
 export const BOSS_KINDS = Object.keys(KINDS) as BossKind[];
 export const homeOf = (map: WorldMap, kind: BossKind) => KINDS[kind].home(map);

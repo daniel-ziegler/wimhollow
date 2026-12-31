@@ -18,7 +18,7 @@ export const GUARD = { stops: 0.2, stunned: 5 };
  * most: for how many seconds at once. speed: of its run, in tiles a second. Someone walks at 4.4. lands, locks, lasts: of one swing, in seconds, and how long before it lands it stops turning. arc: to each side. */
 export const CHASE = { on: true, most: 6, speed: 6.2, lands: 0.5, locks: 0.05, lasts: 1, arc: 1.1 };
 /** How far each one's swing reaches from its middle, what it does, how much of the time between two stuns it runs after people (`share`: the Wartlock's large attacks come as often as before, and the Tollstorm's a little less often), for how many seconds at least, and how much slower than CHASE says it is. The Seamantis is the first boss, so hers are weaker and slower. */
-export const SWINGS = { wartlock: { reach: 4.1, hurts: 58, share: 0.35, least: 1, slower: 1 }, seamantis: { reach: 3.4, hurts: 32, share: 0.45, least: 1.6, slower: 1.2 }, bellwether: { reach: 4.2, hurts: 42, share: 0.42, least: 1.6, slower: 1 } };
+export const SWINGS = { wartlock: { reach: 4.1, hurts: 58, share: 0.35, least: 1, slower: 1 }, seamantis: { reach: 3.4, hurts: 32, share: 0.45, least: 1.6, slower: 1.2 }, bellwether: { reach: 4.2, hurts: 42, share: 0.42, least: 1.6, slower: 1 }, knightshift: { reach: 3, hurts: 26, share: 0.3, least: 1.2, slower: 1.1 } };
 /** How long it runs after someone, after an attack that took `spent` seconds. */
 export const chaseAfter = (spent: number, { share, least }: { share: number; least: number }) => steps(Math.min(CHASE.most, Math.max(least, spent * share / Math.max(0.05, 1 - share))));
 /** How fast it runs after someone this far away: faster the further they are, so that nobody gets away for good. */

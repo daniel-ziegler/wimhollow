@@ -15,7 +15,7 @@ import { along, beside, can, spicesAt, STATION, stepOf, type How } from '../stat
 import { farFrom, nearestOn, solidRadius, thingInfo, type Thing } from '../things';
 import type { Named, Player } from '../world';
 import { isDown } from './combat';
-import type { BossKind } from './bosses/boss';
+import type { BossKind as AnyBoss } from './bosses/boss';
 import { benchSpot, putStand } from './crafting';
 import type { Feature } from './feature';
 import { keepsGhost } from './ghost-cook';
@@ -26,6 +26,8 @@ import { ruinOf } from './ruin';
 import { hasCook } from '../cook';
 import { anyoneCooks, knowsCooking, mayCook } from './cook-stage';
 
+/** The bosses whose pages there are. */
+type BossKind = Exclude<AnyBoss, 'knightshift'>;
 export type CookingNews =
   | { open: number }
   | { book: Book }
