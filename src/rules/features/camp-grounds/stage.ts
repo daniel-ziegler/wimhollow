@@ -16,6 +16,7 @@ import { luckyFind } from '../drops';
 import type { Imp } from '../imps';
 import { fullHealth, kindOf, type ImpKind } from '../kinds';
 import { lastsAt } from '../kinds/lasting';
+import { gainXp } from '../levels';
 import { rankOf, TIER_IDS, type TierId } from '../kinds/ranks';
 
 type Spot = { readonly x: number; readonly z: number };
@@ -38,6 +39,8 @@ export interface Camp {
   /** small: a single group in an enclosure. large: two to four times the usual, with several ways. */
   readonly size: 'small' | 'medium' | 'large';
   readonly gives: Items;
+  /** XP for everyone there at the end, if it is another amount than its level gives (`CLEARED`). */
+  readonly xp?: number;
   /** With a find that each person doesn't have yet, if there is one. */
   readonly rare?: true;
   /** What else there is to get, in words. */
@@ -57,6 +60,8 @@ const TAKES = { strong: 0.12, small: 0.5 } as const;
 /** For each friend who is there at the end, everyone gets this much more of what a camp gives, for up to so many friends. From so many people on there is a rare find too, in every camp. */
 const NUMBERS: Readonly<Record<number, string>> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six' };
 const FRIENDS = { more: 0.25, most: 3, rare: 3 } as const;
+/** The XP that everyone there gets for a beaten camp, by its level, on top of what its enemies give. The ways there take long, so without it hunting around home was three times as fast. */
+export const CLEARED = { 5: 150, 7: 350, 10: 550 } as const;
 /** A friend this near counts, in tiles from the middle of a camp, so that nobody waits outside to make it easier. */
 const ALONE = 60;
 /** From this near to one that fights, the others of its squad come along. */
@@ -312,6 +317,7 @@ export class Stage {
     if (people > 1) this.says = `Cleared by ${NUMBERS[people] ?? 'many'} of you, so everyone gets more. It is full again tomorrow night.`;
     for (const [item, many] of Object.entries(this.extra) as [ItemId, number][]) all[item] = (all[item] ?? 0) + many;
     this.give(all, this.camp.rare ?? people >= FRIENDS.rare);
+    for (const p of this.here) gainXp(this.adventure, p, this.camp.xp ?? CLEARED[this.camp.level], 'fight');
   }
 
   private tell() {

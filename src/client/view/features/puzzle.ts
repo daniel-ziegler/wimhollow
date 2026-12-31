@@ -255,11 +255,11 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
   return {
     group: all, dispose,
     /** Keeps track of when things happened, also while nobody is near, so that nothing is played late. Says whether it may rest: it is far away and no flag is on its way to it. state: of its thing, or null while there is none. */
-    watch(now: number, state: ThingState | null, near: Near | undefined, close: boolean): boolean {
+    watch(now: number, state: ThingState | null, near: Near | undefined, close: boolean, me?: { x: number; z: number }): boolean {
       const { solved, open } = fencing;
       // The gardens in the forest stay a surprise until the way there opens.
       group.visible = rise ? state !== null : open && state !== null;
-      rise?.frame(now, state, close);
+      rise?.frame(now, state, close, me);
       if (group.visible) {
         if (solved && wasSolved === false) solvedAt = now;
         else if (solved && wasSolved === null) solvedAt = -1e9;
@@ -390,7 +390,7 @@ function live(game: Game): Scene {
       for (const { scene, i } of plots) {
         const { garden } = FENCINGS[i]!;
         // One that rests isn't even in the picture's list, because Three.js walks through everything there for every picture.
-        if (scene.watch(now, states.get(garden.id) ?? null, near, isBy(garden))) { if (scene.group.parent) group.remove(scene.group); continue; }
+        if (scene.watch(now, states.get(garden.id) ?? null, near, isBy(garden), game.me?.shown)) { if (scene.group.parent) group.remove(scene.group); continue; }
         if (!scene.group.parent) group.add(scene.group);
         scene.frame(now, elapsed);
       }
