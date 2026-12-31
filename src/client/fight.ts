@@ -320,8 +320,8 @@ export class Fight {
   private spring: { left: number; at: number } = { left: PULL.most, at: 0 };
 
   /** What else can be hit and has no health of its own: where the thread of the Seamantis can be broken. Its drawing keeps this up to date. */
-  /** Hostile shadows of people that echoes.ts draws, in the last fight. swing: from 0 to 1 until it strikes, on to 2 as it swings through, or -1. */
-  shades: { id: number; of: number; x: number; z: number; facing: number; age: number; swing: number; hurt: number }[] = [];
+  /** Hostile clones of people that echoes.ts draws, in the last fight. swing: seconds since this blow of its combo began, or -1. runs, dashes: whether it does now. */
+  shades: { id: number; of: number; x: number; z: number; facing: number; age: number; swing: number; hurt: number; health: number; full: number; weapon: WeaponName | null; move: number; runs: boolean; dashes: boolean }[] = [];
   readonly knots: { x: number; z: number; radius: number }[] = [];
   /** When you hit it last. */
   yoursOnBoss = -1e9;

@@ -2,7 +2,7 @@
 // She ties people together with red thread. If she cuts that thread herself, her scissors jam.
 import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';
-import { addFoe, freeAt, hurtPlayer, isDown, removeFoe, type Foe } from '../combat';
+import { addFoe, freeAt, hurtPlayer, isDown, removeFoe, type Foe, type WeaponName } from '../combat';
 import { itemInfo, type ItemId, type Items } from '../../items';
 import { FROM_MANTIS } from '../../teaches';
 import { hasOwnReached, isIntro, isOnOwn, waitsFor } from '../guide-steps';
@@ -78,7 +78,7 @@ const WAITS = { behind: 'Your friends need to get this far too before you can fi
 /** This close to the middle of a path, in tiles. */
 const ON_PATH = 1.8;
 interface Thread { a: Player; b: Player | null; button: Spot | null; until: number; /** What is left of it, and of how many. */ strands: number; of: number; foes: Foe[]; /** When each person's last hit on it counted. */ hits: Map<number, number> }
-export interface Shade extends Spot { id: number; of: Player; facing: number; health: number; age: number; swing: number; free: number; foe: Foe }
+export interface Shade extends Spot { id: number; of: Player; facing: number; health: number; age: number; swing: number; free: number; foe: Foe; /** For the clones of the last fight, see clones.ts: how much health it began with, the weapon and which blow of its combo, for how many steps it still rests, dashes and can't dash again. */ full: number; weapon?: WeaponName; move?: number; rests?: number; dash?: number; dashed?: number }
 
 export class Seamantis extends Boss {
   readonly kind = 'seamantis'; readonly name: string = 'The Seamantis'; /** Whether this is somebody's first boss. */
@@ -145,7 +145,7 @@ export class Seamantis extends Boss {
   protected override more() {
     const { thread } = this;
     return { low: this.bounces, landed: this.landed, side: this.side, cut: this.cutFrom, thread: thread && { a: thread.a.id, b: thread.b?.id ?? 0, button: thread.button && [round(thread.button.x), round(thread.button.z)], left: round((thread.until - this.step) / steps(1)), strands: thread.strands, of: thread.of },
-      shades: this.shades.map(s => ({ id: s.id, x: round(s.x), z: round(s.z), facing: round(s.facing), of: s.of.id, age: round(s.age / steps(1)), swing: round(s.swing / steps(1)), health: s.health })) };
+      shades: this.shades.map(s => ({ id: s.id, x: round(s.x), z: round(s.z), facing: round(s.facing), of: s.of.id, age: round(s.age / steps(1)), swing: round(s.swing / steps(1)), health: round(s.health), full: s.full, ...(s.weapon && { weapon: s.weapon, move: s.move ?? 0, dash: !!s.dash }) })) };
   }
   /** Where the thread runs. */
   private get line(): [Spot, Spot] | null { const { thread: t } = this; return t && [t.a, t.b ?? t.button!]; }
@@ -388,10 +388,11 @@ export class Seamantis extends Boss {
     const { adventure } = this;
     if (!target || !this.people.includes(target)) return;
     const at = ahead(target, wayTo(this, target) + 0.9, 1.1), spot = where ?? (adventure.land.isFree(at.x, at.z) ? at : { x: target.x, z: target.z }), { radius } = MANTIS.shade;
-    const shade: Shade = { id: ++this.shadeId, ...spot, of: target, facing: wayTo(spot, target), health, age: 0, swing: -1, free: freeAt(adventure, target), foe: { get x() { return shade.x; }, get z() { return shade.z; }, get facing() { return shade.facing; }, radius, hit: (player, damage) => {
+    const shade: Shade = { id: ++this.shadeId, ...spot, of: target, facing: wayTo(spot, target), health, full: health, age: 0, swing: -1, free: freeAt(adventure, target), foe: { get x() { return shade.x; }, get z() { return shade.z; }, get facing() { return shade.facing; }, radius, hit: (player, damage) => {
       shade.health = Math.max(0, shade.health - damage);
       const back = { ...ahead(shade, wayTo(player, shade), 0.35) };
       if (adventure.land.isFree(back.x, back.z)) { shade.x = back.x; shade.z = back.z; }
+      this.flinches(shade, damage);
       this.did('shadehit', shade, undefined, player);
       if (!shade.health) this.fade(shade);
     } } };
@@ -399,6 +400,8 @@ export class Seamantis extends Boss {
     addFoe(adventure, shade.foe);
     this.did('shade', spot);
   }
+  /** Somebody hit it. */
+  protected flinches(_shade: Shade, _damage: number) {}
   protected fade(shade: Shade) { if (!this.shades.includes(shade)) return; removeFoe(this.adventure, shade.foe); this.shades = this.shades.filter(s => s !== shade); this.did('faded', shade); }
 
   protected override always() {

@@ -1,7 +1,7 @@
 // The last boss of all: the Seamantis once more, in black, where people met her first. It is the same fight that they learned, only faster, wider and harder, with one health bar in three stages.
 // Stage 1: she keeps cutting people's shadows loose. Stage 2, from two thirds of her health: her scissors burn with shadow, and after some of her strikes her own shadow comes and strikes the same again. Once in it she calls shadows to drink, and people have to stop them. Stage 3, from one third: hardly a pause between two attacks.
 import type { Player } from '../../world';
-import { addFoe, HURT, isDown, removeFoe, weaponOf, type Foe } from '../combat';
+import { addFoe, HURT, isDown, removeFoe, weaponOf, WEAPONS, type Foe, type WeaponName } from '../combat';
 import { BOSS_IDS } from '../grudges';
 import { wornBy } from '../gear';
 import { staffOf } from '../healing';
@@ -10,13 +10,15 @@ import { isOnOwn } from '../guide-steps';
 import { earlyHarm, LATE_XP, warnEarly } from '../late';
 import { far, round } from '../../numbers';
 import { BOSS_SILK } from '../silk';
+import { goOn, turned } from './alike';
 import { BOSS, HEAVY, LIGHT, steps } from './boss';
-import { ahead, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
+import { CLONE, cloneBlow, cloneMark, cloneReach, shoots } from './clones';
+import { ahead, inLane, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
 import { BURST, DART, HEM, LARGE, MANTIS, Seamantis, USUAL, WEAVE, type Big, type Nums, type Shade } from './seamantis';
 
 /** health: alone, for the whole fight. hastes: how much faster than usual she lives in each stage. hurts: how many times as much her blows cost. wider: how much further her sweeps reach.
  * on: only in the combat lab for now. from: the stage that the next fight begins with, for the buttons there. */
-export const LAST = { on: false, from: 1, health: 16000, /** How much she takes until she is stunned, for each person. */ stagger: 300, /** What fills a part of her stun bar, however long it is, fills only so much of that: lightning alone kept her stunned a third of the fight, because her stuns last longer than those of the other late bosses. */ sparks: 0.5, hastes: [1.2, 1.3, 1.4], hurts: 4.3, /** How much of that in each stage: people who dodge less well get further into the fight, and the end stays dangerous. */ harder: [0.75, 0.8, 1.05], /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.27, two: 0.28, three: 0.73, /** Two of whom one has a shield: if the other one heals, and if not. */ both: 0.8, held: 0.32, /** The same for her health. */ thin: { alone: 1.1, two: 1.2, three: 1.6 }, wider: 1.15, size: 1.25, /** In stage 3 she runs after people and swings, with nothing on the ground, after every so many attacks and for so many seconds. */ between: 2, runs: 1.6 };
+export const LAST = { on: false, from: 1, health: 14000, /** How much she takes until she is stunned, for each person. */ stagger: 300, /** What fills a part of her stun bar, however long it is, fills only so much of that: lightning alone kept her stunned a third of the fight, because her stuns last longer than those of the other late bosses. */ sparks: 0.5, hastes: [1.2, 1.3, 1.4], hurts: 2.9, /** How much of that in each stage: people who dodge less well get further into the fight, and the end stays dangerous. */ harder: [0.75, 0.8, 1.05], /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.27, two: 0.28, three: 0.85, /** Two of whom one has a shield: if the other one heals, and if not. */ both: 0.85, held: 0.38, /** The same for her health. */ thin: { alone: 0.6, two: 0.6, three: 1.6 }, wider: 1.15, size: 1.25, /** In stage 3 she runs after people and swings, with nothing on the ground, after every so many attacks and for so many seconds. */ between: 2, runs: 1.6 };
 /** Below these parts of her health the second and the third stage begin. A stage never ends by her getting health back. */
 export const STAGES = [1, 2 / 3, 1 / 3] as const;
 /** What shows that a stage begins: she draws all shadow to her, and at `bursts` it breaks out of her. Nothing hurts her meanwhile, and she hurts nobody. In seconds. */
@@ -30,8 +32,8 @@ export const TIDES = { first: 2.2, next: 1.35, shows: 1.5, close: 6, safe: 4.8, 
 /** The clock: long hands sweep around her, step by step. They are faster than people can run, so everybody has to step into the place that was hit just now, before the next hand comes. She leans the way that they go, before anything shows.
  * first: when the first step lands, every: from one to the next, shows: how long before, in seconds. turn: how far each step goes, arc: half as wide as a hand, in radians. steps, hands: how many in each stage. From stage 2 on they turn around halfway, after a break of `breaks` steps. */
 export const CLOCK = { first: 1.75, every: 0.52, shows: 1.05, turn: 0.68, arc: 0.4, radius: 10, steps: [8, 11, 13], hands: [2, 2, 3], breaks: 1, ends: 0.6, hurts: HEAVY * 1.1 } as const;
-/** Shadows of people: one more every so many seconds, up to one for each person and `more`, never over `most`. */
-export const SHADOWS = { every: 2.5, more: 3, most: 8, health: 40, fades: 40 };
+/** Shadows of people, who fight like clones of them (clones.ts): one more every so many seconds, up to one for each person and `more`, never over `most`. */
+export const SHADOWS = { every: 3, more: 1, most: 6, health: 110, fades: 40 };
 /** What her own shadow repeats comes so much later than what she did, in seconds, always the same, so that people can learn the beat. every: out of so many strikes that it could repeat (`REPEATS`), it repeats one. */
 export const TWIN = { after: 1, every: 2, /** After her slashes it stands across from her, around a spot at least this far away, or they would stand in each other. */ near: 3.4, hurts: LIGHT * 1.4 };
 /** The strikes that can come back: her slashes from the other side, her jumps and dashes in the very same place. */
@@ -123,7 +125,7 @@ export class LastSeamantis extends Seamantis {
   }
   protected override get untouched() { return this.act === 'turns' || this.act === 'feast'; }
   /** In the time of everybody else. */
-  override get dangers() { const { haste } = this; return super.dangers.map(d => ({ ...d, since: d.since / haste, left: d.left / haste })); }
+  override get dangers() { const { haste } = this; return [...super.dangers, ...this.shades.flatMap(s => this.threat(s))].map(d => ({ ...d, since: d.since / haste, left: d.left / haste })); }
   override get small(): readonly Rock[] { const { ring } = this; return [...(ring ? this.places(ring).map(p => ({ ...p, radius: DOLLS.radius })) : []), ...this.shades.map(({ x, z }) => ({ x, z, radius: MANTIS.shade.radius }))]; }
 
   /** One blow never takes her through a whole stage. */
@@ -177,6 +179,7 @@ export class LastSeamantis extends Seamantis {
   protected override cuts() { for (const p of this.people) if (this.shades.length < SHADOWS.most) this.cut(p); }
   protected override always() {
     super.always();
+    this.flyBolts();
     if (this.grows() || this.act === 'feast') return;
     const { people } = this;
     if (++this.sinceShade >= steps(SHADOWS.every) && !CALM.has(this.act) && !this.stunned) {
@@ -200,11 +203,75 @@ export class LastSeamantis extends Seamantis {
   }
   /** Those that she drinks do nothing but crawl to her, all of them so fast that they would get there together. */
   protected override shadows(shade: Shade) {
-    if (this.act !== 'feast') { super.shadows(shade); return; }
-    shade.age++; shade.swing = -1;
+    if (this.act !== 'feast') { this.clones(shade); return; }
+    shade.age++; shade.swing = -1; delete shade.weapon;
     const way = wayTo(shade, this), left = Math.max(1, steps(FEAST.begins + FEAST.crawls) - this.age), on = ahead(shade, way, Math.min(0.12, Math.max(0, far(shade, this) - 1) / left));
     shade.facing = way; shade.x = on.x; shade.z = on.z;
     if (far(shade, this) < 1.15) { this.fade(shade); this.health = Math.min(round(this.full * STAGES[1]), round(this.health + this.full * FEAST.heals / this.many)); this.did('drinks', this); }
+  }
+
+  // ---- Clones ----
+  /** What their bows and staffs have shot, on its way. */
+  private bolts: { from: Spot; way: number; at: number; hurts: number }[] = [];
+  protected override flinches(shade: Shade, damage: number) { if (shade.swing >= 0 && damage >= shade.full * CLONE.flinch) { shade.swing = -1; shade.rests = steps(CLONE.rests); } }
+  /** The blow that one is about to land, for the computer's players, who can't see how it draws back. */
+  private threat(s: Shade) {
+    if (s.swing < 0 || !s.weapon) return [];
+    const { lands } = cloneBlow(s.weapon, s.move!), now = s.swing / steps(1), mark: Mark = shoots(s.weapon) ? { shape: 'lane', x: s.x, z: s.z, way: s.facing, long: CLONE.shot.range, wide: CLONE.shot.wide } : cloneMark(s.weapon, s.move!, s, s.facing);
+    return now < lands ? [{ mark, since: now, left: lands - now }] : [];
+  }
+  private runsOn(shade: Shade, way: number, speed: number) { goOn(this.adventure.land, shade, way, speed, 0.3, null, 0, true); }
+  /** One step of a clone. */
+  private clones(shade: Shade) {
+    const { adventure } = this, { of } = shade, { runs, dash, shot } = CLONE;
+    shade.age++;
+    if (shade.age > steps(SHADOWS.fades) || !adventure.players.has(of.id) || isDown(adventure, of)) { this.fade(shade); return; }
+    if (shade.age < steps(0.7)) return;
+    if (shade.rests) shade.rests--;
+    if (shade.dashed) shade.dashed--;
+    if (shade.dash) { shade.dash--; this.runsOn(shade, shade.facing, dash.long / dash.lasts); return; }
+    const holds = weaponOf(wornBy(adventure, of)), way = wayTo(shade, of), away = far(shade, of);
+    if (shade.swing >= 0) { this.lunges(shade, shade.weapon!, way, away); return; }
+    shade.weapon = holds; shade.move = 0;
+    const afar = shoots(holds), near = afar ? shot.keeps + 1 : cloneReach(holds, 0) * 0.75;
+    shade.facing = turned(shade.facing, way, 0.35);
+    if (away < near && !shade.rests) { shade.swing = 0; return; }
+    if (away > near + dash.from - 1 && away > dash.from && !shade.dashed) { shade.dash = steps(dash.lasts); shade.dashed = steps(dash.every); shade.facing = way; this.did('clonedash', shade, way); return; }
+    this.spreads(shade);
+    if (away > near * 0.9) this.runsOn(shade, way, Math.min(runs, (away - near * 0.8) * 8));
+    else if (afar && away < shot.keeps - 1.5) this.runsOn(shade, way + Math.PI, runs * 0.5);
+  }
+  /** Two of them never stand in each other: each goes away from whoever is too close, faster the closer. */
+  private spreads(shade: Shade) {
+    const close = this.shades.find(s => s !== shade && far(s, shade) < CLONE.apart), away = close ? far(close, shade) : 0;
+    if (close) this.runsOn(shade, away > 0.01 ? wayTo(close, shade) : shade.id, 1.5 + (CLONE.apart - away) * 4);
+  }
+  /** One step of its combo. */
+  private lunges(shade: Shade, weapon: WeaponName, way: number, away: number) {
+    const move = shade.move!, { lands, lasts, hurts } = cloneBlow(weapon, move), now = ++shade.swing, afar = shoots(weapon);
+    this.spreads(shade);
+    if (now < steps(lands - CLONE.locks)) {
+      shade.facing = turned(shade.facing, way, 0.3);
+      if (!afar && away > 0.9) this.runsOn(shade, way, Math.min(CLONE.runs * CLONE.closes, (away - 0.9) * 8));
+    }
+    if (now === steps(lands)) {
+      if (afar) this.bolts.push({ from: { x: shade.x, z: shade.z }, way: shade.facing, at: 0.4, hurts });
+      else this.hurtIn(cloneMark(weapon, move, shade, shade.facing), hurts, 0.4, shade);
+      this.did(afar ? 'cloneshot' : 'cloneblow', shade, shade.facing);
+    }
+    if (now < steps(lasts)) return;
+    // It goes on for as long as its person is anywhere near, and else runs after them.
+    const next = move + 1;
+    if (next < WEAPONS[weapon].moves.length && away < (afar ? CLONE.shot.range : cloneReach(weapon, next) + 1.6)) { shade.move = next; shade.swing = 0; } else { shade.swing = -1; shade.move = 0; shade.rests = steps(CLONE.rests); }
+  }
+  private flyBolts() {
+    const { range, speed, wide } = CLONE.shot;
+    this.bolts = this.bolts.filter(b => {
+      const was = b.at; b.at += speed / steps(1);
+      const met = this.people.find(p => { const { along, aside } = inLane(b.from, b.way, p); return along > was - 0.2 && along < b.at + 0.2 && Math.abs(aside) < wide + 0.25; });
+      if (met) { this.hurt(met, b.hurts, b.from, 0.3); this.did('clonelands', met); }
+      return !met && b.at < range;
+    });
   }
 
   // ---- Paper dolls ----
@@ -242,7 +309,7 @@ export class LastSeamantis extends Seamantis {
     for (const foe of ring.foes) removeFoe(adventure, foe);
     for (const p of ring.held) adventure.land.tethers.delete(p);
   }
-  protected override ends() { this.dusk.clear(); this.open(); super.ends(); }
+  protected override ends() { this.dusk.clear(); this.bolts = []; this.open(); super.ends(); }
 
   protected override run(now: number) {
     switch (this.act) {
