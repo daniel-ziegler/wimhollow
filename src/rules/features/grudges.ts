@@ -34,6 +34,11 @@ export interface Mind {
   shake(part: number): void;
 }
 
+/** For what each browser says about its own person (client/aggro.ts): whom this enemy goes for, whom it is turning to right now, or 0, and how near others are to being next, from 1 to `steps`. 0 is for somebody who isn't near, but was a moment ago or could soon be. */
+export type Aggro = readonly [foe: number, on: number, next: number, near: readonly (readonly [who: number, step: number])[]];
+/** Counted from the part of the biggest grudge where somebody begins to be near, up to where the enemy turns. In steps, so that it isn't sent with every blow. keeps: whoever was near counts as near down to here, so that it doesn't come and go with every blow. lately: whoever did nothing for so many milliseconds isn't about to take over. ends: so long before a taunt is over, the one it goes back to counts as near. */
+export const AGGRO = { from: 0.7, keeps: 0.56, steps: 6, lately: 5000, ends: 2000 } as const;
+const stepOf = (close: number) => Math.max(1, Math.min(AGGRO.steps, Math.ceil(close * AGGRO.steps)));
 /** What a browser draws as a red line: from this enemy to whoever it turns to, or, when it isn't sure, may turn next. */
 export type Line = readonly [foe: number, to: number, sure: 0 | 1];
 interface Taunt { who: number; until: number }
@@ -132,6 +137,29 @@ export class Grudges {
       if (rival) { g.near = rival[0]; lines.push([foe, rival[0], 0]); }
     }
     return lines;
+  }
+
+  /** Call it after `step`. Every enemy that somebody made angry, for what each person sees of it. */
+  aggro(): Aggro[] {
+    const { now, players } = this.adventure, all: Aggro[] = [];
+    if (players.size < 2) return all;
+    for (const [foe, g] of this.held) {
+      const taunt = this.tauntOn(foe), on = taunt?.who ?? g.top;
+      if (on === null) continue;
+      if (taunt) {
+        // Until it is over nobody else can have it. Then it goes back to its biggest grudge.
+        const left = taunt.until - now, back = g.top !== null && g.top !== on && left < AGGRO.ends ? g.top : null;
+        all.push([foe, on, back !== null && left < GRUDGE.turns ? back : 0, back === null ? [] : [[back, stepOf(1 - left / AGGRO.ends)]]]);
+        continue;
+      }
+      const most = (g.scores.get(on)?.much ?? 0) * (1 + GRUDGE.margin), near: [number, number][] = [];
+      for (const [who, s] of g.scores) {
+        const part = most ? s.much / most : 0;
+        if (who !== on && part > AGGRO.keeps && now - s.at < AGGRO.lately) near.push([who, part > AGGRO.from ? stepOf((part - AGGRO.from) / (1 - AGGRO.from)) : 0]);
+      }
+      all.push([foe, on, g.next && g.next.who !== on ? g.next.who : 0, near]);
+    }
+    return all;
   }
 }
 

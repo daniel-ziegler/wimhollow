@@ -96,7 +96,7 @@ export const WEAPONS = {
     { time: 355, contact: 148, damage: 5, stagger: 4, push: 1.2, pull: 0.12 },
     { time: 385, contact: 290, damage: 6, stagger: 6, push: 0.6, pull: 0.2, reach: 1.8, arc: Math.PI, charges: true },
     { time: 580, contact: 115, damage: 9, stagger: 11, push: 3, pull: 0.25, reach: 1.9, arc: Math.PI, charges: true },
-  ], special: { time: 430, contact: 210, damage: 7, stagger: 6, push: 1.2, pull: 0, reach: 1.4, line: 0.6, charges: true } },
+  ], special: { /** Of each of its small hits, see THROW in right-clicks.ts. */ time: 430, contact: 210, damage: 0.5, stagger: 6, push: 1.2, pull: 0, reach: 1.4, line: 0.6, charges: true } },
   /** See bow.ts, which looses the arrows. The numbers here are for each arrow, and the last move has three. */
   willow_bow: { reach: 8.8, arc: 0, most: 1, hearts: 0, from: 0, moves: [
     { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
@@ -294,7 +294,7 @@ interface Hero {
 export interface Foe { /** Not an enemy but something in the way, such as a thread: a swing meets it on top of whoever else it hits, and it sets nothing off. */ readonly aside?: true; /** The part of its health that it has left, for a boss. */ readonly left?: number; /** For a boss that holds grudges. */ readonly mind?: Mind; readonly x: number; readonly z: number; readonly radius: number; hit(player: Player, damage: number, dir: number, stagger: number, /** With something thrown. */ far?: boolean): void; /** Harm on top of a blow, which no armor stops. Without it, a weak hit does the same. */ harm?(player: Player, damage: number): void }
 
 /** A blow of someone's weapon that landed. move: which one of its combo, from 0. */
-export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number; /** By the tip of a spear. */ tip?: boolean; /** It sent out a ring of its own already. */ rang?: true }
+export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number; /** By the tip of a spear. */ tip?: boolean; /** So many milliseconds ago is what the player saw. */ behind?: number; /** It sent out a ring of its own already. */ rang?: true; /** Each of these counts by itself for someone's shadow, which comes from any side for it. */ apart?: true }
 /** Called for each of them, after it did its damage, in worlds with gear. Elements and anything else that comes on top of a blow add themselves here. */
 export const STRUCK: ((adventure: Adventure, struck: Struck) => void)[] = [];
 /** Ends what somebody's weapon was about to send out, and returns whether there was anything. For every weapon in CASTS, see `interrupt`. */
@@ -523,6 +523,18 @@ class Fight {
     adventure.news('combat', { drained: player.id, health: hero.health });
   }
 
+  /** A small hit in passing (nicks.ts). It pushes nobody and stops no swing. Being hurt a moment ago is no help, and it doesn't keep the next blow away either. A dash gets out of it, and armor counts. */
+  nick(player: Player, damage: number): boolean {
+    const { adventure } = this, { now } = adventure, hero = this.hero(player);
+    if (!this.canFight(player) || player.dodge || hero.waits) return false;
+    damage = this.sheltered(player, harmIn(adventure, damage));
+    if (adventure.gear) damage = round(damage * (1 - lessBy(givenBy(wornBy(adventure, player)).armor + (fedOf(player).armor ?? 0))));
+    hero.health = Math.max(0, hero.health - damage); hero.healAt = now + HERO.rest;
+    if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
+    adventure.news('combat', { drained: player.id, health: hero.health });
+    return true;
+  }
+
   /** Nothing hurts them for so many milliseconds, and enemies leave them alone. */
   keepSafe(player: Player, ms: number) { const hero = this.hero(player); hero.safeUntil = Math.max(hero.safeUntil, this.adventure.now + ms); }
   /** Up again on the spot and whole, without Wim. */
@@ -668,7 +680,7 @@ class Fight {
     const when = Math.min(now, Math.max(now - LATE, seen));
     const calm = isCalm(adventure.gear ? buildOf(adventure, player).slots.weapon : null);
     // The last blow of a special counts as the end of a combo, and those before it as the one before that.
-    const { moves, special, then } = weapon, combo = move.finale ? moves.length - 1 : moves.indexOf(move), swing = { player, damage: blow.damage, dir, move: combo >= 0 ? combo : moves.length - (move === (then?.at(-1) ?? special) ? 1 : 2) };
+    const { moves, special, then } = weapon, combo = move.finale ? moves.length - 1 : moves.indexOf(move), swing = { player, behind: now - when, damage: blow.damage, dir, move: combo >= 0 ? combo : moves.length - (move === (then?.at(-1) ?? special) ? 1 : 2) };
     const { began } = this.hero(player), back = move.behind === undefined ? 0 : move.behind + Math.hypot(from.x - began.x, from.z - began.z);
     if (sweep) sweep.swing = swing;
     const landed = (who: Imp | Foe, damage: number, tip: boolean) => { if (adventure.gear && !sweep) for (const heard of STRUCK) heard(adventure, { ...swing, damage, who, ...(tip && { tip }) }); };
@@ -937,6 +949,8 @@ export const growHealth = (adventure: Adventure, player: Player, hearts = 1) => 
 /** Whether someone is knocked out, so that enemies leave them alone. */
 /** Whether enemies go for them: not while they are down, or for a moment after waking up. */
 export const canFight = (adventure: Adventure, player: Player): boolean => fightIn(adventure).canFight(player);
+/** A small hit in passing, see nicks.ts. Returns whether it reached them. */
+export const nickPlayer = (adventure: Adventure, player: Player, damage: number): boolean => fightIn(adventure).nick(player, damage);
 export const isDown = (adventure: Adventure, player: Player): boolean => fightIn(adventure).hero(player).downUntil > 0;
 /** When the punch that someone is in ends. It moves on with every new one. */
 /** How much more their weapon does right now, because it is a finale: for what isn't a blow, such as an arrow. */

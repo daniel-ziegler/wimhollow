@@ -1,5 +1,7 @@
 // Moves a saved world to newer land. This happens once, when a world starts whose land in lands.ts has changed.
 // Going back to older code doesn't undo it. The server keeps a copy from before (`keep`), which "Bring back the last world" returns to. docs/guide/live-game.md says in which order.
+import { GRANDS } from '../rules/areas-map';
+import { isBloom } from '../rules/blooms';
 import { beside, cairnsSpot } from '../rules/features/cairns';
 import { HOLLOW_FIRST } from '../rules/hollow';
 import { partsOf } from '../rules/hollow-wide';
@@ -82,6 +84,9 @@ export function moveLand(db: Database, to: LandName, wild: Kept<WildSave>, save:
       const built = [...objects.map(o => ({ x: o.x + 0.5, z: o.z + 0.5 })), ...things.filter(t => t.kind !== 'pickup' && t.kind !== 'loot' && !ofHollow(t))];
       for (const s of map.scenery)
         if (!shared.has(s.id) && (s.kind === 'oak' || s.kind === 'hollowtree' || s.kind === 'bush' || s.kind === 'rock') && built.some(b => Math.hypot(b.x - s.x, b.z - s.z) < (s.shape === undefined ? s.radius : GREATS[s.shape]!.wide * s.size) + AROUND)) wild.fell(s.id);
+      // A wide flower only makes room for what people made. What lies in the wild goes beside it, below.
+      const made = built.filter(b => !('kind' in b) || !/^(wild_|ore_rock|hideaway|waystone)/.test(String(b.kind)));
+      for (const s of map.scenery) if (isBloom(s) && !shared.has(s.id) && made.some(b => Math.hypot(b.x - s.x, b.z - s.z) < GRANDS[s.look!]!.room * s.size + AROUND)) wild.fell(s.id);
       const land = new Land(map, objects, wild.changes());
       const stoodAt = ({ id, x, z }: Thing): [number, number] => { const at = went.get(id); return at ? [at.x, at.z] : [x, z]; };
       for (const { id, kind, x, z } of things) if (went.has(id) && !/^(wild_|ore_rock|pickup|loot)/.test(kind)) wild.clear(land.clear(Math.floor(x), Math.floor(z)));

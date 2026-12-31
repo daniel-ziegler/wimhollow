@@ -8,7 +8,10 @@ import { farFrom, type Thing } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import { knowsCooking } from './cook-stage';
-import { luckOf, madeDish } from './cooking';
+import { isFood } from '../food';
+import { isDoubled, luckOf, madeDish, seasonBy } from './cooking';
+import { keepsGhost } from './ghost-cook';
+import { season } from './seasoned';
 import type { Feature } from './feature';
 
 export type SlicingNews =
@@ -60,7 +63,10 @@ export const slicing: Feature = {
       const board = at(round.table), item = board ? luckOf(adventure, player, board, 'star_salad', { well: done === 'fine' }) : 'star_salad';
       roundsIn(adventure).delete(player);
       adventure.remember(boardOf(adventure, player), null);
-      adventure.give(player, { [item]: 1 });
+      const many = isDoubled(adventure, player) ? 2 : 1, on = isFood(item) ? seasonBy(adventure, player, item) : undefined;
+      adventure.give(player, { [item]: many });
+      if (on && isFood(item)) season(adventure, player, item, Array.from({ length: many }, () => on));
+      if (board) keepsGhost(adventure, player, board, { dish: 'star_salad', mix: ['starberry', 'starberry', 'starberry'], spices: [], salt: 0 });
       adventure.news('slicing', { done: { table: round.table, item, dish: 'star_salad', ...madeDish(adventure, player, 'star_salad') } } satisfies SlicingNews, player);
     }
   },

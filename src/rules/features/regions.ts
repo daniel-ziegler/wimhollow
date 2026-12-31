@@ -94,8 +94,10 @@ export const regions: Feature = {
   gear: true,
   open(adventure) {
     for (const region of areasOf(adventure)) {
-      const note = `regions:${region.id}`;
+      const isMoved = region.id === 'spin' && adventure.land.map.divided, note = `regions:${region.id}${isMoved ? ':south' : ''}`;
       if (adventure.recall(note)) continue;
+      // In a world from before the Whirls went south, what stood in their area goes with them.
+      if (isMoved) for (const mark of [...adventure.thingsOf('landmark')]) if ((mark.state.look === 'whorl' || mark.state.look === 'pinwheel') && far(mark, region) > region.radius) adventure.remove(mark);
       const village = VILLAGES[region.id];
       if (village) build(adventure, region, village); else furnish(adventure, region);
       adventure.remember(note, village ? VILLAGE : true);

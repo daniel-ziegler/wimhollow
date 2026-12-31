@@ -238,7 +238,7 @@ export const building: StartScreen = app => {
     const { x, z } = 'take' in aim ? aim.take : aim.plan, key = `${'take' in aim ? 'take' : `${aim.build}${aim.plan.form ?? 0}${aim.plan.turn ?? 0}${JSON.stringify(aim.finish)}${aim.story}`} ${x} ${z}`, now = performance.now();
     if (now - (asked.get(key) ?? -Infinity) < FORGET_MS) return true;
     asked.set(key, now);
-    app.ask('building', 'take' in aim ? { take: aim.take.id } : { build: aim.build, x, z, ...(aim.plan.form && { form: aim.plan.form }), ...(aim.plan.turn && { turn: aim.plan.turn }), ...(aim.finish.style && { style: aim.finish.style }), ...(aim.finish.pane && { pane: true }), ...(aim.finish.up && { up: true }), ...(aim.finish.gable && { gable: true }) });
+    app.ask('building', 'take' in aim ? { take: aim.take.id } : { build: aim.build, x, z, ...(aim.plan.form && { form: aim.plan.form }), ...(aim.plan.turn && { turn: aim.plan.turn }), ...(aim.finish.style && { style: aim.finish.style }), ...(aim.finish.cut && { cut: aim.finish.cut }), ...(aim.finish.pane && { pane: true }), ...(aim.finish.up && { up: true }), ...(aim.finish.gable && { gable: true }) });
     return true;
   };
   /** A row goes on past what is in its way, but says when the materials ran out. */

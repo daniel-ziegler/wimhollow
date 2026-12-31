@@ -1,4 +1,4 @@
-// The spirit deer's tail: three long feathers that hang from its back, lag behind it and swing. On its own page for trying only.
+// The Spirit Mount's tail: three long feathers that hang from its back, lag behind it and swing. On its own page for trying only.
 import * as THREE from 'three';
 import { ease, mix } from './ride';
 

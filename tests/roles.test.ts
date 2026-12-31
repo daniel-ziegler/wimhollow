@@ -12,7 +12,7 @@ import { RIPE } from '../src/rules/crops';
 import { pick } from '../src/rules/features/farming';
 import { fedOf } from '../src/rules/features/fed';
 import { eat as eatNow } from '../src/rules/features/food';
-import type { FoodId } from '../src/rules/food';
+import { FOODS, type FoodId } from '../src/rules/food';
 import { COMBAT, inCombat } from '../src/rules/features/in-combat';
 import { snapsTo } from '../src/rules/features/healing';
 import { strike as ghost } from '../src/rules/features/echoes';
@@ -58,6 +58,7 @@ function meadow(map = OPEN) {
     /** An enemy that stands still, and never dies of what these tests do. */
     imp(x: number, z: number) { const imp = spawnFoe(adventure, 'cub', x, z)!; imp.hp = 1000; imp.state = 'hurt'; return imp; },
     run(ms: number, each = () => {}) { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; each(); world.step(STEP_MS); adventure.step(); } },
+    now: () => now,
     punch: (player: Player, dir: number, at?: Player) => ask(player, 'combat', { punch: dir, seen: now, ...(at && { at: [at.x, at.z] }) }),
     news: (feature: string) => heard.flatMap(m => (m.t === 'news' && m.feature === feature ? [m.news as Record<string, unknown>] : [])),
     learned: () => heard.flatMap(m => (m.t === 'learned' ? [m.recipe] : [])),
@@ -195,6 +196,27 @@ describe("the Silver Spear's lunge", () => {
   it('is stopped by water', () => {
     const size = OPEN.size, map: WorldMap = { ...OPEN, tiles: OPEN.tiles.map((t, i) => (Math.abs(i % size - (Math.floor(X) + 4)) < 2 ? 'water' : t)) };
     expect(lunge(3, 0, map).gone).toBeLessThan(4);
+  });
+});
+
+describe('the flying slash of the Silver Sword', () => {
+  afterEach(() => { SPIRIT.on = false; });
+  /** Presses once with an enemy that far to the right, and says whether it was hit. */
+  const meets = (right: number, on: number, foe: Parameters<typeof spawnFoe>[1] = 'cub', walks = 0, late = 0) => {
+    SPIRIT.on = true; const m = meadow(), ada = m.join('Ada', X, Z, 'moonsliver', 'yellow_pendant'); for (const wear of ['moonsliver', 'yellow_pendant'] as const) m.ask(ada, 'gear', { wear }); m.run(300);
+    const imp = spawnFoe(m.adventure, foe, X, Z)!; let x = X - right - walks * 0.7; Object.assign(imp, { hp: 1000, x, z: Z + on });
+    const stays = () => { x += walks * STEP_MS / 1000; Object.assign(imp, { state: 'hurt', x, z: Z + on }); };
+    m.run(700, stays); m.ask(ada, 'abilities', { press: 'offhand', dir: 0, seen: m.now() - late }); m.run(700, stays);
+    return imp.hp < 1000;
+  };
+  it('hits a wide enemy at its edge, and nobody behind', () => {
+    expect(meets(1.8, 2)).toBe(true); expect(meets(2.6, 2)).toBe(false); expect(meets(0, -0.6)).toBe(false);
+    expect(meets(2.4, 2, 'barkguard')).toBe(true); expect(meets(2.4, 2)).toBe(false);
+  });
+  it('hits as far as its light is plain to see', () => { expect(meets(0, 7.6)).toBe(true); expect(meets(0, 8.4)).toBe(false); });
+  it('hits whoever runs where the player saw them', () => {
+    // 200 ms behind, somebody who runs to the right is still in it on the screen.
+    expect(meets(1.35, 2, 'cub', -4, 200)).toBe(true); expect(meets(1.35, 2, 'cub', -4, 0)).toBe(false);
   });
 });
 
@@ -533,13 +555,14 @@ describe('food', () => {
     m.run(1200); expect(left()).toBe(0);
   });
 
-  it('lets each recipe work once: a better version takes its place at once, and a weaker one stays in the bag', () => {
+  it('lets each recipe work once: only a better version takes its place, and any other stays in the bag until it runs out', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'shining_nutshell_pie', 'nutshell_pie', 'delicious_nutshell_pie'), eats = (food: FoodId) => eatNow(m.adventure, ada, food), armor = () => fedOf(ada).armor;
     expect(eats('shining_nutshell_pie')).toBe(true); m.run(100); const tasty = armor()!;
     expect(eats('nutshell_pie')).toBe(false);
     expect(eats('delicious_nutshell_pie')).toBe(true); m.run(100); expect(armor()).toBeGreaterThan(tasty);
     m.adventure.give(ada, { shining_nutshell_pie: 1 }); expect(eats('shining_nutshell_pie')).toBe(false);
-    m.run(60_000); m.adventure.give(ada, { delicious_nutshell_pie: 1 }); expect(eats('delicious_nutshell_pie')).toBe(true);
+    m.run(60_000); m.adventure.give(ada, { delicious_nutshell_pie: 1 }); expect([eats('delicious_nutshell_pie'), m.adventure.bag(ada).delicious_nutshell_pie]).toEqual([false, 1]);
+    m.run(FOODS.delicious_nutshell_pie.lasts - 60_000); expect(eats('delicious_nutshell_pie')).toBe(true);
   });
 
   it('lets a Stubborn Stew keep someone on their feet once', () => {

@@ -6,7 +6,7 @@ import { hasBuilt } from './guide';
 import { pairsOf } from '../double-doors';
 import { storyOf } from '../flights';
 import { roofsFor, whyStay } from '../spots';
-import { finishFor, finishOf, type Finish } from '../house';
+import { finishFor, finishOf, isStyle, type Cut, type Finish } from '../house';
 import { isPack } from '../furniture';
 import { furnishedBy } from './furnishing';
 import { costOf, costOver, doorwayClear, inReach, isPiece, isStone, planFor } from './building-plan';
@@ -44,13 +44,13 @@ function swing(adventure: Adventure, _player: Player, door: Thing) {
 
 export const building: Feature = {
   /** `form` and `turn` say how a wall stands, see wall-forms.ts. { build, x, z } puts up a piece on that tile or its nearest edge, and { take } takes back the piece with that number. The browser shows what is allowed, so a no needs no words. */
-  ask(adventure, player, { build, x, z, take, form, turn, style, pane, up, gable }) {
+  ask(adventure, player, { build, x, z, take, form, turn, style, pane, up, gable, cut }) {
     const wand = Boolean(adventure.bag(player).builders_wand);
     if (isPiece(build) && (wand || isStone(build)) && Number.isFinite(x) && Number.isFinite(z)) {
       const how = isForm(form) ? form : STRAIGHT, way = Number.isInteger(turn) ? Math.abs(Number(turn)) % 4 : 0;
       // A style comes with its pack of furniture.
       if (isPack(style) && !furnishedBy(adventure, player).packs.includes(style)) return;
-      const finish: Finish = finishFor(build, { style: isPack(style) ? style : '', pane: pane === true, up: up === true, gable: gable === true });
+      const finish: Finish = finishFor(build, { style: isStyle(style) ? style : '', pane: pane === true, up: up === true, gable: gable === true, cut: cut as Cut });
       const at = { x: Number(x), z: Number(z) };
       // They build on the story that they are on.
       const story = player.story ?? 0, land = adventure.land.on(story);
@@ -65,7 +65,7 @@ export const building: Feature = {
       if (old) adventure.remove(old);
       // A floor or stairs over a room take the place of its roof.
       if (build === 'floor' || build === 'stairs') for (const roof of roofsFor(land, { kind: build, x: plan.x, z: plan.z, state: { turn: plan.turn ?? 0, form: plan.form ?? STRAIGHT } })) { adventure.remove(roof); adventure.give(player, costOf('roof', formOf(roof.state), finishOf(roof.state))); }
-      const made = adventure.add(build, plan.x, plan.z, { ...(story && { story }), ...(build === 'stairs' && { tall: true }), ...(finish.style && { style: finish.style }), ...(finish.pane && { pane: true }), ...(finish.up && { up: true }), ...(finish.gable && { gable: true }), ...(plan.turn === undefined ? {} : { turn: plan.turn, ...(plan.form && { form: plan.form }), ...(build === 'stone_wall' && { shape: Math.floor(adventure.random() * STONE_SHAPES) }) }) });
+      const made = adventure.add(build, plan.x, plan.z, { ...(story && { story }), ...(build === 'stairs' && { tall: true }), ...(finish.style && { style: finish.style }), ...(finish.pane && { pane: true }), ...(finish.up && { up: true }), ...(finish.gable && { gable: true }), ...(finish.cut && { cut: finish.cut }), ...(plan.turn === undefined ? {} : { turn: plan.turn, ...(plan.form && { form: plan.form }), ...(build === 'stone_wall' && { shape: Math.floor(adventure.random() * STONE_SHAPES) }) }) });
       // The second half of a double door joins the first as that is.
       if (build === 'door') { const [, other] = bothOf(adventure, made); if (other?.state.open) adventure.change(made, { open: true }); }
       adventure.give(player, gives);

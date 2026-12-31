@@ -46,6 +46,8 @@ export const DENS = {
   waystone: 20,
   /** Nor this close to the mushroom cook, because people were attacked while they talked to it. */
   cook: 24,
+  /** Nor this close to a yellow leaf that leads to the old spirit: as far as any kind sees and strolls together, so that nobody is attacked on that way. */
+  leaves: 15,
   /** Treetops hide what is this close to a spot a little south of them. */
   trees: 3.6,
   /** How near the water is for a kind that lives by it, and how far a kind stays from one that it shuns. */
@@ -192,12 +194,12 @@ export class Dens {
   /** Whether nothing made by people, and no puzzle or ruin, is too close. The first imps of the longer first trail don't mind a workbench or a wall, because the trail can't go on without them. */
   private isLonely(at: Spot, onTrail = false, { hedged, gardens, near } = this.made()): boolean {
     if (!onTrail && hedged && toGrove(this.adventure.land.map, at) < DENS.grove) return false;
-    return gardenAt(gardens, at) === null && !near.some(t => (t.kind === 'ruin' && far(t, at) < DENS.ruin) || (BUILT.includes(t.kind) && !(onTrail && (this.adventure.intro || WILD.includes(t.kind))) && far(t, at) < (t.kind === 'waystone' ? DENS.waystone : t.kind === 'mushroom_cook' ? DENS.cook : DENS.built)));
+    return gardenAt(gardens, at) === null && !near.some(t => (t.kind === 'ruin' && far(t, at) < DENS.ruin) || (t.kind === 'leaf_patch' && far(t, at) < DENS.leaves) || (BUILT.includes(t.kind) && !(onTrail && (this.adventure.intro || WILD.includes(t.kind))) && far(t, at) < (t.kind === 'waystone' ? DENS.waystone : t.kind === 'mushroom_cook' ? DENS.cook : DENS.built)));
   }
   /** What `isLonely` looks at. Collected once for all the darts, because a world has thousands of things. */
   private made() {
     const things = [...this.adventure.things.values()];
-    return { hedged: things.some(t => t.kind === 'bramble'), gardens: gardensIn(things), near: things.filter(t => t.kind === 'ruin' || BUILT.includes(t.kind)) };
+    return { hedged: things.some(t => t.kind === 'bramble'), gardens: gardensIn(things), near: things.filter(t => t.kind === 'ruin' || t.kind === 'leaf_patch' || BUILT.includes(t.kind)) };
   }
 
   /** How far the Hollow reaches from its middle, however large it is. */
