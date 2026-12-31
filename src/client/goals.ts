@@ -213,14 +213,14 @@ function oldPuzzle(game: Game): Goal[] {
 /** The canoe that this cave gave you, until you have ridden down the river in one. */
 function riverGoal(game: Game, told: GoalsNews): Goal[] {
   const at = told.river && landing(game);
-  return at ? [{ text: 'Take the canoe to the river', names: { canoe: 'canoe' }, done: false, id: 'river', story: true, /** Wim waits on the bank, not on the water. */ hover: () => (game.bag.canoe ? { x: at.x, z: at.z } : null), reached: () => !TOLD.get(game)?.river, about: 'now.river', places: () => {
+  return at ? [{ text: at.west ? 'Take the canoe to the big river in the west' : 'Take the canoe to the river', names: { canoe: 'canoe' }, done: false, id: 'river', story: true, /** Wim waits on the bank, not on the water. */ hover: () => (game.bag.canoe ? { x: at.x, z: at.z } : null), reached: () => !TOLD.get(game)?.river, about: 'now.river', places: () => {
     // Once it lies on the water somewhere, that is where to go.
     const mine = game.bag.canoe ? null : canoeNear(game), { x, z } = mine ?? at.boat;
     return [{ x, z, wide: 3.6, ...STARS, deep: 1.8, count: 7, sign: { icon: 'canoe', name: mine ? 'Your canoe' : 'Put your canoe on the river here' } }];
   } }] : [];
 }
 /** Where people are sent with the canoe from the old cave. */
-function landing(game: Game) { const cave = FENCINGS.find(f => f.garden.cave?.gives?.canoe)?.garden; return cave ? towardsRiver(game.land, cave) : null; }
+function landing(game: Game) { const cave = FENCINGS.find(f => f.garden.cave?.gives?.canoe)?.garden; const at = cave && towardsRiver(game.land, cave); return at ? { ...at, /** Far enough that people need to know which way: someone followed a brook east instead. */ west: at.x < cave.x - 60 } : null; }
 const canoeNear = (game: Game) => { const far = (t: Thing) => Math.hypot(t.x - game.position.x, t.z - game.position.z); return [...game.land.things.values()].filter(t => t.kind === 'canoe' && t.state.afloat && !t.state.ridden).sort((a, b) => far(a) - far(b))[0]; };
 /** Where to draw a canoe of light on the river, while a goal sends you there with yours and nothing lies there yet. */
 export function canoeMark(game: Game): Berth | null {
