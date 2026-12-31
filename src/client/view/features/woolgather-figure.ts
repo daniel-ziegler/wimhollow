@@ -152,7 +152,8 @@ export class WoolgatherFigure extends Beast {
     this.group.visible = size > 0.01; this.group.position.set(imp.x, 0, imp.z); this.group.rotation.y = imp.facing; this.group.scale.setScalar(Math.max(0.01, size));
     this.whole.position.y = high; this.whole.rotation.z = p.roll;
 
-    this.spine.needsUpdate = true; this.spine.updateArcLengths();
+    // Three.js would measure it in 200 pieces, anew in each picture.
+    this.spine.arcLengthDivisions = 48; this.spine.needsUpdate = true; this.spine.updateArcLengths();
     const gap = this.spine.getLength() / (PIECES - 1), jolt = sinceHit < 0.5 ? reacts.squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 32) : 0;
     this.pieces.forEach((g, i) => { const u = i / (PIECES - 1), wide = mix(...THICK, u) * (1 + 0.12 * jolt); this.spine.getPointAt(u, g.position); this.spine.getTangentAt(u, way); g.quaternion.setFromUnitVectors(AHEAD, way); g.scale.set(wide, wide, Math.max(wide * 0.9, gap * 1.05)); });
     const chest = this.pieces[PIECES - 1]!, rump = this.pieces[0]!;
