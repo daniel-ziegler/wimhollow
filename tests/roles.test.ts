@@ -34,6 +34,7 @@ import { fits, needsPendant, pack, unpack } from '../src/rules/patchwork';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
 import type { Thing } from '../src/rules/things';
 import { FIRST, KNOWN, TEACHES } from '../src/rules/teaches';
+import { notePulling } from '../src/rules/pulling';
 import { World, type Player } from '../src/rules/world';
 import { RECIPES, type ItemId } from '../src/rules/items';
 import { RELEASES, SPIRIT } from '../src/rules/spirit';
@@ -420,14 +421,43 @@ describe('healing', () => {
     // away: how fast they walk off meanwhile, in tiles a second. The first blast has to go by before the second one can come.
     for (const [nth, own] of WAVES_OF_LIGHT.entries()) for (const away of [0, 2]) for (let far = 1; far <= own.reach; far += 0.5) {
       const m = meadow(), ada = m.join('Ada', X, Z, 'cloud_staff'), foe = m.imp(X + 11, Z), sent = () => m.news('tiers').filter(n => n.t === 'wave').length, hits: { ms: number; on: number }[] = [], name = `blast ${nth}, ${far} away, walking ${away}`;
-      m.run(300); for (let i = 0; i <= nth; i++) { m.punch(ada, 0); for (let t = 0; t < 1000 && sent() <= i; t += STEP_MS) m.run(STEP_MS); if (i < nth) m.run(300); }
+      let hp = foe.hp; const near = () => { if (far < (nth ? 4.8 : 6)) Object.assign(foe, { state: 'hurt', since: m.now(), x: X, z: Z + far }); }; // As people see it, it has to stand there for a moment already.
+      if (!nth) near(); m.run(300); for (let i = 0; i <= nth; i++) { m.punch(ada, 0); for (let t = 0; t < 1000 && sent() <= i; t += STEP_MS) { if (i === nth && (!i || t >= 150)) near(); m.run(STEP_MS); } if (i < nth) m.run(300); }
       expect(sent(), name).toBe(nth + 1);
-      let on = far, hp = foe.hp; // It is on its way for one step already.
+      let on = far; // It is on its way for one step already.
+      if (foe.hp < hp) { hits.push({ ms: 0, on }); hp = foe.hp; }
       for (let ms = STEP_MS; ms < 1600; ms += STEP_MS) { on += away * STEP_MS / 1000; Object.assign(foe, { state: 'hurt', since: m.now(), x: X, z: Z + on }); m.run(STEP_MS); if (foe.hp < hp) { hits.push({ ms, on }); hp = foe.hp; } }
       if (away && far > own.reach - 1.5) { expect(hits.length, name).toBeLessThan(2); continue; }
       expect(hits.length, name).toBe(1); const [{ ms, on: where }] = hits as [{ ms: number; on: number }];
-      expect(lightAt(own.reach, ms + STEP_MS), name).toBeGreaterThan(where - 0.7); if (ms > STEP_MS) expect(lightAt(own.reach, ms), name).toBeLessThan(where);
+      // It leaves somewhere between two steps, so it can be nearly one step further.
+      expect(lightAt(own.reach, ms + 2 * STEP_MS), name).toBeGreaterThan(where - 0.7); if (ms) expect(lightAt(own.reach, ms), name).toBeLessThan(where);
     }
+  });
+  it('and whoever lets go of the wand walks freely once the blow is out, but can\'t attack as fast by letting go between two blows', () => {
+    /** Walks on for 12 seconds. down: whether the button is held, by how far the swing is. Returns when each blow began, and how fast they walked at each moment of it. */
+    const plays = (down: (into: number, t: number) => boolean) => {
+      const game = new Game('valley-1', () => true), fight = fightOf(game), began: number[] = [], paces: { into: number; move: number; pace: number }[] = []; let was = false, since = 0;
+      Object.defineProperty(game, 'worn', { value: { ...game.worn, weapon: 'cloud_staff' } });
+      for (let t = 1000; t < 13_000; t += 10) {
+        const swing = fight.swings.get(game.you), into = swing ? t - swing.at : 1e9, held = down(into, t); fight.frame(t, 10);
+        if (held && !was) { since = t; fight.want(t); } was = held; if (!held) fight.unwant(); else if (t - since > 250 && !fight.busy(game.you, t)) fight.want(t, true);
+        fight.holds(t, held); if (swing) paces.push({ into, move: swing.move, pace: fight.pace }); if (t % STEP_MS === 0) game.position.x += 0.001;
+        if (fight.punch(t, null)) began.push(t);
+      }
+      return { began, paces };
+    };
+    const { moves } = WEAPONS.cloud_staff, holds = plays(() => true), clicks = plays((_, t) => t % 280 < 90), once = plays((_, t) => t < 1400), lets = plays(into => into > 970 || into < 485);
+    expect(holds.paces.every(p => p.pace < 1 || p.into >= moves[p.move]!.time)).toBe(true); expect(clicks.began.length).toBeGreaterThanOrEqual(holds.began.length - 1);
+    // They let go before the first blow is over, and still finish it slowly until it is out.
+    for (const { into, move, pace } of once.paces) if (move === 0 && into > 410) expect(pace).toBe(1);
+    expect(lets.paces.some(p => p.move === 1 && p.into > 520 && p.into < 970 && p.pace === 1)).toBe(true); expect(lets.paces.every(p => p.pace < 1 || p.into >= moves[p.move]!.contact)).toBe(true);
+    expect(lets.began.length).toBeLessThan(holds.began.length * 0.85);
+    // Whoever walked on for longer than that begins at once.
+    const back = plays((_, t) => t < 1400 || t >= 3000); expect(back.began.find(t => t > 2000)).toBe(3000);
+  });
+  it('and it leaves earlier by as long as news takes, so that its hits are heard of in time, but never at once', () => {
+    const leaves = (away: number) => { const m = meadow(), ada = m.join('Ada', X, Z, 'cloud_staff'); m.run(300); m.ask(ada, 'combat', { punch: 0, seen: m.now() - 130 - away }); let ms = 0; while (ms < 1000 && !m.news('tiers').some(n => n.t === 'wave')) { m.run(STEP_MS); ms += STEP_MS; } return ms; };
+    expect(leaves(0) - leaves(100)).toBe(100); expect(leaves(1e6)).toBeGreaterThan(0);
   });
   it('from the beam and from the light of a wand stops no attack and pushes nobody', () => {
     for (const staff of ['bloom_staff', 'cloud_staff'] as const) for (const rank of [0, 3, 5]) {
@@ -617,6 +647,7 @@ describe('food', () => {
   it('gives one more of every fifth plant with a Nutty dish, from the ground and for each plant that a sickle reaps', () => {
     const reap = (nutty: boolean) => {
       const m = meadow(), ada = m.join('Ada', X, Z, 'edelweiss_tea', 'harvest_sickle'), rounds = 250, crops = { glowcap: 0, heartbeet: 0 };
+      notePulling(m.adventure, false); // At once, as it is about how many.
       if (nutty) m.adventure.remember(`cooking:seasoned:${m.adventure.key(ada)}`, { edelweiss_tea: ['acorn_squash'] });
       eatNow(m.adventure, ada, 'edelweiss_tea'); m.run(100);
       const count = (item: 'glowcap' | 'heartbeet') => { crops[item] += m.adventure.bag(ada)[item] ?? 0; m.adventure.take(ada, { [item]: m.adventure.bag(ada)[item] ?? 0 }); };

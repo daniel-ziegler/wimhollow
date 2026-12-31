@@ -2,6 +2,7 @@
 // The storm bell of the Tollstorm is all blue lightning instead. The older looks, drawn as what lands there, are still here for the lab to compare.
 // The rules use a circle, and every edge here only ever bites into that circle a little, so what looks safe is safe.
 import * as THREE from 'three';
+import { layFlat } from '../decks';
 import { ON_GROUND } from '../ink';
 
 /** On: warnings are drawn as what lands there. some: they are plain red, but a few have a little shape of their own in that red (SOME, and SOME_STRIPS in strip.ts). Only the combat lab has a switch for both, to compare (ui/features/feel-try.ts). */
@@ -155,7 +156,7 @@ export function landMark(look: LandLook, x: number, z: number, radius: number, {
   });
   if (far) paint.addEventListener('dispose', () => far.dispose());
   const mesh: LandMesh = new THREE.Mesh(SHAPE, paint);
-  mesh.position.set(x, 0.05, z); mesh.renderOrder = look === 'outer' || look === 'bell' ? -5 : -3; mesh.frustumCulled = false;
+  layFlat(mesh, x, z, 0.05); mesh.renderOrder = look === 'outer' || look === 'bell' ? -5 : -3; mesh.frustumCulled = false;
   return mesh;
 }
 export const isLand = (m: THREE.Object3D | undefined): m is LandMesh => m instanceof THREE.Mesh && m.geometry === SHAPE;

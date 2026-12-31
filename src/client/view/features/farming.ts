@@ -15,6 +15,7 @@ import { between, CARRY } from '../people';
 import { DOWN_ROW, hasCorner, homeOf, isTrinket, type HomeId } from '../../../rules/planters';
 import { framedPlanter, goldenWreath, starlit } from '../planter-kinds';
 import { earth, inShade, planterBox, plotCorner, rowPart, shadeCover, SOIL } from '../planter';
+import { pullsOf } from '../../pulls';
 import { rattleOf } from '../rattle';
 import { bare, part } from '../shapes';
 import { Bits } from './bits';
@@ -62,7 +63,7 @@ const DROPS = 9, FALL_MS = 420, POUR_MS = 1100;
 const squareOf = ({ id, state }: Thing, further = 0) => (state.long ? `${state.bed}/${Number(state.nth) + further}` : `${id}`);
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), rattle = rattleOf(game), plants = growing<CropId>(group, rattle);
+  const group = new THREE.Group(), rattle = rattleOf(game), plants = growing<CropId>(group, rattle, pullsOf(game), who => game.people.get(who)?.shown);
   const soils = new Map([false, true].flatMap(wet => [false, true].flatMap(whole => [false, true].map(dim => { const soil = earth(wet, whole), batch = new Batch(dim ? inShade(soil) : soil); group.add(batch.group); return [`${wet}/${whole}/${dim}`, batch]; }))));
   const drops = new Batch(bare(part(new THREE.SphereGeometry(0.035, 7, 6).scale(1, 1.7, 1), 0xa8e4ee)), true);
   /** When each planter's soil dries, and when someone poured. */

@@ -3,6 +3,8 @@ import { expect, it } from 'vitest';
 import { isOnBridge } from '../src/rules/brook';
 import { USE_REACH } from '../src/rules/config';
 import { openBeachGate } from '../src/rules/features/beach-gate';
+import { deckAt } from '../src/rules/decks';
+import { spawnFoe } from '../src/rules/features/combat';
 import { solidRadius } from '../src/rules/things';
 import { reached, started } from './all-lands';
 
@@ -33,4 +35,31 @@ it('nobody gets caught along the sides of a bridge, or over them', () => {
     if (at()[0] * way < long - 1 || off > 1) held.push(`${x.toFixed(1)}, ${z.toFixed(1)}: ${way} ${side} ${slant}`);
   }
   expect(held).toEqual([]);
+});
+
+it('a bridge carries everyone from end to end, and enemies after somebody on it never stand in the river beside it', () => {
+  let now = 1e12;
+  const { world, adventure } = started('divided', () => now), { land } = world, decks = land.map.wild!.decks!.filter(d => d.long > 0), wrong: string[] = [];
+  const ada = world.join('Ada', 0, { ...land.map.spawn, facing: 0 });
+  adventure.joined(ada);
+  for (const d of decks) {
+    const at = (along: number) => ({ x: d.x + along * d.cos, z: d.z - along * d.sin }), name = `${d.x.toFixed(1)}, ${d.z.toFixed(1)}`;
+    // Under the middle of most of them the tiles are water, and nothing could stand or land there.
+    for (let along = -d.long + 0.1; along < d.long; along += 0.25) if (!land.dry(at(along).x, at(along).z) || land.wading(at(along).x, at(along).z) > 0) { wrong.push(`${name}: wet at ${along.toFixed(1)}`); break; }
+  }
+  // Two that enemies used to stand beside, with somebody walking to and fro on them.
+  for (const d of [{ x: 197.2, z: 147 }, { x: 404.9, z: 327.3 }].map(spot => decks.find(one => Math.hypot(one.x - spot.x, one.z - spot.z) < 1)!)) for (const kind of ['imp', 'mender', 'hive'] as const) for (const [from, aside] of [[0, 0], [-d.long - 1.5, 3], [d.long + 1.5, -3]] as const) {
+    const at = (along: number, across = 0) => ({ x: d.x + along * d.cos + across * d.sin, z: d.z - along * d.sin + across * d.cos }), start = at(from, aside), foe = spawnFoe(adventure, kind, start.x, start.z, { goal: at(0), reach: 0 });
+    if (!foe) { if (from === 0) wrong.push(`${kind} has no room on ${d.x.toFixed(1)}, ${d.z.toFixed(1)}`); continue; }
+    let sunk = 0;
+    for (let step = 0; step < 200; step++) {
+      now += 50;
+      const { x, z } = at((d.long - 0.5) * Math.sin(step / 40 + from));
+      adventure.moveTo(ada, x, z); adventure.step();
+      if (deckAt(decks, foe.x, foe.z) === 0 && !land.beyond(foe.x, foe.z) && land.wading(foe.x, foe.z) >= 0.99) sunk++;
+    }
+    if (sunk) wrong.push(`${kind} from ${from.toFixed(1)} at ${d.x.toFixed(1)}, ${d.z.toFixed(1)}: ${sunk} steps in the river`);
+    foe.hp = 0;
+  }
+  expect(wrong).toEqual([]);
 });
