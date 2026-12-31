@@ -92,8 +92,10 @@ describe('a right click deals what its tooltip says', () => {
       // Tapped, and next to the enemy, so what is only for held ones and for others further away doesn't count.
       const own = rightEffects(item).filter(e => !e.with && (!e.when || e.when === 'tap') && e.to !== 'others'), says = own.flatMap(({ does, times = 1 }) => (does.k === 'blows' ? does.each : does.k === 'damage' ? Array.from({ length: times }, () => does.much!) : does.k === 'toss' ? [does.much] : does.k === 'back' ? Array.from({ length: times }, () => (WEAPONS[item] as Weapon).special!.damage * does.part) : []));
       // Several arrows at once all meet whoever stands this close, in the same step, and each after the first does less.
-      const arrows = own.find(e => e.does.k === 'arrows')?.does, fewer = own.find(e => e.does.k === 'fewer')?.does;
+      const volley = own.find(e => e.does.k === 'arrows'), arrows = volley?.does, fewer = own.find(e => e.does.k === 'fewer')?.does;
       if (arrows?.k === 'arrows' && fewer?.k === 'fewer') says[0]! *= 1 + (arrows.many - 1) * fewer.part;
+      // The Wooden Bow does that three times.
+      if (volley?.times) says.push(...Array.from({ length: volley.times - 1 }, () => says[0]!));
       const f = fight([item, 'blue_pendant']), took: number[] = [];
       f.run(30_000);
       let had = f.foe.hp;

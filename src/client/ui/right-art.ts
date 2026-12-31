@@ -31,8 +31,8 @@ const RIGHT_ART: { readonly [I in ItemId]?: string } = {
   acorn_maul: dashes('M4 41C2 23 9 10 20 12M44 41C46 23 39 10 28 12', INK).replaceAll('3.2', '9.5') + dashes('M4 41C2 23 9 10 20 12M44 41C46 23 39 10 28 12', WOOD).replaceAll('3.2', '4.6') + `<circle cx="24" cy="29" r="7.5" fill="#8d62b8" stroke="${INK}" stroke-width="3"/>`,
   // A high arc forward, and the hammer coming down at its end.
   bellringer: dashes('M4 38C5 20 12 9 21 8') + put(shape('M-3-20H3V-6H-3Z', WOOD, 2.6) + shape('M-13-7H13V7H-13Z', STEEL) + shape('M-13-7H-8V7H-13ZM8-7H13V7H8Z', GOLD, 2.6), 30, 25, 24, 0.95) + dashes('M15 43H42M9 34 13 37M44 34 41 37'),
-  // The big arrow inside the broad light that flies along with it.
-  willow_bow: put(shape('M0-27C7-19 9-8 7 4L2.5 31H-2.5L-7 4C-9-8-7-19 0-27Z', '#4fb0ae') + `<path d="M0-21C4-15 5.5-7 4 4L0 27-4 4C-5.5-7-4-15 0-21Z" fill="#f7fff4"/>` + shape('M-1.4-8H1.4V11H-1.4Z', WOOD, 2) + shape('M0-19 5-8H-5Z', STEEL, 2) + shape('M-5 15V8L0 4 5 8V15L0 11Z', RED, 2), 26, 22, 45, 0.98),
+  // Three arrows side by side, three times.
+  willow_bow: [-26, 0, 26].map(a => put(arrow(), 24 + a * 0.52, 25 + Math.abs(a) * 0.12, a, 0.86)).join('') + dashes('M10 44H16M21 44H27M32 44H38'),
   // Three bolts one way, and a hop the other way.
   emberwood_crossbow: put(arrow('#9d92f5'), 33, 12, 62, 0.7) + put(arrow('#9d92f5'), 35, 24, 90, 0.7) + put(arrow('#9d92f5'), 33, 36, 118, 0.7) + dashes('M20 40C18 27 11 25 6 33M6 33 5 24M6 33 14 32', '#6b4bc0'),
   ramhorn_bow: put(arrow(), 10, 17, 180, 0.8) + put(arrow(), 24, 27, 180, 0.8) + put(arrow(), 38, 19, 180, 0.8) + dashes('M4 44H16M31 44H44'),

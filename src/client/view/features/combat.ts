@@ -4,7 +4,8 @@ import { AT_PERSON } from '../../../rules/features/kinds/drizzlepot';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { aiming, CROSSBOW_READY } from './crossbow-pose';
-import { BOW_READY, bowReady, drawing, each, looseAt, slungOf, straining } from './bow-pose';
+import { volleyOf } from '../../../rules/features/bow';
+import { BOW_READY, bowReady, drawing, each, looseAt, slungOf } from './bow-pose';
 import { tuned } from '../../tune';
 import { isSheathed, SHEATHING } from '../moves/sheath';
 import { blastOf } from './wand-waves';
@@ -1297,7 +1298,7 @@ class CombatScene implements Scene {
           if (!held.thrown && real >= (kinOf(swing.weapon) === 'willow_bow' ? looseAt(swing.weapon, swing.move) : contact)) {
             held.thrown = true; this.land(person.id, shown, swing, now);
             // The sound comes right with the string, and doesn't wait for the server's word of the arrows.
-            if (kinOf(swing.weapon) === 'willow_bow') fight.note({ t: 'bow', does: swing.weapon === 'emberwood_crossbow' ? swing.move === 5 ? 'huge' : swing.move > 5 ? 'hops' : 'bolt' : swing.weapon === 'ramhorn_bow' ? (['quick', 'twin', 'ray', 'fan'] as const)[swing.move]! : swing.move === 3 ? 'ray' : swing.move === 2 ? 'fan' : 'quick', by: person.id, x: shown.x, z: shown.z, dir: swing.dir, n: 1 });
+            if (kinOf(swing.weapon) === 'willow_bow') fight.note({ t: 'bow', does: swing.weapon === 'emberwood_crossbow' ? swing.move === 5 ? 'huge' : swing.move > 5 ? 'hops' : 'bolt' : swing.weapon === 'ramhorn_bow' ? (['quick', 'twin', 'ray', 'fan'] as const)[swing.move]! : volleyOf(swing.weapon, swing.move).kind, by: person.id, x: shown.x, z: shown.z, dir: swing.dir, n: 1 });
           }
         } else held.stance = punching(swing.move, ms, held.from);
         if (swing.weapon === 'fists' && !held.thrown && ms >= contact * 0.6) { 
@@ -1339,11 +1340,9 @@ class CombatScene implements Scene {
         held.moves = null; held.fought = now;
         const ms = now - fight.charging.get(person.id)!, much = heldFor(weapon, ms), shake = this.calm.matches ? 0 : Math.sin(now / 11) * 0.03 * much ** 2;
         person.drawn = Math.min(1, person.drawn + seconds / 0.075);
-        if (weapon === 'willow_bow') { const { stance, blade, more } = straining(ms, much, held.stance, held.blade, ease(18)); held.stance = stance; held.more = more; held.blade = { ...blade, elev: blade.elev + shake * 0.4 }; } else {
-          const t = ease(12), to: Blade = { ...smashing(0, FLIP), far: 1.45 }, blade = blend(unwound(held.blade, to), to, t);
-          held.stance = each(held.stance, each(CROUCHED[0], CROUCHED[1], smooth(much)), t); held.blade = { ...blade, yaw: blade.yaw + shake, glow: 0.9 * much };
-          if (held.more) held.more = calmer(held.more, t);
-        }
+        const t = ease(12), to: Blade = { ...smashing(0, FLIP), far: 1.45 }, blade = blend(unwound(held.blade, to), to, t);
+        held.stance = each(held.stance, each(CROUCHED[0], CROUCHED[1], smooth(much)), t); held.blade = { ...blade, yaw: blade.yaw + shake, glow: 0.9 * much };
+        if (held.more) held.more = calmer(held.more, t);
       } else {
         if (weapon === 'edelweiss_spear') held.moves = null;
         if (weapon === 'storm_staff') { const blade = unwound(held.blade, HELD(weapon).ready); held.blade = { ...blade, roll: settled(blade.roll) }; }
