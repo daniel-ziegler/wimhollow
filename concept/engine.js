@@ -151,7 +151,7 @@ void main() { if (uPass == 1 && vS > 0.) discard; if (uPass == 2) { o0 = vec4(vS
     c = mix(dp, c*vec3(.80, .93, .98), smoothstep(.08, .34, g)); c = mix(c, hi, smoothstep(.02, .22, t*sh + .5*g - .42)); float st = n3(vec3(vP.x*13., vP.y*1.1, vP.z*13.)); c = mix(c, vec3(.97, 1., 1.), smoothstep(.66, .72, st)*smoothstep(.3, .6, g)*(.35 + .5*sh));
     c *= mix(mix(uShade, vec3(1.), .42), uSun, sh); float k = n.y + (fbm(vP*2.6) - .5)*.6; if (vA.w > 0. && k > 1. - vA.w) c = mix(uCapShade, uCap, step(.2, t*sh))*mix(uShade, uSun, sh); }
   else { // rock, and rock in layers
-    float sh = sunlit(vP + n*.07, .07); vec3 q = vP + vU.x*7.31; float rough = fbm(q*1.7) - .5;
+    float sh = sunlit(vP + n*.07, .07); vec3 q = vP + (mode == 10 ? mod(vA.x, 13.) : vU.x)*7.31; float rough = fbm(q*1.7) - .5;
     if (mode == 6) { float y = vP.y*1.55 + (n3(vec3(vP.x*.35, vP.y*.2, vP.z*.35)) - .5)*1.1 + (n3(q*2.2) - .5)*.16, i = floor(y), f = y - i, own = h3(vec3(i, 3., 7.)); int k = int(own*6.99); vec3 a = uStrata[k], b = uStrata[(k + 2)%7]; c = mix(a, b, step(.55 + .3*h3(vec3(i, 9., 2.)), f)); c *= 1. - .16*step(f, .07); }
     float s = t + rough*.42; s = mix(min(s, .16*s - .1), s, sh);
     vec3 dk = c*vec3(.46, .44, .60), d2 = c*vec3(.68, .66, .78), md = c*vec3(.9, .9, .94), lt = min(c*vec3(1.12, 1.09, 1.02) + .01, vec3(1.));
@@ -173,7 +173,7 @@ void main() { if (uPass == 1 && vS > 0.) discard; if (uPass == 2) { o0 = vec4(vS
     flag = 2.;
     if (mode == 10) { float TY = vP.y + vU.y + 20.; // grass that grows over the rim, hangs down in tongues and sits on the upper ledges
       float hang = .04 + .5*pow(n3(vec3(vP.x*1.5, 4., vP.z*1.5)), 2.2) + .16*n3(vec3(vP.x*7., vP.y*1.5, vP.z*7.)), rag = (n3(q*2.3) - .5)*.8 + (n3(q*11.) - .5)*.25; line *= mix(.35, 1., smoothstep(-.4, -1.4, TY));
-      if (TY > -hang || (TY > -2.6 && n.y + rag > 1.02 + .12*max(0., -TY))) { vec3 g = ground(vec3(vP.x, vP.y - TY, vP.z), vec3(0., 1., 0.), vec4(.5, 0., -1., ${rimSnow}.)).rgb; float low = smoothstep(-hang + .07, -hang + .02, TY), k = mix(.8, 1., smoothstep(-.2, -.1, TY)); c = g*mix(k, .62, low*step(TY, -.05))*mix(uShade, uSun, sh); flag = 0.; if (TY > -.12) edgeId = .5; n = vec3(0.); } } }
+      if (TY > -hang || (TY > -2.6 && n.y + rag > 1.02 + .12*max(0., -TY))) { vec3 g = ground(vec3(vP.x, vP.y - TY, vP.z), vec3(0., 1., 0.), vec4(.5, 0., -1., max(vU.x, ${rimSnow}.))).rgb; float low = smoothstep(-hang + .07, -hang + .02, TY), k = mix(.8, 1., smoothstep(-.2, -.1, TY)); c = g*mix(k, .62, low*step(TY, -.05))*mix(uShade, uSun, sh); flag = 0.; if (TY > -.12) edgeId = .5; n = vec3(0.); } } }
   vec2 e = n.xy; c = misty(c, vP.y); o0 = vec4(c, clamp(line, 0., 1.)*(1. - .8*smoothstep(uMist.a, uMistTo, vP.y)) + flag); o1 = vec4(edgeId, vZ, n.x, n.y); if (mode == 3) o1.zw = vec2(0.); }`;
 const GROUND_V = `in vec4 aAux; out vec4 vAux; out vec3 vP, vN; out float vZ; void main() { vAux = aAux; vP = position; vN = normal; vec4 q = viewMatrix*vec4(position, 1.); vZ = -q.z; gl_Position = projectionMatrix*q; }`;
 const groundF = body => `in vec4 vAux; in vec3 vP, vN; in float vZ; ${OUT} ${body}

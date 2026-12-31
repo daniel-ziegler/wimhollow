@@ -15,15 +15,19 @@ import { airOf } from '../wind/wind';
 import { middleOf } from './cores';
 import { aboveYou } from '../mountain/ground';
 import type { FeatureView, Scene } from './scene';
+import { carry, hush, isOther, share } from '../../others';
 
 /** On the body, in milliseconds: how fast it comes, how long the last of it takes to go, and how much more shows for a moment when another stack comes. tall: of a boss. */
 const BODY = { comes: 130, goes: 900, pulse: 0.22, beats: 260, tall: 2.7 };
+/** So long after your last hit an enemy's flames still look like your own, in milliseconds. */
+const YOURS = 3000;
 /** Flames on whoever burns: how often new ones come, and how big they are with one stack, with five, and with all the wind there is. */
 const FLAMES = { every: 230, lasts: 430, one: 0.26, five: 0.5, stoked: 0.95, gust: 640 };
-/** Light that runs out over the ground from everyone who bursts: a ring with small stars on it, and behind it a net of uneven cells in the floor that lights up and is gone at once. It heads for as far as it hits, but fades to nothing before it is there, or a crowd would be nothing but light. The last blow of a combo makes a big one. All of one blow share a net that lies still in the land, and the next blow has another. runs: how long one is on its way. ends: which part of the way it can be seen for. mess: 0 is a tidy grid. rests: the time until the same enemy may send out the next, unless it has more stacks by then. The ring has one star for each stack and reaches just as far with any number, because the light does. With one it is a thin line, the net fills up with every stack, and all that there can be bring rays. least: how much of the light one stack has. */
-export const CIRCLES = tuned('radiance_patch', 'Circles of light', { runs: 400, rests: 560, clear: 0.6, net: 0.9, ends: 0.85, cell: 0.5, mess: 0.85, least: 0.4, beams: 0.45 }, {
+/** Light that runs out over the ground from everyone who bursts: a ring with small stars on it, and behind it a net of uneven cells in the floor that lights up and is gone at once. It heads for as far as it hits, but fades to nothing before it is there, or a crowd would be nothing but light. The last blow of a combo makes a big one. All of one blow share a net that lies still in the land, and the next blow has another. runs: how long one is on its way. ends: which part of the way it can be seen for. mess: 0 is a tidy grid. rests: the time until the same enemy may send out the next, unless it has more stacks by then. The ring has one star for each stack and reaches just as far with any number, because the light does. With one it is a thin line, the net fills up with every stack, and all that there can be bring rays. least: how much of the light one stack has. core: at the moment of the damage, the cells of the net right around the enemy fill with light for a moment, so that people see that they set it off, while everything further out stays faint. */
+export const CIRCLES = tuned('radiance_patch', 'Circles of light', { runs: 400, rests: 560, clear: 0.6, net: 0.9, ends: 0.85, cell: 0.5, mess: 0.85, least: 0.4, beams: 0.45, core: 0.95, coreWide: 1.15, coreMs: 270 }, {
   runs: ['How long a circle is on its way, ms', 200, 1500], rests: ['Time until the next around the same enemy, ms', 100, 3000], clear: ['How clear it is', 0, 1], net: ['How clear the net on the floor is', 0, 1], ends: ['Where it has faded to nothing, as a part of how far it hits', 0.3, 1], cell: ['How big the cells of the net are, in tiles', 0.15, 1.2], mess: ['How messy the net is', 0, 1],
   least: ['How much of the light one stack has, as a part of five', 0, 1], beams: ['How long the rays with five stacks are, in tiles', 0, 1.5],
+  core: ['Flash around the enemy: how clear', 0, 1], coreWide: ['Flash around the enemy: how wide, in tiles', 0.3, 2.5], coreMs: ['Flash around the enemy: how long, ms', 60, 600],
 });
 /** spills: the net goes on so many times as far as the light hits, only fainter. */
 export const BIG = tuned('radiance_patch', 'The big one, at the end of a combo', { runs: 580, clear: 0.7, net: 0.85, spills: 1.35, rays: 0.6 }, {
@@ -32,12 +36,12 @@ export const BIG = tuned('radiance_patch', 'The big one, at the end of a combo',
 const CROWD = 3, MOST_CIRCLES = 48;
 /** One flat square for each. aLight: how far it hits, how far it is on its way from 0 to 1, how clear, and how big from 0 to 1. aNet: how clear its net is, two numbers of its own, and how many stacks went off. */
 function circles() {
-  const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), light = new THREE.InstancedBufferAttribute(new Float32Array(MOST_CIRCLES * 4), 4), net = new THREE.InstancedBufferAttribute(new Float32Array(MOST_CIRCLES * 4), 4), uniforms = { uBeams: { value: 0.4 }, uCell: { value: 0.4 }, uSpills: { value: 1.6 }, uRays: { value: 0.8 }, uEnds: { value: 1 }, uMess: { value: 0 } };
+  const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), light = new THREE.InstancedBufferAttribute(new Float32Array(MOST_CIRCLES * 4), 4), net = new THREE.InstancedBufferAttribute(new Float32Array(MOST_CIRCLES * 4), 4), uniforms = { uBeams: { value: 0.4 }, uCell: { value: 0.4 }, uSpills: { value: 1.6 }, uRays: { value: 0.8 }, uEnds: { value: 1 }, uMess: { value: 0 }, uCore: { value: new THREE.Vector4() } };
   flat.setAttribute('aLight', light); flat.setAttribute('aNet', net);
   const mesh = new THREE.InstancedMesh(flat, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms,
     vertexShader: `attribute vec4 aLight, aNet; varying vec2 vAt, vLand; varying vec4 vNet; varying vec4 vLight;
 void main() { vLight = aLight; vNet = aNet; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.), middle = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.); vLand = w.xz; vAt = w.xz - middle.xz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform float uCell, uSpills, uRays, uBeams, uEnds, uMess; varying vec2 vAt, vLand; varying vec4 vNet; varying vec4 vLight;
+    fragmentShader: `uniform float uCell, uSpills, uRays, uBeams, uEnds, uMess; uniform vec4 uCore; varying vec2 vAt, vLand; varying vec4 vNet; varying vec4 vLight;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
 // Where the middle of a cell is.
@@ -57,7 +61,9 @@ void main() {
   float out_ = off / max(.05, mix(uBeams, uRays * mix(.4, 1., full), big) * there * (1. - .45 * odd)), ray = max(big, five) * there * step(0., off) * smoothstep(1., 0., out_ + abs(mid) / (.13 * max(.05, 1. - out_))) * .8;
   // The net: uneven cells, bent by noise, with lines that are thick here and gone there. Each lights up as the ring comes by, some more than others, and goes out quickly.
   float all = reach * mix(1., uSpills, big), last = all * mix(uEnds, 1., big * .5), net = 0., lit = 0.;
-  if (d < last && vNet.x > 0.) {
+  // The flash right around the enemy: whole cells of that net fill with light at once, the nearest ones brightest, and go out one after the other.
+  float k = t / mix(uCore.z, uCore.w, big), size = uCore.y * mix(1., 1.35, big) * mix(.8, 1., full), core = 0., hot = 0.; bool flashes = k < 1. && uCore.x > 0. && d < size + uCell * 1.5;
+  if (d < last && (vNet.x > 0. || flashes)) {
     vec2 p = vLand / uCell + vNet.z; p += (vec2(cloud(p * 1.3), cloud(p * 1.3 + 57.)) - .5) * uMess * .9;
     vec2 i = floor(p), f = fract(p), to = vec2(0.), id = i; float near = 9., edge = 9.;
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 c = vec2(float(x), float(y)), v = c + seat(i + c) - f; float l = dot(v, v); if (l < near) { near = l; to = v; id = i + c; } }
@@ -65,11 +71,17 @@ void main() {
     float own = hash(id + 9.), rough = cloud(p * 2.1 + 13.), thick = mix(.09, .03 + .2 * rough, uMess), web = (1. - smoothstep(thick * .4, thick, edge)) * mix(1., smoothstep(.2, .55, cloud(p * .9 + 91.)), uMess);
     float since = t - (1. - sqrt(max(0., 1. - min(1., d / all)))) * .7 - own * .08 * uMess; lit = since < 0. ? 0. : exp(-since * mix(4.5, 4., big)) * smoothstep(0., .04, since);
     float cell = smoothstep(.72, 1., own) * smoothstep(0., .25, edge) * .35;
+    if (flashes) {
+      float far = length(vAt + to * uCell) / size, goes_ = .5 + .5 * own - .25 * far, on = step(far, 1.) * smoothstep(0., .08, k - far * .12) * (1. - smoothstep(goes_ - .12, goes_ + .12, k));
+      hot = step(far, .62); core = on * mix(.72, 1., hot) * mix(.72, 1., smoothstep(.02, .06, edge)) * uCore.x * mix(.82, 1., full);
+    }
     net = (web * mix(1., .45 + .55 * own, uMess) + cell) * lit * (1. - smoothstep(last * .5, last, d)) * vNet.x * smoothstep(1., .75, t);
   }
   float shine = max(max(line, stars * mix(2.1, 1., full)), max(glow, ray)) * vLight.z * ends * smoothstep(0., .06, t), o = 1. - (1. - shine) * (1. - net);
+  vec3 color = mix(vec3(1., .8, .3), vec3(1., .985, .87), clamp(max(max(line, stars), max(ray, lit * lit * .7)), 0., 1.));
+  color = mix(color, mix(vec3(1., .85, .42), vec3(1., .97, .8), hot), core); o = 1. - (1. - o) * (1. - core);
   if (o < .004) discard;
-  gl_FragColor = vec4(mix(vec3(1., .8, .3), vec3(1., .985, .87), clamp(max(max(line, stars), max(ray, lit * lit * .7)), 0., 1.)), o); }` }), MOST_CIRCLES);
+  gl_FragColor = vec4(color, o); }` }), MOST_CIRCLES);
   // Under every warning of an enemy.
   mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; mesh.renderOrder = -6;
   return { mesh, light, net, uniforms };
@@ -127,11 +139,11 @@ class StackScene implements Scene {
   constructor(private readonly game: Game) {
     this.elements = elementsOf(game); this.fight = fightOf(game);
     this.elements.stacks = this.on;
-    this.elements.shines = (x, z, reach, many) => { this.lights.push({ x, z, reach, at: performance.now(), clear: 1, big: false, seed: (x * 7 + z * 13) % 6, web: Math.random() * 50, many }); };
+    this.elements.shines = (x, z, reach, many) => { this.lights.push({ x, z, reach, at: performance.now(), clear: share(), big: false, seed: (x * 7 + z * 13) % 6, web: Math.random() * 50, many }); };
     this.group.add(this.pools.mesh, this.circles.mesh);
   }
   welcome() { this.shared = []; this.mine = []; this.under.clear(); this.on.clear(); this.elements.wears.clear(); this.later.length = 0; this.lights = []; this.rests.clear(); }
-  private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run }); }
+  private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run: carry(run) }); }
   private draw(element: Element, ms: number, draw: (fx: Effects) => void) { this.elements.drawn.push({ element, ms, draw }); }
   private body([id, x, z]: Mark) { return middleOf(this.game, this.group, id, x, z) ?? { at: () => ({ x, y: 0.7, z }), front: 0 }; }
   private person(id: number) { let last = { x: 0, y: 0.75, z: 0 }; return () => { const at = this.game.people.get(id)?.shown; if (at) last = { x: at.x, y: 0.75, z: at.z }; return last; }; }
@@ -176,7 +188,7 @@ class StackScene implements Scene {
         m.at.forEach(({ at, reach, many }, i) => {
           const big = !!m.big && !i, last = this.rests.get(at[0]); if (!big && last && last.until > this.now && last.many >= many) return;
           const { x, z } = this.body(at).at(), full = CIRCLES.least + (1 - CIRCLES.least) * Math.min(1, (many - 1) / (FULL - 1));
-          this.rests.set(at[0], { until: this.now + CIRCLES.rests, many }); this.lights.push({ x, z, reach, at: this.now, big, clear: big ? full : faint * full * (m.big ? 0.6 : 1), seed: (x * 7 + z * 13) % 6, web, many });
+          this.rests.set(at[0], { until: this.now + CIRCLES.rests, many }); this.lights.push({ x, z, reach, at: this.now, big, clear: share() * (big ? full : faint * full * (m.big ? 0.6 : 1)), seed: (x * 7 + z * 13) % 6, web, many });
           if (big) this.draw('radiance', 900, fx => { fx.flash(x, 0.7, z, 0.5 + 0.3 * full); });
         });
         break;
@@ -196,13 +208,16 @@ class StackScene implements Scene {
   }
 
   /** Whoever burns has flames on them: more and bigger ones for each stack, and with wind they roar. */
-  private burn(one: On, now: number) {
+  private burn(one: On, now: number, imp?: SeenImp) {
     const fire = one.has.find(h => h.element === 'fire'), wind = one.has.find(h => h.element === 'wind');
     if (!fire || !one.body || now < one.flames) return;
     const stoked = wind ? mixed(fire.many, wind.many) : 0, { at, front } = one.body, part = Math.min(1, (fire.many - 1) / 4), size = (FLAMES.one + (FLAMES.five - FLAMES.one) * part) * (1 + (FLAMES.stoked / FLAMES.five - 1) * Math.min(1.4, stoked)), many = 1 + Math.round(part + 2 * Math.min(1.5, stoked)), aside = 0.1 + front * 0.22;
     one.flames = now + FLAMES.every;
+    // Everyone's stacks burn together, so they are yours for a while after your own hit.
+    hush(isOther(imp?.hitBy) && now - (imp?.yoursAt ?? -1e9) > YOURS);
     this.draw('fire', 700, fx => { for (let i = 0; i < many; i++) { const a = i / many * 6.283 + now / 500, x = many > 1 ? Math.sin(a) * aside : 0, z = many > 1 ? Math.cos(a) * aside : 0; fx.mark('fire', x, 0.25, z, size, FLAMES.lasts, i * 40, () => at()); } if (stoked > 0.5) { const p = at(); fx.spark('fire', p); fx.gleam({ ...p, y: 0.6 }, stoked); } });
     if (stoked && now > one.gust) { one.gust = now + FLAMES.gust; const { x, z } = at(); airOf(this.game).burst({ element: 'wind', x, z, from: 0.5 + 0.8 * Math.min(1, stoked), far: 0.2, at: now, ends: now + 300, inward: true, air: 0.35 + 0.6 * Math.min(1, stoked), things: 0.25 }); }
+    hush(false);
   }
 
   frame(now: number, elapsedMs: number) {
@@ -215,7 +230,7 @@ class StackScene implements Scene {
       // The picture of an enemy may come a moment after the news about it.
       one.body ??= middleOf(this.game, this.group, ...one.mark);
       if (!one.body) continue;
-      this.burn(one, now); this.hold(one, now, imp);
+      this.burn(one, now, imp); this.hold(one, now, imp);
       if (!wears.has(id)) wears.set(id, { has: ELEMENT_IDS.map(() => 0), stoked: 0, x: 0, y: 0, z: 0, tall: id ? Math.min(1.7, Math.max(0.75, one.body.at().y * 2.1)) : BODY.tall });
     }
     // In a region of shadow its enemies wear some of it from the start (features/builds.ts).
@@ -262,7 +277,7 @@ class StackScene implements Scene {
       const { clear, net: web } = l.big ? BIG : CIRCLES, half = Math.max(l.reach + (l.big ? BIG.rays : CIRCLES.beams) + 0.7, l.reach * (l.big ? BIG.spills : 1)), y = this.game.land.beyond(l.x, l.z) ? aboveYou(l.x, l.z) : 0;
       mesh.setMatrixAt(i, AT.makeScale(half, 1, half).setPosition(l.x, y + 0.045, l.z)); light.setXYZW(i, l.reach, Math.min(1, (now - l.at) / runs(l)), l.clear * clear, l.big ? 1 : 0); net.setXYZW(i, l.clear * web * Math.min(1, (l.many - 1) / (FULL - 1)), l.seed, l.web, l.many);
     });
-    uniforms.uCell.value = CIRCLES.cell; uniforms.uSpills.value = BIG.spills; uniforms.uRays.value = BIG.rays; uniforms.uBeams.value = CIRCLES.beams; uniforms.uEnds.value = CIRCLES.ends; uniforms.uMess.value = CIRCLES.mess;
+    uniforms.uCell.value = CIRCLES.cell; uniforms.uSpills.value = BIG.spills; uniforms.uRays.value = BIG.rays; uniforms.uBeams.value = CIRCLES.beams; uniforms.uEnds.value = CIRCLES.ends; uniforms.uMess.value = CIRCLES.mess; uniforms.uCore.value.set(CIRCLES.core, CIRCLES.coreWide, CIRCLES.coreMs / CIRCLES.runs, CIRCLES.coreMs / BIG.runs);
     mesh.count = this.lights.length; mesh.visible = mesh.count > 0;
     if (mesh.count) { mesh.instanceMatrix.needsUpdate = true; light.needsUpdate = true; net.needsUpdate = true; }
   }

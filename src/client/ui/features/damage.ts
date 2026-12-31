@@ -65,7 +65,7 @@ export class DamageNumbers {
     for (const n of this.all) this.follow(n);
     const before = SOURCES.way === 'before';
     this.sources.frame(now, before ? [] : this.fight.harmed);
-    if (before) for (const h of this.fight.harmed) if (h.by === this.app.game.you) this.add(h, now);
+    if (before) for (const h of this.fight.harmed) if (h.by === this.app.game.you && !h.guess) this.add(h, now);
     while (this.all[0] && now >= this.all[0].began + STAYS) this.drop(this.all.shift()!);
     for (const [who, { at }] of this.burns) if (now - at > BURNS) this.burns.delete(who);
   }

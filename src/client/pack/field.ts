@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { BOX_VERTEX, type FlameBox } from '../view/flame-box';
 import { ADDS, ANY_HEAT, between, Flames, lightFrom, NOISE as COMMON, SCREEN, some, type At, type NewPuff } from '../view/flames';
 import { ALL, LOOK, type Stuff } from './look';
+import { fewer, small } from '../others';
 
 const MOST = 2600, LIGHTS = 10;
 export const KINDS: Stuff[] = [...ALL, 'shield'];
@@ -113,7 +114,7 @@ export class Field extends Flames {
   hold(at: At, seconds: number, size: number, part = 1, heart = true) {
     if (size < 0.05) return;
     for (let n = some(this.motion.rate * 0.6 * part * this.look.amount * seconds); n > 0; n--) this.flame(at.x, at.y, at.z, 0, 0.5, 0, size, 0.75);
-    if (heart) this.cores.push({ x: at.x, y: at.y, z: at.z, size: size * 0.7, low: this.low });
+    if (heart) this.cores.push({ x: at.x, y: at.y, z: at.z, size: size * 0.7 * small(), low: this.low });
   }
   /** Something thrown along a way, like a breath. */
   jet(at: At, vx: number, vy: number, vz: number, size: number, life: number) { this.flame(at.x, at.y, at.z, vx, vy, vz, size, life, 1.6); }
@@ -141,7 +142,7 @@ export class Field extends Flames {
   }
   protected add(p: NewPuff) {
     const { rise, swirl } = this.motion, l = this.look;
-    if (this.puffs.length >= MOST - 60) return;
+    if (this.puffs.length >= MOST - 60 || !fewer(1)) return;
     const puff = { age: 0, seed: Math.random(), rise: rise * l.rise, swirl: swirl * l.swirl, drag: 3.2, shrink: 0.4, spark: false, low: this.low, on: null, ...p, size: p.size * l.size };
     // Even fire is made of puffs that stay longer, are fainter and curl less, so that none of them shows by itself.
     if (!puff.spark) { const c = this.calm; puff.life *= 1 + 0.6 * c; puff.size *= 1 + 0.22 * c; puff.heat *= 1 - 0.3 * c; puff.swirl *= 1 - 0.55 * c; puff.rise *= 1 - 0.3 * c; }

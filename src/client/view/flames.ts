@@ -2,6 +2,7 @@
 // Hundreds of small soft puffs of heat are thrown off, rise and swirl. They are added up into one picture of heat, which a last step of each turns into colors.
 import * as THREE from 'three';
 import { FlameBox, sendFirst } from './flame-box';
+import { hush, isQuiet, share } from '../others';
 
 export interface At { readonly x: number; readonly y: number; readonly z: number }
 export interface Puff {
@@ -10,7 +11,7 @@ export interface Puff {
 }
 /** What a new puff has to say. The rest is as usual. */
 export type NewPuff = Partial<Puff> & Pick<Puff, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz' | 'life' | 'size' | 'heat'>;
-interface Wrap { who: () => { x: number; z: number } | null; x: number; z: number; dx: number; dz: number; age: number; life: number }
+interface Wrap { who: () => { x: number; z: number } | null; x: number; z: number; dx: number; dz: number; age: number; life: number; /** Somebody else's doing. */ quiet: boolean }
 export interface Light extends At { power: number }
 /** What the usual puff is like: how long it lives, how big it is and how hot. */
 interface Fuel { readonly life: readonly [number, number]; readonly size: readonly [number, number]; readonly heat: number }
@@ -66,8 +67,8 @@ export abstract class Flames {
   protected abstract add(puff: NewPuff): void;
 
   /** Only the light of something that burns, without flames. */
-  glow(at: At, power: number) { this.lights.push({ x: at.x, y: at.y, z: at.z, power }); }
-  flash(at: At, power: number, life = 0.22) { this.flashes.push({ x: at.x, y: at.y, z: at.z, power, age: 0, life }); }
+  glow(at: At, power: number) { this.lights.push({ x: at.x, y: at.y, z: at.z, power: power * share() }); }
+  flash(at: At, power: number, life = 0.22) { this.flashes.push({ x: at.x, y: at.y, z: at.z, power: power * share(), age: 0, life }); }
   /** Something small that hit: a few little flames that lick out and are gone within a third of a second. */
   wink(at: At, size = 1) {
     const turn = between(0, 6.283);
@@ -89,7 +90,7 @@ export abstract class Flames {
   wrap(who: Wrap['who'], life = 1.05) {
     const at = who();
     if (!at) return;
-    const w: Wrap = { who, x: at.x, z: at.z, dx: 0, dz: 0, age: 0, life };
+    const w: Wrap = { who, x: at.x, z: at.z, dx: 0, dz: 0, age: 0, life, quiet: isQuiet() };
     this.wraps.push(w);
     for (let i = 0; i < 44; i++) this.lick(w, 1.15);
   }
@@ -104,7 +105,9 @@ export abstract class Flames {
 
   /** The flames around people go along with them. */
   protected follow(seconds: number) {
+    const was = isQuiet();
     this.wraps = this.wraps.filter(w => {
+      hush(w.quiet);
       const at = w.who(), left = 1 - (w.age += seconds) / w.life;
       if (!at || left <= 0) return false;
       w.dx = at.x - w.x; w.dz = at.z - w.z; w.x = at.x; w.z = at.z;
@@ -112,6 +115,7 @@ export abstract class Flames {
       this.glow({ x: w.x, y: 0.6, z: w.z }, 0.8 * Math.min(1, left * 1.4));
       return true;
     });
+    hush(was);
   }
   /** Flashes fade. Returns their light. */
   protected fade(seconds: number): Light[] {

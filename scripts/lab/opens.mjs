@@ -36,7 +36,7 @@ async function open(link, before = did(CAMPS_DONE)) {
     if (!bar.trying) wrong.push('the bar only offers it, and nothing is set up');
     if (bar.bag && !FRESH.find(f => f.id === id)?.sews) wrong.push('the bag lies over the fight');
     if (bar.menu) wrong.push('the menu is open, so the world stands still');
-    return [...wrong, ...errors.splice(0)];
+    return [...wrong, ...errors.splice(0), ...it.unpainted.splice(0)];
   };
   const press = text => it.page.evaluate(t => { const b = [...document.querySelectorAll('#newer .bar button, .feel-side button')].find(b => b.textContent.trim() === t); if (!b || b.disabled) return false; b.click(); return true; }, text);
   const first = () => it.page.evaluate(() => window.feelWatch.entry());
@@ -95,7 +95,7 @@ if (parts.includes('plain')) jobs.push(() => run('the plain link, with camps wai
 if (parts.includes('rest')) {
   const all = FRESH_REST.filter(f => ALL || !f.old), rest = all.filter(f => !only || only.includes(f.id)), open = async (address, id, before = null) => {
     const it = await film(`${base}${address}`, { warm: 5, size: { width: 1280, height: 800 }, before }), wrong = [], f = FRESH_REST.find(f => f.id === id);
-    it.page.on('pageerror', e => wrong.push(`error: ${e.message}`)); await it.tick(1500);
+    it.page.on('pageerror', e => wrong.push(`error: ${e.message}`)); await it.tick(1500); wrong.push(...it.unpainted);
     const is = await it.page.evaluate(() => ({ title: document.querySelector('#newer .bar .title')?.textContent ?? '', trying: [...document.querySelectorAll('#newer .bar button')].some(b => b.textContent === 'Not yet'), craft: document.body.classList.contains('trying-feel'), menu: !!document.querySelector('#menu:not([hidden])'), address: location.search }));
     if (is.title !== f.name) wrong.push(`the bar says “${is.title}”, not “${f.name}”`);
     if (!is.trying) wrong.push('the bar only offers it');
@@ -105,7 +105,7 @@ if (parts.includes('rest')) {
     return { it, wrong };
   };
   /** Test links that aren't on the page for crafting. */
-  const TEST_ONLY = { 'test=rain': true, 'test=first-patch': true, 'test=hunting': true, 'test=crystal-night': true, 'test=springs-meadow': true, 'test=brook-flowers': true, 'test=portals': true, 'test=camps': true, 'test=spirit-lamp': true };
+  const TEST_ONLY = { 'test=rain': true, 'test=first-patch': true, 'test=hunting': true, 'test=crystal-night': true, 'test=springs-meadow': true, 'test=brook-flowers': true, 'test=portals': true, 'test=camps': true, 'test=spirit-lamp': true, 'test=chest-open': true };
   for (const f of only || !QUICK ? rest : rest.filter((f, i) => i % 6 === 0)) jobs.push(() => run(`/?test=rest&item=${f.id}`, async () => { const { it, wrong } = await open(`/?test=rest&item=${f.id}`, f.id); says(`/?test=rest&item=${f.id}`, wrong); await it.close(); }));
   if (all.length > 2) jobs.push(() => run('the plain link to the second list', async () => {
     const { it, wrong } = await open('/?test=rest', all[1].id, `if (!localStorage.getItem('wimhollow-tests-answered')) localStorage.setItem('wimhollow-tests-answered', ${JSON.stringify(JSON.stringify([`${all[0].id} ${all[0].round ?? 0}`]))});`);

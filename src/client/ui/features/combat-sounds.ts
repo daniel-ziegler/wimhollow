@@ -4,6 +4,7 @@ import { spinning } from '../../../rules/features/twirl';
 import { kinOf, moveIn } from '../../../rules/features/combat';
 import { fightOf, whenOf, type Happening } from '../../fight';
 import type { Game } from '../../game';
+import { openedOf } from '../../opened';
 import { music } from '../../music';
 import { soundFiles } from '../../sound-files';
 import { soundVolume } from '../../volume';
@@ -14,10 +15,11 @@ import { hitOf, strengthOf, swingOf, type Asked } from '../../makings/sounds';
 import type { Beat } from './low-health';
 import { PuddleSounds } from './puddle-sounds';
 import { codedSources, inSeconds, recordings, strikesFrom, weaving, Woven } from './woven';
+import { doerOf, shareOf } from '../../others';
 
 const FAR = 14;
 /** How high each kind's voice is, next to an imp's. */
-const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25, whirl: 1.7, bellstilt: 0.6, fleecer: 0.8, oompaw: 0.45, moletain: 0.4, netter: 1.15, mender: 1.3, thistlurk: 1.35, conkerer: 0.85, huffball: 0.9, prismhorn: 0.5, drizzlepot: 1.1, barkguard: 0.42 };
+const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25, whirl: 1.7, bellstilt: 0.6, fleecer: 0.8, oompaw: 0.45, moletain: 0.4, netter: 1.15, mender: 1.3, thistlurk: 1.35, huffball: 0.9, prismhorn: 0.5, drizzlepot: 1.1, barkguard: 0.42 };
 
 export class FightSounds {
   on = true;
@@ -108,7 +110,7 @@ export class FightSounds {
   play(h: Happening, game: Game) {
     const a = this.audio;
     if (!a || !this.on) return;
-    const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, loud = at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0;
+    const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, loud = (at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0) * Math.sqrt(shareOf(doerOf(h)));
     if (loud <= 0) return;
     const t = a.currentTime + 0.001, p = 0.94 + Math.random() * 0.12;
     if (weaving.on && this.weave(h, game, t, loud)) return;
@@ -127,6 +129,20 @@ export class FightSounds {
     };
     /** Whether lightning is in what they strike with. */
     const shocks = (who: number) => elementsOf(game).edges.get(who) === 'lightning';
+    // The Drizzlepot is all water: it gurgles as it fills, and hisses and splashes as it pours. The deep ones are for when it is the last one left (kinds/drizzlepot-rage.ts).
+    if ('kind' in h && h.kind === 'drizzlepot') {
+      const gulp = (when: number, deep: number, loud: number) => { tone(when, 0.16, 130 * deep, 420 * deep, loud, 'sine'); hiss(when + 0.05, 0.14, 500, 1300, loud * 0.5, 0.03); };
+      switch (h.t) {
+        case 'swell': gulp(t, 1.2 * p, 0.16); return;
+        case 'toot': hiss(t, 0.6, 2400, 1100, 0.3, 0.06); return;
+        case 'brace': [0.3, 0.6, 0.9].forEach((d, i) => gulp(t + d, 0.62 + i * 0.16, 0.5)); hiss(t, 1.4, 250, 1500, 0.4, 1.1); tone(t + 1.32, 0.3, 120, 42, 0.8); return;
+        case 'wind': gulp(t, 0.7 * p, 0.4); hiss(t + 0.1, 0.75, 400, 2600, 0.3, 0.65); return;
+        case 'blow': hiss(t, 0.7, 3200, 900, 0.95, 0.01); hiss(t, 0.65, 700, 300, 0.6, 0.02); tone(t, 0.25, 160, 55, 0.6); return;
+        case 'snarl': gulp(t, 0.6 * p, 0.45); gulp(t + 0.22, 0.75 * p, 0.45); return;
+        case 'crouch': [0, 0.22, 0.42, 0.58, 0.7].forEach((d, i) => gulp(t + d, 0.55 + i * 0.12, 0.35)); return;
+        case 'snap': hiss(t, 0.5, 2600, 500, 1, 0.005); tone(t, 0.35, 150, 40, 1); return;
+      }
+    }
     switch (h.t) {
       case 'pulse': {
         // Only a staff with life in it sings.
@@ -161,10 +177,11 @@ export class FightSounds {
         }
         // Each pulse of the Wooden Staff has its own sound, see 'pulse'.
         else if (h.weapon === 'bloom_staff') { if (!h.move) break; hiss(t, 0.26, 2600 * p, 300 * p, 1.1, 0.012); tone(t, 0.22, 170, 48, 0.8); [659, 784, 988, 1319].forEach((f, i) => tone(t + 0.06 + i * 0.05, 0.32, f, f, 0.08, 'triangle')); }
-        // Two broad swishes. The bash creaks back and pushes a wall of air ahead, and the throw winds up with a whistle.
+        // Two broad swishes. The bash creaks back and pushes a wall of air ahead, each spin whirls higher than the one before, and the throw winds up with a whistle.
         else if (kinOf(h.weapon) === 'acorn_shield') {
           if (h.move < (h.weapon === 'silver_shield' ? 4 : 2)) { hiss(t + 0.05, 0.16, 420 * p, (h.weapon === 'silver_shield' ? 2900 : 2000) * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
-          else if (h.weapon === 'acorn_shield') { tone(t + 0.04, 0.2, 130, 190, 0.12, 'triangle'); hiss(t + 0.24, 0.17, 220 * p, 1100 * p, 0.9, 0.09); tone(t + 0.26, 0.2, 95, 45, 0.6); }
+          else if (h.weapon === 'acorn_shield' && h.move === 2) { tone(t + 0.04, 0.2, 130, 190, 0.12, 'triangle'); hiss(t + 0.24, 0.17, 220 * p, 1100 * p, 0.9, 0.09); tone(t + 0.26, 0.2, 95, 45, 0.6); }
+          else if (h.weapon === 'silver_shield' && h.move < 7) { const n = h.move - 4, after = n ? 0 : 0.12; hiss(t + after, 0.21, (380 + 90 * n) * p, (2300 + 500 * n) * p, 0.6 + 0.12 * n, 0.1); tone(t + after, 0.2, (120 + 25 * n) * p, (220 + 45 * n) * p, 0.2, 'triangle'); if (n === 2) tone(t + 0.1, 0.24, 110, 42, 0.6); }
           else { hiss(t + 0.05, 0.2, 500, 1500, 0.2, 0.15); hiss(t + 0.23, 0.18, 700 * p, 3600 * p, 0.85, 0.11); }
         }
         // One straight push through the air.
@@ -235,8 +252,7 @@ export class FightSounds {
       // It hums as it spins, turns with a higher note, and rings as the hand stops it.
       case 'thrown': for (let i = 0; i < 4; i++) hiss(t + i * 0.08, 0.09, 1700 + i * 180, 3000 + i * 180, 0.24 - i * 0.03, 0.03); tone(t, 0.34, 392 * p, 523 * p, 0.09, 'triangle'); break;
       case 'turned': hiss(t, 0.24, 2900, 1300, 0.22, 0.12); tone(t, 0.26, 523 * p, 440 * p, 0.06, 'triangle'); break;
-      case 'pulled': hiss(t, 0.13, 900, 3600, 0.4, 0.1); break;
-      case 'shield-caught': if (h.hard) tone(t, 0.16, 130 * p, 48, 0.7); tone(t, 0.13, 210 * p, 80, 0.6); hiss(t, 0.05, 3600, 1300, 0.45, 0.002); tone(t, 0.3, 1046 * p, 1040 * p, 0.13, 'triangle'); tone(t + 0.01, 0.2, 1568 * p, 1560 * p, 0.07, 'triangle'); break;
+      case 'shield-caught': tone(t, 0.13, 210 * p, 80, 0.6); hiss(t, 0.05, 3600, 1300, 0.45, 0.002); tone(t, 0.3, 1046 * p, 1040 * p, 0.13, 'triangle'); tone(t + 0.01, 0.2, 1568 * p, 1560 * p, 0.07, 'triangle'); break;
       case 'tip': tone(t, 0.22, 1568 * p, 1580 * p, 0.17, 'triangle'); tone(t, 0.12, 180 * p, 60, 0.6); hiss(t, 0.05, 6500, 3000, 0.4, 0.001); break;
       // A big bell, whose parts don't quite fit together, as in any bell.
       // A big drum: the stick, the skin whose tone falls, and what is below. Then the skin once more, softer.
@@ -256,9 +272,8 @@ export class FightSounds {
       case 'drop': if (h.weight === 1) { tone(t, 0.42, 95, 32, 1.1); hiss(t, 0.22, 520, 120, 0.5, 0.004); } else { tone(t, 0.1, 190 * p, 80, 0.35); hiss(t, 0.05, 800, 300, 0.15, 0.003); } break;
       // Knuckles on a shell: short and dull, with nothing after it.
       case 'clink': tone(t, 0.07, 640 * p, 560, 0.35, 'triangle'); tone(t, 0.05, 1370 * p, 1250, 0.12); hiss(t, 0.03, 1500, 900, 0.25, 0.002); break;
-      // A clean block: a bright, wooden knock that rings on.
+      // A blow that something stops whole: a bright, wooden knock that rings on.
       case 'block': tone(t, 0.12, 300 * p, 150, 0.8); tone(t, 0.3, 1050 * p, 1030 * p, 0.2, 'triangle'); tone(t + 0.02, 0.36, 1575 * p, 1560 * p, 0.12); hiss(t, 0.05, 3000, 1400, 0.5, 0.002); break;
-      case 'taunt': tone(t, 0.24, 190 * p, 330 * p, 0.35, 'triangle'); tone(t + 0.1, 0.28, 250 * p, 420 * p, 0.3, 'triangle'); break;
       case 'healed': [659, 880].forEach((f, i) => tone(t + i * 0.08, 0.28, f, f, 0.12, 'triangle')); break;
       case 'beaten': tone(t, 0.3, 150, 40, 0.9); hiss(t + 0.1, 0.3, 3000, 700, 0.35); [660, 880, 1175].forEach((f, i) => tone(t + 0.16 + i * 0.07, 0.22, f, f, 0.13, 'triangle')); break;
       case 'wind': if (h.kind === 'oompaw') { // A long breath in, a hum that climbs in the horn, and sparks that come faster and faster.
@@ -283,9 +298,10 @@ export class FightSounds {
       // The Totterstack: three little hops up, a spring for the bounce, and a squeak from the one that flies off.
       case 'gather': [520, 660, 830].forEach((f, i) => tone(t + 0.05 + i * 0.2, 0.09, f * p, f * 1.4, 0.18, 'triangle')); break;
       case 'bounce': tone(t, 0.24, 210 * p, 640, 0.22, 'triangle'); break;
-      case 'tumble': tone(t, 0.3, 1150 * p, 480, 0.18, 'triangle'); break;
+      case 'tumble': if (h.kind === 'mender') { [0.15, 0.56, 0.89, 1.18].forEach((d, i) => { hiss(t + d, 0.3 - i * 0.03, 420 + i * 90, 1500 + i * 350, 0.3 + i * 0.07, 0.14); tone(t + d, 0.22, 262 + i * 60, 392 + i * 90, 0.07, 'triangle'); }); break; } tone(t, 0.3, 1150 * p, 480, 0.18, 'triangle'); break;
       // The Grumblehive: a gurgle that rises while it swells, then a wet plop and quick little feet.
-      case 'swell': [0, 0.13, 0.25, 0.36, 0.46, 0.55, 0.63, 0.7].forEach((d, i) => tone(t + d, 0.09, (110 + i * 24) * p, 190 + i * 45, 0.24, 'triangle')); break;
+      // The Healer imp has a voice of its own: a small breath as its beam starts, a whirr that gets faster with the twirl, and then a blow, with bells as the wave runs over its flowers.
+      case 'swell': if (h.kind === 'mender') { hiss(t, 0.16, 900, 2600, 0.1, 0.08); break; } [0, 0.13, 0.25, 0.36, 0.46, 0.55, 0.63, 0.7].forEach((d, i) => tone(t + d, 0.09, (110 + i * 24) * p, 190 + i * 45, 0.24, 'triangle')); break;
       case 'scoot': if (h.kind === 'oompaw') { hiss(t, 0.75, 1700, 700, 0.45, 0.06); tone(t, 0.22, 330 * p, 620, 0.16, 'triangle'); break; }
         tone(t, 0.2, 420, 70, 0.7); hiss(t, 0.28, 900, 220, 0.6, 0.02); for (let i = 0; i < 8; i++) tone(t + 0.26 + i * 0.09, 0.05, (i % 2 ? 300 : 250) * p, 170, 0.14, 'triangle'); break;
       // A low mumble from inside a shell, and the roar that begins the fight.
@@ -307,8 +323,8 @@ export class FightSounds {
       case 'peel': hiss(t, 0.22, 2600, 700, 0.55, 0.01); for (const [f, v] of [[1, 0.3], [2.01, 0.09]] as const) { tone(t + 0.32, 0.2, 250 * f * p, 470 * f, v, 'triangle'); tone(t + 0.46, 0.75, 470 * f * p, 350 * f, v, 'triangle'); } hiss(t + 0.32, 0.6, 700, 1100, 0.12, 0.2); break;
       // The Oompaw: it breathes in, one big toot, and a long sad one when it is plugged.
       case 'brace': hiss(t, 0.84, 400, 1900, 0.34, 0.7); break;
-      case 'toot': for (const f of [110, 165, 220]) tone(t, 0.5, f, f * 0.94, 0.2, 'triangle'); hiss(t, 0.5, 2600, 380, 0.85, 0.02); hiss(t + 0.06, 0.8, 900, 3000, 0.26, 0.12); break;
-      case 'plug': tone(t, 0.9, 130, 420, 0.24, 'sawtooth'); hiss(t, 0.9, 400, 2200, 0.2, 0.6); break;
+      case 'toot': if (h.kind === 'mender') { tone(t, 0.45, 587 * p, 784 * p, 0.09, 'triangle'); tone(t + 0.04, 0.5, 880 * p, 1175 * p, 0.05); break; } for (const f of [110, 165, 220]) tone(t, 0.5, f, f * 0.94, 0.2, 'triangle'); hiss(t, 0.5, 2600, 380, 0.85, 0.02); hiss(t + 0.06, 0.8, 900, 3000, 0.26, 0.12); break;
+      case 'plug': if (h.kind === 'mender') { tone(t, 0.32, 140, 40, 0.8); hiss(t, 0.16, 1100, 220, 0.5, 0.004); hiss(t + 0.35, 0.8, 500, 2400, 0.28, 0.2); [784, 880, 1047, 1175, 1319, 1568].forEach((f, i) => tone(t + 0.42 + i * 0.13, 0.5, f, f, 0.1, 'sine')); break; } tone(t, 0.9, 130, 420, 0.24, 'sawtooth'); hiss(t, 0.9, 400, 2200, 0.2, 0.6); break;
       case 'topple': if (h.kind === 'bellstilt') { tone(t, 0.14, 160, 60, 0.6); [0, 0.13, 0.3].forEach((d, i) => tone(t + 0.05 + d, 0.5, 880 - i * 90, 860 - i * 90, 0.14, 'sine')); break; } tone(t, 0.09, 900, 300, 0.5, 'square'); [196, 185, 175, 147].forEach((f, i) => tone(t + 0.16 + i * 0.17, i === 3 ? 0.5 : 0.16, f, f * 0.97, 0.22, 'sawtooth')); tone(t + 0.4, 0.2, 110, 45, 0.7); break;
       case 'blow': break;
       // The Moletain: soil that rumbles, a slap with both hands, and a groan when it is dizzy.
@@ -326,7 +342,8 @@ export class FightSounds {
           case 'bounce': hiss(t, 0.07, 5200, 1400, 0.55, 0.002); tone(t, 0.26, 620 * p, 190, 0.26, 'sawtooth'); tone(t, 0.14, 150, 50, 0.5); break;
         }
         break;
-      case 'boss': { const sound = BOSS_SOUNDS[h.sound]; sound?.({ t, p, tone, hiss }); break; }
+      // What a camp's prize sounds like is the chest's own (client/chest-sounds.ts).
+      case 'boss': { if (h.sound === 'thread' && openedOf(game).justNow) break; const sound = BOSS_SOUNDS[h.sound]; sound?.({ t, p, tone, hiss }); break; }
       case 'sprout': break;
     }
   }
