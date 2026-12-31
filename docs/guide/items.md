@@ -183,7 +183,7 @@ More about the station: The board to chop on belongs to it from step 2. The pot,
 It is so in every world with gear. `/?test=pull-plants` has a switch to how it was before (**Wild plants** under Time and finds). Tobias asked for it.
 
 - **What grows is pulled, what only lies there is taken at once.** `ROOTED` in `rules/pulling.ts` lists glowcaps, reeds, brook flax, moon moss and edelweiss, and every wild crop counts by itself. A new thing to gather that grows needs a word there, and a width in `HEAPS` (`client/view/features/gathering.ts`). Whatever somebody dropped lies there, so it is always taken at once. Planters and the sickle don't change.
-- **One press is enough,** and holding E does the same. How long it takes is `PULL.takes`. `rules/features/pulling.ts` holds the use up (`before` in `feature.ts`) and calls `adventure.useNow` once it is over, so the plant's own feature still gives the plant.
+- **One press is enough,** and holding E does the same, then goes on to the next plant in reach for as long as E, or the button on a phone, stays down (`next` in `client/ui/features/pulling.ts`). How long it takes is `PULL.takes`. `rules/features/pulling.ts` holds the use up (`before` in `feature.ts`) and calls `adventure.useNow` once it is over, so the plant's own feature still gives the plant.
 - **It ends** with any new step, a dash, a blow, a hit or a net, and the plant stays. Whoever still holds the direction they came from goes on pulling (`SAME` in `client/ui/features/pulling.ts`).
 - **The switch** is a saved note of the world, like the one in `rules/gathers.ts`, and only the test page writes it. Worlds without gear take everything at once, and look as before.
 

@@ -22,6 +22,8 @@ export interface App {
   say(text: string): void;
   /** Uses an item from the bag on the ground. */
   useItem(item: ItemId, at: { x: number; z: number }): void;
+  /** Uses a thing out in the world, as E does. */
+  useThing(thing: Thing): void;
   /** Takes an item in hand, so the next tap on the ground uses it. null puts it away. */
   aim(item: ItemId | null): void;
   readonly aimed: ItemId | null;
