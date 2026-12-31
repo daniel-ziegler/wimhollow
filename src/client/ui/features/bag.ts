@@ -6,7 +6,8 @@ import { byHand, hasTool } from '../../../rules/features/crafting';
 import { FRESH, MOST_CHOSEN, NO_ROOM, WAND, type Packed } from '../../../rules/features/bag';
 import { NO_SLOTS, rearrange, slotsWith, stacksIn, used as usedUp, without, type Bar, type Slots, type Stack } from '../../../rules/slots';
 import { isDishId, type DishId } from '../../../rules/dishes';
-import { isFood } from '../../../rules/food';
+import { isFood, type FoodId } from '../../../rules/food';
+import { BITES } from '../../fed';
 import { OUTFIT_HEALTH, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown, canStore, contents, matching as matchingIn } from '../../../rules/features/storage';
 import { USE_REACH } from '../../../rules/config';
@@ -838,7 +839,8 @@ export const bag: StartScreen = app => {
       return;
     }
     // Back to the world, to see what it does.
-    if (isFood(data.eat)) { app.ask('food', { eat: data.eat }); show(false); return; }
+    // Only a keyboard gets here: a mouse or a finger began with the press.
+    if (isFood(data.eat)) { if ((e as MouseEvent).detail === 0) bites(data.eat); return; }
     if (data.pull !== undefined) { page = 'items'; sideBySide(); setApart(true); return; }
     if (data.dock !== undefined) { setApart(false); return; }
     if (data.away !== undefined && bagShut) { show(false); return; }
@@ -904,6 +906,9 @@ export const bag: StartScreen = app => {
   split.addEventListener('submit', e => { e.preventDefault(); if (parting) { const { item, some, stack, way } = parting; if (way === 'take') takeOut(item, some); else if (way === 'put') putIn(item, some, stack); else letGo(item, some, stack); } whole(); draw(); });
   // Dragging out of the bar while the bag is closed, for a mouse and a finger alike.
   addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; swallow = false; }, true);
+  // Eating goes on while people hold the button, so it begins with the press.
+  const bites = (item: FoodId) => { show(false); BITES.get(game)?.(item); };
+  main.addEventListener('pointerdown', e => { const item = e.button === 0 && (e.target as Element).closest<HTMLElement>('[data-eat]')?.dataset.eat; if (item && isFood(item)) { e.preventDefault(); bites(item); } });
   hotbar.addEventListener('pointerdown', e => {
     const place = (e.target as Element).closest<HTMLElement>('[data-slot]'), from = Number(place?.dataset.slot), item = place && inSlot(from);
     if (open || !item || e.button !== 0 || drag) return;

@@ -3,7 +3,8 @@
 import { cookLevel, COOKS, LADLE, oddsOf, PER_SPICE, SALT } from '../../rules/cooks';
 import { WATER } from '../../rules/crops';
 import { allPlants, DISH_IDS, DISHES, EMPTY_BOOK, FILLINGS, INGREDIENTS, isFromEnemies, isIngredient, isPlatter, isRareDish, PLACES, plantsOf, type Book, type DishId, type Ingredient } from '../../rules/dishes';
-import { BETTER, BUFF_OF, FOODS, MOST_FOODS, type BuffId } from '../../rules/food';
+import { BETTER, BUFF_OF, EATS, FOODS, MOST_FOODS, type BuffId } from '../../rules/food';
+import { hands } from '../hands';
 import { holds, ITEMS, listItems, RECIPES, type ItemId, type Items } from '../../rules/items';
 import { HOME_IDS, HOMES } from '../../rules/planters';
 import { OLD_CROPS } from '../../rules/crops';
@@ -112,7 +113,7 @@ export function howToCook(): string {
     ${part('dewberry', '1. Pick', 'Berries, squash and mushrooms grow wild beside the paths. Each gives you a seed too, but a wild plant is gone once you pick it.')}
     ${part('planter', '2. Plant', 'Craft a planter at a workbench, put it down and plant the seed in it.', 'Mushrooms love the dark. They grow at night, or all day under a Shade Cover.')}
     ${part('cooking_fire', '3. Cook', `Craft a Cooking Fire (${listItems(fire).map(([item, n]) => `${n} ${item === 'branch' ? 'branches' : item === 'stone' ? 'stones' : ITEMS[item].name}`).join(' and ')}), put it down and open it. Put in three ingredients and press the button.`, 'Try three of the same plant first. In a mix, the plant that is in it twice has the stronger buff. If a mix doesn’t work, you get everything back.')}
-    ${part('dewberry_compote', '4. Eat', 'Star berries heal you, and so do dishes with one in them. Every other plant has a buff of its own.', `Take food in hand and eat it at any time. A raw plant helps you for ${minutes(FOODS.dewberry.lasts)} minutes, a dish for ${minutes(Math.min(...lasts))} to ${minutes(Math.max(...lasts))}.`, `Up to ${MOST_FOODS} different foods work at once. Eating the same one again starts its time over.`)}
+    ${part('dewberry_compote', '4. Eat', 'Star berries heal you, and so do dishes with one in them. Every other plant has a buff of its own.', `Take food in hand and hold ${hands.touch ? '“Eat”' : 'E or the mouse'} for ${EATS.takes / 1000} seconds. You walk slowly meanwhile, and a swing or a dash ends it. A raw plant helps you for ${minutes(FOODS.dewberry.lasts)} minutes, a dish for ${minutes(Math.min(...lasts))} to ${minutes(Math.max(...lasts))}.`, `Up to ${MOST_FOODS} different foods work at once, and each recipe once. A better version takes the place of a weaker one.`)}
     ${part('pail', '5. Water', `Your first dish teaches you to craft a pail. Fill it at a pond and water your plants once a day. After ${WATER.most} days of water they grow ${WATER.quicker * WATER.most === 1 ? 'twice as fast' : `${Math.round(WATER.quicker * WATER.most * 100)}% faster`}.`, 'A dry plant never dies. It only takes longer.')}
     <section class="wide"><h4>Pot, pan, board or oven</h4><p>Click one at your station to see what is made there. Your mix goes to the right place by itself, and the button says which: Cook, Fry, Chop or Bake.</p><p>In the pan, press it once when the ring closes. A good flip makes a tasty or delicious dish more likely, and a missed one costs nothing.</p><p>At first you only have the pot. Press Upgrade at your station to see what the next step needs:</p><ol>${steps}</ol></section>
     <section class="wide"><h4>If a mix doesn’t work</h4><p>Sometimes you hear that two of your ingredients go well together. Leave those two in and try another plant as the third.</p><p>Recipe pages turn up while you explore and after you beat a boss. You can make a dish before you find its page.</p></section>

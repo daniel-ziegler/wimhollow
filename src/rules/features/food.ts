@@ -1,21 +1,23 @@
-// Eating, in worlds with gear. What each food does is in rules/food.ts, and what works for someone right now in fed.ts. People can eat at any time, also in a fight.
+// Eating, in worlds with gear. What each food does is in rules/food.ts, and what works for someone right now in fed.ts. People can eat at any time, also in a fight, but it takes a while (EATS) and they hold the button all that time.
+// Letting go, a swing, a dash, the shield, another button, a net or losing the last heart ends it, and then the food isn't used up. An ordinary hit doesn't.
 // Buffs are saved, because the world starts anew whenever the game changes. Health that comes back isn't: one food does that at a time, and another kind takes its place.
 import type { Adventure, Note } from '../adventure';
-import { afterEating, afterShare, buffsNow, canEat, foodWith, isBuffId, isEdible, isFood, isNight, isShared, NIGHT_CRITS, SHARES, type BuffId, type Buffs, type Eaten, type FoodId, type Healing } from '../food';
+import { afterEating, afterShare, buffsNow, canEat, EATS, foodWith, isBuffId, isEdible, isFood, isNight, isShared, NIGHT_CRITS, SHARES, type BuffId, type Buffs, type Eaten, type FoodId, type Healing } from '../food';
 import { itemInfo } from '../items';
 import { far } from '../numbers';
 import { isSeason, isTrick, SPICE, spicesIn, type Season } from '../spices';
 import type { Player } from '../world';
 import { FOR_NOW, type Build } from './build';
-import { heal, healthOf, isDown, SAVES } from './combat';
+import { freeAt, heal, healthOf, isDown, SAVES } from './combat';
 import { spiceOn, useSpice } from './cooking';
 import type { Feature } from './feature';
-import { fedOf, setFed, setSpend, setSpices } from './fed';
+import { fedOf, setFed, setSpend, setSpices, setStops, stopEating } from './fed';
 import { ate } from './healing';
 import { HEART_KINDS } from './health';
+import { isRaised } from './shield';
 
 /** What works for someone. lasts and left in milliseconds. healing: the food whose health is coming back to them. now: they eat this right now. saved: something in their food just kept them on their feet. */
-export interface FoodNews { who: number; eaten: { food: FoodId; left: number; lasts: number; does: Buffs; season?: Season }[]; healing: { food: FoodId; left: number; lasts: number } | null; now?: FoodId; saved?: true; /** The spices on what they eat right now. */ season?: Season }
+export interface FoodNews { who: number; eaten: { food: FoodId; left: number; lasts: number; does: Buffs; season?: Season }[]; healing: { food: FoodId; left: number; lasts: number } | null; now?: FoodId; /** They begin to eat this, and hold it for EATS.takes. */ bites?: FoodId; /** They stopped before it was eaten. */ stops?: true; /** Which of their bites this is about, as their browser counts them. */ nth?: number; saved?: true; /** The spices on what they eat right now. */ season?: Season }
 interface Fed { eaten: Eaten[]; healing: { food: FoodId; next: number; left: number; heals: Healing } | null }
 const all = new WeakMap<Adventure, Map<string, Fed>>();
 const noteOf = (key: string) => `food:${key}`;
@@ -35,16 +37,41 @@ function change(adventure: Adventure, player: Player, eaten: Eaten[]) {
   fedIn(adventure, player).eaten = eaten;
   adventure.remember(noteOf(adventure.key(player)), eaten.length ? eaten as unknown as Note : null);
 }
-function tell(adventure: Adventure, player: Player, more: Pick<FoodNews, 'now' | 'saved' | 'season'> = {}, to?: Player) {
+function tell(adventure: Adventure, player: Player, more: Pick<FoodNews, 'now' | 'bites' | 'stops' | 'nth' | 'saved' | 'season'> = {}, to?: Player) {
   const { eaten, healing } = fedIn(adventure, player), { now } = adventure, heals = healing?.heals;
   adventure.news('food', { who: player.id, eaten: eaten.map(({ until, ...e }) => ({ ...e, left: until - now })), healing: healing && { food: healing.food, left: healing.next - now + (healing.left - 1) * heals!.each, lasts: heals!.each * heals!.times }, ...more } satisfies FoodNews as unknown as Note, to);
 }
 
-function eat(adventure: Adventure, player: Player, food: FoodId) {
+/** Who holds something to their mouth. since, by the adventure's clock. free: when their last swing before that ends, so a later one shows. */
+interface Bite { food: FoodId; nth: number; since: number; free: number }
+const bites = new WeakMap<Adventure, Map<Player, Bite>>();
+const bitesIn = (adventure: Adventure) => bites.get(adventure) ?? bites.set(adventure, new Map()).get(adventure)!;
+/** Their last steps arrive a little late, so they are held back only after so many milliseconds. SPARE: rounding. */
+const LATE = 400, SPARE = 0.02;
+setStops((adventure, player) => { const mine = bitesIn(adventure).get(player); if (mine) { bitesIn(adventure).delete(player); player.stride = 1; tell(adventure, player, { stops: true, nth: mine.nth }); } });
+const mayEat = (adventure: Adventure, player: Player, food: FoodId): boolean => { const { eaten, healing } = fedIn(adventure, player); return !isDown(adventure, player) && canEat(eaten, healing?.food ?? null, food, adventure.now, spiceOn(adventure, player, food) ?? undefined) && !!adventure.bag(player)[food]; };
+function bite(adventure: Adventure, player: Player, food: FoodId, nth: number) {
+  stopEating(adventure, player);
+  if (!mayEat(adventure, player, food)) { tell(adventure, player, { stops: true, nth }); return; }
+  bitesIn(adventure).set(player, { food, nth, since: adventure.now, free: freeAt(adventure, player) });
+  tell(adventure, player, { bites: food, nth });
+}
+function chew(adventure: Adventure, player: Player) {
+  const mine = bitesIn(adventure).get(player);
+  if (!mine) return;
+  const { now } = adventure;
+  if (isDown(adventure, player) || player.dash || isRaised(adventure, player) || adventure.land.nets.has(player) || freeAt(adventure, player) > mine.free) { stopEating(adventure, player); return; }
+  if (now - mine.since > LATE) player.stride = Math.min(player.stride, EATS.pace + SPARE);
+  if (now - mine.since < EATS.takes) return;
+  bitesIn(adventure).delete(player); player.stride = 1;
+  if (!eat(adventure, player, mine.food)) tell(adventure, player, { stops: true, nth: mine.nth });
+}
+/** Eats it at once, and returns whether they did. Only the pages for trying things call it from outside. */
+export function eat(adventure: Adventure, player: Player, food: FoodId): boolean {
+  if (!mayEat(adventure, player, food)) return false;
   const fed = fedIn(adventure, player), { now } = adventure, season = spiceOn(adventure, player, food) ?? undefined, { heals } = foodWith(food, season);
-  if (isDown(adventure, player) || !canEat(fed.eaten, fed.healing?.food ?? null, food, now, season) || !adventure.bag(player)[food]) return;
   const eaten = afterEating(fed.eaten, food, now, season);
-  if (!adventure.take(player, { [food]: 1 })) return;
+  if (!adventure.take(player, { [food]: 1 })) return false;
   useSpice(adventure, player, food);
   if (heals) fed.healing = { food, next: now + heals.each, left: heals.times, heals };
   // The same dish can be eaten again every few seconds. Only one that isn't working yet heals at once, so that it is no endless potion in a fight.
@@ -53,6 +80,7 @@ function eat(adventure: Adventure, player: Player, food: FoodId) {
   work(adventure, player);
   tell(adventure, player, { now: food, ...(season && { season }) });
   if (isShared(food)) for (const friend of adventure.players.values()) if (friend !== player && far(friend, player) <= SHARES && !isDown(adventure, friend)) share(adventure, player, friend, food, season);
+  return true;
 }
 /** Some of a dish that is made for sharing. It costs nothing more, and friends keep whatever they ate themselves. */
 function share(adventure: Adventure, from: Player, friend: Player, food: FoodId, season?: Season) {
@@ -123,10 +151,11 @@ export const food: Feature = {
     tell(adventure, player);
     for (const other of adventure.players.values()) if (other !== player) tell(adventure, other, {}, player);
   },
-  left(adventure, player) { adventure.land.sure.delete(player); adventure.land.leaps.delete(player); },
+  left(adventure, player) { bitesIn(adventure).delete(player); adventure.land.sure.delete(player); adventure.land.leaps.delete(player); },
   step(adventure) {
     const { now } = adventure;
     for (const player of adventure.players.values()) {
+      chew(adventure, player);
       const fed = fedIn(adventure, player), { healing } = fed;
       if (healing) {
         const { much, each } = healing.heals;
@@ -141,9 +170,10 @@ export const food: Feature = {
       if (over || fed.eaten.length || Object.keys(fedOf(player)).length) work(adventure, player);
     }
   },
-  /** { eat } with the id of a food in their bag. { found: true }: the light has led them to a place that they hadn't found yet. */
-  ask(adventure, player, { eat: item, found }) {
-    if (isEdible(item)) eat(adventure, player, item);
+  /** { eat } with the id of a food in their bag: they begin to eat it, and hold on until it is eaten. { stop: true }: they let go. { found: true }: the light has led them to a place that they hadn't found yet. */
+  ask(adventure, player, { eat: item, nth, stop, found }) {
+    if (stop === true) stopEating(adventure, player);
+    else if (isEdible(item)) bite(adventure, player, item, typeof nth === 'number' && Number.isSafeInteger(nth) ? nth : 0);
     else if (found === true) countDown(adventure, player, 'leads');
   },
 };
