@@ -20,7 +20,7 @@ export const TRAIL = {
   /** It goes out when nobody is this close for so long. */
   lost: 26, waits: 25_000,
   /** The next light comes so long after the last one went out, and so long after somebody picked a ring, or people would only wait for the next one. */
-  again: 35_000, rests: 5 * 60_000,
+  again: 35_000, rests: 20 * 60_000,
   /** One ring is picked at one press, one cap after the other. */
   each: 90,
   guards: ['totter', 'whirl', 'totter'] as readonly ImpKind[], rank: 1,
