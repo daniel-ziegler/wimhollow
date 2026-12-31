@@ -1,6 +1,7 @@
 // A world of one's own: the same Room that the server runs, in this page, with one person in it. What changes in it is kept in this browser
 // within a second (keep.ts, worlds.ts), so closing the page needs no goodbye. On the outside it is like Connection.
 import { START } from '../address';
+import { forgetFirsts } from '../firsts';
 import { STEP_MS } from '../../rules/config';
 import { WAS_RESET, WAS_RETURNED } from '../../rules/features/testing';
 import type { Difficulty } from '../../rules/features/difficulty';
@@ -227,7 +228,7 @@ export class Solo {
     await this.keep();
     this.stop();
     let said: string;
-    try { said = await work(entry); } catch (error) { console.error(error); said = 'That didn’t work, so your world is as it was.'; }
+    try { said = await work(entry); if (said === WAS_RESET) forgetFirsts(); } catch (error) { console.error(error); said = 'That didn’t work, so your world is as it was.'; }
     try { sessionStorage.setItem('was-reset', said); } catch { /* then it says nothing */ }
     again();
   }

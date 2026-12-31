@@ -25,8 +25,8 @@ export const WAND = tuned('cloud_staff', 'Blast', { wide: 1, deep: 1, tall: 1, b
 /** One on its way. on: how far its front has come from the wand. sown: how far plants have been set along its way. turns: whether it was swung to the left (1) or to the right (-1). */
 interface Wave { by: number; /** It isn't yours. */ quiet: boolean; nth: number; flight: Flight; x: number; z: number; dir: number; e: Element | null; big: number; size: number; seed: number; on: number; sown: number; /** How far it has let go of leaves. */ shed: number; turns: 1 | -1; told: boolean; sent: boolean }
 
-/** How far its sides hang back, in tiles for each tile of its half width, for the first and the larger one, and how far from whoever swings the tip lets go of it. */
-const HANGS = [0.62, 0.46] as const, TIP = 1.2;
+/** How far from whoever swings the tip lets go of it. */
+const TIP = LIGHT_GOES.from;
 /** Air without an element has the colors of the wind around the boots (buckle.ts). What it carries: leaves and dust, and how many of them for each tile. */
 const AIR: Tint = [new THREE.Color(0xf2fffb), new THREE.Color(0x8fd8cd)], LEAVES = [0x5f9c3c, 0x8cc152, 0xc9d46a], DUST = [0xe9dcc0, 0xd8c49c], CARRIES = 1.7;
 const all = new WeakMap<Game, Map<Swing, Wave>>(), wavesOf = (game: Game) => { let own = all.get(game); if (!own) all.set(game, own = new Map()); return own; };
@@ -36,10 +36,10 @@ export function blastOf(game: Game, swing: Swing, ms: number, { x, z }: { x: num
   const waves = wavesOf(game), nth = Math.min(swing.move, WAVES_OF_LIGHT.length - 1), at = now - (ms - moveIn('cloud_staff', swing.move, swing.finale).contact), element = made.includes('fire') ? 'fire' : made[0] ?? null; let w = waves.get(swing);
   if (!w) {
     const far = WAVES_OF_LIGHT[nth]!.reach * big, size = nth ? WAND.big : 1; w = { by: -1, quiet: isQuiet(), nth, x, z, dir: swing.dir, e: element, big, size, seed: Math.random(), on: 0, sown: 0.7, shed: 0, turns: nth ? -1 : 1, told: false, sent: false, flight: { at, dir: swing.dir, far: 1, speed: 1, thick: 1.25, loses: 0.45, shines: !element || element === 'radiance', element, also: made.filter(e => e !== element) } };
-    const own = w; w.flight.opens = { x, z, wide: on => Math.max(1.1, wideAt(nth, on + TIP)) * own.big * WAND.wide, hangs: HANGS[nth]! * WAND.bow, deep: (element === 'fire' ? 0.8 : 1.15) * size * WAND.deep, high: 0.5 * size * WAND.tall, flows: 3.4 * own.turns }; reaches(w, far); waves.set(swing, w);
+    const own = w; w.flight.opens = { x, z, wide: on => Math.max(1.1, wideAt(nth, on + TIP)) * own.big * WAND.wide, hangs: WAVES_OF_LIGHT[nth]!.hangs * WAND.bow, deep: (element === 'fire' ? 0.8 : 1.15) * size * WAND.deep, high: 0.5 * size * WAND.tall, flows: 3.4 * own.turns }; reaches(w, far); waves.set(swing, w);
   }
   // Until it leaves, it belongs to the hand, which may still move or be held up.
-  if (now < w.flight.at) { w.flight.at = at; Object.assign(w, { x, z, dir: swing.dir }); w.flight.dir = swing.dir; Object.assign(w.flight.opens!, { x, z }); }
+  if (now < w.flight.at) { w.flight.at = at; Object.assign(w, { x, z }); if (!w.told) w.dir = w.flight.dir = swing.dir; Object.assign(w.flight.opens!, { x, z }); }
   return { tint: element ? tintOf('cloud_staff', element) : AIR, flies: w.flight };
 }
 /** It is at its end when the server's light is, which sets off from the middle of whoever swings. */

@@ -9,6 +9,7 @@ import { sow, takeBack } from '../src/rules/features/farming';
 import { noteOf, wildCrops } from '../src/rules/features/wild-crops';
 import { ITEMS, type ItemId, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
+import { notePulling } from '../src/rules/pulling';
 import type { WorldMap } from '../src/rules/map';
 import { AT_HOME } from '../src/rules/planters';
 import { FARM_ONLY, hasPlenty, PICKED } from '../src/rules/plenty';
@@ -20,6 +21,7 @@ function start(map = OPEN) {
   let now = 1e12, roll = 7;
   const world = new World(map), skip = () => {};
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: () => (roll = (roll * 16807) % 2147483647) / 2147483647, cleared: skip, tell: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip } }, true, true);
+  notePulling(adventure, false); // Plants come out at once here. tests/pulling.test.ts is about pulling them.
   return { adventure, join() { const ada = world.join('Ada', 0, { x: X, z: Z, facing: 0 }); adventure.joined(ada); return ada; }, wait(ms: number) { now += ms; adventure.step(); } };
 }
 

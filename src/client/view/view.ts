@@ -20,7 +20,7 @@ import { youAre } from './decks';
 import { hasGround, heightAt, yours } from './mountain/ground';
 import { renewComing, sendComing } from './decoded';
 import { ForestView } from './forest/forest';
-import { type Batch, cullBatches, lightFrom, setLine, showLines, INK_VALUES } from './ink';
+import { type Batch, bridgesNear, cullBatches, lightFrom, setLine, showLines, INK_VALUES } from './ink';
 import { ValleyView, type LandView, type Walker } from './land';
 import { shareOf } from './areas/flora';
 import { ObjectsView } from './objects';
@@ -331,6 +331,7 @@ export class View {
     const me = game?.me;
     if (!this.blind && !this.covered) this.fitCanvas();
     if (me) {
+      bridgesNear(this.map?.wild?.decks, this.focus.x, this.focus.z);
       const { room } = this, l = room ? Math.hypot(this.land.lookFrom.x, this.land.lookFrom.z) : 1, to = this.look ?? (room ? { x: me.shown.x - this.land.lookFrom.x / l * room.up, z: me.shown.z - this.land.lookFrom.z / l * room.up } : me.shown);
       const away = this.look !== null || (this.easing !== null && !room), slow = away ? this.look?.pace ?? 260 : 110;
       const far = Math.hypot(to.x - this.focus.x, to.z - this.focus.z) > (away ? 45 : 8);

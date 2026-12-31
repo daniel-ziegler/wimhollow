@@ -89,8 +89,11 @@ export const honey: Feature = {
     if (!landed.length) return;
     mine.flying = mine.flying.filter(f => now < f.at);
     for (const { id, damage, size, from, to, goes, lasts: own } of landed) {
+      // In deep water it sinks. On a bridge it stays, as on the ground.
+      const sinks = !land.beyond(to.x, to.z) && !land.dry(to.x, to.z);
       const deep = goes !== undefined, { radius: usual, lasts: long } = deep ? HONEY.deep : HONEY, lasts = own ?? long, radius = round(usual * size);
       if (!deep) for (const p of adventure.players.values()) if (far(p, to) < HONEY.splash * size) hurtPlayer(adventure, p, damage, Math.atan2(to.x - from.x, to.z - from.z), 0);
+      if (sinks) { tell(adventure, { t: 'dry', id }); continue; }
       if (mine.ends.size >= HONEY.most) dry(adventure, mine, mine.ends.keys().next().value!);
       mine.ends.set(id, now + lasts);
       land.puddles.set(id, { ...to, radius, deep });
