@@ -28,7 +28,7 @@ import { FIRST_HEALTH, nextHealth } from './health';
 import { IMP_STATES, GRAZED, Imps, LEASH, wrap, type Imp, type ImpOrders } from './imps';
 import { blowOf, IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import { powerOf } from './kinds/ranks';
-import { givenBy, isAway, lessBy } from './shield';
+import { givenBy, isAway, lessBy, ownGrudge } from './shield';
 import { round } from '../numbers';
 
 /** Whether blows with it neither push nor stop anyone. client/elements.ts says the same. */
@@ -688,11 +688,13 @@ class Fight {
     for (const heard of SWUNG) heard(adventure, sweep.swing);
   }
 
-  /** What they threw meets someone: their right click, only further away. */
-  hurled(player: Player, who: Imp | Foe, dir: number, { damage: usual, stagger, push, drag }: Blow, move: number) {
+  /** What they threw meets someone: their right click, only further away. grudge: how many times its damage counts as Grudge. */
+  hurled(player: Player, who: Imp | Foe, dir: number, { damage: usual, stagger, push, drag }: Blow, move: number, grudge: number) {
     const { adventure } = this, piece = buildOf(adventure, player).slots.weapon, damage = round(usual * this.might(player));
     this.fights(this.hero(player));
+    using = piece && { ...piece, grudge };
     if ('kind' in who) this.hit(player, who, dir, { damage, push, ...(drag && { drag }) }, true, isCalm(piece) && !drag); else who.hit(player, damage, dir, piece?.ethereal ? 0 : stagger, true);
+    using = null;
     for (const heard of STRUCK) heard(adventure, { player, who, damage, dir, move });
   }
   /** It is back in their hand, which ends that swing. */
@@ -875,7 +877,7 @@ export const flurry = (adventure: Adventure, player: Player, dir: number, moves:
 /** Hits one enemy from afar. It never hurts people. */
 export const zap = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow) => { fightIn(adventure).zap(player, who, dir, blow); };
 /** For features/shield-throw.ts: see Fight. */
-export const hurled = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow, move: number) => { fightIn(adventure).hurled(player, who, dir, blow, move); };
+export const hurled = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow, move: number, grudge: number) => { fightIn(adventure).hurled(player, who, dir, blow, move, grudge); };
 export const caught = (adventure: Adventure, player: Player, dir: number, damage: number, move: number) => { fightIn(adventure).caught(player, dir, damage, move); };
 /** Ends a blow of theirs that hasn't landed. */
 export const cutShort = (adventure: Adventure, player: Player) => { fightIn(adventure).cutShort(player); };
@@ -888,7 +890,9 @@ let using: SlotBuild | null = null;
 /** An enemy lost health to someone, and holds it against them. Whatever goes through a blow, a blast or zap() is counted already. */
 export function resent(adventure: Adventure, player: Player, foe: number, damage: number, far: boolean) {
   const { slots } = buildOf(adventure, player), piece = using ?? (far ? slots.pendant : slots.weapon);
-  grudgesOf(adventure).add(player, foe, damage * (piece?.grudge ?? 1) * (isShield(slots.weapon?.item ?? null) || (!far && isShield(slots.offhand?.item ?? null)) ? GRUDGE.shielded : GRUDGE.damage));
+  // The Grudge of a shield is for everything that whoever has it in their main hand does, such as a burn or their pendant, and in the other hand for what they do up close. The shield itself has it already.
+  const shield = isShield(slots.weapon?.item ?? null) ? slots.weapon!.item : !far && isShield(slots.offhand?.item ?? null) ? slots.offhand!.item : null;
+  grudgesOf(adventure).add(player, foe, damage * GRUDGE.damage * ((piece?.grudge ?? 1) + (shield && piece?.item !== shield ? ownGrudge(shield) - 1 : 0)));
 }
 /** Takes an enemy away without a drop. */
 export const removeImp = (adventure: Adventure, imp: Imp) => { fightIn(adventure).imps.all.delete(imp.id); };
