@@ -10,5 +10,5 @@
 #hud:has(.slot.fresh) #steed { left: calc(50% + 977 * var(--bar)); }
 :where(.by-touch) #hud #steed { --wide: 2.75rem; left: calc(50% + 740 * var(--bar) - 1.375rem); bottom: calc(var(--floor) + 158 * var(--bar) + 3.6rem); }
 :where(.by-touch) #steed kbd { display: none; }
-@media (max-width: 660px) { #hud #steed { --wide: 2.75rem; left: auto; right: 18px; bottom: calc(var(--above) + 65px + 3.2rem); } }
+@media (max-width: 660px) { #hud #steed { --wide: 2.75rem; left: auto; right: calc(18px + 3.3rem); bottom: calc(var(--above) + 65px); } }
 body:is(.at-garden, .at-pot, .at-table) #steed { opacity: 0; pointer-events: none; visibility: hidden; }

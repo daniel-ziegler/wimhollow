@@ -3,5 +3,5 @@ import { hasCook } from './cook';
 import type { WorldMap } from './map';
 
 /** The middle of its stump, in a clearing of the Near Woods about 65 tiles from the cook, with nothing in front that would hide it. Only on the land that has the cook. */
-export const SPIRIT_AT = { x: 207, z: 275 } as const;
+export const SPIRIT_AT = { x: 206.3, z: 275.6 } as const;
 export const hasSpirit = (map: Pick<WorldMap, 'divided' | 'mountain'>) => hasCook(map);

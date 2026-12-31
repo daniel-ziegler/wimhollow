@@ -47,8 +47,9 @@ export const steed: Feature = {
     }
     if (!isPlace(land, x, z) || !ownsSteed(adventure, player) || isDown(adventure, player)) return;
     const to = { x: round(x), z: round(z as number) }, ride = rides.get(player), from = ride ?? player, most = SLACK + STEED_FAST * Math.min(QUIET, ride ? (adventure.now - ride.at) / 1000 : 0);
+    // It comes up beside whoever stands right at a wall or a tree, but not behind that.
     // No jumping ahead, no place where it couldn't stand, and through no wall.
-    if (far(from, to) > most || !passable(land, to.x, to.z) || !crosses(land, from, to)) {
+    if (far(from, to) > most || !passable(land, to.x, to.z) || !(ride ? crosses(land, from, to) : land.reaches(from, to))) {
       rides.delete(player);
       if (!land.isFree(player.x, player.z)) adventure.moveTo(player, player.x, player.z);
       adventure.news('steed', { back: true } satisfies SteedNews, player);

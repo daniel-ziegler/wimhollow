@@ -19,8 +19,8 @@ const REACH = 4.4, LEAVES = 8.5;
 /** With an angry enemy this close, a click fights. */
 const ANGRY = 5;
 const readFor = (line: string) => 1500 + line.length * 42;
-/** Where the spirit deer comes up, beside the stump: to the right on the screen, and toward you. */
-const DEER = { right: 3.3, down: 1.5 } as const;
+/** Where the spirit deer comes up, beside the stump: to the left on the screen, and toward you. */
+const DEER = { right: -3.2, down: 1.2 } as const;
 /** Something this much higher looks like one tile farther up the ground. Down the screen, along the ground. */
 const UP = 0.8391, DOWN = { x: 0.6691, z: 0.7431 };
 
@@ -42,7 +42,7 @@ export const stumpSpirit: StartScreen = app => {
   function goOn() { beats.shift(); begin(); }
   function calls() {
     const at = spiritIn(game);
-    if (at && !ownsSteed(game)) steed.show(game.land, at.x + DOWN.z * DEER.right + DOWN.x * DEER.down, at.z - DOWN.x * DEER.right + DOWN.z * DEER.down, 0.25);
+    if (at && !ownsSteed(game)) steed.show(game.land, at.x + DOWN.z * DEER.right + DOWN.x * DEER.down, at.z - DOWN.x * DEER.right + DOWN.z * DEER.down, 1.25);
   }
   const shop = () => { calls(); mapShop.open(); };
   const WAKES: Beat[] = [{ mood: 'startles', ms: STARTLES_MS }, { mood: 'angry', says: 'Huh? How dare you wake me from my slumber?', loud: true }];

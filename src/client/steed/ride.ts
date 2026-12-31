@@ -62,7 +62,7 @@ class Steed {
     const { x, z } = game.drawnAt, { land } = game, facing = game.me?.shown.facing ?? 0, pace = hypot(this.walks.x, this.walks.z), walks = pace > 1;
     let at = { x, z };
     // Right beside a wall or a tree there is no room for it, so it comes up a step away.
-    find: if (!passable(land, x, z)) for (let far = 0.2; far < 2; far += 0.2) for (let i = 0; i < 16; i++) { const p = { x: x + sin(i * PI / 8) * far, z: z + cos(i * PI / 8) * far }; if (passable(land, p.x, p.z)) { at = p; break find; } }
+    find: if (!passable(land, x, z)) for (let far = 0.2; far < 2; far += 0.2) for (let i = 0; i < 16; i++) { const p = { x: x + sin(i * PI / 8) * far, z: z + cos(i * PI / 8) * far }; if (passable(land, p.x, p.z) && land.reaches({ x, z }, p)) { at = p; break find; } }
     this.x = at.x; this.z = at.z; this.from = { x: x - at.x, y: 0, z: z - at.z, facing }; this.facing = walks ? atan2(this.walks.x, this.walks.z) : facing; this.ground = footingAt(land.map, at.x, at.z);
     this.speed = walks ? min(pace * 1.1, RIDE.fast) : 0; this.moves = walks ? 1 : 0; this.gallop = ease((this.speed - 2.4) / 3); this.turns = this.backs = this.up = this.high = 0; this.jump = null; this.lift.x = this.lift.v = this.tilt.x = this.tilt.v = this.dip.x = this.dip.v = 0;
     this.here = 0; this.pop.x = 0.2; this.pop.v = 0; this.calls++; this.mode = 'up'; this.t = 0; this.leaving = false;
