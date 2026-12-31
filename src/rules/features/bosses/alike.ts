@@ -11,7 +11,7 @@ import { hadPendant } from '../patch-steps';
 import { wayAround } from '../way';
 import { ahead, turnTo, wayTo, type Spot } from './marks';
 
-/** In their harder fights, which only the lab has for now, all bosses have more armor: it `stops` this part of every blow on top of the usual. It is off while they are stunned, which lasts `stunned` seconds there, so that a stun is worth a lot more. */
+/** In their harder fights, which only the Tollstorm has for now, bosses have more armor: it `stops` this part of every blow on top of the usual. It is off while they are stunned, which lasts `stunned` seconds there, so that a stun is worth a lot more. */
 export const GUARD = { stops: 0.2, stunned: 5 };
 /** Between their big attacks, bosses in their harder fights run after whoever they are angriest at and swing at them, for about as long as those attacks take. Tobias wants fights with bosses to go that way: this half is for the tank to hold out, and the other half is for everyone to dodge.
  * Nothing on the ground shows a swing, only how the boss draws back, and it turns along until just before, so walking doesn't help. A dash at the right moment does, and armor and health make it bearable.
