@@ -26,7 +26,7 @@ export interface ChainNews { chain: { from: number; item: ItemId; back: WearSlot
 
 /** One chain on its way. boost: Efficacy that it picked up. met: the patches that it has been to. left: where the dash that began it set out. blow: the way of the blow that began it, for whatever flies. */
 interface Spark { at: number; player: Player; id: number; boost: number; met: Set<number>; links: readonly Link[]; back: WearSlot | null; left: { x: number; z: number } | undefined; blow: number | null }
-interface Mine { jars: Map<number, number>; hits: number; hitAt: number; last: { at: number; dir: number; hit: Struck[] } | null }
+interface Mine { jars: Map<number, number>; hits: number; hitAt: number; last: { at: number; dir: number; hit: Struck[] } | null; /** When it was last enough hits. */ pecked?: number }
 interface World { sparks: Spark[]; people: Map<Player, Mine> }
 const worlds = new WeakMap<Adventure, World>();
 const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { sparks: [], people: new Map() }).get(adventure)!;
@@ -134,7 +134,8 @@ STRUCK.push((adventure, struck) => {
   // One swing is one hit, however many it meets.
   if (mine.hitAt === now) return;
   mine.hitAt = now;
-  if (++mine.hits % CHAIN.hits === 0) begin(adventure, struck.player, l => l.starts === 'hits', 'weapon', undefined, struck.dir);
+  if (CHAIN.apart && now < (mine.pecked ?? -Infinity) + CHAIN.apart) return;
+  if (++mine.hits % CHAIN.hits === 0) { mine.pecked = now; begin(adventure, struck.player, l => l.starts === 'hits', 'weapon', undefined, struck.dir); }
 });
 
 export const chains: Feature = {
