@@ -1,4 +1,5 @@
 // Moving a saved world to newer land.
+import { isBloom } from '../src/rules/blooms';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cairnsSpot } from '../src/rules/features/cairns';
@@ -192,4 +193,14 @@ it('takes bases, puzzles, people and their homes along where the start plateau g
   expect(at(90_002)).toMatchObject({ x: 60 + by.x, z: 162.5 + by.z }); expect(at(90_003)).toMatchObject({ x: 62.5 + by.x, z: 163.5 + by.z }); expect(at(90_004)).toMatchObject({ x: 480.5, z: 90.5 });
   const ada = next.save.player('ada')!, home = notes.find(([key]) => key === 'home:ada')![1] as { x: number; z: number };
   for (const spot of [ada, home]) { expect(Math.hypot(spot.x - at(90_001).x, spot.z - at(90_001).z)).toBeLessThan(5); expect(map.wild!.coast!.land(spot.x, spot.z)).toBeGreaterThan(0); }
+}, 60_000);
+
+it('lets no wide flower grow into what people built between the tall ones, and leaves all of it where it was', () => {
+  const map = LANDS['divided-10'](), wide = map.scenery.find(s => isBloom(s) && s.id === 998_000)!, x = Math.floor(wide.x) + 0.5, z = Math.floor(wide.z) + 0.5;
+  const { adventure } = start('divided-9'), put = (id: number, kind: ThingKind, x: number, z: number) => adventure.thing({ id, kind, x, z, state: {} });
+  put(90_001, 'floor', x, z); put(90_002, 'storage_chest', x + 1, z);
+  const next = start('divided-10'), things = next.adventure.load().things, land = new Land(map, [], next.wild.changes());
+  expect(things.find(t => t.id === 90_001)).toMatchObject({ x, z }); expect(things.find(t => t.id === 90_002)).toMatchObject({ x: x + 1, z });
+  expect(land.isFree(x, z)).toBe(true);
+  expect(map.scenery.filter(s => isBloom(s) && land.felled.has(s.id)).length).toBeLessThan(5);
 }, 60_000);

@@ -3,6 +3,7 @@
 // What its attacks do from which step on is in the file of each kind, and its colors are in client/view/features/coats.ts. `powerOf` puts the numbers together,
 // and `kindOf` in index.ts gives everyone the numbers of a kind on its step. Enemies aren't saved, so all of this can change.
 import { HARDER, HARDER_KEYS, harderBy } from './harder';
+import { isFinal } from './dread';
 import type { ImpKind } from './index';
 
 /** Everything that a step can change. All but the last few are multiples of what the kind does by itself, so 1 changes nothing. */
@@ -133,7 +134,7 @@ export function powerOf(kind: ImpKind, rank: number): Power {
     power = { ...values[tierOf(rank)], above };
     for (const id of extrasOf(kind, rank)) for (const [k, value] of Object.entries(EXTRAS[id]) as [keyof Power, number][]) power[k] = TIMES.has(k) ? power[k] * value : power[k] + value;
     power.worth *= 1 + ABOVE.worth * above;
-    if (HARDER.much) {
+    if (HARDER.much && !isFinal(kind, rank)) {
       for (const k of HARDER_KEYS) power[k] *= harderBy(k, stepOf(rank));
       power.haste = Math.max(values[tierOf(rank)].haste, Math.min(HARDER.quickest, power.haste));
     }

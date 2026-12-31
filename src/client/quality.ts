@@ -14,7 +14,7 @@ export const LEVELS: readonly Level[] = [
   { points: 1_000_000, ratio: 1.25, land: 0.75, plants: 8, smooth: true },
   { points: 420_000, ratio: 1, land: 0.6, plants: 4, smooth: false },
 ];
-/** The page with the spirit deer stands open beside other work, so it leaves some of the graphics chip to that. */
+/** The page with the Spirit Mount stands open beside other work, so it leaves some of the graphics chip to that. */
 const FINEST = TRY.includes('show=steed') ? 1 : 0;
 const LOW = 2, PLAINEST = LEVELS.length - 1;
 

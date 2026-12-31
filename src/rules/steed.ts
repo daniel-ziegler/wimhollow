@@ -1,4 +1,4 @@
-// Where the spirit deer can go: over ponds and low stones too, which people walk around. The browser asks it for every picture, and the rules (features/steed.ts) for every place that a rider says they are at.
+// Where the Spirit Mount can go: over ponds and low stones too, which people walk around. The browser asks it for every picture, and the rules (features/steed.ts) for every place that a rider says they are at.
 import { GATE, HEAPS, ruinOf, toRuin, WALLS } from './features/ruin';
 import type { Items } from './items';
 import type { Land } from './land';
