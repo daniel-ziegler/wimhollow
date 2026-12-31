@@ -12,6 +12,8 @@ import { keptFor } from '../places';
 import { isDishId, type DishId } from '../../../rules/dishes';
 import { isFood, type FoodId } from '../../../rules/food';
 import { BITES } from '../../fed';
+import { canThread, threadsGive, threadsUsed } from '../../threads';
+import { THREAD } from '../../../rules/golden-thread';
 import { canBeRose } from '../../../rules/features/rose';
 import { isRose, roseName } from '../../rose';
 import { OUTFIT_HEALTH, OUTFITS } from '../../../rules/features/outfits';
@@ -659,6 +661,7 @@ export const bag: StartScreen = app => {
     if (isFood(item)) return { text: 'Eat', run: () => { app.ask('food', { eat: item }); show(false); } };
     // Only on what you wear, so that it says which one it will be before it is used up.
     if (item === 'rose_binding') { const { weapon } = game.worn; return weapon && canBeRose(weapon) && !isRose(game.you, weapon) ? { text: 'Upgrade your weapon', then: `Your ${ITEMS[weapon].name} turns to ${roseName(weapon).toLowerCase()} for good`, run: () => { app.ask('rose', { bind: true }); } } : { text: 'Upgrade your weapon', off: true, then: weapon && isRose(game.you, weapon) ? `Your ${ITEMS[weapon].name} already has one` : 'Wear a silver weapon or a sickle first', run() {} }; }
+    if (item === 'golden_thread') return canThread() ? { text: 'Use it', then: `You keep ${threadsGive(threadsUsed() + 1)} health, damage and healing for good`, run: () => { app.ask('thread', { sew: true }); } } : { text: 'Use it', off: true, then: THREAD.on ? `You have used all ${THREAD.most}` : 'It does nothing right now', run() {} };
     return toolOf(item) === 'wand' ? { text: 'Start building', key: 'B', run: () => { build(); } } : null;
   }
   /** Fingers have no card until they tap something, because it takes room there. */

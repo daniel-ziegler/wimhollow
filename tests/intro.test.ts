@@ -8,7 +8,7 @@ import { GUIDE_NOTE, ownStep, ownStepNote } from '../src/rules/features/guide-st
 import { allFences, holds } from '../src/rules/features/puzzle-board';
 import { CAIRN_PLACE_IDS, gardensOf, puzzlesAt } from '../src/rules/features/puzzle-places';
 import { isPatchTime, openStep } from '../src/rules/features/patch-steps';
-import { gainXp, levelOf, xpUpTo } from '../src/rules/features/levels';
+import { gainXp, levelOf, lift, MOST_LEVEL, xpUpTo } from '../src/rules/features/levels';
 import { teach, trickle } from '../src/rules/features/teaching';
 import { RECIPES, recipesOf } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
@@ -109,7 +109,9 @@ it('has everything that the trail kept in a world saved after its end, and the c
   w.adventure.remember(`farming:grown:${key}`, true); w.adventure.remember(`mined:amber:${key}`, true); w.adventure.remember(`cooking:skill:${key}`, { learned: 1, made: ['dewberry_compote'] }); w.adventure.remember(`levels:shrines:${key}`, ['1']);
   // Spirit salt comes with the first upgrade of a cooking fire.
   w.adventure.add('cooking_fire', w.ada.x + 2, w.ada.z, { step: 2 }); w.wait(1000);
-  expect(knows(w, 'pail_lily', ...later)).toEqual(FROM_MANTIS.recipes);
+  expect(knows(w, 'pail_lily', ...later)).toEqual([...FROM_MANTIS.recipes, 'golden_thread']);
+  lift(w.adventure, w.ada, MOST_LEVEL); w.wait(1000);
+  expect(knows(w, 'golden_thread')).toEqual([]);
 }, 120_000);
 
 it('teaches every patch after the trail, step by step', () => {

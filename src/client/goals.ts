@@ -15,6 +15,8 @@ import { cookbook, mixOf } from './ui/cooking-page';
 import { openShrine, standingOf } from './levels';
 import { MOST_LEVEL } from '../rules/features/levels';
 import { worthOf } from '../rules/features/silk';
+import { THREAD } from '../rules/golden-thread';
+import { canThread, threadsUsed } from './threads';
 import { IMP_KINDS } from '../rules/features/kinds';
 import { BIOMES } from '../rules/weapon-maps';
 import { FROM_LEVEL } from '../rules/patch-order';
@@ -26,7 +28,7 @@ import type { Thing } from '../rules/things';
 import type { WimLineId } from '../rules/wim-lines';
 import type { BossKind } from '../rules/features/bosses/boss';
 import type { DishId } from '../rules/dishes';
-import { itemInfo, listItems, RECIPE_IDS, RECIPES, type ItemId, type RecipeId } from '../rules/items';
+import { itemInfo, listItems, RECIPE_IDS, RECIPES, type ItemId, type RecipeId, type Items } from '../rules/items';
 import { FROM_MANTIS } from '../rules/teaches';
 import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
@@ -283,6 +285,10 @@ function rareGoal(game: Game, { rare }: GoalsNews): Goal[] {
 }
 /** The patches of Golden silk, the strongest there are, and the first level that any of them comes at. */
 const GOLDEN = RECIPE_IDS.filter(id => 'golden_silk' in RECIPES[id].needs && isPatch(RECIPES[id].makes)), GOLDEN_FROM = Math.min(...GOLDEN.map(id => FROM_LEVEL[RECIPES[id].makes] ?? 1));
+/** All the silk that you have, in Violet, because Golden silk is made of that. */
+function inViolet({ bag: { pale_silk: pale = 0, blue_silk: blue = 0, violet_silk: violet = 0, golden_silk: golden = 0 } }: Game): number {
+  return golden * worthOf('golden_silk') + violet + Math.floor((blue + Math.floor(pale / worthOf('blue_silk'))) / worthOf('violet_silk'));
+}
 /** After the end of the story, for whoever plays on: growing stronger, one thing at a time, until there is nothing more to reach. No story quest, so it stands below those. */
 function laterGoal(game: Game, doors: boolean): Goal[] {
   const { level, have, needs, ready, top } = standingOf(game);
@@ -293,13 +299,21 @@ function laterGoal(game: Game, doors: boolean): Goal[] {
   const recipe = GOLDEN.some(id => hasOrUsed(game.bag, RECIPES[id].makes)) ? undefined : GOLDEN.find(id => game.recipes.has(id));
   if (recipe) {
     // Golden silk is made of Violet, and that of the silk that every fight brings. So it counts all of it, in Violet.
-    const { makes } = RECIPES[recipe], { pale_silk: pale = 0, blue_silk: blue = 0, violet_silk: violet = 0, golden_silk: golden = 0 } = game.bag, each = worthOf('golden_silk'), of = (listItems(RECIPES[recipe].needs).find(([item]) => item === 'golden_silk')?.[1] ?? 0) * each;
-    const silk = golden * each + violet + Math.floor((blue + Math.floor(pale / worthOf('blue_silk'))) / worthOf('violet_silk')), { name } = itemInfo(makes), reached = () => hasOrUsed(game.bag, makes);
+    const { makes } = RECIPES[recipe], silk = inViolet(game), of = (listItems(RECIPES[recipe].needs).find(([item]) => item === 'golden_silk')?.[1] ?? 0) * worthOf('golden_silk'), { name } = itemInfo(makes), reached = () => hasOrUsed(game.bag, makes);
     if (silk >= of) return [{ ...craftGoal(game, recipe), done: false, id: 'golden', reached }];
     return [{ text: `Collect Violet silk, to craft ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`, names: byName(['violet_silk', makes]), count: `${silk}/${of}`, done: false, id: 'golden', reached, places: () => [] }];
   }
+  // The best patches are sewn, or nobody knows one yet: Golden Threads, one after the other.
+  if (level >= MOST_LEVEL && canThread() && game.recipes.has('golden_thread')) return threadGoal(game);
   // With storm doors, `lateGoals` already says how far it is to the last level.
   return level < MOST_LEVEL && !doors ? reach(MOST_LEVEL) : [];
+}
+/** Craft or use the next Golden Thread. */
+function threadGoal(game: Game): Goal[] {
+  const used = threadsUsed(), count = `${used}/${THREAD.most}`, reached = () => threadsUsed() > used, silk = inViolet(game), of = (RECIPES.golden_thread.needs.golden_silk ?? 0) * worthOf('golden_silk');
+  if (game.bag.golden_thread) return [{ text: 'Take the Golden Thread in hand and use it, to grow stronger', names: byName(['golden_thread']), count, done: false, id: `thread${used}`, reached, places: () => [] }];
+  if (silk >= of) return [{ ...craftGoal(game, 'golden_thread'), done: false, id: `thread${used}`, reached }];
+  return [{ text: 'Collect Violet silk, to craft a Golden Thread', names: byName(['violet_silk', 'golden_thread']), count: `${silk}/${of}`, done: false, id: `thread${used}`, reached, places: () => [] }];
 }
 /** What you do for each step of farming and cooking (rules/features/farm-steps.ts), in short, for when it is done. */
 const FARMED: Readonly<Record<FarmStep, string>> = { pick: 'Pick a plant that grows wild', plant: 'Plant your new seed', water: 'Water your plant', harvest: 'Harvest your plant', book: 'Read the recipe book', cook: 'Cook your first dish', grow: 'Upgrade your cooking fire', kitchen: `Build a ${STATION[2]!.name}`, oven: `Build a ${STATION[3]!.name}` };
@@ -506,7 +520,9 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
   const craft = (text: string, recipe: RecipeId, word = itemInfo(RECIPES[recipe].makes).name): Omit<Goal, 'done'> => {
     const missing = listItems(RECIPES[recipe].needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item]) => item), nowhere = () => [], says = { text, crafts: [recipe], names: { [word]: RECIPES[recipe].makes, workbench: 'workbench' } } as const;
     if (!missing.length) return { ...says, places: () => near('workbench', 1.8), line: 'go.make' };
-    if (missing.includes('branch') || missing.includes('stone')) return { ...says, places: nowhere, line: 'go.sticks' };
+    // How many are still to find, because people came back to the workbench one short.
+    const loose = (['branch', 'stone'] as const).flatMap(item => { const more = ((RECIPES[recipe].needs as Items)[item] ?? 0) - (bag[item] ?? 0); return more > 0 ? [`${more} more ${NAMES[item]![more === 1 ? 0 : 1]}`] : []; });
+    if (loose.length) return { ...says, text: `${text}: ${listed(loose)}`, places: nowhere, line: 'go.sticks' };
     if (missing.includes('birch_wood')) return { ...says, places: nowhere, hover: tree, line: 'go.wood' };
     if (missing.includes('glow_gem')) {
       const planters = things.filter(t => t.kind === 'planter');
