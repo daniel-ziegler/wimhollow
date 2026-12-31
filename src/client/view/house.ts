@@ -10,6 +10,7 @@ import { COLORS } from './palette';
 import { bare, fine, join, part, put } from './shapes';
 import { board, soft, type Tones } from './soft';
 import { runOf } from './yard';
+import { isOther, otherLeaf } from './doors';
 import { archLeaf, archShape, archWindow } from './arched';
 import { onRoof, strawOn, strawRidge, strawUnder } from './house-roof';
 
@@ -227,16 +228,17 @@ export function doorShape(skin: string, open: boolean, long: number, low = false
   }
   // From its hinge at 0 to its other side, along x.
   const side = half || 1, hinge = -side * (long / 2 - 0.12), wide = half ? long - 0.125 : long - 0.24, at = (far: number) => side * far, planks = half ? 4 : 3, each = wide / planks;
-  const leaf = cut && !low ? leafOf(cut, wide, high, door, bar, metal, at) : [...Array.from({ length: planks }, (_, i) => box(each - 0.007, high - 0.07, 0.08, door, [at((i + 0.5) * each), high / 2 + 0.03, 0], 0, i % 2 ? 1.06 : 0.95)), ...(low ? [] : half ? [0.22, high - 0.2] : [0.4, high - 0.32]).map(y => box(wide - 0.04, 0.09, 0.12, metal, [at(wide / 2), y, 0]))];
+  const cloth = cut === 'curtain' && !low, leaf = isOther(cut) && !low ? otherLeaf(cut, wide, high, look, at, open) : cut && !low ? leafOf(cut, wide, high, door, bar, metal, at) : [...Array.from({ length: planks }, (_, i) => box(each - 0.007, high - 0.07, 0.08, door, [at((i + 0.5) * each), high / 2 + 0.03, 0], 0, i % 2 ? 1.06 : 0.95)), ...(low ? [] : half ? [0.22, high - 0.2] : [0.4, high - 0.32]).map(y => box(wide - 0.04, 0.09, 0.12, metal, [at(wide / 2), y, 0]))];
   if (half && !low && !cut) {
     // A slanting board on each half, so that both together make a point at the top, and a long handle.
     const rise = high - 0.52, run = wide - 0.16, lean = Math.atan2(rise, run) * side;
     leaf.push(put(box(Math.hypot(rise, run), 0.085, 0.115, metal, [0, 0, 0]), [at(wide / 2), high / 2 + 0.01, 0], [0, 0, lean]), box(0.07, high - 0.12, 0.125, trim, [at(wide - 0.035), high / 2 + 0.03, 0]));
     for (const z of [-0.085, 0.085]) leaf.push(soft(new THREE.CapsuleGeometry(0.026, 0.24, 4, 10).translate(at(wide - 0.1), 0.86, z), [golds[0], golds[1], golds[2]]), ...[0.74, 0.98].map(y => soft(new THREE.SphereGeometry(0.036, 8, 6).translate(at(wide - 0.1), y, z * 0.9), [golds[0], golds[1], golds[2]])));
-  } else if (!low) leaf.push(...[-0.075, 0.075].map(z => soft(new THREE.SphereGeometry(0.045, 10, 8).translate(at(wide - 0.11), 0.8, z), [golds[0], golds[1], golds[2]])));
+  } else if (!low && !cloth) leaf.push(...[-0.075, 0.075].map(z => soft(new THREE.SphereGeometry(0.045, 10, 8).translate(at(wide - 0.11), 0.8, z), [golds[0], golds[1], golds[2]])));
   return join([...[-1, 1].filter(s => s !== half).map(s => box(half ? 0.16 : 0.13, high, half ? 0.28 : 0.24, trim, [s * (long / 2 - 0.06), high / 2, 0])), box(half ? long : wide, 0.06, 0.24, base, [0, 0.03, 0]),
     // It turns around its hinge, to the front.
-    ...leaf.map(p => put(p, [hinge, 0, open ? 0.05 : 0], [0, open ? -side * QUARTER : 0, 0]))]);
+    // A curtain only goes aside.
+    ...leaf.map(p => put(p, [hinge, 0, open && !cloth ? 0.05 : 0], [0, open && !cloth ? -side * QUARTER : 0, 0]))]);
 }
 
 // ---- floors ----

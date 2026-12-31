@@ -62,7 +62,7 @@
 #tray .forms [aria-pressed=true] { border: 3px solid #8a4f2a; background: #fffdf5; }
 #tray .forms svg { width: 2.3rem; height: 2.3rem; }
 #tray .forms hr { flex: none; width: 2px; margin: .2rem .15rem; border: 0; border-radius: 2px; background: #b98f63; }
-#tray .forms { max-width: calc(100% - 2.4rem); box-sizing: border-box; overflow-x: auto; scrollbar-width: none; } #tray .forms button { flex: none; }
+#tray .forms { max-width: calc(78% - 3.6rem); box-sizing: border-box; flex-wrap: wrap; overflow-x: auto; scrollbar-width: none; } #tray .forms button { flex: none; }
 
 body.tray :is(#furniture, #hotbar, #worn, #satchel, #homeward, #furnish, #tools, #hint, #punch, #dash, #fireball, #abilities, #spirit) { visibility: hidden; }
 
@@ -81,7 +81,7 @@ body.tray :is(#furniture, #hotbar, #worn, #satchel, #homeward, #furnish, #tools,
   #tray .deeds button { width: 3.6rem; } #tray .deeds i { width: 2.9rem; height: 2.9rem; }
   #tray .deeds span { padding: .05rem .3rem .1rem; border-radius: .5rem; background: #fdf4df; font-size: .7rem; }
   #tray .more { left: 2.6rem; }
-  #tray .forms { left: .4rem; bottom: calc(100% + 5.9rem); padding: .35rem; } #tray .forms button { width: 4.6rem; height: 3.4rem; font-size: .7rem; }
+  #tray .forms { left: .4rem; max-width: calc(100% - .8rem); flex-wrap: nowrap; bottom: calc(100% + 5.9rem); padding: .35rem; } #tray .forms button { width: 4.6rem; height: 3.4rem; font-size: .7rem; }
 }
 
 /* What a part of the tray does, over it. */
