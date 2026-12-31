@@ -1,6 +1,8 @@
 // Every sound that the sound lab goes through (?test=sound), and how to hear each in a real fight. A new sound of a fight gets a line here.
 import { ELEMENT_IDS } from '../../../rules/patchwork';
 import { HEARD, type Heard } from './heard';
+import { DRY } from '../../makings/dry-sounds';
+import { newestOf } from '../../makings/new-sounds';
 import type { Game } from '../../game';
 import type { Happening } from '../../fight';
 import type { Element } from '../../pack/look';
@@ -28,9 +30,10 @@ const judged = ([begins, today, other]: Heard): string => {
 };
 export const ROUNDS: Readonly<Record<string, Round>> = {
   ...Object.fromEntries(Object.entries(HEARD).map(([key, h]): [string, Round] => [key, { round: 1, says: judged(h), ...(h[0] && { take: h[0] }) }])),
+  ...Object.fromEntries(Object.keys(DRY).map((key): [string, Round] => [key, { round: 1, says: 'dry and short now, without bells or notes. The earlier versions are below.', take: 'dry' }])),
   ...Object.fromEntries([0, 1, 2, 3, 4, 5].flatMap((move): [string, Round][] => [
     [`swing.moonsliver.${move}`, { round: 2, take: 'silk', says: 'a gentler swish with a little thin metal in it. Two more versions are below.' }],
-    [`hit.moonsliver.${move}`, { round: 2, take: 'silver', says: 'a real blade slicing, and silver that rings. The chop and the punch are gone. Two more versions are below.' }],
+    [`hit.moonsliver.${move}`, { round: 2, take: newestOf(`hit.moonsliver.${move}`), says: move ? 'a real blade slicing, and no ring after it. The chop and the punch are gone. Two more versions are below.' : 'a real blade slicing, and silver that rings. The chop and the punch are gone. Two more versions are below.' }],
   ])),
 };
 export const roundOf = (key: string) => ROUNDS[key]?.round ?? 1;
@@ -91,9 +94,9 @@ const MORE: { readonly [W in WeaponName]?: readonly (readonly [key: string, name
     ['pops', 'You hit somebody it marked', '', 0, g => ({ t: 'pops', by: g.you, ...at(g), dir: 0, n: 0 }), 'imp'],
   ],
   moonwood_lantern: [
-    ['hop', 'Its light jumps on', 'Up a scale, one step higher with each jump. You hear the first here.', 0, g => ({ t: 'hop', by: g.you, ...at(g), dir: 0, n: 0 })],
-    ['warded', 'Right click: light wraps around a friend', '', 'right', g => ({ t: 'warded', by: g.you, ...at(g), dir: 0, n: 0 })],
-    ['saved', 'Right click: it keeps somebody from falling', 'When the light takes the blow that would have been the last.', 'right', g => ({ t: 'saved', by: g.you, ...at(g), dir: 0, n: 0 })],
+    ['hop', 'A note bounces on', 'One string for each bounce, on through the melody of its song. You hear the first here.', 0, g => ({ t: 'hop', by: g.you, ...at(g), song: 0, n: 0 })],
+    ['song', 'Right click: on to the next song', 'Its chord.', 'right', g => ({ t: 'song', by: g.you, ...at(g), song: 1, n: 0 })],
+    ['chorus', 'Right click after Shift: the strong song for everyone', '', 'right', g => ({ t: 'chorus', by: g.you, ...at(g), song: 0, n: 0 })],
   ],
   storm_staff: [
     ['shot', 'Right click: the magic bolt leaves', 'Shown at half strength when you hear it alone.', 'right', g => ({ t: 'shot', by: g.you, ...at(g), dir: 0, n: 5 })],
@@ -177,13 +180,18 @@ const SCENES: readonly (readonly [sound: SceneSound, name: string, says: string,
   ['sewn', 'The new pocket is sewn on', 'Half a second after that.', null],
   ['pick', 'Choosing an outfit: you look at one', '', null],
   ['wear', 'Choosing an outfit: you put it on', '', null],
+  ['spool', 'Golden Thread: it leaves your hand', '', null],
+  ['stitch', 'Golden Thread: each half turn around you', 'Six to twelve times, each higher than the one before.', null],
+  ['tighten', 'Golden Thread: it pulls tight', 'Runs into the next one.', null],
+  ['threaded', 'Golden Thread: it is in you', 'You burst open and come down stronger.', null],
+  ['unwound', 'Golden Thread: it falls off you', 'When you walk off or are hit.', null],
 ];
 const BIG: readonly Entry[] = [
   you('slash.cub.big', TONIGHT, 'Elite Thistle cub: its long last slash', 'It draws back for most of a second, then tears far ahead.', g => ({ t: 'slash', kind: 'cub', imp: -1, ...at(g), big: true } as unknown as Happening), { does: 'wait', meet: 'cub.elite', feel: sword, dread: true }),
   you('slash.thistlurk.big', TONIGHT, 'Elite Thistlurk: it whirls back', 'Straight back along the way that it came.', g => ({ t: 'slash', kind: 'thistlurk', imp: -1, ...at(g), big: true } as unknown as Happening), { does: 'wait', meet: 'thistlurk.elite', feel: sword, dread: true }),
 ];
 /** What else came with them, and stands in its place among the weapons and enemies. */
-const isTonight = (key: string) => /\.(nightglass_\w+|moonwood_lantern|emberwood_greatbow|barkguard|huffball|prismhorn)(\.|$)/.test(key) || ['hop', 'warded', 'saved', 'cracks', 'lets-out', 'sends', 'comes', 'pops', 'bow.bolt', 'bow.huge', 'bow.bursts', 'bow.winds', 'bow.hops', 'crouch.imp', 'spring.imp', 'brace.oompaw', 'toot.oompaw'].includes(key);
+const isTonight = (key: string) => /\.(nightglass_\w+|moonwood_lantern|emberwood_greatbow|barkguard|huffball|prismhorn)(\.|$)/.test(key) || ['hop', 'song', 'chorus', 'cracks', 'lets-out', 'sends', 'comes', 'pops', 'bow.bolt', 'bow.huge', 'bow.bursts', 'bow.winds', 'bow.hops', 'crouch.imp', 'spring.imp', 'brace.oompaw', 'toot.oompaw'].includes(key);
 const SCARY: Readonly<Record<string, string>> = { 'crouch.imp': 'imp.elite', 'spring.imp': 'imp.elite', 'brace.oompaw': 'oompaw.elite', 'toot.oompaw': 'oompaw.elite' };
 const named = ({ group, name }: Entry): string => { const all = group === 'Enemies' ? name : `${group}: ${name.startsWith('An Elite') ? name : name[0]!.toLowerCase() + name.slice(1)}`; return all[0]!.toUpperCase() + all.slice(1); };
 const USUAL: readonly Entry[] = [

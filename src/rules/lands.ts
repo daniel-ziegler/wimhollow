@@ -184,7 +184,7 @@ export const LANDS = {
   'camped-4': () => withCamps(withBlooms(withWiderField(dividedWhole())), CAMPS_BEFORE),
   /** `divided-12` with fifteen camps, and the Watered Garden among the Giant Flowers, for people of its level. */
   'camped-5': () => withCamps(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole())))), CAMPS_WITHOUT_LATE),
-  /** The same with the two camps that end at the hard bosses, the Knightshift and the Snufferer. */
+  /** The same with the two camps that end at the hard bosses, Brightbeard and the Pandragon. */
   'camped-6': () => withCamps(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole())))), CAMPS_WITHOUT_FROZEN),
   /** The same with a camp on the mountain, the Frozen Five. */
   'camped-7': () => withCamps(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole()))))),

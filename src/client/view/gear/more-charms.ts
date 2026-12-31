@@ -167,11 +167,15 @@ const FELT: Record<Element | 'braid' | 'cup' | 'honey' | 'tinder' | 'owl' | 'fro
 };
 export const elementPatch = (e: keyof typeof FELT) => one(disc(0.18, 0.06, FELT[e].button, [0, 0.19, 0]), round(new THREE.TorusGeometry(0.17, 0.016, 8, 36), CREAM, [0, 0.19, 0.02]), ...flat(0, 0.18, 0.032, 0.055, 0.044), ...FELT[e].sign());
 
+/** A greater element patch: two of its signs on one line. */
+export const greater = (e: 'fire' | 'wind') => one(...[-1, 1].map(s => disc(0.15, 0.06, FELT[e].button, [s * 0.14, 0.19, 0])), ...FELT[e].sign());
+
 /** Longer connectors for spirit energy: a glass bead on felt for each square. */
 export const beads = (at: readonly (readonly [x: number, y: number])[]) => one(stick(at.map(([x, y]) => [x, y, 0] as [number, number, number]), 0.022, GOLD), ...at.map(([x, y]) => round(ball(18, 14), [0x5a8fb8, 0xa4dcf0, 0xf4feff], [x, y, 0.01], O, 0.085)));
 
 /** The patches that cast a spell: a dark scroll of cloth, rolled at both ends, with what it casts on its front. The pictures are drawn in scripts/items/elements.mjs. */
 const SPELL: Record<Spell, () => THREE.BufferGeometry[]> = {
+  spirit: () => [round(ball(18, 14), [0x7f9fd0, 0xc9e2ff, 0xffffff], [0, 0.27, 0.05], O, [0.08, 0.08, 0.05])],
   fireball: () => [round(ball(18, 14), [0xc9452a, 0xf2803d, 0xffb066], [0, 0.27, 0.05], O, [0.085, 0.085, 0.05]), bare(round(ball(12, 10), GOLD, [0.01, 0.26, 0.085], O, [0.045, 0.045, 0.03]))],
   bolt: () => [stick([[0.04, 0.37, 0.05], [-0.04, 0.28, 0.05], [0.04, 0.26, 0.05], [-0.03, 0.16, 0.05]], 0.022, GOLD)],
   heals: () => [round(new THREE.BoxGeometry(0.05, 0.17, 0.04, 2, 4, 2), TONES.leaf, [0, 0.27, 0.05]), round(new THREE.BoxGeometry(0.17, 0.05, 0.04, 4, 2, 2), TONES.leaf, [0, 0.27, 0.05])],

@@ -22,7 +22,7 @@ export const town: Camp = {
     // ---- the jetty and the net lofts ----
     s.put('fishbarrel', 19, -37.2, FRONT); s.put('fishstall', 15.6, -29.4, FRONT); s.put('pierlamp', 6, -43.6, FRONT); s.put('pierlamp', 19.4, -30.6, FRONT); s.put('boat', 22, -33.2, FRONT + 0.9); s.put('crates', 18.8, -32.2, FRONT);
     const jetty = s.squad([['netter', 'veteran', 15.4, -32.6], ['imp', 'scrapper', 13, -34.6], ['imp', 'scrapper', 17, -35.2]], { near: 6 });
-    s.put('netrack', 31, -16, FRONT); s.put('netrack', 26.6, -14.4, FRONT + 0.1); s.put('netrack', 18.6, -26, FRONT); s.put('smokehut', 21, -14, FRONT); s.put('fishstall', 29.4, -11.4, FRONT); s.put('crates', 20.4, -10.6, FRONT); s.put('hut', 32.6, -25, FRONT + 0.2); s.put('fishbarrel', 29, -26, FRONT); s.put('logseat', 25.4, -25.4, FRONT); s.put('bunting', 26, -27.8, FRONT);
+    s.put('netrack', 31, -16, FRONT); s.put('netrack', 26.6, -14.4, FRONT + 0.1); s.put('netrack', 18.6, -26, FRONT); s.put('smokehut', 21, -14, FRONT); s.put('fishstall', 29.4, -11.4, FRONT); s.put('crates', 20.4, -10.6, FRONT); s.put('hut', 32.6, -25, FRONT + 0.2); s.put('fishbarrel', 29, -26, FRONT); s.put('logseat', 28.8, -22.6, FRONT); s.put('bunting', 30.6, -28.4, FRONT);
     const lofts = s.squad([['netter', 'veteran', 27.6, -19.6], ['imp', 'elite', 24, -22], ['netter', 'scrapper', 21, -18.6]], { near: 6.5 });
     s.chest(31.6, -19.4, { near: 8, gives: { blue_silk: 1, golden_acorn: 1 } });
     // ---- the quiet square between them ----

@@ -27,19 +27,22 @@ import { emberwoodGreatbow } from './gear/emberwood-greatbow';
 import { nightglassShield } from './gear/nightglass-shield';
 import { bellringer, cloudStaff, edelweissSpear, frostfang, moonsliver, birchBow, silverShield, stormStaff } from './gear/second-tier';
 import { nightglassDaggers } from './gear/daggers';
-import { moonwoodLantern } from './gear/lantern';
+import { moonwoodHarp } from './gear/harp';
 import { silverKnives } from './gear/offhands';
 import type { Grip, Shape } from './items';
+import { THREAD_ITEMS, type HigherThread } from '../../rules/golden-thread';
 import { greatsword } from './thorn-sword';
 
+const higherThreads = Object.fromEntries(Object.keys(THREAD_ITEMS).map(id => [id, goldenThread])) as Record<HigherThread, () => Shape>;
 export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   greatsword: () => ({ solid: greatsword() }),
-  moonsliver, nightglass_daggers: nightglassDaggers, nightglass_halberd: nightglassHalberd, frostfang, bellringer, ramhorn_bow: () => birchBow(), emberwood_crossbow: emberwoodCrossbow, emberwood_greatbow: () => emberwoodGreatbow(), cloud_staff: cloudStaff, moonwood_lantern: moonwoodLantern, storm_staff: stormStaff, edelweiss_spear: edelweissSpear,
+  moonsliver, nightglass_daggers: nightglassDaggers, nightglass_halberd: nightglassHalberd, frostfang, bellringer, ramhorn_bow: () => birchBow(), emberwood_crossbow: emberwoodCrossbow, emberwood_greatbow: () => emberwoodGreatbow(), cloud_staff: cloudStaff, moonwood_lantern: moonwoodHarp, storm_staff: stormStaff, edelweiss_spear: edelweissSpear,
   bloom_staff: bloomStaff, harvest_sickle: harvestSickle, acorn_maul: acornMaul,
   acorn_shield: acornShield, silver_shield: silverShield, nightglass_shield: nightglassShield, silver_knives: silverKnives, willow_bow: () => willowBow(), wooden_quiver: woodenQuiver,
   clover_boots: cloverBoots, ember_clogs: emberClogs, lightning_pendant: lightningPendant, life_pendant: lifePendant,
   yellow_pendant: yellowPendant, blue_pendant: bluePendant,
   fire_patch: () => more.elementPatch('fire'), lightning_patch: () => more.elementPatch('lightning'), life_patch: () => more.elementPatch('life'),
+  lesser_fire: () => more.elementPatch('fire'), greater_fire: () => more.greater('fire'), lesser_wind: () => more.elementPatch('wind'), greater_wind: () => more.greater('wind'), spirit_bolt: () => more.spellPatch('spirit'), seed_pod: more.firecracker,
   fireball_patch: () => more.spellPatch('fireball'), bolt_patch: () => more.spellPatch('bolt'), healing_patch: () => more.spellPatch('heals'), knife_patch: () => more.spellPatch('knives'),
   whirlwind_patch: () => more.spellPatch('whirlwind'), claw_patch: () => more.spellPatch('claw'), sunbeam_patch: () => more.spellPatch('sunbeam'),
   wind_patch: () => more.elementPatch('wind'), shadow_patch: () => more.elementPatch('shadow'), radiance_patch: () => more.elementPatch('radiance'), friendship_braid: () => more.elementPatch('braid'), acorn_cup: () => more.elementPatch('cup'), honey_drop: () => more.elementPatch('honey'), night_owl: () => more.elementPatch('owl'), tinderbox: () => more.elementPatch('tinder'),
@@ -62,7 +65,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   ...GARDEN_ITEMS,
   recipe_book: cookingBook, moon_piece: moonPiece, homeward_button: homewardButton, spirit_whistle: spiritWhistle, deeper_backpack: deeperBackpack, flax_backpack: flaxBackpack, amber_backpack: amberBackpack, golden_backpack: goldenBackpack,
   whet_amber: amberWhetstone, whet_silver: silverWhetstone,
-  pick_stone: stonePick, pick_amber: amberPick, pick_silver: silverPick, pick_rose: rosePick, pick_night: nightPick, dawnsilver, rose_quartz: roseQuartz, rose_binding: roseBinding, golden_thread: goldenThread, nightglass, ...GEM_CHIPS, ...WOOD_ITEMS,
+  pick_stone: stonePick, pick_amber: amberPick, pick_silver: silverPick, pick_rose: rosePick, pick_night: nightPick, dawnsilver, rose_quartz: roseQuartz, rose_binding: roseBinding, golden_thread: goldenThread, ...higherThreads, nightglass, ...GEM_CHIPS, ...WOOD_ITEMS,
   ...CROP_ITEMS, ...DISH_SHAPES, fine_star_salad: fineSalad, ...SHINING_SHAPES, ...DELICIOUS_SHAPES, ...EXQUISITE_SHAPES,
    pale_silk: silk.paleSilk, blue_silk: silk.blueSilk, violet_silk: silk.violetSilk, golden_silk: silk.goldenSilk,
    golden_mane: trophies.goldenMane, whirl_eye: trophies.whirlEye, mountain_heart: trophies.mountainHeart,   

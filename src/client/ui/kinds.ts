@@ -5,7 +5,7 @@
 // - A rare material: a gold star in the corner, and a violet one if it is epic or legendary.
 // - Everything else is plain. pictures.ts puts these into every picture of an item.
 import { itemInfo, WEAR, type ItemId, type WearSlot } from '../../rules/items';
-import { isPatch, pieceOf, type Cell } from '../../rules/patchwork';
+import { isPatch, elementOf, pieceOf, type Cell } from '../../rules/patchwork';
 import { isWire, wireAlone } from './wire';
 import { ELEMENTS, NIGHT, outlineOf, trimOf, typeOf } from './patch-shapes';
 import { sews } from './stats';
@@ -38,7 +38,7 @@ export const SLOT_COLORS: Record<WearSlot, string> = { weapon: '#d9604c', offhan
 const CLOTH = { charm: ['#fbf3dc', '#d08a4e'], chain: ['#fbf3dc', '#d08a4e'], connector: ['#dba869', '#7a4a2b'], heart: ['#f6bcb5', '#b8475a'], spell: [NIGHT.cloth, NIGHT.edge] } as const;
 function clothOf(item: ItemId): readonly [color: string, thread: string] {
   const type = typeOf(item);
-  return type === 'element' ? [ELEMENTS[pieceOf(item)!.turns!].edge, '#fff3da'] : CLOTH[type];
+  return type === 'element' ? [ELEMENTS[elementOf(item)!].edge, '#fff3da'] : CLOTH[type];
 }
 
 /** How a corner looks: round, cut off, or with a round bite taken out of it. */
@@ -85,7 +85,7 @@ function patch(item: ItemId, outline: boolean): string {
   const seams = cells.flatMap(([x, y]) => [[1, 0], [0, 1]].flatMap(([dx, dy]) => (cells.some(c => c[0] === x + dx! && c[1] === y + dy!) ? [`M${(x + dx!) * size + dy! * 9} ${(y + dy!) * size + dx! * 9}${dx ? 'v' : 'h'}${size - 18}`] : []))).join('');
   const dashes = `stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round" fill="none"`;
   return `<g transform="translate(${50 - wide * size / 2} ${50 - tall * size / 2})">${outline ? `<path d="${edge}" fill="#fff" fill-opacity=".13"/><path d="${around(cells, size, 3, size * 0.18)}${seams}" stroke="#fbf3dc" opacity=".75" ${dashes}/>`
-    : `<pattern id="small-weave" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0h4v4h-4zM4 4h4v4h-4z" fill="#fff" fill-opacity=".34"/><path d="M4 0h4v4h-4zM0 4h4v4h-4z" fill="#6b4a34" fill-opacity=".1"/></pattern><path d="${edge}" fill="${color}"/><path d="${edge}" fill="${woven ? 'url(#small-weave)' : 'none'}" stroke="${SOFT}" stroke-width="3.4" stroke-linejoin="round"/>${inner && `<path d="${inner}" fill="${ELEMENTS[pieceOf(item)!.turns!].cloth}"/>`}<path d="${sewn}${seams}" stroke="${thread}" ${dashes}/>${trimOf(item, cells, size, SOFT)}`}</g>`;
+    : `<pattern id="small-weave" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0h4v4h-4zM4 4h4v4h-4z" fill="#fff" fill-opacity=".34"/><path d="M4 0h4v4h-4zM0 4h4v4h-4z" fill="#6b4a34" fill-opacity=".1"/></pattern><path d="${edge}" fill="${color}"/><path d="${edge}" fill="${woven ? 'url(#small-weave)' : 'none'}" stroke="${SOFT}" stroke-width="3.4" stroke-linejoin="round"/>${inner && `<path d="${inner}" fill="${ELEMENTS[elementOf(item)!].cloth}"/>`}<path d="${sewn}${seams}" stroke="${thread}" ${dashes}/>${trimOf(item, cells, size, SOFT)}`}</g>`;
 }
 const MEDAL = `<path d="M${Array.from({ length: 24 }, (_, i) => { const a = i / 24 * Math.PI * 2, r = i % 2 ? 41 : 48; return `${(50 + Math.sin(a) * r).toFixed(1)} ${(50 - Math.cos(a) * r).toFixed(1)}`; }).join('L')}Z" fill="#f3b93c" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><circle cx="50" cy="50" r="35" fill="#8476cf" stroke="${INK}" stroke-width="2.5"/>`;
 

@@ -43,7 +43,7 @@ export type FireballNews =
   /** Only to whoever threw it, where a board can make this quicker: ready again in so many milliseconds. */
   | { t: 'ready'; ms: number };
 
-interface Ball { id: number; by: Player; x: number; z: number; way: number; left: number; radius: number; /** Whom it turns to. */ to: ReturnType<typeof enemiesNear>[number] | null; /** Whom it is flying into. */ meets: ReturnType<typeof touched>; /** How strong it is. */ part: number; /** What it is made of besides fire. */ own: readonly Element[]; /** It never turns. */ flung: boolean }
+interface Ball { id: number; by: Player; x: number; z: number; way: number; left: number; radius: number; /** Whom it turns to. */ to: ReturnType<typeof enemiesNear>[number] | null; /** Whom it is flying into. */ meets: ReturnType<typeof touched>; /** How strong it is. */ part: number; /** What it is made of besides fire. */ own: readonly Element[]; /** How strong its fire is, see soak(). */ might: number; /** It never turns. */ flung: boolean }
 interface Spells { next: number; balls: Ball[]; ready: Map<string, number>; later: { at: number; run: () => void }[] }
 const worlds = new WeakMap<Adventure, Spells>();
 const spellsIn = (adventure: Adventure): Spells => worlds.get(adventure) ?? worlds.set(adventure, { next: 1, balls: [], ready: new Map(), later: [] }).get(adventure)!;
@@ -53,7 +53,7 @@ function burst(adventure: Adventure, ball: Ball, first: ReturnType<typeof touche
   // Something else may have beaten them on its last bit of the way.
   if (first && 'kind' in first && first.state === 'dead') first = null;
   tell(adventure, { t: 'burst', id: ball.id, x: round(ball.x), z: round(ball.z) });
-  if (adventure.gear) scorch(adventure, ball.by, ball, ball.way, first, ball.part, ball.own); else blast(adventure, ball.by, ball, ball.way, first, FIREBALL);
+  if (adventure.gear) scorch(adventure, ball.by, ball, ball.way, first, ball.part, ball.own, ball.might); else blast(adventure, ball.by, ball, ball.way, first, FIREBALL);
 }
 
 /** The angle from where it flies to somebody. */
@@ -91,8 +91,8 @@ function fly(adventure: Adventure, ball: Ball, far: number, turns = true): boole
 }
 
 /** One ball. An enemy or a wall right in front of them stops it at once. aimed: a patch throws it, straight to there, or straight on for null. */
-export function send(adventure: Adventure, player: Player, way: number, bigger: number, part: number, own: readonly Element[] = [], aimed?: { x: number; z: number } | null) {
-  const spells = spellsIn(adventure), far = FIREBALL.range * bigger, flung = aimed !== undefined, ball: Ball = { id: spells.next++, by: player, x: player.x, z: player.z, way, left: far, radius: (flung ? FIREBALL.straight : FIREBALL.radius) * bigger, to: null, meets: null, part, own, flung };
+export function send(adventure: Adventure, player: Player, way: number, bigger: number, part: number, own: readonly Element[] = [], aimed?: { x: number; z: number } | null, might = 1) {
+  const spells = spellsIn(adventure), far = FIREBALL.range * bigger, flung = aimed !== undefined, ball: Ball = { id: spells.next++, by: player, x: player.x, z: player.z, way, left: far, radius: (flung ? FIREBALL.straight : FIREBALL.radius) * bigger, to: null, meets: null, part, own, might, flung };
   if (!flung) ball.to = follows(adventure, ball);
   tell(adventure, { t: 'ball', id: ball.id, by: player.id, x: round(ball.x + Math.sin(way) * START), z: round(ball.z + Math.cos(way) * START), way: round(way), far: round(far), ...at(ball), ...(flung && { flung }), ...(aimed && { to: [round(aimed.x), round(aimed.z)] }) });
   if (fly(adventure, ball, START, false)) spells.balls.push(ball);

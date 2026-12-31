@@ -5,7 +5,7 @@ import { CALM, FALLS, REVIVE, wakesAt } from './revive';
 import { STEP_MS, WALK_SPEED } from '../config';
 import { isShield, lacksQuiver, wearOf, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
-import { DAGGER_ROUNDS } from './dagger-rounds';
+import { DAGGERS } from './dagger-rounds';
 import { Dens } from './dens';
 import { acted, buildOf, type SlotBuild } from './build';
 import { prizeOf, STRONGHOLD } from './hunts';
@@ -166,11 +166,11 @@ export const WEAPONS = {
     { time: 450, contact: 165, damage: 4.5, stagger: 5, push: 0, pull: 0, charges: true },
     { time: 970, contact: 485, damage: 8.5, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
   ], special: { time: 640, contact: 250, damage: 9, stagger: 14, push: 9, pull: 0, reach: 3.2, charges: true } },
-  /** See lantern.ts. Two throws of a light that hops from one to the next, and a third that hops twice as often. What each hop does is LANTERN in healing.ts. */
+  /** See harp.ts. Two swings that each send out a note which bounces from one to the next, and a third whose note bounces twice as often. What each bounce does is HARP in healing.ts. */
   moonwood_lantern: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, walks: 0.7, loose: true, moves: [
-    { time: 600, contact: 230, damage: 5, stagger: 5, push: 0, pull: 0, charges: true },
-    { time: 600, contact: 230, damage: 5, stagger: 5, push: 0, pull: 0, charges: true },
-    { time: 900, contact: 420, damage: 5, stagger: 12, push: 0, pull: 0, charges: true },
+    { time: 600, contact: 230, damage: 3.5, stagger: 5, push: 0, pull: 0, charges: true },
+    { time: 600, contact: 230, damage: 3.5, stagger: 5, push: 0, pull: 0, charges: true },
+    { time: 900, contact: 420, damage: 3.5, stagger: 12, push: 0, pull: 0, charges: true },
   ], special: { time: 560, contact: 170, damage: 20, stagger: 30, push: 6, pull: 0, reach: 3.4, charges: true } },
   /** It takes both hands. Two quick stabs, a longer one, and a bigger one. You walk almost as fast as ever. The special is up to three stabs in a dash, and spear.ts says how many. */
   edelweiss_spear: { reach: 2.95, arc: 1.7, most: 8, hearts: 0, from: 6.8, line: 0.5, tip: { from: 0.6, harder: 1.5 }, walks: 0.88, moves: [
@@ -192,7 +192,7 @@ export const WEAPONS = {
     { time: 1030, contact: 415, damage: 42, stagger: 36, push: 1.4, pull: 0.3, reach: 3.1, line: 1.2, charges: true },
   ], special: { time: 1200, contact: 270, damage: 30, stagger: 18, push: 3, pull: 0, reach: 3, arc: Math.PI, charges: true, afar: true } },
   /** Two short blades, one in each hand. They are quick and light, reach hardly further than an arm, and you walk nearly as fast as ever. All their numbers are in dagger-rounds.ts. */
-  nightglass_daggers: { ...DAGGER_ROUNDS[2] },
+  nightglass_daggers: DAGGERS,
   /** With the newer kind of gear a shield is a weapon, safe and heavy: a bash from the right, one from the left, and then a bigger one that charges ahead with the whole body. The first two hardly push, or the last would miss. What its right click does is in shield.ts. */
   acorn_shield: { reach: 1.25, arc: 1.2, most: 6, hearts: 0, from: 3.8, moves: [
     { time: 600, contact: 280, damage: 11, stagger: 17, push: 1.5, pull: 0.5, reach: 1.45, arc: 1, charges: true },
@@ -921,8 +921,8 @@ class Fight {
     }
     // A rare enemy has its rarer thing for sure.
     if (den?.rare && !parts.length) for (const p of adventure.players.values()) if (imp.hitBy.has(adventure.key(p))) { const item = RARE_DROPS[den.rare]; adventure.give(p, { [item]: 1 }); this.won(p, imp, item); adventure.news('bag', { got: item }, p); }
-    // The last of a stronghold: the prize is for everyone who helped with any of them.
-    if (den && strong && !den.left && !parts.length) {
+    // The last of a stronghold: the prize is for everyone who helped with any of them. Those who guard a puzzle have none, because the recipe is there.
+    if (den && strong && !den.post && !den.left && !parts.length) {
       for (const p of adventure.players.values()) if (den.helped!.has(adventure.key(p))) for (const item of prizeOf(strong)) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); adventure.news('bag', { got: item }, p); }
       den.helped!.clear();
     }

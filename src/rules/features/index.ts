@@ -1,5 +1,6 @@
 // Every feature of the prototype. Each one is a file of its own, and only that feature's owner changes it.
 import { abilities } from './abilities';
+import './embers';
 import { letGo as release } from './release';
 import { spirit } from './spirit';
 import { firstEnergyFeature as firstEnergy } from './first-energy';
@@ -86,10 +87,10 @@ import { twirling } from './twirl';
 import { shieldThrow } from './shield-throw';
 import { daggers } from './daggers';
 import { halberd } from './halberd';
-import { lantern } from './lantern';
+import { harp } from './harp';
 import { nightglassShield } from './nightglass-shield';
 import { rose } from './rose';
-import { thread } from './golden-thread';
+import { thread } from './thread-sewing';
 import { spear } from './spear';
 import { storm } from './storm-staff';
 import { tiers } from './tiers';
@@ -138,6 +139,6 @@ import { wim } from './wim';
 
 export type { Feature } from './feature';
 // The first two, because they change how far the group is and what people have before anything else looks at it.
-export const FEATURES = { rose, thread, knacks, olderTrail, olderGear, canoe, puzzle, cairns, crow, ruin, cave, chest, gear, gathering, pulling, mining, chopping, ghostCook, plants, placing, combat, nicks, dash, crafting, silk, building, furnishing, storage, waves, honey, nets: netting, healer, tending, tendrils, hogs, hollow, mist, revive, bag, toad, bosses, fireball, ending, bellstilt, crags, goals, map, look, outfits, wim, folk, cook, teaching, patchLessons, patchwork, build, abilities, spirit, firstEnergy, release, energy, elements, simmer, stacks, keen, tags, guard, healing, helping, levels, farming, rain, wildCrops, sprouts, reaping, food, spices, cooking, slicing, ghostGardener, guide, regions, borders, finds, campGrounds, rally, testing, buckle, boots, bow, crossbow, greatbow, greatsword, rightClicks, moreRightClicks, twirling, tiers, storm, spear, daggers, halberd, lantern, nightglassShield, between, chains, echoes, stars, bee, larder, shell, tough, magpie, ways, views, givenBack, offhands, shieldThrow, trader, homeward, waystones, weaponMaps, riddles, requests, beachGate, market, tower, mending, night, chatting, isles, smallRuins, glowTrail, builds, stumpSpirit, steed } as const satisfies Record<string, Feature>;
+export const FEATURES = { rose, thread, knacks, olderTrail, olderGear, canoe, puzzle, cairns, crow, ruin, cave, chest, gear, gathering, pulling, mining, chopping, ghostCook, plants, placing, combat, nicks, dash, crafting, silk, building, furnishing, storage, waves, honey, nets: netting, healer, tending, tendrils, hogs, hollow, mist, revive, bag, toad, bosses, fireball, ending, bellstilt, crags, goals, map, look, outfits, wim, folk, cook, teaching, patchLessons, patchwork, build, abilities, spirit, firstEnergy, release, energy, elements, simmer, stacks, keen, tags, guard, healing, helping, levels, farming, rain, wildCrops, sprouts, reaping, food, spices, cooking, slicing, ghostGardener, guide, regions, borders, finds, campGrounds, rally, testing, buckle, boots, bow, crossbow, greatbow, greatsword, rightClicks, moreRightClicks, twirling, tiers, storm, spear, daggers, halberd, harp, nightglassShield, between, chains, echoes, stars, bee, larder, shell, tough, magpie, ways, views, givenBack, offhands, shieldThrow, trader, homeward, waystones, weaponMaps, riddles, requests, beachGate, market, tower, mending, night, chatting, isles, smallRuins, glowTrail, builds, stumpSpirit, steed } as const satisfies Record<string, Feature>;
 export type FeatureName = keyof typeof FEATURES;
 export const isFeatureName = (value: unknown): value is FeatureName => typeof value === 'string' && Object.hasOwn(FEATURES, value);

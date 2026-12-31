@@ -87,19 +87,25 @@ export type IsleNews =
   | { t: 'burst'; x: number; z: number; radius: number }
   | { t: 'bump'; id: number }
   | { t: 'sound'; what: 'horn' | 'gate' | 'storm' | 'break' | 'shatter' | 'coin' | 'out' | /** Nobody is left there. */ 'cleared' }
-  | { t: 'links'; links: readonly (readonly [x: number, z: number, look: LampLook, to: number, /** Where that one lives, for whoever is too far away to see it. */ home: readonly [x: number, z: number]])[] }
+  | { t: 'links'; links: readonly (readonly [x: number, z: number, look: StoneLook, to: number, /** Where that one lives, for whoever is too far away to see it. */ home: readonly [x: number, z: number]])[] }
   | { t: 'heals'; id: number }
-  /** The lamps that still burn: how much is left of each, from 1 to 0, and whether those who fight near it hold it together. */
-  | { t: 'lamps'; lamps: readonly (readonly [id: number, x: number, z: number, look: LampLook, left: number, held: boolean])[] }
+  /** The stones that still glow: how much is left of each, from 1 to 0, and whether those who fight near it hold it together. */
+  | { t: 'lamps'; lamps: readonly (readonly [id: number, x: number, z: number, look: StoneLook, left: number, held: boolean])[] }
   | { t: 'asleep'; ids: readonly number[] }
   /** The gate at the end of a camp: where it is, whether it is open, and where the last few are who keep it shut. */
   | { t: 'way'; gate: Spot; open: boolean; last: readonly Spot[] }
   | { t: 'begin' }
   | { t: 'state'; isle: GameIsle; says: string; left: number; done: boolean };
 export type LampLook = 'lampred' | 'lampgold' | 'lampteal';
+/** The glowing stones of the camp in lamps.ts, which those two messages are about. */
+export type StoneLook = 'stonered' | 'stonegold' | 'stoneteal';
+/** A heap of food in the camp before the Pandragon. */
+export type HoardLook = 'hoardred' | 'hoardgold' | 'hoardgreen';
 
 /** The turn of a thing whose front looks at the camera, in quarter turns. */
 export const FRONT = 0.467;
+/** How far the stairs of a high step reach down from its rim, as they are drawn in client/view/features/isle-shapes.ts. */
+const HIGH_STAIRS = 4.5;
 
 /** What a camp's file may use of its stage. The lab has a stage of its own for the same camps (isles/stage.ts), each on a small island. */
 export type OnStage = Omit<Stage, 'site' | 'over' | 'openedOne'>;
@@ -131,9 +137,16 @@ export class Stage {
     for (const kind of ['landmark', 'camp_chest'] as const) for (const thing of adventure.thingsOf(kind)) if (thing.state.camp === id) this.stood.set(`${kind},${thing.x},${thing.z}`, thing);
     this.news({ t: 'begin' });
     for (const [a, b, r, u] of GROUNDS[id].boards ?? []) { const long = Math.hypot(r - a, u - b), way = [(r - a) / long, (u - b) / long] as const; for (let n = 0; n <= long + 0.6; n += 0.6) for (const side of [-1.2, -0.6, 0, 0.6, 1.2]) { const { x, z } = this.at(a + way[0] * n - way[1] * side, b + way[1] * n + way[0] * side); adventure.clearGround(x, z); } }
-    if (GROUNDS[id].boards) this.stand('boards', this.at(...deckMiddle(id)), 0, { deck: id });
     const drops = (adventure.land.map.wild?.drops ?? []).filter(d => d.stairs[0] && campAt(adventure.land.map, d.stairs[0].x, d.stairs[0].z) === site);
-    drops.forEach((drop, n) => { for (const { x, z, dx, dz } of drop.stairs) this.stand(drop.high > 3 ? 'stairhigh' : GROUNDS[id].stairs?.[n] ?? 'stairlogs', { x, z }, Math.atan2(dx, dz) / (Math.PI / 2)); });
+    /** Where a boardwalk comes out at the foot of stairs, so that both are drawn as joined. */
+    let meets = '';
+    drops.forEach((drop, n) => { for (const { x, z, dx, dz } of drop.stairs) {
+      const high = drop.high > 3, foot = localTo(site, x + dx * HIGH_STAIRS, z + dz * HIGH_STAIRS);
+      let dock = 0;
+      for (const [a, b, r, u] of high ? GROUNDS[id].boards ?? [] : []) if (Math.hypot(r - foot[0], u - foot[1]) < 4.2) { const from = this.at(a, b); dock = Math.sign((from.x - x) * dz - (from.z - z) * dx); meets = foot.map(k => k.toFixed(2)).join(); }
+      this.stand(drop.high > 3 ? 'stairhigh' : GROUNDS[id].stairs?.[n] ?? 'stairlogs', { x, z }, Math.atan2(dx, dz) / (Math.PI / 2), dock ? { dock } : {});
+    } });
+    if (GROUNDS[id].boards) this.stand('boards', this.at(...deckMiddle(id)), 0, { deck: id, ...(meets && { meets }) });
     GROUNDS[id].stands.forEach(([r, u, kind, size = 1], n) => { if (kind === 'mushroom') this.put(size < 1 ? 'smallcaps' : n % 2 ? 'bigcap' : 'bigcapred', r, u, FRONT + n * 0.13); });
     capsOf(site).forEach(([r, u], n) => this.put(n % 3 === 1 ? 'bigcapred' : 'bigcap', Math.round(r * 10) / 10, Math.round(u * 10) / 10, FRONT + n * 0.13));
     this.put('callhorn', ...site.horn, FRONT);
@@ -187,7 +200,7 @@ export class Stage {
   later(ms: number, run: () => void) { this.laters.push({ at: this.now + ms, run }); }
 
   put(look: LandmarkLook, right: number, up: number, turn = 0): Thing { return this.stand(look, this.at(right, up), turn); }
-  private stand(look: LandmarkLook, { x, z }: Spot, turn = 0, more: { deck?: GameIsle } = {}): Thing {
+  private stand(look: LandmarkLook, { x, z }: Spot, turn = 0, more: { deck?: GameIsle; meets?: string; dock?: number } = {}): Thing {
     const thing = this.found('landmark', x, z, { look, turn, camp: this.id, ...more });
     if (!this.building) this.passing.push(thing);
     return thing;

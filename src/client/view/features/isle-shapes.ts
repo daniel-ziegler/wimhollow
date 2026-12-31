@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { LandmarkLook } from '../../../rules/things';
 import { COLORS } from '../palette';
-import { bare, block, leaf, boulder, fine, part, put } from '../shapes';
+import { bare, block, crystal, leaf, boulder, fine, part, put } from '../shapes';
 
 const { woods, stones, corals, golds, plums, pinks, violets, leaves, teals, ice, mist } = COLORS;
 type Shape = THREE.BufferGeometry;
@@ -63,6 +63,45 @@ function lamp(color: number | null, worn = 0): ReturnType<Drawn> {
       ...(out ? [part(boulder(0.2, 5), plums[0], 0, 1.24)] : []),
     ],
     ...(!out && cracks.length && { glow: [...cracks.map(([from, to]) => pole(from.clone().multiply(V(1.05, 1, 1.05)), to.clone().multiply(V(1.05, 1, 1.05)), 0.011, color))] }),
+  };
+}
+
+/** Food for the Pandragon in a round basket, heaped as high as a person: berries and apples, pumpkins and honey, or bamboo and buns. Each blow (`worn` from 0 to 4) knocks some of it down beside the basket. Once it has fallen over (`kind` null), the basket lies there and the rest is around it. */
+type Food = 'red' | 'gold' | 'green';
+const HEAP = Array.from({ length: 19 }, (_, i) => { const row = i < 9 ? 0 : i < 15 ? 1 : i < 18 ? 2 : 3, first = [0, 9, 15, 18][row]!, many = [9, 6, 3, 1][row]!, a = (i - first) / many * Math.PI * 2 + row * 0.5; return [Math.sin(a) * [0.52, 0.34, 0.17, 0][row]!, 0.66 + row * 0.24, Math.cos(a) * [0.52, 0.34, 0.17, 0][row]!, a] as const; });
+const food = (kind: Food, i: number): Shape[] => {
+  const stalk = part(new THREE.CylinderGeometry(0.018, 0.024, 0.1, 5), woods[1], 0, 0.2);
+  if (kind === 'red') return i % 3 ? [part(ball(0.19, 0.92), corals[i % 2 ? 1 : 2]), stalk, put(part(leaf(0.14, 0.06, 0.2), leaves[2]), [0, 0.19, 0], [0, i, 0])] : [[0, 0, 0.1], [0.12, 0, -0.07], [-0.12, 0, -0.07], [0, 0.14, 0]].map(([x, y, z]) => part(ball(0.11), violets[1], x, y, z));
+  if (kind === 'gold') return i % 3 ? [...[0, 1, 2, 3, 4].map(k => { const a = k / 5 * Math.PI * 2; return part(ball(0.12, 1.25), golds[k % 2 ? 1 : 0], Math.sin(a) * 0.1, 0, Math.cos(a) * 0.1); }), stalk] : [part(new THREE.CylinderGeometry(0.15, 0.17, 0.26, 12), woods[3]), part(torus(0.15, 0.035, 7, 14).rotateX(Math.PI / 2), golds[2], 0, 0.13), part(new THREE.CylinderGeometry(0.14, 0.14, 0.03, 12), golds[1], 0, 0.13)];
+  return i % 3 ? [part(ball(0.2, 0.72), stones[4]), part(ball(0.05), pinks[2], 0, 0.15)] : [part(ball(0.17, 0.9), leaves[2]), ...[0, 2.1, 4.2].map(a => put(part(leaf(0.3, 0.13, 0.4), leaves[3]), [0, 0.02, 0], [0.5, a, 0]))];
+};
+const basket = (): Shape[] => [part(new THREE.LatheGeometry([[0, 0], [0.52, 0], [0.66, 0.3], [0.72, 0.62], [0.64, 0.62], [0.58, 0.4], [0, 0.4]].map(([x, y]) => new THREE.Vector2(x, y)), 20), woods[2]), part(torus(0.69, 0.06, 7, 24).rotateX(Math.PI / 2), woods[3], 0, 0.62), part(torus(0.63, 0.035, 6, 24).rotateX(Math.PI / 2), woods[1], 0, 0.24)];
+/** Tall stalks of bamboo that stand in the green basket, with their joints. */
+const bamboo = (gone: number): Shape[] => [0, 1, 2, 3].filter(i => i >= gone).flatMap(i => { const a = i * 1.5 + 2.2, from = V(Math.sin(a) * 0.34, 0.4, Math.cos(a) * 0.34), to = V(Math.sin(a) * 0.62, 2.15 - (i % 2) * 0.3, Math.cos(a) * 0.62); return [pole(from, to, 0.06, leaves[i % 2 ? 2 : 1]), ...[0.35, 0.65].map(t => { const m = from.clone().lerp(to, t); return part(ball(0.075, 0.5), leaves[3], m.x, m.y, m.z); }), ...[0.6, 2.4].map(b => put(part(leaf(0.4, 0.12, 0.3), leaves[3]), [to.x, to.y - 0.05, to.z], [0.7, a + b, 0]))]; });
+function foodHeap(kind: Food | null, worn = 0): ReturnType<Drawn> {
+  const beside = (kindOf: Food, many: number, out: number) => Array.from({ length: many }, (_, i) => { const a = i * 2.4 + 0.7, r = out + 0.3 * (i % 3) / 2; return food(kindOf, i).map(p => put(p, [Math.sin(a) * r, 0.16, Math.cos(a) * r], [0.5 * (i % 3), a, 0.4])); }).flat();
+  if (kind === null) return { solid: [...basket().map(p => put(p, [-0.35, 0.62, 0], [0, 0.4, -1.45])), ...(['red', 'gold', 'green'] as const).flatMap((k, i) => beside(k, 3, 0.8 + i * 0.12).map(p => put(p, [0.3, 0, 0], [0, i * 2, 0])))] };
+  // The top goes first.
+  return { solid: [...basket(), ...HEAP.slice(0, HEAP.length - worn * 3).flatMap(([x, y, z, a], i) => food(kind, i).map(p => put(p, [x, y, z], [0.15, a, 0]))), ...(kind === 'green' ? bamboo(worn) : []), ...beside(kind, worn * 2, 0.95)] };
+}
+
+/** An old stone as tall as a person with their arms up. Its gray shell has split open at the front, and its heart glows in a color: each of the five shards of the shell comes off with a blow (`worn` from 0 to 4), and the heart gets smaller. One that is broken (`tones` null) is a dull stump between its pieces. */
+const SHARDS = [[-0.36, 0.06, 1.5, 0.2, 0.3], [0.38, 0.02, 1.25, -0.24, 0.29], [-0.16, -0.34, 1.95, 0.05, 0.36], [0.24, -0.32, 1.7, -0.1, 0.32], [0.06, 0.4, 0.62, 0.04, 0.24]] as const;
+const LOSES = [4, 1, 0, 3] as const;
+function glowStone(tones: readonly number[] | null, worn = 0): ReturnType<Drawn> {
+  const lost = tones ? LOSES.slice(0, worn) : [0, 1, 2, 3, 4], small = tones ? 1 - 0.07 * worn : 0.5;
+  const shard = (radius: number, tall: number, n: number) => crystal(radius, tall).rotateY(n * 1.3), heart = (radius: number, tall: number) => crystal(radius, tall);
+  const hearts = [[0, 0.02, 0.36, 1.62, 0], [-0.27, 0.16, 0.2, 0.95, 0.22], [0.28, 0.14, 0.21, 1.08, -0.2]] as const;
+  return {
+    solid: [
+      ...[0, 1, 2, 3, 4, 5].map(i => { const a = i * 1.05 + 0.3; return part(boulder(0.24 + 0.07 * (i % 3), i + 2), stones[1 + i % 3]!, Math.sin(a) * 0.52, 0.08, Math.cos(a) * 0.48); }),
+      ...SHARDS.map(([x, z, tall, lean, radius], n) => (lost as readonly number[]).includes(n)
+        ? put(part(shard(radius * 0.8, tall * 0.55, n), stones[1 + n % 3]!), [Math.sin(n * 2.2 + 0.6) * 0.62, 0.14, Math.cos(n * 2.2 + 0.6) * 0.62], [1.5, n * 2.2 + 0.6, 0])
+        : put(part(shard(radius, tall, n), stones[2 + n % 2]!), [x, 0, z], [z * 0.25, 0, lean])),
+      ...hearts.map(([x, z, radius, tall, lean], n) => put(part(heart(radius * (0.6 + 0.4 * small), tall * small), tones ? tones[2 - n % 2]! : plums[0]), [x, 0.05, z], [0.08, 0, lean])),
+    ],
+    // Light inside of it, which stays bright at night.
+    ...(tones && { glow: hearts.map(([x, z, radius, tall, lean]) => put(bare(part(new THREE.LatheGeometry([[0, 0], [radius * 0.4, tall * 0.2], [radius * 0.46, tall * 0.55], [0, tall * 0.86]].map(([a, b]) => new THREE.Vector2(a! * small, b! * small)), 6), golds[3])), [x + 0.02, 0.05, z + radius * (0.6 + 0.4 * small) * 0.72], [0.08, 0, lean])) }),
   };
 }
 
@@ -395,7 +434,9 @@ const shade = (z: number, wide: number, deep = 0.17) => bare(part(new THREE.Plan
 const earth = (color: number, wide = HALF * 2) => bare(part(slab(wide, LONG + 0.25, 0.02, 4, 13), color, 0, 0.005, LONG / 2));
 /** Rocks piled up as high as the step, at both sides of the stairs, where the rock face stops. */
 const PILES = [[2.72, 0.42, 3.2, 0.68, 1], [2.82, 1.2, 3.1, 0.6, 4], [2.68, 1.95, 3, 0.48, 2], [2.2, 0.14, 3.2, 0.24, 6], [3.35, 0.18, 3.5, 0.32, 3]] as const, HIGH_PILES = [[2.86, 0.55, 5.1, 0.84, 1], [3, 1.6, 5, 0.76, 4], [2.8, 2.6, 4.9, 0.66, 2], [2.72, 3.4, 4.8, 0.5, 5], [2.25, 0.16, 5.1, 0.28, 6], [3.6, 0.22, 5.4, 0.42, 3]] as const;
-const besideStairs = (moss: number, high = false): Shape[] => [-1, 1].flatMap(s => (high ? HIGH_PILES : PILES).flatMap(([x, y, z, r, seed], i) => [put(part(boulder(r, seed + (s > 0 ? 7 : 0)), stones[i === 1 ? 3 : 2 + (i + (s > 0 ? 1 : 0)) % 2]!), [s * x, y, z], [0, seed * s, 0], [1.08, 0.86, 0.9]), ...(i < 3 ? [put(bare(part(slab(r * 1.1, r * 0.8, 0.05, seed), moss)), [s * x - 0.05, y + r * 0.8, z], [0.1, seed, 0])] : [])]));
+const DOCK_PILES = [[2.62, 0.4, 2.1, 0.62, 1], [2.7, 1.15, 1.9, 0.54, 4], [2.6, 1.8, 1.7, 0.42, 2], [3.3, 0.16, 2.2, 0.34, 6]] as const;
+/** dock: the side, -1 or 1, where a boardwalk comes in at the foot, which stays free of rocks. */
+const besideStairs = (moss: number, high = false, dock = 0): Shape[] => [-1, 1].flatMap(s => (s === dock ? DOCK_PILES : high ? HIGH_PILES : PILES).flatMap(([x, y, z, r, seed], i) => [put(part(boulder(r, seed + (s > 0 ? 7 : 0)), stones[i === 1 ? 3 : 2 + (i + (s > 0 ? 1 : 0)) % 2]!), [s * x, y, z], [0, seed * s, 0], [1.08, 0.86, 0.9]), ...(i < 3 ? [put(bare(part(slab(r * 1.1, r * 0.8, 0.05, seed), moss)), [s * x - 0.05, y + r * 0.8, z], [0.1, seed, 0])] : [])]));
 /** How wide each step is: a little wider the further down, so that it seems to come closer. */
 const wideAt = (k: number, many: number) => (HALF - 0.42 + 0.5 * k / (many - 1)) * 2;
 /** What people tread on: a deep, light top, its rounded edge, and the dark front below that. */
@@ -641,7 +682,7 @@ export const ISLE_SHAPES = {
   callhorn: () => ({ solid: callHorn() }), capsign: () => ({ solid: capSign() }), capgate: () => ({ solid: capGate() }), dancering: () => ({ solid: danceRing() }), feasttable: () => ({ solid: feastTable() }), toadseat: () => ({ solid: domed(0, 0, 0, 0.42, 0.26, corals[2]) }), petalthrone: () => ({ solid: petalThrone() }),
   bigcap: () => ({ solid: [...domed(0, 0, 0, 1.15, 1.5, violets[2]), ...domed(0.85, 0, 0.5, 0.45, 0.5, pinks[2])] }), bigcapred: () => ({ solid: [...domed(0, 0, 0, 1.05, 1.3, corals[2]), ...domed(-0.8, 0, 0.5, 0.5, 0.65, violets[2])] }),
   caplamp: () => ({ solid: capLamp(), glow: capLight() }),
-  stairhigh: () => ({ solid: [...highStairs(), ...besideStairs(leaves[2], true)] }), hoist: () => ({ solid: hoist() }), restfire: () => ({ solid: restFire() }), cliffcloth: () => ({ solid: cliffCloth() }), roperail: () => ({ solid: ropeRail() }), totem: () => ({ solid: totem() }),
+  stairhigh: dock => ({ solid: [...highStairs(), ...besideStairs(leaves[2], true, dock)] }), hoist: () => ({ solid: hoist() }), restfire: () => ({ solid: restFire() }), cliffcloth: () => ({ solid: cliffCloth() }), roperail: () => ({ solid: ropeRail() }), totem: () => ({ solid: totem() }),
   stairlogs: () => ({ solid: [...logStairs(), ...besideStairs(leaves[2])] }), stairstones: () => ({ solid: [...stoneStairs(), ...besideStairs(leaves[2])] }), stairroots: () => ({ solid: [...rootStairs(), ...besideStairs(violets[1])] }), staircombs: () => ({ solid: [...combStairs(), ...besideStairs(leaves[2])] }), warrug: () => ({ solid: warRug() }), drum: () => ({ solid: drum() }), rack: () => ({ solid: rack() }), roundbed: () => ({ solid: roundBed() }), bentbed: () => ({ solid: bentBed() }),
   wall: () => ({ solid: wall() }), wallface: () => ({ solid: wall(true) }), gatearch: () => ({ solid: gateArch() }), lookout: () => ({ solid: lookout() }), cookpot: () => ({ solid: cookpot() }), logseat: () => ({ solid: logSeat() }), bedroll: () => ({ solid: bedroll() }), bunting: () => ({ solid: bunting() }),
   chieftent: () => ({ solid: chiefTent() }), throne: () => ({ solid: throne() }), crates: () => ({ solid: crates() }), loot: () => ({ solid: loot() }),
@@ -649,4 +690,6 @@ export const ISLE_SHAPES = {
   horn: () => ({ solid: smallHorn() }),
   horndown: () => ({ solid: [pole(V(0, 0, 0), V(0.05, 0.36, 0), 0.075, woods[1]), ...horn([V(-0.62, 0.42, 0.3), V(-0.4, 0.12, 0.36), V(0, 0.1, 0.4), V(0.4, 0.2, 0.42), V(0.6, 0.36, 0.5)], 0.055, 0.29), ...splinters(woods[2], 4)] }),
   lampred: worn => lamp(corals[2], worn), lampgold: worn => lamp(golds[1], worn), lampteal: worn => lamp(teals[2], worn), lampout: () => lamp(null),
+  hoardred: worn => foodHeap('red', worn), hoardgold: worn => foodHeap('gold', worn), hoardgreen: worn => foodHeap('green', worn), hoardout: () => foodHeap(null),
+  stonered: worn => glowStone(corals, worn), stonegold: worn => glowStone(golds, worn), stoneteal: worn => glowStone(teals, worn), stoneout: () => glowStone(null),
 } satisfies { readonly [L in LandmarkLook]?: Drawn };

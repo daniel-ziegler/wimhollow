@@ -1,6 +1,6 @@
 // WORLD=gear SHOW=board npm run try: begins at the patchwork board, with one of nearly everything that can be on it: patches that work, among them an area, and a free pocket.
 import type { Adventure } from '../adventure';
-import type { ItemId } from '../items';
+import { isOnTrial, type ItemId } from '../items';
 import { isPatch, PIECES, type Board } from '../patchwork';
 import type { Player } from '../world';
 import { boardWith, type Row } from './build';
@@ -12,7 +12,7 @@ const FREE = [5, 5] as const;
 
 export function tryBoard(adventure: Adventure, player: Player) {
   const laid = boardWith(LAID), board: Board = { ...laid, spaces: [...laid.spaces, FREE] };
-  adventure.give(player, { ...Object.fromEntries((Object.keys(PIECES) as ItemId[]).map(item => [item, isPatch(item) ? 3 : 1])), needle: 1 });
+  adventure.give(player, { ...Object.fromEntries((Object.keys(PIECES) as ItemId[]).filter(item => !isOnTrial(item)).map(item => [item, isPatch(item) ? 3 : 1])), needle: 1 });
   liftPockets(adventure, player, board.spaces.length);
   lay(adventure, player, board);
   adventure.news('bag', { opens: 'board' }, player);

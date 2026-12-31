@@ -6,13 +6,13 @@
 // - Heart: a lace edge.
 // All of it follows from the rules, so a new patch has its outline by itself. A new element needs a line in ELEMENTS.
 import type { ItemId } from '../../rules/items';
-import { pieceOf, type Cell, type Element } from '../../rules/patchwork';
+import { elementOf, pieceOf, type Cell, type Element } from '../../rules/patchwork';
 import { around, type Corner } from './kinds';
 
 export type PatchType = 'charm' | 'element' | 'chain' | 'spell' | 'connector' | 'heart';
 export function typeOf(item: ItemId): PatchType {
-  const { turns, health, chain, conducts, passes, copies, joins, braids, rooms } = pieceOf(item) ?? {};
-  return turns ? 'element' : health ? 'heart' : chain ? chain.does === 'casts' ? 'spell' : 'chain' : conducts || passes || copies || joins || braids || rooms ? 'connector' : 'charm';
+  const { health, chain, conducts, passes, copies, joins, braids, rooms } = pieceOf(item) ?? {};
+  return elementOf(item) ? 'element' : health ? 'heart' : chain ? chain.does === 'casts' ? 'spell' : 'chain' : conducts || passes || copies || joins || braids || rooms ? 'connector' : 'charm';
 }
 
 type Point = readonly [x: number, y: number];
@@ -56,7 +56,7 @@ const CORNERS: { readonly [T in PatchType]?: Corner } = { chain: 'cut', spell: '
 
 /** The outline of a patch on these squares, as an SVG path. size: how wide a square is. gap: how far inside its squares a plain one is. */
 export function outlineOf(item: ItemId, cells: readonly Cell[], size: number, gap: number): string {
-  const type = typeOf(item), k = size / 64, toothed = type === 'element' ? pieceOf(item)!.turns! : type === 'heart' ? type : null;
+  const type = typeOf(item), k = size / 64, toothed = type === 'element' ? elementOf(item)! : type === 'heart' ? type : null;
   if (toothed && cells.length === 1) {
     const { teeth, high, low } = toothed === 'heart' ? HEART : ELEMENTS[toothed], [x, y] = cells[0]!, half = size / 2, tooth: Tooth = TEETH[toothed], tips = half - high * k, feet = half - low * k;
     const d = Array.from({ length: teeth }, (_, i) => tooth(i / teeth, (i + 1) / teeth, feet, tips)).join('');

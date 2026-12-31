@@ -44,7 +44,7 @@ import { legible } from '../legible';
 import type { Clear } from '../keep-clear';
 import { heightAt } from './mountain/ground';
 import { AllyBar } from '../ally-bars';
-import { hurtSign, shareOf } from '../others';
+import { hurtSign, shareOf, inFight } from '../others';
 
 const REST = { up: 0, out: 0 };
 /** How far a pose holds up each arm, so that walking doesn't take a punch away. */
@@ -117,7 +117,7 @@ const spirit = new THREE.ShaderMaterial({
 /** How far up an item it is held, in tiles, and how long a sword is from there. */
 export const GRIP = 0.16; export const BLADE = 1.1;
 /** For those that are longer or shorter. Beside the arm, that is what a swing's marks grow from. */
-export const tipOf = (weapon: string) => (weapon === 'nightglass_daggers' ? 0.76 : weapon === 'emberwood_crossbow' ? 0.86 : weapon === 'storm_staff' ? 1 : weapon === 'nightglass_halberd' ? 1.85 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : weapon === 'cloud_staff' || weapon === 'moonwood_lantern' ? 0.98 : kinOf(weapon) === 'thorn_sword' ? 1 : kinOf(weapon) === 'acorn_shield' ? 0.4 : BLADE);
+export const tipOf = (weapon: string) => (weapon === 'nightglass_daggers' ? 0.76 : weapon === 'emberwood_crossbow' ? 0.86 : weapon === 'storm_staff' ? 1 : weapon === 'nightglass_halberd' ? 1.85 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : weapon === 'moonwood_lantern' ? 1.18 : weapon === 'cloud_staff' ? 0.98 : kinOf(weapon) === 'thorn_sword' ? 1 : kinOf(weapon) === 'acorn_shield' ? 0.4 : BLADE);
 /** A sword for both hands is held higher up its long grip, and the other hand is this far below. */
 const HIGHER = 0.2, LOWER = 0.23, WIDER = 0.4;
 /** The Nightglass Halberd is held with the hands further apart, as one holds a pole. */
@@ -846,7 +846,7 @@ export class PeopleView {
       // A boss is solid, and hides you like a tree does. Joined figures have copies of the paint, so it is set on what each line is drawn with.
       if (person.id === you) for (const line of figure.halo) (line.material as THREE.Material).stencilFuncMask = PERSON | HIDDEN | (legible.big ? 0 : SOLID);
       if (person.id === you && !this.studio) {
-        this.feet.visible = legible.ring && faded <= 0; this.feet.position.set(x, ground + 0.05, z);
+        this.feet.visible = legible.ring && inFight() && faded <= 0; this.feet.position.set(x, ground + 0.05, z);
       }
       const low = hurtSign.on && !hurtSign.bar && person.id !== you && person.well > 0 && person.well < hurtSign.below + (figure.low ? hurtSign.gone : 0);
       if (low && !figure.low) this.labels.append(figure.low = lowHeart()); else if (!low && figure.low) { figure.low.remove(); figure.low = null; }

@@ -1,7 +1,9 @@
 // Every sound of a fight is made in code. Nothing plays before the first press, because browsers don't allow it.
+import { toneOf } from '../../songs';
+import { stringOf } from '../string-sound';
 import { elementsOf } from '../../elements';
 import { spinning } from '../../../rules/features/twirl';
-import { kinOf, moveIn } from '../../../rules/features/combat';
+import { kinOf, moveIn, WEAPONS } from '../../../rules/features/combat';
 import { fightOf, whenOf, type Happening } from '../../fight';
 import type { Game } from '../../game';
 import { openedOf } from '../../opened';
@@ -43,6 +45,8 @@ export interface Alone { move: number; element: Element | null; /** One more ene
 /** For the sound lab (client/ui/sounds/), which plays and mutes single sounds. */
 export const desk: { sounds: FightSounds | null } = { sounds: null };
 
+/** The chord of each song of the Moonwood Harp, in half steps above its lowest tone. */
+const SONG_CHORDS: readonly (readonly number[])[] = [[0, 4, 7, 12], [0, 3, 7, 12], [0, 7, 12, 16]];
 export class FightSounds {
   /** Only these are heard, by their keys. */
   only: ReadonlySet<string> | null = null;
@@ -143,7 +147,7 @@ export class FightSounds {
   private weaveAs(key: string, parts: readonly Sounding[], at: number, near: number, pace: number) {
     if (!parts.length) return;
     this.heard?.(key, parts.map(p => p.source));
-    if (this.only && !this.only.has(key)) return;
+    if (this.only ? !this.only.has(key) : newSounds.only && !newSounds.only.test(key)) return;
     const tune = this.tunes(key), take = tune.take ? takesOf(key).find(one => one.id === tune.take)?.parts : undefined;
     this.woven!.play(tuned(take ? take(parts) : parts, tune), at + tune.late / 1000 / pace, near, pace, { out: this.through(tune), pitch: tune.pitch, long: tune.long, vary: tune.vary });
   }
@@ -209,7 +213,7 @@ export class FightSounds {
     const a = this.audio;
     if (!a || !this.on) return;
     const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, close = alone ? 1 : (at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0) * loudness(h);
-    if (close <= 0 || (!alone && !isHeard(h, performance.now()))) return;
+    if (close <= 0 || (!alone && !isHeard(h, performance.now(), h.t === 'swing' && h.move > 0 && h.move === WEAPONS[h.weapon].moves.length - 1))) return;
     const t = a.currentTime + 0.001;
     const key = keyOf(h), tired = alone ? 1 : this.worn(key, t); this.to = this.wayOf(h, game, key, !!alone, h.t === 'bit' || h.t === 'fell' ? 1 : tired * Math.sqrt(close));
     if (weaving.on && this.weave(h, game, t, close, alone)) return;
@@ -218,7 +222,7 @@ export class FightSounds {
     const more = Math.max(0, tune.vary - 1), other = (1 + (Math.random() * 2 - 1) * Math.min(0.45, 0.05 * more)) * (tired < 1 || (newSounds.on && !alone && h.t === 'thud' && h.by !== game.you) ? 0.92 + Math.random() * 0.16 : 1), louder = 1 + (Math.random() * 2 - 1) * Math.min(0.6, 0.12 * more);
     if (!SOUND_LAB && !newSounds.on && NEW.has(key)) return;
     this.heard?.(key, ['tone', 'noise']);
-    if (this.only && !this.only.has(key)) return;
+    if (this.only ? !this.only.has(key) : newSounds.only && !newSounds.only.test(key)) return;
     const loud = close * tired * tune.loud * louder * (h.t === 'thud' && !alone ? this.amid(h, game, t) : newSounds.on && !alone && WARNS.test(key) && !ANSWERS.has(key) ? ROOM.warns * (SOFT[key] ?? 1) : 1), out = this.through(tune), { tone: tones = 1, noise: noises = 1 } = tune.parts;
     /** Everything about a sound's times goes by this: `when` counts from t. */
     const then = (when: number) => Math.max(a.currentTime, t + (when - t) * tune.long + tune.late / 1000), high = (hertz: number) => Math.min(a.sampleRate * 0.49, Math.max(10, hertz * tune.pitch * other));
@@ -242,8 +246,15 @@ export class FightSounds {
       const o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(high(from), when); o.frequency.exponentialRampToValueAtTime(high(to), when + length);
       g.gain.setValueCurveAtTime(Float32Array.from({ length: 40 }, (_, i) => { const x = i / 39 * lasts; return volume * Math.sin(Math.PI / 2 * (x < rise ? x / rise : Math.max(0, (lasts - x) / (lasts - rise)))) ** 2; }), when, length); o.connect(g).connect(out); o.start(when); o.stop(when + length + 0.01);
     };
-    /** The lantern's light goes up a scale from one to the next, and so do the cracks in the shield, whatever they are made of. */
-    const climbs = h.t === 'hop' ? 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, h.n)]! / 12) : h.t === 'cracks' ? 2 ** ([0, 2, 4, 7, 9][Math.min(4, h.n - 1)]! / 12) : 1, much = h.t === 'lets-out' ? 0.4 + 0.12 * h.n : 1;
+    /** A string that is plucked. It rings on for `lasts` times as long as usual. */
+    const pluck = (at: number, hertz: number, much: number, lasts = 0.6) => {
+      const when = then(at), volume = much * tones * loud; if (volume < 0.0002) return;
+      const { sound, pitch } = stringOf(a, hertz), s = a.createBufferSource(), g = a.createGain(), length = Math.min(sound.duration, lasts * tune.long);
+      s.buffer = sound; s.playbackRate.value = pitch * tune.pitch; g.gain.setValueAtTime(volume, when); g.gain.setValueAtTime(volume, when + length * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, when + length);
+      s.connect(g).connect(out); s.start(when); s.stop(when + length + 0.02);
+    };
+    /** Each crack in the shield is a little higher than the last, but far too little for a tune. Only the turns of a Golden Thread go up a scale. */
+    const climbs = h.t === 'scene' && h.n ? 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24][Math.min(10, h.n - 1)]! / 12) : h.t === 'cracks' ? 1 + 0.02 * Math.min(4, h.n - 1) : 1, much = h.t === 'lets-out' ? 0.4 + 0.12 * h.n : 1;
     const made = tune.take ? takesOf(key).find(one => one.id === tune.take)?.made : undefined; const tools: Tools = { t, p, tone, hiss, hum, play: parts => this.woven?.play(tuned(parts, { ...tune, loud: 1 }), t + tune.late / 1000, loud * much, 1, { out, pitch: tune.pitch * other * climbs, long: tune.long, vary: tune.vary }) }; if (made) { made(tools); return; }
     /** Whether lightning is in what they strike with. */
     const shocks = (who: number) => elementsOf(game).edges.get(who) === 'lightning';
@@ -274,7 +285,7 @@ export class FightSounds {
         if (h.weapon === 'fists') hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04);
         // The waves of light have a sound of their own, see 'wave'. Before the large one it draws in the air.
         else if (h.weapon === 'cloud_staff') { if (!h.move) hiss(t + 0.08, 0.16, 700 * p, 2600 * p, 0.26, 0.05); else if (h.move === 2) hiss(t + 0.04, 0.22, 300, 1900, 0.22, 0.16); else { hiss(t + 0.06, 0.46, 300, 2200, 0.2, 0.38); hiss(t + 0.46, 0.2, 600, 2800, 0.34, 0.06); } }
-        // Only air: the light sings by itself, see 'hop'.
+        // Only air: its notes have a sound of their own, see 'hop'.
         else if (h.weapon === 'moonwood_lantern') { if (h.move < 2) hiss(t + 0.12, 0.17, 700 * p, 2400 * p, 0.24, 0.06); else if (h.move === 2) { hiss(t + 0.1, 0.34, 300, 1900, 0.18, 0.28); hiss(t + 0.36, 0.2, 600, 2800, 0.32, 0.06); } else hiss(t + 0.03, 0.2, 400, 2200, 0.2, 0.1); }
         // It hums through the air. Its ray has a sound of its own.
         else if (h.weapon === 'storm_staff') {
@@ -305,12 +316,12 @@ export class FightSounds {
           else if (h.weapon === 'silver_shield' && h.move < 7) { const n = h.move - 4, after = n ? 0 : 0.12; hiss(t + after, 0.21, (380 + 90 * n) * p, (2300 + 500 * n) * p, 0.6 + 0.12 * n, 0.1); tone(t + after, 0.2, (120 + 25 * n) * p, (220 + 45 * n) * p, 0.2, 'triangle'); if (n === 2) tone(t + 0.1, 0.24, 110, 42, 0.6); }
           else { hiss(t + 0.05, 0.2, 500, 1500, 0.2, 0.15); hiss(t + 0.23, 0.18, 700 * p, 3600 * p, 0.85, 0.11); }
         }
-        // Short and high, each hand a little different, then two for the turn and one for the stab. The right click swallows the air, and comes out of it.
+        // Short and high, each hand a little different, then two for the turn and one for the stab. The sound of the figure is under 'sends'. The dash to it swallows the air, and comes out of it.
         else if (h.weapon === 'nightglass_daggers') {
           // A snap of air for each cut, a longer breath for a turn, and for a stab a deeper one with a ring.
           if (h.move < 6) { const up = 1 + h.move * 0.06, turns = h.move > 3; hiss(t + (turns ? 0.07 : 0.055), turns ? 0.12 : 0.06, 1500 * p * up, 6000 * p * up, turns ? 0.5 : 0.6, turns ? 0.04 : 0.015); }
           else if (h.move < 8) { const at = h.move === 6 ? 0.1 : 0.06; hiss(t + at, 0.09, 1100 * p, 5600 * p, h.move === 6 ? 0.6 : 0.8, 0.02); tone(t + at + 0.03, 0.16, (h.move === 6 ? 1400 : 1560) * p, (h.move === 6 ? 1380 : 1540) * p, 0.08, 'triangle'); }
-          else { if (h.move === 8) { hiss(t, 0.13, 3200, 320, 0.6, 0.02); tone(t, 0.16, 240, 70, 0.3, 'triangle'); } hiss(t + (h.move === 8 ? 0.15 : 0.01), 0.14, 1000 * p, (h.move === 8 ? 4600 : 6000) * p, 0.7, 0.05); }
+          else if (h.move > 8) { if (h.move === 9) { hiss(t, 0.13, 3200, 320, 0.6, 0.02); tone(t, 0.16, 240, 70, 0.3, 'triangle'); } hiss(t + (h.move === 9 ? 0.15 : 0.01), 0.14, 1000 * p, (h.move === 9 ? 4600 : 6000) * p, 0.7, 0.05); }
         }
         // One straight push through the air.
         else if (h.weapon === 'edelweiss_spear') { const [after, long, loud] = ([[0.06, 0.13, 0.55], [0.06, 0.13, 0.55], [0.14, 0.13, 0.65], [0.24, 0.18, 0.85], [0.03, 0.1, 0.65], [0.03, 0.1, 0.75], [0.05, 0.18, 0.95]] as const)[h.move]!; hiss(t + after, long, 900 * p, (h.move % 2 ? 4300 : 3800) * p, loud, long * 0.4); }
@@ -427,8 +438,10 @@ export class FightSounds {
       case 'clink': tone(t, 0.07, 640 * p, 560, 0.35, 'triangle'); tone(t, 0.05, 1370 * p, 1250, 0.12); hiss(t, 0.03, 1500, 900, 0.25, 0.002); break;
       // A blow that something stops whole: a bright, wooden knock that rings on.
       case 'block': tone(t, 0.12, 300 * p, 150, 0.8); tone(t, 0.3, 1050 * p, 1030 * p, 0.2, 'triangle'); tone(t + 0.02, 0.36, 1575 * p, 1560 * p, 0.12); hiss(t, 0.05, 3000, 1400, 0.5, 0.002); break;
-      // The Moonwood Lantern's light: a small bell, and with each hop the next one of a scale, so that a long way is a tune.
-      case 'hop': { const f = [523, 587, 659, 784, 880, 1047, 1175, 1319][Math.min(7, h.n)]!; tone(t, 0.34, f, f * 1.003, 0.1, 'triangle'); tone(t, 0.16, f * 3, f * 3, 0.022, 'sine'); hiss(t, 0.1, 1800, 4200, 0.06, 0.02); break; }
+      // The Moonwood Harp: one string for each bounce, on through the melody of its song. Another song begins with its chord, and the strong one is a full strum over a drum.
+      case 'hop': pluck(t, toneOf(h.song, h.n), 0.5); if (h.n % 4 === 0) pluck(t, toneOf(h.song, 0) / 2, 0.3, 0.9); break;
+      case 'song': SONG_CHORDS[h.song]!.forEach((step, i) => pluck(t + i * (h.song === 2 ? 0.07 : 0.045), toneOf(h.song, 0) * 2 ** (step / 12), 0.42, 1)); break;
+      case 'chorus': { tone(t, 0.34, 118, 46, 0.7); hiss(t, 0.3, 900, 3400, 0.16, 0.08); for (const [again, loud] of [[0, 0.55], [0.24, 0.42], [0.4, 0.5]] as const) SONG_CHORDS[h.song]!.forEach((step, i) => pluck(t + again + (again === 0.24 ? 3 - i : i) * 0.018, toneOf(h.song, 0) * 2 ** (step / 12), loud, 1.3)); break; }
       // Glass gives a little, one note higher with each crack. When it lets go, all of those notes come at once over a deep blow.
       case 'cracks': { const f = [784, 880, 1047, 1175, 1568][Math.min(4, h.n - 1)]!; hiss(t, 0.05, 6500, 2600, 0.42, 0.001); tone(t, 0.06, f * 2.4, f * 1.9, 0.12, 'square'); tone(t + 0.01, h.n > 4 ? 0.7 : 0.32, f, f * 1.003, 0.09 + 0.015 * h.n, 'triangle'); break; }
       case 'lets-out': { const much = h.n / 5; tone(t, 0.3 + 0.3 * much, 130, 34, 0.7 + 0.6 * much); hiss(t, 0.25 + 0.3 * much, 5200, 320, 0.45 + 0.4 * much, 0.004); [784, 880, 1047, 1175, 1568].slice(0, h.n).forEach((f, i) => tone(t + i * 0.022, 0.55 + 0.4 * much, f, f * 1.004, 0.1, 'triangle')); break; }
@@ -436,8 +449,6 @@ export class FightSounds {
       case 'sends': hiss(t, 0.24, 900 * p, 3600 * p, 0.5, 0.03); [1175, 1568].forEach((f, i) => tone(t + i * 0.03, 0.4, f, f * 1.01, 0.06, 'triangle')); break;
       case 'comes': hiss(t, 0.26, 300 * p, 2400 * p, 0.9, 0.05); tone(t, 0.24, 90, 210, 0.3, 'triangle'); tone(t + 0.04, 0.3, 784, 1175, 0.06, 'triangle'); break;
       case 'pops': hiss(t, 0.07, 6500, 2400, 0.45, 0.001); tone(t, 0.18, 170, 60, 0.6); [1175, 1760].forEach((f, i) => tone(t + i * 0.02, 0.35, f, f * 1.003, 0.08, 'triangle')); break;
-      case 'warded': hiss(t, 0.32, 500, 2600, 0.2, 0.1); [392, 587, 784].forEach((f, i) => tone(t + i * 0.05, 0.7, f, f * 1.003, 0.1, 'triangle')); break;
-      case 'saved': tone(t, 0.45, 120, 42, 0.95); hiss(t, 0.6, 3200, 300, 0.5, 0.012); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(t + 0.03 + i * 0.045, 1.1, f, f * 1.004, 0.13, 'triangle')); break;
       case 'healed': [659, 880].forEach((f, i) => tone(t + i * 0.08, 0.28, f, f, 0.12, 'triangle')); break;
       case 'beaten': tone(t, 0.3, 150, 40, 0.9); hiss(t + 0.1, 0.3, 3000, 700, 0.35); [660, 880, 1175].forEach((f, i) => tone(t + 0.16 + i * 0.07, 0.22, f, f, 0.13, 'triangle')); break;
       case 'wind': if (h.kind === 'oompaw') { // A long breath in, a hum that climbs in the horn, and sparks that come faster and faster.

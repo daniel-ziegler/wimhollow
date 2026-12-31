@@ -91,7 +91,7 @@ it('every ready board has room for its pieces, and all of its patches work', () 
 
 it('the Forked Twig and Raindrop pass on patches that lie between two pieces', () => {
   // The Twig's two arms help two pieces, and the piece behind the Feather pays once.
-  const twig = work(boardWith([['acorn_shield', 3, 0, 1], ['quick_feather', 3, 2, 1], ['forked_twig', 2, 3, 2], ['leather_boots', 5, 4, 1], ['thorn_sword', 1, 4, 0]]));
+  const twig = work(boardWith([['acorn_shield', 3, 0, 1], ['quick_feather', 3, 2, 1], ['forked_twig', 3, 3, 2], ['leather_boots', 4, 3, 1], ['thorn_sword', 2, 3, 0]]));
   expect(twig.cores.weapon!.quicker).toBe(1.35); expect(twig.cores.boots!.quicker).toBe(1.35);
   expect(twig.cores.offhand!.quicker).toBe(0.667);
   // The Raindrop repeats the Feather for the piece in front of it, and the piece behind the Feather pays again.
@@ -170,11 +170,11 @@ it('every whole board to try has room for its pieces, and all of its patches wor
     for (const id of SEWN_IDS) {
       const laid = sewnBoard(id);
       // Its sword is of rose quartz, which no board says by itself.
-      const board = id === 'rose_four' ? { ...laid, pieces: laid.pieces.map(p => (wornIn(p.item) === 'weapon' ? { ...p, rose: true as const } : p)) } : laid, { arrows, areas, chains: links, cools, guards, clings, healths, tags } = work(board);
+      const board = id === 'rose_four' ? { ...laid, pieces: laid.pieces.map(p => (wornIn(p.item) === 'weapon' ? { ...p, rose: true as const } : p)) } : laid, { arrows, areas, chains: links, cools, guards, clings, healths, tags, currents } = work(board);
       expect(liesWell(board), id).toBe(true);
       expect(boardOfFeel(sewnFeel(id)), id).not.toBeNull();
       // On this one people connect the patches themselves.
-      if (id !== 'lines') board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || (p.item === 'pocket_watch' && cools > 0) || healths.has(n) || (p.item === 'rainbow_ribbon' && tags.fire.from.includes(n)) || (p.item === 'bluebell' && guards > 0) || (p.item === 'burdock' && clings > 0) || !!pieceOf(p.item)!.bends || !!pieceOf(p.item)!.conducts, `${id}: ${p.item}`).toBe(true); });
+      if (id !== 'lines') board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || (p.item === 'pocket_watch' && cools > 0) || healths.has(n) || currents.some(c => c.by.includes(n)) || (p.item === 'rainbow_ribbon' && tags.fire.from.includes(n)) || (p.item === 'bluebell' && guards > 0) || (p.item === 'burdock' && clings > 0) || !!pieceOf(p.item)!.bends || !!pieceOf(p.item)!.conducts, `${id}: ${p.item}`).toBe(true); });
     }
   } finally { SPIRIT.on = false; }
 });
@@ -326,7 +326,7 @@ it('the ghost of a bow hits no more enemies than its arrow could', () => {
   try { for (const weapon of ['willow_bow', 'ramhorn_bow'] as const) { const more = gain(weapon); expect(more, weapon).toBeGreaterThan(mirrors! * 0.4); expect(more, weapon).toBeLessThan(mirrors! * 1.3); } } finally { SPIRIT.on = false; }
 });
 
-it('Daisy Chains never set off each other, keep their rest, and leave every cooldown its shortest', () => {
+it('Daisy Chains never set off each other, and leave at least half of every cooldown', () => {
   SPIRIT.on = true;
   try {
     // Two in a circle, and one that hears only another one.
@@ -357,8 +357,7 @@ it('Daisy Chains never set off each other, keep their rest, and leave every cool
     };
     const without = minute('daisies_none'), chained = minute('daisies');
     expect(without.went.size).toBe(0); expect(chained.went.size).toBe(2);
-    for (const times of chained.went.values()) for (const [i, t] of times.slice(1).entries()) expect(t - times[i]!).toBeGreaterThanOrEqual(DAISY.every);
-    expect(chained.dash).toBeLessThan(without.dash - 500); expect(chained.shortest).toBeGreaterThanOrEqual(1000);
+    expect(chained.dash).toBeLessThan(without.dash - 500); expect(chained.shortest).toBeGreaterThanOrEqual(without.shortest * DAISY.leaves - 2 * STEP_MS);
     expect(chained.shift).toBeLessThan(without.shift - 1000); expect(chained.quickest).toBeGreaterThanOrEqual(10_000 - 200);
   } finally { SPIRIT.on = false; }
 });

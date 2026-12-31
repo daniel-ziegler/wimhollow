@@ -16,12 +16,13 @@ import { SHUT } from '../../rules/features/kinds/thistlurk';
 import { isNetted } from '../../rules/features/nets';
 import { isAway, isThrown, THROWS, type Thrown } from '../../rules/features/shield';
 import { GHOST } from '../../rules/features/nightglass-shield';
-import { isThere, sentBy, whereIs } from '../../rules/features/sent';
+import { goneAt, isThere, sentBy, whereIs } from '../../rules/features/sent';
 import { canSpend } from '../../rules/features/spirit';
 import { SUPPORTERS } from '../../rules/features/tending';
 import { TENDRIL } from '../../rules/features/tendrils';
 import { isTucked, LOB, TOAD, toadOf } from '../../rules/features/toad';
 import { rightCosts, rightWait } from '../../rules/clicks';
+import { songNow } from '../../rules/features/harp';
 import { RELEASES } from '../../rules/spirit';
 import { far } from '../../rules/numbers';
 import type { Player, World } from '../../rules/world';
@@ -47,7 +48,7 @@ export const PLAYS: Readonly<Record<Skill, Play>> = {
 export interface Foe extends Spot { readonly id: number; readonly radius: number; /** How near its middle one can stand. */ readonly body: number; readonly facing: number; readonly target: number | null; readonly boss: boolean; /** The part of its health that is left. */ readonly left: number; readonly might: number; /** More is a better target for damage. */ readonly worth: number; readonly awake: boolean }
 
 /** What a boss does while nothing hurts it and its helpers give it back its health. */
-const RECOVERS: ReadonlySet<string> = new Set(['kneels', 'lies', 'feast']);
+const RECOVERS: ReadonlySet<string> = new Set(['kneels', 'feast', 'hungry']);
 /** Everyone who can be fought. Those that rest are left out, unless nobody does anything else. */
 export function foesIn(adventure: Adventure, sleepers: boolean): Foe[] {
   const all: Foe[] = [];
@@ -321,6 +322,9 @@ export class Ally {
     if (gap < weapon.reach + (weapon.reach > 4 ? -0.4 : 0.15)) punch(dir);
     if (this.role === 'tank') { if (!busy) this.gathers(scene, target); return; }
     if (busy) return;
+    // The figure of the daggers copies them for nearly all of its time, and then they dash to it.
+    const out = sentBy(adventure, me);
+    if (out?.item === 'nightglass_daggers' && scene.now > goneAt(out) - 700 && !isAway(adventure, me)) { const { x, z } = whereIs(out, scene.now); FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir: wayFrom(me, { x, z }), x, z, again: true }); return; }
     // Rush or Surge first, and then their right click whenever there is energy for it.
     const { pendant } = buildOf(adventure, me).slots, item = wornBy(adventure, me).weapon;
     if (pendant && gap < weapon.reach + 1 && canSpend(adventure, me, 24)) FEATURES.abilities.ask!(adventure, me, { press: 'pendant', dir });
@@ -349,20 +353,25 @@ export class Ally {
     const { adventure, now, foes } = scene, me = this.player, piece = buildOf(adventure, me).slots.weapon, reach = WEAPONS[name].reach * (piece?.bigger ?? 1), share = (p: Player) => { const { health, most } = healthOf(adventure, p); return health / most; };
     const friend = this.needy(scene), close = foes.find(f => f.awake && !f.boss && far(f, me) - f.radius < 1.9), own = share(me), turnsTo = (to: Spot, foe?: number) => FEATURES.healing.ask!(adventure, me, { turn: [to.x, to.z], ...(foe !== undefined && { foe }) }), punch = (to: Spot) => FEATURES.combat.ask!(adventure, me, { punch: to === me ? me.facing : wayFrom(me, to), seen: now - 100, at: [to.x, to.z] });
     if (piece?.item === 'harvest_sickle') { this.reap(scene, target, reach); return; }
-    const lantern = piece?.item === 'moonwood_lantern';
-    // The light around somebody is for the moment when they are nearly down.
-    if (lantern && now >= this.holdsAt && canSpend(adventure, me, rightCosts(piece.item))) { const weak = own < 0.3 ? me : friend && share(friend) < 0.35 && far(friend, me) < 9 ? friend : null; if (weak) { this.holdsAt = now + rightWait(piece.item); FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir: weak === me ? me.facing : wayFrom(me, weak), x: weak.x, z: weak.z }); } }
+    const harp = piece?.item === 'moonwood_lantern';
+    if (harp) {
+      // Whoever is with them needs less harm when somebody is low, and otherwise the fight goes faster with quicker attacks. On the way they all run.
+      const { song, ready } = songNow(adventure, me), low = Math.min(own, friend ? share(friend) : 1), wants = low < 0.6 ? 2 : target ? 1 : 0, pendant = buildOf(adventure, me).slots.pendant?.item, press = (slot: 'offhand' | 'pendant') => { this.holdsAt = now + 1000; FEATURES.abilities.ask!(adventure, me, { press: slot, dir: me.facing }); };
+      if (song !== wants && now >= this.holdsAt && !(ready && low < 0.35)) { this.holdsAt = now + 1000; FEATURES.harp.ask!(adventure, me, { song: wants }); }
+      else if (ready && low < 0.75 && now >= this.holdsAt) press('offhand');
+      else if (!ready && target && low < 0.7 && now >= this.holdsAt && ((pendant === 'yellow_pendant' && canSpend(adventure, me, RELEASES.yellow.costs)) || (pendant === 'blue_pendant' && canSpend(adventure, me, RELEASES.blue.costs)))) press('pendant');
+    }
     // Whatever got through to them is pushed away.
-    if (close && piece && !lantern && canSpend(adventure, me, rightCosts(piece.item))) FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir: wayFrom(me, close), x: close.x, z: close.z });
+    if (close && piece && !harp && canSpend(adventure, me, rightCosts(piece.item))) FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir: wayFrom(me, close), x: close.x, z: close.z });
     // Energy goes into whoever is badly off: the wand's right click heals, and Shift makes it stronger or a staff faster.
-    if (friend && share(friend) < 0.6 && piece && far(friend, me) < reach) {
+    if (friend && share(friend) < 0.6 && piece && !harp && far(friend, me) < reach) {
       const pendant = buildOf(adventure, me).slots.pendant?.item, wand = piece.item === 'cloud_staff', dir = wayFrom(me, friend);
       if ((pendant === 'yellow_pendant' && canSpend(adventure, me, RELEASES.yellow.costs)) || (pendant === 'blue_pendant' && wand && canSpend(adventure, me, RELEASES.blue.costs + rightCosts(piece.item)))) FEATURES.abilities.ask!(adventure, me, { press: 'pendant', dir });
       if (wand && now >= this.holdsAt && canSpend(adventure, me, rightCosts(piece.item))) { this.holdsAt = now + rightWait(piece.item); FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir, x: friend.x, z: friend.z }); }
     }
     if (own < 0.45 && livens(piece) && (!friend || share(friend) > own - 0.1)) { if (this.on !== me.id) { this.on = me.id; FEATURES.healing.ask!(adventure, me, { stop: true }); } punch(me); return; }
-    // The light finds whoever is hurt by itself, and does most when it begins at an enemy.
-    if (lantern && target && far(target, me) - target.radius < reach) { punch(target); return; }
+    // The note finds whoever is hurt by itself, and does most when it begins at an enemy.
+    if (harp && target && far(target, me) - target.radius < reach) { punch(target); return; }
     const to: Spot & { id: number } | null = friend && far(friend, me) < reach + 0.2 ? friend : !friend && target && !this.rests && far(target, me) - target.radius < reach ? target : null;
     if (!to) return;
     const key = to === friend ? friend.id : 1e6 + to.id;

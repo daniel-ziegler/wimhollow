@@ -1,6 +1,7 @@
 // Other versions of single sounds, to choose from in the sound lab (?test=sound). The first is always the one that the game has.
 import type { WeaponName } from '../../rules/features/combat';
 import { isFlowing, type Sounding, type Source, type Strike, type Texture } from './sounds';
+import { DRY } from './dry-sounds';
 import { VOICES } from './voices';
 
 export interface Tools {
@@ -58,27 +59,27 @@ const hits = (id: string, name: string, thump: number, theirs: number, ...of: re
 /** What each weapon sounds like by its own material, after a model that hears took nearly all of them for a wooden club on 31 December 2026. */
 const OWN: { readonly [W in WeaponName]?: { swing: readonly Take[]; hit: readonly Take[] } } = {
   frostfang: { swing: [swings('edge', 'Broad silver edge', 0.35, ['swish', 0.36, 0.85, { at: -0.14 }], ['blade', 0.22, 0.85, { at: -0.13, above: 900 }]), swings('hush', 'Heavy, without metal', 0.55, ['swish', 0.3, 0.75, { at: -0.14 }])],
-    hit: [hits('cleave', 'Large silver blade cleaves', 0.9, 0.4, ['slice', 0.9, 0.86], ['whump', 0.45, 1.05, { fades: 0.2 }], ['plate', 0.38, 0.9], ['chink', 0.26, 0.85, { fades: 0.5 }]), hits('deep', 'Deep slice, a short ring', 0.9, 0.4, ['slice', 1, 0.8], ['nick', 0.4, 0.85], ['silver', 0.16, 0.8, { fades: 0.4 }])] },
+    hit: [hits('cleave', 'Large silver blade cleaves', 0.9, 0.4, ['slice', 0.9, 0.86], ['whump', 0.45, 1.05, { fades: 0.2 }], ['plate', 0.38, 0.9]), hits('deep', 'Deep slice, a hard edge', 0.9, 0.4, ['slice', 1, 0.8], ['nick', 0.4, 0.85, { fades: 0.05 }])] },
   nightglass_halberd: { swing: [swings('pole', 'A long pole, low air', 0.25, ['swish', 0.38, 0.74, { at: -0.15 }], ['blade', 0.1, 0.75, { at: -0.13, above: 1800 }]), swings('hush', 'Only heavy air', 0.45, ['swish', 0.32, 0.7, { at: -0.15 }])],
-    hit: [hits('glass', 'Black glass bites deep', 0.6, 0.4, ['slice', 0.85, 0.78], ['whump', 0.6, 0.85, { fades: 0.3 }], ['crash', 0.2, 1.3, { fades: 0.2, at: 0.01 }], ['chink', 0.2, 0.75, { fades: 0.5 }]), hits('axe', 'A heavy axe, a short ring', 0.7, 0.45, ['clack', 0.6, 0.72], ['slice', 0.8, 0.72], ['plate', 0.35, 0.8], ['whump', 0.4, 0.95])] },
+    hit: [hits('glass', 'Black glass bites deep', 0.6, 0.4, ['slice', 0.85, 0.78], ['whump', 0.6, 0.85, { fades: 0.3 }], ['crash', 0.2, 1.3, { fades: 0.2, at: 0.01 }]), hits('axe', 'A heavy axe, a short ring', 0.7, 0.45, ['clack', 0.6, 0.72], ['slice', 0.8, 0.72], ['plate', 0.35, 0.8], ['whump', 0.4, 0.95])] },
   nightglass_daggers: { swing: [swings('flick', 'Two thin blades flick', 0, ['swish', 0.34, 1.4, { at: -0.05, fades: 0.12 }], ['blade', 0.12, 1.4, { at: -0.045, above: 2600, fades: 0.1 }]), swings('soft', 'Only quick air', 0, ['swish', 0.34, 1.25, { at: -0.055, fades: 0.12 }])],
-    hit: [hits('slit', 'A quick cut of thin glass', 0.3, 0.4, ['slice', 0.75, 1.35, { fades: 0.14 }], ['nick', 0.28, 1.35, { fades: 0.07 }], ['chink', 0.07, 1.5, { fades: 0.15 }]), hits('flesh', 'A quick cut, no glass', 0.45, 0.4, ['slice', 0.8, 1.2, { fades: 0.16 }], ['punch', 0.3, 1.4])] },
-  moonwood_lantern: { swing: [swings('sway', 'Soft air and a small light', 0, ['swish', 0.55, 0.95, { at: -0.1 }], ['glimmer', 0.07, 0.9, { at: -0.04, fades: 0.35 }]), swings('soft', 'Only soft air', 0, ['swish', 0.5, 0.9, { at: -0.1 }])],
-    hit: [hits('glow', 'A warm push of light', 0.45, 0.4, ['poof', 0.45, 0.95], ['knock', 0.3, 0.95], ['glimmer', 0.12, 0.8, { fades: 0.4 }], ['chime', 0.1, 0.75, { fades: 0.6, at: 0.02 }]), hits('lamp', 'Wood and glass knock softly', 0.4, 0.4, ['knock', 0.75, 1.05], ['chink', 0.1, 0.9, { fades: 0.2 }], ['poof', 0.45, 1])] },
+    hit: [hits('slit', 'A quick cut of thin glass', 0.3, 0.4, ['slice', 0.75, 1.35, { fades: 0.14 }], ['nick', 0.28, 1.35, { fades: 0.07 }]), hits('flesh', 'A quick cut, no glass', 0.45, 0.4, ['slice', 0.8, 1.2, { fades: 0.16 }], ['punch', 0.3, 1.4])] },
+  moonwood_lantern: { swing: [swings('sway', 'Soft air from the hand', 0, ['swish', 0.55, 0.95, { at: -0.1 }]), swings('soft', 'Only soft air', 0, ['swish', 0.5, 0.9, { at: -0.1 }])],
+    hit: [hits('knock', 'A soft knock of hollow wood', 0.45, 0.4, ['poof', 0.45, 0.95], ['knock', 0.5, 0.95]), hits('soft', 'Only a soft push', 0.4, 0.4, ['poof', 0.5, 1], ['knock', 0.25, 1.1])] },
   nightglass_shield: { swing: [swings('push', 'A heavy push of air', 0.5, ['swish', 0.34, 0.68, { at: -0.13 }]), swings('cloth', 'Air, and the weight behind it', 0.35, ['swish', 0.28, 0.72, { at: -0.13 }], ['cloth', 0.25, 0.7, { at: -0.16 }])],
-    hit: [hits('slab', 'A slab of black glass', 0.7, 0.4, ['plate', 0.6, 0.78], ['whump', 0.6, 0.82, { fades: 0.3 }], ['crash', 0.14, 1.25, { fades: 0.15, at: 0.01 }]), hits('stone', 'Like heavy stone', 0.7, 0.45, ['clack', 0.7, 0.7], ['pound', 0.5, 0.9, { fades: 0.25 }], ['chink', 0.14, 0.7, { fades: 0.35 }])] },
+    hit: [hits('slab', 'A slab of black glass', 0.7, 0.4, ['plate', 0.6, 0.78], ['whump', 0.6, 0.82, { fades: 0.3 }], ['crash', 0.14, 1.25, { fades: 0.15, at: 0.01 }]), hits('stone', 'Like heavy stone', 0.7, 0.45, ['clack', 0.7, 0.7], ['pound', 0.5, 0.9, { fades: 0.25 }])] },
   edelweiss_spear: { swing: [swings('thrust', 'Quick thin thrust', 0, ['swish', 0.32, 1.25, { at: -0.06, fades: 0.13 }], ['blade', 0.1, 1.25, { at: -0.05, above: 2600, fades: 0.1 }]), swings('soft', 'Only soft air', 0, ['swish', 0.3, 1.05, { at: -0.08 }])],
-    hit: [hits('stab', 'Silver point stabs in', 0.35, 0.4, ['nick', 0.55, 1.1], ['slice', 0.55, 1.2], ['chink', 0.12, 1.15, { fades: 0.28 }]), hits('pierce', 'Pierces, and rings softly', 0.45, 0.4, ['slice', 0.85, 1.25], ['silver', 0.2, 1.1, { fades: 0.3 }])] },
-  bellringer: { swing: [swings('mass', 'Slow mass, less air', 0.4, ['swish', 0.26, 0.72, { at: -0.16 }]), swings('hum', 'Mass with a little metal', 0.4, ['swish', 0.2, 0.72, { at: -0.16 }], ['chink', 0.05, 0.75, { at: -0.05, fades: 0.3 }])],
-    hit: [hits('forge', 'Silver mass, crushing', 0.5, 0.4, ['plate', 1, 0.85], ['whump', 0.6, 0.9, { fades: 0.32 }], ['chink', 0.18, 0.82, { fades: 0.45 }]), hits('anvil', 'Like on an anvil', 0.5, 0.4, ['plate', 0.75, 0.9], ['clang', 0.4, 0.95, { fades: 0.9 }], ['whump', 0.4, 0.9])] },
+    hit: [hits('stab', 'Silver point stabs in', 0.35, 0.4, ['nick', 0.4, 1, { fades: 0.05 }], ['slice', 0.7, 1.2], ['punch', 0.3, 1.2]), hits('pierce', 'Pierces cleanly', 0.45, 0.4, ['slice', 0.85, 1.25])] },
+  bellringer: { swing: [swings('mass', 'Slow mass, less air', 0.4, ['swish', 0.26, 0.72, { at: -0.16 }]), swings('hum', 'Mass, and little air', 0.4, ['swish', 0.2, 0.72, { at: -0.16 }])],
+    hit: [hits('forge', 'Silver mass, crushing', 0.5, 0.4, ['plate', 1, 0.85], ['whump', 0.6, 0.9, { fades: 0.32 }]), hits('anvil', 'Heavy silver, dead stop', 0.5, 0.4, ['plate', 0.75, 0.9], ['clack', 0.5, 0.7], ['whump', 0.4, 0.9])] },
   silver_shield: { swing: [swings('shove', 'A short push of air', 0.2, ['swish', 0.26, 0.95, { at: -0.08 }]), swings('soft', 'Barely there', 0.35)],
-    hit: [hits('bash', 'Silver shield bashes', 0.45, 0.35, ['plate', 0.9, 1.08], ['chink', 0.28, 1, { fades: 0.35 }]), hits('ring', 'Hollow plate, a little ring', 0.5, 0.35, ['plate', 0.85, 1.1], ['silver', 0.15, 0.85, { fades: 0.3 }], ['nick', 0.25, 0.95])] },
-  storm_staff: { swing: [swings('twirl', 'Light silver twirl', 0, ['swish', 0.3, 1.05], ['silver', 0.06, 1, { at: -0.05, fades: 0.25 }]), swings('soft', 'Only soft air', 0, ['swish', 0.3, 0.95])],
-    hit: [hits('crackle', 'Silver knock that crackles', 0.55, 0.4, ['nick', 0.5, 1], ['plate', 0.35, 1.2], ['crackle', 0.16, 0.9, { fades: 0.14, below: 6000 }], ['glimmer', 0.22, 1, { fades: 0.14 }], ['glimmer', 0.16, 1.26, { at: 0.05, fades: 0.12 }]), hits('chime', 'Silver knock that chimes', 0.55, 0.4, ['plate', 0.5, 1.2], ['nick', 0.35, 1], ['glimmer', 0.3, 1.1, { fades: 0.2 }])] },
+    hit: [hits('bash', 'Silver shield bashes', 0.45, 0.35, ['plate', 0.9, 1.08]), hits('ring', 'Hollow plate, no ring', 0.5, 0.35, ['plate', 0.85, 1.1], ['nick', 0.25, 0.95, { fades: 0.05 }])] },
+  storm_staff: { swing: [swings('twirl', 'Light, quick twirl', 0, ['swish', 0.3, 1.05]), swings('soft', 'Only soft air', 0, ['swish', 0.3, 0.95])],
+    hit: [hits('crackle', 'Silver knock that crackles', 0.55, 0.4, ['nick', 0.5, 1, { fades: 0.05 }], ['plate', 0.35, 1.2], ['crackle', 0.16, 0.9, { fades: 0.14, below: 6000 }]), hits('chime', 'Plain silver knock', 0.55, 0.4, ['plate', 0.5, 1.2], ['nick', 0.35, 1, { fades: 0.05 }])] },
   cloud_staff: { swing: [{ id: 'less', name: 'As before, without metal', parts: mix({ ring: 0 }) }, swings('soft', 'Only soft air', 0, ['swish', 0.3, 1])],
-    hit: [{ id: 'less', name: 'As before, without the clang', parts: mix({ ring: 0 }) }, hits('soft', 'Soft push of light', 0.8, 0.4, ['poof', 0.7, 0.95], ['glimmer', 0.16, 0.9, { fades: 0.5 }])] },
-  bloom_staff: { swing: [swings('petal', 'Petals and light', 0.2, ['swish', 0.24, 1.05], ['glimmer', 0.08, 0.95, { at: -0.05, fades: 0.45 }]), swings('soft', 'Only soft air', 0, ['swish', 0.28, 0.95]), swings('wood', 'Light wood through leaves', 0, ['swish', 0.32, 0.9], ['leaf', 0.25, 1.1, { at: -0.06 }], ['creak', 0.08, 1.3, { at: -0.12, fades: 0.15 }])],
-    hit: [hits('bud', 'A bud pops open', 0.25, 0.4, ['leaf', 0.7, 1], ['plop', 0.4, 1], ['chime', 0.12, 1, { fades: 0.5, at: 0.04 }]), hits('branch', 'A leafy branch knocks', 0.5, 0.45, ['knock', 0.7, 0.9], ['leaf', 0.7, 0.9], ['rustle', 0.3, 1, { fades: 0.3 }]), hits('bloom', 'Only petals, the light does the rest', 0.12, 0.3, ['poof', 0.28, 0.9, { below: 2500 }], ['rustle', 0.14, 1.1, { fades: 0.25 }]), hits('tap', 'Soft wooden tap with light', 0.6, 0.5, ['knock', 0.45, 0.95], ['glimmer', 0.2, 0.9, { fades: 0.5 }])] },
+    hit: [{ id: 'less', name: 'As before, without the clang', parts: mix({ ring: 0 }) }, hits('soft', 'Soft push of cloth and air', 0.8, 0.4, ['poof', 0.7, 0.95], ['cloth', 0.35, 0.9, { fades: 0.15 }])] },
+  bloom_staff: { swing: [swings('petal', 'Petals and air', 0.2, ['swish', 0.24, 1.05]), swings('soft', 'Only soft air', 0, ['swish', 0.28, 0.95]), swings('wood', 'Light wood through leaves', 0, ['swish', 0.32, 0.9], ['leaf', 0.25, 1.1, { at: -0.06 }], ['creak', 0.08, 1.3, { at: -0.12, fades: 0.15 }])],
+    hit: [hits('bud', 'A bud pops open', 0.25, 0.4, ['leaf', 0.7, 1], ['plop', 0.4, 1]), hits('branch', 'A leafy branch knocks', 0.5, 0.45, ['knock', 0.7, 0.9], ['leaf', 0.7, 0.9], ['rustle', 0.3, 1, { fades: 0.3 }]), hits('bloom', 'Only petals, the light does the rest', 0.12, 0.3, ['poof', 0.28, 0.9, { below: 2500 }], ['rustle', 0.14, 1.1, { fades: 0.25 }]), hits('tap', 'Soft wooden tap', 0.6, 0.5, ['knock', 0.45, 0.95])] },
   thorn_sword: { swing: [swings('light', 'Light wooden swish', 0, ['swish', 0.36, 1.05]), swings('switch', 'Thin like a twig', 0, ['swish', 0.36, 1.25, { at: -0.08 }])],
     hit: [hits('whack', 'Wood whacks and bites', 0.5, 0.5, ['knock', 0.8, 1], ['clack', 0.35, 1.05], ['slice', 0.2, 1.15], ['twig', 0.5, 1.15]), hits('thwack', 'Fuller wooden thwack', 0.4, 0.45, ['plank', 0.6, 1.2], ['knock', 0.6, 1.05])] },
   greatsword: { swing: [swings('heave', 'Heavy, with less wind', 0.45, ['swish', 0.3, 0.78, { at: -0.14 }]), swings('short', 'Short and late', 0, ['swish', 0.44, 0.8, { at: -0.13 }])],
@@ -92,11 +93,11 @@ const OWN: { readonly [W in WeaponName]?: { swing: readonly Take[]; hit: readonl
   willow_bow: { swing: [swings('creak', 'Only cloth as it is drawn', 0, ['cloth', 0.12, 1, { at: -0.08 }]), swings('draw', 'Hardly heard', 0.3)],
     hit: [hits('thock', 'Arrow bites into it', 0.22, 0.4, ['knock', 0.4, 1.15], ['slice', 0.28, 1.25, { below: 7000 }]), hits('thud', 'Arrow thuds', 0.7, 0.45, ['knock', 0.6, 0.95], ['punch', 0.4, 1.2])] },
   emberwood_crossbow: { swing: [swings('hand', 'Only cloth and a hand on wood', 0, ['cloth', 0.12, 1.1, { at: -0.05 }]), swings('hush', 'Hardly heard', 0.3)],
-    hit: [hits('thunk', 'A short bolt punches in', 0.25, 0.4, ['knock', 0.5, 1.2], ['nick', 0.4, 1.25], ['chink', 0.07, 1.4, { fades: 0.12 }]), hits('thud', 'A dull bolt', 0.7, 0.45, ['punch', 0.45, 1.25], ['knock', 0.4, 1])] },
+    hit: [hits('thunk', 'A short bolt punches in', 0.25, 0.4, ['knock', 0.5, 1.2], ['nick', 0.4, 1.25, { fades: 0.05 }]), hits('thud', 'A dull bolt', 0.7, 0.45, ['punch', 0.45, 1.25], ['knock', 0.4, 1])] },
   emberwood_greatbow: { swing: [swings('creak', 'Only cloth as it is drawn', 0, ['cloth', 0.14, 0.88, { at: -0.08 }]), swings('draw', 'Hardly heard', 0.3)],
-    hit: [hits('spear', 'A heavy arrow goes right through', 0.4, 0.5, ['knock', 0.6, 0.85], ['slice', 0.45, 0.95, { below: 7000 }], ['chink', 0.08, 1.1, { fades: 0.12 }]), hits('thud', 'A heavy thud', 0.8, 0.5, ['punch', 0.6, 0.95], ['knock', 0.6, 0.75])] },
+    hit: [hits('spear', 'A heavy arrow goes right through', 0.4, 0.5, ['knock', 0.6, 0.85], ['slice', 0.45, 0.95, { below: 7000 }]), hits('thud', 'A heavy thud', 0.8, 0.5, ['punch', 0.6, 0.95], ['knock', 0.6, 0.75])] },
   ramhorn_bow: { swing: [swings('creak', 'Only cloth as it is drawn', 0, ['cloth', 0.12, 0.95, { at: -0.08 }]), swings('draw', 'Hardly heard', 0.3)],
-    hit: [hits('thock', 'Silver tip bites in', 0.25, 0.45, ['nick', 0.4, 1.1], ['slice', 0.28, 1.2, { below: 8000 }], ['silver', 0.1, 1.2, { fades: 0.1 }]), hits('thud', 'Arrow thuds', 0.8, 0.45, ['knock', 0.6, 0.9], ['punch', 0.45, 1.1])] },
+    hit: [hits('thock', 'Silver tip bites in', 0.25, 0.45, ['nick', 0.4, 1.1, { fades: 0.05 }], ['slice', 0.28, 1.2, { below: 8000 }]), hits('thud', 'Arrow thuds', 0.8, 0.45, ['knock', 0.6, 0.9], ['punch', 0.45, 1.1])] },
 };
 /** What the Silver Sword has besides its thump, for bosses and further enemies. */
 const SILVER: readonly Take[] = [{ id: 'silver', name: 'Slice with a silver ring', of: [['slice', 1, 1], ['silver', 0.28, 1, { fades: 0.4 }]] }, { id: 'clean', name: 'Clean slice, no ring', of: [['slice', 1.1, 1.05], ['blade', 0.2, 1.1, { above: 1500 }]] }];
@@ -111,11 +112,11 @@ const BITES: Readonly<Record<string, readonly [name: string, stays: number, ...S
   'lightning.again': ['One hard spark that buzzes out', 0.2, one('crackle', 0.7, 1.35, { fades: 0.08 }), one('nick', 0.25, 1.7, { fades: 0.05 }), one('buzz', 0.35, 1.7, { fades: 0.22, at: 0.03 })],
   fire: ['Catches fire', 0.7, one('flame', 0.6, 0.95, { fades: 0.5 }), one('whoof', 0.15, 1.2, { fades: 0.35 }), one('twig', 0.2, 1.5, { at: 0.14 })],
   lightning: ['A snap, then a short buzz', 0.35, one('snip', 0.5, 1.9, { fades: 0.06 }), one('crackle', 0.35, 1.8, { fades: 0.1, at: 0.01 }), one('buzz', 0.2, 2.2, { fades: 0.18, at: 0.05 })],
-  frost: ['Ice breaks', 0.7, one('crash', 0.35, 1.7, { fades: 0.25 }), one('chink', 0.15, 1.6, { fades: 0.15, at: 0.03 })],
+  frost: ['Ice cracks, dry', 0.06, one('crash', 0.4, 1.4, { fades: 0.12 }), one('clack', 0.25, 1.5, { fades: 0.06, at: 0.02 }), one('twig', 0.3, 1.7, { at: 0.05 })],
   wind: ['A softer gust', 0.5, one('gust', 0.55, 1.05, { fades: 0.6 }), one('leaf', 0.2, 1.3, { at: 0.08 })],
   shadow: ['A dark breath, drawn in', 0.6, one('pant', 0.45, 0.55, { fades: 0.4 }), one('whump', 0.35, 0.8, { fades: 0.2 })],
-  radiance: ['A small, warm bell', 0.25, one('chime', 0.2, 0.9, { fades: 0.6 }), one('chime', 0.08, 1.35, { fades: 0.5, at: 0.05 })],
-  life: ['Leaves and a sprouting pop', 0.2, one('leaf', 0.6, 1.2), one('knock', 0.18, 1.9, { fades: 0.06, at: 0.05 }), one('rustle', 0.45, 1.25, { fades: 0.45, at: 0.05 }), one('plop', 0.25, 1.1, { at: 0.12 })],
+  radiance: ['A dry flash of heat', 0, one('whoof', 0.3, 1.6, { fades: 0.2 }), one('crackle', 0.12, 0.9, { fades: 0.1 }), one('poof', 0.4, 1.4)],
+  life: ['Leaves rush together', 0.1, one('leaf', 0.6, 1.2), one('knock', 0.18, 1.9, { fades: 0.06, at: 0.05 }), one('rustle', 0.45, 1.25, { fades: 0.45, at: 0.05 }), one('leaf', 0.3, 0.9, { at: 0.12 })],
 };
 /** A steady recording that swells: how loud, how long, where it is loudest, how bright there and how high. */
 const flow = (source: Texture, loud: number, long: number, peak: number, bright: number, rate = 1, at = 0): Sounding => ({ layer: 'element', source, at, loud, long, peak, bright, dull: bright / 5, rate });
@@ -177,7 +178,7 @@ const MADE: Readonly<Record<string, readonly Take[]>> = {
   ],
 };
 /** What creatures say, from recordings. */
-const SPOKEN: Readonly<Record<string, readonly Take[]>> = Object.fromEntries(Object.entries(VOICES).map(([key, all]) => [key, all.map(([id, name, ...parts]) => ({ id, name, made: ({ play }: Tools) => play(parts.map(([source, loud, rate, fades, at = 0]) => one(source, loud, rate, { at, ...(fades && { fades }) }))) }))]));
+const SPOKEN: Readonly<Record<string, readonly Take[]>> = Object.fromEntries([...new Set([...Object.keys(DRY), ...Object.keys(VOICES)])].map(key => [key, [...(DRY[key] ? [DRY[key]] : []), ...(VOICES[key] ?? [])].map(([id, name, ...parts]) => ({ id, name, made: ({ play }: Tools) => play(parts.map(([source, loud, rate, fades, at = 0]) => one(source, loud, rate, { at, ...(fades && { fades }) }))) }))]));
 /** Only at the blow, which is where an element's part begins at once. In the swing it stays as it is. */
 function bitesOf(element: string): Take[] {
   const bite = BITES[element]; if (!bite) return [];
