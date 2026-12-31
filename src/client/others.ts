@@ -49,7 +49,7 @@ function fader(how: Fades, much: IUniform<number>) {
   return (shader: WebGLProgramParametersWithUniforms) => {
     const { fragmentShader: code } = shader, out = /out\s+(?:highp\s+|mediump\s+)?vec4\s+(\w+)\s*;/.exec(code)?.[1] ?? 'gl_FragColor';
     shader.uniforms.uShare = much;
-    shader.fragmentShader = `${code.replace(/void\s+main\s*\(\s*(?:void)?\s*\)/, 'uniform float uShare;\nvoid all()')}\nvoid main() { all(); ${out}${how === 'clear' ? '.a' : ''} *= uShare; }`;
+    shader.fragmentShader = `${code.replace(/void\s+main\s*\(\s*(?:void)?\s*\)/, 'uniform float uShare;\nvoid unfaded()')}\nvoid main() { unfaded(); ${out}${how === 'clear' ? '.a' : ''} *= uShare; }`;
   };
 }
 /** Four functions and never more, because three.js makes a shader anew for every other one. */
