@@ -13,7 +13,7 @@ import type { BetweenNews } from '../../../rules/features/between';
 import { FROM_DASH, WEAPONS } from '../../../rules/features/combat';
 import { GROUPS } from '../../../rules/features/group-try';
 import { attacksOf, GIANT_IDS, GIANT_NAMES, isGiant, type FoeId } from '../../../rules/features/one-attack';
-import { AREA_BOARDS, boardOfFeel, comerText, crowdOf, crowdText, DAISY_BOARDS, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, patchesNow, jointsNow, sewnBoard, sewnFor, sewnNow, isThrows, sewnFeel, sewnName, SUNS, ELEMENT_BOARDS, PANEL_BOARDS, POT_BOARDS, TAG_BOARDS, TURNS, unsewn, WAYS_TO, type Way, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
+import { AREA_BOARDS, boardOfFeel, comerText, crowdOf, crowdText, DAISY_BOARDS, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, patchesNow, jointsNow, sewnBoard, sewnFor, sewnNow, isThrows, sewnFeel, sewnName, SUNS, ELEMENT_BOARDS, PANEL_BOARDS, POT_BOARDS, RUN_BOARDS, TAG_BOARDS, TURNS, unsewn, WAYS_TO, type Way, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
 import { IMP_KIND_IDS, plainOf } from '../../../rules/features/kinds';
 import type { ImpKind } from '../../../rules/features/kinds';
 import { MOST_RANK, rankName, rankOf, TIER_IDS, tierOf, TIERS } from '../../../rules/features/kinds/ranks';
@@ -174,7 +174,7 @@ export function feelPage(app: App) {
   };
   readLooks(query.get('look')); readHit(query.get('hit')); readWind(query.get('wind'), WIND); readMix(query.get('mix') ?? about?.mix ?? null);
   const { froze, back, says: frozeSays } = afterFreeze(['tune', 'foe', 'rank', 'spread', 'thread', 'large', 'crowd', 'elites', 'harder', 'tells', 'fierce', 'versions', 'new', 'slow', 'stacks']);
-  // Which stage of the Knightshift or the Snufferer the fight begins with.
+  // Which stage of Brightbeard or the Snufferer the fight begins with.
   SHIFT.from = NIGHTFALL.from = Number(query.get('stage')) || 1;
   largeFor(about); groupFor(about); dreadFor(about); harderFor(about); tellsFor(about); fierceFor(about);
   if (!froze) { readLarge(query.get('large')); readCrowd(query.get('crowd')); readDread(query.get('elites')); readHarder(query.get('harder')); readTells(query.get('tells')); readFierce(query.get('fierce')); readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); readThread(query.get('thread')); }
@@ -433,7 +433,7 @@ export function feelPage(app: App) {
   patched.prepend(ways.part, heals.part, tops.part, pivots.part); patched.append(suns.part, shines);
   const bonuses = document.createElement('div'); bonuses.className = 'does';
   marks.push(() => { bonuses.innerHTML = gainsOf(boardOfFeel(feel)!).tags.map(t => `<p><b>${t.name} ${t.count}</b>${t.next ? `, next at ${t.next}` : ''}${t.steps.filter(s => s.on).map(s => `<br>${s.at}: ${s.lines.join('<br>')}`).join('')}</p>`).join(''); });
-  const boards = (name: string, ids: readonly Parameters<typeof sewnFeel>[0][]) => row(name, ...ids.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part, elsewhere: readonly string[] = [...TAG_BOARDS, ...PANEL_BOARDS, ...AREA_BOARDS, ...POT_BOARDS, ...DAISY_BOARDS, ...ELEMENT_BOARDS.flat()];
+  const boards = (name: string, ids: readonly Parameters<typeof sewnFeel>[0][]) => row(name, ...ids.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part, elsewhere: readonly string[] = [...TAG_BOARDS, ...PANEL_BOARDS, ...AREA_BOARDS, ...POT_BOARDS, ...DAISY_BOARDS, ...RUN_BOARDS, ...ELEMENT_BOARDS.flat()];
   const panel = patchTry({ put: id => wear(sewnFeel(id)), now: () => feel.board });
   marks.push(panel.again);
   const open = button('Open the patchwork', () => app.ask('testing', { sees: true }));
@@ -529,7 +529,7 @@ export function feelPage(app: App) {
     moved: () => [...[slow, ...rhythm, whip, lag, hangs, leap, head, ...hitKnobs(), ...windKnobs(), pricks].filter(isMoved), ...movedKnobs(), ...reactMoved(), ...stackMoved(), ...rankKnobsMoved(), ...spreadMoved(), ...threadMoved(), ...largeMoved(), ...crowdMoved(), ...dreadMoved(), ...harderMoved(), ...fierceMoved(), ...remadeMoved(), ...mixMoved()],
     words: () => [...(weaving.on ? [] : ['Fight sounds: as before']), ...(newSounds.on === !!about?.sounds ? [] : [newSounds.on ? 'Fight sounds: the new ones' : 'Fight sounds: today’s']), ...boardWords(), ...hitStopWords(), ...inWords('', [slow, ...rhythm, whip, lag, hangs, leap, head, pricks]), ...movedWords(), ...reactWords(), ...stackWords(), ...rankMoved(), ...spreadWords(), ...threadWords(), ...largeWords(), ...crowdWords(), ...dreadWords(), ...harderWords(), ...tellsWords(), ...fierceWords(), ...remadeWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs()), ...mixWords()],
   });
-  patched.prepend(boards('Daisy Chain', DAISY_BOARDS), boards('Simmering Pot', POT_BOARDS));
+  patched.prepend(boards('Elements that run along', RUN_BOARDS), boards('Daisy Chain', DAISY_BOARDS), boards('Simmering Pot', POT_BOARDS));
   patched.append(more('Ready-made patchworks', boards('Chains and more', sewnNow().filter(id => !elsewhere.includes(id) && !isThrows(id))), boards('Areas of different shapes', AREA_BOARDS), boards('Tags: 2, 4 and 8 of one', TAG_BOARDS), boards('Few and many patches', PANEL_BOARDS)));
   // Another way needs the page to begin again, because boards, tooltips and pictures were made for the first one.
   const priced = document.createElement('div'); priced.className = 'feel-knobs'; priced.append(sliderLine(pricks, remember));
@@ -548,7 +548,7 @@ export function feelPage(app: App) {
   section({ id: 'large-starts', name: 'The Seamantis', side: 'left', after: 'todo', element: inside(lastFrom, lastStarts, howLarge(), largeStarts) }); marks.push(() => { hideSection('large-starts', !about?.large); lastFrom.hidden = lastStarts.hidden = about?.large !== 'last'; });
   section({ id: 'fierce-starts', name: 'The Tollstorm', side: 'left', after: 'todo', element: inside(howFierce(), fierceStarts) }); marks.push(() => hideSection('fierce-starts', !about?.fierce));
   const shifts = row('Where the fight begins', ...[1, 2, 3].map(stage => pressed(button(stage === 1 ? 'From the start' : `From stage ${stage}`, () => { SHIFT.from = stage; meet({ ...crowdOf('knightshift')! }); remember(); }), () => SHIFT.from === stage && crowd.boss === 'knightshift'))).part, arms = row('His weapon', ...([null, 'sword', 'spear', 'bow', 'hammer', 'shield'] as const).map(weapon => pressed(button(weapon ? `Only the ${weapon}` : 'All, at random', () => { SHIFT.weapon = weapon; meet({ ...crowdOf('knightshift')! }); remember(); }), () => SHIFT.weapon === weapon && crowd.boss === 'knightshift'))).part;
-  section({ id: 'shift-starts', name: 'The Knightshift', side: 'left', after: 'todo', element: inside(shifts, arms) }); marks.push(() => hideSection('shift-starts', about?.id !== 'knightshift'));
+  section({ id: 'shift-starts', name: 'Brightbeard', side: 'left', after: 'todo', element: inside(shifts, arms) }); marks.push(() => hideSection('shift-starts', about?.id !== 'knightshift'));
   const nights = row('Where the fight begins', ...[1, 2, 3].map(stage => pressed(button(stage === 1 ? 'From the start' : `From stage ${stage}`, () => { NIGHTFALL.from = stage; meet({ ...crowdOf('snufferer')! }); remember(); }), () => NIGHTFALL.from === stage && crowd.boss === 'snufferer'))).part;
   section({ id: 'night-starts', name: 'The Snufferer', side: 'left', after: 'todo', element: inside(nights) }); marks.push(() => hideSection('night-starts', about?.id !== 'snufferer'));
   section({ id: 'dread', name: 'Scarier Elites', side: 'left', after: 'todo', element: inside(scarier) }); marks.push(() => hideSection('dread', !about?.dread || about.id === 'stronghold'));

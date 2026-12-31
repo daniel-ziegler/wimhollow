@@ -373,7 +373,7 @@ ${HIGH_GLSL}${SLOPE}
         // Bark, and the line around it, which has the color of the bark beside it and ends where the soil begins.
         if (abs(aAt.w - 2.2) < .1) { vWay = normalize(mat3(instanceMatrix)*position); vInk = -1.; vCalm = aColor.r; }
         if (abs(aAt.w - 3.1) < .05) { vWay = normalize(mat3(instanceMatrix)*position); vInk = 1.3; vCalm = aColor.r; w = at + vWay*uLine*.85*smoothstep(.08, .3, aAt.y); }
-        if (abs(aAt.w - 1.7) < .1) vInk = -3.;
+        if (abs(aAt.w - 1.7) < .1) { vInk = -3.; vDusk = hollow(instanceMatrix[3].xz); }
         vUv = uv; vColor = (vCalm > 0. || abs(vWay.x) + abs(vWay.y) + abs(vWay.z) > 0. ? vec3(1.) : aColor)*(abs(aAt.w) < 1.5 ? mix(vec3(.84, 1.02, 1.12), vec3(1.08, 1., .84), hash(floor(instanceMatrix[3].xz*8.))) : vec3(1.))*(length(instanceMatrix[3].xz - uPick) < .01 ? 1.35 : 1.); vec3 seen = leaf > .5 ? at : w; vLight = vec4(lightOn(seen), mistOn(seen)); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.);
 #ifdef NEARBY
         // Whole pieces go that every point of them would leave out: past the places where the backdrop left something out, and where the treetop is wide open. Drawing them for nothing was most of the work under trees without a good graphics chip.
@@ -411,7 +411,8 @@ ${HIGH_GLSL}${SLOPE}
         dusky = vDusk; vec3 under = mix(vec3(1.), vec3(.5, .5, .72), vUnder*vDusk);
         if (vInk > .5) { if (gl_FrontFacing) discard; if (vInk > 1.2 && vInk < 1.4) { o = shown(inMist(fading(inLight(bark(normalize(vWay), vUv, vHigh, vTree, 1.)*under*vColor*mix(.7, 1., smoothstep(.15, .6, vCalm)), vLight.rgb)), vLight.a)); return; }
           o = shown(vInk > 1.5 ? inMist(inLight(vColor, vLight.rgb), vLight.a) : lineOf(uInk, vColor)*uTint); return; }
-        if (vInk < -2.5) { o = shown(inMist(inLight(texture(uRocks, vUv).rgb*vColor, vLight.rgb), vLight.a)); return; }
+        // On violet ground the green moss of a rock is blue, as on the Hollow's own.
+        if (vInk < -2.5) { vec3 rock = texture(uRocks, vUv).rgb; if (vDusk > .5) rock = mix(rock, rock.g*vec3(.45, .75, 1.45), smoothstep(.01, .09, min(rock.g - rock.r, rock.g - rock.b))); o = shown(inMist(inLight(rock*vColor, vLight.rgb), vLight.a)); return; }
         if (vInk < -.5) { vec3 c = bark(normalize(vWay), vUv, vHigh, vTree, vCalm)*under*vColor;
           // Earth clings to the lowest part.
           float dusty = vHigh + (ns(vUv*4. + vTree*90.) - .5)*.2; c = mix(c, vDusk > .5 ? vec3(.055, .03, .14) : mix(uGround[2], vec3(.2, .095, .045), .5)*.72, .5*smoothstep(.36, .3, dusty) + .2*smoothstep(.27, .22, dusty)); vec3 lit = won(c, fading(inLight(c, vLight.rgb))); if (vRare.y < 90.) lit = light(vHigh > vRare.y - .3 ? vec3(1.) : lit, vec2(.1, .04)); o = shown(inMist(lit, vLight.a)); return; }

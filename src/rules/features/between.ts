@@ -21,9 +21,14 @@ import { spareKnife } from './offhands';
 export const MOMENT = { every: 4000, sooner: 1000, stronger: 1.6, lasts: 1200 } as const;
 /** moment: what was just set off. lit: which slots have something waiting for their next use. */
 export type BetweenNews = { moment: { back: WearSlot; front: WearSlot; item: ItemId } } | { lit: WearSlot[] };
-interface Waits { /** Whose next use is stronger. blows: how many are left of a combo. until: when it ends, once used. */ stronger: Map<WearSlot, { blows: number; until: number; much: number }>; /** How much, with the patch's Efficacy. */ mends: Map<WearSlot, number>; again: Map<string, number>; /** How much sooner each piece's next use is already, and each patch that rests. */ saved: Map<WearSlot, number>; rested: Map<string, number>; /** When each Daisy Chain works again, by its place on the board. */ daisies: Map<number, number>; /** When a Finisher counts for the Cuckoo Clock again. */ ticks: number; told: string }
+interface Waits { /** Whose next use is stronger. blows: how many are left of a combo. until: when it ends, once used. */ stronger: Map<WearSlot, { blows: number; until: number; much: number }>; /** How much, with the patch's Efficacy. */ mends: Map<WearSlot, number>; again: Map<string, number>; /** How much sooner each piece's next use is already, and each patch that rests. */ saved: Map<WearSlot, number>; rested: Map<string, number>; /** How often its owner had dashed when `saved` was last looked at. */ dashes: number; /** When a Finisher counts for the Cuckoo Clock again. */ ticks: number; told: string }
 const all = new WeakMap<Player, Waits>();
-const of = (player: Player): Waits => all.get(player) ?? all.set(player, { stronger: new Map(), mends: new Map(), again: new Map(), saved: new Map(), rested: new Map(), daisies: new Map(), ticks: 0, told: '' }).get(player)!;
+const of = (player: Player): Waits => {
+  const mine = all.get(player) ?? all.set(player, { stronger: new Map(), mends: new Map(), again: new Map(), saved: new Map(), rested: new Map(), dashes: player.dashes, ticks: 0, told: '' }).get(player)!;
+  // A dash waits again from its first step, and only counts as used after its last. What makes it ready sooner in between belongs to the new wait.
+  if (mine.dashes !== player.dashes) { mine.dashes = player.dashes; mine.saved.delete('boots'); }
+  return mine;
+};
 const tell = (adventure: Adventure, player: Player, news: BetweenNews) => adventure.news('between', news as unknown as Note, player);
 
 /** How long a piece waits between two uses by itself. */
@@ -84,28 +89,28 @@ export function setOffBy(adventure: Adventure, player: Player, moment: Moment, b
   return true;
 }
 /**
- * A Daisy Chain makes whatever is in front of it ready sooner. Nothing happens, and it doesn't rest either, while nothing there waits.
- * It never counts as using anything or as a patch that acts, so none can set off another or itself. Its rest and the shortest that a cooldown gets limit all the others together.
+ * A Daisy Chain makes whatever is in front of it ready sooner. Nothing happens while nothing there waits.
+ * It never counts as using anything or as a patch that acts, so none can set off another or itself. It doesn't rest: `leaves` and the shortest that a cooldown gets limit all of them together.
  */
 export function hurry(adventure: Adventure, player: Player, daisy: Daisy, boost = 0) {
   const mine = of(player), { slots, moments } = buildOf(adventure, player), { from, item, at, slot, to } = daisy, much = daisy.much + boost, wants = DAISY.sooner * much;
-  if (isDown(adventure, player) || adventure.now < (mine.daisies.get(from) ?? 0)) return;
+  if (isDown(adventure, player)) return;
   let ms = 0;
   if (slot) {
     const piece = slots[slot], press = slot === 'weapon' ? 'offhand' : slot;
     if (!piece || (press === 'boots' ? !player.boots || player.charge >= player.boots.charges : !isWaiting(adventure, player, press))) return;
-    ms = soonerBy(mine, waitOf(player, slot, piece), slot, wants);
+    const wait = waitOf(player, slot, piece);
+    ms = soonerBy(mine, wait && { ...wait, least: Math.max(wait.least, wait.now * DAISY.leaves) }, slot, wants);
     if (ms) { if (press === 'boots') dashSooner(adventure, player, ms); else sooner(adventure, player, press, ms); }
   } else {
     // A patch that rests is ready sooner, but never in less than half its time.
     const moment = moments.find(m => m.from === to), key = moment && keyOf(moment), left = key ? (mine.again.get(key) ?? 0) - adventure.now : 0;
     if (!key || left <= 0) return;
     const saved = mine.rested.get(key) ?? 0;
-    ms = Math.max(0, Math.min(wants, left, MOMENT.every / 2 - saved));
+    ms = Math.max(0, Math.min(wants, left, MOMENT.every * (1 - DAISY.leaves) - saved));
     mine.rested.set(key, saved + ms); mine.again.set(key, adventure.now + left - ms);
   }
   if (!ms) return;
-  mine.daisies.set(from, adventure.now + DAISY.every);
   adventure.news('between', { chain: { from, item, back: at, front: slot, ms, ...(to !== null && { to }) } } satisfies ChainNews as unknown as Note, player);
 }
 ACTED.push((adventure, player, by) => {
@@ -117,7 +122,7 @@ USED.push((adventure, player, slot) => {
   if (isDown(adventure, player)) return;
   const mine = of(player), { moments, slots } = buildOf(adventure, player);
   // What a main hand saves up is about its right click, which counts as the off-hand here. A combo doesn't use it up.
-  if (slot !== 'weapon') mine.saved.delete(slot === 'offhand' && !slots.offhand ? 'weapon' : slot);
+  if (slot !== 'weapon' && (slot !== 'boots' || player.boots?.runs)) mine.saved.delete(slot === 'offhand' && !slots.offhand ? 'weapon' : slot);
   spend(adventure, player, slot);
   for (const moment of moments) {
     const key = keyOf(moment);

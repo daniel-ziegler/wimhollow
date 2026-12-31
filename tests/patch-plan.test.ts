@@ -2,13 +2,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { isPatch } from '../src/rules/patchwork';
-import { ITEMS, type ItemId } from '../src/rules/items';
+import { isOnTrial, ITEMS, type ItemId } from '../src/rules/items';
 import { PATCHES, planText, readPlan, readRenewed, suggestion, type Plan } from '../src/rules/patch-plan';
 
 const all = (plan: Plan) => [...plan.steps.flatMap(s => s.patches), ...plan.aside].sort(), stepOf = (plan: Plan, patch: ItemId) => plan.steps.find(s => s.patches.includes(patch))?.id;
 
 it('the page has every patch of the game, each once and in a step, and nothing else', () => {
-  const patches = (Object.keys(ITEMS) as ItemId[]).filter(isPatch).sort();
+  const patches = (Object.keys(ITEMS) as ItemId[]).filter(item => isPatch(item) && !isOnTrial(item)).sort();
   expect(all(suggestion())).toEqual(patches);
   expect(suggestion().aside).toEqual([]);
 });
