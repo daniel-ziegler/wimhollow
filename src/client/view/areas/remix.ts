@@ -4,7 +4,7 @@ const S = Math.sin(42 * Math.PI / 180), C = Math.cos(42 * Math.PI / 180);
 /** [r, u, color, size]: right on the screen and toward the viewer, in tiles from the person. */
 const BIG = [[-4.9, -2.6, 0, 1], [-9.6, -5.6, 1, 1], [-10.4, 1.6, 3, 1], [-3.6, 5.2, 2, 1], [4.9, 4.2, 1, 1], [10.8, 7.6, 2, 1.05], [3.2, 10.6, 0, 1.05], [-8, 9.6, 3, 1.05], [-13.4, 7, 1, 1], [9.6, 12.6, 3, 1], [-3, 15, 1, 1], [-13.8, 14.4, 2, 1], [13.2, -2.8, 0, 1], [-10, -11.6, 2, 1], [15.6, 13.4, 0, 1], [3.6, -12.6, 3, .95]];
 const SMALL = [[-7.2, -.9, 0, 1], [-6.4, -5.2, 0, .9], [-12.4, -3.4, 1, 1], [-7.6, 3.4, 3, .9], [-12.8, 3.4, 3, 1], [-1, 6.4, 2, .95], [-5.9, 7, 2, 1], [7.6, 5.8, 1, .95], [2.4, 5.4, 1, 1], [8, 9.6, 2, 1], [12.9, 5.6, 2, .9], [5.8, 11.6, 0, .95], [.6, 9, 0, 1], [-10.6, 11, 3, 1], [-5.4, 11.8, 3, .95], [6.6, 14.6, 3, 1], [.2, 13.4, 1, 1], [9.2, -4.6, 0, .9], [-12.6, -9, 2, 1], [-7.6, -9.8, 2, .9], [1.6, -9.6, 3, .85], [6.9, 1.9, 1, .85]];
-const COLORS = { mounds: ['pink', 'blue', 'white', 'coral'], hanging: ['heart', 'blue', 'bell', 'lamp'], spires: ['rose', 'blue', 'cream', 'plum'], queens2: ['pink'], queens3: ['pink'], queens4: ['pink'],
+const COLORS = { mounds: ['pink', 'blue', 'white', 'coral'], hanging: ['heart', 'blue', 'bell', 'lamp'], spires: ['rose', 'blue', 'cream', 'plum'], queens2: ['pink'], queens3: ['pink'], queens4: ['pink'], queens5: ['pink'],
   queens: ['pink', 'white', 'gold', 'blue'] };
 export function remix(land) {
   const opt = new URLSearchParams(location.search).get('opt'), wild = land.map.wild; if (!COLORS[opt] || !wild) return;
