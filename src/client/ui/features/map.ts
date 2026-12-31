@@ -22,7 +22,7 @@ import { groundReady } from '../../view/mountain/ground';
 import { COLORS } from '../../view/palette';
 import { onPictureBack } from '../lost';
 import { paintedBeside } from './map-maker';
-import { MapPicture } from './map-picture';
+import { MapPicture, pointsOf } from './map-picture';
 import { drawIcon } from './map-icons';
 import { drawItemSign, ITEM_SIGN } from './map-item-sign';
 import { placesOn, type MapPlace } from './map-places';
@@ -155,7 +155,7 @@ export const map: StartScreen = app => {
     // While people play it is never painted at once, because that stops the game for up to two seconds. The first win over the Wartlock did that to everyone, for the path that it opens. The old picture stays until the new one is done.
     const late = () => over() || pathed !== asked, beside = async () => {
       const mine = inWork = { land, pathed: asked };
-      const had = WHOLE ? null : shownOf(), painted = await paintedBeside(game.landName, asked, had, ({ all, hints }) => foundSquares(land, all, hints));
+      const had = WHOLE ? null : shownOf(), painted = await paintedBeside(game.landName, pointsOf(land), asked, had, ({ all, hints }) => foundSquares(land, all, hints));
       if (inWork === mine) inWork = null;
       if (late()) return;
       if (painted) {

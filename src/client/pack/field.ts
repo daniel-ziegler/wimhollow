@@ -96,6 +96,7 @@ export class Field extends Flames {
     const light = new THREE.Mesh(screen, new THREE.ShaderMaterial({ ...over, fragmentShader: `precision highp float; ${GLOW_FRAGMENT}`, uniforms: { ...this.mesh.material.uniforms, uBox: u(this.lit) } }));
     light.frustumCulled = false; light.renderOrder = 9.9; this.mesh.add(light);
     // The light is drawn first, so the heat is made ready there, for both.
+    this.needsHeat(light);
     light.onBeforeRender = (renderer, _, camera) => {
       // All of it stands on higher ground on the mountain.
       const lift = this.mesh.matrixWorld.elements[13]!;

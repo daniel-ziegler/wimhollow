@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { FlameBox, sendFirst } from './flame-box';
 import { hush, isQuiet, share } from '../others';
+import { drawsWithin } from './shaders';
 
 export interface At { readonly x: number; readonly y: number; readonly z: number }
 export interface Puff {
@@ -159,6 +160,8 @@ export abstract class Flames {
   }
 
   /** Draws the picture of heat, and tells the last step where everything is. beat: where the noise is by now. lift: how much higher everything stands than it says. */
+  /** For the mesh that calls `drawHeat`. */
+  protected needsHeat(mesh: THREE.Mesh) { const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }); drawsWithin(mesh, () => [{ things: this.heatScene.children, scene: this.heatScene, target, whole: true }]); }
   protected drawHeat(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera, beat: number, lift = 0) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), less = Math.min(0.5, 600 / size.y), w = Math.ceil(size.x * less), h = Math.ceil(size.y * less);
     if (this.heat?.width !== w || this.heat.height !== h) { this.heat?.dispose(); this.heat = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }); }
