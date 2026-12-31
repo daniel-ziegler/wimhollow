@@ -1,13 +1,14 @@
 // The list for windows and menus (/?test=screens): every window of the interface once, opened in the state that it is about. It works like fresh-rest.ts: the same bar, comments and answers, and `npm run lab:opens -- --parts screens` tries them all.
 // `open=` in the address begins with a window open, and `pick=` chooses a recipe in it (ui/opens-window.ts). Each line says what to look at first, and each stands here as long as somebody could want to look at it.
 import type { FreshRest } from './fresh-rest';
+import { asked } from './quiet';
 
 /** A bag in the middle of the game. */
 const BAG = 'branch*24,stone*12,reed*12,thistle_tuft*6,glow_gem*8,amber*4,glowcap*12,starberry*6,beeswax*3,gem_seed*9,owl_feather*2,pale_silk*8';
 const WORN = 'wear=moonsliver,leather_boots,yellow_pendant';
 const screen = (id: string, name: string, opens: string, line: string, about: string, more: Partial<FreshRest> = {}): FreshRest & { opens: string } => ({ id: `screen-${id}`, by: 'Tobias', where: 'lab', task: '6jigW', name, line, about, opens, ...more });
 
-export const FRESH_SCREENS: readonly (FreshRest & { opens: string })[] = [
+export const FRESH_SCREENS: readonly (FreshRest & { opens: string })[] = asked([
   screen('empty', 'Crafting before the first puzzle: an empty book', 'stage=waking&open=crafting', 'The book should be nice and empty: no question marks, no gray shapes.', 'This is what a new player sees who presses C right after waking up.'),
   screen('tutorial', 'Crafting during the tutorial: only what you learned', 'stage=planting&open=crafting', 'Only the recipes you have learned so far are here. Nothing hints at the rest yet.', 'The complete book comes with the end of the tutorial, after the Seamantis.'),
   screen('whole', 'Crafting after the tutorial: the whole book', 'stage=first-patch&open=crafting', 'Now everything has its place. Scroll down: what you don’t know yet is a gray shape.', 'Useful to hear: is it too much at once, and do you find what you can craft?'),
@@ -25,4 +26,4 @@ export const FRESH_SCREENS: readonly (FreshRest & { opens: string })[] = [
   screen('outfits', 'Level 10: choose an outfit', 'stage=top-level', 'Press E at the shrine and wait until the new pocket is sewn on. Then choose.', 'At the last level all three outfits are yours. They only change how you look.'),
   screen('tooltip', 'Tooltips: short, and everything with C', `test=screens-tooltip&${WORN}&bag=${BAG}&open=inventory`, 'Point at your weapon, your boots and a few items. Then press C while a tooltip is open, and once more to go back.', 'On a phone, tap the line at the bottom of the tooltip. Useful to hear: what do you miss in the short ones, and what could still go?'),
   screen('tools', 'Axe, pickaxe and pail are always ready', 'stage=trader', 'Click the axe in the row at the bottom. A line above says that it needs no slot and is always ready.', 'Your inventory stays closed. Before, a click there opened it, and nobody knew why.'),
-];
+]);

@@ -57,7 +57,7 @@ const GROUND = o => { const [a, b, c, d] = (o.tones ?? ['#4c8a6c', '#5d9c74', '#
   vec4 ground(vec3 P, vec3 n, vec4 a) { vec2 p = P.xz, q = seen(p);
     if (a.x < 0.) { float w = ns(q*vec2(.16, .42) + 3.)*.62 + ns(q*vec2(.5, 1.1) + 8.)*.28 + ns(q*2.1)*.1; vec3 c = mix(${G('#dae5f3')}, ${G('#e5edf7')}, edge(.42, w)); c = mix(c, ${G('#eff4fa')}, edge(.55, w)); return vec4(P.y > -5.5 ? mix(${G('#66708c')}, c, smoothstep(-1.5, -5.5, P.y)) : c, 1.8); }
     if (a.z > 0.) return vec4(wet(q, p, a.z), 2.);
-    float t = ns(p*.36 + 9.)*.6 + ns(p*1.0)*.3 + ns(p*3.1)*.1, f = ns(q*vec2(16., 5.)); vec3 c = t > .6 ? ${d} : t > .42 ? ${c} : t > .3 ? ${b} : ${a}; c *= .95 + .1*f; ${o.floor ?? ''}
+    float t = ns(p*.36 + 9.)*.6 + ns(p*1.0)*.3 + ns(p*3.1)*.1, f = ns(q*vec2(16., 5.)); vec3 c = t > .6 ? ${d} : t > .42 ? ${c} : t > .3 ? ${b} : ${a}; ${o.other ? `{ vec2 r = p + vec2(${o.other.by.map(n => n.toFixed(4)).join(', ')}); float t2 = ns(r*.36 + 9.)*.6 + ns(r*1.0)*.3 + ns(r*3.1)*.1; vec3 c2 = ${(([a, b, c, d]) => `t2 > .6 ? ${d} : t2 > .42 ? ${c} : t2 > .3 ? ${b} : ${a}`)(o.other.tones.map(G))}; c = mix(c, c2, smoothstep(${o.other.from}, ${o.other.to}, q.x)); }` : ''} c *= .95 + .1*f; ${o.floor ?? ''}
     float s = a.w; bool wall = n.y < .8 && a.y > .5; if (wall) s = -1.;
     if (s > 0.) { c = mix(${s0}, ${s2}, edge(.09 + .05*ns(p*2.), s)); c = mix(c, ${s1}, edge(.6, ns(p*.5 + 20.)*.7 + ns(q*vec2(.8, 2.6))*.3)*.8); ${o.onSnow ?? ''} return vec4(c, 1.); }
     c *= mix(.76, 1., step(.05, -s)); if (wall) c = mix(${G('#666f8a')}, ${G('#7c849c')}, edge(.5, ns(q*vec2(3., 1.) + P.y))); return vec4(c, 1.); }`; };

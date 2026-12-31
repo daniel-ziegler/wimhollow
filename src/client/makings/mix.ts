@@ -23,6 +23,8 @@ const TRAITS = ['hard', 'shines', 'glows', 'burns', 'leads', 'lives', 'wet'] as 
 export const lerpColor = (a: number, b: number, t: number): number => {
   let out = 0; for (const s of [16, 8, 0]) { const x = (a >> s) & 255, y = (b >> s) & 255; out |= Math.round(x + (y - x) * clamp(t)) << s; } return out;
 };
+/** The three tones of an element's light, from the edge in. */
+export const tonesOf = (e: Element): readonly [string, string, string] => { const { deep, middle, core } = LOOK[e]; return [deep, middle, core]; };
 export const fourOf = (e: Element): Four => { const l = LOOK[e]; return [hex(l.deep), hex(l.middle), hex(l.bright), hex(l.core)]; };
 
 /** Everything that an element does to matter like this, as one change. What multiplies is raised to how much of the trait there is, so that half as much of it does half as much. */

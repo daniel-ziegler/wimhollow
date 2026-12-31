@@ -28,7 +28,7 @@ import { spiritOf } from '../../spirit';
 import { releaseOf } from '../../release';
 import './abilities.css';
 import { CLICKS, rightCosts } from '../../../rules/clicks';
-import { RELEASES, rushWith, SPIRIT } from '../../../rules/spirit';
+import { dashesWith, RELEASES, rushWith, SPIRIT } from '../../../rules/spirit';
 import { aimed, clickless, inPuzzle, keyAim, type StartScreen } from './screen';
 import { hands } from '../../hands';
 import { nextSong, playsNow } from '../../songs';
@@ -176,10 +176,12 @@ export const abilities: StartScreen = app => {
     if (kind === 'blue' && hasRight(heldIn(game.worn, 'offhand')) && surge && !drums) { sent = now; app.foretell('release', { by: game.you, kind, ms: null, again: true }); app.say('Your Surge is ready. Your next right click uses it.'); return; }
     // The server says why this comes to nothing.
     if (kind === 'blue' && !hasRight(heldIn(game.worn, 'offhand'))) { press('pendant', keyAim(app)); return; }
+    if (kind === 'white' && !dash.boots) { press('pendant', keyAim(app)); return; }
     sent = now;
-    const cut = fight.interrupt(now);
+    const cut = fight.interrupt(now), white = kind === 'white' ? pieceNow('white_pendant') : null, dashes = dashesWith(white?.drums);
     app.ask('abilities', { press: 'pendant', dir: Math.round((fight.looks.get(game.you) ?? game.position.facing) * 1000) / 1000, ...(cut && { cut }) });
-    app.foretell('release', { by: game.you, kind, ms: kind === 'yellow' ? RELEASES.yellow.lasts : null, ...(kind === 'blue' && drums && { drums }) });
+    app.foretell('release', { by: game.you, kind, ms: kind === 'blue' ? null : RELEASES[kind].lasts, ...(kind === 'blue' && drums && { drums }), ...(kind === 'white' && { dashes, ...(white?.elements[0] && { element: white.elements[0] }) }) });
+    if (kind === 'white') dash.flit(now, dashes, RELEASES.white.lasts);
     if (heldIn(game.worn, 'offhand') === 'moonwood_lantern') app.foretell('harp', { t: 'plays', who: game.you, song: playsNow(game).song, ready: true });
     if (kind === 'yellow') fight.hasten(1 + rushWith(pieceNow('yellow_pendant')?.efficacy).quicker);
   };
@@ -266,7 +268,7 @@ export const abilities: StartScreen = app => {
       const second = { surge: surge || (heldIn(game.worn, 'offhand') === 'moonwood_lantern' && playsNow(game).ready), ...(ghostOut() ? { left: 0, every: 0, on: true } : waitOf('offhand', now)), short: !affords(now), locked: locked(), ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }) };
       // With the newer kind of gear the right click has a sign of its own, so that the weapon never looks as if all of it had to wait.
       if (SPIRIT.on) { signs.show('right', second); if (has('offhand')) signs.show(slots.offhand.button, second); } else signs.show('offhand', second);
-      const dashes: SlotState = boots ? { left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.min(boots.charges, dash.charge), boots.charges] } : { left: 0, every: 0 };
+      const dashes: SlotState = boots && dash.extras ? { left: 0, every: 0, charges: [dash.extra, dash.extras], flits: true } : boots ? { left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.min(boots.charges, dash.charge), boots.charges] } : { left: 0, every: 0 };
       signs.show('boots', dashes);
       const button = document.getElementById('dash');
       if (button) signs.show(button, dashes);

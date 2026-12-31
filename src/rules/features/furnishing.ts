@@ -22,7 +22,7 @@ export type Furnished = { packs: Pack[]; kept: { [piece: string]: number } };
 export type FurnishingNews = Furnished | { x: number; z: number; gone: boolean };
 
 /** From how far away people set things down, in tiles. */
-export const FURNISH_REACH = 6.5;
+export const FURNISH_REACH = 13;
 /** Room for several full houses. Everything here is sent to each person who arrives. */
 const MOST_PIECES = 500;
 /** How often to look whether a wall is gone that something hung on, in milliseconds. */
