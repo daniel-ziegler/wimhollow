@@ -51,7 +51,7 @@ export const THREAD = { strands: 5, holds: 11, every: 0.25, /** A swing has to g
 export const THROW = { throws: 0.76, still: 0.2, speed: 40, wide: 0.45, long: 10, /** From when it has landed to the next thing she does, in seconds. */ ends: 0.25 };
 /** Her large attacks, which Tobias asked for because she was too easy: needles in all directions, a big circle around her, and bands woven over the whole clearing. ?test=feel has sliders for these.
  * on: only in the combat lab for now, so the game has her as she was. first: her blows are as weak as at a first meeting there, whoever fights her. every: after so many of her other attacks comes one of these. pause: how long she rests after one, in seconds. rests: how long she rests after her other attacks, as a part of what it was. */
-export const LARGE = { on: false, first: false, /** Whether she also runs after people between her attacks, see CHASE. Tobias likes the fight without it, so it is a second version to try. */ chases: false, /** Whether she also dashes at people with a snip each time, see DART. On trial, like the chase. */ darts: false, /** What she does next, for the buttons in the lab. */ next: null as null | 'pounce' | 'slash' | 'chase' | 'dart' | Big, every: 1, pause: 0.5, rests: 0.7 };
+export const LARGE = { on: false, first: false, /** Whether she also runs after people between her attacks, see CHASE. Tobias likes the fight without it, so it is a second version to try. */ chases: false, /** Whether she also dashes at people with a snip each time, see DART. On trial, like the chase. */ darts: false, /** What she does next, for the buttons in the lab. */ next: null as null | 'pounce' | 'slash' | 'chase' | 'dart' | 'shade' | Big, every: 1, pause: 0.5, rests: 0.7 };
 /** Needles fly out from her in all directions, one of them at you, and then again through the gaps. With `more` once more below half her health.
  * rays: how many at once. lands, next: how long the first and each further one is announced, in seconds. speed: in tiles a second. wide: to each side. */
 export const BURST = { rays: 8, lands: 1, next: 0.85, times: 3, more: 1, speed: 14, wide: 0.28, from: 0.9, long: 10, ends: 0.6, hurts: HEAVY };
@@ -65,7 +65,11 @@ export const DART = { first: 1.05, every: 0.85, warns: 0.6, runs: 0.2, least: 2.
 /** How long she is stunned. */
 export const mantisLies = () => (LARGE.on ? GUARD.stunned : BOSS.stunned);
 const BIG = ['burst', 'weave', 'hem'] as const;
-type Big = (typeof BIG)[number];
+/** The last two only in the final fight, see last.ts. */
+export type Big = (typeof BIG)[number] | 'great' | 'dolls';
+/** What the final fight changes about her attacks. */
+export interface Nums { burst: typeof BURST; hem: typeof HEM; weave: typeof WEAVE; dart: typeof DART; /** bounces: how many jumps follow the first one, and one more below half her health. */ pounce: { readonly [key in 'up' | 'lands' | 'next' | 'ends' | 'radius' | 'wider' | 'most' | 'again' | 'bounces']: number } }
+export const USUAL: Nums = { burst: BURST, hem: HEM, weave: WEAVE, dart: DART, pounce: { ...MANTIS.pounce, bounces: 1 } };
 /** The first time, on the longer first trail, her blows are weaker, because people have only their first sword and boots. Her health is the same for everyone, as with every boss: Tobias wants them to be hard for somebody alone. */
 const GENTLE = { hits: 0.55, /** Whoever is beaten and comes back finds her as hurt as she was, but never closer to the end than this. */ keeps: 0.3 } as const;
 /** What someone hears who gets to her before their friends, this close to her, in tiles. */
@@ -73,19 +77,21 @@ const WAITS = { behind: 'Your friends need to get this far too before you can fi
 /** This close to the middle of a path, in tiles. */
 const ON_PATH = 1.8;
 interface Thread { a: Player; b: Player | null; button: Spot | null; until: number; /** What is left of it, and of how many. */ strands: number; of: number; foes: Foe[]; /** When each person's last hit on it counted. */ hits: Map<number, number> }
-interface Shade extends Spot { of: Player; facing: number; health: number; age: number; swing: number; free: number; foe: Foe }
+export interface Shade extends Spot { id: number; of: Player; facing: number; health: number; age: number; swing: number; free: number; foe: Foe }
 
 export class Seamantis extends Boss {
-  readonly kind = 'seamantis'; readonly name = 'The Seamantis'; /** Whether this is somebody's first boss. */
-  private gentle = isIntro(this.adventure);
+  readonly kind = 'seamantis'; readonly name: string = 'The Seamantis'; /** Whether this is somebody's first boss. */
+  protected gentle = isIntro(this.adventure);
   protected override get keeps() { return this.gentle ? GENTLE.keeps : null; }
-  readonly alone = MANTIS.health;
-  readonly radius = MANTIS.radius; readonly body = MANTIS.body;
-  protected override readonly pace = MANTIS.pace; protected override readonly bar = MANTIS.stagger;
+  readonly alone: number = MANTIS.health;
+  readonly radius: number = MANTIS.radius; readonly body: number = MANTIS.body;
+  /** The numbers of her attacks. The final fight has its own (last.ts). */
+  protected get nums(): Nums { return USUAL; }
+  protected override readonly pace = MANTIS.pace; protected override readonly bar: number = MANTIS.stagger;
   /** `jammed`: with thread in her scissors. */
   protected override readonly stuns = new Set(['stunned', 'jammed']);
-  private thread: Thread | null = null;
-  private shade: Shade | null = null;
+  protected thread: Thread | null = null;
+  protected shades: Shade[] = []; private shadeId = 0;
   /** Her needle while it flies, and how far it is. */
   private flies: { from: Spot; way: number; at: number } | null = null;
   private side = 1;
@@ -94,7 +100,9 @@ export class Seamantis extends Boss {
   /** How many times she still bounces. */
   private bounces = 0; private jumped = false; private hops = false;
   /** Large attacks: how many others came since the last one, which ones are still to come before they begin anew, and how often this one has landed. */
-  private others = 0; private bigs: Big[] = []; private landed = 0;
+  protected others = 0; private bigs: Big[] = []; protected landed = 0;
+  /** Which large attacks she has. */
+  protected readonly large: readonly Big[] = BIG;
   /** Needles that fly out from her. */
   private shots: { from: Spot; way: number; at: number; met: Set<number> }[] = [];
   private seams: { way: number; from: Spot; at: number; met: Set<number> }[] = [];
@@ -133,9 +141,9 @@ export class Seamantis extends Boss {
     return isOnOwn(this.adventure, p) ? { items: { ...items, ...FROM_MANTIS.gives }, says: `She left you a ${itemInfo('needle').name} and your first patch: a ${itemInfo('ladybird').name}.` } : { ...all, items };
   }
   protected override more() {
-    const { thread, shade } = this;
+    const { thread } = this;
     return { low: this.bounces, landed: this.landed, side: this.side, cut: this.cutFrom, thread: thread && { a: thread.a.id, b: thread.b?.id ?? 0, button: thread.button && [round(thread.button.x), round(thread.button.z)], left: round((thread.until - this.step) / steps(1)), strands: thread.strands, of: thread.of },
-      shade: shade && { x: round(shade.x), z: round(shade.z), facing: round(shade.facing), of: shade.of.id, age: round(shade.age / steps(1)), swing: round(shade.swing / steps(1)), health: shade.health } };
+      shades: this.shades.map(s => ({ id: s.id, x: round(s.x), z: round(s.z), facing: round(s.facing), of: s.of.id, age: round(s.age / steps(1)), swing: round(s.swing / steps(1)), health: s.health })) };
   }
   /** Where the thread runs. */
   private get line(): [Spot, Spot] | null { const { thread: t } = this; return t && [t.a, t.b ?? t.button!]; }
@@ -146,20 +154,20 @@ export class Seamantis extends Boss {
     if (this.hops) { this.hops = false; return { hop: 1 }; }
     const { swat, snip, sew } = MANTIS, tied = this.thread !== null;
     if (LARGE.on && this.others >= LARGE.every) {
-      if (!this.bigs.length) this.bigs = [...BIG];
-      const big = this.bigs.find(b => b !== 'hem' || (!tied && this.canLeave()));
+      if (!this.bigs.length) this.bigs = [...this.large];
+      const big = this.bigs.find(b => (b !== 'hem' && b !== 'dolls') || (!tied && (b === 'dolls' || this.canLeave())));
       if (big) return { [big]: 1 };
       this.bigs = [];
     }
     return {
       swat: !this.chases && away < swat.radius - 0.3 ? 2 : 0, slash: away < 5 && this.isReady('slash') ? 5 : 0, pounce: this.isReady('pounce') ? 4 : 0, snip: away < snip.long - 1 ? (tied ? 9 : 4) : 0, sew: away > 2.6 && away < sew.long - 1 ? 4 : 0,
-      tie: !tied && away < 9 && this.isReady('tie') ? 6 : 0, shade: this.weak && !this.gentle && !this.shade && away < 9 && this.isReady('shade') ? 5 : 0,
+      tie: !tied && away < 9 && this.isReady('tie') ? 6 : 0, shade: this.weak && !this.gentle && !this.shades.length && away < 9 && this.isReady('shade') ? 5 : 0,
       dart: LARGE.on && LARGE.darts && away < 9 && this.isReady('dart') ? 6 : 0,
     };
   }
   /** Whether everyone in the big circle has a way out of it, straight and without a tree in it. */
   private canLeave() {
-    const { land } = this.adventure, { radius } = HEM;
+    const { land } = this.adventure, { radius } = this.nums.hem;
     return this.people.filter(p => far(p, this) < radius + 0.5).every(p => [0, 0.5, -0.5, 1, -1].some(turn => {
       for (let at = { x: p.x, z: p.z }, way = wayTo(this, p) + turn, gone = 0; gone < radius * 1.5; gone += 0.5) { at = ahead(at, way, 0.5); if (!land.isFree(at.x, at.z)) return false; if (far(at, this) > radius + 0.5) return true; }
       return false;
@@ -167,11 +175,11 @@ export class Seamantis extends Boss {
   }
   /** One round of needles. With `odd` they go through the gaps of the one before. */
   private volley(lands: number, odd: boolean) {
-    const { rays, long, wide } = BURST;
+    const { rays, long, wide, from } = this.nums.burst;
     if (!odd) this.aimed = this.facing;
     for (let i = 0; i < rays; i++) {
       const way = this.aimed + (i + (odd ? 0.5 : 0)) / rays * Math.PI * 2, { x, z } = this;
-      this.warn({ shape: 'lane', x: round(x), z: round(z), way: round(way), long, wide }, lands, () => { this.shots.push({ from: { x, z }, way, at: BURST.from, met: new Set() }); this.did('shot', { x, z }, way); if (!i) this.did('volley'); }, { look: 'thread' });
+      this.warn({ shape: 'lane', x: round(x), z: round(z), way: round(way), long, wide }, lands, () => { this.shots.push({ from: { x, z }, way, at: from, met: new Set() }); this.did('shot', { x, z }, way); if (!i) this.did('volley'); }, { look: 'thread' });
     }
   }
   private aimed = 0;
@@ -179,36 +187,37 @@ export class Seamantis extends Boss {
   private dash = 0;
   /** One of her dashes: the strip shows, and she no longer turns. */
   private dart() {
-    const { least, most, past, wide, warns, hurts } = DART, to = this.target && this.people.includes(this.target) ? this.target : null;
+    const { least, most, past, wide, warns, hurts } = this.nums.dart, to = this.target && this.people.includes(this.target) ? this.target : null;
     if (to) this.facing = wayTo(this, to);
     this.dash = to ? Math.min(most, Math.max(least, far(this, to) - 1)) : least;
     this.warn({ shape: 'lane', x: round(this.x), z: round(this.z), way: round(this.facing), long: round(this.dash + past), wide }, warns, m => { this.hurtIn(m, hurts, 0.8); this.did('clip', this, this.facing); }, { look: 'stitch' });
   }
   /** They come on top of what she does otherwise, so she doesn't rest long after one. */
   protected override done(spent?: number) { super.done(spent); if (LARGE.on) this.rest *= LARGE.rests; }
-  private rested() { this.done(this.chases ? undefined : 0); if (!this.chases) this.rest = steps(LARGE.pause); }
+  protected rested() { this.done(this.chases ? undefined : 0); if (!this.chases) this.rest = steps(LARGE.pause); }
   /** One layer of what she weaves, as bands beside each other within a circle. */
   private layer(lands: number, across: boolean) {
-    const { apart, wide, radius } = WEAVE, way = this.woven + (across ? Math.PI / 2 : 0), mid = this.target && this.people.includes(this.target) ? this.target : this, n = Math.floor(radius * 0.9 / apart);
+    const { apart, wide, radius, hurts } = this.nums.weave, way = this.woven + (across ? Math.PI / 2 : 0), mid = this.target && this.people.includes(this.target) ? this.target : this, n = Math.floor(radius * 0.9 / apart);
     for (let i = -n; i <= n; i++) {
       const long = 2 * Math.sqrt(radius ** 2 - (i * apart) ** 2), from = ahead(ahead(mid, way + Math.PI / 2, i * apart), way, (i % 2 ? 1 : -1) * long / 2), runs = i % 2 ? way + Math.PI : way;
-      this.warn({ shape: 'lane', x: round(from.x), z: round(from.z), way: round(runs), long: round(long), wide }, lands, m => { this.hurtIn(m, WEAVE.hurts, 0.3); this.tell({ t: 'did', what: 'woven', x: round(from.x), z: round(from.z), way: round(runs), long: round(long) }); }, { look: 'seam' });
+      this.warn({ shape: 'lane', x: round(from.x), z: round(from.z), way: round(runs), long: round(long), wide }, lands, m => { this.hurtIn(m, hurts, 0.3); this.tell({ t: 'did', what: 'woven', x: round(from.x), z: round(from.z), way: round(runs), long: round(long) }); }, { look: 'seam' });
     }
   }
   /** Which way the first layer goes. */
   private woven = 0;
   protected override begins(act: string) {
     if (act === 'dart') this.landed = 0;
-    if (act === 'burst' || act === 'hem' || act === 'weave') { this.others = 0; this.landed = 0; this.bigs = this.bigs.filter(b => b !== act); }
+    const { nums } = this;
+    if ((this.large as readonly string[]).includes(act)) { this.others = 0; this.landed = 0; this.bigs = this.bigs.filter(b => b !== act); }
     else if (act !== 'hop' && act !== 'chase' && act !== 'swing' && act !== 'wait' && act !== 'walk' && act !== 'rise' && act !== 'home' && !this.stuns.has(act)) this.others++;
-    if (act === 'burst') { if (this.target) this.facing = wayTo(this, this.target); this.volley(BURST.lands, false); }
-    if (act === 'hem') this.warn({ shape: 'spot', x: round(this.x), z: round(this.z), radius: HEM.radius }, HEM.lands, m => { this.hurtIn(m, HEM.hurts, 1.2); this.did('hem'); });
-    if (act === 'weave') { this.woven = this.target ? wayTo(this, this.target) + Math.PI / 4 : 0; this.layer(WEAVE.lands, false); }
+    if (act === 'burst') { if (this.target) this.facing = wayTo(this, this.target); this.volley(nums.burst.lands, false); }
+    if (act === 'hem') this.warn({ shape: 'spot', x: round(this.x), z: round(this.z), radius: nums.hem.radius }, nums.hem.lands, m => { this.hurtIn(m, nums.hem.hurts, 1.2); this.did('hem'); });
+    if (act === 'weave') { this.woven = this.target ? wayTo(this, this.target) + Math.PI / 4 : 0; this.layer(nums.weave.lands, false); }
     if (this.stuns.has(act)) this.hops = false;
-    const { swat, slash, snip, sew, tie, shade, pounce } = MANTIS;
+    const { swat, slash, snip, sew, tie, shade } = MANTIS, { pounce } = nums;
     if (act === 'slash') { this.wait(act, slash.again); this.sweep(0); }
-    if (act === 'dart') this.wait(act, DART.again);
-    if (act === 'pounce') { this.wait(act, pounce.again); this.bounces = this.weak ? 2 : 1; this.jumped = false; }
+    if (act === 'dart') this.wait(act, nums.dart.again);
+    if (act === 'pounce') { this.wait(act, pounce.again); this.bounces = nums.pounce.bounces + (this.weak ? 1 : 0); this.jumped = false; }
     if (act !== 'hop' && act !== 'chase' && act !== 'swing' && act !== 'wait' && act !== 'walk' && !this.stuns.has(act)) this.hops = !this.chases && this.adventure.random() < MANTIS.hop.often;
     if (act === 'swat') this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: swat.radius, arc: swat.arc }, swat.lands, m => { this.hurtIn(m, LIGHT, 1.4); this.did('swat'); }, { turns: true });
     if (act === 'snip') { this.cutFrom = 0; this.twice = this.weak; this.side = this.adventure.random() < 0.5 ? -1 : 1; this.stitches(snip.lands); }
@@ -231,8 +240,8 @@ export class Seamantis extends Boss {
     }, { turns: true });
   }
   private bounce(long: number) {
-    const radius = this.jumped ? MANTIS.pounce.wider : MANTIS.pounce.radius; this.jumped = true;
-    const to = this.fly(this.target && this.people.includes(this.target) ? this.target : this, long, MANTIS.pounce.most);
+    const { pounce } = this.nums, radius = this.jumped ? pounce.wider : pounce.radius; this.jumped = true;
+    const to = this.fly(this.target && this.people.includes(this.target) ? this.target : this, long, pounce.most);
     this.warn({ shape: 'spot', x: round(to.x), z: round(to.z), radius }, long, m => { this.hurtIn(m, HEAVY, 1.8, m); this.did('pounce', m); }, { look: 'rip' });
     this.did('jump');
   }
@@ -257,7 +266,7 @@ export class Seamantis extends Boss {
   }
 
   protected run(now: number) {
-    const { swat, slash, snip, sew, shade, pounce, hop } = MANTIS;
+    const { swat, slash, snip, sew, shade, hop } = MANTIS, { nums } = this, { pounce } = nums;
     const { act } = this;
     switch (act) {
       case 'slash': {
@@ -299,13 +308,13 @@ export class Seamantis extends Boss {
       case 'tie': if (now < THROW.throws - THROW.still) this.look(); if (now >= THROW.throws + THROW.long / THROW.speed + THROW.ends || (now > THROW.throws + THROW.ends && this.thread)) this.done(); break;
       case 'burst': case 'weave': {
         // Each round is announced once the one before has landed.
-        const { lands, next, times, more, ends } = act === 'burst' ? BURST : WEAVE, all = times + (this.weak ? more : 0), last = lands + this.landed * next;
+        const { lands, next, times, more, ends } = act === 'burst' ? nums.burst : nums.weave, all = times + (this.weak ? more : 0), last = lands + this.landed * next;
         if (this.landed < all - 1 && now >= last + 0.05) { this.landed++; const odd = this.landed % 2 === 1; if (act === 'burst') this.volley(next - 0.05, odd); else this.layer(next - 0.05, odd); }
         else if (now >= last + ends) this.rested();
         break;
       }
       case 'dart': {
-        const { first, every, warns, runs, times, more, ends } = DART, all = times + (this.weak ? more : 0), snips = first + this.landed * every;
+        const { first, every, warns, runs, times, more, ends } = nums.dart, all = times + (this.weak ? more : 0), snips = first + this.landed * every;
         if (now < snips - warns) this.look(0.3);
         if (this.at(snips - warns)) this.dart();
         if (this.at(snips - runs)) this.did('dash', this, this.facing);
@@ -313,8 +322,8 @@ export class Seamantis extends Boss {
         if (now >= snips + (this.landed < all - 1 ? 0.12 : ends)) { if (this.landed < all - 1) this.landed++; else this.done(); }
         break;
       }
-      case 'hem': if (now >= HEM.lands + HEM.ends) this.rested(); break;
-      case 'shade': this.look(); if (this.at(shade.cuts)) this.cut(); if (now >= shade.lasts) this.done(); break;
+      case 'hem': if (now >= nums.hem.lands + nums.hem.ends) this.rested(); break;
+      case 'shade': this.look(); if (this.at(shade.cuts)) this.cuts(); if (now >= shade.lasts) this.done(); break;
     }
   }
 
@@ -361,7 +370,7 @@ export class Seamantis extends Boss {
       this.wait('tie', MANTIS.tie.again); this.share();
     } };
   }
-  private untie(why: string, where?: Spot) { if (!this.thread) return; const { a, b, foes } = this.thread, at = where ?? { x: a.x, z: a.z }; for (const foe of foes) removeFoe(this.adventure, foe); this.adventure.land.tethers.delete(a); if (b) this.adventure.land.tethers.delete(b); this.thread = null; this.did(why, at); }
+  protected untie(why: string, where?: Spot) { if (!this.thread) return; const { a, b, foes } = this.thread, at = where ?? { x: a.x, z: a.z }; for (const foe of foes) removeFoe(this.adventure, foe); this.adventure.land.tethers.delete(a); if (b) this.adventure.land.tethers.delete(b); this.thread = null; this.did(why, at); }
   /** Tied people feel each other's hits. */
   protected override hurt(p: Player, damage: number, from: Spot, push: number) {
     const hit = super.hurt(p, this.gentle ? Math.round(damage * GENTLE.hits) : damage, from, push), { thread } = this;
@@ -369,27 +378,31 @@ export class Seamantis extends Boss {
     return hit;
   }
 
-  private cut() {
-    const { adventure, target } = this;
+  /** How much health a shadow has, and how long one stays, in seconds. */
+  protected readonly shadeOf: { readonly health: number; readonly fades: number } = MANTIS.shade;
+  /** The moment when her scissors cut a shadow loose. */
+  protected cuts() { this.cut(this.target); }
+  protected cut(target: Player | null) {
+    const { adventure } = this;
     if (!target || !this.people.includes(target)) return;
-    const at = ahead(target, wayTo(this, target) + 0.9, 1.1), spot = adventure.land.isFree(at.x, at.z) ? at : { x: target.x, z: target.z }, { radius, health } = MANTIS.shade;
-    const shade: Shade = { ...spot, of: target, facing: wayTo(spot, target), health, age: 0, swing: -1, free: freeAt(adventure, target), foe: { get x() { return shade.x; }, get z() { return shade.z; }, radius, hit: (player, damage) => {
+    const at = ahead(target, wayTo(this, target) + 0.9, 1.1), spot = adventure.land.isFree(at.x, at.z) ? at : { x: target.x, z: target.z }, { radius } = MANTIS.shade, { health } = this.shadeOf;
+    const shade: Shade = { id: ++this.shadeId, ...spot, of: target, facing: wayTo(spot, target), health, age: 0, swing: -1, free: freeAt(adventure, target), foe: { get x() { return shade.x; }, get z() { return shade.z; }, radius, hit: (player, damage) => {
       shade.health = Math.max(0, shade.health - damage);
       const back = { ...ahead(shade, wayTo(player, shade), 0.35) };
       if (adventure.land.isFree(back.x, back.z)) { shade.x = back.x; shade.z = back.z; }
       this.did('shadehit', shade);
-      if (!shade.health) this.fade();
+      if (!shade.health) this.fade(shade);
     } } };
-    this.shade = shade;
+    this.shades.push(shade);
     addFoe(adventure, shade.foe);
     this.did('shade', spot);
   }
-  private fade() { const { shade } = this; if (!shade) return; removeFoe(this.adventure, shade.foe); this.shade = null; this.did('faded', shade); }
+  protected fade(shade: Shade) { if (!this.shades.includes(shade)) return; removeFoe(this.adventure, shade.foe); this.shades = this.shades.filter(s => s !== shade); this.did('faded', shade); }
 
   protected override always() {
     if (LARGE.on && LARGE.next && (this.act === 'wait' || this.act === 'walk')) this.rest = 0;
     this.thrown();
-    const { sew, tie, shade: own } = MANTIS, { adventure, thread, shade } = this;
+    const { sew, tie } = MANTIS, { adventure, thread } = this;
     if (thread) {
       const [a, b] = this.line!, gone = (p: Player) => !adventure.players.has(p.id) || isDown(adventure, p);
       if (this.step >= thread.until || gone(thread.a) || (thread.b && gone(thread.b))) this.untie('untied');
@@ -401,9 +414,9 @@ export class Seamantis extends Boss {
     }
     this.shots = this.shots.filter(s => {
       const was = s.at;
-      s.at += BURST.speed / steps(1);
-      for (const p of this.people) { const { along, aside } = inLane(s.from, s.way, p); if (!s.met.has(p.id) && along > was - 0.2 && along < s.at + 0.2 && Math.abs(aside) < BURST.wide + EDGE) { s.met.add(p.id); this.hurt(p, BURST.hurts, s.from, 0.8); } }
-      return s.at < BURST.long;
+      s.at += this.nums.burst.speed / steps(1);
+      for (const p of this.people) { const { along, aside } = inLane(s.from, s.way, p); if (!s.met.has(p.id) && along > was - 0.2 && along < s.at + 0.2 && Math.abs(aside) < this.nums.burst.wide + EDGE) { s.met.add(p.id); this.hurt(p, this.nums.burst.hurts, s.from, 0.8); } }
+      return s.at < this.nums.burst.long;
     });
     this.seams = this.seams.filter(s => {
       const was = s.at;
@@ -411,9 +424,13 @@ export class Seamantis extends Boss {
       for (const p of this.people) { const { along, aside } = inLane(s.from, s.way, p); if (!s.met.has(p.id) && along > was - 0.3 && along < s.at + 0.3 && Math.abs(aside) < sew.wide + 0.25) { s.met.add(p.id); this.hurt(p, HEAVY, ahead(p, s.way + (aside < 0 ? 1 : -1) * 1.57, 1), 0.8); } }
       return s.at < sew.long;
     });
-    if (!shade) return;
+    for (const shade of [...this.shades]) this.shadows(shade);
+  }
+  /** One step of a shadow. */
+  protected shadows(shade: Shade) {
+    const { shade: own } = MANTIS, { adventure } = this;
     shade.age++;
-    if (shade.age > steps(own.fades) || !adventure.players.has(shade.of.id) || isDown(adventure, shade.of)) { this.fade(); return; }
+    if (shade.age > steps(this.shadeOf.fades) || !adventure.players.has(shade.of.id) || isDown(adventure, shade.of)) { this.fade(shade); return; }
     if (shade.age < steps(0.7)) return;
     const free = freeAt(adventure, shade.of), swung = free > shade.free, way = wayTo(shade, shade.of);
     shade.free = free;
@@ -421,8 +438,8 @@ export class Seamantis extends Boss {
     shade.facing += Math.min(0.25, Math.max(-0.25, turnTo(shade.facing, way)));
     if (swung && far(shade, shade.of) < own.reach + 1.2) {
       shade.swing = 0;
-      this.warn({ shape: 'wedge', x: round(shade.x), z: round(shade.z), way: round(shade.facing), radius: own.reach, arc: own.arc }, own.lands, m => { if (this.shade === shade) { this.hurtIn(m, LIGHT, 0.8, m); this.did('slash', m, shade.facing); } }, { loose: true, others: true, look: 'shade' });
+      this.warn({ shape: 'wedge', x: round(shade.x), z: round(shade.z), way: round(shade.facing), radius: own.reach, arc: own.arc }, own.lands, m => { if (this.shades.includes(shade)) { this.hurtIn(m, LIGHT, 0.8, m); this.did('slash', m, shade.facing); } }, { loose: true, others: true, look: 'shade' });
     } else if (far(shade, shade.of) > own.near) adventure.land.walk(shade, { dx: Math.sin(way) * own.speed / 4.4, dz: Math.cos(way) * own.speed / 4.4 });
   }
-  protected override ends() { this.seams = []; this.shots = []; this.flies = null; this.untie('untied'); this.fade(); }
+  protected override ends() { this.seams = []; this.shots = []; this.flies = null; this.untie('untied'); for (const shade of [...this.shades]) this.fade(shade); }
 }
