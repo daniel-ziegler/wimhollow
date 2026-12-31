@@ -22,7 +22,7 @@ import { rankOf, TIER_IDS, type TierId } from '../kinds/ranks';
 
 type Spot = { readonly x: number; readonly z: number };
 /** Who is there and where: its kind, its step on the ladder, and the spot. */
-export type Who = readonly [kind: ImpKind, tier: TierId, right: number, up: number, /** So much of the health that its step would give it, for camps of few people. */ lasts?: number];
+export type Who = readonly [kind: ImpKind, tier: TierId, right: number, up: number, /** So much of the health that its step would give it, for camps of few people. */ lasts?: number, /** Which Champion it is, from 1 on. */ level?: number];
 /** For how many people a camp is, and what everyone there gets for it. It is there once a night, so it is worth more than a camp that is soon full again. */
 export interface Camp {
   readonly name: string;
@@ -230,14 +230,15 @@ export class Stage {
   /** Whether this squad fell already since the last night began, for whatever else belongs to it. */
   wasBeaten(squad: Squad) { return this.beaten.squads.has(this.squads.indexOf(squad)); }
   /** One more for a squad, or nobody if they are beaten for today. goal: where it walks as long as nobody hits it. */
-  foe(squad: Squad, [kind, tier, right, up, part = 1]: Who, { goal, lasts = part }: { goal?: { x: number; z: number }; lasts?: number } = {}): Imp | null {
+  foe(squad: Squad, [kind, tier, right, up, part = 1, level = 1]: Who, { goal, lasts = part }: { goal?: { x: number; z: number }; lasts?: number } = {}): Imp | null {
     if (this.bare || this.done || (this.building && this.beaten.squads.has(this.squads.indexOf(squad)))) return null;
-    const { adventure } = this, want = this.at(right, up), rank = rankOf(tier);
+    const { adventure } = this, want = this.at(right, up), rank = rankOf(tier, level);
     for (let i = 0; i < 40; i++) {
       const out = Math.sqrt(i) * 0.4, x = want.x + Math.sin(i * 2.4) * out, z = want.z + Math.cos(i * 2.4) * out, imp = spawnFoe(adventure, kind, x, z, goal ? { goal, reach: 0 } : null, rank, lastsAt(kind, DANGER, rank) * lasts);
       if (!imp) continue;
       const front = this.at(right, up - 1); imp.facing = Math.atan2(front.x - want.x, front.z - want.z);
       if (squad.sleeps) { imp.rests = true; imp.stroll = { x, z, until: Infinity }; }
+      if (level > 1) imp.dropsAs = rankOf(tier);
       imp.climbs = true; squad.foes.push(imp); this.suit(imp);
       return imp;
     }

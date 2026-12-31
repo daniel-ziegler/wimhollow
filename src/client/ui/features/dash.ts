@@ -3,12 +3,13 @@ import type { Dashing, ItemId } from '../../../rules/items';
 import { dashOf } from '../../dash';
 import { fightOf } from '../../fight';
 import { picture } from '../pictures';
+import { SIGNS } from '../slot-waits';
 import './dash.css';
 import type { StartScreen } from './screen';
 
 export const dash: StartScreen = app => {
   const mine = dashOf(app.game), fight = fightOf(app.game), button = document.createElement('button');
-  button.id = 'dash'; button.type = 'button'; button.innerHTML = '<i></i><kbd>Space</kbd>'; button.ariaLabel = 'Dash'; button.hidden = true;
+  button.id = 'dash'; button.type = 'button'; button.innerHTML = `<i class="worn"></i>${SIGNS}<kbd>Space</kbd>`; button.ariaLabel = 'Dash'; button.hidden = true;
   const want = () => mine.want(performance.now());
   button.addEventListener('pointerdown', e => { e.preventDefault(); want(); });
   button.addEventListener('click', e => { if (e.detail === 0) want(); button.blur(); });
@@ -39,7 +40,7 @@ export const dash: StartScreen = app => {
       if (button.hidden === (boots !== null)) button.hidden = boots === null;
       if (!boots) return;
       const { boots: worn } = app.game.worn;
-      if (worn && worn !== wears) { wears = worn; button.querySelector('i')!.innerHTML = picture(worn, false, true); }
+      if (worn && worn !== wears) { wears = worn; button.querySelector('.worn')!.innerHTML = picture(worn, false, true); }
       mine.frame(elapsedMs);
       // With gear, the slot shows it, see abilities.ts.
       if (app.game.gear) return;

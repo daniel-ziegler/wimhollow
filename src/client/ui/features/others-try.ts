@@ -2,14 +2,15 @@
 import { ELBOW, setElbow } from '../../../rules/features/elbow-room';
 import { setShared, SHARED } from '../../../rules/features/kinds/shared-push';
 import { legible } from '../../legible';
-import { AT_REST, hurtSign, jolts, OTHERS, others, setOthers, setRest } from '../../others';
+import { AT_REST, crowd, hurtSign, jolts, OTHERS, others, setOthers, setRest } from '../../others';
 import { sliderLine, type Slider } from './feel-knobs';
+import { shaking } from '../../shaking';
 import { button, inside, row, type marking } from './try-parts';
 
 export const othersSlider: Slider = { part: '', key: 'others', name: 'Effects of others in a fight, next to yours', min: 0, max: 1, step: 0.05, was: OTHERS, get: () => others.fight, set: setOthers };
 export const restSlider: Slider = { part: '', key: 'rest', name: 'Outside a fight', min: 0, max: 1, step: 0.05, was: AT_REST, get: () => others.rest, set: setRest };
 /** For the address, and nothing if it is as in the game. */
-export const othersText = () => (others.fight === OTHERS ? '' : `&others=${others.fight}`) + (others.rest === AT_REST ? '' : `&rest=${others.rest}`) + (jolts.all ? '&jolts=all' : '');
+export const othersText = () => (others.fight === OTHERS ? '' : `&others=${others.fight}`) + (others.rest === AT_REST ? '' : `&rest=${others.rest}`) + (jolts.all ? '&jolts=all' : '') + (crowd.few ? '' : '&crowd=all') + (shaking.calm ? '' : '&shake=before');
 
 const STEPS: readonly (readonly [number, string])[] = [[1, 'Like yours, as before'], [0.5, 'Half'], [OTHERS, 'Much less'], [0, 'None']];
 /** What shows over friends who are hurt. */
@@ -20,6 +21,8 @@ export function othersTry({ mark, pressed }: Pick<ReturnType<typeof marking>, 'm
   const again = () => { slider.replaceChildren(...[othersSlider, restSlider].map(s => sliderLine(s, () => { mark(); changed(); }))); };
   again();
   return inside(row('When a friend hits an enemy, its body', ...([[false, 'Stays calm'], [true, 'Jolts, as before']] as const).map(([all, name]) => pressed(button(name, () => { jolts.all = all; mark(); changed(); }), () => jolts.all === all))).part,
+    row('How many of your friends’ hits you hear', ...([[true, 'One now and then'], [false, 'All, as before']] as const).map(([few, name]) => pressed(button(name, () => { crowd.few = few; mark(); changed(); }), () => crowd.few === few))).part,
+    row('Shaking of the screen', ...([[true, 'Only for big things'], [false, 'As before']] as const).map(([calm, name]) => pressed(button(name, () => { shaking.calm = calm; mark(); changed(); }), () => shaking.calm === calm))).part,
     row('When several people push the same enemy', ...([[true, 'Less each time'], [false, 'In full, as before']] as const).map(([on, name]) => pressed(button(name, () => { setShared(on); mark(); changed(); }), () => SHARED.on === on))).part,
     row('What others do in a fight', ...STEPS.map(([much, name]) => pressed(button(name, () => { setOthers(much); again(); mark(); changed(); }), () => others.fight === much))).part, slider, says,
     allyRow({ mark, pressed }),
