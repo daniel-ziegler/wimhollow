@@ -13,8 +13,13 @@ import { BIOMES, shrineSpots } from './shrine-spots';
 export const MOST_LEVEL = 10;
 /** The XP that it takes to get from level 1 to 2, from 2 to 3 and so on. The first ones come quickly, and then each takes clearly more than the one before.
  * Tobias asked for 3 to 4 times as much in all as before, with the first two about the same. `npm run balance:xp` measures how much hunting gives.
- * Whoever changes this has to keep everyone's share of their next level: put the old numbers into a line of `LONGER`. */
-const TAKES = [60, 150, 350, 750, 1450, 2500, 4100, 6700, 10_600] as const;
+ * The last line counts, and the ones before are what the levels took once. To change the numbers, add a line with a new note and never edit one that is merged: each world goes through the lines it hasn't had yet, so everyone keeps their level and their share of the next one (`keepShare`). */
+export const NUMBERS: readonly { /** Saved with each world that has these. */ readonly note: string; readonly takes: readonly number[] }[] = [
+  { note: 'levels:longer', takes: [60, 120, 180, 240, 300, 360, 420, 480, 540] },
+  { note: 'levels:steeper', takes: [60, 130, 230, 400, 650, 950, 1300, 1700, 2200] },
+  { note: 'levels:steepest', takes: [60, 150, 350, 750, 1450, 2500, 4100, 6700, 10_600] },
+];
+const TAKES = NUMBERS.at(-1)!.takes;
 /** The XP that it takes to get from this level to the next. */
 export const xpFor = (level: number): number => TAKES[level - 1] ?? TAKES.at(-1)!;
 /** All the XP that it takes to get to a level from the start. */
@@ -65,26 +70,19 @@ function mineOf(adventure: Adventure, key: string): Mine {
   }
   return mine;
 }
-/** What the levels took before, the oldest first. Never change these: they say how far someone in an older save was. */
-const ONCE = { even: [60, 120, 180, 240, 300, 360, 420, 480, 540], steeper: [60, 130, 230, 400, 650, 950, 1300, 1700, 2200] } as const;
 /** As much XP by the numbers `now` as this was by those of `then`: as far on the way to the same level, also for levels that still wait for a shrine. What is on top of the highest level stays as it is. */
-function sameShare(xp: number, then: readonly number[], now: readonly number[]): number {
+export function sameShare(xp: number, then: readonly number[], now: readonly number[]): number {
   let level = 0, over = xp, sum = 0;
   while (level < then.length && over >= then[level]!) { over -= then[level]!; sum += now[level]!; level++; }
   // A tiny bit more, because a share such as 59/60 may come out just below a whole number.
   return sum + (level < then.length ? Math.floor(over / then[level]! * now[level]! + 1e-6) : over);
 }
-/** Each once for each world, in this order, whenever levels began to take more. So whoever was ready for the next level, or halfway there, still is. The first is from when a level took 50 XP more than the one before. */
-const LONGER: readonly { readonly note: string; readonly now: (xp: number) => number }[] = [
-  { note: 'levels:longer', now: xp => Math.ceil(xp * 6 / 5) },
-  { note: 'levels:steeper', now: xp => sameShare(xp, ONCE.even, ONCE.steeper) },
-  { note: 'levels:steepest', now: xp => sameShare(xp, ONCE.steeper, TAKES) },
-];
+/** Once for each world and line of NUMBERS, in their order. Before the first, each level took 50 XP more than the one before, and 60 since then. */
 function keepShare(adventure: Adventure) {
-  for (const { note, now } of LONGER) {
+  for (const [i, { note, takes }] of NUMBERS.entries()) {
     if (adventure.recall(note)) continue;
     adventure.remember(note, true);
-    for (const key of adventure.noted('levels:xp:')) { const xp = Number(adventure.recall(`levels:xp:${key}`) ?? 0); if (xp > 0) adventure.remember(`levels:xp:${key}`, now(xp)); }
+    for (const key of adventure.noted('levels:xp:')) { const xp = Number(adventure.recall(`levels:xp:${key}`) ?? 0); if (xp > 0) adventure.remember(`levels:xp:${key}`, i ? sameShare(xp, NUMBERS[i - 1]!.takes, takes) : Math.ceil(xp * 6 / 5)); }
   }
 }
 function save(adventure: Adventure, key: string, mine: Mine) {
