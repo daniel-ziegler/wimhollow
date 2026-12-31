@@ -1,0 +1,49 @@
+// The fight sounds one at a time, on the page for combat (/?test=feel), the most frequent first. Tobias heard all of them at once on 31 December 2026 and wants to say something about each: "Maybe I will have to go through these one at a time".
+// Each is an ordinary entry with the usual comment box, in a fight with one enemy or a few, where only the sounds are heard that it is about (`hears`). The first is /?test=sound-moonsliver, and “Next” goes on from there.
+// When a sound changed after a comment, count the `round` of its entry up and say what is new. Sliders and more versions of each sound are in the sound lab (/?test=sound).
+import type { Fresh } from './fresh';
+
+const GEAR = (weapon: string) => `${weapon},-,yellow_pendant,leather_boots`;
+/** hears: the keys of the sounds (keyOf in makings/tunes.ts), as a pattern for the whole key. */
+const sound = (id: string, name: string, line: string, hears: string, more: Partial<Fresh> = {}): Fresh => ({
+  id: `sound-${id}`, name: `Sound: ${name}`, line: `${line} Everything else is silent.`, by: 'Tobias', sounds: true, hears, feel: GEAR('moonsliver'), fight: 'imp.veteran', from: 'late', tests: 'done',
+  about: 'You only hear this one here. New in this round: nothing rings or plays a note any more, so that many blows at once don’t turn into a melody. It should sound like what it is, such as steel, wood, cloth or breath. Under “New fight sounds” at the left you can compare it with today’s sound, or hear everything again. Useful to hear: what does it sound like to you, and what should it sound like? The normal game keeps today’s sounds until you like the new ones.', ...more,
+});
+/** A weapon: its swings, its blows, and whatever else its attacks make. */
+const weapon = (id: string, name: string, more = '') => sound(id, name, 'Hold left click for the whole combo, then PRESS.', `(swing|hit|thud)\\.${id}\\..+${more}`, { feel: GEAR(id) });
+
+export const FRESH_SOUNDS: readonly Fresh[] = [
+  weapon('moonsliver', 'Silver Sword'),
+  sound('beaten', 'An enemy falls', 'Knock the imps over, one after the other. They come again.', 'beaten|drop|tuft', { fight: 'imp*3' }),
+  sound('imp', 'The imp', 'Don’t fight. Let it come, and hear it warn you and strike.', '[a-z]+\\.imp', { fight: 'imp' }),
+  sound('hurt', 'You are hurt', 'Let the imps hit you.', 'bit|fell|flop', { fight: 'imp*2' }),
+  sound('dash', 'Your dash', 'Dash past the imp, again and again.', 'dash'),
+  weapon('thorn_sword', 'Wooden Sword'),
+  weapon('silver_shield', 'Silver Shield', '|thrown|turned|shield-caught|block'),
+  weapon('edelweiss_spear', 'Silver Spear', '|feather'),
+  weapon('storm_staff', 'Silver Staff', '|shot|lands'),
+  weapon('nightglass_daggers', 'Nightglass Daggers', '|scene\\.(nick|fling)'),
+  sound('fire', 'Fire on your weapon', 'Hold left click. You only hear what Fire adds to each blow.', 'element\\.fire', { feel: `${GEAR('moonsliver')},fire.weapon` }),
+  sound('lightning', 'Lightning on your weapon', 'Hold left click. You only hear what Lightning adds to each blow.', 'element\\.lightning', { feel: `${GEAR('moonsliver')},lightning.weapon` }),
+  sound('life', 'Life on your weapon', 'Hold left click. You only hear what Life adds to each blow.', 'element\\.life', { feel: `${GEAR('moonsliver')},life.weapon` }),
+  sound('wind', 'Wind on your weapon', 'Hold left click. You only hear what Wind adds to each blow.', 'element\\.wind', { feel: `${GEAR('moonsliver')},wind.weapon` }),
+  sound('shadow', 'Shadow on your weapon', 'Hold left click. You only hear what Shadow adds to each blow.', 'element\\.shadow', { feel: `${GEAR('moonsliver')},shadow.weapon` }),
+  sound('radiance', 'Radiance on your weapon', 'Hold left click. You only hear what Radiance adds to each blow.', 'element\\.radiance', { feel: `${GEAR('moonsliver')},radiance.weapon` }),
+  sound('shift', 'What Shift does', 'Press Shift, wait until it is ready again, and press it once more.', 'release\\..+|shot'),
+  sound('healed', 'You heal a friend', 'Aim at a friend who is hurt and hold left click.', 'healed', { feel: GEAR('bloom_staff'), ally: 'hurt' }),
+  weapon('frostfang', 'Silver Greatsword', '|turn.*'),
+  weapon('nightglass_halberd', 'Nightglass Halberd', '|scooped|crashed|slam'),
+  weapon('bellringer', 'Silver Hammer', '|toll|slam'),
+  weapon('nightglass_shield', 'Nightglass Shield', '|cracks|lets-out|sends|comes|pops|slam'),
+  weapon('ramhorn_bow', 'Silver Bow', '|bow\\..+'),
+  weapon('emberwood_crossbow', 'Silver Crossbow', '|bow\\..+'),
+  weapon('emberwood_greatbow', 'Emberwood Greatbow', '|bow\\..+'),
+  { ...weapon('moonwood_lantern', 'Moonwood Harp', '|hop|song|chorus'), line: 'Hold left click for the notes, then PRESS for the next song. Press Shift and PRESS again for the strong one. Everything else is silent.', about: 'You only hear the harp here. It is the one weapon that still plays notes, because it is a harp. Its blows and the air of your hand have no notes. Useful to hear: do its notes stay pleasant when you hold left click for a long time, and do they fit the songs?' },
+  weapon('cloud_staff', 'Silver Wand', '|wave\\..+'),
+  weapon('bloom_staff', 'Wooden Staff', '|pulse\\..+'),
+  weapon('greatsword', 'Wooden Greatsword', '|scooped|crashed|slam'),
+  weapon('acorn_maul', 'Thistle Hammer', '|scooped|crashed|slam'),
+  weapon('harvest_sickle', 'Wooden Sickle', '|caught|thrown'),
+  weapon('acorn_shield', 'Acorn Shield', '|thrown|turned|shield-caught|block'),
+  weapon('willow_bow', 'Wooden Bow', '|bow\\..+'),
+];

@@ -25,6 +25,9 @@ export function settle(fights: boolean, passed: number) {
   calm = fights ? Math.max(0, calm - passed / FADES) : Math.min(1, calm + passed / FADES); mix();
 }
 
+/** Whether you are in a fight, and not a few seconds after one. */
+export const inFight = (): boolean => calm < 0.5;
+
 /** Whether what others hit jolts, leans and flinches as much as from your own hits. With several people around one enemy it never stood still. In the address: `&jolts=all`. */
 export const jolts = { all: false };
 /** Whether a blow by this person moves the body that it hits, on this screen. Where the enemy really is stays the same for everybody. */
@@ -35,17 +38,34 @@ export const whitens = (by: number | null | undefined): number => (isOther(by) ?
 const TELLS: ReadonlySet<string> = new Set(['healed', 'pulse', 'bit', 'fell', 'woke', 'flop', 'block']);
 /** How loud it is, next to the same from you. */
 export const loudness = (happened: { readonly t: string }): number => { const part = shareOf(doerOf(happened)); return TELLS.has(happened.t) ? Math.sqrt(part) : part; };
-/** In a fight four friends make about thirty sounds a second, and however quiet each is, together they are a constant rattle. So only one is heard now and then, on the whole and not for each friend.
- *  gap: from one to the next, in milliseconds. It varies, or it would tick like a clock. big: the same for what is worth hearing by itself. few: false plays all of them, as before. In the address: `&crowd=all`. */
-export const crowd = { few: true, gap: 380, big: 160 };
-const BIG: ReadonlySet<string> = new Set(['beaten', 'release', 'blast', 'boom', 'toll', 'drum', 'chorus']);
-const next = { small: 0, big: 0 };
-/** Whether to play what happened. Yours, the enemies' and what `TELLS` always are. The more shows of others, the more of them sound, so outside a fight nearly all do. */
-export function isHeard(happened: { readonly t: string }, now: number): boolean {
-  if (!crowd.few || TELLS.has(happened.t) || !isOther(doerOf(happened))) return true;
-  const size = BIG.has(happened.t) ? 'big' : 'small', gap = (size === 'big' ? crowd.big : crowd.gap) * Math.min(1, (1 - others.strength) / (1 - OTHERS)) ** 2;
+/** In a fight four friends make about thirty sounds a second, and however quiet each is, together they are a cacophony. So the game picks: what tells you something, now and then something big, and of the small regular blows almost none.
+ *  small and big: from one to the next on the whole and not for each friend, in milliseconds. It varies, or it would tick like a clock. few: false plays all of them, as before. In the address: `&crowd=all`. */
+export const crowd = { few: true, small: 4000, big: 1000 };
+/** Always heard: somebody goes down, or gets up. */
+const DOWN: ReadonlySet<string> = new Set(['fell', 'woke', 'flop']);
+/** Worth hearing by themselves. */
+const BIG: ReadonlySet<string> = new Set(['beaten', 'release', 'blast', 'boom', 'toll', 'drum', 'crashed', 'lets-out', 'block', 'chorus']);
+const BLOWS: ReadonlySet<string> = new Set(['hit', 'thud']);
+/** A blow on a friend that takes this much is a big thing. */
+const HARD = 25;
+/** How long after the last swing of a combo what it hits counts as its end. */
+const ENDS = 700;
+/** Who is in the last swing of their combo, since when. */
+const ending = new Map<number, number>(), next = { small: 0, big: 0 };
+interface Heard { readonly t: string; readonly to?: number | null; readonly did?: number; readonly does?: string }
+/** Whether to play what happened. Yours, the enemies' and a heal on you always are. ends: this swing is the last of a combo. The more shows of others, the more of them sound, so outside a fight nearly all do. */
+export function isHeard(happened: Heard, now: number, ends = false): boolean {
+  const { t } = happened, who = doerOf(happened);
+  if (!crowd.few || who === null || !isOther(who) || DOWN.has(t) || (t === 'pulse' && happened.to === others.you)) return true;
+  if (t === 'swing') { if (ends) ending.set(who, now); else ending.delete(who); }
+  let big = BIG.has(t) || (t === 'bit' && (happened.did ?? 0) >= HARD) || happened.does === 'huge' || happened.does === 'bursts';
+  // One big blow may meet many, and sounds once.
+  if (BLOWS.has(t) && now - (ending.get(who) ?? -1e9) < ENDS) { big = true; ending.delete(who); }
+  // In a fight a swing or a shot that nobody hears land says nothing.
+  const calm = (1 - others.strength) / (1 - OTHERS), size = big ? 'big' : 'small';
+  if (!big && calm > 0.5 && !BLOWS.has(t)) return false;
   if (now < next[size]) return false;
-  next[size] = now + gap * (0.6 + Math.random() * 0.9);
+  next[size] = now + crowd[size] * Math.min(1, calm) ** 2 * (0.6 + Math.random() * 0.9);
   return true;
 }
 /** For so long after your last hit, what is on an enemy, such as a burn, shows in full: it is partly yours. Nobody keeps whose each stack is. */
