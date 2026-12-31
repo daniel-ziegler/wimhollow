@@ -116,7 +116,7 @@ const spirit = new THREE.ShaderMaterial({
 /** How far up an item it is held, in tiles, and how long a sword is from there. */
 export const GRIP = 0.16; export const BLADE = 1.1;
 /** For those that are longer or shorter. Beside the arm, that is what a swing's marks grow from. */
-export const tipOf = (weapon: string) => (weapon === 'nightglass_daggers' ? 0.76 : weapon === 'storm_staff' ? 1 : weapon === 'nightglass_halberd' ? 1.85 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : weapon === 'cloud_staff' ? 0.98 : kinOf(weapon) === 'thorn_sword' ? 1 : kinOf(weapon) === 'acorn_shield' ? 0.4 : BLADE);
+export const tipOf = (weapon: string) => (weapon === 'nightglass_daggers' ? 0.76 : weapon === 'storm_staff' ? 1 : weapon === 'nightglass_halberd' ? 1.85 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : weapon === 'cloud_staff' || weapon === 'moonwood_lantern' ? 0.98 : kinOf(weapon) === 'thorn_sword' ? 1 : kinOf(weapon) === 'acorn_shield' ? 0.4 : BLADE);
 /** A sword for both hands is held higher up its long grip, and the other hand is this far below. */
 const HIGHER = 0.2, LOWER = 0.23, WIDER = 0.4;
 /** The Nightglass Halberd is held with the hands further apart, as one holds a pole. */
@@ -335,7 +335,7 @@ const LIES: Partial<Record<ItemId, Lies>> = {
   thorn_sword: slung([-14, 27, -8.3], SWORD), moonsliver: slung([-14, 27, -8.3], SWORD), harvest_sickle: slung([-14, 27, -7.9], SWORD),
   // Two short ones cross over the lower back, with both grips out to the sides. This is the first, and the other is its mirror picture.
   nightglass_daggers: slung([-10.5, 9.5, -8.6], [0.93, 0.36, 0]),
-  acorn_maul: slung([-14, 27, -11.4], SWORD), bellringer: slung([-14, 27, -12.6], SWORD), bloom_staff: slung([-14, 27, -7.7], SWORD), cloud_staff: slung([-14, 27, -8.2], SWORD),
+  acorn_maul: slung([-14, 27, -11.4], SWORD), bellringer: slung([-14, 27, -12.6], SWORD), bloom_staff: slung([-14, 27, -7.7], SWORD), cloud_staff: slung([-14, 27, -8.2], SWORD), moonwood_lantern: slung([-14, 27, -8.2], SWORD),
   // Longer ones lie flatter, so that their point stays off the ground.
   greatsword: slung([-20, 27, -10.7], BIG, -0.25), frostfang: slung([-20, 27, -9.3], BIG, -0.25), nightglass_halberd: slung([-20, 27, -9.3], BIG, -0.25),
   // Held at the middle. The Silver Staff and Ram's bow are longer than people are high.
