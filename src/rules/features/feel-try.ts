@@ -487,6 +487,9 @@ export function prepareFeel(adventure: Adventure, player: Player) {
   const has = [...new Set<ItemId | null>(['needle', ...BOOTS, ...choicesNow('weapon'), ...choicesNow('offhand'), ...choicesNow('pendant')])].filter(item => item !== null);
   // What these would teach by themselves, such as whetstones for a sickle, is known already, so that no scroll covers the fight.
   for (const recipe of has.flatMap(item => FROM_PARTS[item] ?? [])) adventure.learn(recipe);
+  // Every weapon of the game is in this bag, which alone fills an ordinary one: then nothing else fits, food and drops above all.
+  const more = 3 - (adventure.bag(player).deeper_backpack ?? 0);
+  if (more > 0) adventure.give(player, { deeper_backpack: more });
   const all = Object.fromEntries([...has.map(item => [item, 1]), ...(Object.keys(PIECES) as ItemId[]).filter(item => isPatch(item) && !(SPIRIT.on && item === 'buckle')).map(item => [item, pieceOf(item)!.most ?? 6])]) as Items, bagNow = adventure.bag(player), again = prepared.has(player);
   prepared.add(player);
   // Whoever is dressed again, as with other friends beside them, only gets what they miss and have room for. All of it once more would lie on the ground.
