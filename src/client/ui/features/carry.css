@@ -21,7 +21,7 @@
 #hud .cannot::before { content: "×"; position: absolute; z-index: 3; right: -9px; top: -9px; inset-inline-start: auto; width: 22px; height: 22px; border: 2.5px solid #fff8e6; border-radius: 50%; background: #c9493c; color: #fff8e6; font: 800 20px/20px Nunito, sans-serif; text-align: center; }
 /* What is in hand has left its place, and what makes room is on its way. */
 #hud .leaves > :is(img, .no-picture, .count, span) { opacity: .25; }
-#hud :is(.gives, .lands) > :is(img, .no-picture, .count, span) { opacity: 0; }
+#hud :is(.gives:not(.pay), .lands) > :is(img, .no-picture, .count, span) { opacity: 0; }
 
 /* The heading says how many pockets are in use, and nothing else has a number. */
 #bag .neat > header h2 b { margin-left: .3rem; color: var(--t3); font: 600 1.05rem/1 Fredoka, sans-serif; }
