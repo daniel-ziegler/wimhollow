@@ -20,6 +20,8 @@ For each person and device it says: the graphics chip, browser and screen, how m
 - **timer stood still**: the longest that the page's own timer didn't run after the code was done. If that is close to the whole picture and the page wasn't busy, the whole browser or computer stood still. If it is short, only the graphics did.
 - **another window in front**: the person was looking at something else, for which browsers and computers may slow a game down.
 
+`mouse line` is the line and the portrait of what the mouse points at (`client/hover/`), `edges` smooths the finished picture, and `dark watch` looks for the screen going black (`view/dark.ts`). Until 31 December 2026 all three were in `edges`.
+
 Reports from before these were added have none of them.
 
 `land` was long mostly when the server sent the world anew after an update, or a tree fell. Chunks that have to grow again now take turns (`again` in `forest.ts`), so never grow many of them in one picture.

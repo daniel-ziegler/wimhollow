@@ -406,9 +406,11 @@ export class View {
       this.shaders.show();
       lap('drawing');
       this.over?.draw(this.renderer, this.camera, this.width, this.height); info.autoReset = false;
+      lap('mouse line');
       if (this.level.smooth) this.edges.smooth(this.renderer);
-      this.dark?.drawn({ x: this.focus.x, z: this.focus.z, gap: elapsedMs, late: this.shaders.late, draws: info.render.calls });
       lap('edges');
+      this.dark?.drawn({ x: this.focus.x, z: this.focus.z, gap: elapsedMs, late: this.shaders.late, draws: info.render.calls });
+      lap('dark watch');
     }
     this.tall = tall;
     this.focus.copy(usual);

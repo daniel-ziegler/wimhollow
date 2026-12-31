@@ -1,5 +1,6 @@
 // Notices when the world goes dark for a moment and comes back, on the computer where it happens. Whoever looks for the cause has no graphics chip, and people can't tell what a picture of a few milliseconds was.
-// Each picture is shrunk to a few points, which are read some pictures later, once the graphics chip has them, so nothing ever waits for it.
+// Each picture is shrunk to a few points, which are read some pictures later, once the graphics chip has them.
+// Even so, reading them can wait for all that the browser has yet to draw, which on a Mac fits pictures of up to 0.7 seconds. So it stops where that happens.
 // Only for the team (`OURS`). It stays in this page, and goes along with a note and the report of F2.
 
 const WIDE = 16, HIGH = 9, POINTS = WIDE * HIGH;
@@ -8,6 +9,8 @@ const DARK = 36, LIT = 90;
 /** As much of the picture has to go dark at once, and be back after so many milliseconds. Otherwise it is only another place. */
 const SHARE = 0.1, BACK = 1500;
 const MOST = 5, MOST_WAITING = 6;
+/** A read that takes longer than this holds the game up, in milliseconds. After so many of them it stops until the page is loaded again. */
+const HELD_UP = 8, ENOUGH = 2;
 
 /** What was going on in one picture. */
 export interface Moment { x: number; z: number; /** Milliseconds since the picture before. */ gap: number; /** How many things were left out because their shaders weren't built. */ late: number; draws: number }
@@ -46,6 +49,7 @@ export class DarkTeller {
 export class DarkWatch {
   private readonly teller = new DarkTeller();
   private small: WebGLFramebuffer | null = null;
+  private heldUp = 0;
   private readonly waiting: { buffer: WebGLBuffer; sync: WebGLSync; at: number; moment: Moment }[] = [];
   constructor(private readonly gl: WebGL2RenderingContext) {}
   /** The graphics chip lost everything. */
@@ -54,8 +58,9 @@ export class DarkWatch {
   /** Call when a picture is finished, while the page itself is what is drawn to. */
   drawn(moment: Moment) {
     const { gl } = this;
+    if (this.heldUp >= ENOUGH) return;
     this.collect();
-    if (this.waiting.length >= MOST_WAITING || gl.isContextLost()) return;
+    if (this.heldUp >= ENOUGH || this.waiting.length >= MOST_WAITING || gl.isContextLost()) return;
     if (!this.small) {
       this.small = gl.createFramebuffer(); const to = gl.createRenderbuffer();
       gl.bindRenderbuffer(gl.RENDERBUFFER, to); gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, WIDE, HIGH); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
@@ -72,14 +77,22 @@ export class DarkWatch {
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (sync) this.waiting.push({ buffer, sync, at: Date.now(), moment }); else gl.deleteBuffer(buffer);
   }
+  private stop(took: number) {
+    const { gl, waiting } = this;
+    for (const { buffer, sync } of waiting) { gl.deleteSync(sync); gl.deleteBuffer(buffer); }
+    waiting.length = 0; mayFlicker(`no longer looking for dark moments, because that held the game up for ${Math.round(took)} ms`);
+  }
   private collect() {
     const { gl, waiting } = this;
     while (waiting[0] && gl.getSyncParameter(waiting[0].sync, gl.SYNC_STATUS) === gl.SIGNALED) {
       const { buffer, sync, at, moment } = waiting.shift()!, points = new Uint8Array(POINTS * 4);
-      gl.deleteSync(sync); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, points); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      gl.deleteSync(sync); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+      const began = performance.now(); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, points); const took = performance.now() - began;
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       gl.deleteBuffer(buffer);
       const flicker = this.teller.picture(points, at, moment);
       if (flicker) add(flickers, flicker);
+      if (took > HELD_UP && ++this.heldUp === ENOUGH) { this.stop(took); return; }
     }
   }
 }
