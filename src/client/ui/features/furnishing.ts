@@ -1,13 +1,15 @@
 // Furnishing a home. G, or the button with the chair, opens a list of the pieces in your packs with what each is made of. A click on one puts it in your hands, and a click on the ground sets it down.
 // R, the right button and the wheel turn it, X puts it away, and Escape gives up on it. A click on a piece that stands somewhere picks it up again. For fingers a tap moves it, and the buttons do the rest.
-import { besideWalls, costOf, FURNITURE_FLOOR, hangs, heightOf, hungOn, into, isLittle, nameOf, outOf, PACKS, PACK_IDS, packOf, PARTS, refusalOf, roomOf, standsOf, type Closed, type Pack, type PieceId, type Stands } from '../../../rules/furniture';
+import { besideWalls, costOf, FURNITURE_FLOOR, hangs, heightOf, hungOn, into, isHeld, isLittle, nameOf, outOf, PACKS, PACK_IDS, packOf, PARTS, refusalOf, roomOf, standsOf, type Closed, type Pack, type PieceId, type Stands } from '../../../rules/furniture';
 import { closedOn, FURNISH_REACH, type FurnishingNews } from '../../../rules/features/furnishing';
 import { holds, itemInfo, listItems } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
-import { TRAY } from '../../building';
+import { TRAY, wand } from '../../building';
 import { fightOf } from '../../fight';
 import { furnishing as mine } from '../../furnishing';
 import { hands } from '../../hands';
+import { Vector3 } from 'three';
+import { meets } from '../../view/features/furnishing';
 import { heightAt } from '../../view/mountain/ground';
 import { drawnIn } from '../drawn';
 import { packUrl, pieceUrl } from '../furniture-pictures';
@@ -56,7 +58,7 @@ export const furnishing: StartScreen = app => {
 
   /** Where a piece would stand when the hand is there. */
   function standAt(piece: PieceId, way: number, at: (high: number) => Spot): Stands {
-    if (hangs(piece)) { const spot = at(0.8); return hungOn(game.land, piece, spot) ?? { piece, ...spot, way: 0, on: 0 }; }
+    if (hangs(piece)) { const spot = at(0.8); return hungOn(game.land, piece, spot, way) ?? { piece, ...spot, way, on: 0 }; }
     if (isLittle(piece)) for (const table of pieces()) {
       const stands = standsOf(table), top = stands && roomOf(stands.piece).top;
       if (!stands || !top || table.id === mine.held?.from) continue;
@@ -84,7 +86,12 @@ export const furnishing: StartScreen = app => {
   }
   /** The piece that shows at a point of the screen, the one in front first. */
   function pieceAt(point: { x: number; y: number }): Thing | null {
+    const high = under(point, TALL), foot = under(point, 0), from = new Vector3(high.x, low() + TALL, high.z), way = new Vector3(foot.x - high.x, -TALL, foot.z - high.z).normalize();
     const all = pieces().flatMap(thing => { const at = standsOf(thing); return at && !mine.away.has(thing.id) && Math.hypot(at.x - game.position.x, at.z - game.position.z) < FURNISH_REACH ? [{ thing, at, y: heightOf(game.land, at) + FURNITURE_FLOOR, room: roomOf(at.piece) }] : []; });
+    // By its real shape first, so that a click on a lamp's shade means the lamp. Near it counts too, because a pole is thin.
+    let best: Thing | null = null, nearest = Infinity;
+    for (const { thing, at, y } of all) { const far = meets(at, heightAt(at.x, at.z) + y, from, way); if (typeof far === 'number' && far < nearest) { best = thing; nearest = far; } }
+    if (best) return best;
     for (let y = TALL; y > -SLICE; y -= SLICE) {
       const spot = under(point, y);
       for (const { thing, at, y: foot, room } of all) if (y >= foot + room.low - SLICE && y <= foot + room.high) { const own = into(at, spot); if (Math.abs(own.x) < room.x && Math.abs(own.z) < room.z) return thing; }
@@ -108,7 +115,12 @@ export const furnishing: StartScreen = app => {
     for (const id of [thing.id, ...kidsOf(thing.id).map(t => t.id)]) mine.away.add(id);
     settle(at); draw();
   }
-  function turnOn(by: number) { if (!mine.held || hangs(mine.held.piece)) return; mine.held.way = (mine.held.way + by + 8) % 8; if (mine.at) settle(mine.at.on ? { ...mine.at, way: mine.held.way } : besideWalls(game.land, { ...mine.at, way: mine.held.way })); }
+  function turnOn(by: number) {
+    if (!mine.held) return;
+    // On a wall it goes to the other side, because it can't face any other way there.
+    if (hangs(mine.held.piece) && mine.at && isHeld(game.land, mine.at)) { mine.held.way = (mine.at.way + 4) % 8; settle(hungOn(game.land, mine.held.piece, mine.at, mine.held.way) ?? mine.at); return; }
+    mine.held.way = (mine.held.way + by + 8) % 8; if (mine.at) settle(mine.at.on ? { ...mine.at, way: mine.held.way } : hangs(mine.held.piece) ? { ...mine.at, way: mine.held.way } : besideWalls(game.land, { ...mine.at, way: mine.held.way }));
+  }
   function set() {
     const { held, at } = mine;
     if (!held || !at) return;
@@ -150,7 +162,7 @@ export const furnishing: StartScreen = app => {
     fill('.packs', PACK_IDS.map(id => `<button type="button" role="tab" data-pack="${id}" class="${mine.has.packs.includes(id) ? '' : 'none'}" aria-selected="${id === tab}" title="${PACKS[id].name} Furniture Pack" aria-label="${PACKS[id].name} Furniture Pack"><img src="${packUrl(id)}" alt="" draggable="false"></button>`).join(''));
     fill('h3', `${PACKS[tab].name} Furniture Pack${owned ? '' : '<small>Ondalo sells this pack.</small>'}`);
     tiles.draw(PARTS.map(part => tile(`${tab}_${part}`)));
-    fill('footer', held ? `<button type="button" data-do="turn" ${hangs(held.piece) ? 'disabled' : ''}>${key('R')}Turn</button>${hands.touch ? '<button type="button" data-do="set" class="main">Set down</button>' : ''}<button type="button" data-do="away">${key('X')}Put away</button><button type="button" data-do="back">${key('Esc')}Cancel</button>` : `<p>${hands.touch ? 'Tap' : 'Click'} a piece here to make it, or one in your home to move it.</p>`);
+    fill('footer', held ? `<button type="button" data-do="turn">${key('R')}Turn</button>${hands.touch ? '<button type="button" data-do="set" class="main">Set down</button>' : ''}<button type="button" data-do="away">${key('X')}Put away</button><button type="button" data-do="back">${key('Esc')}Cancel</button>` : `<p>${hands.touch ? 'Tap' : 'Click'} a piece here to make it, or one in your home to move it.</p>`);
   }
   open.addEventListener('click', () => { if (mine.out) end(); else begin(); open.blur(); });
   box.addEventListener('click', e => {
@@ -169,8 +181,15 @@ export const furnishing: StartScreen = app => {
     if (e.button === 2) { turnOn(1); return; }
     if (mine.held) { follow(); set(); } else { const thing = pieceAt(mouse); if (thing) lift(thing); }
   }, true);
-  window.addEventListener('pointermove', e => { if (mine.out) mouse = e.pointerType === 'mouse' && e.target === canvas ? { x: e.clientX, y: e.clientY } : null; }, true);
+  window.addEventListener('pointermove', e => { if (mine.out || (TRAY && wand.out)) mouse = e.pointerType === 'mouse' && e.target === canvas ? { x: e.clientX, y: e.clientY } : null; }, true);
   function follow() { if (mouse && mine.held) { const from = mouse; settle(standAt(mine.held.piece, mine.held.way, high => under(from, high))); } }
+
+  /** Its name over a piece, and why it can't stand there. */
+  function name(at: Stands | null) {
+    const text = at ? `<b>${nameOf(at.piece)}</b>${mine.held && mine.why ? `<span>${mine.why}</span>` : ''}` : '';
+    if (text !== said) { says.innerHTML = said = text; says.classList.toggle('bad', !!(mine.held && mine.why)); }
+    app.pin(says, at ? { x: at.x, y: heightOf(game.land, at) + roomOf(at.piece).high + 0.15, z: at.z } : null);
+  }
 
   return {
     welcome() { end(); waits.clear(); mine.away.clear(); mine.has = { packs: [], kept: {} }; draw(); },
@@ -204,14 +223,18 @@ export const furnishing: StartScreen = app => {
     },
     frame(now) {
       tray?.frame();
+      // With the tray's button for taking back, the piece under the mouse gets a red mark and its name. Building asks for this before it marks a floor (ui/features/building.ts).
+      const taking = TRAY && !mine.out && wand.out && wand.tool === 'take';
+      if (taking || mine.taking) {
+        const thing = taking && mouse ? pieceAt(mouse) : null, at = thing && standsOf(thing);
+        mine.taking = taking; mine.over = at ?? null; name(at ?? null);
+      }
       if (!mine.out) return;
       if (busy() || app.held) { end(); return; }
       if (now - looked > LOOKS_MS) { looked = now; closed = closedOn(game.land); }
       for (const [id, until] of waits) if (now > until) { waits.delete(id); mine.away.delete(id); }
       if (mine.held) { if (mouse) follow(); else judge(); mine.over = null; } else { const thing = mouse && pieceAt(mouse); mine.over = thing ? standsOf(thing) : null; }
-      const at = mine.at ?? mine.over, text = at ? `<b>${nameOf(at.piece)}</b>${mine.held && mine.why ? `<span>${mine.why}</span>` : ''}` : '';
-      if (text !== said) { says.innerHTML = said = text; says.classList.toggle('bad', !!(mine.held && mine.why)); }
-      app.pin(says, at ? { x: at.x, y: heightOf(game.land, at) + roomOf(at.piece).high + 0.15, z: at.z } : null);
+      name(mine.at ?? mine.over);
     },
   };
 };

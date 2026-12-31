@@ -3,7 +3,7 @@ import { PLAYER_RADIUS } from './config';
 import type { Land } from './land';
 import { tileAt } from './map';
 import { nearestOn, solidRadius, thingInfo, type Thing, type ThingKind } from './things';
-import { DIAGONAL, formOf, LARGE_CURVE, pathOf, STRAIGHT, tilesThrough, TURNS, type Form } from './wall-forms';
+import { DIAGONAL, formOf, isLarge, pathOf, STRAIGHT, tilesThrough, TURNS, type Form } from './wall-forms';
 
 export interface Spot { x: number; z: number }
 /** turn and form are for the state of walls and doors: with form 0, turn is 0 along x and 1 along z. See wall-forms.ts for the others. */
@@ -20,7 +20,7 @@ export function edgeAt(x: number, z: number): Spot & { turn: number } {
  */
 export const placeOf = (kind: ThingKind, x: number, z: number, form: Form = STRAIGHT, turn = 0): Place => {
   const { grid } = thingInfo(kind);
-  if (grid === 'edge' && form) return { ...(form === LARGE_CURVE ? { x: Math.round(x), z: Math.round(z) } : { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }), turn: turn % TURNS[form], form };
+  if (grid === 'edge' && form) return { ...(isLarge(form) ? { x: Math.round(x), z: Math.round(z) } : { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }), turn: turn % TURNS[form], form };
   if (grid === 'floor' && form) return { x: Math.round(x), z: Math.round(z), turn: kind === 'stairs' ? turn % 4 : 0, form: DIAGONAL };
   if (kind === 'stairs') return { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5, turn: turn % 4 };
   return grid === 'edge' ? edgeAt(x, z) : grid ? { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 } : { x, z };
@@ -110,7 +110,7 @@ export function spotOrWhy(land: Land, people: Iterable<Spot>, kind: ThingKind, x
   if (grid === 'edge') {
     // It may meet other walls, so only the rest counts, all along it.
     if (crosses(land, thing, instead)) return () => WALL_IN_THE_WAY;
-    const spots = form ? pathOf(thing, form === LARGE_CURVE ? 9 : 5).slice(1, -1) : [-0.4, 0, 0.4].map(far => ({ x: place.x + (place.turn ? 0 : far), z: place.z + (place.turn ? far : 0) }));
+    const spots = form ? pathOf(thing, isLarge(form) ? 9 : 5).slice(1, -1) : [-0.4, 0, 0.4].map(far => ({ x: place.x + (place.turn ? 0 : far), z: place.z + (place.turn ? far : 0) }));
     for (const at of spots) if (!land.isFree(at.x, at.z, solid, false)) return () => blocked(land, at, solid);
   } else if (!land.isFree(place.x, place.z, 0.3)) return () => blocked(land, place, 0.3);
   return solid > 0 && touches(people, thing, solid) ? () => SOMEONE_HERE : place;
