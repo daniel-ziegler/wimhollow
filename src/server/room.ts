@@ -8,7 +8,7 @@ import type { Cleared } from '../rules/land';
 import { asksReset, asksReturn } from '../rules/features/testing';
 import type { WorldMap } from '../rules/map';
 import { SPIRIT } from '../rules/spirit';
-import { CLOSE, nameKey, parseClientMessage, type ClientMessage, type PlayerInfo, type ServerMessage } from '../rules/protocol';
+import { CLOSE, nameKey, parseClientMessage, type ClientMessage, type Moved, type PlayerInfo, type ServerMessage } from '../rules/protocol';
 import type { Think } from '../rules/talks';
 import { World, type Player } from '../rules/world';
 import type { AttemptSave } from './attempt-save';
@@ -49,7 +49,7 @@ const MESSAGES_PER_SECOND = 30, MESSAGE_BURST = 60;
 const LOOKS = 12;
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
-const info = (p: Player): PlayerInfo => ({ id: p.id, name: p.name, look: p.look, x: p.x, z: p.z, facing: round(p.facing) });
+const info = (p: Player): PlayerInfo => ({ id: p.id, name: p.name, look: p.look, x: p.x, z: p.z, facing: round(p.facing), ...(p.story && { story: p.story }) });
 
 export class Room {
   private readonly world: World;
@@ -115,7 +115,7 @@ export class Room {
     if (beat) this.lastBeat = now;
 
     if (moved.length || beat) {
-      const list = moved.map((p): [number, number, number, number] => [p.id, p.x, p.z, round(p.facing)]);
+      const list = moved.map((p): Moved => (p.story ? [p.id, p.x, p.z, round(p.facing), p.story] : [p.id, p.x, p.z, round(p.facing)]));
       const common = JSON.stringify({ t: 'tick', tick: this.world.tick, moved: list } satisfies ServerMessage);
       for (const guest of this.guests) {
         if (!guest.player) continue;

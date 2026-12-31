@@ -12,9 +12,9 @@ const LARGEST = 260, WALLED = 0.6;
 const key = (x: number, z: number) => x * 100_003 + z;
 export type Room = ReadonlySet<number>;
 export const isIn = (room: Room, { x, z }: Spot) => room.has(key(Math.floor(x), Math.floor(z)));
-/** The tiles of the room around a spot, or null when that is no room. It goes on until walls and doors, and where the walls have a gap, until its floor and roof end. */
+/** land: the story that it is on (Land.on). The tiles of the room around a spot, or null when that is no room. It goes on until walls and doors, and where the walls have a gap, until its floor and roof end. */
 export function roomAt(land: Land, roofs: Roofs, me: Spot): Set<number> | null {
-  const built = (x: number, z: number) => floorAt(land, { x: x + 0.5, z: z + 0.5 }) !== undefined || roofs.over(x + 0.5, z + 0.5) !== undefined;
+  const built = (x: number, z: number) => floorAt(land, { x: x + 0.5, z: z + 0.5 }) !== undefined || roofs.over(x + 0.5, z + 0.5, land.level) !== undefined;
   const x = Math.floor(me.x), z = Math.floor(me.z), within = built(x, z), room = new Set([key(x, z)]), todo = [[x, z] as const];
   let walls = 0, gaps = 0;
   for (let at = todo.pop(); at; at = todo.pop()) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {

@@ -1,11 +1,12 @@
 // What a home can be built in besides plain wood: a style from each furniture pack, walls with a window, floors that are raised, stairs up to them, and roofs.
-// Raised floors and stairs are the only things that people build which they stand on higher up. How high follows from where someone is, so nobody can be under one.
+// Raised floors and their small stairs came before the upper stories (flights.ts). The tray doesn't offer them any more, but they stay where someone built them. How high they are follows from where someone is, so nobody can be under one.
 import { isPack, type Pack } from './furniture';
 import type { Items } from './items';
 import type { Land } from './land';
 import type { Thing, ThingState } from './things';
 import { covers, turnedOver } from './spots';
 import { formOf } from './wall-forms';
+import { isOn, riseAt, STORY, storyOf } from './flights';
 
 /** '' is plain wood. The others are the packs of furniture.ts. Saved, so never rename one. */
 export type Style = '' | Pack;
@@ -21,7 +22,9 @@ export const isSame = (a: Finish, b: Finish) => a.style === b.style && a.pane ==
 const STUFF: { readonly [S in Style]: 'branch' | 'stone' } = { '': 'branch', stone: 'stone', leaf: 'branch', mush: 'branch', shore: 'branch', spirit: 'stone' };
 export function priceOf(kind: string, { style, up }: Finish, times: number): Items {
   const stuff = STUFF[style];
-  if (kind === 'stairs' || up) return stuff === 'stone' ? { stone: 2 * times } : { branch: times, stone: times };
+  // Large stairs take as much as the wood and stone of six walls.
+  if (kind === 'stairs') return stuff === 'stone' ? { stone: 6 } : { branch: 4, stone: 2 };
+  if (up) return stuff === 'stone' ? { stone: 2 * times } : { branch: times, stone: times };
   return { [stuff]: times };
 }
 
@@ -29,7 +32,7 @@ export function priceOf(kind: string, { style, up }: Finish, times: number): Ite
 export const DECK = 0.5;
 /** The highest step that anyone takes, and how far ahead they mind one. */
 const STEP = 0.28, AHEAD = 0.2;
-export const lifts = ({ kind, state }: Pick<Thing, 'kind' | 'state'>) => kind === 'stairs' || (kind === 'floor' && state.up === true);
+export const lifts = ({ kind, state }: Pick<Thing, 'kind' | 'state'>) => (kind === 'stairs' && state.tall !== true) || (kind === 'floor' && state.up === true);
 /** Which way stairs go up, in radians, turned as shapes are drawn: 0 is toward -z. */
 export const climbs = ({ state }: Pick<Thing, 'state'>) => (Number(state.turn) || 0) * Math.PI / 2 + (formOf(state) ? Math.PI / 4 : 0);
 function highOn(thing: Thing, x: number, z: number): number {
@@ -37,8 +40,8 @@ function highOn(thing: Thing, x: number, z: number): number {
   const way = climbs(thing), along = -(x - thing.x) * Math.sin(way) - (z - thing.z) * Math.cos(way);
   return DECK * Math.max(0, Math.min(1, 0.5 + along / (formOf(thing.state) ? Math.SQRT2 : 1)));
 }
-/** How high people stand here on what was built, over the ground. */
-export function highAt(land: Land, x: number, z: number): number {
+/** How high a raised floor or its small stairs are here. */
+export function deckHigh(land: Land, x: number, z: number): number {
   if (!land.raises) return 0;
   const tx = Math.floor(x), tz = Math.floor(z);
   let high = 0;
@@ -46,8 +49,13 @@ export function highAt(land: Land, x: number, z: number): number {
   for (const t of turnedOver(land, tx, tz)) if (lifts(t) && covers(t, { x, z })) high = Math.max(high, highOn(t, x, z));
   return high;
 }
+/** How high people on this story stand here on what was built, over the ground. */
+export function highAt(land: Land, x: number, z: number, story = 0): number {
+  for (const stairs of land.flights) { const low = storyOf(stairs); if ((low === story || low + 1 === story) && isOn(stairs, { x, z })) return (low + riseAt(stairs, { x, z })) * STORY; }
+  return story ? story * STORY : deckHigh(land, x, z);
+}
 /** Whether a step from one spot to another goes up or down more than anyone can. Whoever stands closer to an edge already can still leave. */
 export function tooSteep(land: Land, from: { x: number; z: number }, x: number, z: number): boolean {
-  const high = highAt(land, from.x, from.z), near = (ax: number, az: number) => [[AHEAD, 0], [-AHEAD, 0], [0, AHEAD], [0, -AHEAD]].some(([dx, dz]) => highAt(land, ax + dx!, az + dz!) > high + STEP + 0.05);
-  return Math.abs(highAt(land, x, z) - high) > STEP || (near(x, z) && !near(from.x, from.z));
+  const high = deckHigh(land, from.x, from.z), near = (ax: number, az: number) => [[AHEAD, 0], [-AHEAD, 0], [0, AHEAD], [0, -AHEAD]].some(([dx, dz]) => deckHigh(land, ax + dx!, az + dz!) > high + STEP + 0.05);
+  return Math.abs(deckHigh(land, x, z) - high) > STEP || (near(x, z) && !near(from.x, from.z));
 }

@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { doorwayClear, planFor } from '../src/rules/features/building-plan';
+import { isOn, offFlight, onFlight, sizeOf } from '../src/rules/flights';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
@@ -139,6 +140,46 @@ describe('raised floors, windows and styles', () => {
     expect(ada.bag().branch).toBe(4);
     ada.ask({ take: ada.built().at(-1)!.id });
     expect(ada.bag().branch).toBe(5);
+  });
+});
+
+describe('an upper story', () => {
+  /** Stairs in every direction, straight and slanting, with a floor at their upper end. */
+  it.each([0, 1, 2, 3].flatMap(turn => [[turn, 0], [turn, 1]] as const))('is reached by its stairs, turn %i, form %i', (turn, form) => {
+    const land = field(), stairs: Thing = { id: 1, kind: 'stairs', x: 20.5, z: 20.5, state: { turn, form, tall: true } }, { long } = sizeOf(stairs), at = (u: number, v = 0) => offFlight(stairs, u, v), top = at(long + (form ? Math.SQRT1_2 : 0.5));
+    land.putThing(stairs);
+    const place = planFor(land.on(1), [], 'floor', top.x, top.z, form as 0 | 1)!;
+    expect(place).not.toBeNull();
+    land.putThing({ id: 2, kind: 'floor', x: place.x, z: place.z, state: { story: 1, form } });
+    // A wall stands on the floor's edge, and none in the air.
+    if (!form) { expect([0.5, -0.5].filter(d => planFor(land.on(1), [], 'wall', top.x + d, top.z, 0, 1)).length, 'walls').toBe(2); expect(planFor(land.on(1), [], 'wall', top.x + 3.5, top.z + 3, 0, 1)).toBeNull(); }
+    const goes = (from: { x: number; z: number }, to: { x: number; z: number }, story = 0) => { const body = { ...from, facing: 0, story }, dx = to.x - from.x, dz = to.z - from.z, far = Math.hypot(dx, dz); for (let i = 0; i < 60; i++) land.stride(body, { dx: dx / far, dz: dz / far }); return body; };
+    // Up, also a little beside their middle, and nobody walks off the floor.
+    for (const v of [-0.2, 0, 0.2]) { const up = goes(at(-1.5, v), at(long, v)); expect(up.story, `from ${v}`).toBe(1); expect(land.on(1).canWalk(up.x, up.z)).toBe(true); expect(Math.hypot(up.x - top.x, up.z - top.z)).toBeLessThan(1.1); }
+    // Down again.
+    expect(goes(top, at(0), 1).story).toBe(0); expect(onFlight(stairs, goes(top, at(0), 1)).u).toBeLessThan(0);
+    // From below, nobody gets in from the sides or the upper end.
+    for (const [from, to] of [[at(1.5, 2.5), at(1.5, 0)], [at(1.5, -2.5), at(1.5, 0)], [at(long + 2), at(long)]] as const) { const end = goes(from, to); expect(end.story).toBe(0); expect(isOn(stairs, end)).toBe(false); }
+    // An enemy has no story, and stays below.
+    const imp = { ...at(-1.5), facing: 0 }; for (let i = 0; i < 60; i++) land.walk(imp, { dx: at(1).x - at(0).x, dz: at(1).z - at(0).z }); expect('story' in imp).toBe(false);
+  });
+  it('is built by whoever stands on it, and stays while someone is up there', () => {
+    const ada = join('Ada', 12), adventure = room['adventure']!, player = [...adventure.players.values()][0]!;
+    for (let i = 0; i < 2; i++) ada.say({ t: 'ask', feature: 'testing', ask: { give: 'stone' } });
+    const land = adventure.land, spot = [...Array(200).keys()].map(i => ({ x: player.x + (i % 20) * 0.5 - 5, z: player.z + Math.floor(i / 20) - 5 })).find(s => Math.hypot(s.x - player.x, s.z - player.z) < 4 && [0, 1, 2, 3].some(turn => planFor(land, [player], 'stairs', s.x, s.z, 0, turn)))!, turn = [0, 1, 2, 3].find(t => planFor(land, [player], 'stairs', spot.x, spot.z, 0, t))!;
+    ada.ask({ build: 'stairs', ...spot, turn });
+    const stairs = adventure.thingsOf('stairs')[0]!, top = offFlight(stairs, 3.5, 0);
+    expect(stairs.state.tall).toBe(true);
+    ada.ask({ build: 'wall', ...top }); // on the ground
+    Object.assign(player, offFlight(stairs, 2.7, 0), { story: 1 });
+    ada.ask({ build: 'floor', ...top }); ada.ask({ take: stairs.id });
+    expect(adventure.thingsOf('floor').map(f => f.state.story)).toEqual([1]);
+    expect(adventure.thingsOf('stairs')).toHaveLength(1);
+    // A floor far from everything has nothing to lie on.
+    expect(planFor(land.on(1), [], 'floor', top.x + 3, top.z + 3)).toBeNull();
+    const floor = adventure.thingsOf('floor')[0]!; ada.ask({ take: floor.id }); Object.assign(player, { story: 0 }, offFlight(stairs, -0.5, 0)); ada.ask({ take: stairs.id });
+    expect([adventure.thingsOf('floor').length, adventure.thingsOf('stairs').length]).toEqual([0, 0]);
+    expect(ada.bag()).toMatchObject({ branch: 11, stone: 2 });
   });
 });
 
