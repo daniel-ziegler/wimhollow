@@ -92,6 +92,8 @@ export const inCamp = (site: CampSite, x: number, z: number): number => { const 
 /** The camp that a place is in, also on its boardwalks and a little around it. */
 export function campAt(map: Pick<WorldMap, 'camps'>, x: number, z: number, around = 2): CampSite | null {
   for (const site of map.camps ?? []) {
+    // Every camp asks this for every enemy several times a step, and nearly all are far away.
+    const dx = x - site.x, dz = z - site.z; if (dx * dx + dz * dz > 2 * REACH * REACH) continue;
     const [r, u] = localTo(site, x, z), { ground, boards = [] } = GROUNDS[site.id];
     if (r < REACH && r > -REACH && u < REACH && u > -REACH && (inside(ground, r, u) > -around || boards.some(b => away(r, u, ...b) < 1.2 + around))) return site;
   }
