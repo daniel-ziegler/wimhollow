@@ -40,7 +40,7 @@ const TALL_ONE = { tall: 23, up: 4.2 };
 /** What the Seamantis says when she gives up, and how high over the ground the tip of its bubble is. */
 const LINE = 'Fine, you got me… for now! Next time I’ll sew tighter.', OVER = 3.75, /** Room beside it, in points. */ EDGE = 10;
 /** What Brightbeard says: as he meets you, both times that he gets up again, and at the end. */
-const KNIGHT = { meets: 'A visitor! At last! Come on, come on, show me!', again: ['Ha! What a fight! Again, again! And this time properly!', 'Oh, I haven’t had this much fun in two hundred years. Once more, with everything!'], ends: 'Hah… thank you. Best night of my life.', high: 2.9 };
+const KNIGHT = { meets: 'A visitor! At last! Come on, come on, show me!', again: ['Ha! What a fight! Again, again! And this time properly!', 'Oh, I haven’t had this much fun in two hundred years. Once more, with everything!'], ends: 'Hah… thank you. Best night of my life.', high: 3.25 };
 /** "Boss defeated!" comes once she has flown out of the picture. */
 const AFTER = MANTIS.farewell.flies + 2;
 

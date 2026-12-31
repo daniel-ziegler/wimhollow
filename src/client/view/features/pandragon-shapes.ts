@@ -111,9 +111,19 @@ export function bodyShapes(): Shape[] {
 /** Half of a leg, a whole one from its root along +y. */
 export const LIMB = 1.35;
 export const limb = (r: number, color = SOCK): Shape[] => [line(tube([[0, 0, 0], [0, LIMB * 0.5, 0], [0, LIMB, 0]], t => r * (1.08 - 0.16 * t), color, 6, 14)), line(blob([0, 0, 0], [r * 1.08, r * 1.08, r * 1.08], color)), line(blob([0, LIMB, 0], [r * 0.92, r * 0.92, r * 0.92], color))];
-/** A big paw: its claws along +z, its pads below. */
-export const paw = (r: number): Shape[] => [line(blob([0, 0, 0.1 * r], [r * 1.2, r * 0.98, r * 1.25], SOCK)), ...[-1, 0, 1].map(q => part(aim(new THREE.ConeGeometry(r * 0.2, r * 0.62, 7), [q * r * 0.62, -r * 0.1, r * (1.38 - 0.1 * Math.abs(q))], [q * 0.15, -0.12, 1]), CREAM)),
-  bare(even(blob([0, -r * 0.93, -r * 0.05], [r * 0.5, r * 0.13, r * 0.4], PAD), 0.7)), ...[-1, 0, 1].map(q => bare(even(blob([q * r * 0.46, -r * 0.84, r * (0.62 - 0.14 * Math.abs(q))], [r * 0.19, r * 0.12, r * 0.2], PAD), 0.7)))];
+/** Four round toes, the two in the middle a little further out: how far aside, how high, how far out, and how far each turns out. */
+const TOES = [[-0.84, -0.4, 0.62, -0.42], [-0.31, -0.3, 1.0, -0.12], [0.31, -0.3, 1.0, 0.12], [0.84, -0.4, 0.62, 0.42]] as const;
+/** A paw like a red panda cub's: a soft round foot, four plump toes that stand apart, each with a short claw, and pads below. Its toes point along +z, and it stands as low as `sole`. */
+export const paw = (r: number, sole: number): Shape[] => {
+  const S: Shape[] = [line(blob([0, 0, -0.05 * r], [r * 0.98, r * 0.88, r * 0.98], SOCK))];
+  for (const [x, y, z, out] of TOES) {
+    const way = V(Math.sin(out), 0, Math.cos(out)), at = (far: number, up: number): P => [x * r + way.x * far * r, (y + up) * r, z * r + way.z * far * r];
+    S.push(line(put(blob([0, 0, 0], [r * 0.34, r * 0.38, r * 0.5], SOCK_PALE), at(0, 0), [0, out, 0])), part(aim(new THREE.ConeGeometry(r * 0.12, r * 0.4, 8), at(0.56, -0.12), [way.x, -0.45, way.z]), CREAM), bare(even(blob(at(0.08, -0.33), [r * 0.2, r * 0.1, r * 0.24], PAD), 0.7)));
+  }
+  S.push(bare(even(blob([0, -r * 0.8, r * 0.12], [r * 0.46, r * 0.14, r * 0.36], PAD), 0.7)));
+  for (const g of S) g.translate(0, r * 0.88 - sole, 0);
+  return S;
+};
 /** A small wing for one side, from its shoulder at 0: fluffy there, then bone and skin. Its front is along +z. */
 export function wing(s: number): Shape[] {
   const q = (x: number, y: number, z = 0): P => [s * x, y, z], el = [0.75, 0.55] as const, wr = [1.35, 1.25] as const, tips = [[2.25, 1.75], [2.5, 0.75], [2, -0.05], [1.15, -0.35], [0.2, -0.25]] as const, S: Shape[] = [];

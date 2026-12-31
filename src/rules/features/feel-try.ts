@@ -121,7 +121,7 @@ const SEWN = {
   swallow: { name: 'Swallow: dash for energy', pieces: [['harvest_sickle', 4, 0, 1], ['yellow_pendant', 5, 3, 2], ['leather_boots', 2, 1, 1], ['swallow', 3, 2, 2], ['bolt_patch', 5, 2, 1], ['woodpecker', 6, 2, 1], ['knife_patch', 6, 3, 2], ['wind_patch', 6, 1, 2]] },
   moon: { name: 'Full Moon: strong while energy is full', pieces: [['greatsword', 1, 3, 1], ['blue_pendant', 6, 3, 3], ['leather_boots', 3, 6, 0], ['full_moon', 3, 4, 3], ['fire_patch', 4, 4, 3], ['bolt_patch', 5, 3, 0]] },
   thistle: { name: 'Blood Thistle: health for energy', pieces: [['moonsliver', 2, 1, 0], ['yellow_pendant', 5, 3, 2], ['leather_boots', 5, 5, 0], ['blood_thistle', 6, 3, 2], ['mosquito', 3, 2, 2], ['woodpecker', 5, 0, 1], ['domino', 4, 1, 1], ['fireball_patch', 5, 4, 3], ['knife_patch', 4, 2, 2], ['firecracker', 5, 2, 3], ['glass_bead', 4, 3, 1]] },
-  flit: { name: 'White: dashes that cut', pieces: [['moonsliver', 3, 0, 3], ['white_pendant', 1, 3, 0], ['leather_boots', 0, 1, 3]] },
+  flit: { name: 'White: more dashes', pieces: [['moonsliver', 3, 0, 3], ['white_pendant', 1, 3, 0], ['leather_boots', 0, 1, 3]] },
   drum: { name: 'Kettle Drum: a louder Shift', pieces: [['bellringer', 4, 4, 2], ['blue_pendant', 2, 4, 1], ['leather_boots', 1, 2, 1], ['kettle_drum', 2, 2, 1], ['fire_patch', 4, 3, 1], ['firefly', 3, 4, 0], ['bolt_patch', 1, 4, 2]] },
   drum_rush: { name: 'Kettle Drum: a Rush that lasts', pieces: [['bellringer', 4, 4, 2], ['yellow_pendant', 2, 4, 1], ['leather_boots', 1, 2, 1], ['kettle_drum', 2, 2, 1], ['fire_patch', 4, 3, 1], ['firefly', 3, 4, 0], ['bolt_patch', 1, 4, 2]] },
   // For the panel beside the patchwork, from nearly nothing to more than anybody has.
@@ -214,6 +214,7 @@ const SEWN = {
   runs_all: { name: 'My whole build is fire', open: true, pieces: [['moonsliver', 1, 2, 3], ['blue_pendant', 0, 3, 0], ['leather_boots', 1, 4, 0], ['greater_fire', 1, 3, 0], ['woodpecker', 3, 3, 0], ['spirit_bolt', 4, 3, 0], ['firecracker', 5, 3, 0]] },
   runs_two: { name: 'All fire, but a wind dash', open: true, pieces: [['moonsliver', 1, 2, 3], ['blue_pendant', 0, 3, 0], ['leather_boots', 2, 5, 0], ['greater_fire', 1, 3, 0], ['wind_patch', 2, 4, 0], ['woodpecker', 3, 3, 0], ['spirit_bolt', 4, 3, 0], ['firecracker', 5, 3, 0]] },
   runs_little: { name: 'A little fire everywhere', open: true, pieces: [['moonsliver', 1, 2, 3], ['blue_pendant', 0, 3, 0], ['leather_boots', 0, 4, 0], ['fire_patch', 1, 3, 0], ['woodpecker', 2, 3, 0], ['spirit_bolt', 3, 3, 0], ['firecracker', 4, 3, 0]] },
+  runs_rush: { name: 'Fire only in your Rush', open: true, pieces: [['moonsliver', 1, 1, 3], ['yellow_pendant', 2, 4, 0], ['leather_boots', 0, 6, 0], ['greater_fire', 3, 4, 0]] },
   runs_none: { name: 'No element', open: true, pieces: [['moonsliver', 1, 2, 3], ['blue_pendant', 0, 3, 0], ['leather_boots', 0, 4, 0], ['glass_bead', 1, 3, 0], ['woodpecker', 2, 3, 0], ['spirit_bolt', 3, 3, 0], ['firecracker', 4, 3, 0]] },
   // Patches that go by what lies around them: one element close together, a Sunflower with two lesser patches, and four elements on a Fairy Ring.
   near_candle: { name: 'Fire around a Candle', pieces: [['moonsliver', 3, 1, 0], ['blue_pendant', 5, 5, 0], ['leather_boots', 0, 5, 0], ['candle', 2, 2, 0], ['fire_patch', 2, 1, 0], ['tinderbox', 1, 2, 0], ['greater_fire', 2, 3, 1]] },
@@ -229,7 +230,7 @@ export const NEAR_BOARDS = ['near_candle', 'near_sun', 'near_ring'] as const sat
 /** Those for the Simmering Pot. */
 export const POT_BOARDS = ['pot_sword', 'pot_staff', 'pot_boots', 'pot_none'] as const satisfies readonly (keyof typeof SEWN)[];
 /** Those for elements that run along. */
-export const RUN_BOARDS = ['runs_all', 'runs_two', 'runs_little', 'runs_none'] as const satisfies readonly (keyof typeof SEWN)[];
+export const RUN_BOARDS = ['runs_all', 'runs_two', 'runs_little', 'runs_rush', 'runs_none'] as const satisfies readonly (keyof typeof SEWN)[];
 /** What only these boards bring, since no other page has patches on trial. */
 const RUN_PATCHES: Items = { fire_patch: 2, greater_fire: 1, wind_patch: 2, greater_wind: 1, spirit_bolt: 2, firecracker: 2 };
 /** Those for the Daisy Chain. */

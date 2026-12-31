@@ -31,6 +31,8 @@ export interface CampSite {
   readonly asDrawn?: true;
   /** Its ring leaves no gap at all, because there is a door in it. */
   readonly tight?: true;
+  /** Its ring goes all the way around, also around what lies above its steps, which lie side by side and end at the ring. */
+  readonly allAround?: true;
   /** It stands on the painted mountain, where nothing of the land changes for it. */
   readonly asIs?: true;
   /** So far from its middle its ways go, in tiles, if that is further than REACH. */
@@ -61,17 +63,20 @@ export const CAMP_SITES: readonly CampSite[] = [
   { id: 'larder', x: 682, z: 584, horn: [3.6, -50.4], joins: [[719.5, 625.6], [712, 632], [697, 637], [683, 643], [664, 644], [646, 642], [632, 645]], ring: 'rocks', asDrawn: true, tight: true, reach: 90 },
   // On the second terrace of the High Peaks, up the stairs with the arch.
   { id: 'frozen', x: -278.1, z: -149.7, horn: [19.4, -19], joins: [[-253.2, -146]], asIs: true },
-  // In front of the puzzles that teach weapons, for people who come together: three in the valley, four on the mountain.
+  // In front of the puzzles that teach weapons, for people who come together: three in the valley, four on the mountain, and one more in the Glowing Deeps.
   { id: 'puffball', x: 485, z: 423, horn: [3.4, -28.8], joins: [[507.6, 448.6], [510.4, 452.2]], ring: 'rocks' },
   { id: 'tower', x: 461, z: 669, horn: [3.4, -32.6], joins: [[485.8, 697], [494, 697], [504.8, 694.5]], ring: 'caps' },
   { id: 'drill', x: 594, z: 567, horn: [-7.6, -29], joins: [[615.2, 595.6]], ring: 'rocks' },
   { id: 'band', x: -44, z: -38, horn: [4.6, -15], joins: [[-33.4, -29]], asIs: true },
   { id: 'flock', x: -294, z: 4, horn: [17.4, -14], joins: [[-272, 6]], asIs: true },
-  { id: 'pass', x: -98, z: -126, horn: [-26, -5], joins: [[-116, -107]], asIs: true },
+  { id: 'pass', x: -98, z: -126, horn: [-22.5, -3.4], joins: [[-116, -107]], asIs: true },
   { id: 'quarry', x: 52, z: -284, horn: [-20, -8], joins: [[40.5, -267]], asIs: true },
+  { id: 'lamps', x: 622, z: 664, horn: [3.4, -27.6], joins: [[640, 684], [648, 684.4], [655, 677], [657.4, 662], [656, 644.6]], ring: 'caps', rocks: [[-8.6, -6.3, 2.5], [8.6, -6.3, 2.5]], asDrawn: true, tight: true, allAround: true },
 ];
 /** In front of the puzzles that teach weapons. */
-const AT_PUZZLES: ReadonlySet<GameIsle> = new Set(['puffball', 'tower', 'drill', 'band', 'flock', 'pass', 'quarry']);
+const AT_PUZZLES: ReadonlySet<GameIsle> = new Set(['puffball', 'tower', 'drill', 'band', 'flock', 'pass', 'quarry', 'lamps']);
+/** Those on 'camped-9', before Three Glowing Stones had a place. */
+export const CAMPS_WITHOUT_STONES = CAMP_SITES.filter(site => site.id !== 'lamps');
 /** Those on 'camped-7' and 'camped-8', before weapon puzzles had any. */
 export const CAMPS_WITHOUT_PUZZLES = CAMP_SITES.filter(site => !AT_PUZZLES.has(site.id));
 /** Those on 'camped-6', before the mountain had one. */
@@ -204,7 +209,7 @@ function lay(site: CampSite, n: number): Laid {
   (site.rocks ?? []).forEach(([r, u, size], i) => put('rock', [r, u], size, i % 2 ? 4 : 10));
   const caps: At[] = [];
   if (site.ring) {
-    const around = outline((a, b) => inside(ground, a, b) > -1.7, [begins[0], begins[1] + 3]), above = rocky ? undefined : rims[0];
+    const around = outline((a, b) => inside(ground, a, b) > -1.7, [begins[0], begins[1] + 3]), above = rocky || site.allAround ? undefined : rims[0];
     let last: At | null = null, many = 0;
     for (const at of around) {
       const [r, u] = at;

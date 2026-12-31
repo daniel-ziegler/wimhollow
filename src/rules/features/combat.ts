@@ -2,7 +2,6 @@
 import type { Adventure } from '../adventure';
 import { guardedBy } from './aid';
 import { CALM, FALLS, REVIVE, wakesAt } from './revive';
-import { STEP_MS, WALK_SPEED } from '../config';
 import { isShield, lacksQuiver, wearOf, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
 import { DAGGERS } from './dagger-rounds';
@@ -30,7 +29,7 @@ import { outfitHearts } from './outfits';
 import { FIRST_HEALTH, HEART_KINDS, nextHealth } from './health';
 import { pullOf, type Pull } from './gather';
 import { vigorOf, GRAZED, IMP_STATES, Imps, LEASH, SEEN_LATE, wrap, type Imp, type ImpOrders } from './imps';
-import { blowOf, IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
+import { blowOf, comesAlong, IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import { powerOf } from './kinds/ranks';
 import { givenBy, isAway, lessBy, ownGrudge } from './shield';
 import { slowly } from './simmer';
@@ -183,14 +182,14 @@ export const WEAPONS = {
     { time: 680, contact: 110, damage: 24, stagger: 24, push: 6, pull: 0, reach: 4.2, line: 1.05, behind: 0.6, steps: true, charges: true },
   ] },
   /** It takes both hands, and reaches further than any sword. A quick jab, only a bump. Two sweeps bring everyone together in front of whoever holds it, a deep jab sinks into that heap, and then the axe is ripped out, which drags them along, and comes right down on them. The last two follow by themselves. The chop hardly pushes, so that the next sweep still finds them there. What the hook does is in halberd.ts. */
-  nightglass_halberd: { reach: 2.65, arc: 1.9, most: 12, hearts: 0, from: 5.4, moves: [
-    { time: 370, contact: 165, damage: 8, stagger: 7, push: 0.3, pull: 0.25, reach: 3.2, line: 0.6 },
+  nightglass_halberd: { reach: 2.95, arc: 1.9, most: 12, hearts: 0, from: 5.4, moves: [
+    { time: 370, contact: 165, damage: 8, stagger: 7, push: 0.3, pull: 0.25, reach: 3.5, line: 0.65 },
     { time: 740, contact: 370, damage: 20, stagger: 13, push: 2.4, pull: 0.2, charges: true, gathers: 1.75 },
     { time: 730, contact: 360, damage: 20, stagger: 13, push: 2.4, pull: 0.2, charges: true, gathers: 1.75 },
-    { time: 520, contact: 290, damage: 18, stagger: 16, push: 0, pull: 0.5, reach: 3.7, line: 0.75, charges: true, leads: true },
-    { time: 250, contact: 80, damage: 10, stagger: 10, push: 0.6, pull: 0, reach: 3.8, line: 0.9, charges: true, gathers: 1.6, leads: true },
-    { time: 1030, contact: 415, damage: 42, stagger: 36, push: 1.4, pull: 0.3, reach: 3.1, line: 1.2, charges: true },
-  ], special: { time: 1200, contact: 270, damage: 30, stagger: 18, push: 3, pull: 0, reach: 3, arc: Math.PI, charges: true, afar: true } },
+    { time: 520, contact: 290, damage: 18, stagger: 16, push: 0, pull: 0.5, reach: 4, line: 0.8, charges: true, leads: true },
+    { time: 250, contact: 80, damage: 10, stagger: 10, push: 0.6, pull: 0, reach: 4.1, line: 0.95, charges: true, gathers: 1.6, leads: true },
+    { time: 1030, contact: 415, damage: 42, stagger: 36, push: 1.4, pull: 0.3, reach: 3.4, line: 1.25, charges: true },
+  ], special: { time: 880, contact: 200, damage: 30, stagger: 18, push: 3, pull: 0, reach: 3.3, arc: Math.PI, charges: true, afar: true } },
   /** Two short blades, one in each hand. They are quick and light, reach hardly further than an arm, and you walk nearly as fast as ever. All their numbers are in dagger-rounds.ts. */
   nightglass_daggers: DAGGERS,
   /** With the newer kind of gear a shield is a weapon, safe and heavy: a bash from the right, one from the left, and then a bigger one that charges ahead with the whole body. The first two hardly push, or the last would miss. What its right click does is in shield.ts. */
@@ -294,7 +293,6 @@ const MERCY = 3;
 export const MOST_LATE = 3;
 /** Whoever got out of a blow that way is safe for this long, because the same one may still touch them. */
 const LET_OFF = 200;
-const STRIDE = WALK_SPEED * STEP_MS / 1000;
 const SEE = 30, SHARE_EVERY = 2;
 
 /** How hard enemies bite on the longer first trail, where people fight for the first time. */
@@ -572,11 +570,7 @@ class Fight {
     if (adventure.gear) for (const less of HURTS) damage = less(adventure, player, damage);
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
     if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
-    else if (!fedOf(player).steady) {
-      const body = { x: player.x, z: player.z, facing: 0 }, parts = Math.ceil(push / STRIDE);
-      for (let i = 0; i < parts; i++) adventure.land.walk(body, { dx: Math.sin(dir) * push / parts / STRIDE, dz: Math.cos(dir) * push / parts / STRIDE });
-      adventure.moveTo(player, body.x, body.z);
-    }
+    else if (!fedOf(player).steady) adventure.push(player, dir, push);
     adventure.news('combat', { bit: player.id, health: hero.health, dir: round(dir), did: round(damage) });
     if (adventure.gear) for (const heard of HURT) heard(adventure, player, foe);
   }
@@ -804,7 +798,7 @@ class Fight {
       return gap <= long + SLACK && (Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc + wide || gap < 0.14) ? [{ gap, hit: () => hit(false) }] : [];
     };
     [
-      ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => { const at = Imps.seenBy(imp, player.id, when), pulls = move.gathers && !piece?.ethereal ? pullOf(from, dir, move.gathers * grown, at, kindOf(imp).power?.pushed) : null; return reached(imp, at, kindOf(imp).target, tip => { const back = behind(imp), much = harder(tip, imp); dealsAs(as, () => { slowly(adventure, player, imp, much, damage => { this.hit(player, imp, dir, { ...blow, damage, ...(pulls && { pulls }), ...(back && { fromBack: true }) }, false, calm && !pulls, { ...at, when }); }); }); landed(imp, much, tip); }); }),
+      ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => { const at = Imps.seenBy(imp, player.id, when), pulls = move.gathers && !piece?.ethereal ? pullOf(from, dir, move.gathers * grown, at, comesAlong(imp)) : null; return reached(imp, at, kindOf(imp).target, tip => { const back = behind(imp), much = harder(tip, imp); dealsAs(as, () => { slowly(adventure, player, imp, much, damage => { this.hit(player, imp, dir, { ...blow, damage, ...(pulls && { pulls }), ...(back && { fromBack: true }) }, false, calm && !pulls, { ...at, when }); }); }); landed(imp, much, tip); }); }),
       ...[...this.foes].filter(foe => !foe.aside).flatMap(foe => reached(foe, foe, foe.radius, tip => { const much = harder(tip, foe); dealsAs(as, () => { slowly(adventure, player, foe, much, damage => { foe.hit(player, damage, dir, buildOf(adventure, player).slots.weapon?.ethereal ? 0 : move.stagger); }); }); landed(foe, much, tip); }, breadth(player, foe))),
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most - (sweep?.met.size ?? 0)).forEach(o => o.hit());
     for (const foe of [...this.foes]) if (foe.aside && !sweep?.cut.has(foe) && reached(foe, foe, foe.radius, () => {}).length) { sweep?.cut.add(foe); foe.hit(player, blow.damage, dir, 0); }

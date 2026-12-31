@@ -18,7 +18,7 @@ import { grudgesOf } from './grudges';
 import { QUICK, type Hit } from './kinds/kind';
 import { pushLeft, shorter, pushedBy, type Push } from './kinds/shared-push';
 import { alongThrow, endOf, type Thrown } from './kinds/thrown';
-import { blowOf, fullHealth, isWinding, kindOf, paceOf, type ImpKind } from './kinds';
+import { blowOf, fullHealth, isLarge, isWinding, kindOf, LARGE, paceOf, type ImpKind } from './kinds';
 import { HARDER, leadsBy } from './kinds/harder';
 import { tempoOf, weightOf } from './kinds/tells';
 import { REMADE } from './kinds/remade';
@@ -432,10 +432,11 @@ export class Imps {
     return true;
   }
 
-  /** Throws it through the air to a place, where it lies dizzy for a while. Unlike a stun this always works, and only what is dug in or behind a shell stays where it is. */
+  /** Throws it through the air to a place, where it lies dizzy for a while. Unlike a stun this always works, and only what is dug in or behind a shell stays where it is. Large ones stay on the ground too, and stagger for a moment. */
   toss(imp: Imp, to: { x: number; z: number; short: boolean }, ms: number, dizzy: number): boolean {
     const { now } = this.adventure;
     if (imp.state === 'dead' || imp.state === 'sprout' || kindOf(imp).covered?.(imp)) return false;
+    if (isLarge(imp)) { this.stun(imp, LARGE.staggers); return false; }
     imp.stun = { ms: ms + dizzy, again: now + ms + dizzy + STUN_AGAIN, over: now + ms + dizzy };
     imp.vx = imp.vz = 0; imp.barrier = null;
     this.set(imp, 'stunned');

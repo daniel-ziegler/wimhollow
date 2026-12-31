@@ -194,6 +194,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'camp-puffball', name: 'The Rolling Puffball', about: 'Push it up to the gate while they come. For three or four, before the Silver Shield', camp: 'puffball', at: atCampOf('puffball'), level: 7 },
   { id: 'camp-tower', name: 'The Totterstacks', about: 'Towers of mushrooms in every group. For three or four, before the Storm Staff', camp: 'tower', at: atCampOf('tower'), level: 7 },
   { id: 'camp-drill', name: 'The Boot Camp', about: 'Imps train in three yards. For three or four, before the Clover Boots', camp: 'drill', at: atCampOf('drill'), level: 7 },
+  { id: 'camp-lamps', name: 'Three Glowing Stones', about: 'Break the stones that help their leader. For three or four, before the Ember Clogs and the Emberwood Greatbow', camp: 'lamps', at: atCampOf('lamps'), level: 7 },
   { id: 'camp-band', name: 'The Brass Band', about: 'Blarebells who play together. For three or four, before the Frostfang', camp: 'band', at: atCampOf('band'), level: 7 },
   { id: 'camp-flock', name: 'The Big Flock', about: 'Woolgathers in twos and threes. For three or four, before the Cloud Staff', camp: 'flock', at: atCampOf('flock'), level: 7 },
   { id: 'camp-pass', name: 'The Narrow Pass', about: 'Three groups on the only way up. For three or four, before the Edelweiss Spear', camp: 'pass', at: atCampOf('pass'), level: 7 },
