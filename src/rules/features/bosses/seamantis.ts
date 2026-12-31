@@ -392,7 +392,7 @@ export class Seamantis extends Boss {
       shade.health = Math.max(0, shade.health - damage);
       const back = { ...ahead(shade, wayTo(player, shade), 0.35) };
       if (adventure.land.isFree(back.x, back.z)) { shade.x = back.x; shade.z = back.z; }
-      this.did('shadehit', shade);
+      this.did('shadehit', shade, undefined, player);
       if (!shade.health) this.fade(shade);
     } } };
     this.shades.push(shade);

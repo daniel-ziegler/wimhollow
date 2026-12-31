@@ -14,7 +14,7 @@ import { fedOf } from './fed';
 import { lureOf } from './lure';
 import { grudgesOf } from './grudges';
 import { QUICK, type Hit } from './kinds/kind';
-import { pushLeft, pushedBy, type Push } from './kinds/shared-push';
+import { pushLeft, shorter, pushedBy, type Push } from './kinds/shared-push';
 import { alongThrow, endOf, type Thrown } from './kinds/thrown';
 import { blowOf, fullHealth, isWinding, kindOf, paceOf, type ImpKind } from './kinds';
 import { HARDER, leadsBy } from './kinds/harder';
@@ -345,11 +345,11 @@ export class Imps {
     if (!dead && imp.state === 'stunned') return took;
     if (own.thrown) {
       // What is left of a heavy blow by then may only be a light one.
-      const { now, land } = this.adventure, left = drag ? 1 : pushLeft(imp.pushes, saw.by, now), goes = drag ? (hit.push > 0 ? { tiles: hit.push / DRAG.tile, ms: DRAG.ms, flies: false } : null) : own.thrown({ ...hit, push: hit.push * left }), when = saw.when ?? now - SEEN_LATE, from = saw.x === undefined || saw.z === undefined ? Imps.at(imp, when) : { x: saw.x, z: saw.z };
+      const { now, land } = this.adventure, left = drag ? 1 : pushLeft(imp.pushes, saw.by, now, true), goes = drag ? (hit.push > 0 ? { tiles: hit.push / DRAG.tile, ms: DRAG.ms, flies: false } : null) : own.thrown({ ...hit, push: hit.push * left }), when = saw.when ?? now - SEEN_LATE, from = saw.x === undefined || saw.z === undefined ? Imps.at(imp, when) : { x: saw.x, z: saw.z };
       if (goes) {
-        const tiles = goes.tiles * left, { x, z, short } = endOf(land, from, angle, tiles);
+        const { tiles, ms } = shorter(goes, left), { x, z, short } = endOf(land, from, angle, tiles);
         if (!drag) imp.pushes = pushedBy(imp.pushes, saw.by, tiles, now);
-        imp.thrown = { ...goes, tiles, from, to: { x, z }, at: now, by: saw.by, saw: when, short, met: new Set() };
+        imp.thrown = { ...goes, tiles, ms, from, to: { x, z }, at: now, by: saw.by, saw: when, short, met: new Set() };
       }
       const next = dead ? 'dead' : goes ? own.struck?.(imp, angle, imp.state, { ...blow, push: drag ? 0 : blow.push * left }, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? 'hurt' : imp.state === 'idle' ? 'chase' : true;
       if (next !== true) { imp.barrier = null; this.set(imp, next); }

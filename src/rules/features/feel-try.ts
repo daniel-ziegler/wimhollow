@@ -141,6 +141,12 @@ const SEWN = {
   life2: { name: '2 Life', pieces: [['harvest_sickle', 5, 5, 0], ['yellow_pendant', 4, 4, 3], ['leather_boots', 0, 1, 0], ['life_patch', 6, 6, 2]] },
   life4: { name: '4 Life', pieces: [['harvest_sickle', 4, 1, 3], ['yellow_pendant', 1, 4, 3], ['leather_boots', 6, 3, 3], ['life_patch', 5, 3, 3], ['mosquito', 4, 3, 3], ['seedling', 3, 3, 0]] },
   life8: { name: '8 Life', pieces: [['harvest_sickle', 5, 0, 3], ['yellow_pendant', 3, 1, 0], ['leather_boots', 3, 3, 0], ['life_patch', 5, 2, 3], ['mosquito', 4, 1, 0], ['balm_leaf', 3, 2, 3], ['seedling', 2, 2, 0], ['cloth_heart', 4, 5, 3], ['sunflower', 5, 5, 0], ['bluebell', 4, 2, 1]] },
+  whirlwind: { name: 'Every 4th hit: Whirlwind', pieces: [['moonsliver', 0, 6, 3], ['yellow_pendant', 0, 2, 0], ['leather_boots', 2, 1, 1], ['wind_patch', 0, 5, 1], ['whirlwind_patch', 0, 1, 1], ['woodpecker', 0, 0, 1]] },
+  claw: { name: 'Every 4th hit: Shadow Claw', pieces: [['moonsliver', 0, 6, 3], ['yellow_pendant', 0, 2, 0], ['leather_boots', 2, 1, 1], ['shadow_patch', 0, 5, 1], ['claw_patch', 0, 1, 1], ['woodpecker', 0, 0, 1]] },
+  sunbeam: { name: 'Every 4th hit: Sunbeam', pieces: [['moonsliver', 0, 6, 3], ['yellow_pendant', 0, 2, 0], ['leather_boots', 2, 1, 1], ['radiance_patch', 0, 5, 1], ['sunbeam_patch', 0, 1, 1], ['woodpecker', 0, 0, 1]] },
+  wind4: { name: '4 Wind', pieces: [['moonsliver', 1, 4, 1], ['leather_boots', 3, 1, 2], ['yellow_pendant', 0, 2, 0], ['wind_patch', 2, 3, 1], ['wind_chime', 3, 3, 1], ['swallow', 5, 1, 2], ['pinwheel', 1, 5, 3]] },
+  shadow4: { name: '4 Shadow', pieces: [['moonsliver', 4, 3, 0], ['leather_boots', 3, 4, 3], ['yellow_pendant', 2, 6, 0], ['shadow_patch', 3, 3, 0], ['black_cat', 5, 5, 2], ['night_owl', 0, 3, 3], ['full_moon', 4, 6, 3]] },
+  radiance4: { name: '4 Radiance', pieces: [['moonsliver', 4, 2, 1], ['leather_boots', 1, 2, 1], ['yellow_pendant', 1, 4, 0], ['radiance_patch', 6, 3, 3], ['star_lantern', 3, 2, 0], ['sunflower', 2, 1, 3], ['fairy_ring', 5, 3, 1]] },
   mixed: { name: '4 Fire and 4 Lightning', pieces: [['frostfang', 2, 3, 1], ['yellow_pendant', 2, 0, 1], ['clover_boots', 1, 1, 0], ['lightning_patch', 1, 3, 0], ['fire_patch', 1, 0, 1], ['rainbow_ribbon', 0, 2, 0], ['firefly', 2, 2, 3], ['candle', 3, 2, 1]] },
   // The six elements by themselves, Wind with each of the others, and patches that change what they do.
   only_fire: { name: 'Fire', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0]] },
@@ -164,11 +170,16 @@ const SEWN = {
   dash_wind: { name: 'Wind', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['wind_patch', 2, 6, 2]] },
   dash_shadow: { name: 'Shadow', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['shadow_patch', 2, 6, 2]] },
   dash_radiance: { name: 'Radiance', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['radiance_patch', 2, 6, 2]] },
+  // Two Daisy Chains: critical hits bring the dash back sooner, and a Firecracker Shift. And the same without them.
+  daisies: { name: 'Two Daisy Chains', pieces: [['moonsliver', 3, 2, 0], ['lucky_penny', 2, 3, 0], ['leather_boots', 1, 5, 0], ['yellow_pendant', 5, 5, 0], ['firecracker', 5, 3, 3], ['woodpecker', 6, 3, 2], ['daisy_chain', 2, 4, 1], ['daisy_chain', 5, 4, 1]] },
+  daisies_none: { name: 'Without them', pieces: [['moonsliver', 3, 2, 0], ['lucky_penny', 2, 3, 0], ['leather_boots', 1, 5, 0], ['yellow_pendant', 5, 5, 0], ['firecracker', 5, 3, 3], ['woodpecker', 6, 3, 2]] },
   // The Simmering Pot on each kind of gear that it changes, and the same gear without it.
   pot_none: { name: 'Without it', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0]] },
   pot_sword: { name: 'On the sword', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['simmering_pot', 2, 2, 0]] },
   pot_staff: { name: 'On the staff', pieces: [['bloom_staff', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['simmering_pot', 2, 2, 0]] },
   pot_boots: { name: 'On the boots', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['simmering_pot', 2, 6, 2]] },
+  // One Fire Patch that the Forked Twig brings to the sword and the boots at once.
+  twig: { name: 'Forked Twig: Fire on two at once', pieces: [['moonsliver', 4, 1, 3], ['leather_boots', 5, 5, 2], ['yellow_pendant', 2, 3, 0], ['forked_twig', 5, 2, 3], ['fire_patch', 6, 2, 1]] },
   bend_cup: { name: 'Wind and Fire, with the Acorn Cup', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['wind_patch', 4, 3, 2], ['friendship_braid', 4, 2, 2], ['acorn_cup', 1, 2, 0]] },
   bend_owl: { name: 'Shadow with the Night Owl', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['shadow_patch', 2, 2, 0], ['night_owl', 0, 0, 0]] },
   bend_tinder: { name: 'Fire that a Finisher sets off', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['tinderbox', 0, 0, 0]] },
@@ -209,10 +220,12 @@ const SEWN = {
 export const ELEMENT_BOARDS = [['only_fire', 'only_lightning', 'only_life', 'only_wind', 'only_shadow', 'only_radiance'], ['wind_fire', 'wind_lightning', 'wind_life', 'wind_shadow', 'wind_radiance', 'three_mixed'], ['bend_cup', 'bend_tinder', 'bend_honey', 'bend_owl'], ['dash_fire', 'dash_lightning', 'dash_life', 'dash_wind', 'dash_shadow', 'dash_radiance']] as const satisfies readonly (readonly (keyof typeof SEWN)[])[];
 /** Those for the Simmering Pot. */
 export const POT_BOARDS = ['pot_sword', 'pot_staff', 'pot_boots', 'pot_none'] as const satisfies readonly (keyof typeof SEWN)[];
+/** Those for the Daisy Chain. */
+export const DAISY_BOARDS = ['daisies', 'daisies_none'] as const satisfies readonly (keyof typeof SEWN)[];
 /** Those for areas. */
 export const AREA_BOARDS = ['area_all', 'area_frog', 'area_pinwheel', 'area_ring', 'area_gnome', 'area_birds'] as const satisfies readonly (keyof typeof SEWN)[];
 /** Those for the tags, by how many. */
-export const TAG_BOARDS = ['fire2', 'fire4', 'fire8', 'lightning2', 'lightning4', 'lightning8', 'life2', 'life4', 'life8', 'mixed'] as const satisfies readonly (keyof typeof SEWN)[];
+export const TAG_BOARDS = ['fire2', 'fire4', 'fire8', 'lightning2', 'lightning4', 'lightning8', 'life2', 'life4', 'life8', 'wind4', 'shadow4', 'radiance4', 'mixed'] as const satisfies readonly (keyof typeof SEWN)[];
 /** Those for the panel beside the patchwork, by how many patches. */
 export const PANEL_BOARDS = ['panel1', 'panel5', 'panel20'] as const satisfies readonly (keyof typeof SEWN)[];
 export type SewnId = keyof typeof SEWN;

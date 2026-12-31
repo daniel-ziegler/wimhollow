@@ -6,7 +6,7 @@ import { BASH } from './acorn-before';
 import { alongLine, chainOf, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, FROM_DASH, type Kept, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches } from '../rules/features/blade-way';
 import { intoOf } from '../rules/features/way-numbers';
-import { moves } from './others';
+import { moves, owned } from './others';
 import { smooth } from '../rules/numbers';
 import { FINALE, finaleReach, nextFinale, whirlOf, whirls, WINDS } from '../rules/features/finale';
 import { REVIVE } from '../rules/features/revive';
@@ -28,7 +28,7 @@ import { PLAYER_RADIUS, PULL, STEP_MS } from '../rules/config';
 import type { ItemId } from '../rules/items';
 import { bladeWay, DRAWN, passes, SPIN, turnsOf } from '../rules/features/twirl';
 import { roam } from '../rules/features/kinds/roomy';
-import { pushedBy, pushLeft, type Push } from '../rules/features/kinds/shared-push';
+import { pushedBy, pushLeft, shorter, type Push } from '../rules/features/kinds/shared-push';
 import { alongThrow, endOf } from '../rules/features/kinds/thrown';
 import { wideAt } from '../rules/features/cloud-staff';
 import { meansFull, snapsTo, STAFF } from '../rules/features/healing';
@@ -66,6 +66,8 @@ const OUCH = 90, HEAVY = 1.4;
 const LAST = { long: 460, pace: 0.28, alone: 9 };
 /** How fast you walk during a punch. */
 const SLOW = 0.6;
+/** A button that was down for less than this was clicked and not held, and whoever clicks may click again within this. In milliseconds. */
+const CLICK = 300;
 /** A shot that takes at least so long goes on following the mouse, and the server hears of it this long before the arrow leaves. In milliseconds. */
 const LONG_DRAW = 250, AHEAD = 90;
 /** How far from you an imp may at least be for a tap or key to aim at it. With a longer weapon it may be further, see `from` in WEAPONS. */
@@ -466,8 +468,11 @@ export class Fight {
     this.news_.push({ t: 'hit', by, imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir, weapon: this.weaponOf(by), far, ...(last && { last }) });
     if (by === this.game.you && !far && imp.hp > 0) this.guess(imp);
     // Your own blow throws it at once. Everything else comes with the server's word, see flingAs.
-    const left = pushLeft(imp.pushes, by, now), goes = by === this.game.you && !far && imp.state !== 'stunned' ? kindOf(imp).thrown?.({ push: push * left }) : null;
-    if (goes) this.fling(imp, endOf(this.game.land, imp, dir, goes.tiles * left), goes.ms, goes.flies, now, null);
+    const left = pushLeft(imp.pushes, by, now, true), goes = by === this.game.you && !far && imp.state !== 'stunned' ? kindOf(imp).thrown?.({ push: push * left }) : null;
+    if (!goes) return;
+    const { tiles, ms, flies } = shorter(goes, left);
+    imp.pushes = pushedBy(imp.pushes, by, tiles, now);
+    this.fling(imp, endOf(this.game.land, imp, dir, tiles), ms, flies, now, null);
   }
   private fling(imp: SeenImp, { x, z }: { x: number; z: number }, ms: number, flies: boolean, now: number, ends: number | null) { delete imp.off; imp.flung = { from: { x: imp.x, z: imp.z }, to: { x, z }, at: now, ms, flies, ends }; }
   /** Somebody tossed it over their head. ends: by the server's clock. */
@@ -476,7 +481,8 @@ export class Fight {
   private flingAs(imp: SeenImp, m: Record<string, unknown>, now: number) {
     if (!Array.isArray(m.to)) return;
     const to = { x: num(m.to[0]), z: num(m.to[1]) }, { flung } = imp;
-    if (m.by !== this.game.you && !m.drags) imp.pushes = pushedBy(imp.pushes, num(m.by), Math.hypot(to.x - imp.x, to.z - imp.z), now);
+    // Your own blows are on the list already, but not what you threw or shot.
+    if ((m.by !== this.game.you || !flung || flung.ends !== null) && !m.drags) imp.pushes = pushedBy(imp.pushes, num(m.by), Math.hypot(to.x - imp.x, to.z - imp.z), now);
     if (!flung || flung.ends !== null || m.by !== this.game.you) { this.fling(imp, to, num(m.ms), m.flies === true, now, num(m.ends)); if (!moves(num(m.by))) imp.flung!.glides = true; return; }
     // A little further here or there is made up for once it has landed, so that a hit always looks the same.
     flung.ends = num(m.ends);
@@ -750,7 +756,23 @@ export class Fight {
     const swing = this.swings.get(this.game.you), every = swing ? this.moveOf(swing).time : 0;
     return { left: swing ? Math.max(0, swing.at + every - now) : 0, every };
   }
-  get pace() { return this.swings.get(this.game.you)?.turns && this.busy(this.game.you, this.now) ? SPIN.walks : this.charging.has(this.game.you) ? CHARGING : this.rushing ? RUSHING : this.busy(this.game.you, this.now) ? kinOf(this.weapon) === 'willow_bow' ? this.bowPace : this.casts ?? (WEAPONS[this.weapon] as Weapon).walks ?? SLOW : 1; }
+  /** Whether the button for punching is down, since when it is so, and whether it was held before and not only clicked. x and z: where you were in the last picture. */
+  private readonly grip = { down: false, since: -1e9, held: false, x: 0, z: 0 };
+  /** For so long you walked freely in this swing, in milliseconds. The next one waits for as long, so that letting go between two blows gains nobody anything. */
+  private loosened = 0;
+  /** Call in every picture. down: whether the button for punching is held. */
+  holds(now: number, down: boolean) {
+    const { grip } = this, { x, z } = this.game.position;
+    if (down !== grip.down) { if (!down) grip.held = now - grip.since > CLICK; grip.down = down; grip.since = now; }
+    if ((x !== grip.x || z !== grip.z) && this.isLoose && this.busy(this.game.you, now)) this.loosened += STEP_MS;
+    grip.x = x; grip.z = z;
+  }
+  /** You let go, and the blow is out: nothing holds you back any more, although your swing isn't over. */
+  private get isLoose() {
+    const { grip } = this, s = this.swings.get(this.game.you), own: Weapon = WEAPONS[this.weapon];
+    return own.loose === true && s !== undefined && s.move < own.moves.length && !grip.down && this.wish === null && this.now >= grip.since + (grip.held ? 0 : CLICK) && msOf(s, this.now) >= moveIn(s.weapon, s.move, s.finale).contact;
+  }
+  get pace() { return this.isLoose ? 1 : this.swings.get(this.game.you)?.turns && this.busy(this.game.you, this.now) ? SPIN.walks : this.charging.has(this.game.you) ? CHARGING : this.rushing ? RUSHING : this.busy(this.game.you, this.now) ? kinOf(this.weapon) === 'willow_bow' ? this.bowPace : this.casts ?? (WEAPONS[this.weapon] as Weapon).walks ?? SLOW : 1; }
 
   /** How fast you walk while the beam of your staff is on somebody. With nobody in reach you go on as with any weapon, so that you can walk up to them. */
   private get casts() {
@@ -793,7 +815,7 @@ export class Fight {
   get sees(): number { return Math.round(this.serverNow - BEHIND - this.behind.extra - this.lag); }
 
   /** For whatever else belongs to a fight. */
-  note(happening: Happening) { this.news_.push(happening); }
+  note(happening: Happening) { this.news_.push(owned(happening)); }
 
   /** The special of a weapon for both hands begins, as the server will say too. moves: its blows one after another, if it has several, counted on from the combo. Returns false while you can't. */
   special(now: number, dir: number, moves: readonly number[] | null = null, far = 0, /** Which way it takes them, if that isn't the way they strike. */ way = dir): boolean {
@@ -1006,7 +1028,7 @@ export class Fight {
     const leaps = this.leaps && now <= dash.ends + FROM_DASH.lasts, opens = leaps && !!this.built.get(you)?.opens;
     const position = this.stand;
     const over = Math.max(this.rests, last ? last.at + this.moveOf(last).time : -1e9), staff = kinOf(this.weapon) === 'bloom_staff', bow = kinOf(this.weapon) === 'willow_bow';
-    if (now < over) return null;
+    if (now < over + this.loosened) return null;
     // What isn't in your hand can't strike.
     if (this.isAway(you)) return null;
     const own: Weapon = WEAPONS[this.weapon], kept = !last && !opens && this.kept?.weapon === this.weapon && now <= this.kept.until ? this.kept : null, was = kept ?? last,
@@ -1016,7 +1038,7 @@ export class Fight {
     // The dash is the wind-up, so that the blow lands as it ends. One that takes longer begins with the dash.
     if (now < dash.ends && (now < dash.began + FROM_DASH.least || now < dash.ends - (moveIn(this.weapon, move, finale).contact - into) / this.quickness(leaps))) return null;
     if (!move && !finale && now < this.again) return null;
-    this.wish = null; this.kept = null;
+    this.wish = null; this.kept = null; this.loosened = 0;
     // By where you are drawn, because after a leap the picture is still on its way, and the mouse with it.
     const seen = (!bow && this.game.me?.shown) || position, points = at !== null && Math.hypot(at.x - seen.x, at.z - seen.z) > 0.2;
     let dir = points ? Math.atan2(at.x - seen.x, at.z - seen.z) : this.looks.get(you) ?? position.facing;

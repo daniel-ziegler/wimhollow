@@ -61,7 +61,7 @@ type Told =
   | { t: 'off'; ids: number[] }
   | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far: boolean; /** How much damage it did, also more than was left, and whether that came on top of a blow, such as a burn. */ did?: number; from?: Source; extra?: boolean }
   /** Something of its own happened. */
-  | { t: 'did'; what: string; x: number; z: number; way?: number; long?: number }
+  | { t: 'did'; what: string; x: number; z: number; way?: number; long?: number; /** Which player did it. */ by?: number }
   | { t: 'beaten'; x: number; z: number }
   /** It throws everyone what they get, which is theirs `BOSS.toss` seconds later. */
   | { t: 'gives'; to: { who: number; items: ItemId[] }[] }
@@ -193,7 +193,7 @@ export abstract class Boss {
     this.act = act; this.age = 0; this.flight = null; this.begins(act);
   }
   protected tell(news: Told, to?: Player) { this.adventure.news('bosses', { ...news, kind: this.kind } as unknown as Note, to); }
-  protected did(what: string, { x, z }: Spot = this, way?: number) { this.tell({ t: 'did', what, x: round(x), z: round(z), ...(way !== undefined && { way: round(way) }) }); }
+  protected did(what: string, { x, z }: Spot = this, way?: number, /** Who did it, if it was one of the players. */ by?: Player) { this.tell({ t: 'did', what, x: round(x), z: round(z), ...(way !== undefined && { way: round(way) }), ...(by && { by: by.id }) }); }
   protected isReady(act: string) { return (this.ready.get(act) ?? 0) <= this.step; }
   /** Not again for so long, or longer with a slower pace. */
   protected wait(act: string, again: number) { this.ready.set(act, this.step + steps(again / this.pace)); }

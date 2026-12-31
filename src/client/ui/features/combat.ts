@@ -147,6 +147,7 @@ export const combat: StartScreen = app => {
       if (fight.channel && free()) fight.want(now, true);
       // Whoever lets go in a dash, or while their shield is on its way, wants no more.
       if (!held.size && !fight.channel) fight.unwant();
+      fight.holds(now, held.size > 0);
       fight.points?.();
       const to = fight.follow(now, aim()); if (to) app.ask('bow', to);
       const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);

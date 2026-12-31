@@ -3,7 +3,7 @@
 import type { Adventure, Note } from '../adventure';
 import { far } from '../numbers';
 import type { Player } from '../world';
-import { buildOf } from './build';
+import { acted, buildOf } from './build';
 import { ARMORS, enemiesNear, HURTS, isDown, STRUCK } from './combat';
 import type { Feature } from './feature';
 import { grudgesOf } from './grudges';
@@ -29,7 +29,7 @@ STRUCK.push((adventure, { player, move, who }) => {
   if ('aside' in who && who.aside || !buildOf(adventure, player).slots.weapon?.plates || !isLast(adventure, player, move)) return;
   const has = of(player);
   if (adventure.now < has.came + TOUGH.plates.rests) return;
-  has.came = adventure.now; has.plates = Math.min(TOUGH.plates.most, has.plates + 1); tell(adventure, player);
+  has.came = adventure.now; has.plates = Math.min(TOUGH.plates.most, has.plates + 1); tell(adventure, player); acted(adventure, player, 'turtle');
 });
 HURTS.push((adventure, player, damage) => {
   const has = of(player), part = has.plates ? buildOf(adventure, player).slots.weapon?.plates ?? 0 : 0;
@@ -60,7 +60,7 @@ export const tough: Feature = {
         if (has.dash !== player.dashes) { has.dash = player.dashes; has.met.clear(); }
         for (const who of enemiesNear(adventure, player, 1.5)) {
           if (has.met.has(who) || 'aside' in who && who.aside || far(who, player) >= 0.6 + ('radius' in who ? who.radius : 0.3)) continue;
-          has.met.add(who); has.dares = adventure.now + TOUGH.dares.lasts;
+          has.met.add(who); has.dares = adventure.now + TOUGH.dares.lasts; acted(adventure, player, 'red_kerchief');
           const id = 'kind' in who ? who.id : who.mind?.id;
           if (id !== undefined) grudgesOf(adventure).taunt(player, [id], TOUGH.dares.taunts, TOUGH.dares.grudge);
         }
