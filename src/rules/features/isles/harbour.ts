@@ -4,7 +4,7 @@ export const harbour: Camp = {
   idea: 'Nets reach across the water. Never stand still.',
   name: 'The Netmakers’ Harbour', people: 'Two to four', size: 'medium', group: 4, level: 7, kind: 'hard',
   line: 'Snare imps live out on the water, where they knot their nets and smoke their fish. Boardwalks join their yards: over the market and the smokehouse, or straight over the small island at the right. Their nets reach across the water, so don’t stand still on the boards. The harbour master lives under the old ship, and whistles for help when it gets hurt.',
-  gives: { violet_silk: 2, blue_silk: 3, golden_acorn: 3, pale_silk: 4, gem_seed: 2 },
+  gives: { violet_silk: 1, blue_silk: 3, golden_acorn: 3, pale_silk: 4, gem_seed: 2 },
   build(s: Stage) {
     // The beach, where their boats lie.
     s.put('boat', -11, -20.4, FRONT + 0.25); s.put('boat', 3.4, -23.6, FRONT - 0.4); s.put('netrack', -4.6, -18.4, FRONT); s.put('fishbarrel', -1.8, -18.2, FRONT); s.put('pierlamp', 1.9, -18.6, FRONT);

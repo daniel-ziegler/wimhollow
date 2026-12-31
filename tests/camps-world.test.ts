@@ -64,7 +64,7 @@ it('runs a camp for several people, keeps what is beaten until night, and never 
 }, 120_000);
 
 it('keeps the chest of the Too-Quiet Camp shut until its whole alarm is over, also for whoever leaves, and leaves nothing of it behind', () => {
-  const w = begin(), { adventure } = w, ann = w.join('Ann'), chest = adventure.thingsOf('camp_chest').find(c => c.state.camp === 'quiet')!, count = () => adventure.thingsOf('landmark').filter(t => t.state.camp === 'quiet').length, all = count(), has = () => adventure.bag(ann).violet_silk ?? 0, before = has();
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), chest = adventure.thingsOf('camp_chest').find(c => c.state.camp === 'quiet')!, count = () => adventure.thingsOf('landmark').filter(t => t.state.camp === 'quiet').length, all = count(), has = () => adventure.bag(ann).blue_silk ?? 0, before = has();
   const stage = () => stagesOf(adventure).get('quiet')!, near = () => adventure.moveTo(ann, chest.x + 1, chest.z + 1), open = () => { near(); adventure.receive(ann, { t: 'use', id: chest.id } as never); };
   /** Somebody who beats whoever comes at once and can't fall. */
   const hold = (seconds: number) => { for (let i = 0; i < seconds * 2; i++) { near(); w.run(500); stage().foesHere.forEach(beat); } };
