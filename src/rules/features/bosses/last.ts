@@ -15,7 +15,7 @@ import { BURST, DART, HEM, LARGE, MANTIS, Seamantis, USUAL, WEAVE, type Big, typ
 
 /** health: alone, for the first stage. back: with how much of it she gets up for the second and the third one, and each shadow that reaches her meanwhile adds `each`. hastes: how much faster than usual she lives in each stage. hurts: how many times as much her blows cost. wider: how much further her sweeps reach.
  * on: only in the combat lab for now. from: the stage that the next fight begins with, for the buttons there. */
-export const LAST = { on: false, from: 1, health: 3700, /** How much she takes until she is stunned, for each person. */ stagger: 300, back: [1, 0.75, 0.45], each: 0.05, hastes: [1.2, 1.3, 1.4], hurts: 4.9, /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.255, two: 0.32, three: 0.74, /** Two of whom one has a shield and the other one heals: nothing else would ever beat them. */ both: 0.82, /** The same for her health. */ thin: { alone: 2.2, two: 1.4, three: 2 }, wider: 1.15, size: 1.25, /** In stage 3 she runs after people and swings, with nothing on the ground, after every so many attacks and for so many seconds. */ between: 2, runs: 1.6 };
+export const LAST = { on: false, from: 1, health: 7500, /** How much she takes until she is stunned, for each person. */ stagger: 300, back: [1, 0.75, 0.45], each: 0.05, hastes: [1.2, 1.3, 1.4], hurts: 4.5, /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.28, two: 0.3, three: 0.83, /** Two of whom one has a shield: if the other one heals, and if not. */ both: 0.86, held: 0.35, /** The same for her health. */ thin: { alone: 1.1, two: 1.4, three: 1.6 }, wider: 1.15, size: 1.25, /** In stage 3 she runs after people and swings, with nothing on the ground, after every so many attacks and for so many seconds. */ between: 2, runs: 1.6 };
 /** Down she goes, and lies there until `lies`. Then her shadows sew her together, and at `up` she stands again. In seconds. */
 export const RESEWN = { lies: 1.5, up: 3.9, lasts: 4.7 };
 /** Shadows of people: one more every so many seconds, up to one for each person and `more`, never over `most`. */
@@ -75,9 +75,11 @@ export class LastSeamantis extends Seamantis {
     if (this.extra >= 1 && !this.gone) { this.extra--; if (this.haste > 1) super.tick(); }
   }
   protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, Math.round(damage * LAST.hurts * this.forFew), from, push); }
-  private get forFew() { return this.crowd === 2 && this.outlasts ? LAST.both : this.few(LAST); }
-  /** Whether one of the people here has a shield, and another one heals. */
-  private get outlasts() { const worn = this.here.map(p => wornBy(this.adventure, p)); return worn.some((w, i) => shieldSlot(w) && worn.some((other, j) => i !== j && staffOf(weaponOf(other)))); }
+  private get forFew() { return this.crowd === 2 ? this.forTwo : this.few(LAST); }
+  private get forTwo() {
+    const worn = this.here.map(p => wornBy(this.adventure, p)), tank = worn.findIndex(w => shieldSlot(w));
+    return tank < 0 ? LAST.two : worn.some((w, i) => i !== tank && staffOf(weaponOf(w))) ? LAST.both : LAST.held;
+  }
   private few({ alone, two, three }: { alone: number; two: number; three: number }) { return this.crowd >= 4 ? 1 : this.crowd === 3 ? three : this.crowd === 2 ? two : alone; }
   override get full() { return Math.round(super.full * this.few(LAST.thin)); }
   protected override get chases() { return super.chases && this.stage < 3; }
