@@ -15,7 +15,7 @@ const TAIL: Kind = {
 const ROWS = 30, ACROSS = 7;
 const VERTEX = /* glsl */`in vec4 aHow; out vec4 vHow; out vec3 vNormalW, vEye; void main(){ vHow=aHow; vNormalW=normal; vEye=normalize(mat3(viewMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
 /** vHow: how far along, how far to the side from -1 to 1, half its width there, and which feather. */
-const LOOK = (noise: string) => /* glsl */`precision highp float; uniform float uT, uDark; uniform vec3 uToSun; in vec4 vHow; in vec3 vNormalW, vEye; out vec4 o; ${noise}
+const LOOK = (noise: string) => /* glsl */`precision highp float; uniform float uT, uDark, uHere; uniform vec3 uToSun; in vec4 vHow; in vec3 vNormalW, vEye; out vec4 o; ${noise}
 void main(){ float u=vHow.x,v=vHow.y,w=vHow.z,e=abs(v),n=ns(vec3(u*7.,v*1.3+vHow.w*5.,2.)),a=1.; vec3 N=normalize(vNormalW); if(vEye.z<0.) N=-N; float s=dot(N,uToSun);
   vec3 A=mix(vec3(.84,.95,1.),vec3(.93,.9,1.),u),B=mix(vec3(.36,.64,.94),vec3(.58,.52,.94),u); vec3 k=mix(B,A,.3+.4*smoothstep(-.3,.6,s)+(n-.5)*.22);
   float d=length(vec2((u-.81)/.125,v*w/.15));
@@ -23,12 +23,12 @@ void main(){ float u=vHow.x,v=vHow.y,w=vHow.z,e=abs(v),n=ns(vec3(u*7.,v*1.3+vHow
   k=mix(k,A,(1.-smoothstep(.05,.2,e*w/.09))*.55*smoothstep(1.3,1.6,d)); k=mix(k,B*vec3(.72,.72,.88),smoothstep(.8,.97,e)*.45);
   // Its barbs come apart along the stem, softly.
   float loose=smoothstep(.66,.5,u)*smoothstep(.16,.34,u),c=.5+.5*sin(u*95.-e*4.5); a*=1.-loose*smoothstep(.3,.75,e)*smoothstep(.35,.7,c); a*=.95;
-  a*=smoothstep(1.,.93,e)*smoothstep(0.,.05,u); k*=mix(vec3(1.),vec3(.74,.8,.98),uDark*.6); if(a<.02) discard; o=vec4(k*a,a); }`;
+  a*=smoothstep(1.,.93,e)*smoothstep(0.,.05,u)*smoothstep(n*.55+u*.3,n*.55+u*.3+.25,uHere*1.15); k*=mix(vec3(1.),vec3(.74,.8,.98),uDark*.6); if(a<.02) discard; o=vec4(k*a,a); }`;
 const SHADOW = /* glsl */`uniform vec3 uToSun; uniform float uLow; void main(){ vec3 w=position; w.xz-=uToSun.xz/uToSun.y*max(w.y-uLow,0.); w.y=uLow+.012; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); gl_Position.z+=projectionMatrix[2][2]*.45; }`;
 
 type Uniforms = Record<string, THREE.IUniform>;
 export class Tail {
-  private readonly made; private fresh = true;
+  private readonly made; /** It is somewhere else than a moment ago. */ fresh = true;
   constructor(mesh: (geometry: THREE.BufferGeometry, order: number, paint: THREE.ShaderMaterialParameters) => THREE.Mesh, uniforms: Uniforms, paint: THREE.ShaderMaterialParameters, shade: THREE.ShaderMaterialParameters, noise: string) {
     const strands = TAIL.strands.map(s => { const curve = new THREE.CatmullRomCurve3(s.way.map(p => new V3(...p))), rest = curve.getSpacedPoints(ROWS - 1), step = curve.getLength() / (ROWS - 1); return { ...s, rest, step, at: rest.map(p => p.clone()), look: new V3(...s.face).normalize() }; });
     const many = strands.length * ROWS * ACROSS, shape = new THREE.BufferGeometry(), how = new Float32Array(many * 4), order: number[] = [];
@@ -38,8 +38,8 @@ export class Tail {
     this.made = { strands, shape };
   }
   private readonly was = new V3();
-  /** on: where the root of the tail is. low: the ground. runs: from 0 to 1. */
-  frame(on: THREE.Matrix4, t: number, dt: number, low: number, runs: number) {
+  /** on: where the root of the tail is. low: the ground. runs: from 0 to 1. big: its size. */
+  frame(on: THREE.Matrix4, t: number, dt: number, low: number, runs: number, big: number) {
     const { strands, shape } = this.made, root = new V3(0, 1.2, -0.85).applyMatrix4(on), went = root.clone().sub(this.was), jumped = this.fresh || went.length() > 2; this.was.copy(root); this.fresh = false;
     const position = shape.getAttribute('position') as THREE.BufferAttribute, normal = shape.getAttribute('normal') as THREE.BufferAttribute, to = new V3(), T = new V3(), side = new V3(), N = new V3(), look = new V3();
     strands.forEach((s, n) => {
@@ -49,10 +49,10 @@ export class Tail {
         if (jumped || !i) { q.copy(to); return; }
         // It comes along with the body, the tip a little late, and never gets longer.
         q.addScaledVector(went, mix(1, 0.3, u)).lerp(to, 1 - exp(-dt * mix(s.firm[0], s.firm[1], Math.sqrt(u)))); q.y = max(q.y, low + 0.1);
-        const before = s.at[i - 1]!; q.sub(before).setLength(s.step).add(before);
+        const before = s.at[i - 1]!; q.sub(before).setLength(s.step * big).add(before);
       });
       s.at.forEach((q, i) => {
-        T.copy(s.at[min(ROWS - 1, i + 1)]!).sub(s.at[max(0, i - 1)]!).normalize(); side.crossVectors(T, look).normalize(); N.crossVectors(side, T); const u = i / (ROWS - 1), w = max(0.004, TAIL.wide(u));
+        T.copy(s.at[min(ROWS - 1, i + 1)]!).sub(s.at[max(0, i - 1)]!).normalize(); side.crossVectors(T, look).normalize(); N.crossVectors(side, T); const u = i / (ROWS - 1), w = max(0.004, TAIL.wide(u)) * big;
         for (let c = 0; c < ACROSS; c++) { const v = c / (ACROSS - 1) * 2 - 1, j = (n * ROWS + i) * ACROSS + c, up = -TAIL.cup * w * v * v; position.setXYZ(j, q.x + side.x * w * v + N.x * up, q.y + side.y * w * v + N.y * up, q.z + side.z * w * v + N.z * up); to.copy(N).addScaledVector(side, 2 * TAIL.cup * v).normalize(); normal.setXYZ(j, to.x, to.y, to.z); }
       });
     });
