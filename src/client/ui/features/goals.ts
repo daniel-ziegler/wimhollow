@@ -6,11 +6,11 @@
 // Becca asked for both ends of a goal to be seen: a new one lights up with "New" beside it, and one that is reached gets its tick, is struck through, and stays for a while before it goes.
 // A click on a goal moves it to the top and lets both maps show it, because Tobias asked for that. The one that they show is lit a little.
 // Whoever arrives finds their goals simply there.
-import { TRY } from '../../address';
+import { OURS, query, TRY } from '../../address';
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import { companionOf } from '../../companion';
 import { asListed, followedName, goalsOf, hearGoals, isStory, nameOf, pick, picked, trackedGoals, type Goal } from '../../goals';
-import { choose as chooseGoal, chosenGoals, COLORS, savedChoice, setChosen, SEVERAL, unchoose, WAY } from '../../tracking';
+import { choose as chooseGoal, chosenGoals, COLORS, savedChoice, setChosen, SEVERAL, setWay, unchoose, WAY } from '../../tracking';
 import { justBought, mapGoal } from '../../weapon-maps';
 import { isDishId } from '../../../rules/dishes';
 import { isRecipeId, itemInfo, RECIPES, type ItemId } from '../../../rules/items';
@@ -25,6 +25,8 @@ import { team } from '../team';
 import { kept } from '../pane';
 import './goals.css';
 import type { StartScreen } from './screen';
+
+setWay(OURS ? query.get('goals') : null);
 
 const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4.5 4.5 8.5-10"/></svg>';
 /** A small standing stone, like the tablet. */

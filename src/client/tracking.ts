@@ -1,12 +1,15 @@
 // Which goals people follow at once. Tobias asked for several, and picks one of these ways (?goals=ticks, pins or near, only on the team's pages). Until then it is one, as before.
-import { OURS, query } from './address';
 
 /** one: a click follows that goal alone. ticks: every goal has a box to tick. pins: only what is pinned stands in the list, and the rest behind a button. near: you choose one, and the closest weapon map comes along by itself. */
 export type Way = 'one' | 'ticks' | 'pins' | 'near';
-const asked = OURS ? query.get('goals') : null;
-export const WAY: Way = asked === 'ticks' || asked === 'pins' || asked === 'near' ? asked : 'one';
+export let WAY: Way = 'one';
 /** Whether people choose several by themselves. */
-export const SEVERAL = WAY === 'ticks' || WAY === 'pins';
+export let SEVERAL = false;
+/** Said once by the list, before anything is drawn. This file can't read the address itself, because the tests have none. */
+export function setWay(asked: string | null): void {
+  WAY = asked === 'ticks' || asked === 'pins' || asked === 'near' ? asked : 'one';
+  SEVERAL = WAY === 'ticks' || WAY === 'pins';
+}
 /** So many at once, each in a color of its own, in the list and on both maps. More would only be a ring of signs around the small map. */
 export const COLORS = ['#7fd4ff', '#ffc93d', '#ff9ec4'] as const;
 /** The place in this list is the color, so that a goal keeps its color when another one goes. */
