@@ -168,3 +168,5 @@ They have four steps, Uncommon, Rare, Epic and Legendary (the words are in `RARI
 - Anything new that people gather calls `haulOf` for what it gives and then `found`, and `luckOf` for its rare finds.
 - **Stacks** of gathered things are larger for some people than for others. The size travels with the bag (`grownBag`), so ask `stackOf(item, bag)`. A chest always has the usual size. When stacks get smaller, whatever is too much stays in the bag.
 - `npm run balance:professions` says how long each level takes, how long the first tools take, and what the knacks are worth. A Shockwave is about as good as Strong arms in a dense wood, and weaker where trees stand apart.
+
+**What a find is for, the first time:** `firstUseOf` in `client/ui/stats.ts` says it on its line at the lower left: `WHAT_NOW` (`client/ui/what-now.ts`), or else the simplest recipe that someone knows with it. Sausages and honey only drop for people who can cook, and the second one only once the first is used (`mayHave` in `features/drops.ts`).

@@ -9,6 +9,7 @@ import { oldPuzzles, thingOfOld } from '../src/rules/features/cave-doors';
 import { changePuzzle, gardenFor, puzzleFor } from '../src/rules/features/own-puzzles';
 import type { Thing, ThingState } from '../src/rules/things';
 import { canoe, canoeSpot, isForRiver, towardsRiver } from '../src/rules/features/canoe';
+import { planOrWhy } from '../src/rules/features/building-plan';
 import { cave } from '../src/rules/features/cave';
 import { puzzle } from '../src/rules/features/puzzle';
 import { POOLS } from '../src/rules/features/puzzle-finds';
@@ -147,6 +148,20 @@ it('on the first trail everyone has the puzzles and caves for themselves', () =>
   const acorns = adventure.bag(bo).golden_acorn ?? 0;
   readIn(s, plans(s, 'glen').old, bo); wait(TIMES.whirls + 1500);
   expect([adventure.hasLearned(bo, 'builders_wand'), adventure.bag(bo).golden_acorn, adventure.thingsOf('chest').some(c => c.state.recipe === 'builders_wand')]).toEqual([true, acorns + 1, false]);
+}, 60_000);
+
+it('people build where a puzzle was once all of them are through with it, and whoever comes later still gets what it keeps', () => {
+  const s = started('forest-path'), { adventure, land, you, wait } = s, bo = s.join('Bo'), { old, thing } = plans(s, 'pen'), x = Math.round(old.x), z = Math.round(old.z);
+  const may = () => typeof planOrWhy(land, [], 'floor', x, z) !== 'function', through = (who: typeof you) => { solve(s, 'pen', who); wait(TIMES.stays + TIMES.sinks + TIMES.rises + 900); readIn(s, old, who); wait(TIMES.whirls + 300); adventure.moveTo(who, land.map.spawn.x, land.map.spawn.z); wait(TIMES.leaves + TIMES.sinks + 5000); };
+  through(you);
+  expect([puzzleFor(adventure, you, thing).cave, may()]).toEqual([CAVE.left, false]);
+  through(bo);
+  expect(may()).toBe(true);
+  adventure.add('floor', x + 0.5, z + 0.5);
+  const cy = s.join('Cy'), sign = signOf(old), had = JSON.stringify([adventure.bag(cy), [...adventure.recipesOf(cy)]]);
+  adventure.moveTo(cy, sign.x + 1, sign.z); puzzle.ask!(adventure, cy, { wake: 'pen' }); wait(TIMES.sinks + 700);
+  expect(puzzleFor(adventure, cy, thing).solved).toBe(true);
+  expect(JSON.stringify([adventure.bag(cy), [...adventure.recipesOf(cy)]])).not.toBe(had);
 }, 60_000);
 
 it('after the Seamantis everyone still earns their own rewards', () => {

@@ -45,7 +45,7 @@ export type Stand = keyof typeof ROOM;
 /** A spot for a workbench, a cooking fire or a lamp near this one that is in nobody's way, or null. The browser asks too, to show where it would go, and says where it showed it last. */
 export function benchSpot(land: Land, people: Iterable<Spot>, x: number, z: number, kind: Stand = 'workbench', last?: Spot | null): Spot | null {
   const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z), near = (a: Spot, b: Spot, gap: number) => far(a, b) < gap, around = { x, z };
-  const things = [...land.things.values()].filter(t => near(t, around, 8)), closed = keepOut({ land }).filter(c => near(c, around, c.radius + 3)), cairns = things.filter(t => t.kind === 'cairns'), ruins = kind === 'workbench' ? [] : things.filter(t => t.kind === 'ruin'), all = [...people], room = ROOM[kind], arrival = arrivalOn(land.map);
+  const things = [...land.things.values()].filter(t => near(t, around, 8) && !t.state.free), closed = keepOut({ land }).filter(c => near(c, around, c.radius + 3)), cairns = things.filter(t => t.kind === 'cairns'), ruins = kind === 'workbench' ? [] : things.filter(t => t.kind === 'ruin'), all = [...people], room = ROOM[kind], arrival = arrivalOn(land.map);
   const fits = (atX: number, atZ: number): Spot | null => {
     const spot = spotFor(land, all, kind, atX, atZ);
     if (!spot || !land.isFree(spot.x, spot.z, room) || near(spot, arrival, SPAWN_ROOM)) return null;
@@ -73,9 +73,9 @@ export function whyNotStand(land: Land, people: Iterable<Spot>, x: number, z: nu
   if (tile === undefined || tile === 'water' || !(land.beyond(x, z) || land.dry(x, z))) return 'too close to the water';
   if (kind === 'spirit_lamp' && shinesOnHome(land, { x, z })) return 'its light would reach a place where enemies always come back';
   if (near(arrivalOn(land.map), SPAWN_ROOM)) return 'this is where everyone arrives';
-  if (gardensOn(land).some(g => near(g, g.radius + room)) || things.some(t => t.kind === 'cairns' && near(t, CAIRNS_REACH))) return 'too close to a puzzle';
+  if (gardensOn(land).some(g => near(g, g.radius + room)) || things.some(t => t.kind === 'cairns' && !t.state.free && near(t, CAIRNS_REACH))) return 'too close to a puzzle';
   if (things.some(t => t.kind === 'ruin' && near(t, HEAPED))) return 'too close to the ruin';
-  const other = things.find(t => t.kind !== 'ruin' && thingInfo(t.kind).grid === undefined && near(t, THING_GAP));
+  const other = things.find(t => t.kind !== 'ruin' && !t.state.free && thingInfo(t.kind).grid === undefined && near(t, THING_GAP));
   if (other) return 'something already stands here';
   if (hidden(land, x, z)) return 'a treetop would hide it';
   for (const p of people) if (near(p, room + PLAYER_RADIUS)) return 'someone is standing here';

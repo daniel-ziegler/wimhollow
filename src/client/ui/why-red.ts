@@ -5,7 +5,7 @@ import { NEAR_PUZZLE } from '../../rules/features/building-plan';
 /** The ground that a puzzle keeps free, drawn as a red circle (view/features/building.ts) while a piece is refused because of it. */
 export const closedGround: { at: { x: number; z: number; radius: number } | null } = { at: null };
 
-const PUZZLE = ['This ground belongs to a puzzle', 'It can still be under the grass. Build outside the red circle.'] as const, ASIDE = 'Build a little further away';
+const PUZZLE = ['This ground belongs to a puzzle', 'It can still be under the grass. Build outside the red circle, or here once everyone has solved it.'] as const, ASIDE = 'Build a little further away';
 const MEANS: Readonly<Record<string, readonly [why: string, help: string]>> = {
   [NEAR_PUZZLE]: PUZZLE, 'Too close to a puzzle or its path': PUZZLE,
   'It would lie over another turned floor': ['Turned floors already cover this ground', 'Take one back first to change it'],
@@ -14,6 +14,7 @@ const MEANS: Readonly<Record<string, readonly [why: string, help: string]>> = {
   'This ground has to stay free': ['A big fight needs this ground', ASIDE], 'A big fight needs this place': ['A big fight needs this ground', ASIDE],
   'This is where everyone arrives': ['Everyone who joins arrives here', ASIDE],
   'Too close to a rock for mining': ['A rock for mining comes back here', ASIDE], 'A rock grows back here': ['A rock for mining comes back here', ASIDE],
+  'A rock is in the way. You can mine it': ['A rock is in the way', 'Mine it with a pickaxe, or build beside it'],
   'Too close to a rare tree': ['A rare tree needs this ground', ASIDE],
   'Something grows back here': ['Something to gather comes back here', ASIDE],
   'A tree, bush or rock is in the way': ['A tree, bush or rock is in the way', 'Build beside it'],
