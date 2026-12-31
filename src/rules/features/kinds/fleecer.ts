@@ -4,7 +4,6 @@
 // Then it howls, and the wolf is out: faster, and with one more leap in a row, but every hit hurts it fully.
 import { coatOf, dropCoat, stoneAt, takeCoat, takeTurn } from '../crag-stones';
 import type { Imp } from '../imps';
-import { isScary, SIGNS } from './dread';
 import { isHeavy, type Kind, type KindStep } from './kind';
 import { moreOf } from './more';
 import type { Player } from '../../world';
@@ -106,7 +105,7 @@ function think(F: Hunt, imp: Imp, step: KindStep): boolean {
       if (memory.sheep) { set('lurk'); return true; }
       if (gap < bite.from && now >= (memory.bite ?? 0) && sees(who) && takeTurn(adventure, who, imp, 2700)) { imp.dir = angle; memory.bites = 0; set('snarl'); return true; }
       memory.ready ||= now + 300;
-      if (gap > 1.6 && gap < leap.most && now >= memory.ready && sees(who) && takeTurn(adventure, who, imp, 2600)) { memory.leaps = 0; memory.round = now; imp.dir = angle; set('wind'); return true; }
+      if (gap > 1.6 && gap < leap.most && now >= memory.ready && sees(who) && takeTurn(adventure, who, imp, 2600)) { memory.leaps = 0; imp.dir = angle; set('wind'); return true; }
       const speed = bare ? F.bareRuns : F.runs;
       if (gap > F.around + 1.4) { turn(angle, 11); go(speed, imp.facing); return true; }
       // Whoever goes for its friends has to get past it.
@@ -154,12 +153,6 @@ function think(F: Hunt, imp: Imp, step: KindStep): boolean {
       }
       if (t >= ends) {
         imp.vx *= 0.35; imp.vz *= 0.35;
-        // An Elite leaps at everybody else as well, one after the other.
-        if (isScary(imp)) {
-          if (who) memory[`at${who.id}`] = memory.round!;
-          const next = [...adventure.players.values()].filter(p => p !== who && memory[`at${p.id}`] !== memory.round && step.may(p) && far(p) < SIGNS.fleecer.far && sees(p)).sort((a, b) => far(a) - far(b))[0];
-          if (next) { imp.target = next.id; memory.leaps = 0; imp.dir = to(next); set('crouch'); return true; }
-        }
         const more = !imp.bitten && memory.leaps! < (bare ? leap.bareLeaps : leap.leaps) + moreOf('fleecer', imp.rank) && who && far(who) < leap.most + 1.5 && sees(who);
         if (more) { imp.dir = to(who); set('crouch'); return true; }
         memory.rests = bare ? leap.barePants : leap.pants; set('tired');

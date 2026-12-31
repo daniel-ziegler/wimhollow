@@ -8,8 +8,6 @@ import { isPerched, landingOn } from './waterfall';
 
 export type Refusal = 'far' | 'taken' | 'water' | 'someone' | 'full' | 'gone';
 
-/** Whatever is saved about people goes by their name, so it can also be asked about whoever isn't here. */
-export type Named = Pick<Player, 'name'>;
 export interface Player extends Body {
   id: number;
   name: string;
@@ -23,7 +21,7 @@ export interface Player extends Body {
   credit: number;
   /** What their boots let them do. Without any there is no dash. */
   boots: Dashing | null;
-  /** How many times as fast they walk, with what their boots do on top. features/knacks.ts keeps it up to date, and tells their browser. */
+  /** How many times as fast they walk by what they have learned, on top of the boots. */
   quick: number;
   /** Dashes this player may still start. Fills with real time too, up to what the boots hold. */
   charge: number;

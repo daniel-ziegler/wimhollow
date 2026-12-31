@@ -1,6 +1,6 @@
 // What kind of thing an item is, in a word or two: "Bug · 1 pocket", "Material". It follows from the rules, so a new item has it by itself.
 import { cropFrom } from '../../rules/crops';
-import { isDelicious, isDishId, isExquisite, isShining } from '../../rules/dishes';
+import { isDelicious, isDishId, isShining } from '../../rules/dishes';
 import { isFood } from '../../rules/food';
 import { itemInfo, WEAR, type ItemId } from '../../rules/items';
 import { FITS, isTrinket } from '../../rules/planters';
@@ -19,5 +19,5 @@ export function classOf(item: ItemId): string {
     const { turns, health, chain, charm, sewn, braids, rooms } = piece, kind = KINDS[item], what = turns ? 'Element' : health ? 'Heart' : chain ? chain.starts ? 'Chain starter' : chain.does === 'casts' ? 'Spell' : 'Chain' : !charm || braids || rooms ? 'Connector' : sewn && 'change' in sewn && !kind ? 'Area' : kind ? null : 'Charm', pockets = roomOf(item);
     return [...(kind ? [KIND_NAMES[kind]] : []), ...(what ? [what] : []), pockets ? `${pockets} ${pockets === 1 ? 'pocket' : 'pockets'}` : 'no pocket'].join(' · ');
   }
-  return wear ? WEAR[wear] : CLASSES[item] ?? (cropFrom(item) ? 'Seed' : isExquisite(item) ? 'Exquisite dish' : isDelicious(item) ? 'Delicious dish' : isShining(item) ? 'Tasty dish' : isDishId(item) || item === 'fine_star_salad' ? 'Dish' : isFood(item) ? 'Food' : group === 'tools' ? 'Tool' : rarity ? `${RARITY_WORDS[rarity]} material` : 'Material');
+  return wear ? WEAR[wear] : CLASSES[item] ?? (cropFrom(item) ? 'Seed' : isDelicious(item) ? 'Delicious dish' : isShining(item) ? 'Tasty dish' : isDishId(item) || item === 'fine_star_salad' ? 'Dish' : isFood(item) ? 'Food' : group === 'tools' ? 'Tool' : rarity ? `${RARITY_WORDS[rarity]} material` : 'Material');
 }

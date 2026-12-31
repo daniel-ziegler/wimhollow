@@ -6,13 +6,14 @@ import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { COAT, crouchOf } from '../../../rules/features/kinds/fleecer';
 import { WOOL, WOOLGATHER } from '../../../rules/features/kinds/woolgather';
+import { reactsOf } from '../../../rules/features/reacts';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import { even, onEgg, spot, type Egg } from '../face';
 import { Model, tube } from '../model';
 import { ball, bare, Beast, faceOn, hump, join, O, onFace, part, past, put, type P } from './beast';
 import { biteOf, fluffy } from './fleecer-figure';
-import { reactsFor, whiteAt } from './reacts';
+import { whiteAt } from './reacts';
 
 const CREAM = 0xfff0d6, RED = 0xc9566f, DEEP = 0xa8425c, TEAL = 0x5aa79b, WHITE = 0xffffff, BLUSH = 0xf5a08f;
 const HEAD: Egg = { at: O, size: [0.28, 0.225, 0.25] }, MUZZLE: Egg = { at: [0, -0.08, 0.18], size: [0.14, 0.082, 0.125] };
@@ -87,7 +88,7 @@ export class WoolgatherFigure extends Beast {
   }
   get core(): Core { return { on: this.pieces[3]!, at: O, wide: 1 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
-    const n = biteOf(imp), { state, t } = imp, { leap, bite } = WOOL, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsFor(imp), dressed = imp.form === COAT, go = clamp(imp.speed / 1.4), fast = clamp((imp.speed - 1.5) / 3);
+    const n = biteOf(imp), { state, t } = imp, { leap, bite } = WOOL, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), dressed = imp.form === COAT, go = clamp(imp.speed / 1.4), fast = clamp((imp.speed - 1.5) / 3);
     this.stride += imp.speed * seconds * mix(4.2, 2.9, fast);
     const s = this.stride, breath = Math.sin(time * 2.2) * 0.012;
     // It walks with its paws crosswise, and bounds when it runs: the back curves up and down, and both front paws reach out together.
@@ -172,6 +173,6 @@ export class WoolgatherFigure extends Beast {
     this.wool.position.set(middle.x * (1 - p.hides), mix(middle.y + 0.13, 0.34, p.hides), mix(middle.z, 0, p.hides)); this.wool.scale.setScalar(mix(0.46, 1.12, p.hides) * puff);
     const shown: Look = look === 'ouch' || state === 'hurt' || (!dressed && sinceHit < 0.2) ? 'ouch' : look;
     for (const [name, f] of Object.entries(this.faces)) f.visible = name === shown;
-    this.light(whiteAt(imp, now), hot);
+    this.light(whiteAt(imp.kind, sinceHit), hot);
   }
 }

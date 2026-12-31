@@ -5,6 +5,7 @@ import { heightOf, outOf, packOf, partOf, roomOf, standsOf, turnOf, into, type P
 import type { Thing } from '../../../rules/things';
 import { furnishing as mine } from '../../furnishing';
 import type { Game } from '../../game';
+import { floorAt } from '../../../rules/spots';
 import { footingAt } from '../forest/soil';
 import { Batch } from '../ink';
 import { COLORS } from '../palette';
@@ -86,7 +87,7 @@ class Furniture implements Scene {
     this.group.add(this.held, this.mark);
   }
   first() { const mark = new THREE.Mesh(this.mark.geometry, this.mark.material); mark.frustumCulled = false; return [mark]; }
-  private high(at: Stands) { const { land } = this.game; return footingAt(land.map, at.x, at.z) + heightOf(land, at) + (land.thingsOn(Math.floor(at.x), Math.floor(at.z)).some(t => t.kind === 'floor') ? BOARDS : 0); }
+  private high(at: Stands) { const { land } = this.game; return footingAt(land.map, at.x, at.z) + heightOf(land, at) + (floorAt(land, at) ? BOARDS : 0); }
 
   private lay(all: readonly Thing[]) {
     const places = new Map<PieceId, { at: THREE.Matrix4[]; ids: number[] }>(), lamps: Lamp[] = [];
@@ -136,7 +137,7 @@ class Furniture implements Scene {
   }
   frame(_now: number, elapsed: number, _near?: Near) {
     if (mine.out) for (const pack of mine.has.packs) void load(pack);
-    const all = [...this.game.land.ofKind('furniture')], hidden = [...mine.away].join(), floors = [...this.game.land.ofKind('floor')].length;
+    const all = [...this.game.land.ofKind('furniture')], hidden = [...mine.away].join(), floors = [...this.game.land.ofKind('floor')].length + this.game.land.raises * 10_000;
     if (all.length !== this.drawn.length || hidden !== this.hidden || loads !== this.loaded || floors !== this.floors || all.some((t, i) => t !== this.drawn[i])) { this.drawn = all; this.hidden = hidden; this.loaded = loads; this.floors = floors; this.lay(all); }
     const at = mine.held && mine.at, under = at || mine.over, { uHalf, uOk, uFront } = this.mark.material.uniforms as Record<'uHalf' | 'uOk' | 'uFront', THREE.IUniform>;
     this.held.visible = at !== null; this.mark.visible = under !== null;

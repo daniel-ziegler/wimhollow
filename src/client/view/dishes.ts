@@ -1,7 +1,7 @@
 // What people cook, in the softer look. Three of a kind come on a platter or in a bowl by themselves, so that they look like more of the same. Mixes are pies, soups and stews.
 import * as THREE from 'three';
 import { ALL_DISHES, DISH_IDS, FINE_SALAD, inVersion, shining, type DishId, type Ingredient } from '../../rules/dishes';
-import type { DeliciousId, ExquisiteId, ShiningId } from '../../rules/gear-items';
+import type { DeliciousId, ShiningId } from '../../rules/gear-items';
 import { CROP_ITEMS } from './crops';
 import { glowcaps } from './gathered';
 import { edelweiss, grumbleHoney, pilferedSausage } from './gear/materials';
@@ -142,9 +142,7 @@ export const fineSalad = () => starred(DISH_SHAPES.star_salad());
 /** A tasty dish has the same stars, and a delicious one has more of them. */
 export const SHINING_SHAPES = Object.fromEntries(([...ALL_DISHES, FINE_SALAD] as const).map(id => [shining(id), () => starred(DISH_SHAPES[id === FINE_SALAD ? 'star_salad' : id]())])) as Record<ShiningId, () => Shape>;
 export const DELICIOUS_SHAPES = Object.fromEntries(DISH_IDS.map(id => [inVersion(id, 'delicious'), () => starred(DISH_SHAPES[id](), true)])) as Record<DeliciousId, () => Shape>;
-/** An exquisite one has them in violet. */
-export const EXQUISITE_SHAPES = Object.fromEntries(DISH_IDS.map(id => [inVersion(id, 'exquisite'), () => starred(DISH_SHAPES[id](), true, [0xb98cff, 0xf0e2ff])])) as Record<ExquisiteId, () => Shape>;
-function starred({ solid, glow }: Shape, best = false, [color1, middle] = [best ? 0xffb04a : 0xffe38f, 0xfff0b8]): Shape {
-  const star = (x: number, y: number, z: number, size: number, color = color1) => bare(part(new THREE.ExtrudeGeometry(new THREE.Shape(Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU, r = i % 2 ? 0.45 : 1; return new THREE.Vector2(Math.sin(a) * r * size, Math.cos(a) * r * size); })), { depth: 0.012, bevelEnabled: false }).translate(x, y, z), color));
-  return { ...(solid && { solid }), glow: join([...(glow ? [glow] : []), star(-0.3, 0.46, 0.05, 0.075), star(0.29, 0.5, 0, 0.09), star(0.12, 0.62, -0.05, 0.055), star(-0.13, 0.58, -0.05, 0.045), star(0.37, 0.3, 0.12, 0.05), ...(best ? [star(0, 0.76, 0, 0.12, middle), star(-0.4, 0.62, 0, 0.06), star(0.42, 0.7, 0, 0.06), star(-0.24, 0.74, -0.03, 0.05)] : [])]) };
+function starred({ solid, glow }: Shape, best = false): Shape {
+  const star = (x: number, y: number, z: number, size: number, color = best ? 0xffb04a : 0xffe38f) => bare(part(new THREE.ExtrudeGeometry(new THREE.Shape(Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU, r = i % 2 ? 0.45 : 1; return new THREE.Vector2(Math.sin(a) * r * size, Math.cos(a) * r * size); })), { depth: 0.012, bevelEnabled: false }).translate(x, y, z), color));
+  return { ...(solid && { solid }), glow: join([...(glow ? [glow] : []), star(-0.3, 0.46, 0.05, 0.075), star(0.29, 0.5, 0, 0.09), star(0.12, 0.62, -0.05, 0.055), star(-0.13, 0.58, -0.05, 0.045), star(0.37, 0.3, 0.12, 0.05), ...(best ? [star(0, 0.76, 0, 0.12, 0xfff0b8), star(-0.4, 0.62, 0, 0.06), star(0.42, 0.7, 0, 0.06), star(-0.24, 0.74, -0.03, 0.05)] : [])]) };
 }

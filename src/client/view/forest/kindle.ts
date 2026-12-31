@@ -12,9 +12,9 @@ export const KINDLE = tuned('fire_patch', 'Plants that fire goes through', { lig
 export const kindles = { get x() { return KINDLE.light; }, get y() { return KINDLE.through; }, get z() { return KINDLE.scorched; } };
 /** As the shaders of plants count: like on the screen. */
 const seen = (hex: number) => new THREE.Color(hex).convertLinearToSRGB();
-/** The light of each element in a leaf, and how long it stays, as a part of `lasts`. */
+/** The light of each element in a leaf, and how long it stays next to fire's. */
 export const LIGHT: Record<Element, { color: THREE.Color; stays: number }> = {
-  fire: { color: seen(0xffb640), stays: 0.72 }, lightning: { color: seen(0x7fd0ff), stays: 0.45 }, frost: { color: seen(0x9fe4ff), stays: 1 }, wind: { color: seen(0x8fcfbb), stays: 0.5 },
+  fire: { color: seen(0xffb640), stays: 1 }, lightning: { color: seen(0x7fd0ff), stays: 0.45 }, frost: { color: seen(0x9fe4ff), stays: 1 }, wind: { color: seen(0x8fcfbb), stays: 0.5 },
   shadow: { color: seen(0x8a4fd0), stays: 1.1 }, radiance: { color: seen(0xffd45e), stays: 1.1 }, life: { color: seen(0x74e04a), stays: 1.3 },
 };
 const DOTS = 5, TILES = 64, SIDE = DOTS * TILES; // as in tread.ts

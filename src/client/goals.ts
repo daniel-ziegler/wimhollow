@@ -1,6 +1,5 @@
 // The goals as they stand for you, and the big places in the world that each one is about.
 // The list at the top right shows them (ui/features/goals.ts), and the places sparkle (view/features/goals.ts).
-import { menus } from './ui/menus-on';
 import { caveIn, isGiven, isUp, risesOn, signOf } from '../rules/cave';
 import { canoeSpot, towardsRiver, type Berth } from '../rules/features/canoe';
 import { DROPS } from '../rules/features/drops';
@@ -25,8 +24,6 @@ import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
-import { buildGoals } from './builds';
-import { workGoals } from './next-patch';
 import { wayOffBeach } from './beach-gate';
 import { remembersSoon, waitsToRemember } from './memory';
 import { LIGHT_AT, REMEMBERS_AT } from './market-place';
@@ -66,8 +63,6 @@ export interface Goal {
   quest?: boolean;
   /** Something beside the way through the game, so the map doesn't send you there. */
   aside?: true;
-  /** You asked for it yourself, so the map shows this one first (builds.ts). */
-  chosen?: true;
   /** Where Wim hovers, if that is somewhere else than the first of `places`. now: where it does so already. */
   hover?(now: { x: number; z: number } | null): { x: number; z: number } | null;
 }
@@ -339,8 +334,7 @@ export function whereNext(game: Game): Place | null {
   const told = TOLD.get(game);
   if (!game.intro || !told) return null;
   const far = (p: Place) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
-  const open = goalsOf(game, told).filter(goal => !goal.done && !goal.aside), chosen = open.filter(goal => goal.chosen);
-  return (chosen.length ? chosen : open).flatMap(goal => goal.places()).sort((a, b) => far(a) - far(b))[0] ?? null;
+  return goalsOf(game, told).filter(goal => !goal.done && !goal.aside).flatMap(goal => goal.places()).sort((a, b) => far(a) - far(b))[0] ?? null;
 }
 
 /** Where Wim hovers, and how far from its middle. */
@@ -472,7 +466,7 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
 /** The first thing to make in the world with gear, in the bag itself. The others may have put one down already. */
 function benchGoal(game: Game, done: boolean): Goal {
   const needs = listItems(RECIPES.workbench.needs), all = needs.reduce((sum, [, of]) => sum + of, 0), have = needs.reduce((sum, [item, of]) => sum + Math.min(of, game.bag[item] ?? 0), 0);
-  const text = done ? 'Make a workbench' : game.bag.workbench ? 'Put your workbench down' : have === all ? menus.small ? `Craft a workbench: open Crafting` : 'Craft a workbench: open your bag, then Recipes' : `Gather ${needs.map(([item, of]) => `${of} ${item === 'branch' ? 'branches' : 'stones'}`).join(' and ')} for a workbench`;
+  const text = done ? 'Make a workbench' : game.bag.workbench ? 'Put your workbench down' : have === all ? 'Craft a workbench: open your bag, then Recipes' : `Gather ${needs.map(([item, of]) => `${of} ${item === 'branch' ? 'branches' : 'stones'}`).join(' and ')} for a workbench`;
   const names: Names = game.bag.workbench ? { workbench: 'workbench' } : have === all ? {} : { branches: 'branch', stones: 'stone' };
   return { text, done, id: 'bench', names, ...(!game.bag.workbench && game.recipes.has('workbench') && { crafts: ['workbench'] as const }), ...(done || game.bag.workbench || have === all ? {} : { count: `${have}/${all}` }), places: () => [] };
 }
@@ -507,7 +501,7 @@ function towerGoal(game: Game): Goal[] {
 /** With the light from the temple. */
 const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: mistOf(game).north ? 'Clear the mountain mist in the north' : 'Clear the mountain mist', done: false, id: 'mist', story: true, about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
 /** The weapon and the Wartlock are your own, and on land where they lie in the ground the puzzles too. */
-export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...buildGoals(game), ...workGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
+export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
 function usualGoals(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {
     const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...onward(game, told)];

@@ -12,7 +12,7 @@ import { isPerched, landingOn, perchHigh, revivedOn } from '../../rules/waterfal
 import { companionOf } from '../companion';
 import { fightOf } from '../fight';
 import { timedNow } from '../keep-clear';
-import type { Game } from '../game';
+import type { Game, Person } from '../game';
 import { LEVELS, type Level } from '../quality';
 import { bigRootHigh } from './areas/heaps';
 import { footingAt } from './forest/soil';
@@ -29,6 +29,7 @@ import { COLORS } from './palette';
 import { PeopleView } from './people';
 import { PICTURE, FADE, LAMPLIGHT, lightLamps, moment, shine, weather, showMoons, type Lamp } from './sky';
 import { putInPlace } from './placing';
+import { standOn } from './decks';
 import { ThingsView } from './things';
 import { rattleOf } from './rattle';
 
@@ -127,6 +128,7 @@ export class View {
   get forest(): ForestView | null { return this.land instanceof ForestView ? this.land : null; }
 
   showLand(land: Land) {
+    standOn(land);
     this.people.wading = (x, z) => land.wading(x, z);
     this.people.footing = (x, z) => footingAt(land.map, x, z);
     const top = landingOn(land.map), high = perchHigh(land.map, top.x, top.z);
@@ -137,7 +139,7 @@ export class View {
     this.map = land.map;
     this.land = land.map.wild ? new ForestView(land) : new ValleyView(land.map);
     this.sun.castShadow = this.renderer.shadowMap.enabled = this.land.shadows;
-    lightFrom(this.forest?.sunMap ?? null, this.forest?.kindled ?? null);
+    lightFrom(this.forest?.sunMap ?? null);
     this.people.hollowAt = land.map.wild?.hollowAt;
     this.scene.add(this.land.group);
     if (this.forest) this.scene.add(this.backdrop.group); else this.scene.remove(this.backdrop.group);
@@ -303,7 +305,7 @@ export class View {
     shine(forest ? moment() : null, this.inHollow, this.deeps);
     if (!forest) return;
     const reach = Math.hypot(this.tall * this.width / this.height, this.tall * 1.6) / 2, far = (l: Lamp) => Math.hypot(l.x - x, l.z - z) - l.wide * FADE;
-    const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps, ...this.lamps].filter(l => far(l) < reach).map(l => forest.inWind(l)).sort((a, b) => far(a) - far(b));
+    const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps, ...this.lamps].filter(l => far(l) < reach).sort((a, b) => far(a) - far(b));
     lightLamps([...people.map(p => ({ x: p.x, y: 0.5 + heightAt(p.x, p.z), z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
     showMoons(forest.moonsNear(x, z));
   }
@@ -372,16 +374,18 @@ export class View {
     this.people.group.visible = !this.look?.alone;
     lap('people and things');
     this.movePins();
-    const others = [...(game?.people.values() ?? [])].map(p => p.shown);
-    const beds = [...(game?.people.values() ?? [])].flatMap(({ shown: { x, z, facing }, pose }) => {
-      const { lie = 0, turn = facing } = pose ?? {};
-      return lie > 0.01 ? [{ x: x - Math.sin(turn) * 0.5, z: z - Math.cos(turn) * 0.5, lie }] : [];
+    // Where the body is, which can be thrown a little way off (`Pose.step`). It lies on its back, or face down with `lie` below 0.
+    const bodyOf = ({ shown, pose }: Person) => { const { step = 0, turn = shown.facing } = pose ?? {}; return step ? { ...shown, x: shown.x + Math.sin(turn) * step, z: shown.z + Math.cos(turn) * step } : shown; };
+    const others = [...(game?.people.values() ?? [])].map(bodyOf), mine = me && bodyOf(me);
+    const beds = [...(game?.people.values() ?? [])].flatMap(person => {
+      const { lie = 0, turn = person.shown.facing } = person.pose ?? {}, { x, z } = bodyOf(person);
+      return Math.abs(lie) > 0.01 ? [{ x: x - Math.sin(turn) * 0.5 * Math.sign(lie), z: z - Math.cos(turn) * 0.5 * Math.sign(lie), lie: Math.abs(lie) }] : [];
     });
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
     if (this.forest) { this.forest.halfway = this.backdrop.halfway; this.forest.beyond = this.backdrop.spare; this.forest.ahead = game && this.map && fightOf(game).down.has(game.you) ? revivedOn(this.map) : null; }
     const stands = tour || !game || !me || this.look?.opens ? 0 : bigRootHigh(game.land.map, me.shown.x, me.shown.z) && footingAt(game.land.map, me.shown.x, me.shown.z);
-    this.land.frame({ high: stands, focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : me?.shown ?? null, wim: tour || !game ? null : this.wimIn(game), people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
+    this.land.frame({ high: stands, focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : mine ?? null, wim: tour || !game ? null : this.wimIn(game), people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
     lap('land');
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);

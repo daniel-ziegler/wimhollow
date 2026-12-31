@@ -22,8 +22,6 @@ export class Model {
   readonly parts: THREE.BufferGeometry[] = [];
   private place = new THREE.Matrix4();
   add(shape: THREE.BufferGeometry, color: number, at: P = O, turn: P = O, size: P | number = 1) { this.parts.push(part(put(shape, at, turn, size).applyMatrix4(this.place), color)); return this; }
-  /** A part that has its colors already. */
-  solid(shape: THREE.BufferGeometry) { shape.getAttribute('aOut').applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(this.place)); this.parts.push(shape.applyMatrix4(this.place)); return this; }
   mark(shape: THREE.BufferGeometry, color: number, at: P = O, turn: P = O, size: P | number = 1) { this.add(shape, color, at, turn, size); bare(this.parts.at(-1)!); return this; }
   blob(color: number, at: P, size: P | number) { return this.add(ball(), color, at, O, size); }
   spot(color: number, at: P, size: P | number, turn: P = O) { return this.mark(ball(8, 6), color, at, turn, size); }

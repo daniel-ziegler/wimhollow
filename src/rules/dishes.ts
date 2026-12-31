@@ -1,5 +1,5 @@
 // What people can cook, in worlds with gear: what goes in the pot, which mixes of three work, and where each dish is made. What a dish does follows from its mix, see food.ts. How cooking runs is in features/cooking.ts.
-import { DISH_ITEMS, MENU, type DeliciousId, type ExquisiteId, type ShiningId } from './gear-items';
+import { DISH_ITEMS, MENU, type DeliciousId, type ShiningId } from './gear-items';
 import type { Buffs, FoodId } from './food';
 import type { How } from './station';
 
@@ -138,19 +138,16 @@ export const mainPlant = (part: Part): Ingredient => (isIngredient(part) ? part 
 /** What a salad that was chopped on the beat used to be. Now that makes a better version likelier, as a flip of the pan does. */
 export const FINE_SALAD = 'fine_star_salad';
 /** Every dish comes out in one of these. How likely each is stands in cooks.ts, and what they do more in food.ts. */
-export type Version = 'plain' | 'tasty' | 'delicious' | 'exquisite';
-/** The best first. */
-export const VERSIONS: readonly Version[] = ['exquisite', 'delicious', 'tasty', 'plain'];
-/** A tasty dish, a delicious one, an exquisite one, which only a cook who picked that can make, and what any dish is without that. This is the one place that knows how their ids are made. */
+export type Version = 'plain' | 'tasty' | 'delicious';
+/** A tasty dish, a delicious one, and what any dish is without that. This is the one place that knows how their ids are made. */
 export const shining = (item: DishId | typeof FINE_SALAD): ShiningId => `shining_${item}`;
 export const isShining = (item: unknown): item is ShiningId => typeof item === 'string' && item.startsWith('shining_');
 export const isDelicious = (item: unknown): item is DeliciousId => typeof item === 'string' && item.startsWith('delicious_');
-export const isExquisite = (item: unknown): item is ExquisiteId => typeof item === 'string' && item.startsWith('exquisite_');
-export const VERSION_NAMES: Readonly<Record<Version, string>> = { plain: 'Plain', tasty: 'Tasty', delicious: 'Delicious', exquisite: 'Exquisite' };
-export const versionOf = (item: unknown): Version => (isExquisite(item) ? 'exquisite' : isDelicious(item) ? 'delicious' : isShining(item) ? 'tasty' : 'plain');
-export const unboosted = (item: FoodId) => item.replace(/^(shining|delicious|exquisite)_/, '') as Exclude<FoodId, ShiningId | DeliciousId | ExquisiteId>;
-/** This dish in that version. What left the kitchen is never better than tasty. */
-export const inVersion = (dish: DishId, version: Version): DishId | ShiningId | DeliciousId | ExquisiteId => ((version === 'delicious' || version === 'exquisite') && isOnMenu(dish) ? `${version}_${dish}` : version === 'plain' ? dish : shining(dish));
+export const VERSION_NAMES: Readonly<Record<Version, string>> = { plain: 'Plain', tasty: 'Tasty', delicious: 'Delicious' };
+export const versionOf = (item: unknown): Version => (isDelicious(item) ? 'delicious' : isShining(item) ? 'tasty' : 'plain');
+export const unboosted = (item: FoodId) => item.replace(/^(shining|delicious)_/, '') as Exclude<FoodId, ShiningId | DeliciousId>;
+/** This dish in that version. What left the kitchen is never delicious. */
+export const inVersion = (dish: DishId, version: Version): DishId | ShiningId | DeliciousId => (version === 'delicious' && isOnMenu(dish) ? `delicious_${dish}` : version === 'plain' ? dish : shining(dish));
 
 /** The recipe book, which everyone shares. made: cooked at least once. pages: known from a page that somebody found. tried: mixes that gave nothing. */
 export interface Book { made: DishId[]; pages: DishId[]; tried: string[] }

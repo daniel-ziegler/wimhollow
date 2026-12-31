@@ -42,12 +42,8 @@ const FOES: Readonly<Record<ImpKind, string>> = {
   imp: 'Small, grumpy and full of thistles.',
   netter: 'It knits. Not scarves.',
   mender: 'It smells of camomile tea.',
-  drizzlepot: 'It never goes anywhere without water.',
   cub: 'All prickles and big eyes. It wants to play. You don’t.',
   thistlurk: 'Was that flower there before?',
-  huffball: 'It only wants a hug. With all of its arms.',
-  prismhorn: 'Look closely. No, the other one.',
-  barkguard: 'Knock on wood. It won’t mind. Try the back door.',
   hive: 'Something in there is humming. It smells sweet.',
   totter: 'Three mushrooms who go everywhere together.',
   whirl: 'It never sits still.',
@@ -60,7 +56,7 @@ const NEW_FOES: Partial<Record<ImpKind, string>> = {
 };
 const ITEMS_SAY: Partial<Record<ItemId, string>> = {
   branch: 'Good dry wood, for a workbench and for walls.', stone: 'Smooth and heavy. You need some for a workbench.',
-  glowcap: 'A small mushroom that shines at night.', brook_flax: 'Its stems make strong cloth, just right for bags.', gem_seed: 'Plant it in a planter, and a gem plant grows.', heirloom_seed: 'A very old seed, all gold.', starlit_fruit: 'Something fell into it one night.', grumble_honey: 'Sweet, and a little cross. It belongs in a dish.', pilfered_sausage: 'It was in somebody’s picnic basket.',
+  glowcap: 'A small mushroom that shines at night.', gem_seed: 'Plant it in a planter, and a gem plant grows.', heirloom_seed: 'A very old seed, all gold.', starlit_fruit: 'Something fell into it one night.', grumble_honey: 'Sweet, and a little cross. It belongs in a dish.', pilfered_sausage: 'It was in somebody’s picnic basket.',
 };
 const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: string; what?: string; name?: string }>> = {
   ore_rock: { tall: 1, wide: 0.7, text: 'Very hard. Who knows what’s inside?' },
@@ -77,7 +73,6 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   wild_starberry: { tall: 0.45, wide: 0.5, text: 'Sweet, with stars for seeds.', what: 'Plant' },
   hideaway: { tall: 1.2, wide: 0.8, text: 'There could be something in it.' },
   lantern: { tall: 1.3, wide: 0.36, text: 'It glows all night.' },
-  glow_light: { tall: 1.6, wide: 0.5, text: 'It seems to know where glow caps grow.' },
   spirit_lamp: { tall: 2.3, wide: 0.42, text: 'Enemies do not spawn where its light falls.' },
   recipe_book: { tall: 0.5, wide: 0.5, text: 'Somebody wrote down what tastes good.' },
   cooking_fire: { tall: 1.35, wide: 0.8, text: 'Mix three things and see what comes out. It can be upgraded.' },

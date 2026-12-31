@@ -12,7 +12,6 @@ import { fedOf } from './fed';
 import type { Feature } from './feature';
 import { glowOf } from './glow';
 import { balm } from './healing';
-import { dealsAs } from './sources';
 
 /** The ring around whoever dashed, if their boots have an element. It hits everyone in it once and puts the element on them. reach: in tiles, wider with the better boots. */
 export const RING = { damage: 6, reach: 2 } as const;
@@ -39,7 +38,7 @@ function landed(adventure: Adventure, player: Player, from: { x: number; z: numb
     const reach = ringOf(piece.item) * bigger, found = enemiesNear(adventure, player, reach), damage = Math.round(RING.damage * stronger * glowOf(adventure, player) * 10) / 10;
     // `heals` keeps it from sounding like a blow.
     showSweeps(adventure, { by: player.id, x: player.x, z: player.z, dir, reach, arc: Math.PI, heals: true, rings: true }, elements);
-    dealsAs(elements[0]!, () => { for (const who of found) harm(adventure, player, who, damage, piece); });
+    for (const who of found) harm(adventure, player, who, damage, piece);
     // A ring that meets nobody changes nothing. So a dash away from an enemy doesn't end a hunt with the Night Owl.
     if (found.length) addAll(adventure, player, elements, found, damage, piece.efficacy);
   }

@@ -1,4 +1,4 @@
-// What Shift does with the newer kind of gear: a pendant lets its energy go. Yellow is a Rush, in which their main hand is faster (features/energy.ts) and every swing that hits gives some back. Blue is a Surge: it spends a lot, and waits for the next right click, which is stronger. Shift never does that click itself.
+// What Shift does with the newer kind of gear: a pendant lets its energy go. Yellow is a Rush, in which their main hand is faster (features/energy.ts) and every swing that hits gives some back. Blue is a Surge: it spends a lot, and waits for the next right click, which is much stronger.
 // The numbers are in RELEASES (rules/spirit.ts).
 import type { Adventure, Note } from '../adventure';
 import { rightOf } from '../clicks';
@@ -7,12 +7,11 @@ import { RELEASES, SPIRIT, type Energy } from '../spirit';
 import type { Player } from '../world';
 import type { Ability } from './abilities';
 import { buildOf } from './build';
-import { foesIn, harm, impsIn, isDown, PARRIES, rearm, STRUCK } from './combat';
+import { isDown, rearm, STRUCK } from './combat';
 import type { Feature } from './feature';
 import { hasUsed } from './first-energy';
 import { wornBy } from './gear';
 import { refill, spend } from './spirit';
-import { dealsAs } from './sources';
 
 /** What everyone hears: this person's energy is let go for so many milliseconds, or until it is used (null), or it is used up (0). more: one that is there already goes on for that long from now. */
 export interface ReleaseNews { by: number; kind: Energy; ms: number | null; more?: true; /** A Kettle Drum goes along with it, which has a ring of its own. */ drums?: true; /** Only in your own browser: Shift was pressed again while a Surge waits, so it flares once more. */ again?: true }
@@ -58,15 +57,6 @@ export function prolong(adventure: Adventure, player: Player, ms: number, longes
 export const surgeOf = (adventure: Adventure, player: Player): number => (SPIRIT.on && isOn(adventure, player, 'blue') ? RELEASES.blue.stronger : 1);
 /** That right click took the Surge. */
 export function surged(adventure: Adventure, player: Player) { on.delete(player); hasUsed(adventure, player, 'blue'); tell(adventure, { by: player.id, kind: 'blue', ms: 0 }); }
-// The right click of a shield is a block. So the Surge waits for the next blow that it meets, stops it whole and sends it back.
-PARRIES.push((adventure, player, foe, damage) => {
-  const power = surgeOf(adventure, player), who = impsIn(adventure).get(foe) ?? [...foesIn(adventure)].find(({ mind }) => mind?.id === foe);
-  if (power <= 1) return false;
-  surged(adventure, player);
-  if (who) dealsAs('ability', () => { harm(adventure, player, who, Math.round(damage * power)); });
-  return true;
-});
-
 STRUCK.push((adventure, { player }) => {
   const rush = isOn(adventure, player, 'yellow');
   // One swing counts once, however many it meets.

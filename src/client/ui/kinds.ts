@@ -11,8 +11,6 @@ import { ELEMENTS, NIGHT, outlineOf, trimOf, typeOf } from './patch-shapes';
 import { sews } from './stats';
 import { classOf } from './item-class';
 import { RARITY_WORDS, rarityOf } from '../../rules/rare';
-import { gemArt } from './find-rank';
-import { rareNow } from './rare-now';
 export { isPatch };
 
 export type Kind = 'gear' | 'charm' | 'connector' | 'heart' | 'boss' | 'tool' | 'material';
@@ -98,8 +96,6 @@ export const SLOT_ICONS: Record<WearSlot, string> = {
 };
 const badge = (slot: WearSlot) => `<rect x="4" y="4" width="92" height="92" rx="30" fill="${SLOT_COLORS[slot]}" stroke="${INK}" stroke-width="8"/><g transform="translate(17 17) scale(1.375)" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${SLOT_ICONS[slot]}</g>`;
 
-/** A rare thing's sign: the stone of its step while one of the looks in rare-look.ts is on, and else a star. */
-const sign = (item: ItemId) => { const rank = rareNow(item); return rank ? gemArt(rank) : star(item); }, isMarked = (item: ItemId) => !!(rareNow(item) ?? rarityOf(item));
 const star = (item: ItemId) => `<path d="M${Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2, r = i % 2 ? 22 : 45; return `${(50 + Math.sin(a) * r).toFixed(1)} ${(53 - Math.cos(a) * r).toFixed(1)}`; }).join('L')}Z" fill="${rarityOf(item) === 'rare' ? '#ffc93d' : '#c79bff'}" stroke="${INK}" stroke-width="9" stroke-linejoin="round"/>`;
 
 const svg = (inside: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${inside}</svg>`;
@@ -107,18 +103,18 @@ const address = (inside: string) => `url('data:image/svg+xml,${encodeURIComponen
 const made = new Map<string, string>();
 /** The layers of a picture as a CSS background, from the front to the back. Null for what is plain. */
 export function layers(item: ItemId, url: string, outline: boolean): string | null {
-  const key = `${item} ${outline} ${rareNow(item)}`, kind = kindOf(item), rare = kind !== 'boss' && isMarked(item);
+  const key = `${item} ${outline}`, kind = kindOf(item), rare = kind !== 'boss' && !!rarityOf(item);
   if (!rare && (kind === 'material' || kind === 'tool')) return null;
   if (!made.has(key)) {
     const art = (size: number) => `url('${url}') center/${size}% no-repeat`, { wear } = itemInfo(item);
     const cells = pieceOf(item)?.cells ?? [], flat = cells.length === 2, corner = cells.length === 3 && cells.some(c => c[0]) && cells.some(c => c[1]) || cells.length === 4 && cells.some(c => c[0] === 2);
-    made.set(key, isWire(item) ? `${address(patch(item, outline))} center/100% no-repeat` : rare ? `${address(sign(item))} 0 100%/36% no-repeat,${art(100)}` : wear ? `${address(badge(wear))} 0 100%/34% no-repeat,${art(100)}` : kind === 'boss' ? `${art(66)},${address(MEDAL)} center/100% no-repeat` : `${art(corner ? 96 : flat ? 68 : 76)},${address(patch(item, outline))} center/100% no-repeat`);
+    made.set(key, isWire(item) ? `${address(patch(item, outline))} center/100% no-repeat` : rare ? `${address(star(item))} 0 100%/36% no-repeat,${art(100)}` : wear ? `${address(badge(wear))} 0 100%/34% no-repeat,${art(100)}` : kind === 'boss' ? `${art(66)},${address(MEDAL)} center/100% no-repeat` : `${art(corner ? 96 : flat ? 68 : 76)},${address(patch(item, outline))} center/100% no-repeat`);
   }
   return made.get(key)!;
 }
 /** The same sign by itself, for a line of words. */
 export function mark(item: ItemId): string {
   const { wear } = itemInfo(item), kind = kindOf(item);
-  if (kind !== 'boss' && isMarked(item)) return svg(sign(item));
+  if (kind !== 'boss' && rarityOf(item)) return svg(star(item));
   return kind === 'material' || kind === 'tool' ? '' : svg(wear ? badge(wear) : kind === 'boss' ? MEDAL : patch(item, false));
 }

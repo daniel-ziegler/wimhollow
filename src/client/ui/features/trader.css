@@ -67,15 +67,3 @@
 #wares .who { padding: .9rem 1.1rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: #f5e9d2; color: var(--ink); font-size: 1.15rem; line-height: 1.45; }
 #wares .who p { margin: 0; }
 #wares .who p + p { margin-top: .7rem; }
-
-/* On trial: what it has just taken out of its bag (`&stall`). */
-#wares .digs { margin: 0 0 .7rem; text-align: center; color: #ffdf86; font: 600 1.15rem/1.25 Fredoka, sans-serif; }
-#wares .few { gap: .6rem; }
-#wares .few article { grid-template-columns: 4.2rem 1fr; gap: .35rem .8rem; padding: .55rem .7rem; }
-#wares .few .art { width: 4.2rem; height: 4.2rem; border-radius: 1.1rem; } #wares .few .art img { width: 3.2rem; height: 3.2rem; margin-top: .3rem; } #wares .few .art b { font-size: .95rem; }
-#wares .few .nth { display: none; }
-#wares .few .pay { padding-top: .35rem; gap: .1rem .7rem; }
-:where(:root:not(.by-touch)) #wares .few .pay button { min-height: 2.3rem; }
-#wares article.fresh { animation: out-of-the-bag .45s cubic-bezier(.3, 1.5, .5, 1) both; box-shadow: 0 0 0 3px #ffdf86; }
-@keyframes out-of-the-bag { from { opacity: 0; transform: translateY(1.6rem) scale(.85); } }
-@media (prefers-reduced-motion: reduce) { #wares article.fresh { animation: none; } }

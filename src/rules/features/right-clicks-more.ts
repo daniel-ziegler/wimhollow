@@ -12,15 +12,14 @@ import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { heal, HEALED, livens, mendsWith } from './healing';
-import { Imps, type Imp } from './imps';
-import { kindOf } from './kinds';
+import { DRAG, type Imp } from './imps';
 
 /** Distances in tiles, times in milliseconds. stops: how much room the leap leaves to the enemy it stops at. homes: how far it bends to one, in radians. steps: which part of the way each step of it goes. */
 export const LEAP = { far: 3, stops: 1.1, homes: 0.35, steps: [0, 0.1, 0.4, 0.35, 0.15] };
-/** The arc of wind that leaves the Silver Sword, as wide all the way and through everyone. How far it goes is `reach` of the blow. from: where it leaves the blade, in tiles. speed: in tiles for each second. wide: to the left, and right: to the right, where the swing begins and is drawn further out. behind: it also meets whoever stands in whoever swings, but nobody behind them. */
-export const ARC = { from: 0.7, speed: 30, wide: 1.05, right: 1.35, behind: 0.3 };
+/** The arc of wind that leaves the Silver Sword, as wide all the way and through everyone. How far it goes is `reach` of the blow. from: where it leaves the blade, in tiles. speed: in tiles for each second. wide: to each side. */
+export const ARC = { from: 0.7, speed: 30, wide: 1.05 };
 /** wide: around the spot it hooks into. to: how far in front of whoever swings they end up. */
-export const HOOK = { wide: 4, to: 1.35, /** What an enemy is pushed to go one tile, before its slide is over. */ tile: 8 };
+export const HOOK = { wide: 4, to: 1.35, tile: DRAG.tile };
 /** falls: from the shot until the first arrows come down. hits: how often each enemy in it is hit, and every: how long between two. */
 export const RAIN = { wide: 1.9, falls: 450, hits: 5, every: 400 };
 /** near: friends this close get them too. throws: how far its blast throws whoever is closest, in tiles. */
@@ -44,7 +43,7 @@ const tell = (adventure: Adventure, news: MoreRightNews, to?: Player) => adventu
 
 interface Cloud { by: Player; piece: SlotBuild; x: number; z: number; next: number; left: number; wide: number; struck: boolean }
 /** at: how far it has come. */
-interface Arc { by: Player; piece: SlotBuild; x: number; z: number; dir: number; at: number; far: number; /** How many times as wide as usual. */ big: number; /** So many milliseconds ago is what they see. */ behind: number; damage: number; met: Set<Enemy> }
+interface Arc { by: Player; piece: SlotBuild; x: number; z: number; dir: number; at: number; far: number; wide: number; damage: number; met: Set<Enemy> }
 interface State { arcs: Arc[];  /** How far someone's browser says that they leap. */ leaps: Map<Player, number>; rains: Cloud[]; petals: Map<Player, { by: Player; piece: SlotBuild; until: number }> }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { arcs: [], leaps: new Map(), rains: [], petals: new Map() }).get(adventure)!;
@@ -85,21 +84,20 @@ export function arcFar(land: Adventure['land'], x: number, z: number, dir: numbe
 }
 const arc: Ability = {
   wait: 300,
-  use: (adventure, player, { dir, behind = 0 }, piece) => special(adventure, player, dir, () => {
-    const { damage, reach } = WEAPONS.moonsliver.special, { x, z } = player, far = arcFar(adventure.land, x, z, dir, reach * piece.bigger), does = tenth(damage * might(adventure, player, piece));
-    stateOf(adventure).arcs.push({ by: player, piece, x, z, dir, at: 0, far, big: piece.bigger, behind, damage: does, met: new Set() });
+  use: (adventure, player, { dir }, piece) => special(adventure, player, dir, () => {
+    const { damage, reach } = WEAPONS.moonsliver.special, { x, z } = player, far = arcFar(adventure.land, x, z, dir, reach * piece.bigger), wide = ARC.wide * piece.bigger, does = tenth(damage * might(adventure, player, piece));
+    stateOf(adventure).arcs.push({ by: player, piece, x, z, dir, at: 0, far, wide, damage: does, met: new Set() });
     for (const heard of SWUNG) heard(adventure, { player, damage: does, dir, move: lastOf('moonsliver'), rang: true });
   }),
 };
-/** Whoever it passes in this step is hit once, where the player saw them and as wide as they are for any swing. The blade itself begins it, so it also meets those right in front. */
+/** Whoever it passes in this step is hit once. The blade itself begins it, so it also meets those right in front. */
 function flyOn(adventure: Adventure, arc: Arc) {
-  const { by, x, z, dir, big, behind, damage, met } = arc, to = Math.min(arc.far, Math.max(arc.at, ARC.from) + ARC.speed / 20), sin = Math.sin(dir), cos = Math.cos(dir);
+  const { by, x, z, dir, wide, damage, met } = arc, to = Math.min(arc.far, Math.max(arc.at, ARC.from) + ARC.speed / 20), sin = Math.sin(dir), cos = Math.cos(dir);
   arc.at = to;
   if (isDown(adventure, by)) return;
-  for (const who of enemiesNear(adventure, { x, z }, arc.far + 3)) {
-    const small = 'kind' in who, at = small ? Imps.seenBy(who, by.id, adventure.now - behind) : who, body = small ? kindOf(who).target : who.radius;
-    const dx = at.x - x, dz = at.z - z, on = dx * sin + dz * cos, left = dx * cos - dz * sin;
-    if (met.has(who) || on + (small ? ARC.behind : body) < 0 || on - body > to || left > ARC.wide * big + body || -left > ARC.right * big + body) continue;
+  for (const who of enemiesNear(adventure, { x, z }, arc.far + 1.5)) {
+    const dx = who.x - x, dz = who.z - z, on = dx * sin + dz * cos, body = wideOf(who);
+    if (met.has(who) || on + body < 0 || on - body > to || Math.abs(dx * cos - dz * sin) > wide + body) continue;
     // The first counts as the end of a combo.
     const move = met.size ? 0 : lastOf('moonsliver');
     met.add(who);

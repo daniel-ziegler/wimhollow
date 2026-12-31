@@ -84,7 +84,7 @@ export const food: StartScreen = app => {
     const sign = now().find(s => s.food === item);
     if (!sign) return '';
     const lines = sign.does.flatMap(id => (id === 'heals' ? linesOfFood(item, sign.season).slice(0, 1) : linesOfBuffs({ [id]: sign.buffs[id] })).map(l => `<p${sign.rests.has(id) ? ' class="rests"' : ''}>${l}</p>`));
-    return `<div class="tip-text"><h2>${ITEMS[item].name}</h2><p class="kind"><span>${sign.does.length + spicesIn(sign.season).length > 1 ? '' : `${namesOf(sign)} · `}${leftText(sign.until - performance.now())} left</span></p>${lines.join('')}${sign.season ? `<p>${seasonText(sign.season)}</p>` : ''}</div>`;
+    return `<div class="tip-text"><h2>${ITEMS[item].name}</h2><p class="kind"><span>${sign.does.length + (sign.season ? 1 : 0) > 1 ? '' : `${namesOf(sign)} · `}${leftText(sign.until - performance.now())} left</span></p>${lines.join('')}${sign.season ? `<p>${seasonText(sign.season)}</p>` : ''}</div>`;
   });
   // Dishes with and without a spice are one kind of item in the bag, so its card says what is on the next one.
   NOW.push(item => { const spice = isFood(item) && spiceOn(game, item); return spice ? `<p>${seasonText(spice)}</p>` : null; });
@@ -107,7 +107,7 @@ export const food: StartScreen = app => {
         const box = el.querySelector('b')!;
         box.className = `of-${Math.min(4, does.length || 1)}`; box.innerHTML = does.slice(0, 4).map(id => `<span${rests.has(id) ? ' class="rests"' : ''}>${buffSign(id)}</span>`).join('') || spicesIn(season).slice(0, 1).map(id => `<span>${picture(id, false, true)}</span>`).join('');
         const pinch = el.querySelector('em')!;
-        pinch.hidden = !spicesIn(season).length || !does.length; pinch.innerHTML = spicesIn(season).slice(-1).map(id => picture(id, false, true)).join('');
+        pinch.hidden = !season || !does.length; pinch.innerHTML = spicesIn(season).slice(-1).map(id => picture(id, false, true)).join('');
       }
       // How often it still works, for what counts down.
       const count = el.querySelector('u')!, says = many ? String(many) : '';

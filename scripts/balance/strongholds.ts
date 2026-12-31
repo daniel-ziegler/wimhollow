@@ -1,6 +1,5 @@
 // "npm run balance:strongholds": how the strongholds of the hunting grounds (rules/features/hunts.ts) go for one, three and four people, with the gear of the time when people meet each. Over 100% of their health lost means that somebody falls.
-// Somebody alone should mostly lose there and three or four people win with some wounds. ONLY=bells looks at one, LASTS=off leaves out the health of lasting.ts, FIGHTS says how many fights each, and SCARY=1 fights the Elites of kinds/dread.ts.
-import { useDread } from '../../src/rules/features/kinds/dread';
+// Somebody alone should mostly lose there and three or four people win with some wounds. ONLY=bells looks at one, LASTS=off leaves out the health of lasting.ts, and FIGHTS says how many fights each.
 import { HUNTS, PEAKS, strongholdAt } from '../../src/rules/features/hunts';
 import { LASTING, lastsAt } from '../../src/rules/features/kinds/lasting';
 import { rankOf } from '../../src/rules/features/kinds/ranks';
@@ -9,7 +8,6 @@ import { levelThere } from '../../src/rules/hard-places';
 import { LANDS, WORLDS } from '../../src/rules/lands';
 import { fight, GEAR, mean } from './camp-fight';
 
-useDread(process.env.SCARY === '1');
 const { ONLY, LASTS, FIGHTS = '5' } = process.env, land = LANDS[WORLDS.divided]();
 const places = [...(land.places?.regions ?? []).flatMap(({ id, x, z }) => (HUNTS[id]?.big ? [{ id, x, z, big: HUNTS[id]!.big! }] : [])), ...PEAKS.flatMap(p => (p.big ? [{ id: p.area as string, x: p.x, z: p.z, big: p.big }] : []))];
 for (const { id, x, z, big } of places) {

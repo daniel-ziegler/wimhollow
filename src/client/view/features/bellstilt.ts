@@ -1,19 +1,14 @@
 // The Bellstilt's poison: the violet puffs of a cloud that spreads, the petals that fly at
 // people, and the bubbles around someone who is poisoned.
 import * as THREE from 'three';
-import { BELLSTILT, CLOUD_RADIUS as WIDE, hitsAt, reachAt, spread, type BellstiltNews } from '../../../rules/features/bellstilt-cloud';
+import { BELLSTILT, CLOUD_RADIUS as WIDE, reachAt, spread, type BellstiltNews } from '../../../rules/features/bellstilt-cloud';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { petal, piece } from '../face';
 import { Batch, SOLID } from '../ink';
 import { bare, join, part } from '../shapes';
 import { airOf } from '../wind/wind';
-import { castAt, DEEP, PALE, PETAL, rimOf, shotAt, throws } from './bellstilt-figure';
-import { FAN } from '../../../rules/features/kinds/bellstilt';
-import { isScary } from '../../../rules/features/kinds/dread';
-import { moreOf } from '../../../rules/features/kinds/more';
-import { wrap } from '../../../rules/features/imps';
-import { Charms, type Charm } from './charm';
+import { castAt, DEEP, PALE, PETAL, shotAt } from './bellstilt-figure';
 import type { FeatureView, Scene } from './scene';
 import { clamp, smooth } from '../../../rules/numbers';
 
@@ -28,8 +23,6 @@ interface Puff { way: number; away: number; size: number; /** It thins out soone
 interface Cloud { x: number; z: number; size: number; opens: number; ends: number; reach: number[]; puffs: Puff[]; mist: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> }
 
 /** A heap of balls with a bright top, like a little thundercloud. They are drawn as one, so only the heap gets an ink line inside and out. */
-/** The wisps in a cloud that heals enemies: as green as the leaves that rise around them. */
-const HEALS = 0xb4e06c;
 const LILAC = [0x9a72c4, 0xb48bd8, 0xcfaeea] as const, ACID = 0xc9ec6b, VENOM = 0xa45fdc;
 const puff = () => join([[0, 0.1, 0, 1, 1], [0.85, -0.2, 0.25, 0.72, 0], [-0.8, -0.18, 0.3, 0.7, 0], [0.1, -0.25, 0.85, 0.68, 0], [-0.15, -0.2, -0.8, 0.7, 0], [0.38, 0.62, 0.1, 0.62, 2], [-0.42, 0.5, 0.2, 0.5, 2]].map(([x, y, z, r, c]) => part(new THREE.IcosahedronGeometry(r!, 2), LILAC[c as 0], x!, y!, z!)));
 /** A curled petal, as blue as the bell it comes from, with a drop of poison at its end. It flies along +z with its tip first. */
@@ -42,27 +35,22 @@ const dart = () => join([
 const HEIGHT = 0.7, DART = 0.86;
 /** A puff comes out every so many tiles, and is gone when the petal is this far ahead. */
 const PUFFED = 0.17, TRAIL = 1.7;
-interface Dart { x: number; z: number; dir: number; at: number; speed: number; big: number; /** Which one of those that fly at once, from the left. */ side: number; /** How far from its path it left her rim. */ off: { x: number; y: number; z: number } }
+interface Dart { x: number; z: number; dir: number; at: number }
 const SLAM = 460;
 const bubble = () => part(new THREE.IcosahedronGeometry(1, 2), ACID), fume = () => part(new THREE.IcosahedronGeometry(1, 2), VENOM);
 
 /** Thin wisps that drift between the puffs, in flat color with a torn edge. They have no outline of their own. */
 const MIST = {
   vertex: 'attribute float aShare; varying float vShare; varying vec2 vAt; void main() { vShare = aShare; vec4 at = modelMatrix*vec4(position, 1.); vAt = at.xz; gl_Position = projectionMatrix*viewMatrix*at; }',
-  fragment: /* glsl */`uniform float uTime, uShow, uMore; uniform vec3 uDark, uPale; varying float vShare; varying vec2 vAt;
+  fragment: /* glsl */`uniform float uTime, uShow; uniform vec3 uDark, uPale; varying float vShare; varying vec2 vAt;
 float h1(vec2 p) { p = fract(p*vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.x*7.3); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.), f.x), f.y); }
 void main() { vec2 p = vAt*.95, bend = vec2(ns(p*1.1 + uTime*.22), ns(p*1.1 - uTime*.19 + 7.)) - .5; float n = ns(p + bend*1.7)*.65 + ns(p*2.3 - bend + uTime*.12)*.35;
-  float m = n*1.15 - smoothstep(.45, 1., vShare)*.62 - smoothstep(.86, .99, vShare)*.6, a = smoothstep(.3, .34, m)*.24 + smoothstep(.5, .54, m)*(.2 + .3*uMore); a = max(a, uMore*.2*(1. - step(.97, vShare)));
+  float m = n*1.15 - smoothstep(.45, 1., vShare)*.62 - smoothstep(.86, .99, vShare)*.6, a = smoothstep(.3, .34, m)*.24 + smoothstep(.5, .54, m)*.2;
   gl_FragColor = vec4(mix(uDark, uPale, smoothstep(.5, .54, m)), a*uShow);
   #include <colorspace_fragment>
 }`,
 };
-
-/** What an Elite shoots: petals that come off her own rim while she swings her bell back, fill with light there, and are flung off it. petal: how long each is, big: how large its light is next to what it hits, long: how far that trails, plucks: the share of the time until one has come loose, and off how far. */
-const LIGHT = { petal: 0.56, big: 0.95, long: 1.9, plucks: 0.4, off: 0.22 };
-/** How long until a petal, wherever on the rim it left, is on its path and down at its own height, in seconds. */
-const COMES = 0.22, PLAIN_COMES = 0.34;
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), clouds = new Map<number, Cloud>(), puffs = new Batch(puff(), true), bubbles = new Batch(bubble(), true), fumes = new Batch(fume(), true), petals = new Batch(dart(), true), darts = new Map<number, Dart>(), sick = new Map<number, number>();
@@ -70,7 +58,6 @@ function live(game: Game): Scene {
   let slams: { id: number; x: number; z: number; at: number; told: boolean }[] = [];
   let splashes: { x: number; z: number; at: number; size: number }[] = [];
   let shown = false;
-  const charms = new Charms(), gathers = new Map<number, number>(); group.add(charms.group);
 
   /** The cloud's own area, with a straight side along a wall. */
   const area = () => {
@@ -88,7 +75,7 @@ function live(game: Game): Scene {
   };
   // Among the grass and behind trees, like the puffs, and never over people.
   const wisps = () => new THREE.ShaderMaterial({
-    vertexShader: MIST.vertex, fragmentShader: MIST.fragment, uniforms: { uTime: { value: 0 }, uShow: { value: 0 }, uMore: { value: 0 }, uDark: { value: new THREE.Color(LILAC[0]) }, uPale: { value: new THREE.Color(LILAC[1]) } },
+    vertexShader: MIST.vertex, fragmentShader: MIST.fragment, uniforms: { uTime: { value: 0 }, uShow: { value: 0 }, uDark: { value: new THREE.Color(LILAC[0]) }, uPale: { value: new THREE.Color(LILAC[1]) } },
     transparent: true, side: THREE.DoubleSide, depthWrite: false, stencilWrite: true, stencilRef: SOLID, stencilFuncMask: SOLID, stencilWriteMask: 0, stencilFunc: THREE.NotEqualStencilFunc,
   });
   const drop = (id: number) => {
@@ -97,18 +84,15 @@ function live(game: Game): Scene {
     clouds.delete(id);
   };
 
-  function add({ id, x, z, opens, ends, size: grows, heals }: Extract<BellstiltNews, { t: 'cloud' }>) {
+  function add({ id, x, z, opens, ends, size: grows }: Extract<BellstiltNews, { t: 'cloud' }>) {
     drop(id);
     const at = { x, z }, now = performance.now(), reach = Array.from({ length: SIDES }, (_, i) => spread(game.land, at, (i / SIDES) * TAU, WIDE * grows)), list: Puff[] = [];
     // Evenly all over it. The largest are near the edge and show how far it goes. Those in the middle are small, so people in it stay in sight.
-    // A large one is a wall of puffs around open ground with only small ones on it, or it would hide everybody in it.
-    const many = Math.round(PUFFS * Math.min(1.5, Math.max(1, grows))), rim = grows > 1.15 ? Math.round(many * 0.62) : 0;
-    for (let i = 0; i < many; i++) {
-      const inner = i >= rim, away = rim ? inner ? 0.8 * Math.sqrt((i - rim + 0.5) / (many - rim)) : 0.88 + 0.14 * ((i * 0.618) % 1) : Math.sqrt((i + 0.5) / many), size = rim ? inner ? 0.085 : 0.21 + 0.07 * ((i * 0.382) % 1) : 0.17 + 0.15 * away ** 2;
+    for (let i = 0; i < PUFFS; i++) {
+      const away = Math.sqrt((i + 0.5) / PUFFS), size = 0.17 + 0.15 * away ** 2;
       list.push({ way: (i * 2.39996 + Math.random() * 0.35) % TAU, away: away * 0.95 - Math.random() * 0.05, size: size * (0.75 + Math.random() * 0.5), late: Math.random(), beat: Math.random() * TAU, turn: Math.random() * TAU });
     }
     const mist = new THREE.Mesh(area(), wisps());
-    if (heals) { mist.material.uniforms.uPale!.value = new THREE.Color(HEALS); mist.material.uniforms.uMore!.value = 1; }
     mist.position.set(x, 0.3, z); mist.frustumCulled = false; mist.visible = false; group.add(mist);
     clouds.set(id, { x, z, size: grows, opens: now + opens, ends: now + ends, reach, puffs: list, mist });
   }
@@ -124,53 +108,28 @@ function live(game: Game): Scene {
       const m = message as BellstiltNews, now = performance.now();
       if (m.t === 'cloud') { add(m); if (m.by && m.opens > 0) { castAt.set(m.by, { from: now, opens: now + m.opens }); slams.push({ id: m.id, x: m.x, z: m.z, at: now + m.opens, told: false }); } else for (const s of slams) if (s.id === m.id) { s.x = m.x; s.z = m.z; } }
       else if (m.t === 'stop') { slams = slams.filter(s => s.id !== m.id); drop(m.id); castAt.delete(m.by); }
-      else if (m.t === 'aims') { shotAt.set(m.by, now + BELLSTILT.petal.aims); throws.set(m.by, { from: now, lets: now + BELLSTILT.petal.aims }); gathers.set(m.by, now); }
-      else if (m.t === 'petal') {
-        const imp = fightOf(game).imps.get(m.by), side = imp ? Math.max(-2, Math.min(2, Math.round(wrap(m.dir - imp.facing) / FAN))) : 0, rim = imp ? rimOf(m.by, side, LIGHT.off) : null, toss = throws.get(m.by);
-        // Only one that is thrown right now begins at the rim, and not one that somebody hears of who has just come.
-        const off = rim && toss && now - toss.from < 1000 ? { x: rim.x - m.x, y: rim.y - HEIGHT, z: rim.z - m.z } : { x: 0, y: 0, z: 0 };
-        if (toss) toss.let ??= now;
-        gathers.delete(m.by); shotAt.set(m.by, now); darts.set(m.id, { x: m.x, z: m.z, dir: m.dir, at: now, speed: m.speed ?? SPEED, big: m.big ?? 1, side, off });
-      }
-      else if (m.t === 'gone') { splashes.push({ x: m.x, z: m.z, at: now, size: (m.hit ? 1.5 : 1) * Math.min(1.3, darts.get(m.id)?.big ?? 1) }); darts.delete(m.id); }
+      else if (m.t === 'aims') shotAt.set(m.by, now + BELLSTILT.petal.aims);
+      else if (m.t === 'petal') { darts.set(m.id, { x: m.x, z: m.z, dir: m.dir, at: now }); shotAt.set(m.by, now); }
+      else if (m.t === 'gone') { darts.delete(m.id); splashes.push({ x: m.x, z: m.z, at: now, size: m.hit ? 1.5 : 1 }); }
       else if (m.left > 0) sick.set(m.who, now + m.left); else sick.delete(m.who);
     },
     frame(now) {
-      const busy = clouds.size + darts.size + sick.size + splashes.length + slams.length + gathers.size > 0;
+      const busy = clouds.size + darts.size + sick.size + splashes.length + slams.length > 0;
       if (!busy && !shown) return;
-      const lumps: THREE.Matrix4[] = [], balls: THREE.Matrix4[] = [], flying: THREE.Matrix4[] = [], smoke: THREE.Matrix4[] = [], shining: Charm[] = [];
+      const lumps: THREE.Matrix4[] = [], balls: THREE.Matrix4[] = [], flying: THREE.Matrix4[] = [], smoke: THREE.Matrix4[] = [];
       for (const [id, d] of darts) {
-        const age = (now - d.at) / 1000, far = age * d.speed;
+        const age = (now - d.at) / 1000, far = age * SPEED;
         // Its end was lost on the way.
         if (far > FLIES + 1) { darts.delete(id); continue; }
-        const x = d.x + Math.sin(d.dir) * far, z = d.z + Math.cos(d.dir) * far;
-        const comes = d.big > 1 ? COMES : PLAIN_COMES, still = 1 - smooth(clamp(age / comes)), rises = -d.off.y * still / (d.speed * comes) * 1.5;
-        if (d.big > 1) {
-          const big = hitsAt({ strong: { speed: d.speed, big: d.big, blow: 0 } }) * LIGHT.big;
-          shining.push({ x: x + d.off.x * still, y: HEIGHT + d.off.y * still + 0.05 * Math.sin(age * 9), z: z + d.off.z * still, dir: d.dir, rises, big, petal: LIGHT.petal, long: Math.min(LIGHT.long, 0.5 + far), seed: d.at % 100 + d.side, gone: clamp((far - FLIES + 0.8) / 0.8) });
-          continue;
-        }
-        flying.push(new THREE.Matrix4().compose(spot.set(x + d.off.x * still, HEIGHT + d.off.y * still, z + d.off.z * still), turn.setFromEuler(new THREE.Euler(-Math.atan(rises), d.dir, age * 9, 'YXZ')), scale.setScalar(DART * d.big)));
+        const x = d.x + Math.sin(d.dir) * far, z = d.z + Math.cos(d.dir) * far, grown = 0.5 + 0.5 * clamp(age / 0.1);
+        flying.push(new THREE.Matrix4().compose(spot.set(x, HEIGHT, z), turn.setFromEuler(new THREE.Euler(0, d.dir, age * 9, 'YXZ')), scale.setScalar(grown * DART)));
         // Puffs of poison that it leaves hanging in the air. Each stays where it came out, drifts up and shrinks away.
         for (let i = Math.floor(far / PUFFED); i >= 0 && i > (far - TRAIL) / PUFFED; i--) {
-          const at = i * PUFFED, t = (far - at) / TRAIL, high = 1 - smooth(clamp(at / d.speed / comes)), side = Math.sin(i * 2.4 + d.at) * 0.1 * (0.4 + t), size = (0.075 + 0.04 * ((i * 0.618) % 1)) * smooth(clamp(t * 6)) * (1 - t * t);
-          if (size > 0.006) smoke.push(matrix(d.x + Math.sin(d.dir) * (at - 0.3) + Math.cos(d.dir) * side + d.off.x * high, HEIGHT + d.off.y * high + Math.cos(i * 1.9) * 0.05 + t * 0.22, d.z + Math.cos(d.dir) * (at - 0.3) - Math.sin(d.dir) * side + d.off.z * high, 0, size));
+          const at = i * PUFFED, t = (far - at) / TRAIL, side = Math.sin(i * 2.4 + d.at) * 0.1 * (0.4 + t), size = (0.075 + 0.04 * ((i * 0.618) % 1)) * smooth(clamp(t * 6)) * (1 - t * t);
+          if (size > 0.006) smoke.push(matrix(d.x + Math.sin(d.dir) * (at - 0.3) + Math.cos(d.dir) * side, HEIGHT + Math.cos(i * 1.9) * 0.05 + t * 0.22, d.z + Math.cos(d.dir) * (at - 0.3) - Math.sin(d.dir) * side, 0, size));
         }
       }
       
-      for (const [by, at] of gathers) {
-        const imp = fightOf(game).imps.get(by), t = (now - at) / BELLSTILT.petal.aims;
-        // It holds them until word comes that they fly.
-        if (!imp || t >= 1.6 || (imp.state !== 'chase' && t > 0.2)) { gathers.delete(by); continue; }
-        // They come loose on her rim, which takes them along as it swings, and light runs into those of an Elite.
-        const most = Math.floor((1 + moreOf('petals', imp.rank)) / 2), off = smooth(clamp(t / LIGHT.plucks)), fills = smooth(clamp((t - LIGHT.plucks * 0.5) / (0.9 - LIGHT.plucks * 0.5))), scary = isScary(imp);
-        for (let side = -most; side <= most; side++) {
-          const rim = rimOf(by, side, LIGHT.off * off);
-          if (!rim) continue;
-          if (scary) shining.push({ ...rim, big: 0.08 + 0.42 * fills, petal: LIGHT.petal * (0.4 + 0.6 * off), long: 0.5, seed: at % 100 + side, charge: Math.min(0.999, fills) });
-          else flying.push(new THREE.Matrix4().compose(spot.set(rim.x, rim.y, rim.z), turn.setFromEuler(new THREE.Euler(-Math.atan(rim.rises), rim.dir, 0, 'YXZ')), scale.setScalar(DART * (0.3 + 0.7 * off))));
-        }
-      }
       slams = slams.filter(s => now - s.at < SLAM);
       for (const s of slams) {
         if (now < s.at) continue;
@@ -198,7 +157,7 @@ function live(game: Game): Scene {
         if (now >= c.ends) { drop(id); continue; }
         // Nothing on the ground warns of it: the Bellstilt itself hops.
         if (now < c.opens) continue;
-        const age = now - c.opens, open = out3(age / OPENS), left = clamp((c.ends - now) / FADES), out = reachAt(age) * c.size, grown = Math.min(1.9, (out / 3.2) ** 0.95);
+        const age = now - c.opens, open = out3(age / OPENS), left = clamp((c.ends - now) / FADES), out = reachAt(age) * c.size, grown = (out / 3.2) ** 0.95;
         fit(c.mist, c.reach, out * open); c.mist.visible = true;
         c.mist.material.uniforms.uTime!.value = (now / 1000) % 1000; c.mist.material.uniforms.uShow!.value = open * left;
         for (const p of c.puffs) {
@@ -218,7 +177,6 @@ function live(game: Game): Scene {
         }
       }
       for (const [batch, list] of [[puffs, lumps], [bubbles, balls], [fumes, smoke], [petals, flying]] as const) { if (!batch.group.parent) group.add(batch.group); batch.place(list); }
-      charms.show(shining, now);
       shown = busy;
     },
   };

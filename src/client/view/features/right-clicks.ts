@@ -8,6 +8,8 @@ import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { tuned } from '../../tune';
+import { HURL } from '../moves/hurl';
+import { SicklesBefore } from '../sickle-before';
 import { SickleFlights } from '../sickle-flight';
 import { tintOf } from '../wind/looks';
 import { airOf } from '../wind/wind';
@@ -22,21 +24,22 @@ const SHOTS = tuned('willow_bow', 'Heavy shot', { full: HEAVY.full, tap: HEAVY.d
 }, () => { const s = SHOTS; Object.assign(HEAVY, { full: s.full, damage: [s.tap, s.most], push: [s.pushTap, s.pushMost], reach: [s.farTap, s.farMost] }); Object.assign(BOW.heavy, { speed: s.speed, wide: s.wide }); });
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), fight = fightOf(game), full = new Set<number>(), flights = new SickleFlights(game);
+  const group = new THREE.Group(), fight = fightOf(game), full = new Set<number>(), flights = new SickleFlights(game), before = new SicklesBefore(game);
+  group.add(before.group);
   return {
     group, early: true,
-    welcome() { flights.clear(); full.clear(); },
+    welcome() { flights.clear(); before.clear(); full.clear(); },
     news(news) {
       const m = news as RightNews, now = performance.now();
-      if (m.t === 'out') { fight.away.add(m.by); flights.out(m.by, m.dir, now); }
-      else if (m.t === 'home') flights.home(m.by);
-      else if (m.t === 'cut') flights.cut(m, now);
-      else if (m.t === 'caught') { fight.away.delete(m.by); flights.caught(m.by, now); }
+      if (m.t === 'out') { fight.away.add(m.by); if (HURL.on) flights.out(m.by, m.dir, now); else before.out(m, now); }
+      else if (m.t === 'home') { flights.home(m.by); before.home(m.by, now); }
+      else if (m.t === 'caught') { fight.away.delete(m.by); flights.caught(m.by, now); before.end(m.by, true); }
       else if (m.by !== game.you) { if (m.on) fight.charging.set(m.by, now); else fight.charging.delete(m.by); }
     },
     frame(now) {
       const air = airOf(game);
-      flights.frame(now);
+      if (HURL.on) flights.frame(now); else flights.clear();
+      before.frame(now);
       // Once it is charged all the way, it sounds and a ring of air runs off the weapon's end.
       for (const [who, since] of fight.charging) {
         const person = game.people.get(who), weapon = person?.holds ?? null;

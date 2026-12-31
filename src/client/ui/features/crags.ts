@@ -39,13 +39,12 @@ export const crags: StartScreen = app => {
   const fight = fightOf(app.game), stones = new Map<number, { x: number; z: number; rises: number }>(), trying = TRYING ? buttons(app) : null;
   let started = false, any = false;
   return {
-    welcome() { stones.clear(); app.game.land.setBodies('crags', []); app.game.land.numb.clear(); if (trying && !started) { started = true; setTimeout(trying.start, 900); } },
+    welcome() { stones.clear(); app.game.land.setBodies('crags', []); if (trying && !started) { started = true; setTimeout(trying.start, 900); } },
     changed() { trying?.changed(); },
     news(news) {
       const m = news as CragNews;
       if (m.t === 'stone') stones.set(m.id, { x: m.x, z: m.z, rises: performance.now() + m.in });
       else if (m.t === 'crumble') stones.delete(m.id);
-      else if (m.t === 'numb' && m.who === app.game.you) { if (m.left > 0) app.game.land.numb.set(app.game.position, m.pace); else app.game.land.numb.delete(app.game.position); }
     },
     frame(now) {
       const foes = [...fight.imps.values()], bodies = bodiesOf([...stones.values()].filter(s => now >= s.rises), foes);

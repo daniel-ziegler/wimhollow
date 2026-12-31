@@ -3,7 +3,6 @@ import { KILLED } from './combat';
 import type { Feature } from './feature';
 import { foughtWith, lookAhead, shifted, tellSteps } from './patch-steps';
 import { LET_GO } from './release';
-import { hearTour } from './patch-tour';
 import { trickle } from './teaching';
 
 /** Each enemy counts once, however many people helped. */
@@ -15,4 +14,4 @@ KILLED.push((adventure, _, imp) => {
 });
 LET_GO.push(shifted);
 
-export const patchLessons: Feature = { gear: true, joined: tellSteps, step: lookAhead, ask: hearTour };
+export const patchLessons: Feature = { gear: true, joined: tellSteps, step: lookAhead };

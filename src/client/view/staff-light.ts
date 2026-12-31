@@ -85,11 +85,11 @@ export class StaffLight {
       this.puffs.push({ sprite, at: now + i * 25, lasts: FIZZLE.lasts * (0.75 + 0.5 * Math.random()), size: FIZZLE.big * (0.7 + 0.6 * Math.random()) * (0.6 + 0.4 * part), from: { x: at.x + 0.1 * Math.sin(a), y: at.y + 0.08 * Math.cos(a), z: at.z }, way: { x: 0.22 * Math.sin(a) * still, y: FIZZLE.rises * (0.6 + 0.5 * Math.random()) * still, z: 0.12 * Math.cos(a) * still } });
     }
   }
-  /** One picture of a beam. */
-  beam(who: number, e: Element | null, from: At, to: At, shine: Shine, now: number, facing: THREE.Quaternion) {
+  /** One picture of a beam. fat: how much wider than usual. */
+  beam(who: number, e: Element | null, from: At, to: At, shine: Shine, fat: number, now: number, facing: THREE.Quaternion) {
     let beam = this.beams.get(who); if (!beam) { this.beams.set(who, beam = new MoonBeam()); this.group.add(beam.group); }
     const paint = paintOf(e); beam.group.visible = true;
-    beam.show(paint, new THREE.Vector3(from.x, from.y, from.z), new THREE.Vector3(to.x, to.y, to.z), shine, 0.17 * paint.size * paint.thick * LIGHT.thick, LIGHT.around, now / 1000 * paint.speed, facing);
+    beam.show(paint, new THREE.Vector3(from.x, from.y, from.z), new THREE.Vector3(to.x, to.y, to.z), shine, 0.17 * paint.size * paint.thick * LIGHT.thick * fat, LIGHT.around, now / 1000 * paint.speed, facing);
   }
   /** Before the others of a picture. */
   begin() { this.seen.clear(); for (const b of this.beams.values()) b.group.visible = false; }

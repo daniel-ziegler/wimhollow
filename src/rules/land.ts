@@ -15,6 +15,7 @@ import { alongPerch, isPerched, STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
 import { farToUse, nearestOn, solidRadius, thingInfo, type Thing } from './things';
+import { lifts, tooSteep } from './house';
 import { formOf, isEnd, LARGE_CURVE, meets, tilesThrough } from './wall-forms';
 
 export interface Body { x: number; z: number; facing: number }
@@ -116,10 +117,13 @@ export class Land {
     const tx = Math.floor(x), tz = Math.floor(z), key = this.key(tx, tz);
     return thingInfo(kind).grid === 'edge' && formOf(state) === LARGE_CURVE ? [key, this.key(tx - 1, tz), this.key(tx, tz - 1), this.key(tx - 1, tz - 1)] : [key];
   }
+  /** How many raised floors and stairs there are. Without any, nobody has to ask how high they stand, see house.ts. */
+  raises = 0;
   /** Adds a thing, or replaces the one with the same number. */
   putThing(thing: Thing) {
     this.deleteThing(thing.id);
     this.things.set(thing.id, thing);
+    if (lifts(thing)) this.raises++;
     if (thing.kind === 'old_city' && thing.state.done === true && this.map.market === 'large') this.market = mendedMarket(westBy(this.map));
     const alike = this.thingsByKind.get(thing.kind);
     if (alike) alike.add(thing); else this.thingsByKind.set(thing.kind, new Set([thing]));
@@ -130,6 +134,7 @@ export class Land {
     const thing = this.things.get(id);
     if (!thing) return;
     this.things.delete(id);
+    if (lifts(thing)) this.raises--;
     if (thing.kind === 'old_city' && this.map.market) this.market = marketOf(this.map.market, westBy(this.map));
     this.thingsByKind.get(thing.kind)?.delete(thing);
     for (const key of this.keysOf(thing)) {
@@ -190,7 +195,7 @@ export class Land {
   clear(tx: number, tz: number): Cleared[] {
     const changed = new Set<Cleared>(), { size } = this.map;
     for (let z = Math.max(0, tz - 1); z <= Math.min(size - 1, tz + 1); z++) for (let x = Math.max(0, tx - 1); x <= Math.min(size - 1, tx + 1); x++) {
-      if (this.isCleared(x, z) || this.map.tiles[z * size + x] !== 'grass' || this.map.wild?.ferns?.(x + 0.5, z + 0.5)) continue; // ferns are there to be tried, see meadow.ts
+      if (this.isCleared(x, z) || this.map.tiles[z * size + x] !== 'grass') continue;
       const chunk = chunkAt(x, z), bit = bitAt(x, z), bits = this.cleared.get(chunk) ?? [chunk, 0, 0];
       const half = bit < 32 ? 1 : 2;
       bits[half] = (bits[half] | (1 << (bit % 32))) >>> 0;
@@ -390,17 +395,11 @@ export class Land {
   /** Who is in a net, by the body that walks, and how much of their speed that leaves them, also in a dash. features/nets.ts keeps this up to date, on both sides. */
   readonly nets = new Map<object, number>();
 
-  /** Whom a Blarebell zapped, by the body that walks, and how much of their speed that leaves them. They dash as ever. features/crags.ts keeps this up to date, on both sides. */
-  readonly numb = new Map<object, number>();
-
   /** Whom honey doesn't slow down, by the body that walks. features/food.ts keeps this up to date, on both sides. */
   readonly sure = new Set<object>();
 
   /** Whose dash goes how many times as far, by the body that walks. features/food.ts keeps this up to date, on both sides. */
   readonly leaps = new Map<object, number>();
-
-  /** How much of their pace whoever a Huffball's tentacle holds keeps, by the body that walks (features/tendrils.ts). */
-  readonly clung = new Map<object, number>();
 
   /** The walls of the small caves where puzzles were (rules/cave.ts), for whoever has none of their own in `cavesOf`: the group, and enemies. */
   caves: readonly CaveWalls[] = [];
@@ -409,7 +408,7 @@ export class Land {
 
   /** One step of a person, who honey and nets slow down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
   stride(body: Body, move: Move, quick = 1) {
-    const keeps = Math.min(move.dash || this.sure.has(body) ? 1 : this.pace(body), this.nets.get(body) ?? 1, move.dash ? 1 : this.numb.get(body) ?? 1, this.clung.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
+    const keeps = Math.min(move.dash || this.sure.has(body) ? 1 : this.pace(body), this.nets.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
     this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, move.dash ? this.leaps.get(body) ?? 1 : quick);
     this.keepOut(body);
@@ -501,7 +500,7 @@ export class Land {
     }
     // Slide along water and the world's edge. A cliff never moves anyone against the way they walk, or they would shake in its corners.
     const goes = (toX: number, toZ: number) => {
-      if (((atCliff || wedged) && (toX - body.x) * move.dx + (toZ - body.z) * move.dz < 1e-6) || !this.canWalk(toX, toZ)) return false;
+      if (((atCliff || wedged) && (toX - body.x) * move.dx + (toZ - body.z) * move.dz < 1e-6) || !this.canWalk(toX, toZ) || (this.raises > 0 && tooSteep(this, body, toX, toZ))) return false;
       body.x = toX; body.z = toZ;
       return true;
     };

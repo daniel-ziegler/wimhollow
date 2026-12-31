@@ -7,9 +7,9 @@ import { side, type App } from './screen';
 
 const WAYS: Record<WayName, { name: string; tank: boolean; how: string }> = {
   own: { name: 'Start empty', tank: false, how: 'As in the game: your gear and two pockets. Each level gives one more pocket, which you put wherever you like.' },
-  bugs: { name: 'Swarm of bugs', tank: false, how: 'The Beehive doubles the bonus of every bug near it. Block, dash and swing in turn, because each of them helps the next.' },
+  bugs: { name: 'Swarm of bugs', tank: false, how: 'The Beehive doubles the bonus of every bug near it. Throw your shield, dash and swing in turn, because each of them helps the next.' },
   coal: { name: 'Hot coal', tank: false, how: 'The Hot Coal strengthens sword and pendant, but patches that touch it stop working. Penalties: longer cooldowns on shield and boots.' },
-  blocks: { name: 'Blocks well', tank: false, how: 'Raise the shield just before a hit. Full combos and dashes shorten its cooldown, and your next combo heals you.' },
+  blocks: { name: 'Throws often', tank: false, how: 'Throw your shield whenever it is ready. Full combos and dashes shorten its cooldown, and your next combo heals you.' },
   dodges: { name: 'Dodges well', tank: false, how: 'You can dash twice in a row, and a full combo makes the next dash heal you. Penalty: a longer cooldown on the shield.' },
   behind: { name: 'Behind a tank', tank: true, how: 'A friend takes the hits, so you can go for damage. Penalties: longer cooldowns on shield and boots.' },
 };

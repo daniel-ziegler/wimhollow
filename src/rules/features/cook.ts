@@ -2,10 +2,7 @@
 // Whoever finds out gets the Cooking Book, a cooking fire and its recipe, and only then do the goals about farming and cooking begin. Becca asked for that, because all of it came at once after the Seamantis.
 import type { Adventure } from '../adventure';
 import { breaks, COOK_AT, hasCook, isMix, POT_AT } from '../cook';
-import { CROPS } from '../crops';
-import { isGathering } from '../gathers';
 import { far } from '../numbers';
-import { FARM_ONLY } from '../plenty';
 import type { ThingKind } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
@@ -34,14 +31,6 @@ export function thank(adventure: Adventure, player: Player) {
   adventure.learnFor(player, 'cooking_fire');
   if (!adventure.bag(player).cooking_fire) adventure.give(player, { cooking_fire: 1 });
   findKeptPages(adventure, player);
-  giveSeeds(adventure, player);
-}
-/** One seed each of what gives no fruit in the wild, once for everyone, also for those who found out its riddle earlier. Only where gathering is on trial. */
-function giveSeeds(adventure: Adventure, player: Player) {
-  const note = `cook:seeds:${adventure.key(player)}`;
-  if (!isGathering(adventure) || adventure.recall(note)) return;
-  adventure.remember(note, true);
-  adventure.give(player, Object.fromEntries(FARM_ONLY.map(crop => [CROPS[crop].seed, 1])));
 }
 
 export const cook: Feature = {
@@ -56,7 +45,6 @@ export const cook: Feature = {
     if (!hasCook(adventure.land.map)) return;
     // They could cook before there was a cook.
     if (hasBook(adventure, player) && adventure.hasLearned(player, 'cooking_fire') && cookStage(adventure, player) !== 'done') setCookStage(adventure, player, 'done');
-    if (cookStage(adventure, player) === 'done') giveSeeds(adventure, player);
     adventure.news('cook', { stage: cookStage(adventure, player) } satisfies CookNews, player);
   },
   /** { hear: true }: its riddle. { mix }: four things out of its larder, in order. */

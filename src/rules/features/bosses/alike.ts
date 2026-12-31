@@ -11,10 +11,10 @@ import { hadPendant } from '../patch-steps';
 import { wayAround } from '../way';
 import { ahead, turnTo, wayTo, type Spot } from './marks';
 
-/** In their harder fights, which only the lab has for now, all bosses have more armor: it `stops` this part of every blow on top of the usual. It is off while they are stunned, which lasts `stunned` seconds there, so that a stun is worth a lot more. */
+/** In their harder fights, which only the Tollstorm has for now, bosses have more armor: it `stops` this part of every blow on top of the usual. It is off while they are stunned, which lasts `stunned` seconds there, so that a stun is worth a lot more. */
 export const GUARD = { stops: 0.2, stunned: 5 };
 /** Between their big attacks, bosses in their harder fights run after whoever they are angriest at and swing at them, for about as long as those attacks take. Tobias wants fights with bosses to go that way: this half is for the tank to hold out, and the other half is for everyone to dodge.
- * Nothing on the ground shows a swing, only how the boss draws back, and it turns along until just before, so walking doesn't help. A dash at the right moment does, or a shield.
+ * Nothing on the ground shows a swing, only how the boss draws back, and it turns along until just before, so walking doesn't help. A dash at the right moment does, and armor and health make it bearable.
  * most: for how many seconds at once. speed: of its run, in tiles a second. Someone walks at 4.4. lands, locks, lasts: of one swing, in seconds, and how long before it lands it stops turning. arc: to each side. */
 export const CHASE = { on: true, most: 6, speed: 6.2, lands: 0.5, locks: 0.05, lasts: 1, arc: 1.1 };
 /** How far each one's swing reaches from its middle, what it does, how much of the time between two stuns it runs after people (`share`: the Wartlock's large attacks come as often as before, and the Tollstorm's a little less often), for how many seconds at least, and how much slower than CHASE says it is. The Seamantis is the first boss, so hers are weaker and slower. */

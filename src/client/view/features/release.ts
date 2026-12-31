@@ -1,5 +1,5 @@
 // Energy that someone let go with Shift. It comes out of the pendant and goes into them: a glint on the chest, light that runs out from there over their whole body while they gather and straighten up, and then a rim that stays for as long as it lasts, with a thin wisp off the shoulders now and then. Nothing is drawn around them or on the ground.
-// Yellow is a Rush and stays on the body. Blue is a Surge, which goes on into the weapon and waits there until the right click takes it, also while that is on their back. docs/guide/effects.md has the principles behind it, and the light itself is `inkBody` in ink.ts.
+// Yellow is a Rush and stays on the body. Blue is a Surge, which goes on into the weapon and waits there until the right click takes it, also while that is on their back. The light itself is `inkBody` in ink.ts.
 import * as THREE from 'three';
 import type { ReleaseNews } from '../../../rules/features/release';
 import { clamp, mix, smooth } from '../../../rules/numbers';
@@ -51,7 +51,7 @@ interface Aura { kind: Energy; at: number; ends: number; /** When it was used up
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), auras = new Map<number, Aura>(), disc = new THREE.CircleGeometry(1, 24), none = new THREE.BufferGeometry();
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), eye = new THREE.Vector3(0, 0, -1).applyQuaternion(FACING), aside = new THREE.Vector3(1, 0, 0).applyQuaternion(FACING), spot = new THREE.Vector3();
-  const drop = (who: number) => { const a = auras.get(who); if (!a) return; group.remove(a.group); for (const m of [...a.glint, ...a.shells]) m.material.dispose(); for (const w of a.wisps) w.dispose(); const own = lightUp(who); own.power = own.draw = 0; if (own.guard < 0.01) forgetLight(who); auras.delete(who); };
+  const drop = (who: number) => { const a = auras.get(who); if (!a) return; group.remove(a.group); for (const m of [...a.glint, ...a.shells]) m.material.dispose(); for (const w of a.wisps) w.dispose(); forgetLight(who); auras.delete(who); };
   /** The light on their weapon. */
   function charged(a: Aura, who: number, age: number, shown: number) {
     const has = carriedOn.get(who); a.on.visible = !!has && shown > 0.01; if (!has) return;

@@ -15,18 +15,14 @@ import { fallsAt } from '../../../rules/waterfall';
 import { CAVE, caveIn, isGiven, risesOn } from '../../../rules/cave';
 import { FENCINGS } from '../../fencing';
 import { cookStageOf, smellsSoup } from '../../cook';
+import { findsNear } from '../../finds-near';
 import { farmMarks, hasWonHere } from '../../goals';
 import { isAway, nameOf, rareTreesOf, type RareWood } from '../../../rules/chopping';
-import { findsNear } from '../../finds-near';
-import { hunt } from '../../skills';
 import type { Game } from '../../game';
 import { HOME } from '../../home';
 import { hasUsed, shrineFor } from '../../levels';
 import { isWaystoneId, waystoneOf, type WaystoneId } from '../../../rules/waystones';
 import { waystonesOf } from '../../waystones';
-import { CAMPS } from '../../../rules/features/camp-grounds';
-import type { IsleId } from '../../../rules/isles-land';
-import { RALLIES } from '../../rallies';
 import { markedOn } from '../../weapon-maps';
 import { itemInfo, type ItemId } from '../../../rules/items';
 import type { IconName } from './map-icons';
@@ -41,7 +37,7 @@ export interface MapPlace {
   line?: string;
   /** A bigger icon. */
   boss?: true;
-  /** A smaller icon, for what there is a lot of. */
+  /** A smaller icon, for what there is a lot of. It never shows at the edge. */
   small?: true;
   /** You are told to go there now. So it shows at the edge of the small map while it is further away. */
   wanted?: boolean;
@@ -59,7 +55,6 @@ export interface MapPlace {
 const ofCave = (state: ThingState | undefined): Partial<MapPlace> => (state && caveIn(state) !== CAVE.none && !isGiven(state) ? { name: 'Old cave', faded: false, line: 'Something waits inside.' } : {});
 const TREE_ICONS: Readonly<Record<RareWood, IconName>> = { golden: 'golden', moon: 'moon_tree', ember: 'ember_pine' };
 const REGION_ICONS: { readonly [K in ImpKind]?: IconName } = { imp: 'camp', cub: 'thistle', thistlurk: 'thistle', hive: 'honey', totter: 'caps', whirl: 'spin', bellstilt: 'bell' };
-const CAMP_ICONS: { readonly [I in IsleId]?: IconName } = { terraces: 'honey', court: 'caps' };
 const rides = new WeakMap<WorldMap, { x: number; z: number } | null>();
 /** Where the stage of the canoe begins, looked for once because that takes a moment. */
 function rideOf(map: WorldMap) {
@@ -119,11 +114,6 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   }),
   // Shining while you can still use them, and gray with a tick after that.
   game => { const next = shrineFor(game); return [...game.land.things.values()].filter(t => t.kind === 'shrine').map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: used ? 'spent' as const : 'shrine' as const, name: used ? 'Used shrine' : 'New shrine', line: used ? 'You have leveled up here. It has nothing more for you.' : 'Level up here once.', wanted: shrine === next }; }); },
-  // Enemy camps with land of their own, and whoever calls people to one.
-  ({ gear, land: { map: { camps } } }) => (gear && camps ? camps.map((site): MapPlace => {
-    const { name, people } = CAMPS[site.id], by = RALLIES.of(site.id);
-    return { x: site.x, z: site.z, icon: CAMP_ICONS[site.id] ?? 'camp', name, line: by ? `${by} calls everyone here.` : `For ${people.toLowerCase()}. With each friend, everyone gets more.`, ...(by && { wanted: true, unseen: true as const }) };
-  }) : []),
   // The areas of the wide land.
   game => {
     const { gear, land: { map: { places } } } = game;
@@ -138,9 +128,9 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   ({ land: { map: { mountain } } }) => (mountain ? [{ ...(mountain === 'climb' ? fromMountain(-50, -240) : fromMountain(-2, -14)), icon: 'mountain', name: 'Snowy mountain' }] : []),
   // Last, so that they hide nothing.
   game => stones(game, false),
+  // What a good gatherer knows is there.
+  game => findsNear(game).map(({ x, z, name, icon }): MapPlace => ({ x, z, name, icon, unseen: true, small: true })),
   // Rare trees, once you have been near one. Never one that got away: nothing shows where it went.
   ({ land }) => rareTreesOf(land).flatMap(t => (isAway(land, t.id) ? [] : [{ x: t.x, z: t.z, icon: TREE_ICONS[t.wood as RareWood], name: nameOf(t), line: 'Everyone who stands by gets its wood.' }])),
-  () => (hunt.mark ? [{ x: hunt.mark.x, z: hunt.mark.z, icon: 'mark', name: { tree: 'Marked tree', rock: 'Marked rock', plant: 'Marked plant', cache: 'Marked hiding place' }[hunt.mark.of], wanted: true, unseen: true, boss: true }] : []),
-  game => findsNear(game).map(({ x, z, name, icon, sensed }): MapPlace => ({ x, z, name, icon, unseen: true, ...(sensed ? { wanted: true, line: 'The closest find beyond your small map.' } : { small: true }) })),
 ];
 export const placesOn = (game: Game): MapPlace[] => PLACES.flatMap(of => of(game));

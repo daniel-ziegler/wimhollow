@@ -3,6 +3,8 @@
 import { bodyOf, heldOf, mixed, near, PARTS, still, type Body, type Holds, type PartOf } from './body';
 import { through } from './whip';
 
+/** Whether the throw is this one movement. Off only to compare it with the one from before. */
+export const HURL = { on: true };
 /** The keys below are drawn for a sickle that leaves the hand after so many milliseconds. */
 const LETS_GO = 210;
 /** The arm out in front, where it waits. Angles are seen from the way they face, and less than 0 is the side of the arm that throws. */
@@ -41,6 +43,6 @@ function waitsAt({ way, near: close }: Awaited): Body {
 }
 /** One picture further from how they are now. seconds: since the last one. */
 export function awaiting(now: Holds, on: Awaited, seconds: number): Holds {
-  const { caught } = on, rate = caught === null ? 20 : caught < 130 ? 17 : 9, from = near(bodyOf(now), OUT), to = caught === null ? waitsAt(on) : caught < 130 ? GIVEN : { ...GIVEN, twist: -0.36, drop: 1.4, z: 0, yaw: -0.55, armYaw: -0.8, armElev: -0.5, far: 1.05 };
+  const { caught } = on, rate = caught === null ? 15 : caught < 130 ? 17 : 9, from = near(bodyOf(now), OUT), to = caught === null ? waitsAt(on) : caught < 130 ? GIVEN : { ...GIVEN, twist: -0.36, drop: 1.4, z: 0, yaw: -0.55, armYaw: -0.8, armElev: -0.5, far: 1.05 };
   const { stance, blade, more } = heldOf(mixed(from, to, 1 - Math.exp(-seconds * rate))); return { stance, blade, more };
 }

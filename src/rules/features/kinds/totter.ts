@@ -6,8 +6,6 @@
 import { STEP_MS } from '../../config';
 import type { Imp } from '../imps';
 import { follow, soonAt } from './aim';
-import { closesIn } from './closers';
-import { isScary, SIGNS } from './dread';
 import type { Kind, KindStep } from './kind';
 import { tierOf, type TierId } from './ranks';
 import { REMADE } from './remade';
@@ -55,10 +53,8 @@ const FALLS = 1.5;
 /** size: how big this one is and how much further it reaches, see ranks.ts. after: for one that has slammed already, how often in a row, and its rank. */
 export function slamOf(form: number, gear = false, size = 1, after?: { slams: number; rank: number }) {
   const n = Math.min(3, heightOf(form)) as 0 | 1 | 2 | 3, pace = BY_HEIGHT.pace[n], tier = REMADE.on && after?.slams ? tierOf(after.rank) : 'grunt', second = STACK.second.quicker[tier], quicker = after && after.slams > 1 ? STACK.third.quicker[tier] ?? second : second;
-  // The third one of an Elite goes all around it (dread.ts).
-  const sweeps = REMADE.on && after !== undefined && after.slams === 2 && n > 1 && isScary({ kind: 'totter', rank: after.rank });
   if (REMADE.on) size *= STACK.size * STACK.second.larger[tier];
-  return { sweeps, long: (gear ? BY_HEIGHT.longWithGear : BY_HEIGHT.long)[n] * size * (sweeps ? SIGNS.totter.far : 1), wide: (gear ? SLAM.wideWithGear : SLAM.wide) * size, damage: BY_HEIGHT.damage[n] * (REMADE.on ? STACK.damage : 1), speed: BY_HEIGHT.speed[n], wind: (REMADE.on ? STACK.wind : SLAM.wind) * pace, bounce: sweeps ? SIGNS.totter.wind * pace : (REMADE.on ? STACK.bounce : SLAM.bounce) * pace / quicker, fall: SLAM.fall / Math.min(FALLS, quicker), down: after?.slams === 1 && STACK.slams[tier] > 2 ? STACK.third.rests : SLAM.down, late: STACK.waits * pace, tired: (REMADE.on ? STACK.tired : SLAM.tired) * pace };
+  return { long: (gear ? BY_HEIGHT.longWithGear : BY_HEIGHT.long)[n] * size, wide: (gear ? SLAM.wideWithGear : SLAM.wide) * size, damage: BY_HEIGHT.damage[n] * (REMADE.on ? STACK.damage : 1), speed: BY_HEIGHT.speed[n], wind: (REMADE.on ? STACK.wind : SLAM.wind) * pace, bounce: (REMADE.on ? STACK.bounce : SLAM.bounce) * pace / quicker, fall: SLAM.fall / Math.min(FALLS, quicker), down: after?.slams === 1 && STACK.slams[tier] > 2 ? STACK.third.rests : SLAM.down, late: STACK.waits * pace, tired: (REMADE.on ? STACK.tired : SLAM.tired) * pace };
 }
 export const TROUPE = {
   /** How long they need to climb up. */
@@ -93,8 +89,6 @@ function think(imp: Imp, step: KindStep): boolean {
   if (tower !== imp) return runBack(imp, tower, step);
   const most = REMADE.on ? STACK.slams[tierOf(imp.rank ?? 0)] : 2, going = imp.state === 'bounce' || imp.state === 'crouch' || imp.state === 'pounce', slam = slamOf(imp.form, adventure.gear, step.size * step.reach, going ? { slams: memory.slams ?? 0, rank: imp.rank ?? 0 } : undefined);
   follow(imp, who);
-  // Only a tower can jump like that. It lands on its feet with all it has, and goes on slamming.
-  if (heightOf(imp.form) > 1 && closesIn(imp, step, { damage: slam.damage, push: SLAM.push * 1.5, lands: true, done: () => { memory.up = 1; step.set('chase'); } })) return true;
 
   switch (imp.state) {
     case 'idle':
@@ -129,7 +123,7 @@ function think(imp: Imp, step: KindStep): boolean {
       const holds = !still && !!aims && t >= long - SLAM.lock - STEP_MS && (memory.held ?? 0) < SLAM.holds && soonAt(imp, aims, LEAD).far > slam.long + slam.wide * 0.6;
       if (holds) { memory.held = (memory.held ?? 0) + STEP_MS; imp.since += STEP_MS; }
       // It hops after someone who backs off, so walking away isn't enough.
-      if (!slam.sweeps && aims && step.far(aims) > slam.long * 0.7) step.go(imp.state === 'wind' && !holds ? SLAM.creep : SLAM.hop, still ? imp.facing : step.to(aims)); else step.slow(16);
+      if (aims && step.far(aims) > slam.long * 0.7) step.go(imp.state === 'wind' && !holds ? SLAM.creep : SLAM.hop, still ? imp.facing : step.to(aims)); else step.slow(16);
       imp.dir = imp.facing;
       if (t >= long) { memory.landed = memory.held = 0; step.set('pounce'); }
       return true;
@@ -159,10 +153,8 @@ function think(imp: Imp, step: KindStep): boolean {
 }
 
 /** Whether someone is where it lands. */
-function under(imp: Imp, p: { x: number; z: number }, { long, wide, sweeps }: { long: number; wide: number; sweeps: boolean }) {
-  const dx = p.x - imp.x, dz = p.z - imp.z;
-  if (sweeps) return Math.hypot(dx, dz) < long;
-  const along = Math.max(0, Math.min(long, dx * Math.sin(imp.facing) + dz * Math.cos(imp.facing)));
+function under(imp: Imp, p: { x: number; z: number }, { long, wide }: { long: number; wide: number }) {
+  const dx = p.x - imp.x, dz = p.z - imp.z, along = Math.max(0, Math.min(long, dx * Math.sin(imp.facing) + dz * Math.cos(imp.facing)));
   return Math.hypot(dx - Math.sin(imp.facing) * along, dz - Math.cos(imp.facing) * along) < wide;
 }
 

@@ -6,7 +6,6 @@ import { hasWeaponMaps, isMapId } from '../../rules/weapon-maps';
 import type { WorldMap } from '../../rules/map';
 import { AFTER, COMES_WITH, FROM_MANTIS, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, manyOf, MOMENTS } from '../../rules/teaches';
 import type { Game } from '../game';
-import { trial } from '../skills';
 import { canSew } from '../sewing';
 import { picture, pictureUrl } from './pictures';
 
@@ -14,7 +13,7 @@ const makesPatch = (id: RecipeId) => isPatch(RECIPES[id].makes);
 /** What there is still to learn in a world with gear. Patches stay out until someone can sew, because until then nothing has told them what a patch is. */
 export function unlearned(game: Game): RecipeId[] {
   const sews = canSew(game) || [...game.recipes].some(makesPatch);
-  return recipesOf(true, trial.on).filter(id => !game.recipes.has(id) && (sews || !makesPatch(id)));
+  return recipesOf(true).filter(id => !game.recipes.has(id) && (sews || !makesPatch(id)));
 }
 
 /** What the longer first trail teaches, and what comes along with that. */

@@ -10,7 +10,7 @@ import { kindOf, paceOf } from '../../../rules/features/kinds';
 import { isUnder } from '../../../rules/features/kinds/moletain';
 import { moreOf } from '../../../rules/features/kinds/more';
 import { hornNow } from '../../../rules/features/kinds/blarebell';
-import { HORN, hornOf } from '../../../rules/features/kinds/oompaw';
+import { hornOf } from '../../../rules/features/kinds/oompaw';
 import { fightOf, type Happening, type SeenImp } from '../../fight';
 import type { Game } from '../../game';
 import { Effects } from '../../pack/fx';
@@ -26,8 +26,6 @@ import { FACING } from './combat';
 import { Fissures } from './fissure';
 import { biteOf, coatShape } from './fleecer-figure';
 import { ROCK } from './moletain-figure';
-import { CLOSERS, wayIn } from '../../../rules/features/kinds/closers';
-import { isScary, SIGNS } from '../../../rules/features/kinds/dread';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import type { FeatureView, Scene } from './scene';
 import { LAND } from './land-marks';
@@ -35,7 +33,6 @@ import { stretch, stripMesh, type StripMesh } from './strip';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const { corals, golds } = COLORS, EARTH = 0x7d5646, CREAM = golds[3];
-type Gust = 'toot' | 'brace';
 type Point = readonly [x: number, z: number];
 const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, forceSinglePass: true, ...ON_GROUND });
 /** A line that zigzags a little, as the ground splits. The points stay close to where the stones come up. */
@@ -227,42 +224,15 @@ function live(game: Game): Scene {
   const orb = [[LOOK.lightning.middle, 1], [LOOK.lightning.bright, 0.78], [LOOK.lightning.core, 0.5]].map(([color, size], i) => { const m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(size as number, 2), new THREE.MeshBasicMaterial({ color: color as string, transparent: true, depthWrite: false }), 8); m.count = 0; m.frustumCulled = false; m.renderOrder = 7 + i; group.add(m); return m; });
   /** The light that gathers in the horn: sparks jump into it from all sides, more and more of them, and rings close around it. */
   const charging = new Map<number, number>();
-  function charge(imp: SeenImp, now: number, warns = hornNow().blast.warns) {
+  function charge(imp: SeenImp, now: number) {
     if (!effects) return;
-    const q = clamp(imp.t / warns), next = charging.get(imp.id) ?? 0, at = hornOf(imp);
+    const q = clamp(imp.t / hornNow().blast.warns), next = charging.get(imp.id) ?? 0, at = hornOf(imp);
     lift(imp); effects.gleam({ x: at.x, y: 0.5, z: at.z }, 1.5 * q ** 1.5);
     glowing.push({ x: at.x, z: at.z, dir: imp.facing, size: 0.3 * smooth(q) * (1 + 0.13 * Math.sin(now * 0.05) * q) });
     if (now < next || q < 0.12) return;
     charging.set(imp.id, now + mix(200, 45, q)); if (Math.random() < 0.4) rings.push({ ...at, y: 0.5, dir: imp.facing, at: now, size: 0.55 + 0.5 * q, life: 260, closes: true }); busy = Math.max(busy, now + 700);
     const a = Math.random() * TAU, r = mix(0.6, 1.25, Math.random()) * (0.7 + 0.5 * q), high = 0.2 + Math.random() * 1.1, mouth = () => { const h = hornOf(imp); return { x: h.x, y: 0.42, z: h.z }; };
     effects.arcTo('lightning', () => ({ x: at.x + Math.sin(a) * r, y: high, z: at.z + Math.cos(a) * r }), mouth, 150, 0.7 + 1.1 * q, 0.1);
-  }
-  /** The zap: a thin bolt that is there at once, along the whole way that the ground showed. */
-  const zapped = new Map<number, number>();
-  function zap(imp: SeenImp, now: number) {
-    if (!effects || now - (zapped.get(imp.id) ?? -1e9) < 900) return;
-    zapped.set(imp.id, now); lift(imp); busy = Math.max(busy, now + 700);
-    const a = hornOf(imp), long = Math.max(0.5, wayIn(imp.form) - HORN.long), dir = imp.facing, high = aboveYou(a.x, a.z), to = { x: a.x + Math.sin(dir) * long, z: a.z + Math.cos(dir) * long }, up = aboveYou(to.x, to.z) - high;
-    const from = () => ({ x: a.x, y: 0.55, z: a.z }), end = () => ({ x: to.x, y: 0.4 + up, z: to.z });
-    effects.arcTo('lightning', from, end, 300, 2.3, 0.01, { punch: 1.7, wild: 0.6 }); effects.arcTo('lightning', from, end, 220, 1.1, 0.03, { wild: 1.8 });
-    effects.flash(a.x, 0.6, a.z, 1.8, 0.25); effects.open('lightning', end, dir, 0.6, 0.6, []);
-    for (let k = 0; k < 3; k++) rings.push({ x: a.x, y: 0.55, z: a.z, dir, at: now + k * 40, size: 0.5 - 0.1 * k, life: 260, speed: 22, thick: 0.7 });
-  }
-  /** For as long as somebody is slow, one small arc after the other crackles across them, so that everyone sees that the zap still holds them. Only a few, and thin, because it goes on for seconds. */
-  const numb = new Map<number, { ends: number; next: number; side: number }>();
-  function sparks(now: number) {
-    if (!effects) return;
-    for (const [who, n] of numb) {
-      const at = game.people.get(who)?.shown;
-      if (now >= n.ends || !at) { numb.delete(who); continue; }
-      busy = Math.max(busy, now + 400);
-      if (now < n.next) continue;
-      n.next = now + 150; n.side = -n.side; lift(at);
-      // Across the front of the robe, from one side to the other, and it goes along with them. The face stays clear.
-      let last = { x: at.x, z: at.z }; const here = () => { const p = game.people.get(who)?.shown; if (p) last = { x: p.x, z: p.z }; return last; };
-      const { side } = n, low = 0.12 + Math.random() * 0.3, high = low + 0.1 + Math.random() * 0.25, r = 0.27 + Math.random() * 0.08;
-      effects.arcTo('lightning', () => { const p = here(); return { x: p.x - side * r, y: low, z: p.z + 0.12 }; }, () => { const p = here(); return { x: p.x + side * r, y: high, z: p.z + 0.12 }; }, 260, 0.62, 0.12, { front: 0.45, punch: 1.3 });
-    }
   }
   const lift = (at: { x: number; z: number }) => { if (effects) effects.group.position.y = aboveYou(at.x, at.z); };
   function blastOff(way: Way, now: number) {
@@ -290,12 +260,12 @@ function live(game: Game): Scene {
     });
   }
   // The burst of air all around, and the same air on its way in before that. What it looks like belongs to the wind (view/wind/burst.ts).
-  const air = airOf(game), jumping = new Set<number>(), puffing = new Map<number, Gust>();
-  function gust(imp: SeenImp, state: Gust, now: number) {
+  const air = airOf(game), puffing = new Map<number, 'toot' | 'brace'>();
+  function gust(imp: SeenImp, state: 'toot' | 'brace', now: number) {
     if (puffing.get(imp.id) === state) return;
     puffing.set(imp.id, state); const { toot } = hornNow(), pace = paceOf(imp), at = now - imp.t / pace, { x, z } = imp;
     if (state === 'toot') air.burst({ element: 'wind', x, z, from: 0.5, far: toot.reach * (kindOf(imp).power?.reach ?? 1) + 0.7, at, ends: at + toot.blows });
-    else { const pulls = state === 'brace' && isScary(imp); air.burst({ element: 'wind', x, z, from: 0.35, far: pulls ? SIGNS.oompaw.far : 3, at, ends: at + toot.breath / pace, by: imp, inward: true, air: pulls ? 1.6 : 0.8, things: pulls ? 1.6 : 0.8 }); }
+    else air.burst({ element: 'wind', x, z, from: 0.35, far: 3, at, ends: at + toot.breath / pace, by: imp, inward: true, air: 0.8, things: 0.8 });
   }
 
   const burst = (list: Bit[], x: number, y: number, z: number, count: number, speed: number, size: number, life: number) => { for (let i = 0; i < count; i++) { const a = Math.random() * TAU, v = speed * (0.4 + Math.random() * 0.7); list.push({ x, y, z, vx: Math.sin(a) * v, vy: speed * (0.4 + Math.random() * 0.8), vz: Math.cos(a) * v, at: performance.now(), life: life * (0.7 + Math.random() * 0.6), size: size * (0.6 + Math.random() * 0.8) }); } };
@@ -305,7 +275,7 @@ function live(game: Game): Scene {
 
   return {
     group, first: () => [stripMesh()],
-    welcome() { stones.clear(); later.length = 0; rings = []; effects?.clear(); coats.clear(); bits = []; crumbs = []; heals = []; cracks = []; scars = []; tunnels.clear(); puffing.clear(); jumping.clear(); numb.clear(); },
+    welcome() { stones.clear(); later.length = 0; rings = []; effects?.clear(); coats.clear(); bits = []; crumbs = []; heals = []; cracks = []; scars = []; tunnels.clear(); puffing.clear(); },
     news(message) {
       const m = message as CragNews, now = performance.now();
       switch (m.t) {
@@ -319,7 +289,6 @@ function live(game: Game): Scene {
           break;
         }
         case 'crack': crack(m, now); break;
-        case 'numb': if (m.left > 0) numb.set(m.who, { ends: now + m.left, next: 0, side: 1 }); else numb.delete(m.who); break;
         case 'aim': case 'blast': {
           const way: Way = Array.from({ length: m.way.length / 2 }, (_, i) => ({ x: m.way[i * 2]!, z: m.way[i * 2 + 1]! }));
           if (m.t === 'aim') { const imp = fight.imps.get(m.by); if (imp?.kind === 'oompaw') { const s = staves.get(m.by) ?? stave(m.by); if (m.still) s.still = way.length ? way : null; else s.way = way; } } else { blastOff(way, now); sound('blast', way[0]!); }
@@ -358,15 +327,11 @@ function live(game: Game): Scene {
         lying.push(matrix(mix(c.from.x, c.x, q), mix(0.75, 0.17, q) + hump(q) * 0.95, mix(c.from.z, c.z, q), [q * TAU * (q < 1 ? 1 : 0), by * 1.7, 0], 1.12, 1.12 * (q < 1 ? 1 : 0.72 + 0.16 * Math.exp(-(now - c.at - 460) / 130))));
       }
       const loud = new Set<number>();
-      sparks(now);
-      for (const id of jumping) { const imp = fight.imps.get(id); if (imp?.state !== 'spring') { jumping.delete(id); if (imp && imp.state !== 'dead') { fight.note({ t: 'slam', x: imp.x, z: imp.z }); const { size = 1, reach = 1 } = kindOf(imp).power ?? {}; air.burst({ body: 'totter', x: imp.x, z: imp.z, from: 0.5, far: CLOSERS.totter.wide * size * reach, at: now, ends: now + 380, air: 1.3 }); } } }
       for (const imp of fight.imps.values()) {
         if (imp.kind === 'oompaw' && (imp.state === 'wind' || imp.state === 'blow')) {
           loud.add(imp.id); showStave(imp, now); if (imp.state === 'wind') charge(imp, now);
         }
         if (imp.kind === 'oompaw' && (imp.state === 'toot' || imp.state === 'brace')) gust(imp, imp.state, now); else puffing.delete(imp.id);
-        if (imp.kind === 'oompaw' && imp.state === 'crouch') charge(imp, now, CLOSERS.oompaw.wind); else if (imp.kind === 'oompaw' && imp.state === 'spring') zap(imp, now);
-        if (imp.kind === 'totter' && imp.state === 'spring') jumping.add(imp.id);
         if (imp.kind === 'fleecer' && (imp.state === 'snarl' || imp.state === 'snap')) { loud.add(imp.id); jaw(imp); }
         const dizzy = imp.state === 'topple' || imp.state === 'dizzy', high = imp.kind === 'bellstilt' ? 1.35 : imp.state === 'topple' ? 1 : imp.kind === 'fleecer' ? 1.45 : 1.75;
         if (dizzy) for (let i = 0; i < 4; i++) { const a = now * 0.004 + i / 4 * TAU; around.push(matrix(imp.x + Math.sin(a) * 0.55, high + Math.sin(a * 2) * 0.07, imp.z + Math.cos(a) * 0.55, [0, 0.733, now * 0.003 + i], 1.15)); }

@@ -29,8 +29,6 @@ export const WISHES = {
   glaze: simple('glazed_carrots', 'Unicorn carrots, hot and shiny from the pan. Maybe then I’ll find what I lost.', { cloudberry_seed: 2, amber: 3 }),
   roast: simple('squash_roast', 'I can’t stop thinking about squash with a brown crust. Two acorn squashes and a bellsquash, in a hot pan.', { golden_acorn: 1, amber: 3 }),
   crumble: simple('cloudberry_crumble', 'Warm cloudberries, baked until the top cracks. I’d carry your bags for that.', { edelweiss_seed: 2, amber: 3 }),
-  syrup: simple('elderberry_syrup', 'Pick elderberries, and then more elderberries, and let them simmer until they stick to the spoon.', { bilberry_seed: 2, amber: 3 }),
-  tea: simple('edelweiss_tea', 'High up, they make tea from a white flower. Only the flower and hot water. I never got that far.', { golden_acorn: 1, amber: 3 }),
 
   skillet: special('picnic_skillet', 'My picnic basket was robbed on the road. If you catch the thief, fry the sausage with two dewberries.', { golden_acorn: 1, amber: 2 }),
   omelet: special('whirly_omelet', 'The imps have stolen sausages again! Whirl one around in a hot pan with two heartbeets, please.', { edelweiss_seed: 1, amber: 2 }),
@@ -49,11 +47,11 @@ export const wishInfo = (id: WishId): Wish => WISHES[id];
 /** After so many requests there is a gift on top: the page of a recipe, or an heirloom seed once Ondalo has no page left. */
 export const GIFT_EVERY = 3;
 /** So many times as much comes back for a better version of a dish. */
-export const TIMES_FOR: Readonly<Record<Version, number>> = { plain: 1, tasty: 2, delicious: 4, exquisite: 5 };
+export const TIMES_FOR: Readonly<Record<Version, number>> = { plain: 1, tasty: 2, delicious: 4 };
 
-/** What someone would hand over for this, or null while they don't have it. Plain dishes go first, and the best ones last. */
+/** What someone would hand over for this, or null while they don't have it. Plain dishes go first, and delicious ones last. */
 export function handsOver(bag: Readonly<Items>, { wants, many }: Wish): { item: ItemId; version: Version } | null {
-  const all: ItemId[] = !isDishId(wants) ? [wants] : [wants, ...(wants === 'star_salad' ? [FINE_SALAD] as const : []), inVersion(wants, 'tasty'), ...(wants === 'star_salad' ? [shining(FINE_SALAD)] : []), inVersion(wants, 'delicious'), inVersion(wants, 'exquisite')];
+  const all: ItemId[] = !isDishId(wants) ? [wants] : [wants, ...(wants === 'star_salad' ? [FINE_SALAD] as const : []), inVersion(wants, 'tasty'), ...(wants === 'star_salad' ? [shining(FINE_SALAD)] : []), inVersion(wants, 'delicious')];
   const item = all.find(one => (bag[one] ?? 0) >= many);
   return item ? { item, version: versionOf(item) } : null;
 }

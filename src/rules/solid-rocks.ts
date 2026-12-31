@@ -39,15 +39,13 @@ export const GREATS: readonly { readonly wide: number; readonly most: number }[]
   { wide: 0.7, most: 4.6 }, { wide: 0.72, most: 4.2 }, { wide: 0.74, most: 4.8 }, { wide: 0.82, most: 4.8 }, { wide: 0.84, most: 5.2 }, { wide: 0.86, most: 5.6 },
 ];
 
-/** The circles that fill the outline of a great boulder. */
-export const greatSolids = (s: Pick<Scenery, 'id' | 'x' | 'z' | 'size'>, shape: number): Solid[] => boulders[shape]!.flatMap(([x, z, r]): Solid[] => { const at = { x: s.x + x! * s.size, z: s.z + z! * s.size }, radius = r! * s.size; return radius > WIDEST ? disc(at.x, at.z, radius, s.id) : [{ ...at, radius, of: s.id, ...(radius > 0.45 && { tall: true as const }) }]; });
 /** The same land, where nobody walks into the sides of a rock. All scenery keeps its place and number. */
 export function withSolidRocks(land: WorldMap, gaps = GAPS): WorldMap {
   const solids: Solid[] = [...land.solids ?? []], by = land.wild?.falls ?? { x: 0, z: 0 };
   for (const s of land.scenery) {
     if (s.kind !== 'rock') continue;
     if (s.shape !== undefined) {
-      solids.push(...greatSolids(s, s.shape));
+      for (const [x, z, r] of boulders[s.shape]!) { const at = { x: s.x + x! * s.size, z: s.z + z! * s.size }, radius = r! * s.size; solids.push(...(radius > WIDEST ? disc(at.x, at.z, radius, s.id) : [{ ...at, radius, of: s.id, ...(radius > 0.45 && { tall: true as const }) }])); }
       continue;
     }
     const inHollow = s.look !== undefined, which = clumpOf(s, inHollow);
