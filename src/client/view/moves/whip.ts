@@ -8,7 +8,7 @@ import { near, PARTS, TURNS, type Body, type PartOf } from './body';
 /** Everyone in the game swings this way since 28 December 2026. on: off only to compare it with the swings from before. much: how far apart the parts of the body are in time, how far the arm drags the blade, and how high the loops go. 1 is the usual, 0 has none of it. */
 export const WHIP = { on: true, much: 1, /** How long the weapon hangs back behind the body and the arm, as a share of the usual. */ lag: 1 };
 /** Who has it so far. The others follow one by one. */
-export const WHIPPED: ReadonlySet<WeaponName> = new Set(['moonsliver', 'frostfang', 'nightglass_halberd', 'harvest_sickle', 'thorn_sword', 'greatsword', 'cloud_staff', 'moonwood_lantern', 'acorn_maul', 'bellringer', 'acorn_shield', 'silver_shield']);
+export const WHIPPED: ReadonlySet<WeaponName> = new Set(['moonsliver', 'frostfang', 'nightglass_halberd', 'harvest_sickle', 'thorn_sword', 'greatsword', 'cloud_staff', 'moonwood_lantern', 'acorn_maul', 'bellringer', 'acorn_shield', 'silver_shield', 'nightglass_shield']);
 
 /** When a strike sets off, how long it is on its way, how long it stays where it ended, and when it comes to rest, in milliseconds. */
 interface Strike { from: number; for: number; stays?: number; rest: number; tracks?: Tracks; /** It is drawn back slower and slower until its weight hangs still, and comes down from there. With `tracks` it always does. */ hangs?: boolean; /** Where a blade that comes down from above is on its way back, when, and which way and how fast it goes there (for each millisecond). */ via?: { at: number; points: Points; goes: { yaw: number; elev: number } } }

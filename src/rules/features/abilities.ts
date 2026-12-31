@@ -66,6 +66,12 @@ const everyOf = (piece: SlotBuild, ability: Ability): number => (ability.slower?
 export function isWaiting(adventure: Adventure, player: Player, slot: PressSlot): boolean {
   return !!pressed(buildOf(adventure, player), slot) && (waitsIn(adventure).get(keyOf(adventure, player, slot)) ?? 0) > adventure.now;
 }
+/** Makes the right click that somebody has just used wait longer, in milliseconds. */
+export function laterRight(adventure: Adventure, player: Player, ms: number) {
+  const all = waitsIn(adventure), key = keyOf(adventure, player, 'offhand'), ready = Math.max(adventure.now, all.get(key) ?? 0) + ms, left = ready - adventure.now;
+  all.set(key, ready);
+  adventure.news('abilities', { slot: 'offhand', ready: left, every: left } satisfies AbilityNews as Note, player);
+}
 /** Makes it ready this much sooner, in milliseconds. */
 export function sooner(adventure: Adventure, player: Player, slot: PressSlot, ms: number) {
   const build = buildOf(adventure, player), piece = pressed(build, slot), ability = piece && ABILITIES[piece.item], all = waitsIn(adventure), key = keyOf(adventure, player, slot), left = Math.max(0, (all.get(key) ?? 0) - adventure.now - ms);

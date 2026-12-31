@@ -186,6 +186,12 @@ export const WEAPONS = {
     { time: 210, contact: 105, damage: 8, stagger: 7, push: 0.4, pull: 0.9, reach: 1.5, arc: Math.PI, charges: true, leads: true },
     { time: 640, contact: 105, damage: 12, stagger: 14, push: 3, pull: 0.9, reach: 1.6, arc: Math.PI, charges: true },
   ], special: { time: 640, contact: 350, damage: 16, stagger: 20, push: 0, pull: 0, reach: 7.5, line: 0.95, charges: true, throws: true } },
+  /** Two heavy shoves with all of its face, and then it comes down on the ground with everything that it has stored (nightglass-shield.ts). It begins heavily, like the Acorn Shield, and stays heavy. */
+  nightglass_shield: { reach: 1.4, arc: 1.2, most: 8, hearts: 0, from: 4, moves: [
+    { time: 600, contact: 280, damage: 13, stagger: 26, push: 1.5, pull: 0.5, reach: 1.5, arc: 1, charges: true },
+    { time: 620, contact: 270, damage: 13, stagger: 26, push: 1.5, pull: 0.5, reach: 1.5, arc: 1, charges: true },
+    { time: 860, contact: 400, damage: 14, stagger: 20, push: 0, pull: 0.4, reach: 1.7, arc: Math.PI, charges: true },
+  ], special: { time: 900, contact: 478, damage: 16, stagger: 20, push: 0, pull: 0, reach: 2.6, arc: Math.PI, charges: true } },
   /** It takes both hands. Three slashes to and fro, the third the biggest, and two hits from a whole turn of the body. How it moves is one curve over all five, with these times in it (client/view/moves/storm-dance.ts), so change both together. Its special is in storm-staff.ts. */
   storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
     { time: 320, contact: 185, damage: 8, stagger: 7, push: 1.4, pull: 0.25, charges: true },
@@ -196,7 +202,7 @@ export const WEAPONS = {
   ], special: { time: 520, contact: 95, damage: 27, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
 /** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */
-const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', nightglass_halberd: 'greatsword', bellringer: 'acorn_maul', ramhorn_bow: 'willow_bow', cloud_staff: 'bloom_staff', moonwood_lantern: 'bloom_staff', storm_staff: 'greatsword', silver_shield: 'acorn_shield' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };
+const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', nightglass_halberd: 'greatsword', bellringer: 'acorn_maul', ramhorn_bow: 'willow_bow', cloud_staff: 'bloom_staff', moonwood_lantern: 'bloom_staff', storm_staff: 'greatsword', silver_shield: 'acorn_shield', nightglass_shield: 'acorn_shield' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };
 /** A weapon with ways of its own. */
 export type Kin = Exclude<WeaponName, keyof typeof KIN>;
 export function kinOf(name: WeaponName): Kin;

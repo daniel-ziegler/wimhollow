@@ -311,17 +311,17 @@ function farmGoal(game: Game, { farm }: GoalsNews): Goal[] {
 /** The area where the enemies live that drop this, on land that has one. */
 const homeOf = ({ land: { map } }: Game, item: ItemId) => map.places?.regions.find(r => DROPS[r.kind] === item);
 /** Where each game last looked for water, and what it found. Moving this far, in tiles, makes it look again, and it looks this far. */
-const PONDS = new WeakMap<Game, { from: { x: number; z: number }; at: { x: number; z: number } | null }>(), LOOKS_AGAIN = 4, LOOKS_FAR = 90;
+const PONDS = new WeakMap<Game, { from: { x: number; z: number }; at: { x: number; z: number } | null }>(), LOOKS_AGAIN = 4, LOOKS_FAR = 90, AT_WATER = 0.5;
 /** Down the screen, along the ground. */
 const DOWN = { x: 0.6691, z: 0.7431 };
-/** The nearest place where you can stand and fill a pail, with no tree in front that would hide you. */
+/** The nearest place where you can stand and fill a pail, with no tree in front that would hide you. Right at the water, so that E works for whoever stops a step before it. */
 function pondNear(game: Game): { x: number; z: number } | null {
   const { x, z } = game.position, known = PONDS.get(game);
   if (known && Math.hypot(known.from.x - x, known.from.z - z) < LOOKS_AGAIN) return known.at;
   let at: { x: number; z: number } | null = null;
   for (let far = 0; far < LOOKS_FAR && !at; far++) for (let i = 0, all = Math.max(1, Math.ceil(far * 3)); i < all && !at; i++) {
     const p = { x: x + Math.sin(i / all * Math.PI * 2) * far, z: z + Math.cos(i / all * Math.PI * 2) * far };
-    if (byWater(game.land, p) && [0, 1.2, 2.4, 3.6].every(down => game.land.isFree(p.x + DOWN.x * down, p.z + DOWN.z * down, 0.3))) at = p;
+    if (byWater(game.land, p) && game.land.map.wild!.shore(p.x, p.z) < AT_WATER && [0, 1.2, 2.4, 3.6].every(down => game.land.isFree(p.x + DOWN.x * down, p.z + DOWN.z * down, 0.3))) at = p;
   }
   PONDS.set(game, { from: { x, z }, at });
   return at;
