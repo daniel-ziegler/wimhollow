@@ -8,7 +8,7 @@ Read this before you draw or restyle anything that a player sees: creatures, the
 
 **Buttons are light beige, never yellow**, because Becca asked for that: `--button`, `--button-top` for the light edge or whatever is chosen, and `--button-lit` under the mouse, all in `client/ui/style.css`. A plain `button` gets it by itself.
 
-**The mouse has cursors of its own** (`client/cursor.ts`): an arrow cut like a leaf, a mitten over what can be pressed, and a blue glow while you attack. Go on writing `cursor: pointer`, `default`, `grab` or `grabbing` in the styles, and `vite.config.ts` puts the pictures there. In code, write `var(--cursor-grab, grab)`. The browser moves them itself, so never draw anything behind the mouse on the page: that would lag.
+**The mouse has cursors of its own** (`client/cursor.ts`): a small, clean arrow, which turns green over what can be pressed and glows blue along its outline while you attack. Two other looks are there to try on team pages, with `?cursor=sword` and `?cursor=spirit`. Go on writing `cursor: pointer`, `default`, `grab` or `grabbing` in the styles, and `vite.config.ts` puts the pictures there. In code, write `var(--cursor-grab, grab)`. The browser moves them itself, so never draw anything behind the mouse on the page: that would lag.
 
 **Every creature, friend or enemy, has one look**, which Becca chose and wants every new one to follow. `view/features/imp.ts`, `cub.ts` and `hogs.ts` show it, and the pieces are in `client/view/face.ts` and `ink.ts`:
 - **Eyes** are simple: `eye(w, h)`, almost all pupil in one warm dark brown, with a thin white rim and nothing else. No colored iris, no glints, no huge glossy eyes. Set them into the head, not on top of it.

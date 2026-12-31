@@ -2,7 +2,6 @@
 import type { Adventure } from '../adventure';
 import { guardedBy } from './aid';
 import { CALM, FALLS, REVIVE, wakesAt } from './revive';
-import { STEP_MS, WALK_SPEED } from '../config';
 import { isShield, lacksQuiver, wearOf, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
 import { DAGGERS } from './dagger-rounds';
@@ -190,7 +189,7 @@ export const WEAPONS = {
     { time: 520, contact: 290, damage: 18, stagger: 16, push: 0, pull: 0.5, reach: 3.7, line: 0.75, charges: true, leads: true },
     { time: 250, contact: 80, damage: 10, stagger: 10, push: 0.6, pull: 0, reach: 3.8, line: 0.9, charges: true, gathers: 1.6, leads: true },
     { time: 1030, contact: 415, damage: 42, stagger: 36, push: 1.4, pull: 0.3, reach: 3.1, line: 1.2, charges: true },
-  ], special: { time: 1200, contact: 270, damage: 30, stagger: 18, push: 3, pull: 0, reach: 3, arc: Math.PI, charges: true, afar: true } },
+  ], special: { time: 880, contact: 200, damage: 30, stagger: 18, push: 3, pull: 0, reach: 3, arc: Math.PI, charges: true, afar: true } },
   /** Two short blades, one in each hand. They are quick and light, reach hardly further than an arm, and you walk nearly as fast as ever. All their numbers are in dagger-rounds.ts. */
   nightglass_daggers: DAGGERS,
   /** With the newer kind of gear a shield is a weapon, safe and heavy: a bash from the right, one from the left, and then a bigger one that charges ahead with the whole body. The first two hardly push, or the last would miss. What its right click does is in shield.ts. */
@@ -295,7 +294,6 @@ const MERCY = 3;
 export const MOST_LATE = 3;
 /** Whoever got out of a blow that way is safe for this long, because the same one may still touch them. */
 const LET_OFF = 200;
-const STRIDE = WALK_SPEED * STEP_MS / 1000;
 const SEE = 30, SHARE_EVERY = 2;
 
 /** How hard enemies bite on the longer first trail, where people fight for the first time. */
@@ -573,11 +571,7 @@ class Fight {
     if (adventure.gear) for (const less of HURTS) damage = less(adventure, player, damage);
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
     if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
-    else if (!fedOf(player).steady) {
-      const body = { x: player.x, z: player.z, facing: 0 }, parts = Math.ceil(push / STRIDE);
-      for (let i = 0; i < parts; i++) adventure.land.walk(body, { dx: Math.sin(dir) * push / parts / STRIDE, dz: Math.cos(dir) * push / parts / STRIDE });
-      adventure.moveTo(player, body.x, body.z);
-    }
+    else if (!fedOf(player).steady) adventure.push(player, dir, push);
     adventure.news('combat', { bit: player.id, health: hero.health, dir: round(dir), did: round(damage) });
     if (adventure.gear) for (const heard of HURT) heard(adventure, player, foe);
   }

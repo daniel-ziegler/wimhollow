@@ -433,8 +433,8 @@ describe('healing', () => {
       for (let ms = STEP_MS; ms < 1600; ms += STEP_MS) { on += away * STEP_MS / 1000; Object.assign(foe, { state: 'hurt', since: m.now(), x: X, z: Z + on }); m.run(STEP_MS); if (foe.hp < hp) { hits.push({ ms, on }); hp = foe.hp; } }
       if (away && far > own.reach - 1.5) { expect(hits.length, name).toBeLessThan(2); continue; }
       expect(hits.length, name).toBe(1); const [{ ms, on: where }] = hits as [{ ms: number; on: number }];
-      // It leaves somewhere between two steps, so it can be nearly one step further.
-      expect(lightAt(own.reach, ms + 2 * STEP_MS), name).toBeGreaterThan(where - 0.7); if (ms) expect(lightAt(own.reach, ms), name).toBeLessThan(where);
+      // It leaves somewhere between two steps, so it can be nearly one step further, and it runs ahead of the drawn one by nearly another (AHEAD in cloud-staff.ts).
+      expect(lightAt(own.reach, ms + 3 * STEP_MS), name).toBeGreaterThan(where - 0.7); if (ms) expect(lightAt(own.reach, ms), name).toBeLessThan(where);
     }
   });
   it('and whoever lets go of the wand walks freely once the blow is out, but can\'t attack as fast by letting go between two blows', () => {
