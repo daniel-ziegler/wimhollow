@@ -34,6 +34,7 @@ import { fits, needsPendant, pack, unpack } from '../src/rules/patchwork';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
 import type { Thing } from '../src/rules/things';
 import { FIRST, KNOWN, TEACHES } from '../src/rules/teaches';
+import { notePulling } from '../src/rules/pulling';
 import { World, type Player } from '../src/rules/world';
 import { RECIPES, type ItemId } from '../src/rules/items';
 import { RELEASES, SPIRIT } from '../src/rules/spirit';
@@ -617,6 +618,7 @@ describe('food', () => {
   it('gives one more of every fifth plant with a Nutty dish, from the ground and for each plant that a sickle reaps', () => {
     const reap = (nutty: boolean) => {
       const m = meadow(), ada = m.join('Ada', X, Z, 'edelweiss_tea', 'harvest_sickle'), rounds = 250, crops = { glowcap: 0, heartbeet: 0 };
+      notePulling(m.adventure, false); // At once, as it is about how many.
       if (nutty) m.adventure.remember(`cooking:seasoned:${m.adventure.key(ada)}`, { edelweiss_tea: ['acorn_squash'] });
       eatNow(m.adventure, ada, 'edelweiss_tea'); m.run(100);
       const count = (item: 'glowcap' | 'heartbeet') => { crops[item] += m.adventure.bag(ada)[item] ?? 0; m.adventure.take(ada, { [item]: m.adventure.bag(ada)[item] ?? 0 }); };
