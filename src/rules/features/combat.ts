@@ -161,11 +161,11 @@ export const WEAPONS = {
     { time: 210, contact: 100, damage: 5, stagger: 3, push: 0.2, pull: 0.15, arc: Math.PI },
     { time: 560, contact: 190, damage: 14.5, stagger: 16, push: 2.6, pull: 0.45, reach: 1.6, line: 0.5 },
   ], special: { time: 460, contact: 215, damage: 17.5, stagger: 14, push: 1.2, pull: 0, reach: 1.7, line: 0.55, charges: true } },
-  /** With the newer kind of gear a shield is a weapon, safe and heavy: two slashes with its rim, and a bash with all of it. What its right click does is in shield.ts. */
+  /** With the newer kind of gear a shield is a weapon, safe and heavy: a bash with all of it, a breath, and two quick slashes with its rim right behind each other. The Wooden Sword goes the other way around and builds up to its smash, because Tobias found the two too much alike. The bash hardly pushes, or the slashes would miss. What its right click does is in shield.ts. */
   acorn_shield: { reach: 1.25, arc: 1.6, most: 6, hearts: 0, from: 3.8, moves: [
-    { time: 340, contact: 145, damage: 5, stagger: 6, push: 2, pull: 0.15 },
-    { time: 340, contact: 150, damage: 5, stagger: 6, push: 2, pull: 0.15 },
-    { time: 800, contact: 340, damage: 14, stagger: 30, push: 8, pull: 0.5, reach: 1.45, arc: 0.95, charges: true },
+    { time: 630, contact: 280, damage: 11, stagger: 26, push: 2, pull: 0.5, reach: 1.45, arc: 0.95, charges: true },
+    { time: 240, contact: 138, damage: 5, stagger: 6, push: 1.2, pull: 0.2, leads: true },
+    { time: 610, contact: 127, damage: 8, stagger: 10, push: 3, pull: 0.2 },
   ], special: { time: 520, contact: 250, damage: 12, stagger: 14, push: 2, pull: 0, reach: 4.2, line: 0.45, charges: true, throws: true } },
   /** Two quick slashes, a breath, two more, and then three whole turns with the shield held out, which carry you forward and hit all around. They follow each other by themselves, and stop in front of whoever is in the way. How it and the Acorn Shield fly with the right click is THROWS in shield.ts, and the next strike waits until they are caught. */
   silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, pause: 670, moves: [
