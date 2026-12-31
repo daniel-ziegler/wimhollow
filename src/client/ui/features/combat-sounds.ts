@@ -317,7 +317,7 @@ export class FightSounds {
         // Wood that creaks a little while the string goes back. The shot itself is under 'bow'.
         // A crossbow is drawn already. Before the huge bolt it creaks as they brace.
         else if (h.weapon === 'emberwood_crossbow') { if (h.move === 5) { tone(t + 0.03, 0.26, 120 * p, 210 * p, 0.05, 'sawtooth'); hiss(t + 0.02, 0.28, 300, 900, 0.14, 0.2); } else if (h.move > 5) hiss(t, 0.2, 500 * p, 2200 * p, 0.4, 0.08); }
-        else if (kinOf(h.weapon) === 'willow_bow') { const long = h.weapon === 'ramhorn_bow' ? 0.58 : 0.38; if (h.move === 2) { tone(t + 0.03, long - 0.04, 150 * p, 330 * p, 0.05, 'sawtooth'); hiss(t + 0.02, long, 380, 1500, 0.14, long - 0.06); } else hiss(t, 0.08, 600 * p, 1500 * p, 0.12, 0.06); }
+        else if (kinOf(h.weapon) === 'willow_bow') { const great = h.weapon === 'emberwood_greatbow', long = great ? h.move === 2 ? 0.56 : 0.32 : h.weapon === 'ramhorn_bow' ? 0.58 : 0.38; if (h.move === 2 || great) { tone(t + 0.03, long - 0.04, 150 * p, 330 * p, 0.05, 'sawtooth'); hiss(t + 0.02, long, 380, 1500, 0.14, long - 0.06); } else hiss(t, 0.08, 600 * p, 1500 * p, 0.12, 0.06); }
         // It scrapes over the ground, comes around with a deep hum, and falls back to the ground. The last one hangs in the air and comes down with all its weight.
         else if (h.weapon === 'bellringer') {
           if (h.move < 2) { const at = h.move ? 0.115 : 0.11; hiss(t + 0.02, 0.3 + at, 160, 420, 0.22, 0.2); hiss(t + 0.29 + at, 0.3, 170 * p, 1300 * p, 0.85, 0.17); tone(t + 0.29 + at, 0.34, 62 * p, 150 * p, 0.5, 'triangle'); hiss(t + 0.68 + at, 0.14, 420, 120, 0.3, 0.01); }
