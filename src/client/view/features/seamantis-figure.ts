@@ -1,5 +1,6 @@
 // The Seamantis: an orchid mantis who sews. Petals for a skirt, a pincushion for a hat, and one big pair of scissors for both arms. In tiles, looking along +z.
 import * as THREE from 'three';
+import type { BladeEnd } from './blade-trail';
 import type { Core } from './cores';
 import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
 import { BOSS } from '../../../rules/features/bosses';
@@ -150,6 +151,12 @@ export class SeamantisFigure extends BossFigure {
   }
   /** The tips of the blades and the pivot, in the world, for what flies off them. */
   tip(out: THREE.Vector3) { return this.scissors.localToWorld(out.set(0, 0, 1.6)); }
+  /** Where the points of her scissors are, and how far down the blades their wind reaches. */
+  blades(): BladeEnd[] {
+    this.scissors.updateWorldMatrix(true, true);
+    const all = this.halves.map((h, i): BladeEnd => ({ tip: new THREE.Vector3(i ? 0.03 : -0.03, 0, 1.8).applyMatrix4(h.matrixWorld), inner: new THREE.Vector3(0, 0, 0.75).applyMatrix4(h.matrixWorld) }));
+    return this.open > 0.22 ? all : [{ tip: all[0]!.tip.lerp(all[1]!.tip, 0.5), inner: all[0]!.inner.lerp(all[1]!.inner, 0.5) }];
+  }
   spool(out: THREE.Vector3) { return this.chest.localToWorld(out.set(0.5, 0, -0.12)); }
 
   protected move(act: string, age: number, seconds: number, more: Record<string, unknown>) {
