@@ -199,10 +199,10 @@ export function gainedAt(craft: Craft, level: number): Gained[] {
 export const newAt = (craft: Craft, level: number): Gained[] => { const before = gainedAt(craft, level - 1); return gainedAt(craft, level).filter(({ name, value }) => before.find(line => line.name === name)?.value !== value); };
 /** What there is to pick at this level, in a few words, or nothing. */
 export const pickAt = (craft: Craft, level: number): string => { const many = isBigJump(level) ? knacksAt(craft, level).length : 0; return many ? `pick one of ${many}` : isFreeAt(craft, level) ? 'pick any one more' : ''; };
-/** What the jump to this level brings in one line, for a small card. */
-export function bringsAt(craft: Craft, level: number): string {
-  const names = isBigJump(level) ? knacksAt(craft, level).map(id => KNACKS[id].name) : [], pick = names.length ? `Pick one: ${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : isFreeAt(craft, level) ? 'Pick any one more that you haven’t taken yet' : '';
-  return [pick, newAt(craft, level).map(({ name, value }) => `${name}: ${value}`).join(', ')].filter(Boolean).join('. ');
+/** What there is to pick at this level with the names of all, for a small card, or nothing. */
+export function picksAt(craft: Craft, level: number): string {
+  const names = isBigJump(level) ? knacksAt(craft, level).map(id => KNACKS[id].name) : [];
+  return names.length ? `Pick one: ${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : isFreeAt(craft, level) ? 'Pick any one more that you haven’t taken yet' : '';
 }
 
 // ---- what teaches ----

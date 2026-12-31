@@ -198,6 +198,16 @@ it('a world from before the camps got land of their own stays as it is, with wha
   for (const thing of things) expect(after).toContainEqual(thing);
   expect(after).toHaveLength(things.length);
 }, 120_000);
+it('a world with camps stays on its own land, with what people built where newer ones have a camp', () => {
+  const site = CAMP_SITES.find(s => s.id === 'beds')!;
+  for (const name of ['camped-2', 'camped-3', 'camped-4'] as const) expect(goesOn(name, WORLDS.divided)).toBe(name);
+  const first = start('camped-4');
+  first.adventure.thing({ id: 90_001, kind: 'storage_chest', x: site.x, z: site.z, state: {} });
+  const next = start(goesOn('camped-4', WORLDS.divided));
+  expect(next.wild.land).toBe('camped-4'); expect(next.adventure.load().things.find(t => t.id === 90_001)).toMatchObject({ x: site.x, z: site.z });
+  // Each still has its own camps, and people get in.
+  for (const [name, camps] of [['camped-3', 11], ['camped-4', 15]] as const) { const map = LANDS[name](); expect(map.camps).toHaveLength(camps); if (name === 'camped-4') expect(map.camps!.find(s => s.id === 'beds')!.x).toBe(519); }
+}, 120_000);
 it('takes bases, puzzles, people and their homes along where the start plateau grew, and leaves what is elsewhere', () => {
   const { adventure, save } = start('divided-8'), put = (id: number, kind: ThingKind, x: number, z: number, state: ThingState = {}) => adventure.thing({ id, kind, x, z, state });
   put(90_001, 'floor', 60.5, 162.5); put(90_002, 'wall', 60, 162.5, { turn: 1 }); put(90_003, 'storage_chest', 62.5, 163.5); put(90_004, 'floor', 480.5, 90.5);
