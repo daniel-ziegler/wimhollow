@@ -205,7 +205,7 @@ function shrineGoal(game: Game): Goal[] {
   const used: Goal[] = justNow && now - last.at <= TICKED ? [{ text: 'Level up at a shrine', done: true, id: `shrine${last.level}`, places: () => [] }] : [];
   // The very first level has its goal before there is enough XP for it, so that people know what it is for.
   const { have, needs } = standingOf(game);
-  if (!shrine && level === 1 && game.intro) return [...used, { text: 'Earn XP, then level up at a shrine', count: `${Math.min(have, needs)}/${needs}`, done: false, id: 'shrine1', reached: () => standingOf(game).level > 1, about: 'now.xp', places: () => [] }];
+  if (!shrine && level === 1 && game.intro) return [...used, { ...(have < needs ? { text: 'Earn XP, then level up at a shrine', count: `${have}/${needs}` } : { text: 'Level up at a shrine' }), done: false, id: 'shrine1', reached: () => standingOf(game).level > 1, about: 'now.xp', places: () => [] }];
   return shrine ? [...used, { text: level > 1 ? 'Level up again, at another shrine' : 'Level up at a shrine', done: false, id: `shrine${level}`, reached: () => standingOf(game).level > level, about: 'now.shrine', places: () => [{ x: shrine.x, z: shrine.z, wide: 2.2, ...STARS }] }] : used;
 }
 /** Where to go for a puzzle that lies in the ground: its sign while it sleeps, the puzzle itself, and then the door of its cave, because people walked up its outside when Wim waited beside it. null where puzzles stand in the open. */
