@@ -1,10 +1,10 @@
-// The bank around the Mushroom Hollow: a slope of grass that people walk up and down anywhere (`bank` in rules/divided-land.ts).
+// The banks around the Mushroom Hollow and down to the Birch Grove: slopes of grass that people walk up and down anywhere (`bank` in rules/divided-land.ts).
 // Everyone walks on flat ground there, so it is only painted: `turf` in forest/paint.ts makes the grass darker where it goes down, and with it every tuft that grows there.
 import * as THREE from 'three';
 import type { Wild } from '../../../rules/forest';
 import { DOWN, rimsOf } from './drops';
 
-const DOTS = 4, REACH = 3.4, ROUND = 6;
+const DOTS = 3, REACH = 3.4, ROUND = 6;
 /** How far it goes out from its rim, for how much its front faces the camera. */
 const wideAt = (front: number) => 1.7 + 1.7 * Math.max(0, front);
 const ss = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
