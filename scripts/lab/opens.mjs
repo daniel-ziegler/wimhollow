@@ -85,7 +85,8 @@ if (parts.includes('plain')) jobs.push(() => run('the plain link, with camps wai
   for (const a of AHEAD) { const f = FRESH.find(f => f.id === a.id); if (!f || (f.round ?? 0) !== (a.round ?? 0)) wrong.push(`AHEAD has round ${a.round ?? 0} of ${a.id}, fresh.ts has ${f?.round ?? 0}`); }
   if (ahead) {
     for (const f of early) { if (await title() !== f.name) wrong.push(`the bar says “${await title()}”, not “${f.name}”`); if (f !== ahead) { await next(); await tick(900); } }
-    await Promise.all([page.waitForNavigation({ timeout: 60_000 }), next()]); if (!page.url().endsWith(`/?test=${camps[0].id}`)) wrong.push(`after ${ahead.id} it went to ${page.url()}`);
+    // The page writes its address anew while it is open, which waitForNavigation takes for a new page.
+    const to = u => u.search === `?test=${camps[0].id}`; await Promise.all([page.waitForURL(to, { timeout: 60_000 }).catch(() => {}), next()]); if (!to(new URL(page.url()))) wrong.push(`after ${ahead.id} it went to ${page.url()}`);
     await page.waitForFunction(() => !document.getElementById('loading') && document.querySelector('#newer .bar .title')?.textContent, null, { timeout: 180_000 }); await tick(1500);
   }
   for (const f of camps) { const is = await title(); if (is !== f.name) wrong.push(`the bar says “${is}”, not “${f.name}”`); if (!page.url().includes(`test=${f === camps[0] ? 'feel' : f.id}`) && !page.url().includes(`test=${f.id}`)) wrong.push(`loading it again would open something else: ${page.url()}`); 
