@@ -1,6 +1,7 @@
 // The cooking station: three ingredients go in, and some mixes make a dish. Everyone shares one recipe book, which fills up as people find mixes that work.
 // A mix that doesn't work gives its ingredients back, and the book writes down that it was tried. The station grows in its place, see rules/station.ts, and then takes more kinds of dishes.
 import type { Adventure, Note } from '../adventure';
+import { chestsBy, stockOf, takeWith } from './storage';
 import { PLAYER_RADIUS, USE_REACH, USE_SLACK } from '../config';
 import { isSaltCount, mostAt, oddsOf, SALT, TEACHES, type Skill } from '../cooks';
 import { cookOf, KNACK, levelAt, type KnackId } from '../professions';
@@ -207,7 +208,7 @@ function start(adventure: Adventure, player: Player, fire: Thing, mix: Part[], s
   const dish = dishOf(mix.map(plainPart)), step = stepOf(fire), how = dish ? DISHES[dish].how : where, times = dish ? Math.max(1, Math.min(wants, mostAt(step, skillOf(adventure, player).learned))) : 1;
   if (how === 'board' || !can(step, how) || spices.length > spicesAt(step) || !goTogether(spices, hasKnack(adventure, player, 'two_tricks') ? TRICKS.most : TRICKS.first) || (how !== 'oven' && !mix.every(isIngredient))) return;
   const once = [...mix, ...spices], salts = Array<Put>(salt).fill(SALT.item), all = Array.from({ length: times }, (): Put[] => [...once, ...salts]).flat();
-  if (fire.state.mix || isDown(adventure, player) || !near(adventure, fire, player) || !adventure.take(player, itemsOf(all))) return;
+  if (fire.state.mix || isDown(adventure, player) || !near(adventure, fire, player) || !takeWith(adventure, player, itemsOf(all), chestsBy(adventure.land, fire))) return;
   const { quick } = cookOf(skillOf(adventure, player).learned);
   // Whatever happens until it is done, nothing is lost.
   keepPot(adventure, player, fire, all);
@@ -269,7 +270,8 @@ function settle(adventure: Adventure, fire: Thing) {
 }
 function grow(adventure: Adventure, player: Player, fire: Thing) {
   const step = stepOf(fire) + 1;
-  if (isDown(adventure, player) || !near(adventure, fire, player) || whyNotGrow(adventure.land, fire, adventure.bag(player), bookOf(adventure).made.length) || !adventure.take(player, STATION[step - 1]!.needs)) return;
+  const chests = chestsBy(adventure.land, fire);
+  if (isDown(adventure, player) || !near(adventure, fire, player) || whyNotGrow(adventure.land, fire, stockOf(adventure.bag(player), chests), bookOf(adventure).made.length) || !takeWith(adventure, player, STATION[step - 1]!.needs, chests)) return;
   adventure.change(fire, { step });
   settle(adventure, fire);
   addPages(adventure, WITH_STEP.slice(0, step).flat());

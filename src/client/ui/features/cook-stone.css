@@ -29,3 +29,9 @@ html[data-look] #hud#hud#hud#hud #cook#cook {
   .cook-level { border-color: var(--iron-dark); background: var(--iron); color: #f6f1e6; .skill { color: #f6f1e6; } }
 }
 @media (max-width: 560px) { html[data-look] #hud#hud#hud#hud #cook#cook .cook-level { background: none; color: var(--l-window-text); .skill { color: var(--l-window-text); } } }
+/* This one comes out of a chest nearby: you carry none, or no more than what is chosen already. */
+#hud #cook .shelf .slot > .chested { position: absolute; left: calc(-7 * var(--p)); top: calc(-7 * var(--p)); display: grid; place-items: center; width: max(38 * var(--p), 1.3rem); height: max(38 * var(--p), 1.3rem); padding: .12rem; box-sizing: border-box; border: 2px solid #35313f; border-radius: 50%; background: #fbf3dc; }
+#hud #cook .shelf .slot > .chested img { position: static; width: 100% !important; height: 100% !important; }
+/* What each spice does: its name in a brown that reads on stone. Eleven of them stand as six and five. */
+html[data-look] #hud#hud#hud #cook .adds b { color: #7a3d12; }
+@media (min-width: 561px) and (min-height: 521px) { html[data-look] #hud#hud#hud #cook .shelf.spices { grid-template-columns: repeat(6, auto); column-gap: calc(22 * var(--p)); } }
