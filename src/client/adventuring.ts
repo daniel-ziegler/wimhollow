@@ -21,6 +21,7 @@ import type { Target } from './hover/info';
 import { lap } from './laps';
 import { actor, others, ownerOf, settle } from './others';
 import { ghostAt, placing } from './placing';
+import { pullsOf } from './pulls';
 import { FEATURE_SCREENS } from './ui/features';
 import type { App, Offer, Screen } from './ui/features/screen';
 import { hint, rest } from './ui/hints';
@@ -73,7 +74,7 @@ export class Adventuring implements App {
   private fought = -Infinity;
 
   constructor(readonly game: Game, private readonly view: View, private readonly links: Links) {
-    this.errand = new Errand(game, thing => this.links.send({ t: 'use', id: thing.id }), text => this.say(text));
+    this.errand = new Errand(game, thing => this.useThing(thing), text => this.say(text));
     this.button.classList.add('now');
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
       if (APART && ELSEWHERE.has(name) && !(name === 'regions' && WORLD === 'isles')) continue;
@@ -199,7 +200,7 @@ export class Adventuring implements App {
   private mark(elapsed: number) {
     const { offer, target, button, view: { outline } } = this, { x, z } = this.game.position;
     outline.point(this.view.portrait ? null : offer?.figure ? { figure: offer.figure } : offer?.thing !== undefined ? { thing: offer.thing } : target && { thing: target.id });
-    const use = offer ?? (target && useOf(target)), at = offer ? offer.at : target && outline.top !== null ? { x: target.x, y: outline.top + OVER, z: target.z } : null;
+    const use = offer ?? (target && { ...useOf(target), ...(pullsOf(this.game).takes(target) && { word: 'Pull' }) }), at = offer ? offer.at : target && outline.top !== null ? { x: target.x, y: outline.top + OVER, z: target.z } : null;
     if (use) label(button, use);
     const fight = fightOf(this.game);
     button.classList.toggle('fight', (fight.nearest(x, z, FIGHTING, true) ?? fight.nearest(x, z, IN_REACH)) !== null);
@@ -229,12 +230,15 @@ export class Adventuring implements App {
   }
   private fighting(now: number) { return now - this.fought < CALMS; }
 
+  /** Everything that E, a click or a tap uses goes through here. */
+  private useThing(thing: Thing) { if (this.screens.every(([, screen]) => screen.uses?.(thing) ?? true)) this.links.send({ t: 'use', id: thing.id }); }
+
   private use() {
     const goal = this.target && gathers(this.target) ? this.target : this.offer || this.target ? null : this.pointed(false);
     if (goal && !this.still) { this.errand.begin(goal); return; }
     const use = this.offer ?? (this.target && useOf(this.target));
     if (use?.optional) rest(use.name);
-    if (this.offer) this.offer.use(); else if (this.target) this.links.send({ t: 'use', id: this.target.id }); else for (const [, screen] of this.screens) screen.spare?.();
+    if (this.offer) this.offer.use(); else if (this.target) this.useThing(this.target); else for (const [, screen] of this.screens) screen.spare?.();
   }
 
   /** The step you asked for, slower while a screen slows you down. */
@@ -259,9 +263,9 @@ export class Adventuring implements App {
     if (this.aimed) return 'tap';
     const under = wand.out ? null : this.links.under(false), goal = this.toGather(under), fighting = this.fighting(performance.now()), near = this.usable(x, z);
     if (goal && !fighting && !this.still) { this.errand.begin(goal); return 'done'; }
-    // A click on an enemy, or in a fight, is a blow. In a fight it also takes what lies there in reach, so neither is lost.
+    // A click on an enemy, or in a fight, is a blow. In a fight it also takes what lies there in reach, so neither is lost. What has to be pulled out waits, because the blow would end that at once.
     const take = goal ?? (under?.side === 'foe' ? null : near);
-    if (take && fighting && !this.still && !wand.out && gathers(take) && useWord(take) && this.reaches(take)) this.links.send({ t: 'use', id: take.id });
+    if (take && fighting && !this.still && !wand.out && gathers(take) && useWord(take) && !pullsOf(this.game).takes(take) && this.reaches(take)) this.useThing(take);
     if (near && under?.side !== 'foe' && !(fighting && gathers(near))) return 'tap';
     return this.screens.some(([, screen]) => screen.press?.(x, z) ?? false) ? 'done' : 'tap';
   }
@@ -286,7 +290,7 @@ export class Adventuring implements App {
     if (this.screens.some(([, screen]) => screen.tap?.(x, z) ?? false)) return true;
     const thing = this.usable(x, z);
     if (!thing) return false;
-    this.links.send({ t: 'use', id: thing.id });
+    this.useThing(thing);
     return true;
   }
 }

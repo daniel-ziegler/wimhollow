@@ -176,6 +176,15 @@ More about the station: The board to chop on belongs to it from step 2. The pot,
 
 **The scroll wheel** over the world, and over the buttons and signs on top of it, goes through what is in the bar (`turn` in `ui/features/bag.ts`), one item for each notch, and past the last or first one to empty hands. It skips empty slots and does nothing while the bag or another window is open. Tobias asked for that. Ctrl with the wheel zooms, and so do two fingers on a trackpad or a phone. Becca had the zoom taken out of the menu on 29 December 2026. Windows with the role `dialog` and everything that scrolls keep the wheel (`keepsWheel` in `client/input.ts`).
 
+## Pulling plants out of the ground
+
+On trial in the lab (`/?test=pull-plants`, or `&pulls` in the address of a stage). Tobias asked for it.
+
+- **What grows is pulled, what only lies there is taken at once.** `ROOTED` in `rules/pulling.ts` lists glowcaps, reeds, brook flax, moon moss and edelweiss, and every wild crop counts by itself. A new thing to gather that grows needs a word there, and a width in `HEAPS` (`client/view/features/gathering.ts`). Whatever somebody dropped lies there, so it is always taken at once. Planters and the sickle don't change.
+- **One press is enough,** and holding E does the same. How long it takes is `PULL.takes`. `rules/features/pulling.ts` holds the use up (`before` in `feature.ts`) and calls `adventure.useNow` once it is over, so the plant's own feature still gives the plant.
+- **It ends** with any new step, a dash, a blow, a hit or a net, and the plant stays. Whoever still holds the direction they came from goes on pulling (`SAME` in `client/ui/features/pulling.ts`).
+- **The switch** is a saved note of the world, like the one in `rules/gathers.ts`. Without it nothing changes, in the look either.
+
 ## Furniture
 
 The 55 pieces are no items and have no recipes. They are one kind of thing, `furniture`, whose state says which `piece` it is, its `way` (in eighths of a turn) and the table that it stands `on`. `rules/furniture.ts` has the packs, their prices at Ondalo and what each piece takes: `SHARES` says how much each of the eleven takes in all, and `stony` how much of that is stone. Browser and server ask the same `refusalOf` whether a piece fits, which also gives the reason in words. Moving a table takes along what stands on it. What someone puts away is kept for them (`kept` in the note `furnishing:<person>`), and so is what hung on a wall that is gone.
