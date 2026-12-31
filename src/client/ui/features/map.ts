@@ -26,6 +26,7 @@ import { paintedBeside } from './map-maker';
 import { MapPicture, pointsOf } from './map-picture';
 import { drawIcon } from './map-icons';
 import { drawItemSign, ITEM_SIGN } from './map-item-sign';
+import { markedOn } from '../../weapon-maps';
 import { placesOn, type MapPlace } from './map-places';
 import { isWaystoneId } from '../../../rules/waystones';
 import { TRAVEL } from '../../waystones';
@@ -127,7 +128,7 @@ export const map: StartScreen = app => {
 
   let picture: MapPicture | null = null, pathed = false, big = false, smallZoom = 1, bigZoom = 1, wanted = 1, bigMost = 1, bigLeast = 1, drawnAt = 0, stale = true, bases: Spot[] = [], floors = new Path2D(), walls = new Path2D();
   /** Where on the map a zoom stays still, the middle of the big map once it was moved, and what the map showed last. */
-  let from: { x: number; y: number } | null = null, middleAt: Spot | null = null, view: (Spot & { k: number }) | null = null;
+  let from: { x: number; y: number } | null = null, middleAt: Spot | null = null, view: (Spot & { k: number }) | null = null, pointed: (Spot & { readonly name: string }) | null = null;
   /** All that there is to explore, once it was looked at. */
   let explorable: Explorable | null = null, looksAt: WorldMap | null = null;
   function survey() {
@@ -169,9 +170,9 @@ export const map: StartScreen = app => {
     const paint = () => { if (QUICK || exploredOf(game).size <= FEW || !document.getElementById('loading')) void beside(); else ahead(() => { if (!over()) { const made = new MapPicture(land, pathed); made.reveal(shownOf()); show(made); } }); }, asked = pathed;
     if (land.mountain) void groundReady(land).then(paint); else paint();
   }
-  function grow(to: boolean) {
+  function grow(to: boolean, at: (Spot & { readonly name: string }) | null = null) {
     if (!to) HOME.over();
-    big = to; drawnAt = 0;
+    big = to; drawnAt = 0; pointed = to ? at : null;
     pane.place();
     // The big one always opens with everything on it. The small one stays as you left it.
     bigZoom = wanted = big ? 1 : smallZoom; from = null; middleAt = null;
@@ -186,7 +187,7 @@ export const map: StartScreen = app => {
   });
   // A tap on an icon only says what it is, except on a waystone that you have bought, which takes you there.
   box.addEventListener('click', e => { if (dragged) return; if (HOME.picking && big) { const at = fromMiddle(e); if (view) HOME.tries(shifted(view, at.x / view.k, at.y / view.k)); return; } const to = (e.target as Element).closest<HTMLElement>('#map-names i')?.dataset.go; if (big && isWaystoneId(to)) { grow(false); TRAVEL.to(to); return; } if (!big || !(e.target as Element).closest('#map-names i')) grow(!big); opener.blur(); });
-  HOME.map = grow;
+  HOME.map = (to, at) => grow(to, at);
   grow(false);
 
   /** Zooms towards a spot on the map, from its middle. Without one, towards you. */
@@ -290,7 +291,8 @@ export const map: StartScreen = app => {
 
   /** What the big map shows, from the side of the camera: at first all that you have seen, and zoomed out all of the land. */
   function whole(me: Spot, wide: number, high: number) {
-    const seen = reachOf([me], reachSeen()), room = SQUARE * 2.4;
+    // Also where your weapon maps lead, mostly to land that you haven't seen. Otherwise a map that you have just bought doesn't seem to show anything.
+    const seen = reachOf([me, ...markedOn(game).filter(m => m.step === 'own')], reachSeen()), room = SQUARE * 2.4;
     // Room for the clouds above what you have seen of the start, so that people see that there may be something up there.
     // Whoever has only just begun, far below them, still sees their own land large.
     let { top } = seen;
@@ -369,15 +371,16 @@ export const map: StartScreen = app => {
       paint();
     };
     const solid = (path: Path2D, color: string, line = 2.4) => { pen.lineWidth = line * 2; pen.stroke(path); pen.fillStyle = color; pen.fill(path); };
+    const isPointed = (o: Spot) => pointed !== null && o.x === pointed.x && o.z === pointed.z;
     const at = me.shown, shown: { place: MapPlace; x: number; y: number; wide: number }[] = [];
     // With the whole land on it there are many, so they are smaller until you zoom in.
     const less = !big ? 1 : WHOLE ? Math.min(1, (wide < 500 ? 0.62 : 0.8) * Math.sqrt(bigZoom)) : Math.max(0.62, Math.min(1, Math.sqrt(bigZoom)));
     // Fewer icons are easier to read, so one that would lie on another isn't drawn.
     for (const place of places) {
-      const p = inside(spot(place), place.boss ? 14 : 11);
+      const p = inside(spot(place), place.boss ? 14 : place.shows && big ? 24 : 11);
       if (p.out && place.small) continue;
       // The small map shows only what is in its range, bosses too, and where you should go now. The big one shows them all until you zoom in.
-      if (p.out && (!big || bigZoom > 1 || middleAt) && !place.wanted) continue;
+      if (p.out && (!big || bigZoom > 1 || middleAt) && !place.wanted && !isPointed(place)) continue;
       const wide = 24 * (place.shows ? ITEM_SIGN[place.shows.how] : place.boss || place.go ? 1.1 : place.small ? 0.6 : 0.85) * (big ? 1.15 : 0.9) * small * less;
       const lies = () => shown.find(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.wide + wide) * (WHOLE && big ? 0.34 : 0.42));
       let over = lies();
@@ -386,8 +389,17 @@ export const map: StartScreen = app => {
       if (over && !place.shows) continue;
       shown.push({ place, x: p.x, y: p.y, wide });
     }
+    // The way from you to the place that was asked for.
+    if (big && pointed) {
+      const a = spot(at), b = inside(spot(pointed), 24);
+      pen.setTransform(sharp, 0, 0, sharp, canvas.width / 2, canvas.height / 2);
+      pen.beginPath(); pen.moveTo(a.x, a.y); pen.lineTo(b.x, b.y); pen.lineCap = 'round'; pen.setLineDash([1, 11]);
+      pen.strokeStyle = INK; pen.lineWidth = 7; pen.stroke(); pen.strokeStyle = CREAM; pen.lineWidth = 3.6; pen.stroke(); pen.setLineDash([]); pen.lineCap = 'butt';
+    }
     // The first ones last, so that they lie on top.
     for (const { place, wide, ...p } of [...shown].reverse()) sign(p, wide / 24 / small, 0, () => (place.shows ? drawItemSign(pen, place.shows.item, place.shows.how) : drawIcon(pen, place.icon, place.faded)));
+    /** Whether one of your weapon maps leads to this place of the picture. Its goal then only shines around the weapon and covers neither it nor its name. */
+    const paid = (p: { x: number; y: number }) => shown.some(o => o.place.shows?.how === 'waits' && Math.hypot(o.x - p.x, o.y - p.y) < 22);
     // Also where nobody has been yet, because it is where you are sent.
     const wim = companionOf(game), found = leadsOn(game.position), next: ReturnType<typeof whereNext> = found ? { ...found, wide: 1, deep: 1, tall: 1, count: 0, sign: undefined } : whereNext(game);
     // While Wim leads you, it is the sign for where to go. After the first trail there may be a closer goal beside the story.
@@ -401,13 +413,26 @@ export const map: StartScreen = app => {
         pen.beginPath(); pen.arc(0, 0, 5, 0, 7); pen.strokeStyle = INK; pen.lineWidth = 4; pen.stroke(); pen.fillStyle = NEXT.blue; pen.fill();
         pen.beginPath(); pen.arc(0, 0, 2.1, 0, 7); pen.fillStyle = '#ffffff'; pen.fill();
       });
-      shown.push({ place: { ...next, icon: 'shrine', name: found ? 'The open gate' : next.sign?.name ?? 'Your next goal' }, x: p.x, y: p.y, wide: 20 * small });
+      if (!paid(p)) shown.push({ place: { ...next, icon: 'shrine', name: found ? 'The open gate' : next.sign?.name ?? 'Your next goal' }, x: p.x, y: p.y, wide: 20 * small });
     }
     const goal = wim.here && (picked() === null || isWims) ? wim.leadsTo : null;
     if (goal) {
       const p = inside(spot(goal), 13), now = calm.matches ? 0 : performance.now() / 1000;
       sign(p, big ? 1.5 : 1, 0, () => sparkle(now));
-      shown.push({ place: { ...goal, icon: 'shrine', name: 'Wim is leading you here' }, x: p.x, y: p.y, wide: 30 * small });
+      if (!paid(p)) shown.push({ place: { ...goal, icon: 'shrine', name: 'Wim is leading you here' }, x: p.x, y: p.y, wide: 30 * small });
+    }
+    // Once more, over the light of a goal at the same place.
+    for (const { place, wide: size, x, y } of shown) {
+      if (place.shows?.how !== 'waits') continue;
+      const points = big && isPointed(place), ring = calm.matches ? 0.4 : performance.now() % NEXT.rings / NEXT.rings;
+      if (points) sign({ x, y }, 1, 0, () => { pen.beginPath(); pen.arc(0, 0, 18 + ring * 16, 0, 7); pen.globalAlpha = 1 - ring; pen.strokeStyle = '#ffc93d'; pen.lineWidth = 4; pen.stroke(); pen.globalAlpha = 1; });
+      sign({ x, y }, size / 24 / small * (points ? 1.35 : 1), 0, () => drawItemSign(pen, place.shows!.item, 'waits'));
+      if (points) sign({ x, y }, 1, 0, () => {
+        pen.font = '600 15px Fredoka, sans-serif'; pen.textAlign = 'center'; pen.textBaseline = 'middle';
+        // Inside the map, also beside an edge.
+        const half = pen.measureText(pointed!.name).width / 2 + 10, left = wide / 2 - half - 6, to = Math.max(-left, Math.min(left, x)) - x, down = y > high / 2 - 66 ? -36 : 36;
+        pen.beginPath(); pen.roundRect(to - half, down - 13, half * 2, 26, 13); pen.fillStyle = INK; pen.fill(); pen.fillStyle = CREAM; pen.fillText(pointed!.name, to, down + 1);
+      });
     }
     if (wim.here) {
       const p = inside(spot(wim.at), 9), along = calm.matches || !wim.leading ? 0 : performance.now() % NEXT.rings / NEXT.rings;

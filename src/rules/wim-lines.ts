@@ -117,6 +117,7 @@ export const WIM_LINES = {
   'now.lamps': now('to beat the Pandragon, behind the storm door in the south', 'Everything tasty keeps disappearing down south. Something in there must be very hungry.'),
   'now.stronger': now('to reach level 10, before the two bosses behind the storm doors', 'Those doors can wait. Let’s get you brighter first. Camps are good for that, and the high mountain!'),
   'now.rare': now('to hunt a rare enemy, which is in another area every night', 'Something rare is out there. It moves house every night. So picky.'),
+  'now.camp': now('to clear an enemy camp', 'A whole camp of them! It fills up again every night. Bring a friend and there’s more for everyone.'),
   'now.midnight': now('to face the Seamantis again', 'She’s awake again. She has you in her silk now. Lots of you.'),
   'now.market': now('to find the market', 'The market! It’s behind a door in the cliffs, by the giant trees. Come on, come on.'),
   'now.gate': now('to get off Ondalo’s beach, while its gate is shut', 'There’s a gate in the cliff. It only opens from in here. Lucky us.'),
