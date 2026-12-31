@@ -42,6 +42,8 @@ import { lay } from './patchwork';
 import { allFences, fenceText, holds } from './puzzle-board';
 import { gardensOf, placeOfGarden, puzzlesAt, stepsAt, type CairnPlace } from './puzzle-places';
 import { AT_TABLET, fromRuin, ruinOf } from './ruin';
+import { hasWalked } from './map';
+import { riddlePlaceAt, type RiddlePlace } from '../riddles';
 import { giveSteed } from './steed';
 import { nearlyBeaten } from './toad';
 import { traderSpot } from './trader';
@@ -61,6 +63,8 @@ export interface Stage {
   readonly at?: (adventure: Adventure) => Spot;
   /** They have the Spirit Mount, only here. */
   readonly rides?: true;
+  /** They have walked all over these areas, only here. */
+  readonly been?: readonly RiddlePlace[];
   /** Loose things in the bag, only here. */
   readonly bag?: Items;
   /** What people have from here on: gear, tools, patches, keys. */
@@ -130,6 +134,8 @@ export const STAGES: readonly Stage[] = [
     bag: { reed: 9, glow_gem: 30, amber: 16, glowcap: 20, pale_silk: 4, thistle_tuft: 9, branch: 20, stone: 20, beeswax: 5 } },
   // The old spirit is awake and shows the mount at once (client/ui/features/stump-spirit.ts).
   { id: 'spirit-mount', name: 'Buying the Spirit Mount', about: 'The soup is drunk and Burlwick shows his prize: buy it, get the whistle and name it', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), cooks: true },
+  // Its page of riddles opens at once (client/ui/features/stump-spirit.ts).
+  { id: 'riddles', name: 'What Burlwick knows', about: 'Trade Gem fruits for riddles about where things are found. You have been to some regions and not to others', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), cooks: true, been: ['start', 'woods', 'giants', 'birches', 'hollow', 'foot'] },
   { id: 'mount-bridge', name: 'Riding over a bridge', about: 'The Spirit Mount is yours: call it with V and ride across the river', at: a => { const d = a.land.map.wild?.decks?.find(d => d.long > 0 && Math.hypot(d.x - 57.6, d.z - 274.9) < 1); return d ? { x: d.x - d.cos * 10, z: d.z + d.sin * 10 } : atCamp(); }, cooks: true, rides: true },
   { id: 'farming', name: 'Farming and cooking', about: 'The goals from your first dish to a better kitchen', at: atCamp, cooks: true, gets: { recipe_book: 1 }, bag: { birch_wood: 6, branch: 20, stone: 20, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3, cooking_fire: 1 } },
   {
@@ -174,7 +180,7 @@ export const STAGES: readonly Stage[] = [
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
 /** The stages that a land has a place for. */
-export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.nearly || map.divided) && (!['cook', 'stump-spirit', 'spirit-mount', 'mount-bridge'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
+export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.nearly || map.divided) && (!['cook', 'stump-spirit', 'spirit-mount', 'riddles', 'mount-bridge'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
 export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === id);
 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);
@@ -270,6 +276,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   }
   if (won('bellwether')) clearMist(adventure);
   if (stage.rides) giveSteed(adventure, player);
+  if (stage.been) hasWalked(adventure, player, (x, z) => stage.been!.includes(riddlePlaceAt(land, x, z)));
   if (all.cooks && hasCook(land.map)) { thank(adventure, player); setSpiritStage(adventure, player, id === 'stump-spirit' ? 'sent' : 'done'); }
   if (STAGES.indexOf(stage) > STAGES.findIndex(s => s.id === 'canoe')) adventure.remember(`canoe:rode:${key}`, true);
   if (all.market) openBeachGate(adventure);

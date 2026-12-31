@@ -37,6 +37,15 @@ function around(at: { x: number; z: number }, { size, mountain }: WorldMap): num
   return found;
 }
 
+/** Puts all the land that fits on someone's map, for a stage. */
+export function hasWalked(adventure: Adventure, player: Player, fits: (x: number, z: number) => boolean) {
+  const { size, mountain } = adventure.land.map, first = mountain ? -pastOf(mountain) / SQUARE : 0, last = Math.ceil(size / SQUARE), seen = new Set(seenBy(player));
+  for (let z = first; z < last; z++) for (let x = first; x < last; x++) if (fits((x + 0.5) * SQUARE, (z + 0.5) * SQUARE)) seen.add(z * ROW + x);
+  const walk = walks.get(player);
+  if (walk) walk.seen = seen;
+  adventure.remember(note(adventure, player), [...seen]);
+}
+
 export const map: Feature = {
   joined(adventure, player) {
     const saved = adventure.recall(note(adventure, player)), seen = new Set(Array.isArray(saved) ? saved.filter(n => typeof n === 'number') : []);
