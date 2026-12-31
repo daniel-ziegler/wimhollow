@@ -8,15 +8,16 @@ import { isDown } from './combat';
 import type { Feature } from './feature';
 import { besideSpirit } from './stump-spirit-stage';
 
-/** To one person: whether they have it. back: they couldn't be where they said, so they are here, and off it. */
-export type SteedNews = { own: boolean } | { back: true };
+/** To one person: whether they have it. back: they couldn't be where they said, so they are here, and off it. riders: who rides right now, by number, to everyone. */
+export type SteedNews = { own: boolean } | { back: true } | { riders: readonly number[] };
 
 /** What someone may be ahead of what is allowed, in tiles, for messages that come unevenly, and for how many seconds without a message they still count as riding. */
 const SLACK = 3.2, QUIET = 1.6;
 /** The rules take so many steps to where someone said that they are, about as long as until the next message. */
 const GLIDES = 7;
 interface Ride { x: number; z: number; way: number; at: number; left: number }
-const rides = new WeakMap<Player, Ride>();
+const rides = new WeakMap<Player, Ride>(), told = new WeakMap<Adventure, string>();
+const ridersOf = (adventure: Adventure) => [...adventure.players.values()].filter(player => rides.has(player)).map(player => player.id);
 const noteOf = (adventure: Adventure, player: Player) => `steed:${adventure.key(player)}`;
 export const ownsSteed = (adventure: Adventure, player: Player) => adventure.recall(noteOf(adventure, player)) === true;
 /** Gives it to them, also for a stage or a page for trying. */
@@ -26,7 +27,7 @@ const isPlace = (land: Adventure['land'], x: unknown, z: unknown): x is number =
 
 export const steed: Feature = {
   gear: true,
-  joined(adventure, player) { rides.delete(player); adventure.news('steed', { own: ownsSteed(adventure, player) } satisfies SteedNews, player); },
+  joined(adventure, player) { rides.delete(player); adventure.news('steed', { own: ownsSteed(adventure, player) } satisfies SteedNews, player); adventure.news('steed', { riders: ridersOf(adventure) } satisfies SteedNews, player); },
   left(_, player) { rides.delete(player); },
   step(adventure) {
     for (const player of adventure.players.values()) {
@@ -37,6 +38,8 @@ export const steed: Feature = {
       const share = 1 / ride.left--;
       adventure.carry(player, round(player.x + (ride.x - player.x) * share), round(player.z + (ride.z - player.z) * share), ride.way);
     }
+    const riders = ridersOf(adventure), now = riders.join();
+    if (now !== (told.get(adventure) ?? '')) { told.set(adventure, now); adventure.news('steed', { riders } satisfies SteedNews); }
   },
   /** { buy }: at the stump. { x, z, way }: they ride and are there. off: they get off there. */
   ask(adventure, player, { buy, x, z, way, off }) {

@@ -2,8 +2,8 @@
 import { restWhenAlone } from '../../steed/rest';
 import type { SteedNews } from '../../../rules/features/steed';
 import { fightOf } from '../../fight';
-import { hearSteed, ownsSteed, steed } from '../../steed/ride';
-import { TUNES, water } from '../../steed/water';
+import { hearRiders, hearSteed, ownsSteed, steed } from '../../steed/ride';
+import { water } from '../../steed/water';
 import { TRY } from '../../address';
 import { hands } from '../../hands';
 import type { StartScreen } from './screen';
@@ -32,18 +32,13 @@ export const steedScreen: StartScreen = app => {
   let ahead = { x: 0, z: 0 }, was = { x: 0, z: 0 }, looks = false, hinted = false;
   const rides = () => steed.rides, act = () => { if (rides()) steed.getOff(); else if (!ownsSteed(game)) return; else if (fights()) app.say('The spirit deer stays away while you fight.'); else { steed.hide(); steed.call(game); } };
   if (TRIES) restWhenAlone(() => steed.placed && !document.getElementById('loading'));
-  // For choosing how its steps on a pond sound. Each button plays a few of them.
-  if (TRIES) {
-    const box = document.createElement('div'); box.id = 'steed-water'; box.append('On water');
-    Object.assign(box.style, { position: 'fixed', right: '14px', top: 'calc(112px + env(safe-area-inset-top))', display: 'grid', gap: '6px', textAlign: 'center', color: '#fff', font: '700 14px/1.3 inherit', textShadow: '0 1px 3px #000a' });
-    const all = TUNES.map(tune => { const b = document.createElement('button'); b.type = 'button'; b.textContent = tune; Object.assign(b.style, { padding: '7px 12px', borderRadius: '999px', border: '0', font: 'inherit', fontSize: '14px', color: '#2b2340', cursor: 'pointer', pointerEvents: 'auto' }); b.addEventListener('click', () => { b.blur(); water.pick(tune); show(); water.taste(); }); box.append(b); return b; });
-    const show = () => all.forEach((b, i) => { const on = TUNES[i] === water.tune; b.ariaPressed = String(on); b.style.background = on ? '#a9d4f5' : 'var(--button)'; }); show(); document.getElementById('hud')!.append(box);
-    for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => water.wake(), { capture: true, passive: true });
-  }
+  // Its steps on a pond can be heard after the first press.
+  for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => water.wake(), { capture: true, passive: true });
   return {
-    welcome() { steed.end(); steed.hide(); known = false; hearSteed(game, TRIES); },
+    welcome() { steed.end(); steed.hide(); known = false; hearSteed(game, TRIES); hearRiders(game, []); },
     news(news) {
       const now = news as SteedNews;
+      if ('riders' in now) { hearRiders(game, now.riders); return; }
       if ('back' in now) { steed.end(); return; }
       // Bought right now, so that they learn how to call it.
       if (now.own && known && !TRIES) app.say(hands.touch ? 'It is yours! Tap its round button to ride it.' : 'It is yours! Press V to ride it.');
