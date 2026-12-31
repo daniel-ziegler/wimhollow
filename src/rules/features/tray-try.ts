@@ -14,9 +14,9 @@ export function tryTray(adventure: Adventure, player: Player) {
   for (const story of [0, 1]) {
     const piece: ThingState = { style, ...(story && { story }) };
     for (let i = -2; i <= 2; i++) {
-      adventure.add('wall', x + i, z - 2.5, { ...piece, turn: 0, pane: i === 0 });
-      adventure.add(i === 0 && !story ? 'door' : 'wall', x + i, z + 2.5, { ...piece, turn: 0, ...((i || story) && { pane: i % 2 !== 0 || story === 1 }) });
-      adventure.add('wall', x - 2.5, z + i, { ...piece, turn: 1, pane: i === 2 }); adventure.add('wall', x + 2.5, z + i, { ...piece, turn: 1, pane: i % 2 !== 0 });
+      adventure.add('wall', x + i, z - 2.5, { ...piece, turn: 0, pane: i === 0, ...(!i && { cut: 'twin' }) });
+      adventure.add(i === 0 && !story ? 'door' : 'wall', x + i, z + 2.5, { ...piece, turn: 0, ...(i || story ? { pane: i % 2 !== 0 || story === 1, cut: story ? (i ? 'tall' : 'round') : i % 2 ? 'shut' : '' } : { cut: 'dutch' }) });
+      adventure.add('wall', x - 2.5, z + i, { ...piece, turn: 1, pane: i === 2 }); adventure.add('wall', x + 2.5, z + i, { ...piece, turn: 1, pane: i % 2 !== 0, ...(i % 2 && { cut: 'wide' }) });
       for (let j = -2; j <= 2; j++) {
         if (!story || i > -2 || Math.abs(j) > 1) adventure.add('floor', x + i, z + j, piece);
         if (story) adventure.add('roof', x + i, z + j, { ...piece, gable: true, turn: 0 });

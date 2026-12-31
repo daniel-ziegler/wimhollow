@@ -1,6 +1,6 @@
 // Furnishing a home. G, or the button with the chair, opens a list of the pieces in your packs with what each is made of. A click on one puts it in your hands, and a click on the ground sets it down.
 // R, the right button and the wheel turn it, X puts it away, and Escape gives up on it. A click on a piece that stands somewhere picks it up again. For fingers a tap moves it, and the buttons do the rest.
-import { besideWalls, costOf, FURNITURE_FLOOR, hangs, heightOf, hungOn, into, isHeld, isLittle, nameOf, outOf, PACKS, PACK_IDS, packOf, PARTS, refusalOf, roomOf, standsOf, type Closed, type Pack, type PieceId, type Stands } from '../../../rules/furniture';
+import { besideWalls, canHave, costOf, FURNITURE_FLOOR, hangs, heightOf, hungOn, into, isBasic, isHeld, isLittle, nameOf, outOf, PACKS, PACK_IDS, packOf, PARTS, refusalOf, roomOf, standsOf, type Closed, type Pack, type PieceId, type Stands } from '../../../rules/furniture';
 import { closedOn, FURNISH_REACH, type FurnishingNews } from '../../../rules/features/furnishing';
 import { holds, itemInfo, listItems } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
@@ -53,7 +53,7 @@ export const furnishing: StartScreen = app => {
   const kidsOf = (id: number) => (id ? pieces().filter(t => t.state.on === id) : []);
   const people = () => [...game.people.values()].map(p => (p.id === game.you ? game.position : p.shown));
   const has = (piece: PieceId) => (mine.has.kept[piece] ?? 0) > 0;
-  const canMake = (piece: PieceId) => has(piece) || (mine.has.packs.includes(packOf(piece)) && holds(game.bag, costOf(piece)));
+  const canMake = (piece: PieceId) => has(piece) || (canHave(mine.has.packs, piece) && holds(game.bag, costOf(piece)));
   const busy = () => fight.isDown || document.body.classList.contains('at-garden');
   const low = () => { const { x, z, story = 0 } = game.position; return groundAt(x, z) + floorHigh(x, z, story); };
   /** The ground under a point of the screen, or whatever is this high over it. */
@@ -114,7 +114,7 @@ export const furnishing: StartScreen = app => {
   function lift(thing: Thing) {
     const at = standsOf(thing)!;
     drop();
-    mine.held = { piece: at.piece, way: at.way, from: thing.id }; tab = packOf(at.piece);
+    mine.held = { piece: at.piece, way: at.way, from: thing.id }; const pack = packOf(at.piece); if (!isBasic(pack)) tab = pack;
     for (const id of [thing.id, ...kidsOf(thing.id).map(t => t.id)]) mine.away.add(id);
     settle(at); draw();
   }
@@ -144,8 +144,9 @@ export const furnishing: StartScreen = app => {
     mine.over = null; draw();
   }
   function begin() {
-    if (!mine.has.packs.length || busy()) return;
-    if (!mine.has.packs.includes(tab)) tab = mine.has.packs[0]!;
+    // Plain furniture needs no pack, but only the tray has it.
+    if ((!mine.has.packs.length && !TRAY) || busy()) return;
+    if (!mine.has.packs.includes(tab)) tab = mine.has.packs[0] ?? tab;
     app.dropTool(); app.aim(null); mine.empties(); app.hold(null);
     mine.out = true; document.body.classList.add('furnishing'); box.hidden = false; open.setAttribute('aria-pressed', 'true'); looked = -Infinity; draw();
   }
