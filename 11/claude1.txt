@@ -1,0 +1,55 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one to three short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: one to five actions, separated by semicolons.
+NOTES: optional. What you want to remember for later, at most 60 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press k                     a short press of any key, also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+press k x4                  four times
+hold j 1500                 hold a key for so many milliseconds, at most 6000
+hold j+Up 800              two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold j 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+Friendly forgetful water spirit follows me. WASD/arrows walk (1 second is about 200 px), click punches, E takes items when the prompt shows, I inventory, M map, P book with heart, 1-5 item slots. Now: collecting sticks and pink stones right of the pond, then check inventory for crafting. Blue swirl marker southeast on minimap, go there later.
+
+WHAT YOU DID SO FAR (you have played for about 0 minutes 47 seconds)
+Turn 1. You thought: Ooh, pretty, a glowing night forest with a gravestone and fireflies, I'm already curious. The loading bar is almost full, so I'll give it a moment and then start a new game. No hint yet what kind of game this is.
+   You did: wait 2000; click 640 325; wait 2000
+Turn 2. You thought: A cozy little setup screen, and I like the storybook look. I'll name it something of my own, keep Normal, and leave the recording box unticked because I'd rather not be recorded. Still no clue what I'll actually be doing in there, but there's combat, apparently.
+   You did: click 640 315 x3; type Fernhollow; click 690 553; wait 3000
+   Words that came up and went away again meanwhile: "Oh! You wake?"
+Turn 3. You thought: Oh, a little water spirit is talking to me by a waterfall, that's lovely and a bit lonely. I want to see the intro, so I won't skip it. Slightly annoyed that my name got stuck onto the old one, oh well.
+   You did: wait 3000; wait 3000; wait 3000
+   Words that came up and went away again meanwhile: "I counted the days… but I can’t count so big."
+Turn 4. You thought: Aw, "They floated off", this little blob is adorable and a bit sad, and I love how it wobbles. I'll keep listening, but I hope I get to do something soon. Maybe a click moves the text along, so I'll try one.
+   You did: wait 3000; click 640 420; wait 3000; wait 3000
+   Words that came up and went away again meanwhile: "But now you awake!"
+Turn 5. You thought: "You a friend?" Aw, of course I am, little blob! I can't tell if my click did anything or if the text just moves on by itself, and I'm getting a bit itchy to actually play. Maybe it wants an answer, so I'll try Space and see.
+   You did: wait 2000; press Space; wait 3000; wait 3000
+   Words that came up and went away again meanwhile: "Let me have closer look."
+Turn 6. You thought: Oh nice, I get to dress up my little hooded person, and they're adorable! I want the hood with the little ears and a blue-green cloak, because the red feels a bit too fairy tale. I'm not sure what the arrows do, probably turn the character around.
+   You did: click 1184 286; click 1141 359; click 967 594; click 759 438; wait 1000
+Turn 7. You thought: The arrow does turn them around, and those little bear ears with the yellow scarf are perfect. I'll try the sunny yellow rim, then I'm done dressing up because I really want to move around and play.
+   You did: click 967 477; wait 800; click 1104 694; wait 3000; wait 2000
+   Words that came up and went away again meanwhile: "RimSunflower"
+Turn 8. You thought: Aw, "Look like friend to me!", I passed the friend test, and the world opening up around that waterfall is gorgeous. Finally I can move, so I'll head right past the little spirit, maybe to grab one of those pink stones or sticks. I'm a bit puzzled that the first thing it teaches me is punching.
+   You did: wait 1500; hold d 1000; wait 1000; hold s+d 500; wait 1500
+   Words that came up and went away again meanwhile: "ETake"
+Turn 9. You thought: A little "E Take" popped up when I walked past that stick, so I can pick things up, yay! I'll go back left and grab it, then try the pink stones next to it. The hint only talks about punching, which is a bit silly when there's so much stuff lying around.
+   You did: hold a 450; press e; wait 1000; hold a 350; press e
+   Words that came up and went away again meanwhile: "ETake"
+
+It is your turn now.

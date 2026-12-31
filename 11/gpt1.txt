@@ -1,0 +1,49 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one to three short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: one to five actions, separated by semicolons.
+NOTES: optional. What you want to remember for later, at most 60 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press k                     a short press of any key, also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+press k x4                  four times
+hold j 1500                 hold a key for so many milliseconds, at most 6000
+hold j+Up 800              two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold j 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+Started Firefly Glade on Normal. The little blue creature has lost its memories and seems happy we've awakened. Skipped the rest of the waterfall intro.
+
+WHAT YOU DID SO FAR (you have played for about 0 minutes 29 seconds)
+Turn 1. You thought: Wimhollow looks cozy. I like the little glowing fireflies, and I'm curious what that stone monument is. Let's start a new game.
+   You did: click 641 324
+Turn 2. You thought: I'll call it Firefly Glade after those little lights. Normal combat sounds good for a first try.
+   You did: type Firefly Glade; click 692 551; wait 2000
+Turn 3. You thought: Oh, is that little blue glow talking to me? I want to see where this goes rather than skip it.
+   You did: wait 4000
+Turn 4. You thought: Aw, how long has this little guy been alone? I'll let the intro play a bit longer.
+   You did: wait 5000
+Turn 5. You thought: Poor little thing. I wonder who it's been waiting for. I'll give the story another few seconds.
+   You did: wait 5000
+Turn 6. You thought: Its memories floated off? Maybe those little lights are things we'll have to collect. I'm curious what it remembers.
+   You did: wait 5500
+   Words that came up and went away again meanwhile: "But now you awake!"
+Turn 7. You thought: Of course I'm a friend! I wonder if clicking the little guy does anything.
+   You did: click 647 425; wait 4000
+Turn 8. You thought: Cute little guy, but this intro is dragging a bit. I want to see what the actual game looks like.
+   You did: click 1228 759; wait 2000
+Turn 9. You thought: Oh, I get to dress up my little adventurer! That hood with the tiny ears looks adorable. Let's try it with a green cloak.
+   You did: click 1185 287; click 1054 359
+
+It is your turn now.
