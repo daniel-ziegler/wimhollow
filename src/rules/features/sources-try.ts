@@ -1,4 +1,4 @@
-// The buttons in the lab that set off one kind of damage at a time (?test=damage-sources), for real, on whoever is nearest.
+// The buttons in the lab that set off one kind of damage at a time (?test=feel&source=joined,hits,quiet), for real, on whoever is nearest.
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 import { buildOf, type Element } from './build';
