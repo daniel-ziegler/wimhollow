@@ -92,6 +92,25 @@ export const isOnBridge = (decks: readonly Deck[] | undefined, x: number, z: num
 /** Spots along the middle of a bridge. */
 export const floorOf = (turn: Bridge): (readonly [x: number, z: number])[] => { const half = turn > 1 ? 6 : 4; return Array.from({ length: half * 2 + 1 }, (_, i) => [(i - half) * 0.95 * TURNS[turn][0], (half - i) * 0.95 * TURNS[turn][1]]); };
 
+/**
+ * Where to go first on the way to a spot, for whoever would walk into the side of a bridge: past the end of it that leads there. null: straight on.
+ * Without it, someone after a person on a bridge stood against its side, in the water.
+ */
+export function overBridge(decks: readonly Deck[] | undefined, from: { x: number; z: number }, to: { x: number; z: number }): { x: number; z: number } | null {
+  for (const d of decks ?? []) {
+    if (d.long === 0 || Math.abs(from.x - d.x) > 16 || Math.abs(from.z - d.z) > 16) continue;
+    const end = d.long + 0.6, of = (p: { x: number; z: number }) => { const dx = p.x - d.x, dz = p.z - d.z; return { on: dx * d.cos - dz * d.sin, off: dx * d.sin + dz * d.cos }; };
+    const a = of(from), b = of(to), isOn = (p: typeof a) => Math.abs(p.off) < d.wide && Math.abs(p.on) < end;
+    if (isOn(a) === isOn(b)) continue;
+    const [inside, outside] = isOn(a) ? [a, b] : [b, a], side = Math.abs(outside.on) > 1 ? Math.sign(outside.on) : Math.sign(inside.on) || 1;
+    // Where the straight way passes the end of the bridge.
+    if (Math.abs(outside.on) > end) { const t = (side * end - inside.on) / (outside.on - inside.on); if (Math.abs(inside.off + (outside.off - inside.off) * t) < d.wide - 0.45) continue; }
+    const on = side * (end + 0.3);
+    return { x: d.x + on * d.cos, z: d.z - on * d.sin };
+  }
+  return null;
+}
+
 export interface Crossing { readonly kind: 'bridge' | 'steps' | 'ford'; readonly x: number; readonly z: number; /** The way the water runs there. */ readonly dx: number; readonly dz: number; readonly turn: Bridge }
 const EVERY = 21, ORDER = ['steps', 'bridge', 'ford', 'bridge', 'steps', 'bridge', 'ford'] as const;
 /** Every way across. taken: how far something else is that a crossing would be in the way of. */

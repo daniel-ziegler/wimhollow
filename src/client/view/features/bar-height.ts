@@ -2,6 +2,7 @@
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 import { TIER_IDS, tierOf } from '../../../rules/features/kinds/ranks';
 import type { SeenImp } from '../../fight';
+import { bridgeHigh } from '../decks';
 import { FIGURES } from './figures';
 import { rankWays } from './rank-ways';
 
@@ -19,8 +20,8 @@ const OVER: { readonly [K in ImpKind]?: readonly number[] } = {
 };
 /** The same for a kind that changes its height: so much more than its `tallNow`. */
 const MORE: typeof OVER = { totter: [0, 0.06, 0.1, 0.14, 0.18, 0.22], mender: [0.3, 0.32, 0.38, 0.44, 0.52, 0.6], prismhorn: [0, 0.05, 0.13, 0.25, 0.35, 0.5], huffball: [0, 0.15, 0.22, 0.3, 0.36, 0.45] };
-/** Where its health bar is now, in tiles over the ground, whether it shows or not. */
+/** Where its health bar is now, in tiles over the ground, whether it shows or not. On a bridge that is the ground under it. */
 export function barHeight(imp: SeenImp): number {
   const { tall, tallNow } = FIGURES[imp.kind], step = rankWays.tier === 'stars' ? 0 : TIER_IDS.indexOf(tierOf(imp.rank));
-  return (tallNow ? tallNow(imp) + (MORE[imp.kind]?.[step] ?? 0) : OVER[imp.kind]?.[step] ?? tall) * (kindOf(imp).power?.size ?? 1) + (imp.raised ?? 0);
+  return (tallNow ? tallNow(imp) + (MORE[imp.kind]?.[step] ?? 0) : OVER[imp.kind]?.[step] ?? tall) * (kindOf(imp).power?.size ?? 1) + (imp.raised ?? 0) + bridgeHigh(imp.x, imp.z);
 }

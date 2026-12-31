@@ -13,7 +13,7 @@ import { teach, trickle } from '../src/rules/features/teaching';
 import { RECIPES, recipesOf } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { isPatch } from '../src/rules/patchwork';
-import { FROM_LEVEL, PATCH_STEPS } from '../src/rules/patch-order';
+import { FROM_LEVEL, PATCH_PARTS, PATCH_STEPS } from '../src/rules/patch-order';
 import { FROM_MANTIS, INTRO_KEEPS, MOMENTS } from '../src/rules/teaches';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
@@ -114,7 +114,7 @@ it('teaches every patch after the trail, step by step', () => {
   const w = world();
   w.adventure.give(w.ada, { needle: 1, thorn_sword: 1, bramble_thorn: 1 }); openTrail(w.adventure); w.wait(1000);
   // Each boss and rock brings what its patches are made of.
-  w.adventure.give(w.ada, { ember: 1, living_thread: 1, storm_pearl: 1, dawnsilver: 1 });
+  w.adventure.give(w.ada, Object.fromEntries(Object.values(PATCH_PARTS).map(part => [part, 1])));
   for (const { id } of gardens) w.solve(id);
   for (const place of w.adventure.thingsOf('cairns')) w.adventure.change(place, { solved: true });
   const left = () => recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && !w.adventure.knows(id));

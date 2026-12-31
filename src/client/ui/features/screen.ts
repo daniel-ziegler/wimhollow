@@ -22,6 +22,8 @@ export interface App {
   say(text: string): void;
   /** Uses an item from the bag on the ground. */
   useItem(item: ItemId, at: { x: number; z: number }): void;
+  /** Uses a thing out in the world, as E does. */
+  useThing(thing: Thing): void;
   /** Takes an item in hand, so the next tap on the ground uses it. null puts it away. */
   aim(item: ItemId | null): void;
   readonly aimed: ItemId | null;
@@ -83,6 +85,8 @@ export interface Screen {
   turn?(way: 1 | -1): boolean;
   /** E was pressed, and nothing here offers anything. */
   spare?(): void;
+  /** You are about to use this thing, by a key, click or tap. Return false to keep that from being sent. */
+  uses?(thing: Thing): boolean;
   /** What E would do here right now. The closest offer or thing wins. */
   offer?(): Offer | null;
   /** Return true to keep the person from walking, such as while they are knocked out. */

@@ -8,13 +8,14 @@ import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from '../config';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
+import { overBridge } from '../brook';
 import { isByCook } from '../cook';
 import { isAtWaystone } from '../waystones';
 import { fedOf } from './fed';
 import { lureOf } from './lure';
 import { grudgesOf } from './grudges';
 import { QUICK, type Hit } from './kinds/kind';
-import { pushLeft, pushedBy, type Push } from './kinds/shared-push';
+import { pushLeft, shorter, pushedBy, type Push } from './kinds/shared-push';
 import { alongThrow, endOf, type Thrown } from './kinds/thrown';
 import { blowOf, fullHealth, isWinding, kindOf, paceOf, type ImpKind } from './kinds';
 import { HARDER, leadsBy } from './kinds/harder';
@@ -189,7 +190,7 @@ export const vigorOf = (imp: Pick<Imp, 'vigor' | 'mild'>, now: number): number =
 const toughOf = (imp: Pick<Imp, 'vigor'>, now: number): number => (imp.vigor && now < imp.vigor.until ? imp.vigor.tough : 1);
 const KEEP_TRAIL = 700;
 /** About how long ago people see enemies, for a hit that doesn't say it. */
-const SEEN_LATE = 130;
+export const SEEN_LATE = 130;
 /** Whether a hit still carries it along. */
 export const isThrown = (imp: Imp, now: number) => !!imp.thrown && now < imp.thrown.at + imp.thrown.ms;
 /** How far to each side of straight ahead someone sees, in radians. */
@@ -349,11 +350,11 @@ export class Imps {
     if (!dead && imp.state === 'stunned') return took;
     if (own.thrown) {
       // What is left of a heavy blow by then may only be a light one.
-      const { now, land } = this.adventure, left = drag ? 1 : pushLeft(imp.pushes, saw.by, now), goes = drag ? (hit.push > 0 ? { tiles: hit.push / DRAG.tile, ms: DRAG.ms, flies: false } : null) : own.thrown({ ...hit, push: hit.push * left }), when = saw.when ?? now - SEEN_LATE, from = saw.x === undefined || saw.z === undefined ? Imps.at(imp, when) : { x: saw.x, z: saw.z };
+      const { now, land } = this.adventure, left = drag ? 1 : pushLeft(imp.pushes, saw.by, now, true), goes = drag ? (hit.push > 0 ? { tiles: hit.push / DRAG.tile, ms: DRAG.ms, flies: false } : null) : own.thrown({ ...hit, push: hit.push * left }), when = saw.when ?? now - SEEN_LATE, from = saw.x === undefined || saw.z === undefined ? Imps.at(imp, when) : { x: saw.x, z: saw.z };
       if (goes) {
-        const tiles = goes.tiles * left, { x, z, short } = endOf(land, from, angle, tiles);
+        const { tiles, ms } = shorter(goes, left), { x, z, short } = endOf(land, from, angle, tiles);
         if (!drag) imp.pushes = pushedBy(imp.pushes, saw.by, tiles, now);
-        imp.thrown = { ...goes, tiles, from, to: { x, z }, at: now, by: saw.by, saw: when, short, met: new Set() };
+        imp.thrown = { ...goes, tiles, ms, from, to: { x, z }, at: now, by: saw.by, saw: when, short, met: new Set() };
       }
       const next = dead ? 'dead' : goes ? own.struck?.(imp, angle, imp.state, { ...blow, push: drag ? 0 : blow.push * left }, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? 'hurt' : imp.state === 'idle' ? 'chase' : true;
       if (next !== true) { imp.barrier = null; this.set(imp, next); }
@@ -603,7 +604,7 @@ export class Imps {
   private think(imp: Imp) {
     const { now } = this.adventure, own = kindOf(imp), { power } = own, t = (now - imp.since) * paceOf(imp);
     const slow = (rate: number) => { const k = Math.exp(-rate * STEP); imp.vx *= k; imp.vz *= k; };
-    const chases = imp.state === 'chase' || isWinding(imp.state) ? tempoOf(imp.kind).chases : 1, go = (tiles: number, angle: number) => { const k = Math.min(1, STEP * 9), speed = tiles * chases; imp.vx += (Math.sin(angle) * speed - imp.vx) * k; imp.vz += (Math.cos(angle) * speed - imp.vz) * k; };
+    const chases = imp.state === 'chase' || isWinding(imp.state) ? tempoOf(imp.kind).chases : 1, go = (tiles: number, straight: number) => { const k = Math.min(1, STEP * 9), speed = tiles * chases, angle = this.overBridge(imp, straight); imp.vx += (Math.sin(angle) * speed - imp.vx) * k; imp.vz += (Math.cos(angle) * speed - imp.vz) * k; };
     const turn = (angle: number, rate: number) => { imp.facing += wrap(angle - imp.facing) * Math.min(1, STEP * rate); };
     const to = (at: { x: number; z: number }) => Math.atan2(at.x - imp.x, at.z - imp.z);
     const goal = imp.orders?.goal ?? null;
@@ -757,6 +758,13 @@ export class Imps {
     // Whoever is in there already may leave.
     if (!imp.orders && ((isHome(this.homes, body) && !isHome(this.homes, imp)) || (this.isNight && isKept(land, body) && !isKept(land, imp)))) return;
     imp.x = body.x; imp.z = body.z;
+  }
+  /** The way to walk for one that is after somebody on a bridge, or on one itself: by its end and not into its side. Any other way stays as it is. */
+  private overBridge(imp: Imp, angle: number): number {
+    const at = this.target(imp) ?? imp.orders?.goal, { decks } = this.adventure.land.map.wild ?? {};
+    if (!at || !decks || Math.cos(angle - Math.atan2(at.x - imp.x, at.z - imp.z)) < 0.5) return angle;
+    const via = overBridge(decks, imp, at);
+    return via ? Math.atan2(via.x - imp.x, via.z - imp.z) : angle;
   }
   /** How far it stays from the edge of a garden. */
   private room(imp: Imp) { return imp.orders && this.atGarden(imp.orders.goal) ? GARDEN_EDGE : GARDEN_PEACE; }
