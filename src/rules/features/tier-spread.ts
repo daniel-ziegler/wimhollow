@@ -26,14 +26,14 @@ export const SPREAD = {
 const HARDER = { hollow: 60, mountain: 300 } as const;
 /** How much each says about how late it is: the three big bosses, the levels of who plays, and the days that somebody played, up to `days`. */
 const LATER = { bosses: 0.45, levels: 0.35, played: 0.2, days: 15 } as const;
-/** By danger: how often the leader of a home is a Scrapper, a Veteran, an Elite, a Master and a Champion. In between it goes over evenly, and the rest are Grunts. */
+/** By danger: how often the leader of a home is a Scrapper and a Veteran. In between it goes over evenly, and the rest are Grunts. Nobody stronger leads one, because Tobias wants Elites and above only in camps and strongholds: alone, people beat hardly any home with an Elite. Only the high mountain after the Tollstorm has them, see STORMY. */
 const BY_DANGER = [
-  { from: 0, chances: [0, 0, 0, 0, 0] },
-  { from: 0.1, chances: [0.12, 0.05, 0, 0, 0] },
-  { from: 0.25, chances: [0.24, 0.19, 0.05, 0, 0] },
-  { from: 0.5, chances: [0.22, 0.28, 0.17, 0.06, 0.02] },
-  { from: 0.75, chances: [0.14, 0.26, 0.24, 0.14, 0.09] },
-  { from: 1, chances: [0.06, 0.19, 0.27, 0.21, 0.2] },
+  { from: 0, chances: [0, 0] },
+  { from: 0.1, chances: [0.12, 0.05] },
+  { from: 0.25, chances: [0.24, 0.24] },
+  { from: 0.5, chances: [0.22, 0.53] },
+  { from: 0.75, chances: [0.14, 0.73] },
+  { from: 1, chances: [0.06, 0.87] },
 ] as const;
 /** From this danger on Champions come above level 1, and where it is highest up to `most`. */
 const HIGHER = { from: 0.75, most: 3 };
@@ -43,7 +43,7 @@ type Spot = { readonly x: number; readonly z: number };
 const AFTER_STORM: { readonly [area in ClimbId]?: number } = { firs: 8, lake: 8, crystal: 9, peaks: 10 };
 /** The hardest level of all other ground. */
 const HARDEST = 7;
-/** The chances there, for levels 8, 9 and 10, as in BY_DANGER. Nobody leads as a Grunt there, and each level puts Champions one level higher. */
+/** How often the leader is a Scrapper, a Veteran, an Elite, a Master and a Champion there, for levels 8, 9 and 10. Nobody leads as a Grunt there, and each level puts Champions one level higher. */
 const STORMY = [
   [0.1, 0.25, 0.3, 0.2, 0.15],
   [0, 0.2, 0.3, 0.27, 0.23],
