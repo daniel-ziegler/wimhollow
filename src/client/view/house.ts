@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { STORY } from '../../rules/flights';
 import { fallsTo } from '../../rules/roofs';
 import { DECK, isArched, WINDOWS, type Cut, type Style } from '../../rules/house';
-import { outlineOf, partNamed } from '../../rules/floor-parts';
+import { outlineOf, partNamed, WHOLE } from '../../rules/floor-parts';
 import type { Form } from '../../rules/wall-forms';
 import { COLORS } from './palette';
 import { bare, fine, join, part, put } from './shapes';
@@ -291,15 +291,19 @@ export function within(line: readonly P[], dx: number, dz: number, from = 0): P[
   });
 }
 /**
- * A floor turned by 45 degrees, around its middle. corners: in which of its four tiles it lies (wholeCorners in rules/floor-parts.ts).
+ * A floor turned by 45 degrees, around its middle. corners: which of its eighths show, two in each of its four tiles (wholeCorners in rules/floor-parts.ts).
  * It is a little higher than the others, so that it lies on top where a straight one reaches under it.
  */
 const slantedFloor = (skin: string, corners: string) => pattern(skin, Math.SQRT2).flatMap(({ x0, x1, z0, z1, color }) => {
   const half = Math.SQRT1_2, line = ([[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as const).map(([a, b]): P => { const u = a - half, v = b - half; return [(u + v) * half, (v - u) * half]; });
-  const parts = corners === '1111' ? [line] : ([[1, 1], [-1, 1], [1, -1], [-1, -1]] as const).flatMap(([sx, sz], n) => (corners[n] === '1' ? [within(within(line, sx, 0), 0, sz)] : [])).filter(p => p.length > 2);
-  return parts.map(p => (corners === '1111' ? flat(p, color, 0.057) : seamless(flat(p, color, 0.057), 0)));
+  const parts = corners === WHOLE ? [line] : ([[1, 1], [-1, 1], [1, -1], [-1, -1]] as const).flatMap(([sx, sz], n) => {
+    const tile = within(within(line, sx, 0), 0, sz), a = corners[n * 2] === '1', b = corners[n * 2 + 1] === '1';
+    // The first eighth is the one along x, the second the one along z.
+    return a && b ? [tile] : a ? [within(tile, sx, -sz)] : b ? [within(tile, -sx, sz)] : [];
+  }).filter(p => p.length > 2 && areaOf(p) > 1e-4);
+  return parts.map(p => (corners === WHOLE ? flat(p, color, 0.057) : seamless(flat(p, color, 0.057), 0)));
 });
-export const turnedFloor = (skin: string, corners = '1111') => joined(slantedFloor(skin, corners));
+export const turnedFloor = (skin: string, corners = WHOLE) => joined(slantedFloor(skin, corners));
 /** A raised floor. Its boards lie at 0, and the stones under them reach down to the ground. */
 export function deckShape(skin: string, slanted: boolean): THREE.BufferGeometry {
   const { base } = lookOf(skin), long = slanted ? Math.SQRT2 : 1, turn = slanted ? QUARTER / 2 : 0, skirt: THREE.BufferGeometry[] = [box(long, DECK - 0.01, long, [shade(base[0], 0.7), base[0], base[0]], [0, -DECK / 2 - 0.005, 0], 0, 1, 0.004)];
@@ -307,12 +311,12 @@ export function deckShape(skin: string, slanted: boolean): THREE.BufferGeometry 
     const l = a + (open[0] ? 0.005 : 0), r = b - (open[1] ? 0.005 : 0);
     skirt.push(put(box(r - l, DECK / 2 - 0.01, 0.12, base, [(l + r) / 2 - long / 2, -DECK * (0.75 - row / 2), long / 2], 0, by), [0, 0, 0], [0, side * QUARTER, 0]));
   }
-  return join([put(join(skirt), [0, 0, 0], [0, turn, 0]), ...(slanted ? slantedFloor(skin, '1111') : straightFloor(skin))]);
+  return join([put(join(skirt), [0, 0, 0], [0, turn, 0]), ...(slanted ? slantedFloor(skin, WHOLE) : straightFloor(skin))]);
 }
 /** A floor of an upper story: the same boards, and what holds them, which is the ceiling of the room below. */
 export function slabShape(skin: string, slanted: boolean): THREE.BufferGeometry {
   const { trim } = lookOf(skin), long = slanted ? Math.SQRT2 : 1;
-  return join([put(box(long + 0.02, 0.1, long + 0.02, trim, [0, -0.02, 0]), [0, 0, 0], [0, slanted ? QUARTER / 2 : 0, 0]), ...(slanted ? slantedFloor(skin, '1111') : straightFloor(skin))]);
+  return join([put(box(long + 0.02, 0.1, long + 0.02, trim, [0, -0.02, 0]), [0, 0, 0], [0, slanted ? QUARTER / 2 : 0, 0]), ...(slanted ? slantedFloor(skin, WHOLE) : straightFloor(skin))]);
 }
 /** The large stairs, up toward -z from the ground to the next story, with a rail on each side that stands on the steps. They are narrow enough to stand between walls. */
 export function flightShape(style: Style, slanted: boolean): THREE.BufferGeometry {

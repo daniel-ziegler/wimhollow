@@ -6,17 +6,31 @@ import { hungOn, type PieceId } from '../furniture';
 import { openGround } from './raid-try';
 
 /** byWall: people begin in front of a row of thatched walls with windows and doors, instead of in the wooden house. */
-export function tryTray(adventure: Adventure, player: Player, byWall = false) {
+export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'floors' | null = null) {
   adventure.give(player, { stone_wall: 60 });
   const at = [[-1, -9], [1, -9], [-3, -10], [2, -11], [8, 0], [-9, 0], [0, 9], [9, 7], [-9, 7]].map(([x, z]) => openGround(adventure, { x: player.x + x!, z: player.z + z! }, 3, 3, 4)).find(spot => spot && [...adventure.thingsOf('floor')].every(f => Math.hypot(f.x - spot.x, f.z - spot.z) > 4));
   if (at) tryStone(adventure, at);
   const home = tryCottage(adventure, player);
-  if (home && byWall) tryRow(adventure, player, home);
+  if (home && by === 'walls') tryRow(adventure, player, home);
+  if (home && by === 'floors') tryRoom(adventure, player, home);
 }
 function tryRow(adventure: Adventure, player: Player, { x, z }: { x: number; z: number }) {
   for (let tx = -5; tx <= 5; tx += 2) for (const tz of [5, 7]) adventure.clearGround(x + tx, z + tz);
   for (const [i, cut] of ['', 'arched', '', 'arch', 'lattice', 'cottage', 'round', 'archglass', 'arched'].entries()) adventure.add(cut === 'arch' || cut === 'archglass' ? 'door' : 'wall', x - 4 + i, z + 5.5, { style: 'thatch', turn: 0, ...(cut && { cut, ...(!cut.startsWith('arch') || cut === 'arched' ? { pane: true } : {}) }) });
   adventure.moveTo(player, x - 3.5, z + 8);
+}
+/** A room of slanting walls with its corners cut off, where turned floors never fit on all sides, and a part of its floor. */
+function tryRoom(adventure: Adventure, player: Player, home: { x: number; z: number }) {
+  const x = Math.floor(home.x) - 4, z = Math.floor(home.z) + 11, style = 'thatch';
+  // Along the walls: u goes to the front and v to the right.
+  const at = (u: number, v: number) => ({ x: x + (u + v) / 2, z: z + (u - v) / 2 });
+  for (let u = -1; u <= 7; u += 2) for (let v = -2; v <= 14; v += 2) { const spot = at(u, v); adventure.clearGround(spot.x, spot.z); }
+  const wall = (u: number, v: number, state: ThingState, kind: 'wall' | 'door' = 'wall') => { const spot = at(u, v); adventure.add(kind, spot.x, spot.z, { style, ...state }); };
+  for (let v = 1; v < 12; v += 2) { wall(0, v, { form: 1, turn: 0 }); if (v === 5 || v === 7) wall(6, v, { form: 1, turn: 0, cut: 'arch' }, 'door'); else wall(6, v, { form: 1, turn: 0, ...(v === 11 && { pane: true, cut: 'arched' }) }); }
+  for (const u of [2, 4]) for (const v of [-1, 13]) wall(u, v, { form: 1, turn: 1 });
+  for (const [u, v, turn] of [[0.5, -0.5, 1], [5.5, -0.5, 0], [0.5, 12.5, 0], [5.5, 12.5, 1]] as const) wall(u, v, { turn });
+  for (const u of [1, 3, 5]) for (const v of [-1, 1, 3]) { const spot = at(u, v); adventure.add('floor', spot.x, spot.z, { style, form: 1, turn: 0 }); }
+  const { x: px, z: pz } = at(3, 6); adventure.moveTo(player, px, pz);
 }
 function tryStone(adventure: Adventure, at: { x: number; z: number }) {
   const { x, z } = at, style = 'stone';
