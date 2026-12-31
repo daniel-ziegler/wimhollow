@@ -2,6 +2,7 @@
 import type { WeaponName } from '../../rules/features/combat';
 import { isFlowing, type Sounding, type Source, type Strike, type Texture } from './sounds';
 import { DRY } from './dry-sounds';
+import { OWN as WHOLE, YELPS } from './own-sounds';
 import { VOICES } from './voices';
 
 export interface Tools {
@@ -39,7 +40,13 @@ const SILVER_SWINGS: readonly Take[] = ([
   ['steel', 'Blade through the air', [['blade', 0.34, -0.12, 1, 900], ['swish', 0.24, -0.1, 1.1], ['silver', 0.1, -0.06, 1]]],
   ['breath', 'Just a soft swish', [['swish', 0.4, -0.1, 0.85]]],
 ] as const).map(([id, name, of]) => ({ id, name, parts: parts => { const air = parts.find(p => p.source === 'air'), high = air?.rate ?? 1, much = air ? air.loud / 0.6 : 1; return [...parts.filter(p => p.layer === 'element'), ...of.map(([source, loud, at, rate, above]): Sounding => ({ layer: source === 'silver' ? 'tail' : 'swing', source, at, loud: loud * much, rate: rate * high, ...(source === 'silver' && { fades: 0.35 }), ...(above && { above }) }))]; } }));
-const SILVER_HITS: readonly Take[] = ([
+/** The blow of a sword as one whole sound (own-sounds.ts). Only an element and a little of the enemy come on top. */
+const CUT: Take = { id: 'cut', name: 'A quick cut through leaves, with a thump', parts: parts => {
+  const strong = Math.max(0, Math.min(1, (1.14 - (parts.find(p => p.source === 'thump')?.rate ?? 1)) / 0.3)), again = parts.filter(p => p.layer === 'hit' && !p.foe).length < 3, heavy = strong > 0.75 && !again;
+  return [...parts.filter(p => p.foe || p.layer === 'element').map(p => p.foe ? { ...p, loud: p.loud * 0.3 } : p), one(heavy ? 'hew' : 'sever', again ? 0.8 : heavy ? 3.1 : 1.9 + 0.4 * strong, heavy ? 1 : 1.06 - 0.12 * strong)];
+} };
+const SILVER_HITS: readonly Take[] = ([CUT] as Take[]).concat(([
+
   ['silver', 'Slice with a silver ring', 0.22, 0.4, [['slice', 1, 1], ['blade', 0.22, 1.15, 2500], ['silver', 0.32, 1]]],
   ['clean', 'Clean slice, no ring', 0.2, 0.45, [['slice', 1.1, 1.06], ['blade', 0.25, 1.1, 1500]]],
   ['deep', 'Deep slice with weight', 0.95, 0.4, [['slice', 1, 0.86], ['silver', 0.14, 0.85]]],
@@ -47,7 +54,7 @@ const SILVER_HITS: readonly Take[] = ([
   const strong = Math.max(0, Math.min(1, (1.14 - (parts.find(p => p.source === 'thump')?.rate ?? 1)) / 0.3));
   return [...parts.filter(p => p.foe || p.layer === 'element' || p.source === 'thump' || p.source === 'deep').map(p => p.layer === 'element' ? p : { ...p, loud: p.loud * (p.foe ? theirs : thump) }),
     ...of.map(([source, loud, rate, above]): Sounding => ({ layer: source === 'silver' ? 'tail' : 'hit', source, at: source === 'blade' ? 0.01 : 0, loud: loud * (0.85 + 0.35 * strong), rate: rate * (1.06 - 0.2 * strong), ...(source === 'silver' && { fades: 0.35 + 0.5 * strong }), ...(above && { above }) }))];
-} }));
+} })));
 /** air: how much of the usual rush of air stays. */
 const swings = (id: string, name: string, air: number, ...of: readonly Of[]): Take => ({ id, name, parts: parts => { const wind = parts.find(p => p.source === 'air'), high = wind?.rate ?? 1, much = wind ? wind.loud / 0.6 : 1; return [...parts.flatMap(p => p.layer === 'element' ? [p] : p.source === 'air' && air ? [{ ...p, loud: p.loud * air }] : []), ...of.map(([source, loud, rate, { at = -0.1, ...more } = {}]): Sounding => ({ layer: 'swing', source, at, loud: loud * much, rate: rate * high, ...more }))]; } });
 /** thump: how much of the usual thump stays. theirs: how much of what comes off the enemy. */
@@ -178,7 +185,7 @@ const MADE: Readonly<Record<string, readonly Take[]>> = {
   ],
 };
 /** What creatures say, from recordings. */
-const SPOKEN: Readonly<Record<string, readonly Take[]>> = Object.fromEntries([...new Set([...Object.keys(DRY), ...Object.keys(VOICES)])].map(key => [key, [...(DRY[key] ? [DRY[key]] : []), ...(VOICES[key] ?? [])].map(([id, name, ...parts]) => ({ id, name, made: ({ play }: Tools) => play(parts.map(([source, loud, rate, fades, at = 0]) => one(source, loud, rate, { at, ...(fades && { fades }) }))) }))]));
+const SPOKEN: Readonly<Record<string, readonly Take[]>> = Object.fromEntries([...new Set([...Object.keys(WHOLE), ...Object.keys(DRY), ...Object.keys(VOICES)])].map(key => [key, [...(WHOLE[key] ? [WHOLE[key]] : []), ...(DRY[key] ? [DRY[key]] : []), ...(VOICES[key] ?? [])].map(([id, name, ...parts]) => ({ id, name, made: ({ play }: Tools) => play(parts.map(([source, loud, rate, fades, at = 0]) => one(source, loud, rate, { at, ...(fades && { fades }) }))) }))]));
 /** Only at the blow, which is where an element's part begins at once. In the swing it stays as it is. */
 function bitesOf(element: string): Take[] {
   const bite = BITES[element]; if (!bite) return [];
@@ -193,6 +200,8 @@ function alikeOf(key: string): readonly Take[] {
   const [what, weapon = '', move = ''] = key.split('.'), own = OWN[weapon as WeaponName], blows = weapon === 'moonsliver' ? SILVER : own?.hit;
   // A boss is big: the same blow with far more under it. And whoever else is hit only gets a little of it.
   if (what === 'thud' && blows) return blows.map(({ id, name, of = [] }) => ({ id, name, made: ({ t, p, tone, play }: Tools) => { const heavy = move === 'heavy'; tone(t, heavy ? 0.32 : 0.2, heavy ? 105 * p : 130 * p, 38, heavy ? 0.7 : 0.45); play([one('whump', heavy ? 0.8 : 0.45, heavy ? 0.82 : 1, { fades: heavy ? 0.4 : 0.25 }), one('deep', heavy ? 0.5 : 0.3, 0.9), ...of.map(([source, loud, rate, more]) => one(source, loud * (heavy ? 1 : 0.85), rate * (heavy ? 0.9 : 1.02), more))]); } }));
+  if (what === 'body') { const yelp = YELPS[key as keyof typeof YELPS]; return yelp ? [{ id: 'own', name: 'With a small cry, now and then', parts: parts => [...parts, ...(Math.random() < yelp[2] ? [{ ...one(yelp[0], yelp[1], 1, { at: 0.02 }), foe: true as const }] : [])] }] : []; }
+  if (key === 'hit.moonsliver.next') return [CUT, ...blows!.map(({ id, name, of = [] }): Take => ({ id, name, parts: parts => [...parts.map(p => ({ ...p, loud: p.loud * 0.7 })), ...of.slice(0, 2).map(([source, loud, rate, more]) => one(source, loud * 0.35, rate * 1.08, more))] }))];
   if (what === 'hit' && move === 'next' && blows) return blows.map(({ id, name, of = [] }) => ({ id, name, parts: parts => [...parts.map(p => ({ ...p, loud: p.loud * 0.7 })), ...of.slice(0, 2).map(([source, loud, rate, more]) => one(source, loud * 0.35, rate * 1.08, more))] }));
   if (/^(swing|hit)\.moonsliver\.\d+$/.test(key)) return key.startsWith('swing.') ? SILVER_SWINGS : SILVER_HITS;
   if (own && (what === 'swing' || (what === 'hit' && move !== 'next'))) return what === 'swing' ? own.swing : own.hit;

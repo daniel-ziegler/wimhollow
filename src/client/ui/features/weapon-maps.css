@@ -96,33 +96,13 @@
 /* From something that you are short of to the page with what he knows about it. */
 #weapon-maps .where { display: block; margin: 2px 0 0; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 
-/* The list in parts, one for each step from an unknown area to a finished weapon. Each has its color in the heading and at the edge of what is in it. */
-#weapon-maps { --sold: #a8620f; --own: #1f7480; --learned: #3b7a45; --far: #6b6072; }
-#weapon-maps .list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-#weapon-maps .list > * { grid-column: 1 / -1; }
-#weapon-maps .list .part { display: flex; align-items: center; gap: .45rem; margin-top: .55rem; padding: .3rem .4rem .3rem .7rem; border-radius: 1rem; background: var(--far); color: #fff; font: 600 1.05rem/1.2 Fredoka, sans-serif; }
-#weapon-maps .list .part.sold { background: var(--sold); }
-#weapon-maps .list .part.own { background: var(--own); }
-#weapon-maps .list .part.learned { background: var(--learned); }
-#weapon-maps .list .part svg { flex: none; width: 1.15rem; height: 1.15rem; }
-#weapon-maps .list .part-says { margin: 0 .3rem; font: 700 .82rem/1.25 Nunito, sans-serif; color: var(--l-dim, #cfe9e2); }
-#weapon-maps .list button:is(.sold, .own)[data-map]:not(.deer) { border-left: .45rem solid var(--sold); }
-#weapon-maps .list button.own[data-map]:not(.deer) { border-left-color: var(--own); }
+/* Every card in the list has the same shape. Its left edge and its last line have the color of how far you are with it. */
+#weapon-maps { --sold: #a8620f; --own: #1f7480; --learned: #3b7a45; }
+#weapon-maps#weapon-maps#weapon-maps .list button[data-map]:not(.deer) { border-left: .45rem solid var(--sold); }
+#weapon-maps#weapon-maps#weapon-maps .list button.own[data-map]:not(.deer) { border-left-color: var(--own); }
+#weapon-maps#weapon-maps#weapon-maps .list button:is(.known, .made)[data-map]:not(.deer) { border-left-color: var(--learned); }
 #weapon-maps#weapon-maps .list button.own[data-map]:not(.deer) em { color: var(--own); }
 #weapon-maps#weapon-maps .list button.sold em.short { color: var(--l-card-dim, #7a5130); }
-#weapon-maps .list button:is(.known, .made) { grid-column: span 2; flex-direction: column; gap: .15rem; padding: .4rem .3rem; text-align: center; }
-#weapon-maps .list button:is(.known, .made) strong { font-size: .95rem; }
-#weapon-maps .list button.known em { color: var(--l-card-dim, #7a5130); }
-#weapon-maps .list div.far { grid-column: span 1; display: grid; place-items: center; min-height: 3.4rem; border: 2.5px dashed #17414e; border-radius: .9rem; box-sizing: border-box; }
-#weapon-maps .list div.far img { width: 2.3rem; height: 2.3rem; }
-#weapon-maps .list div.far .art { width: 2.4rem; height: 2.4rem; }
-#weapon-maps .glance { position: sticky; z-index: 1; top: -3px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; padding: .25rem; border-radius: 1rem; background: #3a2a3c; }
-#weapon-maps#weapon-maps#weapon-maps .glance button { display: grid; justify-items: center; align-content: center; gap: .1rem; min-height: 2.75rem; padding: .2rem 0; border: 0; border-radius: .8rem; background: var(--far); box-shadow: none; color: #fff; font: 700 .74rem/1.1 Nunito, sans-serif; text-align: center; }
-#weapon-maps#weapon-maps#weapon-maps .glance .sold { background: var(--sold); }
-#weapon-maps#weapon-maps#weapon-maps .glance .own { background: var(--own); }
-#weapon-maps#weapon-maps#weapon-maps .glance .learned { background: var(--learned); }
-#weapon-maps#weapon-maps#weapon-maps .glance button:hover:not(:disabled) { filter: brightness(1.12); }
-#weapon-maps#weapon-maps#weapon-maps .glance button:disabled { opacity: .5; cursor: default; }
-#weapon-maps .glance span { display: flex; align-items: center; gap: .25rem; }
-#weapon-maps .glance svg { width: 1rem; height: 1rem; }
-#weapon-maps .glance b { font: 600 1.1rem/1 Fredoka, sans-serif; }
+/* Dashed all around, with its picture in line with the others. */
+#weapon-maps .list button.far { padding-left: calc(1.05rem - 3px); }
+#weapon-maps .list button:is(.known, .made) .art b { background: var(--learned); }
