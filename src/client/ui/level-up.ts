@@ -12,6 +12,9 @@ const CLOTH = { opens: LIGHT.there - 100, sews: LIGHT.there + 650, goes: LIGHT.t
 const OVER = 1.95;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
+/** Where the patchwork is opened: the button for all menus, or the bag where there is none. */
+const wayIn = () => document.querySelector<HTMLElement>('#hud [data-menus]') ?? document.getElementById('satchel');
+
 export class LevelUp {
   private readonly cloth = document.createElement('div');
   private now_: { level: number; at: { x: number; z: number }; since: number; opened: boolean; sewn: boolean; going: boolean } | null = null;
@@ -33,11 +36,11 @@ export class LevelUp {
   }
   stop() { newPocket.flies = false; this.now_ = null; this.app.pin(this.cloth, null); }
 
-  /** The bag has it. */
+  /** The button has it. */
   private lands() {
     this.stop();
     newPocket.mark(true); newPocket.changed(); newPocket.busyUntil = performance.now() + 500;
-    const bag = document.getElementById('satchel');
+    const bag = wayIn();
     if (bag && !calm.matches) bag.animate([{ scale: 1 }, { scale: 1.22, offset: 0.35 }, { scale: 0.96, offset: 0.7 }, { scale: 1 }], { duration: 480, easing: 'ease-out' });
   }
 
@@ -51,7 +54,7 @@ export class LevelUp {
   }
 
   private draw(up: NonNullable<typeof this.now_>, age: number) {
-    const { cloth, app } = this, page = boardPage(), bag = document.getElementById('satchel');
+    const { cloth, app } = this, page = boardPage(), bag = wayIn();
     if (!page || age < CLOTH.opens) return;
     if (!up.opened) {
       const picture = page.small(up.level);
