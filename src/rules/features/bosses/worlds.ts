@@ -1,5 +1,4 @@
 // Which fight the Tollstorm and the Wartlock have in a world. Tobias decided that this goes by how the world was set up, not by how many people are there.
-import { useCompany } from '../kinds/dread';
 import { CROWD } from '../toad';
 import { FIERCE, useFierce } from './bellwether';
 
@@ -10,5 +9,4 @@ export const BY_WORLD = { on: false };
 export function bossesFor(solo: boolean) {
   CROWD.on = BY_WORLD.on && !solo;
   if (FIERCE.on === solo) useFierce(!solo);
-  useCompany(!solo);
 }

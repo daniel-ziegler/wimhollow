@@ -6,11 +6,8 @@ import { FORGET, isFrom, tierOf, type TierId } from './ranks';
 export const DREAD = { on: false };
 /** The ones that Tobias liked are in the game, from the Elite on, whether or not the rest is on. */
 const LIKED: ReadonlySet<ImpKind> = new Set<ImpKind>(['bellstilt']);
-/** Whether those in LIKED are scary in this world. Not in a world of one's own, where nobody holds them and nobody heals (bosses/worlds.ts). */
-const COMPANY = { on: true };
-export function useCompany(on: boolean) { if (COMPANY.on !== on) { COMPANY.on = on; dreadAnew(); } }
 /** Whether this one is as scary as described here. */
-export const isDread = (kind: ImpKind, rank = 0): boolean => FEARED.has(kind) && (DREAD.on || (COMPANY.on && LIKED.has(kind) && isFrom('elite', rank)));
+export const isDread = (kind: ImpKind, rank = 0): boolean => FEARED.has(kind) && (DREAD.on || (LIKED.has(kind) && isFrom('elite', rank)));
 /** So many times the health that its step on the ladder gives it (strength.ts makes big kinds gain less there, so an Elite of those had hardly three times a Grunt's). Those above gain less here, because they have more already. */
 export const STURDY: { [K in TierId]?: number } = { elite: 3.2, master: 2.4, champion: 1.7 };
 /** The same for the small ones, whom a group beat within three seconds, before they had shown what they do. */
