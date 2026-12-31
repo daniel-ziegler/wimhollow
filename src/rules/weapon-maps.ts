@@ -1,18 +1,23 @@
-// The maps that lead to weapons: which puzzle teaches which one, in which area that lies, and what its map costs. features/weapon-maps.ts sells them and features/teaching.ts teaches by this list.
+// The maps that lead to weapons: which puzzle or late boss teaches which one, where that is, and what its map costs. features/weapon-maps.ts sells them and features/teaching.ts teaches by this list.
 // Only on the divided land, where every puzzle is each person's own. One material goes into all maps, with one find of the area that the weapon itself doesn't need.
 import type { AreaId } from './areas-map';
+import { entranceOf, type CampSite } from './camps-land';
 import { climbAt, type ClimbId } from './climb';
+import type { LateKind } from './features/late';
 import { isCairnPlace, placeOfGarden, puzzlesAt, type PuzzlePlace } from './features/puzzle-places';
 import { hardGround } from './hard-places';
 import type { Items, RecipeId } from './items';
 import type { Land } from './land';
+import { far } from './numbers';
 import type { Thing } from './things';
 
 /** Areas as the maps count them, from the start outward. */
 export const BIOMES = {
   woods: 'The Near Woods', brook: 'The Boulder Brook', giants: 'The Giant Trees', birches: 'The Birch Grove', caps: 'The Mushroom Forest', shelves: 'The Shelf Stumps', puffs: 'The Puffball Field', flowers: 'The Giant Flowers', glow: 'The Glowing Deeps',
   foot: 'Foot of the Mountain', larch: 'The Golden Larches', firs: 'The Snowy Firs', lake: 'The Frozen Lake', peaks: 'The High Peaks', crystal: 'The Crystal Ravine',
-} as const satisfies { readonly [B in AreaId | ClimbId | 'woods']?: string };
+  // The two late bosses live behind these (features/late.ts). Whoever has stood in front of one has found it.
+  westdoor: 'The Western Storm Door', southdoor: 'The Southern Storm Door',
+} as const satisfies { readonly [B in AreaId | ClimbId | 'woods' | 'westdoor' | 'southdoor']?: string };
 export type BiomeId = keyof typeof BIOMES;
 export const isBiomeId = (value: unknown): value is BiomeId => typeof value === 'string' && Object.hasOwn(BIOMES, value);
 /** Which of them a spot is in. Null in areas without a weapon of their own, and around the start. */
@@ -20,17 +25,32 @@ export function biomeAt(land: Pick<Land, 'map'>, x: number, z: number): BiomeId 
   const id = climbAt(land.map, x, z) ?? hardGround(land, x, z);
   return isBiomeId(id) ? id : null;
 }
+const DOORS = { barracks: 'westdoor', larder: 'southdoor' } as const satisfies { readonly [C in CampSite['id']]?: BiomeId };
+/** From how far away someone has found a storm door, in tiles. */
+const FINDS_DOOR = 16;
+/** All that someone at this spot has found: its area, and a storm door close by. */
+export function foundAt(land: Pick<Land, 'map'>, x: number, z: number): BiomeId[] {
+  const biome = biomeAt(land, x, z), doors = (land.map.camps ?? []).flatMap(site => { const { x: dx, z: dz } = entranceOf(site); return site.id in DOORS && far({ x: dx, z: dz }, { x, z }) <= FINDS_DOOR ? [DOORS[site.id as keyof typeof DOORS]] : []; });
+  return biome ? [biome, ...doors] : doors;
+}
 
 /** What every map is drawn on. Reeds grow back within minutes. Glowcaps don't, and the waystones already take many of those. */
 const PAPER = { reed: 3 } as const satisfies Items;
-interface WeaponMap { readonly biome: BiomeId; /** Its name in puzzle-places.ts. What people learned there is saved under it. */ readonly puzzle: PuzzlePlace; readonly price: Items; /** From which character level on it is sold. Before that the way there is too dangerous for them. */ readonly level: number }
-const at = (level: number, biome: BiomeId, puzzle: PuzzlePlace, find: Items): WeaponMap => ({ biome, puzzle, price: { ...PAPER, ...find }, level });
+interface Sold { readonly price: Items; /** It is sold to whoever has been to all of these. */ readonly needs: readonly BiomeId[]; /** Which character level fits the place. It is only advice: the map is sold at any level. */ readonly level: number }
+/** Its name in puzzle-places.ts. What people learned there is saved under it. */
+interface PuzzleMap extends Sold { readonly biome: BiomeId; readonly puzzle: PuzzlePlace; readonly boss?: undefined }
+/** Whoever beats this boss learns it (`LATE_TEACHES` in features/late.ts). */
+interface BossMap extends Sold { readonly boss: LateKind; readonly biome?: undefined; readonly puzzle?: undefined }
+export type WeaponMap = PuzzleMap | BossMap;
+const at = (level: number, biome: BiomeId, puzzle: PuzzlePlace, find: Items): WeaponMap => ({ biome, puzzle, needs: [biome], price: { ...PAPER, ...find }, level });
+const beats = (boss: LateKind, needs: readonly BiomeId[], find: Items): WeaponMap => ({ boss, needs, price: { ...PAPER, ...find }, level: 10 });
 /**
  * One for each area, and two in the Glowing Deeps and the Puffball Field. Not all are weapons: the Clover Boots, the Ember Clogs, the Queen Bee, which is a patch, and the Rose Quartz Binding, which makes one better. Each recipe makes the item of the same name. The first number is the character level.
- * Some maps are only for whoever is strong enough for the place. The first three have no limit, and from the second tier on it is the level of the area (`LEVELS` in hard-places.ts, `CLIMB_AREAS` in climb.ts).
+ * People have to have been to the area, and nothing else: the far areas keep the strong weapons. The level is the one of the area (`LEVELS` in hard-places.ts, `CLIMB_AREAS` in climb.ts), or of what the weapon is made of.
  * The puzzle itself teaches anyone who finds it, at any level.
+ * A new weapon takes one line here: `at` for one that a puzzle teaches, or `beats` for one that a late boss does, which then has it in `LATE_TEACHES` too.
  */
-export const WEAPON_MAPS = {
+const MAPS = {
   harvest_sickle: at(1, 'woods', 'garden5', { starberry: 3 }),
   acorn_maul: at(1, 'brook', 'garden15', { dewberry: 3 }),
   greatsword: at(1, 'giants', 'garden13', { acorn_squash: 2 }),
@@ -39,7 +59,7 @@ export const WEAPON_MAPS = {
   clover_boots: at(5, 'shelves', 'garden11', { heartbeet: 2 }),
   // The last of the three piles there.
   silver_shield: at(5, 'puffs', 'cairns5:2', { bilberry: 2 }),
-  // The second pile there, one level later, because it is the strongest of the silver ones from afar.
+  // The second pile there, for one level more, because it is the strongest of the silver ones from afar.
   emberwood_crossbow: at(6, 'puffs', 'cairns5:1', { bilberry: 3 }),
   frostfang: at(5, 'foot', 'garden20', { edelweiss: 2 }),
   ramhorn_bow: at(5, 'larch', 'garden10', { cloudberry: 3 }),
@@ -52,20 +72,31 @@ export const WEAPON_MAPS = {
   ember_clogs: at(8, 'glow', 'cairns3:2', { bell_petal: 2 }),
   // The last pile at the same place, with the same wood. It is the one endgame weapon that no boss teaches, so that everyone has something to go to the late bosses with.
   emberwood_greatbow: at(9, 'glow', 'cairns3:3', { bell_petal: 3 }),
-  // What rose quartz and golden wood are for. Its level is higher than that of the area, because it comes before the late bosses, and level 9 had no map of its own.
+  // What rose quartz and golden wood are for. It comes before the late bosses.
   rose_binding: at(9, 'crystal', 'cairns4:0', { edelweiss: 3 }),
+  // The late bosses teach these. Two from the same boss come with one map.
+  nightglass_halberd: beats('knightshift', ['westdoor'], { acorn_squash: 4 }),
+  // She wakes once both bosses behind the doors are beaten.
+  nightglass_daggers: beats('midnight', ['westdoor', 'southdoor'], { pale_silk: 2 }),
+  nightglass_shield: beats('midnight', ['westdoor', 'southdoor'], { pale_silk: 2 }),
 } as const satisfies { readonly [R in RecipeId]?: WeaponMap };
-export type MapId = keyof typeof WEAPON_MAPS;
-export const MAP_IDS = Object.keys(WEAPON_MAPS) as MapId[];
-export const isMapId = (value: unknown): value is MapId => typeof value === 'string' && Object.hasOwn(WEAPON_MAPS, value);
+export type MapId = keyof typeof MAPS;
+export const WEAPON_MAPS: { readonly [M in MapId]: WeaponMap } = MAPS;
+export const MAP_IDS = Object.keys(MAPS) as MapId[];
+/** Whether someone has found what it takes to see this weapon in the shop and to buy its map. What people have explored decides that. */
+export const showsMap = (id: MapId, been: ReadonlySet<BiomeId>): boolean => WEAPON_MAPS[id].needs.every(place => been.has(place));
+/** All that one map leads to: one weapon, or whatever the same boss teaches. */
+export const alongWith = (id: MapId): MapId[] => { const { boss } = WEAPON_MAPS[id]; return boss ? MAP_IDS.filter(other => WEAPON_MAPS[other].boss === boss) : [id]; };
+export const isMapId = (value: unknown): value is MapId => typeof value === 'string' && Object.hasOwn(MAPS, value);
 
 /** Whether these puzzles teach these weapons here. */
 export const hasWeaponMaps = ({ divided }: Pick<Land['map'], 'divided'>): boolean => divided === true;
 /** The weapon that this puzzle teaches, if it does. */
 export const weaponOf = (puzzle: PuzzlePlace): MapId | undefined => MAP_IDS.find(id => WEAPON_MAPS[id].puzzle === puzzle);
-/** The puzzle that a map leads to, among the things of the land. Null while the land doesn't have it. */
+/** The puzzle that a map leads to, among the things of the land. Null while the land doesn't have it, and for a boss. */
 export function puzzleOf(things: Iterable<Thing>, id: MapId): Thing | null {
   const { puzzle } = WEAPON_MAPS[id];
+  if (!puzzle) return null;
   for (const thing of things) {
     const { kind, state } = thing;
     if (kind === 'garden' ? placeOfGarden(String(state.board)) === puzzle : kind === 'cairns' && isCairnPlace(state.place) && puzzlesAt(state.place).includes(puzzle)) return thing;

@@ -29,7 +29,8 @@ import { waystonesOf } from '../../waystones';
 import { CAMPS } from '../../../rules/features/camp-grounds';
 import type { GameIsle } from '../../../rules/isles-land';
 import { RALLIES } from '../../rallies';
-import { markedOn } from '../../weapon-maps';
+import { WEAPON_MAPS } from '../../../rules/weapon-maps';
+import { BOSS_MAPS, markedOn } from '../../weapon-maps';
 import { itemInfo, type ItemId } from '../../../rules/items';
 import type { IconName } from './map-icons';
 import { WHOLE } from './map-whole';
@@ -99,9 +100,9 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   // First, so that nothing lies over one that you want to click.
   game => stones(game, true),
   // Where your weapon maps lead, before the puzzles themselves, so that each shows its weapon and not a fence.
-  game => markedOn(game).map(({ id, step, x, z, next }) => ({
-    x, z, icon: 'garden' as const, name: itemInfo(id).name, unseen: true as const, wanted: next, shows: { item: id, how: step === 'made' ? 'made' as const : step === 'known' ? 'known' as const : 'waits' as const },
-    line: step === 'made' ? 'You have made it.' : step === 'known' ? 'You know the recipe. Craft it at a workbench.' : 'Solve this puzzle to learn the recipe.',
+  game => markedOn(game).map(({ id, all, step, x, z, next }) => ({
+    x, z, icon: 'garden' as const, name: all.map(one => itemInfo(one).name).join(' and '), unseen: true as const, wanted: next, shows: { item: id, how: step === 'made' ? 'made' as const : step === 'known' ? 'known' as const : 'waits' as const },
+    line: step === 'made' ? 'You have made it.' : step === 'known' ? 'You know the recipe. Craft it at a workbench.' : WEAPON_MAPS[id].boss ? BOSS_MAPS[WEAPON_MAPS[id].boss].task : 'Solve this puzzle to learn the recipe.',
   })),
   ({ gear, land: { map: { mantis } } }) => (gear && mantis ? [{ x: mantis.x, z: mantis.z, icon: 'seamantis', name: 'The Seamantis', line: 'Someone sleeps in all that silk.', boss: true }] : []),
   ({ gear, land: { map } }) => (gear ? ([['knightshift', 'The Knightshift', 'He is still on duty.'], ['snufferer', 'The Snufferer', 'It keeps every lamp it finds.']] as const).flatMap(([kind, name, line]) => { const at = lateHome(map, kind); return at ? [{ ...at, icon: kind, name, line, boss: true as const }] : []; }) : []),
