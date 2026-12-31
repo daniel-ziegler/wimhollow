@@ -8,6 +8,7 @@ rare-prismhorn 3, rare-barkguard 2, stone-power 0, rare-barkguard-alone 0, rare-
 camp-ring 4, camp-supper 4, camp-pier 4, camp-harbour 6, camp-town 6,
 top-level 0, ghost-cook 0, exquisite 0, land-rain 0, land-cuts 2, hold-to-plant 0, find-card 0, cave 0, moon-crepes 2, star-pie 2, pan-whirl 0, picnic-smell 0, world-quiet 0, world-harbour 0, world-terraces 0, world-court 0, high-mountain 0, last-maps 2,
 screen-empty 0, screen-tutorial 0, screen-whole 0, screen-frozen 0, screen-patch 2, screen-new 0, screen-drag 0, screen-chest 0, screen-cooking 0, screen-map 0, screen-ondalo 0, screen-burlwick 0, screen-outfits 0, screen-tooltip 0, screen-tools 0,
+pandragon 2, daggers 4, greatbow 0, nightglass-shield 2, mantis-last 4, lantern 3, wand-elements 7, land-answers 2, crossbow 2, cursor 0, halberd 2,
 tonight-barracks 0, tonight-larder 0, tonight-terraces 0,
 sound-moonsliver 0, sound-beaten 0, sound-imp 0, sound-hurt 0, sound-dash 0, sound-thorn_sword 0, sound-silver_shield 0, sound-edelweiss_spear 0, sound-storm_staff 0, sound-nightglass_daggers 0, sound-fire 0, sound-lightning 0, sound-life 0, sound-wind 0, sound-shadow 0, sound-radiance 0, sound-shift 0, sound-healed 0, sound-frostfang 0, sound-nightglass_halberd 0, sound-bellringer 0, sound-nightglass_shield 0, sound-ramhorn_bow 0, sound-emberwood_crossbow 0, sound-emberwood_greatbow 0, sound-moonwood_lantern 0, sound-cloud_staff 0, sound-bloom_staff 0, sound-greatsword 0, sound-acorn_maul 0, sound-harvest_sickle 0, sound-acorn_shield 0, sound-willow_bow 0
 `.split(',').map(s => s.trim()));
