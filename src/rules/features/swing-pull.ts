@@ -18,7 +18,7 @@ export const PULL_SHAPES: { readonly [W in WeaponName]?: readonly PullShape[] } 
   moonsliver: [pulls(50, 130), pulls(55, 90, -0.25), pulls(55, 90, 0.25), pulls(55, 90, -0.25), pulls(60, 180)],
   get nightglass_daggers() { return DAGGER_PULLS[DAGGERS.round]; },
   frostfang: [pulls(100, 170, -0.3), pulls(100, 170, 0.3), pulls(95, 210, -0.3), pulls(80, 150)],
-  nightglass_halberd: [pulls(100, 170, 0.2), pulls(100, 170, -0.2), pulls(70, 130), pulls(80, 150)],
+  nightglass_halberd: [pulls(50, 90), pulls(100, 170, 0.2), pulls(100, 170, -0.2), pulls(70, 130), pulls(40, 60), pulls(80, 150)],
   bellringer: [pulls(150, 260, 0.35), pulls(150, 260, -0.35), pulls(130, 170)],
   acorn_shield: [pulls(80, 150), pulls(80, 150), pulls(110, 190)],
   nightglass_shield: [pulls(80, 150), pulls(80, 150), pulls(120, 170)],
