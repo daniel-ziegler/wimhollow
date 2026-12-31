@@ -1,11 +1,17 @@
-// How long each tool takes on each tier of trees and rocks. Rare trees always go by it.
-// Tobias's rule: every tier takes many times longer than the one before, and a better tool helps a little with what is easy and enormously with what is hard.
+// How long each tool takes for each tier of trees and rocks, and which it can't gather yet.
+// Tobias's rules: nothing takes longer than 60 seconds, beyond that the tool bounces off. A better tool helps a little with what is easy and enormously with what is hard.
 
-/** first: seconds for the first tier with a stone tool. tier: how many times longer each tier takes with one. basic: what a silver tool, two steps better, makes of the time for the first tier. gains: what it makes of it once more for each tier above. */
-export const HARD = { first: 10, tier: 10, basic: 0.6, gains: 1 / 3 } as const;
-/** About how long somebody with some practice takes, in seconds. level: of the tool, from 1 to 5. tier: of the tree or rock, from 1 to 4. With only perfect blows it is less, and with none of them more. */
-export const secondsFor = (level: number, tier: number) => { const steps = (level - 1) / 2; return HARD.first * HARD.tier ** (tier - 1) * HARD.basic ** steps * HARD.gains ** (steps * (tier - 1)); };
-/** A tool does its own tier, and slowly the next one. Beyond that it does nothing. */
-export const manages = (level: number, tier: number) => tier <= level + 1;
-/** What a tooltip says: no more exact than anybody could notice. */
-export const aboutSeconds = (level: number, tier: number) => { const s = secondsFor(level, tier), step = s < 30 ? 1 : s < 100 ? 5 : 10; return Math.round(s / step) * step; };
+/** Seconds for somebody with some practice, by the level of the tool, from stone to nightglass. null: it bounces off. With only perfect blows it is less, and with none of them more. */
+export const TIMES = {
+  1: [10, 8, 6, 5, 4],
+  2: [null, 45, 20, 9, 4],
+  3: [null, null, 60, 17, 4],
+  4: [null, null, null, 33, 5],
+  /** Nightglass, the hardest of all. */ 5: [null, null, null, 60, 6],
+} as const satisfies Record<number, readonly (number | null)[]>;
+export type Tier = keyof typeof TIMES;
+export const TIERS = [1, 2, 3, 4, 5] as const satisfies readonly Tier[];
+/** level: of the tool, from 1 to 5. */
+export const manages = (level: number, tier: Tier) => (TIMES[tier][level - 1] ?? null) !== null;
+/** Only for what the tool manages. For the rest it says the longest there is, so that nothing gets quick by mistake. */
+export const secondsFor = (level: number, tier: Tier): number => TIMES[tier][level - 1] ?? 60;

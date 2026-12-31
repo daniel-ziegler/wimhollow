@@ -2,6 +2,13 @@
 import { MiningSounds, NOTES } from '../mining/sounds';
 
 export class WoodSounds extends MiningSounds {
+  /** Too hard: a hollow knock, a sour clink of the blade, and the handle that rattles after it. */
+  knocks() {
+    const t = this.time; if (t === null) return; const p = 0.97 + Math.random() * 0.06;
+    this.tone(t, 0.09, 620 * p, 410, 0.6, 'triangle'); this.tone(t, 0.07, 250 * p, 150, 0.5); this.hiss(t, 0.02, 5200, 3000, 0.45, 0.001);
+    for (const [f, v, l] of [[1980, 0.13, 0.18], [3130, 0.08, 0.12]] as const) this.tone(t, l, f * p, f * p * 0.94, v, 'triangle');
+    for (let i = 0; i < 4; i++) this.hiss(t + 0.06 + i * 0.038, 0.022, 1100 - i * 120, 600, 0.16 * (1 - i / 5), 0.001, 5);
+  }
   /** An axe in wood: a short knock with a hollow note, and a few chips. */
   chop(hard: number) {
     const t = this.time; if (t === null) return;

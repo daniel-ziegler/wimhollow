@@ -27,7 +27,7 @@ const B = 'blue_pendant', Y = 'yellow_pendant';
 export const IDEAS: { readonly [S in StageId]: readonly Idea[] } = {
   first: [
     idea('wall', 'tank', 'Shield, much health', 'acorn_shield', '', 'quilted_heart', 'bluebell'), idea('loud', 'tank', 'Shield that draws anger', 'acorn_shield', '', 'acorn_rattle', 'ladybird'), idea('sip', 'tank', 'Shield that drinks health', 'acorn_shield', '', 'mosquito', 'quilted_heart'),
-    idea('light', 'healer', 'Staff with Life', 'bloom_staff', '', 'life_patch'), idea('quick', 'healer', 'Quick staff', 'bloom_staff', '', 'dragonfly', 'bluebell'), idea('sickle', 'healer', 'Sickle with Life', 'harvest_sickle', '', 'life_patch'),
+    idea('light', 'healer', 'Staff with Life', 'bloom_staff', '', 'life_patch'), idea('quick', 'healer', 'Quick staff', 'bloom_staff', '', 'quick_feather', 'bluebell'), idea('sickle', 'healer', 'Sickle with Life', 'harvest_sickle', '', 'life_patch'),
     idea('sword', 'damage', 'Sword with Fire', 'thorn_sword', '', 'fire_patch'), idea('great', 'damage', 'Greatsword', 'greatsword', '', 'mosquito'), idea('bow', 'damage', 'Bow with Lightning', 'willow_bow', '', 'lightning_patch'),
   ],
   energy: [

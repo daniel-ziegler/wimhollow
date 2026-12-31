@@ -14,7 +14,7 @@ import { ownsSteed, steedName } from '../../steed/ride';
 import { hands } from '../../hands';
 import { handOver, spiritIn, spiritStageOf } from '../../stump-spirit';
 import deer from './spirit-deer.webp';
-import { BOSS_MAPS, hearWeaponMaps, mapmakerIn, mapsHere, markedOn, placeName, stepOf, type MapStep } from '../../weapon-maps';
+import { BOSS_MAPS, hearWeaponMaps, mapmakerIn, mapsHere, placeName, stepOf, type MapStep } from '../../weapon-maps';
 import { drawnIn } from '../drawn';
 import { hintOf } from '../item-effects';
 import { picture } from '../pictures';
@@ -112,7 +112,7 @@ export const weaponMaps: StartScreen = app => {
     const learned = step === 'known' || step === 'made', needs = learned ? `<h4>What the recipe needs</h4><ul>${rows(RECIPES[id].needs, true)}</ul>` : '';
     // Always in view below what scrolls, because it is what people came for.
     const foot = learned ? `<p>${step === 'made' ? 'You have made it.' : 'You know the recipe. Craft it at a workbench.'}</p>`
-      : step === 'own' ? `<p>${boss ? `The place is marked on your map. ${BOSS_MAPS[boss].task}` : `The puzzle is marked with this picture on your map, in ${placeName(id).replace(/^The /, 'the ').replace(/^Foot /, 'the foot ')}. Solve it to learn the recipe.`}</p><button type="button" class="buy" data-opens-map="${id}">Show it on the map</button>`
+      : step === 'own' ? `<p>${boss ? `The place is marked on your map. ${BOSS_MAPS[boss].task}` : `The puzzle is marked with this picture on your map, in ${placeName(id).replace(/^The /, 'the ').replace(/^Foot /, 'the foot ')}. Solve it to learn the recipe.`}</p><button type="button" class="buy" data-opens-map>Show it on the map</button>`
       : `${along.length ? `<p>The same map leads to the ${along.map(one => itemInfo(one).name).join(', ')}.</p>` : ''}<h4>Price of the map</h4><ul>${rows(price, true)}</ul>${standingOf(game).level < level ? `<p class="danger">It’s dangerous there. Level ${level} would be about right.</p>` : ''}<button type="button" class="buy" data-buy="${id}" ${step === 'sold' && holds(game.bag, price) ? '' : 'disabled'}>Buy the map</button>`;
     return `<button type="button" class="back" data-back aria-label="Back to all maps">${ARROW}</button><div class="tells">${about}${needs}${tells}</div><div class="foot">${foot}</div>`;
   }
@@ -141,7 +141,7 @@ export const weaponMaps: StartScreen = app => {
     else if (on.closest('[data-deer]')) app.ask('steed', { buy: true });
     else if (on.closest('[data-name]')) handOver.renames();
     else if (buy) { shown = buy as MapId; app.ask('weaponMaps', { buy }); }
-    else if (on.closest('[data-opens-map]')) { const to = on.closest<HTMLElement>('[data-opens-map]')!.dataset.opensMap as MapId, at = markedOn(game).find(m => m.all.includes(to)); show(false); HOME.map(true, at && { x: at.x, z: at.z, name: at.all.map(one => itemInfo(one).name).join(' and ') }); }
+    else if (on.closest('[data-opens-map]')) { show(false); HOME.map(true); }
     else if (on.closest('[data-back]')) { shown = null; riddle = null; draw(); }
     else if (id) { shown = id as MapId | 'deer'; draw(); }
     // So that the keys reach the game again.

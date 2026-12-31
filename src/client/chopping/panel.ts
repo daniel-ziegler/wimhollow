@@ -19,6 +19,12 @@ export class Panel {
     struck.replaceChildren(word, ...(under ? [el('small', '', under)] : [])); struck.className = `struck ${look}`; void struck.offsetWidth; struck.classList.add('shows');
     struck.style.left = `${within(at.x, 80)}px`; struck.style.top = `${at.y}px`; this.struckAt = performance.now();
   }
+  /** It bounced off: what this takes. Longer to be read than the word for a blow. */
+  tooHard(needs: string, at: Spot) {
+    const { struck } = this;
+    struck.replaceChildren('Too hard', el('small', '', `Needs ${needs}`)); struck.className = 'struck miss'; void struck.offsetWidth; struck.classList.add('shows');
+    struck.style.left = `${within(at.x, 100)}px`; struck.style.top = `${at.y}px`; this.struckAt = performance.now() + 1000;
+  }
   /** What fell out of a friend's tree, for this long. */
   tell(name: string, over: string, look: Rarity, at: Spot, stays: number, under: string) {
     const { found } = this;

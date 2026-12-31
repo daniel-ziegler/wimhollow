@@ -34,10 +34,11 @@ export function closedOn(land: Land): Closed[] {
   const all: Closed[] = keepOut({ land }).map(({ x, z, radius }) => ({ x, z, radius, why: 'Too close to a puzzle or its path' })), { boss, arena, mantis, ram } = land.map;
   for (const open of [boss, arena, mantis, ram]) if (open) all.push({ ...open, radius: open.radius + 0.5, why: 'A big fight needs this place' });
   all.push({ ...arrivalOn(land.map), radius: START_ROOM, why: 'This is where everyone arrives' });
-  for (const { x, z } of land.ofKind('cairns')) all.push({ x, z, radius: CAIRNS_REACH, why: 'Too close to a puzzle or its path' });
+  for (const { x, z, state } of land.ofKind('cairns')) if (!state.free) all.push({ x, z, radius: CAIRNS_REACH, why: 'Too close to a puzzle or its path' });
   for (const { x, z } of land.ofKind('ruin')) all.push({ x, z, radius: RUIN_ROOM, why: 'Too close to the ruin' });
   // A rock that was mined comes back.
-  for (const { x, z } of land.ofKind('ore_rock')) all.push({ x, z, radius: ROCK_ROOM, why: 'A rock grows back here' });
+  for (const { x, z, state } of land.ofKind('ore_rock')) if (!state.loose) all.push({ x, z, radius: ROCK_ROOM, why: 'A rock grows back here' });
+    else if (!state.gone) all.push({ x, z, radius: 0.7, why: 'A rock is in the way. You can mine it' });
   for (const { x, z } of land.ofKind('rare_tree')) all.push({ x, z, radius: 1.5, why: 'Too close to a rare tree' });
   return all;
 }
