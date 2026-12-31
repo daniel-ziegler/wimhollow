@@ -20,7 +20,7 @@ import { DEFENDED, RAID_AT, RAIDS } from './waves';
 import { ruinOf } from './ruin';
 
 /** What the browser hears when you press Use on a chest, or what Wim says about it. */
-export type StorageNews = { open: number } | { says: WimLineId } | { /** Something had no room, or fell beside them. */ full: true }
+export type StorageNews = { open: number } | { says: WimLineId } | { /** Something had no room, or fell beside them. */ full: true } | { /** How many stayed in the chest after "Take all", for want of room. */ left: number }
 
 /** How close you have to be to pick up what a thief dropped, in tiles. */
 const PICK_UP = 0.9;
@@ -131,8 +131,8 @@ export const canStore = (item: ItemId) => canPutDown(item) && !isPatch(item);
  * What goes along when someone puts everything in that the chest already has some of: the count of each item. What they
  * have in the bar to use from there, such as seeds, stays. The browser asks too, to show whether there is anything.
  */
-export const matching = (chest: Pick<Thing, 'state'>, bag: Readonly<Items>, bar: readonly (ItemId | null)[]): Items =>
-  Object.fromEntries(listItems(bag).filter(([item]) => versionsOf(item).some(id => Number(chest.state[id]) > 0) && canStore(item) && !isSeed(item) && !(itemInfo(item).use && bar.includes(item))));
+export const matching = (chest: Pick<Thing, 'state'>, bag: Readonly<Items>, bar: readonly (ItemId | null)[], seeds = false): Items =>
+  Object.fromEntries(listItems(bag).filter(([item]) => versionsOf(item).some(id => Number(chest.state[id]) > 0) && canStore(item) && (seeds || !isSeed(item)) && !(itemInfo(item).use && bar.includes(item))));
 
 /** Wim warns each person once, as they put their first things into a chest, for as long as raiders can still come. One vague line that doesn't name them: the rest is theirs to find out. */
 function warn(adventure: Adventure, player: Player, before: number) {
@@ -236,8 +236,8 @@ export const storage: Feature = {
     if (match === true) { store(adventure, player, chest, matching(chest, carried(adventure, player), slotsOf(adventure, player).bar)); return; }
     if (all === true) {
       const fits = listItems(contents(chest)).filter(([item]) => roomOf(adventure, player, item) > 0);
-      if (!fits.length) { if (stored(chest)) isFull(adventure, player); return; }
       for (const [item, most] of fits) { const some = takeOut(adventure, chest, item, Math.min(most, roomOf(adventure, player, item))); if (some > 0) adventure.give(player, { [item]: some }); }
+      if (stored(chest)) adventure.news('storage', { left: stored(chest) } satisfies StorageNews, player);
       return;
     }
     if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1) return;

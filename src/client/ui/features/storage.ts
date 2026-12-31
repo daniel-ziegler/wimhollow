@@ -28,7 +28,7 @@ export const storage: StartScreen = app => {
   }
   return {
     welcome() { for (const number of numbers.values()) { app.pin(number, null); number.remove(); } numbers.clear(); },
-    news(news) { const it = news as StorageNews; if ('full' in it) showFull(app); else if ('says' in it) chestWindow.says(wimText(it.says)); else chestWindow.toggle(it.open); },
+    news(news) { const it = news as StorageNews; if ('full' in it) showFull(app); else if ('left' in it) chestWindow.notes(`No room for the other ${it.left}`); else if ('says' in it) chestWindow.says(wimText(it.says)); else chestWindow.toggle(it.open); },
     frame: countPiles,
   };
 };
