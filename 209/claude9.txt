@@ -1,0 +1,66 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press KEY                   a short press of any key (put the key in place of KEY), also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. It does nothing while a window is open on the screen. You can walk with keys too
+press KEY x4                  four times
+hold KEY 1500               hold a key for so many milliseconds, at most 6000
+hold KEY+KEY 800             two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold KEY 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+WASD/arrows move, click hits, E = take/pet/pull. I inventory (close before walking), M map, P book with heart. Got 1 reed, 2 branches, 2 stones. Wim (blue spirit) follows, click to talk. Hedgehog friendly. Goal: puzzle, glowing purple swirl block south on path, trying E.
+
+WHAT YOU DID SO FAR (you have played for about 1 minutes 24 seconds)
+Turn 0. You thought: I start a new game with the settings as they are.
+   You did: wait 500; click 640 325; wait 800; click 690 553; wait 1000
+Turn 1. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 2. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 3. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 4. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+   Words that came up and went away again meanwhile: "But now you awake!"
+Turn 5. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 6000
+Turn 6. You thought: Here goes, I look around first.
+   You did: wait 1500
+Turn 7. You thought: I keep watching.
+   You did: wait 6000; wait 6000
+Turn 8. You thought: Oh nice, a character creator, and my little hooded guy is adorable. I want the hood with the ears and a purple cloak with a gold rim, then I'm off, because that intro was long enough.
+   You did: click 967 286; wait 400; click 967 403; wait 400; click 967 477; wait 400; click 880 593; wait 800; click 1104 694; wait 2500
+   Words that came up and went away again meanwhile: "HoodTwo points" "CloakViolet" "RimSunflower" "ScarfCoral"
+Turn 9. You thought: Aw, "Look like friend to me!", I like this little spirit, and the waterfall pond is gorgeous. That spiky white-and-purple hedgehog thing on the right looks cute, so I'll walk over, though I can't tell yet if it's friendly or if I'm supposed to hit it.
+   You did: wait 2500; click 690 350; wait 1500; walk 800 400; wait 1000; walk 885 505; wait 2000
+   Words that came up and went away again meanwhile: "ETake"
+Turn 10. You thought: Ha, it says "Pet", so the purple fluffball is a friend and I'm so glad I didn't smack it! Petting it right now, then I'll grab some of those sticks and stones, since "Take" popped up earlier and my bag is sadly empty.
+   You did: press E; wait 2500; walk 672 535; press E; wait 1000; walk 728 500; press E; wait 1000; press I; wait 1000
+   Words that came up and went away again meanwhile: "EPull"
+Turn 11. You thought: Ha, I yanked a whole reed out of the ground, and that's my first thing in the bag! Now I'll shut this and grab the sticks and stones around me, though I still have no clue what any of it is for.
+   You did: press I; press E; wait 1000; walk 705 425; press E; wait 1000; walk 610 375; press E; wait 1000; click 670 333
+   Words that came up and went away again meanwhile: "Ooh. What’s that, down the path?" "Stone"
+Turn 12. You thought: Two sticks and a stone, not bad, but Wim keeps going on about something down the path and now I'm curious too. I'll grab that stone by the hedgehog on the way, then follow the dirt path down to the right, where the blue swirl is on my map.
+   You did: walk 860 312; press E; wait 800; walk 1080 430; walk 1070 600; walk 1040 750; wait 1500
+   Words that came up and went away again meanwhile: "Stone"
+Turn 13. You thought: Ooh, a glowing purple stone block with a swirl on it, that has to be the puzzle Wim was on about! I'll go right up to it and try E, though I have no idea yet what it wants from me.
+   You did: walk 725 665; wait 1000; press E; wait 2500; click 726 400; wait 2000
+   Words that came up and went away again meanwhile: "A game, how fun." "EWake"
+
+It is your turn now.
