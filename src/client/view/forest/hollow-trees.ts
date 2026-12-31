@@ -27,6 +27,17 @@ const THICK = 0.3, ROOTS = 5;
 /** The family of the rare one: tall, with five plates and one on top. */
 const MOON = 0;
 
+/** How far a leaf bends down by its tip, as a part of its length. Becca chose it over flat leaves, which looked too sharp. */
+const DROOP = 0.24, PARTS = 3;
+/** One leaf that bends down more and more toward its tip. All its corners keep its one spot, because the shader opens and sways whole leaves by that. Without what is hidden: see hidden.ts, which knows leaves of several parts. */
+function drooping(b: Builder, at: THREE.Vector3, size: number, turn: number, color: THREE.Color) {
+  const dx = Math.sin(turn), dy = -Math.cos(turn), rows = Array.from({ length: PARTS + 1 }, (_, i) => {
+    const s = i / PARTS, down = dy - 2 * DROOP * s, l = Math.hypot(dx, down) || 1, x = dx * (s - 0.5), y = dy * (s - 0.5) - DROOP * s * s;
+    return [-0.5, 0.5].map(w => b.corner(at, LEAF, color, (x - down / l * w) * size, (y + dx / l * w) * size, 0.5 + w, s, 0, 'platter')) as [number, number];
+  });
+  for (let i = 1; i <= PARTS; i++) { const [p, q] = rows[i - 1]!, [e, d] = rows[i]!; b.index.push(p, e, d, p, d, q); }
+}
+
 /** A color between two tones, so that a plate runs softly from light to dark. */
 const blendOf = (tones: readonly THREE.Color[], at: number) => { const k = Math.min(4.999, Math.max(0, at)), i = Math.floor(k); return tones[i]!.clone().lerp(tones[i + 1]!, k - i); };
 
@@ -76,7 +87,7 @@ function grow(sun: THREE.Vector3, away: THREE.Vector3, many: number, seed: numbe
     crowns.push(crown);
     // Nearest first, so the leaves behind them can be skipped.
     leaves.sort((p, q) => p.far - q.far);
-    for (const { at, turn, size, color } of leaves) b.card(at, LEAF, size, turn, color, 'platter');
+    for (const { at, turn, size, color } of leaves) drooping(b, at, size, turn, color);
     return withSeen(b, away);
   });
   return { shapes, crowns };
