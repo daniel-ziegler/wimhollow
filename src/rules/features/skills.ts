@@ -1,11 +1,12 @@
 // What people have learned about each profession, and which knacks they picked. Cooking keeps its points beside the dishes that someone has made (skillOf in cooking.ts). The levels and the knacks are in rules/professions.ts.
 import type { Adventure, Note } from '../adventure';
-import { FIRST_OF_KIND, isKnack, KNACKS, levelAt, type Craft, type KnackId } from '../professions';
+import { FIRST_OF_KIND, isKnack, KNACKS, levelAt, moved, type Craft, type KnackId } from '../professions';
 import type { Named, Player } from '../world';
 
 export type Learning = Exclude<Craft, 'cooking'>;
 /** kinds: the trees, rocks, plants or finds that they have had before. */
-interface Known { learned: number; kinds: string[] }
+interface Known { learned: number; kinds: string[]; /** By which points it is counted. Notes from before the harder trees and rocks taught more have none. */ scale?: number }
+const SCALE = 2;
 /** To each person. level: the one that they have just reached. */
 export interface SkillNews { craft: Learning; learned: number; level?: number }
 /** Saved with a world, so never rename it. */
@@ -13,7 +14,9 @@ const noteOf = (adventure: Adventure, player: Named, craft: Craft) => `${craft =
 
 function knownOf(adventure: Adventure, player: Named, craft: Craft): Known {
   const note = adventure.recall(noteOf(adventure, player, craft)) as Partial<Known> | undefined;
-  return { learned: Number(note?.learned) || 0, kinds: note?.kinds ?? [] };
+  const learned = Number(note?.learned) || 0, kinds = note?.kinds ?? [];
+  if (craft !== 'gathering') return { learned, kinds };
+  return { learned: note?.scale === SCALE ? learned : moved(learned), kinds, scale: SCALE };
 }
 export const learnedOf = (adventure: Adventure, player: Named, craft: Craft) => knownOf(adventure, player, craft).learned;
 export function setLearned(adventure: Adventure, player: Player, craft: Learning, learned: number, more: Partial<Known> = {}) {

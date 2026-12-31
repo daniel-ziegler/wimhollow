@@ -360,15 +360,15 @@ export const GEAR_RECIPES = {
   canoe: { makes: 'canoe', needs: { birch_wood: 10, reed: 6, beeswax: 3 } },
   pick_stone: { makes: 'pick_stone', needs: { branch: 3, stone: 4 } },
   pick_amber: { makes: 'pick_amber', needs: { pick_stone: 1, birch_wood: 2, amber: 6, bark_curl: 1 } },
-  pick_silver: { makes: 'pick_silver', needs: { pick_amber: 1, oak_wood: 2, dawnsilver: 6, star_iron: 1, iron_nugget: 1 } },
-  // Each of the last two tools takes a new rock and the wood of a rare tree, so that people have somewhere to go for it.
-  pick_rose: { makes: 'pick_rose', needs: { pick_silver: 1, rose_quartz: 6, golden_wood: 2 } },
-  pick_night: { makes: 'pick_night', needs: { pick_rose: 1, nightglass: 6, ember_wood: 3 } },
+  // From here on each tool takes the new rock, the last wood and one small find, which is certain after a while (rules/sure.ts).
+  pick_silver: { makes: 'pick_silver', needs: { pick_amber: 1, oak_wood: 6, dawnsilver: 10, star_iron: 1 } },
+  pick_rose: { makes: 'pick_rose', needs: { pick_silver: 1, rose_quartz: 14, golden_wood: 3, moonstone: 1 } },
+  pick_night: { makes: 'pick_night', needs: { pick_rose: 1, nightglass: 16, ember_wood: 6, star_iron: 1 } },
   axe_stone: { makes: 'axe_stone', needs: { branch: 3, stone: 3 } },
   axe_amber: { makes: 'axe_amber', needs: { axe_stone: 1, birch_wood: 4, amber: 5, bark_curl: 1 } },
-  axe_silver: { makes: 'axe_silver', needs: { axe_amber: 1, oak_wood: 8, dawnsilver: 6, horn_chip: 1 } },
-  axe_rose: { makes: 'axe_rose', needs: { axe_silver: 1, rose_quartz: 4, golden_wood: 4 } },
-  axe_night: { makes: 'axe_night', needs: { axe_rose: 1, nightglass: 4, moon_wood: 4 } },
+  axe_silver: { makes: 'axe_silver', needs: { axe_amber: 1, oak_wood: 14, dawnsilver: 8, horn_chip: 1 } },
+  axe_rose: { makes: 'axe_rose', needs: { axe_silver: 1, rose_quartz: 12, golden_wood: 6, moonstone: 1 } },
+  axe_night: { makes: 'axe_night', needs: { axe_rose: 1, nightglass: 14, moon_wood: 6, star_iron: 1 } },
   // What the rare rocks and trees are for in a fight. One binding makes any weapon better that nothing better comes after, so there is one recipe for all of them. The daggers are the first of the endgame weapons.
   golden_thread: { makes: 'golden_thread', needs: { golden_silk: threadCost(1) } }, ...THREAD_RECIPES,
   rose_binding: { makes: 'rose_binding', needs: { rose_quartz: 6, golden_wood: 3 } },
