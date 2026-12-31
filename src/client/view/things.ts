@@ -7,6 +7,7 @@ import { THING_SHAPES } from './features';
 import { floorParts, partName, wholeCorners } from '../../rules/floor-parts';
 import { CURVE, endsOf, formOf, waysOf } from '../../rules/wall-forms';
 import type { WallEnd } from './features/scene';
+import { held } from './held';
 import { Batch } from './ink';
 import { ThroughWalls } from './through-walls';
 import { heightAt } from './mountain/ground';
@@ -78,7 +79,7 @@ export class ThingsView {
   /** me: where you stand. from: the way to the camera, 1 long. hurried: the loading screen covers the world, so every shape can be made at once. */
   frame(things: Iterable<Thing>, rattle: Rattle, me: Spot | null, wim: (Spot & { y: number }) | null, from: THREE.Vector3, elapsedMs: number, hurried = false) {
     this.rested += elapsedMs;
-    const fresh = this.stale;
+    const fresh = this.stale || held.changed;
     if (fresh) this.arrange(things);
     const ground = me ? heightAt(me.x, me.z) : 0;
     this.through.frame(this.tall, me && { x: me.x, y: ground, z: me.z }, wim, ground, from, elapsedMs / 1000);
@@ -104,7 +105,7 @@ export class ThingsView {
   }
 
   private arrange(things: Iterable<Thing>) {
-    this.stale = false;
+    this.stale = held.changed = false;
     const lists = new Map<string, Places>(), all = [...things];
     this.lamps = all.flatMap(lampOf);
     this.walls = all.filter(t => thingInfo(t.kind).grid === 'edge');
@@ -123,7 +124,7 @@ export class ThingsView {
     }
     for (const thing of all) {
       const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(spot(at.x, at.z)) ?? []; }, { look, also } = THING_SHAPES[kind], word = kind === 'floor' && formOf(state) ? `turned${wholeCorners(thing, (x, z) => curved.has(spot(x, z)))}` : look ? look(state, thing) : '';
-      if (word === null || (kind === 'floor' && parted.has(spot(x, z)))) continue;
+      if (word === null || held.ids.has(id) || (kind === 'floor' && parted.has(spot(x, z)))) continue;
       const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, heightAt(x, z), z);
       const add = (shape: string) => {
         const key = `${kind}/${shape}`;

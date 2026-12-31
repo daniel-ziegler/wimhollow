@@ -9,6 +9,7 @@ import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
 import { BOSS_KINDS, bossesOf, homeOf, hurryBoss, type BossKind } from '../rules/features/bosses';
 import { BEGIN, isFight, keepTrying, tryFight } from '../rules/features/crags-try';
 import { clearingOf, keepTryingOffhand, prepareOffhands, trialOf, tryOffhand } from '../rules/features/offhands-try';
+import { askChests, tryChests } from '../rules/features/chest-try';
 import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, sewnFeel, sewnNow, wearFeel } from '../rules/features/feel-try';
 import { Endless } from '../rules/features/endless';
 import { askFood, type FoodAsk } from '../rules/features/food-try';
@@ -204,6 +205,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=farm')) tryFarm(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=station')) tryStation(this.adventure, this.you, Number(/step=([1-4])/.exec(TRY)?.[1] ?? 1));
     if (this.adventure && TRY.includes('show=crops')) tryCrops(this.adventure, this.you);
+    if (this.adventure && TRY.includes('show=chests')) tryChests(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=rain')) tryRain(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=mining')) tryMining(this.adventure, this.you, TRY.includes('show=mining-epic') ? 'epic' : TRY.includes('show=mining-rare') ? 'rare' : null);
     if (this.adventure && TRY.includes('show=chopping')) tryChopping(this.adventure, this.you, (['uncommon', 'rare', 'superb', 'epic'] as const).find(r => TRY.includes(`show=chopping-${r}`)) ?? null, TRY.includes('show=chopping-'));
@@ -339,6 +341,7 @@ export class Alone {
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.food === 'object' && m.ask.food) { if (this.adventure) askFood(this.adventure, you, m.ask.food as FoodAsk); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && m.ask.endless === false) this.endless?.stop();
         else if (OFFHANDS && m.t === 'ask' && m.feature === 'testing' && 'offhands' in m.ask) { const trial = trialOf(m.ask.offhands); if (this.adventure && trial) tryOffhand(this.adventure, you, trial); }
+        else if (TRY.includes('show=chests') && m.t === 'ask' && m.feature === 'testing' && 'chests' in m.ask) { if (this.adventure) askChests(this.adventure, you, m.ask.chests); }
         else if (TRY.includes('show=rising') && m.t === 'ask' && m.feature === 'testing' && isRising(m.ask.rising)) { if (this.adventure) tryRising(this.adventure, you, m.ask.rising); }
         else if (TRY.includes('show=gardens') && m.t === 'ask' && m.feature === 'testing' && isMoreGarden(m.ask.garden)) { if (this.adventure) tryGarden(this.adventure, you, m.ask.garden); }
         else if (TRY.includes('show=station') && m.t === 'ask' && m.feature === 'testing' && 'step' in m.ask) { if (this.adventure) stationStep(this.adventure, m.ask.step); }

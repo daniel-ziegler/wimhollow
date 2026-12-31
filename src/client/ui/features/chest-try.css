@@ -1,0 +1,3 @@
+/* At the right, between your health and the Punch button. At the left it would run under the item bar in a low window. */
+.look-try.chest-try { max-width: 17rem; }
+@media (min-width: 741px) and (min-height: 501px) { #side .look-try.chest-try { position: fixed; top: 6.4rem; right: max(.8rem, env(safe-area-inset-right)); max-height: calc(100dvh - 24rem); overflow-y: auto; scrollbar-width: thin; } }
