@@ -23,8 +23,8 @@ import { formOf, isEnd, isLarge, meets, tilesThrough } from './wall-forms';
 
 /** story: how many floors up a person is (flights.ts). Enemies and animals have none and stay on the ground. */
 export interface Body { x: number; z: number; facing: number; story?: number }
-/** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. pull: tiles that an attack moves them besides, along x and z. */
-export interface Move { dx: number; dz: number; dash?: number; pull?: readonly [number, number] }
+/** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. run: 1 begins a run in place of a dash, 2 goes on with it. pull: tiles that an attack moves them besides, along x and z. */
+export interface Move { dx: number; dz: number; dash?: number; run?: 1 | 2; pull?: readonly [number, number] }
 const GUIDE = 0.2; // tiles in one step, a little less than a step itself
 /** Brush cleared from one chunk: a bit for each of its 64 tiles, in two halves. */
 export type Cleared = [chunk: number, low: number, high: number];
@@ -441,17 +441,26 @@ export class Land {
   /** Whose dash goes how many times as far, by the body that walks. features/food.ts keeps this up to date, on both sides. */
   readonly leaps = new Map<object, number>();
 
+  /** How much faster somebody runs than they walk, by the body that walks (Dashing.runs). features/boots.ts keeps this up to date, on both sides. */
+  readonly runs = new Map<object, number>();
+
   /** The walls of the small caves where puzzles were (rules/cave.ts), for whoever has none of their own in `cavesOf`: the group, and enemies. */
   caves: readonly CaveWalls[] = [];
   /** The same for one person, by the body that walks, because on the first trail everyone solves the puzzles by themselves. features/cave.ts keeps both up to date, and client/ui/features/cave.ts in the browser. */
   readonly cavesOf = new Map<object, readonly CaveWalls[]>();
 
+  /** Whom a Blarebell zapped, by the body that walks, and how much of their speed that leaves them. They dash as ever. features/crags.ts keeps this up to date, on both sides. */
+  readonly numb = new Map<object, number>();
+
+  /** How much of their pace whoever a Huffball's tentacle holds keeps, by the body that walks (features/tendrils.ts). */
+  readonly clung = new Map<object, number>();
+
   /** One step of a person, who honey and nets slow down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
   stride(body: Body, move: Move, quick = 1) {
     if ((body.story ?? 0) !== this.level) { this.on(body.story).stride(body, move, quick); return; }
-    const keeps = Math.min(move.dash || this.sure.has(body) ? 1 : this.pace(body), this.nets.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
+    const keeps = Math.min(move.dash || this.sure.has(body) ? 1 : this.pace(body), this.nets.get(body) ?? 1, move.dash ? 1 : this.numb.get(body) ?? 1, this.clung.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
-    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, move.dash ? this.leaps.get(body) ?? 1 : quick);
+    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, move.dash ? this.leaps.get(body) ?? 1 : move.run ? quick * (1 + (this.runs.get(body) ?? 0) * (this.leaps.get(body) ?? 1)) : quick);
     this.keepOut(body);
     const tie = this.tethers.get(body);
     if (tie) this.holdBack(body, tie, Math.max(tie.long, Math.hypot(x - tie.x, z - tie.z)), { x, z });

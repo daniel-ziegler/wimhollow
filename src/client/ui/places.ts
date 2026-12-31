@@ -38,6 +38,7 @@ export interface Around {
   bag: readonly (Lying | null)[]; /** null while none is open. */ chest: readonly (Lying | null)[] | null;
   bar: readonly ({ item: ItemId; count: number } | null)[]; worn: Worn;
   /** With gear, tools have slots of their own. */ gear: boolean;
+  /** How many make a full stack in the bag, where people may have larger ones than a chest. Left out, it is the usual number. */ full?(item: ItemId): number;
 }
 /** What comes of letting go: where it goes, and what changes places with it. joins: so many of it go onto the stack that lies there already, and rest is where the others go that are too much for it. Or why not, in a few words. */
 export type Plan = { ok: true; to: Place; swap?: { item: ItemId; to: Place }; joins?: number; rest?: { to: Place; count: number } } | { ok: false; why: string };
@@ -55,7 +56,7 @@ const freeFor = (cells: readonly (Lying | null)[], cell: number, near: readonly 
  * So it never goes to the free pocket under the pointer while there is one: people saw it land there and vanish. Only what is too much for that stack does.
  */
 function comesInto(side: 'bag' | 'chest', all: Around, { item, count }: Held, cell: number, near: readonly number[]): Plan | null {
-  const cells = all[side]!, size = stackOf(item), open = (s: { item: ItemId; count: number } | null) => s?.item === item && s.count < size;
+  const cells = all[side]!, size = side === 'bag' && all.full ? all.full(item) : stackOf(item), open = (s: { item: ItemId; count: number } | null) => s?.item === item && s.count < size;
   const slot = side === 'bag' ? all.bar.findIndex(open) : -1, at = slot >= 0 ? -1 : cells.findIndex(open), has = slot >= 0 ? all.bar[slot] : cells[at], free = freeFor(cells, cell, near);
   if (!has) return free === null ? null : { ok: true, to: { in: side, cell: free } };
   const joins = Math.min(count, size - has.count);

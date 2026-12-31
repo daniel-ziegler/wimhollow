@@ -99,10 +99,11 @@ export function parseClientMessage(text: unknown): ClientMessage | null {
       const moves: Move[] = [];
       for (const pair of m.moves) {
         if (typeof pair !== 'object' || pair === null || !unit(pair.dx) || !unit(pair.dz)) return null;
-        const { dx, dz, dash, pull } = pair;
+        const { dx, dz, dash, run, pull } = pair;
         if (dash !== undefined && !(whole(dash) && dash >= 1 && dash <= DASH.steps.length)) return null;
+        if (run !== undefined && (dash !== undefined || (run !== 1 && run !== 2))) return null;
         if (pull !== undefined && !(Array.isArray(pull) && pull.length === 2 && pull.every(n => typeof n === 'number' && Number.isFinite(n)) && Math.hypot(pull[0], pull[1]) <= PULL.step)) return null;
-        moves.push({ dx, dz, ...(dash !== undefined && { dash }), ...(pull !== undefined && { pull: [pull[0], pull[1]] as const }) });
+        moves.push({ dx, dz, ...(dash !== undefined && { dash }), ...(run !== undefined && { run: run as 1 | 2 }), ...(pull !== undefined && { pull: [pull[0], pull[1]] as const }) });
       }
       return { t: 'walk', seq: m.seq, moves, ...(m.face !== undefined && { face: m.face }) };
     }

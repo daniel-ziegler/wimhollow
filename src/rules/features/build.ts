@@ -46,6 +46,8 @@ export interface SlotBuild {
   readonly holds?: number; readonly drums?: number; readonly drinks?: number; readonly brims?: number; readonly bleeds?: true;
   /** See Core.cools, and the Cuckoo Clock: 1 is as usual. */
   readonly cools?: number; readonly ticks?: number;
+  /** The Simmering Pot, see simmer.ts: so much more in total, but over 2 seconds. */
+  readonly simmers?: number;
   /** Fully melded with a Life Pendant: a blade that does little damage and heals the friends it touches, see ETHEREAL in healing.ts. Only a test tool gives it so far. */
   readonly ethereal?: true;
 }
@@ -111,8 +113,8 @@ export function buildFrom(board: Board, worn: Worn): Build {
     // A quiver does nothing by itself, so there is nothing to build up.
     if (!item || isQuiver(item)) return null;
     if (core?.item !== item) { const own = ELEMENTS[item]; return { ...PLAIN, item, grudge: ownGrudge(item), elements: own ? [own] : [], element: own ?? null }; }
-    const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes, finales, grander, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, cools, ticks } = core;
-    return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: Math.round((core.grudge + ownGrudge(item) - 1) * 1000) / 1000, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(bleeds && { bleeds }), ...(cools && { cools }), ...(ticks && { ticks }) };
+    const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes, finales, grander, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, cools, ticks, simmers } = core;
+    return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: Math.round((core.grudge + ownGrudge(item) - 1) * 1000) / 1000, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(bleeds && { bleeds }), ...(cools && { cools }), ...(ticks && { ticks }), ...(simmers && { simmers }) };
   };
   return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, pricks, guards, buckled, moments, chains, tags, bends: [...bends, ...tagBends(tags)] };
 }

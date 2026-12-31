@@ -1,5 +1,6 @@
 // What the line at the top offers on the page for gathering and crafting (/?test=craft), like fresh.ts for combat: what changed, and what to have in the bag to try it.
 // Each line is a link too: /?test=chest opens the page with it chosen. Add a line here instead of making a page of your own (docs/guide/test-links.md).
+import type { Craft } from '../rules/professions';
 
 /** Which recipes people know: those of the start, with the first tools, with the first bosses beaten, or all of them. */
 export type Stage = 0 | 1 | 2 | 3;
@@ -16,6 +17,8 @@ export interface FreshCraft {
   foes?: string;
   /** A shrine stands there, and you are about to level up at it: how that looks (ui/level-up.ts). */
   levels?: true;
+  /** You begin at these levels of a profession, with nothing picked. */
+  at?: { readonly [C in Craft]?: number };
   /** All recipes without this. */
   stage?: Stage;
   /** This recipe is chosen. */
@@ -36,6 +39,7 @@ const TOOLS = 'axe_silver,pick_silver,pail,deeper_backpack';
 export const FIRST_BAG = `${TOOLS},dewberry_seed*3,bellsquash_seed*3,glowcap_seed*3,cloudberry_seed*3,gem_seed*3,branch*10,stone*10`;
 /** The newest first. */
 export const FRESH_CRAFT: readonly FreshCraft[] = [
+  { id: 'gathering-levels', name: 'Gathering: 16 levels, with a pick at every third', line: 'You are a master gatherer. Open your bag, press Gathering at the top, and pick one at each level and any one more at 16. Then go chop and mine: signs below your health show your streak, your Safety net and the next Shockwave.', about: 'Trees, rocks, wild plants and hiding places all teach Gathering. Every level brings more of everything and larger stacks, and every third one lets you pick one of three. Under Time and finds you can be at any level. Useful to hear: is each choice hard, and do you notice what you picked?', bag: `${TOOLS},glow_gem*9`, at: { gathering: 16 } },
   { id: 'hold-to-eat', name: 'Eating: hold for 3 seconds, and each recipe works once', line: 'Take the plain Nutshell Pie in hand and hold E, the mouse or the button over your head until the ring over your head is full. Then eat the tasty one: the card says what it takes the place of. Try the plain one again after that. Let go early, swing or dash, and the food stays in your bag.', about: 'Eating took no time, so nothing kept people from eating in the middle of a fight. Now you walk slowly while you eat, and any attack or dash ends it. An ordinary hit doesn’t. A dish can’t be eaten while a better version of it still works. Useful to hear: do 3 seconds feel right in a fight, and is it clear what makes room?', bag: `${TOOLS},thorn_sword,leather_boots,nutshell_pie*3,shining_nutshell_pie*2,delicious_nutshell_pie*2,shining_heartbeet_soup*2,starberry*6,dewberry*6` },
   { id: 'spirit-salt', name: 'Spirit salt: better chances for a tasty or delicious dish', line: 'Pick three plants at the station. A row for Spirit salt shows below them: press + and watch the chances change, up to 10 on each dish. Then cook. You craft more at the workbench, from one pale silk and one stone.', about: 'Silk was only for patches. Ground up with a stone it now becomes spirit salt, which makes a cook’s own chances better: with 10 of it and no spice, the best cook in the best kitchen never makes a plain dish. The first ones help the most. Useful to hear: is one salt on every dish a nice habit, or does it feel like you must?', bag: `${TOOLS},spirit_salt*50,pale_silk*10,stone*10,thorn_sword,starberry*12,dewberry*12,heartbeet*12,acorn_squash*9,bellsquash*9,cloudberry*12,unicorn_carrot*12,glowcap*12,bilberry*12,pilfered_sausage*4,grumble_honey*6,edelweiss*6` },
   { id: 'simpler-cooking', name: 'Cooking: 16 dishes, tasty and delicious ones, and three kinds of spice', line: 'Cook a dish at the station and look at the chances in its panel. Then choose the same plants again and add spices: Grumble honey for longer, edelweiss for stronger, and any plant for its trick. In the pan, flip it when the ring closes. “Every dish delicious” under Cooking shows how the best ones look.', about: 'There were 39 dishes, and it was hard to say what most of them were for. Now each of 8 uses has one plain dish and one with a surprise. Every dish that you make can come out tasty (50% longer, 25% stronger) or, very rarely, delicious (twice as long, 50% stronger). Useful to hear: is it clear what each dish is for, and are three strong dishes at once too much in a fight?', bag: `${TOOLS},thorn_sword,starberry*12,dewberry*12,heartbeet*12,acorn_squash*9,bellsquash*9,cloudberry*12,unicorn_carrot*12,glowcap*12,bilberry*12,pilfered_sausage*4,grumble_honey*6,edelweiss*6` },
