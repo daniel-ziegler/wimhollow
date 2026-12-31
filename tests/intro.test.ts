@@ -114,7 +114,7 @@ it('teaches every patch after the trail, step by step', () => {
   const w = world();
   w.adventure.give(w.ada, { needle: 1, thorn_sword: 1, bramble_thorn: 1 }); openTrail(w.adventure); w.wait(1000);
   // Each boss and rock brings what its patches are made of.
-  w.adventure.give(w.ada, { ember: 1, living_thread: 1, storm_pearl: 1, dawnsilver: 1 });
+  w.adventure.give(w.ada, { ember: 1, living_thread: 1, storm_pearl: 1, dawnsilver: 1, nightglass: 1, rose_quartz: 1, whirl_eye: 1, whirl_feather: 1 });
   for (const { id } of gardens) w.solve(id);
   for (const place of w.adventure.thingsOf('cairns')) w.adventure.change(place, { solved: true });
   const left = () => recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && !w.adventure.knows(id));
