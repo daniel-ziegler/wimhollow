@@ -1,5 +1,6 @@
 // The levels of what people get better at by doing it. Gathering is wood, stone and all that grows or lies hidden in the wild. Farming is what grows in planters.
 // What each level brings takes turns in a fixed order, and every third one is a big jump, which costs more points and also lets people pick one knack. A level never closes anything.
+import { BETTER } from './food';
 import { STACK, type ItemId } from './items';
 
 export const CRAFTS = { gathering: { name: 'Gathering', who: 'gatherer' }, farming: { name: 'Farming', who: 'farmer' }, cooking: { name: 'Cooking', who: 'cook' } } as const;
@@ -111,7 +112,7 @@ interface Knack { craft: Craft; at: Big; name: string; text: string; /** Its pic
 /** The ids are saved. */
 export const KNACKS = {
   // Three ways to gather, for people to mix: a rhythm of perfect blows, exploring, and hauling.
-  hot_streak: { craft: 'gathering', at: 4, name: 'Hot streak', text: `Each perfect blow in a row: +${pc(KNACK.chain.luck)} chance of rare finds (up to ${pc(KNACK.chain.luck * KNACK.chain.most)}). Any other blow, a good one too, costs half of that`, item: 'golden_leaf' },
+  hot_streak: { craft: 'gathering', at: 4, name: 'Hot streak', text: `Each perfect blow in a row: +${pc(KNACK.chain.luck)} chance of rare finds (up to ${pc(KNACK.chain.luck * KNACK.chain.most)}). Any other blow halves that`, item: 'golden_leaf' },
   light_feet: { craft: 'gathering', at: 4, name: 'Light feet', text: `Outside fights: you walk ${pc(KNACK.feet)} faster`, item: 'cloud_wool' },
   big_bundles: { craft: 'gathering', at: 4, name: 'Big bundles', text: `Everything you gather: +${pc(KNACK.bundles.stacks)} room in each stack`, item: 'deeper_backpack' },
   safety_net: { craft: 'gathering', at: 7, name: 'Safety net', text: `After every ${KNACK.net} perfect blows: your next good one counts as perfect too`, item: 'pick_amber' },
@@ -144,7 +145,7 @@ export const KNACKS = {
   ghost_cook: { craft: 'cooking', at: 10, name: 'Ghost cook', text: `Every ${KNACK.cook.every / 60_000} minutes: a ghost cooks your last dish again, as well as you do. It takes everything from a chest within ${KNACK.cook.reach} tiles of your station and puts the dish back in`, item: 'cooking_fire' },
   two_tricks: { craft: 'cooking', at: 10, name: 'Two tricks', text: 'Each dish you cook: can have two plants as spices', item: 'clover' },
   third_helping: { craft: 'cooking', at: 13, name: 'Third helping', text: `Each dish you cook: another ${pc(KNACK.cook.another)} chance of one more just like it`, item: 'gilded_porridge' },
-  exquisite: { craft: 'cooking', at: 13, name: 'Exquisite', text: `Each delicious dish you cook: ${pc(KNACK.cook.exquisite)} chance to come out exquisite. It lasts 125% longer and is 60% stronger than a plain one`, item: 'star_sapphire' },
+  exquisite: { craft: 'cooking', at: 13, name: 'Exquisite', text: `Each delicious dish you cook: ${pc(KNACK.cook.exquisite)} chance to come out exquisite. It lasts ${pc(BETTER.exquisite.longer)} longer and is ${pc(BETTER.exquisite.stronger)} stronger than a plain one`, item: 'star_sapphire' },
 } as const satisfies Record<string, Knack>;
 export type KnackId = keyof typeof KNACKS;
 export const KNACK_IDS = Object.keys(KNACKS) as KnackId[];

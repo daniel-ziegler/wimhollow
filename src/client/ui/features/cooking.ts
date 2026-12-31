@@ -1,6 +1,6 @@
 // Cooking at a fire: a small panel under a close view of the pot, and the recipe book, which fills up as people find mixes that work.
 import { pieHint, secretText, BOOK, CARD_MS, cookbook, cookSign, foundText, howToCook, LADLE_PICTURE, knowsDish, mixOf, oddsText, outcomeText, roseText, sortBar, sortClick, sortedDishes, whereDish, whereToFind, xpText } from '../cooking-page';
-import { foodLines } from '../item-effects';
+import { foodLines, spiced } from '../item-effects';
 import { TRY } from '../../address';
 import { LADLE, mostAt, SALT } from '../../../rules/cooks';
 import { cookOf, KNACK } from '../../../rules/professions';
@@ -261,11 +261,11 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     }
     shown = dish;
     // The best of them is on the card, and a line says how the others came out.
-    const rose = roseText(), best = versionOf(item), boosted = best !== 'plain', some = boosted && of[best]! < many, notes = [...(first ? ['It’s in your recipe book now.'] : []), ...(some ? [`${VERSIONS.filter(v => of[v]).map(v => `${of[v]} ${VERSION_NAMES[v].toLowerCase()}`).join(', ')}.`] : []), ...(spice ? [seasonText(spice)] : []), ...(listItems(back).length ? [`Not all of it was needed. You have ${listItems(back).map(([one, n]) => `${n} ${ITEMS[one].name}`).join(' and ')} left over.`] : []), ...(!first && !boosted && !spice && last.length && isPlatter(dish) ? ['Three of a kind makes it stronger.'] : [])];
+    const rose = roseText(), best = versionOf(item), boosted = best !== 'plain', some = boosted && of[best]! < many, notes = [...(first ? ['It’s in your recipe book now.'] : []), ...(some ? [`${VERSIONS.filter(v => of[v]).map(v => `${of[v]} ${VERSION_NAMES[v].toLowerCase()}`).join(', ')}.`] : []), ...(listItems(back).length ? [`Not all of it was needed. You have ${listItems(back).map(([one, n]) => `${n} ${ITEMS[one].name}`).join(' and ')} left over.`] : []), ...(!first && !boosted && !spice && last.length && isPlatter(dish) ? ['Three of a kind makes it stronger.'] : [])];
     won.classList.toggle('fine', boosted); won.classList.toggle('delicious', best === 'delicious' || best === 'exquisite'); won.classList.toggle('exquisite', best === 'exquisite');
     if (best === 'delicious' || best === 'exquisite') [523, 659, 784, 1047, 1319].forEach((pitch, i) => note(pitch, 0.6, 0.07, i * 0.09));
     won.innerHTML = `${first || boosted ? `<b class="new">${boosted ? `${VERSION_NAMES[best]}!` : 'New dish!'}</b>` : ''}<div class="hero"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#ffdf86"/><polygon points="${star(14, 82, 65)}" fill="#fff8dc"/></svg>${picture(item, false, true)}</div><h2>${many > 1 ? `${some ? of[best] : many} × ` : ''}${ITEMS[item].name}</h2>
-      ${isFood(item) ? foodLines(item, spice ?? undefined) : ''}${notes.map(line => `<p class="soft">${line}</p>`).join('')}${xp ? xpText(xp) : ''}${rose ? `<p class="rose">${rose}</p>` : ''}${some ? '<p class="soft kept">They’re in your bag.</p>' : whereDish(game.bag, item)}`;
+      ${isFood(item) ? foodLines(item, spice ?? undefined) : ''}${spice ? spiced(spice) : ''}${notes.map(line => `<p class="soft">${line}</p>`).join('')}${xp ? xpText(xp) : ''}${rose ? `<p class="rose">${rose}</p>` : ''}${some ? '<p class="soft kept">They’re in your bag.</p>' : whereDish(game.bag, item)}`;
     won.hidden = false; wonFor = performance.now() + (first || xp || boosted || rose ? CARD_MS.new : CARD_MS.plain);
     draw();
   }

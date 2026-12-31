@@ -18,7 +18,7 @@ export function levelTable(craft: Craft): string {
 /** What comes next, in words: how far it is, and whether there is something to pick. */
 export function nextLine(craft: Craft): string {
   const level = levelAt(craft, learned[craft]), next = FROM[craft][level], at = level + 1;
-  if (!next) return 'Highest level';
+  if (!next) return 'What your levels give you';
   const pick = pickAt(craft, at);
   return `Level ${at} in ${next - learned[craft]} points${pick ? `: ${pick}` : ''}`;
 }

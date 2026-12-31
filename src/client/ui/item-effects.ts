@@ -9,7 +9,7 @@ import { POT } from '../../rules/dishes';
 import { BUFFS, foodWith, GLOWS, isEdible, NIGHT_CRITS, type BuffId, type Buffs, type FoodId } from '../../rules/food';
 import { DASH } from '../../rules/config';
 import { SALT } from '../../rules/cooks';
-import { FIXED, type Season } from '../../rules/spices';
+import { FIXED, isSeason, seasonParts, type Season } from '../../rules/spices';
 import { BOW } from '../../rules/features/bow';
 import { MAGPIE } from '../../rules/features/magpie';
 import { SHELL } from '../../rules/features/shell';
@@ -351,3 +351,5 @@ export const shortOf = (item: ItemId): string => { const [first] = linesOf(itemE
 export const hintOf = (item: ItemId): string => { const from = sourcesOf(item).slice(0, 2); return from.length ? linesOf(from.map(source => ({ does: { k: 'source', ...source } }))).map(line => plainOf(line.html)).join('. ') : RECIPE_IDS.some(id => RECIPES[id].makes === item) ? 'Craft it at a workbench' : ''; };
 /** The same below something that is missing, where nobody needs to read that this is its source: "Silver rocks". */
 export const placesOf = (item: ItemId): string => upper(hintOf(item).replace(/^Source: /, ''));
+/** What the spices on a dish added, a line for each. */
+export const spiced = (season?: Season) => (isSeason(season) ? `<div class="tip-text"><h3 class="part">Spices</h3>${seasonParts(season).map(({ name, does }) => `<p class="fx gains"><i class="dot"></i><span><b class="when">${name}:</b> ${does[0]!.toLowerCase()}${does.slice(1).replace(/\.$/, '')}</span></p>`).join('')}</div>` : '');

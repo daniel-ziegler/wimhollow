@@ -1,7 +1,7 @@
 // The Cooking page of the bag: every dish that you know, with what goes in and how much of it you have, and the shapes of those that you still have to find.
 // It comes with the recipe book, see giveBook in rules/features/cooking.ts. ui/features/cooking.ts hears from the server, and ui/features/bag.ts shows the page.
 import { LADLE, oddsOf, PER_SPICE, SALT } from '../../rules/cooks';
-import { bringsAt, chance, CRAFTS, FROM, isBigJump, KNACK, levelAt, titleOf } from '../../rules/professions';
+import { chance, CRAFTS, FROM, isBigJump, KNACK, levelAt, newAt, titleOf } from '../../rules/professions';
 import { hasKnack, learned } from '../skills';
 import { WATER } from '../../rules/crops';
 import { allPlants, DISH_IDS, DISHES, EMPTY_BOOK, FILLINGS, INGREDIENTS, isFromEnemies, isIngredient, isPlatter, isRareDish, PLACES, plantsOf, type Book, type DishId, type Ingredient } from '../../rules/dishes';
@@ -108,7 +108,7 @@ export const whereDish = (bag: Readonly<Items>, item: ItemId) => `<p class="soft
 export function roseText(): string {
   const { rose } = cookbook;
   cookbook.rose = 0;
-  return rose ? `${isBigJump(rose) ? `You’re ${/^[AE]/.test(titleOf('cooking', rose)) ? 'an' : 'a'} ${titleOf('cooking', rose)} now!` : `${CRAFTS.cooking.name} level ${rose}!`} ${bringsAt('cooking', rose)}.${isBigJump(rose) ? ` ${PICK_IT}` : ''}` : '';
+  return rose ? `${isBigJump(rose) ? `You’re ${/^[AE]/.test(titleOf('cooking', rose)) ? 'an' : 'a'} ${titleOf('cooking', rose)} now!` : `${CRAFTS.cooking.name} level ${rose}!`} ${newAt('cooking', rose).map(({ name, value }) => `${name}: ${value}`).join(', ')}.${isBigJump(rose) ? ` ${PICK_IT}` : ''}` : '';
 }
 
 /** For the first time that you make a dish yourself. */

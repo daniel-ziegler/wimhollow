@@ -1,11 +1,11 @@
 // Eating: hold E or the mouse with food in hand, or hold the button in the bag. In a fight a click strikes, and E still eats. A ring over your head fills meanwhile, and a card says what the food does and what makes room for it.
 // After that each food has a round sign below your health with all its buffs in it, and a ring around it that runs out.
-import { linesOfBuffs, linesOfFood, SERVED } from '../item-effects';
+import { linesOfBuffs, linesOfFood, SERVED, spiced } from '../item-effects';
 import { unboosted } from '../../../rules/dishes';
 import type { FoodNews } from '../../../rules/features/food';
 import { versionOf } from '../../../rules/dishes';
 import { EATS, FOODS, isEdible, type BuffId, type Buffs, type FoodId } from '../../../rules/food';
-import { isSeason, seasonParts, seasonText, SPICES, spicesIn, type Season } from '../../../rules/spices';
+import { isSeason, seasonText, SPICES, spicesIn, type Season } from '../../../rules/spices';
 import { ITEMS } from '../../../rules/items';
 import { dashOf } from '../../dash';
 import { BITES, buffsOf, fedOf, forgetFed, hearFed, keepSure, LED, spiceOn, wouldEat, wouldLose, stillWorks } from '../../fed';
@@ -29,8 +29,6 @@ interface Sign { food: FoodId; until: number; lasts: number; does: readonly (Buf
 const NONE: ReadonlySet<string> = new Set();
 
 const namesOf = ({ does, season }: Sign) => [...does.map(id => BUFF_NAMES[id]), ...spicesIn(season).map(id => SPICES[id].name)].join(', ');
-/** What the spices on a dish added, a line for each. */
-const spiced = (season?: Season) => (isSeason(season) ? `<div class="tip-text"><h3 class="part">Spices</h3>${seasonParts(season).map(({ name, does }) => `<p class="fx gains"><i class="dot"></i><span><b class="when">${name}:</b> ${does[0]!.toLowerCase()}${does.slice(1).replace(/\.$/, '')}</span></p>`).join('')}</div>` : '');
 const leftText = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 export const food: StartScreen = app => {
