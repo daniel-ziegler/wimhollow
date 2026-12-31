@@ -22,6 +22,8 @@ const FIELDS = [...new Set(code.flatMap(text => [...text.matchAll(/ask\(\w+, \w+
 const IDS = [...new Set([...Object.keys(ITEMS), ...Object.keys(RECIPES), ...Object.keys(THINGS), ...code.flatMap(text => [...text.matchAll(/'([a-z][a-z_0-9]{2,19})'/g)].map(m => m[1]!))])];
 const ODD = [null, true, false, 0, 1, -1, 2, 0.5, 7, 1e9, -1e9, 1e300, 2 ** 53, '', 'x', '__proto__', 'constructor', [], {}, [[]], [null], [0, 0], [1, 2, 3], ['a'], { x: 1 }, 'a'.repeat(300)];
 const MESSAGES = 4000;
+/** The newest land goes on past the edge of its map: Ondalo stands at x = -4.8, and branches lie at -47. */
+const PAST = 100;
 
 it.each([[WORLDS.prototype, 'prototype', 1], [WORLDS[HOME], HOME, 2], [WORLDS.gear, 'gear', 3], [WORLDS.gear, 'gear', 4], [WORLDS.wide, 'wide', 5], [WORLDS.intro, 'intro', 6]] as const)('on %s nothing that is sent breaks the world (%s, chance %i)', (land, name, seed) => {
   let roll = seed * 7919, now = 1e12;
@@ -60,7 +62,7 @@ it.each([[WORLDS.prototype, 'prototype', 1], [WORLDS[HOME], HOME, 2], [WORLDS.ge
   }
   const bags = NAMES.map((_, i) => { const player = [...world().players.values()].find(p => p.name === NAMES[i]); expect(player, NAMES[i]).toBeDefined(); return { ...adventure().bag(player!) }; });
   for (const bag of bags) for (const [item, count] of Object.entries(bag)) { expect(Object.hasOwn(ITEMS, item), item).toBe(true); expect(Number.isSafeInteger(count) && count > 0, `${count} of ${item}`).toBe(true); }
-  for (const p of world().players.values()) { const { health, most } = healthOf(adventure(), p); for (const n of [p.x, p.z, p.facing, health, most]) expect(Number.isFinite(n)).toBe(true); expect(world().land.beyond(p.x, p.z) || (p.x >= 0 && p.z >= 0 && p.x <= map.size && p.z <= map.size)).toBe(true); expect(health).toBeLessThanOrEqual(most); }
+  for (const p of world().players.values()) { const { health, most } = healthOf(adventure(), p); for (const n of [p.x, p.z, p.facing, health, most]) expect(Number.isFinite(n)).toBe(true); expect(world().land.beyond(p.x, p.z) || [p.x, p.z].every(n => n >= -PAST && n <= map.size + PAST)).toBe(true); expect(health).toBeLessThanOrEqual(most); }
   const things = [...world().land.things.values()].map(t => ({ ...t, state: { ...t.state } })).sort((a, b) => a.id - b.id);
   for (const t of things) expect(Number.isFinite(t.x) && Number.isFinite(t.z), t.kind).toBe(true);
 

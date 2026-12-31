@@ -30,6 +30,8 @@ import { BY_THE_WATER } from './shore-rocks-map';
 import { GAPS_FURTHER, withSolidRocks } from './solid-rocks';
 import { TO_FURTHER_HOLLOW, trailTo, withTrail } from './trail';
 import { withTraderBeach } from './trader-beach';
+import { withRounderPonds } from './rounder-ponds';
+import { withWholeHollow } from './whole-hollow';
 import { withWholePonds } from './whole-ponds';
 import { withWiderField } from './wider-field';
 import { FURTHER_LEFT, withPondsMoved, withWaterfall } from './waterfall';
@@ -170,6 +172,10 @@ export const LANDS = {
   'divided-9': () => withWiderField(dividedWhole()),
   /** The Giant Flowers are wide ones that lie low, with small groups between them. See blooms.ts. */
   'divided-10': () => withBlooms(withWiderField(dividedWhole())),
+  /** The Mushroom Hollow without the spots of Meadow in the middle of it, and without a stub of an older path. See whole-hollow.ts. */
+  'divided-11': () => withWholeHollow(withBlooms(withWiderField(dividedWhole()))),
+  /** The same with three ponds round that ran out into points or had a straight side. See rounder-ponds.ts. */
+  'divided-12': () => withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole())))),
   /** `divided-9` with eleven enemy camps on land of their own, see camps-land.ts. Another name, because only new worlds get it: the camps lie where people may have built (`goesOn` in server/move-land.ts). */
   'camped-2': () => withCamps(withWiderField(dividedWhole())),
   /** The same with the wide Giant Flowers. */
@@ -190,9 +196,9 @@ export const isLandName = (value: unknown): value is LandName => typeof value ==
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
 export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'camped-3', meadow: 'meadow-1', grove: 'grove-1', yard: 'yard-1', rising: 'rising-1', isles: 'isles-1', camped: 'camped-3' } as const satisfies Record<string, LandName>;
 /** The lands before those that saves may still stand on. The build makes them ahead too, because a move needs the old land and the new one, and making one of them during the move once took longer than the hosting allows. */
-export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2', 'divided-3', 'divided-5', 'divided-6', 'divided-7', 'divided-8', 'divided-9', 'camped-2'];
+export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2', 'divided-3', 'divided-5', 'divided-6', 'divided-7', 'divided-8', 'divided-9', 'divided-10', 'divided-11', 'camped-2'];
 /** Where worlds stay that began before the newest land, which only new worlds get (`goesOn` in server/move-land.ts). */
-export const STAYED = 'divided-10' satisfies LandName;
+export const STAYED = 'divided-12' satisfies LandName;
 export type WorldName = keyof typeof WORLDS;
 /** The world everyone plays in, at the plain address: the new map, with the start on a plateau. The one before it, `wide`, keeps its save at ?world=wide. The smaller one that was here before keeps its save at ?world=prototype. The live game on `main` opens the bigger one too since 27 December 2026, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. `intro` is the same with a save of its own: the first 15 minutes were tried there before they came to `wide`. `meadow` is only for test links (?test) and never on a server. */
 export const HOME = 'divided' satisfies WorldName;

@@ -8,7 +8,7 @@ import type { Player } from '../world';
 import { DAGGER_ROUNDS } from './dagger-rounds';
 import { Dens } from './dens';
 import { acted, buildOf, type SlotBuild } from './build';
-import { STRONGHOLD } from './hunts';
+import { prizeOf, STRONGHOLD } from './hunts';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-way';
 import { isSpared } from './chatting';
 import { COMBAT, endCombat, inCombat, tellCombat, threaten, watch } from './in-combat';
@@ -861,7 +861,7 @@ class Fight {
     }
     // The last of a stronghold: the prize is for everyone who helped with any of them.
     if (den && strong && !den.left && !parts.length) {
-      for (const p of adventure.players.values()) if (den.helped!.has(adventure.key(p))) for (const item of STRONGHOLD.prize) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); adventure.news('bag', { got: item }, p); }
+      for (const p of adventure.players.values()) if (den.helped!.has(adventure.key(p))) for (const item of prizeOf(strong)) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); adventure.news('bag', { got: item }, p); }
       den.helped!.clear();
     }
     imp.orders?.died?.(imp);

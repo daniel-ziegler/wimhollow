@@ -23,7 +23,7 @@ const cardsOf = (look: number) => { const { key, area, sheet } = GRANDS[look]!; 
 const RISE = 0.7660444; // how much of a height shows on the screen
 /** The wind moves these: how far, at the top. The giant trunks have -1 there instead, which bends their roots. */
 const SWAYS: { readonly [A in AreaId | 'blooms']?: number } = { birches: 0.1, flowers: 0.16, blooms: 0.3 };
-const HIGHEST = 30; // where the giant trunks end, above any picture
+const HIGHEST = 44; // where the giant trunks end, above any picture
 const topOf = (top: number) => (top > 15 ? HIGHEST : top), isTrunk = (s: Scenery) => GRANDS[s.look!]!.key.startsWith('trunk'), isRuin = (s: Scenery) => { const { key } = GRANDS[s.look!]!; return key.includes('ruin') || isDeck(key); };
 /** Which way a bridge is painted. */
 const turnOf = (key: string) => (Number(key.at(-1)) - 1) as Bridge;
