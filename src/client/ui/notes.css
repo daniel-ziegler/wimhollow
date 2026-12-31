@@ -23,7 +23,7 @@ body:has(:is(#bag, #bench, #wares, #weapon-maps, #map.big, #menu):not([hidden]))
 /* It grows with a long comment, and scrolls from there on. */
 @supports (field-sizing: content) { #note.aside textarea:focus { height: auto; min-height: 7rem; max-height: min(22rem, 42vh); } }
 #note .letters-left { margin: 0; font-size: .82rem; }
-#note .letters-left.over { color: #ffb3a1; font-weight: 800; }
+#note .letters-left.too-long { color: #ffb3a1; font-weight: 800; }
 #note.aside .answers p { flex-basis: 8rem; line-height: 1.3; }
 #note.aside button { min-height: 2.1rem; padding: .2rem .8rem; font-size: .85rem; }
 :where(.by-touch) { #note.aside button { min-height: 2.75rem; } }

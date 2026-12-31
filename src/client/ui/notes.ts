@@ -219,7 +219,7 @@ export class Notes {
   private typed() {
     const { length } = this.text.value.trim(), left = MOST.text - length;
     if (!this.pressed) kept.write(this.text.value);
-    this.room.hidden = length < NEARLY; this.room.classList.toggle('over', left < 0);
+    this.room.hidden = length < NEARLY; this.room.classList.toggle('too-long', left < 0);
     this.room.textContent = left < 0 ? `${(-left).toLocaleString('en')} letters too many for one comment. Nothing is lost: send the rest as a second one.` : `Room for ${left.toLocaleString('en')} more letters.`;
   }
 
