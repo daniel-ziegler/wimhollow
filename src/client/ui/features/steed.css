@@ -1,0 +1,14 @@
+/* The round button that calls the spirit deer, over the one that takes you home. */
+#steed { --wide: calc(118 * var(--bar)); position: absolute; left: calc(50% + 824 * var(--bar)); bottom: calc(var(--floor) + 140 * var(--bar)); width: var(--wide); height: var(--wide); min-height: 0; padding: 0; border: max(3 * var(--bar), 2px) solid #1d1830; border-radius: 50%; background: #cfe6fa; box-shadow: inset 0 0 0 max(5 * var(--bar), 2.5px) #fbf3dc, 0 calc(6 * var(--bar)) 0 rgb(29 24 48 / .42); pointer-events: auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: opacity .3s, left .2s; }
+#steed[hidden] { display: none; }
+#steed img { display: block; width: 100%; height: 100%; padding: max(5 * var(--bar), 2.5px); box-sizing: border-box; border-radius: 50%; object-fit: cover; transition: transform .12s; }
+#steed:hover img { transform: scale(1.05); }
+#steed:active { transform: scale(.94); }
+#steed.rides { background: #7fc4ff; box-shadow: inset 0 0 0 max(5 * var(--bar), 2.5px) #7fc4ff, 0 0 1rem #7fc4ff; }
+#steed.rests img { filter: grayscale(.8) brightness(.75); }
+#steed kbd { position: absolute; left: calc(-9 * var(--bar)); top: calc(-12 * var(--bar)); min-width: max(35 * var(--bar), .95rem); height: max(35 * var(--bar), .95rem); display: grid; place-items: center; border: max(3 * var(--bar), 2px) solid #1d1830; border-radius: 2rem; background: #fbf3dc; color: #1d1830; font: 600 max(21 * var(--bar), .62rem)/1 Fredoka, sans-serif; }
+#hud:has(.slot.fresh) #steed { left: calc(50% + 977 * var(--bar)); }
+:where(.by-touch) #hud #steed { --wide: 2.75rem; left: calc(50% + 740 * var(--bar) - 1.375rem); bottom: calc(var(--floor) + 158 * var(--bar) + 3.6rem); }
+:where(.by-touch) #steed kbd { display: none; }
+@media (max-width: 660px) { #hud #steed { --wide: 2.75rem; left: auto; right: calc(18px + 3.3rem); bottom: calc(var(--above) + 65px); } }
+body:is(.at-garden, .at-pot, .at-table) #steed { opacity: 0; pointer-events: none; visibility: hidden; }
