@@ -9,7 +9,7 @@ type Shape = THREE.BufferGeometry;
 type Drawn = (worn?: number) => { solid: Shape[]; glow?: Shape[] };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 /** Small things get fewer corners than large ones, because a camp has hundreds of them and nobody sees it from the game's camera. */
-const ball = (r: number, tall = 1) => new THREE.SphereGeometry(r, ...(r < 0.13 ? [10, 7] as const : r < 0.3 ? [14, 10] as const : [18, 13] as const)).scale(1, tall, 1);
+const ball = (r: number, tall = 1) => new THREE.SphereGeometry(r, ...(r < 0.08 ? [7, 5] as const : r < 0.13 ? [9, 6] as const : r < 0.3 ? [14, 10] as const : [18, 13] as const)).scale(1, tall, 1);
 const torus = (r: number, thick: number, around = 8, long = 24, arc = Math.PI * 2) => new THREE.TorusGeometry(r, thick, Math.min(around, thick < 0.05 ? 5 : thick < 0.08 ? 6 : around), Math.min(long, r < 0.16 ? 11 : r < 0.5 ? 16 : long), arc);
 const pole = (a: THREE.Vector3, b: THREE.Vector3, thick: number, color: number) => part(new THREE.CylinderGeometry(thick * 0.9, thick, a.distanceTo(b), thick < 0.03 ? 4 : thick < 0.07 ? 6 : 9).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize())), color, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
 
@@ -259,7 +259,7 @@ const shipHouse = (): Shape[] => [
 ];
 
 // ---- the honey terraces (terraces.ts) ----
-const petals = (x: number, y: number, z: number, r: number, color: number | undefined, many = 6): Shape[] => [...Array.from({ length: many }, (_, i) => { const a = i / many * Math.PI * 2; return part(new THREE.SphereGeometry(1, 10, 6).scale(r * 0.5, r * 0.5, r * 0.2), color!, x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62 * 0.8, z - Math.sin(a) * r * 0.3); }), part(ball(r * 0.36), golds[1], x, y, z + r * 0.16)];
+const petals = (x: number, y: number, z: number, r: number, color: number | undefined, many = 6): Shape[] => [...Array.from({ length: many }, (_, i) => { const a = i / many * Math.PI * 2; return part(new THREE.SphereGeometry(1, ...(r < 0.3 ? [6, 4] as const : [10, 6] as const)).scale(r * 0.5, r * 0.5, r * 0.2), color!, x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62 * 0.8, z - Math.sin(a) * r * 0.3); }), part(ball(r * 0.36), golds[1], x, y, z + r * 0.16)];
 /** A framed bed with flowers in two rows. */
 const flowerBed = (): Shape[] => [
   part(block(1.56, 0.2, 1.05, 0.05), woods[0], 0, 0.06), ...[-0.54, 0.54].map(z => pole(V(-0.82, 0.13, z), V(0.82, 0.15, z), 0.075, woods[2])), ...[-0.8, 0.8].map(x => pole(V(x, 0.14, -0.54), V(x, 0.13, 0.54), 0.075, woods[3])),
