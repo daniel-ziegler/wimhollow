@@ -38,7 +38,7 @@ import { hands } from './hands';
 /** In tiles: how far the button floats over the top of a thing, and how close an angry or a peaceful enemy makes a click a blow. */
 const OVER = 0.25, FIGHTING = 5, IN_REACH = 1.8;
 /** Something right behind you counts as this much farther away for E than the same thing ahead, in tiles. */
-const ASIDE = 1.2;
+const ASIDE = 1.8;
 /** In tiles: with an angry enemy this close, a click on something to gather is a blow too, and never walks there. In milliseconds: also for a moment after the last one fell, because people go on clicking. */
 const IN_A_FIGHT = 8, CALMS = 700;
 
