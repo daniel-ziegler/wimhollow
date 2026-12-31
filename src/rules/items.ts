@@ -181,7 +181,7 @@ export const backpacks = (bag: Readonly<Items>) => { const pack = packOf(bag); r
 export const spacesIn = (bag: Readonly<Items>) => SPACES + DEEPER * backpacks(bag);
 /** Tobias wanted more of these in a stack. Louise asked for bigger stacks of everything: they were 10 and 20. What fills a bag, so that people want a chest, is how many kinds there are. */
 const LARGER: Items = { branch: 60, stone: 60 };
-/** How many of an item make a full stack. What takes no space is always one stack, and each piece of gear lies by itself. inside: the inventory it lies in (carriedOf), whose owner may have larger stacks. Without one it is the usual size, as in a chest. */
+/** How many of an item make a full stack. What takes no space is always one stack, and each piece of gear lies by itself. inside: the inventory it lies in (carriedOf), whose owner may have larger stacks. Without one it is the usual size. */
 export const stackOf = (item: ItemId, inside?: Readonly<Items>) => (!takesSpace(item) ? Infinity : wearOf(item) ? 1 : Math.round((LARGER[item] ?? STACK) * (isGathered(item) ? (inside as Grown | undefined)?.[GROWS] ?? 1 : 1)));
 export const stacksOf = (item: ItemId, count: number, inside?: Readonly<Items>) => (count <= 0 ? 0 : takesSpace(item) ? Math.ceil(count / stackOf(item, inside)) : 1);
 type InBar = readonly (ItemId | null)[];
