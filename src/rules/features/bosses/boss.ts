@@ -8,6 +8,7 @@ import { addFoe, hurtPlayer, isDown, removeFoe, resent, type Foe } from '../comb
 import { BOSS_IDS, grudgesOf, type Mind } from '../grudges';
 import { isChatting } from '../chatting';
 import { bossPage } from '../cooking';
+import { lateGifts, type LateKind } from '../late';
 import { gainXp } from '../levels';
 import { ONLY_NEAR, onlyOf } from '../one-attack';
 import { ITEMS, type Items, type ItemId, type RecipeId } from '../../items';
@@ -25,7 +26,7 @@ export { seconds, steps };
 /** Set for whoever fought and lost the connection before their friends won, until they are back and have got their part. */
 /** What it holds for whoever was there and has their XP already, until the farewell hands out the rest. */
 const ITEMS_ONLY = 'items';
-export const missedNote = (kind: BossKind, key: string) => `boss:missed:${kind}:${key}`;
+export const missedNote = (kind: BossKind | LateKind, key: string) => `boss:missed:${kind}:${key}`;
 /** In seconds, tiles and health. */
 export const BOSS = {
   /** Each further person near adds 80% of its health. That is less than one more person does, so friends always make it faster, as Tobias wants. It shrinks again once they have been away for `gone`. Its attacks stay the same for any number. */
@@ -262,11 +263,17 @@ export abstract class Boss {
   protected counts(_p: Player): boolean { return true; }
   /** It is about to wake. */
   protected wakes() {}
-  private opens(p: Player) { return this.canWake(p) && this.key !== null && (this.adventure.bag(p)[this.key] ?? 0) > 0; }
+  private opens(p: Player) { return this.canWake(p) && (this.key === null || (this.adventure.bag(p)[this.key] ?? 0) > 0); }
+  /** For everyone who took part. */
+  protected readonly xp: number = BOSS.xp;
+  /** Which of those after the Tollstorm it is, which give something of their own (../late.ts). */
+  protected readonly late: LateKind | null = null;
   /** The silk that everyone gets each time. */
   protected readonly silk: Items = BOSS_SILK;
   /** What someone gets, and what they are told: a part of their own, or gem fruit once they have one or made it into something. Add to `items` for more. */
-  protected gifts(p: Player): { items: Items; says: string } {
+  protected gifts(p: Player) { return this.giftsOf(p); }
+  protected giftsOf(p: Player): { items: Items; says: string } {
+    if (this.late) { const { items, first } = lateGifts(this.adventure, p, this.late), names = (Object.entries(items) as [ItemId, number][]).map(([item, many]) => (many > 1 ? `${many} × ${ITEMS[item].name}` : ITEMS[item].name)); return { items: { ...items, glow_gem: BOSS.gems }, says: `${first ? 'For the first time you get' : 'You got'} ${names.slice(0, -1).join(', ')} and ${names.at(-1)}.` }; }
     if (!this.gift) return { items: { glow_gem: BOSS.gems }, says: `You got ${BOSS.gems} × ${ITEMS.glow_gem.name}.` };
     const { item, makes, whose, pendant } = this.gift, bag = this.adventure.bag(p), lacks = pendant && !bag[pendant] ? pendant : null, more = { ...(lacks && { [lacks]: 1 }), ...this.silk }, rare = TROPHIES[this.kind as keyof typeof TROPHIES], trophy = this.adventure.random() < RARE_ODDS.boss, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : '';
     return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems, ...(trophy && { [rare]: 1 }) }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}${trophy ? ` and a ${ITEMS[rare].name}` : ''}.` } : { items: { ...more, [item]: 1 }, says: hangs + aboutPart(this.adventure, p, whose, item, makes) };
@@ -274,7 +281,7 @@ export abstract class Boss {
   private partOf(p: Player) { let part = this.parts.get(p); if (!part) this.parts.set(p, part = this.gifts(p)); return part; }
   private reward(p: Player) {
     if (!this.owed.delete(p)) return;
-    const { adventure } = this, note = missedNote(this.kind, adventure.key(p)), { items, says } = this.partOf(p);
+    const { adventure } = this, note = missedNote(this.late ?? this.kind, adventure.key(p)), { items, says } = this.partOf(p);
     this.parts.delete(p);
     if (adventure.recall(note)) adventure.remember(note, null);
     adventure.give(p, items);
@@ -288,9 +295,9 @@ export abstract class Boss {
   welcome(p: Player) {
     const key = this.adventure.key(p);
     if (this.leavers.delete(key) && this.fights) this.hitBy.add(p.id);
-    const missed = this.adventure.recall(missedNote(this.kind, key));
+    const missed = this.adventure.recall(missedNote(this.late ?? this.kind, key));
     if (!missed) return;
-    this.owed.add(p); if (missed !== ITEMS_ONLY) gainXp(this.adventure, p, BOSS.xp, 'fight');
+    this.owed.add(p); if (missed !== ITEMS_ONLY) gainXp(this.adventure, p, this.xp, 'fight');
     this.reward(p);
     // Nobody saw it fall, so there is nothing to wait for.
     const words = this.words.get(p);
@@ -345,12 +352,12 @@ export abstract class Boss {
       this.call(true); this.ends(); this.begin('beaten');
       this.adventure.remember(backAt(this.kind), this.adventure.now + BOSS.home.returns * 60_000);
       this.tell({ t: 'beaten', x: round(this.x), z: round(this.z) });
-      for (const p of this.adventure.players.values()) if (this.counts(p) && (this.hitBy.has(p.id) || far(p, this) < BOSS.shares)) { this.owed.add(p); gainXp(this.adventure, p, BOSS.xp, 'fight'); }
+      for (const p of this.adventure.players.values()) if (this.counts(p) && (this.hitBy.has(p.id) || far(p, this) < BOSS.shares)) { this.owed.add(p); gainXp(this.adventure, p, this.xp, 'fight'); }
       if (this.kind !== 'knightshift' && this.kind !== 'snufferer') bossPage(this.adventure, this.kind, [...this.owed]);
-      for (const key of this.leavers) this.adventure.remember(missedNote(this.kind, key), true);
+      for (const key of this.leavers) this.adventure.remember(missedNote(this.late ?? this.kind, key), true);
       if (!this.farewell.gives) for (const p of this.owed) this.reward(p);
       // Saved, because the world may restart before the farewell is over.
-      else for (const p of this.owed) this.adventure.remember(missedNote(this.kind, this.adventure.key(p)), ITEMS_ONLY);
+      else for (const p of this.owed) this.adventure.remember(missedNote(this.late ?? this.kind, this.adventure.key(p)), ITEMS_ONLY);
     } else if (!stunned && this.stagger >= full) this.stun();
     this.share();
   }

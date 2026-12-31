@@ -1,11 +1,11 @@
-import { FRONT, type Camp, type Stage } from './stage';
+import { FRONT, type Camp, type OnStage } from './stage';
 
 export const terraces: Camp = {
   idea: 'Climb while honey rains down, from step to step.',
   name: 'The Honey Terraces', people: 'Two to four', size: 'medium', group: 4, level: 7, kind: 'hard',
   line: 'Grumblehives have dug their hill into steps and planted each with flowers for their honey. The stairs go up from side to side, and whoever stands above throws honey down. Thistlurks sleep in the beds. The queen lives at the top, by the honey tree.',
   gives: { beeswax: 6, blue_silk: 3, golden_acorn: 4, gem_seed: 3 },
-  build(s: Stage) {
+  build(s: OnStage) {
     // The lowest step, with the gate of flowers.
     s.put('flowerarch', 3, -19, FRONT); s.put('honeysign', 6, -17.4, FRONT); s.put('roundbed', -3, -12.4, FRONT + 0.3); s.put('bentbed', 7, -15.6, FRONT - 0.35); s.put('flowerbed', -0.6, -15.8, FRONT + 0.15); s.put('skep', 9.8, -11.4); s.put('skep', 8.6, -10.2); s.put('honeypot', 10, -13.4, FRONT);
     const gate = s.squad([['hive', 'scrapper', 2.4, -12.8], ['thistlurk', 'veteran', -0.6, -14], ['thistlurk', 'elite', 5.4, -12, 0.35]], { near: 6 });

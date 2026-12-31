@@ -2,7 +2,7 @@
 // To add a camp: its ground in isles-land.ts, a file here that says what stands and lives there, a line in CAMPS, and its place in CAMP_SITES, on land with a new name.
 import type { Adventure } from '../../adventure';
 import { campAt, type CampSite } from '../../camps-land';
-import type { GameIsle, IsleId } from '../../isles-land';
+import type { GameIsle } from '../../isles-land';
 import { far } from '../../numbers';
 import { impsIn, rouse } from '../combat';
 import type { Feature } from '../feature';
@@ -13,6 +13,7 @@ import { court } from './court';
 import { den } from './den';
 import { harbour } from './harbour';
 import { beds, brothers, shields, well } from './ideas';
+import { barracks, larder } from './late';
 import { lamps } from './lamps';
 import { quiet } from './quiet';
 import { Stage, type Camp } from './stage';
@@ -21,16 +22,16 @@ import { terraces } from './terraces';
 import { town } from './town';
 import { watch } from './watch';
 
-export const CAMPS: { readonly [I in GameIsle]: Camp } = { watch, lamps, quiet, harbour, terraces, den, court, supper, pier, ring, lair, town, shields, well, brothers, beds };
+export const CAMPS: { readonly [I in GameIsle]: Camp } = { watch, lamps, quiet, harbour, terraces, den, court, supper, pier, ring, lair, town, shields, well, brothers, beds, barracks, larder };
 /** A camp is made ready when somebody comes this near to its middle, and taken down once everyone is this far away. Both are beyond what people see. */
 const COMES = 46, GOES = 60, /** The way into a large one begins that much further off. */ LARGER = 26;
 const largerBy = (id: GameIsle) => (CAMPS[id].size === 'large' ? LARGER : 0);
-const stages = new WeakMap<Adventure, Map<IsleId, Stage>>();
-export const stagesOf = (adventure: Adventure): ReadonlyMap<IsleId, Stage> => stages.get(adventure) ?? new Map();
+const stages = new WeakMap<Adventure, Map<GameIsle, Stage>>();
+export const stagesOf = (adventure: Adventure): ReadonlyMap<GameIsle, Stage> => stages.get(adventure) ?? new Map();
 const sitesOf = (adventure: Adventure): readonly CampSite[] => adventure.land.map.camps ?? [];
 
 function openChest(adventure: Adventure, player: Player, thing: Thing) {
-  const stage = stagesOf(adventure).get(thing.state.camp as IsleId), chest = stage?.chests.get(thing.id);
+  const stage = stagesOf(adventure).get(thing.state.camp as GameIsle), chest = stage?.chests.get(thing.id);
   if (!stage || !chest || thing.state.open) return;
   const no = chest.shut?.(), guards = [...impsIn(adventure).values()].filter(imp => guardsIt(imp, thing, Number(thing.state.near) || undefined));
   if (no) { adventure.say(player, no); return; }

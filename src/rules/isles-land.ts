@@ -58,10 +58,10 @@ interface Ground {
 export const ISLE_IDS = ['watch', 'lamps', 'quiet', 'harbour', 'terraces', 'den', 'court', 'supper', 'pier', 'ring', 'lair', 'town', 'shields', 'well', 'brothers', 'beds'] as const;
 export type IsleId = (typeof ISLE_IDS)[number];
 /** Those that the land of the game may have. */
-export type GameIsle = IsleId;
+export type GameIsle = IsleId | 'barracks' | 'larder';
 export const isIsle = (value: unknown): value is IsleId => ISLE_IDS.some(id => id === value);
 
-export const GROUNDS: { readonly [I in IsleId]: Ground } = {
+export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
   watch: {
     // A cliff with a forest around its foot, so that it can stand anywhere in the world. Its rock face is climbed in two parts, with a ledge between them, and the village lies on top.
     begins: [3, -36.4], woods: 5,
@@ -183,7 +183,7 @@ export const GROUNDS: { readonly [I in IsleId]: Ground } = {
     greats: [[33.6, -24, 5, 2.8], [-34, -16, 3, 2.8], [-36, 13, 9, 3], [36.4, 13.4, 1, 3], [-12, 33.6, 6, 2.8], [12.4, 34.4, 4, 2.8]],
     stands: [[-26, -50.4, 'bush'], [-14.6, -40, 'rock', 1.2], [-33.6, -9, 'bush'], [33, -8, 'bush'], [-10, -13, 'bush'], [10, -13.2, 'rock', 1.1], [-14, 15.4, 'bush'], [14, 15.6, 'bush'], [-8.6, 22.6, 'bush'], [8.8, 22.8, 'bush'], [-12.6, 6.6, 'rock', 1.1], [12.4, 6.4, 'bush'], [-34, 7.6, 'bush'], [34, 5.4, 'rock', 1.2], [-15.6, -12.6, 'rock', 1], [17.4, -5.6, 'bush'], [-31.8, -5, 'rock', 1.1], [31.6, -4.6, 'bush']],
   },
-  // ---- each about one thing, see features/isles/ideas.ts ----
+  // ---- each about one thing, see features/camp-grounds/ideas.ts ----
   shields: {
     // A gap between rocks, and a narrow way around it on each side.
     begins: [0, -26], rocky: true, ground: [[0, -27, 0, -18, 5.4], [0, -9, 0, -3, 12.4], [0, 6, 0, 10, 10.6]],
@@ -213,6 +213,23 @@ export const GROUNDS: { readonly [I in IsleId]: Ground } = {
     dust: [[4, -11, 6.6, -9.4, 2.6], [-6.4, 5.4, -4.4, 7.4, 2.8], [-1.6, 17, 1.8, 18, 3]],
     stands: [[-4.4, -21.6, 'bush'], [8.6, -14.8, 'bush'], [-10.4, -11, 'bush'], [11, -5.6, 'rock', 1], [10.4, 3.4, 'bush'], [-11.4, 2, 'rock', 1.1], [9.4, 17, 'bush'], [-9, 17.4, 'bush']],
   },
+  // ---- the way to the two hard bosses, each at the end of its camp: a door, the camp, a gate, and the boss's own ground. See features/late.ts ----
+  barracks: {
+    // A yard with a post on each side of it, then where they sleep, and behind that a round square.
+    begins: [0, -50], rocky: true,
+    ground: [[0, -52, 0, -47, 5.4], [0, -46, 0, -38, 3.4], [-5, -29, 5, -29, 9.4], [-8, -25, -20, -17, 3.6], [8, -25, 20, -17, 3.6], [-21, -13, -20, -12, 8.2], [21, -13, 20, -12, 8.2], [-17, -6, -7, 0, 3.6], [17, -6, 7, 0, 3.6], [-5, 1.4, 5, 1.4, 8.8], [0, 8, 0, 18, 3.4], [0, 34, 0, 34, 18.2]],
+    paths: [[[0, -56], [0, -36], [0, -30], [-9, -24], [-20, -15], [-17, -7], [-6, 0], [0, 2], [0, 14], [0, 27]], [[0, -30], [9, -24], [20, -15], [17, -7], [6, 0], [0, 2]]],
+    dust: [[-3, -29, 3, -28, 3.4], [-20, -12, -19, -12, 3], [20, -12, 19, -12, 3], [0, 34, 0, 34, 8]], bare: [[0, -46, 0, -38, 5], [0, 8, 0, 18, 5], [0, 34, 0, 34, 17]],
+    stands: [[-12.8, -31, 'rock', 1.2], [12.6, -30.4, 'rock', 1.1], [-4.6, -50.6, 'bush'], [4.8, -49, 'rock', 1], [-27, -15, 'bush'], [27, -15.4, 'rock', 1], [12, 5.4, 'rock', 1.1], [-12, 5.6, 'bush']],
+  },
+  larder: {
+    // One chamber after the other, in bends, and behind the last one the dark.
+    begins: [0, -50], rocky: true,
+    ground: [[0, -52, 0, -47, 5.4], [0, -46, 0, -38, 3.4], [-1, -30, 1, -30, 8.8], [-6, -26, -16, -19, 3.4], [-20, -14, -18, -13, 8.6], [-12, -9, 12, -3, 3.4], [19, -1, 20, 1, 8.6], [13, 4, 5, 8, 3.4], [0, 8.6, 0, 9.4, 5.8], [0, 10, 0, 18, 3.4], [0, 34, 0, 34, 18.2]],
+    paths: [[[0, -56], [0, -36], [0, -30], [-7, -25], [-17, -17], [-14, -9.6], [0, -6], [13, -2.6], [18, 0], [11, 5], [2, 9], [0, 14], [0, 27]]],
+    dust: [[0, -30, 0, -29, 3], [-19, -13, -18, -13, 3], [19, 0, 20, 0, 3], [0, 34, 0, 34, 7]], bare: [[0, -46, 0, -38, 5], [0, 10, 0, 18, 5], [0, 34, 0, 34, 17]],
+    stands: [[-7.4, -33, 'rock', 1.1], [7.6, -28, 'rock', 1.2], [4.6, -50.6, 'bush'], [-26.4, -11, 'rock', 1.1], [-14, -18.6, 'bush'], [26.6, 3, 'rock', 1.2], [15, 6.4, 'bush']],
+  },
 };
 
 /** Which square each has. The cliff of the Watch needs the most room, so it lies in the middle, far from the mist at the edge. */
@@ -225,7 +242,7 @@ export const wayOf = (right: number, up: number) => Math.atan2(0.743 * right - 0
 /** The island in whose square a place is, or null out at sea. */
 export const isleAt = (x: number, z: number): IsleId | null => (x < 0 || z < 0 || x >= SIZE ? null : SQUARES[Math.floor(z / CELL) * ROW + Math.floor(x / CELL)] ?? null);
 /** Where the middle of a camp's boardwalks is, which are one thing (client/view/features/decks.ts). */
-export const deckMiddle = (id: IsleId): At => { const all = GROUNDS[id].boards ?? [], mid = (some: readonly number[]) => (Math.min(...some) + Math.max(...some)) / 2; return [mid(all.flatMap(b => [b[0], b[2]])), mid(all.flatMap(b => [b[1], b[3]]))]; };
+export const deckMiddle = (id: GameIsle): At => { const all = GROUNDS[id].boards ?? [], mid = (some: readonly number[]) => (Math.min(...some) + Math.max(...some)) / 2; return [mid(all.flatMap(b => [b[0], b[2]])), mid(all.flatMap(b => [b[1], b[3]]))]; };
 /** How far up the screen a place of an island is. */
 export const upOf = (id: IsleId, { x, z }: { x: number; z: number }) => localOf(id, x, z)[1];
 /** How far to the right of its middle that is. */

@@ -1,4 +1,4 @@
-// What the three lamps of a camp do for its leader (rules/features/isles/lamps.ts), so that nobody misses it: a stream of light from each lamp to the leader, thin strands in a torn veil that light the ground they pass,
+// What the three lamps of a camp do for its leader (rules/features/camp-grounds/lamps.ts), so that nobody misses it: a stream of light from each lamp to the leader, thin strands in a torn veil that light the ground they pass,
 // and on the leader itself flames for red, a shell for gold, and for green a wave that comes along the beam and rises around it as it heals.
 import * as THREE from 'three';
 import { heightAt } from '../mountain/ground';
