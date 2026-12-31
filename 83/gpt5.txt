@@ -1,0 +1,58 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press KEY                   a short press of any key (put the key in place of KEY), also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. It does nothing while a window is open on the screen. You can walk with keys too
+press KEY x4                  four times
+hold KEY 1500               hold a key for so many milliseconds, at most 6000
+hold KEY+KEY 800             two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold KEY 1000 & click 700 300 x3     both at the same time
+
+You take over the game of a friend, who had to leave. The friend has just beaten the first boss. You saw nothing of what came before.
+
+YOUR NOTES
+Beat Seamantis. P Patchwork, I inventory, C crafting. Ladybird sewn beside sword gives +15% damage. Space dash, 4s cooldown. Golden Thimble reusable boss key. Pinned Cloth Heart needs 1 pale silk (Grunts/Veterans), 2 gem fruit (Planters), 1 thistle tuft (Imps).
+
+WHAT YOU DID SO FAR (you have played for about 0 minutes 42 seconds)
+Turn 0. You thought: -
+   You did: wait 500
+Turn 1. You thought: I look around.
+   You did: wait 500
+Turn 2. You thought: I look around.
+   You did: wait 300
+Turn 3. You thought: This little glowing thing wants to talk! I'll hear what it has to say, then figure out how to sew on that patch.
+   You did: press E; wait 2000; press E; wait 2000; press E; wait 1500; press I
+   Words that came up and went away again meanwhile: "That patch wants a pocket." "Look under Patchwork, in your bag."
+Turn 4. You thought: Those three little embroidered circles look like patches. I'll check them out and see if one opens the sewing menu.
+   You did: move 420 566; wait 700; move 457 565; wait 700; move 493 565; wait 700; click 420 566; wait 1000
+   Words that came up and went away again meanwhile: "Golden Thimble" "Boss key" "Starts the fight against the Seamantis" "Your map shows the place once you have found it" "Not used up" "Living Thread" "Rare" "Source: the Seamantis" "Makes: 2 things you can’t craft yet" "Needle" "Tool" "Sews patches onto your patchwork (key P)"
+Turn 5. You thought: Oh, the needle actually tells me the shortcut! I'll press P and see where this patch fits.
+   You did: press P; wait 1200; move 640 400; wait 800; move 947 750; wait 800
+Turn 6. You thought: The Ladybird has little arrows pointing sideways. I wonder if I can get it to boost both the sword and the boots.
+   You did: drag 88 162 to 718 266; wait 1500; move 718 266; wait 1200; move 646 265; wait 1000; move 886 261; wait 1000
+   Words that came up and went away again meanwhile: "Bug · 1 pocket" "Gear: +15% damage and healing" "Fire Patch: +15% Burn damage" "1 of 1 free." "Point at an underlined word to see what it means, or hold Ctrl for all of them." "Put it on a square with a plus." "Only in the white pockets." "6.9, 6.9, 18.4 damage +15%" "Point at an underlined word to see what it means." "Weapon" "3 hits" "Damage" "21 per second" "Your health"
+Turn 7. You thought: Nice, the Ladybird gave my sword 15% more damage! There's a little notification on Crafting, so let's see what I can make.
+   You did: click 207 40; wait 1200; move 88 163; wait 1200; move 184 163; wait 1200; move 286 163; wait 1200
+Turn 8. You thought: A Cloth Heart would be nice, but I'm missing three ingredients and a workbench. I'll pin that recipe and see what Professions are about.
+   You did: click 1061 634; wait 800; click 461 42; wait 1500; move 232 178; wait 1200; move 438 181; wait 1200
+   Words that came up and went away again meanwhile: "Gather for this" "Stop gathering for it"
+Turn 9. You thought: Gathering perks look fun, but I haven't earned a single point yet. Enough menus, let's head north toward that blue dot on the map.
+   You did: click 1100 37; hold W 2200; hold W+D 1200; hold W 1800; press E; wait 1000
+   Words that came up and went away again meanwhile: "New recipe!"
+
+It is your turn now.
