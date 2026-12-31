@@ -1,4 +1,5 @@
 // Which worlds exist, and the land each one is made of.
+import { withBlooms } from './blooms';
 import { ALPHA } from './alpha';
 import { withAreas } from './areas';
 import { WESTWARD } from './brook';
@@ -165,6 +166,8 @@ export const LANDS = {
   'divided-8': () => dividedWhole(),
   /** The same with a field nearly twice as large on the start plateau, everything west of it further off, and a third bridge out of the start. See wider-field.ts. */
   'divided-9': () => withWiderField(dividedWhole()),
+  /** The Giant Flowers are wide ones that lie low, with small groups between them. See blooms.ts. */
+  'divided-10': () => withBlooms(withWiderField(dividedWhole())),
   /** A small meadow for testing one thing at a time, see docs/guide/test-links.md. */
   'meadow-1': meadow,
   /** The same with a few trees and a pond, for ?test=craft. */
