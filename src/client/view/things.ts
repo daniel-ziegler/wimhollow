@@ -56,6 +56,8 @@ interface Places { places: THREE.Matrix4[]; ids: number[] }
 type Look = { [layer in 'solid' | 'glow']?: Batch };
 /** What can't be seen from here yet, in tiles, gets its shape later: one at a time, this many milliseconds apart. The 32 looks of the hiding places come into the world together, and all at once they stopped the picture for more than half a second. */
 const FAR = 32, APART = 120;
+/** What stands nearer than this can be in the picture, or is in a moment. */
+const CLOSE = 22;
 const spot = (x: number, z: number) => `${x},${z}`;
 /** Whether two lists put the same things in the same places. */
 const isSame = (a: Places, b: Places) => a.ids.length === b.ids.length && a.ids.every((id, i) => id === b.ids[i] && a.places[i]!.equals(b.places[i]!));
@@ -121,7 +123,7 @@ export class ThingsView {
     for (const [key, list] of this.lists) {
       const shakes = list.ids.some(id => struck.has(id));
       if (shakes) this.shaking.add(key);
-      if (!this.looks.has(key) && !this.makes(list, hurried ? null : me)) { this.waits.add(key); continue; }
+      if (!this.looks.has(key) && !(this.beside(key, list, me, hurried) ?? this.makes(list, hurried ? null : me))) { this.waits.add(key); continue; }
       const late = this.waits.delete(key);
       if (!late && !(fresh && this.changed.has(key)) && !shakes && !were.has(key)) continue;
       this.place(key, shakes ? { ...list, places: list.places.map((place, i) => (struck.has(list.ids[i]!) ? rattle.apply(place.clone(), list.ids[i]!, 'stiff') : place)) } : list);
@@ -140,6 +142,11 @@ export class ThingsView {
     for (const t of over) if (isIn(room, t)) add(Math.floor(t.x), Math.floor(t.z));
     for (let at = todo.pop(); at; at = todo.pop()) around(...at);
     return found;
+  }
+  /** Whether a worker has made the shape for these. Null if it makes none of this kind. */
+  private beside(key: string, { places }: Places, me: Spot | null, hurried: boolean): boolean | null {
+    const cut = key.indexOf('/'), { later } = THING_SHAPES[key.slice(0, cut) as ThingKind];
+    return later?.(key.slice(cut + 1), !!me && places.some(({ elements: e }) => Math.hypot(e[12]! - me.x, e[14]! - me.z) < CLOSE), hurried) ?? null;
   }
   /** Whether to make a shape for these now. me: null for all of them. */
   private makes({ places }: Places, me: Spot | null): boolean {

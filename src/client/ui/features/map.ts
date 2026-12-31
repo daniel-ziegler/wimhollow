@@ -142,16 +142,20 @@ export const map: StartScreen = app => {
 
   /** The squares of land on the map. */
   const shownOf = () => (WHOLE ? squaresOf(game.land.map) : [...exploredOf(game)]);
+  /** What a worker paints now. The same picture is often asked for twice before it is there. */
+  let inWork: { land: WorldMap; pathed: boolean } | null = null;
   /** Painting the land takes a moment, so it is done behind the loading screen. */
   function prepare(land: WorldMap) {
     const done = () => picture?.map === land && picture.pathed === pathed;
-    if (done()) return;
+    if (done() || (inWork?.land === land && inWork.pathed === pathed)) return;
     if (picture?.map !== land) picture = null;
     const over = () => game.land.map !== land || done(), show = (made: MapPicture) => { picture = made; made.reveal(shownOf()); if (!WHOLE) made.reveal(hintsOf(land)); drawnAt = 0; };
     // A test link or a stage opens without waiting for it: the map fills in a few seconds later. So does whoever is new, because the map is hidden while they pick their look.
     // While people play it is never painted at once, because that stops the game for up to two seconds. The first win over the Wartlock did that to everyone, for the path that it opens. The old picture stays until the new one is done.
     const late = () => over() || pathed !== asked, beside = async () => {
+      const mine = inWork = { land, pathed: asked };
       const had = WHOLE ? null : shownOf(), painted = await paintedBeside(game.landName, asked, had, ({ all, hints }) => foundSquares(land, all, hints));
+      if (inWork === mine) inWork = null;
       if (late()) return;
       if (painted) {
         // Only what people have seen since then is new.
