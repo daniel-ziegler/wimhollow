@@ -113,7 +113,7 @@ export const WIM_LINES = {
   'now.bell': now('to wake the Tollstorm', 'A thundercloud up on the mountain is listening for that bell.'),
   'now.mist': now('to clear the mist before the mountain, once you have the light', 'You can clear the mountain mist now! It’s up north.'),
   'now.puzzles': now('the puzzles that are left', 'A few puzzles are still unfinished. Doesn’t that itch?'),
-  'now.watch': now('to beat the Knightshift, behind the storm door in the west', 'Somebody still stands guard out west. His shift ended ages ago. Nobody told him.'),
+  'now.watch': now('to beat Brightbeard, behind the storm door in the west', 'There’s an old man out west with a very big beard. He wants to fight everybody. Just for fun.'),
   'now.lamps': now('to beat the Snufferer, behind the storm door in the south', 'All the lamps went missing down south. Something in there really likes them.'),
   'now.stronger': now('to reach level 10, before the two bosses behind the storm doors', 'Those doors can wait. Let’s get you brighter first. Camps are good for that, and the high mountain!'),
   'now.rare': now('to hunt a rare enemy, which is in another area every night', 'Something rare is out there. It moves house every night. So picky.'),

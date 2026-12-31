@@ -83,7 +83,7 @@ function shadeShape() {
 /** Around its feet, and in a row on the ground from there to whom it belongs to. */
 const shadeRing = () => bare(part(new THREE.TorusGeometry(0.62, 0.045, 6, 40).rotateX(Math.PI / 2), 0xd9c4ff)), shadeDot = () => bare(part(new THREE.SphereGeometry(0.085, 10, 8).scale(1, 0.4, 1), 0xb79bf0));
 /** How high each jump goes, in tiles. */
-const HIGH: Record<string, number> = { bounds: 5, leaps: 6.5, vaults: 2.2, leap: RAM.leap.high, pounce: 4.3, hop: 1.6 };
+const HIGH: Record<string, number> = { bounds: 5, leaps: 6.5, vaults: 2.2, hops: 0.6, leap: RAM.leap.high, pounce: 4.3, hop: 1.6 };
 
 /** Where the Seamantis is this many seconds after she took off, from where she knelt: once around, a little toward you so that it all shows, and off up the picture. */
 function flewAt(s: number): { x: number; y: number; z: number; way: number } {
@@ -169,7 +169,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const safeRing = () => bare(part(new THREE.TorusGeometry(SNUFF.lamp.radius, 0.05, 6, 56).rotateX(Math.PI / 2), 0xffe08a));
   /** Blades of the clock on their way down, and how long each has been there. */
   const falling: (Spot & { age: number })[] = [];
-  /** The Knightshift's spears of light on their way over the ground. */
+  /** Brightbeard's spears of light on their way over the ground. */
   const flights: (Spot & { way: number; age: number })[] = [];
   /** So that her claws come from one side and then from the other. */
   let slices = 0;
@@ -202,14 +202,32 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   };
   // Rings, claws and landings are the same torn air as those of weapons, in the color of who moves it (view/wind/).
   const air = airOf(game);
-  /** The last Seamantis is made of Shadow, so all the air that she moves is dark too, and the Knightshift's weapons are light. */
+  /** The last Seamantis is made of Shadow, so all the air that she moves is dark too, and Brightbeard's weapons are light. */
   const own = (body: BossKind) => (body === 'knightshift' ? 'radiance' as const : isLast() ? 'shadow' as const : undefined);
   const ring = (body: BossKind, x: number, z: number, far: number, lasts = 0.28) => { const at = performance.now(); air.ring({ x, z, far, at, ends: at + lasts * 1000, from: 0.3, tint: tintOfBody(body, own(body)) }); };
   /** One that carries off some of the boss. */
   const gust = (body: BossKind, x: number, z: number, far: number, lasts = 0.32, element: Element | undefined = own(body)) => { const at = performance.now(); air.burst({ body, ...(element && { element }), x, z, from: 0.6, far, at, ends: at + lasts * 1000, air: 0.8, things: 0.7 }); };
-  /** Light that falls from the sky, and lines of it over the ground: what the Knightshift's weapons do. */
+  /** Light that falls from the sky, and lines of it over the ground: what Brightbeard's weapons do. */
   const pillar = ({ x, z }: Spot, size: number) => elementsOf(game).drawn.push({ element: 'radiance', ms: 700, draw: fx => fx.strike('radiance', x, z, 520, size) });
   const rays = (from: Spot, ways: readonly number[], near: number, long: number, wide: number) => { for (const w of ways) { const a = ahead(from, w, near), b = ahead(from, w, long); air.stab(new THREE.Vector3(a.x, aboveYou(from.x, from.z) + 0.5, a.z), new THREE.Vector3(b.x, aboveYou(from.x, from.z) + 0.35, b.z), wide, tintOfBody('knightshift', 'radiance'), performance.now()); } };
+  /** The trail of each of Brightbeard's swings is there only while his weapon is fast, from `leads` seconds before it lands. */
+  const SWUNG = [
+    ...[0, 1].map(n => ({ act: 'pounds', lands: WATCH.pounds.lands[n]!, leads: 0.13, arc: 1.5, far: WATCH.pounds.radius[n]!, y: 0.6, deep: 1.1, ms: 230, back: n === 1, heavy: true })),
+    ...[0, 1, 2].map(n => ({ act: 'slices', lands: WATCH.slices.lands[n]!, leads: 0.09, arc: WATCH.slices.arc, far: WATCH.slices.radius, y: 0.9, deep: 0.7, ms: 130, back: n === 1, heavy: false })),
+    { act: 'slices', lands: WATCH.slices.lands[3], leads: 0.2, arc: Math.PI, far: WATCH.slices.spin, y: 0.8, deep: 0.8, ms: 300, back: false, heavy: true },
+    { act: 'thrusts', lands: WATCH.thrusts.lands[3], leads: 0.1, arc: WATCH.thrusts.arc, far: WATCH.thrusts.radius, y: 0.7, deep: 0.5, ms: 180, back: false, heavy: false },
+  ];
+  let swungAt = { act: '', age: 0 }, hauled = 0, scraped = 0; const headWas = new THREE.Vector3();
+  const swings = (figure: KnightshiftFigure, act: string, age: number, seconds: number) => {
+    const from = swungAt.act === act && age >= swungAt.age ? swungAt.age : -1; swungAt = { act, age };
+    const sound = (sound: string) => fight.note({ t: 'boss', sound, x: at.x, z: at.z });
+    if (from >= 0) for (const s of SWUNG) if (s.act === act && from < s.lands - s.leads && age >= s.lands - s.leads) { claw('knightshift', at.x, at.z, at.facing, s.arc, s.far, s); sound('swoosh'); if (s.heavy) sound('leap'); }
+    // The hammer tears up the ground where he drags it.
+    const { headAt, drags } = figure, went = Math.min(1, Math.hypot(headAt.x - headWas.x, headAt.z - headWas.z)); headWas.copy(headAt); scraped += seconds;
+    if (drags < 0.8 || act === 'home') { hauled = 0; return; }
+    hauled += went;
+    if (hauled > 0.3) { hauled = 0; burst('dust', headAt.x, 0.12, headAt.z, 4, 1.8, 1.3); burst('chunk', headAt.x, 0.12, headAt.z, 1, 2, 0.6); if (scraped > 0.75) { scraped = 0; sound('skid'); } }
+  };
   const claw = (body: BossKind, x: number, z: number, dir: number, arc: number, far: number, more: { y?: number; deep?: number; ms?: number; back?: boolean } = {}) => air.sweep({ x, z, y: 0.8, dir, arc, far, tint: tintOfBody(body, own(body)), ...more }, performance.now());
   const shake = (strong: number) => { const much = bossShake(strong, thump > 0.5 ? 0 : hard * Math.exp(-thump * 9)); if (much !== null) { thump = 0; hard = much; } };
 
@@ -343,10 +361,11 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'lambzap': lightning().strike(x, z, 0.8); note('zap'); break;
       case 'lambgone': burst('dust', x, 0.4, z, 14, 2.2, 1.5); burst('ember', x, 0.5, z, 5, 2.4, 0.9); note('baa'); break;
       case 'lambburst': shake(0.14); lightning().strike(x, z, 1.4); burst('dust', x, 0.8, z, 16, 3, 1.7); note('zap'); note('crash'); break;
-      // The Knightshift
+      // Brightbeard
       // Its hammer, around him to the one side and the other, and then down onto the ground, which tears open far ahead.
-      case 'pound0': case 'pound1': claw('knightshift', x, z, way, WATCH.pounds.arc[0], WATCH.pounds.radius[0], { y: 0.7, deep: 1.1, ms: 170, back: what === 'pound1' }); note('swoosh'); note('leap'); shake(0.14); { const e = ahead({ x, z }, way, 3); burst('dust', e.x, 0.15, e.z, 16, 4, 1.7); } break;
+      case 'pound0': case 'pound1': note('thud'); shake(0.22); { const e = ahead({ x, z }, way, 3); burst('dust', e.x, 0.15, e.z, 16, 4, 1.7); } break;
       case 'pound2': { const e = ahead({ x, z }, way, 2.5); pillar(e, 1.3); note('thud'); note('crash'); note('lit'); shake(0.4); ring('knightshift', e.x, e.z, 2.6, 0.3); burst('dust', e.x, 0.15, e.z, 30, 4.6, 1.9); burst('chunk', e.x, 0.15, e.z, 14, 4.4, 1); for (const d of [3.6, 4.8, 6, 7]) { const c = ahead({ x, z }, way, d); burst('chunk', c.x, 0.1, c.z, 4, 3, 0.8); burst('dust', c.x, 0.1, c.z, 6, 2.4, 1.4); } rays({ x, z }, [way], 2, WATCH.pounds.radius[2], 0.42); break; }
+      case 'hop': note('leap'); burst('dust', x, 0.12, z, 12, 3, 1.4); break;
       case 'springs': note('soars'); shake(0.14); burst('dust', x, 0.12, z, 26, 4.4, 1.8); ring('knightshift', x, z, 1.8); break;
       case 'bump': pillar({ x, z }, 1.5); note('thud'); note('crash'); note('lit'); shake(0.48); ring('knightshift', x, z, WATCH.bounds.radius + 0.3, 0.3); gust('knightshift', x, z, WATCH.bounds.radius + 0.8, 0.4, 'radiance'); burst('dust', x, 0.15, z, 44, 6, 2.2); burst('chunk', x, 0.2, z, 18, 5, 1); break;
       case 'quake': pillar({ x, z }, 2.6); note('thud'); note('crash'); note('rumble'); note('blazes'); shake(0.75); ring('knightshift', x, z, WATCH.quakes.radius, 0.4); gust('knightshift', x, z, WATCH.quakes.radius, 0.5, 'radiance'); burst('dust', x, 0.15, z, 70, 10, 2.8); burst('chunk', x, 0.2, z, 34, 8, 1.3); break;
@@ -357,13 +376,13 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'skyward': note('soars'); note('lit'); shake(0.08); break;
       case 'drops': pillar({ x, z }, 0.9); if (performance.now() - forked > 60) { forked = performance.now(); note('clang'); note('lit'); shake(0.12); } ring('knightshift', x, z, WATCH.rains.radius); burst('dust', x, 0.15, z, 12, 3, 1.4); falling.push({ x, z, age: 0 }); break;
       // His sword: cuts, once around, dashes, and the hours of the clock.
-      case 'slice0': case 'slice1': case 'slice2': claw('knightshift', x, z, way, WATCH.slices.arc, WATCH.slices.radius, { y: 0.9, deep: 0.7, ms: 120, back: what === 'slice1' }); note('swoosh'); note('lit'); shake(0.1); break;
-      case 'slice3': claw('knightshift', x, z, way, Math.PI, WATCH.slices.spin, { y: 0.8, deep: 0.8, ms: 260 }); gust('knightshift', x, z, WATCH.slices.spin + 0.4, 0.35, 'radiance'); note('swoosh'); note('crash'); note('lit'); shake(0.36); burst('dust', x, 0.15, z, 34, 6, 1.9); break;
+      case 'slice0': case 'slice1': case 'slice2': note('lit'); shake(0.1); break;
+      case 'slice3': gust('knightshift', x, z, WATCH.slices.spin + 0.4, 0.35, 'radiance'); note('crash'); note('lit'); shake(0.36); burst('dust', x, 0.15, z, 34, 6, 1.9); break;
       case 'dashed': rays({ x, z }, [way], 0.4, WATCH.dashes.long, 0.7); note('swoosh'); note('leap'); note('lit'); shake(0.26); burst('dust', x, 0.12, z, 20, 4, 1.7); break;
       case 'hour': { const { radius, blades: hours } = WATCH.clock; claw('knightshift', x, z, way, Math.PI / hours, radius, { y: 0.5, deep: 0.85, ms: 70 }); rays({ x, z }, [way], 1, radius, 0.5); if (performance.now() - forked > 60) { forked = performance.now(); note('swoosh'); note('lit'); shake(0.12); } for (const d of [4, 7.5, 11]) { const c = ahead({ x, z }, way, d); burst('dust', c.x, 0.1, c.z, 3, 2.4, 1.3); } break; }
       // His spear: stabs, a wide sweep, a jump behind its point, and rows of spears that fly over everything.
       case 'thrust': rays({ x, z }, [way], 1, WATCH.thrusts.long, 0.45); note('snap'); note('swoosh'); shake(0.1); break;
-      case 'sweeps': claw('knightshift', x, z, way, WATCH.thrusts.arc, WATCH.thrusts.radius, { y: 0.7, deep: 0.5, ms: 170 }); note('swoosh'); note('leap'); note('lit'); shake(0.24); burst('dust', x, 0.15, z, 22, 5, 1.7); break;
+      case 'sweeps': note('leap'); note('lit'); shake(0.24); burst('dust', x, 0.15, z, 22, 5, 1.7); break;
       case 'pierces': pillar({ x, z }, 1.6); note('thud'); note('clang'); note('lit'); shake(0.45); ring('knightshift', x, z, WATCH.leaps.radius + 0.2, 0.3); burst('dust', x, 0.15, z, 36, 5, 2); burst('chunk', x, 0.2, z, 14, 4.6, 1); break;
       case 'splits': { const { lines, long } = WATCH.leaps, many = lines[Number(news?.more.stage ?? 1) - 1]!, ways = Array.from({ length: many }, (_, i) => way + i * Math.PI * 2 / many); rays({ x, z }, ways, 0.6, long, 0.42); note('crash'); note('lit'); shake(0.32); for (const w of ways) for (const d of [3, 6]) { const c = ahead({ x, z }, w, d); burst('chunk', c.x, 0.1, c.z, 2, 3.2, 0.8); } break; }
       case 'flies': flights.push({ x, z, way, age: 0 }); if (performance.now() - forked > 60) { forked = performance.now(); note('soars'); note('lit'); shake(0.26); } break;
@@ -569,7 +588,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           shown = act;
         }
         figure.shine(elapsed); figure.wears(act === 'beaten' ? undefined : elementsOf(game).wears.get(0), now);
-        if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(airOf(game), tintOfBody('seamantis', own('seamantis')), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); }
+        if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(airOf(game), tintOfBody('seamantis', own('seamantis')), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); if (figure instanceof KnightshiftFigure) swings(figure, act, age, seconds); }
         if (silk && !open) {
           // It shakes while she wakes up in it, and then she cuts her way out.
           silk.group.position.set(at.x, 0, at.z); silk.group.rotation.y = at.facing; silk.shine(elapsed); silk.pose(act, age, 0, seconds, news.more);

@@ -101,7 +101,7 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   // KIT=7 or KIT=10: good boards of that level as people come by them on the way (client/allies/kits.ts), instead of the best there are. The tank keeps its own, because the one from there can't hold a boss: it has no Acorn Rattle. At 7 it has only seven patches of them.
   if (process.env.LIFT ?? process.env.KIT) players.forEach(p => lift(adventure, p, Number(process.env.LIFT ?? process.env.KIT)));
   if (process.env.EARLY) EARLY.harder = Number(process.env.EARLY);
-  // HIT=2.6: how hard the Knightshift hits four people, against somebody alone.
+  // HIT=2.6: how hard Brightbeard hits four people, against somebody alone.
   if (process.env.HIT) WATCH.group[3] = Number(process.env.HIT);
   if (process.env.KIT) players.forEach((p, i) => { const level = Number(process.env.KIT) as 7 | 10, { name } = places[i]!; if (name === 'Tank') { if (level === 7) { const all = boardOf(adventure, p), sewn = all.pieces.filter(q => !pieceOf(q.item)?.free).sort((x, y) => Number(y.item === 'acorn_rattle') - Number(x.item === 'acorn_rattle') || Number(x.item === 'gem_heart') - Number(y.item === 'gem_heart')), few = new Set(sewn.slice(0, 7)); lay(adventure, p, { ...all, pieces: all.pieces.filter(q => pieceOf(q.item)?.free || few.has(q)) }); } if (say) console.log(boardOf(adventure, p).pieces.map(q => q.item).join(' ')); return; } for (const [item] of KITS[level][name] ?? KITS[level].Sword!) adventure.give(p, { [item]: 1 }); wearKit(adventure, p, name, level); if (say) console.log(boardOf(adventure, p).pieces.map(q => q.item).join(' ')); });
   // THREADS=6: everyone has used so many Golden Threads (features/golden-thread.ts).

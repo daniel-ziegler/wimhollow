@@ -27,7 +27,7 @@ export const FRESH_TONIGHT: readonly Stop[] = [
   ...stop('ember-clogs'),
   ...stop('rare-prismhorn'),
   ...stop('rare-barkguard'),
-  ...more('barracks', 'GDXMG', 'The Night Watch: the camp before the Knightshift', 'stage=camp-barracks&party=damage.4.good.best&time=day', 'Beat the camp with your three friends. Does it get you ready for the boss behind it?', 'The way to the Knightshift, in the far west of the world, for four at level 10. In the panel you choose your role and the size of the group.'),
+  ...more('barracks', 'GDXMG', 'Brightbeard’s Barracks: the camp before Brightbeard', 'stage=camp-barracks&party=damage.4.good.best&time=day', 'Beat the camp with your three friends. Does it get you ready for the boss behind it?', 'The way to Brightbeard, in the far west of the world, for four at level 10. In the panel you choose your role and the size of the group.'),
   ...more('larder', 'GDXMG', 'Where the Lamps Went: the camp before the Snufferer', 'stage=camp-larder&party=damage.4.good.best&time=day', 'Beat the camp with your three friends. Do you feel that something is taking the light?', 'The way to the Snufferer, in the far south of the world, for four at level 10. In the panel you choose your role and the size of the group.'),
   ...stop('high-mountain'),
   ...more('golden-thread', '9rhBe', 'The Golden Thread: stronger after level 10', 'stage=golden-thread&time=day', 'Press 2 to take a Golden Thread in hand, then E. You have two, and silk for more. Does growing a little stronger, six times, feel worth the golden silk?', 'Claude’s own pick. Each one makes you 2% stronger for good. It is there so that hunting still pays off after level 10, on the way to the three late bosses. One switch turns it off again.'),
