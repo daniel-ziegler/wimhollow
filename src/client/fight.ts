@@ -207,6 +207,8 @@ export class Fight {
   health: number = HERO.health;
   /** The most health you can have. */
   most: number = HERO.health;
+  /** All your armor right now, as a hit would count it: `armorOf` in rules/features/combat.ts. */
+  armor = 0;
   /** When each person was last hurt, and which way it pushed them. */
   readonly hurts = new Map<number, { at: number; dir: number }>();
   /** Whether you are in combat: an enemy is after you or a friend close by, or was until a moment ago. Only the server decides it (rules/features/in-combat.ts). */
@@ -402,6 +404,7 @@ export class Fight {
       this.down.delete(who); this.fell.delete(who); this.woke.delete(who); }
     else if ('tuft' in m) this.news_.push({ t: 'tuft', who: num(m.tuft), x: num(m.x), z: num(m.z), item: isItemId(m.item) ? m.item : 'thistle_tuft' });
     else if ('fights' in m) this.inCombat = m.fights === true;
+    else if ('armor' in m) this.armor = num(m.armor);
     else if ('most' in m) { this.health = num(m.health); this.most = num(m.most); if (m.down === true) this.down.add(you); else this.down.delete(you); }
   }
 
