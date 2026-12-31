@@ -1,0 +1,70 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one to three short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: three to eight actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 8 to 20 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 60 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press k                     a short press of any key, also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. You can walk with keys too
+press k x4                  four times
+hold j 1500                 hold a key for so many milliseconds, at most 6000
+hold j+Up 800              two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold j 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+Blue spirit is my friend. WASD walks, click punches, E takes/pets/wakes, I inventory, M map, P book. Have 1 reed, 4 branches, 2 stones. In the puzzle: "Reach the goal, protect the seeds". Guess: drag rope fence from left post along grooves to red flag at top, keeping mouse (upper left) apart from seed (lower right).
+
+WHAT YOU DID SO FAR (you have played for about 1 minutes 23 seconds)
+Turn 0. You thought: I start a new game with the settings as they are.
+   You did: wait 500; click 640 325; wait 800; click 690 553; wait 1000
+Turn 1. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 2. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 3. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 4. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+   Words that came up and went away again meanwhile: "But now you awake!"
+Turn 5. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 6000
+Turn 6. You thought: I can choose how my character looks. I change one color and go on.
+   You did: click 967 437; wait 500; click 1104 694; wait 3000
+Turn 7. You thought: Now I'm in the world.
+   You did: wait 500
+Turn 8. You thought: I'm on this look screen. The little figure is really cute, and I want the hood with the cat ears and a blue cloak.
+   You did: click 967 286; wait 500; click 879 403; wait 500; click 967 477; wait 1000; click 1104 694; wait 4000
+   Words that came up and went away again meanwhile: "HoodTwo points" "CloakRiver" "RimSunflower"
+Turn 9. You thought: Aw, the little spirit thinks I look like a friend, and my blue cat hood turned out great! I can finally move, so I want to walk over to those white flowers with the butterflies and see if the spirit follows me. That purple fluffy thing by the pond looks like it might be an animal, so I'll check that next.
+   You did: wait 2500; walk 780 385; wait 1000; walk 850 350; wait 1000; walk 870 560; wait 1500
+Turn 10. You thought: There's a "Take" prompt right by these reeds, so I'll grab them and see what lands in my bag. Then I really want to get close to that purple fluffy ball, because I swear it moved. I'll pick up a stick on the way too, since sticks are always good for something.
+   You did: press e; wait 1000; walk 692 465; press e; wait 800; walk 700 312; press e; wait 1500
+   Words that came up and went away again meanwhile: "Reed"
+Turn 11. You thought: Oh my gosh, the purple fluffy thing has a little face, it IS an animal! I want to say hi and see if E does anything, definitely not punch it. Then I'll grab the sticks and a pink stone nearby, though I have no idea yet what they're for.
+   You did: press e; wait 2000; walk 585 312; press e; wait 800; walk 700 262; press e; wait 1000
+   Words that came up and went away again meanwhile: "EPet"
+Turn 12. You thought: Aww, I got to pet the purple fluffball, and the pink stones are just normal stones, good to know. The spirit keeps repeating itself about something down the path, okay okay, I'm coming! I'll snatch the stick next to me and then follow the dirt path to the right to find this puzzle.
+   You did: walk 705 365; press e; wait 600; walk 790 455; press e; wait 600; walk 1020 570; wait 1500
+   Words that came up and went away again meanwhile: "Branch"
+Turn 13. You thought: Three sticks and two stones, not bad! The spirit is floating off down the path past those big bushes, so I'll follow it to the puzzle. I grab one more stick on the way, though I still have no clue what all this stuff is for.
+   You did: walk 665 275; press e; wait 700; walk 700 470; walk 710 600; walk 670 690; wait 1500
+   Words that came up and went away again meanwhile: "Branch"
+Turn 14. You thought: Ooh, there's a glowing purple stone table with a swirl on it and little blue crystals floating around, that has to be the puzzle! My spirit friend is already waiting next to it. I'll walk right up and try E, though I have no idea what kind of puzzle it is.
+   You did: walk 660 470; walk 735 685; wait 1000; press e; wait 2500
+   Words that came up and went away again meanwhile: "EWake"
+Turn 15. You thought: Ooh, it's a little board game with a stone mouse! I think I pull this rope fence along the grooves to the red flag, and it has to keep the mouse away from that orange seed. The hand seems to show me where to grab, but nobody really explains it, so I'll just try going through the middle.
+   You did: wait 1000; drag 462 358 to 641 314; wait 1000; drag 641 314 to 654 236; wait 3000
+
+It is your turn now.
