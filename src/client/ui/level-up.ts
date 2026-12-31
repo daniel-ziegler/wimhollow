@@ -1,6 +1,12 @@
 // The moment after a level-up, only for the person whose level it is: a small picture of their patchwork opens above the shrine, the new pocket is sewn on, and it goes into the bag.
 // ui/features/levels.ts starts it. It takes no click and no key, and a fight ends it at once: the pocket is on the patchwork and marked at the bag all the same.
+import { itemInfo, RECIPES } from '../../rules/items';
+import { SPIRIT_NAME } from '../../rules/stump-spirit';
+import { hasWeaponMaps, MAP_IDS, WEAPON_MAPS } from '../../rules/weapon-maps';
+import type { Game } from '../game';
 import { LIGHT, newPocket } from '../new-pocket';
+import { spiritStageOf } from '../stump-spirit';
+import { weaponMapsOf } from '../weapon-maps';
 import { boardPage } from './features/patchwork';
 import type { App } from './features/screen';
 import { moments } from './moments';
@@ -14,6 +20,13 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** Where a pocket belongs: the button that opens the patchwork, or the bag's where there is none. */
 const boardSign = () => [...document.querySelectorAll<HTMLElement>('#hud [data-menus]')].find(e => e.checkVisibility()) ?? document.getElementById('satchel');
+/** What this level brings at Burlwick, for whoever has woken him: the maps that he sells from it on. His window keeps the names of areas that they haven't been to, so this does too. */
+function mapLine(game: Game, level: number): string {
+  if (spiritStageOf(game) !== 'done' || !hasWeaponMaps(game.land.map)) return '';
+  const { own, made, been } = weaponMapsOf(game), all = MAP_IDS.filter(id => WEAPON_MAPS[id].level === level && !own.has(id) && !made.has(id) && !game.recipes.has(id)), sold = all.filter(id => been.has(WEAPON_MAPS[id].biome));
+  if (sold.length) return `<p class="maps">${SPIRIT_NAME} has ${sold.length > 1 ? 'new maps' : 'a new map'}<small>${[...sold.slice(0, 2).map(id => itemInfo(RECIPES[id].makes).name), ...(sold.length > 2 ? [`${sold.length - 2} more`] : [])].join(', ')}</small></p>`;
+  return all.length ? `<p class="maps">A new map waits for you<small>Explore further, then ask ${SPIRIT_NAME}</small></p>` : '';
+}
 export class LevelUp {
   private readonly cloth = document.createElement('div');
   private now_: { level: number; at: { x: number; z: number }; since: number; opened: boolean; sewn: boolean; going: boolean } | null = null;
@@ -59,7 +72,7 @@ export class LevelUp {
       const picture = page.small(up.level);
       if (!picture) { if (age > CLOTH.opens + CLOTH.waits) this.lands(); return; }
       up.opened = true; up.since += age - CLOTH.opens; newPocket.busyUntil += age - CLOTH.opens; age = CLOTH.opens;
-      cloth.innerHTML = `<div class="piece-of"><h2>Level ${up.level}!</h2>${picture}<p>+1 pocket<small>Room for one more patch</small></p></div>`;
+      cloth.innerHTML = `<div class="piece-of"><h2>Level ${up.level}!</h2>${picture}<p>+1 pocket<small>Room for one more patch</small></p>${mapLine(app.game, up.level)}</div>`;
     }
     const over = { x: up.at.x, y: OVER, z: up.at.z };
     app.pin(cloth, over);
