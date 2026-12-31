@@ -202,15 +202,15 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   };
   // Rings, claws and landings are the same torn air as those of weapons, in the color of who moves it (view/wind/).
   const air = airOf(game);
-  /** The last Seamantis is made of Shadow, so all the air that she moves is dark too. */
-  const own = () => (isLast() ? 'shadow' as const : undefined);
-  const ring = (body: BossKind, x: number, z: number, far: number, lasts = 0.28) => { const at = performance.now(); air.ring({ x, z, far, at, ends: at + lasts * 1000, from: 0.3, tint: tintOfBody(body, own()) }); };
+  /** The last Seamantis is made of Shadow, so all the air that she moves is dark too, and the Knightshift's weapons are light. */
+  const own = (body: BossKind) => (body === 'knightshift' ? 'radiance' as const : isLast() ? 'shadow' as const : undefined);
+  const ring = (body: BossKind, x: number, z: number, far: number, lasts = 0.28) => { const at = performance.now(); air.ring({ x, z, far, at, ends: at + lasts * 1000, from: 0.3, tint: tintOfBody(body, own(body)) }); };
   /** One that carries off some of the boss. */
-  const gust = (body: BossKind, x: number, z: number, far: number, lasts = 0.32, element: Element | undefined = own()) => { const at = performance.now(); air.burst({ body, ...(element && { element }), x, z, from: 0.6, far, at, ends: at + lasts * 1000, air: 0.8, things: 0.7 }); };
+  const gust = (body: BossKind, x: number, z: number, far: number, lasts = 0.32, element: Element | undefined = own(body)) => { const at = performance.now(); air.burst({ body, ...(element && { element }), x, z, from: 0.6, far, at, ends: at + lasts * 1000, air: 0.8, things: 0.7 }); };
   /** Light that falls from the sky, and lines of it over the ground: what the Knightshift's weapons do. */
   const pillar = ({ x, z }: Spot, size: number) => elementsOf(game).drawn.push({ element: 'radiance', ms: 700, draw: fx => fx.strike('radiance', x, z, 520, size) });
   const rays = (from: Spot, ways: readonly number[], near: number, long: number, wide: number) => { for (const w of ways) { const a = ahead(from, w, near), b = ahead(from, w, long); air.stab(new THREE.Vector3(a.x, aboveYou(from.x, from.z) + 0.5, a.z), new THREE.Vector3(b.x, aboveYou(from.x, from.z) + 0.35, b.z), wide, tintOfBody('knightshift', 'radiance'), performance.now()); } };
-  const claw = (body: BossKind, x: number, z: number, dir: number, arc: number, far: number, more: { y?: number; deep?: number; ms?: number; back?: boolean } = {}) => air.sweep({ x, z, y: 0.8, dir, arc, far, tint: tintOfBody(body, own()), ...more }, performance.now());
+  const claw = (body: BossKind, x: number, z: number, dir: number, arc: number, far: number, more: { y?: number; deep?: number; ms?: number; back?: boolean } = {}) => air.sweep({ x, z, y: 0.8, dir, arc, far, tint: tintOfBody(body, own(body)), ...more }, performance.now());
   const shake = (strong: number) => { const much = bossShake(strong, thump > 0.5 ? 0 : hard * Math.exp(-thump * 9)); if (much !== null) { thump = 0; hard = much; } };
 
   // ---- The ring of the bell: a band that grows, but not past a boulder ----
@@ -415,7 +415,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'snip': {
         note('snip');
         const side = news?.more.side === -1 ? -1 : 1;
-        for (const w of [at.facing, at.facing + side * MANTIS.snip.apart]) air.stab(new THREE.Vector3(x + Math.sin(w) * 0.9, aboveYou(x, z) + 0.5, z + Math.cos(w) * 0.9), new THREE.Vector3(x + Math.sin(w) * MANTIS.snip.long, aboveYou(x, z) + 0.5, z + Math.cos(w) * MANTIS.snip.long), 0.16, tintOfBody('seamantis', own()), performance.now());
+        for (const w of [at.facing, at.facing + side * MANTIS.snip.apart]) air.stab(new THREE.Vector3(x + Math.sin(w) * 0.9, aboveYou(x, z) + 0.5, z + Math.cos(w) * 0.9), new THREE.Vector3(x + Math.sin(w) * MANTIS.snip.long, aboveYou(x, z) + 0.5, z + Math.cos(w) * MANTIS.snip.long), 0.16, tintOfBody('seamantis', own('seamantis')), performance.now());
         break;
       }
       // One of her dashes, and the snip at the end of it: the two blades meet in front of her.
@@ -443,7 +443,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       // The last fight. One cut across the whole glade: a long line of air, and dust and petals all along it.
       case 'great': {
         shake(0.3); note('snip'); note('swoosh'); const high = aboveYou(at.x, at.z) + 0.5, end = ahead({ x, z }, way, long);
-        for (const off of [-0.35, 0, 0.35]) { const a = ahead({ x, z }, way + Math.PI / 2, off), b = ahead(end, way + Math.PI / 2, off * 0.3); air.stab(new THREE.Vector3(a.x, high, a.z), new THREE.Vector3(b.x, high, b.z), off ? 0.14 : 0.5, tintOfBody('seamantis', own()), performance.now()); }
+        for (const off of [-0.35, 0, 0.35]) { const a = ahead({ x, z }, way + Math.PI / 2, off), b = ahead(end, way + Math.PI / 2, off * 0.3); air.stab(new THREE.Vector3(a.x, high, a.z), new THREE.Vector3(b.x, high, b.z), off ? 0.14 : 0.5, tintOfBody('seamantis', own('seamantis')), performance.now()); }
         for (let d = 1; d < long; d += 2) { const p = ahead({ x, z }, way, d); burst('dust', p.x, 0.12, p.z, 4, 2.6, 1.3); if (d % 4 === 1) burst('petal', p.x, 0.5, p.z, 3, 2.8, 1.1); }
         break;
       }
@@ -569,7 +569,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           shown = act;
         }
         figure.shine(elapsed); figure.wears(act === 'beaten' ? undefined : elementsOf(game).wears.get(0), now);
-        if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(airOf(game), tintOfBody('seamantis', own()), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); }
+        if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(airOf(game), tintOfBody('seamantis', own('seamantis')), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); }
         if (silk && !open) {
           // It shakes while she wakes up in it, and then she cuts her way out.
           silk.group.position.set(at.x, 0, at.z); silk.group.rotation.y = at.facing; silk.shine(elapsed); silk.pose(act, age, 0, seconds, news.more);
