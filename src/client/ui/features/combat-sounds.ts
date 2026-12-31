@@ -309,7 +309,7 @@ export class FightSounds {
           if (h.weapon === 'nightglass_shield') {
             if (h.move < 2) { const up = h.move ? 1.14 : 1; hiss(t + 0.11, 0.15, 420 * up * p, 2700 * up * p, 0.8, 0.07); tone(t + 0.14, 0.16, 130 * up, 220 * up, 0.18, 'triangle'); tone(t + 0.18, 0.18, 1320 * up * p, 1300 * up * p, 0.04, 'triangle'); }
             else if (h.move === 2) { hiss(t + 0.15, 0.15, 220 * p, 1100 * p, 0.8, 0.08); tone(t + 0.17, 0.2, 95, 44, 0.6); }
-            else if (h.move === 3) { hiss(t + 0.2, 0.3, 300 * p, 2600 * p, 1, 0.2); tone(t + 0.22, 0.22, 90, 190, 0.2, 'triangle'); tone(t + 0.41, 0.4, 100, 30, 1); [1245, 1661].forEach((f, i) => tone(t + 0.42 + i * 0.012, 0.3, f * p, f * 0.99 * p, 0.05, 'triangle')); }
+            else if (h.move === 3) { hiss(t + 0.12, 0.3, 300 * p, 2600 * p, 1, 0.2); tone(t + 0.15, 0.22, 90, 190, 0.2, 'triangle'); tone(t + 0.35, 0.4, 100, 30, 1); [1245, 1661].forEach((f, i) => tone(t + 0.36 + i * 0.012, 0.3, f * p, f * 0.99 * p, 0.05, 'triangle')); }
             else hiss(t + 0.05, 0.13, 500 * p, 1900 * p, 0.3, 0.07);
           }
           else if (h.weapon === 'silver_shield' && h.move < 4) { hiss(t + 0.05, 0.16, 420 * p, 2900 * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }

@@ -2,7 +2,7 @@
 // The slots left of the bar show all four abilities and their waits (ui/slot-waits.ts). Whoever plays with their fingers also gets round buttons,
 // two of them from here. The Fire Pendant's own is the Fireball button, which stands where the pendant's is.
 import { HOP } from '../../../rules/features/crossbow';
-import { DASHES, GHOST, PASSES } from '../../../rules/features/nightglass-shield';
+import { DASHES, GHOST, PASSES, RAMS } from '../../../rules/features/nightglass-shield';
 import { FIGURE, STANDS, TURNS } from '../../../rules/features/daggers';
 import { whereIs, type Sending } from '../../../rules/features/sent';
 import { sentOf } from '../../sent';
@@ -43,8 +43,8 @@ const HOLD = 250, AGAIN = 500;
 /** What someone without a pendant hears, at most this often, in milliseconds. */
 const NEEDS = 'You need a pendant for this.', SAYS = 6000;
 
-/** Whose right click sends something out (rules/features/sent.ts). own: how it goes. wide: how wide it hits on its way, or 0. dashes: the move with which people dash to it when they press again. */
-const SENDS: { readonly [I in ItemId]?: { readonly own: Sending; readonly wide: number; readonly dashes: number | readonly number[] } } = { nightglass_daggers: { own: FIGURE, wide: 0, dashes: TURNS }, nightglass_shield: { own: GHOST, wide: PASSES.wide, dashes: DASHES } };
+/** Whose right click sends something out (rules/features/sent.ts). own: how it goes. wide: how wide it hits on its way, or 0. dashes: the move with which people dash to it when they press again. rams: that hits everyone on the way. */
+const SENDS: { readonly [I in ItemId]?: { readonly own: Sending; readonly wide: number; readonly dashes: number | readonly number[]; readonly rams?: typeof RAMS } } = { nightglass_daggers: { own: FIGURE, wide: 0, dashes: TURNS }, nightglass_shield: { own: GHOST, wide: PASSES.wide, dashes: DASHES, rams: RAMS } };
 /** Milliseconds: so soon after it left nobody follows it, or the server might not have sent it yet. In tiles: so far past an enemy it goes for whoever has no mouse. */
 const LEAVES = 70, PAST = 1.5;
 
@@ -108,7 +108,7 @@ export const abilities: StartScreen = app => {
   const follow = (now: number) => {
     const one = ghostOut(); if (!one || now - one.off < LEAVES) return false;
     const { x, z } = whereIs(one, now), { position: me } = game;
-    if (!fight.dashAt(now, { x, z }, SENDS[one.item]!.dashes)) return false;
+    if (!fight.dashAt(now, { x, z }, SENDS[one.item]!.dashes, SENDS[one.item]!.rams)) return false;
     sentOf(game).delete(game.you); fight.note({ t: 'comes', by: game.you, x, z, dir: Math.atan2(x - me.x, z - me.z), n: 0 });
     app.ask('abilities', { press: 'offhand', dir: Math.round(Math.atan2(x - me.x, z - me.z) * 1000) / 1000, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, again: true });
     return true;

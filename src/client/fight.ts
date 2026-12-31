@@ -55,6 +55,8 @@ const EARLY = 1100;
 const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: [66, 66, 96, 0, 105], nightglass_daggers: [30, 60, 30, 70, 60, 80, 30, 150, 0, 60, 90] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
 const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], /** Much more than any other: it goes into them, sticks, and is ripped out again. */ nightglass_halberd: [180, 280, 280, 560, 460, 600, 200, 560], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 112, 125, 28, 135], silver_shield: [20, 49, 20, 49, 26, 26, 70, 0, 88], nightglass_shield: [56, 56, 64, 112, 0, 62, 118] };
+/** How long each enemy that a dash goes through holds the picture, and all of them together, in milliseconds. */
+const RAMMED = { each: 34, most: 90 };
 /** Moves that go on through a hit instead of stopping: how much of that time they lose. The Silver Staff creeps on through its hits, so that each is felt and the movement still never ends. */
 const GOES_ON: { readonly [W in WeaponName]?: readonly number[] } = { storm_staff: [0.85, 0.85, 0.85, 0.85, 0.85] };
 /** For trying (view/features/swing-knobs.ts): this weapon's own list, which can be changed from now on. The last number is still for a hit that beats one. */
@@ -217,6 +219,8 @@ export type WartlockSound = 'claw' | 'smash' | 'rush' | 'gathers' | 'throws' | '
 export class Fight {
   readonly imps = new Map<number, SeenImp>();
   readonly swings = new Map<number, Swing>();
+  /** Where each person's last dash with a weapon began, on this screen. A dash can be over before the next picture. */
+  readonly leftFrom = new Map<number, { x: number; z: number }>();
   readonly down = new Set<number>();
   /** Where you will wake up, while you are down. */
   wakes: { x: number; z: number } | null = null;
@@ -412,6 +416,7 @@ export class Fight {
       if (m.swing === you) return;
       const who = num(m.swing), weapon = weaponIn(m), dir = num(m.dir), move = num(m.move);
       this.charging.delete(who);
+      const from = m.holds === undefined ? null : this.game.people.get(who)?.shown; if (from) this.leftFrom.set(who, { x: from.x, z: from.z });
       this.looks.set(who, dir); this.swings.set(who, { weapon, dir, move, at: now - num(m.into) / (num(m.quick) || 1), checked: true, quick: num(m.quick) || 1, ...(num(m.into) && { into: num(m.into) }), ...(num(m.turns) && { turns: num(m.turns) }), ...(m.holds !== undefined && { holds: num(m.holds) }), ...(m.turned === true && { turned: true }), ...(num(m.finale) && { finale: num(m.finale), flows: num(m.finale) < (this.built.get(who)?.finales ?? 0) }) });
       this.news_.push({ t: 'swing', who, move, weapon });
     }
@@ -597,7 +602,7 @@ export class Fight {
     { const mine = this.swings.get(this.game.you); if (mine?.weapon === 'nightglass_halberd' && mine.move === WEAPONS.nightglass_halberd.moves.length) this.hooks(mine, now); }
     // Nothing holds up a shield in the air: not a hit, not a blow that you take, and not the slow moment after the last enemy.
     for (const [who, flight] of this.flights) this.flies(who, flight, elapsedMs, now);
-    this.sent(now);
+    this.sent(now); this.rams(now);
     if (this.flurry) {
       const last = this.swings.get(you), next = this.flurry.moves[0];
       if (!last || this.isDown || last.weapon !== this.weapon || next === undefined) this.flurry = null;
@@ -918,12 +923,30 @@ export class Fight {
     this.swings.get(this.game.you)!.sends = to; return true;
   }
   /** You dash to a spot, with this blow at the end, or several. It breaks off everything but another dash, also the end of the throw. */
-  dashAt(now: number, to: { x: number; z: number }, moves: number | readonly number[]): boolean {
+  dashAt(now: number, to: { x: number; z: number }, moves: number | readonly number[], /** It hits everyone on the way: so wide to each side, so far ahead of you, and so far as it ends. */ hits: { wide: number; ahead: number; ends: number } | null = null): boolean {
     const { you, position: me } = this.game, last = this.swings.get(you), dir = Math.atan2(to.x - me.x, to.z - me.z), far = Math.hypot(to.x - me.x, to.z - me.z);
     if (this.isDown || this.away.has(you) || dashOf(this.game).active || last && last.move > WEAPONS[last.weapon].moves.length && this.busy(you, now)) return false;
     const all = typeof moves === 'number' ? [moves] : [...moves];
+    const from = { x: me.x, z: me.z };
     this.wish = null; this.flurry = { dir, moves: all }; this.game.pullAlong(dir, lungeSteps(far)); this.stab(now, dir, all[0]!, far);
+    this.ram = hits && { ...hits, swing: this.swings.get(you)!, from, dir, far, held: 0 };
     return true;
+  }
+  /** Your dash that hits on its way. held: how long its hits have held the picture so far. */
+  private ram: { swing: Swing; from: { x: number; z: number }; dir: number; far: number; wide: number; ahead: number; ends: number; held: number } | null = null;
+  /** Whoever you come to in your dash is hit in that very picture. The server finds the same a moment later. */
+  private rams(now: number) {
+    const { ram } = this, { you } = this.game; if (!ram) return;
+    const { swing, from, dir, far } = ram, at = this.game.people.get(you)?.shown ?? this.game.position, along = alongLine(at.x - from.x, at.z - from.z, dir).on, over = along > far - 0.15 || swing.checked, big = this.bigOf(you), on = Math.min(far, along) + (over ? ram.ends : ram.ahead) * big, met = swing.met ??= new Set<number>();
+    if (this.swings.get(you) !== swing) { this.ram = null; return; }
+    for (const imp of this.imps.values()) {
+      const line = alongLine(imp.x - from.x, imp.z - from.z, dir), body = kindOf(imp).target;
+      if (met.has(imp.id) || !this.standing(imp) || line.off > ram.wide * big + body || line.on < -body || line.on > on + body) continue;
+      met.add(imp.id); this.mark(imp, dir, you, now);
+      // Each is felt, and together they never hold you back from the last one.
+      const holds = Math.min(RAMMED.each, RAMMED.most - ram.held); if (holds > 0) { ram.held += holds; this.holdFor(holds, [imp]); }
+    }
+    if (over) this.ram = null;
   }
   /** What people have sent out ahead. Yours leaves as your throw lands, and hits whoever it passes at once. */
   private sent(now: number) {
@@ -974,6 +997,7 @@ export class Fight {
     const { you } = this.game, { weapon } = this, quick = this.built.get(you)?.quick ?? 1;
     this.flurry!.moves.shift(); if (!this.flurry!.moves.length) this.flurry = null;
     if (far === undefined && weapon === 'edelweiss_spear') this.game.pullAlong(dir, carrySteps(Math.min(carriesOn(move), this.room(dir, LUNGE.near)), move, quick));
+    if (far !== undefined) this.leftFrom.set(you, { x: this.game.position.x, z: this.game.position.z });
     this.looks.set(you, dir); this.began = { ...this.game.position }; this.swings.set(you, { weapon, dir, move, at: now, checked: false, quick, ...(far !== undefined && { holds: holdsFor(far, weapon, move, quick) }) });
     this.news_.push({ t: 'swing', who: you, move, weapon });
   }

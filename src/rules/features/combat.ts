@@ -211,12 +211,13 @@ export const WEAPONS = {
   ], special: { time: 640, contact: 350, damage: 16, stagger: 20, push: 0, pull: 0, reach: 7.5, line: 0.95, charges: true, throws: true } },
   /** A slash up across, one back down across it, a quick bash through the middle of that cross, and then the whole body turns once with the shield held out, which lets out everything that it has stored (nightglass-shield.ts). The right click sends its ghost ahead, and `then` is the dash to it. */
   nightglass_shield: { reach: 1.5, arc: 1.65, most: 8, hearts: 0, from: 4.2, moves: [
-    { time: 400, contact: 190, damage: 9, stagger: 14, push: 1.2, pull: 0.2, charges: true },
-    { time: 420, contact: 180, damage: 9, stagger: 14, push: 1.2, pull: 0.2, charges: true },
-    { time: 480, contact: 220, damage: 10, stagger: 18, push: 1, pull: 0.55, reach: 1.7, arc: 1, charges: true },
-    { time: 900, contact: 430, damage: 14, stagger: 28, push: 3, pull: 0.45, reach: 2, arc: Math.PI, charges: true },
-  ], special: { time: 380, contact: 170, damage: 5, stagger: 8, push: 0, pull: 0, reach: 9, line: 0.6, charges: true, afar: true }, then: [
-    { time: 420, contact: 90, damage: 5, stagger: 10, push: 1.5, pull: 0, reach: 1.3, line: 0.9, behind: 0.6, steps: true, charges: true },
+    { time: 400, contact: 190, damage: 10, stagger: 14, push: 1.2, pull: 0.2, charges: true },
+    { time: 420, contact: 180, damage: 10, stagger: 14, push: 1.2, pull: 0.2, charges: true },
+    { time: 350, contact: 220, damage: 11, stagger: 18, push: 1, pull: 0.85, reach: 1.7, arc: 1, charges: true },
+    { time: 780, contact: 370, damage: 15, stagger: 28, push: 3, pull: 0.45, reach: 2, arc: Math.PI, charges: true },
+  ], special: { time: 340, contact: 130, damage: 6, stagger: 8, push: 0, pull: 0, reach: 9, line: 0.6, charges: true, afar: true }, then: [
+    // It hits whoever they pass on the way, at that moment (`RAMS` in nightglass-shield.ts), and nobody by itself.
+    { time: 420, contact: 90, damage: 7, stagger: 10, push: 1.5, pull: 0, steps: true, charges: true, afar: true },
   ] },
   /** It takes both hands. Three slashes to and fro, the third the biggest, and two hits from a whole turn of the body. How it moves is one curve over all five, with these times in it (client/view/moves/storm-dance.ts), so change both together. Its special is in storm-staff.ts. */
   storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
@@ -829,6 +830,13 @@ class Fight {
     using = null;
     for (const heard of STRUCK) heard(adventure, { player, who, damage, dir, move });
   }
+  /** They go through someone with their weapon held out: a blow up close, which lands on one after the other. */
+  rams(player: Player, who: Imp | Foe, dir: number, { damage: usual, stagger, push }: Blow, move: number) {
+    const { adventure } = this, piece = buildOf(adventure, player).slots.weapon, damage = round(usual * this.might(player));
+    this.fights(this.hero(player));
+    dealsAs('ability', () => { slowly(adventure, player, who, damage, damage => { if ('kind' in who) this.hit(player, who, dir, { damage, push }, false, isCalm(piece)); else who.hit(player, damage, dir, piece?.ethereal ? 0 : stagger); }); });
+    for (const heard of STRUCK) heard(adventure, { player, who, damage, dir, move });
+  }
   /** It is back in their hand, which ends that swing. */
   caught(player: Player, dir: number, damage: number, move: number) { for (const heard of SWUNG) heard(this.adventure, { player, dir, damage: round(damage * this.might(player)), move }); }
 
@@ -1024,6 +1032,7 @@ export const zap = (adventure: Adventure, player: Player, who: Imp | Foe, dir: n
 export const wield = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow) => { slowly(adventure, player, who, blow.damage, damage => { zap(adventure, player, who, dir, { ...blow, damage }); }); };
 /** For features/shield-throw.ts: see Fight. */
 export const hurled = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow, move: number, grudge: number) => { fightIn(adventure).hurled(player, who, dir, blow, move, grudge); };
+export const rams = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow, move: number) => { fightIn(adventure).rams(player, who, dir, blow, move); };
 export const caught = (adventure: Adventure, player: Player, dir: number, damage: number, move: number) => { fightIn(adventure).caught(player, dir, damage, move); };
 /** Ends a blow of theirs that hasn't landed. */
 export const cutShort = (adventure: Adventure, player: Player) => { fightIn(adventure).cutShort(player); };
