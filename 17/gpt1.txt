@@ -1,0 +1,71 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one to three short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: three to eight actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 8 to 20 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 60 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press k                     a short press of any key, also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+press k x4                  four times
+hold j 1500                 hold a key for so many milliseconds, at most 6000
+hold j+Up 800              two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold j 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+Blue glowing friend lost its memories. WASD moves, click punches, E interacts, I inventory, M map. Collected 1 stone and 1 branch. Solved the spiral puzzle by drawing a fence from the bottom around the left side, then across and up to the flag, separating the mouse from the seed.
+
+WHAT YOU DID SO FAR (you have played for about 1 minutes 4 seconds)
+Turn 1. You thought: Wimhollow looks cozy. I like the little glowing fireflies, and I'm curious what that stone monument is. Let's start a new game.
+   You did: click 641 324
+Turn 2. You thought: I'll call it Firefly Glade after those little lights. Normal combat sounds good for a first try.
+   You did: type Firefly Glade; click 692 551; wait 2000
+Turn 3. You thought: Oh, is that little blue glow talking to me? I want to see where this goes rather than skip it.
+   You did: wait 4000
+Turn 4. You thought: Aw, how long has this little guy been alone? I'll let the intro play a bit longer.
+   You did: wait 5000
+Turn 5. You thought: Poor little thing. I wonder who it's been waiting for. I'll give the story another few seconds.
+   You did: wait 5000
+Turn 6. You thought: Its memories floated off? Maybe those little lights are things we'll have to collect. I'm curious what it remembers.
+   You did: wait 5500
+   Words that came up and went away again meanwhile: "But now you awake!"
+Turn 7. You thought: Of course I'm a friend! I wonder if clicking the little guy does anything.
+   You did: click 647 425; wait 4000
+Turn 8. You thought: Cute little guy, but this intro is dragging a bit. I want to see what the actual game looks like.
+   You did: click 1228 759; wait 2000
+Turn 9. You thought: Oh, I get to dress up my little adventurer! That hood with the tiny ears looks adorable. Let's try it with a green cloak.
+   You did: click 1185 287; click 1054 359
+Turn 10. You thought: The little ears and leafy cloak are perfect. I like the blue scarf too. Let's get exploring!
+   You did: click 1108 695; wait 2500
+Turn 11. You thought: Oh, there's a little purple hedgehog! I'll head over and see if it's friendly. Maybe I can pick up those sticks along the way.
+   You did: hold d 1100; hold d+s 650; hold d 700; wait 1000; press e; wait 1500
+   Words that came up and went away again meanwhile: "ETake" "EPet"
+Turn 12. You thought: (going on)
+   You did: (the rest of it)
+Turn 13. You thought: Oh, I picked up a stone! I bet those fallen branches are useful too. There's a glowing spot south of me on the minimap that I want to check out.
+   You did: hold w+d 1050; press e; hold s 1800; hold s+a 1000; hold s 2300; press e; press m
+   Words that came up and went away again meanwhile: "Branch"
+Turn 14. You thought: (going on)
+   You did: (the rest of it)
+Turn 15. You thought: That sparkly blue spot is just across the path! It looks like a glowing stone with a spiral on it. Maybe it's one of my friend's memories.
+   You did: press m; hold d 1650; press e; wait 2500; press e; wait 3000
+   Words that came up and went away again meanwhile: "EWake" "A game, how fun."
+Turn 16. You thought: (going on)
+   You did: (the rest of it)
+Turn 17. You thought: Oh, it's a little board puzzle! I think I need to draw a fence between the mouse and the seed while reaching the flag. Let's try the left side.
+   You did: drag 446 452 to 445 372; drag 445 372 to 659 298; drag 659 298 to 675 192; wait 2500
+Turn 18. You thought: Hey, the seed grew into a sunflower! I think I solved it. Let's see what waking this stone actually does.
+   You did: wait 3500; press e; wait 3000; press m
+   Words that came up and went away again meanwhile: "Ooh. What’s that, down the path?"
+
+It is your turn now.
