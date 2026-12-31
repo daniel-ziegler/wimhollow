@@ -19,6 +19,7 @@ import { airOf } from '../wind/wind';
 import { BlowSparks } from './blow-sparks';
 import { FACING, poseOf, soloOf, type Solo, type Stance } from './combat';
 import type { FeatureView, Scene } from './scene';
+import { actor, share } from '../../others';
 
 const LIGHT = tuned('echo_shell', 'Ghosts: how they look', { solid: 0.8, edge: 1, glow: 0.6, mist: 0.55, shimmer: 0.35, own: 0.08, element: 0, trail: 0.8, thin: 0.05 }, { solid: ['How solid they are', 0, 1], edge: ['How bright the edge is', 0, 1], glow: ['Glow around them', 0, 1], mist: ['How much they fade toward the feet', 0, 1], shimmer: ['Light that drifts up through them', 0, 1], own: ['Colors of your own clothes', 0, 1], element: ['Color of the element, beyond the edge', 0, 1], trail: ['Trail of the weapon', 0, 1.5], thin: ['How much fainter with each one more', 0, 0.6] });
 const COUNT = tuned('echo_shell', 'Ghosts: how many and where', { most: 6, apart: 1.15, out: 2.4, beside: 0.95, holds: 380, fades: 420 }, { most: ['Most at once, for each person', 1, 12], apart: ['How far apart they stand', 0, 1.6], out: ['How far they step away from you', 0.3, 5], beside: ['How far to the side one stands that swings along with you', 0.4, 2], holds: ['How long they stay after the strike, ms', 0, 1000], fades: ['Time to dissolve, ms', 40, 900] });
@@ -182,11 +183,11 @@ function live(game: Game): Scene {
       ghosts.push({ news, at, place, others: all.length, solo: news.slot === 'weapon' && isWeapon(news.item) ? soloOf(news.item, news.move) : throws, from: null, struck: false, ends: hits + (brief ? DARK.brief : isDark ? DARK.holds : COUNT.holds), fades: Math.max(1, isDark ? DARK.fades : COUNT.fades), joins: 0, key: {}, mesh: meshFor(), ...(before && { follows: before }) });
     },
     frame(now, elapsed) {
-      cuts = cuts.filter(c => { if (now < c.at) return true; cut(c.news, now); return false; });
+      cuts = cuts.filter(c => { if (now < c.at) return true; actor(c.news.by); cut(c.news, now); return false; });
       const much = new Map<number, number>(); for (const g of ghosts) if (now >= g.at) much.set(g.news.by, (much.get(g.news.by) ?? 0) + 1);
       eye.set(0, 0, 1).applyQuaternion(FACING);
       ghosts = ghosts.filter(g => {
-        const { news, mesh, solo } = g, owner = game.people.get(news.by), t = now - g.at, gone = clamp((now - g.ends) / g.fades);
+        actor(g.news.by); const { news, mesh, solo } = g, owner = game.people.get(news.by), t = now - g.at, gone = clamp((now - g.ends) / g.fades);
         if (!owner || gone >= 1) { leave(g); return false; }
         mesh.group.visible = t >= 0;
         if (t < 0) return true;
@@ -203,7 +204,7 @@ function live(game: Game): Scene {
         mesh.show(all);
         const crowd = 1 / (1 + LIGHT.thin * ((much.get(news.by) ?? 1) - 1)), since = t - news.lead, flash = since < 0 ? 0 : Math.exp(-since / 45) * Math.min(1, 0.35 + 0.15 * g.joins), own = colorsOf(news.element), u = mesh.light.uniforms;
         (u.uBody!.value as THREE.Color).copy(PALE.body); (u.uLight!.value as THREE.Color).copy(PALE.light); if (own) { (u.uBody!.value as THREE.Color).lerp(BODY.set(own.body), LIGHT.element); (u.uLight!.value as THREE.Color).set(own.light); }
-        u.uShow!.value = (g.follows ? 1 : smooth(clamp(t / 60))) * crowd * (1 - gone * 0.4); u.uSolid!.value = LIGHT.solid; u.uEdge!.value = LIGHT.edge; u.uOwn!.value = LIGHT.own; u.uFlash!.value = flash; (u.uEye!.value as THREE.Vector3).copy(eye);
+        u.uShow!.value = (g.follows ? 1 : smooth(clamp(t / 60))) * crowd * (1 - gone * 0.4) * share(); u.uSolid!.value = LIGHT.solid; u.uEdge!.value = LIGHT.edge; u.uOwn!.value = LIGHT.own; u.uFlash!.value = flash; (u.uEye!.value as THREE.Vector3).copy(eye);
         const { dark } = news;
         if (dark !== undefined) { (u.uBody!.value as THREE.Color).copy(NIGHT.body); (u.uLight!.value as THREE.Color).copy(NIGHT.light); u.uShow!.value *= mix(DARK.faint, 1, dark) / Math.max(0.01, crowd); u.uSolid!.value = DARK.solid; u.uEdge!.value = DARK.edge; u.uOwn!.value = 0; u.uFlash!.value = flash * 0.3; }
         u.uNight!.value = dark === undefined ? 0 : 1;
@@ -227,6 +228,7 @@ function live(game: Game): Scene {
         }
         return true;
       });
+      actor(null);
       for (const [who, double] of doubles) if (!game.people.has(who)) { double.dispose(); doubles.delete(who); ready.delete(who); }
       // Yours is made as soon as you hold a weapon, so that the first ghost doesn't stop the picture.
       const me = game.people.get(game.you), holds = me?.holds;

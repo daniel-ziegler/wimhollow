@@ -3,7 +3,6 @@ import type { ImpState } from '../imps';
 import { BARKGUARD } from './barkguard';
 import { BLAREBELL } from './blarebell';
 import { BELLSTILT_KIND } from './bellstilt';
-import { CONKERER } from './conkerer';
 import { CUB } from './cub';
 import { fierceOf, mostOf, sturdyOf } from './dread';
 import { DRIZZLEPOT_KIND } from './drizzlepot';
@@ -27,17 +26,18 @@ import { FORGET, grownBy, levelOfChampion, powerOf, THREAT } from './ranks';
 import { shareOf, threatOf as threat } from './strength';
 import { THISTLE_CUB } from './thistle-cub';
 import { THISTLURK } from './thistlurk';
+import { tempoOf } from './tells';
 import { TOTTER } from './totter';
 import { WHIRLIGILL } from './whirl';
 import { WOOLGATHER } from './woolgather';
 
 export type { Kind, KindStep } from './kind';
 export { blowOf, fullHealth } from './strength';
-export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE, totter: TOTTER, whirl: WHIRLIGILL, bellstilt: BELLSTILT_KIND, fleecer: FLEECER, oompaw: OOMPAW, moletain: MOLETAIN, netter: NETTER, thistlurk: THISTLURK, mender: MENDER_KIND, conkerer: CONKERER, huffball: HUFFBALL, prismhorn: PRISMHORN, drizzlepot: DRIZZLEPOT_KIND, barkguard: BARKGUARD } as const satisfies Record<string, Kind>;
+export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE, totter: TOTTER, whirl: WHIRLIGILL, bellstilt: BELLSTILT_KIND, fleecer: FLEECER, oompaw: OOMPAW, moletain: MOLETAIN, netter: NETTER, thistlurk: THISTLURK, mender: MENDER_KIND, huffball: HUFFBALL, prismhorn: PRISMHORN, drizzlepot: DRIZZLEPOT_KIND, barkguard: BARKGUARD } as const satisfies Record<string, Kind>;
 export type ImpKind = keyof typeof IMP_KINDS;
 export const IMP_KIND_IDS = Object.keys(IMP_KINDS) as ImpKind[];
 /** Rare ones that are only in the combat lab, until Tobias has tried them: they live nowhere, and nothing in the game names them. */
-export const LAB_ONLY: ReadonlySet<ImpKind> = new Set<ImpKind>(['conkerer', 'huffball', 'prismhorn', 'barkguard']);
+export const LAB_ONLY: ReadonlySet<ImpKind> = new Set<ImpKind>(['huffball', 'prismhorn', 'barkguard']);
 /** New versions that are being tried, see remade.ts. */
 const NEWER: Partial<Record<ImpKind, Kind>> = { cub: THISTLE_CUB, fleecer: WOOLGATHER, hive: GLUEHIVE, oompaw: BLAREBELL, moletain: GRUMPEAK, imp: NEW_IMP, totter: NEW_TOTTER, whirl: NEW_WHIRL, bellstilt: NEW_BELLSTILT, mender: NEW_MENDER };
 export const hasNewer = (kind: ImpKind) => kind in NEWER;
@@ -63,8 +63,8 @@ const WINDS: ReadonlySet<ImpState> = new Set(['wind', 'peek', 'bounce', 'crouch'
 export const isWinding = (state: ImpState) => WINDS.has(state);
 /** How fast time runs for one in its state: a higher tier winds up faster and rests for less long, and wind on it (`held`) slows both down. Both sides count with it, so that what people see fits what happens. */
 export function paceOf(imp: { readonly kind: ImpKind; readonly rank?: number; readonly state: ImpState; readonly held?: number | undefined }): number {
-  const { power, opens } = kindOf(imp), winds = WINDS.has(imp.state), held = winds || imp.state === 'tired' ? imp.held ?? 1 : 1;
-  return (!power ? 1 : winds ? power.haste : imp.state === 'tired' && !opens ? 1 / power.rest : 1) * held;
+  const { power, opens } = kindOf(imp), winds = WINDS.has(imp.state), held = winds || imp.state === 'tired' ? imp.held ?? 1 : 1, tempo = tempoOf(imp.kind);
+  return (winds ? 1 / tempo.winds : imp.state === 'tired' ? 1 / tempo.rests : 1) * (!power ? 1 : winds ? power.haste : imp.state === 'tired' && !opens ? 1 / power.rest : 1) * held;
 }
 /** So many times as large as a Champion 1 of its kind, for its levels above that (`GROWS` in ranks.ts). Kinds that are big already grow less. */
 export const largerOf = ({ kind, rank = 0 }: { readonly kind: ImpKind; readonly rank?: number }): number => grownBy(levelOfChampion(rank) - 1, shareOf(plainOf(kind).hp));

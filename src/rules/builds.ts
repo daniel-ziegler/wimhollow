@@ -64,5 +64,13 @@ export const isIdea = (id: unknown): id is IdeaId => IDEAS.some(i => i.id === id
 /** How many stitches each takes, and what brings how many: an enemy by its rank, and the chest of a camp. */
 export const STITCHES = { needs: 10, veteran: 1, elite: 2, master: 4, chest: 4 } as const;
 
-/** What the browser hears: which enemies are covered in shadow. wishes: whether people have the wish list instead of the page of builds. `left`, to one person: after how many more trees or rocks a find is certain. */
-export type BuildsNews = { readonly on: true; readonly dark: readonly number[]; readonly wishes: boolean } | { /** What this person works toward, how far each is, and what they have just finished. */ readonly work: IdeaId | null; readonly made: { readonly [I in IdeaId]?: number }; readonly done?: IdeaId } | { readonly left: { readonly [I in SureId]: number } };
+/** Patches that Ondalo has on trial (`&stall`), each for one thing from one place, so that its price already says where to go. */
+export const STALL = { shadow_patch: { moon_moss: 6 }, wind_patch: { whirl_feather: 2 }, lightning_patch: { amber: 6 } } as const satisfies { readonly [R in ItemId & RecipeId]?: Items };
+export type StallPatch = keyof typeof STALL;
+export const STALL_IDS = Object.keys(STALL) as StallPatch[];
+export const isStallPatch = (value: unknown): value is StallPatch => typeof value === 'string' && Object.hasOwn(STALL, value);
+/** The worlds where it has them. */
+export const HAS_STALL = new WeakSet<object>();
+
+/** What the browser hears: which enemies are covered in shadow. stall: whether Ondalo has the patches of `STALL` instead of the page of builds. `left`, to one person: after how many more trees or rocks a find is certain. */
+export type BuildsNews = { readonly on: true; readonly dark: readonly number[]; readonly stall: boolean } | { /** What this person works toward, how far each is, and what they have just finished. */ readonly work: IdeaId | null; readonly made: { readonly [I in IdeaId]?: number }; readonly done?: IdeaId } | { readonly left: { readonly [I in SureId]: number } };

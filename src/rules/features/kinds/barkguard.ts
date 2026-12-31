@@ -1,5 +1,5 @@
-// The Barkguard, a rare one of the forest for two people: an old stump that carries a great shield of bark in front of it and turns to whoever it is after.
-// Hits on the shield do next to nothing, and those in its soft back a lot. So one keeps its attention while the other goes around it.
+// The Barkguard, the rare one of the forest, for two people: an old tree that hides behind a great door and turns to whoever it is after.
+// Hits on the door, its shield, do next to nothing, and those in its soft back a lot. So one keeps its attention while the other goes around it.
 // Someone alone gets behind it too, but only for a moment: when it has slammed its shield down, or run past.
 import type { Imp } from '../imps';
 import { prowlers } from './cub';

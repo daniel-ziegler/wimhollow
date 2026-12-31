@@ -15,6 +15,10 @@ import { flying, GRIP, inHands, SIZE } from './people';
 import { tinted } from './wind/burst';
 import { tintOf, type Tint } from './wind/looks';
 import { airOf, type FlyingRow, type RibbonPoint, type SweepOf } from './wind/wind';
+<<<<<<< HEAD
+=======
+import { RINGS } from '../pack/flying-slash';
+>>>>>>> c6f9e9421
 
 /** turns: in a second. high: how high it flies, in tiles. trail: how much of its circle each of its ends draws behind it, in degrees. */
 export const FLIES = tuned('harvest_sickle', 'Throw', { far: THROW.far, out: THROW.out, home: THROW.home, bow: THROW.bow, wide: THROW.wide, hits: THROW.hits, more: THROW.more, each: WEAPONS.harvest_sickle.special.damage, size: 1.12, turns: 13, faster: 0.1, high: 0.62, trail: 180, strong: 0.9, cuts: 1.15, coils: 150, smoke: 340, sheds: 1.7 }, {
@@ -195,7 +199,11 @@ export class SickleFlights {
         for (const l of lost) slashes.leaves?.(e, l.edge, l.dir);
         continue;
       }
+<<<<<<< HEAD
       let key = way.keys.get(e); if (!key) way.keys.set(e, key = {}); slashes.show(key, e, rows, way.came, 0, null, now, [], FLIES.sheds * (POWERS[e].wears?.wisps ? 0.35 : 1)); // Smoke is most of what those lose, so that enemies can still be seen.
+=======
+      let key = way.keys.get(e); if (!key) way.keys.set(e, key = {}); slashes.show(key, e, rows, way.came, 0, null, now, [], FLIES.sheds * (POWERS[e].wears?.wisps ? 0.35 : 1) / Math.max(0.01, RINGS.loses)); // Smoke is most of what those lose, so that enemies can still be seen.
+>>>>>>> c6f9e9421
       // Light doesn't lose anything there, so its stars are lost here.
       if (e === 'radiance') for (const l of lost) elementsOf(this.game).drawn.push({ element: e, ms: 600, draw: fx => fx.drift(e, l.edge.x, l.edge.z, l.dir, 0.9, 1, 600, 0.5, 0.15) });
     }

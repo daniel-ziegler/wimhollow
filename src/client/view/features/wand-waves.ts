@@ -18,11 +18,19 @@ import { join, part, put } from '../shapes';
 import { petal, soft, TONES, veined, type Tones } from '../soft';
 import { tintOf } from '../wind/looks';
 import { airOf, type Blade, type Flight, type RibbonPoint } from '../wind/wind';
+<<<<<<< HEAD
+=======
+import { fewer, hush, isQuiet } from '../../others';
+>>>>>>> c6f9e9421
 
 export const WAND = tuned('cloud_staff', 'Blast', { wide: 1, deep: 1, tall: 1, big: 1.5, strands: 1, plants: 1 }, { wide: ['Width', 0.3, 3], deep: ['Thickness', 0.2, 3], tall: ['Height', 0.2, 3], big: ['Second blast: how much taller and thicker', 0.5, 3], strands: ['Strands of air behind it', 0, 3], plants: ['Life: how many plants', 0, 3] });
 
 /** One on its way. on: how far its front has come from the wand. sown: how far plants have been set along its way. turns: whether it was swung to the left (1) or to the right (-1). */
+<<<<<<< HEAD
 interface Wave { by: number; nth: number; flight: Flight; x: number; z: number; dir: number; e: Element | null; big: number; size: number; seed: number; on: number; sown: number; turns: 1 | -1; told: boolean; sent: boolean }
+=======
+interface Wave { by: number; /** It isn't yours. */ quiet: boolean; nth: number; flight: Flight; x: number; z: number; dir: number; e: Element | null; big: number; size: number; seed: number; on: number; sown: number; turns: 1 | -1; told: boolean; sent: boolean }
+>>>>>>> c6f9e9421
 
 /** How far its sides hang back, in tiles for each tile of its half width, and how far from whoever swings the tip lets go of it. */
 const HANGS = 0.36, TIP = 1.2;
@@ -32,7 +40,11 @@ const all = new WeakMap<Game, Map<Swing, Wave>>(), wavesOf = (game: Game) => { l
 export function blastOf(game: Game, swing: Swing, ms: number, { x, z }: { x: number; z: number }, now: number, big: number, made: readonly Element[]): Pick<Blade, 'tint' | 'flies'> {
   const waves = wavesOf(game), nth = Math.min(swing.move, WAVES_OF_LIGHT.length - 1), at = now - (ms - moveIn('cloud_staff', swing.move, swing.finale).contact), element = made.includes('fire') ? 'fire' : made[0] ?? null; let w = waves.get(swing);
   if (!w) {
+<<<<<<< HEAD
     const far = WAVES_OF_LIGHT[nth]!.reach * big, size = nth ? WAND.big : 1; w = { by: -1, nth, x, z, dir: swing.dir, e: element, big, size, seed: Math.random(), on: 0, sown: 0.7, turns: nth ? -1 : 1, told: false, sent: false, flight: { at, dir: swing.dir, far: 1, speed: 1, thick: 1.25, loses: 0.45, shines: !element || element === 'radiance', element, also: made.filter(e => e !== element) } };
+=======
+    const far = WAVES_OF_LIGHT[nth]!.reach * big, size = nth ? WAND.big : 1; w = { by: -1, quiet: isQuiet(), nth, x, z, dir: swing.dir, e: element, big, size, seed: Math.random(), on: 0, sown: 0.7, turns: nth ? -1 : 1, told: false, sent: false, flight: { at, dir: swing.dir, far: 1, speed: 1, thick: 1.25, loses: 0.45, shines: !element || element === 'radiance', element, also: made.filter(e => e !== element) } };
+>>>>>>> c6f9e9421
     const own = w; w.flight.opens = { x, z, wide: on => Math.max(1.1, wideAt(nth, on + TIP)) * own.big * WAND.wide, hangs: HANGS, deep: 0.8 * size * WAND.deep, high: 0.5 * size * WAND.tall, flows: 3.4 * own.turns }; reaches(w, far); waves.set(swing, w);
   }
   // Until it leaves, it belongs to the hand, which may still move or be held up.
@@ -81,9 +93,17 @@ export class WandWaves {
     for (const [swing, w] of waves) {
       const ms = now - w.flight.at, goes = w.flight.far / w.flight.speed * 1000; if (ms > goes + 260 || ms < -1500) { waves.delete(swing); continue; } if (ms < 0) continue;
       w.on = Math.min(w.flight.far, ms / 1000 * w.flight.speed); const over = clamp((ms - goes * 0.8) / (goes * 0.2 + 170));
+<<<<<<< HEAD
       if (!w.sent) { w.sent = true; const front = () => (ms > goes ? null : { at: (u: number, behind?: number) => this.on(w, u, behind), dir: w.dir, speed: w.flight.speed, wide: this.on(w, 0).wide }), draw = (fx: Effects) => fx.surge(w.e, front, goes, { tall: w.size * WAND.tall, deep: w.size * WAND.deep }); elementsOf(this.game).drawn.push({ element: w.e ?? 'radiance', ms: goes, draw }); }
       this.drags(w, over); if (w.e === 'life' && over < 1 && ms < goes) this.sow(w, now);
     }
+=======
+      hush(w.quiet);
+      if (!w.sent) { w.sent = true; const front = () => (ms > goes ? null : { at: (u: number, behind?: number) => this.on(w, u, behind), dir: w.dir, speed: w.flight.speed, wide: this.on(w, 0).wide }), draw = (fx: Effects) => fx.surge(w.e, front, goes, { tall: w.size * WAND.tall, deep: w.size * WAND.deep }); elementsOf(this.game).drawn.push({ element: w.e ?? 'radiance', ms: goes, draw }); }
+      this.drags(w, over); if (w.e === 'life' && over < 1 && ms < goes) this.sow(w, now);
+    }
+    hush(false);
+>>>>>>> c6f9e9421
     this.grow(now);
   }
 
@@ -104,7 +124,11 @@ export class WandWaves {
 
   private sow(w: Wave, now: number) {
     for (const step = 0.34; w.sown + step < w.on + 0.25; w.sown += step) {
+<<<<<<< HEAD
       const { wide } = this.on(w, 0), many = Math.max(2, Math.round(wide * 1.3 * WAND.plants));
+=======
+      const { wide } = this.on(w, 0), many = fewer(Math.max(2, Math.round(wide * 1.3 * WAND.plants)));
+>>>>>>> c6f9e9421
       for (let i = 0; i < many; i++) {
         const u = ((i + 0.15 + 0.7 * Math.random()) / many * 2 - 1) * 0.95, { x, z } = this.on(w, u, w.on - w.sown + (Math.random() - 0.5) * step), flower = Math.random() < 0.3;
         this.grown.push({ kind: flower ? 1 + Number(Math.random() < 0.45) : 0, x, z, tall: (0.36 + 0.18 * Math.random()) * w.size * WAND.tall * (1 - 0.35 * u * u), turn: Math.random() * 6.283, lean: w.dir, at: now + Math.random() * 25, lasts: 330 + 170 * Math.random() + (flower ? 140 : 0) });

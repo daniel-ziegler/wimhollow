@@ -12,6 +12,11 @@ import { along } from './trail';
 export const CELL = 128;
 /** How high the first step of a camp on a hill is, in tiles. Each further one is a little higher. */
 const STEP_HIGH = 1.9;
+/** Rocks and bushes in turn along a line, for a cliff edge that faces away from the camera: nothing of its rock face shows there, so something else has to say that people can't go on. */
+const edged = (line: readonly At[], apart = 1.5): (readonly [right: number, up: number, kind: SceneryKind, size: number])[] => line.slice(1).flatMap(([r, u], i) => {
+  const [a, b] = line[i]!, parts = Math.max(1, Math.round(Math.sqrt((r - a) * (r - a) + (u - b) * (u - b)) / apart));
+  return Array.from({ length: parts }, (_, n) => [a + (r - a) * n / parts, b + (u - b) * n / parts, (i + n) % 2 ? 'bush' : 'rock', [1.25, 1, 0.95, 1][(i + n) % 4]!] as const);
+});
 const ROW = 4, SIZE = CELL * ROW;
 /** So many tiles to the right on the screen, and so many up. */
 export type At = readonly [right: number, up: number];
@@ -69,17 +74,23 @@ export const GROUNDS: { readonly [I in IsleId]: Ground } = {
       [[12.3, -3.2], [6, -2.2], [0, -1.8], [-6, -2.3], [-12.3, -3.4]], [[11.5, 8.8], [5.4, 10.2], [0, 10.8], [-5.4, 10.4], [-11.5, 9]]],
     stands: [[-9.6, -4.6, 'rock', 1.2], [9.8, -4.5, 'rock', 1.3], [-9.4, 7.6, 'rock', 1.3], [9.5, 7.5, 'rock', 1.2], [8.8, 0.6, 'bush'], [-7.4, 20.4, 'bush'], [7.4, 18, 'bush'], [-8.4, 12.6, 'rock', 0.8],
       // At the foot of the cliff, where pieces of it have come down.
-      [5.4, -31.6, 'rock', 1.5], [7.6, -31.8, 'rock', 0.9], [-12.4, -28.6, 'rock', 1.4], [-2.4, -31.4, 'rock', 0.8], [11, -29.4, 'bush'], [9.6, -22.6, 'rock', 1]],
+      [5.4, -31.6, 'rock', 1.5], [7.6, -31.8, 'rock', 0.9], [-12.4, -28.6, 'rock', 1.4], [-2.4, -31.4, 'rock', 0.8], [11, -29.4, 'bush'], [9.6, -22.6, 'rock', 1],
+      // At both ends of the ledge and behind the leader's place, where the edge can't be seen.
+      [-12.9, -21.7, 'rock', 0.9], [-13.2, -20.3, 'rock', 1.3], [-13.2, -18.8, 'rock', 1.5], [-12.6, -17.4, 'rock', 1.2], [13.2, -18.7, 'rock', 1.4], [12.7, -17.4, 'rock', 1.2],
+      ...edged([[10.1, 12.6], [8.6, 20.8], [5.3, 24.2], [0, 25.4], [-5.3, 24.2], [-8.6, 20.8], [-10.4, 12.6]])],
   },
   lamps: {
-    begins: [0, -25],
-    // Where they land, a ledge of rock at the left, an island at the right, a dark hollow far up, and the leader's hill between them. Narrow ways join them, so that one can go round.
-    ground: [[0, -25, 0, -20, 4.8], [0, -14, 0, -12, 7.2], [-6, -13, -15, -13, 3.8], [-18, -5, -17.4, -2, 6.6], [-16.6, 2, -14.6, 8, 2.4], [-14, 13, -13, 14, 6.6], [-9, 11, -5, 9, 2.4], [5, -12, 15, -10, 1.9], [19, -9, 20, -7, 6.4], [18, -4, 8, 5, 1.9], [0.2, 1.6, 0.4, 8, 8]],
-    paths: [[[0, -28], [0, -12], [0, 5], [-1.6, 6.2], [1.6, 6.2], [1.6, 8.6], [-1.6, 8.6]], [[0, -13], [-9, -13.4], [-16, -12.6], [-16.4, -4], [-15, 5], [-13.5, 13], [-6, 9.6], [0, 6]], [[0, -12.4], [14, -10.3], [19, -8], [16.6, -3], [9, 4], [0, 5]]],
-    stairs: ['stairstones', 'stairlogs'],
-    rims: [[[-11.4, -7.4], [-14.6, -8.1], [-19.6, -8.2], [-22.8, -7.6]], [[7.4, -3.6], [3.6, -4.1], [-3.6, -4.1], [-7.4, -3.6]]],
-    darkness: [-14, 14, 8],
-    stands: [[-22, -2.4, 'rock', 1.2], [-13, -5.6, 'rock', 1.1], [-21, -9.8, 'rock', 0.9], [-17.6, 17, 'mushroom', 1.2], [-9.4, 17, 'mushroom', 1.1], [-18.6, 11.6, 'mushroom'], [-10.4, 10.4, 'mushroom', 0.8], [24, -4.6, 'bush'], [-6.6, -9.6, 'bush'], [6.6, -7.6, 'rock', 1.1], [-5.8, 3, 'rock', 1.1], [7.4, 9.6, 'bush']],
+    begins: [0, -23],
+    // The leader's hill stands in the middle, behind a wall of rock that nobody gets up, so that everybody sees it right away and has to go around. At the left and at the right, over the water, a flight of stairs leads to a ledge with a lamp, and from there a neck of land to the hill.
+    // The dark hollow lies behind the left ledge.
+    ground: [[0, -24, 0, -19, 4.8], [0, -12.6, 0, -11.4, 6.8], [-6, -11.6, -14.4, -10.8, 4], [6, -11.6, 14.4, -10.8, 4], [0, 0.4, 0, 4.4, 8], [-14.8, -2.6, -14.8, 0.6, 5.2], [14.8, -2.6, 14.8, 0.6, 5.2], [-9.6, 4, -7, 4, 2.3], [9.6, 4, 7, 4, 2.3], [-14.4, 5, -14, 7, 2.8], [-14, 11.2, -13.4, 11.6, 5.4], [-8.6, 10.6, -6, 9.4, 2]],
+    ponds: [[-8.7, -5.4, -8.6, -1.2, 1.3], [8.7, -5.4, 8.6, -1.2, 1.3]],
+    paths: [[[0, -27], [0, -13.4], [0, -11.4]], [[0, -12.4], [-8, -11.6], [-14, -10.8], [-14.8, -7], [-14.8, -2], [-13.4, 2.6], [-9, 4], [-3, 2.4], [0, 1.8]], [[0, -12.4], [8, -11.6], [14, -10.8], [14.8, -7], [14.8, -2], [13.4, 2.6], [9, 4], [3, 2.4], [0, 1.8]], [[-13.8, 3], [-14, 9.6]], [[-12, 10.6], [-8, 10.2], [-4, 6], [-1, 3]]],
+    stairs: ['stairlogs', 'stairlogs', 'stairstones'], highs: [STEP_HIGH, 2.6, STEP_HIGH],
+    rims: [[[19.8, -5.8], [14.8, -6.4], [10, -6]], [[7, -5], [3.6, -5.5], [-3.6, -5.5], [-7, -5]], [[-10, -6], [-14.8, -6.4], [-19.8, -5.8]]],
+    darkness: [-13.8, 11.4, 6.4],
+    bare: [[-7, -4, 7, -4, 2], [-10, -8.4, 10, -8.4, 3]],
+    stands: [[-18.6, -1.4, 'rock', 1.2], [-11, -2.4, 'rock', 1.1], [-19, 2, 'bush'], [-17, 14.6, 'mushroom', 1.2], [-10.6, 14.8, 'mushroom', 1.1], [-18, 9.4, 'mushroom'], [-10.8, 7.6, 'mushroom', 0.8], [18.8, 2.4, 'bush'], [11, -2.6, 'rock', 1.1], [-5.4, -15.2, 'bush'], [5.6, -15, 'rock', 1.1], [-6.8, 7, 'rock', 1.1], [6.8, 7, 'bush'], [-6.6, -1.6, 'rock', 0.9], [6.6, -1.6, 'rock', 0.9]],
   },
   quiet: {
     begins: [0, -25], bare: [[-9, -15.8, 9, -15.8, 2.4]], ground: [[0, -25, 0, -20, 5], [0, -9.4, 0, -6, 9.8], [-10, -4, -13, -3.4, 5.2], [10, -4, 13, -3.4, 5.2], [0, 6, 0, 13, 8.8]],

@@ -48,7 +48,7 @@ const DANGER = 0.4;
     before, no group ever lost anyone in most of them. `scary` counts with the Elites of kinds/dread.ts, who are so strong by themselves that a camp with more of them can't be won. */
 const HIGHER: { readonly [K in 'plain' | 'scary']: { readonly [I in IsleId]: number } } = {
   plain: { watch: 2, lamps: 1, quiet: 2, harbour: 2, terraces: 1, den: 2, court: 1, supper: 2, pier: 2, ring: 1, lair: 1, town: 1, shields: 0, well: 0, brothers: 0, beds: 0 },
-  scary: { watch: 0, lamps: 0, quiet: 0, harbour: 0, terraces: 0, den: 0, court: 0, supper: 0, pier: 0, ring: 0, lair: 0, town: 0, shields: 0, well: 0, brothers: 1, beds: 0 },
+  scary: { watch: 0, lamps: 0, quiet: 0, harbour: 0, terraces: 0, den: 0, court: 0, supper: 0, pier: 0, ring: 0, lair: 0, town: 0, shields: 0, well: 0, brothers: 0, beds: 0 },
 };
 /** The same on top, for whoever tries them in the lab. */
 export const TRIED = { ranks: 0 };
@@ -184,8 +184,16 @@ export class Stage {
     for (const [, , r, u] of who) this.news({ t: 'mark', mark: { shape: 'spot', ...this.at(r, u), radius: 0.9 }, ms: 1100 });
     this.later(1100, () => { const squad = this.squad(who, { near: 40 }); for (const imp of squad.foes) this.news({ t: 'burst', x: imp.x, z: imp.z, radius: 1.2 }); this.send(squad); ready?.(squad); });
   }
+  /** Whoever fights one group at a time never sees these. Once two of the groups fight at the same time, the noise brings more, once. A last one that is left over doesn't count. */
+  noise(squads: readonly Squad[], who: readonly Who[], says: string) {
+    let was = false;
+    this.each(() => { if (!was && squads.filter(q => q.fights && q.left > 1).length > 1) { was = true; this.come(who, says); } });
+  }
   /** All of them go for the closest person, wherever that is. */
   send(squad: Squad) { squad.sleeps = false; this.wake(squad); for (const imp of squad.foes) { const who = this.nearest(imp); if (who && imp.hp > 0 && imp.target === null) { imp.returning = false; rouse(this.adventure, [imp], who); } } }
+
+  /** Everyone who is there goes for people at once, for measuring what running through a camp costs. */
+  sendAll() { for (const squad of this.squads) this.send(squad); }
 
   /** Something that weapons reach. hit is called for each blow. Returns how to take that away again. */
   target(thing: Thing, radius: number, hit: (player: Player, dir: number) => void): () => void {
@@ -255,6 +263,9 @@ export class Stage {
     for (const [item, many] of Object.entries(this.extra) as [ItemId, number][]) all[item] = (all[item] ?? 0) + many;
     this.give(all, this.camp.rare);
   }
+
+  /** For somebody who comes in later: what everyone else has heard already goes out once more. */
+  tellAgain() { this.told = this.asleep = ''; }
 
   private tell() {
     if (this.ends && !this.done && !this.foesHere.length) this.says = 'All beaten. Open the chest.';

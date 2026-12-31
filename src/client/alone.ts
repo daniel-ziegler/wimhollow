@@ -36,6 +36,7 @@ import { isItemId, isRecipeId, isWearSlot, type ItemId, type Items } from '../ru
 import { difficultyOf, setDifficulty, type Difficulty } from '../rules/features/difficulty';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
+import { tryMaps } from '../rules/features/weapon-maps-try';
 import { tryFurnish } from '../rules/features/furnish-try';
 import { tryHouse, tryWalls } from '../rules/features/house-try';
 import { HUNT_STAGE, isHuntTry, readyFriend, nightFalls, tellHunt, toStronghold, tryHunt } from '../rules/features/hunt-try';
@@ -87,7 +88,7 @@ const CANOE = TRY.includes('show=canoe');
 /** There the rules have the same time of day as the picture, or no monsters would come. */
 const NIGHT = TRY.includes('show=night');
 /** Which stage of the game it begins at, for ?stages. null: the game as it is. */
-const HUNT = TRY.includes('show=hunt'), FROM = HUNT ? HUNT_STAGE : isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
+const HUNT = TRY.includes('show=hunt'), FROM = HUNT ? HUNT_STAGE : TRY.includes('show=maps') ? 'shrine' : isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
 /** The camps on islands of their own, and the one that it begins at. */
 const CAMPS = TRY.includes('show=camps'), FIRST_CAMP = [/isle=(\w+)/.exec(TRY)?.[1]].find(isIsle) ?? IN_ORDER[0]!;
 /** How long the Wartlock is seen standing before the last blow, in milliseconds and at least so many pictures. */
@@ -181,7 +182,7 @@ export class Alone {
     if (this.adventure && query.has('gather')) { prepareGathering(this.adventure); kitForGathering(this.adventure, this.you); }
     const { id, look, x, z, facing } = this.you;
     if (this.adventure && TRY.includes('show=rising')) forgetForRising(this.adventure);
-    if (this.adventure && (query.has('builds') || query.has('wishes') || query.has('choice'))) forgetBuilds(this.adventure, this.you, query.has('choice'));
+    if (this.adventure && (query.has('builds') || query.has('stall') || query.has('choice'))) forgetBuilds(this.adventure, this.you, query.has('choice') || query.has('stall'));
     tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [...this.world.land.felled], cleared: structuredClone([...this.world.land.cleared.values()]) },
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
     arrived = true;
@@ -192,11 +193,12 @@ export class Alone {
     if (this.adventure && CANOE) { openTrail(this.adventure); this.adventure.learn('canoe'); this.adventure.give(this.you, { canoe: 1, thorn_sword: 1, leather_boots: 1 }); }
     if (this.adventure && TRY.includes('show=trader')) { openTrail(this.adventure); this.adventure.give(this.you, { leather_boots: 1, glow_gem: 18, glowcap: 6, reed: 30, brook_flax: 40, branch: 48, beeswax: 12, bell_petal: 6 }); const { x, z } = traderSpot(this.map) ?? this.you; this.adventure.moveTo(this.you, x + 1.7, z - 1.1); }
     if (this.adventure && TRY.includes('show=market')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); const inside = TRY.includes('show=market-in'), { x, z } = inside ? fromMarket(8, 48) : fromMarket(DOOR.r, DOOR.u + 3); this.adventure.moveTo(this.you, x, z); giveMoonPiece(this.adventure, this.you); if (inside) for (const door of this.adventure.thingsOf('moon_door')) this.adventure.change(door, { open: true }); }
+    if (this.adventure && TRY.includes('show=maps')) tryMaps(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=chopping')) openTrail(this.adventure);
     this.adventure?.joined(this.you);
     if (this.adventure && query.has('glowtrail')) startTrails(this.adventure);
     if (this.adventure && query.has('gather')) startGathering(this.adventure, this.you);
-    if (this.adventure && (query.has('builds') || query.has('wishes') || query.has('choice'))) startBuilds(this.adventure, this.you, { wishes: query.has('wishes'), choice: query.has('choice') });
+    if (this.adventure && (query.has('builds') || query.has('stall') || query.has('choice'))) startBuilds(this.adventure, this.you, { stall: query.has('stall'), choice: query.has('choice') });
     if (CAMPS && this.adventure) { dressForCamps(this.adventure, this.you, 0); this.kitted(FIRST_CAMP); enter(this.adventure, FIRST_CAMP); }
     if (this.situation) this.beginSituation(this.situation);
     const falls = FROM && fallsAt(FROM);

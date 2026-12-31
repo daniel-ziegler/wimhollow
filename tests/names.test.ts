@@ -8,7 +8,7 @@ vi.stubGlobal('document', { createElement: () => { const label = { textContent: 
 const shown = new Set<{ textContent: string }>();
 
 it("shows people's own names after the world started again and they came back in another order", async () => {
-  const { PeopleView } = await import('../src/client/view/people');
+  const { PeopleView, captions } = await import('../src/client/view/people'); captions.on = true;
   const labels = { append: (label: { textContent: string }) => { shown.add(label); } } as unknown as HTMLElement;
   const people = new PeopleView(labels), camera = new THREE.PerspectiveCamera();
   const person = (id: number, name: string) => ({ id, name, look: 0, wears: null, samples: [], shown: { x: 5 * id, z: 5, facing: 0 }, walking: false, pose: null, hand: null, holds: null, drawn: 0, flash: 0, aims: false, shield: null, off: null, quiver: null, well: 1 });
@@ -16,6 +16,6 @@ it("shows people's own names after the world started again and they came back in
   expect(see('Fern', 'Moss')).toEqual(['Fern', 'Moss']);
   const before = people.figureOf(1);
   see('Fern', 'Moss'); expect(people.figureOf(1)).toBe(before);
-  const names = () => [1, 2].map(id => (people['figures'].get(id)!.label.textContent));
+  const names = () => [1, 2].map(id => (people['figures'].get(id)!.label!.textContent));
   see('Moss', 'Fern'); expect(names()).toEqual(['Moss', 'Fern']);
 });

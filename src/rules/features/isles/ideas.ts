@@ -61,10 +61,10 @@ export const well: Camp = {
     s.put('smokehut', 4.4, 19.6, FRONT); s.put('fishbarrel', -1.4, 20, FRONT); s.put('pierlamp', 2.6, 14.2, FRONT);
     const crew = s.squad([['imp', 'veteran', -2.6, 2.6], ['imp', 'scrapper', 2.4, 2.2], ['netter', 'scrapper', 0.4, 3.8]], { near: 7 });
     const waves: readonly { at: number; says: string; who: readonly Who[] }[] = [
-      { at: 0.04, says: 'They come from the left!', who: [['imp', 'elite', -15.6, 1.8], ['imp', 'veteran', -16.4, 0.4], ['imp', 'veteran', -15.4, 3.2]] },
-      { at: 0.32, says: 'From the right! The Blarebell blasts into the ring from far away.', who: [['oompaw', 'elite', 16, -1.8], ['imp', 'elite', 14.8, -1], ['totter', 'veteran', 15.4, -2.8]] },
+      { at: 0.04, says: 'They come from the left!', who: [['imp', 'elite', -15.6, 1.8], ['imp', 'elite', -16.4, 0.4, 0.5], ['imp', 'veteran', -15.4, 3.2]] },
+      { at: 0.32, says: 'From the right! The Blarebell blasts into the ring from far away.', who: [['oompaw', 'elite', 16, -1.8], ['imp', 'elite', 14.8, -1], ['totter', 'elite', 15.4, -2.8, 0.5], ['imp', 'scrapper', 16.8, -0.6]] },
       { at: 0.6, says: 'From behind, with honey and nets!', who: [['hive', 'elite', 1.6, 16.6], ['netter', 'veteran', 0, 16.2], ['imp', 'veteran', 3, 16]] },
-      { at: 0.86, says: 'The last ones, from all sides!', who: [['imp', 'master', 1.4, 16], ['netter', 'elite', -15.6, 1.6], ['imp', 'veteran', 15, -1.6]] },
+      { at: 0.86, says: 'The last ones, from all sides!', who: [['imp', 'master', 1.4, 16], ['netter', 'elite', -15.6, 1.6], ['imp', 'elite', 15, -1.6, 0.6]] },
     ];
     let risen = 0, next = 0, was = s.now, told = -1, up = false;
     s.says = 'Send the divers away, and then wind the chest up yourselves.';
@@ -88,15 +88,15 @@ export const well: Camp = {
 const TURNS_BACK = 12_000, BACK_WITH = 0.6;
 export const brothers: Camp = {
   idea: 'Both have to fall together. Split up, or bring both low first.',
-  name: 'The Two Brothers', people: 'Four', size: 'medium', group: 4, level: 10, kind: 'deadly',
+  name: 'The Two Brothers', people: 'Four', size: 'medium', group: 4, level: 10, kind: 'hard',
   line: 'Two old Grumpeaks, each on a rock of his own, and neither goes without the other. When one falls, a circle fills around him, and once it is full he gets up again, unless his brother has fallen too by then. Split up and beat both at the same time, or bring both low before you finish the first. A bridge joins the rocks for whoever is needed on the other side.',
   gives: { violet_silk: 5, golden_acorn: 6, moon_moss: 4 }, rare: true,
   build(s: Stage) {
     for (const [r, u] of [[-3.8, -14], [4, -13.6], [-16.6, 0.6], [17, 0], [-9.8, 11.4], [10.2, 11]] as const) s.put('drygrass', r, u, r);
     s.put('deadwood', -4.8, -7.4, FRONT + 0.3); s.put('totem', -5, -1.8, FRONT); s.put('totem', 5.2, -2, FRONT);
-    s.squad([['fleecer', 'scrapper', -1.6, -9.6], ['fleecer', 'grunt', 2.4, -8.8]], { near: 6 });
+    s.squad([['fleecer', 'scrapper', -1.6, -9.6], ['fleecer', 'scrapper', 2.4, -8.8]], { near: 6 });
     const homes: [number, number][] = [[-14, 6], [14, 5.6]];
-    const both = homes.map((at, i) => s.squad([['moletain', 'master', ...at, 0.42], ...(i ? [['oompaw', 'elite', 16.6, 7.8, 0.44], ['fleecer', 'elite', 12.4, 8.6, 0.28]] : [['fleecer', 'elite', -16.4, 7.6, 0.44], ['oompaw', 'elite', -12.2, 8.8, 0.28]]) as Who[]], { near: 7 }));
+    const both = homes.map((at, i) => s.squad([['moletain', 'champion', ...at, 0.42], ...(i ? [['oompaw', 'elite', 16.6, 7.8, 0.44], ['fleecer', 'elite', 12.4, 8.6, 0.28]] : [['fleecer', 'elite', -16.4, 7.6, 0.44], ['oompaw', 'veteran', -12.2, 8.8]]) as Who[]], { near: 7 }));
     const now: (Imp | undefined)[] = both.map(q => q.foes[0]), back = [0, 0], fell: { x: number; z: number }[] = [];
     s.says = 'Neither goes without the other. Bring both down at the same time.';
     let over = false, called = false;
@@ -113,10 +113,10 @@ export const brothers: Camp = {
           s.news({ t: 'mark', mark: { shape: 'spot', ...fell[i]!, radius: 1.9 }, ms: TURNS_BACK });
           s.send(both[1 - i]!);
           // The first time, the one who still stands calls others to keep people away from him.
-          if (!called) { called = true; const [r, u] = homes[1 - i]!; s.come([['oompaw', 'elite', r * 0.62, u - 6.4, 0.44], ['fleecer', 'elite', r * 0.8, u + 5, 0.44]], 'One is down, and his brother calls for help! Get him before the circle is full.'); }
+          if (!called) { called = true; const [r, u] = homes[1 - i]!; s.come([['oompaw', 'elite', r * 0.62, u - 6.4, 0.44], ['fleecer', 'veteran', r * 0.8, u + 5]], 'One is down, and his brother calls for help! Get him before the circle is full.'); }
         }
         if (s.now < back[i]!) return;
-        back[i] = 0; now[i] = s.again(both[i]!, 'moletain', 'master', fell[i]!, 0.42 * BACK_WITH) ?? f;
+        back[i] = 0; now[i] = s.again(both[i]!, 'moletain', 'champion', fell[i]!, 0.42 * BACK_WITH) ?? f;
         s.says = 'He is up again. Neither goes without the other!'; s.news({ t: 'burst', ...fell[i]!, radius: 2.2 }); s.news({ t: 'sound', what: 'horn' });
       });
     });

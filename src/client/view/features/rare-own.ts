@@ -1,5 +1,4 @@
-// How the rare enemies grow grander from Scrapper to Champion, as rank-own.ts does it for the others: a higher crown and longer spines on the Conkerer,
-// rays and small puffballs on the Huffball, more horns and crystals on the Prismhorn, and thorns and iron on the Barkguard's door.
+// How the rare enemies grow grander from Scrapper to Champion, as rank-own.ts does it for the others: rays and small puffballs on the Huffball, more horns and crystals on the Prismhorn, and thorns and iron on the Barkguard's door.
 import * as THREE from 'three';
 import { petal } from '../face';
 import { ball, lathe, type Model, tube, type P } from '../model';
@@ -9,16 +8,6 @@ const TAU = Math.PI * 2, O: P = [0, 0, 0];
 const by = <T>(step: number, ...of: readonly [T, T, T, T, T]): T => of[step - 1]!;
 const round = (count: number, fn: (a: number, i: number) => void, from = 0) => { for (let i = 0; i < count; i++) fn(from + i / count * TAU, i); };
 const shard = (m: Model, at: P, turn: P, wide: number, long: number, color: number) => m.in(at, turn, () => m.add(new THREE.CylinderGeometry(wide, wide * 0.72, long * 0.66, 5).translate(0, long * 0.33, 0), color).add(new THREE.ConeGeometry(wide, long * 0.34, 5).translate(0, long * 0.83, 0), color));
-
-export function conkerer(g: Growth, step: number) {
-  const { trunk, husk, cape } = g.own, gold = by(step, 0xf0d070, 0xffd060, 0xffc040, 0xd8dcf0, 0xffb040), spine = by(step, 0xf0c860, 0xf0a850, 0xe87a50, 0x9a7ad8, 0xff8a40), jewel = by(step, 0xd8582f, 0xd8582f, 0x4fb0c0, 0xf07ab8, 0xff5a30), leaf = by(step, 0xe8793a, 0xd8582f, 0xf0b040, 0xe070a8, 0xff8a3a);
-  // Longer spines between the others.
-  g.onto(husk!, m => { for (let i = 0; i < 6 + step * 3; i++) { const a = Math.PI + ((i * 0.618) % 1 - 0.5) * 3.9, up = -0.1 + ((i * 0.37) % 1) * 1.2, c = Math.cos(up), long = 0.16 + 0.05 * step; m.in([Math.sin(a) * c * 0.52, 0.56 + Math.sin(up) * 0.52, Math.cos(a) * c * 0.5], [Math.PI / 2 - up, a, 0], () => m.add(new THREE.ConeGeometry(0.036 + 0.005 * step, long, 6).translate(0, long / 2 - 0.02, 0), i % 3 ? spine : gold)); } });
-  // Its crown gets higher, with stones in it.
-  g.onto(trunk!, m => { const many = by(step, 5, 6, 7, 8, 9), high = 0.08 + 0.045 * step; m.add(new THREE.CylinderGeometry(0.2, 0.185, 0.07, 14), gold, [0, 1.07, 0]); round(many, (a, i) => { m.add(new THREE.ConeGeometry(0.05, high * (i % 2 ? 0.75 : 1.1), 4).translate(0, high / 2, 0), gold, [Math.sin(a) * 0.18, 1.1, Math.cos(a) * 0.18]); if (step >= 2 && i % 2 === 0) m.mark(ball(7, 5), jewel, [Math.sin(a) * 0.2, 1.075, Math.cos(a) * 0.2], O, 0.028 + 0.003 * step); }); });
-  // More leaves in its cape.
-  if (step >= 2) g.onto(cape!, m => { for (let i = 0; i < 3 + step; i++) { const a = (i / (2 + step) - 0.5) * 2.3; m.in([0, 0.02, -0.05], [0, 0, a], () => m.add(petal(6, 8), i % 2 ? leaf : gold, [0, 0, 0], [Math.PI, 0, 0], [0.09, 0.62 + 0.06 * step, 0.025])); } });
-}
 
 export function huffball(g: Growth, step: number) {
   const { round: body, star, hole } = g.own, ray = by(step, 0x9a5aa0, 0x9a3f80, 0x7a2458, 0x3f8f9a, 0xd0503a), inner = by(step, 0xe0b0dc, 0xf0a0cc, 0xff9ab0, 0xa0f0dc, 0xffc060), skin = by(step, 0xe0a868, 0xe08a58, 0xd0585a, 0x7a5ab0, 0x3e3658), tip = by(step, 0xfff0c8, 0xffe0b0, 0xffd0a0, 0x9af0dc, 0xffa040);

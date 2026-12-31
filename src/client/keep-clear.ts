@@ -10,5 +10,3 @@ export interface Clear { readonly at: THREE.Vector3; readonly half: number; read
 
 /** What you time your blows by now, or null. */
 export const keepClear = (game: Game): Clear | null => choppingOf(game).clear ?? miningOf(game).clear;
-/** The same, but only while the light really swings or a rock glints, so that names don't go beside every tree. */
-export const timedNow = (game: Game): Clear | null => { const trees = choppingOf(game); return trees.swings ? trees.clear : miningOf(game).clear; };
