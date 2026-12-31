@@ -2,7 +2,7 @@
 import type { Cut, Style } from '../../../rules/house';
 import { LOOKS } from '../../view/house';
 
-export type What = 'wall' | 'window' | 'door' | 'floor' | 'stairs' | 'roof' | 'hip';
+export type What = 'wall' | 'window' | 'door' | 'floor' | 'stairs' | 'roof' | 'hip' | 'dormer' | 'chimney';
 type P = readonly [number, number];
 type Plane = (a: number, b: number) => P;
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
@@ -14,17 +14,21 @@ const upright: Plane = (a, b) => [6 + a * 36, 14 - a * 9 + b * 28];
 const ground = (high = 0): Plane => (a, b) => [24 + (a - b) * 21, 13 + (a + b) * 11 - high];
 
 /** The window of each design, on a card. */
-const HOLES: Partial<Record<Cut, readonly (readonly [a0: number, a1: number, b0: number, b1: number])[]>> = { '': [[0.3, 0.7, 0.3, 0.66]], wide: [[0.18, 0.82, 0.3, 0.62]], tall: [[0.34, 0.66, 0.22, 0.86]], twin: [[0.2, 0.42, 0.26, 0.7], [0.58, 0.8, 0.26, 0.7]], shut: [[0.36, 0.64, 0.3, 0.66]] };
+const HOLES: Partial<Record<Cut, readonly (readonly [a0: number, a1: number, b0: number, b1: number])[]>> = { '': [[0.3, 0.7, 0.3, 0.66]], wide: [[0.18, 0.82, 0.3, 0.62]], tall: [[0.34, 0.66, 0.22, 0.86]], twin: [[0.2, 0.42, 0.26, 0.7], [0.58, 0.8, 0.26, 0.7]], shut: [[0.36, 0.64, 0.3, 0.66]], cottage: [[0.32, 0.68, 0.24, 0.68]], lattice: [[0.26, 0.74, 0.28, 0.68]] };
 const GLASS = 0xbfe6e6;
 const stroke = (points: readonly P[], color: number, wide = 2.2) => `<path d="M${points.map(p => p.map(n => n.toFixed(1)).join(' ')).join('L')}" stroke="${hex(color)}" stroke-width="${wide}"/>`;
 const ring = ([x, y]: P, wide: number, tall: number, color: number) => `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${wide}" ry="${tall}" fill="${hex(color)}"/>`;
+/** With a round top, from one side to the other and from its top down. */
+const round = (a0: number, a1: number, b0: number, b1: number, color: number) => { const a = (a0 + a1) / 2, r = (a1 - a0) / 2, tall = r * 1.25; return shape([upright(a1, b1), ...Array.from({ length: 13 }, (_, i) => upright(a + r * Math.cos(Math.PI * i / 12), b0 + tall - tall * Math.sin(Math.PI * i / 12))), upright(a0, b1)], color); };
 function hole(style: Style, cut: Cut): string {
   const { bar, trim, door } = LOOKS[style], on = upright, all: string[] = [];
   if (cut === 'round') { const at = on(0.5, 0.47); return `${ring(at, 9, 9.5, trim[1])}${ring(at, 6.2, 6.7, GLASS)}${stroke([[at[0], at[1] - 6.5], [at[0], at[1] + 6.5]], bar[1], 1.8)}${stroke([[at[0] - 6, at[1] + 1.4], [at[0] + 6, at[1] - 1.4]], bar[1], 1.8)}`; }
+  if (cut === 'arched') return [round(0.24, 0.76, 0.16, 0.74, LOOKS[style].base[1]), round(0.32, 0.68, 0.24, 0.7, GLASS), stroke([on(0.5, 0.24), on(0.5, 0.7)], bar[1], 1.8), stroke([on(0.32, 0.5), on(0.68, 0.5)], bar[1], 1.8), box(on, 0.18, 0.82, 0.7, 0.78, trim[1])].join('');
   for (const [a0, a1, b0, b1] of HOLES[cut] ?? HOLES['']!) {
-    if (cut === 'shut') all.push(box(on, a0 - 0.26, a0 - 0.04, b0 - 0.02, b1 + 0.02, door[1]), box(on, a1 + 0.04, a1 + 0.26, b0 - 0.02, b1 + 0.02, door[1]));
-    const a = (a0 + a1) / 2, b = (b0 + b1) / 2, edge = cut === 'twin' || cut === 'shut' ? 0.05 : 0.08;
+    if (cut === 'shut' || cut === 'cottage') all.push(box(on, a0 - 0.26, a0 - 0.04, b0 - 0.02, b1 + 0.02, door[1]), box(on, a1 + 0.04, a1 + 0.26, b0 - 0.02, b1 + 0.02, door[1]));
+    const a = (a0 + a1) / 2, b = (b0 + b1) / 2, edge = cut === 'twin' || cut === 'shut' || cut === 'cottage' ? 0.05 : 0.08;
     all.push(box(on, a0 - edge, a1 + edge, b0 - 0.08, b1 + 0.08, trim[1]), box(on, a0, a1, b0, b1, GLASS));
+    if (cut === 'lattice') { all.push(...[[0, 0.5, 0.5, 0], [0, 1, 1, 0], [0.5, 1, 1, 0.5], [0, 0.5, 0.5, 1], [0, 0, 1, 1], [0.5, 0, 1, 0.5]].map(([p, q, r, t]) => stroke([on(a0 + p! * (a1 - a0), b0 + q! * (b1 - b0)), on(a0 + r! * (a1 - a0), b0 + t! * (b1 - b0))], bar[1], 1.6))); continue; }
     if (cut === 'wide') all.push(stroke([on(a - 0.11, b0), on(a - 0.11, b1)], bar[1]), stroke([on(a + 0.11, b0), on(a + 0.11, b1)], bar[1])); else if (cut !== 'twin') all.push(stroke([on(a, b0), on(a, b1)], bar[1]));
     if (cut !== 'wide') all.push(stroke([on(a0, b), on(a1, b)], bar[1]));
   }
@@ -35,6 +39,7 @@ function wall(style: Style, window?: Cut): string {
   if (kind === 'bricks' || kind === 'field') for (let i = 0; i < 5; i++) for (const [k, cut] of (i % 2 ? [0, 0.5, 1] : [0, 0.25, 0.75, 1]).entries()) { const next = (i % 2 ? [0, 0.5, 1] : [0, 0.25, 0.75, 1])[k + 1]; if (next) all.push(box(on, cut, next, i / 5, (i + 1) / 5, (i + k) % 3 ? main : pale)); }
   else if (kind === 'slabs') all.push(box(on, 0, 0.5, 0, 0.5, pale), box(on, 0.5, 1, 0, 0.5, main), box(on, 0, 1, 0.5, 0.9, pale), box(on, 0, 1, 0.9, 1, base[1]));
   else if (kind === 'plaster') { all.push(box(on, 0, 1, 0, 0.7, pale)); for (let i = 0; i < 5; i++) all.push(box(on, i / 5, (i + 1) / 5, 0.7, 1, trim[1])); }
+  else if (kind === 'stucco') all.push(box(on, 0, 1, 0, 0.84, pale), ...[0, 1, 2, 3].map(i => box(on, i / 4, (i + 1) / 4, 0.84, 1, base[i % 2 ? 1 : 2])));
   else if (kind === 'timber') all.push(box(on, 0, 1, 0, 0.88, pale), box(on, 0, 1, 0.55, 0.62, trim[1]), box(on, 0.46, 0.54, 0, 0.88, trim[1]), box(on, 0, 1, 0.88, 1, base[1]));
   else if (kind === 'planks' || kind === 'logs') for (let i = 0; i < 5; i++) all.push(box(on, 0, 1, i / 5, (i + 1) / 5, i % 2 ? main : pale));
   else { for (let i = 0; i < 4; i++) all.push(box(on, i / 4, (i + 1) / 4, 0, 0.85, i % 2 ? other === main ? pale : other : main)); all.push(box(on, 0, 0.45, 0.85, 1, base[1]), box(on, 0.45, 1, 0.85, 1, base[2])); }
@@ -52,7 +57,16 @@ function leaf(style: Style, cut: Cut): string[] {
   return [...planks, box(on, 0.2, 0.8, 0.22, 0.29, tones[0]), box(on, 0.2, 0.8, 0.75, 0.82, tones[0])];
 }
 function door(style: Style, cut: Cut): string {
-  const { trim } = LOOKS[style], on = upright, [x, y] = on(0.74, 0.57);
+  const { trim, base, tones: walls, door: tones, bar } = LOOKS[style], on = upright, [x, y] = on(0.74, 0.57);
+  if (cut.startsWith('arch')) {
+    const knob = on(0.7, 0.62), all = [box(on, 0, 1, 0, 1, walls[0]![1]), round(0.1, 0.9, 0.06, 1, base[1]), round(0.2, 0.8, 0.16, 1, tones[1])], joint = (a: P, b: P) => all.push(stroke([a, b], base[0], 1.4)), across = () => { all.push(stroke([on(0.5, 0.24), on(0.5, 0.52)], bar[1], 1.8), stroke([on(0.28, 0.42), on(0.72, 0.42)], bar[1], 1.8)); };
+    for (const b of [0.62, 0.8]) { joint(on(0.1, b), on(0.2, b)); joint(on(0.8, b), on(0.9, b)); }
+    joint(on(0.5, 0.06), on(0.5, 0.16)); joint(on(0.2, 0.2), on(0.28, 0.27)); joint(on(0.8, 0.2), on(0.72, 0.27));
+    if (cut === 'arch') all.push(stroke([on(0.4, 0.2), on(0.4, 1)], tones[0], 1.4), stroke([on(0.6, 0.2), on(0.6, 1)], tones[0], 1.4), ring(on(0.5, 0.42), 3.6, 4, bar[1]), ring(on(0.5, 0.42), 2, 2.4, GLASS));
+    else if (cut === 'archpanel') all.push(round(0.28, 0.47, 0.26, 0.6, tones[2]), round(0.53, 0.72, 0.26, 0.6, tones[2]), box(on, 0.28, 0.47, 0.7, 0.92, tones[2]), box(on, 0.53, 0.72, 0.7, 0.92, tones[2]));
+    else { all.push(round(0.28, 0.72, 0.24, 0.54, GLASS)); across(); if (cut === 'archdutch') all.push(stroke([on(0.26, 0.68), on(0.74, 0.96)], tones[0]), stroke([on(0.26, 0.96), on(0.74, 0.68)], tones[0]), box(on, 0.2, 0.8, 0.55, 0.62, bar[1])); else all.push(box(on, 0.29, 0.71, 0.7, 0.92, tones[2])); }
+    return [...all, box(on, -0.02, 1.02, -0.12, 0.02, trim[1]), `<circle cx="${knob[0]}" cy="${knob[1]}" r="1.7" fill="#f2b63d"/>`].join('');
+  }
   return [...leaf(style, cut), box(on, 0.05, 0.2, 0, 1, trim[1]), box(on, 0.8, 0.95, 0, 1, trim[1]), box(on, 0, 1, -0.1, 0.07, trim[1]), `<circle cx="${x}" cy="${y}" r="1.7" fill="#f2b63d"/>`].join('');
 }
 function floor(style: Style, cut: Cut): string {
@@ -93,5 +107,23 @@ function roof(style: Style): string {
   const drop = ([x, y]: P): P => [x, y + 3];
   return [...all, shape([on(0, 1), on(1, 1), on(1, 0), drop(on(1, 0)), drop(on(1, 1)), drop(on(0, 1))], trim[1])].join('');
 }
-const DRAWN: { readonly [W in What]: (style: Style, cut: Cut) => string } = { wall: style => wall(style), window: wall, door, floor, stairs, roof: gable, hip: roof };
+/** A slope of straw with a window under a raised curve. */
+function dormer(): string {
+  const { roof: colors, trim, tones } = LOOKS.thatch, all: string[] = [];
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 6; k++) { const x = 3 + k * 7 + (i % 2) * 1.5 - i, y = 8 + i * 7.5; all.push(shape([[x, y], [x + 7, y], [x + 6.6, y + 7], [x + 3.4, y + 9.5], [x - 0.4, y + 7]], colors[(i * 2 + k) % 4]!)); }
+  const hump = (r: number, y: number, tall: number): P[] => Array.from({ length: 13 }, (_, i): P => { const t = i / 6 - 1; return [24 + t * r, y - tall * Math.exp(-((Math.abs(t) / 0.66) ** 3.2))]; });
+  all.push(shape([...hump(18, 35, 22), ...hump(18, 39, 18).reverse()], colors[2]!), shape([...hump(14, 40, 16)], tones[0]![1]), shape([[18.5, 39], ...Array.from({ length: 9 }, (_, i): P => [24 - 5.5 * Math.cos(Math.PI * i / 8), 32.5 - 5.5 * Math.sin(Math.PI * i / 8)]), [29.5, 39]], trim[1]), shape([[20.3, 38], ...Array.from({ length: 9 }, (_, i): P => [24 - 3.7 * Math.cos(Math.PI * i / 8), 32.5 - 3.7 * Math.sin(Math.PI * i / 8)]), [27.7, 38]], GLASS), stroke([[24, 29], [24, 38]], trim[1], 1.5));
+  return all.join('');
+}
+function chimney(_style: Style, cut: Cut): string {
+  const { roof: colors, base } = LOOKS.stone, all: string[] = [], rect = (x0: number, x1: number, y0: number, y1: number, color: number) => shape([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], color);
+  const slope = () => { for (let i = 0; i < 2; i++) for (let k = 0; k < 5; k++) { const x = 4 + k * 8, y = 31 + i * 6.5; all.push(shape([[x, y], [x + 8, y], [x + 8, y + 5], [x + 4, y + 7.5], [x, y + 5]], colors[(i + k) % 4]!)); } };
+  if (cut === 'pipe') return [slope(), all.join(''), rect(20, 28, 12, 34, 0x5c6070), rect(19, 29, 20, 23, 0x7a7f90), shape([[14, 12], [24, 5], [34, 12]], 0x7a7f90)].join('').replace('undefined', '');
+  const brick = cut === 'brick'; slope();
+  for (let i = 0; i < 4; i++) { const y = 15 + i * 5.2, m = i % 2 ? 21 : 27; all.push(rect(15, m, y, y + 5.2, brick ? 0xc4714f : base[1]), rect(m, 33, y, y + 5.2, brick ? 0xb66546 : base[2])); }
+  all.push(rect(12.5, 35.5, 11.5, 15.5, base[2]));
+  for (const x of brick ? [19.5, 28.5] : [24]) all.push(shape([[x - 3.4, 11.5], [x - 2.8, 5], [x + 2.8, 5], [x + 3.4, 11.5]], 0xd9704e));
+  return all.join('');
+}
+const DRAWN: { readonly [W in What]: (style: Style, cut: Cut) => string } = { wall: style => wall(style), window: wall, door, floor, stairs, roof: gable, hip: roof, dormer, chimney };
 export const housePicture = (what: What, style: Style, cut: Cut = '') => `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#1d1830" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round">${DRAWN[what](style, cut)}</svg>`;
