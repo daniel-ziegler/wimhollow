@@ -8,6 +8,16 @@ export class ChestSounds extends MiningSounds {
   /** step: which one it is. last: the end of the tune, a little fuller. */
   rises(step: number, last: boolean) { const t = this.time; if (t === null) return; const f = NOTES[Math.min(step + 2, NOTES.length - 1)]!; this.bell(t, f, 0.15, last ? 1.1 : 0.55); if (last) this.bell(t + 0.05, f * 1.5, 0.08, 1.1); }
   lands(step: number) { const t = this.time; if (t === null) return; this.tone(t, 0.07, 420 + step * 45, 640 + step * 60, 0.15, 'triangle'); this.hiss(t, 0.02, 2600, 1800, 0.09, 0.001); }
+  /** Somebody pulls at a lid that is locked. each: how far apart the pulls are, in seconds. Every time the lid bangs down, dull wood, and the lock clinks. */
+  refuses(each: number, pulls: number) {
+    const t = this.time; if (t === null) return;
+    for (let i = 0; i < pulls; i++) {
+      const at = t + (i + 0.92) * each, loud = 1 - i * 0.25, low = 1 - i * 0.05;
+      this.hiss(at - each * 0.8, 0.04, 1500, 900, 0.12 * loud, 0.004, 3);
+      this.tone(at, 0.09, 190 * low, 95, 0.55 * loud); this.hiss(at, 0.035, 1300, 550, 0.4 * loud, 0.001, 1.5);
+      for (const [f, v] of [[2350, 0.05], [3620, 0.028]] as const) this.tone(at + 0.012, 0.06, f * low, f * low * 0.98, v * loud);
+    }
+  }
   /** The light goes out and the lid settles: nothing is left. */
   empties() { const t = this.time; if (t === null) return; this.tone(t, 0.22, 300, 150, 0.13); this.tone(t + 0.14, 0.06, 170, 110, 0.22); this.hiss(t + 0.14, 0.03, 1100, 600, 0.14, 0.001, 2); }
   shuts() { const t = this.time; if (t === null) return; this.tone(t, 0.13, 180, 70, 0.5); this.hiss(t, 0.04, 1600, 600, 0.36, 0.001, 1.5); }

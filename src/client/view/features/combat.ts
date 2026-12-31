@@ -86,6 +86,7 @@ import { stretch, stripMesh, type StripMesh } from './strip';
 import { tuneSpin, tuneSwings, type TrailLook } from './swing-knobs';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import { actor, doerOf, isOther, jolts, moves, onEnemy, share, small } from '../../others';
+import { ownShake } from '../../shaking';
 
 const HEART = COLORS.corals[2], CREAM = COLORS.golds[3], GOLD = COLORS.golds[1];
 /** Towards the camera, for marks that float above things. It is right from the start, and copied from the camera whenever bits fly. */
@@ -571,7 +572,7 @@ const daggerCuts = (): readonly Cut[] => DAGGER_CUTS[DAGGERS.round] ??= danceNow
 const DAGGER_CUTS: { [R in 1 | 2]?: readonly Cut[] } = {};
 const stretched = (tracks: Tracks, by: number): Tracks => Object.fromEntries((Object.entries(tracks) as [PartOf, readonly (readonly [number, number])[]][]).map(([p, keys]) => [p, keys.map(([ms, v]) => [ms * by, v] as const)]));
 /** When the halberd's chop lands. */
-const CHOP = WEAPONS.nightglass_halberd.moves[2].contact;
+const CHOP = WEAPONS.nightglass_halberd.moves[3].contact;
 /** The speeds with which its hook sets off and ends, so that the body turns exactly as `hookWay` says. */
 const HOOKS = [0.45, 1.55] as const;
 /** The second tier of weapons, each of which goes its own ways. */
@@ -594,10 +595,12 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { tracks: SLAMS, via: { at: -110, points: { yaw: -2.85, elev: 1.05, roll: 0 }, goes: { yaw: -0.011, elev: -0.005 } }, leaps: { high: 6.5, from: 335, to: 478 }, body: [[-0.4, -0.22, -0.6, -1.1, 0, 0, 0, 0, -0.5], [0.1, 0.36, 5.2, 1.4, 0, 0, 0, 0, 0.75], [1.05, 0.24, 4.6, 1.2, 0, 0, 0, 0, 0.45]], blade: [cleaving(0), cleaving(1), two(1.75, -0.2, [1.35, -0.75], 1.05)], arc: cleaving, lofts: true, over: HEAVE.over, bites: 0.16, from: 330, for: 150, stays: 240, rest: 990, holds: 170, oomph: 2.4 },
     { body: [[-1.25, 0.14, 4.8, -1.1, 0, 0, 0, 0, 0.3], [-0.2, 0.1, 3, 0.9, 0, 0, 0, 0, 0.1], [0.6, 0.18, 3.2, 1, 0, 0, 0, 0, 0.15]], blade: [two(DRAWN, -0.04, [-0.7, -0.45], 1.1), two(-0.35, -0.08, [-0.15, -0.25], 1.5), two(0.95, -0.06, [0.75, -0.4], 1.2)], sinks: true, from: spinning().from, for: spinning().for, rest: WEAPONS.frostfang.special.time, holds: 120, oomph: 1.25 },
   ],
-  // Two flat sweeps at knee height, as if everyone were raked together, and the axe that is heaved up and comes down on them. The last is the hook: it goes in ahead, and the whole body turns around once with whoever is on it (`hookWay` in rules/features/halberd.ts has the same way).
+  // Two flat sweeps at knee height, as if everyone were raked together, a jab into them, and the axe that is heaved up and comes down on them. The last is the hook: it goes in ahead, and the whole body turns around once with whoever is on it (`hookWay` in rules/features/halberd.ts has the same way).
   nightglass_halberd: [
     { body: [[-1.7, 0.12, 4.6, -1, 0, 0, 0, 0, 0.2], [1.1, 0.34, 4.4, 1.3, 0, 0, 0, 0, 0.12], [1.35, 0.24, 3.8, 1.2, 0, 0, 0, 0, 0.1]], blade: [two(-2.5, 0.02, [-1.1, -0.35], 1.1), two(1.75, -0.16, [1.25, -0.5], 1.45), two(2.15, -0.1, [1.55, -0.45], 1.2)], pace: [0.25, 0.4], from: 318, for: 150, rest: 700, holds: 170, oomph: 1.5 },
     { body: [[1.7, 0.12, 4.6, 1, 0, 0, 0, 0, 0.2], [-1.1, 0.34, 4.4, -1.3, 0, 0, 0, 0, 0.12], [-1.35, 0.28, 3.4, -1.3, 0, 0, 0, 0]], blade: [two(2.55, 0.02, [1.8, -0.35], 1.1), two(-1.85, -0.16, [-0.5, -0.5], 1.45), two(-2.3, -0.06, [-0.65, -0.4], 1.2)], pace: [0.25, 0.4], from: 288, for: 150, rest: 670, holds: 170, oomph: 1.5 },
+    // Straight ahead with the point, out of the hip where the second sweep ended.
+    { thrust: true, body: [[-1.7, -0.1, 5, -2, 0, 0, 0, 0, 0.1], [0.25, 0.42, 5, 3.4, 0, 0, 0, 0, -0.2], [-0.2, 0.32, 4.2, 2.2, 0, 0, 0, 0, -0.1]], blade: [two(-0.02, 0.05, [-2.4, -0.6], 1.2), two(0, 0, [0.02, -0.2], 2.15), two(-0.05, 0.05, [-0.25, -0.4], 1.5)], from: 178, for: 54, stays: 50, rest: 450, holds: 110, oomph: 1.7 },
     { tracks: stretched(SLAMS, CHOP / 480), via: { at: -110, points: { yaw: -2.85, elev: 1.05, roll: 0 }, goes: { yaw: -0.011, elev: -0.005 } }, leaps: { high: 9, from: 370, to: CHOP - 2 }, body: [[-0.4, -0.22, -0.6, -1.1, 0, 0, 0, 0, -0.5], [0.1, 0.36, 5.4, 1.5, 0, 0, 0, 0, 0.8], [-0.4, 0.24, 4.2, 0.6, 0, 0, 0, 0, 0.35]], blade: [cleaving(0), cleaving(1), two(-1.3, -0.2, [-0.3, -0.75], 1.05)], arc: cleaving, lofts: true, over: HEAVE.over, from: CHOP - 150, for: 150, stays: 280, rest: 1090, holds: 190, oomph: 2.7 },
     { body: [[-0.5, 0.42, 5, 1.7, 0, 0, 0, 0, 0.35], [-0.15, -0.16, 3.4, 0.7, 0, 0, 0, 0, -0.25], [0.35, 0.3, 4.6, 1.2, 0, 0, 0, 0, 0.35]], blade: [two(hookWay(0), -0.02, [-0.35, -0.3], 1.55), two(0, 0, [0, -0.2], 1.5), two(0.5, -0.2, [0.4, -0.5], 1.25)], sinks: true, spin: Math.PI * 2, pace: HOOKS, from: WEAPONS.nightglass_halberd.special.contact, for: HOOK_IN.swings, rest: 1150, holds: 130, oomph: 1.8 },
   ],
@@ -1165,7 +1168,7 @@ class CombatScene implements Scene {
   private readonly held = new Map<number, Held>();
   /** Moves the picture for a moment when you hit or are hit. */
   readonly nudge = { x: 0, z: 0 };
-  private kick = { x: 0, z: 0, at: -1e9 };
+  private kick = { x: 0, z: 0, at: -1e9, full: 0 };
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(private readonly game: Game) {
@@ -1451,12 +1454,12 @@ class CombatScene implements Scene {
     const kin = kinOf(this.fight.weapon);
     // Nor in a spin, which cuts someone all the time.
     if (this.fight.swings.get(this.game.you)?.turns) return;
-    if (kin === 'willow_bow' || kin === 'bloom_staff' || (now - this.kick.at < 180 && tiles <= Math.hypot(this.kick.x, this.kick.z) * 1.5)) return;
-    this.jolt(dir, tiles, now);
+    if (kin === 'willow_bow' || kin === 'bloom_staff' || (now - this.kick.at < 180 && tiles <= this.kick.full * 1.5)) return;
+    this.jolt(dir, ownShake(tiles, now), now, tiles);
   }
-  private jolt(dir: number, much: number, now: number) {
+  private jolt(dir: number, much: number, now: number, /** Before `ownShake`. */ full = much) {
     const tiles = much * share();
-    if (!this.calm.matches) this.kick = { x: Math.sin(dir) * tiles, z: Math.cos(dir) * tiles, at: now };
+    if (!this.calm.matches) this.kick = { x: Math.sin(dir) * tiles, z: Math.cos(dir) * tiles, at: now, full: full * share() };
   }
 
   /** onFoe: it stands for a hit on an enemy, so another look of hits shows that in its own way. */
@@ -1550,7 +1553,7 @@ class CombatScene implements Scene {
         for (const imp of this.fight.imps.values()) if (Math.hypot(imp.x - h.x, imp.z - h.z) < h.reach + 0.6) { if (moves(h.by)) this.foes.get(imp.id)?.squeezed(imp, Math.atan2(imp.x - h.x, imp.z - h.z), 0.45, now); this.star(imp.x, 0.62, imp.z, 0.62, now); }
         this.stir.ring(h.x, h.z, h.reach + 1.2, 1.6, now); bits.throw('dust', 14, h.x, h.z, 0, Math.PI, 5, DUST, 0.08, 0.6);
         if (mine) this.fight.halt(75);
-        if (away < 6) this.jolt(FACING_DOWN, 0.34 * (1 - away / 6), now);
+        if (away < 6 && moves(h.by)) this.jolt(FACING_DOWN, 0.34 * (1 - away / 6), now);
         break;
       }
       case 'tip': this.star(h.x - Math.sin(h.dir) * 0.3, 0.7, h.z - Math.cos(h.dir) * 0.3, 0.8, now, true); bits.throw('petal', 5, h.x, h.z, h.dir, 0.5, 5.5, [0xffffff, 0xf7cb52]); if (h.by === this.game.you) this.kicks(h.dir, 0.1, now); break;

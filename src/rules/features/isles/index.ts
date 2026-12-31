@@ -1,6 +1,7 @@
 // The page where enemy camps are tried, each on a small island of its own (/?test=camps). Only for a world that runs in one page: a server never has that land.
 // To add a camp: its ground in isles-land.ts, a file in camp-grounds/ that says what stands and lives there, and a line in CAMPS there. The world has the same camps.
 import type { Adventure } from '../../adventure';
+import { staysShut } from '../chest';
 import { GROUNDS, onIsle, type IsleId } from '../../isles-land';
 import { useDread } from '../kinds/dread';
 import { impsIn, rouse, standUp } from '../combat';
@@ -37,10 +38,10 @@ function openChest(adventure: Adventure, player: Player, thing: Thing) {
   const stage = stages.get(adventure), chest = stage?.chests.get(thing.id);
   if (!stage || !chest || thing.state.open) return;
   const no = chest.shut?.(), guards = [...impsIn(adventure).values()].filter(imp => guardsIt(imp, thing, Number(thing.state.near) || undefined));
-  if (no) { adventure.say(player, no); return; }
+  if (no) { adventure.say(player, no); staysShut(adventure, thing); return; }
   if (guards.length) {
     adventure.say(player, guards.length === 1 ? 'One enemy still guards this chest.' : `${guards.length} enemies still guard this chest.`);
-    adventure.news('regions', { shut: thing.id }); rouse(adventure, guards, player);
+    staysShut(adventure, thing); rouse(adventure, guards, player);
     return;
   }
   adventure.change(thing, { open: true, until: adventure.now + 1e9 });

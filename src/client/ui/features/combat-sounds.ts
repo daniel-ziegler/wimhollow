@@ -24,7 +24,7 @@ import type { Element } from '../../pack/look';
 import type { Beat } from './low-health';
 import { PuddleSounds } from './puddle-sounds';
 import { codedSources, inSeconds, recordings, strikesFrom, weaving, Woven, type Sources } from './woven';
-import { doerOf, loudness } from '../../others';
+import { doerOf, isHeard, loudness } from '../../others';
 
 const FAR = 14;
 /** What enemies do that people have to hear in time. Only with the new sounds. */
@@ -211,7 +211,7 @@ export class FightSounds {
     const a = this.audio;
     if (!a || !this.on) return;
     const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, close = alone ? 1 : (at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0) * loudness(h);
-    if (close <= 0) return;
+    if (close <= 0 || (!alone && !isHeard(h, performance.now()))) return;
     const t = a.currentTime + 0.001;
     const key = keyOf(h), tired = alone ? 1 : this.worn(key, t); this.to = this.wayOf(h, game, key, !!alone, h.t === 'bit' || h.t === 'fell' ? 1 : tired * Math.sqrt(close));
     if (weaving.on && this.weave(h, game, t, close, alone)) return;
@@ -332,7 +332,8 @@ export class FightSounds {
         // A long pole: low air that lasts, a heave, and glass that rings as the axe bites. The hook clicks in, and then the whole turn hums louder and louder.
         else if (h.weapon === 'nightglass_halberd') {
           if (h.move < 2) { const at = h.move ? 0.2 : 0.23; hiss(t + at, 0.3, 260 * p, 1700 * p, 0.75, 0.17); tone(t + at, 0.3, 80 * p, 210 * p, 0.32, 'triangle'); }
-          else if (h.move === 2) { tone(t + 0.12, 0.34, 90, 230, 0.14, 'triangle'); hiss(t + 0.4, 0.15, 260 * p, 2200 * p, 0.85, 0.11); tone(t + 0.53, 0.46, 112, 25, 1.5); hiss(t + 0.53, 0.26, 1100, 130, 0.85, 0.004); tone(t + 0.535, 0.5, 1480 * p, 1420 * p, 0.09, 'triangle'); }
+          else if (h.move === 2) { hiss(t + 0.15, 0.12, 700 * p, 3400 * p, 0.7, 0.05); tone(t + 0.17, 0.14, 130 * p, 300 * p, 0.3, 'triangle'); }
+          else if (h.move === 3) { tone(t + 0.12, 0.34, 90, 230, 0.14, 'triangle'); hiss(t + 0.4, 0.15, 260 * p, 2200 * p, 0.85, 0.11); tone(t + 0.53, 0.46, 112, 25, 1.5); hiss(t + 0.53, 0.26, 1100, 130, 0.85, 0.004); tone(t + 0.535, 0.5, 1480 * p, 1420 * p, 0.09, 'triangle'); }
           else { hiss(t + 0.16, 0.11, 900 * p, 3600 * p, 0.5, 0.06); tone(t + 0.27, 0.12, 1250 * p, 700 * p, 0.2, 'triangle'); hiss(t + 0.3, 0.6, 170 * p, 2300 * p, 0.85, 0.5); tone(t + 0.3, 0.6, 60 * p, 250 * p, 0.45, 'triangle'); }
         }
         else if (h.weapon === 'moonsliver') { const [after, long, high] = ([[0.07, 0.12, 4400], [0.03, 0.11, 3000], [0.03, 0.11, 3500], [0.03, 0.11, 3200], [0.3, 0.2, 4600], [0.05, 0.2, 3600]] as const)[h.move]!; hiss(t + after, long, 800 * p, high * p, [0.65, 0.42, 0.42, 0.45, 0.85, 0.75][h.move]!, long * 0.4); }
