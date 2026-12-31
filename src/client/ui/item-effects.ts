@@ -97,7 +97,7 @@ export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as 
       case 'cloud_staff': return [{ ...own, ...told, does: { k: 'blows', each: WAVES_OF_LIGHT.map(w => w.heals * power), heals: true }, to: 'friends' }, { with: life, when: 'hit', does: { k: 'blows', each: WAVES_OF_LIGHT.map(w => w.back), heals: true }, to: 'you' }, glow];
       case 'moonwood_lantern': return [{ does: { k: 'hops', many: LANTERN.throws[0]!.hops - 1 } }, { when: finisher, does: { k: 'hops', many: LANTERN.throws.at(-1)!.hops - 1 } }, { ...own, ...told, does: { k: 'blows', each: LANTERN.throws.map(t => t.heals * power), heals: true }, to: 'friends' }, { does: { k: 'heal', part: LANTERN.self, of: 'that' }, to: 'you' }, glow];
       case 'harvest_sickle': return [{ ...own, ...told, when: finisher, does: { k: 'heal', much: sweepHeals() * power }, to: 'weakest', within: SICKLE.reach, if: 'hits' }, { with: life, when: finisher, does: { k: 'heal', much: SICKLE.heals * power }, to: 'you', if: 'hits' }, glow];
-      case 'nightglass_halberd': return [{ when: { hits: [1, 2] }, does: { k: 'pull' }, to: 'hit' }];
+      case 'nightglass_halberd': return [{ when: { hits: [2, 3, 5] }, does: { k: 'pull' }, to: 'hit' }];
       case 'acorn_shield': return [guards];
       case 'silver_shield': return [guards];
       case 'nightglass_shield': return [guards, { when: finisher, does: damage(weapon.moves[last - 1]!.damage * power * CRACKS.part), to: 'all', within: CRACKS.wide * bigger, per: { taken: CRACKS.most } }, { when: finisher, does: { k: 'stun' }, to: 'all', within: CRACKS.wide * bigger, lasts: CRACKS.stuns * efficacy, if: { taken: CRACKS.most } }];
