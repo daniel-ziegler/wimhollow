@@ -67,7 +67,7 @@ type Told =
   | { t: 'gives'; to: { who: number; items: ItemId[] }[] }
   | { t: 'gone' };
 
-interface Warned { id: number; mark: Mark; turns: boolean; left: number; since: number; then: (mark: Mark) => void; /** It goes on when the boss does something else, but not once it is stunned. */ loose: boolean; /** It belongs to something with a life of its own, such as a lamb, and goes on even then. */ others: boolean }
+interface Warned { id: number; mark: Mark; turns: boolean; left: number; since: number; then: (mark: Mark) => void; /** It goes on when the boss does something else, but not once it is stunned. */ loose: boolean; /** It belongs to something with a life of its own, such as a lamb, and goes on even then. */ others: boolean; swing: boolean }
 
 export abstract class Boss {
   abstract readonly kind: BossKind;
@@ -113,7 +113,7 @@ export abstract class Boss {
   /** Its number among everything that holds grudges. */
   private get id() { return BOSS_IDS[this.kind]; }
   /** Whom it goes for, if they are among these: whoever taunted it, or else whoever it holds the biggest grudge against. */
-  private minds(near: readonly Player[]) { const who = grudgesOf(this.adventure).against(this.id); return near.find(p => p === who); }
+  protected minds(near: readonly Player[]) { const who = grudgesOf(this.adventure).against(this.id); return near.find(p => p === who); }
 
   // ---- What each kind has of its own ----
   /** What wakes it for whoever carries it, if anything does, and what someone hears who tries without. */
@@ -183,7 +183,7 @@ export abstract class Boss {
   protected passes(_p: Player): boolean { return false; }
   /** The places that are about to hurt, for helpers, for how many seconds they have been there, and in how many they hurt. */
   get dangers(): { mark: Mark; since: number; left: number; /** One of its swings as it runs after them. */ swing?: boolean }[] {
-    const all = this.warned.map(w => ({ mark: this.placed(w), since: seconds(w.since), left: seconds(w.left) })), { slower } = SWINGS[this.kind], reach = SWINGS[this.kind].reach * this.longer, left = CHASE.lands * slower - this.now;
+    const all = this.warned.map(w => ({ mark: this.placed(w), since: seconds(w.since), left: seconds(w.left), ...(w.swing && { swing: true }) })), { slower } = SWINGS[this.kind], reach = SWINGS[this.kind].reach * this.longer, left = CHASE.lands * slower - this.now;
     return this.act === 'swing' && left >= 0 ? [...all, { mark: { shape: 'wedge', x: this.x, z: this.z, way: this.facing, radius: reach, arc: CHASE.arc }, since: this.now, left, swing: true }] : all;
   }
 
@@ -203,11 +203,11 @@ export abstract class Boss {
   protected hurtIn(mark: Mark, damage: number, push: number, from: Spot = this) { for (const p of this.people) if (isIn(mark, p)) this.hurt(p, damage, from, push); }
   private placed({ mark, turns }: Warned): Mark { return turns && 'way' in mark ? { ...mark, ...ahead(this, this.facing, mark.z), way: this.facing + mark.way } : mark; }
   /** Shows where something will hit, and does it when the time is up. shows: false for a part of something that shows already. */
-  protected warn(mark: Mark, lands: number, then: (mark: Mark) => void, { turns = false, loose = false, others = false, look = '', shows = true, /** How much faster than others it lives. */ haste = 1 } = {}) {
+  protected warn(mark: Mark, lands: number, then: (mark: Mark) => void, { turns = false, loose = false, others = false, look = '', shows = true, /** How much faster than others it lives. */ haste = 1, /** It is for whoever it goes after, and turns along with them, so walking away doesn't help. */ swing = false } = {}) {
     // A shield can stun it in the middle of a chain, and then the rest of that chain never comes.
     if (this.stunned && !others) return;
     const id = this.nextMark++;
-    this.warned.push({ id, mark, turns, left: steps(lands), since: 0, then, loose, others });
+    this.warned.push({ id, mark, turns, left: steps(lands), since: 0, then, loose, others, swing });
     if (shows) this.tell({ t: 'mark', id, mark, lands: lands / haste, turns, look });
   }
   /** How many times as far as usual its swings reach. */
@@ -224,6 +224,8 @@ export abstract class Boss {
     this.rest = pauseAfter(spent, BOSS.rest, this.weak, this.pace, () => this.adventure.random());
     this.begin('wait');
   }
+  /** Nothing stuns it now. Its bar still fills, and the next blow after that does it. */
+  protected get steady(): boolean { return false; }
   /** A stun ends the attack and all that was still to come of it. Only what has left it already flies on, and lambs or a shadow do what they want. */
   protected stun(act = 'stunned') { this.drop(w => !w.others); this.stagger = 0; this.begin(act); }
   /** Takes back what it was about to do. */
@@ -338,7 +340,7 @@ export abstract class Boss {
     if (!this.fights || this.stunned || this.untouched) return;
     const full = this.bar * this.crowd;
     this.stagger = Math.min(full, this.stagger + full * part); this.quiet = 0;
-    if (this.stagger >= full) this.stun();
+    if (this.stagger >= full && !this.steady) this.stun();
     this.share();
   }
   /** A blow of `by`. */
@@ -361,7 +363,7 @@ export abstract class Boss {
       if (!this.farewell.gives) for (const p of this.owed) this.reward(p);
       // Saved, because the world may restart before the farewell is over.
       else for (const p of this.owed) this.adventure.remember(missedNote(this.late ?? this.kind, this.adventure.key(p)), ITEMS_ONLY);
-    } else if (!stunned && this.stagger >= full) this.stun();
+    } else if (!stunned && this.stagger >= full && !this.steady) this.stun();
     this.share();
   }
 
@@ -421,9 +423,9 @@ export abstract class Boss {
   }
   /** One step of running after whoever it is angriest at, and of its swings at them. */
   private chase(now: number) {
-    const near = this.people.filter(p => far(p, this) < BOSS.chase.loses && far(p, this.home) < BOSS.chase.reach + 3).sort((p, q) => far(p, this) - far(q, this)), who = this.minds(near) ?? near.find(p => p === this.target) ?? near[0];
+    const who = this.goal();
     if (!who) { this.chasing = 0; this.begin('wait'); return; }
-    this.target = who; this.bored = 0;
+    this.target = who;
     if (this.chasing <= 0 && this.act === 'chase' && this.age === 1) this.chasing = steps(CHASE.most);
     this.chasing -= this.foe?.mind?.slowed ?? 1;
     const { hurts, slower } = SWINGS[this.kind], reach = SWINGS[this.kind].reach * this.longer, away = far(this, who), way = wayTo(this, who), lands = CHASE.lands * slower, over = this.chasing <= 0 || this.hurried;
@@ -445,6 +447,12 @@ export abstract class Boss {
     if (gives && this.at(gives - BOSS.toss)) this.tell({ t: 'gives', to: [...this.owed].map(p => ({ who: p.id, items: Object.keys(this.partOf(p).items) as ItemId[] })) });
     if (now >= gives) for (const p of this.owed) this.reward(p);
     if (now >= lasts) this.leave();
+  }
+  /** Whom it goes after right now: whoever it is angriest at, or else whoever it was after, or whoever is nearest. */
+  protected goal(): Player | null {
+    const near = this.people.filter(p => far(p, this) < BOSS.chase.loses && far(p, this.home) < BOSS.chase.reach + 3).sort((p, q) => far(p, this) - far(q, this)), who = this.minds(near) ?? near.find(p => p === this.target) ?? near[0] ?? null;
+    if (who) this.bored = 0;
+    return who;
   }
   private choose(target: Player, away: number): boolean {
     this.target = target;
@@ -469,7 +477,7 @@ export abstract class Boss {
     this.x = this.home.x; this.z = this.home.z; this.facing = HOMEWARD; this.ends(); this.begin('home');
   }
 
-  private toward(to: Spot) {
+  protected toward(to: Spot) {
     this.via = viaTo(this.adventure.land, this, to, this.via, this.step);
     return wayTo(this, this.via);
   }
