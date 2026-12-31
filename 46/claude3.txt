@@ -1,0 +1,68 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press k                     a short press of any key, also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. You can walk with keys too
+press k x4                  four times
+hold j 1500                 hold a key for so many milliseconds, at most 6000
+hold j+Up 800              two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold j 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+Swirl stone right of path: stand at its left, E = Wake, round board rises: "Reach the goal, protect the seeds". Flag = goal, orange seed pile, critter, movable post? Don't walk away, it resets. Tablet at ruined wall unread. WASD walk, click punches, E use, I inventory, M map.
+
+WHAT YOU DID SO FAR (you have played for about 1 minutes 34 seconds)
+Turn 0. You thought: I start a new game with the settings as they are.
+   You did: wait 500; click 640 325; wait 800; click 690 553; wait 1000
+Turn 1. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 2. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 3. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 4. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+   Words that came up and went away again meanwhile: "But now you awake!"
+Turn 5. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 6000
+Turn 6. You thought: I can choose how my character looks. I change one color and go on.
+   You did: click 967 437; wait 500; click 1104 694; wait 3000
+Turn 7. You thought: Now I'm in the world.
+   You did: wait 1500
+Turn 8. You thought: Oh, I thought I was already in the world, but I'm still on the "Choose your look" screen, so my clicks can't have done anything. That's a bit annoying, but the little hooded guy is cute, and I want the cat-ear hood with a purple cloak and a yellow scarf. Then I'll hit Continue again and see if it works this time.
+   You did: click 967 286; wait 400; click 967 403; wait 400; click 967 594; wait 1000; click 1104 694; wait 5000
+   Words that came up and went away again meanwhile: "HoodTwo points" "CloakViolet" "ScarfSunflower"
+Turn 9. You thought: Finally in, and my purple cat-ear guy with the yellow scarf looks great! The little blue spirit thinks I look like a friend, so I'll hear it out, then go meet that fluffy purple hedgehog thing on the path. No idea yet if it's friendly.
+   You did: wait 2500; walk 760 375; wait 2500; walk 900 430; wait 1500; walk 990 465; wait 2000
+Turn 10. You thought: There's a "Take" sign on that stick and my pockets are completely empty, so I'm grabbing it, plus the little stones nearby. Then I finally want to see that fluffy purple hedgehog up close, though I still can't tell if it's friendly or if it bites.
+   You did: press e; wait 700; walk 495 378; press e; wait 700; walk 640 535; press e; wait 700; walk 700 545; wait 1500
+   Words that came up and went away again meanwhile: "Branch" "Stone" "Reed" "EPet"
+Turn 11. You thought: Aw, the "Pet" sign popped up, so the hedgehog is friendly and I'm totally petting it! Then I'll grab that stick and follow the spirit down the path to this puzzle, though the big trees make it hard to see where I'm going.
+   You did: press e; wait 2000; walk 592 425; press e; wait 600; walk 800 330; walk 960 400; walk 985 560; walk 960 690; wait 1500
+   Words that came up and went away again meanwhile: "EPet" "Stone"
+Turn 12. You thought: Ooh, a glowing purple stone with a swirl on it, and my little spirit is dancing right on top, so this must be the puzzle! I'll walk up and try E on it, though I have no idea yet what it wants from me.
+   You did: walk 720 590; wait 800; press e; wait 2500; press e; wait 2000
+   Words that came up and went away again meanwhile: "A game, how fun."
+Turn 13. You thought: The spirit just hovers over the swirl stone wondering how it's solved, and pressing E did nothing I could see, which is a bit annoying. That carved tablet by the broken wall looks like it has writing on it, so I'll go read it for a clue.
+   You did: walk 725 465; wait 500; press e; wait 1500; walk 740 675; wait 800; press e; wait 3000
+   Words that came up and went away again meanwhile: "EWake"
+Turn 14. You thought: Whoa, pressing E woke the stone up! A whole round board with a flag rose out of the grass and it said "Reach the goal, protect the seeds", and then I dumbly walked off and it all vanished. The tablet can wait, I'm going back to wake it again and staying put this time.
+   You did: walk 590 215; wait 600; press e; wait 5000; wait 3000
+   Words that came up and went away again meanwhile: "EWake"
+
+It is your turn now.
