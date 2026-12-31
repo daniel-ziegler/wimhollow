@@ -47,6 +47,7 @@ export const ring: Camp = {
   idea: 'Three dances, one after another. Save your strength for the last.',
   name: 'The Fairy Ring', people: 'Two or three', size: 'small', group: 3, level: 7, kind: 'struggle',
   line: 'Old mushrooms stand in a ring, and three friends turn in it. Whoever steps inside is asked to dance, and there are three dances. Each brings more dancers than the one before.',
+  xp: 450,
   gives: { glowcap: 5, blue_silk: 1, golden_acorn: 1 },
   build(s: OnStage) {
     s.put('dancering', 0, -0.6, FRONT); s.put('caplamp', -2.8, -7.8, FRONT); s.put('caplamp', 2.8, -7.8, FRONT); s.put('feasttable', -4.4, 7.2, FRONT); s.put('toadseat', -6, 5.8, FRONT); s.put('toadseat', -2.8, 6, FRONT); s.put('caplamp', 5, 6.2, FRONT); s.put('bellflower', 7.4, -1.4); s.put('bellflower', -7.4, -0.8);

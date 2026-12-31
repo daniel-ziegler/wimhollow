@@ -1,5 +1,7 @@
 // The numbers of an item, in worlds with gear: a small table for the tooltip, the bag's recipes and the workbench, and how it compares to what you wear.
 // What you wear shows what it really does, with everything that is attached to it (numbers.ts). Every number comes from the rules, so nothing here gets old. What a number can't say is in item-effects.ts.
+import type { Game } from '../game';
+import { benchWaits } from '../goals';
 import { cropFrom, cropInfo } from '../../rules/crops';
 import { ringOf } from '../../rules/features/boots';
 import type { Build, SlotBuild } from '../../rules/features/build';
@@ -12,7 +14,7 @@ import { KNIVES } from '../../rules/features/offhands';
 import { givesOf, lessBy } from '../../rules/features/shield';
 import { ENERGIES, holdsOf } from '../../rules/spirit';
 import { trial } from '../skills';
-import { energyIn, isPast, isQuiver, isRecipeOnTrial, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
+import { energyIn, isPast, isQuiver, isRecipeOnTrial, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
 import { roomIn } from '../../rules/patchwork';
 import { isRose } from '../rose';
 import { numbersOf, plain } from './numbers';
@@ -63,13 +65,13 @@ function gear(piece: SlotBuild): Stat[] {
     ];
   }
   const { pace = 1 } = itemInfo(item).dash ?? {};
-  const dash = (): Stat[] => [...(n.charges! > was.charges! ? [{ name: 'Dashes in a row', value: `<b class="better">${n.charges}</b>` }] : []), cooldown(), ...(pace > 1 ? [{ name: 'Movement speed', value: `+${percent(pace - 1)}`, much: pace }] : [])];
+  const dash = (): Stat[] => [...(n.charges! > 1 ? [{ name: 'Dashes in a row', value: mark(`${n.charges}`, n.charges!, was.charges!) }] : []), cooldown(), ...(pace > 1 ? [{ name: 'Movement speed', value: `+${percent(pace - 1)}`, much: pace }] : [])];
   const energy = energyIn(item);
   if (energy) { const { fights, calm } = ENERGIES[energy], most = holdsOf(energy, piece.holds), flow = (much: number) => `${mark(`${round(much * piece.quicker)}`, piece.quicker, 1)} per second`; return [{ name: 'Energy', value: `${most}`, much: most }, { name: 'In Combat', value: `+${flow(fights)}`, much: fights * piece.quicker }, { name: 'Out of Combat', value: `+${flow(calm)}`, much: calm * piece.quicker }]; }
   switch (item as ItemId) {
     case 'acorn_shield': return worn(piece);
     case 'silver_knives': return [...damage(' each'), ...jumps, { name: 'Knives', value: String(KNIVES.most) }, { name: REACH, value: long(KNIVES.reach) }, cooldown('Between throws')];
-    case 'leather_boots': case 'clover_boots': return [...damage(), ...jumps, ...healing(' each, if it hits'), ...balm('around you'), ...(n.deals ? [{ name: REACH, value: `${long(ringOf(item))} around you` }] : []), ...dash()];
+    case 'leather_boots': case 'clover_boots': case 'ember_clogs': return [...damage(), ...jumps, ...healing(' each, if it hits'), ...balm('around you'), ...(n.deals ? [{ name: REACH, value: `${long(ringOf(item))} around you` }] : []), ...dash()];
     default: return [...damage(), ...healing(n.grows ? ` <small>(${n.grows} of it over ${seconds(n.grows * LIFE.every)})</small>` : ''), ...balm('around you'), { name: REACH, value: long(THROW.range) }, cooldown()];
   }
 }
@@ -89,7 +91,7 @@ export function stripOf(piece: SlotBuild): string {
 }
 
 // ---- what this person has ----
-let who: () => { worn: Worn; recipes: ReadonlySet<RecipeId>; bag: Readonly<Items>; intro?: boolean; you?: number } | null = () => null;
+let who: () => Game | null = () => null;
 export const statsFor = (person: typeof who) => { who = person; };
 let made: () => Build | null = () => null;
 /** What the board makes of what this person wears. */
@@ -141,10 +143,11 @@ export function thanOf(item: ItemId): string {
 }
 /** What people make from it: the recipes they know by name, and how many more there are. */
 export function usesOf(item: ItemId): string {
-  const uses = RECIPE_IDS.filter(id => !isPast(id) && (trial.on || !isRecipeOnTrial(id)) && listItems(RECIPES[id].needs).some(([need]) => need === item)), known = uses.filter(id => who()?.recipes.has(id)), more = uses.length - known.length;
+  const uses = RECIPE_IDS.filter(id => !isPast(id) && (trial.on || !isRecipeOnTrial(id)) && listItems(RECIPES[id].needs).some(([need]) => need === item)), game = who(), known = uses.filter(id => game?.recipes.has(id) && !(id === 'workbench' && benchWaits(game))), more = uses.length - known.length;
   if (!uses.length) return '';
   // Stones go into nearly everything, and nobody reads thirty names.
   const names = known.map(id => ITEMS[RECIPES[id].makes].name);
   if (names.length > 6) return `<b class="when">Makes:</b> ${names.slice(0, 4).join(', ')} and ${uses.length - 4} more`;
-  return `<b class="when">Makes:</b> ${[...names, ...(more ? [`${more} ${names.length ? 'more ' : ''}${more === 1 ? 'thing' : 'things'} you can’t craft yet`] : [])].join(', ').replace(/, ([^,]*)$/, ' and $1')}`;
+  if (!names.length) return `<b class="when">Used for</b> ${more} ${more === 1 ? 'recipe' : 'recipes'} you don’t know yet`;
+  return `<b class="when">Makes:</b> ${[...names, ...(more ? [`${more} more you don’t know yet`] : [])].join(', ').replace(/, ([^,]*)$/, ' and $1')}`;
 }

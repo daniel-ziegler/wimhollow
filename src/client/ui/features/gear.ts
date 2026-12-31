@@ -59,6 +59,14 @@ export const toolSlots = (bag: Readonly<Items>, building: boolean, call: string)
   return `<button type="button" class="slot ${item ? '' : 'bare'} ${wand && building ? 'on' : ''} ${wand && call ? 'calls' : ''}" ${wand ? `aria-pressed="${building}"` : ''} data-at="tool-${slot}" data-tool="${slot}" ${wand && building ? '' : `data-tip="${item ?? `no-${slot}`}"`} aria-label="${TOOL_NAMES[slot]}: ${item ? ITEMS[item].name : 'none yet'}">${item ? `${picture(item)}${overlay(item)}` : TOOL_ICONS[slot]}${wand ? `<kbd>B</kbd>${call}` : ''}</button>`;
 }).join('')}</div>`;
 
+const PLACES: Record<ToolSlot, [where: string, word: string]> = { axe: ['at a tree', 'Chop'], pick: ['at a rock', 'Mine'], pail: ['by water or a planter', 'Fill or Water'], wand: ['', ''] };
+/** What a click on a tool says: people want to take it in hand, but it is used by itself. */
+export function toolSays(bag: Readonly<Items>, slot: ToolSlot): string {
+  const item = bestTool(bag, slot), [where, word] = PLACES[slot];
+  if (!item) return `You don’t have ${slot === 'axe' ? 'an axe' : `a ${TOOL_NAMES[slot]}`.replace(/Pick|Pail/, w => w.toLowerCase())} yet.`;
+  return `Your ${ITEMS[item].name} is always ready. Stand ${where} and ${hands.touch ? `tap ${word}` : 'press E'}.`;
+}
+
 /** The same places on the Inventory page, while nothing is in them. */
 export const bareSlot = (slot: WearSlot) => `<div class="pocket none bare" data-wear="${slot}" aria-label="${WEAR[slot]}: empty">${ICONS[slot]}</div>`;
 export const bareTool = (slot: ToolSlot) => `<div class="pocket none bare" data-tip="no-${slot}" aria-label="${TOOL_NAMES[slot]}: none yet">${TOOL_ICONS[slot]}</div>`;
