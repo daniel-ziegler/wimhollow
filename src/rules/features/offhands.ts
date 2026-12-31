@@ -7,7 +7,7 @@ import { ABILITIES, type Ability } from './abilities';
 import { buildOf, type Element, type SlotBuild } from './build';
 import { borrow, LENDS, LENT } from './buckle';
 import { alongLine, enemiesNear, foesIn, harm, impsIn, isDown, STRUCK, type Foe } from './combat';
-import { add } from './elements';
+import { addAll } from './elements';
 import type { Feature } from './feature';
 import { glowOf } from './glow';
 import type { Imp } from './imps';
@@ -54,7 +54,8 @@ const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.
 function deal(adventure: Adventure, player: Player, who: Enemy, damage: number, piece: SlotBuild) {
   if (!alive(adventure, who)) return;
   dealsAs('ability', () => { harm(adventure, player, who, tenth(damage), piece); });
-  for (const element of piece.elements) if (element === 'life' || alive(adventure, who)) add(adventure, player, element, [who], damage, piece.efficacy);
+  const lands = alive(adventure, who) ? piece.elements : piece.elements.filter(e => e === 'life');
+  if (lands.length) addAll(adventure, player, lands, [who], damage, piece.efficacy, piece.might);
 }
 
 /** 0 for a boss, and -1 for what else can be hit, such as a boss's lamb. */
@@ -117,10 +118,10 @@ export function spareKnife(adventure: Adventure, player: Player) {
   count(adventure, player);
 }
 /** Several at once, next to each other, from a patch. They are gone after they hit. */
-export function fan(adventure: Adventure, player: Player, dir: number, power: number, elements: readonly Element[]) {
+export function fan(adventure: Adventure, player: Player, dir: number, power: number, elements: readonly Element[], might = 1) {
   const { weapon } = buildOf(adventure, player).slots;
   if (!weapon) return;
-  const piece: SlotBuild = { ...weapon, item: 'silver_knives', elements, element: elements[0] ?? null, stronger: power, efficacy: 1, bigger: 1, twice: false, mends: false };
+  const piece: SlotBuild = { ...weapon, item: 'silver_knives', elements, element: elements[0] ?? null, might, stronger: power, efficacy: 1, bigger: 1, twice: false, mends: false };
   for (let i = 0; i < FAN.many; i++) toss(adventure, player, piece, dir + (i - (FAN.many - 1) / 2) * FAN.apart, 'flung');
 }
 const fling: Ability = {

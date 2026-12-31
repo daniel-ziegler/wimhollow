@@ -2,7 +2,7 @@
 // The gear that a chain uses says nothing about it. It runs through a chain as features/chains.ts does, so the numbers have all the Efficacy that a chain picks up on its way.
 import { buildFrom, type SlotBuild } from '../../rules/features/build';
 import { ITEMS, type ItemId, type WearSlot } from '../../rules/items';
-import { CHAIN, DAISY, work, wornOn, type Board, type Link, type Moment, type Working } from '../../rules/patchwork';
+import { CHAIN, DAISY, levelPower, work, wornOn, type Board, type Link, type Moment, type Working } from '../../rules/patchwork';
 import { labelOf, textOf, upper, WHENS, type Effect } from './effect';
 import { chainEffects, givesTo, usedBy } from './effects';
 import { lentBy, numbersOf } from './numbers';
@@ -49,7 +49,7 @@ export function chainsOn(board: Board, does: Working = work(board)): Chain[] {
           if (gives) say([{ ...gives, gear: piece.item }]);
           continue;
         }
-        const { much, fronts } = link, power = much + boost;
+        const { much, fronts } = link, power = (much + boost) * levelPower(link.might);
         if (link.does === 'stores') { on(link.next, boost + CHAIN.stored * much, true); continue; }
         if (link.does === 'uses') { for (const slot of fronts) { const piece = slots[slot]; if (piece) say(usesEffects(piece, slot, power)); on(behind(slot), boost, rare); } continue; }
         if (link.does === 'grows') say(chainEffects(link, much)); else say(chainEffects(link, power));

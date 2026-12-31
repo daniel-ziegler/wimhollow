@@ -75,7 +75,7 @@ it('exchanges gear from before the pendants held energy, once, and loses nothing
     for (const item of ['silver_knives', 'buckle', 'fire_pendant', 'life_pendant', 'wooden_quiver'] as const) expect(bag[item]).toBeUndefined();
     expect(wornBy(adventure, ada)).toEqual({ weapon: 'moonsliver', offhand: null, boots: 'leather_boots', pendant: 'yellow_pendant' });
     // The sword still burns, and the patch that was there still lies there.
-    expect(buildOf(adventure, ada).slots.weapon?.elements).toEqual(['fire']);
+    expect(buildOf(adventure, ada).slots.weapon?.embers).toEqual(['fire']);
     expect(boardOf(adventure, ada).pieces.map(p => p.item)).toEqual(expect.arrayContaining(['ladybird', 'fire_patch', 'yellow_pendant']));
     expect(wornBy(adventure, ben).weapon).toBe('acorn_shield');
     expect(adventure.bag(ben)).toMatchObject({ buckwheat: 4, bellsquash_seed: 2 });

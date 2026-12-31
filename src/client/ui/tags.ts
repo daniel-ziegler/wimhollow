@@ -1,4 +1,4 @@
-// The tags of the patchwork: what they are called, and what 2, 4 and 8 of one bring. The numbers are BONUS in rules/patchwork.ts.
+// The tags of the patchwork: what they are called, and what 4 and 8 of one bring. The numbers are BONUS in rules/patchwork.ts.
 import type { Tag, TAG_STEPS } from '../../rules/patchwork';
 import { linesOf, plainOf } from './effect';
 import { tagEffects } from './effects';

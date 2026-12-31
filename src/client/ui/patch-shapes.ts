@@ -11,8 +11,8 @@ import { around, type Corner } from './kinds';
 
 export type PatchType = 'charm' | 'element' | 'chain' | 'spell' | 'connector' | 'heart';
 export function typeOf(item: ItemId): PatchType {
-  const { health, chain, conducts, passes, copies, joins, braids, rooms } = pieceOf(item) ?? {};
-  return elementOf(item) ? 'element' : health ? 'heart' : chain ? chain.does === 'casts' ? 'spell' : 'chain' : conducts || passes || copies || joins || braids || rooms ? 'connector' : 'charm';
+  const { health, chain, conducts, passes, copies, joins, rooms } = pieceOf(item) ?? {};
+  return elementOf(item) ? 'element' : health ? 'heart' : chain ? chain.does === 'casts' ? 'spell' : 'chain' : conducts || passes || copies || joins || rooms ? 'connector' : 'charm';
 }
 
 type Point = readonly [x: number, y: number];

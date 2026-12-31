@@ -85,7 +85,7 @@ export const THINGS = {
   /** The trader at the end of the river. It never leaves its place, see features/trader.ts. */
   trader: { name: 'Ondalo', radius: 0.68, state: {} },
   /** The old spirit on its stump, which sells the Spirit Mount and weapon maps, see features/stump-spirit.ts. */
-  stump_spirit: { name: 'Burlwick', radius: 1.62, state: {} },
+  stump_spirit: { name: 'Burlwick', radius: 2.15, state: {} },
   /** A yellow leaf on the ground, one of those that lead from the mushroom cook to the old spirit (rules/stump-spirit.ts). shape only changes its looks. */
   leaf_patch: { name: 'Yellow leaf', radius: 0, state: { shape: 0, turn: 0 } },
   /** A board that sells the maps that lead to weapons (features/weapon-maps.ts), only on their test page. In the game the old spirit does. */

@@ -170,11 +170,11 @@ it('every whole board to try has room for its pieces, and all of its patches wor
     for (const id of SEWN_IDS) {
       const laid = sewnBoard(id);
       // Its sword is of rose quartz, which no board says by itself.
-      const board = id === 'rose_four' ? { ...laid, pieces: laid.pieces.map(p => (wornIn(p.item) === 'weapon' ? { ...p, rose: true as const } : p)) } : laid, { arrows, areas, chains: links, cools, guards, clings, healths, tags, currents } = work(board);
+      const board = id === 'rose_four' ? { ...laid, pieces: laid.pieces.map(p => (wornIn(p.item) === 'weapon' ? { ...p, rose: true as const } : p)) } : laid, { arrows, areas, chains: links, cools, guards, clings, healths, currents } = work(board);
       expect(liesWell(board), id).toBe(true);
       expect(boardOfFeel(sewnFeel(id)), id).not.toBeNull();
       // On this one people connect the patches themselves.
-      if (id !== 'lines') board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || (p.item === 'pocket_watch' && cools > 0) || healths.has(n) || currents.some(c => c.by.includes(n)) || (p.item === 'rainbow_ribbon' && tags.fire.from.includes(n)) || (p.item === 'bluebell' && guards > 0) || (p.item === 'burdock' && clings > 0) || !!pieceOf(p.item)!.bends || !!pieceOf(p.item)!.conducts, `${id}: ${p.item}`).toBe(true); });
+      if (id !== 'lines') board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || (p.item === 'pocket_watch' && cools > 0) || healths.has(n) || currents.some(c => c.by.includes(n) || c.from === n) || (p.item === 'bluebell' && guards > 0) || (p.item === 'burdock' && clings > 0) || !!pieceOf(p.item)!.bends || !!pieceOf(p.item)!.conducts, `${id}: ${p.item}`).toBe(true); });
     }
   } finally { SPIRIT.on = false; }
 });

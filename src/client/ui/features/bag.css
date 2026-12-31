@@ -211,7 +211,7 @@
 @media (max-width: 740px) { #hud:has(#map.big) #worn .kit { visibility: hidden; } }
 @media (max-height: 560px) { #hud:has(#map.big) #worn, #hud:has(#map.big) #worn * { visibility: hidden; } }
 /* Both stand right above the bar. */
-#hud:has(.dash-call) #hint { visibility: hidden; }
+#hud:has(.dash-call) #hint, #hud:has(.dash-call) #hotbar .call { visibility: hidden; }
 #hud .energy-call { --at: 82%; }
 /* In a narrow window the bar begins at the edge, so the sign needs room to its left. */
 @media (max-width: 64rem) { #hud .energy-call { --at: 50%; } }

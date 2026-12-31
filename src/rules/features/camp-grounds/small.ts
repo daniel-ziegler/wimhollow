@@ -45,7 +45,7 @@ const DANCES: readonly { says: string; who: readonly Who[]; alone: readonly Who[
 
 export const ring: Camp = {
   idea: 'Three dances, one after another. Save your strength for the last.',
-  name: 'The Fairy Ring', people: 'Two or three', size: 'small', group: 3, level: 7, kind: 'struggle',
+  name: 'The Fairy Ring', people: 'One to three', size: 'small', group: 3, level: 7, kind: 'struggle',
   line: 'Old mushrooms stand in a ring, and three friends turn in it. Whoever steps inside is asked to dance, and there are three dances. Each brings more dancers than the one before.',
   xp: 450,
   gives: { glowcap: 3, blue_silk: 1, golden_acorn: 1 },
