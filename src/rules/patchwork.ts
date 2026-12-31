@@ -126,7 +126,7 @@ export type Sewn = { pull: Change; free: Change | null } | { hurries: true } | {
  * uses: the gear in front, for free. Then whatever has that gear at its back goes on. passes: only passes it on. grows: and makes the rest stronger. stores: only every CHAIN.jar times, but much stronger. bursts, echoes: harm of its own. casts: a spell. */
 export interface ChainPart { starts?: 'hits' | 'kills' | 'hurt'; does?: 'uses' | 'bursts' | 'passes' | 'grows' | 'stores' | 'echoes' | 'casts'; /** The spell of whatever casts one, see features/casts.ts. */ spell?: Spell }
 /** What patches throw or heal by themselves. */
-export type Spell = 'fireball' | 'bolt' | 'heals' | 'knives';
+export type Spell = 'fireball' | 'bolt' | 'heals' | 'knives' | 'whirlwind' | 'claw' | 'sunbeam';
 /** One patch of a chain on a board. next: which patches it sets off, by their places in board.pieces. fronts: the gear that it uses. */
 export interface Link extends ChainPart { from: number; item: ItemId; much: number; back: WearSlot | null; fronts: readonly WearSlot[]; next: readonly number[]; /** From element patches that point at it. */ elements: readonly Element[] }
 /** Milliseconds and tiles. step: from one patch to the next. What a chain costs is all that limits it, see COSTS in spirit.ts. grows, stored: the Efficacy that the rest of a chain gets from a Snowball and a full Jam Jar, and `most` is all it can pick up on its way. */
@@ -166,7 +166,7 @@ const heart = (health: number): PieceInfo => ({ cells: one, arrows: [], health, 
 /** Connectors for spirit energy lie on the field like gear, so they take no pocket. */
 const beads = (cells: readonly Cell[]): PieceInfo => ({ cells, arrows: [], conducts: true, free: true });
 /** The element that a spell has by itself. */
-const SPELL_OF: { readonly [S in Spell]?: Element } = { fireball: 'fire', bolt: 'lightning' };
+const SPELL_OF: { readonly [S in Spell]?: Element } = { fireball: 'fire', bolt: 'lightning', whirlwind: 'wind', claw: 'shadow', sunbeam: 'radiance' };
 const elemental = (turns: Element): PieceInfo => ({ cells: one, arrows: [[0, R]], charm: true, turns });
 /** Changes what elements do. It has no arrow. */
 const bending = (bends: Bend, more: Partial<PieceInfo> = {}): PieceInfo => ({ cells: one, arrows: [], charm: true, bends, ...more });
@@ -230,6 +230,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   woodpecker: starter('hits'), crow_feather: starter('kills'), hedgehog: starter('hurt'),
   slingshot: answer('uses'), firecracker: answer('bursts'), snowball: answer('grows'), echo_shell: answer('echoes'), jam_jar: answer('stores', two),
   fireball_patch: caster('fireball'), bolt_patch: caster('bolt'), healing_patch: caster('heals'), knife_patch: caster('knives'),
+  whirlwind_patch: caster('whirlwind'), claw_patch: caster('claw'), sunbeam_patch: caster('sunbeam'),
   // Tall, with an arrow at its top, at its bottom and at both squares of its front.
   domino: answer('passes', [[0, 0], [0, 1]], [[0, U], [0, R], [1, R], [1, D]]),
   hot_coal: area(corner, near, 'gear', { stronger: 0.3 }, { smothers: true }),
@@ -268,7 +269,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
 export const TAGS: { readonly [I in ItemId]?: readonly Tag[] } = {
   fire_pendant: ['fire'], lightning_pendant: ['lightning'], life_pendant: ['life'],
   fire_patch: ['fire'], lightning_patch: ['lightning'], life_patch: ['life'], wind_patch: ['wind'], shadow_patch: ['shadow'], radiance_patch: ['radiance'],
-  fireball_patch: ['fire'], bolt_patch: ['lightning'], healing_patch: ['life'],
+  fireball_patch: ['fire'], bolt_patch: ['lightning'], healing_patch: ['life'], whirlwind_patch: ['wind'], claw_patch: ['shadow'], sunbeam_patch: ['radiance'],
   candle: ['fire'], hot_coal: ['fire'], firecracker: ['fire'], sun_button: ['radiance'], bramble_thorn: ['life'], firefly: ['lightning'],
   storm_kite: ['lightning'], quick_feather: ['lightning'], dragonfly: ['lightning'], woodpecker: ['lightning'], slingshot: ['lightning'],
   seedling: ['life'], balm_leaf: ['life'], mosquito: ['life'], queen_bee: ['life'], bluebell: ['life'], sunflower: ['life', 'radiance'], cloth_heart: ['life'], quilted_heart: ['life'], gem_heart: ['life'],

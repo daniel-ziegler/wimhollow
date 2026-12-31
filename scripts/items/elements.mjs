@@ -109,6 +109,9 @@ const SPELLS = {
   fireball_patch: scroll(`<path d="M172 70c-12 2-22 0-32 6c-24 3-42 20-42 42a33 33 0 0 0 66 0c0-14 2-28 8-48Z" fill="#f2703a"/><circle cx="131" cy="120" r="17" fill="#ffd45e" stroke="none"/>`),
   bolt_patch: scroll(`<path d="M146 66L98 122h26l-12 36l50-52h-28Z" fill="#ffc93f"/>`),
   healing_patch: scroll(`<path d="M114 70h28v28h28v28h-28v28h-28v-28H86V98h28Z" fill="#7fd05f"/>`),
+  whirlwind_patch: scroll(`${[[78, 52], [104, 38], [130, 24]].map(([y, r]) => `<path d="M${128 - r} ${y}a${r} 11 0 1 0 ${2 * r} 0a${r} 11 0 0 0 ${-1.5 * r} -9" fill="none" stroke-width="20"/><path d="M${128 - r} ${y}a${r} 11 0 1 0 ${2 * r} 0a${r} 11 0 0 0 ${-1.5 * r} -9" fill="none" stroke="#bff0e4" stroke-width="9"/>`).join('')}<path d="M120 146q10 6 14 0" fill="none" stroke-width="20"/><path d="M120 146q10 6 14 0" fill="none" stroke="#bff0e4" stroke-width="9"/>`),
+  claw_patch: scroll([-1, 0, 1].map(s => `<path d="M${150 + s * 34} 68c4 32-10 62-44 86c12-28 18-56 24-84c6-6 14-8 20-2Z" fill="#c3a2ff"/>`).join('')),
+  sunbeam_patch: scroll(`<path d="M106 96L82 154H174L150 96Z" fill="#fff0a6"/><circle cx="128" cy="90" r="25" fill="#ffd23f"/><path d="M128 124V146M108 122L100 146M148 122L156 146" stroke="#ffc23f" stroke-width="7"/>`),
   knife_patch: scroll(`${[-32, 0, 32].map(a => `<g transform="rotate(${a} 128 168)"><path d="M128 66c10 12 12 28 10 52h-20c-2-24 0-40 10-52Z" fill="#dff3f8"/><path d="M114 120h28" /><path d="M128 122v22" stroke-width="13"/><path d="M128 123v20" stroke="#4fb8bd" stroke-width="6"/></g>`).join('')}`),
 };
 

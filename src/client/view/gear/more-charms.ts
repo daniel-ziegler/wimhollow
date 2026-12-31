@@ -175,6 +175,9 @@ const SPELL: Record<Spell, () => THREE.BufferGeometry[]> = {
   fireball: () => [round(ball(18, 14), [0xc9452a, 0xf2803d, 0xffb066], [0, 0.27, 0.05], O, [0.085, 0.085, 0.05]), bare(round(ball(12, 10), GOLD, [0.01, 0.26, 0.085], O, [0.045, 0.045, 0.03]))],
   bolt: () => [stick([[0.04, 0.37, 0.05], [-0.04, 0.28, 0.05], [0.04, 0.26, 0.05], [-0.03, 0.16, 0.05]], 0.022, GOLD)],
   heals: () => [round(new THREE.BoxGeometry(0.05, 0.17, 0.04, 2, 4, 2), TONES.leaf, [0, 0.27, 0.05]), round(new THREE.BoxGeometry(0.17, 0.05, 0.04, 4, 2, 2), TONES.leaf, [0, 0.27, 0.05])],
+  whirlwind: () => [[0.36, 0.085], [0.28, 0.06], [0.2, 0.035]].map(([y, r]) => round(new THREE.TorusGeometry(r!, 0.016, 8, 26).scale(1, 0.45, 0.5), WING, [0, y!, 0.05])),
+  claw: () => [-1, 0, 1].map(s => stick([[s * 0.055 + 0.03, 0.38, 0.05], [s * 0.055 + 0.015, 0.27, 0.05], [s * 0.055 - 0.035, 0.16, 0.05]], 0.017, [0x8a62d8, 0xc3a2ff, 0xf0e4ff])),
+  sunbeam: () => [round(ball(16, 12), GOLD, [0, 0.35, 0.05], O, [0.05, 0.05, 0.03]), ...[-1, 0, 1].map(s => stick([[s * 0.035, 0.27, 0.05], [s * 0.08, 0.16, 0.05]], 0.016, GOLD))],
   knives: () => [-1, 0, 1].map(s => round(petal({ long: 0.2, wide: 0.055, thick: 0.02, tip: 1.4 }), WING, [s * 0.02, 0.17, 0.05], [0, 0, -s * 0.5])),
 };
 export const spellPatch = (spell: Spell) => one(box(0.3, 0.32, 0.05, VIOLET, [0, 0.26, 0]), ...[0.08, 0.44].map(y => round(new THREE.CylinderGeometry(0.035, 0.035, 0.38, 16).rotateZ(Math.PI / 2), CREAM, [0, y, 0.01])), ...SPELL[spell]());
