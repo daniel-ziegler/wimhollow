@@ -78,7 +78,7 @@ export const puzzle: StartScreen = app => {
   /** Where the mouse is, for its cursor. */
   let mouse: Point | null = null, cursor = '';
   const point = () => {
-    const now = finger !== null ? 'grabbing' : mouse && here && under(here, mouse, true) ? 'grab' : '';
+    const now = finger !== null ? 'var(--cursor-grabbing, grabbing)' : mouse && here && under(here, mouse, true) ? 'var(--cursor-grab, grab)' : '';
     if (now !== cursor) canvas.style.cursor = cursor = now;
   };
   /** Every corner the hand adds or takes back, also those between two messages: when, and which corner, or below 0 how many are left. For the attempts, see `track` in the rules. */

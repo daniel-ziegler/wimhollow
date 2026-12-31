@@ -67,6 +67,9 @@ const stylesInside: Plugin = {
     }
   },
 };
+/** The game's own cursors (client/cursor.ts) for whatever the styles say, so that they go on saying `cursor: pointer`. */
+const CURSORS: Record<string, string> = { default: '--cursor', pointer: '--cursor-hand', grab: '--cursor-grab', grabbing: '--cursor-grabbing' };
+const ownCursors = { postcssPlugin: 'own-cursors', Declaration: { cursor(line: { value: string }) { const name = CURSORS[line.value]; if (name) line.value = `var(${name}, ${line.value})`; } } };
 const versionFile: Plugin = {
   name: 'version-file',
   async generateBundle() {
@@ -160,6 +163,7 @@ const asFiles = (path: string) => /\/((mountain|market)\/pictures(-divided)?|fig
 export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {
+    css: { postcss: { plugins: [ownCursors] } },
     // The free alpha (src/rules/alpha.ts): ALPHA=1 npm run build, or the branch `alpha`.
     // LINK='test=rising' npm run build makes a page that always opens as if that were in its address, for an artifact with files beside it.
     base: process.env.LINK ? './' : '/',

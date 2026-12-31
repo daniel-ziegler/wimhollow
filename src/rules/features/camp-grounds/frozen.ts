@@ -23,7 +23,7 @@ export const frozen: Camp = {
   idea: 'Five enemies frozen in ice. You choose whom to free, and how many at once.',
   name: 'The Frozen Five', people: 'Four, or one with patience', size: 'medium', group: 4, level: 9, kind: 'struggle', eases: true,
   line: 'Five of the fiercest on the mountain froze here in the great storm. You see in the ice who they are. Break it and one of them comes out. The burst blinds every enemy around it, so the next block can also save you, but then you have one more to fight. The more of them are out at once, the more the chest gives.',
-  gives: { golden_acorn: 6, violet_silk: 1, blue_silk: 3, dawnsilver: 5 }, rare: true, bonus: 'More blue silk and dawnsilver if two or three of the five are out at once',
+  gives: { golden_acorn: 2, blue_silk: 4, dawnsilver: 4 }, rare: true, bonus: 'More blue silk and dawnsilver if two or three of the five are out at once',
   build(s: Stage) {
     // Imps found them and would like to thaw them out.
     s.put('fire', 9.6, -13.4); s.put('crates', 13, -12.6, FRONT); s.put('logseat', 7, -11.4, FRONT + 0.3); s.put('banner', 14.6, -17.4);

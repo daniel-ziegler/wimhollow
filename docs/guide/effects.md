@@ -60,6 +60,8 @@ The most common mistake, and people have said so many times: a crescent, a ball 
 
 The slash of the Silver Sword and the blasts of the Silver Wand are the examples (`pack/flying-slash.ts`). The moon of the Harvest Moon Crêpes is the example for a buff (`view/harvest-moon.ts`): it was a yellow crescent beside the head, and is now a moon that rises behind the person, shines on the ground and wanes as the buff is used up, so the picture itself says how much is left. The Shooting Star Pie (`view/little-stars.ts`) and the smell of the Picnic Skillet (`view/smell.ts`) go the same way: a streak of light instead of a flat star, and steam instead of dots, and both leave the face clear. Start from what the game has already: `airOf(game).slashes` for living flames, `airOf(game).ribbon` for anything that flows, `Bolt` for lightning.
 
+- **Every fire that burns in the world is the same fire** (`view/world-fires.ts`): under pots, in camps, in lamps, lanterns and ovens. It has the colors and clear edges of the burning sword, and it always moves. Give a new thing its flames in `firesOf` there, with a size, a height and, only where the color says something, a color. Never build flames out of cones or other solid shapes, and never leave a fire standing still. All of them are one thing to draw, so there can be many. Try them at `/?test=world-fires`.
+
 ## How it is drawn
 
 - **Flat colors in two or three clean steps**, from a dark edge to a light middle. No soft glow, no blur, no gradients. Thin ink lines on what is solid, such as a sign over the head.

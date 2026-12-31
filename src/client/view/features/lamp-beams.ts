@@ -1,16 +1,17 @@
-// What the three lamps of a camp do for its leader (rules/features/camp-grounds/lamps.ts), so that nobody misses it: a stream of light from each lamp to the leader, thin strands in a torn veil that light the ground they pass,
+// What the three glowing stones of a camp do for its leader (rules/features/camp-grounds/lamps.ts), so that nobody misses it: a stream of light from each lamp to the leader, thin strands in a torn veil that light the ground they pass,
 // and on the leader itself flames for red, a shell for gold, and for green a wave that comes along the beam and rises around it as it heals.
 import * as THREE from 'three';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { Batch } from '../ink';
 import { bare, join, part } from '../shapes';
+import { WorldFires } from '../world-fires';
 
-const { golds, corals, teals } = COLORS;
-export type BeamLook = 'lampred' | 'lampgold' | 'lampteal';
-const TONES: Record<BeamLook, number> = { lampred: corals[2], lampgold: golds[1], lampteal: teals[2] };
+const { golds, corals, teals, violets } = COLORS;
+export type BeamLook = 'stonered' | 'stonegold' | 'stoneteal';
+const TONES: Record<BeamLook, number> = { stonered: corals[2], stonegold: golds[1], stoneteal: teals[2] };
 /** In tiles: how high a stream begins and ends, and how far it rises in between. HEALS: seconds that a wave takes. */
-const FROM = 1.75, TO = 0.95, RISES = 2.2, PARTS = 72, HEALS = 0.9;
+const FROM = 1.5, TO = 0.95, RISES = 2.2, PARTS = 72, HEALS = 0.9;
 /** From the ground to the camera, which never turns. */
 const TO_CAMERA = new THREE.Vector3(0.5, 0.75, 0.55).normalize();
 /** Light lies over the land and lets it shine through: `solid` is how much of what is behind it goes. */
@@ -82,6 +83,36 @@ void main() {
   return mesh;
 }
 
+/** What shines out of a gate once it is open, so that everyone sees from afar where it goes on: a tall light that stands in the opening, and its shine on the ground before it. */
+export function gateLight() {
+  const group = new THREE.Group(), tone = violets[2], ground = lampLight(tone), material = new THREE.ShaderMaterial({ ...LIGHT, uniforms: { uTone: { value: new THREE.Color(tone) }, uAge: { value: 0 }, uMuch: { value: 0 } },
+    vertexShader: 'varying vec2 vP; void main() { vP = vec2(uv.x*2. - 1., uv.y); gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+    fragmentShader: `varying vec2 vP; uniform vec3 uTone; uniform float uAge, uMuch;
+${NOISE}
+void main() {
+  // Wide below and thinner above, with veils that rise in it. It runs out before each edge of its card.
+  float side = abs(vP.x)/(.92 - .22*vP.y), veil = mist(vec2(vP.x*2.6, vP.y*2.2 - uAge*.35)), e = 1. - side + .35*(veil - .5);
+  float a = (.34*smoothstep(0., .4, e) + .3*smoothstep(.4, .95, e))*smoothstep(0., .08, vP.y)*(1. - smoothstep(.35, 1., vP.y + .25*(veil - .5)))*(1. - smoothstep(.88, 1., abs(vP.x)));
+  a *= uMuch;
+  gl_FragColor = vec4(mix(uTone, vec3(1., .98, .9), .15 + .5*smoothstep(.5, 1., e)), 1.);
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb*a, a*.75);
+}` });
+  const stands = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 8.5).translate(0, 4.25, 0), material); stands.renderOrder = 6; stands.frustumCulled = false; stands.rotation.y = Math.atan2(TO_CAMERA.x, TO_CAMERA.z);
+  group.add(stands, ground); group.visible = false;
+  return {
+    group,
+    /** since: when it opened, for whoever saw that. */
+    frame(at: { x: number; z: number } | null, now: number, since: number) {
+      group.visible = !!at;
+      if (!at) return;
+      const much = Math.min(1, Math.max(0, (now - since - 500) / 900)), y = heightAt(at.x, at.z), breath = 1 + 0.06 * Math.sin(now / 800);
+      stands.position.set(at.x, y, at.z); material.uniforms.uMuch!.value = much; material.uniforms.uAge!.value = now / 1000 % 1000;
+      ground.visible = true; ground.position.set(at.x, y + 0.06, at.z); ground.scale.setScalar(5.4 * breath); ground.material.uniforms.uMuch!.value = much; ground.material.uniforms.uAge!.value = now / 1000 % 1000;
+    },
+  };
+}
+
 export function lampBeams() {
   const group = new THREE.Group(), beams = Object.fromEntries((Object.keys(TONES) as BeamLook[]).map((look, n) => [look, stream(TONES[look], n)])) as Record<BeamLook, ReturnType<typeof stream>>;
   const shell = new THREE.Mesh(new THREE.SphereGeometry(1.25, 30, 20), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTone: { value: new THREE.Color(golds[1]) }, uAge: { value: 0 } },
@@ -91,9 +122,8 @@ void main() { float edge = 1. - abs(vN.z), rim = smoothstep(.55, .8, edge), band
   #include <colorspace_fragment>
 }` }));
   shell.visible = false; shell.renderOrder = 5;
-  const flame = (color: number) => { const shape = new THREE.ConeGeometry(0.23, 0.95, 9).translate(0, 0.47, 0); return new Batch(join([bare(part(shape, color))]), true); };
-  const flames = [flame(corals[2]), flame(golds[2])], rings = new Batch(join([bare(part(new THREE.TorusGeometry(1, 0.055, 8, 40).rotateX(Math.PI / 2), teals[2]))]), true);
-  group.add(shell, rings.group, ...flames.map(f => f.group), ...Object.values(beams));
+  const flames = new WorldFires(), rings = new Batch(join([bare(part(new THREE.TorusGeometry(1, 0.055, 8, 40).rotateX(Math.PI / 2), teals[2]))]), true);
+  group.add(shell, rings.group, flames.mesh, ...Object.values(beams));
   const one = new THREE.Matrix4();
   let healed = -1e9, seen = 0;
   return {
@@ -110,12 +140,12 @@ void main() { float edge = 1. - abs(vN.z), rim = smoothstep(.55, .8, edge), band
         if (!link || !leader) continue;
         const u = mesh.material.uniforms, low = heightAt(link[0], link[1]);
         (u.uA!.value as THREE.Vector3).set(link[0], low + FROM, link[1]); (u.uB!.value as THREE.Vector3).set(leader.x, y + TO, leader.z); (u.uLow!.value as THREE.Vector2).set(low, y);
-        u.uAge!.value = age; u.uMuch!.value = bright(look); u.uLong!.value = Math.hypot(leader.x - link[0], leader.z - link[1]); u.uWave!.value = look === 'lampteal' && heal < 1 ? heal : -1;
+        u.uAge!.value = age; u.uMuch!.value = bright(look); u.uLong!.value = Math.hypot(leader.x - link[0], leader.z - link[1]); u.uWave!.value = look === 'stoneteal' && heal < 1 ? heal : -1;
       }
-      shell.visible = has.has('lampgold') && !!leader;
+      shell.visible = has.has('stonegold') && !!leader;
       if (leader) { shell.position.set(leader.x, y + 0.75, leader.z); (shell.material as THREE.ShaderMaterial).uniforms.uAge!.value = age; }
-      flames.forEach((batch, k) => batch.place(!leader || !has.has('lampred') ? [] : Array.from({ length: 9 }, (_, i) => { const way = i / 9 * Math.PI * 2 + k * 0.3, tall = (k ? 0.65 : 1.15) * (0.8 + 0.3 * Math.sin(now / 90 + i * 2.3)), out = 0.98 - k * 0.08; return one.clone().makeScale(1 - k * 0.3, tall, 1 - k * 0.3).setPosition(leader.x + Math.sin(way) * out, y, leader.z + Math.cos(way) * out); })));
-      rings.place(!leader || !has.has('lampteal') ? [] : [0, 0.33, 0.66].map(from => { const t = (now / 1500 + from) % 1, size = (heal < 1.4 ? 1.35 : 0.95) * Math.min(1, t * 5, (1 - t) * 5); return one.clone().makeScale(size, 1, size).setPosition(leader.x, y + 0.1 + 1.7 * t, leader.z); }));
+      flames.place(!leader || !has.has('stonered') ? [] : Array.from({ length: 12 }, (_, i) => { const way = i / 12 * Math.PI * 2 + 0.3; return { x: leader.x + Math.sin(way), y: y + 0.05, z: leader.z + Math.cos(way), size: 0.42, tall: 1.3 + 0.35 * (i * 5 % 3), color: 'red' as const }; }), now);
+      rings.place(!leader || !has.has('stoneteal') ? [] : [0, 0.33, 0.66].map(from => { const t = (now / 1500 + from) % 1, size = (heal < 1.4 ? 1.35 : 0.95) * Math.min(1, t * 5, (1 - t) * 5); return one.clone().makeScale(size, 1, size).setPosition(leader.x, y + 0.1 + 1.7 * t, leader.z); }));
     },
   };
 }

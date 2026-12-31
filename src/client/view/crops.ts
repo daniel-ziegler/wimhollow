@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { CropId } from '../../rules/crops';
 import { FARM_FRUIT, FARM_PLANTS } from './farm-plants';
 import { GEM_STAGES, type Shape } from './gem-plant';
+import { heaped } from './heap';
 import { fine, join, put } from './shapes';
 import { mark, petal, soft, surface, times, TONES, toward, tube, turned, veined, type Corner, type Three, type Tones } from './soft';
 
@@ -99,8 +100,8 @@ const SEEDS: Record<Exclude<CropId, 'gem'>, () => THREE.BufferGeometry> = {
 const seeds = (crop: keyof typeof SEEDS) => (): Shape => ({ solid: three(SEEDS[crop]) });
 
 // ---- plants ----
-const mound = (wide: number) => round(ball(16, 8), EARTH, O, O, [wide, wide * 0.3, wide]);
-const sown = (crop: keyof typeof SEEDS) => (): Shape => ({ solid: join([mound(0.24), put(SEEDS[crop](), [0.02, 0.1, 0.03], [0.2, 0, -0.35], 0.85)]) });
+const heap = (wide: number) => heaped(() => round(ball(16, 8), EARTH, O, O, [wide, wide * 0.3, wide]));
+const sown = (crop: keyof typeof SEEDS) => (): Shape => ({ solid: join([...heap(0.24), put(SEEDS[crop](), [0.02, 0.1, 0.03], [0.2, 0, -0.35], 0.85)]) });
 /** Leaves in a ring, leaning out by `lean` from upright. */
 const ring = (count: number, long: number, wide: number, y: number, turn: number, lean: number, tones: readonly Tones[], shape: { lobes?: number; tip?: number; bend?: number } = {}) =>
   Array.from({ length: count }, (_, i) => round(petal({ long: long * (i % 2 ? 0.88 : 1), wide, thick: 0.022, bend: 0.35, cup: 0.1, rows: 7, sides: 8, ...shape }).rotateX(lean), tones[i % tones.length]!, [0, y, 0], [0, turn + i / count * TAU, 0], 1, veined));
@@ -120,29 +121,29 @@ const CANES = [[0.1, 0.42, 0.98, 0.36], [-0.95, 0.45, 1.06, 0.46], [1.15, 0.45, 
 const CANE: Tones = [0x5a3358, 0x99608a, 0xcf9ab8];
 const fountain = (grown: number, hang: (end: Three, middle: Three, i: number) => Shape[]): Shape => {
   const canes = CANES.map(([a, far, high, end]) => [[0, 0, 0], [0.12, high * 0.62, 0.12], [0.5, high, 0.5], [0.9, high * 0.86, 0.9], [1.05, end, 1.05]].map(([k, y]) => [Math.sin(a) * far * k!, y! * grown, Math.cos(a) * far * k!] as Three));
-  return both([mound(0.25), ...canes.flatMap((cane, i) => [stalk(cane, 0.026, CANE, 12), ...[0.3, 0.46, 0.6, 0.76].map((t, k) => leafAt(along(cane, t), CANES[i]![0] + (k % 2 ? 1.1 : -1.1), 1.15, 0.23 - k * 0.02, 0.15, (i + k) % 2 ? DARK : LIGHT, { lobes: 2.4 }))])],
+  return both([...heap(0.25), ...canes.flatMap((cane, i) => [stalk(cane, 0.026, CANE, 12), ...[0.3, 0.46, 0.6, 0.76].map((t, k) => leafAt(along(cane, t), CANES[i]![0] + (k % 2 ? 1.1 : -1.1), 1.15, 0.23 - k * 0.02, 0.15, (i + k) % 2 ? DARK : LIGHT, { lobes: 2.4 }))])],
     canes.flatMap((cane, i) => hang(cane.at(-1)!, along(cane, 0.7), i)));
 };
 const under = ([x, y, z]: Three, down: number): Three => [x, y - down, z];
 const dewberryCanes = (): Shape => fountain(0.8, (end, middle, i) => [dewberry(0.125, under(end, 0.11), 14, 6), ...(i < 5 ? [dewberry(0.09, under(middle, 0.13), 11, 6)] : [])]);
 const dewberryFlowers = (): Shape => fountain(0.62, (end, middle, i) => [{ solid: join(i % 3 ? blossom(under(end, 0.02), 0.1, WHITE, i * 0.3) : cluster(0.07, UNRIPE, 9, under(end, 0.06), 6)) }, { solid: join(blossom([middle[0], middle[1] + 0.03, middle[2]], 0.085, WHITE, i * 0.4)) }]);
-const dewberrySprout = (): Shape => { const cane: Three[] = [[0, 0, 0], [-0.05, 0.24, 0], [0.06, 0.4, 0.03], [0.2, 0.32, 0.08]]; return { solid: join([mound(0.22), stalk(cane, 0.02, CANE, 9), ...[0.35, 0.58, 0.8, 1].map((t, i) => leafAt(along(cane, t), i % 2 ? 0.4 : 2.7, 1.1, 0.17, 0.12, i % 2 ? DARK : LIGHT, { lobes: 2.4 }))]) }; };
+const dewberrySprout = (): Shape => { const cane: Three[] = [[0, 0, 0], [-0.05, 0.24, 0], [0.06, 0.4, 0.03], [0.2, 0.32, 0.08]]; return { solid: join([...heap(0.22), stalk(cane, 0.02, CANE, 9), ...[0.35, 0.58, 0.8, 1].map((t, i) => leafAt(along(cane, t), i % 2 ? 0.4 : 2.7, 1.1, 0.17, 0.12, i % 2 ? DARK : LIGHT, { lobes: 2.4 }))]) }; };
 
 /** A stem as tall as a person, with bells hanging around it, smaller and smaller toward the top: which way, how high the stalk of each is, and how big. */
 const TOWER = [[0.75, 0.56, 0.43], [-0.85, 0.66, 0.38], [2.4, 0.72, 0.33], [-0.05, 0.94, 0.31], [-2.2, 0.9, 0.31], [1.35, 1.08, 0.26], [-1.15, 1.18, 0.24], [0.45, 1.32, 0.19]] as const;
 const TRUNK: readonly Three[] = [[0, 0, 0], [0.03, 0.4, 0], [-0.03, 0.85, 0], [0.02, 1.2, 0], [0, 1.45, 0]];
 const tower = (grown: number, hang: (at: Three, a: number, size: number, i: number) => THREE.BufferGeometry[]): Shape => {
   const trunk = TRUNK.map(([x, y, z]) => [x, y * grown, z] as Three);
-  return { solid: join([mound(0.25), stalk(trunk, 0.042, LIGHT, 12), ...ring(6, 0.42, 0.36, 0.05, 0.35, 1.25, [LIGHT, DARK], { lobes: 2.2, tip: 1 }), ...ring(4, 0.17, 0.1, 1.42 * grown, 0.4, 0.5, [LIGHT]),
+  return { solid: join([...heap(0.25), stalk(trunk, 0.042, LIGHT, 12), ...ring(6, 0.42, 0.36, 0.05, 0.35, 1.25, [LIGHT, DARK], { lobes: 2.2, tip: 1 }), ...ring(4, 0.17, 0.1, 1.42 * grown, 0.4, 0.5, [LIGHT]),
     ...TOWER.flatMap(([a, high, size], i) => { const y = high * grown, out = 0.07 + size * 0.52 * grown, x = Math.sin(a) * out, z = Math.cos(a) * out;
       return [stalk([[0, y - 0.05, 0], [x * 0.5, y + 0.05, z * 0.5], [x, y, z]], 0.017, LIGHT, 5), leafAt([x * 0.2, y + 0.02, z * 0.2], a + 0.7, 1.0, 0.13 + size * 0.35, 0.12 + size * 0.3, i % 2 ? DARK : LIGHT, { lobes: 2.2, tip: 1 }), ...hang([x, y, z], a, size, i)]; })]) };
 };
 const squashRipe = (): Shape => tower(1, (at, a, size) => [bell(size, under(at, size * 1.04), [0.1, a, 0], GOURD, false)]);
 const squashFlowers = (): Shape => tower(0.72, (at, a, size, i) => (i === 0 || i === 3 ? [bell(size * 0.45, under(at, size * 0.46), [0.1, a, 0], GREENISH, false)] : blossom(at, 0.06 + size * 0.17, TONES.gold, i * 0.3)));
-const squashSprout = (): Shape => ({ solid: join([mound(0.22), stalk([[0, 0, 0], [0.02, 0.2, 0], [-0.01, 0.44, 0]], 0.028, LIGHT), ...[0.12, 0.24, 0.35].flatMap((y, i) => [0, 1].map(k => leafAt([0, y, 0], i * 1.5 + k * Math.PI + 0.8, 1.1, 0.2 - i * 0.03, 0.17 - i * 0.03, i % 2 ? DARK : LIGHT, { tip: 1 }))), ...ring(2, 0.1, 0.07, 0.42, 0.4, 0.3, [LIGHT])]) });
+const squashSprout = (): Shape => ({ solid: join([...heap(0.22), stalk([[0, 0, 0], [0.02, 0.2, 0], [-0.01, 0.44, 0]], 0.028, LIGHT), ...[0.12, 0.24, 0.35].flatMap((y, i) => [0, 1].map(k => leafAt([0, y, 0], i * 1.5 + k * Math.PI + 0.8, 1.1, 0.2 - i * 0.03, 0.17 - i * 0.03, i % 2 ? DARK : LIGHT, { tip: 1 }))), ...ring(2, 0.1, 0.07, 0.42, 0.4, 0.3, [LIGHT])]) });
 
 /** Moss, with mushrooms standing in it. */
-const moss = () => [mound(0.27), ...([[0.17, 0.12, 0.13], [-0.18, 0.08, 0.14], [0, -0.17, 0.13], [-0.05, 0.22, 0.11], [0.26, -0.08, 0.1], [-0.27, -0.1, 0.1]] as const).map(([x, z, r]) => round(ball(10, 7), [0x3f6f8c, 0x86c2c4, 0xcdeee0], [x, 0.03, z], O, [r, r * 0.62, r]))];
+const moss = () => [...heap(0.27), ...([[0.17, 0.12, 0.13], [-0.18, 0.08, 0.14], [0, -0.17, 0.13], [-0.05, 0.22, 0.11], [0.26, -0.08, 0.1], [-0.27, -0.1, 0.1]] as const).map(([x, z, r]) => round(ball(10, 7), [0x3f6f8c, 0x86c2c4, 0xcdeee0], [x, 0.03, z], O, [r, r * 0.62, r]))];
 /** One stands high over the others on a long foot, which leans a little. */
 const morels = (scale: number): Shape => { const lift = 0.46 * scale; return both([...moss(), round(tube([[0.06, 0, -0.02], [0.08, lift * 0.5, -0.05], [0.02, lift + 0.12 * scale, -0.07]], t => (0.115 - 0.03 * t) * scale, 6, 10), FOOT)],
   [morel(0.72 * scale, [0.03, lift, -0.07], [0, 0, -0.06], false), morel(0.5 * scale, [-0.25, 0.03, 0.12], [0.08, 0, 0.2], false), morel(0.33 * scale, [0.24, 0.03, 0.2], [0.1, 0, -0.22], false)]); };
@@ -169,16 +170,16 @@ const cloudRipe = (): Shape => { const tuft = cloud(1, TUFT, 0.035); return {
   solid: join([cloud(1), ...cloudLeaves(), ...strings(1), ...FLOAT.map(([x, y, z, size], i) => put(tuft.clone(), [x, y + size * 0.1, z], [0, i, 0], size * 7))]),
   glow: join(FLOAT.flatMap(([x, y, z, size]) => cluster(size, AMBER, 11, [x, y + size * 0.95, z], 7, 0.92))) }; };
 const cloudFlowers = (): Shape => ({ solid: join([cloud(0.8), ...cloudLeaves(0.85), ...strings(0.68), ...FLOAT.flatMap(([x, y, z], i) => blossom([x, y * 0.68 + 0.02, z], 0.085, WHITE, i * 0.3))]) });
-const cloudSprout = (): Shape => ({ solid: join([mound(0.22), cloud(0.48), ...ring(3, 0.2, 0.13, 0.04, 0.5, 1.3, [SILVER], { lobes: 2.6, tip: 0.9 }), ...FLOAT.slice(1, 4).flatMap(([x, y, z], i) => [stalk([[x * 0.1, 0.03, z * 0.1], [x * 0.2 + 0.03, y * 0.25, z * 0.3], [x * 0.35, y * 0.46, z * 0.35]], 0.013, [0x7a3f4c, 0xc07a68, 0xe8a98c], 5), round(ball(8, 6), [0xb0584e, 0xe8937c, 0xffc9a8], [x * 0.35, y * 0.46 + 0.02, z * 0.35], [0, i, 0], [0.028, 0.038, 0.028])])]) });
+const cloudSprout = (): Shape => ({ solid: join([...heap(0.22), cloud(0.48), ...ring(3, 0.2, 0.13, 0.04, 0.5, 1.3, [SILVER], { lobes: 2.6, tip: 0.9 }), ...FLOAT.slice(1, 4).flatMap(([x, y, z], i) => [stalk([[x * 0.1, 0.03, z * 0.1], [x * 0.2 + 0.03, y * 0.25, z * 0.3], [x * 0.35, y * 0.46, z * 0.35]], 0.013, [0x7a3f4c, 0xc07a68, 0xe8a98c], 5), round(ball(8, 6), [0xb0584e, 0xe8937c, 0xffc9a8], [x * 0.35, y * 0.46 + 0.02, z * 0.35], [0, i, 0], [0.028, 0.038, 0.028])])]) });
 
 /** Three round leaves on a stalk that leans out. */
 const trefoil = (a: number, far: number, high: number, size: number, tones: Tones) => { const x = Math.sin(a) * far, z = Math.cos(a) * far; return [fine(stalk([[0, 0.02, 0], [x * 0.55, high * 0.75, z * 0.55], [x, high, z]], 0.013, LIGHT, 5), 0.75),
   ...[-1, 0, 1].map(s => fine(round(petal({ long: size, wide: size * 0.86, thick: 0.012, bend: 0.35, cup: 0.18, belly: 0.6, tip: 0.8 }), tones, [x, high, z], [1.15, a + s * 1.15, 0], 1, veined), 0.8))]; };
 /** Star berries hang from thin stalks that bend out over a low bush: which way, how far out, how high, and how big. */
 const DANGLE = [[0.15, 0.34, 0.31, 0.24], [-0.75, 0.36, 0.3, 0.23], [1, 0.36, 0.29, 0.22], [-1.65, 0.35, 0.3, 0.19], [1.95, 0.35, 0.3, 0.19], [0.55, 0.23, 0.46, 0.2], [-0.35, 0.2, 0.47, 0.2]] as const;
-const starberryPlant = (ripe: boolean): Shape => ({ solid: join([mound(0.24), ...Array.from({ length: 9 }, (_, i) => trefoil(i * 2.4 + 0.3, i < 4 ? 0.11 : 0.22, i < 4 ? 0.37 : 0.27, 0.17, i % 2 ? DARK : LIGHT)).flat(),
+const starberryPlant = (ripe: boolean): Shape => ({ solid: join([...heap(0.24), ...Array.from({ length: 9 }, (_, i) => trefoil(i * 2.4 + 0.3, i < 4 ? 0.11 : 0.22, i < 4 ? 0.37 : 0.27, 0.17, i % 2 ? DARK : LIGHT)).flat(),
   ...DANGLE.flatMap(([a, far, high, size], i) => { const x = Math.sin(a) * far, z = Math.cos(a) * far; return [fine(stalk([[0, 0.05, 0], [x * 0.5, high + 0.1, z * 0.5], [x, high, z]], 0.012, LIGHT), 0.75), ...(ripe ? [starberry(size, [x, high, z], [0.15, a, 0])] : i < 5 ? blossom([x, high + 0.02, z], 0.085, WHITE, i * 0.3) : [starberry(0.12, [x, high, z], [0, a, 0], PALE)])]; })]) });
-const starberrySprout = (): Shape => ({ solid: join([mound(0.22), ...[0.3, 2.4, 4.5].flatMap((a, i) => trefoil(a, 0.1, 0.09, 0.12, i % 2 ? DARK : LIGHT))]) });
+const starberrySprout = (): Shape => ({ solid: join([...heap(0.22), ...[0.3, 2.4, 4.5].flatMap((a, i) => trefoil(a, 0.1, 0.09, 0.12, i % 2 ? DARK : LIGHT))]) });
 
 type FarmPlant = keyof typeof FARM_PLANTS;
 /** Every crop from the seed to ripe. */

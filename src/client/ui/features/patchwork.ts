@@ -56,6 +56,8 @@ const Q = 64;
 /** How far a turn may push a piece aside when there is no room for it, in squares. */
 const NUDGE = 2.3;
 /** Whether a piece looks the same whichever way it lies: one square or four, without an arrow. */
+/** A gray arrow whose way is taken by one that works and comes from there. It would lie on top of that one, and nothing could go against it anyway. */
+const isMet = (a: Shown, all: readonly Shown[]) => a.state === 'off' && !a.back && all.some(b => b.state === 'on' && !b.back && b.way === (a.way + 2) % 4 && b.x === a.x + WAYS[a.way]![0] && b.y === a.y + WAYS[a.way]![1]);
 const isEven = (item: ItemId) => { const { cells, arrows } = pieceOf(item)!; return !arrows.length && zoneOf(item)?.shape !== 'line' && (cells.length === 1 || cells.length === 4 && cells.every(([x, y]) => x < 2 && y < 2)); };
 /** How far a press moves before it is a drag, in pixels. With the mouse, what is pressed is lifted at once and follows from the first pixel on. This is only how far a click may slip and still be a click. */
 const DRAG = 7, SLIPS = 4;
@@ -748,7 +750,7 @@ export const patchwork: StartScreen = app => {
       does_.areas.map(a => areaOf(shown.pieces[a.from]!, a, shown.pieces)),
       // The arrows lie on top of the light, so that people still see which way a chain goes.
       currents(shown.pieces, does_),
-      does_.arrows.map(a => arrow(a)),
+      does_.arrows.filter(a => !isMet(a, does_.arrows)).map(a => arrow(a)),
       shown.pieces.map((_, id) => pips(id)).join(''),
       shown.pieces.map((p, id) => sunny(cellsOf(p), Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)),
       chainNumbers(shown.pieces, does_),

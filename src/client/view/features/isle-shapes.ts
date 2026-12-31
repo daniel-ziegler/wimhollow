@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { LandmarkLook } from '../../../rules/things';
 import { COLORS } from '../palette';
-import { bare, block, leaf, boulder, fine, part, put } from '../shapes';
+import { bare, block, crystal, leaf, boulder, fine, part, put } from '../shapes';
 
 const { woods, stones, corals, golds, plums, pinks, violets, leaves, teals, ice, mist } = COLORS;
 type Shape = THREE.BufferGeometry;
@@ -42,13 +42,12 @@ export const sackShape = (): Shape[] => [
 /** The letter that floats up over whoever sleeps, facing +z. */
 export const zed = (): Shape[] => [part(block(0.3, 0.07, 0.05), stones[4], 0, 0.15), part(block(0.3, 0.07, 0.05), stones[4], 0, -0.15), put(part(block(0.36, 0.07, 0.05), stones[4]), [0, 0, 0], [0, 0, 0.82])];
 
-/** A lantern of stone and gold as tall as a person with their arms up, whose fire has a color. With each blow it falls apart a bit more: `worn` goes from 0 to 4, and one that is out (`color` null) is a ruin. */
+/** A lantern of stone and gold as tall as a person with their arms up, whose fire has a color (view/world-fires.ts draws all fires). With each blow it falls apart a bit more: `worn` goes from 0 to 4, and one that is out (`color` null) is a ruin. */
 const CRACKS: readonly (readonly (readonly [a: number, y: number])[])[] = [
   [[0.5, 1.04], [0.72, 0.9], [0.46, 0.78], [0.66, 0.62], [0.5, 0.48]], [[1.25, 0.4], [1.02, 0.56], [1.3, 0.7], [1.1, 0.88]], [[-0.1, 0.96], [0.14, 0.8], [-0.14, 0.66], [0.06, 0.5]], [[1.7, 1], [1.5, 0.84], [1.76, 0.68], [1.6, 0.46]],
 ];
-function lamp(color: number | null, pale = golds[3] as number, worn = 0): ReturnType<Drawn> {
-  const out = color === null, broken = out ? 5 : worn, small = 1 - 0.13 * broken;
-  const flame = (r: number, tall: number, paint: number) => bare(part(new THREE.LatheGeometry([[0, 0], [r * 0.75, tall * 0.1], [r, tall * 0.3], [r * 0.7, tall * 0.56], [r * 0.25, tall * 0.85], [0, tall]].map(([x, y]) => new THREE.Vector2(x! * small, y! * small)), 14), paint, 0, 1.24));
+function lamp(color: number | null, worn = 0): ReturnType<Drawn> {
+  const out = color === null, broken = out ? 5 : worn;
   // Cracks run around the stem, and the fire shines out of them.
   const wide = (y: number) => 0.2 - 0.06 * (y - 0.34) / 0.72, cracks = CRACKS.slice(0, broken).flatMap(way => way.slice(1).map(([a, y], i) => { const [b, z] = way[i]!; return [V(Math.sin(b) * wide(z), z, Math.cos(b) * wide(z)), V(Math.sin(a) * wide(y), y, Math.cos(a) * wide(y))] as const; }));
   const roof = () => [part(new THREE.ConeGeometry(0.46, 0.3, 8), stones[1], 0, 0), part(ball(0.08), golds[1], 0, 0.2)], lost = broken >= 4;
@@ -63,7 +62,27 @@ function lamp(color: number | null, pale = golds[3] as number, worn = 0): Return
       ...Array.from({ length: broken * 2 }, (_, i) => { const a = i * 2.4 + 0.9, r = 0.62 + 0.24 * (i % 3) / 2; return part(boulder(0.07 + 0.035 * (i % 3), i + 3), i % 4 === 3 ? golds[0] : stones[1 + i % 3]!, Math.sin(a) * r, 0.04, Math.cos(a) * r); }),
       ...(out ? [part(boulder(0.2, 5), plums[0], 0, 1.24)] : []),
     ],
-    ...(!out && { glow: [flame(0.27, 0.68, color), put(flame(0.15, 0.42, pale), [0.05, 0, 0.06]), ...cracks.map(([from, to]) => pole(from.clone().multiply(V(1.05, 1, 1.05)), to.clone().multiply(V(1.05, 1, 1.05)), 0.011, color))] }),
+    ...(!out && cracks.length && { glow: [...cracks.map(([from, to]) => pole(from.clone().multiply(V(1.05, 1, 1.05)), to.clone().multiply(V(1.05, 1, 1.05)), 0.011, color))] }),
+  };
+}
+
+/** An old stone as tall as a person with their arms up. Its gray shell has split open at the front, and its heart glows in a color: each of the five shards of the shell comes off with a blow (`worn` from 0 to 4), and the heart gets smaller. One that is broken (`tones` null) is a dull stump between its pieces. */
+const SHARDS = [[-0.36, 0.06, 1.5, 0.2, 0.3], [0.38, 0.02, 1.25, -0.24, 0.29], [-0.16, -0.34, 1.95, 0.05, 0.36], [0.24, -0.32, 1.7, -0.1, 0.32], [0.06, 0.4, 0.62, 0.04, 0.24]] as const;
+const LOSES = [4, 1, 0, 3] as const;
+function glowStone(tones: readonly number[] | null, worn = 0): ReturnType<Drawn> {
+  const lost = tones ? LOSES.slice(0, worn) : [0, 1, 2, 3, 4], small = tones ? 1 - 0.07 * worn : 0.5;
+  const shard = (radius: number, tall: number, n: number) => crystal(radius, tall).rotateY(n * 1.3), heart = (radius: number, tall: number) => crystal(radius, tall);
+  const hearts = [[0, 0.02, 0.36, 1.62, 0], [-0.27, 0.16, 0.2, 0.95, 0.22], [0.28, 0.14, 0.21, 1.08, -0.2]] as const;
+  return {
+    solid: [
+      ...[0, 1, 2, 3, 4, 5].map(i => { const a = i * 1.05 + 0.3; return part(boulder(0.24 + 0.07 * (i % 3), i + 2), stones[1 + i % 3]!, Math.sin(a) * 0.52, 0.08, Math.cos(a) * 0.48); }),
+      ...SHARDS.map(([x, z, tall, lean, radius], n) => (lost as readonly number[]).includes(n)
+        ? put(part(shard(radius * 0.8, tall * 0.55, n), stones[1 + n % 3]!), [Math.sin(n * 2.2 + 0.6) * 0.62, 0.14, Math.cos(n * 2.2 + 0.6) * 0.62], [1.5, n * 2.2 + 0.6, 0])
+        : put(part(shard(radius, tall, n), stones[2 + n % 2]!), [x, 0, z], [z * 0.25, 0, lean])),
+      ...hearts.map(([x, z, radius, tall, lean], n) => put(part(heart(radius * (0.6 + 0.4 * small), tall * small), tones ? tones[2 - n % 2]! : plums[0]), [x, 0.05, z], [0.08, 0, lean])),
+    ],
+    // Light inside of it, which stays bright at night.
+    ...(tones && { glow: hearts.map(([x, z, radius, tall, lean]) => put(bare(part(new THREE.LatheGeometry([[0, 0], [radius * 0.4, tall * 0.2], [radius * 0.46, tall * 0.55], [0, tall * 0.86]].map(([a, b]) => new THREE.Vector2(a! * small, b! * small)), 6), golds[3])), [x + 0.02, 0.05, z + radius * (0.6 + 0.4 * small) * 0.72], [0.08, 0, lean])) }),
   };
 }
 
@@ -96,6 +115,9 @@ const stormPillar = (): Shape[] => [
 ];
 const bolt = (y: number): Shape[] => ([[-0.02, 0.36, 0.5], [0.05, 0, -0.62], [-0.05, -0.34, 0.5]] as const).map(([x, up, lean]) => put(part(block(0.1, 0.46, 0.06, 0.02), golds[2]), [x, y + up, 0.3], [0, 0, lean]));
 const stormDoor = (): Shape[] => [part(block(1.06, 2.5, 0.5, 0.06), stones[1], 0, 1.25), part(block(0.84, 2.1, 0.56, 0.05), stones[2], 0, 1.27), part(block(1.1, 0.16, 0.6, 0.04), golds[0], 0, 2.5), ...bolt(1.4)];
+/** What each slab of a gate has on top for the group that keeps it shut: a round stone that shines like the pillars' as long as they live, and is a dull one with a crack once they have fallen. */
+const slabLight = (worn: number): Shape[] => (worn ? [part(new THREE.CylinderGeometry(0.2, 0.3, 0.2, 8), golds[1], 0, 2.66), part(worn === 1 ? ball(0.33) : boulder(0.24, 5), worn === 1 ? golds[1] : stones[0], 0, worn === 1 ? 3 : 2.9)] : []);
+const slabGlow = (): Shape[] => [bare(part(ball(0.335), golds[2], 0, 3)), bare(part(ball(0.2), golds[3], 0.05, 3.05, 0.17))];
 const stormDoorOpen = (): Shape[] => [part(block(1.06, 0.1, 0.5, 0.03), stones[1], 0, 0.03), part(block(1.1, 0.06, 0.6, 0.02), golds[0], 0, 0.08)];
 /** A floor on four legs with a ladder and a roof of big leaves. */
 const lookout = (): Shape[] => [
@@ -105,7 +127,7 @@ const lookout = (): Shape[] => [
   ...[-0.17, 0.17].map(x => pole(V(-1.12, 0, x), V(-0.8, 1.72, x), 0.04, woods[3])), ...[0.3, 0.65, 1, 1.35].map(y => { const x = -1.12 + 0.32 * y / 1.72; return pole(V(x, y, -0.2), V(x, y, 0.2), 0.032, woods[2]); }),
   part(new THREE.ConeGeometry(1.12, 0.72, 9), leaves[1], 0, 3.02), part(new THREE.ConeGeometry(0.8, 0.56, 9), leaves[2], 0, 3.26), part(ball(0.1), golds[1], 0, 3.58),
 ];
-/** A pot of stew over a fire, on three poles. */
+/** A pot of stew on three poles, and the wood under it. view/world-fires.ts draws the fire. */
 const cookpot = (): Shape[] => [
   ...[0.5, 2.6, 4.7].map(a => pole(V(Math.sin(a) * 0.86, 0, Math.cos(a) * 0.86), V(-Math.sin(a) * 0.08, 1.86, -Math.cos(a) * 0.08), 0.055, woods[1])), part(torus(0.1, 0.04, 7, 14).rotateX(Math.PI / 2), golds[0], 0, 1.72),
   pole(V(0, 1.7, 0), V(0, 1.1, 0), 0.025, plums[0]),
@@ -113,7 +135,6 @@ const cookpot = (): Shape[] => [
   bare(part(new THREE.CircleGeometry(0.39, 20).rotateX(-Math.PI / 2), golds[1], 0, 1)), ...([[0.14, 0.1, 0], [-0.16, 0.04, 1], [0.02, -0.18, 2]] as const).map(([x, z, i]) => part(ball(0.09, 0.7), [corals[2], leaves[2], corals[3]][i]!, x, 1.01, z)),
   pole(V(0.12, 0.95, -0.1), V(0.52, 1.42, -0.26), 0.035, woods[3]), ...Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2; return part(boulder(0.13, i + 3), stones[1 + i % 3]!, Math.sin(a) * 0.55, 0.05, Math.cos(a) * 0.55); }),
   ...[0.4, 1.6, 2.7].map(a => put(part(new THREE.CylinderGeometry(0.055, 0.065, 0.7, 8).rotateZ(Math.PI / 2), woods[0]), [0, 0.12, 0], [0, a, 0.12])),
-  ...[0, 1.3, 2.5, 3.8, 5].map(a => bare(part(new THREE.ConeGeometry(0.1, 0.32, 8), a % 2 ? corals[2] : golds[1], Math.sin(a) * 0.3, 0.26, Math.cos(a) * 0.3))),
 ];
 const logSeat = (): Shape[] => [
   part(new THREE.CylinderGeometry(0.25, 0.27, 1.5, 12).rotateZ(Math.PI / 2), woods[1], 0, 0.26), ...[-1, 1].flatMap(s => [part(new THREE.CylinderGeometry(0.21, 0.21, 0.03, 12).rotateZ(Math.PI / 2), woods[3], s * 0.76, 0.26), part(boulder(0.13, s + 5), stones[2], s * 0.5, 0.04, 0.26)]),
@@ -430,11 +451,10 @@ const highStairs = (): Shape[] => {
 function lantern(x: number, y: number, z: number): Shape[] {
   return [bare(part(ball(0.12, 1.2), golds[2], x, y, z)), part(new THREE.CylinderGeometry(0.13, 0.14, 0.05, 10), woods[0], x, y - 0.15, z), part(new THREE.ConeGeometry(0.18, 0.14, 10), corals[1], x, y + 0.19, z), ...[0.4, 2.5, 4.6].map(a => pole(V(x + Math.sin(a) * 0.13, y - 0.14, z + Math.cos(a) * 0.13), V(x + Math.sin(a) * 0.13, y + 0.14, z + Math.cos(a) * 0.13), 0.016, woods[0]))];
 }
-/** A fire to rest at, with a kettle over it, mats around it and a small light. */
+/** A fire to rest at, with a kettle over it. view/world-fires.ts draws the flames. */
 const restFire = (): Shape[] => [
   ...Array.from({ length: 11 }, (_, i) => { const a = i / 11 * Math.PI * 2; return part(boulder(0.17 + 0.03 * (i % 3), i % 7 + 2), stones[2 + i % 3]!, Math.sin(a) * 0.72, 0.06, Math.cos(a) * 0.72); }), bare(part(new THREE.CircleGeometry(0.62, 22).rotateX(-Math.PI / 2), woods[0], 0, 0.03)),
   ...[0.3, 1.35, 2.4].map(a => put(part(new THREE.CylinderGeometry(0.075, 0.085, 0.95, 9).rotateZ(Math.PI / 2), woods[1]), [0, 0.14, 0], [0, a, 0.1])),
-  ...[0, 1, 2, 3, 4, 5].map(i => bare(part(new THREE.ConeGeometry(0.16 - i % 2 * 0.04, 0.6 - i % 3 * 0.12, 9), [teals[2], teals[3], golds[3]][i % 3]!, Math.sin(i * 1.05) * 0.2, 0.42, Math.cos(i * 1.05) * 0.2))),
   ...[-1, 1].map(s => pole(V(s * 0.85, 0, 0), V(s * 0.78, 1.35, 0), 0.06, woods[2])), pole(V(-0.92, 1.3, 0), V(0.92, 1.34, 0), 0.05, woods[3]), pole(V(0, 1.3, 0), V(0, 1.02, 0), 0.025, woods[0]),
   part(ball(0.24, 0.85), teals[1], 0, 0.86), part(new THREE.CylinderGeometry(0.13, 0.15, 0.06, 14), golds[1], 0, 1.05), pole(V(0.2, 0.86, 0), V(0.42, 1.02, 0), 0.045, teals[1]),
 ];
@@ -645,8 +665,9 @@ export const ISLE_SHAPES = {
   stairlogs: () => ({ solid: [...logStairs(), ...besideStairs(leaves[2])] }), stairstones: () => ({ solid: [...stoneStairs(), ...besideStairs(leaves[2])] }), stairroots: () => ({ solid: [...rootStairs(), ...besideStairs(violets[1])] }), staircombs: () => ({ solid: [...combStairs(), ...besideStairs(leaves[2])] }), warrug: () => ({ solid: warRug() }), drum: () => ({ solid: drum() }), rack: () => ({ solid: rack() }), roundbed: () => ({ solid: roundBed() }), bentbed: () => ({ solid: bentBed() }),
   wall: () => ({ solid: wall() }), wallface: () => ({ solid: wall(true) }), gatearch: () => ({ solid: gateArch() }), lookout: () => ({ solid: lookout() }), cookpot: () => ({ solid: cookpot() }), logseat: () => ({ solid: logSeat() }), bedroll: () => ({ solid: bedroll() }), bunting: () => ({ solid: bunting() }),
   chieftent: () => ({ solid: chiefTent() }), throne: () => ({ solid: throne() }), crates: () => ({ solid: crates() }), loot: () => ({ solid: loot() }),
-  stakesdown: () => ({ solid: lying() }), stormpillar: () => ({ solid: stormPillar() }), stormdoor: () => ({ solid: stormDoor() }), stormdooropen: () => ({ solid: stormDoorOpen() }),
+  stakesdown: () => ({ solid: lying() }), stormpillar: () => ({ solid: stormPillar() }), stormdoor: (worn = 0) => ({ solid: [...stormDoor(), ...slabLight(worn)], ...(worn === 1 && { glow: slabGlow() }) }), stormdooropen: () => ({ solid: stormDoorOpen() }),
   horn: () => ({ solid: smallHorn() }),
   horndown: () => ({ solid: [pole(V(0, 0, 0), V(0.05, 0.36, 0), 0.075, woods[1]), ...horn([V(-0.62, 0.42, 0.3), V(-0.4, 0.12, 0.36), V(0, 0.1, 0.4), V(0.4, 0.2, 0.42), V(0.6, 0.36, 0.5)], 0.055, 0.29), ...splinters(woods[2], 4)] }),
-  lampred: worn => lamp(corals[2], golds[2], worn), lampgold: worn => lamp(golds[1], golds[3], worn), lampteal: worn => lamp(teals[2], teals[3], worn), lampout: () => lamp(null),
+  lampred: worn => lamp(corals[2], worn), lampgold: worn => lamp(golds[1], worn), lampteal: worn => lamp(teals[2], worn), lampout: () => lamp(null),
+  stonered: worn => glowStone(corals, worn), stonegold: worn => glowStone(golds, worn), stoneteal: worn => glowStone(teals, worn), stoneout: () => glowStone(null),
 } satisfies { readonly [L in LandmarkLook]?: Drawn };
