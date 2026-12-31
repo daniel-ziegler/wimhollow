@@ -21,17 +21,17 @@ export interface Guard {
  * `npm run balance:guards` measures how hard each is alone and for two.
  */
 export const GUARDS: { readonly [M in MapId]?: Guard } = {
-  greatsword: { who: [['cub', 'veteran'], ['imp', 'grunt'], ['imp', 'grunt']], stands: ['stump', 'thistle', 'stump', 'thistles'] },
-  willow_bow: { who: [['whirl', 'veteran'], ['imp', 'scrapper'], ['imp', 'grunt']], stands: ['pinwheel', 'smallcaps', 'pinwheel', 'stump'] },
-  storm_staff: { who: [['totter', 'elite'], ['whirl', 'veteran'], ['imp', 'scrapper'], ['imp', 'scrapper']], stands: ['caps', 'smallcaps', 'caps', 'smallcaps', 'caps'] },
-  clover_boots: { who: [['imp', 'elite'], ['totter', 'veteran'], ['imp', 'veteran'], ['imp', 'scrapper'], ['imp', 'scrapper']], stands: ['stump', 'banner', 'stump', 'smallcaps', 'stump'] },
-  silver_shield: { who: [['whirl', 'elite'], ['whirl', 'veteran'], ['whirl', 'scrapper'], ['whirl', 'grunt']], stands: ['pinwheel', 'smallcaps', 'pinwheel', 'smallcaps', 'pinwheel'] },
-  frostfang: { who: [['oompaw', 'elite'], ['imp', 'scrapper'], ['imp', 'scrapper'], ['imp', 'grunt']], stands: ['watcher', 'leaner', 'stump', 'watcher', 'leaner'] },
-  ramhorn_bow: { who: [['oompaw', 'elite'], ['moletain', 'grunt'], ['imp', 'scrapper']], stands: ['watcher', 'stump', 'leaner', 'stump', 'leaner'] },
-  cloud_staff: { who: [['fleecer', 'elite'], ['fleecer', 'veteran'], ['imp', 'veteran'], ['imp', 'veteran']], stands: ['watcher', 'leaner', 'stump', 'watcher', 'leaner'] },
-  edelweiss_spear: { who: [['moletain', 'elite'], ['fleecer', 'veteran'], ['oompaw', 'veteran'], ['imp', 'veteran']], stands: ['watcher', 'leaner', 'watcher', 'leaner', 'watcher'] },
+  greatsword: { who: [['cub', 'veteran'], ['imp', 'grunt'], ['imp', 'grunt']], stands: ['deadwood', 'thistle', 'deadwood', 'thistles'] },
+  willow_bow: { who: [['whirl', 'veteran'], ['imp', 'scrapper'], ['imp', 'grunt']], stands: ['pinwheel', 'smallcaps', 'pinwheel', 'deadwood'] },
+  storm_staff: { who: [['totter', 'elite'], ['totter', 'grunt'], ['whirl', 'grunt']], stands: ['caps', 'smallcaps', 'caps', 'smallcaps', 'caps'] },
+  clover_boots: { who: [['imp', 'elite'], ['totter', 'veteran'], ['imp', 'veteran'], ['imp', 'scrapper'], ['imp', 'scrapper']], stands: ['deadwood', 'banner', 'logseat', 'smallcaps', 'banner'] },
+  silver_shield: { who: [['whirl', 'elite'], ['whirl', 'scrapper'], ['whirl', 'scrapper']], stands: ['pinwheel', 'smallcaps', 'pinwheel', 'smallcaps', 'pinwheel'] },
+  frostfang: { who: [['oompaw', 'veteran'], ['imp', 'veteran'], ['imp', 'scrapper'], ['imp', 'scrapper']], stands: ['totem', 'deadwood', 'rack', 'deadwood', 'banner'] },
+  ramhorn_bow: { who: [['oompaw', 'veteran'], ['moletain', 'scrapper'], ['imp', 'scrapper'], ['imp', 'scrapper']], stands: ['totem', 'deadwood', 'banner', 'deadwood', 'rack'] },
+  cloud_staff: { who: [['fleecer', 'elite'], ['fleecer', 'veteran'], ['imp', 'veteran'], ['imp', 'veteran']], stands: ['totem', 'rack', 'deadwood', 'banner', 'deadwood'] },
+  edelweiss_spear: { who: [['moletain', 'elite'], ['fleecer', 'veteran'], ['oompaw', 'veteran'], ['imp', 'veteran']], stands: ['totem', 'deadwood', 'banner', 'rack', 'deadwood'] },
   ember_clogs: { who: [['bellstilt', 'elite'], ['whirl', 'veteran'], ['imp', 'veteran'], ['imp', 'scrapper']], stands: ['bellflower', 'caps', 'bellflower', 'bellflower', 'smallcaps', 'bellflower'] },
-  rose_binding: { who: [['moletain', 'master'], ['oompaw', 'elite'], ['imp', 'elite'], ['imp', 'veteran']], stands: ['watcher', 'leaner', 'watcher', 'leaner', 'watcher'] },
+  rose_binding: { who: [['moletain', 'master'], ['oompaw', 'elite'], ['imp', 'elite'], ['imp', 'veteran']], stands: ['totem', 'banner', 'deadwood', 'rack', 'banner'] },
 };
 export const GUARD_IDS = Object.keys(GUARDS) as MapId[];
 
@@ -65,10 +65,18 @@ const tidy = (n: number) => Math.round(n * 100) / 100;
 function furnish(adventure: Adventure, at: Spot, { stands }: Guard) {
   const { land } = adventure;
   for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) if (dx * dx + dz * dz < 10) adventure.clearGround(at.x + dx, at.z + dz);
-  stands.forEach((look, i) => {
-    const a = (i + 0.5) / stands.length * Math.PI * 2, x = tidy(at.x + Math.sin(a) * POST.ring), z = tidy(at.z + Math.cos(a) * POST.ring), r = LANDMARK_RADIUS[look];
-    if (!land.isFree(x, z, r + 0.4) || (land.map.wild?.path(x, z) ?? 9) < r + 0.7) return;
-    adventure.clearGround(x, z);
-    adventure.add('landmark', x, z, { look, turn: i % 4 });
+  // The first half of them once more, so that it reads as a place of its own also where some find no room.
+  const all = [...stands, ...stands.slice(0, Math.ceil(stands.length / 2))];
+  all.forEach((look, i) => {
+    const r = LANDMARK_RADIUS[look];
+    for (const [turn, out] of NUDGES) {
+      const a = (i + turn) / all.length * Math.PI * 2, x = tidy(at.x + Math.sin(a) * (POST.ring + out)), z = tidy(at.z + Math.cos(a) * (POST.ring + out));
+      if (!land.isFree(x, z, r + 0.15) || (land.map.wild?.path(x, z) ?? 9) < r + 0.7) continue;
+      adventure.clearGround(x, z);
+      adventure.add('landmark', x, z, { look, turn: i % 4 });
+      return;
+    }
   });
 }
+/** Where else a thing may stand when there is no room for it: a little further round, further out or closer. */
+const NUDGES = [[0.5, 0], [0.5, 0.8], [0.7, 0.3], [0.3, 0.3], [0.5, -0.7]] as const;
