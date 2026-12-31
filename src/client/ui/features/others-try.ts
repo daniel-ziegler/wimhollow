@@ -24,6 +24,7 @@ export function othersTry({ mark, pressed }: Pick<ReturnType<typeof marking>, 'm
     row('What others do in a fight', ...STEPS.map(([much, name]) => pressed(button(name, () => { setOthers(much); again(); mark(); changed(); }), () => others.fight === much))).part, slider, says,
     allyRow({ mark, pressed }),
     row('Where you are', ...([[false, 'As in the game now'], [true, 'A ring at your feet']] as const).map(([ring, name]) => pressed(button(name, () => { legible.ring = ring; mark(); changed(); }), () => legible.ring === ring))).part,
+    row('Big bosses', ...([[true, 'You and the boss stay clear'], [false, 'As before']] as const).map(([big, name]) => pressed(button(name, () => { legible.big = big; mark(); changed(); }), () => legible.big === big))).part,
     row('Honey on the ground', ...([[false, 'As in the game now'], [true, 'See-through']] as const).map(([calm, name]) => pressed(button(name, () => { legible.honey = calm; mark(); changed(); }), () => legible.honey === calm))).part,
     row('Room between enemies', ...([[0, 'As in the game now'], [0.5, 'A little'], [1, 'More']] as const).map(([much, name]) => pressed(button(name, () => { setElbow(much); mark(); changed(); }), () => ELBOW.much === much))).part);
 }

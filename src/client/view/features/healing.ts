@@ -6,6 +6,7 @@ import { elementsOf } from '../../elements';
 import { fightOf, msOf } from '../../fight';
 import type { Game } from '../../game';
 import { hands } from '../../hands';
+import { BIG_BOSS, legible } from '../../legible';
 import { mixOf } from '../../makings/mix';
 import { LOOK } from '../../pack/look';
 import { tuned } from '../../tune';
@@ -80,7 +81,7 @@ function live(game: Game): Scene {
     const quick = b.ms / WEAPONS.bloom_staff.moves[0].time, end = STAFF.pulses.length - 1, { at } = STAFF.pulses[end]!, nth = STAFF.pulses.findIndex(p => { const k = (now - b.at - p.at * quick + WAVE) / WAVE; return k >= 0 && k <= 1; }), since = now - b.at - at * quick, gathers = clamp((since + WAVE + PULSE.before) / PULSE.before);
     return { wave: nth < 0 ? null : (now - b.at - STAFF.pulses[nth]!.at * quick + WAVE) / WAVE, swell: nth === end ? PULSE.last : PULSE.each, lands: since >= 0 && !b.ended ? PULSE.lands * (1 - clamp(since / PULSE.after)) ** 2 : 0, tip: 1 + PULSE.gathers * (since < -WAVE ? smooth(gathers) : 1 - clamp((since + WAVE) / 140)) };
   };
-  /** Whose doing a beam is, for how strong it shows: nobody's when it is on you, because help for you is never fainter. */
+  /** Whose doing a beam is, for how strong it shows: nobody's when it is on you, because help for you is never fainter. Only its pulses of light cover you less, see `BIG_BOSS`. */
   const ownerIn = (who: number, b: Beam) => (b.to === game.you ? null : who);
   /** The fireflies of a beam. They stay for as long as it goes on at the same one, also when the next swing keeps it up. */
   const shine = (who: number, since: number) => {
@@ -92,7 +93,8 @@ function live(game: Game): Scene {
     elements.life.push(fx => fx.stream('life', staff, aim, () => {
       const b = mine(), now = performance.now();
       if (!b) return null;
-      return { ...pulseOf(b, now), shown: clamp((now - since) / REACHES) * (1 - clamp((now - (b.ended || b.at + b.ms + WAITS)) / LETS_GO)) };
+      const pulse = pulseOf(b, now), part = legible.big && who !== game.you && b.to === game.you ? BIG_BOSS.helps : 1;
+      return { ...pulse, swell: 1 + (pulse.swell - 1) * part, lands: pulse.lands * part, shown: clamp((now - since) / REACHES) * (1 - clamp((now - (b.ended || b.at + b.ms + WAITS)) / LETS_GO)) };
     }, BLOOM_BEAM));
   };
   /** Whose staff is on and finds nobody, so that nothing comes out of it. A puff waits until the staff points ahead, and at most READY milliseconds for the staff to be in their hands. */

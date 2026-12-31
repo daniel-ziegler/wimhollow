@@ -16,6 +16,7 @@ import { middleOf } from './cores';
 import { bridgeHigh } from '../decks';
 import { aboveYou } from '../mountain/ground';
 import type { FeatureView, Scene } from './scene';
+import { BIG_BOSS, legible } from '../../legible';
 import { carry, hush, onEnemy, share } from '../../others';
 
 /** On the body, in milliseconds: how fast it comes, how long the last of it takes to go, and how much more shows for a moment when another stack comes. tall: of a boss. */
@@ -210,7 +211,7 @@ class StackScene implements Scene {
   }
 
   /** How much shows of what is on this enemy, or on the boss, which is 0: all of it while you hit it too. */
-  private muchOn(id: number, now: number) { return onEnemy(id ? this.fight.imps.get(id)?.yoursAt : this.fight.yoursOnBoss, now); }
+  private muchOn(id: number, now: number) { return id ? onEnemy(this.fight.imps.get(id)?.yoursAt, now) : Math.min(legible.big ? BIG_BOSS.worn : 1, onEnemy(this.fight.yoursOnBoss, now)); }
   /** Whoever burns has flames on them: more and bigger ones for each stack, and with wind they roar. */
   private burn(one: On, now: number, imp?: SeenImp) {
     const fire = one.has.find(h => h.element === 'fire'), wind = one.has.find(h => h.element === 'wind');
