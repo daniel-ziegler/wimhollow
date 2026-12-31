@@ -251,6 +251,10 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   bluebell: charm(one, [], undefined, { guards: 0.1 }),
   candle: charm(one, [[0, R]], ({ tags }) => ({ stronger: 0.06 * (tags?.fire ?? 0) }), { most: 1 }),
   storm_kite: charm(two, [[1, R]], ({ tags }) => ({ quicker: 0.04 * (tags?.lightning ?? 0) }), { most: 1 }),
+  wind_chime: charm(one, [[0, R]], ({ tags }) => ({ bigger: 0.06 * (tags?.wind ?? 0) }), { most: 1 }),
+  black_cat: charm(one, [[0, R]], ({ tags }) => ({ crits: 0.06 * (tags?.shadow ?? 0) }), { most: 1 }),
+  // Only for gear. For a patch it would have to count tags before anybody knows which patches work.
+  star_lantern: charm(one, [[0, R]], ({ tags }) => ({ efficacy: 0.06 * (tags?.radiance ?? 0) }), { most: 1 }),
   seedling: charm(one, [], undefined, { grows: { tag: 'life', health: 4 }, most: 1 }),
   rainbow_ribbon: charm(two, [], undefined),
   glass_bead: beads(one), bead_string: beads([[0, 0], [1, 0], [2, 0]]), bead_corner: beads([[0, 0], [1, 0], [1, 1]]),
@@ -267,8 +271,9 @@ export const TAGS: { readonly [I in ItemId]?: readonly Tag[] } = {
   fireball_patch: ['fire'], bolt_patch: ['lightning'], healing_patch: ['life'],
   candle: ['fire'], hot_coal: ['fire'], firecracker: ['fire'], sun_button: ['radiance'], bramble_thorn: ['life'], firefly: ['lightning'],
   storm_kite: ['lightning'], quick_feather: ['lightning'], dragonfly: ['lightning'], woodpecker: ['lightning'], slingshot: ['lightning'],
-  seedling: ['life'], balm_leaf: ['life'], mosquito: ['life'], queen_bee: ['life'], bluebell: ['life'], sunflower: ['life'], cloth_heart: ['life'], quilted_heart: ['life'], gem_heart: ['life'],
+  seedling: ['life'], balm_leaf: ['life'], mosquito: ['life'], queen_bee: ['life'], bluebell: ['life'], sunflower: ['life', 'radiance'], cloth_heart: ['life'], quilted_heart: ['life'], gem_heart: ['life'],
   rainbow_ribbon: TAG_IDS, pinwheel: ['wind'], bird_bath: ['wind'], fairy_ring: ['radiance'], garden_gnome: ['life'],
+  wind_chime: ['wind'], swallow: ['wind'], black_cat: ['shadow'], night_owl: ['shadow'], crow_feather: ['shadow'], full_moon: ['shadow'], star_lantern: ['radiance'], honey_drop: ['life'], tinderbox: ['fire'],
 };
 /** What each patch is, at most one of these. */
 export const KINDS: { readonly [I in ItemId]?: Kind } = {

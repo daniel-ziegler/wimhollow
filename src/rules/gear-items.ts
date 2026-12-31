@@ -131,6 +131,7 @@ export const GEAR_ITEMS = {
   hot_coal: { name: 'Hot Coal', group: 'weapons' },
   woodpecker: { name: 'Woodpecker', group: 'weapons' }, crow_feather: { name: 'Crow Feather', group: 'weapons' }, hedgehog: { name: 'Hedgehog', group: 'weapons' },
   slingshot: { name: 'Slingshot', group: 'weapons' }, firecracker: { name: 'Firecracker', group: 'weapons' }, domino: { name: 'Domino', group: 'weapons' }, snowball: { name: 'Snowball', group: 'weapons' }, jam_jar: { name: 'Jam Jar', group: 'weapons' }, echo_shell: { name: 'Echo Shell', group: 'weapons' },
+  wind_chime: { name: 'Wind Chime', group: 'weapons' }, black_cat: { name: 'Black Cat', group: 'weapons' }, star_lantern: { name: 'Star Lantern', group: 'weapons' },
   candle: { name: 'Candle', group: 'weapons' }, storm_kite: { name: 'Storm Kite', group: 'weapons' }, seedling: { name: 'Seedling', group: 'weapons' }, rainbow_ribbon: { name: 'Rainbow Ribbon', group: 'weapons' },
   mosquito: { name: 'Mosquito', group: 'weapons' },
   stag_beetle: { name: 'Stag Beetle', group: 'weapons' },
@@ -476,6 +477,9 @@ export const GEAR_RECIPES = {
   blood_thistle: { makes: 'blood_thistle', needs: { violet_silk: 3, thistle_tuft: 6, dewberry: 4, golden_acorn: 1, golden_leaf: 1 } },
   kettle_drum: { makes: 'kettle_drum', needs: { violet_silk: 3, birch_wood: 4, soft_fur: 2, star_iron: 1, golden_leaf: 1 } },
   storm_kite: { makes: 'storm_kite', needs: { violet_silk: 3, whirl_feather: 3, reed: 3, red_resin: 1, ember_feather: 1 } },
+  wind_chime: { makes: 'wind_chime', needs: { violet_silk: 3, birch_wood: 2, whirl_feather: 3, owl_feather: 1, silver_acorn: 1 } },
+  black_cat: { makes: 'black_cat', needs: { violet_silk: 3, soft_fur: 4, moon_moss: 2, star_iron: 1, black_opal: 1 } },
+  star_lantern: { makes: 'star_lantern', needs: { violet_silk: 3, amber: 4, glow_gem: 3, blue_amber: 1, sunstone: 1 } },
   seedling: { makes: 'seedling', needs: { violet_silk: 3, glow_gem: 2, dewberry: 4, clover: 1, golden_leaf: 1 } },
   rainbow_ribbon: { makes: 'rainbow_ribbon', needs: { golden_silk: 3, reed: 4, bell_petal: 1, sunstone: 1, star_sapphire: 1 } },
 } as const;
