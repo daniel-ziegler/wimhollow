@@ -20,11 +20,7 @@ const JOINS = 0.17;
 /** The throw: the free hand shoots out, stays there for a moment and comes back. In milliseconds. */
 const OUT = 70, HOLD = 210, OVER = 400;
 
-<<<<<<< HEAD
-interface Ball { x: number; z: number; way: number; age: number; far: number; burns: Burning; /** Where the server says it goes next, one spot after the other. */ path: { x: number; z: number }[]; /** Where it flies after the last of them. */ goes: number; /** Whom it turns to by itself until the server says more. */ to: { x: number; z: number } | null; /** The last of them is where it bursts. */ ends: boolean; /** For how long it has waited inside somebody for that, in seconds. */ waits: number; /** Where it came off a blade, next to where the server's is: ahead, to the side and up, in tiles. */ off: [number, number, number] | null }
-=======
 interface Ball { by: number; x: number; z: number; way: number; age: number; far: number; burns: Burning; /** Where the server says it goes next, one spot after the other. */ path: { x: number; z: number }[]; /** Where it flies after the last of them. */ goes: number; /** Whom it turns to by itself until the server says more. */ to: { x: number; z: number } | null; /** The last of them is where it bursts. */ ends: boolean; /** For how long it has waited inside somebody for that, in seconds. */ waits: number; /** Where it came off a blade, next to where the server's is: ahead, to the side and up, in tiles. */ off: [number, number, number] | null }
->>>>>>> c6f9e9421
 /** So long before it reaches somebody's body it begins to sink into them, in tiles. */
 const SINKS = 0.3;
 /** The longest it waits inside somebody, in seconds. */
@@ -86,11 +82,7 @@ function live(game: Game): Scene {
       if (m.t === 'ball') {
         const now = performance.now(), i = (soon = soon.filter(s => s.by !== m.by), loose).findIndex(l => l.one.who === m.by), [waiting] = i < 0 ? [] : loose.splice(i, 1), one = waiting?.one ?? offBlade(game, m.by, m.way, 1, now), at = one && looseAt(game, one, now), sin = Math.sin(m.way), cos = Math.cos(m.way);
         const off: Ball['off'] = at ? [(at.x - m.x) * sin + (at.z - m.z) * cos, (at.x - m.x) * cos - (at.z - m.z) * sin, at.y - HIGH] : null;
-<<<<<<< HEAD
-        balls.set(m.id, { x: m.x, z: m.z, way: m.way, age: 0, burns: waiting?.burns ?? flames.add(at?.x ?? m.x, at?.y ?? HIGH, at?.z ?? m.z, m.way), far: m.far, path: [], goes: m.way, to: spot(m.to), ends: false, waits: 0, off });
-=======
         balls.set(m.id, { by: m.by, x: m.x, z: m.z, way: m.way, age: 0, burns: waiting?.burns ?? flames.add(at?.x ?? m.x, at?.y ?? HIGH, at?.z ?? m.z, m.way), far: m.far, path: [], goes: m.way, to: spot(m.to), ends: false, waits: 0, off });
->>>>>>> c6f9e9421
         if (m.by !== game.you) mine.cast(m.by, m.way, performance.now());
         return;
       }
@@ -112,15 +104,9 @@ function live(game: Game): Scene {
         const one = offBlade(game, s.by, null, s.until - now, now), at = one && looseAt(game, one, now); if (at) loose.push({ one, burns: flames.add(at.x, at.y, at.z, one.dir + one.goes * Math.PI / 2), was: at }); return false;
       });
       loose = loose.filter(l => {
-<<<<<<< HEAD
-        const at = givesUp(l.one, now) ? null : looseAt(game, l.one, now); if (!at) { l.burns.out(); return false; }
-        const x = at.x - l.was.x, z = at.z - l.was.z, big = 0.35 + 0.65 * grownIn(l.one, now); l.was = at;
-        l.burns.to(at.x, at.y, at.z, Math.hypot(x, z) > 0.01 ? Math.atan2(x, z) : l.one.dir, big); fire.glow(at, 0.6 * big); return true;
-=======
         actor(l.one.who); const at = givesUp(l.one, now) ? null : looseAt(game, l.one, now); if (!at) { l.burns.out(); return false; }
         const x = at.x - l.was.x, z = at.z - l.was.z, big = 0.35 + 0.65 * grownIn(l.one, now); l.was = at;
         l.burns.to(at.x, at.y, at.z, Math.hypot(x, z) > 0.01 ? Math.atan2(x, z) : l.one.dir, big * small()); fire.glow(at, 0.6 * big * share()); return true;
->>>>>>> c6f9e9421
       });
       for (const [id, ball] of balls) {
         actor(ball.by); const long = FIREBALL.speed * seconds;
@@ -131,13 +117,8 @@ function live(game: Game): Scene {
         if (inside) ball.waits += seconds;
         else if (ball.ends || ball.path.length || ball.age * FIREBALL.speed <= ball.far) move(ball, long);
         const near = Math.max(0, Math.min(1, ...alive.map(i => (Math.hypot(i.x - ball.x, i.z - ball.z) - kindOf(i).radius) / SINKS), ...[...game.land.bodies].map(b => (Math.hypot(b.x - ball.x, b.z - ball.z) - b.radius) / SINKS)));
-<<<<<<< HEAD
-        const at = seen(ball); ball.burns.to(at.x, at.y, at.z, at.way, near); fire.glow({ x: at.x, y: at.y, z: at.z }, 0.7 + 0.15 * Math.sin(now / 23));
-        if (ball.ends && !ball.path.length) { burst(ball, ball.way); drop(id); continue; }
-=======
         const at = seen(ball); ball.burns.to(at.x, at.y, at.z, at.way, near * small()); fire.glow({ x: at.x, y: at.y, z: at.z }, (0.7 + 0.15 * Math.sin(now / 23)) * share());
         if (ball.ends && !ball.path.length) { burst(ball, ball.way, ball.by); drop(id); continue; }
->>>>>>> c6f9e9421
         if (ball.age > 0.1) { const dir = { x: Math.sin(ball.way), y: 0, z: Math.cos(ball.way) }; shed(fire, { x: ball.x - dir.x, y: HIGH, z: ball.z - dir.z }, dir, FIREBALL.speed, seconds, 0.5); }
       }
       actor(null);

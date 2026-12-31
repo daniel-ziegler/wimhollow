@@ -60,11 +60,7 @@ function starShape() {
 }
 
 /** One that flies: from where and since when, so that it can be drawn between two messages. */
-<<<<<<< HEAD
-interface Flying { news: Orb; x: number; z: number; dir: number; left: number; since: number; from: (() => Spot) | null; /** How far ahead of the server's it sets off, and how high. */ start: Spot | null; over: boolean; mesh: THREE.Group | null; at: Spot }
-=======
 interface Flying { news: Orb; /** It isn't yours. */ quiet: boolean; x: number; z: number; dir: number; left: number; since: number; from: (() => Spot) | null; /** How far ahead of the server's it sets off, and how high. */ start: Spot | null; over: boolean; mesh: THREE.Group | null; at: Spot }
->>>>>>> c6f9e9421
 
 function setsOff({ from, x, z, left }: Flying): Spot {
   const tip = from?.(); if (!tip) return { x: 0, y: HIGH, z: 0 };
@@ -101,11 +97,7 @@ export class MagicBolts {
 
   /** from: the end of the staff that it leaves, or null if it broke off another one. */
   leaves(news: Orb, from: (() => Spot) | null, now: number) {
-<<<<<<< HEAD
-    const { x, z, dir, far, element, size, speed, small } = news, one: Flying = { news, x, z, dir, left: far, since: now, from, start: null, over: false, mesh: null, at: { x, y: HIGH, z } };
-=======
     const { x, z, dir, far, element, size, speed, small } = news, one: Flying = { news, quiet: isQuiet(), x, z, dir, left: far, since: now, from, start: null, over: false, mesh: null, at: { x, y: HIGH, z } };
->>>>>>> c6f9e9421
     // It is at the tip from its first picture on.
     one.start = setsOff(one); one.at = { x: x + one.start.x, y: one.start.y, z: z + one.start.z };
     this.all.set(news.id, one);
@@ -200,10 +192,7 @@ export class MagicBolts {
       // It comes out of the staff itself, and is on its way a moment later.
       const q = clamp(age / OUT), start = one.start!; one.at.x = one.x + start.x * (1 - q); one.at.z = one.z + start.z * (1 - q); one.at.y = start.y + (HIGH - start.y) * q;
       if (element || !one.mesh) continue;
-<<<<<<< HEAD
-=======
       hush(one.quiet);
->>>>>>> c6f9e9421
       const big = size * LOOKS.size * (0.7 + 0.3 * q); this.lay(one.mesh, one.at, one.dir, big, clamp(age * speed / 1000 / (size * LOOKS.long * 2)), now); this.shine(one.at, big, 1);
     }
     hush(false);

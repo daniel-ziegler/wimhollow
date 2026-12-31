@@ -66,11 +66,7 @@ export interface Blade {
   /** The blade lets go of all of its wind, which flies on by itself from then on. */ flies?: Flight | null;
 }
 /** The slash that leaves the blade and flies on (the right click of the Silver Sword). at: when it lets go, on the clock of `now`. dir: which way it flies, far: how many tiles, and speed: in tiles a second. thick: how much wider than another trail. */
-<<<<<<< HEAD
-export interface Flight { at: number; dir: number; far: number; speed: number; thick: number; /** Its air is made of light, and as bright at night as by day. */ shines?: boolean; /** How much its element leaves on its way, if not as much as the slash of the Silver Sword. */ loses?: number; /** What it is made of, if not only of air, and what else it carries. */ element?: Element | null; also?: readonly Element[];
-=======
 export interface Flight { at: number; dir: number; far: number; speed: number; thick: number; /** Its air is made of light, and as bright at night as by day. */ shines?: boolean; /** How much its element leaves on its way, 1 for as much as the slash of the Silver Sword. */ loses?: number; /** What it is made of, if not only of air, and what else it carries. */ element?: Element | null; also?: readonly Element[];
->>>>>>> c6f9e9421
   /** It opens into a front on its way, instead of keeping the form of the swing. */ opens?: Opens }
 /** How a swing goes over into a front that widens. Whatever the blade drew from one side to the other lies on the front in the same order, so its streaks run the way of the swing. x, z: from where. wide: how far it reaches to each side after so many tiles. hangs: how far its sides hang back, for each tile of that. deep: how thick its middle is, and high: how high its back stands. flows: how fast its streaks go on along the swing. All in tiles. */
 export interface Opens { x: number; z: number; wide(on: number): number; hangs: number; deep: number; high: number; flows: number }
@@ -271,11 +267,7 @@ export class Wind {
       if (open) strip.join(); open = true; drawn = gone;
     }
     if (flies?.element && this.slashes) for (const row of rows) row.strong *= this.slashes.airOf(flies.element);
-<<<<<<< HEAD
-    if (flies?.element && this.slashes?.show(t.key, flies.element, rows, Math.max(0, flown(flies, since)), over, flies.dir, now, flies.also, flies.loses)) return;
-=======
     hush(t.quiet); const shown = !!flies?.element && !!this.slashes?.show(t.key, flies.element, rows, Math.max(0, flown(flies, since)), over, flies.dir, now, flies.also, flies.loses); hush(false); if (shown) return;
->>>>>>> c6f9e9421
     // The side that looks away first and the one toward the camera over it, or they would shine through each other in stripes.
     for (const up of rows.length ? rows[rows.length >> 1]!.out.dot(eye) > 0 ? [1, -1] : [-1, 1] : []) for (const { edge, ridge, inner, out, looks, gone, age, strong, body, joins } of rows) {
       const own = sideOf(tint, looks * up); c.copy(ridge).addScaledVector(out, up); c.y = Math.max(0.05, c.y);
