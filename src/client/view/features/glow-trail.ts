@@ -16,6 +16,8 @@ const FADE = 500, HIGH = 1.35, OVER = 1.1;
 const THREADS = 8, POINTS = 10, APART = 0.15;
 /** It closes so often in a second while it waits, and while it flies. */
 const BEATS = { waits: 0.55, flies: 1.5 };
+/** It is so much larger, and shines so much more, until somebody follows it: Tobias walked past it. */
+const CALLS = 1.3, BRIGHT = 1.7;
 const smooth = (k: number) => k * k * (3 - 2 * k);
 
 /** Its threads: flat ribbons that hang from the rim and follow it, thin and see-through at the end. */
@@ -92,7 +94,7 @@ function live(_game: Game): Scene {
       const { x: toX, z: toZ, from, ms } = last, k = ms ? smooth(Math.min(1, since / ms)) : 1, x = from[0] + (toX - from[0]) * k, z = from[1] + (toZ - from[1]) * k, s = Math.max(1, elapsed) / 1000;
       const fast = Math.min(1, Math.hypot(x - was.x, z - was.z) / s / 6), soft = 1 - Math.exp(-elapsed / 160);
       lean.x += (Math.max(-7, Math.min(7, (x - was.x) / s)) / 7 - lean.x) * soft; lean.z += (Math.max(-7, Math.min(7, (z - was.z) / s)) / 7 - lean.z) * soft; was.x = x; was.z = z;
-      size += (1 + 0.17 * last.size - size) * (1 - Math.exp(-elapsed / 300));
+      size += ((last.is === 'first' ? CALLS : 1) + 0.17 * last.size - size) * (1 - Math.exp(-elapsed / 300));
       over += ((last.size >= TRAIL.rings.length ? OVER : 0) - over) * (1 - Math.exp(-elapsed / 500));
       beat += s * (BEATS.waits + (BEATS.flies - BEATS.waits) * fast);
       // It closes quickly, which pushes it up, and opens slowly.
@@ -102,7 +104,7 @@ function live(_game: Game): Scene {
       LEAN.setFromAxisAngle(AXIS.normalize(), tilt).multiply(TURN.setFromAxisAngle(UPRIGHT, 0.733 + 0.12 * Math.sin(now / 1700)));
       head.compose(PLACE.set(x, y, z), LEAN, SCALE.set(wide, tall, wide));
       threads.shown.value = smooth(shown); threads.move(head, now1, 0.36, now, Math.min(elapsed, 100));
-      shine.position.copy(PLACE); shine.scale.setScalar(1.5 * now1); shine.material.uniforms.uK!.value = 0.5 * shown * (0.85 + 0.3 * closed);
+      shine.position.copy(PLACE); shine.scale.setScalar(1.5 * now1); shine.material.uniforms.uK!.value = 0.5 * (last.is === 'first' ? BRIGHT : 1) * shown * (0.85 + 0.3 * closed);
       lamps.push({ x, y: HIGH, z, wide: (2.4 + size) * shown, color: LAMPLIGHT.blue });
     },
   };
