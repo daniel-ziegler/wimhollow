@@ -1,6 +1,7 @@
 // The small map at the top left, and the arrows to friends who are close but outside your screen. M or a tap makes the map big, and M, Escape, the X or a click beside it small again.
 // Both zoom with + and −, the scroll wheel and two fingers. The big one can be dragged, and zooms out until all of the land is on it, also where nobody has been: there it shows only its shape (map-share.ts).
 // On a computer the big one is a window: its edges and corners change its size, and the sign at its top moves it.
+import { isFor } from '../../keys';
 import { floorParts, outlineOf } from '../../../rules/floor-parts';
 import { CURVE, formOf, pathOf } from '../../../rules/wall-forms';
 import { QUICK } from '../../address';
@@ -496,7 +497,7 @@ export const map: StartScreen = app => {
     },
     key(code) {
       if (['Equal', 'NumpadAdd', 'Minus', 'NumpadSubtract'].includes(code)) { zoomBy(code === 'Equal' || code === 'NumpadAdd' ? STEP : 1 / STEP); return true; }
-      if (code !== 'KeyM' && !(code === 'Escape' && big)) return false;
+      if (!isFor(code, 'map') && !(code === 'Escape' && big)) return false;
       grow(!big);
       return true;
     },

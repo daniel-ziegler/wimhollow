@@ -1,5 +1,6 @@
 // The numbers of an item, in worlds with gear: a small table for the tooltip, the bag's recipes and the workbench, and how it compares to what you wear.
 // What you wear shows what it really does, with everything that is attached to it (numbers.ts). Every number comes from the rules, so nothing here gets old. What a number can't say is in item-effects.ts.
+import { benchWaits } from '../goals';
 import { cropFrom, cropInfo } from '../../rules/crops';
 import { ringOf } from '../../rules/features/boots';
 import type { Build, SlotBuild } from '../../rules/features/build';
@@ -141,10 +142,11 @@ export function thanOf(item: ItemId): string {
 }
 /** What people make from it: the recipes they know by name, and how many more there are. */
 export function usesOf(item: ItemId): string {
-  const uses = RECIPE_IDS.filter(id => !isPast(id) && (trial.on || !isRecipeOnTrial(id)) && listItems(RECIPES[id].needs).some(([need]) => need === item)), known = uses.filter(id => who()?.recipes.has(id)), more = uses.length - known.length;
+  const uses = RECIPE_IDS.filter(id => !isPast(id) && (trial.on || !isRecipeOnTrial(id)) && listItems(RECIPES[id].needs).some(([need]) => need === item)), game = who(), known = uses.filter(id => game?.recipes.has(id) && !(id === 'workbench' && benchWaits(game))), more = uses.length - known.length;
   if (!uses.length) return '';
   // Stones go into nearly everything, and nobody reads thirty names.
   const names = known.map(id => ITEMS[RECIPES[id].makes].name);
   if (names.length > 6) return `<b class="when">Makes:</b> ${names.slice(0, 4).join(', ')} and ${uses.length - 4} more`;
-  return `<b class="when">Makes:</b> ${[...names, ...(more ? [`${more} ${names.length ? 'more ' : ''}${more === 1 ? 'thing' : 'things'} you can’t craft yet`] : [])].join(', ').replace(/, ([^,]*)$/, ' and $1')}`;
+  if (!names.length) return `<b class="when">Used for</b> ${more} ${more === 1 ? 'recipe' : 'recipes'} you don’t know yet`;
+  return `<b class="when">Makes:</b> ${[...names, ...(more ? [`${more} more you don’t know yet`] : [])].join(', ').replace(/, ([^,]*)$/, ' and $1')}`;
 }
