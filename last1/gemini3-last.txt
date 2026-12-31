@@ -1,0 +1,33 @@
+You have just played a game that you had never seen before, for a while. This is what you thought while you played, in order:
+- I start a new game with the settings as they are.
+- I watch and listen to what the little blue spirit says.
+- I watch and listen to what the little blue spirit says.
+- I watch and listen to what the little blue spirit says.
+- I watch and listen to what the little blue spirit says.
+- I watch and listen to what the little blue spirit says.
+- I can choose how my character looks. I change one color and go on.
+- Now I'm in the world.
+- I'm still in the character creator! Let me pick the cute little cat-ear hood, maybe a green cloak, and hit Continue.
+- Oops, I accidentally clicked "Surprise me" right before Continue, so I'm lilac with a dark hood, actually pretty cute! Let's hop off this rock, see what the spirit wants, and try punching some sticks and stones or saying hi to that blue hedgehog.
+- Oh, you press E to pick things up off the ground! Let me grab some of these rocks and sticks, check out that journal icon with the little heart, and then head down the path toward the blue glowing spot on the minimap.
+- Neat, I need 6 branches and 3 stones for a workbench, and I just got a goal to solve a puzzle down the path! Let's snag the stones and branch right around me first, then follow the sandy path south to see what the puzzle is.
+- Ooh, we found the glowing purple puzzle box AND an ancient stone tablet in the ruins right below it! Let's check out the stone tablet first to see if it has a clue or some cool lore, grab that sparkly thing on the path, and then examine the glowing chest.
+- Reading the tablet didn't close automatically, so that's why the "New recipes!" popup for the Stone Pickaxe got in the way when I tried to wake the puzzle box! Let's press E right now to wake the puzzle and see how it works.
+- Oh cool, it's a little board puzzle! The tablet says "REACH GOAL, PROTECT SEEDS" and the animated hand showed dragging that crystal fence post to draw a wall, let's fence off the seed on the right from the little mouse while leaving the mouse a clear path to the red flag!
+- Oh, the mouse didn't move on its own because it has a glowing ring under it too, I bet I have to drag the mouse to the red flag! Let's drag the little mouse straight onto the flag, see what happens when we beat the puzzle, and grab whatever reward pops out.
+- Haha, I accidentally dragged the fence onto the flag instead of the mouse, and somehow that beat the puzzle anyway and made the little spirit go "Hmm, how is this solved?"! My new goal says to look inside the old cave, and I think I see a dark cave entrance right at the top of my screen, so let's pick up any goodies from the puzzle and check out that cave!
+- Oh wait, that cozy hobbit-door mound right next to me IS the old cave, and solving the puzzle opened its wooden doors only to show it's blocked by dark rocks inside! Let's walk right up to the blocked cave entrance to see if we get a prompt or spirit hint, maybe we have to craft that Stone Pickaxe first!
+- Yep, the Stone Pickaxe breaks rocks and needs a Workbench plus 3 branches and 4 stones, so I need 6 more branches and 4 more stones total! Wait, there's a "Branch" recipe under New, and the Stone description says "Water's edge in the forest", so let's inspect the Branch recipe and Professions tab first, then head northwest toward that little lake on the map to gather stones and sticks!
+- Ooh, this waterfall pond is gorgeous, and I already spotted a bunch of stones along the shore plus some branches nearby! Let's scoop up the stones right around the water's edge and snag those sticks in the grass so we can build our workbench and pickaxe.
+- Awesome, I have 6 stones and 6 branches now, so I just need 1 more stone and 3 more branches! I can see a couple more stones right along this pond shore and a branch over on the left by the purple boulder, so let's grab those and search the woods just west of the pond for the last two sticks.
+- Oh nice, I have all 7 stones now and I see two branches right next to me under these trees! Let's grab both of them, find just one last branch, and craft the Workbench right from our journal before heading back southeast to the cave.
+- Yes! We grabbed enough on the way back to hit 9 branches and 8 stones! Let's select and craft the Workbench right now, then walk southeast back to the blocked cave so we can set up camp right outside it and craft our Stone Pickaxe.
+- Haha, holding southeast walked me straight into the pond instead of around it, and I see the workbench is sitting in slot 4 ready to be placed! Let's hop out onto the grass, run back east-southeast past the ruins to the old cave, drop our workbench right nearby, and see how we use it to craft the Stone Pickaxe.
+- Oh, clicking slot 4 or the ground put me in placement mode so WASD didn't move me out of the pond at all! Let me cancel placement or just place the workbench right here on the green grass north of the pond, craft the Stone Pickaxe immediately, and then run southeast to smash open the cave.
+- Haha, "a treetop would hide it" is actually a super thoughtful detail so your workbench doesn't get lost behind leaves! Let's move the mouse over to that wide open patch of green grass on the left (around 220, 500) to place it, walk over and press E to open the crafting menu for the Stone Pickaxe.
+- Nice, the workbench is placed (and even gets a cute little house icon on the minimap!), plus it unlocked the Stone Axe recipe which blocked my E press right after placing. Let's walk over to the workbench right now and open its crafting menu to make the Stone Pickaxe!
+- Ooh, "Perfect blow: press when the light is on the gold" sounds like a cool little timing minigame for chopping trees, though we need the Stone Pickaxe first to break into the cave! Let's craft the Stone Pickaxe right now and run southeast past the pond to smash those cave rocks.
+
+Your last notes: Workbench placed north of pond (red house icon on minimap; hold Q to pack up). Crafted Stone Pickaxe; Stone Axe unlocked too (needs 3 branches, 3 stones; has timing mechanic "press when light is on gold"). Heading SE to smash rocks blocking old cave.
+
+You stop playing here. Answer in your own voice as that player, in at most 130 words, honestly: What were you drawn to in this game, and what not? Would you have kept playing, and if not, when would you have stopped?
