@@ -6,5 +6,5 @@ import { LARGE } from './seamantis';
  * A server can run several worlds in one process, and a page draws with the same numbers, so this comes first wherever something reaches the rules. */
 export function bossesFor(solo: boolean) {
   if (FIERCE.on === solo) useFierce(!solo);
-  LARGE.on = LARGE.chases = !solo;
+  LARGE.on = LARGE.chases = LARGE.darts = !solo;
 }
