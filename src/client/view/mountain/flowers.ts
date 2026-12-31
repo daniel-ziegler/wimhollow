@@ -7,6 +7,7 @@ import { pictureAt } from '../decoded';
 import { BARE } from '../discs';
 import { BEND_UNIT, type Tread } from '../forest/tread';
 import { custom } from '../ink';
+import { LOOK_FROM } from '../ruin/picture';
 import { BREEZE_GLSL } from './breeze';
 import { COS, SIN, type Seen, type Sheet } from './picture';
 
@@ -51,6 +52,8 @@ export class Flowers {
     shape.instanceCount = plants.length;
     this.mesh = new THREE.Mesh(shape, custom(/* glsl */`in vec4 aRoot, aCut, aCard; in vec2 aMore; uniform vec3 uPlot, uBare; uniform sampler2D uTread; ${KINDLED_GLSL} flat out vec4 vKindle; out float vUp; uniform float uShown[${cols * rows}]; ${BREEZE_GLSL}
 out vec2 vUv; out vec3 vWorld; out float vShown;
+/** How much closer to the camera a shrub's front is than its middle. */
+const vec3 FRONT = vec3(${n(0.3 * LOOK_FROM.x)}, ${n(0.3 * LOOK_FROM.y)}, ${n(0.3 * LOOK_FROM.z)});
 const vec3 RIGHT = vec3(.7431, 0., -.6691), UPS = vec3(${n(-0.6691 * SIN)}, ${n(COS)}, ${n(-0.7431 * SIN)});
 /** How far a body bends what stands at a place. */
 vec2 bent(vec2 at) { return (texture(uTread, at*${n(tread.across)}).xy*255. - 128.)/${n(BEND_UNIT)}; }
@@ -68,7 +71,8 @@ void main() {
   float stood = rise > 0. ? high*tall*(1. - .4*tread.b) : rise;
   vec3 w = aRoot.xyz + RIGHT*(side + sway) + UPS*stood + vec3(aside.x, 0., aside.y)*tall; vWorld = (modelMatrix*vec4(w, 1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(vWorld, 1.);
   // Stacked as if each stood straight up where it grows. Close to a body they count as lying flat, so that none hides a face.
-  vec3 stands = aRoot.xyz + (rise > 0. ? vec3(0., (1. - tread.a)*rise/${n(COS)} + .03, 0.) : vec3(UPS.x, 0., UPS.z)*rise/${n(SIN * SIN)} + vec3(0., .03, 0.)); gl_Position.z = (projectionMatrix*viewMatrix*modelMatrix*vec4(stands, 1.)).z;
+  // A shrub is a round bush, so its front is closer than its middle. Without that the painted blades around it, whose depth is only known in coarse squares, would bite pieces out of it.
+  vec3 stands = aRoot.xyz + (rise > 0. ? vec3(0., (1. - tread.a)*rise/${n(COS)} + .03, 0.) : vec3(UPS.x, 0., UPS.z)*rise/${n(SIN * SIN)} + vec3(0., .03, 0.)) + stiff*(1. - tread.a)*FRONT; gl_Position.z = (projectionMatrix*viewMatrix*modelMatrix*vec4(stands, 1.)).z;
 }`, /* glsl */`in vec2 vUv; in vec3 vWorld; in float vShown; in float vUp; flat in vec4 vKindle; uniform sampler2D uPicture; ${land} ${KINDLE_GLSL}
 void main() { vec4 c = texture(uPicture, vUv); if (c.a*vShown < .08) discard; vec3 leaf = c.rgb/c.a; o = vec4(kindled(lit(leaf, vWorld), leaf, vKindle, vUp, fract(sin(dot(floor(vUv*180.), vec2(12.99, 78.23)))*43758.5)), c.a*vShown); }`, { ...BARE, uTread: { value: tread.map }, uKindle: { value: tread.kindle.map }, uKindles: { value: kindles }, uWind: wind, uPlot: plot, uShown: this.shown, uPicture: { value: null } }, { transparent: true }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = -2.5;
