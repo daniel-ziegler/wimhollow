@@ -7,7 +7,7 @@ import { RELEASES, SPIRIT, type Energy } from '../spirit';
 import type { Player } from '../world';
 import type { Ability } from './abilities';
 import { buildOf } from './build';
-import { isDown, rearm, STRUCK } from './combat';
+import { attackOf, isDown, rearm, STRUCK } from './combat';
 import type { Feature } from './feature';
 import { hasUsed } from './first-energy';
 import { wornBy } from './gear';
@@ -15,7 +15,7 @@ import { refill, spend } from './spirit';
 
 /** What everyone hears: this person's energy is let go for so many milliseconds, or until it is used (null), or it is used up (0). more: one that is there already goes on for that long from now. */
 export interface ReleaseNews { by: number; kind: Energy; ms: number | null; more?: true; /** A Kettle Drum goes along with it, which has a ring of its own. */ drums?: true; /** Only in your own browser: Shift was pressed again while a Surge waits, so it flares once more. */ again?: true }
-interface On { kind: Energy; /** When it began. */ at: number; until: number; /** The last swing that gave some back. */ swing: number }
+interface On { kind: Energy; /** When it began. */ at: number; until: number; /** The last attack that gave some back, see attackOf(). */ swing: number }
 const on = new WeakMap<Player, On>();
 /** Called when someone lets their energy go. */
 export const LET_GO: ((adventure: Adventure, player: Player, kind: Energy) => void)[] = [];
@@ -31,7 +31,7 @@ export const release = (kind: Energy): Ability => ({
     }
     if (!spend(adventure, player, RELEASES[kind].costs)) return false;
     const lasts = kind === 'yellow' ? RELEASES.yellow.lasts : null;
-    on.set(player, { kind, at: adventure.now, until: adventure.now + (lasts ?? Infinity), swing: 0 });
+    on.set(player, { kind, at: adventure.now, until: adventure.now + (lasts ?? Infinity), swing: -1 });
     tell(adventure, { by: player.id, kind, ms: lasts, ...(kind === 'blue' && buildOf(adventure, player).slots.pendant?.drums && { drums: true as const }) });
     rearm(adventure, player);
     if (kind === 'yellow') hasUsed(adventure, player, kind);
@@ -59,9 +59,10 @@ export const surgeOf = (adventure: Adventure, player: Player): number => (SPIRIT
 export function surged(adventure: Adventure, player: Player) { on.delete(player); hasUsed(adventure, player, 'blue'); tell(adventure, { by: player.id, kind: 'blue', ms: 0 }); }
 STRUCK.push((adventure, { player }) => {
   const rush = isOn(adventure, player, 'yellow');
-  // One swing counts once, however many it meets.
-  if (!rush || rush.swing === adventure.now) return;
-  rush.swing = adventure.now; refill(adventure, player, RELEASES.yellow.gives);
+  // One attack counts once, however many it meets and however often it hits, as a beam or a spin does.
+  const attack = attackOf(adventure, player);
+  if (!rush || rush.swing === attack) return;
+  rush.swing = attack; refill(adventure, player, RELEASES.yellow.gives);
 });
 export const letGo: Feature = {
   gear: true,
