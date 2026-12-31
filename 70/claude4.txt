@@ -1,0 +1,67 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press KEY                   a short press of any key (put the key in place of KEY), also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. You can walk with keys too
+press KEY x4                  four times
+hold KEY 1500               hold a key for so many milliseconds, at most 6000
+hold KEY+KEY 800             two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold KEY 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+Purple cat-hood gnome, spirit follows. WASD walks, click punches, E takes, I inventory, M map, C crafting, K professions. Close windows before walking! Workbench needs 6 branches (have 3), 3 stones (have 5). Swirl stone puzzle: E from northeast did nothing. Branch far east of it.
+
+WHAT YOU DID SO FAR (you have played for about 1 minutes 20 seconds)
+Turn 0. You thought: I start a new game with the settings as they are.
+   You did: wait 500; click 640 325; wait 800; click 690 553; wait 1000
+Turn 1. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 2. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 3. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 4. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+   Words that came up and went away again meanwhile: "But now you awake!"
+Turn 5. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 6000
+Turn 6. You thought: I can choose how my character looks. I change one color and go on.
+   You did: click 967 437; wait 500; click 1104 694; wait 3000
+Turn 7. You thought: I can choose how my character looks.
+   You did: wait 300
+Turn 8. You thought: Ooh, a little hooded gnome by a waterfall, cute! I want to make it mine, so I'll try the cat-ear hood, a purple cloak and a yellow scarf, then get going, because I've watched enough talking.
+   You did: click 967 286; wait 400; click 967 403; wait 400; click 967 593; wait 400; click 759 438; wait 700; click 1104 694; wait 3000
+   Words that came up and went away again meanwhile: "HoodTwo points" "CloakViolet" "ScarfSunflower"
+Turn 9. You thought: Aw, the little spirit thinks I look like a friend, and the pond is gorgeous! I'll hear it out for a second, then hop down, grab those pink stones and sticks, and see if punching that purple spiky thing does anything.
+   You did: wait 1500; walk 750 415; wait 500; press k; walk 820 432; wait 500; walk 850 480; click 872 455 x3; wait 1000
+Turn 10. You thought: Oops, K opened a big professions book and it swallowed my whole walk, so nothing got picked up. The perks look fun, but I have zero points, so I'll close this and actually grab that purple thing with E, then the sticks.
+   You did: click 1100 37; wait 700; press e; wait 1000; hold d 500; press e; wait 800; hold d 400; press e; wait 1000
+   Words that came up and went away again meanwhile: "Walk with WASD or the arrow keys. Click to punch."
+Turn 11. You thought: Yes, two stones and a branch, now we're getting somewhere! I'll grab the sticks and stones up the path, then peek at crafting to see what I can make, though I'm a bit annoyed nobody tells me what the goal is.
+   You did: walk 705 345; press e; wait 700; walk 800 425; press e; wait 700; walk 995 380; press e; wait 800; press c
+   Words that came up and went away again meanwhile: "ETake"
+Turn 12. You thought: A workbench, finally something to aim for! I only need three more branches, so I'll grab the one by the pond, then go and see what that thing down the path is, because now I'm really curious.
+   You did: click 1100 37; wait 500; walk 290 590; press e; wait 700; walk 800 490; press e; wait 700; walk 1130 660; wait 1000
+Turn 13. You thought: Ooh, a glowing purple stone with a swirl and a little crystal floating over it, that must be the puzzle! I walked right past the turn, and I still have only 3 branches, but I'm way too curious to care about sticks now.
+   You did: walk 660 500; walk 460 645; wait 700; press e; wait 2000; press e; wait 1500
+   Words that came up and went away again meanwhile: "A game, how fun."
+Turn 14. You thought: The spirit said "A game, how fun" and then nothing happened, which is a bit annoying. I'll walk right up to the swirl stone and press E, and if it just sits there I'll give it a punch.
+   You did: walk 575 535; wait 500; press e; wait 1500; click 562 485 x2; wait 1500; press e; wait 1000
+   Words that came up and went away again meanwhile: "EWake"
+
+It is your turn now.
