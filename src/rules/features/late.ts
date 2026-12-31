@@ -49,3 +49,8 @@ export function lateGifts(adventure: Adventure, player: Player, kind: LateKind):
 /** For the goals: whether the doors are open, and whom they have beaten. */
 export interface LateNews { readonly open: boolean; readonly beaten: readonly LateKind[] }
 export const lateNews = (adventure: Adventure, player: Player): LateNews | null => (lateHome(adventure.land.map, 'knightshift') && lateOpen(adventure) ? { open: true, beaten: LATE_KINDS.filter(kind => hasBeaten(adventure, player, kind)) } : null);
+/** Opens the doors at once, for whoever begins after the story. both: they have beaten the two behind them. */
+export function openLate(adventure: Adventure, player: Player, both = false) {
+  adventure.remember(DOORS, true);
+  if (both) for (const kind of ['knightshift', 'snufferer'] as const) adventure.remember(wonNote(kind, adventure.key(player)), true);
+}

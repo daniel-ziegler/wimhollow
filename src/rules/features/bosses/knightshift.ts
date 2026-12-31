@@ -27,7 +27,9 @@ export const WATCH = {
   /** How long one stride of a lunge or an answer takes. */
   stride: 0.16,
   /** How much harder each stage hits, and how much harder he hits two, three, and four or more people, who have healing and shields. */
-  harder: [1, 1.15, 1.3], group: [1, 1.4, 1.9, 2.8],
+  harder: [1, 1.15, 1.3], group: [1, 1.2, 1.9, 2.8],
+  /** With fewer than four people it has only this share of its health, because they lack a tank or somebody who heals. */
+  few: [0.6, 0.7, 1, 1],
 
   /** He falls, and it is quiet until `lies`. Then his watchmen come, and his health comes back until they are beaten, or until it is all there after `fills` more. least: this share he has in any case.
    * turns: when he changes, after he began to get up. */
@@ -80,6 +82,7 @@ export class Knightshift extends Boss {
   private rung = 0;
 
   /** Between his attacks he goes after whoever he is angriest at, as every harder boss does. */
+  protected override firmFor(here: readonly Player[]) { return WATCH.few[Math.min(4, Math.max(1, here.length)) - 1]!; }
   protected override get chases() { return CHASE.on; }
   private get holds() { return this.act === 'guard' && this.now >= WATCH.guard.up && this.now < WATCH.guard.down; }
 

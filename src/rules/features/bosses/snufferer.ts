@@ -18,7 +18,9 @@ import { ahead, wayTo, type Rock, type Spot } from './marks';
 export const SNUFF = {
   health: 8000, radius: 1.6, body: 1.25, pace: 0.9, stagger: 320,
   /** How much harder each stage hits, and how much harder it hits two, three, and four or more people. */
-  harder: [1, 1.25, 1.5], group: [1, 1.3, 1.6, 2],
+  harder: [1, 1.25, 1.5], group: [1, 1.12, 1.6, 2],
+  /** With fewer than four people it has only this share of its health, because they lack a tank or somebody who heals. */
+  few: [0.6, 0.7, 0.92, 1],
   /** One claw, the other, and then both come down in front of it. Only the last shows on the ground: the first two are to be read from its arm. */
   claws: { lands: [0.75, 1.3, 2.35], steps: [1.4, 1.4, 1.8], still: 0.16, radius: 5.8, arc: 1.15, hurts: [30, 30, 56], slam: { ahead: 3.2, radius: 3.6 }, ends: 0.8 },
   /** Heavy dust falls off it onto one person after another. */
@@ -86,6 +88,7 @@ export class Snufferer extends Boss {
   private darkAt = 0;
 
   /** Between its attacks it goes after whoever it is angriest at, as every harder boss does. */
+  protected override firmFor(here: readonly Player[]) { return SNUFF.few[Math.min(4, Math.max(1, here.length)) - 1]!; }
   protected override get chases() { return CHASE.on; }
   protected override wakes() { const only = onlyOf(this.adventure, this.kind); this.stage = only ? STAGE_OF[only] ?? 1 : Math.min(3, Math.max(1, Math.round(NIGHTFALL.from))); this.darkAt = 0; }
   /** It is the last time that it falls. */
