@@ -77,6 +77,9 @@ export const HEARD: Readonly<Record<string, Heard>> = {
   'hit.moonwood_lantern.next': ['', 0, 0], 'thud.moonwood_lantern.heavy': ['glow', 0, 0],
   cracks: ['glass', 6, 8], 'lets-out': ['shards', 7, 8.5], plunges: ['leap', 0, 8.5], 'swing.nightglass_shield.0': ['push', 8, 9], 'swing.nightglass_shield.1': ['push', 8, 9], 'swing.nightglass_shield.2': ['cloth', 8, 8.5], 'swing.nightglass_shield.3': ['cloth', 8, 8.5],
   'hit.nightglass_shield.0': ['slab', 7.5, 8.5], 'hit.nightglass_shield.1': ['slab', 7.5, 8.5], 'hit.nightglass_shield.2': ['slab', 7, 9], 'hit.nightglass_shield.3': ['slab', 7, 9], 'hit.nightglass_shield.next': ['slab', 0, 0], 'thud.nightglass_shield.heavy': ['slab', 7, 9],
+  'bow.bolt': ['snap', 6, 8.5], 'bow.huge': ['crack', 4.5, 9], 'bow.bursts': ['glass', 5, 8.5], 'bow.winds': ['', 9, 7], 'bow.hops': ['three', 6.5, 9], 'swing.emberwood_crossbow.5': ['hand', 7, 8], 'hit.emberwood_crossbow.5': ['', 8, 8],
+  'swing.emberwood_crossbow.0': ['', 0, 0], 'swing.emberwood_crossbow.1': ['', 0, 0], 'swing.emberwood_crossbow.2': ['', 0, 0], 'swing.emberwood_crossbow.3': ['', 0, 0], 'swing.emberwood_crossbow.4': ['', 0, 0], 'swing.emberwood_crossbow.6': ['', 0, 0],
+  'hit.emberwood_crossbow.0': ['thunk', 5.5, 7.5], 'hit.emberwood_crossbow.1': ['thunk', 5.5, 7.5], 'hit.emberwood_crossbow.2': ['thunk', 5.5, 7.5], 'hit.emberwood_crossbow.3': ['thunk', 5.5, 7.5], 'hit.emberwood_crossbow.4': ['thunk', 5.5, 7.5], 'hit.emberwood_crossbow.6': ['thunk', 0, 0], 'hit.emberwood_crossbow.next': ['thunk', 0, 0], 'thud.emberwood_crossbow.heavy': ['', 0, 0],
 };
 /** Where ChatGPT found nothing good, or no clear winner: a person's ear helps most there. */
 export const isClose = (key: string): boolean => {

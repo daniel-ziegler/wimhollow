@@ -104,7 +104,7 @@ const MORE: { readonly [W in WeaponName]?: readonly (readonly [key: string, name
   ],
 };
 type Shot = Extract<Happening, { t: 'bow' }>['does'];
-const arrow = (does: Shot, name: string, says: string, weapon: WeaponName, by: number | 'right', n = 1): Entry => you(`bow.${does}`, 'Arrows of both bows', name, says, g => ({ t: 'bow', does, by: g.you, ...at(g), dir: 0, n }), with_(weapon, by));
+const arrow = (does: Shot, name: string, says: string, weapon: WeaponName, by: number | 'right', n = 1): Entry => you(`bow.${does}`, weapon === 'emberwood_crossbow' ? ITEMS[weapon].name : 'Arrows of both bows', name, says, g => ({ t: 'bow', does, by: g.you, ...at(g), dir: 0, n }), with_(weapon, by));
 function with_(weapon: WeaponName, does: number | 'right', meet = 'imp*2,still'): Scene { return does === 'right' ? { does, meet, feel: feelOf(weapon) } : { does: 'combo', move: does, meet, feel: feelOf(weapon), ...(weapon === 'bloom_staff' && { holds: true }) }; }
 
 /** One sound of an enemy or a boss, and the attack that brings it (rules/features/one-attack.ts). Without one it is only heard alone, and with '+' somebody has to fight back. */
@@ -181,7 +181,7 @@ const BIG: readonly Entry[] = [
   you('slash.thistlurk.big', TONIGHT, 'Elite Thistlurk: it whirls back', 'Straight back along the way that it came.', g => ({ t: 'slash', kind: 'thistlurk', imp: -1, ...at(g), big: true } as unknown as Happening), { does: 'wait', meet: 'thistlurk.elite', feel: sword, dread: true }),
 ];
 /** What else came with them, and stands in its place among the weapons and enemies. */
-const isTonight = (key: string) => /\.(nightglass_\w+|moonwood_lantern|barkguard|huffball|prismhorn)(\.|$)/.test(key) || ['hop', 'warded', 'saved', 'cracks', 'lets-out', 'plunges', 'crouch.imp', 'spring.imp', 'brace.oompaw', 'toot.oompaw'].includes(key);
+const isTonight = (key: string) => /\.(nightglass_\w+|moonwood_lantern|emberwood_crossbow|barkguard|huffball|prismhorn)(\.|$)/.test(key) || ['hop', 'warded', 'saved', 'cracks', 'lets-out', 'plunges', 'bow.bolt', 'bow.huge', 'bow.bursts', 'bow.winds', 'bow.hops', 'crouch.imp', 'spring.imp', 'brace.oompaw', 'toot.oompaw'].includes(key);
 const SCARY: Readonly<Record<string, string>> = { 'crouch.imp': 'imp.elite', 'spring.imp': 'imp.elite', 'brace.oompaw': 'oompaw.elite', 'toot.oompaw': 'oompaw.elite' };
 const named = ({ group, name }: Entry): string => { const all = group === 'Enemies' ? name : `${group}: ${name.startsWith('An Elite') ? name : name[0]!.toLowerCase() + name.slice(1)}`; return all[0]!.toUpperCase() + all.slice(1); };
 const USUAL: readonly Entry[] = [
@@ -215,7 +215,7 @@ const USUAL: readonly Entry[] = [
   ...ofGiant('wartlock'), ...ofGiant('seamantis'), ...ofGiant('bellwether'),
   ...WEAPONS_SHOWN.flatMap(weapon => [...ofWeapon(weapon), ...(MORE[weapon] ?? []).map(([key, name, says, does, happens, meet]) => you(key, ITEMS[weapon as ItemId].name, name, says, happens, with_(weapon, does, meet)))]),
   arrow('quick', 'A quick arrow', 'Both bows, with their first two hits.', 'willow_bow', 0), arrow('fan', 'Several arrows at once', '', 'willow_bow', 2), arrow('twin', 'Two arrows at once', '', 'ramhorn_bow', 1), arrow('ray', 'One long bright arrow', '', 'willow_bow', 'right'), arrow('pierce', 'An arrow goes through someone', 'A step higher with each enemy.', 'willow_bow', 0), arrow('stick', 'An arrow stays stuck', '', 'ramhorn_bow', 'right'),
-  arrow('bolt', 'Crossbow: a quick bolt', 'Five in a row.', 'emberwood_crossbow', 0), arrow('huge', 'Crossbow: the huge bolt', '', 'emberwood_crossbow', 5), arrow('bursts', 'Crossbow: the huge bolt bursts', '', 'emberwood_crossbow', 5), arrow('winds', 'Crossbow: a click of the crank', 'Several while it is wound again.', 'emberwood_crossbow', 5), arrow('hops', 'Crossbow: hop back and three bolts', '', 'emberwood_crossbow', 'right'),
+  arrow('bolt', 'a quick bolt is shot', 'Five in a row.', 'emberwood_crossbow', 0), arrow('huge', 'the huge bolt is shot', '', 'emberwood_crossbow', 5), arrow('bursts', 'the huge bolt bursts', '', 'emberwood_crossbow', 5), arrow('winds', 'a click of the crank', 'Several while it is wound again.', 'emberwood_crossbow', 5), arrow('hops', 'right click: hop back and three bolts', '', 'emberwood_crossbow', 'right'),
 ];
 export const ENTRIES: readonly Entry[] = [
   ...SCENES.map(([sound, name, says, scene]) => you(`scene.${sound}`, TONIGHT, name, `${says}${NEW.has(`scene.${sound}`) ? ' The game has no sound here yet.' : ' The game borrows a boss’s sound for it.'}`.trim(), g => ({ t: 'scene', sound, ...at(g) }), scene)),
