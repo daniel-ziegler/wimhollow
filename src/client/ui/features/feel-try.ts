@@ -13,7 +13,7 @@ import type { BetweenNews } from '../../../rules/features/between';
 import { FROM_DASH, WEAPONS } from '../../../rules/features/combat';
 import { GROUPS } from '../../../rules/features/group-try';
 import { attacksOf, GIANT_IDS, GIANT_NAMES, isGiant, type FoeId } from '../../../rules/features/one-attack';
-import { AREA_BOARDS, boardOfFeel, comerText, crowdOf, crowdText, DAISY_BOARDS, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, patchesNow, jointsNow, sewnBoard, sewnFor, sewnNow, isThrows, sewnFeel, sewnName, SUNS, ELEMENT_BOARDS, PANEL_BOARDS, POT_BOARDS, RUN_BOARDS, TAG_BOARDS, TURNS, unsewn, WAYS_TO, type Way, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
+import { AREA_BOARDS, boardOfFeel, comerText, crowdOf, crowdText, DAISY_BOARDS, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, patchesNow, jointsNow, sewnBoard, sewnFor, sewnNow, isThrows, sewnFeel, sewnName, SUNS, ELEMENT_BOARDS, PANEL_BOARDS, POT_BOARDS, NEAR_BOARDS, RUN_BOARDS, TAG_BOARDS, TURNS, unsewn, WAYS_TO, type Way, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
 import { IMP_KIND_IDS, plainOf } from '../../../rules/features/kinds';
 import type { ImpKind } from '../../../rules/features/kinds';
 import { MOST_RANK, rankName, rankOf, TIER_IDS, tierOf, TIERS } from '../../../rules/features/kinds/ranks';
@@ -434,7 +434,7 @@ export function feelPage(app: App) {
   patched.prepend(ways.part, heals.part, tops.part, pivots.part); patched.append(suns.part, shines);
   const bonuses = document.createElement('div'); bonuses.className = 'does';
   marks.push(() => { bonuses.innerHTML = gainsOf(boardOfFeel(feel)!).tags.map(t => `<p><b>${t.name} ${t.count}</b>${t.next ? `, next at ${t.next}` : ''}${t.steps.filter(s => s.on).map(s => `<br>${s.at}: ${s.lines.join('<br>')}`).join('')}</p>`).join(''); });
-  const boards = (name: string, ids: readonly Parameters<typeof sewnFeel>[0][]) => row(name, ...ids.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part, elsewhere: readonly string[] = [...TAG_BOARDS, ...PANEL_BOARDS, ...AREA_BOARDS, ...POT_BOARDS, ...DAISY_BOARDS, ...RUN_BOARDS, ...ELEMENT_BOARDS.flat()];
+  const boards = (name: string, ids: readonly Parameters<typeof sewnFeel>[0][]) => row(name, ...ids.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part, elsewhere: readonly string[] = [...TAG_BOARDS, ...PANEL_BOARDS, ...AREA_BOARDS, ...POT_BOARDS, ...DAISY_BOARDS, ...RUN_BOARDS, ...NEAR_BOARDS, ...ELEMENT_BOARDS.flat()];
   const panel = patchTry({ put: id => wear(sewnFeel(id)), now: () => feel.board });
   marks.push(panel.again);
   const open = button('Open the patchwork', () => app.ask('testing', { sees: true }));
@@ -528,7 +528,7 @@ export function feelPage(app: App) {
     moved: () => [...[slow, ...rhythm, whip, lag, hangs, leap, head, ...hitKnobs(), ...windKnobs(), pricks].filter(isMoved), ...movedKnobs(), ...reactMoved(), ...stackMoved(), ...rankKnobsMoved(), ...spreadMoved(), ...threadMoved(), ...largeMoved(), ...crowdMoved(), ...dreadMoved(), ...harderMoved(), ...fierceMoved(), ...remadeMoved(), ...mixMoved()],
     words: () => [...(TURNED.on === GAME.turned ? [] : [TURNED.on ? 'Combos: begin where the weapon is' : 'Combos: begin as before']), ...(weaving.on ? [] : ['Fight sounds: as before']), ...(newSounds.on === !!about?.sounds ? [] : [newSounds.on ? 'Fight sounds: the new ones' : 'Fight sounds: today’s']), ...boardWords(), ...hitStopWords(), ...inWords('', [slow, ...rhythm, whip, lag, hangs, leap, head, pricks]), ...movedWords(), ...reactWords(), ...stackWords(), ...rankMoved(), ...spreadWords(), ...threadWords(), ...largeWords(), ...crowdWords(), ...dreadWords(), ...harderWords(), ...tellsWords(), ...fierceWords(), ...remadeWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs()), ...mixWords()],
   });
-  patched.prepend(boards('Elements that run along', RUN_BOARDS), boards('Daisy Chain', DAISY_BOARDS), boards('Simmering Pot', POT_BOARDS));
+  patched.prepend(boards('Patches that look around them', NEAR_BOARDS), boards('Elements that run along', RUN_BOARDS), boards('Daisy Chain', DAISY_BOARDS), boards('Simmering Pot', POT_BOARDS));
   patched.append(more('Ready-made patchworks', boards('Chains and more', sewnNow().filter(id => !elsewhere.includes(id) && !isThrows(id))), boards('Areas of different shapes', AREA_BOARDS), boards('Tags: 2, 4 and 8 of one', TAG_BOARDS), boards('Few and many patches', PANEL_BOARDS)));
   // Another way needs the page to begin again, because boards, tooltips and pictures were made for the first one.
   const priced = document.createElement('div'); priced.className = 'feel-knobs'; priced.append(sliderLine(pricks, remember));
