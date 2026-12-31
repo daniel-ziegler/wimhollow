@@ -469,7 +469,7 @@ export const bag: StartScreen = app => {
   const unfolds = () => {
     if (!game.gear || (open && !small())) return '';
     const shows = unfolded || belowChest(), used = inUse(mine(), bar, keptEmpty()), all = slotsIn(game.bag, bar), special = !shows ? bestRank(unseen) : null, only = small();
-    const button = `<button type="button" class="unfold" data-at="unfold" aria-expanded="${shows}" aria-label="${shows ? 'Close your inventory' : 'Open your inventory'}">${only ? '' : ARROW(shows)}${only || shows ? `<span>Inventory${shows ? ` <b class="${used >= all ? 'full' : ''}">${used}/${all}</b>` : ''}</span>` : ''}<kbd>${only ? 'I' : 'Tab'}</kbd>${special ? `<i class="waits" data-rank="${special}">${gem(special)}</i>` : ''}</button>`;
+    const button = `<button type="button" class="unfold" data-at="unfold" aria-expanded="${shows}" aria-label="${shows ? 'Close your inventory' : 'Open your inventory'}">${only ? '' : ARROW(shows)}${only || shows ? `<span>Inventory${shows ? ` <b class="${used >= all ? 'full' : ''}">${used}/${all}</b>` : ''}</span>` : ''}<kbd>I</kbd>${special ? `<i class="waits" data-rank="${special}">${gem(special)}</i>` : ''}</button>`;
     const head = only && menus.onEdge ? `<div class="heads">${button}${menuButton()}</div>` : button;
     if (!shows) return head;
     const cells = carry.inBag();
@@ -1310,11 +1310,6 @@ export const bag: StartScreen = app => {
     e.preventDefault(); e.stopImmediatePropagation();
     tip.act();
   }, true);
-  // Tab unfolds the inventory above the hotbar. Shift and Tab still go through the buttons, and so does Tab for whoever is among them.
-  addEventListener('keydown', e => {
-    if (e.code !== 'Tab' || small() || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || open || !game.gear || busy() || (document.activeElement?.matches(':focus-visible') && !hotbar.contains(document.activeElement))) return;
-    e.preventDefault(); if (!e.repeat) { leaveBench(); unfold(!unfolded); }
-  });
   // While the bag is open, the keys for walking and fighting must not reach the world behind it.
   addEventListener('keydown', e => {
     if (open && e.target instanceof HTMLInputElement && e.target.closest('.patchwork .finds')) { e.stopImmediatePropagation(); if (e.code === 'Enter' || e.code === 'Escape' && !boardPage()?.clears()) e.target.blur(); return; }
