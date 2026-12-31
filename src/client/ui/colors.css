@@ -7,7 +7,7 @@
 #colors button { min-height: 0; border: 3px solid var(--ink); color: var(--ink); cursor: pointer; }
 #colors * { min-width: 0; }
 #colors input { min-height: 0; padding: 0; }
-.picking #hud, .picking #labels span { visibility: hidden; }
+.picking #hud, .picking #labels { visibility: hidden; }
 .picking #hud * { visibility: hidden !important; }
 #side #recolor { border: 3px solid #1d1830; background: #d9ae78; }
 #side #recolor:hover { background: var(--button-top); }

@@ -4,20 +4,25 @@ import type { Adventure } from '../adventure';
 import { RARE_WOODS, RARITIES as IN_TREES } from '../chopping';
 import { onYard } from '../craft-yard';
 import { HOMES, type HomeId } from '../planters';
-import { CROP_IDS, lovesShade, RIPE, WILD_KINDS } from '../crops';
+import { CROP_IDS, cropOf, lovesShade, RIPE, WILD_KINDS } from '../crops';
 import { isItemId, isRecipeId, itemInfo, itemsOf, listItems, recipesOf, TOOLS, toolSlotOf, type ItemId, type Items, type RecipeId } from '../items';
 import { ORES, type Ore } from '../mining';
 import type { Thing, ThingKind } from '../things';
 import type { Player } from '../world';
-import { COOKS } from '../cooks';
-import { FROM, isCraft, KNACKS, type Craft } from '../professions';
+import { FROM, isCraft, KNACKS, type Craft, type KnackId } from '../professions';
+import { beside } from '../station';
 import { keepPicked, pickedBy, setLearned } from './skills';
 import { DISH_IDS, EMPTY_BOOK } from '../dishes';
 import { emptyBar, hasPlaced } from './bag';
 import { hastenTrees, wish as fromTrees } from './chopping';
 import { spawnFoe } from './combat';
-import { loseLadle, setSkill, skillOf, writeBook } from './cooking';
+import { alwaysBoost, loseLadle, setSkill, skillOf, writeBook } from './cooking';
 import { farming } from './farming';
+import { begins } from './garden';
+import { gardenerPace } from './ghost-gardener';
+import { far } from '../numbers';
+import { chestsBeside, ghostPace } from './ghost-cook';
+import { putIn } from './storage';
 import { BACK_AFTER_MS } from './gathering';
 import { wish as fromRocks } from './mining';
 import { hastenRequests } from './requests';
@@ -36,8 +41,8 @@ const RARE_AT: readonly (readonly [right: number, up: number])[] = [[-14.5, 6], 
 
 /** How much faster than usual things grow, and come back. */
 export const SPEEDS = [1, 10, 100] as const;
-/** What the page can ask for. dishes: which the recipe book shows, almost: all but the Dewberry Compote. cook: your cooking level, from 1. foe: an enemy comes, for what a dish does in a fight. knows: only these recipes. find: this falls out of every rock and tree, and null is as usual. tool: this one, and none of the others of its kind. */
-export type YardAsk = { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'almost' | 'none' } | { cook: number } | { /** You are at this level of it, with nothing picked. */ craft: Craft; level: number } | { foe: true } | { /** A new shrine beside you, and you are at this level with the XP for the next (client/ui/level-up.ts). */ shrine: number };
+/** What the page can ask for. dishes: which the recipe book shows, almost: all but the Dewberry Compote. ready: one of READY below. foe: an enemy comes, for what a dish does in a fight. knows: only these recipes. find: this falls out of every rock and tree, and null is as usual. tool: this one, and none of the others of its kind. */
+export type YardAsk = { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'almost' | 'none' } | { ready: ReadyId } | { /** You are at this level of it, with nothing picked. */ craft: Craft; level: number } | { foe: true } | { /** A new shrine beside you, and you are at this level with the XP for the next (client/ui/level-up.ts). */ shrine: number };
 
 /** The boards of the stages where people have their first level-up, and a later one (stages.ts). */
 const SEWN: Record<'first' | 'later', Pick<Board, 'spaces' | 'pieces'>> = {
@@ -60,6 +65,56 @@ function putShrine(adventure: Adventure, player: Player, level: number) {
   adventure.add('shrine', x, z, { name: `yard${++shrines}` });
   const at = adventure.land.nearestFree(onYard(4.5, -8.4).x, onYard(4.5, -8.4).z);
   adventure.moveTo(player, at.x, at.z);
+}
+
+/** Trials that begin ready to play, beside the station: your cooking level and picks, and what is in the chest there. */
+interface Ready { /** Cooking without this. */ craft?: Craft; level: number; picks: readonly KnackId[]; chest?: Items; /** Every dish comes out delicious or better, so that nobody waits for luck. */ lucky?: true }
+const READY = {
+  ghost: { level: 10, picks: ['another_one', 'saved_spices', 'ghost_cook'], chest: { heartbeet: 45, starberry: 15, dewberry: 15, cloudberry: 12, glowcap: 12, bellsquash: 12, grumble_honey: 12, edelweiss: 12, spirit_salt: 40 } },
+  exquisite: { level: 16, picks: ['slow_cooking', 'strong_spices', 'two_tricks', 'exquisite'], lucky: true },
+  // Everything in the garden is planted by you and ripe.
+  gardener: { craft: 'farming', level: 10, picks: ['cloud_pail', 'good_soil', 'ghost_gardener'], chest: { heartbeet: 3 } },
+  harvest: { craft: 'farming', level: 16, picks: ['full_baskets', 'one_of_a_kind', 'giants', 'right_back'] },
+} satisfies Record<string, Ready>;
+export type ReadyId = keyof typeof READY;
+/** A ghost cooks this fast here, so that nobody has to wait five minutes to see it. */
+const GHOST_MS = 20_000, GARDENER_MS = 5000;
+/** Puts a chest with these in it right beside a station. */
+function fill(adventure: Adventure, fire: Thing, chest: Items) {
+  for (const [across, ahead] of [[3, 0.3], [-3, 0.3], [2.2, 1.6], [-2.2, 1.6], [1.4, 1.9], [-1.4, 1.9]] as const) {
+    const to = beside(fire, across, ahead), spot = adventure.spotFor('storage_chest', to.x, to.z);
+    if (!spot) continue;
+    const made = adventure.add('storage_chest', spot.x, spot.z);
+    if (!chestsBeside(adventure, fire).includes(made)) { adventure.remove(made); continue; }
+    for (const [item, many] of listItems(chest)) putIn(adventure, made, item, many);
+    return;
+  }
+}
+/** The plot beside the pond is full of ripe heartbeets, one of them huge, and all that grows there is theirs. chest: what is in the one for their ghost. */
+function gardenReady(adventure: Adventure, player: Player, chest?: Items) {
+  gardenerPace.waits = GARDENER_MS;
+  const planters = [...adventure.thingsOf('planter')], plot = planters.filter(t => t.state.bed && !t.state.long), middle = { x: plot.reduce((sum, t) => sum + t.x, 0) / plot.length, z: plot.reduce((sum, t) => sum + t.z, 0) / plot.length };
+  for (const one of planters) if (plot.includes(one) || cropOf(one)) adventure.change(one, { ...begins(adventure, player), ...(plot.includes(one) && { crop: 'heartbeet', giant: one === plot[0] ? 1 : 0 }), stage: RIPE, lit: 0 });
+  if (chest && !adventure.thingsOf('storage_chest').some(t => far(t, middle) < 4)) for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, 2]] as const) {
+    const spot = adventure.spotFor('storage_chest', middle.x + dx, middle.z + dz);
+    if (!spot) continue;
+    const made = adventure.add('storage_chest', spot.x, spot.z);
+    for (const [item, many] of listItems(chest)) putIn(adventure, made, item, many);
+    break;
+  }
+  const to = adventure.land.nearestFree(middle.x + 1, middle.z + 1.6);
+  adventure.moveTo(player, to.x, to.z);
+}
+function getReady(adventure: Adventure, player: Player, id: ReadyId) {
+  const { craft = 'cooking', level, picks, chest, lucky }: Ready = READY[id], fire = [...adventure.thingsOf('cooking_fire')][0];
+  ghostPace.every = GHOST_MS; alwaysBoost(adventure, lucky === true);
+  askYard(adventure, player, { craft, level }); keepPicked(adventure, player, picks); adventure.news('knacks', { picked: [...picks] }, player);
+  if (craft === 'farming') { gardenReady(adventure, player, chest); return; }
+  askYard(adventure, player, { dishes: 'almost' });
+  if (!fire) return;
+  if (chest) { for (const old of chestsBeside(adventure, fire)) adventure.remove(old); fill(adventure, fire, chest); }
+  const goal = beside(fire, 0.2, 1.5), to = adventure.land.nearestFree(goal.x, goal.z);
+  adventure.moveTo(player, to.x, to.z);
 }
 
 interface State { speed: number; at: number; told: boolean }
@@ -159,8 +214,8 @@ export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
     for (const id of known) if (all.includes(id)) adventure.learn(id);
   }
   if ('dishes' in ask) { if (ask.dishes !== 'all') loseLadle(adventure); writeBook(adventure, { ...EMPTY_BOOK, made: ask.dishes === 'none' ? [] : DISH_IDS.filter(id => ask.dishes === 'all' || id !== 'dewberry_compote') }); }
-  if ('cook' in ask && COOKS[ask.cook - 1]) setSkill(adventure, player, { learned: COOKS[ask.cook - 1]!.from, made: skillOf(adventure, player).made });
-  if ('craft' in ask && isCraft(ask.craft)) { const { craft } = ask, from = FROM[craft][ask.level - 1]; if (from !== undefined) { keepPicked(adventure, player, pickedBy(adventure, player).filter(id => KNACKS[id].craft !== craft)); setLearned(adventure, player, craft, from); } }
+  if ('ready' in ask && Object.hasOwn(READY, ask.ready)) getReady(adventure, player, ask.ready);
+  if ('craft' in ask && isCraft(ask.craft)) { const { craft } = ask, from = FROM[craft][ask.level - 1]; if (from !== undefined) { keepPicked(adventure, player, pickedBy(adventure, player).filter(id => KNACKS[id].craft !== craft)); if (craft === 'cooking') setSkill(adventure, player, { learned: from, made: skillOf(adventure, player).made }); else setLearned(adventure, player, craft, from); } }
   if ('foe' in ask) [0, 1, 2, 3, 4, 5, 6, 7].some(i => spawnFoe(adventure, 'cub', player.x - Math.cos(i * 0.8) * 3, player.z + Math.sin(i * 0.8) * 3));
   if ('shrine' in ask) putShrine(adventure, player, Math.min(9, Math.max(1, Math.floor(Number(ask.shrine)) || 1)));
   if ('tool' in ask && isItemId(ask.tool)) hold(adventure, player, ask.tool);
