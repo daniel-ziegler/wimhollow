@@ -89,6 +89,14 @@ const gateArch = (): Shape[] => [
   part(block(1.05, 0.66, 0.1, 0.06), woods[3], 0, 2.62, 0.17), ...impFace(0, 2.62, 0.23, 0.72), ...[-1, 1].map(s => put(part(new THREE.ConeGeometry(0.11, 0.42, 9), stones[4]), [s * 0.46, 3.06, 0.17], [0, 0, -s * 0.45])),
   ...flags(V(-1.5, 2.36, 0.1), V(-0.55, 2.4, 0.16), 0.12, 3, 0.26), ...flags(V(0.55, 2.4, 0.16), V(1.5, 2.4, 0.1), 0.12, 3, 0.26),
 ];
+/** The old city's doors, which hum as long as the Tollstorm goes on: pillars of stone with a spiral of gold, and between them slabs with a bolt on them. Open, they have sunk into the ground. */
+const stormPillar = (): Shape[] => [
+  part(new THREE.CylinderGeometry(0.95, 1.05, 0.34, 8), stones[1], 0, 0.17), part(new THREE.CylinderGeometry(0.66, 0.78, 2.9, 8), stones[2], 0, 1.75), part(new THREE.CylinderGeometry(0.92, 0.72, 0.32, 8), stones[3], 0, 3.3),
+  part(torus(0.74, 0.06, 6, 20).rotateX(Math.PI / 2), golds[0], 0, 0.62), part(torus(0.69, 0.05, 6, 20).rotateX(Math.PI / 2), golds[0], 0, 2.9), part(ball(0.34), violets[2], 0, 3.74), part(torus(0.36, 0.05, 6, 16).rotateX(Math.PI / 2), golds[1], 0, 3.6),
+];
+const bolt = (y: number): Shape[] => ([[-0.02, 0.36, 0.5], [0.05, 0, -0.62], [-0.05, -0.34, 0.5]] as const).map(([x, up, lean]) => put(part(block(0.1, 0.46, 0.06, 0.02), golds[2]), [x, y + up, 0.3], [0, 0, lean]));
+const stormDoor = (): Shape[] => [part(block(1.06, 2.5, 0.5, 0.06), stones[1], 0, 1.25), part(block(0.84, 2.1, 0.56, 0.05), stones[2], 0, 1.27), part(block(1.1, 0.16, 0.6, 0.04), golds[0], 0, 2.5), ...bolt(1.4)];
+const stormDoorOpen = (): Shape[] => [part(block(1.06, 0.1, 0.5, 0.03), stones[1], 0, 0.03), part(block(1.1, 0.06, 0.6, 0.02), golds[0], 0, 0.08)];
 /** A floor on four legs with a ladder and a roof of big leaves. */
 const lookout = (): Shape[] => [
   ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([x, z]) => [pole(V(x! * 0.78, 0, z! * 0.66), V(x! * 0.6, 1.62, z! * 0.52), 0.1, woods[1]), pole(V(x! * 0.6, 1.62, z! * 0.52), V(x! * 0.6, 2.72, z! * 0.52), 0.065, woods[2])]),
@@ -584,7 +592,7 @@ export const ISLE_SHAPES = {
   stairlogs: () => ({ solid: [...logStairs(), ...besideStairs(leaves[2])] }), stairstones: () => ({ solid: [...stoneStairs(), ...besideStairs(leaves[2])] }), stairroots: () => ({ solid: [...rootStairs(), ...besideStairs(violets[1])] }), staircombs: () => ({ solid: [...combStairs(), ...besideStairs(leaves[2])] }), warrug: () => ({ solid: warRug() }), drum: () => ({ solid: drum() }), rack: () => ({ solid: rack() }), roundbed: () => ({ solid: roundBed() }), bentbed: () => ({ solid: bentBed() }),
   wall: () => ({ solid: wall() }), wallface: () => ({ solid: wall(true) }), gatearch: () => ({ solid: gateArch() }), lookout: () => ({ solid: lookout() }), cookpot: () => ({ solid: cookpot() }), logseat: () => ({ solid: logSeat() }), bedroll: () => ({ solid: bedroll() }), bunting: () => ({ solid: bunting() }),
   chieftent: () => ({ solid: chiefTent() }), throne: () => ({ solid: throne() }), crates: () => ({ solid: crates() }), loot: () => ({ solid: loot() }),
-  stakesdown: () => ({ solid: lying() }),
+  stakesdown: () => ({ solid: lying() }), stormpillar: () => ({ solid: stormPillar() }), stormdoor: () => ({ solid: stormDoor() }), stormdooropen: () => ({ solid: stormDoorOpen() }),
   horn: () => ({ solid: smallHorn() }),
   horndown: () => ({ solid: [pole(V(0, 0, 0), V(0.05, 0.36, 0), 0.075, woods[1]), ...horn([V(-0.62, 0.42, 0.3), V(-0.4, 0.12, 0.36), V(0, 0.1, 0.4), V(0.4, 0.2, 0.42), V(0.6, 0.36, 0.5)], 0.055, 0.29), ...splinters(woods[2], 4)] }),
   lampred: worn => lamp(corals[2], golds[2], worn), lampgold: worn => lamp(golds[1], golds[3], worn), lampteal: worn => lamp(teals[2], teals[3], worn), lampout: () => lamp(null),

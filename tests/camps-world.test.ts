@@ -4,7 +4,9 @@ import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { CAMP_SITES, campAt, inCamp, onSite } from '../src/rules/camps-land';
 import { STEP_MS } from '../src/rules/config';
 import { nextNight } from '../src/rules/daytime';
-import { densOf, impsIn } from '../src/rules/features/combat';
+import { wayTo } from '../src/client/allies/way';
+import { bossesOf, type BossKind } from '../src/rules/features/bosses';
+import { densOf, heal, impsIn } from '../src/rules/features/combat';
 import { openTrail } from '../src/rules/features/guide';
 import { CAMPS, stagesOf } from '../src/rules/features/camp-grounds';
 import { CALLS } from '../src/rules/features/rally';
@@ -79,11 +81,21 @@ it('keeps the chest of the Too-Quiet Camp shut until its whole alarm is over, al
 }, 120_000);
 
 it('has every camp within reach of the way that leads there, with no home of others in it', () => {
-  const { adventure } = begin(), { land } = adventure;
-  for (const site of CAMP_SITES) {
+  const w = begin(), { adventure } = w, { land } = adventure;
+  const reach = (site: (typeof CAMP_SITES)[number]) => {
     const end = site.joins.at(-1)!, from = land.nearestFree(end[0], end[1]), seen = new Set<string>(), all = [[Math.round(from.x * 2), Math.round(from.z * 2)]];
     for (const [a, b] of all) for (const [i, j] of [[a! + 1, b!], [a! - 1, b!], [a!, b! + 1], [a!, b! - 1]] as const) { const key = `${i},${j}`; if (seen.has(key) || Math.hypot(i / 2 - site.x, j / 2 - site.z) > 85 || !land.isFree(i / 2, j / 2, 0.35)) continue; seen.add(key); all.push([i, j]); }
-    for (const chest of adventure.thingsOf('camp_chest').filter(c => c.state.camp === site.id)) expect(all.some(([a, b]) => Math.hypot(a! / 2 - chest.x, b! / 2 - chest.z) < 1.6), `${site.id}: chest`).toBe(true);
+    return (at: { x: number; z: number }) => all.some(([a, b]) => Math.hypot(a! / 2 - at.x, b! / 2 - at.z) < 1.6);
+  };
+  // The storm doors stay shut until somebody has beaten the Tollstorm, and there is no way around them.
+  const ann = w.join('Ann'), late = CAMP_SITES.filter(s => s.id === 'barracks' || s.id === 'larder'), chestOf = (id: string) => adventure.thingsOf('camp_chest').find(c => c.state.camp === id)!;
+  expect(late).toHaveLength(2);
+  for (const site of late) { go(adventure, ann, site.id, GROUNDS[site.id].begins); w.run(300); expect(reach(site)(chestOf(site.id)), site.id).toBe(false); expect(reach(site)(onSite(site, [0, 34])), site.id).toBe(false); }
+  adventure.give(ann, { storm_pearl: 1 }); w.run(1500);
+  for (const site of late) { go(adventure, ann, site.id, GROUNDS[site.id].begins); w.run(300); expect(reach(site)(onSite(site, [0, 34])), `${site.id}: boss behind the gate`).toBe(false); }
+  for (const site of CAMP_SITES) {
+    const reached = reach(site);
+    for (const chest of adventure.thingsOf('camp_chest').filter(c => c.state.camp === site.id)) expect(reached(chest), `${site.id}: chest`).toBe(true);
     expect(densOf(adventure).finish().all.every(d => inCamp(site, d.x, d.z) < -8), `${site.id}: homes`).toBe(true);
   }
 }, 120_000);
@@ -102,4 +114,28 @@ it('takes people to a camp whose horn is blown, but nobody without a call, out o
   adventure.moveTo(ann, horn.x + 0.9, horn.z + 1); ask(ann, { blow: horn.id }); ask(bo, { come: 'terraces' });
   expect(isThere(bo)).toBe(true); expect(isThere(cy)).toBe(false);
   w.run(CALLS); ask(cy, { come: 'terraces' }); expect(isThere(cy)).toBe(false);
+}, 120_000);
+
+it('leads from the storm doors to all three late bosses, and gives everyone who was there their part once', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), bo = w.join('Bo'), here = [ann, bo], has = (item: 'rose_binding' | 'star_sapphire') => here.map(p => adventure.bag(p)[item] ?? 0);
+  const boss = (kind: BossKind) => bossesOf(adventure).find(b => b.kind === kind)!, beatIt = (kind: BossKind) => {
+    for (let i = 0; i < 4000 && boss(kind).act !== 'beaten'; i++) { for (const p of here) { boss(kind)['hitBy'].add(p.id); heal(adventure, p, 500); } if (!boss(kind)['untouched']) boss(kind)['suffer'](ann.id, 400, 0, false); w.run(100); }
+    expect(boss(kind).act, kind).toBe('beaten'); w.run(9000);
+  };
+  openTrail(adventure, 'done'); for (const p of here) adventure.give(p, { needle: 1 });
+  adventure.give(ann, { storm_pearl: 1 }); w.run(1500);
+  for (const [id, kind, many] of [['barracks', 'knightshift', 1], ['larder', 'snufferer', 2]] as const) {
+    const site = CAMP_SITES.find(s => s.id === id)!, into = () => { const from = onSite(site, [0, 11]), to = onSite(site, [0, 26]); return wayTo(adventure.land, adventure.land.nearestFree(from.x, from.z), to, 2) !== null; };
+    for (const p of here) go(adventure, p, id, GROUNDS[id].begins); w.run(300);
+    expect(into(), `${id}: gate`).toBe(false);
+    for (const imp of stagesOf(adventure).get(id)!.foesHere) beat(imp);
+    w.run(1500); expect(into(), `${id}: open gate`).toBe(true);
+    for (const p of here) go(adventure, p, id, [0, 27]); w.run(3000);
+    beatIt(kind); expect(has('rose_binding'), kind).toEqual([many, many]);
+    for (const p of here) adventure.moveTo(p, FAR.x, FAR.z); w.run(1000);
+  }
+  expect(here.map(p => adventure.hasLearned(p, 'nightglass_daggers'))).toEqual([false, false]);
+  for (const [away, long] of [[26, 1000], [3, 4000]] as const) { for (const p of here) { const at = adventure.land.nearestFree(map.mantis!.x + away * 0.7, map.mantis!.z + away * 0.7); adventure.moveTo(p, at.x, at.z); } w.run(long); }
+  expect(boss('seamantis')['late']).toBe('midnight');
+  beatIt('seamantis'); expect(here.map(p => adventure.hasLearned(p, 'nightglass_daggers'))).toEqual([true, true]);
 }, 120_000);

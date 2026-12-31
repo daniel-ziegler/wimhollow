@@ -1,4 +1,5 @@
 // On the lands where people play, everything can be walked to.
+import type { Thing } from '../src/rules/things';
 import { expect, it } from 'vitest';
 import { isOnBridge } from '../src/rules/brook';
 import { USE_REACH } from '../src/rules/config';
@@ -15,8 +16,10 @@ it.each(['prototype', 'gear', 'wide', 'intro', 'divided'] as const)('everything 
   for (const door of adventure.thingsOf('moon_door')) adventure.change(door, { open: true });
   // Ondalo's beach is shut off until somebody rides there in the canoe and opens its gate.
   openBeachGate(adventure);
+  // The chests of two camps are behind storm doors until the Tollstorm is beaten, which camps-world.test.ts tries before and after.
+  const shut = (t: Thing) => t.kind === 'camp_chest' && (t.state.camp === 'barracks' || t.state.camp === 'larder');
   // Fences, boats and lamps of a camp may stand where nobody has to go. Its ways in are tried in camps-world.test.ts.
-  const canReach = reached(world.land), things = [...adventure.things.values()].filter(t => t.kind !== 'ruin_stone' && t.kind !== 'cave_stone' && !(t.kind === 'landmark' && t.state.camp));
+  const canReach = reached(world.land), things = [...adventure.things.values()].filter(t => t.kind !== 'ruin_stone' && t.kind !== 'cave_stone' && !(t.kind === 'landmark' && t.state.camp) && !shut(t));
   expect(things.length).toBeGreaterThan(50);
   // The middle of a fence garden is further from its edge than that of other things.
   expect(things.filter(t => !canReach(t, t.kind === 'garden' ? 4 : USE_REACH))).toEqual([]);

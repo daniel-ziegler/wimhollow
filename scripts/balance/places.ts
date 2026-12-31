@@ -9,7 +9,7 @@ import { stagesOf } from '../../src/rules/features/camp-grounds';
 import { kindOf } from '../../src/rules/features/kinds';
 import { SPIRIT } from '../../src/rules/spirit';
 import { CAMP_SITES, localTo, onSite } from '../../src/rules/camps-land';
-import { GROUNDS, type At, type IsleId } from '../../src/rules/isles-land';
+import { GROUNDS, type At, type GameIsle } from '../../src/rules/isles-land';
 import { LANDS, WORLDS } from '../../src/rules/lands';
 import type { Land } from '../../src/rules/land';
 import { levelThere } from '../../src/rules/hard-places';
@@ -20,7 +20,9 @@ import { equip } from './fight';
 
 SPIRIT.on = true;
 type Goal = { go: At } | { hit: string; at: At } | { open: At } | /** Stays there until a chest has come up. */ { hold: At } | { clear: true };
-const PLANS: { readonly [I in IsleId]: readonly Goal[] } = {
+const PLANS: { readonly [I in GameIsle]: readonly Goal[] } = {
+  barracks: [{ go: [0, -36] }, { go: [0, -30] }, { go: [-13, -20] }, { hit: 'drum', at: [-20.4, -10] }, { go: [-19, -12] }, { go: [0, -30] }, { go: [13, -20] }, { hit: 'drum', at: [20.4, -10] }, { go: [19, -12] }, { go: [8, 0] }, { clear: true }, { open: [3.4, 7.4] }],
+  larder: [{ go: [0, -36] }, { go: [0, -30] }, { go: [-19, -13] }, { go: [0, -6] }, { go: [19, 0] }, { clear: true }, { go: [13, -2.6] }, { go: [11, 5] }, { go: [5, 8.4] }, { open: [3.6, 8.8] }],
   supper: [{ go: [0, -8] }, { go: [0, -1.6] }, { clear: true }, { open: [3.4, 3.4] }],
   pier: [{ go: [0.8, -12.6] }, { go: [3.4, -6.6] }, { go: [3.6, -2.2] }, { go: [3, 3.4] }, { clear: true }, { open: [1.6, 6.4] }],
   ring: [{ go: [0, -8] }, { clear: true }, { open: [1.6, 7.4] }],
@@ -51,9 +53,9 @@ function wayTo(land: Land, from: { x: number; z: number }, to: { x: number; z: n
   return step > 0.3 ? wayTo(land, from, to, near, 0.25) : null;
 }
 const COMES = new Set(['wind', 'pounce', 'slash', 'bounce', 'crouch', 'spring', 'snarl', 'snap', 'slap', 'rush', 'blow']);
-const siteOf = (id: IsleId) => CAMP_SITES.find(s => s.id === id)!, onIsle = (id: IsleId, at: At) => onSite(siteOf(id), at);
+const siteOf = (id: GameIsle) => CAMP_SITES.find(s => s.id === id)!, onIsle = (id: GameIsle, at: At) => onSite(siteOf(id), at);
 const LAND = LANDS[WORLDS.divided](), MOST_MS = 420_000;
-function run(id: IsleId, people: number, gear: keyof typeof GEAR, seed: number, say = false) {
+function run(id: GameIsle, people: number, gear: keyof typeof GEAR, seed: number, say = false) {
   let now = 1e12;
   const { pieces } = GEAR[gear]!, luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), marks: { mark: Mark; until: number; sees: number }[] = [], world = new World(LAND as never);
   const heard = (m: { t: string; feature?: string; news?: { t?: string; mark?: Mark; ms?: number; says?: string; text?: string }; text?: string }) => {
@@ -65,9 +67,9 @@ function run(id: IsleId, people: number, gear: keyof typeof GEAR, seed: number, 
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: luck, ...quiet(), tell: heard, failed: (what: string, e: unknown) => { throw new Error(`${what}: ${(e as Error).stack}`); } } as never, true, true);
   const weapon = WEAPONS[pieces.some(([item]) => item === 'moonsliver') ? 'moonsliver' : 'thorn_sword'], hurt = Array<number>(people).fill(0);
   const bots = Array.from({ length: people }, (_, i) => { const p = world.join(`P${i}`, 0); adventure.joined(p); const missing = equip(adventure, p, pieces); if (missing.length) throw new Error(`Doesn't fit: ${missing}`); return { p, seq: 0, had: 0, sees: new Map<number, boolean>(), states: new Map<number, string>(), dash: 0, dashAt: 0, way: null as { x: number; z: number } | null, wayAt: 0, down: false, was: { x: 0, z: 0 }, wasAt: 0, off: 0, offUntil: 0 }; });
-  const start = onIsle(id, GROUNDS[id].begins), back = () => bots.forEach(({ p }) => { if (Math.hypot(p.x - start.x, p.z - start.z) > 58) adventure.moveTo(p, start.x, start.z); });
+  const start = onIsle(id, GROUNDS[id].begins), back = () => bots.forEach(({ p }) => { if (Math.hypot(p.x - start.x, p.z - start.z) > 75) adventure.moveTo(p, start.x, start.z); });
   back(); for (const b of bots) b.had = healthOf(adventure, b.p).health;
-  adventure.step();
+  adventure.remember('late:open', true); adventure.step();
   const stageNow = () => stagesOf(adventure).get(id)!, plan = PLANS[id], began = stageNow().foesHere.length;
   let goal = 0, falls = 0, seconds = MOST_MS / 1000, stuck = '', since = now;
   for (let t = 0; t < MOST_MS; t += STEP_MS) {
