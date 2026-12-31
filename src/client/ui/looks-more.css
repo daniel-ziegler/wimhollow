@@ -131,3 +131,34 @@ html[data-look] #hud#hud#hud #split { --gold: var(--l-fill); }
 html[data-look] #hud#hud#hud #split .card { border-color: var(--l-line); background: var(--l-card); color: var(--l-card-text); }
 html[data-look] #hud#hud#hud #split header p { color: var(--l-card-dim); }
 html[data-look] #hud#hud#hud #split button { color: var(--l-ink); }
+/* ---- the old spirit's shop, in the look of Ondalo's wares ---- Both of its pages, things and what he knows. */
+html[data-look] {
+  #weapon-maps#weapon-maps#weapon-maps { --ink: var(--l-ink); --button: var(--l-button); --button-top: var(--l-button-top); --button-lit: var(--l-button-top); border-color: var(--l-window-line); background: var(--l-window); box-shadow: var(--l-window-shadow); color: var(--l-card-text); }
+  #weapon-maps#weapon-maps::before { border-color: var(--l-stitch); }
+  #weapon-maps#weapon-maps .in { border-color: var(--l-page-line); background: var(--l-page); box-shadow: var(--l-page-shadow); }
+  #weapon-maps#weapon-maps .in > h2 { color: var(--l-text); }
+  #weapon-maps#weapon-maps .sub { color: var(--l-dim); }
+  #weapon-maps#weapon-maps :is(.shut, .back) { border-color: var(--l-line); background: var(--l-button); color: var(--l-ink); }
+  #weapon-maps#weapon-maps .tabs button { border-color: var(--l-line); background: var(--l-tab); color: var(--l-tab-text); }
+  #weapon-maps#weapon-maps .tabs [aria-pressed=true] { background: var(--l-tab-on); color: var(--l-tab-on-text); }
+  #weapon-maps#weapon-maps .list button { border-color: var(--l-slot-line); background: var(--l-slot); box-shadow: var(--l-slot-shadow); color: var(--l-card-text); }
+  #weapon-maps#weapon-maps .list button:hover:not(:disabled) { background: var(--l-over); }
+  #weapon-maps#weapon-maps .list button[aria-pressed=true] { border-color: var(--l-pick); background: var(--l-over); box-shadow: 0 0 0 1.5px var(--l-pick), var(--l-slot-shadow, 0 0 transparent); }
+  #weapon-maps#weapon-maps .list small, #weapon-maps#weapon-maps .list button:not(.own, .known, .made, .sold) em { color: var(--l-card-dim); }
+  #weapon-maps#weapon-maps .list .far { border-color: var(--l-dim); background: var(--l-empty); box-shadow: none; color: var(--l-dim); }
+  #weapon-maps#weapon-maps .list .far :is(small, em) { color: var(--l-dim); }
+  #weapon-maps#weapon-maps .list .far img { opacity: .55; }
+  #weapon-maps#weapon-maps .one { border-color: var(--l-card-line); background: var(--l-card); box-shadow: var(--l-card-shadow); }
+  #weapon-maps#weapon-maps :is(header p, li small, .also) { color: var(--l-card-dim); }
+  #weapon-maps#weapon-maps :is(.foot, h4) { border-color: var(--l-card-rule); }
+  #weapon-maps#weapon-maps .riddles li:not(.far) { background: var(--l-card-box); }
+  #weapon-maps#weapon-maps .buy:not(:disabled) { border-color: var(--l-ink); background: var(--l-button); box-shadow: inset 0 .35rem 0 var(--l-button-top), 0 .18rem 0 var(--l-ink); color: var(--l-ink); }
+  #weapon-maps#weapon-maps .buy:disabled { border-color: transparent; background: var(--l-card-box); color: var(--l-card-dim); }
+}
+/* In a narrow window: the names of what he wants take their own line above the number, and long ones in the list don't push the lines around them out. */
+#weapon-maps .list { grid-auto-rows: max-content; }
+#weapon-maps .list button { height: auto; }
+#weapon-maps .tells.mount { overflow: hidden auto; align-items: safe center; }
+@media (max-width: 1279px) { #weapon-maps .pairs li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 .5rem; line-height: 1.15; } #weapon-maps .pairs img { grid-row: span 2; } }
+@media (min-width: 900px) and (max-width: 1100px) { #weapon-maps { width: min(50rem, 72vw); } }
+@media (max-width: 1279px) and (min-width: 640px) { #weapon-maps .mount img { width: min(30%, 11rem); } #weapon-maps .mount p { margin-top: .2rem; font-size: .86rem; line-height: 1.22; } }
