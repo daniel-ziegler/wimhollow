@@ -29,7 +29,7 @@ export const BARKGUARD: Kind = {
   radius: 0.52, target: 0.85, stroll: 0.9, sight: 0, lose: 13, roam: 16, sprout: 750,
   range: 2.1, wind: BARK.slam.wind, lock: 0, pounce: BARK.rush.run, leap: BARK.rush.long, bite: 0.8,
   hurt: 260, dead: 800, temper: Infinity, madPush: 0, killPush: 2, together: 1, tufts: false, opens: true,
-  // Only in the combat lab until Tobias has tried it.
+  // Its few homes are in ../rares.ts.
   forest: null,
   steady: () => true, struck: () => true,
   takes: ({ facing }, angle, hit) => hit.damage * (isShielded(facing, angle) ? BARK.front : BARK.behind),
