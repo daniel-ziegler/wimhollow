@@ -8,6 +8,7 @@ import { byWater, isThirsty } from '../rules/features/farming';
 import { cookIn, cookStageOf, smellsSoup } from './cook';
 import type { FarmStep } from '../rules/features/farm-steps';
 import type { GoalsNews } from '../rules/features/goals';
+import { lateHome, type LateKind } from '../rules/features/late';
 import { BASICS } from '../rules/recipe-book';
 import { STATION } from '../rules/station';
 import { cookbook, mixOf } from './ui/cooking-page';
@@ -246,7 +247,23 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
     const garden = things.find(t => t.kind === 'garden' && placeOfGarden(String(t.state.board)) === 'garden6'), up = garden && atOld(game, String(garden.state.board));
     return [...old, { text: up?.cave ? INSIDE : 'Solve the puzzle up on the mountain', done: false, id: 'mountain', story: true, reached: () => rang() || Boolean(game.bag.sky_bell), about: 'now.mountain', places: up?.places ?? big(garden) }];
   }
-  return solved < puzzles.length ? [...old, { text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [] }] : old;
+  const late = lateGoals(game, told);
+  return solved < puzzles.length ? [...old, ...late, { text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [] }] : [...old, ...late];
+}
+/** The level from which Wim leads people to the storm doors. Until then he leaves them alone, and the goals only say what waits there. */
+const LATE_FROM = 9;
+/** What comes after the story: the two bosses behind the storm doors, in whichever order, and then the Midnight Seamantis. */
+function lateGoals(game: Game, told: GoalsNews): Goal[] {
+  const { late } = told, { map } = game.land, { level } = standingOf(game);
+  // The way back to the market comes first, which is the end of the story.
+  if (!late || mendStageOf(game) === 'ready') return [];
+  const beaten = (kind: LateKind) => late.beaten.includes(kind), now = (kind: LateKind) => () => TOLD.get(game)?.late?.beaten.includes(kind) === true;
+  const at = (kind: LateKind) => () => { const to = lateHome(map, kind); return to && fightOf(game).boss?.resting !== false ? [{ x: to.x, z: to.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; };
+  // Two far doors at once, so people choose. Wim leads to the first.
+  const doors = ([['knightshift', 'Beat the Knightshift, behind the storm door in the far west', 'now.watch'], ['snufferer', 'Beat the Snufferer, behind the storm door in the far south', 'now.lamps']] as const)
+    .filter(([kind]) => !beaten(kind)).map(([kind, text, about], i): Goal => ({ text, done: false, id: kind, quest: true, ...(level >= LATE_FROM && { story: true as const }), ...(i === 0 && level >= LATE_FROM && { leads: 'late.doors' as const }), reached: now(kind), about, places: at(kind) }));
+  if (doors.length) return [...doors, ...(level < 10 ? [{ text: 'Reach level 10 before you face them', count: `${level}/10`, done: false, id: 'late-level', about: 'now.stronger' as const, reached: () => standingOf(game).level >= 10, places: () => [] }] : [])];
+  return beaten('midnight') ? [] : [{ text: 'The Seamantis is awake again. Face her in her glade', done: false, id: 'midnight', story: true, reached: now('midnight'), about: 'now.midnight', leads: 'late.midnight', places: at('midnight') }];
 }
 /** What you do for each step of farming and cooking (rules/features/farm-steps.ts), in short, for when it is done. */
 const FARMED: Readonly<Record<FarmStep, string>> = { pick: 'Pick a plant that grows wild', plant: 'Plant your new seed', water: 'Water your plant', harvest: 'Harvest your plant', book: 'Read the recipe book', cook: 'Cook your first dish', grow: 'Upgrade your cooking fire', kitchen: `Build a ${STATION[2]!.name}`, oven: `Build a ${STATION[3]!.name}` };

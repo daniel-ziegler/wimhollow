@@ -6,8 +6,8 @@ import { oldPuzzles } from './cave-doors';
 import { listItems, type ItemId, type Items, type RecipeId, type WearSlot } from '../items';
 import { MOMENTS } from '../teaches';
 import { INTRO_SPOTS } from '../intro-land';
-import { entranceOf } from '../camps-land';
-import type { IsleId } from '../isles-land';
+import { entranceOf, onSite } from '../camps-land';
+import type { GameIsle } from '../isles-land';
 import type { Land } from '../land';
 import { far } from '../numbers';
 import type { Placed } from '../patchwork';
@@ -22,6 +22,8 @@ import { fillBar, hasLookedAt, hasPlaced } from './bag';
 import { backAt, type BossKind } from './bosses/boss';
 import { cairnsIn } from './cairns';
 import { after, movesText, solve as wayOut } from './cairn-stones';
+import { lateHome, openLate, type LateKind } from './late';
+import { mended } from './mending';
 import { besideRiver } from './canoe';
 import { openBeachGate } from './beach-gate';
 import { hasCook } from '../cook';
@@ -87,7 +89,9 @@ export interface Stage {
   /** It begins with the last blow, and the game does the rest as always: the fall, the prizes and what comes after. What it brings stands in `gets` for the later stages. */
   readonly falls?: true;
   /** It begins on the way to this camp. Only on land that has it. */
-  readonly camp?: IsleId;
+  readonly camp?: GameIsle;
+  /** After the story, just inside the inner gate of a late boss. `both`: with the two behind the doors beaten. Only on land that has them. */
+  readonly late?: 'open' | 'both';
   /** How far on the way to the ruined market. Only on land that has it. */
   readonly market?: MarketStage;
   /** The cook in the Mushroom Hollow has taught them. */
@@ -106,7 +110,9 @@ const besideSign = (old: Pick<Old, 'x' | 'z' | 'wide' | 'deep'>): Spot => { cons
 const atSign = (board: string) => (a: Adventure): Spot => besideSign(gardensOf(a.land.map, true).find(g => g.id === board)!);
 const { mantis, ram, boss } = { mantis: (a: Adventure) => a.land.map.mantis!, ram: (a: Adventure) => a.land.map.ram!, boss: (a: Adventure) => a.land.map.boss! };
 
-const atCampOf = (id: IsleId) => (a: Adventure): Spot => { const site = a.land.map.camps?.find(c => c.id === id); return site ? entranceOf(site) : CAMP; };
+/** Just inside the ring where it fights, or below the glade. */
+const atLate = (kind: LateKind) => (a: Adventure): Spot => { const { map } = a.land, site = map.camps?.find(c => c.id === (kind === 'knightshift' ? 'barracks' : 'larder')); return kind === 'midnight' ? below(mantis(a), 14) : site ? onSite(site, [0, 19]) : CAMP; };
+const atCampOf = (id: GameIsle) => (a: Adventure): Spot => { const site = a.land.map.camps?.find(c => c.id === id); return site ? entranceOf(site) : CAMP; };
 
 export const STAGES: readonly Stage[] = [
   { id: 'waking', part: 'The first trail', name: 'Waking up', about: 'Wim calls you, and the first puzzle waits', step: 'puzzle' },
@@ -166,6 +172,8 @@ export const STAGES: readonly Stage[] = [
   { id: 'camp-shields', name: 'The Shield Wall', about: 'One holds the shields in front, the others go around. For three or four', camp: 'shields', at: atCampOf('shields') },
   { id: 'camp-well', name: 'The Sunken Chest', about: 'Wind it up while they come over the bridges. For three or four', camp: 'well', at: atCampOf('well') },
   { id: 'camp-brothers', name: 'The Two Brothers', about: 'Both have to fall together. For four', camp: 'brothers', at: atCampOf('brothers') },
+  { id: 'camp-barracks', name: 'The Night Watch', about: 'The way to the Knightshift. For four, after the Tollstorm', camp: 'barracks', at: atCampOf('barracks') },
+  { id: 'camp-larder', name: 'Where the Lamps Went', about: 'The way to the Snufferer. For four, after the Tollstorm', camp: 'larder', at: atCampOf('larder') },
   { id: 'camp-town', name: 'Kettle Cliff', about: 'The town of the imps. The largest camp, for three or four', camp: 'town', at: atCampOf('town') },
 
   {
@@ -199,10 +207,14 @@ export const STAGES: readonly Stage[] = [
   { id: 'tollstorm-falls', name: 'The Tollstorm falls', about: 'One hit beats it. See what it leaves behind', at: a => below(ram(a), 4), beats: 'bellwether', falls: true, xp: 220, gets: { storm_pearl: 1, yellow_pendant: 1 } },
   { id: 'after-bellwether', name: 'All bosses beaten', about: 'Explore, craft and solve the puzzles left', at: a => below(ram(a), 10), beats: 'bellwether', just: true },
   { id: 'ending', name: 'The end of the alpha', about: 'Go to the round gate in the market with Wim', at: a => (a.land.map.market === 'large' ? fromMarket(7.7, 19, westBy(a.land.map)) : fromMarket(TOWER.r - 1.6, TOWER.u + 2.6, westBy(a.land.map))), market: 'seen' },
+  // After the story. At level 10 with what the way there gives, which is less than these ask for: the camps and rare finds bring the rest.
+  { id: 'knightshift', part: 'After the story', name: 'The Knightshift', about: 'He waits behind the Night Watch in the far west. For four at level 10', at: atLate('knightshift'), level: 10, late: 'open' },
+  { id: 'snufferer', name: 'The Snufferer', about: 'It hides where the lamps went, in the far south. For four at level 10', at: atLate('snufferer'), late: 'open' },
+  { id: 'midnight', name: 'The Midnight Seamantis', about: 'Back in the first glade, once both are beaten. For four at level 10', at: atLate('midnight'), late: 'both' },
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
 /** The stages that a land has a place for. */
-export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.nearly || map.divided) && (!['cook', 'stump-spirit', 'spirit-mount', 'riddles', 'mount-bridge'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
+export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.late || !!lateHome(map, 'knightshift')) && (!s.nearly || map.divided) && (!['cook', 'stump-spirit', 'spirit-mount', 'riddles', 'mount-bridge'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
 export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === id);
 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);
@@ -297,6 +309,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     outfits.ask!(adventure, player, { choose: 'forest_warden' });
   }
   if (won('bellwether')) clearMist(adventure);
+  if (stage.late) { mended(adventure, player); openLate(adventure, player, stage.late === 'both'); }
   if (stage.rides) giveSteed(adventure, player);
   if (stage.been) hasWalked(adventure, player, (x, z) => stage.been!.includes(riddlePlaceAt(land, x, z)));
   if (all.cooks && hasCook(land.map)) { thank(adventure, player); setSpiritStage(adventure, player, id === 'stump-spirit' ? 'sent' : 'done'); }

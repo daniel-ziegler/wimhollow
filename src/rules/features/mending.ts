@@ -41,6 +41,9 @@ function makeRoom(adventure: Adventure) {
   }
 }
 
+/** Their half of the city stands already, for whoever begins after that. */
+export const mended = (adventure: Adventure, player: Player) => moves(adventure, player, 'done');
+
 export const mending: Feature = {
   gear: true,
   joined(adventure, player) {

@@ -79,11 +79,21 @@ it('keeps the chest of the Too-Quiet Camp shut until its whole alarm is over, al
 }, 120_000);
 
 it('has every camp within reach of the way that leads there, with no home of others in it', () => {
-  const { adventure } = begin(), { land } = adventure;
-  for (const site of CAMP_SITES) {
+  const w = begin(), { adventure } = w, { land } = adventure;
+  const reach = (site: (typeof CAMP_SITES)[number]) => {
     const end = site.joins.at(-1)!, from = land.nearestFree(end[0], end[1]), seen = new Set<string>(), all = [[Math.round(from.x * 2), Math.round(from.z * 2)]];
     for (const [a, b] of all) for (const [i, j] of [[a! + 1, b!], [a! - 1, b!], [a!, b! + 1], [a!, b! - 1]] as const) { const key = `${i},${j}`; if (seen.has(key) || Math.hypot(i / 2 - site.x, j / 2 - site.z) > 85 || !land.isFree(i / 2, j / 2, 0.35)) continue; seen.add(key); all.push([i, j]); }
-    for (const chest of adventure.thingsOf('camp_chest').filter(c => c.state.camp === site.id)) expect(all.some(([a, b]) => Math.hypot(a! / 2 - chest.x, b! / 2 - chest.z) < 1.6), `${site.id}: chest`).toBe(true);
+    return (at: { x: number; z: number }) => all.some(([a, b]) => Math.hypot(a! / 2 - at.x, b! / 2 - at.z) < 1.6);
+  };
+  // The storm doors stay shut until somebody has beaten the Tollstorm, and there is no way around them.
+  const ann = w.join('Ann'), late = CAMP_SITES.filter(s => s.id === 'barracks' || s.id === 'larder'), chestOf = (id: string) => adventure.thingsOf('camp_chest').find(c => c.state.camp === id)!;
+  expect(late).toHaveLength(2);
+  for (const site of late) { go(adventure, ann, site.id, GROUNDS[site.id].begins); w.run(300); expect(reach(site)(chestOf(site.id)), site.id).toBe(false); expect(reach(site)(onSite(site, [0, 34])), site.id).toBe(false); }
+  adventure.give(ann, { storm_pearl: 1 }); w.run(1500);
+  for (const site of late) { go(adventure, ann, site.id, GROUNDS[site.id].begins); w.run(300); expect(reach(site)(onSite(site, [0, 34])), `${site.id}: boss behind the gate`).toBe(false); }
+  for (const site of CAMP_SITES) {
+    const reached = reach(site);
+    for (const chest of adventure.thingsOf('camp_chest').filter(c => c.state.camp === site.id)) expect(reached(chest), `${site.id}: chest`).toBe(true);
     expect(densOf(adventure).finish().all.every(d => inCamp(site, d.x, d.z) < -8), `${site.id}: homes`).toBe(true);
   }
 }, 120_000);
