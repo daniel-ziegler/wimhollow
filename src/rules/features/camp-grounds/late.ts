@@ -68,8 +68,8 @@ export const larder: Camp = {
     for (const [r, u] of [[7.4, -33.6], [-7, -24.4], [-26, -9.4], [26, 5.4], [-4.4, 7]] as const) s.put('deadwood', r, u, FRONT + r);
     const hollows: readonly { look: LampLook; at: readonly [number, number]; who: readonly Who[] }[] = [
       { look: 'lampgold', at: [5.4, -26.4], who: [['whirl', 'elite', 0, -29], ['thistlurk', 'veteran', -4, -27.4], ['thistlurk', 'veteran', 3.4, -31], ['hive', 'veteran', 1, -25.4]] },
-      { look: 'lampteal', at: [-22.6, -8.6], who: [['prismhorn', 'elite', -19, -13], ['drizzlepot', 'veteran', -23, -12], ['whirl', 'veteran', -16.4, -10.6], ['thistlurk', 'veteran', -20.6, -9.4]] },
-      { look: 'lampred', at: [23, 5], who: [['huffball', 'elite', 20, 1], ['hive', 'veteran', 23.6, -1.4], ['thistlurk', 'elite', 17, 2.6]] },
+      { look: 'lampteal', at: [-22.6, -8.6], who: [['prismhorn', 'elite', -19, -13], ['drizzlepot', 'elite', -23, -12], ['whirl', 'veteran', -16.4, -10.6], ['thistlurk', 'veteran', -20.6, -9.4]] },
+      { look: 'lampred', at: [23, 5], who: [['huffball', 'champion', 20, 1], ['hive', 'elite', 23.6, -1.4], ['thistlurk', 'elite', 17, 2.6]] },
     ];
     const squads = hollows.map(({ look, at, who }) => {
       const lamp = s.put(look, ...at), squad = s.squad(who, { near: 6.5 });

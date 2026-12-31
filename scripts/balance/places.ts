@@ -22,7 +22,7 @@ SPIRIT.on = true;
 type Goal = { go: At } | { hit: string; at: At } | { open: At } | /** Stays there until a chest has come up. */ { hold: At } | { clear: true };
 const PLANS: { readonly [I in GameIsle]: readonly Goal[] } = {
   barracks: [{ go: [0, -36] }, { go: [0, -30] }, { go: [-13, -20] }, { hit: 'drum', at: [-20.4, -10] }, { go: [-19, -12] }, { go: [0, -30] }, { go: [13, -20] }, { hit: 'drum', at: [20.4, -10] }, { go: [19, -12] }, { go: [8, 0] }, { clear: true }, { open: [3.4, 7.4] }],
-  larder: [{ go: [0, -36] }, { go: [0, -30] }, { go: [-19, -13] }, { go: [0, -6] }, { go: [19, 0] }, { clear: true }, { open: [3.6, 8.8] }],
+  larder: [{ go: [0, -36] }, { go: [0, -30] }, { go: [-19, -13] }, { go: [0, -6] }, { go: [19, 0] }, { clear: true }, { go: [13, -2.6] }, { go: [11, 5] }, { go: [5, 8.4] }, { open: [3.6, 8.8] }],
   supper: [{ go: [0, -8] }, { go: [0, -1.6] }, { clear: true }, { open: [3.4, 3.4] }],
   pier: [{ go: [0.8, -12.6] }, { go: [3.4, -6.6] }, { go: [3.6, -2.2] }, { go: [3, 3.4] }, { clear: true }, { open: [1.6, 6.4] }],
   ring: [{ go: [0, -8] }, { clear: true }, { open: [1.6, 7.4] }],
@@ -67,7 +67,7 @@ function run(id: GameIsle, people: number, gear: keyof typeof GEAR, seed: number
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: luck, ...quiet(), tell: heard, failed: (what: string, e: unknown) => { throw new Error(`${what}: ${(e as Error).stack}`); } } as never, true, true);
   const weapon = WEAPONS[pieces.some(([item]) => item === 'moonsliver') ? 'moonsliver' : 'thorn_sword'], hurt = Array<number>(people).fill(0);
   const bots = Array.from({ length: people }, (_, i) => { const p = world.join(`P${i}`, 0); adventure.joined(p); const missing = equip(adventure, p, pieces); if (missing.length) throw new Error(`Doesn't fit: ${missing}`); return { p, seq: 0, had: 0, sees: new Map<number, boolean>(), states: new Map<number, string>(), dash: 0, dashAt: 0, way: null as { x: number; z: number } | null, wayAt: 0, down: false, was: { x: 0, z: 0 }, wasAt: 0, off: 0, offUntil: 0 }; });
-  const start = onIsle(id, GROUNDS[id].begins), back = () => bots.forEach(({ p }) => { if (Math.hypot(p.x - start.x, p.z - start.z) > 58) adventure.moveTo(p, start.x, start.z); });
+  const start = onIsle(id, GROUNDS[id].begins), back = () => bots.forEach(({ p }) => { if (Math.hypot(p.x - start.x, p.z - start.z) > 75) adventure.moveTo(p, start.x, start.z); });
   back(); for (const b of bots) b.had = healthOf(adventure, b.p).health;
   adventure.remember('late:open', true); adventure.step();
   const stageNow = () => stagesOf(adventure).get(id)!, plan = PLANS[id], began = stageNow().foesHere.length;
