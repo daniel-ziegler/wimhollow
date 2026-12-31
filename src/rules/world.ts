@@ -4,7 +4,7 @@ import { Land, type Body, type Changes, type Cleared, type Move } from './land';
 import { tileAt, type Scenery, type WorldMap } from './map';
 import { OBJECTS, type ObjectKind, type PlacedObject } from './objects';
 import { nearestOn, solidRadius } from './things';
-import { isPerched, landingOn } from './waterfall';
+import { freeLanding, isPerched } from './waterfall';
 
 export type Refusal = 'far' | 'taken' | 'water' | 'someone' | 'full' | 'gone';
 
@@ -88,7 +88,7 @@ export class World {
     if (map.wild) for (const item of map.scenery) if (item.kind === 'oak' || item.kind === 'hollowtree' || item.kind === 'bush') this.choppable.set(item.id, item);
   }
 
-  join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...landingOn(this.land.map), facing: 0 }): Player {
+  join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...freeLanding(this.land.map, this.players.values()), facing: 0 }): Player {
     const spot = isPerched(this.land.map, at.x, at.z) ? { x: at.x, z: at.z } : this.land.nearestFree(at.x, at.z);
     const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, story: 0, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, quick: 1, charge: Infinity, dash: 0, dashWay: { dx: 0, dz: 0 }, run: { left: 0, since: 0, count: 0 }, dodge: 0, dashes: 0, face: null, pull: PULL.most, pulled: [0, 0], lunge: { left: 0, steps: 0, later: 0 }, stride: 1 };
     this.players.set(player.id, player);
