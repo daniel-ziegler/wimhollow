@@ -8,6 +8,8 @@ Read this before you hand anything to a person to try. A test link opens the gam
 
 **Windows and menus have a list of their own,** `/?test=screens` (`client/fresh-screens.ts`): one line for each window, opened in the state that it is about. It works like `/?test=rest`, but the bar stays while a window is open, which then begins below it. `npm run lab:opens -- --parts screens` tries them all.
 
+**What one night brought has a list too,** `/?test=tonight` (`client/fresh-tonight.ts`), for the morning after: about 20 stops from all the other lists, the best first. `stop('its-id', 'What to look at.')` takes a line of another list with its name and round, so an answer counts in both. `more(…)` is for anything else that has an address. Add a stop when something new is worth a minute of somebody’s morning, and `npm run lab:opens -- --parts tonight` tries them all.
+
 **One address, always logged in, and it shows the lab.** `/?test=…` at the prototype's address shows the newest build of the **lab**, the branch named in `src/rules/lab.ts`, with things that aren't in the normal game yet. Only the page comes from there (`src/server/lab.ts`). Comments, answers and the login stay the prototype's, and since a test page runs in the browser alone, no shared world meets the lab. A push to that branch is there about a minute later, without a merge. If the lab doesn't answer, the prototype's own page opens (the header `X-Lab` says why). So:
 
 - What you merge into `prototype` shows on the test pages once the lab branch has it too.
