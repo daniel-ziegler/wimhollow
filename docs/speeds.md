@@ -51,6 +51,17 @@ To find out *why* a place is slow, use the other test, `/?alone&dev&speed-test`.
 
 `client/behind.ts` shows friends and enemies a little later where news comes unevenly, up to 0.25 and 0.12 seconds more than usual, and goes back by itself. In a simulated busy wifi friends stood still in 13% of all pictures before and in 1% with it, and in a slow one far away in 23% and 3%. To try it with other delays, change those in `tests/lag.test.ts`.
 
+## Finding what holds a picture up: `npm run hitches`
+
+It plays the game in a browser without a person (walking, fights, bosses, camps, windows), and for each of the slowest pictures names the code that took the time. A build with readable names comes first:
+
+```
+npx vite build --minify false --outDir /tmp/readable --emptyOutDir
+npm run hitches -- --dir /tmp/readable forest windows
+```
+
+`PLAYS` in `scripts/hitches.mjs` has all names. `--slow 4` slows the processor down to a quarter, `--show 8` lists more pictures, `--more '&explore'` adds to the address, and `--gpu` draws for real, on a computer with a graphics card. Without it nothing is drawn, so the numbers say nothing about the chip. Run at most two at once on four processors, and compare only runs made in the same way.
+
 ## How it works
 
 - `client/speed-watch.ts` counts pictures by how long they took, in all and for each square of 16 tiles, and keeps the 6 slowest of each minute. Counting takes far less than a tenth of a millisecond a picture. The graphics chip is timed for one second in fifteen, where the browser allows it. After any error it stops until the page is loaded again.

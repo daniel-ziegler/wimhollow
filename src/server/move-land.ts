@@ -1,10 +1,12 @@
 // Moves a saved world to newer land. This happens once, when a world starts whose land in lands.ts has changed.
 // Going back to older code doesn't undo it. The server keeps a copy from before (`keep`), which "Bring back the last world" returns to. docs/guide/live-game.md says in which order.
+import { GRANDS } from '../rules/areas-map';
+import { isBloom } from '../rules/blooms';
 import { beside, cairnsSpot } from '../rules/features/cairns';
 import { HOLLOW_FIRST } from '../rules/hollow';
 import { partsOf } from '../rules/hollow-wide';
 import { Land } from '../rules/land';
-import { LANDS, type LandName } from '../rules/lands';
+import { LANDS, STAYED, type LandName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
 import { GREATS } from '../rules/solid-rocks';
 import { thingInfo, type Thing } from '../rules/things';
@@ -24,6 +26,10 @@ export function mayFollow(from: LandName, to: LandName) {
   const [family, number] = from.split('-'), [next, later] = to.split('-');
   return family === next ? Number(later) > Number(number) : BRANCHES[from]?.includes(to) ?? false;
 }
+/** Where worlds stay whose land has a newer one that they may not go to: at the last of their own. */
+const STAYS: { readonly [From: string]: LandName } = { 'divided camped': STAYED };
+/** The land that a save on this one stands on from now on, if new worlds begin on `newest`. Those with camps stay on just their own, because the camps stand elsewhere on each, where people may have built. */
+export const goesOn = (from: LandName, newest: LandName): LandName => (from.startsWith('camped-') ? from : STAYS[`${from.split('-')[0]} ${newest.split('-')[0]}`] ?? newest);
 const BRANCHES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-13': ['gear-1', 'gear-2'], 'wide-8': ['intro-1', 'intro-2', 'intro-3', 'intro-4'], 'wide-9': ['intro-2', 'intro-3', 'intro-4'], 'wide-10': ['intro-3', 'intro-4'] };
 const AROUND = 1.2; // tiles kept free of trees, bushes and rocks around what people built
 
@@ -64,6 +70,8 @@ export function moveLand(db: Database, to: LandName, wild: Kept<WildSave>, save:
       const before = make(from);
       // First of all, so that everything below finds it where it belongs.
       const went = goAlong(before, map, save, adventure);
+      // The places where glowcaps grow in groups are other ones on other land, so they are laid anew (features/sprouts.ts).
+      adventure?.note('sprouts:glowcaps', false);
       const objects = save.objects(), were = new Map(before.scenery.map(s => [s.id, s]));
       // Numbers that still mean the same tree, bush or rock.
       const shared = new Set(map.scenery.filter(({ id, x, z }) => { const was = were.get(id); return was?.x === x && was.z === z; }).map(s => s.id)), hollowMoved = moveHollow(before, map, shared, wild, adventure);
@@ -78,6 +86,9 @@ export function moveLand(db: Database, to: LandName, wild: Kept<WildSave>, save:
       const built = [...objects.map(o => ({ x: o.x + 0.5, z: o.z + 0.5 })), ...things.filter(t => t.kind !== 'pickup' && t.kind !== 'loot' && !ofHollow(t))];
       for (const s of map.scenery)
         if (!shared.has(s.id) && (s.kind === 'oak' || s.kind === 'hollowtree' || s.kind === 'bush' || s.kind === 'rock') && built.some(b => Math.hypot(b.x - s.x, b.z - s.z) < (s.shape === undefined ? s.radius : GREATS[s.shape]!.wide * s.size) + AROUND)) wild.fell(s.id);
+      // A wide flower only makes room for what people made. What lies in the wild goes beside it, below.
+      const made = built.filter(b => !('kind' in b) || !/^(wild_|ore_rock|hideaway|waystone)/.test(String(b.kind)));
+      for (const s of map.scenery) if (isBloom(s) && !shared.has(s.id) && made.some(b => Math.hypot(b.x - s.x, b.z - s.z) < GRANDS[s.look!]!.room * s.size + AROUND)) wild.fell(s.id);
       const land = new Land(map, objects, wild.changes());
       const stoodAt = ({ id, x, z }: Thing): [number, number] => { const at = went.get(id); return at ? [at.x, at.z] : [x, z]; };
       for (const { id, kind, x, z } of things) if (went.has(id) && !/^(wild_|ore_rock|pickup|loot)/.test(kind)) wild.clear(land.clear(Math.floor(x), Math.floor(z)));

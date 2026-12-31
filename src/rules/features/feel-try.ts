@@ -87,7 +87,7 @@ export function crowdText({ foes, still, apart, boss, only, half }: Crowd): stri
 }
 
 /** The main hands with a blade or a head, which a patch's Fireball and knives come off. */
-const THROWN_BY = ['moonsliver', 'thorn_sword', 'harvest_sickle', 'acorn_maul', 'bellringer', 'greatsword', 'frostfang', 'edelweiss_spear', 'storm_staff', 'cloud_staff'] as const satisfies readonly ItemId[];
+const THROWN_BY = ['moonsliver', 'nightglass_daggers', 'thorn_sword', 'harvest_sickle', 'acorn_maul', 'bellringer', 'greatsword', 'frostfang', 'edelweiss_spear', 'storm_staff', 'cloud_staff'] as const satisfies readonly ItemId[];
 type ThrowsId = `throws_${(typeof THROWN_BY)[number]}`;
 /** The same few patches around each of them: every 4th hit throws a Fireball and three knives. Picking another one of them keeps the patches, see sewnFor(). */
 const THROWS = Object.fromEntries(THROWN_BY.map(weapon => [`throws_${weapon}`, { name: 'Every 4th hit throws', pieces: [[weapon, 0, weapon === 'acorn_maul' || weapon === 'bellringer' ? 0 : 1, 0], ['blue_pendant', 2, 4, 3], ['leather_boots', 4, 0, 1], ['woodpecker', 4, 5, 3], ['domino', 4, 3, 2], ['fireball_patch', 3, 4, 0], ['knife_patch', 3, 3, 0], ['bead_string', 1, 2, 0], ['glass_bead', 2, 3, 1]] }])) as unknown as { readonly [I in ThrowsId]: { readonly name: string; readonly pieces: readonly Row[] } };
@@ -147,6 +147,8 @@ const SEWN = {
   only_lightning: { name: 'Lightning', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['lightning_patch', 2, 2, 0]] },
   only_life: { name: 'Life', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['life_patch', 2, 2, 0]] },
   only_wind: { name: 'Wind', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['wind_patch', 2, 2, 0]] },
+  daggers_shadow: { name: 'Nightglass Daggers with Shadow', pieces: [['nightglass_daggers', 3, 2, 0], ['leather_boots', 0, 6, 0], ['shadow_patch', 2, 2, 0]] },
+  rose_four: { name: 'Four patches on a rose quartz sword', pieces: [['moonsliver', 2, 3, 0], ['yellow_pendant', 6, 0, 0], ['leather_boots', 5, 6, 0], ['lightning_patch', 1, 3, 0], ['ladybird', 3, 3, 0], ['stag_beetle', 1, 4, 0], ['spinning_top', 3, 4, 2]] },
   only_shadow: { name: 'Shadow', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['shadow_patch', 2, 2, 0]] },
   only_radiance: { name: 'Radiance', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['radiance_patch', 2, 2, 0]] },
   wind_fire: { name: 'Wind and Fire', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['wind_patch', 4, 3, 2], ['friendship_braid', 4, 2, 2]] },

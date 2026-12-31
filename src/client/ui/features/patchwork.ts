@@ -1,6 +1,7 @@
 // The page "Patchwork" in the bag, in worlds with gear: pockets, and the pieces that people lay in them and beside them.
 // Drag a piece with the mouse or a finger, or tap it and then a spot. It shows what would change before you let go. bag.ts gives the page its place.
 import { hands } from '../../hands';
+import { newItems } from '../new-items';
 import type { PatchworkNews } from '../../../rules/features/patchwork';
 import { buildFrom, type SlotBuild } from '../../../rules/features/build';
 import { COMBAT } from '../../../rules/features/in-combat';
@@ -17,11 +18,11 @@ import { gainsOf } from '../gains';
 import { shapedArt } from '../shaped-art';
 import { stripAt } from '../sideways';
 import { wearsAtOnce } from '../quick-gear';
-import { statsWith, stripOf } from '../stats';
+import { PATCHES, statsWith } from '../stats';
 import { itemEffects } from '../item-effects';
 import { chainRow, chainsOn } from '../chain-text';
 import { around } from '../kinds';
-import { INSTEAD, isAside, kindLine, MORE_TIPS, partsOf, patchLines, PICTURE, PINS, stayCalm, tipBody, tipText } from '../tip';
+import { INSTEAD, isAside, kindLine, MORE_TIPS, partsOf, patchLines, PICTURE, PINS, stayCalm, tipBody, tipText, weaponText } from '../tip';
 import { effectLines } from '../effect';
 import { isWait, stateEffects } from '../effects';
 import { RATE } from '../rate';
@@ -226,6 +227,8 @@ const triggers = (all: readonly Attached[], id: number, nameOf: (id: number) => 
   const sets = all.filter(a => a.tone === 'sets'), by = sets.filter(a => a.from === id), next = sets.filter(a => a.to === id && !a.quiet);
   return [...by.map(a => row('sets', nameOf(a.to), 'triggers it')), ...[...new Set(next.map(a => nameOf(a.from)))].map(name => row('sets', name, 'gets triggered'))];
 };
+/** Numbers of a worn weapon that its strip shows for each hit, and all those that are about the left click. */
+const IN_STRIP: readonly string[] = ['damage', 'healing'], OF_CLICKS: readonly string[] = [...IN_STRIP, 'jumps', 'speed', 'range', 'steals', 'crits', 'finales', 'opens', 'mirrors', 'brims', 'plates', 'finishes'];
 /** What a patch does where it is: the bonus, and then the penalty. What triggers it is left to its green arrow. */
 const ORDER: readonly Tone[] = ['gains', 'pays'];
 const doesHere = (all: readonly Attached[]) => [...new Set(all.filter(a => a.tone !== 'sets').sort((a, b) => ORDER.indexOf(a.tone) - ORDER.indexOf(b.tone)).flatMap(a => rowsOf(a.tone, ITEMS[a.item].name, a.effects)))];
@@ -307,7 +310,10 @@ export const patchwork: StartScreen = app => {
     const placed = board.pieces[id];
     if (placed?.item !== item) return null;
     const named = (o: number) => ITEMS[board.pieces[o]!.item].name, all = attachedOn(board), slot = wornIn(item), why = whyNot(board, id), head = `<h2>${ITEMS[item].name}</h2><p class="kind"><span><b>${kindLine(item)}</b></span></p>`;
-    if (slot) { const piece = buildFrom(board, game.worn).slots[slot]!; return `<div class="tip-text">${head}${stripOf(piece)}${numbersTable((sumOf(board).slots.find(s => s.slot === slot)?.facts ?? []).filter(f => slot !== 'weapon' || f.sort !== 'damage' || f.changed))}${effectLines(itemEffects(item, piece))}${gearLines(all.filter(a => a.to === id && a.tone !== 'sets' && !a.quiet), piece)}${triggers(all, id, named).join('')}${chainsOn(board).filter(c => c.by === slot).map(chainRow).join('')}${partsOf(item)}</div>`; }
+    // How many of its patches are there, as the last of what it always has.
+    if (slot) { const core = work(board).cores[slot], room = core?.placed === id ? `<div><dt>${PATCHES}</dt><dd>${core.used} of ${core.links}</dd></div>` : '', withRoom = (table: string) => (!room ? table : table ? table.replace(/<\/dl>$/, `${room}</dl>`) : `<dl class="stats">${room}</dl>`);
+      const piece = buildFrom(board, game.worn).slots[slot]!; const facts = (sumOf(board).slots.find(s => s.slot === slot)?.facts ?? []).filter(f => slot !== 'weapon' || !IN_STRIP.includes(f.sort) || f.changed), more = `${gearLines(all.filter(a => a.to === id && a.tone !== 'sets' && !a.quiet), piece)}${triggers(all, id, named).join('')}${chainsOn(board).filter(c => c.by === slot).map(chainRow).join('')}`;
+      return `<div class="tip-text">${head}${slot === 'weapon' ? weaponText(item, piece, withRoom(numbersTable(facts.filter(f => !OF_CLICKS.includes(f.sort)))), numbersTable(facts.filter(f => OF_CLICKS.includes(f.sort))), more) : `${withRoom(numbersTable(facts))}${effectLines(itemEffects(item, piece))}${more}${partsOf(item)}`}</div>`; }
     // What it does right here. The general text is for patches that do nothing yet, or that have an area.
     const does = work(board), chain = chainOn(board, id, does), starts = pieceOf(item)!.chain?.starts && chainsOn(board, does).find(c => c.from.includes(id)), lines = pieceOf(item)!.chain && !why ? starts ? [chainRow(starts)] : [tipBody(item, false), ...(chain ? [chain] : [])] : doesHere(all.filter(a => a.from === id));
     const area = does.areas.find(a => a.from === id), sewn = pieceOf(item)!.sewn;
@@ -615,6 +621,8 @@ export const patchwork: StartScreen = app => {
     const toneOf = (other: number) => { if (id !== null && !found.length && blamed.some(([a, b]) => (a === id && b === other) || (b === id && a === other))) return 'pays'; const all = found.length || id === null ? [] : tones.filter(a => (a.from === id && a.to === other) || (a.to === id && a.from === other)).map(a => a.tone); return all.includes('gains') || !all.length ? '' : all[0]!; };
     svg.classList.toggle('links', one);
     svg.querySelectorAll<HTMLElement>('.area').forEach(a => a.classList.toggle('on', Number(a.dataset.area) === id));
+    // As classes and not as :has() in the styles, with which the browser looks at the whole page again after every change.
+    svg.classList.toggle('one-area', svg.querySelector('.area.on') !== null); svg.classList.toggle('tells-one', svg.querySelector('.asked') !== null);
     svg.querySelectorAll<HTMLElement>('.piece').forEach(p => { const n = Number(p.dataset.piece), tone = one && on.has(n) ? toneOf(n) : ''; p.classList.toggle('linked', one && on.has(n)); p.classList.toggle('pays', tone === 'pays'); p.classList.toggle('sets', tone === 'sets'); });
     // The arrows of the patch that is pointed at move, so that it shows what each of them reaches, and so do those that reach it. What they give stands in the tooltip and below the board: words on the board covered it.
     svg.querySelectorAll<HTMLElement>('.arrow').forEach(a => a.classList.toggle('goes', !found.length && id !== null && (Number(a.dataset.arrow) === id || a.dataset.to === String(id))));
@@ -627,19 +635,23 @@ export const patchwork: StartScreen = app => {
   /** How tall each card on the right was when the drag began. */
   let tallest: number[] = [];
   /** Whether next steps are only numbers, because all of the panel wouldn't fit without scrolling. */
-  let brief = false, fitted = '';
+  let brief = false, fitted = '', opened = false;
   /** Looks whether everything fits. Not while something is held, so that nothing jumps then, and otherwise only after the picture with the change is there: the browser has to place the whole panel for it, and nobody should wait for that. */
   let fitting_ = 0, newestCards: ((short: boolean) => string) | null = null;
   function makeFit(cards: (short: boolean) => string) {
     newestCards = cards;
     if (held || fitting_) return;
-    if (!fitted) { fitNow(); return; }
+    if (!fitted || opened) { fitNow(); return; }
     fitting_ = requestAnimationFrame(() => setTimeout(() => { fitting_ = 0; if (open && !held && fitNow()) light(); }));
   }
   /** Returns whether it drew the panel again. */
   function fitNow(): boolean {
     const cards = newestCards!, all = cards(false), key = `${widths.key()} ${all}`; let wrote = false;
-    if (key === fitted || !sum.clientHeight) return false;
+    if (!sum.clientHeight) return false;
+    const anew = opened; opened = false;
+    // Opened again with nothing changed: everything is still as it fitted then. Trying it out again took up to 0.2 seconds.
+    if (key === fitted) return false;
+    if (anew) widths.begin();
     fitted = key;
     widths.settle(short => { brief = short; const html = short ? cards(true) : all; if (html !== drawnSum) { sum.innerHTML = drawnSum = html; wrote = true; } }, board.pieces.length, all.length, brief);
     return wrote;
@@ -826,7 +838,7 @@ export const patchwork: StartScreen = app => {
       more.length ? `<p class="extra"><b>Only one of each fits.</b> You also have: ${more.length > 2 ? `${more.reduce((sum, { n }) => sum + n, 0)} more patches` : more.map(({ item, n }) => `${n} × ${ITEMS[item].name}`).join(', ')}.</p>` : '']);
     follow();
     // Not as a part of the button, because taking away the button that was just pressed makes the browser place the whole page first.
-    for (const b of tray.querySelectorAll<HTMLElement>('[data-spare], [data-used]')) { const item = (b.dataset.spare ?? b.dataset.used) as ItemId, spare = !!b.dataset.spare; b.classList.toggle('on', spare && chosenItem === item); b.classList.toggle('gets', bagged.has(item)); b.classList.toggle('first', spare && shows?.item === item && !h); b.classList.toggle('powered', spare && !first && shows?.item === item && !h); }
+    for (const b of tray.querySelectorAll<HTMLElement>('[data-spare], [data-used]')) { const item = (b.dataset.spare ?? b.dataset.used) as ItemId, spare = !!b.dataset.spare; b.classList.toggle('on', spare && chosenItem === item); if (newItems.has(item)) b.dataset.new = item; else delete b.dataset.new; b.classList.toggle('gets', bagged.has(item)); b.classList.toggle('first', spare && shows?.item === item && !h); b.classList.toggle('powered', spare && !first && shows?.item === item && !h); }
     if (shows && !h) showHow(shows); else how.hide();
   }
   /** The board is still being sewn on, until then. */
@@ -1211,7 +1223,7 @@ export const patchwork: StartScreen = app => {
 
   page = {
     element, small,
-    show(value) { open = value; fitted = ''; if (open) { widths.begin(); how.opens(); if (newPocket.waits) { latest = came && hasPocket(came) ? came : board.spaces.at(-1) ?? null; newPocket.mark(false); } } else { latest = null; stop(); search = find.value = ''; role = null; take(null); praise = ''; how.hide(); PINS.changed(); } const sews = open && begins; if (sews) { begins = false; sewnAt = performance.now() + SEWS_MS + 700; } draw(); if (sews) sewOn(field); },
+    show(value) { open = value; if (open) { opened = true; how.opens(); if (newPocket.waits) { latest = came && hasPocket(came) ? came : board.spaces.at(-1) ?? null; newPocket.mark(false); } } else { latest = null; stop(); search = find.value = ''; role = null; take(null); praise = ''; how.hide(); PINS.changed(); } const sews = open && begins; if (sews) { begins = false; sewnAt = performance.now() + SEWS_MS + 700; } draw(); if (sews) sewOn(field); },
     begin() { begins = true; },
     clears() { const had = !!search; search = find.value = ''; if (had) draw(); return had; },
     control(code, shift) {

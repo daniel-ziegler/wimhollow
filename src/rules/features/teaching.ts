@@ -10,7 +10,7 @@ import { hasCook } from '../cook';
 import { isGem } from '../mining';
 import { hasWeaponMaps, MAP_IDS, WEAPON_MAPS, weaponOf } from '../weapon-maps';
 import { stepOf } from '../station';
-import { AFTER, COMES_WITH, FIRST, FROM_PARTS, FROM_TRADER, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, manyOf, MOMENTS, PENDANTS, TEACHES, WITH_NEEDLE, WITH_PENDANT } from '../teaches';
+import { AFTER, COMES_WITH, FIRST, FROM_BOSSES, FROM_MAPS, FROM_PARTS, FROM_TRADER, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, manyOf, MOMENTS, PENDANTS, TEACHES, WITH_NEEDLE, WITH_PENDANT } from '../teaches';
 import { PATCH_PARTS, PATCH_STEPS, type PatchStep } from '../patch-order';
 import type { Player } from '../world';
 import { hasPut } from './bag';
@@ -63,7 +63,7 @@ function handOut(adventure: Adventure, player: Player) {
   }
 }
 /** What no puzzle teaches, because one certain puzzle or an item does. */
-const keptOut = (adventure: Adventure): (RecipeId | undefined)[] => [...Object.values(ownOf(adventure)).map(t => t.recipe), ...Object.values(FROM_PARTS).flat(), ...(Object.keys(MOMENTS) as RecipeId[]), ...Object.values(COMES_WITH).flat(), ...FROM_TRADER, ...(adventure.intro ? INTRO_KEEPS : [])];
+const keptOut = (adventure: Adventure): (RecipeId | undefined)[] => [...Object.values(ownOf(adventure)).map(t => t.recipe), ...Object.values(FROM_PARTS).flat(), ...(Object.keys(MOMENTS) as RecipeId[]), ...Object.values(COMES_WITH).flat(), ...FROM_TRADER, ...FROM_MAPS, ...FROM_BOSSES, ...(adventure.intro ? INTRO_KEEPS : [])];
 /** The recipes that are left for the group, or for this person. */
 const leftFor = (adventure: Adventure, player?: Player): RecipeId[] => { const out = keptOut(adventure); return recipesOf(true).filter(id => !isForPatch(id) && !(player ? adventure.hasLearned(player, id) : adventure.knows(id)) && !out.includes(id) && !(needsPendant(RECIPES[id].makes) && !flows(adventure))); };
 /** The patches that are left for one person, only those whose step is open for them. */

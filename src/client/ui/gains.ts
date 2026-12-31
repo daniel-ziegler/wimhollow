@@ -11,7 +11,7 @@ import { energyIn, ITEMS, shieldSlot, WEAR_SLOTS, type ItemId, type WearSlot } f
 import { BONUS, pieceOf, PRICE, stepOf, TAG_IDS, TAG_STEPS, work, wornOn, type Board, type Change, type Core, type Tag } from '../../rules/patchwork';
 import { attachedOn, NAMES, PLENTY, signed, sumOf, type Fact } from './board-text';
 import { chainsOn, type Chain } from './chain-text';
-import { linesOf, STATS, toneOf, upper, type Effect } from './effect';
+import { inOne, STATS, toneOf, upper, type Effect } from './effect';
 import { bothOf, isWait, patchEffects } from './effects';
 import { percent } from './stats';
 import { bonusLines, bonusText, TAG_NAMES } from './tags';
@@ -38,7 +38,7 @@ export interface Gains {
 
 /** What a few stats are called among the facts of a piece (board-text.ts). */
 const FACTS: Readonly<Record<string, string>> = { quicker: 'speed', bigger: 'range' };
-const said = (effects: readonly Effect[]) => linesOf(effects).map(l => l.html).join(', ');
+const said = inOne;
 /** What a patch does, with whatever is bad about it in a line of its own. */
 const addedBy = (from: number, patch: ItemId, effects: readonly Effect[]): Added[] => { const bad = effects.filter(e => toneOf(e) === 'pays'), good = effects.filter(e => !bad.includes(e)); return [...(good.length ? [{ from, patch, text: said(good) }] : []), ...(bad.length ? [{ from, patch, text: said(bad), bad: true as const }] : [])]; };
 /** "2 × Cloth Heart, Seedling and Bluebell". */

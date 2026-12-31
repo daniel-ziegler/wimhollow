@@ -37,6 +37,15 @@
 #weapon-maps header img { flex: none; width: 5rem; height: 5rem; object-fit: contain; }
 #weapon-maps h3 { margin: 0; font: 600 1.35rem/1.1 Fredoka, sans-serif; }
 #weapon-maps header p { margin: .2rem 0 0; font-size: .85rem; color: #7a5130; }
+/* The whole mount beside its name, and the price in pairs, so that all of it shows without scrolling. */
+#weapon-maps .mount { display: flex; align-items: center; gap: 1rem; }
+#weapon-maps .mount img { flex: none; width: min(46%, 13rem); max-height: 100%; aspect-ratio: 1; border: 3px solid var(--ink); border-radius: 1.1rem; object-fit: cover; box-sizing: border-box; }
+#weapon-maps .mount p { margin: .4rem 0 0; }
+#weapon-maps .pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.2rem; }
+#weapon-maps .list .deer { background: #dfeaf6; }
+#weapon-maps .list .deer[aria-pressed=true] { background: #f1f7ff; }
+#weapon-maps .list .deer img { border-radius: .7rem; object-fit: cover; }
+#weapon-maps .tells .tip-text p { margin: .35rem 0 0; }
 #weapon-maps h4 { margin: .8rem 0 0; padding-top: .55rem; border-top: 2px dashed #dcc9a0; font: 600 1.1rem/1.2 Fredoka, sans-serif; }
 #weapon-maps ul { margin: .25rem 0 0; padding: 0; list-style: none; }
 #weapon-maps li { display: flex; align-items: center; gap: .6rem; min-height: 2.3rem; padding: .12rem 0; }
@@ -53,11 +62,22 @@
 #weapon-maps .shut { position: absolute; z-index: 1; right: -.5rem; top: -.5rem; }
 #weapon-maps :is(.shut, .back) svg { width: 1.2rem; height: 1.2rem; }
 #weapon-maps .back { display: none; }
+/* What the spirit knows. */
+#weapon-maps .tabs { display: flex; justify-content: center; gap: .5rem; margin: 0 0 .7rem; }
+#weapon-maps .tabs[hidden] { display: none; }
+#weapon-maps .tabs button { min-height: 2.75rem; padding: 0 1.1rem; border: 3px solid var(--ink); border-radius: 1.4rem; background: #2f7f83; color: #fbf3dc; font: 600 1.1rem/1 Fredoka, sans-serif; cursor: pointer; }
+#weapon-maps .tabs button[aria-pressed=true] { background: #f5e9d2; color: var(--ink); }
+#weapon-maps .list .sold em.none-yet { color: #7a5130; }
+#weapon-maps .riddles li { align-items: baseline; margin-top: .5rem; padding: .55rem .8rem; border-radius: .9rem; background: #f3e4c3; }
+#weapon-maps .riddles q { font-size: 1.05rem; line-height: 1.4; font-style: italic; quotes: '“' '”'; }
+#weapon-maps .riddles b { flex: none; color: #7a5130; }
+#weapon-maps .riddles .far { background: none; box-shadow: inset 0 0 0 2px #dcc9a0; color: #7a5130; }
+#weapon-maps .also { margin: .7rem 0 0; color: #7a5130; font-style: italic; }
 @media (max-width: 899px), (max-height: 559px) {
   #weapon-maps { right: 50%; translate: 50% -50%; width: min(46rem, calc(100vw - 1.6rem)); padding: .7rem; }
   #weapon-maps .in { padding: .7rem .6rem; }
 }
-@media (max-height: 559px) { #weapon-maps { top: 43%; height: calc(100dvh - 5rem); } #weapon-maps .sub { display: none; } #weapon-maps h2 { margin-bottom: .4rem; font-size: 1.2rem; } }
+@media (max-height: 559px) { #weapon-maps .tabs { margin-bottom: .4rem; } #weapon-maps { top: 43%; height: calc(100dvh - 5rem); } #weapon-maps .sub { display: none; } #weapon-maps h2 { margin-bottom: .4rem; font-size: 1.2rem; } }
 /* A low screen has no room for a part that stays. */
 @media (max-height: 559px) { #weapon-maps .one { overflow: hidden auto; } #weapon-maps .one article { height: auto; } #weapon-maps .tells { flex: none; overflow: visible; } }
 @media (max-width: 639px) {
@@ -68,4 +88,8 @@
   #weapon-maps.picked .list { display: none; }
   #weapon-maps .back { display: grid; position: absolute; right: .6rem; top: .6rem; }
   #weapon-maps header { padding-right: 3rem; }
+  #weapon-maps .mount { flex-direction: column; justify-content: center; text-align: center; }
+  #weapon-maps .mount img { width: auto; height: min(13rem, 19dvh); }
+  #weapon-maps .pairs li { display: grid; grid-template-columns: auto 1fr; gap: 0 .5rem; line-height: 1.15; }
+  #weapon-maps .pairs img { grid-row: span 2; }
 }

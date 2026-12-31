@@ -9,6 +9,9 @@ const WELL = 0.985;
 export class AllyBar {
   readonly element = document.createElement('i');
   private said = '';
+  /** Over whose head it is, on the screen, and how far it moved up from there for another one. */
+  x = 0; y = 0; private up = 0;
+  private on = false;
   constructor() {
     this.element.className = 'ally-bar';
     this.element.innerHTML = '<svg viewBox="0 0 32 30" aria-hidden="true"><path d="M16 27C5 19 2.5 14 3 9.5 3.5 5 7 2.8 10.2 3 13 3.2 15 5 16 7.5 17 5 19 3.2 21.8 3 25 2.8 28.5 5 29 9.5 29.5 14 27 19 16 27Z" fill="#ff9a4d" stroke="#1d1830" stroke-width="4"/></svg><em><b></b><u></u></em>';
@@ -16,9 +19,28 @@ export class AllyBar {
   show(who: number, well: number) {
     const low = well < hurtSign.below, on = well > 0 && (allyBars.heals || well < WELL), says = `${on} ${low} ${allyBars.heals} ${allyBars.meant === who} ${well.toFixed(3)}`;
     if (says === this.said) return;
-    this.said = says;
+    this.said = says; this.on = on;
     const { classList, style } = this.element;
     classList.toggle('on', on); classList.toggle('low', low); classList.toggle('heals', allyBars.heals); classList.toggle('meant', allyBars.meant === who);
     style.setProperty('--well', well.toFixed(3));
   }
+  /** Whoever stands lowest keeps their bar right over their head, and the others' move up as far as they have to, so that none covers another in a pile. */
+  static place(bars: AllyBar[], seconds: number) {
+    const shown = bars.filter(bar => bar.on && !bar.element.hidden).sort((a, b) => b.y - a.y), { wide, high } = sizeOf(shown[0]);
+    const placed: { x: number; y: number }[] = [];
+    for (const bar of shown) {
+      let { y } = bar;
+      // From below to above, so that moving out of the way of one never ends on another.
+      for (const other of placed.sort((a, b) => b.y - a.y)) if (Math.abs(other.x - bar.x) < wide && Math.abs(other.y - y) < high) y = other.y - high;
+      placed.push({ x: bar.x, y });
+      bar.up += (bar.y - y - bar.up) * (1 - Math.exp(-seconds * 14));
+    }
+    for (const bar of bars) bar.element.style.transform = `translate(-50%, -100%) translate(${bar.x.toFixed(1)}px, ${(bar.y - bar.up).toFixed(1)}px)`;
+  }
+}
+/** How large one is with a little room around it, in points of the screen. Measured about once a second, because the size of the interface can change. */
+let measured = { heals: false, wide: 0, high: 0, for: 0 };
+function sizeOf(bar: AllyBar | undefined) {
+  if (bar && (measured.for-- <= 0 || measured.heals !== allyBars.heals)) measured = { heals: allyBars.heals, wide: bar.element.offsetWidth + 6, high: bar.element.offsetHeight + 5, for: 60 };
+  return measured;
 }

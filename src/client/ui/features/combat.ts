@@ -1,4 +1,5 @@
 // Hearts, the Punch button and the sounds of a fight.
+import { bossAggro } from './aggro-boss';
 import { elementsOf } from '../../elements';
 import { WEAPONS } from '../../../rules/features/combat';
 import { kinOf } from '../../../rules/features/combat';
@@ -16,9 +17,9 @@ import { FightSounds } from './combat-sounds';
 import { menu } from '../menu';
 import { DamageNumbers } from './damage';
 import { StackMarks } from './stack-marks';
-import { bossAggro } from './aggro-boss';
 import { damagePage } from './damage-try';
 import { Hearts } from './hearts';
+import { armorSign } from './armor';
 import { LowHealth, pretend } from './low-health';
 import { GUARDED, HELPING } from '../../../rules/helping';
 import { knobsFor } from '../../tune';
@@ -40,7 +41,7 @@ export const combat: StartScreen = app => {
   const later = new Later();
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
-  const damage = new DamageNumbers(app), stacks = new StackMarks(app), eyes = bossAggro(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
+  const damage = new DamageNumbers(app), stacks = new StackMarks(app), eyes = bossAggro(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), armor = armorSign(hearts.element), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
   punch.type = 'button'; punch.textContent = 'Punch';
   // With gear, slot-waits.css shows it to whoever plays with their fingers.
   hands.follow(() => { punch.hidden = !app.game.gear && !hands.touch; });
@@ -160,7 +161,7 @@ export const combat: StartScreen = app => {
       const played = pretend.share === null ? null : Math.max(1, Math.floor(fight.most * pretend.share + 1e-6)), health = played ?? healthShown(fight, app.game.you, now);
       hearts.frame(health, fight.most, now, Math.min(100, now - last));
       low.frame(fight.isDown || isReviving(fight, app.game.you, now) ? 0 : played ?? fight.health, fight.most, now);
-      hearts.shake(low.stage);
+      hearts.shake(low.stage); armor(app.game.gear ? fight.armor : 0);
       last = now;
     },
   };

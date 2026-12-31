@@ -9,8 +9,50 @@
 | `client/ui/effects.ts` | What states, patches, chains, Shift and Tags do, read from the rules |
 | `client/ui/item-effects.ts` | The same for weapons, right clicks, boots, food, tools and where materials come from |
 | `client/ui/item-class.ts` | The line below the name: "Bug · 1 pocket" |
-| `client/ui/words.ts` | The defined words. Every tooltip underlines them, and pointing at one explains it. Holding C explains those that say what this item does, and no others |
+| `client/ui/words.ts` | The defined words. Every tooltip underlines them, and pointing at one explains it. Holding Ctrl explains those that say what this item does, and no others |
+| `client/ui/brief.ts` | The short version, which every long tooltip opens with. `SHORT` in `effect.ts` has its few words for each kind of effect |
 | `client/ui/stats.ts`, `numbers.ts` | The table of numbers and the strip with the hits of a combo, with everything attached |
+
+## Short first, everything with C
+
+Tobias asked for this: a tooltip opens in a version that is "way, way, way shorter" and still says how the thing works. C opens the whole one and closes it again, and that is remembered. On a phone the line at the bottom does it. Where no tooltip shows, C opens Crafting.
+
+| Kind | What the short version has |
+| --- | --- |
+| Weapon | The hits of its combo as dots, damage, healing, health and Armor with their arrows, and the right click in a few words |
+| Boots, pendant | Their main numbers, and what Shift does |
+| Patch | What it costs, its first effect and its first drawback. Where that effect only says how it is set off, what comes of it stands there too. An element says what a stack does |
+| Patch on the board | Why it doesn't work, or its first two lines right there |
+| Food | Its first two effects and how long they last |
+| Tool, material, seed | What comes of it, or else the first places it comes from |
+
+Something new gets one by itself, from the same data. What is short already has only one version (`briefOf`). A new kind of effect needs a line in `SHORT` only if its usual sentence is too long for a right click.
+
+## In which order a tooltip is read
+
+Tobias asked for this: the most useful thing first, and every fact once, where it matters. Every kind of item has the same order, and leaves out what it doesn't have.
+
+1. **Name and kind.** A dish begins with how well it came out (`titleOf`). The arrows of the numbers say beside the kind what they compare with (`thanOf`).
+2. **What it always gives:** health, Armor, how many patches it can have, or how long food works.
+3. **Each button in a part of its own** (`buttonPart`): its name with whom it is for, its price, its numbers, then what it does. `weaponText` in `tip.ts` puts a weapon together, the one in the hand too.
+4. **Conditions, then drawbacks** in one red block.
+5. **Where it comes from and what it makes.**
+6. **What is true right now** (`NOW`): how long the same dish still works, and the spices on this one.
+
+`effectLines` keeps these, so that data needs no care for it:
+
+- **What lines share stands above them:** "With Life:", "For 12 min:" (`groupsOf`).
+- **A line for each kind of gear** where a patch does something else for each (`each`).
+- **Tapped or held** says once what happens, and then only the numbers of each (`levels`).
+- **What happens to those just hit** joins that sentence: "… and pushes them away" (`rides`).
+- **A number that stands above isn't repeated.** Give the effect `told: true`, and its line only says what happens.
+- **A tool names what it newly can do** and the tool before it, not the whole list (`newly`).
+
+**Cards that are no tooltips follow the same order**, and take their lines from the same place:
+- What a pick of a profession does stands in `KNACKS` (`rules/professions.ts`) as "what it needs: what happens then", with every number from `KNACK`. What the levels bring is a list of names and values there (`gainedAt`), which `client/ui/level-lines.ts` shows as now and next.
+- Every card about a dish uses `foodLines` (`client/ui/item-effects.ts`), so that no card forgets how long it lasts.
+- What a recipe makes comes before what it needs, and both scroll together. Nothing asks how many while there isn't enough for one.
+- The card about an enemy that people point at stays without numbers: how it fights is for them to find out.
 
 ## How a line is built
 

@@ -56,11 +56,11 @@ type Dishes = typeof DISH_ITEMS & { fine_star_salad: ItemInfo };
 /** A tasty dish is an item of its own: `shining_` and the id of the plain one. So is a delicious one, with `delicious_`. */
 export type ShiningId = `shining_${keyof Dishes}`;
 export type DeliciousId = `delicious_${(typeof MENU)[number]}`;
-/** Better still, and only from a cook who picked that at the last level. */
-export type ExquisiteId = `exquisite_${(typeof MENU)[number]}`;
 const FINE = { fine_star_salad: { name: 'Fine Star Berry Salad', group: 'plants' } } as const satisfies Record<string, ItemInfo>;
 const SHINING_ITEMS = Object.fromEntries(Object.entries({ ...DISH_ITEMS, ...FINE }).map(([id, { name, group }]) => [`shining_${id}`, { name: `Tasty ${name}`, group }])) as Readonly<Record<ShiningId, ItemInfo>>;
 const DELICIOUS_ITEMS = Object.fromEntries(MENU.map(id => [`delicious_${id}`, { name: `Delicious ${DISH_ITEMS[id].name}`, group: 'plants' }])) as Readonly<Record<DeliciousId, ItemInfo>>;
+/** Better still, and only from a cook who picked that. */
+export type ExquisiteId = `exquisite_${(typeof MENU)[number]}`;
 const EXQUISITE_ITEMS = Object.fromEntries(MENU.map(id => [`exquisite_${id}`, { name: `Exquisite ${DISH_ITEMS[id].name}`, group: 'plants' }])) as Readonly<Record<ExquisiteId, ItemInfo>>;
 
 /** Never rename an id, because saved bags hold it. */
@@ -73,6 +73,8 @@ export const GEAR_ITEMS = {
   bellringer: { name: 'Silver Hammer', group: 'weapons', wear: 'weapon' },
   ramhorn_bow: { name: 'Birch Bow', group: 'weapons', wear: 'weapon', bow: true },
   cloud_staff: { name: 'Silver Wand', group: 'weapons', wear: 'weapon' },
+  /** One of the endgame weapons. A late boss teaches its recipe, see FROM_BOSSES in teaches.ts. */
+  nightglass_daggers: { name: 'Nightglass Daggers', group: 'weapons', wear: 'weapon' },
   edelweiss_spear: { name: 'Silver Spear', group: 'weapons', wear: 'weapon', both: true },
   storm_staff: { name: 'Silver Staff', group: 'weapons', wear: 'weapon', both: true },
   bloom_staff: { name: 'Wooden Staff', group: 'weapons', wear: 'weapon' },
@@ -167,6 +169,8 @@ export const GEAR_ITEMS = {
   // For the garden, see features/farming.ts. The whetstones sharpen the sickle for harvests, see SICKLES in crops.ts.
   whet_amber: { name: 'Amber Whetstone', group: 'tools', own: true },
   whet_silver: { name: 'Silver Whetstone', group: 'tools', own: true },
+  /** Makes a weapon that you have better, once, see features/rose.ts. */
+  rose_binding: { name: 'Rose Quartz Binding', group: 'materials' },
   planter: { name: 'Planter', group: 'tools', use: 'Place' },
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' }, planter_row: { name: 'Planter row', group: 'tools', use: 'Place' }, long_planter: { name: 'Long planter', group: 'tools', use: 'Place' },
   /** For what grows in the dark, see `shade` in crops.ts. */
@@ -200,6 +204,8 @@ export const GEAR_ITEMS = {
   homeward_button: { name: 'Homeward Button', group: 'tools', own: true },
   deeper_backpack: { name: 'Deeper Backpack', group: 'tools', own: true },
   flax_backpack: { name: 'Flax Backpack', group: 'tools', own: true }, amber_backpack: { name: 'Amber Backpack', group: 'tools', own: true }, golden_backpack: { name: 'Golden Backpack', group: 'tools', own: true },
+  /** The old spirit on its stump hands it over with the Spirit Mount, which it calls, see features/steed.ts. */
+  spirit_whistle: { name: 'Spirit Whistle', group: 'tools', own: true },
   /** From the cook in the Mushroom Hollow, see features/cook.ts. Whoever has it has the page Cooking in their bag. */
   recipe_book: { name: 'Cooking Book', group: 'tools', own: true },
   /** A gift from Ondalo. It opens the door to the ruined market, see features/market.ts. */
@@ -219,7 +225,7 @@ export const GEAR_ITEMS = {
   edelweiss_seed: { name: 'Edelweiss seed', group: 'plants', use: 'Plant' },
   /** The two rare finds of the garden, see STARLIT and HEIRLOOM in planters.ts. */
   heirloom_seed: { name: 'Heirloom seed', group: 'plants', use: 'Plant' },
-  starlit_fruit: { name: 'Starlit fruit', group: 'plants' },
+  starlit_fruit: { name: 'Starlit fruit', group: 'plants', use: 'Use' },
   dewberry: { name: 'Dewberry', group: 'plants' },
   bellsquash: { name: 'Bellsquash', group: 'plants' },
   moonmorel: { name: 'Moonmorel', group: 'plants' },
@@ -348,6 +354,9 @@ export const GEAR_RECIPES = {
   axe_silver: { makes: 'axe_silver', needs: { axe_amber: 1, oak_wood: 8, dawnsilver: 6, horn_chip: 1 } },
   axe_rose: { makes: 'axe_rose', needs: { axe_silver: 1, rose_quartz: 4, golden_wood: 4 } },
   axe_night: { makes: 'axe_night', needs: { axe_rose: 1, nightglass: 4, moon_wood: 4 } },
+  // What the rare rocks and trees are for in a fight. One binding makes any weapon better that nothing better comes after, so there is one recipe for all of them. The daggers are the first of the endgame weapons.
+  rose_binding: { makes: 'rose_binding', needs: { rose_quartz: 6, golden_wood: 3 } },
+  nightglass_daggers: { makes: 'nightglass_daggers', needs: { nightglass: 8, moon_wood: 3 } },
   // The gems that strong patches take, for sure and not only by luck.
   sunstone: { makes: 'sunstone', needs: { rose_quartz: 4, amber: 4 } },
   black_opal: { makes: 'black_opal', needs: { nightglass: 4, stone: 8 } },
@@ -399,6 +408,7 @@ export const GEAR_RECIPES = {
   silver_shield: { makes: 'silver_shield', needs: { acorn_shield: 1, oak_wood: 2, dawnsilver: 8, iron_nugget: 2, star_iron: 1, whirl_eye: 1 } },
   // Four of one silk make the next.
   spirit_salt: { makes: 'spirit_salt', needs: { pale_silk: 1, stone: 1 } },
+  heirloom_seed: { makes: 'heirloom_seed', needs: { starlit_fruit: 5 } },
   blue_silk: { makes: 'blue_silk', needs: { pale_silk: 4 } },
   violet_silk: { makes: 'violet_silk', needs: { blue_silk: 4 } },
   golden_silk: { makes: 'golden_silk', needs: { violet_silk: 4 } },
@@ -424,7 +434,7 @@ export const GEAR_RECIPES = {
   honey_drop: { makes: 'honey_drop', needs: { violet_silk: 3, beeswax: 4, glow_gem: 2, red_resin: 1, glowing_heartwood: 1 } },
   tinderbox: { makes: 'tinderbox', needs: { golden_silk: 3, birch_wood: 3, stone: 4, glow_mushroom: 1, sunstone: 1 } },
   night_owl: { makes: 'night_owl', needs: { violet_silk: 3, moon_moss: 3, whirl_feather: 2, owl_feather: 1, ember_feather: 1 } },
-  cloth_heart: { makes: 'cloth_heart', needs: { pale_silk: 1, glow_gem: 3, thistle_tuft: 4 } },
+  cloth_heart: { makes: 'cloth_heart', needs: { pale_silk: 1, glow_gem: 2, thistle_tuft: 4 } },
   quilted_heart: { makes: 'quilted_heart', needs: { violet_silk: 3, cloth_heart: 1, glow_gem: 8, bellsquash: 6, golden_acorn: 2 } },
   gem_heart: { makes: 'gem_heart', needs: { golden_silk: 3, quilted_heart: 1, glow_gem: 25, cloudberry: 6, star_sapphire: 1, sunstone: 1, ember: 1 } },
   // The newer patches. The strongest take something rare, and those that begin with an element take only what people have by the first Needle.

@@ -22,20 +22,20 @@ export interface Waystone extends Spot {
   /** It stands exactly here, though a canoe could lie there: canoes take the other places on the beach (`freeBerth` in features/canoe.ts). */
   readonly amongCanoes?: true;
 }
-/** Their names are saved, so never rename one. Each stands where people first come into its ground from the start, a few steps in, because Becca doesn't want anyone taken past where they have been: so none is for ground that comes before it. Only `silk` is further in, on the way to the Seamantis. The first is the cheapest. */
+/** Their names are saved, so never rename one. Becca marked on the map where six of them stand (`giants`, `birches`, `brook`, `flowers`, `caps`, `puffs`): well inside their ground and far from each other, so don't move those back to its edge. The others stand where people first come into their ground from the start, a few steps in, and `silk` on the way to the Seamantis. The first is the cheapest. */
 export const WAYSTONES = {
   falls: { name: 'Waterfall', x: 39.5, z: 59.2, of: ['start'] },
   silk: { name: 'Silk Glade', x: 137.5, z: 110.5, of: ['start'] },
-  beach: { name: 'Ondalo’s Beach', x: 20.5, z: 211.5, of: [], free: true, amongCanoes: true },
+  beach: { name: 'Ondalo’s Beach', x: 18.2, z: 211.1, of: [], free: true, amongCanoes: true },
   woods: { name: 'Near Woods', x: 202.5, z: 171.5, of: [] },
   hollow: { name: 'Mushroom Hollow', x: 268.5, z: 230.5, of: ['hollow'] },
-  giants: { name: 'Giant Trees', x: 86.5, z: 301.5, of: ['giants'] },
-  birches: { name: 'Birch Grove', x: 443.5, z: 113.5, of: ['birches'] },
-  brook: { name: 'Boulder Brook', x: 152.5, z: 291.5, of: ['brook'] },
-  flowers: { name: 'Giant Flowers', x: 422.5, z: 225.5, of: ['flowers'] },
-  caps: { name: 'Mushroom Forest', x: 432.5, z: 487.5, of: ['caps'] },
+  giants: { name: 'Giant Trees', x: 97.5, z: 556.5, of: ['giants'] },
+  birches: { name: 'Birch Grove', x: 471.5, z: 85.5, of: ['birches'] },
+  brook: { name: 'Boulder Brook', x: 204.5, z: 351.5, of: ['brook'] },
+  flowers: { name: 'Giant Flowers', x: 551.5, z: 275.5, of: ['flowers'] },
+  caps: { name: 'Mushroom Forest', x: 434.5, z: 602.5, of: ['caps'] },
   shelves: { name: 'Shelf Stumps', x: 487.5, z: 485.5, of: ['shelves'] },
-  puffs: { name: 'Puffball Field', x: 484.5, z: 425.5, of: ['puffs'] },
+  puffs: { name: 'Puffball Field', x: 649.5, z: 480.5, of: ['puffs'] },
   glow: { name: 'Glowing Deeps', x: 599.5, z: 603.5, of: ['glow'] },
   foot: { name: 'Foot of the Mountain', x: -36.5, z: -22.5, of: ['foot', 'larch', 'bridges', 'firs', 'lake'], mountain: true },
   springs: { name: 'Hot Springs', x: 84.5, z: -170.5, of: ['springs', 'crystal'], mountain: true },

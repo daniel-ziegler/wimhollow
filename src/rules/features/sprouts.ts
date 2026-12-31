@@ -1,11 +1,10 @@
-// New wild plants for those that were picked, only where gathering is on trial: each sprouts somewhere else in the same area, never where the last one was. Numbers in rules/plenty.ts.
+// New wild plants for those that were picked, on land with areas: each sprouts somewhere else in the same area, never where the last one was. Numbers in rules/plenty.ts.
 import type { Adventure } from '../adventure';
 import { CLIMB_FREE, climbSpots } from '../climb';
 import { WILD_KINDS, wildCrop, type WildKind } from '../crops';
-import { isGathering } from '../gathers';
 import type { ItemId } from '../items';
 import { far } from '../numbers';
-import { GLOWCAPS, sproutsAfter } from '../plenty';
+import { GLOWCAPS, hasPlenty, sproutsAfter } from '../plenty';
 import type { Thing } from '../things';
 import { placeOf, share } from './area-mix';
 import { BUILT } from './dens';
@@ -34,7 +33,7 @@ const about = ({ x, z }: Spot, from: number, to: number, random: () => number): 
 /** Somebody picked this for good. */
 export function picked(adventure: Adventure, thing: Thing) {
   const what = whatIs(thing);
-  if (!what || !isGathering(adventure) || !adventure.land.map.places) return;
+  if (!what || !adventure.gear || !hasPlenty(adventure.land.map)) return;
   adventure.remember(DUE, [...dueIn(adventure), [what, adventure.now + sproutsAfter(isLying(what) ? what : null), round(thing.x), round(thing.z)]]);
 }
 const same = (adventure: Adventure, what: Sprout) => (isLying(what) ? adventure.thingsOf('pickup').filter(t => t.state.item === what) : [...adventure.thingsOf(what)]);
@@ -67,17 +66,21 @@ function sprout(adventure: Adventure, [what, , x, z]: Due): boolean {
   return true;
 }
 const looked = new WeakMap<Adventure, number>();
-/** Everything that was picked sprouts this much sooner. Only for trying it. */
-export const sproutSooner = (adventure: Adventure, by: number) => adventure.remember(DUE, dueIn(adventure).map(([what, at, x, z]) => [what, at - by, x, z] as Due));
+/** These are laid anew, so nothing is due any more for those that were picked. */
+export const forgetDue = (adventure: Adventure, which: (what: string) => boolean) => { const due = dueIn(adventure), left = due.filter(([what]) => !which(what)); if (left.length < due.length) adventure.remember(DUE, left); };
+/** Whether a world has its glowcaps in groups already. */
+export const hasGroups = (adventure: Adventure) => Array.isArray(adventure.recall(PLACES));
+export const forgetGroups = (adventure: Adventure) => { if (hasGroups(adventure)) adventure.remember(PLACES, false); };
 
 /** The groups of glowcaps, instead of those that lay all over the Hollow. */
 export function layGlowcaps(adventure: Adventure) {
   const { land } = adventure, { wild } = land.map;
-  if (!land.map.places || !wild?.hollow) return;
+  if (!wild?.hollow) { adventure.remember(PLACES, []); return; }
+  forgetDue(adventure, isLying as (what: string) => boolean);
   for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'glowcap') adventure.remove(thing);
   const free = open(land, closedWithGear(adventure), hides), covered = vineCovers(land), behind = behindGrand(land), clear = (s: Spot) => free(s) && !covered(s) && !behind(s), ground = purple(land, 281), places: Place[] = [], found: Spot[] = [];
   for (const [area, of] of Object.entries(GLOWCAPS)) {
-    const here = ground.filter(s => placeOf(land, s) === area), off = here.filter(s => wild.path(s.x, s.z) > 7);
+    const within = 'within' in of ? of.within : Infinity, here = ground.filter(s => placeOf(land, s) === area && far(s, land.map.spawn) < within), off = here.filter(s => wild.path(s.x, s.z) > 7);
     const middles = share(land, off.length > 40 ? off : here, { [area]: of.places }, 283, clear, 60);
     middles.forEach((middle, i) => {
       places.push([area, middle.x, middle.z]);
@@ -95,7 +98,7 @@ export const sprouts: Feature = {
   gear: true,
   step(adventure) {
     const { now } = adventure;
-    if (now - (looked.get(adventure) ?? 0) < EVERY || !isGathering(adventure)) return;
+    if (now - (looked.get(adventure) ?? 0) < EVERY || !hasPlenty(adventure.land.map)) return;
     looked.set(adventure, now);
     const all = dueIn(adventure), next = all.filter(([what, at]) => at <= now && (isLying(what) || WILD_KINDS.includes(what)));
     // A different one each time, so that one without room doesn't hold up the others.

@@ -3,20 +3,22 @@
 import type { Source } from '../../../rules/features/sources';
 import { CREAM, GOLD } from './damage-colors';
 
-export type Letters = Source | 'strong' | 'ally';
+export type Letters = Source | 'strong' | 'ally' | /** Health that somebody gets, not harm of the element Life. */ 'heal';
 /** One number, with a few pictures side by side for those that move. In points, where a letter is EM high. */
 export interface Drawn { sheet: HTMLCanvasElement; wide: number; high: number; frames: number }
 export const EM = 72;
 const PAD = 30, FRAMES = 3, KEPT = 400, FONT = `400 ${EM}px Fredoka, Nunito, sans-serif`;
+/** So much wider than the font's own is every line of a digit: about half a step towards the next bolder cut, 500. */
+const BOLDER = 0.022;
 /** From the bottom up, in flat steps with a wavy edge between them. */
 const FILLS: Readonly<Record<Letters, readonly string[]>> = {
-  swing: [CREAM], strong: [GOLD, '#ffe48c'], ability: ['#ffb52e', '#fff0b0'], ally: ['#d5dbe6'],
+  swing: [CREAM], strong: [GOLD, '#ffe48c'], ability: ['#ffb52e', '#fff0b0'], ally: ['#d5dbe6'], heal: ['#a0ec76', '#e4fcc6'],
   fire: ['#ffe08c', '#ffb355', '#f9874a'], lightning: ['#8feaff', '#e6fbff'], shadow: ['#7c3fc4', '#c77dff'], radiance: ['#ffe680', '#fffbe0'], life: ['#7ccf5a', '#cdf3a0'], wind: ['#a9ecd8', '#effff8'],
   patch: ['#ff9fc6'], simmer: ['#d63a63', '#ff7f97'], food: ['#e2ad78', '#f6d5ab'],
 };
 /** The line around them is thin, and a deep shade of their own color instead of ink, so that they sit in the painted world and don't shout. Still dark enough to read them on snow. */
 const LINE = 0.12, FOOT = 0.03, INKS: Readonly<Record<Letters, string>> = {
-  swing: '#4a3326', strong: '#5a3413', ability: '#5f3310', ally: '#3a4050', fire: '#5e2414', lightning: '#1f4060', shadow: '#2e1650', radiance: '#5c4212', life: '#24451f', wind: '#1f4a46', patch: '#5e2142', simmer: '#56122c', food: '#4c2f1a',
+  swing: '#4a3326', strong: '#5a3413', ability: '#5f3310', ally: '#3a4050', heal: '#1f4a2a', fire: '#5e2414', lightning: '#1f4060', shadow: '#2e1650', radiance: '#5c4212', life: '#24451f', wind: '#1f4a46', patch: '#5e2142', simmer: '#56122c', food: '#4c2f1a',
 };
 const kept = new Map<string, Drawn>();
 let ready = false;
@@ -30,6 +32,8 @@ function edges(ink: CanvasRenderingContext2D, w: number, h: number) {
   return { top, low };
 }
 
+/** Whether the font is there. What is drawn before is drawn again. */
+export const lettersReady = () => ready;
 export function lettersFor(text: string, as: Letters): Drawn {
   const key = `${as} ${text}`, had = kept.get(key);
   if (had) return had;
@@ -47,7 +51,7 @@ function draw(text: string, as: Letters): Drawn {
   // The bare letters, then whatever grows out of them.
   const letters = canvas(w, h), l = letters.getContext('2d', { willReadFrequently: true })!;
   l.font = FONT; l.fillStyle = '#fff'; l.lineJoin = 'round';
-  l.setTransform(1, 0, lean, 1, -lean * base, 0); l.fillText(text, PAD, base); l.setTransform(1, 0, 0, 1, 0, 0);
+  l.setTransform(1, 0, lean, 1, -lean * base, 0); l.fillText(text, PAD, base); l.strokeStyle = '#fff'; l.lineWidth = EM * BOLDER; l.strokeText(text, PAD, base); l.setTransform(1, 0, 0, 1, 0, 0);
   if (as === 'food') { l.globalCompositeOperation = 'destination-out'; for (const [dx, dy, r] of [[-0.02, -0.66, 0.15], [-0.17, -0.74, 0.1], [0.06, -0.5, 0.1]] as const) { l.beginPath(); l.arc(PAD + long + dx * EM, base + dy * EM, r * EM, 0, 7); l.fill(); } l.globalCompositeOperation = 'source-over'; }
   const { top, low } = edges(l, w, h), digits = [...text].map((_, i) => PAD + long * (i + 0.5) / text.length), one = long / text.length;
 

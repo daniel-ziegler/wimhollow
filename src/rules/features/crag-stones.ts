@@ -32,7 +32,7 @@ export type CragNews =
   /** Someone hit it, or it is gone. */
   | { t: 'chip' | 'crumble'; id: number; /** Who hit it. 0: nobody, its time was over. */ by: number }
   /** The ground splits from the enemy `by` along these points. */
-  | { t: 'crack'; by: number; path: number[]; in: number }
+  | { t: 'crack'; by: number; path: number[]; in: number; /** A row that the enemy itself shows no mark for: which way it goes, how long and how far to each side it is, and when its last stone comes up. */ row?: readonly [way: number, long: number, wide: number, ends: number] }
   /** Where the blast of the Oompaw `by` will go, now that it doesn't turn any more: x and z of each point of its way. Then the blast itself. */
   | { t: 'aim' | 'blast'; by: number; way: readonly number[]; /** It still turns, and this is where the blast would go now: off a stone. */ still?: 1 }
   /** The coat of the Fleecer `by` lies here. null: it has it on again. */
@@ -72,7 +72,7 @@ export function takeTurn(adventure: Adventure, who: Player, by: Imp, ms: number)
 /** Whether a stone can come up there. */
 const fits = (adventure: Adventure, at: { x: number; z: number }) => adventure.land.isFree(at.x, at.z, 0.3) && !cragsIn(adventure).stones.some(s => far(s, at) < 0.7);
 /** Stones come up one after another along these places, the first after `warns`. Returns how many there will be. */
-export function raise(adventure: Adventure, by: Imp, places: readonly { x: number; z: number }[], warns: number, apart: number, damage: number = CRAGS.stone.damage, hits: number = CRAGS.stone.hits): number {
+export function raise(adventure: Adventure, by: Imp, places: readonly { x: number; z: number }[], warns: number, apart: number, damage: number = CRAGS.stone.damage, hits: number = CRAGS.stone.hits, row?: { way: number; long: number; wide: number }): number {
   const here = cragsIn(adventure), { now } = adventure, { lasts, hp, most } = CRAGS.stone, path = [by.x, by.z];
   let i = 0;
   for (const { x, z } of places) {
@@ -82,7 +82,7 @@ export function raise(adventure: Adventure, by: Imp, places: readonly { x: numbe
     here.stones.push(stone);
     tell(adventure, { t: 'stone', id: stone.id, x: stone.x, z: stone.z, in: wait, left: wait + lasts });
   }
-  tell(adventure, { t: 'crack', by: by.id, path: path.map(round), in: warns });
+  tell(adventure, { t: 'crack', by: by.id, path: path.map(round), in: warns, ...(row && i && { row: [round(row.way), round(row.long), round(row.wide), warns + apart * (i - 1)] as const }) });
   // The oldest make room.
   for (const old of here.stones.filter(s => s.up).slice(0, Math.max(0, here.stones.length - most))) old.hp = 0;
   return i;

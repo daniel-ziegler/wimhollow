@@ -8,3 +8,5 @@ Five packs of eleven pieces, drawn in code. The game doesn't draw them itself: `
 What a piece is made of, what a pack costs and where a piece fits is in `src/rules/furniture.ts`. The small pictures for the list are in `src/client/ui/furniture/`, 240 pixels wide. `<pack>-pack.webp` has three pieces together, for the pack itself. They are not made by this script: a piece that changes its look needs a new one, and so does its pack if it is the bed, the seat or the light.
 
 Never rename a pack or a piece: worlds save them by name (`stone_bed`).
+
+`set-plain.ts` has the plain furniture that needs no pack: the same twenty-one pieces for each entry in `SETS`, which says its colors and how its legs, headboards, backs and drawers are made.

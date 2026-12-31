@@ -4,8 +4,9 @@ import { ITEMS, RECIPES, recipesOf, type ItemId, type RecipeId } from '../../rul
 import { isPatch } from '../../rules/patchwork';
 import { hasWeaponMaps, isMapId } from '../../rules/weapon-maps';
 import type { WorldMap } from '../../rules/map';
-import { AFTER, COMES_WITH, FROM_MANTIS, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, manyOf, MOMENTS } from '../../rules/teaches';
+import { AFTER, COMES_WITH, FROM_BOSSES, FROM_MANTIS, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, manyOf, MOMENTS } from '../../rules/teaches';
 import type { Game } from '../game';
+import { isOnOwn } from '../goals';
 import { trial } from '../skills';
 import { canSew } from '../sewing';
 import { picture, pictureUrl } from './pictures';
@@ -13,6 +14,8 @@ import { picture, pictureUrl } from './pictures';
 const makesPatch = (id: RecipeId) => isPatch(RECIPES[id].makes);
 /** What there is still to learn in a world with gear. Patches stay out until someone can sew, because until then nothing has told them what a patch is. */
 export function unlearned(game: Game): RecipeId[] {
+  // The first trail shows only what you have learned, because so much that is still to come would distract from it. Its end brings all of it (`finished` in features/bag.ts).
+  if (isOnOwn(game)) return [];
   const sews = canSew(game) || [...game.recipes].some(makesPatch);
   return recipesOf(true, trial.on).filter(id => !game.recipes.has(id) && (sews || !makesPatch(id)));
 }
@@ -24,6 +27,7 @@ const BEDS: readonly RecipeId[] = ['garden_plot', 'planter_row', 'long_planter']
 /** Where to learn it, in the words of rules/features/teaching.ts. It never says what it is. */
 function whereToLearn(id: RecipeId, intro: boolean, cook: boolean, map: WorldMap): string {
   if (intro && hasWeaponMaps(map) && isMapId(id)) return 'One certain puzzle teaches it, always the same one.';
+  if (FROM_BOSSES.includes(id)) return 'One of the last bosses teaches it.';
   if (cook && id === 'cooking_fire') return 'Somebody in the Mushroom Hollow gives it to you.';
   if (cook && BEDS.includes(id)) return 'You learn it once you can cook and have harvested a plant for that.';
   if (id in MOMENTS) return MOMENTS[id as keyof typeof MOMENTS];

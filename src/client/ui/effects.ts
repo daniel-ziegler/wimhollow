@@ -119,7 +119,7 @@ export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlo
   if (brims) add(stat('both', brims), { if: { energy: ENERGY_PATCHES.plenty } });
   if (drinks) add({ k: 'gain', much: drinks }, { when: 'dash_hit' });
   if (plates) add({ k: 'plate', part: Math.min(TOUGH.plates.least, plates), most: TOUGH.plates.most }, { when: 'finisher', rests: TOUGH.plates.rests });
-  if (dares) { add({ k: 'taunt' }, { when: 'dash_hit', to: 'enemy', lasts: TOUGH.dares.lasts }); add(stat('armor', dares, true), { when: 'dash_hit', lasts: TOUGH.dares.lasts }); }
+  if (dares) { add({ k: 'taunt' }, { when: 'dash_hit', to: 'enemy', lasts: TOUGH.dares.taunts }); add({ k: 'grudge', much: TOUGH.dares.grudge }, { when: 'dash_hit' }); add(stat('armor', dares, true), { when: 'dash_hit', lasts: TOUGH.dares.lasts }); }
   if (bleeds) add({ k: 'pays', health: ENERGY_PATCHES.health, least: ENERGY_PATCHES.spares });
   if (hastens) add(stat(slot ? HASTENED[slot] : 'press', -hastens));
   if (ticks) add({ k: 'sooner', ms: TICK.sooner * ticks, of: 'both' }, { when: 'finisher', rests: TICK.every });
@@ -224,8 +224,10 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
   }
   if (bends) all.push(...(binds ? [{ at, what: 'element', does: { k: 'most', state: 'its', by: bends.most ?? 0 } } satisfies Effect] : bendEffects(bends)));
   if (item === 'rainbow_ribbon') all.push({ does: { k: 'tags' } });
-  return all.map(bySpecial);
+  // What it costs you comes after everything that it does.
+  return [...all.filter(e => !isPrick(e)), ...all.filter(isPrick)].map(bySpecial);
 }
+const isPrick = ({ does }: Effect) => does.k === 'stat' && does.stat === 'hits';
 const hasSome = (change: Change) => Object.values(change).some(n => !!n);
 /** What a patch that strengthens an element does to it. Only fire can be so far, whose word is its burn. */
 /** What a Bramble Thorn costs you, whatever it points at. */

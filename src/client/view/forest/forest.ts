@@ -22,6 +22,7 @@ import { wholeHollow } from './hollow-whole';
 import { fromPath } from './earth';
 import type { Held } from './held';
 import { makePaint, type Paint } from './paint';
+import { wornBySpirit } from './spirit-ground';
 import { clearedAround, clearing, growBed, NUMBERS, PLAIN, PLANTS, solidsUnder, wornAt, type Bed, type Solid } from './plants';
 import { logCovers } from '../features/hollow-log';
 import { HollowThings } from './hollow-things';
@@ -29,6 +30,7 @@ import { layOut, type Plot } from './plot';
 import { IN_WATER, Ripples } from './ripples';
 import { CoastView } from '../coast/coast';
 import { seaMap } from '../coast/line';
+import { bankMap } from '../coast/bank';
 import { Drops, endingAtRims } from '../coast/drops';
 import { CLUMPS } from './rocks';
 import { riverBand, riverStones, shoreAt } from './river';
@@ -295,7 +297,7 @@ export class ForestView implements LandView {
     if (this.hollow) this.group.add(this.hollow.group);
     if (this.wild.area) { this.areas = new AreaThings(land.map.scenery, id => this.land.felled.has(id), id => this.bare.has(id), { right: this.right, up: this.up, from: this.lookFrom }); this.group.add(this.areas.group); }
     this.ripples = new Ripples((x, z) => this.inWater(x, z));
-    this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), grassTints(this.wild, start, tiles), { right: this.right, up: this.up, away: this.away }, this.wild.plain && !this.wild.trees ? PLAIN : undefined);
+    this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), grassTints(this.wild, start, tiles), bankMap(this.wild), { right: this.right, up: this.up, away: this.away }, this.wild.plain && !this.wild.trees ? PLAIN : undefined);
     if (this.areas) { this.heaps = new Heaps(land.map.scenery, this.paint.soil); this.group.add(this.heaps.group); }
     this.group.add(feet(this.paint.values.uTime, this.paint.values.uPeople));
     if (this.wild.raised) {
@@ -548,6 +550,8 @@ export class ForestView implements LandView {
       if (thing.kind === 'floor' && formOf(thing.state)) { for (const [dx, dz] of [[0, 0], [0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]] as const) yield { x: thing.x + dx, z: thing.z + dz, r: dx || dz ? 0.55 : 0.7 }; continue; }
       // Grass grows right up to a hollow log, and it is longer than wide.
       if (thing.kind === 'hideaway' && thing.state.look === 'log') { yield* logCovers(thing); continue; }
+      // The leaves that lead to the old spirit lie on top of the grass: no blade or flower stands in one, or in front of it on the screen.
+      if (thing.kind === 'leaf_patch') { for (const down of [0, 0.75]) yield { x: thing.x + down * 0.6691, z: thing.z + down * 0.7431, r: 0.52 }; continue; }
       const radius = thingInfo(thing.kind).grid ? 0.6 : thing.kind === 'pickup' ? 0.35 : thing.kind === 'loot' ? 0.6 : solidRadius(thing);
       if (radius > 0) yield { x: thing.x, z: thing.z, r: radius + 0.1 };
     }
@@ -663,7 +667,7 @@ export class ForestView implements LandView {
         this.dots[at] = light(nearRow) * sun; this.late[at / 4] = light(laterRow) * sun;
         this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - (this.wild.earthen ?? this.wild.path)(x, z))) * 255; // a half is one tile out
         const bare = bareness(x, z);
-        this.dots[at + 2] = ((this.wild.hollow?.(x, z) ?? 0) > 0.3 ? bare : wornAt(x, z, bare)) * 255; // bare ground of its own color in the Hollow, and earth elsewhere
+        this.dots[at + 2] = ((this.wild.hollow?.(x, z) ?? 0) > 0.3 ? bare : wornBySpirit(this.land.map, x, z, wornAt(x, z, bare))) * 255; // bare ground of its own color in the Hollow, and earth elsewhere
         const land = shoreAt(stones, x, z, this.wild.shore(x, z)), shore = this.wild.falls ? drawnShore(x, z, land, this.wild.falls) : land;
         this.dots[at + 3] = Math.min(1, Math.max(0, (shore + 4) / 8)) * 255;
         // The sun on the ruined market is painted on already, and there is no water.
@@ -815,7 +819,7 @@ export class ForestView implements LandView {
   }
 
   private readonly lows = new WeakMap<THREE.BufferGeometry, Float32Array>();
-  private highAt({ x, z, look }: Scenery) { return look !== undefined && look >= RARE_LOOKS && this.land.beyond(x, z) ? heightAt(x, z) : this.wild.raised?.(x, z) ?? 0; }
+  highAt({ x, z, look }: Scenery) { return look !== undefined && look >= RARE_LOOKS && this.land.beyond(x, z) ? heightAt(x, z) : this.wild.raised?.(x, z) ?? 0; }
   private lean(out: THREE.Matrix4, item: Scenery, { size, lean, dir, x, z, rustle, parted, off, fade = 0, wide = 1, tall = 1 }: Held) {
     const e = out.elements, high = parted ? CUT * item.size : 0, sink = lean > 0.75 ? Math.min(1, (lean - 0.75) / 0.6) * high * 0.6 : 0;
     // Around the place where the trunk parts, and down beside the stump at the end.
@@ -1032,7 +1036,7 @@ export class ForestView implements LandView {
     for (const { mesh } of this.stands) { mesh.geometry.dispose(); mesh.dispose(); }
     this.hollow?.dispose(); this.waterfall?.dispose(); this.mountain?.dispose(); this.market?.dispose(); this.paint.values.uHigh.value?.dispose(); this.paint.bank.dispose(); this.paint.bankPlants.dispose(); this.bankShape.dispose(); this.unseen.dispose();
     this.fireflies.dispose(); this.flapkins.dispose(); lateShadows(null); this.lateMap.dispose();
-    this.shore?.dispose(); this.drops?.dispose(); this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.sea?.dispose(); this.paint.values.uTints.value.dispose(); this.areas?.dispose(); this.heaps?.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
+    this.shore?.dispose(); this.drops?.dispose(); this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.sea?.dispose(); this.paint.values.uTints.value.dispose(); this.paint.values.uBank.value.dispose(); this.areas?.dispose(); this.heaps?.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
     for (const band of this.river?.children ?? []) (band as THREE.Mesh).geometry.dispose(); this.paint.river.dispose();
     this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.tops.dispose(); this.paint.leaves.dispose(); this.paint.nearby.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose(); this.bendy.dispose();
   }

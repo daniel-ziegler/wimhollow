@@ -7,8 +7,8 @@ import { REMADE } from './kinds/remade';
 import type { ToadAct } from './toad';
 
 export type GiantId = 'wartlock' | BossKind;
-export const GIANT_IDS: readonly GiantId[] = ['wartlock', 'seamantis', 'bellwether'];
-export const GIANT_NAMES: Readonly<Record<GiantId, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; } };
+export const GIANT_IDS: readonly GiantId[] = ['wartlock', 'seamantis', 'bellwether', 'knightshift', 'snufferer'];
+export const GIANT_NAMES: Readonly<Record<GiantId, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; }, knightshift: 'The Knightshift', snufferer: 'The Snufferer' };
 export const isGiant = (id: string): id is GiantId => (GIANT_IDS as readonly string[]).includes(id);
 export type FoeId = ImpKind | GiantId;
 
@@ -75,6 +75,12 @@ export const ATTACKS = {
   bellwether: {
     butt: { name: 'Horns' }, charge: { name: 'Charge' }, toll: { name: 'Rings of the bell' }, fork: { name: 'Lightning in lanes' }, leap: { name: 'Jump with lightning' }, burst: { name: 'Lightning on spots' }, shed: { name: 'Shakes out lambs' }, wheel: { name: 'Wheel of lightning' }, squall: { name: 'Storm, then thunder', tip: 'Keep moving. When the large circle comes, stand behind a boulder or run out of it.' }, gather: { name: 'Empty after its storm', tip: 'Every blow does more now.' }, chase: { name: 'Runs after you and swings', tip: 'Dash just before it hits, or hold up a shield.' },
   },
+  knightshift: { cuts: { name: 'Three cuts, the last one late', tip: 'Wait for the third before you dash.' }, guard: { name: 'Raises his guard', tip: 'Hit it once and stop, or keep hitting and he strikes back.' }, lunge: { name: 'Lunge' }, chase: { name: 'Goes after you and swings', tip: 'Dash just before it hits, or hold up a shield.' },
+    flurry: { name: 'Stage 2: four quick cuts, then both swords', tip: 'The last one comes late and reaches further.' }, dash: { name: 'Stage 2: dashes through you, again and again', tip: 'Step aside, not back.' },
+    clock: { name: 'Stage 3: the clock strikes around him', tip: 'Wait at the edge of the red, and step to where it has just struck.' }, strokes: { name: 'Stage 3: all twelve blades at once', tip: 'Stand between two lanes, and then move over by one.' }, blades: { name: 'Stage 3: blades fall on you', tip: 'Keep moving.' } },
+  snufferer: { claws: { name: 'Two claws, then both at once', tip: 'The last one comes late.' }, scales: { name: 'Heavy dust falls on you', tip: 'Keep moving.' }, calls: { name: 'Calls small moths with lamps', tip: 'Beat them, and they leave their lamps.' }, snuff: { name: 'Puts out the light', tip: 'Stand at a lamp on the ground before it is dark.' }, chase: { name: 'Goes after you and swings', tip: 'Dash just before it hits, or hold up a shield.' },
+    beats: { name: 'Stage 2: gusts from its wings', tip: 'Step aside.' }, swoops: { name: 'Stage 2: flies across the clearing', tip: 'Step aside, not back.' }, eyes: { name: 'Stage 2: light from the eyes on its wings', tip: 'Move around it, the way that the light turns.' },
+    sweeps: { name: 'Stage 3: a burning wing over one half, then the other', tip: 'Change sides each time.' }, embers: { name: 'Stage 3: fire out of its five lanterns', tip: 'Go between the circles.' } },
 } as const satisfies Record<FoeId, Record<string, Attack>>;
 /** One attack of one enemy, such as "fleecer.bites". */
 export interface OneAttack { readonly of: FoeId; readonly attack: string }

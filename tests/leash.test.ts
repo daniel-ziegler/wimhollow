@@ -5,6 +5,7 @@ import { STEP_MS } from '../src/rules/config';
 import { harm, spawnFoe } from '../src/rules/features/combat';
 import { LEASH, type Imp } from '../src/rules/features/imps';
 import { IMP_KIND_IDS, kindOf } from '../src/rules/features/kinds';
+import { fullHealth } from '../src/rules/features/kinds/strength';
 import type { WorldMap } from '../src/rules/map';
 import { World, type Player } from '../src/rules/world';
 
@@ -38,7 +39,7 @@ describe.each(IMP_KIND_IDS)('%s', kind => {
     m.run(60_000, () => { if (!left) { tease(ada, foe, 2.2); ada.x = Math.max(ada.x, MID + 2); } most = Math.max(most, far(foe, foe.home)); if (foe.returning || far(ada, foe.home) > end || ++steps > 25_000 / STEP_MS) { left = true; ada.x = MID + end + 12; } });
     expect(most).toBeLessThanOrEqual(end + 0.01);
     expect(far(foe, foe.home)).toBeLessThan(LEASH.there + 3.5);
-    expect(foe).toMatchObject({ target: null, returning: false, state: 'idle', hp: own.hp, home: { x: MID, z: MID } });
+    expect(foe).toMatchObject({ target: null, returning: false, state: 'idle', hp: fullHealth(own, foe, false), home: { x: MID, z: MID } });
   });
 });
 
@@ -77,4 +78,17 @@ it('finds its way home around a wall', () => {
   m.run(1000); foe.x = MID + 8; foe.target = ada.id; foe.state = 'chase';
   m.run(15_000);
   expect(far(foe, foe.home)).toBeLessThan(LEASH.there + 3.5);
+});
+
+// Tobias asked for this: whoever hits one thistle imp has all of those around it after them, but not the whole forest.
+it('thistle imps within ten tiles of one that is hit go for whoever hit it, and bring no others by themselves', () => {
+  const m = meadow(), ada = m.join('Ada', MID - 1.2), at = (x: number, kind: 'imp' | 'cub' = 'imp') => spawnFoe(m.adventure, kind, MID + x, MID)!;
+  const hit = at(0), near = at(9), next = at(16), other = at(5, 'cub'), all = [hit, near, next, other];
+  m.run(kindOf(hit).sprout + 100);
+  for (const foe of all) { foe.target = null; foe.state = 'idle'; foe.rests = foe !== hit; }
+  harm(m.adventure, ada, hit, 1);
+  expect(all.map(foe => foe.target)).toEqual([ada.id, ada.id, null, null]);
+  // One that only came along calls nobody, until it is hit too.
+  m.run(500); expect(next.target).toBe(null);
+  harm(m.adventure, ada, near, 1); expect(next.target).toBe(ada.id);
 });

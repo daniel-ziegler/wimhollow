@@ -15,7 +15,6 @@ import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, 
 import { Endless } from '../rules/features/endless';
 import { askFood, type FoodAsk } from '../rules/features/food-try';
 import { startTrails } from '../rules/features/glow-trail';
-import { kitForGathering, prepareGathering, startGathering } from '../rules/features/gather-try';
 import { forgetBuilds, startBuilds } from '../rules/features/builds';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
@@ -47,7 +46,7 @@ import { GROUNDS, isIsle, onIsle, type IsleId } from '../rules/isles-land';
 import { tryNight } from '../rules/features/night-try';
 import { tryRaid } from '../rules/features/raid-try';
 import { beginStage, fallsAt, FIRST_STAGE, isStage } from '../rules/features/stages';
-import { Situation } from '../rules/features/situation';
+import { AGAIN_MS, Situation } from '../rules/features/situation';
 import { giveLight } from '../rules/features/mist';
 import { giveMoonPiece } from '../rules/features/market';
 import { DOOR, fromMarket } from './market-place';
@@ -182,7 +181,6 @@ export class Alone {
       this.behind = 0;
     }
     if (__TRY__) Object.assign(globalThis, { goTo: (x: number, z: number) => this.adventure?.moveTo(this.you, x, z), thingsOf: (kind: ThingKind) => structuredClone(this.adventure?.thingsOf(kind)), giveMe: (items: Items) => this.adventure?.give(this.you, items) }); // for trying it from a script
-    if (this.adventure && query.has('gather')) { prepareGathering(this.adventure); kitForGathering(this.adventure, this.you); }
     const { id, look, x, z, facing } = this.you;
     if (this.adventure && TRY.includes('show=rising')) forgetForRising(this.adventure);
     if (this.adventure && (query.has('builds') || query.has('stall') || query.has('choice'))) forgetBuilds(this.adventure, this.you, query.has('choice') || query.has('stall'));
@@ -200,7 +198,6 @@ export class Alone {
     if (this.adventure && TRY.includes('show=chopping')) openTrail(this.adventure);
     this.adventure?.joined(this.you);
     if (this.adventure && query.has('glowtrail')) startTrails(this.adventure);
-    if (this.adventure && query.has('gather')) startGathering(this.adventure, this.you);
     if (this.adventure && (query.has('builds') || query.has('stall') || query.has('choice'))) startBuilds(this.adventure, this.you, { stall: query.has('stall'), choice: query.has('choice') });
     if (CAMPS && this.adventure) { dressForCamps(this.adventure, this.you, 0); this.kitted(FIRST_CAMP); enter(this.adventure, FIRST_CAMP); }
     if (this.situation) this.beginSituation(this.situation);
@@ -299,6 +296,7 @@ export class Alone {
     // In slow motion a step of the rules comes as much later. A timer is a little early now and then.
     if (!usual() && now - this.last < STEP_MS - 1) return;
     this.helpers?.step();
+    if (TRY.includes('show=steed')) this.you.dodge = Math.max(this.you.dodge, 3);
     const moved = this.world.step(now - this.last);
     this.last = now;
     this.adventure?.step();
@@ -310,7 +308,7 @@ export class Alone {
     if (MOUNTAIN && this.adventure) keepTrying(this.adventure, this.you);
     if ((OFFHANDS || BETWEEN) && this.adventure) keepTryingOffhand(this.adventure, this.you);
     if (BETWEEN && this.adventure) keepTryingBetween(this.adventure, this.you);
-    if (moved.length) this.tell({ t: 'tick', tick: this.world.tick, moved: moved.map(p => [p.id, p.x, p.z, p.facing]), ack: this.you.ack });
+    if (moved.length) this.tell({ t: 'tick', tick: this.world.tick, moved: moved.map(p => [p.id, p.x, p.z, p.facing, p.story]), ack: this.you.ack });
   }
 
   /** Changes how many helpers fight beside you, and starts the fight again if there is one. */
@@ -382,7 +380,7 @@ export class Alone {
         else if (CHECKS_SPEED && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.fighters === 'number') this.fighters(m.ask.fighters);
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = m.ask.fights !== true; this.helpers.runs = m.ask.runs === true; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'feel' in m.ask) { const feel = feelOf(m.ask.feel); if (this.adventure && feel) wearFeel(this.adventure, you, feel, Array.isArray(m.ask.bare) ? m.ask.bare.filter(isWearSlot) : []); }
-        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only, crowd.half); }
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (this.situation) this.situation.rests = typeof m.ask.rests === 'number' ? m.ask.rests : AGAIN_MS; if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only, crowd.half); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && setsOff(m.ask.setsOff)) { if (this.adventure) setOff(this.adventure, you, m.ask.setsOff); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'aggro' in m.ask) { if (this.adventure) stageAggro(this.adventure, you, isAggro(m.ask.aggro) ? m.ask.aggro : null); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'spawn' in m.ask) { const comer = comerOf(m.ask.spawn); if (comer) this.situation?.add(comer); }

@@ -30,6 +30,8 @@ const PALE = { body: new THREE.Color('#78b4ff'), light: new THREE.Color('#eef8ff
 /** Somebody's shadow: nearly black inside, then violet, and light pink where it frays at the edge, solid and close to the ground. holds, fades: how long it stays, in milliseconds. There is only one. It stays beside whom it strikes, and strikes again from there. */
 const DARK = tuned('shadow_patch', 'Your shadow that strikes along', { solid: 1, faint: 0.94, edge: 1, wisps: 0.75, mist: 0.35, holds: 1100, fades: 320, brief: 140, from: 1.1, out: 1.25, aside: 1.5 }, { brief: ['One for a single hit: how long it stays, ms', 0, 800], from: ['One for a single hit: from how far away it comes', 0, 3], aside: ['How far around its target from you, in turns', 0.7, 3.1], out: ['How far from its target it stands', 0.5, 4], solid: ['How solid it is with all stacks', 0, 1], faint: ['How solid it is with few stacks', 0, 1], edge: ['How bright its edge is', 0, 1], wisps: ['Pink wisps around it', 0, 1], mist: ['How much it fades toward the feet', 0, 1], holds: ['How long it stays after the strike, ms', 0, 3000], fades: ['How long it takes to go, ms', 50, 1000] });
 const NIGHT = { body: new THREE.Color('#150a2c'), middle: new THREE.Color('#7a2bb4'), light: new THREE.Color('#f0a6f2') };
+/** The shadows that the Seamantis cuts loose in her last fight: black too, but their edge burns red, so that nobody takes one for a friend's. */
+const HOSTILE = { middle: new THREE.Color('#a3173a'), light: new THREE.Color('#ff6a6a') };
 const BODY = new THREE.Color();
 /** Where they stand around whom they strike, one after the other, as turns of COUNT.apart. Never in line with you, where you would hide them. */
 const PLACES = [1, -1, 2, -2, 3, -3, 1.5, -1.5, 2.5, -2.5, 0.5, -0.5];
@@ -121,6 +123,25 @@ function live(game: Game): Scene {
   group.add(sparks.mesh);
   const doubleOf = (who: number) => doubles.get(who) ?? doubles.set(who, new Double()).get(who)!;
   const meshFor = () => { let mesh = meshes.find(m => !m.used); if (!mesh) { meshes.push(mesh = new Mesh()); group.add(mesh.group); } mesh.used = true; return mesh; };
+  /** Shadows that stand there by themselves, for as long as they are in `fight.shades`. */
+  const loose = new Map<number, { mesh: Mesh; solo: Pick<Solo, 'contact' | 'pose'>; weapon: string | null }>();
+  const stand = (now: number) => {
+    for (const [id, l] of loose) if (!fight.shades.some(s => s.id === id)) { paintOf(l.mesh, NIGHT); l.mesh.used = false; l.mesh.group.visible = false; loose.delete(id); }
+    for (const s of fight.shades) {
+      const owner = game.people.get(s.of); if (!owner) continue;
+      const holds = owner.holds && isWeapon(owner.holds) ? owner.holds : null;
+      let l = loose.get(s.id); if (!l || l.weapon !== holds) { l = { mesh: l?.mesh ?? meshFor(), solo: holds ? soloOf(holds, 0) : throws, weapon: holds }; loose.set(s.id, l); }
+      const { mesh, solo } = l, ms = s.swing < 0 ? 0 : s.swing < 1 ? solo.contact * s.swing ** 1.4 : solo.contact + (s.swing - 1) * 260, { pieces, all } = doubleOf(s.of).shape(owner, holds, solo.pose(ms, s.facing), false), floor = aboveYou(s.x, s.z), gone = 1 - clamp(s.age / 0.6), high = floor + 0.06 + 0.03 * Math.sin(now / 240 + s.id), u = mesh.light.uniforms, flash = Math.max(0, 1 - s.hurt / 0.15);
+      pieces.slice(0, MOST_PARTS).forEach(({ joint }, i) => { const { elements } = joint.matrixWorld, at = i * 16; mesh.places.set(elements, at); mesh.places[at + 12]! += s.x; mesh.places[at + 13]! += high; mesh.places[at + 14]! += s.z; });
+      mesh.show(all); mesh.group.visible = true; paintOf(mesh, HOSTILE);
+      (u.uBody!.value as THREE.Color).copy(NIGHT.body); (u.uLight!.value as THREE.Color).copy(HOSTILE.light); (u.uEye!.value as THREE.Vector3).copy(eye);
+      u.uShow!.value = 1; u.uSolid!.value = DARK.solid; u.uEdge!.value = DARK.edge; u.uOwn!.value = 0; u.uFlash!.value = flash; u.uNight!.value = 1; u.uWisp!.value = DARK.mist; u.uShimmer!.value = 0; u.uClock!.value = now / 1000 + s.id; u.uFloor!.value = mesh.near.uniforms.uFloor!.value = floor; u.uGone!.value = mesh.near.uniforms.uGone!.value = gone;
+      mesh.frays.forEach(({ paint, mesh: around }) => { around.visible = DARK.wisps > 0; const f = paint.uniforms; f.uWisps!.value = DARK.wisps; f.uShow!.value = 1; f.uGone!.value = gone; f.uFloor!.value = floor; f.uClock!.value = now / 1000 + s.id; });
+      mesh.halo.uniforms.uShow!.value = 0;
+    }
+  };
+  /** Whose colors the edge of a shadow has. */
+  const paintOf = (mesh: Mesh, of: { middle: THREE.Color; light: THREE.Color }) => { mesh.light.uniforms.uMiddle!.value = of.middle; mesh.frays[0]!.paint.uniforms.uBody!.value = of.light; mesh.frays[1]!.paint.uniforms.uBody!.value = of.middle; };
   const leave = (g: Ghost) => { g.mesh.used = false; g.mesh.group.visible = false; };
   const colorsOf = (e: EchoNews['element']) => (e ? { body: LOOK[e].middle, light: LOOK[e].core } : null);
   /** Where it stands as it strikes, and which way it looks. */
@@ -229,6 +250,7 @@ function live(game: Game): Scene {
         return true;
       });
       actor(null);
+      stand(now);
       for (const [who, double] of doubles) if (!game.people.has(who)) { double.dispose(); doubles.delete(who); ready.delete(who); }
       // Yours is made as soon as you hold a weapon, so that the first ghost doesn't stop the picture.
       const me = game.people.get(game.you), holds = me?.holds;

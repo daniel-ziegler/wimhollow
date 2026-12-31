@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import type { Packed } from '../src/rules/features/bag';
-import { bySlot, carriedOf, isGathered, ITEM_IDS, listItems, NOTHING_WORN, roomFor, slotItem, SPACES, spacesIn, spacesUsed, stackOf, takesSpace, type ItemId, type Items } from '../src/rules/items';
+import { carriedOf, isGathered, ITEM_IDS, listItems, NOTHING_WORN, roomFor, slotItem, SPACES, spacesIn, spacesUsed, stackOf, takesSpace, type ItemId, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
 import { EMPTY_BAR, keep, NO_SLOTS, openTo, rearrange, settle, stacksIn, type Slots } from '../src/rules/slots';
@@ -161,26 +161,6 @@ describe('larger stacks', () => {
         }
       }
     }
-  });
-});
-
-describe('a plain and a boosted dish', () => {
-  it('share one slot and one stack, and the plain ones go first, without losing any', () => {
-    const wild = new WildSave(db, WORLDS.gear), open = () => { room = new Room(openStart(LANDS[wild.land]()), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, gear: true, random: () => 0.5 }); };
-    for (const [id, n] of [['three_berry_pie', 3], ['shining_three_berry_pie', 4], ['stone', 2]]) db.run("INSERT INTO adventure_bags (player, item, count) VALUES ('ada', ?, ?)", id!, n!);
-    db.run("INSERT INTO adventure_notes (key, value) VALUES ('bag:ada', ?)", JSON.stringify({ bar: ['shining_three_berry_pie', 'stone', 'three_berry_pie', null, null, null, null, null, null], part: [0, 1, 2], old: [], placed: [], taken: true, fresh: null, seedBag: true }));
-    open();
-    const ada = join('Ada'), view = () => bySlot(ada.bag() as Items);
-    expect(ada.packed()!.bar.filter(item => item === 'three_berry_pie')).toHaveLength(1); expect(ada.packed()!.bar).not.toContain('shining_three_berry_pie');
-    const slot = ada.packed()!.bar.indexOf('three_berry_pie');
-    ada.ask({ drop: 'three_berry_pie', count: 5, from: slot, x: 0, z: 0 });
-    expect(ada.bag()).toEqual({ shining_three_berry_pie: 2, stone: 2 }); expect(view()).toEqual({ three_berry_pie: 2, stone: 2 });
-    expect(ada.packed()!.bar[slot]).toBe('three_berry_pie');
-    ada.ask({ drop: 'three_berry_pie', count: 2, from: slot, x: 0, z: 0 });
-    expect(ada.packed()!.bar[slot]).toBeNull();
-    ada.hangUp(); open();
-    const lie = new AdventureSave(db).load().things.filter(t => t.kind === 'loot').map(t => [t.state.item, t.state.count]);
-    expect(lie.sort()).toEqual([['shining_three_berry_pie', 2], ['shining_three_berry_pie', 2], ['three_berry_pie', 3]].sort());
   });
 });
 

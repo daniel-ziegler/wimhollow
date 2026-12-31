@@ -54,6 +54,16 @@ with ThreadPoolExecutor(4) as p:
 for name in names:
     f = f'{D}/{name}/water.json'; water = json.load(open(f)) if os.path.exists(f) else None; a = AREAS[name]; lists[name]['at'] = {k: a[k] for k in ('u', 'v', 'y', 'left', 'right', 'top', 'bottom', 'px', 'cols', 'rows', 'pad')}
     if water: lists[name]['water'] = {'pools': [[round(q[0] + a['u'], 3), round(q[1] + a['v'], 3), q[2], q[3], round(q[4] + a['y'], 3)] for q in water['pools']], 'falls': [[round(q[0] + a['u'], 3), round(q[1] + a['v'], 3), round(q[2] + a['y'], 3), *[round(n, 3) for n in q[3:]]] for q in water['falls']]}
+# Where two areas overlap, the ground of the higher one lies over what the lower one grew there, and only the tops of its plants would stick out.
+def sunk(ground):
+    drawn = np.asarray(Image.open(ground).convert('RGB')).astype(np.int32); deep = drawn.shape[0] // 2; high = (drawn[:deep, :, 0] * 256 + drawn[:deep, :, 1]) / 1000 - 12; gone = 0
+    for name in lists:
+        for what in ('flowers', 'trees'):
+            if what not in lists[name]: continue
+            def stays(t): i, j = int((t[0] - W0['left']) / W0['each']), int((t[1] - W0['back']) / W0['each']); return not (0 <= i < high.shape[1] and 0 <= j < deep and high[j, i] > t[2] + .5)
+            kept = [t for t in lists[name][what]['plants'] if stays(t)]; gone += len(lists[name][what]['plants']) - len(kept); lists[name][what]['plants'] = kept
+    print('sunk plants left out', gone)
+if LOOKS: sunk(f'{to}/climb-ground.webp')
 json.dump(lists, open(f'{view}/climb.json', 'w'), separators=(',', ':'))
 if LOOKS: import subprocess; subprocess.run([sys.executable, f'{here}/small-climb.py', *only], check=True); sys.exit()
 

@@ -30,7 +30,8 @@ export const TOAD = {
   /** For someone alone. */
   health: 256,
   /** The same in worlds with gear, where people deal more damage, what every blow is multiplied by there while it is stunned, instead of `stunnedArmor`, and its `pace` there, which is full because people come with a healer and better gear. Fights are longer there, so its fire comes less often up close: `most` and `early` as in `casts`. */
-  gear: { health: 850, stunned: 1.25, pace: 1, most: 3, early: 0.35 },
+  /** solo: its health in a world of one's own. With 850, someone alone with what they have at first lost nearly every simulated fight (`npm run balance:solo`). */
+  gear: { health: 850, solo: 650, stunned: 1.25, pace: 1, most: 3, early: 0.35 },
   /** Each further person near adds `more` of that, 0.8 for 80%. That is less than one more person does, so friends always make it faster, as Tobias wants. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds.
    * That is long enough to walk back after being knocked out. `stagger` goes by how many there are too. */
   group: { more: 0.8, gone: 30 },
@@ -107,7 +108,7 @@ export const TOAD = {
 export const SPLIT = { on: 1, anew: 0.25, warns: 0.6 };
 /** The circles of its fireballs begin at people's feet, and then follow them at this share of the speed of walking. So whoever dashes away before one stops is ahead of it. */
 export const CIRCLE = { follows: 0.9 };
-/** Its harder fight, for worlds of several people (bosses/worlds.ts), on trial in the lab (?test=wartlock-crowd) and off in the game. from: for so many people there at once. Tobias wants it to go by the world alone, so that is 1.
+/** Its harder fight, for worlds of several people (bosses/worlds.ts, which turns it on). from: for so many people there at once. Tobias wants it to go by the world alone, so that is 1.
  * pause: how long it rests between attacks, compared with before. stuns: how much bigger its stun bar is. shields: and how much bigger still while it chases people, because a tank then stands beside it and strikes all the time. harm: how much more its blows hurt. deadly: how much more on top of that for the large ones that everyone sees coming, its claw smash, the fire for everyone, the great fire and the rush. every: after so many other attacks comes one of these three. */
 export const CROWD: { on: boolean; from: number; pause: number; stuns: number; /** How much of its usual health it has, 0.9 for 10% less. */ health: number; harm: number; deadly: number; shields: number; every: number; /** Set by a button of the lab: it does this one next, as soon as it is done with what it does. */ next: 'lob' | 'great' | 'hunt' | 'chase' | null } = { next: null, on: false, from: 1, pause: 0.6, stuns: 1.6, health: 0.9, harm: 1.035, deadly: 1.4, shields: 1.4, every: 2 };
 /** Fire for everyone: a circle follows each person, and stops when it `throws`. A fireball comes down in each after `falls`, and the ground burns for `burns`. So people have to stay apart, or they stand in each other's. It throws `times`, and `more` below half its health, with `again` between a landing and the next circles. Below half its health its staff also does it once by itself while the claw goes on, `alone` seconds after the last one. */
@@ -219,7 +220,7 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   const at = exactly ? near : arena(adventure, near);
   // Tall grass would hide where the claw is about to land.
   for (let dz = -4; dz <= 4; dz += 2) for (let dx = -4; dx <= 4; dx += 2) if (Math.hypot(dx, dz) < 5) adventure.clearGround(at.x + dx, at.z + dz);
-  const crowd = Math.max(1, crowdAt(adventure, near)), alone = adventure.gear ? TOAD.gear.health : TOAD.health;
+  const crowd = Math.max(1, crowdAt(adventure, near)), alone = !adventure.gear ? TOAD.health : CROWD.on ? TOAD.gear.health : TOAD.gear.solo;
   fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), alone, gear: adventure.gear, crowd, fewer: 0, health: healthOf(alone, crowd, adventure.gear), act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, at: null, after: null, each: [], had: new Map(), balls: [], stopped: false, chasing: 0, rainAt: steps(11), dashAt: steps(3), throws: 0, lob: null, lobAt: 0, plain: 0, turn: 0, greatAt: steps(GREAT.first), fire: 0, healed: new Map(), claws: 0, began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
   const { boss } = fight;
   const mind: Mind = { id: TOAD_ID, get fights() { return isFighting(boss.act); }, get target() { return boss.target; }, hitBy: boss.hitBy, shake: part => shakeToad(adventure, part) };

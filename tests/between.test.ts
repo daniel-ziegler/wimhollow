@@ -168,7 +168,9 @@ it('every whole board to try has room for its pieces, and all of its patches wor
   SPIRIT.on = true;
   try {
     for (const id of SEWN_IDS) {
-      const board = sewnBoard(id), { arrows, areas, chains: links, cools, guards, clings, healths, tags } = work(board);
+      const laid = sewnBoard(id);
+      // Its sword is of rose quartz, which no board says by itself.
+      const board = id === 'rose_four' ? { ...laid, pieces: laid.pieces.map(p => (wornIn(p.item) === 'weapon' ? { ...p, rose: true as const } : p)) } : laid, { arrows, areas, chains: links, cools, guards, clings, healths, tags } = work(board);
       expect(liesWell(board), id).toBe(true);
       expect(boardOfFeel(sewnFeel(id)), id).not.toBeNull();
       // On this one people connect the patches themselves.

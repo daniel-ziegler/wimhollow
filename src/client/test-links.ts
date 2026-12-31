@@ -48,6 +48,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   trader: 'world=wide&show=trader&quiet',
   // The board that stands in for whoever will sell weapon maps, beside the puzzle that the first one leads to, with enough for all maps and a workbench.
   maps: 'world=divided&show=maps&quiet&time=day',
+  // What the rare rocks and trees are for: both recipes, all that they take, and a silver weapon to make better.
+  'rare-weapons': 'world=divided&at=226,184&time=day&quiet&wear=moonsliver&bag=rose_quartz*6,golden_wood*3,nightglass*8,moon_wood*3&learn=rose_binding,nightglass_daggers&put=workbench&say=Craft both at the workbench. Then open your bag and click the Rose Quartz Binding.',
   // Two Spirit Lamps in the bag, at night, on open ground in the woods.
   'spirit-lamp': 'world=divided&at=226,184&time=night&quiet&bag=spirit_lamp*2,stone*12,amber*4,glow_gem*6&learn=spirit_lamp&put=workbench&say=Take the Spirit Lamp in hand and place it.',
   market: 'world=wide&show=market&quiet',

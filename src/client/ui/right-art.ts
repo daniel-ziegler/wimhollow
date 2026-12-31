@@ -34,6 +34,8 @@ const RIGHT_ART: { readonly [I in ItemId]?: string } = {
   ramhorn_bow: put(arrow(), 10, 17, 180, 0.8) + put(arrow(), 24, 27, 180, 0.8) + put(arrow(), 38, 19, 180, 0.8) + dashes('M4 44H16M31 44H44'),
   bloom_staff: around(petal, 5) + `<circle cx="24" cy="25" r="5.5" fill="${GOLD}" stroke="${INK}" stroke-width="2.8"/>`,
   cloud_staff: around(shape('M-4-13 0-22 4-13Z', GOLD, 2.6), 8) + `<circle cx="24" cy="24" r="9" fill="#fff6cf" stroke="${INK}" stroke-width="3"/>`,
+  // Somebody made of dark, and both blades coming out on the other side of them.
+  nightglass_daggers: `<circle cx="24" cy="24" r="11" fill="#4b2a86" stroke="${INK}" stroke-width="3"/>` + dashes('M3 38C8 40 12 38 15 34') + put(blade('#9d92f5'), 33, 15, 58, 0.62) + put(blade('#9d92f5'), 35, 32, 122, 0.62),
   edelweiss_spear: [[9, 0.72], [24, 1], [39, 0.72]].map(([x, s]) => put(shape('M-2-4H2V20H-2Z', WOOD, 2.6) + shape('M0-20 6.5-7 0-1-6.5-7Z', STEEL), x!, 24, 0, s!)).join(''),
   // A shield that flies off, and the big one, inside its light, with the way back.
   acorn_shield: put(shield(WOOD), 14, 8, 24, 0.68) + dashes('M3 30H13M2 39H16M6 21H11'),

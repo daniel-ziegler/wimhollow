@@ -44,6 +44,8 @@ export const PLAYS: Readonly<Record<Skill, Play>> = {
 /** Anything to fight. */
 export interface Foe extends Spot { readonly id: number; readonly radius: number; /** How near its middle one can stand. */ readonly body: number; readonly facing: number; readonly target: number | null; readonly boss: boolean; /** The part of its health that is left. */ readonly left: number; readonly might: number; /** More is a better target for damage. */ readonly worth: number; readonly awake: boolean }
 
+/** What a boss does while nothing hurts it and its helpers give it back its health. */
+const RECOVERS: ReadonlySet<string> = new Set(['kneels', 'lies']);
 /** Everyone who can be fought. Those that rest are left out, unless nobody does anything else. */
 export function foesIn(adventure: Adventure, sleepers: boolean): Foe[] {
   const all: Foe[] = [];
@@ -57,8 +59,8 @@ export function foesIn(adventure: Adventure, sleepers: boolean): Foe[] {
   if (toad && toad.act !== 'beaten' && toad.act !== 'rise' && !isTucked(toad.act)) all.push({ id: TOAD_ID, x: toad.x, z: toad.z, radius: TOAD.radius, body: TOAD.body + 0.3, facing: toad.facing, target: toad.target, boss: true, left: 1, might: 30, worth: toad.act === 'dizzy' || toad.act === 'great' ? 3 : 0.5, awake: true });
   for (const boss of bossesOf(adventure)) {
     if (boss.act === 'beaten' || boss.act === 'rise' || boss.act === 'home') continue;
-    all.push({ id: BOSS_IDS[boss.kind], x: boss.x, z: boss.z, radius: boss.radius, body: boss.body + 0.3, facing: boss.facing, target: grudgesOf(adventure).against(BOSS_IDS[boss.kind])?.id ?? null, boss: true, left: boss.health / boss.full, might: 30, worth: boss.stunned ? 3 : 0.5, awake: true });
-    boss.small.forEach((l, i) => all.push({ id: -100 - i, x: l.x, z: l.z, radius: l.radius, body: l.radius + 0.2, facing: 0, target: null, boss: false, left: 1, might: 1, worth: 2, awake: true }));
+    all.push({ id: BOSS_IDS[boss.kind], x: boss.x, z: boss.z, radius: boss.radius, body: boss.body + 0.3, facing: boss.facing, target: grudgesOf(adventure).against(BOSS_IDS[boss.kind])?.id ?? null, boss: true, left: boss.health / boss.full, might: 30, worth: boss.stunned ? 3 : RECOVERS.has(boss.act) ? -20 : 0.5, awake: true });
+    boss.small.forEach((l, i) => all.push({ id: -100 - i, x: l.x, z: l.z, radius: l.radius, body: l.radius + 0.2, facing: 0, target: null, boss: false, left: 1, might: 1, worth: RECOVERS.has(boss.act) ? 12 : 2, awake: true }));
   }
   return all;
 }

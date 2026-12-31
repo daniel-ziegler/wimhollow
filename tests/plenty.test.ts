@@ -1,15 +1,16 @@
-// The trial of gathering and farming (rules/plenty.ts): nothing that people pick may be lost to a world for good, and no plant comes back where it was picked.
+// How gathering and farming share the plants (rules/plenty.ts): nothing that people pick may be lost to a world for good, and no plant comes back where it was picked.
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { CROPS, type CropId } from '../src/rules/crops';
 import '../src/rules/features';
 import { placeOf } from '../src/rules/features/area-mix';
-import { prepareGathering } from '../src/rules/features/gather-try';
-import { setLearned } from '../src/rules/features/skills';
+import { cook } from '../src/rules/features/cook';
+import { gathering } from '../src/rules/features/gathering';
+import { wildCrops } from '../src/rules/features/wild-crops';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { far } from '../src/rules/numbers';
 import { GLOWCAPS } from '../src/rules/plenty';
-import { FROM } from '../src/rules/professions';
+import type { Thing } from '../src/rules/things';
 import { World } from '../src/rules/world';
 
 const map = LANDS[WORLDS.divided](), HOUR = 3600_000;
@@ -17,7 +18,7 @@ function start() {
   let now = 1e12, seed = 1;
   const skip = () => {}, world = new World(map), random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random, cleared: skip, tell: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip } }, false, true, false);
-  prepareGathering(adventure);
+  adventure.remember('cook:any', true); adventure.remember('guide:step', 'done');
   const ada = world.join('Ada', 0); adventure.joined(ada);
   const caps = () => adventure.thingsOf('pickup').filter(t => t.state.item === 'glowcap');
   return { adventure, ada, caps, step: (many: number) => { for (let i = 0; i < many; i++) { now += 1000; adventure.step(); } }, wait: (ms: number) => { now += ms; } };
@@ -44,16 +45,24 @@ it('lets a new plant sprout elsewhere in the same area for each that was picked,
   }
 }, 60_000);
 
-it('has the glowcaps in groups, and grows them slowly at home', () => {
+it('gives a world from before its glowcaps in groups and what was picked for good, once, and takes nothing from anybody', () => {
   const w = start(), { adventure, ada } = w, want = Object.values(GLOWCAPS).reduce((sum, g) => sum + g.groups.reduce((a: number, b) => a + b, 0) + ('beside' in g ? g.beside : 0), 0);
   expect(w.caps()).toHaveLength(want);
-  const at = adventure.land.nearestFree(map.spawn.x, map.spawn.z), planter = adventure.add('planter', Math.floor(at.x) + 0.5, Math.floor(at.z) + 0.5, { cover: 1 });
-  const harvest = (level: number) => {
-    setLearned(adventure, ada, 'farming', FROM.farming[level - 1]!); adventure.take(ada, adventure.bag(ada)); adventure.give(ada, { glowcap_seed: 1 }); adventure.moveTo(ada, planter.x + 0.9, planter.z);
-    adventure.receive(ada, { t: 'useItem', item: 'glowcap_seed', x: planter.x, z: planter.z });
-    w.wait(20 * 60_000); w.step(3); expect(Number(adventure.things.get(planter.id)!.state.stage)).toBeLessThan(3);
-    w.wait(17 * 60_000); w.step(3); adventure.receive(ada, { t: 'use', id: planter.id }); return adventure.bag(ada).glowcap ?? 0;
-  };
-  const few = Array.from({ length: 20 }, () => harvest(1)).reduce((a, b) => a + b) / 20;
-  expect(few).toBeGreaterThanOrEqual(2); expect(few).toBeLessThan(3);
-}, 60_000);
+  const count = (is: (t: Thing) => boolean) => [...adventure.things.values()].filter(is).length, flower = (t: Thing) => t.state.item === 'edelweiss', flowers = count(flower), beets = count(t => t.kind === 'wild_heartbeet');
+  // How it was: glowcaps here and there, and nearly all else picked.
+  for (const t of w.caps().slice(3)) adventure.remove(t);
+  for (const t of [...adventure.things.values()]) if (flower(t) || t.kind === 'wild_heartbeet') adventure.remove(t);
+  adventure.remember('sprouts:glowcaps', null); adventure.remember('farming:wild:patches', 3);
+  const planter = adventure.add('planter', Math.floor(ada.x) + 2.5, Math.floor(ada.z) + 0.5, { cover: 1, crop: 'glowcap', stage: 2, until: 2e12 });
+  adventure.give(ada, { glowcap: 7, glowcap_seed: 2 });
+  const bag = { ...adventure.bag(ada) }, again = () => { gathering.open!(adventure); wildCrops.open!(adventure); w.step(900); };
+  again();
+  expect([w.caps().length, count(flower), count(t => t.kind === 'wild_heartbeet')]).toEqual([want, flowers, beets]);
+  expect(adventure.bag(ada)).toEqual(bag); expect(adventure.things.get(planter.id)!.state).toMatchObject({ crop: 'glowcap', stage: 2 });
+  // What is picked from now on isn't laid anew by the next start.
+  adventure.remove(w.caps()[0]!); again();
+  expect(w.caps()).toHaveLength(want - 1);
+  // The cook gives everyone the two seeds that no wild plant close by has, also whoever knew it before.
+  adventure.remember(`cook:${adventure.key(ada)}`, 'done'); cook.joined!(adventure, ada); cook.joined!(adventure, ada);
+  expect(adventure.bag(ada)).toMatchObject({ heartbeet_seed: 1, bilberry_seed: 1 });
+}, 90_000);

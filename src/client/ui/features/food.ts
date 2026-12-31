@@ -1,16 +1,18 @@
 // Eating: hold E or the mouse with food in hand, or hold the button in the bag. In a fight a click strikes, and E still eats. A ring over your head fills meanwhile, and a card says what the food does and what makes room for it.
 // After that each food has a round sign below your health with all its buffs in it, and a ring around it that runs out.
-import { linesOfBuffs, linesOfFood } from '../item-effects';
+import { linesOfBuffs, linesOfFood, SERVED, spiced } from '../item-effects';
+import { unboosted } from '../../../rules/dishes';
 import type { FoodNews } from '../../../rules/features/food';
-import { EATS, FOODS, isEdible, isFood, type BuffId, type Buffs, type FoodId } from '../../../rules/food';
+import { versionOf } from '../../../rules/dishes';
+import { EATS, FOODS, isEdible, type BuffId, type Buffs, type FoodId } from '../../../rules/food';
 import { isSeason, seasonText, SPICES, spicesIn, type Season } from '../../../rules/spices';
 import { ITEMS } from '../../../rules/items';
 import { dashOf } from '../../dash';
-import { BITES, buffsOf, fedOf, forgetFed, hearFed, keepSure, LED, spiceOn, wouldEat, wouldLose, wouldWeaken } from '../../fed';
+import { BITES, buffsOf, fedOf, forgetFed, hearFed, keepSure, LED, spiceOn, wouldEat, wouldLose, stillWorks } from '../../fed';
 import { fightOf } from '../../fight';
 import { BUFF_NAMES, buffSign } from '../buff-signs';
 import { picture } from '../pictures';
-import { MORE_TIPS, NOW, Tip } from '../tip';
+import { MORE_TIPS, NOW, Tip, titleOf } from '../tip';
 import type { Offer, StartScreen } from './screen';
 import './food.css';
 
@@ -20,7 +22,6 @@ const READ_MS = 6000, ENDS_MS = 20_000;
 const BEHIND = 5;
 /** How long the ring stays full until the server says that it was eaten, in milliseconds. */
 const WAITS = 1500;
-const NOT_NOW = 'You don’t feel like eating that right now.';
 /** What you hold to your mouth. by: the pointer that is held, 'key' for E, or null for whoever pressed the button with a keyboard or a screen reader and can't hold it. */
 interface Biting { item: FoodId; nth: number; since: number; by: number | 'key' | null }
 /** One for each food, however many buffs it has. rests: those that a stronger one covers right now. */
@@ -62,9 +63,14 @@ export const food: StartScreen = app => {
     if (performance.now() - biting.since < EATS.takes) { app.ask('food', { stop: true }); says.classList.remove('on'); read = 0; }
     hush();
   }
+  /** Says why you can't eat this now, and for how long. */
+  function refuse(item: FoodId) {
+    const one = stillWorks(game, item);
+    if (one && !fight.isDown) app.say(`Your ${ITEMS[one.food].name} still works for ${leftText(one.until - performance.now())}.${versionOf(one.food) === 'exquisite' ? '' : ' Only a better one can replace it.'}`);
+  }
   function eat(item: FoodId) {
     if (biting) return;
-    if (!wouldEat(game, item) || fight.isDown) { if (wouldWeaken(game, item)) app.say(NOT_NOW); return; }
+    if (!wouldEat(game, item) || fight.isDown) { refuse(item); return; }
     biting = { item, nth: ++bites, since: performance.now(), by: key ? 'key' : pointer };
     app.ask('food', { eat: item, nth: bites });
     tell(item, `Eating: ${ITEMS[item].name}`, about(item, spiceOn(game, item), wouldLose(game, item)));
@@ -78,16 +84,22 @@ export const food: StartScreen = app => {
   addEventListener('pointerdown', e => { pointer = e.pointerId; }, true);
   for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, e => { if (pointer === e.pointerId) pointer = null; if (biting?.by === e.pointerId) stop(); }, true);
   addEventListener('blur', () => { key = false; pointer = null; stop(); });
-  /** Food in hand that you don't feel like, because a better version of it still works. */
-  const refused = () => { const { held } = app; return isEdible(held) && !!game.bag[held] && !fight.isDown && wouldWeaken(game, held) !== null; };
+  /** Food in hand that you can't eat yet, because the same dish still works, as good or better. */
+  const refused = () => { const { held } = app; return isEdible(held) && !!game.bag[held] && !fight.isDown && stillWorks(game, held) ? held : null; };
   for (const item of Object.keys(FOODS) as FoodId[]) MORE_TIPS.set(`fed-${item}`, () => {
     const sign = now().find(s => s.food === item);
     if (!sign) return '';
     const lines = sign.does.flatMap(id => (id === 'heals' ? linesOfFood(item, sign.season).slice(0, 1) : linesOfBuffs({ [id]: sign.buffs[id] })).map(l => `<p${sign.rests.has(id) ? ' class="rests"' : ''}>${l}</p>`));
-    return `<div class="tip-text"><h2>${ITEMS[item].name}</h2><p class="kind"><span>${sign.does.length + spicesIn(sign.season).length > 1 ? '' : `${namesOf(sign)} · `}${leftText(sign.until - performance.now())} left</span></p>${lines.join('')}${sign.season ? `<p>${seasonText(sign.season)}</p>` : ''}</div>`;
+    return `<div class="tip-text"><h2>${titleOf(item)}</h2><p class="kind"><span>${sign.does.length + spicesIn(sign.season).length > 1 ? '' : `${namesOf(sign)} · `}${leftText(sign.until - performance.now())} left</span></p>${lines.join('')}${spiced(sign.season)}</div>`;
   });
   // Dishes with and without a spice are one kind of item in the bag, so its card says what is on the next one.
-  NOW.push(item => { const spice = isFood(item) && spiceOn(game, item); return spice ? `<p>${seasonText(spice)}</p>` : null; });
+  SERVED.on = item => spiceOn(game, item);
+  // How long the same dish still works, whatever its version, and what else would stop if you ate this one.
+  NOW.push(item => {
+    if (!isEdible(item)) return null;
+    const same = now().find(s => unboosted(s.food) === unboosted(item)), can = wouldEat(game, item), gone = can ? wouldLose(game, item).filter(id => id !== same?.food) : [], left = same && `${same.food === item ? '' : `${ITEMS[same.food].name} `}still works for ${leftText(same.until - performance.now())}`;
+    return `${left ? `<p class="fx still ${can ? '' : 'pays'}"><i class="dot"></i><span>${can ? left[0]!.toUpperCase() + left.slice(1) : `Not now: ${left}`}</span></p>` : ''}${gone.length ? `<p class="fx still"><i class="dot"></i><span><b class="when">Takes the place of:</b> ${gone.map(id => ITEMS[id].name).join(', ')}</span></p>` : ''}${spiced(spiceOn(game, item))}`;
+  });
   /** Puts the signs there that belong there, and only touches those that changed. */
   function draw() {
     const all = now();
@@ -135,13 +147,13 @@ export const food: StartScreen = app => {
       const item = mine();
       return item && { word: 'Hold: Eat', name: ITEMS[item].name, far: BEHIND, at: { x: game.drawnAt.x, y: 1.9, z: game.drawnAt.z }, hold: () => eat(item), use: () => eat(item) };
     },
-    spare() { if (refused()) app.say(NOT_NOW); },
+    spare() { const no = refused(); if (no) refuse(no); },
     pace: () => (biting ? EATS.pace : 1),
     press() {
       if (fight.inCombat) return false;
-      const item = mine(), no = !item && refused();
-      if (item) eat(item); else if (no) app.say(NOT_NOW);
-      return item !== null || no;
+      const item = mine(), no = item ? null : refused();
+      if (item) eat(item); else if (no) refuse(no);
+      return item !== null || no !== null;
     },
     frame(at) {
       keepSure(game);

@@ -1,11 +1,10 @@
 // The mushroom that cooks in the Mushroom Hollow. Once someone is ready for the Wartlock, Wim smells its soup. It asks each of them a riddle: which four things go into the pot, and in which order?
 // Whoever finds out gets the Cooking Book, a cooking fire and its recipe, and only then do the goals about farming and cooking begin. Becca asked for that, because all of it came at once after the Seamantis.
 import type { Adventure } from '../adventure';
-import { breaks, COOK_AT, hasCook, isMix, POT_AT } from '../cook';
 import { CROPS } from '../crops';
-import { isGathering } from '../gathers';
+import { FARM_ONLY, hasPlenty } from '../plenty';
+import { breaks, COOK_AT, hasCook, isMix, POT_AT } from '../cook';
 import { far } from '../numbers';
-import { FARM_ONLY } from '../plenty';
 import type { ThingKind } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
@@ -18,7 +17,8 @@ export type CookNews = { stage: CookStage | null; now?: true } | { wrong: true }
 
 /** From how far away people can talk to it, in tiles, with some room for a message that comes late. */
 const NEAR = 7;
-function stand(adventure: Adventure, kind: ThingKind, at: { x: number; z: number } | null) {
+/** Keeps one of a kind at its place, or none. */
+export function stand(adventure: Adventure, kind: ThingKind, at: { x: number; z: number } | null) {
   const there = adventure.thingsOf(kind);
   if (at && there.length === 1 && far(there[0]!, at) < 0.1) return;
   for (const old of there) adventure.remove(old);
@@ -36,10 +36,10 @@ export function thank(adventure: Adventure, player: Player) {
   findKeptPages(adventure, player);
   giveSeeds(adventure, player);
 }
-/** One seed each of what gives no fruit in the wild, once for everyone, also for those who found out its riddle earlier. Only where gathering is on trial. */
+/** One seed each of what gives no fruit in the wild, once for everyone, also for those who found out its riddle before it had any. */
 function giveSeeds(adventure: Adventure, player: Player) {
   const note = `cook:seeds:${adventure.key(player)}`;
-  if (!isGathering(adventure) || adventure.recall(note)) return;
+  if (!hasPlenty(adventure.land.map) || adventure.recall(note)) return;
   adventure.remember(note, true);
   adventure.give(player, Object.fromEntries(FARM_ONLY.map(crop => [CROPS[crop].seed, 1])));
 }

@@ -3,7 +3,13 @@ import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { CAVE } from '../src/rules/cave';
 import { beginStage } from '../src/rules/features/stages';
+import { gear } from '../src/rules/features/gear';
 import { readyAt } from '../src/rules/features/levels';
+import { steed } from '../src/rules/features/steed';
+import { stumpSpirit } from '../src/rules/features/stump-spirit';
+import { rose, rosesOf } from '../src/rules/features/rose';
+import { STEED_PRICE } from '../src/rules/steed';
+import { SPIRIT_AT } from '../src/rules/stump-spirit';
 import { changePuzzle } from '../src/rules/features/own-puzzles';
 import { markTaught, teachOwn } from '../src/rules/features/teaching';
 import { hasBeen, weaponMaps } from '../src/rules/features/weapon-maps';
@@ -12,6 +18,8 @@ import { seeded } from '../src/rules/map';
 import type { Thing } from '../src/rules/things';
 import { biomeAt, BIOMES, isBiomeId, MAP_IDS, puzzleOf, WEAPON_MAPS } from '../src/rules/weapon-maps';
 import { World } from '../src/rules/world';
+import { wildCrop } from '../src/rules/crops';
+import { isRiddleId, placesOf, RIDDLE_IDS, riddlePlaceAt, type RiddlePlace } from '../src/rules/riddles';
 
 it('leads to a puzzle for each weapon, and sells the way there only to whoever may have it', () => {
   let now = 1e12;
@@ -24,12 +32,21 @@ it('leads to a puzzle for each weapon, and sells the way there only to whoever m
   // Solved before it taught this weapon: they learn it as soon as the world looks again.
   const old = puzzleOf(adventure.things.values(), 'bellringer')!;
   changePuzzle(adventure, you, old, { solved: true, gone: true, cave: CAVE.left }); markTaught(adventure, you, WEAPON_MAPS.bellringer.puzzle);
+  adventure.remember('cook:any', true);
   beginStage(adventure, you, 'shrine', run);
   adventure.joined(you); run(2000);
   expect(MAP_IDS.filter(id => adventure.hasLearned(you, id))).toEqual(['bellringer']);
 
   const spots = MAP_IDS.map(id => { const at = puzzleOf(adventure.things.values(), id)!; expect(at, id).not.toBeNull(); expect(biomeAt(world.land, at.x, at.z), id).toBe(WEAPON_MAPS[id].biome); return `${WEAPON_MAPS[id].puzzle}`; });
   expect(new Set(spots).size).toBe(MAP_IDS.length);
+
+  // What the old spirit says about where rocks and wild things are is true, and leaves no area out.
+  run(30_000);
+  const found = new Map<string, number>(), lies: string[] = [], put = (item: unknown, { x, z }: Thing) => { const key = `${item} ${riddlePlaceAt(world.land, x, z)}`; found.set(key, (found.get(key) ?? 0) + 1); };
+  for (const thing of adventure.things.values()) put(thing.kind === 'ore_rock' ? thing.state.ore : thing.kind === 'pickup' ? thing.state.item : wildCrop(thing), thing);
+  for (const id of RIDDLE_IDS) for (const place of placesOf(id)) if (!found.has(`${id} ${place}`)) lies.push(`${id} ${place}`);
+  expect(lies).toEqual([]);
+  expect([...found].filter(([key, n]) => { const [id, place] = key.split(' ') as [string, RiddlePlace]; return n > 2 && isRiddleId(id) && !placesOf(id).includes(place); })).toEqual([]);
 
   const buy = (id: string) => { weaponMaps.ask!(adventure, you, { buy: id }); }, own = () => (notes.get(`weapon-maps:${adventure.key(you)}`) as { own?: string[] } | undefined)?.own ?? [], berries = () => adventure.bag(you).starberry ?? 0;
   adventure.give(you, { reed: 60, starberry: 9, bilberry: 9 });
@@ -46,4 +63,34 @@ it('leads to a puzzle for each weapon, and sells the way there only to whoever m
 
   // With or without a map, at any level.
   for (const id of MAP_IDS) { teachOwn(adventure, you, WEAPON_MAPS[id].puzzle); expect(adventure.hasLearned(you, id), id).toBe(true); }
+
+  // What makes a weapon better is used up only when it does.
+  const bind = () => { rose.ask!(adventure, you, { bind: true }); return adventure.bag(you).rose_binding ?? 0; };
+  adventure.give(you, { rose_binding: 2, thorn_sword: 1, moonsliver: 1 });
+  gear.ask!(adventure, you, { wear: 'thorn_sword' }); expect(bind()).toBe(2);
+  gear.ask!(adventure, you, { wear: 'moonsliver' }); expect(bind()).toBe(1); expect([...rosesOf(adventure, you)]).toEqual(['moonsliver']);
+  expect(bind()).toBe(1);
+});
+
+it('sells the Spirit Mount once, only to whoever brought the soup, and lets nobody ride where it can’t go', () => {
+  let now = 1e12;
+  const skip = () => {}, world = new World(LANDS[WORLDS.divided]()), notes = new Map<string, Note>();
+  const adventure = new Adventure(world, structuredClone(NEW_ADVENTURE), {
+    now: () => now, moment: () => 0, random: seeded(1), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { notes.set(key, structuredClone(value)); } },
+    failed: (_, error) => { throw error; }, cleared: skip, felled: skip, grown: skip, tell: skip,
+  }, false, true, true);
+  const you = world.join('You', 0), run = (ms: number) => { for (let t = 0; t < ms; t += 50) { now += 50; world.step(50); adventure.step(); } };
+  const gems = () => adventure.bag(you).glow_gem ?? 0, buy = () => { steed.ask!(adventure, you, { buy: true }); }, rides = (x: number, z: number) => { steed.ask!(adventure, you, { x, z, way: 0 }); };
+  adventure.joined(you); beginStage(adventure, you, 'stump-spirit', run); adventure.moveTo(you, SPIRIT_AT.x + 8.6, SPIRIT_AT.z - 0.3); run(100);
+  const had = gems(), begins = { x: you.x, z: you.z };
+  rides(you.x + 1, you.z); buy(); run(400); expect(you.x).toBeCloseTo(begins.x); expect(gems()).toBe(had);
+  stumpSpirit.ask!(adventure, you, { gives: true }); buy(); expect(gems()).toBe(had);
+  adventure.moveTo(you, SPIRIT_AT.x + 2, SPIRIT_AT.z + 1.6); stumpSpirit.ask!(adventure, you, { gives: true });
+  stumpSpirit.ask!(adventure, you, { told: true }); expect([...notes].find(([key]) => key.startsWith('waystones:'))?.[1]).toMatchObject({ bought: ['birches'] });
+  buy(); buy(); expect(gems()).toBe(had - STEED_PRICE.glow_gem);
+  adventure.moveTo(you, begins.x, begins.z);
+  rides(begins.x + 2.4, begins.z); run(400); expect(you.x).toBeCloseTo(begins.x + 2.4, 1);
+  // Far ahead, and into the stump.
+  rides(begins.x + 60, begins.z); run(400); expect(you.x).toBeCloseTo(begins.x + 2.4, 1);
+  adventure.moveTo(you, SPIRIT_AT.x + 2, SPIRIT_AT.z + 1.6); rides(SPIRIT_AT.x, SPIRIT_AT.z); run(400); expect(Math.hypot(you.x - SPIRIT_AT.x, you.z - SPIRIT_AT.z)).toBeGreaterThan(1.7);
 });

@@ -112,6 +112,18 @@ export function homewardButton() {
     glow: join([skin(spirit, [-0.18, Y - 0.16, 0], [0.18, Y + 0.2, 0.09], 0.013, SPIRIT)]),
   };
 }
+const MIST: Tones = [0x5f86c4, 0xa6cdf0, 0xe6f5ff], LILAC: Tones = [0x7f72c0, 0xb9acea, 0xe4dcff];
+/** The Spirit Whistle: a small round flute in the colors of the mount that it calls, with two little antlers on top and a cord to hang it by. It lies on its side and faces +z. */
+export function spiritWhistle() {
+  const body = merged(0.05, egg([0.07, 0.24, 0], [0.19, 0.165, 0.12]), rod([-0.02, 0.29, 0], [-0.3, 0.36, 0], 0.075, 0.05));
+  const antler = (s: number) => merged(0.02, rod([0.1 + s * 0.05, 0.36, 0], [0.12 + s * 0.12, 0.5, 0], 0.026, 0.02), rod([0.12 + s * 0.12, 0.5, 0], [0.12 + s * 0.09, 0.6, 0], 0.02, 0.01), rod([0.115 + s * 0.1, 0.46, 0], [0.12 + s * 0.2, 0.53, 0], 0.018, 0.009));
+  const dark = (x: number, y: number, r: number) => bare(place(ball(12, 8), NIGHT, [x, y, 0.108], FLAT, [r, r, 0.012]));
+  return {
+    solid: join([skin(body, [-0.42, 0.02, -0.17], [0.32, 0.48, 0.17], 0.015, MIST, c => tint(c, LILAC, 0.8 * step(0.2, 0.29, -c.p.x))),
+      ...SIDES.map(s => skin(antler(s), [-0.15, 0.3, -0.06], [0.4, 0.66, 0.06], 0.011, LILAC)), bare(place(ball(12, 8), NIGHT, [-0.09, 0.325, 0.062], [0, 0, -0.24], [0.034, 0.02, 0.012])), dark(0.01, 0.2, 0.017), dark(0.075, 0.185, 0.021), dark(0.147, 0.19, 0.025),
+      rope([[0.24, 0.22, 0], [0.33, 0.2, 0.01], [0.36, 0.1, 0.02], [0.26, 0.03, 0.03], [0.14, 0.02, 0.03], [0.05, -0.02, 0.02]], 0.014, CLOTHS.cream)]),
+  };
+}
 /** A rucksack with a second one sewn on below its flap. */
 export const deeperBackpack = () => ({ solid: join([
   ...sack([0, 0.3, 0], [0.23, 0.27, 0.14], CLOTHS.canvas, CLOTHS.leather, { flap: 0.22, pockets: false }).flatMap(part => part()), ...roll(0.5, 0.075, CLOTHS.teal, [0, 0.645, 0]),

@@ -1,8 +1,8 @@
 // The Cooking page of the bag: every dish that you know, with what goes in and how much of it you have, and the shapes of those that you still have to find.
 // It comes with the recipe book, see giveBook in rules/features/cooking.ts. ui/features/cooking.ts hears from the server, and ui/features/bag.ts shows the page.
 import { LADLE, oddsOf, PER_SPICE, SALT } from '../../rules/cooks';
-import { chance, CRAFTS, FROM, isBigJump, KNACK, type Craft, knacksAt, levelAt, titleOf } from '../../rules/professions';
-import { before, brings, hasKnack, learned } from '../skills';
+import { chance, CRAFTS, FROM, isBigJump, KNACK, levelAt, newAt, titleOf } from '../../rules/professions';
+import { hasKnack, learned } from '../skills';
 import { WATER } from '../../rules/crops';
 import { allPlants, DISH_IDS, DISHES, EMPTY_BOOK, FILLINGS, INGREDIENTS, isFromEnemies, isIngredient, isPlatter, isRareDish, PLACES, plantsOf, type Book, type DishId, type Ingredient } from '../../rules/dishes';
 import { BETTER, BUFF_OF, EATS, FOODS, MOST_FOODS, type BuffId } from '../../rules/food';
@@ -10,15 +10,17 @@ import { hands } from '../hands';
 import { holds, ITEMS, listItems, RECIPES, type ItemId, type Items } from '../../rules/items';
 import { HOME_IDS, HOMES } from '../../rules/planters';
 import { OLD_CROPS } from '../../rules/crops';
-import { FIXED, type SpiceId } from '../../rules/spices';
+import { FIXED, seasonOf, spiceLines, type SpiceId } from '../../rules/spices';
 import { LASTS, MADE, spicesAt, STATION } from '../../rules/station';
 import './dish-sorts.css';
-import { hintOf, linesOfBuffs, linesOfFood } from './item-effects';
+import { foodLines, placesOf } from './item-effects';
 import { asksInShort, clueRow, wantedDish } from './asks';
 import { picture } from './pictures';
 
 /** A drawing of the open recipe book. */
 export const BOOK = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#1d1830" stroke-width="3.5" stroke-linejoin="round"><path d="M24 12C18 7 10 7 4 9v29c6-2 14-2 20 3 6-5 14-5 20-3V9c-6-2-14-2-20 3Z" fill="#fbf3dc"/><path d="M24 12v29" fill="none"/><path d="M10 17c3-.6 6-.2 8 1M10 24c3-.6 6-.2 8 1M30 18c2-1.200 5-1.600 8-1M30 25c2-1.200 5-1.600 8-1" fill="none" stroke="#b98a58" stroke-width="3" stroke-linecap="round"/></svg>';
+/** Where people pick a knack. */
+export const PICK_IT = 'Pick what you want in the menu Professions.';
 /** has: whether you have the book. ladle: whether the golden ladle hangs in every pot. rose: the level that you just reached, until a card said so. heard: called when any of this changes. */
 export const cookbook = { book: EMPTY_BOOK as Book, has: false, ladle: false, rose: 0, heard: (): void => {}, /** Opens the bag at this page, at a dish or at how it all works. */ show: (_dish?: DishId): void => {} };
 export const knowsDish = (id: DishId) => cookbook.book.made.includes(id) || cookbook.book.pages.includes(id);
@@ -32,7 +34,7 @@ export function whereToFind(id: DishId): string {
 }
 
 /** What a dish does that nobody has made yet. Its surprise stays a secret until then. */
-export const secretText = (id: DishId): string => { const { heals, does = {} } = FOODS[id], { special = {} } = DISHES[id]; return [...(heals ? linesOfFood(id).slice(0, 1) : []), ...linesOfBuffs(Object.fromEntries(Object.entries(does).filter(([buff]) => !Object.hasOwn(special, buff)))), ...(Object.keys(special).length ? ['<b>And a surprise!</b> Make it to find out.'] : [])].join('<br>'); };
+export const secretText = (id: DishId): string => { const { special = {} } = DISHES[id]; return `${foodLines(id, undefined, buff => Object.hasOwn(special, buff))}${Object.keys(special).length ? '<p><b>And a surprise!</b> Make it to find out.</p>' : ''}`; };
 /** That there is a pie with this dish in it, which nobody has made yet, or nothing. */
 export const pieHint = (id: DishId): string => { const pie = FILLINGS.get(id); return pie && !knowsDish(pie) ? 'This would also make a good filling for a pie.' : ''; };
 
@@ -81,28 +83,32 @@ export const foundText = (): string => { const { book: { made }, ladle } = cookb
 
 const percent = (part: number) => Math.round(part * 100);
 /** How often a dish of yours comes out better than plain at a station of this step. */
-export function oddsText(step: number, spices: readonly SpiceId[] = [], dish: DishId | null = null, salt = 0): string {
-  const { tasty, delicious } = oddsOf(step, learned.cooking, cookbook.ladle, { spices: spices.length, salt, since: before.cooking });
+function oddsParts(step: number, spices: readonly SpiceId[], dish: DishId | null, salt: number): string[] {
+  const { tasty, delicious } = oddsOf(step, learned.cooking, cookbook.ladle, { spices: spices.length, salt });
   const fine = hasKnack('exquisite') ? KNACK.cook.exquisite : 0;
-  return `${dish && isRareDish(dish) ? 'always tasty' : `${chance(tasty)} tasty`}, ${chance(delicious * (1 - fine))} delicious${fine ? `, ${chance(delicious * fine)} exquisite` : ''}`;
+  return [dish && isRareDish(dish) ? 'always tasty' : `${chance(tasty)} tasty`, `${chance(delicious * (1 - fine))} delicious`, ...(fine ? [`${chance(delicious * fine)} exquisite`] : [])];
 }
-/** Your cooking level with a bar that fills up toward the next one, and your chances for a better dish. step: at a station of this step, with these spices, or null for what your level brings anywhere. */
-export function cookSign(step: number | null, spices: readonly SpiceId[] = [], dish: DishId | null = null, salt = 0): string {
+export const oddsText = (step: number, spices: readonly SpiceId[] = [], dish: DishId | null = null, salt = 0): string => oddsParts(step, spices, dish, salt).join(', ');
+/** What this dish could become, right under the button that makes it: your chances, and what each spice on it does. */
+export function outcomeText(step: number, spices: readonly SpiceId[], dish: DishId | null, salt: number, strong: number, room: boolean): string {
+  const season = spices.length ? seasonOf(spices, 0, strong) : undefined;
+  return `<ul class="adds">${season ? spiceLines(season).map(({ id, name, does }) => `<li>${picture(id, false, true)}<span><b>${name}</b> ${does}</span></li>`).join('') : room ? '<li class="none">Spices are extra, not needed.</li>' : ''}</ul><p class="chances"><small>Your chance</small>${oddsParts(step, spices, dish, salt).map(part => { const [much, what] = part.split(' '); return `<span class="${what}"><b>${much}</b> ${what}</span>`; }).join('')}</p>`;
+}
+/** Your cooking level with a bar that fills up toward the next one. hints: with a word about how it goes on. */
+export function cookSign(hints = true): string {
   const { cooking } = learned, level = levelAt('cooking', cooking), from = FROM.cooking[level - 1]!, next = FROM.cooking[level], full = next ? (cooking - from) / (next - from) : 1;
-  const says = step !== null ? oddsText(step, spices, dish, salt) : next ? 'Every new dish teaches you a lot' : 'The highest level';
-  return `<div class="skill"><b aria-label="Cooking level ${level}">${level}</b><span>${titleOf('cooking', level)}</span><i role="img" aria-label="${next ? `${cooking} of ${next} points to the next level` : 'The highest level'}"><u style="width:${percent(full)}%"></u></i><small>${says}</small></div>`;
+  const says = !hints ? '' : next ? 'Every new dish teaches you a lot' : 'The highest level';
+  return `<div class="skill"><b aria-label="Cooking level ${level}">${level}</b><span>${titleOf('cooking', level)}</span><i role="img" aria-label="${next ? `${cooking} of ${next} points to the next level` : 'The highest level'}"><u style="width:${percent(full)}%"></u></i>${says && `<small>${says}</small>`}</div>`;
 }
 /** How long the card of a finished dish stays, in milliseconds, and longer when it tells something new. It has no buttons and lets every click through: the dish is in the bag already. */
 export const CARD_MS = { plain: 3200, new: 5500 } as const;
 /** Where the finished dish is. The server has put it there by the time this is asked, and lays it on the ground if the bag is full. */
 export const whereDish = (bag: Readonly<Items>, item: ItemId) => `<p class="soft kept">${bag[item] ? `In your bag: ${bag[item]}` : 'Your bag is full, so it lies beside you.'}</p>`;
-/** For a new level: its number, the new title if it has one, and what it brings. */
-export const roseWords = (craft: Craft, level: number) => `${CRAFTS[craft].name} level ${level}! ${isBigJump(level) ? `You’re ${/^[AE]/.test(titleOf(craft, level)) ? 'an' : 'a'} ${titleOf(craft, level)} now. ` : ''}${brings(craft, level)}.${isBigJump(level) && knacksAt(craft, level).length ? ' Click the level in your bag.' : ''}`;
 /** Says once that you reached a new level, or nothing. */
 export function roseText(): string {
   const { rose } = cookbook;
   cookbook.rose = 0;
-  return rose ? roseWords('cooking', rose) : '';
+  return rose ? `${isBigJump(rose) ? `You’re ${/^[AE]/.test(titleOf('cooking', rose)) ? 'an' : 'a'} ${titleOf('cooking', rose)} now!` : `${CRAFTS.cooking.name} level ${rose}!`} ${newAt('cooking', rose).map(({ name, value }) => `${name}: ${value}`).join(', ')}.${isBigJump(rose) ? ` ${PICK_IT}` : ''}` : '';
 }
 
 /** For the first time that you make a dish yourself. */
@@ -121,7 +127,7 @@ export function howToCook(): string {
     ${part('pail', '5. Water', `Your first dish teaches you to craft a pail. Fill it at a pond and water your plants once a day. After ${WATER.most} days of water they grow ${WATER.quicker * WATER.most === 1 ? 'twice as fast' : `${Math.round(WATER.quicker * WATER.most * 100)}% faster`}.`, 'A dry plant never dies. It only takes longer.')}
     <section class="wide"><h4>Pot, pan, board or oven</h4><p>Click one at your station to see what is made there. Your mix goes to the right place by itself, and the button says which: Cook, Fry, Chop or Bake.</p><p>In the pan, press it once when the ring closes. A good flip makes a tasty or delicious dish more likely, and a missed one costs nothing.</p><p>At first you only have the pot. Press Upgrade at your station to see what the next step needs:</p><ol>${steps}</ol></section>
     <section class="wide"><h4>If a mix doesn’t work</h4><p>Sometimes you hear that two of your ingredients go well together. Leave those two in and try another plant as the third.</p><p>Recipe pages turn up while you explore and after you beat a boss. You can make a dish before you find its page.</p></section>
-    <section class="wide"><h4>Tasty and delicious</h4><p>Every dish that you make can come out better than plain. A <b>tasty</b> one lasts ${percent(BETTER.tasty.longer)}% longer and is ${percent(BETTER.tasty.stronger)}% stronger. A <b>delicious</b> one lasts twice as long and is ${percent(BETTER.delicious.stronger)}% stronger, but that is very rare. A master can learn to make <b>exquisite</b> ones, which are better still.</p><p>It happens more often the better you cook and the further your station has grown. Every dish teaches you, and a new one teaches the most. Dishes with sausage are always at least tasty.</p></section>
+    <section class="wide"><h4>Tasty and delicious</h4><p>Every dish that you make can come out better than plain. A <b>tasty</b> one lasts ${percent(BETTER.tasty.longer)}% longer and is ${percent(BETTER.tasty.stronger)}% stronger. A <b>delicious</b> one lasts twice as long and is ${percent(BETTER.delicious.stronger)}% stronger, but that is very rare. A very good cook can learn to make <b>exquisite</b> ones, which are better still.</p><p>It happens more often the better you cook and the further your station has grown. Every dish teaches you, and a new one teaches the most. Dishes with sausage are always at least tasty.</p></section>
     <section class="wide"><h4>Spices</h4><p>From the ${STATION.find((_, i) => spicesAt(i + 1) > 0)!.name} on, you can add spices after your three ingredients. You never need one.</p><p><b>${ITEMS.grumble_honey.name}</b> makes a dish last ${percent(FIXED.longer)}% longer.<br><b>${ITEMS.edelweiss.name}</b> makes it ${percent(FIXED.stronger)}% stronger.<br><b>Any plant</b> that you cook with adds a small trick of its own.</p><p>Each spice makes a delicious dish less likely, by ${percent(1 - PER_SPICE)}% of the chance.</p></section>
     <section class="wide"><h4>${ITEMS.spirit_salt.name}</h4><p>Crafted from ${ITEMS.pale_silk.name.toLowerCase()} and a stone. Put up to ${SALT.most} on a dish, and it’s more likely to come out tasty or delicious. The first ones help the most, and a better cook gets more out of each.</p></section>
     <section class="wide"><h4>Special dishes</h4><p><b>Surprises:</b> some dishes also do something that no plant can. The book tells you once you have made one. Only one of those works at a time.</p><p><b>To share:</b> friends close by get some of what a Dewberry Bowl or a Picnic Skillet does when you eat it.</p><p><b>Pies:</b> some dishes are the filling of a pie. Put the whole dish in the oven with two more plants, and two pies come out.</p><p><b>From enemies:</b> Thistle Imps drop sausages, and Grumblehives drop honey.</p></section>
@@ -130,14 +136,14 @@ export function howToCook(): string {
 
 /** deed: a button under it, only on the page of cooking-top.ts. There what goes in always shows, below what scrolls. */
 export function dishDetails(id: DishId, bag: Readonly<Items>, cross: string, tick: string, deed: string | null = null): string {
-  const knows = knowsDish(id), wanted = wantedDish(id), rows = listItems(mixOf(id)).map(([item, wanted]) => { const have = bag[item] ?? 0, enough = have >= wanted; return `<li class="${enough ? 'enough' : ''}" data-tip="${item}">${picture(item)}<span>${ITEMS[item].name}${deed === null ? '' : `<small>${hintOf(item)}</small>`}</span><b>${have}/${wanted}</b><i>${enough ? tick : ''}</i></li>`; }).join('');
-  // How long it helps, whether it is a filling too, and how many you have.
-  const more = deed === null || !knows ? '' : [FOODS[id].does ? `Works for ${minutes(FOODS[id].lasts)} minutes` : '', pieHint(id), bag[id] ? `You have ${bag[id]} in your bag` : ''].filter(Boolean).map(text => `<p class="soft">${text}</p>`).join('');
+  const knows = knowsDish(id), wanted = wantedDish(id), rows = listItems(mixOf(id)).map(([item, wanted]) => { const have = bag[item] ?? 0, enough = have >= wanted; return `<li class="${enough ? 'enough' : ''}" data-tip="${item}">${picture(item)}<span>${ITEMS[item].name}${deed === null ? '' : `<small>${placesOf(item)}</small>`}</span><b>${have}/${wanted}</b><i>${enough ? tick : ''}</i></li>`; }).join('');
+  // Whether it is a filling too.
+  const more = deed === null || !knows ? '' : [pieHint(id)].filter(Boolean).map(text => `<p class="soft">${text}</p>`).join('');
   return `<article class="makes ${knows ? '' : 'unknown'}" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all dishes">${cross}</button>
-    <header>${picture(id)}<div><h3>${knows || wanted ? ITEMS[id].name : '? ? ?'}</h3><p>${knows ? `Made ${MADE[DISHES[id].how]}` : 'Not in your book yet'}</p></div></header>
-    ${knows ? `<div class="tells"><div class="tip-text">${cookbook.book.made.includes(id) ? linesOfFood(id).map(line => `<p>${line}</p>`).join('') : `<p>${secretText(id)}</p>`}${more}</div>${deed === null ? `<ul>${rows}</ul></div>` : `</div><div class="takes"><h4>What goes in</h4><ul>${rows}</ul></div>`}` : ''}
+    <header>${picture(id)}<div><h3>${knows || wanted ? ITEMS[id].name : '? ? ?'}</h3><p>${knows ? `Made ${MADE[DISHES[id].how]}${bag[id] ? `<br>You have ${bag[id]}` : ''}` : 'Not in your book yet'}</p></div></header>
+    ${knows ? `<div class="tells"><div class="tip-text">${cookbook.book.made.includes(id) ? foodLines(id) : secretText(id)}${more}</div>${deed === null ? `<ul>${rows}</ul></div>` : `</div><div class="takes"><h4>What goes in</h4><ul>${rows}</ul></div>`}` : ''}
     ${wanted ? `<div class="ondalo"><p>Ondalo asks for it: “${wanted.says}”</p>${knows ? '' : clueRow(id)}</div>` : ''}
-    <p class="where">${!knows ? whereToFind(id) : holds(bag, mixOf(id)) ? 'You have everything. Make it at a cooking station.' : 'Make it at a cooking station.'}</p>${knows && deed ? `<div class="deeds">${deed}</div>` : ''}</article>`;
+    ${knows && deed ? '' : `<p class="where">${!knows ? whereToFind(id) : holds(bag, mixOf(id)) ? 'You have everything. Make it at a cooking station.' : 'Make it at a cooking station.'}</p>`}${knows && deed ? `<div class="deeds">${deed}</div>` : ''}</article>`;
 }
 /** shown: a dish, or 'how' for the page about how it all works, which also shows while nothing is chosen and there is room beside the list, unless Ondalo asks for something: then that does. */
 export function cookingPage(bag: Readonly<Items>, shown: DishId | 'how' | null, cross: string, tick: string): string {
@@ -147,5 +153,6 @@ export function cookingPage(bag: Readonly<Items>, shown: DishId | 'how' | null, 
     return `<button type="button" class="pocket ${knows ? holds(bag, mixOf(id)) ? 'ready' : '' : 'unknown'} ${shown === id ? 'picked' : ''}" data-at="dish-${id}" data-dish="${id}" aria-pressed="${shown === id}">${picture(id)}<span>${knows || wantedDish(id) ? ITEMS[id].name : '?'}</span>${wantedDish(id) ? '<em>Wanted</em>' : ''}</button>`;
   };
   const how = `<article class="makes ${shown ? '' : 'beside'}">${shown ? `<button type="button" class="back" data-at="back" data-back aria-label="Back to all dishes">${cross}</button>` : ''}<h3>How to grow and cook</h3><div class="tells">${howToCook()}</div></article>`;
-  return `<section class="recipes dishes whole-names ${shown ? 'opened' : ''}"><div class="top"><h2>Cooking</h2>${cookSign(null)}<div class="sorts">${sortBar()}</div></div><div class="pockets"><button type="button" class="pocket how ${shown === 'how' ? 'picked' : ''}" data-at="dish-how" data-dish="how" aria-pressed="${shown === 'how'}">${BOOK}<span>How to cook</span></button>${sortedDishes(ids, pocket)}</div>${shown && shown !== 'how' ? dishDetails(shown, bag, cross, tick) : (!shown && asksInShort(bag)) || how}</section>`;
+  const list = sortedDishes(ids, pocket);
+  return `<section class="recipes dishes whole-names ${shown ? 'opened' : ''}"><div class="top"><h2>Cooking</h2>${cookSign()}<div class="sorts">${sortBar()}</div></div><div class="pockets"><button type="button" class="pocket how ${list.startsWith('<h4') ? 'wide' : ''} ${shown === 'how' ? 'picked' : ''}" data-at="dish-how" data-dish="how" aria-pressed="${shown === 'how'}">${BOOK}<span>How to cook</span></button>${list}</div>${shown && shown !== 'how' ? dishDetails(shown, bag, cross, tick) : (!shown && asksInShort(bag)) || how}</section>`;
 }

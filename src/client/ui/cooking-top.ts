@@ -1,11 +1,12 @@
 // The Cooking page on trial with gear-top.ts: the same tabs, search and card as Items and Recipes. The page before is cookingPage in cooking-page.ts.
 import { allPlants, DISH_IDS, isDishId, type DishId } from '../../rules/dishes';
-import { holds, ITEMS, type Items } from '../../rules/items';
+import { holds, ITEMS, listItems, type Items } from '../../rules/items';
 import { HOME_IDS, HOMES } from '../../rules/planters';
 import { asksInShort, wantedDish } from './asks';
 import { buffSign } from './buff-signs';
 import { BOOK, cookSign, EFFECTS, effectOf, dishDetails, howToCook, isSurprise, knowsDish, mainOf, mixOf } from './cooking-page';
 import { changeButton } from './gear-top';
+import { lackingPicture } from './lacking';
 import { picture } from './pictures';
 import { searchField } from './recipe-needs';
 
@@ -46,7 +47,7 @@ export function topCooking(bag: Readonly<Items>, chosen: DishId | 'how' | null, 
   const nav = `<nav aria-label="Show some of the dishes">${button('all', 'All dishes', icons.all)}${TABS.map(t => button(t.id, t.name, t.id === 'ready' ? icons.tick : t.id === 'surprise' ? SURPRISE : buffSign(SIGN_OF[t.id] ?? 'heals'), t.id === 'ready' ? ready : 0)).join('')}</nav>`;
   const pocket = (id: DishId, gray = false) => {
     const knows = knowsDish(id), can = canCook(id, bag), wanted = wantedDish(id);
-    return `<button type="button" class="pocket ${gray ? 'other' : ''} ${knows ? can ? 'ready' : '' : 'unknown'} ${chosen === id ? 'picked' : ''}" data-at="dish-${id}" data-dish="${id}" aria-pressed="${chosen === id}">${picture(id)}<span>${knows || wanted ? ITEMS[id].name : '?'}</span>${wanted ? '<em>Wanted</em>' : can ? '<em class="is-ready">Ready</em>' : ''}</button>`;
+    return `<button type="button" class="pocket ${gray ? 'other' : ''} ${knows ? can ? 'ready' : 'lacks' : 'unknown'} ${chosen === id ? 'picked' : ''}" data-at="dish-${id}" data-dish="${id}" aria-pressed="${chosen === id}">${knows && !can ? lackingPicture(id, listItems(mixOf(id)).filter(([item, n]) => (bag[item] ?? 0) < n).map(([item]) => item)) : picture(id)}<span>${knows || wanted ? ITEMS[id].name : '?'}</span>${wanted ? '<em>Wanted</em>' : ''}</button>`;
   };
   // What you know comes first. Neither part changes its order while you gather, so every dish stays where it is.
   const put = (ids: readonly DishId[], gray = false) => [...ids.filter(knowsDish), ...ids.filter(id => !knowsDish(id))].map(id => pocket(id, gray)).join('');
@@ -56,7 +57,7 @@ export function topCooking(bag: Readonly<Items>, chosen: DishId | 'how' | null, 
     : sorts?.by === 'ready' ? `<h3>You can cook <b>${ready}</b></h3>${put(DISH_IDS.filter(id => canCook(id, bag))) || '<p class="nothing">You don’t have everything for a dish yet.</p>'}<h3>Something is missing</h3>${put(DISH_IDS.filter(id => !canCook(id, bag)))}`
     : sorts?.by === 'effect' ? TABS.filter(t => t.id !== 'ready').map(t => `<h3>${t.name}</h3>${put(DISH_IDS.filter(id => fits(id, t.id, bag)))}`).join('')
     : `${known.length ? `<h3>Dishes you know <b>${known.length}/${DISH_IDS.length}</b></h3>${put(known)}` : ''}<h3>Still to find</h3>${put(DISH_IDS.filter(id => !knowsDish(id)))}`;
-  return `${sorts ? '' : nav}<section class="recipes dishes whole-names gear-top ${chosen ? 'opened' : ''}"><header>${on && !seek ? `<h2 class="showing">${on.id === 'ready' ? 'You can cook' : on.name} <button type="button" data-cook="all">Show all</button></h2>` : ''}${halves}${searchField('dish-filter', text, 'Search dishes, plants or regions')}${sorts?.row ?? ''}${halves ? '' : cookSign(null)}<button type="button" class="how-button" data-at="dish-how" data-dish="how" aria-pressed="${chosen === 'how'}">${BOOK}How to cook</button>${changeButton()}</header><div class="pockets">${list}</div>${card}</section>`;
+  return `${sorts ? '' : nav}<section class="recipes dishes whole-names gear-top ${chosen ? 'opened' : ''}"><header>${on && !seek ? `<h2 class="showing">${on.id === 'ready' ? 'You can cook' : on.name} <button type="button" data-cook="all">Show all</button></h2>` : ''}${halves}${searchField('dish-filter', text, 'Search dishes, plants or regions')}${sorts?.row ?? ''}${halves ? '' : cookSign()}<button type="button" class="how-button" data-at="dish-how" data-dish="how" aria-pressed="${chosen === 'how'}">${BOOK}How to cook</button>${changeButton()}</header><div class="pockets">${list}</div>${card}</section>`;
 }
 const SIGN_OF: Readonly<Record<string, Parameters<typeof buffSign>[0]>> = { Fighting: 'crits', 'Staying alive': 'heals', 'Dash and energy': 'dash', 'Finding and exploring': 'shows' };
 const SURPRISE = '<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"><path d="M8 22h32v20H8ZM5 13h38v9H5ZM24 13v29"/><path d="M24 13c-9 0-12-3-10-7s8-1 10 7c2-8 8-11 10-7s-1 7-10 7Z"/></svg>';
