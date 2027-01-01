@@ -226,11 +226,18 @@ function leafOf(cut: Cut, wide: number, high: number, door: Tones, bar: Tones, m
 }
 /** half: with the other half of a double door at that end, both are one wide gate with its handles in the middle, and each turns at its outer side. */
 export function doorShape(skin: string, open: boolean, long: number, low = false, half: Half = 0): THREE.BufferGeometry {
+  const { frame, leaf, hinge, turns } = doorParts(skin, open, long, low, half);
+  return join([...frame, ...leaf.map(p => put(p, [hinge, 0, open && turns ? AJAR : 0], [0, open ? turns : 0, 0]))]);
+}
+/** How far an open door stands out of its frame, in tiles. */
+export const AJAR = 0.05;
+/** A door in two parts: what stands still, and what turns. hinge: where along x that is, which has its hinge at 0. turns: how far it turns until it is open, in radians. 0: it only goes aside, as a curtain does. */
+export function doorParts(skin: string, open: boolean, long: number, low = false, half: Half = 0): { frame: THREE.BufferGeometry[]; leaf: THREE.BufferGeometry[]; hinge: number; turns: number } {
   const look = lookOf(skin), { style, cut, trim, bar, door, base } = look, high = low ? LOW + 0.05 : DOOR - (half ? 0.14 : 0.13), metal: Tones = style === '' ? [shade(iron, 0.7), iron, shade(iron, 1.3)] : [shade(door[0], 0.8), door[0], door[1]];
   if (isArched(cut) && !low) {
     const side = half || 1, hinge = half ? -side * (long / 2 - 0.15) : -(long / 2 - 0.145), at = (far: number) => side * far, { parts, wide } = archLeaf(cut, long, half, hinge, at, look, metal);
     parts.push(...[-0.07, 0.07].map(z => soft(new THREE.SphereGeometry(0.04, 10, 8).translate(at(wide - 0.085), 0.74, z), [golds[0], golds[1], golds[2]])));
-    return join([box(half ? long : wide, 0.06, 0.3, base, [0, 0.03, 0]), ...parts.map(p => put(p, [hinge, 0, open ? 0.05 : 0], [0, open ? -side * QUARTER : 0, 0]))]);
+    return { frame: [box(half ? long : wide, 0.06, 0.3, base, [0, 0.03, 0])], leaf: parts, hinge, turns: -side * QUARTER };
   }
   // From its hinge at 0 to its other side, along x.
   const side = half || 1, hinge = -side * (long / 2 - 0.12), wide = half ? long - 0.125 : long - 0.24, at = (far: number) => side * far, planks = half ? 4 : 3, each = wide / planks;
@@ -241,10 +248,8 @@ export function doorShape(skin: string, open: boolean, long: number, low = false
     leaf.push(put(box(Math.hypot(rise, run), 0.085, 0.115, metal, [0, 0, 0]), [at(wide / 2), high / 2 + 0.01, 0], [0, 0, lean]), box(0.07, high - 0.12, 0.125, trim, [at(wide - 0.035), high / 2 + 0.03, 0]));
     for (const z of [-0.085, 0.085]) leaf.push(soft(new THREE.CapsuleGeometry(0.026, 0.24, 4, 10).translate(at(wide - 0.1), 0.86, z), [golds[0], golds[1], golds[2]]), ...[0.74, 0.98].map(y => soft(new THREE.SphereGeometry(0.036, 8, 6).translate(at(wide - 0.1), y, z * 0.9), [golds[0], golds[1], golds[2]])));
   } else if (!low && !cloth) leaf.push(...[-0.075, 0.075].map(z => soft(new THREE.SphereGeometry(0.045, 10, 8).translate(at(wide - 0.11), 0.8, z), [golds[0], golds[1], golds[2]])));
-  return join([...[-1, 1].filter(s => s !== half).map(s => box(half ? 0.16 : 0.13, high, half ? 0.28 : 0.24, trim, [s * (long / 2 - 0.06), high / 2, 0])), box(half ? long : wide, 0.06, 0.24, base, [0, 0.03, 0]),
-    // It turns around its hinge, to the front.
-    // A curtain only goes aside.
-    ...leaf.map(p => put(p, [hinge, 0, open && !cloth ? 0.05 : 0], [0, open && !cloth ? -side * QUARTER : 0, 0]))]);
+  // It turns around its hinge, to the front. A curtain only goes aside.
+  return { frame: [...[-1, 1].filter(s => s !== half).map(s => box(half ? 0.16 : 0.13, high, half ? 0.28 : 0.24, trim, [s * (long / 2 - 0.06), high / 2, 0])), box(half ? long : wide, 0.06, 0.24, base, [0, 0.03, 0])], leaf, hinge, turns: cloth ? 0 : -side * QUARTER };
 }
 
 // ---- floors ----

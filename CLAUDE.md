@@ -169,7 +169,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Honey that slows people down | `honey.ts` | `honey.ts` | `honey.ts` |
 | Workbench | `crafting.ts` | `crafting.ts` | `crafting.ts` |
 | Enemies leave whoever is chatting alone (`isSpared`, asked in one place for every kind) | `chatting.ts` | | `chatting.ts`. A new window for talking needs a word there |
-| Building with the wand: walls, floors, doors. A stone wall in hand builds stone walls and gates in the same way | `building.ts` | `building.ts`, shapes of the stone ones and the lantern in `client/view/yard.ts` | `building.ts` |
+| Building with the wand: walls, floors, doors. A stone wall in hand builds stone walls and gates in the same way | `building.ts` | `building.ts`, `door-swings.ts` for doors that move, shapes of the stone ones and the lantern in `client/view/yard.ts` | `building.ts` |
 | The first room on the first trail, an outline to fill in with the wand (`/?stage=first-room`), and what counts as a room, the only place where storage chests go | `first-room.ts`, `../rooms.ts` | `first-room.ts` | `building.ts`, `client/first-room.ts` |
 | Houses: a building with nine tiles of floor, walls, a door and a roof has a level, which grows with what people put in, and brings buffs to pick that work for some minutes after leaving home (`/?stage=house`, `/?stage=large-house`, see `docs/guide/items.md`) | `houses.ts`, `house-stage.ts`, what counts and all numbers in `../house-levels.ts`, what it does to people in `fed.ts` | | `houses.ts` |
 | Storage chests, dropped things | `storage.ts` | `storage.ts` | `storage.ts`, `chest-window.ts` for an open one |

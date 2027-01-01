@@ -1,7 +1,7 @@
 // Draws the canoes: those that lie there, and those with someone in them, who sits on top and is just along for the ride. A white wave runs along at the bow, and foam drifts off behind.
 import * as THREE from 'three';
 import type { RideNews } from '../../../rules/features/canoe';
-import { laneOf, lasts, ridingAt, type Ride } from '../../../rules/ride';
+import { RIDE, laneOf, lasts, ridingAt, type Ride } from '../../../rules/ride';
 import type { Game } from '../../game';
 import { canoeMark } from '../../goals';
 import { placing } from '../../placing';
@@ -54,6 +54,10 @@ function mark() {
 
 /** A friend who gets in comes there from as far as `most` tiles away in so many milliseconds. */
 const STEPS = { most: 4, ms: 350 };
+/** How the boat gives way under somebody who steps in or pushes off: how far it sinks, in tiles, and tips to their side, in radians, and for how many seconds it swings after that. lands: when they touch it, as a share of the time they take to get in. */
+const GIVES = { sinks: 0.07, tips: 0.17, swings: 10, lands: 0.8, in: 1.5, out: 0.6 } as const;
+/** From 0 up to 1 and down again in smaller and smaller swings, `since` seconds after the step. */
+const sways = (since: number, long: number) => (since <= 0 || since >= long ? 0 : sin(since * GIVES.swings) * (1 - since / long) ** 2);
 const smooth = (k: number) => k * k * (3 - 2 * k);
 function live(game: Game): Scene {
   const group = new THREE.Group(), boats = new Batch(hull()), wakes = [wake()], sign = mark();
@@ -89,8 +93,11 @@ function live(game: Game): Scene {
           const left = 1 - smooth(min(1, (now - one.aside.at) / STEPS.ms)); body.x += one.aside.x * left; body.z += one.aside.z * left;
           person.shown = body; person.walking = false;
         }
+        // Somebody's weight on one side tips it there.
+        const entered = sways(t - RIDE.in * GIVES.lands, GIVES.in), left = sways(t - (lasts(lane, ride) - RIDE.out), GIVES.out), step = left ? at : ride;
+        const side = Math.sign((step.x - canoe.x) * Math.cos(canoe.way) - (step.z - canoe.z) * sin(canoe.way)), gives = entered + left;
         // It rocks a little, and leans into the bends.
-        const rocks = 0.035 * sin(t * 2.1) + 0.02 * sin(t * 3.7 + 1), leans = max(-0.2, min(0.2, -turns * 0.13)) + rocks * (0.4 + 0.6 * fast), bobs = 0.018 * sin(t * 4.3) * fast + 0.012 * sin(t * 1.9);
+        const rocks = 0.035 * sin(t * 2.1) + 0.02 * sin(t * 3.7 + 1), leans = max(-0.2, min(0.2, -turns * 0.13)) + rocks * (0.4 + 0.6 * fast) - side * GIVES.tips * gives, bobs = -GIVES.sinks * gives + 0.018 * sin(t * 4.3) * fast + 0.012 * sin(t * 1.9);
         const boat = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.035 * fast + 0.025 * sin(t * 3.1) * fast, canoe.way, leans, 'YXZ')).setPosition(canoe.x, bobs, canoe.z);
         if (ends === undefined) places.push(boat);
         // They sit on the middle seat with a hand on each side, sway with the boat and look around now and then.
