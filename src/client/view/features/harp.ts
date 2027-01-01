@@ -101,9 +101,14 @@ function live(game: Game): Scene {
   /** When something last jumped out of each, by what they are, so that two notes at once show one. */
   const jumped = new Map<string, number>();
   const jumps = (song: number, who: number | null, foe: number | null, by: number, big = false) => {
-    const now = performance.now(), key = `${who} ${foe}`, at = who !== null ? game.people.get(who)?.shown : foe === 0 ? fight.boss : fight.imps.get(foe!);
-    if (!at || now - (jumped.get(key) ?? -Infinity) < (big ? 60 : foe === null ? 700 : 1100)) return;
-    jumped.set(key, now); works.push({ sprite: spriteOf(worksOf(song, foe !== null), 12), who, foe, x: at.x, z: at.z, side: works.length % 2 ? 1 : -1, big, at: now, by });
+    // On enemies as little as possible: one broken sign as your own song first weighs on one of them, and no more while it still does.
+    if (foe !== null && by !== game.you) return;
+    const now = performance.now(), key = foe === null ? `${who}` : `foe ${foe} ${song}`, at = who !== null ? game.people.get(who)?.shown : foe === 0 ? fight.boss : fight.imps.get(foe!);
+    if (!at) return;
+    const was = jumped.get(key) ?? -Infinity, rest = foe !== null ? SONG.lasts : big ? 60 : 700;
+    if (foe !== null || now - was >= rest) jumped.set(key, now);
+    if (now - was < rest) return;
+    works.push({ sprite: spriteOf(worksOf(song, foe !== null), 12), who, foe, x: at.x, z: at.z, side: works.length % 2 ? 1 : -1, big, at: now, by });
   };
   const endSwirl = (w: Swirl) => { group.remove(w.mesh); w.mesh.material.dispose(); for (const n of w.notes) away(n.sprite); };
   /** Where the strings are. */
@@ -141,7 +146,7 @@ function live(game: Game): Scene {
         if (m.who === null && m.foe === null) f.ended = now + m.ms;
       } else if (m.t === 'ends') { const f = flies.get(m.id); if (f && !f.ended) { f.ended = now; if (f.who !== null || f.foe !== null) jumps(f.song, f.who, f.foe, f.by); } }
       else if (m.t === 'feels') { if (m.strong > SONG.chorus.lasts * 0.9) jumps(m.song, m.who, null, m.who, true); }
-      else if (m.t === 'weighs') { if (m.strong > SONG.chorus.lasts * 0.9) jumps(m.song, null, m.foe, game.you, true); }
+      else if (m.t === 'weighs') { if (m.strong > SONG.chorus.lasts * 0.9) jumps(m.song, null, m.foe, m.by, true); }
       else if (m.t === 'plays') {
         const had = last.get(m.who), at = game.people.get(m.who)?.shown; last.set(m.who, m.song);
         if ((had ?? 0) === m.song || (had === undefined && m.who !== game.you) || !at) return;
