@@ -1,4 +1,4 @@
-// N opens a note to type in at once, and Enter sends it. A click into the world plays on with the note still open, and N goes back to typing. On the pages for trying things B starts and stops dictating, with the keys and the mouse left to the game meanwhile. Elsewhere B builds. The note goes to Claude with a picture and what was going on (docs/notes.md).
+// N opens a note to type in at once, and Enter sends it. A click into the world plays on with the note still open, and N goes back to typing. On the pages for trying things U starts and stops dictating, with the keys and the mouse left to the game meanwhile. Both keys are in keys.ts, and the game uses neither. The note goes to Claude with a picture and what was going on (docs/notes.md).
 // Only on the prototype and test copies, never at the live game's address. A page made with "npm run try" has no server to send it to.
 import { phaseAt } from '../../rules/daytime';
 import { MOST, NOTES_PATH, prototypeOf, type Followed, type Note, type OpenTest } from '../../rules/notes';
@@ -7,6 +7,7 @@ import { OURS, REST, TEST, SOUND_LAB } from '../address';
 import { enter, status } from '../connection';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
+import { LAB, signOf } from '../keys';
 import { chipName } from '../speed';
 import { lastDark } from '../view/dark';
 import { moment } from '../view/sky';
@@ -30,14 +31,14 @@ import './notes.css';
 import { wand } from '../building';
 import { furnishing } from '../furnishing';
 
-const KEY = 'KeyN', TALK = 'KeyB', DRAFT = 'wimhollow-note', WIDEST = 1600, WAITS_MS = 20_000, PATIENCE_MS = 4000, ERRORS = 5, PICTURE_MS = 400, WINDOWS_MS = 1500, SHOWS = 20, WORDS = 400;
+const KEY = LAB.note, TALK = LAB.dictate, DRAFT = 'wimhollow-note', WIDEST = 1600, WAITS_MS = 20_000, PATIENCE_MS = 4000, ERRORS = 5, PICTURE_MS = 400, WINDOWS_MS = 1500, SHOWS = 20, WORDS = 400;
 /** From this many letters on, Escape keeps a note, and from the second on the box shows how much room is left. The server took the third before 31 December 2026. */
 const LONG = 120, NEARLY = MOST.text * 0.8, BEFORE = 4000;
 const WRITES = 'input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable]';
 /** On a test copy: the prototype, which takes its comments. */
 const PROTOTYPE = prototypeOf(location.hostname);
 const NO_NOTES = 'This test copy can’t send notes. Enter copies yours, then paste it into the chat with Claude.';
-/** Whether B dictates here. In the ordinary game it builds. */
+/** Whether its key dictates here. In the ordinary game only the button does. */
 const TALKS = canDictate && (TEST ?? REST) !== null;
 const builds = () => wand.out || furnishing.out;
 export interface Around { game: Game; view: View; world: string; alone: boolean; using(): string | null; pointer(): { x: number; z: number } | null; say(text: string): void; /** Whether the world shows and nothing else needs the keys. */ ready(): boolean }
@@ -132,13 +133,12 @@ export class Notes {
       }
       // Building stays on until it is ended, so there Escape is for this box first, and keeps what is in it.
       if (e.code === 'Escape' && !box.hidden && !elsewhere && builds()) { e.preventDefault(); e.stopImmediatePropagation(); this.close(); return; }
-      // B is on the button that ends building, so there it only stops a dictation.
-      const talks = this.byKey && e.code === TALK && (!builds() || this.dictation.state !== 'off');
+      const talks = TALKS && e.code === TALK;
       if ((e.code !== KEY && !talks) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || elsewhere || !this.around()?.ready()) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (talks) { this.turn(); return; }
       this.held = true;
-      if (TALKS && box.hidden) { this.open(); this.box.classList.add('aside'); if (!copiesInstead()) this.say('Enter sends it. Click into the world to play on.'); } else this.open();
+      if (TALKS && box.hidden) { this.open(); this.box.classList.add('aside'); if (!copiesInstead()) this.say(`Enter sends it, ${signOf(TALK)} dictates. Click into the world to play on.`); } else this.open();
     }, true);
     window.addEventListener('keyup', e => { if (e.code === KEY) this.held = false; }, true);
     window.addEventListener('blur', () => { this.held = false; });
@@ -200,8 +200,6 @@ export class Notes {
     return false;
   }
 
-  /** Whether B dictates now. In the second list it builds instead, for whoever has the wand: only the button dictates then. */
-  private get byKey() { return TALKS && (REST === null || !this.around()?.game.bag.builders_wand); }
   private playing() { const around = this.around(); return around?.alone ? ownName() : around?.game.me?.name || ownName(); }
   /** A button's answer goes out by itself, and the panel hears whether it arrived. */
   private async quick(what: Record<string, unknown>, words: string, box: () => void): Promise<boolean> {
@@ -317,7 +315,7 @@ export class Notes {
   }
 
   /** Small, at the edge, and with the keys and the mouse left to the game. */
-  private toEdge() { this.played = true; this.box.classList.add('aside'); this.text.blur(); if (!copiesInstead()) this.say('B dictates, N or a click types, Enter sends.'); }
+  private toEdge() { this.played = true; this.box.classList.add('aside'); this.text.blur(); if (!copiesInstead()) this.say(`${TALKS ? `${signOf(TALK)} dictates, N or a click types` : 'A click here types'}, Enter sends.`); }
   /** Starts to listen, or stops. What it hears goes behind what is there. */
   private turn() {
     const { state } = this.dictation;
@@ -327,12 +325,12 @@ export class Notes {
     void this.dictation.stop().then(() => { if (!this.box.hidden) this.dictation.start(); });
   }
   private dictating(state: Dictating, why?: string) {
-    const on = state === 'waiting' || state === 'listening', does = copiesInstead() ? 'copies' : 'sends', types = TALKS ? 'N or a click types' : 'a click here types', again = this.byKey ? 'B' : 'Dictate';
+    const on = state === 'waiting' || state === 'listening', does = copiesInstead() ? 'copies' : 'sends', types = TALKS ? 'N or a click types' : 'a click here types', again = TALKS ? signOf(TALK) : 'Dictate';
     this.box.classList.toggle('listening', state === 'listening');
     this.talk.setAttribute('aria-pressed', String(on)); this.talk.textContent = on ? 'Stop' : 'Dictate';
     if (why) this.say(`${why} ${types[0]!.toUpperCase()}${types.slice(1)}.`);
     else if (state === 'waiting') this.say('If the browser asks, allow the microphone.');
-    else if (state === 'listening') this.say(`Listening while you play. ${this.byKey ? 'B' : 'Stop'} ends it, Enter ${does}.`);
+    else if (state === 'listening') this.say(`Listening while you play. ${TALKS ? signOf(TALK) : 'Stop'} ends it, Enter ${does}.`);
     else if (state === 'off') this.say(this.text.value.trim() ? `Enter ${does} it. ${again} goes on, ${types}.` : `Nothing heard. ${again} tries again, ${types}.`);
   }
   private async post() {
