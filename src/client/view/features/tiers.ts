@@ -259,12 +259,12 @@ function live(game: Game): Scene {
         actor(who);
         const person = game.people.get(who), much = chargeOf(now - since); if (!person) { fight.charging.delete(who); continue; }
         if (person.holds === 'edelweiss_spear' && person.pose) {
-          // For each stab more it ticks, and a spark flies off the point. More and more light gathers there.
-          const ms = now - since, level = stabsAfter(ms), had = levels.get(who), full = rushCharge(ms), tip = () => { const { x, y, z } = onBlade(person.shown, { ...person.pose!, turn: person.pose!.turn ?? person.shown.facing }, tipOf('edelweiss_spear') - 0.1, spot); return { x, y, z }; };
+          // For each stab more it ticks, and the point flashes. More and more light gathers there, in the color of the element.
+          const ms = now - since, element = elementsOf(game).made.get(who)?.[0] ?? null, level = stabsAfter(ms), had = levels.get(who), full = rushCharge(ms), tip = () => { const { x, y, z } = onBlade(person.shown, { ...person.pose!, turn: person.pose!.turn ?? person.shown.facing }, tipOf('edelweiss_spear') - 0.1, spot); return { x, y, z }; };
           if (had?.since !== since) levels.set(who, { since, level: 1 });
-          else if (level > had.level) { had.level = level; const at = tip(); send(null, { x: at.x, z: at.z, far: level === 3 ? 0.75 : 0.45, soft: 0.9, at: now, ends: now + 150 }); fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === 3 ? 6 : 3 }); }
+          else if (level > had.level) { had.level = level; flashAt(tip, level === 3 ? 1.5 : 0.9, element, now); fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === 3 ? 6 : 3 }); }
           const { mesh, paint } = glintOf(who), at = tip();
-          paint.color.set(DAWN.edge); mesh.visible = true; mesh.position.set(at.x, at.y, at.z); mesh.quaternion.copy(FACING); mesh.rotateZ(now / 260 * GLINT.spin); mesh.scale.setScalar(GLINT.size * (0.08 + 0.06 * level + 0.08 * full) * (1 + 0.12 * Math.sin(now / 45))); paint.opacity = 0.35 + 0.6 * full;
+          if (element) paint.color.copy(tintOf('edelweiss_spear', element)[1]); else paint.color.set(DAWN.edge); mesh.visible = true; mesh.position.set(at.x, at.y, at.z); mesh.quaternion.copy(FACING); mesh.rotateZ(now / 260 * GLINT.spin); mesh.scale.setScalar(GLINT.size * (0.08 + 0.06 * level + 0.08 * full) * (1 + 0.12 * Math.sin(now / 45))); paint.opacity = 0.35 + 0.6 * full;
           continue;
         }
         if (person.holds !== 'storm_staff' || !person.pose) continue;
