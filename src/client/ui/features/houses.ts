@@ -46,7 +46,7 @@ export const houses: StartScreen = app => {
   function lacking(): string {
     if (!now?.lacks || now.house && now.by) return '';
     const { lacks, tiles } = now, more = Math.max(1, SMALLEST - tiles), builds = app.held === 'builders_wand';
-    if (lacks === 'roof') return now.bare ? `${now.bare} more ${now.bare === 1 ? 'tile needs' : 'tiles need'} a roof or a floor above` : 'Add a roof to make this a house';
+    if (lacks === 'roof') return now.bare ? `${now.bare} more ${now.bare === 1 ? 'tile needs' : 'tiles need'} a roof` : 'Add a roof to make this a house';
     if (lacks === 'small') return `${more} more floor ${more === 1 ? 'tile' : 'tiles'} to make this a house`;
     return !builds || lacks === 'floor' ? '' : lacks === 'walls' ? 'A house needs walls all around' : lacks === 'gap' ? 'A house needs a floor without gaps' : 'A house needs a door';
   }
