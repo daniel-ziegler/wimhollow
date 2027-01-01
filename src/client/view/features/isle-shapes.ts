@@ -264,15 +264,19 @@ function hull(long: number, wide: number, deep: number, colors: readonly number[
 }
 /** Pulled ashore onto two round logs. Boards cover its floor, or grass would stand in it. */
 const ASHORE = 0.16;
+const rowboat = (up: number): Shape[] => [
+  ...hull(1.35, 0.62, 0.5, [woods[1], woods[2], corals[1]]).map(g => put(g, [0, 0.3, 0], [0.04, 0, 0.03])), part(block(0.24, 0.07, 1.02, 0.02), woods[3], -0.35, 0.26), part(block(0.24, 0.07, 0.96, 0.02), woods[3], 0.45, 0.26),
+  ...[-0.4, -0.2, 0, 0.2, 0.4].map((z, i) => part(block(2.2 * (1 - (Math.abs(z) / 0.6) ** 2) ** 0.45, 0.04, 0.19, 0.01), woods[i % 2 ? 1 : 2], 0, 0.13, z)),
+  pole(V(-0.7, 0.3, 0.5), V(0.9, 0.52, -0.3), 0.035, woods[3]), put(part(block(0.34, 0.03, 0.15, 0.01), woods[2]), [1, 0.54, -0.35], [0, 0.45, 0.13]), part(ball(0.16, 0.8), golds[1], 0.05, 0.24, 0.1),
+].map(g => put(g, [0, up, 0]));
 const boat = (): Shape[] => [
-  ...[
-    ...hull(1.35, 0.62, 0.5, [woods[1], woods[2], corals[1]]).map(g => put(g, [0, 0.3, 0], [0.04, 0, 0.03])), part(block(0.24, 0.07, 1.02, 0.02), woods[3], -0.35, 0.26), part(block(0.24, 0.07, 0.96, 0.02), woods[3], 0.45, 0.26),
-    ...[-0.4, -0.2, 0, 0.2, 0.4].map((z, i) => part(block(2.2 * (1 - (Math.abs(z) / 0.6) ** 2) ** 0.45, 0.04, 0.19, 0.01), woods[i % 2 ? 1 : 2], 0, 0.13, z)),
-    pole(V(-0.7, 0.3, 0.5), V(0.9, 0.52, -0.3), 0.035, woods[3]), put(part(block(0.34, 0.03, 0.15, 0.01), woods[2]), [1, 0.54, -0.35], [0, 0.45, 0.13]), part(ball(0.16, 0.8), golds[1], 0.05, 0.24, 0.1),
-  ].map(g => put(g, [0, ASHORE, 0])),
+  ...rowboat(ASHORE),
   ...[-0.62, 0.66].map(x => pole(V(x, 0.05, -0.74), V(x + 0.05, 0.05, 0.74), 0.09, woods[1])),
   pole(V(1.25, 0.35 + ASHORE, 0), V(1.5, 0.05, 0.3), 0.022, golds[0]),
 ];
+/** On the water instead, without logs: its keel is under it and its floor above. */
+const AFLOAT = 0.05;
+const boatAfloat = (): Shape[] => rowboat(AFLOAT);
 /** A net of thin rope between two poles, with corks at the top and a few fish in it. */
 const netRack = (): Shape[] => {
   const all: Shape[] = [], sag = (t: number) => 1.72 - 0.9 * t * (1 - t), low = (t: number) => 0.42 - 0.2 * Math.sin(t * Math.PI);
@@ -691,7 +695,7 @@ const iceLeft = (): Shape[] => [...Array.from({ length: 9 }, (_, i) => { const a
 export const ISLE_SHAPES = {
   icewolf: worn => frozen(wolf(), worn, 1.12), icemole: worn => frozen(mole(), worn, 1.12), icehorn: worn => frozen(marmot(), worn, 1.12), icebark: worn => frozen(guard(), worn, 1.2), icelarge: worn => frozen(wolf(), worn, 1.6), icebroken: () => ({ solid: iceLeft() }),
   hut: () => ({ solid: impHut(0), glow: hutLight(0) }), hutpatched: () => ({ solid: impHut(1), glow: hutLight(1) }), hutthistle: () => ({ solid: impHut(2) }), hutdown: () => ({ solid: hutDown() }), laundry: () => ({ solid: laundry() }),
-  boards: () => ({ solid: boards() }), boat: () => ({ solid: boat() }), netrack: () => ({ solid: netRack() }), fishbarrel: () => ({ solid: fishBarrel() }), fishstall: () => ({ solid: fishStall() }), smokehut: () => ({ solid: smokeHut() }), shiphouse: () => ({ solid: shipHouse() }),
+  boards: () => ({ solid: boards() }), boat: () => ({ solid: boat() }), boatafloat: () => ({ solid: boatAfloat() }), netrack: () => ({ solid: netRack() }), fishbarrel: () => ({ solid: fishBarrel() }), fishstall: () => ({ solid: fishStall() }), smokehut: () => ({ solid: smokeHut() }), shiphouse: () => ({ solid: shipHouse() }),
   pierlamp: () => ({ solid: pierLamp(), glow: [part(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 8), golds[2], LAMP_AT.x, LAMP_AT.y, LAMP_AT.z)] }),
   flowerbed: () => ({ solid: flowerBed() }), flowerarch: () => ({ solid: flowerArch() }), honeysign: () => ({ solid: honeySign() }), honeypress: () => ({ solid: honeyPress() }), honeytree: () => ({ solid: honeyTree() }),
   deadwood: () => ({ solid: deadWood() }), drygrass: () => ({ solid: dryGrass() }), ramp: () => ({ solid: [...ramp(), ...besideStairs(leaves[2])] }), denmouth: () => ({ solid: denMouth() }),
