@@ -8,7 +8,7 @@ Several people change this game at once, each with their own Claude. Keep change
 | --- | --- | --- |
 | `prototype` | The live game's address with `prototype-` in front: `prototype-wimhollow.….workers.dev` | Where new work comes together and is tried. It has worlds and saves of its own |
 | `dev` | The live game's address with `dev-` in front | Only what Tobias's Claudes finish, until Tobias has it merged into `prototype`. If you work for Tobias, read `docs/guide/dev-branch.md` first. Everyone else goes on with `prototype` as below |
-| The lab, named in `src/rules/lab.ts` | The prototype's address with `/?test=feel` and the other test pages | Things to try that aren't in the normal game yet. The one link for trying things, see `docs/guide/test-links.md` |
+| The list of things to try | `/?test=feel` at the address of `dev`. Test links at the prototype's address lead there | The one link for trying things and saying how they feel, with everything that waits for an answer, see `docs/guide/test-links.md` |
 | `alpha` | A Worker of its own, `wimhollow-play`, once it is set up (`docs/deploy.md`, "The alpha") | The free alpha for strangers. Only what someone in the project asks to release goes there |
 | `main` | `wimhollow.….workers.dev` | The live game, with the playthrough. It stands still until someone in the project asks to bring `prototype` over, see `docs/guide/live-game.md` |
 
