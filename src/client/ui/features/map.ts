@@ -13,6 +13,7 @@ import type { Thing, ThingKind } from '../../../rules/things';
 import { exploredOf, hearExplored, isExplored } from '../../explored';
 import type { Person } from '../../game';
 import { HOME } from '../../home';
+import { inFight } from '../../others';
 import { isShutOff, noHomes } from '../../../rules/features/homeward';
 import { mistOf } from '../../mist';
 import { companionOf } from '../../companion';
@@ -540,12 +541,15 @@ export const map: StartScreen = app => {
     const me = game.me;
     if (!me) return;
     let from: { x: number; y: number } | null = null;
-    for (const person of game.people.values()) {
+    const placed: { x: number; y: number; name: HTMLElement; says: string; more: number }[] = [], fights = inFight(), away = (p: Person) => Math.hypot(p.shown.x - me.shown.x, p.shown.z - me.shown.z);
+    // The nearest first, because one arrow stands for all who would lie on it. Whoever has it keeps it until another is clearly nearer, so that the name doesn't flicker.
+    for (const person of [...game.people.values()].map(person => ({ person, far: away(person) - (arrows.get(person.id)?.hidden === false ? 3 : 0) })).sort((a, b) => a.far - b.far).map(one => one.person)) {
       if (person === me) continue;
-      const far = Math.hypot(person.shown.x - me.shown.x, person.shown.z - me.shown.z);
+      const far = away(person);
       let arrow = arrows.get(person.id);
       const near = far < CLOSE.far + (arrow && !arrow.hidden ? CLOSE.more : 0), to = near ? app.onScreen({ x: person.shown.x, y: 0.6, z: person.shown.z }) : null;
-      if (!to || (to.x > 0 && to.x < innerWidth && to.y > 0 && to.y < innerHeight)) { if (arrow) arrow.hidden = true; continue; }
+      // Not in a fight: everyone is close then, and on a phone their names lay over it.
+      if (!to || fights || (to.x > 0 && to.x < innerWidth && to.y > 0 && to.y < innerHeight)) { if (arrow) arrow.hidden = true; continue; }
       if (!arrow) {
         arrow = document.createElement('div');
         arrow.innerHTML = '<svg viewBox="-13 -13 26 26"><path d="M0 -10.5 8.5 8 0 4.2 -8.5 8Z"/></svg><b></b>';
@@ -557,10 +561,14 @@ export const map: StartScreen = app => {
       from ??= app.onScreen({ x: me.shown.x, y: 0.6, z: me.shown.z });
       // Around an oval, which keeps clear of what lies in the corners, and of the bar.
       const x = to.x - from.x, y = to.y - from.y, middle = { x: innerWidth / 2, y: (innerHeight - 60) / 2 }, wide = middle.x - 52, high = middle.y - 58, share = 1 / Math.hypot(x / wide, y / high);
+      const at = { x: middle.x + x * share, y: middle.y + y * share }, other = placed.find(o => Math.abs(o.x - at.x) < 58 && Math.abs(o.y - at.y) < 40);
+      if (other) { other.more++; arrow.hidden = true; continue; }
+      placed.push({ ...at, name: arrow.querySelector('b')!, says: person.name, more: 0 });
       arrow.hidden = false;
-      arrow.style.transform = `translate(${(middle.x + x * share).toFixed(1)}px, ${(middle.y + y * share).toFixed(1)}px) translate(-50%, -50%)`;
+      arrow.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -50%)`;
       (arrow.firstChild as SVGElement).style.transform = `rotate(${Math.atan2(x, -y).toFixed(3)}rad)`;
     }
+    for (const { name, says, more } of placed) { const text = more ? `${says} +${more}` : says; if (name.textContent !== text) name.textContent = text; }
     for (const [id, arrow] of arrows) if (!game.people.has(id)) { arrow.remove(); arrows.delete(id); }
   }
 
