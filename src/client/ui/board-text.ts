@@ -1,5 +1,7 @@
 // What a board comes to, in words and numbers. For each piece that people wear: its numbers ("7.2, 7.2, 19.4 damage", with everything attached), and what every attached patch does to it
 // ("heals you and friends within 2 tiles for 8 on use"). What the words mean is in docs/guide/gear.md, "The words for patches".
+import { SPOTS } from '../../rules/patch-spots';
+import { spotsAt } from '../../rules/patchwork';
 import { buildFrom, type SlotBuild } from '../../rules/features/build';
 import { rightWait } from '../../rules/clicks';
 import { SHELTER } from '../../rules/features/combat';
@@ -174,6 +176,13 @@ const elementsAt = (board: Board, to: number, does: Working) => [...new Set(does
 /** Whether one patch stops the other by touching it: a Hot Coal or a Bramble Thorn, or a Loner of the same kind. */
 const stops = (board: Board, by: number, id: number) => { const a = board.pieces[by]!, b = board.pieces[id]!, sewn = pieceOf(a.item)!.sewn, near = within(b, 1).some(c => cellsOf(a).some(o => o[0] === c[0] && o[1] === c[1])); return near && (a.item === b.item ? !!pieceOf(a.item)!.loner : !!sewn && ('push' in sewn || 'area' in sewn && !!sewn.smothers)); };
 function whyOf(board: Board, id: number, does: Working): Why | null {
+  const why = reasonFor(board, id, does);
+  if (why?.k !== 'needs' || SPOTS.on === 'off') return why;
+  // It points at gear, but not where that has a loop.
+  const at = does.arrows.filter(a => a.from === id && a.to === null).map(({ x, y, way }) => board.pieces.find(p => spotsAt(p) && cellsOf(p).some(c => c[0] === x + WAYS[way]![0] && c[1] === y + WAYS[way]![1]))).find(p => p);
+  return at ? { k: 'loop', item: at.item } : why;
+}
+function reasonFor(board: Board, id: number, does: Working): Why | null {
   const placed = board.pieces[id], info = placed && pieceOf(placed.item), mine = does.arrows.filter(a => a.from === id), itemAt = (to: number) => board.pieces[to]!.item, dry = needs({ what: 'connected', place: 'touching' });
   if (!placed || !info) return null;
   // Beads and a Forked Twig are of use as soon as an element runs through them.
