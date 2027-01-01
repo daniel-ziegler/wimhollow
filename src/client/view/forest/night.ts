@@ -50,9 +50,9 @@ export function flowerLamp({ data, upTo }: Bed, cx: number, cz: number): Lamp | 
 
 const LEAST_DEPTH = 1.1, APART = 9; // tiles from the shore, and between two moons
 /** Where the moon shows in the water: in the middle of each pool that is big enough. */
-export function moonsIn({ size, wild }: WorldMap): { x: number; z: number; size: number }[] {
+export function moonsIn({ size, wild }: WorldMap, shore = wild!.shore): { x: number; z: number; size: number }[] {
   const deep: { x: number; z: number; far: number }[] = [], found: { x: number; z: number; size: number }[] = [];
-  for (let z = 0.5; z < size; z++) for (let x = 0.5; x < size; x++) { const far = -wild!.shore(x, z); if (far > LEAST_DEPTH) deep.push({ x, z, far }); }
+  for (let z = 0.5; z < size; z++) for (let x = 0.5; x < size; x++) { const far = -shore(x, z); if (far > LEAST_DEPTH) deep.push({ x, z, far }); }
   // By squares as wide as the moons are apart, so that each place only asks those around it. Land in a wide sea has hundreds of moons, and asking all of them took ten seconds.
   const across = Math.ceil(size / APART) + 2, squares: { x: number; z: number }[][] = [];
   for (const { x, z, far } of deep.sort((a, b) => b.far - a.far)) {
