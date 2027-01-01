@@ -6,7 +6,7 @@ import { elementsOf } from '../../elements';
 import { fightOf, msOf } from '../../fight';
 import type { Game } from '../../game';
 import { hands } from '../../hands';
-import { BIG_BOSS, legible } from '../../legible';
+import { BIG_BOSS, legible, YOU } from '../../legible';
 import { mixOf } from '../../makings/mix';
 import { LOOK } from '../../pack/look';
 import { tuned } from '../../tune';
@@ -93,8 +93,8 @@ function live(game: Game): Scene {
     elements.life.push(fx => fx.stream('life', staff, aim, () => {
       const b = mine(), now = performance.now();
       if (!b) return null;
-      const pulse = pulseOf(b, now), part = legible.big && who !== game.you && b.to === game.you ? BIG_BOSS.helps : 1;
-      return { ...pulse, swell: 1 + (pulse.swell - 1) * part, lands: pulse.lands * part, shown: clamp((now - since) / REACHES) * (1 - clamp((now - (b.ended || b.at + b.ms + WAITS)) / LETS_GO)) };
+      const pulse = pulseOf(b, now), part = legible.big && who !== game.you && b.to === game.you ? BIG_BOSS.helps : 1, calm = legible.you && who !== game.you && b.to === game.you;
+      return { ...pulse, ...(calm ? { around: YOU.around, short: YOU.short } : {}), swell: 1 + (pulse.swell - 1) * part, lands: pulse.lands * part * (calm ? YOU.around : 1), shown: clamp((now - since) / REACHES) * (1 - clamp((now - (b.ended || b.at + b.ms + WAITS)) / LETS_GO)) };
     }, BLOOM_BEAM));
   };
   /** Whose staff is on and finds nobody, so that nothing comes out of it. A puff waits until the staff points ahead, and at most READY milliseconds for the staff to be in their hands. */

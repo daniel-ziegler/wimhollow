@@ -2,37 +2,52 @@
 // A smaller one hangs on every enemy that is marked, and breaks as the mark goes off. The rules are in rules/features/nightglass-shield.ts and sent.ts.
 import * as THREE from 'three';
 import { moveIn, WEAPONS } from '../../../rules/features/combat';
-import { DASHES, GHOST, type NightglassNews } from '../../../rules/features/nightglass-shield';
-import { cameBy, goneAt, isThere, whereIs } from '../../../rules/features/sent';
+import { DASHES, GHOST, MARK, type NightglassNews } from '../../../rules/features/nightglass-shield';
+import { cameBy, goneAt, isThere, whereIs, type Sent } from '../../../rules/features/sent';
 import { clamp, smooth } from '../../../rules/numbers';
 import { fightOf, msOf, type Swing } from '../../fight';
 import type { Game } from '../../game';
-import { NIGHTGLASS } from '../../makings/nightglass';
+import { NIGHTGLASS, NIGHT_HIT } from '../../makings/nightglass';
+import { fourOf } from '../../makings/mix';
+import { elementsOf } from '../../elements';
+import type { Element } from '../../../rules/features/build';
 import { hush, share } from '../../others';
 import { sentOf } from '../../sent';
 import { tuned } from '../../tune';
 import { ghostEdge, ghostPane } from '../gear/nightglass-shield';
+import { yours } from '../mountain/ground';
 import { carriedOn, onShield } from '../people';
 import { tintOf } from '../wind/looks';
 import { airOf, type RibbonPoint } from '../wind/wind';
+import { DarkTrips } from './dark-trips';
 
 const LOOKS = tuned('nightglass_shield', 'Its ghosts', { size: 1.5, high: 0.55, glass: 0.62, edge: 0.95, every: 22, stays: 210, slashes: 0.6, mark: 0.62 },
   { size: ['Size of the thrown one', 0.6, 3], high: ['How high it flies', 0.2, 1.2], glass: ['How strong its glass is', 0, 1], edge: ['How strong its edge is', 0, 1], every: ['Time between two in a slash, ms', 8, 80], stays: ['How long they stay there, ms', 40, 600], slashes: ['How strong those are', 0, 1], mark: ['Size of a mark', 0.2, 1.5] });
+/** Frost isn't an element of gear. */
+const own = (e: string | null | undefined): Element | null => (e && e !== 'frost' ? e as Element : null);
 /** Toward the camera, for what always shows its face. */
 const EYE = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.55, 0.733, 0, 'YXZ'));
 /** How far the bash pushes one ahead, in tiles, and for how long. How far those of the last turn drift out as it lands. */
 const PUSHED = { far: 1.5, ms: 240 }, DRIFTS = 0.7;
-/** How long the way of a dash stays in the air, in milliseconds. */
-const STREAK = 260;
+/** How they go to it: into the dark and out of it again, as with the daggers, only broader. */
+const TRIP = tuned('nightglass_shield', 'The dash', { goes: 35, comes: 150, back: 60, wide: 1.7, fade: 300, smoke: 14 }, { goes: ['Time to vanish, ms', 10, 200], comes: ['Comes out after, ms', 50, 400], back: ['Time to come out, ms', 10, 300], wide: ['Width of the streak', 0, 4], fade: ['The streak fades in, ms', 30, 1000], smoke: ['Puffs of dark', 0, 40] });
+/** The cut through somebody on the way of a dash: how long it is, in tiles, and how long it stays. */
+const GASH = { long: 2.6, ms: 170 };
+/** What the ghost leaves behind as it flies: the dark, so many tiles long, fainter ghosts, one every so many tiles, and for how long all of it stays. */
+const WAKE = { long: 5.5, every: 1.1, stays: 190, wide: 1.5 };
+
+/** A place that counts from the ground up, as everything in here does. The one of a joint counts from the sea, which is more on the mountain. */
+const grounded = (place: THREE.Matrix4) => { const own = place.clone(); own.elements[13] = own.elements[13]! - yours.lift; return own; };
 
 interface Ghost { on: THREE.Group; glass: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }
 interface Echo { at: number; ms: number; matrix: THREE.Matrix4; by: number; strong: number; /** Which way it drifts, and how far. */ dir: number; far: number; grows: number }
-interface Dash { by: number; until: number; places: { x: number; z: number; at: number }[] }
+interface Gash { by: number; at: number; x: number; z: number; dir: number }
+interface Wake { streak: THREE.Group; from: { x: number; z: number }; last: number; came: boolean; over: number; x: number; z: number; dir: number; on: number }
 interface Mark { by: number; imp: number | null; at: number; /** When it went off or ended. */ outAt: number; popped: boolean; x: number; z: number; high: number }
 
 export function ghosts(game: Game) {
   const group = new THREE.Group(), fight = fightOf(game), pool: { held: Ghost[]; flat: Ghost[] } = { held: [], flat: [] }, last = new Map<Swing, number>(), done = new WeakSet<Swing>(), marks = new Map<string, Mark>();
-  let shapes: { pane: THREE.BufferGeometry; edge: THREE.BufferGeometry; heldPane: THREE.BufferGeometry; heldEdge: THREE.BufferGeometry } | null = null, echoes: Echo[] = [], dashes: Dash[] = [], used = { held: 0, flat: 0 };
+  let shapes: { pane: THREE.BufferGeometry; edge: THREE.BufferGeometry; heldPane: THREE.BufferGeometry; heldEdge: THREE.BufferGeometry } | null = null, echoes: Echo[] = [], gashes: Gash[] = [], faint: { at: number; x: number; z: number; dir: number; by: number; size: number }[] = [], before = 0, used = { held: 0, flat: 0 };
   const made = () => shapes ??= { pane: ghostPane(), edge: ghostEdge(), heldPane: onShield(ghostPane(true)), heldEdge: onShield(ghostEdge(true)) };
   /** held: it has the size and place of the one on an arm. The other one is around its own middle, and 1 is a tile. */
   const next = (held: boolean, glass: number, edge: number): Ghost => {
@@ -46,15 +61,23 @@ export function ghosts(game: Game) {
     one.on.visible = true; one.glass.material.opacity = LOOKS.glass * glass * share(); one.edge.material.opacity = LOOKS.edge * edge * share();
     return one;
   };
+  const trips = new DarkTrips(game), wakes = new Map<Sent, Wake>(); group.add(trips.group);
   const turn = new THREE.Quaternion(), spot = new THREE.Vector3(), size = new THREE.Vector3(), key = (by: number, imp: number | null) => `${by}:${imp}`;
   /** Where the enemy is that has this mark: in front of its chest. */
   const follow = (m: Mark) => {
     const imp = m.imp === null ? null : fight.imps.get(m.imp), boss = m.imp === null ? fight.boss : null;
     if (imp) { m.x = imp.x; m.z = imp.z; m.high = 0.55; } else if (boss) { m.x = boss.x; m.z = boss.z; m.high = 1.2; }
   };
+  /** It breaks, and its glass flies on the way of the blow. */
+  const pop = (m: Mark, now: number, dir: number, element: Element | null) => {
+    follow(m); m.outAt = now; m.popped = true; hush(m.by !== game.you);
+    const [, , pale, core] = element ? fourOf(element) : NIGHT_HIT;
+    trips.shards(m, dir, [NIGHTGLASS.EDGE, NIGHTGLASS.GLASS, pale, core], m.high);
+    hush(false); fight.note({ t: 'pops', by: m.by, x: m.x, z: m.z, dir: 0, n: 0 });
+  };
   return {
     group,
-    welcome() { echoes = []; dashes = []; marks.clear(); last.clear(); },
+    welcome() { echoes = []; gashes = []; marks.clear(); last.clear(); },
     news(m: NightglassNews, now: number) {
       const out = sentOf(game);
       // Your own flies already, and your dash has begun.
@@ -63,11 +86,8 @@ export function ghosts(game: Game) {
       else if (m.t === 'fades') out.delete(m.by);
       else if (m.t === 'marks') marks.set(key(m.by, m.imp), { by: m.by, imp: m.imp, at: now, outAt: Infinity, popped: false, x: m.x, z: m.z, high: 0.55 });
       else if (m.t === 'pops' || m.t === 'clears') {
-        const had = marks.get(key(m.by, m.imp)); if (!had) return;
-        had.outAt = now; had.popped = m.t === 'pops';
-        if (!had.popped) return;
-        hush(m.by !== game.you); airOf(game).ring({ x: m.x, z: m.z, far: 1.1, from: 0.25, at: now, ends: now + 240, tint: tintOf('nightglass_shield', m.element ?? null), early: 2.2 }); hush(false);
-        fight.note({ t: 'pops', by: m.by, x: m.x, z: m.z, dir: 0, n: 0 });
+        const had = marks.get(key(m.by, m.imp)); if (!had || had.popped) return;
+        if (m.t === 'pops') pop(had, now, Math.random() * 6, m.element ?? null); else had.outAt = now;
       }
     },
     frame(now: number) {
@@ -82,10 +102,17 @@ export function ghosts(game: Game) {
         if ((swing.move < 2 || spins) && ms > contact - (spins ? 170 : 50) && ms < contact + (spins ? 90 : 45) && now - (last.get(swing) ?? -1e9) >= LOOKS.every * (spins ? 1.5 : 1)) {
           last.set(swing, now); joint.updateWorldMatrix(true, false);
           const e = joint.matrixWorld.elements, dir = Math.atan2(e[12]! - at.x, e[14]! - at.z);
-          echoes.push({ at: now, ms: LOOKS.stays * (spins ? 1.5 : 1), matrix: joint.matrixWorld.clone(), by: who, strong: LOOKS.slashes, dir, far: spins ? DRIFTS : 0.12, grows: 0 });
+          echoes.push({ at: now, ms: LOOKS.stays * (spins ? 1.5 : 1), matrix: grounded(joint.matrixWorld), by: who, strong: LOOKS.slashes, dir, far: spins ? DRIFTS : 0.12, grows: 0 });
         }
-        if (swing.move === 2 && !done.has(swing) && ms >= contact - 15) { done.add(swing); joint.updateWorldMatrix(true, false); echoes.push({ at: now, ms: PUSHED.ms, matrix: joint.matrixWorld.clone(), by: who, strong: 1, dir: swing.dir, far: PUSHED.far, grows: 0.35 }); }
-        if (swing.move === DASHES && !done.has(swing)) { done.add(swing); dashes.push({ by: who, until: now + 420, places: [] }); }
+        if (swing.move === 2 && !done.has(swing) && ms >= contact - 15) { done.add(swing); joint.updateWorldMatrix(true, false); echoes.push({ at: now, ms: PUSHED.ms, matrix: grounded(joint.matrixWorld), by: who, strong: 1, dir: swing.dir, far: PUSHED.far, grows: 0.35 }); }
+        if (swing.move === DASHES && !done.has(swing)) { done.add(swing); hush(who !== game.you); trips.begin(who, TRIP, Math.max(TRIP.comes, (swing.holds ?? 0) + contact / swing.quick)); hush(false); }
+      }
+      for (const h of fight.happened) {
+        if (h.t !== 'hit' || h.weapon !== 'nightglass_shield') continue;
+        // Your own hit breaks the mark at once, and the server's word for it comes later.
+        const mark = h.by === game.you ? marks.get(key(h.by, h.imp)) : undefined; if (mark && mark.outAt === Infinity && now - mark.at > 60) { const imp = fight.imps.get(h.imp); if (imp) fight.expects(imp, MARK.damage); pop(mark, now, h.dir, own(elementsOf(game).nth(h.by, fight.swings.get(h.by)?.move ?? 0))); }
+        if (h.far || fight.swings.get(h.by)?.move !== DASHES) continue;
+        hush(h.by !== game.you); gashes.push({ by: h.by, at: now, x: h.x, z: h.z, dir: h.dir }); trips.drags(h, h.dir, 7); trips.shards(h, h.dir, NIGHT_HIT, 0.6); hush(false);
       }
       for (const swing of last.keys()) if (![...fight.swings.values()].includes(swing)) last.delete(swing);
       echoes = echoes.filter(e => now - e.at < e.ms);
@@ -107,22 +134,40 @@ export function ghosts(game: Game) {
         turn.setFromEuler(new THREE.Euler(-Math.PI / 2 * (1 - up) - 0.12 * up, sent.dir + Math.PI, 0, 'YXZ'));
         const early = Math.max(0, 0.7 - on); spot.set(x + Math.sin(sent.dir) * early, LOOKS.high + 0.12 * up + 0.04 * up * Math.sin(now / 190), z + Math.cos(sent.dir) * early);
         g.on.matrix.compose(spot, turn, size.setScalar(LOOKS.size * opens * fight.bigOf(who))); g.on.matrixWorldNeedsUpdate = true;
-        // Its air: two thin lines off its shoulders, as long as it is fast.
-        const strong = isThere(sent, now) ? 1 - clamp(waits / 130) : 1, long = Math.min(on, 2.4) * strong;
+        // Its wake: a broad streak of the dark with a pale core, two thin lines off its shoulders, and fainter ghosts of itself.
+        let wake = wakes.get(sent); if (!wake) { wakes.set(sent, wake = { streak: trips.streak(), from: sent.from, last: 0, came: false, over: 0, x, z, dir: sent.dir, on }); trips.puff(sent.from, 9); trips.drags(sent.from, sent.dir, 8); }
+        wake.x = x; wake.z = z; wake.on = on;
+        const size1 = LOOKS.size * fight.bigOf(who);
+        while (wake.last + WAKE.every < on) { wake.last += WAKE.every; if (sent.far - wake.last > 0.5) faint.push({ at: now - (on - wake.last) / sent.own.fast * 1000, x: sent.from.x + Math.sin(sent.dir) * wake.last, z: sent.from.z + Math.cos(sent.dir) * wake.last, dir: sent.dir, by: who, size: size1 }); }
+        if (!wake.came && isThere(sent, now)) { wake.came = true; trips.puff({ x, z }, 9); trips.shards({ x, z }, sent.dir, NIGHT_HIT, 0.55); }
+        const strong = isThere(sent, now) ? 1 - clamp(waits / 150) : 1, long = Math.min(on, 3.4) * strong;
         if (long > 0.15) for (const side of [-1, 1]) {
-          const points: RibbonPoint[] = [], parts = 12, off = 0.3 * LOOKS.size * fight.bigOf(who) * side;
-          for (let i = 0; i <= parts; i++) { const s = i / parts, back = long * (1 - s); points.push({ p: new THREE.Vector3(x - Math.sin(sent.dir) * back + Math.cos(sent.dir) * off * (0.75 + 0.25 * s), LOOKS.high, z - Math.cos(sent.dir) * back - Math.sin(sent.dir) * off * (0.75 + 0.25 * s)), gone: s * long, age: 0.6 * (1 - s), wide: 0.13 * s ** 0.7 }); }
-          airOf(game).ribbon(points, 0.8 * strong, 0.2 + side * 0.1, tintOf('nightglass_shield', null));
+          const points: RibbonPoint[] = [], parts = 12, off = 0.3 * size1 * side;
+          for (let i = 0; i <= parts; i++) { const s = i / parts, back = long * (1 - s); points.push({ p: new THREE.Vector3(x - Math.sin(sent.dir) * back + Math.cos(sent.dir) * off * (0.75 + 0.25 * s), LOOKS.high, z - Math.cos(sent.dir) * back - Math.sin(sent.dir) * off * (0.75 + 0.25 * s)), gone: s * long, age: 0.6 * (1 - s), wide: 0.17 * s ** 0.7 }); }
+          airOf(game).ribbon(points, 0.9 * strong, 0.2 + side * 0.1, tintOf('nightglass_shield', null));
         }
       }
-      dashes = dashes.filter(d => now < d.until + STREAK);
-      for (const d of dashes) {
-        const at = game.people.get(d.by)?.shown, busy = now < d.until; if (at && busy) d.places.push({ x: at.x, z: at.z, at: now });
-        const seen = d.places.filter(p => now - p.at < STREAK); if (seen.length < 3) continue;
-        hush(d.by !== game.you);
-        let gone = 0; const points: RibbonPoint[] = seen.map((p, i) => { if (i) gone += Math.hypot(p.x - seen[i - 1]!.x, p.z - seen[i - 1]!.z); const old = (now - p.at) / STREAK; return { p: new THREE.Vector3(p.x, 0.5, p.z), gone, age: old, wide: 0.42 * (1 - old) * Math.min(1, i / 3) }; });
-        if (gone > 0.4) airOf(game).ribbon(points, 1, 0.4, tintOf('nightglass_shield', null));
+      for (const [sent, w] of wakes) {
+        // It stays for a moment after it has come to rest, or after somebody has followed it.
+        if (w.came || ![...sentOf(game).values()].includes(sent)) w.over += Math.min(50, now - before) / WAKE.stays;
+        if (w.over >= 1) { w.streak.visible = false; if (![...sentOf(game).values()].includes(sent)) { trips.drop(w.streak); wakes.delete(sent); } continue; }
+        const long = Math.min(w.on, WAKE.long) * (1 - 0.7 * w.over);
+        w.streak.visible = long > 0.2; w.streak.position.set(w.x, LOOKS.high - 0.05, w.z); w.streak.rotation.y = w.dir; w.streak.scale.set(WAKE.wide * (1 - w.over) ** 1.3, 1, long);
       }
+      before = now;
+      faint = faint.filter(f => now - f.at < WAKE.stays);
+      for (const f of faint) {
+        const left = 1 - (now - f.at) / WAKE.stays; hush(f.by !== game.you);
+        const g = next(false, 0.7 * left, 0.5 * left); turn.setFromEuler(new THREE.Euler(-Math.PI / 2, f.dir + Math.PI, 0, 'YXZ'));
+        g.on.matrix.compose(spot.set(f.x, LOOKS.high - 0.02, f.z), turn, size.setScalar(f.size * (0.7 + 0.25 * left))); g.on.matrixWorldNeedsUpdate = true;
+      }
+      gashes = gashes.filter(g => now - g.at < GASH.ms);
+      for (const g of gashes) {
+        const q = (now - g.at) / GASH.ms, goes = 1 - (1 - Math.min(1, q * 2.4)) ** 3, long = GASH.long * goes, points: RibbonPoint[] = [], parts = 10; hush(g.by !== game.you);
+        for (let i = 0; i <= parts; i++) { const s = i / parts, on = (s - 0.4) * long; points.push({ p: new THREE.Vector3(g.x + Math.sin(g.dir) * on, 0.45 + 0.35 * s, g.z + Math.cos(g.dir) * on), gone: s * long, age: 0.1 + 0.6 * q, wide: 0.4 * Math.sin(Math.PI * clamp(0.04 + 0.92 * s)) ** 1.4 * (1 - q) ** 0.8 }); }
+        airOf(game).ribbon(points, 1, 0.4, tintOf('nightglass_shield', null));
+      }
+      trips.frame(now);
       for (const [id, m] of [...marks]) {
         const out = clamp((now - m.outAt) / (m.popped ? 190 : 260)); if (out >= 1) { marks.delete(id); continue; }
         if (m.outAt === Infinity) follow(m);

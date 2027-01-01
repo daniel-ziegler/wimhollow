@@ -10,12 +10,14 @@ import type { Group } from '../../allies/roles';
 import { askAbout, without } from '../answered';
 import { describeSetup } from '../setup';
 import { fightOf } from '../../fight';
+import { watchFight } from './fight-watch';
 import { wayTo } from '../../allies/way';
 import { alliesTry, groupOf, groupText } from './allies-try';
 import { side, type StartScreen } from './screen';
 import './isles.css';
 import { sliderLine } from './feel-knobs';
 import { othersSlider, restSlider } from './others-try';
+import { numbersTry } from './source-try';
 
 const HERE = TRY.includes('show=camps'), ENTRY = 'camp-', TICK_MS = 100;
 const campOf = (entry: string) => { const id = entry.startsWith(ENTRY) ? entry.slice(ENTRY.length) : ''; return isIsle(id) ? id : null; };
@@ -75,13 +77,14 @@ export const isles: StartScreen = app => {
   const press = () => { for (const { by, b } of levels) b.setAttribute('aria-pressed', String(by === ranks)); };
   strong.append(make('b', 'strength', 'How strong the enemies are'), ...levels.map(l => l.b)); press();
   const busy = make('div', 'feel-knobs'); busy.append(sliderLine(othersSlider, () => {}), sliderLine(restSlider, () => {}));
+  const numbers = numbersTry(button);
   // On a phone all of it folds away but the name and what goes on. On a computer the text comes last, where it may be covered.
-  if (small) { box.append(name, kind, all, row, strong, busy, group.element, line, facts); panel.append(box, says, on); } else { box.append(name, line, facts); panel.append(kind, says, on, all, row, strong, busy, group.element, box); } side().append(panel);
+  if (small) { box.append(name, ...(numbers ? [numbers] : []), kind, all, row, strong, busy, group.element, line, facts); panel.append(box, says, on); } else { box.append(name, line, facts); panel.append(...(numbers ? [numbers] : []), kind, says, on, all, row, strong, busy, group.element, box); } side().append(panel);
   without.loads = { has: id => campOf(id) !== null, go: id => { const camp = campOf(id); if (camp && camp !== now) go(camp, false); } };
   describeSetup(() => ({ link: `/?test=camps&isle=${now}${group.now ? `&party=${groupText(group.now)}` : ''}${ranks ? `&ranks=${ranks}` : ''}`, enemies: STRENGTHS.find(s => s[0] === ranks)?.[1] ?? `${ranks} ranks`, camp: CAMPS[now].name, group: group.now ? groupText(group.now) : 'alone', seconds: Math.round(((took ?? performance.now()) - began) / 1000), says: state?.says ?? '', left: state?.left ?? null, done: state?.done ?? false }));
   tell();
   // For a script that plays a camp through: where everyone is, and which way to go around cliffs and fences.
-  const fight = fightOf(app.game);
+  const fight = fightOf(app.game); watchFight(app);
   Object.assign(window, { campWatch: {
     now: () => { const { x, z } = app.game.position; return { x, z, camp: now, says: state?.says ?? '', left: state?.left ?? null, done: state?.done ?? false, foes: [...fight.imps.values()].filter(i => i.hp > 0 && i.state !== 'dead').map(({ id, kind, x, z }) => ({ id, kind, x, z })), chests: [...app.game.land.things.values()].filter(t => t.kind === 'camp_chest').map(({ x, z, state }) => ({ x, z, open: !!state.open })) }; },
     get land() { return app.game.land; },

@@ -68,7 +68,7 @@ export interface Blade {
   /** The blade lets go of all of its wind, which flies on by itself from then on. */ flies?: Flight | null;
 }
 /** The slash that leaves the blade and flies on (the right click of the Silver Sword). at: when it lets go, on the clock of `now`. dir: which way it flies, far: how many tiles, and speed: in tiles a second. thick: how much wider than another trail. */
-export interface Flight { at: number; dir: number; far: number; speed: number; /** The air slows it down on its way, as hard as this (`braked`). `speed` is then its average. */ brakes?: number; thick: number; /** Its air is made of light, and as bright at night as by day. */ shines?: boolean; /** How much its element leaves on its way, 1 for as much as the slash of the Silver Sword. */ loses?: number; /** What it is made of, if not only of air, and what else it carries. */ element?: Element | null; also?: readonly Element[];
+export interface Flight { at: number; dir: number; far: number; speed: number; /** The air slows it down on its way, as hard as this (`braked`). `speed` is then its average. */ brakes?: number; thick: number; /** Its air is made of light, and as bright at night as by day. */ shines?: boolean; /** How much its element leaves on its way, 1 for as much as the slash of the Silver Sword. */ loses?: number; /** Its foremost line as it was drawn last, and how far it had flown by then. */ drawn?: { edge: { x: number; z: number }[]; came: number }; /** What it is made of, if not only of air, and what else it carries. */ element?: Element | null; also?: readonly Element[];
   /** It opens into a front on its way, instead of keeping the form of the swing. */ opens?: Opens }
 /** How a swing goes over into a front that widens. Whatever the blade drew from one side to the other lies on the front in the same order, so its streaks run the way of the swing. x, z: from where. wide: how far it reaches to each side after so many tiles. hangs: how far its sides hang back, for each tile of that. deep: how thick its middle is, and high: how high its back stands. flows: how fast its streaks go on along the swing. All in tiles. */
 export interface Opens { x: number; z: number; wide(on: number): number; hangs: number; deep: number; high: number; flows: number }
@@ -85,7 +85,7 @@ const LIES = 0.8, LOW = 0.1;
 /** From anywhere to the camera, along the ground. */
 const TO_CAMERA = { x: Math.sin(0.733), z: Math.cos(0.733) };
 /** How far it has come so long after it left, in tiles. */
-function flown({ far, speed, brakes = 0 }: Flight, ms: number) {
+export function flown({ far, speed, brakes = 0 }: Flight, ms: number) {
   const goes = far / speed * 1000, late = clamp((ms - goes) / DRIFTS), ends = brakes ? speed * brakes / (Math.exp(brakes) - 1) : speed;
   return far * braked(clamp(ms / goes), brakes) + DRIFTS / 1000 * ends * 0.4 * late * (2 - late);
 }
@@ -296,6 +296,7 @@ export class Wind {
       }
       if (open) strip.join(); open = true; drawn = gone;
     }
+    if (opens) { const shows = Math.max(...rows.map(r => r.strong)) * 0.3; flies!.drawn = { edge: rows.filter(r => r.strong > shows).map(({ edge: { x, z } }) => ({ x, z })), came: flown(flies!, since) }; }
     if (flies?.element && this.slashes) for (const row of rows) row.strong *= this.slashes.airOf(flies.element);
     hush(t.quiet); const shown = !!flies?.element && !!this.slashes?.show(t.key, flies.element, rows, Math.max(0, flown(flies, since)), over, flies.dir, now, flies.also, flies.loses); hush(false); if (shown) return;
     // The side that looks away first and the one toward the camera over it, or they would shine through each other in stripes.

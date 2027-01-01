@@ -30,6 +30,7 @@ import { GARDENS, reachOf, type Garden } from './puzzle-board';
 import { gardensLaid } from './puzzle-places';
 import { givesMore, underMoon } from './fed';
 import { found, haulOf } from './found';
+import { pickedCaps } from './mender-caps';
 import { forgetDue, forgetGroups, hasGroups, layGlowcaps, picked } from './sprouts';
 import { noteOf, sporeFrom } from './wild-crops';
 
@@ -228,6 +229,7 @@ export const gathering: Feature = {
       const teaches = isGathered(item) ? RARE_LYING.has(item) ? FIND_TEACHES.rare : COMMON_LYING.has(item) ? FIND_TEACHES.common : 0 : 0, rare = (item === 'glowcap' || item === 'edelweiss') && hasPlenty(adventure.land.map) ? PICKED[item] : 0;
       const haul = isGathered(item) ? haulOf(adventure, player, { [item]: rare || 1 }, rare ? 'plant' : 'ground', teaches ? item : null) : { [item]: 1 };
       adventure.give(player, PLANTS.has(item) ? underMoon(adventure, player, haul) : haul);
+      if (item === 'glowcap') pickedCaps(adventure, player, thing, haul.glowcap ?? 0);
       if (teaches) found(adventure, player, item, teaches);
       if (CROP_FRUITS.has(item) && givesMore(adventure, player)) adventure.give(player, { [item]: 1 });
       justFound(adventure, player, item);

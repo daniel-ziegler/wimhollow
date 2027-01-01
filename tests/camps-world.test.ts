@@ -29,7 +29,7 @@ function begin(saved = NEW_ADVENTURE, at = 1e12) {
   } as never, false, true);
   const run = (ms: number) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; world.step(STEP_MS); adventure.step(); } };
   const join = (name: string) => { const p = world.join(name, 0); adventure.joined(p); return p; };
-  return { adventure, run, join, things, notes, says, skip: (to: number) => { now = to; }, get now() { return now; } };
+  return { adventure, world, run, join, things, notes, says, skip: (to: number) => { now = to; }, get now() { return now; } };
 }
 const beat = (imp: { hp: number; state: string }) => { imp.hp = 0; imp.state = 'dead'; };
 const FAR = { x: map.spawn.x, z: map.spawn.z };
@@ -100,6 +100,19 @@ it('opens a chest at the side of a camp only for whoever opened it, also once th
   stage().finish(); back(); expect([state(side), state(other)]).toEqual([true, false]);
   const has = () => adventure.bag(ann).golden_acorn ?? 0, before = has();
   open(other); expect(has()).toBeGreaterThan(before); expect(state(other)).toBe(true);
+}, 120_000);
+
+it('keeps the part of whoever lost their connection in a camp, once, but not of those who left long before', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), bo = w.join('Bo'), cy = w.join('Cy'), stage = () => stagesOf(adventure).get('harbour')!, acorns = (p: Player) => Object.values(adventure.bag(p)).reduce((sum, n) => sum + (n ?? 0), 0);
+  for (const p of [ann, bo, cy]) go(adventure, p, 'harbour', GROUNDS.harbour.begins);
+  w.run(300);
+  const leave = (p: Player) => { adventure.left(p); w.world.leave(p.id); }, had = [acorns(ann), acorns(bo), acorns(cy)];
+  leave(cy); w.skip(w.now + 4 * 60_000); w.run(100); leave(bo); w.run(1000);
+  stage().finish(); w.run(300);
+  const gained = acorns(ann) - had[0]!, back = w.join('Bo');
+  expect(gained).toBeGreaterThan(0); expect(acorns(back) - had[1]!).toBe(gained);
+  expect(acorns(w.join('Cy'))).toBe(had[2]);
+  leave(back); expect(acorns(w.join('Bo')) - had[1]!).toBe(gained);
 }, 120_000);
 
 it('is full for a new night, also when somebody was in the middle of it as the night began', () => {

@@ -184,10 +184,14 @@ ${FADES_GLSL}const vec2 ACROSS = vec2(.743, -.669), UPWARD = vec2(-.669, -.743);
 /** The sun on the ground at a place of the map. off moves the edge of the shade a little. */
 float sunOn(vec2 at, float early, float off, float low, float high) { float s = smoothstep(low, high, early + off); return uLate <= 0. ? s : mix(s, smoothstep(low, high, texture(uLateMap, at).r + off), uLate); }
 /** What the time of day and the lights around a place multiply colors by. Lights fade out evenly, without an edge. */
-vec3 lightOn(vec3 p) { if (uDark <= 0.) return vec3(1.);
-  vec3 k = uTint*mix(vec3(1.), uTop, smoothstep(1.8, 1.83, p.y)*.4 + smoothstep(3.4, 3.43, p.y)*.6), glow = vec3(0.);
+vec3 lightOn(vec3 p, float high) { if (uDark <= 0.) return vec3(1.);
+  vec3 k = uTint*mix(vec3(1.), uTop, high), glow = vec3(0.);
   for (int i = 0; i < ${MOST_LAMPS}; i++) { if (i >= uLampCount) break; vec3 d = (p - uLamps[i].xyz)*vec3(1., .75, 1.); float f = 1. - dot(d, d)/(uLamps[i].w*uLamps[i].w); if (f > 0.) glow += uLampColors[i].rgb*fades(f, uLampColors[i].w); }
   return k + glow*uDark*uDark; }
+/** The low sun reaches what stands up high, in two clean steps. */
+vec3 lightOn(vec3 p) { return lightOn(p, smoothstep(1.8, 1.83, p.y)*.4 + smoothstep(3.4, 3.43, p.y)*.6); }
+/** The same for painted land that rises by itself, such as the market and the mountain: there a step would draw a straight line across paths and grass. */
+vec3 lightOnLand(vec3 p) { return lightOn(p, smoothstep(.8, 2.8, p.y)*.4 + smoothstep(2.4, 4.4, p.y)*.6); }
 /** A color in that light. Without light, colors turn a little gray. Under a colored light they take on its color, so that violet shows on green grass. */
 vec3 inLight(vec3 c, vec3 k) { if (uDark <= 0.) return c; float gray = dot(c, vec3(.3, .6, .1)), most = max(k.r, max(k.g, k.b));
   c = mix(c, vec3(gray*1.25), smoothstep(.36, .9, most)*(1. - min(k.r, min(k.g, k.b))/most)*uDark*uDark*.7); return mix(c, gray*vec3(.85, 1., 1.2), uDark*.28*clamp(1.2 - k.r, 0., 1.))*k; }
@@ -199,4 +203,5 @@ float mistOn(vec3 p, float near) { if (uMist <= 0. || p.y > 2. || near <= 0.) re
   float f = mistNoise(vec2(q.x*.16, q.y*.42) + 4.)*.62 + mistNoise(vec2(q.x*.5, q.y*1.3) + 8.)*.28 + mistNoise(vec2(q.x*1.6, q.y*3.4))*.1 - (1. - dry)*.6 - max(p.y, 0.)*.26 - (1. - uMist)*.4 + .05;
   return (smoothstep(.6, .612, f)*.17 + smoothstep(.68, .692, f)*.16 + smoothstep(.76, .772, f)*.14)*min(1., uMist*2.); }
 float mistOn(vec3 p) { return mistOn(p, 1.); }
-vec3 inMist(vec3 c, float a) { return a <= 0. ? c : mix(c, vec3(.88, .7, .92), a); }`;
+// Less of it on what is dark, such as trunks and roots: there its flat layers looked like gray pieces cut off at their feet.
+vec3 inMist(vec3 c, float a) { return a <= 0. ? c : mix(c, vec3(.88, .7, .92), a*mix(.12, 1., smoothstep(.04, .22, dot(c, vec3(.3, .6, .1))))); }`;

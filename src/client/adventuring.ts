@@ -1,5 +1,6 @@
 // The browser's side of the prototype's features: passes news to each feature's own files, and knows what E would use.
 // Features live in view/features/ (drawing) and ui/features/ (screens). This file only connects them.
+import { HOME } from './home';
 import { Group } from 'three';
 import { APART, WORLD } from './address';
 import { USE_REACH } from '../rules/config';
@@ -23,15 +24,18 @@ import { actor, others, ownerOf, settle } from './others';
 import { ghostAt, placing } from './placing';
 import { pullsOf } from './pulls';
 import { FEATURE_SCREENS } from './ui/features';
+import { overHeads } from './ui/over-heads';
 import type { App, Offer, Screen } from './ui/features/screen';
 import { hint, rest } from './ui/hints';
 import { label, overButton, useOf } from './ui/use';
 import { ahead } from './view/ahead';
 import { FEATURE_VIEWS } from './view/features';
 import { CREATURES } from './view/features/figures';
+import { growLater } from './view/growth';
 import type { Near, Scene } from './view/features/scene';
 import type { Walker } from './view/land';
 import type { Lamp } from './view/sky';
+import { touchOf } from './view/touch';
 import type { Look, Pin, View } from './view/view';
 import { hands } from './hands';
 
@@ -41,6 +45,8 @@ const OVER = 0.25, FIGHTING = 5, IN_REACH = 1.8;
 const ASIDE = 1.8;
 /** In tiles: with an angry enemy this close, a click on something to gather is a blow too, and never walks there. In milliseconds: also for a moment after the last one fell, because people go on clicking. */
 const IN_A_FIGHT = 8, CALMS = 700;
+/** In milliseconds: how long a harvest shows before the button for the next step comes over it. */
+const HARVEST_SHOWS = 800;
 
 /** Characters and places that a test link's empty land can't have, so it doesn't spend time on them. */
 const ELSEWHERE: ReadonlySet<string> = new Set<FeatureName>(['folk', 'crow', 'regions', 'hollow']);
@@ -91,8 +97,10 @@ export class Adventuring implements App {
     }
     for (const [name, start] of Object.entries(FEATURE_SCREENS)) {
       const screen = start?.(this);
-      if (screen) this.screens.push([name as FeatureName, screen]);
+      if (screen) { this.screens.push([name as FeatureName, screen]); this.named.set(name, `${name} screen`); }
     }
+    // Made before anybody plays, because putting it in makes the browser style the whole interface again.
+    overHeads();
     ahead(() => view.prepare(view.outline.group));
     for (const part of [view, ...this.scenes.map(([, scene]) => scene)]) if (part.first) ahead(() => {
       const all = new Group();
@@ -100,6 +108,7 @@ export class Adventuring implements App {
       this.figures.push(all); view.prepare(all);
     });
     for (const make of CREATURES) ahead(() => { const { group } = make(); this.figures.push(group); this.creatures.push(group); view.prepare(group); });
+    growLater(group => view.prepare(group));
   }
   /** One of each creature, and samples of everything else that comes later, until `warm`. */
   private figures: Group[] = [];
@@ -136,6 +145,7 @@ export class Adventuring implements App {
   onScreen(at: { x: number; y: number; z: number }) { return this.view.onScreen(at); }
   shelter(trees: readonly Scenery[]) { this.view.forest?.shelter(trees); }
   hold(item: ItemId | null) { this.held = item; }
+  walkTo(...spots: { x: number; z: number }[]) { if (!this.still) this.errand.go(...spots); }
   walkToBench(way: WayToBench, finds: ToBench, arrives: () => void) { this.errand.walk(way, finds, bench => { arrives(); this.links.send({ t: 'use', id: bench.id }); }); }
   dropTool() { this.links.dropTool(); }
   aim(item: ItemId | null) {
@@ -149,7 +159,7 @@ export class Adventuring implements App {
   receive(message: ServerMessage) {
     switch (message.t) {
       case 'welcome':
-        this.view.things.stale = true; this.taken = true; this.errand.stop();
+        this.view.things.stale = true; this.taken = true; this.errand.stop(); touchOf(this.game).clear();
         for (const [, part] of [...this.scenes, ...this.screens]) part.welcome?.();
         this.changed();
         break;
@@ -157,6 +167,7 @@ export class Adventuring implements App {
       case 'thing': case 'thingGone': this.view.things.stale = this.thingsChanged = true; break;
       case 'bag': case 'learned': this.changed(); break;
       case 'news':
+        if (touchOf(this.game).takes(message.feature, message.news, performance.now())) break;
         this.foretell(message.feature, message.news);
         if (message.feature === 'gear' || message.feature === 'outfits' || (message.feature === 'knacks' && /trial|learned|picked/.test(Object.keys(message.news ?? {}).join()))) this.changed();
         if (message.feature === 'bag' && typeof (message.news as Partial<Packed>).taken === 'boolean') this.taken = (message.news as unknown as Packed).taken;
@@ -169,14 +180,19 @@ export class Adventuring implements App {
     for (const [, screen] of this.screens) screen.changed?.();
   }
 
+  /** What the time of each screen is called, see laps.ts. */
+  private readonly named = new Map<string, string>();
   frame(now: number, elapsed: number, online: boolean) {
     if (this.thingsChanged) this.changed();
-    this.target = online && !this.game.people.get(this.game.you)?.pose?.afloat ? this.nearest(this.game.position, USE_REACH, noRoomFor, this.aside) ?? this.nearest(this.game.position, USE_REACH, undefined, this.aside) : null;
+    touchOf(this.game).frame(now, (feature, news) => { this.foretell(feature, news); });
+    // Nothing is offered to whoever dissolves on the way to a waystone, or is going home.
+    const pose = this.game.people.get(this.game.you)?.pose, free = online && !pose?.gone && !HOME.going;
+    this.target = free && !pose?.afloat ? this.nearest(this.game.position, USE_REACH, noRoomFor, this.aside) ?? this.nearest(this.game.position, USE_REACH, undefined, this.aside) : null;
     this.offer?.sign?.classList.remove('now');
     this.offer = null;
     const { x, z } = this.game.position;
     let far = this.target ? farToUse(this.target, { x, z }) + this.aside(this.target) : Infinity;
-    if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(), counts = offer?.far ? offer.far + this.aside(offer.at) : 0; if (offer && counts < far && (!offer.far || offer.through || this.game.land.reaches(this.game.position, offer.at))) { this.offer = offer; far = counts; } }
+    if (free) for (const [, screen] of this.screens) { const offer = screen.offer?.(), counts = offer?.far ? offer.far + this.aside(offer.at) : 0; if (offer && counts < far && (!offer.far || offer.through || this.game.land.reaches(this.game.position, offer.at))) { this.offer = offer; far = counts; } }
     if (this.offer) this.target = null;
     if (this.inFight(now)) this.fought = now;
     if (!online || this.still) this.errand.stop();
@@ -185,12 +201,12 @@ export class Adventuring implements App {
     if (pointed && useWord(pointed) && (!this.fighting(now) || this.reaches(pointed))) { this.target = pointed; this.offer = null; }
     this.offer?.sign?.classList.add('now');
     this.mark(elapsed);
-    const near: Near = (x, z, radius) => this.view.near(x, z, radius, this.game.me?.shown);
+    const shown = this.game.me?.shown, near: Near = (x, z, radius) => this.view.near(x, z, radius, shown);
     lap('steps');
     others.you = this.game.you; const fight = fightOf(this.game); settle(fight.inCombat || fight.isDown, elapsed);
     for (const [name, scene] of this.scenes) { actor(null); scene.frame?.(now, elapsed, near); lap(name); }
     actor(null);
-    for (const [name, screen] of this.screens) { screen.frame?.(now, elapsed); lap(`${name} screen`); }
+    for (const [name, screen] of this.screens) { screen.frame?.(now, elapsed); lap(this.named.get(name) ?? name); }
     const walkers: Walker[] = [], lamps: Lamp[] = [];
     this.view.nudge.x = this.view.nudge.z = 0;
     for (const [, scene] of this.scenes) {
@@ -202,19 +218,26 @@ export class Adventuring implements App {
     }
     this.view.walkers = walkers; this.view.lamps = lamps;
   }
+  /** What was ripe and under E in the last picture, and when you harvested last. */
+  private ripe: number | null = null;
+  private harvested = -Infinity;
   /** Puts the button over what E would use, and the faint white line around it. */
   private mark(elapsed: number) {
     const { offer, target, button, view: { outline } } = this, { x, z } = this.game.position;
     outline.point(this.view.portrait ? null : offer?.figure ? { figure: offer.figure } : offer?.thing !== undefined ? { thing: offer.thing } : target && { thing: target.id });
     const use = offer ?? (target && { ...useOf(target), ...(pullsOf(this.game).takes(target) && { word: 'Pull' }) }), at = offer ? offer.at : target && outline.top !== null ? { x: target.x, y: outline.top + OVER, z: target.z } : null;
     if (use) label(button, use);
+    // What comes out of the ground would be hidden behind what you can do next.
+    const now = performance.now(), ripe = !offer && target !== null && use?.word === 'Pick' ? target.id : null;
+    if (this.ripe !== null && ripe !== this.ripe && target?.id === this.ripe) this.harvested = now;
+    this.ripe = ripe;
     const fight = fightOf(this.game);
     button.classList.toggle('fight', (fight.nearest(x, z, FIGHTING, true) ?? fight.nearest(x, z, IN_REACH)) !== null);
     // Something optional has its button only now and then.
     const shows = use?.loose && this.taken ? null : use?.optional && at ? hint(use.name, elapsed) : 'show';
     button.classList.toggle('fade', shows === 'fade');
     const hidden = !offer && target && this.scenes.some(([, { hides }]) => hides === target.id);
-    this.pin(button, offer?.sign || hidden || !shows ? null : at);
+    this.pin(button, offer?.sign || hidden || !shows || (!offer && now - this.harvested < HARVEST_SHOWS) ? null : at);
   }
   /** The closest thing that can be used right now, with no wall between you and it. more: how much farther away something counts. */
   private nearest(from: { x: number; z: number }, reach: number, leave?: (thing: Thing) => boolean, more?: (thing: Thing) => number): Thing | null {

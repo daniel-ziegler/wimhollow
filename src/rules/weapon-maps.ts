@@ -59,8 +59,8 @@ const MAPS = {
   clover_boots: at(5, 'shelves', 'garden11', { heartbeet: 2 }),
   // The last of the three piles there.
   silver_shield: at(5, 'puffs', 'cairns5:2', { bilberry: 2 }),
-  // The second pile there, for one level more, because it is the strongest of the silver ones from afar.
-  emberwood_crossbow: at(6, 'puffs', 'cairns5:1', { bilberry: 3 }),
+  // The second pile there. Its level is that of rose quartz and not of the area.
+  emberwood_crossbow: at(8, 'puffs', 'cairns5:1', { bilberry: 3 }),
   frostfang: at(5, 'foot', 'garden20', { edelweiss: 2 }),
   ramhorn_bow: at(5, 'larch', 'garden10', { cloudberry: 3 }),
   cloud_staff: at(6, 'firs', 'garden21', { horn_chip: 1 }),

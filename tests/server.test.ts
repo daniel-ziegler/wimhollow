@@ -7,6 +7,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { RESET_WORD, RETURN_WORD } from '../src/rules/features/testing';
+import { MOST_FRIENDS } from '../src/rules/friends';
 import { HOME, WORLDS } from '../src/rules/lands';
 import { CLOSE, type ClientMessage, type ServerMessage } from '../src/rules/protocol';
 
@@ -28,8 +29,8 @@ async function crash() {
   if (server?.pid) { const gone = new Promise(r => server!.once('exit', r)); process.kill(-server.pid, 'SIGKILL'); await gone; }
   server = undefined;
 }
-// It builds the whole game first, which alone takes up to a minute on a busy machine.
-beforeAll(async () => { writeFileSync(path(folder, 'vars'), `FAMILY_CODE="${CODE}"\n`); await build({ logLevel: 'error' }); await start(); }, 180_000);
+// It builds the whole game first. On GitHub, beside other tests, that and the start took 145 seconds when nothing was wrong.
+beforeAll(async () => { writeFileSync(path(folder, 'vars'), `FAMILY_CODE="${CODE}"\n`); process.env.FEW_LANDS = '1'; await build({ logLevel: 'error' }); await start(); }, 420_000);
 afterAll(async () => { await crash(); rmSync(folder, { recursive: true, force: true }); });
 
 const enter = (code: string, origin = SITE) => fetch(`${SITE}/api/enter`, { method: 'POST', body: JSON.stringify({ code }), headers: { Origin: origin } });
@@ -178,11 +179,12 @@ it('opens a world for friends only to those with its code, as nobody but themsel
   expect(names(his.said)).toEqual(['Ada', 'Ben']);
   // Nobody hands out items here.
   his.socket.send(JSON.stringify({ t: 'ask', feature: 'testing', ask: { give: 'branch' } }));
-  // A fifth person waits outside.
-  const more = await Promise.all(['c', 'd', 'f'].map(async letter => { await ask('join', { code, name: letter, secret: letter.repeat(64) }); return letter.repeat(64); }));
-  const [third, fourth] = [await visit(id, more[0]!), await visit(id, more[1]!)];
-  expect((await visit(id, more[2]!)).said).toBe(CLOSE.full);
-  third.socket.close(); fourth.socket.close();
+  // Whoever comes when the world is full waits outside.
+  const more = await Promise.all(Array.from({ length: MOST_FRIENDS - 1 }, async (_, i) => { const own = (i + 16).toString(16).padStart(64, '0'); expect((await ask('join', { code, name: `Guest ${i}`, secret: own }, { 'CF-Connecting-IP': `10.0.${i}.1` })).state).toBe('done'); return own; }));
+  const late = more.pop()!, others = await Promise.all(more.map(own => visit(id, own)));
+  expect(others.filter(o => typeof o.said === 'number')).toEqual([]);
+  expect((await visit(id, late)).said).toBe(CLOSE.full);
+  for (const { socket } of others) socket.close();
 
   const out = closed(his.socket), after = await ask('remove', { id, name: 'Ben', secret: ada });
   expect(await out).toBe(CLOSE.removed);

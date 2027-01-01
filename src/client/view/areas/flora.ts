@@ -61,8 +61,14 @@ const PLACE = Object.fromEntries(AREAS.map((a, i) => [a.id, i])) as Record<AreaI
 /** How much of an area is at a spot, from 0 to 1. */
 export const shareOf = (wild: Wild | undefined, id: AreaId, x: number, z: number) => (wild?.area?.(x, z) === PLACE[id] ? Math.min(1, wild.deep!(x, z) / 7) : 0);
 
-/** Where the sun gets through between the giant trees, from 0 to 1. */
-export const sunSpot = (x: number, z: number) => Math.min(1, Math.max(0, (noise(x * 0.24 + 7, z * 0.24 + 3, 821) + (noise(x * 0.9, z * 0.9, 822) - 0.5) * 0.16 - 0.66) * 14 + 0.5));
+/** The higher, the less sun gets through. */
+const SUNNY = 0.595;
+/** Where the sun gets through between the giant trees, from 0 to 1. Noise alone makes crosses and bars along the tiles, so two turned ones are mixed, and bent. */
+export const sunSpot = (x: number, z: number) => {
+  const a = x + (noise(x * 0.35, z * 0.35, 823) - 0.5) * 3, b = z + (noise(x * 0.35, z * 0.35, 824) - 0.5) * 3;
+  const mixed = (noise(a * 0.2 + b * 0.13 + 7, b * 0.2 - a * 0.13 + 3, 821) + noise(a * 0.1 - b * 0.24 + 40, b * 0.1 + a * 0.24 + 40, 825)) / 2;
+  return Math.min(1, Math.max(0, (mixed + (noise(x * 0.9, z * 0.9, 822) - 0.5) * 0.08 - SUNNY) * 18 + 0.5));
+};
 /** How much sun reaches the ground: 1 everywhere but under the giant trees. */
 export const sunUnder = (wild: Wild, x: number, z: number) => { const k = shareOf(wild, 'giants', x, z); return k <= 0 ? 1 : 1 - Math.min(1, k * 1.6) * (1 - sunSpot(x, z)); };
 

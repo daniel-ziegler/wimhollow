@@ -4,7 +4,7 @@ import type { Element } from '../rules/patchwork';
 import type { Game } from './game';
 
 export class ReleaseState {
-  /** Your Surge is there and waits for your next right click. */
+  /** Your Surge is there and waits for your next strike. */
   surge = false;
   /** Your Kettle Drum went along with the last one, so Shift does something also while a Surge waits. */
   drums = false;

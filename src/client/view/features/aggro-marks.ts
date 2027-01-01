@@ -7,6 +7,7 @@ import { aggroOf, type Seen } from '../../aggro';
 import { AGGRO_SIGN } from '../../aggro-sign';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
+import { BARS, countBars, manyBars } from '../../legible';
 import { barHeight } from './bar-height';
 import { makeRoom, orderOf, type Bar } from './bar-room';
 import { FACING } from './combat';
@@ -52,15 +53,15 @@ void main() {
     this.glow.frustumCulled = this.sign.frustumCulled = false; this.group.quaternion.copy(FACING); this.group.add(this.glow, this.sign);
   }
   /** wide, high: half of the bar. left: how far the sign of its rank stands out. tile: how many points a tile is wide on the screen. */
-  show(seen: Seen, half: { wide: number; high: number; left: number }, tile: number, now: number, still: boolean) {
+  show(seen: Seen, half: { wide: number; high: number; left: number }, tile: number, now: number, still: boolean, barred: boolean) {
     const has = seen.state !== 'gaining', near = seen.state !== 'mine', beat = seen.turns ? BLINKS.turns : BLINKS.usual;
-    const wave = still ? 0.5 : 0.5 + 0.5 * Math.cos((now - seen.since) / beat * Math.PI * 2), much = near ? 0.2 + 0.8 * wave : 1;
+    const wave = still ? 0.5 : 0.5 + 0.5 * Math.cos((now - seen.since) / beat * Math.PI * 2), much = (near ? 0.2 + 0.8 * wave : 1) * (manyBars() ? BARS.glow : 1);
     this.much += (much - this.much) * (1 - Math.exp(-Math.min(100, now - this.before) / 50)); this.before = now;
     this.u.uHalf.value.set(half.wide + half.left / 2, half.high); this.glow.position.x = -half.left / 2; this.u.uMuch.value = this.much;
-    this.sign.visible = has;
+    this.sign.visible = has; this.glow.visible = barred;
     const size = SIGN.size * Math.min(SIGN.most, Math.max(1, SIGN.usual / tile));
     // It pops up once, as the enemy turns to you.
-    this.sign.position.x = half.wide + size * 0.5; this.sign.scale.setScalar(size * (1 + (still ? 0 : 0.6 * Math.exp(-(now - seen.since) / 110))));
+    this.sign.position.x = barred ? half.wide + size * 0.5 : 0; this.sign.scale.setScalar(size * (1 + (still ? 0 : 0.6 * Math.exp(-(now - seen.since) / 110))));
   }
   /** Each glow is right behind its own bar and over those of everyone else, so that it is clear whose it is. */
   layer(front: number) { const order = orderOf(front); this.glow.renderOrder = order.glow; this.sign.renderOrder = order.sign; }
@@ -96,7 +97,7 @@ export class AggroMarks {
     watch.frame(now, boss && !boss.resting ? BOSS_IDS[boss.name] : null);
     for (const imp of imps.values()) imp.fought = watch.knows(imp.id);
     for (const [id, one] of marks) if (!seen.has(id) || !imps.has(id)) { this.group.remove(one.group); one.dispose(); marks.delete(id); }
-    this.room(now);
+    countBars(); this.room(now);
     for (const [id, s] of seen) {
       const imp = imps.get(id);
       if (!imp) continue;
@@ -106,8 +107,8 @@ export class AggroMarks {
         mark.meshes()[0]!.onBeforeRender = (renderer, _, camera) => { this.tile = camera.projectionMatrix.elements[0]! * renderer.getSize(this.size).x / 2; };
       }
       const body = rankWays.tier === 'body', rank = body ? imp.rank : 0, wide = wideFor(fullHealth(kindOf(imp), imp, !!imp.gear), rank), high = frameOver(rank);
-      mark.group.visible = !!imp.barred; mark.group.position.set(imp.x, barHeight(imp), imp.z); mark.group.scale.setScalar(body ? largerOf(imp) : 1);
-      mark.layer(imp.front ?? 0); mark.show(s, { wide: wide / 2 + high - 0.04, high, left: rank ? Math.max(0, -wide / 2 - besideBar(wide, rank)) : 0 }, this.tile, now, this.calm.matches);
+      mark.group.visible = !!imp.barred || (manyBars() && imp.hp > 0); mark.group.position.set(imp.x, barHeight(imp), imp.z); mark.group.scale.setScalar(body ? largerOf(imp) : 1);
+      mark.layer(imp.front ?? 0); mark.show(s, { wide: wide / 2 + high - 0.04, high, left: rank ? Math.max(0, -wide / 2 - besideBar(wide, rank)) : 0 }, this.tile, now, this.calm.matches, !!imp.barred);
     }
   }
 }

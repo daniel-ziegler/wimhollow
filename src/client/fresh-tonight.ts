@@ -16,13 +16,13 @@ const stop = (id: string, look?: string): Stop[] => { const f = ALL.find(f => f.
 const more = (id: string, task: string, name: string, opens: string, line: string, about: string): Stop[] => [{ id: `tonight-${id}`, by: 'Tobias', where: 'lab', task, name, line, about, opens }];
 
 export const FRESH_TONIGHT: readonly Stop[] = asked([
-  ...stop('pandragon', 'Learn which way it sneezes, stop the small red pandas before they feed it, and stand on a flower when it blooms. Do its big attacks get easier once you know them?'),
+  ...stop('pandragon', 'Learn which way it blows, stop the small red pandas before they feed it, and stand on a flower when it blooms. Do its big attacks get easier once you know them?'),
   ...stop('knightshift', 'He is beaten twice before it counts, and each time he goes harder. Do his big attacks get easier once you know them?'),
-  ...stop('mantis-last', 'Press “The tide” and “The clock” at the left. Can you tell from how she holds her scissors what comes, and where to go?'),
+  ...stop('mantis-last', 'Press “Shadows of you” at the left. Do they feel like real clones of you, and can you see their blows coming?'),
   ...stop('halberd', 'Hold left click on the group to rake them into a heap. Then PRESS at one of them and swing it into the others.'),
   ...stop('lantern', 'Hold left click on an enemy and watch the notes bounce on to your friends. PRESS for the next of its three songs, and after Shift for the strong one. Can you tell which song is on?'),
-  ...stop('greatbow', 'Move until the line on the ground crosses many enemies, and hold left click. PRESS to pull a loose group into one line. Is finding the line fun?'),
-  ...stop('nightglass-shield', 'PRESS to throw a ghost of the shield through the group, then PRESS again to dash to it. Then hold left click for the slashes. Is the dash quick and precise enough?'),
+  ...stop('greatbow', 'Move until the line on the ground crosses many enemies, and hold left click. PRESS at a loose group: roots drag everyone into one line and hold them there. Is finding the line fun?'),
+  ...stop('nightglass-shield', 'PRESS to throw a ghost of the shield through the group, then PRESS again to dash to it. Then hold left click. Does the smash flow into the spin, and do the hits of the dash feel on time?'),
   ...stop('daggers', 'PRESS at an enemy to send a figure of you there, and hold left click while it copies you. PRESS again to dash to it. Is it clear what it does?'),
   ...stop('camp-frozen'),
   ...stop('ember-clogs'),

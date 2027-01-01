@@ -1,4 +1,5 @@
 // The moon door in the cliff: once somebody puts the moon piece into it, the moon lights up and the slab sinks into the ground. What lies behind it is drawn by view/market/.
+import { hasMender } from '../../../rules/mender';
 import * as THREE from 'three';
 import { doorSpot } from '../../market-place';
 import { clamp } from '../../../rules/numbers';
@@ -32,7 +33,7 @@ class MoonDoorScene implements Scene {
     const door = moonDoor(this.game), { spot, nudge } = this, shows = door !== null && (near?.(spot.x, spot.z, REACH) ?? true);
     this.lamps = []; nudge.x = nudge.z = 0; if (this.slab) this.slab.mesh.visible = shows;
     const { market } = this.game.land.map;
-    if (market === 'large' && door?.state.open === true) { if (!this.way) this.group.add((this.way = new TempleWay()).group); this.way.frame(now, this.game.me?.shown, hasMarketGround(), mistOf(this.game).waits); } else if (this.way) this.way.group.visible = false;
+    if (market === 'large' && door?.state.open === true) { if (!this.way) this.group.add((this.way = new TempleWay()).group); this.way.frame(now, this.game.me?.shown, hasMarketGround(), mistOf(this.game).waits && !hasMender(this.game.land.map)); } else if (this.way) this.way.group.visible = false;
     if (!door) return;
     if (door.state.open !== true) { this.shut = true; this.opened = null; } else if (this.shut) { this.shut = false; this.opened = now; }
     if (!shows) return;
