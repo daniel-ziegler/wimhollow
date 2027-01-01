@@ -33,6 +33,7 @@ import { HollowThings } from './hollow-things';
 import { layOut, type Plot } from './plot';
 import { IN_WATER, Ripples } from './ripples';
 import { CoastView } from '../coast/coast';
+import { tideAt } from '../coast/waves';
 import { seaMap } from '../coast/line';
 import { bankMap } from '../coast/bank';
 import { Drops, endingAtRims } from '../coast/drops';
@@ -707,7 +708,7 @@ export class ForestView implements LandView {
   frame(look: Look) {
     this.last = look;
     const v = this.paint.values, { me } = look;
-    v.uTime.value = look.seconds % 1000;
+    v.uTime.value = look.seconds % 1000; v.uTide.value = tideAt(look.seconds);
     v.uOutline.value = this.settings.outline;
     v.uLeafSize.value = this.settings.leafSize;
     v.uShade.value.copy(SKY.uShade.value).lerp(v.uSun.value, 1 - this.settings.shade).clampScalar(0, 2);
