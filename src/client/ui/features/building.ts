@@ -10,12 +10,13 @@ import { LOW, roofHigh, TALL } from '../../view/house';
 import { low } from '../../view/low';
 import { builtAt, floorHigh } from '../../view/decks';
 import { exitsOf, isOn, riseAt, STORY, storyOf, TOP_STORY } from '../../../rules/flights';
-import { holds } from '../../../rules/items';
+import { holds, listItems, type Items } from '../../../rules/items';
 import { edgeAt, flightAt, floorAt, isTurned, pieceAt, placeOf, sideIn, SOMEONE_HERE, whyStay } from '../../../rules/spots';
 import { nearestOn, thingInfo, type Thing } from '../../../rules/things';
 import { floorParts, withBelow } from '../../../rules/floor-parts';
 import { CURVE, DIAGONAL, endsOf, formOf, isAslant, LARGE_CURVE, meets, pathOf, plainOf, STRAIGHT, TURNS, type Form } from '../../../rules/wall-forms';
-import { TRAY, wand, type Aim, type WandTool } from '../../building';
+import { TRAY, wand, type Aim, type Built, type WandTool } from '../../building';
+import { halvesOf, isSlantedHere, middleFor, otherHalf } from '../../long-walls';
 import { firstRoom, roomNow } from '../../first-room';
 import { soundFiles } from '../../sound-files';
 import { whyHere } from '../../old-puzzles';
@@ -28,6 +29,8 @@ interface Spot { x: number; z: number }
 const TOOLS: Record<typeof wand.kit, readonly WandTool[]> = { wand: [...PIECES, 'take'], stone: [...STONE_PIECES, 'take'] };
 /** Those that a mouse draws a row of. */
 const isRow = (tool: WandTool) => tool === 'wall' || tool === 'stone_wall' || isFlat(tool);
+/** Those that can slant over a whole square, see long-walls.ts. */
+const isLongKind = (tool: WandTool) => tool === 'wall' || tool === 'stone_wall' || tool === 'door';
 const isFlat = (tool: WandTool) => tool === 'floor' || tool === 'roof';
 const NAMES: Record<WandTool, string> = { wall: 'Wall', floor: 'Floor', door: 'Door', stone_wall: 'Stone wall', stone_gate: 'Gate', stairs: 'Stairs', roof: 'Roof', take: 'Take back' };
 /** The view looks down at 40 degrees, so a point this high hides the ground this many tiles behind it. */
@@ -154,7 +157,7 @@ export const building: StartScreen = app => {
     says.innerHTML = `<b>${head}</b>${lines.join('')}`;
     says.classList.toggle('bad', why !== null);
     ring = why === NEAR_PUZZLE ? puzzleAt(plan) : null;
-    said = { at: { x: plan.x, z: plan.z }, high: build === 'floor' || build === 'stairs' ? 0.3 : TALL + 0.2, until: performance.now() + SAYS_MS };
+    said = { at: aim.also ? { x: (plan.x + aim.also.plan.x) / 2, z: (plan.z + aim.also.plan.z) / 2 } : { x: plan.x, z: plan.z }, high: build === 'floor' || build === 'stairs' ? 0.3 : TALL + 0.2, until: performance.now() + SAYS_MS };
   };
   let wide = 0;
   const refuse = (aim: Aim) => { say(aim); says.hidden = false; wide = says.offsetWidth; no(); says.classList.remove('no'); void says.offsetWidth; says.classList.add('no'); };
@@ -328,26 +331,65 @@ export const building: StartScreen = app => {
     }
     return aim;
   };
+  /**
+   * With the tray, one that slants in a turned house is two walls or doors in line (long-walls.ts), and both go up, change and come off together.
+   * In a row `at` is the middle of such a piece, which is a corner of the grid. Single walls are never there.
+   */
   const aimFor = (at: Spot, tool: WandTool, like?: Spot, exact = false): Aim | null => {
+    const first = aimOne(at, tool, like, exact);
+    if (!TRAY || !first) return first;
+    if ('take' in first) {
+      const other = otherHalf(app.game.land.on(storyOf(first.take)), first.take);
+      // What differs in the two comes off by itself.
+      return other && other.kind === first.take.kind && isSame(finishOf(other.state), finishOf(first.take.state)) && inReach(app.game.position, other) ? { ...first, also: other } : first;
+    }
+    if (!isLongKind(tool)) return first;
+    const stands = (tool === 'door' || wand.finish.pane) && !exact ? pieceUnder(at) : undefined, one = stands && thingInfo(stands.kind).grid === 'edge' ? stands : undefined;
+    let places: readonly Spot[];
+    if (one) { const other = otherHalf(here(), one); if (!other) return first; places = [one, other]; } else {
+      const middle = wand.finish.pane && tool === 'wall' ? null : longAt(exact ? at : under(at, tool), exact);
+      if (!middle) return first;
+      places = halvesOf(middle, wand.turn);
+    }
+    const turn = one ? Number(one.state.turn) || 0 : wand.turn % 2, both = places.map(p => aimOne(p, tool, undefined, true, { x: p.x, z: p.z, form: STRAIGHT, turn })) as (Built | null)[];
+    if (!both[0] || !both[1]) return null;
+    const open = (both as Built[]).filter(half => !half.done), [a, b] = open;
+    if (!a || !b) return a ?? both[0];
+    const cost: Items = { ...a.cost };
+    for (const [item, many] of listItems(b.cost)) cost[item] = (cost[item] ?? 0) + many;
+    const why = a.why ?? b.why, lacks = lacksFor(app.game.bag, cost);
+    return { ...a, why, lacks, cost, allowed: !why && !lacks, also: b };
+  };
+  /** The middle of the long piece that goes here, or null where a single one does. The outline of the first room is made of single ones. */
+  const longAt = (at: Spot, exact = false): Spot | null => {
+    if (!TRAY || !isLongKind(wand.tool) || wand.form) return null;
+    if (exact) return at.x % 1 === 0 && at.z % 1 === 0 ? at : null;
+    return firstRoom.outline || !isSlantedHere(here(), at) ? null : middleFor(here(), at, wand.turn, cornerFor(at));
+  };
+  const aimOne = (at: Spot, tool: WandTool, like?: Spot, exact = false, fixed?: ReturnType<typeof meant>): Aim | null => {
     const { position, bag } = app.game, over = tool === 'roof' && wand.finish.cut ? roofFor(at, wand.finish.cut) : null, level = over ? storyOf(over) : story(), land = app.game.land.on(level);
     if (tool === 'take') { const thing = shownUnder(at); return thing && inReach(position, thing) && (wand.kit === 'wand' || isStone(thing.kind)) ? { take: thing, why: whyStay(app.game.land, people(), thing)?.() ?? null } : null; }
-    const to = over ? { x: over.x, z: over.z, form: formOf(over.state), turn: Number(over.state.turn) || 0 } : meant(exact ? at : under(at, tool), tool, like, at), wished = finishFor(tool, wand.finish), set = onOthers(land, tool, to.x, to.z, to.form, to.turn, wished), { x, z, form, turn, finish } = typeof set === 'function' ? { ...to, finish: wished } : set, { grid } = thingInfo(tool), place = placeFor(tool, x, z, form, turn);
+    const to = over ? { x: over.x, z: over.z, form: formOf(over.state), turn: Number(over.state.turn) || 0 } : fixed ?? meant(exact ? at : under(at, tool), tool, like, at), wished = finishFor(tool, wand.finish), set = onOthers(land, tool, to.x, to.z, to.form, to.turn, wished), { x, z, form, turn, finish } = typeof set === 'function' ? { ...to, finish: wished } : set, { grid } = thingInfo(tool), place = placeFor(tool, x, z, form, turn);
     if (!inReach(position, place)) return null;
     const found = typeof set === 'function' ? set : planOrWhy(land, people(), tool, x, z, form, turn, finish), plan = typeof found === 'function' ? null : found, there = tool === 'stairs' ? flightAt(land, place) : pieceAt(land, grid!, place), filled = tool === 'floor' && !form && !finish.up && !there && land.cutFor(Math.floor(place.x), Math.floor(place.z)) !== undefined && floorParts(withBelow(land.things.values())).some(p => storyOf(p.wall) === land.level && p.x === place.x - 0.5 && p.z === place.z - 0.5 && (p.across || !isAslant(formOf(p.wall.state))));
     // A floor beside a slanting or curved wall has filled the tile up to it already.
     const done = filled || !plan?.instead && there?.kind === tool && isSame(finishOf(there.state), finish) && (!place.form || (formOf(there.state) === place.form && (Number(there.state.turn) || 0) === (place.turn ?? 0)));
-    const was = plan?.instead, lacks = lacksFor(bag, costOver(costOf(tool, place.form, finish), was && isPiece(was.kind) ? costOf(was.kind, formOf(was.state), finishOf(was.state)) : {}).takes);
-    return { build: tool, plan: plan ?? place, finish, asked: wished, story: level, allowed: plan !== null && !lacks, why: typeof found === 'function' ? found() : null, lacks, done };
+    const was = plan?.instead, cost = costOver(costOf(tool, place.form, finish), was && isPiece(was.kind) ? costOf(was.kind, formOf(was.state), finishOf(was.state)) : {}).takes, lacks = lacksFor(bag, cost);
+    return { build: tool, plan: plan ?? place, finish, asked: wished, story: level, allowed: plan !== null && !lacks, why: typeof found === 'function' ? found() : null, lacks, done, cost };
   };
   /** Does it. Returns whether it could. */
   const act = (aim: Aim): boolean => {
     if ('build' in aim && (aim.done || !aim.allowed)) return aim.done;
     if ('take' in aim && aim.why) return false;
+    send(aim);
+    if (aim.also) send('take' in aim ? { take: aim.also as Thing, why: null } : aim.also as Built);
+    return true;
+  };
+  const send = (aim: Aim) => {
     const { x, z } = 'take' in aim ? aim.take : aim.plan, key = `${'take' in aim ? 'take' : `${aim.build}${aim.plan.form ?? 0}${aim.plan.turn ?? 0}${JSON.stringify(aim.finish)}${aim.story}`} ${x} ${z}`, now = performance.now();
-    if (now - (asked.get(key) ?? -Infinity) < FORGET_MS) return true;
+    if (now - (asked.get(key) ?? -Infinity) < FORGET_MS) return;
     asked.set(key, now);
     app.ask('building', 'take' in aim ? { take: aim.take.id } : { build: aim.build, x, z, ...(aim.plan.form && { form: aim.plan.form }), ...(aim.plan.turn && { turn: aim.plan.turn }), ...(aim.asked.style && { style: aim.asked.style }), ...(aim.asked.cut && { cut: aim.asked.cut }), ...(aim.build === 'roof' && aim.asked.cut && { on: aim.story }), ...(aim.asked.pane && { pane: true }), ...(aim.asked.up && { up: true }), ...(aim.asked.gable && { gable: true }) });
-    return true;
   };
   /** A row goes on past what is in its way, but says when the materials ran out. */
   const buildAt = (at: Spot, like?: Spot) => { const aim = aimAt(at, wand.tool, like, true); if (aim && act(aim)) said = null; else if (aim && 'build' in aim && aim.lacks && !aim.why) say(aim); };
@@ -360,6 +402,7 @@ export const building: StartScreen = app => {
     // With the tray a row of straight walls goes only the way that they stand.
     if (TRAY && isWall(wand.tool) && !wand.form) {
       const along = wand.turn % 2 ? 'z' : 'x', to = Math.floor(now[along]) + 0.5;
+      if (longAt(drag.at, true)) { const on = Math.round((now[along] - drag.at[along]) / 2); for (let i = 0; i < Math.min(100, Math.abs(on)); i++) buildAt(drag.at = { ...drag.at, [along]: drag.at[along] + 2 * Math.sign(on) }); return; }
       for (let i = 0; i < 200 && drag.at[along] !== to; i++) { drag.at = { ...drag.at, [along]: drag.at[along] + Math.sign(to - drag.at[along]) }; buildAt(drag.at); }
       return;
     }
@@ -395,7 +438,7 @@ export const building: StartScreen = app => {
   };
   const startAt = (at: Spot): Spot => {
     if (isFlat(wand.tool) && formFor(wand.tool, wand.form)) return cornerFor(at, undefined, wand.tool === 'floor');
-    if (TRAY && isWall(wand.tool) && !wand.form) { const { x, z } = meant(at, wand.tool); return { x, z }; }
+    if (TRAY && isWall(wand.tool) && !wand.form) { const long = longAt(at); if (long) return long; const { x, z } = meant(at, wand.tool); return { x, z }; }
     if (isFlat(wand.tool) || wand.form) return placeOf('floor', at.x, at.z);
     // The end of the first wall that is nearer to the hand.
     const { x, z, turn } = edgeAt(at.x, at.z);
