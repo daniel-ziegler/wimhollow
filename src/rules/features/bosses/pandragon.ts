@@ -36,7 +36,7 @@ export const PANDA = {
   bats: { lands: [0.75, 1.35, 2.55], steps: [1.3, 1.3, 0], radius: [5.2, 5.2, 8], arc: [1, 1, 1.15], hurts: [40, 40, 58], ends: 0.65 },
   /** On its hind legs: one paw from high up, the other, and then both together, far out in front. */
   swipes: { lands: [0.85, 1.55, 3], steps: [1.4, 1.4, 1.6], radius: [5.6, 5.6, 8.6], arc: [1.15, 1.15, 0.42], hurts: [44, 44, 76], ends: 0.9 },
-  /** In the air: its head shoots forward three times, through everybody in the way, and then its tail comes all the way around. */
+  /** In the air: it blows three quick puffs of wind and leaves, through everybody in the way, and then its tail comes all the way around. */
   lunges: { lands: [0.7, 1.15, 1.6, 2.9], long: 9.5, wide: 0.85, spin: 6, hurts: [34, 34, 34, 54], ends: 0.7 },
   /** For how long before each of these it no longer turns. */
   still: 0.12,
@@ -48,9 +48,9 @@ export const PANDA = {
   /** It dives across the ground at one after another, and where it lands thorns shoot up around it. */
   dives: { aims: 0.95, runs: 0.5, every: 1.75, times: 3, long: 14, wide: 1.6, hurts: 44, push: 1.6, bursts: { after: 0.7, radius: 3.8, hurts: 32 }, ends: 0.8 },
 
-  /** Ah … ah … it breathes in, and drags everybody closer. Then it sneezes, and each sneeze throws it a third of the way around: whoever steps to where it has just sneezed is safe. In later stages it goes back the way it came.
+  /** It breathes in twice, which drags everybody closer, and its cheeks get round. Then it blows wind full of leaves, each time a third of the way further around: whoever steps to where it has just blown is safe. In later stages it goes back the way it came.
    * around: how many thirds from the first way each one goes. */
-  sneezes: { breaths: [0.8, 1.45], drags: 1.4, reach: 13, first: 2.7, every: 1.05, around: [[0, 1, 2], [0, 1, 2, 1, 0], [0, 1, 2, 1, 0]], radius: 13.5, arc: 0.98, hurts: 60, push: 2.4, ends: 1.1 },
+  blows: { breaths: [0.8, 1.45], drags: 1.4, reach: 13, first: 2.7, every: 1.05, around: [[0, 1, 2], [0, 1, 2, 1, 0], [0, 1, 2, 1, 0]], radius: 13.5, arc: 0.98, hurts: 60, push: 2.4, ends: 1.1 },
   /** Thorns shoot up under everybody, again and again: keep walking, and not into your friends. */
   sprouts: { first: 1.7, every: 0.45, shows: 0.95, times: [9, 11, 15], radius: 1.7, hurts: 27, ends: 0.8 },
   /** Both arms up, and down: the ground bursts in rings around it, always in the same order. ring: how far out each reaches. order: which ring comes when. */
@@ -58,7 +58,7 @@ export const PANDA = {
   /** The whole ground fills with thorns, but not where a flower opens. There are fewer each time, and each is near one of the last. leaps: how far away at most. from, out: how far from it, so that everybody sees them all. */
   blooms: { rises: 1, first: 3.6, every: 2.7, flowers: [3, 2, 1], safe: 2.4, from: 3.5, out: 7.5, leaps: 7, radius: 17, hurts: 78, ends: 1 },
 
-  /** It is hungry: it sits down with its mouth open, and small red pandas come running with snacks. first: how long after the second stage began, and every: from the end of one meal to the next. */
+  /** It is hungry: it sits down and calls, and small red pandas come running with snacks. first: how long after the second stage began, and every: from the end of one meal to the next. */
   hungry: { first: 5, every: [0, 38, 34], calls: 0.9, most: [3, 3, 4, 5], gives: 0.07, /** How long it chews on the last. */ chews: 1, longest: 14 },
   /** One of them. from: how far away it comes out of the bushes. */
   snacker: { health: 32, radius: 0.6, from: 12.5, comes: 0.5, speed: 1.75 },
@@ -68,7 +68,7 @@ export const PANDA = {
 /** from: the stage that the next fight begins with, for the buttons of the lab. */
 export const NAP = { from: 1 };
 /** Which big attacks each stage has, in turn. */
-export const BIGS = [['sneezes', 'sprouts'], ['stomps', 'sneezes'], ['blooms', 'stomps', 'sprouts']] as const;
+export const BIGS = [['blows', 'sprouts'], ['stomps', 'blows'], ['blooms', 'stomps', 'sprouts']] as const;
 export const HITS = ['bats', 'swipes', 'lunges'] as const, LEAPS = ['rolls', 'flops', 'dives'] as const;
 const REACH = [4.2, 4.4, 6.5];
 /** The first stage in which it does something. */
@@ -190,9 +190,9 @@ export class Pandragon extends Boss {
   }
 
   // ---- The big ones ----
-  private sneeze(n: number, shows: number) {
-    const { around, radius, arc, hurts, push } = PANDA.sneezes, way = round(this.way + this.side * this.of(around)[n]! * TAU / 3);
-    this.warn({ shape: 'wedge', x: round(this.x), z: round(this.z), way, radius, arc }, shows, m => { this.facing = way; this.hurtIn(m, hurts, push); this.did('sneeze', this, way); });
+  private blow(n: number, shows: number) {
+    const { around, radius, arc, hurts, push } = PANDA.blows, way = round(this.way + this.side * this.of(around)[n]! * TAU / 3);
+    this.warn({ shape: 'wedge', x: round(this.x), z: round(this.z), way, radius, arc }, shows, m => { this.facing = way; this.hurtIn(m, hurts, push); this.did('blows', this, way); });
   }
   private sprout() {
     const { shows, radius, hurts } = PANDA.sprouts, spots: Spot[] = [];
@@ -252,7 +252,7 @@ export class Pandragon extends Boss {
   }
 
   protected run(now: number) {
-    const { rears, bats, swipes, lunges, still, rolls, flops, dives, sneezes, sprouts, stomps, blooms, hungry } = PANDA, { act } = this;
+    const { rears, bats, swipes, lunges, still, rolls, flops, dives, blows, sprouts, stomps, blooms, hungry } = PANDA, { act } = this;
     switch (act) {
       case 'stalks': this.stalks(now); break;
       case 'rears': this.look(0.06); if (now >= rears.lasts) this.done(); break;
@@ -287,12 +287,12 @@ export class Pandragon extends Boss {
         if (now >= (times - 1) * every + crouch + flies + grows.after + ends) this.done();
         break;
       }
-      case 'sneezes': {
-        const { breaths, drags, reach, first, every, ends } = sneezes, times = this.of(sneezes.around).length;
+      case 'blows': {
+        const { breaths, drags, reach, first, every, ends } = blows, times = this.of(blows.around).length;
         if (now < 1.1) this.look(0.12);
         for (const t of breaths) if (this.at(t)) { this.did('inhales'); for (const p of this.people) { const gap = far(p, this); if (gap < reach && gap > this.body + 1.4 && !p.dodge) moveBy(this.adventure, p, wayTo(p, this), Math.min(drags, gap - this.body - 1.2)); } }
         // The first way shows as soon as it has stopped turning, and each other once the one before is out.
-        if (this.begun < times && this.at(this.begun ? first + (this.begun - 1) * every + 0.05 : 1.15)) { const n = this.begun++; if (!n) this.way = this.facing; this.sneeze(n, n ? every - 0.05 : first - 1.15); }
+        if (this.begun < times && this.at(this.begun ? first + (this.begun - 1) * every + 0.05 : 1.15)) { const n = this.begun++; if (!n) this.way = this.facing; this.blow(n, n ? every - 0.05 : first - 1.15); }
         if (now >= first + (times - 1) * every + ends) this.done();
         break;
       }
@@ -331,6 +331,6 @@ export class Pandragon extends Boss {
   }
   protected override more() {
     const { act, begun, way, side, flowers, snackers } = this;
-    return { stage: this.stage, begun, eaten: this.eaten, turn: act === 'sneezes' ? [round(way), side] : null, flowers: flowers.map(f => [f.x, f.z]), snackers: snackers.map(s => ({ id: s.id, x: round(s.x), z: round(s.z), facing: round(s.facing) })) };
+    return { stage: this.stage, begun, eaten: this.eaten, turn: act === 'blows' ? [round(way), side] : null, flowers: flowers.map(f => [f.x, f.z]), snackers: snackers.map(s => ({ id: s.id, x: round(s.x), z: round(s.z), facing: round(s.facing) })) };
   }
 }

@@ -81,7 +81,7 @@ import { aggroTry } from './aggro-try';
 import { others } from '../../others';
 import { legibleText } from '../../legible';
 import { othersText, othersTry } from './others-try';
-import { spotsText, spotsTry, spotsWords } from './spots-try';
+import { joinsFrom, spotsText, spotsTry, spotsWords } from './spots-try';
 import { isSpotsOn, SPOTS, type SpotsOn } from '../../../rules/patch-spots';
 import { hitStopText, hitStopTry, hitStopWords } from './hit-stop-try';
 import { hitStop, isStrength } from '../../hit-stop';
@@ -185,7 +185,7 @@ export function feelPage(app: App) {
   const from = query.get('from') ?? about?.from; FROM.part = isPart(from) ? from : 'early';
   readRemade(froze ? null : (query.get('versions') ?? query.get('new')), true);
   if (query.has('slow') && !froze) slowdown.now = Math.min(2, Math.max(0, Number(query.get('slow')) || 0));
-  const loopsIn = (f: Fresh | null): SpotsOn => (f?.id === 'spots' ? 'weapon' : 'off'), loops = query.get('loops'); SPOTS.on = isSpotsOn(loops) ? loops : loopsIn(about);
+  const loopsIn = (f: Fresh | null): SpotsOn => (f?.id === 'spots' ? 'weapon' : 'off'), loops = query.get('loops'); SPOTS.on = isSpotsOn(loops) ? loops : loopsIn(about); joinsFrom(query);
   { const stops = query.get('stops'); if (isStrength(stops)) hitStop.strength = stops; }
   // How it was before, only by its link.
   WHIP.on = query.get('whip') !== 'off'; GAITS.on = query.get('walk') !== 'today'; PIVOT.on = query.get('pivot') !== 'today';
@@ -569,7 +569,7 @@ export function feelPage(app: App) {
   section({ id: 'turned', name: 'Where a combo begins', side: 'left', after: 'todo', element: inside(row('When you repeat it', ...([[true, 'Where the weapon is'], [false, 'As before']] as const).map(([on, name]) => pressed(button(name, () => { TURNED.on = on; mark(); remember(); }), () => TURNED.on === on))).part) }); marks.push(() => hideSection('turned', !opened()?.over && TURNED.on === GAME.turned));
   section({ id: 'new-sounds', name: 'New fight sounds', side: 'left', after: 'todo', element: inside(row('What you hear', ...([[true, 'The new sounds'], [false, 'Today’s sounds']] as const).map(([on, name]) => pressed(button(name, () => { newSounds.on = on; mark(); remember(); }), () => newSounds.on === on))).part, oneOrAll) }); marks.push(() => { oneOrAll.hidden = !opened()?.hears; hideSection('new-sounds', !opened()?.sounds && !newSounds.on); });
   section({ id: 'busy', name: 'Busy fights', side: 'left', after: 'todo', element: othersTry({ mark, pressed }, () => remember()) }); marks.push(() => hideSection('busy', opened()?.id !== 'busy-fight' && opened()?.id !== 'your-group' && opened()?.id !== 'quiet-enemies' && !othersText() && !legibleText()));
-  section({ id: 'spots', name: 'Loops for patches', side: 'left', after: 'todo', element: spotsTry(app, { mark, pressed }, () => remember()) }); marks.push(() => hideSection('spots', opened()?.id !== 'spots' && SPOTS.on === 'off'));
+  section({ id: 'spots', name: 'Where patches connect', side: 'left', after: 'todo', element: spotsTry(app, { mark, pressed }, () => remember()) }); marks.push(() => hideSection('spots', opened()?.id !== 'spots' && SPOTS.on === 'off'));
   section({ id: 'hit-stop', name: 'Hit stop', side: 'left', after: 'todo', element: hitStopTry({ mark, pressed }, { weapon: () => (bare.has('weapon') ? 'fists' : feel.weapon) as ItemId, wears: weapon => { bare.delete('weapon'); wear({ ...wish, weapon }); }, foes: () => crowdText(crowd), meets: foes => { meet(crowdOf(foes)!); remember(); }, changed: remember }) }); marks.push(() => hideSection('hit-stop', opened()?.id !== 'hit-stop' && !hitStopText()));
   section({ id: 'aggro', name: 'Who has aggro', side: 'left', after: 'todo', element: aggro.element }); marks.push(() => hideSection('aggro', opened()?.id !== 'aggro'));
   const builds = row('You wear', ...BEST_DAMAGE.map(([says, id]) => pressed(button(says, () => { const was = about; wear(sewnFeel(id)); about = was; mark(); }), () => feel.board === id))).part;

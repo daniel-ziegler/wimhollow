@@ -14,6 +14,7 @@ import { readyVoice, speak, type Call } from '../../wim-voice';
 import { fightOf } from '../../fight';
 import { CALLING } from '../../view/features/companion';
 import { SKY } from '../../view/sky';
+import { inCave } from '../../old-puzzles';
 import { showing } from '../showing';
 import { isVictory } from '../victory';
 import type { App, StartScreen } from './screen';
@@ -110,7 +111,7 @@ export const wim: StartScreen = (app: App) => {
       if (parted === false && mine.parts(elapsedMs, waits)) { parted = true; app.ask('wim', { parted: true }); }
       const found = animals && !waits ? newAnimal() : undefined;
       if (found && mine.points(found)) { animals = [...animals!, found]; app.ask('wim', { animal: found }); }
-      if (rained === false && mine.hums(elapsedMs, SKY.uRain.value > RAINS, waits)) { rained = true; app.ask('wim', { rained: true }); }
+      if (rained === false && mine.hums(elapsedMs, SKY.uRain.value > RAINS && !inCave(app.game), waits)) { rained = true; app.ask('wim', { rained: true }); }
       // Once it is out of sight, and not long after, or it would come out of nowhere.
       const since = trees.lostFor;
       if (since !== null && (sighed || since > LOST.late)) trees.forgets(); else if (since !== null && since > LOST.gone && sighed === false && mine.sighs(waits)) { trees.forgets(); sighed = true; app.ask('wim', { tree: true }); }

@@ -21,6 +21,7 @@ import { aboveYou, heightAt } from '../mountain/ground';
 import { shapeOfItem, type Shape } from '../items';
 import { COLORS } from '../palette';
 import { bare, part, join, put } from '../shapes';
+import { breath, BlownLeaves, BREATH_LASTS, type BreathOf } from '../wind/breath';
 import { tintOfBody } from '../wind/looks';
 import { airOf } from '../wind/wind';
 import { APART, BellwetherFigure, boulderShape, chunk, lambShape } from './bellwether-figure';
@@ -34,7 +35,7 @@ import { BOSS_LINE } from './lit';
 import { RingLightning } from './ground-lightning';
 import { BossLightning, TOWARD } from './boss-lightning';
 import { flat, Marks } from './boss-marks';
-import { StunBits, type Stuff } from './boss-stunned';
+import { DazedStars } from './boss-stunned';
 import { coresOf } from './cores';
 import { elementsOf } from '../../elements';
 import { actor, moves, whitens } from '../../others';
@@ -51,7 +52,7 @@ import { bead, button, knot, needle, SeamantisFigure, wisp } from './seamantis-f
 import { fallenShape, flownShape, thrownShape } from './brightbeard-shapes';
 import { KnightshiftFigure } from './knightshift-figure';
 import { PandragonFigure } from './pandragon-figure';
-import { bun, safeFlower, snackPanda, thorns } from './pandragon-shapes';
+import { bun, LEAF, LEAF_PALE, ROSE_PALE, safeFlower, snackPanda, thorns } from './pandragon-shapes';
 import { SilkFigure } from './seamantis-silk';
 import { drain, ribbon, tail, web, WEB } from './seamantis-large';
 import { far } from '../../../rules/numbers';
@@ -80,8 +81,6 @@ interface Shade extends Spot { id: number; of: number; facing: number; age: numb
 /** The way to the camera, as in forest.ts. */
 const TO_CAMERA = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(42));
 /** How wide each is down where the plants are, and how far out and how high a blow lands on it. */
-/** What it is made of, which drifts off it while it is stunned, and where from: how high its back is then, and how far around. */
-const LOSES: Readonly<Record<BossKind, { stuff: Stuff; wide: number; high: number }>> = { bellwether: { stuff: 'cloud', wide: 1.2, high: 1.5 }, seamantis: { stuff: 'petal', wide: 0.75, high: 1.7 }, knightshift: { stuff: 'light', wide: 0.55, high: 1.3 }, snufferer: { stuff: 'leaf', wide: 1.9, high: 1.9 } };
 const SIZE: Record<BossKind, { wide: number; out: number; high: number; make: (last: boolean) => BossFigure }> = {
   bellwether: { wide: 1.7, out: 1.55, high: 1.15, make: () => (REMADE.on ? new TollstormFigure() : new BellwetherFigure()).fuse() }, seamantis: { wide: 1.3, out: 1.05, high: 1.2, make: last => new SeamantisFigure(last ? 'last' : 'usual').fuse() },
   knightshift: { wide: 0.7, out: 0.45, high: 1.35, make: () => new KnightshiftFigure().fuse() }, snufferer: { wide: 1.9, out: 1.4, high: 2, make: () => new PandragonFigure().fuse() },
@@ -120,8 +119,7 @@ const soar = (t: number) => (t < 0.45 ? 1 - (1 - t / 0.45) ** 2.6 : t < 0.72 ? 1
 function sceneOf(game: Game, kind: BossKind): Scene {
   const group = new THREE.Group(), marks = new Marks(RAM.leap.runs, () => calm.matches), sparks = new BlowSparks(), fight = fightOf(game), calm = matchMedia('(prefers-reduced-motion: reduce)'), nudge = { x: 0, z: 0 };
   group.add(marks.group, sparks.mesh);
-  /** What drifts off it while it is stunned. */
-  const loses = new StunBits(); group.add(loses.mesh);
+  const dazed = new DazedStars(); group.add(dazed.mesh);
   coresOf(game).bosses.push(() => (figure?.group.visible ? figure.core : silk?.group.visible ? silk.core : null));
   /** What her scissors, and those of her shadow, leave in the air. */
   let cutter: BladeTrail | null = null, twinCutter: BladeTrail | null = null, glow: BladeGlow | null = null, light: LightTrail | null = null;
@@ -257,6 +255,12 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       fight.note({ t: 'boss', sound: 'swoosh', x: at.x, z: at.z }); if (s.heavy) fight.note({ t: 'boss', sound: 'leap', x: at.x, z: at.z });
     }
   };
+  /** What the Pandragon blows out of its mouth: wind, and the leaves in it. arc: how far to each side. side: half of its breadth where it goes straight ahead. */
+  const BLOWN = [LEAF, LEAF_PALE, 0xb9e07a, ROSE_PALE], breaths: BreathOf[] = [], blown = new BlownLeaves(BLOWN); group.add(blown.mesh);
+  const puff = (way: number, arc: number, side: number, far: number) => {
+    if (!(figure instanceof PandragonFigure)) return;
+    const from = group.worldToLocal(figure.mouthAt()); breaths.push({ from, way, arc, side, far, at: performance.now(), seed: Math.random(), tint: tintOfBody('snufferer', 'life') });
+  };
   /** Thorns shoot up here. Many at once would hide each other and cost a lot, so there is an end to them. */
   const grow = (x: number, z: number, size: number, waits = 0) => { if (growths.length < 150) growths.push({ x, z, way: Math.random() * 6.283, size: size * (0.85 + Math.random() * 0.3), age: -waits }); };
   const swings = (figure: KnightshiftFigure, act: string, age: number, seconds: number) => {
@@ -318,7 +322,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     figure = null; silk = null; open = false; news = null; shown = ''; thread = needleOut = null; blows.length = parcels.length = shadowBolts.length = shots.length = bands.length = webs.length = seams.length = needles.length = 0; boulders.clear(); marks.clear();
     for (const r of rings) dropRing(r); rings.length = 0;
     if (kind === 'seamantis') fight.knots.length = 0;
-    loses.clear(); storm?.clear(); armsOn = false; lambs.clear(); snackers.clear(); growths.length = falls.length = 0; flowers.clear(); if (field) field.visible = false; falling.length = arrows.length = 0; shadow.visible = false;
+    dazed.clear(); storm?.clear(); armsOn = false; lambs.clear(); snackers.clear(); growths.length = falls.length = breaths.length = blown.mesh.count = 0; flowers.clear(); if (field) field.visible = false; falling.length = arrows.length = 0; shadow.visible = false;
     nudge.x = nudge.z = 0; thump = 9; line.visible = edge.visible = false;
   };
   const blow = (m: Hit) => {
@@ -444,7 +448,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'swipes0': case 'swipes1': { const e = ahead({ x, z }, way, 3.6); note('thud'); shake(0.24); burst('dust', e.x, 0.15, e.z, 20, 4, 1.8); burst('chunk', e.x, 0.15, e.z, 6, 3.6, 0.8); break; }
       case 'swipes2': { note('thud'); note('crash'); note('grows'); shake(0.45); for (const [n, d] of [3, 5, 7].entries()) { const e = ahead({ x, z }, way, d); burst('dust', e.x, 0.15, e.z, 18, 4.6, 1.9); burst('chunk', e.x, 0.15, e.z, 6, 4, 1); for (const side of [-1, 1]) { const g = ahead({ x, z }, way + side * 0.2, d); grow(g.x, g.z, 0.8, n * 0.04); } } { const e = ahead({ x, z }, way, 4); ring('snufferer', e.x, e.z, 3.2, 0.28); } break; }
       case 'tail': note('thud'); note('rumble'); shake(0.26); for (const s of [-0.7, 0, 0.7]) { const e = ahead({ x, z }, way + s, 6); burst('dust', e.x, 0.15, e.z, 14, 4, 1.7); burst('petal', e.x, 0.3, e.z, 6, 3, 1); } break;
-      case 'lunge': air.stab(new THREE.Vector3(x, aboveYou(x, z) + 1, z), new THREE.Vector3(x + Math.sin(way) * PANDA.lunges.long, aboveYou(x, z) + 0.7, z + Math.cos(way) * PANDA.lunges.long), 0.6, tintOfBody('snufferer', 'life'), performance.now()); note('leap'); shake(0.18); { const e = ahead({ x, z }, way, PANDA.lunges.long - 1.5); burst('dust', e.x, 0.2, e.z, 14, 3.4, 1.5); burst('petal', e.x, 0.6, e.z, 10, 3, 1.1); } break;
+      case 'lunge': { const { long, wide } = PANDA.lunges; puff(way, 0, wide, long); note('puffs'); shake(0.14); const e = ahead({ x, z }, way, long - 1.5); burst('dust', e.x, 0.2, e.z, 12, 3, 1.4); break; }
       case 'spins': note('thud'); note('gusts'); shake(0.34); ring('snufferer', x, z, PANDA.lunges.spin, 0.3); burst('dust', x, 0.15, z, 36, 6, 2); burst('petal', x, 0.6, z, 20, 5, 1.2); break;
       // It rolls, dives and jumps.
       case 'rolls': note('rumble'); note('gallop'); shake(0.26); burst('dust', x, 0.15, z, 26, 4, 1.9); for (let d = 2; d < PANDA.rolls.long; d += 2.2) { const e = ahead({ x, z }, way, d); window.setTimeout(() => { if (news) burst('dust', e.x, 0.15, e.z, 9, 2.8, 1.7); }, d / PANDA.rolls.long * PANDA.rolls.runs * 1000); } break;
@@ -454,9 +458,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'springs': note('leap'); shake(0.12); burst('dust', at.x, 0.15, at.z, 26, 4.4, 1.9); break;
       case 'flop': note('thud'); note('crash'); note('rumble'); shake(0.55); ring('snufferer', x, z, PANDA.flops.radius + 0.4, 0.3); burst('dust', x, 0.15, z, 54, 7, 2.4); burst('chunk', x, 0.2, z, 18, 5.4, 1.1); break;
       case 'grows': note('grows'); note('rumble'); shake(0.32); gust('snufferer', x, z, PANDA.flops.grows.radius, 0.45); for (let i = 0; i < 34; i++) { const n = i % 2, e = ahead({ x, z }, i / 34 * Math.PI * 2, 5.7 + n * 2); grow(e.x, e.z, 1, n * 0.07); } break;
-      // Ah … ah … What lies around runs into its nose.
-      case 'inhales': note('inhales'); shake(0.06); for (let i = 0; i < 36; i++) { const e = ahead({ x, z }, i * 2.4, 4 + (i * 37) % 9), v = 9, long = Math.hypot(x - e.x, z - e.z); chunks.push({ x: e.x, y: 0.4 + (i % 4) * 0.35, z: e.z, dx: (x - e.x) / long * v, dy: 1.4, dz: (z - e.z) / long * v, age: 0, life: 0.5, size: 0.7 }); if (i % 3 === 0) burst('petal', e.x, 0.4, e.z, 2, 0.6, 1.3); } break;
-      case 'sneeze': { const { radius, arc } = PANDA.sneezes; note('sneeze'); note('grows'); shake(0.42); claw('snufferer', x, z, way, arc, radius * 0.7, { y: 0.9, deep: 1.6, ms: 260 }); for (let i = 0; i < 30; i++) { const d = 3 + (i % 5) * 2.2, e = ahead({ x, z }, way + (((i * 7) % 11) / 10 - 0.5) * 1.8 * arc, d); grow(e.x, e.z, 0.9 + d * 0.025, d * 0.012); if (i % 3 === 0) burst('petal', e.x, 0.8, e.z, 5, 4, 1.3); } burst('dust', x + Math.sin(way) * 2, 1, z + Math.cos(way) * 2, 30, 6, 2); break; }
+      // It fills its cheeks, and the leaves that lie around fly to it.
+      case 'inhales': note('inhales'); shake(0.06); for (let i = 0; i < 44; i++) { const to = i * 2.4, d = 4 + (i * 37) % 9, e = ahead({ x, z }, to, d); air.bits?.throw('leaf', 1, e.x, e.z, to + Math.PI, 0.12, 9 + d, BLOWN, 0.3 + (i % 4) * 0.3, 0.3); } break;
+      case 'blows': { const { radius, arc } = PANDA.blows; puff(way, arc, 0.4, radius); note('blows'); shake(0.4); for (const a of [-0.7, 0, 0.7]) { const e = ahead({ x, z }, way + a * arc, 2.5); burst('dust', e.x, 0.15, e.z, 5, 3.4, 1.4); } break; }
       case 'thumps': note('thud'); note('rumble'); shake(0.3); ring('snufferer', x, z, 3.5, 0.3); burst('dust', x, 0.15, z, 26, 4.4, 1.9); break;
       case 'sprout': note('grows'); for (let i = 0; i < 4; i++) { const e = i ? ahead({ x, z }, i * 2.09, 0.95) : { x, z }; grow(e.x, e.z, i ? 0.75 : 1.05); } burst('dust', x, 0.15, z, 8, 2.4, 1.3); break;
       case 'ring0': case 'ring1': case 'ring2': { const n = Number(what.slice(4)), { rings: outs } = PANDA.stomps, out = outs[n]!, inner = outs[n - 1] ?? 1.6, many = 10 + n * 9; note('thud'); note('grows'); shake(0.38); ring('snufferer', x, z, out, 0.26); for (let i = 0; i < many; i++) { const e = ahead({ x, z }, i / many * Math.PI * 2, inner + (out - inner) * (i % 2 ? 0.72 : 0.3)); grow(e.x, e.z, 1); if (i % 2) burst('dust', e.x, 0.15, e.z, 5, 3, 1.8); } break; }
@@ -659,10 +663,11 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         }
         figure.shine(elapsed); figure.wears(act === 'beaten' ? undefined : elementsOf(game).wears.get(0), now);
         if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(light ?? airOf(game), tintOfBody('seamantis', own('seamantis')), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); light?.frame(now); if (figure instanceof KnightshiftFigure) swings(figure, act, age, seconds); else if (figure instanceof PandragonFigure) paws(act, age); }
+        for (let i = breaths.length - 1; i >= 0; i--) if (now - breaths[i]!.at > BREATH_LASTS) breaths.splice(i, 1); else breath(airOf(game), breaths[i]!, now);
+        blown.frame(breaths, now);
         {
-          // From behind its middle, as you see it, so that its face stays clear.
-          const { stuff, wide, high } = LOSES[kind], big = isLast() ? 1.3 : 1, lies = kind === 'seamantis' ? mantisLies() : kind === 'bellwether' ? ramLies() : act === 'sulks' ? PANDA.sulks : GUARD.stunned;
-          loses.frame(isLast() ? 'shadow' : stuff, { x: at.x - TO_CAMERA.x * wide * 0.5, y: high * big, z: at.z - TO_CAMERA.z * wide * 0.5, wide: wide * big }, news.stunned && act !== 'beaten' ? age : null, lies, fight.frozen ? 0 : seconds, now);
+          const lies = kind === 'seamantis' ? mantisLies() : kind === 'bellwether' ? ramLies() : act === 'sulks' ? PANDA.sulks : GUARD.stunned;
+          dazed.frame(figure.crown, news.stunned && act !== 'beaten' ? age : null, lies, now);
         }
         if (fade && figure instanceof PandragonFigure) {
           figure.group.updateMatrixWorld(true);

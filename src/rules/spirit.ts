@@ -30,7 +30,7 @@ export const dashesWith = (drums = 0): number => RELEASES.white.dashes + Math.ro
 /** What boots let someone do in a Flit. Browser and server both ask here. more: from dashesWith(). */
 export const flitting = (dash: Dashing, more: number): Dashing => ({ ...dash, charges: dash.charges + more, recharge: Math.round(dash.recharge * (1 - RELEASES.white.sooner)) });
 /** What patches cost each time they do something by themselves: use a piece of gear, burst, repeat a hit or cast a spell. Those have to be connected to the pendant. Whatever only passes something on, or makes the next use of something better, is free. */
-export const COSTS = { uses: 15, bursts: 10, echoes: 10, casts: 10 };
+export const COSTS = { uses: 15, bursts: 5, echoes: 5, casts: 10 };
 /** What a Queen Bee gives back when she points at a pendant, every time. Less than half of the cheapest right click costs, also with much Efficacy, or that would pay for itself. */
 export const GIVES = { bee: 4 };
 /** For the patches that change what energy does (features/energy.ts). least: no pendant holds less, so that Shift always fits in. plenty: a Full Moon works from this part of all it holds, 1 only while it is full, see isPlenty(). health: what a Blood Thistle takes for each energy that is missing, and spares: this part of all health it never touches.

@@ -1,12 +1,12 @@
 // Chains carry spirit energy as beads do, so the line of ../wire.ts runs around their patches and over from one to the next.
-import { cellsOf, feeds, WAYS, type Cell, type Flow, type Placed } from '../../../rules/patchwork';
+import { cellsOf, elementOf, feeds, WAYS, type Cell, type Flow, type Placed } from '../../../rules/patchwork';
 import type { ItemId } from '../../../rules/items';
 import type { Energy } from '../../../rules/spirit';
 import { outlineOf } from '../patch-shapes';
 import { casing, core, inks, isWire, LIT, PALE } from '../wire';
 
-/** The patches of a chain pass energy on as a connector does, so the same line runs around them. */
-export const isLooped = (item: ItemId): boolean => feeds(item) && !isWire(item);
+/** The patches of a chain pass energy on as a connector does, so the same line runs around them. An element is no square and shines by itself. */
+export const isLooped = (item: ItemId): boolean => feeds(item) && !isWire(item) && !elementOf(item);
 export const loop = (item: ItemId, cells: readonly Cell[], size: number, energy: Energy | null = null) => (isLooped(item) ? inks(outlineOf(item, cells, size, 5), energy ? LIT[energy] : PALE, 0.9) : '');
 /** Where the line goes over from one to the next, drawn around the middle of their seam. */
 const RAILS = 'M-9 -24H9M-9 24H9';
