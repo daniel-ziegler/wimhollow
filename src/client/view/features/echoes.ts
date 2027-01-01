@@ -17,7 +17,7 @@ import { aboveYou } from '../mountain/ground';
 import { freeFist, onBlade, PeopleView, tipOf } from '../people';
 import { tintOf, tintOfBody } from '../wind/looks';
 import { airOf } from '../wind/wind';
-import { COPIES, facesFrom } from '../../../rules/features/daggers';
+import { COPIES, facesFrom, wayFrom } from '../../../rules/features/daggers';
 import { cameBy, goneAt, whereIs } from '../../../rules/features/sent';
 import { msOf, type Swing } from '../../fight';
 import { NIGHTGLASS } from '../../makings/nightglass';
@@ -197,7 +197,7 @@ function live(game: Game): Scene {
         const goesOn = f.swing && f.next!.move === f.swing.move + 1; f.swing = f.next; f.next = null; f.solo = soloOf(weapon, f.swing!.move); f.struck = false; f.trail = [{}, {}];
         if (!goesOn) { f.from = f.pose; f.at = now; }
         const near = facesFrom({ x, z }, ((WEAPONS[weapon].moves[f.swing!.move] as { reach?: number }).reach ?? reach) * big, [...fight.imps.values()].filter(i => i.state !== 'dead'), i => kindOf(i).target), { boss } = fight, foe = near ?? (boss && Math.hypot(boss.x - x, boss.z - z) - boss.radius < reach * big + COPIES.sees ? boss : null);
-        f.faces = foe ? Math.atan2(foe.x - x, foe.z - z) : f.swing!.dir;
+        f.faces = wayFrom({ x, z }, f.swing!.points, foe, f.swing!.dir);
       } else if (over) { f.swing = null; f.solo = null; f.from = f.pose; f.at = now; }
       f.way += Math.atan2(Math.sin(f.faces - f.way), Math.cos(f.faces - f.way)) * (1 - Math.exp(-elapsed / 35));
       const ms = f.swing ? msOf(f.swing, now - COPIES.late) : 0, solo = f.solo ?? f.idle, goal = solo.pose(ms, 0), t = clamp((now - f.at) / (f.swing ? 55 : 220)), eased = f.from && t < 1 ? between({ ...f.from, turn: Math.atan2(Math.sin(f.from.turn ?? 0), Math.cos(f.from.turn ?? 0)) }, goal, smooth(t)) as Pose : goal;
