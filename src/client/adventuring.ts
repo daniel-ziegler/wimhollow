@@ -140,6 +140,7 @@ export class Adventuring implements App {
   onScreen(at: { x: number; y: number; z: number }) { return this.view.onScreen(at); }
   shelter(trees: readonly Scenery[]) { this.view.forest?.shelter(trees); }
   hold(item: ItemId | null) { this.held = item; }
+  walkTo(...spots: { x: number; z: number }[]) { if (!this.still) this.errand.go(...spots); }
   walkToBench(way: WayToBench, finds: ToBench, arrives: () => void) { this.errand.walk(way, finds, bench => { arrives(); this.links.send({ t: 'use', id: bench.id }); }); }
   dropTool() { this.links.dropTool(); }
   aim(item: ItemId | null) {
