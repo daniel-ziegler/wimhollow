@@ -6,12 +6,15 @@ import type { ThingState } from '../../../rules/things';
 import { bare, DISC_VALUES, DISCS, type Disc } from '../discs';
 import { Batch, inkFill, inkGlow, inkLine, line } from '../ink';
 import { groundAt } from '../mountain/ground';
+import { BrokenGround } from './broken-ground';
 import { beacon, clods, flying, tablet, TOP, topOf } from './ancient';
 
 const FACING_YOU = 0.733; // the way from here to the camera
 const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);
 /** Milliseconds: the earth breaks open before an old puzzle comes up or goes down (WAITS), and how long that takes. */
 const RISES = { waits: 700, takes: 3000 }, SINKS = { waits: 900, takes: 2600 }, CLODS = 46;
+/** When the earth inside of it jumps. */
+const BREAKS = { waits: 250, takes: 650 };
 /** How far up it is, from 0 to 1, a while after it began. It comes a little too high and settles. */
 const rising = (ms: number) => pop(clamp((ms - RISES.waits) / RISES.takes) ** 1.7), sinking = (ms: number) => { const t = clamp((ms - SINKS.waits) / SINKS.takes); return 1 - t * t * (3 - 2 * t); };
 const UP = new THREE.Vector3(0, 1, 0);
@@ -25,7 +28,8 @@ export function rises({ x, z, wide, deep }: Pick<Old, 'x' | 'z' | 'wide' | 'deep
   const place = [new THREE.Matrix4().makeRotationY(FACING_YOU).setPosition(at.x, 0, at.z)], solid = new Batch(words.solid, false, line, true), tells = new Batch(words.glow, true, line, true), mark = new Batch(words.sign, true, line, true), light = new Batch(beacon(), true, line, true);
   for (const batch of [solid, tells, mark]) batch.place(place);
   sign.add(solid.group, tells.group, mark.group, light.group);
-  all.add(body, sign, ...earth.map(e => e.group));
+  const broken = new BrokenGround(x, z, reach), inner = clods().map(c => new Batch(c)), soft = (from: number, to: number, ms: number) => { const t = clamp((ms - from) / (to - from)); return t * t * (3 - 2 * t); };
+  all.add(broken.mesh, body, sign, ...[...earth, ...inner].map(e => e.group));
   /** Whether it was out of the ground when you last looked, and since when it moves, if you saw that. */
   let stood: boolean | null = null, movesAt: number | null = null, hid = false, showsAt = -1e9, told = 0, toldAt = 0, floats = 0;
   return {
@@ -46,7 +50,6 @@ export function rises({ x, z, wide, deep }: Pick<Old, 'x' | 'z' | 'wide' | 'deep
       body.visible = there && share > 0.001; sign.visible = there && !waits && (!gone || share > 0.001);
       // The stone pushes up through the grass once it may be there.
       if (waits) hid = true; else if (hid) { hid = false; showsAt = now; }
-      if (top.base && close && !gone) bare(x, z, body.visible && top.high > -0.3 ? reach + 0.25 : 0);
       if (body.visible) DISCS.add(top); else DISCS.delete(top);
       if (body.visible || DISC_VALUES.uDisc.value.x === x) DISC_VALUES.uDisc.value.set(x, z, body.visible ? top.wide : 0, top.high > 0 ? top.base + top.high : 0);
       // It leans around its own middle.
@@ -69,6 +72,13 @@ export function rises({ x, z, wide, deep }: Pick<Old, 'x' | 'z' | 'wide' | 'deep
         tells.group.visible = told > 0; tells.group.position.set(0, 0.05, 0.05).applyAxisAngle(UP, FACING_YOU).multiplyScalar(told - 1);
         light.place(sleeps || leaves ? [spot(at.x, 1.3 + Math.sin(now / 620) * 0.06 + leaves * leaves * 2.2, at.z, now / 1400 + leaves * 9, (0.94 + 0.08 * Math.sin(now / 310)) * (1 - leaves) * comes + 0.001)] : []);
       }
+      // The earth is open before the first stone is through, and closes once the last one is down. Its rim and the cracks beyond it get smaller while it settles.
+      // After a solved one it waits for the cave, which comes up through it (cave.ts).
+      const shut = moves.waits + moves.takes + (gone ? 1200 : 0), open = !there ? 0 : up ? soft(300, 900, ms) - 0.05 * soft(2000, 3600, ms) : 0.95 * (1 - soft(shut - 350, shut + 700, ms));
+      broken.show(!there ? 0 : up ? soft(0, 650, ms) - 0.2 * soft(2000, 3600, ms) : open, open, top.base);
+      // The mountain's grass is gone as far as the earth is open.
+      if (top.base && close && (!gone || open > 0)) bare(x, z, body.visible && top.high > -0.3 ? reach + 0.25 : (reach + 0.25) * open);
+      inner.forEach((batch, k) => { batch.group.position.y = top.base; batch.place(there && up && ms < 2000 ? flying(CLODS, k, ms, BREAKS, x, z, turn => reach * Math.sqrt(Math.abs(Math.sin(turn * 78.2)))) : []); });
       earth.forEach((batch, k) => { batch.group.position.y = top.base; batch.place(there ? flying(CLODS, k, ms, moves, x, z, () => reach) : []); });
     },
   };

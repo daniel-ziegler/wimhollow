@@ -101,6 +101,7 @@ On the land `divided` every puzzle lies in the ground: all fence gardens and all
 - It sleeps until somebody presses E at the stone with the sign beside it. The view is close there, and the stone says what to do by itself (`SAYS` in `ancient.ts`). Once everyone has left (`isAt`), it goes back to sleep just as it was.
 - Its rise is only drawn (`view/features/rising.ts`, for both kinds). In the rules the ground stays flat, so nobody gets stuck: `discs.ts` lifts whoever stands on it, and they walk off at any side.
 - `TIMES` says how long each part takes, and the drawing's times in `rising.ts` and `cave.ts` go with it. Whoever stands where the cave comes up is put beside it. Where people have built within `CAVE_ROOM`, no cave comes and they get what it has right away.
+- **The ground breaks open** for a puzzle and for its cave (`view/features/broken-ground.ts`): cracks, then loose earth, which both share, so it stays open between the two. It lies over shadows of what is still buried, and follows the uneven ground of the mountain.
 - Whatever moves through the ground needs `rises` in its `Batch` (`ink.ts`), or its shadow shows before it does.
 - **Worlds saved before 29 December 2026:** a puzzle solved then is gone, with what it gave kept, and one half done sleeps with its moves (`layDown` in `puzzle.ts`, `takeInCaves`).
 - `/?stage=cave&puzzle=cairns1` begins beside the sign of any puzzle, with only its last move left: a garden's board or the place of the stones. `/?stage=forest-path&puzzle=pen` is the one for the first trail.
