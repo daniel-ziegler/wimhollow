@@ -20,7 +20,7 @@ for (const { id, x, z, big } of places) {
     const danger = dangerAt(SPREAD.near + (SPREAD.far - SPREAD.near) * (level - 1) / 6, late), who = strongholdAt(big, danger);
     if (!who || (level > 4 && late < 0.5)) continue;
     const foes = who.map(([kind, tier]) => ({ kind, rank: rankOf(tier), lasts: LASTING.on && LASTS !== 'off' ? lastsAt(kind, danger, rankOf(tier), true) : 1 }));
-    const says = [1, 3, 4].map(people => { const all = Array.from({ length: Number(FIGHTS) }, (_, n) => fight(foes, people, pieces, n + 1)); return `${people}p ${mean(all.map(r => r.seconds)).toFixed(0).padStart(3)} s ${(mean(all.map(r => r.hurt)) * 100).toFixed(0).padStart(4)}%`; });
+    const says = (process.env.PEOPLE ?? '1,2,3,4').split(',').map(Number).map(people => { const all = Array.from({ length: Number(FIGHTS) }, (_, n) => fight(foes, people, pieces, n + 1, 0.6, 'strong')); return `${people}p ${mean(all.map(r => r.seconds)).toFixed(0).padStart(3)} s ${(mean(all.map(r => r.hurt)) * 100).toFixed(0).padStart(4)}%`; });
     console.log(`${id.padEnd(8)} ${name.padEnd(8)} danger ${danger.toFixed(2)}  ${says.join('   ')}   ${who.map(([kind, tier]) => `${tier} ${kind}`).join(', ')}`);
   }
 }

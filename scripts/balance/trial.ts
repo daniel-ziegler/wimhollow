@@ -13,6 +13,7 @@ import { HUNTS, PEAKS, strongholdAt } from '../../src/rules/features/hunts';
 import { enter, stageOf } from '../../src/rules/features/isles';
 import type { ImpKind } from '../../src/rules/features/kinds';
 import { DREAD, dreadAnew, isWildMild, mildOf, useDread } from '../../src/rules/features/kinds/dread';
+import { fitTo, MOST_FOR, type Place as Made } from '../../src/rules/features/kinds/for-few';
 import { lastsAt } from '../../src/rules/features/kinds/lasting';
 import { rankOf } from '../../src/rules/features/kinds/ranks';
 import { lay, liftPockets } from '../../src/rules/features/patchwork';
@@ -43,7 +44,7 @@ export const CAMP_IDS: readonly string[] = IN_WORLD ? CAMP_SITES.map(s => s.id) 
 export interface Member { role: Role; rows: readonly Row[]; /** Who they are among the computer's allies. With `best` they keep that one's best gear, and only the first of their rows counts, to see who leads. */ place?: Place }
 export interface Foe { kind: ImpKind; rank: number; lasts: number }
 /** strength: how much more health everyone in the camp has than the game gives them. Their blows grow by its square root. 1 is the game. */
-export interface Setup { /** Everyone at level 10 in the best gear there is, for the late camps. */ best?: boolean; camp: string; members: readonly Member[]; skill: Skill; seed: number; strength?: number; /** For strongholds, see tier-spread.ts. */ danger?: number; /** These in place of a camp or stronghold, on open grass, such as everyone who lives in a home. */ foes?: readonly Foe[]; /** So many ranks higher everyone in a camp is than the game has them (HIGHER in isles/stage.ts). */ ranks?: number; say?: boolean }
+export interface Setup { /** Everyone at level 10 in the best gear there is, for the late camps. */ best?: boolean; camp: string; members: readonly Member[]; skill: Skill; seed: number; strength?: number; /** For strongholds, see tier-spread.ts. */ danger?: number; /** These in place of a camp or stronghold, on open grass, such as everyone who lives in a home. */ foes?: readonly Foe[]; /** What they are made easier as for one or two people (kinds/for-few.ts). A stronghold is `strong`. */ made?: Made; /** So many ranks higher everyone in a camp is than the game has them (HIGHER in isles/stage.ts). */ ranks?: number; say?: boolean }
 /** won: the camp is beaten. wiped: all lay on the ground at once. worn: they fell so often that people would have given up. late: the time ran out while they fought. stuck: they found no way, which says nothing about the camp. */
 export type End = 'won' | 'wiped' | 'worn' | 'late' | 'stuck';
 export interface Told { end: End; seconds: number; /** So many of those seconds they waited to get well, see PAUSE. */ paused: number; /** Star berries each of them ate meanwhile, with REST=berries. */ berries: number; /** Of each member: how often they fell, what they lost and what they lost for each second that they stood, as parts of all their health. */ falls: number[]; lost: number[]; /** What they gave others and themselves back. */ healed: number[]; /** The part of all enemies' health that was left. */ left: number; /** Who hurt them how much, by kind and rank, as parts of one person's health. What no single one did, such as a cloud, is "other". */ by: Record<string, number> }
@@ -59,7 +60,7 @@ const MOST = Number(process.env.MOST ?? 480), LOST_FOR = 60_000;
 let heard: (adventure: Adventure, player: Player, foe?: number) => void = () => {};
 HURT.push((adventure, player, foe) => heard(adventure, player, foe));
 
-export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35, ranks = 0, foes: given, best, say }: Setup): Told {
+export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35, ranks = 0, foes: given, made = given ? undefined : 'strong', best, say }: Setup): Told {
   const worn = members.length * WORN / 4, by: Record<string, number> = {};
   let blow = 0;
   let now = 1e12, party: Party | null = null;
@@ -87,7 +88,7 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
   else {
     const who: readonly Foe[] = given ?? strongholdAt(BIGS[camp]!, danger)!.map(([kind, tier]) => ({ kind, rank: rankOf(tier), lasts: lastsAt(kind, danger, rankOf(tier), true) }));
     for (let i = 0; i < 60; i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
-    who.forEach(({ kind, rank, lasts }, i) => { const foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, lasts); if (foe) { if (given) { if (isWildMild(kind, rank) && !process.env.SCARY) foe.mild = mildOf(kind, rank).harm; } foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
+    who.slice(0, made === 'strong' ? MOST_FOR.strong[members.length] : undefined).forEach(({ kind, rank, lasts }, i) => { const foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, lasts); if (foe) { if (given) { if (isWildMild(kind, rank) && !process.env.SCARY) foe.mild = mildOf(kind, rank).harm; } if (made) fitTo(foe, made, Math.min(3, members.length)); foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
   }
   for (const p of players) { standUp(adventure, p); refill(adventure, p, 1000); }
   const seen = new Set<number>(), stronger = () => { if (strength !== 1) for (const imp of impsIn(adventure).values()) if (!seen.has(imp.id)) { seen.add(imp.id); imp.lasts = (imp.lasts ?? 1) * strength; imp.hp *= strength; } };
