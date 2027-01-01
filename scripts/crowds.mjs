@@ -13,6 +13,7 @@ const MANY = 'imp*6,cub*3,hive*2,totter*2,whirl*2';
 const FIGHTS = {
   brightbeard: feel('knightshift'), arrows: feel('knightshift', '&his=bow'), pandragon: feel('snufferer'), midnight: 'test=mantis-last&own&time=night', wartlock: `test=feel&own&feel=thorn_sword,-,-,-&fight=wartlock&party=damage.4.good.first`, tollstorm: feel('bellwether'),
   many: feel(MANY), rain: feel(MANY, '&when=rain', 'hammer'), night: feel(MANY, '&time=night'), bow: feel(MANY, '', 'bow'), healer: feel(MANY, '', 'healer', 'healer'),
+  /* Strong enough that friends fall and come back. */ falls: `test=feel&own&feel=${BEST.sword}&fight=imp.champion*3,cub.champion*2,hive.elite,whirl.elite*2&party=damage.4.good.first`,
   asked: 'test=busy-fight&own', heap: `test=feel&own&feel=${BEST.sword}&fight=totter.veteran*4,cub*6`,
   court: camp('court'), shields: camp('shields', '&time=night'), town: camp('town'), lamps: camp('lamps'), tower: camp('tower'), drill: camp('drill'),
 };
