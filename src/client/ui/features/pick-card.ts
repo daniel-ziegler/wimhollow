@@ -57,7 +57,7 @@ export function pickCard(app: App, before: Element) {
     const { pick, earned } = news, { level } = standingOf(game), { have, needs, ready, top } = towardLevel(game), weapon = game.worn.weapon, gain = (patch: ItemId) => (weapon ? gainOf(weapon, patch) : '');
     const links = chained();
     if (links.length) return ['<h3 class="ready">You got these!</h3>', `<div class="links">${links.map(id => `<span class="of" tabindex="0" data-tip="${id}">${picture(id)}${CHAIN_GIFT[id as keyof typeof CHAIN_GIFT]! > 1 ? `<b>×${CHAIN_GIFT[id as keyof typeof CHAIN_GIFT]}</b>` : ''}</span>`).join('')}</div>`,
-      `<p class="do">Put two on the board, one pointing at the next.${pocketsLeft() < 2 ? ' Drop them on other patches to swap.' : ''}</p>`, '<button type="button" data-picks="later">Later</button>'];
+      `<p class="do">Put the ${ITEMS.firecracker.name} beside your pendant, and turn the ${ITEMS.woodpecker.name} to point at it.${pocketsLeft() < 2 ? ' Drop them on other patches to swap.' : ''}</p>`, '<button type="button" data-picks="later">Later</button>'];
     const got = earned ? '' : fresh(news.took), chains = PENDANTS.some(id => game.bag[id]) && lessonNow(game) === 'chain' ? ['<h3 class="ready">New: chains</h3>', '<p class="how">With a pendant, patches can set each other off.</p>', '<button type="button" data-picks="chain">Try it out</button>'] : [];
     // One thing at a time: first the new patch goes on the board, and then comes the next choice.
     if (got) return ['<h3 class="ready">You got it!</h3>', got, '<button type="button" data-picks="later">Pick the next one</button>'];
@@ -67,7 +67,7 @@ export function pickCard(app: App, before: Element) {
     if (!rows.length) return [];
     const shown = rows.flatMap(row => row.of).find(p => p.patch === looks), about = shown && [`<div class="next about"><span class="of">${picture(shown.patch)}</span><div><b>${ITEMS[shown.patch].name}</b>${gain(shown.patch) ? `<span class="gain">${gain(shown.patch)}</span>` : ''}</div></div>`,
       shown.from > level ? `<p class="how">You can pick it from level ${shown.from} on.</p>` : `<button type="button" class="take" data-picks="take">${earned ? 'Get this one' : 'Pick this one'}</button>`];
-    return [`<h3 class="${earned ? 'ready' : ''}">${earned ? `Pick ${earned > 1 ? `${earned} patches` : 'a patch'} to get now` : 'Pick your next patch'}</h3>`, earned ? '' : '<p class="how">Your next level or puzzle brings it.</p>',
+    return [`<h3 class="${earned ? 'ready' : ''}">${earned ? `Pick ${earned > 1 ? `${earned} patches` : 'a patch'} to get now` : 'Pick your next patch'}</h3>`, `<p class="how">${earned ? 'Every level and every puzzle brings you one.' : 'Your next level or puzzle brings it.'}</p>`,
       ...rows.map(row => `<div class="sort"><small>${row.name}</small><div>${row.of.map(({ patch, from }) => {
         const { name } = ITEMS[patch], waits = from > level, notes = [waits ? `From level ${from} on.` : '', gain(patch) ? `About ${gain(patch)}.` : ''].filter(Boolean).join(' ');
         return `<button type="button" data-pick="${patch}" data-tip="${patch}" data-note="${notes}" ${waits ? 'class="waits"' : ''} aria-label="${name}. ${notes}" ${patch === (looks ?? pick) ? 'aria-pressed="true"' : ''}>${picture(patch)}${waits ? `<b>Lv ${from}</b>` : ''}</button>`;
@@ -78,7 +78,7 @@ export function pickCard(app: App, before: Element) {
     if (!card.closest('#bag')?.checkVisibility()) return;
     const all = parts(), links = !!chained().length; card.hidden = !all.length; drawn.draw(all);
     // They lie at the end of a long strip, out of sight on a phone.
-    if (links && !linked) { const first = card.parentElement?.querySelector<HTMLElement>('[data-spare="woodpecker"]'); if (!first) return; first.scrollIntoView({ block: 'nearest', inline: 'start' }); }
+    if (links && !linked) { const first = card.parentElement?.querySelector<HTMLElement>('[data-spare="woodpecker"]'); if (!first) return; first.scrollIntoView({ block: 'center', inline: 'start' }); }
     linked = links;
   };
   card.addEventListener('click', event => {
