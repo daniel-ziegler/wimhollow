@@ -23,7 +23,7 @@ const long = (seconds: number) => (seconds < 90 ? `${Math.round(seconds)} s` : s
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const RUNS = { well: 'Runs well', okay: 'Playable', badly: 'Too slow' } as const;
 const BOSSES: Record<string, string> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', bellwether: 'The Bellwether' };
-const DID: Record<Exclude<Deed, 'goal'>, string> = { beat: 'Beat', boss: 'Boss beaten', lost: 'Lost all hearts', puzzle: 'Solved puzzle', built: 'Put down', made: 'Crafted' };
+const DID: Record<Exclude<Deed, 'goal'>, string> = { beat: 'Beat', boss: 'Boss beaten', lost: 'Lost all hearts', puzzle: 'Solved puzzle', built: 'Put down', made: 'Crafted', level: 'Came to level', got: 'Got', wants: 'Picked as next patch', took: 'Got the picked patch', board: 'Opened the patchwork', sewing: 'Seconds at the patchwork', sewn: 'Sewed on', moved: 'Changed the patchwork', chain: 'Set off in a chain' };
 function nameOf(what: Deed, id: string): string {
   if (what === 'beat' && isImpKind(id)) return upper(kindOf({ kind: id }).one);
   if (what === 'boss') return BOSSES[id] ?? id;
