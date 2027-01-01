@@ -12,6 +12,7 @@ import { prizeOf, STRONGHOLD } from './hunts';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-way';
 import { BEGINS } from './turned';
 import { isSpared } from './chatting';
+import { isSolving } from './solving';
 import { COMBAT, endCombat, inCombat, tellCombat, threaten, watch } from './in-combat';
 import { harmIn } from './difficulty';
 import { dropsFor, RARE_DROPS } from './drops';
@@ -561,7 +562,7 @@ class Fight {
   hurt(player: Player, damage: number, dir: number, push: number, foe?: number, waited = false): boolean {
     const { adventure } = this, { now } = adventure, hero = this.hero(player), { waits } = hero;
     // A touch that still waits (see below) keeps no blow away: both come then.
-    if (hero.downUntil || player.dodge || now < hero.safeUntil || (waits && !(waits.then && !waits.damage))) return false;
+    if (hero.downUntil || player.dodge || now < hero.safeUntil || (waits && !(waits.then && !waits.damage)) || isSolving(adventure, player, hero.fought)) return false;
     threaten(adventure, player);
     if (adventure.gear && WARDS.some(ward => ward(adventure, player, foe))) { hero.safeUntil = now + HERO.safe; return false; }
     // Only for whoever could still dash.
@@ -606,7 +607,7 @@ class Fight {
   /** Takes health without a blow, like poison: it pushes nobody, stops no swing, and being hurt a moment ago is no help. own: they pay with it themselves, so no enemy did it. */
   drain(player: Player, damage: number, own = false) {
     const { adventure } = this, { now } = adventure, hero = this.hero(player);
-    if (hero.downUntil) return;
+    if (hero.downUntil || (!own && isSolving(adventure, player, hero.fought))) return;
     if (!own) threaten(adventure, player);
     hero.health = Math.max(0, hero.health - this.sheltered(player, damage)); hero.healAt = now + HERO.rest;
     if (!hero.health && !this.saved(player, hero)) this.falls(player, hero);
@@ -616,7 +617,7 @@ class Fight {
   /** A small hit in passing (nicks.ts). It pushes nobody and stops no swing. Being hurt a moment ago is no help, and it doesn't keep the next blow away either. A dash gets out of it, and armor counts. */
   nick(player: Player, damage: number): boolean {
     const { adventure } = this, { now } = adventure, hero = this.hero(player);
-    if (!this.canFight(player) || player.dodge || hero.waits) return false;
+    if (!this.canFight(player) || player.dodge || hero.waits || isSolving(adventure, player, hero.fought)) return false;
     damage = this.sheltered(player, harmIn(adventure, damage));
     if (adventure.gear) damage = round(damage * (1 - lessBy(armorOf(adventure, player))));
     hero.health = Math.max(0, hero.health - damage); hero.healAt = now + HERO.rest;
@@ -628,7 +629,7 @@ class Fight {
   /** Something that hurts nobody but does something to them, like a zap. A dash gets out of it, also one that was only just in time. It keeps no other blow away. */
   touch(player: Player, dir: number, foe: number, then: () => void) {
     const { adventure } = this, hero = this.hero(player);
-    if (hero.downUntil || player.dodge || adventure.now < hero.safeUntil || hero.waits) return;
+    if (hero.downUntil || player.dodge || adventure.now < hero.safeUntil || hero.waits || isSolving(adventure, player, hero.fought)) return;
     threaten(adventure, player);
     if (adventure.gear && WARDS.some(ward => ward(adventure, player, foe))) return;
     if (hero.late && player.boots && !player.boots.runs && player.charge >= 1) hero.waits = { steps: hero.late, dashes: player.dashes, damage: 0, dir, push: 0, foe, then };
