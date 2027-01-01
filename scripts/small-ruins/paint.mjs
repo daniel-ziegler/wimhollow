@@ -16,7 +16,7 @@ await page.addScriptTag({ content: [made].flat()[0].output[0].code });
 const ids = process.argv.length > 2 ? process.argv.slice(2) : ['woods', 'hollow', 'shore', 'birches', 'giants', 'brook', 'flowers', 'caps', 'shelves', 'puffs', 'glow', 'foot', 'larch', 'bridges', 'springs', 'firs', 'lake', 'crystal', 'peaks'];
 for (const id of ids) {
   const began = Date.now(), all = await page.evaluate(i => window.paintRuin(i), id);
-  for (const what of ['color', 'near', 'read']) writeFileSync(`${OUT}${id}-${what}.webp`, Buffer.from(all[what].split(',')[1], 'base64'));
+  for (const what of ['color', 'near', 'read', 'water']) if (all[what]) writeFileSync(`${OUT}${id}-${what}.webp`, Buffer.from(all[what].split(',')[1], 'base64'));
   // Read again each time, so that two of these can run at once.
   save(`${OUT}drawing.json`, { ...read(`${OUT}drawing.json`), [id]: all.drawing }); save(SOLID, { ...read(SOLID), [id]: all.solids });
   console.log(id, `${Date.now() - began} ms`, all.solids.length, 'solid,', all.drawing.shades.length, 'shades, letters', all.size, all.lines.join(' / '));

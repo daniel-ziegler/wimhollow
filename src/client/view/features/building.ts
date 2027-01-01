@@ -8,7 +8,7 @@ import type { Game } from '../../game';
 import { Batch, inkGhost } from '../ink';
 import { COLORS } from '../palette';
 import { pairsOf } from '../../../rules/double-doors';
-import { isGable, Roofs, roofWord, turnsWith, wallsUnder } from '../../../rules/roofs';
+import { cutsOf, isGable, Roofs, roofWord, turnsWith, wallsUnder } from '../../../rules/roofs';
 import { finishOf, isArched, skinOf, styleOf, type Style } from '../../../rules/house';
 import { baseOf } from '../decks';
 import { storyOf } from '../../../rules/flights';
@@ -116,10 +116,15 @@ function live(game: Game): Scene {
   const wallOn = (x: number, z: number, story: number) => (story < 0 ? undefined : game.land.on(story).thingsOn(Math.floor(x), Math.floor(z)).find(t => t.x === x && t.z === z && thingInfo(t.kind).grid === 'edge'));
   const walled = (tile: Thing) => wallsUnder(tile, (x, z) => { const wall = wallOn(x, z, storyOf(tile)); return wall?.kind === 'wall' ? styleOf(wall.state) : undefined; });
   const endsOver = (floor: Pick<Thing, 'x' | 'z' | 'state'>) => endsAt(floor, { get: key => { const [x, z, story] = key.split(',').map(Number) as [number, number, number]; return wallOn(x, z, story); } });
-  /** The word of a roof tile among the others, which turn along with it. */
+  /** The word of a roof tile among the others, which turn along with it. Kept for a moment, because the mouse asks in every picture. */
+  let lastRoof = { tile: '', at: 0, word: '' };
   const roofWithin = (tile: Thing, instead?: Thing) => {
+    const asked = `${tile.id} ${tile.x} ${tile.z} ${JSON.stringify(tile.state)} ${instead?.id} ${game.land.things.size}`, now = performance.now();
+    if (lastRoof.tile === asked && now - lastRoof.at < 250) return lastRoof.word;
     const all = [...game.land.ofKind('roof')].filter(t => t === instead || !roofsPast.has(t)), along = instead && turnsWith(all, instead);
-    return roofWord(new Roofs([...all.filter(t => t !== instead).map(t => (along?.has(t) ? { ...t, state: { ...t.state, turn: tile.state.turn ?? 0, gable: isGable(tile) } } : t)), tile]), tile) + ':' + walled(tile);
+    const roofs = [...all.filter(t => t !== instead && t !== tile).map(t => (along?.has(t) ? { ...t, state: { ...t.state, turn: tile.state.turn ?? 0, gable: isGable(tile) } } : t)), tile];
+    lastRoof = { tile: asked, at: now, word: roofWord(new Roofs(roofs, cutsOf(game.land.things.values(), roofs)), tile) + ':' + walled(tile) };
+    return lastRoof.word;
   };
   /** The ground that a puzzle keeps free, through whatever stands on it. */
   const line = new THREE.MeshBasicMaterial({ color: COLORS.refused, transparent: true, opacity: 0.75, depthTest: false, depthWrite: false }), fill = new THREE.MeshBasicMaterial({ color: COLORS.refused, transparent: true, opacity: 0.12, depthTest: false, depthWrite: false });

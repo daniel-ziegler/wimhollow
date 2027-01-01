@@ -211,6 +211,8 @@ export abstract class Boss {
     this.warned.push({ id, mark, turns, left: steps(lands), since: 0, then, loose, others, swing });
     if (shows) this.tell({ t: 'mark', id, mark, lands: lands / haste, turns, look });
   }
+  /** What one of its swings does. */
+  get swingHurts(): number { return SWINGS[this.kind].hurts; }
   /** How many times as far as usual its swings reach. */
   protected get longer(): number { return 1; }
   /** Whether it runs after people between its attacks, see CHASE. */
@@ -430,11 +432,11 @@ export abstract class Boss {
     this.target = who;
     if (this.chasing <= 0 && this.act === 'chase' && this.age === 1) this.chasing = steps(CHASE.most);
     this.chasing -= tempoOf(this.foe?.mind);
-    const { hurts, slower } = SWINGS[this.kind], reach = SWINGS[this.kind].reach * this.longer, away = far(this, who), way = wayTo(this, who), lands = CHASE.lands * slower, over = this.chasing <= 0 || this.hurried;
+    const { slower } = SWINGS[this.kind], reach = SWINGS[this.kind].reach * this.longer, away = far(this, who), way = wayTo(this, who), lands = CHASE.lands * slower, over = this.chasing <= 0 || this.hurried;
     const ends = () => { this.chasing = 0; this.rest = steps(0.25); this.last = ''; this.begin('wait'); };
     if (this.act === 'swing') {
       if (now < lands - CHASE.locks) { this.face(way, 0.35); if (away > this.body + 0.75) this.go(way, chaseSpeed(away, slower)); }
-      if (this.at(lands)) { this.hurtIn({ shape: 'wedge', x: this.x, z: this.z, way: this.facing, radius: reach, arc: CHASE.arc }, hurts, 0.8); this.did('swing', this, this.facing); }
+      if (this.at(lands)) { this.hurtIn({ shape: 'wedge', x: this.x, z: this.z, way: this.facing, radius: reach, arc: CHASE.arc }, this.swingHurts, 0.8); this.did('swing', this, this.facing); }
       if (now < CHASE.lasts * slower) return;
       if (over) ends(); else this.begin(away < reach ? 'swing' : 'chase');
       return;

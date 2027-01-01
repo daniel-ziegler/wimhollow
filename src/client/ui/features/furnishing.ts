@@ -142,7 +142,7 @@ export const furnishing: StartScreen = app => {
   }
   function begin() {
     if (busy()) return;
-    app.dropTool(); app.aim(null); mine.empties(); app.hold(null);
+    app.dropTool(); app.aim(null); mine.empties(true); app.hold(null);
     mine.out = true; document.body.classList.add('furnishing'); looked = -Infinity; draw();
   }
   function end() { if (mine.out) drop(); mine.out = false; mine.over = null; document.body.classList.remove('furnishing'); says.hidden = true; said = ''; app.pin(says, null); mine.shown(); }

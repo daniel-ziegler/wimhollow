@@ -427,7 +427,7 @@ function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'cra
   const { bag, position } = game, things = [...game.land.things.values()], far = (t: { x: number; z: number }) => Math.hypot(t.x - position.x, t.z - position.z);
   const near = (is: (thing: Thing) => boolean, wide = 1.6) => (): Place[] => { const t = things.filter(is).sort((a, b) => far(a) - far(b))[0]; return t ? [{ x: t.x, z: t.z, wide, ...STARS }] : []; };
   const bench = near(t => t.kind === 'workbench', 1.8), fire = near(t => t.kind === 'cooking_fire', 2), nowhere = () => [];
-  const make = (item: 'planter' | 'pail' | 'cooking_fire', what: string, then: string) => (bag[item] ? { text: `Put down your ${what}`, names: { [what]: item }, places: nowhere } : { text: `Craft a ${itemInfo(item).name} at a workbench, ${then}`, crafts: [item], places: bench });
+  const make = (item: 'planter' | 'cooking_fire', what: string, then: string) => (bag[item] ? { text: `Put down your ${what}`, names: { [what]: item }, places: nowhere } : { text: `Craft a ${itemInfo(item).name} at a workbench, ${then}`, crafts: [item], places: bench });
   switch (step) {
     case 'pick': return { text: 'Pick a plant that grows wild beside a path', places: near(t => wildCrop(t) !== null && !t.state.gone) };
     case 'plant': {
@@ -437,7 +437,8 @@ function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'cra
     }
     case 'water': {
       const pail = pailOf(bag);
-      if (!pail) return make('pail', 'pail', 'to water your plant');
+      // Says why, because people didn't see what water is for.
+      if (!pail) return { text: `Craft a ${itemInfo('pail').name} for faster plant growth`, crafts: ['pail'], places: bench };
       const dry = (t: Thing) => t.kind === 'planter' && isThirsty([t], Date.now());
       return game.people.get(game.you)?.water ? { text: 'Water a plant in a planter', names: { planter: 'planter' }, places: near(dry, 1.2) } : { text: 'Fill your pail at a pond', names: { pail }, places: () => { const pond = pondNear(game); return pond ? [{ ...pond, wide: 1.6, ...STARS }] : []; } };
     }
@@ -490,10 +491,23 @@ export const nameOf = (goal: Goal): string => goal.step ?? goal.id ?? goal.text;
 /** The goal that you clicked to follow, by its name, or the first of them. The list keeps it on this browser (ui/features/goals.ts). */
 export const picked = (): string | null => chosenGoals()[0] ?? null;
 export const pick = (name: string | null): void => setChosen(name === null ? [] : [name]);
+/** You deselected your goal and follow none, because Becca asked for that: nothing leads you anywhere, neither Wim nor the maps nor the fireflies, until you click a goal again. A new goal doesn't change it. */
+let none = false;
+export const followsNone = (): boolean => none;
+export const followNone = (on: boolean): void => { none = on; };
+/** Whether Wim may lead you to one of these goals: not while you follow none, or clicked another one that you still have. */
+function mayLead(game: Game, ...names: readonly string[]): boolean {
+  const mine = chosenGoals(), told = TOLD.get(game);
+  return !none && (!mine.length || names.some(name => mine.includes(name)) || !told || !goalsOf(game, told).some(goal => !goal.done && mine.includes(nameOf(goal))));
+}
+/** Whether Wim leads you to the ruined market, and whether he may to the mist. */
+export const ledToMarket = (game: Game): boolean => toMarket(game) !== null && mayLead(game, 'market', 'mending');
+export const ledToMist = (game: Game): boolean => mayLead(game, 'mist');
 /** Which goal each game followed last without anybody having clicked one. */
 const LAST = new WeakMap<Game, string>();
 /** The goal that both maps show and that is lit in the list: the one you clicked, and otherwise the first that sends you somewhere. While a boss is awake its goal has no place, and is still the one. */
 function followed(game: Game, told: GoalsNews): Goal | null {
+  if (none) return null;
   const all = storyFirst(goalsOf(game, told)).filter(goal => !goal.done), mine = picked(), own = all.find(goal => nameOf(goal) === mine);
   if (own) return own;
   if (!game.intro) return null;
@@ -555,22 +569,23 @@ export interface Next { stop: Stop | null; line: WimLineId | null; /** The goal 
 /** On the longer first trail this is what comes next, and elsewhere the closest place of a goal. Once you are free it is only where the story sends you, because Becca wants Wim to guide people there and nowhere else. now: where it is already, so that it doesn't change between two that are as good. */
 export function nextFor(game: Game, now: Stop | null): Next {
   const told = TOLD.get(game), far = (p: { x: number; z: number }) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
-  if (!told) return { stop: null, line: null };
-  const market = toMarket(game);
+  if (!told || none) return { stop: null, line: null };
+  const market = ledToMarket(game) ? toMarket(game) : null;
   // There it waits in one place, or is about to.
   if (remembersSoon(game)) return { stop: null, line: null };
   if (market) return { stop: { x: market.x, z: market.z, aside: 0.7 }, line: market.gate ? 'beach.gate' : market.open ? null : 'market.door', to: market.to };
   const stopAt = (at: { x: number; z: number } | null, place?: Place): Stop | null => (at ? { x: at.x, z: at.z, aside: 0.7 } : place ? { x: place.x, z: place.z, aside: place.wide > 2.5 ? place.wide / 2 + 0.5 : 0.7 } : null);
   if (isFree(game)) {
-    const goal = goalsOf(game, told).find(goal => goal.story && !goal.done), stop = goal ? stopAt(goal.hover?.(now) ?? null, goal.places()[0]) : null, off = stop && goal?.id !== TRADER ? wayOffBeach(game) : null;
+    const goal = goalsOf(game, told).find(goal => goal.story && !goal.done && mayLead(game, nameOf(goal))), stop = goal ? stopAt(goal.hover?.(now) ?? null, goal.places()[0]) : null, off = stop && goal?.id !== TRADER ? wayOffBeach(game) : null;
     // From the beach there is only one way out.
     return off ? { stop: stopAt(off), line: 'beach.gate', id: 'gate', ...(stop && { to: stop }) } : { stop, line: null, ...(goal?.id && { id: goal.id }) };
   }
   if (game.intro) {
-    const { hover, line = null, places } = onIntro(game, ownStep(game, told.guide ?? 'done')).at(-1)!;
+    const goal = onIntro(game, ownStep(game, told.guide ?? 'done')).at(-1)!, { hover, line = null, places } = goal;
+    if (!mayLead(game, nameOf(goal))) return { stop: null, line: null };
     return { stop: stopAt(hover?.(now) ?? null, places()[0]), line };
   }
-  const place = goalsOf(game, told).filter(goal => !goal.done).flatMap(goal => goal.places().map(at => ({ ...at, line: goal.line ?? null }))).sort((a, b) => far(a) - far(b))[0];
+  const place = goalsOf(game, told).filter(goal => !goal.done && mayLead(game, nameOf(goal))).flatMap(goal => goal.places().map(at => ({ ...at, line: goal.line ?? null }))).sort((a, b) => far(a) - far(b))[0];
   return place ? { stop: { x: place.x, z: place.z, aside: place.wide / 2 + 0.5 }, line: place.line } : { stop: null, line: null };
 }
 

@@ -1,9 +1,10 @@
-// The eyes on the old stones light up in red for a moment when you come close to them on your way into the harder side, shortly before Wim warns you. The stones themselves are in regions.ts, and where they stand in rules/features/borders.ts.
+// The eyes on the old stones light up in red for a moment when you come close to them on your way into an area above your level, shortly before Wim warns you. The stones themselves are in regions.ts, and where they stand in rules/features/borders.ts.
 import * as THREE from 'three';
-import { NEAR_STONES, goesInto, isBorderLook, passes, type BorderLook } from '../../../rules/hard-places';
+import { NEAR_STONES, goesInto, isAbove, isBorderLook, passes, type BorderLook } from '../../../rules/hard-places';
 import { clamp, far } from '../../../rules/numbers';
 import type { Thing } from '../../../rules/things';
 import type { Game } from '../../game';
+import { standingOf } from '../../levels';
 import { custom } from '../ink';
 import { heightAt } from '../mountain/ground';
 import type { Lamp } from '../sky';
@@ -56,9 +57,9 @@ export class BorderGlow {
     const { was } = this, s = (now - this.looked) / 1000, going = was ? { x: (me.x - was.x) / s, z: (me.z - was.z) / s } : { x: 0, z: 0 };
     this.looked = now; this.was = { x: me.x, z: me.z };
     for (const [id, stone] of this.seen) if (far(stone, me) > GLOW.again) this.seen.delete(id);
-    // Only on your way into the harder side.
+    // Only on your way into an area above your level.
     const into = Math.hypot(going.x, going.z) > MOVED ? null : goesInto(this.game.land, me.x, me.z, going);
-    if (!into) return;
+    if (!into || !isAbove(into.id, standingOf(this.game).level)) return;
     const stones = [...this.game.land.ofKind('landmark')].filter(t => isBorderLook(t.state.look) && far(t, me) < NEAR_STONES + GLOW.pair), close = stones.filter(t => !this.seen.has(t.id) && far(t, me) <= NEAR_STONES && passes(t, into));
     // Both beside a path light up together.
     for (const stone of stones) if (!this.seen.has(stone.id) && !this.lit.has(stone.id) && close.some(c => far(c, stone) < GLOW.pair)) this.light(stone, now);

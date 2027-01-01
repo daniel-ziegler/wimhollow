@@ -20,7 +20,7 @@ import { halvesOf, isSlantedHere, middleFor, otherHalf } from '../../long-walls'
 import { firstRoom, roomNow } from '../../first-room';
 import { soundFiles } from '../../sound-files';
 import { whyHere } from '../../old-puzzles';
-import { closedGround, ROOF_TURNED, WALL_TURNED, whyRed } from '../why-red';
+import { FLOOR_TURNED, closedGround, ROOF_TURNED, WALL_TURNED, whyRed } from '../why-red';
 import './building.css';
 import { formPicture } from './building-pictures';
 import type { StartScreen } from './screen';
@@ -260,7 +260,11 @@ export const building: StartScreen = app => {
     }
     if (isFlat(tool) && form) return { ...cornerFor(at, like, tool === 'floor'), form, turn: tool === 'roof' ? wand.turn : 0 };
     if (thingInfo(tool).grid === 'edge') return form ? { ...at, form, turn: wand.turn } : { ...(wand.turn % 2 ? { x: Math.round(at.x), z: Math.floor(at.z) + 0.5 } : { x: Math.floor(at.x) + 0.5, z: Math.round(at.z) }), form, turn: wand.turn % 2 };
-    // Only stairs get here.
+    // Only stairs get here. Slanting ones go in line with the turned floors, or they would take half of each tile beside them from the floor upstairs.
+    if (form) {
+      const across = ({ x, z }: Spot) => Math.abs(Math.round(wand.turn % 2 ? x + z : x - z)) % 2, { x, z } = placeOf('stairs', at.x, at.z, form), corner = cornerFor(at, undefined, true), far = (p: Spot) => Math.hypot(p.x - at.x, p.z - at.z);
+      if (across({ x, z }) !== Math.abs(corner.x + corner.z) % 2) return { ...[{ x: x + 1, z }, { x: x - 1, z }, { x, z: z + 1 }, { x, z: z - 1 }].sort((a, b) => far(a) - far(b))[0]!, form, turn: wand.turn };
+    }
     return { x: at.x, z: at.z, form, turn: wand.turn };
   };
   /** Whether a wall stands between a spot and the one this far from it. */
@@ -293,13 +297,14 @@ export const building: StartScreen = app => {
         if (next && 'build' in next && !next.done && !next.why) return next;
       }
     }
-    // The first floor of a story begins at the stairs, so near them it goes there by itself.
+    // A floor upstairs begins at the stairs, so near them it goes to a free place beside them by itself.
     if (tool !== 'floor' || exact || !aim || !('build' in aim) || !aim.why || !story()) return aim;
     const { plan } = aim, far = (p: Spot) => Math.hypot(p.x - plan.x, p.z - plan.z);
     for (const t of app.game.land.flights) if (storyOf(t) === story() - 1) {
-      const exits = exitsOf(t, formOf(t.state) ? Math.SQRT1_2 : 0.5);
-      if (exits.some(at => floorAt(here(), at))) continue;
-      for (const at of exits.filter(p => far(p) < BEGINS).sort((a, b) => far(a) - far(b))) { const first = aimFor(at, tool, undefined, true); if (first && 'build' in first && !first.why) return first; }
+      const exits = exitsOf(t, formOf(t.state) ? 0.4 : 0.5);
+      for (const at of exits.filter(p => far(p) < BEGINS && !floorAt(here(), p)).sort((a, b) => far(a) - far(b))) { const first = aimFor(at, tool, undefined, true); if (first && 'build' in first && !first.why) return first; }
+      // A turned floor leaves no room beside straight stairs, and the other way around.
+      if (formOf(t.state) !== formFor('floor', wand.form) && isOn(t, plan, 0.5)) return { ...aim, misfit: true, why: FLOOR_TURNED };
     }
     return aim;
   };
