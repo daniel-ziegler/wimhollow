@@ -236,7 +236,7 @@ export const furnishing: StartScreen = app => {
       // With the tray's button for taking back, the piece under the mouse gets a red mark and its name. Building asks for this before it marks a floor (ui/features/building.ts).
       const taking = TRAY && !mine.out && wand.out && wand.tool === 'take';
       if (taking || mine.taking) {
-        const thing = taking && mouse ? pieceAt(mouse) : null, at = thing && standsOf(thing);
+        const thing = taking && mouse && !wand.roofAt(mouse.x, mouse.y) ? pieceAt(mouse) : null, at = thing && standsOf(thing);
         mine.taking = taking; mine.over = at ?? null; name(at ?? null);
       }
       if (!mine.out) return;

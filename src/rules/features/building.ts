@@ -77,7 +77,8 @@ export const building: Feature = {
       tell(adventure, { x: plan.x, z: plan.z, gone: false, ...(story && { story }) });
     } else if (typeof take === 'number') {
       const thing = adventure.things.get(take);
-      if (!thing || !isPiece(thing.kind) || !(wand || isStone(thing.kind)) || !inReach(player, thing, USE_SLACK) || (storyOf(thing) !== (player.story ?? 0) && !(thing.kind === 'roof' && finishOf(thing.state).cut)) || whyStay(adventure.land, adventure.players.values(), thing)) return;
+      if (!thing || !isPiece(thing.kind) || !(wand || isStone(thing.kind)) || !inReach(player, thing, USE_SLACK) || whyStay(adventure.land, adventure.players.values(), thing)) return;
+      // From any story, because people see the roof and the upper walls of a house from outside.
       const finish = finishOf(thing.state), was = costOf(thing.kind, formOf(thing.state), finish);
       // First what is on a roof, and then the roof.
       if (thing.kind === 'roof' && finish.cut) { adventure.change(thing, { cut: '' }); adventure.give(player, costOver(was, costOf('roof', formOf(thing.state), { ...finish, cut: '' })).takes); }
