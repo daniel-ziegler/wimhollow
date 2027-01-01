@@ -7,6 +7,7 @@ import { hearRiders, hearSteed, hearSteedName, ownsSteed, steed, steedName } fro
 import { whistle } from '../../steed/whistle';
 import { handOver } from '../../stump-spirit';
 import { water } from '../../steed/water';
+import { isReading } from '../../view/features/companion';
 import { TRY } from '../../address';
 import { hands } from '../../hands';
 import { picture } from '../pictures';
@@ -59,6 +60,8 @@ export const steedScreen: StartScreen = app => {
       round.hidden = TRIES || !ownsSteed(game); round.classList.toggle('rides', rides()); round.classList.toggle('rests', !rides() && fights());
       off.hidden = !TRIES || !steed.placed || steed.mode === 'down' || steed.leaving;
       if (TRIES && !hinted && steed.placed && !document.getElementById('loading')) { hinted = true; app.say(hands.touch ? 'Tap “Summon” to call your Spirit Mount, standing or walking.' : 'Press E to call your Spirit Mount, standing or walking.'); }
+      // While they read a stone, the view is the stone's (ruin.ts, small-ruins.ts). After that it goes back to the mount.
+      steed.waits = isReading(); if (steed.waits) { looks = false; ahead = { x: 0, z: 0 }; return; }
       if (!rides()) { if (looks) app.look(null); looks = false; ahead = { x: 0, z: 0 }; return; }
       // By how it really gets on, so that the view doesn't run off when something is in its way.
       const k = 1 - Math.exp(-elapsed / 300), over = 1000 / Math.max(elapsed, 4); if (!looks) was = { x: steed.x, z: steed.z }; looks = true;
