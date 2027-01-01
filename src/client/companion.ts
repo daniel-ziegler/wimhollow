@@ -11,7 +11,7 @@ import type { GuideStep } from '../rules/features/guide-steps';
 import { REVIVE } from '../rules/features/revive';
 import { beatsOf, breathsOf, reading } from './beats';
 import { fightOf } from './fight';
-import { AT_STONES, HARD, hardAt, hardGround, isHarder, pastStones, type HardId, type HardPlace } from '../rules/hard-places';
+import { AT_STONES, HARD, hardAt, hardGround, isAbove, isHarder, pastStones, type HardId, type HardPlace } from '../rules/hard-places';
 import { levelOfFoe } from '../rules/features/tier-spread';
 import { mountainOf } from '../rules/mountain';
 import { mistOf } from './mist';
@@ -31,7 +31,7 @@ import { stacking } from './stacking';
 import { RIGHT, UP } from './view/ruin/picture';
 import { swing, SWING, toward } from './wim-swing';
 import { inNewWords, wimRows, wimText } from './wim-lines';
-import { CALLS, FOLLOWS_AGAIN, GREETS_AGAIN, type Call } from './wim-voice';
+import { CALLS, FOLLOWS_AGAIN, GREETS_AGAIN, QUIET, type Call } from './wim-voice';
 
 interface Spot { x: number; z: number }
 
@@ -326,20 +326,20 @@ export class Companion {
   /** When you were last in each area with stones, and the one that you have just come to. */
   private readonly wasIn = new Map<HardId, number>(); private entered: { place: HardId; at: number } | null = null; /** The ground you were on when it last looked. undefined: it hasn't looked. */
   private ground: HardId | null | undefined; private stones = 0; private readonly met = new Set<HardId>();
-  /** Warns you one step before the old stones of a hard area, or walk in between them, every time until the Seamantis is beaten. */
+  /** Warns you one step before the old stones of a hard area, or walk in between them, every time while your level is below that area's. */
   private warnsAtStones(now: number, me: Spot, quiet: boolean) {
-    const here = hardGround(this.game.land, me.x, me.z), next = pastStones(this.game.land, me.x, me.z, this.pace), { ground } = this;
+    const here = hardGround(this.game.land, me.x, me.z), next = pastStones(this.game.land, me.x, me.z, this.pace), { ground } = this, { level } = standingOf(this.game);
     // Whoever turned back before it could say so passes them anew the next time.
     if (this.entered && this.entered.place !== here && this.entered.place !== next) { this.wasIn.delete(this.entered.place); this.entered = null; }
     for (const place of [here, next]) {
       if (!place) continue;
       // Whoever begins in there has passed none, and whoever comes out of a harder place needs no warning.
-      if ((place === next || (ground !== undefined && isHarder(ground, here))) && now - (this.wasIn.get(place) ?? -Infinity) > PACE.outside) this.entered = { place, at: now };
+      if (isAbove(place, level) && (place === next || (ground !== undefined && isHarder(ground, here))) && now - (this.wasIn.get(place) ?? -Infinity) > PACE.outside) this.entered = { place, at: now };
       this.wasIn.set(place, now);
     }
     this.ground = here;
     const { entered } = this;
-    if (!entered || this.free) return;
+    if (!entered) return;
     if (now - entered.at > PACE.late) { this.entered = null; return; }
     if (quiet || !this.here || (this.words && !this.brief)) return;
     const first = !this.met.has(entered.place);
@@ -477,19 +477,22 @@ export class Companion {
     if (!led) this.setsOff = true;
     if (!this.setsOff || this.swings || !this.here || (this.call && now - this.call.at < PACE.spoken)) return;
     this.setsOff = false;
-    if (apart(stop, me) - stop.aside < PACE.invites || (last && now - last.at < (apart(last.to, stop) < 1 ? FOLLOWS_AGAIN.same : FOLLOWS_AGAIN.soon))) return;
+    if (apart(stop, me) - stop.aside < PACE.invites || this.isQuiet(now) || (last && apart(last.to, stop) < 1 && now - last.at < FOLLOWS_AGAIN.same)) return;
     this.invited = { to: { x: stop.x, z: stop.z }, at: now };
     this.call = { kind: 'follow', take: this.invites++, at: now };
   }
-  /** While it waits for you on the way, it calls you now and then, and wiggles: first "C'mon!", and then it sighs. */
+  /** It made a sound not long ago, so it makes none by itself now. */
+  private isQuiet(now: number) { return this.call !== null && now - this.call.at < QUIET; }
+  /** While it waits for you on the way, it calls you once or twice, and wiggles: first "C'mon!", and then it sighs. */
   private beckons(me: Spot, ms: number, stays: boolean) {
     const { at, spot } = this;
     if (!this.leads || apart(at, spot) > PACE.moved) { spot.x = at.x; spot.z = at.z; this.lingers = this.called = 0; }
     if (!this.leads || stays || this.words || !this.here || apart(at, me) < PACE.calls) return;
     this.lingers += ms;
     const next = CALLS[this.called];
-    if (!next || this.lingers < next) return;
-    const now = performance.now(), urges = this.called === 0 && now - this.urged > FOLLOWS_AGAIN.cmon;
+    const now = performance.now();
+    if (!next || this.lingers < next || this.isQuiet(now)) return;
+    const urges = this.called === 0 && now - this.urged > FOLLOWS_AGAIN.cmon;
     this.called++;
     if (urges) this.urged = now;
     this.call = { kind: urges ? 'cmon' : 'sigh', take: this.calls++, at: now };

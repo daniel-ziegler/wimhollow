@@ -33,8 +33,6 @@
 #cook .go { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: .3rem; width: calc(210 * var(--p)); height: calc(100 * var(--p)); font-size: calc(38 * var(--p)) !important; }
 #cook .go img { width: calc(66 * var(--p)); height: calc(66 * var(--p)); }
 #cook .go:disabled { opacity: 1; background: #cdbfa8 !important; box-shadow: none; color: #75697a !important; }
-#cook.cooks .go::after { content: ""; position: absolute; inset: 0; background: #f28d42; transform-origin: left; transform: scaleX(var(--done, 0)); mix-blend-mode: multiply; }
-#cook.cooks :is(.shelf, .slots, .book, .grow, .shut) { opacity: .55; pointer-events: none; }
 #cook .book { position: absolute; left: calc(18 * var(--p)); bottom: calc(100% - 3px); display: flex; align-items: center; gap: .45rem; height: 2.7rem; padding: 0 .9rem 0 .6rem; border: 3px solid var(--ink); border-bottom: 0; border-radius: 1rem 1rem 0 0; background: var(--button); font-size: .95rem; }
 #cook .book svg { width: 1.75rem; height: 1.75rem; }
 #cook .book b { font: 600 1rem/1 Fredoka, sans-serif; color: #7a5130; }
@@ -186,7 +184,6 @@
 .skill u { display: block; height: 100%; background: #ffdf86; }
 .skill small { font-size: .85rem; opacity: .85; }
 #cook .skill { justify-content: center; color: var(--paper); }
-#cook.cooks .cook-level { opacity: .55; }
 #hud #bag .dishes .top { grid-column: 1; }
 #bag .dishes .skill { margin: .1rem 0 .3rem; color: var(--paper); }
 /* Your levels in the bag, see ui/level-row.ts. */
@@ -217,7 +214,6 @@
 #hud #cook .makes-here button:hover { outline: 3px solid var(--t3); }
 #cook .makes-here button:not(.ready) img { opacity: .65; }
 #hud #cook .makes-here .rest { width: auto; padding: 0 .7rem; background: none; border: 2px dashed var(--stitch); color: var(--paper); font: 600 1rem/1 Fredoka, sans-serif; }
-#cook.cooks .makes-here { opacity: .55; pointer-events: none; }
 /* ---- the first page of the recipe book: how to grow and cook, in the bag and at the station ---- */
 .how-to { display: grid; gap: .7rem; text-align: left; font: 700 .92rem/1.38 Nunito, ui-rounded, system-ui, sans-serif; color: var(--ink); }
 #hud .how-to section { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: .7rem; align-items: start; }
@@ -328,7 +324,6 @@
 #hud #cook .salt button { position: relative; width: 1.9rem; height: 1.9rem; min-height: 0; padding: 0; border: 2px solid var(--ink); border-radius: 50%; background: var(--button); color: var(--ink); font: 600 1.3rem/1 Fredoka, sans-serif; }
 #hud #cook .salt button::before { content: ""; position: absolute; inset: -.45rem -.3rem; }
 #hud #cook .salt button:disabled { background: #cdbfa8; color: #75697a; opacity: .7; }
-#cook.cooks .salt { opacity: .55; pointer-events: none; }
 @media (max-height: 520px) { #cook .salt { gap: .25rem; font-size: .9rem; } #cook .salt img { width: 1.5rem; height: 1.5rem; } #hud #cook .salt button { width: 1.6rem; height: 1.6rem; } }
 /* ---- what the ghost of a cook does here ---- */
 #cook .ghost { margin: 0; max-width: 34em; padding: 0 1rem; text-align: center; font: 700 max(20 * var(--p), .88rem)/1.25 Nunito, ui-rounded, system-ui, sans-serif; color: var(--paper); text-wrap: balance; }
@@ -356,3 +351,11 @@
 #cook .outcome:has(li) { min-height: 6.6rem; justify-content: space-around; }
 #cook .outcome:has(li) .chances { flex-direction: column; }
 @media (max-height: 520px) { #cook .outcome:has(li) { flex-direction: column-reverse; align-items: center; justify-content: flex-end; min-height: 4.8rem; font-size: .75rem; line-height: 1.2; } #hud #cook .adds { gap: 0; } #cook .adds img { width: .95rem; height: .95rem; } #cook .outcome:has(li) .chances { flex-direction: row; } #cook .chances small { display: none; } }
+/* ---- while something cooks ---- */
+/* Only its line and how far it is stay, at the lower edge, so that the fire and the ring around the pan are in plain sight and can be pressed. */
+#cook.cooks > :not(.hint) { display: none; }
+#hud #cook.cooks.cooks.cooks.cooks { width: fit-content; max-width: calc(100vw - 1.6rem); inset: auto auto max(.9rem, env(safe-area-inset-bottom)) 50% !important; translate: -50% 0 !important; padding: 1rem 1.4rem; gap: .5rem; border-radius: 1.4rem; }
+#hud #cook.cooks.cooks::before { display: none; }
+#cook.cooks::after { content: ""; width: 100%; height: .6rem; border: 2px solid var(--ink); border-radius: 1rem; background: linear-gradient(#f28d42, #f28d42) 0 / calc(100% * var(--done, 0)) 100% no-repeat #573b2c; }
+/* Three spices and salt beside them: all a little smaller, so that the row stays inside the window. */
+#cook .row:has(.pinch:nth-child(4)) { zoom: .87; }

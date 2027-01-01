@@ -51,12 +51,16 @@ export function isInside(at: Spot, { x, z }: Spot): boolean {
 
 /** The puzzle's top reaches this far past its beds. */
 export const PAST = 0.62;
-/** The stone with the sign, left in front of the puzzle and turned to the camera: E there wakes the puzzle, and afterwards it says what to do. */
-export function signOf(garden: Spot & { wide: number; deep: number }): Spot { const top = Math.max(garden.wide, garden.deep) / 2 + PAST, right = -top * 0.74, down = top * 0.98; return { x: garden.x + right * Math.cos(FRONT) + down * Math.sin(FRONT), z: garden.z - right * Math.sin(FRONT) + down * Math.cos(FRONT) }; }
+/** The stone with the sign, in front of the puzzle on the left and turned to the camera: E there wakes the puzzle, and afterwards it says what to do.
+ *  Beside a fence garden it covers no part of the round stone, as the camera sees both: the corner of the sign keeps clear of the edge, whatever the garden's size. Stacked stones fill the picture, so theirs stands closer. */
+export function signOf(old: Spot & { wide: number; deep: number; stones?: true }): Spot {
+  const top = Math.max(old.wide, old.deep) / 2 + PAST, right = old.stones ? -top * 0.74 : -top - 0.05, down = old.stones ? top * 0.98 : Math.sqrt(1.6 * top - 0.64) + 1.25;
+  return { x: old.x + right * Math.cos(FRONT) + down * Math.sin(FRONT), z: old.z - right * Math.sin(FRONT) + down * Math.cos(FRONT) };
+}
 /** From how far E works there. */
 export const SIGN_REACH = 1.8;
 /** Whether someone is still at the puzzle or its sign, and not on the way elsewhere. */
-export const isAt = (garden: Spot & { wide: number; deep: number }, { x, z }: Spot) => { const sign = signOf(garden); return Math.hypot(x - garden.x, z - garden.z) < Math.max(garden.wide, garden.deep) / 2 + 3.8 || Math.hypot(x - sign.x, z - sign.z) < SIGN_REACH + 0.7; };
+export const isAt = (garden: Spot & { wide: number; deep: number; stones?: true }, { x, z }: Spot) => { const sign = signOf(garden); return Math.hypot(x - garden.x, z - garden.z) < Math.max(garden.wide, garden.deep) / 2 + 4.4 || Math.hypot(x - sign.x, z - sign.z) < SIGN_REACH + 0.7; };
 
 /** How far a puzzle's cave has come, as `cave` in the state of its thing: not there yet, up but shut, its door open, its crystal whirling, opened, gone for good, and before that on its way down with its door shut, because whoever opened it has stepped out. Where people have built on its ground none comes up, and the puzzle gives what it has right away. */
 export const CAVE = { none: 0, shut: 1, open: 2, whirls: 3, given: 4, left: 5, goes: 6 } as const;

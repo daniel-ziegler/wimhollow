@@ -45,6 +45,8 @@ export const bestPick = (bag: Readonly<Items>): PickId | null => [...PICK_IDS].r
 export const isGem = (item: ItemId) => Object.values(FINDS).some(({ rare, epic }) => item === rare || item === epic);
 /** The first pickaxe that is good enough for a rock. */
 export const pickFor = (ore: Ore): PickId => PICK_IDS.find(id => breaks(id, ore))!;
+/** The pickaxe that comes before that one for whoever has this one, because each is made from the last. null: the one that the rock takes is next. */
+export function firstFor(pick: PickId | null, ore: Ore): PickId | null { const next = PICK_IDS[pick ? PICK_IDS.indexOf(pick) + 1 : 0]!; return PICKS[next].level < PICKS[pickFor(ore)].level ? next : null; }
 export const breaks = (pick: PickId | null, ore: Ore) => pick !== null && manages(PICKS[pick].level, ORES[ore].tier);
 
 // ---- a blow ----
