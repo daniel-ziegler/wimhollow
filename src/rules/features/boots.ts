@@ -3,6 +3,7 @@ import { DASH, RUN, STEP_MS } from '../config';
 import type { Adventure } from '../adventure';
 import { itemInfo, type Dashing, type ItemId } from '../items';
 import { shortestOf } from '../patchwork';
+import { dashesWith, flitting } from '../spirit';
 import type { Player } from '../world';
 import { borrow, showSweeps } from './buckle';
 import { buildOf, used, type SlotBuild } from './build';
@@ -12,6 +13,7 @@ import { fedOf } from './fed';
 import type { Feature } from './feature';
 import { glowOf } from './glow';
 import { balm } from './healing';
+import { flits, LET_GO } from './release';
 import { dealsAs } from './sources';
 
 /** The ring around whoever dashed, if their boots have an element. It hits everyone in it once and puts the element on them. reach: in tiles, wider with the better boots. */
@@ -30,6 +32,15 @@ function dashWith(piece: SlotBuild | null, more = 0): Dashing | null {
   const plain = piece && itemInfo(piece.item).dash;
   return plain ? { ...plain, charges: plain.charges + (piece.twice ? 1 : 0) + more, recharge: Math.round(Math.max(shortestOf(plain.recharge, 'boots'), plain.recharge / piece.quicker)), ...(piece.simmers && { runs: piece.simmers }) } : null;
 }
+
+/** The same, and with a Flit while one goes on. The browser is told only of the first and adds its Flit by itself, at once. */
+const nowWith = (adventure: Adventure, player: Player, dash: Dashing | null) => (dash && flits(adventure, player) ? flitting(dash, dashesWith(buildOf(adventure, player).slots.pendant?.drums)) : dash);
+// The dashes that a Flit adds are ready from the press on, because the first may begin in the very next step.
+LET_GO.push((adventure, player, kind) => {
+  const { boots: had } = player, dash = nowWith(adventure, player, dashWith(buildOf(adventure, player).slots.boots, fedOf(player).leaps));
+  if (kind !== 'white' || !had || !dash) return;
+  player.charge = Math.min(dash.charges, Math.min(had.charges, player.charge) + dashesWith(buildOf(adventure, player).slots.pendant?.drums)); player.boots = dash;
+});
 
 /** A dash is over, or a run in its place. from: where it began. */
 function landed(adventure: Adventure, player: Player, from: { x: number; z: number }) {
@@ -58,8 +69,8 @@ export const boots: Feature = {
   step(adventure) {
     const mine = bootsIn(adventure);
     for (const player of adventure.players.values()) {
-      const dash = dashWith(buildOf(adventure, player).slots.boots, fedOf(player).leaps), text = JSON.stringify(dash);
-      if (JSON.stringify(player.boots) !== text) player.boots = dash;
+      const dash = dashWith(buildOf(adventure, player).slots.boots, fedOf(player).leaps), text = JSON.stringify(dash), now = nowWith(adventure, player, dash);
+      if (JSON.stringify(player.boots) !== JSON.stringify(now)) player.boots = now;
       if (dash?.runs) adventure.land.runs.set(player, dash.runs); else adventure.land.runs.delete(player);
       if (mine.told.get(player) !== text) { mine.told.set(player, text); adventure.news('dash', { boots: dash && { ...dash } }, player); }
       let run = mine.runs.get(player);

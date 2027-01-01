@@ -5,25 +5,34 @@ import { feltNow, SONGS, type Felt } from '../rules/songs';
 import type { Game } from './game';
 
 const INK = '#1d1830';
-/** color: of its note. pale: the light on it, and deep: its shade. note: its shape, in a square of 48. base: its lowest tone, in hertz. tune: the tones that its notes play one after the other, in half steps above that. Each is a little melody of its own that goes round, so people hear which song it is without looking. */
-export interface SongLook { readonly color: string; readonly pale: string; readonly deep: string; readonly note: string; readonly base: number; readonly tune: readonly number[] }
+/** color: of its note. pale: the light on it, and deep: its shade. note: its shape, in a square of 48. sign: what the song does for friends, a boot with a wing, a sword or a shield, in the same square, with holes where two parts overlap. broken: the same for enemies, a boot, a sword and a shield that broke. tilt: how far both lean, in degrees. */
+export interface SongLook { readonly color: string; readonly pale: string; readonly deep: string; readonly note: string; readonly sign: string; readonly broken: string; readonly tilt: number }
 export const SONG_LOOKS: readonly SongLook[] = [
-  { color: '#5cc4ff', pale: '#dff5ff', deep: '#2467a8', note: 'M26 5V35A9 7 0 1 1 21.5 29V5ZM22 5H26C27 14 40 16 36 30 33 23 28 21 24 20Z', base: 392, tune: [0, 4, 7, 12, 9, 12, 14, 16, 12, 9, 7, 4] },
-  { color: '#ff7fb2', pale: '#ffe3ee', deep: '#a53468', note: 'M14 10 41 5V31A7.5 6 0 1 1 36.5 26V14.5L18.5 18V36A7.5 6 0 1 1 14 31Z', base: 330, tune: [0, 7, 3, 10, 7, 12, 10, 7, 5, 8, 12, 3] },
-  { color: '#ffc247', pale: '#fff1c4', deep: '#9a5d12', note: 'M32 4V34A11.5 9 0 1 1 26 26.5V4Z', base: 196, tune: [0, 7, 12, 7, 5, 9, 12, 9, 7, 11, 14, 7] },
+  {
+    color: '#5cc4ff', pale: '#dff5ff', deep: '#2467a8', note: 'M26 5V35A9 7 0 1 1 21.5 29V5ZM22 5H26C27 14 40 16 36 30 33 23 28 21 24 20Z', tilt: 0,
+    sign: 'M21 7H34V23C35 28 45 28 46 35V41H20C22 34 21 28 21 24ZM17 9C12 3 5 2 0 3 1 8 4 11 7 12 5 12 4 12 2 13 4 18 7 20 10 20 9 21 8 21 7 22 9 26 13 28 17 27Z',
+    broken: 'M15 2H31V15L26 21 21 14 15 19ZM15 25 21 20 26 27 31 21C33 28 44 28 45 36V43H15Z',
+  },
+  {
+    color: '#ff7fb2', pale: '#ffe3ee', deep: '#a53468', note: 'M14 10 41 5V31A7.5 6 0 1 1 36.5 26V14.5L18.5 18V36A7.5 6 0 1 1 14 31Z', tilt: 38,
+    sign: 'M24 0 30 8V29H38V34.5H27.5V46H20.5V34.5H10V29H18V8Z',
+    broken: 'M18 17 23 21 30 15V29H38V34.5H27.5V46H20.5V34.5H10V29H18ZM31-4 37 4V9L30 14 25 10V4Z',
+  },
+  {
+    color: '#ffc247', pale: '#fff1c4', deep: '#9a5d12', note: 'M32 4V34A11.5 9 0 1 1 26 26.5V4Z', tilt: 0,
+    sign: 'M24 2C29 6 36 8 43 8V23C43 34 35 42 24 46 13 42 5 34 5 23V8C12 8 19 6 24 2ZM24 9V38.5C32 35 37 30 37 23V13.5C32 13 28 11.5 24 9Z',
+    broken: 'M20 3C16 6 10 8 3 8V23C3 33 9 40 18 44L15 34 21 27 15 18ZM28 3C32 6 38 8 45 8V23C45 33 38 41 27 45L23 35 29 27 23 18Z',
+  },
 ];
-/** Somebody's note, however often it came around. */
-export const toneOf = (song: number, n: number): number => { const { base, tune } = SONG_LOOKS[song]!; return base * 2 ** (tune[n % tune.length]! / 12); };
-
-const line = (d: string) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`;
-const noteArt = (song: number, at = '') => { const { note, pale } = SONG_LOOKS[song]!; return `<g transform="${at}"><path d="${note}" fill="${pale}" stroke="${INK}" stroke-width="6" stroke-linejoin="round" paint-order="stroke"/></g>`; };
+const signArt = (song: number, size: number) => { const { sign, tilt, pale, color } = SONG_LOOKS[song]!; return `<g transform="translate(24 24) rotate(${tilt}) scale(${size}) translate(-24 -24)"><path d="${sign}" fill="#fff" fill-rule="evenodd" stroke="${pale}" stroke-width="2" stroke-linejoin="round" paint-order="stroke" style="filter:drop-shadow(0 0 5px ${color}) drop-shadow(0 0 2px ${color})"/></g>`; };
 const rays = Array.from({ length: 10 }, (_, i) => `<path d="M24 24 20 -1H28Z" transform="rotate(${i * 36} 24 24)"/>`).join('');
-/** The note of a song and what it does: lines of someone who runs, blades to both sides, or a shield behind it. ready: the next right click is the strong one. */
+/** What a song does, on a disc of night with the light of the song in it, and its note beside it. ready: the next right click is the strong one. */
 export function songArt(song: number, ready = false): string {
-  const { color, deep } = SONG_LOOKS[song]!;
-  const back = ready ? `<g fill="${color}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round">${rays}</g><circle cx="24" cy="24" r="16.5" fill="${deep}" stroke="${INK}" stroke-width="2.6"/>` : song === 2 ? `<path d="M24 2 44 8V24C44 36 34 43 24 47 14 43 4 36 4 24V8Z" fill="${color}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>` : `<circle cx="${song ? 24 : 28}" cy="24" r="19" fill="${color}" stroke="${INK}" stroke-width="3"/>`;
-  const more = ready ? '' : song === 0 ? line('M1 14H11M-1 24H8M1 34H11') : song === 1 ? line('M2 12C-2 20-2 28 2 36M46 12C50 20 50 28 46 36') : '';
-  return back + more + noteArt(song, ready ? 'translate(9.6 9.6) scale(.6)' : song === 0 ? 'translate(12.5 8.5) scale(.62)' : 'translate(8.6 9) scale(.64)');
+  const { color, deep, pale, note } = SONG_LOOKS[song]!, fill = `url(#song-light-${song})`;
+  const back = ready ? `<g fill="${color}" stroke="${pale}" stroke-width="1.2" stroke-linejoin="round">${rays}</g><circle cx="24" cy="24" r="18" fill="${fill}" stroke="${pale}" stroke-width="1.8"/>` : `<circle cx="24" cy="24" r="21" fill="${fill}" stroke="${pale}" stroke-width="2.2"/>`;
+  const light = `<defs><radialGradient id="song-light-${song}" cy=".42" r=".62"><stop offset="0" stop-color="${color}"/><stop offset=".55" stop-color="${deep}"/><stop offset="1" stop-color="${INK}"/></radialGradient></defs>`;
+  const small = `<g transform="translate(31 28) scale(.42)"><path d="${note}" fill="${pale}" stroke="${INK}" stroke-width="7" stroke-linejoin="round" paint-order="stroke"/></g>`;
+  return light + `<g style="filter:drop-shadow(0 0 2.5px ${color})">${back}</g>` + signArt(song, ready ? 0.56 : 0.66) + small;
 }
 
 interface Playing { song: number; ready: boolean }

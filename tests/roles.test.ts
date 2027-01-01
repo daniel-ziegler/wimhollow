@@ -433,8 +433,8 @@ describe('healing', () => {
       for (let ms = STEP_MS; ms < 1600; ms += STEP_MS) { on += away * STEP_MS / 1000; Object.assign(foe, { state: 'hurt', since: m.now(), x: X, z: Z + on }); m.run(STEP_MS); if (foe.hp < hp) { hits.push({ ms, on }); hp = foe.hp; } }
       if (away && far > own.reach - 1.5) { expect(hits.length, name).toBeLessThan(2); continue; }
       expect(hits.length, name).toBe(1); const [{ ms, on: where }] = hits as [{ ms: number; on: number }];
-      // It leaves somewhere between two steps, so it can be nearly one step further.
-      expect(lightAt(own.reach, ms + 2 * STEP_MS), name).toBeGreaterThan(where - 0.7); if (ms) expect(lightAt(own.reach, ms), name).toBeLessThan(where);
+      // It leaves somewhere between two steps, so it can be nearly one step further, and it runs ahead of the drawn one by nearly another (AHEAD in cloud-staff.ts).
+      expect(lightAt(own.reach, ms + 3 * STEP_MS), name).toBeGreaterThan(where - 0.7); if (ms) expect(lightAt(own.reach, ms), name).toBeLessThan(where);
     }
   });
   it('and whoever lets go of the wand walks freely once the blow is out, but can\'t attack as fast by letting go between two blows', () => {
@@ -912,5 +912,13 @@ describe('the ghost of the Nightglass Shield', () => {
     expect(isMarked(m.adventure, ada, foe)).toBe(true);
     ada.z = Z + 2; m.punch(ada, 0); m.run(500);
     expect(foe.hp).toBeLessThan(after); expect(isMarked(m.adventure, ada, foe)).toBe(false);
+  });
+  it('hits whoever the dash goes through as they are passed, each only once, and nobody who steps in behind', () => {
+    const { m, ada, press } = thrown(), near = m.imp(X, Z + 2), far = m.imp(X, Z + 6), late = m.imp(X + 4, Z + 2);
+    press(X, Z + 8); m.run(700); const [a, b] = [near.hp, far.hp];
+    press(X, Z + 8, true); ada.z = Z + 2; m.run(50);
+    expect(near.hp).toBeLessThan(a); expect(far.hp).toBe(b);
+    const once = near.hp, never = late.hp; ada.z = Z + 5; m.run(50); late.x = X; ada.z = Z + 8; m.run(600);
+    expect(far.hp).toBeLessThan(b); expect(near.hp).toBe(once); expect(late.hp).toBe(never);
   });
 });

@@ -6,7 +6,7 @@ import { BossFigure, lerp, over, Springy, type P } from './boss-figure';
 import type { Core } from './cores';
 import { fuse } from '../fused';
 import { join, put } from '../shapes';
-import { bodyShapes, EAR_AT, earShapes, eyeShapes, flower, headShapes, LIMB, limb, LONG, mouthOpen, mouthShut, paw, ROSE, ROSE_PALE, thickAt, wing, wreath } from './pandragon-shapes';
+import { bodyShapes, EAR_AT, earShapes, eyeShapes, flower, headShapes, LIMB, limb, LONG, maw, paw, ROSE, ROSE_PALE, thickAt, wing, wreath } from './pandragon-shapes';
 
 const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0);
 /** How many points a pose gives for the curve, and in how many steps the body bends along it. */
@@ -26,7 +26,7 @@ const coil = (turns: number, r0: number, r1: number, y0: number, y1: number, n: 
 /** Its curled body as a wheel around the middle, which is as high as it is wide. */
 const BALL = 2.25;
 const POSES = {
-  asleep: pose({ spine: [[0, 3.5, 0.7], [0.1, 3.1, 0], [0.5, 2.7, -0.7], ...coil(1.72, 1.35, 3.1, 2.4, 0.95, 22, Math.PI * 0.95)], head: [0, 0.35, 1.05, 0.3, 0, 0.1], paws: [...both(1.35, 2.35, 2.5, 0.25), ...both(0.9, 1.6, 1.2, 0)], wing: 0 }),
+  asleep: pose({ spine: [[0, 3.5, 0.7], [0.1, 3.1, 0], [0.5, 2.7, -0.7], ...coil(1.72, 1.35, 3.1, 2.4, 0.95, 22, Math.PI * 0.95)], head: [0, 0.35, 1.05, 0.3, 0, 0.1], paws: [[-1.3, 2.2, 3.05, 0.45], [1.3, 2.2, 2.95, 0.45], ...both(0.9, 1.6, 1.2, 0)], wing: 0 }),
   prowls: pose({ spine: [[0, 3.2, 2.9], [0, 2.75, 1.9], [0, 2.85, 0.6], [0, 3.05, -0.7], [0, 2.7, -1.9], [0.1, 2.35, -3], [0.5, 2.6, -4.2], [1, 3.7, -5], [1.1, 5, -5.1], [0.7, 6.2, -4.6], [0.2, 6.9, -3.6], [-0.1, 6.9, -2.5]], head: [0, 0.6, 0.85, -0.12, 0, 0], paws: [...both(1.35, 0.75, 2.4, 0), ...both(1.4, 0.75, -1.9, 0)] }),
   stands: pose({ spine: [[0, 5.7, 0.3], [0, 4.8, 0.1], [0, 3.6, 0.05], [0, 2.4, -0.05], [0.1, 1.6, -0.9], [-0.9, 1.2, -2.3], [-2.8, 1.1, -2.9], [-4.2, 1.1, -1.7], [-4.4, 1.1, 0], [-4.2, 1.4, 1.5], [-4.6, 2.2, 2.6]], head: [0, 1.05, 0.4, -0.08, 0, -0.06], paws: [...both(2.35, 3.6, 1.7, -0.6), ...both(1.5, 0.8, 1.2, 0)], puff: 0.6 }),
   looms: pose({ spine: [[0, 6.1, 0.1], [0, 5.1, -0.1], [0, 3.8, -0.05], [0, 2.5, -0.05], [0.1, 1.6, -0.9], [-0.9, 1.2, -2.3], [-2.8, 1.1, -2.9], [-4.2, 1.1, -1.7], [-4.4, 1.1, 0], [-4.2, 1.4, 1.5], [-4.6, 2.2, 2.6]], head: [0, 1.05, 0.3, -0.12, 0, 0], paws: [...both(2.9, 7.9, 0.9, -1.5), ...both(1.5, 0.8, 1.2, 0)], puff: 0.62, wing: 1 }),
@@ -55,7 +55,7 @@ export class PandragonFigure extends BossFigure {
   /** Turns around the middle of the curled body, for rolling. */
   private readonly wheel = this.joint(this.whole, [0, BALL, 0]); private readonly inside = this.joint(this.wheel, [0, -BALL, 0]);
   private readonly head = this.joint(this.inside); private readonly ears: THREE.Object3D[];
-  private readonly faces: Record<'open' | 'cross' | 'sleepy' | 'shut', THREE.Object3D>; private readonly mouths: readonly [THREE.Object3D, THREE.Object3D]; private readonly wreath: THREE.Object3D;
+  private readonly faces: Record<'open' | 'cross' | 'sleepy' | 'shut', THREE.Object3D>; /** Its snout: the two halves of its jaws, the nose, and what only shows while they are open or shut. */ private readonly snout: Record<'up' | 'down' | 'nose' | 'smile' | 'fangs' | 'under' | 'tongue' | 'throat' | 'roof' | 'floor', THREE.Object3D>; private gape = 0; private readonly wreath: THREE.Object3D;
   private readonly legs = [0, 1, 2, 3].map(() => ({ upper: this.joint(this.inside), lower: this.joint(this.inside), paw: this.joint(this.inside) }));
   private readonly wings = [0, 1].map(() => this.joint(this.inside)); private readonly flowers: THREE.Object3D[];
   private readonly chest = this.joint(this.inside);
@@ -77,9 +77,10 @@ export class PandragonFigure extends BossFigure {
     this.ears = [-1, 1].map(side => { const j = this.joint(big, [side * EAR_AT[0], EAR_AT[1], EAR_AT[2]]); this.add(j, join(earShapes(side))); return j; });
     const face = (mood: 'open' | 'cross' | 'sleepy' | 'shut') => { const j = this.joint(big); this.add(j, join(eyeShapes(mood))); return j; };
     this.faces = { open: face('open'), cross: face('cross'), sleepy: face('sleepy'), shut: face('shut') };
-    this.mouths = [mouthShut(), mouthOpen()].map(m => { const j = this.joint(big); this.add(j, join(m)); return j; }) as unknown as [THREE.Object3D, THREE.Object3D];
+    const jaws = maw(), hang = (to: THREE.Object3D, ...shapes: THREE.BufferGeometry[]) => { const j = this.joint(to); for (const g of shapes) this.add(j, g); return j; }, up = hang(big, jaws.up), down = hang(big, jaws.down);
+    this.snout = { up, down, fangs: hang(up, jaws.fangs), under: hang(down, jaws.under), tongue: hang(down, jaws.tongue), roof: hang(up, jaws.roof), floor: hang(down, jaws.floor), nose: hang(big, jaws.nose), smile: hang(big, jaws.smile), throat: hang(big, jaws.throat) };
     this.wreath = this.joint(big); this.add(this.wreath, join(wreath()));
-    const limbs = [join(limb(0.62)), join(limb(0.55)), join(paw(0.8))] as const;
+    const limbs = [join(limb(0.62)), join(limb(0.55)), join(paw(0.7, 0.78))] as const;
     for (const leg of this.legs) { this.add(leg.upper, limbs[0]); this.add(leg.lower, limbs[1]); this.add(leg.paw, limbs[2]); }
     this.wings.forEach((w, i) => this.add(w, join(wing(i ? 1 : -1).map(p => put(p, [0, 0, 0], [0, 0, 0], 1.45)))));
     const kinds = [join(flower([0, 0, 0], [0, 1, 0], 0.85, ROSE, ROSE_PALE)), join(flower([0, 0, 0], [0, 1, 0], 0.75, ROSE_PALE, 0xffffff))];
@@ -124,6 +125,17 @@ export class PandragonFigure extends BossFigure {
       attribute.needsUpdate = true;
     });
   }
+  /** wide: how far its jaws open, from the small mouth of a cub at 0 to a dragon's at 1. */
+  private opens(wide: number, seconds: number) {
+    const k = this.gape += (wide - this.gape) * (1 - Math.exp(-seconds * (wide > this.gape ? 22 : 11))), { up, down, nose, smile, fangs, under, tongue, throat, roof, floor } = this.snout, open = over(k, 0.02, 0.3);
+    up.position.set(0, -0.56, 0.9); up.rotation.x = -0.46 * k; up.scale.set(1 + 0.42 * k, 1 + 0.12 * k, 1 + 0.95 * k);
+    down.position.set(0, -0.56 - 0.06 * k, 0.9); down.rotation.x = 0.8 * k; down.scale.set(1 + 0.36 * k, 1 + 0.35 * k, 1 + 0.8 * k);
+    nose.position.set(0, 0.24, 0.42).multiply(up.scale).applyEuler(up.rotation).add(up.position); nose.rotation.x = up.rotation.x; nose.scale.setScalar(1 + 0.4 * k);
+    smile.position.copy(up.position); smile.visible = k < 0.06;
+    for (const g of [fangs, under]) { g.visible = k > 0.05; g.scale.set(1, Math.max(0.01, 0.25 * open + 0.85 * k), 1); }
+    roof.visible = floor.visible = k > 0.03;
+    tongue.visible = k > 0.08; tongue.scale.set(1, Math.max(0.01, open), 0.7 + 0.3 * k); throat.visible = k > 0.03; throat.position.set(0, -0.56 - 0.1 * k, 0.98); throat.scale.set(1, Math.max(0.01, k), 1);
+  }
   private spot(t: number) { return this.spots[Math.round(t * (STEPS - 1))]!; }
 
   protected move(act: string, age: number, seconds: number, more: Record<string, unknown>) {
@@ -132,7 +144,7 @@ export class PandragonFigure extends BossFigure {
     // The stage counts from the moment at which it rears up, but it looks so only once it is up.
     const stage = this.stage, was = act === 'rears' && age < PANDA.rears.turns ? stage - 1 : stage, base = [POSES.prowls, POSES.stands, POSES.flies][stage - 1]!;
     const breath = Math.sin(time * 2.1), blown = (t: number, wide: number) => Math.exp(-(((age - t) / wide) ** 2));
-    let to: number[], quick = 9, mouth = false, mood: 'open' | 'cross' | 'sleepy' | 'shut' = 'cross', turn = 0, tail = 0, lift = 0, on = 0, tilt = 0, shakes = 0, spins = false, sways = 1;
+    let to: number[], quick = 9, mouth: boolean | number = false, mood: 'open' | 'cross' | 'sleepy' | 'shut' = 'cross', turn = 0, tail = 0, lift = 0, on = 0, tilt = 0, shakes = 0, spins = false, sways = 1;
     const paw = (i: number, x: number, y: number, z: number, tip = 0) => { const at = PAWS + i * 4; to[at]! += x; to[at + 1]! += y; to[at + 2]! += z; to[at + 3]! += tip; };
     const nod = (by: number, side = 0) => { to[HEAD + 3]! += by; to[HEAD + 4]! += side; };
     /** Leans the front of its body, the neck most. */
@@ -140,7 +152,7 @@ export class PandragonFigure extends BossFigure {
     switch (act) {
       case 'home': to = [...POSES.asleep]; mood = 'sleepy'; sways = 0.15; to[PUFF] = 0.05 + breath * 0.05; nod(breath * 0.03); break;
       // It goes back to sleep.
-      case 'beaten': to = mixed(POSES.sulks, POSES.asleep, over(age, 1.5, 2.8)); quick = 6; mood = age > 0.5 ? 'sleepy' : 'open'; mouth = age > 0.9 && age < 1.6; sways = 0.15; to[PUFF]! += breath * 0.05; break;
+      case 'beaten': to = mixed(POSES.sulks, POSES.asleep, over(age, 1.5, 2.8)); quick = 6; mood = age > 0.5 ? 'sleepy' : 'open'; mouth = age > 0.9 && age < 1.6 && 0.7; sways = 0.15; to[PUFF]! += breath * 0.05; break;
       case 'rise': { const up = over(age, 0.7, 1.5); to = mixed(POSES.asleep, base, up); quick = 12; mood = age < 0.45 ? 'sleepy' : 'cross'; mouth = age > 0.9; nod(-0.5 * blown(1.25, 0.4)); shakes = age > 1 ? 0.03 : 0; break; }
       case 'rears': {
         const up = over(age, 0.55, PANDA.rears.turns + 0.1), from = was === 1 ? POSES.prowls : POSES.stands;
@@ -151,7 +163,7 @@ export class PandragonFigure extends BossFigure {
       case 'bats': {
         to = [...POSES.prowls]; quick = 26; const { lands } = PANDA.bats;
         for (const n of [0, 1]) { const at = lands[n]!, i = n, s = n ? 1 : -1, up = over(age, at - 0.6, at - 0.16) * (1 - over(age, at - 0.1, at)), down = over(age, at - 0.12, at + 0.02) * (1 - over(age, at + 0.12, at + 0.4)); paw(i, s * (1.5 * up - 1.9 * down), 3.4 * up + 0.5 * down, 0.4 * up + 2.4 * down, -1.1 * up); lean(s * (0.5 * up - 0.5 * down), 0.5 * up - 0.5 * down, -0.4 * up + 0.7 * down); turn += s * (0.32 * up - 0.4 * down); }
-        const whip = lands[2]!, winds = over(age, whip - 0.75, whip - 0.2) * (1 - over(age, whip + 0.35, whip + 0.65)); tail = winds; turn += winds * lerp(0.7, -0.7, over(age, whip - 0.16, whip + 0.1)); mouth = age > lands[0]! - 0.1 && age < lands[1]! + 0.2; nod(0, -winds * 0.5);
+        const whip = lands[2]!, winds = over(age, whip - 0.75, whip - 0.2) * (1 - over(age, whip + 0.35, whip + 0.65)); tail = winds; turn += winds * lerp(0.7, -0.7, over(age, whip - 0.16, whip + 0.1)); mouth = age > lands[0]! - 0.1 && age < lands[1]! + 0.2 && 0.65; nod(0, -winds * 0.5);
         break;
       }
       case 'swipes': {
@@ -202,7 +214,7 @@ export class PandragonFigure extends BossFigure {
         // It drums on the ground with its front paws.
         to = mixed(base, POSES.slams, stage === 1 ? 0.5 : 0.85); quick = 22; const { first, every, times } = PANDA.sprouts, end = first + (times[stage - 1]! - 1) * every, drums = over(age, 0.3, 0.6) * (1 - over(age, end - 0.5, end)), beat = age / every * Math.PI;
         for (const i of [0, 1]) paw(i, 0, 2.6 * Math.abs(Math.sin(beat + i * Math.PI / 2)) ** 1.5 * drums, 0, -0.5 * Math.abs(Math.sin(beat + i * Math.PI / 2)) * drums);
-        lean(0.35 * Math.sin(beat) * drums, 0.25 * Math.abs(Math.sin(beat * 2)) * drums, 0); mouth = drums > 0.5; break;
+        lean(0.35 * Math.sin(beat) * drums, 0.25 * Math.abs(Math.sin(beat * 2)) * drums, 0); mouth = drums > 0.5 && 0.6; break;
       }
       case 'stomps': {
         const { first, every, order } = PANDA.stomps, all = order[stage - 1]!, n = Math.min(all.length - 1, Math.max(0, Math.ceil((age - first - 0.2) / every))), at = first + n * every; quick = 24;
@@ -217,7 +229,7 @@ export class PandragonFigure extends BossFigure {
         turn = Math.sin(time * 0.7) * 0.25; lean(0, -0.7 * winds * (1 - over(age, at - 0.12, at)) + 0.7 * out, 0); for (const i of [0, 1]) paw(i, (i ? 1 : -1) * (1.3 * out - 1.1 * winds * (1 - over(age, at - 0.12, at))), 0.5 * out, 0); lift = 0.35 * Math.sin(time * 1.6); if (out > 0.2) { mouth = true; mood = 'cross'; } break;
       }
       case 'hungry': {
-        const calls = over(age, 0.2, 0.7); to = mixed(base, POSES.sits, calls); quick = 9; mood = 'open'; const chews = Math.abs(Math.sin(time * 9)); mouth = age > 0.5 && (age < 1.5 || chews > 0.45);
+        const calls = over(age, 0.2, 0.7); to = mixed(base, POSES.sits, calls); quick = 9; mood = 'open'; const chews = Math.abs(Math.sin(time * 9)); mouth = age > 0.5 && (age < 1.5 ? 0.6 : chews > 0.45 && 0.35);
         // It pats its belly and looks around for them.
         for (const i of [0, 1]) paw(i, 0, 0, 0.35 * Math.max(0, Math.sin(time * 8 + i * Math.PI)) * calls); nod(0.1 * Math.sin(time * 3), 0.45 * Math.sin(time * 1.3) * calls); break;
       }
@@ -239,7 +251,8 @@ export class PandragonFigure extends BossFigure {
     const neck = this.spots[0]!, [dx, dy, dz, pitch, yaw, roll] = now.slice(HEAD, HEAD + 6) as [number, number, number, number, number, number];
     this.head.position.set(neck.p.x + dx, neck.p.y + dy, neck.p.z + dz); this.head.rotation.set(pitch + jolt * 2, yaw, roll + jolt, 'YXZ');
     const twitch = Math.max(0, Math.sin(time * 1.9) - 0.93) * 6, down = mood === 'shut' ? 0.35 : mood === 'sleepy' ? 0.25 : 0; this.ears.forEach((e, i) => { const s = i ? 1 : -1; e.rotation.z = -s * (down + (i ? twitch * Math.sin(time * 40) * 0.2 : 0)) - this.flick.at * 0.1; e.rotation.x = -this.going * 0.12; });
-    for (const [name, f] of Object.entries(this.faces)) f.visible = name === mood; this.mouths[0].visible = !mouth; this.mouths[1].visible = mouth;
+    for (const [name, f] of Object.entries(this.faces)) f.visible = name === mood;
+    this.opens(mouth === true ? 1 : Number(mouth), seconds);
     this.chest.position.copy(this.spot(0.16).p);
     // Its legs, each from its body to where the paw is, with a bend on the way.
     this.legs.forEach(({ upper, lower, paw: foot }, i) => {

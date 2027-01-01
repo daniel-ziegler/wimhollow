@@ -2,7 +2,7 @@
 import { ELEMENT_IDS } from '../../../rules/patchwork';
 import { HEARD, type Heard } from './heard';
 import { DRY } from '../../makings/dry-sounds';
-import { newestOf } from '../../makings/new-sounds';
+import { OWN } from '../../makings/own-sounds';
 import type { Game } from '../../game';
 import type { Happening } from '../../fight';
 import type { Element } from '../../pack/look';
@@ -31,9 +31,10 @@ const judged = ([begins, today, other]: Heard): string => {
 export const ROUNDS: Readonly<Record<string, Round>> = {
   ...Object.fromEntries(Object.entries(HEARD).map(([key, h]): [string, Round] => [key, { round: 1, says: judged(h), ...(h[0] && { take: h[0] }) }])),
   ...Object.fromEntries(Object.keys(DRY).map((key): [string, Round] => [key, { round: 1, says: 'dry and short now, without bells or notes. The earlier versions are below.', take: 'dry' }])),
+  ...Object.fromEntries(Object.keys(OWN).map((key): [string, Round] => [key, { round: 2, says: 'made anew as one whole sound, after your answers of 31 December. The earlier versions are below.', take: 'own' }])),
   ...Object.fromEntries([0, 1, 2, 3, 4, 5].flatMap((move): [string, Round][] => [
     [`swing.moonsliver.${move}`, { round: 2, take: 'silk', says: 'a gentler swish with a little thin metal in it. Two more versions are below.' }],
-    [`hit.moonsliver.${move}`, { round: 2, take: newestOf(`hit.moonsliver.${move}`), says: move ? 'a real blade slicing, and no ring after it. The chop and the punch are gone. Two more versions are below.' : 'a real blade slicing, and silver that rings. The chop and the punch are gone. Two more versions are below.' }],
+    [`hit.moonsliver.${move}`, { round: 3, take: 'cut', says: 'made anew: a quick crack, a cut through leaves and a short thump, all at once. The earlier versions are below.' }],
   ])),
 };
 export const roundOf = (key: string) => ROUNDS[key]?.round ?? 1;
@@ -94,7 +95,7 @@ const MORE: { readonly [W in WeaponName]?: readonly (readonly [key: string, name
     ['pops', 'You hit somebody it marked', '', 0, g => ({ t: 'pops', by: g.you, ...at(g), dir: 0, n: 0 }), 'imp'],
   ],
   moonwood_lantern: [
-    ['hop', 'A note bounces on', 'One string for each bounce, on through the melody of its song. You hear the first here.', 0, g => ({ t: 'hop', by: g.you, ...at(g), song: 0, n: 0 })],
+    ['hop', 'One stroke across the strings', 'The chord of its song, one for each stroke. The bounces are silent.', 0, g => ({ t: 'hop', by: g.you, ...at(g), song: 0, n: 0 })],
     ['song', 'Right click: on to the next song', 'Its chord.', 'right', g => ({ t: 'song', by: g.you, ...at(g), song: 1, n: 0 })],
     ['chorus', 'Right click after Shift: the strong song for everyone', '', 'right', g => ({ t: 'chorus', by: g.you, ...at(g), song: 0, n: 0 })],
   ],
@@ -217,7 +218,7 @@ const USUAL: readonly Entry[] = [
   you('bolt.small', 'Patches', 'A lightning bolt', '', g => ({ t: 'bolt', by: g.you, ...at(g), dir: 0, n: 1 }), null),
   you('bolt.large', 'Patches', 'A lightning bolt that jumps on', '', g => ({ t: 'bolt', by: g.you, ...at(g), dir: 0, n: 3 }), null),
   you('drum', 'Patches', 'A wave of energy around you', '', g => ({ t: 'drum', by: g.you, ...at(g), reach: 3 }), null),
-  you('beaten', 'Enemies', 'An enemy is beaten', 'Comes on top of the last blow.', g => ({ t: 'beaten', by: g.you, imp: -1, kind: 'imp', ...at(g), dir: 0, weapon: SWORD }), { does: 'combo', meet: 'imp', feel: sword }),
+  ...IMP_KIND_IDS.map(kind => you(`beaten.${kind}`, 'Enemies', `${plainOf(kind).one} falls`, 'Comes on top of the last blow.', g => ({ t: 'beaten', by: g.you, imp: -1, kind, ...at(g), dir: 0, weapon: SWORD }), { does: 'combo', meet: kind, feel: sword })),
   you('tuft', 'Enemies', 'It leaves something behind', 'Comes a moment after it is beaten.', g => ({ t: 'tuft', who: g.you, ...at(g), item: 'thistle_tuft' }), null),
   you('drop', 'Enemies', 'A boss falls down', 'Its whole weight.', g => ({ t: 'drop', ...at(g), weight: 1 }), null),
   ...IMP_KIND_IDS.map((kind): Entry => { const { one: name } = plainOf(kind); return { key: `body.${kind}`, group: 'Enemies', name: `${name}: what comes off it`, says: 'What this enemy adds to every blow, such as leaves or wood.', happens: hit(SWORD, kind), alone: plain, scene: { does: 'combo', move: 0, meet: `${kind},still`, feel: sword } }; }),

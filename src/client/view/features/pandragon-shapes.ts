@@ -1,6 +1,6 @@
 // What the Pandragon is made of: the head of a red panda cub, a long body that bends, small wings that turn from fur to a dragon's skin, and what grows where it hits.
 import * as THREE from 'three';
-import { bare, fine, part, put } from '../shapes';
+import { bare, fine, join, part, put } from '../shapes';
 import { even, eye, MARK, onEgg, softBrow, type Egg } from '../face';
 import { ball, blob, over, stroke, tube, type P } from './boss-figure';
 
@@ -8,7 +8,7 @@ type Shape = THREE.BufferGeometry;
 const TAU = Math.PI * 2, lerp = THREE.MathUtils.lerp, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export const FUR = 0xd96a3c, FUR_DARK = 0xb94c2d, FUR_PALE = 0xe9874f, SOCK = 0x5c3636, SOCK_PALE = 0x744646, CREAM = 0xfff1dc, PAD = 0xf2a0a0, BAND = 0xf6c794;
 export const LEAF = 0x5fae45, LEAF_PALE = 0x8fd057, STEM = 0x3b8440, THORN = 0xeed9a6, ROSE = 0xf07fa8, ROSE_PALE = 0xffb9cf, YOLK = 0xffd25e;
-const SKIN = 0xf6b76c, BONE = 0xdc8a4b;
+const SCALE = 0xa8432c, SKIN = 0xf6b76c, BONE = 0xdc8a4b;
 const line = (s: Shape) => fine(s, 0.8);
 
 /** A sheet with two sides. `at` says where each spot of it is, both from 0 to 1. */
@@ -54,7 +54,7 @@ export function vine(points: readonly P[], r: number, color: number, thorns = 8)
 
 // ---- Its head, around 0, looking along +z ----
 const EGG: Egg = { at: [0, 0, 0], size: [1.62, 1.3, 1.24] }, EYE = [0.72, -0.12] as const;
-/** The head without its eyes and mouth. leaves: the mane, which small pandas don't have. */
+/** The head without its eyes and mouth. leaves: the mane, which small pandas don't have. The big one has a snout that opens (`maw`) instead of theirs. */
 export function headShapes(leaves = true): Shape[] {
   const S: Shape[] = [even(blob([0, 0, 0], EGG.size as P, FUR), 0.6)];
   for (const s of [-1, 1]) {
@@ -64,7 +64,7 @@ export function headShapes(leaves = true): Shape[] {
     S.push(bare(even(tube([[s * 0.86, -0.36, 1.08], [s * 0.98, -0.6, 1.05], [s * 0.94, -0.84, 0.9]], t => 0.13 * Math.sin(Math.PI * (0.25 + 0.6 * t)), FUR_DARK, 10, 8), 0.85)));
     S.push(...onEgg(EGG, s * 0.62, 0.5, -0.015, [bare(even(blob([0, 0, 0], [0.24, 0.17, 0.05], CREAM, [0, 0, s * -0.3]), 0.85))]));
   }
-  S.push(even(blob([0, -0.52, 1.02], [0.5, 0.36, 0.38], CREAM), 0.7), even(blob([0, -0.36, 1.36], [0.135, 0.09, 0.08], SOCK), 0.5));
+  if (!leaves) S.push(even(blob([0, -0.52, 1.02], [0.5, 0.36, 0.38], CREAM), 0.7), even(blob([0, -0.36, 1.36], [0.135, 0.09, 0.08], SOCK), 0.5));
   if (leaves) {
     for (const [n, r, z, l, c, off] of [[14, 1, -0.5, 0.95, LEAF, 0], [13, 0.94, -0.74, 1.2, LEAF_PALE, 0.5]] as const) for (let i = 0; i < n; i++) { const a = (i + off) / n * TAU; S.push(sheet([Math.sin(a) * r * 1.15, Math.cos(a) * r - 0.1, z], [Math.sin(a), Math.cos(a), -0.45], [0, 0, 1], l, 0.3, c, { bend: 0.1 })); }
     S.push(sheet([0, 1.22, 0.2], [-0.5, 1, 0.1], [0, 0.3, 1], 0.55, 0.17, LEAF_PALE), sheet([0, 1.22, 0.2], [0.6, 1, 0.1], [0, 0.3, 1], 0.45, 0.15, LEAF));
@@ -83,9 +83,30 @@ export const eyeShapes = (mood: 'open' | 'cross' | 'sleepy' | 'shut'): Shape[] =
   return onEgg(EGG, x, y, 0, [...eye(0.5, 0.6), ...(mood === 'cross' ? [put(softBrow(0.46, 0.6, s, FUR_DARK, true), [0, 0.02, 0.05])] : [])]);
 });
 export const mouthShut = (): Shape[] => [stroke([[-0.22, -0.58, 1.33], [-0.1, -0.64, 1.38], [0, -0.56, 1.4], [0.1, -0.64, 1.38], [0.22, -0.58, 1.33]], 0.03, MARK)];
-/** Open wide, with four small teeth. */
-export const mouthOpen = (open = 1.4): Shape[] => [even(blob([0, -0.8 - open * 0.06, 0.9], [0.4, 0.22, 0.34], CREAM), 0.65), bare(even(blob([0, -0.7 - open * 0.04, 1.16], [0.3, 0.13 + open * 0.05, 0.2], 0x86394f), 0.7)), bare(even(blob([0, -0.79 - open * 0.05, 1.24], [0.18, 0.08, 0.14], ROSE), 0.8)),
-  ...[-1, 1].map(s => part(put(new THREE.ConeGeometry(0.06, 0.17, 6), [s * 0.2, -0.65, 1.3], [Math.PI, 0, 0]), 0xffffff))];
+/** The big one's snout: a cub's small muzzle with a cute mouth while it is shut, and a dragon's jaws once they open. The two halves meet at y = 0 and turn around 0. */
+const SNOUT = { up: [0.5, 0.42, 0.52], down: [0.46, 0.2, 0.48] } as const, GUM = 0xc4566a, THROAT = 0x6d2a3d, FANG = 0xfffaf0;
+/** Half a ball, the upper or the lower one, closed with a floor that is a little hollow. */
+const half = ([x, y, z]: readonly [number, number, number], s: number, color: number) => {
+  const dome = new THREE.SphereGeometry(1, 24, 9, 0, TAU, 0, Math.PI / 2), floor = put(new THREE.SphereGeometry(1, 24, 5, 0, TAU, 0, Math.PI / 2), [0, 0.012, 0], [0, 0, 0], [0.94, 0.3, 0.94]), gum = put(new THREE.TorusGeometry(0.91, 0.07, 6, 28), [0, 0.0, 0], [Math.PI / 2, 0, 0]), to: P = s > 0 ? [0, 0, 0] : [Math.PI, 0, 0], size: P = [x, y, z];
+  for (const g of [floor]) { const i = g.index!; for (let k = 0; k < i.count; k += 3) { const a = i.getX(k); i.setX(k, i.getX(k + 1)); i.setX(k + 1, a); } }
+  const lay = (g: Shape) => put(put(g, [0, 0, 0], to), [0, 0, 0], [0, 0, 0], size);
+  return { skin: [even(line(part(lay(dome), color)), 0.7)], inside: [bare(even(part(lay(floor), THROAT), 0.8)), bare(even(part(lay(gum), GUM), 0.6))] };
+};
+/** Teeth along the edge of one half: how far around from the front, how long, how thick. */
+const teeth = ([x, , z]: readonly [number, number, number], s: number, all: readonly (readonly [number, number, number])[]) => all.flatMap(([way, long, r]) => [-1, 1].map(q => part(aim(new THREE.ConeGeometry(r, long, 7), [Math.sin(way) * q * x * 0.86, -s * long * 0.42, Math.cos(way) * z * 0.86], [-q * Math.sin(way) * 0.12, -s, 0.1]), FANG)));
+export const maw = () => {
+  const up = half(SNOUT.up, 1, CREAM), down = half(SNOUT.down, -1, CREAM);
+  return {
+    up: join(up.skin), roof: join(up.inside), down: join(down.skin), floor: join(down.inside),
+    // Two long fangs above and two below, and small teeth between and behind them.
+    fangs: join(teeth(SNOUT.up, 1, [[0.62, 0.42, 0.075], [0.2, 0.16, 0.05], [1.02, 0.2, 0.055], [1.38, 0.17, 0.055]])), under: join(teeth(SNOUT.down, -1, [[0.42, 0.32, 0.065], [0.12, 0.13, 0.045], [0.84, 0.18, 0.05], [1.22, 0.16, 0.05]])),
+    nose: join([even(blob([0, 0, 0], [0.145, 0.095, 0.085], SOCK), 0.5)]),
+    // A small smile: a line down from the nose that parts to both sides, and the tip of a tongue.
+    smile: join([stroke([[0, 0.12, 0.505], [0, 0.05, 0.522], [0, -0.005, 0.522]], 0.026, MARK), ...[-1, 1].map(q => stroke([[0, 0.0, 0.522], [q * 0.07, -0.045, 0.515], [q * 0.15, -0.035, 0.495], [q * 0.215, 0.02, 0.468], [q * 0.25, 0.085, 0.44]], 0.032, MARK)), bare(even(blob([0, -0.05, 0.49], [0.062, 0.055, 0.045], ROSE), 0.7))]),
+    tongue: join([bare(even(line(tube([[0, 0.02, -0.1], [0, 0.07, 0.14], [0, 0.06, 0.34], [0, 0.14, 0.5]], t => 0.13 * (1 - t * 0.72), ROSE, 12, 10)), 0.7))]),
+    throat: join([bare(even(blob([0, 0, 0], [0.6, 0.5, 0.34], THROAT), 0.9))]),
+  };
+};
 /** The wreath that opens on its head in the last stage. */
 export const wreath = (): Shape[] => ([[-0.62, 1.12, 0.36, ROSE_PALE], [-0.2, 1.3, 0.44, ROSE], [0.26, 1.3, 0.38, 0xffffff], [0.66, 1.1, 0.4, ROSE_PALE]] as const).flatMap(([x, y, k, c]) => flower([x, y, 0.38], [x * 0.5, 0.75, 0.8], k, c));
 
@@ -104,6 +125,12 @@ export function bodyShapes(): Shape[] {
   S.push(blob([0, 0, LONG], [thickAt(1), thickAt(1), 0.3], SOCK));
   // Dark plates on its belly.
   for (let i = 0; i < 10; i++) { const t = 0.03 + i / 10 * (TAIL - 0.05), r = thickAt(t); S.push(bare(part(put(ball(14, 10), [0, -r * 0.82, t * LONG], [0, 0, 0], [r * 0.78, r * 0.34, LONG * TAIL / 10 * 0.62]), i % 2 ? SOCK_PALE : SOCK))); }
+  // Soft scales down its back, from the leaves to where its flanks are fur again.
+  for (let i = 0; i < 22; i++) for (const k of i % 2 ? [-1.5, -0.5, 0.5, 1.5] : [-2, -1, 0, 1, 2]) {
+    const t = 0.035 + i / 22 * (TAIL - 0.05), way = k * 0.36, r = thickAt(t), out = Math.abs(k) / 2, size = 0.3 * (1 - out * 0.22);
+    // They get smaller and closer to the fur towards the sides.
+    S.push(fine(part(put(new THREE.SphereGeometry(1, 9, 3, 0, TAU, 0, Math.PI / 2), [Math.sin(way) * r * 0.985, Math.cos(way) * r * 0.985, t * LONG + 0.05], [-0.16, 0, -way], [size * 0.78, 0.1 * (1 - out * 0.45), size * 1.15]), new THREE.Color(SCALE).lerp(new THREE.Color(FUR), out * 0.75 + (i % 2) * 0.1).getHex()), 0.5));
+  }
   // Leaves along its back.
   for (let i = 0; i < 15; i++) { const t = 0.05 + i / 15 * 0.56; S.push(sheet([0, thickAt(t) * 0.96, t * LONG], [0, 1, 0.55], [1, 0, 0], 0.85 - i * 0.015, 0.26, i % 2 ? LEAF_PALE : LEAF, { bend: 0.12 })); }
   return S;
@@ -111,9 +138,19 @@ export function bodyShapes(): Shape[] {
 /** Half of a leg, a whole one from its root along +y. */
 export const LIMB = 1.35;
 export const limb = (r: number, color = SOCK): Shape[] => [line(tube([[0, 0, 0], [0, LIMB * 0.5, 0], [0, LIMB, 0]], t => r * (1.08 - 0.16 * t), color, 6, 14)), line(blob([0, 0, 0], [r * 1.08, r * 1.08, r * 1.08], color)), line(blob([0, LIMB, 0], [r * 0.92, r * 0.92, r * 0.92], color))];
-/** A big paw: its claws along +z, its pads below. */
-export const paw = (r: number): Shape[] => [line(blob([0, 0, 0.1 * r], [r * 1.2, r * 0.98, r * 1.25], SOCK)), ...[-1, 0, 1].map(q => part(aim(new THREE.ConeGeometry(r * 0.2, r * 0.62, 7), [q * r * 0.62, -r * 0.1, r * (1.38 - 0.1 * Math.abs(q))], [q * 0.15, -0.12, 1]), CREAM)),
-  bare(even(blob([0, -r * 0.93, -r * 0.05], [r * 0.5, r * 0.13, r * 0.4], PAD), 0.7)), ...[-1, 0, 1].map(q => bare(even(blob([q * r * 0.46, -r * 0.84, r * (0.62 - 0.14 * Math.abs(q))], [r * 0.19, r * 0.12, r * 0.2], PAD), 0.7)))];
+/** Four round toes, the two in the middle a little further out: how far aside, how high, how far out, and how far each turns out. */
+const TOES = [[-0.84, -0.4, 0.62, -0.42], [-0.31, -0.3, 1.0, -0.12], [0.31, -0.3, 1.0, 0.12], [0.84, -0.4, 0.62, 0.42]] as const;
+/** A paw like a red panda cub's: a soft round foot, four plump toes that stand apart, each with a short claw, and pads below. Its toes point along +z, and it stands as low as `sole`. */
+export const paw = (r: number, sole: number): Shape[] => {
+  const S: Shape[] = [line(blob([0, 0, -0.05 * r], [r * 0.98, r * 0.88, r * 0.98], SOCK))];
+  for (const [x, y, z, out] of TOES) {
+    const way = V(Math.sin(out), 0, Math.cos(out)), at = (far: number, up: number): P => [x * r + way.x * far * r, (y + up) * r, z * r + way.z * far * r];
+    S.push(line(put(blob([0, 0, 0], [r * 0.34, r * 0.38, r * 0.5], SOCK_PALE), at(0, 0), [0, out, 0])), part(aim(new THREE.ConeGeometry(r * 0.12, r * 0.4, 8), at(0.56, -0.12), [way.x, -0.45, way.z]), CREAM), bare(even(blob(at(0.08, -0.33), [r * 0.2, r * 0.1, r * 0.24], PAD), 0.7)));
+  }
+  S.push(bare(even(blob([0, -r * 0.8, r * 0.12], [r * 0.46, r * 0.14, r * 0.36], PAD), 0.7)));
+  for (const g of S) g.translate(0, r * 0.88 - sole, 0);
+  return S;
+};
 /** A small wing for one side, from its shoulder at 0: fluffy there, then bone and skin. Its front is along +z. */
 export function wing(s: number): Shape[] {
   const q = (x: number, y: number, z = 0): P => [s * x, y, z], el = [0.75, 0.55] as const, wr = [1.35, 1.25] as const, tips = [[2.25, 1.75], [2.5, 0.75], [2, -0.05], [1.15, -0.35], [0.2, -0.25]] as const, S: Shape[] = [];

@@ -15,6 +15,7 @@ import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, 
 import { Endless } from '../rules/features/endless';
 import { askFood, type FoodAsk } from '../rules/features/food-try';
 import { startTrails } from '../rules/features/glow-trail';
+import { prepareLeads } from '../rules/features/leads-try';
 import { forgetBuilds, startBuilds } from '../rules/features/builds';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
@@ -192,6 +193,7 @@ export class Alone {
     const { id, look, x, z, facing } = this.you;
     if (this.adventure && TRY.includes('show=rising')) forgetForRising(this.adventure);
     if (this.adventure && (query.has('builds') || query.has('stall') || query.has('choice'))) forgetBuilds(this.adventure, this.you, query.has('choice') || query.has('stall'));
+    if (this.adventure && query.has('leads')) prepareLeads(this.adventure, this.you);
     tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [...this.world.land.felled], cleared: structuredClone([...this.world.land.cleared.values()]) },
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
     arrived = true;
@@ -254,7 +256,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=house')) tryHouse(this.adventure, this.you);
     if (this.adventure && (TRY.includes('show=furnish') || TRAY)) tryFurnish(this.adventure, this.you);
-    if (this.adventure && TRAY) tryTray(this.adventure, this.you, (['walls', 'doors', 'floors', 'puzzle'] as const).find(by => new URLSearchParams(location.search).has(by)) ?? null);
+    if (this.adventure && TRAY) tryTray(this.adventure, this.you, (['walls', 'doors', 'floors', 'upstairs', 'puzzle'] as const).find(by => new URLSearchParams(location.search).has(by)) ?? null);
     if (this.adventure && TRY.includes('show=walls')) tryWalls(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=turned')) tryTurned(this.adventure, this.you);
     if (this.adventure && NIGHT) tryNight(this.adventure, this.you, TRY.includes('show=night-yard'));

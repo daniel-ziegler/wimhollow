@@ -110,7 +110,7 @@ function placeOn({ x0, y0, x, y, rises, waits = 0, hops = 0, thrown, on, takes =
 }
 /** When it is in its place. */
 const thereOn = (path: Path) => (path.waits ?? 0) + (path.thrown ? path.takes ?? THROWN.takes : COMES);
-interface Live { /** So many newer numbers of your blows came on the same enemy, and when the last did. */ older: number; aged: number; /** So much higher it was pushed by a newer number that comes up below it, in points. */ pushed?: { from: number; to: number; at: number }; who: Harm['who']; from: From; pin: HTMLElement; word: HTMLElement; at: Pin; /** Which part of its enemy's height it is at, and so much above. */ part: number; over: number; path: Path; began: number; w: number; h: number; follows: boolean; stays: number; strong: boolean; /** How much smaller and shorter it is in a crowd. */ less: { size: number; stays: number } | null; /** The size of its letters, in points. */ px: number; much: number; /** Not said by the server yet. */ guess: boolean; /** Its letters, where they are drawn, and which of their pictures shows. */ drawn?: Drawn; face?: HTMLCanvasElement; shows?: string; moves?: Animation; /** So long before its end it begins to go. */ fades: number }
+interface Live { /** So many newer numbers of your blows came on the same enemy, and when the last did. */ older: number; aged: number; /** So much higher it was pushed by a newer number that comes up below it, in points. */ pushed?: { from: number; to: number; at: number }; who: Harm['who']; from: From; pin: HTMLElement; word: HTMLElement; at: Pin; /** Which part of its enemy's height it is at, and so much above. */ part: number; over: number; path: Path; began: number; w: number; h: number; follows: boolean; stays: number; strong: boolean; /** How much smaller and shorter it is in a crowd. */ less: { size: number; stays: number } | null; /** The size of its letters, in points. */ px: number; much: number; extra: boolean; /** Not said by the server yet. */ guess: boolean; /** Its letters, where they are drawn, and which of their pictures shows. */ drawn?: Drawn; face?: HTMLCanvasElement; shows?: string; moves?: Animation; /** So long before its end it begins to go. */ fades: number }
 
 export class SourceNumbers {
   private all: Live[] = [];
@@ -139,8 +139,8 @@ export class SourceNumbers {
   }
   /** The server's word on a number that shows already. A blow that took much more than expected, such as a critical hit, jumps out once more. */
   private settles(h: Harm, now: number) {
-    if (h.guess || h.extra || h.by !== this.app.game.you) return false;
-    const n = this.all.find(o => o.guess && o.who === h.who);
+    if (h.guess || h.by !== this.app.game.you) return false;
+    const n = this.all.find(o => o.guess && o.who === h.who && o.extra === h.extra && (!h.extra || o.from === h.from));
     if (!n) return false;
     n.guess = false;
     if (whole(h.much) === whole(n.much) && (n.from === h.from)) return true;
@@ -176,7 +176,7 @@ export class SourceNumbers {
     pin.className = 'damage'; word.className = `round from${strong || from === 'ability' ? ' strong' : ''}${from === 'ally' ? ' ally' : ''}`;
     if (!joined) word.innerHTML = `${shows}<span>${text}</span>${signs && from === 'ability' ? STROKE : ''}`;
     word.style.fontSize = `${px / 16}rem`; word.style.color = strong ? GOLD : color; pin.append(word);
-    const n: Live = { who: h.who, from, pin, word, at: { x: h.x, y: 0, z: h.z, free: true }, part: 1, over: OVER, path: null!, began: now, older: 0, aged: 0, fades: 0, w: (text.length * 0.62 + (shows ? 1.1 : 0)) * px + 5, h: px * (joined && (from === 'fire' || from === 'shadow' || from === 'radiance' || from === 'life') ? 1.3 : 1.05), follows: true, less, stays: Math.max(READ, (less?.stays ?? 1) * (from === 'ally' ? (joined ? QUIET.stays * 0.85 : QUIET.stays) : !joined ? STAYS : (strong ? HEAVY : blow ? BLOWS : TICKS) * (blow && SOURCES.birth !== 'over' ? WAY[SOURCES.birth].stays : 1))), strong, px, much: h.much, guess: h.guess === true };
+    const n: Live = { who: h.who, from, pin, word, at: { x: h.x, y: 0, z: h.z, free: true }, part: 1, over: OVER, path: null!, began: now, older: 0, aged: 0, fades: 0, w: (text.length * 0.62 + (shows ? 1.1 : 0)) * px + 5, h: px * (joined && (from === 'fire' || from === 'shadow' || from === 'radiance' || from === 'life') ? 1.3 : 1.05), follows: true, less, stays: Math.max(READ, (less?.stays ?? 1) * (from === 'ally' ? (joined ? QUIET.stays * 0.85 : QUIET.stays) : !joined ? STAYS : (strong ? HEAVY : blow ? BLOWS : TICKS) * (blow && SOURCES.birth !== 'over' ? WAY[SOURCES.birth].stays : 1))), strong, px, much: h.much, extra: h.extra, guess: h.guess === true };
     if (joined) {
       const drawn = n.drawn = lettersFor(text, strong && from === 'swing' ? 'strong' : from), face = n.face = document.createElement('canvas');
       face.width = drawn.wide; face.height = drawn.high; face.style.width = `${drawn.wide / EM}em`; word.className = 'drawn'; word.append(face); this.paint(n, now);
