@@ -10,6 +10,7 @@ import type { Group } from '../../allies/roles';
 import { askAbout, without } from '../answered';
 import { describeSetup } from '../setup';
 import { fightOf } from '../../fight';
+import { watchFight } from './fight-watch';
 import { wayTo } from '../../allies/way';
 import { alliesTry, groupOf, groupText } from './allies-try';
 import { side, type StartScreen } from './screen';
@@ -83,7 +84,7 @@ export const isles: StartScreen = app => {
   describeSetup(() => ({ link: `/?test=camps&isle=${now}${group.now ? `&party=${groupText(group.now)}` : ''}${ranks ? `&ranks=${ranks}` : ''}`, enemies: STRENGTHS.find(s => s[0] === ranks)?.[1] ?? `${ranks} ranks`, camp: CAMPS[now].name, group: group.now ? groupText(group.now) : 'alone', seconds: Math.round(((took ?? performance.now()) - began) / 1000), says: state?.says ?? '', left: state?.left ?? null, done: state?.done ?? false }));
   tell();
   // For a script that plays a camp through: where everyone is, and which way to go around cliffs and fences.
-  const fight = fightOf(app.game);
+  const fight = fightOf(app.game); watchFight(app);
   Object.assign(window, { campWatch: {
     now: () => { const { x, z } = app.game.position; return { x, z, camp: now, says: state?.says ?? '', left: state?.left ?? null, done: state?.done ?? false, foes: [...fight.imps.values()].filter(i => i.hp > 0 && i.state !== 'dead').map(({ id, kind, x, z }) => ({ id, kind, x, z })), chests: [...app.game.land.things.values()].filter(t => t.kind === 'camp_chest').map(({ x, z, state }) => ({ x, z, open: !!state.open })) }; },
     get land() { return app.game.land; },

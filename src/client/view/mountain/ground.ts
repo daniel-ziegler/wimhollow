@@ -27,9 +27,15 @@ export const HEIGHTS = { ...HIGHS.values, ...DISC_VALUES, uHeights: { value: nul
 const say = () => { const { left, back, each, wide, deep } = grid; HEIGHTS.uGrid.value.set(left, back, each, isClimb() ? 1 : 0); HEIGHTS.uGridSize.value.set(wide, deep, 0, 0); };
 say();
 export const HEIGHTS_GLSL = /* glsl */`uniform sampler2D uHeights; uniform float uHasHeights; uniform vec4 uGrid, uGridSize; ${HIGHS.glsl} ${DISC_GLSL}
+/** A place in the mountain's own tiles, and whether it is up there. */
+vec2 inHill(vec2 p, out bool up) { vec2 d = p - vec2(${GATE.x.toFixed(2)}, ${GATE.z.toFixed(2)}); float u = ${GATE.u.toFixed(2)} + dot(d, vec2(.7431, -.6691)), v = ${GATE.v.toFixed(2)} + dot(d, vec2(.6691, .7431));
+  up = uGrid.w < .5 ? v < ${(GATE.v + 2).toFixed(1)} : v < ${CLIMB_BRIDGE.line.toFixed(1)} || (v < ${(CLIMB_BRIDGE.foot.v + 0.4).toFixed(2)} && abs(u - ${CLIMB_BRIDGE.foot.u.toFixed(2)} - (v - ${CLIMB_BRIDGE.foot.v.toFixed(2)})*${((CLIMB_BRIDGE.ends.u - CLIMB_BRIDGE.foot.u) / (CLIMB_BRIDGE.ends.v - CLIMB_BRIDGE.foot.v)).toFixed(4)}) < 2.2);
+  return vec2(u, v); }
+/** Whether somewhere is on the painted mountain. */
+bool onHill(vec2 p) { if (uHasHeights < .5) return false; bool up; inHill(p, up); return up; }
 /** How high the ground is that something stands on. It is flat everywhere but on the mountain and in the ruined market. */
-float standsOn(vec2 p) { float disc = onDisc(p); if (disc > 0.) return disc; float low = inRuins(p); if (low != 0. || uHasHeights < .5) return low; vec2 d = p - vec2(${GATE.x.toFixed(2)}, ${GATE.z.toFixed(2)}); float u = ${GATE.u.toFixed(2)} + dot(d, vec2(.7431, -.6691)), v = ${GATE.v.toFixed(2)} + dot(d, vec2(.6691, .7431));
-  bool up = uGrid.w < .5 ? v < ${(GATE.v + 2).toFixed(1)} : v < ${CLIMB_BRIDGE.line.toFixed(1)} || (v < ${(CLIMB_BRIDGE.foot.v + 0.4).toFixed(2)} && abs(u - ${CLIMB_BRIDGE.foot.u.toFixed(2)} - (v - ${CLIMB_BRIDGE.foot.v.toFixed(2)})*${((CLIMB_BRIDGE.ends.u - CLIMB_BRIDGE.foot.u) / (CLIMB_BRIDGE.ends.v - CLIMB_BRIDGE.foot.v)).toFixed(4)}) < 2.2);
+float standsOn(vec2 p) { float disc = onDisc(p); if (disc > 0.) return disc; float low = inRuins(p); if (low != 0. || uHasHeights < .5) return low;
+  bool up; vec2 at = inHill(p, up); float u = at.x, v = at.y;
   if (!up || u < uGrid.x || u > uGrid.x + uGridSize.x*uGrid.z) return 0.; return texelFetch(uHeights, clamp(ivec2((vec2(u, v) - uGrid.xy)/uGrid.z), ivec2(0), ivec2(uGridSize.xy) - 1), 0).r; }`;
 
 let high: Float32Array | null = null, snow: Uint8Array | null = null, asked: Promise<void> | undefined;

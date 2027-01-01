@@ -1,5 +1,6 @@
 // The playground for how fighting feels (?test=feel): swap weapon, off-hand, pendant and the patches between them while you fight, and see which patch fires on which hit.
 // The boards come from rules/features/feel-try.ts. "Copy this setup" makes a link that opens the same again.
+import { ON_PHONE } from '../../phone-list';
 import { hands } from '../../hands';
 import { PRETEND } from '../../levels';
 import { IN_SHORT, query, REST } from '../../address';
@@ -35,7 +36,7 @@ import { DREAD, useDread } from '../../../rules/features/kinds/dread';
 import { CHARM, CHARMS } from '../../view/features/charm';
 import { ELITES, dreadFor, dreadKnobs, dreadMoved, dreadText, dreadWords, readDread } from './dread-knobs';
 import { CLONES, LAST } from '../../../rules/features/bosses/last';
-import { SHIFT } from '../../../rules/features/bosses/knightshift';
+import { MOVES, SHIFT } from '../../../rules/features/bosses/knightshift';
 import { NAP } from '../../../rules/features/bosses/pandragon';
 import { LAST_STARTS, LARGE_STARTS, largeFor, largeKnobs, largeMoved, largeText, largeWords, readLarge } from './large-knobs';
 import { readThread, threadKnobs, threadMoved, threadMoves, threadWords } from './thread-knobs';
@@ -55,6 +56,7 @@ import { picture } from '../pictures';
 import './feel-try.css';
 import { FRESH, onTryFresh, type Fresh } from '../../fresh';
 import { HOW } from './weapons-try';
+import { watchFight } from './fight-watch';
 import { hitNumbers } from './hit-numbers';
 import { lowHealthTry } from './low-health-try';
 import { feelKnobs, inWords, isMoved, movedKnobs, movedText, movedWords, readMoved, sliderLine, type Slider } from './feel-knobs';
@@ -180,6 +182,8 @@ export function feelPage(app: App) {
   const { froze, back, says: frozeSays } = afterFreeze(['tune', 'foe', 'rank', 'spread', 'thread', 'large', 'crowd', 'elites', 'harder', 'tells', 'fierce', 'versions', 'new', 'slow', 'stacks']);
   // Which stage of Brightbeard or the Pandragon the fight begins with.
   SHIFT.from = NAP.from = Number(query.get('stage')) || 1;
+  // Brightbeard with only this weapon, such as `&his=bow`.
+  const his = query.get('his') as keyof typeof MOVES; if (his in MOVES) SHIFT.weapon = his;
   largeFor(about); groupFor(about); dreadFor(about); harderFor(about); tellsFor(about); fierceFor(about);
   if (!froze) { readLarge(query.get('large')); readCrowd(query.get('crowd')); readDread(query.get('elites')); readHarder(query.get('harder')); readTells(query.get('tells')); readFierce(query.get('fierce')); readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); readThread(query.get('thread')); }
   const from = query.get('from') ?? about?.from; FROM.part = isPart(from) ? from : 'early';
@@ -281,7 +285,7 @@ export function feelPage(app: App) {
   const meet = (whom: Crowd) => { if (waves.on) waves.quit(); crowd = whom; fill(); numbers.clear(); sendCrowd(); mark(); };
   // The patchwork doesn't open by itself, because it would cover the bar at the top and stop whoever goes from one entry to the next.
   /** On the shorter lists the bar says it in one line. */
-  const tell = (f: Fresh) => IN_SHORT ? undefined : app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${hands.touch ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
+  const tell = (f: Fresh) => IN_SHORT || (hands.touch && ON_PHONE[f.id]) ? undefined : app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${hands.touch ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
   /** The light, the weather and what stands beside you, as an entry wants them. */
   const around = (f: Fresh | null, arrives = false) => {
     const when = f?.when ?? (arrives && query.get('when') === 'rain' ? 'rain' : undefined);
@@ -645,6 +649,7 @@ export function feelPage(app: App) {
       }
     }
   });
+  watchFight(app);
   const numbers = hitNumbers(app, much => { sum += much; last = performance.now(); const pip = pips[move]; if (pip) again(pip, 'hits'); if (total) total.textContent = `Damage of ${move === pips.length - 1 ? 'a whole combo' : 'this combo'}: ${whole(sum)}`; });
 
   /** For scripts/mixes.mjs, which waits for hits and points at the nearest enemy. */

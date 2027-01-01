@@ -24,6 +24,7 @@
     "holds": "node scripts/holds.mjs",
     "load-speed": "node scripts/load-speed.mjs",
     "smooth": "node scripts/smooth.mjs",
+    "crowds": "node scripts/crowds.mjs",
     "hitches": "node scripts/hitches.mjs",
     "places": "node scripts/places.mjs",
     "ways": "node scripts/ways.mjs",

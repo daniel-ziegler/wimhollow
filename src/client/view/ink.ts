@@ -74,7 +74,8 @@ export const ON_GROUND = { depthWrite: false, depthTest: false, stencilWrite: tr
 const START = /* glsl */`precision highp float; uniform sampler2D uMap; uniform vec4 uMapBox; uniform vec3 uToSun, uSun, uShade, uInk; uniform float uLine;${SKY_GLSL}
 uniform vec3 uPerch; uniform vec4 uBridges[2];
 float onBridge(vec2 p) { float most = 0.; for (int i = 0; i < 2; i++) { vec2 d = p - uBridges[i].xy, way = uBridges[i].zw; most = max(most, (1. - smoothstep(.97, 1.05, abs(dot(d, way))))*(1. - smoothstep(1., 1.15, abs(d.x*way.y - d.y*way.x)/length(way)))); } return most; }
-float sunAt(vec2 p) { vec2 at = (p - uMapBox.xy)*uMapBox.zw; return max(max(sunOn(at, texture(uMap, at).r, 0., .36, .5), onBridge(p)), uPerch.z*(1. - smoothstep(.7, 1.1, distance(p, uPerch.xy)))); }
+/** The map ends a little way out. Past it lies only the open mountain, where the sun always reaches. Without this, a third of it took its light from whatever stands at the map's edge, and people there had no shadow. */
+float sunAt(vec2 p) { vec2 at = (p - uMapBox.xy)*uMapBox.zw; if (any(greaterThan(abs(at - .5), vec2(.5)))) return 1.; return max(max(sunOn(at, texture(uMap, at).r, 0., .36, .5), onBridge(p)), uPerch.z*(1. - smoothstep(.7, 1.1, distance(p, uPerch.xy)))); }
 vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)) + GRAIN; }`;
 const VERTEX = /* glsl */`${START}
 #ifdef PARTS
@@ -245,12 +246,16 @@ export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters, f
 };
 /** Around a figure in one color, but only where something hides it, because out in the open creatures have only their soft line. Draw it after `inkGhost` with `HIDDEN`, which marks the inside. from: nothing shows below this height, because grass always hides a little there. */
 export const HIDDEN = 8;
+/** Marks the whole shape of a figure, hidden or not, for a halo that shows through other creatures too. Shared with forest/unseen.ts, which is done by then. */
+export const SHAPE = 32;
+export const inkShape = () => make(/* glsl */`void main() { gl_Position = projectionMatrix*viewMatrix*(PLACE*vec4(position, 1.)); }`, /* glsl */`void main() { o = vec4(0.); }`, { transparent: true, colorWrite: false, depthWrite: false, depthTest: false, ...marks(SHAPE) });
+/** nearer: in tiles, what hides it must be at least so far in front. */
 export const inkHalo = (color: number, wide: number, from = 0.1) => {
-  const paint = make(/* glsl */`in vec3 aOut; uniform float uWide; out float vUp;
-void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*uWide*step(.1, dot(aOut, aOut)); vUp = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`,
+  const paint = make(/* glsl */`in vec3 aOut; uniform float uWide, uNearer; out float vUp;
+void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*uWide*step(.1, dot(aOut, aOut)); vUp = w.y; vec4 v = viewMatrix*w; gl_Position = projectionMatrix*v; if (uNearer > 0.) { v.z += uNearer; v = projectionMatrix*v; gl_Position.z = v.z/v.w*gl_Position.w; } }`,
     /* glsl */`in float vUp; uniform vec3 uColor; uniform float uFrom; void main() { if (vUp < uFrom) discard; o = vec4(screen(uColor), uFrom > .2 ? min(1., (vUp - uFrom)*3.) : 1.); }`, { side: THREE.BackSide, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth,
       stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | PERSON | HIDDEN, stencilWriteMask: 0, stencilFunc: THREE.EqualStencilFunc });
-  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uWide: { value: wide }, uFrom: { value: from } };
+  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uWide: { value: wide }, uNearer: { value: 0 }, uFrom: { value: from } };
   return paint;
 };
 /** One clear color over a whole figure for a moment, when it is hit. Each figure has its own, and sets `opacity` in uFlash. It is drawn just in front of the figure itself. */
@@ -298,15 +303,18 @@ void main() {
   paint.uniforms = { ...INK_VALUES, uFrom: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector3() }, uPowers: { value: flat() }, uGuards: { value: flat() }, ...Object.fromEntries(['uFoot', 'uPower', 'uFront', 'uDraw', 'uFlow', 'uGuard', 'uCovers', 'uTime'].map(name => [name, { value: 0 }])) };
   return paint;
 };
+/** The mountain is painted, and the shade of its trees keeps this tone at any time of day. In the evening light the meadow's shade is a strong blue, which looked stuck onto the rosy snow. */
+const HILL_SHADE = 'vec3(.7, .76, .9)';
 /** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.
  * It also falls on grass that stands in it, but not on other solid things, trunks and rocks included. */
-export const pressed = (onto = SOLID, rises = false) => make(/* glsl */`${rises ? '#define RISES\nout float vUp;' : ''} ${HEIGHTS_GLSL} ${onto === SOLID ? '' : 'uniform float uHigh;'} in vec3 aPale; out vec2 vAt;
-void main() { if (aPale.b > 9.) { gl_Position = vec4(2., 2., 2., 1.); return; } mat4 place = PLACE; vec4 w = place*vec4(position, 1.); float low = standsOn(place[3].xz)${onto === SOLID ? '' : ' + uHigh'}; ${onto === SOLID ? '' : 'if (length(w.xz - uToSun.xz/uToSun.y*max(w.y - low, 0.) - uPerch.xy) > .62) low = 0.;'} w.xz -= uToSun.xz/uToSun.y*max(w.y - low, 0.);
+export const pressed = (onto = SOLID, rises = false) => make(/* glsl */`${rises ? '#define RISES\nout float vUp;' : ''} ${HEIGHTS_GLSL} ${onto === SOLID ? '' : 'uniform float uHigh;'} in vec3 aPale; out vec2 vAt; flat out float vHill;
+void main() { if (aPale.b > 9.) { gl_Position = vec4(2., 2., 2., 1.); return; } mat4 place = PLACE; vHill = onHill(place[3].xz) ? 1. : 0.; vec4 w = place*vec4(position, 1.); float low = standsOn(place[3].xz)${onto === SOLID ? '' : ' + uHigh'}; ${onto === SOLID ? '' : 'if (length(w.xz - uToSun.xz/uToSun.y*max(w.y - low, 0.) - uPerch.xy) > .62) low = 0.;'} w.xz -= uToSun.xz/uToSun.y*max(w.y - low, 0.);
 #ifdef RISES
   vUp = w.y - low;
 #endif
   w.y = low + .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
-/* glsl */`${rises ? 'in float vUp;' : ''} in vec2 vAt; void main() { ${rises ? 'if (vUp < 0.) discard;' : ''} o = vec4(mix(vec3(1.), pow(uShade/uSun, vec3(.4545)), sunAt(vAt)), 1.); }`, {
+/* glsl */`${rises ? 'in float vUp;' : ''} in vec2 vAt; flat in float vHill; void main() { ${rises ? 'if (vUp < 0.) discard;' : ''} vec3 k = pow(uShade/uSun, vec3(.4545));
+  if (vHill > .5) k = mix(vec3(1.), ${HILL_SHADE}, smoothstep(0., .25, 1. - k.r)); o = vec4(mix(vec3(1.), k, sunAt(vAt)), 1.); }`, {
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   stencilWrite: true, stencilRef: 0, stencilFuncMask: onto | SHADED | TREE | HEAP, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
 export const shadow = pressed();
