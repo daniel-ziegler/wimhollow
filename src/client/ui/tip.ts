@@ -289,7 +289,7 @@ export class Tip {
     this.on = on; this.tapped = false; this.tappedWord = null; this.word = null; this.panel = on?.closest('[id]') ?? null;
     this.fill();
   }
-  /** On the patchwork no tooltip ever lies on something that is sewn on: it stands in place of the gains beside the board. A thread leads to it from what it is about. Returns whether this is there. */
+  /** On the patchwork no tooltip ever lies on something that is sewn on: it stands in place of the gains beside the board, and leaves the numbers at their top free (strength-card.ts) where it can. A thread leads to it from what it is about. Returns whether this is there. */
   private docks(on: HTMLElement): boolean {
     const { card } = this, page = coarse() ? null : on.closest('.patchwork'), gains = page?.querySelector('.sum'), board = page?.querySelector('.field')?.getBoundingClientRect();
     card.classList.remove('tight', 'docked', 'long', 'in-place'); card.style.width = card.style.maxWidth = card.style.maxHeight = '';
@@ -304,13 +304,22 @@ export class Tip {
     // In a narrow window the gains are further down, maybe out of sight. There it stands right below the board, or below the list for what is in that.
     const begins = beside ? place.top : Math.min(place.top, (on.closest('.tray') ?? page.querySelector('.told') ?? gains).getBoundingClientRect().bottom + 4);
     // It grows downward from where it always begins, and moves up only if even smaller words don't fit there.
-    const { tall } = (!inGains && this.sizes(wide, innerHeight - 8 - Math.max(first, begins), true)) || this.sizes(wide, innerHeight - 8 - first)!;
-    const top = !inGains ? begins : around.bottom + GAP + tall <= innerHeight - 8 || around.top - GAP - tall < first ? around.bottom + GAP : around.top - GAP - tall;
+    const free = beside && !inGains ? this.belowNumbers(page, place, wide) : null;
+    page.classList.toggle('counts', free !== null);
+    const { tall } = free ?? ((!inGains && this.sizes(wide, innerHeight - 8 - Math.max(first, begins), true)) || this.sizes(wide, innerHeight - 8 - first)!);
+    const top = free ? free.top : !inGains ? begins : around.bottom + GAP + tall <= innerHeight - 8 || around.top - GAP - tall < first ? around.bottom + GAP : around.top - GAP - tall;
     // Below the board it goes along sideways, so that it stands under what it is about.
     const under = beside || inGains ? place.left : Math.max(place.left, Math.min(around.left + around.width / 2 - wide / 2, place.right - wide));
     card.style.left = `${under}px`; card.style.top = `${Math.max(first, Math.min(top, innerHeight - 8 - tall))}px`;
     if (!inGains) this.ties(on, page);
     return true;
+  }
+  /** Right below the numbers at the top of the gains, so that they stay in sight. Null where there is no room for it, as in a small window with the list above them. */
+  private belowNumbers(page: Element, place: DOMRect, wide: number): { tall: number; top: number } | null {
+    const numbers = page.querySelector('.sum .strength')?.getBoundingClientRect();
+    if (!numbers || numbers.bottom <= place.top) return null;
+    const top = numbers.bottom + GAP / 2, fits = this.sizes(wide, innerHeight - 8 - top, true);
+    return fits && { tall: fits.tall, top };
   }
   /** The bag has such a place too, beside its pockets, for all that can be moved while it is open: no pocket is ever covered. */
   private docksInBag(on: HTMLElement): boolean {
@@ -336,7 +345,7 @@ export class Tip {
   /** The page whose gains make way for it. */
   private told: Element | null = null;
   private asks(on: Element | null) { this.lit?.classList.remove('asked'); this.lit?.closest('.cloths')?.classList.remove('tells-one'); on?.classList.add('asked'); on?.closest('.cloths')?.classList.add('tells-one'); this.lit = on; }
-  private tells(page: Element | null) { if (this.told !== page) this.told?.classList.remove('tells'); page?.classList.add('tells'); this.told = page; if (!page) { this.asks(null); this.thread.remove(); this.ring.remove(); } }
+  private tells(page: Element | null) { if (this.told !== page) this.told?.classList.remove('tells', 'counts'); page?.classList.add('tells'); this.told = page; if (!page) { this.asks(null); this.thread.remove(); this.ring.remove(); } }
   /** Makes it this wide and no higher than `room`: smaller first, and at last it scrolls. What words mean stands below the text, in the same card, and there is always room for the longest of them, so that the text stays where it is while someone points at one.
    * tall: its height, with that room. all: how high it is with every word explained. */
   private sizes(wide: number, room: number): { tall: number; all: number };
