@@ -251,7 +251,7 @@ export class ToadFigure {
     const beaten = act === 'beaten', fall = fallen(beaten ? age : 0);
     if (act === 'smash') {
       age = fit(age, TOAD.smash, 1, 1.95);
-      const up = over(age, 0, 0.55), down = over(age, 0.95, 1.05), back = over(age, 1.45, 1.95), high = up * (1 - down);
+      const up = over(age, 0, 0.55), down = over(age, 0.87, 0.985), back = over(age, 1.45, 1.95), high = up * (1 - down);
       y += high * 0.3 - down * (1 - back) * 0.12; pitch += -high * 0.24 + down * (1 - back) * 0.2; roll += high * 0.12;
       clawX += -high * 2.05 + down * (1 - back) * 0.16; clawY = -0.32 * (up - back); open = lerp(open, 0.6, high); if (down > 0) open *= back; jawX += high * 0.12 + down * (1 - back) * 0.18;
       y += high * Math.sin(age * 60) * 0.012;

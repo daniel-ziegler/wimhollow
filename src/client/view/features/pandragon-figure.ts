@@ -152,7 +152,7 @@ export class PandragonFigure extends BossFigure {
     // The stage counts from the moment at which it rears up, but it looks so only once it is up.
     const stage = this.stage, was = act === 'rears' && age < PANDA.rears.turns ? stage - 1 : stage, base = [POSES.prowls, POSES.stands, POSES.flies][stage - 1]!;
     const breath = Math.sin(time * 2.1), blown = (t: number, wide: number) => Math.exp(-(((age - t) / wide) ** 2));
-    let to: number[], quick = 9, mouth = 0, cheeks = 0, mood: 'open' | 'cross' | 'sleepy' | 'shut' = 'cross', turn = 0, tail = 0, lift = 0, on = 0, tilt = 0, shakes = 0, spins = false, sways = 1;
+    let to: number[], quick = 9, mouth = 0, cheeks = 0, mood: 'open' | 'cross' | 'sleepy' | 'shut' = 'cross', turn = 0, tail = 0, lift = 0, on = 0, tilt = 0, shakes = 0, spins = false, sways = 1, /** How far its wings are folded away, where they would go through its head. */ folds = 0;
     const paw = (i: number, x: number, y: number, z: number, tip = 0) => { const at = PAWS + i * 4; to[at]! += x; to[at + 1]! += y; to[at + 2]! += z; to[at + 3]! += tip; };
     const nod = (by: number, side = 0) => { to[HEAD + 3]! += by; to[HEAD + 4]! += side; };
     /** Leans the front of its body, the neck most. */
@@ -161,10 +161,11 @@ export class PandragonFigure extends BossFigure {
       case 'home': to = [...POSES.asleep]; mood = 'sleepy'; sways = 0.15; to[PUFF] = 0.05 + breath * 0.05; nod(breath * 0.03); break;
       // It goes back to sleep.
       case 'beaten': to = mixed(POSES.sulks, POSES.asleep, over(age, 1.5, 2.8)); quick = 6; mood = age > 0.5 ? 'sleepy' : 'open'; mouth = age > 0.9 && age < 1.6 ? 0.5 : 0; sways = 0.15; to[PUFF]! += breath * 0.05; break;
-      case 'rise': { const up = over(age, 0.7, 1.5); to = mixed(POSES.asleep, base, up); quick = 12; mood = age < 0.45 ? 'sleepy' : 'cross'; mouth = age > 0.9 ? 0.8 : 0; nod(-0.5 * blown(1.25, 0.4)); shakes = age > 1 ? 0.03 : 0; break; }
+      case 'rise': { const up = over(age, 0.7, 1.5); to = mixed(POSES.asleep, base, up); quick = 12; mood = age < 0.45 ? 'sleepy' : 'cross'; mouth = age > 0.9 ? 0.8 : 0; folds = over(age, 0.5, 0.75) * (1 - over(age, 1.55, 1.85)); nod(-0.5 * blown(1.25, 0.4)); shakes = age > 1 ? 0.03 : 0; break; }
       case 'rears': {
         const up = over(age, 0.55, PANDA.rears.turns + 0.1), from = was === 1 ? POSES.prowls : POSES.stands;
         to = mixed(mixed(from, POSES.ball, over(age, 0, 0.5) * (was === 1 ? 0.35 : 1)), stage === 2 ? POSES.looms : POSES.blooms, up); quick = 14; cheeks = over(age, 0.3, 0.75) * (1 - over(age, 0.8, 0.95)); mouth = age > 0.8 && age < 2 ? 1 : 0; mood = age < 0.75 ? 'shut' : 'cross'; shakes = up * 0.05;
+        folds = over(age, 0.4, 0.6) * (1 - over(age, PANDA.rears.turns + 0.2, PANDA.rears.turns + 0.45));
         if (age > PANDA.rears.lasts - 0.5) to = mixed(to, base, over(age, PANDA.rears.lasts - 0.5, PANDA.rears.lasts));
         break;
       }
@@ -278,7 +279,7 @@ export class PandragonFigure extends BossFigure {
       const s = i ? 1 : -1; w.position.copy(back.p).addScaledVector(back.s, -s * 0.6).addScaledVector(back.u, 0.75);
       // Upright its back is behind it, so the wings stand on that. On four legs they stand up from it.
       w.quaternion.setFromRotationMatrix(basis.makeBasis(back.s.clone().negate(), back.t.clone().negate(), back.u.clone().negate())); w.rotateY(s * (0.75 - spread * 0.35)); w.rotateZ(s * ((spread - 0.5) * 0.7 + flap)); w.rotateX(-0.35);
-      w.scale.setScalar(0.75 + spread * 0.25);
+      w.scale.setScalar((0.75 + spread * 0.25) * (1 - 0.8 * folds));
     });
     this.blooming += ((was === 3 ? 1 : 0) - this.blooming) * Math.min(1, seconds * 5); const opens = Math.max(0.001, this.blooming * (1 + 0.12 * Math.sin(time * 2)) * (act === 'blooms' ? 1.25 : 1));
     this.wreath.visible = this.blooming > 0.05; this.wreath.scale.setScalar(Math.min(1, opens));
