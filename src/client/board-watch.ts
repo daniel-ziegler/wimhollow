@@ -2,6 +2,7 @@
 // It only reads what the server says anyway, and the window while that is open. Nothing runs for each picture or movement of the mouse.
 import { MOST_BOARD, MOST_BOARD_LETTERS, type BoardCode, type BoardEntry, type Plain } from '../rules/plays';
 import type { Packed } from '../rules/patchwork';
+import { isFor } from './keys';
 
 type Piece = (string | number)[];
 /** Milliseconds: how long the mouse rests on a patch on offer until that counts as looking at it, and how far apart in pixels a press and its end are for a drag. */
@@ -27,7 +28,7 @@ export class BoardWatch {
   constructor(private readonly now: () => number, private readonly safely: (work: () => void) => void, private readonly full: () => void) {
     const after = (by: string) => { this.by = by; this.byAt = performance.now(); for (const ms of [0, 300]) setTimeout(() => this.safely(() => this.look()), ms); };
     // Only these keys, and only what a button is called in the code.
-    addEventListener('keydown', e => { if (!e.repeat && (e.code === 'KeyP' || e.code === 'Escape')) after(e.code); }, true);
+    addEventListener('keydown', e => { if (!e.repeat && (isFor(e.code, 'patchwork') || e.code === 'Escape')) after(e.code); }, true);
     addEventListener('click', e => this.safely(() => {
       const at = e.target as Element, button = at.closest?.<HTMLElement>('button, [data-at], [role=button]');
       if (!button) return;
