@@ -57,10 +57,12 @@ function covers({ from, to, wide }: Cover, size: number, foot: Spot, spot: Spot)
   // The top of a crown is narrower.
   return down > from * size && down < to * size && Math.abs(across) < wide * size * (down > to * size * 0.85 ? 0.7 : 1);
 }
+/** What could hide something this close to a place, for asking `isHidden` many times there: a land has many thousand trees. */
+export const scenerySeenFrom = ({ map }: Land, { x, z }: Spot, around: number): readonly Scenery[] => map.scenery.filter(s => Math.abs(s.x - x) < MOST + around && Math.abs(s.z - z) < MOST + around && coverOf(s) !== undefined);
 /** Whether a treetop or a bush hides something here, this high above the ground, from the camera. */
-export function isHidden({ map, felled }: Land, { x, z }: Spot, high = 0): boolean {
+export function isHidden({ map, felled }: Land, { x, z }: Spot, high = 0, scenery: readonly Scenery[] = map.scenery): boolean {
   const spot = beside({ x, z }, 0, -high * BEHIND);
-  return map.scenery.some(s => {
+  return scenery.some(s => {
     if (Math.abs(s.x - x) > MOST || Math.abs(s.z - z) > MOST || felled.has(s.id)) return false;
     const cover = coverOf(s);
     return cover !== undefined && covers(cover, s.size, s, spot);

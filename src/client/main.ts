@@ -29,6 +29,7 @@ import { friends, remembers, type Friend } from './friends';
 import { cover } from './solo/words';
 import { FriendsMenu } from './ui/friends-menu';
 import { Game } from './game';
+import { withOneListOfGoals } from './goals';
 import { fightOf } from './fight';
 import { understood } from './newer';
 import { Input } from './input';
@@ -590,7 +591,7 @@ let overBefore = false, keptKeys = false;
 const covers = ['bag', 'bench'].map(id => document.getElementById(id));
 
 view.renderer.setAnimationLoop(() => {
-  try { picture(); } catch (error) {
+  try { withOneListOfGoals(picture); } catch (error) {
     // An old page can fail at what a newer server sends. It must still get to the new version.
     if (reloading) { reloading = false; reloadAndReturn(); }
     throw error;
