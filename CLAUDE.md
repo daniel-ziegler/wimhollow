@@ -8,7 +8,7 @@ Several people change this game at once, each with their own Claude. Keep change
 | --- | --- | --- |
 | `prototype` | The live game's address with `prototype-` in front: `prototype-wimhollow.….workers.dev` | Where new work comes together and is tried. It has worlds and saves of its own |
 | `dev` | The live game's address with `dev-` in front | Only what Tobias's Claudes finish, until Tobias has it merged into `prototype`. If you work for Tobias, read `docs/guide/dev-branch.md` first. Everyone else goes on with `prototype` as below |
-| The lab, named in `src/rules/lab.ts` | The prototype's address with `/?test=feel` and the other test pages | Things to try that aren't in the normal game yet. The one link for trying things, see `docs/guide/test-links.md` |
+| The list of things to try | `/?test=feel` at the address of `dev`. Test links at the prototype's address lead there | The one link for trying things and saying how they feel, with everything that waits for an answer, see `docs/guide/test-links.md` |
 | `alpha` | A Worker of its own, `wimhollow-play`, once it is set up (`docs/deploy.md`, "The alpha") | The free alpha for strangers. Only what someone in the project asks to release goes there |
 | `main` | `wimhollow.….workers.dev` | The live game, with the playthrough. It stands still until someone in the project asks to bring `prototype` over, see `docs/guide/live-game.md` |
 
@@ -207,6 +207,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Equipment: weapon, boots, pendant | `gear.ts` | | `gear.ts`, shown by `bag.ts` |
 | The patchwork board, only in the world `gear` | `patchwork.ts`, `../patchwork.ts` | | `patchwork.ts`, `ui/board-text.ts` |
 | In which order patches come, one idea at a time, only in worlds with gear (`/?test=patches` has all steps, to change, play and approve) | `../patch-order.ts`, `../patch-plan.ts`, `patch-steps.ts`, `patch-lessons.ts`, `patch-tour.ts` | | `patch-lessons.ts`, `client/tags-shown.ts`, `ui/patch-plan.ts`, `ui/patch-tour.ts` |
+| Which patch leads to the next one, and enemies that teach their own trick, on trial (`/?test=rest&item=patch-leads`) | `../patch-leads.ts`, `../patch-tricks.ts`, `teaching.ts`, `leads-try.ts` | | `lead-card.ts`, `client/leads.ts` |
 | Patches between two pieces of gear: what sets off what, only in the world `gear` | `between.ts`, `between-try.ts` to try them, `feel-try.ts` for `?test=feel` | `between.ts`, the light from one piece to the other and on the blade | `between.ts`, `between-try.ts` |
 | Spirit energy, what Shift does with it, and the patches that change it, only in worlds with gear | `../spirit.ts`, `spirit.ts`, `release.ts`, `energy.ts` | `client/spirit.ts` | `spirit.ts` |
 | The White Spirit Pendant, whose Shift gives the boots one more dash and a much shorter cooldown for a while, only in worlds with gear (`/?test=white-pendant`) | `boots.ts`, `release.ts`, `flit.ts` for its element, numbers in `RELEASES` in `../spirit.ts` | `flit.ts` | `dash.ts`, `client/dash.ts` |

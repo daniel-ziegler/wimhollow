@@ -88,7 +88,8 @@ if (parts.includes('plain')) jobs.push(() => run('“Next” through everything 
   page.on('pageerror', e => wrong.push(`error: ${e.message}`)); await tick(1500);
   for (const [i, f] of WAITING.entries()) {
     if (i) { await page.evaluate(() => [...document.querySelectorAll('#newer .bar button')].find(b => b.textContent === 'Next').click()); await tick(300).catch(() => {}); }
-    const there = await page.waitForFunction(name => !document.getElementById('loading') && document.querySelector('#newer .bar .title')?.textContent === name, f.name, { timeout: 60_000, polling: 300 }).then(() => true, () => false);
+    // Asked again and again from here, since a page that loads another one forgets what waits in it.
+    let there = false; for (let n = 0; n < 300 && !there; n++) { there = await page.evaluate(name => !document.getElementById('loading') && document.querySelector('#newer .bar .title')?.textContent === name, f.name).catch(() => false); if (!there) await new Promise(r => setTimeout(r, 300)); }
     if (!there) { wrong.push(`${f.id}: the bar says “${await page.evaluate(() => document.querySelector('#newer .bar .title')?.textContent)}”, not “${f.name}”, at ${page.url()}`); break; }
     await tick(1200);
     if (!page.url().endsWith(linkOf(f)) && !page.url().includes(`about=${f.id}`) && !(i === 0 && page.url().endsWith('/?test=feel'))) wrong.push(`loading ${f.id} again would open something else: ${page.url()}`);
@@ -131,7 +132,7 @@ for (const [part, all] of [['screens', FRESH_SCREENS], ['tonight', FRESH_TONIGHT
   for (let more = 0; opens && !is.open && more < 8; more++) { await it.tick(1000); is = await look(); }
   if (is.title !== f.name) wrong.push(`the bar says “${is.title}”, not “${f.name}”`);
   if (opens && !is.open) wrong.push(`the window “${opens}” isn’t open`);
-  if (!it.page.url().includes(`test=${part}&item=${f.id}`)) wrong.push(`loading it again would open something else: ${it.page.url()}`);
+  if (!it.page.url().includes(`test=${part}&item=${f.id}`) && !ONE_LIST.some(l => l.id === f.id && it.page.url().endsWith(linkOf(l)))) wrong.push(`loading it again would open something else: ${it.page.url()}`);
   says(`/?test=${part}&item=${f.id}`, wrong); await it.close();
 }));
 await Promise.all([0, 1, 2, 3].map(async () => { for (let next; (next = jobs.shift());) await next(); }));
