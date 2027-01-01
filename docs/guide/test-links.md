@@ -171,3 +171,5 @@ If a merge isn't there after ten minutes, compare `/version.json` at the address
 **A puzzle:** `/?stage=cave&puzzle=hogs-small` begins beside the sign of any puzzle, asleep and with only its last move left. The word is a garden's board or the place of stacked stones (`cairns1`), see `rules/features/puzzle-places.ts`. For the first trail use `/?stage=forest-path&puzzle=pen`, and for the mountain `/?stage=mountain&puzzle=mole-1`.
 
 **A new or changed sound or picture for the lab goes in `src/client/` and is imported there, never in `public/`.** The test pages at the prototype's address get only `/assets/…` from the lab (`server/lab.ts`). For a name in `public/` they get the prototype's file, which is older or missing, and nothing says so. Wim's hello was silent because of that.
+
+**An element on a weapon in a `feel` link**, such as `fire.weapon`, puts the greater patch beside the weapon when it fits, so every hit has the element. A lesser one would only work on its Finisher (`turned` in `rules/features/feel-try.ts`).
