@@ -6,8 +6,9 @@ import { STEP_MS } from '../src/rules/config';
 import { doorwayClear, planFor } from '../src/rules/features/building-plan';
 import { isOn, offFlight, onFlight, sizeOf } from '../src/rules/flights';
 import { floorParts, withBelow } from '../src/rules/floor-parts';
+import { lineOf, straighten } from '../src/rules/floor-lines';
 import { Land } from '../src/rules/land';
-import { placeOf } from '../src/rules/spots';
+import { floorAt, placeOf } from '../src/rules/spots';
 import { formOf, isAcross } from '../src/rules/wall-forms';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
@@ -207,6 +208,22 @@ describe('an upper story', () => {
       // Each fills the side where the middle of the house is.
       for (const { wall, across, x, z } of parts) expect(across, `${x}, ${z}`).toBe(formOf(wall.state) === 1 && isAcross(wall, { x: 23.5, z: 20.5 }));
     }
+  });
+  it('lays turned floors that are half a tile off in line, so that all stays covered and nobody gains by it', () => {
+    join('Ada', 5);
+    const adventure = room['adventure']!, me = [...adventure.players.values()][0]!, { land } = adventure, state = { form: 1, turn: 0 };
+    // Two by two in one line, and two in the other that lie over their edge.
+    const around = [...Array(900).keys()].map(i => ({ x: Math.round(me.x) + (i % 30) - 15, z: Math.round(me.z) + Math.floor(i / 30) - 15 })), cells = [[0, 0], [1, 1], [1, -1], [2, 0], [3, 0], [4, 1]] as const;
+    const at = around.find(({ x, z }) => [-1, 0, 1, 2, 3, 4, 5].every(dx => [-2, -1, 0, 1, 2].every(dz => planFor(land, [], 'floor', x + dx, z + dz, 1))))!;
+    for (const [x, z] of cells) adventure.add('floor', at.x + x, at.z + z, state);
+    const spots = [...Array(400).keys()].map(i => ({ x: at.x - 2 + (i % 20) * 0.4 + 0.01, z: at.z - 3 + Math.floor(i / 20) * 0.3 + 0.02 })).filter(p => floorAt(land, p));
+    straighten(adventure);
+    const floors = adventure.thingsOf('floor');
+    expect(new Set(floors.map(lineOf)).size).toBe(1);
+    expect(spots.filter(p => !floorAt(land, p))).toEqual([]);
+    expect(floors.filter(f => !f.state.spare).length).toBeLessThanOrEqual(cells.length);
+    const ids = floors.map(f => f.id); straighten(adventure);
+    expect(adventure.thingsOf('floor').map(f => f.id)).toEqual(ids);
   });
   it('is built by whoever stands on it, and stays while someone is up there', () => {
     const ada = join('Ada', 12), adventure = room['adventure']!, player = [...adventure.players.values()][0]!;

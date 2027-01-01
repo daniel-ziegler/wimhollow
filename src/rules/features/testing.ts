@@ -6,7 +6,7 @@ import { isThingKind } from '../things';
 import { BOSS_KINDS, hurryBoss } from './bosses';
 import { topple } from './cairns';
 import { isRiding } from './canoe';
-import { bring } from './steed';
+import { bring } from './riding';
 import { growHealth, isDown, spawnFoe } from './combat';
 import { forgetEnding } from './ending';
 import { giveNeedle } from './patchwork';

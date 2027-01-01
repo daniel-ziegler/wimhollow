@@ -48,9 +48,9 @@ const quartersOf = (floor: Thing) => cornersOf(floor).flatMap(({ x, z }, i) => E
 /** A room bigger than this many tiles counts as open ground. */
 const LARGEST = 900;
 /**
- * The turned floors that don't show as a whole, with a digit for each of their eighths. Two things take some away:
- * - Another turned floor that was there before and reaches under it.
- * - Walls through its middle. Then only those sides show that are in a room or go on in a whole floor, so none sticks out behind a wall, whichever came first.
+ * The turned floors that don't show as a whole, with a digit for each of their eighths: 1 where it shows. Two things take some away:
+ * - Another turned floor that was there before and reaches under it: 2.
+ * - Walls through its middle: 0. Then only those sides show that are in a room or go on in a whole floor, so none sticks out behind a wall, whichever came first.
  */
 export function shownOf(things: Iterable<Thing>): Map<number, string> {
   const stories: Thing[][] = [[]], found = new Map<number, string>();
@@ -104,7 +104,7 @@ function shownOn(things: readonly Thing[], found: Map<number, string>) {
     const all = quartersOf(f), groupsOf = isParted.has(f) ? all.map(q => (curved.has(name(q.x, q.z)) ? null : groupOf(q))) : null;
     const any = groupsOf?.some(g => g?.stays), most = groupsOf ? Math.max(...groupsOf.map(g => g?.size ?? 0)) : 0;
     // Walls that close in nothing yet: the side with more floor stays.
-    const digits = all.map((q, i) => { const group = groupsOf?.[i]; return owner.get(q.key) === f && (!group || (any ? group.stays : group.size === most)) ? 1 : 0; }).join('');
+    const digits = all.map((q, i) => { const group = groupsOf?.[i]; return group && !(any ? group.stays : group.size === most) ? 0 : owner.get(q.key) === f ? 1 : 2; }).join('');
     if (digits !== WHOLE) found.set(f.id, digits);
   }
 }

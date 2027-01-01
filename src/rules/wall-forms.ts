@@ -19,6 +19,8 @@ export const isLarge = (form: Form) => form === LARGE_CURVE || form === LARGE_CU
 export const isAslant = (form: Form) => form >= CURVE_45;
 /** The same curve without the 45 degrees. */
 export const plainOf = (form: Form): Form => (isAslant(form) ? form - 2 as Form : form);
+/** Which way it goes from one end to the other, in eighths of a turn from 0 to 3, whether it bends between them or not. A door or a window fits a wall that has its own. */
+export const angleOf = (form: Form, turn: number): number => (Math.abs(turn) % 2) * 2 + (form === STRAIGHT || isAslant(form) ? 0 : 1);
 /** What a piece of each form costs, in straight ones. */
 export const FORM_COSTS = [1, 1, 1, 3, 1, 2] as const;
 export const isForm = (value: unknown): value is Form => value === 0 || value === 1 || value === 2 || value === 3 || value === 4 || value === 5;
