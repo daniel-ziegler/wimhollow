@@ -127,7 +127,9 @@ function lineUp(map: WorldMap): (Spot & { gate: string })[] {
   const { doors, trails, from: stageFrom } = hedgeOf(map), edge = (at: Spot) => toGrove(map, at);
   const slope = ({ x, z }: Spot) => { const gx = edge({ x: x + 0.01, z }) - edge({ x: x - 0.01, z }), gz = edge({ x, z: z + 0.01 }) - edge({ x, z: z - 0.01 }), long = Math.hypot(gx, gz); return { x: gx / long, z: gz / long }; };
   const settle = (at: Spot) => { for (let i = 0; i < 4; i++) { const s = slope(at), off = edge(at); at = { x: at.x - s.x * off, z: at.z - s.z * off }; } return at; };
-  const [mouth, next] = trailFrom(map, 'first') as [Spot, Spot], found: (Spot & { gate: string })[] = [];
+  const [mouth, next] = trailFrom(map, 'first'), found: (Spot & { gate: string })[] = [];
+  // Land without the first trail, such as that of some test pages, has no brambles either.
+  if (!mouth || !next) return found;
   const into = { x: next.x - mouth.x, z: next.z - mouth.z };
   const gateAt = (at: Spot) => (map.places ? doors.find(d => far(at, toSpot(d.at)) < d.reach)?.gate ?? '' : (at.x - mouth.x) * into.x + (at.z - mouth.z) * into.z < 0 ? 'first' : '');
   // Around the edge in small steps, back to where it began.

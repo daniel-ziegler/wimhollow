@@ -8,7 +8,7 @@ import { STACKINGS } from '../../stacking';
 import { Batch } from '../ink';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
-import { paved, SAYS, topOf } from './ancient';
+import { paved, SAYS, topOf, windings } from './ancient';
 import { rises } from './rising';
 import type { Game } from '../../game';
 import { bare, join, part, put } from '../shapes';
@@ -141,6 +141,12 @@ function band(which: number, size: number): THREE.BufferGeometry {
   for (let i = 0; i < SIDES; i++) for (const [o, y, p, z] of [[1.0, 0.045, 1.085, 0.09], [1.085, 0.09, 1.0, 0.15]] as const) to.push(at(i, o, y), at(i + 1, o, y), at(i, p, z), at(i + 1, o, y), at(i + 1, p, z), at(i, p, z));
   return faces(to);
 }
+/** The outline of a stone, flat, for the light that leaves its seam. */
+function edge(which: number, size: number): THREE.BufferGeometry {
+  const around = corners(which, size)[1]!, to: THREE.Vector3[] = [], at = (i: number, out: number) => { const p = around[i % SIDES]!; return new THREE.Vector3(p.x * out, 0, p.z * out); };
+  for (let i = 0; i < SIDES; i++) to.push(at(i, 0.99), at(i, 1.1), at(i + 1, 1.1), at(i, 0.99), at(i + 1, 1.1), at(i + 1, 0.99));
+  return faces(to);
+}
 /** Drawn bright: the lit mark, and on all but the lowest stone a golden seam with a line down to the mark below. */
 const lit = (which: number, size: number, seam: boolean) => {
   const r = RADIUS[size]!, parts = carved(which, size, MARKS[which]!.lit, 0.012);
@@ -186,10 +192,11 @@ function pilesAt(game: Game, placeId: CairnPlace): Scene {
   // Where the lifted stones may land: pale, or gold where they would lock or finish a cairn.
   const chalk = [0xfff3c0, golds[1]].map((color, gold) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: gold ? 0.75 : 0.42, depthWrite: false }));
   const ghosts = RADIUS.slice(1).map((_, i) => chalk.map(paint => { const mesh = new THREE.InstancedMesh(rough(0, i + 1), paint, 4); mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 2; group.add(mesh); return mesh; }));
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.7, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: golds[3], transparent: true, depthWrite: false }));
+  const ring = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: golds[3], transparent: true, depthWrite: false }));
+  const edges = new Map<number, THREE.BufferGeometry>(), edgeOf = (id: number) => { let e = edges.get(id); if (!e) edges.set(id, e = edge(Math.floor(id / 10), id % 10)); return e; };
   group.add(ring);
   // An empty slab glows while a whole cairn stands on other stones and needs one of its own.
-  const calls = new THREE.InstancedMesh(new THREE.RingGeometry(0.4, 0.55, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: golds[2], transparent: true, depthWrite: false }), 4);
+  const calls = new THREE.InstancedMesh(windings().scale(0.76, 1, 0.76), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: golds[2], transparent: true, depthWrite: false }), 4);
   calls.count = 0; calls.frustumCulled = false; group.add(calls);
   const going = new Map<number, Going>(), alight = new Set<number>();
   let middle = { x: 0, z: 0 };
@@ -276,12 +283,12 @@ function pilesAt(game: Game, placeId: CairnPlace): Scene {
         for (let size = board.sizes; size > 0; size--) put(which * 10 + size, at(across, 0.12 + (board.sizes - size) * LOCKED * SMALL, down + 0.12), SMALL, true, size < board.sizes, false, 0);
       }
 
-      // Sparks fly out from a new lock, and a ring from its seam.
+      // Sparks fly out from a new lock, and light in the shape of the stone from its seam.
       ring.visible = false;
       for (const { what, stones, began } of acts) {
         const s = (now - began) / 520, top = stones.at(-1), g = top === undefined ? undefined : going.get(top);
         if (what !== 'lock' || s < 0 || s > 1 || !g) continue;
-        ring.visible = true; ring.position.set(g.to.x, g.to.y + 0.05, g.to.z); ring.scale.setScalar(0.6 + s * 1.3); ring.material.opacity = 1 - s;
+        ring.visible = true; ring.geometry = edgeOf(top!); ring.position.set(g.to.x, g.to.y + 0.05, g.to.z); ring.scale.setScalar(1 + (1 - (1 - s) ** 3) * 0.75); ring.material.opacity = 1 - s;
         for (let n = 0; n < 9; n++) { const a = n * 0.698, far = 0.4 + s * 0.75; show('spark', place(new THREE.Vector3(g.to.x + Math.cos(a) * far, g.to.y + 0.15 + Math.sin(s * Math.PI) * 0.4 + (n % 3) * 0.1, g.to.z + Math.sin(a) * far), 1.2 * (1 - s) + 0.001)); }
       }
 
