@@ -146,10 +146,10 @@ export const SOFT = { from: 1, part: 0.5, quickest: 2, least: 0.25, shortest: 0.
 export const shortestOf = (alone: number, slot: WearSlot) => Math.max(alone * SOFT.shortest, slot === 'boots' ? SOFT.dash : 0);
 /** The cooldown of a right click or of Shift, with a board. */
 export const waitWith = (alone: number, { quicker, cools = 0 }: { quicker: number; cools?: number }) => Math.max(alone * SOFT.shortest, (alone / quicker) * (1 - cools));
-/** The Cuckoo Clock: so many milliseconds sooner, and how long until a Finisher does it again, because some weapons have nothing but Finishers. */
-export const TICK = { sooner: 2000, every: 1500 } as const;
-/** The Daisy Chain: so many milliseconds sooner each time, without a rest. leaves: all of them together never leave less than this part of a cooldown. No tooltip says so. Without it a dash was back about every second. */
-export const DAISY = { sooner: 1000, leaves: 0.5 } as const;
+/** The Cuckoo Clock: so many milliseconds sooner for each Finisher that hits. Nothing that makes a cooldown shorter at a moment rests or stops at a least, because Tobias wants it to do what it says every time. So if a build goes on forever, these numbers get smaller. */
+export const TICK = { sooner: 1000 } as const;
+/** The Daisy Chain: so many milliseconds sooner each time. */
+export const DAISY = { sooner: 1000 } as const;
 /** Charms that do something at one moment and not all the time, so that a Daisy Chain can hear them. Whoever does it calls acted() in features/build.ts. Every patch of a chain and every patch between two pieces of gear counts too. */
 export const ACTS: ReadonlySet<ItemId> = new Set<ItemId>(['lucky_penny', 'stag_beetle', 'spinning_top', 'grasshopper', 'cuckoo_clock', 'swallow', 'turtle', 'red_kerchief', 'kettle_drum']);
 const soft = (n: number) => (n > 1 + SOFT.from ? 1 + SOFT.from + (n - 1 - SOFT.from) * SOFT.part : n), tidy = (n: number) => Math.round(n * 1000) / 1000;
@@ -862,7 +862,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     for (const r of follow(pointsAt(id, [infos[id]!.cells.length - 1, R]), id, 0, [], true)) {
       const front = r.to === null ? undefined : cores.get(r.to), patch = r.to !== null && !front;
       if (patch) beams.add(`${r.from}:${r.nth}`);
-      const waits = front ? slotOf(front.placed) === 'boots' || slotOf(front.placed) === 'pendant' || (slotOf(front.placed) === 'weapon' && rightWait(front.item) > 0) : patch && moments.some(m => m.from === r.to);
+      const waits = front ? slotOf(front.placed) === 'boots' || slotOf(front.placed) === 'pendant' || (slotOf(front.placed) === 'weapon' && rightWait(front.item) > 0) : patch && moments.some(m => m.from === r.to && m.gives !== 'sooner');
       if (!waits || (source === null && !fed.has(id))) { show(r, 'off', null); continue; }
       if (taken(r) || (front && front.used >= front.links)) { show(r, 'full', null); full = true; continue; }
       works = true; show(r, 'on', null); carry(r, null);

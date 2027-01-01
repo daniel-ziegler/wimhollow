@@ -173,14 +173,14 @@ export const abilities: StartScreen = app => {
     const kind = energy()!, { surge, drums } = releaseOf(game);
     shift = 0;
     // One Surge at a time. Whoever presses again sees and hears that it is there, and what takes it.
-    if (kind === 'blue' && hasRight(heldIn(game.worn, 'offhand')) && surge && !drums) { sent = now; app.foretell('release', { by: game.you, kind, ms: null, again: true }); app.say('Your Surge is ready. Your next right click uses it.'); return; }
+    if (kind === 'blue' && surge && !drums) { sent = now; app.foretell('release', { by: game.you, kind, ms: RELEASES.blue.lasts, again: true }); app.say('Your Surge is ready. Your next strike uses it.'); return; }
     // The server says why this comes to nothing.
-    if (kind === 'blue' && !hasRight(heldIn(game.worn, 'offhand'))) { press('pendant', keyAim(app)); return; }
+    if (kind === 'blue' && !game.worn.weapon) { press('pendant', keyAim(app)); return; }
     if (kind === 'white' && !dash.boots) { press('pendant', keyAim(app)); return; }
     sent = now;
     const cut = fight.interrupt(now), pendant = pieceNow(`${kind}_pendant`), dashes = dashesWith(pendant?.drums), element = pendant?.elements[0];
     app.ask('abilities', { press: 'pendant', dir: Math.round((fight.looks.get(game.you) ?? game.position.facing) * 1000) / 1000, ...(cut && { cut }) });
-    app.foretell('release', { by: game.you, kind, ms: kind === 'blue' ? null : RELEASES[kind].lasts, ...(kind === 'blue' && drums && { drums }), ...(kind === 'white' && { dashes }), ...(element && { element }) });
+    app.foretell('release', { by: game.you, kind, ms: RELEASES[kind].lasts, ...(kind === 'blue' && drums && { drums }), ...(kind === 'white' && { dashes }), ...(element && { element }) });
     if (kind === 'white') dash.flit(now, dashes, RELEASES.white.lasts);
     if (heldIn(game.worn, 'offhand') === 'moonwood_lantern') app.foretell('harp', { t: 'plays', who: game.you, song: playsNow(game).song, ready: true });
     if (kind === 'yellow') fight.hasten(1 + rushWith(pieceNow('yellow_pendant')?.efficacy).quicker);
@@ -264,7 +264,7 @@ export const abilities: StartScreen = app => {
       // A beam has nothing to wait for. Its slot is lit for as long as it is on.
       // With the newer kind of gear the weapon's slot never dims, not even for a slow swing, because the only wait there is belongs to the right click.
       const surge = energy() === 'blue' && releaseOf(game).surge;
-      signs.show('weapon', fight.channels ? { left: 0, every: 0, on: fight.channel } : SPIRIT.on || swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
+      signs.show('weapon', { surge, ...(fight.channels ? { left: 0, every: 0, on: fight.channel } : SPIRIT.on || swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing) });
       const second = { surge: surge || (heldIn(game.worn, 'offhand') === 'moonwood_lantern' && playsNow(game).ready), ...(ghostOut() ? { left: 0, every: 0, on: true } : waitOf('offhand', now)), short: !affords(now), locked: locked(), ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }) };
       // With the newer kind of gear the right click has a sign of its own, so that the weapon never looks as if all of it had to wait.
       if (SPIRIT.on) { signs.show('right', second); if (has('offhand')) signs.show(slots.offhand.button, second); } else signs.show('offhand', second);

@@ -72,7 +72,7 @@ export function stateEffects(e: Element, bends: readonly Bend[] = []): Effect[] 
 export function releaseEffects(energy: Energy, efficacy = 1): Effect[] {
   const { yellow, blue, white } = RELEASES, rush = rushWith(efficacy);
   if (energy === 'white') return [{ does: stat('charge', white.dashes, true), lasts: white.lasts }, { does: stat('dash', -white.sooner), lasts: white.lasts }];
-  return energy === 'yellow' ? [{ does: stat('attack', rush.quicker), lasts: yellow.lasts }, { when: 'hit', does: { k: 'gain', much: rush.gives }, once: true }] : [{ when: 'right_next', does: stat('both', blue.stronger - 1) }];
+  return energy === 'yellow' ? [{ does: stat('attack', rush.quicker), lasts: yellow.lasts }, { when: 'hit', does: { k: 'gain', much: rush.gives }, once: true }] : [{ when: 'strike_next', does: stat('both', blue.stronger - 1), waits: blue.lasts }];
 }
 
 // ---- patches ----
@@ -114,7 +114,7 @@ export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlo
   if (dares) { add({ k: 'taunt' }, { when: 'dash_hit', to: 'enemy', lasts: TOUGH.dares.taunts }); add({ k: 'grudge', much: TOUGH.dares.grudge }, { when: 'dash_hit' }); add(stat('armor', dares, true), { when: 'dash_hit', lasts: TOUGH.dares.lasts }); }
   if (bleeds) add({ k: 'pays', health: ENERGY_PATCHES.health, least: ENERGY_PATCHES.spares });
   if (hastens) add(stat(slot ? HASTENED[slot] : 'press', -hastens));
-  if (ticks) add({ k: 'sooner', ms: TICK.sooner * ticks, of: 'both' }, { when: 'finisher', rests: TICK.every });
+  if (ticks) add({ k: 'sooner', ms: TICK.sooner * ticks, of: 'both' }, { when: 'finisher' });
   if (twice) { if (slot) add(slot === 'boots' ? stat('charge', 1, true) : stat('both', TWICE.part)); else add({ k: 'by', of: [['weapon', stat('both', TWICE.part)], ['boots', stat('charge', 1, true)]] }); }
   if (simmers) { const slow: Does = { k: 'simmers', part: simmers, ms: (SIMMER.parts - 1) * SIMMER.beat }, runs: Does = { k: 'runs', part: simmers, ms: RUN.steps * STEP_MS }; add(slot ? (slot === 'boots' ? runs : slow) : { k: 'by', of: [['weapon', slow], ['boots', runs]] }); }
   if (mends) add({ k: 'heal', much: BALM.heals }, { to: 'group', within: BALM.reach });
@@ -196,7 +196,7 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
     if ('pull' in sewn) all.push(...changeEffects(sewn.pull, { at: 'front' }), PAYS, ...(sewn.free ? changeEffects(sewn.free, { when: 'no_red' }) : [{ when: 'no_red', does: { k: 'nothing' }, bad: true } satisfies Effect]));
     if ('push' in sewn) all.push(...changeEffects(sewn.push, { at: 'front' }), PAYS, { at: 'back', what: 'patch', does: { k: 'stops' } });
     if ('moment' in sewn) {
-      const weapon = momentDoes(sewn.moment, 'weapon'), pendant = momentDoes(sewn.moment, 'pendant'), on: Partial<Effect> = { when: 'trigger', at: 'front', rests: MOMENT.every };
+      const weapon = momentDoes(sewn.moment, 'weapon'), pendant = momentDoes(sewn.moment, 'pendant'), on: Partial<Effect> = { when: 'trigger', at: 'front', ...(sewn.moment !== 'sooner' && { rests: MOMENT.every }) };
       if (sewn.moment === 'sooner') all.push({ ...on, does: { k: 'by', of: [['weapon', { k: 'sooner', ms: MOMENT.sooner, of: 'right' }], ['boots', momentDoes(sewn.moment, 'boots').does], ['pendant', pendant.does]] } }); else all.push({ ...on, ...weapon, next: sewn.moment === 'mends' ? 'use' : 'either' });
     }
     if ('hurries' in sewn) all.push({ at: 'starts', what: 'patch', does: { k: 'heard' } }, { when: 'trigger', at: 'front', what: 'any', does: { k: 'sooner', ms: DAISY.sooner } });
@@ -252,8 +252,8 @@ export const usedBy = (item: ItemId): keyof typeof WHENS => (wearOf(item) === 'b
 /** Whether a main hand's right click triggers patches as its Finisher does. The bolts of the Silver Staff don't, because magic-bolt.ts counts them as a move of their own. */
 export const rightTriggers = (item: ItemId) => item !== 'storm_staff';
 /** When the element of a pendant gets onto enemies. */
-const PUTS = { yellow: 'shift_hit', blue: 'right_next', white: 'dash_hit' } as const satisfies Record<Energy, unknown>;
-/** What an element does to a piece. Boots hit nobody themselves: a ring runs out from where the dash ends. A pendant puts it on with what Shift does: on top of every hit in a Rush, once with the right click that takes a Surge, and with the dashes of a Flit. */
+const PUTS = { yellow: 'shift_hit', blue: 'strike_next', white: 'dash_hit' } as const satisfies Record<Energy, unknown>;
+/** What an element does to a piece. Boots hit nobody themselves: a ring runs out from where the dash ends. A pendant puts it on with what Shift does: on top of every hit in a Rush, once with the strike that takes a Surge, and with the dashes of a Flit. */
 export function elementOn({ item, stronger, embers, might = 1 }: Pick<SlotBuild, 'item' | 'stronger' | 'embers' | 'might'>, element: Element): Effect[] {
   const energy = energyIn(item), puts: Does = { k: 'stack', state: element, many: round((ELEMENTALS[element].hold.marks?.each ?? 1) * might * (energy === 'yellow' || energy === 'blue' ? RELEASES[energy].stacks : 1)) };
   if (wearOf(item) === 'boots') return [{ when: 'dash_end', does: { k: 'damage', much: RING.damage * stronger }, to: 'all', within: ringOf(item) }, { when: 'dash_end', does: puts, to: 'hit' }];
