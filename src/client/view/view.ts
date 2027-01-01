@@ -28,7 +28,7 @@ import { Outline } from './outline';
 import { Shaders } from './shaders';
 import { COLORS } from './palette';
 import { gently } from './ahead';
-import { PeopleView } from './people';
+import { PARTS_SEEN, PeopleView } from './people';
 import { PICTURE, FADE, LAMPLIGHT, lightLamps, moment, shine, weather, showMoons, type Lamp } from './sky';
 import { putInPlace } from './placing';
 import { standOn } from './decks';
@@ -421,7 +421,7 @@ export class View {
       lap('shaders');
       this.renderer.render(this.scene, this.camera);
       // For scripts/cut-off.mjs, which draws each effect once more by itself and looks at its edges.
-      (window as { drawnFor?: (all: object) => void }).drawnFor?.({ renderer: this.renderer, scene: this.scene, camera: this.camera, ShaderMaterial: THREE.ShaderMaterial, WebGLRenderTarget: THREE.WebGLRenderTarget });
+      (window as { drawnFor?: (all: object) => void }).drawnFor?.({ limbs: PARTS_SEEN, renderer: this.renderer, scene: this.scene, camera: this.camera, ShaderMaterial: THREE.ShaderMaterial, WebGLRenderTarget: THREE.WebGLRenderTarget });
       this.shaders.show();
       lap('drawing');
       this.over?.draw(this.renderer, this.camera, this.width, this.height); info.autoReset = false;

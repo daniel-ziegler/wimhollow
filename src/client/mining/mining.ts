@@ -32,7 +32,7 @@ import type { Panel } from './panel';
 import { finished, gently } from '../view/ahead';
 import { Cracks, RockKind, TINTS, TO_CAMERA, type Shell } from './rock';
 import { MiningSounds } from './sounds';
-import { aimAt, biting, falling, flung, raised, type Aim } from './swing';
+import { aimAt, biting, falling, flung, raised, takesOut, type Aim } from './swing';
 
 /** The small boulders that lie everywhere, see rules/features/boulders.ts. */
 const LOOSE = [[0.7, 0.68, 0.64], [0.78, 0.76, 0.7], [0.88, 0.84, 0.78]] as const;
@@ -91,7 +91,7 @@ interface Rock {
 }
 interface Blow { rock: Rock; corner: number; aim: Aim; quality: Quality; streak: number; /** How far the rock is after it. */ work: number; from: number; strain: number; /** Which way they looked before. */ turn: number; /** The rock is too hard for the pickaxe. */ bounces?: true }
 /** Someone with a pickaxe in their hands. */
-interface Miner { pick: PickId; arm: { up: number; strain: number }; turn: number; blow: Blow | null; /** The last blow, while the pickaxe is still in the rock or on its way up. */ last: { aim: Aim; at: number; holds: number; lift: number; flung?: true } | null; rock: Rock | null; touched: number }
+interface Miner { /** How far the tool is out, from 0 on the back to 1 in the hand. */ out: number; /** Nothing of it shows. */ rests: boolean; pick: PickId; arm: { up: number; strain: number }; turn: number; blow: Blow | null; /** The last blow, while the pickaxe is still in the rock or on its way up. */ last: { aim: Aim; at: number; holds: number; lift: number; flung?: true } | null; rock: Rock | null; touched: number }
 interface Flying { shell: Shell; floor: number; at: THREE.Vector3; speed: THREE.Vector3; turn: THREE.Quaternion; axis: THREE.Vector3; spin: number; age: number; life: number }
 interface Drop { item: ItemId; to: number; floor: number; size: number; at: THREE.Vector3; speed: THREE.Vector3; age: number; waits: number; landed: boolean; turn: number }
 
@@ -256,7 +256,7 @@ export class Mining implements Scene {
   // ---- what people press ----
   private get me() { return this.game.people.get(this.game.you); }
   private get mine() { return this.minerOf(this.game.you); }
-  private minerOf(id: number): Miner { let m = this.miners.get(id); if (!m) this.miners.set(id, m = { pick: 'pick_stone', arm: { up: 0, strain: 0 }, turn: 0, blow: null, last: null, rock: null, touched: -1e9 }); return m; }
+  private minerOf(id: number): Miner { let m = this.miners.get(id); if (!m) this.miners.set(id, m = { out: 0, rests: true, pick: 'pick_stone', arm: { up: 0, strain: 0 }, turn: this.game.people.get(id)?.shown.facing ?? 0, blow: null, last: null, rock: null, touched: -1e9 }); return m; }
   /** The pickaxe you would use, or null. */
   get pick() { return bestPick(this.game.bag); }
   /** Whether it is good enough for this rock. */
@@ -562,10 +562,11 @@ export class Mining implements Scene {
     arm.up = clamp(arm.up + (wants ? blow ? 1000 / FEEL.raise : 4.5 : -2.6) * seconds);
     const lifts = last ? clamp((now - last.at - last.holds) / last.lift) : 1;
     who.lunge = null;
-    if (!blow && lifts >= 1 && arm.up <= 0 && !(own && this.breathless)) { if (!own && now - m.touched > 4000) this.miners.delete(id); return; }
+    if (!blow && lifts >= 1 && arm.up <= 0 && (m.rests || m.out <= 0) && !(own && this.breathless)) { m.rests = true; m.out = who.drawn; if (!own && now - m.touched > 4000) this.miners.delete(id); m.turn = who.shown.facing; return; }
     if (own && this.pick) m.pick = this.pick;
-    who.holds = m.pick; who.drawn = 1; who.off = null;
-    if (rock && !blow && !(own && this.going)) { const to = Math.atan2(rock.x - who.shown.x, rock.z - who.shown.z); if (!last || now > last.at + last.holds) m.turn += wrap(to - m.turn) * (1 - Math.exp(-seconds * 12)); } else if (!blow) m.turn = who.shown.facing;
+    m.rests = false; m.out = takesOut(m.out, !!(wants || blow) || lifts < 1 || arm.up > 0.6, seconds);
+    who.holds = m.pick; who.drawn = m.out; who.off = null;
+    if (rock && wants && !blow && !(own && this.going)) { const to = Math.atan2(rock.x - who.shown.x, rock.z - who.shown.z); if (!last || now > last.at + last.holds) m.turn += wrap(to - m.turn) * (1 - Math.exp(-seconds * 12)); } else if (!blow) m.turn += wrap(who.shown.facing - m.turn) * (1 - Math.exp(-seconds * 14));
     let lean = 0;
     const lunge = (blow ?? last)?.aim.lunge;
     if (blow && now >= blow.from) {

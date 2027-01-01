@@ -55,7 +55,7 @@ function mark() {
 function live(game: Game): Scene {
   const group = new THREE.Group(), boats = new Batch(hull()), wakes = [wake()], sign = mark();
   group.add(sign.group, boats.group, wakes[0]!.mesh); wakes[0]!.mesh.visible = false;
-  let rides: { who: number; ride: Ride; began: number }[] = [];
+  let rides: { who: number; ride: Ride; began: number; /** Which way they are drawn. They turn to the boat, in it and out of it, and never within one picture. */ turn?: number }[] = [];
   return {
     group, grounded: true, early: true,
     welcome() { rides = []; },
@@ -71,10 +71,13 @@ function live(game: Game): Scene {
       if (to && sign.group.visible) { sign.group.position.set(to.x, 0.02 + 0.02 * sin(now / 900), to.z); sign.group.rotation.y = to.way; sign.paint.opacity = MARK.clear + MARK.breathes * sin(now / 700); }
       const river = game.land.map.wild?.river, places: THREE.Matrix4[] = [];
       let used = 0;
-      if (river) for (const { who, ride, began } of rides) {
+      if (river) for (const rode of rides) {
+        const { who, ride, began } = rode;
         const person = game.people.get(who), lane = laneOf(river, ride.berth);
         if (!person || !lane) continue;
         const t = min((now - began) / 1000, lasts(lane, ride)), at = ridingAt(lane, ride, t), { canoe, sits, speed, turns } = at, fast = speed / 14, body = { x: at.x, z: at.z, facing: at.facing };
+        const was = rode.turn ?? person.pose?.turn ?? person.shown.facing;
+        rode.turn = was + Math.atan2(sin(at.facing - was), Math.cos(at.facing - was)) * (1 - Math.exp(-elapsed / 60));
         if (who === game.you) game.carry(body); else { person.shown = body; person.walking = false; }
         // It rocks a little, and leans into the bends.
         const rocks = 0.035 * sin(t * 2.1) + 0.02 * sin(t * 3.7 + 1), leans = max(-0.2, min(0.2, -turns * 0.13)) + rocks * (0.4 + 0.6 * fast), bobs = 0.018 * sin(t * 4.3) * fast + 0.012 * sin(t * 1.9);
@@ -83,7 +86,7 @@ function live(game: Game): Scene {
         // They sit on the middle seat with a hand on each side, sway with the boat and look around now and then.
         const looks = 0.32 * sin(t * 0.55) * sin(t * 0.21 + 1);
         person.pose = {
-          afloat: true, lift: at.y + (bobs + SEAT) * sits, drop: 2.5 * sits, turn: at.facing, twist: sits * looks, lean: sits * (0.03 * sin(t * 1.3) - 0.05 * fast), bend: 0,
+          afloat: true, lift: at.y + (bobs + SEAT) * sits, drop: 2.5 * sits, turn: rode.turn, twist: sits * looks, lean: sits * (0.03 * sin(t * 1.3) - 0.05 * fast), bend: 0,
           arms: [{ up: 0.3 * sits, out: 0.34 * sits }, { up: 0.3 * sits, out: 0.34 * sits }],
         };
         person.drawn = 0; person.empty = true;

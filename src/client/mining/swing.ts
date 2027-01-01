@@ -68,3 +68,6 @@ export function flung(aim: Aim, t: number, turn: number): Pose {
 }
 /** In the rock. It sinks in a little further while it is held there. */
 export const biting = (aim: Aim, t: number): Pose => poseOf(each(DOWN, [0.34, 0.42, 3.3, 1, 0, 0, 0.55, 0.5], out3(t)), arc(aim.angle - 0.035 * out3(t), aim.far), aim.turn);
+
+/** How far a tool is out after this picture: from the back to the hand before the first blow, and back again a little slower. */
+export const takesOut = (out: number, busy: boolean, seconds: number): number => clamp(out + seconds / (busy ? 0.15 : -0.3));
