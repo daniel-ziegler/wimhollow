@@ -30,9 +30,11 @@ import { cookingCard, isAboutDish, isDishSort, topCooking, type DishSort } from 
 import { menus } from '../menus-on';
 import './menus.css';
 import './at-bench.css';
-import { firstCraft, professionsPage } from '../professions-page';
+import { BUILDING, homeWaits } from '../home-building';
+import { firstCraft, professionsPage, type Trade } from '../professions-page';
 import { stacksGrow, waiting as picksOf } from '../../skills';
-import { CRAFT_IDS, isCraft, isKnack, type Craft } from '../../../rules/professions';
+import { isComfort } from '../../../rules/house-levels';
+import { CRAFT_IDS, isCraft, isKnack } from '../../../rules/professions';
 import { HOME } from '../../home';
 import { levelRow } from '../level-row';
 import { Leaves, star } from '../leaves';
@@ -258,7 +260,7 @@ export const bag: StartScreen = app => {
   let unfolded = false, bold = false;
   /** The section above the slots that shows all it has. */
   let spread: Section | null = null;
-  let wide = false, open = false, page: 'items' | 'board' | 'recipes' | 'cooking' | 'outfits' | 'professions' = 'items', trade: Craft = CRAFT_IDS[0]!, find: ItemId | null = null, recipesBy: RecipeSort = 'kind', dishesBy: DishSort = 'known', dish: DishId | 'how' | null = null, group: Kind | null = null, shown: RecipeId | null = null, note = '';
+  let wide = false, open = false, page: 'items' | 'board' | 'recipes' | 'cooking' | 'outfits' | 'professions' = 'items', trade: Trade = CRAFT_IDS[0]!, find: ItemId | null = null, recipesBy: RecipeSort = 'kind', dishesBy: DishSort = 'known', dish: DishId | 'how' | null = null, group: Kind | null = null, shown: RecipeId | null = null, note = '';
   /** Whether the patchwork has a window of its own. */
   let apart = kept.read<boolean>('board-apart') === true;
   /** The bag's own window was closed, while the patchwork beside it stays open. */
@@ -560,7 +562,7 @@ export const bag: StartScreen = app => {
   /** The other menus, with their keys, each in the place that the arrangement gives it. */
   const ARROW = (down: boolean) => `<svg viewBox="0 0 24 14" aria-hidden="true"><path d="${down ? 'm4 3 8 8 8-8' : 'm4 11 8-8 8 8'}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const nameOf = (id: MenuId) => ({ board: 'Patchwork', recipes: 'Crafting', cooking: 'Cooking', professions: 'Professions' })[id];
-  const waitsIn = (id: MenuId) => (id === 'board' ? (canSew(game) ? newPatches.size : 0) : id === 'recipes' ? fresh().length : id === 'professions' ? CRAFT_IDS.filter(craft => picksOf(craft).length).length : 0);
+  const waitsIn = (id: MenuId) => (id === 'board' ? (canSew(game) ? newPatches.size : 0) : id === 'recipes' ? fresh().length : id === 'professions' ? CRAFT_IDS.filter(craft => picksOf(craft).length).length + Number(homeWaits() > 0) : 0);
   const has = (id: MenuId) => (id === 'board' ? boardPage() !== null : id === 'cooking' ? cookbook.has : true);
   const onPage = (id: MenuId) => open && !chest() && page === id;
   const allMenus = () => (Object.keys(MENU_KEYS) as MenuId[]).filter(has);
@@ -929,7 +931,7 @@ export const bag: StartScreen = app => {
     if (open && wide !== (page === 'board')) { wide = page === 'board'; itemsPane.place(); }
     if ((own || page === 'board') && newPatches.size) { newPatches.clear(); kept.write('new-patches', []); draw(); return; }
     const waits = +newPocket.waits + newPatches.size;
-    const joined = menus.joined, tab = small() ? page : joined ? page === 'cooking' ? 'recipes' : page === 'outfits' ? 'items' : page : page, choices = CRAFT_IDS.filter(id => picksOf(id).length).length;
+    const joined = menus.joined, tab = small() ? page : joined ? page === 'cooking' ? 'recipes' : page === 'outfits' ? 'items' : page : page, choices = waitsIn('professions');
     const pages = at ? ['items'] as const : small() ? [...allMenus(), ...(page === 'outfits' ? ['outfits'] as const : [])] : (['items', 'board', 'recipes', 'cooking', 'outfits', 'professions'] as const).filter(id => (id !== 'board' || (board && !own)) && (id !== 'cooking' || (cookbook.has && !joined)) && (id !== 'outfits' || !joined) && (id !== 'professions' || joined)), names = { professions: `Professions${choices ? sign(choices) : ''}`, items: 'Inventory', board: `Patchwork<kbd aria-hidden="true">P</kbd>${waits ? sign(waits) : ''}`, recipes: `Recipes${isNew ? sign(isNew) : ''}`, cooking: 'Cooking', outfits: 'Outfits' }, keyed = (id: keyof typeof names) => (small() && (id === 'recipes' || id === 'cooking' || id === 'professions') ? `${id === 'recipes' ? nameOf(id) + (isNew ? sign(isNew) : '') : names[id]}<kbd aria-hidden="true">${MENU_KEYS[id]}</kbd>` : names[id]);
     const button = (what: string, label: string, icon: string) => `<button type="button" class="${what}" data-at="${what}" data-${what} aria-label="${label}" title="${label}">${icon}</button>`;
     put(itemsPane.body, `<div class="tabs ${pages.length > 3 ? 'four' : ''} ${pages.length > 4 ? 'five' : ''}" role="tablist">${pages.map(id => `<button type="button" role="tab" data-at="page-${id}" data-page="${id}" aria-selected="${tab === id}">${keyed(id)}</button>`).join('')}</div>
@@ -1320,7 +1322,8 @@ export const bag: StartScreen = app => {
     else if (data.unclad !== undefined) { app.ask('outfits', { wear: null }); seenFor = 0; }
     else if (data.puton !== undefined) { app.ask('outfits', { wear: seen }); seenFor = 0; }
     else if (data.page) { carry.let(); if (data.page === 'outfits') { seen = clad(); seenFor = 0; } if (data.page === 'professions') trade = firstCraft(); page = data.page === 'recipes' || data.page === 'cooking' || data.page === 'outfits' || data.page === 'board' || data.page === 'professions' ? data.page : 'items'; shown = dish = find = null; trail = []; }
-    else if (isCraft(data.profession)) { trade = data.profession; find = null; draw(); main.querySelector('.craft')?.scrollTo(0, 0); return; }
+    else if (isCraft(data.profession) || data.profession === BUILDING) { trade = data.profession; find = null; draw(); main.querySelector('.craft')?.scrollTo(0, 0); return; }
+    else if (isComfort(data.comfort)) { app.ask('houses', { pick: data.comfort }); return; }
     else if (isKnack(data.knack)) { app.ask('knacks', { pick: data.knack, ...('free' in data && { free: true }) }); return; }
     else if (isItemId(data.find)) find = data.find === find ? null : data.find;
     else if (data.unfind !== undefined) find = null;
