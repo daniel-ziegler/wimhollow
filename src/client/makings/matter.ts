@@ -115,8 +115,8 @@ export interface After { how: 'zap' | 'grows' | 'clings' | 'carries'; ms: number
 export const POWERS: Readonly<Record<Element, Power>> = {
   // Metal glows, plants fly up as embers, and what is wet only steams.
   fire: { name: 'Fire', always: { tint: 0.25, bright: 0.2, embers: 0.35 }, on: { glows: { tint: 0.65, bright: 0.35, xLife: 1.25 }, burns: { tint: 0.6, bright: 0.2, xMany: 1.1, xLife: 1.25, xSize: 0.95, xFalls: 0.5, falls: -1.5, sways: 0.3, up: 0.8, embers: 0.5 }, wet: { tint: -0.35, xLife: 0.75, embers: -0.4 } }, stays: { burns: 0.6, wet: -0.5 }, air: [0xffeab8, 0xf5925a] },
-  // Short, quick and bright, and it jumps along whatever leads it.
-  lightning: { name: 'Lightning', always: { tint: 0.2, bright: 0.3 }, on: { leads: { tint: 0.65, bright: 0.45, xFast: 1.12, xLife: 0.9, xLong: 1.15, jumps: 1 }, wet: { tint: 0.2, xMany: 1.2, jumps: 0.2 } }, stays: { leads: 0.5, wet: 0.4 }, air: [0xf2fbff, 0x7fbdf0], after: { how: 'zap', ms: 200, size: 0.8 },
+  // Short, quick and bright, and it jumps along whatever leads it. Its air is a deep blue, because silver's own is a pale one.
+  lightning: { name: 'Lightning', always: { tint: 0.2, bright: 0.3 }, on: { leads: { tint: 0.65, bright: 0.45, xFast: 1.12, xLife: 0.9, xLong: 1.15, jumps: 1 }, wet: { tint: 0.2, xMany: 1.2, jumps: 0.2 } }, stays: { leads: 0.5, wet: 0.4 }, air: [0xdcf2ff, 0x3d74ee], after: { how: 'zap', ms: 200, size: 0.8 },
     // Sparks that fall off the blade.
     wears: { many: 0.55, drift: [0.1, 0, 0.1], sinks: 2.4, coat: true, shines: true, things: [{ part: 1, size: 0.06, shape: [0.22, 1.3], colors: [0xffffff, 0xd8f0ff, 0x9fd2ff] }] } },
   // Everything breaks into splinters of ice, most of all what is wet.
