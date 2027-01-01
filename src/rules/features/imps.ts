@@ -1,6 +1,7 @@
 // Imps and other small enemies: how they wander, chase, pounce and get hurt. combat.ts runs them, and other features
 // can call spawnFoe(). Each kind has its numbers, and behavior of its own, in kinds/. Imps were first, so "imp" here means any kind.
 // They live only in memory, because they move all the time. After a restart there are new ones.
+import { heavyOf, type Sung } from './sung';
 import type { Pull } from './gather';
 import { isMildAt, mildOf } from './kinds/dread';
 import { STUNNED } from './stopped';
@@ -109,6 +110,8 @@ export interface Imp {
   slowed?: number;
   /** The same for how fast it winds up and gets over an attack. */
   heavy?: number;
+  /** What the songs of a harp do to it, see harp.ts. */
+  sung?: Sung | undefined;
   /** What `heavy` was as it began what it does now. It stays so until that is over, so that nothing jumps and the ground shows the right moment. */
   held?: number | undefined;
   /** Between these two moments roots hold it where it is. It can still turn, attack and shoot. */
@@ -285,7 +288,7 @@ export class Imps {
   }
 
   set(imp: Imp, state: ImpState) {
-    imp.state = state; imp.since = this.adventure.now; imp.held = imp.vigor && this.adventure.now < imp.vigor.until ? (imp.heavy ?? 1) * imp.vigor.haste : imp.heavy;
+    imp.state = state; imp.since = this.adventure.now; imp.held = imp.vigor && this.adventure.now < imp.vigor.until ? heavyOf(imp) * imp.vigor.haste : heavyOf(imp);
     // It has attacked, so hits can stop it again.
     if (state === 'tired') { imp.row = 0; imp.mad = false; }
   }
@@ -469,7 +472,7 @@ export class Imps {
       if (!this.leash(imp)) this.think(imp);
       holdTurn(imp, was, STEP, this.target(imp), this.comesRound.delete(imp));
       // What throws it back does so as far as ever.
-      const pace = this.held(imp) ? 0 : imp.state === 'hurt' || imp.state === 'dead' || imp.state === 'stunned' ? 1 : (imp.slowed ?? 1) * (imp.state === 'chase' && this.adventure.now < (imp.vigor?.until ?? 0) ? imp.vigor!.pace : 1);
+      const pace = this.held(imp) ? 0 : imp.state === 'hurt' || imp.state === 'dead' || imp.state === 'stunned' ? 1 : (imp.slowed ?? 1) * (imp.sung?.walks ?? 1) * (imp.state === 'chase' && this.adventure.now < (imp.vigor?.until ?? 0) ? imp.vigor!.pace : 1);
       if (imp.thrown && isThrown(imp, this.adventure.now)) {
         // Straight to where it ends, also from a little further on, where it was by the time the server heard of the blow.
         const { at, ms, to, aloft } = imp.thrown, left = 1 - (this.adventure.now - at) / ms, share = 1 - (Math.max(0, left - STEP_MS / ms) / left) ** (aloft ? 1 : 2);
@@ -703,7 +706,7 @@ export class Imps {
       // On trial, see kinds/harder.ts: while it winds up, it aims at where people are running to.
       const leads = who && HARDER.much && isWinding(imp.state) ? this.ahead(imp, who, leadsBy(Math.min(5, imp.rank))) : null;
       if (own.think(imp, {
-        adventure, t, who, goal, quick, size: power?.size ?? 1, reach: power?.reach ?? 1, haste: (power?.haste ?? 1) * ((isWinding(imp.state) ? imp.held : imp.heavy) ?? 1), full: fullHealth(own, imp, adventure.gear), go: (speed, angle) => go(speed * quick, angle), slow, turn, to: at => to(leads && at === who ? leads : at), // Its own blow can stun it, when it lands on a shield. Then it stays so.
+        adventure, t, who, goal, quick, size: power?.size ?? 1, reach: power?.reach ?? 1, haste: (power?.haste ?? 1) * ((isWinding(imp.state) ? imp.held : heavyOf(imp)) ?? 1), full: fullHealth(own, imp, adventure.gear), go: (speed, angle) => go(speed * quick, angle), slow, turn, to: at => to(leads && at === who ? leads : at), // Its own blow can stun it, when it lands on a shield. Then it stays so.
         set: state => { if (imp.state !== 'stunned' && !this.waits(imp, state)) this.set(imp, state); }, far: at => far(imp, at),
         may: p => this.canFight(imp, p), strikes: p => this.strikes(p, now - SEEN_LATE), keeps: p => this.keeps(imp, p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, blow: damage => vigorOf(imp, now) * blowOf(own, damage, adventure.gear),
         hurt: (p, damage, push) => this.hurt(p, imp, vigorOf(imp, now) * blowOf(own, damage * weightOf(imp), adventure.gear), to(p), push),

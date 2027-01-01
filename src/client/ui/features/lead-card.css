@@ -1,0 +1,22 @@
+.patchwork .lead { flex: none; display: flex; flex-direction: column; gap: .35rem; padding: .5rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--scrap); color: var(--paper); font-size: .78rem; line-height: 1.2; }
+.patchwork .lead[hidden] { display: none; }
+.patchwork .lead small { display: block; color: var(--t3); font-size: .72rem; font-weight: 700; }
+.patchwork .lead .next { display: grid; grid-template-columns: 2.7rem minmax(0, 1fr); gap: .3rem .5rem; align-items: center; }
+#hud #bag .patchwork .lead .next > :first-child { width: 2.7rem; height: 2.7rem; }
+.patchwork .lead b { display: block; font-size: .92rem; }
+.patchwork .lead .far { grid-column: 1 / -1; position: relative; overflow: hidden; margin: 0; padding: .12rem .5rem; border-radius: 1rem; background: rgb(0 0 0 / .28); text-align: center; font-weight: 700; }
+.patchwork .lead .far i { position: absolute; inset: 0 auto 0 0; background: #8a6bd1; transition: width .3s; }
+.patchwork .lead .far span { position: relative; }
+.patchwork .lead .tricks { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.patchwork .lead .tricks small { flex: 1 0 100%; }
+#hud #bag .patchwork .lead .trick { flex: none; width: 2.3rem; height: 2.3rem; }
+#hud #bag .patchwork .lead .trick > * { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* Where the pieces are one row below the board, the card is one too. */
+@container pane (max-aspect-ratio: 6/5) {
+  .patchwork .lead { flex-direction: row; align-items: center; padding: .3rem .5rem; }
+  .patchwork .lead .next { flex: 1; grid-template-columns: 2.2rem minmax(0, 1fr) auto; }
+  #hud #bag .patchwork .lead .next > :first-child { width: 2.2rem; height: 2.2rem; }
+  .patchwork .lead .far { grid-column: auto; }
+  .patchwork .lead .tricks { display: none; }
+}
+@container pane (max-height: 500px) and (min-aspect-ratio: 6/5) { .patchwork .lead .tricks, .patchwork .lead .next small { display: none; } }
