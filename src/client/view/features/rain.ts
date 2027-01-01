@@ -70,12 +70,12 @@ void main() { float beat = uSeconds/.62 + aOwn.z*7., turn = floor(beat), wide = 
   int k = int(fract(aOwn.w*13. + turn*.618)*52.); vec4 u = k < ${SKY.uPuddles.value.length} ? uPuddles[k] : vec4(0.); if (u.z > 0. && uWet > .5) { float a = own.x*6.283, b = a + u.w*6.283; p = u.xy + vec2(cos(a), sin(a))*sqrt(own.y)*max(.04, u.z*smoothstep(0., .8, uWet)*(1. + .16*sin(b*2.) + .1*sin(b*3. + u.w*17.) + .05*sin(b*5. + u.w*31.)) - .26); }
   float shore = texture(uMap, (p - uMapBox.xy)*uMapBox.zw).a*8. - 4.; bool pool = u.z > 0. && uWet > .5; vec4 there = pool ? vec4(0.) : seen(p); bool atSea = there.x > 1.5, ground = there.x < .5;
   // A ring needs water all around it, so none lie across a bank.
-  vWater = (ground && shore < -.1) || pool || atSea ? 1. : 0.; vShow = step(aOwn.z, uRain)*(isDry(p) || there.x > 2.5 || (ground && !pool && shore > -.34 && shore < .15) ? 0. : 1.)*(atSea == ${sea} ? 1. : 0.); vAt = position.xy*2.;
-  vec3 w = atSea ? there.yzw + vec3(0., .03, 0.) : vec3(p.x, standsOn(p) + .02, p.y); float r = pool ? .2 : .26; if (vWater > .5) w.xz += (across*vAt.x + down*vAt.y)*r; else w += (uAcross*vAt.x + uUpward*(vAt.y + .67))*.14; gl_Position = vShow < .5 ? vec4(2., 2., 2., 1.) : projectionMatrix*viewMatrix*vec4(w, 1.); }`,
-  /* glsl */`in vec2 vAt; flat in float vAge, vWater, vShow, vOwn; uniform vec3 uPale; void main() { if (vShow < .5) discard; float a;
+  vWater = (ground && shore < -.1) || pool || atSea ? 1. : 0.; vShow = smoothstep(aOwn.z*.85, aOwn.z*.85 + .15, uRain)*(isDry(p) || there.x > 2.5 || (ground && !pool && shore > -.34 && shore < .15) ? 0. : 1.)*(atSea == ${sea} ? 1. : 0.); vAt = position.xy*2.;
+  vec3 w = atSea ? there.yzw + vec3(0., .03, 0.) : vec3(p.x, standsOn(p) + .02, p.y); float r = pool ? .2 : .26; if (vWater > .5) w.xz += (across*vAt.x + down*vAt.y)*r; else w += (uAcross*vAt.x + uUpward*(vAt.y + .67))*.14; gl_Position = vShow < .01 ? vec4(2., 2., 2., 1.) : projectionMatrix*viewMatrix*vec4(w, 1.); }`,
+  /* glsl */`in vec2 vAt; flat in float vAge, vWater, vShow, vOwn; uniform vec3 uPale; void main() { if (vShow < .01) discard; float a;
   if (vWater > .5) { float l = length(vAt); a = smoothstep(.11, .05, abs(l - (.15 + .75*vAge)))*(1. - vAge)*.8; }
   else { float t = vAge*1.7; if (t > 1.) discard; a = 0.; for (int i = -1; i < 2; i++) { vec2 at = vec2(float(i)*(.25 + .5*t), -.72 + (i == 0 ? 4.9 : 4.)*t*(1. - t)*(.8 + .4*vOwn)); a = max(a, smoothstep(.17, .11, length((vAt - at)*vec2(1.15, .85)))); } a *= .62*(1. - t*t); }
-  if (a < .02) discard; o = vec4(screen(uPale*mix(vec3(1.), uTint*1.25, .5)), a); }`,
+  a *= vShow; if (a < .02) discard; o = vec4(screen(uPale*mix(vec3(1.), uTint*1.25, .5)), a); }`,
   uniforms, { ...ON_GROUND, depthTest: sea, transparent: true, side: THREE.DoubleSide })), marks = marked(false), onSea = marked(true);
   for (const mesh of [streaks, marks, onSea]) { mesh.frustumCulled = false; mesh.visible = false; }
   marks.renderOrder = onSea.renderOrder = 2; streaks.renderOrder = 40;

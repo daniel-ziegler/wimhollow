@@ -28,7 +28,9 @@ export class Snow {
     const falling = make(FLAKES + MORE);
     falling.setAttribute('aFlake', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: (FLAKES + MORE) * 4 }, Math.random)), 4));
     this.flakes = new THREE.Mesh(falling, custom(/* glsl */`in vec4 aFlake; uniform vec4 uSeen; uniform vec3 uDrift; uniform float uMany, uSnows; out vec2 vAt; out float vShown;
-void main() { vAt = position.xy*2.; vShown = .85*step(aFlake.w, uMany); vec2 room = uSeen.zw*2. + .6; float speed = .6 + aFlake.z*.8; vec2 p = aFlake.xy*97. + vec2(uDrift.x*speed + .25*sin(uDrift.z*.9 + aFlake.w*40.), -uDrift.y*speed);
+void main() { vAt = position.xy*2.; float extra = float(max(gl_InstanceID - ${FLAKES}, 0))/${MORE}.;
+  // Each flake comes and goes softly as the wind and the weather turn, because a single one that switches on in the air is seen.
+  vShown = .85*smoothstep(aFlake.w*.9, aFlake.w*.9 + .1, uMany)*(gl_InstanceID < ${FLAKES} ? 1. : smoothstep(extra*.85, extra*.85 + .15, uSnows)); vec2 room = uSeen.zw*2. + .6; float speed = .6 + aFlake.z*.8; vec2 p = aFlake.xy*97. + vec2(uDrift.x*speed + .25*sin(uDrift.z*.9 + aFlake.w*40.), -uDrift.y*speed);
   p = (fract((p - uSeen.xy)/room) - .5)*room; p += position.xy*speed*.075*(1. + uSnows*(.25 + 1.3*aFlake.z*aFlake.z)); gl_Position = vec4(p/uSeen.zw, 0., 1.); if (vShown <= 0.) gl_Position = vec4(2.); }`, paint, this.values, over));
     const blown = make(PUFFS * EACH);
     blown.setAttribute('aSpot', new THREE.InstancedBufferAttribute(this.spots, 4)); blown.setAttribute('aShown', new THREE.InstancedBufferAttribute(this.shown, 1));
@@ -46,7 +48,7 @@ void main() { vAt = position.xy*2.; vShown = aShown; gl_Position = vec4((aSpot.x
     const blow = breeze.at(u), snows = snowfall.much * SKY.uRain.value, up = Math.min(1, Math.max(0.12, (26 - v) / 34)) * Math.min(1, Math.max(0, (41 - v) / 5));
     uDrift.value.x += seconds * (0.55 + blow * 4.6); uDrift.value.y += seconds * (0.95 + blow * 0.3 + snows * 0.5); uDrift.value.z += seconds;
     uMany.value = Math.min(1, up * (0.3 + wide * tall / 900) * (1 + blow * 0.9) + snows * 0.5);
-    this.values.uSnows.value = snows; this.flakes.geometry.instanceCount = FLAKES + Math.round(MORE * snows);
+    this.values.uSnows.value = snows; this.flakes.geometry.instanceCount = FLAKES + Math.min(MORE, Math.ceil(MORE * snows / 0.85));
     if (blow > 0.35) for (let i = 0; i < 4 && puffs.length < PUFFS; i++) {
       const a = u + (Math.random() * 1.15 - 0.65) * wide, b = v + (Math.random() - 0.5) * tall / SIN * 1.1;
       if (snowIn(a, b)) puffs.push({ u: a, s: highIn(a, b) * COS - b * SIN + 0.08, age: 0, long: 0.9 + Math.random() * 0.9, size: 0.5 + Math.random() * 0.7, wave: Math.random() * 6, grains: Array.from({ length: GRAINS }, () => [Math.random() * 1.6 - 0.8, Math.random() * 0.34 - 0.05, 0.5 + Math.random()] as const) });

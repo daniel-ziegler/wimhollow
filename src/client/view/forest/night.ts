@@ -80,12 +80,13 @@ export class Fireflies {
     const card = new THREE.PlaneGeometry(2, 2), shape = new THREE.InstancedBufferGeometry();
     shape.index = card.index; shape.setAttribute('position', card.getAttribute('position')); shape.setAttribute('aSpot', this.spots); shape.setAttribute('aTint', this.tints);
     this.mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({
-      glslVersion: THREE.GLSL3, uniforms: { uScares: this.scares, uTime: this.time, uRight: { value: right }, uUp: { value: up }, uDark: SKY.uDark },
-      vertexShader: /* glsl */`in vec4 aSpot; in vec3 aTint; uniform vec4 uScares[${SCARES}]; uniform float uTime, uDark; uniform vec3 uRight, uUp; out vec2 vAt; flat out vec3 vTint; flat out float vLit;
+      glslVersion: THREE.GLSL3, uniforms: { uScares: this.scares, uTime: this.time, uRight: { value: right }, uUp: { value: up }, uDark: SKY.uDark, uRain: SKY.uRain },
+      vertexShader: /* glsl */`in vec4 aSpot; in vec3 aTint; uniform vec4 uScares[${SCARES}]; uniform float uTime, uDark, uRain; uniform vec3 uRight, uUp; out vec2 vAt; flat out vec3 vTint; flat out float vLit;
         void main() { vAt = position.xy; vTint = aTint; float k = aSpot.w*40.; vec3 fled = vec3(0.);
           for (int i = 0; i < ${SCARES}; i++) { vec4 s = uScares[i]; if (s.z > 5.) continue; vec2 d = aSpot.xz - s.xy; float l = length(d), out_ = smoothstep(s.w + 1.5, s.w*.4, l)*(1. - exp(-s.z*7.))*exp(-s.z*s.z*.16); fled += vec3(d.x/max(l, .2), .55 + .4*aSpot.w, d.y/max(l, .2))*out_*(1.6 + 1.4*aSpot.w); }
           vec3 p = aSpot.xyz + fled + vec3(sin(uTime*.5 + k)*.5, sin(uTime*.9 + k*2.)*.22, cos(uTime*.43 + k*1.3)*.5) + (uRight*position.x + uUp*position.y)*.52;
-          vLit = uDark*uDark*(.35 + .65*smoothstep(-.5, .4, sin(uTime*1.1 + k*4.))); gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.); }`,
+          // As the rain stops, they light up one after another.
+          vLit = (1. - smoothstep(aSpot.w*.35, aSpot.w*.35 + .25, uRain))*uDark*uDark*(.35 + .65*smoothstep(-.5, .4, sin(uTime*1.1 + k*4.))); gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.); }`,
       fragmentShader: /* glsl */`in vec2 vAt; flat in vec3 vTint; flat in float vLit; out vec4 o;
         void main() { float d = length(vAt); if (d > 1.) discard; float heart = smoothstep(.27, .04, d), a = max(.7*(1. - d)*(1. - d), heart)*vLit; o = vec4(mix(vTint, vec3(1., .98, .92), heart*.5)*a, a); }`,
       transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
@@ -104,7 +105,7 @@ export class Fireflies {
   frame({ focus, seconds, wide, tall, elapsed }: Look, lamps: readonly Lamp[]) {
     for (const s of this.scares.value) if (s.z < 5) { if (!this.again.has(s)) s.z += elapsed; else if (s.z <= 0.6) this.again.delete(s); else s.z = Math.max(0.6, s.z - elapsed * 4); }
     this.time.value = seconds % 1000;
-    this.mesh.visible = SKY.uDark.value > 0.05 && SKY.uRain.value < 0.5;
+    this.mesh.visible = SKY.uDark.value > 0.05 && SKY.uRain.value < 0.6;
     if (!this.mesh.visible) return;
     const far = (l: Lamp) => Math.hypot(l.x - focus.x, l.z - focus.z), near = [...lamps].sort((a, b) => far(a) - far(b)).slice(0, PATCHES);
     const reach = Math.ceil((Math.hypot(wide / 2, tall) + EDGE) / APIECE), mx = Math.floor(focus.x / APIECE), mz = Math.floor(focus.z / APIECE);
