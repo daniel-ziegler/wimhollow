@@ -29,7 +29,7 @@ async function crash() {
   server = undefined;
 }
 // It builds the whole game first, which alone takes up to a minute on a busy machine.
-beforeAll(async () => { writeFileSync(path(folder, 'vars'), `FAMILY_CODE="${CODE}"\n`); await build({ logLevel: 'error' }); await start(); }, 180_000);
+beforeAll(async () => { writeFileSync(path(folder, 'vars'), `FAMILY_CODE="${CODE}"\n`); process.env.FEW_LANDS = '1'; await build({ logLevel: 'error' }); await start(); }, 180_000);
 afterAll(async () => { await crash(); rmSync(folder, { recursive: true, force: true }); });
 
 const enter = (code: string, origin = SITE) => fetch(`${SITE}/api/enter`, { method: 'POST', body: JSON.stringify({ code }), headers: { Origin: origin } });
