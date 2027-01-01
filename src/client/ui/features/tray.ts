@@ -93,6 +93,8 @@ const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
 const EVERY: readonly Id[] = [...WHATS.flatMap(what => (HOUSE[what].top ? [''] as const : OFFERED).map((style): House => `${what}:${style}`)), ...STONE_PIECES, ...PIECE_IDS.filter(id => isBasic(packOf(id))), ...PIECE_IDS.filter(id => !isBasic(packOf(id)))];
 const SOUGHT = new Map(EVERY.map(id => [id, plain(`${titleOf(id)} ${WORDS[kindOf(id)]} ${isHouse(id) ? read(id).words : ''} ${partOf(id as PieceId) === 'rug' ? 'carpet' : ''} ${STYLES.find(([style]) => style === styleOf(id))?.[1] ?? ''} ${listItems(takes(id)).map(([item]) => itemInfo(item).name).join(' ')}`)]));
 
+/** The inventory above the bar, and the large windows: bag and crafting, a workbench, cooking, chopping, the map, both shops, and your house. */
+const WINDOWS = '#hud.unfolds, #map.big, :is(#bag, #bench, #cook, #chop, #wares, #weapon-maps, #house):not([hidden])';
 export function startTray(app: App) {
   const { game } = app, box = document.createElement('section'), key = (name: string) => `<kbd>${name}</kbd>`;
   box.id = 'tray'; box.hidden = true; box.setAttribute('aria-label', 'Build');
@@ -266,7 +268,11 @@ export function startTray(app: App) {
     turn(): boolean { if (!wand.out) return false; turn(); return true; },
     /** Whether there is anything to furnish with. Then it shows the furniture. */
     furnishes(): boolean { if (!game.bag.builders_wand && !furnishing.has.packs.length) return false; if (['walls', 'windows', 'doors', 'floors', 'roofs'].includes(tab)) tab = 'bed'; list.scrollTo(0, 0); return true; },
-    frame() { if (TRIES_TRAY && !begun && game.bag.builders_wand && !document.getElementById('loading')) { begun = true; useWand('wall:'); } },
+    frame() {
+      // The tray would lie over such a window, so opening one ends building. A piece in hand goes back or costs nothing.
+      if (isOpen() && document.querySelector(WINDOWS)) done();
+      if (TRIES_TRAY && !begun && game.bag.builders_wand && !document.getElementById('loading')) { begun = true; useWand('wall:'); }
+    },
     key(code: string): boolean {
       if (!isOpen()) return false;
       if (picking && (code === 'Escape' || /^Digit[1-9]$/.test(code))) { picking = false; draw(); if (code === 'Escape') return true; }

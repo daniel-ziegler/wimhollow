@@ -1014,12 +1014,13 @@ export const bag: StartScreen = app => {
     const slot = game.gear ? WAND : bar.indexOf('builders_wand');
     if (!count('builders_wand') || slot < 0) return false;
     if (open) show(false);
+    unfold(false); // Opening it ends building (tray.ts).
     leaveBench();
     tip?.hide(); // It would cover the pieces to choose from.
     take(slot);
     return true;
   }
-  furnishing.empties = () => take(null);
+  furnishing.empties = folds => { if (folds) unfold(false); take(null); };
   wand.start = () => { if (inSlot(hand) !== 'builders_wand') build(); };
   wand.stop = () => { if (inSlot(hand) === 'builders_wand') take(null); };
   /** Whether what comes off has a free slot. If not, the line below says so at once, because what the server says is behind the window. */
