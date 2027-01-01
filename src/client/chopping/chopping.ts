@@ -344,11 +344,11 @@ export class Chopping implements Scene {
   }
   /** A swing at a stump that takes so many more after it. All of them are the same swing. */
   private swingAt(who: Person, c: Cutter, t: Tree, left: number) {
-    const at = who.shown, a = Math.atan2(at.x - t.x, at.z - t.z), r = t.r * 0.9, { last } = c, { now } = this;
+    const { at, ms } = this.game.arrival(who), a = Math.atan2(at.x - t.x, at.z - t.z), r = t.r * 0.9, { last } = c, { now } = this;
     this.start(who, c, t, 'good', true, 0, 0);
     const blow = c.blow!; blow.target.set(t.x + Math.sin(a) * r, Math.min(t.high, NOTCH.reach), t.z + Math.cos(a) * r);
     blow.aim = aimAt(at, blow.target, ABOVE); blow.came = 1; blow.row = { begun: now, ends: left < 1, heard: false };
-    blow.from = Math.max(now + HEW.raise * (1 - c.arm), last ? last.at + (last.row ? HEW.bites + HEW.lift : FEEL.bites + FEEL.lift) : 0);
+    blow.from = Math.max(now + Math.max(ms, HEW.raise * (1 - c.arm)), last ? last.at + (last.row ? HEW.bites + HEW.lift : FEEL.bites + FEEL.lift) : 0);
   }
   /** Chips fly from a stump. */
   private chips(who: number, t: Tree, at: THREE.Vector3, dir: number, side: number) {
@@ -515,11 +515,11 @@ export class Chopping implements Scene {
   /** Which way the notch of a tree faces, and so where it will fall: to the front, where people see it, and not onto whoever cuts it. */
   private faceFrom(t: Tree, at: { x: number; z: number }) { const p = wrap(Math.atan2(at.x - t.x, at.z - t.z) - FRONT); return FRONT - (p >= 0 ? 1 : -1) * (Math.abs(p) < 0.9 ? 0.95 : Math.abs(p) > 2.2 ? 0.2 : 0.4); }
   private start(who: Person, c: Cutter, t: Tree, grade: Grade, big: boolean, streak: number, work: number) {
-    const { r } = t, at = who.shown, came = t.came > 0 ? -1 : 1, to = Math.atan2(at.x - t.x, at.z - t.z), side = (at.x - t.x) * DOWN.z - (at.z - t.z) * DOWN.x > 0 ? 1 : -1;
+    const { r } = t, { at, ms } = this.game.arrival(who), came = t.came > 0 ? -1 : 1, to = Math.atan2(at.x - t.x, at.z - t.z), side = (at.x - t.x) * DOWN.z - (at.z - t.z) * DOWN.x > 0 ? 1 : -1;
     t.face ??= this.faceFrom(t, at);
     // The axe goes in as close to the notch as it reaches around the trunk from there.
     const a = to + Math.max(-0.45 / r, Math.min(0.45 / r, wrap(t.face - to))), target = new THREE.Vector3(t.x + Math.sin(a) * r, Math.min(t.high, NOTCH.reach) + 0.05 * came, t.z + Math.cos(a) * r);
-    c.blow = { tree: t, target, aim: aimAt(at, target, came < 0 ? BELOW : ABOVE), grade, big, streak, work, came, side, from: Math.max(this.now + FEEL.raise * (1 - c.arm), c.last ? c.last.at + FEEL.bites + FEEL.lift * 0.5 : 0), turn: c.turn, begun: this.now, had: liftedOf(c.last, this.now) };
+    c.blow = { tree: t, target, aim: aimAt(at, target, came < 0 ? BELOW : ABOVE), grade, big, streak, work, came, side, from: Math.max(this.now + Math.max(ms, FEEL.raise * (1 - c.arm)), c.last ? c.last.at + FEEL.bites + FEEL.lift * 0.5 : 0), turn: c.turn, begun: this.now, had: liftedOf(c.last, this.now) };
     c.tree = t; c.touched = this.now;
   }
   private land(who: number, c: Cutter, blow: Blow) {

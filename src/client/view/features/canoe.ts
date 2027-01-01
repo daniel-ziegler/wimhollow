@@ -52,18 +52,22 @@ function mark() {
   return { group, paint };
 }
 
+/** A friend who gets in comes there from as far as `most` tiles away in so many milliseconds. */
+const STEPS = { most: 4, ms: 350 };
+const smooth = (k: number) => k * k * (3 - 2 * k);
 function live(game: Game): Scene {
   const group = new THREE.Group(), boats = new Batch(hull()), wakes = [wake()], sign = mark();
   group.add(sign.group, boats.group, wakes[0]!.mesh); wakes[0]!.mesh.visible = false;
-  let rides: { who: number; ride: Ride; began: number; /** Which way they are drawn. They turn to the boat, in it and out of it, and never within one picture. */ turn?: number }[] = [];
+  /** aside: how far from where the ride begins someone was shown just then. ends: until when a friend whose ride is over is still shown where it ended, because the news of their place is shown later. */
+  let rides: { who: number; ride: Ride; began: number; aside?: { x: number; z: number; at: number }; ends?: number; /** Which way they are drawn. They turn to the boat, in it and out of it, and never within one picture. */ turn?: number }[] = [];
   return {
     group, grounded: true, early: true,
     welcome() { rides = []; },
     news(news) {
       const now = performance.now(), before = rides;
-      rides = (news as { rides: readonly RideNews[] }).rides.map(([who, , from, off, x, z, ago, berth, fast]) => before.find(r => r.who === who) ?? { who, ride: { from, off, x, z, berth, fast }, began: now - ago });
+      rides = (news as { rides: readonly RideNews[] }).rides.map(([who, , from, off, x, z, ago, berth, fast]) => before.find(r => r.who === who && r.ends === undefined) ?? { who, ride: { from, off, x, z, berth, fast }, began: now - ago });
       // The others see their friends a moment late, but a ride looks the same to everyone.
-      for (const { who } of before) if (!rides.some(r => r.who === who)) { const person = game.people.get(who); if (person) person.pose = null; }
+      for (const old of before) if (!rides.some(r => r.who === old.who)) { if (old.who === game.you) { const me = game.people.get(old.who); if (me) me.pose = null; } else rides.push({ ...old, ends: old.ends ?? now + game.showsLate }); }
     },
     frame(now, elapsed) {
       const to = canoeMark(game), { ghost } = placing, { x, z } = game.position;
@@ -71,22 +75,28 @@ function live(game: Game): Scene {
       if (to && sign.group.visible) { sign.group.position.set(to.x, 0.02 + 0.02 * sin(now / 900), to.z); sign.group.rotation.y = to.way; sign.paint.opacity = MARK.clear + MARK.breathes * sin(now / 700); }
       const river = game.land.map.wild?.river, places: THREE.Matrix4[] = [];
       let used = 0;
-      if (river) for (const rode of rides) {
-        const { who, ride, began } = rode;
-        const person = game.people.get(who), lane = laneOf(river, ride.berth);
+      for (const { who, ends } of rides) if (ends !== undefined && now >= ends) { const person = game.people.get(who); if (person) person.pose = null; }
+      rides = rides.filter(r => r.ends === undefined || now < r.ends);
+      if (river) for (const one of rides) {
+        const { who, ride, began, ends } = one, person = game.people.get(who), lane = laneOf(river, ride.berth);
         if (!person || !lane) continue;
         const t = min((now - began) / 1000, lasts(lane, ride)), at = ridingAt(lane, ride, t), { canoe, sits, speed, turns } = at, fast = speed / 14, body = { x: at.x, z: at.z, facing: at.facing };
-        const was = rode.turn ?? person.pose?.turn ?? person.shown.facing;
-        rode.turn = was + Math.atan2(sin(at.facing - was), Math.cos(at.facing - was)) * (1 - Math.exp(-elapsed / 60));
-        if (who === game.you) game.carry(body); else { person.shown = body; person.walking = false; }
+        const was = one.turn ?? person.pose?.turn ?? person.shown.facing;
+        one.turn = was + Math.atan2(sin(at.facing - was), Math.cos(at.facing - was)) * (1 - Math.exp(-elapsed / 60));
+        if (who === game.you) game.carry(body); else {
+          // They get in from where they are shown, and not with a leap.
+          if (!one.aside) { const x = person.shown.x - at.x, z = person.shown.z - at.z; one.aside = { ...(Math.hypot(x, z) < STEPS.most ? { x, z } : { x: 0, z: 0 }), at: now }; }
+          const left = 1 - smooth(min(1, (now - one.aside.at) / STEPS.ms)); body.x += one.aside.x * left; body.z += one.aside.z * left;
+          person.shown = body; person.walking = false;
+        }
         // It rocks a little, and leans into the bends.
         const rocks = 0.035 * sin(t * 2.1) + 0.02 * sin(t * 3.7 + 1), leans = max(-0.2, min(0.2, -turns * 0.13)) + rocks * (0.4 + 0.6 * fast), bobs = 0.018 * sin(t * 4.3) * fast + 0.012 * sin(t * 1.9);
         const boat = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.035 * fast + 0.025 * sin(t * 3.1) * fast, canoe.way, leans, 'YXZ')).setPosition(canoe.x, bobs, canoe.z);
-        places.push(boat);
+        if (ends === undefined) places.push(boat);
         // They sit on the middle seat with a hand on each side, sway with the boat and look around now and then.
         const looks = 0.32 * sin(t * 0.55) * sin(t * 0.21 + 1);
         person.pose = {
-          afloat: true, lift: at.y + (bobs + SEAT) * sits, drop: 2.5 * sits, turn: rode.turn, twist: sits * looks, lean: sits * (0.03 * sin(t * 1.3) - 0.05 * fast), bend: 0,
+          afloat: true, lift: at.y + (bobs + SEAT) * sits, drop: 2.5 * sits, turn: one.turn, twist: sits * looks, lean: sits * (0.03 * sin(t * 1.3) - 0.05 * fast), bend: 0,
           arms: [{ up: 0.3 * sits, out: 0.34 * sits }, { up: 0.3 * sits, out: 0.34 * sits }],
         };
         person.drawn = 0; person.empty = true;

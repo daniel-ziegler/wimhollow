@@ -36,11 +36,11 @@ function live(game: Game): Scene {
     group, grounded: true,
     welcome() { pulled.clear(); },
     frame(now) {
-      for (const [who, { thing, since, let: gone, out }] of pulls.by) {
+      for (const [who, { thing, since, takes: lasts, let: gone, out }] of pulls.by) {
         const person = game.people.get(who), plant = game.land.things.get(thing);
         let mine = pulled.get(who);
         if (mine?.since !== since) { if (!plant) continue; pulled.set(who, mine = { since, heard: 0, x: plant.x, z: plant.z, grip: 0 }); }
-        const { x, z } = mine!, done = clamp(((gone ?? out ?? now) - since) / PULL.takes), heard = out ? 3 : gone ? mine!.heard : done > 0.7 ? 2 : now - since > GRABS ? 1 : 0, y = heightAt(x, z) + 0.06;
+        const { x, z } = mine!, done = clamp(((gone ?? out ?? now) - since) / (lasts ?? PULL.takes)), heard = out ? 3 : gone ? mine!.heard : done > 0.7 ? 2 : now - since > GRABS ? 1 : 0, y = heightAt(x, z) + 0.06;
         if (!out && pulls.tall.has(thing)) mine!.grip = gripOf(pulls.tall.get(thing)!);
         if (heard > mine!.heard) { mine!.heard = heard; fight.note({ t: 'scene', sound: out ? 'out' : 'tug', by: who, x, z }); bits.throw('dust', out ? 16 : 4, x, z, 0, Math.PI, out ? 1.9 : 0.7, EARTH, y, 0.14); }
         if (!person || fight.busy(who, now)) continue;

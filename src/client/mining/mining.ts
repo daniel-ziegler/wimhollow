@@ -179,7 +179,6 @@ export class Mining implements Scene {
     // Someone else's blow, a moment after they let go.
     const m = this.minerOf(by);
     if (m.blow) this.land(by, m, m.blow); // the last one was still on its way
-    if (!rock.glint) this.nextGlint(rock, person.shown, null, this.now);
     m.pick = pick; m.rock = rock; this.start(person, m, rock, quality, streak, work, 1);
   }
   /** A Shockwave of someone's hit a rock. */
@@ -381,10 +380,11 @@ export class Mining implements Scene {
   // ---- blows ----
   private world(rock: Rock, corner: number) { return rock.kind!.at[corner]!.clone().applyMatrix4(rock.at.matrixWorld); }
   private start(who: Person, m: Miner, rock: Rock, quality: Quality, streak: number, work: number, strain: number) {
+    const { at, ms } = this.game.arrival(who);
     this.crackable(rock);
-    if (!rock.glint) this.nextGlint(rock, who.shown, null, this.now);
+    if (!rock.glint) this.nextGlint(rock, at, null, this.now);
     const { corner } = rock.glint!, target = this.world(rock, corner); target.y -= rock.y;
-    m.blow = { rock, corner, aim: aimAt(who.shown, target), quality, streak, work, from: Math.max(this.now + (m.arm.up < 0.95 ? FEEL.raise * (1 - m.arm.up) : 0), m.last ? m.last.at + m.last.holds + m.last.lift * 0.75 : 0), strain, turn: m.turn, begun: this.now, had: liftedOf(m.last, this.now) };
+    m.blow = { rock, corner, aim: aimAt(at, target), quality, streak, work, from: Math.max(this.now + Math.max(ms, m.arm.up < 0.95 ? FEEL.raise * (1 - m.arm.up) : 0), m.last ? m.last.at + m.last.holds + m.last.lift * 0.75 : 0), strain, turn: m.turn, begun: this.now, had: liftedOf(m.last, this.now) };
     m.touched = this.now;
   }
   /** The next place that glints: where cracks meet, in sight, on the side of whoever strikes, and some way from the last one. */

@@ -7,7 +7,7 @@ import { bossesOf } from '../../rules/features/bosses';
 import { ahead, inLane, isIn, turnTo, wayTo as wayFrom, type Spot } from '../../rules/features/bosses/marks';
 import { buildOf } from '../../rules/features/build';
 import { flits } from '../../rules/features/release';
-import { healthOf, impsIn, isDown, WEAPONS, weaponOf, type Weapon } from '../../rules/features/combat';
+import { freeAt, healthOf, impsIn, isDown, WEAPONS, weaponOf, type Weapon } from '../../rules/features/combat';
 import { wornBy } from '../../rules/features/gear';
 import { BOSS_IDS, grudgesOf, TOAD_ID } from '../../rules/features/grudges';
 import { livens } from '../../rules/features/healing';
@@ -103,6 +103,8 @@ export class Ally {
   readonly saw = { yes: 0, no: 0 };
   /** For the tests: where whoever leads goes when there is nothing to fight. */
   leads: (Spot & { near?: number }) | null = null;
+  /** Until when they lie where Wim wakes them, like people, who can't walk before they stand. */
+  private lies: number | null = 0;
   constructor(readonly player: Player, readonly role: Role, private readonly nth: number, private play: Play) {}
 
   /** Changes how well they play. */
@@ -110,7 +112,9 @@ export class Ally {
 
   step(scene: Scene): void {
     const { adventure, world, now, leader, foes } = scene, me = this.player;
-    if (isDown(adventure, me)) { this.dash = 0; this.returns = !!stageOf(adventure); return; }
+    if (isDown(adventure, me)) { this.dash = 0; this.returns = !!stageOf(adventure); this.lies = null; return; }
+    this.lies ??= freeAt(adventure, me);
+    if (now < this.lies) return;
     if (this.returns && far(me, leader) < 6) this.returns = false;
     const fighting = foes.filter(f => f.awake && far(f, me) < NEAR && (far(f, leader) < NEAR + 5 || f.target === me.id));
     if (!this.returns && far(me, leader) > (fighting.length ? GONE : LOST)) { const at = beside(adventure.land, leader, this.nth); adventure.moveTo(me, at.x, at.z); return; }

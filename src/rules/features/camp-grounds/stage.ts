@@ -128,6 +128,8 @@ export type HoardLook = 'hoardred' | 'hoardgold' | 'hoardgreen';
 
 /** The turn of a thing whose front looks at the camera, in quarter turns. */
 export const FRONT = 0.467;
+/** From this far out on the water a boat floats, and isn't pulled up onto logs. */
+const AFLOAT = -0.6;
 /** How far the stairs of a high step reach down from its rim, as they are drawn in client/view/features/isle-shapes.ts. */
 const HIGH_STAIRS = 4.5;
 
@@ -226,6 +228,7 @@ export class Stage {
 
   put(look: LandmarkLook, right: number, up: number, turn = 0): Thing { return this.stand(look, this.at(right, up), turn); }
   private stand(look: LandmarkLook, { x, z }: Spot, turn = 0, more: { deck?: GameIsle; meets?: string; dock?: number } = {}): Thing {
+    if (look === 'boat' && (this.adventure.land.map.wild?.shore(x, z) ?? 0) < AFLOAT) look = 'boatafloat';
     const thing = this.found('landmark', x, z, { look, turn, camp: this.id, ...more });
     if (!this.building) this.passing.push(thing);
     return thing;

@@ -62,7 +62,8 @@ export const waystones: StartScreen = app => {
       if (!('who' in heard)) return;
       const you = heard.who === game.you, arrives = heard.now === 'arrives';
       // You wait until the screen is open again.
-      const way = { arrives, at: arrives && you ? Infinity : now };
+      // A friend is hidden until they are shown in their new place, which takes longer on a bad connection than the first third of this.
+      const way = { arrives, at: arrives && you ? Infinity : arrives ? now + Math.max(0, game.showsLate - RETURNS * 0.25) : now };
       travels.set(heard.who, way);
       if (!you) return;
       // Drawing a new place for the first time can take a slow computer a second. So it opens only once you are drawn there, or the old place would show once more.
