@@ -17,15 +17,27 @@ export function tube(points: readonly P[], thick: (t: number) => number, rows = 
   }
   return shape;
 }
+type Parts = (THREE.BufferGeometry | Parts)[];
+const flat = (parts: Parts): THREE.BufferGeometry[] => parts.flatMap(p => (Array.isArray(p) ? flat(p) : p));
 /** Collects the parts of one shape. `in` places everything added inside it. */
 export class Model {
-  readonly parts: THREE.BufferGeometry[] = [];
+  private list: Parts = [];
   private place = new THREE.Matrix4();
-  add(shape: THREE.BufferGeometry, color: number, at: P = O, turn: P = O, size: P | number = 1) { this.parts.push(part(put(shape, at, turn, size).applyMatrix4(this.place), color)); return this; }
+  /** later: gets everything that is placed with `in`, to do it in its own time. `parts` are all there once the last is done, in the same order as ever. */
+  constructor(private readonly later?: (job: () => void) => void) {}
+  get parts(): THREE.BufferGeometry[] { return this.later ? flat(this.list) : this.list as THREE.BufferGeometry[]; }
+  add(shape: THREE.BufferGeometry, color: number, at: P = O, turn: P = O, size: P | number = 1) { this.list.push(part(put(shape, at, turn, size).applyMatrix4(this.place), color)); return this; }
   /** A part that has its colors already. */
-  solid(shape: THREE.BufferGeometry) { shape.getAttribute('aOut').applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(this.place)); this.parts.push(shape.applyMatrix4(this.place)); return this; }
-  mark(shape: THREE.BufferGeometry, color: number, at: P = O, turn: P = O, size: P | number = 1) { this.add(shape, color, at, turn, size); bare(this.parts.at(-1)!); return this; }
+  solid(shape: THREE.BufferGeometry) { shape.getAttribute('aOut').applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(this.place)); this.list.push(shape.applyMatrix4(this.place)); return this; }
+  mark(shape: THREE.BufferGeometry, color: number, at: P = O, turn: P = O, size: P | number = 1) { this.add(shape, color, at, turn, size); bare(this.list.at(-1) as THREE.BufferGeometry); return this; }
   blob(color: number, at: P, size: P | number) { return this.add(ball(), color, at, O, size); }
   spot(color: number, at: P, size: P | number, turn: P = O) { return this.mark(ball(8, 6), color, at, turn, size); }
-  in(at: P, turn: P, fn: () => void) { const old = this.place; this.place = old.clone().multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...turn, 'YXZ')).setPosition(...at)); fn(); this.place = old; return this; }
+  in(at: P, turn: P, fn: () => void) {
+    const place = this.place.clone().multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...turn, 'YXZ')).setPosition(...at));
+    if (!this.later) { this.inside(place, this.list, fn); return this; }
+    const list: Parts = [];
+    this.list.push(list); this.later(() => this.inside(place, list, fn));
+    return this;
+  }
+  private inside(place: THREE.Matrix4, list: Parts, fn: () => void) { const old = [this.place, this.list] as const; this.place = place; this.list = list; fn(); [this.place, this.list] = old; }
 }

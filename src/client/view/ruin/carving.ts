@@ -81,6 +81,10 @@ export function* carved(lines: readonly { strokes: readonly Stroke[]; up: number
     }
     if (j % 48 === 0) yield;
   }
+  return cutPicture(picture, wide, tall);
+}
+/** The picture of the cut letters as the tablet wears it. */
+export function cutPicture(picture: Uint8Array<ArrayBuffer>, wide: number, tall: number): THREE.DataTexture {
   const texture = new THREE.DataTexture(picture, wide, tall);
   texture.colorSpace = THREE.SRGBColorSpace; texture.magFilter = THREE.LinearFilter; texture.minFilter = THREE.LinearMipmapLinearFilter; texture.generateMipmaps = true; texture.anisotropy = 4; texture.needsUpdate = true;
   return texture;

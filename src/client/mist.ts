@@ -33,7 +33,7 @@ export class MistAround {
   get lights() { const { people } = this.game; return [...this.light].flatMap(id => { const at = people.get(id)?.shown; return at ? [at] : []; }); }
   /** Whether you carry the light, and the mist is still there to be cleared with it. */
   get carries() { return this.clearedAt === null && this.light.has(this.game.you); }
-  /** Whether the light still floats in the temple of the ruined market for you. */
+  /** Whether you still have to get the light: from the Mender, or on older land from the temple of the ruined market. */
   get waits() { const { market, mountain } = this.game.land.map; return Boolean(market && mountain && this.told) && this.clearedAt === null && !this.light.has(this.game.you); }
   /** Whether Wim has told you that the mist is in the north. The goal says so from then on. null: the rules haven't said. */
   north: boolean | null = null;

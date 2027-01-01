@@ -1,0 +1,33 @@
+#hud #bag .patchwork .picks { flex: none; box-sizing: border-box; display: flex; flex-direction: column; gap: .4rem; padding: .5rem .55rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--scrap); color: var(--paper); font-size: .82rem; line-height: 1.25; }
+#hud #bag .patchwork .picks[hidden] { display: none; }
+.patchwork .picks h3 { margin: 0; font: 600 1rem/1.2 Fredoka, sans-serif; }
+.patchwork .picks h3.ready { color: #ffd75e; }
+.patchwork .picks .how { margin: 0; color: var(--t3); font-size: .78rem; }
+.patchwork .picks small { display: block; color: var(--t3); font-size: .74rem; font-weight: 700; }
+.patchwork .picks .sort > div { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .15rem; }
+#hud #bag .patchwork .picks [data-pick] { position: relative; flex: none; width: 2.9rem; height: 2.9rem; padding: .2rem; border: 2px solid var(--ink); border-radius: .6rem; background: var(--scrap-lit); cursor: pointer; }
+#hud #bag .patchwork .picks [data-pick]:is(:hover, :focus-visible), #hud #bag .patchwork .picks [aria-pressed] { outline: 3px solid var(--button-top); }
+#hud #bag .patchwork .picks .waits { background: none; border-style: dashed; }
+.patchwork .picks .waits > :first-child { opacity: .4; }
+.patchwork .picks [data-pick] > :first-child, .patchwork .picks .of > * { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.patchwork .picks [data-pick] b { position: absolute; inset: auto 0 .05rem; color: var(--paper); font-size: .66rem; text-align: center; }
+.patchwork .picks .next { display: grid; grid-template-columns: 2.9rem minmax(0, 1fr); gap: .5rem; align-items: center; }
+#hud #bag .patchwork .picks .of { width: 2.9rem; height: 2.9rem; }
+.patchwork .picks .next b { display: block; font-size: .98rem; }
+#hud #bag .patchwork .picks [data-picks] { padding: .25rem .5rem; border: 2px solid var(--ink); border-radius: .5rem; background: var(--scrap-lit); color: var(--paper); font-size: .76rem; cursor: pointer; }
+.patchwork .picks .gain { display: block; color: #b9eda0; font-weight: 800; }
+.patchwork .picks .far { position: relative; overflow: hidden; margin: 0; padding: .18rem .5rem; border-radius: 1rem; background: rgb(0 0 0 / .28); text-align: center; font-weight: 700; font-size: .78rem; }
+.patchwork .picks .far i { position: absolute; inset: 0 auto 0 0; background: #8a6bd1; transition: width .3s; }
+.patchwork .picks .far span { position: relative; }
+#hud #bag .patchwork .picks .got .of { border-radius: .6rem; outline: 3px solid #ffd75e; background: var(--scrap-lit); }
+.patchwork .picks .got p { grid-column: 1 / -1; margin: 0; font-size: .8rem; }
+#hud #bag .patchwork .picks .take { padding: .4rem .5rem; border-color: var(--ink); background: #ffd75e; color: #2b2250; font-size: .9rem; font-weight: 800; }
+.patchwork .picks .about { padding-top: .4rem; border-top: 2px dashed rgb(255 255 255 / .2); }
+/* Where the pieces are one row below the board, the card is a row that scrolls. */
+@container pane (max-aspect-ratio: 6/5) {
+  #hud #bag .patchwork .picks { flex-flow: row wrap; gap: .3rem .6rem; padding: .35rem .5rem; }
+  .patchwork .picks :is(h3, .how, .what, .far, .next) { flex: 1 0 100%; }
+  .patchwork .picks :is(.how, .what) { display: none; }
+  #hud #bag .patchwork .picks [data-pick] { width: 2.6rem; height: 2.6rem; }
+}
+@container pane (max-height: 500px) and (min-aspect-ratio: 6/5) { .patchwork .picks :is(.how, .what, .sort small) { display: none; } }

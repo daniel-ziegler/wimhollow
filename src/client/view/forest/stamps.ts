@@ -14,19 +14,21 @@ const SOFT: Partial<Record<Stamp, number>> = { grass: 1, fern: 1, broad: 1, reed
 /** Tall flowers get lighter from their lowest blossoms to their tips. */
 const SPIKES: readonly Stamp[] = ['lupin', 'foxglove'];
 type Point = readonly [x: number, y: number];
+export type Sheet = HTMLCanvasElement | OffscreenCanvas;
 
 /** Where a stem leaves the ground. A clump is round, so its stems start further up at the sides, and no two at the same height. */
 const root = (x: number, i: number) => 494 - 46 * ((x - 256) / 160) ** 2 - 30 * ((i * 0.618) % 1);
 
 /** often: its pixels are read back, which is slow for one that the graphics chip keeps. */
-const canvas = (size: number, tall = size, often = false) => {
-  const c = document.createElement('canvas');
+const canvas = (size: number, tall = size, often = false): readonly [Sheet, CanvasRenderingContext2D] => {
+  // A worker has no document, and the same pen for a canvas of its own.
+  const c: Sheet = typeof document === 'undefined' ? new OffscreenCanvas(size, tall) : document.createElement('canvas');
   c.width = size; c.height = tall;
-  return [c, c.getContext('2d', { willReadFrequently: often })!] as const;
+  return [c, c.getContext('2d', { willReadFrequently: often }) as CanvasRenderingContext2D];
 };
 
 /** only: leaves the others out, which take a while. */
-export function drawStamps(only?: ReadonlySet<Stamp>): HTMLCanvasElement {
+export function drawStamps(only?: ReadonlySet<Stamp>): Sheet {
   const [sheet, page] = canvas(CELL * ACROSS, CELL * DOWN, true), [layer, onLayer] = canvas(S, S, true), [shadow, onShadow] = canvas(S, S, true);
   const random = seeded(77), between = (a: number, b: number) => a + (b - a) * random();
   /** What each part of a soft drawing throws on the parts behind it. White is no shade. */
@@ -302,7 +304,7 @@ export function drawStamps(only?: ReadonlySet<Stamp>): HTMLCanvasElement {
 }
 
 /** Grass strokes that repeat without a seam, painted onto the ground: brightness around the middle gray. */
-export function drawBlades(): HTMLCanvasElement {
+export function drawBlades(): Sheet {
   const size = 512, [sheet, g] = canvas(size), random = seeded(5);
   g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, size, size);
   // From the top down, so that nearer blades cover the ones behind.

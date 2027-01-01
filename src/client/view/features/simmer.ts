@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { SimmerNews } from '../../../rules/features/simmer';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
+import { onFoes } from '../../on-foes';
 import { tuned } from '../../tune';
 import { INK } from '../palette';
 import { Bits } from './bits';
@@ -50,7 +51,8 @@ function live(game: Game): Scene {
         keep(friends, m.mends.map(([id, left]) => ({ id, left, begin: () => ({ at: person(id), wide: 0.42, aside: true }) })));
       } else {
         const pot = (m.mends ? friends : foes).get(m.who), colors = m.mends ? greens : reds;
-        if (!pot) return;
+        // On enemies the red number of each beat says it all.
+        if (!pot || (onFoes.few && !m.mends)) return;
         for (let i = 0; i < 3; i++) blow(pot, colors, 1.35);
         const { x, y, z } = pot.at();
         bits.throw('drop', Math.round(LOOKS.bursts), x, z + pot.wide * 0.5, 0, Math.PI, 1.5, m.mends ? GREEN : RED, y + pot.wide * 0.5, pot.wide * 0.6);
@@ -60,7 +62,7 @@ function live(game: Game): Scene {
       const seconds = Math.min(100, elapsedMs) / 1000, { imps } = fightOf(game);
       bits.frame(seconds);
       for (const [pots, colors] of [[foes, reds], [friends, greens]] as const) for (const [id, pot] of pots) {
-        if (pots === foes && id && !imps.get(id)?.hp) continue;
+        if (pots === foes && (onFoes.few || (id && !imps.get(id)?.hp))) continue;
         pot.owes += seconds * (RATE[0] + (RATE[1] - RATE[0]) * Math.min(1, pot.left / FULL)) * LOOKS.many;
         for (; pot.owes >= 1; pot.owes--) blow(pot, colors);
       }

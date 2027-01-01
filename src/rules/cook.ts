@@ -6,9 +6,9 @@ import { far } from './numbers';
 
 /** Where it stands and where its pot does, a little to its right and in front of it. Only on the divided land that has the climb, on which this was measured: about 20 tiles from the stone path, behind trees and on the way to nothing else. Becca wants people to find it by the smell of its soup, so it must not show from the path. */
 export const COOK_AT = { x: 269, z: 293 } as const, POT_AT = { x: 268.36, z: 294.41 } as const;
-/** Nobody is attacked this close to it, in tiles: farther than any kind strikes. */
+/** Nobody is attacked this close to it or to the Mender, in tiles: farther than any kind strikes. */
 const QUIET = 11;
-export const isByCook = (land: Pick<Land, 'ofKind'>, at: { x: number; z: number }): boolean => { for (const cook of land.ofKind('mushroom_cook')) if (far(cook, at) < QUIET) return true; return false; };
+export const isByCook = (land: Pick<Land, 'ofKind'>, at: { x: number; z: number }): boolean => { for (const kind of ['mushroom_cook', 'mender'] as const) for (const one of land.ofKind(kind)) if (far(one, at) < QUIET) return true; return false; };
 export const hasCook = (map: Pick<WorldMap, 'divided' | 'mountain'>) => Boolean(map.divided) && map.mountain === 'climb';
 
 /** What lies beside its pot. Four of these go in, one after the other, and none of them twice. */

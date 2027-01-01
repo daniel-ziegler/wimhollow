@@ -12,7 +12,8 @@ import { REST, APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, MAIN_MENU, OURS, WATCHES_
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
-import { REACH } from '../rules/config';
+import { PLAYER_RADIUS, REACH } from '../rules/config';
+import { wayAround } from '../rules/features/way';
 import { middleOf, PHASES } from '../rules/daytime';
 import { Alone, keepOwnLook, PLAIN } from './alone';
 import { Solo } from './solo/solo';
@@ -28,11 +29,13 @@ import { friends, remembers, type Friend } from './friends';
 import { cover } from './solo/words';
 import { FriendsMenu } from './ui/friends-menu';
 import { Game } from './game';
+import { withOneListOfGoals } from './goals';
 import { fightOf } from './fight';
 import { understood } from './newer';
 import { Input } from './input';
 import { Adventuring } from './adventuring';
 import { legibleOf } from './legible';
+import { onFoesOf } from './on-foes';
 import { askedOf } from './others';
 import { Door } from './ui/door';
 import { DEV } from './ui/features/screen';
@@ -44,18 +47,21 @@ import { Mouse } from './mouse';
 import { askWimLines } from './wim-lines';
 import { HOME } from './home';
 import { isFor } from './keys';
+import { hands } from './hands';
 import { Hover } from './hover/hover';
 import { Recorder } from './playtest/recorder';
 import type { LookNews } from '../rules/features/look';
 import { hasWim } from '../rules/features/wim';
 import type { OutfitNews } from '../rules/features/outfits';
+import { RIDE, steed } from './steed/ride';
+import { solidRadius } from '../rules/things';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { isWaiting, standStill, whileWaiting } from './waiting';
 import { madeAhead, playedOn } from './land-ahead';
 import { Lab } from './ui/lab';
 import { Notes, type Around } from './ui/notes';
 import { device, SpeedPanel } from './ui/speed';
-import { CHECKS_SPEED } from './address';
+import { CHECKS_SPEED, SPEED_PAGE, TEAMS_SPEED } from './address';
 import { SpeedCheck } from './ui/speed-check';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
@@ -71,7 +77,10 @@ import { Loading } from './ui/loading';
 import { showUpdate } from './ui/updated';
 import { Waking } from './ui/waking';
 import { canDraw, Lost } from './ui/lost';
-import { hurry } from './view/ahead';
+import { hurry, meanwhile } from './view/ahead';
+import { BOSSES } from './view/features/bosses';
+import { CREATURES } from './view/features/figures';
+import { stampsAhead } from './view/forest/stamp-maker';
 import { awaitingPictures, fetchPictures } from './view/pictures';
 import type { ForestSettings } from './view/forest/style';
 import { ringed } from './view/forest/plants';
@@ -80,6 +89,8 @@ import { offerReport, takesReports } from './ui/report';
 import { goToMenu } from './ui/go-to';
 import { stagesMenu } from './ui/stages';
 import { BEGINS, WAKES } from './intro';
+import { isLone } from '../rules/lone-worlds';
+import { growTrees } from './view/crop-maker';
 import { View } from './view/view';
 import { DarkWatch } from './view/dark';
 import { finish } from './view/wear';
@@ -97,7 +108,7 @@ const ENDINGS: Record<Exclude<Ending, 'fresh' | 'gone' | 'removed'>, string> = {
 };
 
 // The world everyone plays in, unless the address asks for another: ?world=forest. Pages made for trying begin in the smaller one, which most of them were made for. With ?alone it needs no server or code.
-askedOf(query); legibleOf(query);
+askedOf(query); legibleOf(query); onFoesOf(query);
 const world = WORLD, alone = world !== 'main' && query.has('alone');
 /** A world of one's own that this browser keeps (solo/). It runs in this page too, but it is a real one: it begins as the game does, and everything in it is saved. */
 let solo = KEEPS && FRIENDS === null;
@@ -109,7 +120,7 @@ const time = DEV || TRY || alone ? query.get('time') : null, phase = PHASES.find
 if (phase) keepTime(middleOf(phase)); else if (time && Number.isFinite(Number(time))) keepTime(Number(time) * 1000);
 // Whoever tries something begins by day. The beginning of the game has its own dawn.
 if (time === null && alone && !TRY && !BEGINS) startTime(middleOf('day'));
-if (TRY && Number(query.get('from'))) startTime(Number(query.get('from')) * 1000);
+if ((TRY || DEV) && Number(query.get('from'))) startTime(Number(query.get('from')) * 1000);
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 // Without its own pictures the browser shows its usual ones.
@@ -135,7 +146,9 @@ let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: 
 // full), then the screen for your look if you have none yet, then the world. Whatever takes long is made behind the loading screen, in steps, so that nothing stutters once it is gone.
 const loading = new Loading();
 fetchPictures();
-const ahead = madeAhead(world, alone || KEEPS, !alone);
+const ahead = madeAhead(world, alone || KEEPS, !alone), stamps = world === 'main' || isLone(world) ? null : stampsAhead();
+/** Worlds of the lab have hardly any trees. */
+const trees = world === 'main' || isLone(world) ? null : growTrees();
 if (OURS && !TRY) void askWimLines();
 // Whoever comes back from the page /wim hears the new words right away.
 if (OURS && !TRY) { window.addEventListener('focus', () => void askWimLines()); document.addEventListener('visibilitychange', () => { if (!document.hidden) void askWimLines(); }); }
@@ -164,8 +177,12 @@ if (FRIENDS !== null && chosen === null) location.replace(START);
 const hot = window.claude?.hot, keptBefore = new Promise<unknown>(done => { if (alone && hot?.ready) hot.ready(done); else done(null); });
 
 await loading.step('Growing the forest…', 0.3, 1);
+const spare = ADVENTURES[world] ? [...CREATURES, ...(APART ? [] : BOSSES)] : [];
+await meanwhile(ahead, spare);
 const { name: landName, map: landMade, begins } = await ahead;
 const game = new Game(landName, message => connection?.send(message) ?? false, ADVENTURES[world]?.gear, ADVENTURES[world]?.intro, landMade);
+if (stamps) await meanwhile(stamps, spare);
+await stamps;
 if (game.intro) ringed.around = game.land.map.mantis ?? null;
 await loading.step('Growing the forest…', 0.55, 1.5);
 const lost = new Lost(canvas, alone);
@@ -194,7 +211,7 @@ hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 keepStates();
 if (WATCHES_DARK) view.dark = new DarkWatch(view.renderer.getContext() as WebGL2RenderingContext);
-const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, level => view.fit(level), text => hud.notice(text));
+const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, () => ({ points: Math.max(1, innerWidth * innerHeight), ratio: devicePixelRatio }), level => view.fit(level), text => hud.notice(text));
 menu.ways.quality = quality;
 menu.ways.pauses = (alone || solo) && !TOGETHER;
 /** Saves the world that this page is in and goes out of it. Says why if that didn't work. */
@@ -243,9 +260,16 @@ const plays = AS_ALPHA ? new PlayWatch(game, view.renderer.getContext() as WebGL
 /** Everything that goes to the rules passes the recorder. */
 const heard = (to: { send(message: ClientMessage): boolean }) => ({ send(message: ClientMessage) { recorder.say(message); return to.send(message); } });
 
-for (let done = 0; done < 1;) { done = hurry(40); await loading.step('Waking the creatures…', 0.65 + 0.2 * done); }
+const wake = async () => { for (let done = 0; done < 1;) { done = hurry(100); await loading.step('Waking the creatures…', 0.65 + 0.2 * done); } };
+await wake();
+await trees; view.forest?.standTrees();
+// What a forest without a worker still has to do itself.
+await wake();
 await loading.step('Lighting the fireflies…', 0.92, 2);
-await view.ready(10_000);
+// Browsers build that beside the page, which has time for the bosses then.
+const lit = view.ready(10_000);
+await meanwhile(lit, spare);
+await lit;
 await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 + 0.07 * done, 0.1), 15_000);
 await hover?.warm(adventuring!.creatures, 5_000);
 if (adventuring) adventuring.creatures.length = 0;
@@ -487,10 +511,22 @@ function reveal() {
   if (TRY ? query.get('show') === 'updated' : wasUpdated()) showUpdate();
 }
 
+/** The ground under the finger lies behind anything tall, such as a shrine. So a tap on one walks up to it, on the side where you are. */
+function toTapped(): boolean {
+  const on = hands.touch ? hover?.under(true) : null, thing = on?.key.startsWith('thing ') ? game.land.things.get(on.id) : undefined;
+  if (!thing || !adventuring || solidRadius(thing) <= 0) return false;
+  const { x, z } = game.position, far = Math.hypot(x - thing.x, z - thing.z) || 1, out = Math.max(0.8, solidRadius(thing) + PLAYER_RADIUS + 0.05);
+  if (far > out + 0.2) adventuring.walkTo({ x: thing.x + (x - thing.x) / far * out, z: thing.z + (z - thing.z) / far * out });
+  return true;
+}
+
 const input = new Input({
   canvas,
   ground: (x, y) => view.ground(x, y),
   axes: () => view.axes,
+  // Into the middle of a pond or a rock there is none, and then people stop at its edge.
+  around(from, to) { const at = wayAround(game.land, from, to, 14); return at.short && at.left! > 1.2 ? null : at; },
+  rides: () => steed.rides ? { x: steed.x, z: steed.z, stops: steed.speed ** 2 / (2 * RIDE.slows) } : null,
   zoom: factor => view.zoom(factor),
   turn(way) {
     // A world without a bar has nothing else for the wheel.
@@ -513,7 +549,7 @@ const input = new Input({
   second(x, z) { if (online) adventuring?.second(x, z); },
   tap(x, z) {
     if (!online) return false;
-    if (!hud.tool) return adventuring?.tap(x, z) ?? false;
+    if (!hud.tool) return (adventuring?.tap(x, z) ?? false) || toTapped();
     const tx = Math.floor(x), tz = Math.floor(z), there = game.land.objectAt(tx, tz);
     if (hud.tool === 'chop') {
       const from = game.position, tree = view.forest?.pick({ x, z });
@@ -555,8 +591,8 @@ lost.tell = () => {
 const speed = new SpeedPanel(view, game, meter, query.has('stats'));
 const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone || solo) : null;
 const speedCheck = CHECKS_SPEED && adventuring ? new SpeedCheck(view, adventuring, meter, quality) : null;
-/** Tells the server how smoothly the shared worlds run here. */
-const watch = alone || KEEPS || __TRY__ ? null : new SpeedWatch(view, game, meter, world);
+/** Tells the server how smoothly the shared worlds run here, and the team's own pages. */
+const watch = alone || KEEPS || __TRY__ ? (TEAMS_SPEED ? new SpeedWatch(view, game, meter, SPEED_PAGE, 'team') : null) : new SpeedWatch(view, game, meter, world);
 const freezes = new Freezes(world);
 let last = performance.now();
 /** What lies over the world while it is open. On a phone it fills the screen, so the world isn't drawn. Behind windows every picture is, also while something is dragged: drawn less often, the world jerked. Where that is too slow, it gets less sharp instead (`Behind`). */
@@ -565,7 +601,7 @@ let overBefore = false, keptKeys = false;
 const covers = ['bag', 'bench'].map(id => document.getElementById(id));
 
 view.renderer.setAnimationLoop(() => {
-  try { picture(); } catch (error) {
+  try { withOneListOfGoals(picture); } catch (error) {
     // An old page can fail at what a newer server sends. It must still get to the new version.
     if (reloading) { reloading = false; reloadAndReturn(); }
     throw error;
@@ -622,5 +658,5 @@ function picture() {
   const counts = online && loaded && !lost.shown && !over && !colors?.isOpen && !isHalted();
   watch?.frame(elapsed, performance.now() - now, counts);
   plays?.frame(elapsed, online && loaded && !isHalted(), counts);
-  quality.frame(elapsed, counts && !tour);
+  quality.frame(elapsed, counts && !tour, performance.now() - now);
 }

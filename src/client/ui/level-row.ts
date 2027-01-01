@@ -1,6 +1,7 @@
 // Your levels in one row at the top of the bag, so that nobody has to search for them. A press on a profession opens its knacks (features/knacks.ts), and its sign glows while one waits to be picked.
 import { CRAFT_IDS, CRAFTS, FROM, levelAt, titleOf, type Craft } from '../../rules/professions';
 import type { Game } from '../game';
+import { hands } from '../hands';
 import { standingOf } from '../levels';
 import { learned as known, waiting } from '../skills';
 import { levelTable, nextLine, pickedLines } from './level-lines';
@@ -17,5 +18,5 @@ export function levelRow(game: Game, /** The professions have a page of their ow
 const HOW: Readonly<Record<Craft, string>> = { gathering: 'Trees, rocks, wild plants and hiding places teach you, and the first of each kind the most', farming: 'Every plant you harvest at home teaches you, and the first of each kind the most. Gem plants teach only a little', cooking: 'Every dish teaches you, and a new one the most' };
 for (const craft of CRAFT_IDS) MORE_TIPS.set(`${craft}-level`, () => {
   const level = levelAt(craft, known[craft]), line = (text: string) => `<p class="fx"><i class="dot"></i><span>${text}</span></p>`;
-  return `<div class="tip-text"><h2>${titleOf(craft, level)}</h2><p class="kind"><span>${CRAFTS[craft].name} level ${level}</span></p>${waiting(craft).length ? line('Click to pick a knack') : ''}${pickedLines(craft)}<h3 class="part">${nextLine(craft)}</h3>${levelTable(craft)}${FROM[craft][level] ? line(HOW[craft]) : ''}</div>`;
+  return `<div class="tip-text"><h2>${titleOf(craft, level)}</h2><p class="kind"><span>${CRAFTS[craft].name} level ${level}</span></p>${waiting(craft).length ? line(`${hands.touch ? 'Tap' : 'Click'} to pick a knack`) : ''}${pickedLines(craft)}<h3 class="part">${nextLine(craft)}</h3>${levelTable(craft)}${FROM[craft][level] ? line(HOW[craft]) : ''}</div>`;
 });

@@ -1,0 +1,15 @@
+/* What sizable.ts adds to a window. Its edges and the corner to pull are those of pane.css. */
+/* So that its edges are counted from it, wherever its own CSS doesn't say so. */
+:where(.sizable) { position: relative; }
+.sizable.windowed .edge { touch-action: none; }
+.sizable.windowed { user-select: none; -webkit-user-select: none; }
+/* Below its round button for closing, which stands on the same corner. */
+.sizable.windowed .edge:is([data-edge="n"], [data-edge="e"], [data-edge="ne"]) { z-index: 0; }
+.sizable.windowed, .sizable.windowed :is(h2, header) { cursor: grab; touch-action: none; }
+.sizable.windowed > :not(.edge) { cursor: default; }
+/* The sign at the corner: two short lines inside the round of it, which is larger on the shops. */
+.sizable.windowed .edge[data-edge="se"] { --in: 4px; width: 30px; height: 30px; }
+:is(#weapon-maps, #wares, #riddle, #next-patch).windowed .edge[data-edge="se"] { --in: 10px; }
+.sizable.windowed .edge[data-edge="se"]::after { right: calc(var(--in) + 5px); bottom: calc(var(--in) + 5px); width: 16px; height: 16px; border: 0; border-radius: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 14 14 2M8.5 14 14 8.5' fill='none' stroke='%231d1830' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
+/* The window for cooking has a rivet there. */
+#cook .edge[data-edge="se"]::after { display: none; }

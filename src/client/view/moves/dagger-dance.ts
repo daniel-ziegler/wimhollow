@@ -46,10 +46,10 @@ const snapped = (keys: readonly Key[], wind: Partial<Both>): readonly Key[] => {
   const [[, back], [, through], [, past], [, rest]] = keys as [Key, Key, Key, Key], calm = (at: Partial<Both>, z = 0): Partial<Both> => ({ ...at, ...(at.drop !== undefined && { drop: 3.6 + (at.drop - 3.6) * 0.5 }), ...(at.lean !== undefined && { lean: 0.2 + (at.lean - 0.2) * 0.5 }), ...(z && { z }) });
   return [[56, calm({ ...back, ...wind }, -0.8)], [90, calm({ ...through, ...((through.armYaw ?? 9) < 0.2 && (through.far ?? 0) > 1.3 ? { far: 1.68 } : { freeFar: 1.68 }) }, 2.6)], [110, calm(past, 3.2)], [160, calm(rest, 2.8)]];
 };
-/** Turned the other way around, down low with the blades just over the ground. */
-const LOW: Partial<Both> = { twist: 0, lean: 0.2, bend: 0.15, drop: 6, z: 0, hop: 0, armYaw: -1.45, armElev: -0.42, far: 1.6, yaw: -1.2, elev: -0.06, freeYaw: 1.45, freeElev: -0.42, freeFar: 1.6, oYaw: 1.7, oElev: -0.06, lz: -3.4, rz: 3.4, lx: -1.6, rx: 1.6 };
-/** And up out of it, on the toes, with one blade high and the other low. */
-const RISING: Partial<Both> = { twist: 0, lean: 0.02, bend: -0.1, drop: 1.2, hop: 3.2, armYaw: -1.45, armElev: 0.3, far: 1.65, yaw: -1.2, elev: 0.32, freeYaw: 1.45, freeElev: -0.15, freeFar: 1.65, oYaw: 1.7, oElev: 0.02, lz: -1, rz: 1 };
+/** The right click's turns go the other way around, so both blades are out on the other hand's side, the first just behind the second. Down low, just over the ground. */
+const LOW: Partial<Both> = { twist: 0.3, lean: 0.24, bend: 0.15, drop: 6, z: 0.4, hop: 0, armYaw: 0.8, armElev: -0.32, far: 1.66, yaw: 1.22, elev: -0.03, freeYaw: 1.35, freeElev: -0.42, freeFar: 1.68, oYaw: 1.55, oElev: -0.06, headYaw: -0.3, lz: -3.4, rz: 3.4, lx: -1.6, rx: 1.6 };
+/** And up out of it, on the toes, with both blades rising. */
+const RISING: Partial<Both> = { ...LOW, lean: 0.06, bend: -0.1, drop: 1.6, hop: 3, armElev: 0.1, elev: 0.14, freeElev: 0.02, oElev: 0.08, lz: -1, rz: 1 };
 const CUTS: readonly (readonly Key[])[] = [snapped(BEFORE[0]!, { twist: -0.95, armYaw: -1.75, yaw: -2.6 }), snapped(BEFORE[1]!, { twist: 0.95, freeYaw: 1.7, oYaw: 2.6 }), snapped(BEFORE[2]!, { twist: -1, armYaw: -1.65, yaw: -2.6 }), snapped(BEFORE[3]!, { twist: 1, freeYaw: 1.65, oYaw: 2.55 })];
 /** Between two quick cuts there is no rest, and after them the blades hang in the air for a breath. */
 const hung = (keys: readonly Key[], ms: number, more: Partial<Both>): readonly Key[] => [...keys, [ms, { ...keys.at(-1)![1], ...more }]];
@@ -71,8 +71,8 @@ const KEYS: readonly (readonly Key[])[] = [
   // The figure goes out of them: both blades crossed before the chest, and both arms flung open after it.
   [[34, { twist: 0, lean: 0.05, bend: 0.25, drop: 4.8, z: -1.6, armYaw: 0.5, armElev: -0.05, far: 0.95, yaw: 0.9, elev: 0.5, freeYaw: -0.5, freeElev: -0.05, freeFar: 0.95, oYaw: -0.9, oElev: 0.5 }], [80, { twist: 0, lean: 0.34, bend: 0.1, drop: 5, z: 3.4, headLean: -0.3, armYaw: -0.75, armElev: 0, far: 1.65, yaw: -0.9, elev: 0.05, freeYaw: 0.75, freeElev: 0, freeFar: 1.65, oYaw: 0.9, oElev: 0.05, lz: -4, rz: 4.6 }], [170, { lean: 0.28, z: 3, armYaw: -1, far: 1.5, yaw: -1.3, freeYaw: 1, freeFar: 1.5, oYaw: 1.3 }]],
   // Out of the dark, twice around the other way, in one go.
-  [[115, { ...LOW, spin: 0.4 }], [165, { ...LOW, spin: -1.4 }], [215, { ...LOW, spin: -3.6 }], [290, { ...LOW, drop: 4, hop: 1, spin: -6.6 }]],
-  [[35, { ...RISING, spin: -8.2 }], [75, { ...RISING, spin: -10 }], [140, { ...RISING, hop: 1.4, spin: -TURN * 2 }], [205, { ...LOW, drop: 5, spin: -TURN * 2, armElev: -0.25, freeElev: -0.25, elev: 0.1, oElev: 0.1 }], [330, { drop: 4, armYaw: -1, armElev: -0.25, far: 1.2, yaw: -0.9, elev: 0.15, freeYaw: 1, freeElev: -0.2, freeFar: 1.2, oYaw: 1.6, oElev: 0.08, lz: -3, rz: 3 }]],
+  [[115, { ...LOW, twist: 1, spin: 0.75, z: -1, drop: 6.6, far: 1.4, freeFar: 1.4 }], [165, { ...LOW, spin: -0.1 }], [215, { ...LOW, spin: -1.25, lean: 0.36, z: 2.6, headYaw: 0, lz: 4, rz: -3.4 }], [290, { ...LOW, drop: 4, hop: 1, spin: -4.6 }]],
+  [[35, { ...RISING, hop: 2.2, spin: -6.1 }], [75, { ...RISING, spin: -7.5, headYaw: 0 }], [135, { ...RISING, hop: 1.6, spin: -10.4 }], [205, { ...LOW, drop: 5, spin: -TURN * 2, twist: -0.2, armYaw: -0.3, freeYaw: 1.1, armElev: -0.25, freeElev: -0.25, elev: 0.1, oElev: 0.1, far: 1.3, freeFar: 1.3, headYaw: 0 }], [330, { drop: 4, armYaw: -1, armElev: -0.25, far: 1.2, yaw: -0.9, elev: 0.15, freeYaw: 1, freeElev: -0.2, freeFar: 1.2, oYaw: 1.6, oElev: 0.08, lz: -3, rz: 3 }]],
 ];
 /** How much sooner than the blades the rest goes, in milliseconds: first hips and feet, then the arms. */
 const SOONER: Partial<Record<Part, number>> = { twist: 20, lean: 16, bend: 14, drop: 16, side: 16, x: 16, z: 18, lx: 20, lz: 20, rx: 20, rz: 20, lturn: 20, rturn: 20, armYaw: 9, armElev: 9, freeYaw: 9, freeElev: 9 };
@@ -105,7 +105,7 @@ interface Round {
   carries: number;
 }
 /** How it goes. Moves are counted as in dagger-rounds.ts: the combo, the figure, and the two turns. */
-export const DANCE: Round = { keys: KEYS, trails: ['first', 'other', 'first', 'other', 'both', 'both', null, null, null, 'both', 'both'], cuts: [[58, 114], [58, 114], [58, 114], [58, 114], [150, 300], [0, 155], [270, 314], [0, 20], [40, 80], [120, 290], [0, 145]], rests: [340, 150, 150, 260, 320, 235, 345, 390, 260, 300, 340], holds: [0, 0, 0, 0, 0, 0, 0, 70, 20, 0, 50], oomph: [1.1, 1.05, 1.05, 1.15, 1.8, 2.2, 1.3, 2, 1.1, 1.35, 1.6], digs: [4, 5], calm: 0.6, carries: 0.06 };
+export const DANCE: Round = { keys: KEYS, trails: ['first', 'other', 'first', 'other', 'both', 'both', null, null, null, 'both', 'both'], cuts: [[58, 114], [58, 114], [58, 114], [58, 114], [150, 300], [0, 155], [270, 314], [0, 20], [40, 80], [150, 290], [0, 145]], rests: [340, 150, 150, 260, 320, 235, 345, 390, 260, 300, 340], holds: [0, 0, 0, 0, 0, 0, 0, 70, 20, 0, 50], oomph: [1.1, 1.05, 1.05, 1.15, 1.8, 2.2, 1.3, 2, 1.1, 1.35, 1.6], digs: [4, 5], calm: 0.6, carries: 0.06 };
 /** How they wait between two swings. */
 export const DAGGERS_READY = made(GUARD);
 /** One move, from how they stood and as fast as each part went. */

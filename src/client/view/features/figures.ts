@@ -10,7 +10,7 @@ import { windOf } from '../../../rules/features/imps';
 import { clamp } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import type { Walker } from '../land';
-import { fuse } from '../fused';
+import { fuse, fuseSlowly } from '../fused';
 import { BellstiltFigure } from './bellstilt-figure';
 import type { Core } from './cores';
 import { growAhead, type Spots } from './rank-looks';
@@ -84,9 +84,10 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
 
 /** Whether this enemy can come up at all. A test link names those that do, unless it shows a page where people choose them. */
 const comes = (kind: string) => !APART || (APART && query.has('show') && query.get('show') !== 'craft') || (query.get('foes') ?? '').split(',').some(part => part.split(/[*.]/)[0]!.trim() === kind);
-/** One of each creature, to make its shapes before anyone meets it. */
+export const COMING = (Object.keys(FIGURES) as ImpKind[]).filter(comes);
+/** One of a kind with all that its steps grow. */
+export function* grown(kind: ImpKind): Generator<void, Figure> { const figure = FIGURES[kind].make(); yield; yield* growAhead(kind, figure.spots); yield* fuseSlowly(figure.group); return figure; }
+/** One of each creature, to make its shapes before anyone meets it. Asked again, each gives the same one, so the page can begin with them while it waits for the land. */
 export const CREATURES: readonly (() => { readonly group: THREE.Group })[] = [
-  ...Object.entries(FIGURES).filter(([kind]) => comes(kind)).flatMap(([kind, f]) => [() => { const figure = f.make(); fuse(figure.group); return figure; },
-    // What its step grows, too.
-    () => { const figure = f.make(); growAhead(kind as ImpKind, figure.spots); fuse(figure.group); return figure; }]),
-  ...(APART ? [] : [() => new HogFigure(0)]), ...(comes('wartlock') ? [() => new ToadFigure()] : [])];
+  ...COMING.map(kind => () => { const figure = FIGURES[kind].make(); fuse(figure.group); return figure; }),
+  ...(APART ? [] : [() => new HogFigure(0)]), ...(comes('wartlock') ? [() => new ToadFigure()] : [])].map(make => { let made: { readonly group: THREE.Group } | null = null; return () => made ??= make(); });

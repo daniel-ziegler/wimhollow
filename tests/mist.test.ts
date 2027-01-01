@@ -82,7 +82,7 @@ describe('the mist', () => {
     expect(enter(ada)).toBe(true);
     expect(isMistCleared(w.adventure)).toBe(true);
   });
-  it.each([WORLDS.wide, WORLDS.divided])('has a light in the temple of %s that everyone can reach and take, and that opens the way', name => {
+  it.each([WORLDS.wide])('has a light in the temple of %s that everyone can reach and take, and that opens the way', name => {
     const land = LANDS[name](), w = woods(land), start = mountainOf(land).beforeVeil, spot = land.mountain === 'climb' ? fromMountain((CLIMB_BRIDGE.foot.u + CLIMB_BRIDGE.ends.u) / 2, (CLIMB_BRIDGE.foot.v + CLIMB_BRIDGE.ends.v) / 2) : fromMountain(-12, 32), ada = w.join('Ada', start.x, start.z);
     const take = () => FEATURES.mist.ask!(w.adventure, ada, { take: true }), enter = () => { w.adventure.moveTo(ada, spot.x, spot.z); w.step(); return mountainOf(land).isBeyond(ada.x, ada.z); };
     take();

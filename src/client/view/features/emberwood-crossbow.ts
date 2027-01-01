@@ -1,4 +1,4 @@
-// The bolts on the Silver Crossbow, wherever it is drawn: each quick shot takes one off its side, the big one lies in the groove, and all are there again once it is wound.
+// The bolts on the Rose Quartz Crossbow, wherever it is drawn: each quick shot takes one off its side, the big one lies in the groove, and all are there again once it is wound.
 // Its moves are in crossbow-pose.ts, its shape in view/gear/emberwood-crossbow.ts, and what flies in bow.ts.
 import * as THREE from 'three';
 import { WEAPONS } from '../../../rules/features/combat';

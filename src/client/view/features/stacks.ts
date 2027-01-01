@@ -18,6 +18,7 @@ import { aboveYou } from '../mountain/ground';
 import type { FeatureView, Scene } from './scene';
 import { BIG_BOSS, legible } from '../../legible';
 import { carry, hush, onEnemy, share } from '../../others';
+import { isMarked, leading, onFoes, spares, WORN } from '../../on-foes';
 
 /** On the body, in milliseconds: how fast it comes, how long the last of it takes to go, and how much more shows for a moment when another stack comes. tall: of a boss. */
 const BODY = { comes: 130, goes: 900, pulse: 0.22, beats: 260, tall: 2.7 };
@@ -34,6 +35,8 @@ export const BIG = tuned('radiance_patch', 'The big one, at the end of a combo',
   runs: ['How long it is on its way, ms', 300, 2500], clear: ['How clear it is', 0, 1], net: ['How clear the net on the floor is', 0, 1], spills: ['How far the net goes on beyond the ring, times', 1, 2.5], rays: ['How long its rays are, in tiles', 0, 2],
 });
 const CROWD = 3, MOST_CIRCLES = 48;
+/** How much of the dark cut of a clone shows on an enemy. Its blade and the number say that it hit, and whole cuts followed each other so fast that they hid whoever they hit. */
+const COPY = 0.3;
 /** One flat square for each. aLight: how far it hits, how far it is on its way from 0 to 1, how clear, and how big from 0 to 1. aNet: how clear its net is, two numbers of its own, and how many stacks went off. */
 function circles() {
   const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), light = new THREE.InstancedBufferAttribute(new Float32Array(MOST_CIRCLES * 4), 4), net = new THREE.InstancedBufferAttribute(new Float32Array(MOST_CIRCLES * 4), 4), uniforms = { uBeams: { value: 0.4 }, uCell: { value: 0.4 }, uSpills: { value: 1.6 }, uRays: { value: 0.8 }, uEnds: { value: 1 }, uMess: { value: 0 }, uCore: { value: new THREE.Vector4() } };
@@ -172,15 +175,19 @@ class StackScene implements Scene {
   }
 
   private happens(m: Exclude<StacksNews, { t: 'on' | 'marks' }>) {
+    // Of what others set off, only health that comes to you shows.
+    if (spares(m.by) && !(m.t === 'heal' && m.to.includes(this.game.you))) return;
+    const few = onFoes.few;
     switch (m.t) {
       case 'burst': {
         const struck = new Set(m.at.map(({ path }) => path[0]![0]));
         // One clean bolt from the sky for each, one shortly after the other. Those that are struck themselves don't get the jumps of the others on top.
         m.at.forEach(({ path }, n) => this.in(Math.min(180, n * 45), () => this.draw('lightning', 1400, fx => {
           const bodies = path.map(mark => this.body(mark)), first = bodies[0]!, { x, z } = first.at();
-          fx.strike('lightning', x, z, 280, 1.25); fx.zap('lightning', first.at, 1.5, first.front);
-          if (!n) fx.earth('lightning', x, z, 0.8);
-          bodies.forEach((next, i) => { const from = bodies[i - 1]; if (from && !struck.has(path[i]![0])) fx.leap('lightning', from.at, next.at, { wait: 80 + i * 70, size: 1.2, front: Math.max(from.front, next.front), lands: () => this.draw('lightning', 300, f => f.zap('lightning', next.at, 1, next.front)) }); });
+          if (!few || !n) fx.strike('lightning', x, z, 280, few ? 0.9 : 1.25);
+          if (!few) fx.zap('lightning', first.at, 1.5, first.front);
+          if (!few && !n) fx.earth('lightning', x, z, 0.8);
+          bodies.forEach((next, i) => { const from = bodies[i - 1]; if (from && !struck.has(path[i]![0])) fx.leap('lightning', from.at, next.at, { wait: 80 + i * 70, size: 1.2, front: Math.max(from.front, next.front), lands: () => { if (!few) this.draw('lightning', 300, f => f.zap('lightning', next.at, 1, next.front)); } }); });
         })));
         break;
       }
@@ -188,7 +195,8 @@ class StackScene implements Scene {
         const faint = Math.min(1, Math.sqrt(CROWD / Math.max(1, m.at.length)));
         // Only the first of a last blow is a big one, and the others are as usual, or a crowd would be nothing but light.
         const web = Math.random() * 50;
-        m.at.forEach(({ at, reach, many }, i) => {
+        // Whoever is hit in a crowd gets one circle together, around the first.
+        m.at.slice(0, few ? 1 : undefined).forEach(({ at, reach, many }, i) => {
           const big = !!m.big && !i, last = this.rests.get(at[0]); if (!big && last && last.until > this.now && last.many >= many) return;
           const { x, z } = this.body(at).at(), full = CIRCLES.least + (1 - CIRCLES.least) * Math.min(1, (many - 1) / (FULL - 1));
           this.rests.set(at[0], { until: this.now + CIRCLES.rests, many }); this.lights.push({ x, z, reach, at: this.now, big, clear: share() * (big ? full : faint * full * (m.big ? 0.6 : 1)), seed: (x * 7 + z * 13) % 6, web, many });
@@ -200,13 +208,13 @@ class StackScene implements Scene {
         // The flames on them go up all at once, higher with more stacks.
         m.at.forEach(({ at, many, of }, n) => this.in(n * 35, () => this.draw(of, 900, fx => {
           const b = this.body(at), { x, y, z } = b.at(), full = Math.min(1.6, many / FULL);
-          fx.open(of, b.at, null, 0.5 + 0.35 * full, 0.35 + 0.4 * full, []); fx.lift(of, b.at, 3 + Math.round(5 * full), 650);
-          if (!n) fx.flash(x, y, z, 0.3 + 0.3 * full);
+          fx.open(of, b.at, null, 0.5 + 0.35 * full, 0.35 + 0.4 * full, []); if (!few) fx.lift(of, b.at, 3 + Math.round(5 * full), 650);
+          if (!few && !n) fx.flash(x, y, z, 0.3 + 0.3 * full);
         })));
         break;
       // Where a clone strikes: a dark cut, bigger with more stacks.
-      case 'copy': { const b = this.body(m.at); this.draw('shadow', 500, fx => fx.open('shadow', b.at, null, 0.35 + 0.35 * m.part, 0.3 + 0.35 * m.part, [])); break; }
-      case 'heal': { const from = this.body(m.at), many = this.on.get(m.at[0])?.has.find(h => h.element === 'life')?.many ?? 1; this.draw('life', 900, fx => { for (const id of m.to) { fx.strand('life', from.at, this.person(id), { run: 140, stay: 130, go: 200, size: 0.45 + 0.12 * many, bow: 0.18, many: many > 3 ? 2 : 1 }); fx.lift('life', this.person(id), 1 + Math.round(many / 3), 700); } }); break; }
+      case 'copy': { const b = this.body(m.at); const size = (0.35 + 0.35 * m.part) * (few ? COPY : 1); this.draw('shadow', 500, fx => fx.open('shadow', b.at, null, size, size, [])); break; }
+      case 'heal': { const from = this.body(m.at), many = this.on.get(m.at[0])?.has.find(h => h.element === 'life')?.many ?? 1; this.draw('life', 900, fx => { for (const id of few ? m.to.filter(id => id === this.game.you || id === m.to[0]) : m.to) { fx.strand('life', from.at, this.person(id), { run: 140, stay: 130, go: 200, size: 0.45 + 0.12 * many, bow: 0.18, many: many > 3 && !few ? 2 : 1 }); fx.lift('life', this.person(id), 1 + Math.round(many / 3), 700); } }); break; }
     }
   }
 
@@ -215,7 +223,7 @@ class StackScene implements Scene {
   /** Whoever burns has flames on them: more and bigger ones for each stack, and with wind they roar. */
   private burn(one: On, now: number, imp?: SeenImp) {
     const fire = one.has.find(h => h.element === 'fire'), wind = one.has.find(h => h.element === 'wind');
-    if (!fire || !one.body || now < one.flames) return;
+    if (onFoes.few || !fire || !one.body || now < one.flames) return;
     const stoked = wind ? mixed(fire.many, wind.many) : 0, { at, front } = one.body, part = Math.min(1, (fire.many - 1) / 4), size = (FLAMES.one + (FLAMES.five - FLAMES.one) * part) * (1 + (FLAMES.stoked / FLAMES.five - 1) * Math.min(1.4, stoked)), big = bigOf(one.mark[0], imp), many = 1 + Math.round(part * (1 + 2 * big) + 2 * Math.min(1.5, stoked)), aside = 0.1 + front * (0.22 + 0.2 * big);
     one.flames = now + FLAMES.every;
     // Everyone's stacks burn together, so they are yours for a while after your own hit.
@@ -244,19 +252,23 @@ class StackScene implements Scene {
       const one = this.on.get(id), { x, z } = (id ? this.fight.imps.get(id) : this.fight.boss) ?? own, ease = 1 - Math.exp(-Math.min(100, elapsedMs) / BODY.comes);
       own.much = (own.much ?? 0) + (this.muchOn(id, now) - (own.much ?? 0)) * ease;
       own.x = x; own.z = z; own.y = this.game.land.beyond(x, z) ? aboveYou(x, z) : bridgeHigh(x, z);
+      const few = onFoes.few, yoursAt = id ? this.fight.imps.get(id)?.yoursAt : this.fight.yoursOnBoss;
+      // One element at most, and only once it is full: until then the sign over its head says how much there is.
+      const only = few && one && isMarked(yoursAt, now) ? leading(one.has, this.elements.made.get(this.game.you) ?? [], now, own.only) : undefined; own.only = only?.element;
       ELEMENT_IDS.forEach((e, i) => {
+        if (few) { const to = only?.element === e && only.many >= only.most ? WORN.full * Math.min(1, (only.until - now) / BODY.goes) : ELEMENTALS[e].hold.marks && buildsNow.dark.has(id) ? WORN.region : 0; own.has[i]! += (to - own.has[i]!) * ease; return; }
         const marks = !!ELEMENTALS[e].hold.marks, h = marks && !one?.bonus ? undefined : one?.has.find(h => h.element === e), asked = h ? (marks ? WRAP.least + (WRAP.most - WRAP.least) * Math.min(1, h.many / h.most) : Math.min(1.35, h.many / fullOf(e))) * Math.min(1, Math.max(0, h.until - now) / BODY.goes) + BODY.pulse * Math.max(0, 1 - (now - h.came) / BODY.beats) : 0, to = marks && buildsNow.dark.has(id) ? Math.max(REGION, asked) : asked;
         own.has[i]! += (to - own.has[i]!) * ease;
       });
       const [fire, wind] = (['fire', 'wind'] as const).map(e => one?.has.find(h => h.element === e)?.many ?? 0) as [number, number];
-      own.stoked += (mixed(fire, wind) - own.stoked) * ease;
+      own.stoked += ((few ? 0 : mixed(fire, wind)) - own.stoked) * ease;
       if (!one && !(buildsNow.dark.has(id) && this.fight.imps.has(id)) && own.has.every(n => n < 0.01)) wears.delete(id);
     }
     this.shine(now); this.pool(now, elapsedMs);
   }
   private hold(one: On, now: number, imp?: SeenImp) {
     const wind = one.has.find(h => ELEMENTALS[h.element].hold.slows), { boss } = this.fight;
-    if (!wind || now < one.gust || now > wind.until || (imp ? !isWinding(imp.state) || imp.held > 0.97 : !boss || boss.resting)) return;
+    if (onFoes.few || !wind || now < one.gust || now > wind.until || (imp ? !isWinding(imp.state) || imp.held > 0.97 : !boss || boss.resting)) return;
     const by = imp ?? boss!, wide = imp ? kindOf(imp).target / 0.45 : HOLDS.boss, strong = Math.min(1, wind.many / wind.most);
     // An enemy that is held back is good to know about, but not from everyone at full strength.
     hush(this.muchOn(one.mark[0], now) < 1);
@@ -266,9 +278,9 @@ class StackScene implements Scene {
   }
   private pool(now: number, elapsedMs: number) {
     const { mesh, own, uniforms } = this.pools, ease = 1 - Math.exp(-Math.min(100, elapsedMs) / POOL.comes); let n = 0;
-    for (const [id, one] of this.on) if (one.bonus && !this.under.has(id)) this.under.set(id, { there: 0, full: 0 });
+    for (const [id, one] of this.on) if (one.bonus && !onFoes.few && !this.under.has(id)) this.under.set(id, { there: 0, full: 0 });
     for (const [id, u] of this.under) {
-      const one = this.on.get(id), h = one?.bonus ? one.has.find(h => ELEMENTALS[h.element].hold.marks) : undefined, imp = id ? this.fight.imps.get(id) : undefined, at = id ? imp : this.fight.boss, there = h && at && imp?.state !== 'dead' ? Math.min(1, Math.max(0, h.until - now) / BODY.goes) : 0;
+      const one = this.on.get(id), h = one?.bonus ? one.has.find(h => ELEMENTALS[h.element].hold.marks) : undefined, imp = id ? this.fight.imps.get(id) : undefined, at = id ? imp : this.fight.boss, there = h && at && !onFoes.few && imp?.state !== 'dead' ? Math.min(1, Math.max(0, h.until - now) / BODY.goes) : 0;
       u.there += (there - u.there) * ease; if (h) u.full += (Math.min(1, h.many / h.most) - u.full) * ease;
       if (!at || !there && u.there < 0.02) { this.under.delete(id); continue; }
       if (n >= MOST_POOLS) continue;
