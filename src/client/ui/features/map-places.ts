@@ -72,13 +72,14 @@ function rideOf(map: WorldMap) {
   if (at === undefined) rides.set(map, at = map.wild?.river?.ride ? besideRiver(map) : null);
   return at;
 }
+const MARKED = ['trader', 'mushroom_cook', 'stump_spirit', 'moon_door', 'beach_gate'] as const;
 /** Marked only where the whole land shows (map-whole.ts): places that people should come upon by themselves. The cook waits even there until its soup smells. */
 const reviewed = (game: Game): MapPlace[] => {
-  const { gear, land: { map, things } } = game;
+  const { gear, land } = game, { map } = land;
   const ride = gear ? rideOf(map) : null;
   return [
     { ...map.spawn, icon: 'start', name: 'Start', line: 'Everyone begins here.' },
-    ...[...things.values()].flatMap((t): MapPlace[] => (t.kind === 'trader' ? [{ x: t.x, z: t.z, icon: 'trader', name: 'Ondalo', line: 'The trader at the end of the river.' }]
+    ...MARKED.flatMap(kind => [...land.ofKind(kind)]).flatMap((t): MapPlace[] => (t.kind === 'trader' ? [{ x: t.x, z: t.z, icon: 'trader', name: 'Ondalo', line: 'The trader at the end of the river.' }]
       : t.kind === 'mushroom_cook' && (cookStageOf(game) !== null || smellsSoup(game, hasWonHere(game))) ? [{ x: t.x, z: t.z, icon: 'soup', name: 'Mushroom cook', line: 'It teaches cooking, for the answer to its riddle.' }]
       : t.kind === 'stump_spirit' && spiritStageOf(game) === 'done' ? [{ x: t.x, z: t.z, icon: 'stump', name: SPIRIT_NAME, line: 'It sells the Spirit Mount and weapon maps.' }]
       : t.kind === 'moon_door' ? [{ x: t.x, z: t.z, icon: 'moon', name: 'Moon door', line: t.state.open ? 'It is open.' : 'It opens with a moon piece.' }]
@@ -126,7 +127,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
     return { x, z, icon: 'cairns' as const, name: 'Stone puzzle', faded: solved === true, ...(solved === true ? { line: 'Solved.' } : all.length > 1 && { line: `${done} of ${all.length} solved.` }), ...ofCave(thing.state) };
   }),
   // Shining while you can still use them, and gray with a tick after that.
-  game => { const next = shrineFor(game); return [...game.land.things.values()].filter(t => t.kind === 'shrine').map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: used ? 'spent' as const : 'shrine' as const, name: used ? 'Used shrine' : 'New shrine', line: used ? 'You have leveled up here. It has nothing more for you.' : 'Level up here once.', wanted: shrine === next }; }); },
+  game => { const next = shrineFor(game); return [...game.land.ofKind('shrine')].map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: used ? 'spent' as const : 'shrine' as const, name: used ? 'Used shrine' : 'New shrine', line: used ? 'You have leveled up here. It has nothing more for you.' : 'Level up here once.', wanted: shrine === next }; }); },
   // Enemy camps with land of their own, and whoever calls people to one.
   ({ gear, land: { map: { camps } } }) => (gear && camps ? camps.map((site): MapPlace => {
     const { name, people } = CAMPS[site.id], by = RALLIES.of(site.id);
@@ -141,7 +142,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   },
   ({ land: { map: { wild } } }) => (wild?.hollowAt ? [{ x: wild.hollowAt.x, z: wild.hollowAt.z, icon: 'mushroom', name: 'Mushroom Hollow' }] : []),
   ({ gear, land: { map } }) => (FOLK.on && gear && map.wild?.falls ? [{ ...folkPlaces(map).homes.moth, icon: 'moth', name: 'Moth', line: 'You can talk to her.' }, { ...folkPlaces(map).homes.heron, icon: 'heron', name: 'Heron', line: 'You can talk to him.' }] : []),
-  ({ land: { things } }) => { const ruin = ruinOf(things.values()); return ruin ? [{ x: ruin.x, z: ruin.z, icon: 'ruin', name: 'Old ruin' }] : []; },
+  ({ land }) => { const ruin = ruinOf(land.ofKind('ruin')); return ruin ? [{ x: ruin.x, z: ruin.z, icon: 'ruin', name: 'Old ruin' }] : []; },
   ({ land: { map } }) => { const { wild } = map; if (!wild?.falls) return []; const { x, z } = fallsAt(0, -3); return [{ x: x + wild.falls.x, z: z + wild.falls.z, icon: 'waterfall', name: 'Waterfall', ...(!map.places && { line: 'You wake up here after a defeat.' }) }]; },
   ({ land: { map: { mountain } } }) => (mountain ? [{ ...(mountain === 'climb' ? fromMountain(-50, -240) : fromMountain(-2, -14)), icon: 'mountain', name: 'Snowy mountain' }] : []),
   // Last, so that they hide nothing.
