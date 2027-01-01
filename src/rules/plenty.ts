@@ -14,6 +14,8 @@ export const FARM_ONLY: readonly CropId[] = ['heartbeet', 'bilberry'];
 export const HARVEST = { first: 0.625, least: 2 } as const;
 /** How long until a new wild plant sprouts for one that was picked. The time goes on while nobody plays. */
 export const sproutsAfter = (item: ItemId | null) => (item === 'glowcap' ? 2 : item === 'edelweiss' ? 3 : 1) * HOUR;
+/** Becca found too many wild star berries around the start: no more than so many of a kind stand this close to its middle, in tiles, in any world with areas. New ones sprout farther out. */
+export const FEW_NEAR_START: { readonly [kind: string]: { most: number; within: number } | undefined } = { wild_starberry: { most: 4, within: 85 } };
 /** Glowcaps grow in groups at the same few places of each area, so that people learn where. places: how many such places there are, and groups: how many glowcaps stand at the first of them. The others are free for new ones. */
 export const GLOWCAPS = {
   glow: { places: 7, groups: [4, 4, 4, 4, 4] }, 'region-bells': { places: 4, groups: [4, 3, 3] },

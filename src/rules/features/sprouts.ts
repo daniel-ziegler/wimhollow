@@ -4,7 +4,7 @@ import { CLIMB_FREE, climbSpots } from '../climb';
 import { WILD_KINDS, wildCrop, type WildKind } from '../crops';
 import type { ItemId } from '../items';
 import { far } from '../numbers';
-import { GLOWCAPS, hasPlenty, sproutsAfter } from '../plenty';
+import { FEW_NEAR_START, GLOWCAPS, hasPlenty, sproutsAfter } from '../plenty';
 import type { Thing } from '../things';
 import { placeOf, share } from './area-mix';
 import { BUILT } from './dens';
@@ -56,7 +56,9 @@ function spotsFor(adventure: Adventure, what: Sprout, from: Spot): Spot[] {
 /** One more try for what is due. Says whether it sprouted. */
 function sprout(adventure: Adventure, [what, , x, z]: Due): boolean {
   const { land } = adventure, { wild } = land.map, from = { x, z }, area = placeOf(land, from), mountain = what === 'edelweiss' || what === 'wild_cloudberry', purpleGround = inHollow(land, from) > 0.5;
-  const spots = spotsFor(adventure, what, from).filter(s => far(s, from) >= (what === 'glowcap' ? AWAY / 2 : AWAY) && (mountain || (placeOf(land, s) === area && isOut(land, s) && !land.beyond(s.x, s.z) && (inHollow(land, s) > 0.5) === purpleGround && wild!.path(s.x, s.z) > 1.2 && wild!.shore(s.x, s.z) > 1 && (what === 'glowcap' || wild!.path(s.x, s.z) < 9))) && land.isFree(s.x, s.z, 0.5) && !hidden(land, s.x, s.z));
+  // Not near the start where there are enough already.
+  const few = FEW_NEAR_START[what], isFull = few && same(adventure, what).filter(t => far(t, land.map.spawn) < few.within).length >= few.most;
+  const spots = spotsFor(adventure, what, from).filter(s => !(isFull && far(s, land.map.spawn) < few.within) && far(s, from) >= (what === 'glowcap' ? AWAY / 2 : AWAY) && (mountain || (placeOf(land, s) === area && isOut(land, s) && !land.beyond(s.x, s.z) && (inHollow(land, s) > 0.5) === purpleGround && wild!.path(s.x, s.z) > 1.2 && wild!.shore(s.x, s.z) > 1 && (what === 'glowcap' || wild!.path(s.x, s.z) < 9))) && land.isFree(s.x, s.z, 0.5) && !hidden(land, s.x, s.z));
   if (!spots.length) return false;
   const closed = closedWithGear(adventure), behind = behindGrand(land), covered = vineCovers(land), people = [...adventure.players.values()], built = [...adventure.things.values()].filter(t => BUILT.includes(t.kind));
   const spot = spots.find(s => !closed.some(g => far(g, s) < g.radius + 0.5) && !behind(s) && !covered(s) && people.every(p => far(p, s) > UNSEEN) && built.every(t => far(t, s) > BUILDINGS));

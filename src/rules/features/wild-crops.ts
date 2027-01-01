@@ -7,7 +7,7 @@ import type { ItemId } from '../items';
 import type { Land } from '../land';
 import { fromMountain } from '../mountain';
 import { HOMES } from '../planters';
-import { FARM_ONLY, hasPlenty, PICKED } from '../plenty';
+import { FARM_ONLY, FEW_NEAR_START, hasPlenty, PICKED } from '../plenty';
 import { FIND_TEACHES } from '../professions';
 import type { Thing } from '../things';
 import { far } from '../numbers';
@@ -149,6 +149,14 @@ function put(adventure: Adventure, kind: WildKind, spots: readonly Spot[]) {
   if (!spots.length) return;
   for (const { x, z } of spots) { adventure.clearGround(x, z); adventure.add(kind, x, z); }
   adventure.remember(noteOf(kind), true);
+  thinOut(adventure, kind);
+}
+/** Takes away what is too much near the start (FEW_NEAR_START), the closest first. Also in worlds that people already play in, each time they start. */
+function thinOut(adventure: Adventure, kind: WildKind) {
+  const few = FEW_NEAR_START[kind], { map } = adventure.land;
+  if (!few || !hasPlenty(map)) return;
+  const near = [...adventure.thingsOf(kind)].map(t => ({ t, out: far(t, map.spawn) })).filter(({ out }) => out < few.within).sort((a, b) => b.out - a.out);
+  for (const { t } of near.slice(few.most)) adventure.remove(t);
 }
 /** Until somebody has been taught by the cook in the Mushroom Hollow, only star berries grow in the forest around the start. Becca asked for one kind there, because all of them at once were too much right after the Seamantis. */
 const FOREST: readonly WildKind[] = ['wild_dewberry', 'wild_bellsquash', 'wild_elderberry', 'wild_unicorn_carrot', 'wild_lantern_gourd', 'wild_acorn_squash'];
@@ -231,6 +239,7 @@ export const wildCrops: Feature = {
         return;
       }
     }
+    for (const kind of WILD_KINDS) thinOut(adventure, kind);
     // Laid before there was a cook, in a world where nobody has begun to cook.
     if (!anyoneCooks(adventure)) for (const kind of FOREST) if (adventure.recall(noteOf(kind))) { for (const plant of adventure.thingsOf(kind)) adventure.remove(plant); adventure.remember(noteOf(kind), false); }
     const kinds = WILD_KINDS.filter(kind => !adventure.recall(noteOf(kind)));
