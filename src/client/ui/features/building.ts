@@ -253,16 +253,20 @@ export const building: StartScreen = app => {
   };
   /**
    * The corner that a turned floor at this point would lie around. Two of them have it inside, and they never fit beside each other.
-   * It takes the one in line with the nearest turned floor or diagonal wall, or with `like`, and without any the nearer one.
+   * It takes the one in line with the nearest turned floor or diagonal wall, for a floor the floor first, or with `like`, and without any the nearer one.
    */
   const cornerFor = (at: Spot, like?: Spot, floor = false): Spot => {
     const odd = ({ x, z }: Spot) => Math.abs(Math.round(x + z)) % 2, near = placeOf('floor', at.x, at.z, DIAGONAL), dx = at.x - near.x, dz = at.z - near.z;
     if (floor && !like) {
-      // A floor that is there, or else the one that lies over fewer others, so that it fills what is left between them.
-      const other = Math.abs(dx) > Math.abs(dz) ? { x: near.x + (Math.sign(dx) || 1), z: near.z } : { x: near.x, z: near.z + (Math.sign(dz) || 1) }, there = floorAt(here(), at);
+      // A floor that is there, or else the one in line with the nearest floor that no wall parts from here, so that they become one (rules/floor-lines.ts).
+      const there = floorAt(here(), at);
       if (there && isTurned(there)) return { x: there.x, z: there.z };
-      const over = (p: Spot) => [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([x, z]) => pieceAt(here(), 'floor', { x: p.x + x!, z: p.z + z! })).length, a = over(near), b = over(other);
-      if (a !== b) return a < b ? near : other;
+      let close: Spot | null = null, nearest = SNAPS;
+      for (let tz = Math.floor(at.z) - 3; tz <= at.z + 3; tz++) for (let tx = Math.floor(at.x) - 3; tx <= at.x + 3; tx++) for (const t of here().thingsOn(tx, tz)) if (t.kind === 'floor' && isTurned(t)) {
+        const far = Math.hypot(t.x - at.x, t.z - at.z);
+        if (far < nearest && far > 0.05 && !crosses(at, (t.x - at.x) / far, (t.z - at.z) / far, far - 0.05)) { nearest = far; close = { x: t.x, z: t.z }; }
+      }
+      if (close) like = close;
     }
     let line = like ? odd(like) : null, least = SNAPS;
     // Upstairs, before anything stands there, the story below says it.
@@ -374,7 +378,7 @@ export const building: StartScreen = app => {
     const found = typeof set === 'function' ? set : planOrWhy(land, people(), tool, x, z, form, turn, finish), plan = typeof found === 'function' ? null : found, there = tool === 'stairs' ? flightAt(land, place) : pieceAt(land, grid!, place), filled = tool === 'floor' && !form && !finish.up && !there && land.cutFor(Math.floor(place.x), Math.floor(place.z)) !== undefined && floorParts(withBelow(land.things.values())).some(p => storyOf(p.wall) === land.level && p.x === place.x - 0.5 && p.z === place.z - 0.5 && (p.across || !isAslant(formOf(p.wall.state))));
     // A floor beside a slanting or curved wall has filled the tile up to it already.
     const done = filled || !plan?.instead && there?.kind === tool && isSame(finishOf(there.state), finish) && (!place.form || (formOf(there.state) === place.form && (Number(there.state.turn) || 0) === (place.turn ?? 0)));
-    const was = plan?.instead, cost = costOver(costOf(tool, place.form, finish), was && isPiece(was.kind) ? costOf(was.kind, formOf(was.state), finishOf(was.state)) : {}).takes, lacks = lacksFor(bag, cost);
+    const was = plan?.instead, cost = costOver(costOf(tool, place.form, finish), was && isPiece(was.kind) && !was.state.spare ? costOf(was.kind, formOf(was.state), finishOf(was.state)) : {}).takes, lacks = lacksFor(bag, cost);
     return { build: tool, plan: plan ?? place, finish, asked: wished, story: level, allowed: plan !== null && !lacks, why: typeof found === 'function' ? found() : null, lacks, done, cost };
   };
   /** Does it. Returns whether it could. */
