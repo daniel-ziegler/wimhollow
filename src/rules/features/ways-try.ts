@@ -13,11 +13,10 @@ import { hidden } from './gathering';
 import { TIER_IDS } from './kinds/ranks';
 import { boardOf, lay } from './patchwork';
 import { hasMet } from './patch-teacher';
-import { hasBeen } from './weapon-maps';
 
 const KNOWS = [...WITH_NEEDLE, ...WITH_PENDANT, ...PUZZLE_PATCHES.flat(), ...Object.values(LEVEL_PATCHES).flat()];
 /** Materials for these are in the bag, so that there is a choice right away. */
-const CAN = ['spirit_bolt', 'hedgehog', 'sunflower', 'jam_jar', 'greater_fire'] as const;
+const CAN = ['spirit_bolt', 'hedgehog', 'bead_corner', 'greater_fire'] as const;
 /** lasts: the part of its health that the Veteran has, because people come with simple gear. */
 const TRY = { lasts: 0.7, rests: 6000, near: [8, 11] } as const;
 const trials = new WeakMap<Adventure, { due: number; foe: number | null }>();
@@ -31,7 +30,8 @@ export function prepareWays(adventure: Adventure, player: Player) {
   for (const id of patches) if (bag[id]) adventure.take(player, { [id]: bag[id] });
   for (const id of KNOWS) { adventure.learnFor(player, id); adventure.give(player, { [id]: 1 }); }
   for (const id of CAN) for (const [item, many] of listItems(RECIPES[id].needs)) if (!isPatch(item)) adventure.give(player, { [item]: many });
-  hasBeen(adventure, player, ['foot']);
+  // The silk in there would teach these with a big card, in front of everything.
+  for (const id of ['violet_silk', 'golden_silk'] as const) adventure.learnFor(player, id);
   const at = land.nearestFree(player.x + 1.4, player.z - 0.6);
   for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) adventure.clearGround(at.x + dx, at.z + dz);
   adventure.add('patch_board', at.x, at.z);

@@ -9,7 +9,7 @@ import type { Feature } from './feature';
 import { kindOf } from './kinds';
 import { foughtWith, lookAhead, shifted, tellSteps, type LeadsNews } from './patch-steps';
 import { LET_GO } from './release';
-import { trickFrom } from './patch-teacher';
+import { trickFrom, wonWith } from './patch-teacher';
 import { hearTour } from './patch-tour';
 import { learnTrick, nextFor, trickle, tricksFor } from './teaching';
 
@@ -20,6 +20,7 @@ KILLED.push((adventure, _, imp) => {
   fallen.add(imp);
   for (const player of adventure.players.values()) if (imp.hitBy.has(adventure.key(player))) {
     foughtWith(adventure, player);
+    if (WAYS.has(adventure)) wonWith(adventure, player);
     const trick = (WAYS.has(adventure) ? trickFrom : learnTrick)(adventure, player, imp.kind, imp.rank);
     if (trick) adventure.say(player, `The ${kindOf(imp).one} taught you its own trick: ${ITEMS[trick].name}!`); else trickle(adventure, player);
   }

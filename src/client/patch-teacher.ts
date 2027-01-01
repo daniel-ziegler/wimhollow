@@ -2,7 +2,7 @@
 import type { TeacherNews } from '../rules/features/patch-teacher';
 import type { ImpKind } from '../rules/features/kinds';
 import { isRecipeId, type ItemId, type RecipeId } from '../rules/items';
-import { LEVEL_PATCHES, OPENS, TAUGHT, teacherOf, type Opens } from '../rules/patch-ways';
+import { LESSONS, LEVEL_PATCHES, RESTING, TAUGHT, taughtTo, teacherOf, type Lesson } from '../rules/patch-ways';
 import { teachesTrick } from '../rules/patch-tricks';
 import { WITH_NEEDLE, WITH_PENDANT } from '../rules/teaches';
 import type { Game } from './game';
@@ -10,10 +10,15 @@ import type { Game } from './game';
 const all = new WeakMap<Game, TeacherNews>();
 export const hearTeacher = (game: Game, news: TeacherNews) => { all.set(game, news); };
 export const teacherNews = (game: Game): TeacherNews | null => all.get(game) ?? null;
-/** What she can teach you now. What you know already is gone from it. */
-export const taughtNow = (game: Game): RecipeId[] => (all.get(game)?.open ?? []).flatMap(o => [...TAUGHT[o]]).filter(id => !game.recipes.has(id));
-/** The parts of her list that wait until you have been to an area. */
-export const laterParts = (game: Game): Exclude<Opens, 'first'>[] => OPENS.filter((o): o is Exclude<Opens, 'first'> => o !== 'first' && !all.get(game)?.open.includes(o));
+/** What she can sew for you now, or an enemy teach you. What you know already is gone from it. */
+export const taughtNow = (game: Game): RecipeId[] => taughtTo(all.get(game)?.kinds ?? 0).filter(id => !game.recipes.has(id));
+/** The kind that she can teach you next, or null while you haven't used the last one yet. */
+export const lessonNow = (game: Game): Lesson | null => { const news = all.get(game); return news && (!news.kinds || news.used) ? LESSONS[news.kinds] ?? null : null; };
+/** The kinds that wait. */
+export const lessonsLater = (game: Game): readonly Lesson[] => LESSONS.slice((all.get(game)?.kinds ?? 0) + (lessonNow(game) ? 1 : 0));
+export const lessonsDone = (game: Game): readonly Lesson[] => LESSONS.slice(0, all.get(game)?.kinds ?? 0);
+/** Whether it isn't part of the game for now, where every patch has one way to get it. */
+export const isResting = (game: Game, patch: ItemId): boolean => all.has(game) && RESTING.has(patch);
 /** The patch that this enemy teaches you if you beat it now, or null. */
 export function trickNow(game: Game, kind: ImpKind, rank: number): ItemId | null {
   const patch = teachesTrick(kind, rank);
@@ -26,7 +31,7 @@ export function wayTo(game: Game, id: RecipeId): string | null {
   if ((WITH_PENDANT as readonly RecipeId[]).includes(id)) return 'You learn it with your first pendant.';
   const level = Object.entries(LEVEL_PATCHES).find(([, patches]) => patches.some(p => p === id))?.[0];
   if (level) return `You learn it at level ${level}.`;
-  if (Object.values(TAUGHT).flat().some(p => p === id)) return teacherOf(id) ? 'A strong enemy teaches it. The spirit who teaches patches knows which.' : 'The spirit who teaches patches sews it for you, far in the south.';
+  if (Object.values(TAUGHT).flat().some(p => p === id)) return teacherOf(id) ? 'A strong enemy teaches it. The spirit in the far south knows which.' : 'The spirit in the far south sews it for you, once she has taught you this kind.';
   return 'One of the first puzzles teaches it once you have a needle.';
 }
 /** She herself, or what stands in for her. */

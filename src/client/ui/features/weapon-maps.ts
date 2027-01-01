@@ -2,7 +2,7 @@
 // The rules are in rules/features/weapon-maps.ts, and which weapon belongs where is in rules/weapon-maps.ts. The signs on the map are in map-places.ts.
 import { KEY } from '../../keys';
 import type { WeaponMapNews } from '../../../rules/features/weapon-maps';
-import { holds, itemInfo, listItems, RECIPES, wearOf, type ItemId, type Items, type RecipeId } from '../../../rules/items';
+import { holds, itemInfo, listItems, RECIPES, wearOf, type ItemId, type Items } from '../../../rules/items';
 import { alongWith, BIOMES, WEAPON_MAPS, type BiomeId, type MapId } from '../../../rules/weapon-maps';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
@@ -11,7 +11,8 @@ import { standingOf } from '../../levels';
 import { STEED_PRICE } from '../../../rules/steed';
 import { isRiddleId, RIDDLE_IDS, RIDDLE_PRICE, type RiddleId } from '../../../rules/riddles';
 import { firstRiddle, riddleDetails, riddlePocket } from '../riddles';
-import { patchDetails, patchesInOrder, patchList, TEACHER } from '../patch-teacher';
+import { firstShown, isShown, lessonDetails, patchDetails, patchList, TEACHER, type Shown } from '../patch-teacher';
+import { isLesson, type Lesson } from '../../../rules/patch-ways';
 import { teacherIn } from '../../patch-teacher';
 import { ownsSteed, steedName } from '../../steed/ride';
 import { hands } from '../../hands';
@@ -48,11 +49,11 @@ const buildsOn = (id: MapId): ItemId[] => listItems(RECIPES[id].needs).map(([ite
 type ShopPage = 'things' | 'riddles';
 const PAGES = { things: { tab: 'Things', title: 'The finest things', sub: 'A spirit to ride, and maps to where you learn to make weapons.' }, riddles: { tab: 'Knowledge', title: 'What he knows', sub: 'He knows where things are. He won’t make it easy.' } } as const;
 /** For the old spirit, whose shop this is. at: who has it open. */
-export const mapShop = { isOpen: false, at: null as 'spirit' | 'board' | 'teacher' | null, box: null as HTMLElement | null, open(_page: ShopPage = 'things') {}, /** The list of the teacher of patches, in the same window (ui/patch-teacher.ts). */ teaches() {}, close() {}, draw() {} };
+export const mapShop = { isOpen: false, at: null as 'spirit' | 'board' | 'teacher' | null, box: null as HTMLElement | null, open(_page: ShopPage = 'things') {}, /** The list of the teacher of patches, in the same window (ui/patch-teacher.ts). */ teaches() {}, /** Set by features/patch-teacher.ts: begins that lesson. */ learns(_lesson: Lesson) {}, close() {}, draw() {} };
 
 export const weaponMaps: StartScreen = app => {
   const { game } = app, fight = fightOf(game), box = document.createElement('section');
-  let open = false, level = 0, shown: MapId | 'deer' | null = null, page: ShopPage = 'things', riddle: RiddleId | null = null, patch: RecipeId | null = null;
+  let open = false, level = 0, shown: MapId | 'deer' | null = null, page: ShopPage = 'things', riddle: RiddleId | null = null, patch: Shown | null = null;
   box.id = 'weapon-maps'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Weapon maps');
   box.innerHTML = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2></h2><p class="sub"></p><div class="tabs">${(Object.keys(PAGES) as ShopPage[]).map(id => `<button type="button" data-page="${id}">${PAGES[id].tab}</button>`).join('')}</div><div class="two"><div class="list"></div><div class="one"></div></div></div>`;
   document.getElementById('hud')!.append(box);
@@ -116,9 +117,9 @@ export const weaponMaps: StartScreen = app => {
   function draw() {
     if (!open) return;
     if (teaches()) {
-      const all = patchesInOrder(game), now = patch && all.includes(patch) ? patch : all[0] ?? null;
+      const now = patch && isShown(game, patch) ? patch : firstShown(game), back = `<button type="button" class="back" data-back aria-label="Back to the list">${ARROW}</button>`;
       into.list.draw(patchList(game, now));
-      into.one.draw([`<article>${patchDetails(game, now, `<button type="button" class="back" data-back aria-label="Back to all patches">${ARROW}</button>`, rows)}</article>`]);
+      into.one.draw([`<article>${isLesson(now) ? lessonDetails(game, now, back) : patchDetails(game, now, back, rows)}</article>`]);
       box.classList.toggle('picked', patch !== null && now === patch);
       return;
     }
@@ -139,10 +140,11 @@ export const weaponMaps: StartScreen = app => {
   box.addEventListener('click', e => {
     const on = e.target as Element, id = on.closest<HTMLElement>('[data-map]')?.dataset.map, buy = on.closest<HTMLElement>('[data-buy]')?.dataset.buy;
     const about = on.closest<HTMLElement>('[data-riddle]')?.dataset.riddle, asks = on.closest<HTMLElement>('[data-ask]')?.dataset.ask, tab = on.closest<HTMLElement>('[data-page]')?.dataset.page;
-    const sews = on.closest<HTMLElement>('[data-sew]')?.dataset.sew, picks = on.closest<HTMLElement>('[data-patch]')?.dataset.patch;
+    const sews = on.closest<HTMLElement>('[data-sew]')?.dataset.sew, picks = on.closest<HTMLElement>('[data-patch]')?.dataset.patch, lesson = on.closest<HTMLElement>('[data-lesson]')?.dataset.lesson;
     if (on.closest('.shut')) show(false);
     else if (sews) app.ask('patchTeacher', { sew: sews });
-    else if (picks) { patch = picks as RecipeId; draw(); }
+    else if (picks) { patch = picks as Shown; draw(); }
+    else if (isLesson(lesson)) mapShop.learns(lesson);
     else if (tab) turn(tab as ShopPage);
     else if (isRiddleId(asks)) { riddle = asks; app.ask('riddles', { buy: asks }); }
     else if (isRiddleId(about)) { if (page !== 'riddles') turn('riddles'); riddle = about; draw(); }

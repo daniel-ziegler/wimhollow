@@ -3,16 +3,25 @@ import type { TeacherNews } from '../../../rules/features/patch-teacher';
 import { fightOf } from '../../fight';
 import { hearTeacher, teacherIn, teacherNews } from '../../patch-teacher';
 import type { StartScreen } from './screen';
+import { hasPractice, practiceChain } from '../patch-practice';
 import { mapShop } from './weapon-maps';
 
-/** In tiles: how close you can talk, and how near an angry enemy may be. */
-const REACH = 2.6, ANGRY = 5, TALL = 1.7, WIDE = 0.8;
+/** In tiles: how close you can talk, how far you can go until the practice closes, and how near an angry enemy may be. */
+const REACH = 2.6, LEAVES = 5, ANGRY = 5, TALL = 1.7, WIDE = 0.8;
 /** As in weapon-maps.ts: something this much higher looks like one tile farther up the ground. */
 const UP = 0.8391, DOWN = { x: 0.6691, z: 0.7431 };
 export const patchTeacher: StartScreen = app => {
   const { game } = app, fight = fightOf(game), away = () => { const at = teacherIn(game); return at ? Math.hypot(at.x - game.position.x, at.z - game.position.z) : Infinity; };
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
+  let practice: { close(): void } | null = null;
+  const stop = () => { practice?.close(); practice = null; };
+  mapShop.learns = lesson => {
+    const ends = () => { practice = null; app.ask('patchTeacher', { learnt: lesson }); mapShop.teaches(); };
+    if (!hasPractice(lesson)) { app.ask('patchTeacher', { learnt: lesson }); return; }
+    mapShop.close(); stop(); practice = practiceChain(ends);
+  };
   function toggle() {
+    if (practice) return;
     if (mapShop.isOpen) { mapShop.close(); return; }
     if (!teacherNews(game)?.met) app.ask('patchTeacher', { talk: true });
     mapShop.teaches();
@@ -24,10 +33,14 @@ export const patchTeacher: StartScreen = app => {
     return true;
   };
   return {
+    welcome: stop,
+    key(code) { if (!practice || code !== 'Escape') return false; stop(); return true; },
+    // Enemies and friends go on meanwhile, so it makes way for a fight at once. She starts it again whenever you like.
+    frame() { if (practice && (isBusy() || away() > LEAVES)) stop(); },
     news(news) { hearTeacher(game, news as unknown as TeacherNews); mapShop.draw(); },
     offer() {
       const at = teacherIn(game), far = away(), open = mapShop.isOpen;
-      return at && far < REACH && !isBusy() ? { word: open ? 'Close' : 'Talk', name: 'Patch teacher', far, at: { x: at.x, y: TALL + 0.35, z: at.z }, use: toggle, ...(open && mapShop.box ? { sign: mapShop.box } : {}) } : null;
+      return at && !practice && far < REACH && !isBusy() ? { word: open ? 'Close' : 'Talk', name: 'Patch teacher', far, at: { x: at.x, y: TALL + 0.35, z: at.z }, use: toggle, ...(open && mapShop.box ? { sign: mapShop.box } : {}) } : null;
     },
     press: click,
     tap: click,

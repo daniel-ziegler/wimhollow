@@ -8,6 +8,7 @@ import { AFTER, COMES_WITH, FROM_BOSSES, FROM_MANTIS, FROM_PARTS, INTRO_KEEPS, I
 import type { Game } from '../game';
 import { isOnOwn } from '../goals';
 import { buildsNow } from '../builds';
+import { isResting } from '../patch-teacher';
 import { threadsUsed } from '../threads';
 import { canSew } from '../sewing';
 import { picture, pictureUrl } from './pictures';
@@ -18,7 +19,7 @@ export function unlearned(game: Game): RecipeId[] {
   // The first trail shows only what you have learned, because so much that is still to come would distract from it. Its end brings all of it (`finished` in features/bag.ts).
   if (isOnOwn(game)) return [];
   const sews = canSew(game) || [...game.recipes].some(makesPatch);
-  return recipesOf(true, buildsNow.stall).filter(id => !game.recipes.has(id) && !(id === 'golden_thread' && threadsUsed()) && (sews || !makesPatch(id)));
+  return recipesOf(true, buildsNow.stall).filter(id => !game.recipes.has(id) && !(id === 'golden_thread' && threadsUsed()) && (sews || !makesPatch(id)) && !isResting(game, RECIPES[id].makes));
 }
 
 /** What the longer first trail teaches, and what comes along with that. */
