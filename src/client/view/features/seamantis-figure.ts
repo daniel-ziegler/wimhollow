@@ -11,6 +11,7 @@ import { even, eye, MARK, spot } from '../face';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
 import { petal as leafOf } from '../soft';
+import { bend, type Limb } from '../limb';
 import { bar, blob, BossFigure, over, Springy, stroke, tube, v, type P } from './boss-figure';
 
 const { golds, corals, woods } = COLORS;
@@ -90,8 +91,7 @@ function half(s: number) {
 
 /** How much bigger she is than the shapes above. */
 const SCALE = 1.2;
-const UP = new THREE.Vector3(0, 1, 0), WAIST: P = [0, 1.3, 0];
-interface Limb { a: THREE.Group; b: THREE.Group; long: [number, number] }
+const WAIST: P = [0, 1.3, 0];
 /** Where the legs begin, and where their feet stand. */
 const LEGS = ([[-1, 0.24], [1, 0.24], [-1, -0.3], [1, -0.3]] as const).map(([s, z]) => ({ s, hip: [s * 0.2, 0.02, z] as P, foot: [s * (z > 0 ? 0.98 : 1.05), 0, z > 0 ? 1 : -1.05] as P }));
 
@@ -143,13 +143,6 @@ export class SeamantisFigure extends BossFigure {
     this.legs = LEGS.map(() => limb(s.thigh, s.shin, [0.85, 1.6])); this.arms = [0, 1].map(() => limb(s.upper, s.fore, [0.72, 0.78]));
     for (const s_ of [-1, 1]) for (const hind of [true, false]) { const g = this.joint(this.chest, [s_ * 0.1, hind ? 0.6 : 0.85, -0.12]); this.add(g, hind ? s.hindwing : s.wing); g.visible = false; this.wings.push({ group: g, s: s_, hind }); }
     this.halves = [s.left, s.right].map(shape => { const h = this.joint(this.scissors); this.add(h, shape); return h; });
-  }
-  /** Bends a limb from `from` to `to`, with its middle out toward `pole`. */
-  private bend({ a, b, long: [p, q] }: Limb, from: THREE.Vector3, to: THREE.Vector3, pole: THREE.Vector3) {
-    const way = to.clone().sub(from), d = Math.min(p + q - 0.01, way.length()), along = (p * p - q * q + d * d) / (2 * d), out = Math.sqrt(Math.max(0.0001, p * p - along * along));
-    way.normalize();
-    const side = pole.clone().addScaledVector(way, -pole.dot(way)).normalize(), knee = from.clone().addScaledVector(way, along).addScaledVector(side, out);
-    for (const [g, s, e] of [[a, from, knee], [b, knee, to]] as const) { const w = e.clone().sub(s), l = w.length(); g.position.copy(s); g.quaternion.setFromUnitVectors(UP, w.divideScalar(l)); g.scale.set(1, l, 1); }
   }
   /** The tips of the blades and the pivot, in the world, for what flies off them. */
   tip(out: THREE.Vector3) { return this.scissors.localToWorld(out.set(0, 0, 1.6)); }
@@ -334,11 +327,11 @@ export class SeamantisFigure extends BossFigure {
     this.arms.forEach((arm, i) => {
       const s = i ? 1 : -1, from = new THREE.Vector3(s * 0.25, 1.03, 0.22).applyMatrix4(this.chest.matrixWorld).applyMatrix4(inside), hand = new THREE.Vector3(s * RING.x, 0, RING.z - 0.12).applyMatrix4(this.halves[i]!.matrixWorld).applyMatrix4(inside);
       const [p, q] = arm.long, far = 1 + this.arming * Math.max(0, Math.min(0.4, from.distanceTo(hand) / (p + q - 0.02) - 1));
-      this.bend(far > 1 ? { ...arm, long: [p * far, q * far] } : arm, from, hand, new THREE.Vector3(s * 1, 0.15, -0.2));
+      bend(far > 1 ? { ...arm, long: [p * far, q * far] } : arm, from, hand, new THREE.Vector3(s * 1, 0.15, -0.2), seconds);
     });
     this.legs.forEach((leg, i) => {
       const { s, hip, foot } = LEGS[i]!, phase = stride + (i === 0 || i === 3 ? 0 : Math.PI), step = Math.sin(phase) * 0.42 * going, lift = Math.max(0, Math.cos(phase)) * 0.4 * going + raised[i]! + tuck * 0.75;
-      this.bend(leg, v(hip).add(this.body.position), new THREE.Vector3(foot[0] * (1 + low * 0.35 - tuck * 0.45), lift, (foot[2] + step) * (1 - tuck * 0.3)), new THREE.Vector3(s * 0.75, 1, Math.sign(foot[2]) * 0.35));
+      bend(leg, v(hip).add(this.body.position), new THREE.Vector3(foot[0] * (1 + low * 0.35 - tuck * 0.45), lift, (foot[2] + step) * (1 - tuck * 0.3)), new THREE.Vector3(s * 0.75, 1, Math.sign(foot[2]) * 0.35), seconds);
     });
   }
 }

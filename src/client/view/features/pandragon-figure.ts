@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { slump, type Crown } from './boss-stunned';
 import { GUARD } from '../../../rules/features/bosses/alike';
 import { PANDA } from '../../../rules/features/bosses/pandragon';
+import { bend } from '../limb';
 import { BossFigure, lerp, over, Springy, type P } from './boss-figure';
 import type { Core } from './cores';
 import { fuse } from '../fused';
@@ -65,7 +66,7 @@ export class PandragonFigure extends BossFigure {
   private readonly body: THREE.BufferGeometry; private readonly rest: { at: Float32Array; normal: Float32Array; out: Float32Array; s: Float32Array };
   private readonly spots = Array.from({ length: STEPS }, () => ({ p: new THREE.Vector3(), t: new THREE.Vector3(), u: new THREE.Vector3(), s: new THREE.Vector3() }));
   private readonly curve = new THREE.CatmullRomCurve3(Array.from({ length: POINTS }, () => new THREE.Vector3()));
-  private readonly flick = new Springy(0, 90, 7); private blooming = 0; private spun = 0; private yaw = 0; private stage = 1;
+  private readonly flick = new Springy(0, 90, 7); private blooming = 0; private droop = 0; private spun = 0; private yaw = 0; private stage = 1;
   constructor() {
     super();
     this.body = join(bodyShapes()); this.body.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 4, 0), 16);
@@ -255,17 +256,15 @@ export class PandragonFigure extends BossFigure {
     this.bend(now, now[PUFF]!);
     const neck = this.spots[0]!, [dx, dy, dz, pitch, yaw, roll] = now.slice(HEAD, HEAD + 6) as [number, number, number, number, number, number];
     this.head.position.set(neck.p.x + dx, neck.p.y + dy, neck.p.z + dz); this.head.rotation.set(pitch + jolt * 2, yaw, roll + jolt, 'YXZ');
-    const twitch = Math.max(0, Math.sin(time * 1.9) - 0.93) * 6, down = mood === 'shut' ? 0.35 : mood === 'sleepy' ? 0.25 : 0; this.ears.forEach((e, i) => { const s = i ? 1 : -1; e.rotation.z = -s * (down + (i ? twitch * Math.sin(time * 40) * 0.2 : 0)) - this.flick.at * 0.1; e.rotation.x = -this.going * 0.12; });
+    const twitch = Math.max(0, Math.sin(time * 1.9) - 0.93) * 6, down = this.droop += ((mood === 'shut' ? 0.35 : mood === 'sleepy' ? 0.25 : 0) - this.droop) * (1 - Math.exp(-seconds * 20)); this.ears.forEach((e, i) => { const s = i ? 1 : -1; e.rotation.z = -s * (down + (i ? twitch * Math.sin(time * 40) * 0.2 : 0)) - this.flick.at * 0.1; e.rotation.x = -this.going * 0.12; });
     for (const [name, f] of Object.entries(this.faces)) f.visible = name === mood;
     this.opens(mouth, cheeks, seconds);
     this.chest.position.copy(this.spot(0.16).p);
     // Its legs, each from its body to where the paw is, with a bend on the way.
     this.legs.forEach(({ upper, lower, paw: foot }, i) => {
       const at = PAWS + i * 4, front = i < 2, s = i % 2 ? 1 : -1, f = this.spot(ROOTS[front ? 0 : 1]!), wide = thickAt(ROOTS[front ? 0 : 1]!) * (1 + now[PUFF]! * (front ? 0.55 : 0.2)), end = new THREE.Vector3(now[at], now[at + 1], now[at + 2]);
-      const root = f.p.clone().addScaledVector(f.s, -s * wide * 0.72).addScaledVector(f.u, -wide * 0.25), way = end.clone().sub(root), wants = way.length(), long = Math.min(wants, REACH), bent = 0.55 * Math.sqrt(Math.max(0, LIMB ** 2 - (long / 2) ** 2)); if (wants > long) { way.multiplyScalar(long / wants); end.copy(root).add(way); }
-      const side = new THREE.Vector3(s * 0.8, front ? -0.1 : 0.5, front ? -0.6 : 0.6); side.addScaledVector(way, -side.dot(way) / Math.max(0.01, long ** 2)).normalize();
-      const knee = root.clone().addScaledVector(way, 0.5).addScaledVector(side, bent);
-      for (const [bone, a, b] of [[upper, root, knee], [lower, knee, end]] as const) { const w = b.clone().sub(a), l = w.length(); bone.position.copy(a); bone.scale.set(1, l / LIMB, 1); bone.quaternion.setFromUnitVectors(UP, w.divideScalar(Math.max(0.01, l))); }
+      const root = f.p.clone().addScaledVector(f.s, -s * wide * 0.72).addScaledVector(f.u, -wide * 0.25), way = end.clone().sub(root), wants = way.length(), long = Math.min(wants, REACH); if (wants > long) { way.multiplyScalar(long / wants); end.copy(root).add(way); }
+      bend({ a: upper, b: lower, long: [LIMB, LIMB], out: 0.55, size: LIMB }, root, end, new THREE.Vector3(s * 0.8, front ? -0.1 : 0.5, front ? -0.6 : 0.6), seconds);
       foot.position.copy(end); foot.rotation.set(now[at + 3]!, s * (front ? 0.08 : 0.2), 0, 'YXZ');
     });
     const back = this.spot(airy ? 0.2 : 0.13), basis = new THREE.Matrix4(), spread = now[WING]!, flap = Math.sin(time * (airy ? 13 : 3)) * (airy ? 0.32 : 0.06) + (act === 'flops' ? Math.sin(time * 30) * 0.3 : 0);

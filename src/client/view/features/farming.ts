@@ -28,6 +28,8 @@ import type { FeatureView, Scene, ThingShape } from './scene';
 
 /** In milliseconds: a scoop with the pail, when it goes into the water and comes out again, and how long the splash and the ripple take. */
 export const SCOOP = 1200;
+/** In tiles: how close someone stands to what they pick. */
+const PICKS = 3.2;
 const IN = 330, OUT = 700, SPLASH = 520, RIPPLE = 900;
 const isPail = (item: string | null | undefined) => item === 'pail' || item === 'pail_lily';
 const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -63,7 +65,7 @@ const DROPS = 9, FALL_MS = 420, POUR_MS = 1100;
 const squareOf = ({ id, state }: Thing, further = 0) => (state.long ? `${state.bed}/${Number(state.nth) + further}` : `${id}`);
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), rattle = rattleOf(game), plants = growing<CropId>(group, rattle, pullsOf(game), who => game.people.get(who)?.shown);
+  const group = new THREE.Group(), rattle = rattleOf(game), plants = growing<CropId>(group, rattle, pullsOf(game), who => game.people.get(who)?.shown, pickedBy);
   const soils = new Map([false, true].flatMap(wet => [false, true].flatMap(whole => [false, true].map(dim => { const soil = earth(wet, whole), batch = new Batch(dim ? inShade(soil) : soil); group.add(batch.group); return [`${wet}/${whole}/${dim}`, batch]; }))));
   const drops = new Batch(bare(part(new THREE.SphereGeometry(0.035, 7, 6).scale(1, 1.7, 1), 0xa8e4ee)), true);
   /** When each planter's soil dries, and when someone poured. */
@@ -118,10 +120,19 @@ function live(game: Game): Scene {
     }
   }
   /** Someone picked this by hand: leaves or spores and a little of the fruit's color fly up all around it. */
+  /** What a sickle has just cut, which falls over and isn't picked. */
+  const mown = new Set<number>();
+  /** Whoever stands closest picked it. It comes out of the soil and into their arms, as wild plants do. */
+  function pickedBy({ id, x, z }: Growing<CropId>): number | undefined {
+    if (mown.has(id)) return undefined;
+    let who: number | undefined, close = PICKS;
+    for (const person of game.people.values()) { const far = Math.hypot(person.shown.x - x, person.shown.z - z); if (far < close) { close = far; who = person.id; } }
+    return who;
+  }
   function plucked({ id, x, z }: Thing, crop: CropId, now: number) {
     const cut = reaped.get(id);
     reaped.delete(id);
-    if (cut !== undefined && now - cut < 2000) return;
+    if (cut !== undefined && now - cut < 2000) { mown.add(id); return; }
     const y = aboveYou(x, z) + 0.35;
     bits.throw('spore', 10, x, z, 0, Math.PI, 2.6, JUICE[CROPS[crop].fruit].slice(1), y, 0.3);
     if (lovesShade(crop)) bits.throw('spore', 8, x, z, 0, Math.PI, 2, SPORES, y, 0.3); else bits.throw('leaf', 12, x, z, 0, Math.PI, 2.4, CUT_LEAVES, y, 0.3);
@@ -219,7 +230,7 @@ function live(game: Game): Scene {
       scoop(now, falling);
       reap(now);
       drops.place(falling);
-      plants.frame(now, here);
+      plants.frame(now, here); mown.clear();
       sweeps.frame();
       const { x, z } = game.position;
       // Only what someone grows. Wild plants are always ripe, and a starlit or golden one shines in its own way.

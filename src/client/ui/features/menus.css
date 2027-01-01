@@ -67,7 +67,7 @@ html[data-look] {
   #hud#hud#hud #hotbar .deeds button { border-color: var(--l-ink); }
 }
 body:is(.at-garden, .at-pot, .at-table, .furnishing) #hud > #menus { opacity: 0; pointer-events: none; visibility: hidden; }
-:where(.by-touch) #menus kbd, :where(.by-touch) #hotbar .heads kbd { display: none; }
+:where(.by-touch) #menus kbd, .by-touch #hud#hud#hud#hud #hotbar .heads .menu kbd { display: none; }
 @media (max-width: 660px) {
   #hotbar .heads { left: 0; right: 0; gap: 2px; }
   #hud#hud #hotbar .heads :is(.unfold, .menu) { padding: 0 .42rem; font-size: .74rem; }

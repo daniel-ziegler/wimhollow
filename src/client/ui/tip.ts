@@ -55,9 +55,9 @@ const ownsOf = (all: readonly Effect[], elements: readonly string[] = [], which 
 /** A weapon, in the order of docs/guide/texts.md: what it always gives, then each click with all that is about it. always, click: the numbers of the two. more: what patches do to it. */
 export function weaponText(item: ItemId, piece: SlotBuild, always: string, click: string, more = ''): string {
   const all = ownsOf(itemEffects(item, piece), piece.elements), gives = all.filter(isAlways), garden = besidesOf(item);
-  return `${always}${effectLines(gives)}${buttonPart(LEFT, all.filter(e => !isAlways(e)), {}, `${stripOf(piece)}${click}`)}${more}${partsOf(item)}${garden.length ? `<h3 class="part">${WHENS.harvest}</h3>${effectLines(garden.map(({ when: _, ...e }) => e))}` : ''}`;
+  return `${always}${effectLines(gives)}${buttonPart(LEFT(), all.filter(e => !isAlways(e)), {}, `${stripOf(piece)}${click}`)}${more}${partsOf(item)}${garden.length ? `<h3 class="part">${WHENS.harvest}</h3>${effectLines(garden.map(({ when: _, ...e }) => e))}` : ''}`;
 }
-const LEFT = 'Left Click', isAlways = ({ does }: Effect) => does.k === 'elements' || does.k === 'stat' && does.stat === 'imbued';
+const LEFT = () => hands.touch ? 'Attack' : 'Left Click', isAlways = ({ does }: Effect) => does.k === 'elements' || does.k === 'stat' && does.stat === 'imbued';
 /** Whether a second one is of no use, because only one fits on the patchwork. */
 export const onlyOne = (item: ItemId) => isPatch(item) && mostOf(item) === 1;
 /** Everything about an item below its name: what kind it is, what it is for, its numbers next to what you wear, and what people make from it. kind: false where that stands somewhere else already. */
