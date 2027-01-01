@@ -36,11 +36,17 @@ export function facesFrom<T extends Spot>(at: Spot, reach: number, all: Iterable
   return best;
 }
 
+/** Which way a blow from here goes: toward the spot that its owner points at, seen from here, as their own blows do. Without one, as on phones, toward `foe`, and with nobody there the way that its owner strikes. For both sides. */
+export const wayFrom = (at: Spot, points: Spot | null | undefined, foe: Spot | null, dir: number): number => {
+  const to = points && gap(points, at) > 0.25 ? points : foe;
+  return to ? Math.atan2(to.x - at.x, to.z - at.z) : dir;
+};
+
 /** It leaves from here, this way and this far. They dash to it, or its time is over. */
 export type DaggerNews = { t: 'sends'; by: number; x: number; z: number; dir: number; far: number } | { t: 'dashes' | 'fades'; by: number };
 const tell = (adventure: Adventure, news: DaggerNews) => adventure.news('daggers', news as unknown as Note);
 
-interface Copy { at: number; player: Player; sent: Sent; damage: number; dir: number; move: number }
+interface Copy { at: number; player: Player; sent: Sent; damage: number; dir: number; move: number; points?: Spot | undefined }
 /** How strong the right click was as they sent it, which holds for its copies and for the turns of the dash too. surge: how many times as strong a Surge made it. stronger: all of its weapon's strength then. */
 const strength = new WeakMap<Sent, { surge: number; stronger: number }>();
 /** The last blow of the combo. The right click counts as that once, as with every weapon. */
@@ -50,14 +56,14 @@ const waitingIn = (adventure: Adventure) => waiting.get(adventure) ?? waiting.se
 type Enemy = ReturnType<typeof enemiesNear>[number];
 const bodyOf = (who: Enemy) => ('kind' in who ? kindOf(who).target : who.radius);
 
-SWUNG.push((adventure, { player, damage, dir, move, rang }) => {
+SWUNG.push((adventure, { player, damage, dir, move, rang, points }) => {
   const sent = sentBy(adventure, player);
-  if (!rang && damage > 0 && sent?.item === 'nightglass_daggers') waitingIn(adventure).push({ at: adventure.now + COPIES.late, player, sent, damage, dir, move });
+  if (!rang && damage > 0 && sent?.item === 'nightglass_daggers') waitingIn(adventure).push({ at: adventure.now + COPIES.late, player, sent, damage, dir, move, points });
 });
-function copies(adventure: Adventure, { player, sent, damage, dir, move }: Copy) {
+function copies(adventure: Adventure, { player, sent, damage, dir, move, points }: Copy) {
   const weapon: Weapon = WEAPONS.nightglass_daggers, blow = weapon.moves[move], piece = buildOf(adventure, player).slots.weapon;
   if (!blow || !piece || sentBy(adventure, player) !== sent || !isThere(sent, adventure.now)) return;
-  const at = whereIs(sent, adventure.now), reach = (blow.reach ?? weapon.reach) * piece.bigger, arc = blow.line ? 0.5 : blow.arc ?? weapon.arc, near = enemiesNear(adventure, at, reach + 3), first = facesFrom(at, reach, near, bodyOf), way = first ? Math.atan2(first.x - at.x, first.z - at.z) : dir;
+  const at = whereIs(sent, adventure.now), reach = (blow.reach ?? weapon.reach) * piece.bigger, arc = blow.line ? 0.5 : blow.arc ?? weapon.arc, near = enemiesNear(adventure, at, reach + 3), way = wayFrom(at, points, facesFrom(at, reach, near, bodyOf), dir);
   const met = near.map(who => ({ who, off: gap(who, at) - bodyOf(who) })).filter(({ who, off }) => off <= reach + 0.15 && (off < 0.14 || Math.abs(wrap(Math.atan2(who.x - at.x, who.z - at.z) - way)) <= arc)).sort((a, b) => a.off - b.off).slice(0, weapon.most);
   for (const { who } of met) {
     const back = isBehind(who, at);
