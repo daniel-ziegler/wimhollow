@@ -8,6 +8,7 @@ import type { Game } from '../../game';
 import { floorAt } from '../../../rules/spots';
 import { footingAt } from '../forest/soil';
 import { Batch } from '../ink';
+import { LampFades } from '../lamp-fades';
 import { unpack, type Layer } from '../packed';
 import { COLORS } from '../palette';
 import { low } from '../low';
@@ -72,7 +73,8 @@ const OVER_RUGS = 0.1;
 class Furniture implements Scene {
   readonly group = new THREE.Group();
   readonly grounded = true;
-  lamps: readonly Lamp[] = [];
+  private readonly fades = new LampFades();
+  get lamps(): readonly Lamp[] { return this.fades.lamps; }
   private readonly batches = new Map<PieceId, { solid: Batch; glow: Batch | null }>();
   private drawn: readonly Thing[] = [];
   private hidden = ''; private loaded = 0; private floors = 0; private lows = 0; private stories: ReadonlySet<number> = storiesAway;
@@ -112,7 +114,7 @@ class Furniture implements Scene {
       const { at, ids } = places.get(piece) ?? { at: [], ids: [] };
       both.solid.place(at, ids); both.glow?.place(at);
     }
-    this.lamps = lamps;
+    this.fades.set(lamps);
   }
   /** What you hold, with what stands on it, see-through. */
   private carry(at: Stands, elapsed: number) {
@@ -142,6 +144,7 @@ class Furniture implements Scene {
     if (mine.out) for (const pack of mine.has.packs) void load(pack);
     const all = [...this.game.land.ofKind('furniture')], hidden = [...mine.away].join(), floors = [...this.game.land.ofKind('floor')].length + this.game.land.raises * 10_000;
     if (all.length !== this.drawn.length || hidden !== this.hidden || loads !== this.loaded || floors !== this.floors || low.version !== this.lows || storiesAway !== this.stories || all.some((t, i) => t !== this.drawn[i])) { this.drawn = all; this.hidden = hidden; this.loaded = loads; this.floors = floors; this.lows = low.version; this.stories = storiesAway; this.lay(all); }
+    this.fades.frame(elapsed);
     const at = mine.held && mine.at, under = at || mine.over, { uHalf, uOk, uFront } = this.mark.material.uniforms as Record<'uHalf' | 'uOk' | 'uFront', THREE.IUniform>;
     const shown = at || (mine.taking ? mine.over : null);
     this.held.visible = shown !== null; this.mark.visible = under !== null;

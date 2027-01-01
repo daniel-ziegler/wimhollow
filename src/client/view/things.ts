@@ -10,6 +10,7 @@ import { CURVE, endsOf, formOf, waysOf } from '../../rules/wall-forms';
 import type { WallEnd } from './features/scene';
 import { held } from './held';
 import { Batch } from './ink';
+import { LampFades } from './lamp-fades';
 import { hiding, isIn, leaks, low, roomAt, seenFrom, type Room } from './low';
 import { isGate, ThroughWalls } from './through-walls';
 import { groundAt, heightAt } from './mountain/ground';
@@ -97,7 +98,9 @@ export class ThingsView {
   readonly group = new THREE.Group();
   /** Set this when a thing is added, changed or removed. */
   stale = true;
-  lamps: Lamp[] = [];
+  /** What shines around them, each coming up and going out softly. */
+  private readonly fades = new LampFades();
+  get lamps(): readonly Lamp[] { return this.fades.lamps; }
   /** By kind and look. */
   private readonly looks = new Map<string, Look>();
   /** Where everything stands when nothing shakes it, and which of these lists did shake in the last picture. */
@@ -141,6 +144,7 @@ export class ThingsView {
       if (low.set(me && !wand.roofing && !wand.walling ? this.lowered(land, me, story, from) : new Set()) || above.size !== storiesAway.size || [...above].some(id => !storiesAway.has(id)) || open.size !== roofsAway.length || roofsAway.some(t => !open.has(t))) fresh = true;
       if (fresh) { roofsAway = [...open]; storiesAway = above; this.shows = new Roofs([...this.roofs.at.values()].filter(t => !open.has(t))); landings.changed = false; this.arrange([...land.things.values(), ...landings.leaving]); }
     }
+    this.fades.frame(elapsedMs);
     const ground = me ? heightAt(me.x, me.z, story) : 0;
     // Nothing opens in a roof that you lay over yourself.
     const shut = this.room !== null && wand.roofing && me !== null && this.shows.over(me.x, me.z, story) !== undefined;
@@ -227,7 +231,7 @@ export class ThingsView {
   private arrange(things: Iterable<Thing>) {
     this.stale = held.changed = false;
     const lists = new Map<string, Places>(), all = [...things];
-    this.lamps = all.flatMap(lampOf);
+    this.fades.set(all.flatMap(lampOf));
     const { roofs } = this, away = new Set(roofsAway.map(t => t.id));
     // Floors end at slanting and curved walls, and go on up to them.
     const parted = new Set<string>(), curved = new Set<string>(), { corners, pairs, shown, shifted, edges, parts, splits, under } = this.fits ??= this.meet(this.built);
