@@ -341,6 +341,8 @@ ${HIGH_GLSL}${SLOPE}
           }
         }
         float a = max(c.a, foot.a); if (a < .15) discard;
+        // The blue of a shade turns cream and yellow petals gray, as if they were dead. They keep their warmth there.
+        float pale = petal*(1. - vSun)*smoothstep(.3, .6, 1. - c.b/max(c.r, .01))*smoothstep(.45, .75, c.g/max(c.r, .01)); c.rgb *= mix(vec3(1.), vec3(1.75, 1.3, .86), pale);
         vec3 plant = mix(inLight(lit(c.rgb, vSun), vLight), c.rgb*1.15, petal*vShine);
         // What grows around it is lit as the ground there is, so that nothing shows where one ends and the other begins.
         if (foot.a > .15) { vec3 on = vec3(vGround.x, 0., vGround.y); plant = mix(plant, inLight(lit(foot.rgb, sunny(vGround, g.r)), lightOn(on) + shoreGlow(lively(vGround), g.a*8. - 4.)), c.a > .15 ? foot.a : 1.); }

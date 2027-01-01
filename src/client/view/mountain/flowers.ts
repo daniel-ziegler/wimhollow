@@ -17,6 +17,8 @@ const AROUND = 5;
 const REACH = 3;
 /** What lies under a shrub, in `aMore.x`, where a flower has 0 and a shrub 1: its shade, which falls to the right as everything's there. */
 const SHADE = 2;
+/** Only round shrubs have it, whose picture reaches this far below the middle of their foot, in tiles. Reeds and the red berries, stiff as well, stand on thin stems. */
+const ROUND = -0.2;
 const n = (value: number) => value.toFixed(4);
 
 /** Small plants side by side in one picture, and where each of them stands. */
@@ -41,7 +43,7 @@ export class Flowers {
     shape.index = card.index; shape.setAttribute('position', card.getAttribute('position'));
     const at: number[] = [], root: number[] = [], cut: number[] = [], card4: number[] = [], more: number[] = [];
     // From the back to the front, as they are in the list.
-    for (const [u, v, y, x0, y0, w, h, l, d, kind] of (plants as readonly (readonly [number, number, number, number, number, number, number, number, number, number])[]).flatMap(p => (p[9] ? [[...p.slice(0, 9), SHADE] as unknown as typeof p, p] : [p]))) {
+    for (const [u, v, y, x0, y0, w, h, l, d, kind] of (plants as readonly (readonly [number, number, number, number, number, number, number, number, number, number])[]).flatMap(p => (p[9] && p[8] < ROUND ? [[...p.slice(0, 9), SHADE] as unknown as typeof p, p] : [p]))) {
       const { x, z } = fromMountain(u, v), s = -(v - atV) * SIN + (y - base) * COS, tile = Math.max(0, Math.min(rows - 1, Math.floor((top - s) / (top - bottom) * rows))) * cols + Math.max(0, Math.min(cols - 1, Math.floor((u - atU - left) / (right - left) * cols)));
       root.push(x, y, z, u); at.push(u, y * COS - v * SIN); more.push(kind, tile);
       if (kind === SHADE) { const across = w / px; cut.push(0, 0, 1, 1); card4.push(l + across * 0.1, -across * 0.42, across * 1.08, across * 0.7); continue; }

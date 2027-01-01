@@ -8,6 +8,7 @@ import { Batch } from '../ink';
 import { COLORS, INK } from '../palette';
 import { bare, block, boulder, fine, join, leaf, part, put } from '../shapes';
 import type { BorderLook } from '../../../rules/hard-places';
+import type { ForestView } from '../forest/forest';
 import type { Lamp } from '../sky';
 import { NightSpirits } from './night-spirits';
 import { BorderGlow, eyeShape } from './border-glow';
@@ -181,6 +182,9 @@ function live(game: Game): Scene {
   group.add(eyes.group, spirits.mesh);
   const signs = new Batch(join(bigSign()));
   group.add(signs.group);
+  /** Where they stand, and the land, whose tall grass would cut through their stakes. */
+  let standing: readonly { x: number; z: number }[] = [], forest: ForestView | null = null;
+  const clear = () => forest?.keepClear(standing.map(({ x, z }) => ({ x, z, r: 1.05 })));
   const lock = [new Batch(padlock()), new Batch(keyhole(), true)], /** By chest: whether it was guarded, and when that last changed. */ kept = new Map<number, { guarded: boolean; freed: number }>(), refused = refusedOf(game);
   group.add(...lock.map(b => b.group));
   /** A lock hangs on every camp's chest while an imp guards it, and springs off with the last one. */
@@ -205,10 +209,12 @@ function live(game: Game): Scene {
   return {
     group, grounded: true, lamps,
     first: () => [eyes.sample(), spirits.sample()],
-    welcome() { kept.clear(); eyes.forget(); signs.place([]); },
+    welcome() { kept.clear(); eyes.forget(); signs.place([]); standing = []; },
+    onLand(land) { forest = land; clear(); },
     news(news) {
       const { big } = news as { big?: readonly { x: number; z: number }[] };
-      if (big) signs.place(big.map(({ x, z }) => new THREE.Matrix4().makeTranslation(x, heightAt(x, z), z)));
+      if (!big) return;
+      signs.place(big.map(({ x, z }) => new THREE.Matrix4().makeTranslation(x, heightAt(x, z), z))); standing = big; clear();
     },
     frame(now, _elapsed, near) {
       locks(now);
