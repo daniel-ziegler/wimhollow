@@ -720,7 +720,7 @@ export class ForestView implements LandView {
     v.uLeafSize.value = this.settings.leafSize;
     v.uShade.value.copy(SKY.uShade.value).lerp(v.uSun.value, 1 - this.settings.shade).clampScalar(0, 2);
     if (me) v.uMe.value.set(me.x, 0, me.z);
-    v.uPeople.value.forEach((spot, i) => { const p = look.people[i]; if (p && !this.above(p.x, p.z)) spot.set(p.x, p.z, this.inWater(p.x, p.z) ? 1 : 0); else spot.set(1e6, 1e6, 0); });
+    v.uPeople.value.forEach((spot, i) => { const p = look.people[i]; if (p && !this.above(p.x, p.z) && !(p.afloat && this.inWater(p.x, p.z))) spot.set(p.x, p.z, this.inWater(p.x, p.z) ? 1 : 0); else spot.set(1e6, 1e6, 0); });
 
     v.uBeds.value.forEach((spot, i) => { const bed = look.beds[i]; if (bed) spot.set(bed.x, bed.z, bed.lie); else spot.z = 0; });
 
@@ -733,7 +733,7 @@ export class ForestView implements LandView {
     if (!this.raised && hasGround() && this.rares.length) this.raised = this.stale = true;
     this.shake(look.elapsed);
     this.unseen.frame(this.land, me);
-    this.ripples.frame(look.people, look.elapsed, v.uRipples.value);
+    this.ripples.frame(look.people.filter(p => !p.afloat), look.elapsed, v.uRipples.value);
 
     const { x, z } = look.focus;
     this.hollow?.frame(look); if (this.areas) this.areas.hurried = this.hurried; this.areas?.frame(look, this.settings.fade ? this.settings.open : 0, this.wider); this.heaps?.frame(look.focus.x, look.focus.z, look.wide, look.tall); this.waterfall?.frame(look);
@@ -1079,7 +1079,13 @@ export class ForestView implements LandView {
   /** Everything of the land itself that shines at night. */
   lamps(): Lamp[] { return [...this.chunks.values()].flatMap(c => c.lamp ?? []).concat(this.hollow?.lamps ?? [], this.areas?.lamps ?? [], this.rareLamps, this.mountain?.lamps ?? []); }
   /** Where the moon shows in the water around a place. */
-  moonsNear(x: number, z: number) { const far = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z); return this.moons.filter(m => Math.abs(m.x - x) < 40 && Math.abs(m.z - z) < 40 && far(m) < 40).sort((a, b) => far(a) - far(b)); }
+  moonsNear(x: number, z: number) {
+    const far = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z), { moonlit } = this;
+    // There are many in a large land, so those a bit further around are only looked for again after some steps.
+    if (!(Math.abs(x - moonlit.x) < 8 && Math.abs(z - moonlit.z) < 8)) { moonlit.x = x; moonlit.z = z; moonlit.moons = this.moons.filter(m => Math.abs(m.x - x) < 48 && Math.abs(m.z - z) < 48); }
+    return moonlit.moons.filter(m => far(m) < 40).sort((a, b) => far(a) - far(b));
+  }
+  private readonly moonlit = { x: Infinity, z: Infinity, moons: [] as { x: number; z: number; size: number }[] };
 
   /** Lights up what a tap would fell. */
   point(item: Scenery | null) { this.paint.values.uPick.value.set(item?.x ?? 1e6, item?.z ?? 1e6); }

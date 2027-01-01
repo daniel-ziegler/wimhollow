@@ -46,7 +46,7 @@ export const houses: StartScreen = app => {
   function lacking(): string {
     if (!now?.lacks || now.house && now.by) return '';
     const { lacks, tiles } = now, more = Math.max(1, SMALLEST - tiles), builds = app.held === 'builders_wand';
-    if (lacks === 'roof') return 'Add a roof to make this a house';
+    if (lacks === 'roof') return now.bare ? `${now.bare} more ${now.bare === 1 ? 'tile needs' : 'tiles need'} a roof` : 'Add a roof to make this a house';
     if (lacks === 'small') return `${more} more floor ${more === 1 ? 'tile' : 'tiles'} to make this a house`;
     return !builds || lacks === 'floor' ? '' : lacks === 'walls' ? 'A house needs walls all around' : lacks === 'gap' ? 'A house needs a floor without gaps' : 'A house needs a door';
   }
@@ -72,7 +72,7 @@ export const houses: StartScreen = app => {
   function fill() {
     if (!now) return;
     const { house, by, picks, tiles } = now, level = house?.level ?? 0, next = HOUSE_FROM[level], from = HOUSE_FROM[level - 1] ?? 0, points = house?.points ?? 0;
-    const need = `<ul class="needs">${[[tiles >= SMALLEST, `${SMALLEST} floor tiles`], [tiles > 0, 'Walls all around'], [tiles > 0, 'A door'], [false, 'A roof']].map(([has, text]) => `<li class="${has ? 'has' : ''}">${text}</li>`).join('')}</ul>`;
+    const need = `<ul class="needs">${[[tiles >= SMALLEST, `${SMALLEST} floor tiles`], [tiles > 0, 'Walls all around'], [tiles > 0, 'A door'], [false, 'A roof or another floor over all of it']].map(([has, text]) => `<li class="${has ? 'has' : ''}">${text}</li>`).join('')}</ul>`;
     const counts = house ? `<ul class="counts">${COUNT_IDS.map(id => `<li class="${house.gives[id] ? '' : 'none'}"><b>${COUNTS[id]}</b><small>${id === 'size' ? `${house.many.size} floor tiles` : house.many[id]}</small><strong>+${house.gives[id]}</strong></li>`).join('')}</ul><p class="soft">New kinds of furniture and flowers count the most. More of the same count less and less.</p>` : need;
     const rows = PICKS_AT.map(at => {
       const open = level >= at, mine = picks.find(id => COMFORTS[id].at === at);

@@ -12,24 +12,30 @@ import { BLUE, PALE } from './wim';
 
 const { sin, max, min, PI } = Math;
 
-/** Two arms of white water that open behind the bow, with a wake after them. They lie on the water, and `uFast` says how much of it there is. */
+/** Two arms of white water that open behind the bow, with a wake after them. They lie on the water, and `uFast` says how much of it there is, and `uWay` how far the boat has come. */
 function wake() {
-  const shape = new THREE.PlaneGeometry(4.4, 8.4, 1, 1).rotateX(-PI / 2).translate(0, 0, -2.2), uFast = { value: 0 }, uTime = { value: 0 }, uLight = { value: 1 };
+  const shape = new THREE.PlaneGeometry(4.4, 8.4, 1, 1).rotateX(-PI / 2).translate(0, 0, -2.2), uFast = { value: 0 }, uWay = { value: 0 }, uLight = { value: 1 };
   const paint = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { uFast, uTime, uLight },
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { uFast, uWay, uLight },
     vertexShader: 'varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
-    fragmentShader: `varying vec2 vAt; uniform float uFast, uTime, uLight;
+    fragmentShader: `varying vec2 vAt; uniform float uFast, uWay, uLight;
       float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)))*43758.5453); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
-      void main() { float back = 1.5 - vAt.y, x = abs(vAt.x); if (back < 0.) discard;
-        // Close to the hull, and then off to both sides.
-        float arm = .1 + .42*(1. - exp(-back*1.5)) + max(0., back - 1.2)*.2, wide = .07 + back*.035, torn = n(vec2(vAt.x*4., vAt.y*2.2 + uTime*9.))*.65 + n(vec2(vAt.x*9., vAt.y*5. + uTime*14.))*.35;
-        float line = (1. - smoothstep(wide*.4, wide, abs(x - arm)))*(1. - smoothstep(1.4, 5.6, back)), after = (1. - smoothstep(.1, .34 + back*.05, x))*smoothstep(2.9, 3.4, back)*(1. - smoothstep(4., 7.4, back))*.5;
-        float a = smoothstep(.42, .6, max(line, after)*(.55 + torn*.75))*uFast; if (a < .02) discard;
-        gl_FragColor = vec4(vec3(.93, .985, .97)*uLight, a*.88); }`,
+      // One lip of foam, lying at w from the middle: thin at the bow, fuller behind it, and then torn into shorter and shorter pieces until nothing is left. The pieces stay where they are in the water while the boat goes on.
+      float lip(float x, float back, float s, float w, float much, float end, float seed) {
+        float worn = smoothstep(.9, end, back), lies = w + (n(vec2(s*1.15, seed)) - .5)*.34*smoothstep(.5, 2.2, back);
+        float wide = much*(.35 + .65*smoothstep(.1, 1.3, back))*(1. - .55*worn)*(.65 + .7*n(vec2(s*2.3, seed + 7.)));
+        float left = smoothstep(worn*1.05 - .1, worn*1.05 + .06, n(vec2(s*1.7 + x*1.6, seed + 3.))*.7 + n(vec2(s*4.1, seed + 5.))*.3);
+        return (1. - smoothstep(wide*.72, wide, abs(x - lies)))*left*step(back, end); }
+      void main() { float back = 1.5 - vAt.y, x = abs(vAt.x), side = vAt.x < 0. ? 11. : 29., s = vAt.y + uWay; if (back < 0.) discard;
+        // Close to the hull, and then off to both sides, farther the faster it goes.
+        float arm = .1 + .42*(1. - exp(-back*1.5)) + max(0., back - 1.2)*.2, end = 1.6 + 4.6*uFast;
+        float foam = lip(x, back, s, arm, .085, end, side), inner = lip(x, back - 1.1, s, arm*.62, .05, end - 1.4, side + 40.)*step(3., back);
+        float a = max(foam*.9, inner*.6)*smoothstep(.0, .25, uFast); if (a < .02) discard;
+        gl_FragColor = vec4(mix(vec3(.72, .93, .92), vec3(.95, .99, .98), step(.7, foam))*uLight, a); }`,
   });
   const mesh = new THREE.Mesh(shape, paint); mesh.renderOrder = 1.5; mesh.frustumCulled = false;
-  return { mesh, uFast, uTime };
+  return { mesh, uFast, uWay };
 }
 
 /** The canoe of light where a goal sends you with yours: how far away it still shows, in tiles, how clear it is and how much that comes and goes, and how close your own preview of it may be before it makes room. */
@@ -59,7 +65,7 @@ function live(game: Game): Scene {
       // The others see their friends a moment late, but a ride looks the same to everyone.
       for (const { who } of before) if (!rides.some(r => r.who === who)) { const person = game.people.get(who); if (person) person.pose = null; }
     },
-    frame(now) {
+    frame(now, elapsed) {
       const to = canoeMark(game), { ghost } = placing, { x, z } = game.position;
       sign.group.visible = to !== null && Math.hypot(to.x - x, to.z - z) < MARK.seen && !(ghost?.item === 'canoe' && ghost.allowed && Math.hypot(ghost.x - to.x, ghost.z - to.z) < MARK.room);
       if (to && sign.group.visible) { sign.group.position.set(to.x, 0.02 + 0.02 * sin(now / 900), to.z); sign.group.rotation.y = to.way; sign.paint.opacity = MARK.clear + MARK.breathes * sin(now / 700); }
@@ -83,7 +89,7 @@ function live(game: Game): Scene {
         person.drawn = 0; person.empty = true;
         const w = wakes[used] ?? (wakes[used] = wake()); used++;
         if (!w.mesh.parent) group.add(w.mesh);
-        w.mesh.visible = fast > 0.05; w.mesh.position.set(canoe.x, 0.02, canoe.z); w.mesh.rotation.y = canoe.way; w.uFast.value = min(1, fast * 1.4); w.uTime.value = t;
+        w.mesh.visible = fast > 0.05; w.mesh.position.set(canoe.x, 0.02, canoe.z); w.mesh.rotation.y = canoe.way; w.uFast.value = min(1, fast * 1.4); w.uWay.value = (w.uWay.value + speed * elapsed / 1000) % 400;
       }
       for (let i = used; i < wakes.length; i++) wakes[i]!.mesh.visible = false;
       boats.place(places);

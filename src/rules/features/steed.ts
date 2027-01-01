@@ -3,11 +3,12 @@
 import type { Adventure } from '../adventure';
 import { far, round } from '../numbers';
 import { cleanName } from '../names';
-import { crosses, overPond, passable, roomNear, stands, STEED_FAST, STEED_PRICE } from '../steed';
+import { crosses, overPond, passable, stands, STEED_FAST, STEED_PRICE } from '../steed';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { isRiding } from './canoe';
+import { QUIET, rides, type Ride } from './riding';
 import { besideSpirit } from './stump-spirit-stage';
 
 /** To one person: whether they have it. back: they couldn't be where they said, so they are here, and off it. riders: who rides right now, by number, to everyone. */
@@ -15,16 +16,13 @@ import { besideSpirit } from './stump-spirit-stage';
 /** name: what they call it. bought: right now, so the old spirit hands over the whistle. */
 export type SteedNews = { own: boolean; name?: string; bought?: true } | { back: true } | { came: { x: number; z: number; way: number } } | { riders: readonly number[] };
 
-/** What someone may be ahead of what is allowed, in tiles, for messages that come unevenly, and for how many seconds without a message they still count as riding. */
-const SLACK = 3.2, QUIET = 1.6;
+/** What someone may be ahead of what is allowed, in tiles, for messages that come unevenly. */
+const SLACK = 3.2;
 /** How much farther someone may come down who gets off over a pond: from the middle of the largest lake to its shore. */
 const LEAP = 40;
 /** The rules take so many steps to where someone said that they are, about as long as until the next message. */
 const GLIDES = 7;
-/** After a journey their browser may still say for so long that they are where they left, and is believed to ride on while it draws the new place. In milliseconds. */
-const LATE = 3000;
-interface Ride { x: number; z: number; way: number; at: number; left: number; /** Where they were at the last step, to notice when something else takes them away. */ on: { x: number; z: number }; /** Until when places far away are only late news from before a journey. */ late?: number }
-const rides = new WeakMap<Player, Ride>(), told = new WeakMap<Adventure, string>();
+const told = new WeakMap<Adventure, string>();
 const ridersOf = (adventure: Adventure) => [...adventure.players.values()].filter(player => rides.has(player)).map(player => player.id);
 const noteOf = (adventure: Adventure, player: Player) => `steed:${adventure.key(player)}`;
 export const ownsSteed = (adventure: Adventure, player: Player) => adventure.recall(noteOf(adventure, player)) === true;
@@ -51,16 +49,6 @@ function isTaken(adventure: Adventure, player: Player, ride: Ride) {
   if (far(ride.on, player) < TAKEN && !isRiding(adventure, player)) return false;
   rides.delete(player); adventure.news('steed', { back: true } satisfies SteedNews, player);
   return true;
-}
-export const isRider = (player: Player) => rides.has(player);
-/** Puts someone somewhere else, such as beside a waystone. Whoever rides stays on their mount and takes it along. stone: what stands there and needs its room. */
-export function bring(adventure: Adventure, player: Player, at: { x: number; z: number }, stone?: { x: number; z: number }) {
-  const ride = rides.get(player);
-  if (!ride) { adventure.moveTo(player, at.x, at.z); return; }
-  const { x, z } = roomNear(adventure.land, at, stone), way = round(stone ? Math.atan2(x - stone.x, z - stone.z) + 0.6 : ride.way), { now } = adventure;
-  rides.set(player, { x, z, way, at: now + LATE - QUIET * 1000, left: 0, on: { x, z }, late: now + LATE });
-  adventure.carry(player, x, z, way);
-  adventure.news('steed', { came: { x, z, way } } satisfies SteedNews, player);
 }
 
 export const steed: Feature = {

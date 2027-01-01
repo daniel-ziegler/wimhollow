@@ -1,5 +1,6 @@
 // Draws what Game believes. Nothing in view/ changes the world.
 import * as THREE from 'three';
+import { sharedLight } from '../legible';
 import { timedNow } from '../keep-clear';
 import { mayFlicker, type DarkWatch } from './dark';
 import { APART as TESTING_ONE, QUICK } from '../address';
@@ -323,7 +324,8 @@ export class View {
     if (!forest) return;
     const reach = Math.hypot(this.tall * this.width / this.height, this.tall * 1.6) / 2, far = (l: Lamp) => Math.hypot(l.x - x, l.z - z) - l.wide * FADE;
     const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps, ...this.lamps].filter(l => far(l) < reach).map(l => forest.inWind(l)).sort((a, b) => far(a) - far(b));
-    lightLamps([...people.map(p => ({ x: p.x, y: 0.5 + heightAt(p.x, p.z, p.story ?? 0), z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
+    const parts = sharedLight(people, 2.6), [red, green, blue] = LAMPLIGHT.person;
+    lightLamps([...people.map((p, i) => ({ x: p.x, y: 0.5 + heightAt(p.x, p.z, p.story ?? 0), z: p.z, wide: 2.6, color: [red * parts[i]!, green * parts[i]!, blue * parts[i]!] as const })).filter(l => far(l) < reach), ...lamps]);
     showMoons(forest.moonsNear(x, z));
   }
 
@@ -395,7 +397,7 @@ export class View {
     this.movePins();
     // Where the body is, which can be thrown a little way off (`Pose.step`). It lies on its back, or face down with `lie` below 0.
     const bodyOf = ({ shown, pose }: Person) => { const { step = 0, turn = shown.facing } = pose ?? {}; return step ? { ...shown, x: shown.x + Math.sin(turn) * step, z: shown.z + Math.cos(turn) * step } : shown; };
-    const others = [...(game?.people.values() ?? [])].map(bodyOf), mine = me && bodyOf(me);
+    const others = [...(game?.people.values() ?? [])].map(person => ({ ...bodyOf(person), afloat: !!person.pose?.afloat })), mine = me && bodyOf(me);
     const beds = [...(game?.people.values() ?? [])].flatMap(person => {
       const { lie = 0, turn = person.shown.facing } = person.pose ?? {}, { x, z } = bodyOf(person);
       return Math.abs(lie) > 0.01 ? [{ x: x - Math.sin(turn) * 0.5 * Math.sign(lie), z: z - Math.cos(turn) * 0.5 * Math.sign(lie), lie: Math.abs(lie) }] : [];

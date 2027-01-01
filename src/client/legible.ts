@@ -13,6 +13,10 @@ export const BIG_BOSS = { rests: 900, first: 0.6, quick: 0.3, worn: 0.6, helps: 
 export const YOU = { nearer: 0.35, ring: 0.5, around: 0.2, short: 0.5, healed: 0.3, sprouts: 0.35 };
 /** From `many` health bars on, until there are only `few`, an enemy that nobody has hurt shows none: only the sign that it is after you. The red glow around the others is down to `glow`. */
 export const BARS = { many: 6, few: 4, glow: 0.45 };
+/** At night everybody has a light around them. Where several stand together these added up, until a close fight was one white spot. So who stands within `near` tiles of others shares one light with them, more so the closer they are. Gives how much of their light each has. */
+export function sharedLight(people: readonly { x: number; z: number }[], near: number): number[] {
+  return people.map(p => 1 / (legible.you ? people.reduce((all, o) => all + Math.max(0, 1 - Math.hypot(o.x - p.x, o.z - p.z) / near), 0) : 1));
+}
 let wanted = 0, crowded = false;
 /** Every enemy that could show its bar counts itself in each picture. */
 export const wantsBar = () => { wanted++; };
