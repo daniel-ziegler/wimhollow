@@ -94,6 +94,8 @@ export abstract class BossFigure {
   hurt(strong: number, bright: number, /** Not for the blows of others, see others.ts. */ jolts = true) { if (jolts) this.jolt = strong; this.light.hurt(strong, bright); }
   /** Goes on while the picture holds still. */
   shine(ms: number) { this.light.shine(ms); }
+  /** The paint that lights it up when it is hit. */
+  get flash() { return this.light.flash; }
   /** How white the last blow still makes it, for what has a paint of its own. */
   protected get white() { return this.light.white; }
   /** What elements leave on it. */

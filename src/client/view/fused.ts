@@ -260,23 +260,24 @@ export function veil(figure: THREE.Object3D, line: THREE.Material, much: number)
 }
 /** How much of it stays in the middle of the opening, and how far from you that begins to end and ends, in tiles. */
 const LOOK_IN = { stays: 0.2, clear: 1.1, solid: 2.7 } as const;
-/** The same for a figure that is solid and only opens softly around whoever stands behind it, such as a huge boss that hides you. Gives back what opens it, from 0 to 1, around a point `at`, seen along `from`, the way to the camera. Its parts that are drawn by themselves are part of it. */
-export function fading(figure: THREE.Object3D, line: THREE.Material): (open: number, at: THREE.Vector3, from: THREE.Vector3) => void {
+/** The same for a figure that is solid and only opens softly around whoever stands behind it, such as a huge boss that hides you. Gives back what opens it, from 0 to 1, around a point `at`, seen along `from`, the way to the camera. Its parts that are drawn by themselves are part of it.
+ * flash: what lights it up when it is hit. It is drawn over the see-through body then, or blows would not show at all, and it leaves the opening free too. */
+export function fading(figure: THREE.Object3D, line: THREE.Material, flash: THREE.Material): (open: number, at: THREE.Vector3, from: THREE.Vector3) => void {
   const uIn = { value: new THREE.Vector4() }, uAway = { value: new THREE.Vector3(0, 1, 0) };
-  const paints: (THREE.Material | null)[] = [fill, line], fused = paints.map(p => paintForParts(p as THREE.Material)), parts: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
+  const paints: (THREE.Material | null)[] = [fill, line, flash], flashes = [flash, paintForParts(flash)], fused = paints.map(p => paintForParts(p as THREE.Material)), parts: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
   figure.traverse(o => { if (o instanceof THREE.Mesh && (o instanceof Fused ? fused.includes(o.material) : !resting.has(o) && o.layers.mask !== 0 && paints.includes(o.material as THREE.Material))) parts.push(o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>); });
   const all = parts.map(part => {
-    const own = part.material as THREE.ShaderMaterial, like = (more: Partial<THREE.ShaderMaterial>) => { const paint = own.clone(); paint.uniforms = own.uniforms; paint.transparent = true; return Object.assign(paint, more); };
+    const own = part.material as THREE.ShaderMaterial, white = flashes.includes(own), like = (more: Partial<THREE.ShaderMaterial>) => { const paint = own.clone(); paint.uniforms = own.uniforms; paint.transparent = true; return Object.assign(paint, more); };
     const only = like({ colorWrite: false }), near = part instanceof Fused ? part.again(only) : new THREE.Mesh(part.geometry, only), faint = like({ blending: THREE.NormalBlending, depthWrite: false });
     faint.uniforms = { ...own.uniforms, uIn, uAway };
     faint.fragmentShader = `uniform vec4 uIn; uniform vec3 uAway;\n${own.fragmentShader.replace('void main()', 'void inked()')}
-void main() { inked(); vec3 d = vAt - uIn.xyz; o.a = 1. - uIn.w*${(1 - LOOK_IN.stays).toFixed(2)}*(1. - smoothstep(${LOOK_IN.clear.toFixed(2)}, ${LOOK_IN.solid.toFixed(2)}, length(d - uAway*dot(d, uAway)))); }`;
+void main() { inked(); vec3 d = vAt - uIn.xyz; o.a ${white ? '*=' : '='} 1. - uIn.w*${(1 - LOOK_IN.stays).toFixed(2)}*(1. - smoothstep(${LOOK_IN.clear.toFixed(2)}, ${LOOK_IN.solid.toFixed(2)}, length(d - uAway*dot(d, uAway)))); }`;
     near.renderOrder = 3.4; near.frustumCulled = part.frustumCulled; near.visible = false; if (near instanceof Fused) near.on = false;
-    (part instanceof Fused ? figure : part.parent!).add(near);
-    return { part, own, near, faint, order: part.renderOrder };
+    if (!white) (part instanceof Fused ? figure : part.parent!).add(near);
+    return { part, own, near, faint, order: part.renderOrder, over: white ? 3.6 : 3.5 };
   });
   return (open, at, from) => {
     const clear = open > 0.005; uIn.value.set(at.x, at.y, at.z, open); uAway.value.copy(from);
-    for (const { part, own, near, faint, order } of all) { if (near instanceof Fused) near.on = clear; else near.visible = clear; part.material = clear ? faint : own; part.renderOrder = clear ? 3.5 : order; }
+    for (const { part, own, near, faint, order, over } of all) { if (near instanceof Fused) near.on = clear; else near.visible = clear; part.material = clear ? faint : own; part.renderOrder = clear ? over : order; }
   };
 }
