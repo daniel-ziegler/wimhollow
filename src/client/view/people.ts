@@ -577,15 +577,18 @@ function lowHeart(): HTMLElement {
   return sign;
 }
 
+/** How high above somebody's feet their pale shape behind other things begins, and the line around you. */
+const GHOST_FROM = 0.3, HALO_FROM = 0.6;
+
 export class PeopleView {
   readonly group = new THREE.Group();
   private readonly figures = new Map<number, Figure>();
   private readonly fill = inkFill(marks(PERSON | SOLID));
   private readonly line = inkLine(marks(PERSON | SOLID));
   /** Drawn only where something else stands in front, so you can see people behind trees. */
-  private readonly hidden = inkGhost(COLORS.golds[3], { ...marks(PERSON), stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc });
+  private readonly hidden = inkGhost(COLORS.golds[3], { ...marks(PERSON), stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc }, GHOST_FROM);
   /** Around you, only where something hides you, so that you find yourself without a name over you. */
-  private readonly around = inkHalo(0xfff3da, 3, 0.6);
+  private readonly around = inkHalo(0xfff3da, 3, HALO_FROM);
   private readonly whole = inkShape();
   private readonly looks = new Map<number, ReturnType<typeof explorer>>();
   private readonly items = new Map<ItemId, THREE.BufferGeometry>();
@@ -633,6 +636,17 @@ export class PeopleView {
     if (studio) for (const paint of [this.fill, this.formed, this.line, this.glow, this.dream]) paint.uniforms = { ...paint.uniforms, ...studio };
   }
 
+  /** What shows through other things begins above the feet, which grass and ferns always hide a little. On a hill the feet are higher up, so it has to know where each person stands. */
+  private fromFeet<M extends THREE.Mesh>(mesh: M, from: number): M {
+    const before = mesh.onBeforeRender;
+    mesh.onBeforeRender = (...args) => {
+      before.apply(mesh, args);
+      let who: THREE.Object3D = mesh; while (who.parent && who.parent !== this.group) who = who.parent;
+      const paint = mesh.material as unknown as THREE.ShaderMaterial; paint.uniforms.uFrom!.value = from + who.position.y; paint.uniformsNeedUpdate = true;
+    };
+    return mesh;
+  }
+
   figureOf(who: number): THREE.Object3D | null { return this.figures.get(who)?.group ?? null; }
 
   /** People are drawn after everything that can hide them, and the see-through version last. */
@@ -640,7 +654,7 @@ export class PeopleView {
     for (const [paint, order] of [[bright ? this.glow : fill, 1], [this.line, 1], [shadow, 0], [this.hidden, 3.5]] as const) {
       if (this.studio && order !== 1) continue;
       const mesh = new THREE.Mesh(shape, paint);
-      mesh.renderOrder = order; mesh.castShadow = paint === fill;
+      mesh.renderOrder = order; mesh.castShadow = paint === fill; if (paint === this.hidden) this.fromFeet(mesh, GHOST_FROM);
       joint.add(mesh);
     }
   }
@@ -776,7 +790,7 @@ export class PeopleView {
       }
       this.paint(joint, own[name], false, worn ? this.formed : this.fill);
       if (worn && name === 'tail') joint.visible = false; // No scarf ends on these.
-      if (!this.studio) { const line = new THREE.Mesh(own[name], this.around); line.renderOrder = 4; line.visible = false; joint.add(line); halo.push(line); const whole = new THREE.Mesh(own[name], this.whole); whole.renderOrder = 3.9; whole.visible = false; joint.add(whole); wholes.push(whole); }
+      if (!this.studio) { const line = this.fromFeet(new THREE.Mesh(own[name], this.around), HALO_FROM); line.renderOrder = 4; line.visible = false; joint.add(line); halo.push(line); const whole = new THREE.Mesh(own[name], this.whole); whole.renderOrder = 3.9; whole.visible = false; joint.add(whole); wholes.push(whole); }
       const over = new THREE.Mesh(own[name], flash);
       over.renderOrder = 3; over.visible = false; joint.add(over); flashes.push(over);
       if (!this.studio) { const shines = new THREE.Mesh(own[name], light); shines.renderOrder = 2.8; shines.visible = false; joint.add(shines); lights.push(shines); }
@@ -787,9 +801,9 @@ export class PeopleView {
     const joined = pieces && new Joined(pieces, new THREE.Sphere(new THREE.Vector3(0, 20, 0), 62));
     if (joined) {
       const over = joined.mesh(flash, 3, true); over.visible = false; flashes.push(over);
-      const line = joined.mesh(this.around, 4); line.visible = false; halo.push(line);
+      const line = this.fromFeet(joined.mesh(this.around, 4), HALO_FROM); line.visible = false; halo.push(line);
       const whole = joined.mesh(this.whole, 3.9); whole.visible = false; wholes.push(whole);
-      group.add(line, whole, joined.mesh(this.fill, 1), joined.mesh(this.line, 1), joined.mesh(shadow, 0), joined.mesh(this.hidden, 3.5), over);
+      group.add(line, whole, joined.mesh(this.fill, 1), joined.mesh(this.line, 1), joined.mesh(shadow, 0), this.fromFeet(joined.mesh(this.hidden, 3.5), GHOST_FROM), over);
       const shines = joined.mesh(light, 2.8, true); shines.visible = false; lights.push(shines); group.add(shines);
       if (aura) { aura.around(joined.mesh(aura.paint, 0, true), null); group.add(aura.edge(joined.mesh(aura.line, 2.7, true))); }
     }
