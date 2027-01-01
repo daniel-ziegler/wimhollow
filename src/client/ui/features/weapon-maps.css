@@ -115,3 +115,9 @@
 #weapon-maps#weapon-maps .list button.sold em.short { color: var(--l-card-dim, #7a5130); }
 /* Dashed all around, with its picture in line with the others. */
 #weapon-maps .list button.far { padding-left: calc(1.05rem - 3px); }
+/* A new kind of patch that the spirit can teach (ui/patch-teacher.ts). */
+#weapon-maps .list .lesson { background: #ffe9a8; }
+#weapon-maps .list .lesson[aria-pressed=true] { background: #fff4cf; }
+#weapon-maps .tells .is { margin: .2rem 0 0; font-size: 1.05rem; }
+/* Beside the way back on a phone. */
+#weapon-maps .tells .says { margin: .2rem 2.6rem .7rem 0; font-size: 1.05rem; color: #7a5130; }

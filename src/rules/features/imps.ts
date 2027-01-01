@@ -30,7 +30,7 @@ import { isFrom } from './kinds/ranks';
 import { ALL_GARDENS } from './puzzle-places';
 import { REACH, SHOOTS, wayTo, type Way } from './out-of-reach';
 import { straight, wayAround } from './way';
-import { drift, roomFor } from './elbow-room';
+import { clearance, drift, goesAt, roomFor, STEPS_CLEAR } from './elbow-room';
 import { holdTurn, looksAway, turnsSlowly } from './kinds/turning';
 import { far, round } from '../numbers';
 import { isHome } from '../homes';
@@ -480,6 +480,7 @@ export class Imps {
         this.move(imp, imp.vx * STEP, imp.vz * STEP);
         if (left <= STEP_MS / ms) imp.vx = imp.vz = 0;
       } else this.move(imp, imp.vx * STEP * pace, imp.vz * STEP * pace);
+      goesAt(imp);
       if (imp.state !== 'dead' && imp.state !== 'pounce' && imp.state !== 'scoot' && imp.state !== 'sprout' && imp.state !== 'slash' && !(imp.thrown?.aloft && isThrown(imp, this.adventure.now))) this.giveWay(imp);
       const { now } = this.adventure;
       imp.trail.push({ at: now, x: imp.x, z: imp.z });
@@ -865,13 +866,21 @@ export class Imps {
   }
   /** Steps out of people and other imps. Only imps are moved, because a browser moves its own player. */
   private giveWay(imp: Imp) {
-    const { radius } = kindOf(imp);
+    const { radius } = kindOf(imp), more = clearance(imp, radius, this.adventure.now);
     const clear = (at: { x: number; z: number }, need: number, share: number) => {
       const dx = imp.x - at.x, dz = imp.z - at.z, gap = Math.hypot(dx, dz);
       if (gap < need && gap > 1e-6) this.move(imp, dx / gap * (need - gap) * share, dz / gap * (need - gap) * share);
     };
+    let inside = false;
     // Large ones were pushed along in front of whoever dashed at them, so nobody got behind them.
-    for (const p of this.adventure.players.values()) if (!p.dash || !turnsSlowly(imp)) clear(p, PLAYER_RADIUS + radius, 1);
+    for (const p of this.adventure.players.values()) if (!p.dash || !turnsSlowly(imp)) {
+      if (!more) { clear(p, PLAYER_RADIUS + radius, 1); continue; }
+      const need = PLAYER_RADIUS + radius + more, short = need - far(imp, p);
+      if (short > 0.02) inside = true;
+      if (short > 0) clear(p, need, Math.min(1, STEPS_CLEAR.speed * STEP / short));
+    }
+    // Whoever was hit is still being thrown for a moment, and that may bring them closer.
+    if (more && !inside && this.adventure.now - imp.since > STEPS_CLEAR.waits) imp.memory.clears = 0;
     // Most are far away, and asking each of them for its size took a large part of every step.
     const reach = roomFor(radius + this.widest) + 1, near: Imp[] = [];
     for (const other of this.all.values()) if (other !== imp && other.state !== 'dead' && Math.abs(other.x - imp.x) < reach && Math.abs(other.z - imp.z) < reach) near.push(other);

@@ -12,6 +12,7 @@ import { moves, owned } from './others';
 import { smooth } from '../rules/numbers';
 import { FINALE, finaleReach, nextFinale, whirlOf, whirls, WINDS } from '../rules/features/finale';
 import { REVIVE } from '../rules/features/revive';
+import { WHYS, type Why } from '../rules/features/fell';
 import { pullAlong, pulled, pullShape } from '../rules/features/swing-pull';
 import { beginsOver, TURNED } from '../rules/features/turned';
 import { isThrown, THROWS } from '../rules/features/shield';
@@ -226,6 +227,8 @@ export class Fight {
   readonly down = new Set<number>();
   /** Where you will wake up, while you are down. */
   wakes: { x: number; z: number } | null = null;
+  /** What Wim may say about how you fell. */
+  whys: readonly Why[] = [];
   /** When each person lost their last heart, and when they lay down beside the waterfall for Wim to bring them back. */
   readonly fell = new Map<number, number>();
   readonly woke = new Map<number, number>();
@@ -465,7 +468,7 @@ export class Fight {
       if (who === you) this.health = health;
       if (!health) { this.down.add(who); this.fell.set(who, now); this.news_.push({ t: 'fell', who, dir: 0 }); }
     } else if ('wakes' in m) {
-      const { x, z } = m.wakes as { x: unknown; z: unknown }; this.wakes = { x: num(x), z: num(z) };
+      const { x, z } = m.wakes as { x: unknown; z: unknown }; this.wakes = { x: num(x), z: num(z) }; this.whys = WHYS.filter(why => Array.isArray(m.whys) && m.whys.includes(why));
     } else if ('lie' in m) {
       // Who was down already when you came.
       if (Array.isArray(m.lie)) for (const who of m.lie) this.down.add(num(who));

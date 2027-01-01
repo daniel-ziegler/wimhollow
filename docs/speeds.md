@@ -27,6 +27,8 @@ Reports from before these were added have none of them.
 
 Pictures larger than about 1000 points across hold up the game when they are sent to the graphics chip whole. Load one with `decoded` and wait for `onChip` before anything shows it (`client/view/decoded.ts`).
 
+The report of F2 also says how long each part of opening the page took on that device, as in "Waking the creatures 1.8 s" (`openedIn` in `client/ui/loading.ts`). A cloud session has no graphics chip, so only a real device can say which part is slow.
+
 Each address has its own: the prototype's say nothing about the live game. Never commit them, because this repository is public, and they have people's names in them.
 
 ## Fetching them with a key
