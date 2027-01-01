@@ -3,6 +3,7 @@
 // All of his movements are his own. He is slow, and then moves all at once. His shapes are in brightbeard-shapes.ts.
 import * as THREE from 'three';
 import type { BladeEnd } from './blade-trail';
+import { slump } from './boss-stunned';
 import { WATCH } from '../../../rules/features/bosses/knightshift';
 import { BOSS } from '../../../rules/features/bosses';
 import { GUARD } from '../../../rules/features/bosses/alike';
@@ -225,9 +226,9 @@ export class KnightshiftFigure extends BossFigure {
       p = { ...p, high: -0.52 * down + 0.12 * wide + heave * 0.5 * down, ahead: -0.2 * reel, side: 0, lean: (0.42 - 0.3 * laughs + heave) * down - 0.32 * reel - 0.22 * wide, twist: 0.1 * down, look: 0, nod: (0.75 - 1.05 * laughs) * down - 0.3 * reel - 0.35 * wide, bank: 0, hand: [mix(mix(-0.46, -0.3, down), -0.74, wide), mix(-0.06, -0.12, down) + 0.8 * wide, mix(0.2, 0.42, down) - 0.2 * wide], pitch: mix(2.35, 1.4, wide), lamp: [mix(0.42, 0.72, wide), mix(0.0, -0.22, down) + 0.9 * wide, 0.34 - 0.2 * wide], pitch2: 1.5, right: [-0.18 - 0.08 * wide, 0.05 * down, mix(-0.16, -0.52, down)], left: [0.24, 0, mix(0.18, 0.36, down)], blown: 0.1 + 1.1 * wide };
       key = 'kneels'; quick = act === 'rises' ? 30 : 14;
     } else if (act === 'stunned') {
-      // Down on one knee.
-      const down = over(age, 0.05, 0.4), up = over(age, GUARD.stunned - 0.5, GUARD.stunned), kneel = down * (1 - up);
-      p = { ...p, high: -0.5 * kneel, side: 0, lean: 0.3 * kneel + Math.sin(time * 5) * 0.025 * kneel, twist: 0.1 * kneel, look: 0, nod: 0.45 * kneel, bank: Math.sin(time * 2.4) * 0.06 * kneel, hand: [-0.24, mix(p.hand[1], 0.3, kneel), mix(p.hand[2], 0.55, kneel)], yaw: 0, pitch: mix(p.pitch, leftHand ? p.pitch : 1.5, kneel), roll: Math.PI / 2, lamp: [0.42, mix(0.1, -0.2, kneel), 0.3], right: [-0.18, 0.05 * kneel, mix(-0.16, -0.52, kneel)], left: [0.24, 0, mix(0.18, 0.36, kneel)], blown: 0.1 };
+      // Down on one knee, his head on his chest and his free arm hanging.
+      const { down: kneel, reel, breath, stirs } = slump(age, GUARD.stunned);
+      p = { ...p, high: -0.52 * kneel + breath * 0.015, side: 0, lean: 0.55 * kneel + breath * 0.05 - 0.35 * reel, twist: 0.14 * kneel, look: 0, nod: 0.75 * kneel + breath * 0.05 - 0.4 * reel, bank: 0.05 * kneel + stirs * 0.04, hand: [-0.24, mix(p.hand[1], 0.3, kneel), mix(p.hand[2], 0.55, kneel)], yaw: 0, pitch: mix(p.pitch, leftHand ? p.pitch : 1.5, kneel), roll: Math.PI / 2, lamp: [0.42, mix(0.1, -0.2, kneel), 0.3], right: [-0.18, 0.05 * kneel, mix(-0.16, -0.52, kneel)], left: [0.24, 0, mix(0.18, 0.36, kneel)], blown: 0.1 };
       key = act; quick = 14;
     } else if (act === 'beaten') {
       // He reels, and drops onto the ground, with his legs out in front of him. He is out of breath, shakes with laughter, and salutes whoever beat him.
@@ -244,7 +245,7 @@ export class KnightshiftFigure extends BossFigure {
     const q = p, all = this.joined.to(key, [q.high, q.ahead, q.side, q.lean, q.twist, q.bank, q.nod, q.look, ...q.hand, q.yaw, q.pitch, q.roll, ...q.lamp, ...q.right, ...q.left, q.blown, q.yaw2, q.pitch2, q.roll2, q.both, q.drawn, q.ground, q.hip], seconds, quick), n = (i: number) => all[i]!;
     this.aimed = [n(11), n(12), n(13)];
     const reels = jolt;
-    const glows = GLOWS[looks - 1]!, before = GLOWS[Math.max(0, looks - 2)]!, turned = act === 'rises' && changing > 0 ? over(changing, 0, 0.5) : 1, floats = ended ? 0 : act === 'beaten' ? glows.floats * (1 - over(age, 0.3, ENDS.turns)) : mix(before.floats, glows.floats, turned);
+    const glows = GLOWS[looks - 1]!, before = GLOWS[Math.max(0, looks - 2)]!, turned = act === 'rises' && changing > 0 ? over(changing, 0, 0.5) : 1, floats = ended ? 0 : act === 'stunned' ? glows.floats * (1 - slump(age, GUARD.stunned).down) : act === 'beaten' ? glows.floats * (1 - over(age, 0.3, ENDS.turns)) : mix(before.floats, glows.floats, turned);
     this.hips.position.set(n(2), HIPS + n(0) + floats * (1 + Math.sin(time * 2.1) * 0.08), n(1)); this.hips.rotation.set(n(3) * 0.35, n(4) * 0.45 + n(30), n(5));
     this.chest.rotation.set(n(3) * 0.65 - reels * 0.12, n(4) * 0.55 - n(30), n(5) * 0.5);
     this.head.rotation.set(n(6) - n(3) * 0.55 + reels * 0.1, n(7) - n(4) * 0.55, 0);
