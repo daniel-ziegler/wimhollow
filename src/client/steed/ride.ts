@@ -1,9 +1,9 @@
 // The Spirit Mount to ride: where it is, how it runs, and how it comes and goes. The drawing and the buttons share it.
 import type { Game } from '../game';
 import { CLIMB_BRIDGE, fromMountain } from '../../rules/mountain';
-import { around, onBridge, passable, stands, STEED_FAST } from '../../rules/steed';
-import { Follows } from './paths';
+import { around, crosses, onBridge, passable, stands, STEED_FAST } from '../../rules/steed';
 import { footingAt } from '../view/forest/soil';
+import { Follows } from './paths';
 
 const { PI, sin, cos, min, max, abs, exp, hypot, atan2 } = Math;
 export const clamp = (v: number, a = 0, b = 1) => min(b, max(a, v)), ease = (t: number) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -200,9 +200,12 @@ export class Steed {
   /** It dissolves under them, and they drop onto the ground a little further along their way. */
   private drop(game: Game) {
     const { land } = game, { x, y, z } = this.rider, s = sin(this.facing), c = cos(this.facing); let at: { x: number; z: number } | null = null;
-    for (let far = this.speed * RIDE.drops * 0.75; far > -0.25 && !at; far -= 0.25) { const p = { x: x + s * max(far, 0), z: z + c * max(far, 0) }; if (stands(land, p.x, p.z)) at = p; }
+    // Not behind a wall or a fence: the rules only let them get off where it could have gone.
+    const lands = (p: { x: number; z: number }) => stands(land, p.x, p.z) && crosses(land, this, p);
+    for (let far = this.speed * RIDE.drops * 0.75; far > -0.25 && !at; far -= 0.25) { const p = { x: x + s * max(far, 0), z: z + c * max(far, 0) }; if (lands(p)) at = p; }
     // Among stones, the nearest place where a person can stand.
-    find: if (!at) for (let far = 0.3; far < 10; far += 0.3) for (let i = 0; i < 16; i++) { const p = { x: x + sin(i * PI / 8) * far, z: z + cos(i * PI / 8) * far }; if (stands(land, p.x, p.z)) { at = p; break find; } }
+    find: if (!at) for (let far = 0.3; far < 10; far += 0.3) for (let i = 0; i < 16; i++) { const p = { x: x + sin(i * PI / 8) * far, z: z + cos(i * PI / 8) * far }; if (lands(p)) { at = p; break find; } }
+    this.tell(true); // from here, so that the rules see the same way down
     // From the middle of a pond it is a longer leap, and they look where they land.
     this.launch = at ?? { x, z }; const away = max(0, hypot(this.launch.x - x, this.launch.z - z) - 2); this.drops = RIDE.drops + away * 0.09; this.from = { x, y, z, facing: away ? atan2(this.launch.x - x, this.launch.z - z) : this.facing }; this.mode = 'down'; this.t = 0; this.leaving = false; this.walks = { x: 0, z: 0 };
   }
