@@ -271,7 +271,7 @@ function beenInHollow(game: Game) {
 }
 /** And then the bosses in their order, with the puzzle that gives what wakes each: the Wartlock in the Mushroom Hollow, and the Bellwether on the mountain. Last, whatever puzzles are left. */
 function nextLight(game: Game, told: GoalsNews): Goal[] {
-  const { land: { map: { wild, boss, ram } }, bag } = game, things = [...game.land.things.values()];
+  const { land: { map: { wild, boss, ram, market } }, bag } = game, things = [...game.land.things.values()];
   const big = (at: { x: number; z: number } | undefined, isBoss = false) => () => (!at || (isBoss && fightOf(game).boss?.resting === false) ? [] : [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }]);
   // Once it is awake, nobody needs to be told to wake it, and not in the moment between its end and the news of it either.
   const awake = isFighting(game);
@@ -295,6 +295,8 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
     const garden = things.find(t => t.kind === 'garden' && placeOfGarden(String(t.state.board)) === 'garden6'), up = garden && atOld(game, String(garden.state.board));
     return [...old, { text: up?.cave ? 'Look inside the cave on the mountain' : 'Solve the puzzle up on the mountain', done: false, id: 'mountain', story: true, reached: () => rang() || Boolean(game.bag.sky_bell), about: 'now.mountain', places: up?.places ?? big(garden) }, ...camp];
   }
+  // Whoever only helped friends with the Tollstorm goes their own way to the market first, before anything that comes after the story.
+  if (told.storm && market === 'large' && mendStageOf(game) === null && (old.length || traderGoal(game, told).length || toMarket(game) || waitsToRemember(game))) return old;
   const late = [...lateGoals(game, told), ...rareGoal(game, told), ...camp, ...laterGoal(game, !!told.late)];
   // Three goals to grow stronger are enough at once, so the puzzles wait until one of them is gone.
   return solved < puzzles.length && late.length < 3 ? [...old, ...late, { text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', reached: () => ![...game.land.things.values()].some(t => (t.kind === 'garden' || t.kind === 'cairns') && t.state.solved !== true), about: 'now.puzzles', places: () => [], onMap: () => puzzles.filter(t => t.state.solved !== true && !t.state.waits).map(({ x, z }) => ({ x, z, wide: 2.4, ...STARS })) }] : [...old, ...late];
