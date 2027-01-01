@@ -84,12 +84,10 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
 
 /** Whether this enemy can come up at all. A test link names those that do, unless it shows a page where people choose them. */
 const comes = (kind: string) => !APART || (APART && query.has('show') && query.get('show') !== 'craft') || (query.get('foes') ?? '').split(',').some(part => part.split(/[*.]/)[0]!.trim() === kind);
-const COMING = Object.entries(FIGURES).filter(([kind]) => comes(kind)) as [ImpKind, (typeof FIGURES)[ImpKind]][];
+export const COMING = (Object.keys(FIGURES) as ImpKind[]).filter(comes);
 /** One of a kind with all that its steps grow. */
-function* grown(kind: ImpKind): Generator<void, Figure> { const figure = FIGURES[kind].make(); yield; yield* growAhead(kind, figure.spots); yield* fuseSlowly(figure.group); return figure; }
-/** What the steps grow is a third of the creatures' work, so nobody waits for it behind the loading screen: it is made in small parts while people play, and `ready` gets one of each kind. Whoever comes up before that gets theirs as they come. */
-export function* grownLater(ready: (group: THREE.Group) => void): Generator<void> { for (const [kind] of COMING) ready((yield* grown(kind)).group); }
+export function* grown(kind: ImpKind): Generator<void, Figure> { const figure = FIGURES[kind].make(); yield; yield* growAhead(kind, figure.spots); yield* fuseSlowly(figure.group); return figure; }
 /** One of each creature, to make its shapes before anyone meets it. Asked again, each gives the same one, so the page can begin with them while it waits for the land. */
 export const CREATURES: readonly (() => { readonly group: THREE.Group })[] = [
-  ...COMING.map(([, f]) => () => { const figure = f.make(); fuse(figure.group); return figure; }),
+  ...COMING.map(kind => () => { const figure = FIGURES[kind].make(); fuse(figure.group); return figure; }),
   ...(APART ? [] : [() => new HogFigure(0)]), ...(comes('wartlock') ? [() => new ToadFigure()] : [])].map(make => { let made: { readonly group: THREE.Group } | null = null; return () => made ??= make(); });

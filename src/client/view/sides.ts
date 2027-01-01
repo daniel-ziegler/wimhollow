@@ -24,7 +24,7 @@ const cornersOf = (shape: THREE.BufferGeometry) => { const { index } = shape, { 
 export const isWorth = (shape: THREE.BufferGeometry) => (shape.index ?? shape.getAttribute('position')).count >= LEAST && !shape.morphAttributes.position;
 
 /** The same corners with fewer triangles. */
-function some(shape: THREE.BufferGeometry, index: number[]) {
+export function some(shape: THREE.BufferGeometry, index: ArrayLike<number>) {
   const out = new THREE.BufferGeometry();
   for (const [name, a] of Object.entries(shape.attributes)) out.setAttribute(name, a);
   out.setIndex(new THREE.BufferAttribute(shape.getAttribute('position').count < 65536 ? new Uint16Array(index) : new Uint32Array(index), 1));

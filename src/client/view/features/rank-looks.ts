@@ -159,6 +159,10 @@ export const LOOKS: Readonly<Record<TierId | ExtraId, Look>> = {
 
 /** What each step or extra grows is made once for each kind, and everyone shares it, so that a mix nobody met before doesn't hold up the picture. */
 const made = new Map<string, (THREE.BufferGeometry | null)[]>();
+/** All that was made so far, by name. */
+export const allGrown = (): ReadonlyMap<string, readonly (THREE.BufferGeometry | null)[]> => made;
+/** Takes what a worker made. False if it is there already, because somebody met one in the meantime. */
+export function bringGrown(key: string, shapes: (THREE.BufferGeometry | null)[]): boolean { if (made.has(key)) return false; made.set(key, shapes); return true; }
 /** Grows what belongs to this rank onto a figure that was just made. Do it before `fuse`, and it costs nothing more to draw. */
 export function dressFor(kind: ImpKind, rank: number, all: readonly Spots[]) {
   const grown = [...(rankWays.tier === 'stars' ? [] : [tierOf(rank)]), ...(rankWays.trait === 'color' ? [] : extrasOf(kind, rank))];

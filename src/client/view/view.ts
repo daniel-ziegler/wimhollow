@@ -27,7 +27,6 @@ import { ObjectsView } from './objects';
 import { Outline } from './outline';
 import { Shaders } from './shaders';
 import { COLORS } from './palette';
-import { gently } from './ahead';
 import { PARTS_SEEN, PeopleView } from './people';
 import { PICTURE, FADE, LAMPLIGHT, lightLamps, moment, shine, weather, showMoons, type Lamp } from './sky';
 import { putInPlace } from './placing';
@@ -113,7 +112,7 @@ export class View {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = new THREE.Color(COLORS.sky);
     this.people = new PeopleView(labels);
-    if (!TESTING_ONE) gently(this.people.weapons(), () => {}, () => false);
+    if (!TESTING_ONE) this.people.weapons();
     this.sun.castShadow = true;
     this.scene.matrixWorldAutoUpdate = false; // `draw` does it itself, before it leaves out what is off the picture
     this.sun.shadow.mapSize.set(2048, 2048);

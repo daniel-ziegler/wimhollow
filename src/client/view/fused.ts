@@ -53,6 +53,12 @@ function simply(shape: THREE.BufferGeometry, size: number): THREE.BufferGeometry
   return out;
 }
 
+/** What was worked out of a shape so far: as fine as some sizes need it, null where that is the shape itself, and its shadows. */
+export interface Fineness { simple: [size: string, shape: THREE.BufferGeometry | null][]; shadows: [step: string, shadow: Coarse][] }
+export const finenessOf = (shape: THREE.BufferGeometry): Fineness => ({ simple: [...simple.get(shape) ?? []].map(([size, s]) => [size, s === shape ? null : s]), shadows: [...coarser.get(shape) ?? []] });
+/** Takes that from a worker, for the same shape. */
+export function bringFineness(shape: THREE.BufferGeometry, { simple: sizes, shadows }: Fineness) { simple.set(shape, new Map(sizes.map(([size, s]) => [size, s ?? shape]))); coarser.set(shape, new Map(shadows)); }
+
 /** How far apart, in tiles, the corners of a shadow are at least. It is less than one point of the screen, and shadows are flat, so nobody sees the difference. */
 const SHADOW_STEP = 0.05;
 /** The same for the shapes themselves. */
