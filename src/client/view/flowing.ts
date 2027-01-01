@@ -12,7 +12,10 @@ vec3 sway(float t, float by, float seed) { float k = pow(t, 1.5)*by, a = t*7. - 
 vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)); }
 const vec3 WHITE = vec3(.93, .89, .80), PALE = vec3(1., .86, .46), LIGHT = vec3(1., .72, .17), GOLD = vec3(1., .47, .03);`;
 // A strand grows, gets a neck, and from there on its end leaves as a lock of its own. aPiece: how wide it is here, and 0 for the strand itself, 1 or 2 for a lock that has come loose.
-const HAIR_V = /* glsl */`in vec4 aFlow; in vec4 aMore; in vec2 aPiece; in vec4 aWay; out vec3 vN, vAt; out vec4 vFlow, vMore; out vec2 vLoose; uniform vec3 uDrag;${SWAY}
+const HAIR_V = /* glsl */`in vec4 aFlow; in vec4 aMore; in vec2 aPiece; in vec4 aWay; out vec3 vN, vAt; out vec4 vFlow, vMore; out vec2 vLoose; ${SWAY}
+// Where his head was a moment ago, and a moment before that: the further out along a strand, the longer it takes to follow.
+uniform mat4 uSoon, uLate; uniform vec4 uBody; uniform float uTall, uStir;
+vec3 out_of(vec3 p, float held) { vec2 d = p.xz - uBody.xz; float l = length(d), near = max(0., held - l)*smoothstep(uBody.y - .35, uBody.y, p.y)*(1. - smoothstep(uTall, uTall + .3, p.y)); return vec3(d.x, 0., d.y)/max(l, .02)*near; }
 void main() {
   float t = aFlow.x, seed = aMore.z, neck = aMore.w, w = aPiece.x, age = 0.; vec3 mid = position - normal*w, off = vec3(0.);
   if (neck > 0.) {
@@ -30,7 +33,14 @@ void main() {
       if (t < neck - .16) w = 0.;
     }
   }
-  vec4 at = modelMatrix*vec4(mid + normal*w, 1.); at.xyz += sway(t, aMore.y, seed) + off + uDrag*pow(t, 1.4); vAt = at.xyz; vN = normalize(mat3(modelMatrix)*normal); vFlow = aFlow; vMore = aMore; vLoose = vec2(aPiece.y, age); gl_Position = projectionMatrix*viewMatrix*at; }`;
+  vec4 at = modelMatrix*vec4(mid + normal*w, 1.);
+  // Brows hardly move, a moustache a little, and locks as much as they can. What has come loose is no longer pulled.
+  float soft = smoothstep(.012, .06, aMore.y), first = 2.3*pow(t, 1.5)*(1. - .82*t)*soft, second = pow(t, 2.4)*soft; vec4 m = vec4(mid, 1.);
+  vec3 here = (modelMatrix*m).xyz, pull = ((uSoon*m).xyz - here)*first + ((uLate*m).xyz - here)*second; float a = t*5.2 - uT*4.1 + seed*1.6;
+  pull += vec3(sin(a), .35*sin(a*.7 + 1.), cos(a*.8 + .6))*uStir*pow(t, 1.7)*soft;
+  // Nothing goes deeper into his chest than it hangs anyway.
+  pull += out_of(here + pull, min(uBody.w, length(here.xz - uBody.xz)))*soft; pull.y = max(pull.y, uBody.y - .9 - here.y);
+  at.xyz += sway(t, aMore.y, seed) + off + pull*(1. - .7*age); vAt = at.xyz; vN = normalize(mat3(modelMatrix)*normal); vFlow = aFlow; vMore = aMore; vLoose = vec2(aPiece.y, age); gl_Position = projectionMatrix*viewMatrix*at; }`;
 const HAIR_F = /* glsl */`precision highp float; in vec3 vN, vAt; in vec4 vFlow, vMore; in vec2 vLoose; out vec4 o; uniform vec3 uToSun, uLook; uniform float uHeld, uWhite, uLow;${SWAY}
 void main() {
   float t = vFlow.x, seed = vMore.z*6.28, age = vLoose.y, shine = smoothstep(vFlow.y - .46, vFlow.y + .3, t + age*.25), ahead = abs(dot(normalize(vN), uLook)), a = vFlow.w;
@@ -52,12 +62,43 @@ if (loose) a *= smoothstep(vMore.w - .15, vMore.w + .1, t);
   o = vec4(mix(screen(mix(hair, light, shine)), vec3(1., .97, .88), uWhite), a);
 }`;
 const uLook = { value: new THREE.Vector3(0, 0, 1) }, /** 1 while only what still hangs on somebody counts, for the light around them. */
-uHeld = { value: 0 }, uDrag = { value: new THREE.Vector3() }, uWhite = { value: 0 }, /** How high the ground is where he stands. */ uLow = { value: -99 }, uniforms = { uT, uLook, uLow, uHeld, uDrag, uWhite, uToSun: INK_VALUES.uToSun };
+uHeld = { value: 0 }, uSoon = { value: new THREE.Matrix4() }, uLate = { value: new THREE.Matrix4() }, uBody = { value: new THREE.Vector4(0, -99, 0, 0) }, uTall = { value: 0 }, uStir = { value: 0 }, uWhite = { value: 0 }, /** How high the ground is where he stands. */ uLow = { value: -99 }, uniforms = { uT, uLook, uLow, uHeld, uSoon, uLate, uBody, uTall, uStir, uWhite, uToSun: INK_VALUES.uToSun };
 /** For the outline that the light around him comes from: what is under the ground gives none. */
 export { uLow };
 export const heldOnly = (on: boolean) => { uHeld.value = on ? 1 : 0; };
-/** drag: how far the ends hang behind as he moves, in tiles. white: how much a blow lights it up. */
-export const hairMoves = (drag: THREE.Vector3, white: number) => { uDrag.value.copy(drag); uWhite.value = white; };
+/** Something that goes after a place and a turn on springs: late, too far, and back. */
+class After {
+  readonly at = new THREE.Vector3(NaN); readonly turn = new THREE.Quaternion(); private readonly speed = new THREE.Vector3(); private readonly spin = new THREE.Vector3();
+  /** most: how far behind it can be, in tiles and in radians. */
+  constructor(private readonly stiff: number, private readonly damp: number, private readonly most: readonly [number, number]) {}
+  to(at: THREE.Vector3, turn: THREE.Quaternion, seconds: number) {
+    // Whoever is suddenly somewhere else has his hair with him.
+    if (!(this.at.distanceTo(at) < 4)) { this.at.copy(at); this.turn.copy(turn); this.speed.set(0, 0, 0); this.spin.set(0, 0, 0); return; }
+    for (let left = Math.min(seconds, 0.1); left > 1e-6; left -= 0.008) {
+      const s = Math.min(left, 0.008), { stiff, damp } = this;
+      this.speed.addScaledVector(gap.subVectors(at, this.at), stiff * s).multiplyScalar(Math.max(0, 1 - damp * s)); this.at.addScaledVector(this.speed, s);
+      this.spin.addScaledVector(turned(this.turn, turn, gap), stiff * s).multiplyScalar(Math.max(0, 1 - damp * s)); this.turn.premultiply(small(gap.copy(this.spin).multiplyScalar(s))).normalize();
+    }
+    const far = gap.subVectors(this.at, at).length(); if (far > this.most[0]) { this.at.copy(at).addScaledVector(gap, this.most[0] / far); this.speed.multiplyScalar(0.8); }
+    const off = turned(turn, this.turn, gap).length(); if (off > this.most[1]) { this.turn.copy(turn).premultiply(small(gap.multiplyScalar(this.most[1] / off))); this.spin.multiplyScalar(0.8); }
+  }
+}
+const gap = new THREE.Vector3(), step = new THREE.Quaternion();
+/** The turn from a to b, as an axis as long as its angle. */
+const turned = (a: THREE.Quaternion, b: THREE.Quaternion, out: THREE.Vector3) => { step.copy(a).invert().premultiply(b); const s = step.w < 0 ? -1 : 1, l = Math.hypot(step.x, step.y, step.z), k = l < 1e-6 ? 2 : 2 * Math.atan2(l, step.w * s) / l; return out.set(step.x, step.y, step.z).multiplyScalar(s * k); };
+const small = (axis: THREE.Vector3) => { const l = axis.length(); return l < 1e-8 ? step.identity() : step.setFromAxisAngle(axis.divideScalar(l), l); };
+/** Makes hair and beard go after a head, so that they trail as it moves, swing on when it stops, and lift with `lift`. */
+export class HairSwing {
+  private readonly soon = new After(150, 8.5, [0.42, 0.75]); private readonly late = new After(80, 5.2, [0.85, 1.25]); private readonly at = new THREE.Vector3(); private readonly turn = new THREE.Quaternion(); private readonly size = new THREE.Vector3(); private readonly goal = new THREE.Vector3(); private stir = 0;
+  /** head: what the hair hangs on. body: the middle of his chest on the ground, from there to his shoulders, and how wide it is. lift: how far the wind of a blow takes it up, in tiles. white: how much a blow lights it up. */
+  frame(head: THREE.Object3D, body: { x: number; z: number; low: number; high: number; wide: number }, lift: THREE.Vector3, white: number, seconds: number) {
+    head.matrixWorld.decompose(this.at, this.turn, this.size);
+    this.soon.to(this.goal.copy(this.at).addScaledVector(lift, 0.4), this.turn, seconds); this.late.to(this.goal.copy(this.soon.at).addScaledVector(lift, 0.6), this.soon.turn, seconds);
+    const fast = Math.min(1, this.late.at.distanceTo(this.at) * 1.6); this.stir += (0.045 + 0.09 * fast - this.stir) * Math.min(1, seconds * 6);
+    uSoon.value.compose(this.soon.at, this.soon.turn, this.size); uLate.value.compose(this.late.at, this.late.turn, this.size); uStir.value = this.stir; uWhite.value = white;
+    uBody.value.set(body.x, body.low, body.z, body.wide); uTall.value = body.high;
+  }
+}
 const paint = (vertexShader: string, fragmentShader: string, more: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, vertexShader, fragmentShader, ...more });
 const thin = { transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true } as const;
 const HAIR = paint(HAIR_V, HAIR_F, { defines: { SOLID_PART: 1 }, side: THREE.DoubleSide, ...marks(PERSON | SOLID) }), AIRY = paint(HAIR_V, HAIR_F, thin);
