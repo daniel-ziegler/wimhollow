@@ -4,7 +4,7 @@ import { AREAS, type AreaId } from '../areas-map';
 import type { Land } from '../land';
 import { onMountain } from '../mountain';
 import { far } from '../numbers';
-import { atOnce, spreadSlowly, type Spot } from './gathering-spots';
+import { atOnce, shuffled, spreadOut, type Spot } from './gathering-spots';
 import { hedgeOf, OUTSIDE, stageAt } from './grove';
 import type { ImpKind } from './kinds';
 
@@ -57,12 +57,12 @@ export const share = (...of: Parameters<typeof shareSlowly>) => atOnce(shareSlow
 export function* shareSlowly(land: Land, spots: readonly Spot[], amounts: Amounts, salt: number, clear: (spot: Spot) => boolean, widest = 32): Generator<void, Spot[]> {
   const known = new Map<Spot, boolean>(), isClear = (spot: Spot) => { let is = known.get(spot); if (is === undefined) known.set(spot, is = clear(spot)); return is; };
   const there = new Map<Place, Spot[]>();
-  for (const spot of spots) { const place = placeOf(land, spot); if (!(place in amounts)) continue; const list = there.get(place); if (list) list.push(spot); else there.set(place, [spot]); }
+  for (const [i, spot] of spots.entries()) { if (i % 300 === 299) yield; const place = placeOf(land, spot); if (!(place in amounts)) continue; const list = there.get(place); if (list) list.push(spot); else there.set(place, [spot]); }
   const all: Spot[] = [];
   for (const [place, most] of Object.entries(amounts)) {
-    const here = there.get(place as Place) ?? [];
+    const here = shuffled(there.get(place as Place) ?? [], salt);
     let found: Spot[] = [];
-    for (let apart = widest; apart > 1.4; apart *= 0.8) { const next = yield* spreadSlowly(here, most!, apart, salt, isClear); if (next.length > found.length) found = next; if (found.length === most) break; }
+    for (let apart = widest; apart > 1.4; apart *= 0.8) { const next = yield* spreadOut(here, most!, apart, isClear); if (next.length > found.length) found = next; if (found.length === most) break; }
     all.push(...found);
   }
   return all;

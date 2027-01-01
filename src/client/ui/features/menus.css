@@ -135,3 +135,5 @@ html[data-look] #hud#hud#hud.one-bar #worn .gear .slot:not([data-rare]), html[da
 /* On a phone something that you were given comes up in the same place. It is gone after two seconds, and the message stays far longer. */
 @media (max-width: 640px) { body:has(#gift:not([hidden])) #notice { visibility: hidden; } }
 @media (max-width: 640px) { #hud#hud.small-bag #notice { top: max(12.8rem, var(--under, 0px)); margin-top: 0; box-sizing: border-box; font-size: .92rem; } }
+/* In a fight the goals above it are almost clear, so it goes up over them, or it would lie on you and the enemies. */
+@media (max-width: 640px) { #hud#hud.small-bag:has(#goals.clear) #notice { top: 10.8rem; } }

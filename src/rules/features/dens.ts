@@ -283,11 +283,11 @@ export class Dens {
       const lost = (at: Spot) => (this.habit({ kind, inHollow }).shuns ? around.filter(s => far(s, at) < DENS.shuns).length : 0);
       const least = Math.min(...could.map(lost)), best = could.filter(at => lost(at) === least), at = best[Math.floor(random() * best.length)];
       if (at) { settle(at, kind); rest.delete(at); }
+      yield;
     }
-    yield;
     let settled = 0;
-    for (const at of rest) { const kind = this.pick(at, at.inHollow); if (kind) settle(at, kind); if (++settled % 20 === 0) yield; }
-    if (map.mountain && adventure.gear) { yield; this.planUp(); }
+    for (const at of rest) { const kind = this.pick(at, at.inHollow); if (kind) settle(at, kind); if (++settled % 5 === 0) yield; }
+    if (map.mountain && adventure.gear) { yield; this.planUp(); yield; }
     // Whoever has just beaten the Seamantis is on level 1, so only packs of imps live around her glade.
     const glade = map.mantis, gentle = new Set(glade && adventure.gear ? this.all.filter(den => !den.region && !den.hunt && !den.big && !den.post && !den.inHollow && far(den, glade) < glade.radius + WIDE.around) : []);
     for (const den of gentle) Object.assign(den, { kind: 'imp' satisfies ImpKind });

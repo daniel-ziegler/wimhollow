@@ -256,7 +256,7 @@ export const goals: StartScreen = app => {
     const tracked = WAY === 'one' ? [] : trackedGoals(game), colors = new Map(tracked.map(goal => [goal.name, goal.color]));
     // On a phone held sideways, on a small one, and on any while the inventory pushes the round buttons up, the whole list would run down behind them or over the player, so what comes after the first ones waits behind "more goals".
     const below = new Set<Row>();
-    const pushed = hands.touch && NARROW.matches && (box.closest('#hud')?.classList.contains('unfolds') ?? false);
+    const pushed = hands.touch && (NARROW.matches || LOW.matches) && (box.closest('#hud')?.classList.contains('unfolds') ?? false);
     if (WAY !== 'pins' && (LOW.matches || hands.touch && SMALL.matches || pushed)) {
       const kept_ = (row: Row) => row === story || row.name === lit || row.lit !== null || row.done !== null;
       let space = Math.max(0, (pushed ? 1 : LOW_ROWS) - rows.filter(kept_).length);

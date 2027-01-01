@@ -6,7 +6,7 @@ import { again } from '../decoded';
 import type { WorldMap } from '../../../rules/map';
 import { CLIMB_BRIDGE, fromMountain, GATE, mountainOf, onMountain } from '../../../rules/mountain';
 import { DISC_GLSL, DISC_VALUES, discAt } from '../discs';
-import { HIGHS } from '../market/heights';
+import { highs, HIGHS } from '../market/heights';
 import climbPicture from './pictures/climb-ground.webp';
 import picture from './pictures/ground.webp';
 
@@ -36,20 +36,20 @@ bool onHill(vec2 p) { if (uHasHeights < .5) return false; bool up; inHill(p, up)
 /** How high the ground is that something stands on. It is flat everywhere but on the mountain and in the ruined market. */
 float standsOn(vec2 p) { float disc = onDisc(p); if (disc > 0.) return disc; float low = inRuins(p); if (low != 0. || uHasHeights < .5) return low;
   bool up; vec2 at = inHill(p, up); float u = at.x, v = at.y;
-  if (!up || u < uGrid.x || u > uGrid.x + uGridSize.x*uGrid.z) return 0.; return texelFetch(uHeights, clamp(ivec2((vec2(u, v) - uGrid.xy)/uGrid.z), ivec2(0), ivec2(uGridSize.xy) - 1), 0).r; }`;
+  if (!up || u < uGrid.x || u > uGrid.x + uGridSize.x*uGrid.z) return 0.; return highOf(texelFetch(uHeights, clamp(ivec2((vec2(u, v) - uGrid.xy)/uGrid.z), ivec2(0), ivec2(uGridSize.xy) - 1), 0).rg); }`;
 
-let high: Float32Array | null = null, snow: Uint8Array | null = null, asked: Promise<void> | undefined;
+/** In thousandths of a tile from 12 below. */
+let high: Uint16Array<ArrayBuffer> | null = null, snow: Uint8Array | null = null, asked: Promise<void> | undefined;
 
 async function load() {
   const { wide, deep } = grid, data = await (await fetch(isClimb() ? climbPicture : picture)).blob(), image = await createImageBitmap(data, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const canvas = new OffscreenCanvas(wide, deep * 2), pen = canvas.getContext('2d', { willReadFrequently: true })!, n = wide * deep;
   pen.drawImage(image, 0, 0); image.close();
-  const dots = pen.getImageData(0, 0, wide, deep * 2).data, y = new Float32Array(n), white = new Uint8Array(n);
+  const dots = pen.getImageData(0, 0, wide, deep * 2).data, y = new Uint16Array(n), white = new Uint8Array(n);
   // In red and green how high it is, in thousandths of a tile from 12 below. Under that, in green, the snow.
-  for (let k = 0; k < n; k++) { y[k] = (dots[k * 4]! * 256 + dots[k * 4 + 1]!) / 1000 - 12; white[k] = dots[(k + n) * 4 + 1]! > 128 ? 1 : 0; }
+  for (let k = 0; k < n; k++) { y[k] = dots[k * 4]! * 256 + dots[k * 4 + 1]!; white[k] = dots[(k + n) * 4 + 1]! > 128 ? 1 : 0; }
   high = y; snow = white;
-  const texture = new THREE.DataTexture(y, wide, deep, THREE.RedFormat, THREE.FloatType);
-  texture.needsUpdate = true;
+  const texture = highs(y, wide, deep);
   HEIGHTS.uHeights.value = texture; HEIGHTS.uHasHeights.value = 1;
 }
 /** Loads it once, for land with the mountain. */
@@ -66,7 +66,7 @@ function read(list: ArrayLike<number>, u: number, v: number) {
   return (list[k]! * (1 - x) + list[k + 1]! * x) * (1 - y) + (list[k + wide]! * (1 - x) + list[k + wide + 1]! * x) * y;
 }
 /** In the mountain's own tiles. Far below 0 are the clouds. */
-export const highIn = (u: number, v: number) => (high ? read(high, u, v) : 0);
+export const highIn = (u: number, v: number) => (high ? read(high, u, v) / 1000 - 12 : 0);
 export const snowIn = (u: number, v: number) => snow !== null && read(snow, u, v) > 0.9;
 
 const FOOT = 0.16; // evens out the steps of the stairs

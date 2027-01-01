@@ -770,7 +770,7 @@ export const bag: StartScreen = app => {
   /** Walks to the nearest workbench, which opens with this recipe. Without one it is gray and says so. It isn't `disabled`, because a finger can only ask by pressing it. */
   const bench = new ToBench(), NO_BENCH = 'No workbench nearby';
   const walkButton = (id: RecipeId) => {
-    const none = bench.way === null, says = none ? NO_BENCH : 'Walk to a workbench';
+    const none = bench.way === null, says = none ? NO_BENCH : bench.way?.steps.length === 0 ? 'Open the workbench' : 'Walk to a workbench';
     return `<button type="button" class="to-bench" data-at="to-bench" data-walk="${id}" aria-label="${says}" aria-disabled="${none}">${picture('workbench')}<span>${says}</span></button>`;
   };
   /** The recipe on screen that is made at a workbench. */
