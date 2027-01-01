@@ -1,6 +1,7 @@
 // Reading the tablet in the ruin. A button over it says so when you come near. A click on it, or E next to it, moves the view in until you can read the stone itself. Another click, any key or the Back button moves it out again.
 import { AT_TABLET, fromRuin, ruinOf, TABLET, toRuin } from '../../../rules/features/ruin';
 import { fightOf } from '../../fight';
+import { readsFarther, readsWithin } from '../../steed/ride';
 import { tablet } from '../../view/features/ruin';
 import { FRONT } from '../../view/ruin/ruin';
 import { label, overButton } from '../use';
@@ -75,13 +76,13 @@ export const ruin: StartScreen = app => {
     frame() {
       // From farther away it only says what the tablet is for. It makes room when E would do something else.
       const other = app.using !== null && !sign.classList.contains('now');
-      app.pin(sign, !reading && !other && away() < SIGN && !isBusy(app.game.position) ? over() : null);
+      app.pin(sign, !reading && !other && away() < SIGN + readsFarther() && !isBusy(app.game.position) ? over() : null);
       if (!reading) return;
       const { x, z } = app.game.position;
       // Something pushed or beat you.
-      if (Math.hypot(x - reading.x, z - reading.z) > 0.3 || fight.isDown) close();
+      if (Math.hypot(x - reading.x, z - reading.z) > readsWithin() || fight.isDown) close();
     },
-    offer() { const far = away(), at = over(); return at && far < BESIDE && !reading ? { ...READ, /** The stone is wide, and a workbench beside it would take E otherwise. */ far: Math.max(0, far - 1.2), at, figure: tablet.figure, use: open, sign } : null; },
+    offer() { const far = away(), at = over(); return at && far < BESIDE + readsFarther() && !reading ? { ...READ, /** The stone is wide, and a workbench beside it would take E otherwise. */ far: Math.max(0, far - 1.2), at, figure: tablet.figure, use: open, sign } : null; },
     still: () => reading !== null,
     press: click,
     tap: click,
