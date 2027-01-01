@@ -108,10 +108,10 @@ export class Notes {
     code.type = 'password'; code.placeholder = 'Family code'; code.setAttribute('aria-label', 'Family code'); code.hidden = true; code.autocomplete = 'current-password';
     // In a form of its own: Chrome takes a password box without one as a pair with any text box before it, and wrote people's names into the bag's search.
     const lock = document.createElement('form'); lock.className = 'lock'; lock.append(code); lock.addEventListener('submit', e => e.preventDefault());
-    top.append(picture, text); answers.append(note);
+    const close = press('✕', () => this.close()); close.className = 'quiet close'; close.title = 'Close without sending. Your text is still here next time.'; close.setAttribute('aria-label', 'Close without sending');
+    top.append(picture, text, close); answers.append(note);
     if (canDictate) { this.talk.title = 'Your browser turns speech into text. It may send the sound to its maker for that.'; this.talk.setAttribute('aria-pressed', 'false'); answers.append(this.talk); }
-    const close = press('Close', () => this.close()); close.title = 'Your text is still here next time.';
-    answers.append(close, this.copy, this.send);
+    answers.append(this.copy, this.send);
     box.append(top, this.room, lock, answers); document.body.append(box);
     text.addEventListener('paste', e => { const file = [...e.clipboardData?.files ?? []].find(f => f.type.startsWith('image/')); if (file) { e.preventDefault(); void this.pasted(file); } });
     // Whoever begins to type goes on by hand, or the next words heard would write over it.
