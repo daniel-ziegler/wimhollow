@@ -25,6 +25,12 @@ class Building {
   finish: Finish = PLAIN;
   /** What is in hand: the wand, or a stone wall. */
   kit: 'wand' | 'stone' = 'wand';
+  /** Whether taking back is about roofs: it came from a roof in hand, or the tray shows its roofs. */
+  takesRoofs = false;
+  /** Whether you work on a roof. Then the one over you is solid, and otherwise it is away while you are under it (view/things.ts). */
+  get roofing(): boolean { return this.out && (this.tool === 'roof' || (this.tool === 'take' && this.takesRoofs)); }
+  /** Whether a roof shows at a point of the page, in front of any furniture in the house. */
+  roofAt: (x: number, y: number) => boolean = () => false;
   /** null when the pointer is elsewhere or too far away. */
   aim: Aim | null = null;
   /** Puts it away. The bag sets it, because it knows what is in hand. */

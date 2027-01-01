@@ -17,6 +17,7 @@ import { STORY, storyOf } from '../../rules/flights';
 import { floorAt } from '../../rules/spots';
 import { skinOf, styleOf } from '../../rules/house';
 import { pairsOf } from '../../rules/double-doors';
+import { wand } from '../building';
 import { Roofs, roofWord, wallsUnder, whole } from '../../rules/roofs';
 import type { Land } from '../../rules/land';
 import type { Rattle } from './rattle';
@@ -68,7 +69,7 @@ const BUILDS: ReadonlySet<ThingKind> = new Set(['wall', 'door', 'stone_wall', 's
 /** Stone walls are too low to hide anyone. */
 const isTall = ({ kind }: Thing) => kind !== 'stone_wall' && kind !== 'stone_gate';
 
-/** The tiles of roof that are away, for the wand to show them faintly while it lays more. */
+/** The tiles of roof that are away. */
 export let roofsAway: readonly Thing[] = [];
 /** All that is away because it is over the story of a home that you are in, by number. */
 export let storiesAway: ReadonlySet<number> = new Set();
@@ -111,21 +112,23 @@ export class ThingsView {
   /** me: where you stand. from: the way to the camera, 1 long. hurried: the loading screen covers the world, so every shape can be made at once. */
   frame(land: Land, rattle: Rattle, me: (Spot & { story?: number }) | null, wim: (Spot & { y: number }) | null, from: THREE.Vector3, elapsedMs: number, hurried = false) {
     this.rested += elapsedMs;
-    const story = me?.story ?? 0, on = land.on(story), stands = me ? `${spot(Math.floor(me.x), Math.floor(me.z))},${story}` : '';
+    const story = me?.story ?? 0, on = land.on(story), stands = me ? `${spot(Math.floor(me.x), Math.floor(me.z))},${story}${wand.roofing ? ' roofing' : ''}` : '';
     let fresh = this.stale || held.changed;
     if (fresh) this.look(land.things.values());
     if (fresh || stands !== this.stood) {
       this.stood = stands;
-      // In a room its roof is away, and the walls that would hide it are low.
+      // In a room its roof is away, and the walls that would hide it are low. Whoever works on the roof sees both whole, as from outside. Higher stories are away in any case.
       this.room = me && (this.tall.length || this.roofs.size) ? roomAt(on, this.roofs, me) ?? (this.roofs.over(me.x, me.z, story) || floorAt(land.on(story + 1), me) ? new Set() : null) : null;
-      const open = this.room && me ? whole(this.roofs, [...this.roofs.at.values()].filter(t => storyOf(t) === story && (t === this.roofs.over(me.x, me.z, story) || isIn(this.room!, t)))) : new Set<Thing>();
+      const open = this.room && me && !wand.roofing ? whole(this.roofs, [...this.roofs.at.values()].filter(t => storyOf(t) === story && (t === this.roofs.over(me.x, me.z, story) || isIn(this.room!, t)))) : new Set<Thing>();
       const above = this.room && me ? this.above(land, me, story, this.room) : new Set<number>();
       for (const t of this.roofs.at.values()) if (above.has(t.id)) open.add(t);
-      if (low.set(this.room ? hiding(this.tall.filter(t => storyOf(t) === story), this.room, from) : new Set()) || above.size !== storiesAway.size || [...above].some(id => !storiesAway.has(id)) || open.size !== roofsAway.length || roofsAway.some(t => !open.has(t))) fresh = true;
+      if (low.set(this.room && !wand.roofing ? hiding(this.tall.filter(t => storyOf(t) === story), this.room, from) : new Set()) || above.size !== storiesAway.size || [...above].some(id => !storiesAway.has(id)) || open.size !== roofsAway.length || roofsAway.some(t => !open.has(t))) fresh = true;
       if (fresh) { roofsAway = [...open]; storiesAway = above; this.shows = new Roofs([...this.roofs.at.values()].filter(t => !open.has(t))); this.arrange(land.things.values()); }
     }
     const ground = me ? heightAt(me.x, me.z, story) : 0;
-    this.through.frame(this.tall.filter(t => storyOf(t) >= story && !low.ids.has(t.id) && !storiesAway.has(t.id)), this.shows, me && { x: me.x, y: ground, z: me.z }, wim, ground, story, from, elapsedMs / 1000);
+    // Nothing opens in a roof that you lay over yourself.
+    const shut = this.room !== null && wand.roofing && me !== null && this.shows.over(me.x, me.z, story) !== undefined;
+    this.through.frame(this.tall.filter(t => storyOf(t) >= story && !low.ids.has(t.id) && !storiesAway.has(t.id)), this.shows, me && !shut ? { x: me.x, y: ground, z: me.z } : null, shut ? null : wim, ground, story, from, elapsedMs / 1000);
     const struck = new Set(rattle.ids), were = this.shaking;
     if (!fresh && !struck.size && !were.size && !this.waits.size) return;
     this.shaking = new Set();

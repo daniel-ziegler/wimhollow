@@ -73,7 +73,7 @@ const TABS: readonly [Tab, string, string][] = [['all', 'All', ALL], ['recent', 
 /** What the tips say. A | begins a new line. */
 const TAB_TIPS: Record<Tab, string> = {
   all: 'Everything that you can build.', recent: 'What you used last.', walls: 'Walls in every style. Hold the mouse button and drag to build a row.', windows: 'Windows to put in the walls that you built.', doors: 'Doors to walk through. Two side by side open together.',
-  floors: 'Floors, and stairs to the next story.', roofs: 'Roofs, and the windows and chimneys that go on them. A roof hides while you are under it.', garden: 'Flower pots and plants for outside, and flower boxes that hang under windows.',
+  floors: 'Floors, and stairs to the next story.', roofs: 'Roofs, and the windows and chimneys that go on them. The one over you shows while you work on it, and hides when you build anything else.', garden: 'Flower pots and plants for outside, and flower boxes that hang under windows.',
   bed: 'Beds for your home.', seat: 'Chairs, stools, benches and sofas.', table: 'Tables. Small things can stand on them.', store: 'Shelves, cupboards and dressers.', light: 'Lamps and candles.', decor: 'Rugs, pictures and small things.',
 };
 const HOUSE_TIPS: Record<What, string> = {
@@ -100,7 +100,7 @@ export function startTray(app: App) {
 <button type="button" class="round seek" aria-label="Search" ${tipOf('Search', 'Looks through all pieces by name, style or material.')}>${LENS}</button>
 <div class="cards"></div>
 <button type="button" class="more" aria-label="Show more at once" ${tipOf('Show more', 'Makes the tray taller, or small again.')}>${UP}</button>
-<div class="deeds"><button type="button" data-do="turn" ${tipOf('Rotate', 'Turns the piece by 45° each time. The dark dot shows how it stands.')}>${key('R')}<i class="dial"></i><span>Rotate</span></button><button type="button" data-do="move" ${tipOf('Move', 'Click furniture that you set down to pick it up, then click its new place.')}><i>${MOVE}</i><span>Move</span></button><button type="button" data-do="take" ${tipOf('Take back', 'Click a piece to take it back. You get its materials, and furniture is kept for you.|The right mouse button does the same at any time.')}>${key('X')}<i>${PICTURES.take}</i><span>Take back</span></button><button type="button" data-do="set" class="set" ${tipOf('Set down', 'Puts the furniture where it is now.')}><i>${CHECK}</i><span>Set down</span></button><button type="button" data-do="done" ${tipOf('Done', 'Closes the tray. What you built stays.')}>${key('B')}<i>${CHECK}</i><span>Done</span></button></div>`;
+<div class="deeds"><button type="button" data-do="turn" ${tipOf('Rotate', 'Turns the piece by 45° each time. The dark dot shows how it stands.')}>${key('R')}<i class="dial"></i><span>Rotate</span></button><button type="button" data-do="move" ${tipOf('Move', 'Click furniture that you set down to pick it up, then click its new place.')}><i>${MOVE}</i><span>Move</span></button><button type="button" data-do="take" ${tipOf('Take back', 'Click a piece to take it back. You get its materials, and furniture is kept for you.|The right mouse button does the same at any time.|For the roof over you, open Roofs first.')}>${key('X')}<i>${PICTURES.take}</i><span>Take back</span></button><button type="button" data-do="set" class="set" ${tipOf('Set down', 'Puts the furniture where it is now.')}><i>${CHECK}</i><span>Set down</span></button><button type="button" data-do="done" ${tipOf('Done', 'Closes the tray. What you built stays.')}>${key('B')}<i>${CHECK}</i><span>Done</span></button></div>`;
   document.getElementById('hud')!.append(box);
   const q = <E extends HTMLElement>(what: string) => box.querySelector<E>(what)!, list = q('.cards'), cards = drawnIn(list), shapes = q('.forms'), look = q('.look'), search = q<HTMLInputElement>('input'), style = q<HTMLSelectElement>('select'), dial = q('.dial');
   let tab: Tab = 'walls', recent: Id[] = [], begun = false, dialed = '', shaped = '', looked = '';
@@ -136,7 +136,7 @@ export function startTray(app: App) {
     wand.form = form >= CURVE && !bends ? angle % 2 as Form : form; wand.turn = form >= CURVE && !bends ? angle >> 1 : turn;
   }
   const topWayOf = () => wand.turn * 2 + (wand.form === DIAGONAL ? 1 : 0);
-  function useWand(id: Exclude<Id, PieceId> | null) { if (furnishing.out) hand().stop(); wand.start(); if (id) standAs(id); else if (held) stood[sortOf(held)] = { form: wand.form, turn: wand.turn }; held = id; wand.tool = id ? toolOf(id) : 'take'; wand.finish = id ? finishOf(id) : PLAIN; wand.draw(); }
+  function useWand(id: Exclude<Id, PieceId> | null) { if (furnishing.out) hand().stop(); if (!id) wand.takesRoofs = tab === 'roofs' || wand.roofing; wand.start(); if (id) standAs(id); else if (held) stood[sortOf(held)] = { form: wand.form, turn: wand.turn }; held = id; wand.tool = id ? toolOf(id) : 'take'; wand.finish = id ? finishOf(id) : PLAIN; wand.draw(); }
   function choose(id: Id) {
     const before = chosen();
     if (isPieceId(id)) {
@@ -208,7 +208,7 @@ export function startTray(app: App) {
     if (on.closest('.shut')) { picking = false; draw(); return; }
     if (form || cut !== undefined) picking = false;
     if (id) choose(id as Id);
-    else if (to) { tab = to as Tab; search.value = ''; list.scrollTo(0, 0); draw(); }
+    else if (to) { tab = to as Tab; if (tab !== 'all' && tab !== 'recent') wand.takesRoofs = tab === 'roofs'; search.value = ''; list.scrollTo(0, 0); draw(); }
     else if (form) { if (Number(form) || wand.form >= CURVE) {
       // From one curve to another, and back to a straight wall, the angle stays.
       const to = Number(form) as Form, angle = angleOf(wand.form, wand.turn);
@@ -233,7 +233,7 @@ export function startTray(app: App) {
   window.addEventListener('pointerdown', e => {
     if (!isOpen() || e.target !== canvas) return;
     if (!(e.pointerType === 'mouse' && e.button === 2) && !(wand.out && wand.tool === 'take' && e.button === 0)) return;
-    const thing = hand().pieceAt({ x: e.clientX, y: e.clientY });
+    const thing = wand.out && wand.roofAt(e.clientX, e.clientY) ? null : hand().pieceAt({ x: e.clientX, y: e.clientY });
     if (thing) hand().putAway(thing.id);
     if (thing || (furnishing.out && e.button === 2)) { e.stopImmediatePropagation(); e.preventDefault(); }
   }, true);
