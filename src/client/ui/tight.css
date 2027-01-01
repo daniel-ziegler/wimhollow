@@ -12,7 +12,7 @@
 /* The bar for building stands clear of the tab of the inventory. */
 @media (min-width: 661px) { #hud:has(.unfold):not(.unfolds) #build { margin-bottom: .75rem; } }
 /* ---- shops ---- On a phone the tools would lie over their corner. */
-@media (max-width: 660px) { #hud.one-bar:has(:is(#weapon-maps, #wares):not([hidden])) #worn .kit { visibility: hidden; } }
+@media (max-width: 660px) { #hud.one-bar:has(:is(#weapon-maps, #wares, #riddle):not([hidden])) #worn .kit { visibility: hidden; } }
 /* ---- an open chest ---- Nothing to fight with, and nothing to pack up, shows around it. */
 .by-touch #hud.below-chest :is(#punch, #dash, .ability, #remove-sign) { visibility: hidden; }
 @media (max-width: 380px) { #hud#hud#hud#hud#hud#hud.small-bag #bag .crate { > header button:not(.shut) { padding-inline: .4rem; font-size: .68rem; } > header h2 { font-size: .9rem; } } }
@@ -64,7 +64,7 @@
 /* Nobody fights at the stove. */
 body:is(.at-pot, .at-table) #hud .ability { visibility: hidden; }
 /* Nor in front of somebody's shop, where Dash looked out from behind the window. */
-.by-touch #hud:has(:is(#weapon-maps, #wares):not([hidden])) :is(#punch, #dash, .ability, .call) { visibility: hidden; }
+.by-touch #hud:has(:is(#weapon-maps, #wares, #riddle):not([hidden])) :is(#punch, #dash, .ability, .call) { visibility: hidden; }
 /* The team's comment button stands where cards tell what somebody got or reached: it waits until they are gone. On a phone it stands above the tools, not on them. */
 @media (max-width: 1250px) { #hud:has(#moments > :not(.going)) #write-note { visibility: hidden; } }
 @media (max-width: 660px) { #hud.one-bar #write-note { bottom: max(9.9rem, calc(env(safe-area-inset-bottom) + 9.6rem)); } #hud.one-bar.unfolds #write-note, #hud:has(:is(#weapon-maps, #wares):not([hidden])) #write-note { visibility: hidden; } }
