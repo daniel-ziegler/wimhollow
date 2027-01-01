@@ -28,8 +28,8 @@ async function crash() {
   if (server?.pid) { const gone = new Promise(r => server!.once('exit', r)); process.kill(-server.pid, 'SIGKILL'); await gone; }
   server = undefined;
 }
-// It builds the whole game first, which alone takes up to a minute on a busy machine.
-beforeAll(async () => { writeFileSync(path(folder, 'vars'), `FAMILY_CODE="${CODE}"\n`); process.env.FEW_LANDS = '1'; await build({ logLevel: 'error' }); await start(); }, 180_000);
+// It builds the whole game first. On GitHub, beside other tests, that and the start took 145 seconds when nothing was wrong.
+beforeAll(async () => { writeFileSync(path(folder, 'vars'), `FAMILY_CODE="${CODE}"\n`); process.env.FEW_LANDS = '1'; await build({ logLevel: 'error' }); await start(); }, 420_000);
 afterAll(async () => { await crash(); rmSync(folder, { recursive: true, force: true }); });
 
 const enter = (code: string, origin = SITE) => fetch(`${SITE}/api/enter`, { method: 'POST', body: JSON.stringify({ code }), headers: { Origin: origin } });
