@@ -21,6 +21,8 @@ import { wearsAtOnce } from '../quick-gear';
 import { PATCHES, statsWith } from '../stats';
 import { itemEffects } from '../item-effects';
 import { chainRow, chainsOn } from '../chain-text';
+import { loopsAlone, loopsOf } from './patchwork-loops';
+import { SPOTS, spotsIn } from '../../../rules/patch-spots';
 import { around } from '../kinds';
 import { INSTEAD, isAside, kindLine, MORE_TIPS, partsOf, patchLines, PICTURE, PINS, stayCalm, tipBody, tipText, weaponText } from '../tip';
 import { effectLines } from '../effect';
@@ -180,13 +182,13 @@ const plainBack = (item: ItemId, cells: readonly Cell[], thick = 1) => (isWire(i
 function alone(item: ItemId, turn = 0, over = false, least = 2): string {
   const placed: Placed = { item, x: 0, y: 0, turn, ...(over && { over: true as const }) }, cells = cellsOf(placed), wide = Math.max(...cells.map(c => c[0])) + 1, tall = Math.max(...cells.map(c => c[1])) + 1, size = Math.max(wide, tall, least);
   const free = pieceOf(item)!.arrows.map(([cell, way]) => { const [x, y] = cells[cell]!; return arrow({ x, y, way: (way + turn) % 4, state: 'on', element: pieceOf(item)!.turns ?? null }); }).join('') + behind(item, cells, turn);
-  return `<svg viewBox="${(wide - size) / 2 * Q - 4} ${(tall - size) / 2 * Q - 4} ${size * Q + 8} ${size * Q + 8}" aria-hidden="true">${plainBack(item, cells, Math.min(size / 1.25, 2))}${art(placed)}${side(placed)}${free}</svg>`;
+  return `<svg viewBox="${(wide - size) / 2 * Q - 4} ${(tall - size) / 2 * Q - 4} ${size * Q + 8} ${size * Q + 8}" aria-hidden="true">${plainBack(item, cells, Math.min(size / 1.25, 2))}${art(placed)}${side(placed)}${free}${loopsAlone(placed)}</svg>`;
 }
 /** A piece as it hangs at the pointer, as large as on the board. hangs: the square of it that the pointer has. */
 function hanging(item: ItemId, turn: number, over: boolean, hangs: number): string {
   const placed: Placed = { item, x: 0, y: 0, turn, ...(over && { over: true as const }) }, cells = cellsOf(placed), [x, y] = cells[hangs]!;
   const arrows = pieceOf(item)!.arrows.map(([cell, way]) => { const [ax, ay] = cells[cell]!; return arrow({ x: ax, y: ay, way: (way + turn) % 4, state: 'on', element: pieceOf(item)!.turns ?? null }); }).join('') + behind(item, cells, turn);
-  return `<svg viewBox="${(x - 0.5) * Q} ${(y - 0.5) * Q} ${Q * 2} ${Q * 2}">${plainBack(item, cells)}${art(placed)}${side(placed)}${arrows}<g class="cant">${verdict(cells, 'no')}</g></svg>`;
+  return `<svg viewBox="${(x - 0.5) * Q} ${(y - 0.5) * Q} ${Q * 2} ${Q * 2}">${plainBack(item, cells)}${art(placed)}${side(placed)}${arrows}${loopsAlone(placed)}<g class="cant">${verdict(cells, 'no')}</g></svg>`;
 }
 /** The square closest to the middle of a piece, by which it hangs when it comes from the list. */
 function middleOf(item: ItemId): number {
@@ -330,7 +332,7 @@ export const patchwork: StartScreen = app => {
     if (placed?.item !== item) return null;
     const named = (o: number) => ITEMS[board.pieces[o]!.item].name, all = attachedOn(board), slot = wornIn(item), why = whyNot(board, id), head = `<h2>${ITEMS[item].name}</h2><p class="kind"><span><b>${kindLine(item)}</b></span></p>`;
     // How many of its patches are there, as the last of what it always has.
-    if (slot) { const core = work(board).cores[slot], room = core?.placed === id ? `<div><dt>${PATCHES}</dt><dd>${core.used} of ${core.links}</dd></div>` : '', withRoom = (table: string) => (!room ? table : table ? table.replace(/<\/dl>$/, `${room}</dl>`) : `<dl class="stats">${room}</dl>`);
+    if (slot) { const core = work(board).cores[slot], room = core?.placed === id && !spotsIn(item) ? `<div><dt>${PATCHES}</dt><dd>${core.used} of ${core.links}</dd></div>` : '', withRoom = (table: string) => (!room ? table : table ? table.replace(/<\/dl>$/, `${room}</dl>`) : `<dl class="stats">${room}</dl>`);
       const piece = buildFrom(board, game.worn).slots[slot]!; const facts = (sumOf(board).slots.find(s => s.slot === slot)?.facts ?? []).filter(f => slot !== 'weapon' || !IN_STRIP.includes(f.sort) || f.changed), more = `${gearLines(all.filter(a => a.to === id && a.tone !== 'sets' && !a.quiet), piece)}${triggers(all, id, named).join('')}${chainsOn(board).filter(c => c.by === slot).map(chainRow).join('')}`;
       return `<div class="tip-text">${head}${slot === 'weapon' ? weaponText(item, piece, withRoom(numbersTable(facts.filter(f => !OF_CLICKS.includes(f.sort)))), numbersTable(facts.filter(f => OF_CLICKS.includes(f.sort))), more) : `${withRoom(numbersTable(facts))}${effectLines(itemEffects(item, piece))}${more}${partsOf(item)}`}</div>`; }
     // What it does right here. The general text is for patches that do nothing yet, or that have an area.
@@ -716,7 +718,7 @@ export const patchwork: StartScreen = app => {
   /** What lies above the pieces. It is a drawing of its own, so that only what changed in it is drawn again. */
   let above: { on: Element; is: ReturnType<typeof drawnIn> } | null = null;
   /** The pictures in the list, which only change when somebody turns one, or when the battery on the board has another element. */
-  const pictures = new Map<string, string>(), pictureOf = (item: ItemId) => { const key = `${item} ${turns.get(item)} ${overs.has(item)} ${isCell(item) || isSip(item) || isWire(item) || isLooped(item) ? energy : ''}`; let is = pictures.get(key); if (is === undefined) pictures.set(key, is = alone(item, turns.get(item), overs.has(item), 1.25)); return is; };
+  const pictures = new Map<string, string>(), pictureOf = (item: ItemId) => { const key = `${SPOTS.on} ${item} ${turns.get(item)} ${overs.has(item)} ${isCell(item) || isSip(item) || isWire(item) || isLooped(item) ? energy : ''}`; let is = pictures.get(key); if (is === undefined) pictures.set(key, is = alone(item, turns.get(item), overs.has(item), 1.25)); return is; };
   /** A swap moved pieces about in the drawing, so it has to be drawn anew. That happens once they have landed, so that the next drag doesn't wait for it. */
   let moved = false, tidies = 0;
   /** Writes the numbers beside the board, if that hasn't happened yet for the last drawing. Returns whether anything changed. */
@@ -739,7 +741,8 @@ export const patchwork: StartScreen = app => {
     const grid = h?.what !== 'group' ? '' : Array.from({ length: FIELD * FIELD }, (_, i) => `<circle cx="${(i % FIELD + 0.5) * Q}" cy="${(Math.floor(i / FIELD) + 0.5) * Q}" r="2.6" fill="#a7a2e6"/>`).join('');
     const room = h && !reads(h) && roomFor(h);
     const spaces = `<g class="linen">${linen(shown.spaces)}</g>`, places = room ? `<g class="rooms">${tints(room, good, pocketsIn(shown), h.what === 'piece' && h.from < 0 && !!first)}</g>` : '';
-    const pips = (id: number) => { const core = Object.values(does_.cores).find(c => c.placed === id); if (!core) return ''; const cells = cellsOf(shown.pieces[id]!), [x, y] = cells.reduce((a, c) => (c[1] > a[1] || (c[1] === a[1] && c[0] > a[0]) ? c : a)); return Array.from({ length: core.links }, (_, i) => button((x + 1) * Q - 14 - i % 4 * 12, (y + 1) * Q - 13 - Math.floor(i / 4) * 12, i >= core.links - core.used)).join(''); };
+    const lies = new Map(shown.pieces.flatMap((p, id) => cellsOf(p).map((c): [number, number] => [keyOf(...c), id])));
+    const pips = (id: number) => { const loops = loopsOf(shown.pieces, id, does_, good!, c => lies.get(keyOf(...c))); if (loops) return loops.join(''); const core = Object.values(does_.cores).find(c => c.placed === id); if (!core) return ''; const cells = cellsOf(shown.pieces[id]!), [x, y] = cells.reduce((a, c) => (c[1] > a[1] || (c[1] === a[1] && c[0] > a[0]) ? c : a)); return Array.from({ length: core.links }, (_, i) => button((x + 1) * Q - 14 - i % 4 * 12, (y + 1) * Q - 13 - Math.floor(i / 4) * 12, i >= core.links - core.used)).join(''); };
     /** What a patch helps, for the color of its thread. */
     const helps = (p: Placed, id: number, steps = 0): Helps => { const to = does_.arrows.find(a => a.from === id && !a.back && a.state === 'on' && a.to !== null)?.to; return to != null ? wornIn(shown.pieces[to]!.item) ?? (steps < 9 ? helps(shown.pieces[to]!, to, steps + 1) : null) : pieceOf(p.item)!.health || (pieceOf(p.item)!.sewn && !pieceOf(p.item)!.arrows.length) || pieceOf(p.item)!.grows || pieceOf(p.item)!.guards || ['bursts', 'echoes'].includes(pieceOf(p.item)!.chain?.does ?? '') ? 'you' : null; };
     /** The piece that an arrow touches, which passes it on when it isn't gear. */
