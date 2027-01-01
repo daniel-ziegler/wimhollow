@@ -9,7 +9,7 @@ import { hungOn, type PieceId } from '../furniture';
 import { openGround } from './raid-try';
 
 /** byWall: people begin in front of a row of thatched walls with windows and doors, instead of in the wooden house. */
-export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'doors' | 'floors' | 'upstairs' | 'corners' | 'terrace' | 'puzzle' | 'materials' | null = null) {
+export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'doors' | 'floors' | 'upstairs' | 'corners' | 'terrace' | 'puzzle' | 'materials' | 'slanted' | 'halfway' | null = null) {
   adventure.give(player, { stone_wall: 60 });
   const at = [[-1, -9], [1, -9], [-3, -10], [2, -11], [8, 0], [-9, 0], [0, 9], [9, 7], [-9, 7]].map(([x, z]) => openGround(adventure, { x: player.x + x!, z: player.z + z! }, 3, 3, 4)).find(spot => spot && [...adventure.thingsOf('floor')].every(f => Math.hypot(f.x - spot.x, f.z - spot.z) > 4));
   if (at) tryStone(adventure, at);
@@ -18,6 +18,7 @@ export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'doo
   if (home && by === 'doors') tryDoors(adventure, player, home);
   if (home && by === 'floors') tryRoom(adventure, player, home);
   if (home && by === 'upstairs') tryUpstairs(adventure, player, home);
+  if (home && (by === 'slanted' || by === 'halfway')) tryUpstairs(adventure, player, home, true, by === 'halfway');
   if (home && by === 'corners') tryCorners(adventure, player, home);
   if (home && by === 'terrace') tryCorners(adventure, player, home, true);
   if (home && by === 'materials') tryMaterials(adventure, player, home);
@@ -85,8 +86,8 @@ function tryCorners(adventure: Adventure, player: Player, home: { x: number; z: 
   const middle = at(wide / 2, deep / 2); adventure.moveTo(player, middle.x, middle.z);
   if (upstairs) Object.assign(player, middle, { story });
 }
-/** A house without a second floor yet: its stairs end right at the back wall, and people begin at their foot. slanted: turned by 45 degrees, as people also build them. */
-function tryUpstairs(adventure: Adventure, player: Player, home: { x: number; z: number }, slanted = false) {
+/** A house without a second floor yet: its stairs end right at the back wall, and people begin at their foot. slanted: turned by 45 degrees, as people also build them. halfway: two stairs that lie half a tile off from the floor, as they could be built at first, and the beginning of a floor behind one. */
+function tryUpstairs(adventure: Adventure, player: Player, home: { x: number; z: number }, slanted = false, halfway = false) {
   const x = Math.floor(home.x) - 1, z = Math.floor(home.z) + 11, style = 'clay', form = slanted ? 1 : 0;
   // From the corner at the back on the left: a tiles to the right and b to the front.
   const at = (a: number, b: number) => (slanted ? { x: x + a + b - 5, z: z - a + b } : { x: x + a - 3, z: z + b - 2 });
@@ -94,8 +95,9 @@ function tryUpstairs(adventure: Adventure, player: Player, home: { x: number; z:
   const add = (kind: 'wall' | 'door' | 'floor' | 'stairs', a: number, b: number, state: ThingState) => { const spot = at(a, b); adventure.add(kind, spot.x, spot.z, { style, form, ...state }); };
   for (let a = 0.5; a < 6; a++) { add('wall', a, 0, { turn: 0 }); add(a === 3.5 ? 'door' : 'wall', a, 5, { turn: 0 }); for (let b = 0.5; b < 5; b++) add('floor', a, b, { style: 'cream', turn: 0 }); }
   for (let b = 0.5; b < 5; b++) for (const a of [0, 6]) add('wall', a, b, { turn: 1 });
-  add('stairs', 5.5, slanted ? 1 : 1.5, { style: 'cedar', turn: 0, tall: true });
-  const { x: px, z: pz } = at(5.5, slanted ? 2.6 : 3.6); adventure.moveTo(player, px, pz);
+  if (halfway) { for (const a of [1, 5]) add('stairs', a, 2.5, { style: 'cedar', turn: 0, tall: true }); for (const a of [4.5, 5.5]) add('floor', a, 0.5, { style: 'cream', turn: 0, story: 1 }); }
+  else add('stairs', 5.5, slanted ? 1 : 1.5, { style: 'cedar', turn: 0, tall: true });
+  const { x: px, z: pz } = halfway ? at(5, 4.2) : at(5.5, slanted ? 2.6 : 3.6); adventure.moveTo(player, px, pz);
 }
 /** A stone house of two stories. */
 export function tryStone(adventure: Adventure, at: { x: number; z: number }) {

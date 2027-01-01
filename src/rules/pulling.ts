@@ -6,7 +6,7 @@ import { isItemId } from './items';
 import type { Thing } from './things';
 
 /** takes: how long one pull is, in milliseconds. late: their last steps arrive this much later. slips: whoever is further than this from where they began has let go, in tiles. */
-export const PULL = { takes: 2000, late: 400, slips: 0.2 } as const;
+export const PULL = { takes: 1400, late: 400, slips: 0.2 } as const;
 /** Of what lies around by itself, these grow there. Everything else only lies there, and so does whatever somebody dropped. */
 const ROOTED: ReadonlySet<string> = new Set(['glowcap', 'reed', 'brook_flax', 'moon_moss', 'edelweiss']);
 /** Whether it sits in the ground: wild crops, and those above. What people grow in planters is harvested as always. */

@@ -35,7 +35,7 @@ function takeHold(adventure: Adventure, player: Player, thing: Thing) {
   letGo(adventure, player);
   const other = [...pullsIn(adventure)].find(([, pull]) => pull.thing === thing.id)?.[0], no = () => tell(adventure, { who: player.id, drops: thing.id }, player);
   if (other) { adventure.say(player, `${other.name} is pulling this one out already.`); no(); return; }
-  // Better to hear it now than after two seconds.
+  // Better to hear it now than once it is pulled.
   if (isDown(adventure, player) || (thing.kind === 'pickup' && isItemId(item) && !hasRoom(adventure, player, item))) { no(); return; }
   pullsIn(adventure).set(player, { thing: thing.id, since: adventure.now, free: freeAt(adventure, player), at: null });
   tell(adventure, { who: player.id, pulls: thing.id });

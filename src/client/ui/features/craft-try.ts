@@ -136,7 +136,7 @@ export function craftPage(app: App) {
   const place = inside(
     row('', button('Everything grows back now', () => asks({ back: true })), button('Start the place over', () => asks({ again: true }))).part,
     ...CRAFT_IDS.filter(craft => craft !== 'cooking').map(levelsOf),
-    row('Wild plants', ...([[true, 'Pull them out, 2 seconds'], [false, 'Take them at once, as before']] as const).map(([on, name]) => pressed(button(name, () => { asks({ pulls: on }); setTimeout(mark, 200); }), () => pullsOf(game).on === on))).part,
+    row('Wild plants', ...([[true, 'Pull them out'], [false, 'Take them at once, as before']] as const).map(([on, name]) => pressed(button(name, () => { asks({ pulls: on }); setTimeout(mark, 200); }), () => pullsOf(game).on === on))).part,
     row('How fast things grow', ...SPEEDS.map(s => pressed(button(s === 1 ? 'As usual' : `${s} times`, () => { speed = s; asks({ speed }); mark(); }), () => speed === s))).part,
     row('What falls out of trees and rocks', ...['', ...RARITIES].map(r => pressed(button(FINDS[r]!, () => { find = r; asks({ find: find || null }); mark(); }), () => find === r))).part,
     row('Special finds', button('Show all four', () => findTry.showAll())).part,
