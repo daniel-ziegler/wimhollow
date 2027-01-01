@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import { listItems, RECIPES, type ItemId } from '../items';
 import { far } from '../numbers';
-import { LEVEL_PATCHES, PUZZLE_PATCHES } from '../patch-ways';
+import { PICKED } from '../patch-ways';
 import { isPatch, PIECES } from '../patchwork';
 import { WITH_NEEDLE, WITH_PENDANT } from '../teaches';
 import type { Player } from '../world';
@@ -14,7 +14,7 @@ import { TIER_IDS } from './kinds/ranks';
 import { boardOf, lay } from './patchwork';
 import { hasMet } from './patch-teacher';
 
-const KNOWS = [...WITH_NEEDLE, ...WITH_PENDANT, ...PUZZLE_PATCHES.flat(), ...Object.values(LEVEL_PATCHES).flat()];
+const KNOWS = [...WITH_NEEDLE, ...WITH_PENDANT, ...PICKED.map(p => p.patch)];
 /** Materials for these are in the bag, so that there is a choice right away. */
 const CAN = ['spirit_bolt', 'hedgehog', 'bead_corner', 'greater_fire'] as const;
 /** lasts: the part of its health that the Veteran has, because people come with simple gear. */
