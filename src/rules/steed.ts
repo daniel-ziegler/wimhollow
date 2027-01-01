@@ -63,15 +63,28 @@ const KEEPS = 0.72, RING = Array.from({ length: 12 }, (_, i) => [KEEPS * Math.si
 const nearsWater = (land: Land, x: number, z: number) => land.map.wild !== undefined && land.canWalk(x, z) && RING.every(([dx, dz]) => { const px = x + dx, pz = z + dz; return px >= 0 && pz >= 0 && px < land.map.size && pz < land.map.size && (land.wading(px, pz) === 0 || pondAt(land.map, px, pz)); });
 /** Whether a person can stand here as they get off it: on the middle of a bridge and on the rim of a cliff too, which count as water for whatever is put down. */
 export const stands = (land: Land, x: number, z: number) => land.isFree(x, z) || (land.canWalk(x, z) && (onBridge(land, x, z) || land.wading(x, z) === 0) && passable(land, x, z));
-/** Whether it can have come from one place to the other in a moment: straight there, or around something in between. */
+/** Whether it can have come from one place to the other in a moment: straight there, or around what is in between, with no more than AROUND tiles of a detour. */
+const AROUND = 1.4, FINE = 0.15;
 export function crosses(land: Land, from: { x: number; z: number }, to: { x: number; z: number }) {
-  const far = hypot(to.x - from.x, to.z - from.z), nx = far ? (to.z - from.z) / far : 0, nz = far ? (from.x - to.x) / far : 0;
-  const goes = (a: { x: number; z: number }, b: { x: number; z: number }) => { const n = Math.ceil(hypot(b.x - a.x, b.z - a.z) / 0.3); for (let i = 1; i < n; i++) if (!passable(land, a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n)) return false; return true; };
-  return far < 0.3 || goes(from, to) || [0.6, -0.6, 1.2, -1.2, 2, -2].some(aside => { const by = { x: (from.x + to.x) / 2 + nx * aside, z: (from.z + to.z) / 2 + nz * aside }; return passable(land, by.x, by.z) && goes(from, by) && goes(by, to); });
+  const far = hypot(to.x - from.x, to.z - from.z), n = Math.ceil(far / FINE); let straight = true;
+  for (let i = 1; i < n && straight; i++) straight = passable(land, from.x + (to.x - from.x) * i / n, from.z + (to.z - from.z) * i / n);
+  if (straight) return true;
+  // From spot to spot, all of them so close together that no wall fits in between.
+  const seen = new Set(['0,0']), open: [number, number][] = [[0, 0]];
+  for (const [a, b] of open) {
+    if (hypot(from.x + a * FINE - to.x, from.z + b * FINE - to.z) < FINE) return true;
+    for (const [da, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const p = [a + da, b + db] as [number, number], x = from.x + p[0] * FINE, z = from.z + p[1] * FINE, key = p.join();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (hypot(x - from.x, z - from.z) + hypot(x - to.x, z - to.z) < far + AROUND && passable(land, x, z)) open.push(p);
+    }
+  }
+  return false;
 }
 /** Where it comes together again with its rider: on open ground as close to `at` as there is room for all of it, and not with a part of it in `stone`. */
 export function roomNear(land: Land, at: { x: number; z: number }, stone?: { x: number; z: number }): { x: number; z: number } {
-  const fits = (x: number, z: number) => land.isFree(x, z) && (!stone || hypot(x - stone.x, z - stone.z) > 2.4) && RING.every(([dx, dz]) => passable(land, x + dx * 1.7, z + dz * 1.7)) && crosses(land, at, { x, z });
+  const fits = (x: number, z: number) => land.isFree(x, z) && !land.bathes({ x, z }) && (!stone || hypot(x - stone.x, z - stone.z) > 2.4) && RING.every(([dx, dz]) => passable(land, x + dx * 1.7, z + dz * 1.7)) && crosses(land, at, { x, z });
   for (let far = 0; far < 7; far += 0.4) for (let i = 0; i < (far ? 16 : 1); i++) { const x = at.x + Math.sin(i * Math.PI / 8) * far, z = at.z + Math.cos(i * Math.PI / 8) * far; if (fits(x, z)) return { x, z }; }
   return at;
 }

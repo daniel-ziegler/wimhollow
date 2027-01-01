@@ -11,6 +11,7 @@ import { fetchMountain } from '../pictures';
 import { PRETTIER } from '../prettier';
 import type { Lamp } from '../sky';
 import { areasOf, fileOf, type MountainArea } from './areas';
+import { BATHERS } from './baths';
 import { Breeze } from './breeze';
 import { CRYSTAL_LAMPS } from './crystals';
 import { groundReady, hasGround, heightAt } from './ground';
@@ -128,7 +129,7 @@ export class Mountain {
   }
 
   private tile(sheet: Sheet, i: number): Tile {
-    const area = this.areas.find(a => a.area === sheet)?.area, base = sheet.y ?? 0, WIDE = wideOf(sheet), TALL = tallOf(sheet), { px, pad, cols } = sheet, x = sheet.u + sheet.left + (i % cols) * WIDE, y = sheet.top - sheet.v * SIN + base * COS - Math.floor(i / cols) * TALL, uniforms: Record<string, THREE.IUniform> = { uPlot: this.plot, uFrom: { value: LOOK_FROM }, uShown: { value: 0 }, uColor: { value: null }, uDepth: { value: null }, uWater: { value: null }, uWind: this.wind }, small = this.smalls.get(sheet), side = pad / (WIDE * px + pad * 2);
+    const area = this.areas.find(a => a.area === sheet)?.area, base = sheet.y ?? 0, WIDE = wideOf(sheet), TALL = tallOf(sheet), { px, pad, cols } = sheet, x = sheet.u + sheet.left + (i % cols) * WIDE, y = sheet.top - sheet.v * SIN + base * COS - Math.floor(i / cols) * TALL, uniforms: Record<string, THREE.IUniform> = { uPlot: this.plot, uFrom: { value: LOOK_FROM }, uShown: { value: 0 }, uColor: { value: null }, uDepth: { value: null }, uWater: { value: null }, uWind: this.wind, uBathers: BATHERS }, small = this.smalls.get(sheet), side = pad / (WIDE * px + pad * 2);
     if (small) Object.assign(uniforms, { uSmall: small.color, uSmallDepth: small.depth, uHasSmall: small.has });
     const paint = custom(/* glsl */`in vec2 aAt; out vec2 vUv, vAt; out vec3 vWorld; out vec2 vDepth;${small ? ' out vec2 vSmall;' : ''}
 void main() { vUv = uv; vAt = aAt;${small ? ` vSmall = (vec2((uv.x - ${n(side)})/${n(1 - side * 2)}, uv.y) + vec2(${n(i % cols)}, ${n(Math.floor(i / cols))}))/vec2(${n(cols)}, ${n(sheet.rows)});` : ''} vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`,

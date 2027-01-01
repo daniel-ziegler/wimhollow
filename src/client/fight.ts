@@ -399,6 +399,8 @@ export class Fight {
   get frozen() { return this.stop !== null; }
   /** How fast the picture of the fight goes: 1, or less for a moment when the last enemy is beaten. */
   get tempo() { return this.slowed > 0 && !this.stop ? 1 - (1 - LAST.pace) * Math.min(1, this.slowed / 220) : 1; }
+  /** In a pool of the springs, where nobody fights. */
+  private get bathes() { return this.game.land.bathes(this.game.position as { x: number; z: number }); }
   get isDown() { return this.down.has(this.game.you); }
   get serverNow() { return this.now + (this.offset ?? 0); }
 
@@ -907,7 +909,7 @@ export class Fight {
   /** The special of a weapon for both hands begins, as the server will say too. moves: its blows one after another, if it has several, counted on from the combo. Returns false while you can't. */
   special(now: number, dir: number, moves: readonly number[] | null = null, far = 0, /** Which way it takes them, if that isn't the way they strike. */ way = dir): boolean {
     const { you } = this.game, { weapon } = this, last = this.swings.get(you);
-    if (this.isDown || this.away.has(you) || this.isAway(you) || dashOf(this.game).active || !(WEAPONS[weapon] as Weapon).special || last && last.move >= WEAPONS[weapon].moves.length && this.busy(you, now)) return false;
+    if (this.isDown || this.bathes || this.away.has(you) || this.isAway(you) || dashOf(this.game).active || !(WEAPONS[weapon] as Weapon).special || last && last.move >= WEAPONS[weapon].moves.length && this.busy(you, now)) return false;
     this.wish = null;
     if (moves) { this.flurry = { dir, moves: [...moves] }; this.game.pullAlong(dir, lungeSteps(far)); this.stab(now, dir, moves[0]!, far); return true; }
     this.game.stopPull(); this.looks.set(you, dir); this.began = { ...this.game.position };
@@ -927,7 +929,7 @@ export class Fight {
   /** You dash to a spot, with this blow at the end, or several. It breaks off everything but another dash, also the end of the throw. */
   dashAt(now: number, to: { x: number; z: number }, moves: number | readonly number[]): boolean {
     const { you, position: me } = this.game, last = this.swings.get(you), dir = Math.atan2(to.x - me.x, to.z - me.z), far = Math.hypot(to.x - me.x, to.z - me.z);
-    if (this.isDown || this.away.has(you) || dashOf(this.game).active || last && last.move > WEAPONS[last.weapon].moves.length && this.busy(you, now)) return false;
+    if (this.isDown || this.bathes || this.away.has(you) || dashOf(this.game).active || last && last.move > WEAPONS[last.weapon].moves.length && this.busy(you, now)) return false;
     const all = typeof moves === 'number' ? [moves] : [...moves];
     this.wish = null; this.flurry = { dir, moves: all }; this.game.pullAlong(dir, lungeSteps(far)); this.stab(now, dir, all[0]!, far);
     return true;
@@ -1145,7 +1147,7 @@ export class Fight {
   punch(now: number, at: { x: number; z: number } | null, hand: { x: number; y: number } | null = null): { punch: number; seen: number; /** How much longer ago than usual enemies are shown, while news comes unevenly. */ behind?: number; first?: boolean; /** The combo goes on after a dash, see Kept. */ on?: boolean; /** Out of a dash, see FROM_DASH. */ leaps?: true; /** Pressed during that dash, see OPENER in rules/features/way-numbers.ts. */ flows?: true; /** The round comes from the other side, see rules/features/turned.ts. */ over?: true; pull?: readonly [number, number]; at?: readonly [number, number] } | null {
     const { wish } = this, { you } = this.game, last = this.swings.get(you), dash = dashOf(this.game);
     if (wish === null) return null;
-    if (now - wish > EARLY || this.isDown) { this.wish = null; return null; }
+    if (now - wish > EARLY || this.isDown || this.bathes) { this.wish = null; return null; }
     // Nobody swings a staff while they charge it. A new press ends that first, see `want`.
     if (this.charging.has(you)) { this.wish = null; return null; }
     if (lacksQuiver(this.game.worn)) { this.wish = null; if (now - this.told > 2500) { this.told = now; this.news_.push({ t: 'no-arrows', who: you }); } return null; }
