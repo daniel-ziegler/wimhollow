@@ -4,10 +4,12 @@ import * as THREE from 'three';
 import type { Deck } from '../../rules/decks';
 import { gently } from './ahead';
 import { sendShown } from './copies';
+import { spared } from './later';
+import type { Bare, Wanted } from './crop-worker';
 import { MORE } from './forest/answers';
 import { HEIGHTS, HEIGHTS_GLSL } from './mountain/ground';
 import { INK, LIGHT } from './palette';
-import { ANY, FREE, LARGEST, SMALLEST, coarse, isWorth, seenFrom, turnOf } from './sides';
+import { ANY, FREE, LARGEST, SMALLEST, coarse, isWorth, seenFrom, some, turnOf } from './sides';
 import { GRAIN_GLSL, SKY, SKY_GLSL } from './sky';
 
 /** The width of an ink line, in points of the screen. It stays the same however far you zoom. */
@@ -356,17 +358,27 @@ const SPARE = 0.15; // tiles past a shape where its ink line and its shadow's ed
 
 /** Toward the camera, which every picture sees the world from. */
 const TO_CAMERA = new THREE.Vector3(), AWAY = new THREE.Vector3();
+const bare = (shape: THREE.BufferGeometry): Bare => { const list = (name: string) => shape.getAttribute(name)?.array as Float32Array; return { at: list('position'), out: list('aOut'), pale: list('aPale'), index: shape.index && shape.index.array as Uint16Array }; };
 /** What can show of each shape, by its turns, and its shadow. They are made once the loading screen is gone, and until then the whole shape is drawn, which looks the same. */
 class Lean {
   private readonly made = new Map<string, THREE.BufferGeometry | null>();
   constructor(private readonly shape: THREE.BufferGeometry) { shape.addEventListener('dispose', () => { for (const g of this.made.values()) g?.dispose(); this.made.clear(); }); }
-  private get(key: string, make: () => THREE.BufferGeometry) {
+  /** In the worker it is made from the shape's bare lists. Where there is none, this page does it bit by bit. */
+  private get<T>(key: string, wanted: () => Wanted, from: (made: T) => THREE.BufferGeometry, make: () => THREE.BufferGeometry) {
     const had = this.made.get(key);
-    if (had === undefined) { this.made.set(key, null); gently((function* () { return make(); })(), g => { this.made.set(key, g); leaner++; }, () => false); }
+    if (had === undefined) {
+      const keep = (g: THREE.BufferGeometry) => { this.made.set(key, g); leaner++; };
+      this.made.set(key, null);
+      if (typeof Worker === 'undefined') gently((function* () { return make(); })(), keep, () => false);
+      else spared<T>(wanted, made => { if (made !== undefined) keep(from(made)); else gently((function* () { return make(); })(), keep, () => false); });
+    }
     return had ?? this.shape;
   }
-  side(turns: number, line: boolean) { const known = turns & ANY ? ANY : turns; return this.get(`${line ? 'line' : 'fill'}${known}`, () => seenFrom(this.shape, known, TO_CAMERA, line)); }
-  shadow() { return this.get('shadow', () => coarse(this.shape)); }
+  side(turns: number, line: boolean) {
+    const known = turns & ANY ? ANY : turns, { shape } = this;
+    return this.get<Uint32Array>(`${line ? 'line' : 'fill'}${known}`, () => ({ seen: bare(shape), turns: known, from: TO_CAMERA.toArray(), line }), index => some(shape, index), () => seenFrom(shape, known, TO_CAMERA, line));
+  }
+  shadow() { const { shape } = this; return this.get<THREE.BufferGeometry>('shadow', () => ({ shade: bare(shape) }), g => g, () => coarse(shape)); }
 }
 const leans = new WeakMap<THREE.BufferGeometry, Lean>();
 const leanOf = (shape: THREE.BufferGeometry) => { let lean = leans.get(shape); if (!lean) leans.set(shape, lean = new Lean(shape)); return lean; };

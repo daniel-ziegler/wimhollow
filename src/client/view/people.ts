@@ -18,15 +18,16 @@ import { leansOf } from './features/bow-pose';
 import { CORNERS, Sleeve } from './sleeve';
 import { CALM_WALK, GAITS, gaits, RUNS } from './moves/gait';
 import { spotting, steadies } from './moves/head';
-import { nightglassDagger } from './gear/daggers';
 import { isSheathed, LETS_GO, overHead, smooth } from './moves/sheath';
 import { slipped } from './moves/slips';
 import type { Blade, More, Person, Pose } from '../game';
 import { shieldOnArm, straps } from './acorn-shield';
 import { bent, Cloth } from './cloth';
-import { ahead } from './ahead';
+import { ahead, gently } from './ahead';
 import { cutFor, Dress } from './dress';
 import { HOOD_IDS } from './hoods';
+import { fitted, fittedItem, GRIP, heldShape, SIZE } from './held-shapes';
+import { spared } from './later';
 import { closedEyes, type explorer, FIST, JOINTS, outfitOf, PARTS, type Part } from './explorer';
 import { glowOf, lit } from './body-light';
 import { Aura } from './aura';
@@ -34,9 +35,8 @@ import { HIDDEN, ON_GROUND, inkBody, inkFill, inkFlash, inkGhost, inkDream, inkG
 import { Joined, type Piece } from './joined';
 import { gripOf, ITEM_SHAPES, sheath } from './items';
 import { COLORS, INK } from './palette';
-import { emberwoodGreatbow, GREATBOW } from './gear/emberwood-greatbow';
-import { birchBow } from './gear/second-tier';
-import { harvestSickle, willowBow } from './gear/worn';
+import { GREATBOW } from './gear/emberwood-greatbow';
+import { harvestSickle } from './gear/worn';
 import { formed } from './outfits/shade';
 import { Settle, Steady } from './settle';
 import { lilyPail, pail } from './planter';
@@ -48,12 +48,13 @@ import { addBather, bathAt, clearBathers, type Bath } from './mountain/baths';
 import { AllyBar } from '../ally-bars';
 import { hurtSign, shareOf, inFight } from '../others';
 
+export { GRIP, onShield, onWeapon, SIZE } from './held-shapes';
+
 const REST = { up: 0, out: 0 };
 /** How far a pose holds up each arm, so that walking doesn't take a punch away. */
 function raisedIn(pose: Pose | null): readonly [number, number] { const { arms = [REST, REST], more } = pose ?? {}; return [clamp(arms[0].up), Math.max(clamp(arms[1].up), more?.free.much ?? 0)]; }
 /** Where an arm that holds something is joined on: a little further forward, so that it can reach across the chest. */
 const SHOULDER = [-6.2, 21, 2] as const;
-export const SIZE = 0.03; // makes the explorer 1.26 tall
 export const DEEP = 0.24; // how far the water comes up at its deepest
 
 interface Bending { group: THREE.Group; arm: Sleeve }
@@ -116,19 +117,18 @@ const spirit = new THREE.ShaderMaterial({
     vec3 n = normalize(cross(dFdx(vAt), dFdy(vAt))); n = length(vN) > .1 ? normalize(vN) : n;
     float rim = 1. - abs(n.z); gl_FragColor = vec4(mix(vec3(.66, 1., .6), vec3(.97, 1., .93), smoothstep(.2, .7, rim)), .55 + .45*smoothstep(.15, .75, rim)); }`,
 });
-/** How far up an item it is held, in tiles, and how long a sword is from there. */
-export const GRIP = 0.16; export const BLADE = 1.1;
+/** How long a sword is from where it is held, in tiles. */
+export const BLADE = 1.1;
 /** For those that are longer or shorter. Beside the arm, that is what a swing's marks grow from. */
 export const tipOf = (weapon: string) => (weapon === 'nightglass_daggers' ? 0.76 : weapon === 'emberwood_crossbow' ? 0.86 : weapon === 'storm_staff' ? 1 : weapon === 'nightglass_halberd' ? 1.85 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : weapon === 'moonwood_lantern' ? 1.18 : weapon === 'cloud_staff' ? 0.98 : kinOf(weapon) === 'thorn_sword' ? 1 : kinOf(weapon) === 'acorn_shield' ? 0.4 : BLADE);
-/** A sword for both hands is held higher up its long grip, and the other hand is this far below. */
-const HIGHER = 0.2, LOWER = 0.23, WIDER = 0.4;
+/** How far below the hand in front the other one holds a sword for both hands. */
+const LOWER = 0.23, WIDER = 0.4;
 /** The Nightglass Halberd is held with the hands further apart, as one holds a pole. */
 const lowerOn = (item: string | null) => (item === 'nightglass_halberd' ? WIDER : LOWER);
-/** The Silver Staff is held around its middle. */
-const MIDDLE = 0.45, APART = 0.36;
+/** And on the Silver Staff. */
+const APART = 0.36;
 /** The Silver Spear slides through the hand in front, which holds it somewhere between these two places up the shaft from the other hand, in tiles. It stays near `front`: ahead of the belly, in the figure's own units, whichever way the body has turned, and up to `across` further over when the shaft points to the other side. */
 const SLIDES = { from: 0.13, to: 0.62, front: new THREE.Vector3(-3, 14, 14), across: 9 } as const;
-const longGrip = (item: ItemId) => (item === 'storm_staff' ? MIDDLE : HIGHER);
 /** How far above the ground anything worn or held stays, in the figure's own units, and how far it may be tipped for that. Blows into the ground go where they go. */
 const CLEAR = { high: 1.5, most: 2 } as const;
 /** The outermost points of each shape: whichever way it is turned, the lowest one is among them. */
@@ -351,17 +351,6 @@ function overShoulder(thing: THREE.Object3D, worn: { at: THREE.Vector3; turn: TH
   const much = clamp(drawn * 3.5), firm = much * much * (3 - 2 * much);
   arm.scale.lerp(fold3.set(1.08, long, 1.08), firm); arm.quaternion.copy(calm).slerp(aim, firm);
 }
-/** An item as big as the figure is before it is shrunk, held at the middle. */
-const fitted = (shape: THREE.BufferGeometry) => shape.translate(0, -GRIP, 0).scale(1 / SIZE, 1 / SIZE, 1 / SIZE);
-/** What the hand in front holds of it. */
-const heldShape = (item: ItemId) => (item === 'nightglass_daggers' ? fitted(nightglassDagger()) : fittedItem(item));
-const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ? willowBow(false) : item === 'ramhorn_bow' ? birchBow(false) : item === 'emberwood_greatbow' ? emberwoodGreatbow(false) : ITEM_SHAPES[item](); return solid ? kinOf(item) === 'acorn_shield' ? fitted(solid.scale(STRAPPED.size, STRAPPED.size, STRAPPED.size).translate(0, STRAPPED.out, STRAPPED.ahead[item === 'silver_shield' || item === 'nightglass_shield' ? item : 'acorn_shield'])) : fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -longGrip(item), 0) : solid) : null; };
-/** A shield in the hand that strikes: bigger than on an arm, with the fist around the handle behind its middle. `out` is what brings that middle, 0.27 up the shape, to the hand. */
-const STRAPPED = { size: 1.2, out: GRIP - 0.27 * 1.2, ahead: { acorn_shield: 0.16, silver_shield: 0.075, nightglass_shield: 0.075 } } as const;
-/** Something that lies on a weapon, in the same measures as its shape. */
-export const onWeapon = fitted;
-/** Something that lies on the Nightglass Shield, in its own measures, as it is on the one in the hand or on the back. */
-export const onShield = (shape: THREE.BufferGeometry) => fitted(shape.scale(STRAPPED.size, STRAPPED.size, STRAPPED.size).translate(0, STRAPPED.out, STRAPPED.ahead.nightglass_shield));
 /** The Wooden Bow's string, in tiles from the hand: how far up and down it is tied, how far behind the hand it rests, and how far it is drawn. */
 export const STRING = { up: 0.58, back: 0.17, pull: 0.32, wide: 0.011 };
 /** How far from the hand each bow's string is tied, up and down. */
@@ -625,8 +614,13 @@ export class PeopleView {
   /** How high the top of the rock is that someone stands on there, or null anywhere else. */
   perch: (x: number, z: number) => number | null = () => null;
 
-  /** Makes the shape of every weapon, one at a time (`gently`), so that no picture waits 10 milliseconds or more for one when a friend arrives with it or somebody changes theirs in a fight. */
-  *weapons(): Generator<void, void> { for (const item of Object.keys(WEAPONS)) if (isWeapon(item) && item !== 'fists' && !this.items.has(item)) { const shape = heldShape(item); if (shape) this.items.set(item, shape); yield; } }
+  /** Has the shape of every weapon made beside the game, so that no picture waits 10 milliseconds or more for one when a friend arrives with it or somebody changes theirs in a fight. */
+  weapons() {
+    for (const item of Object.keys(WEAPONS)) if (isWeapon(item) && item !== 'fists' && !this.items.has(item)) spared<THREE.BufferGeometry | null>(() => ({ weapon: item }), made => {
+      const keep = (shape: THREE.BufferGeometry | null) => { if (shape && !this.items.has(item)) this.items.set(item, shape); };
+      if (made !== undefined) keep(made); else gently((function* () { return heldShape(item); })(), keep, () => this.items.has(item));
+    });
+  }
 
   /** Outfits have a tone more of light than the usual clothes. */
   private readonly formed: THREE.ShaderMaterial;
