@@ -4,6 +4,7 @@ import { clamp, mix } from '../../../rules/numbers';
 import { cropOf, CROPS, isCovered, isRipe, isWet, lovesShade, RIPE, WILD_KINDS, wildCrop, type CropId, type SickleId, type WildKind } from '../../../rules/crops';
 import { isChoose, isReap, isSharp, type FarmingNews, type ReapNews } from '../../../rules/features/farming';
 import { fightOf } from '../../fight';
+import { gardenSounds } from '../../garden-sounds';
 import type { Thing } from '../../../rules/things';
 import type { Blade, Game, Person, Pose } from '../../game';
 import { Batch } from '../ink';
@@ -25,7 +26,7 @@ import { SOUPS } from './cooking';
 import { poseOf, type Stance } from './combat';
 import { chainWater } from './rain-chain';
 import { rainChain } from '../rain-chain';
-import { growing, turnOf, type Growing } from './plants';
+import { growing, NEXT_MS, turnOf, type Growing } from './plants';
 import type { FeatureView, Scene, ThingShape } from './scene';
 
 /** In milliseconds: a scoop with the pail, when it goes into the water and comes out again, and how long the splash and the ripple take. */
@@ -89,7 +90,7 @@ function live(game: Game): Scene {
   const water = new Map<number, number>(), scoops = new Map<number, { at: number; way: number; far: number; had: number }>(), fight = fightOf(game);
   /** Who empties their pail over something right now: the squares one after the other, and how far to turn to each. */
   const spent = new Map<number, { at: number; had: number }>();
-  let pours: { who: number; at: number; had: number; x: number; y: number; z: number; facing: number; over: { x: number; y: number; z: number; way: number }[]; /** When they walked off. */ ended: number }[] = [];
+  let pours: { who: number; at: number; had: number; x: number; y: number; z: number; facing: number; over: { x: number; y: number; z: number; way: number }[]; /** When they walked off. */ ended: number; /** Ends its sound. */ hush: () => void }[] = [];
   const ripples = new Batch(bare(part(new THREE.TorusGeometry(1, 0.07, 5, 40).rotateX(Math.PI / 2).scale(1, 0.3, 1), 0xb4ece6)), true);
   const wreaths = new Batch(goldenWreath()), lights = new Batch(starlit(), true), covers = new Map<string, Batch>(), moonshine = new Moonshine(), sweeps = new Sweeps(game), glow = new RipeGlow(), CLOSE = 16; // tiles
   const cuts = new Map<number, ReapNews & { at: number; done: boolean; /** How far the sickle is out. */ out?: number; /** They walked on, and only put it away. */ ends?: boolean; /** How each plant looked before, which it does until the blade is through. */ stood: Map<number, Thing> }>(), bits = new Bits();
@@ -149,7 +150,7 @@ function live(game: Game): Scene {
       const over = near.map(s => { const way = Math.atan2(s.x - x, s.z - z) - facing; return { ...s, way: Math.atan2(Math.sin(way), Math.cos(way)) }; }).sort((a, b) => a.way - b.way);
       over.forEach((s, i) => poured.set(s.id, now + TIPS + i / over.length * POUR_MS));
       for (const s of over) byHand.add(s.id);
-      pours.push({ who, at: now, had, x, y: aboveYou(x, z), z, facing, over, ended: Infinity });
+      pours.push({ who, at: now, had, x, y: aboveYou(x, z), z, facing, over, ended: Infinity, hush: gardenSounds.play('pour', game, { x, z }, TIPS) });
       return;
     }
   }
@@ -163,7 +164,7 @@ function live(game: Game): Scene {
       /** How far they have turned this long after the beginning: steadily from the first square to the last. */
       const turned = (at: number) => { const k = clamp((at - TIPS) / POUR_MS) * (n - 1), i = Math.min(n - 1, Math.floor(k)), a = p.over[i]!.way, b = p.over[Math.min(n - 1, i + 1)]!.way; return a + (b - a) * (k - i); };
       if (person && ms < all && p.ended === Infinity) {
-        if (person.walking || fight.busy(p.who, now) || scoops.has(p.who)) { p.ended = ms; if (!scoops.has(p.who)) leaves(person, now); } else {
+        if (person.walking || fight.busy(p.who, now) || scoops.has(p.who)) { p.ended = ms; p.hush(); if (!scoops.has(p.who)) leaves(person, now); } else {
           const much = smooth(0, 140, ms) * (1 - smooth(all - 150, all, ms)), tip = smooth(40, TIPS + 60, ms) * (1 - smooth(TIPS + POUR_MS - 40, all - 60, ms));
           person.shows = lilies.has(p.who) ? 'pail_lily' : 'pail';
           if (ms < TIPS + POUR_MS / 2) person.water = p.had;
@@ -186,6 +187,7 @@ function live(game: Game): Scene {
   /** Leaves fly up from everything that was cut, away from whoever did it. */
   function fall({ cut, reaps }: ReapNews, x: number, z: number, stood?: Map<number, Thing>) {
     const glint = GLINTS[reaps];
+    if (cut.length) gardenSounds.play('reap', game, { x, z });
     for (const id of cut) {
       const plant = game.land.things.get(id) ?? stood?.get(id); // wild ones are gone by now
       if (!plant) continue;
@@ -197,6 +199,10 @@ function live(game: Game): Scene {
   /** Someone picked this by hand: leaves or spores and a little of the fruit's color fly up all around it. */
   /** What a sickle has just cut, which falls over and isn't picked. */
   const mown = new Set<number>();
+  /** In which planters something grew in the last picture. */
+  let full = new Set<number>();
+  /** When the last ones were picked, and how many in that picture: they come out one after the other, and so do their sounds. */
+  let pickedAt = -Infinity, picks = 0;
   /** Whoever stands closest picked it. It comes out of the soil and into their arms, as wild plants do. */
   function pickedBy({ id, x, z }: Growing<CropId>): number | undefined {
     if (mown.has(id)) return undefined;
@@ -208,6 +214,8 @@ function live(game: Game): Scene {
     const cut = reaped.get(id);
     reaped.delete(id);
     if (cut !== undefined && now - cut < 2000) { mown.add(id); return; }
+    // Plants that are pulled have a sound of their own.
+    if (pullsOf(game).handOn(id) === undefined) { picks = pickedAt === now ? picks + 1 : 0; pickedAt = now; gardenSounds.play('reap', game, { x, z }, NEXT_MS * picks); }
     const y = aboveYou(x, z) + 0.35;
     bits.throw('spore', 10, x, z, 0, Math.PI, 2.6, JUICE[CROPS[crop].fruit].slice(1), y, 0.3);
     if (lovesShade(crop)) bits.throw('spore', 8, x, z, 0, Math.PI, 2, SPORES, y, 0.3); else bits.throw('leaf', 12, x, z, 0, Math.PI, 2.4, CUT_LEAVES, y, 0.3);
@@ -253,12 +261,13 @@ function live(game: Game): Scene {
       if (!fills && now < had) spent.set(who, { at: performance.now(), had });
       water.set(who, now);
     },
-    welcome() { lit.clear(); ripe.clear(); wilds.clear(); reaped.clear(); chains.welcome(); lilies.clear(); sharps.clear(); water.clear(); scoops.clear(); cuts.clear(); spent.clear(); pours = []; byHand.clear(); plants.welcome(); wets = new Map(); poured = new Map(); arrived = true; },
+    welcome() { full.clear(); lit.clear(); ripe.clear(); wilds.clear(); reaped.clear(); chains.welcome(); lilies.clear(); sharps.clear(); water.clear(); scoops.clear(); cuts.clear(); spent.clear(); pours = []; byHand.clear(); plants.welcome(); wets = new Map(); poured = new Map(); arrived = true; },
     frame(now) {
       const lists = new Map<string, THREE.Matrix4[]>([...soils.keys()].map(key => [key, []])), here: Growing<CropId>[] = [], falling: THREE.Matrix4[] = [], clock = Date.now(), still = new Map<number, number>(), covered = new Map<string, { at: THREE.Matrix4[]; ids: number[] }>(), cloths = new Map<string, Thing>(), golden: THREE.Matrix4[] = [], shining: THREE.Matrix4[] = [];
       chains.frame(now, falling);
       const ripeNow = new Set<number>(), stood = new Map([...cuts.values()].filter(s => !s.done).flatMap(s => [...s.stood]));
       for (const person of game.people.values()) person.sharp = sharps.get(person.id) ?? null;
+      const fullNow = new Set<number>(); let sown: Thing | null = null;
       const wildNow = new Map<number, Thing>(), wetted: { id: number; x: number; y: number; z: number }[] = [];
       for (const kind of FIELDS) for (const real of game.land.ofKind(kind)) {
         const thing = stood.get(real.id) ?? real, wild = wildCrop(thing);
@@ -270,6 +279,7 @@ function live(game: Game): Scene {
         const { id, x, z, state } = thing, y = aboveYou(x, z), crop = cropOf(thing), wet = Number(state.wet);
         if (!arrived && wet > (wets.get(id) ?? 0) && wet > clock) { poured.set(id, now); byHand.delete(id); wetted.push({ id, x, y, z }); }
         still.set(id, wet);
+        if (crop) { fullNow.add(id); if (!arrived && !full.has(id)) sown = thing; }
         const dim = isCovered(thing);
         // Every cover has its open corner at the same side, also in a plot, whose corners are turned.
         if (dim) cloths.set(squareOf(thing), thing);
@@ -294,7 +304,8 @@ function live(game: Game): Scene {
         else if (Math.hypot(thing.x - game.position.x, thing.z - game.position.z) < CLOSE) plucked(thing, wildCrop(thing)!, now);
       }
       wilds = wildNow;
-      wets = still; ripe = ripeNow; arrived = false; lit = new Set();
+      if (sown && !sows.strewed(now)) gardenSounds.play('sow', game, sown);
+      full = fullNow; wets = still; ripe = ripeNow; arrived = false; lit = new Set();
       for (const t of game.land.ofKind('planter')) if ((stood.get(t.id) ?? t).state.lit) lit.add(t.id);
       wreaths.place(golden); lights.place(shining);
       for (const [key, batch] of soils) batch.place(lists.get(key)!);

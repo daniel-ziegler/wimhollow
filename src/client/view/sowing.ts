@@ -1,6 +1,7 @@
 // Whoever fills a planter bends over it and strews the seeds along the strip that is being sown. Only the person at this screen: nobody else's browser knows of it (filling.ts).
 import { clamp } from '../../rules/numbers';
-import { sweepsOf } from '../filling';
+import { sweepsOf, type Sweep } from '../filling';
+import { gardenSounds } from '../garden-sounds';
 import type { Game } from '../game';
 import type { Fight } from '../fight';
 
@@ -11,7 +12,12 @@ const STREWS = 2, TURNS = 0.2;
 
 export class Sowing {
   private down = 0; private seen = -Infinity; private way = 0; private strewn = 0; private before = 0;
+  /** The last throw that was heard: which strip it fell on, and which one on that strip it was. */
+  private thrown: { strip: Sweep; nth: number } | null = null;
   constructor(private readonly game: Game, private readonly fight: Fight) {}
+
+  /** Whether the strewing was heard just now, so that the seeds that come up don't sound again. */
+  strewed(now: number): boolean { return now - this.seen < 1200; }
 
   frame(now: number): void {
     const { game } = this, person = game.people.get(game.you), ms = Math.min(100, now - this.before); this.before = now;
@@ -21,7 +27,9 @@ export class Sowing {
       // The middle of the soil's front, which moves along the strip.
       const along = (strip.back ? -1 : 1) * (strip.k - 0.5), x = strip.x + (strip.wide >= strip.deep ? along * strip.wide : 0), z = strip.z + (strip.wide >= strip.deep ? 0 : along * strip.deep);
       const to = Math.atan2(x - shown.x, z - shown.z), from = this.down > 0.02 ? this.way : shown.facing, gap = Math.atan2(Math.sin(to - from), Math.cos(to - from));
-      this.way = from + gap * (1 - Math.exp(-ms / BENDS)); this.strewn += ms; this.seen = now;
+      this.way = from + gap * (1 - Math.exp(-ms / BENDS)); const nth = Math.floor(strip.k * STREWS);
+      if (strip !== this.thrown?.strip || nth !== this.thrown.nth) { gardenSounds.play('sow', game, { x, z }); this.thrown = { strip, nth }; }
+      this.strewn += ms; this.seen = now;
     }
     const busy = person.walking || this.fight.busy(person.id, now);
     this.down += ((!busy && now - this.seen < WAITS ? 1 : 0) - this.down) * (1 - Math.exp(-ms / BENDS));
