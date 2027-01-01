@@ -5,6 +5,7 @@ import { HOMEWARD, type HomewardNews } from '../../../rules/features/homeward';
 import { between as smooth } from '../../../rules/numbers';
 import { fightOf } from '../../fight';
 import type { Game, Person } from '../../game';
+import { isRidden, takenIn } from '../../steed/ride';
 import { LAMPLIGHT, type Lamp } from '../sky';
 import { WimBody } from '../wim-body';
 import type { FeatureView, Scene } from './scene';
@@ -14,6 +15,8 @@ const { sin, cos, max, min } = Math;
 /** All in seconds. lifts: when they raise the stone, once they have looked at it. floats: when their feet leave the ground. goes: when they are carried off, and ends when they are gone.
  * waits: how long after the news that they are home they come down there, so that the screen is open again. lands: how long that takes. fades: how long the rest takes after a hit or a step. */
 const T = { lifts: 0.35, up: 0.8, floats: 1.25, goes: 2.35, ends: HOMEWARD.goes / 1000, waits: 0.25, lands: 1.1, fades: 0.45 } as const;
+/** How much higher whoever rides sits. */
+const SADDLE = 1;
 /** The way they face to be seen from the front. */
 const TO_CAMERA = 0.733;
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), wrap = (a: number) => Math.atan2(sin(a), cos(a));
@@ -70,9 +73,9 @@ function comesDown(person: Person, s: number) {
 interface Trip { power: Power; from: number; ended: number | null; home: number | null; at: { x: number; z: number } }
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), fight = fightOf(game), lamps: Lamp[] = [], trips = new Map<number, Trip>(), spare: Power[] = [], made = () => { const power = new Power(); power.group.visible = false; group.add(power.group); return power; };
+  const group = new THREE.Group(), fight = fightOf(game), lamps: Lamp[] = [], taken = takenIn(game), trips = new Map<number, Trip>(), spare: Power[] = [], made = () => { const power = new Power(); power.group.visible = false; group.add(power.group); return power; };
   spare.push(made());
-  const done = (who: number) => { const trip = trips.get(who); if (!trip) return; trip.power.group.visible = false; spare.push(trip.power); trips.delete(who); const person = game.people.get(who); if (person) person.shows = null; };
+  const done = (who: number) => { const trip = trips.get(who); if (!trip) return; taken.delete(who); trip.power.group.visible = false; spare.push(trip.power); trips.delete(who); const person = game.people.get(who); if (person) person.shows = null; };
   return {
     group, lamps, early: true,
     welcome() { for (const who of [...trips.keys()]) done(who); },
@@ -90,20 +93,24 @@ function live(game: Game): Scene {
         if (!person || (trip.home === null && now - trip.from > HOMEWARD.goes + 3000)) { done(who); continue; }
         const busy = fight.busy(who, now) || fight.down.has(who), there = trip.home === null ? -1 : (now - trip.home) / 1000 - T.waits;
         power.group.visible = true;
+        // A mount comes along, and its drawing (steed.ts) moves both.
+        const rides = isRidden(game, who), saddle = rides ? SADDLE : 0; if (!rides) taken.delete(who);
         if (there >= 0) {
           person.shows = null;
           if (there > T.lands) { done(who); continue; }
-          if (!busy && !person.walking) comesDown(person, there);
-          power.frame(person.shown, T.goes, now, 0.8 * (1 - smooth(0, T.lands, there)), person.pose?.lift ?? 0);
+          const high = 1.1 * (1 - smooth(0, T.lands * 0.75, there));
+          if (rides) taken.set(who, { gone: 0, lift: high, leaves: false }); else if (!busy && !person.walking) comesDown(person, there);
+          power.frame(person.shown, T.goes, now, 0.8 * (1 - smooth(0, T.lands, there)), rides ? high + saddle : person.pose?.lift ?? 0);
         } else {
           const over = trip.ended === null ? 0 : (now - trip.ended) / 1000, k = 1 - smooth(0, T.fades, over), s = min(T.ends, ((trip.ended ?? now) - trip.from) / 1000), lift = liftAt(s) * k;
           if (over > T.fades) { done(who); continue; }
           if (trip.home === null) { at.x = person.shown.x; at.z = person.shown.z; }
+          if (rides) { person.shows = null; taken.set(who, { gone: 0, lift: trip.home !== null && Math.hypot(person.shown.x - at.x, person.shown.z - at.z) > 0.5 ? 1.1 : lift, leaves: trip.ended === null }); }
           // Already at home, but the light is still where they were.
-          if (trip.home !== null && Math.hypot(person.shown.x - at.x, person.shown.z - at.z) > 0.5) { person.shows = null; comesDown(person, 0); }
+          else if (trip.home !== null && Math.hypot(person.shown.x - at.x, person.shown.z - at.z) > 0.5) { person.shows = null; comesDown(person, 0); }
           else if (busy || person.walking && over) person.shows = null; else holdsUp(person, s, lift, k);
           // What is on its way goes on as it fades.
-          power.frame(at, s + over, now, k, lift);
+          power.frame(at, s + over, now, k, lift + saddle);
         }
         lamps.push(power.lamp);
       }

@@ -11,6 +11,7 @@ import { isReading } from '../../view/features/companion';
 import { TRY } from '../../address';
 import { hands } from '../../hands';
 import { picture } from '../pictures';
+import { travelsIn } from '../../waystones';
 import type { StartScreen } from './screen';
 import { mapShop } from './weapon-maps';
 import './steed.css';
@@ -33,7 +34,7 @@ export const steedScreen: StartScreen = app => {
   if (!TRIES) steed.tells = at => app.ask('steed', at);
   const fights = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
   let ahead = { x: 0, z: 0 }, was = { x: 0, z: 0 }, looks = false, hinted = false;
-  const rides = () => steed.rides, act = () => { if (rides()) steed.getOff(); else if (!ownsSteed(game)) return; else if (fights()) app.say(`${steedName(game) ?? 'Your Spirit Mount'} stays away while you fight.`); else { steed.hide(); whistle.blow(); steed.call(game); } };
+  const rides = () => steed.rides, act = () => { if (travelsIn(game).has(game.you)) return; if (rides()) steed.getOff(); else if (!ownsSteed(game)) return; else if (fights()) app.say(`${steedName(game) ?? 'Your Spirit Mount'} stays away while you fight.`); else { steed.hide(); whistle.blow(); steed.call(game); } };
   if (TRIES) restWhenAlone(() => steed.placed && !document.getElementById('loading'));
   // Its steps on a pond can be heard after the first press.
   for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => water.wake(), { capture: true, passive: true });
@@ -42,6 +43,7 @@ export const steedScreen: StartScreen = app => {
     news(news) {
       const now = news as SteedNews;
       if ('riders' in now) { hearRiders(game, now.riders); return; }
+      if ('came' in now) { steed.arrive(game, now.came); return; }
       if ('back' in now) { steed.end(); return; }
       hearSteed(game, now.own); hearSteedName(game, now.name); mapShop.draw();
       // A tap calls it, so for fingers no tooltip covers the way.
@@ -62,9 +64,10 @@ export const steedScreen: StartScreen = app => {
       if (TRIES && !hinted && steed.placed && !document.getElementById('loading')) { hinted = true; app.say(hands.touch ? 'Tap “Summon” to call your Spirit Mount, standing or walking.' : 'Press E to call your Spirit Mount, standing or walking.'); }
       // While they read a stone, the view is the stone's (ruin.ts, small-ruins.ts). After that it goes back to the mount.
       steed.waits = isReading(); if (steed.waits) { looks = false; ahead = { x: 0, z: 0 }; return; }
+      steed.waits = travelsIn(game).has(game.you);
       if (!rides()) { if (looks) app.look(null); looks = false; ahead = { x: 0, z: 0 }; return; }
       // By how it really gets on, so that the view doesn't run off when something is in its way.
-      const k = 1 - Math.exp(-elapsed / 300), over = 1000 / Math.max(elapsed, 4); if (!looks) was = { x: steed.x, z: steed.z }; looks = true;
+      const k = 1 - Math.exp(-elapsed / 300), over = 1000 / Math.max(elapsed, 4); if (!looks || Math.hypot(steed.x - was.x, steed.z - was.z) > 5) { ahead = { x: 0, z: 0 }; was = { x: steed.x, z: steed.z }; } if (!looks) was = { x: steed.x, z: steed.z }; looks = true;
       ahead.x += ((steed.x - was.x) * over - ahead.x) * k; ahead.z += ((steed.z - was.z) * over - ahead.z) * k; was = { x: steed.x, z: steed.z };
       const late = VIEW.pace / 1000 + AHEAD; app.look({ x: steed.x + ahead.x * late, z: steed.z + ahead.z * late, ...VIEW, wide: innerWidth < 600 ? 8 : VIEW.wide });
     },

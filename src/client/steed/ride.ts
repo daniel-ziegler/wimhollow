@@ -50,6 +50,10 @@ const NOBODY: ReadonlySet<number> = new Set();
 /** Who rides right now, by number, you included. */
 export const ridersIn = (game: Game) => riders.get(game) ?? NOBODY;
 export const hearRiders = (game: Game, ids: readonly number[]) => { riders.set(game, new Set(ids)); };
+/** Who is on the way somewhere else on their mount, by magic: how much of both of them is gone, how high they float, and whether they are leaving. The drawings of the waystones and the Homeward Button say so, and that of the mount shows it. */
+const taken = new WeakMap<Game, Map<number, { gone: number; lift: number; leaves: boolean }>>();
+export const takenIn = (game: Game) => { let all = taken.get(game); if (!all) taken.set(game, all = new Map()); return all; };
+export const isRidden = (game: Game, who: number) => (who === game.you ? steed.rides : ridersIn(game).has(who));
 export class Steed {
   x = 0; z = 0; facing = 0.9; speed = 0; turns = 0; ground = 0; placed = false;
   mode: Mode = 'free'; /** Seconds in this mode. */ t = 0;
@@ -75,7 +79,7 @@ export class Steed {
   /** How high above the ground it is: the higher of its leap and its step over low stones. */ up = 0;
   private high = 0; private readonly lift = new Spring(0, 13, 0.95); /** Its front is higher than its back, or lower, on low stones. */ readonly tilt = new Spring(0, 11, 0.95);
   private backs = 0;
-  /** Whoever rides it reads something, so it stops at once and stays. */ waits = false;
+  /** Whoever rides it reads something or is on the way to a waystone, so it stops at once and stays. */ waits = false;
 
   steer(move: { dx: number; dz: number } | null) { this.way = { dx: move?.dx ?? 0, dz: move?.dz ?? 0, at: performance.now() }; }
   /** Someone wants to go somewhere right now. */
@@ -102,6 +106,12 @@ export class Steed {
   hide() { if (this.mode === 'shown') { this.mode = 'free'; this.t = 0; } }
   /** At once and without a leap, such as when they lost their last heart or the rules put them somewhere else. */
   end() { if (this.rides) { this.mode = 'free'; this.t = 0; this.leaving = false; this.jump = null; } }
+  /** The rules have taken it somewhere else, with whoever rides it. */
+  arrive(game: Game, { x, z, way }: { x: number; z: number; way: number }) {
+    if (!this.rides || this.mode === 'down') return;
+    Object.assign(this, { x, z, facing: way, speed: 0, turns: 0, moves: 0, gallop: 0, up: 0, high: 0, backs: 0, jump: null, leaving: false }); this.ground = footingAt(game.land.map, x, z); this.way.at = -1e9;
+    for (const spring of [this.lift, this.tilt, this.dip]) spring.x = spring.v = 0; this.calls++;
+  }
   getOff() { if (this.mode === 'on' || this.mode === 'up') this.leaving = true; }
 
   update(game: Game, dt: number) {
@@ -143,6 +153,7 @@ export class Steed {
     if (!this.here) return;
     if (on) {
       const dx = at.x - this.x, dz = at.z - this.z, far = hypot(dx, dz), pace = far > 3 ? 0 : min(RIDE.fast, far / max(dt, 0.004)); this.x = at.x; this.z = at.z;
+      if (far > 5) { this.facing = at.facing; this.ground = footingAt(game.land.map, at.x, at.z); this.speed = 0; this.calls++; }
       this.speed += (pace - this.speed) * (1 - exp(-dt * 7));
       // News of where they face comes only a few times a second, so at a run it looks where it goes.
       const off = wrap((this.speed > 2 && far > 0.01 ? atan2(dx, dz) : at.facing) - this.facing), was = this.facing; this.facing = wrap(this.facing + off * (1 - exp(-dt * 8)));
