@@ -189,7 +189,7 @@ export const goals: StartScreen = app => {
     const recipe = crafts.find(id => RECIPES[id].makes === what);
     if (recipe) return `data-recipe="${recipe}" title="Open its recipe"`;
     if (isDishId(what) && cookbook.has) return `data-dish="${what}" title="Open it in the recipe book"`;
-    return game.gear ? `data-tip="${what}" data-at="goal-${what}"` : null;
+    return game.gear ? `data-tip="${what}" data-sends data-at="goal-${what}"` : null;
   }
   /** The text of a goal, with a link for each name in it that opens something. No button, because a browser never breaks one over two lines like the words around it, which made the box taller. Longer names come first, because the name of a dish may have a plant's in it. */
   function linked(goal: Goal): string {

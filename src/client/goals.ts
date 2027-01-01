@@ -197,8 +197,8 @@ function friendGoal(game: Game, cook: () => Place[]): Goal[] {
 /** What the old spirit wants for the Spirit Mount, from when it has shown it until you have one. Its price takes a while to gather, and with its shop closed nothing said what was still missing. */
 function mountGoal(game: Game, at: { x: number; z: number }): Goal[] {
   if (ownsSteed(game)) return [];
-  const lacks = listItems(STEED_PRICE).flatMap(([item, of]) => { const has = game.bag[item] ?? 0; return has < of ? [named(item, of - has)] : []; });
-  return [{ short: 'Buy the Spirit Mount', text: lacks.length ? `Gather ${listed(lacks)} for the Spirit Mount` : `Buy the Spirit Mount from ${SPIRIT_NAME}`, done: false, id: 'mount', aside: true, reached: () => ownsSteed(game), places: () => (lacks.length ? [] : [{ x: at.x, z: at.z, wide: 4.2, deep: 2.8, tall: 2.4, count: 7, front: 2 }]) }];
+  const missing = listItems(STEED_PRICE).flatMap(([item, of]) => { const has = game.bag[item] ?? 0; return has < of ? [[item, of - has] as const] : []; }), lacks = missing.map(([item, count]) => named(item, count));
+  return [{ short: 'Buy the Spirit Mount', text: lacks.length ? `Gather ${listed(lacks)} for the Spirit Mount` : `Buy the Spirit Mount from ${SPIRIT_NAME}`, names: Object.fromEntries(missing.map(([item, count]) => [wordFor(item, count), item])), done: false, id: 'mount', aside: true, reached: () => ownsSteed(game), places: () => (lacks.length ? [] : [{ x: at.x, z: at.z, wide: 4.2, deep: 2.8, tall: 2.4, count: 7, front: 2 }]) }];
 }
 /** The cook in the Mushroom Hollow: first the smell of its soup, and then its riddle. */
 function soupGoal(game: Game, told: GoalsNews): Goal[] {
