@@ -39,6 +39,8 @@ export interface CampSite {
   readonly asIs?: true;
   /** It lies a quarter turned: people come in from the left of the screen, and what is up in isles-land.ts is to the right here. */
   readonly fromLeft?: true;
+  /** Its way in runs dead straight between two even edges, as on the older lands. */
+  readonly straight?: true;
   /** So far from its middle its ways go, in tiles, if that is further than REACH. */
   readonly reach?: number;
 }
@@ -47,12 +49,12 @@ export const CAMP_SITES: readonly CampSite[] = [
   { id: 'quiet', x: 482, z: 110, horn: [1.2, -28], joins: [[500.7, 130.8], [500.4, 135], [498.4, 138]], ring: 'rocks' },
   { id: 'harbour', x: 236, z: 564, horn: [-1.6, -27], joins: [[248.3, 585.2], [250.6, 588.4], [252, 590.5]], lake: 7.5 },
   { id: 'terraces', x: 635, z: 283, horn: [5.6, -28], joins: [[656.6, 302.5], [660, 306]] },
-  { id: 'court', x: 379, z: 555, horn: [2.6, -28.5], joins: [[398.4, 576.5], [401.4, 580]], ring: 'caps' },
+  { id: 'court', x: 379, z: 555, horn: [1.7, -28.5], joins: [[398.4, 576.5], [401.4, 580]], ring: 'caps' },
   // Small ones for one to three people, close to a way.
   { id: 'supper', x: 338, z: 154, horn: [3.4, -19], joins: [[352.7, 170.3], [353.4, 171.4]] },
   { id: 'pier', x: 286, z: 138, horn: [-7.6, -18.4], joins: [[297.1, 156.3], [297.6, 158]], lake: 8 },
   { id: 'ring', x: 374, z: 342, horn: [3, -19.4], joins: [[388, 357.6], [387.6, 361], [387, 363]] },
-  { id: 'lair', x: 606, z: 190, horn: [3.6, -21.6], joins: [[622.1, 207.8], [625, 207.4]], ring: 'rocks' },
+  { id: 'lair', x: 606, z: 190, horn: [2.6, -21.6], joins: [[622.1, 207.8], [625, 207.4]], ring: 'rocks' },
   { id: 'watch', x: 102, z: 538, horn: [6.6, -38], joins: [[132.4, 565.8], [137, 565], [142, 562.6]], ring: 'rocks', asDrawn: true },
   { id: 'den', x: 62, z: 412, horn: [3.4, -29], joins: [[82.7, 435], [86, 435.4], [89.4, 434.6]], ring: 'rocks', asDrawn: true },
   // The large one: a bay with a town around it.
@@ -79,8 +81,10 @@ export const CAMP_SITES: readonly CampSite[] = [
 ];
 /** In front of the puzzles that teach weapons. */
 const AT_PUZZLES: ReadonlySet<GameIsle> = new Set(['puffball', 'tower', 'drill', 'band', 'flock', 'pass', 'quarry', 'lamps']);
+/** Those on 'camped-12' and 'camped-21', with straight ways in, and two horns that touched what stands beside them. */
+export const CAMPS_STRAIGHT: readonly CampSite[] = CAMP_SITES.map((site): CampSite => ({ ...site, straight: true, ...(site.id === 'court' ? { horn: [2.6, -28.5] } : site.id === 'lair' ? { horn: [3.6, -21.6] } : {}) }));
 /** Those on 'camped-11', where the Brass Band stood right behind the bridge up the mountain, and two lakes ended in spikes. */
-export const CAMPS_BY_BRIDGE: readonly CampSite[] = CAMP_SITES.map(({ roundEnds: _, ...site }): CampSite => (site.id === 'band' ? { id: 'band', x: -44, z: -38, horn: [4.6, -15], joins: [[-33.4, -29]], asIs: true } : site));
+export const CAMPS_BY_BRIDGE: readonly CampSite[] = CAMPS_STRAIGHT.map(({ roundEnds: _, ...site }): CampSite => (site.id === 'band' ? { id: 'band', x: -44, z: -38, horn: [4.6, -15], joins: [[-33.4, -29]], asIs: true, straight: true } : site));
 /** Those on 'camped-10' and 'camped-20', where Three Glowing Stones stood on the Covered Pit, a small ruin. */
 export const CAMPS_ON_PIT: readonly CampSite[] = CAMPS_BY_BRIDGE.map(site => (site.id === 'lamps' ? { ...site, x: 622, z: 664, joins: [[640, 684], [648, 684.4], [655, 677], [657.4, 662], [656, 644.6]] } : site));
 /** Those on 'camped-9', before Three Glowing Stones had a place. */
@@ -159,7 +163,16 @@ type Line = readonly [a: number, b: number, c: number, d: number];
 /** What is bare earth: its paths, the way to it, and the places beside them. */
 interface Worn { readonly paths: readonly Line[]; readonly joins: readonly Line[]; readonly dust: readonly Strip[] }
 const linesOf = (points: readonly (readonly [number, number])[]): Line[] => points.slice(1).map((p, i) => [...points[i]!, ...p]);
-const wornOf = (site: CampSite): Worn => { const { paths, dust = [] } = GROUNDS[site.id]; return { paths: paths.flatMap(linesOf), joins: linesOf(site.joins), dust }; };
+/** How a way in swings to the left and back, away from the horn on its right: how far along, and how many tiles. */
+const SWING: readonly At[] = [[0.14, -0.9], [0.28, -1.7], [0.42, -2], [0.56, -1.5], [0.7, -0.5], [0.84, 0.3]];
+/** The same path with a soft bend in its first stretch, if that is long. It never bends at a step, where its stairs stand. */
+function bent(path: readonly At[]): readonly At[] {
+  const [[a, b], [c, d]] = path as [At, At], long = length(c - a, d - b);
+  if (long < 8) return path;
+  const far = Math.min(long, 18), much = Math.min(1, far / 14), x = (c - a) / long, y = (d - b) / long;
+  return [path[0]!, ...SWING.map(([along, aside]): At => [a + x * far * along + y * aside * much, b + y * far * along - x * aside * much]), ...(far < long ? [[a + x * far, b + y * far] as const] : []), ...path.slice(1)];
+}
+const wornOf = (site: CampSite): Worn => { const { paths, dust = [] } = GROUNDS[site.id]; return { paths: paths.flatMap((path, i) => linesOf(i || site.straight ? path : bent(path))), joins: linesOf(site.joins), dust }; };
 /** Further from it than this, nothing is worn. */
 const WORN_TO = 12;
 function wornBy(site: CampSite, { paths, joins, dust }: Worn, x: number, z: number) {
@@ -168,7 +181,10 @@ function wornBy(site: CampSite, { paths, joins, dust }: Worn, x: number, z: numb
   let far = Math.min(99, 0.9 - inside(dust, r, u));
   for (const [a, b, c, d] of paths) far = Math.min(far, away(r, u, a, b, c, d));
   for (const [a, b, c, d] of joins) far = Math.min(far, away(x, z, a, b, c, d));
-  return far > WORN_TO ? 99 : far + (noise(x * 0.7, z * 0.7, 613) - 0.5) * 0.8;
+  if (far > WORN_TO) return 99;
+  const rough = (noise(x * 0.7, z * 0.7, 613) - 0.5) * 0.8;
+  // In wider and narrower stretches, so that the two edges never run side by side.
+  return far + (site.straight ? rough : rough - 0.15 + (noise(x * 0.27, z * 0.27, 617) - 0.5) * 1.1);
 }
 
 /** What of the camps can matter in a small square of the land. */
@@ -208,11 +224,11 @@ const onBoards = (site: CampSite, x: number, z: number, around = 0) => { const {
 function nearWay(site: CampSite, at: At) { const { x, z } = onSite(site, at); let far = 99; for (let i = 1; i < site.joins.length; i++) far = Math.min(far, away(x, z, ...site.joins[i - 1]!, ...site.joins[i]!)); return far; }
 function lay(site: CampSite, n: number): Laid {
   const { ground, rims = [], highs, stands, greats = [], boards = [], begins, rocky } = GROUNDS[site.id], drops: Drop[] = [], faces: Solid[] = [];
-  const ways: Worn = { ...wornOf(site), dust: [] };
+  const ways: Worn = { ...wornOf(site), dust: [] }, even: CampSite = { ...site, straight: true };
   rims.forEach((rim, k) => {
     // A step goes all the way around whatever lies above it, each a little further in than the one before.
     const [r, u] = rim[Math.floor(rim.length / 2)]!, loop = site.asDrawn ? rim : outline((a, b) => inside(ground, a, b) > 0.3 + k * 1.6 && b > rimAt(rim, a), [r, u + 2]);
-    const step = stepDown((site.asDrawn ? loop : [...loop, ...loop.slice(0, 2)]).map(at => { const { x, z } = onSite(site, at); return [x, z] as const; }), highs?.[k] ?? STEP_HIGH, [], (x, z) => wornBy(site, ways, x, z));
+    const step = stepDown((site.asDrawn ? loop : [...loop, ...loop.slice(0, 2)]).map(at => { const { x, z } = onSite(site, at); return [x, z] as const; }), highs?.[k] ?? STEP_HIGH, [], (x, z) => wornBy(even, ways, x, z));
     drops.push({ ...step.drop, own: true }); faces.push(...step.faces);
   });
   const scenery: Scenery[] = [], put = (kind: Scenery['kind'], at: At, size: number, shape?: number) => { const { x, z } = onSite(site, at); scenery.push({ id: FIRST + n * EACH + scenery.length, kind, x, z, radius: shape !== undefined ? 0.5 : kind === 'rock' ? 0.55 * size : kind === 'bush' ? 0.45 : 0.35, size, ...(shape !== undefined && { shape }) }); };
