@@ -1,5 +1,6 @@
 // Paints the whole land for the map beside the game. In the page it took seconds of work, spread over the first moments of play, and the picture stuttered all that time.
 import { LANDS, type LandName } from '../../../rules/lands';
+import { standsOn } from '../../market-place';
 import { groundReady } from '../../view/mountain/ground';
 import { paint, reveal } from './map-picture';
 import { hintsOf, squaresOf } from './map-whole';
@@ -19,6 +20,8 @@ const canvas = (wide: number, tall: number) => { const made = new OffscreenCanva
 addEventListener('message', async ({ data: { land, pathed, squares } }: MessageEvent<Wanted>) => {
   try {
     const map = LANDS[land]();
+    // A worker has its own copy of market-place.ts, which game.ts never tells. Without this the market is painted where it was on older land, over the trader's beach.
+    standsOn(map);
     const all = squares ? null : squaresOf(map), hints = hintsOf(map);
     postMessage({ all, hints } satisfies Found);
     if (map.mountain) await groundReady(map);
