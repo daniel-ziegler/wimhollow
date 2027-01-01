@@ -11,6 +11,8 @@ const KEYS: Record<string, [right: number, down: number]> = {
 const HOLD_MS = 180;
 /** After so many steps against something, a tap goes around it, and it gives up after so many on that way. */
 const BLOCKED = 3, LONGEST = 8000 / STEP_MS;
+/** A mount needs longer to start and to turn around, and finds its own way around things, so it gives up after this many steps. */
+const BALKS = 2600 / STEP_MS;
 /** Nobody writes in these. After a click on one the letters and Shift still play, and only the arrows and Space are its own. */
 const PULLED = new Set(['range', 'checkbox', 'radio', 'color']);
 /** Whether something on the screen wants the wheel for itself: a window, or anything that scrolls. */
@@ -38,6 +40,8 @@ interface Options {
   hover(x: number, z: number): void;
   /** Where to walk first to get from one place to another near it, when something stands between them. null: there is no way. */
   around(from: { x: number; z: number }, to: { x: number; z: number }): { x: number; z: number } | null;
+  /** What they ride right now: where it is, how soon it can stand, in tiles. null: they walk. */
+  rides?(): { x: number; z: number; stops: number } | null;
   key(code: string): void;
 }
 
@@ -138,7 +142,8 @@ export class Input {
   release() { this.held.clear(); this.pointers.clear(); this.press = null; this.goal = null; }
 
   /** The direction for the next step, or null to stand still. */
-  direction(from: Body): Move | null {
+  direction(body: Body): Move | null {
+    const mount = this.o.rides?.() ?? null, from = mount ?? body;
     steering.by = null; steering.at = performance.now();
     let right = 0, down = 0;
     for (const code of this.held) { right += KEYS[code]![0]; down += KEYS[code]![1]; }
@@ -157,11 +162,12 @@ export class Input {
     }
     if (this.goal) {
       const goal = this.goal, dx = goal.x - from.x, dz = goal.z - from.z, distance = Math.hypot(dx, dz);
-      if (goal.way) return this.detour(goal, goal.way, from, distance);
+      if (goal.way && !mount) return this.detour(goal, goal.way, from, distance);
       // Something put you elsewhere, far from where you were going.
-      if (distance > goal.best + 3) { this.goal = null; return null; }
+      if (distance > goal.best + (mount ? 8 : 3)) { this.goal = null; return null; }
       if (distance < goal.best - 0.02) { goal.best = distance; goal.stuck = 0; } else goal.stuck++;
-      if (distance < 0.15) { this.goal = null; return null; }
+      if (distance < (mount ? Math.max(0.4, mount.stops) : 0.15)) { this.goal = null; return null; }
+      if (mount) { if (goal.stuck > BALKS) { this.goal = null; return null; } return unit(dx, dz); }
       // Something is in the way: it goes around that, or gives up where there is no way.
       if (goal.stuck > BLOCKED) {
         const at = this.o.around(from, goal);
@@ -173,7 +179,7 @@ export class Input {
     return null;
   }
 
-  private detour(goal: { x: number; z: number }, way: NonNullable<NonNullable<Input['goal']>['way']>, from: Body, distance: number): Move | null {
+  private detour(goal: { x: number; z: number }, way: NonNullable<NonNullable<Input['goal']>['way']>, from: { x: number; z: number }, distance: number): Move | null {
     way.still = Math.hypot(from.x - way.lastX, from.z - way.lastZ) < 0.02 ? way.still + 1 : 0;
     way.lastX = from.x; way.lastZ = from.z;
     if (distance < 0.15 || way.still > 10 || ++way.all > LONGEST) { this.goal = null; return null; }

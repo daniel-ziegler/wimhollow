@@ -26,7 +26,8 @@ export const BORDERS = '<i class="border" data-border="list" title="Drag to chan
 export function widthsOf(page: HTMLElement, changed: () => void, rests: () => boolean) {
   const sum = page.querySelector<HTMLElement>('.sum')!, field = page.querySelector<HTMLElement>('.field')!, border = page.querySelector<HTMLElement>('.border[data-border=board]')!;
   let mine: Widths = kept.read<Widths>(KEPT) ?? { list: null, board: null }, tries = 0, wasWide = 0, wasHigh = 0, had = 0, /** It has to be looked at anew, whatever is in it. */ anew = true, /** How long the texts were when there was no room for all of them. */ needed = 0;
-  const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize), set = (name: string, px: number | null) => { if (px === null) page.style.removeProperty(name); else page.style.setProperty(name, `${Math.round(px)}px`); };
+  // The list's and the board's width aren't inherited (patchwork.css), so the board gets them too.
+  const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize), set = (name: '--list' | '--board' | '--field', px: number | null) => { for (const e of name === '--field' ? [page] : [page, field]) if (px === null) e.style.removeProperty(name); else e.style.setProperty(name, `${Math.round(px)}px`); };
   const style = (name: string) => getComputedStyle(page).getPropertyValue(name).trim();
   /** Whether it has borders, which phones don't, and whether it has the layout of a wide window. */
   const borders = () => getComputedStyle(border).display !== 'none', wide = () => style('--wide-page') === '1';

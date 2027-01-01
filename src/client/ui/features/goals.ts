@@ -21,6 +21,8 @@ import { handOver } from './bag';
 import { canSew } from '../../sewing';
 import { shardOf } from '../../shard';
 import { isCovered, isHiding } from './companion';
+import { legible } from '../../legible';
+import { inFight } from '../../others';
 import { moments } from '../moments';
 import { team } from '../team';
 import { mapPaper } from '../map-paper';
@@ -254,9 +256,10 @@ export const goals: StartScreen = app => {
     const tracked = WAY === 'one' ? [] : trackedGoals(game), colors = new Map(tracked.map(goal => [goal.name, goal.color]));
     // On a phone held sideways, on a small one, and on any while the inventory pushes the round buttons up, the whole list would run down behind them or over the player, so what comes after the first ones waits behind "more goals".
     const below = new Set<Row>();
-    if (WAY !== 'pins' && (LOW.matches || hands.touch && (SMALL.matches || NARROW.matches && box.closest('#hud')?.classList.contains('unfolds')))) {
+    const pushed = hands.touch && NARROW.matches && (box.closest('#hud')?.classList.contains('unfolds') ?? false);
+    if (WAY !== 'pins' && (LOW.matches || hands.touch && SMALL.matches || pushed)) {
       const kept_ = (row: Row) => row === story || row.name === lit || row.lit !== null || row.done !== null;
-      let space = Math.max(0, LOW_ROWS - rows.filter(kept_).length);
+      let space = Math.max(0, (pushed ? 1 : LOW_ROWS) - rows.filter(kept_).length);
       for (const row of rows) if (!kept_(row) && space-- <= 0) below.add(row);
     }
     for (const row of rows) {
@@ -294,7 +297,8 @@ export const goals: StartScreen = app => {
       const r = trail.length ? box.getBoundingClientRect() : null;
       if (r && trail.some(({ x, z }) => { const at = app.onScreen({ x, y: 0, z }); return at.x > r.left - EDGE && at.x < r.right + EDGE && at.y > r.top - EDGE && at.y < r.bottom + EDGE; }) && game.people.get(game.you)?.walking) clearUntil = now + CLEARS;
     }
-    box.classList.toggle('clear', now < clearUntil);
+    // On a narrow screen it lies over the enemies, so in a fight it is see-through too.
+    box.classList.toggle('clear', now < clearUntil || (NARROW.matches && legible.you && inFight()));
   }
   return {
     welcome() { told = NOTHING_TOLD; heard = fresh = false; readAt = -Infinity; rows = []; held.clear(); coming = null; here = 0; sinceNew = Infinity; mates.welcome(); draw(performance.now()); },

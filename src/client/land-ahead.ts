@@ -6,6 +6,7 @@ import { isLandName, WORLDS, type LandName, type WorldName } from '../rules/land
 import type { Scenery, WorldMap } from '../rules/map';
 import { readLand } from '../server/land-file';
 import type { NewWorld } from '../server/new-world';
+import { madeFor, readMaps } from './view/forest/land-maps';
 
 export interface MadeAhead { /** Which land that is: the one that this browser played on last, or the one that new worlds begin on. */ readonly name: LandName; /** null: this land is made here. */ readonly map: WorldMap | null; /** What a new world begins with. null: that is worked out here. */ readonly begins: NewWorld | null }
 /** The longest that they are waited for, in milliseconds. Making the land takes about as long. */
@@ -36,6 +37,7 @@ function lastLand(world: WorldName): LandName { try { const last = localStorage.
 export async function madeAhead(world: WorldName, /** Whether a new world begins in this page. */ begins: boolean, /** Whether it may be one that this browser was in before. */ again = false): Promise<MadeAhead> {
   const name = again ? lastLand(world) : WORLDS[world], at = (what: string) => document.querySelector<HTMLMetaElement>(`meta[name="${what}"]`)?.content, land = at(`land-${name}`), fresh = begins ? at(`new-${world}`) : undefined;
   const signal = AbortSignal.timeout(PATIENCE_MS), or = <T>(file: string | undefined, read: (bytes: ArrayBuffer) => T) => (file ? unpacked(file, signal).then(read).catch((error: unknown) => { console.warn('What was made ahead was no use, so it is made here', error); return null; }) : null);
-  const [map, made] = await Promise.all([or(land, bytes => landOf(name, new Uint8Array(bytes))), or(fresh, bytes => JSON.parse(new TextDecoder().decode(bytes)) as NewWorld)]);
+  const [map, maps, made] = await Promise.all([or(land, bytes => landOf(name, new Uint8Array(bytes))), or(at(`maps-${name}`), bytes => readMaps(name, new Uint8Array(bytes))), or(fresh, bytes => JSON.parse(new TextDecoder().decode(bytes)) as NewWorld)]);
+  if (map && maps) madeFor(map, maps);
   return { name, map, begins: made?.land === WORLDS[world] ? made : null };
 }

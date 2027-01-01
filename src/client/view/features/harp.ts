@@ -9,7 +9,8 @@ import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { fourOf } from '../../makings/mix';
 import { DREAM_TIME } from '../ink';
-import { hush, share } from '../../others';
+import { hush, inFight, share } from '../../others';
+import { legible, YOU } from '../../legible';
 import { Ribbon } from '../../pack/vine';
 import { feelsNow, playsNow, SONG_LOOKS, whoFeels } from '../../songs';
 import { tuned } from '../../tune';
@@ -160,6 +161,8 @@ function live(game: Game): Scene {
       }
     },
     frame(now) {
+      // In a fight notes don't cover you: those in front of you are faint, and a friend's gets so as it comes to you.
+      const clear = legible.you && inFight();
       DREAM_TIME.value = now / 1000 % 1000;
       for (const [who, s] of [...halos]) if (game.people.get(who)?.holds !== 'moonwood_lantern') { away(s); halos.delete(who); }
       for (const p of game.people.values()) {
@@ -176,7 +179,7 @@ function live(game: Game): Scene {
         const p = place(f, now); f.was.push({ at: now, p }); while (f.was.length > 2 && now - f.was[1]!.at > LOOKS.tail) f.was.shift();
         const { was } = f, end = was.length - 1, tall = bounce(f, now), size = ROOM * LOOKS.size * f.sizes * (1 - gone) * (1 + 0.06 * Math.sin(now / 45 + id));
         if (end > 0) f.ribbon.show(t => { const k = t * end, i = Math.min(end - 1, Math.floor(k)); return was[i]!.p.clone().lerp(was[i + 1]!.p, k - i); }, 0, 1, t => LOOKS.wide * f.sizes * t ** 0.8 * (1 - gone), EYE); else f.ribbon.mesh.visible = false;
-        f.sprite.position.copy(p); f.sprite.scale.set(size * (2 - tall), size * tall, 1); f.sprite.material.rotation = f.side * 0.28 * Math.cos(Math.PI * clamp((now - f.at) / f.ms)); f.sprite.material.opacity = share();
+        f.sprite.position.copy(p); f.sprite.scale.set(size * (2 - tall), size * tall, 1); f.sprite.material.rotation = f.side * 0.28 * Math.cos(Math.PI * clamp((now - f.at) / f.ms)); f.sprite.material.opacity = share() * (clear && f.who === game.you && f.by !== game.you ? 1 - (1 - YOU.notes) * smooth(clamp((now - f.at) / f.ms * 2 - 1)) : 1);
       }
       chips = chips.filter(c => {
         const t = (now - c.at) / 1000, q = t / 0.42; if (q >= 1) { away(c.sprite); return false; }
@@ -203,7 +206,7 @@ function live(game: Game): Scene {
         for (const [k, { song, strong, left }] of felt.entries()) for (let i = 0, many = strong ? 5 : 2; i < many; i++) {
           const s = small[used] ??= spriteOf(mapOf(song), 9), way = now / (strong ? 420 : 900) + (i / many + k / felt.length / many) * TAU, beat = Math.abs(Math.sin(now / (strong ? 150 : 260) + i * 1.7));
           used++; s.visible = true; if (s.material.map !== mapOf(song)) s.material.map = mapOf(song);
-          s.position.set(at.x + Math.sin(way) * 0.62, 0.5 + 0.1 * beat, at.z + Math.cos(way) * 0.62); s.scale.setScalar(ROOM * LOOKS.around * (strong ? 1.45 : 1)); s.material.opacity = share() * clamp(left / 500) * (strong ? 1 : 0.62 + 0.28 * Math.sin(now / 380 + i * 3 + k));
+          s.position.set(at.x + Math.sin(way) * 0.62, 0.5 + 0.1 * beat, at.z + Math.cos(way) * 0.62); s.scale.setScalar(ROOM * LOOKS.around * (strong ? 1.45 : 1)); s.material.opacity = share() * (clear && who === game.you ? 1 - (1 - YOU.notes) * smooth(clamp(0.5 - (Math.sin(way) * EYE.x + Math.cos(way) * EYE.z) * 1.4)) : 1) * clamp(left / 500) * (strong ? 1 : 0.62 + 0.28 * Math.sin(now / 380 + i * 3 + k));
         }
       }
       hush(false);

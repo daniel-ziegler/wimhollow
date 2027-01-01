@@ -66,37 +66,33 @@ export function join(parts: THREE.BufferGeometry[], share = true): THREE.BufferG
 }
 /** Triangles that meet at a corner and agree on everything about it share it, so the graphics chip works it out once. The shape looks exactly the same. */
 export function shareCorners(shape: THREE.BufferGeometry): THREE.BufferGeometry {
-  // All that is known about one corner lies side by side, as bits, so that comparing two of them is quick: the loading screen does this for some hundred thousand corners.
-  const count = shape.getAttribute('position').count, all = Object.values(shape.attributes), wide = all.reduce((sum, a) => sum + a.itemSize, 0), bits = new Int32Array(count * wide), now = new Uint32Array(count), firsts = new Int32Array(count);
-  let room = 1, found = 0, across = 0;
-  for (const { array, itemSize } of all) {
-    const from = new Int32Array((array as Float32Array).buffer, (array as Float32Array).byteOffset, array.length);
-    for (let k = 0; k < itemSize; k++, across++) for (let at = k, to = across; at < from.length; at += itemSize, to += wide) bits[to] = from[at]!;
-  }
+  // All numbers of a corner are compared as bits. Where it is and where it faces already tell nearly all of them apart, so only those go into the hash: the loading screen does this for some hundred thousand corners.
+  const all = Object.values(shape.attributes), { count } = shape.getAttribute('position'), now = new Uint32Array(count), firsts = new Int32Array(count);
+  const bits = all.map(({ array }) => new Int32Array((array as Float32Array).buffer, (array as Float32Array).byteOffset, array.length)), sizes = all.map(a => a.itemSize), many = all.length, spot = bits[all.indexOf(shape.getAttribute('position') as THREE.BufferAttribute)]!, facing = shape.hasAttribute('normal') ? bits[all.indexOf(shape.getAttribute('normal') as THREE.BufferAttribute)]! : spot;
+  let room = 1, found = 0;
   while (room < count * 2) room *= 2;
-  const table = new Int32Array(room);
+  const table = new Int32Array(room), hashes = new Int32Array(count);
+  const same = (a: number, b: number) => { for (let n = 0; n < many; n++) { const of = bits[n]!, size = sizes[n]!; for (let k = 0, i = a * size, j = b * size; k < size; k++) if (of[i + k] !== of[j + k]) return false; } return true; };
   for (let i = 0; i < count; i++) {
-    const at = i * wide;
-    let hash = 0;
-    for (let k = at; k < at + wide; k++) { hash = Math.imul(hash ^ bits[k]!, 0x9e3779b1); hash ^= hash >>> 15; }
+    const at = i * 3;
+    let hash = Math.imul(spot[at]!, 0x9e3779b1); hash ^= hash >>> 15;
+    hash = Math.imul(hash ^ spot[at + 1]!, 0x9e3779b1); hash ^= hash >>> 15;
+    hash = Math.imul(hash ^ spot[at + 2]!, 0x9e3779b1); hash ^= hash >>> 15;
+    hash = Math.imul(hash ^ facing[at]! ^ Math.imul(facing[at + 1]!, 31) ^ Math.imul(facing[at + 2]!, 1009), 0x9e3779b1); hash ^= hash >>> 15;
     let slot = hash & (room - 1), known = table[slot]!;
-    for (; known; slot = (slot + 1) & (room - 1), known = table[slot]!) {
-      const other = firsts[known - 1]! * wide;
-      let k = 0;
-      while (k < wide && bits[at + k] === bits[other + k]) k++;
-      if (k === wide) break;
-    }
-    if (!known) { firsts[found++] = i; table[slot] = known = found; }
+    for (; known; slot = (slot + 1) & (room - 1), known = table[slot]!) if (hashes[known - 1] === hash && same(i, firsts[known - 1]!)) break;
+    if (!known) { hashes[found] = hash; firsts[found++] = i; table[slot] = known = found; }
     now[i] = known - 1;
   }
   const out = new THREE.BufferGeometry();
   for (const [name, a] of Object.entries(shape.attributes)) {
-    const from = a.array as Float32Array, to = new Float32Array(found * a.itemSize);
-    for (let i = 0; i < found; i++) for (let k = 0; k < a.itemSize; k++) to[i * a.itemSize + k] = from[firsts[i]! * a.itemSize + k]!;
-    out.setAttribute(name, new THREE.BufferAttribute(to, a.itemSize));
+    const from = a.array as Float32Array, { itemSize } = a, to = new Float32Array(found * itemSize);
+    for (let i = 0, at = 0; i < found; i++) for (let k = 0, of = firsts[i]! * itemSize; k < itemSize; k++) to[at++] = from[of + k]!;
+    out.setAttribute(name, new THREE.BufferAttribute(to, itemSize));
   }
-  const index = shape.index ? Uint32Array.from(shape.index.array, i => now[i]!) : now;
-  out.setIndex(new THREE.BufferAttribute(found < 65536 ? new Uint16Array(index) : index, 1));
+  const { index } = shape, of = index ? index.array : now, last = found < 65536 ? new Uint16Array(of.length) : new Uint32Array(of.length);
+  for (let i = 0; i < last.length; i++) last[i] = index ? now[of[i]!]! : of[i]!;
+  out.setIndex(new THREE.BufferAttribute(last, 1));
   return out;
 }
 

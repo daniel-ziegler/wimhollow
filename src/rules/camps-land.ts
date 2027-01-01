@@ -68,7 +68,7 @@ export const CAMP_SITES: readonly CampSite[] = [
   { id: 'barracks', x: 198, z: 660, horn: [3.6, -50.4], joins: [[235.5, 701.5], [241, 694], [243, 672], [240, 640], [238, 606]], ring: 'rocks', asDrawn: true, tight: true, reach: 90 },
   { id: 'larder', x: 682, z: 584, horn: [3.6, -50.4], joins: [[719.5, 625.6], [712, 632], [697, 637], [683, 643], [664, 644], [646, 642], [632, 645]], ring: 'rocks', asDrawn: true, tight: true, reach: 90 },
   // On the second terrace of the High Peaks, up the stairs with the arch.
-  { id: 'frozen', x: -278.1, z: -149.7, horn: [19.4, -19], joins: [[-253.2, -146]], asIs: true },
+  { id: 'frozen', x: -278.1, z: -149.7, horn: [23.4, -17.8], joins: [[-253.2, -146]], asIs: true },
   // In front of the puzzles that teach weapons, for people who come together: three in the valley, four on the mountain, and one more in the Glowing Deeps.
   { id: 'puffball', x: 485, z: 423, horn: [3.4, -28.8], joins: [[507.6, 448.6], [510.4, 452.2]], ring: 'rocks' },
   { id: 'tower', x: 461, z: 669, horn: [3.4, -32.6], joins: [[485.8, 697], [494, 697], [504.8, 694.5]], ring: 'caps' },
@@ -81,8 +81,10 @@ export const CAMP_SITES: readonly CampSite[] = [
 ];
 /** In front of the puzzles that teach weapons. */
 const AT_PUZZLES: ReadonlySet<GameIsle> = new Set(['puffball', 'tower', 'drill', 'band', 'flock', 'pass', 'quarry', 'lamps']);
+/** Those on 'camped-22', where the horn of the Frozen Five stood with one foot on the stairs. */
+export const CAMPS_HORN_ON_STAIRS: readonly CampSite[] = CAMP_SITES.map((site): CampSite => (site.id === 'frozen' ? { ...site, horn: [19.4, -19] } : site));
 /** Those on 'camped-12' and 'camped-21', with straight ways in, and two horns that touched what stands beside them. */
-export const CAMPS_STRAIGHT: readonly CampSite[] = CAMP_SITES.map((site): CampSite => ({ ...site, straight: true, ...(site.id === 'court' ? { horn: [2.6, -28.5] } : site.id === 'lair' ? { horn: [3.6, -21.6] } : {}) }));
+export const CAMPS_STRAIGHT: readonly CampSite[] = CAMPS_HORN_ON_STAIRS.map((site): CampSite => ({ ...site, straight: true, ...(site.id === 'court' ? { horn: [2.6, -28.5] } : site.id === 'lair' ? { horn: [3.6, -21.6] } : {}) }));
 /** Those on 'camped-11', where the Brass Band stood right behind the bridge up the mountain, and two lakes ended in spikes. */
 export const CAMPS_BY_BRIDGE: readonly CampSite[] = CAMPS_STRAIGHT.map(({ roundEnds: _, ...site }): CampSite => (site.id === 'band' ? { id: 'band', x: -44, z: -38, horn: [4.6, -15], joins: [[-33.4, -29]], asIs: true, straight: true } : site));
 /** Those on 'camped-10' and 'camped-20', where Three Glowing Stones stood on the Covered Pit, a small ruin. */
