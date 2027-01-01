@@ -56,6 +56,7 @@ import { AT_TABLET, fromRuin, ruinOf } from './ruin';
 import { hasWalked } from './map';
 import { riddlePlaceAt, type RiddlePlace } from '../riddles';
 import { giveSteed } from './steed';
+import { STEED_PRICE } from '../steed';
 import { nearlyBeaten } from './toad';
 import { traderSpot } from './trader';
 import { wim } from './wim';
@@ -132,6 +133,9 @@ const atCampOf = (id: GameIsle) => (a: Adventure): Spot => { const site = a.land
 /** Some way from where this rare enemy is now, so that people see it before it sees them. */
 const atRare = (kind: RareKind) => (a: Adventure): Spot => { const home = densOf(a).finish().rareHome(kind); return home ? below(home, 11) : CAMP; };
 
+/** Enough for the Spirit Mount, whatever it costs, with some left for a map and riddles. */
+const FOR_MOUNT: Items = { reed: 9, ...Object.fromEntries(listItems(STEED_PRICE).map(([item, count]) => [item, count + 5])) };
+
 export const STAGES: readonly Stage[] = [
   { id: 'waking', part: 'The first trail', name: 'Waking up', about: 'Wim calls you, and the first puzzle waits', step: 'puzzle' },
   { id: 'camp', name: 'First camp', about: 'Put down your workbench and make an axe', step: 'bench', at: atCamp, solves: ['dawn'], bag: { branch: 6, stone: 6 }, gets: { workbench: 1 } },
@@ -162,11 +166,11 @@ export const STAGES: readonly Stage[] = [
   },
   { id: 'stump-spirit', name: 'Burlwick on the stump', about: 'Wake it, give it the cook’s soup and see what it sells', at: () => ({ x: SPIRIT_AT.x + 4.5, z: SPIRIT_AT.z + 2 }), cooks: true, level: 4, xp: 50,
     // Enough for the Spirit Mount and a map.
-    bag: { reed: 9, glow_gem: 30, amber: 16, glowcap: 20, pale_silk: 4, thistle_tuft: 9, branch: 20, stone: 20, beeswax: 5 } },
+    bag: { ...FOR_MOUNT, thistle_tuft: 9, branch: 20, stone: 20, beeswax: 5 } },
   // It has just noticed the soup and drinks it (client/ui/features/stump-spirit.ts).
-  { id: 'burlwick-soup', name: 'Burlwick drinks the soup', about: 'He is awake, takes the cook’s soup and drinks it', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), cooks: true, bag: { reed: 9, glow_gem: 30, amber: 16 } },
+  { id: 'burlwick-soup', name: 'Burlwick drinks the soup', about: 'He is awake, takes the cook’s soup and drinks it', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), cooks: true, bag: FOR_MOUNT },
   // The old spirit is awake and shows the mount at once (client/ui/features/stump-spirit.ts).
-  { id: 'spirit-mount', name: 'Buying the Spirit Mount', about: 'The soup is drunk and Burlwick shows his prize: buy it, get the whistle and name it', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), cooks: true },
+  { id: 'spirit-mount', name: 'Buying the Spirit Mount', about: 'The soup is drunk and Burlwick shows his prize: buy it, get the whistle and name it', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), cooks: true, bag: FOR_MOUNT },
   // Its page of riddles opens at once (client/ui/features/stump-spirit.ts).
   { id: 'riddles', name: 'What Burlwick knows', about: 'Trade Gem fruits for riddles about where things are found. You have been to some regions and not to others', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), cooks: true, been: ['start', 'woods', 'giants', 'birches', 'hollow', 'foot'] },
   { id: 'mount-bridge', xp: 50, name: 'Riding over a bridge', about: 'The Spirit Mount is yours: call it with V and ride across the river', at: a => { const d = a.land.map.wild?.decks?.find(d => d.long > 0 && Math.hypot(d.x - 57.6, d.z - 274.9) < 1); return d ? { x: d.x - d.cos * 10, z: d.z + d.sin * 10 } : atCamp(); }, cooks: true, rides: true },
