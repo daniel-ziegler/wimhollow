@@ -14,6 +14,6 @@ addEventListener('message', ({ data: { id, wanted } }: MessageEvent<{ id: number
     finished(grown(wanted));
     const fresh: Grown[] = [...allGrown()].filter(([key]) => !sent.has(key)).map(([key, shapes]) => ({ key, shapes: shapes.map(shape => shape && { shape, fine: finenessOf(shape) }) }));
     for (const { key } of fresh) sent.add(key);
-    handOver(fresh, made => ({ id, made }) satisfies Made, true);
+    handOver(fresh, made => ({ id, made }) satisfies Made);
   } catch { postMessage({ id } satisfies Made); }
 });

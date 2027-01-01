@@ -4,7 +4,6 @@
 import * as THREE from 'three';
 import { finished } from './ahead';
 import { fill, MOST_PARTS, paintForParts, shadow } from './ink';
-import { keepSmall, madeLater } from './kept';
 import { simpler } from './simpler';
 
 const simple = new WeakMap<THREE.BufferGeometry, Map<string, THREE.BufferGeometry>>();
@@ -26,19 +25,19 @@ export function recolor(from: THREE.BufferGeometry, key: string, paint: (color: 
       if (!own) continue;
       const out = own.clone(), done = new Map<string, readonly [number, number, number]>();
       let to: readonly [number, number, number] | undefined, x = NaN, y = NaN, z = NaN;
-      for (let i = 0; i < out.count; i++) {
+      for (let i = 0; i < own.count; i++) {
         // Corners beside each other mostly have the same color.
-        if (out.getX(i) === x && out.getY(i) === y && out.getZ(i) === z) { out.setXYZ(i, ...to!); continue; }
-        x = out.getX(i); y = out.getY(i); z = out.getZ(i);
+        if (own.getX(i) === x && own.getY(i) === y && own.getZ(i) === z) { out.setXYZ(i, ...to!); continue; }
+        x = own.getX(i); y = own.getY(i); z = own.getZ(i);
         const was = `${x} ${y} ${z}`;
         to = done.get(was);
         // A part without soft tones has zeros or less there.
-        if (!to) { c.fromBufferAttribute(out, i); if (name === 'color' || c.r + c.g + c.b > 0) paint(c); done.set(was, to = [c.r, c.g, c.b]); }
+        if (!to) { c.fromBufferAttribute(own, i); if (name === 'color' || c.r + c.g + c.b > 0) paint(c); done.set(was, to = [c.r, c.g, c.b]); }
         out.setXYZ(i, ...to);
       }
       shape.setAttribute(name, out);
     }
-    all.set(key, shape); recolored.set(shape, { from, key, paint }); keepSmall(shape);
+    all.set(key, shape); recolored.set(shape, { from, key, paint });
   }
   return shape;
 }
@@ -50,7 +49,7 @@ function simply(shape: THREE.BufferGeometry, size: number): THREE.BufferGeometry
   if (!known) simple.set(shape, known = new Map());
   const key = size.toPrecision(2);
   let out = known.get(key);
-  if (!out) { known.set(key, out = simpler(shape, STEP / Math.max(1e-4, Number(key)))); if (out !== shape) keepSmall(out); }
+  if (!out) known.set(key, out = simpler(shape, STEP / Math.max(1e-4, Number(key))));
   return out;
 }
 
@@ -106,7 +105,7 @@ function coarse(shape: THREE.BufferGeometry, step: number): Coarse {
   return out;
 }
 function makeCoarse(shape: THREE.BufferGeometry, step: number): Coarse {
-  const at = new THREE.BufferAttribute(shape.getAttribute('position').array, 3), cells = new Map<number, number>(), cellOf = new Uint32Array(at.count), sums: number[] = [];
+  const at = shape.getAttribute('position'), cells = new Map<number, number>(), cellOf = new Uint32Array(at.count), sums: number[] = [];
   for (let i = 0; i < at.count; i++) {
     const x = at.getX(i), y = at.getY(i), z = at.getZ(i), key = ((Math.round(x / step) + SIDE / 2) * SIDE + Math.round(y / step) + SIDE / 2) * SIDE + Math.round(z / step) + SIDE / 2;
     let cell = cells.get(key);
@@ -132,27 +131,24 @@ function wholeOf(shapes: readonly THREE.BufferGeometry[], steps: readonly number
   if (had) return had;
   const rough = steps && shapes.map((s, i) => coarse(s, steps[i]!));
   const counts = shapes.map((s, i) => (rough ? rough[i]!.at.length / 3 : s.getAttribute('position').count)), count = counts.reduce((a, b) => a + b, 0);
-  const attributes: Whole['attributes'] = {}, indices: Whole['indices'] = [];
+  const attributes: Whole['attributes'] = {}, indices: Whole['indices'] = [], parts = new Float32Array(count);
   // A part that lacks one of these gets zeros there, which is what the graphics chip would read by itself.
   for (const name of rough ? ['position'] : new Set(shapes.flatMap(s => Object.keys(s.attributes)))) {
-    const size = shapes.find(s => s.hasAttribute(name))!.getAttribute(name).itemSize;
-    // Most figures that are made ahead are never met, and this costs little, so it is put together for the graphics chip and not kept.
-    attributes[name] = madeLater(count, size, () => {
-      const all = new Float32Array(count * size);
-      let from = 0;
-      shapes.forEach((s, i) => { const a = rough ? rough[i]!.at : s.getAttribute(name)?.array; if (a) all.set(a, from * size); from += counts[i]!; });
-      return all;
-    });
+    const size = shapes.find(s => s.hasAttribute(name))!.getAttribute(name).itemSize, all = new Float32Array(count * size);
+    let from = 0;
+    shapes.forEach((s, i) => { const a = rough ? rough[i]!.at : s.getAttribute(name)?.array; if (a) all.set(a, from * size); from += counts[i]!; });
+    attributes[name] = new THREE.BufferAttribute(all, size);
   }
   const lists = shapes.map((s, i) => (rough ? rough[i]!.index : s.index?.array)), longs = lists.map((l, i) => l?.length ?? counts[i]!), index = corners(longs.reduce((a, b) => a + b, 0), count);
   let from = 0, begins = 0;
   lists.forEach((own, i) => {
+    parts.fill(i, from, from + counts[i]!);
     const list = index.subarray(begins, begins += longs[i]!); // loops, because Uint32Array.from is many times slower
     if (own) for (let k = 0; k < list.length; k++) list[k] = own[k]! + from; else for (let k = 0; k < list.length; k++) list[k] = k + from;
     indices.push(list);
     from += counts[i]!;
   });
-  attributes.aPart = madeLater(count, 1, () => { const parts = new Float32Array(count); let at = 0; counts.forEach((n, i) => parts.fill(i, at, at += n)); return parts; });
+  attributes.aPart = new THREE.BufferAttribute(parts, 1);
   const whole: Whole = { attributes, index, indices, count, shown: new Map() };
   known.set(key, whole);
   return whole;
@@ -164,13 +160,10 @@ function shapeOf(whole: Whole, shows: readonly boolean[]) {
   if (!shape) {
     whole.shown.set(key, shape = new THREE.BufferGeometry());
     for (const [name, a] of Object.entries(whole.attributes)) shape.setAttribute(name, a);
-    const lists = whole.indices.filter((_, i) => shows[i]);
-    shape.setIndex(lists.length === whole.indices.length ? new THREE.BufferAttribute(whole.index, 1) : madeLater(lists.reduce((n, l) => n + l.length, 0), 1, () => {
-      const index = corners(lists.reduce((n, l) => n + l.length, 0), whole.count);
-      let from = 0;
-      for (const l of lists) { index.set(l, from); from += l.length; }
-      return index;
-    }));
+    const lists = whole.indices.filter((_, i) => shows[i]), all = lists.length === whole.indices.length, index = all ? whole.index : corners(lists.reduce((n, l) => n + l.length, 0), whole.count);
+    let from = 0;
+    if (!all) for (const l of lists) { index.set(l, from); from += l.length; }
+    shape.setIndex(new THREE.BufferAttribute(index, 1));
   }
   return shape;
 }

@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import type { Deck } from '../../rules/decks';
 import { gently } from './ahead';
 import { sendShown } from './copies';
-import { keepSmall } from './kept';
 import { spared } from './later';
 import type { Bare, Wanted } from './crop-worker';
 import { MORE } from './forest/answers';
@@ -397,7 +396,7 @@ class Lean {
   shadow() { const { shape } = this; return this.get<THREE.BufferGeometry>('shadow', () => ({ shade: bare(shape) }), g => g, () => coarse(shape)); }
 }
 const leans = new WeakMap<THREE.BufferGeometry, Lean>();
-const leanOf = (shape: THREE.BufferGeometry) => { let lean = leans.get(shape); if (!lean) { leans.set(shape, lean = new Lean(shape)); keepSmall(shape); } return lean; };
+const leanOf = (shape: THREE.BufferGeometry) => { let lean = leans.get(shape); if (!lean) leans.set(shape, lean = new Lean(shape)); return lean; };
 /** Goes up when another one is made. */
 let leaner = 0;
 

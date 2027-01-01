@@ -11,7 +11,6 @@ import { branch, chestKey, glowcaps, thistleTuft } from './gathered';
 import { goldenAcorn } from './finds';
 import { COLORS } from './palette';
 import { rockShape } from './forest/rocks';
-import { keepSmall } from './kept';
 import { bare, block, fine, join, leaf, part, put } from './shapes';
 import { thornSword } from './thorn-sword';
 
@@ -95,7 +94,7 @@ export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
 
 const made = new Map<ItemId, Shape>();
 /** The same shape for everyone who only draws it. Making one can take 50 milliseconds, so what people win or cut out of something is made behind the loading screen (`soonShown`). */
-export function shapeOfItem(item: ItemId): Shape { let shape = made.get(item); if (!shape) { made.set(item, shape = ITEM_SHAPES[item]()); for (const part of [shape.solid, shape.glow]) if (part) keepSmall(part); } return shape; }
+export function shapeOfItem(item: ItemId): Shape { let shape = made.get(item); if (!shape) made.set(item, shape = ITEM_SHAPES[item]()); return shape; }
 export function soonShown(items: Iterable<ItemId>) { for (const item of items) ahead(() => { shapeOfItem(item); }); }
 
 /** How an item is held. at: the point of it that is in the middle of the fist. turn: its own turn there, for one that lies on its side in the world. */
