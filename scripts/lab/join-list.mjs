@@ -1,5 +1,5 @@
 // Joins two versions of a list of what is new (client/fresh.ts, client/fresh-craft.ts) entry by entry, so that two Claudes who each add or change a line never conflict.
-// Git calls it by itself for the files in .gitattributes, once a clone knows it (`npm run lab` sets that up, and so does .github/workflows/lab.yml): join-list.mjs <before> <ours> <theirs>. It writes the result over <ours>. Anything but entries is joined as usual, and a conflict there is left for a person.
+// Git calls it by itself for the files in .gitattributes, once a clone knows it (hook.mjs sets that up with `npm ci`): join-list.mjs <before> <ours> <theirs>. It writes the result over <ours>. Anything but entries is joined as usual, and a conflict there is left for a person.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

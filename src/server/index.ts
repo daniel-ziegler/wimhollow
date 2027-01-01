@@ -75,9 +75,11 @@ export default {
     }
     // What was answered of the list of things to try, for all of somebody's devices (rules/marks.ts). The list is on a copy without the family code, and there is nothing in it but names of things to try.
     if (url.pathname === MARKS_PATH && takesNotes(url.hostname)) {
-      if (request.method !== 'POST') return answer(404, { state: 'not-found' });
-      if (request.headers.get('Origin') !== url.origin) return answer(403, { state: 'wrong-site' });
-      if (Number(request.headers.get('Content-Length') ?? Infinity) > 100_000) return answer(413, { state: 'too-long' });
+      // Asked with GET it only tells, for `npm run lab:waiting`.
+      const tells = request.method === 'GET';
+      if (!tells && request.method !== 'POST') return answer(404, { state: 'not-found' });
+      if (!tells && request.headers.get('Origin') !== url.origin) return answer(403, { state: 'wrong-site' });
+      if (!tells && Number(request.headers.get('Content-Length') ?? Infinity) > 100_000) return answer(413, { state: 'too-long' });
       if (!(await env.GUESSES.limit({ key: `marks ${network(request.headers.get('CF-Connecting-IP') ?? 'local')}` })).success) return answer(429, { state: 'wait' });
       return env.NOTES.getByName('marks').fetch(request);
     }
