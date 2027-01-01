@@ -4,22 +4,24 @@ Read this before you hand anything to a person to try. A test link opens the gam
 
 **Everything on offer in `/?test=feel` puts people right in it.** The plain link begins with the first thing that waits for them, and “Next”, “Try it”, a link to one entry and a reload all set up its gear, patches, enemies, friends, waves and food. `npm run build && npm run lab:opens` tries every one of these ways in a browser (`--only shield-taps` for one, `--all` with the old ones too, `--log` to see each). `npm run lab` and the workflow run it before they put anything online, and so does `git push` to the lab branch (`scripts/lab/hook.mjs`). If it says WRONG, fix the entry or the page, never the check. A new kind of thing that an entry can set up needs a line in `client/ui/features/feel-ready.ts`.
 
-**There are two lists, and together they ask about everything.** `/?test=feel` has combat and the Patchwork (`client/fresh.ts`), and `/?test=rest` everything else, whoever made it (`client/fresh-rest.ts`): crafting, cooking, farming, puzzles, story, map and screens. Each line there opens a page that is there already, a line of `fresh-craft.ts` or a stage, and says whose it is, its task on the board and whether the prototype has it. In all lists, `covers` names other lines that the same answer settles, so that nobody is asked twice. Add a line when you want an answer to something that isn't combat.
+**There is one list, at one address, and nobody is asked twice.** `/?test=feel` at the address of the branch `dev` begins with the first thing that waits, whatever kind it is, and “Next” goes on until the bar says that nothing waits. Several files make that list together (`client/one-list.ts` has the order), and which one a line stands in only decides what page it opens:
 
-**Windows and menus have a list of their own,** `/?test=screens` (`client/fresh-screens.ts`): one line for each window, opened in the state that it is about. It works like `/?test=rest`, but the bar stays while a window is open, which then begins below it. `npm run lab:opens -- --parts screens` tries them all.
+| File | For | Its own link |
+| --- | --- | --- |
+| `client/fresh.ts` | Fights and the Patchwork | `/?test=its-id` |
+| `client/fresh-camps.ts` | Camps, and `AHEAD`, the fights that come before them | `/?test=camp-…` |
+| `client/fresh-rest.ts` | Puzzles, story, map, farming, or anything else that has an address | `/?test=rest&item=its-id` |
+| `client/fresh-craft.ts` | Gathering and crafting | `/?test=its-id` |
+| `client/fresh-screens.ts` | Windows and menus. The bar stays while one is open | `/?test=screens&item=its-id` |
+| `client/fresh-tonight.ts` | The best of one night. `stop('its-id', …)` takes a line of another list, `more(…)` anything else | `/?test=tonight&item=its-id` |
 
-**What one night brought has a list too,** `/?test=tonight` (`client/fresh-tonight.ts`), for the morning after: about 20 stops from all the other lists, the best first. `stop('its-id', 'What to look at.')` takes a line of another list with its name and round, so an answer counts in both. `more(…)` is for anything else that has an address. Add a stop when something new is worth a minute of somebody’s morning, and `npm run lab:opens -- --parts tonight` tries them all.
-
-**One address, always logged in, and it shows the lab.** `/?test=…` at the prototype's address shows the newest build of the **lab**, the branch named in `src/rules/lab.ts`, with things that aren't in the normal game yet. Only the page comes from there (`src/server/lab.ts`). Comments, answers and the login stay the prototype's, and since a test page runs in the browser alone, no shared world meets the lab. A push to that branch is there about a minute later, without a merge. If the lab doesn't answer, the prototype's own page opens (the header `X-Lab` says why). So:
-
-- What you merge into `prototype` shows on the test pages once the lab branch has it too.
-- Test links at the lab branch's own address lead here by themselves (`client/old-link.ts`), unless a comment still waits there or `&own` is in the address.
-- `&own` behind a test link shows the prototype's own version, to check a merge. `npm run look --commit` adds it by itself.
-- `npm run notes -- --answer … --state ready` waits for the lab. With `--game` it waits for the normal game.
-- **The lab keeps itself up to date** (`.github/workflows/lab.yml`): it gets the newest `prototype` after every merge, and every open pull request with the label **`lab`** after every push. So give a pull request that label and push early, instead of keeping finished work back until all of it is done. What conflicts, or breaks the check in the browser, is left out, and a comment on the pull request says so. When that is `prototype` itself, the run turns red. Then join the lab branch by hand once. `npm run lab -- <branch>` does the same from here. The lists of what is new (`fresh.ts`, `fresh-craft.ts`) are joined entry by entry and never conflict.
-- If the lab doesn't answer, the page says so in red at the bottom (`client/no-lab.ts`), because the older version looked as if feedback had been lost.
-- When another branch becomes the lab, change `LAB` in `src/rules/lab.ts` in one merge, once Cloudflare has built that branch.
-- The page asks for the family code at once when the login is missing (`client/ui/log-in.ts`). Each visit renews it.
+- `/?test=rest`, `/?test=screens` and `/?test=tonight` open the first that waits of their kind, and then the list goes on as always. `/?test=craft` is the page for trying things out.
+- `covers` names other lines that the same answer settles.
+- **A line asks again only when its `round` goes up.** Do that with every change that needs an answer, and take away `old` and its line in `client/quiet.ts` if it has one. `quiet.ts` has what nobody needs to answer now.
+- **An answer counts on all devices.** The page keeps it in the browser and tells the server (`rules/marks.ts`, `server/mark-save.ts`): only the line and its round, never words. Somebody without a name there counts as Tobias, because nearly everything asks them. `client/given.ts` has what was answered before, and `node scripts/lab/given.mjs answers.json` makes it anew.
+- **Test links at the prototype's address lead there** (`client/old-link.ts`), with the answers of that browser. They stay where they are if a comment still waits to be sent, or with `&own` in the address, which `npm run look --commit` adds by itself to check a merge.
+- What you merge into `dev` is in the list about a minute later. `npm run lab:opens -- --parts plain` goes through all that waits.
+- The page that sends people on comes from the **lab**, the build of the branch named in `src/rules/lab.ts`, as test pages at the prototype's address always did (`src/server/lab.ts`). If it doesn't answer, the prototype's own page opens (the header `X-Lab` says why).
 
 **Nobody goes through Wim's call or "Choose your look" to try something else.** Becca asked for this. `/?test=…`, `/?stage=…`, `/?stages`, anything with `alone`, and every address of a branch's test copy go straight into the game, by day, with the look last picked in that browser or a plain one (`BEGINS` in `client/intro.ts`). So never send someone to the plain shared address to try a change. Give the link that is closest to it:
 

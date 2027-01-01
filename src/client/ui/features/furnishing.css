@@ -25,6 +25,7 @@ body:is(.at-garden, .at-pot, .at-table) #furnish { opacity: 0; pointer-events: n
 #furniture .packs [aria-selected=true] { background: #f5e9d2; }
 #furniture .packs .none img { filter: grayscale(.7); opacity: .55; }
 #furniture .pieces { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; overflow: auto; scrollbar-width: none; padding: 2px; }
+#furniture.sized .pieces { grid-template-columns: repeat(auto-fill, minmax(5.8rem, 1fr)); align-content: start; }
 #furniture .pieces button { display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-width: 0; padding: .25rem .15rem .35rem; border-radius: 1rem; }
 #furniture .pieces button:hover { background: #fffaf0; }
 #furniture .pieces button[aria-pressed=true] { background: #fffaf0; box-shadow: 0 0 0 3px #59b3a4; }

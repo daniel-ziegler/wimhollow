@@ -6,6 +6,7 @@ import { choppingOf } from '../../chopping/chopping';
 import { learned, picked, setFlow, stacksGrow, waiting } from '../../skills';
 import { cookbook } from '../cooking-page';
 import { picture } from '../pictures';
+import { sizable } from '../sizable';
 import { levelTable, pickText } from '../level-lines';
 import { hearSkill } from '../skill-up';
 import { goingSigns } from './going';
@@ -20,6 +21,8 @@ export const knacks: StartScreen = app => {
   box.id = 'knacks'; box.hidden = true; box.tabIndex = -1; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Pick a knack');
   // Not in #hud, where an open bag takes every click from what else is there.
   document.body.append(box);
+  const card = Object.assign(document.createElement('div'), { className: 'card' }); box.append(card);
+  sizable(card, { name: 'knacks', least: { w: 42, h: 20 }, over: true });
   const signs = goingSigns();
   let craft: Craft | null = null, from: string | null = null, whole = false;
 
@@ -38,7 +41,7 @@ export const knacks: StartScreen = app => {
       return `<section class="${open ? '' : 'later'}${at === now ? ' now' : ''}${free ? ' free' : ''}"><h3>${rankOf(craft!, at)}<small>Level ${at}</small></h3><div style="--many:${free ? 3 : all.length}">${inside}</div></section>`;
     });
     const down = box.querySelector('.all')?.scrollTop ?? 0, focus = (document.activeElement as HTMLElement | null)?.dataset?.pick;
-    box.innerHTML = `<div class="card"><div class="all"><h2>${titleOf(craft, level)}</h2><p class="so-far"><b>${CRAFTS[craft].name} level ${level}</b><i aria-hidden="true"><u style="width:${next ? Math.round((points - begins) / (next - begins) * 100) : 100}%"></u></i><span>${next ? `${Math.floor(points)} of ${next} points` : 'The highest level'}</span></p>${levelTable(craft)}${rows.join('')}<button type="button" class="more" aria-expanded="${whole}">${whole ? 'Only this level' : 'Show all levels'}</button></div><button type="button" class="shut" aria-label="Close">${CROSS}</button></div>`;
+    card.innerHTML = `<div class="all"><h2>${titleOf(craft, level)}</h2><p class="so-far"><b>${CRAFTS[craft].name} level ${level}</b><i aria-hidden="true"><u style="width:${next ? Math.round((points - begins) / (next - begins) * 100) : 100}%"></u></i><span>${next ? `${Math.floor(points)} of ${next} points` : 'The highest level'}</span></p>${levelTable(craft)}${rows.join('')}<button type="button" class="more" aria-expanded="${whole}">${whole ? 'Only this level' : 'Show all levels'}</button></div><button type="button" class="shut" aria-label="Close">${CROSS}</button>`;
     box.classList.toggle('whole', whole);
     box.querySelector('.all')!.scrollTop = down;
     if (focus) box.querySelector<HTMLElement>(`[data-pick="${focus}"]`)?.focus();
