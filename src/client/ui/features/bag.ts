@@ -1543,7 +1543,7 @@ export const bag: StartScreen = app => {
       const at = chest();
       if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > USE_REACH + 0.4 || !game.land.reaches(game.position, at))) show(false);
       if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && (calling() !== calls || dashCalling() !== dashCalls || energyCalling() !== energyCalls)) draw(); }
-      const covered = busy() || isVictory() || dishShows() || document.body.matches('.picking') || document.getElementById('loading') !== null;
+      const covered = busy() || isVictory() || dishShows() || document.body.matches('.picking, .in-new-outfit') || document.getElementById('loading') !== null;
       const toPatches = patchCalls.frame(now, open && showsBoard) && (open || !covered && !isBig());
       hud.classList.toggle('patchwork-calls', toPatches && !open); pack.classList.toggle('patchwork-calls', toPatches && open);
       // All that comes while you fight is said in one go after it.
