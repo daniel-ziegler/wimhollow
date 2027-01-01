@@ -1,5 +1,6 @@
 // The light in the temple of the ruined market, which clears the mist before the mountain (veil.ts). It floats there for whoever hasn't taken it, and then flies to them and stays beside them (veil.ts).
 import * as THREE from 'three';
+import { hasMender } from '../../../rules/mender';
 import { LIGHT_AT } from '../../market-place';
 import { between as smooth } from '../../../rules/numbers';
 import type { Game } from '../../game';
@@ -26,8 +27,8 @@ export class TempleLight {
   }
 
   frame(game: Game, mist: MistAround, now: number, lamps: Lamp[]) {
-    const me = game.me?.shown, { waits } = mist;
-    if (this.waited && mist.carries) this.taken = now;
+    const me = game.me?.shown, waits = mist.waits && !hasMender(game.land.map);
+    if (this.waited && mist.carries && !hasMender(game.land.map)) this.taken = now;
     this.waited = waits;
     const way = (now - this.taken) / FLIES, flies = way < 1;
     if (!me || !(waits || flies) || Math.hypot(me.x - LIGHT_AT.x, me.z - LIGHT_AT.z) > SEEN) { this.lights.done(0); return; }

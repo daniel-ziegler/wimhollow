@@ -46,7 +46,7 @@ void main() {
   float inside = smoothstep(soft, -soft, m), lip = smoothstep(.0, .12, moon(p + vec2(-.03, .09)) + .05);
   l = mix(l, mix(vec3(.052, .046, .085), vec3(.022, .02, .042), lip), inside*.94);
   l = mix(l, l*1.5, smoothstep(.05, .015, m)*(1. - inside)*smoothstep(.1, -.3, p.y)*.6);
-  l = inLight(l, lightOn(vWorld + uFrom*near));
+  l = inLight(l, lightOnLand(vWorld + uFrom*near));
   l = mix(l, vec3(1., .80, .40)*(.95 + .3*smoothstep(0., -.14, m)), inside*uGlow);
   l += vec3(1., .62, .22)*uGlow*(1. - inside)*.55*exp(-max(m, 0.)*4.2);
   o = vec4(screen(l), 1.); gl_FragDepth = clamp((vDepth.x + near*vDepth.y)*.5 + .5, 0., 1.); }`, { uColor: picture(color, true), uDepth: picture(depth, false), uFrom: { value: LOOK_FROM }, uSunk: this.sunk, uGlow: this.glow }, { stencilWrite: false });

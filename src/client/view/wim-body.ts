@@ -1,6 +1,7 @@
 // Wim, the small spark, with its glow and the light under it. Becca wants it to be this small one everywhere.
 // view/features/revive.ts uses it for bringing people back, and view/features/companion.ts for the Wim that goes along with you.
 import * as THREE from 'three';
+import { known } from './settle';
 import { BEHIND, INK_VALUES, ON_GROUND } from './ink';
 import { BLUE, card, FACING, GLOW, LIGHT, PAINT, PALE, PIECES, POOL, rgb, type Loose } from './features/wim';
 import { RIGHT, UP } from './ruin/picture';
@@ -13,7 +14,7 @@ const ROUND = 6;
 export interface Stuff { pos: Loose; form: Loose; count: { value: number }; shape: THREE.Vector2; mesh: THREE.Mesh }
 
 export class WimBody {
-  readonly group = new THREE.Group();
+  readonly group = known(new THREE.Group(), 'Wim');
   readonly lamp: Lamp & { color: [number, number, number] } = { x: 0, y: 1, z: 0, wide: 2, color: [0, 0, 0] };
   private readonly time = { uT: { value: 0 }, uBeat: { value: 0 }, uBend: { value: 0 } };
   private readonly flame = new THREE.Group();

@@ -1,6 +1,7 @@
 // Enemies keep some room between each other (`&apart=0` for none): in a clump nobody sees which one is about to attack, or who stands in it.
 // Up close their bodies push each other apart at once, as ever (`giveWay` in imps.ts). Around that comes a softer rim, which only moves them slowly. So whatever drags them together still does, and then they drift apart again.
 import type { ImpState } from './imps';
+import type { ImpKind } from './kinds';
 
 /** much: 1 is the game, 0 none. wide: how much further apart they want to be than their bodies need, as a part of that. speed: how fast they drift apart at most, in tiles a second. free: this much of the rim is given to them, so that nobody trembles at its edge. */
 export const ELBOW = { much: 1, wide: 0.75, speed: 2.2, free: 0.12 };
@@ -37,3 +38,16 @@ export function drift(imp: Body, radius: number, others: Iterable<Body>, radiusO
   const step = Math.min(1, all) * ELBOW.speed * seconds / all;
   return { x: x * step, z: z * step };
 }
+
+/** Whoever rushes, leaps or snaps at somebody may end inside them, and was then drawn through them for as long as it rested. So it steps clear of people right after, by this much more than where the two bodies touch, as a part of its `radius`.
+ * Only then: when people walk up to one, it stays where it is. */
+const CLEAR: Partial<Record<ImpKind, number>> = { prismhorn: 1.05, barkguard: 0.95, fleecer: 1.1, thistlurk: 1.1, huffball: 0.8, imp: 0.55, cub: 0.6, whirl: 0.5 };
+/** The states in which it goes at somebody, and how fast it steps clear after that, in tiles per second. wind: it still does so this long after it drew back again, in milliseconds. waits: it keeps clear for at least so long after it stopped. */
+const GOES: ReadonlySet<ImpState> = new Set(['pounce', 'slash', 'spring', 'snap']);
+export const STEPS_CLEAR = { on: true, speed: 4.5, wind: 200, waits: 700 };
+interface Goer extends Body { kind: ImpKind; since: number; memory: Record<string, number> }
+/** Call it in every step: whoever goes at somebody has to step clear of them afterwards. */
+export function goesAt(imp: Goer) { if (GOES.has(imp.state) && CLEAR[imp.kind]) imp.memory.clears = 1; }
+/** How much room it makes for people beyond their two bodies right now. */
+export const clearance = (imp: Goer, radius: number, now: number): number =>
+  (STEPS_CLEAR.on && imp.memory.clears && !GOES.has(imp.state) && !(STANDS.has(imp.state) && now - imp.since > STEPS_CLEAR.wind) ? (CLEAR[imp.kind] ?? 0) * radius : 0);

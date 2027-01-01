@@ -1,6 +1,7 @@
 // Draws the thistlehogs: a cream face, four feet and thistle petals for spines. Frightened, they put the petals up and tuck their face in.
 // It also draws whoever pets one.
 import * as THREE from 'three';
+import { known } from '../settle';
 import { HOG, HOG_STATES, type HogNews, type HogState } from '../../../rules/features/hogs';
 import { wrap } from '../../../rules/features/imps';
 import { fightOf } from '../../fight';
@@ -98,7 +99,7 @@ const CURLS = 1, OPENS = 1.25;
 
 interface Sample { at: number; x: number; z: number; facing: number; state: HogState; since: number; by: readonly number[]; full?: boolean }
 export class HogFigure {
-  readonly group = new THREE.Group();
+  readonly group = known(new THREE.Group(), 'Thistlehog');
   readonly samples: Sample[] = [];
   x = 0; z = 0; /** How high the ground is under it. */ ground = 0; by: readonly number[] = []; full = false;
   /** It has a treat: `munch` while it eats, `dig` while it digs. */

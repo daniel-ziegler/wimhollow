@@ -22,7 +22,7 @@ const PUFFS = Math.round(1.1 / EACH);
 /** Tiles off the picture from which something is made, and from which it is thrown away. */
 const SOON = 26, GONE = 90;
 /** Milliseconds for each picture, while walking and behind the loading screen. */
-const MOMENT = { walking: 2.5, hurried: 24 };
+const MOMENT = { walking: 2.5, hurried: 100 };
 /** Around how many tiles from its middle a piece of the coast reaches. */
 const WIDE = PIECE * 0.75 + 12;
 

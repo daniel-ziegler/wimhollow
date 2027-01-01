@@ -65,9 +65,11 @@ it('gives everyone a place of their own on the beach, also beside canoes that li
 });
 it('goes along with someone who leaves in the middle of a ride, where nobody could reach it, and they are still sent to the river', () => {
   const { adventure, ada, canoe, use, run } = beside(), rode = () => adventure.recall('canoe:rode:ada');
-  use(); run(6000); adventure.left(ada);
-  expect(canoe()).toBeUndefined(); expect(adventure.bag(ada).canoe).toBe(1); expect(rode()).toBeUndefined();
-  adventure.joined(ada); adventure.moveTo(ada, besideRiver(map).x, besideRiver(map).z);
+  const { x, z } = ada, back = () => { expect([Math.round(ada.x), Math.round(ada.z)]).toEqual([Math.round(x), Math.round(z)]); expect(canoe()).toBeUndefined(); expect(adventure.bag(ada).canoe).toBe(1); expect(rode()).toBeUndefined(); };
+  use(); run(6000); adventure.left(ada); back(); adventure.joined(ada);
+  // The same after the world stopped without a goodbye, which a canoe remembers by itself.
+  adventure.receive(ada, { t: 'useItem', item: 'canoe', x: ada.x, z: ada.z }); use(); const { state } = canoe()!; run(6000); adventure.left(ada); adventure.take(ada, { canoe: 1 });
+  adventure.moveTo(ada, map.spawn.x, map.spawn.z); adventure.add('canoe', x, z, state); FEATURES.canoe.open!(adventure); adventure.joined(ada); back();
   adventure.receive(ada, { t: 'useItem', item: 'canoe', x: ada.x, z: ada.z }); use(); run(40_000);
   expect(rode()).toBe(true);
 });

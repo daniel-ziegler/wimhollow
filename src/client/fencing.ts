@@ -123,7 +123,8 @@ export class Fencing {
     if (this.raid && !this.raid.pulled && fence.join() === pulledBack(this.fence).join()) return;
     this.put(fence);
   }
-  private put(fence: number[]) { this.fence = fence; this.part = null; if (!this.raid?.pulled) this.raid = null; }
+  /** The hand that shows how leads on from the first corner only, so it goes as soon as there is another fence. */
+  private put(fence: number[]) { this.fence = fence; this.part = this.shown = null; if (!this.raid?.pulled) this.raid = null; }
   /** Call for every picture. It pulls a wrong fence back by one stretch, once the mice have eaten and the thistlehog has stood at it. */
   tick(now: number) {
     const { raid } = this;
@@ -135,7 +136,7 @@ export class Fencing {
   private pullBack() { this.raid!.pulled = true; this.fence = pulledBack(this.fence); this.part = null; }
   /** What someone else is drawing. */
   watch(fence: number[], by: number) { this.heldUntil = by ? performance.now() + HELD_MS : 0; if (!this.drag) this.put(fence); }
-  startRaid(fence: number[]) { if (!this.drag) { this.fence = fence; this.part = null; this.heldUntil = 0; const hog = hogWay(this.board, fence); this.raid = { began: performance.now(), raids: raids(this.board, fence), hog: hog && hog.free < hog.way.length ? hog : null, pulled: false }; } }
+  startRaid(fence: number[]) { if (!this.drag) { this.fence = fence; this.part = this.shown = null; this.heldUntil = 0; const hog = hogWay(this.board, fence); this.raid = { began: performance.now(), raids: raids(this.board, fence), hog: hog && hog.free < hog.way.length ? hog : null, pulled: false }; } }
   forget() { this.drag = null; this.shown = null; this.part = null; this.raid = null; this.saved = ''; this.solved = false; this.heldUntil = 0; this.fence = [this.board.start]; }
 
   // ---- your hand ----
@@ -149,9 +150,9 @@ export class Fencing {
   under(p: Spot, flagOff: number, reach: number): { flag: true } | { flag: false; corner: number } | null {
     if (this.solved || !this.open || this.drag) return null;
     const flag = this.flag, tip = this.fence.at(-1)!, onFlag = flag && (flagOff < reach || far(flag.at, p) < GRAB);
-    // While the fence goes back by itself, you can take the flag wherever it is.
+    // While the fence goes back by itself, you can take the flag wherever it is. While the hand shows how, you can also take it at its post.
     if (this.part?.back && this.raid && !this.raid.pulled) return onFlag ? { flag: true } : null;
-    const near = [...this.fence, ...nextCorners(this.board, this.fence)].map(c => ({ c, off: far(corner(this.board, c), p) })).filter(o => o.off < GRAB && !(flag && o.c === tip)).sort((a, b) => a.off - b.off)[0];
+    const near = [...this.fence, ...nextCorners(this.board, this.fence)].map(c => ({ c, off: far(corner(this.board, c), p) })).filter(o => o.off < GRAB && !(flag && o.c === tip && !this.shown?.share)).sort((a, b) => a.off - b.off)[0];
     // Between the two it is the flag, so that a near miss doesn't cut the fence.
     if (onFlag && (!near || near.off > Math.min(flagOff, far(flag.at, p)) * 0.7)) return { flag: true };
     return near ? { flag: false, corner: near.c } : null;

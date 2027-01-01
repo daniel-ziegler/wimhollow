@@ -1,13 +1,15 @@
 // Draws furniture, the piece in your hands, and the mark under it: green where it fits, red with stripes where it doesn't, with an arrow at its front.
 // The shapes were made ahead (concept/furniture/bake.ts), one file for each pack. A pack is fetched once some of it stands in the world or is about to.
 import * as THREE from 'three';
-import { hangs, heightOf, holderOf, outOf, packOf, partOf, roomOf, standsOf, turnOf, into, type PieceId, type Stands } from '../../../rules/furniture';
+import { hangs, heightOf, holderOf, isRug, outOf, packOf, partOf, roomOf, standsOf, turnOf, into, type PieceId, type Stands } from '../../../rules/furniture';
 import type { Thing } from '../../../rules/things';
 import { furnishing as mine } from '../../furnishing';
 import type { Game } from '../../game';
 import { floorAt } from '../../../rules/spots';
 import { footingAt } from '../forest/soil';
 import { Batch } from '../ink';
+import { landingsOf } from '../landing';
+import { LampFades } from '../lamp-fades';
 import { unpack, type Layer } from '../packed';
 import { COLORS } from '../palette';
 import { low } from '../low';
@@ -72,8 +74,11 @@ const OVER_RUGS = 0.1;
 class Furniture implements Scene {
   readonly group = new THREE.Group();
   readonly grounded = true;
-  lamps: readonly Lamp[] = [];
+  private readonly fades = new LampFades();
+  get lamps(): readonly Lamp[] { return this.fades.lamps; }
   private readonly batches = new Map<PieceId, { solid: Batch; glow: Batch | null }>();
+  /** Where the pieces of each kind stand, and which kinds had one landing in the last picture. */
+  private places = new Map<PieceId, { at: THREE.Matrix4[]; ids: number[] }>(); private landed = new Set<PieceId>();
   private drawn: readonly Thing[] = [];
   private hidden = ''; private loaded = 0; private floors = 0; private lows = 0; private stories: ReadonlySet<number> = storiesAway;
   private readonly near = new THREE.MeshBasicMaterial({ colorWrite: false }); private readonly paint = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthFunc: THREE.LessEqualDepth });
@@ -93,13 +98,13 @@ class Furniture implements Scene {
   private high(at: Stands, story = this.game.position.story ?? 0) { const { land } = this.game; return (story ? groundAt(at.x, at.z) + story * STORY : footingAt(land.map, at.x, at.z, 0)) + heightOf(land, at) + (floorAt(land.on(story), at) ? BOARDS : 0); }
 
   private lay(all: readonly Thing[]) {
-    const places = new Map<PieceId, { at: THREE.Matrix4[]; ids: number[] }>(), lamps: Lamp[] = [];
+    const places = this.places = new Map(), lamps: Lamp[] = [];
     for (const thing of all) {
       const at = standsOf(thing);
       if (!at) continue;
       void load(packOf(at.piece));
       if (mine.away.has(thing.id) || storiesAway.has(thing.id) || (low.ids.size && hangs(at.piece) && low.ids.has(holderOf(this.game.land.on(storyOf(thing)), at)?.id ?? -1))) continue;
-      const y = this.high(at, storyOf(thing)), list = places.get(at.piece) ?? { at: [], ids: [] }, { lamp } = roomOf(at.piece), wide = SHINES[partOf(at.piece)];
+      const y = this.high(at, storyOf(thing)), list: { at: THREE.Matrix4[]; ids: number[] } = places.get(at.piece) ?? { at: [], ids: [] }, { lamp } = roomOf(at.piece), wide = SHINES[partOf(at.piece)];
       list.at.push(new THREE.Matrix4().makeRotationY(turnOf(at.way)).setPosition(at.x, y, at.z)); list.ids.push(thing.id);
       places.set(at.piece, list);
       if (lamp && wide) { const { x, z } = outOf(at, lamp); lamps.push({ x, y: y + lamp.y, z, wide, color: colorOf(packOf(at.piece)) }); }
@@ -112,7 +117,20 @@ class Furniture implements Scene {
       const { at, ids } = places.get(piece) ?? { at: [], ids: [] };
       both.solid.place(at, ids); both.glow?.place(at);
     }
-    this.lamps = lamps;
+    this.fades.set(lamps);
+  }
+  /** What somebody has just set down lands like a workbench does (view/landing.ts). Rugs lie flat, and what hangs on a wall doesn't fall. */
+  private land() {
+    const landings = landingsOf(this.game), ids = new Set(landings.ids), were = this.landed;
+    if (!ids.size && !were.size) return;
+    this.landed = new Set();
+    for (const [piece, list] of this.places) {
+      const lands = !hangs(piece) && !isRug(piece) && list.ids.some(id => ids.has(id)), both = this.batches.get(piece);
+      if (lands) this.landed.add(piece);
+      if (!both || (!lands && !were.has(piece))) continue;
+      const at = lands ? list.at.map((place, i) => (ids.has(list.ids[i]!) ? landings.apply(place.clone(), list.ids[i]!) : place)) : list.at;
+      both.solid.place(at, list.ids); both.glow?.place(at);
+    }
   }
   /** What you hold, with what stands on it, see-through. */
   private carry(at: Stands, elapsed: number) {
@@ -142,6 +160,8 @@ class Furniture implements Scene {
     if (mine.out) for (const pack of mine.has.packs) void load(pack);
     const all = [...this.game.land.ofKind('furniture')], hidden = [...mine.away].join(), floors = [...this.game.land.ofKind('floor')].length + this.game.land.raises * 10_000;
     if (all.length !== this.drawn.length || hidden !== this.hidden || loads !== this.loaded || floors !== this.floors || low.version !== this.lows || storiesAway !== this.stories || all.some((t, i) => t !== this.drawn[i])) { this.drawn = all; this.hidden = hidden; this.loaded = loads; this.floors = floors; this.lows = low.version; this.stories = storiesAway; this.lay(all); }
+    this.land();
+    this.fades.frame(elapsed);
     const at = mine.held && mine.at, under = at || mine.over, { uHalf, uOk, uFront } = this.mark.material.uniforms as Record<'uHalf' | 'uOk' | 'uFront', THREE.IUniform>;
     const shown = at || (mine.taking ? mine.over : null);
     this.held.visible = shown !== null; this.mark.visible = under !== null;

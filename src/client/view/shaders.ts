@@ -72,7 +72,8 @@ export class Shaders {
   wait(scene: THREE.Scene, camera: THREE.Camera, now: number) {
     const fresh: Drawn[] = [], late: Drawn[] = [];
     scene.traverseVisible(o => {
-      for (const { things, scene: inner, target, whole } of within.get(o)?.() ?? []) for (const missing of this.missing('within', things, camera, inner, target, now)) this.hide(whole ? o : missing);
+      const inside = within.get(o);
+      if (inside) for (const { things, scene: inner, target, whole } of inside()) for (const missing of this.missing('within', things, camera, inner, target, now)) this.hide(whole ? o : missing);
       if (!drawn(o) || !o.material.visible || this.ready.has(o.material)) return;
       late.push(o); if (!this.waiting.has(o.material)) { this.waiting.set(o.material, now); fresh.push(o); }
     });

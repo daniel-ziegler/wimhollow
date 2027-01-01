@@ -45,11 +45,13 @@ export function team(app: App) {
       : { title: 'Now you share!', rows: [{ picture: PAIR, name: 'One for all', text: 'Whoever solves a puzzle wins its reward for everyone.' }] });
   }
   return {
-    welcome() { told.clear(); hide(); met = false; },
+    welcome() { told.clear(); hide(); },
     /** step: where you are on the first trail, if you are still on it. */
     frame(now: number, step: string | undefined) {
       if (now - looked < LOOKS) return;
       looked = now;
+      // Not at each welcome, because that also comes after a lost connection.
+      if (step && step !== 'puzzle') met = false;
       const alone = game.people.size < 2;
       if (about && (alone || now > until || moments.inFight(game, now) || far(about) > NEAR[about.kind as keyof typeof NEAR] + 2)) hide();
       if (!game.gear || alone || !game.me || isCovered() || document.body.classList.contains('picking') || moments.inFight(game, now)) return;

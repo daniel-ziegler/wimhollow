@@ -21,7 +21,9 @@ import { worthOf } from '../rules/features/silk';
 import { threadCost, type ThreadId } from '../rules/golden-thread';
 import { nextThread, threadsUsed } from './threads';
 import { IMP_KINDS } from '../rules/features/kinds';
-import { BIOMES } from '../rules/weapon-maps';
+import { BIOMES, WEAPON_MAPS, type MapId } from '../rules/weapon-maps';
+import { chosenGoals, colorOf, COLORS, SEVERAL, setChosen, WAY } from './tracking';
+import { BOSS_MAPS, mapGoal, markedOn, placeName, stepOf, weaponMapsOf } from './weapon-maps';
 import { FROM_LEVEL } from '../rules/patch-order';
 import { isPatch } from '../rules/patchwork';
 import { bestPick } from '../rules/mining';
@@ -43,6 +45,7 @@ import { buildGoals } from './builds';
 import { firstRoom, roomNow } from './first-room';
 import { trailGoal } from './glow-trail';
 import { workGoals } from './next-patch';
+import { pickGoals, picksNow } from './patch-picks';
 import { wayOffBeach } from './beach-gate';
 import { remembersSoon, waitsToRemember } from './memory';
 import { LIGHT_AT, REMEMBERS_AT } from './market-place';
@@ -56,7 +59,12 @@ import { mountainOf } from '../rules/mountain';
 import { LESSON, placeOfGarden } from '../rules/features/puzzle-places';
 import { GUIDE_STEPS, INTRO_STEPS, TUFTS, type GuideStep } from '../rules/features/guide-steps';
 import { AT_TABLET, fromRuin, ruinOf } from '../rules/features/ruin';
+import { favorOf, menderIn, menderOf, seeksStatue, statueIn } from './mender';
+import { hasMender, FAVOR, MENDER_NAME, YARN_AT } from '../rules/mender';
 import { spiritIn, spiritStageOf } from './stump-spirit';
+import { ownsSteed } from './steed/ride';
+import { STEED_PRICE } from '../rules/steed';
+import { SPIRIT_NAME } from '../rules/stump-spirit';
 import { INTRO_SPOTS } from '../rules/intro-land';
 import { canSew, hasPocketFor, hasSewn } from './sewing';
 import { spiritOf } from './spirit';
@@ -73,6 +81,8 @@ export interface Goal {
   places(): Place[];
   /** Where it is for the maps alone, for whoever follows it by a click. Without this it is `places`. */
   onMap?(): Place[];
+  /** It is about the boss they are fighting right now. A phone held sideways shows only this one then. */
+  fight?: boolean;
   /** What Wim says there. */
   line?: WimLineId;
   /** What Wim says as this goal comes, where the story goes on. Only there, because Becca found that Wim said too much. */
@@ -87,6 +97,10 @@ export interface Goal {
   quest?: boolean;
   /** Something beside the way through the game, so the map doesn't send you there. */
   aside?: true;
+  /** How many of what are still missing, for a goal that stays in the list for long. They stand below its words as pictures, because all their names took four lines of a phone. */
+  still?: readonly (readonly [item: ItemId, count: number])[];
+  /** The weapon map that it is about, whose picture stands beside the words. */
+  map?: MapId;
   /** You asked for it yourself, so the map shows this one first (builds.ts). */
   chosen?: true;
   /** Where Wim hovers, if that is somewhere else than the first of `places`. now: where it does so already. */
@@ -117,9 +131,9 @@ function onTrail(game: Game, now: GuideStep): Goal[] {
   };
   return [GUIDE_STEPS[at - 1], now].flatMap(step => { const goal = step && all[step]?.(); return goal ? [{ ...goal, step }] : []; });
 }
-const NAMES: { readonly [I in ItemId]?: readonly [one: string, more: string] } = { glow_gem: ['gem fruit', 'gem fruit'], branch: ['branch', 'branches'], thistle_tuft: ['thistle tuft', 'thistle tufts'], stone: ['stone', 'stones'], reed: ['reed', 'reeds'], pale_silk: ['pale silk', 'pale silk'] };
+const NAMES: { readonly [I in ItemId]?: readonly [one: string, more: string] } = { amber: ['amber', 'amber'], glowcap: ['glowcap', 'glowcaps'], glow_gem: ['gem fruit', 'gem fruit'], branch: ['branch', 'branches'], thistle_tuft: ['thistle tuft', 'thistle tufts'], stone: ['stone', 'stones'], reed: ['reed', 'reeds'], pale_silk: ['pale silk', 'pale silk'] };
 const wordFor = (item: ItemId, count: number) => NAMES[item]?.[count > 1 ? 1 : 0] ?? itemInfo(item).name;
-const named = (item: ItemId, count: number) => `${count} ${wordFor(item, count)}`;
+export const named = (item: ItemId, count: number) => `${count} ${wordFor(item, count)}`;
 /** Items that a goal calls by their own names. */
 const byName = (items: readonly ItemId[]): Names => Object.fromEntries(items.map(item => [itemInfo(item).name, item]));
 const listed = (words: readonly string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
@@ -148,8 +162,10 @@ function craftGoal(game: Game, recipe: RecipeId, another = false): Pick<Goal, 't
   const homes = (map.places ? [map.places.firstImps, ...map.places.startImps ?? []] : []).toSorted(([ax, az], [bx, bz]) => far({ x: ax, z: az }) - far({ x: bx, z: bz })).slice(0, 2);
   const places = item === 'glow_gem' ? near('planter', t => cropOf(t) === 'gem') : item === 'branch' ? () => [] : item === 'thistle_tuft' || item === 'pale_silk' ? (): Place[] => homes.map(([x, z]) => ({ x, z, wide: 6, deep: 4, tall: 0.8, count: 12 })) : near('workbench');
   // What the places are about, or people stand among imps and wonder what for.
-  const more = item ? (RECIPES[recipe].needs as Items)[item]! - (bag[item] ?? 0) : 0, text = `Craft ${another ? 'another' : /^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
-  return { ...(item && NAMES[item] ? { short: text, text: `${text}: ${more} more ${wordFor(item, more)}` } : item ? { text } : { short: text, text: `${text} at a workbench` }), crafts: [recipe], places };
+  const text = `Craft ${another ? 'another' : /^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
+  // All of it at once: with one thing at a time, people brought that one and were sent off again for the next.
+  const lacks = [...new Set([item, ...missing])].flatMap(item => { const more = item ? (RECIPES[recipe].needs as Items)[item]! - (bag[item] ?? 0) : 0; return item && NAMES[item] ? [`${more}${bag[item] ? ' more' : ''} ${wordFor(item, more)}`] : []; });
+  return { ...(item && lacks.length === missing.length ? { short: text, text: `${text}: ${listed(lacks)}` } : item ? { text } : { short: text, text: `${text} at a workbench` }), crafts: [recipe], places };
 }
 /** Its key is in there, because people looked for it in the inventory. */
 const sewOn = (what: string) => `Open your Patchwork${hands.touch ? '' : ' (P)'} and sew your ${what} on`;
@@ -161,7 +177,8 @@ function patchGoals(game: Game, told: GoalsNews): Goal[] {
   if (!hasHeart()) return [{ ...craftGoal(game, 'cloth_heart'), done: false, id: 'heart', reached: hasHeart, about: 'now.patch' }];
   // Whoever has no free pocket for it, or went on without it, isn't held up.
   if (game.bag.cloth_heart && !isOn() && hasPocketFor(game, 'cloth_heart') && !(hasMore() && (level > 1 || game.bag.fire_patch))) return [{ text: sewOn('Cloth Heart'), names: { ...byName(['cloth_heart']), Patchwork: 'patchwork' }, done: false, id: 'heart-on', reached: isOn, about: 'now.sew', places: () => [] }];
-  return hasMore() ? [] : [{ ...craftGoal(game, 'ladybird', true), done: false, id: 'patch', reached: hasMore, about: 'now.patch' }];
+  // Where people pick their next patch, that is the goal instead.
+  return hasMore() || picksNow(game) ? [] : [{ ...craftGoal(game, 'ladybird', true), done: false, id: 'patch', reached: hasMore, about: 'now.patch' }];
 }
 /** Whether someone has been in the Mushroom Hollow's puzzle already, or is far enough for it anyway. */
 const isBeyond = (game: Game, told: GoalsNews) => told.won || Boolean(game.bag.waking_coal) || standingOf(game).level > 2;
@@ -180,9 +197,16 @@ const LEAVES_LEAD = 24;
 /** The soup for the cook's old friend, who sleeps on a stump (rules/features/stump-spirit.ts). */
 function friendGoal(game: Game, cook: () => Place[]): Goal[] {
   const at = spiritIn(game), stage = spiritStageOf(game);
-  if (!at || stage === 'done' || !cook().length) return [];
+  if (at && stage === 'done') return mountGoal(game, at);
+  if (!at || !cook().length) return [];
   if (stage === null) return [{ text: 'Talk to the mushroom cook again', done: false, id: 'soup-again', reached: () => spiritStageOf(game) !== null, places: cook }];
   return [{ text: 'Follow the yellow leaves to the cook’s old friend', done: false, id: 'soup-friend', story: true, quest: false, reached: () => spiritStageOf(game) === 'done', about: 'now.friend', places: () => (Math.hypot(at.x - game.position.x, at.z - game.position.z) < LEAVES_LEAD ? [{ x: at.x, z: at.z, wide: 4.2, deep: 2.8, tall: 2.4, count: 7, front: 2 }] : []) }];
+}
+/** What the old spirit wants for the Spirit Mount, from when it has shown it until you have one. Its price takes a while to gather, and with its shop closed nothing said what was still missing. */
+function mountGoal(game: Game, at: { x: number; z: number }): Goal[] {
+  if (ownsSteed(game)) return [];
+  const lacks = listItems(STEED_PRICE).flatMap(([item, of]) => { const has = game.bag[item] ?? 0; return has < of ? [[item, of - has] as const] : []; });
+  return [{ short: 'Buy the Spirit Mount', ...(lacks.length ? { text: 'Gather for the Spirit Mount', still: lacks } : { text: `Buy the Spirit Mount from ${SPIRIT_NAME}` }), done: false, id: 'mount', aside: true, reached: () => ownsSteed(game), places: () => (lacks.length ? [] : [{ x: at.x, z: at.z, wide: 4.2, deep: 2.8, tall: 2.4, count: 7, front: 2 }]) }];
 }
 /** The cook in the Mushroom Hollow: first the smell of its soup, and then its riddle. */
 function soupGoal(game: Game, told: GoalsNews): Goal[] {
@@ -251,14 +275,14 @@ function beenInHollow(game: Game) {
 }
 /** And then the bosses in their order, with the puzzle that gives what wakes each: the Wartlock in the Mushroom Hollow, and the Bellwether on the mountain. Last, whatever puzzles are left. */
 function nextLight(game: Game, told: GoalsNews): Goal[] {
-  const { land: { map: { wild, boss, ram } }, bag } = game, things = [...game.land.things.values()];
+  const { land: { map: { wild, boss, ram, market } }, bag } = game, things = [...game.land.things.values()];
   const big = (at: { x: number; z: number } | undefined, isBoss = false) => () => (!at || (isBoss && fightOf(game).boss?.resting === false) ? [] : [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }]);
   // Once it is awake, nobody needs to be told to wake it, and not in the moment between its end and the news of it either.
   const awake = isFighting(game);
   // A step of its own for each, so that the one before gets its tick.
   const won = () => TOLD.get(game)?.won === true, rang = () => TOLD.get(game)?.storm === true;
   if (!told.won) {
-    if (bag.waking_coal) return [{ ...(awake ? { text: 'Fight the shelled beast' } : { text: 'Wake the shelled beast with your Waking Coal, and fight it', names: byName(['waking_coal']) }), done: false, id: 'wartlock', story: true, reached: won, about: 'now.coal', places: big(boss, true) }];
+    if (bag.waking_coal) return [{ ...(awake ? { text: 'Fight the shelled beast' } : { text: 'Wake the shelled beast with your Waking Coal, and fight it', names: byName(['waking_coal']) }), done: false, id: 'wartlock', story: true, fight: awake, reached: won, about: 'now.coal', places: big(boss, true) }];
     const old = atOld(game, 'cairns1');
     // First only the way there. The stone path leads to it, with small mushrooms beside it.
     if (wild?.hollowAt && !old?.cave && !beenInHollow(game)) return [{ text: 'Follow the stone path to the Mushroom Hollow', done: false, id: 'to-hollow', story: true, reached: () => won() || Boolean(game.bag.waking_coal) || beenInHollow(game), about: 'now.stones', places: old?.places ?? big(cairnsIn(things) ?? wild.hollowAt) }];
@@ -271,13 +295,15 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
     if (mistOf(game).waits || mistOf(game).carries) return old;
     // For whoever joins friends who cleared it already, the way to the market still comes first.
     if (!bag.sky_bell && (old.length || traderGoal(game, told).length || toMarket(game) || waitsToRemember(game))) return old;
-    if (bag.sky_bell) return [...old, { ...(awake ? { text: 'Beat the Tollstorm' } : { text: 'Wake the Tollstorm with your Sky Bell, and beat it', names: byName(['sky_bell']) }), done: false, id: 'bellwether', story: true, reached: rang, about: 'now.bell', places: big(ram, true) }, ...camp];
+    if (bag.sky_bell) return [...old, { ...(awake ? { text: 'Beat the Tollstorm' } : { text: 'Wake the Tollstorm with your Sky Bell, and beat it', names: byName(['sky_bell']) }), done: false, id: 'bellwether', story: true, fight: awake, reached: rang, about: 'now.bell', places: big(ram, true) }, ...camp];
     const garden = things.find(t => t.kind === 'garden' && placeOfGarden(String(t.state.board)) === 'garden6'), up = garden && atOld(game, String(garden.state.board));
     return [...old, { text: up?.cave ? 'Look inside the cave on the mountain' : 'Solve the puzzle up on the mountain', done: false, id: 'mountain', story: true, reached: () => rang() || Boolean(game.bag.sky_bell), about: 'now.mountain', places: up?.places ?? big(garden) }, ...camp];
   }
+  // Whoever only helped friends with the Tollstorm goes their own way to the market first, before anything that comes after the story.
+  if (told.storm && market === 'large' && mendStageOf(game) === null && (old.length || traderGoal(game, told).length || toMarket(game) || waitsToRemember(game))) return old;
   const late = [...lateGoals(game, told), ...rareGoal(game, told), ...camp, ...laterGoal(game, !!told.late)];
   // Three goals to grow stronger are enough at once, so the puzzles wait until one of them is gone.
-  return solved < puzzles.length && late.length < 3 ? [...old, ...late, { text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [], onMap: () => puzzles.filter(t => t.state.solved !== true && !t.state.waits).map(({ x, z }) => ({ x, z, wide: 2.4, ...STARS })) }] : [...old, ...late];
+  return solved < puzzles.length && late.length < 3 ? [...old, ...late, { text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', reached: () => ![...game.land.things.values()].some(t => (t.kind === 'garden' || t.kind === 'cairns') && t.state.solved !== true), about: 'now.puzzles', places: () => [], onMap: () => puzzles.filter(t => t.state.solved !== true && !t.state.waits).map(({ x, z }) => ({ x, z, wide: 2.4, ...STARS })) }] : [...old, ...late];
 }
 /** What comes after the story: the two bosses behind the storm doors, in whichever order, and then the Midnight Seamantis. */
 function lateGoals(game: Game, told: GoalsNews): Goal[] {
@@ -291,10 +317,12 @@ function lateGoals(game: Game, told: GoalsNews): Goal[] {
   const why = waiting.length ? `to face ${waiting.join(' and ')}` : 'to face the Seamantis again';
   if (level < MOST_LEVEL) return [{ text: `Reach level ${MOST_LEVEL}, ${why}`, count: `${level}/${MOST_LEVEL}`, done: false, id: 'late-level', quest: true, about: 'now.stronger', reached: () => standingOf(game).level >= MOST_LEVEL, places: () => [] }];
   // Two far doors at once, so people choose. Wim leads to the first.
-  const doors = ([['knightshift', 'Beat Brightbeard, behind the storm door in the far west', 'now.watch'], ['snufferer', 'Beat the Pandragon, behind the storm door in the far south', 'now.lamps']] as const)
-    .filter(([kind]) => !beaten(kind)).map(([kind, text, about], i): Goal => ({ text, done: false, id: kind, quest: true, story: true, ...(i === 0 && { leads: 'late.doors' as const }), reached: now(kind), about, places: at(kind) }));
+  // Nobody needs the way there while they fight it.
+  const fought = (kind: LateKind) => { const home = isFighting(game) ? lateHome(map, kind) : null; return !!home && Math.hypot(home.x - game.position.x, home.z - game.position.z) < 30; };
+  const doors = ([['knightshift', 'Beat Brightbeard', ', behind the storm door in the far west', 'now.watch'], ['snufferer', 'Beat the Pandragon', ', behind the storm door in the far south', 'now.lamps']] as const)
+    .filter(([kind]) => !beaten(kind)).map(([kind, text, way, about], i): Goal => ({ text: fought(kind) ? text : text + way, done: false, id: kind, quest: true, story: true, ...(i === 0 && { leads: 'late.doors' as const }), reached: now(kind), about, fight: fought(kind), places: at(kind) }));
   if (doors.length) return doors;
-  return beaten('midnight') ? [] : [{ text: 'The Seamantis is awake again. Face her in her glade', done: false, id: 'midnight', story: true, reached: now('midnight'), about: 'now.midnight', leads: 'late.midnight', places: at('midnight') }];
+  return beaten('midnight') ? [] : [{ text: fought('midnight') ? 'Beat the Midnight Seamantis' : 'The Seamantis is awake again. Face her in her glade', done: false, id: 'midnight', story: true, fight: fought('midnight'), reached: now('midnight'), about: 'now.midnight', leads: 'late.midnight', places: at('midnight') }];
 }
 /** Another area every night, for whoever needs a reason to hunt somewhere else on the way to the last level. */
 function rareGoal(game: Game, { rare }: GoalsNews): Goal[] {
@@ -321,7 +349,8 @@ function laterGoal(game: Game, doors: boolean): Goal[] {
   // The end of the story first, and a shrine that waits has a goal of its own.
   if (!game.gear || goesBack(game) || towerStageOf(game) === 'ready' || ready) return [];
   const reach = (to: number, why = ''): Goal[] => (top ? [] : [{ text: `Reach level ${to}${why}`, count: level === to - 1 ? `${Math.min(have, needs)}/${needs}` : `${level}/${to}`, done: false, id: `level${to}`, reached: () => standingOf(game).level >= to, places: () => [] }]);
-  if (level < GOLDEN_FROM) return reach(GOLDEN_FROM, ', for the strongest patches');
+  // With storm doors, `lateGoals` already says how far it is to the last level, and two goals for levels would leave no room for the puzzles, which help whoever plays alone.
+  if (level < GOLDEN_FROM) return doors ? [] : reach(GOLDEN_FROM, ', for the strongest patches');
   const recipe = GOLDEN.some(id => hasOrUsed(game.bag, RECIPES[id].makes)) ? undefined : GOLDEN.find(id => game.recipes.has(id));
   if (recipe) {
     // Golden silk is made of Violet, and that of the silk that every fight brings. So it counts all of it, in Violet.
@@ -332,7 +361,6 @@ function laterGoal(game: Game, doors: boolean): Goal[] {
   // The best patches are sewn, or nobody knows one yet: Golden Threads, one after the other.
   const thread = nextThread();
   if (level >= MOST_LEVEL && thread && game.recipes.has(thread)) return threadGoal(game, thread);
-  // With storm doors, `lateGoals` already says how far it is to the last level.
   return level < MOST_LEVEL && !doors ? reach(MOST_LEVEL) : [];
 }
 /** Craft or use the Golden Thread of your next level. */
@@ -459,10 +487,9 @@ export function toCraft(game: Game): ReadonlySet<RecipeId> {
 }
 /** What tells a goal apart from the others, also once its words have changed. */
 export const nameOf = (goal: Goal): string => goal.step ?? goal.id ?? goal.text;
-/** The goal that you clicked to follow, by its name. The list keeps it on this browser (ui/features/goals.ts). */
-let clicked: string | null = null;
-export const picked = (): string | null => clicked;
-export const pick = (name: string | null): void => { clicked = name; };
+/** The goal that you clicked to follow, by its name, or the first of them. The list keeps it on this browser (ui/features/goals.ts). */
+export const picked = (): string | null => chosenGoals()[0] ?? null;
+export const pick = (name: string | null): void => setChosen(name === null ? [] : [name]);
 /** Which goal each game followed last without anybody having clicked one. */
 const LAST = new WeakMap<Game, string>();
 /** The goal that both maps show and that is lit in the list: the one you clicked, and otherwise the first that sends you somewhere. While a boss is awake its goal has no place, and is still the one. */
@@ -490,6 +517,35 @@ export function whereNext(game: Game): Place | null {
   if (!goal) return null;
   const far = (p: Place) => Math.hypot(p.x - game.position.x, p.z - game.position.z), near = (nameOf(goal) === picked() && goal.onMap ? goal.onMap() : goal.places()).sort((a, b) => far(a) - far(b))[0], at = near ? null : goal.hover?.(null);
   return near ?? (at ? { x: at.x, z: at.z, wide: 1.6, ...STARS } : null);
+}
+
+/** One of the goals that you follow, for the list and both maps. */
+export interface Tracked { readonly name: string; readonly goal: Goal; readonly color: string }
+/** All goals that you follow, the first one of them above. Without any of your own it is the one that the game would send you to. */
+export function trackedGoals(game: Game): Tracked[] {
+  const told = TOLD.get(game), first = told ? followed(game, told) : null;
+  if (!told || !first) return [];
+  const all: Tracked[] = [{ name: nameOf(first), goal: first, color: SEVERAL && picked() !== null ? colorOf(nameOf(first)) : COLORS[0] }], goals = SEVERAL || WAY === 'near' ? goalsOf(game, told).filter(goal => !goal.done) : [];
+  const add = (goal: Goal | undefined, color: string) => { if (goal && !all.some(one => one.name === nameOf(goal))) all.push({ name: nameOf(goal), goal, color }); };
+  if (SEVERAL) for (const name of chosenGoals()) add(goals.find(goal => nameOf(goal) === name), colorOf(name));
+  if (WAY === 'near') { const next = markedOn(game).find(m => m.next); if (next) add(goals.find(goal => nameOf(goal) === mapGoal(next.id)), COLORS[1]); }
+  return all;
+}
+/** Where the goals beside the first one are, each at its closest place. */
+export function alsoNext(game: Game): { readonly x: number; readonly z: number; readonly color: string; readonly name: string }[] {
+  const far = (p: Place) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
+  return trackedGoals(game).slice(1).flatMap(({ goal, color }) => { const at = (goal.onMap?.() ?? goal.places()).sort((a, b) => far(a) - far(b))[0]; return at ? [{ x: at.x, z: at.z, color, name: goal.text }] : []; });
+}
+/** Without a choice of several, only the newest map stands in the list, and the one that you follow. More would reach down to the buttons on a phone. */
+const NEWEST = 1;
+/** Each weapon map that you have bought, until you know its recipe. Its place shows on the maps for whoever follows it, and never sends anyone there by itself. */
+function mapGoals(game: Game): Goal[] {
+  const waits = markedOn(game).filter(m => m.step === 'own'), order = [...weaponMapsOf(game).own].map(mapGoal), is = picked();
+  const newest = waits.sort((a, b) => order.indexOf(mapGoal(b.id)) - order.indexOf(mapGoal(a.id))), shown = SEVERAL ? newest : WAY === 'near' ? newest.filter(m => m.next) : newest.filter((m, i) => i < NEWEST || mapGoal(m.id) === is);
+  return shown.map(({ id, all, x, z }): Goal => {
+    const { boss } = WEAPON_MAPS[id], weapons = listed(all.map(one => itemInfo(one).name)), count = WAY === 'near' && waits.length > 1 ? { count: `${waits.length} maps` } : {};
+    return { text: boss ? `Learn the ${weapons}: ${BOSS_MAPS[boss].task.split(' to learn')[0]!.replace('Beat', 'beat')}` : `Learn the ${weapons}: solve the puzzle in ${placeName(id).replace(/^The /, 'the ')}`, short: `Learn the ${weapons}`, names: byName(all), ...count, done: false, id: mapGoal(id), map: id, aside: true, reached: () => stepOf(game, id) !== 'own', places: () => [], onMap: () => [{ x, z, wide: 2.4, ...STARS }] };
+  });
 }
 
 /** Where Wim hovers, and how far from its middle. */
@@ -548,8 +604,8 @@ export function isOnOwn(game: Game): boolean {
 export const isStory = (goal: Goal): boolean => goal.quest ?? (goal.step ? goal.step !== 'sew' : goal.story === true);
 /** The list as people see it: the story at the top, because Becca asked for that, and otherwise in the order they had. */
 export const storyFirst = (goals: readonly Goal[]): Goal[] => [...goals.filter(isStory), ...goals.filter(goal => !isStory(goal))];
-/** The same, with the goal that you clicked above all of them. */
-export const asListed = (goals: readonly Goal[]): Goal[] => { const all = storyFirst(goals), own = all.find(goal => nameOf(goal) === picked()); return own ? [own, ...all.filter(goal => goal !== own)] : all; };
+/** The same, with the goal that you clicked above all of them. Where people choose several, each stays in its place. */
+export const asListed = (goals: readonly Goal[]): Goal[] => { const all = storyFirst(goals), own = SEVERAL ? undefined : all.find(goal => nameOf(goal) === picked()); return own ? [own, ...all.filter(goal => goal !== own)] : all; };
 /** The goals that you still have, for Wim to talk about. */
 export const goalsLeft = (game: Game): Goal[] => { const told = TOLD.get(game); return told ? storyFirst(goalsOf(game, told)).filter(goal => !goal.done) : []; };
 const awake = new WeakMap<Game, number>();
@@ -653,14 +709,24 @@ function traderGoal(game: Game, told: GoalsNews): Goal[] {
   const at = told.trader && isFree(game) && !hasMoonPiece(game) ? traderIn(game) : null;
   return at ? [{ text: 'Talk to Ondalo, the trader on the beach', done: false, id: TRADER, story: true, reached: () => Boolean(game.bag.moon_piece), about: 'now.trader', places: () => [{ x: at.x, z: at.z, wide: 2.8, deep: 1.6, tall: 2.4, count: 7, front: 1 }] }] : [];
 }
-/** From the open moon door until you have the light from the temple. Wim leads you up to it. */
+/** From the open moon door until you have the light from the temple, and Wim leads you up to it. Where the Mender has the light, until Wim has found her statue. */
 function exploreGoal(game: Game): Goal[] {
   const mist = mistOf(game);
   if (!game.gear || !mist.waits || !hasMoonPiece(game) || moonDoor(game)?.state.open !== true) return [];
+  if (hasMender(game.land.map)) return menderOf(game).stage ? [] : [{ text: 'Explore the market', done: false, id: 'explore', story: true, reached: () => menderOf(game).stage !== null, places: () => [], hover: () => (seeksStatue(game) ? statueIn(game) : null) }];
   return [{ text: 'Explore the market', done: false, id: 'explore', story: true, reached: () => mist.carries || mist.clearedAt !== null, places: () => [], hover: () => LIGHT_AT }];
 }
+/** From her statue to the Mender, and then what she asks for. The story only waits for it while people need her light: for everyone else she is somebody to visit, and Wim doesn't lead there. */
+function menderGoal(game: Game): Goal[] {
+  const { stage } = menderOf(game), at = menderIn(game), story = mistOf(game).waits;
+  if (!at || (stage !== 'sent' && stage !== 'asked')) return [];
+  const places = () => [{ x: at.x, z: at.z, wide: 4, deep: 2.4, tall: 2.3, count: 7, front: 2 }];
+  if (stage === 'sent') return [{ text: 'Find the one who hums, in the far south', done: false, id: 'mender', quest: story, ...(story && { story }), reached: () => menderOf(game).stage !== 'sent', about: 'now.mender', leads: menderOf(game).hears ? 'mender.hears' : 'mender.goes', places }];
+  const { have, of } = favorOf(game), all = have >= of;
+  return [{ text: all ? `Bring ${MENDER_NAME} her yarn and the glowcaps` : `Gather ${FAVOR.glowcap} glowcaps and ${YARN_AT.length} strands of lost yarn for ${MENDER_NAME}`, names: byName(['glowcap']), count: `${have}/${of}`, done: false, id: 'favor', quest: story, ...(story && { story }), reached: () => menderOf(game).stage === 'done', about: all ? 'now.mender' : 'now.favor', places: () => (all ? places() : []), onMap: places }];
+}
 /** Wim waits in front of the temple, to show how it was there. */
-const memoryGoal = (game: Game): Goal[] => (waitsToRemember(game) ? [{ text: 'Talk to Wim', done: false, id: 'memory', story: true, reached: () => !remembersSoon(game), places: () => [{ ...REMEMBERS_AT, wide: 2.4, ...STARS }] }] : []);
+const memoryGoal = (game: Game): Goal[] => (waitsToRemember(game) ? [{ text: 'Find Wim at the big temple', done: false, id: 'memory', story: true, reached: () => !remembersSoon(game), places: () => [{ ...REMEMBERS_AT, wide: 2.4, ...STARS }] }] : []);
 /** Once the Tollstorm is beaten: the end of the alpha, in the ruined market. */
 function towerGoal(game: Game): Goal[] {
   const tower = towerStageOf(game) === 'ready' ? towerOf(game) : null, door = moonDoor(game), to = door && door.state.open !== true ? door : tower;
@@ -669,7 +735,16 @@ function towerGoal(game: Game): Goal[] {
 /** With the light from the temple. */
 const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: mistOf(game).north ? 'Clear the mountain mist in the north' : 'Clear the mountain mist', done: false, id: 'mist', story: true, about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
 /** The weapon and the Wartlock are your own, and on land where they lie in the ground the puzzles too. */
-export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...trailGoal(game), ...buildGoals(game), ...workGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
+const workOut = (game: Game, told: GoalsNews): Goal[] => [...trailGoal(game), ...buildGoals(game), ...workGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...(mistOf(game).waits ? menderGoal(game) : []), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told), ...pickGoals(game), ...(mistOf(game).waits ? [] : menderGoal(game)), ...mapGoals(game)];
+let holds = false, held: { game: Game; told: GoalsNews; chosen: string; goals: Goal[] } | null = null;
+/** Makes a picture in which the goals are worked out only once: the list, both maps, Wim and the fireflies all ask for them, several times in every picture. */
+export function withOneListOfGoals(picture: () => void) { holds = true; try { picture(); } finally { holds = false; held = null; } }
+export function goalsOf(game: Game, told: GoalsNews): Goal[] {
+  if (!holds) return workOut(game, told);
+  const chosen = chosenGoals().join();
+  if (held?.game !== game || held.told !== told || held.chosen !== chosen) held = { game, told, chosen, goals: workOut(game, told) };
+  return [...held.goals];
+}
 function usualGoals(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {
     const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...onward(game, told)];
