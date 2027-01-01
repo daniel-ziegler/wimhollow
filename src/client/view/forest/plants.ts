@@ -137,6 +137,18 @@ function rockFaces(wild: Wild, cx: number, cz: number): (x: number, z: number) =
     return [past, facing];
   };
 }
+/** Whether a place lies right at the edge of a rock face that the camera sees from the side or from behind. Ferns and flowers would hide what little shows of it, so that people only notice it when it stops them. */
+function atHiddenEdge(wild: Wild, cx: number, cz: number): (x: number, z: number) => boolean {
+  const west = cx * CHUNK, north = cz * CHUNK, ABOVE = 0.9, BELOW = 1.7, some: (readonly [ax: number, az: number, dx: number, dz: number, long: number])[] = [];
+  for (const { rim, bank } of wild.drops ?? []) if (!bank) for (let i = 1; i < rim.length; i++) {
+    const [ax, az] = rim[i - 1]!, [bx, bz] = rim[i]!, long = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / long, dz = (bz - az) / long;
+    if (long > 0 && dz * DOWN.x - dx * DOWN.z < 0.45 && Math.max(ax, bx) > west - 2 && Math.min(ax, bx) < west + CHUNK + 2 && Math.max(az, bz) > north - 2 && Math.min(az, bz) < north + CHUNK + 2) some.push([ax, az, dx, dz, long]);
+  }
+  return (x, z) => some.some(([ax, az, dx, dz, long]) => {
+    const on = Math.min(long, Math.max(0, (x - ax) * dx + (z - az) * dz)), off = (x - ax) * dz - (z - az) * dx;
+    return Math.hypot(x - ax - dx * on, z - az - dz * on) < (off > 0 ? BELOW : ABOVE);
+  });
+}
 const rockyAt = (x: number, z: number) => noise(x * 0.35, z * 0.35, 63);
 /** Stones along the shore lie in groups with bare stretches between them. This is 0 on those and 1 in the middle of a group. */
 const strewnAt = (x: number, z: number) => Math.min(1, Math.max(0, (noise(x * 0.3, z * 0.3, 64) - 0.54) * 6));
@@ -182,7 +194,7 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
     const wide = kind === 'boulder' ? stoneWide(size) * 0.8 : SIZES[kind][0] * (kind === 'grass' ? 0.15 : 0.4), free = (s: Solid) => (s.x - x) ** 2 + (s.z - z) ** 2 > (s.r + wide) ** 2;
     return solids.every(free) && (kind === 'grass' || plain.every(free)) && (kind === 'boulder' || stones.every(free));
   };
-  const pastRim = rockFaces(wild, cx, cz);
+  const pastRim = rockFaces(wild, cx, cz), atEdge = atHiddenEdge(wild, cx, cz);
   let n = 0;
   for (let layer = 0; layer < layers; layer++) {
     yield;
@@ -216,7 +228,7 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
         else if ((t.woods > 0.3 || t.shore < 2.4) && t.ferny > 0.46 && noise(t.x * 0.8, t.z * 0.8, 32) > 0.42 && roll < 0.24) { kind = t.which > 0.42 ? 'fern' : 'broad'; }
         else if (roll > 0.992) kind = 'daisy';
       }
-      if (past > 0 && kind !== 'grass') { if (wet) continue; kind = 'grass'; color = 0; }
+      if (kind !== 'grass' && (past > 0 || atEdge(x, z))) { if (wet) continue; kind = 'grass'; color = 0; }
       // On the worn ground of the ring only its flowers grow, and some grass toward the trees.
       if (ring !== null && kind === 'grass' && roll > ring * 0.5) continue;
       if (!fits(kind, t.x + dx, t.z + dz, size)) {
