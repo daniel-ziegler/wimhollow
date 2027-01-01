@@ -21,6 +21,8 @@ class Building {
   /** How a wall, floor or door is to stand (rules/wall-forms.ts, formFor in building-plan.ts). Without the tray a straight wall turns by itself. */
   form: Form = STRAIGHT;
   turn = 0;
+  /** Whether a press puts up, or would here, a slanting piece of two halves (long-walls.ts), which takes twice as much. */
+  long = false;
   /** Its style, whether a wall has a window and whether a floor is raised. Only the tray changes it. */
   finish: Finish = PLAIN;
   /** What is in hand: the wand, or a stone wall. */
