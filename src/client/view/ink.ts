@@ -245,12 +245,16 @@ export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters, f
 };
 /** Around a figure in one color, but only where something hides it, because out in the open creatures have only their soft line. Draw it after `inkGhost` with `HIDDEN`, which marks the inside. from: nothing shows below this height, because grass always hides a little there. */
 export const HIDDEN = 8;
+/** Marks the whole shape of a figure, hidden or not, for a halo that shows through other creatures too. Shared with forest/unseen.ts, which is done by then. */
+export const SHAPE = 32;
+export const inkShape = () => make(/* glsl */`void main() { gl_Position = projectionMatrix*viewMatrix*(PLACE*vec4(position, 1.)); }`, /* glsl */`void main() { o = vec4(0.); }`, { transparent: true, colorWrite: false, depthWrite: false, depthTest: false, ...marks(SHAPE) });
+/** nearer: in tiles, what hides it must be at least so far in front. */
 export const inkHalo = (color: number, wide: number, from = 0.1) => {
-  const paint = make(/* glsl */`in vec3 aOut; uniform float uWide; out float vUp;
-void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*uWide*step(.1, dot(aOut, aOut)); vUp = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`,
+  const paint = make(/* glsl */`in vec3 aOut; uniform float uWide, uNearer; out float vUp;
+void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*uWide*step(.1, dot(aOut, aOut)); vUp = w.y; vec4 v = viewMatrix*w; gl_Position = projectionMatrix*v; if (uNearer > 0.) { v.z += uNearer; v = projectionMatrix*v; gl_Position.z = v.z/v.w*gl_Position.w; } }`,
     /* glsl */`in float vUp; uniform vec3 uColor; uniform float uFrom; void main() { if (vUp < uFrom) discard; o = vec4(screen(uColor), uFrom > .2 ? min(1., (vUp - uFrom)*3.) : 1.); }`, { side: THREE.BackSide, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth,
       stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | PERSON | HIDDEN, stencilWriteMask: 0, stencilFunc: THREE.EqualStencilFunc });
-  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uWide: { value: wide }, uFrom: { value: from } };
+  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uWide: { value: wide }, uNearer: { value: 0 }, uFrom: { value: from } };
   return paint;
 };
 /** One clear color over a whole figure for a moment, when it is hit. Each figure has its own, and sets `opacity` in uFlash. It is drawn just in front of the figure itself. */

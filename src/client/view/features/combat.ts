@@ -92,6 +92,7 @@ import { tuneSpin, tuneSwings, type TrailLook } from './swing-knobs';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import { actor, doerOf, isOther, jolts, moves, onEnemy, share, small } from '../../others';
 import { ownShake } from '../../shaking';
+import { legible, manyBars, wantsBar } from '../../legible';
 
 const HEART = COLORS.corals[2], CREAM = COLORS.golds[3], GOLD = COLORS.golds[1];
 /** Towards the camera, for marks that float above things. It is right from the start, and copied from the camera whenever bits fly. */
@@ -123,18 +124,18 @@ export class Lane {
 
 const BACK = new THREE.Matrix4(), TURN = new THREE.Matrix4();
 const YELLOW = 0xffd23f;
-/** The "!" in one piece, its ink first and the color on top. */
-function bang(color: number) {
+/** The "!" in one piece, its ink first and the color on top. edge: a pale one around it all, to tell it from red bars behind it. */
+function bang(color: number, edge?: number) {
   const paint = (shape: THREE.BufferGeometry, c: number) => { const { r, g, b } = new THREE.Color(c), n = shape.getAttribute('position').count; return shape.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [r, g, b]).flat(), 3)); };
   const stroke = () => new THREE.PlaneGeometry(0.1, 0.24).translate(0, 0.2, 0), dot = () => new THREE.PlaneGeometry(0.1, 0.1);
-  return mergeGeometries([paint(stroke().scale(1.6, 1.16, 1), INK), paint(dot().scale(1.6, 1.6, 1), INK), paint(stroke(), color), paint(dot(), color)])!;
+  return mergeGeometries([...(edge === undefined ? [] : [paint(stroke().scale(2.3, 1.34, 1), edge), paint(dot().scale(2.3, 2.3, 1), edge)]), paint(stroke().scale(1.6, 1.16, 1), INK), paint(dot().scale(1.6, 1.6, 1), INK), paint(stroke(), color), paint(dot(), color)])!;
 }
 /** So long an enemy shows that it was startled, in milliseconds. */
 const STARTLED = 1000;
 /** And so long its bar stays after a blow, also when it has more health than the bar shows, as those who only stand there in the lab do. */
 const SHOWS = 3000;
 /** Yellow while a cub waits for you to turn your back, red when something comes at you. An angry cub has none, because its ambush is over. */
-const BANGS = { ready: bang(YELLOW), now: bang(HEART) }, BANG = mark(0xffffff, 6);
+const BANGS = { ready: bang(YELLOW), now: bang(HEART), clear: bang(HEART, CREAM) }, BANG = mark(0xffffff, 6);
 BANG.vertexColors = true;
 /** Attacks of the mountain's enemies that are on their way. */
 const COMING: ReadonlySet<SeenImp['state']> = new Set(['snarl', 'brace', 'crouch']);
@@ -161,6 +162,8 @@ class Marks {
     const tall = barHeight(imp), hp = fullHealth(kindOf(imp), imp, !!imp.gear);
     this.health.show(imp.hp, hp, imp.hitAt, now);
     this.bar.visible = imp.barred = !FIGURES[imp.kind].frail?.(imp) && (imp.fought || imp.hp < hp || now - imp.hitAt < SHOWS || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad)));
+    // In a crowd the bar of one that nobody has hurt says nothing.
+    if (alive && this.bar.visible) { wantsBar(); if (manyBars() && imp.hp >= hp && now - imp.hitAt > SHOWS) this.bar.visible = imp.barred = false; }
     if (this.badge) { this.badge.visible = this.bar.visible; this.badge.position.x = besideBar(wideFor(hp, this.health.rank), imp.rank); }
     this.bar.renderOrder = imp.front === undefined ? 5 : orderOf(imp.front).bar; if (this.badge) this.badge.renderOrder = imp.front === undefined ? 6 : orderOf(imp.front).badge;
     this.group.visible = alive;
@@ -172,7 +175,7 @@ class Marks {
     this.readied = ready; this.came = coming;
     const age = now - this.since, pop = 1.35 * (1 + 0.7 * Math.exp(-age / 90)) * clamp(age / 50 + 0.3);
     this.bang.visible = imp.warns = ready || coming;
-    this.bang.geometry = ready ? BANGS.ready : BANGS.now;
+    this.bang.geometry = ready ? BANGS.ready : legible.bars ? BANGS.clear : BANGS.now;
     const over = this.bar.visible ? 0.22 : 0.1;
     if (this.stars) this.stars.position.y = over + 0.04 + overHorns(this.kind, imp.rank, kindOf(imp).power?.size ?? 1);
     this.bang.position.y = this.stars ? over + 0.24 + overStars(this.kind, imp.rank, kindOf(imp).power?.size ?? 1) : this.bar.visible ? 0.16 + frameOver(rankWays.tier === 'body' ? imp.rank : 0) : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;

@@ -96,6 +96,10 @@ What other people do shows at `others.strength` of what you do: 0.3 while you ar
 
 **Big bosses** (`BIG_BOSS` in `client/legible.ts`, `&big=before` for how it was): a boss fills so much of the screen that your own hits must not keep it white either, or nobody sees its next move. Your outline shows through it, and the pulses of a friend's healing beam cover you less than they would cover others. The Pandragon is so tall that it hides you all the time, so it opens softly around you while you are behind it, and the rest of it stays solid (`fading` in `view/fused.ts`). All of it see-through looked like a ghost.
 
+**You in a heap** (`YOU` in `client/legible.ts`, `&you=before`): your outline and the ring at your feet show through every creature and person in front of you. `inkShape` marks your whole shape in the stencil (`SHAPE`), so the line stays off yourself. What heals you is light in the same place as you, so a friend's beam ends before your body and leaves little light around it, and so does the light of Life on your own weapon. Put nothing bright and wide on a person who is being healed in a fight.
+
+**Bars in a crowd** (`BARS`, `&bars=before`): from six health bars on, an enemy that nobody has hurt shows none, only the sign that it is after you, and the red glow around the others is fainter. The red “!” has a pale edge, because it stands among red bars.
+
 ## What shows on an enemy
 
 Almost nothing. With four people and their elements, enemies were covered in effects that told nobody anything. So nothing is drawn on an enemy unless a player does something because of it, and making it fainter is no answer, because many faint effects are clutter too. `client/on-foes.ts` decides, and whatever is new on an enemy asks there first: `spares(by)` for what somebody else does, `onFoes.few` for the rest. “On enemies” under “Busy fights” in the lab, or `&onfoes=before`, shows all of it as it was.

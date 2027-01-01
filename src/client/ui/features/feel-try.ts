@@ -56,6 +56,7 @@ import { picture } from '../pictures';
 import './feel-try.css';
 import { FRESH, onTryFresh, type Fresh } from '../../fresh';
 import { HOW } from './weapons-try';
+import { watchFight } from './fight-watch';
 import { hitNumbers } from './hit-numbers';
 import { lowHealthTry } from './low-health-try';
 import { feelKnobs, inWords, isMoved, movedKnobs, movedText, movedWords, readMoved, sliderLine, type Slider } from './feel-knobs';
@@ -646,6 +647,7 @@ export function feelPage(app: App) {
       }
     }
   });
+  watchFight(app);
   const numbers = hitNumbers(app, much => { sum += much; last = performance.now(); const pip = pips[move]; if (pip) again(pip, 'hits'); if (total) total.textContent = `Damage of ${move === pips.length - 1 ? 'a whole combo' : 'this combo'}: ${whole(sum)}`; });
 
   /** For scripts/mixes.mjs, which waits for hits and points at the nearest enemy. */
