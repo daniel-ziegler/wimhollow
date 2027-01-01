@@ -48,8 +48,8 @@ const POSES = {
   blooms: pose({ spine: [[0, 6.4, 0.4], [0, 5.7, -0.5], [0.5, 5, -1.1], [1.3, 4.4, -0.7], [1.4, 3.9, 0.4], [0.5, 3.4, 1.3], [-0.8, 3, 1.1], [-1.5, 2.6, 0], [-1, 2.2, -1.3], [0.4, 1.9, -1.8], [1.7, 1.7, -1.1], [2.1, 1.5, 0.3], [1.5, 1.2, 1.6], [0.2, 1, 2.2]], head: [0, 0.7, 0.75, -0.2, 0, 0], paws: [...both(2.4, 6.6, 1.1, -1.4), ...both(1.6, 3.2, 1.6, -0.6)], wing: 1 }),
 };
 const mixed = (a: Pose, b: Pose, t: number): number[] => a.map((v, i) => lerp(v, b[i]!, t));
-/** Where on its back the big flowers of the last stage open. */
-const BLOOMS = [0.07, 0.15, 0.23, 0.31, 0.39, 0.47];
+/** Where along its back the big flowers of the last stage open, left and right of its spikes in turn. */
+const BLOOMS = [0.22, 0.25, 0.345, 0.375, 0.47, 0.5];
 /** From where on its body its legs grow: the front ones and the back ones. */
 const ROOTS = [0.1, 0.37];
 
@@ -277,7 +277,7 @@ export class PandragonFigure extends BossFigure {
     });
     this.blooming += ((was === 3 ? 1 : 0) - this.blooming) * Math.min(1, seconds * 5); const opens = Math.max(0.001, this.blooming * (1 + 0.12 * Math.sin(time * 2)) * (act === 'blooms' ? 1.25 : 1));
     this.wreath.visible = this.blooming > 0.05; this.wreath.scale.setScalar(Math.min(1, opens));
-    this.flowers.forEach((f, i) => { const at = this.spot(BLOOMS[i]!); f.visible = this.blooming > 0.05; f.position.copy(at.p).addScaledVector(at.u, thickAt(BLOOMS[i]!) * 1.08); f.quaternion.setFromUnitVectors(UP, at.u); f.scale.setScalar(opens); });
+    this.flowers.forEach((f, i) => { const at = this.spot(BLOOMS[i]!); f.visible = this.blooming > 0.05; const out = at.u.clone().applyAxisAngle(at.t, i % 2 ? 0.72 : -0.72); f.position.copy(at.p).addScaledVector(out, thickAt(BLOOMS[i]!) * 1.08); f.quaternion.setFromUnitVectors(UP, out); f.scale.setScalar(opens); });
 
     // Rolled up, it turns like a wheel. After that it goes on to the next whole turn, so that it ends upright.
     if (!spins && this.spun) { const whole = Math.ceil(this.spun / TAU - 0.02) * TAU; this.spun += (whole - this.spun) * Math.min(1, seconds * 14); if (whole - this.spun < 0.02) this.spun = 0; }
