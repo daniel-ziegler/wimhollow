@@ -9,7 +9,7 @@ import { World } from '../src/rules/world';
 
 // If one of these fails, put that land back as it was and add the new one under a new name in lands.ts. A new name gets a line here.
 const SUMS: Record<LandName, number> = {
-  'valley-1': -993111183, 'divided-14': 421853524, 'camped-20': 607760395, 'divided-10': 502518341, 'divided-11': 1712385042, 'divided-12': -1200877696, 'divided-13': -1658370627, 'forest-1': -22391621, 'forest-2': 1886184777, 'forest-3': -797040537, 'forest-4': 1943659495,
+  'valley-1': -993111183, 'divided-14': 421853524, 'camped-20': 607760395, 'divided-16': -131572974, 'camped-32': -2120304787, 'divided-10': 502518341, 'divided-11': 1712385042, 'divided-12': -1200877696, 'divided-13': -1658370627, 'forest-1': -22391621, 'forest-2': 1886184777, 'forest-3': -797040537, 'forest-4': 1943659495,
   'forest-5': -2101689550, 'forest-6': -1532680866, 'forest-7': 514835898, 'forest-8': -1376090704, 'forest-9': -1542556806,
   'forest-10': -1117914804, 'forest-11': -355717183, 'forest-12': -1741614850, 'forest-13': -818362931, 'forest-14': 124314917,
   // Nobody's save stands on the meadow, the yard, the islands with camps or the rising puzzle's ground, so they may change.

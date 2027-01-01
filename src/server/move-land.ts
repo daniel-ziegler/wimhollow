@@ -30,7 +30,7 @@ export function mayFollow(from: LandName, to: LandName) {
 /** Where worlds stay whose land has a newer one that they may not go to: at the last of their own. */
 const STAYS: { readonly [From: string]: LandName } = { 'divided camped': STAYED };
 /** The land that a save on this one stands on from now on, if new worlds begin on `newest`. Those with camps stay on just their own, because the camps stand elsewhere on each, where people may have built, unless a newer one has them all in the same places. */
-const SAME_CAMPS: { readonly [From in LandName]?: LandName } = { 'camped-10': 'camped-20' };
+const SAME_CAMPS: { readonly [From in LandName]?: LandName } = { 'camped-10': 'camped-32', 'camped-20': 'camped-32' };
 export const goesOn = (from: LandName, newest: LandName): LandName => (from.startsWith('camped-') ? SAME_CAMPS[from] ?? from : STAYS[`${from.split('-')[0]} ${newest.split('-')[0]}`] ?? newest);
 const BRANCHES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-13': ['gear-1', 'gear-2'], 'wide-8': ['intro-1', 'intro-2', 'intro-3', 'intro-4'], 'wide-9': ['intro-2', 'intro-3', 'intro-4'], 'wide-10': ['intro-3', 'intro-4'] };
 const AROUND = 1.2; // tiles kept free of trees, bushes and rocks around what people built
@@ -82,7 +82,7 @@ export function moveLand(db: Database, to: LandName, wild: Kept<WildSave>, save:
         for (const { id, kind, state, x, z } of adventure.load().things) if (kind === 'pickup' && state.item === 'glowcap' && before.wild.hollow(x, z) > 0) adventure.thingGone(id);
         adventure.note('gathering:glowcap', false);
       }
-      const stood = adventure?.load().things ?? [], things = ashore(stood, map);
+      const stood = adventure?.load().things ?? [], things = ashore(stood, map, before);
       things.forEach((thing, i) => { if (thing !== stood[i]) adventure!.thing(thing); });
       const old = new Land(before, objects, wild.changes());
       const built = [...objects.map(o => ({ x: o.x + 0.5, z: o.z + 0.5 })), ...things.filter(t => t.kind !== 'pickup' && t.kind !== 'loot' && !ofHollow(t))];
