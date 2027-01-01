@@ -24,7 +24,7 @@ const go = (where: string, ...rows: string[]) => ({ part: TRAIL, when: where + '
 const fresh = (goal: string, text: string) => ({ part: NEW, when: `Beside you, just before the goal about ${goal} comes up`, in: INTRO, text }) as const;
 const now = (goal: string, text: string) => ({ part: FREE, when: `You click on him, and your goal is ${goal}`, in: GEAR, text }) as const;
 const warn = (place: string, text: string) => ({ part: WARN, when: `You come close to ${place}, and your level is low for it. He says it once`, in: GEAR, text }) as const;
-const stones = (place: string, text: string) => ({ part: WARN, when: `You pass the old stones into ${place}, and haven’t beaten the Seamantis yet. After the first time there he takes turns between a few of these`, in: GEAR, text }) as const;
+const stones = (place: string, text: string) => ({ part: WARN, when: `You pass the old stones into ${place}, and your level is below that area’s. After the first time there he takes turns between a few of these`, in: GEAR, text }) as const;
 const how = (thing: string, text: string, where: readonly WimWorld[] = GEAR) => ({ part: HOW, when: `Under the list of what you still need: ${thing}`, in: where, text }) as const;
 
 /** The ids are saved, so never rename one. One whose words are gone from the game can go. */

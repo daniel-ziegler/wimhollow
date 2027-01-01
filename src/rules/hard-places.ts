@@ -10,7 +10,7 @@ import type { WimLineId } from './wim-lines';
 export interface HardPlace { /** From this level on Wim says nothing. */ readonly level?: number; readonly line: WimLineId }
 /** By how far out each lies and what lives there. */
 export const HARD = {
-  // The large ones, whose edge the old stones mark. Whoever passes those is warned every time, until they have beaten the Seamantis. Becca asked for that.
+  // The large ones, whose edge the old stones mark. Whoever passes those is warned every time while their level is below the area's (`isAbove`). Becca asked for that.
   hollow: { line: 'warn.hollow' }, giants: { line: 'warn.giants' }, brook: { line: 'warn.brook' }, birches: { line: 'warn.birches' }, flowers: { line: 'warn.flowers' },
   caps: { line: 'warn.caps' }, shelves: { line: 'warn.shelves' }, puffs: { line: 'warn.puffs' }, glow: { line: 'warn.glow' },
   // Everything past the bridges from the start, on land where a deep river runs around that.
@@ -75,6 +75,8 @@ export function pastStones(land: Pick<Land, 'map' | 'things'>, x: number, z: num
 }
 /** How hard it is there on such land: the levels that Becca gave the areas. */
 const LEVELS: { readonly [place in HardId]?: number } = { woods: 2.5, hollow: 3, giants: 4, birches: 4, brook: 4, flowers: 5, caps: 5, shelves: 5, puffs: 5, glow: 6 };
+/** Whether an area is above someone's level. Where Becca gave it two levels, the lower one counts: the woods are for level 2 and 3, so 2 is enough. */
+export const isAbove = (id: HardId, level: number) => Math.floor(LEVELS[id] ?? 1) > level;
 /** Only on land with a start of its own, and past it. Elsewhere it is the distance that counts, see features/tier-spread.ts. */
 export function levelThere(land: Pick<Land, 'map'>, x: number, z: number): number | null {
   if (!land.map.wild?.start) return null;

@@ -11,7 +11,7 @@ import type { GuideStep } from '../rules/features/guide-steps';
 import { REVIVE } from '../rules/features/revive';
 import { beatsOf, breathsOf, reading } from './beats';
 import { fightOf } from './fight';
-import { AT_STONES, HARD, hardAt, hardGround, isHarder, pastStones, type HardId, type HardPlace } from '../rules/hard-places';
+import { AT_STONES, HARD, hardAt, hardGround, isAbove, isHarder, pastStones, type HardId, type HardPlace } from '../rules/hard-places';
 import { levelOfFoe } from '../rules/features/tier-spread';
 import { mountainOf } from '../rules/mountain';
 import { mistOf } from './mist';
@@ -326,20 +326,20 @@ export class Companion {
   /** When you were last in each area with stones, and the one that you have just come to. */
   private readonly wasIn = new Map<HardId, number>(); private entered: { place: HardId; at: number } | null = null; /** The ground you were on when it last looked. undefined: it hasn't looked. */
   private ground: HardId | null | undefined; private stones = 0; private readonly met = new Set<HardId>();
-  /** Warns you one step before the old stones of a hard area, or walk in between them, every time until the Seamantis is beaten. */
+  /** Warns you one step before the old stones of a hard area, or walk in between them, every time while your level is below that area's. */
   private warnsAtStones(now: number, me: Spot, quiet: boolean) {
-    const here = hardGround(this.game.land, me.x, me.z), next = pastStones(this.game.land, me.x, me.z, this.pace), { ground } = this;
+    const here = hardGround(this.game.land, me.x, me.z), next = pastStones(this.game.land, me.x, me.z, this.pace), { ground } = this, { level } = standingOf(this.game);
     // Whoever turned back before it could say so passes them anew the next time.
     if (this.entered && this.entered.place !== here && this.entered.place !== next) { this.wasIn.delete(this.entered.place); this.entered = null; }
     for (const place of [here, next]) {
       if (!place) continue;
       // Whoever begins in there has passed none, and whoever comes out of a harder place needs no warning.
-      if ((place === next || (ground !== undefined && isHarder(ground, here))) && now - (this.wasIn.get(place) ?? -Infinity) > PACE.outside) this.entered = { place, at: now };
+      if (isAbove(place, level) && (place === next || (ground !== undefined && isHarder(ground, here))) && now - (this.wasIn.get(place) ?? -Infinity) > PACE.outside) this.entered = { place, at: now };
       this.wasIn.set(place, now);
     }
     this.ground = here;
     const { entered } = this;
-    if (!entered || this.free) return;
+    if (!entered) return;
     if (now - entered.at > PACE.late) { this.entered = null; return; }
     if (quiet || !this.here || (this.words && !this.brief)) return;
     const first = !this.met.has(entered.place);
