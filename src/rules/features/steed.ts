@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import { far, round } from '../numbers';
 import { cleanName } from '../protocol';
-import { crosses, passable, stands, STEED_FAST, STEED_PRICE } from '../steed';
+import { crosses, overPond, passable, stands, STEED_FAST, STEED_PRICE } from '../steed';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
@@ -15,6 +15,8 @@ export type SteedNews = { own: boolean; name?: string; bought?: true } | { back:
 
 /** What someone may be ahead of what is allowed, in tiles, for messages that come unevenly, and for how many seconds without a message they still count as riding. */
 const SLACK = 3.2, QUIET = 1.6;
+/** How much farther someone may come down who gets off over a pond: from the middle of the largest lake to its shore. */
+const LEAP = 40;
 /** The rules take so many steps to where someone said that they are, about as long as until the next message. */
 const GLIDES = 7;
 interface Ride { x: number; z: number; way: number; at: number; left: number }
@@ -66,7 +68,7 @@ export const steed: Feature = {
       return;
     }
     if (!isPlace(land, x, z) || !ownsSteed(adventure, player) || isDown(adventure, player)) return;
-    const to = { x: round(x), z: round(z as number) }, ride = rides.get(player), from = ride ?? player, most = SLACK + STEED_FAST * Math.min(QUIET, ride ? (adventure.now - ride.at) / 1000 : 0);
+    const to = { x: round(x), z: round(z as number) }, ride = rides.get(player), from = ride ?? player, most = SLACK + STEED_FAST * Math.min(QUIET, ride ? (adventure.now - ride.at) / 1000 : 0) + (ride && off === true && overPond(land, ride.x, ride.z) ? LEAP : 0);
     // It comes up beside whoever stands right at a wall or a tree, but not behind that.
     // No jumping ahead, no place where it couldn't stand, and through no wall.
     if (far(from, to) > most || !passable(land, to.x, to.z) || !(ride ? crosses(land, from, to) : land.reaches(from, to))) {
