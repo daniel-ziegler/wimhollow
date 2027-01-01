@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import { far, round } from '../numbers';
 import { cleanName } from '../protocol';
-import { crosses, onBridge, passable, STEED_FAST, STEED_PRICE } from '../steed';
+import { crosses, passable, stands, STEED_FAST, STEED_PRICE } from '../steed';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
@@ -34,8 +34,8 @@ export function giveSteed(adventure: Adventure, player: Player, bought = false) 
 
 const isPlace = (land: Adventure['land'], x: unknown, z: unknown): x is number => typeof x === 'number' && typeof z === 'number' && Number.isFinite(x) && Number.isFinite(z) && x >= 0 && z >= 0 && x < land.map.size && z < land.map.size;
 
-/** On foot from here on. A bridge over water is no place to put something, so `moveTo` would take them to the bank. */
-const getOff = (adventure: Adventure, player: Player, x: number, z: number) => { rides.delete(player); if (onBridge(adventure.land, x, z) && adventure.land.canWalk(x, z)) adventure.carry(player, x, z, player.facing); else adventure.moveTo(player, x, z); };
+/** On foot from here on. A bridge and the rim of a cliff are no places to put something, so `moveTo` would take them away from there. */
+const getOff = (adventure: Adventure, player: Player, x: number, z: number) => { rides.delete(player); if (stands(adventure.land, x, z)) adventure.carry(player, x, z, player.facing); else adventure.moveTo(player, x, z); };
 
 export const steed: Feature = {
   gear: true,

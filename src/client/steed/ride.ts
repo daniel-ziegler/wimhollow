@@ -1,7 +1,7 @@
 // The Spirit Mount to ride: where it is, how it runs, and how it comes and goes. The drawing and the buttons share it.
 import type { Game } from '../game';
 import { CLIMB_BRIDGE, fromMountain } from '../../rules/mountain';
-import { around, onBridge, passable, STEED_FAST } from '../../rules/steed';
+import { around, onBridge, passable, stands, STEED_FAST } from '../../rules/steed';
 import { footingAt } from '../view/forest/soil';
 
 const { PI, sin, cos, min, max, abs, exp, hypot, atan2 } = Math;
@@ -19,8 +19,6 @@ export class Spring { v = 0; constructor(public x: number, readonly firm: number
 const STEP = 0.36;
 /** Whether there is nothing here that it would have to leap over. */
 const plain = (land: Game['land'], x: number, z: number) => { if (land.isFree(x, z)) return true; if (!passable(land, x, z)) return false; return around(land, x, z).low.every(s => s.high <= STEP); };
-/** Whether a person can stand here as they get off it: on the middle of a bridge too, which counts as water for whatever is put down. */
-const stands = (land: Game['land'], x: number, z: number) => land.isFree(x, z) || (onBridge(land, x, z) && passable(land, x, z));
 /** The long one over to the mountain, which is a part of its land and not of the rivers'. */
 const CLIMBS = (() => { const { foot, ends } = CLIMB_BRIDGE, a = fromMountain(foot.u, foot.v), b = fromMountain(ends.u, ends.v), far = hypot(b.x - a.x, b.z - a.z); return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, cos: (b.x - a.x) / far, sin: (a.z - b.z) / far, long: far / 2 - 1, wide: 1.6 }; })();
 /** Where to head for whoever wants to go across a bridge that they are on or right in front of: along its middle, because it is narrow and people steer with eight directions. */
