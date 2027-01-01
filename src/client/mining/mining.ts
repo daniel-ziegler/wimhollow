@@ -89,7 +89,7 @@ interface Rock {
   /** The corner that glints, and since when. */ glint: { corner: number; at: number } | null;
   /** Light in the cracks after a good blow. */ shine: number;
 }
-interface Blow { rock: Rock; corner: number; aim: Aim; quality: Quality; streak: number; /** How far the rock is after it. */ work: number; from: number; /** When it began, and how far the tool was up again by then. */ begun: number; had: number; strain: number; /** Which way they looked before. */ turn: number; /** The rock is too hard for the pickaxe. */ bounces?: true }
+interface Blow { rock: Rock; corner: number; aim: Aim; quality: Quality; streak: number; /** How far the rock is after it. */ work: number; from: number; /** When it began, and how far the tool was up again by then. */ begun: number; had: number; strain: number; /** Which way they looked before. */ turn: number; /** It was heard coming down. */ swung?: true; /** The rock is too hard for the pickaxe. */ bounces?: true }
 /** Someone with a pickaxe in their hands. */
 interface Miner { /** How far the tool is out, from 0 on the back to 1 in the hand. */ out: number; /** Nothing of it shows. */ rests: boolean; pick: PickId; arm: { up: number; strain: number }; turn: number; blow: Blow | null; /** The last blow, while the pickaxe is still in the rock or on its way up. */ last: { aim: Aim; at: number; holds: number; lift: number; flung?: true } | null; rock: Rock | null; touched: number }
 /** How far the pickaxe is out of the rock again, from 0 to 1. */
@@ -311,7 +311,6 @@ export class Mining implements Scene {
     const { me, mine } = this; this.going = null;
     if (!me || mine.blow || mine.last?.flung && this.now < mine.last.at + FEEL.flung * 0.7) return;
     this.start(me, mine, rock, 'early', 0, rock.work, 0); mine.blow!.bounces = true; mine.rock = null;
-    this.sounds.near(1); this.sounds.swing(PICKS[mine.pick].heavy);
   }
   /** It landed there: the pickaxe is thrown back, and the rock hardly moves. */
   private bounced(m: Miner, { rock, corner, aim }: Blow) {
@@ -342,7 +341,6 @@ export class Mining implements Scene {
     this.streak = isGood(quality) ? before + 1 : 0;
     this.links?.strike(rock.id, off);
     this.start(me, mine, rock, quality, this.streak, work, mine.arm.strain);
-    this.sounds.near(1); this.sounds.swing(PICKS[mine.pick].heavy);
   }
   /** The rock in reach becomes the one people work at, from where they stand. */
   private adopt(rock: Rock) {
@@ -572,6 +570,8 @@ export class Mining implements Scene {
     let lean = 0;
     const lunge = (blow ?? last)?.aim.lunge;
     if (blow && now >= blow.from) {
+      // It may have to be raised first, so the air is heard only as it comes down.
+      if (own && !blow.swung) { blow.swung = true; this.sounds.near(1); this.sounds.swing(PICKS[m.pick].heavy); }
       const t = clamp((now - blow.from) / FEEL.fall); lean = t;
       arm.up = 1; m.turn = blow.turn + wrap(blow.aim.turn - blow.turn) * smooth(t); who.pose = falling(t, blow.aim, blow.strain, m.turn);
     } else if (last && now < last.at + last.holds) { who.pose = biting(last.aim, (now - last.at) / last.holds); m.turn = last.aim.turn; lean = 1; arm.up = 1; }

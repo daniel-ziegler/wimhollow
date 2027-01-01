@@ -380,8 +380,9 @@ export abstract class Boss {
     for (const w of due) if (!this.gone && this.act !== 'beaten' && (this.act === before || (w.loose && (w.others || !this.stunned)))) w.then(this.placed(w));
     if (this.act === before) this.play();
     if (this.gone) return;
-    adventure.land.setBodies(bodiesOf(this.kind), [...this.solids(), ...((this.act === 'beaten' && this.now >= this.farewell.stands) || this.light ? [] : [{ x: this.x, z: this.z, radius: this.body }])]);
-    for (const p of adventure.players.values()) { const at = { x: p.x, z: p.z }; if (adventure.land.keepOut(at)) adventure.moveTo(p, at.x, at.z); }
+    // Where the browsers hear that it is, or else everyone beside it would be moved by a hair again and again.
+    adventure.land.setBodies(bodiesOf(this.kind), [...this.solids(), ...((this.act === 'beaten' && this.now >= this.farewell.stands) || this.light ? [] : [{ x: round(this.x), z: round(this.z), radius: this.body }])]);
+    adventure.keepAllOut();
     if (this.act !== before || this.step % (this.act === 'home' ? 20 : 2) === 0) this.share();
   }
 

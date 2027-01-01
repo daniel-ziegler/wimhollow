@@ -65,3 +65,17 @@ it('shows friends at an even pace when their steps come two at once, and never o
   // One leap, and nothing in between.
   expect(steps.filter(s => s > 0.1 && s < 29)).toEqual([]); expect(steps.filter(s => s >= 29)).toHaveLength(1);
 });
+
+it('lets a blow that throws you glide, though the server tells it step by step', () => {
+  const game = new Game('valley-1', () => true);
+  game.receive({ t: 'welcome', you: 1, tick: 0, players: [{ id: 1, name: '1', look: 0, x: 20, z: 22, facing: 0 }], objects: [] } as never, 0);
+  const went: number[] = []; let was = 20, x = 20;
+  for (let now = 10; now < 800; now += 10) {
+    // Fast at first and then slower, as World.push does it.
+    if (now % 50 === 0 && now <= 400) { x += 0.06 * (9 - now / 50); game.receive({ t: 'tick', tick: now / 50, moved: [[1, x, 22, 0]] } as never, now); }
+    game.advance(now, 10, () => null); went.push(game.drawnAt.x - was); was = game.drawnAt.x;
+  }
+  expect(game.drawnAt.x).toBeCloseTo(x, 2); expect(Math.min(...went)).toBeGreaterThan(-1e-4);
+  // Once at full speed it only gets slower, or nearly so: no jerk with each step.
+  const top = went.indexOf(Math.max(...went)); for (let i = top + 1; i < went.length; i++) expect(went[i]! - went[i - 1]!).toBeLessThan(0.006);
+});
