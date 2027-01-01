@@ -103,6 +103,8 @@ export function memoryScene(app: App) {
       const since = t - (i === 0 ? 0 : SCENE.song + i * SCENE.each), next = i + 1 < slides.length ? t - SCENE.song - (i + 1) * SCENE.each : 0;
       slide.style.visibility = since >= 0 && next < SCENE.blends ? 'visible' : 'hidden';
       slide.style.opacity = String(i === 0 ? 1 : ease(since / SCENE.blends));
+      // His words are gone before the next picture brings its own, so that two rows never lie over each other.
+      words.style.opacity = i + 1 < slides.length ? String(1 - ease((next + SCENE.words) / SCENE.words)) : '1';
       [...words.children].forEach((row, n) => { (row as HTMLElement).style.opacity = String(ease((since - (i === 0 ? SCENE.song - SCENE.first : 0) - SCENE.first - n * SCENE.second) / SCENE.words)); });
     });
     skip.style.opacity = t < ends ? '' : '0';

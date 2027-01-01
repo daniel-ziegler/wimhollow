@@ -27,6 +27,8 @@
   /* Above the signs that stand over the tools. */
   #hud:has(.unfold):has(:is(#hotbar, #worn, #tracks) .call):not(.unfolds) #gathered { margin-bottom: 7.4rem; }
   .by-touch #hud:has(.unfold) #gathered { padding: 0 84px 0 10px; }
+  /* Above the sign beside the pendant's button, which says once how to use it. */
+  .by-touch #hud:has(.unfold):has(#pendant:not([data-call=""])[data-call]):not(.unfolds) #gathered { margin-bottom: calc(7.4rem + 84px); }
   /* Beside the small tools at the left, not behind them. */
   #hud:has(.unfold):has(.kit .slot:not(.bare)):not(.unfolds) #gathered { padding-left: 80px; }
   #hud:has(.unfold):has(.unfold):has(#build:not([hidden])) #gathered { margin-bottom: calc(124px + 8.8rem); }

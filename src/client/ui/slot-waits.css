@@ -9,6 +9,8 @@
 .with-abilities #worn { z-index: 1; }
 
 /* A shade that uncovers the picture like the hand of a clock. */
+/* What is drawn on a round button stays with it, under any window that opens over it. */
+:is(.ability, #dash) { isolation: isolate; }
 :is(#worn, .ability, #dash) .wait { --full: inherit; position: absolute; z-index: 1; inset: 0; border-radius: inherit; pointer-events: none; }
 :is(#worn .slot, .right-click, .ability, .with-abilities #dash).waiting .wait { background: conic-gradient(transparent calc(var(--full) * 1turn), rgb(29 24 48 / .62) 0); }
 :is(#worn, .ability, #dash) .left { position: absolute; z-index: 2; inset: calc(8 * var(--p)) 0 0; display: grid; place-items: center; color: #fff8e4; font: 600 max(56 * var(--p), 1.15rem)/1 Fredoka, sans-serif; font-variant-numeric: tabular-nums; -webkit-text-stroke: .28rem #1d1830; paint-order: stroke fill; pointer-events: none; }
