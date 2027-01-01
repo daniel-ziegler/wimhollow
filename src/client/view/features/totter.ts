@@ -174,7 +174,7 @@ export class TotterFigure {
       case 'wind': { const q = clamp(t / wind), e = out3(clamp(q * 1.7)); lean = -e; tall = 1 - 0.09 * e; shake = Math.sin(now * 0.055) * 0.016 * q; up = 1.3; if (shows) { lean = -1.3 * e; tall = 1 + 0.1 * e; up = 1.5; } break; }
       case 'bounce': { const q = clamp(t / (bounce * 0.62)), e = out3(q); lean = mix(1, -0.9, e); reach = 1 - e; y = Math.sin(q * Math.PI) * 0.34; tall = 1 + 0.12 * Math.sin(q * Math.PI); up = 1.3; if (shows) { lean = mix(1, -1.3, e); tall += 0.1 * e; up = 1.5; } break; }
       // The second slam comes late: the tower holds back and trembles, until the cap it threw up is down again.
-      case 'crouch': { const e = out3(clamp(t / 260)); lean = mix(1, -1, e); reach = 1 - e; tall = 1 - 0.08 * e; shake = Math.sin(now * 0.055) * 0.016 * clamp(t / late); up = 1.3; tossed = Math.sin(clamp((t - 120) / (late - 120)) * Math.PI) * 1.5; break; }
+      case 'crouch': { const e = smooth(clamp(t / 300)); lean = mix(1, -1, e); reach = 1 - e; tall = 1 - 0.08 * e; shake = Math.sin(now * 0.055) * 0.016 * clamp(t / late); up = 1.3; tossed = Math.sin(clamp((t - 120) / (late - 120)) * Math.PI) * 1.5; break; }
       case 'pounce': {
         const q = clamp(t / fall), after = clamp((t - fall) / 160);
         lean = q < 1 ? mix(shows ? -1.3 : -1, 1, q * q) : 1 - 0.1 * Math.sin(after * Math.PI); reach = q; mood = 'slam'; up = 1.4;
