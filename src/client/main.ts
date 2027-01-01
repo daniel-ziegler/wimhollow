@@ -77,7 +77,10 @@ import { Loading } from './ui/loading';
 import { showUpdate } from './ui/updated';
 import { Waking } from './ui/waking';
 import { canDraw, Lost } from './ui/lost';
-import { hurry } from './view/ahead';
+import { hurry, meanwhile } from './view/ahead';
+import { BOSSES } from './view/features/bosses';
+import { CREATURES } from './view/features/figures';
+import { stampsAhead } from './view/forest/stamp-maker';
 import { awaitingPictures, fetchPictures } from './view/pictures';
 import type { ForestSettings } from './view/forest/style';
 import { ringed } from './view/forest/plants';
@@ -143,7 +146,7 @@ let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: 
 // full), then the screen for your look if you have none yet, then the world. Whatever takes long is made behind the loading screen, in steps, so that nothing stutters once it is gone.
 const loading = new Loading();
 fetchPictures();
-const ahead = madeAhead(world, alone || KEEPS, !alone);
+const ahead = madeAhead(world, alone || KEEPS, !alone), stamps = world === 'main' || isLone(world) ? null : stampsAhead();
 /** Worlds of the lab have hardly any trees. */
 const trees = world === 'main' || isLone(world) ? null : growTrees();
 if (OURS && !TRY) void askWimLines();
@@ -174,8 +177,12 @@ if (FRIENDS !== null && chosen === null) location.replace(START);
 const hot = window.claude?.hot, keptBefore = new Promise<unknown>(done => { if (alone && hot?.ready) hot.ready(done); else done(null); });
 
 await loading.step('Growing the forest…', 0.3, 1);
+const spare = ADVENTURES[world] ? [...CREATURES, ...(APART ? [] : BOSSES)] : [];
+await meanwhile(ahead, spare);
 const { name: landName, map: landMade, begins } = await ahead;
 const game = new Game(landName, message => connection?.send(message) ?? false, ADVENTURES[world]?.gear, ADVENTURES[world]?.intro, landMade);
+if (stamps) await meanwhile(stamps, spare);
+await stamps;
 if (game.intro) ringed.around = game.land.map.mantis ?? null;
 await loading.step('Growing the forest…', 0.55, 1.5);
 const lost = new Lost(canvas, alone);
@@ -259,7 +266,10 @@ await trees; view.forest?.standTrees();
 // What a forest without a worker still has to do itself.
 await wake();
 await loading.step('Lighting the fireflies…', 0.92, 2);
-await view.ready(10_000);
+// Browsers build that beside the page, which has time for the bosses then.
+const lit = view.ready(10_000);
+await meanwhile(lit, spare);
+await lit;
 await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 + 0.07 * done, 0.1), 15_000);
 await hover?.warm(adventuring!.creatures, 5_000);
 if (adventuring) adventuring.creatures.length = 0;
