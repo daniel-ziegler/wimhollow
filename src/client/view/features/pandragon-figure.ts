@@ -63,7 +63,10 @@ export class PandragonFigure extends BossFigure {
   private readonly wings = [0, 1].map(() => this.joint(this.inside)); private readonly flowers: THREE.Object3D[];
   private readonly chest = this.joint(this.inside);
   /** The body: the corners as if it were straight, and the shape that is bent. */
-  private readonly body: THREE.BufferGeometry; private readonly rest: { at: Float32Array; normal: Float32Array; out: Float32Array; s: Float32Array };
+  private readonly body: THREE.BufferGeometry; /** s: how far along it each corner is. bone, part: between which two spots of the curve, and how near to the second. round: how much its belly's roundness moves it. */
+  private readonly rest: { at: Float32Array; normal: Float32Array; out: Float32Array; bone: Uint16Array; part: Float64Array; round: Float64Array };
+  /** Each spot of the curve as plain numbers: to its side, up, along, and where it is. */
+  private readonly bones = new Float64Array(STEPS * 12); private readonly between = new Float64Array(12);
   private readonly spots = Array.from({ length: STEPS }, () => ({ p: new THREE.Vector3(), t: new THREE.Vector3(), u: new THREE.Vector3(), s: new THREE.Vector3() }));
   private readonly curve = new THREE.CatmullRomCurve3(Array.from({ length: POINTS }, () => new THREE.Vector3()));
   private readonly flick = new Springy(0, 90, 7); private blooming = 0; private droop = 0; private spun = 0; private yaw = 0; private stage = 1;
@@ -72,7 +75,7 @@ export class PandragonFigure extends BossFigure {
     this.body = join(bodyShapes()); this.body.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 4, 0), 16);
     const copy = (name: string) => Float32Array.from(this.body.getAttribute(name).array), at = copy('position'), s = new Float32Array(at.length / 3);
     for (let i = 0; i < s.length; i++) { s[i] = Math.min(1, Math.max(0, at[i * 3 + 2]! / LONG)); at[i * 3 + 2]! -= s[i]! * LONG; }
-    this.rest = { at, normal: copy('normal'), out: copy('aOut'), s };
+    this.rest = { at, normal: copy('normal'), out: copy('aOut'), bone: Uint16Array.from(s, v => Math.min(STEPS - 2, Math.floor(v * (STEPS - 1)))), part: Float64Array.from(s, v => v * (STEPS - 1) - Math.min(STEPS - 2, Math.floor(v * (STEPS - 1)))), round: Float64Array.from(s, v => Math.exp(-(((v - 0.2) / 0.15) ** 2))) };
     for (const name of ['position', 'normal', 'aOut']) (this.body.getAttribute(name) as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage);
     this.add(this.inside, this.body);
     const big = this.joint(this.head); big.scale.setScalar(1.24);
@@ -118,19 +121,22 @@ export class PandragonFigure extends BossFigure {
       f.u.y += 0.14 * (1 - Math.abs(f.t.y));
       f.u.addScaledVector(f.t, -f.u.dot(f.t)).normalize(); f.s.crossVectors(f.u, f.t);
     }
-    const names = ['position', 'normal', 'aOut'] as const, from = [rest.at, rest.normal, rest.out];
-    names.forEach((name, n) => {
-      const attribute = body.getAttribute(name) as THREE.BufferAttribute, to = attribute.array as Float32Array, own = from[n]!;
-      for (let i = 0; i < rest.s.length; i++) {
-        const at = rest.s[i]! * (STEPS - 1), k = Math.min(STEPS - 2, Math.floor(at)), q = at - k, a = spots[k]!, b = spots[k + 1]!, wide = n ? 1 : 1 + puff * Math.exp(-(((rest.s[i]! - 0.2) / 0.15) ** 2));
-        const x = own[i * 3]! * wide, y = own[i * 3 + 1]! * wide, z = own[i * 3 + 2]!, j = i * 3;
-        to[j] = x * (a.s.x + (b.s.x - a.s.x) * q) + y * (a.u.x + (b.u.x - a.u.x) * q) + z * (a.t.x + (b.t.x - a.t.x) * q);
-        to[j + 1] = x * (a.s.y + (b.s.y - a.s.y) * q) + y * (a.u.y + (b.u.y - a.u.y) * q) + z * (a.t.y + (b.t.y - a.t.y) * q);
-        to[j + 2] = x * (a.s.z + (b.s.z - a.s.z) * q) + y * (a.u.z + (b.u.z - a.u.z) * q) + z * (a.t.z + (b.t.z - a.t.z) * q);
-        if (!n) { to[j]! += a.p.x + (b.p.x - a.p.x) * q; to[j + 1]! += a.p.y + (b.p.y - a.p.y) * q; to[j + 2]! += a.p.z + (b.p.z - a.p.z) * q; }
-      }
-      attribute.needsUpdate = true;
-    });
+    const { bones } = this;
+    spots.forEach(({ s: a, u, t, p }, i) => bones.set([a.x, a.y, a.z, u.x, u.y, u.z, t.x, t.y, t.z, p.x, p.y, p.z], i * 12));
+    const [at, normal, out] = (['position', 'normal', 'aOut'] as const).map(name => { const a = body.getAttribute(name) as THREE.BufferAttribute; a.needsUpdate = true; return a.array as Float32Array; }) as [Float32Array, Float32Array, Float32Array];
+    const { at: restAt, normal: restNormal, out: restOut, round, bone, part } = rest, m = this.between;
+    // Corners that lie equally far along it share their place on the curve, which is most of the work.
+    for (let i = 0, last = -1, share = -1; i < bone.length; i++) {
+      const k = bone[i]!, q = part[i]!, j = i * 3;
+      if (k !== last || q !== share) { last = k; share = q; for (let n = 0; n < 12; n++) { const a = bones[k * 12 + n]!; m[n] = a + (bones[k * 12 + 12 + n]! - a) * q; } }
+      const sx = m[0]!, sy = m[1]!, sz = m[2]!, ux = m[3]!, uy = m[4]!, uz = m[5]!, tx = m[6]!, ty = m[7]!, tz = m[8]!, wide = 1 + puff * round[i]!;
+      let x = restAt[j]! * wide, y = restAt[j + 1]! * wide, z = restAt[j + 2]!;
+      at[j] = x * sx + y * ux + z * tx + m[9]!; at[j + 1] = x * sy + y * uy + z * ty + m[10]!; at[j + 2] = x * sz + y * uz + z * tz + m[11]!;
+      x = restNormal[j]!; y = restNormal[j + 1]!; z = restNormal[j + 2]!;
+      normal[j] = x * sx + y * ux + z * tx; normal[j + 1] = x * sy + y * uy + z * ty; normal[j + 2] = x * sz + y * uz + z * tz;
+      x = restOut[j]!; y = restOut[j + 1]!; z = restOut[j + 2]!;
+      out[j] = x * sx + y * ux + z * tx; out[j + 1] = x * sy + y * uy + z * ty; out[j + 2] = x * sz + y * uz + z * tz;
+    }
   }
   /** wide: how far its small round mouth opens. puffed: how full its cheeks are of air, both from 0 to 1. */
   private opens(wide: number, puffed: number, seconds: number) {

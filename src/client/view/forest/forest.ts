@@ -1079,7 +1079,13 @@ export class ForestView implements LandView {
   /** Everything of the land itself that shines at night. */
   lamps(): Lamp[] { return [...this.chunks.values()].flatMap(c => c.lamp ?? []).concat(this.hollow?.lamps ?? [], this.areas?.lamps ?? [], this.rareLamps, this.mountain?.lamps ?? []); }
   /** Where the moon shows in the water around a place. */
-  moonsNear(x: number, z: number) { const far = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z); return this.moons.filter(m => Math.abs(m.x - x) < 40 && Math.abs(m.z - z) < 40 && far(m) < 40).sort((a, b) => far(a) - far(b)); }
+  moonsNear(x: number, z: number) {
+    const far = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z), { moonlit } = this;
+    // There are many in a large land, so those a bit further around are only looked for again after some steps.
+    if (!(Math.abs(x - moonlit.x) < 8 && Math.abs(z - moonlit.z) < 8)) { moonlit.x = x; moonlit.z = z; moonlit.moons = this.moons.filter(m => Math.abs(m.x - x) < 48 && Math.abs(m.z - z) < 48); }
+    return moonlit.moons.filter(m => far(m) < 40).sort((a, b) => far(a) - far(b));
+  }
+  private readonly moonlit = { x: Infinity, z: Infinity, moons: [] as { x: number; z: number; size: number }[] };
 
   /** Lights up what a tap would fell. */
   point(item: Scenery | null) { this.paint.values.uPick.value.set(item?.x ?? 1e6, item?.z ?? 1e6); }
