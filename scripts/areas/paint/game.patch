@@ -69,8 +69,8 @@ index de38102..1652fd2 100644
          if (vInk < -2.5) { o = shown(inMist(inLight(texture(uRocks, vUv).rgb*vColor, vLight.rgb), vLight.a), 1.); return; }
          if (vInk < -.5) { vec3 c = bark(normalize(vWay), vUv, vHigh, vTree, vCalm)*under*vColor;
            // Earth clings to the lowest part.
--          float dusty = vHigh + (ns(vUv*4. + vTree*90.) - .5)*.2; c = mix(c, vDusk > .5 ? vec3(.055, .03, .14) : mix(uGround[2], vec3(.2, .095, .045), .5)*.72, .5*smoothstep(.36, .3, dusty) + .2*smoothstep(.27, .22, dusty)); o = shown(inMist(inLight(c, vLight.rgb), vLight.a), 1.); return; }
-+          float dusty = vHigh + (ns(vUv*4. + vTree*90.) - .5)*.2; c = mix(c, vDusk > .5 ? vec3(.055, .03, .14) : mix(uGround[2], vec3(.2, .095, .045), .5)*.72, (.5*smoothstep(.36, .3, dusty) + .2*smoothstep(.27, .22, dusty))*${(globalThis as any).__mossy ? '.25' : '1.'}); o = shown(inMist(inLight(c, vLight.rgb), vLight.a), 1.); return; }
+-          float dusty = vHigh + (ns(vUv*4. + vTree*90.) - .5)*.2; c = mix(c, vDusk > .5 ? vec3(.075, .037, .036) : mix(uGround[2], vec3(.2, .095, .045), .5)*.72, .5*smoothstep(.36, .3, dusty) + .2*smoothstep(.27, .22, dusty)); o = shown(inMist(inLight(c, vLight.rgb), vLight.a), 1.); return; }
++          float dusty = vHigh + (ns(vUv*4. + vTree*90.) - .5)*.2; c = mix(c, vDusk > .5 ? vec3(.075, .037, .036) : mix(uGround[2], vec3(.2, .095, .045), .5)*.72, (.5*smoothstep(.36, .3, dusty) + .2*smoothstep(.27, .22, dusty))*${(globalThis as any).__mossy ? '.25' : '1.'}); o = shown(inMist(inLight(c, vLight.rgb), vLight.a), 1.); return; }
          leafLine = uTreeLine; vec4 c = stamp(vUv, vColor, vColor); c.rgb = softly(c.rgb, platter(vUv)*.75); o = shown(inMist(inLight(c.rgb, vLight.rgb), vLight.a), c.a); }`, true, marks(TREE)),
  
      /** Marks on the ground show on it as they do on the ground itself. */
