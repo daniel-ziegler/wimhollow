@@ -23,4 +23,5 @@
 /* Between a rock and a tree, the one about the tree stands in the same place. */
 :root:has(#chopping .how:not([hidden])) #mining .how { display: none; }
 @media (max-width: 560px) { #mining .how { bottom: 40%; } }
+@media (max-width: 560px) { .by-touch #mining .how { bottom: min(300px, 40%); } }
 @media (prefers-reduced-motion: reduce) { #mining .struck, #mining .struck.shows, #mining .found, #mining .found.shows { transition: opacity .1s; } }

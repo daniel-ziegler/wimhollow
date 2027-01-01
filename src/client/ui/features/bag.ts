@@ -567,15 +567,15 @@ export const bag: StartScreen = app => {
     if (!has(id) || busy() && !open) return;
     leaveBench();
     if (chest()) show(false);
-    if (!open) show(true, true);
     carry.let(); shown = dish = find = null; trail = []; note = '';
     if (id === 'professions') trade = firstCraft();
-    page = id; draw();
+    // The page comes first, so that the bag doesn't draw the one it showed last before this one.
+    page = id; if (open) draw(); else show(true, true);
   }
   /** The button for all menus: opens them at the first, or closes them. */
   const allOfThem = () => { if (open && !chest()) show(false); else openMenu('board'); };
   /** The outfits, from the small picture of you in the inventory. */
-  function openOutfits() { show(true, true); seen = clad(); seenFor = 0; page = 'outfits'; draw(); }
+  function openOutfits() { page = 'outfits'; if (open) { seen = clad(); seenFor = 0; draw(); } else show(true, true); }
   /** Whether something is after you, or you fought a moment ago. */
   const fights = () => inFight() || fightOf(game).hunted(game.you, game.position.x, game.position.z);
   function unfold(value: boolean) {

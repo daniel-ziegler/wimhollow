@@ -19,6 +19,7 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
   'too-hard': 'You have only stone tools. Hit a purple tree and a silver rock: they bounce off, and you read what you need.',
   'starlit-fruits': 'Plant a dewberry or a heartbeet in the empty garden plot. Then tap a Starlit Fruit in your bar and use it on the plant.',
   'ghost-gardener': 'Stand beside the garden and watch: your ghost harvests what is ripe, plants it again and puts it all into the chest.',
+  'garden-feel': 'Tap Pick over the four heartbeets in front of you. Then tap Plant and choose seeds, walk to the pond to fill your pail, and water them.',
   'big-harvest': 'Pick the four heartbeets in front of you, the huge one too. Then tap Menus and Professions, and pick any one more for Farming.',
   'gathering-levels': 'Tap Menus and Professions, and pick one for Gathering at each level and any one more at 16. Then go chop and mine.',
   'hold-to-eat': 'Tap the plain Nutshell Pie in your bar and hold the button over your head until its ring is full. Then eat the tasty one: the card says what it takes the place of.',
