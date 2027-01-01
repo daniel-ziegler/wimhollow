@@ -32,7 +32,7 @@ float sole(vec2 p) { return min(length((p - vec2(0., .28))/vec2(.62, .56)), leng
 void main() { float d = sole(vAt), e = fwidth(d) + 1e-3, in_ = 1. - smoothstep(-e, e, d), rim = (1. - smoothstep(.16 - e, .16 + e, d))*(1. - in_);
   // Pressed in, so the edge toward the sun lies in the shade and the far one catches light.
   float deep = smoothstep(-.05, .22, sole(vAt + vec2(.16, -.2)) + .12); vec3 c = mix(vec3(.56, .65, .84), vec3(.41, .50, .73), deep*in_); c = mix(vec3(1.), c, in_);
-  o = vec4(screen(mountainLight(c, lightOn(vWorld))), (in_*.8 + rim*.55)*vShown); if (o.a < .01) discard; }`, { uTime: this.time }, { transparent: true, depthWrite: false }));
+  o = vec4(screen(mountainLight(c, lightOnLand(vWorld))), (in_*.8 + rim*.55)*vShown); if (o.a < .01) discard; }`, { uTime: this.time }, { transparent: true, depthWrite: false }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = -1; // under everyone
   }
 

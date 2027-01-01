@@ -32,8 +32,8 @@ const AWAKE = WHO === 'good' ? 0.8 : 0.5, ROLES = ['Tank', 'Healer', 'Sword', 'A
 const CAMPS = { count: 1, xp: 350, late: 550, seconds: 150 + 90 };
 /** What the best boards need on top of the good ones of level 10 (best_tank and so on in feel-try.ts). */
 const BEST: Record<(typeof ROLES)[number], ItemId[]> = {
-  Tank: ['lightning_patch', 'quick_feather', 'life_patch', 'full_moon', 'bramble_thorn', 'acorn_rattle'], Healer: ['hand_mirror', 'tinderbox', 'lightning_patch', 'bramble_thorn'],
-  Sword: ['lucky_penny', 'bramble_thorn', 'seedling'], Archer: ['pinwheel', 'fairy_ring', 'gem_heart', 'quilted_heart', 'puffcap'],
+  Tank: ['greater_lightning', 'quick_feather', 'life_patch', 'full_moon', 'bramble_thorn', 'acorn_rattle'], Healer: ['greater_life', 'hand_mirror', 'tinderbox', 'lightning_patch', 'bramble_thorn'],
+  Sword: ['greater_fire', 'lucky_penny', 'bramble_thorn', 'seedling'], Archer: ['greater_lightning', 'pinwheel', 'fairy_ring', 'gem_heart', 'quilted_heart', 'puffcap'],
 };
 const recipeOf = (item: ItemId) => recipesOf(true).find(id => RECIPES[id].makes === item);
 const WORTH: Record<string, number> = { pale_silk: 1, blue_silk: 4, violet_silk: 16, golden_silk: 64 };

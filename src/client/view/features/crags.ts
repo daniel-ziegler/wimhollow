@@ -326,7 +326,7 @@ function live(game: Game): Scene {
         case 'numb': if (m.left > 0) numb.set(m.who, { ends: now + m.left, next: 0, side: 1 }); else numb.delete(m.who); break;
         case 'aim': case 'blast': {
           const way: Way = Array.from({ length: m.way.length / 2 }, (_, i) => ({ x: m.way[i * 2]!, z: m.way[i * 2 + 1]! }));
-          if (m.t === 'aim') { const imp = fight.imps.get(m.by); if (imp?.kind === 'oompaw') { const s = staves.get(m.by) ?? stave(m.by); if (m.still) s.still = way.length ? way : null; else s.way = way; } } else { blastOff(way, now); sound('blast', way[0]!); }
+          if (m.t === 'aim') { const imp = fight.imps.get(m.by); if (imp?.kind === 'oompaw') { const s = staves.get(m.by) ?? stave(m.by); if (m.still) s.still = way.length ? way : null; else s.way = way; } } else { const imp = fight.imps.get(m.by); if (imp) imp.blewAt = now; blastOff(way, now); sound('blast', way[0]!); }
           break;
         }
         case 'coat': if (m.at) { const owner = fight.imps.get(m.by); coats.set(m.by, { x: m.at[0], z: m.at[1], from: owner ? { x: owner.x, z: owner.z } : { x: m.at[0], z: m.at[1] }, at: now }); } else coats.delete(m.by); break;

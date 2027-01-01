@@ -11,10 +11,11 @@ import { BEGIN, isFight, keepTrying, tryFight } from '../rules/features/crags-tr
 import { clearingOf, keepTryingOffhand, prepareOffhands, trialOf, tryOffhand } from '../rules/features/offhands-try';
 import { askChests, tryChests } from '../rules/features/chest-try';
 import { layProps } from '../rules/features/props-try';
-import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, sewnFeel, sewnNow, wearFeel } from '../rules/features/feel-try';
+import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, sewnFeel, sewnNow, wearFeel, type SewnId } from '../rules/features/feel-try';
 import { Endless } from '../rules/features/endless';
 import { askFood, type FoodAsk } from '../rules/features/food-try';
 import { startTrails } from '../rules/features/glow-trail';
+import { prepareLeads } from '../rules/features/leads-try';
 import { forgetBuilds, startBuilds } from '../rules/features/builds';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
@@ -36,6 +37,8 @@ import { isItemId, isRecipeId, isWearSlot, type ItemId, type Items } from '../ru
 import { difficultyOf, setDifficulty, type Difficulty } from '../rules/features/difficulty';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
+import { WAYS } from '../rules/patch-ways';
+import { prepareWays } from '../rules/features/ways-try';
 import { tryMaps } from '../rules/features/weapon-maps-try';
 import { tryTray } from '../rules/features/tray-try';
 import { tryFurnish } from '../rules/features/furnish-try';
@@ -61,6 +64,8 @@ import { ADVENTURES, WORLDS, type WorldName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
 import type { NewWorld } from '../server/new-world';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
+import { respot } from '../rules/features/patchwork';
+import { isSpotsOn } from '../rules/patch-spots';
 import { askedOf, beLevel, fightBetween, isWay, keepTryingBetween, layWay, prepareBetween } from '../rules/features/between-try';
 import { endToad, hitToad, nearlyBeaten, toadOf, wakeToad } from '../rules/features/toad';
 import type { ThingKind } from '../rules/things';
@@ -163,6 +168,7 @@ export class Alone {
       felled: id => { if (arrived) tell({ t: 'felled', id }); }, grown: ids => { if (arrived) tell({ t: 'grown', ids }); },
       tell: (message, to) => { if (!arrived) return; this.helpers?.hear(message); if (!to || to === this.you) tell(structuredClone(message)); },
     }, extra.testing, extra.gear, extra.intro) : null;
+    if (this.adventure && query.has('ways')) WAYS.add(this.adventure);
     this.you = this.world.join('You', 0, at && { ...at, facing: 0 });
     this.helpers = this.adventure && new Helpers(this.world, this.adventure, this.you, tell);
     if (HUNT && this.helpers && this.adventure) { const { adventure } = this; this.helpers.hunts = friend => readyFriend(adventure, this.you, friend); }
@@ -192,6 +198,8 @@ export class Alone {
     const { id, look, x, z, facing } = this.you;
     if (this.adventure && TRY.includes('show=rising')) forgetForRising(this.adventure);
     if (this.adventure && (query.has('builds') || query.has('stall') || query.has('choice'))) forgetBuilds(this.adventure, this.you, query.has('choice') || query.has('stall'));
+    if (this.adventure && query.get('ways') === 'teacher') prepareWays(this.adventure, this.you);
+    if (this.adventure && query.has('leads')) prepareLeads(this.adventure, this.you);
     tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [...this.world.land.felled], cleared: structuredClone([...this.world.land.cleared.values()]) },
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
     arrived = true;
@@ -254,7 +262,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=house')) tryHouse(this.adventure, this.you);
     if (this.adventure && (TRY.includes('show=furnish') || TRIES_TRAY)) tryFurnish(this.adventure, this.you);
-    if (this.adventure && TRIES_TRAY) tryTray(this.adventure, this.you, (['walls', 'doors', 'floors', 'upstairs', 'corners', 'terrace', 'puzzle', 'materials'] as const).find(by => new URLSearchParams(location.search).has(by)) ?? null);
+    if (this.adventure && TRIES_TRAY) tryTray(this.adventure, this.you, (['walls', 'doors', 'floors', 'upstairs', 'corners', 'terrace', 'puzzle', 'materials', 'slanted', 'halfway'] as const).find(by => new URLSearchParams(location.search).has(by)) ?? null);
     if (this.adventure && TRY.includes('show=walls')) tryWalls(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=turned')) tryTurned(this.adventure, this.you);
     if (this.adventure && NIGHT) tryNight(this.adventure, this.you, TRY.includes('show=night-yard'));
@@ -327,7 +335,21 @@ export class Alone {
     const { adventure, you } = this, level = CAMPS_OF[isle].level === 9 ? 10 : CAMPS_OF[isle].level, role = this.plays?.mine ?? 'damage';
     if (!adventure || this.wears === level || this.plays?.gear === 'first') return;
     this.wears = level; wearKit(adventure, you, role === 'tank' ? 'Tank' : role === 'healer' ? 'Healer' : 'Sword', level);
+    // The page for damage numbers needs many quick hits.
+    if (query.has('numbers') && role === 'damage') this.dress(you, 'daggers_quick');
     for (const { player, place } of this.helpers?.members ?? []) wearKit(adventure, player, place, level);
+  }
+  /** Gives somebody all the pieces of a sewn patchwork, and puts it on. */
+  private dress(player: Player, id: SewnId) {
+    const { adventure } = this, has: Partial<Record<ItemId, number>> = { needle: 1 };
+    if (!adventure) return;
+    for (const { item } of sewnBoard(id).pieces) has[item] = (has[item] ?? 0) + 1;
+    adventure.give(player, has); wearFeel(adventure, player, sewnFeel(id));
+  }
+  /** For films of a mixed group (scripts/crowds.mjs): "others=nightglass_halberd.shadow,ramhorn_bow.wind" says what each of the computer's friends holds, and its element. They have no patches for health, so they fall sooner. */
+  private dressOthers() {
+    const all = query.get('others')?.split(',') ?? [], { adventure } = this;
+    if (adventure) this.helpers?.members.forEach(({ player }, i) => { const [weapon, element] = all[i]?.split('.') ?? [], feel = weapon ? feelOf({ weapon, offhand: null, pendant: 'yellow_pendant', boots: 'leather_boots', joints: {}, turns: element ? [`${element}.weapon`] : [] }) : null; if (feel) wearFeel(adventure, player, feel); });
   }
   private bring(count: number) {
     if (!this.adventure || !this.helpers) return;
@@ -343,11 +365,7 @@ export class Alone {
   private fighters(count: number) {
     const { adventure, helpers, you } = this, boards = sewnNow();
     if (!adventure || !helpers) return;
-    const dress = (player: Player, id: (typeof boards)[number]) => {
-      const has: Partial<Record<ItemId, number>> = { needle: 1 };
-      for (const { item } of sewnBoard(id).pieces) has[item] = (has[item] ?? 0) + 1;
-      adventure.give(player, has); wearFeel(adventure, player, sewnFeel(id));
-    };
+    const dress = (player: Player, id: SewnId) => { this.dress(player, id); };
     let friend = 0;
     if (!helpers.count) dress(you, boards[0]!);
     helpers.hunts = player => { adventure.joined(player); dress(player, boards[++friend % boards.length]!); growHealth(adventure, player, 10); };
@@ -370,7 +388,7 @@ export class Alone {
         // Allies who play roles, on any page. dress: you wear what your role does too, where the page has no gear of its own.
         else if (m.t === 'ask' && m.feature === 'testing' && 'party' in m.ask) {
           const group = groupOf(m.ask.party), { adventure } = this;
-          this.helpers?.gather(group);
+          this.helpers?.gather(group); this.dressOthers();
           if (adventure && m.ask.dress === true) { if (group) { if (STAGE === null) prepareFeel(adventure, you); wearFeel(adventure, you, feelAs(group)); } else if (CAMPS) dressForCamps(adventure, you, 0); }
           this.plays = group; this.wears = null;
         }
@@ -387,6 +405,7 @@ export class Alone {
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && 'between' in m.ask) { const asked = askedOf(m.ask.between); if (this.adventure && this.helpers && asked) { this.helpers.set(asked.tank && asked.fight ? 1 : 0); fightBetween(this.adventure, you, asked); } }
         else if (CHECKS_SPEED && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.fighters === 'number') this.fighters(m.ask.fighters);
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = m.ask.fights !== true; this.helpers.runs = m.ask.runs === true; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && isSpotsOn(m.ask.spots)) { if (this.adventure) respot(this.adventure, you, m.ask.spots); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'feel' in m.ask) { const feel = feelOf(m.ask.feel); if (this.adventure && feel) wearFeel(this.adventure, you, feel, Array.isArray(m.ask.bare) ? m.ask.bare.filter(isWearSlot) : []); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only, crowd.half); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && setsOff(m.ask.setsOff)) { if (this.adventure) setOff(this.adventure, you, m.ask.setsOff); }

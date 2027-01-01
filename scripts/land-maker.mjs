@@ -4,7 +4,7 @@ import { runnerImport } from 'vite';
 
 process.on('message', async ({ kind, name, define }) => {
   try {
-    const { module, dependencies } = await runnerImport(kind === 'land' ? './src/server/land-file.ts' : './src/server/new-world.ts', { define });
-    process.send({ file: gzipSync(kind === 'land' ? module.writeLand(name) : JSON.stringify(module.makeNewWorld(name))), dependencies });
+    const { module, dependencies } = await runnerImport({ land: './src/server/land-file.ts', maps: './src/client/view/forest/land-maps.ts', new: './src/server/new-world.ts' }[kind], { define });
+    process.send({ file: gzipSync(kind === 'land' ? module.writeLand(name) : kind === 'maps' ? module.writeMaps(name) : JSON.stringify(module.makeNewWorld(name))), dependencies });
   } catch (error) { process.send({ error: String(error?.stack ?? error) }); }
 });

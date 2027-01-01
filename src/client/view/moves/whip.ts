@@ -103,12 +103,15 @@ export function whipped({ cut, at: poseAt, rests, next: after1, sweeps, own, lof
   // Where the blade turns around to come back it is still going up, so that it goes through a loop and doesn't come back the way it went.
   const { much } = WHIP, began = near(was.free ? was : { ...was, freeFar: 1.03, free: 0 }, lively(at(cut.from), much)), calm = lively(rests, much);
   const parts = {} as Record<PartOf, (ms: number) => number>;
+  const stands = !carried && !own ? 1 - clamp(Math.abs(sped?.yaw ?? 0) / 0.002) : 0, around = stands * clamp((Math.abs(at(cut.from).yaw - began.yaw) - 2.2) * 2);
   for (const p of PARTS) {
     const leg = legOf(p, cut, at, sweeps), turn = Math.PI * 2, from = cut.tracks && p === 'armYaw' ? began[p] - Math.round((began[p] - leg.a) / turn) * turn : began[p], most = mostOf(p, leg.a - from), fast = sped?.[p] ?? 0;
     // What comes down from above is stopped by the ground.
     if (lofts && own && (p === 'yaw' || p === 'elev')) leg.leaves *= 0.12;
     // From standing the blade first goes up and then back, or it would come out the way it went in.
     const rises = sweeps && !carried && p === 'elev' ? 1.3 * much * (1 - clamp(Math.abs(sped?.yaw ?? 0) / 0.002)) : 0;
+    // If it goes back to the other side, its way leads past their back. It goes high over the shoulder there, or it would go through the chest.
+    const over = (p === 'elev' ? 1.05 : p === 'armElev' ? 0.5 : 0) * around, goes = (ms: number) => { const t = clamp(ms / leg.begins); return over * 16 * t * t * (1 - t) ** 2; };
     // With hardly any time to draw back, the body only goes part of the way, and the strike takes up the rest. All of it in one or two pictures looked like a jolt.
     const wants = leg.a - from, most1 = Math.abs(leg.b - leg.a) * leg.begins / SETTLED, short = BLADE.has(p) || leg.begins > 90 ? 0 : Math.sign(wants) * Math.max(0, Math.abs(wants) - most1);
     if (short) { const { at: whole, begins, ends } = leg, less = (ms: number) => { const t = clamp((ms - begins) / (ends - begins)); return short * (1 - t * t * (3 - 2 * t)); }; leg.at = ms => whole(ms) - less(ms); leg.a -= short; }
@@ -134,7 +137,7 @@ export function whipped({ cut, at: poseAt, rests, next: after1, sweeps, own, lof
         after = ms => { if (ms < sets) return calms(ms); const t = clamp((ms - sets) / long); return curve(x, to, sped, goes, t) + high * 16 * t * t * (1 - t) ** 2; };
       } else after = calms;
     }
-    parts[p] = own && !lofts && BLADE.has(p) ? ms => at(ms)[p] + (sped?.[p] ?? 0) * ms * Math.exp(-ms / 45) * (1 - clamp(ms / cut.from)) : ms => (ms < leg.begins ? curve(from, leg.a, came / slows, sets, 1 - (1 - ms / leg.begins) ** slows) : ms < leg.ends ? leg.at(ms) : ms < goesOn ? drift(ms - leg.ends) : after(ms));
+    parts[p] = own && !lofts && BLADE.has(p) ? ms => at(ms)[p] + (sped?.[p] ?? 0) * ms * Math.exp(-ms / 45) * (1 - clamp(ms / cut.from)) : ms => (ms < leg.begins ? curve(from, leg.a, came / slows, sets, 1 - (1 - ms / leg.begins) ** slows) + goes(ms) : ms < leg.ends ? leg.at(ms) : ms < goesOn ? drift(ms - leg.ends) : after(ms));
   }
   // How fast the blade goes is taken over a few milliseconds.
   const spot = (at: (ms: number) => Points, ms: number, to: number): Points => { const a = at(ms), b = at(ms + to); return { yaw: a.yaw + (b.yaw - a.yaw) / Math.abs(to), elev: a.elev + (b.elev - a.elev) / Math.abs(to), roll: a.roll }; };

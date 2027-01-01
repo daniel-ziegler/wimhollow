@@ -8,7 +8,8 @@ import { far } from '../numbers';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
-import { FROM_STORM, towerStage } from './tower';
+import { marketStage, sawMemory } from './market';
+import { hasStorm, towerStage } from './tower';
 
 /** ready: Wim wants to go back there with them. done: they have seen the city half rebuilt, which is the end of the alpha. */
 export type MendStage = 'ready' | 'done';
@@ -31,6 +32,9 @@ const moves = (adventure: Adventure, player: Player, stage: MendStage) => advent
 /** For pages that begin after the end of the story: they have seen the city rebuild. */
 export const hasMended = (adventure: Adventure, player: Player) => moves(adventure, player, 'done');
 const isHere = (adventure: Adventure) => adventure.land.map.market === 'large';
+
+/** Whoever only helped friends with the Tollstorm gets to know the market by their own way first. Nobody can go back to where they have never been, and the memory there comes before the end. */
+const knowsMarket = (adventure: Adventure, player: Player) => marketStage(adventure, player) === 'seen' && (sawMemory(adventure, player) || !adventure.land.inMarket(player.x, player.z));
 
 /** The new walls stand, so nobody and nothing may be inside one. */
 function makeRoom(adventure: Adventure) {
@@ -64,8 +68,7 @@ export const mending: Feature = {
       const stage = mendStage(adventure, player);
       if (stage === null) {
         // Whoever was at the lantern tower before this came sees it as well.
-        const bag = adventure.bag(player);
-        if (FROM_STORM.some(item => bag[item]) || towerStage(adventure, player) !== null) { moves(adventure, player, 'ready'); adventure.news('mending', { stage: 'ready', now: true } satisfies MendNews, player); }
+        if (hasStorm(adventure, player) ? knowsMarket(adventure, player) : towerStage(adventure, player) !== null) { moves(adventure, player, 'ready'); adventure.news('mending', { stage: 'ready', now: true } satisfies MendNews, player); }
       } else if (stage === 'ready' && !isDown(adventure, player)) {
         if (city?.state.done === true) { if (far(player, inWest(adventure.land.map, GATE)) < LATER) { moves(adventure, player, 'done'); adventure.news('mending', { stage: 'done', now: true } satisfies MendNews, player); } } else if (!city && far(player, inWest(adventure.land.map, BEFORE_GATE)) < NEAR) {
           adventure.add('old_city', gate.x, gate.z, { began: adventure.now });

@@ -64,7 +64,8 @@ class SpearScene implements Scene {
       // It shoots out in the last moment before the stab lands, and drifts on a little as it goes.
       const out = Math.min(1, Math.max(0, (ms + SHOOTS) / SHOOTS)), { shown, pose } = person;
       if (!pose || !out) return true;
-      thrust(airOf(this.game), { at: shown, pose, from: mix(0.3, 1.1, over), to: mix(0.6, 1.75 + 0.75 * POINT.long * big, out) + 0.3 * over * big, wide: 0.35 * POINT.wide * big, strong: POINT.strong, over, seed, tint: DAWNING });
+      const element = elementsOf(this.game).made.get(who)?.[0];
+      thrust(airOf(this.game), { at: shown, pose, from: mix(0.3, 1.1, over), to: mix(0.6, 1.75 + 0.75 * POINT.long * big, out) + 0.3 * over * big, wide: 0.35 * POINT.wide * big, strong: POINT.strong, over, seed, tint: element ? tintOf('edelweiss_spear', element) : DAWNING, element: !!element });
       person.pose = { ...pose, glow: Math.max(pose.glow ?? 0, POINT.body * out * (1 - over)) };
       return true;
     });

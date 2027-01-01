@@ -32,6 +32,8 @@ export interface App {
   /** The item from the bar that you have in hand. The bar sets it with hold. */
   readonly held: ItemId | null;
   hold(item: ItemId | null): void;
+  /** Walks to places close by, one after the other and around what is in the way. Any key, click or touch ends it. */
+  walkTo(...spots: { x: number; z: number }[]): void;
   /** Walks to a workbench and opens it there. Any key, click or touch ends it, and so does being hurt. finds: looks for another way if this one is blocked. arrives: runs right before it opens. */
   walkToBench(way: WayToBench, finds: ToBench, arrives: () => void): void;
   /** Puts away any tool from the bar at the bottom, so that taps reach your screen. */

@@ -7,7 +7,7 @@ import type { Light, Wears } from '../../makings/matter';
 import { silhouetteOf } from '../../pack/silhouette';
 import { SIZE, wielded } from '../people';
 import { FACING } from '../features/combat';
-import { aboveYou } from '../mountain/ground';
+import { aboveYou, yours } from '../mountain/ground';
 import { LEAF, tinted } from './burst';
 import type { Tint } from './looks';
 import type { Wind } from './wind';
@@ -69,6 +69,8 @@ export class Carried {
   /** Where the air at this height of the blade is, a little beside it. */
   private place(parts: readonly (readonly [number, number])[], joint: THREE.Object3D, which: number, q: number, way: number, far: number) {
     const [from, till] = parts[Math.floor(which * parts.length) % parts.length]!; low.set(0, from / SIZE, 0).applyMatrix4(joint.matrixWorld); high.set(0, till / SIZE, 0).applyMatrix4(joint.matrixWorld);
+    // As high above the ground as it is, because all of this is lifted once more on the mountain.
+    low.y -= yours.lift; high.y -= yours.lift;
     axis.subVectors(high, low).normalize(); across.set(-axis.z, 0, axis.x); if (across.lengthSq() < 1e-4) across.set(1, 0, 0); across.normalize(); deep.crossVectors(axis, across);
     return to.lerpVectors(low, high, q).addScaledVector(across, Math.cos(way) * far).addScaledVector(deep, Math.sin(way) * far);
   }

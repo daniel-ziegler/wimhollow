@@ -4,7 +4,7 @@ import { fromMarket, REMEMBERS_AT } from '../../market-place';
 import type { WimLineId } from '../../../rules/wim-lines';
 import { companionOf } from '../../companion';
 import { followsNone } from '../../goals';
-import { hearMemory, remembersSoon, waitsToRemember, waitWithMemory } from '../../memory';
+import { hearMemory, remembersSoon, speaksOfMemory, waitsToRemember, waitWithMemory } from '../../memory';
 import { music } from '../../music';
 import { aboveYou } from '../../view/mountain/ground';
 import { holdRain } from '../../view/sky';
@@ -33,6 +33,8 @@ const TOWN = { u: -7.4, tall: 54 } as const, RUINS = { stays: 1000, pace: 750, b
 const SLANT = Math.sin(Math.PI * 40 / 180);
 /** So long after people can move again Wim asks them something, in milliseconds. */
 const ASKS = 2000;
+/** So long after the memory nothing else begins, which leaves time to read that. */
+const LINGERS = 7000;
 const ease = (t: number) => { const s = Math.max(0, Math.min(1, t)); return s * s * (3 - 2 * s); };
 
 export function memoryScene(app: App) {
@@ -48,7 +50,7 @@ export function memoryScene(app: App) {
   });
   all.append(skip); document.getElementById('hud')!.append(all);
   /** Since when it runs, when it goes away, and since when nobody sees the page. */
-  let runs = false, view: 'you' | 'ruins' | 'back' = 'you', seenAt = '', asks = Infinity, opens = Infinity, from = 0, ends = 0, left = 0, wandered = 0, ready = false;
+  let runs = false, view: 'you' | 'ruins' | 'back' = 'you', seenAt = '', asks = Infinity, opens = Infinity, from = 0, ends = 0, left = 0, wandered = 0, ready = false, /** Wim waits for you with it. Otherwise it may wait somewhere for another reason (mender.ts). */ waiting = false;
   const clock = () => (left || performance.now()) - from;
 
   /** The pictures and the song are only fetched once Wim flies off. */
@@ -91,10 +93,10 @@ export function memoryScene(app: App) {
   };
   const over = () => {
     if (view !== 'you') app.look(null);
-    view = 'you'; asks = performance.now() + ASKS;
+    view = 'you'; asks = performance.now() + ASKS; speaksOfMemory(game, performance.now() + LINGERS);
     runs = false; all.hidden = true; document.body.classList.remove('remembering');
     sounds.ends(); music.rest(false); holdRain(false); skip.blur();
-    waitWithMemory(game, null); hearMemory(game, false); wim.awaits = null;
+    waitWithMemory(game, null); hearMemory(game, false); wim.awaits = null; waiting = false;
     app.ask('market', { remembered: true });
   };
   function draw() {
@@ -104,6 +106,8 @@ export function memoryScene(app: App) {
       const since = t - (i === 0 ? 0 : SCENE.song + i * SCENE.each), next = i + 1 < slides.length ? t - SCENE.song - (i + 1) * SCENE.each : 0;
       slide.style.visibility = since >= 0 && next < SCENE.blends ? 'visible' : 'hidden';
       slide.style.opacity = String(i === 0 ? 1 : ease(since / SCENE.blends));
+      // His words are gone before the next picture brings its own, so that two rows never lie over each other.
+      words.style.opacity = i + 1 < slides.length ? String(1 - ease((next + SCENE.words) / SCENE.words)) : '1';
       [...words.children].forEach((row, n) => { (row as HTMLElement).style.opacity = String(ease((since - (i === 0 ? SCENE.song - SCENE.first : 0) - SCENE.first - n * SCENE.second) / SCENE.words)); });
     });
     skip.style.opacity = t < ends ? '' : '0';
@@ -138,13 +142,13 @@ export function memoryScene(app: App) {
       }
       if (performance.now() > asks && wim.here && !wim.words && !isCovered()) { asks = Infinity; wim.remarks({ text: wimText('memory.asks'), needs: [] }); }
       // Whoever follows no goal only has it near the temple.
-      if (!remembersSoon(game) || (followsNone() && opens === Infinity && Math.hypot(game.position.x - REMEMBERS_AT.x, game.position.z - REMEMBERS_AT.z) > WANDERS.near)) { if (wim.awaits) { wim.awaits = null; waitWithMemory(game, null); } wandered = 0; if (opens < Infinity) { opens = Infinity; wim.telling = false; } return; }
+      if (!remembersSoon(game) || (followsNone() && opens === Infinity && Math.hypot(game.position.x - REMEMBERS_AT.x, game.position.z - REMEMBERS_AT.z) > WANDERS.near)) { if (waiting) { waiting = false; wim.awaits = null; waitWithMemory(game, null); } wandered = 0; if (opens < Infinity) { opens = Infinity; wim.telling = false; } return; }
       const { x, z } = game.position;
       if (!waitsToRemember(game)) {
         if (speaks || wim.words || !wim.here || isCovered()) return;
         wandered += Math.min(elapsedMs, 100);
         if (wandered < (Math.hypot(x - REMEMBERS_AT.x, z - REMEMBERS_AT.z) < WANDERS.near ? WANDERS.least : WANDERS.longest)) return;
-        waitWithMemory(game, remembers); prepares();
+        waitWithMemory(game, remembers); prepares(); waiting = true;
       }
       wim.awaits = { ...REMEMBERS_AT, y: aboveYou(REMEMBERS_AT.x, REMEMBERS_AT.z) + 1.15 };
       if (performance.now() > opens) { if (!isCovered()) begins(); return; }

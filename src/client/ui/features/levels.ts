@@ -100,8 +100,8 @@ export const levels: StartScreen = app => {
       if (near?.id !== justUsed) justUsed = null;
       // The light goes over to you first.
       if (!near || newer.on || near.id === justUsed || now - newAt < STAYS) { app.pin(card, null); return; }
-      const { level, have, needs } = standingOf(game), can = canUse(near);
-      say(text, can ? `Level ${level + 1} gives you 1 more pocket.${later()}` : hasUsed(game, near) ? 'You have used this one. Each shrine works once.' : `Level ${level + 1} needs ${needs - have} more XP.`);
+      const { level, have, needs, top } = standingOf(game), can = canUse(near);
+      say(text, can ? `Level ${level + 1} gives you 1 more pocket.${later()}` : hasUsed(game, near) ? 'You have used this one. Each shrine works once.' : top ? 'You have the highest level already.' : `Level ${level + 1} needs ${needs - have} more XP.`);
       button.hidden = !can;
       const over = { x: near.x, y: OVER, z: near.z };
       app.pin(card, over);

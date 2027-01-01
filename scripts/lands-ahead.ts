@@ -1,4 +1,4 @@
-// The lands that the build makes ahead for the server (src/server/land-file.ts, new-world.ts). They were nearly all of its time, one after the other.
+// The lands that the build makes ahead for the server (src/server/land-file.ts, new-world.ts), and what the page looks up for drawing them (src/client/view/forest/land-maps.ts). They were nearly all of its time, one after the other.
 // So every processor makes some of them, and on this computer they are kept in node_modules/.cache/lands until a file that they are made with changes.
 // What Cloudflare puts online is always made fresh.
 import { fork } from 'node:child_process';
@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 
-export interface Ahead { kind: 'land' | 'new'; name: string }
+export interface Ahead { kind: 'land' | 'maps' | 'new'; name: string }
 /** What a kept file was made with: every source file with the hash it had, and the hash of the file itself. */
 interface Kept { with: string; sources: Record<string, string>; file: string }
 

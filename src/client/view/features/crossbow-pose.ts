@@ -1,4 +1,4 @@
-// How somebody holds and fires the Silver Crossbow: at the hip with both hands, pointed at the target the whole time, so that they can walk on. The huge bolt throws them back, and then they wind it again.
+// How somebody holds and fires the Rose Quartz Crossbow: at the hip with both hands, pointed at the target the whole time, so that they can walk on. The huge bolt throws them back, and then they wind it again.
 // combat.ts uses it for the body. The bolts are in bow.ts, and what they do in rules/features/crossbow.ts.
 import { moveIn } from '../../../rules/features/combat';
 import { clamp, smooth } from '../../../rules/numbers';
@@ -9,15 +9,15 @@ import type { Stance } from './combat';
 
 const FEEL = tuned('emberwood_crossbow', 'Shots', { kick: 1, back: 1, settle: 55, winds: 3, hop: 3.4 }, { kick: ['Kick of a quick bolt', 0, 3], back: ['Kick of the huge bolt', 0, 2], settle: ['How long a quick one settles, ms', 20, 200], winds: ['Turns of the crank', 1, 6], hop: ['Height of the hop', 0, 8] });
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-/** The weapon hand is at the ribs, and the other one is under the stock. */
-const held = (elev: number, far: number, more: Partial<Blade> = {}): Blade => ({ yaw: 0.04, elev, wrist: 0, roll: Math.PI, far, hands: { yaw: 0.35, elev: -0.55 }, second: { at: 0.4, firm: 1 }, ...more });
+/** The weapon hand is beside the ribs, far enough out that the stock passes the coat and not through it, and the other one is under the stock. */
+const held = (elev: number, far: number, more: Partial<Blade> = {}): Blade => ({ yaw: 0.04, elev, wrist: 0, roll: Math.PI, far, hands: { yaw: 0, elev: -0.5 }, second: { at: 0.4, firm: 1 }, ...more });
 const over = (a: Blade, b: Blade, t: number): Blade => ({ yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), wrist: mix(a.wrist, b.wrist, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t), hands: { yaw: mix((a.hands ?? a).yaw, b.hands!.yaw, t), elev: mix((a.hands ?? a).elev, b.hands!.elev, t) }, second: { at: mix(a.second?.at ?? b.second!.at, b.second!.at, t), firm: mix(a.second?.firm ?? 0, b.second!.firm, t) } });
 
 export const CROSSBOW_READY: { stance: Stance; blade: Blade } = { stance: [-0.3, 0.06, 1.2, 0.8, 0, 0, 0, 0], blade: held(-0.12, 0.95) };
 const AIMED = { stance: [-0.35, 0.12, 1.8, 1, 0, 0, 0, 0] as Stance, blade: held(0.02, 1.02) };
 /** Braced for the huge one: low, with one foot far back, and the stock pulled in. */
 const BRACED = { stance: [-0.5, 0.3, 4.4, 1.7, 0, 0, 0, 0, 0.12] as Stance, blade: held(-0.02, 0.86) };
-const THROWN = { stance: [-0.15, -0.42, 2.6, -1.5, 0, 0, 0, 0, -0.25] as Stance, blade: held(0.85, 0.72, { hands: { yaw: 0.3, elev: -0.1 } }) };
+const THROWN = { stance: [-0.15, -0.42, 2.6, -1.5, 0, 0, 0, 0, -0.25] as Stance, blade: held(0.85, 0.72, { hands: { yaw: -0.1, elev: -0.1 } }) };
 /** Bent over it, with its end just above the ground, while the other hand turns the crank. */
 const WINDS = { stance: [-0.2, 0.3, 3.2, 0.7, 0, 0, 0, 0, 0.4] as Stance, blade: held(-0.34, 0.9, { hands: { yaw: 0.2, elev: -0.5 }, second: { at: 0.16, firm: 1 } }) };
 
