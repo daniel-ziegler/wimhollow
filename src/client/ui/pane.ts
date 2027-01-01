@@ -1,11 +1,11 @@
 // Windows over the world, for the bag, the patchwork and the workbench: drag one by its top, and by an edge or a corner to change its size.
-// This browser remembers where each was. On a phone there is no room for windows, so each fills the screen there.
+// This browser remembers where each was. Windows with a look of their own, such as the shops, get the same from sizable.ts. On a phone there is no room for windows, so each fills the screen there.
 import './pane.css';
 
 /** `moved` is a window that was only moved: it keeps the usual size of its page, with the middle of its top where it was put. */
 interface Box { x: number; y: number; w: number; h: number; moved?: boolean }
 /** How much of a window's top stays on the screen, wherever someone drags it: across, and down. */
-const HOLD = 220, TOP = 56;
+export const HOLD = 220, TOP = 56;
 const SMALL = matchMedia('(max-width: 899px), (max-height: 559px)');
 /** Whether there is room for windows. */
 export const windowed = () => !SMALL.matches;
@@ -29,7 +29,8 @@ export const keptHere = {
   write(name: string, value: unknown) { try { sessionStorage.setItem(`wimhollow-${name}`, JSON.stringify(value)); } catch { /* Then it starts as usual. */ } },
 };
 
-const EDGES = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'], GAP = 8;
+export const EDGES = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'];
+const GAP = 8;
 /** The part of the screen that windows may cover: the bar below them always shows. */
 export function room(): Box {
   const bar = document.getElementById('hotbar')?.getBoundingClientRect(), floor = bar?.height ? bar.top : innerHeight * 0.87;
@@ -37,7 +38,8 @@ export function room(): Box {
   const asks = document.querySelector('.trying-screens #newer .bar')?.getBoundingClientRect(), top = asks?.height ? asks.bottom + GAP : GAP;
   return { x: GAP, y: top, w: innerWidth - GAP * 2, h: Math.max(300, floor - top - GAP) };
 }
-const clamp = (n: number, least: number, most: number) => Math.max(least, Math.min(most, n));
+export const clampTo = (n: number, least: number, most: number) => Math.max(least, Math.min(most, n));
+const clamp = clampTo;
 let highest = 4;
 
 interface Options {

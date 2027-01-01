@@ -1,4 +1,5 @@
 // What the second tier of weapons does on top of its blows: the Silver Sword's lance of light, the ring of the Silver Hammer, the waves of light from the Silver Wand, the lightning of the Silver Staff, the light on the Silver Spear while it is charged, and the streak of a stab. See rules/features/tiers.ts.
+import { onFoes } from '../../on-foes';
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { clamp } from '../../../rules/numbers';
@@ -177,7 +178,7 @@ function live(game: Game): Scene {
           leavesTip(by); fight.charging.delete(by);
           const ends = path.map(([px, pz, id]) => {
             const body = hits ? middleOf(game, group, id, px, pz) : null, at = body?.at ?? (() => ({ x: px, y: 0.5, z: pz })), front = body?.front ?? 0.6;
-            return { at, front, body: !!body, lands: () => { if (body) storm.zap(at, 1 + 0.3 * power, front); if (id) Object.assign(elementsOf(game).ail(id), { twitch: performance.now(), still: !moves(by) }); } };
+            return { at, front, body: !!body, lands: () => { if (body && !onFoes.few) storm.zap(at, 1 + 0.3 * power, front); if (id) Object.assign(elementsOf(game).ail(id), { twitch: performance.now(), still: !moves(by) }); } };
           });
           // One ray from the staff's end to the last enemy, just as thick everywhere and however long it was charged.
           storm.chain(element, backOfStaff(by, dir, x, z), ends, rayOf(element ?? 'lightning'));
