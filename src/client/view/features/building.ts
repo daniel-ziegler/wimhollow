@@ -16,7 +16,7 @@ import { closedGround } from '../../ui/why-red';
 import { roomOutline } from './first-room';
 import { shownOf, WHOLE, withBelow } from '../../../rules/floor-parts';
 import { cutFloor, deckShape, doorBeam, doorShape, flightShape, floorShape, type Half, postShape, roofShape, slabShape, stairsShape, turnedFloor, wallShape, windowAlone } from '../house';
-import { endsAt, roofsAway } from '../things';
+import { endsAt, roofsAway, roofsPast } from '../things';
 import { groundAt, yours } from '../mountain/ground';
 import { logLantern, pillar, stoneWall, yardGate } from '../yard';
 import { join, part, put } from '../shapes';
@@ -116,7 +116,7 @@ function live(game: Game): Scene {
   const endsOver = (floor: Pick<Thing, 'x' | 'z' | 'state'>) => endsAt(floor, { get: key => { const [x, z, story] = key.split(',').map(Number) as [number, number, number]; return wallOn(x, z, story); } });
   /** The word of a roof tile among the others, which turn along with it. */
   const roofWithin = (tile: Thing, instead?: Thing) => {
-    const all = [...game.land.ofKind('roof')], along = instead && turnsWith(all, instead);
+    const all = [...game.land.ofKind('roof')].filter(t => t === instead || !roofsPast.has(t)), along = instead && turnsWith(all, instead);
     return roofWord(new Roofs([...all.filter(t => t !== instead).map(t => (along?.has(t) ? { ...t, state: { ...t.state, turn: tile.state.turn ?? 0, gable: isGable(tile) } } : t)), tile]), tile) + ':' + walled(tile);
   };
   /** The roof that is away because you are inside, faintly, so that you see where to go on with it. */
@@ -127,7 +127,7 @@ function live(game: Game): Scene {
     if (now === laid) return;
     laid = now; faint.clear();
     if (!now.length) return;
-    const roofs = new Roofs(game.land.ofKind('roof'));
+    const roofs = new Roofs([...game.land.ofKind('roof')].filter(t => !roofsPast.has(t)));
     for (const t of now) { const word = `${roofWord(roofs, t)}:${walled(t)}`, skin = skinOf(t), one = new THREE.Mesh(shapeOf(`faint/${word}/${skin}`, () => roofShape(skin, word)), pale); one.position.set(t.x, groundAt(t.x, t.z) + baseOf(t) - yours.lift, t.z); one.rotation.y = (Number(t.state.turn) || 0) * QUARTER; one.renderOrder = 2.8; faint.add(one); }
   };
   group.add(faint);

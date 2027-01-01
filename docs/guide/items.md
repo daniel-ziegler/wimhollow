@@ -21,6 +21,8 @@ Read this before you change items, recipes, the bag or bar, equipment, placing, 
 
 **Windows are pieces of their own** in the tray: they go only on a wall that is there, in any form, and keep a style of their own (`frame` in the wall's state, `onOthers` in `rules/features/building-plan.ts`). A wall in another style keeps its window, and taking back takes the window first.
 
+**A roof ends at the walls** of the room it covers, a little past them (`EAVES` in `client/view/house.ts`), because Becca wants the wall below to show. The camera looks down so steeply that one row of tiles past the front wall hides most of it. Such a row can't be laid (`planOrWhy`), and one that is already there isn't drawn or picked (`pastWalls` in `rules/roofs.ts`, `roofsPast` in `client/view/things.ts`), but stays saved. A porch with walls of its own keeps its roof, and so does a roof over no closed room.
+
 **What makes a cottage:** the style `thatch` in `PLAINS` has plastered walls and a straw roof (`client/view/house-roof.ts`). Doors and windows whose design begins with `arch` stand in a stone arch (`client/view/arched.ts`), in any style. A roof window and chimneys (`TOPS` in `rules/house.ts`) are the `cut` of a tile of roof, so they go only on a roof that is there (`onRoofs` in `rules/features/building-plan.ts`), and taking back such a tile takes what is on it first. `/?test=tray` begins with a whole cottage of these (`tryCottage` in `tray-try.ts`).
 
 **Plain furniture** (`BASICS` in `rules/furniture.ts`): twenty-one simple pieces in five colors, five of them for the garden. A flower box hangs only below a window (`isSill`). They need no pack and are only in the tray. All of them are drawn by `concept/furniture/set-plain.ts`, where a new color is one line in `SETS`.

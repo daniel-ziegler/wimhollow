@@ -5,7 +5,7 @@ import { costOf, costOver, formFor, isPiece, inReach, isStone, isWall, lacksFor,
 import { DECK, finishFor, finishOf, isSame, styleOf, type Finish } from '../../../rules/house';
 import { awayAt, fallOf, isGap, Roofs } from '../../../rules/roofs';
 import { furnishing } from '../../furnishing';
-import { roofsAway } from '../../view/things';
+import { roofsAway, roofsPast } from '../../view/things';
 import { LOW, roofHigh, TALL } from '../../view/house';
 import { low } from '../../view/low';
 import { builtAt, floorHigh } from '../../view/decks';
@@ -175,7 +175,7 @@ export const building: StartScreen = app => {
   };
   /** The roof that shows at a point of the screen, or the tile that would show there if it were laid: where that is on it, seen from above. Roofs are higher in their middle, so it looks down along the line of sight. */
   const roofUnder = (at: Spot, laying: boolean, level = story()): { at: Spot; roof?: Thing } | null => {
-    const land = here(), own = rise() - (level - story()) * STORY, there = [...land.ofKind('roof')].filter(t => storyOf(t) === level && (laying || !roofsAway.includes(t))), roofs = new Roofs(there), form = laying ? formFor('roof', wand.form) : STRAIGHT, would = new Map<string, { tile: Thing; roofs: Roofs }>();
+    const land = here(), own = rise() - (level - story()) * STORY, there = [...land.ofKind('roof')].filter(t => storyOf(t) === level && !roofsPast.has(t) && (laying || !roofsAway.includes(t))), roofs = new Roofs(there), form = laying ? formFor('roof', wand.form) : STRAIGHT, would = new Map<string, { tile: Thing; roofs: Roofs }>();
     if (!laying && !there.length) return null;
     for (let up = roofHigh('thatch', there.length ? 7 : 1); up > WALL_TOP; up -= 0.05) {
       const p = shifted(at, up - own), roof = roofs.over(p.x, p.z, level), raised = land.raises > 0 && floorHigh(p.x, p.z, 0) > 0 ? DECK : 0;
@@ -197,7 +197,7 @@ export const building: StartScreen = app => {
   const roofFor = (at: Spot, cut: Finish['cut']): Thing | null => {
     const seen = anyRoof(at);
     if (!seen || cut !== 'dormer') return seen?.roof ?? null;
-    const level = storyOf(seen.roof), roofs = new Roofs([...app.game.land.ofKind('roof')].filter(t => storyOf(t) === level));
+    const level = storyOf(seen.roof), roofs = new Roofs([...app.game.land.ofKind('roof')].filter(t => storyOf(t) === level && !roofsPast.has(t)));
     if (fallOf(roofs, seen.roof) !== null) return seen.roof;
     for (const far of [0.3, 0.6, 0.9, 1.2]) for (let i = 0; i < 12; i++) { const roof = roofs.over(seen.at.x + Math.cos(i * Math.PI / 6) * far, seen.at.z + Math.sin(i * Math.PI / 6) * far, level); if (roof && fallOf(roofs, roof) !== null) return roof; }
     return seen.roof;
@@ -287,7 +287,7 @@ export const building: StartScreen = app => {
     }
     // Over a roof that is there already, a gap right beside the mouse is meant.
     if (tool === 'roof' && !exact && !like && !wand.finish.cut && aim && 'build' in aim && aim.done) {
-      const from = under(at, tool), roofs = new Roofs([...here().ofKind('roof')].filter(t => storyOf(t) === story()));
+      const from = under(at, tool), roofs = new Roofs([...here().ofKind('roof')].filter(t => storyOf(t) === story() && !roofsPast.has(t)));
       for (const far of [...NEARBY, 0.8, 1]) for (let i = 0; i < 12; i++) {
         const to = { x: from.x + Math.cos(i * Math.PI / 6) * far, z: from.z + Math.sin(i * Math.PI / 6) * far };
         if (roofs.over(to.x, to.z, story())) continue;

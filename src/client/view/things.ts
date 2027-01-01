@@ -17,7 +17,7 @@ import { STORY, storyOf } from '../../rules/flights';
 import { floorAt } from '../../rules/spots';
 import { skinOf, styleOf } from '../../rules/house';
 import { pairsOf } from '../../rules/double-doors';
-import { Roofs, roofWord, wallsUnder, whole } from '../../rules/roofs';
+import { pastWalls, Roofs, roofWord, wallsUnder, whole } from '../../rules/roofs';
 import type { Land } from '../../rules/land';
 import type { Rattle } from './rattle';
 import { FADE, LAMPLIGHT, type Lamp } from './sky';
@@ -70,6 +70,8 @@ const isTall = ({ kind }: Thing) => kind !== 'stone_wall' && kind !== 'stone_gat
 
 /** The tiles of roof that are away, for the wand to show them faintly while it lays more. */
 export let roofsAway: readonly Thing[] = [];
+/** Those past the walls of their house, which are never drawn. */
+export let roofsPast: ReadonlySet<Thing> = new Set();
 /** All that is away because it is over the story of a home that you are in, by number. */
 export let storiesAway: ReadonlySet<number> = new Set();
 
@@ -97,7 +99,7 @@ export class ThingsView {
   private walls: readonly Thing[] = [];
   private tall: readonly Thing[] = [];
   private readonly through = new ThroughWalls();
-  /** Every tile of roof, and those that show. The others are over the room that you are in. */
+  /** Every tile of roof up to the walls (pastWalls), and those that show. The others are over the room that you are in. */
   private roofs = new Roofs();
   private shows = new Roofs();
   /** The room that you are in, and the tile that this was found from. */
@@ -169,7 +171,8 @@ export class ThingsView {
     const all = [...things];
     this.walls = all.filter(t => thingInfo(t.kind).grid === 'edge');
     this.tall = this.walls.filter(isTall);
-    this.roofs = new Roofs(all.filter(t => t.kind === 'roof'));
+    roofsPast = pastWalls(all);
+    this.roofs = new Roofs(all.filter(t => t.kind === 'roof' && !roofsPast.has(t)));
   }
   private arrange(things: Iterable<Thing>) {
     this.stale = held.changed = false;
@@ -193,7 +196,7 @@ export class ThingsView {
       if (formOf(piece.wall.state) >= CURVE) curved.add(`${spot(piece.x, piece.z)},${up}`);
     }
     for (const thing of all) {
-      const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(`${spot(at.x, at.z)},${storyOf(thing)}`) ?? []; }, { look, also } = THING_SHAPES[kind], story = storyOf(thing), flat = kind === 'floor' && state.up !== true, word = kind === 'roof' ? (away.has(id) ? null : `${roofWord(roofs, thing)}:${wallsUnder(thing, styleAt(story))}~${skinOf(thing)}`) : flat && formOf(state) && (!story || curved.size || shown.has(id)) ? `turned${wholeCorners(thing, (x, z) => curved.has(`${spot(x, z)},${story}`), shown.get(id))}~${skinOf(thing)}` : flat && story ? `slab${formOf(state)}${endsAt(thing, edges)}~${skinOf(thing)}` : look ? look(state, thing) : '';
+      const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(`${spot(at.x, at.z)},${storyOf(thing)}`) ?? []; }, { look, also } = THING_SHAPES[kind], story = storyOf(thing), flat = kind === 'floor' && state.up !== true, word = kind === 'roof' ? (away.has(id) || roofsPast.has(thing) ? null : `${roofWord(roofs, thing)}:${wallsUnder(thing, styleAt(story))}~${skinOf(thing)}`) : flat && formOf(state) && (!story || curved.size || shown.has(id)) ? `turned${wholeCorners(thing, (x, z) => curved.has(`${spot(x, z)},${story}`), shown.get(id))}~${skinOf(thing)}` : flat && story ? `slab${formOf(state)}${endsAt(thing, edges)}~${skinOf(thing)}` : look ? look(state, thing) : '';
       if (word === null || held.ids.has(id) || storiesAway.has(id) || (flat && parted.has(`${spot(x, z)},${story}`))) continue;
       const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, BUILDS.has(kind) ? groundAt(x, z) + baseOf(thing) : heightAt(x, z, 0), z);
       const add = (shape: string) => {
