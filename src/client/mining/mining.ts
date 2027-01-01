@@ -221,7 +221,8 @@ export class Mining implements Scene {
   }
   private make({ id, x, z, state }: Thing, ore: Ore, stands: boolean): Rock {
     const at = new THREE.Group(), y = heightAt(x, z);
-    at.position.set(x, y, z); at.updateMatrixWorld(true); this.group.add(at);
+    // It joins the picture once it has something to show (`crackable`): a land has more than a thousand rocks, and each picture looks at everything in it.
+    at.position.set(x, y, z); at.updateMatrixWorld(true);
     return { id, ore, shape: Number(state.shape ?? 0) % SIZES[ore].length, x, z, y, at, kind: null, cracks: null, work: 0, truth: 0, gone: 0, stands, near: false, grown: -1e9, broken: null, bursts: null, waits: null, find: null, tilt: { x: 0, z: 0, flat: 0 }, speed: { x: 0, z: 0, flat: 0 }, glint: null, shine: 0 };
   }
   private grow(rock: Rock) {
@@ -249,7 +250,7 @@ export class Mining implements Scene {
     rock.kind = kind; this.moved = true;
   }
   /** The lines along which it breaks, once it needs them. */
-  private crackable(rock: Rock) { if (!rock.cracks) { rock.cracks = new Cracks(rock.kind!); rock.at.add(rock.cracks.group); if (rock.work > 0) this.setWork(rock, rock.work); } return rock.cracks; }
+  private crackable(rock: Rock) { if (!rock.cracks) { rock.cracks = new Cracks(rock.kind!); rock.at.add(rock.cracks.group); this.group.add(rock.at); if (rock.work > 0) this.setWork(rock, rock.work); } return rock.cracks; }
   private on(rock: Rock) { this.low.position.y = rock.y; }
 
   // ---- what people press ----
@@ -280,7 +281,7 @@ export class Mining implements Scene {
   /** The closest rock to mine, and how far it is. */
   get closest(): { rock: Rock; far: number } | null {
     const { x, z } = this.game.position; let best: Rock | null = null, far: number = ROCK_REACH;
-    for (const rock of this.rocks.values()) { const d = Math.hypot(rock.x - x, rock.z - z); if (rock.stands && !rock.broken && rock.kind && d < far && this.game.land.reaches(this.game.position, rock)) { best = rock; far = d; } }
+    for (const rock of this.rocks.values()) { if (Math.abs(rock.x - x) >= far) continue; const d = Math.hypot(rock.x - x, rock.z - z); if (rock.stands && !rock.broken && rock.kind && d < far && this.game.land.reaches(this.game.position, rock)) { best = rock; far = d; } }
     return best && { rock: best, far };
   }
   private here() { const { rock } = this.mine; return rock && rock.stands && !rock.broken && rock.waits === null && this.breaks(rock) && this.near(rock) && this.rocks.get(rock.id) === rock ? rock : null; }
@@ -509,8 +510,8 @@ export class Mining implements Scene {
     let any = this.flying.length + this.drops.length > 0 || this.shown !== null || this.miners.size > 1;
     if (this.known !== hasGround()) { this.known = hasGround(); for (const r of this.rocks.values()) { r.y = heightAt(r.x, r.z); r.at.position.y = r.y; r.at.updateMatrixWorld(true); } this.moved = true; }
     for (const rock of this.rocks.values()) {
-      if (!rock.kind && (near?.(rock.x, rock.z, 6) ?? true)) this.build(rock);
-      const is = near?.(rock.x, rock.z, 1.5) ?? true;
+      const soon = near?.(rock.x, rock.z, 6) ?? true, is = soon && (near?.(rock.x, rock.z, 1.5) ?? true);
+      if (!rock.kind && soon) this.build(rock);
       if (is !== rock.near) { rock.near = is; this.moved = true; }
       if (is) { any = true; if (rock.kind) this.tend(rock, seconds); }
     }
