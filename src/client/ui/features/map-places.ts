@@ -23,7 +23,7 @@ import { farmMarks, hasWonHere } from '../../goals';
 import { isAway, nameOf, rareTreesOf, type RareWood } from '../../../rules/chopping';
 import type { Game } from '../../game';
 import { HOME } from '../../home';
-import { hasUsed, shrineFor } from '../../levels';
+import { hasUsed, shrineFor, standingOf } from '../../levels';
 import { isWaystoneId, waystoneOf, type WaystoneId } from '../../../rules/waystones';
 import { waystonesOf } from '../../waystones';
 import { CAMPS } from '../../../rules/features/camp-grounds';
@@ -123,7 +123,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
     return { x, z, icon: 'cairns' as const, name: 'Stone puzzle', faded: solved === true, ...(solved === true ? { line: 'Solved.' } : all.length > 1 && { line: `${done} of ${all.length} solved.` }), ...ofCave(thing.state) };
   }),
   // Shining while you can still use them, and gray with a tick after that.
-  game => { const next = shrineFor(game); return [...game.land.things.values()].filter(t => t.kind === 'shrine').map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: used ? 'spent' as const : 'shrine' as const, name: used ? 'Used shrine' : 'New shrine', line: used ? 'You have leveled up here. It has nothing more for you.' : 'Level up here once.', wanted: shrine === next }; }); },
+  game => { const next = shrineFor(game), { top } = standingOf(game); return [...game.land.things.values()].filter(t => t.kind === 'shrine').map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: used ? 'spent' as const : 'shrine' as const, name: used ? 'Used shrine' : top ? 'Shrine' : 'New shrine', faded: top && !used, line: used ? 'You have leveled up here. It has nothing more for you.' : top ? 'You have the highest level already.' : 'Level up here once.', wanted: shrine === next }; }); },
   // Enemy camps with land of their own, and whoever calls people to one.
   ({ gear, land: { map: { camps } } }) => (gear && camps ? camps.map((site): MapPlace => {
     const { name, people } = CAMPS[site.id], by = RALLIES.of(site.id);
