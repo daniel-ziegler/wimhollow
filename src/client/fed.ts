@@ -41,6 +41,8 @@ export function stillWorks(game: Game, food: FoodId): { food: FoodId; until: num
 }
 /** Begins to eat something, for as long as whatever was just pressed is held. ui/features/food.ts puts it here, for the button in the bag. */
 export const BITES = new WeakMap<Game, (food: FoodId) => void>();
+/** The food in hand that you could eat now. On a phone the big round button eats it while no enemy is after you, as a click does with a mouse. ui/features/food.ts puts it here. */
+export const AT_HAND = new WeakMap<Game, () => FoodId | null>();
 /** Which foods would make room if you ate this. */
 export function wouldLose(game: Game, food: FoodId): FoodId[] {
   const { eaten } = fedOf(game), after = afterEating(eaten, food, performance.now(), spiceOn(game, food));

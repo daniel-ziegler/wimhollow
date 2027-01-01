@@ -145,7 +145,7 @@ export class ImpFigure {
   /** What the Healer imp raises. */
   private readonly staff: THREE.Object3D | null = null;
   /** What a Snare imp holds: its net rolled up, the one that it whirls over its head, and a rock. */
-  private readonly bundle: THREE.Object3D | null = null; private readonly net: THREE.Object3D | null = null; private readonly rock: THREE.Object3D | null = null;
+  private rolled = 1; private readonly bundle: THREE.Object3D | null = null; private readonly net: THREE.Object3D | null = null; private readonly rock: THREE.Object3D | null = null;
   /** The thorn that the new thistle imp slashes with. */
   private readonly streak: THREE.Mesh<THREE.ShapeGeometry, THREE.MeshBasicMaterial> | null = null;
   private readonly newer: boolean;
@@ -264,7 +264,7 @@ export class ImpFigure {
     const since = now - this.landed;
     if (since < 300) tall *= 1 - 0.45 * Math.exp(-since / 90) * Math.cos(since / 45);
     if (this.rock) { this.rock.visible = state === 'snarl'; if (state === 'snarl') this.throws = false; else if (state === 'wind') this.throws = true; }
-    if (this.net) { this.net.visible = state === 'wind'; this.bundle!.visible = state === 'idle' || state === 'chase' || state === 'hurt' || state === 'sprout'; }
+    if (this.net) { this.net.visible = state === 'wind'; const has = state === 'idle' || state === 'chase' || state === 'hurt' || state === 'sprout', b = this.bundle!; /* It rolls up its next net, which doesn't pop up in its hand. */ this.rolled = !has ? 0 : Math.min(1, this.rolled + seconds * 4); b.visible = this.rolled > 0; b.scale.setScalar(Math.max(0.01, (1 - (1 - this.rolled) ** 3)) / UNIT); }
     // A hit squashes it for a moment, and nudges it before the server's push arrives.
     const squash = springOf(imp, sinceHit, 0.42), nudge = 0.24 * reacts.jerk * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
     // It trembles while the hit holds the picture.

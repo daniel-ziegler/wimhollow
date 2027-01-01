@@ -10,8 +10,8 @@ import { tintOfBody, type Tint } from './looks';
 import type { RibbonPoint, RingOf } from './wind';
 
 /** A burst from here. element: what goes along in it, such as leaves or ice. body: who does it, whose color the air takes and some of whose wool or petals fly along. Either or both. It has gone `far` tiles at the moment `ends`, and what it carries sails on. dir and half: which way it goes and how far to each side of that, in radians, and all around if left out.
- * by: whoever does it, if the air stays around them while they move. inward: a breath instead, from `far` to `from`. air and things: how much air there is to see and how much it carries, 1 for most, and 0 for none. high: how high it begins. */
-export interface BurstOf { element?: Element; body?: Foe; x: number; z: number; far: number; at: number; ends: number; from?: number; dir?: number; half?: number; by?: { x: number; z: number }; inward?: true; air?: number; things?: number; high?: number }
+ * by: whoever does it, if the air stays around them while they move. inward: a breath instead, from `far` to `from`. air and things: how much air there is to see and how much it carries, 1 for most, and 0 for none. high: how high it begins. tint: the color of its air, if that isn't the element's. One that goes all around already has a ring at its front, so draw no others: two or three inside each other look like a target. */
+export interface BurstOf { element?: Element; body?: Foe; x: number; z: number; far: number; at: number; ends: number; from?: number; dir?: number; half?: number; by?: { x: number; z: number }; inward?: true; air?: number; things?: number; high?: number; tint?: Tint }
 
 /** All numbers of a burst that aren't the element's. Lengths are in tiles. */
 const BURST = {
@@ -56,7 +56,7 @@ export class Bursts {
   get busy() { return this.all.length > 0; }
   clear() { this.all = []; this.mesh.count = 0; }
   add(b: BurstOf) {
-    const load = loadOf(b), tint = airOf(b), { half = Math.PI, dir = 0, high = 0.5 } = b, share = half / Math.PI, round = share === 1;
+    const load = loadOf(b), tint = b.tint ?? airOf(b), { half = Math.PI, dir = 0, high = 0.5 } = b, share = half / Math.PI, round = share === 1;
     const some = (each: number, amount = 1) => amount && Math.max(3, Math.round(each * b.far * share * amount)), all = load.things.reduce((sum, s) => sum + s.part, 0);
     // Spread out evenly, but not like the spokes of a wheel.
     const one = (i: number, n: number): One => ({ a: dir + ((i + 0.5 + 0.8 * (Math.random() - 0.5)) / n * 2 - 1) * half, far: b.far * (0.6 + 0.4 * Math.random()), high: high * (0.3 + 1.5 * Math.random()), late: 0.3 * Math.random(), own: Math.random() });

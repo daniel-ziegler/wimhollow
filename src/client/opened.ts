@@ -1,4 +1,4 @@
-// Chests that open or shut while you look on, and what came out of them for you. The bag has it at once, but on the screen it still has to come out (view/features/chest-opening.ts), so its "+1" waits.
+// Chests and hiding places that open or shut while you look on, and what came out of them for you. The bag has it at once, but on the screen it still has to come out (view/features/chest-opening.ts), so its "+1" waits.
 // It goes by what really changed: a chest nearby that is open now, and what came into your bag in the same moment. So any chest that anything opens is in it by itself.
 import type { ItemId } from '../rules/items';
 import { far } from '../rules/numbers';
@@ -18,6 +18,9 @@ const AT_LAST = 6000;
 
 export interface Opening { readonly thing: Thing; /** It shuts again, because it is full. */ readonly shuts: boolean; readonly at: number; /** Which lock it had. */ readonly lock: string; /** What comes out for you, the most special last. */ items: ItemId[] }
 
+/** Whether things lie open in it, without a lid and a lock: what animals gather, and hiding places. */
+export const isLidless = ({ kind, state }: Thing) => kind === 'hideaway' || state.wild === true;
+
 class Opened {
   private readonly known = new Map<number, { open: boolean; lock: string }>();
   /** By the number of the chest. The drawing takes them out once they are over. */
@@ -28,11 +31,12 @@ class Opened {
   welcome() { this.known.clear(); this.now.clear(); }
   /** Finds what has opened or shut since the last look. */
   look() {
-    for (const kind of ['chest', 'camp_chest'] as const) for (const thing of this.game.land.ofKind(kind)) {
+    for (const kind of ['chest', 'camp_chest', 'hideaway'] as const) for (const thing of this.game.land.ofKind(kind)) {
       const open = thing.state.open === true, lock = String(thing.state.lock ?? ''), was = this.known.get(thing.id);
       if (was?.open === open) { was.lock = lock; continue; }
       this.known.set(thing.id, { open, lock });
-      if (was && far(thing, this.game.position) < NEAR) this.now.set(thing.id, { thing, shuts: !open, at: performance.now(), lock: was.lock, items: [] });
+      // A hiding place fills up again without a sound.
+      if (was && (open || kind !== 'hideaway') && far(thing, this.game.position) < NEAR) this.now.set(thing.id, { thing, shuts: !open, at: performance.now(), lock: was.lock, items: [] });
     }
   }
   /** The chest that opened just now, if you get what is in it. */

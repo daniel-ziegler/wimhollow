@@ -40,6 +40,8 @@ let made: ReturnType<typeof shapes> | null = null;
 
 export class ThistlurkFigure extends Beast {
   private readonly whole; private readonly stem; private readonly flower; private readonly whirls; private readonly petals: THREE.Group[]; private readonly roots: THREE.Group[]; private readonly faces: Record<Look, THREE.Group>;
+  /** Its whirl, as it runs out: the angle it ended with, how far it still turns, since when and how fast it was. */
+  private out: { from: number; far: number; since: number; fast: number } | null = null;
   private stride = 0; private spread = 0; private tilt = -Math.PI / 2; private high = STANDS; private back = 0; private grown = 1;
   constructor() {
     super();
@@ -94,6 +96,10 @@ export class ThistlurkFigure extends Beast {
       case 'sprout': size = past(clamp(t / THISTLURK.sprout)); spread = 0; tilt = -Math.PI / 2; break;
       default: look = 'cross';
     }
+    // After a whirl it runs out the way it was turning, until the face is upright again. Without this it would turn back at once.
+    if (state === 'slash' || state === 'spring') { const from = spin % (Math.PI * 2); this.out = { from, far: Math.PI * 2 - from + (from > Math.PI * 2 - 2.5 ? Math.PI * 2 : 0), since: now, fast: state === 'slash' ? 0.045 : 0.085 }; }
+    else if (this.out && (state === 'peek' || state === 'crouch' || state === 'dead' || now - this.out.since > 900)) this.out = null;
+    else if (this.out) spin = this.out.from - Math.PI * 2 + this.out.far * (1 - Math.exp(-(now - this.out.since) * this.out.fast / this.out.far));
     const ease = Math.min(1, seconds * rush), sore = sinceHit < 0.25 && !(state === 'lurk' && imp.form === SHUT);
     this.spread += (spread - this.spread) * ease; this.tilt += (tilt - this.tilt) * ease; this.high += (high - this.high) * ease;
     const jolt = sinceHit < 0.5 ? reacts.squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 32) : 0, tall = squat * (1 - 0.18 * jolt);

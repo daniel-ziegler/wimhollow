@@ -209,7 +209,7 @@ it('a world with camps stays on its own land, with what people built where newer
   // Each still has its own camps, and people get in.
   for (const [name, camps] of [['camped-3', 11], ['camped-4', 15]] as const) { const map = LANDS[name](); expect(map.camps).toHaveLength(camps); if (name === 'camped-4') expect(map.camps!.find(s => s.id === 'beds')!.x).toBe(519); }
 }, 120_000);
-it.each([['divided-13', 'divided-16'], ['camped-10', 'camped-33']] as const)('a world on %s goes to %s, and nothing large grows into what people built there', (from, to) => {
+it.each([['divided-13', 'divided-16'], ['camped-10', 'camped-35']] as const)('a world on %s goes to %s, and nothing large grows into what people built there', (from, to) => {
   expect(goesOn(from, WORLDS.divided)).toBe(to);
   const first = { wild: new WildSave(db, from), save: new Save(db), adventure: new AdventureSave(db) }, old = new Land(LANDS[from]()), fresh = LANDS[to]().scenery.filter(s => s.kind === 'grand' && isGrownAnew(s) && old.isFree(s.x, s.z, 0.7)).slice(0, 40);
   expect(fresh.length).toBeGreaterThan(20);
@@ -240,7 +240,7 @@ it('takes a camp along that stands elsewhere now, and leaves what people built w
   // The other camps stay as they were.
   expect(ofCamp(after, 'beds')).toEqual(ofCamp(before, 'beds'));
 }, 120_000);
-it.each([['divided-14', 'divided-16'], ['camped-20', 'camped-33']] as const)('a base on %s where the Boulder Brook now comes in from the sea goes beside it in one piece', (from, to) => {
+it.each([['divided-14', 'divided-16'], ['camped-20', 'camped-35']] as const)('a base on %s where the Boulder Brook now comes in from the sea goes beside it in one piece', (from, to) => {
   new WildSave(db, from); new Save(db); const before = new AdventureSave(db), put = (id: number, kind: ThingKind, x: number, z: number, state: ThingState = {}) => before.thing({ id, kind, x, z, state });
   put(90_001, 'floor', 337.5, 672.5); put(90_002, 'wall', 337, 672.5, { turn: 1 }); put(90_003, 'storage_chest', 338.5, 673.5); put(90_004, 'floor', 480.5, 90.5);
   const next = start(goesOn(from, WORLDS.divided)), { things } = next.adventure.load(), at = (id: number) => things.find(t => t.id === id)!, map = LANDS[to](), by = { x: at(90_001).x - 337.5, z: at(90_001).z - 672.5 };

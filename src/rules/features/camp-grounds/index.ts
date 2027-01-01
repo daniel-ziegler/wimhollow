@@ -6,7 +6,9 @@ import { campAt, type CampSite } from '../../camps-land';
 import type { GameIsle } from '../../isles-land';
 import { far } from '../../numbers';
 import { impsIn, rouse } from '../combat';
+import { luckyFind } from '../drops';
 import type { Feature } from '../feature';
+import { gainXp } from '../levels';
 import { guardsIt, OPENERS } from '../regions';
 import type { Thing } from '../../things';
 import type { Player } from '../../world';
@@ -21,7 +23,7 @@ import { lamps } from './lamps';
 import { band, flock, pass, quarry } from './peaks';
 import { puffball } from './puffball';
 import { quiet } from './quiet';
-import { Stage, type Camp } from './stage';
+import { missedNote, Stage, type Camp, type Missed } from './stage';
 import { lair, pier, ring, supper } from './small';
 import { terraces } from './terraces';
 import { tower } from './tower';
@@ -64,6 +66,17 @@ export const isles: Feature = {
       adventure.remember(`camp-built:${site.id}`, true);
     }
   },
+  joined(adventure, player) {
+    for (const stage of stagesOf(adventure).values()) stage.back(player);
+    const note = missedNote(adventure.key(player)), missed = adventure.recall(note) as unknown as Missed | null | undefined;
+    if (!missed) return;
+    const find = missed.rare ? luckyFind(adventure, player) : null;
+    adventure.remember(note, null);
+    adventure.give(player, { ...missed.items, ...(find && { [find]: 1 }) });
+    if (missed.xp) gainXp(adventure, player, missed.xp, 'fight');
+    adventure.say(player, `Your friends opened ${missed.xp ? 'the last chest' : 'a chest'} of the camp while you were gone. Your part of it is in your bag.`);
+  },
+  left(adventure, player) { for (const stage of stagesOf(adventure).values()) stage.left(player); },
   step(adventure) {
     const live = stages.get(adventure);
     if (!live) return;

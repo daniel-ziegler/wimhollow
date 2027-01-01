@@ -30,8 +30,9 @@ export function mayFollow(from: LandName, to: LandName) {
 }
 /** Where worlds stay whose land has a newer one that they may not go to: at the last of their own. */
 const STAYS: { readonly [From: string]: LandName } = { 'divided camped': STAYED };
-/** The land that a save on this one stands on from now on, if new worlds begin on `newest`. Those with camps stay on just their own, because the camps stand elsewhere on each, where people may have built, unless a newer one has them in the same places, or all but one that `moveCamps` takes along. */
-const SAME_CAMPS: { readonly [From in LandName]?: LandName } = { 'camped-10': 'camped-33', 'camped-20': 'camped-33', 'camped-32': 'camped-33' };
+const NOW: LandName = 'camped-35';
+/** The land that a save on this one stands on from now on, if new worlds begin on `newest`. Those with camps stay on just their own, because the camps stand elsewhere on each, where people may have built, unless a newer one has them in the same places, or `moveCamps` takes those along that stand elsewhere. */
+const SAME_CAMPS: { readonly [From in LandName]?: LandName } = { 'camped-10': NOW, 'camped-11': NOW, 'camped-12': NOW, 'camped-20': NOW, 'camped-21': NOW, 'camped-22': NOW, 'camped-23': NOW, 'camped-32': NOW };
 export const goesOn = (from: LandName, newest: LandName): LandName => (from.startsWith('camped-') ? SAME_CAMPS[from] ?? from : STAYS[`${from.split('-')[0]} ${newest.split('-')[0]}`] ?? newest);
 const BRANCHES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-13': ['gear-1', 'gear-2'], 'wide-8': ['intro-1', 'intro-2', 'intro-3', 'intro-4'], 'wide-9': ['intro-2', 'intro-3', 'intro-4'], 'wide-10': ['intro-3', 'intro-4'] };
 const AROUND = 1.2; // tiles kept free of trees, bushes and rocks around what people built

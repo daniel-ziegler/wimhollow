@@ -5,6 +5,7 @@ import type { Adventure } from '../adventure';
 import { AXES, bestAxe, cuts, isCut, isRare, needsFor, RARE_SHARES, RARITIES, treeBy, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, STUMP, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type RareWood, type Rarity, type Tree, type Wood } from '../chopping';
 import { LUCKY } from '../mining';
 import type { ItemId, Items } from '../items';
+import { helpedFrom } from './mining';
 import { countsFrom } from '../late';
 import { far } from '../numbers';
 import { KNACK, TREE_TEACHES, WELL_TEACHES } from '../professions';
@@ -20,7 +21,7 @@ import { FLEETING, heldBack, lastsFor } from '../fleeting';
 import { nextSpot, rareTreeSpots } from './rare-trees';
 import { shock, WAVES } from './shockwave';
 import { comesDue, hadLuck } from './sure';
-import { insideOf, puzzleGround, wouldBlock } from './views';
+import { beforeMender, insideOf, puzzleGround, wouldBlock } from './views';
 
 /** work: how far along the tree is, from 0 to 1. long: the speed of the light. streak: how many perfect blows in a row. find: what fell out. */
 export interface BlowNews { blow: number; by: number; axe: AxeId; grade: Grade; long: number; streak: number; work: number; /** How rare a find is, and what it is. */ find: Rarity | null; item: ItemId | null; /** How many of it, if it is more than one. */ many?: number; /** A Safety net made it perfect. */ saved?: boolean }
@@ -44,7 +45,7 @@ export type ChoppingNews = BlowNews | ShakenNews | FellNews | WorkNews | FadesNe
 export const wish: { find: Rarity | null } = { find: null };
 
 /** Nobody gets anything for less than this share of the work. A tree that nobody strikes for this long is whole again. */
-const HELPED = 0.12, HEALS = 4 * 60_000;
+const HEALS = 4 * 60_000;
 /** A Shockwave hits a tree like a quick blow, whose light took this long. */
 const WAVE_LONG = 570;
 /** Some more reach for a message that comes late. */
@@ -103,7 +104,7 @@ function cut(adventure: Adventure, player: Player, it: Tree, axe: AxeId, grade: 
   // Everyone who stands close shares a rare tree, whether they helped or not.
   const helped = [...adventure.players.values()].flatMap(who => {
     const did = tree.parts.get(adventure.key(who)), near = isRare(wood) && !isDown(adventure, who) && far(who, it) < RARE_SHARES;
-    if (!near && !(did && (who === player || did.work >= HELPED))) return [];
+    if (!near && !(did && (who === player || did.work >= helpedFrom(tree.parts.size)))) return [];
     const well = did !== undefined && did.blows > 0 && did.perfects / did.blows >= WELL, own = bestAxe(adventure.bag(who)), main = WOODS[wood].wood, all = givesOf(wood, well);
     // What a rare tree always hides stays whole, and only its wood goes by the level.
     const { [main]: logs, ...others } = all, items: Items = underMoon(adventure, who, isRare(wood) ? { ...others, ...haulOf(adventure, who, { [main]: logs! }, 'work', wood) } : haulOf(adventure, who, all, 'work', wood));
@@ -164,9 +165,9 @@ function clear(adventure: Adventure, player: Player, it: Tree) {
   adventure.give(player, { [WOODS[wood].wood]: STUMP.gives });
 }
 
-/** Nothing is left of what grew in a puzzle or on a path, not even a stump, and it never comes back. Worlds that people play in lose theirs the next time they start. */
+/** Nothing is left of what grew in a puzzle, on a path or in front of the Mender, not even a stump, and it never comes back. Worlds that people play in lose theirs the next time they start. */
 function clearPuzzles(adventure: Adventure) {
-  const { down, bare } = stateOf(adventure), onPaths = adventure.land.map.divided ? adventure.land.map.scenery.filter(s => ON_PATHS.includes(s.id)) : [], all = [...puzzleGround(adventure).flatMap(puzzle => insideOf(adventure, puzzle)), ...onPaths].filter(s => s.kind !== 'grand' && !bare.has(s.id));
+  const { down, bare } = stateOf(adventure), onPaths = adventure.land.map.divided ? adventure.land.map.scenery.filter(s => ON_PATHS.includes(s.id)) : [], all = [...puzzleGround(adventure).flatMap(puzzle => insideOf(adventure, puzzle)), ...beforeMender(adventure), ...onPaths].filter(s => s.kind !== 'grand' && !bare.has(s.id));
   if (!all.length) return;
   for (const { id } of all) { adventure.fell(id); bare.add(id); down.delete(id); }
   adventure.remember(BARE, [...bare]); adventure.remember(DOWN, [...down]);

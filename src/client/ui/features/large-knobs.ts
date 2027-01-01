@@ -1,6 +1,6 @@
 // The large attacks of the Seamantis, in the section "Enemies" of ?test=feel: with them or as before, and their sliders. The rules are in rules/features/bosses/seamantis.ts.
 import { BURST, DART, HEM, LARGE, WEAVE } from '../../../rules/features/bosses/seamantis';
-import { DOLLS, FEAST, GREAT, LAST, SHADOWS, TWIN } from '../../../rules/features/bosses/last';
+import { CLONES, DOLLS, FEAST, GREAT, LAST, SHADOWS, TWIN } from '../../../rules/features/bosses/last';
 import type { Fresh } from '../../fresh';
 import { inWords, isMoved, sliderLine, type Slider } from './feel-knobs';
 
@@ -30,13 +30,14 @@ export const largeMoved = () => ALL_KNOBS.filter(isMoved);
 let begun = false;
 export const largeWords = () => [...(LARGE.on === begun ? [] : [LARGE.on ? 'Seamantis: with her large attacks' : 'Seamantis: as in the game now']), ...inWords('', ALL_KNOBS)];
 /** What an entry of fresh.ts begins with. */
-export function largeFor(f: Fresh | null) { begun = LARGE.on = LARGE.first = f?.large !== undefined; LARGE.chases = LARGE.darts = f?.large === 'chases' || f?.large === 'last'; LAST.on = f?.large === 'last'; LAST.from = 1; }
+export function largeFor(f: Fresh | null) { begun = LARGE.on = LARGE.first = f?.large !== undefined; LARGE.chases = LARGE.darts = f?.large === 'chases' || f?.large === 'last'; LAST.on = f?.large === 'last'; LAST.from = 1; CLONES.on = true; }
 /** "new,first,burst.rays.10" for the address. */
-export const largeText = () => [LARGE.on ? 'new' : 'before', ...(LARGE.first ? ['first'] : []), ...(LARGE.chases ? ['chases'] : []), ...(LARGE.darts ? ['darts'] : []), ...(LAST.on ? [`last${LAST.from}`] : []), ...largeMoved().map(k => `${k.key}.${Number(k.get().toFixed(2))}`)].join(',');
+export const largeText = () => [LARGE.on ? 'new' : 'before', ...(LARGE.first ? ['first'] : []), ...(LARGE.chases ? ['chases'] : []), ...(LARGE.darts ? ['darts'] : []), ...(LAST.on ? [`last${LAST.from}`] : []), ...(CLONES.on ? [] : ['oldshadows']), ...largeMoved().map(k => `${k.key}.${Number(k.get().toFixed(2))}`)].join(',');
 export function readLarge(text: string | null) {
   if (text === null) return;
   const parts = text.split(',');
   LARGE.on = parts[0] === 'new'; LARGE.first = parts.includes('first'); LARGE.chases = parts.includes('chases'); LARGE.darts = parts.includes('darts');
+  CLONES.on = !parts.includes('oldshadows');
   const stage = parts.find(p => /^last[123]$/.test(p)); LAST.on = stage !== undefined; LAST.from = stage ? Number(stage[4]) : 1;
   for (const part of parts) {
     const [id, key, ...rest] = part.split('.'), value = Number(rest.join('.')), k = ALL_KNOBS.find(s => s.key === `${id}.${key}`);
