@@ -134,4 +134,4 @@ html[data-look] #hud#hud#hud.one-bar #worn .gear .slot:not([data-rare]), html[da
 #hud.small-bag #notice { background: #fcf3e4; color: #1c1830; border: 2px solid #6b4226; box-shadow: 0 3px 0 rgb(60 36 20 / .35); font-weight: 700; }
 /* On a phone something that you were given comes up in the same place. It is gone after two seconds, and the message stays far longer. */
 @media (max-width: 640px) { body:has(#gift:not([hidden])) #notice { visibility: hidden; } }
-@media (max-width: 640px) { #hud#hud.small-bag #notice { top: 12.8rem; margin-top: 0; box-sizing: border-box; font-size: .92rem; } }
+@media (max-width: 640px) { #hud#hud.small-bag #notice { top: max(12.8rem, var(--under, 0px)); margin-top: 0; box-sizing: border-box; font-size: .92rem; } }
