@@ -15,7 +15,7 @@ import { storyOf } from '../../../rules/flights';
 import { closedGround } from '../../ui/why-red';
 import { roomOutline } from './first-room';
 import { shownOf, WHOLE, withBelow } from '../../../rules/floor-parts';
-import { cutFloor, deckShape, doorBeam, doorShape, flightShape, floorShape, type Half, postShape, roofShape, slabShape, stairsShape, turnedFloor, wallShape, topAlone, windowAlone } from '../house';
+import { cutFloor, deckShape, doorBeam, doorShape, flightShape, floorShape, type Half, postShape, roofShape, slabShape, splitFloor, stairsShape, turnedFloor, wallShape, topAlone, windowAlone } from '../house';
 import { endsAt } from '../things';
 import { groundAt, yours } from '../mountain/ground';
 import { logLantern, pillar, stoneWall, yardGate } from '../yard';
@@ -61,7 +61,7 @@ const shapes = {
   // Its looks at slanting and curved walls have the names of rules/floor-parts.ts.
   floor: {
     look: s => `${Number(s.story) ? `slab${formOf(s)}` : s.up === true ? `deck${formOf(s)}` : ''}~${skinOf({ kind: 'floor', state: s })}`,
-    draw: look => { const { word, skin } = read(look); return { solid: word.startsWith('turned') ? turnedFloor(skin, word.slice(6)) : word.startsWith('slab') ? slabShape(skin, word[4] === '1', word.slice(5) || undefined) : word.startsWith('deck') ? deckShape(skin, word === 'deck1') : word ? cutFloor(skin, word) : floorShape(skin) }; },
+    draw: look => { const { word, skin } = read(look); return { solid: word.startsWith('over') ? splitFloor(skin, word.slice(4)) : word.startsWith('turned') ? turnedFloor(skin, word.slice(6, 14), word[14] === '+') : word.startsWith('slab') ? slabShape(skin, word[4] === '1', word.slice(5, 9) || undefined, word.slice(9, 17) || undefined, word.slice(17, 25) || undefined, word[25] === '+') : word.startsWith('deck') ? deckShape(skin, word === 'deck1') : word ? cutFloor(skin, word) : floorShape(skin) }; },
   },
   stairs: { opens: true, look: s => `${s.tall === true ? 'tall' : 'step'}${formOf(s)}~${styleOf(s)}`, draw: look => { const { word, style } = read(look); return { solid: (word.startsWith('tall') ? flightShape : stairsShape)(style, word.endsWith('1')) }; } },
   // view/things.ts gives it its looks, because they follow from the whole roof.
@@ -175,7 +175,7 @@ function live(game: Game): Scene {
         behind.geometry = ghost.geometry = loose ? shapeOf(`top/${skin}/${loose.way}/${loose.away}`, () => topAlone(skin, loose.way, loose.away)) : shapeOf(`${kind}${half}/${form}/${posts.join()}/${state.open ?? ''}/${skin}/${state.pane ?? ''}/${state.up ?? ''}/${state.tall ?? ''}${storyOf({ state }) > 0}/${word}/${eighths}${alone}${ends}${mate ? `/${off}/${skinOf(mate.thing)}/${mate.posts.join()}` : ''}`, () => withMate(mate, off, alone, alone ? windowAlone(skin, form) : kind === 'stone_wall' ? stoneWall(0, form) : kind === 'stone_gate' ? yardGate(state.open === true)
           : kind === 'wall' ? join([wallShape(skin, form, state.pane === true), ...posts.map(p => { const [px, pz] = postAt(p)!; return postShape(style, px, pz); })])
           : kind === 'door' ? slanted(join([doorShape(skin, state.open === true, doorLong(form), false, half), doorBeam(skin, doorLong(form), half)]), form)
-          : kind === 'roof' ? roofShape(skin, word) : kind === 'stairs' ? (state.tall === true ? flightShape : stairsShape)(style, form > 0) : eighths !== WHOLE ? turnedFloor(skin, eighths) : storyOf({ state }) ? slabShape(skin, form > 0, ends) : state.up === true ? deckShape(skin, form > 0) : form ? turnedFloor(skin) : floorShape(skin)));
+          : kind === 'roof' ? roofShape(skin, word) : kind === 'stairs' ? (state.tall === true ? flightShape : stairsShape)(style, form > 0) : storyOf({ state }) ? slabShape(skin, form > 0, ends, eighths) : eighths !== WHOLE ? turnedFloor(skin, eighths) : state.up === true ? deckShape(skin, form > 0) : form ? turnedFloor(skin) : floorShape(skin)));
         if (eighths !== WHOLE) tile.visible = false;
         const base = groundAt(x, z) + baseOf({ kind, x, z, state }) - yours.lift;
         ghost.position.set(x, base + 0.01, z); ghost.rotation.y = loose ? 0 : Number(state.turn ?? 0) * QUARTER;

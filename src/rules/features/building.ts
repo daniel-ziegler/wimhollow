@@ -5,6 +5,7 @@ import { hasPlaced } from './bag';
 import { hasMadeRoom } from './first-room';
 import { isOnOwn } from './guide-steps';
 import { pairsOf } from '../double-doors';
+import { straighten } from '../floor-lines';
 import { storyOf, TOP_STORY } from '../flights';
 import { roofsFor, whyStay } from '../spots';
 import { finishFor, finishOf, isStyle, WINDOW_COST, type Cut, type Finish } from '../house';
@@ -44,6 +45,8 @@ function swing(adventure: Adventure, _player: Player, door: Thing) {
 }
 
 export const building: Feature = {
+  /** Floors that people laid half a tile off from each other before the game did this by itself. */
+  open: straighten,
   /** `form` and `turn` say how a wall stands, see wall-forms.ts. { build, x, z } puts up a piece on that tile or its nearest edge, and { take } takes back the piece with that number. The browser shows what is allowed, so a no needs no words. */
   ask(adventure, player, { build, x, z, take, form, turn, style, pane, up, gable, cut, on }) {
     const wand = Boolean(adventure.bag(player).builders_wand);
@@ -59,7 +62,7 @@ export const building: Feature = {
       if (!set || typeof set === 'function') return;
       const { finish } = set, plan = planFor(land, adventure.players.values(), build, set.x, set.z, set.form, set.turn, finish);
       if (!plan || !inReach(player, plan, USE_SLACK)) return;
-      const was = plan.instead && isPiece(plan.instead.kind) ? costOf(plan.instead.kind, formOf(plan.instead.state), finishOf(plan.instead.state)) : {};
+      const was = plan.instead && isPiece(plan.instead.kind) && !plan.instead.state.spare ? costOf(plan.instead.kind, formOf(plan.instead.state), finishOf(plan.instead.state)) : {};
       const { takes, gives } = costOver(costOf(build, plan.form, finish), was);
       if ((!plan.instead && countPieces(adventure) >= MOST_PIECES) || !adventure.take(player, takes)) return;
       // A roof turns as a whole.
@@ -74,12 +77,14 @@ export const building: Feature = {
       adventure.give(player, gives);
       hasPlaced(adventure, player, isStone(build) ? 'stone_wall' : 'builders_wand');
       if (!story && isOnOwn(adventure, player)) hasMadeRoom(adventure, player, made);
+      // It becomes one with the floors that it touches.
+      if (made.kind === 'floor' && formOf(made.state)) straighten(adventure);
       tell(adventure, { x: plan.x, z: plan.z, gone: false, ...(story && { story }) });
     } else if (typeof take === 'number') {
       const thing = adventure.things.get(take);
       if (!thing || !isPiece(thing.kind) || !(wand || isStone(thing.kind)) || !inReach(player, thing, USE_SLACK) || whyStay(adventure.land, adventure.players.values(), thing)) return;
       // From any story, because people see the roof and the upper walls of a house from outside.
-      const finish = finishOf(thing.state), was = costOf(thing.kind, formOf(thing.state), finish);
+      const finish = finishOf(thing.state), was = thing.state.spare ? {} : costOf(thing.kind, formOf(thing.state), finish);
       // First what is on a roof, and then the roof.
       if (thing.kind === 'roof' && finish.cut) { adventure.change(thing, { cut: '' }); adventure.give(player, costOver(was, costOf('roof', formOf(thing.state), { ...finish, cut: '' })).takes); }
       // And first the window of a wall.
