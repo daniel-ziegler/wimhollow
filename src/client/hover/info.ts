@@ -2,6 +2,7 @@
 // To add something new, give it a line in FOES or THINGS_SAY, or a target of its own in `targets`.
 import { REMADE } from '../../rules/features/kinds/remade';
 import { trickOf } from '../leads';
+import { trickNow } from '../patch-teacher';
 import type { Object3D } from 'three';
 import * as THREE from 'three';
 import { itemInfo, isItemId, type ItemId } from '../../rules/items';
@@ -74,6 +75,7 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   rain_chain: { tall: 2.4, wide: 1, text: 'It sings softly when it rains.' },
   planter: { tall: 0.6, wide: 0.45, text: 'For growing things.' },
   mapmaker: { tall: 1.7, wide: 0.75, text: 'Maps to the puzzles that teach weapons. Click to look.' },
+  patch_board: { tall: 1.7, wide: 0.75, text: 'Stands in for the spirit who teaches patches. Click to look.' },
   waystone: { tall: 1.7, wide: 0.6, text: 'If you fall nearby, you wake up here.' },
   shrine: { tall: 1.6, wide: 0.6, text: 'You level up here.' }, wild_dewberry: { tall: 1, wide: 0.5, text: 'Sweet and full of dew.', what: 'Plant' }, wild_bellsquash: { tall: 1.45, wide: 0.45, text: 'A fat squash.', what: 'Plant' },
   wild_moonmorel: { tall: 0.95, wide: 0.5, text: 'Each has a pale star where its flower was.', what: 'Plant' }, wild_cloudberry: { tall: 1.25, wide: 0.45, text: 'Berries as soft as clouds.', what: 'Plant' },
@@ -116,7 +118,7 @@ export class Around {
       const f = FIGURES[imp.kind];
       out.push({ key: `foe ${imp.id}`, side: 'foe', id: imp.id, x: imp.x, z: imp.z, tall: ((f.tallNow?.(imp) ?? f.tall) - 0.2) * (kindOf(imp).power?.size ?? 1), wide: Math.max(0.36, f.wide * (kindOf(imp).power?.size ?? 1)), low: 0, shape: figured(combat?.figureOf(imp.id)), tell: () => {
         const after = imp.state === 'idle' ? undefined : imp.after === game.you ? 'you' : game.people.get(imp.after)?.name;
-        return { name: upper(kindOf(imp).one), what: trickOf(imp.kind, imp.rank) ? 'Teaches its trick' : after ? `After ${after}` : 'Enemy', text: imp.leavesAt && !after && imp.hp < fullHealth(kindOf(imp), imp, !!imp.gear) ? 'It can’t get to you, so it goes home and heals.' : ((REMADE.on && NEW_FOES[imp.kind]) || FOES[imp.kind]), health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: trickOf(imp.kind, imp.rank) ?? (imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null), rank: imp.rank };
+        return { name: upper(kindOf(imp).one), what: trickOf(imp.kind, imp.rank) || trickNow(game, imp.kind, imp.rank) ? 'Teaches its trick' : after ? `After ${after}` : 'Enemy', text: imp.leavesAt && !after && imp.hp < fullHealth(kindOf(imp), imp, !!imp.gear) ? 'It can’t get to you, so it goes home and heals.' : ((REMADE.on && NEW_FOES[imp.kind]) || FOES[imp.kind]), health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: trickOf(imp.kind, imp.rank) ?? (imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null), rank: imp.rank };
       } });
     }
     const { boss } = fight, toad = boss && links.sceneOf(boss.name === 'wartlock' ? 'toad' : 'bosses');

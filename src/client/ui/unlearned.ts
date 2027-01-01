@@ -46,5 +46,5 @@ function whereToLearn(id: RecipeId, intro: boolean, cook: boolean, map: WorldMap
 /** Without a picture it stays empty, because the word in its place would be the name. */
 const shape = (id: RecipeId) => (pictureUrl(RECIPES[id].makes) ? picture(RECIPES[id].makes, false, true) : '');
 export const shapePocket = (id: RecipeId, shown: boolean) => `<button type="button" class="pocket unknown ${shown ? 'picked' : ''}" data-at="recipe-${id}" data-recipe="${id}" aria-label="A recipe you haven’t learned yet" aria-pressed="${shown}">${shape(id)}<span>?</span></button>`;
-export const shapeDetails = (id: RecipeId, intro: boolean, cook: boolean, map: WorldMap, cross: string) => `<article class="makes unknown" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all recipes">${cross}</button>
-    <header>${shape(id)}<div><h3>? ? ?</h3><p>Not learned yet</p></div></header><p class="where">${whereToLearn(id, intro, cook, map)}</p></article>`;
+export const shapeDetails = (id: RecipeId, intro: boolean, cook: boolean, map: WorldMap, cross: string, way: string | null = null) => `<article class="makes unknown" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all recipes">${cross}</button>
+    <header>${shape(id)}<div><h3>? ? ?</h3><p>Not learned yet</p></div></header><p class="where">${way ?? whereToLearn(id, intro, cook, map)}</p></article>`;
