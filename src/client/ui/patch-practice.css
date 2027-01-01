@@ -30,7 +30,8 @@
 @media (max-width: 700px) {
   #patch-practice .sheet { grid-template-columns: minmax(0, 1fr); gap: .7rem; padding: .8rem; }
   #patch-practice .fight { order: -1; width: 100%; aspect-ratio: auto; height: 30dvh; }
-  #patch-practice .fight div { inset: 0 auto; left: 50%; width: calc(30dvh * 1.2); translate: -50% 0; }
+  /* It fills its frame, whatever shape the screen leaves for it. */
+  #patch-practice .fight div { inset: 50% auto auto 50%; width: max(100%, 30dvh * 1.2); aspect-ratio: 400 / 333; translate: -50% -50%; }
   #patch-practice header { order: -2; }
   #patch-practice footer img { width: 1.9rem; height: 1.9rem; }
   #patch-practice footer div { flex: 1 0 100%; gap: .25rem; }
