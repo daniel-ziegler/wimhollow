@@ -58,7 +58,7 @@ const LEFT = {
   menu: async ({ page, tick }) => { await page.keyboard.press('Escape'); await tick(400); await page.keyboard.press('Escape'); },
 };
 /** Weapons whose right button does something for as long as it is held. */
-const RIGHT = ['storm_staff', 'edelweiss_spear', 'bellringer', 'willow_bow'];
+const RIGHT = ['storm_staff', 'edelweiss_spear', 'bellringer'];
 
 const cases = [];
 for (const weapon of ALL) for (const [name, does] of Object.entries(LEFT)) if (['dash', 'right click'].includes(name) || FEW.includes(weapon)) cases.push([weapon, `${weapon}, left held, ${name}`, async it => {

@@ -49,7 +49,8 @@ function clockwork(same) {
     let coming = 0, calm = 0; const comes = from => { coming++; from.finally(() => { coming--; calm = 0; }).catch(() => {}); return from; };
     const get = window.fetch.bind(window), Helper = window.Worker, ready = WebGL2RenderingContext.prototype.getProgramParameter;
     window.fetch = (...what) => comes(get(...what));
-    window.Worker = class extends Helper { postMessage(...what) { comes(new Promise(done => this.addEventListener('message', done, { once: true }))); super.postMessage(...what); } };
+    // A helper that the page ends, because it wants something newer, or that breaks never answers.
+    window.Worker = class extends Helper { over = new Set(); postMessage(...what) { comes(new Promise(done => { this.over.add(done); for (const kind of ['message', 'error']) this.addEventListener(kind, done, { once: true }); })); super.postMessage(...what); } terminate() { for (const done of this.over) done(); super.terminate(); } };
     window.requestIdleCallback = call => window.setTimeout(() => call({ didTimeout: false, timeRemaining: () => 50 }), 1); window.cancelIdleCallback = id => window.clearTimeout(id);
     WebGL2RenderingContext.prototype.getProgramParameter = function (program, what) { return what === 0x91b1 || ready.call(this, program, what); }; // whether it is finished: whoever uses it waits
     const go = () => { if (!film.runs) return; if (document.readyState === 'complete' && !coming && ++calm > 2) film.tick(1000 / 60); ask(go); }; ask(go);

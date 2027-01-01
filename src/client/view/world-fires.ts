@@ -49,8 +49,8 @@ void main() {
   vColor = int(aHow.y + .5); vSeed = aHow.z; vShape = int(aHow.w + .5);
   // Where the middle of the pot is on this card, as the camera sees it, and its half width.
   vOver = vec2(dot(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), vec3(-${NEARER.x}*aOver.z, aOver.x, -${NEARER.z}*aOver.z)), aOver.y)/aAt.w;
-  // Its card reaches as high as the licks beside the pot.
-  vTall = aOver.y > 0. ? (vOver.x + vOver.y*1.7)/${CARD.high.toFixed(2)} : aHow.x; vP = vec2((uv.x - .5)*2.*${CARD.half.toFixed(2)}, mix(-${CARD.low.toFixed(2)}, ${CARD.high.toFixed(2)}*vTall, uv.y));
+  // Its card reaches as high as the highest licks beside the pot, and a little further.
+  vTall = aOver.y > 0. ? (vOver.x + vOver.y*1.7)/${CARD.high.toFixed(2)} : aHow.x; vP = vec2((uv.x - .5)*2.*${CARD.half.toFixed(2)}, mix(-${CARD.low.toFixed(2)}, ${CARD.high.toFixed(2)}*vTall + (aOver.y > 0. ? .35 : 0.), uv.y));
   // It stands upright and turns only to the side, so the ground never cuts it, and stones and logs in front of it hide its foot. The camera looks down, so it is drawn taller by as much as that shortens it.
   vec3 side = vec3(viewMatrix[0][0], 0., viewMatrix[2][0]); side /= max(length(side), .001);
   gl_Position = projectionMatrix*viewMatrix*vec4(aAt.xyz + (side*vP.x + vec3(0., vP.y/max(viewMatrix[1][1], .4), 0.))*aAt.w, 1.);
