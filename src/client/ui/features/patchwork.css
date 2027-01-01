@@ -306,6 +306,9 @@
   #hud #bag .patchwork .sum section { padding: .45rem .55rem; }
 }
 
+/* Set by patchwork-widths.ts on the page and on the board, which alone use them. If everything inside inherited them, the browser would work out the looks of the whole page again for each width that is tried. */
+@property --list { syntax: "*"; inherits: false; }
+@property --board { syntax: "*"; inherits: false; }
 /* The borders can be dragged (patchwork-widths.ts). In a window with two columns there is one, which lies in the gap. */
 @container pane (max-width: 1179px) and (min-width: 640px) and (min-aspect-ratio: 4/3) {
   .windowed .patchwork .border[data-border="board"] { display: block; z-index: 1; width: .8rem; grid-row: 1 / -1; grid-column: 1; justify-self: end; translate: 100% 0; }
