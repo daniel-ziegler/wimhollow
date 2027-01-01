@@ -24,14 +24,14 @@ export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'doo
 }
 function tryRow(adventure: Adventure, player: Player, { x, z }: { x: number; z: number }) {
   for (let tx = -5; tx <= 5; tx += 2) for (const tz of [5, 7]) adventure.clearGround(x + tx, z + tz);
-  for (const [i, cut] of ['', 'arched', '', 'arch', 'lattice', 'cottage', 'round', 'archglass', 'arched'].entries()) adventure.add(cut === 'arch' || cut === 'archglass' ? 'door' : 'wall', x - 4 + i, z + 5.5, { style: 'thatch', turn: 0, ...(cut && { cut, ...(!cut.startsWith('arch') || cut === 'arched' ? { pane: true } : {}) }) });
+  for (const [i, cut] of ['', 'arched', '', 'arch', 'lattice', 'shut', 'round', 'archpanel', 'arched'].entries()) adventure.add(cut === 'arch' || cut === 'archpanel' ? 'door' : 'wall', x - 4 + i, z + 5.5, { style: 'thatch', turn: 0, ...(cut && { cut, ...(!cut.startsWith('arch') || cut === 'arched' ? { pane: true } : {}) }) });
   adventure.moveTo(player, x - 3.5, z + 8);
 }
 /** A row with each of the newer doors, and at its end two that open together. */
 function tryDoors(adventure: Adventure, player: Player, { x, z }: { x: number; z: number }) {
   const from = Math.floor(x) - 8.5, row = Math.floor(z) + 7;
   for (let tx = 0; tx <= 14; tx += 2) for (const tz of [-1, 1, 3]) adventure.clearGround(from + tx, row + tz);
-  for (const [i, [style, cut]] of ([['thatch'], ['thatch', 'flower'], ['sage', 'moon'], ['thatch', 'stained'], ['cream', 'irongate'], ['cedar', 'curtain'], ['oak', 'leaves'], ['gray', 'slab'], ['birch', 'woven'], ['thatch'], ['thatch', 'stained'], ['thatch', 'stained'], ['thatch']] as const).entries()) adventure.add(cut ? 'door' : 'wall', from + i, row, { style, turn: 0, ...(cut && { cut }) });
+  for (const [i, [style, cut]] of ([['thatch'], ['thatch', 'flower'], ['birch', 'moon'], ['thatch', 'stained'], ['cedar', 'curtain'], ['oak', 'leaves'], ['thatch'], ['thatch', 'stained'], ['thatch', 'stained'], ['thatch']] as const).entries()) adventure.add(cut ? 'door' : 'wall', from + i, row, { style, turn: 0, ...(cut && { cut }) });
   adventure.moveTo(player, from + 5, row + 2.5);
 }
 /** A room of slanting walls with its corners cut off, where turned floors never fit on all sides, and a part of its floor. */
@@ -85,14 +85,14 @@ function tryUpstairs(adventure: Adventure, player: Player, home: { x: number; z:
 }
 /** A stone house of two stories. */
 export function tryStone(adventure: Adventure, at: { x: number; z: number }) {
-  const { x, z } = at, style = 'stone';
+  const { x, z } = at, style = 'gray';
   for (let tz = -3; tz <= 4; tz += 2) for (let tx = -3; tx <= 3; tx += 2) adventure.clearGround(x + tx, z + tz);
   // Two stories: the stairs go up along the left wall, and the rest of the upper floor is a room.
   for (const story of [0, 1]) {
     const piece: ThingState = { style, ...(story && { story }) };
     for (let i = -2; i <= 2; i++) {
       adventure.add('wall', x + i, z - 2.5, { ...piece, turn: 0, pane: i === 0, ...(!i && { cut: 'twin' }) });
-      adventure.add(i === 0 && !story ? 'door' : 'wall', x + i, z + 2.5, { ...piece, turn: 0, ...(i || story ? { pane: i % 2 !== 0 || story === 1, cut: story ? (i ? 'tall' : 'round') : i % 2 ? 'shut' : '' } : { cut: 'dutch' }) });
+      adventure.add(i === 0 && !story ? 'door' : 'wall', x + i, z + 2.5, { ...piece, turn: 0, ...(i || story ? { pane: i % 2 !== 0 || story === 1, cut: story ? (i ? 'tall' : 'round') : i % 2 ? 'shut' : '' } : { cut: 'glass' }) });
       adventure.add('wall', x - 2.5, z + i, { ...piece, turn: 1, pane: i === 2 }); adventure.add('wall', x + 2.5, z + i, { ...piece, turn: 1, pane: i % 2 !== 0, ...(i % 2 && { cut: 'wide' }) });
       for (let j = -2; j <= 2; j++) {
         if (!story || i > -2 || Math.abs(j) > 1) adventure.add('floor', x + i, z + j, piece);
@@ -109,8 +109,8 @@ function tryCottage(adventure: Adventure, player: Player) {
   const { x, z } = at, style = 'thatch', wall = (px: number, pz: number, turn: number, cut?: string) => adventure.add('wall', x + px, z + pz, { style, turn, ...(cut && { pane: true, cut }) });
   for (let tz = -3; tz <= 4; tz += 2) for (let tx = -3; tx <= 3; tx += 2) adventure.clearGround(x + tx, z + tz);
   for (let i = -2; i <= 2; i++) {
-    wall(i, -2.5, 0, i % 2 ? 'cottage' : undefined);
-    if (i) wall(i, 1.5, 0, i % 2 ? 'cottage' : undefined); else adventure.add('door', x, z + 1.5, { style, turn: 0, cut: 'arch' });
+    wall(i, -2.5, 0, i % 2 ? 'arched' : undefined);
+    if (i) wall(i, 1.5, 0, i % 2 ? 'arched' : undefined); else adventure.add('door', x, z + 1.5, { style, turn: 0, cut: 'arch' });
     for (let j = -2; j <= 1; j++) { adventure.add('floor', x + i, z + j, { style }); adventure.add('roof', x + i, z + j, { style, gable: true, turn: 0, ...(j === 1 && Math.abs(i) === 1 ? { cut: 'dormer' } : j === -1 && i === 2 ? { cut: 'chimney' } : {}) }); }
   }
   for (let j = -2; j <= 1; j++) for (const side of [-2.5, 2.5]) wall(side, j, 1, j === 0 ? 'arched' : undefined);
