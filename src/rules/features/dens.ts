@@ -457,6 +457,8 @@ export class Dens {
     const calm = isIntro(this.adventure), waits = calm && !hasReached(this.adventure, 'imps'), glade = this.adventure.land.map.mantis;
     const night = nightNow(this.adventure), ending = isEnding(this.adventure);
     for (const den of this.all) {
+      // Nearly every home is empty and far from everyone, and nothing below would happen there.
+      if (!living.has(den) && !people.some(p => far(p, den) <= DENS.wakes)) continue;
       const quiet = den !== this.first && !den.start && (calm || learners.some(p => far(p, den) < DENS.wakes)) && (this.fromStart(den) < WIDE.calm || (glade && far(den, glade) < glade.radius + WIDE.around));
       if (den === this.first || den.start ? waits : calm && quiet) continue;
       const here = living.get(den) ?? [], near = Math.min(Infinity, ...people.map(p => Math.min(far(p, den), ...here.map(imp => far(p, imp)))));
