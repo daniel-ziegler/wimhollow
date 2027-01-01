@@ -87,8 +87,8 @@ export const THINGS = {
   /** The old spirit on its stump, which sells the Spirit Mount and weapon maps, see features/stump-spirit.ts. */
   stump_spirit: { name: 'Burlwick', radius: 2.15, state: {} },
   /** The old spirit who sews, in the Glowing Deeps, and what is left of her statue in the ruined market, see features/mender.ts. */
-  mender: { name: 'Old mender', radius: 1.5, state: {} },
-  mender_statue: { name: 'Broken statue', radius: 1.1, state: {} },
+  mender: { name: 'Old mender', radius: 1.9, state: {} },
+  mender_statue: { name: 'Broken statue', radius: 1.7, state: {} },
   /** A yellow leaf on the ground, one of those that lead from the mushroom cook to the old spirit (rules/stump-spirit.ts). shape only changes its looks. */
   leaf_patch: { name: 'Yellow leaf', radius: 0, state: { shape: 0, turn: 0 } },
   /** A board that sells the maps that lead to weapons (features/weapon-maps.ts), only on their test page. In the game the old spirit does. */

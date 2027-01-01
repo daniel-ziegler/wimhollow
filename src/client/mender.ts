@@ -1,4 +1,5 @@
 // How far you are with the Mender, for her screen, the goals, Wim and the map. The rules are in rules/features/mender.ts.
+import type { Object3D } from 'three';
 import type { MenderNews } from '../rules/features/mender';
 import { FAVOR, hasMender, MENDER_AT, statueSpot, YARN_AT } from '../rules/mender';
 import { listItems } from '../rules/items';
@@ -6,6 +7,13 @@ import type { Game } from './game';
 import { hasSeenMarket } from './market';
 import { remembersSoon } from './memory';
 import { mendStageOf } from './mending';
+
+/** Her figure, for the line around her, and whether she is talking to you. */
+const figures = new WeakMap<Game, Object3D>(), talking = new WeakSet<Game>();
+export const showMender = (game: Game, figure: Object3D) => { figures.set(game, figure); };
+export const figureOfMender = (game: Game) => figures.get(game) ?? null;
+export const setTalking = (game: Game, is: boolean) => { if (is) talking.add(game); else talking.delete(game); };
+export const isTalking = (game: Game) => talking.has(game);
 
 const NOTHING: MenderNews = { stage: null, met: false, yarn: [] }, told = new WeakMap<Game, MenderNews>();
 export const hearMender = (game: Game, news: MenderNews | null) => { if (news) told.set(game, news); else told.delete(game); };
