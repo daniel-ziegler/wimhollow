@@ -4,7 +4,7 @@ import { CLIMB_FREE, climbSpots } from '../climb';
 import { WILD_KINDS, wildCrop, type WildKind } from '../crops';
 import type { ItemId } from '../items';
 import { far } from '../numbers';
-import { FEW_NEAR_START, GLOWCAPS, GLOWCAPS_ROUND, hasPlenty, sproutsAfter } from '../plenty';
+import { FEW_NEAR_START, GLOWCAPS, GLOWCAPS_ROUND, hasPlenty, SPROUTS_APART, sproutsAfter } from '../plenty';
 import type { Thing } from '../things';
 import { placeOf, share } from './area-mix';
 import { BUILT } from './dens';
@@ -36,7 +36,8 @@ const about = ({ x, z }: Spot, from: number, to: number, random: () => number): 
 export function picked(adventure: Adventure, thing: Thing) {
   const what = whatIs(thing);
   if (!what || !adventure.gear || !hasPlenty(adventure.land.map)) return;
-  adventure.remember(DUE, [...dueIn(adventure), [what, adventure.now + sproutsAfter(isLying(what) ? what : null), round(thing.x), round(thing.z)]]);
+  const all = dueIn(adventure), at = Math.max(adventure.now + sproutsAfter(isLying(what) ? what : null), ...all.filter(d => d[0] === what).map(d => d[1] + SPROUTS_APART));
+  adventure.remember(DUE, [...all, [what, at, round(thing.x), round(thing.z)]]);
 }
 const same = (adventure: Adventure, what: Sprout) => (isLying(what) ? adventure.thingsOf('pickup').filter(t => t.state.item === what) : [...adventure.thingsOf(what)]);
 /** Spots worth a look, a few in each step until one is right. */

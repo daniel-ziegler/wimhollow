@@ -39,7 +39,7 @@ it('lets a new plant sprout elsewhere in the same area for each that was picked,
   adventure.moveTo(ada, map.spawn.x, map.spawn.z);
   w.step(60);
   for (const { is, before } of kinds) expect([...adventure.things.values()].filter(is)).toHaveLength(before.length - 1);
-  w.wait(3 * HOUR); w.step(240);
+  w.wait(36 * HOUR); w.step(240);
   for (const { t, is, before } of kinds) {
     const fresh = [...adventure.things.values()].filter(o => is(o) && !before.includes(o.id));
     expect([t.state.item ?? t.kind, fresh.length]).toEqual([t.state.item ?? t.kind, 1]);
