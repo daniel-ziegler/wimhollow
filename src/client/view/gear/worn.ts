@@ -4,7 +4,7 @@ import { COLORS } from '../palette';
 import { put } from '../shapes';
 import { petal } from '../soft';
 import type { SickleId } from '../../../rules/crops';
-import { DAWN } from './dawnsilver';
+import { DAWN, ROSE } from './dawnsilver';
 import type { Shape } from '../items';
 import type { Three } from '../soft';
 import { ball, bare, flank, golds, join, lathe, O, outline, piece, rod, scales, slab, TAU, teals, woods, wound, type Flat } from './pieces';
@@ -107,12 +107,12 @@ export function willowBow(string = true): Shape {
     ...(string ? [rod([[-0.17, y + 0.58, 0], [-0.17, y - 0.58, 0]], 0.009, CREAM, 2, 5)] : []),
   ]) };
 }
-/** An arrow along y, from its feathers at 0 to its tip at 0.78. color: all of it in one, for one that shines. */
-export function willowArrow(color?: number): THREE.BufferGeometry {
+/** An arrow along y, from its feathers at 0 to its tip at 0.78. color: all of it in one, for one that shines. rose: a bolt of the Rose Quartz Crossbow. */
+export function willowArrow(color?: number, rose = false): THREE.BufferGeometry {
   const { corals } = COLORS, c = (own: number) => color ?? own;
   return join([
-    rod([[0, 0, 0], [0, 0.66, 0]], 0.018, c(woods[3]), 1, 6), piece(new THREE.ConeGeometry(0.048, 0.15, 4), c(EDGE), [0, 0.705, 0], O, [1, 1, 0.55]),
-    ...Array.from({ length: 3 }, (_, i) => { const a = i / 3 * TAU; return piece(new THREE.BoxGeometry(0.075, 0.17, 0.012), c(i ? CREAM : corals[2]), [Math.sin(a) * 0.045, 0.11, Math.cos(a) * 0.045], [0, a + Math.PI / 2, 0]); }),
+    rod([[0, 0, 0], [0, 0.66, 0]], 0.018, c(rose ? 0xd2932f : woods[3]), 1, 6), piece(new THREE.ConeGeometry(rose ? 0.058 : 0.048, rose ? 0.19 : 0.15, 4), c(rose ? ROSE.main : EDGE), [0, rose ? 0.685 : 0.705, 0], O, [1, 1, rose ? 0.8 : 0.55]),
+    ...Array.from({ length: 3 }, (_, i) => { const a = i / 3 * TAU; return piece(new THREE.BoxGeometry(0.075, 0.17, 0.012), c(i ? CREAM : rose ? ROSE.deep : corals[2]), [Math.sin(a) * 0.045, 0.11, Math.cos(a) * 0.045], [0, a + Math.PI / 2, 0]); }),
   ]);
 }
 /** An arrow of the Emberwood Greatbow, as long as the others but far heavier: a shaft of charred ember wood with bands of birch bark, a broad head with two barbs, cut like a leaf, and long white feathers with black ends. color: of its head and feathers, for one with an element. */

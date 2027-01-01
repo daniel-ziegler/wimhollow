@@ -46,7 +46,7 @@ export function volleyOf(weapon: WeaponName, move: number): Volley {
 }
 /** The last shot of a bow's combo. */
 const LAST = WEAPONS.willow_bow.moves.length - 1;
-/** The Silver Crossbow. last: which move is the huge bolt. wide: how far it bursts, in tiles, and part: how much of its damage that does to the others. */
+/** The Rose Quartz Crossbow. last: which move is the huge bolt. wide: how far it bursts, in tiles, and part: how much of its damage that does to the others. */
 export const HUGE = { last: WEAPONS.emberwood_crossbow.moves.length - 1, wide: 2, part: 0.8 };
 
 type Enemy = Imp | Foe;

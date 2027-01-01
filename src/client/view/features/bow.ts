@@ -26,13 +26,13 @@ import { airOf } from '../wind/wind';
 import { actor, hush, isQuiet, share, small } from '../../others';
 
 /** birch: the arrows of the Emberwood Greatbow, which have a shape of their own whatever is on them. */
-type Look = Element | 'none' | 'honey' | 'glass' | 'birch';
+type Look = Element | 'none' | 'honey' | 'glass' | 'birch' | 'rose';
 /** Those that are mixed by rules (client/makings/). */
-const LATER = ['frost', 'wind', 'shadow', 'radiance'] as const, LOOKS: readonly Look[] = ['none', 'honey', 'glass', 'birch', 'fire', 'lightning', 'life', ...LATER];
+const LATER = ['frost', 'wind', 'shadow', 'radiance'] as const, LOOKS: readonly Look[] = ['none', 'honey', 'glass', 'birch', 'rose', 'fire', 'lightning', 'life', ...LATER];
 const byRule = <T,>(make: (four: ReturnType<typeof fourOf>) => T) => Object.fromEntries(LATER.map(e => [e, make(fourOf(e))])) as Record<(typeof LATER)[number], T>;
 /** What flies behind an arrow, from the edge in. */
-const TRAILS: Record<Look, readonly string[]> = { none: ['#3a7f86', '#9be0d2', '#f7fff4'], honey: ['#8a5240', '#f2be55', '#fff3dc'], glass: [css(NIGHT_HIT[0]), css(NIGHT_HIT[2]), css(NIGHT_HIT[3])], birch: ['#8d7f86', '#efe6d8', '#fffdf6'], fire: ['#8f2b1c', '#ff8a3c', '#ffe28a'], lightning: ['#27407f', '#86c4f8', '#f4fbff'], life: ['#22624c', '#83ea3e', '#f3ffc9'], ...byRule(([deep, middle, , core]) => [deep, middle, core].map(c => `#${c.toString(16).padStart(6, '0')}`)) };
-export const GLOWS: Record<Look, number> = { none: 0xf7fff4, honey: 0xffe2a8, glass: NIGHTGLASS.EDGE, birch: 0xfffaee, fire: 0xff9a4a, lightning: 0xb4dcff, life: 0xb6f27a, ...byRule(([, middle]) => middle) };
+const TRAILS: Record<Look, readonly string[]> = { none: ['#3a7f86', '#9be0d2', '#f7fff4'], honey: ['#8a5240', '#f2be55', '#fff3dc'], glass: [css(NIGHT_HIT[0]), css(NIGHT_HIT[2]), css(NIGHT_HIT[3])], birch: ['#8d7f86', '#efe6d8', '#fffdf6'], rose: ['#d9618f', '#f5a3c0', '#fff3f5'], fire: ['#8f2b1c', '#ff8a3c', '#ffe28a'], lightning: ['#27407f', '#86c4f8', '#f4fbff'], life: ['#22624c', '#83ea3e', '#f3ffc9'], ...byRule(([deep, middle, , core]) => [deep, middle, core].map(c => `#${c.toString(16).padStart(6, '0')}`)) };
+export const GLOWS: Record<Look, number> = { none: 0xf7fff4, honey: 0xffe2a8, glass: NIGHTGLASS.EDGE, birch: 0xfffaee, rose: 0xffe3ea, fire: 0xff9a4a, lightning: 0xb4dcff, life: 0xb6f27a, ...byRule(([, middle]) => middle) };
 /** From the camera into the world. */
 const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ'))), UP = new THREE.Vector3(0, 1, 0);
 /** How long an arrow is, how high it leaves, how much it rises for each tile, and how deep it goes into the ground. */
@@ -76,7 +76,7 @@ interface Mark { at: number; ms: number; show: (q: number, ribbon: Ribbon) => vo
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), state = bowOf(game);
-  const solid = new Batch(willowArrow()), hot = new Map(LOOKS.map(l => [l, l === 'birch' ? new Batch(greatArrow()) : new Batch(willowArrow(GLOWS[l]), true)]));
+  const roseBolt = willowArrow(undefined, true), solid = new Batch(willowArrow()), hot = new Map(LOOKS.map(l => [l, l === 'birch' ? new Batch(greatArrow()) : l === 'rose' ? new Batch(roseBolt) : new Batch(willowArrow(GLOWS[l]), true)]));
   const greats = new Map<Look, THREE.BufferGeometry>(), greatOf = (look: Look) => greats.get(look) ?? greats.set(look, greatArrow(look === 'birch' ? undefined : GLOWS[look])).get(look)!;
   group.add(solid.group, ...[...hot.values()].map(b => b.group));
   const lines: Line[] = [], marks: Mark[] = [];
@@ -88,7 +88,7 @@ function live(game: Game): Scene {
   };
   const mark = (look: Look, at: number, ms: number, show: Mark['show']) => { const line = lineOf(look); if (line) marks.push({ at, ms, show, line }); };
   const lookOf = (a: SeenArrow): Look => (a.by === game.you ? swapped.element : null) ?? a.element ?? plainOf(fight.weaponOf(a.by), a.ray);
-  const plainOf = (weapon: string, ray: boolean): Look => (weapon === 'emberwood_greatbow' ? 'birch' : ray && weapon === 'ramhorn_bow' ? 'honey' : 'none');
+  const plainOf = (weapon: string, ray: boolean): Look => (weapon === 'emberwood_greatbow' ? 'birch' : weapon === 'emberwood_crossbow' ? 'rose' : ray && weapon === 'ramhorn_bow' ? 'honey' : 'none');
   const paceOf = (by: number) => { const weapon = fight.weaponOf(by); return Object.hasOwn(ARROWS, weapon) ? ARROWS[weapon as Bow] : ARROWS.willow_bow; };
   const speedOf = (a: SeenArrow) => (a.heavy ? BOW.heavy.speed : BOW.speed);
   const flown = (a: SeenArrow, now: number) => Math.max(0, Math.min(a.meets?.far ?? a.far, (now - a.at) / 1000 * speedOf(a)));
@@ -182,8 +182,8 @@ function live(game: Game): Scene {
   const flies = (a: SeenArrow, look: Look, far: number, now: number, own: typeof ARROWS.willow_bow) => {
     const k = a.down ? clamp((now - a.down) / FADES) : 0, stopped = a.down > 0 && game.land.stopsShot(a.x + Math.sin(a.dir) * (a.far + 0.15), a.z + Math.cos(a.dir) * (a.far + 0.15), 0.06, a.great), on = far + (stopped ? 0 : DRIFTS * (1 - (1 - k) ** 2)), size = 1 + (own.bigSize - 1) * clamp(far / 1.2), at = tip(a, on), way = along(a, on), start = Math.max(0, on - own.bigLong * (1 - 0.75 * k));
     let mesh = ghosts[seen++]; if (!mesh) { mesh = new THREE.Mesh(solid.shape, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true })); mesh.renderOrder = 10; group.add(mesh); ghosts.push(mesh); }
-    mesh.geometry = a.great ? greatOf(look) : solid.shape;
-    mesh.visible = true; mesh.position.copy(at).addScaledVector(way, -LONG * size); mesh.quaternion.setFromUnitVectors(UP, way); if (a.great) mesh.quaternion.multiply(turned.setFromAxisAngle(UP, on * WINDS.spin)); mesh.scale.setScalar(size); mesh.material.opacity = (1 - k) * share(); mesh.material.color.set(look === 'none' || a.great ? 0xffffff : GLOWS[look]);
+    mesh.geometry = a.great ? greatOf(look) : look === 'rose' ? roseBolt : solid.shape;
+    mesh.visible = true; mesh.position.copy(at).addScaledVector(way, -LONG * size); mesh.quaternion.setFromUnitVectors(UP, way); if (a.great) mesh.quaternion.multiply(turned.setFromAxisAngle(UP, on * WINDS.spin)); mesh.scale.setScalar(size); mesh.material.opacity = (1 - k) * share(); mesh.material.color.set(look === 'none' || look === 'rose' || a.great ? 0xffffff : GLOWS[look]);
     // Two threads of air wind around the way of a great one, wider the longer ago it went by, and nothing covers the arrow itself.
     if (a.great) { const ends = on - LONG * size * 0.55, begins = Math.max(0, ends - own.bigLong * (1 - 0.75 * k)); if (ends > 0.3) for (const s of [0, Math.PI]) lineOf(look)?.ribbon.show(q => { const d = begins + (ends - begins) * q, turn = d * WINDS.turns + s, out = WINDS.wide * (1.25 - 0.75 * q) * Math.min(1, d); return tip(a, d).add(new THREE.Vector3(Math.cos(a.dir) * Math.cos(turn) * out, Math.sin(turn) * out, -Math.sin(a.dir) * Math.cos(turn) * out)); }, 0, 1, q => own.bigWide * Math.sin(Math.PI * Math.min(1, 0.08 + q * 0.92)) ** 0.7 * (0.35 + 0.65 * q) * (1 - k) ** 1.3, EYE); }
     else if (on > 0.05) lineOf(look)?.ribbon.show(q => tip(a, start + (on - start) * q), 0, 1, q => own.bigWide * q * (1 - k) ** 1.3, EYE);
