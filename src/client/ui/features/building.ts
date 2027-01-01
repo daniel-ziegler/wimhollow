@@ -502,7 +502,9 @@ export const building: StartScreen = app => {
       app.pin(says, said ? { x: said.at.x, y: said.high, z: said.at.z, wide } : null);
       // Furniture stands on the floors, so it goes first.
       wand.aim = wand.out && mouse && !(wand.tool === 'take' && furnishing.taking && furnishing.over) ? aimAt(app.ground(mouse.x, mouse.y)) : null;
-      const { aim } = wand;
+      const { aim } = wand, long = TRAY && isLongKind(wand.tool) && (aim && 'build' in aim ? !!aim.also || (aim.done && wand.long) : !wand.form && !wand.finish.pane && !firstRoom.outline && isSlantedHere(here(), app.game.position));
+      // The cards say what it takes.
+      if (long !== wand.long) { wand.long = long; wand.shown(); }
       if (!furnishing.held) closedGround.at = said && ring ? ring : aim && 'build' in aim && aim.why === NEAR_PUZZLE ? puzzleAt(aim.plan) : null;
     },
   };
