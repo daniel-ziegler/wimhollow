@@ -69,7 +69,7 @@ float puddle(vec2 p) { float most = -9.; if (uWet <= 0.) return most; float full
   return most; }
 /** The sun on the ground, with the uneven edge that the ground's own shade has. */
 float sunny(vec2 p, float early) { return sunOn((p - uMapBox.xy)*uMapBox.zw, early, (ns(p*5.) - .5)*.18, .4, .46); }`;
-const VIEW = /* glsl */`uniform vec3 uRight, uUp, uAway, uMe; uniform float uTime;
+const VIEW = /* glsl */`uniform vec3 uRight, uUp, uAway, uMe; uniform float uTime, uTide;
 const vec2 WIND = vec2(.86, -.51);
 float gust(vec2 p) { return smoothstep(.38, .82, ns(vec2(dot(p, WIND)*.17 - uTime*.55, dot(p, vec2(-WIND.y, WIND.x))*.1))); }`;
 /** Where the leaves of a rare tree begin, and how far up from there the last of them begin to go. */
@@ -105,6 +105,8 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
     ...SKY,
     uMap: { value: map }, uPlace: { value: place }, uTints: { value: tints }, uBank: { value: bank.map }, uBankBox: { value: bank.box }, uMapBox: { value: mapBox }, uShade: { value: triple(STYLE.shade) },
     uRight: { value: axes.right }, uUp: { value: axes.up }, uAway: { value: axes.away }, uTime: { value: 0 },
+    /** How many waves have come up the beaches, see coast/waves.ts. */
+    uTide: { value: 0 },
     /** Where you stand, and how wide the treetops are open around you now. */
     uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 }, uWim: { value: new THREE.Vector4() }, uLeafSize: { value: 1 },
     /** Everyone nearby. Each has a small shadow. */

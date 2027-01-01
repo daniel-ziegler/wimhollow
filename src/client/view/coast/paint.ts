@@ -72,8 +72,8 @@ vec3 openSea(vec2 q, float near, float hollow) {
   // Broad swells come in slowly: a tone lighter toward the sun, one darker behind.
   float swell = ns(vec2(q.x*.22 + q.y*.10 + uTime*.05, q.y*.95 - q.x*.16 + uTime*.11) + 11.)*.72 + ns(q*vec2(.7, 2.3) + vec2(3., uTime*.16))*.28, far = smoothstep(.8, 2.4, near);
   c = mix(c, c*vec3(1.14, 1.12, 1.07) + .012, smoothstep(.60, .635, swell)*far*.75); return mix(c, c*vec3(.86, .9, .94), smoothstep(.36, .325, swell)*far*.7); }`;
-/** Waves on a beach: seconds from one to the next, and how many tiles up the sand each gets at least, and up to how many more. */
-const WAVES = { every: 8.5, least: 0.35, more: 1.2 };
+/** Waves on a beach: how many tiles up the sand each gets at least, and up to how many more. And how far apart in time the stretches of a beach are, in waves: little, because everyone hears them all at once. When they come is in waves.ts. */
+const WAVES = { apart: 0.35, least: 0.35, more: 1.2 };
 /** What the river and the sea share where one runs out into the other. Each paints its own side by these, so they have to stay the same for both. */
 export const MOUTH = /* glsl */`
 /** How deep the sea and the end of a river look at most, see openSea. */
@@ -85,8 +85,8 @@ vec3 running(vec3 c, float run, float aside, float fast, vec3 pale, vec3 white) 
   return mix(c, white, smoothstep(.8, .95, ns(vec2(run*.6 + 40., aside*5.)))*fast*.32); }
 /** How much of the waves on the sand is left this far into a river. */
 float waves(float river) { return 1. - smoothstep(.2, 2.6, river); }
-/** Waves on a beach. Each comes in over the shallows, slides up the sand, rests and slips back. Every stretch of beach has its own moment and reach. 'tide' counts them: whole numbers are when one gets to the land. The sea paints what is past the edge of the land by this and WASH_FRAGMENT what is on the sand, so both have to ask the same. */
-float tide(vec2 p) { return uTime/${WAVES.every.toFixed(1)} + ns(p*.045 + 3.)*2.; }
+/** Waves on a beach. Each comes in over the shallows, slides up the sand, rests and slips back. Every stretch of beach has its own reach, and comes a little sooner or later than the sound. 'tide' counts them: whole numbers are when one gets to the land. The sea paints what is past the edge of the land by this and WASH_FRAGMENT what is on the sand, so both have to ask the same. */
+float tide(vec2 p) { return uTide + (ns(p*.045 + 3.) - .5)*${WAVES.apart.toFixed(2)}; }
 /** How many tiles up the sand wave number n gets. */
 float reaching(vec2 p, float n) { return (${WAVES.least.toFixed(2)} + ${WAVES.more.toFixed(2)}*ns(p*.26 + mod(n, 97.)*vec2(5.3, 2.7)))*smoothstep(.2, 1.8, sandy(p)); }
 /** How much of that way the water is up, for the part of a wave that has passed. */

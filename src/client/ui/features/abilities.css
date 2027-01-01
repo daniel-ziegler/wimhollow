@@ -18,9 +18,8 @@
   .by-touch .ability { bottom: calc(var(--floor) + 8 * var(--bar) + var(--wide) + 1.5rem); }
   .by-touch #hud#hud:has(.dash-call:not(.energy-call)) #dash { z-index: 3; }
   .by-touch #hud#hud:has(.dash-call:not(.energy-call)) #dash::before { pointer-events: none; }
-  /* The ways home and onto the mount, and furnishing, stand in a row above the end of the bar. They were under the dash. */
-  .by-touch #hud#hud#hud#hud#hud#hud :is(#homeward, #steed, #furnish) { --wide: 2.75rem; --nth: 1; left: calc(50% + 849 * var(--bar) - .4rem - var(--nth) * 3rem); bottom: calc(var(--floor) + 158 * var(--bar) + .5rem); }
-  .by-touch #hud#hud#hud#hud#hud#hud:has(#homeward:not([hidden])) #steed, .by-touch #hud#hud#hud#hud#hud#hud:is(:has(#homeward:not([hidden])), :has(#steed:not([hidden]))) #furnish { --nth: 2; }
-  .by-touch #hud#hud#hud#hud#hud#hud:has(#homeward:not([hidden])):has(#steed:not([hidden])) #furnish { --nth: 3; }
-  .by-touch #hud.unfolds :is(#steed, #furnish) { visibility: hidden; }
+  /* The ways home and onto the mount stand in a row above the end of the bar. They were under the dash. */
+  .by-touch #hud#hud#hud#hud#hud#hud :is(#homeward, #steed) { --wide: 2.75rem; --nth: 1; left: calc(50% + 849 * var(--bar) - .4rem - var(--nth) * 3rem); bottom: calc(var(--floor) + 158 * var(--bar) + .5rem); }
+  .by-touch #hud#hud#hud#hud#hud#hud:has(#homeward:not([hidden])) #steed { --nth: 2; }
+  .by-touch #hud.unfolds #steed { visibility: hidden; }
 }
