@@ -5,6 +5,7 @@ import { takesOf } from '../../makings/sound-takes';
 import type { App } from '../features/screen';
 import { desk } from '../features/combat-sounds';
 import { crowdOf } from '../../../rules/features/feel-try';
+import { signOf, SOUND_KEYS } from '../../keys';
 import { slow } from '../../pace';
 import { ENTRIES, roundOf, ROUNDS, type Entry } from './list';
 import { isClose } from './heard';
@@ -83,8 +84,8 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
 
   const title = make('h2'), says0 = make('p', '', 'about'), news = make('p', '', 'news'), says = make('p', '', 'hint'), chosen = make('span', '', 'state');
   const wave = make('canvas'), figures = make('p', '', 'figures');
-  const inFight = press('In the fight', () => start('fight'), 'play', () => way === 'fight', '1'), byItself = press('Alone', () => start('alone'), 'play', () => way === 'alone', '2');
-  const toggle = press('', compare, 'compare', () => before, 'B'); marks.push(() => { toggle.firstChild!.textContent = before ? 'Hearing: before' : 'Hearing: now'; toggle.disabled = same(mine(entry), shippedOf(entry.key)); });
+  const inFight = press('In the fight', () => start('fight'), 'play', () => way === 'fight', signOf(SOUND_KEYS.fight)), byItself = press('Alone', () => start('alone'), 'play', () => way === 'alone', signOf(SOUND_KEYS.alone));
+  const toggle = press('', compare, 'compare', () => before, signOf(SOUND_KEYS.compare)); marks.push(() => { toggle.firstChild!.textContent = before ? 'Hearing: before' : 'Hearing: now'; toggle.disabled = same(mine(entry), shippedOf(entry.key)); });
   const takes = make('div', '', 'takes'), sliders = make('div', '', 'sliders'), more = make('details'), parts = make('div', '', 'sliders'); more.append(make('summary', 'What it is made of'), parts);
   const slide = (name: string, least: number, most: number, step: number, words: (v: number) => string, get: () => number, set: (v: number) => void, times = 1) => {
     const label = make('label', '', 'slide'), much = make('b'), input = make('input'); input.type = 'range'; input.min = `${least}`; input.max = `${most}`; input.step = `${step}`; input.setAttribute('aria-label', name);
@@ -145,8 +146,8 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
     load(); draw(); if (plays) hear(); else note(ENTRIES.every(e => stands(e) !== 'todo') ? 'That was the last one. Send your comments to Claude, and the changed sounds come back here.' : '');
   }
   const crowd = row('crowd', make('span', 'Play yourself, with every sound'), ...CROWDS.map(([name, meet]) => press(name, () => { free = true; stage.stop(); again = false; clearTimeout(timer); app.ask('testing', { feel: entry.scene?.feel ?? ENTRIES[0]!.scene!.feel, bare: [] }); app.ask('testing', { meet: crowdOf(meet) ? meet : 'imp*3' }); sounds()?.wake(); draw(); })), press('Back to single sounds', () => { free = false; hear(); draw(); }, 'plain', undefined));
-  const nav = row('nav', press('Previous', () => step(-1), 'plain', undefined, '↑'), chosen, press('Next', () => step(1), 'plain', undefined, '↓'));
-  card.append(nav, title, says0, news, row('plays', inFight, byItself, press('Repeat', () => { again = !again; if (again) hear(); else clearTimeout(timer); draw(); }, 'small', () => again, 'R'), press('With all other sounds', () => { others = !others; draw(); hear(); }, 'small', () => others)), says, wave, figures,
+  const nav = row('nav', press('Previous', () => step(-1), 'plain', undefined, signOf(SOUND_KEYS.before)), chosen, press('Next', () => step(1), 'plain', undefined, signOf(SOUND_KEYS.next)));
+  card.append(nav, title, says0, news, row('plays', inFight, byItself, press('Repeat', () => { again = !again; if (again) hear(); else clearTimeout(timer); draw(); }, 'small', () => again), press('With all other sounds', () => { others = !others; draw(); hear(); }, 'small', () => others)), says, wave, figures,
     make('h3', 'Versions'), takes, make('h3', 'Change it'), sliders, more, row('two', toggle, reset), comment);
   const ends = row('ends', choice, leave, approve), bottom = row('bottom', crowd, row('done', tell, sent));
   const main = make('div', '', 'main'); main.append(card, ends); root.append(row('side', top, list, bottom), main);
@@ -208,10 +209,10 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
   }
 
   // ---- keys: everything else still goes to the game ----
-  const KEYS: Record<string, () => void> = { Space: hear, Digit1: () => start('fight'), Digit2: () => start('alone'), KeyB: compare, KeyR: () => { again = !again; if (again) hear(); else clearTimeout(timer); draw(); }, Enter: () => finish('ok'), NumpadEnter: () => finish('ok'), KeyC: () => comment.focus(), ArrowUp: () => step(-1), ArrowDown: () => step(1) };
+  const KEYS: Record<string, () => void> = { [SOUND_KEYS.hear]: hear, [SOUND_KEYS.fight]: () => start('fight'), [SOUND_KEYS.alone]: () => start('alone'), [SOUND_KEYS.compare]: compare, [SOUND_KEYS.before]: () => step(-1), [SOUND_KEYS.next]: () => step(1), Enter: () => finish('ok'), NumpadEnter: () => finish('ok') };
   window.addEventListener('keydown', e => {
     if (pressedByLab.has(e) || !built || e.target instanceof HTMLTextAreaElement || e.ctrlKey || e.metaKey || e.altKey || free) return;
-    const act = Object.hasOwn(KEYS, e.code) ? KEYS[e.code] : undefined; if (!act || (e.code === 'KeyB' && toggle.disabled)) return;
+    const act = Object.hasOwn(KEYS, e.code) ? KEYS[e.code] : undefined; if (!act || (e.code === SOUND_KEYS.compare && toggle.disabled)) return;
     e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) act();
   }, true);
 
@@ -219,7 +220,7 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
     welcome() {
       if (built) return; built = true; document.getElementById('hud')!.append(root); load();
       const s = sounds(); if (s) s.heard = key => stage.heard(key);
-      const first = ENTRIES.find(isFirst) ?? ENTRIES.find(e => stands(e) === 'todo') ?? ENTRIES[0]!; entry = first; comment.value = store.draft(first.key); leave.disabled = !comment.value; draw(); note('Press Space or “In the fight” to hear it.');
+      const first = ENTRIES.find(isFirst) ?? ENTRIES.find(e => stands(e) === 'todo') ?? ENTRIES[0]!; entry = first; comment.value = store.draft(first.key); leave.disabled = !comment.value; draw(); note(`Press “In the fight” or ${signOf(SOUND_KEYS.hear)} to hear it.`);
       setTimeout(() => { app.ask('testing', { feel: first.scene!.feel, bare: [] }); app.ask('testing', { meet: first.scene!.meet }); }, 300);
       // For checks from outside.
       Object.assign(window, { soundLab: { takesOf, game: () => app.game, entries: ENTRIES, go: (key: string) => { const e = ENTRIES.find(one => one.key === key); if (e) go(e, false); }, shape: (key: string) => { const e = ENTRIES.find(one => one.key === key)!; return shape(e, tuneOf(key)); }, shapeOf: (key: string, change: Partial<Tune>) => { const e = ENTRIES.find(one => one.key === key)!; return shape(e, { ...PLAIN, ...change }); }, desk, trying, hear, stage, store, plain: PLAIN } });
