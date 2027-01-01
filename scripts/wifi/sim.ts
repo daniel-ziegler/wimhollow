@@ -28,12 +28,14 @@ export function simulate({ lines, meets, seconds, builds, seed = 7, touch = fals
   const it = place({ now: () => now, later: (ms, go) => { mail.push({ at: now + ms, n: n++, go }); } }, nth => lines[nth % lines.length]!, seed);
   const ends: string[] = [];
   let records = false;
+  /** How much each of them got and sent in the recorded time, in letters. */
+  const got = lines.map(() => 0), sent = lines.map(() => 0);
   const people = lines.map((_, nth) => {
     let line: ReturnType<typeof it.connect>;
     // Their own clock has nothing to do with the server's.
     const off = 1e12 - 5000 - nth * 777, local = () => now - off, rows: object[] = [];
-    const game: Game = new Game(WORLDS.isles, m => { line.message(JSON.stringify(m)); return true; }, true), fight = fightOf(game);
-    line = it.connect(text => { const m = JSON.parse(text) as ServerMessage; game.receive(m, local()); if (m.t === 'welcome') fight.welcome(); if (m.t === 'news' && m.feature === 'steed' && 'back' in (m.news as object)) ends.push(`refused ${nth}`); if (m.t === 'news' && m.feature === 'combat') fight.receive(m.news, local()); if (m.t === 'news') stands(m.feature, m.news); }, (code, said) => ends.push(`${code} ${said}`));
+    const game: Game = new Game(WORLDS.isles, m => { send(m); return true; }, true), fight = fightOf(game);
+    line = it.connect(text => { if (records) got[nth] += text.length; const m = JSON.parse(text) as ServerMessage; game.receive(m, local()); if (m.t === 'welcome') fight.welcome(); if (m.t === 'news' && m.feature === 'steed' && 'back' in (m.news as object)) ends.push(`refused ${nth}`); if (m.t === 'news' && m.feature === 'combat') fight.receive(m.news, local()); if (m.t === 'news') stands(m.feature, m.news); }, (code, said) => ends.push(`${code} ${said}`));
     /** What the screens do with a boss: it is in the way, and blows are for it. */
     const stands = (feature: string, news: object) => {
       if (feature === 'toad') { const b = news as ToadNews; if (b.t === 'toad') { const act = actName(b.act); game.land.setBodies('toad', bodiesOf({ x: b.x, z: b.z, act })); fight.boss = act === 'beaten' ? null : { name: 'wartlock', x: b.x, z: b.z, radius: TOAD.radius, resting: false, act }; } }
@@ -42,7 +44,7 @@ export function simulate({ lines, meets, seconds, builds, seed = 7, touch = fals
     // How far the server put you elsewhere than your own steps had, each time.
     const moved: Moved[] = [], own = game as unknown as { correct(x: number, z: number, story: number, ack: number): void }, correct = own.correct.bind(game);
     own.correct = (...said) => { const { x, z } = game.position, many = game.corrections; correct(...said); if (records && game.corrections > many) moved.push({ at: now, x: game.position.x - x, z: game.position.z - z, boss: fight.boss && Math.hypot(fight.boss.x - x, fight.boss.z - z) }); };
-    const send = (what: object) => line.message(JSON.stringify(what));
+    const send = (what: object) => { const text = JSON.stringify(what); if (records) sent[nth] += text.length; line.message(text); };
     send({ t: 'hello', name: ['Ada', 'Ben', 'Cleo', 'Dan'][nth] ?? `Eve${nth}` });
     const far = builds[nth % builds.length] === 'archer' || builds[nth % builds.length] === 'healer' ? 5 : 1.5;
     let way = { dx: 0, dz: 0 }, thinks = 0, stroll = 0, dashed = 0, dashes = 0, heads: number | null = null;
@@ -93,5 +95,5 @@ export function simulate({ lines, meets, seconds, builds, seed = 7, touch = fals
   run(500); for (const p of people) p.ready(); run(1500); if (!WAYS.includes(meets)) it.meet(meets); else if (meets === 'ride') it.mount(); it.slow(); run(300); records = true;
   // Others come once these have fallen.
   for (let t = 0; t < seconds; t++) { run(1000); if (!WAYS.includes(meets) && !it.truth.at(-1)!.foes.some(f => f[3] !== 'dead') && !it.truth.at(-1)!.bosses.length) it.meet(meets); }
-  return { lines, ids: people.map(p => p.game.you), seen: people.map(p => p.rows), moved: people.map(p => p.moved), truth: it.truth, stops: it.stops, ends };
+  return { lines, ids: people.map(p => p.game.you), seen: people.map(p => p.rows), moved: people.map(p => p.moved), truth: it.truth, stops: it.stops, ends, got, sent };
 }
