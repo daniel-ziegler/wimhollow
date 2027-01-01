@@ -63,17 +63,18 @@ export function sideIn(land: Land, tx: number, tz: number): 0 | 1 | null {
 }
 /** Why a turned floor can't lie around this corner, or null. */
 function turnedWhy(land: Land, { x, z }: Spot, grid: 'floor' | 'roof'): WhyNot | null {
-  // Each of those four lies over a quarter of it. A floor fills what is left between them, see shownOf() in floor-parts.ts.
-  const others = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => pieceAt(land, grid, { x: x + dx!, z: z + dz! })).length;
-  if (others > (grid === 'floor' ? 3 : 0)) return () => `It would lie over another turned ${grid}`;
   for (const dx of [-0.5, 0.5]) for (const dz of [-0.5, 0.5]) {
     const at = { x: x + dx, z: z + dz }, tile = tileAt(land.map, at.x, at.z);
     if (tile === undefined || tile === 'water') return () => WET;
     if (land.steep(at.x, at.z)) return () => STEEP;
     if (land.standing(Math.floor(at.x), Math.floor(at.z)).some(s => Math.abs(s.x - x) + Math.abs(s.z - z) < 1.1)) return () => TREE_IN_THE_WAY;
   }
-  return null;
+  // Each of those four lies over a quarter of it. A floor fills what is left between them, see shownOf() in floor-parts.ts.
+  const others = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => pieceAt(land, grid, { x: x + dx!, z: z + dz! })).length;
+  return others > (grid === 'floor' ? 3 : 0) ? () => (grid === 'floor' ? OVER_TURNED : 'It would lie over another turned roof') : null;
 }
+/** Whether an upper story carries a floor here, whatever lies beside it: over the story below, and not where stairs come up. */
+export const holdsTurned = (land: Land, tile: Pick<Thing, 'x' | 'z' | 'state'>): boolean => isHeld(land.on(land.level - 1), tile) && !inside(tile).some(at => { const stairs = stairsAt(land, at); return stairs !== undefined && storyOf(stairs) < land.level; });
 
 /** Spots just outside the four sides of a floor or roof tile. */
 export const around = (tile: Pick<Thing, 'x' | 'z' | 'state'>, far: number): Spot[] => {
@@ -181,7 +182,7 @@ function crosses(land: Land, wall: Thing, but?: Thing): boolean {
 
 /** Why something can't go somewhere, in words for players. Only worked out when someone asks, because places are tried by the hundred. */
 export type WhyNot = () => string;
-export const TREE_IN_THE_WAY = 'A tree, bush or rock is in the way', SOMEONE_HERE = 'Someone is standing here', NO_SECOND = 'There’s one here already';
+export const TREE_IN_THE_WAY = 'A tree, bush or rock is in the way', SOMEONE_HERE = 'Someone is standing here', NO_SECOND = 'There’s one here already', OVER_TURNED = 'It would lie over another turned floor';
 const NO_FLOOR = 'There’s no floor here', WET = 'Too close to the water', STEEP = 'It’s too steep here', WALL_IN_THE_WAY = 'Another wall is in the way';
 /** What makes `isFree` say no, without walls and doors. */
 function blocked(land: Land, { x, z }: Spot, radius: number): string {
