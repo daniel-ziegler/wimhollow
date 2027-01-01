@@ -8,7 +8,7 @@ import { blob, bushKind, firKind, flowersOf, massif, poppiesOf } from './massif.
 import { TROD } from './biome-climb-firs.js';
 export function make() {
   seed(147); const raw = blob(0, 0, 60, 38), FU = 6, FV = -21, pool = (u, v) => { const a = 1 - Math.hypot((u - 4) / 33, (v - 4) / 18.5), b = 1 - Math.hypot((u - 25) / 17, (v - 12) / 12), c = 1 - Math.hypot((u - FU) / 7, (v + 15) / 7); return Math.max(a * 9, b * 6, c * 3) + (ns(u * .22 + 3, v * .28) - .5) * 2.4 + (ns(u * .8, v * .95) - .5) * .5; };
-  const g = massif('lake', { seed: 14, raw: (u, v) => Math.min(raw(u, v), v + 35, u < -48 ? 12.5 - v : 99), steps: [{ u: -55.8, v: 11.5, h: 3 }], pool, tufts: 60, raised: [{ raw: blob(4, -31, 46, 11), h: 4.6, seed: 8, flats: [[FU, FV, 5]], o: { out: 1.2, rim: [-.3, .7], cap: .34, calm: u => 1 - .85 * ss(5.4, 4, Math.abs(u - FU)) } }],
+  const g = massif('lake', { seed: 14, snowy: true, raw: (u, v) => Math.min(raw(u, v), v + 35, u < -48 ? 12.5 - v : 99), steps: [{ u: -55.8, v: 11.5, h: 3 }], pool, tufts: 60, raised: [{ raw: blob(4, -31, 46, 11), h: 4.6, seed: 8, flats: [[FU, FV, 5]], o: { out: 1.2, rim: [-.3, .7], cap: .34, calm: u => 1 - .85 * ss(5.4, 4, Math.abs(u - FU)) } }],
     ways: [[[-55.8, 8], [-50, 4], [-42, 10], [-34, 18], [-22, 25], [0, 29], [22, 28], [40, 22]]], keep: [[-42, -8, 7], [46, 8, 6]], snow: (u, v) => .2 + (ns(u * .1 + 2, v * .13) - .5) * 6 + ss(-16, -24, v) * 3, onSnow: TROD,
     wet: `
 #define FLOE(q) edge(.70, ns(q*vec2(.32, .8) + 50.)*.75 + ns(q*vec2(1.2, 2.6))*.25)
