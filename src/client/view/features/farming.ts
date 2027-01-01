@@ -5,12 +5,13 @@ import { cropOf, CROPS, isCovered, isRipe, isWet, lovesShade, RIPE, WILD_KINDS, 
 import { isChoose, isReap, isSharp, type FarmingNews, type ReapNews } from '../../../rules/features/farming';
 import { fightOf } from '../../fight';
 import type { Thing } from '../../../rules/things';
-import type { Blade, Game } from '../../game';
+import type { Blade, Game, Person, Pose } from '../../game';
 import { Batch } from '../ink';
 import { aboveYou } from '../mountain/ground';
 import { Moonshine } from '../moonshine';
 import { RipeGlow, tallOfRipe } from '../ripe-glow';
 import { Sowing } from '../sowing';
+import { takesOut } from '../../mining/swing';
 import { Sweeps } from '../sweeps';
 import { between, CARRY } from '../people';
 import { DOWN_ROW, hasCorner, homeOf, isTrinket, type HomeId } from '../../../rules/planters';
@@ -60,7 +61,7 @@ const STARDUST = [0xffe27a, 0xfff6cf, 0xffb84a];
 const FIELDS = ['planter', ...WILD_KINDS] as const;
 /** How much larger a farmer's giant plants are drawn. */
 const HUGE = 1.55;
-const DROPS = 9, FALL_MS = 420, POUR_MS = 1100;
+const DROPS = 9, FALL_MS = 420, POUR_MS = 1100, /** How long whoever walks off takes to put the pail away. */ LOWERS = 160;
 /** Watering with the pail: how long it tips before the first water leaves it and rights itself after the last, in milliseconds, how much of it falls on each square, and how far away the pail may be, in tiles. */
 const TIPS = 220, RIGHTS = 260, STREAM = 22, WATERS = 4.5;
 /** Where the lip of the tipped pail is: how far ahead of the person and how high, in tiles. */
@@ -91,16 +92,33 @@ function live(game: Game): Scene {
   let pours: { who: number; at: number; had: number; x: number; y: number; z: number; facing: number; over: { x: number; y: number; z: number; way: number }[]; /** When they walked off. */ ended: number }[] = [];
   const ripples = new Batch(bare(part(new THREE.TorusGeometry(1, 0.07, 5, 40).rotateX(Math.PI / 2).scale(1, 0.3, 1), 0xb4ece6)), true);
   const wreaths = new Batch(goldenWreath()), lights = new Batch(starlit(), true), covers = new Map<string, Batch>(), moonshine = new Moonshine(), sweeps = new Sweeps(game), glow = new RipeGlow(), CLOSE = 16; // tiles
-  const cuts = new Map<number, ReapNews & { at: number; done: boolean; /** How each plant looked before, which it does until the blade is through. */ stood: Map<number, Thing> }>(), bits = new Bits();
+  const cuts = new Map<number, ReapNews & { at: number; done: boolean; /** How far the sickle is out. */ out?: number; /** They walked on, and only put it away. */ ends?: boolean; /** How each plant looked before, which it does until the blade is through. */ stood: Map<number, Thing> }>(), bits = new Bits();
   let before = 0;
   const sows = new Sowing(game, fight);
   group.add(wreaths.group, lights.group, bits.mesh, drops.group, ripples.group, moonshine.mesh, sweeps.group, glow.mesh);
+  /** How each pail was last held, and since when they have been walking off with it: it goes down and away on the way, and not within one picture. */
+  const held = new Map<number, { turn: number; lean: number; drop: number; step: number; both: NonNullable<Pose['both']>; left?: number }>();
+  function holds(person: Person, turn: number, lean: number, drop: number, step: number, both: NonNullable<Pose['both']>) {
+    held.set(person.id, { turn, lean, drop, step, both });
+    person.pose = { ...person.pose, turn: person.shown.facing + turn, lean, drop, step, twist: 0, stride: 0, arms: undefined, both };
+  }
+  function lowers(now: number) {
+    for (const [who, h] of held) {
+      if (h.left === undefined) continue;
+      const person = game.people.get(who), k = 1 - smooth(0, LOWERS, now - h.left);
+      if (!person || k <= 0 || fight.busy(who, now)) { held.delete(who); if (person && isPail(person.shows)) person.shows = null; continue; }
+      const { pose } = person;
+      person.pose = { ...pose, turn: (pose?.turn ?? person.shown.facing) + h.turn * k, lean: (pose?.lean ?? 0) + h.lean * k, drop: (pose?.drop ?? 0) + h.drop * k, step: h.step * k, both: { ...h.both, much: h.both.much * k } };
+    }
+  }
+  /** Whoever walks off or is hit while they hold the pail. */
+  const leaves = (person: Person, now: number) => { const h = held.get(person.id); if (h && !fight.busy(person.id, now)) h.left ??= now; else { held.delete(person.id); if (isPail(person.shows)) person.shows = null; } };
   /** Down into the water with the pail, and up again with the water in it. */
   function scoop(now: number, falling: THREE.Matrix4[]) {
     const rings: THREE.Matrix4[] = [];
     for (const person of game.people.values()) {
       const s = scoops.get(person.id), ms = s ? now - s.at : 0;
-      if (s && (ms > SCOOP + RIPPLE || person.walking || fight.busy(person.id, now))) { scoops.delete(person.id); if (isPail(person.shows)) person.shows = null; }
+      if (s && (ms > SCOOP + RIPPLE || person.walking || fight.busy(person.id, now))) { scoops.delete(person.id); leaves(person, now); }
       person.water = s && ms < OUT - 90 ? s.had : water.get(person.id) ?? 0;
       if (!s || !scoops.has(person.id)) continue;
       const { x, z } = person.shown, y = aboveYou(x, z), ax = x + Math.sin(s.way) * s.far, az = z + Math.cos(s.way) * s.far;
@@ -109,8 +127,8 @@ function live(game: Game): Scene {
         const down = smooth(0, IN + 60, ms) * (1 - smooth(OUT - 60, SCOOP - 120, ms)), through = smooth(IN - 60, OUT + 60, ms), dip = smooth(60, IN, ms) * (1 - smooth(IN + 40, OUT + 20, ms)), ends = 1 - smooth(SCOOP - 200, SCOOP, ms), begins = smooth(0, 160, ms), wrap = Math.atan2(Math.sin(s.way - person.shown.facing), Math.cos(s.way - person.shown.facing)), step = Math.min(0.5, s.far - 0.6);
         const reach = (s.far - step) / 0.03 - 5 + 7 * through;
         person.shows = lilies.has(person.id) ? 'pail_lily' : 'pail';
-        person.pose = { ...person.pose, turn: person.shown.facing + wrap * begins * ends, lean: 0.55 * down, drop: 3.6 * down, step: step * down, twist: 0, stride: 0, arms: undefined, both: { ahead: 12 + (reach - 12) * down, high: 14 - 11 * down, tip: 1.35 * dip, much: Math.min(smooth(0, 130, ms), ends) } };
-      } else if (isPail(person.shows)) person.shows = null;
+        holds(person, wrap * begins * ends, 0.55 * down, 3.6 * down, step * down, { ahead: 12 + (reach - 12) * down, high: 14 - 11 * down, tip: 1.35 * dip, much: Math.min(smooth(0, 130, ms), ends) });
+      } else { held.delete(person.id); if (isPail(person.shows)) person.shows = null; }
       // One splash and one ring, where it comes out full.
       const t = (ms - OUT + 60) / SPLASH, r = (ms - OUT + 60) / RIPPLE, many = 16;
       if (t > 0 && t < 1) for (let i = 0; i < many; i++) { const a = i * 2.4, out = (0.1 + 0.26 * ((i * 0.618) % 1)) * (0.4 + t), up = 0.85 * (0.6 + 0.4 * ((i * 0.38) % 1)); falling.push(new THREE.Matrix4().makeTranslation(ax + Math.sin(a) * out, y + 4 * up * t * (1 - t), az + Math.cos(a) * out)); }
@@ -145,13 +163,13 @@ function live(game: Game): Scene {
       /** How far they have turned this long after the beginning: steadily from the first square to the last. */
       const turned = (at: number) => { const k = clamp((at - TIPS) / POUR_MS) * (n - 1), i = Math.min(n - 1, Math.floor(k)), a = p.over[i]!.way, b = p.over[Math.min(n - 1, i + 1)]!.way; return a + (b - a) * (k - i); };
       if (person && ms < all && p.ended === Infinity) {
-        if (person.walking || fight.busy(p.who, now) || scoops.has(p.who)) { p.ended = ms; if (isPail(person.shows) && !scoops.has(p.who)) person.shows = null; } else {
+        if (person.walking || fight.busy(p.who, now) || scoops.has(p.who)) { p.ended = ms; if (!scoops.has(p.who)) leaves(person, now); } else {
           const much = smooth(0, 140, ms) * (1 - smooth(all - 150, all, ms)), tip = smooth(40, TIPS + 60, ms) * (1 - smooth(TIPS + POUR_MS - 40, all - 60, ms));
           person.shows = lilies.has(p.who) ? 'pail_lily' : 'pail';
           if (ms < TIPS + POUR_MS / 2) person.water = p.had;
-          person.pose = { ...person.pose, turn: person.shown.facing + turned(ms) * much, lean: 0.16 * tip, drop: 0.8 * tip, step: 0, twist: 0, stride: 0, arms: undefined, both: { ahead: 12 + 4 * tip, high: 14 + 3 * tip, tip: 1.25 * tip, much } };
+          holds(person, turned(ms) * much, 0.16 * tip, 0.8 * tip, 0, { ahead: 12 + 4 * tip, high: 14 + 3 * tip, tip: 1.25 * tip, much });
         }
-      } else if (person && ms >= all && p.ended === Infinity) { p.ended = all; if (isPail(person.shows)) person.shows = null; }
+      } else if (person && ms >= all && p.ended === Infinity) { p.ended = all; held.delete(p.who); if (isPail(person.shows)) person.shows = null; }
       // The water leaves the lip, bends down and hops a little where it lands.
       const { facing } = p;
       for (let i = 0; i < n * STREAM; i++) {
@@ -196,12 +214,17 @@ function live(game: Game): Scene {
   }
   /** Whoever harvests with a sickle swings it once, low through the plant, whatever they hold otherwise. A walk or a fight goes on at once. */
   function reap(now: number) {
+    const seconds = Math.min(0.1, (now - before) / 1000);
     for (const [who, s] of cuts) {
       const person = game.people.get(who), ms = now - s.at;
-      if (!person || ms > REAP || person.walking || fight.busy(who, now)) { cuts.delete(who); continue; }
+      if (!person || fight.busy(who, now)) { cuts.delete(who); continue; }
+      if (ms > REAP || person.walking) { s.ends = true; s.done = true; }
+      s.out = takesOut(s.out ?? person.drawn, !s.ends && ms < THROUGH + 90, seconds);
+      if (s.ends && s.out <= 0) { cuts.delete(who); person.drawn = 0; continue; }
+      person.holds = 'harvest_sickle'; person.drawn = s.out; person.off = null; person.empty = false;
+      if (s.ends) continue;
       const { x, z, facing } = person.shown, way = Math.atan2(s.x - x, s.z - z), wrap = Math.atan2(Math.sin(way - facing), Math.cos(way - facing));
       const drawn = smooth(0, BACK, ms), through = smooth(BACK, THROUGH, ms), rests = smooth(THROUGH + 90, REAP, ms);
-      person.holds = 'harvest_sickle'; person.drawn = 1; person.off = null; person.empty = false;
       person.pose = poseOf(LOW.map((_, i) => mix(mix(mix(0, WOUND[i]!, drawn), LOW[i]!, through), 0, rests)) as unknown as Stance, between(between(between(CARRY, SWEEP[0], drawn), SWEEP[1], through), CARRY, rests), facing + wrap * drawn * (1 - rests));
       if (s.done || ms < THROUGH) continue;
       s.done = true;
@@ -289,6 +312,7 @@ function live(game: Game): Scene {
       pour(wetted, now);
       scoop(now, falling);
       empty(now, falling);
+      lowers(now);
       reap(now);
       drops.place(falling);
       plants.frame(now, here); mown.clear();
