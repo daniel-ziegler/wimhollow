@@ -31,6 +31,10 @@ class Building {
   takesRoofs = false;
   /** Whether you work on a roof. Then the one over you is solid, and otherwise it is away while you are under it (view/things.ts). */
   get roofing(): boolean { return this.out && (this.tool === 'roof' || (this.tool === 'take' && this.takesRoofs)); }
+  /** Whether taking back is about walls, windows or doors, in the same way. */
+  takesWalls = false;
+  /** Whether you work on walls, or on windows and doors, which go in them. Then all of them stand whole, and otherwise those that hide the room you are in are low (view/low.ts). */
+  get walling(): boolean { return this.out && (this.tool === 'take' ? this.takesWalls : this.tool === 'wall' || this.tool === 'door' || this.tool === 'stone_wall' || this.tool === 'stone_gate'); }
   /** Whether a roof shows at a point of the page, in front of any furniture in the house. */
   roofAt: (x: number, y: number) => boolean = () => false;
   /** null when the pointer is elsewhere or too far away. */

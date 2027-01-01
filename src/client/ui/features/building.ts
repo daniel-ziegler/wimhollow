@@ -140,7 +140,7 @@ export const building: StartScreen = app => {
     show();
   };
   Object.assign(wand, { turnOn, pictureOf, roofAt: (x: number, y: number) => shownUnder(app.ground(x, y))?.kind === 'roof', draw: () => { said = null; show(); } });
-  const choose = (tool: WandTool) => { wand.takesRoofs = wand.tool === 'roof'; wand.tool = tool; said = null; show(); };
+  const choose = (tool: WandTool) => { wand.takesRoofs = wand.tool === 'roof'; wand.takesWalls = wand.walling; wand.tool = tool; said = null; show(); };
   /** The ground of the puzzle that is too close. */
   let ring: typeof closedGround.at = null;
   const puzzleAt = ({ x, z }: Spot) => {
