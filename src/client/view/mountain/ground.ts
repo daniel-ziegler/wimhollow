@@ -68,6 +68,17 @@ function read(list: ArrayLike<number>, u: number, v: number) {
 /** In the mountain's own tiles. Far below 0 are the clouds. */
 export const highIn = (u: number, v: number) => (high ? read(high, u, v) / 1000 - 12 : 0);
 export const snowIn = (u: number, v: number) => snow !== null && read(snow, u, v) > 0.9;
+/** How much of a rainy day comes down as snow where you are, from 0 to 1. features/rain.ts works it out, and the snow and the sound of the rain go by it. */
+export const snowfall = { much: 0 };
+/** How much of the ground around a place lies under snow, from 0 to 1. */
+export function snowyAround(x: number, z: number) {
+  if (!snow || !mine.isBeyond(x, z)) return 0;
+  const { u, v } = onMountain(x, z);
+  let white = 0;
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) white += snowIn(u + i * 3, v + j * 3) ? 1 : 0;
+  return white / 49;
+}
+export const onSnow = (x: number, z: number) => { if (!snow || !mine.isBeyond(x, z)) return false; const { u, v } = onMountain(x, z); return snowIn(u, v); };
 
 const FOOT = 0.16; // evens out the steps of the stairs
 /** How high someone stands on what people built, or on the mountain or its bridges or in the ruined market, and 0 in the forest. */

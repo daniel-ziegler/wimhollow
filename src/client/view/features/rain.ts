@@ -6,7 +6,7 @@ import { floorAt } from '../../../rules/spots';
 import { inCave } from '../../old-puzzles';
 import { SEEN_GLSL } from '../coast/line';
 import { Batch, custom, ON_GROUND } from '../ink';
-import { heightAt, HEIGHTS_GLSL } from '../mountain/ground';
+import { heightAt, HEIGHTS_GLSL, onSnow, snowfall, snowyAround } from '../mountain/ground';
 import { pools, Puddles, type Puddle } from '../puddles';
 import { bare, part } from '../shapes';
 import { DRY_GLSL, isDry, SHELTER, shelter } from '../shelter';
@@ -23,6 +23,8 @@ const STEP = { ground: 0.5, puddle: 0.42 }, FAST = 7;
 const HOP = { takes: 620, high: 8.5, up: 0.24, down: 0.72 };
 /** How long the rain takes to go as you walk into a cave, in seconds. */
 const FADES = 0.35;
+/** Where about half of the ground around you is white, rain comes down as snow. from, to: how much of it has to be. turns: how long it takes to change as you walk there, in seconds. */
+const SNOWS = { from: 0.4, to: 0.6, turns: 2.5 };
 /** Someone hops into a puddle once, and again only after so long out of any, in milliseconds. So walking along its edge is no row of hops. */
 const DRY_FOR = 900;
 /** A step on wet ground: how far ahead of the middle and to the side the foot comes down, in tiles, how wide its ring gets, how much bigger its drops are than others, and how much of the walking speed they take along. */
@@ -79,7 +81,7 @@ void main() { float beat = uSeconds/.62 + aOwn.z*7., turn = floor(beat), wide = 
   marks.renderOrder = onSea.renderOrder = 2; streaks.renderOrder = 40;
   const ball = () => new THREE.SphereGeometry(1, 9, 7), drops = new Batch(bare(part(ball(), WATER)), true), hoop = (thick: number, color: number) => new Batch(bare(part(new THREE.TorusGeometry(1, thick, 5, 40).rotateX(Math.PI / 2).scale(1, 0.3, 1), color)), true), rings = hoop(0.04, WATER), small = hoop(0.1, SOFT);
   group.add(streaks, marks, onSea, drops.group, rings.group, small.group);
-  let flying: Drop[] = [], growing: Ring[] = [], open = 1;
+  let flying: Drop[] = [], growing: Ring[] = [], open = 1, was: { x: number; z: number } | null = null;
   const place = (x: number, y: number, z: number, size: number, tall = size) => new THREE.Matrix4().makeScale(size, tall, size).setPosition(x, y, z);
 
   /** Water jumps up around someone's feet. way: where they go, or null for all around. big: from 0 to 1. */
@@ -105,7 +107,11 @@ void main() { float beat = uSeconds/.62 + aOwn.z*7., turn = floor(beat), wide = 
       const s = Math.min(elapsed, 100) / 1000, me = game.me?.shown, within = inCave(game);
       // No rain and no puddles under the ground. It fades as the dark around the room does.
       open = clamp(open + (within ? -1 : 1) * s / FADES);
-      const rain = SKY.uRain.value * open, wet = within ? 0 : SKY.uWet.value;
+      if (me && SKY.uRain.value > 0) {
+        const white = smooth(SNOWS.from, SNOWS.to, snowyAround(me.x, me.z)), step = was && Math.hypot(was.x - me.x, was.z - me.z) < 8 ? s / SNOWS.turns : 1;
+        snowfall.much += Math.max(-step, Math.min(step, white - snowfall.much)); was = { x: me.x, z: me.z };
+      } else { snowfall.much = 0; was = null; }
+      const rain = SKY.uRain.value * open * (1 - snowfall.much), wet = within ? 0 : SKY.uWet.value;
       uniforms.uRain.value = rain;
       if (me) shelter(game.land, me);
       streaks.visible = marks.visible = onSea.visible = rain > 0.01;
@@ -114,10 +120,10 @@ void main() { float beat = uSeconds/.62 + aOwn.z*7., turn = floor(beat), wide = 
       if (me && wet > 0) puddles.frame(at.x, at.z, Math.hypot(wide, tall * 1.6) / 2, now);
       uniforms.uSeconds.value = (now / 1000) % 3600;
       if (wet > 0.35) for (const person of game.people.values()) {
-        const { x, z } = person.shown, pool = puddles.at(x, z), was = feet.get(person.id);
-        const own: Feet = was && Math.hypot(was.x - x, was.z - z) < 2 ? was : { x, z, walked: 0, out: pool ? 0 : DRY_FOR, hop: -Infinity, landed: true, left: false };
+        const { x, z } = person.shown, pool = puddles.at(x, z), before = feet.get(person.id);
+        const own: Feet = before && Math.hypot(before.x - x, before.z - z) < 2 ? before : { x, z, walked: 0, out: pool ? 0 : DRY_FOR, hop: -Infinity, landed: true, left: false };
         feet.set(person.id, own);
-        const dx = x - own.x, dz = z - own.z, went = Math.hypot(dx, dz), speed = went / Math.max(s, 0.001), way = went > 0.001 ? Math.atan2(dx, dz) : null, dry = game.land.map.wild ? game.land.map.wild.shore(x, z) > 0.1 : true, inHouse = isDry(x, z) || floorAt(game.land.on(person.shown.story ?? 0), person.shown) !== undefined, free = !fight.busy(person.id, now) && !person.pose?.afloat && !person.pose?.lie && !fight.isDown;
+        const dx = x - own.x, dz = z - own.z, went = Math.hypot(dx, dz), speed = went / Math.max(s, 0.001), way = went > 0.001 ? Math.atan2(dx, dz) : null, dry = game.land.map.wild ? game.land.map.wild.shore(x, z) > 0.1 && !onSnow(x, z) : true, inHouse = isDry(x, z) || floorAt(game.land.on(person.shown.story ?? 0), person.shown) !== undefined, free = !fight.busy(person.id, now) && !person.pose?.afloat && !person.pose?.lie && !fight.isDown;
         own.walked += went; own.x = x; own.z = z;
         const begin = () => { own.hop = now; own.landed = false; };
         // Someone who comes to a puddle jumps right in, once. The push off is heard too, because whoever walks straight through a small one lands behind it.
