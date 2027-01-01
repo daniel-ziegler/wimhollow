@@ -149,9 +149,9 @@ export class Fencing {
   under(p: Spot, flagOff: number, reach: number): { flag: true } | { flag: false; corner: number } | null {
     if (this.solved || !this.open || this.drag) return null;
     const flag = this.flag, tip = this.fence.at(-1)!, onFlag = flag && (flagOff < reach || far(flag.at, p) < GRAB);
-    // While the fence goes back by itself, you can take the flag wherever it is.
+    // While the fence goes back by itself, you can take the flag wherever it is. While the hand shows how, you can also take it at its post.
     if (this.part?.back && this.raid && !this.raid.pulled) return onFlag ? { flag: true } : null;
-    const near = [...this.fence, ...nextCorners(this.board, this.fence)].map(c => ({ c, off: far(corner(this.board, c), p) })).filter(o => o.off < GRAB && !(flag && o.c === tip)).sort((a, b) => a.off - b.off)[0];
+    const near = [...this.fence, ...nextCorners(this.board, this.fence)].map(c => ({ c, off: far(corner(this.board, c), p) })).filter(o => o.off < GRAB && !(flag && o.c === tip && !this.shown?.share)).sort((a, b) => a.off - b.off)[0];
     // Between the two it is the flag, so that a near miss doesn't cut the fence.
     if (onFlag && (!near || near.off > Math.min(flagOff, far(flag.at, p)) * 0.7)) return { flag: true };
     return near ? { flag: false, corner: near.c } : null;

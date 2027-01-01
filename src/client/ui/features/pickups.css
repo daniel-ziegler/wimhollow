@@ -25,5 +25,7 @@
   /* Above the signs that stand over the tools. */
   #hud:has(.unfold):has(:is(#hotbar, #worn, #tracks) .call):not(.unfolds) #gathered { margin-bottom: 7.4rem; }
   .by-touch #hud:has(.unfold) #gathered { padding: 0 84px 0 10px; }
+  /* Beside the small tools at the left, not behind them. */
+  #hud:has(.unfold):has(.kit .slot:not(.bare)):not(.unfolds) #gathered { padding-left: 80px; }
   #hud:has(.unfold):has(.unfold):has(#build:not([hidden])) #gathered { margin-bottom: calc(124px + 8.8rem); }
 }
