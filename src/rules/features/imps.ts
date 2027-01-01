@@ -3,6 +3,7 @@
 // They live only in memory, because they move all the time. After a restart there are new ones.
 import type { Pull } from './gather';
 import { isMildAt, mildOf } from './kinds/dread';
+import { atOnce, type Fit } from './kinds/for-few';
 import { STUNNED } from './stopped';
 import type { Adventure } from '../adventure';
 import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from '../config';
@@ -136,6 +137,8 @@ export interface Imp {
   /** So many times the usual health of its kind and step, see kinds/lasting.ts. */
   lasts?: number;
   /** It isn't a scary one, though others of its kind and step are, and its blows take only this part. See kinds/dread.ts. */
+  /** What it is made easier by, for one or two people, see kinds/for-few.ts. */
+  fit?: Fit;
   mild?: number;
   /** In a camp: for how many people it was made easier, see `ease` there. */
   eased?: number;
@@ -197,7 +200,7 @@ export const gardensIn = (things: Iterable<Thing>): GardenSpot[] =>
   [...things].flatMap(t => { const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board); return garden ? [{ x: t.x, z: t.z, reach: reachOf(garden) }] : t.kind === 'cairns' ? [{ x: t.x, z: t.z, reach: CAIRNS_REACH }] : []; });
 
 /** So many times as much harm as usual, while a supporter makes it stronger. */
-export const vigorOf = (imp: Pick<Imp, 'vigor' | 'mild'>, now: number): number => (imp.vigor && now < imp.vigor.until ? imp.vigor.power : 1) * (imp.mild ?? 1);
+export const vigorOf = (imp: Pick<Imp, 'vigor' | 'mild' | 'fit'>, now: number): number => (imp.vigor && now < imp.vigor.until ? imp.vigor.power : 1) * (imp.mild ?? 1) * (imp.fit?.harm ?? 1);
 /** Which part of a blow hurts it, while a supporter makes it stronger. */
 const toughOf = (imp: Pick<Imp, 'vigor'>, now: number): number => (imp.vigor && now < imp.vigor.until ? imp.vigor.tough : 1);
 const KEEP_TRAIL = 700;
@@ -276,7 +279,7 @@ export class Imps {
   private split(imp: Imp, form: number): Imp | null {
     const { x, z, orders, kind, rank, home } = imp, made = this.spawn(x, z, orders, kind, rank, imp.lasts, true, !imp.mild);
     if (!made) return null;
-    const part: Imp = { ...made, form, home, ...(imp.mild && { mild: imp.mild }), stun: { ...imp.stun }, troupe: imp.troupe, ...(imp.night && { night: true as const }), target: imp.target, hitBy: new Set(imp.hitBy) };
+    const part: Imp = { ...made, form, home, ...(imp.mild && { mild: imp.mild }), ...(imp.fit && { fit: imp.fit }), stun: { ...imp.stun }, troupe: imp.troupe, ...(imp.night && { night: true as const }), target: imp.target, hitBy: new Set(imp.hitBy) };
     this.all.set(part.id, part);
     this.set(part, 'tumble');
     return part;
@@ -301,14 +304,14 @@ export class Imps {
     const { now } = this.adventure, asked = this.asks.get(imp), ask = { since: asked && now - asked.last < ASKS.keeps ? asked.since : now, last: now };
     const others = [...this.all.values()].filter(o => o !== imp && o.target === imp.target && o.state !== 'dead');
     const first = others.filter(o => { const other = this.asks.get(o); return !this.attacks(o) && other && now - other.last <= ASKS.lately && (other.since < ask.since || (other.since === ask.since && o.id < imp.id)); });
-    const waits = others.filter(o => this.attacks(o)).length + first.length >= REMADE.most;
+    const waits = others.filter(o => this.attacks(o)).length + first.length >= atOnce(imp);
     if (waits) this.asks.set(imp, ask); else this.asks.delete(imp);
     return waits;
   }
   /** Whether as many others as may already attack the person it is after. */
   private isTheirTurn(imp: Imp, who = imp.target): boolean {
     if (!REMADE.on || who === null) return false;
-    return [...this.all.values()].filter(o => o !== imp && o.target === who && this.attacks(o)).length >= REMADE.most;
+    return [...this.all.values()].filter(o => o !== imp && o.target === who && this.attacks(o)).length >= atOnce(imp);
   }
   private attacks(imp: Imp): boolean { return ATTACKS.has(imp.state) || (imp.kind === 'whirl' && imp.state === 'rush'); }
   /** It goes for this person from now on. In the middle of an attack it finishes that first if as many as may already attack them, except after a taunt. */
