@@ -44,7 +44,7 @@ export const town: Camp = {
     // ---- the hall ----
     s.put('chieftent', -5.4, 39, FRONT - 0.1); s.put('chieftent', 5.4, 39, FRONT + 0.1); s.put('throne', 0, 37.6, FRONT); s.put('warrug', 0, 29.6, FRONT); s.put('loot', -9, 35, FRONT); s.put('loot', 9, 35, FRONT); s.put('loot', 2.6, 39.6, FRONT); s.put('drum', -8.6, 32.2, FRONT + 0.3); s.put('drum', 8.6, 32.2, FRONT - 0.3); s.put('totem', -2.8, 38.4, FRONT); s.put('totem', 2.8, 38.4, FRONT); s.put('gatearch', 0, 21, FRONT); s.palisade([-7, 22.4], [-1.8, 21]); s.palisade([1.8, 21], [7, 22.4]);
     for (const r of [-6, 6]) { s.put('fire', r * 0.7, 25.2); s.put('banner', r * 0.75, 34.6); } const huts = [s.put('hut', -9.8, 28.6, FRONT - 0.3), s.put('hutpatched', 9.8, 28.6, FRONT + 0.3)];
-    const chief = s.squad([['imp', 'champion', 0, 33], ['netter', 'elite', -4, 31.4], ['imp', 'elite', 4, 31.4]], { near: 7 });
+    const chief = s.squad([['imp', 'champion', 0, 33], ['netter', 'veteran', -4, 31.4], ['imp', 'elite', 4, 31.4]], { near: 7 });
 
     s.rest(0, -8, [gate, market], 'The square is quiet now. Rest at the fire.');
     s.rest(0, 9.6, [drummers, sleepers], 'The way back down is open. Rest before the great stairs.');
@@ -64,12 +64,13 @@ export const town: Camp = {
       // Whoever sleeps wakes from a blow, or from a fight right beside them.
       if (sleepers.sleeps) for (const one of sleepers.foes) if (one.rests && (one.hitBy.size || sleepers.foes.some(o => o !== one && !o.rests && o.hp > 0 && far(o, one) < 3.6))) s.wake(sleepers, [one]);
       if (!shortcut.open && !drummers.left && !sleepers.left) shortcut.fall();
+      // Each of his waves waits until most of the one before has fallen. All at once, up to ten stood around him. His net thrower is no Elite: with one, good groups of four won about 40% of the fights, with a Veteran about 75%.
       const [boss] = chief.foes;
-      if (!last && boss && chief.fights && (boss.hp <= 0 || boss.hp < most * 0.55)) {
+      if (!last && boss && chief.fights && (boss.hp <= 0 || (boss.hp < most * 0.55 && chief.left < 3))) {
         last = true; s.says = 'The chief calls the last of the town!'; s.news({ t: 'sound', what: 'horn' });
         s.later(900, () => { for (const [n, side] of [-1, 1].entries()) { s.news({ t: 'burst', x: huts[n]!.x, z: huts[n]!.z, radius: 1.6 }); const more = s.squad([['imp', 'veteran', side * 7.6, 27.4], ['netter', 'veteran', side * 7.4, 25.4]], { near: 40 }); hall.push(more); s.send(more); } });
       }
-      if (last && !guarded && boss && boss.hp > 0 && boss.hp < most * 0.25) { guarded = true; s.come([['imp', 'veteran', -4.6, 35.4], ['imp', 'veteran', 4.6, 35.4], ['netter', 'elite', 0, 27]], 'Its own guard comes out of the tents!', squad => hall.push(squad)); }
+      if (last && !guarded && hall.length > 2 && boss && boss.hp > 0 && boss.hp < most * 0.25 && guards() < 3) { guarded = true; s.come([['imp', 'veteran', -4.6, 35.4], ['imp', 'veteran', 4.6, 35.4], ['netter', 'elite', 0, 27]], 'Its own guard comes out of the tents!', squad => hall.push(squad)); }
       if (!beaten && boss && boss.hp <= 0 && !guards()) { beaten = true; s.says = 'The chief is beaten. Open the chest.'; }
     });
     void jetty; void lofts;

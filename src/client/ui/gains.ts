@@ -8,7 +8,7 @@ import { SHELTER } from '../../rules/features/combat';
 import { TOUGH } from '../../rules/features/tough';
 import { givenBy, ownGrudge } from '../../rules/features/shield';
 import { energyIn, ITEMS, shieldSlot, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
-import { pieceOf, PRICE, TAG_IDS, TAG_STEPS, work, wornOn, type Board, type Change, type Core, type Tag } from '../../rules/patchwork';
+import { BONUS, ELEMENTS, pieceOf, PRICE, stepOf, TAG_IDS, TAG_STEPS, work, wornOn, type Board, type Change, type Core, type Tag } from '../../rules/patchwork';
 import { attachedOn, onceEach, NAMES, PLENTY, signed, sumOf, type Fact } from './board-text';
 import { chainsOn, type Chain } from './chain-text';
 import { inOne, STATS, toneOf, upper, type Effect } from './effect';
@@ -46,6 +46,8 @@ const tidy = (n: number) => Math.round(n * 1000) / 1000;
 export function gainsOf(board: Board): Gains {
   const does = work(board), { cores, tags } = does, { slots } = buildFrom(board, wornOn(board)), attached = attachedOn(board, does), sum = sumOf(board), stats: Stat[] = [];
   const nameOf = (from: number) => ITEMS[board.pieces[from]!.item].name;
+  /** What 4 of an element bring, as one more part of a sum. */
+  const bonus = (tag: Tag, much: number): Part[] => (stepOf(tags[tag].count) ? [{ from: null, tag, by: [...tags[tag].from], name: `${tags[tag].count} ${TAG_NAMES[tag]}`, value: signed(much * tags[tag].much) }] : []);
   const add = (sort: string, name: string, much: number, value: string, to: WearSlot | null, parts: Part[], less = false, own: number | null = null, say: (n: number) => string = signed) => {
     if (Math.abs(much) < 0.001) return;
     // Before tags are shown, nothing else on the page says what they add.
@@ -65,14 +67,14 @@ export function gainsOf(board: Board): Gains {
     const strong = core.stronger * (core.twice && slot !== 'boots' ? 1 + TWICE.part : 1) - 1;
     add('stronger', upper(both), strong, signed(strong), slot, [...of('stronger'), ...(slot === 'boots' ? [] : core.added.flatMap(({ from, change }): Part[] => (change?.twice ? [{ from, name: nameOf(from), value: signed(TWICE.part) }] : []))), ...(slot === 'weapon' ? pays.map(a => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.stronger) })) : [])]);
     add('efficacy', NAMES.efficacy, core.efficacy - 1, signed(core.efficacy - 1), slot, of('efficacy'));
-    if (slot === 'weapon') add('quicker', NAMES.speed, core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker')]);
+    if (slot === 'weapon') add('quicker', NAMES.speed, core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...bonus('lightning', BONUS.lightning.quicker)]);
     // A pendant with energy fills faster.
-    else if (energyIn(core.item)) { add('holds', NAMES.energy, core.holds, signed(core.holds), slot, of('holds')); add('energy', NAMES.gains, core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.wait - 1) }))]); }
+    else if (energyIn(core.item)) { add('holds', NAMES.energy, core.holds, signed(core.holds), slot, of('holds')); add('energy', NAMES.gains, core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...bonus('lightning', BONUS.lightning.quicker), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.wait - 1) }))]); }
     // Everything else waits, so more Speed is a shorter cooldown.
-    else add('wait', NAMES.wait, 1 / core.quicker - 1, signed(1 / core.quicker - 1), slot, [...of('quicker'), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: '' })), ...faster].map((p): Part => ({ ...p, value: '' })), true);
-    waits[slot] = [...of('quicker'), ...(slot === 'weapon' ? [] : pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: '' }))), ...faster].map((p): Part => ({ ...p, value: '' }));
+    else add('wait', NAMES.wait, 1 / core.quicker - 1, signed(1 / core.quicker - 1), slot, [...of('quicker'), ...bonus('lightning', BONUS.lightning.quicker), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: '' })), ...faster].map((p): Part => ({ ...p, value: '' })), true);
+    waits[slot] = [...of('quicker'), ...bonus('lightning', BONUS.lightning.quicker), ...(slot === 'weapon' ? [] : pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: '' }))), ...faster].map((p): Part => ({ ...p, value: '' }));
     add('bigger', NAMES.range, core.bigger - 1, signed(core.bigger - 1), slot, of('bigger'));
-    add('steals', NAMES.steals, core.steals, `+${percent(core.steals)}`, slot, of('steals'));
+    add('steals', NAMES.steals, core.steals, `+${percent(core.steals)}`, slot, [...of('steals'), ...bonus('life', BONUS.life.steals)]);
     add('crits', NAMES.crits, core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
     add('brims', `${upper(both)} ${PLENTY}`, core.brims, signed(core.brims), slot, of('brims'));
     const tens = (n: number) => Math.round(n * 10) / 10, flat = (key: 'dares') => core.added.flatMap(({ from, change }): Part[] => (change?.[key] ? [{ from, name: nameOf(from), value: `+${tens(change[key])}` }] : []));
@@ -88,8 +90,8 @@ export function gainsOf(board: Board): Gains {
   add('health', NAMES.health, health, `+${health}`, null, [...from(gives.health), ...[...does.healths].map(([from, n]) => ({ from, name: nameOf(from), value: `+${n}` }))]);
   add('armor', NAMES.armor, gives.armor, `+${gives.armor}`, null, from(gives.armor));
   add('pricks', NAMES.pricks, does.pricks, signed(does.pricks), null, [...Object.values(cores).flatMap(core => core.added.map(({ from, change }) => ({ from, pricks: change?.pricks }))), ...[...does.kindles].map(([from, { pricks }]) => ({ from, pricks }))].flatMap(({ from, pricks }) => (pricks ? [{ from, name: nameOf(from), value: signed(pricks) }] : [])), true);
-  const hotter = does.bends.reduce((n, { more }) => n + (more?.['burns.rate'] ?? 0), 0);
-  if (hotter) add('burn', NAMES.burn, hotter, signed(hotter), null, [...[...does.kindles].map(([from, { by }]): Part => ({ from, name: nameOf(from), value: signed(by) })), ...Object.values(cores).flatMap((core): Part[] => { const by = core.elements.includes('fire') && pieceOf(core.item)?.imbues; return by ? [{ from: core.placed, name: ITEMS[core.item].name, value: signed(by) }] : []; })]);
+  const first = stepOf(tags.fire.count) ? BONUS.first * tags.fire.much : 0, hotter = does.bends.reduce((n, { more }) => n * (1 + (more?.['burns.rate'] ?? 0)), 1 + first) - 1, raised = Math.max(0, (cores.weapon?.elements.includes('fire') ? cores.weapon.level ?? 1 : 1) - 1) * ELEMENTS.hotter;
+  if (hotter) add('burn', NAMES.burn, hotter, signed(hotter), null, [...[...does.kindles].map(([from, { by }]): Part => ({ from, name: nameOf(from), value: signed(by) })), ...Object.values(cores).flatMap((core): Part[] => { const by = core.elements.includes('fire') && pieceOf(core.item)?.imbues; return by ? [{ from: core.placed, name: ITEMS[core.item].name, value: signed(by) }] : []; }), ...(raised ? cores.weapon!.added.filter(a => a.element && pieceOf(board.pieces[a.from]!.item)?.greater).map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(raised) })) : []), ...bonus('fire', BONUS.first)]);
   const armor = (n: number) => `+${Math.round(n * 10) / 10}`;
   add('clings', NAMES.clings, does.clings, armor(does.clings), null, on.flatMap(({ id, info, much }) => (info.clings ? [{ from: id, name: nameOf(id), value: armor(info.clings * much) }] : [])));
   const guards = Math.min(SHELTER.most, does.guards);

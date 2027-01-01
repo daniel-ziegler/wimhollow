@@ -16,8 +16,8 @@ export type Beside = (end: 0 | 1) => readonly WallEnd[];
 export interface ThingShape {
   /** A word for how it looks in this state, like 'open'. null hides it. Leave it out if it always looks the same. `at` is where it stands, for kinds that aren't all alike. */
   look?(state: ThingState, at: Spot): string | null;
-  /** For walls and doors: whether it opens around whoever it hides. See view/through-walls.ts. */
-  opens?: boolean;
+  /** For walls, doors and the gates of camps: whether it opens around whoever it hides. See view/through-walls.ts. */
+  opens?: boolean | ((look: string) => boolean);
   /** More looks to draw with it. */
   also?(thing: Thing, beside: Beside): readonly { look: string }[];
   /** For shapes that a worker makes beside the game: asks for one and says whether it is there. Null where there is no worker, so that `draw` makes it. close: it stands where people see it. hurried: the loading screen covers the world. */

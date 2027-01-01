@@ -6,6 +6,7 @@ import { rainAt } from '../../../rules/rain';
 import { ITEMS } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
 import { moreWater } from '../../skills';
+import { gathers } from '../../errand';
 import { fightOf } from '../../fight';
 import { placing } from '../../placing';
 import { SCOOP } from '../../view/features/farming';
@@ -20,7 +21,7 @@ import { trinketMenu } from './trinkets';
 import './farming.css';
 
 /** How close you are for the sign, how near an angry enemy hides it all, and how high things float over a planter. */
-const SIGN = 1.7, ANGRY = 5, OVER = 0.95, SIGN_OVER = 1.75, CHAIN_SIGN = 3.1, CHAIN_OVER = 3.05;
+const SIGN = 1.7, BESIDE = 2.6, ANGRY = 5, OVER = 0.95, SIGN_OVER = 1.75, CHAIN_SIGN = 3.1, CHAIN_OVER = 3.05;
 /** A drop for each day that a plant was watered: the more there are, the faster it grows. They are pale while its soil is dry, because then they don't help. */
 const streak = (days: number, wet: boolean) => (days ? `<b class="streak ${wet ? '' : 'dry'}" role="img" aria-label="Watered on ${days} of ${WATER.most} days${wet ? '' : ', dry now'}">${Array.from({ length: WATER.most }, (_, i) => `<svg viewBox="0 0 10 13" ${i < days ? 'class="on"' : ''}><path d="M5 0C6 3 10 5.5 10 8.5A5 4.5 0 0 1 0 8.5C0 5.5 4 3 5 0Z"/></svg>`).join('')}</b>` : '');
 
@@ -91,8 +92,10 @@ export const farming: StartScreen = app => {
       menu.frame();
       showChain();
       const plant = fill.fills || wheel.isOpen || menu.isOpen || busy() ? null : nearest(SIGN, p => cropOf(p) !== null && !isRipe(p));
-      app.pin(sign, plant && { x: plant.x, y: SIGN_OVER, z: plant.z });
-      if (!plant) return;
+      // The button of a workbench or anything else close beside it would lie half over this sign.
+      const { using } = app, on = using && ('at' in using ? { id: using.thing, ...using.at } : using), covered = plant && on && on.id !== plant.id && !(using && 'kind' in using && gathers(using)) && Math.hypot(on.x - plant.x, on.z - plant.z) < BESIDE;
+      app.pin(sign, plant && !covered ? { x: plant.x, y: SIGN_OVER, z: plant.z } : null);
+      if (!plant || covered) return;
       const now = Date.now(), text = `${streak(Math.min(WATER.most, Number(plant.state.days)), isWet(plant, now))}<span>${ITEMS[cropInfo(cropOf(plant)!).fruit].name}: ${daysLeft(ripeAt(plant) - now)}</span>${isNightly(soilOf(plant)) ? `<span class="dark">${MOON}At night or shaded</span>` : ''}${fill.hint(plant)}`;
       if (sign.dataset.text !== text) { sign.dataset.text = text; sign.innerHTML = text; }
     },

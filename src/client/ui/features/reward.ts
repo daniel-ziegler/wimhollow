@@ -11,6 +11,8 @@ export const HEART = '<svg class="heart" viewBox="0 0 32 32" aria-hidden="true">
 const RIBBON = '<svg viewBox="0 0 560 104" aria-hidden="true"><g stroke="#1d1830" stroke-width="4" stroke-linejoin="round"><path d="M62 30H4l22 34L4 98h84V70Z" fill="#5c58c4"/><path d="M498 30h58l-22 34 22 34h-84V70Z" fill="#5c58c4"/><path d="M62 82h26v16ZM498 82h-26v16Z" fill="#35317f"/><rect x="58" y="3" width="444" height="80" rx="9" fill="#a5a4f2"/></g><path d="M70 14h420M70 72h420" stroke="#dcdcff" stroke-width="3" stroke-dasharray="9 7"/></svg>';
 /** Seconds: how long nothing can be pressed, so that a last blow doesn't press anything, how long a character takes to turn around once, how long the cards take to go, and how long you see yourself in the new outfit. */
 const STAYS = 0.9, TURN = 1.7, GOES = 0.4, SHOWS = 2.1;
+/** On the body while people look at themselves in the new outfit. Cards wait for it, because they come right over the person. */
+export const SEEN = 'in-new-outfit';
 /** How far they look to each side, in radians. */
 const LOOKS = 0.25;
 /** The color behind each one on its card. */
@@ -67,7 +69,7 @@ export class Reward {
     window.dispatchEvent(new Event('blur')); // lets go of every key and press
     (document.activeElement as HTMLElement | null)?.blur();
   }
-  hide() { if (this.late > 0) this.app.look(null); this.element.hidden = true; this.late = 0; document.getElementById('hud')!.classList.remove('at-reward'); }
+  hide() { if (this.late > 0) this.app.look(null); this.element.hidden = true; this.late = 0; document.body.classList.remove(SEEN); document.getElementById('hud')!.classList.remove('at-reward'); }
 
   private mark() {
     const { picked, go } = this;
@@ -95,12 +97,12 @@ export class Reward {
 
   frame(seconds: number) {
     this.leaves.frame(Math.min(0.05, seconds));
-    if (this.late > 0) { this.late -= seconds; if (this.late <= 0) { this.late = 0; this.app.look(null); } return; }
+    if (this.late > 0) { this.late -= seconds; if (this.late <= 0) { this.late = 0; this.app.look(null); document.body.classList.remove(SEEN); } return; }
     if (this.element.hidden) return;
     this.age += Math.min(0.25, seconds);
     const { age } = this;
     if (this.left !== null) {
-      if (age - this.left > GOES) { this.hide(); this.late = SHOWS; }
+      if (age - this.left > GOES) { this.hide(); this.late = SHOWS; document.body.classList.add(SEEN); }
       return;
     }
     const turns = new Map(REWARD.map((id, i) => {

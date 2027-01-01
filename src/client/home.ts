@@ -8,6 +8,8 @@ export const HOME = {
   at: null as Spot | null,
   /** While you choose: why, and the place that the rules found good, which waits for your yes. */
   picking: null as { why: Why; at: Spot | null } | null,
+  /** You are on your way there, so nothing is offered to you. */
+  going: false,
   /** Opens the map to choose on it. Set by ui/features/homeward.ts, as are the next three. */
   begin: (_: Why): void => {},
   /** You tapped on this place of the map. */

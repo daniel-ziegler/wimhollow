@@ -121,6 +121,17 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
+================ The strings of the Moonwood Harp ================
+
+The harp's three strums are made of recordings of a real harp from
+tonejs-instruments, Copyright Nicholaus Brosowsky
+(https://github.com/nbrosowsky/tonejs-instruments), under the license
+Creative Commons Attribution 3.0 Unported:
+https://creativecommons.org/licenses/by/3.0/
+What was changed: single strings were cut to length, made equally loud and
+laid over each other as strums, and two of them were tuned by two half steps.
+
+
 ================ Flite, a speech program that made Wim's voice ================
 
 The sounds are a modified version of what its voice says.

@@ -19,8 +19,9 @@ export const marketStage = (adventure: Adventure, player: Player): MarketStage |
 const memoryOf = (adventure: Adventure, player: Player) => `memory:${adventure.key(player)}`;
 /** They have seen Wim's memory of the market, or are past it. */
 export const hasRemembered = (adventure: Adventure, player: Player) => adventure.remember(memoryOf(adventure, player), true);
+export const sawMemory = (adventure: Adventure, player: Player) => adventure.recall(memoryOf(adventure, player)) === true;
 /** Only on the land with the round temple, which Wim waits in front of. */
-const newsOf = (adventure: Adventure, player: Player, stage: MarketStage | null): MarketNews => ({ stage, ...(stage === 'seen' && adventure.land.map.market === 'large' && adventure.recall(memoryOf(adventure, player)) !== true && { remembers: true }) });
+const newsOf = (adventure: Adventure, player: Player, stage: MarketStage | null): MarketNews => ({ stage, ...(stage === 'seen' && adventure.land.map.market === 'large' && !sawMemory(adventure, player) && { remembers: true }) });
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 function moves(adventure: Adventure, player: Player, stage: MarketStage) {
   adventure.remember(noteOf(adventure, player), stage);

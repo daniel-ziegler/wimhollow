@@ -4,7 +4,8 @@
 import type { Adventure } from '../adventure';
 import { ITEMS, WEAR_SLOTS, type Items, type Worn } from '../items';
 import { isPatch, MOST_POCKETS, NEW_BOARD, pack, sameBoard, settle, unpack, withAllPockets, wornOn, type Board, type Packed } from '../patchwork';
-import { isFor, regeared, type Layouts } from '../refit';
+import { isFor, loosened, regeared, resewn, type Layouts } from '../refit';
+import { SPOTS, type SpotsOn } from '../patch-spots';
 import type { Player } from '../world';
 import { inCombat, NOT_NOW } from './in-combat';
 import type { Feature } from './feature';
@@ -41,6 +42,7 @@ function regear(adventure: Adventure, player: Player, before: Board, bag: Readon
   adventure.remember(layoutsNote(adventure, player), [...layouts.slice(0, -1), now].map(pack));
   const left = [...now.pieces.map(p => p.item)], gone = before.pieces.flatMap(({ item }) => { const at = left.indexOf(item); if (at >= 0) left.splice(at, 1); return at < 0 && isPatch(item) && bag[item] ? [ITEMS[item].name] : []; });
   if (gone.length) adventure.say(player, `${gone.length > 1 ? `${gone.slice(0, -1).join(', ')} and ${gone.at(-1)}` : gone[0]} found no place on your Patchwork with your new gear.`);
+  else if (SPOTS.on !== 'off') { const loose = loosened(before, now).map(item => ITEMS[item].name); if (loose.length) adventure.say(player, `${loose.length > 1 ? `${loose.slice(0, -1).join(', ')} and ${loose.at(-1)} are` : `${loose[0]} is`} loose on your Patchwork with your new gear.`); }
   return now;
 }
 /** Each person's board, and what it was made from. */
@@ -105,6 +107,14 @@ export function lay(adventure: Adventure, player: Player, wanted: Board) {
     wearAll(adventure, player, wears);
   }
   if (sameBoard(before, board)) tell(adventure, player, { board: before, pockets }); else keep(adventure, player, board, wornBy(adventure, player), pockets);
+}
+/** For trying things: gear has fixed spots for patches from here on, or none any more (patch-spots.ts). Their board is sewn again for it, and nothing leaves it that has room. */
+export function respot(adventure: Adventure, player: Player, on: SpotsOn) {
+  const before = boardOf(adventure, player), was = SPOTS.on;
+  SPOTS.on = on;
+  const pockets = room(adventure, player), worn = wornBy(adventure, player), board = fit(on === was ? before : resewn(before, was), adventure.bag(player), worn, pockets, rosesOf(adventure, player));
+  adventure.remember(layoutsNote(adventure, player), [pack(board)]);
+  keep(adventure, player, board, worn, pockets);
 }
 /** For trying things: this many pockets, or null for as many as the level gives. */
 export function liftPockets(adventure: Adventure, player: Player, pockets: number | null) {

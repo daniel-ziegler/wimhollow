@@ -133,20 +133,23 @@ function toLines(lines: readonly (readonly Point[])[], pieces = 6) {
 /** Its course in small pieces. */
 export const DEEP = along(DEEP_RIVER, 8);
 const HALF = 7.4, UNDER_BRIDGE = 5;
-/** Its course in stretches of a few pieces, each with the box around it. Only the stretches that could be nearer than the best so far are looked at, because every step of every enemy asks. */
-const SOME = 8, REACHES = Array.from({ length: Math.ceil((DEEP.length - 1) / SOME) }, (_, n) => {
-  const points = DEEP.slice(n * SOME, n * SOME + SOME + 1), xs = points.map(p => p[0]), zs = points.map(p => p[1]);
-  return { line: Float64Array.from(points.flat()), west: Math.min(...xs), east: Math.max(...xs), north: Math.min(...zs), south: Math.max(...zs) };
-});
-const toDeep = (x: number, z: number) => {
+/** Small squares over the same land as `GRID`. Each knows which pieces of the course can be the nearest to a place in it, worked out at its first question, because every step of everybody and every picture asks. */
+const CELL = { side: 4, across: GRID.across * 2 } as const, closeTo: (Float64Array | undefined)[] = [], WHOLE = Float64Array.from(DEEP.slice(1).flatMap((to, i) => [...DEEP[i]!, ...to]));
+/** Of some pieces, four numbers each, how far the nearest one is, squared. */
+const nearestOf = (pieces: Float64Array, x: number, z: number) => {
   let near = 1e9;
-  for (const { line, west, east, north, south } of REACHES) {
-    const wx = x < west ? west - x : x > east ? x - east : 0, wz = z < north ? north - z : z > south ? z - south : 0;
-    // A hair more, so that rounding never leaves out the nearest one.
-    if (wx * wx + wz * wz > near + 1e-6) continue;
-    for (let i = 2; i < line.length; i += 2) { const ax = line[i - 2]!, az = line[i - 1]!, dx = line[i]! - ax, dz = line[i + 1]! - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), ox = ax + dx * t - x, oz = az + dz * t - z; near = Math.min(near, ox * ox + oz * oz); }
-  }
-  return Math.sqrt(near);
+  for (let i = 0; i < pieces.length; i += 4) { const ax = pieces[i]!, az = pieces[i + 1]!, dx = pieces[i + 2]! - ax, dz = pieces[i + 3]! - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), ox = ax + dx * t - x, oz = az + dz * t - z; near = Math.min(near, ox * ox + oz * oz); }
+  return near;
+};
+/** The middle of a square is at most 0.7072 sides from any place in it, so the nearest piece to a place is at most twice that further from the middle than the nearest one there. A little more, so that rounding never leaves one out. */
+const piecesAt = (i: number, j: number) => {
+  const x = GRID.start + (i + 0.5) * CELL.side, z = GRID.start + (j + 0.5) * CELL.side, most = (Math.sqrt(nearestOf(WHOLE, x, z)) + CELL.side * 1.4144 + 0.001) ** 2, some: number[] = [];
+  for (let n = 0; n < WHOLE.length; n += 4) { const piece = WHOLE.subarray(n, n + 4); if (nearestOf(piece, x, z) <= most) some.push(...piece); }
+  return Float64Array.from(some);
+};
+const toDeep = (x: number, z: number) => {
+  const i = Math.floor((x - GRID.start) / CELL.side), j = Math.floor((z - GRID.start) / CELL.side);
+  return Math.sqrt(nearestOf(i >= 0 && j >= 0 && i < CELL.across && j < CELL.across ? closeTo[j * CELL.across + i] ??= piecesAt(i, j) : WHOLE, x, z));
 };
 /** Further from its course than this, nothing asks how far it is. For each square of the grid it is worked out once whether all of one lies so far away, because drawing the land asks for a million places. */
 const FAR = 40, farAway = new Uint8Array(GRID.across ** 2); // 0: not known yet, 1: no, 2: yes

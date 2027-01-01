@@ -31,7 +31,7 @@ export const rally: StartScreen = app => {
   go.type = no.type = 'button'; go.className = 'go'; go.textContent = 'Go there'; no.textContent = 'Not now';
   row.append(go, no); card.append(said, row, left);
   document.getElementById('hud')!.append(card);
-  let call: Call | null = null, until = 0;
+  let call: Call | null = null, until = 0, sounded = -Infinity;
   const hide = () => { call = null; card.hidden = true; };
   go.addEventListener('click', () => { if (call) app.ask('rally', { come: call.camp }); go.blur(); });
   no.addEventListener('click', () => { hide(); no.blur(); });
@@ -45,9 +45,16 @@ export const rally: StartScreen = app => {
     welcome() { hide(); RALLIES.forget(); },
     news(news) {
       const heard = news as RallyNews;
+      if ('blown' in heard) {
+        const horn = game.land.things.get(heard.blown), away = horn ? Math.hypot(horn.x - game.position.x, horn.z - game.position.z) : 0;
+        blow(0.3 / (1 + (away / 14) ** 2)); sounded = performance.now();
+        return;
+      }
       if ('came' in heard) { app.say(`${heard.came} is on the way to you.`); return; }
       const { who, by, name, camp, ms } = heard.call;
-      RALLIES.hear(camp, by, ms); blow(who === game.you ? 0.3 : 0.16);
+      RALLIES.hear(camp, by, ms);
+      // Whoever stands nearby has just heard the horn itself.
+      if (performance.now() - sounded > 400) blow(0.16);
       if (who === game.you) return;
       call = heard.call; until = performance.now() + ms;
       const from = document.createElement('strong'), to = document.createElement('strong');

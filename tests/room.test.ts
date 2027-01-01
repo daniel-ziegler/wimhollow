@@ -63,7 +63,8 @@ describe('a room', () => {
     start();
     const again = last(join('ada'), 'welcome')!;
     expect(again.objects).toEqual([lantern]);
-    expect(again.players[0]).toMatchObject({ x, z });
+    // Steps are told to five digits, and the save has them all.
+    expect(again.players[0]!.x).toBeCloseTo(x, 4); expect(again.players[0]!.z).toBeCloseTo(z, 4);
   });
 
   it('keeps felled trees and cleared brush after a restart, for everyone', () => {

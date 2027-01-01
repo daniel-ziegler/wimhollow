@@ -4,14 +4,15 @@ import { ALPHA } from '../rules/alpha';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { TEAM_PRINT, FRIENDS_ASKS, FRIENDS_PATH, isWorldId, newWorldId, readCode as inviteCode, type FriendsAsk } from '../rules/friends';
 import { HOME, isSharedWorld } from '../rules/lands';
-import { KEY_PRINT, KNOCKS, TOGETHER } from '../rules/together';
+import { BUSY_PATH, KEY_PRINT, KNOCKS, TOGETHER } from '../rules/together';
 import { ANSWERS_PATH, copyFrom, isMine, MINE, MOST, NOTE_PASS_PATH, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
+import { MARKS_PATH } from '../rules/marks';
 import { PLAYTEST_PATH } from '../rules/playtest';
 import { MOST_PICTURE, MOST_REPORT, REPORT_DONE_PATH, REPORT_PICTURE_PATH, REPORTS_PATH } from '../rules/reports';
 import { MOST_PLAY, PLAYS_FORGET_PATH, PLAYS_PATH } from '../rules/plays';
 import { WIM_PATH } from '../rules/wim-lines';
 import { MOST_SOUND, SOUNDS_PATH } from '../rules/sound-files';
-import { SPEEDS_PATH } from '../rules/speeds';
+import { MOST_IN_REPORT, SPEEDS_PATH } from '../rules/speeds';
 import { randomBytes } from './friends-save';
 import { HEALTH_PATH } from './health';
 import { FRIENDS, type WorldHost } from './host-cloudflare';
@@ -58,6 +59,8 @@ export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return page(request, env.ASSETS);
+    // Whether anybody is in there, and nothing about who: a new version only goes to where people play once it says no.
+    if (url.pathname === BUSY_PATH && request.method === 'GET' && !ALPHA) return (await env.GUESSES.limit({ key: 'busy' })).success ? env.WORLD.getByName(TOGETHER).fetch(request) : answer(429, { state: 'wait' });
     // The camps for several people (/?test=together): whoever has the key from the link comes in. It arrives as a protocol of the connection, so that it is in no address.
     if (url.pathname === '/api/together') {
       const [knocks, key] = (request.headers.get('Sec-WebSocket-Protocol') ?? '').split(',').map(p => p.trim());
@@ -72,9 +75,28 @@ export default {
       if (!isWorldId(id) || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return answer(404, { state: 'not-found' });
       return request.headers.get('Origin') === url.origin ? env.WORLD.getByName(FRIENDS + id).fetch(request) : answer(403, { state: 'wrong-site' });
     }
+    // What was answered of the list of things to try, for all of somebody's devices (rules/marks.ts). The list is on a copy without the family code, and there is nothing in it but names of things to try.
+    if (url.pathname === MARKS_PATH && takesNotes(url.hostname)) {
+      // Asked with GET it only tells, for `npm run lab:waiting`.
+      const tells = request.method === 'GET';
+      if (!tells && request.method !== 'POST') return answer(404, { state: 'not-found' });
+      if (!tells && request.headers.get('Origin') !== url.origin) return answer(403, { state: 'wrong-site' });
+      if (!tells && Number(request.headers.get('Content-Length') ?? Infinity) > 100_000) return answer(413, { state: 'too-long' });
+      if (!(await env.GUESSES.limit({ key: `marks ${network(request.headers.get('CF-Connecting-IP') ?? 'local')}` })).success) return answer(429, { state: 'wait' });
+      return env.NOTES.getByName('marks').fetch(request);
+    }
     // The alpha's own Worker (wrangler.alpha.jsonc) has no other worlds and no notes, so nothing else is even asked there.
     if (ALPHA && !IN_ALPHA.includes(url.pathname)) return answer(404, { state: 'not-found' });
     const code = env.FAMILY_CODE;
+    // How smoothly the team's pages run on a copy without the family code, such as `dev`. Only a page of that copy may add to it, and only Claude's key reads it.
+    if (!codeIsSet(code) && url.pathname === SPEEDS_PATH && takesNotes(url.hostname)) {
+      if (request.method === 'GET') return (await readsSpeeds(request.headers.get('Authorization'))) ? env.SPEEDS.getByName('all').fetch(request) : answer(401, { state: 'outside' });
+      if (request.method !== 'POST') return answer(404, { state: 'not-found' });
+      if (request.headers.get('Origin') !== url.origin) return answer(403, { state: 'wrong-site' });
+      if (Number(request.headers.get('Content-Length') ?? Infinity) > MOST_IN_REPORT * 3) return answer(413, { state: 'too-long' });
+      if (!(await env.GUESSES.limit({ key: `speeds ${network(request.headers.get('CF-Connecting-IP') ?? 'local')}` })).success) return answer(429, { state: 'wait' });
+      return env.SPEEDS.getByName('all').fetch(request);
+    }
     if (!codeIsSet(code)) return answer(503, { state: 'not-set-up' });
     const inside = () => hasPass(code, request.headers.get('Cookie'), Date.now());
 

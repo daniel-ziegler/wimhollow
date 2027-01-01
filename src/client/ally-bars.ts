@@ -1,4 +1,5 @@
 // The health over a friend's head: a small round green bar, where enemies have an angular red one with marks and horns. It shows only while they are hurt, and always while you hold something that heals.
+import { legible } from './legible';
 import { hurtSign } from './others';
 
 /** heals: you hold something that heals, so everyone's shows and is thicker. meant: whom your healing goes to right now. aimBars in ui/features/combat.ts keeps both up to date. */
@@ -7,6 +8,9 @@ export const allyBars = { heals: false, meant: null as number | null };
 const HIGHER = 6;
 /** From this part of their health on nobody counts as hurt. */
 const WELL = 0.985;
+/** With so many friends in sight, as in a playtest of fourteen, full bars lay in stacks over the fight. Then only whoever needs help shows one: below `low` of their health, or anybody hurt while you hold something that heals. It ends again below `few`, and a bar goes a little above `low`. */
+const CROWD = { many: 6, few: 5, low: 0.7, gone: 0.06 };
+let crowded = false;
 
 export class AllyBar {
   readonly element = document.createElement('i');
@@ -19,7 +23,7 @@ export class AllyBar {
     this.element.innerHTML = '<svg viewBox="0 0 32 30" aria-hidden="true"><path d="M16 27C5 19 2.5 14 3 9.5 3.5 5 7 2.8 10.2 3 13 3.2 15 5 16 7.5 17 5 19 3.2 21.8 3 25 2.8 28.5 5 29 9.5 29.5 14 27 19 16 27Z" fill="#ff9a4d" stroke="#1d1830" stroke-width="4"/></svg><em><b></b><u></u></em>';
   }
   show(who: number, well: number) {
-    const low = well < hurtSign.below, on = well > 0 && (allyBars.heals || well < WELL), says = `${on} ${low} ${allyBars.heals} ${allyBars.meant === who} ${well.toFixed(3)}`;
+    const low = well < hurtSign.below, many = legible.bars && crowded, on = well > 0 && (allyBars.meant === who || (many ? well < (allyBars.heals ? WELL : CROWD.low + (this.on ? CROWD.gone : 0)) : allyBars.heals || well < WELL)), says = `${on} ${low} ${allyBars.heals} ${allyBars.meant === who} ${well.toFixed(3)}`;
     if (says === this.said) return;
     this.said = says; this.on = on;
     const { classList, style } = this.element;
@@ -28,6 +32,7 @@ export class AllyBar {
   }
   /** Whoever stands lowest keeps their bar right over their head, and the others' move up as far as they have to, so that none covers another in a pile. */
   static place(bars: AllyBar[], seconds: number) {
+    crowded = bars.filter(bar => !bar.element.hidden).length >= (crowded ? CROWD.few : CROWD.many);
     const shown = bars.filter(bar => bar.on && !bar.element.hidden).sort((a, b) => b.y - a.y), { wide, high } = sizeOf(shown[0]);
     const placed: { x: number; y: number }[] = [];
     for (const bar of shown) {
