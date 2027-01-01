@@ -14,7 +14,7 @@ import type { Feature } from './feature';
 import type { ImpKind } from './kinds';
 import { hasMet as hasMetMender } from './mender';
 import { madeFirst } from './levels';
-import { openStep } from './patch-steps';
+import { hadPendant, openStep } from './patch-steps';
 import { boardOf } from './patchwork';
 
 /** To one person: whether they have talked to her, how many kinds she has taught them, and whether they have won a fight with the last of them. */
@@ -61,7 +61,9 @@ function strongFor(adventure: Adventure, player: Player): ItemId {
   return [...TAUGHT.strong].sort((a, b) => many(b) - many(a))[0]!;
 }
 function learnt(adventure: Adventure, player: Player, lesson: Lesson) {
-  if (nextLesson(standsWith(adventure, player)) !== lesson) return;
+  const stands = standsWith(adventure, player);
+  // Chains run on energy, so they come with the first pendant, wherever people are. She teaches only the kinds after them.
+  if (nextLesson(lesson === 'chain' && hadPendant(adventure, player) ? { ...stands, met: true } : stands) !== lesson) return;
   const gift: Items = lesson === 'chain' ? CHAIN_GIFT : lesson === 'strong' ? { [strongFor(adventure, player)]: 1 } : {};
   keep(adventure, player, { kinds: LESSONS.indexOf(lesson) + 1, used: false });
   adventure.give(player, gift);
@@ -85,7 +87,9 @@ export const patchTeacher: Feature = {
   },
   /** { talk: true } is the first talk with her, { learnt }: a kind whose practice they have finished or skipped, { sew }: a patch. */
   ask(adventure, player, { talk, learnt: lesson, sew: wants }) {
-    if (!WAYS.has(adventure) || isDown(adventure, player) || !besideHer(adventure, player)) return;
+    if (!WAYS.has(adventure) || isDown(adventure, player)) return;
+    if (lesson === 'chain' && hadPendant(adventure, player)) learnt(adventure, player, lesson);
+    if (!besideHer(adventure, player)) return;
     if (talk === true && !hasMet(adventure, player)) keep(adventure, player, { met: true });
     if (isLesson(lesson)) learnt(adventure, player, lesson);
     if (typeof wants === 'string' && isRecipeId(wants)) sew(adventure, player, wants);

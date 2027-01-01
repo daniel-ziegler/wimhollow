@@ -1,4 +1,5 @@
 // Which patch you work toward, as the rules last told this browser (rules/features/patch-picks.ts), and the goal it brings. It stays null in a world where patches come another way.
+import { MOST_LEVEL } from '../rules/features/levels';
 import type { PicksNews } from '../rules/features/patch-picks';
 import { isRecipeId, ITEMS, type ItemId } from '../rules/items';
 import { PICKS, type Pick } from '../rules/patch-ways';
@@ -18,16 +19,21 @@ export function rowsNow(game: Game): { name: string; of: readonly Pick[] }[] {
   return PICKS.map(({ name, of }) => ({ name, of: of.filter(p => left.includes(p) && (p.from <= level || p.from === next)) })).filter(row => row.of.length);
 }
 export const canPick = (game: Game) => { const { level } = standingOf(game); return rowsNow(game).some(row => row.of.some(p => p.from <= level)); };
+/** How far your next level is. It goes by the level alone and not by the shrines this browser has heard of, which come a moment later. */
+export function towardLevel(game: Game): { have: number; needs: number; ready: boolean; top: boolean } {
+  const { level, have, needs, ready } = standingOf(game), top = level >= MOST_LEVEL;
+  return { have, needs, ready: !top && (ready > 0 || have >= needs), top };
+}
 /** What is missing for the one you picked, in words. */
 export function leftToDo(game: Game): string {
-  const { have, needs, ready, top } = standingOf(game);
-  return top ? 'Solve a puzzle for it' : ready ? 'Level up at a shrine or solve a puzzle' : `${Math.max(0, needs - have)} XP to your next level, or solve a puzzle`;
+  const { have, needs, ready, top } = towardLevel(game);
+  return top ? 'Solve a puzzle for it' : ready ? 'Level up at a shrine or solve a puzzle' : `${needs - have} XP to your next level, or solve a puzzle`;
 }
 export function pickGoals(game: Game): Goal[] {
   const news = all.get(game);
   if (!news) return [];
-  const { pick, earned } = news, { have, needs, ready, top } = standingOf(game);
-  if (pick) return [{ text: `Level up or solve a puzzle for your ${ITEMS[pick].name}`, names: { [ITEMS[pick].name]: pick }, ...(!ready && !top && { count: `${have}/${needs}` }), done: false, id: `pick-${pick}`, aside: true, reached: () => all.get(game)?.took.includes(pick) === true, places: () => [] }];
+  const { pick, earned } = news, { have, needs, ready, top } = towardLevel(game);
+  if (pick) return [{ text: `${top ? 'Solve' : 'Level up or solve'} a puzzle for your ${ITEMS[pick].name}`, names: { [ITEMS[pick].name]: pick }, ...(!ready && !top && { count: `${have}/${needs}` }), done: false, id: `pick-${pick}`, aside: true, reached: () => all.get(game)?.took.includes(pick) === true, places: () => [] }];
   if (!canPick(game)) return [];
   const key = hands.touch ? '' : ' (P)';
   return [{ text: earned ? `You earned a patch: pick it in your Patchwork${key}` : `Pick the patch you want next in your Patchwork${key}`, names: { Patchwork: 'patchwork' }, done: false, id: 'pick', aside: true, reached: () => { const now = all.get(game); return !!now && (now.pick !== null || now.earned < earned); }, places: () => [] }];

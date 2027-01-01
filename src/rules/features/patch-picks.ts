@@ -15,6 +15,8 @@ interface Mine extends PicksNews { /** The highest level that has brought one. *
 /** Saved by each person's key. Never rename it. */
 const note = (key: string) => `patch-picks:${key}`;
 const LOOKS = 500;
+/** So many to pick at once with the needle. */
+const FIRST = 1;
 const looked = new WeakMap<Adventure, number>(), told = new WeakMap<Player, string>();
 const isMine = (value: unknown): value is Mine => !!value && typeof value === 'object' && !Array.isArray(value);
 /** Null before they have their needle. */
@@ -24,7 +26,8 @@ function mineOf(adventure: Adventure, player: Player): Mine | null {
   if (!adventure.bag(player).needle || isOnOwn(adventure, player)) return null;
   // In a world that is already under way, their levels have brought some patches by chance. Whatever those didn't, they can pick now.
   const level = levelOf(adventure, player), mine: Mine = { pick: null, earned: 0, took: [], level };
-  mine.earned = Math.min(PICKED.length, Math.max(0, level - 1 - PICKED.filter(p => hasIt(adventure, player, mine, p.patch)).length));
+  // And one more as a start, so that there is a choice right after the first trail, and soon a patch more than there are pockets.
+  mine.earned = Math.min(PICKED.length, FIRST + Math.max(0, level - 1 - PICKED.filter(p => hasIt(adventure, player, mine, p.patch)).length));
   keep(adventure, player, mine);
   return mine;
 }

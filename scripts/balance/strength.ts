@@ -12,7 +12,7 @@ function best(patches: readonly ItemId[]): Row[] {
     let top = -1, next = rows;
     for (let at = 0; at < 64 * 4; at++) {
       const row: Row = [item, at % 8, Math.floor(at / 8) % 8, Math.floor(at / 64)], all = [...rows, row];
-      if (rows.some(r => r[1] === row[1] && r[2] === row[2])) continue;
+      if (Math.abs(row[1] - 2) + Math.abs(row[2] - 2) > 4) continue;
       try { const { damage, heals } = strengthFrom(boardWith(all)); if (damage + heals > top + 1e-9) { top = damage + heals; next = all; } } catch { /* It doesn't fit there. */ }
     }
     rows = next;

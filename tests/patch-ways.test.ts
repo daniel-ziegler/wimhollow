@@ -38,7 +38,9 @@ it('brings the basic patches that people pick by puzzles and levels, each once, 
   const fresh = () => { const has = Object.keys(RECIPES).filter(isRecipeId).filter(id => isPatch(RECIPES[id].makes) && adventure.hasLearned(you, id)), out = has.filter(id => !known.has(id)).sort(); known = new Set(has); return out; };
   expect(fresh()).toEqual(['cloth_heart', 'ladybird']);
   const pick = (patch: ItemId) => patchPicks.ask!(adventure, you, { pick: patch }), owns = (patch: ItemId) => adventure.bag(you)[patch] ?? 0;
-  // What they picked comes with the next puzzle, and solving the same one again brings nothing.
+  // The first choice is free.
+  pick('shy_snail'); expect([fresh(), owns('shy_snail')]).toEqual([['shy_snail'], 1]);
+  // After that, what they picked comes with the next puzzle, and solving the same one again brings nothing.
   pick('lucky_penny'); run(600); expect(fresh()).toEqual([]);
   teachOwn(adventure, you, 'garden17'); expect([fresh(), owns('lucky_penny')]).toEqual([['lucky_penny'], 1]);
   pick('fire_patch'); teachOwn(adventure, you, 'garden17'); run(600); expect(fresh()).toEqual([]);
@@ -57,8 +59,7 @@ it('brings the basic patches that people pick by puzzles and levels, each once, 
   adventure.give(you, { ...RECIPES.spirit_bolt.needs });
   ask({ talk: true }); expect(hasMet(adventure, you)).toBe(false);
   adventure.add('patch_board', you.x + 1, you.z);
-  // Nothing before the first talk, and no kind before its turn.
-  ask({ learnt: 'chain' }); expect(standsWith(adventure, you).kinds).toBe(0);
+  // No kind before its turn. Chains come with the pendant they have, without her.
   ask({ talk: true }); ask({ learnt: 'strong' }); ask({ sew: 'spirit_bolt' });
   expect([standsWith(adventure, you).kinds, many('spirit_bolt')]).toEqual([0, 0]);
   ask({ learnt: 'chain' }); expect([many('woodpecker'), many('glass_bead')]).toEqual([1, 2]);
