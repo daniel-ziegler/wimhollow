@@ -10,7 +10,7 @@ import type { WallEnd } from './features/scene';
 import { held } from './held';
 import { Batch } from './ink';
 import { hiding, isIn, low, roomAt, type Room } from './low';
-import { ThroughWalls } from './through-walls';
+import { isGate, ThroughWalls } from './through-walls';
 import { groundAt, heightAt } from './mountain/ground';
 import { baseOf } from './decks';
 import { STORY, storyOf } from '../../rules/flights';
@@ -96,6 +96,8 @@ export class ThingsView {
   /** Every wall and door, those tall enough to hide someone, and how they open around you and Wim. */
   private walls: readonly Thing[] = [];
   private tall: readonly Thing[] = [];
+  /** The gates of camps, which open over a fight. */
+  private gates: readonly Thing[] = [];
   private readonly through = new ThroughWalls();
   /** Every tile of roof, and those that show. The others are over the room that you are in. */
   private roofs = new Roofs();
@@ -125,7 +127,7 @@ export class ThingsView {
       if (fresh) { roofsAway = [...open]; storiesAway = above; this.shows = new Roofs([...this.roofs.at.values()].filter(t => !open.has(t))); this.arrange(land.things.values()); }
     }
     const ground = me ? heightAt(me.x, me.z, story) : 0;
-    this.through.frame(this.tall.filter(t => storyOf(t) >= story && !low.ids.has(t.id) && !storiesAway.has(t.id)), this.shows, me && { x: me.x, y: ground, z: me.z }, wim, ground, story, from, elapsedMs / 1000);
+    this.through.frame(this.tall.filter(t => storyOf(t) >= story && !low.ids.has(t.id) && !storiesAway.has(t.id)), this.gates, this.shows, me && { x: me.x, y: ground, z: me.z }, wim, ground, story, from, elapsedMs / 1000);
     const struck = new Set(rattle.ids), were = this.shaking;
     if (!fresh && !struck.size && !were.size && !this.waits.size) return;
     this.shaking = new Set();
@@ -168,7 +170,7 @@ export class ThingsView {
   private look(things: Iterable<Thing>) {
     const all = [...things];
     this.walls = all.filter(t => thingInfo(t.kind).grid === 'edge');
-    this.tall = this.walls.filter(isTall);
+    this.tall = this.walls.filter(isTall); this.gates = all.filter(isGate);
     this.roofs = new Roofs(all.filter(t => t.kind === 'roof'));
   }
   private arrange(things: Iterable<Thing>) {
@@ -215,7 +217,7 @@ export class ThingsView {
   private place(key: string, { places, ids }: Pick<Places, 'places' | 'ids'> = { places: [], ids: [] }) {
     let look = this.looks.get(key);
     if (!look) {
-      const cut = key.indexOf('/'), { draw, opens } = THING_SHAPES[key.slice(0, cut) as ThingKind], shapes = draw(key.slice(cut + 1));
+      const cut = key.indexOf('/'), { draw, opens: open } = THING_SHAPES[key.slice(0, cut) as ThingKind], looks = key.slice(cut + 1), opens = typeof open === 'function' ? open(looks) : open, shapes = draw(looks);
       this.looks.set(key, look = {});
       for (const layer of ['solid', 'glow'] as const) {
         const shape = shapes[layer];

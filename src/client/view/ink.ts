@@ -49,11 +49,11 @@ export function lightFrom(map: { texture: THREE.Texture; box: THREE.Vector4; sea
   if (map) INK_VALUES.uMapBox.value.copy(map.box); else INK_VALUES.uMapBox.value.set(0, 0, 0, 0);
   shadow.visible = shadows.visible = risingShadows.visible = map !== null;
 }
-/** Where walls and doors are open around you and around Wim: the middle of each hole, and how wide it is (through-walls.ts). uFrom is the way to the camera, and uFoot how high the ground is there. Their stones below stay. */
-export const WALL_HOLES = { uHoles: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFrom: { value: new THREE.Vector3(0, 1, 0) }, uFoot: { value: 0 } };
+/** Where walls and doors are open around you and around Wim, and the gate of a camp over a fight: the middle of each hole, and how wide it is (through-walls.ts). uFrom is the way to the camera, and uFoot how high the ground is there. Their stones below stay. */
+export const WALL_HOLES = { uHoles: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uFrom: { value: new THREE.Vector3(0, 1, 0) }, uFoot: { value: 0 } };
 /** How far inside the rim of a hole a point is, in tiles, for what stands in front of its middle. */
-const HOLED = /* glsl */`uniform vec4 uHoles[2]; uniform vec3 uFrom; uniform float uFoot;
-float holed(vec3 at) { float most = -1.; if (at.y - uFoot < .38) return most; for (int i = 0; i < 2; i++) if (uHoles[i].w > 0.) { vec3 d = at - uHoles[i].xyz; if (dot(d.xz, uFrom.xz) > 0.) most = max(most, uHoles[i].w - length(d - uFrom*dot(d, uFrom))); } return most; }`;
+const HOLED = /* glsl */`uniform vec4 uHoles[3]; uniform vec3 uFrom; uniform float uFoot;
+float holed(vec3 at) { float most = -1.; if (at.y - uFoot < .38) return most; for (int i = 0; i < 3; i++) if (uHoles[i].w > 0.) { vec3 d = at - uHoles[i].xyz; if (dot(d.xz, uFrom.xz) > 0.) most = max(most, uHoles[i].w - length(d - uFrom*dot(d, uFrom))); } return most; }`;
 /** Call for each picture: how many tiles one point of the screen covers. */
 export const setLine = (tilesPerPoint: number) => { INK_VALUES.uLine.value = tilesPerPoint * INK_LINE; };
 
