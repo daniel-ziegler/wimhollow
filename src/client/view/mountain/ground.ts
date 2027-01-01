@@ -70,13 +70,17 @@ export const highIn = (u: number, v: number) => (high ? read(high, u, v) / 1000 
 export const snowIn = (u: number, v: number) => snow !== null && read(snow, u, v) > 0.9;
 /** How much of a rainy day comes down as snow where you are, from 0 to 1. features/rain.ts works it out, and the snow and the sound of the rain go by it. */
 export const snowfall = { much: 0 };
-/** How much of the ground around a place lies under snow, from 0 to 1. */
+/** How much of the ground around a place lies under snow, from 0 to 1. Cliffs, water and the air beyond the edge count for nothing, or it would rain on a white ledge. */
 export function snowyAround(x: number, z: number) {
   if (!snow || !mine.isBeyond(x, z)) return 0;
   const { u, v } = onMountain(x, z);
-  let white = 0;
-  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) white += snowIn(u + i * 3, v + j * 3) ? 1 : 0;
-  return white / 49;
+  let white = 0, all = 0;
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+    const a = u + i * 3, b = v + j * 3;
+    if (mine.roomIn(a, b) <= 0) continue;
+    all++; if (snowIn(a, b)) white++;
+  }
+  return all ? white / all : 0;
 }
 export const onSnow = (x: number, z: number) => { if (!snow || !mine.isBeyond(x, z)) return false; const { u, v } = onMountain(x, z); return snowIn(u, v); };
 
