@@ -3,6 +3,7 @@
 import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';
 import { far } from '../numbers';
+import { beside } from './cairns';
 import { staysShut } from './chest';
 import { LANDMARK_RADIUS, type LandmarkLook, type Thing } from '../things';
 import type { Player } from '../world';
@@ -11,6 +12,7 @@ import { areDensPlanned, densOf, impsIn, rouse } from './combat';
 import { luckyFind } from './drops';
 import type { Feature } from './feature';
 import { hides } from './gathering';
+import { isHidden } from './views';
 import { spotOf, standsOf, VILLAGE, VILLAGES, villageOf, type Village } from './villages';
 
 /** One thing to stand in an area: its look, how far from the middle, which way in radians, and its quarter turns. */
@@ -91,10 +93,24 @@ function furnish(adventure: Adventure, region: Region) {
 const signs = new WeakMap<Adventure, { at: { x: number; z: number }[]; next: number }>();
 /** How often it looks whether the group has come far enough for them, in milliseconds. */
 const SIGNS = 5000;
+/** How far from the middle of its home a sign may stand, in tiles, and where on the screen it has to show: its foot and stakes, and the pennants on both sides of its pole. */
+const ASIDE = [0, 1.5, 2.5, 3.5, 4.5, 5.5], SHOWS = [[0, 0], [0, 1.2], [-1.3, 2.4], [1.3, 2.4], [-1.3, 3.2], [1.3, 3.2]] as const;
+/** Where each sign stands, by its home. Looking through the trees takes a while, so it is done once. */
+const stands = new WeakMap<object, { x: number; z: number }>();
+/** The closest place to the middle of a home that no treetop hides from the camera, and the middle itself where there is none. */
+function signAt({ land }: Adventure, home: { readonly x: number; readonly z: number }) {
+  let at = stands.get(home);
+  if (!at) {
+    const around = ASIDE.flatMap(r => Array.from({ length: r ? 12 : 1 }, (_, i) => ({ x: home.x + Math.sin(i * Math.PI / 6) * r, z: home.z + Math.cos(i * Math.PI / 6) * r })));
+    const { x, z } = around.find(o => (o.x === home.x && o.z === home.z || land.isFree(o.x, o.z, 0.7)) && SHOWS.every(([across, high]) => !isHidden(land, beside(o, across, 0), high))) ?? home;
+    stands.set(home, at = { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
+  }
+  return at;
+}
 function sign(adventure: Adventure) {
   const had = signs.get(adventure);
   if ((had && adventure.now < had.next) || !areasOf(adventure).length || !areDensPlanned(adventure)) return;
-  const at = densOf(adventure).bigOnes().map(d => ({ x: Math.round(d.x * 100) / 100, z: Math.round(d.z * 100) / 100 }));
+  const at = densOf(adventure).bigOnes().map(d => signAt(adventure, d));
   signs.set(adventure, { at, next: adventure.now + SIGNS });
   if (at.length !== (had?.at.length ?? 0)) adventure.news('regions', { big: at });
 }
