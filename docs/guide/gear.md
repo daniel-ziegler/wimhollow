@@ -342,3 +342,13 @@ With the newer gear (`SPIRIT.on`), every hit puts a stack of each of its element
 - **Sent out, then dashed to** (`rules/features/sent.ts`, `client/sent.ts`): the step that any weapon can use whose right click sends something out and, pressed again, goes there. `sentTo` says where it goes, `send` remembers it, `dashTo` does the dash, and `again` in an `Ability` lets the second press through while the button is still getting ready, for free. The browser needs one line in `SENDS` in `ui/features/abilities.ts`.
 
 **The dividers of the patchwork** (`client/ui/features/patchwork-widths.ts`) follow the pointer to any width. First the panel gives way, down to where it still reads well, then the board, then the panel again. While dragging nothing is drawn again, only the columns change. Once somebody chose a width, the automatic ones are off until a double click.
+
+## On trial: one clear way to every patch
+
+Only in the lab, with `&ways` in the address (`WAYS` in `rules/patch-ways.ts`, which has all the lists). Nothing of it is in the normal game until Tobias has decided.
+
+- **Basic patches** come to everyone: with the needle, from the first two puzzles after it, at certain levels and with the first pendant.
+- **The others** come in three kinds that the spirit in the south teaches one after the other (`features/patch-teacher.ts`). Each begins with a practice, and then she sews every patch of that kind for whoever brings its materials. The next kind waits for a win with the one before it. Big ones are taught by strong enemies (`patch-tricks.ts`).
+- **The practice** (`client/ui/patch-practice.ts`) runs in the browser on a patchwork of its own. The real one is never touched, so there is nothing to put back. It closes by itself when an enemy comes. Only chains have one so far. The fight beside it is a film from the game, in `client/ui/practice/`.
+- **Resting patches** (`RESTING`) aren't in Alpha 1. Nobody learns them, and whoever has one keeps it.
+- `&ways=teacher` puts you beside the board that stands in for the spirit (`features/ways-try.ts`).

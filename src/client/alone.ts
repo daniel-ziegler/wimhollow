@@ -37,6 +37,8 @@ import { isItemId, isRecipeId, isWearSlot, type ItemId, type Items } from '../ru
 import { difficultyOf, setDifficulty, type Difficulty } from '../rules/features/difficulty';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
+import { WAYS } from '../rules/patch-ways';
+import { prepareWays } from '../rules/features/ways-try';
 import { tryMaps } from '../rules/features/weapon-maps-try';
 import { tryTray } from '../rules/features/tray-try';
 import { tryFurnish } from '../rules/features/furnish-try';
@@ -166,6 +168,7 @@ export class Alone {
       felled: id => { if (arrived) tell({ t: 'felled', id }); }, grown: ids => { if (arrived) tell({ t: 'grown', ids }); },
       tell: (message, to) => { if (!arrived) return; this.helpers?.hear(message); if (!to || to === this.you) tell(structuredClone(message)); },
     }, extra.testing, extra.gear, extra.intro) : null;
+    if (this.adventure && query.has('ways')) WAYS.add(this.adventure);
     this.you = this.world.join('You', 0, at && { ...at, facing: 0 });
     this.helpers = this.adventure && new Helpers(this.world, this.adventure, this.you, tell);
     if (HUNT && this.helpers && this.adventure) { const { adventure } = this; this.helpers.hunts = friend => readyFriend(adventure, this.you, friend); }
@@ -195,6 +198,7 @@ export class Alone {
     const { id, look, x, z, facing } = this.you;
     if (this.adventure && TRY.includes('show=rising')) forgetForRising(this.adventure);
     if (this.adventure && (query.has('builds') || query.has('stall') || query.has('choice'))) forgetBuilds(this.adventure, this.you, query.has('choice') || query.has('stall'));
+    if (this.adventure && query.get('ways') === 'teacher') prepareWays(this.adventure, this.you);
     if (this.adventure && query.has('leads')) prepareLeads(this.adventure, this.you);
     tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [...this.world.land.felled], cleared: structuredClone([...this.world.land.cleared.values()]) },
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
