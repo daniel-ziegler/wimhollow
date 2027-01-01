@@ -94,7 +94,9 @@ function art(placed: Placed): string {
   }
   if (url) {
     const size = Math.min(wide, tall) * Q * (cells.length === 1 ? 0.58 : 0.74);
-    return `<image href="${url}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"/>`;
+    // A hammer's loops are around its head, so its picture turns with them. Shields are the same on all sides.
+    const turns = placed.turn && spotsIn(placed.item) && wearOf(placed.item) === 'weapon' && !placed.item.endsWith('_shield') ? ` transform="rotate(${placed.turn * 90} ${x} ${y})"` : '';
+    return `<image href="${url}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"${turns}/>`;
   }
   // The middle of an L is where its squares meet.
   const words = ITEMS[placed.item].name.split(' '), upright = tall > wide && wide === 1 && tall > 1, room = (upright ? tall : wide) * Q - 18, font = Math.min(15, ...words.map(w => room / (w.length * 0.56)));

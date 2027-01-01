@@ -109,7 +109,7 @@ export function refit(board: Board, slot: WearSlot, item: ItemId, from?: { /** T
     if ([...own].some(k => others.has(k))) return [];
     const inWay = all.filter(i => i !== g && keys(board.pieces[i]!).some(k => own.has(k))), cut = all.filter(i => !inWay.includes(i) && (touched[i]!.length ? !touched[i]!.some(nth => gets(board.pieces[i]!, nth)) : leans[i] && !beside(board.pieces[i]!, own)));
     return [{ at, own, gets, inWay, cut, rough: inWay.length * 3 + cut.length * 2 + emptyWas.filter(k => own.has(k)).length * 0.5 + apart(old, at) + (at.turn === old.turn ? 0 : 0.3) }];
-  }).sort((a, b) => a.rough - b.rough).slice(0, SPOTS.on === 'off' ? TRIES.gear : TRIES.spotted);
+  }).sort((a, b) => a.rough - b.rough).slice(0, spotsIn(item, !!old.rose) ? TRIES.spotted : TRIES.gear);
   let best: Board | null = null, most = -Infinity;
   for (const { at, own, gets, inWay, cut } of spots) {
     let state: State = { spots: board.pieces.map((p, i) => (i === g ? at : inWay.includes(i) ? null : p)), empty: new Set(emptyWas.filter(k => !own.has(k))), owed: emptyWas.filter(k => own.has(k)).length }, much = value(state);
