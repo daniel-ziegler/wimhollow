@@ -12,7 +12,7 @@ import { MOST_PICTURE, MOST_REPORT, REPORT_DONE_PATH, REPORT_PICTURE_PATH, REPOR
 import { MOST_PLAY, PLAYS_FORGET_PATH, PLAYS_PATH } from '../rules/plays';
 import { WIM_PATH } from '../rules/wim-lines';
 import { MOST_SOUND, SOUNDS_PATH } from '../rules/sound-files';
-import { SPEEDS_PATH } from '../rules/speeds';
+import { MOST_IN_REPORT, SPEEDS_PATH } from '../rules/speeds';
 import { randomBytes } from './friends-save';
 import { HEALTH_PATH } from './health';
 import { FRIENDS, type WorldHost } from './host-cloudflare';
@@ -88,6 +88,15 @@ export default {
     // The alpha's own Worker (wrangler.alpha.jsonc) has no other worlds and no notes, so nothing else is even asked there.
     if (ALPHA && !IN_ALPHA.includes(url.pathname)) return answer(404, { state: 'not-found' });
     const code = env.FAMILY_CODE;
+    // How smoothly the team's pages run on a copy without the family code, such as `dev`. Only a page of that copy may add to it, and only Claude's key reads it.
+    if (!codeIsSet(code) && url.pathname === SPEEDS_PATH && takesNotes(url.hostname)) {
+      if (request.method === 'GET') return (await readsSpeeds(request.headers.get('Authorization'))) ? env.SPEEDS.getByName('all').fetch(request) : answer(401, { state: 'outside' });
+      if (request.method !== 'POST') return answer(404, { state: 'not-found' });
+      if (request.headers.get('Origin') !== url.origin) return answer(403, { state: 'wrong-site' });
+      if (Number(request.headers.get('Content-Length') ?? Infinity) > MOST_IN_REPORT * 3) return answer(413, { state: 'too-long' });
+      if (!(await env.GUESSES.limit({ key: `speeds ${network(request.headers.get('CF-Connecting-IP') ?? 'local')}` })).success) return answer(429, { state: 'wait' });
+      return env.SPEEDS.getByName('all').fetch(request);
+    }
     if (!codeIsSet(code)) return answer(503, { state: 'not-set-up' });
     const inside = () => hasPass(code, request.headers.get('Cookie'), Date.now());
 

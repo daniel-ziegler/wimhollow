@@ -2,7 +2,9 @@
 // Taking one back: hold Q beside it, or the button below it. It takes a moment, because Q is right next to the keys for walking and E.
 import { gathers } from '../../errand';
 import { USE_REACH } from '../../../rules/config';
+import { bramblesOn } from '../../../rules/features/grove';
 import { removeWord } from '../../../rules/features/placing';
+import { ahead } from '../../view/ahead';
 import { isSeed, itemInfo, type ItemId } from '../../../rules/items';
 import { useWord, type Thing } from '../../../rules/things';
 import { wand } from '../../building';
@@ -108,7 +110,8 @@ export const placing: StartScreen = app => {
   window.addEventListener('blur', stop);
 
   return {
-    welcome() { hand.ghost = null; key = ''; near = null; stop(); },
+    // Where the brambles stand takes long to work out, and the first thing in hand asks for it. So it is done behind the loading screen.
+    welcome() { ahead(() => bramblesOn(game.land)); hand.ghost = null; key = ''; near = null; stop(); },
     changed() { key = ''; },
     frame(now, elapsed) {
       aim(now); glide(game, elapsed); takeBack(now, elapsed);
