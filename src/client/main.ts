@@ -61,7 +61,7 @@ import { madeAhead, playedOn } from './land-ahead';
 import { Lab } from './ui/lab';
 import { Notes, type Around } from './ui/notes';
 import { device, SpeedPanel } from './ui/speed';
-import { CHECKS_SPEED } from './address';
+import { CHECKS_SPEED, SPEED_PAGE, TEAMS_SPEED } from './address';
 import { SpeedCheck } from './ui/speed-check';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
@@ -581,8 +581,8 @@ lost.tell = () => {
 const speed = new SpeedPanel(view, game, meter, query.has('stats'));
 const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone || solo) : null;
 const speedCheck = CHECKS_SPEED && adventuring ? new SpeedCheck(view, adventuring, meter, quality) : null;
-/** Tells the server how smoothly the shared worlds run here. */
-const watch = alone || KEEPS || __TRY__ ? null : new SpeedWatch(view, game, meter, world);
+/** Tells the server how smoothly the shared worlds run here, and the team's own pages. */
+const watch = alone || KEEPS || __TRY__ ? (TEAMS_SPEED ? new SpeedWatch(view, game, meter, SPEED_PAGE, 'team') : null) : new SpeedWatch(view, game, meter, world);
 const freezes = new Freezes(world);
 let last = performance.now();
 /** What lies over the world while it is open. On a phone it fills the screen, so the world isn't drawn. Behind windows every picture is, also while something is dragged: drawn less often, the world jerked. Where that is too slow, it gets less sharp instead (`Behind`). */

@@ -16,6 +16,8 @@ const APART = 5.5, SOME = 0.8;
 const LEAST = 0.55, MORE = 0.6, ROOM = 0.35;
 /** How often to look whether something was put down in one, in milliseconds. */
 const LOOKS = 1500;
+/** How long it may look for new ones in one picture, in milliseconds. Each square takes up to half of one on a slow computer, and the first rain needs about 200 of them. They come with the rain, little by little, so nobody sees that some are a few pictures later. */
+const MAY_TAKE = 1.5;
 /** Places around a puddle, and how far its widest bend reaches out, as a share of r. */
 const AROUND = Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)] as const), WIDEST = 1.28;
 
@@ -24,13 +26,15 @@ export class Puddles {
   private squares = new Map<string, Puddle | null>();
   private near: Puddle[] = [];
   private seen = { x: 1e9, z: 1e9, at: -1e9 };
+  /** Whether squares in the last picture were left for the next one. */
+  private more = false;
   constructor(private readonly land: () => Land) {}
   forget() { this.squares.clear(); this.seen.at = -1e9; }
 
-  private find(a: number, b: number): Puddle | null {
+  private find(a: number, b: number, closed: ReturnType<typeof keepOut>): Puddle | null {
     const land = this.land(), { map } = land, { wild, size } = map;
     if (!wild || chance(a, b, 611) > SOME) return null;
-    const own = chance(a, b, 612), r = LEAST + MORE * chance(a, b, 613), closed = keepOut({ land });
+    const own = chance(a, b, 612), r = LEAST + MORE * chance(a, b, 613);
     let best: Puddle | null = null, least = 1e9;
     for (let i = 0; i < 9; i++) {
       const x = (a + 0.12 + 0.76 * chance(a * 9 + i, b, 614)) * APART, z = (b + 0.12 + 0.76 * chance(a * 9 + i, b, 615)) * APART, far = r + ROOM;
@@ -51,15 +55,24 @@ export class Puddles {
 
   /** Those around a place, for this picture. reach: how far it shows, in tiles. */
   frame(x: number, z: number, reach: number, now: number) {
-    if (Math.hypot(x - this.seen.x, z - this.seen.z) < 1.5 && now - this.seen.at < LOOKS) return;
+    if (!this.more && Math.hypot(x - this.seen.x, z - this.seen.z) < 1.5 && now - this.seen.at < LOOKS) return;
     this.seen = { x, z, at: now };
-    const land = this.land(), found: Puddle[] = [], far = reach + 3;
+    const land = this.land(), found: Puddle[] = [], far = reach + 3, fresh: { a: number; b: number; off: number }[] = [];
     for (let b = Math.floor((z - far) / APART); b <= (z + far) / APART; b++) for (let a = Math.floor((x - far) / APART); a <= (x + far) / APART; a++) {
-      const key = `${a},${b}`;
-      let one = this.squares.get(key);
-      if (one === undefined) this.squares.set(key, one = this.find(a, b));
+      const one = this.squares.get(`${a},${b}`);
+      if (one === undefined) fresh.push({ a, b, off: Math.hypot((a + 0.5) * APART - x, (b + 0.5) * APART - z) });
+      else if (one && Math.hypot(one.x - x, one.z - z) < far) found.push(one);
+    }
+    // Those near the middle first.
+    fresh.sort((p, q) => p.off - q.off);
+    const until = performance.now() + MAY_TAKE, closed = fresh.length ? keepOut({ land }) : [];
+    let done = 0;
+    for (; done < fresh.length && (!done || performance.now() < until); done++) {
+      const { a, b } = fresh[done]!, one = this.find(a, b, closed);
+      this.squares.set(`${a},${b}`, one);
       if (one && Math.hypot(one.x - x, one.z - z) < far) found.push(one);
     }
+    this.more = done < fresh.length;
     const things = [...land.things.values()].filter(t => Math.hypot(t.x - x, t.z - z) < far + 2);
     this.near = found.filter(p => !things.some(t => Math.hypot(t.x - p.x, t.z - p.z) < p.r + (thingInfo(t.kind).grid ? 0.6 : Math.max(0.3, solidRadius(t))) + 0.15))
       .sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z)).slice(0, MOST_PUDDLES);
