@@ -1,4 +1,4 @@
-// Which fight the Tollstorm, the Wartlock and the Seamantis have in a world. Tobias decided that this goes by how the world was set up, not by how many people are there.
+// Which fight the Tollstorm, the Wartlock and the Seamantis have in a world. Tobias decided that this goes by how the world was set up, not by how many people are there. The Wartlock is the exception: whoever fights it alone has the easier fight in every world, because Becca found the harder one far too hard alone (`CROWD.from`).
 import { CROWD } from '../toad';
 import { FIERCE, useFierce } from './bellwether';
 import { LARGE } from './seamantis';
