@@ -13,9 +13,9 @@ import { serveBuilt } from './built.mjs';
 /** How it was on 1 January 2027, and from how many times that on it fails. */
 const MOST = 1.5, WAS = {
   'the land, in MB': 3.76, 'code, packed, in MB': 4.99, 'pictures and shapes, packed, in MB': 12.87,
-  'corners in a large house, in millions': 3.1, 'draw calls in a large house': 382, 'function calls a picture in a large house, in thousands': 183,
-  'corners at the mushroom cook, in millions': 2.2, 'draw calls at the mushroom cook': 186, 'function calls a picture at the mushroom cook, in thousands': 116,
-  'corners in the Pandragon’s Pantry, in millions': 1.7, 'draw calls in the Pandragon’s Pantry': 160, 'function calls a picture in the Pandragon’s Pantry, in thousands': 152,
+  'corners in a large house, in millions': 3.1, 'draw calls in a large house': 335, 'function calls a picture in a large house, in thousands': 183,
+  'corners at the mushroom cook, in millions': 2.2, 'draw calls at the mushroom cook': 147, 'function calls a picture at the mushroom cook, in thousands': 116,
+  'corners in the Pandragon’s Pantry, in millions': 1.7, 'draw calls in the Pandragon’s Pantry': 92, 'function calls a picture in the Pandragon’s Pantry, in thousands': 152,
   'got by each of eight in a fight, in KB a second': 14.55, 'sent by each of eight in a fight, in KB a second': 0.82,
   'got by each of eight while walking, in KB a second': 7.87, 'sent by each of eight while walking, in KB a second': 1.13,
 };

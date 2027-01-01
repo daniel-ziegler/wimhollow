@@ -30,7 +30,7 @@ import { HOOD_IDS } from './hoods';
 import { closedEyes, type explorer, FIST, JOINTS, outfitOf, PARTS, type Part } from './explorer';
 import { glowOf, lit } from './body-light';
 import { Aura } from './aura';
-import { HIDDEN, ON_GROUND, inkBody, inkFill, inkFlash, inkGhost, inkDream, inkGlow, inkHalo, inkLine, inkShape, marks, PERSON, SHAPE, paintForParts, shadow, shadowOnRock, SOLID } from './ink';
+import { HIDDEN, ON_GROUND, inkBody, inkFill, inkFlash, inkGhost, inkDream, inkGlow, inkHalo, inkLine, inkShape, marks, MOST_PARTS, PERSON, SHAPE, paintForParts, shadow, shadowOnRock, SOLID } from './ink';
 import { Joined, type Piece } from './joined';
 import { gripOf, ITEM_SHAPES, sheath } from './items';
 import { COLORS, INK } from './palette';
@@ -635,8 +635,9 @@ export class PeopleView {
   /** `studio`: light of its own, for drawing people on a screen instead of in the world. */
   constructor(private readonly labels: HTMLElement, private readonly studio: Record<string, THREE.IUniform> | null = null) {
     if (!studio) this.group.add(this.feet);
-    this.formed = inkFill(marks(PERSON | SOLID)); this.formed.fragmentShader = formed(this.formed.fragmentShader);
+    this.formed = inkFill(marks(PERSON | SOLID)); this.formed.fragmentShader = paintForParts(this.formed)!.fragmentShader = formed(this.formed.fragmentShader);
     if (!studio && !TESTING_ONE) for (const hood of HOOD_IDS) ahead(() => { cutFor(hood); });
+    paintForParts(this.formed)!.uniforms.uParts!.value = new Float32Array(MOST_PARTS * 16);
     if (studio) for (const paint of [this.fill, this.formed, this.line, this.glow, this.dream]) paint.uniforms = { ...paint.uniforms, ...studio };
   }
 
@@ -667,9 +668,9 @@ export class PeopleView {
     this.cover ??= fitted(sheath());
     // Nobody is in the world yet behind the loading screen. Without somebody there, the paints for a flash, the light around a body and so on were built in the first fight.
     const { group, aura, label } = this.create({ id: -1, name: '', look: 0, shown: { x: 0, z: 0 } } as Person); label?.remove();
-    // Whoever wears an outfit is drawn part by part, which takes programs of their own.
+    // Arms that bend at a bow are drawn by themselves, which takes programs of their own.
     const light = inkBody(), apart = new Aura(light, 0); apart.around(new THREE.Mesh(this.cover, apart.paint), group);
-    return [group, ...(aura ? [aura.mesh] : []), apart.mesh, ...[light, apart.line, inkFlash(FLASH), this.formed].map(paint => new THREE.Mesh(this.cover!, paint)), ...[shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)].map(paint => new THREE.Mesh(this.cover!, paint)), new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.glow)];
+    return [group, ...(aura ? [aura.mesh] : []), apart.mesh, ...[light, apart.line, inkFlash(FLASH), this.formed, paintForParts(this.formed)!].map(paint => new THREE.Mesh(this.cover!, paint)), ...[shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)].map(paint => new THREE.Mesh(this.cover!, paint)), new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.glow)];
   }
   /** Puts a weapon on someone's back, or takes it away. */
   private hold(figure: Figure, item: ItemId | null, ethereal: boolean, sharp: SickleId | null, rose: boolean) {
@@ -782,13 +783,14 @@ export class PeopleView {
     const light = inkBody(), lights: THREE.Mesh[] = [], aura = this.studio ? null : new Aura(light, person.id), flash = inkFlash(FLASH), halo: THREE.Mesh[] = [], wholes: THREE.Mesh[] = [], flashes: THREE.Mesh[] = [], lids = new THREE.Mesh(worn?.lids ?? dress?.lids ?? (this.lids ??= closedEyes(outfitOf(COLORS.cloaks[0]))), this.fill);
     const cloth = new Cloth(shapes, worn?.hood ?? dress?.hood ?? 'pointed'), own = { ...shapes, ...cloth.shapes };
     group.scale.setScalar(SIZE); group.add(up);
-    // On a screen there is only one, and outfits have a paint of their own, so those stay in parts.
-    const pieces: Piece[] | null = this.studio || worn ? null : [], arms: THREE.Object3D[] = [];
+    // On a screen there is only one, so that one stays in parts.
+    const pieces: Piece[] | null = this.studio ? null : [], arms: THREE.Object3D[] = [];
     for (const name of PARTS) {
       const joint = parts[name] = new THREE.Group();
       joint.position.set(...JOINTS[name]);
       if (pieces) {
-        if (name === 'armL') for (const shape of [shapes.armL, shapes.armSword]) { const arm = new THREE.Group(); joint.add(arm); arms.push(arm); pieces.push({ joint: arm, shape }); } else pieces.push({ joint, shape: own[name] });
+        if (worn && name === 'tail') joint.visible = false; // No scarf ends on these.
+        else if (name === 'armL') for (const shape of [shapes.armL, shapes.armSword]) { const arm = new THREE.Group(); joint.add(arm); arms.push(arm); pieces.push({ joint: arm, shape }); } else pieces.push({ joint, shape: own[name] });
         (name === 'left' || name === 'right' ? group : up).add(joint);
         continue;
       }
@@ -807,7 +809,7 @@ export class PeopleView {
       const over = joined.mesh(flash, 3, true); over.visible = false; flashes.push(over);
       const line = this.fromFeet(joined.mesh(this.around, 4), HALO_FROM); line.visible = false; halo.push(line);
       const whole = joined.mesh(this.whole, 3.9); whole.visible = false; wholes.push(whole);
-      group.add(line, whole, joined.mesh(this.fill, 1), joined.mesh(this.line, 1), joined.mesh(shadow, 0), this.fromFeet(joined.mesh(this.hidden, 3.5), GHOST_FROM), over);
+      group.add(line, whole, joined.mesh(worn ? this.formed : this.fill, 1), joined.mesh(this.line, 1), joined.mesh(shadow, 0), this.fromFeet(joined.mesh(this.hidden, 3.5), GHOST_FROM), over);
       const shines = joined.mesh(light, 2.8, true); shines.visible = false; lights.push(shines); group.add(shines);
       if (aura) { aura.around(joined.mesh(aura.paint, 0, true), null); group.add(aura.edge(joined.mesh(aura.line, 2.7, true))); }
     }
