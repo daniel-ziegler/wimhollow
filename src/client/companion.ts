@@ -568,8 +568,8 @@ export class Companion {
       if (Math.abs(old.x - spot.x) > 12 || Math.abs(old.z - spot.z) > 12) continue;
       const sign = signOf(old), x = spot.x - sign.x, z = spot.z - sign.z, across = x * RIGHT.x + z * RIGHT.z;
       if (Math.abs(across) >= 1.25 || Math.abs(x * UP.x + z * UP.z) >= 1.9) continue;
-      // An upright phone has no room left of you, so it stays in sight in front of the tablet there.
-      if (innerWidth < innerHeight) { const far = 2.9 / Math.hypot(UP.x, UP.z); return { x: sign.x - UP.x * far, z: sign.z - UP.z * far }; }
+      // An upright phone has no room left of you, so it stays in sight in front of the tablet there, far enough that its bubble covers neither you nor the words.
+      if (innerWidth < innerHeight) { const far = 5.5 / Math.hypot(UP.x, UP.z); return { x: sign.x - UP.x * far, z: sign.z - UP.z * far }; }
       const mine = (me.x - sign.x) * RIGHT.x + (me.z - sign.z) * RIGHT.z, by = Math.min(-1.25, mine - 0.85) - across;
       return { x: spot.x + by * RIGHT.x, z: spot.z + by * RIGHT.z };
     }
