@@ -6,9 +6,10 @@ import type { Coast } from '../../../rules/coast';
 import { SEEN_DOWN, type Drop, type Stairs } from '../../../rules/divided-land';
 import { chance, type Wild } from '../../../rules/forest';
 import { along } from '../../../rules/trail';
+import { HIDDEN } from '../forest/plants';
 import type { Look } from '../land';
 import type { Rim } from './line';
-import { boulder, face, KIND, Shapes } from './rock';
+import { boulder, face, KIND, outcrop, Shapes } from './rock';
 
 export const DOWN = { x: 0.669, z: 0.743 }, EACH = 0.17, LONG = 110, SOON = 14;
 /** How far a face comes out at most. `stepDown` in divided-land.ts keeps people about this far off, and rock that came out further would cover them. Where it runs up the screen nothing of its height shows, only how far it comes out, so there it is wider. */
@@ -77,8 +78,24 @@ export class Drops {
         if (!open(r) && (away === behind || nextAway === behind)) run.push(r); else yield* flush();
       }
       yield* flush();
+      if (behind) yield* this.crest(rims.filter(r => !open(r)), high, into);
       if (behind) this.shade(rims.filter(r => !open(r) || !this.coast || this.coast.land(r.x, r.z) > 2));
       if (!into.empty) this.add(into, behind ? 0 : high);
+    }
+  }
+  /** Where the front of the step is turned away, nothing of its height shows, and people couldn't see why they stop there. So a low ledge of rocks stands along it, right on what stops them (`standing` in divided-land.ts). Nothing taller than grass grows on it or hides it, see `crests` in forest/plants.ts. */
+  private *crest(rims: readonly Rim[], high: number, into: Shapes): Generator<void> {
+    const by = high * SEEN_DOWN * 0.1;
+    let x = NaN, z = NaN, long = 0;
+    for (const r of rims) {
+      if (r.nx * DOWN.x + r.nz * DOWN.z > HIDDEN) continue;
+      const a = r.x + DOWN.x * by, b = r.z + DOWN.z * by, seed = Math.floor(Math.abs(r.x * 310 + r.z * 170)), roll = chance(seed, 1, 961), size = 0.8 + 0.45 * chance(seed, 2, 961);
+      // Large and small ones lie in no order. They overlap, so that no gap looks like a way through.
+      const next = roll < 0.6 ? size * 1.12 : roll < 0.86 ? size * 0.62 : size * 0.36;
+      if (Math.hypot(a - x, b - z) < (long + next) * 0.72) continue;
+      const aside = (chance(seed, 3, 961) - 0.5) * 0.7 * (0.56 - Math.min(0.5, 0.24 + next * 0.42) + 0.1);
+      yield* outcrop({ ...r, x: a + r.nx * aside, z: b + r.nz * aside }, next, seed, into);
+      x = a; z = b; long = next;
     }
   }
   /** Where the front of the step is turned away, only its rim shows. The lower ground right behind it lies in its shade, so that people see that it is lower. */
