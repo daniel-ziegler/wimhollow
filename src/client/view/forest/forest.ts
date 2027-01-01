@@ -24,7 +24,7 @@ import type { Held } from './held';
 import { makePaint, type Paint } from './paint';
 import { wornByPuzzles } from './puzzle-ground';
 import { wornBySpirit } from './spirit-ground';
-import { clearedAround, clearing, growBed, NUMBERS, PLAIN, PLANTS, solidsUnder, wornAt, type Bed, type Solid } from './plants';
+import { clearedAround, clearing, growBed, nearestFirst, NUMBERS, PLAIN, PLANTS, solidsUnder, wornAt, type Bed, type Solid } from './plants';
 import { logCovers } from '../features/hollow-log';
 import { HollowThings } from './hollow-things';
 import { layOut, type Plot } from './plot';
@@ -366,8 +366,9 @@ export class ForestView implements LandView {
     const beyond = this.land.beyond(plot.x, plot.z), { picture, box, wide, grass, corner, count } = layOut(plot, beyond), paint = this.paint.plot(picture, box), group = new THREE.Group(), blades = new THREE.InstancedBufferGeometry();
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide).rotateX(-Math.PI / 2), paint.ground);
     ground.position.set(plot.x, 0.012, plot.z);
+    const sorted = new Uint16Array(grass); nearestFirst(grass, count, this.lookFrom, sorted);
     blades.index = this.card.index; blades.setAttribute('position', this.card.getAttribute('position'));
-    blades.setAttribute('aPlant', new THREE.InstancedBufferAttribute(grass, NUMBERS));
+    blades.setAttribute('aPlant', new THREE.InstancedBufferAttribute(sorted, NUMBERS));
     blades.instanceCount = count; blades.boundingSphere = new THREE.Sphere(new THREE.Vector3(CHUNK / 2, 0.3, CHUNK / 2), CHUNK * 0.71 + 0.5);
     const plants = new THREE.Mesh(blades, paint.plants);
     plants.position.copy(corner);
@@ -624,7 +625,7 @@ export class ForestView implements LandView {
     this.waterfall?.dress(chunk.bed, chunk.cx, chunk.cz);
     const old = chunk.plants.geometry, shape = new THREE.InstancedBufferGeometry();
     shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position'));
-    shape.setAttribute('aPlant', new THREE.InstancedBufferAttribute(chunk.bed.data, NUMBERS));
+    shape.setAttribute('aPlant', new THREE.InstancedBufferAttribute(new Uint16Array(chunk.bed.data.length), NUMBERS));
     shape.boundingSphere = old.boundingSphere;
     chunk.plants.geometry = shape;
     this.release(old);
@@ -637,7 +638,9 @@ export class ForestView implements LandView {
   draws(most: number) { if (most === this.most) return; this.most = most; for (const chunk of this.chunks.values()) if (chunk.planted) this.thin(chunk); }
   private thin(chunk: Chunk) {
     const { upTo } = chunk.bed;
-    chunk.plants.geometry.instanceCount = upTo[Math.min(upTo.length - 1, Math.round(this.settings.plants), this.most)]!;
+    const { geometry } = chunk.plants, count = upTo[Math.min(upTo.length - 1, Math.round(this.settings.plants), this.most)]!, sent = geometry.getAttribute('aPlant') as THREE.InstancedBufferAttribute;
+    nearestFirst(chunk.bed.data, count, this.lookFrom, sent.array as Uint16Array); sent.needsUpdate = true;
+    geometry.instanceCount = count;
     chunk.plants.visible = chunk.plants.geometry.instanceCount > 0;
   }
 
