@@ -555,7 +555,7 @@ export const bag: StartScreen = app => {
       return `<div class="seed-row ${on ? 'wide' : ''}" role="group" aria-label="${name}">${sign}${(on ? all : best).map(little).join('')}</div>`;
     };
     const parts = part('seeds', 'Seed bag', ICONS.seeds, seeds) + part('story', 'Quest items', STORY_ICON, others), row = parts && `<div class="seed-rows">${parts}</div>`;
-    return `${head}<div class="unfolded" role="group" aria-label="Inventory">${row || deeds ? `<div class="top-row ${parts && spread ? 'spreads' : ''} ${seeds.length && others.length ? 'both' : ''}">${row || '<i></i>'}${deeds}</div>` : ''}<div class="rows">${cells.map((c, i) => (c ? slot(c.item, c.count, i, c.nth) : `<div class="slot ${grows(i)}" data-cell="${i}"></div>`)).join('')}</div></div>`;
+    return `${head}<div class="unfolded" role="group" aria-label="Inventory">${row || deeds ? `<div class="top-row ${parts && spread ? 'spreads' : ''} ${seeds.length && others.length ? 'both' : ''}">${row || '<i></i>'}${deeds}</div>` : ''}<div class="rows">${cells.map((c, i) => (c ? slot(c.item, c.count, i, c.nth) : `<div class="slot ${grows(i)}" data-cell="${i}"></div>`)).join('')}</div>${belowChest() ? '' : `<button type="button" class="folds" data-at="folds" aria-label="Close your inventory" title="Close your inventory">${CROSS}</button>`}</div>`;
   };
   /** The other menus, with their keys, each in the place that the arrangement gives it. */
   const ARROW = (down: boolean) => `<svg viewBox="0 0 24 14" aria-hidden="true"><path d="${down ? 'm4 3 8 8 8-8' : 'm4 11 8-8 8 8'}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -1196,7 +1196,7 @@ export const bag: StartScreen = app => {
 
   // ---- pressing ----
   hotbar.addEventListener('click', e => {
-    const on = (e.target as Element).closest<HTMLElement>('.unfold, [data-menus], [data-tidy], [data-outfits], [data-section]');
+    const on = (e.target as Element).closest<HTMLElement>('.unfold, .folds, [data-menus], [data-tidy], [data-outfits], [data-section]');
     if (on) {
       on.blur();
       if (on.dataset.menus !== undefined) allOfThem();
