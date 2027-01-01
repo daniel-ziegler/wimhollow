@@ -41,6 +41,8 @@ export interface Camp {
   readonly size: 'small' | 'medium' | 'large';
   /** Its Elites go easy on somebody who has come alone. It settles by itself who two and three people meet. Camps that are meant for one or two do so by themselves (`suit`). */
   readonly eases?: true;
+  /** For one or two people, each group that comes later lacks its last third. So whoever matters most in a group is named first. */
+  readonly fewer?: true;
   readonly gives: Items;
   /** XP for everyone there at the end, if it is another amount than its level gives (`CLEARED`). */
   readonly xp?: number;
@@ -306,7 +308,8 @@ export class Stage {
     this.each(() => { if (!was && (boss.hp <= 0 || (boss.target !== null && boss.hp < full * part))) { was = true; run(); } });
   }
   /** More of them come: the ground bursts where each stands up a moment later, and then all go for people. */
-  come(who: readonly Who[], says: string, ready?: (squad: Squad) => void) {
+  come(all: readonly Who[], says: string, ready?: (squad: Squad) => void) {
+    const who = this.camp.fewer && this.around < 3 ? all.slice(0, Math.ceil(all.length * 2 / 3)) : all;
     this.says = says; this.news({ t: 'sound', what: 'horn' });
     for (const [, , r, u] of who) this.news({ t: 'mark', mark: { shape: 'spot', ...this.at(r, u), radius: 0.9 }, ms: 1100 });
     this.later(1100, () => { const squad = this.squad(who, { near: 40 }); for (const imp of squad.foes) this.news({ t: 'burst', x: imp.x, z: imp.z, radius: 1.2 }); this.send(squad); ready?.(squad); });
