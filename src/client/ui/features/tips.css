@@ -4,7 +4,7 @@
 #tip-line b { color: #ffdf86; font: 600 1.08em/1 Fredoka, sans-serif; }
 #tip-line.going { opacity: 0; transition: opacity .3s; }
 @keyframes tip-in { from { opacity: 0; transform: translateY(-.6rem); } }
-@media (max-width: 1100px) { #tip-line { max-width: min(26rem, 100vw - 26rem); } }
+@media (max-width: 1100px) { #tip-line { max-width: min(26rem, 100vw - 29rem); } }
 @media (max-width: 740px) { #tip-line { top: var(--below, 12rem); max-width: calc(100vw - 2rem); font-size: .9rem; } }
 /* The round buttons for fingers stand at the right. Below the goals it would lie over your head and the bubbles there, which people tap, so it stands where the card of a meal does. */
 @media (max-width: 660px) and (min-height: 501px) { .by-touch #tip-line { top: auto; bottom: calc(max(.8rem, env(safe-area-inset-bottom)) + 9.4rem); left: 1rem; translate: none; max-width: calc(100vw - 7.4rem); } }

@@ -37,6 +37,8 @@
   #hud#hud#hud#hud.small-bag #bag .recipes.gear-top .makes.makes { grid-row: 1 / -1; margin-top: 0; padding-top: .6rem; }
   #hud#hud#hud#hud.small-bag #bag .gear-top .makes > .deeds.deeds { position: sticky; z-index: 1; bottom: -1px; margin-top: auto; }
   #hud#hud#hud#hud.small-bag #bag .gear-top .makes[data-of] .tells { overflow: visible; min-height: 0; }
+  /* What a thing is made of comes first, because its text alone fills the card. What you have enough of stands in pairs. */
+  #hud#hud#hud#hud.small-bag #bag .gear-top .makes:has(> .tells > .tip-text) { display: flex; > * { flex: none; } > header { order: -2; } > .takes { order: -1; } > .takes ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: .5rem; } li:not(.enough), li:has(small, .quick) { grid-column: 1 / -1; } > .takes { padding-inline: .5rem; } li.enough { gap: .25rem; font-size: .82rem; line-height: 1.05; img { width: 1.5rem; height: 1.5rem; } .jump { gap: .25rem; } b { font-size: .92rem; } > i { display: none; } } }
   /* What goes into a dish shows whole above the button. */
   #hud#hud#hud#hud.small-bag #bag .gear-top .makes[data-of] { > header :is(img, .no-picture) { width: 2.6rem; height: 2.6rem; } > header h3 { font-size: 1.05rem; line-height: 1.1; } > .takes { padding-block: .25rem; } > .takes h4 { display: none; } }
 }
