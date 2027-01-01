@@ -2,6 +2,8 @@
 /* The hud lets every press through to the world, so this has to say that it takes them. */
 #finished { position: fixed; inset: 0; z-index: 60; pointer-events: auto; display: grid; place-items: center; padding: 1rem; background: radial-gradient(ellipse at center, rgb(24 28 52 / .5), rgb(24 28 52 / .86)); animation: finished-in 1.6s both; }
 #finished[hidden] { display: none; }
+/* Nothing of the game shines through behind its words. */
+#hud:has(#finished:not([hidden])) > :not(#finished) { opacity: 0; transition: opacity .8s; }
 #finished > div { padding: .5rem; /* room for the line around the chosen button */ max-width: 35rem; max-height: 100%; overflow: auto; text-align: center; color: #fff8e6; }
 #finished p { margin: 0 0 .9rem; font-size: clamp(1.1rem, 3.6vw, 1.45rem); font-weight: 700; line-height: 1.4; text-wrap: balance; }
 #finished p:empty { display: none; }
