@@ -264,7 +264,8 @@ export const building: StartScreen = app => {
     }
     if (isFlat(tool) && form) return { ...cornerFor(at, like, tool === 'floor'), form, turn: tool === 'roof' ? wand.turn : 0 };
     if (TRAY && thingInfo(tool).grid === 'edge') return form ? { ...at, form, turn: wand.turn } : { ...(wand.turn % 2 ? { x: Math.round(at.x), z: Math.floor(at.z) + 0.5 } : { x: Math.floor(at.x) + 0.5, z: Math.round(at.z) }), form, turn: wand.turn % 2 };
-    return { x: at.x, z: at.z, form, turn: (form === DIAGONAL ? sideIn(land, Math.floor(at.x), Math.floor(at.z)) : null) ?? wand.turn };
+    // Without the tray a diagonal wall turns along the side of a turned floor. With it only stairs get here, and they keep their way until R rotates them.
+    return { x: at.x, z: at.z, form, turn: (!TRAY && form === DIAGONAL ? sideIn(land, Math.floor(at.x), Math.floor(at.z)) : null) ?? wand.turn };
   };
   /** Whether a wall stands between a spot and the one this far from it. */
   const crosses = (from: Spot, dx: number, dz: number, far: number) => {
