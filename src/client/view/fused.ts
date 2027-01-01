@@ -53,6 +53,12 @@ function simply(shape: THREE.BufferGeometry, size: number): THREE.BufferGeometry
   return out;
 }
 
+/** What was worked out of a shape so far: as fine as some sizes need it, null where that is the shape itself, and its shadows. */
+export interface Fineness { simple: [size: string, shape: THREE.BufferGeometry | null][]; shadows: [step: string, shadow: Coarse][] }
+export const finenessOf = (shape: THREE.BufferGeometry): Fineness => ({ simple: [...simple.get(shape) ?? []].map(([size, s]) => [size, s === shape ? null : s]), shadows: [...coarser.get(shape) ?? []] });
+/** Takes that from a worker, for the same shape. */
+export function bringFineness(shape: THREE.BufferGeometry, { simple: sizes, shadows }: Fineness) { simple.set(shape, new Map(sizes.map(([size, s]) => [size, s ?? shape]))); coarser.set(shape, new Map(shadows)); }
+
 /** How far apart, in tiles, the corners of a shadow are at least. It is less than one point of the screen, and shadows are flat, so nobody sees the difference. */
 const SHADOW_STEP = 0.05;
 /** The same for the shapes themselves. */
@@ -78,13 +84,15 @@ export const resting = new WeakSet<THREE.Object3D>();
 const canFuse = (o: THREE.Object3D): o is THREE.Mesh<THREE.BufferGeometry, THREE.Material> =>
   o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && !(o instanceof Fused) && paintForParts(o.material) !== null;
 
-interface Whole { attributes: Record<string, THREE.BufferAttribute>; /** The corners of each part's triangles. */ indices: Uint32Array[]; count: number; /** One shape for every set of parts that shows. */ shown: Map<string, THREE.BufferGeometry> }
+interface Whole { attributes: Record<string, THREE.BufferAttribute>; /** The corners of all triangles. */ index: Uint16Array | Uint32Array; /** Those of each part, which are pieces of the same list, so that nothing is kept twice. */ indices: (Uint16Array | Uint32Array)[]; count: number; /** One shape for every set of parts that shows. */ shown: Map<string, THREE.BufferGeometry> }
 /** By the first of its shapes, so that they are forgotten together. */
 const wholes = new WeakMap<THREE.BufferGeometry, Map<string, Whole>>();
 
 /** How many steps a shape can be long, for one number out of three. */
 const SIDE = 1 << 14;
-interface Coarse { at: Float32Array; index: Uint32Array }
+interface Coarse { at: Float32Array; index: Uint16Array | Uint32Array }
+/** A list of corners, in half the room where that is enough. */
+const corners = (long: number, count: number) => (count < 65536 ? new Uint16Array(long) : new Uint32Array(long));
 /** Most parts of an enemy are the same whatever its step, so each shape is worked out only once for a size. */
 const coarser = new WeakMap<THREE.BufferGeometry, Map<string, Coarse>>();
 /** The triangles of a shape with corners at least `step` apart, for its shadow. */
@@ -112,7 +120,8 @@ function makeCoarse(shape: THREE.BufferGeometry, step: number): Coarse {
     const low = Math.min(a, b, c), high = Math.max(a, b, c), key = (low * all + a + b + c - low - high) * all + high;
     if (!known.has(key)) { known.add(key); index.push(a, b, c); }
   }
-  return { at: out, index: Uint32Array.from(index) };
+  const list = corners(index.length, all); list.set(index);
+  return { at: out, index: list };
 }
 function wholeOf(shapes: readonly THREE.BufferGeometry[], steps: readonly number[] | null): Whole {
   const key = shapes.map((s, i) => `${s.id}${steps ? `/${steps[i]!.toPrecision(3)}` : ''}`).join(' ');
@@ -122,7 +131,7 @@ function wholeOf(shapes: readonly THREE.BufferGeometry[], steps: readonly number
   if (had) return had;
   const rough = steps && shapes.map((s, i) => coarse(s, steps[i]!));
   const counts = shapes.map((s, i) => (rough ? rough[i]!.at.length / 3 : s.getAttribute('position').count)), count = counts.reduce((a, b) => a + b, 0);
-  const attributes: Whole['attributes'] = {}, indices: Uint32Array[] = [], parts = new Float32Array(count);
+  const attributes: Whole['attributes'] = {}, indices: Whole['indices'] = [], parts = new Float32Array(count);
   // A part that lacks one of these gets zeros there, which is what the graphics chip would read by itself.
   for (const name of rough ? ['position'] : new Set(shapes.flatMap(s => Object.keys(s.attributes)))) {
     const size = shapes.find(s => s.hasAttribute(name))!.getAttribute(name).itemSize, all = new Float32Array(count * size);
@@ -130,16 +139,17 @@ function wholeOf(shapes: readonly THREE.BufferGeometry[], steps: readonly number
     shapes.forEach((s, i) => { const a = rough ? rough[i]!.at : s.getAttribute(name)?.array; if (a) all.set(a, from * size); from += counts[i]!; });
     attributes[name] = new THREE.BufferAttribute(all, size);
   }
-  let from = 0;
-  shapes.forEach((s, i) => {
+  const lists = shapes.map((s, i) => (rough ? rough[i]!.index : s.index?.array)), longs = lists.map((l, i) => l?.length ?? counts[i]!), index = corners(longs.reduce((a, b) => a + b, 0), count);
+  let from = 0, begins = 0;
+  lists.forEach((own, i) => {
     parts.fill(i, from, from + counts[i]!);
-    const own = rough ? rough[i]!.index : s.index?.array, list = new Uint32Array(own?.length ?? counts[i]!); // loops, because Uint32Array.from is many times slower
+    const list = index.subarray(begins, begins += longs[i]!); // loops, because Uint32Array.from is many times slower
     if (own) for (let k = 0; k < list.length; k++) list[k] = own[k]! + from; else for (let k = 0; k < list.length; k++) list[k] = k + from;
     indices.push(list);
     from += counts[i]!;
   });
   attributes.aPart = new THREE.BufferAttribute(parts, 1);
-  const whole: Whole = { attributes, indices, count, shown: new Map() };
+  const whole: Whole = { attributes, index, indices, count, shown: new Map() };
   known.set(key, whole);
   return whole;
 }
@@ -150,9 +160,9 @@ function shapeOf(whole: Whole, shows: readonly boolean[]) {
   if (!shape) {
     whole.shown.set(key, shape = new THREE.BufferGeometry());
     for (const [name, a] of Object.entries(whole.attributes)) shape.setAttribute(name, a);
-    const lists = whole.indices.filter((_, i) => shows[i]), index = whole.count < 65536 ? new Uint16Array(lists.reduce((n, l) => n + l.length, 0)) : new Uint32Array(lists.reduce((n, l) => n + l.length, 0));
+    const lists = whole.indices.filter((_, i) => shows[i]), all = lists.length === whole.indices.length, index = all ? whole.index : corners(lists.reduce((n, l) => n + l.length, 0), whole.count);
     let from = 0;
-    for (const l of lists) { index.set(l, from); from += l.length; }
+    if (!all) for (const l of lists) { index.set(l, from); from += l.length; }
     shape.setIndex(new THREE.BufferAttribute(index, 1));
   }
   return shape;
@@ -260,23 +270,24 @@ export function veil(figure: THREE.Object3D, line: THREE.Material, much: number)
 }
 /** How much of it stays in the middle of the opening, and how far from you that begins to end and ends, in tiles. */
 const LOOK_IN = { stays: 0.2, clear: 1.1, solid: 2.7 } as const;
-/** The same for a figure that is solid and only opens softly around whoever stands behind it, such as a huge boss that hides you. Gives back what opens it, from 0 to 1, around a point `at`, seen along `from`, the way to the camera. Its parts that are drawn by themselves are part of it. */
-export function fading(figure: THREE.Object3D, line: THREE.Material): (open: number, at: THREE.Vector3, from: THREE.Vector3) => void {
+/** The same for a figure that is solid and only opens softly around whoever stands behind it, such as a huge boss that hides you. Gives back what opens it, from 0 to 1, around a point `at`, seen along `from`, the way to the camera. Its parts that are drawn by themselves are part of it.
+ * flash: what lights it up when it is hit. It is drawn over the see-through body then, or blows would not show at all, and it leaves the opening free too. */
+export function fading(figure: THREE.Object3D, line: THREE.Material, flash: THREE.Material): (open: number, at: THREE.Vector3, from: THREE.Vector3) => void {
   const uIn = { value: new THREE.Vector4() }, uAway = { value: new THREE.Vector3(0, 1, 0) };
-  const paints: (THREE.Material | null)[] = [fill, line], fused = paints.map(p => paintForParts(p as THREE.Material)), parts: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
+  const paints: (THREE.Material | null)[] = [fill, line, flash], flashes = [flash, paintForParts(flash)], fused = paints.map(p => paintForParts(p as THREE.Material)), parts: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
   figure.traverse(o => { if (o instanceof THREE.Mesh && (o instanceof Fused ? fused.includes(o.material) : !resting.has(o) && o.layers.mask !== 0 && paints.includes(o.material as THREE.Material))) parts.push(o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>); });
   const all = parts.map(part => {
-    const own = part.material as THREE.ShaderMaterial, like = (more: Partial<THREE.ShaderMaterial>) => { const paint = own.clone(); paint.uniforms = own.uniforms; paint.transparent = true; return Object.assign(paint, more); };
+    const own = part.material as THREE.ShaderMaterial, white = flashes.includes(own), like = (more: Partial<THREE.ShaderMaterial>) => { const paint = own.clone(); paint.uniforms = own.uniforms; paint.transparent = true; return Object.assign(paint, more); };
     const only = like({ colorWrite: false }), near = part instanceof Fused ? part.again(only) : new THREE.Mesh(part.geometry, only), faint = like({ blending: THREE.NormalBlending, depthWrite: false });
     faint.uniforms = { ...own.uniforms, uIn, uAway };
     faint.fragmentShader = `uniform vec4 uIn; uniform vec3 uAway;\n${own.fragmentShader.replace('void main()', 'void inked()')}
-void main() { inked(); vec3 d = vAt - uIn.xyz; o.a = 1. - uIn.w*${(1 - LOOK_IN.stays).toFixed(2)}*(1. - smoothstep(${LOOK_IN.clear.toFixed(2)}, ${LOOK_IN.solid.toFixed(2)}, length(d - uAway*dot(d, uAway)))); }`;
+void main() { inked(); vec3 d = vAt - uIn.xyz; o.a ${white ? '*=' : '='} 1. - uIn.w*${(1 - LOOK_IN.stays).toFixed(2)}*(1. - smoothstep(${LOOK_IN.clear.toFixed(2)}, ${LOOK_IN.solid.toFixed(2)}, length(d - uAway*dot(d, uAway)))); }`;
     near.renderOrder = 3.4; near.frustumCulled = part.frustumCulled; near.visible = false; if (near instanceof Fused) near.on = false;
-    (part instanceof Fused ? figure : part.parent!).add(near);
-    return { part, own, near, faint, order: part.renderOrder };
+    if (!white) (part instanceof Fused ? figure : part.parent!).add(near);
+    return { part, own, near, faint, order: part.renderOrder, over: white ? 3.6 : 3.5 };
   });
   return (open, at, from) => {
     const clear = open > 0.005; uIn.value.set(at.x, at.y, at.z, open); uAway.value.copy(from);
-    for (const { part, own, near, faint, order } of all) { if (near instanceof Fused) near.on = clear; else near.visible = clear; part.material = clear ? faint : own; part.renderOrder = clear ? 3.5 : order; }
+    for (const { part, own, near, faint, order, over } of all) { if (near instanceof Fused) near.on = clear; else near.visible = clear; part.material = clear ? faint : own; part.renderOrder = clear ? over : order; }
   };
 }

@@ -1,5 +1,6 @@
 // The Wartlock: a toad living like a hermit crab in a shell that is also its wizard hat. It leans on its staff to stand.
 import * as THREE from 'three';
+import { slump as hangs, type Crown } from './boss-stunned';
 import type { Wears } from '../../pack/worn';
 import type { Core } from './cores';
 import { CHASE, SWINGS as CLAWS } from '../../../rules/features/bosses/alike';
@@ -229,6 +230,7 @@ export class ToadFigure {
   flameAt(to: THREE.Vector3) { return this.flame.getWorldPosition(to); }
 
   get core(): Core { return { on: this.tilt, at: [0, 1.1, 0], wide: 1.3 }; }
+  get crown(): Crown { return { on: this.tilt, at: [0, 1.3, 1.0], up: 1.0, wide: 0.75 }; }
 
   /** act: what it does, and for how many seconds. moved: tiles since the last picture. */
   pose(act: ToadAct, age: number, moved: number, seconds: number) {
@@ -249,13 +251,13 @@ export class ToadFigure {
     const beaten = act === 'beaten', fall = fallen(beaten ? age : 0);
     if (act === 'smash') {
       age = fit(age, TOAD.smash, 1, 1.95);
-      const up = over(age, 0, 0.55), down = over(age, 0.95, 1.05), back = over(age, 1.45, 1.95), high = up * (1 - down);
+      const up = over(age, 0, 0.55), down = over(age, 0.87, 0.985), back = over(age, 1.45, 1.95), high = up * (1 - down);
       y += high * 0.3 - down * (1 - back) * 0.12; pitch += -high * 0.24 + down * (1 - back) * 0.2; roll += high * 0.12;
       clawX += -high * 2.05 + down * (1 - back) * 0.16; clawY = -0.32 * (up - back); open = lerp(open, 0.6, high); if (down > 0) open *= back; jawX += high * 0.12 + down * (1 - back) * 0.18;
       y += high * Math.sin(age * 60) * 0.012;
     } else if (act === 'slash') {
       age = fit(age, TOAD.slash, 0.7, 1.45);
-      const back = over(age, 0, 0.45), cut = over(age, 0.6, 0.82), rest = over(age, 1.05, 1.45);
+      const back = over(age, 0, 0.45), cut = over(age, 0.58, 0.77), rest = over(age, 1.05, 1.45);
       turn = back * 0.75 * (1 - cut) - cut * 0.85 * (1 - rest); clawY = back * 1.0 * (1 - cut) - cut * 0.75 * (1 - rest); clawX += -0.5 * back * (1 - rest); open = lerp(open, 0.62, back * (1 - cut)); roll -= back * (1 - rest) * 0.05; y += back * (1 - rest) * 0.08;
     } else if (act === 'swing') {
       // The claw goes far out to one side with the whole body behind it, trembles there for a moment, and whips across.
@@ -268,7 +270,7 @@ export class ToadFigure {
       y += -low * 0.26 + rush * 0.12 + low * Math.sin(time * 55) * 0.015; pitch += -low * 0.16 + rush * 0.3; staffX = low * 0.25 - rush * 0.7; clawX += -down * 0.5; clawY = down * 0.95; open = lerp(open, 0.62, down); jawX += rush * 0.3; fire = 1 + down * 0.5; scatter = low * 0.4;
     } else if (act === 'double') {
       // A sweep one way, and back again before it has come to rest.
-      const [one, two] = TOAD.double.lands, back = over(age, 0, one - 0.14), cut = over(age, one - 0.1, one + 0.08), again = over(age, two - 0.12, two + 0.08), rest = over(age, two + 0.25, TOAD.double.lasts), wind = over(age, one + 0.1, two - 0.12);
+      const [one, two] = TOAD.double.lands, back = over(age, 0, one - 0.14), cut = over(age, one - 0.115, one + 0.055), again = over(age, two - 0.13, two + 0.055), rest = over(age, two + 0.25, TOAD.double.lasts), wind = over(age, one + 0.09, two - 0.13);
       const from = lerp(back, -1, cut), side = lerp(lerp(from, -1.2, wind), 1, again) * (1 - rest);
       turn = side * 0.85; clawY = side * 0.95; clawX += -0.5 * back * (1 - rest); open = lerp(open, 0.62, back * (1 - rest)); pitch += (Math.max(0, cut - wind) + again * (1 - rest)) * 0.12; jawX += back * (1 - rest) * 0.2; y += back * (1 - rest) * 0.08;
     } else if (act === 'rain') {
@@ -295,8 +297,8 @@ export class ToadFigure {
       slump = fall.slump; squash = fall.squash;
     } else if (act === 'dizzy') {
       // The staff slips, and it drops flat on its face.
-      const down = over(age, 0, 0.32), back = over(age, toadLies() - 0.5, toadLies()), flat = down * (1 - back);
-      y -= flat * 0.42; pitch += flat * 0.2; roll = lerp(roll, -0.12 + Math.sin(time * 5) * 0.03, flat); staffZ = flat * 1.15; staffY = flat * 0.2; clawX = lerp(clawX, 0.05, flat); clawY = flat * 0.75; jawX += flat * 0.22; fire = 1 - flat * 0.6; scatter = flat; open = lerp(open, 0.45, flat);
+      const { down: flat, reel, breath: slow, stirs } = hangs(age, toadLies());
+      y -= flat * 0.42 - slow * 0.03; pitch += flat * 0.2 + slow * 0.02 - reel * 0.3; roll = lerp(roll, -0.12 + stirs * 0.04, flat); staffZ = flat * 1.15; staffY = flat * 0.2; clawX = lerp(clawX, 0.05, flat); clawY = flat * 0.75; jawX += flat * 0.22 + slow * 0.05; fire = 1 - flat * 0.75; scatter = flat; open = lerp(open, 0.45, flat);
     } else if (act === 'rise') {
       // It throws itself up out of the shell, rears with its claw and its staff in the air, and roars.
       const { bursts, lasts } = TOAD.rise, up = over(age, bursts - 0.1, bursts + 0.2), roar = over(age, bursts + 0.3, bursts + 0.5) * (1 - over(age, lasts - 0.25, lasts)), shakes = Math.sin(age * 44) * roar;
@@ -335,7 +337,7 @@ export class ToadFigure {
     this.whole.position.y = beaten ? -fall.sunk : 0;
     this.legs.forEach((l, i) => {
       const s = i < 3 ? -1 : 1, phase = this.stride * 1.6 + i * 2.1, out = act === 'smash' || act === 'dizzy' || act === 'dash' ? 0.04 : 0;
-      l.rotation.set(Math.sin(phase) * 0.28 * going, 0, s * (Math.max(0, Math.cos(phase)) * 0.26 * going + out + scatter * (0.34 + Math.sin(time * 14 + i * 2) * 0.1)));
+      l.rotation.set(Math.sin(phase) * 0.28 * going, 0, s * (Math.max(0, Math.cos(phase)) * 0.26 * going + out + scatter * (0.34 + Math.sin(time * (act === 'dizzy' ? 2.7 : 14) + i * 2) * (act === 'dizzy' ? 0.04 : 0.1))));
       l.position.y = LEGS[i % 3]!.hip[1] - scatter * 0.25 + Math.max(0, y - 0.15) * 0.75;
       if (!beaten) return;
       // The feet stay where they are while the body comes down between them. The thump throws the legs up, and they plop down one by one.

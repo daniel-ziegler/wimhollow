@@ -13,7 +13,7 @@ import { fedOf } from './fed';
 
 /** ahead: this part of its whole growing time. again: how long until a bee helps the same planter again. flies: there or back, and stays: at the planter. Distances in tiles, times in milliseconds. A first guess, all of it. */
 export const BEE = { ahead: 0.15, reach: 3.5, again: ROUND_MS, flies: 450, stays: 900 } as const;
-/** It flies to a planter, or the middle of a garden plot. */
+/** It flies to a planter, or to the middle of what it helps in a garden plot. */
 export interface BeeNews { by: number; x: number; z: number }
 
 /** When the bee of a person is free again. */
@@ -30,8 +30,8 @@ export const bee: Feature = {
       const [to] = adventure.thingsOf('planter').filter(t => far(t) <= BEE.reach && wants(t, now)).sort((a, b) => far(a) - far(b));
       // It needn't look more often than a few times a second.
       if (!to) { busy.set(player, now + 250); continue; }
-      const bed = bedOf(adventure.things.values(), to), middle = (of: 'x' | 'z') => round(bed.reduce((sum, t) => sum + t[of], 0) / bed.length);
-      for (const one of bed) if (wants(one, now)) hurry(adventure, one, BEE.ahead, { bee: now + BEE.again });
+      const helped = bedOf(adventure.things.values(), to).filter(t => wants(t, now)), middle = (of: 'x' | 'z') => round(helped.reduce((sum, t) => sum + t[of], 0) / helped.length);
+      for (const one of helped) hurry(adventure, one, BEE.ahead, { bee: now + BEE.again });
       busy.set(player, now + BEE.flies * 2 + BEE.stays);
       adventure.news('bee', { by: player.id, x: middle('x'), z: middle('z') } satisfies BeeNews as unknown as Note);
     }

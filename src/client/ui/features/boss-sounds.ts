@@ -26,10 +26,11 @@ export const BOSS_SOUNDS: Readonly<Record<string, (tools: Tools) => void>> = {
   // Something large that moves, and that takes off.
   gusts: ({ t, p, tone, hiss }) => { hiss(t, 0.42, 220 * p, 900 * p, 0.75, 0.12); tone(t, 0.34, 120, 48, 0.6); },
   soars: ({ t, tone, hiss }) => { hiss(t, 0.5, 160, 1300, 0.85, 0.06); hiss(t + 0.7, 0.55, 2200, 260, 0.6, 0.45); tone(t + 0.7, 0.55, 420, 90, 0.22, 'triangle'); },
-  // The Pandragon: a huge animal with the voice of a cub. It grumbles, breathes in, sneezes, chews, and roars.
+  // The Pandragon: a huge animal with the voice of a cub. It grumbles, breathes in, blows, chews, and roars.
   grumbles: ({ t, p, tone, hiss }) => { for (let i = 0; i < 8; i++) tone(t + i * 0.09, 0.11, (112 + (i % 2) * 14) * p, 92, 0.34, 'sawtooth'); tone(t + 0.8, 0.4, 260, 150, 0.35, 'triangle'); hiss(t + 0.8, 0.4, 700, 260, 0.4, 0.06); },
   inhales: ({ t, p, tone, hiss }) => { hiss(t, 0.55, 260 * p, 1900 * p, 0.8, 0.42); tone(t, 0.5, 190, 420, 0.3, 'triangle'); },
-  sneeze: ({ t, p, tone, hiss }) => { hiss(t, 0.3, 4200, 500, 1, 0.004); tone(t, 0.22, 620 * p, 130, 0.5, 'triangle'); tone(t, 0.4, 100, 34, 1.1); hiss(t + 0.1, 0.4, 900, 200, 0.5, 0.02); },
+  blows: ({ t, p, tone, hiss }) => { hiss(t, 0.5, 700 * p, 2100 * p, 0.95, 0.03); hiss(t + 0.12, 0.6, 1500, 260, 0.55, 0.1); tone(t, 0.45, 105, 40, 0.8); },
+  puffs: ({ t, p, tone, hiss }) => { hiss(t, 0.24, 800 * p, 2300 * p, 0.75, 0.015); tone(t, 0.18, 150, 60, 0.5); },
   grows: ({ t, p, tone, hiss }) => { for (let i = 0; i < 4; i++) { hiss(t + i * 0.035, 0.07, (900 + i * 260) * p, 2600, 0.42, 0.004); tone(t + i * 0.035, 0.09, (170 + i * 50) * p, 300 + i * 70, 0.24, 'triangle'); } tone(t, 0.18, 120, 60, 0.6); },
   opens: ({ t, tone, hiss }) => { hiss(t, 0.5, 700, 2200, 0.25, 0.2); [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.06, 0.34, f, f, 0.15, 'triangle')); },
   roar: ({ t, tone, hiss }) => { for (let i = 0; i < 11; i++) tone(t + i * 0.08, 0.12, 190 + 50 * Math.sin(i * 0.5) - (i % 2) * 22, 150, 0.42, 'sawtooth'); hiss(t, 1, 420, 1100, 0.7, 0.18); tone(t, 0.9, 74, 44, 0.8); },

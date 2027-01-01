@@ -101,7 +101,7 @@ export class MoletainFigure extends Beast {
       case 'idle': roll = Math.sin(time * 1.3) * 0.015; break;
       case 'chase': { const go = clamp(imp.speed / 2); this.pushed += imp.speed * seconds; roll = Math.sin(this.pushed * 7) * 0.09 * go; pitch = 0.12 * go; out = 0.05 + 0.05 * Math.sin(this.pushed * 9) * go; throws = go; break; }
       // It shakes under the ground before it charges, and then only its peak comes at you.
-      case 'crouch': { const q = clamp(t / (D.charge?.warns ?? 1)); roll = Math.sin(t * 0.07) * (0.05 + 0.1 * q); out = 0.1 + 0.16 * q; throws = 0.4 + 0.6 * q; break; }
+      case 'crouch': { const q = clamp(t / (D.charge?.warns ?? 1)); roll = Math.sin(t * 0.05) * (0.04 + 0.05 * q); out = 0.1 + 0.16 * q; throws = 0.4 + 0.6 * q; break; }
       case 'spring': pitch = 0.3; out = 0.16; roll = Math.sin(t * 0.05) * 0.1; throws = 1; break;
       case 'emerge': { const q = clamp(t / D.emerges); out = past(q); lift = 0.7 * hump(q); nod = -0.3 * hump(q); throws = 1 - q; break; }
       // Up on its back legs with both hands in the air, higher and higher.
@@ -126,7 +126,7 @@ export class MoletainFigure extends Beast {
     this.flag.rotation.y = Math.sin(time * 3.1) * 0.35; this.flag.scale.x = 1 + Math.sin(time * 5) * 0.08;
     this.head.rotation.set(nod, look, 0); this.star.rotation.z = Math.sin(time * 8) * wiggle; this.star.scale.setScalar(1 + Math.sin(time * 11) * wiggle * 0.5);
     this.arms.forEach((arm, i) => { const k = i ? 1 : -1; arm.rotation.set(-lift, k * (0.12 + lift * 0.12), k * lift * 0.12); });
-    this.clods.forEach((clod, i) => { const q = (time * 2.1 + i / CLODS) % 1, a = i * 2.4 + Math.floor(time * 2.1 + i / CLODS); clod.visible = throws > 0.05; const far = 0.75 + q * 0.6; clod.position.set(Math.sin(a) * far, mix(0.4, 0.05, shown) + hump(q) * 0.6 * (0.4 + 0.6 * throws), Math.cos(a) * far); clod.rotation.set(q * 6, a, 0); clod.scale.setScalar(0.5 + 0.7 * hump(q)); });
+    this.clods.forEach((clod, i) => { const q = (time * 2.1 + i / CLODS) % 1, a = i * 2.4 + Math.floor(time * 2.1 + i / CLODS); clod.visible = throws > 0.05; const far = 0.75 + q * 0.6; clod.position.set(Math.sin(a) * far, mix(0.4, 0.05, shown) + hump(q) * 0.6 * (0.4 + 0.6 * throws), Math.cos(a) * far); clod.rotation.set(q * 6, a, 0); clod.scale.setScalar(Math.max(0.001, (0.5 + 0.7 * hump(q)) * Math.min(1, hump(q) * 4) * clamp(throws * 5))); }); // from nothing to nothing, because each begins anew somewhere else
     for (const [name, f] of Object.entries(this.faces)) f.visible = name === mood;
     this.light(under ? 0 : whiteAt(imp, now), hot);
   }

@@ -58,8 +58,9 @@ function meadow(sews: Board, foes = 1) {
 }
 const right = (sews: Board, before: (m: ReturnType<typeof meadow>) => void = () => {}) => {
   const m = meadow(sews); before(m);
-  // The figure of the daggers hurts nobody by itself. The blows come as they dash to it.
-  return m.harm(() => { m.press('offhand'); if (sews.pieces[0]!.item === 'nightglass_daggers') { m.run(600); m.again(); } m.run(4000); });
+  // The figure of the daggers hurts nobody by itself, but copies their blows, and only those count here.
+  if (sews.pieces[0]!.item === 'nightglass_daggers') { m.press('offhand'); m.run(600); m.heard.length = 0; m.run(3000, m.punch); return m.heard.reduce((sum, { news }) => sum + (news.hit !== undefined && news.from === 'patch' ? Number(news.did) : 0), 0); }
+  return m.harm(() => { m.press('offhand'); m.run(4000); });
 };
 
 it.each(RIGHT)('a Surge makes the right click of %s as much stronger as it says, once', weapon => {
@@ -109,4 +110,16 @@ it('whoever loads the page again hears how long their right click and Shift stil
   const waits = m.heard.filter(h => h.feature === 'abilities').map(h => h.news as { slot: string; ready: number; every: number });
   expect(waits.map(w => w.slot).sort()).toEqual(['offhand', 'pendant']);
   for (const { ready, every } of waits) { expect(ready).toBeGreaterThan(0); expect(ready).toBeLessThan(every); }
+});
+it.each(ALL)('a Surge makes one left click of %s as much stronger as it says, and no more than one', weapon => {
+  const swings = (surge: boolean, one: boolean) => { const m = meadow(sewn(weapon, 'blue_pendant')!); if (surge) { m.press('pendant'); m.run(200); } return m.harm(() => { if (one) m.punch(); else m.run(4000, m.punch); m.run(3000); }); };
+  const plain = swings(false, true), more = swings(true, true) - plain; expect(plain).toBeGreaterThan(0);
+  expect(more / plain).toBeCloseTo(RELEASES.blue.stronger - 1, 1);
+  // The first one is among the weakest of a combo, so one that is stronger adds no more than this.
+  expect((swings(true, false) - swings(false, false)) / more).toBeCloseTo(1, 0);
+});
+it('a Surge outlives a miss, and ends by itself', () => {
+  const m = meadow(sewn('moonsliver', 'blue_pendant')!, 0), ended = () => m.heard.filter(h => h.feature === 'release').map(h => h.news).filter(n => n.ms === 0);
+  m.press('pendant'); m.run(200); m.run(3000, m.punch); expect(ended()).toHaveLength(0);
+  m.run(RELEASES.blue.lasts); expect(ended()).toMatchObject([{ gone: true }]);
 });

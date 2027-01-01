@@ -13,6 +13,7 @@ import type { Land } from '../land';
 import { far } from '../numbers';
 import type { Placed } from '../patchwork';
 import { NEW_BOARD, type Cell } from '../patchwork';
+import type { CropId } from '../crops';
 import type { Thing, ThingKind, ThingState } from '../things';
 import type { Player } from '../world';
 import { ARRIVES, DOOR, fromMarket, TOWER } from '../market';
@@ -29,6 +30,8 @@ import { lateHome, openLate, type LateKind } from './late';
 import { stageHouse } from './house-stage';
 import { besideRiver } from './canoe';
 import { openBeachGate } from './beach-gate';
+import { hasMender, MENDER_AT } from '../mender';
+import { setMenderStage } from './mender';
 import { hasCook } from '../cook';
 import { thank } from './cook';
 import { setSpiritStage } from './stump-spirit-stage';
@@ -126,6 +129,21 @@ const besideSign = (old: Pick<Old, 'x' | 'z' | 'wide' | 'deep'>): Spot => { cons
 const atSign = (board: string) => (a: Adventure): Spot => besideSign(gardensOf(a.land.map, true).find(g => g.id === board)!);
 const { mantis, ram, boss } = { mantis: (a: Adventure) => a.land.map.mantis!, ram: (a: Adventure) => a.land.map.ram!, boss: (a: Adventure) => a.land.map.boss! };
 
+/** The widest clearing near the camp, for a garden. */
+const openGround = ({ land }: Adventure): Spot => {
+  let best: Spot = CAMP, most = -1;
+  for (let x = CAMP.x - 60; x <= CAMP.x + 60; x += 3) for (let z = CAMP.z - 60; z <= CAMP.z + 60; z += 3) { let free = 0; for (let a = -9; a <= 9; a++) for (let b = -9; b <= 9; b++) if (land.isFree(x + a, z + b)) free++; if (free > most) { most = free; best = { x, z }; } }
+  return best;
+};
+/** Planters of every kind around somebody, with room to ride between them. */
+function stageGarden(adventure: Adventure, { x, z }: Spot) {
+  const X = Math.floor(x) + 0.5, Z = Math.floor(z) + 0.5, put = (a: number, b: number, crop: CropId, state: ThingState = {}) => { adventure.clearGround(X + a, Z + b); if (adventure.land.isFree(X + a, Z + b)) adventure.add('planter', X + a, Z + b, { crop, stage: 3, ...state }); };
+  put(4, 0, 'starberry'); put(-4, 1, 'dewberry');
+  for (const [turn, [a, b]] of ([[0, 0], [0, 1], [1, 1], [1, 0]] as const).entries()) { put(-1 + a, -6 + b, 'acorn_squash', { bed: 1, turn }); put(6 + a, -6 + b, 'bellsquash', { bed: 2, turn }); }
+  for (let nth = 0; nth < 3; nth++) put(-7 + nth, 5, 'glowcap', { bed: 3, long: 3, nth, turn: 0 });
+  for (let nth = 0; nth < 6; nth++) put(-1 + nth, 5, 'heartbeet', { bed: 4, long: 6, nth, turn: 0 });
+}
+
 /** Just inside the ring where it fights, or below the glade. */
 const atLate = (kind: LateKind) => (a: Adventure): Spot => { const { map } = a.land, site = map.camps?.find(c => c.id === (kind === 'knightshift' ? 'barracks' : 'larder')); return kind === 'midnight' ? below(mantis(a), 14) : site ? onSite(site, [0, 19]) : CAMP; };
 const atCampOf = (id: GameIsle) => (a: Adventure): Spot => { const site = a.land.map.camps?.find(c => c.id === id); return site ? entranceOf(site) : CAMP; };
@@ -176,6 +194,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'mount-bridge', xp: 50, name: 'Riding over a bridge', about: 'The Spirit Mount is yours: call it with V and ride across the river', at: a => { const d = a.land.map.wild?.decks?.find(d => d.long > 0 && Math.hypot(d.x - 57.6, d.z - 274.9) < 1); return d ? { x: d.x - d.cos * 10, z: d.z + d.sin * 10 } : atCamp(); }, cooks: true, rides: true },
   { id: 'hot-springs', xp: 50, name: 'Wading in the Hot Springs', about: 'Walk up to the rim of a low pool and on: you climb in, and out again the same way on any side', at: () => fromMountain(223.4, -31.8), cooks: true, rides: true },
   { id: 'mount-path', xp: 50, name: 'Riding along a path', about: 'Call the Spirit Mount with V and hold W: it follows the winding path until you steer another way', at: () => ({ x: 264.4, z: 226.2 }), cooks: true, rides: true },
+  { id: 'mount-garden', xp: 50, name: 'Leaping over planters', about: 'Call the Spirit Mount with V and ride at the planters: it leaps over them by itself', at: openGround, cooks: true, rides: true },
   { id: 'farming', name: 'Farming and cooking', about: 'The goals from your first dish to a better kitchen', at: atCamp, cooks: true, gets: { recipe_book: 1 }, bag: { birch_wood: 6, branch: 20, stone: 20, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3, cooking_fire: 1 } },
   { id: 'house', name: 'A house to decorate', about: 'Nearly level 2: put a window or furniture in, pick a buff, rest inside for 10 seconds and walk out', at: atCamp, cooks: true, bag: { branch: 60, stone: 40, reed: 20, thistle_tuft: 5, glow_gem: 5 } },
   { id: 'large-house', name: 'A large house', about: 'Two floors and nearly level 6, with every buff to pick', at: atCamp, cooks: true, bag: { branch: 60, stone: 40, reed: 20, thistle_tuft: 5, glow_gem: 5 } },
@@ -232,6 +251,8 @@ export const STAGES: readonly Stage[] = [
   { id: 'market', name: 'The ruined market', about: 'What is left of it, behind the door', at: a => fromMarket(ARRIVES.r, ARRIVES.u + 5, westBy(a.land.map)), market: 'seen', gone: ['moon_piece'] },
   { id: 'memory', name: 'Wim’s memory', about: 'Walk up to Wim in front of the round temple', at: a => fromMarket(1.6, -1.4, westBy(a.land.map)), market: 'seen' },
 
+  { id: 'statue', name: 'The broken statue', about: 'Wim looks around in the market and recognizes somebody', at: a => fromMarket(1.6, -1.4, westBy(a.land.map)), market: 'seen' },
+  { id: 'mender', name: 'The Mender', about: 'Talk to her in the Glowing Deeps, and gather what she asks for', at: () => ({ x: MENDER_AT.x + 2.4, z: MENDER_AT.z + 2.7 }), market: 'seen', level: 6, xp: 40 },
   {
     id: 'mountain', part: 'The mountain', name: 'Up the mountain', about: 'Over the bridge to the puzzle up there', at: a => (a.land.map.mountain === 'climb' ? mountainOf(a.land.map).beforeVeil : { x: 25.4, z: 32 }), light: true, level: 6, xp: 120, learns: ['quilted_heart', 'crow_feather', 'domino'],
     gets: { axe_amber: 1 }, gone: ['axe_stone'],
@@ -261,7 +282,7 @@ export const STAGES: readonly Stage[] = [
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
 /** The stages that a land has a place for. */
-export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.late || !!lateHome(map, 'knightshift')) && (!s.nearly || map.divided) && ((!s.rare && s.id !== 'hot-springs') || map.mountain === 'climb') && (!['cook', 'stump-spirit', 'burlwick-soup', 'spirit-mount', 'riddles', 'mount-bridge', 'mount-path', 'last-maps'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
+export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!['statue', 'mender'].includes(s.id) || hasMender(map)) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.late || !!lateHome(map, 'knightshift')) && (!s.nearly || map.divided) && ((!s.rare && s.id !== 'hot-springs') || map.mountain === 'climb') && (!['cook', 'stump-spirit', 'burlwick-soup', 'spirit-mount', 'riddles', 'mount-bridge', 'mount-path', 'last-maps'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
 export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === id);
 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);
@@ -373,7 +394,8 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   if (all.market && land.map.market) {
     adventure.remember(`market:${key}`, all.market);
     if (STAGES.indexOf(stage) > STAGES.findIndex(s => s.id === 'memory')) hasRemembered(adventure, player);
-    if (all.light) giveLight(adventure, player);
+    if (id === 'mender' && hasMender(land.map)) setMenderStage(adventure, player, 'sent');
+    if (all.light) { giveLight(adventure, player); if (hasMender(land.map)) { adventure.remember(`mender-met:${key}`, true); setMenderStage(adventure, player, 'done'); } }
     if (all.mended || stage.late) hasMended(adventure, player);
     if (all.market === 'seen') for (const door of adventure.thingsOf('moon_door')) adventure.change(door, { open: true });
   }
@@ -402,6 +424,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   const spot = asked ? besideSign(asked) : stage.at?.(adventure);
   if (stage.shrine) { const { x, z } = land.nearestFree(stage.shrine().x, stage.shrine().z); adventure.clearGround(x, z); adventure.add('shrine', x, z, { name: `stage:${id}` }); }
   if (spot) { const free = land.nearestFree(spot.x, spot.z); adventure.clearGround(free.x, free.z); adventure.moveTo(player, free.x, free.z); if (land.map.mountain && mountainOf(land.map).isBeyond(free.x, free.z)) clearMist(adventure); }
+  if (id === 'mount-garden') stageGarden(adventure, player);
   if (id === 'house' || id === 'large-house') stageHouse(adventure, player, id === 'large-house');
   wait(500);
   if (stage.falls && stage.beats === 'wartlock') nearlyBeaten(adventure, player);

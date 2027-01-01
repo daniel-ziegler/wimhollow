@@ -1,0 +1,9 @@
+.patchwork .strength { flex: 1 0 100%; display: flex; gap: .4rem; }
+.patchwork .strength > div { flex: 1; display: grid; justify-items: center; gap: .05rem; padding: .35rem .4rem .4rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--paper); color: var(--ink); }
+.patchwork .strength span { font: 700 .78rem/1.1 Nunito, ui-rounded, system-ui, sans-serif; }
+.patchwork .strength b { font: 600 1.55rem/1.1 Fredoka, sans-serif; }
+#hud .patchwork .strength small { min-height: 1em; font-size: .78rem; }
+.patchwork .strength .up { background: #d9f2c9; }
+.patchwork .strength .down { background: #ffd9d2; }
+#hud .patchwork .strength .up :is(b, small) { color: #2f6b3c; }
+#hud .patchwork .strength .down :is(b, small) { color: #a81d17; }

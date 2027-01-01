@@ -4,6 +4,7 @@ import { KEY } from '../keys';
 import { DEV, side } from './features/screen';
 import { hiddenSwitch } from './dev-mode';
 import { kept } from './pane';
+import { sizable } from './sizable';
 import type { Difficulty } from '../../rules/features/difficulty';
 import type { Pick } from '../quality';
 import { music } from '../music';
@@ -79,7 +80,8 @@ const SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5v5
 export class Menu {
   readonly ways: Ways = { sound: null, quality: null, pauses: false, leaves: null, records: null };
   private readonly box = document.createElement('div');
-  private readonly card = document.createElement('section');
+  /** What is in it, which scrolls in its frame. */
+  private readonly card = document.createElement('div');
   private readonly way = document.createElement('button');
   private readonly draws: (() => void)[] = [];
 
@@ -88,7 +90,8 @@ export class Menu {
     const { box, way, card } = this, title = document.createElement('h2'), shut = document.createElement('button');
     addEventListener('resize', () => { setSize(); this.draw(); }, true); setSize();
     box.id = 'menu'; box.hidden = true;
-    card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Menu');
+    const frame = document.createElement('section'); card.className = 'in'; frame.append(card);
+    frame.setAttribute('role', 'dialog'); frame.setAttribute('aria-label', 'Menu');
     title.textContent = this.ways.pauses ? 'Paused' : 'Menu'; hiddenSwitch(title, DEV, turned);
     shut.type = way.type = 'button'; shut.className = 'shut'; shut.textContent = '×'; shut.setAttribute('aria-label', 'Close the menu');
     shut.addEventListener('click', () => this.show(false));
@@ -110,7 +113,7 @@ export class Menu {
     const { leaves, records } = this.ways;
     if (records) this.row(card, 'Record my play', [['Off', () => { records.on = false; }, () => !records.on], ['On', () => { records.on = true; }, () => records.on]]);
     if (leaves) card.append(this.leaving(leaves));
-    box.append(card);
+    box.append(frame); sizable(frame, { name: 'menu', least: { w: 20, h: 18 }, most: { w: 34, h: 48 }, over: true });
     // The game leaves keys to a slider that has the focus, but Escape is for the menu.
     box.addEventListener('keydown', e => { if (e.code === 'Escape' && e.target instanceof HTMLInputElement) this.show(false); });
     box.addEventListener('click', e => { if (e.target === box) this.show(false); });

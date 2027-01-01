@@ -28,6 +28,9 @@ export const noHoles = (): Holes => [new THREE.Vector4(), new THREE.Vector4()];
 export const copyHoles = (to: Holes, from: Holes) => to.forEach((hole, i) => hole.copy(from[i]!));
 interface Drawn { holes: Holes; /** The lights it was drawn in, the same for all its shares. */ lights: Lit; camera: THREE.OrthographicCamera; seconds: number; target: THREE.WebGLRenderTarget; at: THREE.Vector3; tall: number; near: number; wide: number; high: number; /** Of its points, for each of the picture it was drawn for. */ fine: number; /** Tiles past the picture's edge. */ spare: number }
 
+/** Those closest to the camera first, over all shares, so that what they hide is left out before its color is worked out. */
+const nearest = (all: THREE.Object3D[], away: THREE.Vector3) => { const far = ({ matrixWorld: { elements: m } }: THREE.Object3D) => m[12]! * away.x + m[13]! * away.y + m[14]! * away.z; return all.sort((a, b) => far(a) - far(b)); };
+
 export class Backdrop {
   /** Lie behind everything: one has its colors and hides what is behind trees or below the ground, and one marks where trees are. */
   readonly group = new THREE.Group();
@@ -194,6 +197,12 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; ivec2 n = ivec2(at), by =
   }
   private readonly shows = (o: THREE.Object3D) => o.visible && !this.late.has(o) && (!o.frustumCulled || this.frustum.intersectsObject(o));
 
+  /** Which share of something's place on the picture a camera shows, about, from 0 to 1. */
+  private within(o: THREE.Object3D, { position, left, right, top, bottom }: THREE.OrthographicCamera) {
+    const shape = (o as THREE.Mesh).geometry; if (!shape.boundingSphere) shape.computeBoundingSphere();
+    const { center, radius: r } = shape.boundingSphere!, at = this.step.copy(center).applyMatrix4(o.matrixWorld).sub(position), x = at.dot(this.right), y = at.dot(this.up), shows = (at: number, least: number, most: number) => Math.max(0, Math.min(at + r, most) - Math.max(at - r, least)) / (2 * r);
+    return shows(x, left, right) * shows(y, bottom, top);
+  }
   private begin(camera: THREE.OrthographicCamera, { trees, plants, ground, arranged, holes }: Behind, seconds: number, wide: number, high: number, tall: number, parts: number) {
     const { next } = this, points = high / tall * this.fine, spare = Math.ceil(this.spare * points) + 1, w = Math.ceil(wide * this.fine) + spare * 2, h = Math.ceil(high * this.fine) + spare * 2;
     if (next.target.width !== w || next.target.height !== h) next.target.setSize(w, h);
@@ -204,12 +213,14 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; ivec2 n = ivec2(at), by =
     Object.assign(next.camera, { left: -w / 2 / points, right: w / 2 / points, top: h / 2 / points, bottom: -h / 2 / points });
     next.camera.updateProjectionMatrix(); this.see(next);
     const copies = (o: THREE.Object3D) => (o as THREE.InstancedMesh).count ?? ((o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry).instanceCount ?? 1;
+    // Plants and ground cost as much as they cover of it: a piece at the edge, hardly a tenth of one in the middle.
+    const work = (o: THREE.Object3D, kind: readonly THREE.Object3D[]) => copies(o) * (kind === trees ? 1 : 0.05 + this.within(o, next.camera));
     this.shares = [[]]; this.fresh = true; this.arranged = arranged; this.trees = 0;
     // How much of the work each kind is, about. Every share gets as much of it as the others.
     let done = 0;
-    for (const [kind, much] of [[trees, 0.35], [plants, 0.4], [ground, 0.25]] as const) {
-      const seen = kind.filter(this.shows), all = seen.reduce((n, o) => n + copies(o), 0);
-      for (const o of seen) { if (done > this.shares.length / parts - 0.02 && this.shares.length < parts) this.shares.push([]); this.shares.at(-1)!.push(o); done += much * copies(o) / all; }
+    for (const [kind, much] of [[trees, 0.2], [plants, 0.55], [ground, 0.25]] as const) {
+      const seen = kind === plants ? nearest(kind.filter(this.shows), this.away) : kind.filter(this.shows), all = seen.reduce((n, o) => n + work(o, kind), 0);
+      for (const o of seen) { if (done > this.shares.length / parts - 0.02 && this.shares.length < parts) this.shares.push([]); this.shares.at(-1)!.push(o); done += much * work(o, kind) / all; }
       if (kind === trees) this.trees = this.shares.length;
     }
   }

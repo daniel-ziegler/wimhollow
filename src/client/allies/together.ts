@@ -4,6 +4,7 @@ import { isDown, impsIn } from '../../rules/features/combat';
 import { prepareFeel } from '../../rules/features/feel-try';
 import { CAMPS, enter, stageOf } from '../../rules/features/isles';
 import { setHarder } from '../../rules/features/kinds/ranks';
+import { boardOf, freely } from '../../rules/features/patchwork';
 import { isIsle, onIsle, GROUNDS, type IsleId } from '../../rules/isles-land';
 import type { ServerMessage } from '../../rules/protocol';
 import { FIRST_ISLE, isBuild, type BuildId, type TogetherNews } from '../../rules/together';
@@ -15,7 +16,8 @@ import { missingPlaces, placesOf, ROLES, type Place, type Role } from './roles';
 
 /** Each has a side of their own to stand at, whoever else is there. */
 const NTH = ['Tank', 'Healer', 'Sword', 'Archer'];
-interface Person { build: BuildId; next: BuildId | null; wears: string }
+/** laid: their patchwork just after a ready-made build went on, to see whether they changed anything since. */
+interface Person { build: BuildId; next: BuildId | null; wears: string; laid: string }
 
 export class Together {
   private readonly people = new Map<Player, Person>();
@@ -27,6 +29,8 @@ export class Together {
 
   constructor(private readonly world: World, private readonly adventure: Adventure, private readonly tell: (message: ServerMessage) => void) {
     setHarder(1);
+    // Here people try things, so the patchwork opens during a fight too.
+    freely.add(adventure);
     // Known before anybody comes, so that no card about a new recipe lies over the fight.
     for (const recipe of ['ladybird', 'cloth_heart', 'branch'] as const) adventure.learn(recipe);
   }
@@ -38,7 +42,7 @@ export class Together {
 
   joined(player: Player) {
     prepareFeel(this.adventure, player);
-    this.people.set(player, { build: 'damage', next: null, wears: '' });
+    this.people.set(player, { build: 'damage', next: null, wears: '', laid: '' });
   }
   left(player: Player) {
     if (!this.people.delete(player)) return;
@@ -57,7 +61,7 @@ export class Together {
         const { x, z } = onIsle(this.isle, GROUNDS[this.isle].begins); this.adventure.moveTo(player, x, z);
         this.gather(); stageOf(this.adventure)?.tellAgain(); this.say();
       } else if (fights) { me.next = ask.build === me.build ? null : ask.build; this.say(); }
-      else { me.build = ask.build; me.next = null; this.go(this.isle); }
+      else { me.build = ask.build; me.next = null; me.laid = ''; this.go(this.isle); }
       return true;
     }
     if (isIsle(ask.isle)) {
@@ -74,17 +78,18 @@ export class Together {
   /** Everyone goes to the way into this camp, and it is as if nobody had been there. */
   private go(isle: IsleId) {
     this.isle = isle;
-    for (const [player, person] of this.people) { if (person.next) { person.build = person.next; person.next = null; } this.dress(player, person); }
+    for (const [player, person] of this.people) { if (person.next) { person.build = person.next; person.next = null; person.laid = ''; } this.dress(player, person); }
     this.gather(true);
     enter(this.adventure, isle, this.ranks);
     this.began = this.adventure.now; this.first = impsIn(this.adventure).size;
     this.say();
   }
-  /** Only when it changes, so that what somebody sews there themselves stays. */
+  private sewn(player: Player) { return JSON.stringify(boardOf(this.adventure, player)); }
+  /** Only when it changes. What somebody put on or sewed there themselves stays in every camp, until they pick a ready-made build again. */
   private dress(player: Player, person: Person) {
     const wears = `${person.build} ${this.level}`;
-    if (person.wears === wears) return;
-    person.wears = wears; wearBuild(this.adventure, player, person.build, this.level);
+    if (person.laid && (person.wears === wears || person.laid !== this.sewn(player))) return;
+    person.wears = wears; wearBuild(this.adventure, player, person.build, this.level); person.laid = this.sewn(player);
   }
 
   // ---- the computer's allies ----

@@ -145,7 +145,7 @@ it('puts shrines into the Hollow over the bridges, later too where it has none, 
   const first = world('divided', chance, saved);
   first.wait(500); expect(shrines(first)).toEqual([]);
   openTrail(first.adventure); first.wait(30_000);
-  expect([hollow(first).length, shrines(first).length]).toEqual([3, 9]);
+  expect([hollow(first).length, shrines(first).length]).toEqual([3, 13]);
   gainXp(first.adventure, first.ada, xpUpTo(3), 'fight');
   for (const { id, x, z, state } of first.adventure.thingsOf('shrine')) if (state.name === 'forest1') { first.adventure.moveTo(first.ada, x + 1.5, z); first.ask('levels', { shrine: id }); }
   const before = shrines(first);

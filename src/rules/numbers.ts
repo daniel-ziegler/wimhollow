@@ -4,6 +4,8 @@
 export const far = (a: { readonly x: number; readonly z: number }, b: { readonly x: number; readonly z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 /** To hundredths, for messages and saves. */
 export const round = (n: number) => Math.round(n * 100) / 100;
+/** To a hundred thousandth, for where people are. That is finer than any correction that `Game.correct` makes, and all digits would make the most frequent message a third longer. */
+export const fine = (n: number) => Math.round(n * 1e5) / 1e5;
 
 /** Between 0 and 1. */
 export const clamp = (v: number) => Math.max(0, Math.min(1, v));

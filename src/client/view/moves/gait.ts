@@ -74,8 +74,8 @@ export class Gait {
     this.run += ((this.runs && walking ? 1 : 0) - this.run) * (1 - Math.exp(-seconds * 12));
     const lean = follow(this.lean, walking ? WALK.lean + RUNS.lean * this.run : 0, seconds, 13, 1), press = follow(this.give, 0, seconds, 24, 1);
     const d = (part: DashPart) => (dashes ? curve(DASH_WAYS[part], 0, Math.max(0, this.dashing - (LATE[part] ?? 0))) * stays : 0), air = d('hop');
-    // A dash has steps of its own.
-    const much = this.much * (dashes ? Math.min(1, Math.max(0, (this.dashing - 230) / 180)) : 1) * (1 - Math.min(1, hop / 5)), swing = Math.sin(stride) * much, lift = Math.cos(stride) * much;
+    // A dash has steps of its own. The feet leave the last one within a few pictures.
+    const much = this.much * (dashes ? Math.min(1, Math.max(0, 1 - this.dashing / 60, (this.dashing - 230) / (OVER - 230))) : 1) * (1 - Math.min(1, hop / 5)), swing = Math.sin(stride) * much, lift = Math.cos(stride) * much;
     [parts.left, parts.right].forEach((foot, i) => {
       const way = i ? -1 : 1, reach = d(i ? 'far' : 'near'), high = Math.max(0, lift * way);
       foot.position.x = (i ? 3.2 : -3.2) + swing * way * side * STEP.side + reach * side;

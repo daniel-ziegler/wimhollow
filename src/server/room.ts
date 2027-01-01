@@ -16,6 +16,7 @@ import type { AdventureSave } from './adventure-save';
 import type { Save } from './save';
 import type { Together } from '../client/allies/together';
 import type { WildSave } from './wild-save';
+import { fine } from '../rules/numbers';
 
 /** What a save can do, whoever keeps it: a database here, the browser for a world of one's own (client/solo/keep.ts). */
 export type Kept<T> = { [K in keyof T]: T[K] };
@@ -123,7 +124,7 @@ export class Room {
     if (beat) this.lastBeat = now;
 
     if (moved.length || beat) {
-      const list = moved.map((p): Moved => (p.story ? [p.id, p.x, p.z, round(p.facing), p.story] : [p.id, p.x, p.z, round(p.facing)]));
+      const list = moved.map((p): Moved => (p.story ? [p.id, fine(p.x), fine(p.z), round(p.facing), p.story] : [p.id, fine(p.x), fine(p.z), round(p.facing)]));
       const common = JSON.stringify({ t: 'tick', tick: this.world.tick, moved: list } satisfies ServerMessage);
       for (const guest of this.guests) {
         if (!guest.player) continue;

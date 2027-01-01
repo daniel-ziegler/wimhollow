@@ -64,10 +64,12 @@ html[data-look] {
   #hud#hud#hud #hotbar .deeds button { border-color: var(--l-ink); }
 }
 body:is(.at-garden, .at-pot, .at-table, .furnishing) #hud > #menus { opacity: 0; pointer-events: none; visibility: hidden; }
-:where(.by-touch) #menus kbd, :where(.by-touch) #hotbar .heads kbd { display: none; }
+:where(.by-touch) #menus kbd, .by-touch #hud#hud#hud#hud #hotbar .heads .menu kbd { display: none; }
 @media (max-width: 660px) {
   #hotbar .heads { left: 0; right: 0; gap: 2px; }
   #hud#hud #hotbar .heads :is(.unfold, .menu) { padding: 0 .42rem; font-size: .74rem; }
+  /* Beside the word, which it used to cut short. */
+  #hotbar .heads .sign { right: -1rem; top: -.55rem; }
   #hud#hud#hud#hud.small-bag #hotbar .heads kbd { display: none; }
   #hud.below-chest #bag.with-chest .pane:not(.windowed).chest { inset: 0 0 calc(var(--floor) + 180 * var(--bar) + var(--up) + 2.4rem) 0; }
   #hotbar .deeds :is(small, button:not(:first-of-type, .clad), .clad span) { display: none !important; }
@@ -129,4 +131,10 @@ html[data-look] #hud#hud#hud.one-bar #worn .gear .slot:not([data-rare]), html[da
 :where(:root:not(.by-touch)) #hotbar .seed-row { flex-wrap: wrap; row-gap: calc(8 * var(--p)); overflow: visible; }
 /* What the game says in a line, on the same paper as tooltips. On a phone it comes below the map, health and goals. */
 #hud.small-bag #notice { background: #fcf3e4; color: #1c1830; border: 2px solid #6b4226; box-shadow: 0 3px 0 rgb(60 36 20 / .35); font-weight: 700; }
-@media (max-width: 640px) { #hud#hud.small-bag #notice { top: 12.8rem; margin-top: 0; box-sizing: border-box; font-size: .92rem; } }
+/* On a phone something that you were given comes up in the same place. It is gone after two seconds, and the message stays far longer. */
+@media (max-width: 640px) { body:has(#gift:not([hidden])) #notice { visibility: hidden; } }
+/* What you got is named right over the bar on a phone held sideways. */
+@media (max-height: 520px) { body:has(#gift:not([hidden])) .unfold { visibility: hidden; } }
+@media (max-width: 640px) { #hud#hud.small-bag #notice { top: max(12.8rem, var(--under, 0px)); margin-top: 0; box-sizing: border-box; font-size: .92rem; } }
+/* In a fight the goals above it are almost clear, so it goes up over them, or it would lie on you and the enemies. A boss's health bar ends just above it. */
+@media (max-width: 640px) { #hud#hud.small-bag:has(#goals.clear, #boss-bar:not([hidden])) #notice { top: 10.8rem; margin-top: .6rem; } }

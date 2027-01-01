@@ -13,16 +13,18 @@ const COLORS_OF = {
 export type FireColor = keyof typeof COLORS_OF;
 const COLORS = Object.keys(COLORS_OF) as FireColor[];
 /** Where its foot is. size: how wide it is at its foot, in tiles, about. tall: how many times as high as that. */
-/** open: one tall flame with licks at its sides, for campfires. low: wide, and it parts around the pot above it. drop: a single quiet flame, for lamps. behind: what shows of a fire behind the pot over it. */
-const SHAPES = ['open', 'low', 'drop', 'behind'] as const;
+/** open: one tall flame with licks at its sides, for campfires. low: wide, and it parts around the pot above it. drop: a single quiet flame, for lamps. behind: what shows of a fire behind the pot over it. mouth: an open fire inside an arched opening, which it never leaves. */
+const SHAPES = ['open', 'low', 'drop', 'behind', 'mouth'] as const;
 /** What hangs over a fire, as a ball: how high its middle is above the fire's foot, how wide it is from there to its side, and how far behind the fire it hangs. */
 interface Over { readonly up: number; readonly r: number; readonly far: number }
-export interface WorldFire { readonly x: number; readonly y: number; readonly z: number; readonly size: number; readonly tall?: number; readonly color?: FireColor; readonly shape?: (typeof SHAPES)[number]; readonly over?: Over }
+export interface WorldFire { readonly x: number; readonly y: number; readonly z: number; readonly size: number; readonly tall?: number; readonly color?: FireColor; readonly shape?: (typeof SHAPES)[number]; readonly over?: Over; /** The opening of a `mouth`, in tiles: how high and how wide to each side, and which way its wall faces. */ readonly within?: { readonly high: number; readonly half: number; readonly turn: number } }
 
 /** Along the ground toward the camera, which never turns. */
 export const NEARER = { x: 0.669, z: 0.743 } as const;
 /** A fire under a flat pan, which only spreads. far: how far in front of the middle it stands, in tiles, so that it licks up before the logs. */
 export const underPan = (x: number, y: number, z: number, size: number, far: number, tall: number): WorldFire[] => [{ x: x + NEARER.x * far, y, z: z + NEARER.z * far, size, tall, shape: 'low' }];
+/** A fire in the arch of an oven or a stove. Its card lies flat in front of the dark of the opening, so the stones around it stand before the flames. */
+export const inMouth = (x: number, y: number, z: number, half: number, high: number, turn: number, tall: number): WorldFire[] => [{ x, y, z, size: half * 0.98, tall, shape: 'mouth', within: { high, half, turn } }];
 /** A fire all around a pot, whose middle hangs `up` above the fire's foot and which is `r` to its side: one flame behind the pot, and one in front that licks up its sides and its front. */
 export function underPot(x: number, y: number, z: number, size: number, up: number, r: number): WorldFire[] {
   // The front flame stands before the pot, so the pot never cuts it. It is raised by as much as makes its foot look as if it stood among the logs, just before the middle.
@@ -49,11 +51,18 @@ void main() {
   vColor = int(aHow.y + .5); vSeed = aHow.z; vShape = int(aHow.w + .5);
   // Where the middle of the pot is on this card, as the camera sees it, and its half width.
   vOver = vec2(dot(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), vec3(-${NEARER.x}*aOver.z, aOver.x, -${NEARER.z}*aOver.z)), aOver.y)/aAt.w;
+  bool mouth = vShape == ${SHAPES.indexOf('mouth')}; if (mouth) vOver = vec2(aOver.x*max(viewMatrix[1][1], .4), aOver.y)/aAt.w;
   // Its card reaches as high as the highest licks beside the pot, and a little further.
-  vTall = aOver.y > 0. ? (vOver.x + vOver.y*1.7)/${CARD.high.toFixed(2)} : aHow.x; vP = vec2((uv.x - .5)*2.*${CARD.half.toFixed(2)}, mix(-${CARD.low.toFixed(2)}, ${CARD.high.toFixed(2)}*vTall + (aOver.y > 0. ? .35 : 0.), uv.y));
+  vTall = aOver.y > 0. && !mouth ? (vOver.x + vOver.y*1.7)/${CARD.high.toFixed(2)} : aHow.x; vP = vec2((uv.x - .5)*2.*${CARD.half.toFixed(2)}, mix(-${CARD.low.toFixed(2)}, ${CARD.high.toFixed(2)}*vTall + (aOver.y > 0. && !mouth ? .35 : 0.), uv.y));
   // It stands upright and turns only to the side, so the ground never cuts it, and stones and logs in front of it hide its foot. The camera looks down, so it is drawn taller by as much as that shortens it.
-  vec3 side = vec3(viewMatrix[0][0], 0., viewMatrix[2][0]); side /= max(length(side), .001);
-  gl_Position = projectionMatrix*viewMatrix*vec4(aAt.xyz + (side*vP.x + vec3(0., vP.y/max(viewMatrix[1][1], .4), 0.))*aAt.w, 1.);
+  vec3 side = vec3(viewMatrix[0][0], 0., viewMatrix[2][0]); side /= max(length(side), .001); if (mouth) side = vec3(cos(aOver.z), 0., -sin(aOver.z));
+  vec3 at = aAt.xyz + (side*vP.x + vec3(0., vP.y/max(viewMatrix[1][1], .4), 0.))*aAt.w; gl_Position = projectionMatrix*viewMatrix*vec4(at, 1.);
+  // In front of a pot it is as deep as the pot is round, and not flat: then legs and posts beside the pot stand before the flames, as they do in the world. It looks the same, only what hides it changes.
+  if (vShape == ${SHAPES.indexOf('low')} && aOver.y > 0.) {
+    float across = vP.x*aAt.w, back = aOver.z - sqrt(max(aOver.y*aOver.y - across*across, 0.)) - .05;
+    vec3 eye = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); back = min(back, max(at.y - aAt.y, 0.)*length(eye.xz)/max(eye.y, .2));
+    vec4 deep = projectionMatrix*viewMatrix*vec4(at - eye*max(back, 0.)/max(length(eye.xz), .2), 1.); gl_Position.z = deep.z/deep.w*gl_Position.w;
+  }
 }`;
 const FRAGMENT = /* glsl */`precision highp float; in vec2 vP; flat in vec2 vOver; flat in float vTall, vSeed; flat in int vColor, vShape; out vec4 o; uniform float uTime; uniform vec3 uColors[${COLORS.length * 5}]; ${NOISE}
 float part(float at, float x) { float w = min(fwidth(x), .1)*.75 + 1e-5; return smoothstep(at - w, at + w, x); }
@@ -115,13 +124,15 @@ void main() {
     if (r > .01) outer = max(outer, tongue(p - vec2((h1(vec2(floor(t), 9.)) - .5)*.3, vTall*(.88 + .5*at)), 0., .05, r*3., r));
     inner = main;
   }
+  // In an oven it stays inside the opening, with its light: straight sides, and round above.
+  float inside = 1.; if (vShape == ${SHAPES.indexOf('mouth')}) inside = 1. - length(vec2(vP.x/vOver.y, max(vP.y/vOver.x - .45, 0.)/.55));
   // Like the sword's fire, it is torn toward its tips, by noise that rises through it, and a fleck comes off now and then.
   outer += (ns(vec2(p.x*2.6 + vSeed, p.y*2.2 - T*3.4)) - .5)*(vShape == ${SHAPES.indexOf('drop')} ? .16 : .5)*smoothstep(.15, .9, v);
-  int c = vColor*5; float a = part(0., outer);
+  int c = vColor*5; float a = part(0., min(outer, inside));
   // Flat tones, each inside the one before. The darkest is only a rim that grows toward the tips.
   vec3 color = mix(mix(mix(uColors[c], uColors[c + 1], part(.16*smoothstep(.2, .9, v), outer)), uColors[c + 2], part(.34, min(inner, outer))), uColors[c + 3], part(.68, min(min(inner, outer), heart) - .22*v));
   // Its light in the air around it, which is over well before the edge of the card.
-  vec2 g = vec2(vP.x/${CARD.half.toFixed(2)}, (vP.y - .42*vTall)/(vTall*.42 + ${CARD.low.toFixed(2)})); if (g.y > 0.) g.y *= .55; float light = 1. - smoothstep(0., .98, length(g)); light *= vShape == ${SHAPES.indexOf('behind')} ? 0. : light*(.2 + .06*ns(vec2(T*5., vSeed)));
+  vec2 g = vec2(vP.x/${CARD.half.toFixed(2)}, (vP.y - .42*vTall)/(vTall*.42 + ${CARD.low.toFixed(2)})); if (g.y > 0.) g.y *= .55; float light = 1. - smoothstep(0., .98, length(g)); light *= vShape == ${SHAPES.indexOf('behind')} ? 0. : light*(.2 + .06*ns(vec2(T*5., vSeed)))*part(0., inside);
   if (a < .004 && light < .004 && warm < .004) discard;
   o = vec4(screen(color)*a + screen(uColors[c + 4])*(light*(1. - .8*a) + warm*(1. - a)), a);
 }`;
@@ -136,7 +147,7 @@ export class WorldFires {
     this.fit(8);
   }
   private fit(many: number) {
-    const card = new THREE.PlaneGeometry(1, 1), shape = new THREE.InstancedBufferGeometry(), each = (size: number) => new THREE.InstancedBufferAttribute(new Float32Array(many * size), size).setUsage(THREE.DynamicDrawUsage);
+    const card = new THREE.PlaneGeometry(1, 1, 14), shape = new THREE.InstancedBufferGeometry(), each = (size: number) => new THREE.InstancedBufferAttribute(new Float32Array(many * size), size).setUsage(THREE.DynamicDrawUsage);
     shape.setIndex(card.index); for (const name of ['position', 'uv']) shape.setAttribute(name, card.getAttribute(name));
     shape.setAttribute('aAt', this.at = each(4)); shape.setAttribute('aHow', this.how = each(4)); shape.setAttribute('aOver', this.over = each(3)); shape.instanceCount = 0;
     this.mesh.geometry.dispose(); this.mesh.geometry = shape; this.room = many;
@@ -146,7 +157,7 @@ export class WorldFires {
     this.mesh.visible = all.length > 0;
     if (!all.length) return;
     if (all.length > this.room) this.fit(all.length * 2);
-    all.forEach(({ x, y, z, size, tall = 1.5, color = 'hearth', shape = 'open', over }, i) => { this.at.setXYZW(i, x, y, z, size); this.how.setXYZW(i, tall, COLORS.indexOf(color), Math.abs(x * 3.7 + z * 5.3) % 50, SHAPES.indexOf(shape)); this.over.setXYZ(i, over?.up ?? 0, over?.r ?? 0, over?.far ?? 0); });
+    all.forEach(({ x, y, z, size, tall = 1.5, color = 'hearth', shape = 'open', over, within }, i) => { this.at.setXYZW(i, x, y, z, size); this.how.setXYZW(i, tall, COLORS.indexOf(color), Math.abs(x * 3.7 + z * 5.3) % 50, SHAPES.indexOf(shape)); this.over.setXYZ(i, over?.up ?? within?.high ?? 0, over?.r ?? within?.half ?? 0, over?.far ?? within?.turn ?? 0); });
     this.at.needsUpdate = this.how.needsUpdate = this.over.needsUpdate = true; this.mesh.geometry.instanceCount = all.length;
     this.mesh.material.uniforms.uTime!.value = now / 1000 % 1000;
   }
