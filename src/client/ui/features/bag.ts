@@ -394,6 +394,8 @@ export const bag: StartScreen = app => {
   }
   /** Whether what waits or shows is what you just won in a fight, and nothing else big comes before it. */
   const isWon = () => gifts.length === 0 && gift.item === null && (news.some(n => n.recipe === WON) || [...cards, ...(card.open ? onCard : [])].some(c => 'recipe' in c && c.recipe === WON));
+  /** Whether the card of a dish that was just made is on the screen. A first dish brings recipes at the same moment, and their card lay on top of it. */
+  const dishShows = () => ['cooked', 'chopped'].some(id => { const e = document.getElementById(id); return e?.hidden === false && e.getClientRects().length > 0; });
   /** The big ones wait for the end of a fight too, or until a tree or rock is done, and go when one begins. A card that nobody had time to read comes again after it. */
   function frameBig(now: number, covered: boolean) {
     if (!isBig()) return;
@@ -1541,7 +1543,7 @@ export const bag: StartScreen = app => {
       const at = chest();
       if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > USE_REACH + 0.4 || !game.land.reaches(game.position, at))) show(false);
       if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && (calling() !== calls || dashCalling() !== dashCalls || energyCalling() !== energyCalls)) draw(); }
-      const covered = busy() || isVictory() || document.body.matches('.picking') || document.getElementById('loading') !== null;
+      const covered = busy() || isVictory() || dishShows() || document.body.matches('.picking') || document.getElementById('loading') !== null;
       const toPatches = patchCalls.frame(now, open && showsBoard) && (open || !covered && !isBig());
       hud.classList.toggle('patchwork-calls', toPatches && !open); pack.classList.toggle('patchwork-calls', toPatches && open);
       // All that comes while you fight is said in one go after it.
