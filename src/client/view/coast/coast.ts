@@ -64,7 +64,7 @@ export class CoastView {
   /** A bit of rock and of sea, see `Scene.first`. */
   first(): THREE.Object3D[] {
     const shape = (...parts: [string, number][]) => { const g = new THREE.BufferGeometry(); for (const [name, size] of parts) g.setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(size * 3), size)); return g; };
-    return [new THREE.Mesh(shape(['position', 3], ['normal', 3], ['aLook', 3]), this.paint.cliffs), new THREE.Mesh(shape(['position', 3], ['aSea', 2], ['aRun', 3]), this.paint.sea(new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat), new THREE.Vector3(0, 0, SQUARE)))];
+    return [new THREE.Mesh(shape(['position', 3], ['normal', 3], ['aLook', 3]), this.paint.cliffs), new THREE.Mesh(shape(['position', 3], ['aSea', 2], ['aRun', 4]), this.paint.sea(new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat), new THREE.Vector3(0, 0, SQUARE)))];
   }
   /** Whether the ground here is that of the Hollow. */
   private violet(x: number, z: number) { return (this.wild.hollow?.(x, z) ?? 0) > 0.5; }
@@ -179,7 +179,7 @@ export class CoastView {
     const contact = new THREE.DataTexture(Uint8Array.from(far, d => Math.min(255, d * 63.75)), N, N, THREE.RedFormat);
     contact.minFilter = contact.magFilter = THREE.LinearFilter; contact.needsUpdate = true;
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('aSea', new THREE.Float32BufferAttribute(sea, 2)); g.setAttribute('aRun', new THREE.Float32BufferAttribute(run, 3)); g.setIndex(index); g.computeBoundingSphere();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('aSea', new THREE.Float32BufferAttribute(sea, 2)); g.setAttribute('aRun', new THREE.Float32BufferAttribute(run, 4)); g.setIndex(index); g.computeBoundingSphere();
     const water = this.paint.sea(contact, new THREE.Vector3(west, north, SQUARE)); if (coast.clouds) water.fragmentShader = intoClouds(water.fragmentShader, false);
     square.mesh = new THREE.Mesh(g, water); square.mesh.matrixAutoUpdate = false;
     square.mesh.addEventListener('removed', () => { contact.dispose(); (square.mesh!.material as THREE.Material).dispose(); });
