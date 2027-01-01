@@ -1,4 +1,4 @@
-// What people set down comes from a little above, gives way as it meets the ground, and throws up what lies there. Only for looks: it stands where it stands from the beginning.
+// What people set down comes from a little above, gives way as it meets the ground, and throws up what lies there. What they pack up shrinks into their arms. Only for looks: it stands where it stands from the beginning.
 import * as THREE from 'three';
 import { far } from '../../rules/numbers';
 import type { Thing, ThingKind } from '../../rules/things';
@@ -13,20 +13,44 @@ const LANDINGS: { readonly [K in ThingKind]?: Landing } = {
 };
 /** In milliseconds: how long it falls, and how long it gives way after that. near: from how far away it is seen, in tiles. */
 const TIMES = { falls: 90, settles: 190, near: 26 } as const;
+/** What people can pack up, apart from the pieces of a house, which burst into light (features/building.ts). ms: how long it takes. hop: how high it goes on its way. arms: how high they hold it. reach: from how far away somebody can have packed it, in tiles. */
+const PACKS = { kinds: new Set<ThingKind>(['workbench', 'storage_chest', 'cooking_fire', 'planter', 'canoe', 'lantern', 'spirit_lamp', 'furniture']), ms: 210, hop: 0.5, arms: 0.6, reach: 4.5 } as const;
+type Spot = { readonly x: number; readonly z: number };
 
 interface One { thing: Thing; how: Landing; at: number; down: boolean }
 export class Landings {
   private readonly list = new Map<number, One>();
+  private readonly packed = new Map<number, { thing: Thing; to: Spot; at: number }>();
   private now = 0;
-  get ids(): Iterable<number> { return this.list.keys(); }
+  /** view/things.ts has to look again, because something has left for good. */
+  changed = false;
+  get ids(): Iterable<number> { return [...this.list.keys(), ...this.packed.keys()]; }
+  /** What is no longer in the world and still on its way out of it. */
+  get leaving(): Iterable<Thing> { return [...this.packed.values()].map(p => p.thing); }
+  /** Somebody has just packed this up: whoever is closest to it. */
+  leave(thing: Thing, from: Spot, people: readonly Spot[]) {
+    this.list.delete(thing.id);
+    if (!PACKS.kinds.has(thing.kind) || far(thing, from) > TIMES.near) return;
+    const to = people.reduce<Spot | null>((best, p) => (far(p, thing) < (best ? far(best, thing) : PACKS.reach) ? p : best), null);
+    if (to) this.packed.set(thing.id, { thing, to: { x: to.x, z: to.z }, at: -1 });
+  }
   /** Somebody has just set this down. */
-  begin(thing: Thing, from: { x: number; z: number }) { const how = LANDINGS[thing.kind]; if (how && far(thing, from) < TIMES.near) this.list.set(thing.id, { thing, how, at: -1, down: false }); }
-  frame(now: number) { this.now = now; for (const [id, one] of this.list) { if (one.at < 0) one.at = now; if (now - one.at > TIMES.falls + TIMES.settles) this.list.delete(id); } }
-  clear() { this.list.clear(); }
+  begin(thing: Thing, from: Spot) { const how = LANDINGS[thing.kind]; if (how && far(thing, from) < TIMES.near) this.list.set(thing.id, { thing, how, at: -1, down: false }); }
+  frame(now: number) { this.now = now; for (const [id, one] of this.list) { if (one.at < 0) one.at = now; if (now - one.at > TIMES.falls + TIMES.settles) this.list.delete(id); }
+    for (const [id, one] of this.packed) { if (one.at < 0) one.at = now; if (now - one.at > PACKS.ms) { this.packed.delete(id); this.changed = true; } }
+  }
+  clear() { this.list.clear(); if (this.packed.size) { this.packed.clear(); this.changed = true; } }
   /** Those that have met the ground since this was last asked. */
   *met(): Iterable<{ thing: Thing; how: Landing }> { for (const one of this.list.values()) if (!one.down && one.at >= 0 && this.now - one.at >= TIMES.falls) { one.down = true; yield one; } }
   /** Moves the place of a thing to where it is shown just now. */
   apply(place: THREE.Matrix4, id: number): THREE.Matrix4 {
+    const packed = this.packed.get(id);
+    if (packed) {
+      const k = Math.min(1, (this.now - packed.at) / PACKS.ms), goes = k * k, { elements: e } = place, { thing, to } = packed;
+      e[12]! += (to.x - thing.x) * goes; e[13]! += PACKS.arms * goes + PACKS.hop * Math.sin(k * Math.PI); e[14]! += (to.z - thing.z) * goes;
+      // It gathers itself first and is small by the time it is in their arms.
+      return place.scale(SIZE.setScalar(Math.max(0.01, 1 + 0.08 * Math.sin(Math.min(1, k * 3) * Math.PI) - goes)));
+    }
     const one = this.list.get(id);
     if (!one) return place;
     const t = this.now - one.at, k = (t - TIMES.falls) / TIMES.settles;

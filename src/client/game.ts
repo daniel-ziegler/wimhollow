@@ -107,6 +107,8 @@ export class Game {
   way: Move | null = null;
   /** Called with each thing that has just come into the world, and not with those that were there as it opened. */
   justPut: ((thing: Thing) => void) | null = null;
+  /** Called with each thing just before it leaves the world. */
+  justGone: ((thing: Thing) => void) | null = null;
   /** The steps that an attack still pulls you. */
   private pulls: (readonly [number, number])[] = [];
   /** What the others last heard of it. */
@@ -189,7 +191,7 @@ export class Game {
       case 'grown': for (const id of m.ids) this.land.felled.delete(id); break;
       case 'cleared': for (const bits of m.chunks) this.land.cleared.set(bits[0], bits); break;
       case 'thing': if (!this.land.things.has(m.thing.id)) this.justPut?.(m.thing); this.land.putThing(m.thing); break;
-      case 'thingGone': this.land.deleteThing(m.id); break;
+      case 'thingGone': { const gone = this.land.things.get(m.id); if (gone) this.justGone?.(gone); this.land.deleteThing(m.id); break; }
       case 'bag': this.bag = m.bag; break;
       case 'learned': this.recipes.add(m.recipe); if (m.by !== undefined) this.foundBy.set(m.recipe, m.by); break;
       case 'news':
