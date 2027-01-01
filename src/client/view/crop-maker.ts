@@ -1,4 +1,4 @@
-// The shapes of growing crops, hiding places and old puzzles, made by a worker while the game goes on (crop-worker.ts).
+// The shapes of growing crops, hiding places, old puzzles and the forest's trees, made by a worker while the game goes on (crop-worker.ts).
 import * as THREE from 'three';
 import type { CropId } from '../../rules/crops';
 import { CROP_STAGES } from './crops';
@@ -7,11 +7,12 @@ import type { Garden } from '../../rules/features/puzzle-board';
 import type { OldGarden } from './features/old-garden';
 import type { Made, Packed, Wanted } from './crop-worker';
 import type { Shape } from './gem-plant';
+import { bring, expect, type Trees } from './forest/grown';
 import { rooted } from './heap';
 
-const made = new Map<string, Shape>(), asked = new Set<string>(), keyOf = (wanted: Wanted) => ('hideaway' in wanted ? wanted.hideaway : 'garden' in wanted ? `garden ${wanted.garden.id}` : `${wanted.crop}/${wanted.stage}${wanted.wild ? '/wild' : ''}`);
-/** Who waits for the shapes of an old puzzle. */
-const waiting = new Map<string, (made: OldGarden | null) => void>();
+const made = new Map<string, Shape>(), asked = new Set<string>(), keyOf = (wanted: Wanted) => ('trees' in wanted ? 'trees' : 'second' in wanted ? `second ${wanted.second} ${wanted.version}` : 'hideaway' in wanted ? wanted.hideaway : 'garden' in wanted ? `garden ${wanted.garden.id}` : `${wanted.crop}/${wanted.stage}${wanted.wild ? '/wild' : ''}`);
+/** Who waits for something that is made only for them. */
+const waiting = new Map<string, (made: unknown) => void>();
 /** Undefined until something is asked for, and null where there can't be one, as on the page of `npm run try`. */
 let worker: Worker | null | undefined;
 
@@ -30,7 +31,7 @@ function begin(): Worker | null {
     const one = new Worker(new URL('./crop-worker.ts', import.meta.url), { type: 'module' });
     one.onmessage = ({ data: { wanted, made: packed } }: MessageEvent<Made>) => {
       const key = keyOf(wanted), shapes = unpack(packed);
-      if ('garden' in wanted) { asked.delete(key); const done = waiting.get(key); waiting.delete(key); done?.(shapes as OldGarden); } else made.set(key, shapes as Shape);
+      if ('garden' in wanted || 'trees' in wanted || 'second' in wanted) { asked.delete(key); const done = waiting.get(key); waiting.delete(key); done?.(shapes); } else made.set(key, shapes as Shape);
     };
     // Without it, each is made when it is drawn, as on the page for trying.
     one.onerror = () => { one.terminate(); worker = null; for (const done of waiting.values()) done(null); waiting.clear(); };
@@ -49,10 +50,18 @@ function want(wanted: Wanted) {
 }
 /** Has the shapes of an old puzzle made. done: gets them, or null if there is no worker. */
 export function wantGarden(garden: Garden, done: (made: OldGarden | null) => void) {
-  const wanted: Wanted = { garden };
-  waiting.set(keyOf(wanted), done); want(wanted);
+  once({ garden }, done);
+}
+function once<T>(wanted: Wanted, done: (made: T | null) => void) {
+  waiting.set(keyOf(wanted), made => done(made as T | null)); want(wanted);
   if (!worker) { waiting.delete(keyOf(wanted)); done(null); }
 }
+/** Has the forest's shapes made while the page loads, which then lie ready in grown.ts. Resolves when they do, or when there is no worker. */
+export const growTrees = () => new Promise<void>(go => { expect(true); once<Trees>({ trees: true }, trees => {
+  expect(false);
+  if (trees) bring(trees, (second, version, stamped) => new Promise(done => once({ second, version, stamped }, done)));
+  go();
+}); });
 /** Has a hiding place made, and says whether it is there. Null if there is no worker. */
 export function wantHideaway(word: string): boolean | null {
   want({ hideaway: word });
