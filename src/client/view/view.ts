@@ -323,7 +323,9 @@ export class View {
     shine(forest ? moment() : null, this.inHollow, this.deeps);
     if (!forest) return;
     const reach = Math.hypot(this.tall * this.width / this.height, this.tall * 1.6) / 2, far = (l: Lamp) => Math.hypot(l.x - x, l.z - z) - l.wide * FADE;
-    const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps, ...this.lamps].filter(l => far(l) < reach).map(l => forest.inWind(l)).sort((a, b) => far(a) - far(b));
+    const lit: { lamp: Lamp; away: number }[] = [];
+    for (const all of [forest.lamps(), this.objects.lamps, this.things.lamps, this.lamps]) for (const lamp of all) { const away = far(lamp); if (away < reach) lit.push({ lamp, away }); }
+    const lamps = lit.sort((a, b) => a.away - b.away).map(({ lamp }) => forest.inWind(lamp));
     lightLamps([...people.map(p => ({ x: p.x, y: 0.5 + heightAt(p.x, p.z, p.story ?? 0), z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
     showMoons(forest.moonsNear(x, z));
   }

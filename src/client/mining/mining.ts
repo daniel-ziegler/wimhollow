@@ -611,7 +611,7 @@ export class Mining implements Scene {
   }
   private drawRocks() {
     const { now } = this;
-    const lively = [...this.rocks.values()].some(r => r.bursts !== null || now - r.grown < 600);
+    const lively = this.around.some(r => r.bursts !== null || now - r.grown < 600); // none of the others is drawn
     if (!this.moved && !lively) return;
     this.moved = lively;
     const places = new Map<Batch, { at: THREE.Matrix4[]; ids: number[] }>(), tip = new THREE.Vector3();
