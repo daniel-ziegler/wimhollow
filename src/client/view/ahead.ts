@@ -14,6 +14,15 @@ export function hurry(ms: number): number {
   return added ? 1 - jobs.length / added : 1;
 }
 
+/** Does these one after another for as long as something is on its way, and stops once it is there. */
+export async function meanwhile(comes: Promise<unknown>, work: readonly (() => unknown)[]) {
+  let here = false;
+  const over = () => { here = true; };
+  void comes.then(over, over);
+  // The first moment goes to whatever has arrived already.
+  for (const part of work) { await new Promise(go => setTimeout(go, 0)); if (here) return; try { part(); } catch (error) { reportError(error); } }
+}
+
 /** Does all parts of something at once. */
 export function finished<T>(work: Generator<void, T>): T { for (;;) { const part = work.next(); if (part.done) return part.value; } }
 

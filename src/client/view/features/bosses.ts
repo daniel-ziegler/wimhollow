@@ -86,6 +86,11 @@ const SIZE: Record<BossKind, { wide: number; out: number; high: number; make: (l
   bellwether: { wide: 1.7, out: 1.55, high: 1.15, make: () => (REMADE.on ? new TollstormFigure() : new BellwetherFigure()).fuse() }, seamantis: { wide: 1.3, out: 1.05, high: 1.2, make: last => new SeamantisFigure(last ? 'last' : 'usual').fuse() },
   knightshift: { wide: 0.7, out: 0.45, high: 1.35, make: () => new KnightshiftFigure().fuse() }, snufferer: { wide: 1.9, out: 1.4, high: 2, make: () => new PandragonFigure().fuse() },
 };
+/** One of each boss that waits somewhere, made while the page waits for the land (main.ts). The world tells of all of them in its first moment. */
+const ready = new Map<BossKind, BossFigure>();
+export const BOSSES = (Object.keys(SIZE) as BossKind[]).map(kind => () => { if (!ready.has(kind)) ready.set(kind, SIZE[kind].make(false)); });
+/** That one goes to whoever asks first. Later ones are made anew, because each fight changes its own. */
+function bossFigure(kind: BossKind, last: boolean): BossFigure { const had = last ? undefined : ready.get(kind); if (had) ready.delete(kind); return had ?? SIZE[kind].make(last); }
 /** The silk bursts this long after she has begun to move in it, in seconds. */
 const BURSTS = 0.35, /** Above the grass of the mountain, which is a little uneven. */ OVER = 0.07, SEEN = 40, SIDES = 96;
 /** Someone's shadow that stands up: the shape of a player, violet with a pale hem, a black face and bright eyes, so that nobody takes it for a friend or for a shadow on the ground. */
@@ -574,7 +579,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       const m = message as BossNews;
       switch (m.t) {
         case 'boss': {
-          if (!figure) { clear(); figure = SIZE[kind].make(m.more.last === true); group.add(figure.group); fade = figure instanceof PandragonFigure ? fading(figure.group, BOSS_LINE, figure.flash) : null; behind = new Opening(); if (figure instanceof KnightshiftFigure) { cutter = new BladeTrail(figure, LIT_SWINGS); light = new LightTrail(); group.add(light.mesh); } if (figure instanceof SeamantisFigure) cutter = new BladeTrail(figure, SCISSORED); if (m.more.last === true) { twin = new SeamantisFigure('shadow').fuse(); veil(twin.group, BOSS_LINE, 0.7); twinCutter = new BladeTrail(twin, SCISSORED); glow = new BladeGlow(); group.add(glow.mesh); twin.group.visible = false; group.add(twin.group); } at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; gap = 100; } else if (news) { before = between(performance.now()); gap = Math.min(150, Math.max(60, gap + (performance.now() - heard - gap) * 0.2)); }
+          if (!figure) { clear(); figure = bossFigure(kind, m.more.last === true); group.add(figure.group); fade = figure instanceof PandragonFigure ? fading(figure.group, BOSS_LINE, figure.flash) : null; behind = new Opening(); if (figure instanceof KnightshiftFigure) { cutter = new BladeTrail(figure, LIT_SWINGS); light = new LightTrail(); group.add(light.mesh); } if (figure instanceof SeamantisFigure) cutter = new BladeTrail(figure, SCISSORED); if (m.more.last === true) { twin = new SeamantisFigure('shadow').fuse(); veil(twin.group, BOSS_LINE, 0.7); twinCutter = new BladeTrail(twin, SCISSORED); glow = new BladeGlow(); group.add(glow.mesh); twin.group.visible = false; group.add(twin.group); } at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; gap = 100; } else if (news) { before = between(performance.now()); gap = Math.min(150, Math.max(60, gap + (performance.now() - heard - gap) * 0.2)); }
           if (news && performance.now() - heard > 320) again = performance.now();
           news = m; heard = performance.now();
           if (m.act === 'home') { open = false; if (kind === 'seamantis' && !silk) { silk = new SilkFigure(); group.add(silk.group); } } else if (m.act !== 'rise') open = true;

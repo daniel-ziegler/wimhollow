@@ -128,7 +128,7 @@ export class Drops {
   }
   frame(look: Look, hurried: boolean) {
     this.missing = 0;
-    const until = performance.now() + (hurried ? 24 : 2), wide = Math.hypot(look.wide, look.tall / 0.643) / 2;
+    const until = performance.now() + (hurried ? 100 : 2), wide = Math.hypot(look.wide, look.tall / 0.643) / 2;
     for (const part of this.parts) {
       if (!part.job || Math.hypot(part.x - look.focus.x, part.z - look.focus.z) > wide + part.reach + SOON) continue;
       while (part.job && performance.now() < until) if (part.job.next().done) part.job = null;
