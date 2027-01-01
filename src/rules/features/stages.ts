@@ -282,8 +282,9 @@ function buildCamp(adventure: Adventure, step: GuideStep) {
   };
   if (at(step) > at('bench')) put('workbench', CAMP.x, CAMP.z);
   if (at(step) <= at('chest')) return;
-  put('planter', CAMP.x + 2.4, CAMP.z - 0.4, { crop: 'gem', stage: 3 }); put('storage_chest', CAMP.x - 2.2, CAMP.z + 0.6);
-  for (const x of [-1, 0, 1]) put('wall', CAMP.x + x, CAMP.z - 2);
+  put('planter', CAMP.x + 2.4, CAMP.z - 0.4, { crop: 'gem', stage: 3 }); put('storage_chest', CAMP.x + 3.4, CAMP.z - 1.8);
+  // In the middle of an edge between two tiles, or each piece turns by itself and they stand apart.
+  for (const x of [-1, 0, 1]) put('wall', Math.floor(CAMP.x) + 0.5 + x, Math.round(CAMP.z - 2));
 }
 
 /**
