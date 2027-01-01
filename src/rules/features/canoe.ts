@@ -135,6 +135,14 @@ function land(adventure: Adventure, player: Player, ride: Under) {
   if (!adventure.recall(rodeNote(adventure, player))) adventure.remember(rodeNote(adventure, player), true);
 }
 
+/** Why no canoe can lie here. Someone took a brook for the river and tried five times, so other water says that it's the wrong one. */
+function whyNot({ land: { map } }: Adventure, x: number, z: number): string {
+  const river = map.wild?.river, lane = river && laneOf(river), on = lane && onLane(lane, x, z);
+  if (on && Math.abs(on.off) < REACHES) return on.at < river.ride!.from ? 'The river is too wild for a canoe here. Try further down.' : 'There is no room for a canoe here. Try a little further along.';
+  // Brooks, ponds and the sea are all further away than that.
+  return !map.wild || map.wild.shore(x, z) >= 0 || (on && Math.abs(on.off) < 20) ? 'A canoe goes on the river.' : 'This isn’t the right water for a canoe. Wim knows the way to the big river.';
+}
+
 export const canoe: Feature = {
   gear: true,
   open(adventure) { for (const thing of adventure.thingsOf('canoe')) if (thing.state.ridden) adventure.change(thing, { ridden: false }); },
@@ -164,7 +172,7 @@ export const canoe: Feature = {
   useItem: {
     canoe(adventure, player, { x, z }) {
       const spot = canoeSpot(adventure.land, x, z);
-      if (!spot) { const river = adventure.land.map.wild?.river, lane = river && laneOf(river), on = lane && onLane(lane, x, z); adventure.say(player, on && Math.abs(on.off) < REACHES && on.at < river.ride!.from ? 'The river is too wild for a canoe here. Try further down.' : 'A canoe goes on the river.'); return; }
+      if (!spot) { adventure.say(player, whyNot(adventure, x, z)); return; }
       if (adventure.take(player, { canoe: 1 })) adventure.add('canoe', spot.x, spot.z, { turn: round(spot.way / QUARTER) });
     },
   },

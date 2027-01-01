@@ -20,6 +20,8 @@ export interface ThingShape {
   opens?: boolean;
   /** More looks to draw with it. */
   also?(thing: Thing, beside: Beside): readonly { look: string }[];
+  /** For shapes that a worker makes beside the game: asks for one and says whether it is there. Null where there is no worker, so that `draw` makes it. close: it stands where people see it. hurried: the loading screen covers the world. */
+  later?(look: string, close: boolean, hurried: boolean): boolean | null;
   /** Its shape for each look, standing at 0,0 and facing +z. Runs once for each look. `glow` is drawn bright, also in the dark. `paint` is for a solid shape with a paint of its own. */
   draw(look: string): { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry; paint?: THREE.Material };
 }

@@ -48,6 +48,13 @@ export class MiningSounds {
     if (rings) this.bell(t + 0.006, NOTES[Math.min(Math.max(step, 0) + 2, 7)]! * 2, 0.07 + 0.05 * hard, 1.5);
     this.patter(t + 0.07, 3 + hard * 2, 0.12, 0.1);
   }
+  /** Too hard: a high, sour clink that doesn't ring on, and the handle that rattles after it. */
+  clinks() {
+    const t = this.time; if (t === null) return; const p = 0.97 + Math.random() * 0.06;
+    this.hiss(t, 0.02, 7200, 4200, 0.7, 0.001); this.tone(t, 0.06, 260 * p, 120, 0.45);
+    for (const [f, v, l] of [[2310, 0.2, 0.2], [3390, 0.15, 0.15], [5170, 0.08, 0.1]] as const) this.tone(t, l, f * p, f * p * 0.94, v, 'triangle');
+    for (let i = 0; i < 4; i++) this.hiss(t + 0.06 + i * 0.038, 0.022, 1300 - i * 140, 700, 0.16 * (1 - i / 5), 0.001, 5);
+  }
   /** On top of a good blow: a bright bell, its fifth and its octave, and a shimmer. */
   perfect(step: number) { const t = this.time; if (t === null) return; const f = NOTES[Math.min(Math.max(step, 0), 7)]!; [2, 3, 4].forEach((k, i) => this.bell(t + 0.02 + i * 0.045, f * k, 0.15 - i * 0.03, 1.1)); this.hiss(t + 0.02, 0.35, 6500, 9000, 0.07, 0.02, 2); }
   /** Small stones that land. */

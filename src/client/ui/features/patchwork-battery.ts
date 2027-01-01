@@ -10,6 +10,7 @@ const Q = 64, INK = '#1d1830';
 /** The colors of the energy bar at the top right: its shell, its light and its shade. */
 const CHARGE: Record<Energy, { color: string; lit: string; deep: string }> = {
   yellow: { color: '#ffd23f', lit: '#fff3b8', deep: '#d98a1f' }, blue: { color: '#4aa8ff', lit: '#d6efff', deep: '#2468bd' },
+  white: { color: '#dfe7fb', lit: '#ffffff', deep: '#8496c6' },
 };
 /** The cloth of a cell, light and in the color of its energy. sewn: with a line of thread, where no shell runs around it. */
 export const cellBack = (cells: readonly Cell[], kind: Energy, sewn: boolean) => cellCloth(cells, clothOf(kind), sewn ? CHARGE[kind].deep : null);

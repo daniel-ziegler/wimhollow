@@ -5,6 +5,7 @@ import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { kindOf } from '../../../rules/features/kinds';
 import { BARK, BARKGUARD, rushOf, slamOf } from '../../../rules/features/kinds/barkguard';
+import { tells } from '../../../rules/features/kinds/tells';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import { even, petal, type Egg } from '../face';
@@ -61,6 +62,12 @@ function shapes() {
 }
 let made: ReturnType<typeof shapes> | null = null;
 
+/** How it heaves its shield up before it slams it down, without a mark on the ground (kinds/tells.ts): it ducks for `dips`, and `rises` later it stands on the tips of its roots with the door above its crown. */
+const HEAVES = { dips: 130, rises: 260, rise: 1.18, tip: -0.5, pitch: -0.34, up: 0.16, tall: 0.12 };
+const heaving = new Set<number>();
+/** Its health bar goes above the door while that is up. */
+export const tallOfBark = (imp: SeenImp) => (heaving.has(imp.id) ? 2.75 : 1.6);
+
 export class BarkguardFigure extends Beast {
   private readonly whole; private readonly trunk; private readonly front; private readonly shield; private readonly arms: THREE.Group[]; private readonly feet: THREE.Group[]; private readonly faces: Record<Look, THREE.Group>;
   private stride = 0; private pitch = 0; private rise = 0; private out = 0; private tip = 0;
@@ -83,10 +90,10 @@ export class BarkguardFigure extends Beast {
     const { state, t } = imp, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, go = clamp(imp.speed / 2), { slam, rush: run } = BARK;
     this.stride += imp.speed * seconds * 3.1;
     /** rise: how high it lifts the shield. out: how far ahead it is. tip: how far the shield leans over. */
-    let pitch = 0, rise = 0.02 * Math.sin(time * 2), out = 0, tip = 0, up = Math.abs(Math.sin(this.stride)) * 0.05 * go, roll = Math.sin(this.stride) * 0.09 * go, size = 1, hot = 0, look: Look = 'calm', rush = 11;
+    let pitch = 0, rise = 0.02 * Math.sin(time * 2), out = 0, tip = 0, up = Math.abs(Math.sin(this.stride)) * 0.05 * go, roll = Math.sin(this.stride) * 0.09 * go, size = 1, hot = 0, look: Look = 'calm', rush = 11, heaves = 0;
     switch (state) {
       case 'chase': look = 'cross'; break;
-      case 'wind': { const e = out3(clamp(t / (slam.wind * 0.7))), late = clamp((t - slam.wind + 160) / 160); rise = 0.62 * e; tip = -0.35 * e; pitch = -0.22 * e; look = 'cross'; hot = late ? 0.38 : 0.08 * e; roll = Math.sin(t * 0.05) * 0.025 * e; rush = 14; break; }
+      case 'wind': { if (tells('barkguard')) { const dip = Math.sin(clamp(t / HEAVES.dips) * Math.PI), high = out3(clamp((t - HEAVES.dips * 0.6) / HEAVES.rises)); heaves = high; rise = HEAVES.rise * high; tip = 0.15 * dip + HEAVES.tip * high; pitch = 0.2 * dip + HEAVES.pitch * high; up = HEAVES.up * high; size = 1; look = 'cross'; hot = t > slam.wind - 160 ? 0.2 : 0; roll = Math.sin(t * 0.04) * 0.03 * high; rush = 26; break; } const e = out3(clamp(t / (slam.wind * 0.7))), late = clamp((t - slam.wind + 160) / 160); rise = 0.62 * e; tip = -0.35 * e; pitch = -0.22 * e; look = 'cross'; hot = late ? 0.38 : 0.08 * e; roll = Math.sin(t * 0.05) * 0.025 * e; rush = 14; break; }
       case 'slash': rise = 0; out = 0.12; tip = 1.2; pitch = 0.32; look = 'cross'; rush = 48; break;
       case 'crouch': { const e = out3(clamp(t / (run.wind - run.lock))); out = -0.12 * e; pitch = 0.2 * e; rise = -0.03; look = 'cross'; hot = t > run.wind - run.lock ? 0.4 : 0.1 * e; roll = Math.sin(t * 0.045) * 0.05 * e; rush = 18; break; }
       case 'spring': out = 0.2; pitch = 0.36; tip = 0.12; up = 0.08 * Math.abs(Math.sin(t * 0.03)); look = 'cross'; rush = 36; break;
@@ -98,7 +105,8 @@ export class BarkguardFigure extends Beast {
       default:
     }
     const ease = Math.min(1, seconds * rush); this.pitch += (pitch - this.pitch) * ease; this.rise += (rise - this.rise) * ease; this.out += (out - this.out) * ease; this.tip += (tip - this.tip) * ease;
-    const jolt = sinceHit < 0.5 ? reactsFor(imp).squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 32) : 0, tall = 1 - 0.08 * jolt, full = Math.max(0.01, size);
+    const jolt = sinceHit < 0.5 ? reactsFor(imp).squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 32) : 0, tall = 1 - 0.08 * jolt + HEAVES.tall * heaves, full = Math.max(0.01, size);
+    if (heaves > 0.3) heaving.add(imp.id); else heaving.delete(imp.id);
     this.group.visible = size > 0.01; this.group.position.set(imp.x, 0, imp.z); this.group.rotation.y = imp.facing; this.group.scale.set(full / Math.sqrt(tall), full * tall, full / Math.sqrt(tall));
     this.whole.position.y = up; this.whole.rotation.z = roll; this.trunk.rotation.x = this.pitch;
     // The shield turns over its lower edge, and gives a little with every hit.
@@ -116,6 +124,7 @@ export class BarkguardFigure extends Beast {
 /** The fan in front of it that its shield comes down on, and the way that it runs. */
 export function barkStrip(imp: SeenImp): Strip | null {
   const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, { state, t } = imp, { slam, rush } = BARK;
+  if (tells('barkguard') && (state === 'wind' || state === 'slash')) return null;
   if (state === 'wind' || state === 'slash') { const { far, arc } = slamOf(reach), fan = { long: far, wide: 0, arc }; return state === 'wind' ? { ...fan, fill: clamp(t / (slam.wind + 40)), show: clamp(t / 110), aims: true } : { ...fan, fill: 1, show: 1 - clamp(mix(-0.5, 1, t / slam.down)), aims: false }; }
   const strip = { ...rushOf(size, reach), look: 'charge' as const };
   return state === 'crouch' ? { ...strip, fill: clamp(t / (rush.wind - 60)), show: clamp(t / 110), aims: true } : state === 'spring' ? { ...strip, fill: 1, show: 1 - clamp(t / rush.run), aims: false } : null;

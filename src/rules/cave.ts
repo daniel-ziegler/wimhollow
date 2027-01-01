@@ -9,7 +9,7 @@ import type { Player } from './world';
 
 type Spot = { x: number; z: number };
 /** An old puzzle with a cave under it, which comes up where the puzzle was. board and place are the garden's (features/puzzle-places.ts). x and z are for a puzzle that lies elsewhere than the land says. */
-export interface Cave { readonly board: string; readonly place: string; readonly x?: number; readonly z?: number; /** Its sign isn't there before somebody has beaten the Wartlock. */ readonly after?: 'wartlock'; /** What everyone gets once somebody has opened what stands inside, besides what the puzzle teaches. */ readonly gives?: Items; readonly learns?: readonly RecipeId[] }
+export interface Cave { readonly board: string; readonly place: string; readonly x?: number; readonly z?: number; /** Its sign isn't there before somebody has beaten the Wartlock. */ readonly after?: 'wartlock'; /** What everyone gets once somebody has opened what stands inside, besides what the puzzle teaches. */ readonly gives?: Items; readonly learns?: readonly RecipeId[]; /** About where the goals send people with the canoe from it (`towardsRiver` in features/canoe.ts), where no enemies live. */ readonly river?: Spot }
 /** A puzzle that lies in the ground, a fence garden or stacked stones, with the middle of its round stone and how wide it is there without the edge (PAST). id: a garden's board, or the place of the stones. */
 export interface Old extends Spot { readonly id: string; readonly wide: number; readonly deep: number; readonly cave: Cave; readonly stones?: true }
 /** Set once they got what the cave of this board keeps. */
@@ -19,7 +19,7 @@ export const gotNote = (adventure: Adventure, player: Player, board: string) => 
 export const CAVES: readonly Cave[] = [
   { board: 'even-2', place: 'garden18' },
   // In the open ground west of the Wartlock, on the way from there to the river.
-  { board: 'more-2', place: 'garden4', x: 288, z: 278.5, after: 'wartlock', gives: { canoe: 1 }, learns: ['canoe'] },
+  { board: 'more-2', place: 'garden4', x: 288, z: 278.5, after: 'wartlock', gives: { canoe: 1 }, learns: ['canoe'], river: { x: 157, z: 327 } },
   // The last puzzle of the first trail.
   { board: 'glen', place: 'garden3', gives: { golden_acorn: 1 }, learns: ['workbench', 'builders_wand'] },
 ];
@@ -40,7 +40,7 @@ export const MOUTH = { wide: 0.72, z: 1.95 } as const;
 /** Where its two doors stand while they are open, on both sides of the way in. The front of the stones beside the door covers the rest of them. */
 const DOORS = [{ x: 1.1, z: 2.63 }, { x: 1.17, z: 2.84 }], DOOR_THICK = 0.13;
 /** The old machine in the middle, which people read. */
-export const MACHINE = { radius: 0.66, reach: 2 } as const;
+export const MACHINE = { radius: 0.66, reach: 2.4 } as const;
 
 export const fromCave = (at: Spot, x: number, z: number): Spot => ({ x: at.x + x * Math.cos(FRONT) + z * Math.sin(FRONT), z: at.z - x * Math.sin(FRONT) + z * Math.cos(FRONT) });
 /** Whether someone there is in the room. The doorway itself isn't part of it. */
@@ -93,3 +93,8 @@ export function keepWalls(land: Land, body: object | null, caves: readonly { rea
   if (body) land.cavesOf.set(body, walls); else land.caves = walls;
 }
 const keys = new WeakMap<Land, WeakMap<object, string>>();
+
+/** The later caves of the first trail have names of their own, because people took the second for the one they had been in. */
+const CALLED: { readonly [puzzle: string]: string } = { pen: 'Look inside the second cave', glen: 'Look inside the third cave' };
+/** What a goal and Wim call going into the cave of this puzzle. */
+export const lookInside = (puzzle: string): string => CALLED[puzzle] ?? 'Look inside the old cave';

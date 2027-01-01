@@ -26,7 +26,8 @@ export interface Waystone extends Spot {
 export const WAYSTONES = {
   falls: { name: 'Waterfall', x: 39.5, z: 59.2, of: ['start'] },
   silk: { name: 'Silk Glade', x: 137.5, z: 110.5, of: ['start'] },
-  beach: { name: 'Ondalo’s Beach', x: 18.2, z: 211.1, of: [], free: true, amongCanoes: true },
+  // Also for the north of the Giant Trees around it, where the way to the market begins. Their own stone is 300 tiles further south.
+  beach: { name: 'Ondalo’s Beach', x: 18.2, z: 211.1, of: ['giants'], free: true, amongCanoes: true },
   woods: { name: 'Near Woods', x: 202.5, z: 171.5, of: [] },
   hollow: { name: 'Mushroom Hollow', x: 264.5, z: 231.5, of: ['hollow'] },
   giants: { name: 'Giant Trees', x: 97.5, z: 556.5, of: ['giants'] },

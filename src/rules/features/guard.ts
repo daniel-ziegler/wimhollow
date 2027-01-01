@@ -7,7 +7,7 @@ import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { grudgesOf, type Aggro } from './grudges';
 
-/** What everyone has in their off-hand, and who has aggro. Sent whenever any of it changes. */
+/** What everyone has in their off-hand, every red line, and who has aggro. Sent whenever any of it changes. */
 export interface GuardNews { offhand: [who: number, item: ItemId][]; /** Whom each enemy goes for, and who may be next. */ aggro: Aggro[] }
 const told = new WeakMap<Adventure, string>();
 

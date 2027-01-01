@@ -3,9 +3,10 @@
 import type { Adventure } from '../adventure';
 import { RARE_WOODS, RARITIES as IN_TREES } from '../chopping';
 import { onYard } from '../craft-yard';
+import { giveOutfits } from './outfits';
 import { HOMES, type HomeId } from '../planters';
 import { CROP_IDS, cropOf, lovesShade, RIPE, WILD_KINDS } from '../crops';
-import { isItemId, isRecipeId, itemInfo, itemsOf, listItems, recipesOf, TOOLS, toolSlotOf, type ItemId, type Items, type RecipeId } from '../items';
+import { isItemId, isOnTrial, isRecipeId, itemInfo, itemsOf, listItems, recipesOf, TOOLS, toolSlotOf, type ItemId, type Items, type RecipeId } from '../items';
 import { ORES, type Ore } from '../mining';
 import type { Thing, ThingKind } from '../things';
 import type { Player } from '../world';
@@ -16,7 +17,7 @@ import { DISH_IDS, EMPTY_BOOK } from '../dishes';
 import { emptyBar, hasPlaced } from './bag';
 import { hastenTrees, wish as fromTrees } from './chopping';
 import { spawnFoe } from './combat';
-import { alwaysBoost, loseLadle, setSkill, skillOf, writeBook } from './cooking';
+import { alwaysBoost, giveBook, loseLadle, setSkill, skillOf, writeBook } from './cooking';
 import { farming } from './farming';
 import { begins } from './garden';
 import { gardenerPace } from './ghost-gardener';
@@ -25,6 +26,7 @@ import { chestsBeside, ghostPace } from './ghost-cook';
 import { putIn } from './storage';
 import { BACK_AFTER_MS } from './gathering';
 import { wish as fromRocks } from './mining';
+import { setPulling } from './pulling';
 import { hastenRequests } from './requests';
 import { levelOf, readyAt } from './levels';
 import { lay } from './patchwork';
@@ -42,7 +44,7 @@ const RARE_AT: readonly (readonly [right: number, up: number])[] = [[-14.5, 6], 
 /** How much faster than usual things grow, and come back. */
 export const SPEEDS = [1, 10, 100] as const;
 /** What the page can ask for. dishes: which the recipe book shows, almost: all but the Dewberry Compote. ready: one of READY below. foe: an enemy comes, for what a dish does in a fight. knows: only these recipes. find: this falls out of every rock and tree, and null is as usual. tool: this one, and none of the others of its kind. */
-export type YardAsk = { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'almost' | 'none' } | { ready: ReadyId } | { /** You are at this level of it, with nothing picked. */ craft: Craft; level: number } | { foe: true } | { /** A new shrine beside you, and you are at this level with the XP for the next (client/ui/level-up.ts). */ shrine: number };
+export type YardAsk = { /** What grows is pulled out of the ground, or taken at once. */ pulls: boolean } | { /** You have the recipe book, with its first dishes. */ book: true } | { outfits: true } | { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'almost' | 'none' } | { ready: ReadyId } | { /** You are at this level of it, with nothing picked. */ craft: Craft; level: number } | { foe: true } | { /** A new shrine beside you, and you are at this level with the XP for the next (client/ui/level-up.ts). */ shrine: number };
 
 /** The boards of the stages where people have their first level-up, and a later one (stages.ts). */
 const SEWN: Record<'first' | 'later', Pick<Board, 'spaces' | 'pieces'>> = {
@@ -131,7 +133,7 @@ const putOn = (adventure: Adventure): Put => (kind, { x, z }, state = {}) => { f
 /** What lies around, two of each, down the screen at the left, and a wild plant of each kind: whatever of it isn't there. Elsewhere what people can plant is gone for good once it is picked. */
 function layWild(adventure: Adventure, put: Put) {
   const lay: Put = (kind, at, state) => [...adventure.thingsOf(kind)].find(t => Math.hypot(t.x - at.x, t.z - at.z) < 0.1) ?? put(kind, at, state);
-  (Object.keys(BACK_AFTER_MS) as ItemId[]).forEach((item, i) => { for (const n of [0, 1]) lay('pickup', onYard(-6.7 + (i % 5) * 1.5 + n * 0.7, -1.6 - Math.floor(i / 5) * 1.9 - n * 0.3), { item }); });
+  (Object.keys(BACK_AFTER_MS) as ItemId[]).filter(item => !isOnTrial(item)).forEach((item, i) => { for (const n of [0, 1]) lay('pickup', onYard(-6.7 + (i % 5) * 1.5 + n * 0.7, -1.6 - Math.floor(i / 5) * 1.9 - n * 0.3), { item }); });
   WILD_KINDS.forEach((kind, i) => lay(kind, onYard(-9.6 + (i % 5) * 1.5, -5.6 - Math.floor(i / 5) * 1.8)));
 }
 
@@ -143,7 +145,7 @@ export function layYard(adventure: Adventure) {
   const put = putOn(adventure);
   for (const [kind, right, up, state] of STATIONS) put(kind, onYard(right, up), state);
   // Two of each rock, the easy ones closest.
-  (Object.keys(ORES) as Ore[]).forEach((ore, i) => { for (const row of [0, 1]) put('ore_rock', onYard((i < 3 ? 4 : 7.8) + row * 1.7, 0.2 + i % 3 * 1.9), { ore, shape: (i + row) % 3 }); });
+  (Object.keys(ORES) as Ore[]).forEach((ore, i) => { for (const row of [0, 1]) put('ore_rock', onYard((i < 3 ? 4 : 7.8) + row * 1.7, (i < 3 ? 0.2 : 2.1) + i % 3 * 1.9), { ore, shape: (i + row) % 3 }); });
   RARE_WOODS.forEach((wood, i) => put('rare_tree', onYard(...RARE_AT[i]!), { wood }));
   layWild(adventure, put);
   // Beside the pond: a plot to plant in, and a ripe one of every crop.
@@ -164,7 +166,7 @@ export function layYard(adventure: Adventure) {
 }
 
 /** As if so much more time had gone by for whatever grows or comes back. */
-function hasten(adventure: Adventure, ms: number) {
+export function hasten(adventure: Adventure, ms: number) {
   const { now } = adventure;
   for (const thing of [...adventure.things.values()]) {
     if (!GROWS.includes(thing.kind)) continue;
@@ -199,8 +201,10 @@ const amounts = (value: unknown): Items => Object.fromEntries(Object.entries(val
 
 export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
   if ('back' in ask) { hasten(adventure, LONG); layWild(adventure, putOn(adventure)); }
+  if ('book' in ask && giveBook(adventure, player)) adventure.news('cooking', { has: true }, player);
+  if ('outfits' in ask) giveOutfits(adventure, player);
   if ('again' in ask) layYard(adventure);
-  if ('empty' in ask) { adventure.take(player, adventure.bag(player)); emptyBar(adventure, player); }
+  if ('empty' in ask) { alwaysBoost(adventure, false); adventure.take(player, adventure.bag(player)); emptyBar(adventure, player); }
   if ('speed' in ask) stateOf(adventure).speed = Math.min(1000, Math.max(1, Number(ask.speed) || 1));
   if ('find' in ask) {
     // Rocks have only two kinds of finds, so they give the nearest.
@@ -217,6 +221,7 @@ export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
   if ('ready' in ask && Object.hasOwn(READY, ask.ready)) getReady(adventure, player, ask.ready);
   if ('craft' in ask && isCraft(ask.craft)) { const { craft } = ask, from = FROM[craft][ask.level - 1]; if (from !== undefined) { keepPicked(adventure, player, pickedBy(adventure, player).filter(id => KNACKS[id].craft !== craft)); if (craft === 'cooking') setSkill(adventure, player, { learned: from, made: skillOf(adventure, player).made }); else setLearned(adventure, player, craft, from); } }
   if ('foe' in ask) [0, 1, 2, 3, 4, 5, 6, 7].some(i => spawnFoe(adventure, 'cub', player.x - Math.cos(i * 0.8) * 3, player.z + Math.sin(i * 0.8) * 3));
+  if ('pulls' in ask) setPulling(adventure, ask.pulls === true);
   if ('shrine' in ask) putShrine(adventure, player, Math.min(9, Math.max(1, Math.floor(Number(ask.shrine)) || 1)));
   if ('tool' in ask && isItemId(ask.tool)) hold(adventure, player, ask.tool);
   if ('give' in ask) { const items = amounts(ask.give); if (listItems(items).length) adventure.give(player, items); }

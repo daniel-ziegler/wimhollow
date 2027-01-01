@@ -1,0 +1,13 @@
+/* The songs of a Moonwood Harp that you feel, below your face like the food. */
+#tracks > #songs { display: flex; justify-content: flex-end; gap: .5rem; margin: .1rem .1rem .15rem 0; }
+#tracks > #songs[hidden] { display: none; }
+#songs > span { display: block; width: 2.9rem; height: 2.9rem; pointer-events: auto; animation: song-comes .3s cubic-bezier(.2, 1.6, .4, 1); }
+#songs > span:focus-visible { outline: 3px solid #fff8e4; outline-offset: 2px; border-radius: 50%; }
+#songs svg { width: 100%; height: 100%; overflow: visible; }
+#songs .strong svg { animation: song-beats .4s ease-in-out infinite alternate; }
+#songs .ends { opacity: .6; }
+.right-click .right-art, .ability .right-art { overflow: visible; }
+@keyframes song-comes { from { transform: scale(.3); opacity: 0; } }
+@keyframes song-beats { to { transform: scale(1.14); } }
+@media (max-width: 740px), (max-height: 500px) { #songs > span { width: 2.5rem; height: 2.5rem; } }
+@media (prefers-reduced-motion: reduce) { #songs > span, #songs .strong svg { animation: none; } }

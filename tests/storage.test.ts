@@ -2,9 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { slotsOf } from '../src/rules/features/bag';
+import { piecesOf } from '../src/rules/features/first-room';
 import { contents, stored } from '../src/rules/features/storage';
 import { DEFENDED, RAID_AT, RAIDS } from '../src/rules/features/waves';
-import { stackOf } from '../src/rules/items';
+import { inUse, itemInfo, ITEM_IDS, slotsIn, stackOf, takesSpace, wearOf, type Items } from '../src/rules/items';
 import type { WorldMap } from '../src/rules/map';
 import { World } from '../src/rules/world';
 
@@ -55,11 +56,11 @@ describe('storage chests', () => {
   });
   it('leaves what somebody takes into the bag there, and still fills the bar when only that has room', () => {
     const { adventure, ada, chest, ask } = room(), bar = () => (adventure.recall(`bag:${adventure.key(ada)}`) as { bar: (string | null)[] }).bar.filter(Boolean);
-    adventure.give(ada, { reed: 1 }); adventure.step(); adventure.change(chest, { branch: 20, stone: stackOf('stone') * 13 });
+    adventure.give(ada, { reed: 1 }); adventure.step(); adventure.change(chest, { branch: 20, stone: stackOf('stone') * 19 });
     ask({ chest: chest.id, take: 'branch', count: 20, bag: true }); adventure.step();
     expect(adventure.bag(ada).branch).toBe(20); expect(bar()).toEqual(['reed']);
-    ask({ chest: chest.id, take: 'stone', count: stackOf('stone') * 13, bag: true }); adventure.step();
-    expect(adventure.bag(ada).stone).toBe(stackOf('stone') * 13); expect(contents(chest).stone).toBeUndefined(); expect(bar().length).toBe(3);
+    ask({ chest: chest.id, take: 'stone', count: stackOf('stone') * 19, bag: true }); adventure.step();
+    expect(adventure.bag(ada).stone).toBe(stackOf('stone') * 19); expect(contents(chest).stone).toBeUndefined(); expect(bar().length).toBe(3);
   });
   it('keeps what everyone has their own of, which people would get anew', () => {
     const { adventure, ada, chest, ask } = room();
@@ -84,6 +85,11 @@ describe('storage chests', () => {
     const { adventure, ada } = room(), chests = () => adventure.thingsOf('storage_chest');
     const pack = (id: number) => adventure.receive(ada, { t: 'ask', feature: 'placing', ask: { remove: id } });
     adventure.give(ada, { storage_chest: 1 });
+    // Not on open ground, only in a room.
+    adventure.receive(ada, { t: 'useItem', item: 'storage_chest', x: 13.4, z: 15.4 });
+    expect(chests()).toHaveLength(1);
+    for (const { kind, x, z, turn } of piecesOf({ x: 12, z: 14 })) adventure.add(kind, x, z, { turn });
+    adventure.moveTo(ada, 13.5, 16.4);
     for (let i = 0; i < 2; i++) adventure.receive(ada, { t: 'useItem', item: 'storage_chest', x: 13.4, z: 15.4 });
     expect(chests()).toHaveLength(2); expect(adventure.bag(ada)).toEqual({});
     const mine = chests()[1]!;
@@ -106,6 +112,18 @@ describe('storage chests', () => {
   });
 });
 
+describe('crafting from chests by the workbench', () => {
+  it('takes from the inventory first and the rest from chests it can reach, exactly what it costs, or nothing', () => {
+    const { adventure, ada, chest } = room(), make = (count: number) => adventure.receive(ada, { t: 'ask', feature: 'crafting', ask: { make: 'thorn_sword', count } });
+    adventure.add('workbench', 14, 15); const far = adventure.add('storage_chest', 25, 25); adventure.learn('thorn_sword');
+    adventure.give(ada, { glow_gem: 2, branch: 2 });
+    adventure.change(chest, { glow_gem: 4, thistle_tuft: 5 }); adventure.change(far, { branch: 50 });
+    make(1);
+    expect(adventure.bag(ada)).toEqual({ thorn_sword: 1 }); expect(contents(chest)).toEqual({ glow_gem: 3, thistle_tuft: 4 }); expect(contents(far)).toEqual({ branch: 50 });
+    make(1); expect(adventure.bag(ada)).toEqual({ thorn_sword: 1 }); expect(contents(chest)).toEqual({ glow_gem: 3, thistle_tuft: 4 });
+  });
+});
+
 describe('dropping things out of the bar', () => {
   function two() {
     const r = room(), ben = r.world.join('Ben', 0, { x: 18, z: 15, facing: 0 });
@@ -114,6 +132,27 @@ describe('dropping things out of the bar', () => {
     const bar = (who = r.ada) => (r.adventure.recall(`bag:${r.adventure.key(who)}`) as { bar: (string | null)[] } | undefined)?.bar.filter(Boolean);
     return { ...r, ben, drag, take, bar, piles: () => r.adventure.thingsOf('loot') };
   }
+
+  it('gives back what fell from a full inventory once there is room, all of it, to nobody else', () => {
+    const { adventure, ada, ben, piles } = two();
+    adventure.joined(ada); adventure.joined(ben);
+    adventure.give(ada, { stone: 5000 }); adventure.step();
+    const there = () => piles().reduce((sum, p) => sum + Number(p.state.count), 0), has = adventure.bag(ada).stone!;
+    expect(there()).toBe(5000 - has); expect(there()).toBeGreaterThan(0);
+    // It lies within reach of both, and only waits for the one it fell from.
+    ben.x = piles()[0]!.x; ben.z = piles()[0]!.z; for (let i = 0; i < 5; i++) adventure.step();
+    expect(adventure.bag(ben).stone).toBeUndefined(); expect(adventure.bag(ada).stone).toBe(has);
+    adventure.take(ada, { stone: 30 }); for (let i = 0; i < 5; i++) adventure.step();
+    expect(adventure.bag(ada).stone).toBe(has); expect(there()).toBe(5000 - has - 30);
+  });
+  it('never takes more kinds from the ground than there are slots', () => {
+    const { adventure, ada, piles } = two();
+    adventure.joined(ada);
+    const all: Items = Object.fromEntries(ITEM_IDS.filter(id => takesSpace(id) && id !== 'canoe' && !wearOf(id) && !itemInfo(id).own && !id.includes('_backpack')).slice(0, 60).map(id => [id, 1]));
+    adventure.give(ada, all); for (let i = 0; i < 80; i++) adventure.step();
+    const bag = adventure.bag(ada), { bar } = slotsOf(adventure, ada);
+    expect(inUse(bag, bar)).toBeLessThanOrEqual(slotsIn(bag, bar)); expect(piles().length).toBeGreaterThan(0);
+  });
 
   it('puts all of it in one pile, which waits until someone takes it, once', () => {
     const { adventure, ada, ben, drag, take, bar, piles } = two();

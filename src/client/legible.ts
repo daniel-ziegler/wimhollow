@@ -1,0 +1,27 @@
+// Ways to keep a busy fight clear, all of them on in the game. `&fights=before` shows it without them, and so does the one switch in the combat lab (/?test=busy-fight). What others do is in others.ts, and the room between enemies in rules/features/elbow-room.ts.
+import { ELBOW, setElbow } from '../rules/features/elbow-room';
+import { crowd, jolts } from './others';
+import { shaking } from './shaking';
+import { setShared, SHARED } from '../rules/features/kinds/shared-push';
+
+/** ring: one at your own feet in a fight, to find yourself by. honey: puddles of it are see-through, because nothing else covers as much ground. */
+export const legible: { ring: boolean; honey: boolean; /** What big bosses need, see `BIG_BOSS`. */ big: boolean } = { ring: true, honey: true, big: true };
+/** So that you see yourself and what a boss does while a full group is at it. Your own line shows through a boss too. Your hits light it up by `first` after `rests` milliseconds without one, and in between by `quick`: it is so large that a sword which never stops kept it all white. worn: how much shows of the fire, ice and so on that you leave on it. helps: how much of the pulses of light a friend's healing leaves on you, which hid you. In the address, as it was before: `&big=before`. */
+export const BIG_BOSS = { rests: 900, first: 0.6, quick: 0.3, worn: 0.6, helps: 0.35 };
+
+/** All that keeps a busy fight clear at once, but for how faint others are: that has a slider. */
+export function setClear(on: boolean) { legible.ring = legible.honey = legible.big = on; setElbow(on ? 1 : 0); setShared(on); crowd.few = shaking.calm = on; jolts.all = !on; }
+export const isClear = () => legible.ring && legible.honey && legible.big && ELBOW.much > 0 && crowd.few && shaking.calm;
+
+/** From the address, by main.ts: `&fights=before` for all of it, or `&ring=off`, `&honey=full`, `&apart=0`, `&big=before` and `&kicks=full`. */
+export function legibleOf(query: URLSearchParams) {
+  const apart = Number.parseFloat(query.get('apart') ?? '');
+  if (query.get('fights') === 'before') setClear(false);
+  if (query.has('ring')) legible.ring = query.get('ring') !== 'off';
+  if (query.has('honey')) legible.honey = query.get('honey') !== 'full';
+  if (query.has('big')) legible.big = query.get('big') !== 'before';
+  if (apart >= 0 && apart <= 2) setElbow(apart);
+  if (query.has('kicks')) setShared(query.get('kicks') !== 'full');
+}
+/** The same for a link, and nothing for what is as in the game. */
+export const legibleText = () => `${legible.ring ? '' : '&ring=off'}${legible.honey ? '' : '&honey=full'}${legible.big ? '' : '&big=before'}${ELBOW.much === 1 ? '' : `&apart=${ELBOW.much}`}${SHARED.on ? '' : '&kicks=full'}`;

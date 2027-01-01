@@ -13,6 +13,14 @@ export const GONE_ITEMS = {
   // Patches that did little that others don't, taken out to keep the Patchwork easy to learn.
   root_knot: { name: 'Root Knot', needs: { branch: 5, moon_moss: 2 } },
   twine: { name: 'Twine', needs: { reed: 6, soft_fur: 1 } },
+  // Taken out when elements began to spread to whatever touches their patch, because levels do what these did.
+  friendship_braid: { name: 'Friendship Braid', needs: { golden_silk: 3, reed: 4, soft_fur: 2, golden_leaf: 1, star_sapphire: 1 } },
+  acorn_cup: { name: 'Acorn Cup', needs: { golden_silk: 3, birch_wood: 2, bark_curl: 1, silver_acorn: 1, golden_leaf: 1 } },
+  rainbow_ribbon: { name: 'Rainbow Ribbon', needs: { golden_silk: 3, reed: 4, bell_petal: 1, sunstone: 1, star_sapphire: 1 } },
+  // Taken out because another patch does the same: the Quick Feather, the Clothespin and the Hourglass.
+  dragonfly: { name: 'Dragonfly', needs: { blue_silk: 3, reed: 4, whirl_feather: 2, owl_feather: 1 } },
+  clothesline: { name: 'Clothesline', needs: { violet_silk: 3, birch_wood: 4, reed: 4, red_resin: 1, silver_acorn: 1 } },
+  pocket_watch: { name: 'Pocket Watch', needs: { violet_silk: 2, amber: 4, wobble_stone: 3, star_iron: 1 } },
   // It made a weapon help friends. The weapon alone decides that now.
   helping_hand: { name: 'Helping Hand', needs: { thistle_tuft: 3, glow_gem: 1 } },
   // Plants, when each one that stayed got a buff of its own.
@@ -36,6 +44,8 @@ export const GONE_ITEMS = {
   buttered_squash: { name: 'Buttered Button Squash', needs: { roasted_squash: 1 } }, shining_buttered_squash: { name: 'Buttered Button Squash, boosted', needs: { shining_roasted_squash: 1 } },
   truffle_rounds: { name: 'Golden Moon Truffle Rounds', needs: { morel_skewers: 1 } }, shining_truffle_rounds: { name: 'Golden Moon Truffle Rounds, boosted', needs: { shining_morel_skewers: 1 } },
   gourd_puree: { name: 'Lantern Gourd Purée', needs: { baked_acorn_squash: 1 } }, shining_gourd_puree: { name: 'Lantern Gourd Purée, boosted', needs: { shining_baked_acorn_squash: 1 } },
+  // Bags for what people gather, for some days in the lab. Tobias decided that everything goes into the one inventory.
+  gather_bag: { name: 'Gatherer’s Bag', needs: { brook_flax: 4, branch: 8 } }, gather_bag_amber: { name: 'Amber Gatherer’s Bag', needs: { brook_flax: 12, branch: 8, amber: 5 } }, gather_bag_silver: { name: 'Silver Gatherer’s Bag', needs: { brook_flax: 24, branch: 8, amber: 5, dawnsilver: 6 } },
 } as const satisfies Record<string, { name: string; needs: Items }>;
 /** What grows in a planter instead of a crop that is no longer in the game. */
 export const GONE_CROPS: Readonly<Record<string, CropId>> = { bell_oats: 'buckwheat', crook_barley: 'buckwheat', braided_rye: 'buckwheat', dusk_gourd: 'bellsquash', lantern_gourd: 'acorn_squash', button_squash: 'bellsquash', moon_truffle: 'moonmorel', rose_truffle: 'moonmorel' };

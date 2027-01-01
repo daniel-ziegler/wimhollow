@@ -8,6 +8,7 @@ import { soonAt, follow } from './aim';
 import { prowlers } from './cub';
 import type { Kind, KindStep } from './kind';
 import { isFrom, tierOf, type TierId } from './ranks';
+import { longer, LONGER } from './tells';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. A walk is 4.4. Four numbers are for its four sizes. */
 export const HUFF = {
@@ -27,6 +28,9 @@ export const HUFF = {
 };
 /** `form` holds its size in the last two bits, from 0 to 3, and how far it leaps in the others, so that everyone sees where it lands. */
 export const sizeOf = (form: number) => form & 3;
+/** How long each sting after the first draws back, and how long it rests once it has stung so often. */
+export const nextOf = () => HUFF.sting.next + longer('huffball', LONGER.huffball.next);
+const restsFor = (stings: number) => HUFF.rest - Math.min(longer('huffball', LONGER.huffball.most), longer('huffball', LONGER.huffball.next) * Math.max(0, stings - 1));
 const STEP = 0.2;
 export const leapOf = (form: number) => (form >> 2) * STEP;
 const formOf = (size: number, leap: number) => size | Math.round(leap / STEP) << 2;
@@ -36,10 +40,10 @@ const grownBy = (sips: number) => Math.min(3, Math.floor(sips / WEAK.most * 3 + 
 export const HUFFBALL: Kind = {
   one: 'Huffball', many: 'Huffballs', some: 'A Huffball',
   get hp() { return HUFF.hp; }, get damage() { return HUFF.sting.damage; }, get tired() { return HUFF.rest; }, get speed() { return HUFF.speed; },
-  radius: 0.36, target: 0.64, stroll: 1, sight: 0, lose: 13, roam: 17, sprout: 700,
+  radius: 0.36, target: 0.8, stroll: 1, sight: 0, lose: 13, roam: 17, sprout: 700,
   range: 2.8, wind: HUFF.sting.wind, lock: HUFF.sting.lock, pounce: HUFF.leap.flight, leap: 4.2, bite: 0.8,
   hurt: 260, dead: 700, temper: Infinity, madPush: 0, killPush: 5, together: 1, tufts: false,
-  // Only in the combat lab until Tobias has tried it.
+  // Its few homes are in ../rares.ts.
   forest: null,
   form: 0, bodyOf: form => HUFF.body[sizeOf(form)]!,
   steady: imp => imp.state !== 'tired',
@@ -80,7 +84,7 @@ function acts(imp: Imp, step: KindStep): boolean {
       return true;
     // Its stings: `wind` is before the first and `peek` before each one after it.
     case 'wind': case 'peek': {
-      const long = imp.state === 'wind' ? S.wind : S.next;
+      const long = imp.state === 'wind' ? S.wind : nextOf();
       slow(imp.state === 'wind' ? 10 : 5);
       if (who && t < long - S.lock) imp.dir = isFrom('elite', imp.rank) ? soonAt(imp, who, S.lock + 60).dir : to(who);
       imp.facing = imp.dir;
@@ -113,7 +117,7 @@ function acts(imp: Imp, step: KindStep): boolean {
       if (t >= L.flight + 140) { memory.stung = 0; if (isFrom('elite', imp.rank) && who && far(who) < S.from + 1) { imp.dir = to(who); set('peek'); } else set('tired'); }
       return true;
     }
-    case 'tired': slow(9); if (t >= HUFF.rest) set('chase'); return true;
+    case 'tired': slow(9); if (t >= restsFor(memory.stung ?? 0)) set('chase'); return true;
     case 'chase': {
       if (!who) {
         if (imp.target !== null || memory.reaches) { imp.target = null; memory.reaches = 0; if (!goal) set('idle'); return true; }

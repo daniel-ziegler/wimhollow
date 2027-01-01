@@ -11,7 +11,7 @@ export interface Knob { item: ItemId; part: string; key: string; name: string; m
 
 const all: Knob[] = [];
 /** These look the same as another one, and show its sliders. */
-const SAME: { readonly [I in ItemId]?: ItemId } = { clover_boots: 'leather_boots', queen_bee: 'firefly', balm_leaf: 'firefly', buckle: 'firefly', slingshot: 'echo_shell', axe_amber: 'axe_stone', axe_silver: 'axe_stone', pick_amber: 'pick_stone', pick_silver: 'pick_stone', axe_rose: 'axe_stone', axe_night: 'axe_stone', pick_rose: 'pick_stone', pick_night: 'pick_stone' };
+const SAME: { readonly [I in ItemId]?: ItemId } = { clover_boots: 'leather_boots', ember_clogs: 'leather_boots', queen_bee: 'firefly', daisy_chain: 'firefly', balm_leaf: 'firefly', buckle: 'firefly', slingshot: 'echo_shell', axe_amber: 'axe_stone', axe_silver: 'axe_stone', pick_amber: 'pick_stone', pick_silver: 'pick_stone', axe_rose: 'axe_stone', axe_night: 'axe_stone', pick_rose: 'pick_stone', pick_night: 'pick_stone' };
 export const knobsOf = (item: ItemId): readonly Knob[] => all.filter(k => k.item === (SAME[item] ?? item));
 
 const nice = (much: number) => { const ten = 10 ** Math.floor(Math.log10(much)), n = much / ten; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * ten; };
@@ -21,7 +21,7 @@ function rangeOf(was: number, words: Words): { min: number; max: number; step: n
   return { min: Math.min(min, was), max: Math.max(max, was), step: Number((nice((max - min) / 200)).toPrecision(1)) };
 }
 /** Sliders for numbers that something else holds, such as those of the rules, which the page with its own world shares. */
-export function knobsFor<K extends string>(item: ItemId, part: string, own: { readonly [_ in K]?: unknown }, words: { readonly [_ in K]?: Words }, changed: () => void = () => {}) {
+export function knobsFor<K extends string>(item: ItemId, part: string, own: { readonly [_ in NoInfer<K>]: unknown }, words: { readonly [_ in K]?: Words }, changed: () => void = () => {}) {
   if (TEST === null) return;
   const held = own as Record<string, number>;
   for (const [key, said] of Object.entries(words) as [string, Words][]) {

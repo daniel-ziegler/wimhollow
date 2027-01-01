@@ -1,6 +1,7 @@
 // How many stacks each enemy has, over its head: a small symbol for each element that fills up (../stack-symbols.ts), side by side above its health bar. They make room for the "!", and for stars where those are shown.
 // /?test=feel can switch them off, under Elements.
 import './stack-marks.css';
+import { overHeads } from '../over-heads';
 import { largerOf, kindOf } from '../../../rules/features/kinds';
 import { tierOf } from '../../../rules/features/kinds/ranks';
 import { frameOver } from '../../view/features/health-bar';
@@ -9,12 +10,12 @@ import { rankWays } from '../../view/features/rank-ways';
 import { clamp } from '../../../rules/numbers';
 import { ELEMENT_IDS, type Element } from '../../../rules/patchwork';
 import { elementsOf } from '../../elements';
-import { fightOf } from '../../fight';
+import { fightOf, type SeenImp } from '../../fight';
 import { tuned } from '../../tune';
 import { barHeight } from '../../view/features/bar-height';
 import type { Pin } from '../../view/view';
 import { stackSymbol } from '../stack-symbols';
-import { TINTS } from './damage';
+import { TINTS } from './damage-colors';
 import type { App } from './screen';
 
 /** size: how high a symbol is, in tiles. above: how far over the health bar it floats, in tiles. */
@@ -25,8 +26,10 @@ export const SHOWN = { on: true };
 const TILE = { least: 53, most: 84 };
 /** So much higher, in tiles, over the stars of a tier and over a "!". And how quickly they move there, in milliseconds. */
 const ROOM = { stars: 0.24, warns: 0.42, takes: 45 };
+/** How much room is taken above the health bar of this enemy, below the symbols. */
+export const roomOver = (imp: SeenImp) => (rankWays.tier === 'body' || tierOf(imp.rank) === 'grunt' ? 0 : ROOM.stars + overStars(imp.kind, imp.rank, kindOf(imp).power?.size ?? 1)) + (imp.warns ? ROOM.warns : 0);
 /** Over the head of a boss, in tiles. Its health is at the top of the screen. */
-const BOSS = { wartlock: 3.9, bellwether: 3.6, seamantis: 3.9 } as const;
+const BOSS = { wartlock: 3.9, bellwether: 3.6, seamantis: 3.9, knightshift: 2.5, snufferer: 4.6 } as const;
 /** They fade in the last moments of their stacks, in milliseconds. */
 const FADES = 500;
 /** Over the frame of the bar, in tiles. The view looks down at this angle, so a tile that stands up is shorter on the screen than one that lies across it. */
@@ -39,12 +42,14 @@ interface Row { pin: HTMLElement; at: Pin; /** How much room they make right now
 
 export class StackMarks {
   private readonly rows = new Map<number, Row>(); private last = 0;
-  private readonly fight; private readonly elements; private readonly hud = document.getElementById('hud')!;
+  /** Those of enemies that are gone, for the next ones. Whenever something comes to the page or leaves it, the browser looks at the styles of all buttons and bars again. */
+  private readonly spare: HTMLElement[] = [];
+  private readonly fight; private readonly elements;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   constructor(private readonly app: App) { this.fight = fightOf(app.game); this.elements = elementsOf(app.game); }
 
   clear() { for (const id of this.rows.keys()) this.drop(id); }
-  private drop(id: number) { const row = this.rows.get(id); if (row) { this.app.pin(row.pin, null); row.pin.remove(); this.rows.delete(id); } }
+  private drop(id: number) { const row = this.rows.get(id); if (row) { this.app.pin(row.pin, null); row.pin.hidden = true; row.pin.replaceChildren(); this.spare.push(row.pin); this.rows.delete(id); } }
 
   /** Call it once the fight has moved on, and before the picture is drawn. */
   frame(now: number) {
@@ -73,14 +78,14 @@ export class StackMarks {
   private over(id: number): { x: number; y: number; z: number; room: number; frame: number } | null {
     if (!id) { const { boss } = this.fight; return boss && { x: boss.x, y: BOSS[boss.name], z: boss.z, room: 0, frame: 0.065 }; }
     const imp = this.fight.imps.get(id); if (!imp || imp.hp <= 0 || imp.state === 'dead') return null;
-    const kind = kindOf(imp);
-    return { x: imp.x, y: barHeight(imp), z: imp.z, room: (rankWays.tier === 'body' || tierOf(imp.rank) === 'grunt' ? 0 : ROOM.stars + overStars(imp.kind, imp.rank, kind.power?.size ?? 1)) + (imp.warns ? ROOM.warns : 0), frame: rankWays.tier === 'body' ? frameOver(imp.rank) * largerOf(imp) : frameOver(0) };
+    return { x: imp.x, y: barHeight(imp), z: imp.z, room: roomOver(imp), frame: rankWays.tier === 'body' ? frameOver(imp.rank) * largerOf(imp) : frameOver(0) };
   }
   private row(id: number, { x, y, z, room }: { x: number; y: number; z: number; room: number }): Row {
-    const pin = document.createElement('div'), row: Row = { pin, at: { x, y, z, free: true }, room, marks: new Map() };
-    pin.className = 'stack-marks';
+    const had = this.spare.pop(), pin = had ?? document.createElement('div'), row: Row = { pin, at: { x, y, z, free: true }, room, marks: new Map() };
+    pin.hidden = false;
     // The first on the page, so that every button is in front of it.
-    this.hud.prepend(pin); this.app.pin(pin, row.at); this.rows.set(id, row);
+    if (!had) { pin.className = 'stack-marks'; overHeads().prepend(pin); }
+    this.app.pin(pin, row.at); this.rows.set(id, row);
     return row;
   }
   private mark(row: Row, element: Element): Mark {
@@ -92,6 +97,6 @@ export class StackMarks {
     const face = mark.box.firstElementChild as HTMLElement, more = many > mark.many;
     const [light, color] = TINTS[element]!;
     mark.many = many; mark.most = most; face.innerHTML = stackSymbol(element, many, most, color, light);
-    if (more && !this.calm.matches) face.animate([{ transform: `scale(${many >= most ? 1.7 : 1.3})` }, { transform: 'scale(1)' }], { duration: many >= most ? 260 : 180, easing: 'ease-out' });
+    if (more && !this.calm.matches) face.animate([{ transform: `scale(${many >= most ? 1.35 : 1.12})` }, { transform: 'scale(1)' }], { duration: many >= most ? 260 : 180, easing: 'ease-out' });
   }
 }

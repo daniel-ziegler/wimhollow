@@ -6,6 +6,7 @@ import { isSeed, itemInfo, type ItemId } from '../../../rules/items';
 import { useWord, type Thing } from '../../../rules/things';
 import { wand } from '../../building';
 import { fightOf } from '../../fight';
+import { OUT, whyHere } from '../../old-puzzles';
 import { ghostAhead, ghostAt, glide, placing as hand, type Ghost } from '../../placing';
 import { hint } from '../hints';
 import { label, overButton, type Use } from '../use';
@@ -46,7 +47,7 @@ export const placing: StartScreen = app => {
     const { ghost } = hand, why = ghost && !ghost.allowed ? ghost.why : undefined, tight = ghost?.allowed === true && ghost.grows === false;
     if (!why && !tight) { refused = null; app.pin(refusal, null); return; }
     refused ??= now;
-    const words = tight ? 'No room for a full kitchen' : `Can’t go here: ${why}`;
+    const reason = tight ? '' : whyHere(game, why!, ghost!), words = tight ? 'No room for a full kitchen' : ghost!.says ?? `Can’t go here: ${reason}${ghost!.item === 'workbench' && reason !== OUT ? '. Try open ground' : ''}`;
     if (refusal.textContent !== words) refusal.textContent = words;
     refusal.classList.toggle('later', tight);
     app.pin(refusal, now - refused > SAYS_AFTER ? { ...above({ ...ghost!, ...hand.shown }), ...(tight && { y: 0 }) } : null);

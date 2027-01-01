@@ -1,4 +1,4 @@
-// What the magic bolts of the Silver Staff look like (rules/features/magic-bolt.ts). Plain ones are a drop of silver light with a star in it. Any other is the ball that its element has everywhere (client/pack/fx.ts).
+// What the magic bolts of the Silver Staff look like (rules/features/magic-bolt.ts). Plain ones are a comet of silver light whose wisps tear off behind it. Any other is the ball that its element has everywhere (client/pack/fx.ts).
 // tiers.ts hears of them and keeps the staff itself, the glow and the sparkles.
 import * as THREE from 'three';
 import { BOLTS, CHARGED, type Stays } from '../../../rules/features/magic-bolt';
@@ -16,6 +16,7 @@ import { tintOf } from '../wind/looks';
 import { airOf } from '../wind/wind';
 import { FACING } from './combat';
 import { middleOf } from './cores';
+import { carry, fades, hush, isQuiet } from '../../others';
 
 interface Spot { x: number; y: number; z: number }
 type Orb = Extract<TierNews, { t: 'orb' }>;
@@ -24,7 +25,7 @@ type Pours = Extract<TierNews, { t: 'pours' }>;
 type Twinkle = (one: { x: number; y: number; z: number; vx: number; vy: number; vz: number; at: number; lasts: number; size: number }, colors: readonly number[]) => void;
 type Halo = (color: number, strong: number) => THREE.Mesh;
 
-const LOOKS = tuned('storm_staff', 'Magic bolt', { size: 1.2, long: 1.9, spin: 1, glow: 0.6, ball: 1.15 }, { size: ['Size without an element', 0.3, 3], long: ['Length of its tail', 0.5, 5], spin: ['Spin of its star', 0, 4], glow: ['Glow around it', 0, 1.5], ball: ['Size with an element', 0.3, 3] });
+const LOOKS = tuned('storm_staff', 'Magic bolt', { size: 1.2, long: 1.9, glow: 0.6, ball: 1.15 }, { size: ['Size without an element', 0.3, 3], long: ['Length of its tail', 0.5, 5], glow: ['Glow around it', 0, 1.5], ball: ['Size with an element', 0.3, 3] });
 for (const [name, way] of Object.entries(BOLTS)) if (way?.speed) knobsFor('storm_staff', name === 'none' ? 'Magic bolt: how fast' : `Magic bolt with ${name}: how fast`, way, { speed: ['Speed, tiles a second', 2, 40] });
 for (const [name, way] of Object.entries(BOLTS)) if (way?.bursts) knobsFor('storm_staff', name === 'none' ? 'Magic bolt: its burst' : `Magic bolt with ${name}: its burst`, way.bursts, { wide: ['How wide with a quick press, tiles', 0.3, 4], part: ['Damage to all others, as a part', 0, 1] });
 knobsFor('storm_staff', 'Magic bolt: how wide it bursts', CHARGED, { bursts: ['With a full charge, times as wide', 1, 5] });
@@ -33,37 +34,56 @@ for (const [name, way] of Object.entries(BOLTS)) { const lasts = way?.pours ?? w
   if (lasts?.others !== undefined) knobsFor('storm_staff', `Magic bolt with ${name}: the other enemies`, lasts as { others: number }, { others: ['Damage to them, as a part', 0, 1] });
   if (lasts?.more) knobsFor('storm_staff', `Magic bolt with ${name}: stacks on the others`, lasts.more as unknown as { 1: number }, { 1: ['With a full charge', 0, 5] });
 }
-/** How high they fly, in tiles, and how long one takes to come out of the staff onto its way, in milliseconds. */
-const HIGH = 0.68, OUT = 90;
+/** How high they fly, in tiles, and how long one takes from the tip of the staff onto its way, in milliseconds. The server counts from the middle of whoever shoots, and the tip is far ahead of that: so it sets off there, a little slower, until the server's has caught up. */
+const HIGH = 0.68, OUT = 170, AHEAD = 0.35;
 const GARDEN = tuned('storm_staff', 'Magic bolt with life: the garden', { flowers: 3.2, tall: 0.5 }, { flowers: ['Flowers on each tile', 0, 10], tall: ['How tall', 0.1, 1.5] });
 /** How high the small sun of Radiance hangs. */
 const SUN = 1.5;
 const SILVER = [DAWN.body, DAWN.light, 0xffffff] as const, SPARKLES = [DAWN.light, DAWN.edge, 0xffffff];
 
-/** A round ball of light that points along x, with a tail that wisps away `long` behind it. */
-function dropShape(r: number, long: number) {
-  const at: number[] = [], colors: number[] = [], index: number[] = [], parts = 26, tail = 14;
-  const row = (x: number, half: number, alpha: number) => { at.push(x, half, 0, x, -half, 0); colors.push(1, 1, 1, alpha, 1, 1, 1, alpha); };
-  for (let i = 0; i <= parts; i++) { const a = i / parts * Math.PI * 0.72; row(Math.cos(a) * r, Math.sin(a) * r, 1); }
-  // From the back of the ball on it gets thin quickly, and fades.
-  const x = Math.cos(Math.PI * 0.72) * r, half = Math.sin(Math.PI * 0.72) * r;
-  for (let i = 1; i <= tail; i++) { const t = i / tail; row(x - (long + x) * t, half * (1 - t) ** 2.2, (1 - t) ** 1.2); }
-  for (let i = 0; i < parts + tail; i++) { const p = i * 2; index.push(p, p + 1, p + 3, p, p + 3, p + 2); }
+/** A comet that points along x: a sharp head, and behind it three wisps of uneven length that bend and tear off, up to `long` behind it. */
+function cometShape(r: number, long: number) {
+  const at: number[] = [], colors: number[] = [], index: number[] = [], NOSE = 1.3, parts = 14;
+  /** One lens from `from` back to `to`, `wide` at its thickest place, whose middle line bends off to the side. */
+  const lens = (from: number, to: number, side: number, bends: number, wide: number, thick: number, fades: number) => {
+    const first = at.length / 3;
+    for (let i = 0; i <= parts; i++) {
+      const t = i / parts, x = from + (to - from) * t, half = wide * (t < thick ? Math.sin(t / thick * Math.PI / 2) : (1 - (t - thick) / (1 - thick)) ** 1.5), y = side + bends * t * t, alpha = 1 - fades * t * t;
+      at.push(x, y + half, 0, x, y - half, 0); colors.push(1, 1, 1, alpha, 1, 1, 1, alpha);
+      if (i) { const p = first + i * 2 - 2; index.push(p, p + 1, p + 3, p, p + 3, p + 2); }
+    }
+  };
+  lens(0.1 * r, -long, 0.1 * r, 0.16 * r, 0.34 * r, 0.12, 0.8);
+  lens(0.35 * r, -long * 0.62, 0.36 * r, 0.42 * r, 0.24 * r, 0.25, 0.6);
+  lens(0.3 * r, -long * 0.78, -0.36 * r, -0.26 * r, 0.26 * r, 0.22, 0.6);
+  lens(NOSE * r, -1.25 * r, 0, 0, 0.76 * r, 0.5, 0);
   const shape = new THREE.BufferGeometry(); shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4)); shape.setIndex(index);
   return shape;
 }
-function starShape() {
+/** The glint in its head, longest the way it flies. */
+function glintShape() {
   const s = new THREE.Shape();
-  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 0.22 : 1; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); }
+  for (const [i, [x, y]] of ([[1.25, 0], [0.24, 0.16], [0.05, 0.62], [-0.18, 0.16], [-0.95, 0], [-0.18, -0.16], [0.05, -0.62], [0.24, -0.16]] as const).entries()) s[i ? 'lineTo' : 'moveTo'](x, y);
   const shape = new THREE.ShapeGeometry(s); shape.setAttribute('color', new THREE.Float32BufferAttribute(new Array(shape.getAttribute('position').count * 4).fill(1), 4)); return shape;
 }
 
+/** Moves a glow that faces the camera closer to it, just enough that its lower half isn't cut off by the ground. It stays in its place in the picture. */
+export function overGround(glow: THREE.Mesh) { glow.translateZ(Math.max(0, (glow.scale.x * 0.766 - glow.position.y + 0.05) / 0.643)); }
+
 /** One that flies: from where and since when, so that it can be drawn between two messages. */
-interface Flying { news: Orb; x: number; z: number; dir: number; left: number; since: number; from: (() => Spot) | null; start: Spot | null; over: boolean; mesh: THREE.Group | null; at: Spot }
+interface Flying { news: Orb; /** It isn't yours. */ quiet: boolean; x: number; z: number; dir: number; left: number; since: number; from: (() => Spot) | null; /** How far ahead of the server's it sets off, and how high. */ start: Spot | null; over: boolean; mesh: THREE.Group | null; at: Spot }
+
+function setsOff({ from, x, z, left }: Flying): Spot {
+  const tip = from?.(); if (!tip) return { x: 0, y: HIGH, z: 0 };
+  // Never past the place where it ends.
+  const ahead = Math.hypot(tip.x - x, tip.z - z), part = ahead > left ? left / ahead : 1;
+  return { x: (tip.x - x) * part, y: tip.y, z: (tip.z - z) * part };
+}
 
 export class MagicBolts {
-  private readonly all = new Map<number, Flying>(); private readonly shapes = [dropShape(1, LOOKS.long * 2), dropShape(0.74, LOOKS.long * 1.3), starShape()];
-  private readonly paints = SILVER.map(color => new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  private readonly all = new Map<number, Flying>(); private readonly shapes = [cometShape(1, LOOKS.long * 2), cometShape(0.76, LOOKS.long * 1.35), glintShape()];
+  /** Yours, and those of others. */
+  private readonly paints = [false, true].map(quiet => { hush(quiet); const own = SILVER.map(color => fades(new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }))); hush(false); return own; });
   /** Those that grow on somebody's staff, as many as there are in this picture. */
   private readonly growing: THREE.Group[] = []; private grew = 0;
   /** What is still to be drawn of what stays, and when. */
@@ -74,28 +94,31 @@ export class MagicBolts {
   sample(): THREE.Object3D { return this.silver(); }
   private silver() {
     const own = new THREE.Group();
-    this.shapes.forEach((shape, i) => { const mesh = new THREE.Mesh(shape, this.paints[i]); mesh.renderOrder = 5 + i; own.add(mesh); });
+    this.shapes.forEach((shape, i) => { const mesh = new THREE.Mesh(shape, this.paints[Number(isQuiet())]![i]); mesh.renderOrder = 5 + i; own.add(mesh); });
     return own;
   }
   /** Turns it toward the camera, with its front where it flies to. long: how much of its tail shows. */
   private lay(own: THREE.Group, at: Spot, dir: number, size: number, long: number, now: number) {
     const way = new THREE.Vector3(Math.sin(dir), 0, Math.cos(dir)).applyQuaternion(FACING.clone().invert());
     own.position.set(at.x, at.y, at.z); own.quaternion.copy(FACING); own.rotateZ(Math.atan2(way.y, way.x)); own.scale.setScalar(Math.max(0.001, size));
-    const [outer, inner, star] = own.children; const stretch = 0.55 + 0.45 * long; outer!.scale.set(stretch, 1, 1); inner!.scale.set(stretch, 1, 1);
-    star!.rotation.z = now / 160 * LOOKS.spin; star!.scale.setScalar(0.8 + 0.12 * Math.sin(now / 40));
+    // Its wisps change sides and lengths a few times each second, so that they flicker.
+    const [outer, inner, glint] = own.children, beat = Math.floor(now / 65), stretch = (0.55 + 0.45 * long) * (0.9 + 0.2 * (beat * 0.618 % 1)), side = beat % 2 ? 1 : -1;
+    outer!.scale.set(stretch, side, 1); inner!.scale.set(stretch, side, 1); glint!.scale.setScalar(0.62 + 0.1 * Math.sin(now / 40));
   }
-  private shine(at: Spot, size: number, strong: number) { const glow = this.halo(DAWN.edge, LOOKS.glow * strong); glow.position.set(at.x, at.y, at.z); glow.quaternion.copy(FACING); glow.scale.setScalar(Math.min(0.9, size * 3.2)); }
+  private shine(at: Spot, size: number, strong: number) { const glow = this.halo(DAWN.edge, LOOKS.glow * strong); glow.position.set(at.x, at.y, at.z); glow.quaternion.copy(FACING); glow.scale.setScalar(Math.min(0.9, size * 3.2)); overGround(glow); }
 
   /** from: the end of the staff that it leaves, or null if it broke off another one. */
   leaves(news: Orb, from: (() => Spot) | null, now: number) {
-    const { x, z, dir, far, element, size, speed, small } = news, one: Flying = { news, x, z, dir, left: far, since: now, from, start: null, over: false, mesh: null, at: { x, y: HIGH, z } };
+    const { x, z, dir, far, element, size, speed, small } = news, one: Flying = { news, quiet: isQuiet(), x, z, dir, left: far, since: now, from, start: null, over: false, mesh: null, at: { x, y: HIGH, z } };
+    // It is at the tip from its first picture on.
+    one.start = setsOff(one); one.at = { x: x + one.start.x, y: one.start.y, z: z + one.start.z };
     this.all.set(news.id, one);
     if (!element) { this.group.add(one.mesh = this.silver()); return; }
     // One that takes everyone along is a whirlwind, which opens toward the top.
     if (BOLTS[element as keyof typeof BOLTS]?.carries) {
       const goes = far / speed * 1000;
       elementsOf(this.game).drawn.push({ element, ms: goes + 300, draw: fx => { for (const [r, high, turns] of [[0.3, 1.5, 3.2], [0.42, 1.2, 2.2], [0.2, 0.9, 2.6]] as const) fx.coil(element, () => one.at, goes, { r: r * size / 0.8, high: high * (0.7 + 0.5 * size), loose: 1.5, turns }); } });
-      for (let at = 0; at < goes - 100; at += 150) this.later.push({ element, ms: 420, at: now + at, draw: fx => { if (!one.over) fx.ring(element, one.at.x, one.at.z, size * 0.35, size * 1.05, 330); } });
+      for (let at = 0; at < goes - 100; at += 150) this.later.push({ element, ms: 420, at: now + at, draw: carry(fx => { if (!one.over) fx.ring(element, one.at.x, one.at.z, size * 0.35, size * 1.05, 330); }) });
       return;
     }
     elementsOf(this.game).drawn.push({ element, ms: 200, draw: fx => { fx.flies(element, () => (one.over ? null : { at: one.at, dir: one.dir, by: clamp((performance.now() - one.since) / 70 + 0.3) }), size / 0.3 * LOOKS.ball * (small ? 1.1 : 1), speed, far / speed * 1000 + 400); } });
@@ -126,6 +149,8 @@ export class MagicBolts {
   /** What stays there for a while: a garden, a hole that pulls, or a small sun, by what it does. */
   private stays(element: Element, how: Stays, { x, z, wide, lasts, ends }: Spent) {
     const draws = elementsOf(this.game).drawn, spot = () => ({ x, z }), begun = performance.now(), later: { at: number; ms: number; draw: (fx: Effects) => void }[] = [];
+    // Whoever stands in a garden is healed, so it is there for everyone.
+    if (how.heals) hush(false);
     if (how.heals) {
       // Flowers open one after another from the middle out, and wisps go up from them for as long as it is there.
       draws.push({ element, ms: lasts, draw: fx => { fx.ring(element, x, z, 0.3, wide, 420); fx.bloom(element, () => ({ x, y: 0.05, z }), Math.min(1.5, wide * 0.55), lasts, true); } });
@@ -145,15 +170,17 @@ export class MagicBolts {
       for (let at = 0; at < lasts - 200; at += 330) later.push({ at, ms: 560, draw: fx => fx.halo(element, sun, 0.95, 560) });
       later.push({ at: lasts - 60, ms: 600, draw: fx => fx.open(element, () => sun, null, 1, 0.9, []) });
     }
-    this.later.push(...later.map(l => ({ element, ms: l.ms, draw: l.draw, at: begun + l.at })));
+    this.later.push(...later.map(l => ({ element, ms: l.ms, draw: carry(l.draw), at: begun + l.at })));
   }
-  /** Flames, or whatever else pours out of a staff for a while. */
-  pours({ by, x, z, dir, element, far, half, lasts }: Pours) {
+  /** Flames, or whatever else pours out of a staff for a while. tip: where its end is, which they come out of. They reach as far and as wide as the server says. */
+  pours({ by, x, z, dir, element, far, half, lasts }: Pours, tip: () => Spot) {
     if (!element) return;
     const person = () => this.game.people.get(by), at = () => (by === this.game.you ? this.game.position : person()?.shown ?? { x, z }), way = () => person()?.shown.facing ?? dir;
+    // `breath` begins a little ahead of where it is told to.
+    const lead = Math.max(0, Math.hypot(tip().x - at().x, tip().z - at().z) - AHEAD), r = far - lead, out = () => { const o = at(), a = way(); return { x: o.x + Math.sin(a) * lead, y: tip().y, z: o.z + Math.cos(a) * lead }; };
     fightOf(this.game).pouring.set(by, performance.now() + lasts);
     // Its last fifth only burns out, see `breath`.
-    elementsOf(this.game).drawn.push({ element, ms: lasts * 1.25, draw: fx => fx.breath(element, at, way, far, half, lasts * 1.25) });
+    elementsOf(this.game).drawn.push({ element, ms: lasts * 1.25, draw: fx => fx.breath(element, out, way, r, Math.min(1.2, half * far / r), lasts * 1.25) });
   }
   private drop(id: number) { const one = this.all.get(id); this.all.delete(id); if (one) { one.over = true; if (one.mesh) this.group.remove(one.mesh); } }
   clear() { this.later = []; this.flowers.clear(); for (const id of [...this.all.keys()]) this.drop(id); }
@@ -161,7 +188,7 @@ export class MagicBolts {
   grows(at: Spot, dir: number, element: Element | null, much: number, now: number) {
     const size = (0.1 + 0.22 * much) * (1 + 0.05 * Math.sin(now / 45));
     if (element) return;
-    const own = this.growing[this.grew] ??= this.silver(); this.grew++; if (!own.parent) this.group.add(own);
+    const own = this.growing[this.grew] ??= this.silver(); this.grew++; if (!own.parent) this.group.add(own); own.children.forEach((mesh, i) => { (mesh as THREE.Mesh).material = this.paints[Number(isQuiet())]![i]!; });
     this.lay(own, at, dir, size * LOOKS.size, 0.35, now); this.shine(at, size, 0.4 + 0.6 * much);
     if (!this.calm() && Math.random() < 0.25 + 0.4 * much) { const a = Math.random() * 6.28, r = 0.45 + 0.35 * much; this.twinkle({ x: at.x + Math.sin(a) * r, y: at.y + (Math.random() - 0.3) * r, z: at.z + Math.cos(a) * r, vx: -Math.sin(a) * r * 3.4, vy: 0, vz: -Math.cos(a) * r * 3.4, at: now, lasts: 280, size: 0.13 }, SPARKLES); }
   }
@@ -175,10 +202,11 @@ export class MagicBolts {
       if (age > far / speed * 1000 + 600) { this.drop(id); continue; }
       one.left -= on; one.x += Math.sin(one.dir) * on; one.z += Math.cos(one.dir) * on;
       // It comes out of the staff itself, and is on its way a moment later.
-      one.start ??= one.from?.() ?? { x: one.x, y: HIGH, z: one.z };
-      const q = clamp(age / OUT); one.at.x = one.x; one.at.z = one.z; one.at.y = one.start.y + (HIGH - one.start.y) * q;
+      const q = clamp(age / OUT), start = one.start!; one.at.x = one.x + start.x * (1 - q); one.at.z = one.z + start.z * (1 - q); one.at.y = start.y + (HIGH - start.y) * q;
       if (element || !one.mesh) continue;
-      const big = size * LOOKS.size * (0.5 + 0.5 * q); this.lay(one.mesh, one.at, one.dir, big, clamp(age * speed / 1000 / (size * LOOKS.long * 2)), now); this.shine(one.at, big, 1);
+      hush(one.quiet);
+      const big = size * LOOKS.size * (0.7 + 0.3 * q); this.lay(one.mesh, one.at, one.dir, big, clamp(age * speed / 1000 / (size * LOOKS.long * 2)), now); this.shine(one.at, big, 1);
     }
+    hush(false);
   }
 }

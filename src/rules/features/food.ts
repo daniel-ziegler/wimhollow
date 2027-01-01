@@ -2,24 +2,33 @@
 // Letting go, a swing, a dash, the shield, another button, a net or losing the last heart ends it, and then the food isn't used up. An ordinary hit doesn't.
 // Buffs are saved, because the world starts anew whenever the game changes. Health that comes back isn't: one food does that at a time, and another kind takes its place.
 import type { Adventure, Note } from '../adventure';
-import { afterEating, afterShare, buffsNow, canEat, EATS, foodWith, isBuffId, isEdible, isFood, isNight, isShared, NIGHT_CRITS, SHARES, type BuffId, type Buffs, type Eaten, type FoodId, type Healing } from '../food';
+import { afterEating, afterShare, buffsNow, CALM_HEALS, canEat, EATS, foodWith, isBuffId, isEdible, isFood, isNight, isShared, NIGHT_CRITS, SHARES, type BuffId, type Buffs, type Eaten, type FoodId, type Healing } from '../food';
 import { itemInfo } from '../items';
 import { far } from '../numbers';
 import { isSeason, isTrick, SPICE, spicesIn, type Season } from '../spices';
 import type { Player } from '../world';
 import { FOR_NOW, type Build } from './build';
-import { freeAt, heal, healthOf, isDown, SAVES } from './combat';
+import { freeAt, heal, healthOf, isDown, restsSlowly, SAVES } from './combat';
 import { spiceOn, useSpice } from './seasoned';
 import type { Feature } from './feature';
 import { fedOf, setFed, setSpend, setSpices, setStops, stopEating } from './fed';
 import { ate } from './healing';
 import { HEART_KINDS } from './health';
+import { inCombat } from './in-combat';
 
 /** What works for someone. lasts and left in milliseconds. healing: the food whose health is coming back to them. now: they eat this right now. saved: something in their food just kept them on their feet. */
 export interface FoodNews { who: number; eaten: { food: FoodId; left: number; lasts: number; does: Buffs; season?: Season }[]; healing: { food: FoodId; left: number; lasts: number } | null; now?: FoodId; /** They begin to eat this, and hold it for EATS.takes. */ bites?: FoodId; /** They stopped before it was eaten. */ stops?: true; /** Which of their bites this is about, as their browser counts them. */ nth?: number; saved?: true; /** The spices on what they eat right now. */ season?: Season }
 interface Fed { eaten: Eaten[]; healing: { food: FoodId; next: number; left: number; heals: Healing } | null }
 const all = new WeakMap<Adventure, Map<string, Fed>>();
-const noteOf = (key: string) => `food:${key}`;
+const noteOf = (key: string) => `food:${key}`, toldNote = (key: string) => `food-heals:${key}`;
+/** Once, the first time that somebody rests with this part of their health or less, they hear what heals faster. */
+const LOW = 0.6;
+function hint(adventure: Adventure, player: Player) {
+  const note = toldNote(adventure.key(player)), { health, most } = healthOf(adventure, player);
+  if (health > most * LOW || isDown(adventure, player) || inCombat(adventure, player) || !restsSlowly(adventure, player) || adventure.recall(note)) return;
+  adventure.remember(note, true);
+  adventure.say(player, 'Resting heals you slowly. Star berries heal you fast.');
+}
 
 /** What was saved, without anything that this version doesn't know. */
 function saved(note: unknown): Eaten[] {
@@ -154,13 +163,13 @@ export const food: Feature = {
   step(adventure) {
     const { now } = adventure;
     for (const player of adventure.players.values()) {
-      chew(adventure, player);
+      chew(adventure, player); hint(adventure, player);
       const fed = fedIn(adventure, player), { healing } = fed;
       if (healing) {
         const { much, each } = healing.heals;
         if (isDown(adventure, player)) { fed.healing = null; tell(adventure, player); }
         else {
-          for (; healing.left && healing.next <= now; healing.next += each, healing.left--) ate(adventure, player, heal(adventure, player, much));
+          for (; healing.left && healing.next <= now; healing.next += each, healing.left--) ate(adventure, player, heal(adventure, player, inCombat(adventure, player) ? much : much * CALM_HEALS));
           if (!healing.left) fed.healing = null;
         }
       }

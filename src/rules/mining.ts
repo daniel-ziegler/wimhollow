@@ -1,5 +1,6 @@
 // Mining, in worlds with gear: what rocks are of, what pickaxes do, and how a blow is judged by its timing. The server decides with this, and the browser shows a blow with it at once.
 import { GROWS_BACK_MS } from './config';
+import { manages, secondsFor, type Tier } from './hardness';
 import type { ItemId, Items } from './items';
 import { clamp } from './numbers';
 
@@ -9,35 +10,33 @@ export interface OreInfo {
   name: string;
   /** What everyone who worked on it gets, whatever else was in it: whole, or chipped after too many bad blows. */
   gives: Items; chipped: Items;
-  /** The pickaxe that it takes at least, from 1 to 5. */ level: number;
-  /** How many times the blows it takes. */ tough: number;
+  /** How hard it is, for the times of hardness.ts. */ tier: Tier;
   /** How wide the time for a good or perfect blow is. */ eases: number;
   /** How likely it is to hold something rare, next to a plain rock. */ hides: Record<Rarity, number>;
   /** How long it takes until it is back, in milliseconds. */ back: number;
   /** A Treasure map shows it. */ prized?: true;
 }
-/** The harder the rock, the more blows it takes, the closer they have to be timed, and the less often something rare is in it. */
+/** The harder the rock, the longer it takes, the closer they have to be timed, and the less often something rare is in it. */
 export const ORES: Readonly<Record<Ore, OreInfo>> = {
-  stone: { name: 'Rock', gives: { stone: 5 }, chipped: { stone: 3 }, level: 1, tough: 0.8, eases: 1.2, hides: { rare: 1, epic: 1 }, back: GROWS_BACK_MS },
-  amber: { name: 'Amber rock', gives: { amber: 2, stone: 3 }, chipped: { amber: 1, stone: 2 }, level: 1, tough: 1.25, eases: 0.95, hides: { rare: 0.75, epic: 0.6 }, back: GROWS_BACK_MS, prized: true },
-  dawnsilver: { name: 'Silver rock', gives: { dawnsilver: 2, stone: 3 }, chipped: { dawnsilver: 1, stone: 2 }, level: 1, tough: 2, eases: 0.7, hides: { rare: 0.6, epic: 0.35 }, back: 10 * 60_000, prized: true },
+  stone: { name: 'Rock', gives: { stone: 5 }, chipped: { stone: 3 }, tier: 1, eases: 1.2, hides: { rare: 1, epic: 1 }, back: GROWS_BACK_MS },
+  amber: { name: 'Amber rock', gives: { amber: 2, stone: 3 }, chipped: { amber: 1, stone: 2 }, tier: 1, eases: 0.95, hides: { rare: 0.75, epic: 0.6 }, back: GROWS_BACK_MS, prized: true },
+  dawnsilver: { name: 'Silver rock', gives: { dawnsilver: 2, stone: 3 }, chipped: { dawnsilver: 1, stone: 2 }, tier: 2, eases: 0.7, hides: { rare: 0.6, epic: 0.35 }, back: 10 * 60_000, prized: true },
   // What these two give goes into pickaxes, axes, and the gems that strong patches take.
-  rose_quartz: { name: 'Rose quartz', gives: { rose_quartz: 2, stone: 3 }, chipped: { rose_quartz: 1, stone: 2 }, level: 3, tough: 2.2, eases: 0.7, hides: { rare: 0.6, epic: 0.5 }, back: 10 * 60_000, prized: true },
-  nightglass: { name: 'Nightglass', gives: { nightglass: 2, stone: 3 }, chipped: { nightglass: 1, stone: 2 }, level: 4, tough: 2.6, eases: 0.65, hides: { rare: 0.6, epic: 0.6 }, back: 12 * 60_000, prized: true },
+  rose_quartz: { name: 'Rose quartz', gives: { rose_quartz: 2, stone: 3 }, chipped: { rose_quartz: 1, stone: 2 }, tier: 3, eases: 0.7, hides: { rare: 0.6, epic: 0.5 }, back: 10 * 60_000, prized: true },
+  nightglass: { name: 'Nightglass', gives: { nightglass: 2, stone: 3 }, chipped: { nightglass: 1, stone: 2 }, tier: 5, eases: 0.65, hides: { rare: 0.6, epic: 0.6 }, back: 12 * 60_000, prized: true },
 };
 export const isOre = (value: unknown): value is Ore => typeof value === 'string' && Object.hasOwn(ORES, value);
 
 export interface PickInfo {
   /** From 1 to 5. */ level: number;
-  /** Blows that a rock takes without any skill. */ blows: number;
   /** How heavy it feels. */ heavy: number;
   /** How much more time it leaves for a good or perfect blow. */ steady: number;
   /** How many more pieces of what a rock is of. */ more: number;
 }
 /** From the worst to the best. People use the best one in their bag. */
 export const PICKS = {
-  pick_stone: { level: 1, blows: 14, heavy: 1, steady: 1, more: 0 }, pick_amber: { level: 2, blows: 10, heavy: 1.12, steady: 1.2, more: 0 }, pick_silver: { level: 3, blows: 7, heavy: 1.28, steady: 1.4, more: 0 },
-  pick_rose: { level: 4, blows: 6, heavy: 1.32, steady: 1.5, more: 0 }, pick_night: { level: 5, blows: 5, heavy: 1.38, steady: 1.6, more: 1 },
+  pick_stone: { level: 1, heavy: 1, steady: 1, more: 0 }, pick_amber: { level: 2, heavy: 1.12, steady: 1.2, more: 0 }, pick_silver: { level: 3, heavy: 1.28, steady: 1.4, more: 0 },
+  pick_rose: { level: 4, heavy: 1.32, steady: 1.5, more: 0 }, pick_night: { level: 5, heavy: 1.38, steady: 1.6, more: 1 },
 } as const satisfies { readonly [I in ItemId]?: PickInfo };
 export type PickId = keyof typeof PICKS;
 export const PICK_IDS = Object.keys(PICKS) as PickId[];
@@ -45,8 +44,8 @@ export const bestPick = (bag: Readonly<Items>): PickId | null => [...PICK_IDS].r
 /** What rocks hold now and then. Some of it can be made from their crystals too, but people mostly find it. */
 export const isGem = (item: ItemId) => Object.values(FINDS).some(({ rare, epic }) => item === rare || item === epic);
 /** The first pickaxe that is good enough for a rock. */
-export const pickFor = (ore: Ore): PickId => PICK_IDS.find(id => PICKS[id].level >= ORES[ore].level)!;
-export const breaks = (pick: PickId | null, ore: Ore) => pick !== null && PICKS[pick].level >= ORES[ore].level;
+export const pickFor = (ore: Ore): PickId => PICK_IDS.find(id => breaks(id, ore))!;
+export const breaks = (pick: PickId | null, ore: Ore) => pick !== null && manages(PICKS[pick].level, ORES[ore].tier);
 
 // ---- a blow ----
 /** Milliseconds. sweet: how long to hold for a big blow, how much shorter for each good one before it, and at least. right and perfect: how far off is still good, and perfect, with a plain pickaxe. rests: after this long without a blow, the next one is the first again. */
@@ -66,10 +65,12 @@ export const sweetFor = (streak: number) => Math.max(BLOW.least, BLOW.sweet * BL
 export function timeFor(ore: Ore, pick: PickId, wider = 1) { const wide = ORES[ore].eases * PICKS[pick].steady, right = BLOW.right * wide; return { right, perfect: Math.min(right, BLOW.perfect * wide * wider) }; }
 /** off: how many milliseconds after the best moment people let go, or less than 0 before it. */
 export function judge(off: number, ore: Ore, pick: PickId, wider = 1): Quality { const { right, perfect } = timeFor(ore, pick, wider), far = Math.abs(off); return far <= perfect ? 'perfect' : far <= right ? 'good' : off < 0 ? 'early' : 'late'; }
-/** The share of a whole rock that a blow does. quality: what it counts as, where that isn't only its timing. */
+/** How much somebody with some practice gets done in a second with each pickaxe, in the numbers of `workOf`, and how much each rock changes that by its timing. Measured, so that `secondsFor` comes true. */
+const DOES: Record<PickId, number> = { pick_stone: 3.7, pick_amber: 4.7, pick_silver: 5.4, pick_rose: 5.1, pick_night: 3.8 }, EASY: Record<Ore, number> = { stone: 1.7, amber: 1.15, dawnsilver: 0.97, rose_quartz: 1.03, nightglass: 0.95 };
+/** The share of a whole rock that a blow does, by the times of hardness.ts. quality: what it counts as, where that isn't only its timing. */
 export function workOf(off: number, streak: number, ore: Ore, pick: PickId, quality = judge(off, ore, pick)): number {
   const power = isGood(quality) ? GOOD * POWER[Math.min(streak, POWER.length - 1)]! * (quality === 'perfect' ? PERFECT : 1) : 1 + 0.5 * (off < 0 ? clamp(1 + off / sweetFor(streak)) : 1);
-  return power / (PICKS[pick].blows * ORES[ore].tough) + 0.001;
+  return power / (secondsFor(PICKS[pick].level, ORES[ore].tier) * DOES[pick] * EASY[ore]);
 }
 /** Someone gets everything whole if at least this share of their blows on a rock was good. */
 export const WHOLE = 0.6;

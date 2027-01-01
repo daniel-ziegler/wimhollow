@@ -5,7 +5,8 @@ import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { tierOf, type TierId } from '../../../rules/features/kinds/ranks';
 import { kindOf } from '../../../rules/features/kinds';
-import { HUFF, HUFFBALL, landsAt, leapOf, sizeOf, stingOf } from '../../../rules/features/kinds/huffball';
+import { HUFF, HUFFBALL, landsAt, leapOf, nextOf, sizeOf, stingOf } from '../../../rules/features/kinds/huffball';
+import { tells } from '../../../rules/features/kinds/tells';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import { even, type Egg } from '../face';
@@ -69,6 +70,10 @@ const BENDS = 6;
 interface Spear { side: number; parts: THREE.Group[] }
 /** Whose long tentacles are up right now, by their number, so that their health bar goes above the points. */
 const rearing = new Set<number>();
+/** Whose sting stands up tall before it strikes, without a mark on the ground (kinds/tells.ts). It crouches for `dips` first and is up `rises` later.
+ * joints: how its links bend then. link, sting: so many times as large. */
+const STANDS = { dips: 90, rises: 150, joints: [-0.42, -0.06, 0.12, 0.95], link: 1.75, sting: 1.75, tall: 2.25 } as const;
+const standing = new Set<number>();
 const ALONG = new THREE.Vector3(0, 0, 1), way3 = new THREE.Vector3();
 interface Tail { root: THREE.Group; joints: THREE.Group[]; skins: THREE.Group[] }
 
@@ -100,8 +105,8 @@ export class HuffballFigure extends Beast {
     const { state, t } = imp, size = sizeOf(imp.form), time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, go = clamp(imp.speed / 2.2), full = size === HUFF.body.length - 1;
     this.stride += imp.speed * seconds * 2.6 / (0.7 + 0.3 * HUFF.body[size]!);
     /** wide: how large it is. flat: how tall next to that. puff: how far the ball swells out of its star. */
-    let wide = HUFF.body[size]!, flat = 1 + 0.02 * Math.sin(time * 2.4), puff = 1, up = Math.abs(Math.sin(this.stride)) * 0.1 * go, roll = Math.sin(this.stride) * 0.1 * go, pitch = 0, hot = 0, shown = 1, look: Look = 'calm', rush = 9, glow = full ? 0.75 + 0.25 * Math.sin(time * 5) : 0, lift = 0, back = 0, whips = false, rears = 0, draws2 = 0;
-    const { sting, leap } = HUFF, winds = state === 'wind' ? sting.wind : sting.next;
+    let wide = HUFF.body[size]!, flat = 1 + 0.02 * Math.sin(time * 2.4), puff = 1, up = Math.abs(Math.sin(this.stride)) * 0.1 * go, roll = Math.sin(this.stride) * 0.1 * go, pitch = 0, hot = 0, shown = 1, look: Look = 'calm', rush = 9, glow = full ? 0.75 + 0.25 * Math.sin(time * 5) : 0, lift = 0, back = 0, whips = false, rears = 0, draws2 = 0, stands = 0;
+    const { sting, leap } = HUFF, winds = state === 'wind' ? sting.wind : nextOf();
     if (state === 'slash' && this.was !== 'slash') this.turn++;
     if (state !== this.was) this.threw = state === 'chase' && this.was === 'swell';
     this.was = state;
@@ -115,7 +120,7 @@ export class HuffballFigure extends Beast {
       // Two long tentacles shoot up first, and then draw back. It leans back with them and gets low.
       case 'swell': { const q = clamp(t / HUFF.raises); rears = past(clamp(q / 0.42)); draws2 = smooth(clamp((q - 0.45) / 0.55)); pitch = -0.08 * rears - 0.26 * draws2; flat = 1 + 0.08 * rears - 0.22 * draws2; look = 'full'; rush = 26; break; }
       // The sting draws back, and is out in no time.
-      case 'wind': case 'peek': { const e = out3(clamp(t / (winds - sting.lock))); back = e; pitch = -0.2 * e; flat = 1 - 0.1 * e; look = full ? 'full' : 'cross'; hot = t > winds - sting.lock ? 0.4 : 0.08 * e; rush = 24; break; }
+      case 'wind': case 'peek': { if (tells('huffball')) { const dip = Math.sin(clamp(t / STANDS.dips) * Math.PI), rise = out3(clamp((t - STANDS.dips * 0.5) / STANDS.rises)); stands = rise; flat = 1 - 0.2 * dip + 0.1 * rise; pitch = 0.12 * dip - 0.26 * rise; look = full ? 'full' : 'cross'; hot = t > winds - sting.lock ? 0.2 : 0; rush = 34; break; } const e = out3(clamp(t / (winds - sting.lock))); back = e; pitch = -0.2 * e; flat = 1 - 0.1 * e; look = full ? 'full' : 'cross'; hot = t > winds - sting.lock ? 0.4 : 0.08 * e; rush = 24; break; }
       case 'slash': whips = t < sting.out * 0.8; pitch = 0.28; look = full ? 'full' : 'cross'; rush = 45; break;
       case 'crouch': { const e = out3(clamp(t / (leap.wind - leap.lock))); flat = 1 - 0.3 * e; look = full ? 'full' : 'cross'; hot = t > leap.wind - leap.lock ? 0.4 : 0.08 * e; roll = Math.sin(t * 0.05) * 0.03 * e; rush = 22; break; }
       case 'spring': { const q = clamp(t / leap.flight), land = clamp((t - leap.flight) / 140); up = (1 + 0.25 * size) * hump(q); flat = q < 1 ? 1.14 : 1 - 0.38 * hump(0.25 + land * 0.75); pitch = q < 1 ? mix(-0.25, 0.25, q) : 0; lift = 0.6 * hump(q); look = full ? 'full' : 'cross'; rush = 45; break; }
@@ -141,6 +146,7 @@ export class HuffballFigure extends Beast {
       tip.rotation.set(0.2 - 0.7 * this.lift - Math.sin(wave - 1) * much, Math.sin(wave * 0.8 + 1) * (0.25 + 0.4 * go), 0);
     });
     if (rears > 0.02) rearing.add(imp.id); else rearing.delete(imp.id);
+    if (stands > 0.3) standing.add(imp.id); else standing.delete(imp.id);
     // Out of its back, over a bend and up to the point, which looks where they will fly. The points get larger just before.
     for (const { side, parts } of this.spears) {
       const head = parts[BENDS]!, shows = rears > 0.02;
@@ -163,21 +169,22 @@ export class HuffballFigure extends Beast {
     const far = Math.max(1, (stingOf(1, reach).long - 0.1) / HUFF.body[size]! / LONG);
     this.tails.forEach(({ root, joints, skins }, i) => {
       root.visible = i < many;
-      const mine = i === next, out = mine ? this.out : 0, draws = mine ? back : 0.25 * back, long = mix(1, far, out), sway = Math.sin(time * 2.6 + i * 2) * 0.12;
-      root.rotation.set(0, mix(PLACES[i]![1] + sway, 0, Math.max(out, draws)), 0);
+      const mine = i === next, out = mine ? this.out : 0, draws = mine ? back : 0.25 * back, up2 = mine ? stands : 0, long = mix(mix(1, STANDS.link, up2), far, out), sway = Math.sin(time * 2.6 + i * 2) * 0.12;
+      root.rotation.set(0, mix(PLACES[i]![1] + sway, 0, Math.max(out, draws, up2)), 0);
       const rest = [-0.75 - 0.5 * draws + sway * 0.5, 0.5 + 0.15 * draws, 0.85 + 0.2 * draws, 1.1 - 0.5 * draws], hits = [1.75, 0, 0, -0.06];
-      joints.forEach((j, k) => { j.rotation.x = mix(rest[k]!, hits[k]!, out); if (k) j.position.y = LINK * long; skins[k]!.scale.set(1, k < LINKS ? long : 1 + 0.4 * out, 1); });
+      joints.forEach((j, k) => { j.rotation.x = mix(mix(rest[k]!, STANDS.joints[k]!, up2), hits[k]!, out); if (k) j.position.y = LINK * long; skins[k]!.scale.set(1, k < LINKS ? long : mix(1, STANDS.sting, up2) + 0.4 * out, 1); if (up2 || k === LINKS) { const w = mix(1, k < LINKS ? 1.2 : STANDS.sting, up2); skins[k]!.scale.x = skins[k]!.scale.z = w; } });
     });
     const seen: Look = state !== 'swell' && sinceHit < 0.16 ? 'ouch' : look;
     for (const name of LOOKS) this.faces[name].visible = name === seen;
     this.light(whiteAt(imp, now), hot);
   }
 }
-export const tallOfHuff = (imp: SeenImp) => (rearing.has(imp.id) ? 2.1 : 1.4) * HUFF.body[sizeOf(imp.form)]! + 0.1;
+export const tallOfHuff = (imp: SeenImp) => (rearing.has(imp.id) ? 2.1 : standing.has(imp.id) ? STANDS.tall : 1.4) * HUFF.body[sizeOf(imp.form)]! + 0.1;
 /** The lane of a sting, and the circle where it lands. */
 export function huffStrip(imp: SeenImp): Strip | null {
   const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, { state, t } = imp, { sting, leap } = HUFF;
-  if (state === 'wind' || state === 'peek' || state === 'slash') { const lane = stingOf(size, reach), winds = state === 'wind' ? sting.wind : sting.next; return state === 'slash' ? { ...lane, fill: 1, show: 1 - clamp(t / sting.out), aims: false } : { ...lane, fill: clamp(t / (winds - 40)), show: clamp(t / 80), aims: true }; }
+  if (tells('huffball') && (state === 'wind' || state === 'peek' || state === 'slash')) return null;
+  if (state === 'wind' || state === 'peek' || state === 'slash') { const lane = stingOf(size, reach), winds = state === 'wind' ? sting.wind : nextOf(); return state === 'slash' ? { ...lane, fill: 1, show: 1 - clamp(t / sting.out), aims: false } : { ...lane, fill: clamp(t / (winds - 40)), show: clamp(t / 80), aims: true }; }
   const strip = { long: landsAt(size, reach), wide: 0, arc: Math.PI, ahead: leapOf(imp.form) };
   return state === 'crouch' ? { ...strip, fill: 0.6 * clamp(t / leap.wind), show: clamp(t / 110), aims: true } : state === 'spring' ? { ...strip, fill: 0.6 + 0.4 * clamp(t / leap.flight), show: 1 - clamp((t - leap.flight) / 140), aims: false } : null;
 }

@@ -10,8 +10,8 @@ import { cleanName } from '../../rules/protocol';
 import { ALPHA } from '../../rules/alpha';
 import { enter, status } from '../connection';
 import { consent } from '../consent';
-import { copy, friends, FriendsError, hostLink, invited, inviteLink, returning, type Friend, type HostLink } from '../friends';
 import { forgetFirsts } from '../firsts';
+import { byTeam, copy, friends, hasTeamKey, FriendsError, hostLink, invited, inviteLink, returning, type Friend, type HostLink } from '../friends';
 import { NO_FILL } from './no-fill';
 import { CREDITS, PRIVACY } from './small-print';
 import './front.css';
@@ -105,6 +105,7 @@ export class Front {
     await this.trying(async () => { this.saves = await this.shelf.list(); });
     this.hosts = returning();
     if (this.hosts) { this.show('back'); return; }
+    if (byTeam() && !friends.list().length) { this.shared = true; this.show('new'); return; }
     // Someone opened an invite link.
     const code = invited();
     if (!code) { this.show('home'); return; }
@@ -122,7 +123,7 @@ export class Front {
   }
   /** On the prototype only the team opens worlds, so whoever isn't logged in types the family code right here. */
   private needsCode(needs: boolean) { this.get('.family').hidden = !needs; this.get<HTMLInputElement>('.family input').required = needs; }
-  private async askForCode() { if (!ALPHA && await status() === 'outside' && this.shared && this.box.dataset.shows === 'new') this.needsCode(true); }
+  private async askForCode() { if (!ALPHA && !hasTeamKey() && await status() === 'outside' && this.shared && this.box.dataset.shows === 'new') this.needsCode(true); }
   private async openWorld(name: string, who: string) {
     const family = this.get<HTMLInputElement>('.family input');
     if (!this.get('.family').hidden) {

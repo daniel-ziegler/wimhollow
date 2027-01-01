@@ -51,7 +51,7 @@ export class Hud {
       : tool === 'remove' ? `${touch ? 'Tap' : 'Click'} something nearby to remove it`
       : tool ? `${touch ? 'Tap' : 'Click'} the ground nearby to place it`
       : touch ? 'Tap or hold to walk.'
-      : this.fights ? 'Walk with WASD or the arrow keys. Click to punch.'
+      : this.fights ? 'Walk with WASD or the arrow keys. Click to hit.'
       : 'Walk with WASD, the arrow keys, or hold the mouse.';
   }
 
@@ -61,6 +61,8 @@ export class Hud {
     if (tool) this.choose(this.tool === tool ? null : tool);
   }
 
+  /** Takes a message away early, unless another one has come since. */
+  unsay(text: string) { if (get('notice').textContent === text) this.notice(''); }
   /** Shows a message, for a few seconds unless it should stay. */
   notice(text: string, stay = false) {
     clearTimeout(this.timer);

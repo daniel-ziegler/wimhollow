@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { CROPS, type CropId } from '../src/rules/crops';
 import '../src/rules/features';
+import { notePulling } from '../src/rules/pulling';
 import { placeOf } from '../src/rules/features/area-mix';
 import { cook } from '../src/rules/features/cook';
 import { gathering } from '../src/rules/features/gathering';
@@ -18,6 +19,7 @@ function start() {
   let now = 1e12, seed = 1;
   const skip = () => {}, world = new World(map), random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random, cleared: skip, tell: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip } }, false, true, false);
+  notePulling(adventure, false); // Plants come out at once here. tests/pulling.test.ts is about pulling them.
   adventure.remember('cook:any', true); adventure.remember('guide:step', 'done');
   const ada = world.join('Ada', 0); adventure.joined(ada);
   const caps = () => adventure.thingsOf('pickup').filter(t => t.state.item === 'glowcap');

@@ -8,6 +8,7 @@ import { LARGE } from './areas-map';
 import { LOOSE, withClusters } from './hollow-clusters';
 import { forest } from './forest';
 import { craftYard } from './craft-yard';
+import { islesLand } from './isles-land';
 import { risingGround } from './rising-ground';
 import { dividedOutline, withBridgesDry, withDivides, withMoreRoom } from './divided-land';
 import { withClearing } from './grove-land';
@@ -27,6 +28,7 @@ import { withShoreRocks } from './shore-rocks';
 import { BY_THE_WATER } from './shore-rocks-map';
 import { GAPS_FURTHER, withSolidRocks } from './solid-rocks';
 import { TO_FURTHER_HOLLOW, trailTo, withTrail } from './trail';
+import { CAMPS_BEFORE, CAMPS_WITHOUT_FROZEN, CAMPS_WITHOUT_LATE, CAMPS_WITHOUT_PUZZLES, CAMPS_WITHOUT_STONES, FIRST_CAMPS, withCamps } from './camps-land';
 import { withTraderBeach } from './trader-beach';
 import { withWholeBrook } from './whole-brook';
 import { withRounderPonds } from './rounder-ponds';
@@ -177,26 +179,50 @@ export const LANDS = {
   'divided-12': () => withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole())))),
   /** The same without the spot of Mushroom Hollow in the middle of the Boulder Brook. See whole-brook.ts. */
   'divided-13': () => withWholeBrook(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole()))))),
+  /** `divided-9` with eleven enemy camps on land of their own, see camps-land.ts. Another name, because worlds from before never get it: the camps lie where people may have built (`goesOn` in server/move-land.ts). */
+  'camped-2': () => withCamps(withWiderField(dividedWhole()), FIRST_CAMPS),
+  /** The same with the wide Giant Flowers. */
+  'camped-3': () => withCamps(withBlooms(withWiderField(dividedWhole())), FIRST_CAMPS),
+  /** The same with fifteen camps. */
+  'camped-4': () => withCamps(withBlooms(withWiderField(dividedWhole())), CAMPS_BEFORE),
+  /** `divided-12` with fifteen camps, and the Watered Garden among the Giant Flowers, for people of its level. */
+  'camped-5': () => withCamps(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole())))), CAMPS_WITHOUT_LATE),
+  /** The same with the two camps that end at the hard bosses, Brightbeard and the Pandragon. */
+  'camped-6': () => withCamps(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole())))), CAMPS_WITHOUT_FROZEN),
+  /** The same with a camp on the mountain, the Frozen Five. */
+  'camped-7': () => withCamps(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole())))), CAMPS_WITHOUT_PUZZLES),
+  /** `divided-13` with the same camps: no spot of Mushroom Hollow in the Boulder Brook. */
+  'camped-8': () => withCamps(withWholeBrook(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole()))))), CAMPS_WITHOUT_PUZZLES),
+  /** The same with seven more, in front of the puzzles that teach weapons. */
+  'camped-9': () => withCamps(withWholeBrook(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole()))))), CAMPS_WITHOUT_STONES),
+  /** The same with Three Glowing Stones in the Glowing Deeps. */
+  'camped-10': () => withCamps(withWholeBrook(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole())))))),
   /** A small meadow for testing one thing at a time, see docs/guide/test-links.md. */
-  'meadow-1': meadow,
+  'meadow-1': () => meadow(true),
+  /** The same with two trees and two bushes, for /?test=wet-grove. */
+  'grove-1': () => meadow(true, true),
   /** The same with a few trees and a pond, for ?test=craft. */
   'yard-1': craftYard,
   'rising-1': risingGround,
+  /** Islands with one enemy camp each, for ?test=camps. */
+  'isles-1': islesLand,
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'divided-13', meadow: 'meadow-1', yard: 'yard-1', rising: 'rising-1' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'camped-10', meadow: 'meadow-1', grove: 'grove-1', yard: 'yard-1', rising: 'rising-1', isles: 'isles-1', camped: 'camped-10' } as const satisfies Record<string, LandName>;
 /** The lands before those that saves may still stand on. The build makes them ahead too, because a move needs the old land and the new one, and making one of them during the move once took longer than the hosting allows. */
-export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2', 'divided-3', 'divided-5', 'divided-6', 'divided-7', 'divided-8', 'divided-9', 'divided-10', 'divided-11', 'divided-12'];
+export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2', 'divided-3', 'divided-5', 'divided-6', 'divided-7', 'divided-8', 'divided-9', 'divided-10', 'divided-11', 'divided-12', 'camped-2', 'camped-3', 'camped-4', 'camped-5', 'camped-6', 'camped-7', 'camped-8', 'camped-9'];
+/** Where worlds stay that began before the newest land, which only new worlds get (`goesOn` in server/move-land.ts). */
+export const STAYED = 'divided-13' satisfies LandName;
 export type WorldName = keyof typeof WORLDS;
 /** The world everyone plays in, at the plain address: the new map, with the start on a plateau. The one before it, `wide`, keeps its save at ?world=wide. The smaller one that was here before keeps its save at ?world=prototype. The live game on `main` opens the bigger one too since 27 December 2026, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. `intro` is the same with a save of its own: the first 15 minutes were tried there before they came to `wide`. `meadow` is only for test links (?test) and never on a server. */
 export const HOME = 'divided' satisfies WorldName;
 /** Worlds with the game's features: bags, Use, crafting and so on. `testing` adds the tools that hand out any item. `gear` is the switch for Alpha 1.0: roles through gear, the patchwork board, levels. Everything new asks for it, as `adventure.gear` or `game.gear`, so the other worlds stay as they are. `intro` is the longer first trail, see INTRO_STEPS in features/guide-steps.ts. */
 /** Never in the alpha, whatever its page asks for. */
 const testing = !ALPHA;
-export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true; intro?: true } } = { prototype: { testing }, hollow: { testing }, gear: { testing, gear: true }, wide: { testing, gear: true, intro: true }, intro: { testing, gear: true, intro: true }, divided: { testing, gear: true, intro: true }, meadow: { testing, gear: true }, yard: { testing, gear: true }, rising: { testing, gear: true } };
+export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true; intro?: true } } = { prototype: { testing }, hollow: { testing }, gear: { testing, gear: true }, wide: { testing, gear: true, intro: true }, intro: { testing, gear: true, intro: true }, divided: { testing, gear: true, intro: true }, meadow: { testing, gear: true }, grove: { testing, gear: true }, yard: { testing, gear: true }, rising: { testing, gear: true }, isles: { testing, gear: true }, camped: { testing, gear: true, intro: true } };
 export const isWorldName = (value: unknown): value is WorldName => typeof value === 'string' && Object.hasOwn(WORLDS, value);
 /** The same for a world that people can join. The meadow and the yard run in one page only. */
 export const isSharedWorld = (value: unknown): value is WorldName => isWorldName(value) && !isLone(value);

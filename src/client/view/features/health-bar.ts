@@ -13,6 +13,8 @@ const MARK = 0.095, GAP = 0.02;
 const SNUG = 1.05, SNUG_AT = 27, GROWS = 0.115, WIDEST = 1.9;
 /** In tiles: the ink around everything, and between the rim and the marks. */
 const EDGE = 0.034, INNER = 0.016;
+/** Room around all of it, so that its soft edge runs out before the piece ends (scripts/cut-off.mjs). */
+const ROOM = 0.06;
 export const SILVER = { light: 0xf4efec, shade: 0x9d94a4 } as const;
 /** A Champion's gold is burnt: reddish in the light, and nearly black at the roots of its horns. */
 export const BURNT = { black: 0x3a1a26, red: 0xa83a28, gold: 0xf5a53c } as const;
@@ -33,6 +35,8 @@ export const colorsOf = (rank: number): Pick<Frame, 'light' | 'shade' | 'full' |
 export const frameOver = (rank: number) => { const { high, rim } = FRAMES[tierOf(rank)]; return high / 2 + rim + (rim ? INNER : 0) + EDGE; };
 /** In milliseconds: what a blow took stays lit, then runs out. */
 const HOLD = 320, RUNS = 220;
+/** How much lighter the marks get as a blow lands, from 0 to 1, and how quickly that is over, in milliseconds. Nothing else about the bar moves. */
+const LIT = { much: 0.4, goes: 80 };
 /** A blow is news for this long. Whatever else takes health, such as fire, takes it in small bites and doesn't start over what is lit. */
 const BLOW = 600;
 
@@ -52,7 +56,7 @@ const GLINT = { every: 2600, takes: 0.4 };
 /** All of it is one flat piece, so that bars which overlap don't mix, and the gaps stay even however few pixels they get. */
 export class HealthBar {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  private readonly size = { uWide: { value: 1 }, uPitch: { value: 1 }, uFill: { value: 1 }, uTrail: { value: 1 } };
+  private readonly size = { uWide: { value: 1 }, uPitch: { value: 1 }, uFill: { value: 1 }, uTrail: { value: 1 }, uLit: { value: 0 } };
   private most = 0; private hp = 0; private from = 0; private since = -1e9;
   private readonly glint = { value: -9 }; private readonly glints: boolean;
   constructor(readonly rank = 0) {
@@ -60,14 +64,14 @@ export class HealthBar {
     this.mesh = new THREE.Mesh(SHAPE, new THREE.ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...COLOR, ...LOOKS[tier], ...this.size, uGlint: this.glint },
       vertexShader: `varying vec2 vP; uniform float uWide, uHigh, uRim, uInner, uEnds;
-void main() { vP = position.xy*(vec2(uWide + uEnds*2., uHigh) + (uRim + uInner + ${EDGE})*2. + .12); gl_Position = projectionMatrix*modelViewMatrix*vec4(vP, 0., 1.); }`,
+void main() { vP = position.xy*(vec2(uWide + uEnds*2., uHigh) + (uRim + uInner + ${EDGE} + ${ROOM})*2.); gl_Position = projectionMatrix*modelViewMatrix*vec4(vP, 0., 1.); }`,
       // out1: how far outside the row of marks a place is. The ends of the frame come to a point, which is all rim, so that nobody takes it for lost health.
-      fragmentShader: `varying vec2 vP; uniform float uWide, uPitch, uFill, uTrail, uHigh, uRim, uInner, uEnds, uGlint; uniform vec3 uInk, uFull, uLost, uEmpty, uLight, uShade;
+      fragmentShader: `varying vec2 vP; uniform float uWide, uPitch, uFill, uTrail, uHigh, uRim, uInner, uEnds, uGlint, uLit; uniform vec3 uInk, uFull, uLost, uEmpty, uLight, uShade;
 void main() {
   float x = vP.x + uWide*.5, w = fwidth(vP.x)*.5, v = fwidth(vP.y)*.5, gap = min(${GAP}, uPitch*${(GAP / MARK).toFixed(3)})*.5;
   float side = abs(x - floor(x/uPitch + .5)*uPitch) - gap;
   float inside = smoothstep(-w, w, side)*(1. - smoothstep(-v, v, abs(vP.y) - uHigh*.5))*step(0., x)*step(x, uWide);
-  vec3 full = mix(uFull, min(uFull*1.3 + .1, 1.), smoothstep(-v, v, vP.y - uHigh*.2));
+  vec3 full = mix(uFull, min(uFull*1.3 + .1, 1.), smoothstep(-v, v, vP.y - uHigh*.2)); full = mix(full, vec3(1., .93, .86), uLit);
   vec3 c = mix(full, mix(uLost, uEmpty, smoothstep(-w, w, x - uTrail)), smoothstep(-w, w, x - uFill));
   float edge = uRim + uInner + ${EDGE}, tall = uHigh*.5 + edge, past = abs(vP.x) - uWide*.5;
   float out1 = max(abs(vP.y) - uHigh*.5, uEnds > 0. ? (past - uEnds*(1. - abs(vP.y)/tall))*tall/length(vec2(tall, uEnds)) : past);
@@ -87,6 +91,7 @@ void main() {
       this.size.uWide.value = wideFor(most, this.rank); this.size.uPitch.value = pitch;
     } else if (hp < this.hp && (now - hitAt < BLOW || now - this.since > HOLD + RUNS)) { this.from = this.hp; this.since = now; }
     this.hp = hp;
+    const lit = now - hitAt; this.size.uLit.value = lit >= 0 && lit < 600 ? LIT.much * Math.exp(-lit / LIT.goes) : 0;
     if (this.glints) { const far = (now % GLINT.every) / GLINT.every / GLINT.takes, long = wideFor(most, this.rank) + 0.8; this.glint.value = far < 1 ? (far - 0.5) * long : -9; }
     // A mark for a fist's blow is there or gone. One that stands for more can be partly gone, so that every hit shows.
     const whole = count * EACH >= most, at = (health: number) => pitch * (whole ? Math.ceil(health / EACH) : health / most * count);

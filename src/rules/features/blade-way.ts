@@ -25,6 +25,12 @@ export const BLADE_WAYS: { readonly [W in WeaponName]?: readonly (BladeWay | nul
     sweeps([-54, 2.17], [-44, 1.89], [-36, 1.47], [-26, 0.67], [-18, -0.03], [-8, -0.82], [0, -1.34], [10, -1.76], [18, -1.90]),
     null,
   ],
+  nightglass_halberd: [
+    null,
+    sweeps([-60, -2.43], [-48, -2.25], [-36, -1.84], [-24, -1.27], [-12, -0.64], [0, -0.02], [12, 0.55], [24, 1.05], [36, 1.45], [48, 1.66], [60, 1.73], [72, 1.78]),
+    sweeps([-60, 2.44], [-48, 2.33], [-36, 1.94], [-24, 1.34], [-12, 0.67], [0, 0.01], [12, -0.61], [24, -1.15], [36, -1.58], [48, -1.81], [60, -1.88], [72, -1.93]),
+    null, null, null,
+  ],
   harvest_sickle: [
     sweeps([-44, -2.21], [-30, -1.85], [-14, -0.94], [0, 0.02], [16, 0.98], [30, 1.54], [44, 1.84], [60, 2.10], [74, 2.34]),
     sweeps([-62, 2.32], [-42, 1.94], [-22, 1.11], [-2, -0.04], [18, -1.07], [36, -1.75], [56, -2.18], [76, -2.50], [96, -2.73]),
@@ -35,7 +41,7 @@ export const BLADE_WAYS: { readonly [W in WeaponName]?: readonly (BladeWay | nul
   greatsword: [
     sweeps([-58, -1.77], [-44, -1.53], [-32, -1.15], [-18, -0.57], [-4, 0.03], [8, 0.52], [22, 1.01], [34, 1.34], [48, 1.55]),
     sweeps([-58, 1.69], [-44, 1.47], [-32, 1.09], [-18, 0.51], [-6, -0.01], [8, -0.58], [20, -1.01], [34, -1.38], [46, -1.55]),
-    sweeps([-102, -1.90], [-76, -1.30], [-50, -0.27], [-24, 1.01], [4, 2.51], [30, 3.86], [56, 5.01], [82, 5.84], [108, 6.24]),
+    sweeps([-68, -2.65], [-60, -2.56], [-44, -2.11], [-32, -1.61], [-16, -0.86], [0, -0.12], [16, 0.56], [28, 1.03], [44, 1.56], [60, 1.97], [76, 2.21], [92, 2.34]),
   ],
   frostfang: [
     sweeps([-46, 2.04], [-32, 1.73], [-20, 1.26], [-6, 0.59], [8, -0.13], [20, -0.72], [34, -1.31], [46, -1.68], [60, -1.90]),
@@ -55,9 +61,10 @@ export const BLADE_WAYS: { readonly [W in WeaponName]?: readonly (BladeWay | nul
     sweeps([-108, 2.80], [-86, 2.51], [-64, 2.05], [-42, 1.37], [-18, 0.36], [4, -0.69], [26, -1.63], [48, -2.07], [70, -2.25]),
     null,
   ],
-  acorn_shield: [
-    sweeps([-72, -1.94], [-60, -1.74], [-50, -1.35], [-38, -0.74], [-28, -0.20], [-16, 0.40], [-6, 0.83], [6, 1.20], [16, 1.37]),
-    sweeps([-76, 1.53], [-64, 1.33], [-52, 0.88], [-40, 0.27], [-28, -0.35], [-16, -0.93], [-4, -1.41], [8, -1.73], [20, -1.87]),
+  nightglass_shield: [
+    sweeps([-58, -1.74], [-48, -1.48], [-38, -1.14], [-28, -0.73], [-18, -0.29], [-8, 0.15], [2, 0.56], [12, 0.89], [22, 1.13], [42, 1.36]),
+    sweeps([-60, 1.28], [-50, 1.17], [-40, 0.94], [-30, 0.58], [-20, 0.14], [-10, -0.31], [0, -0.75], [10, -1.14], [20, -1.46], [30, -1.69], [40, -1.84]),
+    null,
     null,
   ],
   silver_shield: [
@@ -69,7 +76,13 @@ export const BLADE_WAYS: { readonly [W in WeaponName]?: readonly (BladeWay | nul
   ],
 };
 /** The way of this blow, or null if it hits all at once. */
-export const bladeOf = (weapon: WeaponName, move: number): BladeWay | null => (ONE_BY_ONE.on && BLADE_WAYS[weapon]?.[move]) || null;
+export const bladeOf = (weapon: WeaponName, move: number, /** It comes from the other side, see turned.ts. */ turned = false): BladeWay | null => { const way = (ONE_BY_ONE.on && BLADE_WAYS[weapon]?.[move]) || null; return way && turned ? mirrored(way) : way; };
+const others = new WeakMap<BladeWay, BladeWay>();
+function mirrored(way: BladeWay): BladeWay {
+  let other = others.get(way);
+  if (!other) others.set(way, other = { spots: way.spots.map(([ms, at]) => [ms, -at] as const), ends: way.ends, get stretch() { return way.stretch; }, set stretch(much) { way.stretch = much; } });
+  return other;
+}
 
 const TURN = Math.PI * 2;
 /** When the blade first touches whoever stands this way from the blow, in milliseconds from `contact` and below 0 before it. Whoever it doesn't quite get to is hit where it came closest. */

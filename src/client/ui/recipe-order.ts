@@ -14,7 +14,7 @@ export const AIM = '<i class="goal" role="img" aria-label="One of your goals" ti
 /** The headings, in their order. */
 export const SHELVES = { weapon: 'Weapons', worn: 'Boots and pendants', tool: 'Tools', place: 'Things to place', charm: 'Patches: charms', connector: 'Patches: connectors', heart: 'Patches: hearts', rest: 'Other things' } as const;
 export type Shelf = keyof typeof SHELVES;
-function shelfOf(id: RecipeId): Shelf {
+export function shelfOf(id: RecipeId): Shelf {
   const item = RECIPES[id].makes, { group, use } = itemInfo(item), wear = wearOf(item);
   if (wear) return wear === 'weapon' ? 'weapon' : 'worn';
   if (isPatch(item)) { const piece = pieceOf(item)!; return piece.charm ? 'charm' : piece.health ? 'heart' : 'connector'; }
@@ -23,18 +23,18 @@ function shelfOf(id: RecipeId): Shelf {
 
 /** How far into the game people first get a material: 0 is the forest at the start, 1 the first tools and the Hollow, 2 an Amber Axe and the first bosses, 3 the mountain. */
 const LATER: { [I in ItemId]?: number } = {
-  glowcap: 1, moon_moss: 1, wobble_stone: 1, whirl_feather: 1, bell_petal: 1, dewberry: 1, bellsquash: 1, moonmorel: 1,
+  glowcap: 1, brook_flax: 1, moon_moss: 1, wobble_stone: 1, whirl_feather: 1, bell_petal: 1, dewberry: 1, bellsquash: 1, moonmorel: 1,
   living_thread: 2, ember: 2, starlit_fruit: 2, grumble_honey: 1, pilfered_sausage: 1, starberry: 1, acorn_squash: 1, elderberry: 1, buckwheat: 1, glow_gem: 1,
   cloudberry: 3, edelweiss: 3, cloud_wool: 3, horn_chip: 3, iron_nugget: 3, storm_pearl: 3,
   whirl_eye: 1, mountain_heart: 3,
 };
 /** Some come from several kinds of tree or rock. The easiest one counts. */
 const from = (item: ItemId, level: number) => { LATER[item] = Math.min(LATER[item] ?? Infinity, level); };
-for (const wood of WOOD_IDS) for (const item of [WOODS[wood].wood, ...Object.values(IN_TREES[wood])]) from(item, WOODS[wood].level);
+for (const wood of WOOD_IDS) for (const item of [WOODS[wood].wood, ...Object.values(IN_TREES[wood])]) from(item, WOODS[wood].tier);
 const ROCKS: Record<Ore, number> = { stone: 1, amber: 1, dawnsilver: 3, rose_quartz: 4, nightglass: 5 };
 for (const ore of Object.keys(ORES) as Ore[]) for (const item of Object.values(IN_ROCKS[ore])) from(item, ROCKS[ore]);
 // Golden acorns lie around from the start, although some purple trees hold one too.
-Object.assign(LATER, { amber: ROCKS.amber, dawnsilver: ROCKS.dawnsilver, rose_quartz: ROCKS.rose_quartz, nightglass: ROCKS.nightglass, golden_acorn: 0, clover: WOODS.oak.level });
+Object.assign(LATER, { amber: ROCKS.amber, dawnsilver: ROCKS.dawnsilver, rose_quartz: ROCKS.rose_quartz, nightglass: ROCKS.nightglass, golden_acorn: 0, clover: WOODS.oak.tier });
 
 /** What it is made from that people craft too, such as the Wooden Sword for the Silver Sword. Branches, silk and gems don't count, because people mostly find those. */
 const madeFrom = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item]) => item).filter(isRecipeId).filter(from => from !== 'branch' && !isSilk(from) && !isGem(from));

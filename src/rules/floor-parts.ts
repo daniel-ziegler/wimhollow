@@ -10,6 +10,20 @@ import { CURVE, DIAGONAL, formOf, isAcross, isAslant, isLarge, pathOf, tilesThro
 
 const WAYS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const, ALONG = [0.1, 0.3, 0.5, 0.65, 0.9];
 const name = (x: number, z: number) => `${x},${z}`;
+/**
+ * What cuts the floors of each story. On the ground that is the walls there. Upstairs it is only the walls of the story below, as if they stood one story higher:
+ * a floor up there always goes to the edge of the house and never past it, and walls that people build on it part nothing. So smaller rooms upstairs have a terrace around them.
+ */
+export function withBelow(things: Iterable<Thing>): Thing[] {
+  const all = [...things], floored = new Set<number>();
+  for (const t of all) if (storyOf(t) && t.kind === 'floor') floored.add(storyOf(t));
+  if (!floored.size) return all;
+  return all.flatMap(t => {
+    if (thingInfo(t.kind).grid !== 'edge') return [t];
+    const story = storyOf(t), up = floored.has(story + 1) ? [{ ...t, state: { ...t.state, story: story + 1 } }] : [];
+    return story ? up : [...up, t];
+  });
+}
 /** One side of a slanting or curved wall in a tile, whose lowest corner is at x and z. across: the side as isAcross() says it. from: the floor that goes on there, with its pattern and style. */
 export interface FloorPart { x: number; z: number; wall: Thing; across: boolean; from?: Thing; halves?: Halves }
 /** Whether a turned floor lies at the lower and at the higher of the two corners. Beyond both there is no floor to go on. */

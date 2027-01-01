@@ -3,7 +3,7 @@ import { grownIn } from '../../../rules/features/kinds/drizzlepot-rage';
 import { APART, query } from '../../address';
 import type * as THREE from 'three';
 import { BODIES } from '../../makings/matter';
-import { kindOf, LAB_ONLY, type ImpKind } from '../../../rules/features/kinds';
+import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import type { TierId } from '../../../rules/features/kinds/ranks';
 import { windOf } from '../../../rules/features/imps';
@@ -14,7 +14,7 @@ import { fuse } from '../fused';
 import { BellstiltFigure } from './bellstilt-figure';
 import type { Core } from './cores';
 import { growAhead, type Spots } from './rank-looks';
-import { barkStrip, BarkguardFigure } from './barkguard-figure';
+import { barkStrip, BarkguardFigure, tallOfBark } from './barkguard-figure';
 import { closerStrip, closing } from './closer-strip';
 import { CubFigure, pawStrip } from './cub';
 import { FleecerFigure, leapStrip } from './fleecer-figure';
@@ -72,7 +72,7 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
   thistlurk: { make: () => new ThistlurkFigure(), wide: 0.44, tall: 1.3, lane: imp => (closing(imp) ? closerStrip(imp) : whirlStrip(imp)), fluff: BODIES.thistlurk.colors },
   huffball: { make: () => new HuffballFigure(), wide: 0.5, tall: 1.3, tallNow: tallOfHuff, lane: huffStrip, fluff: BODIES.huffball.colors },
   prismhorn: { make: () => new PrismhornFigure(), wide: 0.5, tall: 1.75, tallNow: tallOfPrism, lane: prismStrip, fluff: BODIES.prismhorn.colors },
-  barkguard: { make: () => new BarkguardFigure(), wide: 0.6, tall: 1.6, lane: barkStrip, fluff: BODIES.barkguard.colors },
+  barkguard: { make: () => new BarkguardFigure(), wide: 0.6, tall: 1.6, tallNow: tallOfBark, lane: barkStrip, fluff: BODIES.barkguard.colors },
   hive: { make: () => new HiveFigure(), wide: 0.55, tall: 1.75, lane: false, fluff: BODIES.hive.colors },
   totter: { make: () => new TotterFigure(), wide: 0.46, tall: 2.3, tallNow: tallOfTotter, lane: imp => (closing(imp) ? closerStrip(imp) : slamStrip(imp)), fluff: BODIES.totter.colors },
   whirl: { make: () => new WhirlFigure(), wide: 0.4, tall: 1.15, lane: false, fluff: BODIES.whirl.colors },
@@ -83,7 +83,7 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
 };
 
 /** Whether this enemy can come up at all. A test link names those that do, unless it shows a page where people choose them. */
-const comes = (kind: string) => (!APART && !LAB_ONLY.has(kind as ImpKind)) || (APART && query.has('show') && query.get('show') !== 'craft') || (query.get('foes') ?? '').split(',').some(part => part.split(/[*.]/)[0]!.trim() === kind);
+const comes = (kind: string) => !APART || (APART && query.has('show') && query.get('show') !== 'craft') || (query.get('foes') ?? '').split(',').some(part => part.split(/[*.]/)[0]!.trim() === kind);
 /** One of each creature, to make its shapes before anyone meets it. */
 export const CREATURES: readonly (() => { readonly group: THREE.Group })[] = [
   ...Object.entries(FIGURES).filter(([kind]) => comes(kind)).flatMap(([kind, f]) => [() => { const figure = f.make(); fuse(figure.group); return figure; },

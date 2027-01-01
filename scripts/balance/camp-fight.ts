@@ -22,7 +22,7 @@ const better = (pieces: Pieces): Pieces => pieces.map(([item, ...rest]) => [item
 export const GEAR: Record<string, { pieces: Pieces; late: number }> = { starter: { pieces: plain, late: 0.05 }, 'level 4': { pieces: all.alone4!, late: 0.25 }, 'level 7': { pieces: better(all.alone7!), late: 0.5 }, 'level 10': { pieces: better(all.alone10!), late: 0.85 } };
 
 const COMES = new Set(['wind', 'pounce', 'slash', 'bounce', 'crouch', 'spring', 'snarl', 'snap', 'slap', 'rush', 'blow']);
-export interface Result { seconds: number; /** Of all their health, for each person. */ hurt: number; most: number }
+export interface Result { seconds: number; /** Of all their health, for each person. */ hurt: number; most: number; /** Of the first of them, all of it. */ health: number }
 export function fight(foes: readonly { kind: ImpKind; rank: number; lasts?: number }[], people: number, pieces: Pieces, seed: number, skill = 0.6): Result {
   let now = 1e12, most = 0, seconds = 150;
   const luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), world = new World(OPEN as never), { spawn } = OPEN;
@@ -67,5 +67,5 @@ export function fight(foes: readonly { kind: ImpKind; rank: number; lasts?: numb
     // Nobody falls, as in tiers.ts.
     bots.forEach((bot, i) => { const hero = healthOf(adventure, bot.p) as { health: number; most: number }; if (hero.health < bot.had) hurt[i]! += (bot.had - hero.health) / hero.most; bot.had = hero.health = hero.most; });
   }
-  return { seconds, hurt: mean(hurt), most };
+  return { seconds, hurt: mean(hurt), most, health: healthOf(adventure, bots[0]!.p).most };
 }

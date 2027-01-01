@@ -8,8 +8,10 @@ import { Batch, inkFill, inkLine, line } from '../ink';
 import { COLORS } from '../palette';
 import { AROUND, GARDEN_HEIGHT, type Plot } from '../forest/plot';
 import type { ThingState } from '../../../rules/things';
-import { disc, discSlowly, flagWayOf, goalFlag, isAncient, lightFence, SAYS, spark, staff, stoneMouse } from './ancient';
+import { disc, isAncient, lightFence, SAYS, spark } from './ancient';
 import { gently } from '../ahead';
+import { wantGarden } from '../crop-maker';
+import { goalFor, keepOld, oldShapes, oldSlowly } from './old-garden';
 import { Hand } from './hand';
 import { rises } from './rising';
 import type { ForestView } from '../forest/forest';
@@ -201,17 +203,6 @@ function family(garden: Garden, fencing: Fencing, middle: (bed: number) => THREE
   };
 }
 
-/** What all old ones share. */
-let shares: { mouse: ReturnType<typeof stoneMouse>; staff: ReturnType<typeof staff> } | null = null;
-const oldShapes = () => (shares ??= { mouse: stoneMouse(), staff: staff() });
-/** The flags at their goals, one for each way they are made. */
-const goals = new Map<string, ReturnType<typeof goalFlag>>();
-function goalFor(garden: Garden) {
-  const way = flagWayOf(garden), id = `${way.side} ${way.taller}`;
-  let goal = goals.get(id);
-  if (!goal) goals.set(id, goal = goalFlag(way));
-  return goal;
-}
 /** Where the flag of the first trail's garden comes into view: on the dirt path, from the ruin. */
 const FROM_WIM = { x: 67.6, z: 72 };
 /** One garden. `before` is the one that the flag comes from. */
@@ -264,11 +255,11 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
   return {
     group: all, dispose,
     /** Keeps track of when things happened, also while nobody is near, so that nothing is played late. Says whether it may rest: it is far away and no flag is on its way to it. state: of its thing, or null while there is none. */
-    watch(now: number, state: ThingState | null, near: Near | undefined, close: boolean): boolean {
+    watch(now: number, state: ThingState | null, near: Near | undefined, close: boolean, me?: { x: number; z: number }): boolean {
       const { solved, open } = fencing;
       // The gardens in the forest stay a surprise until the way there opens.
       group.visible = rise ? state !== null : open && state !== null;
-      rise?.frame(now, state, close);
+      rise?.frame(now, state, close, me);
       if (group.visible) {
         if (solved && wasSolved === false) solvedAt = now;
         else if (solved && wasSolved === null) solvedAt = -1e9;
@@ -376,12 +367,17 @@ const COMES = 9;
 const LATER = 80;
 /** How many tiles earlier than all of it its stone is begun. */
 const EARLIER = 16;
+/** Whoever wakes up or travels right beside one wasn't walking there. Then it comes this much later at most, in milliseconds, instead of stopping the picture for a quarter of a second. */
+const PATIENCE = 3000;
 function live(game: Game): Scene {
   const shapes = shared(), group = new THREE.Group(), /** The round stones of old ones that you come near, or null while they are made. */ stones = new Map<number, ReturnType<typeof disc> | null>(), make = (i: number) => ({ i, board: FENCINGS[i]!.garden.board, scene: plot(game.land.map, FENCINGS[i]!, FENCINGS[i]!.garden.alone ? undefined : FENCINGS[i - 1], shapes, stones.get(i) ?? undefined) }), plots = FENCINGS.flatMap((f, i) => (f.garden.alone ? [] : [make(i)])), hedge = gates(game);
   /** Whether you are so close that the view is at this garden. */
   const isBy = (garden: Garden) => { const me = game.me?.shown; return !!me && Math.hypot(me.x - garden.x, me.z - garden.z) < nearEnough(garden, true); };
   /** Behind the loading screen everything counts as near. There the old ones far away can wait, because each takes a while to make. */
   const isLater = (garden: Garden) => { const me = game.me?.shown; return !!me && Math.hypot(me.x - garden.x, me.z - garden.z) > LATER && document.getElementById('loading') !== null; };
+  const wanted = new Map<number, number>();
+  /** Whether its stone is still being made beside the game. */
+  const isComing = (i: number, now: number) => { if (stones.get(i) || document.getElementById('loading')) return false; if (!wanted.has(i)) wanted.set(i, now); return now - wanted.get(i)! < PATIENCE; };
   let land: ForestView | null = null;
   group.add(...plots.map(p => p.scene.group), hedge.group);
   return {
@@ -393,13 +389,13 @@ function live(game: Game): Scene {
       const states = new Map<unknown, ThingState>();
       for (const { state } of game.land.ofKind('garden')) states.set(state.board, state);
       // Those that stand alone are only made in a world that has them, and old ones only once you come near: there are twenty of them, each with a round stone of its own.
-      FENCINGS.forEach((f, i) => { const { garden } = f; if (garden.alone && (f.open || garden.lesson || isAncient(garden)) && states.has(garden.id) && (!isAncient(garden) || near === undefined || (near(garden.x, garden.z, COMES) && !isLater(garden))) && !plots.some(p => p.i === i)) { const plot = make(i); if (land) plot.scene.onLand(land); plots.push(plot); group.add(plot.scene.group); } });
-      // Its stone takes longest, so it is made in small parts a little earlier, as you walk there.
-      if (near) FENCINGS.forEach(({ garden }, i) => { if (isAncient(garden) && states.has(garden.id) && !stones.has(i) && near(garden.x, garden.z, COMES + EARLIER) && !isLater(garden)) { stones.set(i, null); const has = () => plots.some(p => p.i === i); if (!has()) gently(discSlowly(garden), stone => stones.set(i, stone), has); } });
+      FENCINGS.forEach((f, i) => { const { garden } = f; if (garden.alone && (f.open || garden.lesson || isAncient(garden)) && states.has(garden.id) && (!isAncient(garden) || near === undefined || (near(garden.x, garden.z, COMES) && !isLater(garden))) && !plots.some(p => p.i === i) && !(near && isAncient(garden) && isComing(i, now))) { const plot = make(i); if (land) plot.scene.onLand(land); plots.push(plot); group.add(plot.scene.group); } });
+      // Its shapes take long, so they are made beside the game a little earlier, as you walk there.
+      if (near) FENCINGS.forEach(({ garden }, i) => { if (isAncient(garden) && states.has(garden.id) && !stones.has(i) && near(garden.x, garden.z, COMES + EARLIER) && !isLater(garden)) { stones.set(i, null); const has = () => plots.some(p => p.i === i); if (!has()) wantGarden(garden, made => { if (has() || !stones.has(i)) return; if (made) stones.set(i, keepOld(garden, made)); else gently(oldSlowly(garden), stone => stones.set(i, stone), has); }); } });
       for (const { scene, i } of plots) {
         const { garden } = FENCINGS[i]!;
         // One that rests isn't even in the picture's list, because Three.js walks through everything there for every picture.
-        if (scene.watch(now, states.get(garden.id) ?? null, near, isBy(garden))) { if (scene.group.parent) group.remove(scene.group); continue; }
+        if (scene.watch(now, states.get(garden.id) ?? null, near, isBy(garden), game.me?.shown)) { if (scene.group.parent) group.remove(scene.group); continue; }
         if (!scene.group.parent) group.add(scene.group);
         scene.frame(now, elapsed);
       }

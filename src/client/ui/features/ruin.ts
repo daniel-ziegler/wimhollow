@@ -7,7 +7,7 @@ import { label, overButton } from '../use';
 import './ruin.css';
 import type { StartScreen } from './screen';
 
-const BESIDE = 2.4, SIGN = 7, SEEN = 14; // tiles: how close E works, from where the button over it shows, and how far away a click on it works
+const BESIDE = 3.2, SIGN = BESIDE, SEEN = 14; // tiles: how close E works, from where the button over it shows, which is only where E works, or people press E too far away, and how far away a click on it works
 const ANGRY = 5; // with an angry enemy this close, a click fights
 /** Something this much higher looks like one tile farther up the ground. */
 const UP = 0.8391;
@@ -81,7 +81,7 @@ export const ruin: StartScreen = app => {
       // Something pushed or beat you.
       if (Math.hypot(x - reading.x, z - reading.z) > 0.3 || fight.isDown) close();
     },
-    offer() { const far = away(), at = over(); return at && far < BESIDE && !reading ? { ...READ, far, at, figure: tablet.figure, use: open, sign } : null; },
+    offer() { const far = away(), at = over(); return at && far < BESIDE && !reading ? { ...READ, /** The stone is wide, and a workbench beside it would take E otherwise. */ far: Math.max(0, far - 1.2), at, figure: tablet.figure, use: open, sign } : null; },
     still: () => reading !== null,
     press: click,
     tap: click,

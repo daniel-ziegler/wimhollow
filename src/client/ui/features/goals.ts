@@ -4,13 +4,15 @@
 // Where the story goes on, Wim says a few words first (`leads` in client/goals.ts), and then it is written into the list.
 // The first time, the box pops up in its place once the view is back out.
 // Becca asked for both ends of a goal to be seen: a new one lights up with "New" beside it, and one that is reached gets its tick, is struck through, and stays for a while before it goes.
+// A click on a goal moves it to the top and lets both maps show it, because Tobias asked for that. The one that they show is lit a little.
 // Whoever arrives finds their goals simply there.
 import { TRY } from '../../address';
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import { companionOf } from '../../companion';
-import { goalsOf, hearGoals, isStory, storyFirst, type Goal } from '../../goals';
+import { asListed, followedName, goalsOf, hearGoals, isStory, nameOf, pick, picked, type Goal } from '../../goals';
 import { isDishId } from '../../../rules/dishes';
 import { isRecipeId, itemInfo, RECIPES, type ItemId } from '../../../rules/items';
+import { cookIn, cookStageOf, smellSince } from '../../cook';
 import { cookbook } from '../cooking-page';
 import { handOver } from './bag';
 import { canSew } from '../../sewing';
@@ -33,6 +35,8 @@ const COMES = { after: 1500, spoken: 1100, most: 7000 } as const;
 const LIT = 5000, STAYS = 4200, GOES = 450, BESIDE = 1500;
 /** Until the game has heard everything about someone who just arrived, in milliseconds. What changes in that time is no news. */
 const SETTLES = 1500;
+/** How often it looks whether the trail lies behind the box, how long it stays see-through after that, in milliseconds, how far away a trail counts, in tiles, and how near to the box, in pixels. */
+const LOOKS = 120, CLEARS = 1200, SEES = 24, EDGE = 26;
 /** On a page made with "SHOW=goals npm run try" it pops up every time you read the tablet. */
 const AGAIN = TRY.includes('show=goals');
 
@@ -46,7 +50,7 @@ export const goals: StartScreen = app => {
   let folded = kept.read<boolean>('goals-folded') === true, seen = kept.read<string[]>('goals-seen') ?? [];
   box.addEventListener('click', e => {
     const pressed = (e.target as Element).closest<HTMLElement>('button, a'), { recipe, dish, tip, board } = pressed?.dataset ?? {};
-    if (!pressed) return;
+    if (!pressed) { const row = rows.find(row => row.li === (e.target as Element).closest('li')); if (row) lead(row); return; }
     if (isRecipeId(recipe)) { pressed.blur(); handOver.showRecipe(recipe); return; }
     if (isDishId(dish)) { pressed.blur(); handOver.showDish(dish); return; }
     if (board !== undefined) { pressed.blur(); handOver.openBoard(); return; }
@@ -58,7 +62,7 @@ export const goals: StartScreen = app => {
     draw(performance.now());
   });
   // A link without an address does nothing with the keyboard by itself.
-  box.addEventListener('keydown', e => { const on = (e.target as Element).closest('a'); if (on && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopPropagation(); on.click(); } });
+  box.addEventListener('keydown', e => { const on = (e.target as Element).closest<HTMLElement>('a, li'); if (on && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopPropagation(); on.click(); } });
   box.innerHTML = `<h2><button type="button">${STONE}<span>Goals</span><em hidden></em><i class="tiny"></i></button></h2><ul></ul>`;
   const button = box.querySelector('button')!, mark = box.querySelector('em')!, list = box.querySelector('ul')!;
   let told: GoalsNews = NOTHING_TOLD;
@@ -76,11 +80,23 @@ export const goals: StartScreen = app => {
   let coming: { name: string; free: number; spoke: number | null } | null = null, last = 0;
   /** How long you have been here, and how long ago the last one came. */
   let here = 0, sinceNew = Infinity;
-  const nameOf = (goal: Goal) => goal.step ?? goal.id ?? goal.text;
   // A new game begins with Wim's first words, and everyone else finds their goals as they left them. Farming begins with a word from Wim too, once in each browser, also for people who were past the first trail before it had goals.
   const isAnnounced = (goal: Goal) => goal.step === 'puzzle' || Boolean(goal.aside && goal.leads && !kept.read(`led-${goal.leads}`));
 
   const isStill = matchMedia('(prefers-reduced-motion: reduce)');
+  /** The goal that you follow, once it has stood in the list. */
+  let wasThere: string | null = null;
+  const follows = (name: string | null) => { pick(name); kept.write('goal-followed', name); };
+  pick(kept.read<string>('goal-followed'));
+  /** Moves a goal to the top, where both maps follow it. The others slide down. */
+  function lead(row: Row) {
+    if (row.done !== null || row.name === followedName(game, told)) return;
+    const from = new Map(rows.map(({ li }) => [li, li.getBoundingClientRect().top]));
+    follows(row.name);
+    rows = [row, ...rows.filter(other => other !== row)];
+    draw(performance.now());
+    if (!isStill.matches) for (const { li } of rows) { const by = (from.get(li) ?? 0) - li.getBoundingClientRect().top; if (by) li.animate([{ translate: `0 ${by}px` }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' }); }
+  }
   /** Opens or closes the room for a line, so that the others move over instead of jumping. */
   function room(li: HTMLElement, opens: boolean) {
     if (isStill.matches || !li.offsetHeight) return;
@@ -90,17 +106,22 @@ export const goals: StartScreen = app => {
   const rowOf = (goal: Goal): Row => ({ name: nameOf(goal), goal, lit: null, done: null, going: null, li: document.createElement('li') });
   /** Puts it where it belongs among those that show. The story also goes above one that has its tick and is no longer among all of them. */
   function put(row: Row, order: readonly string[]) {
-    const at = order.indexOf(row.name), before = rows.findIndex(other => order.indexOf(other.name) > at || (isStory(row.goal) && !isStory(other.goal)));
+    const at = order.indexOf(row.name), before = rows.findIndex(other => order.indexOf(other.name) > at || (isStory(row.goal) && !isStory(other.goal) && other.name !== picked()));
     rows.splice(before < 0 ? rows.length : before, 0, row);
   }
+  /** A goal that shows already, and that Wim has yet to say something about. */
+  let after: Goal | null = null;
   /** Goes on from the last picture: what comes, what is reached and what goes. */
   function follow(all: readonly Goal[], now: number) {
     const passed = Math.min(100, now - last), order = all.map(nameOf), by = new Map(all.map(goal => [nameOf(goal), goal])); last = now;
-    const { classList } = document.body, hidden = isHiding() || classList.contains('at-garden') || classList.contains('at-cairns') || classList.contains('picking'), busy = hidden || isCovered() || companionOf(game).settles || shardOf(game) !== null || moments.inFight(game, now), free = busy ? 0 : passed;
+    const { classList } = document.body, hidden = isHiding() || classList.contains('at-garden') || classList.contains('at-cairns') || classList.contains('picking'), busy = hidden || isCovered() || (companionOf(game).settles && !companionOf(game).letsLook) || shardOf(game) !== null || moments.inFight(game, now), free = busy ? 0 : passed;
     if (here < SETTLES) {
       here += passed;
       rows = all.filter(goal => !goal.done && !isAnnounced(goal)).map(goal => ({ ...(rows.find(row => row.name === nameOf(goal)) ?? rowOf(goal)), goal }));
     }
+    // The goal that you followed is reached or gone, so the next one takes over.
+    // Only once it was there, because some goals come a while after you arrive.
+    if (picked() !== null) { if (by.get(picked()!)?.done === false) wasThere = picked(); else if (wasThere === picked()) follows(null); }
     sinceNew += free;
     rows = rows.filter(row => {
       const goal = by.get(row.name);
@@ -127,15 +148,20 @@ export const goals: StartScreen = app => {
     }
     const waiting = all.filter(goal => !goal.done && !rows.some(row => row.name === nameOf(goal))), next = waiting[0];
     for (const goal of waiting) held.add(nameOf(goal));
+    // The words of a goal that came before them.
+    if (after && (!after.leads || !rows.some(row => row.name === nameOf(after!) && row.done === null))) after = null;
+    if (after?.leads && !busy && !companionOf(game).settles && companionOf(game).leadsIn(after.leads)) after = null;
     if (!next) { coming = null; return; }
     const name = nameOf(next), mine = companionOf(game);
     if (coming?.name !== name) coming = { name, free: 0, spoke: null };
     // Where Wim keeps quiet, what has nothing to do with the story there waits until you are back, with his words about it.
     if (next.aside && next.leads && mine.keepsQuiet) return;
     coming.free += free;
-    if (next.leads && coming.spoke === null && coming.free > COMES.after && !busy && mine.leadsIn(next.leads)) { coming.spoke = now; if (next.aside) kept.write(`led-${next.leads}`, true); }
-    const isTime = coming.spoke !== null ? now - coming.spoke > COMES.spoken : coming.free > (next.leads ? COMES.most : COMES.after);
-    if (isTime && !busy) { held.delete(name); put({ ...rowOf(next), lit: 0 }, order); coming = null; sinceNew = 0; }
+    // After the first tree Wim leaves people ten seconds, and without a goal in them they felt lost. The goal comes first there, and Wim's words after it.
+    const early = mine.letsLook;
+    if (next.leads && !early && coming.spoke === null && coming.free > COMES.after && !busy && mine.leadsIn(next.leads)) { coming.spoke = now; if (next.aside) kept.write(`led-${next.leads}`, true); }
+    const isTime = coming.spoke !== null ? now - coming.spoke > COMES.spoken : coming.free > (next.leads && !early ? COMES.most : COMES.after);
+    if (isTime && !busy) { held.delete(name); put({ ...rowOf(next), lit: 0 }, order); if (early) after = next; coming = null; sinceNew = 0; }
   }
   /** What a name in a goal opens: the recipe of what it asks people to craft, a dish in the recipe book, the patchwork, or the card of any other item. Null where there is nothing to open. */
   function opens(what: ItemId | 'patchwork', { crafts = [] }: Goal): string | null {
@@ -157,20 +183,25 @@ export const goals: StartScreen = app => {
     }
     return found.sort((a, b) => b.from - a.from).reduce((all, { from, to, does }) => `${all.slice(0, from)}<a role="button" tabindex="0" ${does}>${all.slice(from, to)}</a>${all.slice(to)}`, text);
   }
-  /** The words and classes of a line, changed only where they differ, so that nothing begins its movement again. */
+  /** The words and classes of a line, with the count and "New" at the right, which the words flow around. Changed only where they differ, so that nothing begins its movement again. */
   function write({ li, goal, lit, done, going }: Row) {
     const { text, count } = goal;
-    const is = done !== null, words = is ? text : linked(goal);
-    const html = `<i>${is ? TICK : ''}</i><span><u>${words}</u>${is ? '<em>, done</em>' : ''}</span>${lit !== null ? '<small>New</small>' : ''}${count && !is ? `<b>${count}</b>` : ''}`;
+    const is = done !== null, words = is ? goal.short ?? text : linked(goal);
+    const html = `<i>${is ? TICK : ''}</i><span>${count && !is ? `<b>${count}</b>` : ''}${lit !== null ? '<small>New</small>' : ''}<u>${words}</u>${is ? '<em>, done</em>' : ''}</span>`;
     if (li.dataset.html !== html) { li.dataset.html = html; li.innerHTML = html; }
     li.classList.toggle('done', is); li.classList.toggle('new', lit !== null); li.classList.toggle('going', going !== null);
+  }
+
+  function choose({ li }: Row, leads: boolean, can: boolean) {
+    if (li.classList.contains('leads') !== leads) { li.classList.toggle('leads', leads); if (leads) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current'); }
+    if (li.classList.contains('can') !== can) { li.classList.toggle('can', can); if (can) { li.tabIndex = 0; li.title = 'Follow this goal on the map'; } else { li.removeAttribute('tabindex'); li.removeAttribute('title'); } }
   }
 
   function draw(now: number) {
     const reading = document.body.classList.contains('reading');
     if (reading) { readAt = now; if (AGAIN) fresh = true; }
     const show = heard && (told.read || game.gear) && !reading && !(fresh && now - readAt < WAITS);
-    if (show) follow(storyFirst(goalsOf(game, told)), now); else last = now;
+    if (show) follow(asListed(goalsOf(game, told)), now); else last = now;
     // Without any goal left there is no box.
     box.hidden = !show || !rows.length;
     if (!show) { box.classList.remove('pop'); return; }
@@ -184,9 +215,11 @@ export const goals: StartScreen = app => {
     mark.hidden = !isNew && !isDone;
     const words = isNew ? 'New' : isDone ? 'Done' : '';
     if (mark.textContent !== words) mark.textContent = words;
-    button.setAttribute('aria-expanded', String(!folded)); button.title = folded ? 'Show your goals' : 'Fold your goals';
+    const says = folded ? 'Show your goals' : 'Fold your goals'; if (button.title !== says) { button.title = says; button.setAttribute('aria-expanded', String(!folded)); }
     button.querySelector('.tiny')!.classList.toggle('plus', folded);
-    for (const row of rows) write(row);
+    // With a single goal there is nothing to choose, and the light would say nothing.
+    const lit = open.length > 1 ? followedName(game, told) : null;
+    for (const row of rows) { write(row); choose(row, row.name === lit, open.length > 1 && row.done === null && row.name !== lit); }
     const now_ = rows.map(row => row.li);
     if (now_.length !== list.children.length || now_.some((li, i) => list.children[i] !== li)) {
       const came = now_.filter(li => li.parentNode !== list);
@@ -195,6 +228,20 @@ export const goals: StartScreen = app => {
       now_.forEach((li, i) => { if (list.children[i] !== li) list.insertBefore(li, list.children[i] ?? null); });
       if (here >= SETTLES) for (const li of came) room(li, true);
     }
+  }
+  /** The box covers part of the way that yellow leaves or the smell of soup show, and players lost it there. So it is nearly see-through while they walk and some of it lies behind the box, and for a moment after that. */
+  let looked = 0, clearUntil = -Infinity;
+  function steps(now: number) {
+    if (now - looked < LOOKS) return;
+    looked = now;
+    if (!box.hidden && !folded && (game.people.get(game.you)?.walking || now < clearUntil)) {
+      const me = game.position, cook = smellSince(game) === null || cookStageOf(game) !== null ? null : cookIn(game), away = cook ? Math.hypot(cook.x - me.x, cook.z - me.z) : 0;
+      const trail: { x: number; z: number }[] = [...game.land.things.values()].filter(t => t.kind === 'leaf_patch' && Math.hypot(t.x - me.x, t.z - me.z) < SEES);
+      if (cook) for (let d = 2; d < Math.min(12, away); d++) trail.push({ x: me.x + (cook.x - me.x) * d / away, z: me.z + (cook.z - me.z) * d / away });
+      const r = trail.length ? box.getBoundingClientRect() : null;
+      if (r && trail.some(({ x, z }) => { const at = app.onScreen({ x, y: 0, z }); return at.x > r.left - EDGE && at.x < r.right + EDGE && at.y > r.top - EDGE && at.y < r.bottom + EDGE; }) && game.people.get(game.you)?.walking) clearUntil = now + CLEARS;
+    }
+    box.classList.toggle('clear', now < clearUntil);
   }
   return {
     welcome() { told = NOTHING_TOLD; heard = fresh = false; readAt = -Infinity; rows = []; held.clear(); coming = null; here = 0; sinceNew = Infinity; mates.welcome(); draw(performance.now()); },
@@ -206,6 +253,6 @@ export const goals: StartScreen = app => {
       if (heard && told.read && !read) fresh = true;
       heard = true;
     },
-    frame(now) { draw(now); if (heard) mates.frame(now, told.guide); },
+    frame(now) { draw(now); steps(now); if (heard) mates.frame(now, told.guide); },
   };
 };

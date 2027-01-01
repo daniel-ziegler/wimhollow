@@ -1,11 +1,14 @@
 // The stages of the game, in the order people come to them, each with what someone would have by then. /?stages shows them in a menu at the side and starts any of them, for one person alone.
 // To add one, add an entry to STAGES. docs/guide/stages.md says how. Only a world that runs in one page (client/alone.ts) uses this, never a server.
+import { middleOf, piecesOf, placeForRoom } from './first-room';
 import type { Adventure } from '../adventure';
 import { CAVE, FRONT, signOf, type Old } from '../cave';
 import { oldPuzzles } from './cave-doors';
 import { listItems, type ItemId, type Items, type RecipeId, type WearSlot } from '../items';
 import { MOMENTS } from '../teaches';
 import { INTRO_SPOTS } from '../intro-land';
+import { entranceOf, onSite } from '../camps-land';
+import type { GameIsle } from '../isles-land';
 import type { Land } from '../land';
 import { far } from '../numbers';
 import type { Placed } from '../patchwork';
@@ -15,17 +18,22 @@ import type { Player } from '../world';
 import { ARRIVES, DOOR, fromMarket, TOWER } from '../market';
 import { westBy } from '../moved';
 import type { WorldMap } from '../map';
-import { mountainOf } from '../mountain';
+import { fromMountain, mountainOf } from '../mountain';
 import { fillBar, hasLookedAt, hasPlaced } from './bag';
+import { densOf } from './combat';
+import type { RareKind } from './rares';
 import { backAt, type BossKind } from './bosses/boss';
 import { cairnsIn } from './cairns';
 import { after, movesText, solve as wayOut } from './cairn-stones';
+import { lateHome, openLate, type LateKind } from './late';
 import { besideRiver } from './canoe';
 import { openBeachGate } from './beach-gate';
 import { hasCook } from '../cook';
 import { thank } from './cook';
 import { setSpiritStage } from './stump-spirit-stage';
 import { SPIRIT_AT } from '../stump-spirit';
+import type { BiomeId } from '../weapon-maps';
+import { hasBeen } from './weapon-maps';
 import { benchSpot, noFirstBench } from './crafting';
 import { finish } from './ending';
 import { wearAll } from './gear';
@@ -33,11 +41,13 @@ import { giveGoals } from './goals';
 import { openTrail } from './guide';
 import { hasRemembered, type MarketStage } from './market';
 import { INTRO_STEPS, type GuideStep } from './guide-steps';
-import { solvedBefore, xpUpTo } from './levels';
+import { MOST_LEVEL, solvedBefore, xpUpTo } from './levels';
+import { hasMended } from './mending';
 import { clearMist, giveLight } from './mist';
-import { outfits } from './outfits';
+import { giveOutfits, outfits } from './outfits';
 import { changeGarden, changeStones } from './own-puzzles';
-import { markTaught } from './teaching';
+import { hasFought } from './patch-steps';
+import { markTaught, nearlyTaught } from './teaching';
 import { lay } from './patchwork';
 import { allFences, fenceText, holds } from './puzzle-board';
 import { gardensOf, placeOfGarden, puzzlesAt, stepsAt, type CairnPlace } from './puzzle-places';
@@ -65,6 +75,10 @@ export interface Stage {
   readonly rides?: true;
   /** They have walked all over these areas, only here. */
   readonly been?: readonly RiddlePlace[];
+  /** They have been to these areas, as the weapon maps count them, only here. */
+  readonly maps?: readonly BiomeId[];
+  /** One more shrine, because the land's own only come after a while. */
+  readonly shrine?: () => Spot;
   /** Loose things in the bag, only here. */
   readonly bag?: Items;
   /** What people have from here on: gear, tools, patches, keys. */
@@ -84,8 +98,16 @@ export interface Stage {
   readonly beats?: Win; readonly just?: true;
   /** It begins with the last blow, and the game does the rest as always: the fall, the prizes and what comes after. What it brings stands in `gets` for the later stages. */
   readonly falls?: true;
+  /** It begins on the way to this camp. Only on land that has it. */
+  readonly camp?: GameIsle;
+  /** It begins near this rare enemy. Only on land where that has homes. */
+  readonly rare?: RareKind;
+  /** After the story, just inside the inner gate of a late boss. `both`: with the two behind the doors beaten. Only on land that has them. */
+  readonly late?: 'open' | 'both';
   /** How far on the way to the ruined market. Only on land that has it. */
   readonly market?: MarketStage;
+  /** The city has been rebuilt already, so the story is over. */
+  readonly mended?: true;
   /** The cook in the Mushroom Hollow has taught them. */
   readonly cooks?: true;
   /** Has the light from the temple there, which clears the mist on the mountain. */
@@ -102,12 +124,20 @@ const besideSign = (old: Pick<Old, 'x' | 'z' | 'wide' | 'deep'>): Spot => { cons
 const atSign = (board: string) => (a: Adventure): Spot => besideSign(gardensOf(a.land.map, true).find(g => g.id === board)!);
 const { mantis, ram, boss } = { mantis: (a: Adventure) => a.land.map.mantis!, ram: (a: Adventure) => a.land.map.ram!, boss: (a: Adventure) => a.land.map.boss! };
 
+/** Just inside the ring where it fights, or below the glade. */
+const atLate = (kind: LateKind) => (a: Adventure): Spot => { const { map } = a.land, site = map.camps?.find(c => c.id === (kind === 'knightshift' ? 'barracks' : 'larder')); return kind === 'midnight' ? below(mantis(a), 14) : site ? onSite(site, [0, 19]) : CAMP; };
+const atCampOf = (id: GameIsle) => (a: Adventure): Spot => { const site = a.land.map.camps?.find(c => c.id === id); return site ? entranceOf(site) : CAMP; };
+
+/** Some way from where this rare enemy is now, so that people see it before it sees them. */
+const atRare = (kind: RareKind) => (a: Adventure): Spot => { const home = densOf(a).finish().rareHome(kind); return home ? below(home, 11) : CAMP; };
+
 export const STAGES: readonly Stage[] = [
   { id: 'waking', part: 'The first trail', name: 'Waking up', about: 'Wim calls you, and the first puzzle waits', step: 'puzzle' },
   { id: 'camp', name: 'First camp', about: 'Put down your workbench and make an axe', step: 'bench', at: atCamp, solves: ['dawn'], bag: { branch: 6, stone: 6 }, gets: { workbench: 1 } },
   { id: 'ruins', name: 'The old ruins', about: 'Read the tablet, then make a pickaxe', step: 'tablet', at: a => below(fromRuin(ruinOf(a.things.values())!, AT_TABLET.x, AT_TABLET.z), 5, -4), gone: ['workbench'], gets: { axe_stone: 1 }, bag: { birch_wood: 3, branch: 5, stone: 5 } },
   { id: 'forest-path', name: 'Forest path puzzle', about: 'The second fence puzzle', step: 'garden2', at: () => ({ x: 81.6, z: 49.8 }), gets: { pick_stone: 1 }, bag: { birch_wood: 3, branch: 8, stone: 8 } },
   { id: 'planting', name: 'Planting and building', about: 'A planter, your wand and a chest', step: 'planter', at: atCamp, solves: ['pen'], bag: { birch_wood: 3, branch: 16, stone: 10, glow_gem: 3 } },
+  { id: 'first-room', name: 'Your first room', about: 'Fill in the outline with your wand, and put a chest in it', step: 'build', at: atCamp, gets: { builders_wand: 1 }, bag: { birch_wood: 3, branch: 27, stone: 6, glow_gem: 3 } },
   { id: 'third-puzzle', name: 'Third puzzle', about: 'It teaches your first sword', step: 'garden3', at: () => ({ x: 94.2, z: 35.4 }), gets: { builders_wand: 1 }, bag: { birch_wood: 3, branch: 8, stone: 6, glow_gem: 3 } },
   { id: 'sword', name: 'Your first sword', about: 'Craft it at your camp', step: 'sword', at: atCamp, solves: ['glen'], bag: { birch_wood: 3, branch: 8, stone: 6, glow_gem: 3, thistle_tuft: 1 } },
   { id: 'imps', name: 'First imps', about: 'Your first fight, for the boots', step: 'imps', at: () => ({ x: 112, z: 43.5 }), gets: { thorn_sword: 1 }, wears: { weapon: 'thorn_sword' }, bag: { birch_wood: 3, branch: 8, stone: 6, reed: 2 } },
@@ -138,20 +168,47 @@ export const STAGES: readonly Stage[] = [
   { id: 'spirit-mount', name: 'Buying the Spirit Mount', about: 'The soup is drunk and Burlwick shows his prize: buy it, get the whistle and name it', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), cooks: true },
   // Its page of riddles opens at once (client/ui/features/stump-spirit.ts).
   { id: 'riddles', name: 'What Burlwick knows', about: 'Trade Gem fruits for riddles about where things are found. You have been to some regions and not to others', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), cooks: true, been: ['start', 'woods', 'giants', 'birches', 'hollow', 'foot'] },
-  { id: 'mount-bridge', name: 'Riding over a bridge', about: 'The Spirit Mount is yours: call it with V and ride across the river', at: a => { const d = a.land.map.wild?.decks?.find(d => d.long > 0 && Math.hypot(d.x - 57.6, d.z - 274.9) < 1); return d ? { x: d.x - d.cos * 10, z: d.z + d.sin * 10 } : atCamp(); }, cooks: true, rides: true },
+  { id: 'mount-bridge', xp: 50, name: 'Riding over a bridge', about: 'The Spirit Mount is yours: call it with V and ride across the river', at: a => { const d = a.land.map.wild?.decks?.find(d => d.long > 0 && Math.hypot(d.x - 57.6, d.z - 274.9) < 1); return d ? { x: d.x - d.cos * 10, z: d.z + d.sin * 10 } : atCamp(); }, cooks: true, rides: true },
   { id: 'farming', name: 'Farming and cooking', about: 'The goals from your first dish to a better kitchen', at: atCamp, cooks: true, gets: { recipe_book: 1 }, bag: { birch_wood: 6, branch: 20, stone: 20, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3, cooking_fire: 1 } },
   {
-    id: 'wartlock', name: 'The Wartlock', about: 'The boss of the Hollow', at: a => below(boss(a), 12), level: 4, xp: 60, learns: Object.keys(MOMENTS) as RecipeId[],
+    id: 'wartlock', name: 'The Wartlock', about: 'The boss of the Hollow', at: a => below(boss(a), 12), level: 4, xp: 60, learns: (Object.keys(MOMENTS) as RecipeId[]).filter(id => id !== 'golden_thread'),
     bag: { birch_wood: 8, branch: 16, stone: 12, reed: 6, thistle_tuft: 6, glow_gem: 6, amber: 4, glowcap: 8, beeswax: 2, bark_curl: 2, starberry: 4 },
   },
   { id: 'after-wartlock', name: 'After the Wartlock', about: 'See it fall, then choose an outfit', at: a => below(boss(a), 4.5), beats: 'wartlock', falls: true, xp: 160, gets: { ember: 1, blue_pendant: 1 }, wears: { pendant: 'blue_pendant' } },
 
   { id: 'old-puzzle', name: 'The old puzzle', about: 'Wake it at its sign, and see what comes up', at: atSign('more-2'), nearly: 'more-2', level: 5, xp: 60, sewn: { pockets: [[3, 3], [4, 3], [1, 2]], patches: [['ladybird', 3, 2, 0], ['fire_patch', 3, 3, 2], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] } },
 
+  { id: 'camp-quiet', part: 'Enemy camps', name: 'The Too-Quiet Camp', about: 'An imp village where nobody seems to be home', camp: 'quiet', at: atCampOf('quiet') },
+  { id: 'camp-harbour', name: 'The Netmakers’ Harbour', about: 'Imps on piers in a lake of their own', camp: 'harbour', at: atCampOf('harbour') },
+  { id: 'camp-terraces', name: 'The Honey Terraces', about: 'Up the hives’ hill to the honey tree', camp: 'terraces', at: atCampOf('terraces') },
+  { id: 'camp-court', name: 'The Mushroom Court', about: 'A feast with a dance. Meant for three or four', camp: 'court', at: atCampOf('court') },
+  { id: 'camp-supper', name: 'Supper under the Rock', about: 'A few imps who cook under a rock. For one or two', camp: 'supper', at: atCampOf('supper') },
+  { id: 'camp-pier', name: 'The Lone Pier', about: 'Snare imps who fish from a pier. For one or two', camp: 'pier', at: atCampOf('pier') },
+  { id: 'camp-ring', name: 'The Fairy Ring', about: 'A dance between old mushrooms. For two or three', camp: 'ring', at: atCampOf('ring') },
+  { id: 'camp-lair', name: 'The Old Mother’s Rock', about: 'One old beast on her rock, and those who keep her company', camp: 'lair', at: atCampOf('lair') },
+  { id: 'camp-watch', name: 'The Sleeping Watch', about: 'An imp village on a cliff, and most of it sleeps', camp: 'watch', at: atCampOf('watch') },
+  { id: 'camp-den', name: 'The Bramble Den', about: 'A family of thistle cubs between the rocks', camp: 'den', at: atCampOf('den') },
+  { id: 'camp-beds', name: 'The Watered Garden', about: 'Flowers that grow back until the one with the water is gone. For three or four', camp: 'beds', at: atCampOf('beds') },
+  { id: 'camp-shields', name: 'The Shield Wall', about: 'One holds the shields in front, the others go around. For three or four', camp: 'shields', at: atCampOf('shields') },
+  { id: 'camp-well', name: 'The Sunken Chest', about: 'Wind it up while they come over the bridges. For three or four', camp: 'well', at: atCampOf('well') },
+  { id: 'camp-brothers', name: 'The Two Brothers', about: 'Both have to fall together. For four', camp: 'brothers', at: atCampOf('brothers') },
+  { id: 'camp-frozen', name: 'The Frozen Five', about: 'Five fierce ones in ice on the mountain, and you choose whom to free. For four, or one with patience', camp: 'frozen', at: atCampOf('frozen'), level: 9 },
+  { id: 'camp-puffball', name: 'The Rolling Puffball', about: 'Push it up to the gate while they come. For three or four, before the Silver Shield', camp: 'puffball', at: atCampOf('puffball'), level: 7 },
+  { id: 'camp-tower', name: 'The Totterstacks', about: 'Towers of mushrooms in every group. For three or four, before the Storm Staff', camp: 'tower', at: atCampOf('tower'), level: 7 },
+  { id: 'camp-drill', name: 'The Boot Camp', about: 'Imps train in three yards. For three or four, before the Clover Boots', camp: 'drill', at: atCampOf('drill'), level: 7 },
+  { id: 'camp-lamps', name: 'Three Glowing Stones', about: 'Break the stones that help their leader. For three or four, before the Ember Clogs and the Emberwood Greatbow', camp: 'lamps', at: atCampOf('lamps'), level: 7 },
+  { id: 'camp-band', name: 'The Brass Band', about: 'Blarebells who play together. For three or four, before the Frostfang', camp: 'band', at: atCampOf('band'), level: 7 },
+  { id: 'camp-flock', name: 'The Big Flock', about: 'Woolgathers in twos and threes. For three or four, before the Cloud Staff', camp: 'flock', at: atCampOf('flock'), level: 7 },
+  { id: 'camp-pass', name: 'The Narrow Pass', about: 'Three groups on the only way up. For three or four, before the Edelweiss Spear', camp: 'pass', at: atCampOf('pass'), level: 7 },
+  { id: 'camp-quarry', name: 'The Grumbling Quarry', about: 'Two strong Grumpeaks at the same time. For four, before the Rose Quartz Binding', camp: 'quarry', at: atCampOf('quarry'), level: 9 },
+  { id: 'camp-town', name: 'Kettle Cliff', about: 'The town of the imps. The largest camp, for three or four', camp: 'town', at: atCampOf('town') },
+  { id: 'rare-barkguard', part: 'Rare enemies', name: 'The Barkguard', about: 'Its shield takes nearly everything from the front', rare: 'barkguard', at: atRare('barkguard') },
+  { id: 'rare-huffball', name: 'The Huffball', about: 'Dash as its tentacles arrive, or it drinks from you', rare: 'huffball', at: atRare('huffball') },
+
   {
     id: 'canoe', part: 'Down the river', name: 'The canoe', about: 'Put it on the river and ride to the beach', at: a => besideRiver(a.land.map), level: 5, xp: 90,
-    solves: ['hogs-small', 'hogs-mid', 'more-2'], learns: ['dragonfly', 'bramble_thorn', 'stag_beetle', 'quick_feather', 'lucky_penny'],
-    gets: { canoe: 1, fireball_patch: 1, dragonfly: 1 }, gone: ['ember'],
+    solves: ['hogs-small', 'hogs-mid', 'more-2'], learns: ['mosquito', 'bramble_thorn', 'stag_beetle', 'quick_feather', 'lucky_penny'],
+    gets: { canoe: 1, fireball_patch: 1, mosquito: 1 }, gone: ['ember'],
     sewn: { pockets: [[3, 3], [4, 3], [1, 2], [1, 3]], patches: [['fireball_patch', 3, 2, 0], ['ladybird', 3, 3, 0], ['fire_patch', 1, 2, 0], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] },
     bag: { birch_wood: 10, branch: 18, stone: 14, reed: 10, thistle_tuft: 8, glow_gem: 9, amber: 5, glowcap: 8, beeswax: 3, bark_curl: 2, starberry: 5 },
   },
@@ -171,6 +228,7 @@ export const STAGES: readonly Stage[] = [
     gets: { axe_amber: 1 }, gone: ['axe_stone'],
     bag: { birch_wood: 10, branch: 14, stone: 14, reed: 6, thistle_tuft: 8, glow_gem: 8, amber: 6, glowcap: 6, beeswax: 3, bark_curl: 2, starberry: 6 },
   },
+  { id: 'rare-prismhorn', name: 'The Prismhorn', about: 'A rare enemy. Break a half of its shell, or there will be another', rare: 'prismhorn', at: atRare('prismhorn'), level: 7, xp: 60 },
   {
     id: 'bellwether', name: 'The Tollstorm', about: 'The boss on the mountain', at: a => below(ram(a), 13), level: 7, xp: 120, solves: ['mole-1'], learns: ['edelweiss_spear', 'clover_boots'],
     gets: { sky_bell: 1, moonsliver: 1, pick_silver: 1 }, gone: ['thorn_sword', 'pick_amber'], wears: { weapon: 'moonsliver' },
@@ -179,18 +237,30 @@ export const STAGES: readonly Stage[] = [
   { id: 'tollstorm-falls', name: 'The Tollstorm falls', about: 'One hit beats it. See what it leaves behind', at: a => below(ram(a), 4), beats: 'bellwether', falls: true, xp: 220, gets: { storm_pearl: 1, yellow_pendant: 1 } },
   { id: 'after-bellwether', name: 'All bosses beaten', about: 'Explore, craft and solve the puzzles left', at: a => below(ram(a), 10), beats: 'bellwether', just: true },
   { id: 'ending', name: 'The end of the alpha', about: 'Go to the round gate in the market with Wim', at: a => (a.land.map.market === 'large' ? fromMarket(7.7, 19, westBy(a.land.map)) : fromMarket(TOWER.r - 1.6, TOWER.u + 2.6, westBy(a.land.map))), market: 'seen' },
+  { id: 'later', part: 'After the story', name: 'After the end', about: 'The goals for whoever plays on. The Tollstorm is away for five minutes', at: a => below(ram(a), 18), beats: 'bellwether', just: true, market: 'seen', mended: true, level: 8, xp: 900, learns: ['gem_heart'], bag: { violet_silk: 5 } },
+  { id: 'high-mountain', name: 'The high mountain, after the storm', about: 'Harder enemies there, for levels 8 to 10. Best with friends', at: () => fromMountain(162.2, -147.4) },
+  { id: 'golden-tree', name: 'A Golden Tree', about: 'Hold it back with perfect blows, before its spirit gets away', at: a => { const tree = [...a.thingsOf('rare_tree')].filter(t => t.state.wood === 'golden').at(-1); return tree ? below(tree, 0.5, -1.9) : CAMP; }, bag: { axe_silver: 1 } },
+  { id: 'last-maps', name: 'Burlwick’s last maps', about: 'He sells the way to the last weapons, also to those that the late bosses teach', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), maps: ['flowers', 'glow', 'crystal', 'puffs', 'westdoor', 'southdoor'], level: 10, xp: 0, bag: { reed: 25, bilberry: 5, bellsquash: 2, bell_petal: 5, edelweiss: 3, acorn_squash: 4, pale_silk: 2, ember_wood: 3, ember_feather: 1, red_resin: 2, soft_fur: 2 } },
+  { id: 'top-level', name: 'The highest level', about: 'Level up at the shrine beside you, and every outfit is yours', at: () => below(CAMP, 5.6), shrine: () => below(CAMP, 4), level: 9, xp: 7200 },
+  { id: 'golden-thread', name: 'The Golden Thread', about: 'What golden silk is for at the highest level: a little stronger for good, level after level', at: a => below(ram(a), 18), beats: 'bellwether', just: true, market: 'seen', mended: true, level: 10, xp: 0, learns: ['golden_thread', 'gem_heart'], bag: { golden_thread: 1, golden_thread_2: 1, golden_silk: 30, gem_heart: 1 } },
+  // At level 10 with what the way there gives, which is less than these ask for: the camps and rare finds bring the rest.
+  { id: 'camp-barracks', name: 'Brightbeard’s Barracks', about: 'The way to Brightbeard, in the far west. For four at level 10', camp: 'barracks', at: atCampOf('barracks'), level: 10, xp: 0, late: 'open' },
+  { id: 'knightshift', name: 'Brightbeard', about: 'He waits behind Brightbeard’s Barracks in the far west. For four at level 10', at: atLate('knightshift'), late: 'open' },
+  { id: 'camp-larder', name: 'The Pandragon’s Pantry', about: 'The way to the Pandragon, in the far south. For four at level 10', camp: 'larder', at: atCampOf('larder'), late: 'open' },
+  { id: 'snufferer', name: 'The Pandragon', about: 'Half dragon, half red panda, in the far south. For four at level 10', at: atLate('snufferer'), late: 'open' },
+  { id: 'midnight', name: 'The Midnight Seamantis', about: 'Back in the first glade, once both are beaten. For four at level 10', at: atLate('midnight'), late: 'both' },
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
 /** The stages that a land has a place for. */
-export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.nearly || map.divided) && (!['cook', 'stump-spirit', 'burlwick-soup', 'spirit-mount', 'riddles', 'mount-bridge'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
+export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.late || !!lateHome(map, 'knightshift')) && (!s.nearly || map.divided) && (!s.rare || map.mountain === 'climb') && (!['cook', 'stump-spirit', 'burlwick-soup', 'spirit-mount', 'riddles', 'mount-bridge', 'last-maps'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
 export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === id);
 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);
 /** Everything someone has at a stage, from it and all before it. */
 export function upTo(id: string) {
-  const all = { step: 'puzzle' as GuideStep, bag: {} as Items, own: {} as Items, wears: {} as NonNullable<Stage['wears']>, sewn: null as Stage['sewn'] | null, learns: [] as RecipeId[], solves: [] as string[], stacks: [] as CairnPlace[], beaten: [] as Win[], market: null as MarketStage | null, light: false, cooks: false, level: 1, xp: 0 };
+  const all = { step: 'puzzle' as GuideStep, bag: {} as Items, own: {} as Items, wears: {} as NonNullable<Stage['wears']>, sewn: null as Stage['sewn'] | null, learns: [] as RecipeId[], solves: [] as string[], stacks: [] as CairnPlace[], beaten: [] as Win[], market: null as MarketStage | null, mended: false, light: false, cooks: false, level: 1, xp: 0 };
   for (const stage of STAGES.slice(0, STAGES.findIndex(s => s.id === id) + 1)) {
-    all.step = stage.step ?? all.step; all.bag = stage.bag ?? all.bag; all.level = stage.level ?? all.level; all.xp = stage.xp ?? all.xp; all.sewn = stage.sewn ?? all.sewn; all.market = stage.market ?? all.market; all.light ||= stage.light ?? false; all.cooks ||= stage.cooks ?? false;
+    all.step = stage.step ?? all.step; all.bag = stage.bag ?? all.bag; all.level = stage.level ?? all.level; all.xp = stage.xp ?? all.xp; all.sewn = stage.sewn ?? all.sewn; all.market = stage.market ?? all.market; all.mended ||= stage.mended ?? false; all.light ||= stage.light ?? false; all.cooks ||= stage.cooks ?? false;
     Object.assign(all.own, stage.gets); Object.assign(all.wears, stage.wears);
     for (const item of stage.gone ?? []) delete all.own[item];
     all.learns.push(...(stage.learns ?? [])); all.solves.push(...(stage.solves ?? [])); all.stacks.push(...(stage.stacks ?? []));
@@ -213,9 +283,13 @@ function buildCamp(adventure: Adventure, step: GuideStep) {
     adventure.add(kind, spot.x, spot.z, 'turn' in spot && typeof spot.turn === 'number' ? { turn: spot.turn, ...state } : state);
   };
   if (at(step) > at('bench')) put('workbench', CAMP.x, CAMP.z);
+  if (at(step) > at('seed')) put('planter', CAMP.x + 2.4, CAMP.z - 0.4, { crop: 'gem', stage: 3 });
   if (at(step) <= at('chest')) return;
-  put('planter', CAMP.x + 2.4, CAMP.z - 0.4, { crop: 'gem', stage: 3 }); put('storage_chest', CAMP.x - 2.2, CAMP.z + 0.6);
-  for (const x of [-1, 0, 1]) put('wall', CAMP.x + x, CAMP.z - 2);
+  const place = placeForRoom(land, CAMP);
+  if (!place) return;
+  for (const { kind, x, z, turn } of piecesOf(place)) put(kind, x, z, { turn });
+  const { x, z } = middleOf(place);
+  adventure.add('storage_chest', x, z);
 }
 
 /**
@@ -228,7 +302,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   // The very beginning is the game as it is.
   if (!stage || stage === STAGES[0]) return;
   // Before the last blow they have what they came with.
-  const all = upTo(stage.falls ? STAGES[STAGES.indexOf(stage) - 1]!.id : id), { land } = adventure, key = adventure.key(player), won = (boss: Win) => all.beaten.includes(boss), shrines = ['forest1', 'forest2', 'hollow1', 'forest3', 'hollow2', 'mountain3', 'hollow3', 'mountain1'];
+  const all = upTo(stage.falls ? STAGES[STAGES.indexOf(stage) - 1]!.id : id), { land } = adventure, key = adventure.key(player), won = (boss: Win) => all.beaten.includes(boss), shrines = ['forest1', 'forest2', 'hollow1', 'forest3', 'hollow2', 'mountain3', 'hollow3', 'mountain1', 'mountain2'];
   adventure.remember(`levels:xp:${key}`, xpUpTo(all.level) + all.xp);
   adventure.remember(`levels:shrines:${key}`, shrines.slice(0, all.level - 1));
   noFirstBench(adventure, player);
@@ -275,9 +349,14 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     adventure.remember(`ending:${key}`, 'seen');
     finish(adventure, player);
     outfits.ask!(adventure, player, { choose: 'forest_warden' });
+    // At the highest level they have them all, or the screen for that would come up before a late boss.
+    if (all.level >= MOST_LEVEL) giveOutfits(adventure, player);
   }
   if (won('bellwether')) clearMist(adventure);
+  if (id === 'high-mountain') nearlyTaught(adventure, player, 3);
+  if (stage.late) openLate(adventure, player, stage.late === 'both');
   if (stage.rides) giveSteed(adventure, player);
+  if (stage.maps) hasBeen(adventure, player, stage.maps);
   if (stage.been) hasWalked(adventure, player, (x, z) => stage.been!.includes(riddlePlaceAt(land, x, z)));
   if (all.cooks && hasCook(land.map)) { thank(adventure, player); setSpiritStage(adventure, player, id === 'stump-spirit' || id === 'burlwick-soup' ? 'sent' : 'done'); }
   if (STAGES.indexOf(stage) > STAGES.findIndex(s => s.id === 'canoe')) adventure.remember(`canoe:rode:${key}`, true);
@@ -286,6 +365,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     adventure.remember(`market:${key}`, all.market);
     if (STAGES.indexOf(stage) > STAGES.findIndex(s => s.id === 'memory')) hasRemembered(adventure, player);
     if (all.light) giveLight(adventure, player);
+    if (all.mended || stage.late) hasMended(adventure, player);
     if (all.market === 'seen') for (const door of adventure.thingsOf('moon_door')) adventure.change(door, { open: true });
   }
   for (const recipe of all.learns) adventure.learn(recipe);
@@ -305,11 +385,13 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     const wears = (Object.entries(all.wears) as [WearSlot, ItemId][]).flatMap(([slot, item]): Placed[] => (HOME[slot] ? [{ item, x: HOME[slot][0], y: HOME[slot][1], turn: 0 }] : []));
     lay(adventure, player, { spaces: [...NEW_BOARD.spaces, ...all.sewn.pockets], pieces: [...wears, ...all.sewn.patches.map(([item, x, y, turn]) => ({ item, x, y, turn }))] });
   }
+  hasFought(adventure, player);
   // Wim leads nobody around who has begun to explore, and has said so.
   if (all.level > 1) wim.ask!(adventure, player, { parted: true });
   fillBar(adventure, player, all.own);
   hasLookedAt(adventure, player, adventure.recipesOf(player));
   const spot = asked ? besideSign(asked) : stage.at?.(adventure);
+  if (stage.shrine) { const { x, z } = land.nearestFree(stage.shrine().x, stage.shrine().z); adventure.clearGround(x, z); adventure.add('shrine', x, z, { name: `stage:${id}` }); }
   if (spot) { const free = land.nearestFree(spot.x, spot.z); adventure.clearGround(free.x, free.z); adventure.moveTo(player, free.x, free.z); if (land.map.mountain && mountainOf(land.map).isBeyond(free.x, free.z)) clearMist(adventure); }
   wait(500);
   if (stage.falls && stage.beats === 'wartlock') nearlyBeaten(adventure, player);

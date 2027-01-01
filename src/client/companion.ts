@@ -24,10 +24,11 @@ import { revivedFor } from './revive';
 import { isOver, Route, strolls } from './route';
 import { waysAhead } from './ways-ahead';
 import { keepClear } from './keep-clear';
+import { stacking } from './stacking';
 import { RIGHT, UP } from './view/ruin/picture';
 import { swing, SWING, toward } from './wim-swing';
 import { inNewWords, wimRows, wimText } from './wim-lines';
-import { CALLS, GREETS_AGAIN, type Call } from './wim-voice';
+import { CALLS, FOLLOWS_AGAIN, GREETS_AGAIN, type Call } from './wim-voice';
 
 interface Spot { x: number; z: number }
 
@@ -93,11 +94,16 @@ const PACE = {
   /** After its last words as you wake up began, it leaves you alone for so long before it speaks of the first goal, in milliseconds. Becca asked for 15 to 20 seconds. */
   settles: 17_000,
   /** The same after a tree of yours is down, before it speaks of the old ruins and sets off. Becca asked for at least 10 seconds. */
+  /** How far to the left of you it waits at the stacked stones, in tiles. */ bySign: 1.3,
   chopped: 10_000,
   /** So long after you took the light it says that the mountain mist is in the north, in milliseconds, unless you are this close to it, in tiles. Becca asked for two minutes. */
   north: 120_000, sees: 16,
   /** While it leads and is at least this far from you, in tiles, it calls you after a few seconds (`CALLS` in wim-voice.ts). It has gone on to a new spot once it is so far from the last one. */
   calls: 1.5, moved: 1.5,
+  /** It says "Follow!" only if the place is at least this far away, in tiles. */
+  invites: 7,
+  /** One call has ended after so long, in milliseconds. */
+  spoken: 1500,
   /** Whoever got away from it in a fight, or up to so long after one, in milliseconds, didn't mean to go another way. So it leads on, instead of giving them `patience` again. */
   fought: 10_000,
   /** With an angry enemy this near it keeps behind you. */
@@ -150,6 +156,8 @@ export class Companion {
   call: Call | null = null; private lingers = 0; private called = 0; private calls = 0; private readonly spot = { x: 0, z: 0 };
   /** It says hello as soon as it is there, when it did so last, and how often it has. */
   private hails = false; private hailed = -Infinity; private hellos = 0;
+  /** It is about to set off, the place that it last said "Follow!" for and when, how often it has, and when it last said "C'mon!". */
+  private setsOff = false; private invited: { to: Spot; at: number } | null = null; private invites = 0; private urged = -Infinity;
   private heading = 0; private last = { x: 0, z: 0 };
 
   constructor(private readonly game: Game) {}
@@ -180,6 +188,8 @@ export class Companion {
   fells() { if ((this.step === 'wood' || this.step === 'tablet') && !this.told.has('new.tablet')) this.settling = Math.max(this.settling, PACE.chopped); }
   /** You have only just woken up, or cut down your first tree, so what comes next can wait. */
   get settles() { return this.settling > 0; }
+  /** You have only just cut down your first tree: it keeps its words for later, but the goal can show already. */
+  get letsLook() { return this.settling > 0 && this.step === 'tablet'; }
   /** What the rules answered. again: you didn't ask again, but what you have changed while it talked. Then it goes on with the same words instead of starting over. */
   hears(says: WimSays, again: boolean) {
     // What it says before the next step comes only once.
@@ -431,7 +441,9 @@ export class Companion {
       this.beckons(me, ms, stays || hides);
       return;
     }
+    const led = this.leads;
     this.follow(me, dt, stays);
+    this.invite(me, led, stays || hides);
     // Whoever is still on Ondalo's beach sees where to go, and isn't called.
     this.beckons(me, ms, stays || hides || (this.next.id === TRADER && !this.strayed));
     const time = now / 1000, { holds } = this;
@@ -450,7 +462,18 @@ export class Companion {
     this.chirp(line); this.off = true;
   }
 
-  /** While it waits for you on the way, it calls you now and then, and wiggles. */
+  /** Says "Follow!" as it sets off for a place, once its loop and the flight ahead are done. Not for a few steps, and not again each time that it only came back for you. */
+  private invite(me: Spot, led: boolean, stays: boolean) {
+    const { next: { stop } } = this, now = performance.now(), last = this.invited;
+    if (!this.leads || stays || !stop) { this.setsOff = false; return; }
+    if (!led) this.setsOff = true;
+    if (!this.setsOff || this.swings || !this.here || (this.call && now - this.call.at < PACE.spoken)) return;
+    this.setsOff = false;
+    if (apart(stop, me) - stop.aside < PACE.invites || (last && now - last.at < (apart(last.to, stop) < 1 ? FOLLOWS_AGAIN.same : FOLLOWS_AGAIN.soon))) return;
+    this.invited = { to: { x: stop.x, z: stop.z }, at: now };
+    this.call = { kind: 'follow', take: this.invites++, at: now };
+  }
+  /** While it waits for you on the way, it calls you now and then, and wiggles: first "C'mon!", and then it sighs. */
   private beckons(me: Spot, ms: number, stays: boolean) {
     const { at, spot } = this;
     if (!this.leads || apart(at, spot) > PACE.moved) { spot.x = at.x; spot.z = at.z; this.lingers = this.called = 0; }
@@ -458,8 +481,10 @@ export class Companion {
     this.lingers += ms;
     const next = CALLS[this.called];
     if (!next || this.lingers < next) return;
+    const now = performance.now(), urges = this.called === 0 && now - this.urged > FOLLOWS_AGAIN.cmon;
     this.called++;
-    this.call = { kind: 'sigh', take: this.calls++, at: performance.now() };
+    if (urges) this.urged = now;
+    this.call = { kind: urges ? 'cmon' : 'sigh', take: this.calls++, at: now };
   }
 
   /** What comes next now. Something new gives you time again, and so does each thing that you gather while that is what it is about. */
@@ -467,6 +492,8 @@ export class Companion {
     const { game, next: before } = this, next = this.next = nextFor(game, before.stop), had = JSON.stringify(game.bag);
     const isNew = (next.line !== before.line || next.id !== before.id) && !(next.stop && before.stop && apart(next.stop, before.stop) < 1);
     if (isNew || (!next.stop && had !== this.had)) { this.idle = 0; this.off = false; }
+    // The door is open now, so that it is shut need not stand there any longer.
+    if (before.line !== next.line && (before.line === 'market.door' || before.line === 'beach.gate') && this.words && wimRows(before.line).includes(this.words.text)) this.hush();
     this.had = had;
     const { level } = standingOf(game);
     // The next time you can level up it may say so again.
@@ -555,6 +582,8 @@ export class Companion {
   }
   /** The same spot, or one beside what you time your blows by, if Wim would cover that from there. It goes to the side where you aren't. */
   private clearOf(spot: Spot, me: Spot): Spot {
+    // At the stacked stones you stand right beside the sign, and so would Wim, over its words. It waits on the sign's other side.
+    if (stacking.near && !stacking.solved) return { x: me.x - RIGHT.x * PACE.bySign, z: me.z - RIGHT.z * PACE.bySign };
     const clear = keepClear(this.game); if (!clear) return spot;
     const { at, half, low, high } = clear, across = (s: Spot) => (s.x - at.x) * RIGHT.x + (s.z - at.z) * RIGHT.z;
     const u = across(spot), v = (spot.x - at.x) * UP.x + (1.15 - at.y) * UP.y + (spot.z - at.z) * UP.z, wide = half + PACE.apart;

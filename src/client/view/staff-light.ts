@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { LOOK, type Element, type Paint } from '../pack/look';
 import { MoonBeam, type Shine } from '../pack/moon';
+import { isQuiet } from '../others';
 import { tuned } from '../tune';
 
 const LIGHT = tuned('bloom_staff', 'Light', { thick: 0.8, light: 0.5, around: 0.42, tip: 0.55, sparkles: 10, size: 0.12 }, {
@@ -35,6 +36,8 @@ const MOST = 48;
 export class StaffLight {
   readonly group = new THREE.Group();
   private readonly beams = new Map<number, MoonBeam>();
+  /** Which of them are somebody else's, and so fainter. A beam that goes over to you begins anew. */
+  private readonly quiet = new Map<MoonBeam, boolean>();
   private readonly tips = new Map<number, THREE.Sprite>();
   private readonly seen = new Set<number>();
   private readonly halo = soft();
@@ -85,18 +88,19 @@ export class StaffLight {
       this.puffs.push({ sprite, at: now + i * 25, lasts: FIZZLE.lasts * (0.75 + 0.5 * Math.random()), size: FIZZLE.big * (0.7 + 0.6 * Math.random()) * (0.6 + 0.4 * part), from: { x: at.x + 0.1 * Math.sin(a), y: at.y + 0.08 * Math.cos(a), z: at.z }, way: { x: 0.22 * Math.sin(a) * still, y: FIZZLE.rises * (0.6 + 0.5 * Math.random()) * still, z: 0.12 * Math.cos(a) * still } });
     }
   }
-  /** One picture of a beam. fat: how much wider than usual. */
-  beam(who: number, e: Element | null, from: At, to: At, shine: Shine, fat: number, now: number, facing: THREE.Quaternion) {
-    let beam = this.beams.get(who); if (!beam) { this.beams.set(who, beam = new MoonBeam()); this.group.add(beam.group); }
+  /** One picture of a beam. */
+  beam(who: number, e: Element | null, from: At, to: At, shine: Shine, now: number, facing: THREE.Quaternion) {
+    let beam = this.beams.get(who); if (beam && this.quiet.get(beam) !== isQuiet()) { this.group.remove(beam.group); beam.dispose(); this.quiet.delete(beam); beam = undefined; }
+    if (!beam) { this.beams.set(who, beam = new MoonBeam()); this.quiet.set(beam, isQuiet()); this.group.add(beam.group); }
     const paint = paintOf(e); beam.group.visible = true;
-    beam.show(paint, new THREE.Vector3(from.x, from.y, from.z), new THREE.Vector3(to.x, to.y, to.z), shine, 0.17 * paint.size * paint.thick * LIGHT.thick * fat, LIGHT.around, now / 1000 * paint.speed, facing);
+    beam.show(paint, new THREE.Vector3(from.x, from.y, from.z), new THREE.Vector3(to.x, to.y, to.z), shine, 0.17 * paint.size * paint.thick * LIGHT.thick, LIGHT.around, now / 1000 * paint.speed, facing);
   }
   /** Before the others of a picture. */
   begin() { this.seen.clear(); for (const b of this.beams.values()) b.group.visible = false; }
   /** After them. */
   end(now: number) {
     for (const [who, tip] of this.tips) if (!this.seen.has(who)) { this.group.remove(tip); tip.material.dispose(); this.tips.delete(who); }
-    for (const [who, b] of this.beams) if (!b.group.visible) { this.group.remove(b.group); b.dispose(); this.beams.delete(who); }
+    for (const [who, b] of this.beams) if (!b.group.visible) { this.group.remove(b.group); b.dispose(); this.quiet.delete(b); this.beams.delete(who); }
     for (let i = this.puffs.length - 1; i >= 0; i--) {
       const p = this.puffs[i]!, t = (now - p.at) / p.lasts;
       if (t >= 1) { this.group.remove(p.sprite); p.sprite.material.dispose(); this.puffs.splice(i, 1); continue; }

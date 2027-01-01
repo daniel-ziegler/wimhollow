@@ -18,6 +18,8 @@ export interface Feature {
   left?(adventure: Adventure, player: Player): void;
   /** How one of your things is for this person, where that isn't the same for everyone. Their browser gets this in place of its state. Call `adventure.show` when it changes. */
   seen?: { readonly [K in ThingKind]?: (adventure: Adventure, player: Player, thing: Thing) => ThingState };
+  /** Someone pressed Use on anything. Return true if it takes a while first, and call `adventure.useNow` once it is time. */
+  before?(adventure: Adventure, player: Player, thing: Thing): boolean;
   /** Someone pressed Use on one of your things. They are close enough, and its use() in things.ts gave a word. */
   use?: { readonly [K in ThingKind]?: (adventure: Adventure, player: Player, thing: Thing) => void };
   /** Someone just used a thing, whoever it belongs to, and that is done. For what only listens, such as XP. */

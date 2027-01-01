@@ -46,11 +46,11 @@ interface Tier { name: string; power: Partial<Power> }
 /** The steps, from the lowest on. The drops, the honey and more ask for these names. A new one goes in anywhere, and everything after it moves up. */
 export const TIERS = {
   grunt: { name: 'Grunt', power: {} },
-  scrapper: { name: 'Scrapper', power: { health: 1.4, damage: 1.1, speed: 1.03, rest: 0.95, pushed: 0.95, chase: 1.05, size: 1.05, reach: 1.02, haste: 1.02, worth: 1.5, finds: 1, lucky: 0.02 } },
-  veteran: { name: 'Veteran', power: { health: 2.1, damage: 1.22, speed: 1.05, rest: 0.9, pushed: 0.9, chase: 1.1, size: 1.1, reach: 1.05, haste: 1.05, worth: 2.5, finds: 1, lucky: 0.05 } },
-  elite: { name: 'Elite', power: { health: 4, damage: 1.42, speed: 1.1, rest: 0.75, pushed: 0.75, dazed: 0.85, chase: 1.25, size: 1.2, reach: 1.08, haste: 1.08, worth: 6, together: 1, leads: 0.15, flanks: 0.6, finds: 2, lucky: 0.15 } },
-  master: { name: 'Master', power: { health: 6.8, damage: 1.57, speed: 1.13, rest: 0.67, pushed: 0.65, dazed: 0.77, chase: 1.32, size: 1.29, reach: 1.09, haste: 1.09, worth: 10, together: 1, leads: 0.22, flanks: 0.7, finds: 3, lucky: 0.25 } },
-  champion: { name: 'Champion', power: { health: 10.5, damage: 1.7, speed: 1.15, rest: 0.6, pushed: 0.55, dazed: 0.7, chase: 1.4, size: 1.56, reach: 1.1, haste: 1.1, worth: 16, together: 1, leads: 0.28, flanks: 0.8, stubborn: 1, finds: 4, lucky: 0.4 } },
+  scrapper: { name: 'Scrapper', power: { health: 1.4, damage: 1.1, speed: 1.03, rest: 0.95, pushed: 0.95, chase: 1.05, size: 1.05, reach: 1.02, haste: 1.02, worth: 1.5, lucky: 0.02 } },
+  veteran: { name: 'Veteran', power: { health: 2.1, damage: 1.22, speed: 1.05, rest: 0.9, pushed: 0.9, chase: 1.1, size: 1.1, reach: 1.05, haste: 1.05, worth: 2.5, lucky: 0.05 } },
+  elite: { name: 'Elite', power: { health: 4, damage: 1.42, speed: 1.1, rest: 0.75, pushed: 0.75, dazed: 0.85, chase: 1.25, size: 1.2, reach: 1.08, haste: 1.08, worth: 6, together: 1, leads: 0.15, flanks: 0.6, finds: 1, lucky: 0.15 } },
+  master: { name: 'Master', power: { health: 6.8, damage: 1.57, speed: 1.13, rest: 0.67, pushed: 0.65, dazed: 0.77, chase: 1.32, size: 1.29, reach: 1.09, haste: 1.09, worth: 10, together: 1, leads: 0.22, flanks: 0.7, finds: 1, lucky: 0.25 } },
+  champion: { name: 'Champion', power: { health: 10.5, damage: 1.7, speed: 1.15, rest: 0.6, pushed: 0.55, dazed: 0.7, chase: 1.4, size: 1.56, reach: 1.1, haste: 1.1, worth: 16, together: 1, leads: 0.28, flanks: 0.8, stubborn: 1, finds: 2, lucky: 0.4 } },
 } as const satisfies Record<string, Tier>;
 export type TierId = keyof typeof TIERS;
 export const TIER_IDS = Object.keys(TIERS) as TierId[];
@@ -125,6 +125,8 @@ export function setHarder(much: number) { HARDER.much = much; for (const forget 
 /** Only for a world that runs in one page. */
 export function setPower(id: TierId, key: keyof Power, value: number) { values[id][key] = value; for (const forget of FORGET) forget(); }
 
+/** Those that keep the health they had before harder.ts. Tobias chose that for the Bellstilt, because with double the health hardly anybody who came alone early on beat its home. */
+const OLD_HEALTH: ReadonlySet<ImpKind> = new Set<ImpKind>(['bellstilt']);
 /** What a kind's step comes to, with what it got on the way: multiples are multiplied, and the rest adds up. */
 export function powerOf(kind: ImpKind, rank: number): Power {
   const key = `${kind} ${rank}`;
@@ -135,7 +137,7 @@ export function powerOf(kind: ImpKind, rank: number): Power {
     for (const id of extrasOf(kind, rank)) for (const [k, value] of Object.entries(EXTRAS[id]) as [keyof Power, number][]) power[k] = TIMES.has(k) ? power[k] * value : power[k] + value;
     power.worth *= 1 + ABOVE.worth * above;
     if (HARDER.much && !isFinal(kind, rank)) {
-      for (const k of HARDER_KEYS) power[k] *= harderBy(k, stepOf(rank));
+      for (const k of HARDER_KEYS) if (k !== 'health' || !OLD_HEALTH.has(kind)) power[k] *= harderBy(k, stepOf(rank));
       power.haste = Math.max(values[tierOf(rank)].haste, Math.min(HARDER.quickest, power.haste));
     }
     known.set(key, power);

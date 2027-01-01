@@ -1,5 +1,6 @@
 // Tooltips are written from data (client/ui/effects.ts). Here the data is held against a fight, and nothing in it may be a text of its own.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildsNow } from '../src/client/builds';
 // First, because it and elementals.ts need each other.
 import { isPatch, pieceOf, TAG_IDS, type Element } from '../src/rules/patchwork';
 import { linesOf, plainOf, type Does, type Effect } from '../src/client/ui/effect';
@@ -86,7 +87,12 @@ describe('a right click deals what its tooltip says', () => {
     if (!isWeapon(item) || isShield(item) || !rightEffects(item).length) continue;
     it(item, () => {
       // Tapped, and next to the enemy, so what is only for held ones and for others further away doesn't count.
-      const own = rightEffects(item).filter(e => !e.with && (!e.when || e.when === 'tap') && e.to !== 'others'), says = own.flatMap(({ does, times = 1 }) => (does.k === 'blows' ? does.each : does.k === 'damage' ? Array.from({ length: times }, () => does.much!) : does.k === 'back' ? Array.from({ length: times }, () => (WEAPONS[item] as Weapon).special!.damage * does.part) : []));
+      const own = rightEffects(item).filter(e => !e.with && (!e.when || e.when === 'tap') && e.to !== 'others'), says = own.flatMap(({ does, times = 1 }) => (does.k === 'blows' ? does.each : does.k === 'damage' ? Array.from({ length: times }, () => does.much!) : does.k === 'toss' ? [does.much] : does.k === 'back' ? Array.from({ length: times }, () => (WEAPONS[item] as Weapon).special!.damage * does.part) : []));
+      // Several arrows at once all meet whoever stands this close, in the same step, and each after the first does less.
+      const volley = own.find(e => e.does.k === 'arrows'), arrows = volley?.does, fewer = own.find(e => e.does.k === 'fewer')?.does;
+      if (arrows?.k === 'arrows' && fewer?.k === 'fewer') says[0]! *= 1 + (arrows.many - 1) * fewer.part;
+      // The Wooden Bow does that three times.
+      if (volley?.times) says.push(...Array.from({ length: volley.times - 1 }, () => says[0]!));
       const f = fight([item, 'blue_pendant']), took: number[] = [];
       f.run(30_000);
       let had = f.foe.hp;
@@ -100,7 +106,7 @@ describe('a right click deals what its tooltip says', () => {
 /** Every string in an effect is a word of the generator, never a sentence. */
 const texts = (what: unknown): string[] => (typeof what === 'string' ? [what] : what && typeof what === 'object' ? Object.values(what).flatMap(texts) : []);
 it('effects have no text of their own', () => {
-  const all = [...STATES.flatMap(e => stateEffects(e)), ...TAG_IDS.flatMap(tag => ([2, 4, 8] as const).flatMap(step => tagEffects(tag, step))), ...(Object.keys(ITEMS) as ItemId[]).flatMap(item => patchEffects(item))];
+  const all = [...STATES.flatMap(e => stateEffects(e)), ...TAG_IDS.flatMap(tag => ([4, 8] as const).flatMap(step => tagEffects(tag, step))), ...(Object.keys(ITEMS) as ItemId[]).flatMap(item => patchEffects(item))];
   expect(texts(all).filter(t => /\s/.test(t))).toEqual([]);
 });
 it('every patch says what it does', () => {
@@ -108,6 +114,8 @@ it('every patch says what it does', () => {
 });
 
 describe('every item', () => {
+  // Also those of a trial.
+  beforeAll(() => { buildsNow.stall = true; }); afterAll(() => { buildsNow.stall = false; });
   it('has data for its tooltip', () => {
     // Woven Boots only dash, which their numbers say.
     expect(ALL.filter(item => item !== 'leather_boots' && !itemEffects(item).length && !shiftOf(item))).toEqual([]);

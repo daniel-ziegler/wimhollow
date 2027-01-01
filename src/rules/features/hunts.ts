@@ -4,7 +4,8 @@ import { CLIMB_FREE, CLIMB_HOMES, type ClimbId } from '../climb';
 import { far } from '../numbers';
 import type { ItemId } from '../items';
 import type { ImpKind } from './kinds';
-import type { TierId } from './kinds/ranks';
+import { DREAD } from './kinds/dread';
+import { isFrom, rankOf, type TierId } from './kinds/ranks';
 
 type Spot = { readonly x: number; readonly z: number };
 export interface Hunt {
@@ -24,15 +25,24 @@ export interface Big {
 /** Below this danger (tier-spread.ts) a stronghold is like the other homes there, so that nobody new is surprised by one. */
 export const RAISES = 0.2;
 export const STRONGHOLD = {
-  /** What everyone who helped gets once the last of them falls, besides what each enemy drops. It is there once a night, so it is as much as three visits brought when one came back after six minutes. */
-  prize: ['violet_silk', 'violet_silk', 'violet_silk'] as readonly ItemId[],
+  /** What everyone who helped gets once the last of them falls, besides what each enemy drops, once a night. Where a Champion leads them it is `champion`. It was three Violet silk everywhere, far too much for the first hours: Tobias found even one from the Seamantis too much. */
+  prize: ['blue_silk', 'blue_silk'] as readonly ItemId[], champion: ['violet_silk'] as readonly ItemId[],
   /** This part of the usual chance that an enemy there has silk (silk.ts), because the prize is silk. */
   silk: 0.25,
   /** And so many times the usual chance for rarer things (rarer.ts), for the same reason as the prize. */
   rare: 3,
+  /** Where they have the scary Elites (kinds/dread.ts), which is only in the lab's trials, only so many of them, the leader first, are above a Veteran. In `npm run balance:gains` groups win against all of them too, but fall about twice as often for hardly more silk. */
+  scary: 2,
 };
+/** What a stronghold with these enemies gives. */
+export const prizeOf = (who: Big['camps'][number]['who']): readonly ItemId[] => (who[0]![1] === 'champion' ? STRONGHOLD.champion : STRONGHOLD.prize);
 /** Who is in a stronghold of this danger, or null if it is a usual home. */
-export const strongholdAt = (big: Big, danger: number) => (danger >= RAISES ? big.camps.findLast(c => danger >= c.from)?.who ?? null : null);
+export function strongholdAt(big: Big, danger: number): Big['camps'][number]['who'] | null {
+  const who = danger >= RAISES ? big.camps.findLast(c => danger >= c.from)?.who ?? null : null;
+  if (!who || !DREAD.on || !DREAD.below) return who;
+  let left = STRONGHOLD.scary;
+  return who.map(one => (!isFrom('elite', rankOf(one[1])) || left-- > 0 ? one : [one[0], 'veteran'] as const));
+}
 /** A beaten pack of one kind is full again there after this long, in milliseconds, and any other after DENS.back. Camps and strongholds come back each night (`isCamp` in dens.ts). About as long as somebody alone takes for a round. Several people are faster, so they never wait long, and with DENS.back they beat hardly more than one person did. */
 export const HUNT_BACK = 60_000;
 

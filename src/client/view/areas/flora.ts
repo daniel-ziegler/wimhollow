@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { AREAS, type AreaId } from '../../../rules/areas-map';
 import { chance, noise, type Wild } from '../../../rules/forest';
 import { STYLE, type PlantKind } from '../forest/style';
+import { PRETTIER } from '../prettier';
 
 type Plant = readonly [kind: PlantKind, color: number];
 const patch = (x: number, z: number, wide: number, salt: number) => noise(x / wide + 50, z / wide + 50, salt);
@@ -38,7 +39,7 @@ const GROWS: Record<AreaId, (x: number, z: number, roll: number, shore: number) 
   // Fewer small flowers and ferns than elsewhere, so that the large ones show.
   flowers: (x, z, roll) => drifts(x, z, roll, 0.82) ?? (patch(x, z, 2.6, 6) > 0.76 && roll < 0.3 ? ['fern', 0] : patch(x, z, 2.2, 40) < 0.27 && roll < 0.3 ? ['broad', 0] : null),
   brook: (x, z, roll, shore) => {
-    if (z > BESIDE) return amongBoulders(x, z, roll, shore);
+    if (PRETTIER.brook && z > BESIDE) return amongBoulders(x, z, roll, shore);
     const n = patch(x, z, 2.6, 12), m = patch(x, z, 2.2, 40);
     if (shore < 1.4 && n > 0.6 && roll < 0.3) return ['iris', 0];
     return m > 0.5 && roll < 0.3 ? ['fern', 0] : m < 0.24 && roll < 0.4 ? ['wild', 0] : n < 0.24 && roll < 0.3 ? ['broad', 0] : null;
@@ -70,14 +71,14 @@ const GRASS: { readonly [A in AreaId]?: readonly number[] } = {
 };
 const TILES = 2; // for each point of the picture
 /** What the color of the grass is multiplied by everywhere. A half of what a point can hold is no change. */
-export function grassTints(wild: Wild, start: number, tiles: number): THREE.DataTexture {
+export function grassTints(wild: Wild, start: number, tiles: number, lighter: (x: number, z: number) => number = () => 1): THREE.DataTexture {
   const side = Math.ceil(tiles / TILES), data = new Uint8Array(side * side * 4).map((_, i) => (i % 4 === 3 ? 0 : 128)), light = (hex: number) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
   const by = AREAS.map(({ id, hollow }) => { const own = GRASS[id], usual = hollow ? STYLE.hollow.grass : STYLE.grass; return own && [0, 1, 2].map(i => own.reduce((sum, c, k) => sum + light(c)[i]! / light(usual[k]!)[i]!, 0) / own.length); });
   if (wild.area) for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
-    const x = start + (i + 0.5) * TILES, z = start + (j + 0.5) * TILES, tint = by[wild.area(x, z)];
-    if (!tint) continue;
-    const k = Math.min(1, wild.deep!(x, z) / 5);
-    for (let c = 0; c < 3; c++) data[(j * side + i) * 4 + c] = Math.round(128 * (1 + (tint[c]! - 1) * k));
+    const x = start + (i + 0.5) * TILES, z = start + (j + 0.5) * TILES, tint = by[wild.area(x, z)], light = lighter(x, z);
+    if (!tint && light === 1) continue;
+    const k = tint ? Math.min(1, wild.deep!(x, z) / 5) : 0;
+    for (let c = 0; c < 3; c++) data[(j * side + i) * 4 + c] = Math.min(255, Math.round(128 * light * (1 + ((tint?.[c] ?? 1) - 1) * k)));
   }
   // The sand of the beaches, for `sandy` in paint.ts.
   if (wild.coast) for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) data[(j * side + i) * 4 + 3] = Math.min(255, Math.max(0, (wild.coast.sand(start + (i + 0.5) * TILES, start + (j + 0.5) * TILES) + 4) * 32));

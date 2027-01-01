@@ -1,7 +1,9 @@
 // The official look for anything solid: flat color in clean steps, a thin ink line around each part, and a crisp shadow.
 // Colors and light follow the style guide. Plants and treetops are flat drawings instead, see forest/paint.ts.
 import * as THREE from 'three';
+import type { Deck } from '../../rules/decks';
 import { sendShown } from './copies';
+import { MORE } from './forest/answers';
 import { HEIGHTS, HEIGHTS_GLSL } from './mountain/ground';
 import { INK, LIGHT } from './palette';
 import { GRAIN_GLSL, SKY, SKY_GLSL } from './sky';
@@ -15,6 +17,8 @@ const sunny = new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1);
 sunny.needsUpdate = true;
 const dryLand = new THREE.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
 dryLand.needsUpdate = true;
+const unlit = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
+unlit.needsUpdate = true;
 
 /** Shared by everything that is drawn. uMap says where the sun reaches the ground, see forest.ts. */
 export const INK_VALUES = {
@@ -24,10 +28,23 @@ export const INK_VALUES = {
   uSeaMap: { value: dryLand as THREE.Texture },
   /** The top of the rock where newcomers stand. The sun reaches it, though the ground below it lies in shade. The last number is 1 on land that has it. */
   uPerch: { value: new THREE.Vector3() },
+  /** The light of the elements that go by just now, a map that repeats every 64 tiles (forest/kindle.ts), and how strongly solid things show it. */
+  uKindle: { value: unlit as THREE.Texture }, uShines: { get value() { return MORE.shines; } },
+  /** The bridges nearest to you: the middle, and the way each runs, shorter the longer it is. The sun reaches their floor, though the ground map has their own shade there, for the ground below. */
+  uBridges: { value: [new THREE.Vector4(1e6, 1e6, 1, 0), new THREE.Vector4(1e6, 1e6, 1, 0)] },
   uLine: { value: 0.02 }, uInk: { value: new THREE.Color(INK) },
 };
+const none = { x: 1e6, z: 1e6, cos: 1, sin: 0, long: 1 };
+/** Call for each picture: which bridges are nearest to where you are. */
+export function bridgesNear(decks: readonly Deck[] | undefined, x: number, z: number) {
+  const far = (d: { x: number; z: number }) => (d.x - x) ** 2 + (d.z - z) ** 2;
+  let first: typeof none = none, second: typeof none = none;
+  for (const d of decks ?? []) if (d.long > 0) { if (far(d) < far(first)) { second = first; first = d; } else if (far(d) < far(second)) second = d; }
+  for (const [i, d] of [first, second].entries()) INK_VALUES.uBridges.value[i]!.set(d.x, d.z, d.cos / d.long, -d.sin / d.long);
+}
 /** Call when a land appears. Without a ground map the sun shines everywhere, and Three.js draws the shadows. */
-export function lightFrom(map: { texture: THREE.Texture; box: THREE.Vector4; sea: THREE.Texture | null } | null) {
+export function lightFrom(map: { texture: THREE.Texture; box: THREE.Vector4; sea: THREE.Texture | null } | null, kindle: THREE.Texture | null = null) {
+  INK_VALUES.uKindle.value = kindle ?? unlit;
   INK_VALUES.uMap.value = map?.texture ?? sunny; INK_VALUES.uSeaMap.value = map?.sea ?? dryLand;
   if (map) INK_VALUES.uMapBox.value.copy(map.box); else INK_VALUES.uMapBox.value.set(0, 0, 0, 0);
   shadow.visible = shadows.visible = risingShadows.visible = map !== null;
@@ -55,8 +72,9 @@ export const marks = (what: number) => ({ stencilWrite: true, stencilRef: what, 
 export const ON_GROUND = { depthWrite: false, depthTest: false, stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | TREE, stencilWriteMask: 0, stencilFunc: THREE.EqualStencilFunc } as const;
 
 const START = /* glsl */`precision highp float; uniform sampler2D uMap; uniform vec4 uMapBox; uniform vec3 uToSun, uSun, uShade, uInk; uniform float uLine;${SKY_GLSL}
-uniform vec3 uPerch;
-float sunAt(vec2 p) { vec2 at = (p - uMapBox.xy)*uMapBox.zw; return max(sunOn(at, texture(uMap, at).r, 0., .36, .5), uPerch.z*(1. - smoothstep(.7, 1.1, distance(p, uPerch.xy)))); }
+uniform vec3 uPerch; uniform vec4 uBridges[2];
+float onBridge(vec2 p) { float most = 0.; for (int i = 0; i < 2; i++) { vec2 d = p - uBridges[i].xy, way = uBridges[i].zw; most = max(most, (1. - smoothstep(.97, 1.05, abs(dot(d, way))))*(1. - smoothstep(1., 1.15, abs(d.x*way.y - d.y*way.x)/length(way)))); } return most; }
+float sunAt(vec2 p) { vec2 at = (p - uMapBox.xy)*uMapBox.zw; return max(max(sunOn(at, texture(uMap, at).r, 0., .36, .5), onBridge(p)), uPerch.z*(1. - smoothstep(.7, 1.1, distance(p, uPerch.xy)))); }
 vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)) + GRAIN; }`;
 const VERTEX = /* glsl */`${START}
 #ifdef PARTS
@@ -107,8 +125,8 @@ void main() { gl_Position = projectionMatrix*viewMatrix*PLACE*vec4(position, 1.)
   return flash;
 }
 
-const FILL = /* glsl */`in vec3 color, aDeep, aPale; out vec3 vColor, vDeep, vPale, vNormal, vAt; out float vSun;
-void main() { mat4 place = PLACE; vColor = color; vDeep = aDeep; vPale = aPale; vNormal = mat3(place)*normal; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vSun = sunAt(place[3].xz); if (aPale.r > 1.5) vSun = mix(.2, 1., sunAt(w.xz - uToSun.xz/uToSun.y*w.y*.5)); gl_Position = projectionMatrix*viewMatrix*w; }`;
+const FILL = /* glsl */`in vec3 color, aDeep, aPale; out vec3 vColor, vDeep, vPale, vNormal, vAt, vShone; out float vSun; uniform sampler2D uKindle; uniform float uShines;
+void main() { mat4 place = PLACE; vColor = color; vDeep = aDeep; vPale = aPale; vNormal = mat3(place)*normal; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vShone = texture(uKindle, w.xz/64.).rgb; vShone *= vShone*uShines*smoothstep(2.8, .5, w.y); vSun = sunAt(place[3].xz); if (aPale.r > 1.5) vSun = mix(.2, 1., sunAt(w.xz - uToSun.xz/uToSun.y*w.y*.5)); gl_Position = projectionMatrix*viewMatrix*w; }`;
 /** What the light by day is for solid things, whatever the time is. */
 const per = (a: readonly number[], day: readonly number[]) => `vec3(${a.map((n, i) => (n / day[i]!).toFixed(5)).join(', ')})`;
 // The Hollow's plants add 2 to the red of their light tone (hollow-things.ts). Then they keep their form in the shade, and trees throw shade across them.
@@ -123,12 +141,14 @@ float cuts(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); retur
 vec3 toned(float t) { if (vPale.r > 5.5) { vec3 q = mod(vAt, 64.); if (vPale.b > 9.) return mix(vDeep, vColor, smoothstep(-.34, -.26, t - uToSun.y + .12*cuts(q*3.1)))*(1. - .035*smoothstep(.5, .56, cuts(q*vec3(1.6, 1., 3.)))); float a = cuts(q*3.1), b = cuts(q*8.3 + 5.); t += (a*.65 + b*.35 - .5)*.62; vec3 k = mix(mix(mix(vDeep, vColor, .22), vColor, smoothstep(.0, .07, t)), PALE, smoothstep(.62, .7, t)*.85); return k*(1. - .09*smoothstep(.56, .61, cuts(q*4.7 + 17.))); }
   if (vPale.r > 3.5) return mix(mix(mix(vDeep, vColor, .3), vColor, smoothstep(-.05, .1, t)), PALE, smoothstep(.55, .68, t)); return mix(mix(mix(vDeep, mix(vDeep, vColor, .42), smoothstep(-.5, -.1, t)), vColor, smoothstep(-.06, .3, t)), PALE, smoothstep(.55, .9, t)); }`;
 /** Two clean steps of light: turned to the sun, and facing it. */
-const STEPS = /* glsl */`in vec3 vColor, vNormal; in float vSun; ${SOFT}
+const STEPS = /* glsl */`in vec3 vColor, vNormal, vShone; in float vSun; ${SOFT}
+/** The light of a burning blade beside it, on its own color. */
+vec3 shone(vec3 c) { return (c*1.1 + .03)*vShone; }
 vec3 stepped(vec3 n) { if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min(t, vPale.r > 1.5 ? .62*t - .02 : .12*t - .08), t, vSun);
     vec3 k = lightOn(vAt); if (vPale.g > 1.5) k *= min(1., 1.12/max(k.r, max(k.g, k.b)));
-    return inLight(toned(t)*mix(uShade*${per([1, 1, 1], LIGHT.shade)}, uSun*${per([1, 1, 1], LIGHT.sun)}, smoothstep(-.2, .4, t)), k); }
+    return inLight(toned(t)*mix(uShade*${per([1, 1, 1], LIGHT.shade)}, uSun*${per([1, 1, 1], LIGHT.sun)}, smoothstep(-.2, .4, t)), k) + shone(vColor); }
   float d = dot(n, uToSun), b = (.12 + .55*smoothstep(-.02, .06, d) + .33*smoothstep(.5, .6, d))*vSun;
-  return inLight(vColor*mix(uShade*${per([0.46, 0.5, 0.68], LIGHT.shade)}*(.85 + .35*n.y), uSun*${per([1.2, 1.1, 0.92], LIGHT.sun)}, b), lightOn(vAt)); }`;
+  return inLight(vColor*mix(uShade*${per([0.46, 0.5, 0.68], LIGHT.shade)}*(.85 + .35*n.y), uSun*${per([1.2, 1.1, 0.92], LIGHT.sun)}, b), lightOn(vAt)) + shone(vColor); }`;
 export const inkFill = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`${STEPS}
 #ifdef HOLES
 ${HOLED}
@@ -138,6 +158,17 @@ void main() {
   if (holed(vAt) > 0.) discard;
 #endif
   o = vec4(screen(inMist(stepped(normalize(vNormal)), mistOn(vAt))), 1.); }`, extra);
+/** In seconds, for `inkDream`. */
+export const DREAM_TIME = { value: 0 };
+/** Dark wood with light that flows up through it in thin veins, from teal over blue and violet to pink. What is pale of it, such as strings, is all light. Its shape is in the units of a held item, `size` tiles each. */
+export const inkDream = (size: number, extra?: THREE.ShaderMaterialParameters) => make(FILL.replace('out vec3 vColor', 'out vec3 vIn, vColor').replace('vColor = color;', 'vIn = position; vColor = color;'), /* glsl */`in vec3 vIn; uniform float uTime; ${STEPS}
+vec3 hue(float h) { h = fract(h)*4.; vec3 a = vec3(.05, .75, .72), b = vec3(.13, .36, 1.), c = vec3(.46, .2, 1.), d = vec3(1., .28, .72); return h < 1. ? mix(a, b, h) : h < 2. ? mix(b, c, h - 1.) : h < 3. ? mix(c, d, h - 2.) : mix(d, a, h - 3.); }
+void main() { vec3 p = vIn*${size.toFixed(4)}; float pale = smoothstep(.42, .55, vColor.g), w = cuts(p*vec3(5., 2.6, 5.) + vec3(40., 40. - uTime*.35, 40.)), off = abs(w - .5);
+  // Broad color that flows up the wood, lit like everything else at its edges, and one bright vein that wanders through it.
+  vec3 light = hue(p.y*.62 - uTime*.13 + w*.3), n = normalize(vNormal); float turned = .5 + .5*smoothstep(-.1, .1, dot(n, uToSun));
+  vec3 c = stepped(n)*.45 + light*mix(.16, .62, smoothstep(.34, .6, w))*turned; c = mix(c, mix(light, vec3(1.), .6), 1. - smoothstep(.035, .06, off));
+  c = mix(c, mix(light, vec3(1.), .55 + .25*sin(uTime*2.6 - p.y*7. + p.x*20.)), pale);
+  o = vec4(screen(c), 1.); }`, { ...extra, uniforms: { ...INK_VALUES, uTime: DREAM_TIME } });
 /** For gems and flames: as bright in the shade as in the sun. */
 export const inkGlow = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`in vec3 vColor, vNormal; in float vSun; ${SOFT}
 void main() { float d = dot(normalize(vNormal), uToSun); if (vDeep.r > 0.) { o = vec4(screen(toned(max(d, d*.4))), 1.); return; } o = vec4(screen(vColor*(.8 + .25*step(.0, d) + .3*step(.55, d)) + .07*step(.55, d)), 1.); }`, extra);
@@ -226,23 +257,24 @@ void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vec4 w = place*vec4
 export const inkFlash = (color: number) => {
   // uGone: how much of it has dissolved, in soft flakes that go from the feet up. The rims of what is left shine.
   const paint = make(/* glsl */`out vec3 vAt; void main() { vec4 w = PLACE*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z -= .0004*gl_Position.w; }`,
-    /* glsl */`in vec3 vAt; uniform vec3 uColor; uniform float uFlash, uGone, uFoot;
+    /* glsl */`in vec3 vAt; uniform vec3 uColor, uRim; uniform float uFlash, uGone, uFoot;
 float h(vec3 p) { p = fract(p*vec3(.1031, .103, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y)*p.z); }
 float flakes(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
-void main() { vec3 c = uColor; if (uGone > 0.) { vec3 q = vec3(mod(vAt.x, 64.), vAt.y - uFoot, mod(vAt.z, 64.)); float left = flakes(q*9.)*.45 + clamp(q.y/1.5, 0., 1.)*.55 + .12 - uGone*1.2; if (left < 0.) discard; c = mix(vec3(1.), c, smoothstep(.02, .09, left)); } o = vec4(screen(c), uFlash); }`, { transparent: true, depthWrite: false });
-  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uFlash: { value: 0 }, uGone: { value: 0 }, uFoot: { value: 0 } };
+void main() { vec3 c = uColor; if (uGone > 0.) { vec3 q = vec3(mod(vAt.x, 64.), vAt.y - uFoot, mod(vAt.z, 64.)); float left = flakes(q*9.)*.45 + clamp(q.y/1.5, 0., 1.)*.55 + .12 - uGone*1.2; if (left < 0.) discard; c = mix(uRim, c, smoothstep(.02, .09, left)); } o = vec4(screen(c), uFlash); }`, { transparent: true, depthWrite: false });
+  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uFlash: { value: 0 }, uGone: { value: 0 }, uFoot: { value: 0 }, uRim: { value: new THREE.Color(1, 1, 1) } };
   return paint;
 };
-/** Light on somebody's own body, for what makes them stronger (body-light.ts). It never leaves their shape: energy runs out from the pendant over the whole body up to `uFront`, streams outward while they draw it in (`uDraw`), and then climbs up them slowly. Flat steps, as everywhere. */
+/** Light on somebody's own body, for what makes them stronger (body-light.ts). It stays inside their shape, and only the light of protection goes around it (aura.ts). Two kinds can be there at once:
+ * `uPower` is energy out of the pendant: it runs out from there over the whole body up to `uFront`, streams outward while they draw it in (`uDraw`), and then climbs up them slowly. `uGuard` is protection: a light tinge, after a line has gone down over them (`uCovers`), and around them the light of aura.ts. Flat steps, as everywhere. */
 export const inkBody = () => {
   const paint = make(/* glsl */`out vec3 vAt, vSeen; void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vSeen = mat3(viewMatrix)*(mat3(place)*normal); gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z -= .0003*gl_Position.w; }`,
-    /* glsl */`in vec3 vAt, vSeen; uniform vec3 uFrom, uFace, uPowers[3]; uniform float uFoot, uPower, uFront, uDraw, uFlow;
+    /* glsl */`in vec3 vAt, vSeen; uniform vec3 uFrom, uFace, uPowers[3], uGuards[3]; uniform float uFoot, uPower, uFront, uDraw, uFlow, uGuard, uCovers, uTime;
 float cut(vec3 p) { p = fract(p*vec3(.1031, .103, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y)*p.z); }
 float cuts(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(mix(cut(i), cut(i + vec3(1,0,0)), f.x), mix(cut(i + vec3(0,1,0)), cut(i + vec3(1,1,0)), f.x), f.y), mix(mix(cut(i + vec3(0,0,1)), cut(i + vec3(1,0,1)), f.x), mix(cut(i + vec3(0,1,1)), cut(i + vec3(1,1,1)), f.x), f.y), f.z); }
 vec4 all = vec4(0.);
 void lay(vec3 c, float a) { all = vec4(mix(all.rgb, c, a/max(.001, a + all.a*(1. - a))), a + all.a*(1. - a)); }
 void main() {
-  float edge = 1. - abs(normalize(vSeen).z); vec3 q = vAt - vec3(uFrom.x, uFoot, uFrom.z);
+  float edge = 1. - abs(normalize(vSeen).z), up = vAt.y - uFoot; vec3 q = vAt - vec3(uFrom.x, uFoot, uFrom.z);
   bool face = distance(vAt, uFace) < .215; // it stays clear, except while the light runs over it
   if (uPower > .01) {
     float far = distance(vAt, uFrom), past = uFront - far;
@@ -255,10 +287,15 @@ void main() {
       if (past < .13 && uDraw > .02) lay(past < .08 ? uPowers[2] : uPowers[1], uDraw);
     }
   }
+  if (uGuard > .01) {
+    // A light tinge of its color lies on them, stronger toward their edges, as through glass. The shell around them is in aura.ts.
+    float over = up - (1.5 - uCovers);
+    if (over > 0.) { lay(uGuards[1], (face ? .1 : .18 + .45*smoothstep(.25, .95, edge))*uGuard); if (over < .1 && uCovers < 1.6) lay(uGuards[2], .95); }
+  }
   if (all.a < .01) discard;
   o = vec4(screen(all.rgb), all.a); }`, { transparent: true, depthWrite: false });
   const flat = () => [new THREE.Color(), new THREE.Color(), new THREE.Color()];
-  paint.uniforms = { ...INK_VALUES, uFrom: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector3() }, uPowers: { value: flat() }, ...Object.fromEntries(['uFoot', 'uPower', 'uFront', 'uDraw', 'uFlow'].map(name => [name, { value: 0 }])) };
+  paint.uniforms = { ...INK_VALUES, uFrom: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector3() }, uPowers: { value: flat() }, uGuards: { value: flat() }, ...Object.fromEntries(['uFoot', 'uPower', 'uFront', 'uDraw', 'uFlow', 'uGuard', 'uCovers', 'uTime'].map(name => [name, { value: 0 }])) };
   return paint;
 };
 /** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.

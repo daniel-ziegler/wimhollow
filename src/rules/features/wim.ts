@@ -1,5 +1,6 @@
 // Wim, the light blue spirit, a small spark that is beside each person from the beginning, on every land with a ruin. All that is saved for each person is whether it has told them that they can go on without it, after the Seamantis, which animals of the puzzles it has pointed out, whether they have heard it in their first rain and about the first rare tree that got away, and whether it has told them where the mountain mist is.
 // Talk to it, and it says the first step that you haven't done yet. On the longer first trail it says a short thing by itself when you come close (client/companion.ts). That file moves it, and client/ui/features/companion.ts shows what it says.
+import { lookInside } from '../cave';
 import { byHand } from './crafting';
 import type { Adventure, Note } from '../adventure';
 import { holds, itemInfo, listItems, RECIPES, type ItemId, type RecipeId } from '../items';
@@ -15,7 +16,7 @@ import { canLevelUp, hasUsed } from './levels';
 import { hasSeen } from './map';
 import { hasSewn } from './patchwork';
 import { ownStep, type GuideStep } from './guide-steps';
-import { hasSolved, puzzleFor } from './own-puzzles';
+import { hasOpened, hasSolved, puzzleFor } from './own-puzzles';
 import { isMissing } from './puzzle-places';
 import { GARDENS } from './puzzle-board';
 import { ruinOf } from './ruin';
@@ -50,7 +51,10 @@ const MAKES: { readonly [S in GuideStep]?: RecipeId } = { axe: 'axe_stone', pick
 export const madeAt = (step: GuideStep): RecipeId | null => MAKES[step] ?? null;
 function nextOnIntro(adventure: Adventure, player: Player, step: GuideStep): WimSays | null {
   const recipe = madeAt(step);
-  return recipe && make(adventure, player, recipe);
+  if (recipe) return make(adventure, player, recipe);
+  // Its own lines are about the puzzle, and that one is solved.
+  const cave = adventure.thingsOf('garden').map(g => String(g.state.board)).find(id => hasSolved(adventure, player, id) && !hasOpened(adventure, player, id));
+  return cave === undefined ? null : says('now.any', { goal: lookInside(cave) });
 }
 /** On the first trail: what the group is learning now. */
 function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): WimSays | null {

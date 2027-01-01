@@ -25,6 +25,7 @@ import { ARRIVES, DOOR, fromMarket, LIGHT_AT, mendedMarket } from '../src/rules/
 import { mountainOf } from '../src/rules/mountain';
 import type { ServerMessage } from '../src/rules/protocol';
 import type { Player } from '../src/rules/world';
+import { PULL } from '../src/rules/pulling';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
@@ -49,7 +50,8 @@ function world() {
       me, heard, leave() { talks.delete(talk); line.closed(); },
       bag: () => adventure.bag(me),
       ask: (feature: string, ask: object) => send({ t: 'ask', feature, ask }),
-      use: (id: number) => send({ t: 'use', id }),
+      /** And waits as long as pulling a plant takes. */
+      use(id: number) { send({ t: 'use', id }); wait(PULL.takes + 500); },
       put: (item: string, x: number, z: number) => send({ t: 'useItem', item, x, z }),
       go: ({ x, z }: { x: number; z: number }, dx = 0, dz = 0) => adventure.moveTo(me, x + dx, z + dz),
       give(items: Items) { adventure.give(me, items); wait(600); },
@@ -253,9 +255,11 @@ it('brings a beaten boss back for a friend who waits right where it lives, and s
   ada.go(map.mantis!, 3, 2); w.hurt('seamantis', ada.me, 1); w.beat('seamantis', ada.me); ada.go(map.spawn); wait(1000);
   ben.go(map.mantis!, 0.5); wait(5000);
   expect([bossesOf(adventure).some(b => b.kind === 'seamantis'), told()]).toEqual([false, 1]);
-  wait(5 * 60_000 + 10_000);
-  expect([bossesOf(adventure).some(b => b.kind === 'seamantis'), told()]).toEqual([true, 1]);
-  // It isn't on top of him.
+  const isBack = () => bossesOf(adventure).some(b => b.kind === 'seamantis');
+  for (let t = 0; t < 5 * 60_000 + 10_000 && !isBack(); t += 100) wait(100);
+  expect([isBack(), told()]).toEqual([true, 1]);
+  // It isn't on top of him. Looked at right away, because a moment later she may pull him to her.
+  wait(100);
   expect(Math.hypot(ben.me.x - map.mantis!.x, ben.me.z - map.mantis!.z)).toBeGreaterThan(1);
 
   adventure.remember('guide:step', 'done'); for (const f of [ada, ben]) { adventure.remember(ownStepNote(f.me.name.toLowerCase()), 'done'); f.go(map.spawn); f.give({ waking_coal: 1 }); }

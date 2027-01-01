@@ -1,6 +1,7 @@
 // The reward for beating the Wartlock: three outfits on cards, each on your own character. You take one, and put it on right away.
-// It comes after the Wartlock's fall. ending.ts opens it.
+// It comes after the Wartlock's fall. ending.ts opens it. At the highest level it comes once more: then all three are yours, and you may also keep what you wear.
 import { OUTFIT_HEALTH, OUTFITS, REWARD, type OutfitId } from '../../../rules/features/outfits';
+import { fightOf } from '../../fight';
 import { studio, type Clothes } from '../../view/studio';
 import { Leaves, star } from '../leaves';
 import type { App } from './screen';
@@ -18,6 +19,7 @@ const GLOW: Record<OutfitId, string> = { forest_warden: '#a3c763', mushroom_sage
 export class Reward {
   readonly element = document.createElement('div');
   private picked: OutfitId | null = null;
+  private all_ = false;
   private age = 0;
   private left: number | null = null;
   private late = 0;
@@ -32,6 +34,7 @@ export class Reward {
     all.id = 'reward'; all.hidden = true;
     all.setAttribute('role', 'dialog'); all.setAttribute('aria-modal', 'true'); all.setAttribute('aria-labelledby', 'reward-title');
     all.innerHTML = `<div class="dim"></div><div class="middle"><h2 id="reward-title">${RIBBON}<b>Choose an outfit</b></h2>
+      <p hidden>For reaching the highest level. Change them any time in your bag.</p>
       <div class="cards" role="radiogroup" aria-labelledby="reward-title">${REWARD.map(id => `<button type="button" role="radio" aria-checked="false" data-wear="${id}" style="--glow:${GLOW[id]}"><span class="stage"><svg class="halo" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(16, 98, 82)}"/></svg><i></i><canvas></canvas></span><strong>${OUTFITS[id].name}</strong>${OUTFIT_HEALTH ? `<em>${HEART}+${OUTFIT_HEALTH} health</em>` : ''}</button>`).join('')}</div>
       <button type="button" class="go" disabled>Pick one</button></div>`;
     this.leaves.front.id = 'reward-leaves'; hud.append(all, this.leaves.front);
@@ -55,7 +58,9 @@ export class Reward {
   /** Until they have taken one and seen themselves in it. Nobody walks until then. */
   get isOpen() { return !this.element.hidden || this.late > 0; }
 
-  open() {
+  /** all: every outfit is yours already. */
+  open(all = false) {
+    this.all_ = all; this.element.querySelector('h2 b')!.textContent = all ? 'Every outfit is yours' : 'Choose an outfit'; this.element.querySelector<HTMLElement>('.middle > p')!.hidden = !all;
     this.age = 0; this.left = null; this.late = 0; this.picked = null; this.spun.clear();
     this.element.classList.remove('going'); this.element.hidden = false; this.mark();
     document.getElementById('hud')!.classList.add('at-reward');
@@ -68,17 +73,18 @@ export class Reward {
     const { picked, go } = this;
     for (const card of this.element.querySelectorAll<HTMLElement>('[data-wear]')) card.setAttribute('aria-checked', String(card.dataset.wear === picked));
     this.element.querySelector('.cards')!.classList.toggle('some', picked !== null);
-    go.disabled = !picked; go.textContent = picked ? `Wear ${OUTFITS[picked].name}` : 'Pick one';
+    go.disabled = !picked && !this.all_; go.textContent = picked ? `Wear ${OUTFITS[picked].name}` : this.all_ ? 'Keep what I wear' : 'Pick one';
   }
   private pick(id: OutfitId, focus = false) {
     if (this.left !== null) return;
-    if (this.picked !== id) this.spun.set(id, this.age);
+    if (this.picked !== id) { this.spun.set(id, this.age); this.sounds('pick'); }
     this.picked = id; this.mark();
     if (focus) this.element.querySelector<HTMLElement>(`[data-wear=${id}]`)!.focus({ preventScroll: true });
   }
+  private sounds(sound: 'pick' | 'wear') { fightOf(this.app.game).note({ t: 'scene', sound, by: this.app.game.you, ...this.app.game.position }); }
   private take() {
-    if (!this.picked || this.left !== null || this.age < STAYS) return;
-    this.left = this.age;
+    if ((!this.picked && !this.all_) || this.left !== null || this.age < STAYS) return;
+    this.left = this.age; if (this.picked) this.sounds('wear');
     this.element.classList.add('going');
     this.app.ask('outfits', { choose: this.picked });
     (document.activeElement as HTMLElement | null)?.blur();

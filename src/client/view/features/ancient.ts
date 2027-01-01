@@ -6,6 +6,7 @@ import { noise } from '../../../rules/forest';
 import { PAST } from '../../../rules/cave';
 import { furrow, along } from '../../fencing';
 import { letters, longOf } from '../ruin/letters';
+import { finished } from '../ahead';
 import { bare, creased, join, put } from '../shapes';
 import { soft, toward, tube, turned, type Corner, type Three, type Tones } from '../soft';
 import { circle, hewn, line, MOSS, stone, tint } from './cave-shapes';
@@ -45,7 +46,6 @@ function* aroundSlowly(R: number): Generator<void, { solid: Shape[]; runes: Shap
   }
   return { solid, runes };
 }
-function finished<T>(work: Generator<void, T>): T { for (;;) { const part = work.next(); if (part.done) return part.value; } }
 const around = (R: number) => finished(aroundSlowly(R));
 /** The round stone that stacked stones stand on: paved, with nothing on it that people have to understand. */
 export function paved(R: number) {
@@ -183,6 +183,8 @@ export function staff() {
 }
 /** The stone in front of the puzzle. While the puzzle sleeps it shows a sign to touch (`sign`), and then what to do (`glow`). */
 const tablets = new Map<string, ReturnType<typeof carve>>();
+/** Those that a worker made (old-garden.ts), so that they aren't made again. */
+export function keep(says: readonly string[], words: ReturnType<typeof carve>, bits: readonly Shape[]) { tablets.set(says.join(), words); crumbs ??= [...bits]; }
 export const tablet = (says: readonly string[]) => { const key = says.join(), made = tablets.get(key) ?? carve(says); tablets.set(key, made); return made; };
 function carve(SAYS: readonly string[]) {
   const lean = -0.5, size = 0.125, on = (x: number, y: number, z = 0.092) => V(x, 0.47 + y, 0).add(V(0, 0, z)).applyAxisAngle(V(1, 0, 0), 0).sub(V(0, 0.47, 0)).applyAxisAngle(V(1, 0, 0), lean).add(V(0, 0.47, 0)), wide = Math.max(...SAYS.map(l => longOf(l, size))) + 0.26;

@@ -4,7 +4,7 @@
 // The steps only say what Wim and the goals hint at next. People can do things in any order: `JUMPS` skips what they no longer need, and `keepUp` teaches a recipe as soon as what comes before it is done.
 // The shorter trail the group goes through once, together, and whoever comes later finds everything open.
 // The longer one everyone goes through by themselves, up to the Seamantis, whoever else is there and whenever they come (`ownStep`, `isOnOwn` in guide-steps.ts). She wakes once all of them are ready and with her (`waitsFor`). Then they are part of the group (`joinGroup`), which shares recipes and puzzles from there.
-import type { Adventure } from '../adventure';
+import type { Adventure, Note } from '../adventure';
 import { bestAxe } from '../chopping';
 import { cropOf } from '../crops';
 import { itemInfo, listItems, RECIPE_IDS, type Items, type RecipeId } from '../items';
@@ -18,6 +18,7 @@ import type { Player } from '../world';
 import { arrivalOn } from '../waterfall';
 import { far } from '../numbers';
 import type { Feature } from './feature';
+import { keepPlace, roomOf, roomPlaceOf } from './first-room';
 import { BACK_AFTER_MS, closedWithGear, hides } from './gathering';
 import { open } from './gathering-spots';
 import { FLAG, hedgeOf, OUTSIDE, stageAt, type Spot } from './grove';
@@ -41,8 +42,6 @@ const LOOKS_EVERY = 250;
 const OLD_PLANTS = 2;
 
 const everyone = (adventure: Adventure) => [...adventure.players.values()];
-/** How many walls, floors and doors people build to try the wand on the longer trail. */
-export const BUILDS = 2;
 const hasWeapon = (adventure: Adventure, player: Player) => listItems(adventure.bag(player)).some(([item]) => itemInfo(item).wear === 'weapon');
 /** When the hedge began to go. */
 const goesAt = new WeakMap<Adventure, number>();
@@ -55,12 +54,6 @@ const IS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure) => boolean }
   sword: a => everyone(a).some(p => hasWeapon(a, p)),
 };
 
-const builtNote = (adventure: Adventure, player: Player) => `guide:built:${adventure.key(player)}`;
-/** Someone put up a piece with the wand. */
-export function hasBuilt(adventure: Adventure, player: Player) {
-  const built = Number(adventure.recall(builtNote(adventure, player)) ?? 0);
-  if (isOnOwn(adventure, player) && built < BUILDS) adventure.remember(builtNote(adventure, player), built + 1);
-}
 const minedNote = (adventure: Adventure, player: Player) => `guide:mined:${adventure.key(player)}`;
 /** Someone helped to break a rock. */
 export function hasMined(adventure: Adventure, player: Player) { if (isOnOwn(adventure, player) && !adventure.recall(minedNote(adventure, player))) adventure.remember(minedNote(adventure, player), true); }
@@ -80,7 +73,7 @@ const HAS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure, player: Pla
   seed: (a, p) => hasPut(a, p, 'gem_seed'),
   wand: (a, p) => a.bag(p).builders_wand,
   // Whoever has put a chest down by then knows how to build.
-  build: (a, p) => Number(a.recall(builtNote(a, p)) ?? 0) >= BUILDS || hasPut(a, p, 'storage_chest'),
+  build: (a, p) => roomOf(a, p) || hasPut(a, p, 'storage_chest'),
   chest: (a, p) => hasPut(a, p, 'storage_chest'),
   garden3: (a, p) => hasOpened(a, p, 'glen'),
   // One that a friend gave them doesn't count before they have learned to make it.
@@ -111,8 +104,26 @@ function openFor(adventure: Adventure) {
   if (isPast(adventure, 'puzzle')) openRoses(adventure, () => true);
 }
 /** On the longer trail: where someone is, for the light and the views on it. */
-export interface GuideNews { step: GuideStep | null }
-const tell = (adventure: Adventure, player: Player) => { if (adventure.intro) adventure.news('guide', { step: ownStep(adventure, player) } satisfies GuideNews, player); };
+export interface GuideNews { step: GuideStep | null; /** The lowest corner of the outline for their first room (first-room.ts), while they need one. */ outline?: Spot | null; /** The middle of a room that they have, for their chest. */ room?: Spot | null }
+/** The steps that need a room. */
+const isRoomStep = (step: GuideStep | null) => step === 'build' || step === 'chest';
+const told = new WeakMap<Player, string>();
+function newsFor(adventure: Adventure, player: Player): GuideNews {
+  const step = ownStep(adventure, player), room = isRoomStep(step) ? roomOf(adventure, player) : null;
+  return { step, outline: isRoomStep(step) && !room ? roomPlaceOf(adventure, player) : null, room };
+}
+function tell(adventure: Adventure, player: Player) {
+  if (!adventure.intro) return;
+  const news = newsFor(adventure, player);
+  told.set(player, JSON.stringify(news));
+  adventure.news('guide', news as unknown as Note, player);
+}
+/** Keeps the outline of their first room up to date. */
+function guideRoom(adventure: Adventure, player: Player) {
+  if (!isRoomStep(ownStep(adventure, player))) return;
+  if (!roomOf(adventure, player)) keepPlace(adventure, player);
+  if (told.get(player) !== JSON.stringify(newsFor(adventure, player))) tell(adventure, player);
+}
 function finish(adventure: Adventure, step: GuideStep) {
   const steps = stepsOf(false);
   adventure.remember(NOTE, steps[steps.indexOf(step) + 1]!);
@@ -157,11 +168,18 @@ function putBy(adventure: Adventure, mid: readonly [x: number, z: number], kind:
     return;
   }
 }
-/** What stands along the longer trail from the start: a big rock on the way up. */
+/** Around the place where most people put down their first workbench. */
+const CAMP_STONES: readonly (readonly [x: number, z: number])[] = [[76.5, 82], [84.5, 88], [90, 82.5], [77.5, 86]];
+/** And branches, for the same tools: only one lay within fifteen tiles of there. */
+const CAMP_TWIGS: readonly (readonly [x: number, z: number])[] = [[82, 90], [78.5, 79], [91, 87], [74, 85]];
+/** What lies along the longer trail from the start: a big rock on the way up, and some stones near the first workbench. */
 function layAlong(adventure: Adventure) {
   if (adventure.recall('guide:along') || adventure.land.map.places?.without === undefined) return;
   adventure.remember('guide:along', true);
   putBy(adventure, INTRO_SPOTS.rock, 'ore_rock', 0, { ore: 'stone', shape: 1 });
+  // An axe, a pickaxe and a planter take nine stones, and all others lie by the water, a long way from the first workbench. `pond`: back as soon as those at ponds, until the Seamantis is beaten.
+  for (const by of CAMP_STONES) putBy(adventure, by, 'pickup', 0, { item: 'stone', pond: true });
+  for (const by of CAMP_TWIGS) putBy(adventure, by, 'pickup', 0, { item: 'branch', pond: true });
 }
 /** What someone knows and gets by now on the longer trail. */
 function keepUp(adventure: Adventure, player: Player) {
@@ -311,6 +329,7 @@ export const guide: Feature = {
       keepUp(adventure, player);
       const own = ownStep(adventure, player)!, to = jumpFrom(adventure, player, own) ?? (HAS_DONE[own]?.(adventure, player) ? INTRO_STEPS[placeOf(own) + 1] : undefined);
       if (to) goTo(adventure, player, to);
+      guideRoom(adventure, player);
     }
   },
 };

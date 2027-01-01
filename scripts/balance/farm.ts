@@ -1,23 +1,26 @@
 // "npm run balance:farm": how well each kind of enemy can be hunted in the world that everyone plays in, alone and with four. For each kind it looks for the best round:
 // computer players walk from home to home of it, always to the one that gives the most for the time, and wait where nothing has come back yet.
-// Nobody goes into a fight with less health than it usually takes: they rest first, as fast as HERO in combat.ts heals who is out of a fight. They have no food and heal in no other way.
+// Nobody goes into a fight with less health than it usually takes: they rest first, and eat star berries (resting.ts). They heal in no other way.
 // The fights are real ones on open grass (camp-fight.ts) and the ways are straight lines and a bit, so compare the numbers with each other and not with people.
-// "npm run balance:farm -- whirl,hive" does only those. SEEDS=3 looks at three worlds.
+// "npm run balance:farm -- whirl,hive" does only those. SEEDS=3 looks at three worlds. SCARY=1 measures it with the Elites of kinds/dread.ts.
+import { useDread } from '../../src/rules/features/kinds/dread';
+import { isWildMild } from '../../src/rules/features/kinds/dread';
+import { lastsAt } from '../../src/rules/features/kinds/lasting';
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import { WALK_SPEED } from '../../src/rules/config';
-import { densOf, HERO } from '../../src/rules/features/combat';
+import { densOf } from '../../src/rules/features/combat';
 import type { Den } from '../../src/rules/features/dens';
 import { nextNight, ROUND_MS } from '../../src/rules/daytime';
 import { IMP_KIND_IDS, type ImpKind } from '../../src/rules/features/kinds';
-import { lastsAt } from '../../src/rules/features/kinds/lasting';
 import { tierOf } from '../../src/rules/features/kinds/ranks';
-import { STRONGHOLD } from '../../src/rules/features/hunts';
+import { prizeOf, STRONGHOLD } from '../../src/rules/features/hunts';
 import { RARE_ODDS } from '../../src/rules/features/rarer';
-import { dangerOf } from '../../src/rules/features/tier-spread';
 import { silkOf } from '../../src/rules/features/silk';
+import { dangerOf, ranksFor } from '../../src/rules/features/tier-spread';
 import { LANDS, WORLDS } from '../../src/rules/lands';
 import { World } from '../../src/rules/world';
 import { fight, GEAR, mean, quiet, random } from './camp-fight';
+import { rested, restFor } from './resting';
 
 const [, , only = ''] = process.argv, SEEDS = Number(process.env.SEEDS ?? 1), PEOPLE = [1, 4] as const;
 /** People win a rare drop from one of each tier this often, from 0 to 1. The tiers that aren't here have none. */
@@ -37,9 +40,9 @@ function lasts(foes: readonly Foe[], people: number) {
 }
 
 /** Seconds until somebody has this much of their health back. */
-const restFor = (part: number) => (part <= 0 ? 0 : HERO.rest / 1000 + part / HERO.heals * HERO.heal / 1000);
 
 type Row = { perMinute: number; /** For each person, counted in Pale silk. */ silk: number; rare: number; /** Beaten a day. */ strongs: number; hurt: number; round: number; at: Den; homes: number };
+useDread(process.env.SCARY === '1');
 for (let seed = 1; seed <= SEEDS; seed++) {
   let now = 1e12;
   const luck = random(seed * 7001 + 3), adventure = new Adventure(new World(land as never), NEW_ADVENTURE, { now: () => now, random: luck, ...quiet() } as never, true, true);
@@ -47,7 +50,7 @@ for (let seed = 1; seed <= SEEDS; seed++) {
   adventure.remember('guide:step', 99); adventure.remember('seamantis:back', 1); adventure.remember('bellwether:back', 1); adventure.remember('tiers:days', [16, 0]);
   const dens = densOf(adventure).finish(), inner = dens as unknown as { size(den: Den): number; fromStart(den: Den): number }
   /** Who is in a home when it fills up. */
-  const fill = (den: Den): Foe[] => { const strong = dens.strong(den), ranks = dens.ranksOf(den, inner.size(den), true); return ranks.map((rank, i) => ({ kind: strong?.[i]?.[0] ?? den.crew?.[i % den.crew.length] ?? den.kind, rank })).map(f => ({ ...f, lasts: lastsAt(f.kind, dangerOf(adventure, den, inner.fromStart(den)), f.rank, !!strong) })); };
+  const fill = (den: Den): Foe[] => { const strong = dens.strong(den), ranks = dens.ranksOf(den, inner.size(den), true); return ranks.map((rank, i) => ({ kind: strong?.[i]?.[0] ?? den.crew?.[i % den.crew.length] ?? den.kind, rank })).map(f => ({ ...f, lasts: lastsAt(f.kind, dangerOf(adventure, den, inner.fromStart(den)), f.rank, !!strong, isWildMild(f.kind, f.rank)) })); };
   /** How many rare drops each person gets on average for a home, asked many times because high tiers are rare. */
   const odds = new Map<string, number>(), rareIn = (den: Den, kind: ImpKind) => {
     const key = `${den.x},${den.z},${kind}`, had = odds.get(key), times = 60 * (dens.strong(den) && !process.env.OLD ? 1 / STRONGHOLD.rare : 1);
@@ -61,13 +64,13 @@ for (let seed = 1; seed <= SEEDS; seed++) {
     while (t < MINUTES * 60) {
       let best: (typeof near)[number] | null = null, most = -1, when = 0;
       for (const home of near) {
-        const many = home.foes.filter(f => f.kind === kind).length, next = lasts(home.foes, people), there = Math.max(t + Math.hypot(home.den.x - at.x, home.den.z - at.z) * AROUND / WALK_SPEED, home.due, t + restFor(Math.min(1, next.hurt + SPARE) - health)), worth = next.hurt > 0.9 ? 0 : many / (there - t + next.seconds + PAUSE);
+        const many = home.foes.filter(f => f.kind === kind).length, next = lasts(home.foes, people), there = Math.max(t + Math.hypot(home.den.x - at.x, home.den.z - at.z) * AROUND / WALK_SPEED, home.due, t + restFor(health, Math.min(1, next.hurt + SPARE))), worth = next.hurt > 0.9 ? 0 : many / (there - t + next.seconds + PAUSE);
         if (worth > most) { most = worth; best = home; when = there; }
       }
       if (!best || most <= 0) break;
       const { seconds, hurt: lost } = lasts(best.foes, people), counts = when > FROM * 60;
-      health = Math.max(0, Math.min(1, health + Math.max(0, when - t - HERO.rest / 1000) * HERO.heals / (HERO.heal / 1000)) - lost); t = when + seconds + PAUSE; at = best.den;
-      if (counts) { used.add(best.den); hurt += lost; rares += rareIn(best.den, kind); for (const f of best.foes) { if (f.kind === kind) kills++; silk += silkOf(tierOf(f.rank)) * (dens.strong(best.den) ? STRONGHOLD.silk : 1); } if (dens.strong(best.den)) { silk += VIOLET * (process.env.OLD ? 1 : STRONGHOLD.prize.length); strongs++; } if (best.last >= 0) rounds.push(t - best.last); }
+      health = Math.max(0, rested(health, when - t) - lost); t = when + seconds + PAUSE; at = best.den;
+      if (counts) { used.add(best.den); hurt += lost; rares += rareIn(best.den, kind); for (const f of best.foes) { if (f.kind === kind) kills++; silk += silkOf(tierOf(f.rank)) * (dens.strong(best.den) ? STRONGHOLD.silk : 1); } if (dens.strong(best.den)) { silk += VIOLET * (process.env.OLD ? 1 : prizeOf(dens.strong(best.den)!).reduce((n, item) => n + (item === 'violet_silk' ? 1 : 1 / 4), 0)); strongs++; } if (best.last >= 0) rounds.push(t - best.last); }
       best.last = t; best.due = process.env.OLD ? t + (dens.strong(best.den) ? 360 : best.den.hunt ? 60 : 180) : dens.isCamp(best.den) ? nextNight(t * 1000) / 1000 : t + dens.backOf(best.den) / 1000; best.foes = fill(best.den);
     }
     const minutes = MINUTES - FROM, rare = rares;

@@ -15,6 +15,7 @@ import { between, CARRY } from '../people';
 import { DOWN_ROW, hasCorner, homeOf, isTrinket, type HomeId } from '../../../rules/planters';
 import { framedPlanter, goldenWreath, starlit } from '../planter-kinds';
 import { earth, inShade, planterBox, plotCorner, rowPart, shadeCover, SOIL } from '../planter';
+import { pullsOf } from '../../pulls';
 import { rattleOf } from '../rattle';
 import { bare, part } from '../shapes';
 import { Bits } from './bits';
@@ -62,7 +63,7 @@ const DROPS = 9, FALL_MS = 420, POUR_MS = 1100;
 const squareOf = ({ id, state }: Thing, further = 0) => (state.long ? `${state.bed}/${Number(state.nth) + further}` : `${id}`);
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), rattle = rattleOf(game), plants = growing<CropId>(group, rattle);
+  const group = new THREE.Group(), rattle = rattleOf(game), plants = growing<CropId>(group, rattle, pullsOf(game), who => game.people.get(who)?.shown);
   const soils = new Map([false, true].flatMap(wet => [false, true].flatMap(whole => [false, true].map(dim => { const soil = earth(wet, whole), batch = new Batch(dim ? inShade(soil) : soil); group.add(batch.group); return [`${wet}/${whole}/${dim}`, batch]; }))));
   const drops = new Batch(bare(part(new THREE.SphereGeometry(0.035, 7, 6).scale(1, 1.7, 1), 0xa8e4ee)), true);
   /** When each planter's soil dries, and when someone poured. */
@@ -171,7 +172,7 @@ function live(game: Game): Scene {
         if (wild ? !real.state.gone : isRipe(real)) { ripeNow.add(real.id); grew.set(real.id, wild ?? cropOf(real)!); }
         else if (ripe.has(real.id)) plucked(real, grew.get(real.id)!, now);
         if (wild && !real.state.gone) wildNow.set(real.id, real);
-        if (wild) here.push({ id: thing.id, crop: wild, stage: !thing.state.gone ? RIPE : wild === 'moonmorel' ? RIPE - 2 : RIPE - 1, x: thing.x, y: aboveYou(thing.x, thing.z), z: thing.z });
+        if (wild) here.push({ id: thing.id, crop: wild, stage: !thing.state.gone ? RIPE : wild === 'moonmorel' ? RIPE - 2 : RIPE - 1, x: thing.x, y: aboveYou(thing.x, thing.z) - 0.02, z: thing.z, wild: true });
         if (thing.kind !== 'planter') continue;
         const { id, x, z, state } = thing, y = aboveYou(x, z), crop = cropOf(thing), wet = Number(state.wet);
         if (!arrived && wet > (wets.get(id) ?? 0) && wet > clock) poured.set(id, now);
@@ -196,7 +197,7 @@ function live(game: Game): Scene {
       for (const [id, thing] of wilds) {
         if (game.land.things.has(id)) continue;
         // It stands until the sickle is through.
-        if (stood.has(id)) { here.push({ id, crop: wildCrop(thing)!, stage: RIPE, x: thing.x, y: aboveYou(thing.x, thing.z), z: thing.z }); wildNow.set(id, thing); }
+        if (stood.has(id)) { here.push({ id, crop: wildCrop(thing)!, stage: RIPE, x: thing.x, y: aboveYou(thing.x, thing.z) - 0.02, z: thing.z, wild: true }); wildNow.set(id, thing); }
         else if (Math.hypot(thing.x - game.position.x, thing.z - game.position.z) < CLOSE) plucked(thing, wildCrop(thing)!, now);
       }
       wilds = wildNow;

@@ -19,6 +19,7 @@ import { gainXp, XP } from './levels';
 import { besideRoots, inRoots, rockSpots } from './mining-spots';
 import { builtOn, HOME } from './rare-trees';
 import { shock, WAVES } from './shockwave';
+import { comesDue, hadLuck } from './sure';
 
 /** work: how far along the rock is, from 0 to 1. streak: how many good blows in a row they have made with this one. */
 export interface BlowNews { blow: number; by: number; pick: PickId; quality: Quality; streak: number; work: number; /** A Safety net made it perfect. */ saved?: boolean }
@@ -34,7 +35,7 @@ export type MiningNews = BlowNews | ShakenNews | BrokeNews | WorkNews;
 export const wish: { find: Rarity | null } = { find: null };
 
 /** Nobody gets anything for less than this share of the work. A rock that nobody strikes for this long is whole again. */
-const HELPED = 0.12, HEALS = 90_000;
+const HELPED = 0.12, HEALS = 4 * 60_000;
 /** Some more reach for a message that comes late. */
 const SLACK = 0.45;
 /** Saved with a world, as the note `mining:rocks`: which round of the rocks' places it has. */
@@ -73,16 +74,21 @@ function chip(adventure: Adventure, player: Player, thing: Thing, ore: Ore, pick
   if (rock.work < DONE) return;
   rocks.delete(thing.id);
   const helped = [...adventure.players.values()].flatMap(who => { const did = rock.parts.get(adventure.key(who)); return did && (who === player || did.work >= HELPED) ? [{ who, did }] : []; });
+  const share = thing.state.loose ? LOOSE_HIDES : 1;
   const got = helped.map(({ who, did }) => {
-    const with_ = bestPick(adventure.bag(who)) ?? pick, perfect = did.perfects / did.blows, odds = oddsOf(ore, with_, wornBy(adventure, who).boots === LUCKY, perfect, luckOf(adventure, who) * (thing.state.loose ? LOOSE_HIDES : 1)), fell = wish.find ?? roll({ ...odds, epic: odds.epic * eyeOf(adventure, who, perfect) }, adventure.random());
-    const find: Rarity | null = fell && isBetter(adventure, who) ? 'epic' : fell, whole = did.goods / did.blows >= WHOLE, items: Items = { ...underMoon(adventure, who, haulOf(adventure, who, givesOf(ore, whole), 'work', ore)) }; if (PICKS[with_].more) items[ore] = (items[ore] ?? 0) + PICKS[with_].more; if (find) items[FINDS[ore][find]] = manyOfFind(adventure, who);
+    const with_ = bestPick(adventure.bag(who)) ?? pick, perfect = did.perfects / did.blows, odds = oddsOf(ore, with_, wornBy(adventure, who).boots === LUCKY, perfect, luckOf(adventure, who) * share), fell = wish.find ?? roll({ ...odds, epic: odds.epic * eyeOf(adventure, who, perfect) }, adventure.random());
+    const lucky: Rarity | null = fell && isBetter(adventure, who) ? 'epic' : fell; if (lucky) hadLuck(adventure, who, FINDS[ore][lucky]);
+    const find: Rarity | null = lucky ?? (comesDue(adventure, who, ore, true, share) ? 'rare' : null), whole = did.goods / did.blows >= WHOLE, items: Items = { ...underMoon(adventure, who, haulOf(adventure, who, givesOf(ore, whole), 'work', ore)) }; if (PICKS[with_].more) items[ore] = (items[ore] ?? 0) + PICKS[with_].more; if (find) items[FINDS[ore][find]] = manyOfFind(adventure, who);
     return { who, find, items, whole };
   });
   // The news comes first, so that screens know of a find before it is in the bag.
   tell(adventure, { broke: thing.id, by: player.id, helped: got.map(g => [g.who.id, g.whole, g.items] as [number, boolean, Items]), finds: got.flatMap(g => (g.find ? [[g.who.id, g.find] as [number, Rarity]] : [])) });
+  for (const g of got) for (const heard of BROKE) heard(adventure, g.who, ore, g.items);
   adventure.change(thing, { gone: true, until: now + ORES[ore].back });
   for (const { who, items, whole } of got) { hasMined(adventure, who); if (items.amber) adventure.remember(amberNote(adventure, who), true); adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); found(adventure, who, ore, ROCK_TEACHES[ore] + (whole ? WELL_TEACHES : 0)); }
 }
+/** Hears whoever gets something from one that is gone, before they have it. */
+export const BROKE: ((adventure: Adventure, player: Player, ore: Ore, items: Readonly<Items>) => void)[] = [];
 WAVES.push((adventure, player, isIn) => {
   const pick = bestPick(adventure.bag(player));
   if (pick) for (const thing of [...adventure.thingsOf('ore_rock')]) { const { ore } = thing.state; if (!thing.state.gone && isOre(ore) && breaks(pick, ore) && isIn(thing)) chip(adventure, player, thing, ore, pick, 'perfect', workOf(0, 0, ore, pick) * KNACK.wave.hits * armsOf(adventure, player), null); }

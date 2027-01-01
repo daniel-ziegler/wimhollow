@@ -1,8 +1,8 @@
 /* Special finds, see find-rank.ts. Four steps, each with a color of its own and larger than the one before. */
-:is(.find, #satchel .waits)[data-rank=uncommon] { --pale: #dcf8e6; --light: #a6ecc4; --main: #62c893; --deep: #23704e; --big: 1; }
-:is(.find, #satchel .waits)[data-rank=rare] { --pale: #d9ecff; --light: #9ccbff; --main: #4f9fea; --deep: #235c98; --big: 1.08; }
-:is(.find, #satchel .waits)[data-rank=superb] { --pale: #ecdcff; --light: #cfa8ff; --main: #9a68e4; --deep: #56359f; --big: 1.18; }
-:is(.find, #satchel .waits)[data-rank=epic] { --pale: #fff3c4; --light: #ffdc72; --main: #f8b42c; --deep: #96560c; --big: 1.3; }
+:is(.find, #satchel .waits, #hotbar .waits)[data-rank=uncommon] { --pale: #dcf8e6; --light: #a6ecc4; --main: #62c893; --deep: #23704e; --big: 1; }
+:is(.find, #satchel .waits, #hotbar .waits)[data-rank=rare] { --pale: #d9ecff; --light: #9ccbff; --main: #4f9fea; --deep: #235c98; --big: 1.08; }
+:is(.find, #satchel .waits, #hotbar .waits)[data-rank=superb] { --pale: #ecdcff; --light: #cfa8ff; --main: #9a68e4; --deep: #56359f; --big: 1.18; }
+:is(.find, #satchel .waits, #hotbar .waits)[data-rank=epic] { --pale: #fff3c4; --light: #ffdc72; --main: #f8b42c; --deep: #96560c; --big: 1.3; }
 .gem { display: block; flex: none; width: 1.25em; height: 1.25em; }
 .gem .all { fill: var(--main); } .gem .light { fill: var(--pale); } .gem .dark { fill: var(--deep); }
 .gem .edge { fill: none; stroke: #1d1830; stroke-width: 3; stroke-linejoin: round; }
@@ -13,7 +13,7 @@
 .find .plate { inset: 0; z-index: -1; background: var(--ink); }
 .find .plate::before { content: ''; inset: 3px; --cut: .86em; background: linear-gradient(168deg, var(--pale) 46%, var(--main) 46% 62%, color-mix(in srgb, var(--main) 55%, var(--deep)) 62%); }
 .find .plate::after { content: ''; inset: calc(3px + .24em); --cut: .74em; background: linear-gradient(112deg, var(--face) 0 46%, var(--facet) 46% 66%, var(--face) 66% 71%, var(--facet) 71% 75%, var(--face) 75%); }
-.find .shine { position: absolute; z-index: 1; inset: 0 auto 0 0; width: 2.4em; background: rgb(255 255 255 / .6); transform: translateX(-5em) skewX(-20deg); animation: find-shine 3.8s .3s ease-in-out infinite; }
+.find .shine { position: absolute; z-index: 1; inset: 3px auto 3px 0; width: 2.4em; background: rgb(255 255 255 / .6); transform: translateX(-5em) skewX(-20deg); animation: find-shine 3.8s .3s ease-in-out infinite; }
 .find .glow { position: absolute; z-index: -2; inset: -.35em; border-radius: 1.4em; background: var(--main); filter: blur(.6em); animation: find-glow 1.9s ease-in-out infinite alternate; }
 .find .spark { position: absolute; z-index: 2; width: calc(1.15em * var(--size)); height: calc(1.15em * var(--size)); margin: calc(-.575em * var(--size)); overflow: visible; opacity: 0; animation: find-spark 1.9s ease-in-out infinite; }
 .find .spark path { fill: #fff; stroke: var(--main); stroke-width: 1.4; paint-order: stroke; }

@@ -2,7 +2,8 @@
 export const GROUPS: readonly { readonly name: string; /** What makes it hard. */ readonly says: string; readonly fight: string }[] = [
   { name: 'One Champion alone', says: 'It stands still and never falls. Good for what builds up on one enemy.', fight: 'cub.champion,still' },
   { name: 'Honey and imps', says: 'The honey slows you, and the imps pounce while you are stuck.', fight: 'hive*2,imp*3' },
-  { name: 'Healer and imps', says: 'It mends whoever is hurt the most. Hit it while its staff is up, or get it first.', fight: 'mender,imp*3' },
+  { name: 'Healer and imps', says: 'It mends whoever is hurt the most, nearly all the time, and all at once when several are hurt. Get it first.', fight: 'mender,imp*3' },
+  { name: 'Drizzlepot in the Meadow', says: 'It pours at one friend after the other. Its water mends them and makes them stronger for 4 seconds. Stop it with a hit.', fight: 'drizzlepot,cub*2,imp*2' },
   { name: 'Net and imps', says: 'The net holds you where the imps pounce. Get the thrower first, or let its net land on them.', fight: 'netter,imp*3' },
   { name: 'Net, honey and imps', says: 'Two of them slow you from afar while the imps come close.', fight: 'netter,hive,imp*3' },
   { name: 'Horn and imps', says: 'The imps keep you busy while the horn takes aim.', fight: 'oompaw,imp*4' },
@@ -11,7 +12,12 @@ export const GROUPS: readonly { readonly name: string; /** What makes it hard. *
   { name: 'Mushroom Hollow', says: 'The tops spin through while the stack slams.', fight: 'totter,whirl*2' },
   { name: 'Poison and tops', says: 'The cloud takes your room, and the tops use what is left.', fight: 'bellstilt,whirl*3' },
   { name: 'Mountain pair', says: 'The stones close your ways out, and the horn blows its blast off them, or off the Grumpeak, to hit you from the side.', fight: 'moletain,oompaw' },
+  { name: 'Rare: Huffball', says: 'It holds you and drinks your strength while the tops spin through. Only distance tears its tentacle, so keep a dash for that.', fight: 'huffball.veteran,whirl,imp*2' },
+  { name: 'Rare: Prismhorn', says: 'Its shell comes off in halves. Break one before they close, or there is one more.', fight: 'prismhorn.veteran,oompaw,imp*2' },
+  { name: 'Rare: Barkguard', says: 'Hardly anything hurts it from the front. One of you keeps it busy, and the others go behind it.', fight: 'barkguard.veteran,mender,imp*2' },
   { name: 'Strong camp', says: 'As far out in the Mushroom Hollow: a Champion in front, and one helper that is stronger too.', fight: 'totter.champion,imp.veteran,imp*2' },
+  { name: 'Stronghold: Thistle Down', says: 'For three or four people: the cubs come from all sides while the two leaders strike far.', fight: 'cub.champion,cub.master,imp.veteran*2,cub.veteran*3' },
+  { name: 'Stronghold: the Mushroom Hollow', says: 'For three or four people: a tall Champion in the middle, and a Master who leaps after you.', fight: 'totter.champion,imp.master,totter.veteran,imp.veteran*2' },
   { name: 'Hard: a bit of everything', says: 'Slowed, shot at and slammed at once. Take out the honey first.', fight: 'hive*2,oompaw,totter,imp*3' },
   { name: 'Very hard: with a Champion', says: 'A Champion in front, and helpers all around.', fight: 'imp.champion,hive.veteran*2,whirl*2,oompaw' },
 ];

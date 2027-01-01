@@ -5,12 +5,12 @@ import { treesOf, WOODS } from '../src/rules/chopping';
 import '../src/rules/features';
 import { roomOf, slotsOf } from '../src/rules/features/bag';
 import { haulOf, luckOf, paceOf } from '../src/rules/features/found';
-import { keepPicked, pickedBy, setLearned } from '../src/rules/features/skills';
+import { keepPicked, learnedOf, pickedBy, setLearned, teach } from '../src/rules/features/skills';
 import { contents } from '../src/rules/features/storage';
 import { stackOf, type ItemId, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { ORES } from '../src/rules/mining';
-import { FROM, KNACK, landed, NO_FLOW, pickedWith, type KnackId } from '../src/rules/professions';
+import { FROM, KNACK, landed, levelAt, NO_FLOW, pickedWith, type KnackId } from '../src/rules/professions';
 import { stacksIn } from '../src/rules/slots';
 import { World } from '../src/rules/world';
 
@@ -84,4 +84,15 @@ it('lets gatherers carry larger stacks, and nobody loses anything when a friend 
   adventure.give(ada, { glow_gem: 1 }); adventure.step(); says(ada, 'knacks', { pick: 'light_feet' }); expect(size(ada, 'amber')).toBe(stackOf('amber') * 3); expect(laid()).toBe(adventure.bag(ada).amber);
   setLearned(adventure, ada, 'gathering', 0); adventure.joined(ada); adventure.step(); expect(all()).toBe(was); expect(laid()).toBe(adventure.bag(ada).amber); expect(roomOf(adventure, ada, 'stone')).toBe(0);
   const bag: Items = { ...adventure.bag(ada) }; adventure.take(ada, { amber: 1 }); expect(adventure.bag(ada).amber).toBe(bag.amber! - 1);
+});
+
+it('keeps everyone at the level they had when the points of all levels changed, and changes them only once', () => {
+  const { adventure, ada } = start(), before = [0, 10, 25, 60, 90, 125, 190, 235, 280, 365, 420, 480, 580, 650, 725, 860], old = (learned: number) => adventure.remember('skill:gathering:ada', { learned, kinds: ['birch'] }), level = () => levelAt('gathering', learnedOf(adventure, ada, 'gathering'));
+  for (const [i, from] of before.entries()) { old(from); expect([from, level()]).toEqual([from, i + 1]); if (i) { old(from - 1); expect([from - 1, level()]).toEqual([from - 1, i]); } }
+  old(860); teach(adventure, ada, 'gathering', 'birch', 1); expect(learnedOf(adventure, ada, 'gathering')).toBe(MASTER + 1);
+});
+
+it('gives a small find for certain after enough rocks without one, and begins to count again then', () => {
+  const { adventure, ada, rock } = start(), irons = () => adventure.bag(ada).star_iron ?? 0, had = Array.from({ length: 20 }, () => { rock(); return irons(); });
+  expect([had[8], had[9], had[18], had[19]]).toEqual([0, 1, 1, 2]);
 });

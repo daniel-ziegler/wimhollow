@@ -6,19 +6,23 @@ import type { DishId } from '../../rules/dishes';
 import type { ItemId } from '../../rules/items';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
+import { choppingOf } from '../chopping/chopping';
+import { miningOf } from '../mining/mining';
 import type { Given } from './recipe-card';
 import './moments.css';
 
 export interface Moment {
   title: string;
   /** Each with its picture as HTML. */
-  rows?: readonly { picture: string; name: string; text?: string }[];
+  rows?: readonly { picture: string; name?: string; text?: string; /** What gets better, and what it is then: a line for each. */ gains?: readonly { name: string; value: string }[] }[];
   /** Below the rows. */
   after?: string;
   /** Less than a card: one line without a heading, with only the pictures of its rows. */
   quiet?: boolean;
   /** Called when it comes up. */
   begins?(): void;
+  /** It was cut short once and shows for the second and last time. */
+  again?: boolean;
 }
 /** Milliseconds: how long one stays, and more for each letter to read, how long it takes to go, and how long after you were down the next may come. */
 const STAYS = 2800, READS = 28, MOST = 7000, GOES = 300, CALMS = 3000;
@@ -42,7 +46,8 @@ function draw({ title, rows = [], after, quiet }: Moment): HTMLElement {
     const list = document.createElement('ul');
     for (const row of rows) {
       const li = document.createElement('li'), words = document.createElement('span');
-      li.innerHTML = row.picture; words.append(line('b', row.name)); if (row.text) words.append(line('small', row.text));
+      li.innerHTML = row.picture; if (row.name) words.append(line('b', row.name)); if (row.text) words.append(line('small', row.text));
+      for (const { name, value } of row.gains ?? []) { const gain = line('small', `${name} `); gain.className = 'gain'; gain.append(line('b', value)); words.append(gain); }
       li.append(words); list.append(li);
     }
     card.append(list);
@@ -75,12 +80,14 @@ export const moments = {
     }
     return now - fellAt < CALMS || fight.inCombat;
   },
+  /** Whether something big would be in the way: in a fight, and while people time their blows at a tree or a rock. Finds teach recipes, so that is when their cards come. */
+  inTheWay(game: Game, now: number, won = false): boolean { return moments.inFight(game, now, won) || choppingOf(game).working || miningOf(game).working; },
   /** Call it for every picture. covered: something else fills the screen. */
   frame(now: number, game: Game, covered: boolean) {
-    const waits = moments.inFight(game, now) || covered;
+    const waits = moments.inTheWay(game, now) || covered;
     if (now_ && waits && now < now_.until) {
-      // Whoever has seen most of it doesn't need it again.
-      if (now - now_.since < (now_.until - now_.since) / 2) waiting.unshift({ ...now_.moment, begins: undefined });
+      // Whoever has seen most of it doesn't need it again, and nobody needs it a third time, long after it happened.
+      if (now - now_.since < (now_.until - now_.since) / 2 && !now_.moment.again) waiting.unshift({ ...now_.moment, begins: undefined, again: true });
       now_.until = now;
     }
     if (now_) {

@@ -1,6 +1,8 @@
 // Measures how smoothly the game runs while someone plays, and sends it to the server about once a minute (rules/speeds.ts).
 // It must never be noticed: it only counts, and after any error it stops for good.
 import { shareOf, SPEEDS_PATH, SQUARE, stepOf, STUTTER_MS, type SlowPicture, type SpeedDevice, type SpeedPart, type SpeedReport } from '../rules/speeds';
+import { AS_ALPHA } from './address';
+import { FREEZE_MS, heldUp } from './freezes';
 import type { Game } from './game';
 import { before } from './laps';
 import { chipName, type Meter, type Picture } from './speed';
@@ -90,7 +92,7 @@ export class SpeedWatch {
     if (gap < SLOW_MS || (worst.length === WORST && gap <= worst.at(-1)!.ms)) return;
     if (worst.length === WORST) worst.pop();
     const slow: SlowPicture = { ms: tenth(gap), x: tenth(last.x), z: tenth(last.z), code: tenth(last.code), after: tenth(this.played / 1000), people: last.people, creatures: last.creatures, draws: last.draws, triangles: last.triangles,
-      shaders: Math.max(0, last.newShaders), shapes: Math.max(0, last.newShapes), textures: Math.max(0, last.newTextures), firsts: last.newFirsts, late: last.late, busy: null, parts: before, stood: tenth(Math.max(0, this.stood)), away: !document.hasFocus() };
+      shaders: Math.max(0, last.newShaders), shapes: Math.max(0, last.newShapes), textures: Math.max(0, last.newTextures), firsts: last.newFirsts, late: last.late, busy: null, parts: before, stood: tenth(Math.max(0, this.stood)), away: !document.hasFocus(), what: '' };
     this.began.set(slow, began); worst.push(slow);
     worst.sort((a, b) => b.ms - a.ms);
   }
@@ -101,6 +103,7 @@ export class SpeedWatch {
     if (this.ms < LEAST_MS || !name) return;
     for (const slow of this.worst) {
       const from = this.began.get(slow)!;
+      if (slow.ms >= FREEZE_MS && !AS_ALPHA) slow.what = heldUp(from, from + slow.ms);
       slow.busy = this.tasks && tenth(this.tasks.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(b, from + slow.ms) - Math.max(a, from)), 0));
     }
     const { width, height } = this.view.renderer.domElement, chips = this.chips.flatMap(p => (p.chip === null ? [] : [[p.chip, 1] as const]));

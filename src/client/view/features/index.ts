@@ -27,14 +27,16 @@ import { farming } from './farming';
 import { fireball } from './fireball';
 import { folk } from './folk';
 import { food } from './food';
+import { pulling } from './pulling';
 import { gathering } from './gathering';
+import { glowTrail } from './glow-trail';
 import { goals } from './goals';
 import { guard } from './guard';
+import { healer } from './healer';
 import { healing } from './healing';
 import { hogs } from './hogs';
 import { hollow } from './hollow';
 import { honey } from './honey';
-import { healer } from './healer';
 import { tending } from './tending';
 import { tendrils } from './tendrils';
 import { nets } from './nets';
@@ -46,9 +48,11 @@ import { plants } from './plants';
 import { puzzle } from './puzzle';
 import { rain } from './rain';
 import { regions } from './regions';
+import { isles } from './isles';
 import { finds } from './finds';
 import { energy } from './energy';
 import { release } from './release';
+import { thread } from './golden-thread';
 import { revive } from './revive';
 import { rightClicks } from './right-clicks';
 import { moreRightClicks } from './right-clicks-more';
@@ -56,6 +60,7 @@ import { offhands } from './offhands';
 import { bee } from './bee';
 import { magpie } from './magpie';
 import { shell } from './shell';
+import { tough } from './tough';
 import { larder } from './larder';
 import { stars } from './stars';
 import { shieldThrow } from './shield-flight';
@@ -64,6 +69,13 @@ import { ruin } from './ruin';
 import { smallRuins } from './small-ruins';
 import { bow } from './bow';
 import { greatsword } from './greatsword';
+import { daggers } from './daggers';
+import { flit } from './flit';
+import { halberd } from './halberd';
+import { harp } from './harp';
+import { emberwoodCrossbow } from './emberwood-crossbow';
+import { greatbow } from './greatbow';
+import { nightglassShield } from './nightglass-shield';
 import { spear } from './spear';
 import { tiers } from './tiers';
 import type { FeatureViews, ThingShape } from './scene';
@@ -84,12 +96,13 @@ import { homeward } from './homeward';
 import { trader } from './trader';
 import { waystones } from './waystones';
 import { waves } from './waves';
+import { worldFires } from './world-fires';
 import { mapmaker } from './weapon-maps';
 import { wim } from './companion';
 
 /** In this order. Combat sets how people stand, so whatever else holds them comes after it. Mining and the canoe come last, because whoever mines holds a pickaxe and not their weapon. */
-export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, crow, chest, gathering, plants, placing, furnishing, combat, nicks, rightClicks, moreRightClicks, farming, cooking, slicing, ghostCook, ghostGardener, between, revive, release, energy, dash, crafting: { ...crafting, live: spiritLamp.live }, building, storage, waves, honey, nets, healer, tending, tendrils, hogs, hollow, regions, finds, ruin, smallRuins, cave, mist, bag, toad, bosses, fireball, simmer, stacks, elements, bellstilt, crags, ending, goals, wim, folk, food, guard, rain, healing, levels, testing, buckle, echoes, bow, greatsword, spear, tiers, offhands, stars, bee, larder, shell, magpie, shieldThrow, trader, cook, stumpSpirit, homeward, waystones, beachGate, market, tower, mending, mining, chopping, canoe, steed: steedView };
+export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, crow, chest, gathering, plants, placing, furnishing, combat, nicks, rightClicks, moreRightClicks, farming, cooking, ghostCook, slicing, ghostGardener, between, revive, release, energy, thread, dash, crafting: { ...crafting, live: spiritLamp.live }, building, storage, waves, honey, nets, healer, tending, tendrils, hogs, hollow, regions, isles, night: worldFires, finds, ruin, smallRuins, cave, mist, bag, toad, bosses, fireball, simmer, stacks, elements, bellstilt, crags, ending, goals, wim, folk, food, guard, rain, healing, levels, testing, buckle, echoes, bow, greatsword, spear, daggers, flit, halberd, harp, nightglassShield, crossbow: emberwoodCrossbow, greatbow, tiers, offhands, stars, bee, larder, shell, tough, magpie, shieldThrow, trader, cook, homeward, waystones, beachGate, market, tower, mending, glowTrail, pulling, mining, chopping, canoe, stumpSpirit, steed: steedView };
 /** TypeScript complains here if a kind in rules/things.ts has no shape. */
 export const THING_SHAPES: Record<ThingKind, ThingShape> = {
-  ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...plants.shapes, ...farming.shapes, ...cooking.shapes, ...slicing.shapes, ...canoe.shapes, ...trader.shapes, ...mapmaker.shapes, ...furnishing.shapes, ...cook.shapes, ...stumpSpirit.shapes, ...spiritLamp.shapes, ...waystones.shapes, ...market.shapes, ...mending.shapes, ...beachGate.shapes, ...tower.shapes, ...crafting.shapes, ...building.shapes, ...storage.shapes, ...ruin.shapes, ...cave.shapes, ...regions.shapes, ...finds.shapes, ...testing.shapes, ...levels.shapes, ...mining.shapes, ...chopping.shapes,
+  ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...glowTrail.shapes, ...plants.shapes, ...farming.shapes, ...cooking.shapes, ...slicing.shapes, ...canoe.shapes, ...trader.shapes, ...mapmaker.shapes, ...furnishing.shapes, ...cook.shapes, ...stumpSpirit.shapes, ...spiritLamp.shapes, ...waystones.shapes, ...market.shapes, ...mending.shapes, ...beachGate.shapes, ...tower.shapes, ...crafting.shapes, ...building.shapes, ...storage.shapes, ...ruin.shapes, ...cave.shapes, ...regions.shapes, ...finds.shapes, ...testing.shapes, ...levels.shapes, ...mining.shapes, ...chopping.shapes,
 };
