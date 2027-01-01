@@ -8,7 +8,7 @@ import { clamp } from '../rules/numbers';
 /** since: by this page's clock. let: when they let go of it, and it sinks back. out: when it came out. */
 export interface Pull { thing: number; since: number; let?: number; out?: number }
 /** How long a plant sinks back that was let go, and how long people stay bent over one that is out, in milliseconds. */
-export const SINKS_MS = 220, RISES_MS = 380;
+export const SINKS_MS = 220, RISES_MS = 270;
 
 class Pulls {
   /** Whether plants are pulled in this world. */
@@ -50,7 +50,7 @@ class Pulls {
     if (!pull || pull.thing !== thing || !by) return null;
     const ms = (pull.let ?? pull.out ?? now) - pull.since, done = clamp(ms / PULL.takes), back = pull.let ? 1 - clamp((now - pull.let) / SINKS_MS) : 1, give = heave(done);
     const way = at ? Math.atan2(by.x - at.x, by.z - at.z) : 0;
-    return { done, up: 0.62 * give * back, long: 0.24 * give * back, way, lean: (0.06 + 0.5 * give) * clamp(ms / 260) * back };
+    return { done, up: 0.62 * give * back, long: 0.24 * give * back, way, lean: (0.06 + 0.5 * give) * clamp(ms / 180) * back };
   }
 }
 /** How hard somebody pulls, from 0 to 1. They take hold once, then lean back more and more without ever easing off, and the last bit goes fastest. */
