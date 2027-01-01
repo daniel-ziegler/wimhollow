@@ -118,7 +118,7 @@ export class Input {
     const turnsOf = wheelTurns();
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      if (e.ctrlKey) { o.zoom(Math.exp(e.deltaY * 0.0012)); return; }
+      if (e.ctrlKey || e.metaKey) { o.zoom(Math.exp(e.deltaY * 0.0012)); return; }
       const way = turnsOf(e);
       if (way) o.turn(way);
     };

@@ -197,7 +197,7 @@ More about the station: The board to chop on belongs to it from step 2. The pot,
 
 **Stone walls** are an item that builds: with one in hand the buttons of the wand come up, with a wall, a gate and "take back" (`wand.kit` in `client/building.ts`). A gate takes the place of a wall. The wand takes stone walls back too. They are low, so they never open around anyone (`isTall` in `client/view/things.ts`).
 
-**The scroll wheel** over the world, and over the buttons and signs on top of it, goes through what is in the bar (`turn` in `ui/features/bag.ts`), one item for each notch, and past the last or first one to empty hands. It skips empty slots and does nothing while the bag or another window is open. Tobias asked for that. Ctrl with the wheel zooms, and so do two fingers on a trackpad or a phone. Becca had the zoom taken out of the menu on 29 December 2026. Windows with the role `dialog` and everything that scrolls keep the wheel (`keepsWheel` in `client/input.ts`).
+**The scroll wheel** over the world, and over the buttons and signs on top of it, goes through what is in the bar (`turn` in `ui/features/bag.ts`), one item for each notch, and past the last or first one to empty hands. It skips empty slots and does nothing while the bag or another window is open. Tobias asked for that. Ctrl or Cmd with the wheel zooms, and so do two fingers on a trackpad or a phone, and the keys − and + (on the large map while it is open). `CLOSEST` and `FURTHEST` in `client/view/view.ts` are its limits, and the browser remembers it. Becca had the zoom taken out of the menu on 29 December 2026. Windows with the role `dialog` and everything that scrolls keep the wheel (`keepsWheel` in `client/input.ts`).
 
 ## Pulling plants out of the ground
 
