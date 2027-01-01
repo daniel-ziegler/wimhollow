@@ -77,7 +77,7 @@ import { usual } from './pace';
 import { thinkHere } from './think';
 import { clock, moment } from './view/sky';
 import { hands } from './hands';
-import { TRAY } from './building';
+import { TRIES_TRAY } from './building';
 
 /** &lag=100: as over a connection where an answer takes so many milliseconds, to see what waits for the server's word. */
 const LAG = Math.min(1000, Math.max(0, Number(query.get('lag')) || 0));
@@ -261,8 +261,8 @@ export class Alone {
     if (this.adventure && TRY.includes('show=rising')) tryRising(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=house')) tryHouse(this.adventure, this.you);
-    if (this.adventure && (TRY.includes('show=furnish') || TRAY)) tryFurnish(this.adventure, this.you);
-    if (this.adventure && TRAY) tryTray(this.adventure, this.you, (['walls', 'doors', 'floors', 'upstairs', 'corners', 'terrace', 'puzzle'] as const).find(by => new URLSearchParams(location.search).has(by)) ?? null);
+    if (this.adventure && (TRY.includes('show=furnish') || TRIES_TRAY)) tryFurnish(this.adventure, this.you);
+    if (this.adventure && TRIES_TRAY) tryTray(this.adventure, this.you, (['walls', 'doors', 'floors', 'upstairs', 'corners', 'terrace', 'puzzle'] as const).find(by => new URLSearchParams(location.search).has(by)) ?? null);
     if (this.adventure && TRY.includes('show=walls')) tryWalls(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=turned')) tryTurned(this.adventure, this.you);
     if (this.adventure && NIGHT) tryNight(this.adventure, this.you, TRY.includes('show=night-yard'));
