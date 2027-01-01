@@ -25,6 +25,8 @@ export interface SlotBuild {
   readonly element: Element | null;
   /** Elements that only the Finisher of a main hand has, see embers.ts. might: so many stacks for each hit, where that isn't 1. level: that of its element, see ELEMENTS in patchwork.ts. */
   readonly embers?: readonly Element[]; readonly might?: number; readonly level?: number;
+  /** It is as strong as a Surge makes it already, see release.ts. */
+  readonly surging?: true;
   /** What a pendant with an element adds to a main hand for a moment, see release.ts. only: of its elements, those that the main hand has from there alone. many: so many stacks more. once: whom that right click has given them already, because it gives them to each only once. */
   readonly lent?: { readonly element: Element; readonly only: boolean; readonly many: number; readonly once?: Set<object> };
   /** Multiplies everything good that this piece does. `stronger` has it already, so this is only for what goes by neither damage nor healing of its own: how long a Stun, a Taunt or a glow lasts, and the fixed extras of the pendants. Never for waits, reach or penalties. */

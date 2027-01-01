@@ -23,7 +23,7 @@ export class BladeTrail {
   private was: Stand | null = null; private ends: BladeEnd[] = []; private trails: Traced[] = []; private stroke: string | null = null;
   constructor(private readonly of: Bladed, private readonly cuts: ReadonlySet<string>) {}
   /** Poses the body for this picture in place of its own `pose`, and leaves a trail on the way there. Put its group where it stands first. */
-  pose(wind: Wind, tint: Tint, act: string, age: number, moved: number, seconds: number, more: Record<string, unknown>, now: number, hard = 1.3) {
+  pose(wind: Pick<Wind, 'trace' | 'along' | 'catchUp'>, tint: Tint, act: string, age: number, moved: number, seconds: number, more: Record<string, unknown>, now: number, hard = 1.3) {
     const { of } = this, { position: p, rotation } = of.group, to: Stand = { x: p.x, y: p.y, z: p.z, facing: rotation.y, act, age }, from = this.was;
     this.was = to;
     if (!this.cuts.has(act) || !from || seconds <= 0 || Math.hypot(to.x - from.x, to.z - from.z) > 3) { this.stop(); of.pose(act, age, moved, seconds, more); return; }
