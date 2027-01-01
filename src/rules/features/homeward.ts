@@ -13,7 +13,7 @@ import { gardenAt, gardensIn } from './imps';
 import { hasSeen } from './map';
 import { isMistCleared } from './mist';
 import { homeAt } from './revive';
-import { bring, isRider } from './steed';
+import { bring, isRider } from './riding';
 import { besideTrader } from './trader';
 
 /** goes: how long it takes, which Tobias wants to be 3 seconds. The moments of how it looks are in `T` of client/view/features/homeward.ts. stands: how long people have to come to a stop, because their last steps arrive late. reins: the same for whoever rides, because a mount at a run takes longer. All in milliseconds. still: whoever moves farther than this many tiles after that has walked away. */
