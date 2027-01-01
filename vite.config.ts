@@ -137,7 +137,7 @@ const asFiles = (path: string) => /\/((mountain|market)\/pictures(-divided)?|fig
 // SHOW=worn begins with a sword, boots and the wand.
 // SHOW=uses begins with one of everything that E can use.
 // SHOW=shrine with WORLD=gear begins next to a shrine, and DEV=1 adds a button for XP.
-// WORLD=wide SHOW=revive takes your last heart after three seconds, so that Wim brings you back.
+// WORLD=wide SHOW=revive takes your last heart after three seconds, and again every 17 seconds, so that Wim brings you back and says something else each time.
 // WORLD=wide SHOW=canoe begins beside the river with a canoe in the bag.
 // WORLD=wide SHOW=trader begins beside Ondalo at the end of the river, with enough to trade.
 // WORLD=divided SHOW=maps begins beside the board with weapon maps, with enough for all of them.

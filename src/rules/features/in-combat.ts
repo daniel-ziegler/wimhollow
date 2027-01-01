@@ -14,14 +14,20 @@ export const COMBAT = { lasts: 4000, friend: 12, boss: 16 } as const;
 /** Why the patchwork can't be changed. */
 export const NOT_NOW = 'You can change your patchwork as soon as the fight is over.';
 
-interface State { /** By name, so that leaving and coming back is no way out. */ until: Map<string, number>; told: WeakMap<Player, boolean> }
+interface State { /** When the fight that they are in began, or their last one. */ since: Map<string, number>; /** By name, so that leaving and coming back is no way out. */ until: Map<string, number>; told: WeakMap<Player, boolean> }
 const all = new WeakMap<Adventure, State>();
-const stateOf = (adventure: Adventure): State => all.get(adventure) ?? all.set(adventure, { until: new Map(), told: new WeakMap() }).get(adventure)!;
+const stateOf = (adventure: Adventure): State => all.get(adventure) ?? all.set(adventure, { since: new Map(), until: new Map(), told: new WeakMap() }).get(adventure)!;
 
 /** lasts: for something that has to wait less long after a fight, such as the patchwork. */
 export const inCombat = (adventure: Adventure, player: Player, lasts: number = COMBAT.lasts): boolean => (all.get(adventure)?.until.get(adventure.key(player)) ?? 0) - COMBAT.lasts + lasts > adventure.now;
 /** An enemy is after them, or its blow or poison just reached them, also one that has turned away since. */
-export const threaten = (adventure: Adventure, player: Player) => { stateOf(adventure).until.set(adventure.key(player), adventure.now + COMBAT.lasts); };
+export const threaten = (adventure: Adventure, player: Player) => {
+  const { since, until } = stateOf(adventure), key = adventure.key(player);
+  if (!inCombat(adventure, player)) since.set(key, adventure.now);
+  until.set(key, adventure.now + COMBAT.lasts);
+};
+/** When the fight began that they are in. null without one. */
+export const foughtSince = (adventure: Adventure, player: Player): number | null => (inCombat(adventure, player) ? stateOf(adventure).since.get(adventure.key(player)) ?? null : null);
 /** It is over at once, for whoever wakes up somewhere else. */
 export const endCombat = (adventure: Adventure, player: Player) => { stateOf(adventure).until.delete(adventure.key(player)); };
 

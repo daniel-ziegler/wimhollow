@@ -6,6 +6,7 @@ import { ruinOf } from '../../../rules/features/ruin';
 import { companionOf } from '../../companion';
 import { FENCINGS } from '../../fencing';
 import { fightOf } from '../../fight';
+import { firstRoom } from '../../first-room';
 import { StoryLight } from '../../story-light';
 import type { Look } from '../../view/view';
 import type { App, StartScreen } from './screen';
@@ -43,8 +44,12 @@ export const guide: StartScreen = app => {
   let step: GuideStep | null = null, mine: Look | null = null, over = 0, until = 0;
   const end = () => { if (mine && app.looking === mine) app.look(null); mine = null; };
   return {
-    welcome() { end(); },
-    news(news) { ({ step } = news as GuideNews); if (game.intro && step) companionOf(game).begins(step); },
+    welcome() { end(); firstRoom.outline = firstRoom.room = null; },
+    news(news) {
+      const { outline = null, room = null } = news as GuideNews, was = step;
+      ({ step } = news as GuideNews); Object.assign(firstRoom, { outline, room });
+      if (game.intro && step && step !== was) companionOf(game).begins(step);
+    },
     frame(now, elapsedMs) {
       if (!game.intro) return;
       const me = game.position;

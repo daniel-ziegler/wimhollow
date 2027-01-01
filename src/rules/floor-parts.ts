@@ -10,14 +10,19 @@ import { CURVE, DIAGONAL, formOf, isAcross, isAslant, isLarge, pathOf, tilesThro
 
 const WAYS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const, ALONG = [0.1, 0.3, 0.5, 0.65, 0.9];
 const name = (x: number, z: number) => `${x},${z}`;
-/** All of these, and once more on the next story each wall that has floors over it: they end at it too, unless a wall up there stands in its place. */
+/**
+ * What cuts the floors of each story. On the ground that is the walls there. Upstairs it is only the walls of the story below, as if they stood one story higher:
+ * a floor up there always goes to the edge of the house and never past it, and walls that people build on it part nothing. So smaller rooms upstairs have a terrace around them.
+ */
 export function withBelow(things: Iterable<Thing>): Thing[] {
-  const all = [...things], floored = new Set<number>(), taken = new Set<string>(), keys = (t: Thing, story: number) => (formOf(t.state) ? tilesThrough(t).map(({ x, z }) => `${x},${z},${story}`) : [`${t.x},${t.z},${story}`]);
+  const all = [...things], floored = new Set<number>();
   for (const t of all) if (storyOf(t) && t.kind === 'floor') floored.add(storyOf(t));
   if (!floored.size) return all;
-  const walls = all.filter(t => thingInfo(t.kind).grid === 'edge');
-  for (const t of walls) for (const key of keys(t, storyOf(t))) taken.add(key);
-  return [...walls.flatMap(t => { const up = storyOf(t) + 1; return floored.has(up) && !keys(t, up).some(key => taken.has(key)) ? [{ ...t, state: { ...t.state, story: up } }] : []; }), ...all];
+  return all.flatMap(t => {
+    if (thingInfo(t.kind).grid !== 'edge') return [t];
+    const story = storyOf(t), up = floored.has(story + 1) ? [{ ...t, state: { ...t.state, story: story + 1 } }] : [];
+    return story ? up : [...up, t];
+  });
 }
 /** One side of a slanting or curved wall in a tile, whose lowest corner is at x and z. across: the side as isAcross() says it. from: the floor that goes on there, with its pattern and style. */
 export interface FloorPart { x: number; z: number; wall: Thing; across: boolean; from?: Thing; halves?: Halves }

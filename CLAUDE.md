@@ -170,6 +170,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Workbench | `crafting.ts` | `crafting.ts` | `crafting.ts` |
 | Enemies leave whoever is chatting alone (`isSpared`, asked in one place for every kind) | `chatting.ts` | | `chatting.ts`. A new window for talking needs a word there |
 | Building with the wand: walls, floors, doors. A stone wall in hand builds stone walls and gates in the same way | `building.ts` | `building.ts`, shapes of the stone ones and the lantern in `client/view/yard.ts` | `building.ts` |
+| The first room on the first trail, an outline to fill in with the wand (`/?stage=first-room`), and what counts as a room, the only place where storage chests go | `first-room.ts`, `../rooms.ts` | `first-room.ts` | `building.ts`, `client/first-room.ts` |
 | Storage chests, dropped things | `storage.ts` | `storage.ts` | `storage.ts`, `chest-window.ts` for an open one |
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
 | The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `view/fire.ts` for its flames, whose base `view/flames.ts` is shared with `pack/field.ts` | `toad.ts` |
@@ -192,6 +193,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Off for now (`FOLK` in `folk.ts`): the moth and the heron by the ponds, who answer what people type, only in worlds with gear. In the free alpha people pick written lines instead, and nothing goes to Claude (`rules/folk/choices.ts`, `/?alone&choices` anywhere) (`WORLD=gear SHOW=folk AT=59,71 FROM=560 npm run try` begins beside the heron shortly before dusk) | `folk.ts`, what they say and know in `rules/folk/` | `folk.ts` | `folk.ts`, `ui/reunion.ts` |
 | What comes next in farming and cooking, as goals after the first trail (`/?stage=farming`) | `farm-steps.ts` | | `client/goals.ts`, the book's first page in `client/ui/cooking-page.ts` |
 | The goals at the top right, for whoever has read the tablet. The first time, the box pops up once the tablet is closed (`SHOW=goals AT=56.3,62.4 npm run try` to see it after every reading) | `goals.ts` | `goals.ts`, the blue fireflies around what a goal is about | `goals.ts` |
+| Short tips at the top about what somebody has never done, one at a time after the first trail (`/?stage=farming&tips` shows all of them in a row). Whoever changes what a tip says is true changes the tip | words in `../tips.ts`, when each comes in `tips.ts` | | `tips.ts` |
 | Pointing at things with the mouse: a soft line around them and a small card at the top. New enemies, things and characters need a line in `info.ts` | | `client/hover/line.ts` | `client/hover/`, what the card says in `info.ts` |
 | The small map, and arrows to friends who are close | `map.ts` | | `map.ts`, its picture of the land in `map-picture.ts` |
 | The health over a friend's head: a round green bar while they are hurt, and always while you hold something that heals | | `client/ally-bars.ts`, placed by `people.ts` | `aimBars` in `combat.ts` |
