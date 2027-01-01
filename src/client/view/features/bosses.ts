@@ -45,6 +45,7 @@ import type { FeatureView, Scene } from './scene';
 import { BladeGlow } from './blade-glow';
 import { POOL, pools } from './stacks';
 import { BladeTrail } from './blade-trail';
+import { LightTrail } from './light-trail';
 import { bead, button, knot, needle, SeamantisFigure, wisp } from './seamantis-figure';
 import { fallenShape, flownShape, thrownShape } from './brightbeard-shapes';
 import { KnightshiftFigure } from './knightshift-figure';
@@ -55,6 +56,8 @@ import { drain, ribbon, tail, web, WEB } from './seamantis-large';
 import { far } from '../../../rules/numbers';
 
 const { golds } = COLORS;
+/** The moves in which Brightbeard's weapon leaves its light behind. */
+const LIT_SWINGS: ReadonlySet<string> = new Set(['slices', 'thrusts', 'pounds', 'bounds', 'quakes', 'bashes', 'clock', 'rows']);
 /** The moves in which her scissors slash, and leave air behind their tips. */
 const SCISSORED: ReadonlySet<string> = new Set(['slash', 'swat', 'swing', 'snip', 'dart', 'great']);
 /** How long after the Seamantis has stopped turning she also looks still here, in seconds. */
@@ -116,7 +119,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   group.add(marks.group, sparks.mesh);
   coresOf(game).bosses.push(() => (figure?.group.visible ? figure.core : silk?.group.visible ? silk.core : null));
   /** What her scissors, and those of her shadow, leave in the air. */
-  let cutter: BladeTrail | null = null, twinCutter: BladeTrail | null = null, glow: BladeGlow | null = null;
+  let cutter: BladeTrail | null = null, twinCutter: BladeTrail | null = null, glow: BladeGlow | null = null, light: LightTrail | null = null;
   let figure: BossFigure | null = null, silk: SilkFigure | null = null, open = false, news: Boss | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 }, clock = 0, clocked = '';
   // News comes ten times a second. In between it goes from where it was said to be last to where it is now, at an even speed.
   let before = { x: 0, z: 0, facing: 0 }, gap = 100;
@@ -226,14 +229,13 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     const to = up ? from.clone().add(new THREE.Vector3(Math.sin(way) * 3, 13, Math.cos(way) * 3)) : new THREE.Vector3(end.x, aboveYou(spot.x, spot.z) + 0.35, end.z);
     arrows.push({ from, to, size: held?.arrowSize ?? 1.5, age: 0, up }); air.stab(from, to, up ? 0.26 : 0.36, tintOfBody('knightshift', 'radiance'), performance.now());
   };
-  /** The trail of each of Brightbeard's swings is there only while his weapon is fast, from `leads` seconds before it lands. */
+  /** When each of Brightbeard's swings is heard: `leads` seconds before it lands. */
   const SWUNG = [
-    ...[0, 1].map(n => ({ act: 'pounds', lands: WATCH.pounds.lands[n]!, leads: 0.1, arc: 1.5, far: WATCH.pounds.radius[n]!, y: 0.6, deep: 1.1, ms: 230, back: n === 1, heavy: true })),
-    ...[0, 1, 2].map(n => ({ act: 'slices', lands: WATCH.slices.lands[n]!, leads: 0.07, arc: WATCH.slices.arc, far: WATCH.slices.radius, y: 0.9, deep: 0.7, ms: 130, back: n === 1, heavy: false })),
-    { act: 'slices', lands: WATCH.slices.lands[3], leads: 0.17, arc: Math.PI, far: WATCH.slices.spin, y: 0.8, deep: 0.8, ms: 300, back: true, heavy: true },
-    { act: 'thrusts', lands: WATCH.thrusts.lands[3], leads: 0.1, arc: WATCH.thrusts.arc, far: WATCH.thrusts.radius, y: 0.7, deep: 0.5, ms: 180, back: false, heavy: false },
+    ...WATCH.pounds.lands.slice(0, 2).map(lands => ({ act: 'pounds', lands, leads: 0.08, heavy: true })),
+    ...WATCH.slices.lands.map((lands, n) => ({ act: 'slices', lands, leads: n === 3 ? 0.13 : 0.05, heavy: n === 3 })),
+    { act: 'thrusts', lands: WATCH.thrusts.lands[3]!, leads: 0.06, heavy: false },
   ];
-  /** The same for the Pandragon's paws and tail. It turns its back for the third blow on four paws. */
+  /** The trails of the Pandragon's paws and tail. It turns its back for the third blow on four paws. */
   const PAWS = [
     ...[0, 1].flatMap(n => [
       { act: 'bats', lands: PANDA.bats.lands[n]!, leads: 0.1, arc: PANDA.bats.arc[n]!, far: PANDA.bats.radius[n]!, y: 0.7, deep: 0.8, ms: 150, back: n === 1, heavy: false },
@@ -255,7 +257,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const swings = (figure: KnightshiftFigure, act: string, age: number, seconds: number) => {
     const from = swungAt.act === act && age >= swungAt.age ? swungAt.age : -1; swungAt = { act, age };
     const sound = (sound: string) => fight.note({ t: 'boss', sound, x: at.x, z: at.z });
-    if (from >= 0) for (const s of SWUNG) if (s.act === act && from < s.lands - s.leads && age >= s.lands - s.leads) { claw('knightshift', at.x, at.z, at.facing, s.arc, s.far, s); sound('swoosh'); if (s.heavy) sound('leap'); }
+    if (from >= 0) for (const s of SWUNG) if (s.act === act && from < s.lands - s.leads && age >= s.lands - s.leads) { sound('swoosh'); if (s.heavy) sound('leap'); }
     if (act === 'rains' && from >= 0) { const { first, every, shows, times } = WATCH.rains, many = times[Number(news?.more.stage ?? 1) - 1]!; for (let i = 0; i < many; i++) { const lets = first - shows + i * every; if (from < lets && age >= lets) looses(at, at.facing, true); } }
     // The hammer tears up the ground where he drags it.
     const { headAt, drags } = figure, went = Math.min(1, Math.hypot(headAt.x - headWas.x, headAt.z - headWas.z)); headWas.copy(headAt); scraped += seconds;
@@ -305,7 +307,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     if (silk) group.remove(silk.group);
     if (twin) group.remove(twin.group);
     if (glow) { group.remove(glow.mesh); glow.mesh.geometry.dispose(); glow.mesh.material.dispose(); }
-    glow = null; twin = null; twinCutter = cutter = null; twinAt = null; lately = []; chain = null; shades = []; shadesAt.clear(); if (kind === 'seamantis') fight.shades = [];
+    if (light) { group.remove(light.mesh); light.dispose(); }
+    light = null; glow = null; twin = null; twinCutter = cutter = null; twinAt = null; lately = []; chain = null; shades = []; shadesAt.clear(); if (kind === 'seamantis') fight.shades = [];
     if (fight.boss?.name === kind) fight.boss = null;
     figure = null; silk = null; open = false; news = null; shown = ''; thread = needleOut = null; blows.length = parcels.length = shadowBolts.length = shots.length = bands.length = webs.length = seams.length = needles.length = 0; boulders.clear(); marks.clear();
     for (const r of rings) dropRing(r); rings.length = 0;
@@ -559,7 +562,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       const m = message as BossNews;
       switch (m.t) {
         case 'boss': {
-          if (!figure) { clear(); figure = SIZE[kind].make(m.more.last === true); group.add(figure.group); fade = figure instanceof PandragonFigure ? fading(figure.group, BOSS_LINE) : null; behind = new Opening(); if (figure instanceof SeamantisFigure) cutter = new BladeTrail(figure, SCISSORED); if (m.more.last === true) { twin = new SeamantisFigure('shadow').fuse(); veil(twin.group, BOSS_LINE, 0.7); twinCutter = new BladeTrail(twin, SCISSORED); glow = new BladeGlow(); group.add(glow.mesh); twin.group.visible = false; group.add(twin.group); } at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; gap = 100; } else if (news) { before = between(performance.now()); gap = Math.min(150, Math.max(60, gap + (performance.now() - heard - gap) * 0.2)); }
+          if (!figure) { clear(); figure = SIZE[kind].make(m.more.last === true); group.add(figure.group); fade = figure instanceof PandragonFigure ? fading(figure.group, BOSS_LINE) : null; behind = new Opening(); if (figure instanceof KnightshiftFigure) { cutter = new BladeTrail(figure, LIT_SWINGS); light = new LightTrail(); group.add(light.mesh); } if (figure instanceof SeamantisFigure) cutter = new BladeTrail(figure, SCISSORED); if (m.more.last === true) { twin = new SeamantisFigure('shadow').fuse(); veil(twin.group, BOSS_LINE, 0.7); twinCutter = new BladeTrail(twin, SCISSORED); glow = new BladeGlow(); group.add(glow.mesh); twin.group.visible = false; group.add(twin.group); } at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; gap = 100; } else if (news) { before = between(performance.now()); gap = Math.min(150, Math.max(60, gap + (performance.now() - heard - gap) * 0.2)); }
           news = m; heard = performance.now();
           if (m.act === 'home') { open = false; if (kind === 'seamantis' && !silk) { silk = new SilkFigure(); group.add(silk.group); } } else if (m.act !== 'rise') open = true;
           const list = (m.more.boulders ?? []) as [number, number, number][];
@@ -650,7 +653,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           shown = act;
         }
         figure.shine(elapsed); figure.wears(act === 'beaten' ? undefined : elementsOf(game).wears.get(0), now);
-        if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(airOf(game), tintOfBody('seamantis', own('seamantis')), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); if (figure instanceof KnightshiftFigure) swings(figure, act, age, seconds); else if (figure instanceof PandragonFigure) paws(act, age); }
+        if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(light ?? airOf(game), tintOfBody('seamantis', own('seamantis')), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); light?.frame(now); if (figure instanceof KnightshiftFigure) swings(figure, act, age, seconds); else if (figure instanceof PandragonFigure) paws(act, age); }
         if (fade && figure instanceof PandragonFigure) {
           figure.group.updateMatrixWorld(true);
           const low = me ? heightAt(me.x, me.z) : 0, hid = me && act !== 'rise' && act !== 'beaten' ? figure.hides(OF_YOU.map(([side, y]) => new THREE.Vector3(me.x + side * TO_CAMERA.z, low + y, me.z - side * TO_CAMERA.x)), TO_CAMERA) : 0;

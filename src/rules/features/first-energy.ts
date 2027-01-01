@@ -12,7 +12,7 @@ import { boardOf } from './patchwork';
 export interface FirstEnergy { used: Energy[]; linked: boolean; dry: ItemId | null; beads: boolean }
 const usedNote = (adventure: Adventure, player: Player, kind: Energy) => `energy:used:${kind}:${adventure.key(player)}`;
 const linkedNote = (adventure: Adventure, player: Player) => `energy:linked:${adventure.key(player)}`;
-/** They let this kind go, all the way: a Surge counts once a right click took it. */
+/** They let this kind go, all the way: a Surge counts once a strike took it. */
 export function hasUsed(adventure: Adventure, player: Player, kind: Energy) { const note = usedNote(adventure, player, kind); if (!adventure.recall(note)) adventure.remember(note, true); }
 
 /** For test pages, which show it only where it is what people try: whether they count as someone who has connected a patch before. */
