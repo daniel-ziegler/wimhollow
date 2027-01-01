@@ -16,7 +16,7 @@ import { closedGround } from '../../ui/why-red';
 import { roomOutline } from './first-room';
 import { shownOf, WHOLE, withBelow } from '../../../rules/floor-parts';
 import { cutFloor, deckShape, doorBeam, doorShape, flightShape, floorShape, type Half, postShape, roofShape, slabShape, splitFloor, stairsShape, turnedFloor, wallShape, windowAlone } from '../house';
-import { endsAt } from '../things';
+import { endsAt, roofsPast } from '../things';
 import { groundAt, yours } from '../mountain/ground';
 import { logLantern, pillar, stoneWall, yardGate } from '../yard';
 import { join, part, put } from '../shapes';
@@ -116,7 +116,7 @@ function live(game: Game): Scene {
   const endsOver = (floor: Pick<Thing, 'x' | 'z' | 'state'>) => endsAt(floor, { get: key => { const [x, z, story] = key.split(',').map(Number) as [number, number, number]; return wallOn(x, z, story); } });
   /** The word of a roof tile among the others, which turn along with it. */
   const roofWithin = (tile: Thing, instead?: Thing) => {
-    const all = [...game.land.ofKind('roof')], along = instead && turnsWith(all, instead);
+    const all = [...game.land.ofKind('roof')].filter(t => t === instead || !roofsPast.has(t)), along = instead && turnsWith(all, instead);
     return roofWord(new Roofs([...all.filter(t => t !== instead).map(t => (along?.has(t) ? { ...t, state: { ...t.state, turn: tile.state.turn ?? 0, gable: isGable(tile) } } : t)), tile]), tile) + ':' + walled(tile);
   };
   /** The ground that a puzzle keeps free, through whatever stands on it. */

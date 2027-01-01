@@ -77,12 +77,12 @@ function turnedWhy(land: Land, { x, z }: Spot, grid: 'floor' | 'roof'): WhyNot |
 export const holdsTurned = (land: Land, tile: Pick<Thing, 'x' | 'z' | 'state'>): boolean => isHeld(land.on(land.level - 1), tile) && !inside(tile).some(at => { const stairs = stairsAt(land, at); return stairs !== undefined && storyOf(stairs) < land.level; });
 
 /** Spots just outside the four sides of a floor or roof tile. */
-const around = (tile: Pick<Thing, 'x' | 'z' | 'state'>, far: number): Spot[] => {
+export const around = (tile: Pick<Thing, 'x' | 'z' | 'state'>, far: number): Spot[] => {
   const h = isTurned(tile) ? Math.SQRT1_2 : 0.5, c = isTurned(tile) ? Math.SQRT1_2 : 1, s = isTurned(tile) ? Math.SQRT1_2 : 0, out = h + far;
   return [[out, 0], [-out, 0], [0, out], [0, -out]].map(([a, b]) => ({ x: tile.x + a! * c + b! * s, z: tile.z - a! * s + b! * c }));
 };
 /** Spots all over a floor or roof tile. */
-const inside = (tile: Pick<Thing, 'x' | 'z' | 'state'>): Spot[] => [{ x: tile.x, z: tile.z }, ...around(tile, -0.12), ...around(tile, -0.3)];
+export const inside = (tile: Pick<Thing, 'x' | 'z' | 'state'>): Spot[] => [{ x: tile.x, z: tile.z }, ...around(tile, -0.12), ...around(tile, -0.3)];
 /** The stairs that go through a spot of this story: those that begin on it, and those that come up to it. */
 export const stairsAt = (land: Land, at: Spot, spare = 0): Thing | undefined => { for (const t of land.flights) if ((storyOf(t) === land.level || storyOf(t) === land.level - 1) && isOn(t, at, spare)) return t; return undefined; };
 /** Whether a wall of this story stands on the way from one spot to another. */
