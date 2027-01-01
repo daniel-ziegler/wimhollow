@@ -5,7 +5,7 @@
 /* You can drag things into the bar and onto yourself while a window is open. */
 #hud.with-windows :is(#hotbar, #worn, #satchel) { z-index: 3; }
 #hud.with-windows :is(#hotbar, #worn) .slot { cursor: pointer; }
-#hud.with-windows :is(#build, #hint, #gathered) { visibility: hidden; }
+#hud.with-windows :is(#hint, #gathered) { visibility: hidden; }
 #hud:has(#bench:not([hidden])) .call { display: none; }
 
 /* ---- the slot for what you just crafted ---- */

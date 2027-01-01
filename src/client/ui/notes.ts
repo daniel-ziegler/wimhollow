@@ -138,7 +138,7 @@ export class Notes {
       e.preventDefault(); e.stopImmediatePropagation();
       if (talks) { this.turn(); return; }
       this.held = true;
-      if (TALKS && box.hidden) { this.open(); this.box.classList.add('aside'); if (!copiesInstead()) this.say('Enter sends it. Click into the world to play on.'); } else this.open();
+      if (TALKS && box.hidden) { this.open(); this.box.classList.add('aside'); if (!copiesInstead()) this.say(`Enter sends it, ${signOf(TALK)} dictates. Click into the world to play on.`); } else this.open();
     }, true);
     window.addEventListener('keyup', e => { if (e.code === KEY) this.held = false; }, true);
     window.addEventListener('blur', () => { this.held = false; });
@@ -315,7 +315,7 @@ export class Notes {
   }
 
   /** Small, at the edge, and with the keys and the mouse left to the game. */
-  private toEdge() { this.played = true; this.box.classList.add('aside'); this.text.blur(); if (!copiesInstead()) this.say('B dictates, N or a click types, Enter sends.'); }
+  private toEdge() { this.played = true; this.box.classList.add('aside'); this.text.blur(); if (!copiesInstead()) this.say(`${TALKS ? `${signOf(TALK)} dictates, N or a click types` : 'A click here types'}, Enter sends.`); }
   /** Starts to listen, or stops. What it hears goes behind what is there. */
   private turn() {
     const { state } = this.dictation;
