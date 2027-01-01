@@ -14,7 +14,7 @@ Read this before you hand anything to a person to try. A test link opens the gam
 
 - What you merge into `prototype` shows on the test pages once the lab branch has it too.
 - Test links at the lab branch's own address lead here by themselves (`client/old-link.ts`), unless a comment still waits there or `&own` is in the address.
-- `&own` behind a test link shows the prototype's own version, to check a merge. `npm run look --commit` adds it by itself.
+- `&own` behind a test link shows the prototype's own version, to check a merge. `npm run look --commit` adds it by itself. `/?test=tray` shows that version without it (`OWN_PAGES` in `src/rules/lab.ts`), because building is only worked on here.
 - `npm run notes -- --answer … --state ready` waits for the lab. With `--game` it waits for the normal game.
 - **The lab keeps itself up to date** (`.github/workflows/lab.yml`): it gets the newest `prototype` after every merge, and every open pull request with the label **`lab`** after every push. So give a pull request that label and push early, instead of keeping finished work back until all of it is done. What conflicts, or breaks the check in the browser, is left out, and a comment on the pull request says so. When that is `prototype` itself, the run turns red. Then join the lab branch by hand once. `npm run lab -- <branch>` does the same from here. The lists of what is new (`fresh.ts`, `fresh-craft.ts`) are joined entry by entry and never conflict.
 - If the lab doesn't answer, the page says so in red at the bottom (`client/no-lab.ts`), because the older version looked as if feedback had been lost.
