@@ -2,6 +2,7 @@
 // Everyone has their own, each comes once, and none before the first trail is behind them, because Becca wants nothing to distract people there. One at a time, with a long pause after each.
 // The browser waits for a calm moment to show it, and says when it was read.
 import type { Adventure } from '../adventure';
+import { PLANTER_SEEDS } from '../crops';
 import { dishOf, isDishId, isPart, plainPart } from '../dishes';
 import { isEdible } from '../food';
 import { listItems } from '../items';
@@ -9,6 +10,7 @@ import { far } from '../numbers';
 import { isTipId, TIP_IDS, type TipId } from '../tips';
 import type { Player } from '../world';
 import { isUp } from '../cave';
+import { hasPut } from './bag';
 import { knowsCooking } from './cook-stage';
 import { bookOf, skillOf } from './cooking';
 import { isFree, waitsAt } from './crow';
@@ -56,6 +58,7 @@ const DUE: readonly (readonly [id: TipId, after: number, when: (a: Adventure, p:
   ['hideaway', 3000, (a, p) => a.thingsOf('hideaway').some(t => !t.state.open && far(t, p) < NEAR)],
   ['shrine', 1.5 * MINUTE, (a, p) => levelOf(a, p) === 1 && canLevelUp(a, p)],
   ['cook', MINUTE, (a, p) => knowsCooking(a, p) && !hasCooked(a, p) && (Boolean(a.bag(p).cooking_fire) || a.thingsOf('cooking_fire').length > 0)],
+  ['plant', MINUTE, (a, p) => PLANTER_SEEDS.some(seed => a.bag(p)[seed]) && !PLANTER_SEEDS.some(seed => hasPut(a, p, seed))],
   ['hog', MINUTE / 2, (a, p) => Boolean(a.bag(p).unicorn_carrot)],
   ['eat', MINUTE, (a, p) => listItems(a.bag(p)).some(([item]) => isEdible(item) && !isDishId(item))],
   ['house', 2 * MINUTE, (a, p) => Boolean(a.bag(p).builders_wand)],
