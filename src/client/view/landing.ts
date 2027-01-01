@@ -34,8 +34,8 @@ export class Landings {
     const to = people.reduce<Spot | null>((best, p) => (far(p, thing) < (best ? far(best, thing) : PACKS.reach) ? p : best), null);
     if (to) this.packed.set(thing.id, { thing, to: { x: to.x, z: to.z }, at: -1 });
   }
-  /** Somebody has just set this down. */
-  begin(thing: Thing, from: Spot) { const how = LANDINGS[thing.kind]; if (how && far(thing, from) < TIMES.near) this.list.set(thing.id, { thing, how, at: -1, down: false }); }
+  /** Somebody has just set this down. A canoe on the sand came there by itself, at the end of a ride, and lies there already. */
+  begin(thing: Thing, from: Spot) { const how = thing.kind === 'canoe' && !thing.state.afloat ? undefined : LANDINGS[thing.kind]; if (how && far(thing, from) < TIMES.near) this.list.set(thing.id, { thing, how, at: -1, down: false }); }
   frame(now: number) { this.now = now; for (const [id, one] of this.list) { if (one.at < 0) one.at = now; if (now - one.at > TIMES.falls + TIMES.settles) this.list.delete(id); }
     for (const [id, one] of this.packed) { if (one.at < 0) one.at = now; if (now - one.at > PACKS.ms) { this.packed.delete(id); this.changed = true; } }
   }
