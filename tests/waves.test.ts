@@ -149,8 +149,8 @@ describe('the attack on the base', () => {
 
   it('drops the things when the thief is beaten, and whoever walks there gets them', () => {
     const { m, ada } = robbed(), thief = m.last('loot')!.imp;
-    // Nearly beaten already: one alone doesn't stop a thief at full health before it is gone.
-    impsIn(m.adventure).get(thief)!.hp = 20;
+    // Nearly beaten already: one alone doesn't stop a thief at full health before it is gone. With 20 left it still got away with about every fourth seed.
+    impsIn(m.adventure).get(thief)!.hp = 8;
     let beat = 0;
     m.until(() => m.adventure.bag(ada).branch === RAID_AT, 60, () => {
       const imp = m.seenBy('Ada').find(i => i.id === thief && i.state !== 7), at = imp ?? m.adventure.thingsOf('loot')[0];
