@@ -178,7 +178,7 @@ export class Adventuring implements App {
   frame(now: number, elapsed: number, online: boolean) {
     if (this.thingsChanged) this.changed();
     touchOf(this.game).frame(now, (feature, news) => { this.foretell(feature, news); });
-    // Nothing is offered to whoever dissolves on the way to a waystone or home.
+    // Nothing is offered to whoever dissolves on the way to a waystone.
     const pose = this.game.people.get(this.game.you)?.pose, free = online && !pose?.gone;
     this.target = free && !pose?.afloat ? this.nearest(this.game.position, USE_REACH, noRoomFor, this.aside) ?? this.nearest(this.game.position, USE_REACH, undefined, this.aside) : null;
     this.offer?.sign?.classList.remove('now');
