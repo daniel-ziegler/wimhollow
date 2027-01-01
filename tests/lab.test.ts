@@ -18,7 +18,7 @@ it('test pages show the lab, the game never does, and without the lab they still
   expect(asked.some(([, init]) => 'headers' in init)).toBe(false);
 
   asked.length = 0;
-  for (const url of [`${at}/`, `${at}/?alone`, `${at}/version.json`, `${at}/?test=feel&own`, `https://${home}/?test=feel`, `https://some-branch-${home}/?test=feel`]) expect((await ask(url)).text).toMatch(/^own/);
+  for (const url of [`${at}/`, `${at}/?alone`, `${at}/version.json`, `${at}/?test=feel&own`, `${at}/?test=tray&upstairs`, `https://${home}/?test=feel`, `https://some-branch-${home}/?test=feel`]) expect((await ask(url)).text).toMatch(/^own/);
   expect(asked).toEqual([]);
   expect(labOf(`${LAB}-${home}`)).toBeNull();
   // Old links lead there, and never on from there.

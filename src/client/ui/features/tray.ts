@@ -64,6 +64,7 @@ const FORMS: readonly [Form, string][] = [[STRAIGHT, 'Straight'], [CURVE, 'Small
 const RECENT = 12, KEYS = 9;
 const line = (d: string, wide = 2.6) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${wide}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const CLOCK = line('M12 3a9 9 0 1 0 .01 0M12 7v5l3.500 2'), ALL = line('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'), LENS = line('M10.500 4a6.500 6.500 0 1 0 .01 0M15.500 15.500 20 20'), UP = line('m5 15 7-7 7 7', 3), CHECK = line('m5 12.500 4.500 5L19 7', 3.4);
+const CLOSE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
 const MOVE = line('M12 3v18M3 12h18M9.500 5.500 12 3l2.500 2.500M9.500 18.500 12 21l2.500-2.500M5.500 9.500 3 12l2.500 2.500M18.500 9.500 21 12l-2.500 2.500', 2.2);
 const face = (id: PieceId) => `<img src="${pieceUrl(id)}" alt="" draggable="false">`;
 const tabFace = (url: string) => `<img src="${url}" alt="" draggable="false">`;
@@ -175,7 +176,7 @@ export function startTray(app: App) {
     const small = !rows ? '' : `${cut !== null && own ? housePicture(own.what, own.style, cut) : wand.pictureOf(wand.form)}<span>${cut !== null ? names![cut] : FORMS.find(([id]) => id === form)?.[1]}</span>${UP}`;
     if (small !== looked) { look.innerHTML = looked = small; Object.assign(look.dataset, { tipTitle: cut !== null ? 'Design' : 'Shape', tipText: cut !== null ? `Shows every design of the ${own!.name.toLowerCase()}.` : 'Straight or curved walls.' }); }
     look.setAttribute('aria-expanded', String(picking));
-    if (rows !== shaped) shapes.innerHTML = shaped = rows;
+    if (rows !== shaped) shapes.innerHTML = `${shaped = rows}<button type="button" class="shut" aria-label="Close the designs">${CLOSE}</button>`;
     const at = eighths(), dots = [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<circle cx="${(Math.cos(i * Math.PI / 4) * 36).toFixed(1)}" cy="${(Math.sin(i * Math.PI / 4) * 36).toFixed(1)}" r="${i === at ? 6.5 : 3.5}" fill="${i === at ? '#8a4f2a' : '#cfae78'}"/>`).join('');
     const drawing = `<svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="46" fill="#fdf4df" stroke="#5a3823" stroke-width="4"/>${dots}<rect x="-19" y="-7" width="38" height="14" rx="3" fill="#dba468" stroke="#4a3022" stroke-width="3" transform="rotate(${(at ?? 0) * 45})"/></svg>`;
     if (drawing !== dialed) dial.innerHTML = dialed = drawing;
@@ -190,6 +191,7 @@ export function startTray(app: App) {
     const on = e.target as Element, of = (what: string) => on.closest<HTMLElement>(`[data-${what}]`)?.dataset[what], id = of('id'), to = of('tab'), form = of('form'), cut = of('cut'), act = of('do'), now = chosen();
     if (!on.closest('.find')) (document.activeElement as HTMLElement | null)?.blur();
     if (on.closest('.look')) { picking = !picking; draw(); return; }
+    if (on.closest('.shut')) { picking = false; draw(); return; }
     if (form || cut !== undefined) picking = false;
     if (id) choose(id as Id);
     else if (to) { tab = to as Tab; search.value = ''; list.scrollTo(0, 0); draw(); }

@@ -68,6 +68,8 @@
 #tray .forms button:hover { background: #fffdf5; border-color: #b98f63; }
 #tray .forms [aria-pressed=true] { border: 3px solid #8a4f2a; background: #fffdf5; }
 #tray .forms svg { width: 2.3rem; height: 2.3rem; }
+#tray .forms .shut { position: sticky; top: 0; right: 0; align-self: start; margin-left: auto; width: 2rem; height: 2rem; padding: 0; align-content: center; justify-items: center; border: 2px solid #7d5231; border-radius: 50%; background: #f1dcb4; }
+#tray .forms .shut svg { width: 1.1rem; height: 1.1rem; }
 #tray .forms hr { flex: none; width: 2px; margin: .2rem .15rem; border: 0; border-radius: 2px; background: #b98f63; }
 
 body.tray :is(#furniture, #hotbar, #worn, #satchel, #homeward, #furnish, #tools, #hint, #punch, #dash, #fireball, #abilities, #spirit) { visibility: hidden; }
@@ -88,7 +90,7 @@ body.tray :is(#furniture, #hotbar, #worn, #satchel, #homeward, #furnish, #tools,
   #tray .deeds span { padding: .05rem .3rem .1rem; border-radius: .5rem; background: #fdf4df; font-size: .7rem; }
   #tray .more { left: 2.6rem; }
   #tray .look { left: 4.9rem; }
-  #tray .forms { left: 0; right: 0; max-width: none; max-height: 48dvh; padding: .4rem; gap: .3rem; justify-content: center; z-index: 2; } #tray .forms button { width: 5.6rem; height: 3.3rem; font-size: .7rem; }
+  #tray .forms { left: 0; right: 0; max-width: none; max-height: 48dvh; padding: .4rem; gap: .3rem; justify-content: center; z-index: 2; } #tray .forms button:not(.shut) { width: 5.6rem; height: 3.3rem; font-size: .7rem; }
 }
 
 /* What a part of the tray does, over it. */
