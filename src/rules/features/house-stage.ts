@@ -21,7 +21,7 @@ export function stageHouse(adventure: Adventure, player: Player, large: boolean)
   if (large) { tryStone(adventure, at); furnish(LARGE); } else {
     for (let i = -2; i <= 2; i++) {
       adventure.add('wall', x + i, z - 1.5, { style: 'thatch', turn: 0 });
-      adventure.add(i ? 'wall' : 'door', x + i, z + 1.5, { style: 'thatch', turn: 0, ...(!i && { cut: 'arch' }), ...(i === -1 && { pane: true, cut: 'cottage' }) });
+      adventure.add(i ? 'wall' : 'door', x + i, z + 1.5, { style: 'thatch', turn: 0, ...(!i && { cut: 'arch' }), ...(i === -1 && { pane: true, cut: 'arched' }) });
       for (let j = -1; j <= 1; j++) { adventure.add('floor', x + i, z + j, { style: 'thatch' }); adventure.add('roof', x + i, z + j, { style: 'thatch', gable: true, turn: 0 }); }
     }
     for (let j = -1; j <= 1; j++) for (const side of [-2.5, 2.5]) adventure.add('wall', x + side, z + j, { style: 'thatch', turn: 1 });

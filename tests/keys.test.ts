@@ -30,7 +30,7 @@ it('has every feature take these keys from the list in keys.ts', () => {
 it('gives the pages for trying things and the comments only keys that the game never uses: B built and dictated at once', () => {
   const game = new Set([...Object.values(KEY).map(key => `Key${key}`), ...ELSEWHERE.map(key => `Key${key}`), ...FILES.filter(file => file !== 'client/keys.ts' && !LABS.includes(file)).flatMap(keysIn)]);
   // Proof that the search finds them: turning a piece, attacking and searching for one.
-  expect(['KeyR', 'KeyT', 'Period', 'Slash'].filter(key => !game.has(key))).toEqual([]);
+  expect(['KeyR', 'KeyX', 'Period', 'Slash'].filter(key => !game.has(key))).toEqual([]);
   for (const keys of [LAB, SOUND_KEYS]) {
     const all = Object.values(keys);
     expect(all.filter(key => game.has(key))).toEqual([]);
