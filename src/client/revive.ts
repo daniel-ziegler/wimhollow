@@ -3,6 +3,7 @@
 import { FALLS, REVIVE } from '../rules/features/revive';
 import { between } from '../rules/numbers';
 import type { Fight } from './fight';
+import { wimRows } from './wim-lines';
 import type { Person } from './game';
 
 /** When the last heart is gone: so long until it begins to grow dark, and until all is dark, in milliseconds. */
@@ -36,4 +37,15 @@ export function healthShown(fight: Fight, who: number, now: number): number {
   if (s > HEARTS[1]) return fight.health;
   const parts = 5, k = (s - HEARTS[0]) / (HEARTS[1] - HEARTS[0]);
   return Math.round(fight.health * Math.min(1, Math.max(0, Math.floor(k * parts) + 1) / parts));
+}
+
+/** What Wim said the last times, so that it says something else. */
+const said: string[] = [], KEPT = 4;
+/** What Wim says as you stand again. The hint about food comes first, and then only now and then, like whatever else fits how you fell. */
+export function wordsFor(fight: Fight): string {
+  const isNew = (row: string) => !said.includes(row), pick = (rows: string[]) => rows[Math.floor(Math.random() * rows.length)];
+  const hungry = fight.whys.includes('hungry') ? wimRows('revive.hungry').filter(isNew) : [], fits = fight.whys.flatMap(why => (why === 'hungry' ? [] : wimRows(`revive.${why}`))).filter(isNew);
+  const any = [...wimRows('revive'), ...wimRows('revive.again')], text = pick(hungry) ?? (Math.random() < 0.6 ? pick(fits) : undefined) ?? pick(any.filter(isNew)) ?? pick(any)!;
+  said.push(text); if (said.length > KEPT) said.shift();
+  return text;
 }

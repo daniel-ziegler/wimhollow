@@ -22,7 +22,8 @@ const gather = async it => {
   for (const f of news) { const was = found.get(f.name); if (!was || f.points * f.worst > was.points * was.worst) found.set(f.name, { ...f, times: f.times + (was?.times ?? 0), solid: f.solid + (was?.solid ?? 0), gone: Math.max(f.gone, was?.gone ?? 0) }); else { was.times += f.times; was.solid += f.solid; was.gone = Math.max(was.gone, f.gone); } }
 };
 const press = (it, text) => it.page.evaluate(t => { const b = [...document.querySelectorAll('.feel-side button')].find(b => (b.title || b.textContent.trim() || b.getAttribute('aria-label') || '').trim() === t); b?.click(); return !!b; }, text);
-const buttons = (it, section, from = '') => it.page.evaluate(([s, from]) => { const all = [...document.querySelectorAll(`.part[data-section="${s}"] .inside button`)].map(b => (b.title || b.textContent.trim() || b.getAttribute('aria-label') || '').trim()); return [...new Set(all.slice(Math.max(0, all.indexOf(from))))]; }, [section, from]);
+/** What is hidden belongs to one piece alone, such as how the Silver Staff shows its charge, and is none to wear. */
+const buttons = (it, section, from = '') => it.page.evaluate(([s, from]) => { const all = [...document.querySelectorAll(`.part[data-section="${s}"] .inside button`)].filter(b => !b.closest('.inside [hidden]')).map(b => (b.title || b.textContent.trim() || b.getAttribute('aria-label') || '').trim()); return [...new Set(all.slice(Math.max(0, all.indexOf(from))))]; }, [section, from]);
 /** The sliders of this piece to their highest, and those for everything. The other pieces have visits of their own. "None" has no sliders. */
 const most = (it, name) => it.page.evaluate(name => {
   const own = [...document.querySelectorAll('.feel-knobs')].find(k => k.querySelector('[aria-label^="Sliders of "]')), shown = own?.querySelector(':scope > strong')?.textContent;

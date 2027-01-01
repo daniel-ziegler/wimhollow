@@ -57,7 +57,8 @@ function tryUpstairs(adventure: Adventure, player: Player, home: { x: number; z:
   add('stairs', 5.5, slanted ? 1 : 1.5, { style: 'cedar', turn: 0, tall: true });
   const { x: px, z: pz } = at(5.5, slanted ? 2.6 : 3.6); adventure.moveTo(player, px, pz);
 }
-function tryStone(adventure: Adventure, at: { x: number; z: number }) {
+/** A stone house of two stories. */
+export function tryStone(adventure: Adventure, at: { x: number; z: number }) {
   const { x, z } = at, style = 'stone';
   for (let tz = -3; tz <= 4; tz += 2) for (let tx = -3; tx <= 3; tx += 2) adventure.clearGround(x + tx, z + tz);
   // Two stories: the stairs go up along the left wall, and the rest of the upper floor is a room.

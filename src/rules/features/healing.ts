@@ -8,6 +8,7 @@ import type { Player } from '../world';
 import { buildOf, type SlotBuild } from './build';
 import { twiceOf } from './way-numbers';
 import { BROKEN, CASTS, ETHEREAL, foesIn, freeAt, grandOf, heal as giveHealth, healthOf, impsIn, isDown, letGo, mindsIn, STRUCK, SWUNG, touched, WEAPONS, weaponOf, wield, type Foe, type Weapon, type WeaponName } from './combat';
+import { fromHome } from './fed';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { giveGlow, dimGlow, GLOW, glowLeft, glowOf } from './glow';
@@ -121,7 +122,7 @@ export function heal(adventure: Adventure, healer: Player, to: Player, much: num
 /** What a Simmering Pot at the main hand slows down. */
 const OF_WEAPONS: ReadonlySet<HealFrom> = new Set<HealFrom>(['staff', 'sickle', 'ethereal']);
 function healNow(adventure: Adventure, healer: Player, to: Player, much: number, from: HealFrom, piece: SlotBuild | null): number {
-  const given = tidy(much), got = giveHealth(adventure, to, given);
+  const given = tidy(much * (1 + fromHome(healer).heals)), got = giveHealth(adventure, to, given);
   if (given > 0 && !isDown(adventure, to)) tell(adventure, { heal: healer.id, to: to.id, much: given, ...(tidy(got) < given && { got: tidy(got) }), from });
   if (!got) return 0;
   for (const heard of GIVEN) heard(adventure, healer, got);

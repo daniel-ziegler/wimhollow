@@ -235,7 +235,9 @@ class ElementScene implements Scene {
     }
     // It falls just behind the enemy, who stands dark in front of the light and can still be seen.
     const back = 0.55 * size, behind = () => { const { x, z } = who(); return { x: x - Math.sin(TO_CAMERA) * back, z: z - Math.cos(TO_CAMERA) * back }; };
-    const fx = this.use('radiance', 1200); fx.strike('radiance', x, z, 420, 0.8 * size, behind); fx.ring('radiance', x, z, 0.3, reach, 380);
+    const fx = this.use('radiance', 1200); fx.strike('radiance', x, z, 420, 0.8 * size, behind);
+    // Where it meets the ground, the net of Radiance lights up in the floor, as far as it reaches.
+    this.elements.shines?.(x, z, reach, 3);
   }
   /** Draws those for one picture. */
   private calls(now: number) {
