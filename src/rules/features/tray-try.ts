@@ -9,7 +9,7 @@ import { hungOn, type PieceId } from '../furniture';
 import { openGround } from './raid-try';
 
 /** byWall: people begin in front of a row of thatched walls with windows and doors, instead of in the wooden house. */
-export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'doors' | 'floors' | 'upstairs' | 'corners' | 'terrace' | 'puzzle' | 'materials' | 'slanted' | 'halfway' | null = null) {
+export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'doors' | 'floors' | 'upstairs' | 'corners' | 'terrace' | 'puzzle' | 'materials' | 'slanted' | 'halfway' | 'slants' | null = null) {
   adventure.give(player, { stone_wall: 60 });
   const at = [[-1, -9], [1, -9], [-3, -10], [2, -11], [8, 0], [-9, 0], [0, 9], [9, 7], [-9, 7]].map(([x, z]) => openGround(adventure, { x: player.x + x!, z: player.z + z! }, 3, 3, 4)).find(spot => spot && [...adventure.thingsOf('floor')].every(f => Math.hypot(f.x - spot.x, f.z - spot.z) > 4));
   if (at) tryStone(adventure, at);
@@ -22,6 +22,7 @@ export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'doo
   if (home && by === 'corners') tryCorners(adventure, player, home);
   if (home && by === 'terrace') tryCorners(adventure, player, home, true);
   if (home && by === 'materials') tryMaterials(adventure, player, home);
+  if (home && by === 'slants') trySlants(adventure, player, home);
   // One that is still under the grass, whose ground stays closed.
   if (home && by === 'puzzle') { const garden = ALL_GARDENS.find(g => g.id === 'hogs-small')!; adventure.add('garden', Math.floor(home.x) + 0.5, Math.floor(home.z) + 9.5, { board: garden.id, fence: fenceText([garden.board.start]), solved: false, up: false, waits: false }); adventure.moveTo(player, Math.floor(home.x) + 4, Math.floor(home.z) + 13); }
 }
@@ -61,6 +62,34 @@ function tryRoom(adventure: Adventure, player: Player, home: { x: number; z: num
   for (const [u, v, turn] of [[0.5, -0.5, 1], [5.5, -0.5, 0], [0.5, 12.5, 0], [5.5, 12.5, 1]] as const) wall(u, v, { turn });
   for (const u of [1, 3, 5]) for (const v of [-1, 1, 3]) { const spot = at(u, v); adventure.add('floor', spot.x, spot.z, { style, form: 1, turn: 0 }); }
   const { x: px, z: pz } = at(3, 6); adventure.moveTo(player, px, pz);
+}
+/** Houses whose slanting walls cut their roofs: a large turned one with a bay around its door, and along the grid one with a slant, a round corner and a gable roof, and the same with straw and four slopes. */
+function trySlants(adventure: Adventure, player: Player, home: { x: number; z: number }) {
+  const x = Math.floor(home.x) - 6, z = Math.floor(home.z) + 12, style = 'cedar', wide = 9, deep = 5;
+  // Along the walls, in squares: a to the right and b to the front.
+  const at = (a: number, b: number) => ({ x: x + a + b, z: z - a + b }), clear = (px: number, pz: number) => adventure.clearGround(px, pz);
+  for (let a = -1; a <= wide + 1; a++) for (let b = -1; b <= deep + 3; b++) { const spot = at(a, b); clear(spot.x, spot.z); }
+  // No trees in front of them, which would hide the roofs.
+  for (let tx = x - 8; tx < x + 34; tx++) for (let tz = z - 10; tz < z + 18; tz++) for (const { id, kind } of adventure.land.standing(tx, tz)) if (kind !== 'grand') adventure.fell(id);
+  const put = (kind: 'wall' | 'door' | 'floor' | 'roof', a: number, b: number, state: ThingState = {}) => { const spot = at(a, b); adventure.add(kind, spot.x, spot.z, { style: kind === 'wall' ? 'cream' : style, form: 1, turn: 0, ...state }); };
+  const isBay = (a: number) => a > 3 && a < 6;
+  for (let a = 0.5; a < wide; a++) {
+    put('wall', a, 0); if (isBay(a)) put(a === 4.5 ? 'door' : 'wall', a, deep + 1, a === 4.5 ? { cut: 'arch' } : {}); else if (a !== 2.5 && a !== 6.5) put('wall', a, deep, { pane: true, cut: 'arched' });
+    for (let b = 0.5; b < deep + 1; b++) if (b < deep || (a > 2 && a < 7)) { put('floor', a, b); put('roof', a, b, (a === 0.5 || a === 8.5) && b === 1.5 || (a === 1.5 || a === 7.5) && b === 4.5 ? { cut: 'dormer' } : b === 1.5 && (a === 2.5 || a === 6.5) ? { cut: 'chimney' } : {}); }
+  }
+  for (let b = 0.5; b < deep; b++) { put('wall', 0, b, { turn: 1 }); put('wall', wide, b, { turn: 1 }); }
+  // Two straight walls in line make one slant.
+  for (const [a, turn] of [[2, 0], [7, 1]] as const) { const from = at(a, deep), to = at(a + (turn ? -1 : 1), deep + 1); for (const s of [0.25, 0.75]) adventure.add('wall', from.x + (to.x - from.x) * s, from.z + (to.z - from.z) * s, { style: 'cream', turn }); }
+  for (const [n, [kind, gable]] of ([['oak', true], ['thatch', false]] as const).entries()) {
+    const hx = x + 14 + n * 7, hz = z + 7 - n * 7;
+    for (let tx = -1; tx <= 6; tx += 2) for (let tz = -1; tz <= 5; tz += 2) clear(hx + tx, hz + tz);
+    const add = (what: 'wall' | 'door', px: number, pz: number, state: ThingState) => adventure.add(what, hx + px, hz + pz, { style: kind, ...state });
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) { adventure.add('floor', hx + i + 0.5, hz + j + 0.5, { style: kind }); adventure.add('roof', hx + i + 0.5, hz + j + 0.5, { style: kind, gable, turn: 0 }); }
+    for (let i = 0; i < 5; i++) { add('wall', i + 0.5, 0, { turn: 0 }); if (i && i < 3) add(i === 2 ? 'door' : 'wall', i + 0.5, 4, { turn: 0 }); }
+    for (let j = 0; j < 4; j++) { if (j < 3) add('wall', 0, j + 0.5, { turn: 1 }); if (j < 2) add('wall', 5, j + 0.5, { turn: 1 }); }
+    add('wall', 0.5, 3.5, { form: 1, turn: 1 }); add('wall', 4, 3, { form: 3, turn: 0 });
+  }
+  const { x: px, z: pz } = at(wide / 2, deep + 2.6); adventure.moveTo(player, px, pz);
 }
 /** A turned room whose four corners are still open, each for one slanting wall. upstairs: it is the upper room of a larger house with a stone floor around it, and people begin in it. */
 function tryCorners(adventure: Adventure, player: Player, home: { x: number; z: number }, upstairs = false) {
