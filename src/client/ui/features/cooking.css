@@ -354,7 +354,7 @@
 /* ---- while something cooks ---- */
 /* Only its line and how far it is stay, at the lower edge, so that the fire and the ring around the pan are in plain sight and can be pressed. */
 #cook.cooks > :not(.hint) { display: none; }
-#hud #cook.cooks.cooks.cooks.cooks { width: fit-content; max-width: calc(100vw - 1.6rem); padding: 1rem 1.4rem; gap: .5rem; border-radius: 1.4rem; }
+#hud #cook.cooks.cooks.cooks.cooks { width: fit-content; max-width: calc(100vw - 1.6rem); inset: auto auto max(.9rem, env(safe-area-inset-bottom)) 50% !important; translate: -50% 0 !important; padding: 1rem 1.4rem; gap: .5rem; border-radius: 1.4rem; }
 #hud #cook.cooks.cooks::before { display: none; }
 #cook.cooks::after { content: ""; width: 100%; height: .6rem; border: 2px solid var(--ink); border-radius: 1rem; background: linear-gradient(#f28d42, #f28d42) 0 / calc(100% * var(--done, 0)) 100% no-repeat #573b2c; }
 /* Three spices and salt beside them: all a little smaller, so that the row stays inside the window. */
