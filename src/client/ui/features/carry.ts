@@ -1,5 +1,5 @@
 // Moving things between the bag, the bar, what you wear and an open chest, in one way everywhere: drag it, or click it and then where it goes. ui/places.ts has the rules, ui/swap-motion.ts how it moves, shared with the patchwork.
-// Pockets with room get the patchwork's quiet tint. What is held settles where it will go, and what makes room shows its way there, all before letting go.
+// Pockets with room get the patchwork's quiet tint. What is held stays with the pointer, and nothing else moves or fades until it is let go: only the place it would take lights up (Becca's wish).
 import { isRecipeId, isSeed, itemInfo, ITEMS, listItems, packOf, spacesIn, takesSpace, wearOf, type ItemId, type Items, type WearSlot } from '../../../rules/items';
 import { isFood } from '../../../rules/food';
 import type { Stack } from '../../../rules/slots';
@@ -8,7 +8,7 @@ import { TEST } from '../../address';
 import { picture } from '../pictures';
 import { arrivals, inSight, keyOf, type Side, type Spot } from '../arrivals';
 import { arrange, keep, planFor, samePlace, type Around, type Held, type Kept, type Lying, type Place, type Plan, type Wish } from '../places';
-import { goneSince, moves, showsAgain, SWAPS, travels } from '../swap-motion';
+import { moves, SWAPS, travels } from '../swap-motion';
 import './carry.css';
 
 /** What this needs from the bag, which knows what is where and does the moving. */
@@ -70,7 +70,7 @@ export function carrying(host: Host) {
 
   // ---- in hand ----
   let held: (Held & { stack?: Stack }) | null = null, press: { id: number; x: number; y: number; moving: boolean; place: Place | null; again: boolean; wide: number } | null = null;
-  let at: { x: number; y: number } | null = null, touch = false, plan: { is: Plan; key: string; since: number } | null = null, clicked = { key: '', when: 0 }, swallow = false;
+  let at: { x: number; y: number } | null = null, touch = false, clicked = { key: '', when: 0 }, swallow = false;
   function placeOf(e: Element | null): Place | null {
     const data = e?.closest<HTMLElement>(PLACES)?.dataset;
     if (!data) return null;
@@ -125,13 +125,13 @@ export function carrying(host: Host) {
     }
     return { to: where ? { in: where === crate ? 'chest' : 'bag', cell: -1 } : null, near, on: null };
   }
-  function let_() { held = null; press = null; plan = null; at = null; }
-  const take = (h: ReturnType<typeof lying>) => { held = h; plan = null; host.say(''); };
+  function let_() { held = null; press = null; at = null; }
+  const take = (h: ReturnType<typeof lying>) => { held = h; host.say(''); };
 
   // ---- drawing ----
-  const MARKS = ['has-room', 'aimed', 'joins', 'cannot', 'gives', 'leaves'];
+  const MARKS = ['has-room', 'aimed', 'joins', 'cannot', 'leaves'];
   const size = (r: DOMRect) => Math.min(r.width, r.height) * 0.66;
-  let flier: { e: HTMLElement; since: number } | null = null, landing: { place: Place; item: ItemId; until: number }[] = [];
+  let landing: { place: Place; item: ItemId; until: number }[] = [];
   const picks = (e: HTMLElement, item: ItemId, wide: number, count = 0) => { e.innerHTML = `${picture(item)}${count > 1 ? `<b class="count">${count}</b>` : ''}`; e.style.setProperty('--wide', `${wide}px`); };
   /** Puts all marks on what is there now. Nothing is drawn anew, so a finger never loses what it is on. */
   function mark() {
@@ -142,7 +142,7 @@ export function carrying(host: Host) {
     for (const e of hud.querySelectorAll('.shuts, #worn .takes')) e.classList.remove('shuts', 'takes');
     for (const l of landing) elementOf(l.place, l.item)?.classList.add('lands');
     document.body.classList.toggle('carrying', !!held); const seed = !!held && isSeed(held.item); document.body.classList.toggle('carrying-seed', seed); document.body.classList.toggle('carrying-gear', !!held && !seed && !takesSpace(held.item)); document.body.classList.toggle('grabs', !!press?.moving); document.body.classList.toggle('dragging', !!press?.moving);
-    if (!held || !host.isOpen()) { ghost.hidden = true; says(''); flier?.e.remove(); flier = null; return; }
+    if (!held || !host.isOpen()) { ghost.hidden = true; says(''); return; }
     const all = around(), source = elementOf(held.from, held.item);
     source?.classList.add('leaves');
     for (const e of hud.querySelectorAll<HTMLElement>('[data-cell], [data-slot], [data-wear], [data-hole]')) {
@@ -151,27 +151,17 @@ export function carrying(host: Host) {
       // What you wear stands in the same bar as the rest, so its slots say at once whether this is for them.
       if (place?.in === 'worn' && e.closest('#worn')) e.classList.add(p?.ok ? 'takes' : 'shuts');
     }
-    const aim = at && aimAt(at), is = aim?.to ? planFor(held, aim.to, all, aim.near) : null, key = is ? JSON.stringify([is, aim?.to]) : '';
-    if (key !== (plan?.key ?? '')) { plan = is && { is, key, since: now }; flier?.e.remove(); flier = null; }
-    const target = is?.ok ? elementOf(is.to, held.item) : null, joins = is?.ok ? is.joins : undefined, r = joins ? undefined : target?.getBoundingClientRect();
+    const aim = at && aimAt(at), is = aim?.to ? planFor(held, aim.to, all, aim.near) : null;
+    const target = is?.ok ? elementOf(is.to, held.item) : null, joins = is?.ok ? is.joins : undefined, swap = is?.ok ? is.swap : undefined;
     if (is?.ok && is.rest) elementOf(is.rest.to, held.item)?.classList.add('aimed');
-    // Onto a stack: that lights up, wherever it lies, and what is in hand stays with the pointer.
+    // Onto a stack: that lights up, wherever it lies.
     if (target) target.classList.add(joins ? 'joins' : 'aimed'); else if (is && !is.ok) aim?.on?.classList.add('cannot');
-    // Under a mouse it follows the pointer until there is a place for it, and then it lies there already.
-    const wide = press?.wide ?? (source ? size(source.getBoundingClientRect()) : 48), to = r ? middle(r) : at;
-    ghost.hidden = !to || (!press?.moving && touch);
-    if (to && !ghost.hidden) {
+    const wide = press?.wide ?? (source ? size(source.getBoundingClientRect()) : 48);
+    ghost.hidden = !at || (!press?.moving && touch);
+    if (at && !ghost.hidden) {
       if (ghost.dataset.of !== `${held.item} ${held.count}`) { ghost.dataset.of = `${held.item} ${held.count}`; picks(ghost, held.item, wide, held.count); }
-      ghost.style.setProperty('--wide', `${r ? size(r) : wide}px`);
-      ghost.style.setProperty('--lift', String(SWAPS.lift)); ghost.style.translate = `${to.x}px ${to.y - (r ? 5 : 0)}px`; ghost.classList.toggle('snaps', !!r); ghost.classList.toggle('falls', host.quick() && !!is?.ok && is.to.in === 'ground');
-    }
-    const swap = is?.ok ? is.swap : undefined, goes = swap && elementOf(swap.to, swap.item)?.getBoundingClientRect();
-    if (swap && target) target.classList.add('gives');
-    if (swap && r && goes && !flier && plan) {
-      const e = document.createElement('div'), a = middle(r), b = middle(goes);
-      e.className = 'flier'; picks(e, swap.item, size(r)); over.prepend(e); flier = { e, since: plan.since };
-      const place = (part: number, opacity: number) => ({ transform: `translate(${a.x + (b.x - a.x) * part}px, ${a.y + (b.y - a.y) * part}px) scale(${1 + Math.sin(Math.PI * part) * 0.12})`, opacity });
-      if (moves(e)) showsAgain(e, place, 1, plan.since); else e.style.transform = place(0.5, 1).transform;
+      ghost.style.setProperty('--wide', `${wide}px`);
+      ghost.style.setProperty('--lift', String(SWAPS.lift)); ghost.style.translate = `${at.x}px ${at.y}px`; ghost.classList.toggle('falls', host.quick() && !!is?.ok && is.to.in === 'ground');
     }
     // Below the pockets, as in the patchwork: nothing ever lies over them.
     const why = host.quick() && is && !is.ok ? is.why : '';
@@ -181,14 +171,14 @@ export function carrying(host: Host) {
   function says(text: string, no = false) { const line = main.querySelector('.hint .will'); if (line) { line.textContent = text; line.classList.toggle('no', no); } }
 
   // ---- letting go ----
-  /** Does what was shown, and lets both travel the rest of their way. */
+  /** Does what the line below said, and lets both travel to their places. */
   function go(p: Plan, moved: Held & { stack?: Stack }) {
     if (!p.ok) { host.say(`${p.why}.`); return; }
     const { item, count, from, stack } = moved, { to, swap, joins, rest } = p, all = around();
-    const was = ghost.hidden ? elementOf(from, item)?.getBoundingClientRect() : ghost.getBoundingClientRect(), target = elementOf(to, item)?.getBoundingClientRect(), there = swap && target, part = swap ? goneSince(plan?.since) : 0;
+    const was = ghost.hidden ? elementOf(from, item)?.getBoundingClientRect() : ghost.getBoundingClientRect(), target = elementOf(to, item)?.getBoundingClientRect(), there = swap && target;
     const slotOf = (q: Place) => (q.in === 'bar' ? q.slot : q.in === 'new' ? NEW : null), of = slotOf(from);
     const other = swap && to.in === 'bar' ? host.stackIn(to.slot) : swap && to.in === 'bag' ? host.stacks(swap.item)[all.bag[to.cell]!.nth] : undefined;
-    held = null; plan = null;
+    held = null;
     // Between a chest and the bag they land for good only once the rules have answered.
     const crosses = to.in !== 'ground' && to.in !== 'worn' && (from.in === 'chest') !== (to.in === 'chest');
     if (crosses) {
@@ -222,7 +212,7 @@ export function carrying(host: Host) {
       travels(e, [a.x, a.y], [z.x, z.y], { most: 170 }).onfinish = () => e.remove();
     };
     const goes = swap && elementOf(swap.to, swap.item)?.getBoundingClientRect();
-    if (swap && there && goes) { const a = middle(there), b = middle(goes); flies(swap.item, { x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part }, swap.to, goes, other?.count); }
+    if (swap && there && goes) flies(swap.item, middle(there), swap.to, goes, other?.count);
     if (was && !crosses) flies(item, middle(was), to, target, count);
     setTimeout(mark, SWAPS.time);
   }
