@@ -6,6 +6,9 @@
 /* While you walk along a trail that lies behind it (steps in goals.ts). The mouse brings it back. */
 #tracks #goals { transition: opacity .25s; }
 #tracks #goals.clear:not(:hover, :focus-within) { opacity: .14; }
+/* After a tap a phone goes on as if the finger still pointed there. */
+.by-touch #tracks #goals.clear:not(:focus-within) { opacity: .14; }
+.by-touch #tracks #goals.clear * { pointer-events: none; }
 /* The whole heading folds it. */
 #tracks #goals h2 button { flex: 1; display: flex; align-items: center; gap: calc(8 * var(--p)); }
 #tracks #goals.folded { width: auto; }
