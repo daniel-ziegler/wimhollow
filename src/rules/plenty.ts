@@ -16,6 +16,8 @@ export const HARVEST = { first: 0.625, least: 2 } as const;
 export const sproutsAfter = (item: ItemId | null) => (item === 'edelweiss' ? 36 : 24) * HOUR;
 /** And at least this long after the last of its kind that is due, so that an area picked empty fills up again one by one. */
 export const SPROUTS_APART = 3 * HOUR;
+/** Golden acorns are a rare find, because Becca found far too many in the wild. Only on land with areas. beside: how many lie among the mushrooms in the first part of the Hollow, and close: how many near the cairns there, for the crow. back: when one lies there again after it was picked. hiding: how often a hiding place that can hold one does, where it would have before. How many lie elsewhere is in AMOUNTS in area-mix.ts. Raise `round` after a change to where they lie: worlds that people play in then get them anew. */
+export const ACORNS = { beside: 2, close: 1, back: 24 * HOUR, hiding: 0.35, round: 1 } as const;
 /** Becca found too many wild star berries around the start: no more than so many of a kind stand this close to its middle, in tiles, in any world with areas. New ones sprout farther out. */
 export const FEW_NEAR_START: { readonly [kind: string]: { most: number; within: number } | undefined } = { wild_starberry: { most: 4, within: 85 } };
 /** Glowcaps grow at the same few places of each area, so that people learn where, and mostly one at a time, as Becca wants all wild plants. places: how many such places there are, and groups: how many glowcaps stand at the first of them. The others are free for new ones. Raise GLOWCAPS_ROUND after a change here or to RARE_UP: worlds that people play in then get glowcaps and edelweiss anew. */

@@ -22,14 +22,15 @@ export const AMOUNTS = {
   stone: { meadow: 22, giants: 3, birches: 3, flowers: 3, brook: 14, 'region-down': 2 },
   // Most of them close to the start, where people need them first.
   gem_seed: { meadow: 14, flowers: 4, birches: 2, 'region-down2': 1 },
-  golden_acorn: { meadow: 2, giants: 9, 'region-camp2': 1 },
+  // A rare find, see ACORNS in plenty.ts. Raise its round after a change here or to rose_truffle, not SPREAD.
+  golden_acorn: { meadow: 1, giants: 3, 'region-camp2': 1 },
   // Those beside ponds don't count: each pond has none, one or two by its size, see `reedsAtPonds` in gathering-wide.ts.
   reed: { meadow: 14, brook: 22 },
   // For bags, and only here, close to Ondalo's beach: see gathering-wide.ts. Each further person in a group brings as many again (gathering-more.ts).
   brook_flax: { brook: 14 },
   // Glowcaps are in GLOWCAPS in plenty.ts.
   // Golden acorns in the Hollow, see HOLLOW in gathering.ts. Beside those of the first part of it, which `truffleSpots` in crow.ts picks.
-  rose_truffle: { caps: 6 },
+  rose_truffle: { caps: 2 },
   moon_moss: { hollow: 6, caps: 2, shelves: 12, 'region-bells': 1 },
   // Of the crops, each of these is one find, mostly a single plant (`PATCH` in wild-crops.ts). Becca wants them to be a rarer find everywhere. Raise PATCHES in wild-crops.ts after a change to them, not SPREAD.
   // Tobias wants each to have one home where people know to look for it, and only the carrots also grow a little in the meadow, close to the start. What grows as each kind is in WILD_CROPS in crops.ts.

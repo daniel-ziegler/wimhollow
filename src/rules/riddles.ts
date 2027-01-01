@@ -79,9 +79,9 @@ export const RIDDLES = {
   } },
   golden_acorn: { how: 'pick', riddles: {
     giants: 'Which tree drops a golden acorn? The kind that three of you couldn’t hug.',
-    hollow: 'The purple trees drop some too. Look around the first ones you meet.',
+    hollow: 'The purple trees drop one now and then. Look around the first ones you meet.',
     caps: 'Some rolled in under the great big mushrooms. Don’t ask me how.',
-    woods: 'One or two lie in the plain woods past the bridges. You’ll need luck, or a clever crow.',
+    woods: 'A single one lies in the plain woods past the bridges. You’ll need luck, or a clever crow.',
   } },
   glowcap: { how: 'pick', riddles: {
     hollow: 'One here, one there, and they light the way as soon as the trees turn purple.',
