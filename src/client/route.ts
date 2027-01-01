@@ -12,6 +12,8 @@ const EACH = 20, MOST = 200_000, GRASS = 1.4, WADE = 3, CLOSE = 1.6;
 const CAMP = 8, CAMP_NEAR = 4;
 /** A way that ends further from the place than this doesn't lead there. Some places, such as a chest, can't be stood on. */
 const ENDS = 5;
+/** After this many tiles it also looks back from the place, and at how many at most. Behind a shut door those are few, and then it needn't search the whole land, which went on for half a minute and began anew every few steps. */
+const LOOKS_BACK = 2_000, BACK = 12_000;
 /** How many tiles a straight piece of the way is long at most, and how far it may be from the way that was found, in tiles. */
 const LONG = 14, STRAY = 1.5;
 const BESIDE = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
@@ -110,6 +112,28 @@ export class Route {
     for (const way of known) { const all = leftOf(way); if (all !== null) way.steps.forEach((s, at) => { if (all - at >= 0) this.joins.set(tileOf(s), { way, at, left: all - at }); }); }
     this.begin();
   }
+  /** Everything from where one gets to the place, as far as it was looked at. Null while it isn't needed, or once it is clear that it says nothing. */
+  private back: { seen: Set<number>; open: Spot[]; next: number } | null = null; private looksBack = true;
+  /** Goes on looking back from the place, and says whether nobody gets there from the first step. */
+  private shutOff(): boolean {
+    const { land, to } = this;
+    if (!this.back) {
+      this.back = { seen: new Set(), open: [], next: 0 };
+      for (let dx = -ENDS - 1; dx <= ENDS + 1; dx++) for (let dz = -ENDS - 1; dz <= ENDS + 1; dz++) { const s = { x: Math.floor(to.x) + dx + 0.5, z: Math.floor(to.z) + dz + 0.5 }; if (this.far(s) < ENDS && land.canWalk(s.x, s.z)) { this.back.seen.add(tileOf(s)); this.back.open.push(s); } }
+    }
+    const { seen, open } = this.back;
+    for (let n = 0; n < EACH; n++) {
+      const at = open[this.back.next++];
+      if (!at) { this.looksBack = false; this.back = null; return true; }
+      // It is the same land as around the first step, or too much to look at.
+      if (Math.max(Math.abs(at.x - this.first.x), Math.abs(at.z - this.first.z)) < 2 || seen.size > BACK) { this.looksBack = false; this.back = null; return false; }
+      for (const [dx, dz] of BESIDE) {
+        const s = { x: at.x + dx, z: at.z + dz }, key = tileOf(s);
+        if (!seen.has(key) && this.groundOf(s.x, s.z) !== NONE && walks(land, s, at)) { seen.add(key); open.push(s); }
+      }
+    }
+    return false;
+  }
   private begin() { this.seen.clear(); this.open = [this.first]; this.looked = 0; }
   get found() { return this.over; }
   /** Whether it ends where it should. Once it is found and doesn't, there is no way there now, as when a door is shut. */
@@ -134,6 +158,7 @@ export class Route {
   search(budget: number) { const until = performance.now() + budget; do this.some(); while (!this.over && performance.now() < until); }
   private some() {
     if (this.rest) { this.goOn(this.rest); return; }
+    if (this.looksBack && !this.ends && !this.joins.size && this.looked > LOOKS_BACK && this.shutOff()) { this.end(this.best); return; }
     const { land, seen } = this;
     for (let n = 0; n < EACH; n++) {
       const at = this.pop();
@@ -172,7 +197,7 @@ export class Route {
     for (let from = on; from; from = from.way.on) known.push(...from.way.steps.slice(from.at));
     const last = known.reduce((best, s, i) => (this.far(s) < this.far(known[best]!) ? i : best), 0);
     this.rest = { found: found.reverse(), i: 0, line: [found[0]!], on: known.slice(0, last + 1), j: 0, around: null };
-    this.open = []; this.seen.clear(); this.ground.clear(); this.camps.clear();
+    this.open = []; this.back = null; this.seen.clear(); this.ground.clear(); this.camps.clear();
   }
   /** The rest is done a little at a time too: straightening what was found, and looking whether the known way can still be walked. */
   private goOn(rest: NonNullable<Route['rest']>) {
