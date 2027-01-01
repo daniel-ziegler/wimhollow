@@ -83,6 +83,8 @@ vec3 running(vec3 c, float run, float aside, float fast, vec3 pale, vec3 white) 
   float streak = ns(vec2(run*.42, aside*3.1 + 20.))*.72 + ns(vec2(run*1.1, aside*6.5))*.28;
   c = mix(c, pale, smoothstep(.54, .84, streak)*fast*.5); c *= 1. - smoothstep(.46, .22, streak)*fast*.13;
   return mix(c, white, smoothstep(.8, .95, ns(vec2(run*.6 + 40., aside*5.)))*fast*.32); }
+/** How much streaks show this far from the middle. They follow 'aside', so none of them ends across the way it runs. Some mouths are wider than the river's own band: no streak may begin out there where the sea takes over. */
+float current(float aside) { return smoothstep(4.4, 3.4, abs(aside)); }
 /** How much of the waves on the sand is left this far into a river. */
 float waves(float river) { return 1. - smoothstep(.2, 2.6, river); }
 /** Waves on a beach. Each comes in over the shallows, slides up the sand, rests and slips back. Every stretch of beach has its own reach, and comes a little sooner or later than the sound. 'tide' counts them: whole numbers are when one gets to the land. The sea paints what is past the edge of the land by this and WASH_FRAGMENT what is on the sand, so both have to ask the same. */
@@ -133,10 +135,10 @@ void main() {
     float run = vRun.x + .045*out2*out2 - uTime*${RUNS}, aside = vRun.y/fan + (ns(vec2(run*.16, 3.)) - .5)*.7, core = 3.9 - abs(vRun.y)/fan, out1 = smoothstep(0., 3., w);
     // Its own water is a little lighter, in soft patches that drift out.
     float cloud = core + (ns(vec2(run*.3, aside*.9 + 7.)) - .5)*3.4; c = mix(c, mix(uWater[1], uWater[2], .35), smoothstep(.2, 2.2, cloud)*left*out1*.42);
-    // A river is wider at its banks than its middle stream. What comes along them drifts on into the sea too, and each streak there is lost after a few tiles, the sooner the further it is from the middle.
-    float side = core + 2.8, lasts = 2.5 + 2.6*max(0., side) + (ns(vec2(aside*1.7 + 9., run*.08)) - .5)*5.;
-    float goes = smoothstep(0., 2., side)*max(smoothstep(.4, 2.6, core), 1. - smoothstep(lasts*.25, lasts, vRun.w));
-    c = running(c, run, aside, mix(smoothstep(.25, .9, river), goes, smoothstep(0., 2., w))*left, uWater[0], mix(uWater[4], uWater[0], .6*out1));
+    // Streaks along the banks drift on too. Each is lost after a few tiles, the sooner the further it is from the middle.
+    float lasts = 3.5 + 3.5*max(0., 4.4 - abs(aside)) + (ns(vec2(aside*1.7 + 9., run*.08)) - .5)*4.;
+    float goes = max(smoothstep(.6, 2.6, core), 1. - smoothstep(lasts*.25, lasts, vRun.w));
+    c = running(c, run, aside, mix(smoothstep(.25, .9, river), goes, smoothstep(0., 2., w))*current(aside)*left, uWater[0], mix(uWater[4], uWater[0], .6*out1));
     // Where it meets the swell, low ripples bow out around it and break up.
     float bow = vRun.w + .03*vRun.y*vRun.y + (ns(q*vec2(.3, .42) + 21.) - .5)*1.3;
     for (int i = 0; i < 3; i++) { float age = fract(uTime*.06 + float(i)/3.), line = abs(bow - 3.6 - 6.*age), thick = .085*smoothstep(.45, .8, ns(q*vec2(.9, 1.3) + float(i)*17. + 3.))*sin(age*3.1416);
