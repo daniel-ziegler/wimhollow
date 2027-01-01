@@ -73,7 +73,7 @@ export class Room {
 
   constructor(map: WorldMap, private readonly save: Kept<Save>, private readonly now: () => number, private readonly wild?: Kept<WildSave>,
     /** startOver: makes the whole world new, and calls end() here. bringBack: the same with the world from before the last reset. failed: hears of errors in one feature, which then stop nothing else. */
-    private readonly extra?: { save: Kept<AdventureSave>; testing: boolean; gear?: boolean; intro?: boolean; random: () => number; attempts?: AttemptSave; think?: Think; failed?: (what: string, error: unknown) => void; startOver?: () => void; /** Says why, if it can't. */ bringBack?: () => string | null; /** Only one person ever comes in, from the same page. They may rest as long as they like. */ solo?: boolean; /** The time of day, where it isn't everyone's. */ moment?: () => number; /** Where it runs in the page, see AdventureHost. */ watch?: () => number; /** How many can be in it at once, where it isn't MAX_PLAYERS. */ most?: number; /** Only on the page where several people fight the camps together. */ together?: (world: World, adventure: Adventure, tell: (message: ServerMessage) => void) => Together }) {
+    private readonly extra?: { save: Kept<AdventureSave>; testing: boolean; gear?: boolean; intro?: boolean; random: () => number; attempts?: AttemptSave; think?: Think; failed?: (what: string, error: unknown) => void; startOver?: () => void; /** no: hears why, if it can't. */ bringBack?: (no: (why: string) => void) => void; /** Only one person ever comes in, from the same page. They may rest as long as they like. */ solo?: boolean; /** The time of day, where it isn't everyone's. */ moment?: () => number; /** Where it runs in the page, see AdventureHost. */ watch?: () => number; /** How many can be in it at once, where it isn't MAX_PLAYERS. */ most?: number; /** Only on the page where several people fight the camps together. */ together?: (world: World, adventure: Adventure, tell: (message: ServerMessage) => void) => Together }) {
     this.enter();
     this.world = new World(map, save.objects(), save.nextObjectId(), wild?.changes());
     this.adventure = extra ? new Adventure(this.world, extra.save.load(), {
@@ -201,8 +201,7 @@ export class Room {
       case 'use': case 'useItem': case 'ask':
         if (message.t === 'ask' && asksReset(message.feature, message.ask)) { if (this.extra?.testing) this.extra.startOver?.(); break; }
         if (message.t === 'ask' && asksReturn(message.feature, message.ask)) {
-          const why = this.extra?.testing ? this.extra.bringBack?.() : null;
-          if (why) this.send(guest, { t: 'say', text: why });
+          if (this.extra?.testing) this.extra.bringBack?.(why => this.send(guest, { t: 'say', text: why }));
           break;
         }
         if (message.t === 'ask' && message.feature === 'testing' && this.together?.ask(player, message.ask)) break;
@@ -257,6 +256,9 @@ export class Room {
     this.guests.clear();
     for (const { connection } of guests) try { connection.close(code, said); } catch { /* already closed */ }
   }
+
+  /** A few words to everyone who is in. */
+  sayToAll(text: string) { this.sendAll({ t: 'say', text }); }
 
   /** Everyone's attempts at the puzzles, with what happened up to now. */
   attempts(world: string) { this.adventure?.attempts.flush(); return this.extra?.attempts?.all(world, this.now()) ?? null; }
