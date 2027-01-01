@@ -704,7 +704,7 @@ function exploreGoal(game: Game): Goal[] {
   return [{ text: 'Explore the market', done: false, id: 'explore', story: true, reached: () => mist.carries || mist.clearedAt !== null, places: () => [], hover: () => LIGHT_AT }];
 }
 /** Wim waits in front of the temple, to show how it was there. */
-const memoryGoal = (game: Game): Goal[] => (waitsToRemember(game) ? [{ text: 'Talk to Wim', done: false, id: 'memory', story: true, reached: () => !remembersSoon(game), places: () => [{ ...REMEMBERS_AT, wide: 2.4, ...STARS }] }] : []);
+const memoryGoal = (game: Game): Goal[] => (waitsToRemember(game) ? [{ text: 'Find Wim at the big temple', done: false, id: 'memory', story: true, reached: () => !remembersSoon(game), places: () => [{ ...REMEMBERS_AT, wide: 2.4, ...STARS }] }] : []);
 /** Once the Tollstorm is beaten: the end of the alpha, in the ruined market. */
 function towerGoal(game: Game): Goal[] {
   const tower = towerStageOf(game) === 'ready' ? towerOf(game) : null, door = moonDoor(game), to = door && door.state.open !== true ? door : tower;
