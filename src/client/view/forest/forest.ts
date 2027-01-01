@@ -16,13 +16,10 @@ import { LAMPLIGHT, LATE, lateShadows, SKY, type Lamp } from '../sky';
 import { LIGHT } from '../palette';
 import { Clippings, type Grown } from './clippings';
 import { Flapkins } from './flapkins';
-import { Fireflies, flowerLamp, moonsIn } from './night';
+import { Fireflies, flowerLamp } from './night';
 import type { LandView, Look } from '../land';
 import { pathsAre } from '../../steed/paths';
-import { ontoBridges } from './bridge-ways';
-import { wholeHollow } from './hollow-whole';
 import { floorAt } from '../../../rules/spots';
-import { fromPath } from './earth';
 import type { Held } from './held';
 import { makePaint, type Paint } from './paint';
 import { wornByPuzzles } from './puzzle-ground';
@@ -35,8 +32,9 @@ import { IN_WATER, Ripples } from './ripples';
 import { CoastView } from '../coast/coast';
 import { seaMap } from '../coast/line';
 import { bankMap } from '../coast/bank';
-import { Drops, endingAtRims } from '../coast/drops';
-import { campLight, inItsArea } from './camp-ground';
+import { Drops } from '../coast/drops';
+import { campLight } from './camp-ground';
+import { dirtAt, drawnWild, mapsOf, sizeOf } from './land-maps';
 import { CLUMPS } from './rocks';
 import { riverBand, riverStones, shoreAt } from './river';
 import { Pieces } from '../pieces';
@@ -65,8 +63,6 @@ import { STYLE, usualSettings, type ForestSettings } from './style';
 
 /** Points of the ground map along each tile. The largest land has fewer, or a phone couldn't hold the map. */
 const dotsOn = (size: number) => (size > 600 ? 3 : 4);
-const MARGIN = 4; // chunks grown past the edge of the world, so you never see it end
-const APRON = 12; // the same past its first edges, where the land itself goes on there
 const SPARE = 1; // chunks kept ready just off the screen
 /** How long a picture may spend on chunks just off its edge, in milliseconds: as you walk, and behind the loading screen. */
 const GROW_MS = { walking: 3, close: 8, hurried: 40 };
@@ -284,11 +280,11 @@ export class ForestView implements LandView {
   private readonly market: Market | null = null;
 
   constructor(private land: Land) {
-    this.wild = inItsArea(wholeHollow(ontoBridges(endingAtRims(land.map.wild!)))); pathsAre(land.map, this.wild.path);
+    this.wild = drawnWild(land.map.wild!); pathsAre(land.map, this.wild.path);
     this.away = this.lookFrom.clone().negate();
     this.right = new THREE.Vector3().crossVectors(this.away, new THREE.Vector3(0, 1, 0)).normalize();
     this.up = new THREE.Vector3().crossVectors(this.right, this.away);
-    this.margin = this.wild.apron ? APRON : MARGIN; this.along = land.map.size / CHUNK + this.margin + MARGIN; const DOTS = this.fine = dotsOn(land.map.size);
+    const { margin, along } = sizeOf(land.map, this.wild); this.margin = margin; this.along = along; const DOTS = this.fine = dotsOn(land.map.size);
     const side = this.along * CHUNK * DOTS, tiles = this.along * CHUNK, start = -this.margin * CHUNK;
     this.dots = new Uint8Array(side * side * 4);
     this.map = new THREE.DataTexture(this.dots, side, side);
@@ -300,22 +296,14 @@ export class ForestView implements LandView {
     this.lateMap.needsUpdate = true;
     this.pieces = [new Pieces(this.map, this.dots, 4), new Pieces(this.lateMap, this.late, 1)];
     lateShadows(this.lateMap);
-    // Two things below ask how far the water is from the middle of every tile, which takes longer than all else they do. So each answer is kept until both have it.
-    const size = land.map.size, far = new Float64Array(size * size).fill(NaN), shore = (x: number, z: number) => {
-      if (!(x > 0 && z > 0 && x < size && z < size)) return this.wild.shore(x, z);
-      const at = Math.floor(z) * size + Math.floor(x), known = far[at]!;
-      return known === known ? known : far[at] = this.wild.shore(x, z);
-    };
-    this.moons = moonsIn(land.map, this.wild.shore === land.map.wild!.shore ? shore : undefined);
+    const { place, sea, moons } = mapsOf(land.map, this.wild), { hollowAt, coast } = this.wild; this.moons = moons;
     this.fireflies = new Fireflies(this.right, this.up, land.map);
     this.group.add(this.fireflies.mesh, this.flapkins.group);
-    const place = new Uint8Array(tiles * tiles * 4), { hollow, hollowAt, stony, coast } = this.wild;
-    for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 4] = (hollow?.(x, z) ?? 0) * 255; place[i * 4 + 1] = (stony?.(x, z) ?? 0) * 255; place[i * 4 + 2] = this.dirtAt(x, z, shore); place[i * 4 + 3] = coast ? Math.min(255, Math.max(0, (coast.land(x, z) + 10) * 255 / 16)) : 255; }
     this.brighten();
     this.place = new THREE.DataTexture(place, tiles, tiles, THREE.RGBAFormat);
     this.place.minFilter = this.place.magFilter = THREE.LinearFilter;
     this.place.needsUpdate = true;
-    this.sea = coast ? seaMap(this.wild, coast, tiles, start) : null;
+    this.sea = sea && seaMap(sea, tiles);
     this.hollow = hollowAt ? new HollowThings(this.wild, land.map.scenery, { right: this.right, up: this.up }) : null;
     if (this.hollow) this.group.add(this.hollow.group);
     if (this.wild.area) { this.areas = new AreaThings(land.map.scenery, id => this.land.felled.has(id), id => this.bare.has(id), { right: this.right, up: this.up, from: this.lookFrom }); this.group.add(this.areas.group); }
@@ -477,7 +465,6 @@ export class ForestView implements LandView {
     }
   }
 
-  private dirtAt(x: number, z: number, shore = this.wild.shore) { const { earthen, path } = this.wild; return fromPath((earthen ?? path)(x, z), shore(x, z)) * 255; }
   /** The graphics chip lost everything. Three.js sends most of it again by itself, and this sees to the rest. */
   renew() {
     for (const map of this.pieces) map.renew();
@@ -504,11 +491,11 @@ export class ForestView implements LandView {
     const { map } = this.land;
     if (!map.mountain || open === this.pathed) return;
     this.pathed = open;
-    this.wild = inItsArea(wholeHollow(ontoBridges(endingAtRims(open ? withMountainPath(map, map.wild!) : map.wild!)))); pathsAre(map, this.wild.path);
+    this.wild = drawnWild(open ? withMountainPath(map, map.wild!) : map.wild!); pathsAre(map, this.wild.path);
     const { data, width } = this.place.image as { data: Uint8Array; width: number }, start = this.margin * CHUNK, chunks = new Set<Chunk>();
     for (const [x, z] of mountainPath(map)) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) {
       const tx = Math.floor(x) + a, tz = Math.floor(z) + b, chunk = this.chunks.get(this.key(Math.floor(tx / CHUNK), Math.floor(tz / CHUNK)));
-      data[((tz + start) * width + tx + start) * 4 + 2] = this.dirtAt(tx + 0.5, tz + 0.5);
+      data[((tz + start) * width + tx + start) * 4 + 2] = dirtAt(this.wild, tx + 0.5, tz + 0.5);
       if (chunk) chunks.add(chunk);
     }
     this.place.needsUpdate = true;

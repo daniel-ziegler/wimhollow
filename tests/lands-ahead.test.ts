@@ -2,6 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it, vi } from 'vitest';
 import { landOf } from '../src/client/land-ahead';
+import { drawnWild, mapsOf, readMaps, writeMaps } from '../src/client/view/forest/land-maps';
 import { CHUNK } from '../src/rules/forest';
 import { ADVENTURES, HOME, LANDS, WORLDS } from '../src/rules/lands';
 import { seeded, tileAt, type WorldMap } from '../src/rules/map';
@@ -39,6 +40,12 @@ it('gives the page the same land from that file, with everything in the chunk wh
   // Also past every edge, because the page draws there too.
   const all = ({ wild }: WorldMap) => { const found: string[] = []; for (let cz = -30; cz < chunks + 30; cz++) for (let cx = -30; cx < chunks + 30; cx++) { const here = wild!.scenery(cx, cz); if (here.length) found.push(`${cx} ${cz} ${JSON.stringify(here)}`); } return found; };
   expect(all(quick)).toEqual(all(whole));
+}, 60_000);
+
+it('draws paths, stones, the Hollow and the sea the same from the file that the build makes', () => {
+  const name = WORLDS[HOME], map = landOf(name, writeLand(name)), here = mapsOf(map, drawnWild(map.wild!)), made = readMaps(name, writeMaps(name));
+  expect(made.moons).toEqual(here.moons);
+  for (const which of ['place', 'sea'] as const) expect(Buffer.compare(made[which]!, here[which]!), which).toBe(0);
 }, 60_000);
 
 it('starts a new world the same way from the file that the build makes, whatever the time and chance', () => {

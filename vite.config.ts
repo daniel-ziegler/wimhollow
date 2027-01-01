@@ -104,8 +104,8 @@ const landAhead: Plugin = {
     // There is one more of those with every new land, and together they took a minute of each build. A test copy has no old worlds, so it makes only the newest one. FEW_LANDS=1 does the same for a test, which would otherwise run into its time limit.
     const lands = [...new Set<import('./src/rules/lands').LandName>([WORLDS[HOME], WORLDS.intro, WORLDS.divided, STAYED, ...(isCopy || process.env.FEW_LANDS ? MOVING_FROM.slice(-1) : MOVING_FROM)])].map(name => ({ kind: 'land', name, path: landFile(name) }) as const);
     // And what a new one of the world everyone plays in begins with, for whoever starts one for friends.
-    for (const [{ kind, name, path }, source] of await landsAhead(import.meta.dirname, { __ALPHA__: String(alpha) }, [...lands, { kind: 'new', name: HOME, path: newWorldFile(HOME) } as const])) {
-      this.emitFile({ type: 'asset', fileName: path.slice(1), source });
+    for (const [{ kind, name, path }, source] of await landsAhead(import.meta.dirname, { __ALPHA__: String(alpha) }, [...lands, { kind: 'new', name: HOME, path: newWorldFile(HOME) } as const, ...[WORLDS[HOME], STAYED].map(name => ({ kind: 'maps', name, path: null }) as const)])) {
+      if (path) this.emitFile({ type: 'asset', fileName: path.slice(1), source });
       if (name !== HOME && name !== WORLDS[HOME] && name !== STAYED) continue;
       // The page takes these as well, and the land where worlds stay that are older than the newest one (client/land-ahead.ts). Named after what is in them, so that a browser keeps them, and beside the scripts, because the lab's files come from there.
       const file = `assets/${kind}-${name}-${createHash('sha256').update(source).digest('hex').slice(0, 10)}.gz`, page = bundle['index.html'];
