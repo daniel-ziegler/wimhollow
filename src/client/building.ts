@@ -10,7 +10,7 @@ import { STRAIGHT, type Form } from '../rules/wall-forms';
 export const TRAY = TRY.includes('show=tray');
 export type WandTool = Piece | 'take';
 /** What a press would do at the pointer. */
-export type Aim = { build: Piece; plan: Plan; finish: Finish; /** What was chosen for it, without what is there already: for a window in a wall, only the window. */ asked: Finish; /** The story that you build on. */ story: number; allowed: boolean; /** Why it can't stand here, in words, and what the bag lacks for it. */ why: string | null; lacks: string | null; /** The same piece is there already. */ done: boolean } | { take: Thing; why: string | null };
+export type Aim = { build: Piece; plan: Plan; finish: Finish; /** What was chosen for it, without what is there already: for a window in a wall, only the window. */ asked: Finish; /** The story that you build on. */ story: number; allowed: boolean; /** Why it can't stand here, in words, and what the bag lacks for it. */ why: string | null; lacks: string | null; /** The same piece is there already. */ done: boolean; /** It would fit here if it were rotated. */ misfit?: boolean; /** A roof window or a chimney that isn't on a roof that fits: which way it looks, in eighths, and how far the roof under it is from its edge. */ loose?: { way: number; away: number } } | { take: Thing; why: string | null };
 
 class Building {
   /** Whether the wand is out, so that the ground is for building. */

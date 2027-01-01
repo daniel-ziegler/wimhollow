@@ -4,8 +4,9 @@
 import { costOf as wallCost, isStone, isWall, STONE_PIECES, type Piece } from '../../../rules/features/building-plan';
 import { canHave, costOf, hangs, isBasic, isPack, isPieceId, nameOf, PACKS, PACK_IDS, packOf, partOf, PIECE_IDS, type Part, type PieceId, type PlainPart } from '../../../rules/furniture';
 import { holds, itemInfo, listItems, type Items } from '../../../rules/items';
-import { CURVE, DIAGONAL, isAslant, LARGE_CURVE, plainOf, STRAIGHT, type Form } from '../../../rules/wall-forms';
+import { angleOf, CURVE, DIAGONAL, isAslant, LARGE_CURVE, plainOf, STRAIGHT, type Form } from '../../../rules/wall-forms';
 import { PLAIN, PLAIN_IDS, PLAINS, TOP_COSTS, WINDOW_COST, type Cut, type Finish, type Style } from '../../../rules/house';
+import { TOP_WAYS } from './building';
 import { wand } from '../../building';
 import { furnishing } from '../../furnishing';
 import { hands } from '../../hands';
@@ -124,7 +125,18 @@ export function startTray(app: App) {
     return words.length ? [...found.filter(named), ...found.filter(id => !named(id))] : found;
   }
   const refuse = (id: Id) => { const card = list.querySelector<HTMLElement>(`[data-id="${id}"]`); card?.classList.remove('no'); void card?.offsetWidth; card?.classList.add('no'); };
-  function useWand(id: Exclude<Id, PieceId> | null) { if (furnishing.out) hand().stop(); wand.start(); held = id; wand.tool = id ? toolOf(id) : 'take'; wand.finish = id ? finishOf(id) : PLAIN; wand.draw(); }
+  /** How the last piece of each sort stood, so that the next one of it stands the same. Walls and what goes in them share it. */
+  type Sort = 'edge' | 'floor' | 'stairs' | 'roof' | 'top';
+  const stood: Partial<Record<Sort, { form: Form; turn: number }>> = {};
+  const sortOf = (id: Exclude<Id, PieceId>): Sort => { const tool = toolOf(id); return isHouse(id) && read(id).top ? 'top' : tool === 'floor' || tool === 'stairs' || tool === 'roof' ? tool : 'edge'; };
+  /** A door or a window goes the way from one end of a curve to the other. */
+  function standAs(id: Exclude<Id, PieceId>) {
+    if (held) stood[sortOf(held)] = { form: wand.form, turn: wand.turn };
+    const { form, turn } = stood[sortOf(id)] ?? { form: STRAIGHT, turn: 0 }, bends = isWall(toolOf(id)) && !(isHouse(id) && read(id).pane), angle = angleOf(form, turn);
+    wand.form = form >= CURVE && !bends ? angle % 2 as Form : form; wand.turn = form >= CURVE && !bends ? angle >> 1 : turn;
+  }
+  const topWayOf = () => wand.turn * 2 + (wand.form === DIAGONAL ? 1 : 0);
+  function useWand(id: Exclude<Id, PieceId> | null) { if (furnishing.out) hand().stop(); wand.start(); if (id) standAs(id); else if (held) stood[sortOf(held)] = { form: wand.form, turn: wand.turn }; held = id; wand.tool = id ? toolOf(id) : 'take'; wand.finish = id ? finishOf(id) : PLAIN; wand.draw(); }
   function choose(id: Id) {
     const before = chosen();
     if (isPieceId(id)) {
@@ -132,7 +144,7 @@ export function startTray(app: App) {
       if (!hand().canMake(id)) { refuse(id); return; }
       if (!furnishing.out) hand().start();
       hand().take(id);
-    } else { if (!isWall(toolOf(id)) && wand.form >= CURVE) { wand.form = STRAIGHT; wand.turn = 0; } useWand(id); }
+    } else useWand(id);
     if (tab !== 'recent') recent = [id, ...recent.filter(other => other !== id)].slice(0, RECENT); else if (!recent.includes(id)) recent.push(id);
     // It would lie over the ground that people now want to build on.
     box.classList.remove('tall');
@@ -142,15 +154,15 @@ export function startTray(app: App) {
   }
   const move = () => { if (furnishing.out) hand().drop(); else hand().start(); };
   const turn = () => { if (furnishing.out) hand().turn(1); else if (eighths() !== null) wand.turnOn(); draw(); };
-  const done = () => { if (furnishing.out) hand().stop(); if (wand.out) furnishing.empties(); if (wand.tool === 'take') { held = 'wall:'; wand.tool = 'wall'; wand.finish = PLAIN; } };
+  const done = () => { if (furnishing.out) hand().stop(); if (wand.out) furnishing.empties(); if (wand.tool === 'take') { standAs('wall:'); held = 'wall:'; wand.tool = 'wall'; wand.finish = PLAIN; } };
 
   /** In eighths of a turn. null: it can't be turned. */
   function eighths(): number | null {
     const id = chosen();
     if (!id) return null;
-    if (isPieceId(id)) return hangs(id) && furnishing.at ? furnishing.at.way : furnishing.held!.way;
+    if (isPieceId(id)) return furnishing.held!.way;
     const tool = toolOf(id);
-    if (isHouse(id) && (read(id).top || read(id).pane)) return null;
+    if (tool === 'roof' && wand.finish.cut) return TOP_WAYS[wand.finish.cut] === 1 ? null : topWayOf();
     if (tool === 'roof' && wand.finish.gable) return (wand.turn * 2 + (wand.form === DIAGONAL ? 7 : 0)) % 8;
     if (tool === 'floor' || tool === 'roof') return wand.form === DIAGONAL ? 1 : 0;
     if (isAslant(wand.form)) return (wand.turn * 2 + 7) % 8;
@@ -197,7 +209,11 @@ export function startTray(app: App) {
     if (form || cut !== undefined) picking = false;
     if (id) choose(id as Id);
     else if (to) { tab = to as Tab; search.value = ''; list.scrollTo(0, 0); draw(); }
-    else if (form) { if (Number(form) || wand.form >= CURVE) { wand.form = Number(form) as Form; wand.turn = 0; } wand.draw(); draw(); }
+    else if (form) { if (Number(form) || wand.form >= CURVE) {
+      // From one curve to another, and back to a straight wall, the angle stays.
+      const to = Number(form) as Form, angle = angleOf(wand.form, wand.turn);
+      if (!to) { wand.form = angle % 2 as Form; wand.turn = angle >> 1; } else if (wand.form >= CURVE) wand.form = isAslant(wand.form) ? to + 2 as Form : to; else { wand.form = to; wand.turn = 0; }
+    } wand.draw(); draw(); }
     else if (cut !== undefined && now && isHouse(now)) { cuts[read(now).what] = cut as Cut; wand.finish = finishOf(now); wand.draw(); draw(); }
     else if (act === 'turn') turn(); else if (act === 'move') move(); else if (act === 'take') useWand(null); else if (act === 'set') hand().set(); else if (act === 'done') done();
     else if (on.closest('.more')) { box.classList.toggle('tall'); list.scrollTo(0, 0); }

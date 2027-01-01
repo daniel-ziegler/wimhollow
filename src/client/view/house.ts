@@ -447,6 +447,11 @@ function risenWall(style: Style, half: number, tops: readonly [number, number, n
   else for (const q of course(long, style ? 0.33 : 0.25, 0, 0, 1, 0.13, tones, 6, style ? 0.16 : 0.05)) piece(q.a - half + 0.006, q.b - half - 0.006, foot, high, 0.13, q.tones, q.by);
   return all;
 }
+/** A roof window or a chimney without its roof. way: in eighths of a turn. away: how far from the edge the roof under it would be. */
+export function topAlone(skin: string, way: number, away: number): THREE.BufferGeometry {
+  const look = lookOf(skin), slope = look.style === 'thatch' ? STEEP : SLOPE;
+  return join(onRoof(look.cut, look, FOOT + slope * away, slope, way * Math.PI / 4));
+}
 /** One tile of a roof, from the word that rules/roofs.ts gives it. Behind a colon it has the styles of the walls under its four sides (wallsUnder). */
 export function roofShape(skin: string, all: string): THREE.BufferGeometry {
   const [word, under = ''] = all.split(':') as [string, string?], walls = under.split(',').map(s => (s === '-' || !under ? null : s as Style));
