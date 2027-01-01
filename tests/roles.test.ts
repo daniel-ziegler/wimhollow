@@ -828,9 +828,12 @@ describe('a bow and its quiver', () => {
     SPIRIT.on = true;
     const n = meadow(), ben = n.join('Ben', X, Z, 'emberwood_greatbow', 'wooden_quiver', 'yellow_pendant'), loose = [[-2, 4], [1.8, 6], [-1.5, 8]].map(([x, z]) => n.imp(X + x!, Z + z!));
     for (const wear of ['emberwood_greatbow', 'yellow_pendant']) n.ask(ben, 'gear', { wear });
-    n.run(300, () => loose.forEach(foe => { foe.state = 'hurt'; })); n.ask(ben, 'abilities', { press: 'offhand', dir: 0, x: X, z: Z + 6 }); n.run(800);
+    n.run(300, () => loose.forEach(foe => { foe.state = 'hurt'; })); n.ask(ben, 'abilities', { press: 'offhand', dir: 0, x: X, z: Z + 6 }); n.run(1200);
     for (const foe of loose) expect(foe.hp).toBeLessThan(1000);
     for (const foe of loose) expect(Math.abs(foe.x - X)).toBeLessThan(0.7);
+    // The roots hold them there, and let go again.
+    const at = loose.map(foe => [foe.x, foe.z]); n.run(300); expect(loose.map(foe => [foe.x, foe.z])).toEqual(at);
+    n.run(2500); expect(loose.map(foe => [foe.x, foe.z])).not.toEqual(at);
   });
 });
 

@@ -148,19 +148,19 @@ export const WEAPONS = {
   ], special: { time: 700, contact: 260, damage: 8, stagger: 5, push: 0, pull: 0, reach: 9, charges: true } },
   /** See crossbow.ts. Five quick bolts, then a huge one that kicks its owner back and bursts, and then it has to be wound again, which is most of the last move's time. You walk as fast as ever but for the huge one. The numbers are for each bolt. */
   emberwood_crossbow: { reach: 8.2, arc: 0, most: 1, hearts: 0, from: 0, moves: [
-    { time: 210, contact: 60, damage: 7, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 210, contact: 60, damage: 7, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 210, contact: 60, damage: 7, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 210, contact: 60, damage: 7, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 330, contact: 60, damage: 7, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 1350, contact: 320, damage: 30, stagger: 26, push: 0, pull: 0, kicks: 1.1, charges: true },
-  ], special: { time: 460, contact: 90, damage: 10, stagger: 6, push: 0, pull: 0, reach: 7, charges: true } },
+    { time: 210, contact: 60, damage: 9, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 210, contact: 60, damage: 9, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 210, contact: 60, damage: 9, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 210, contact: 60, damage: 9, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 330, contact: 60, damage: 9, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 1350, contact: 320, damage: 38, stagger: 26, push: 0, pull: 0, kicks: 1.1, charges: true },
+  ], special: { time: 460, contact: 90, damage: 12, stagger: 6, push: 0, pull: 0, reach: 7, charges: true } },
   /** See greatbow.ts. Three slow arrows, each of them through everybody, all the way to the edge of what anyone sees, and the third with everything they have. An arrow hits harder with everyone it has gone through already. */
   emberwood_greatbow: { reach: 48, arc: 0, most: 1, hearts: 0, from: 0, moves: [
-    { time: 660, contact: 350, damage: 35, stagger: 10, push: 0, pull: 0, charges: true },
-    { time: 660, contact: 350, damage: 35, stagger: 10, push: 0, pull: 0, charges: true },
-    { time: 1050, contact: 600, damage: 70, stagger: 30, push: 4, pull: 0, charges: true },
-  ], special: { time: 800, contact: 360, damage: 25, stagger: 8, push: 0, pull: 0, charges: true } },
+    { time: 660, contact: 350, damage: 25, stagger: 10, push: 0, pull: 0, charges: true },
+    { time: 660, contact: 350, damage: 25, stagger: 10, push: 0, pull: 0, charges: true },
+    { time: 1050, contact: 600, damage: 49, stagger: 30, push: 4, pull: 0, charges: true },
+  ], special: { time: 800, contact: 360, damage: 18, stagger: 8, push: 0, pull: 0, charges: true } },
   /** See cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
   cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.38, loose: true, moves: [
     { time: 450, contact: 165, damage: 4.5, stagger: 5, push: 0, pull: 0, charges: true },
@@ -311,7 +311,7 @@ const SAVED = 1500;
 interface Hero {
   health: number; most: number; /** What part of `most` comes from what they wear. */ worn: number; safeUntil: number; downUntil: number; /** Whether their browser knows where they will wake up. */ knows?: boolean; healAt: number; mendAt: number; /** When they last swung at or hit something. */ fought: number;
   /** The combo: which move was last, when the next may start and when the last one started. */
-  move: number; free: number;
+  move: number; free: number; /** Where they pointed as the last one began, if their browser said so. */ points?: { x: number; z: number } | null;
   /** How many attacks they have begun, for whatever counts once in each, see `attackOf`. */
   attacks: number;
   /** Which finale the last move was, 0 for none, and how many their board gives. */
@@ -355,13 +355,15 @@ interface Hero {
 export interface Foe { /** Not an enemy but something in the way, such as a thread: a swing meets it on top of whoever else it hits, and it sets nothing off. */ readonly aside?: true; /** The part of its health that it has left, for a boss. */ readonly left?: number; /** For a boss that holds grudges. */ readonly mind?: Mind; readonly x: number; readonly z: number; /** Which way it looks, for hits from behind. */ readonly facing?: number; readonly radius: number; hit(player: Player, damage: number, dir: number, stagger: number, /** With something thrown. */ far?: boolean): void; /** Harm on top of a blow, which no armor stops. Without it, a weak hit does the same. */ harm?(player: Player, damage: number): void }
 
 /** A blow of someone's weapon that landed. move: which one of its combo, from 0. */
-export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number; /** It came from the other side, see turned.ts. */ turned?: boolean; /** By the tip of a spear. */ tip?: boolean; /** So many milliseconds ago is what the player saw. */ behind?: number; /** It sent out a ring of its own already. */ rang?: true; /** Each of these counts by itself for someone's shadow, which comes from any side for it. */ apart?: true }
+export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number; /** It came from the other side, see turned.ts. */ turned?: boolean; /** By the tip of a spear. */ tip?: boolean; /** So many milliseconds ago is what the player saw. */ behind?: number; /** It sent out a ring of its own already. */ rang?: true; /** The spot that they pointed at as it began. */ points?: { x: number; z: number }; /** Each of these counts by itself for someone's shadow, which comes from any side for it. */ apart?: true }
 /** Called for each of them, after it did its damage, in worlds with gear. Elements and anything else that comes on top of a blow add themselves here. */
 /** Called as a left click begins, before anything of it is worked out. leaves: after how many milliseconds it sends something out, or null for a blade. */
 export const LEFTS: ((adventure: Adventure, player: Player, leaves: number | null) => void)[] = [];
 export const STRUCK: ((adventure: Adventure, struck: Struck) => void)[] = [];
 /** Ends what somebody's weapon was about to send out, and returns whether there was anything. For every weapon in CASTS, see `interrupt`. */
 export const BROKEN: ((adventure: Adventure, player: Player) => boolean)[] = [];
+/** Nobody points further away than this, in tiles. */
+const MOST_POINTS = 40;
 /** So many milliseconds after a blow landed here, the browser may still have stopped it before. */
 const UNEVEN = 200;
 /** What adds to somebody's armor for a moment. */
@@ -671,13 +673,15 @@ class Fight {
     if (!next && !finale && now < hero.again - 120) return;
     this.settle(hero);
     const turned = over && !!BEGINS[name];
+    const points = at && !CASTS[name] && Math.hypot(at.x - player.x, at.z - player.z) < MOST_POINTS ? { x: round(at.x), z: round(at.z) } : null;
+    hero.points = points;
     hero.move = next; hero.finale = finale; hero.turned = turned; hero.kept = null; hero.attacks++;
     const move = moveIn(name, next, finale, finale < hero.finales), into = opens && flows && name !== 'bloom_staff' ? intoOf(move) : 0, quick = hero.quick * (out ? FROM_DASH.quick : 1), begins = Math.max(now, hero.free, next || finale ? 0 : hero.again);
     hero.leaps = 0;
     hero.pace = quick; hero.free = begins + (move.time - into) / quick; hero.again = begins + (Math.max(move.time, weapon.pause ?? 0) - into) / quick;
     hero.look = { dir, x: player.x, z: player.z };
     this.fights(hero);
-    adventure.news('combat', { swing: player.id, dir: round(dir), move: hero.move, weapon: name, ...(quick !== 1 && { quick: round(quick) }), ...(finale && { finale }), ...(into && { into }), ...(turned && { turned }) });
+    adventure.news('combat', { swing: player.id, dir: round(dir), move: hero.move, weapon: name, ...(quick !== 1 && { quick: round(quick) }), ...(finale && { finale }), ...(into && { into }), ...(turned && { turned }), ...(points && { points: [points.x, points.z] }) });
     if (opens) acted(adventure, player, 'grasshopper');
     if (finale) acted(adventure, player, 'spinning_top');
     const cast = CASTS[name], { spent } = hero;
@@ -782,7 +786,7 @@ class Fight {
     const when = Math.min(now, Math.max(now - LATE, seen));
     const calm = isCalm(adventure.gear ? buildOf(adventure, player).slots.weapon : null);
     // The last blow of a special counts as the end of a combo, and those before it as the one before that.
-    const { moves, special, then } = weapon, combo = move.finale ? moves.length - 1 : moves.indexOf(move), swing = { player, behind: now - when, damage: blow.damage, dir, move: combo >= 0 ? combo : moves.length - (move === (then?.at(-1) ?? special) ? 1 : 2), ...(combo >= 0 && this.hero(player).turned && { turned: true }) };
+    const { moves, special, then } = weapon, combo = move.finale ? moves.length - 1 : moves.indexOf(move), swing = { player, behind: now - when, damage: blow.damage, dir, move: combo >= 0 ? combo : moves.length - (move === (then?.at(-1) ?? special) ? 1 : 2), ...(combo >= 0 && this.hero(player).turned && { turned: true }), ...(combo >= 0 && this.hero(player).points && { points: this.hero(player).points! }) };
     const as = combo >= 0 ? 'swing' : 'ability';
     const { began } = this.hero(player), back = move.behind === undefined ? 0 : move.behind + Math.hypot(from.x - began.x, from.z - began.z);
     if (sweep) sweep.swing = swing;
@@ -1097,6 +1101,9 @@ export const harm = (adventure: Adventure, player: Player, who: Imp | Foe, damag
   if ('kind' in who) fightIn(adventure).sting(player, who, damage); else if (who.harm) who.harm(player, damage); else who.hit(player, damage, 0, 0, true);
   using = null;
 };
+/** Roots hold the feet of a small enemy for so long, from `after` on. A strong one gets free sooner, see `rootedFor`. */
+export const root = (adventure: Adventure, who: Imp, after: number, ms: number) => { fightIn(adventure).imps.root(who, after, ms); };
+export const rootedFor = (who: Imp, ms: number) => ms * powerOf(who.kind, who.rank).dazed;
 /** Holds a small enemy on the spot for so long. Returns false for a big one, and for one that was stunned less than STUN_AGAIN ago, or less than `rests`. */
 export const stun = (adventure: Adventure, who: Imp | Foe, ms: number, rests?: number): boolean => 'kind' in who && fightIn(adventure).imps.stun(who, ms, rests);
 /** Throws an enemy through the air to a place, and leaves it dizzy there, see Imps. */

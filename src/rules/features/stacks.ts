@@ -8,6 +8,7 @@ import { far, round } from '../numbers';
 import type { Element } from '../patchwork';
 import { SPIRIT } from '../spirit';
 import type { Player } from '../world';
+import { afterMeeting } from './meeting';
 import { buildOf, type SlotBuild } from './build';
 import { enemiesNear, foesIn, harm, impsIn, isDown, STRUCK, stun, type Foe, type Struck } from './combat';
 import type { Feature } from './feature';
@@ -204,8 +205,8 @@ export const stacks: Feature = {
   joined(adventure, player) { tell(adventure, seen(adventure), player); },
   left(adventure, player) { swings.get(adventure)?.delete(player); for (const all of worldOf(adventure).on.values()) for (const s of all.values()) s.fed.delete(player); worldOf(adventure).marks.delete(player); },
   step(adventure) {
-    const world = worldOf(adventure), { now } = adventure, mine = swings.get(adventure);
-    if (mine?.size) { const all = [...mine]; mine.clear(); for (const [player, hit] of all) { const weapon = buildOf(adventure, player).slots.weapon, last = hit.some(h => isLast(adventure, player, h.move)); soak(adventure, player, lastOnly(weapon, last), hit, last, weapon?.might, weapon?.lent, !!weapon?.embers?.length); const one = hit.filter(h => !h.apart); if (one.length) clone(adventure, player, one); for (const h of hit) if (h.apart) clone(adventure, player, [h], adventure.random() * Math.PI * 2); } }
+    const world = worldOf(adventure), { now } = adventure, mine = swings.get(adventure), hitters = mine && [...mine.keys()];
+    if (mine?.size) { const all = [...mine]; mine.clear(); for (const [player, hit] of all) afterMeeting(adventure, player, () => { const weapon = buildOf(adventure, player).slots.weapon, last = hit.some(h => isLast(adventure, player, h.move)); soak(adventure, player, lastOnly(weapon, last), hit, last, weapon?.might, weapon?.lent, !!weapon?.embers?.length); const one = hit.filter(h => !h.apart); if (one.length) clone(adventure, player, one); for (const h of hit) if (h.apart) clone(adventure, player, [h], adventure.random() * Math.PI * 2); }); }
     for (const [player, own] of world.marks) fade(adventure, player, own);
     for (const [who, all] of world.on) {
       for (const [element, s] of all) if (now >= s.until) all.delete(element);
@@ -222,7 +223,7 @@ export const stacks: Feature = {
       if (gone || !all.size) world.on.delete(who);
     }
     const news = seen(adventure), told = JSON.stringify([news.on.map(o => [o.at[0], o.has.map(([e, n, ms]) => [e, n, Math.round((now + ms) / 500)])])]);
-    if (told !== world.told) { world.told = told; tell(adventure, news); }
+    if (told !== world.told) { world.told = told; const who = hitters?.length === 1 ? hitters[0] : undefined; if (who) afterMeeting(adventure, who, () => tell(adventure, news)); else tell(adventure, news); }
   },
 };
 function seen(adventure: Adventure): Extract<StacksNews, { t: 'on' }> {
