@@ -29,6 +29,6 @@ export const GIVEN: readonly (readonly [id: string, round: number, good: boolean
   ['swing-rares', 0, true],
   ['world-fires', 2, false],
   ['pandragon', 4, false],
-  ['boss-stunned', 1, false],
+  ['boss-stunned', 2, true],
   ['spots', 0, false],
 ];
