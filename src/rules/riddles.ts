@@ -44,7 +44,7 @@ export const RIDDLES = {
     glow: 'Black as night, so where would it be? Where night never leaves and the pools shine by themselves.',
   } },
   starberry: { how: 'pick', riddles: {
-    start: 'You woke up nearly on top of them. Look beside the paths, sleepyhead.',
+    start: 'On the same high ground where you woke up, but not right beside you. Look along the paths, sleepyhead.',
     woods: 'Over any bridge from where you began, then stay near the path. They like plain green woods.',
   } },
   dewberry: { how: 'pick', riddles: {
@@ -84,8 +84,8 @@ export const RIDDLES = {
     woods: 'One or two lie in the plain woods past the bridges. You’ll need luck, or a clever crow.',
   } },
   glowcap: { how: 'pick', riddles: {
-    hollow: 'They stand in little groups and light the way, as soon as the trees turn purple. You can’t miss them.',
-    glow: 'Where it is darkest, look for the little lamps. Whole families of them.',
+    hollow: 'One here, one there, and they light the way as soon as the trees turn purple.',
+    glow: 'Where it is darkest, look for the little lamps. No place has more of them.',
   } },
   moon_moss: { how: 'pick', riddles: {
     shelves: 'Moss loves old dead wood. So find the oldest, deadest, widest wood there is.',

@@ -4,7 +4,7 @@ import { CLIMB_FREE, climbSpots } from '../climb';
 import { WILD_KINDS, wildCrop, type WildKind } from '../crops';
 import type { ItemId } from '../items';
 import { far } from '../numbers';
-import { FEW_NEAR_START, GLOWCAPS, hasPlenty, sproutsAfter } from '../plenty';
+import { FEW_NEAR_START, GLOWCAPS, GLOWCAPS_ROUND, hasPlenty, sproutsAfter } from '../plenty';
 import type { Thing } from '../things';
 import { placeOf, share } from './area-mix';
 import { BUILT } from './dens';
@@ -20,11 +20,13 @@ const isLying = (what: Sprout): what is (typeof LYING)[number] => (LYING as read
 const whatIs = (thing: Thing): Sprout | null => (wildCrop(thing) ? (thing.kind as WildKind) : thing.kind === 'pickup' && LYING.includes(thing.state.item as never) ? (thing.state.item as Sprout) : null);
 /** Saved with a world: what is still to sprout, when, and where the last one was. And the places of glowcaps, with their area. */
 type Due = [what: Sprout, at: number, x: number, z: number];
-const DUE = 'sprouts:due', PLACES = 'sprouts:glowcaps';
+const DUE = 'sprouts:due', PLACES = 'sprouts:glowcaps', ROUND = 'sprouts:round';
 const dueIn = (adventure: Adventure) => (adventure.recall(DUE) as Due[] | undefined) ?? [];
 type Place = [area: string, x: number, z: number];
 /** In tiles: how far from the last one, how far around it one looks, how far from people and from what they built. */
 const AWAY = 12, AROUND = 90, UNSEEN = 14, BUILDINGS = 10;
+/** How often one comes up beside another of its kind. All others stay this far from every one of them. */
+const BESIDE = 0.15, ALONE = 8;
 /** How many spots are tried in one step, and how often. */
 const TRIES = 14, EVERY = 1000;
 const round = (v: number) => Math.round(v * 100) / 100;
@@ -49,9 +51,9 @@ function spotsFor(adventure: Adventure, what: Sprout, from: Spot): Spot[] {
     const free = [...climbSpots(what === 'edelweiss' ? what : 'cloudberry'), ...[...CLIMB_FREE.values()].flat()].filter(s => far(s, from) < AROUND);
     return free.length ? tries.map(() => free[Math.floor(random() * free.length)]!) : [];
   }
-  // Beside others of its kind, where there is room in their patch, or on new ground.
-  const patches = all.filter(t => far(t, from) > AWAY && far(t, from) < AROUND * 2 && all.filter(o => far(o, t) < 4).length < 3);
-  return tries.map((_, i) => (i % 2 && patches.length ? about(patches[Math.floor(random() * patches.length)]!, 1.3, 2.1, random) : about(from, AWAY, AROUND, random)));
+  // Mostly on new ground, and now and then beside another of its kind.
+  const beside = random() < BESIDE, patches = all.filter(t => far(t, from) > AWAY && far(t, from) < AROUND * 2 && all.filter(o => far(o, t) < 4).length < 2);
+  return beside && patches.length ? tries.map(() => about(patches[Math.floor(random() * patches.length)]!, 1.3, 2.1, random)) : tries.map(() => about(from, AWAY, AROUND, random)).filter(s => all.every(t => far(t, s) > ALONE));
 }
 /** One more try for what is due. Says whether it sprouted. */
 function sprout(adventure: Adventure, [what, , x, z]: Due): boolean {
@@ -70,13 +72,14 @@ function sprout(adventure: Adventure, [what, , x, z]: Due): boolean {
 const looked = new WeakMap<Adventure, number>();
 /** These are laid anew, so nothing is due any more for those that were picked. */
 export const forgetDue = (adventure: Adventure, which: (what: string) => boolean) => { const due = dueIn(adventure), left = due.filter(([what]) => !which(what)); if (left.length < due.length) adventure.remember(DUE, left); };
-/** Whether a world has its glowcaps in groups already. */
-export const hasGroups = (adventure: Adventure) => Array.isArray(adventure.recall(PLACES));
+/** Whether a world has its glowcaps in the newest groups already. */
+export const hasGroups = (adventure: Adventure) => Array.isArray(adventure.recall(PLACES)) && adventure.recall(ROUND) === GLOWCAPS_ROUND;
 export const forgetGroups = (adventure: Adventure) => { if (hasGroups(adventure)) adventure.remember(PLACES, false); };
 
 /** The groups of glowcaps, instead of those that lay all over the Hollow. */
 export function layGlowcaps(adventure: Adventure) {
   const { land } = adventure, { wild } = land.map;
+  adventure.remember(ROUND, GLOWCAPS_ROUND);
   if (!wild?.hollow) { adventure.remember(PLACES, []); return; }
   forgetDue(adventure, isLying as (what: string) => boolean);
   for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'glowcap') adventure.remove(thing);
