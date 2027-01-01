@@ -101,7 +101,7 @@ export class Adventuring implements App {
       this.figures.push(all); view.prepare(all);
     });
     for (const make of CREATURES) ahead(() => { const { group } = make(); this.figures.push(group); this.creatures.push(group); view.prepare(group); });
-    gently(grownLater(), () => {}, () => false);
+    gently(grownLater(group => view.prepare(group)), () => {}, () => false);
   }
   /** One of each creature, and samples of everything else that comes later, until `warm`. */
   private figures: Group[] = [];
