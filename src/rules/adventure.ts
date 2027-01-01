@@ -287,6 +287,8 @@ export class Adventure {
   news(feature: FeatureName, news: Note, to?: Player) { this.host.tell({ t: 'news', feature, news }, to); }
   /** Puts someone somewhere else at once, or as near as there is room. */
   moveTo(player: Player, x: number, z: number) { this.world.moveTo(player, x, z); }
+  /** Lets someone be there at once, without waiting for an answer: their browser moves them first and says so (`jump` in client/game.ts). done: hears where they were. */
+  mayJump(player: Player, to: { x: number; z: number; story: number }, done: (from: { x: number; z: number; story: number }) => void) { this.world.mayJump(player, to, done); }
   /** Pushes someone this many tiles within the next moment, so that they are seen moving there. */
   push(player: Player, dir: number, tiles: number) { this.world.push(player, dir, tiles); }
   /** Lets an attack carry someone this far, in tiles, for so many steps. Their browser sends the steps, and walls and water still stop them. later: how much of it is for after the first blow. */

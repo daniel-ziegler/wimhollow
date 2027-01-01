@@ -12,15 +12,25 @@ import { STEP_MS } from '../config';
 
 export interface Spot { x: number; z: number }
 /** Distances in tiles, times in milliseconds. far: how far it gets at most. near: and at least. fast: tiles a second. stays: how long it waits at its end before it is gone. safe: for how long nothing hurts whoever dashes to it. */
-export interface Sending { readonly near: number; readonly far: number; readonly fast: number; readonly stays: number; readonly safe: number }
+export interface Sending { readonly near: number; readonly far: number; readonly fast: number; readonly stays: number; readonly safe: number; /** It only goes where its owner could walk straight to, because they may find themselves there. */ readonly walks?: true }
 /** off: when it left. far: how far it goes this time. */
-export interface Sent { readonly item: ItemId; readonly from: Spot; readonly dir: number; readonly far: number; readonly off: number; readonly own: Sending }
+export interface Sent { readonly item: ItemId; readonly from: Spot; readonly dir: number; readonly far: number; readonly off: number; readonly own: Sending; /** On which story it stands, for one that `walks`. */ readonly story?: number; /** How many more times its owner may switch places with it. */ readonly switches?: number }
+
+/** How far somebody could walk straight this way, up to `most`. */
+function walksTo(land: Ground, from: Spot & { story?: number }, dir: number, most: number): number {
+  const on = land.on(from.story); let long = 0;
+  while (long < most && on.canWalk(from.x + Math.sin(dir) * Math.min(most, long + 0.1), from.z + Math.cos(dir) * Math.min(most, long + 0.1))) long = Math.min(most, long + 0.1);
+  return long;
+}
+type Ground = Parameters<typeof throwsTo>[0] & { on(story?: number): { canWalk(x: number, z: number): boolean } };
 
 /** Its way from here to the spot that somebody points at, up to whatever solid stands in between. ahead: which way it goes if they stand on that spot. */
-export function sentTo(land: Parameters<typeof throwsTo>[0], item: ItemId, own: Sending, from: Spot, to: Spot, off: number, ahead: number, bigger = 1): Sent {
+export function sentTo(land: Ground, item: ItemId, own: Sending, from: Spot & { story?: number }, to: Spot, off: number, ahead: number, bigger = 1): Sent {
   const dir = gap(from, to) < 0.3 ? ahead : Math.atan2(to.x - from.x, to.z - from.z), most = Math.max(own.near, Math.min(own.far * bigger, gap(from, to)));
-  return { item, from: { x: from.x, z: from.z }, dir, far: throwsTo(land, from, dir, most), off, own };
+  return { item, from: { x: from.x, z: from.z }, dir, far: (own.walks ? walksTo : throwsTo)(land, from, dir, most), off, own, ...(own.walks && { story: from.story ?? 0 }) };
 }
+/** It stands at this spot from now on, until the same moment as before, because its owner has switched places with it. */
+export const switched = (sent: Sent, to: Spot & { story?: number }): Sent => ({ ...sent, from: { x: to.x, z: to.z }, far: 0, off: goneAt(sent) - sent.own.stays, story: to.story ?? 0, switches: (sent.switches ?? 0) - 1 });
 /** How far it has come. */
 export const cameBy = ({ far, off, own }: Sent, now: number) => Math.min(far, Math.max(0, now - off) / 1000 * own.fast);
 export const whereIs = (sent: Sent, now: number): Spot => { const on = cameBy(sent, now); return { x: sent.from.x + Math.sin(sent.dir) * on, z: sent.from.z + Math.cos(sent.dir) * on }; };

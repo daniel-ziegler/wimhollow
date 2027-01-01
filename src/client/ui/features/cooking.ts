@@ -27,6 +27,7 @@ import { note, tok, wake } from '../../view/slicing/sounds';
 import { star } from '../leaves';
 import { moments } from '../moments';
 import { picture } from '../pictures';
+import { sizable } from '../sizable';
 import type { StartScreen } from './screen';
 import './cooking.css';
 import './cook-stone.css';
@@ -66,6 +67,10 @@ export const cooking: StartScreen = app => {
   signs.innerHTML = HOWS.map(how => `<button type="button" data-how="${how}"><span>${PARTS[how].name}</span></button>`).join('');
   pan.id = 'cook-flip'; pan.type = 'button'; pan.hidden = true; pan.innerHTML = '<i></i><span>Flip</span>';
   hud.append(signs, pan, panel, open, won, grow);
+  sizable(panel, { name: 'cook', least: { w: 20, h: 12 }, grows: true, over: true, above: 2.7 });
+  sizable(open.querySelector<HTMLElement>('.cover')!, { name: 'cookbook', least: { w: 40, h: 22 }, over: true });
+  const card = Object.assign(document.createElement('div'), { className: 'card' }); grow.append(card);
+  sizable(card, { name: 'station', least: { w: 38, h: 22 }, most: { w: 78, h: 48 }, over: true });
   const get = <T extends HTMLElement = HTMLElement>(what: string, from: HTMLElement = panel) => from.querySelector<T>(what)!;
   const slots = get('.slots'), shelf = get('.shelf'), go = get<HTMLButtonElement>('.go'), hint = get('.hint'), dishes = get('.dishes', open), right = get('.right', open);
 
@@ -183,10 +188,10 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     // Said before people have gathered everything, too, so that it doesn't come as a surprise at the end.
     const fire = fireNow(), tight = (why === 'items' || why === 'dishes') && fire !== undefined && !hasRoom(game.land, fire, n + 1, fire);
     const WHY: Record<NotYet, string> = { grown: '', dishes: `Make ${next.dishes - book.made.length} more different ${next.dishes - book.made.length === 1 ? 'dish' : 'dishes'} first.`, items: 'You still need some materials.', room: 'It gets wider. Pack it up and put it where there is more open ground.', busy: 'Wait until the dish is done.' };
-    put(grow, `<div class="card"><img class="next" src="${STEPS[`../station/step-${n + 1}.webp`] as string}" alt="" draggable="false"><div class="words"><h2>${next.name}</h2>
+    put(card, `<img class="next" src="${STEPS[`../station/step-${n + 1}.webp`] as string}" alt="" draggable="false"><div class="words"><h2>${next.name}</h2>
       <ul class="brings">${[...next.brings, `Your dishes come out ${oddsText(n + 1)}`].map(line => `<li>${line}</li>`).join('')}</ul>
       <ul class="needs">${listItems(next.needs).map(([item, want]) => row((stock()[item] ?? 0) >= want, picture(item, false, true), ITEMS[item].name, stock()[item] ?? 0, want, `data-tip="${item}"`)).join('')}${row(book.made.length >= next.dishes, BOOK, 'Different dishes made', book.made.length, next.dishes)}</ul>
-      <button type="button" class="up" ${why ? 'disabled' : ''}>Upgrade</button><p class="soft">${why ? WHY[why] : ''}${tight ? ` ${WHY.room}` : ''}</p></div><button type="button" class="shut" aria-label="Close">${CROSS}</button></div>`);
+      <button type="button" class="up" ${why ? 'disabled' : ''}>Upgrade</button><p class="soft">${why ? WHY[why] : ''}${tight ? ` ${WHY.room}` : ''}</p></div><button type="button" class="shut" aria-label="Close">${CROSS}</button>`);
   }
   function plan(on: boolean) { grow.hidden = !on; if (on) drawGrow(); draw(); inert(); }
   function drawBook() {
