@@ -19,7 +19,7 @@ import { FLEETING, heldBack, lastsFor } from '../fleeting';
 import { nextSpot, rareTreeSpots } from './rare-trees';
 import { shock, WAVES } from './shockwave';
 import { comesDue, hadLuck } from './sure';
-import { insideOf, puzzleGround, wouldBlock } from './views';
+import { beforeMender, insideOf, puzzleGround, wouldBlock } from './views';
 
 /** work: how far along the tree is, from 0 to 1. long: the speed of the light. streak: how many perfect blows in a row. find: what fell out. */
 export interface BlowNews { blow: number; by: number; axe: AxeId; grade: Grade; long: number; streak: number; work: number; /** How rare a find is, and what it is. */ find: Rarity | null; item: ItemId | null; /** How many of it, if it is more than one. */ many?: number; /** A Safety net made it perfect. */ saved?: boolean }
@@ -163,9 +163,9 @@ function clear(adventure: Adventure, player: Player, it: Tree) {
   adventure.give(player, { [WOODS[wood].wood]: STUMP.gives });
 }
 
-/** Nothing is left of what grew in a puzzle, not even a stump, and it never comes back. Worlds that people play in lose theirs the next time they start. */
+/** Nothing is left of what grew in a puzzle or in front of the Mender, not even a stump, and it never comes back. Worlds that people play in lose theirs the next time they start. */
 function clearPuzzles(adventure: Adventure) {
-  const { down, bare } = stateOf(adventure), all = puzzleGround(adventure).flatMap(puzzle => insideOf(adventure, puzzle)).filter(s => s.kind !== 'grand' && !bare.has(s.id));
+  const { down, bare } = stateOf(adventure), all = [...puzzleGround(adventure).flatMap(puzzle => insideOf(adventure, puzzle)), ...beforeMender(adventure)].filter(s => s.kind !== 'grand' && !bare.has(s.id));
   if (!all.length) return;
   for (const { id } of all) { adventure.fell(id); bare.add(id); down.delete(id); }
   adventure.remember(BARE, [...bare]); adventure.remember(DOWN, [...down]);

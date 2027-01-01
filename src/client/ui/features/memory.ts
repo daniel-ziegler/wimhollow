@@ -47,7 +47,7 @@ export function memoryScene(app: App) {
   });
   all.append(skip); document.getElementById('hud')!.append(all);
   /** Since when it runs, when it goes away, and since when nobody sees the page. */
-  let runs = false, view: 'you' | 'ruins' | 'back' = 'you', seenAt = '', asks = Infinity, opens = Infinity, from = 0, ends = 0, left = 0, wandered = 0, ready = false;
+  let runs = false, view: 'you' | 'ruins' | 'back' = 'you', seenAt = '', asks = Infinity, opens = Infinity, from = 0, ends = 0, left = 0, wandered = 0, ready = false, /** Wim waits for you with it. Otherwise it may wait somewhere for another reason (mender.ts). */ waiting = false;
   const clock = () => (left || performance.now()) - from;
 
   /** The pictures and the song are only fetched once Wim flies off. */
@@ -93,7 +93,7 @@ export function memoryScene(app: App) {
     view = 'you'; asks = performance.now() + ASKS;
     runs = false; all.hidden = true; document.body.classList.remove('remembering');
     sounds.ends(); music.rest(false); holdRain(false); skip.blur();
-    waitWithMemory(game, null); hearMemory(game, false); wim.awaits = null;
+    waitWithMemory(game, null); hearMemory(game, false); wim.awaits = null; waiting = false;
     app.ask('market', { remembered: true });
   };
   function draw() {
@@ -136,13 +136,13 @@ export function memoryScene(app: App) {
         return;
       }
       if (performance.now() > asks && wim.here && !wim.words && !isCovered()) { asks = Infinity; wim.remarks({ text: wimText('memory.asks'), needs: [] }); }
-      if (!remembersSoon(game)) { if (wim.awaits) { wim.awaits = null; waitWithMemory(game, null); } wandered = 0; if (opens < Infinity) { opens = Infinity; wim.telling = false; } return; }
+      if (!remembersSoon(game)) { if (waiting) { waiting = false; wim.awaits = null; waitWithMemory(game, null); } wandered = 0; if (opens < Infinity) { opens = Infinity; wim.telling = false; } return; }
       const { x, z } = game.position;
       if (!waitsToRemember(game)) {
         if (speaks || wim.words || !wim.here || isCovered()) return;
         wandered += Math.min(elapsedMs, 100);
         if (wandered < (Math.hypot(x - REMEMBERS_AT.x, z - REMEMBERS_AT.z) < WANDERS.near ? WANDERS.least : WANDERS.longest)) return;
-        waitWithMemory(game, remembers); prepares();
+        waitWithMemory(game, remembers); prepares(); waiting = true;
       }
       wim.awaits = { ...REMEMBERS_AT, y: aboveYou(REMEMBERS_AT.x, REMEMBERS_AT.z) + 1.15 };
       if (performance.now() > opens) { if (!isCovered()) begins(); return; }

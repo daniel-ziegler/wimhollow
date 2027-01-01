@@ -83,6 +83,8 @@ const ICONS = {
   home: icon('M-10 0L0 -9.5L10 0H7V8.5H-7V0Z', ['M-7 -1H7V8.5H-7Z', '#fbf3dc', 1], ['M-10 0L0 -9.5L10 0Z', '#3fa99f', 1.2], ['M0 7.4Q-4.6 4.4 -4.2 2.3Q-3.4 0.6 -1.6 1.1Q-0.5 1.4 0 2.6Q0.5 1.4 1.6 1.1Q3.4 0.6 4.2 2.3Q4.6 4.4 0 7.4Z', '#3fa99f']),
   // Only where the whole land shows, see map-whole.ts.
   start: icon(`${POLE}${FLAG}`, [POLE, '#b0714a', 1], [FLAG, '#f0634a', 1.2]),
+  /** The Mender's ball of yarn. */
+  yarn: icon(dot(0, 0, 9), [dot(0, 0, 9), '#7ccfc8', 1.2], ['M-8 -3Q0 -8 7 -5M-9 1Q0 -4 9 -1M-7.5 5Q1 0 8.5 3', null, 1.2]),
   /** The stump with the old spirit. */
   stump: icon('M-8 8V-5L-5 -9L-1 -6L3 -10L8 -4V8Q0 11 -8 8Z', ['M-8 8V-5L-5 -9L-1 -6L3 -10L8 -4V8Q0 11 -8 8Z', '#8a6a55', 1.2], ['M-8 0Q0 -4 8 0V8Q0 11 -8 8Z', '#c9a987', 1.2]),
   soup: icon('M-8.5 -2.5H8.5Q8.5 7.5 0 7.5T-8.5 -2.5Z', ['M-8.5 -2.5H8.5Q8.5 7.5 0 7.5T-8.5 -2.5Z', '#57527f', 1.2], ['M-9.5 -2.5H9.5V-4.6H-9.5Z', '#948fbe', 1.2], ['M-6.5 -4.8Q0 -11.5 6.5 -4.8Z', '#c9785a', 1.2]),

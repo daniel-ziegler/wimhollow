@@ -27,6 +27,7 @@ import { MapPicture, pointsOf } from './map-picture';
 import { drawIcon } from './map-icons';
 import { drawItemSign, ITEM_SIGN } from './map-item-sign';
 import { itemInfo } from '../../../rules/items';
+import { circled } from '../../mender';
 import { markedOn, newlyMarked, type Marked } from '../../weapon-maps';
 import { placesOn, type MapPlace } from './map-places';
 import { isWaystoneId } from '../../../rules/waystones';
@@ -297,7 +298,7 @@ export const map: StartScreen = app => {
   /** What the big map shows, from the side of the camera: at first all that you have seen, and zoomed out all of the land. */
   function whole(me: Spot, wide: number, high: number) {
     // Also where your weapon maps lead, mostly to land that you haven't seen. Otherwise a map that you have just bought doesn't seem to show anything.
-    const seen = reachOf([me, ...markedOn(game).filter(m => m.step === 'own')], reachSeen()), room = SQUARE * 2.4;
+    const seen = reachOf([me, ...markedOn(game).filter(m => m.step === 'own'), ...[circled(game) ?? []].flat()], reachSeen()), room = SQUARE * 2.4;
     // Room for the clouds above what you have seen of the start, so that people see that there may be something up there.
     // Whoever has only just begun, far below them, still sees their own land large.
     let { top } = seen;
@@ -431,6 +432,15 @@ export const map: StartScreen = app => {
       sign(p, big ? 1.5 : 1, 0, () => sparkle(now));
       if (!paid(p)) shown.push({ place: { ...goal, icon: 'shrine', name: 'Wim is leading you here' }, x: p.x, y: p.y, wide: 30 * small });
     }
+    // Somebody drew around this place with a pen: two turns that don't quite meet.
+    const around = big ? circled(game) : null;
+    if (around) sign(spot(around), 1, 0, () => {
+      for (const [color, width] of [[CREAM, 7], ['#b0473f', 3.4]] as const) {
+        pen.beginPath();
+        for (let i = 0; i <= 44; i++) { const a = i / 44 * 11.6 - 2.2, r = 23 + i * 0.09 + 1.4 * Math.sin(a * 1.7); pen.lineTo(Math.cos(a) * r * 1.12, Math.sin(a) * r * 0.92); }
+        pen.strokeStyle = color; pen.lineWidth = width; pen.lineCap = pen.lineJoin = 'round'; pen.stroke(); pen.lineCap = 'butt'; pen.lineJoin = 'miter';
+      }
+    });
     // Once more, over the light of a goal at the same place.
     for (const { place, wide: size, x, y } of shown) {
       if (place.shows?.how !== 'waits') continue;

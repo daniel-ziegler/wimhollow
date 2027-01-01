@@ -1,5 +1,7 @@
 // The places that the map marks once you have seen them, each with an icon and a short name: bosses, puzzles and big landmarks. map.ts leaves out the others.
 // To put your own there, add a function to PLACES. The map draws the icon, and shows the name when someone points at it or taps it.
+import { menderOf } from '../../mender';
+import { MENDER_NAME } from '../../../rules/mender';
 import { lateHome } from '../../../rules/features/late';
 import { placeOf } from '../../../rules/features/cairns';
 import { isMiddle } from '../../../rules/features/beach-gate';
@@ -79,6 +81,7 @@ const reviewed = (game: Game): MapPlace[] => {
     ...[...things.values()].flatMap((t): MapPlace[] => (t.kind === 'trader' ? [{ x: t.x, z: t.z, icon: 'trader', name: 'Ondalo', line: 'The trader at the end of the river.' }]
       : t.kind === 'mushroom_cook' && (cookStageOf(game) !== null || smellsSoup(game, hasWonHere(game))) ? [{ x: t.x, z: t.z, icon: 'soup', name: 'Mushroom cook', line: 'It teaches cooking, for the answer to its riddle.' }]
       : t.kind === 'stump_spirit' && spiritStageOf(game) === 'done' ? [{ x: t.x, z: t.z, icon: 'stump', name: SPIRIT_NAME, line: 'It sells the Spirit Mount and weapon maps.' }]
+      : t.kind === 'mender' && menderOf(game).met ? [{ x: t.x, z: t.z, icon: 'yarn', name: MENDER_NAME, line: 'She mends, and she teaches patches.' }]
       : t.kind === 'moon_door' ? [{ x: t.x, z: t.z, icon: 'moon', name: 'Moon door', line: t.state.open ? 'It is open.' : 'It opens with a moon piece.' }]
       : t.kind === 'beach_gate' && isMiddle(t, map) ? [{ x: t.x, z: t.z, icon: 'gate', name: 'Driftwood gate', line: t.state.open ? 'It is open.' : 'It is barred on the side of the beach.' }] : [])),
     ...(map.market ? [{ ...fromMarket(0, 0), icon: 'market' as const, name: 'Ruined market' }] : []),

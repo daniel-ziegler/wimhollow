@@ -18,6 +18,7 @@ import { mistOf } from './mist';
 import type { Game } from './game';
 import { goalsLeft, isFree, nextFor, TRADER, type Next, type Stop } from './goals';
 import { goesBack, toMarket } from './market';
+import { menderOf } from './mender';
 import { isAroundTrader } from '../rules/features/meet-trader';
 import { beginMemory, waitsToRemember } from './memory';
 import { revivedFor } from './revive';
@@ -341,10 +342,13 @@ export class Companion {
     if (quiet || !this.here || (this.words && !this.brief)) return;
     const first = !this.met.has(entered.place);
     this.met.add(entered.place); this.entered = null;
+    if (this.sends(entered.place)) return;
     let line: WimLineId = HARD[entered.place].line;
     if (!first) do line = AT_STONES[this.stones++ % AT_STONES.length]!; while (line === this.warnedWith);
     this.warnedWith = line; this.murmur(wimText(line)); this.urgent = true;
   }
+  /** It leads you in there itself, to the Mender, so it doesn't warn you of that place. */
+  private sends(place: HardId) { const { stage } = menderOf(this.game); return HARD[place].line === 'warn.glow' && (stage === 'sent' || stage === 'asked'); }
   private urgent = false;
   /** It is warning you at the old stones right now. That shows beside a small card too, because it would come too late after it. */
   get isWarning() { return this.words !== null && this.urgent; }
@@ -359,7 +363,7 @@ export class Companion {
     const { level } = standingOf(game), here = hardAt(game.land, me.x, me.z), speed = Math.hypot(this.pace.x, this.pace.z);
     for (const far of PACE.warns) {
       const x = me.x + this.pace.x / speed * far, z = me.z + this.pace.z / speed * far, place = hardAt(game.land, x, z);
-      const line: WimLineId | null = game.land.map.mountain && mountainOf(game.land.map).veilAt(x, z) > 0 && !mistOf(game).light.has(game.you) && mistOf(game).clearedAt === null && !game.land.beyond(me.x, me.z) ? 'warn.mist' : place && place !== here && !this.free && ((HARD[place] as HardPlace).level ?? 0) > level ? HARD[place].line : null;
+      const line: WimLineId | null = game.land.map.mountain && mountainOf(game.land.map).veilAt(x, z) > 0 && !mistOf(game).light.has(game.you) && mistOf(game).clearedAt === null && !game.land.beyond(me.x, me.z) ? 'warn.mist' : place && place !== here && !this.free && !this.sends(place) && ((HARD[place] as HardPlace).level ?? 0) > level ? HARD[place].line : null;
       if (!line || warned.has(line)) continue;
       warned.add(line); this.murmur(wimText(line));
       return line;
