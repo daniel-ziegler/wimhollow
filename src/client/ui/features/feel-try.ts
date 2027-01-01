@@ -34,7 +34,7 @@ import { crowdFor as groupFor, crowdKnobs, crowdMoved, crowdTextOf, crowdWords, 
 import { DREAD, useDread } from '../../../rules/features/kinds/dread';
 import { CHARM, CHARMS } from '../../view/features/charm';
 import { ELITES, dreadFor, dreadKnobs, dreadMoved, dreadText, dreadWords, readDread } from './dread-knobs';
-import { LAST } from '../../../rules/features/bosses/last';
+import { CLONES, LAST } from '../../../rules/features/bosses/last';
 import { SHIFT } from '../../../rules/features/bosses/knightshift';
 import { NAP } from '../../../rules/features/bosses/pandragon';
 import { LAST_STARTS, LARGE_STARTS, largeFor, largeKnobs, largeMoved, largeText, largeWords, readLarge } from './large-knobs';
@@ -165,6 +165,9 @@ export function feelPage(app: App) {
   let about: Fresh | null = FRESH.find(f => f.id === query.get('about')) ?? null;
   // The plain link is one that people keep open for weeks, so it begins right in the first thing that waits for them, as if they had pressed "Try it". A link that says more is left as it is.
   if (!about && !__TRY__ && [...new URLSearchParams(location.search).keys()].every(key => key === 'test' || key === OWN)) { const first = waiting().find(w => FRESH.some(f => f.id === w.id))?.id ?? ''; about = FRESH.find(f => f.id === first) ?? null; byItself.id = first; }
+  let lastOpened = about;
+  /** The entry that was opened last. Whoever picks other gear leaves it for the address and its comments (`about`), but its buttons at the left stay. */
+  const opened = () => (lastOpened = about ?? lastOpened);
   let feel: Feel = readFeel(query.get('feel')) ?? readFeel(about?.feel ?? null) ?? READY[0]!.feel, joint: JointId = 'dash', started = false;
   /** Within a sentence it begins with a small letter. */
   const plain = (text: string) => {
@@ -490,6 +493,7 @@ export function feelPage(app: App) {
   const largeStarts = row('Start one now', ...LARGE_STARTS.map(([says, act]) => button(says, () => { if (!LARGE.on || crowd.boss !== 'seamantis') { LARGE.on = true; meet({ ...crowdOf('seamantis')! }); } if (act === 'chase') LARGE.chases = true; LARGE.next = act; mark(); }))).part;
   const lastFrom = row('The last fight', ...[1, 2, 3].map(stage => pressed(button(stage === 1 ? 'From the start' : `From stage ${stage}`, () => { LARGE.on = LARGE.chases = LARGE.darts = LAST.on = true; LAST.from = stage; meet({ ...crowdOf('seamantis')! }); }), () => LAST.on && LAST.from === stage && crowd.boss === 'seamantis'))).part;
   const lastStarts = row('Only in the last fight', ...LAST_STARTS.map(([says, act]) => button(says, () => { if (!LAST.on || crowd.boss !== 'seamantis') { LARGE.on = LARGE.chases = LARGE.darts = LAST.on = true; meet({ ...crowdOf('seamantis')! }); } LARGE.next = act; mark(); }))).part;
+  const lastShadows = row('Shadows of you', ...([['Fight like clones', true], ['As in round 4', false]] as const).map(([says, on]) => pressed(button(says, () => { CLONES.on = on; LARGE.on = LARGE.chases = LARGE.darts = LAST.on = true; mark(); remember(); meet({ ...crowdOf('seamantis')! }); }), () => CLONES.on === on))).part;
   fights.append(largeKnobs(remember, howLarge()), guardKnobs(remember));
   const howFierce = () => row('In which world', ...([['Multiplayer: harder', true], ['Solo: as in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { useFierce(on); meet({ ...crowdOf('bellwether')! }); }), () => FIERCE.on === on && crowd.boss === 'bellwether'))).part;
   const fierceStarts = row('Start one now', ...FIERCE_STARTS.map(([says, act]) => button(says, () => { if (!FIERCE.on || crowd.boss !== 'bellwether') { useFierce(true); meet({ ...crowdOf('bellwether')! }); } FIERCE.next = act; }))).part;
@@ -543,23 +547,23 @@ export function feelPage(app: App) {
   };
   setInterval(lastsNow, 300);
   slows.append(sliderLine(slow, remember), ...rhythm.map(k => sliderLine(k, remember)), lasts, more('How every weapon swings', ...[whip, lag, hangs, leap, head].map(k => sliderLine(k, remember))));
-  section({ id: 'starts', name: 'The Wartlock', side: 'left', after: 'todo', element: inside(howCrowd(), starts) }); marks.push(() => hideSection('starts', !about?.crowd));
-  section({ id: 'large-starts', name: 'The Seamantis', side: 'left', after: 'todo', element: inside(lastFrom, lastStarts, howLarge(), largeStarts) }); marks.push(() => { hideSection('large-starts', !about?.large); lastFrom.hidden = lastStarts.hidden = about?.large !== 'last'; });
-  section({ id: 'fierce-starts', name: 'The Tollstorm', side: 'left', after: 'todo', element: inside(howFierce(), fierceStarts) }); marks.push(() => hideSection('fierce-starts', !about?.fierce));
+  section({ id: 'starts', name: 'The Wartlock', side: 'left', after: 'todo', element: inside(howCrowd(), starts) }); marks.push(() => hideSection('starts', !opened()?.crowd));
+  section({ id: 'large-starts', name: 'The Seamantis', side: 'left', after: 'todo', element: inside(lastFrom, lastShadows, lastStarts, howLarge(), largeStarts) }); marks.push(() => { hideSection('large-starts', !opened()?.large); lastFrom.hidden = lastShadows.hidden = lastStarts.hidden = opened()?.large !== 'last'; });
+  section({ id: 'fierce-starts', name: 'The Tollstorm', side: 'left', after: 'todo', element: inside(howFierce(), fierceStarts) }); marks.push(() => hideSection('fierce-starts', !opened()?.fierce));
   const shifts = row('Where the fight begins', ...[1, 2, 3].map(stage => pressed(button(stage === 1 ? 'From the start' : `From stage ${stage}`, () => { SHIFT.from = stage; meet({ ...crowdOf('knightshift')! }); remember(); }), () => SHIFT.from === stage && crowd.boss === 'knightshift'))).part, arms = row('His weapon', ...([null, 'sword', 'spear', 'bow', 'hammer', 'shield'] as const).map(weapon => pressed(button(weapon ? `Only the ${weapon}` : 'All, at random', () => { SHIFT.weapon = weapon; meet({ ...crowdOf('knightshift')! }); remember(); }), () => SHIFT.weapon === weapon && crowd.boss === 'knightshift'))).part;
-  section({ id: 'shift-starts', name: 'Brightbeard', side: 'left', after: 'todo', element: inside(shifts, arms) }); marks.push(() => hideSection('shift-starts', about?.id !== 'knightshift'));
+  section({ id: 'shift-starts', name: 'Brightbeard', side: 'left', after: 'todo', element: inside(shifts, arms) }); marks.push(() => hideSection('shift-starts', opened()?.id !== 'knightshift'));
   const naps = row('Where the fight begins', ...[1, 2, 3].map(stage => pressed(button(stage === 1 ? 'From the start' : `From stage ${stage}`, () => { NAP.from = stage; meet({ ...crowdOf('snufferer')! }); remember(); }), () => NAP.from === stage && crowd.boss === 'snufferer'))).part;
-  section({ id: 'nap-starts', name: 'The Pandragon', side: 'left', after: 'todo', element: inside(naps) }); marks.push(() => hideSection('nap-starts', about?.id !== 'pandragon'));
-  section({ id: 'dread', name: 'Scarier Elites', side: 'left', after: 'todo', element: inside(scarier) }); marks.push(() => hideSection('dread', !about?.dread || about.id === 'stronghold'));
-  section({ id: 'harder', name: 'Harder enemies', side: 'left', after: 'todo', element: inside(howHard, harder.element) }); marks.push(() => hideSection('harder', !about?.harder));
-  section({ id: 'tells', name: 'Swings and speed', side: 'left', after: 'todo', element: inside(howFast, howTold) }); marks.push(() => hideSection('tells', !about?.tells));
-  section({ id: 'sources', name: 'Damage numbers', side: 'left', after: 'todo', element: sourceTry(app, { marks, mark, pressed }, () => remember(), () => befriend(2)) }); marks.push(() => hideSection('sources', about?.id !== 'damage-sources' && !sourceText()));
-  const oneOrAll = row('How much of it', ...([[true, 'Only this sound'], [false, 'The whole fight']] as const).map(([one, name]) => pressed(button(name, () => { hears(one ? about : null); mark(); }), () => (newSounds.only !== null) === one))).part;
-  section({ id: 'turned', name: 'Where a combo begins', side: 'left', after: 'todo', element: inside(row('When you repeat it', ...([[true, 'Where the weapon is'], [false, 'As before']] as const).map(([on, name]) => pressed(button(name, () => { TURNED.on = on; mark(); remember(); }), () => TURNED.on === on))).part) }); marks.push(() => hideSection('turned', !about?.over && TURNED.on === GAME.turned));
-  section({ id: 'new-sounds', name: 'New fight sounds', side: 'left', after: 'todo', element: inside(row('What you hear', ...([[true, 'The new sounds'], [false, 'Today’s sounds']] as const).map(([on, name]) => pressed(button(name, () => { newSounds.on = on; mark(); remember(); }), () => newSounds.on === on))).part, oneOrAll) }); marks.push(() => { oneOrAll.hidden = !about?.hears; hideSection('new-sounds', !about?.sounds && !newSounds.on); });
-  section({ id: 'busy', name: 'Busy fights', side: 'left', after: 'todo', element: othersTry({ mark, pressed }, () => remember()) }); marks.push(() => hideSection('busy', about?.id !== 'busy-fight' && about?.id !== 'your-group' && !othersText() && !legibleText()));
-  section({ id: 'hit-stop', name: 'Hit stop', side: 'left', after: 'todo', element: hitStopTry({ mark, pressed }, { weapon: () => (bare.has('weapon') ? 'fists' : feel.weapon) as ItemId, wears: weapon => { bare.delete('weapon'); wear({ ...wish, weapon }); }, foes: () => crowdText(crowd), meets: foes => { meet(crowdOf(foes)!); remember(); }, changed: remember }) }); marks.push(() => hideSection('hit-stop', about?.id !== 'hit-stop' && !hitStopText()));
-  section({ id: 'aggro', name: 'Who has aggro', side: 'left', after: 'todo', element: aggro.element }); marks.push(() => hideSection('aggro', about?.id !== 'aggro'));
+  section({ id: 'nap-starts', name: 'The Pandragon', side: 'left', after: 'todo', element: inside(naps) }); marks.push(() => hideSection('nap-starts', opened()?.id !== 'pandragon'));
+  section({ id: 'dread', name: 'Scarier Elites', side: 'left', after: 'todo', element: inside(scarier) }); marks.push(() => hideSection('dread', !opened()?.dread || opened()?.id === 'stronghold'));
+  section({ id: 'harder', name: 'Harder enemies', side: 'left', after: 'todo', element: inside(howHard, harder.element) }); marks.push(() => hideSection('harder', !opened()?.harder));
+  section({ id: 'tells', name: 'Swings and speed', side: 'left', after: 'todo', element: inside(howFast, howTold) }); marks.push(() => hideSection('tells', !opened()?.tells));
+  section({ id: 'sources', name: 'Damage numbers', side: 'left', after: 'todo', element: sourceTry(app, { marks, mark, pressed }, () => remember(), () => befriend(2)) }); marks.push(() => hideSection('sources', opened()?.id !== 'damage-sources' && !sourceText()));
+  const oneOrAll = row('How much of it', ...([[true, 'Only this sound'], [false, 'The whole fight']] as const).map(([one, name]) => pressed(button(name, () => { hears(one ? opened() : null); mark(); }), () => (newSounds.only !== null) === one))).part;
+  section({ id: 'turned', name: 'Where a combo begins', side: 'left', after: 'todo', element: inside(row('When you repeat it', ...([[true, 'Where the weapon is'], [false, 'As before']] as const).map(([on, name]) => pressed(button(name, () => { TURNED.on = on; mark(); remember(); }), () => TURNED.on === on))).part) }); marks.push(() => hideSection('turned', !opened()?.over && TURNED.on === GAME.turned));
+  section({ id: 'new-sounds', name: 'New fight sounds', side: 'left', after: 'todo', element: inside(row('What you hear', ...([[true, 'The new sounds'], [false, 'Today’s sounds']] as const).map(([on, name]) => pressed(button(name, () => { newSounds.on = on; mark(); remember(); }), () => newSounds.on === on))).part, oneOrAll) }); marks.push(() => { oneOrAll.hidden = !opened()?.hears; hideSection('new-sounds', !opened()?.sounds && !newSounds.on); });
+  section({ id: 'busy', name: 'Busy fights', side: 'left', after: 'todo', element: othersTry({ mark, pressed }, () => remember()) }); marks.push(() => hideSection('busy', opened()?.id !== 'busy-fight' && opened()?.id !== 'your-group' && !othersText() && !legibleText()));
+  section({ id: 'hit-stop', name: 'Hit stop', side: 'left', after: 'todo', element: hitStopTry({ mark, pressed }, { weapon: () => (bare.has('weapon') ? 'fists' : feel.weapon) as ItemId, wears: weapon => { bare.delete('weapon'); wear({ ...wish, weapon }); }, foes: () => crowdText(crowd), meets: foes => { meet(crowdOf(foes)!); remember(); }, changed: remember }) }); marks.push(() => hideSection('hit-stop', opened()?.id !== 'hit-stop' && !hitStopText()));
+  section({ id: 'aggro', name: 'Who has aggro', side: 'left', after: 'todo', element: aggro.element }); marks.push(() => hideSection('aggro', opened()?.id !== 'aggro'));
   const builds = row('You wear', ...BEST_DAMAGE.map(([says, id]) => pressed(button(says, () => { const was = about; wear(sewnFeel(id)); about = was; mark(); }), () => feel.board === id))).part;
   marks.push(() => { builds.hidden = !isLate() || group.now?.mine !== 'damage'; for (const id of ['gear', 'patches', 'elements']) hideSection(id, isLate()); });
   section({ id: 'group', name: 'Your group', side: 'left', after: 'fierce-starts', element: inside(group.element, builds) });

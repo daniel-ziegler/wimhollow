@@ -1,4 +1,5 @@
 // Every sound that the sound lab goes through (?test=sound), and how to hear each in a real fight. A new sound of a fight gets a line here.
+import { signOf, SOUND_KEYS } from '../../keys';
 import { ELEMENT_IDS } from '../../../rules/patchwork';
 import { HEARD, type Heard } from './heard';
 import { DRY } from '../../makings/dry-sounds';
@@ -24,7 +25,7 @@ export interface Entry { key: string; group: string; name: string; /** What is h
 type Round = { round: number; says: string; /** The version it begins with. */ take?: string };
 const judged = ([begins, today, other]: Heard): string => {
   if (!today && other) return `the game has no sound here yet. ChatGPT listened blind: ${other} of 10 for this one.`;
-  if (!today) return begins ? 'it begins with the version that won ChatGPT’s blind rounds. Press B for today’s sound.' : 'today’s sound won ChatGPT’s blind rounds, so it begins with that.';
+  if (!today) return begins ? `it begins with the version that won ChatGPT’s blind rounds. Press ${signOf(SOUND_KEYS.compare)} for today’s sound.` : 'today’s sound won ChatGPT’s blind rounds, so it begins with that.';
   const best = begins ? other : today, less = begins ? today : other, whose = begins ? 'this one' : 'today’s sound';
   return best < 6.5 ? `ChatGPT likes no version much yet: ${best} of 10 for ${whose}, ${less} for ${begins ? 'today’s' : 'the new one'}.` : best === less ? `ChatGPT likes both equally: ${best} of 10. It begins with today’s.` : `ChatGPT listened blind: ${best} of 10 for ${whose}, ${less} for ${begins ? 'today’s' : 'the new one'}.`;
 };
@@ -95,7 +96,7 @@ const MORE: { readonly [W in WeaponName]?: readonly (readonly [key: string, name
     ['pops', 'You hit somebody it marked', '', 0, g => ({ t: 'pops', by: g.you, ...at(g), dir: 0, n: 0 }), 'imp'],
   ],
   moonwood_lantern: [
-    ['hop', 'A note bounces on', 'One string for each bounce, on through the melody of its song. You hear the first here.', 0, g => ({ t: 'hop', by: g.you, ...at(g), song: 0, n: 0 })],
+    ['hop', 'One stroke across the strings', 'The chord of its song, one for each stroke. The bounces are silent.', 0, g => ({ t: 'hop', by: g.you, ...at(g), song: 0, n: 0 })],
     ['song', 'Right click: on to the next song', 'Its chord.', 'right', g => ({ t: 'song', by: g.you, ...at(g), song: 1, n: 0 })],
     ['chorus', 'Right click after Shift: the strong song for everyone', '', 'right', g => ({ t: 'chorus', by: g.you, ...at(g), song: 0, n: 0 })],
   ],

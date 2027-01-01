@@ -551,6 +551,11 @@ const SHOVES: readonly [Cut, Cut] = [
 const CHARGED: Cut = { ...BASHES, body: [[-1.6, -0.2, 5, -2.2, 0, 0, 1, 0.35, 0.15], [1, 0.52, 4.8, 3, 0, 0, 0.1, -1.1], [-0.4, 0.05, 2.8, 0.3, 0, 0, 0.6, -0.1]], blade: [facing(-0.85, [-2.15, 0], 1.1, -0.15), facing(0, [0.05, 0.02], 1.85, 0.14), facing(-0.3, [-0.95, -0.4], 0.95, 0.05)], from: 325, for: 60, stays: 130, rest: 780, holds: 80, oomph: 2.4 };
 /** It lies flat as a plate and cuts with its rim. hand: where the hand is, if not on the same line. */
 const plate = (yaw: number, elev: number, far: number, hand?: readonly [number, number]): Blade => ({ yaw, elev, wrist: 0, roll: Math.PI, far, ...(hand && { hands: { yaw: hand[0], elev: hand[1] } }) });
+/** The bash of the Nightglass Shield, from each side. It throws its whole weight ahead, and what is left of that carries the shield on, over the other shoulder and back, where the whole turn begins without a stop. */
+const RAMMING: readonly [Cut, Cut] = [
+  { ...SHOVES[0], body: [SHOVES[0].body[0], [0.95, 0.52, 4.8, 3.2, 0, 0, 0.1, -1.1], [1.5, 0.1, 3.4, 1, 0, 0, 0.5, -0.6]], blade: [SHOVES[0].blade[0], facing(0, [0.05, 0.04], 1.95, 0.14), facing(1.5, [1.55, 0.2], 1.15, 0.2)], from: 164, for: 56, stays: 20, rest: 370, holds: 60, oomph: 2.1 },
+  { ...SHOVES[1], body: [SHOVES[1].body[0], [-0.85, 0.52, 4.8, -3.2, 0, 0, 0.9, 0.5], [-1.5, 0.1, 3.4, -1, 0, 0, 0.9, 0.4]], blade: [SHOVES[1].blade[0], facing(0, [-0.05, 0.04], 1.95, 0.14), facing(-1.5, [-1.75, 0.2], 1.15, 0.2)], from: 164, for: 56, stays: 20, rest: 370, holds: 60, oomph: 2.1 },
+];
 /** A shield is drawn as far back as it goes and let go straight ahead, as a disc is thrown. The empty arm swings on. */
 const HURL: Cut = { body: [[-1.7, -0.1, 3.8, -1.4, 0, 0, 1, 0.3], [0.65, 0.34, 3.4, 1.7, 0, 0, 0.2, -1], [1.15, 0.36, 3.2, 1.7, 0, 0, 0.2, -1]], blade: [{ yaw: -2.85, elev: 0.02, wrist: 0, roll: Math.PI, far: 1.1 }, { yaw: 0.05, elev: 0.04, wrist: 0, roll: Math.PI, far: 1.5 }, { yaw: 0.95, elev: 0.2, wrist: 0, roll: Math.PI, far: 1.3 }], from: 238, for: 114, rest: 640, holds: 40, oomph: 1.35 };
 /** How each weapon is held between two swings: ready for the next, and once nothing is near. */
@@ -651,10 +656,11 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   nightglass_shield: [
     { body: [[-1.3, 0.12, 4.2, -1.1, 0, 0, 0.8, 0.1], [0.9, 0.02, 1.4, 1.3, 0, 0, 0.3, -0.6], [1.05, 0, 1.6, 1.2, 0, 0, 0.3, -0.6]], blade: [plate(-2.2, -0.42, 1.05), plate(1.75, 0.5, 1.45, [1.35, 0.4]), plate(2.1, 0.42, 1.25, [1.5, 0.3])], from: 130, for: 96, rest: 330, holds: 60, oomph: 1.25 },
     { body: [[1.25, 0.12, 4.2, 1.1, 0, 0, 0.4, -0.5], [-0.8, 0.02, 1.4, -1.2, 0, 0, 0.7, 0.2], [-1, 0, 1.6, -1.2, 0, 0, 0.7, 0.2]], blade: [plate(2.15, -0.4, 1.05, [1.5, -0.45]), plate(-1.85, 0.5, 1.45), plate(-2.15, 0.4, 1.2)], from: 130, for: 96, rest: 340, holds: 60, oomph: 1.25 },
-    { ...BASHES, body: SHOVES[0].body, blade: SHOVES[0].blade, from: 168, for: 52, stays: 60, rest: 420, holds: 60, oomph: 1.6 },
-    { body: [[-1.5, -0.06, 5.2, -1.4, 0, 0, 0.8, 0.5], [0.4, 0.16, 2.2, 0.9, 0, 0, 0.9, 0.5], [0.95, 0.24, 4, 1.4, 0, 0, 0.5, -0.4]], blade: [plate(-2.1, -0.3, 1.1), plate(0.45, 0.06, 1.65), plate(0.8, 0.02, 1.4)], spin: Math.PI * 2, leaps: { high: 5, from: 200, to: 450 }, pace: [0.5, 0.7], from: 190, for: 250, stays: 60, rest: 860, holds: 50, oomph: 2.3 },
+    RAMMING[0],
+    // It goes on from where the bash has carried them, the same way around, and runs out to the side where the next round begins.
+    { body: [[1.75, 0.04, 5, 0.6, 0, 0, 0.6, -0.4], [0.4, 0.18, 2.2, 1.2, 0, 0, 0.9, 0.5], [1.25, 0.24, 4, 1.4, 0, 0, 0.5, -0.5]], blade: [plate(1.85, 0.12, 1.15, [1.6, 0.15]), plate(0.45, 0.06, 1.7), plate(1.7, 0.02, 1.35, [1.45, 0])], spin: Math.PI * 2, leaps: { high: 5.5, from: 120, to: 390 }, pace: [0.7, 0.7], from: 70, for: 310, stays: 20, rest: 700, holds: 50, oomph: 2.5 },
     // The right click: a throw from the hip, in which only its ghost lets go.
-    { ...HURL, body: [[-1.4, 0, 3.4, -1.2, 0, 0, 0.9, 0.3], HURL.body[1], HURL.body[2]], from: 78, for: 92, rest: 370, holds: 60, oomph: 1.2 },
+    { ...HURL, body: [[-1.4, 0, 3.4, -1.2, 0, 0, 0.9, 0.3], HURL.body[1], HURL.body[2]], from: 54, for: 76, rest: 340, holds: 60, oomph: 1.3 },
     // The dash to it, behind the shield all the way.
     { ...BASHES, body: [[-0.9, 0.3, 4.6, -0.8, 0, 0, 0.8, 0.1], SHOVES[0].body[1], SHOVES[0].body[2]], blade: [facing(-0.35, [-1.1, 0], 1.1, 0), SHOVES[0].blade[1], SHOVES[0].blade[2]], from: 42, for: 48, stays: 70, rest: 410, holds: 60, oomph: 1.8 },
   ],
@@ -766,7 +772,7 @@ const OTHERS: { readonly [W in WeaponName]?: (cuts: readonly Cut[]) => readonly 
   frostfang: ([a, b, c, ...rest]) => [mirrorCut(a!), mirrorCut(b!), mirrorCut(c!), ...rest],
   bellringer: ([a, b, ...rest]) => [asCut(a!, b!), asCut(b!, a!), ...rest],
   silver_shield: ([a, b, c, d, first, second, third, ...rest]) => [asCut(a!, b!), asCut(b!, a!), asCut(c!, d!), asCut(d!, c!), spinsBack(first!, b!.blade[0]), spinsAgain(second!), spinsAgain(third!), ...rest],
-  nightglass_shield: ([a, b, bash, spin, ...rest]) => [asCut(a!, b!), asCut(b!, a!), asCut(bash!, SHOVES[1]), spinsBack(spin!, b!.blade[0]), ...rest],
+  nightglass_shield: ([a, b, bash, spin, ...rest]) => [asCut(a!, b!), asCut(b!, a!), asCut(bash!, RAMMING[1]), (({ blade, ...cut }) => ({ ...cut, blade: [blade[0], blade[1], plate(-1.7, 0.02, 1.35)] }))(spinsBack(spin!, plate(-1.9, 0.12, 1.1))) satisfies Cut, ...rest],
 };
 /** Whose round ends on the side across from where it began, so that the next one comes back from there. */
 const CROSSES: ReadonlySet<WeaponName> = new Set(['greatsword', 'silver_shield', 'nightglass_shield']);
@@ -1054,8 +1060,9 @@ function grounded(stance: Stance, blade: Blade, high: number, hop: number): Blad
 }
 
 /** How much further a weapon reaches than its blade and an arm. What the Silver Wand sends out goes on by itself. Its marks grow with that, so that they show what it hits. */
-/** How much larger a streak is drawn than the way of the blade. For these two it ends where their hits do: a hit reaches so far past it as an imp is wide. */
-export const grownOf = (weapon: WeaponName) => (weapon === 'nightglass_daggers' ? 1.2 : weapon === 'nightglass_halberd' ? 1.23 : weapon === 'cloud_staff' || weapon === 'moonwood_lantern' ? 1 : kinOf(weapon) === 'acorn_shield' ? 1.25 : WEAPONS[weapon].reach / (tipOf(weapon) + 0.3));
+/** How much larger a streak is drawn than the way of the blade, for weapons whose streak must not grow with their reach. It ends where their hits do: a hit reaches about 0.25 further than `reach`, because an enemy is wider than what it is hit at. */
+const GROWN: { readonly [W in WeaponName]?: number } = { nightglass_daggers: 1.2, nightglass_halberd: 1.23, cloud_staff: 1, moonwood_lantern: 1, thorn_sword: 1.04, harvest_sickle: 1.1, moonsliver: 1.08, bellringer: 1.75, storm_staff: 1.22 };
+export const grownOf = (weapon: WeaponName) => GROWN[weapon] ?? (kinOf(weapon) === 'acorn_shield' ? 1.25 : WEAPONS[weapon].reach / (tipOf(weapon) + 0.3));
 /** How long the end of a swing is held once it is over, in milliseconds. */
 const lingers = (weapon: WeaponName, move: number) => { const cut = cutAt(weapon, move); return cut ? cut.holds * 1.5 + 80 : 0; };
 /** How much of a turn the trail of the spin is long. */
@@ -1257,9 +1264,9 @@ class CombatScene implements Scene {
     this.stir = new Stir(game, this.fight, this.bits, this.sparks, (dir, tiles, now) => this.kicks(dir, tiles, now), this.cuts);
     this.bits.mesh.onBeforeRender = (_renderer, _scene, camera) => { FACING.copy(camera.quaternion); };
     this.wave.mesh.renderOrder = 3;
-    this.group.add(this.wind.group, this.wave.mesh, this.bits.mesh, this.sparks.mesh, this.gashes.group, this.cuts.mesh, this.marks.mesh, ...this.stars.map(s => s.mesh));
+    this.group.add(this.wind.group, this.wave.mesh, this.bits.mesh, this.stir.splashes.mesh, this.sparks.mesh, this.gashes.group, this.cuts.mesh, this.marks.mesh, ...this.stars.map(s => s.mesh));
   }
-  first() { const lane = new Lane('imp').mesh; lane.visible = true; return [lane, new Marks('imp', 1).group, new Streak().mesh, new Slash().mesh, new Cuts().mesh, ...this.wind.first()]; }
+  first() { const lane = new Lane('imp').mesh; lane.visible = true; return [lane, new Marks('imp', 1).group, new Streak().mesh, new Slash().mesh, new Cuts().mesh, this.stir.splashes.sample(), ...this.wind.first()]; }
   onLand(land: ForestView) { this.stir.land = land; this.group.add(land.clippings.mesh); under.at = (x, z) => land.groundAt(x, z); under.mow = (...a) => land.mow(...a); }
   welcome() { this.fight.welcome(); this.wind.clear(); }
   get walkers() {
@@ -1302,7 +1309,7 @@ class CombatScene implements Scene {
     actor(null);
     const since = now - this.kick.at, push = since < 400 ? 1.6 * smooth(clamp(since / 60)) * Math.exp(-since / 70) : 0; // it sets off softly and only comes back, or it would tremble
     this.nudge.x = this.kick.x * push; this.nudge.z = this.kick.z * push;
-    this.stir.frame(now); this.cuts.frame(now); this.wind.frame(now, seconds, FACING); this.bits.frame(seconds * fight.tempo); this.stir.land?.clippings.frame(seconds * fight.tempo); this.sparks.frame(seconds * fight.tempo); this.gashes.frame(now); this.marks.frame(seconds * fight.tempo, seconds, id => fight.imps.get(id));
+    this.stir.frame(now); this.cuts.frame(now); this.wind.frame(now, seconds, FACING); this.bits.frame(seconds * fight.tempo); this.stir.splashes.frame(seconds * fight.tempo); this.stir.land?.clippings.frame(seconds * fight.tempo); this.sparks.frame(seconds * fight.tempo); this.gashes.frame(now); this.marks.frame(seconds * fight.tempo, seconds, id => fight.imps.get(id));
     const wave = (now - this.wave.at) / 260;
     this.wave.mesh.visible = wave < 1;
     this.wave.mesh.scale.setScalar((0.35 + 0.85 * out3(clamp(wave))) * this.wave.size); this.wave.mesh.material.opacity = 0.85 * (1 - clamp(wave)) ** 1.5;
