@@ -26,9 +26,9 @@ import { FEATURE_SCREENS } from './ui/features';
 import type { App, Offer, Screen } from './ui/features/screen';
 import { hint, rest } from './ui/hints';
 import { label, overButton, useOf } from './ui/use';
-import { ahead } from './view/ahead';
+import { ahead, gently } from './view/ahead';
 import { FEATURE_VIEWS } from './view/features';
-import { CREATURES } from './view/features/figures';
+import { CREATURES, grownLater } from './view/features/figures';
 import type { Near, Scene } from './view/features/scene';
 import type { Walker } from './view/land';
 import type { Lamp } from './view/sky';
@@ -101,6 +101,7 @@ export class Adventuring implements App {
       this.figures.push(all); view.prepare(all);
     });
     for (const make of CREATURES) ahead(() => { const { group } = make(); this.figures.push(group); this.creatures.push(group); view.prepare(group); });
+    gently(grownLater(), () => {}, () => false);
   }
   /** One of each creature, and samples of everything else that comes later, until `warm`. */
   private figures: Group[] = [];
