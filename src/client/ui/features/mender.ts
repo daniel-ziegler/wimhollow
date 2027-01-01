@@ -4,7 +4,7 @@ import type { MenderNews } from '../../../rules/features/mender';
 import { FAVOR, MENDER_NAME, YARN_AT } from '../../../rules/mender';
 import { companionOf } from '../../companion';
 import { fightOf } from '../../fight';
-import { favorOf, hearMender, menderIn, menderOf, seeksStatue, statueIn, yarnLeft } from '../../mender';
+import { favorOf, hearMender, menderIn, menderOf, seeksStatue, setTalking, statueIn, yarnLeft } from '../../mender';
 import { teacherNews } from '../../patch-teacher';
 import { aboveYou } from '../../view/mountain/ground';
 import { MENDER } from '../../view/mender';
@@ -45,6 +45,7 @@ export const mender: StartScreen = app => {
 
   function begin() {
     const [line] = lines;
+    setTalking(game, line !== undefined);
     if (!line) { app.pin(bubble, null); return; }
     since = performance.now(); bubble.innerHTML = '<h3></h3><p></p>';
     bubble.firstElementChild!.textContent = MENDER_NAME; bubble.lastElementChild!.textContent = line.says;
@@ -67,7 +68,7 @@ export const mender: StartScreen = app => {
     else { if (!met) meets(); if (opens) lines.at(-1)!.then = opens; }
     begin();
   }
-  function leave() { lines = []; app.pin(bubble, null); if (isTeaching()) mapShop.close(); }
+  function leave() { lines = []; setTalking(game, false); app.pin(bubble, null); if (isTeaching()) mapShop.close(); }
   bubble.addEventListener('click', talk);
 
   /** Wim looks around in the market, sees the statue, and remembers her a little. */

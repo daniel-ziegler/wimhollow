@@ -91,7 +91,7 @@ const inHedge = (adventure: Adventure, s: Spot) => adventure.thingsOf('bramble')
 function isInFront({ spots }: Puzzle, s: Scenery): boolean { const cover = coverOf(s); return cover !== undefined && spots.some(spot => covers(cover, s.size, s, spot)); }
 const isInside = ({ spots }: Puzzle, s: Scenery, apart = APART) => { const room = (s.kind === 'grand' ? (GRANDS[s.look ?? -1]?.foot ?? 0) * s.size : s.radius) + apart; return spots.some(spot => Math.hypot(spot.x - s.x, spot.z - s.z) < room); };
 /** The Mender and her lost yarn. */
-export const menderGround = (adventure: Adventure): Puzzle[] => (!hasMender(adventure.land.map) ? [] : [{ ...MENDER_AT, wide: 1.6, tall: 2.6 }, ...YARN_AT.map(at => ({ ...at, wide: 0.5, tall: 0.8 }))].map(({ x, z, wide, tall }) => ({ middle: { x, z }, spots: [-1, -0.5, 0, 0.5, 1].flatMap(a => [0, 0.25, 0.5, 0.75, 1].map(high => beside({ x, z }, a * wide, -high * tall * BEHIND))) })));
+export const menderGround = (adventure: Adventure): Puzzle[] => (!hasMender(adventure.land.map) ? [] : [{ ...MENDER_AT, wide: 1.9, tall: 3 }, ...YARN_AT.map(at => ({ ...at, wide: 0.5, tall: 0.8 }))].map(({ x, z, wide, tall }) => ({ middle: { x, z }, spots: [-1, -0.5, 0, 0.5, 1].flatMap(a => [0, 0.25, 0.5, 0.75, 1].map(high => beside({ x, z }, a * wide, -high * tall * BEHIND))) })));
 /** Everything that still stands in front of a puzzle, except for trees of a hedge. */
 export const inFrontOf = (adventure: Adventure, puzzle: Puzzle): Scenery[] => adventure.land.map.scenery.filter(s => !isFar(puzzle, s) && !adventure.land.felled.has(s.id) && isInFront(puzzle, s) && !inHedge(adventure, s));
 /** Everything that grows or lies in a puzzle or right beside it, also what was felled and may have left a stump. Not the trees of a hedge. */
