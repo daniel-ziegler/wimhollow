@@ -1,6 +1,7 @@
 // Draws the Spirit Mount: a skin that its bones move, a coat of still light, and mist that keeps coming off it and dissolves in the air. It also holds whoever rides it. Its shape is fetched for whoever has bought it, or once it stands beside the old spirit that sells it.
 import * as THREE from 'three';
 import type { Game, Person } from '../../game';
+import { overPond } from '../../../rules/steed';
 import { hands } from '../../hands';
 import bodyUrl from '../../steed/body.json?url';
 import { BONES } from '../../steed/bones';
@@ -100,14 +101,14 @@ function build(game: Game, BODY: Body, walkers: readonly Walker[], steed: Steed,
   /** Its hooves on a pond: a ring and a few drops where each comes down, and a drip. */
   let land: ForestView | null = null, leapt = false, wet = 0; const rounds = [0, 0, 0, 0], falls: string[] = [], nears: string[] = [], bits = new Bits(); bits.mesh.visible = false; group.add(bits.mesh);
   function hoof(name: string, big: number) {
-    const [x, y, z] = BONES[id(name)]![2], at = placed(name, x, y, z); if (!land?.splash(at.x, at.z)) return;
-    bits.throw('drop', Math.round(2 + 4 * big), at.x, at.z, steed.facing, 1.5, 0.8 + 1.3 * big, WET, 0.05, 0.06); wet = 1.5;
+    const [x, y, z] = BONES[id(name)]![2], at = placed(name, x, y, z); if (!land?.splash(at.x, at.z) && !(land && overPond(game.land, at.x, at.z))) return;
+    bits.throw('drop', Math.round(2 + 4 * big), at.x, at.z, steed.facing, 1.5, 0.8 + 1.3 * big, WET, steed.ground + 0.05, 0.06); wet = 1.5;
   }
   /** The drop that is heard for one hoof. Speakers are always a little late, so while it walks or runs this comes just before the hoof is down (NEAR of its round). */
   const NEAR = 0.93;
   /** One hoof in four makes no sound, so that there are slightly fewer drops than steps. */
   const SILENT = 'heel0';
-  function drop(name: string, big: number, after = 0) { if (name === SILENT) return; const [x, y, z] = BONES[id(name)]![2], at = placed(name, x, y, z); if (land?.groundAt(at.x, at.z) === 'water' && steed === mine) water.step(big, after); }
+  function drop(name: string, big: number, after = 0) { if (name === SILENT) return; const [x, y, z] = BONES[id(name)]![2], at = placed(name, x, y, z); if (land && (land.groundAt(at.x, at.z) === 'water' || overPond(game.land, at.x, at.z)) && steed === mine) water.step(big, after); }
   /** The stride. Every leg goes its own round: back while it carries, and up and forward again. */
   function run(t: number, dt: number) {
     const { stride: p, gallop: g, speed } = steed, u = steed.jump?.u ?? 1; air += ((steed.jump && u < 0.86 ? 1 : 0) - air) * (1 - exp(-dt * 11)); nose += ((steed.jump ? 0.3 * cos(PI * u) : 0) - nose) * (1 - exp(-dt * 13)); const m = steed.moves * (1 - air), w = m * (1 - g), r = m * g, still = (1 - steed.moves) * (1 - air);
