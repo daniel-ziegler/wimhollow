@@ -262,6 +262,9 @@ export const goals: StartScreen = app => {
       let space = Math.max(0, (pushed ? 1 : LOW_ROWS) - rows.filter(kept_).length);
       for (const row of rows) if (!kept_(row) && space-- <= 0) below.add(row);
     }
+    const fight = LOW.matches ? rows.find(row => row.goal.fight && row.done === null) : undefined;
+    if (fight) { below.delete(fight); for (const row of rows) if (row !== fight) below.add(row); }
+    box.classList.toggle('fights', fight !== undefined);
     for (const row of rows) {
       write(row);
       if (WAY !== 'pins') row.li.classList.toggle('unpinned', !unfolded && below.has(row));
