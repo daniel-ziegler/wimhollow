@@ -35,15 +35,20 @@ export const LOOKS: { readonly [S in Style]: Look } = {
   spirit: { wall: 'slabs', tones: [[0x8088b0, 0xc4c8d8, 0xe2e4e6]], trim: [0x8a5534, 0xd09a55, 0xf6cf86], bar: [0x242a5a, 0x3f4f92, 0x6d86c4], door: [0x242a5a, 0x3f4f92, 0x6d86c4], floor: 'checks', ground: [0x7a82aa, 0xdedfe2, 0xb9bfd2], base: [0x6a7098, 0xa8aec4, 0xcfd2dc], roof: [0x3f4f92, 0x475a9e, 0x374588, 0x5468aa] },
   // The plain ones, which everyone has.
   thatch: { wall: 'stucco', tones: [[0xb8a588, 0xf0e2c4, 0xfcf4e0]], trim: [0x4a3026, 0x73503a, 0x9c7452], bar: [0x4a3026, 0x73503a, 0x9c7452], door: [0x1c5560, 0x35808a, 0x68b0aa], floor: 'boards', ground: [0x80603f, 0xc49a68, 0xb48a5a], base: STONE, roof: [0xd9a94f, 0xcf9c45, 0xe8c06c, 0xc8923c] },
-  oak: { wall: 'upright', tones: [[0x8f6238, 0xcf9c5e, 0xecc489], [0x875a33, 0xc49054, 0xe2b87c]], trim: [0x6b4428, 0x9c6a3e, 0xc48f58], bar: [0x9c6a3e, 0xc48f58, 0xe2b87c], door: [0x75492a, 0xa9743f, 0xd09c62], floor: 'boards', ground: [0x8f6238, 0xd9ab6d, 0xcb9b5e], base: STONE, roof: [0xb98450, 0xad7845, 0xc4915c, 0xa26e3f] },
-  birch: { wall: 'planks', tones: [[0xa08e78, 0xe0d0b2, 0xf6ebd4]], trim: [0x8a6f52, 0xc2a47c, 0xe0c8a2], bar: [0xa08e78, 0xe6d8bc, 0xf8f0dc], door: [0x9a7f5e, 0xd4b88e, 0xeed9b6], floor: 'boards', ground: [0xa08e78, 0xead9ba, 0xdecbaa], base: [0x8a8276, 0xc4bbaa, 0xe4dcca], roof: [0xa89a86, 0x9c8e7a, 0xb4a692, 0x938672] },
+  oak: { wall: 'upright', tones: [[0x8f6238, 0xcf9c5e, 0xecc489], [0x875a33, 0xc49054, 0xe2b87c]], trim: [0x5a3c2a, 0x8a6040, 0xb4845a], bar: [0x9c6a3e, 0xc48f58, 0xe2b87c], door: [0x75492a, 0xa9743f, 0xd09c62], floor: 'boards', ground: [0x8f6238, 0xd9ab6d, 0xcb9b5e], base: STONE, roof: [0xb98450, 0xad7845, 0xc4915c, 0xa26e3f] },
+  birch: { wall: 'planks', tones: [[0xa08e78, 0xe0d0b2, 0xf6ebd4]], trim: [0x4a3026, 0x73503a, 0x9c7452], bar: [0xa08e78, 0xe6d8bc, 0xf8f0dc], door: [0x9a7f5e, 0xd4b88e, 0xeed9b6], floor: 'boards', ground: [0xa08e78, 0xead9ba, 0xdecbaa], base: [0x8a8276, 0xc4bbaa, 0xe4dcca], roof: [0xa89a86, 0x9c8e7a, 0xb4a692, 0x938672] },
   walnut: { wall: 'logs', tones: [[0x3a2620, 0x6e4a38, 0x94684e], [0x35221d, 0x644232, 0x8a5f47]], trim: [0x2c1c1a, 0x4c3228, 0x6e4a38], bar: [0x4c3228, 0x6e4a38, 0x94684e], door: [0x35221d, 0x5c3c2e, 0x855b44], floor: 'boards', ground: [0x3f2a22, 0x7a5340, 0x6b4737], base: [0x6a6058, 0x968a7c, 0xbcb09e], roof: [0x5a4a46, 0x4e403d, 0x665450, 0x453836] },
   cedar: { wall: 'boards', tones: [[0x7a3f2c, 0xb86a48, 0xda9068], [0x713827, 0xac5f3f, 0xce845c]], trim: [0x4f2a22, 0x7a4430, 0xa66446], bar: [0x7a4430, 0xa66446, 0xce845c], door: [0x5c3024, 0x8e4e36, 0xb87452], floor: 'boards', ground: [0x713827, 0xc07850, 0xb16a45], base: STONE, roof: [0x6f7a5a, 0x64704f, 0x7c8866, 0x5a6548] },
   sage: { wall: 'planks', tones: [[0x5c7058, 0x9ab08c, 0xc2d2b0]], trim: [0xa89c84, 0xe8dfc8, 0xfaf4e4], bar: [0xa89c84, 0xf0e8d4, 0xfcf8ec], door: [0x46604c, 0x74947a, 0xa0ba9e], floor: 'boards', ground: [0x8a7258, 0xccb08a, 0xbea07a], base: STONE, roof: [0x7a6a5c, 0x6e5f52, 0x867668, 0x64564a] },
-  cream: { wall: 'timber', tones: [[0xb8a588, 0xf0e2c4, 0xfcf4e0]], trim: [0x5a3c2a, 0x8a6040, 0xb4845a], bar: [0x8a6040, 0xb4845a, 0xd2a478], door: [0x5a3c2a, 0x9a6c48, 0xc49464], floor: 'boards', ground: [0x80603f, 0xc49a68, 0xb48a5a], base: STONE, roof: [0xc27a50, 0xb56e47, 0xcf8a60, 0xa8643f] },
+  cream: { wall: 'timber', tones: [[0xb8a588, 0xf0e2c4, 0xfcf4e0]], trim: [0x4a3026, 0x73503a, 0x9c7452], bar: [0x8a6040, 0xb4845a, 0xd2a478], door: [0x5a3c2a, 0x9a6c48, 0xc49464], floor: 'boards', ground: [0x80603f, 0xc49a68, 0xb48a5a], base: STONE, roof: [0xc27a50, 0xb56e47, 0xcf8a60, 0xa8643f] },
   clay: { wall: 'bricks', tones: [[0x8a4632, 0xc4714f, 0xe29a74], [0x80402e, 0xb66546, 0xd48c68]], trim: [0x6a4a38, 0xa47c5c, 0xcaa480], bar: [0xb8a588, 0xf0e2c4, 0xfcf4e0], door: [0x4c4a3c, 0x7c7a5c, 0xa8a680], floor: 'flags', ground: [0x8a4632, 0xd08a62, 0xc27a54], base: [0x85786a, 0xb8a992, 0xdccfb4], roof: [0x8e5240, 0x824937, 0x9c5f4b, 0x764130] },
-  gray: { wall: 'field', tones: [[0x77726a, 0xaaa396, 0xd0c9ba], [0x6c675f, 0x9a9386, 0xc2baaa], [0x837c70, 0xbab2a2, 0xdcd5c6]], trim: [0x5e4634, 0x8c6a4c, 0xb48e68], bar: [0x5e4634, 0x8c6a4c, 0xb48e68], door: [0x3c4c56, 0x5e7682, 0x8ca2ac], floor: 'flags', ground: [0x77726a, 0xc0b8a8, 0xb0a898], base: [0x6c675f, 0x9a9386, 0xc2baaa], roof: [0x6a6a6e, 0x5f5f64, 0x77777a, 0x56565a] },
+  gray: { wall: 'field', tones: [[0x77726a, 0xaaa396, 0xd0c9ba], [0x6c675f, 0x9a9386, 0xc2baaa], [0x837c70, 0xbab2a2, 0xdcd5c6]], trim: [0x8a8172, 0xc4baa8, 0xe2d9c6], bar: [0x5e4634, 0x8c6a4c, 0xb48e68], door: [0x3c4c56, 0x5e7682, 0x8ca2ac], floor: 'flags', ground: [0x77726a, 0xc0b8a8, 0xb0a898], base: [0x6c675f, 0x9a9386, 0xc2baaa], roof: [0x6a6a6e, 0x5f5f64, 0x77777a, 0x56565a] },
 };
+/** The styles whose posts and beams are blocks of stone: without the grain of timber, and with dark seams between the blocks. */
+const STONY = new Set<Tones>([LOOKS.gray.trim]);
+/** How high the seams are, and how far they stand out on each side. */
+const SEAM = 0.018, PROUD = 0.004, BLOCK = 0.44;
+const seamOf = ([deep]: Tones, by = 0.72): Tones => [shade(deep, by), shade(deep, by), shade(deep, by)];
 /** A style and a design in one word, such as 'oak.glass', and for a window also its own style, such as 'oak.round.cream' (skinOf in rules/house.ts). */
 const lookOf = (skin: string) => { const [style, cut = '', frame = style] = skin.split('.') as [Style, Cut?, Style?]; return { ...LOOKS[style], style, cut, frame }; };
 /** How many rows of bricks or logs, of large slabs and of planks a wall has. */
@@ -54,6 +59,23 @@ export const shade = (color: number, by: number) => new THREE.Color(color).multi
 /** One softly painted box. `by` makes it a little lighter or darker. */
 export const box = (w: number, h: number, d: number, tones: Tones, [x, y, z]: readonly [number, number, number], turn = 0, by = 1, round = 0.018) =>
   soft(put(board(w, h, d, Math.min(round, w / 2.2, h / 2.2, d / 2.2)), [x, y, z], [0, turn, 0]), tones.map(c => shade(c, by)) as unknown as Tones);
+
+/**
+ * Marks a part as timber, whose grain the paint of walls draws (`grained` in ink.ts). Call it while the part still lies along x or stands along y: the grain then turns with it.
+ * from and long: where it begins on a longer beam, whose lines fade out at its ends, where the next one begins. seed: another number for other lines.
+ */
+function timber(shape: THREE.BufferGeometry, along: 'x' | 'y', seed: number, from = 9, long = 99): THREE.BufferGeometry {
+  const at = shape.getAttribute('position'), grain = new Float32Array(at.count * 4);
+  for (let i = 0; i < at.count; i++) { const x = at.getX(i), y = at.getY(i); grain.set(along === 'x' ? [x + from, y + seed, at.getZ(i), long] : [y + from, x + seed, at.getZ(i), long], i * 4); }
+  return shape.setAttribute('aGrain', new THREE.BufferAttribute(grain, 4));
+}
+/** A box of timber, with its grain along its longer side. */
+const beamBox = (w: number, h: number, d: number, tones: Tones, at: readonly [number, number, number], turn = 0, by = 1, seed = at[0] * 7 + at[1] * 3) => {
+  const beam = box(w, h, d, tones, [0, 0, 0], 0, by);
+  if (!STONY.has(tones)) return put(timber(beam, h > w ? 'y' : 'x', seed), [...at], [0, turn, 0]);
+  const up = h > w, long = up ? h : w, blocks = Math.round(long / BLOCK), cuts = Array.from({ length: Math.max(0, blocks - 1) }, (_, i) => (i + 1) * long / blocks - long / 2);
+  return put(join([beam, ...cuts.map(c => bare(box(up ? w + 2 * PROUD : SEAM, up ? SEAM : h + 2 * PROUD, d + 2 * PROUD, seamOf(tones), up ? [0, c, 0] : [c, 0, 0], 0, 1, 0.004)))]), [...at], [0, turn, 0]);
+};
 
 // ---- walls ----
 interface Hole { /** How far beside the middle. */ at: number; half: number; low: number; high: number; /** Its bars, upright and level, as shares of it. */ bars: readonly number[]; rungs: readonly number[] }
@@ -69,7 +91,12 @@ const HOLES: { readonly [C in (typeof WINDOWS)[number]]: readonly Hole[] } = {
   lattice: [{ at: 0, half: 0.3, low: 0.96, high: 1.66, bars: [], rungs: [] }],
 };
 export const PANE: Tones = [0x9fd4e2, 0xbfe6e6, 0xe6f8ea];
-interface Bit { a: number; b: number; low: number; high: number; deep: number; tones: Tones; by: number; /** Whether a gap shows at each end: not where it goes on in the next piece of wall. */ open: readonly [boolean, boolean] }
+interface Bit { a: number; b: number; low: number; high: number; deep: number; tones: Tones; by: number; /** Whether a gap shows at each end: not where it goes on in the next piece of wall. */ open: readonly [boolean, boolean]; /** Without edges or an outline of its own, for walls whose pieces are parted by seams. */ flat?: boolean }
+/** Pieces that lie flush, with one dark line between them. Edges of their own catch the light, and their outline then shows only here and there. */
+function seamed(rows: readonly Bit[], deep: number, ink: Tones, bent: boolean): Bit[] {
+  const line = (q: Bit, more: Partial<Bit>): Bit => ({ ...q, tones: ink, by: 1, flat: true, deep: deep + 2 * PROUD, ...more }), up = { deep: deep + (bent ? 0.03 : 2 * PROUD) };
+  return rows.flatMap(q => [{ ...q, deep, flat: true }, ...(q.low > 0.01 ? [line(q, { low: q.low - SEAM / 2, high: q.low + SEAM / 2 })] : []), ...(q.open[0] ? [line(q, { b: q.a + SEAM / 2, ...up })] : []), ...(q.open[1] ? [line(q, { a: q.b - SEAM / 2, ...up })] : [])]);
+}
 /** Plaster has no edges of its own: it goes on around windows and into the next piece of wall as one smooth face on each side. */
 interface Smooth { low: number; high: number; deep: number; tones: Tones }
 /** Pieces side by side in a row, `each` long, that go on beyond the ends of the wall in the same way. */
@@ -87,7 +114,7 @@ function pierced(bits: Bit[], middle: number, { half, low, high }: Hole): Bit[] 
   return bits.flatMap(q => {
     if (q.b <= l || q.a >= r || q.high <= low || q.low >= high) return [q];
     const a = Math.max(q.a, l), b = Math.min(q.b, r);
-    return [{ ...q, b: l }, { ...q, a: r }, { ...q, a, b, high: low }, { ...q, a, b, low: high }].filter(p => p.b - p.a > 0.02 && p.high - p.low > 0.02);
+    return [{ ...q, b: l }, { ...q, a: r }, { ...q, a, b, high: low }, { ...q, a, b, low: high }].filter(p => p.b - p.a > (q.flat ? 0.002 : 0.02) && p.high - p.low > (q.flat ? 0.002 : 0.02));
   });
 }
 /** The faces of plaster, with the holes of windows left out. All corners meet, so that nothing shows between them. */
@@ -121,8 +148,8 @@ function windowShape({ half, low, high, bars, rungs }: Hole, cut: Cut, deep: num
     return [...frame, plain ? bare(corners) : corners, soft(new THREE.TorusGeometry(half - 0.01, 0.045, 8, 28).scale(1, 1, deep / 0.09 * 0.95).translate(0, y, 0), trim)];
   }
   const side = cut === 'twin' ? 0.06 : 0.09;
-  for (const s of [-1, 1]) frame.push(box(side, tall + 0.06, deep, trim, [s * (half + side / 4), y, 0]));
-  frame.push(box(half * 2 + (cut === 'twin' ? 0.1 : 0.24), 0.09, deep + 0.06, trim, [0, low - 0.02, 0]), box(half * 2 + (cut === 'twin' ? 0.1 : 0.2), 0.09, deep + 0.02, trim, [0, high + 0.02, 0]));
+  for (const s of [-1, 1]) frame.push(beamBox(side, tall + 0.06, deep, trim, [s * (half + side / 4), y, 0]));
+  frame.push(beamBox(half * 2 + (cut === 'twin' ? 0.1 : 0.24), 0.09, deep + 0.06, trim, [0, low - 0.02, 0]), beamBox(half * 2 + (cut === 'twin' ? 0.1 : 0.2), 0.09, deep + 0.02, trim, [0, high + 0.02, 0]));
   // Bars that cross each other at a slant.
   if (cut === 'lattice') for (const s of [-1, 1]) for (let k = -3; k <= 3; k++) {
     const ends = within(within(within(within([[-2, s * -2 + k * 0.2], [2, s * 2 + k * 0.2], [2, s * 2 + k * 0.2 + 1e-4], [-2, s * -2 + k * 0.2 + 1e-4]], 1, 0, -half), -1, 0, -half), 0, 1, -tall / 2), 0, -1, -tall / 2);
@@ -159,12 +186,14 @@ export function wallShape(skin: string, form: Form, pane: boolean, low = false, 
   const rail = (low: number, high: number, deep: number, of = trim) => bits.push({ a: 0, b: long, low, high, deep, tones: of, by: 1, open: [false, false] });
   const plaster = (low: number, deep: number) => faces.push({ low, high: top, deep, tones: tones[0]! });
   const feet = (low: number) => { bits.push(...course(long, 0.33, 0, 0, low / 2, 0.2, [base], 1), ...course(long, 0.4, 0.5, low / 2, low, 0.2, [base], 2)); };
-  if (low) { const of = wall === 'bricks' || wall === 'slabs' || wall === 'field' || wall === 'logs' ? tones[0]! : wall === 'plaster' || wall === 'timber' ? trim : base; rail(0, LOW - 0.07, 0.1, dark[0]); bits.push(...course(long, 0.33, 0, 0, (LOW - 0.07) / 2, 0.19, [of], 1), ...course(long, 0.4, 0.5, (LOW - 0.07) / 2, LOW - 0.07, 0.19, [of], 2)); }
+  const ink = seamOf(tones[0]!, wall === 'slabs' ? 0.86 : 0.72), flush = (rows: readonly Bit[], deep: number) => bits.push(...seamed(rows, deep, ink, !!bend));
+  if (low && (wall === 'logs' || wall === 'slabs')) flush(course(long, wall === 'logs' ? 1 : 0.5, 0, 0, LOW - 0.07, 0.19, [tones[0]!], 1, 0.04), 0.19);
+  else if (low) { const of = wall === 'bricks' || wall === 'slabs' || wall === 'field' || wall === 'logs' ? tones[0]! : wall === 'plaster' || wall === 'timber' ? trim : base; rail(0, LOW - 0.07, 0.1, dark[0]); bits.push(...course(long, 0.33, 0, 0, (LOW - 0.07) / 2, 0.19, [of], 1), ...course(long, 0.4, 0.5, (LOW - 0.07) / 2, LOW - 0.07, 0.19, [of], 2)); }
   else if (wall === 'bricks') { rail(0, top, 0.1, dark[0]); const rows = BRICKS; for (let i = 0; i < rows; i++) bits.push(...course(long, 0.5, i % 2 ? 0.5 : 0, i * top / rows, (i + 1) * top / rows, 0.17, tones, i + 3)); }
-  else if (wall === 'slabs') { rail(0.12, top, 0.12, dark[0]); rail(0, 0.13, 0.2, base); const h = (top - 0.13) / SLABS; for (let i = 0; i < SLABS; i++) bits.push(...course(long, 1, i % 2 ? 0.5 : 0, 0.13 + i * h, 0.13 + (i + 1) * h, 0.16, tones, i + 3, 0.04)); }
+  else if (wall === 'slabs') { const h = (top - 0.13) / SLABS; flush([{ a: 0, b: long, low: 0, high: 0.13, deep: 0, tones: base, by: 1, open: [false, false] }], 0.165); for (let i = 0; i < SLABS; i++) flush(course(long, 1, i % 2 ? 0.5 : 0, 0.13 + i * h, 0.13 + (i + 1) * h, 0, tones, i + 3, 0.04), 0.165); }
   else if (wall === 'plaster') { plaster(0.5, 0.12); rail(0, 0.5, 0.1, dark[0]); bits.push(...course(long, 0.25, 0, 0, 0.5, 0.17, [trim], 5)); rail(0.5, 0.58, 0.21); }
   else if (wall === 'planks') { feet(0.2); rail(0.2, top, 0.1, dark[0]); const rows = PLANKS, h = (top - 0.2) / rows; for (let i = 0; i < rows; i++) bits.push(...course(long, 1, roll(i, 4) * 0.8 + 0.1, 0.2 + i * h, 0.2 + (i + 1) * h, 0.15, tones, i + 3, 0.07)); }
-  else if (wall === 'logs') { rail(0, top, 0.1, dark[0]); const rows = BRICKS; for (let i = 0; i < rows; i++) bits.push(...course(long, 1, i % 3 ? 0 : 0.5, i * top / rows, (i + 1) * top / rows, i % 2 ? 0.17 : 0.19, tones, i + 3, 0.12)); }
+  else if (wall === 'logs') { const rows = BRICKS; for (let i = 0; i < rows; i++) flush(course(long, 1, i % 3 ? 0 : 0.5, i * top / rows, (i + 1) * top / rows, 0, tones, i + 3, 0.12), 0.18); }
   else if (wall === 'timber') { feet(0.2); plaster(0.2, 0.12); rail(0.2, 0.31, 0.18); rail(0.6, 0.69, 0.17); bits.push({ a: long / 2 - 0.05, b: long / 2 + 0.05, low: 0.31, high: 0.6, deep: 0.165, tones: trim, by: 1, open: [true, true] }, { a: long / 2 - 0.05, b: long / 2 + 0.05, low: 0.69, high: top, deep: 0.165, tones: trim, by: 1, open: [true, true] }); }
   // Smooth, on a foot of round stones.
   else if (wall === 'stucco') { rail(0, 0.2, 0.12, dark[0]); bits.push(...course(long, 0.28, 0.4, 0, 0.21, 0.23, [base], 4, 0.2)); plaster(0.2, 0.14); }
@@ -172,15 +201,20 @@ export function wallShape(skin: string, form: Form, pane: boolean, low = false, 
   else if (wall === 'field') { rail(0, top, 0.1, dark[0]); let y = 0; for (const [i, share] of [0.165, 0.12, 0.15, 0.115, 0.145, 0.105, 0.11, 0.09].entries()) { const high = y + share * top; bits.push(...course(long, i % 2 ? 0.34 : 0.5, [0, 0.45, 0.6, 0.2, 0.75, 0.4, 0.15, 0.55][i]!, y, high, i % 2 ? 0.165 : 0.18, tones, i + 3, 0.18)); y = high; } }
   else { const high = style ? 0.2 : 0.37; feet(high); rail(high, top, 0.08, dark[0]); bits.push(...course(long, style ? 0.33 : 0.25, 0, high, top, 0.13, tones, 6, style ? 0.16 : 0.05)); if (!style) rail(0.37, 0.46, 0.18); }
   if (low) rail(LOW - 0.07, LOW, 0.21); else rail(top, TALL, 0.23);
-  if (over) { for (const q of bits) q.low = Math.max(q.low, DOOR); for (const f of faces) f.low = Math.max(f.low, DOOR); bits.splice(0, bits.length, ...bits.filter(q => q.high - q.low > 0.02)); }
+  if (STONY.has(trim) && !low) for (let i = 1, blocks = Math.round(long / BLOCK); i < blocks; i++) bits.push({ a: i * long / blocks - SEAM / 2, b: i * long / blocks + SEAM / 2, low: top, high: TALL + PROUD, deep: 0.23 + 2 * PROUD, tones: seamOf(trim), by: 1, open: [false, false], flat: true });
+  if (over) { for (const q of bits) q.low = Math.max(q.low, DOOR); for (const f of faces) f.low = Math.max(f.low, DOOR); bits.splice(0, bits.length, ...bits.filter(q => q.high - q.low > (q.flat ? 0.004 : 0.02))); }
   const made: THREE.BufferGeometry[] = [], gap = 0.006, middle = long / 2;
   const holes = pane && !low ? holesOf(cut, bend) : [];
   for (const q of holes.reduce((all, h) => pierced(all, middle + h.at, h), bits)) {
     const pieces = bend ? Math.ceil((q.b - q.a) / 0.27) : 1;
     for (let i = 0; i < pieces; i++) {
-      const a = q.a + (q.b - q.a) * i / pieces + (i === 0 && q.open[0] ? gap : 0), b = q.a + (q.b - q.a) * (i + 1) / pieces - (i === pieces - 1 && q.open[1] ? gap : 0), [x, z, turn] = at((a + b) / 2);
+      const a = q.a + (q.b - q.a) * i / pieces + (i === 0 && q.open[0] && !q.flat ? gap : 0), b = q.a + (q.b - q.a) * (i + 1) / pieces - (i === pieces - 1 && q.open[1] && !q.flat ? gap : 0), [x, z, turn] = at((a + b) / 2);
       // On a curve each reaches a little into the next, so that no gap shows outside.
-      made.push(box(b - a + (bend && pieces > 1 ? 0.02 : 0), q.high - q.low - (q.deep > 0.12 && q.deep < 0.2 ? 0.01 : 0), q.deep, q.tones, [x, (q.low + q.high) / 2, z], turn, q.by, pieces > 1 || !q.open[0] || !q.open[1] ? 0.006 : 0.018));
+      const wide = b - a + (bend && pieces > 1 ? 0.02 : 0), tall = q.high - q.low - (!q.flat && q.deep > 0.12 && q.deep < 0.2 ? 0.01 : 0), piece = box(wide, tall, q.deep, q.tones, [0, 0, 0], 0, q.by, q.flat ? 0.001 : pieces > 1 || !q.open[0] || !q.open[1] ? 0.006 : 0.018);
+      // What has the color of the posts is timber, except the short boards at the foot of plaster.
+      if (q.tones === trim && wall !== 'plaster' && !STONY.has(trim)) { if (tall > wide && q.open[0]) timber(piece, 'y', q.low * 7); else timber(piece, 'x', q.low * 7, (a + b) / 2, long); }
+      if (q.flat) bare(piece);
+      made.push(put(piece, [x, (q.low + q.high) / 2, z], [0, turn, 0]));
     }
   }
   for (const f of faces) made.push(smooth(f, long, at, !!bend, holes));
@@ -190,8 +224,8 @@ export function wallShape(skin: string, form: Form, pane: boolean, low = false, 
 /** Where walls meet or end. */
 export function postShape(style: Style, x: number, z: number, low = false): THREE.BufferGeometry {
   const { trim } = LOOKS[style];
-  if (low) return join([box(0.24, LOW + 0.03, 0.24, trim, [x, LOW / 2 + 0.015, z]), box(0.28, 0.06, 0.28, trim, [x, LOW + 0.04, z], 0, 0.92)]);
-  return join([box(0.24, TALL + 0.04, 0.24, trim, [x, TALL / 2 + 0.02, z]), box(0.3, 0.08, 0.3, trim, [x, TALL + 0.05, z], 0, 0.92)]);
+  if (low) return join([beamBox(0.24, LOW + 0.03, 0.24, trim, [x, LOW / 2 + 0.015, z]), beamBox(0.28, 0.06, 0.28, trim, [x, LOW + 0.04, z], 0, 0.92)]);
+  return join([beamBox(0.24, TALL + 0.04, 0.24, trim, [x, TALL / 2 + 0.02, z]), beamBox(0.3, 0.08, 0.3, trim, [x, TALL + 0.05, z], 0, 0.92)]);
 }
 /** The end where the other half of a double door is, along x: 1, -1, or 0 for a door by itself. */
 export type Half = -1 | 0 | 1;
@@ -200,9 +234,9 @@ export function doorBeam(skin: string, long: number, half: Half = 0) {
   const look = lookOf(skin), { trim, base, cut } = look;
   const over = wallShape(look.style, 0, false, false, long);
   if (isArched(cut)) return join([over, ...archShape(look, long, half)]);
-  if (!half) return join([over, box(long + 0.02, 0.15, 0.28, trim, [0, DOOR - 0.055, 0], 0, 0.94)]);
+  if (!half) return join([over, beamBox(long + 0.02, 0.15, 0.28, trim, [0, DOOR - 0.055, 0], 0, 0.94)]);
   const mid = half * long / 2;
-  return join([over, box(long + 0.02, 0.2, 0.3, trim, [0, DOOR - 0.04, 0], 0, 0.94), box(long * 0.62, 0.07, 0.34, trim, [half * long * 0.19, DOOR + 0.09, 0], 0, 1.06),
+  return join([over, beamBox(long + 0.02, 0.2, 0.3, trim, [0, DOOR - 0.04, 0], 0, 0.94), beamBox(long * 0.62, 0.07, 0.34, trim, [half * long * 0.19, DOOR + 0.09, 0], 0, 1.06),
     // Each half draws half of the stone.
     box(0.14, 0.32, 0.38, base, [mid - half * 0.07, DOOR - 0.02, 0], 0, 1.05), bare(put(part(new THREE.OctahedronGeometry(0.075), golds[1]!), [mid, DOOR, 0.2], [0, 0, 0], [0.9, 1.15, 0.5])), bare(put(part(new THREE.OctahedronGeometry(0.075), golds[1]!), [mid, DOOR, -0.2], [0, 0, 0], [0.9, 1.15, 0.5]))]);
 }
@@ -249,7 +283,7 @@ export function doorParts(skin: string, open: boolean, long: number, low = false
     for (const z of [-0.085, 0.085]) leaf.push(soft(new THREE.CapsuleGeometry(0.026, 0.24, 4, 10).translate(at(wide - 0.1), 0.86, z), [golds[0], golds[1], golds[2]]), ...[0.74, 0.98].map(y => soft(new THREE.SphereGeometry(0.036, 8, 6).translate(at(wide - 0.1), y, z * 0.9), [golds[0], golds[1], golds[2]])));
   } else if (!low && !cloth) leaf.push(...[-0.075, 0.075].map(z => soft(new THREE.SphereGeometry(0.045, 10, 8).translate(at(wide - 0.11), 0.8, z), [golds[0], golds[1], golds[2]])));
   // It turns around its hinge, to the front. A curtain only goes aside.
-  return { frame: [...[-1, 1].filter(s => s !== half).map(s => box(half ? 0.16 : 0.13, high, half ? 0.28 : 0.24, trim, [s * (long / 2 - 0.06), high / 2, 0])), box(half ? long : wide, 0.06, 0.24, base, [0, 0.03, 0])], leaf, hinge, turns: cloth ? 0 : -side * QUARTER };
+  return { frame: [...[-1, 1].filter(s => s !== half).map(s => beamBox(half ? 0.16 : 0.13, high, half ? 0.28 : 0.24, trim, [s * (long / 2 - 0.06), high / 2, 0])), box(half ? long : wide, 0.06, 0.24, base, [0, 0.03, 0])], leaf, hinge, turns: cloth ? 0 : -side * QUARTER };
 }
 
 // ---- floors ----
@@ -498,9 +532,15 @@ function risenWall(style: Style, half: number, tops: readonly [number, number, n
     if (line.length < 3 || areaOf(line) < 5e-4) return;
     // Its outline lies flat first, and then it is stood up.
     const g = soft(plate(line.map(([x, y]): P => [x, -y]), () => deep / 2, () => -deep / 2, of[1]), of.map(c => shade(c, by)) as unknown as Tones).rotateX(QUARTER);
+    if (of === trim && !STONY.has(trim)) timber(g, y1 - y0 > x1 - x0 ? 'y' : 'x', y0 * 7);
     all.push(flat ? bare(g) : g);
   };
   const rows = (each: number, long0: number, off: (i: number) => number, deep: number, vary = 0.14) => { for (let i = 0; foot + i * each < high; i++) for (const q of course(long, long0, off(i), 0, 1, deep, tones, i + 3, vary)) piece(q.a - half + (q.open[0] ? 0.006 : 0), q.b - half - (q.open[1] ? 0.006 : 0), foot + i * each, foot + (i + 1) * each - 0.01, deep, q.tones, q.by); };
+  /** The same for walls whose pieces lie flush (seamed). */
+  const flush = (each: number, off: (i: number) => number, deep: number, vary: number) => {
+    const ink = seamOf(tones[0]!, wall === 'slabs' ? 0.86 : 0.72);
+    for (let i = 0; foot + i * each < high; i++) for (const q of seamed(course(long, 1, off(i), foot + i * each, foot + (i + 1) * each, deep, tones, i + 3, vary), deep, ink, false)) piece(q.a - half, q.b - half, q.low, q.high, q.deep, q.tones, q.by, true);
+  };
   const top = TALL - BEAM;
   if (wall === 'plaster' || wall === 'stucco' || wall === 'timber') {
     piece(-half, half, foot, high, wall === 'stucco' ? 0.14 : 0.12, tones[0]!, 1, true);
@@ -509,9 +549,9 @@ function risenWall(style: Style, half: number, tops: readonly [number, number, n
   }
   piece(-half, half, foot, high, 0.09, [dark, dark, dark], 1, true);
   if (wall === 'bricks') rows(top / BRICKS, 0.5, i => (i % 2 ? 0.5 : 0), 0.17);
-  else if (wall === 'slabs') rows((top - 0.13) / SLABS, 1, i => (i % 2 ? 0.5 : 0), 0.16, 0.04);
+  else if (wall === 'slabs') flush((top - 0.13) / SLABS, i => (i % 2 ? 0.5 : 0), 0.165, 0.04);
   else if (wall === 'planks') rows((top - 0.2) / PLANKS, 1, i => roll(i, 4) * 0.8 + 0.1, 0.15, 0.07);
-  else if (wall === 'logs') rows(top / BRICKS, 1, i => (i % 3 ? 0 : 0.5), 0.18, 0.12);
+  else if (wall === 'logs') flush(top / BRICKS, i => (i % 3 ? 0 : 0.5), 0.18, 0.12);
   else if (wall === 'field') rows(0.28, 0.42, i => [0, 0.45, 0.6, 0.2, 0.75, 0.4][i % 6]!, 0.17, 0.18);
   else for (const q of course(long, style ? 0.33 : 0.25, 0, 0, 1, 0.13, tones, 6, style ? 0.16 : 0.05)) piece(q.a - half + 0.006, q.b - half - 0.006, foot, high, 0.13, q.tones, q.by);
   return all;
