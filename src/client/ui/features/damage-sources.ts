@@ -58,6 +58,8 @@ const WAY = { pile: { on: 0.85, aside: 0.2, stays: 0.74, size: 1 }, near: { on: 
 const OLDER = { size: 0.88, seen: 0.72, most: 3, takes: 120 } as const;
 /** In the ways where nothing is pushed a number is in its place this soon, before the next quick blow lands. */
 const QUICK = 160;
+/** What lands on one enemy within so many milliseconds is one moment. */
+const AT_ONCE = 60;
 /** One after the other: so long a number is there at least, and a strong one, before the next takes its place. */
 const TURN = { gone: 130, strong: 330 } as const;
 /** So long a number that this browser guessed waits for the server's word (Harm.guess), and it fades this quickly if none comes. */
@@ -306,7 +308,10 @@ export class SourceNumbers {
   /** Makes room for it where others are, also those of an enemy beside it: further up, or further out. */
   private settle(n: Live, now: number) {
     const { path, w } = n, here = this.app.onScreen(n.at), out = path.x < 0 ? -1 : 1;
-    const loose = this.rising(n) && SOURCES.birth !== 'over', others = loose ? [] : this.all.filter(o => now < o.began + o.stays - FADES && !(this.rising(n) && this.rising(o) && o.who === n.who)).map(o => { const at = this.app.onScreen(o.at), p = placeOn(o.path, Math.max(now - o.began, thereOn(o.path))); return { x: at.x + p.x, y: at.y + p.y, w: o.w, h: o.h }; });
+    const loose = this.rising(n) && SOURCES.birth !== 'over', others = this.all.filter(loose
+      // Numbers of one moment, as of three arrows, stand side by side. On top of each other an 18 and a 19 read as 189.
+      ? o => o.who === n.who && this.rising(o) && now - o.began < AT_ONCE
+      : o => now < o.began + o.stays - FADES && !(this.rising(n) && this.rising(o) && o.who === n.who)).map(o => { const at = this.app.onScreen(o.at), p = placeOn(o.path, Math.max(now - o.began, thereOn(o.path))); return { x: at.x + p.x, y: at.y + p.y, w: o.w, h: o.h }; });
     // Nor over your own name, or the "!" of whoever is about to attack.
     const me = this.app.game.position, name = this.app.onScreen({ x: me.x, y: 1.62, z: me.z }), tile = this.tile(n.at);
     others.push({ ...name, w: 44, h: 24 });
