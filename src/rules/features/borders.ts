@@ -14,7 +14,7 @@ import type { Feature } from './feature';
 import { hidden } from './gathering';
 
 /** Raise it after a change here or to where an area lies: worlds that people play in then get their stones anew. Saved as a note. */
-const ROUND = 4, NOTE = 'borders:round';
+const ROUND = 5, NOTE = 'borders:round';
 /** In tiles: how finely the edge is looked for, how far apart stones stand, how close to a path a pair stands, and how much further the next pair is. */
 const EDGE = { fine: 3, apart: 24, path: 1.2, pairs: 16 } as const;
 /** Under a bridge's stones nobody sees one, but it would still stop everyone who crosses. */
