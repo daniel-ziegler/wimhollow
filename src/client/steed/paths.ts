@@ -48,9 +48,9 @@ export function pathsOf(map: WorldMap): Far {
 
 /** In tiles, radians and seconds. */
 const FOLLOW = {
-  /** It is on a path this close to its middle, and sees one go on where the middle is this close. */ on: 1, middle: 0.6,
+  /** It is on a path this close to its middle, and sees one go on where the middle is this close. */ on: 1.7, middle: 0.6,
   /** Around something on it, it goes this far to the side. */ beside: 1.4,
-  /** Riding along a path, and not across it, is this close to its direction. Right after the rider has steered away it is stricter, so that the same path doesn't catch them again. */ along: 0.55, strict: 0.28, wary: 0.7,
+  /** Riding along a path, and not across it, is this close to its direction. Right after the rider has steered away it is stricter, so that the same path doesn't catch them again. */ along: 0.7, strict: 0.35, wary: 0.7,
   /** How far it looks for the next bit, in how long steps, and how far the path may turn in each. */ looks: 1.2, step: 0.6, turns: 1.25,
   /** How far ahead it heads, more at a run, so that it doesn't weave. */ ahead: 1.3, more: 0.16,
   /** Steps and the like interrupt a path by up to this much, straight ahead. */ gap: 11,
@@ -123,7 +123,7 @@ export class Follows {
     // On a bridge it goes straight along (`across` in ride.ts).
     if (this.over) return straight;
     const clear = open(far, at), to = clear ? null : trace(land, far, at, this.way, held, FOLLOW.ahead + at.speed * FOLLOW.more);
-    if (to && !this.back(to) && hypot(to.x - at.x, to.z - at.z) > 0.5 && (!this.ended || abs(wrap(to.way - this.way)) < FOLLOW.along)) { this.ended = false; return { x: to.x - at.x, z: to.z - at.z }; }
+    if (to && !this.back(to) && hypot(to.x - at.x, to.z - at.z) > 0.5 && (!this.ended || abs(wrap(to.way - this.way)) < 0.55)) { this.ended = false; return { x: to.x - at.x, z: to.z - at.z }; }
     if (this.ended) return straight;
     const on = beyond(land, far, at, this.way, clear ? FOLLOW.out : 0.2); if (on) return { x: on.x - at.x, z: on.z - at.z };
     // The path ends here. It never turns around by itself.
