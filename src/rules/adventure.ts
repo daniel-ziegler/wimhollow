@@ -2,6 +2,7 @@
 // Each feature adds its own part in features/. This file only connects them, and knows nothing about any of them.
 import { Attempts, type AttemptKeep } from './attempts';
 import { USE_REACH, USE_SLACK } from './config';
+import { isDry } from './features/wading';
 import { FEATURES, type Feature, type FeatureName } from './features';
 import { fitting } from './features/bag';
 import { isEachOwn } from './cave';
@@ -368,6 +369,7 @@ export class Adventure {
         const { x, z, item } = message;
         if (!holds(this.bag(player), { [item]: 1 })) return;
         if (Math.hypot(x - player.x, z - player.z) > USE_REACH + USE_SLACK) { this.say(player, 'That’s too far away. Walk closer.'); return; }
+        if (this.land.bathes(player)) { this.say(player, 'Not while you are in the water.'); return; }
         if (player.story) { this.say(player, 'That only goes on the ground floor. Furniture can stand up here.'); return; }
         if (needsPlanter(item, this.gear) && !this.land.reaches(player, { x, z })) { this.say(player, 'You can’t reach it through a wall.'); return; }
         const users = this.features.filter(f => f.useItem?.[item]);
@@ -377,7 +379,7 @@ export class Adventure {
       }
       case 'ask': {
         const feature: Feature = FEATURES[message.feature];
-        if (!this.features.includes(feature)) break;
+        if (!this.features.includes(feature) || (isDry(message.feature) && this.land.bathes(player))) break;
         this.guarded(feature, 'ask', () => feature.ask?.(this, player, message.ask));
         for (const other of this.features) if (other.asked) this.guarded(other, 'asked', () => other.asked!(this, player, message.feature, message.ask));
         break;
