@@ -24,7 +24,8 @@ export const RIDDLES = {
     start: 'You ran right past it, on the same high ground where you woke up. Look far away from your waterfall.',
   } },
   dawnsilver: { how: 'mine', riddles: {
-    foot: 'It begins where the mountain begins. One bridge up, and use your eyes.',
+    hollow: 'Where the trees turn purple, a few shine right beside the path. Even you can’t miss those.',
+    foot: 'Most of it begins where the mountain begins. One bridge up, and use your eyes.',
     larch: 'On the mountain, the trees in one place turned gold and stayed that way. Silver under gold. Ha.',
     bridges: 'Old stone bridges, and a long way down. Look at the rocks, not at the drop.',
     springs: 'The water up there is hot enough for tea. Something shiny sits beside the steam.',
