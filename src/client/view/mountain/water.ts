@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { fromMountain } from '../../../rules/mountain';
 import { custom } from '../ink';
 import { type MountainArea, RISE } from './areas';
+import { BATHERS_GLSL } from './baths';
 import { COS, SIN } from './picture';
 
 const n = (value: number) => value.toFixed(3);
@@ -14,7 +15,7 @@ const COLORS: Record<string, readonly [string, string, string, string, string]> 
 /** `vec3 flowing(vec3 painted, vec4 mask, vec2 at)`. mask: red is how far from the shore, or down a fall. Green is 1 on water that lies flat, and a half on falls. Blue is how much sun there is. */
 export function waterGlsl({ name, water }: MountainArea) {
   const [shore, shallow, mid, deep, deepest] = COLORS[name.replace('climb-', '')]!, hot = name.endsWith('springs'), falls = water!.falls;
-  return /* glsl */`uniform vec4 uWind; uniform sampler2D uWater;
+  return /* glsl */`uniform vec4 uWind; uniform sampler2D uWater;${hot ? ' uniform vec4 uBathers[6];' : ''}
 /** Soft light that wanders over the water. */
 float shine(vec2 q, float t) { vec2 w = vec2(ns(q*.8 + vec2(t*.11, 4.)), ns(q*.8 + vec2(9., -t*.09)))*1.7; float a = ns(q*vec2(.9, 1.25) + w + vec2(t*.10, t*.05)), b = ns(q*vec2(1.5, 2.1) - w*.8 + vec2(-t*.08, t*.11) + 30.);
   return (1. - smoothstep(.0, .13, abs(a - .5)))*.62 + (1. - smoothstep(.0, .11, abs(b - .5)))*.38; }
@@ -29,6 +30,7 @@ vec3 flowing(vec3 painted, vec4 mask, vec2 at) {
     ${hot ? '' : `// It laps at its shore.
     float lap = .10 + .05*sin(t*.8 + at.x*.9 + ns(at*1.4)*4.); c = mix(c, vec3(.955, .985, .985), (1. - smoothstep(lap*.4, lap + .06, z))*.85);`}
     ${falls.map(([u, v, y, wide, tu, tv, ou, ov]) => `{ vec2 r = at - vec2(${n(u!)}, ${n(v! - y! * RISE)}); float a = dot(r, vec2(${n(tu!)}, ${n(tv!)})), b = dot(r, vec2(${n(ou!)}, ${n(ov!)})), e = length(vec2(max(0., abs(a) - ${n(wide! * 0.4)}), b)); if (e < 2.2) { float wave = sin(e*11. - t*4.2 + ns(at*2.)*2.); c = mix(c, vec3(.90, .99, .965), smoothstep(.1, 1., wave)*exp(-e*2.1)*.62); c = mix(c, vec3(1.), (1. - smoothstep(.05, .34, e + (ns(at*7. + vec2(0., t*1.6)) - .5)*.3))*.8); } }`).join('\n    ')}
+    ${hot ? BATHERS_GLSL : ''}
     // The orange light of the evening would turn blue water gray, so it is a deeper blue then. Foam and the pale shallows hardly change, or they would glow.
     c *= mix(vec3(1.), ${hot ? 'vec3(.86, .97, 1.1)' : 'vec3(.62, .91, 1.1)'}, smoothstep(.1, .36, uTint.r - uTint.b)*(1. - .75*smoothstep(.45, .9, c.r)));
     painted = mix(painted, c*shade, flat_);

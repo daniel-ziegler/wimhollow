@@ -18,6 +18,7 @@ import { Clippings, type Grown } from './clippings';
 import { Flapkins } from './flapkins';
 import { Fireflies, flowerLamp, moonsIn } from './night';
 import type { LandView, Look } from '../land';
+import { pathsAre } from '../../steed/paths';
 import { ontoBridges } from './bridge-ways';
 import { wholeHollow } from './hollow-whole';
 import { floorAt } from '../../../rules/spots';
@@ -283,7 +284,7 @@ export class ForestView implements LandView {
   private readonly market: Market | null = null;
 
   constructor(private land: Land) {
-    this.wild = inItsArea(wholeHollow(ontoBridges(endingAtRims(land.map.wild!))));
+    this.wild = inItsArea(wholeHollow(ontoBridges(endingAtRims(land.map.wild!)))); pathsAre(land.map, this.wild.path);
     this.away = this.lookFrom.clone().negate();
     this.right = new THREE.Vector3().crossVectors(this.away, new THREE.Vector3(0, 1, 0)).normalize();
     this.up = new THREE.Vector3().crossVectors(this.right, this.away);
@@ -503,7 +504,7 @@ export class ForestView implements LandView {
     const { map } = this.land;
     if (!map.mountain || open === this.pathed) return;
     this.pathed = open;
-    this.wild = inItsArea(wholeHollow(ontoBridges(endingAtRims(open ? withMountainPath(map, map.wild!) : map.wild!))));
+    this.wild = inItsArea(wholeHollow(ontoBridges(endingAtRims(open ? withMountainPath(map, map.wild!) : map.wild!)))); pathsAre(map, this.wild.path);
     const { data, width } = this.place.image as { data: Uint8Array; width: number }, start = this.margin * CHUNK, chunks = new Set<Chunk>();
     for (const [x, z] of mountainPath(map)) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) {
       const tx = Math.floor(x) + a, tz = Math.floor(z) + b, chunk = this.chunks.get(this.key(Math.floor(tx / CHUNK), Math.floor(tz / CHUNK)));

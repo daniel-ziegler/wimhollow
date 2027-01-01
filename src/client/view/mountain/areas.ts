@@ -7,7 +7,6 @@ import drifts from './drifts.json';
 import { PRETTIER } from '../prettier';
 import type { WorldMap } from '../../../rules/map';
 import type { Sheet } from './picture';
-import { COS, SIN } from './picture';
 import type { Forest } from './trees';
 
 const FILES: Record<string, string> = import.meta.glob('./pictures/*/*.webp', { eager: true, query: '?url', import: 'default' });
@@ -35,8 +34,7 @@ const climbAreas = () => raised ??= Object.entries(climb as unknown as Record<st
 export const areasOf = ({ mountain }: Pick<WorldMap, 'mountain'>): readonly MountainArea[] => (mountain === 'climb' ? climbAreas() : AREAS);
 /** Every tree of the areas on the mountain, for the map: where it stands in the mountain's own tiles, and how wide it is. */
 export const woodsOn = (map: Pick<WorldMap, 'mountain'>) => areasOf(map).map(({ name, trees }) => ({ area: name.replace('climb-', ''), trees: trees.pages.flatMap(page => page.plants.map(([u, v, , , , wide]) => ({ u: u!, v: v!, wide: wide! / trees.px }))) }));
-/** How much further up the screen something looks for each tile that it is higher, in tiles along the ground. */
-export const RISE = COS / SIN;
+export { RISE } from './rise';
 
 /** The lake's round parts, roughly, and the pools: for the small map. */
 const LAKE = [[140.8, -6.4, 10.6, 7.3], [150.5, -1.6, 5.8, 4]] as const;

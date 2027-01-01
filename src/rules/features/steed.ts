@@ -2,22 +2,27 @@
 // The browser moves it (client/steed/ride.ts), because it goes where people can't walk, and tells where it is a few times a second. Here that is checked, and others see the rider glide there.
 import type { Adventure } from '../adventure';
 import { far, round } from '../numbers';
-import { cleanName } from '../protocol';
-import { crosses, passable, stands, STEED_FAST, STEED_PRICE } from '../steed';
+import { cleanName } from '../names';
+import { crosses, overPond, passable, roomNear, stands, STEED_FAST, STEED_PRICE } from '../steed';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { besideSpirit } from './stump-spirit-stage';
 
 /** To one person: whether they have it. back: they couldn't be where they said, so they are here, and off it. riders: who rides right now, by number, to everyone. */
+/** came: to whoever traveled on it, where they and it are now. */
 /** name: what they call it. bought: right now, so the old spirit hands over the whistle. */
-export type SteedNews = { own: boolean; name?: string; bought?: true } | { back: true } | { riders: readonly number[] };
+export type SteedNews = { own: boolean; name?: string; bought?: true } | { back: true } | { came: { x: number; z: number; way: number } } | { riders: readonly number[] };
 
 /** What someone may be ahead of what is allowed, in tiles, for messages that come unevenly, and for how many seconds without a message they still count as riding. */
 const SLACK = 3.2, QUIET = 1.6;
+/** How much farther someone may come down who gets off over a pond: from the middle of the largest lake to its shore. */
+const LEAP = 40;
 /** The rules take so many steps to where someone said that they are, about as long as until the next message. */
 const GLIDES = 7;
-interface Ride { x: number; z: number; way: number; at: number; left: number }
+/** After a journey their browser may still say for so long that they are where they left, and is believed to ride on while it draws the new place. In milliseconds. */
+const LATE = 3000;
+interface Ride { x: number; z: number; way: number; at: number; left: number; /** Until when places far away are only late news from before a journey. */ late?: number }
 const rides = new WeakMap<Player, Ride>(), told = new WeakMap<Adventure, string>();
 const ridersOf = (adventure: Adventure) => [...adventure.players.values()].filter(player => rides.has(player)).map(player => player.id);
 const noteOf = (adventure: Adventure, player: Player) => `steed:${adventure.key(player)}`;
@@ -37,6 +42,17 @@ const isPlace = (x: unknown, z: unknown): x is number => typeof x === 'number' &
 
 /** On foot from here on. A bridge and the rim of a cliff are no places to put something, so `moveTo` would take them away from there. */
 const getOff = (adventure: Adventure, player: Player, x: number, z: number) => { rides.delete(player); if (stands(adventure.land, x, z)) adventure.carry(player, x, z, player.facing); else adventure.moveTo(player, x, z); };
+
+export const isRider = (player: Player) => rides.has(player);
+/** Puts someone somewhere else, such as beside a waystone. Whoever rides stays on their mount and takes it along. stone: what stands there and needs its room. */
+export function bring(adventure: Adventure, player: Player, at: { x: number; z: number }, stone?: { x: number; z: number }) {
+  const ride = rides.get(player);
+  if (!ride) { adventure.moveTo(player, at.x, at.z); return; }
+  const { x, z } = roomNear(adventure.land, at, stone), way = round(stone ? Math.atan2(x - stone.x, z - stone.z) + 0.6 : ride.way), { now } = adventure;
+  rides.set(player, { x, z, way, at: now + LATE - QUIET * 1000, left: 0, late: now + LATE });
+  adventure.carry(player, x, z, way);
+  adventure.news('steed', { came: { x, z, way } } satisfies SteedNews, player);
+}
 
 export const steed: Feature = {
   gear: true,
@@ -68,7 +84,8 @@ export const steed: Feature = {
     }
     if (!isPlace(x, z) || !ownsSteed(adventure, player) || isDown(adventure, player)) return;
     // As it is, because right beside a rock a rounded place could lie in it.
-    const to = { x, z: z as number }, ride = rides.get(player), from = ride ?? player, most = SLACK + STEED_FAST * Math.min(QUIET, ride ? (adventure.now - ride.at) / 1000 : 0);
+    const to = { x, z: z as number }, ride = rides.get(player), from = ride ?? player, most = SLACK + STEED_FAST * Math.min(QUIET, ride ? Math.max(0, adventure.now - ride.at) / 1000 : 0) + (ride && off === true && overPond(land, ride.x, ride.z) ? LEAP : 0);
+    if (ride?.late && adventure.now < ride.late && far(ride, to) > most) return;
     // It comes up beside whoever stands right at a wall or a tree, but not behind that.
     // No jumping ahead, no place where it couldn't stand, and through no wall.
     if (far(from, to) > most || !passable(land, to.x, to.z) || !(ride ? crosses(land, from, to) : land.reaches(from, to))) {

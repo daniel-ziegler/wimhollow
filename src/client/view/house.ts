@@ -6,7 +6,7 @@ import { fallsTo } from '../../rules/roofs';
 import { DECK, isArched, WINDOWS, type Cut, type Style } from '../../rules/house';
 import { outlineOf, partNamed, WHOLE } from '../../rules/floor-parts';
 import type { Form } from '../../rules/wall-forms';
-import { COLORS, INK } from './palette';
+import { COLORS } from './palette';
 import { bare, fine, join, part, put } from './shapes';
 import { board, soft, type Tones } from './soft';
 import { runOf } from './yard';
@@ -15,8 +15,10 @@ import { archLeaf, archShape, archWindow } from './arched';
 import { onRoof, strawOn, strawRidge, strawUnder } from './house-roof';
 
 const { woods, teals, golds, iron } = COLORS;
-/** How high a wall is. */
-export const TALL = 1.75;
+/** How high a wall is. A story is a hair higher (STORY in rules/flights.ts), and what hangs on walls goes by it too (hungAt in rules/furniture.ts). */
+export const TALL = 2.19;
+/** How high a door is with its beam. The wall goes on over it. */
+export const DOOR = 1.84;
 /** How high what is left of one is, where it would hide the room that you are in. */
 export const LOW = 0.3;
 const QUARTER = Math.PI / 2, BEAM = 0.13;
@@ -44,6 +46,8 @@ export const LOOKS: { readonly [S in Style]: Look } = {
 };
 /** A style and a design in one word, such as 'oak.glass', and for a window also its own style, such as 'oak.round.cream' (skinOf in rules/house.ts). */
 const lookOf = (skin: string) => { const [style, cut = '', frame = style] = skin.split('.') as [Style, Cut?, Style?]; return { ...LOOKS[style], style, cut, frame }; };
+/** How many rows of bricks or logs, of large slabs and of planks a wall has. */
+const BRICKS = 9, SLABS = 3, PLANKS = 10;
 /** From 0 to 1, always the same for the same numbers. */
 export const roll = (a: number, b: number) => { const k = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return k - Math.floor(k); };
 export const shade = (color: number, by: number) => new THREE.Color(color).multiplyScalar(by).getHex();
@@ -54,15 +58,15 @@ export const box = (w: number, h: number, d: number, tones: Tones, [x, y, z]: re
 // ---- walls ----
 interface Hole { /** How far beside the middle. */ at: number; half: number; low: number; high: number; /** Its bars, upright and level, as shares of it. */ bars: readonly number[]; rungs: readonly number[] }
 const HOLES: { readonly [C in (typeof WINDOWS)[number]]: readonly Hole[] } = {
-  '': [{ at: 0, half: 0.28, low: 0.78, high: 1.36, bars: [0], rungs: [0.03] }],
-  wide: [{ at: 0, half: 0.37, low: 0.86, high: 1.36, bars: [-0.34, 0.34], rungs: [] }],
-  tall: [{ at: 0, half: 0.21, low: 0.4, high: 1.42, bars: [0], rungs: [-0.35, 0.35] }],
-  twin: [-1, 1].map(s => ({ at: s * 0.195, half: 0.115, low: 0.68, high: 1.38, bars: [], rungs: [0.1] })),
-  round: [{ at: 0, half: 0.27, low: 0.76, high: 1.3, bars: [0], rungs: [0] }],
-  shut: [{ at: 0, half: 0.19, low: 0.78, high: 1.36, bars: [0], rungs: [0.03] }],
-  cottage: [{ at: 0, half: 0.235, low: 0.72, high: 1.38, bars: [0], rungs: [-0.33, 0.33] }],
-  arched: [{ at: 0, half: 0.28, low: 0.7, high: 1.43, bars: [], rungs: [] }],
-  lattice: [{ at: 0, half: 0.3, low: 0.78, high: 1.36, bars: [], rungs: [] }],
+  '': [{ at: 0, half: 0.28, low: 0.96, high: 1.66, bars: [0], rungs: [0.03] }],
+  wide: [{ at: 0, half: 0.37, low: 1.04, high: 1.66, bars: [-0.34, 0.34], rungs: [] }],
+  tall: [{ at: 0, half: 0.21, low: 0.5, high: 1.76, bars: [0], rungs: [-0.35, 0.35] }],
+  twin: [-1, 1].map(s => ({ at: s * 0.195, half: 0.115, low: 0.88, high: 1.7, bars: [], rungs: [0.1] })),
+  round: [{ at: 0, half: 0.27, low: 1.02, high: 1.56, bars: [0], rungs: [0] }],
+  shut: [{ at: 0, half: 0.19, low: 0.96, high: 1.66, bars: [0], rungs: [0.03] }],
+  cottage: [{ at: 0, half: 0.235, low: 0.9, high: 1.68, bars: [0], rungs: [-0.33, 0.33] }],
+  arched: [{ at: 0, half: 0.28, low: 0.88, high: 1.73, bars: [], rungs: [] }],
+  lattice: [{ at: 0, half: 0.3, low: 0.96, high: 1.66, bars: [], rungs: [] }],
 };
 export const PANE: Tones = [0x9fd4e2, 0xbfe6e6, 0xe6f8ea];
 interface Bit { a: number; b: number; low: number; high: number; deep: number; tones: Tones; by: number; /** Whether a gap shows at each end: not where it goes on in the next piece of wall. */ open: readonly [boolean, boolean] }
@@ -149,25 +153,26 @@ export function windowAlone(skin: string, form: Form): THREE.BufferGeometry {
   const look = lookOf(skin), { long, at, bend } = runOf(form), deep = bend ? 0.33 : 0.25;
   return join(holesOf(look.cut, bend).map(h => { const [x, z, turn] = at(long / 2 + h.at); return put(join([...windowShape(h, look.cut, deep, framed(look)), ...filled(h, look.cut, deep - 0.01, look.bar)]), [x, 0, z], [0, turn, 0]); }));
 }
-/** low: only its very bottom, where the whole wall would hide the room that you are in (low.ts). */
-export function wallShape(skin: string, form: Form, pane: boolean, low = false): THREE.BufferGeometry {
-  const look = lookOf(skin), { style, cut, wall, tones, trim, base } = look, { long, at, bend } = runOf(form), top = TALL - BEAM, bits: Bit[] = [], faces: Smooth[] = [], dark = tones.map(([deep]): Tones => [shade(deep, 0.7), shade(deep, 0.8), shade(deep, 0.95)]);
+/** low: only its very bottom, where the whole wall would hide the room that you are in (low.ts). over: only what goes on over a door that is this long, along x. */
+export function wallShape(skin: string, form: Form, pane: boolean, low = false, over = 0): THREE.BufferGeometry {
+  const look = lookOf(skin), { style, cut, wall, tones, trim, base } = look, { long, at, bend } = over ? { long: over, at: (far: number): [number, number, number] => [far - over / 2, 0, 0], bend: 0 } : runOf(form), top = TALL - BEAM, bits: Bit[] = [], faces: Smooth[] = [], dark = tones.map(([deep]): Tones => [shade(deep, 0.7), shade(deep, 0.8), shade(deep, 0.95)]);
   const rail = (low: number, high: number, deep: number, of = trim) => bits.push({ a: 0, b: long, low, high, deep, tones: of, by: 1, open: [false, false] });
   const plaster = (low: number, deep: number) => faces.push({ low, high: top, deep, tones: tones[0]! });
   const feet = (low: number) => { bits.push(...course(long, 0.33, 0, 0, low / 2, 0.2, [base], 1), ...course(long, 0.4, 0.5, low / 2, low, 0.2, [base], 2)); };
   if (low) { const of = wall === 'bricks' || wall === 'slabs' || wall === 'field' || wall === 'logs' ? tones[0]! : wall === 'plaster' || wall === 'timber' ? trim : base; rail(0, LOW - 0.07, 0.1, dark[0]); bits.push(...course(long, 0.33, 0, 0, (LOW - 0.07) / 2, 0.19, [of], 1), ...course(long, 0.4, 0.5, (LOW - 0.07) / 2, LOW - 0.07, 0.19, [of], 2)); }
-  else if (wall === 'bricks') { rail(0, top, 0.1, dark[0]); const rows = 7; for (let i = 0; i < rows; i++) bits.push(...course(long, 0.5, i % 2 ? 0.5 : 0, i * top / rows, (i + 1) * top / rows, 0.17, tones, i + 3)); }
-  else if (wall === 'slabs') { rail(0.12, top, 0.12, dark[0]); rail(0, 0.13, 0.2, base); for (let i = 0; i < 2; i++) bits.push(...course(long, 1, i ? 0.5 : 0, i ? 0.87 : 0.13, i ? top : 0.87, 0.16, tones, i + 3, 0.04)); }
+  else if (wall === 'bricks') { rail(0, top, 0.1, dark[0]); const rows = BRICKS; for (let i = 0; i < rows; i++) bits.push(...course(long, 0.5, i % 2 ? 0.5 : 0, i * top / rows, (i + 1) * top / rows, 0.17, tones, i + 3)); }
+  else if (wall === 'slabs') { rail(0.12, top, 0.12, dark[0]); rail(0, 0.13, 0.2, base); const h = (top - 0.13) / SLABS; for (let i = 0; i < SLABS; i++) bits.push(...course(long, 1, i % 2 ? 0.5 : 0, 0.13 + i * h, 0.13 + (i + 1) * h, 0.16, tones, i + 3, 0.04)); }
   else if (wall === 'plaster') { plaster(0.5, 0.12); rail(0, 0.5, 0.1, dark[0]); bits.push(...course(long, 0.25, 0, 0, 0.5, 0.17, [trim], 5)); rail(0.5, 0.58, 0.21); }
-  else if (wall === 'planks') { feet(0.2); rail(0.2, top, 0.1, dark[0]); const rows = 8, h = (top - 0.2) / rows; for (let i = 0; i < rows; i++) bits.push(...course(long, 1, roll(i, 4) * 0.8 + 0.1, 0.2 + i * h, 0.2 + (i + 1) * h, 0.15, tones, i + 3, 0.07)); }
-  else if (wall === 'logs') { rail(0, top, 0.1, dark[0]); const rows = 7; for (let i = 0; i < rows; i++) bits.push(...course(long, 1, i % 3 ? 0 : 0.5, i * top / rows, (i + 1) * top / rows, i % 2 ? 0.17 : 0.19, tones, i + 3, 0.12)); }
+  else if (wall === 'planks') { feet(0.2); rail(0.2, top, 0.1, dark[0]); const rows = PLANKS, h = (top - 0.2) / rows; for (let i = 0; i < rows; i++) bits.push(...course(long, 1, roll(i, 4) * 0.8 + 0.1, 0.2 + i * h, 0.2 + (i + 1) * h, 0.15, tones, i + 3, 0.07)); }
+  else if (wall === 'logs') { rail(0, top, 0.1, dark[0]); const rows = BRICKS; for (let i = 0; i < rows; i++) bits.push(...course(long, 1, i % 3 ? 0 : 0.5, i * top / rows, (i + 1) * top / rows, i % 2 ? 0.17 : 0.19, tones, i + 3, 0.12)); }
   else if (wall === 'timber') { feet(0.2); plaster(0.2, 0.12); rail(0.2, 0.31, 0.18); rail(0.6, 0.69, 0.17); bits.push({ a: long / 2 - 0.05, b: long / 2 + 0.05, low: 0.31, high: 0.6, deep: 0.165, tones: trim, by: 1, open: [true, true] }, { a: long / 2 - 0.05, b: long / 2 + 0.05, low: 0.69, high: top, deep: 0.165, tones: trim, by: 1, open: [true, true] }); }
   // Smooth, on a foot of round stones.
   else if (wall === 'stucco') { rail(0, 0.2, 0.12, dark[0]); bits.push(...course(long, 0.28, 0.4, 0, 0.21, 0.23, [base], 4, 0.2)); plaster(0.2, 0.14); }
   // Rows of stones of different heights and lengths.
-  else if (wall === 'field') { rail(0, top, 0.1, dark[0]); let y = 0; for (const [i, share] of [0.21, 0.15, 0.19, 0.14, 0.18, 0.13].entries()) { const high = y + share * top; bits.push(...course(long, i % 2 ? 0.34 : 0.5, [0, 0.45, 0.6, 0.2, 0.75, 0.4][i]!, y, high, i % 2 ? 0.165 : 0.18, tones, i + 3, 0.18)); y = high; } }
+  else if (wall === 'field') { rail(0, top, 0.1, dark[0]); let y = 0; for (const [i, share] of [0.165, 0.12, 0.15, 0.115, 0.145, 0.105, 0.11, 0.09].entries()) { const high = y + share * top; bits.push(...course(long, i % 2 ? 0.34 : 0.5, [0, 0.45, 0.6, 0.2, 0.75, 0.4, 0.15, 0.55][i]!, y, high, i % 2 ? 0.165 : 0.18, tones, i + 3, 0.18)); y = high; } }
   else { const high = style ? 0.2 : 0.37; feet(high); rail(high, top, 0.08, dark[0]); bits.push(...course(long, style ? 0.33 : 0.25, 0, high, top, 0.13, tones, 6, style ? 0.16 : 0.05)); if (!style) rail(0.37, 0.46, 0.18); }
   if (low) rail(LOW - 0.07, LOW, 0.21); else rail(top, TALL, 0.23);
+  if (over) { for (const q of bits) q.low = Math.max(q.low, DOOR); for (const f of faces) f.low = Math.max(f.low, DOOR); bits.splice(0, bits.length, ...bits.filter(q => q.high - q.low > 0.02)); }
   const made: THREE.BufferGeometry[] = [], gap = 0.006, middle = long / 2;
   const holes = pane && !low ? holesOf(cut, bend) : [];
   for (const q of holes.reduce((all, h) => pierced(all, middle + h.at, h), bits)) {
@@ -193,12 +198,13 @@ export type Half = -1 | 0 | 1;
 /** The beam over a door is a look of its own, because it never moves. The one over a double door is stronger, and its two halves meet at a stone with a gem. */
 export function doorBeam(skin: string, long: number, half: Half = 0) {
   const look = lookOf(skin), { trim, base, cut } = look;
-  if (isArched(cut)) return join(archShape(look, long, half));
-  if (!half) return join([box(long + 0.02, 0.15, 0.28, trim, [0, TALL - 0.055, 0], 0, 0.94)]);
+  const over = wallShape(look.style, 0, false, false, long);
+  if (isArched(cut)) return join([over, ...archShape(look, long, half)]);
+  if (!half) return join([over, box(long + 0.02, 0.15, 0.28, trim, [0, DOOR - 0.055, 0], 0, 0.94)]);
   const mid = half * long / 2;
-  return join([box(long + 0.02, 0.2, 0.3, trim, [0, TALL - 0.04, 0], 0, 0.94), box(long * 0.62, 0.07, 0.34, trim, [half * long * 0.19, TALL + 0.09, 0], 0, 1.06),
+  return join([over, box(long + 0.02, 0.2, 0.3, trim, [0, DOOR - 0.04, 0], 0, 0.94), box(long * 0.62, 0.07, 0.34, trim, [half * long * 0.19, DOOR + 0.09, 0], 0, 1.06),
     // Each half draws half of the stone.
-    box(0.14, 0.32, 0.38, base, [mid - half * 0.07, TALL - 0.02, 0], 0, 1.05), bare(put(part(new THREE.OctahedronGeometry(0.075), golds[1]!), [mid, TALL, 0.2], [0, 0, 0], [0.9, 1.15, 0.5])), bare(put(part(new THREE.OctahedronGeometry(0.075), golds[1]!), [mid, TALL, -0.2], [0, 0, 0], [0.9, 1.15, 0.5]))]);
+    box(0.14, 0.32, 0.38, base, [mid - half * 0.07, DOOR - 0.02, 0], 0, 1.05), bare(put(part(new THREE.OctahedronGeometry(0.075), golds[1]!), [mid, DOOR, 0.2], [0, 0, 0], [0.9, 1.15, 0.5])), bare(put(part(new THREE.OctahedronGeometry(0.075), golds[1]!), [mid, DOOR, -0.2], [0, 0, 0], [0.9, 1.15, 0.5]))]);
 }
 /** What fills a door of another design than planks. at: how far from its hinge. */
 function leafOf(cut: Cut, wide: number, high: number, door: Tones, bar: Tones, metal: Tones, at: (far: number) => number): THREE.BufferGeometry[] {
@@ -220,7 +226,7 @@ function leafOf(cut: Cut, wide: number, high: number, door: Tones, bar: Tones, m
 }
 /** half: with the other half of a double door at that end, both are one wide gate with its handles in the middle, and each turns at its outer side. */
 export function doorShape(skin: string, open: boolean, long: number, low = false, half: Half = 0): THREE.BufferGeometry {
-  const look = lookOf(skin), { style, cut, trim, bar, door, base } = look, high = low ? LOW + 0.05 : TALL - (half ? 0.14 : 0.13), metal: Tones = style === '' ? [shade(iron, 0.7), iron, shade(iron, 1.3)] : [shade(door[0], 0.8), door[0], door[1]];
+  const look = lookOf(skin), { style, cut, trim, bar, door, base } = look, high = low ? LOW + 0.05 : DOOR - (half ? 0.14 : 0.13), metal: Tones = style === '' ? [shade(iron, 0.7), iron, shade(iron, 1.3)] : [shade(door[0], 0.8), door[0], door[1]];
   if (isArched(cut) && !low) {
     const side = half || 1, hinge = half ? -side * (long / 2 - 0.15) : -(long / 2 - 0.145), at = (far: number) => side * far, { parts, wide } = archLeaf(cut, long, half, hinge, at, look, metal);
     parts.push(...[-0.07, 0.07].map(z => soft(new THREE.SphereGeometry(0.04, 10, 8).translate(at(wide - 0.085), 0.74, z), [golds[0], golds[1], golds[2]])));
@@ -243,15 +249,19 @@ export function doorShape(skin: string, open: boolean, long: number, low = false
 
 // ---- floors ----
 export type P = readonly [number, number];
-/** under: the dark bed that the boards lie on, which shows at the rim of a floor. line: a line between two boards, which runs along x or z. */
+/** under: the bed that the boards lie on, which shows at the rim of a floor. line: a line between two boards, which runs along x or z. */
 interface Slab { x0: number; x1: number; z0: number; z1: number; color: number; under?: true; line?: 'x' | 'z' }
 /** Half of the gap between two boards, in tiles, how far the bed lies below their tops, and how wide the shape of a line is before the ink paint widens it. */
 const JOINT = 0.0025, SUNK = 0.006, THIN = 0.004;
-/** The color of an ink line around these colors, as `lineOf` in ink.ts mixes it. */
-const inked = (...colors: number[]) => { const all = new THREE.Color(0); for (const c of colors) all.add(new THREE.Color(c).multiplyScalar(0.29 / colors.length)); return new THREE.Color(INK).lerp(all, 0.67).getHex(); };
+/** The lines between boards: how wide they are beside other ink lines, and how bright beside the boards. Narrower than this they break into dots on screens with large points. */
+const LINE_WIDE = 0.7, LINE_LIGHT = 0.5;
+/** How bright the ink paint makes a line of this width, see `vFine` in ink.ts. */
+const inkLight = (wide: number) => { const t = THREE.MathUtils.smoothstep(wide, 0.6, 0.95); return 0.42 * (1 - t) + 0.194 * t; };
+/** The color between those of the boards, which the lines and the bed have. */
+const between = (skin: string) => { const { ground: [, main, other] } = lookOf(skin); return new THREE.Color(main).lerp(new THREE.Color(other), 0.5).getHex(); };
 /** The boards on a square of this size, from 0 on. They go on in the next one. */
 function boards(skin: string, side = 1): Slab[] {
-  const { style, cut, floor, ground: [, main, other] } = lookOf(skin), g = JOINT / side, all: Slab[] = [{ x0: 0, x1: side, z0: 0, z1: side, color: inked(main, other), under: true }];
+  const { style, cut, floor, ground: [, main, other] } = lookOf(skin), g = JOINT / side, all: Slab[] = [{ x0: 0, x1: side, z0: 0, z1: side, color: between(skin), under: true }];
   const add = (x0: number, x1: number, z0: number, z1: number, color: number) => all.push({ x0: x0 * side, x1: x1 * side, z0: z0 * side, z1: z1 * side, color });
   if (cut === 'wide') for (let i = 0; i < 3; i++) add(i / 3 + g, (i + 1) / 3 - g, 0, 1, shade(i === 1 ? other : main, [1, 1, 0.95][i]!));
   // Blocks of three strips, by turns along and across.
@@ -271,7 +281,7 @@ function boards(skin: string, side = 1): Slab[] {
 const flat = (line: readonly P[], color: number, top = 0.05) => part(new THREE.ExtrudeGeometry(new THREE.Shape(line.map(([x, z]) => new THREE.Vector2(x, z))), { depth: 0.05, bevelEnabled: false }).rotateX(QUARTER), color, 0, top, 0);
 /** The same with the lines between them. A board that ends right at the edge goes on in the next square, so it has no line there. */
 function pattern(skin: string, side = 1): Slab[] {
-  const all = boards(skin, side), { ground: [, main, other] } = lookOf(skin), color = new THREE.Color(main).lerp(new THREE.Color(other), 0.5).getHex(), lines = new Map<string, Slab>();
+  const all = boards(skin, side), color = between(skin), lines = new Map<string, Slab>();
   const out = (v: number, way: number) => (v <= 0 || v >= side ? v : v + way * JOINT);
   const add = (line: 'x' | 'z', at: number, from: number, to: number) => {
     const a = Math.min(side - THIN, Math.max(0, at - THIN / 2)), b = a + THIN, key = [line, at, from, to].map(v => (typeof v === 'number' ? v.toFixed(3) : v)).join();
@@ -287,16 +297,19 @@ function pattern(skin: string, side = 1): Slab[] {
 /**
  * One piece of a pattern with this outline, on a floor this high. `place` says where a point of the pattern lies.
  * Ink lines around the boards themselves would be cut off by the next board, which left dots. So boards have none, and the lines lie flat on top:
- * shapes that only the ink paint draws, because they face down, and that it widens to both sides, so they are as wide as other ink lines at any zoom.
+ * shapes that only the ink paint draws, because they face down, and that it widens to both sides, so they keep their width at any zoom.
  */
 function lay(line: readonly P[], { x0, x1, z0, z1, color, under, line: runs }: Slab, place: (p: P) => P, top = 0.05): THREE.BufferGeometry {
   if (!under && !runs) return bare(flat(line, color, top));
   const shape = runs ? part(new THREE.ShapeGeometry(new THREE.Shape(line.map(([x, z]) => new THREE.Vector2(x, z)))).rotateX(QUARTER), color, 0, top + 0.003, 0) : flat(line, color, top - SUNK);
-  const at = shape.getAttribute('position'), out = shape.getAttribute('aOut'), way = new THREE.Vector3(), mid: P = [(x0 + x1) / 2, (z0 + z1) / 2], [mx, mz] = place(mid), [ax, az] = place(runs === 'z' ? [mid[0] + 1, mid[1]] : [mid[0], mid[1] + 1]);
+  const at = shape.getAttribute('position'), out = shape.getAttribute('aOut'), paint = shape.getAttribute('color').array as Float32Array, way = new THREE.Vector3(), mid: P = [(x0 + x1) / 2, (z0 + z1) / 2], [mx, mz] = place(mid), [ax, az] = place(runs === 'z' ? [mid[0] + 1, mid[1]] : [mid[0], mid[1] + 1]);
+  // The camera looks along x and z at once, from above, so what is wide that way looks narrower. These lines get wider, to look alike.
+  const wide = LINE_WIDE * (runs ? 1 + 0.15 * (ax - mx + az - mz) ** 2 : 1);
+  if (runs) for (let i = 0; i < paint.length; i++) paint[i]! *= LINE_LIGHT / inkLight(wide);
   for (let i = 0; i < out.count; i++) {
-    if (runs) way.set(ax - mx, 0, az - mz).multiplyScalar((at.getX(i) - mx) * (ax - mx) + (at.getZ(i) - mz) * (az - mz) < 0 ? -1 : 1);
+    if (runs) way.set(ax - mx, 0, az - mz).multiplyScalar(wide * ((at.getX(i) - mx) * (ax - mx) + (at.getZ(i) - mz) * (az - mz) < 0 ? -1 : 1));
     // The line of the bed goes only to the sides, so that the boards of the next floor cover it.
-    else { way.fromBufferAttribute(out, i).setY(0); if (way.lengthSq() > 1e-6) way.normalize(); }
+    else { way.fromBufferAttribute(out, i).setY(0); if (way.lengthSq() > 1e-6) way.setLength(wide); }
     out.setXYZ(i, way.x, 0, way.z);
   }
   return shape;
@@ -365,7 +378,7 @@ export function slabShape(skin: string, slanted: boolean, ends = '0000'): THREE.
 }
 /** The large stairs, up toward -z from the ground to the next story, with a rail on each side that stands on the steps. They are narrow enough to stand between walls. */
 export function flightShape(style: Style, slanted: boolean): THREE.BufferGeometry {
-  const { base, trim, tones, ground: [deep, main], floor } = LOOKS[style], long = slanted ? 2 * Math.SQRT2 : 3, full = slanted ? Math.SQRT2 : 1, wide = full - 0.3, parts: THREE.BufferGeometry[] = [], steps = 8, run = long - LANDING, each = run / steps, tread: Tones = floor === 'boards' ? [deep, main, shade(main, 1.12)] : [base[1], main, shade(main, 1.05)], body = tones[0]!;
+  const { base, trim, tones, ground: [deep, main], floor } = LOOKS[style], long = slanted ? 2 * Math.SQRT2 : 3, full = slanted ? Math.SQRT2 : 1, wide = full - 0.3, parts: THREE.BufferGeometry[] = [], steps = 10, run = long - LANDING, each = run / steps, tread: Tones = floor === 'boards' ? [deep, main, shade(main, 1.12)] : [base[1], main, shade(main, 1.05)], body = tones[0]!;
   for (let i = 0; i < steps; i++) {
     const front = long / 2 - i * each, high = (i + 1) * STORY / steps;
     parts.push(box(wide - 0.06, high - 0.05, each + 0.004, body, [0, (high - 0.05) / 2, front - each / 2], 0, 0.9 + (i % 3) * 0.06), box(wide, 0.06, each + 0.04, tread, [0, high - 0.025, front - each / 2 + 0.02]));
@@ -432,10 +445,10 @@ function risenWall(style: Style, half: number, tops: readonly [number, number, n
     return all;
   }
   piece(-half, half, foot, high, 0.09, [dark, dark, dark], 1, true);
-  if (wall === 'bricks') rows(top / 7, 0.5, i => (i % 2 ? 0.5 : 0), 0.17);
-  else if (wall === 'slabs') rows(0.74, 1, i => (i % 2 ? 0.5 : 0), 0.16, 0.04);
-  else if (wall === 'planks') rows((top - 0.2) / 8, 1, i => roll(i, 4) * 0.8 + 0.1, 0.15, 0.07);
-  else if (wall === 'logs') rows(top / 7, 1, i => (i % 3 ? 0 : 0.5), 0.18, 0.12);
+  if (wall === 'bricks') rows(top / BRICKS, 0.5, i => (i % 2 ? 0.5 : 0), 0.17);
+  else if (wall === 'slabs') rows((top - 0.13) / SLABS, 1, i => (i % 2 ? 0.5 : 0), 0.16, 0.04);
+  else if (wall === 'planks') rows((top - 0.2) / PLANKS, 1, i => roll(i, 4) * 0.8 + 0.1, 0.15, 0.07);
+  else if (wall === 'logs') rows(top / BRICKS, 1, i => (i % 3 ? 0 : 0.5), 0.18, 0.12);
   else if (wall === 'field') rows(0.28, 0.42, i => [0, 0.45, 0.6, 0.2, 0.75, 0.4][i % 6]!, 0.17, 0.18);
   else for (const q of course(long, style ? 0.33 : 0.25, 0, 0, 1, 0.13, tones, 6, style ? 0.16 : 0.05)) piece(q.a - half + 0.006, q.b - half - 0.006, foot, high, 0.13, q.tones, q.by);
   return all;

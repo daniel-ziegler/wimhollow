@@ -114,8 +114,8 @@ function meet(a: Box, b: Box, spare = HAIR): boolean {
 /** How far a point is from a box, 0 inside. */
 function farFromBox(box: Box, at: Spot) { const { x, z } = into(box, at); return Math.hypot(Math.max(0, Math.abs(x) - box.wide), Math.max(0, Math.abs(z) - box.deep)); }
 
-/** How high the middle of a hanging piece is, so that it stays on a wall 1.75 tall. */
-const hungAt = (id: PieceId) => (isSill(id) ? 0.7 : 1.52 - roomOf(id).high);
+/** How high the middle of a hanging piece is, so that it stays on a wall 2.19 tall (TALL in client/view/house.ts) and right under a window. */
+const hungAt = (id: PieceId) => (isSill(id) ? 0.88 : 1.8 - roomOf(id).high);
 /** What hangs under a window, where other things that hang need a wall without one. */
 export const isSill = (id: PieceId) => partOf(id) === 'flowerbox';
 /** How high over the ground a piece is. */
