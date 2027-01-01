@@ -36,7 +36,7 @@ export const nicks: Feature = {
     const { now, players, land } = adventure, tell = (news: NickNews) => adventure.news('nicks', news);
     for (const imp of impsIn(adventure).values()) {
       const nick = nickOf(imp.kind, imp.rank);
-      if (!nick || imp.mild || imp.target === null || imp.state === 'dead' || imp.rests || (!isFrom('elite', imp.rank) && !isLower(land.map, imp))) continue;
+      if (!nick || imp.mild || imp.fit?.most === 1 || imp.target === null || imp.state === 'dead' || imp.rests || (!isFrom('elite', imp.rank) && !isLower(land.map, imp))) continue;
       let mind = minds.get(imp);
       if (!mind) minds.set(imp, mind = { next: now + nick.every * (0.5 + adventure.random()), lands: 0, who: 0, shot: false, last: 0 });
       if (mind.lands) {
@@ -44,7 +44,7 @@ export const nicks: Feature = {
         if (imp.state === 'stunned' && !mind.shot) { mind.lands = 0; continue; }
         if (now < mind.lands) continue;
         const who = players.get(mind.who); mind.lands = 0;
-        if (who && (mind.shot || far(who, imp) < kindOf(imp).radius + NICKS.near + NICKS.slack) && land.canShoot(imp, who, 0.05) && nickPlayer(adventure, who, nick.harm * tempoOf(imp.kind).rests * (NICKS.less[imp.kind] ?? 1) * NICKS.much * (isFinal(imp.kind, imp.rank) ? 1 : harderBy('damage', Math.min(5, imp.rank))))) tell({ t: 'hit', by: imp.id, who: who.id });
+        if (who && (mind.shot || far(who, imp) < kindOf(imp).radius + NICKS.near + NICKS.slack) && land.canShoot(imp, who, 0.05) && nickPlayer(adventure, who, nick.harm * (imp.fit?.harm ?? 1) * tempoOf(imp.kind).rests * (NICKS.less[imp.kind] ?? 1) * NICKS.much * (isFinal(imp.kind, imp.rank) ? 1 : harderBy('damage', Math.min(5, imp.rank))))) tell({ t: 'hit', by: imp.id, who: who.id });
         continue;
       }
       if (now < mind.next || !FREE.has(imp.state) || imp.returning) continue;
