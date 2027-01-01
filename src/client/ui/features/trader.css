@@ -10,6 +10,8 @@
 #wares h2 { margin: 0; text-align: center; font: 600 1.6rem/1.1 Fredoka, sans-serif; color: #fbf3dc; }
 #wares .sub { margin: .1rem 0 .8rem; text-align: center; color: #8fd8c4; }
 #wares .all { display: grid; gap: .8rem; }
+/* Made wider, it shows more of them beside each other. */
+#wares.sized .all { grid-template-columns: repeat(auto-fill, minmax(min(23rem, 100%), 1fr)); }
 #wares article { display: grid; grid-template-columns: 6.6rem 1fr; gap: .5rem 1rem; align-items: center; padding: .8rem; border: 3px solid var(--ink); border-radius: 1.4rem; background: #fbf3dc; }
 #wares .art { position: relative; width: 6.6rem; height: 6.6rem; box-sizing: border-box; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 1.3rem 1.3rem 2.2rem 2.2rem; background: #2f7f83; box-shadow: inset 0 .7rem 0 #59b3a4, inset 0 .85rem 0 var(--ink); }
 #wares .art img { width: 5rem; height: 5rem; margin-top: .5rem; object-fit: contain; }
