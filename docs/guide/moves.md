@@ -26,11 +26,13 @@ All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, 
 
 ## Does it jitter?
 
-**Enemies, bosses and animals** have a check of their own: `npm run build && npm run stirs -- --fights "imp;seamantis"`. It lets each of them stand, chase, attack and get hit in 144 pictures a second, and lists which part jumps or shakes, in which move, by how many tiles, and how far it went in the pictures around that one. Without `--fights` it plays all kinds of enemies. `--strips 3` also takes the pictures around the three worst finds. "jolts" come right after a hit has held the picture, are meant, and only show with `--kinds jolts`.
+**Enemies, bosses and animals** have a check of their own: `npm run build && npm run stirs -- --fights "imp;seamantis"`. It lets each of them stand, chase, attack and get hit in 144 pictures a second, and lists which part jumps or shakes, in which move, by how many tiles, and how far it went in the pictures around that one. Without `--fights` it plays all kinds of enemies. `--links "stage=mount-path" --acts rides` follows animals, Wim and characters in any place of the game instead: whoever is wrapped in `known` (`settle.ts`). `--strips 3` also takes the pictures around the three worst finds. "jolts" come right after a hit has held the picture, are meant, and only show with `--kinds jolts`.
 - An enemy's move is drawn from its own beginning and needs to know nothing of the one before: `view/settle.ts` carries every part over, within a few pictures, and faster into a blow (`SETTLES` in `combat.ts`).
 - Arms and legs of two pieces use `bend` from `view/limb.ts`, whose knees and elbows never flip over.
 - `Math.sin(time * (1 + upset))` jumps when `upset` changes. Add up the angle in each picture instead.
 - While a hit holds the picture, time goes on. What a boss does catches up afterwards on a clock of its own (`clock` in `bosses.ts` and `toad.ts`).
+
+**From one move into the next** people go by `Settle` too (`SETTLES` in `people.ts`): a new blow, or a weapon that comes out or goes away, starts from where every part was seen last. What keeps weapons out of the ground (`clears`) turns them at most `TIPS_BY` fast, because the way up changes sides as a staff goes past upright.
 
 **Run this after every change to how something moves:** `npm run build && npm run shakes -- --weapons willow_bow,moonsliver`. Without `--weapons` it plays all of them in about a minute and a half. It holds the button, clicks slowly, uses the right click, walks back and forth, turns, dashes and swings while walking, and writes down where the body, head, hands, feet, scarf and weapon are in every picture.
 
@@ -38,6 +40,7 @@ All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, 
 - **"shakes"**: it went back and forth within a few pictures.
 - **"IN THE FACE"**, **"IN THE COAT"**: a drawn bow went into the face, the hood, the clothes or the feet.
 - The numbers are in the figure's own units, which is 42 tall, and the time is counted from the start of that act. Under 3 nobody sees it. The short stop of a heavy weapon as it hits shows up as a jump and is meant.
+- `--fps 144` takes 144 pictures a second instead of 60. A real jump stays as long there, while a fast strike is spread over more pictures, so this tells the two apart. Pictures that a hit holds still are left out.
 - `--acts "swings,walking"` plays only those, and `--again` reads the last recordings again. They are in `/tmp/shakes/`, one list of places for each picture. `--with over=new` adds something to the address, here a switch that is on trial.
 
 - **Dashes and swings:** `dash into swings` and `dash into right click` go from one into the other, also away from the mouse, and `all around` swings in all eight directions. Between the two, `gait.ts` lets the body lean only as far as the further one asks for (`leans`). Never add the two up.
