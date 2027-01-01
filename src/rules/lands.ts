@@ -215,7 +215,7 @@ export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest
 /** The lands before those that saves may still stand on. The build makes them ahead too, because a move needs the old land and the new one, and making one of them during the move once took longer than the hosting allows. */
 export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2', 'divided-3', 'divided-5', 'divided-6', 'divided-7', 'divided-8', 'divided-9', 'divided-10', 'divided-11', 'divided-12', 'camped-2', 'camped-3', 'camped-4', 'camped-5', 'camped-6', 'camped-7', 'camped-8', 'camped-9'];
 /** Where worlds stay that began before the newest land, which only new worlds get (`goesOn` in server/move-land.ts). */
-export const STAYED = 'divided-13' satisfies LandName;
+export const STAYED: LandName = 'divided-13';
 export type WorldName = keyof typeof WORLDS;
 /** The world everyone plays in, at the plain address: the new map, with the start on a plateau. The one before it, `wide`, keeps its save at ?world=wide. The smaller one that was here before keeps its save at ?world=prototype. The live game on `main` opens the bigger one too since 27 December 2026, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. `intro` is the same with a save of its own: the first 15 minutes were tried there before they came to `wide`. `meadow` is only for test links (?test) and never on a server. */
 export const HOME = 'divided' satisfies WorldName;
