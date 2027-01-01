@@ -6,6 +6,7 @@ import { LESSONS, LEVEL_PATCHES, RESTING, TAUGHT, taughtTo, teacherOf, type Less
 import { teachesTrick } from '../rules/patch-tricks';
 import { WITH_NEEDLE, WITH_PENDANT } from '../rules/teaches';
 import type { Game } from './game';
+import { menderIn } from './mender';
 
 const all = new WeakMap<Game, TeacherNews>();
 export const hearTeacher = (game: Game, news: TeacherNews) => { all.set(game, news); };
@@ -35,4 +36,6 @@ export function wayTo(game: Game, id: RecipeId): string | null {
   return 'One of the first puzzles teaches it once you have a needle.';
 }
 /** She herself, or what stands in for her. */
-export function teacherIn(game: Game): { x: number; z: number } | null { for (const { x, z } of game.land.ofKind('patch_board')) return { x, z }; return null; }
+export const teacherIn = (game: Game): { x: number; z: number } | null => boardIn(game) ?? menderIn(game);
+/** What stands in for her, on test pages. Her own talk is in ui/features/mender.ts. */
+export function boardIn(game: Game): { x: number; z: number } | null { for (const { x, z } of game.land.ofKind('patch_board')) return { x, z }; return null; }
