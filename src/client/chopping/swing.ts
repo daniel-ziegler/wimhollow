@@ -48,7 +48,7 @@ export function ready(up: number, turn: number, now: number, from: Aim | null, l
   const angle = RAISED + Math.sin(now / 420) * 0.03;
   if (from && lift < 1) { const t = smooth(lift); return poseOf(each(DOWN, UP, out3(lift)), arc(angle * t, mix(from.far, 1.05, t), mix(from.high, 0, t), from.tip, t), turn); }
   const t = smooth(up);
-  return poseOf(each(CALM, UP, t), between(SHOULDERED, arc(angle, 1.05, 0, HIGH), t), turn);
+  return poseOf(each(CALM, UP, t), between(SHOULDERED, arc(angle, 1.05, 0, HIGH, 1), t), turn);
 }
 export function swinging(t: number, aim: Aim, turn: number): Pose { const fast = t * (0.35 + 0.65 * t); return poseOf(each(UP, DOWN, smooth(t)), arc(RAISED * (1 - fast), mix(1.05, aim.far, t), mix(0, aim.high, t), aim.tip, 1 - t), turn); }
 /** Off a trunk that is too hard: thrown back and trembling, the body with it, and then lowered. t: from 0 to 1. */

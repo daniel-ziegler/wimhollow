@@ -29,6 +29,6 @@ export class Sowing {
     if (this.fight.busy(person.id, now)) return;
     const k = this.down, wrap = Math.atan2(Math.sin(this.way - shown.facing), Math.cos(this.way - shown.facing)), side = Math.sin(this.strewn / 560 * STREWS * Math.PI);
     person.drawn = Math.min(person.drawn, 1 - k);
-    person.pose = { ...person.pose, turn: shown.facing + wrap * k, lean: 0.42 * k, drop: 2.6 * k, twist: TURNS * side * k, stride: 0.3 * k, arms: [{ up: 0.15 * k, out: 0 }, { up: clamp(0.5 + 0.12 * side) * k, out: 0.55 * k }] };
+    person.pose = { ...person.pose, turn: shown.facing + wrap * k, lean: 0.42 * k, drop: 2.6 * k, twist: TURNS * side * k, stride: 0.3 * k, arms: [{ up: 0.15 * k, out: 0 }, { up: clamp(0.8 + 0.16 * side) * k, out: 0.9 * k }] };
   }
 }
