@@ -1,30 +1,24 @@
-// Furnishing a home. G, or the button with the chair, opens a list of the pieces in your packs with what each is made of. A click on one puts it in your hands, and a click on the ground sets it down.
-// R, the right button and the wheel turn it, X puts it away, and Escape gives up on it. A click on a piece that stands somewhere picks it up again. For fingers a tap moves it, and the buttons do the rest.
-import { isFor, KEY } from '../../keys';
-import { besideWalls, canHave, costOf, FURNITURE_FLOOR, hangs, heightOf, hungOn, into, isBasic, isLittle, nameOf, outOf, PACKS, PACK_IDS, packOf, PARTS, refusalOf, roomOf, standsOf, type Closed, type Pack, type PieceId, type Stands } from '../../../rules/furniture';
+// Furnishing a home, with the pieces that people choose in the building tray (tray.ts), which G opens too. A click on the ground sets down what is in hand.
+// R and the wheel turn it, X puts it away, and Escape gives up on it. A click on a piece that stands somewhere picks it up again. For fingers a tap moves it, and the tray's buttons do the rest.
+import { isFor } from '../../keys';
+import { besideWalls, canHave, costOf, FURNITURE_FLOOR, hangs, heightOf, hungOn, into, isLittle, nameOf, outOf, refusalOf, roomOf, standsOf, type Closed, type PieceId, type Stands } from '../../../rules/furniture';
 import { closedOn, FURNISH_REACH, type FurnishingNews } from '../../../rules/features/furnishing';
-import { holds, itemInfo, listItems } from '../../../rules/items';
+import { holds } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
 import { closedGround, WALL_TURNED, whyRed } from '../why-red';
-import { TRAY, wand } from '../../building';
+import { wand } from '../../building';
 import { fightOf } from '../../fight';
 import { furnishing as mine } from '../../furnishing';
-import { hands } from '../../hands';
 import { Vector3 } from 'three';
 import { meets } from '../../view/features/furnishing';
 import { groundAt } from '../../view/mountain/ground';
 import { floorHigh } from '../../view/decks';
 import { storyOf } from '../../../rules/flights';
-import { drawnIn } from '../drawn';
-import { packUrl, pieceUrl } from '../furniture-pictures';
-import { picture } from '../pictures';
 import type { StartScreen } from './screen';
 import { startTray } from './tray';
 import './furnishing.css';
 
 interface Spot { x: number; z: number }
-const CHAIR = '<svg viewBox="0 0 32 32" fill="#e5cea8" stroke="#1d1830" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M9 4.5q7-3 14 0l-1 12H10z"/><path d="M8 20v8M24 20v8M12 22v5M20 22v5" fill="none" stroke-width="3"/><path d="M6.5 16.5h19v5h-19z" fill="#f5e9d2"/></svg>';
-const CROSS = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" aria-hidden="true"><path d="m9 9 30 30M39 9 9 39"/></svg>';
 /** Pieces go in steps this small, so that two are easy to line up. In tiles. */
 const STEP = 1 / 16;
 /** How long a piece stays hidden at the longest after you moved it, until the server says where it is, in milliseconds. */
@@ -37,17 +31,10 @@ const round = (n: number) => Math.round(n / STEP) * STEP;
 
 export const furnishing: StartScreen = app => {
   const { game } = app, fight = fightOf(game), canvas = document.getElementById('view') as HTMLCanvasElement, hud = document.getElementById('hud')!;
-  const open = document.createElement('button'), box = document.createElement('section'), says = document.createElement('div');
-  open.id = 'furnish'; open.type = 'button'; open.hidden = true; open.setAttribute('aria-label', 'Furnish'); open.title = 'Furnish'; open.innerHTML = `${CHAIR}<kbd>${KEY.furnish}</kbd>`;
-  box.id = 'furniture'; box.hidden = true; box.setAttribute('aria-label', 'Furniture');
+  const says = document.createElement('div');
   says.id = 'furniture-says'; says.hidden = true; says.setAttribute('role', 'status');
-  hud.append(open, box, says);
-  box.innerHTML = `<header><h2>Furnish</h2><button type="button" class="shut" aria-label="Close">${CROSS}</button></header><div class="packs" role="tablist"></div><h3></h3><div class="pieces"></div><footer></footer>`;
-  const list = box.querySelector<HTMLElement>('.pieces')!, tiles = drawnIn(list), last = new Map<string, string>();
-  /** Writes a part of the list only when it changed. */
-  const fill = (part: string, html: string) => { if (last.get(part) !== html) { last.set(part, html); box.querySelector(part)!.innerHTML = html; } };
-
-  let tab: Pack = 'stone', closed: Closed[] = [], looked = -Infinity, mouse: { x: number; y: number } | null = null, touched: { x: number; y: number } | null = null, said = '';
+  hud.append(says);
+  let closed: Closed[] = [], looked = -Infinity, mouse: { x: number; y: number } | null = null, touched: { x: number; y: number } | null = null, said = '';
   const waits = new Map<number, number>();
   /** How the last piece was turned, for the next one: what stands, and what hangs. */
   const lastWay = { stands: 0, hangs: 0 };
@@ -114,7 +101,7 @@ export const furnishing: StartScreen = app => {
   const drop = () => { closedGround.at = null; if (mine.held?.from) for (const id of [mine.held.from, ...kidsOf(mine.held.from).map(t => t.id)]) if (!waits.has(id)) mine.away.delete(id); mine.held = mine.at = mine.why = null; draw(); };
   const wait = (ids: readonly number[]) => { for (const id of ids) { mine.away.add(id); waits.set(id, performance.now() + WAITS_MS); } };
   function take(piece: PieceId) {
-    if (!canMake(piece)) { const tile = box.querySelector(`[data-piece="${piece}"]`); tile?.classList.remove('no'); void (tile as HTMLElement | null)?.offsetWidth; tile?.classList.add('no'); return; }
+    if (!canMake(piece)) return;
     drop();
     const way = lastWay[hangs(piece) ? 'hangs' : 'stands'];
     mine.held = { piece, way, from: 0 };
@@ -124,7 +111,7 @@ export const furnishing: StartScreen = app => {
   function lift(thing: Thing) {
     const at = standsOf(thing)!;
     drop();
-    mine.held = { piece: at.piece, way: at.way, from: thing.id }; const pack = packOf(at.piece); if (!isBasic(pack)) tab = pack;
+    mine.held = { piece: at.piece, way: at.way, from: thing.id };
     for (const id of [thing.id, ...kidsOf(thing.id).map(t => t.id)]) mine.away.add(id);
     settle(at); draw();
   }
@@ -141,8 +128,8 @@ export const furnishing: StartScreen = app => {
     if (mine.why) { says.classList.remove('no'); void says.offsetWidth; says.classList.add('no'); return; }
     const { piece, x, z, way, on } = at;
     if (held.from) { wait([held.from, ...kidsOf(held.from).map(t => t.id)]); app.ask('furnishing', { move: held.from, x, z, way, on }); } else app.ask('furnishing', { put: piece, x, z, way, on });
-    // With the tray the next one like it is in hand at once, as with walls.
-    const again = TRAY && !held.from;
+    // The next one like it is in hand at once, as with walls.
+    const again = !held.from;
     mine.held = mine.at = null;
     if (again && canMake(piece)) mine.held = { piece, way: held.way, from: 0 };
     draw();
@@ -154,36 +141,15 @@ export const furnishing: StartScreen = app => {
     mine.over = null; draw();
   }
   function begin() {
-    // Plain furniture needs no pack, but only the tray has it.
-    if ((!mine.has.packs.length && !TRAY) || busy()) return;
-    if (!mine.has.packs.includes(tab)) tab = mine.has.packs[0] ?? tab;
+    if (busy()) return;
     app.dropTool(); app.aim(null); mine.empties(); app.hold(null);
-    mine.out = true; document.body.classList.add('furnishing'); box.hidden = false; open.setAttribute('aria-pressed', 'true'); looked = -Infinity; draw();
+    mine.out = true; document.body.classList.add('furnishing'); looked = -Infinity; draw();
   }
-  function end() { if (mine.out) drop(); mine.out = false; mine.over = null; document.body.classList.remove('furnishing'); box.hidden = true; says.hidden = true; said = ''; app.pin(says, null); open.setAttribute('aria-pressed', 'false'); mine.shown(); }
+  function end() { if (mine.out) drop(); mine.out = false; mine.over = null; document.body.classList.remove('furnishing'); says.hidden = true; said = ''; app.pin(says, null); mine.shown(); }
 
   mine.hands = { start: begin, stop: end, take, canMake, drop, turn: turnOn, set, putAway, pieceAt };
-  const tray = TRAY ? startTray(app) : null;
-  function draw() {
-    mine.shown();
-    open.hidden = mine.has.packs.length === 0;
-    if (!mine.out) return;
-    const { bag } = game, owned = mine.has.packs.includes(tab), { held } = mine, key = (name: string) => (hands.touch ? '' : `<kbd>${name}</kbd>`);
-    const tile = (piece: PieceId) => {
-      const kept = mine.has.kept[piece] ?? 0;
-      return `<button type="button" data-piece="${piece}" class="${canMake(piece) ? '' : 'poor'}" aria-pressed="${held?.piece === piece}"><img src="${pieceUrl(piece)}" alt="" draggable="false"><b>${nameOf(piece)}</b>${kept ? `<em>${kept} put away</em>` : `<i>${listItems(costOf(piece)).map(([item, of]) => `<span class="${(bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}: you have ${bag[item] ?? 0}">${picture(item, false, true)}${of}</span>`).join('')}</i>`}</button>`;
-    };
-    fill('.packs', PACK_IDS.map(id => `<button type="button" role="tab" data-pack="${id}" class="${mine.has.packs.includes(id) ? '' : 'none'}" aria-selected="${id === tab}" title="${PACKS[id].name} Furniture Pack" aria-label="${PACKS[id].name} Furniture Pack"><img src="${packUrl(id)}" alt="" draggable="false"></button>`).join(''));
-    fill('h3', `${PACKS[tab].name} Furniture Pack${owned ? '' : '<small>Ondalo sells this pack.</small>'}`);
-    tiles.draw(PARTS.map(part => tile(`${tab}_${part}`)));
-    fill('footer', held ? `<button type="button" data-do="turn">${key('R')}Turn</button>${hands.touch ? '<button type="button" data-do="set" class="main">Set down</button>' : ''}<button type="button" data-do="away">${key('X')}Put away</button><button type="button" data-do="back">${key('Esc')}Cancel</button>` : `<p>${hands.touch ? 'Tap' : 'Click'} a piece here to make it, or one in your home to move it.</p>`);
-  }
-  open.addEventListener('click', () => { if (mine.out) end(); else begin(); open.blur(); });
-  box.addEventListener('click', e => {
-    const on = e.target as Element, piece = on.closest<HTMLElement>('[data-piece]')?.dataset.piece, pack = on.closest<HTMLElement>('[data-pack]')?.dataset.pack, act = on.closest<HTMLElement>('[data-do]')?.dataset.do;
-    (document.activeElement as HTMLElement | null)?.blur();
-    if (on.closest('.shut')) end(); else if (piece) { if (mine.held?.piece === piece && !mine.held.from) drop(); else take(piece as PieceId); } else if (pack) { tab = pack as Pack; list.scrollTo(0, 0); draw(); } else if (act === 'turn') turnOn(1); else if (act === 'set') set(); else if (act === 'away') putAway(); else if (act === 'back') drop();
-  });
+  const tray = startTray(app);
+  function draw() { mine.shown(); }
 
   // Before the game's own input hears of it, because a press here must not also mean a blow.
   window.addEventListener('pointerdown', e => {
@@ -195,7 +161,7 @@ export const furnishing: StartScreen = app => {
     if (e.button === 2) { turnOn(1); return; }
     if (mine.held) { follow(); set(); } else { const thing = pieceAt(mouse); if (thing) lift(thing); }
   }, true);
-  window.addEventListener('pointermove', e => { if (mine.out || (TRAY && wand.out)) mouse = e.pointerType === 'mouse' && e.target === canvas ? { x: e.clientX, y: e.clientY } : null; }, true);
+  window.addEventListener('pointermove', e => { if (mine.out || wand.out) mouse = e.pointerType === 'mouse' && e.target === canvas ? { x: e.clientX, y: e.clientY } : null; }, true);
   function follow() { if (mouse && mine.held) { const from = mouse; settle(standAt(mine.held.piece, mine.held.way, high => under(from, high))); } }
 
   let wide = 0;
@@ -216,16 +182,13 @@ export const furnishing: StartScreen = app => {
     },
     news(news) { const told = news as FurnishingNews; if ('packs' in told) { mine.has = told; draw(); mine.heard(); } },
     key(code) {
-      if (tray?.key(code)) return true;
-      if (isFor(code, 'furnish')) { if (mine.out) end(); else begin(); return mine.has.packs.length > 0; }
-      if (!mine.out) return false;
-      if (code === 'Escape') { if (mine.held) drop(); else end(); return true; }
-      if (code === 'KeyQ') { end(); return true; }
-      if (code === 'KeyR') { turnOn(1); return true; }
+      if (tray.key(code)) return true;
+      if (!mine.out) { if (!isFor(code, 'furnish') || !tray.furnishes()) return false; begin(); return true; }
+      // What it picked up. The tray has the other keys.
       if (code === 'KeyX') { putAway(); return true; }
       return false;
     },
-    turn(way) { if (tray?.turn()) return true; if (!mine.out) return false; turnOn(way); return true; },
+    turn(way) { if (tray.turn()) return true; if (!mine.out) return false; turnOn(way); return true; },
     tap(x, z) {
       if (!mine.out) return false;
       const point = touched;
@@ -237,9 +200,9 @@ export const furnishing: StartScreen = app => {
       return thing !== null;
     },
     frame(now) {
-      tray?.frame();
-      // With the tray's button for taking back, the piece under the mouse gets a red mark and its name. Building asks for this before it marks a floor (ui/features/building.ts).
-      const taking = TRAY && !mine.out && wand.out && wand.tool === 'take';
+      tray.frame();
+      // With the button for taking back, the piece under the mouse gets a red mark and its name. Building asks for this before it marks a floor (ui/features/building.ts).
+      const taking = !mine.out && wand.out && wand.tool === 'take';
       if (taking || mine.taking) {
         const thing = taking && mouse && !wand.roofAt(mouse.x, mouse.y) ? pieceAt(mouse) : null, at = thing && standsOf(thing);
         mine.taking = taking; mine.over = at ?? null; name(at ?? null);
