@@ -10,6 +10,9 @@
 :root, #view, :where(button, select, summary, input:is([type="checkbox"], [type="radio"], [type="range"])) { cursor: default; }
 :where(a[href]) { cursor: pointer; }
 [hidden] { display: none !important; }
+/* A phone's browser lays a blue or gray square over whatever a finger taps, in a fight on each swing. Instead, buttons get a little darker. */
+:root { -webkit-tap-highlight-color: transparent; }
+:where(.by-touch) button:active:not(:disabled) { filter: brightness(.9); }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #24504f; overscroll-behavior: none; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
 /* A finger that rests on the interface doesn't mark its words. */
