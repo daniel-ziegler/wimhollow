@@ -31,21 +31,21 @@ export const AMOUNTS = {
   // Golden acorns in the Hollow, see HOLLOW in gathering.ts. Beside those of the first part of it, which `truffleSpots` in crow.ts picks.
   rose_truffle: { caps: 6 },
   moon_moss: { hollow: 6, caps: 2, shelves: 12, 'region-bells': 1 },
-  // Of the crops, each of these is a small patch. Raise PATCHES in wild-crops.ts after a change to them, not SPREAD.
+  // Of the crops, each of these is one find, mostly a single plant (`PATCH` in wild-crops.ts). Becca wants them to be a rarer find everywhere. Raise PATCHES in wild-crops.ts after a change to them, not SPREAD.
   // Tobias wants each to have one home where people know to look for it, and only the carrots also grow a little in the meadow, close to the start. What grows as each kind is in WILD_CROPS in crops.ts.
-  wild_dewberry: { meadow: 24, brook: 7 },
-  wild_starberry: { meadow: 14 },
-  wild_unicorn_carrot: { meadow: 4 },
-  wild_acorn_squash: { giants: 7 },
+  wild_dewberry: { meadow: 14, brook: 4 },
+  wild_starberry: { meadow: 9 },
+  wild_unicorn_carrot: { meadow: 3 },
+  wild_acorn_squash: { giants: 6 },
   // These two are unicorn carrots and bilberries now.
-  wild_elderberry: { birches: 8 },
-  wild_bellsquash: { flowers: 9 },
+  wild_elderberry: { birches: 6 },
+  wild_bellsquash: { flowers: 7 },
   wild_lantern_gourd: {},
   wild_moonmorel: {},
-  wild_bilberry: { hollow: 3, puffs: 3 },
+  wild_bilberry: { hollow: 3, puffs: 2 },
   wild_button_squash: {},
-  wild_buckwheat: { puffs: 7 },
-  wild_heartbeet: { shelves: 7 },
+  wild_buckwheat: { puffs: 4 },
+  wild_heartbeet: { shelves: 6 },
   wild_moon_truffle: {},
 } as const satisfies { readonly [thing: string]: Amounts };
 /** Saved with a world, as the note `gathering:spread`: which round of the amounts it has. */

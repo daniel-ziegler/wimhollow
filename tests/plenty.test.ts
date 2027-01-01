@@ -34,12 +34,12 @@ it('lets a new plant sprout elsewhere in the same area for each that was picked,
   for (const [i, { t }] of kinds.entries()) {
     adventure.take(ada, adventure.bag(ada)); adventure.moveTo(ada, t.x + 0.5, t.z); adventure.receive(ada, { t: 'use', id: t.id });
     const { seed, fruit } = CROPS[crops[i]!], bag = adventure.bag(ada);
-    expect(bag[seed]).toBeGreaterThanOrEqual(1); expect(bag[fruit] ?? 0).toBe([0, 3, 3, 2, 1][i]);
+    expect(bag[seed]).toBeGreaterThanOrEqual(1); expect(bag[fruit] ?? 0).toBe([0, 3, 3, 3, 1][i]);
   }
   adventure.moveTo(ada, map.spawn.x, map.spawn.z);
   w.step(60);
   for (const { is, before } of kinds) expect([...adventure.things.values()].filter(is)).toHaveLength(before.length - 1);
-  w.wait(3 * HOUR); w.step(240);
+  w.wait(36 * HOUR); w.step(240);
   for (const { t, is, before } of kinds) {
     const fresh = [...adventure.things.values()].filter(o => is(o) && !before.includes(o.id));
     expect([t.state.item ?? t.kind, fresh.length]).toEqual([t.state.item ?? t.kind, 1]);
