@@ -16,6 +16,7 @@ import { nearestOn, thingInfo, type Thing } from '../../../rules/things';
 import { floorParts, withBelow } from '../../../rules/floor-parts';
 import { CURVE, DIAGONAL, endsOf, formOf, isAslant, LARGE_CURVE, meets, pathOf, plainOf, STRAIGHT, TURNS, type Form } from '../../../rules/wall-forms';
 import { TRAY, wand, type Aim, type WandTool } from '../../building';
+import { firstRoom, roomNow } from '../../first-room';
 import { soundFiles } from '../../sound-files';
 import { whyHere } from '../../old-puzzles';
 import { closedGround, whyRed } from '../why-red';
@@ -396,6 +397,14 @@ export const building: StartScreen = app => {
   for (const name of ['pointerup', 'pointercancel'] as const) window.addEventListener(name, e => { if (drag?.id === e.pointerId) { e.stopImmediatePropagation(); drag = null; } }, true);
   window.addEventListener('blur', () => { drag = null; });
 
+  /** What the outline of the first room asks for next. The wand changes to it by itself, once each time, so that people can still choose something else. */
+  let asks: string | null = null;
+  const followRoom = () => {
+    const next = wand.out && wand.kit === 'wand' && firstRoom.outline ? roomNow(app.game.land)?.next ?? null : null;
+    if (next === asks) return;
+    asks = next;
+    if (next && wand.tool !== next && !drag) choose(next); else if (drag) asks = null;
+  };
   /** The doors that were shut a moment ago, so that one is heard as it opens. */
   let shut: Set<number> | null = null;
   return {
@@ -423,6 +432,7 @@ export const building: StartScreen = app => {
       const kit = app.held === 'stone_wall' ? 'stone' : 'wand', out = (kit === 'stone' || app.held === 'builders_wand') && !busy();
       if (out && kit !== wand.kit) { wand.kit = kit; choose(TOOLS[kit][0]!); }
       if (out !== wand.out) hold(out);
+      followRoom();
       if (said && performance.now() > said.until) said = null;
       app.pin(says, said ? { x: said.at.x, y: said.high, z: said.at.z, wide } : null);
       // Furniture stands on the floors, so it goes first.

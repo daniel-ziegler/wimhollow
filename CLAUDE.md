@@ -170,6 +170,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Workbench | `crafting.ts` | `crafting.ts` | `crafting.ts` |
 | Enemies leave whoever is chatting alone (`isSpared`, asked in one place for every kind) | `chatting.ts` | | `chatting.ts`. A new window for talking needs a word there |
 | Building with the wand: walls, floors, doors. A stone wall in hand builds stone walls and gates in the same way | `building.ts` | `building.ts`, shapes of the stone ones and the lantern in `client/view/yard.ts` | `building.ts` |
+| The first room on the first trail, an outline to fill in with the wand (`/?stage=first-room`), and what counts as a room, the only place where storage chests go | `first-room.ts`, `../rooms.ts` | `first-room.ts` | `building.ts`, `client/first-room.ts` |
 | Storage chests, dropped things | `storage.ts` | `storage.ts` | `storage.ts`, `chest-window.ts` for an open one |
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
 | The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `view/fire.ts` for its flames, whose base `view/flames.ts` is shared with `pack/field.ts` | `toad.ts` |
