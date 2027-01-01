@@ -60,12 +60,13 @@ export const well: Camp = {
     s.put('hutpatched', -18.4, 4.4, FRONT); s.put('pierlamp', -13.4, 3.2, FRONT); s.put('boat', -20.6, -1.4, FRONT + 0.8);
     s.put('tent', 18.6, 0.6, FRONT); s.put('fire', 16, -4); s.put('pierlamp', 13.6, -3.2, FRONT);
     s.put('smokehut', 4.4, 19.6, FRONT); s.put('fishbarrel', -1.4, 20, FRONT); s.put('pierlamp', 2.6, 14.2, FRONT);
-    const crew = s.squad([['imp', 'veteran', -2.6, 2.6], ['imp', 'scrapper', 2.4, 2.2], ['netter', 'scrapper', 0.4, 3.8]], { near: 7 });
+    // The last number is how much of its health each has: 40% less than it was, because the fights dragged for two people who played it.
+    const crew = s.squad([['imp', 'veteran', -2.6, 2.6, 0.6], ['imp', 'scrapper', 2.4, 2.2, 0.6], ['netter', 'scrapper', 0.4, 3.8, 0.6]], { near: 7 });
     const waves: readonly { at: number; says: string; who: readonly Who[] }[] = [
-      { at: 0.04, says: 'They come from the left!', who: [['imp', 'elite', -15.6, 1.8], ['imp', 'elite', -16.4, 0.4, 0.5], ['imp', 'veteran', -15.4, 3.2]] },
-      { at: 0.32, says: 'From the right! The Bellstilt shoots petals into the ring from far away.', who: [['bellstilt', 'elite', 16, -1.8], ['imp', 'elite', 14.8, -1], ['totter', 'elite', 15.4, -2.8, 0.5], ['imp', 'scrapper', 16.8, -0.6]] },
-      { at: 0.6, says: 'From behind, with nets!', who: [['totter', 'veteran', 1.6, 16.6], ['netter', 'veteran', 0, 16.2], ['imp', 'veteran', 3, 16]] },
-      { at: 0.86, says: 'The last ones, from all sides!', who: [['imp', 'master', 1.4, 16], ['netter', 'elite', -15.6, 1.6], ['imp', 'elite', 15, -1.6, 0.6]] },
+      { at: 0.04, says: 'They come from the left!', who: [['imp', 'elite', -15.6, 1.8, 0.6], ['imp', 'elite', -16.4, 0.4, 0.3], ['imp', 'veteran', -15.4, 3.2, 0.6]] },
+      { at: 0.32, says: 'From the right! The Bellstilt shoots petals into the ring from far away.', who: [['bellstilt', 'elite', 16, -1.8, 0.6], ['imp', 'elite', 14.8, -1, 0.6], ['totter', 'elite', 15.4, -2.8, 0.3], ['imp', 'scrapper', 16.8, -0.6, 0.6]] },
+      { at: 0.6, says: 'From behind, with nets!', who: [['totter', 'veteran', 1.6, 16.6, 0.6], ['netter', 'veteran', 0, 16.2, 0.6], ['imp', 'veteran', 3, 16, 0.6]] },
+      { at: 0.86, says: 'The last ones, from all sides!', who: [['imp', 'master', 1.4, 16, 0.6], ['netter', 'elite', -15.6, 1.6, 0.6], ['imp', 'elite', 15, -1.6, 0.36]] },
     ];
     let risen = 0, next = 0, was = s.now, told = -1, up = false;
     s.says = 'Send the divers away, and then wind the chest up yourselves.';
