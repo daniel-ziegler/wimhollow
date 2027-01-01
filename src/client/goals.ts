@@ -150,8 +150,10 @@ function craftGoal(game: Game, recipe: RecipeId, another = false): Pick<Goal, 't
   const homes = (map.places ? [map.places.firstImps, ...map.places.startImps ?? []] : []).toSorted(([ax, az], [bx, bz]) => far({ x: ax, z: az }) - far({ x: bx, z: bz })).slice(0, 2);
   const places = item === 'glow_gem' ? near('planter', t => cropOf(t) === 'gem') : item === 'branch' ? () => [] : item === 'thistle_tuft' || item === 'pale_silk' ? (): Place[] => homes.map(([x, z]) => ({ x, z, wide: 6, deep: 4, tall: 0.8, count: 12 })) : near('workbench');
   // What the places are about, or people stand among imps and wonder what for.
-  const more = item ? (RECIPES[recipe].needs as Items)[item]! - (bag[item] ?? 0) : 0, text = `Craft ${another ? 'another' : /^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
-  return { ...(item && NAMES[item] ? { short: text, text: `${text}: ${more} more ${wordFor(item, more)}` } : item ? { text } : { short: text, text: `${text} at a workbench` }), crafts: [recipe], places };
+  const text = `Craft ${another ? 'another' : /^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
+  // All of it at once: with one thing at a time, people brought that one and were sent off again for the next.
+  const lacks = [...new Set([item, ...missing])].flatMap(item => { const more = item ? (RECIPES[recipe].needs as Items)[item]! - (bag[item] ?? 0) : 0; return item && NAMES[item] ? [`${more}${bag[item] ? ' more' : ''} ${wordFor(item, more)}`] : []; });
+  return { ...(item && lacks.length === missing.length ? { short: text, text: `${text}: ${listed(lacks)}` } : item ? { text } : { short: text, text: `${text} at a workbench` }), crafts: [recipe], places };
 }
 /** Its key is in there, because people looked for it in the inventory. */
 const sewOn = (what: string) => `Open your Patchwork${hands.touch ? '' : ' (P)'} and sew your ${what} on`;
