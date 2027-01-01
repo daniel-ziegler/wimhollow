@@ -1,6 +1,6 @@
 // What counts as a room: ground with a floor all over it, walls all around it and a door among them. It needs no roof. Becca wants storage chests to stand only in one.
 // Any form of wall, floor and door counts, and stone walls with a gate too. The first room that people are guided to is in features/first-room.ts.
-import { Cuts, enclosed } from './enclosed';
+import { Cuts, enclosed, type Enclosed } from './enclosed';
 import type { Land } from './land';
 import { floorAt, stairsAt, turnedOver, type Spot } from './spots';
 import { thingInfo, type Thing } from './things';
@@ -14,7 +14,9 @@ const isDoor = (thing?: Thing) => thing?.kind === 'door' || thing?.kind === 'sto
 const EDGES = ['wall', 'door', 'stone_wall', 'stone_gate'] as const;
 
 /** What the ground around a spot still lacks to be a room, or null if it is one. */
-export function lacksForRoom(land: Land, at: Spot): Lacks | null {
+export const lacksForRoom = (land: Land, at: Spot): Lacks | null => { const room = roomAt(land, at); return typeof room === 'string' ? room : null; };
+/** The room around a spot, or what the ground there still lacks to be one. */
+export function roomAt(land: Land, at: Spot): Lacks | Enclosed {
   const tile = (x: number, z: number) => [Math.floor(x), Math.floor(z)] as const;
   // Floors go on by themselves up to a slanting or curved wall (floor-parts.ts), so its tile needs none of its own.
   const isFloored = (x: number, z: number) => { const [tx, tz] = tile(x, z); return turnedOver(land, tx, tz).length > 0 || floorAt(land, { x, z }) !== undefined || stairsAt(land, { x, z }) !== undefined; };
@@ -40,7 +42,7 @@ export function lacksForRoom(land: Land, at: Spot): Lacks | null {
   if (gaps) return 'gap';
   for (const wall of around.walls) {
     const [x, z] = wall.split(',').map(Number) as [number, number];
-    if (isDoor(wall.startsWith('#') ? land.things.get(Number(wall.slice(1))) : edge(x, z))) return null;
+    if (isDoor(wall.startsWith('#') ? land.things.get(Number(wall.slice(1))) : edge(x, z))) return around;
   }
   return 'door';
 }

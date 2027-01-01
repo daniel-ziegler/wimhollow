@@ -11,7 +11,7 @@ import { FOR_NOW, type Build } from './build';
 import { freeAt, heal, healthOf, isDown, restsSlowly, SAVES } from './combat';
 import { spiceOn, useSpice } from './seasoned';
 import type { Feature } from './feature';
-import { fedOf, setFed, setSpend, setSpices, setStops, stopEating } from './fed';
+import { fedOf, fromHome, setFed, setSpend, setSpices, setStops, stopEating } from './fed';
 import { ate } from './healing';
 import { HEART_KINDS } from './health';
 import { inCombat } from './in-combat';
@@ -99,10 +99,13 @@ function share(adventure: Adventure, from: Player, friend: Player, food: FoodId,
   adventure.say(friend, `${from.name} shares a ${itemInfo(food).name} with you.`);
 }
 
+/** Something else than food changed what counts for them. */
+export const feelAgain = (adventure: Adventure, player: Player) => work(adventure, player);
 /** Works out what counts at this moment. */
 function work(adventure: Adventure, player: Player) {
   const { eaten } = fedIn(adventure, player), { crits, rages, ...rest } = buffsNow(eaten, adventure.now), spices = eaten.flatMap(e => (e.until > adventure.now ? spicesIn(e.season).filter(isTrick) : [])), { health, most } = healthOf(adventure, player);
-  const next: Buffs = { ...rest, ...(crits && { crits: crits + (isNight(adventure.moment) ? NIGHT_CRITS : 0) }), ...(rages && health < most / 2 && { rages }) };
+  const next: { [B in BuffId]?: number } = { ...rest, ...(crits && { crits: crits + (isNight(adventure.moment) ? NIGHT_CRITS : 0) }), ...(rages && health < most / 2 && { rages }) };
+  for (const [buff, power] of Object.entries(fromHome(player).buffs) as [BuffId, number][]) next[buff] = (next[buff] ?? 0) + power;
   setSpices(player, spices);
   if (spices.includes('cloudberry')) adventure.land.leaps.set(player, SPICE.airy); else adventure.land.leaps.delete(player);
   if (JSON.stringify(next) === JSON.stringify(fedOf(player))) return;

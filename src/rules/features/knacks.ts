@@ -2,6 +2,7 @@
 import type { Adventure } from '../adventure';
 import { CRAFT_IDS, isKnack, KNACKS, levelAt, NO_FLOW, pickedWith, SWAP, type Flow, type KnackId } from '../professions';
 import type { Player } from '../world';
+import { fromHome } from './fed';
 import type { Feature } from './feature';
 import { flowOf, growsOf, paceOf } from './found';
 import { keepPicked, learnedOf, pickedBy, tellLearned } from './skills';
@@ -16,18 +17,20 @@ export interface FlowNews { flow: Flow }
 export interface WaveNews { wave: { by: number; x: number; z: number } }
 const tell = (adventure: Adventure, player: Player) => adventure.news('knacks', { picked: pickedBy(adventure, player) }, player);
 const told = new WeakMap<Player, Flow>();
+/** With what they took along from their house, which also counts in a fight. */
+const quickOf = (adventure: Adventure, player: Player) => paceOf(adventure, player) * (1 + fromHome(player).walks);
 
 export const knacks: Feature = {
   gear: true,
   joined(adventure, player) {
-    told.delete(player); player.quick = paceOf(adventure, player); adventure.grow(player, growsOf(adventure, player));
+    told.delete(player); player.quick = quickOf(adventure, player); adventure.grow(player, growsOf(adventure, player));
     adventure.news('knacks', { pace: player.quick }, player);
     tell(adventure, player);
     for (const craft of CRAFT_IDS) if (craft !== 'cooking') tellLearned(adventure, player, craft);
   },
   step(adventure) {
     for (const player of adventure.players.values()) {
-      const pace = paceOf(adventure, player), flow = flowOf(adventure, player), was = told.get(player) ?? NO_FLOW;
+      const pace = quickOf(adventure, player), flow = flowOf(adventure, player), was = told.get(player) ?? NO_FLOW;
       if (pace !== player.quick) { player.quick = pace; adventure.news('knacks', { pace }, player); }
       if (flow.chain !== was.chain || flow.net !== was.net || flow.beat !== was.beat) { told.set(player, flow); adventure.news('knacks', { flow: { ...flow } }, player); }
       adventure.grow(player, growsOf(adventure, player));
