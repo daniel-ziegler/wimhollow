@@ -38,6 +38,7 @@ import { seaMap } from '../coast/line';
 import { bankMap } from '../coast/bank';
 import { Drops, endingAtRims } from '../coast/drops';
 import { campLight, inItsArea } from './camp-ground';
+import { withoutOlderPath } from './older-path';
 import { CLUMPS } from './rocks';
 import { riverBand, riverStones, shoreAt } from './river';
 import { Pieces } from '../pieces';
@@ -285,7 +286,7 @@ export class ForestView implements LandView {
   private readonly market: Market | null = null;
 
   constructor(private land: Land) {
-    this.wild = inItsArea(wholeHollow(ontoBridges(endingAtRims(land.map.wild!)))); pathsAre(land.map, this.wild.path);
+    this.wild = inItsArea(wholeHollow(withoutOlderPath(land.map, ontoBridges(endingAtRims(land.map.wild!))))); pathsAre(land.map, this.wild.path);
     this.away = this.lookFrom.clone().negate();
     this.right = new THREE.Vector3().crossVectors(this.away, new THREE.Vector3(0, 1, 0)).normalize();
     this.up = new THREE.Vector3().crossVectors(this.right, this.away);
@@ -499,7 +500,7 @@ export class ForestView implements LandView {
     const { map } = this.land;
     if (!map.mountain || open === this.pathed) return;
     this.pathed = open;
-    this.wild = inItsArea(wholeHollow(ontoBridges(endingAtRims(open ? withMountainPath(map, map.wild!) : map.wild!)))); pathsAre(map, this.wild.path);
+    this.wild = inItsArea(wholeHollow(withoutOlderPath(map, ontoBridges(endingAtRims(open ? withMountainPath(map, map.wild!) : map.wild!))))); pathsAre(map, this.wild.path);
     const { data, width } = this.place.image as { data: Uint8Array; width: number }, start = this.margin * CHUNK, chunks = new Set<Chunk>();
     for (const [x, z] of mountainPath(map)) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) {
       const tx = Math.floor(x) + a, tz = Math.floor(z) + b, chunk = this.chunks.get(this.key(Math.floor(tx / CHUNK), Math.floor(tz / CHUNK)));
