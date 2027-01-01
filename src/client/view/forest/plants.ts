@@ -33,6 +33,15 @@ export const FIRST_LYING = PLANTS.length - LYING;
 
 export interface Bed { data: Uint16Array<ArrayBuffer>; /** How many to draw for 0, 1, 2... plants on each tile. */ upTo: number[] }
 
+/** Writes the first plants of a bed into what the graphics chip gets, those closest to the camera first. They look the same in any order, but what is hidden behind another one is then left out before its color is worked out, and grass stands so close that this was most of the work. toward: where the camera looks from. */
+export function nearestFirst(data: Uint16Array, count: number, toward: { x: number; z: number }, into: Uint16Array) {
+  const near = new Float64Array(count), far = 65535 * 2;
+  // One number for each: how far back it stands, and behind the point which one it is.
+  for (let i = 0; i < count; i++) near[i] = Math.round(far - data[i * NUMBERS]! * toward.x - data[i * NUMBERS + 1]! * toward.z) + i / count;
+  near.sort();
+  for (let n = 0; n < count; n++) { const from = Math.round((near[n]! % 1) * count) * NUMBERS; for (let k = 0; k < NUMBERS; k++) into[n * NUMBERS + k] = data[from + k]!; }
+}
+
 type Flowers = readonly [kind: PlantKind, color: number, thick: number];
 const MEADOW: readonly Flowers[] = [['lupin', 0, 0.6], ['lupin', 1, 0.6], ['foxglove', 0, 0.5], ['daisy', 0, 0.75], ['daisy', 1, 0.6], ['wild', 0, 0.65], ['wild', 1, 0.65], ['poppy', 0, 0.6], ['iris', 0, 0.4], ['iris', 1, 0.4]];
 const SHADY: readonly Flowers[] = [['iris', 1, 0.35], ['foxglove', 1, 0.3], ['daisy', 0, 0.3], ['wild', 0, 0.3]];
