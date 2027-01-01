@@ -102,5 +102,11 @@ export function crosses(land: Land, from: { x: number; z: number }, to: { x: num
   }
   return false;
 }
+/** Where it comes together again with its rider: on open ground as close to `at` as there is room for all of it, and not with a part of it in `stone`. */
+export function roomNear(land: Land, at: { x: number; z: number }, stone?: { x: number; z: number }): { x: number; z: number } {
+  const fits = (x: number, z: number) => land.isFree(x, z) && !land.bathes({ x, z }) && (!stone || hypot(x - stone.x, z - stone.z) > 2.4) && RING.every(([dx, dz]) => passable(land, x + dx * 1.7, z + dz * 1.7)) && crosses(land, at, { x, z });
+  for (let far = 0; far < 7; far += 0.4) for (let i = 0; i < (far ? 16 : 1); i++) { const x = at.x + Math.sin(i * Math.PI / 8) * far, z = at.z + Math.cos(i * Math.PI / 8) * far; if (fits(x, z)) return { x, z }; }
+  return at;
+}
 /** Whether it can be here, on top of low stones too. */
 export const passable = (land: Land, x: number, z: number) => land.isFree(x, z) || onLake(land, x, z) || ((holds(land, x, z) || nearsWater(land, x, z)) && !land.steep(x, z) && !land.beyond(x, z) && !around(land, x, z).stops);

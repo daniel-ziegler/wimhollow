@@ -12,6 +12,7 @@ import type { Feature } from './feature';
 import { isOnOwn } from './guide-steps';
 import { isMistCleared } from './mist';
 import { besideStone } from './revive';
+import { bring } from './steed';
 import { besideTrader } from './trader';
 import { clearViews, waystoneGround } from './views';
 
@@ -100,7 +101,7 @@ export function power(adventure: Adventure, player: Player, id: WaystoneId) {
 }
 const placeOf = (adventure: Adventure, id: WaystoneId) => adventure.thingsOf('waystone').find(t => t.state.stone === id);
 function go(adventure: Adventure, player: Player, id: WaystoneId) { if (placeOf(adventure, id) && canGo(mineOf(adventure, player), id)) takeTo(adventure, player, id); }
-/** They dissolve here and come together again there, unless they fight, ride or lie down. Says whether they are on their way. */
+/** They dissolve here and come together again there, unless they fight, sit in a canoe or lie down. Whoever rides takes their mount along. Says whether they are on their way. */
 export function takeTo(adventure: Adventure, player: Player, to: WaystoneId | Spot): boolean {
   const { going } = worldOf(adventure);
   if (going.has(player) || isDown(adventure, player)) return false;
@@ -118,7 +119,7 @@ function arrive(adventure: Adventure, player: Player, to: WaystoneId | Spot) {
   const stone = typeof to === 'string' ? placeOf(adventure, to) : undefined, spot = typeof to === 'string' ? null : to;
   if ((stone || spot) && !isDown(adventure, player) && !isRiding(adventure, player)) {
     const at = stone ? besideStone(adventure, player, stone) : adventure.land.nearestFree(spot!.x, spot!.z);
-    adventure.moveTo(player, at.x, at.z);
+    bring(adventure, player, at, stone);
     keepSafe(adventure, player, ARRIVES);
   }
   adventure.news('waystones', { who: player.id, now: 'arrives' } satisfies WaystoneNews);
