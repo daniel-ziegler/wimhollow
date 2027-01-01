@@ -38,3 +38,11 @@ const rests = new WeakMap<Player, number>();
 export const restOf = (player: Player): number => rests.get(player) ?? 1;
 /** Only for spices.ts. */
 export const setRest = (player: Player, faster: number) => { if (faster === 1) rests.delete(player); else rests.set(player, faster); };
+
+/** heals: so much more healing from all that they give. walks: so much faster on foot. */
+export interface FromHome { buffs: Buffs; heals: number; walks: number }
+const NO_HOME: FromHome = { buffs: NOTHING, heals: 0, walks: 0 }, home = new WeakMap<Player, FromHome>();
+/** What they took along from their house (houses.ts), which comes on top of what food does. */
+export const fromHome = (player: Player): FromHome => home.get(player) ?? NO_HOME;
+/** Only for houses.ts, which then calls `feelAgain` of food.ts. */
+export const setFromHome = (player: Player, now: FromHome) => { home.set(player, now); };
