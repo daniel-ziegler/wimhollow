@@ -12,7 +12,7 @@ import { areDensPlanned, densOf, impsIn, rouse } from './combat';
 import { luckyFind } from './drops';
 import type { Feature } from './feature';
 import { hides } from './gathering';
-import { isHidden } from './views';
+import { isHidden, scenerySeenFrom } from './views';
 import { spotOf, standsOf, VILLAGE, VILLAGES, villageOf, type Village } from './villages';
 
 /** One thing to stand in an area: its look, how far from the middle, which way in radians, and its quarter turns. */
@@ -110,8 +110,8 @@ const stands = new WeakMap<object, { x: number; z: number }>();
 function signAt({ land }: Adventure, home: { readonly x: number; readonly z: number }) {
   let at = stands.get(home);
   if (!at) {
-    const around = ASIDE.flatMap(r => Array.from({ length: r ? 12 : 1 }, (_, i) => ({ x: home.x + Math.sin(i * Math.PI / 6) * r, z: home.z + Math.cos(i * Math.PI / 6) * r })));
-    const shown = around.filter(o => (o.x === home.x && o.z === home.z || land.isFree(o.x, o.z, 0.7)) && SHOWS.every(([across, high]) => !isHidden(land, beside(o, across, 0), high)));
+    const around = ASIDE.flatMap(r => Array.from({ length: r ? 12 : 1 }, (_, i) => ({ x: home.x + Math.sin(i * Math.PI / 6) * r, z: home.z + Math.cos(i * Math.PI / 6) * r }))), trees = scenerySeenFrom(land, home, 8);
+    const shown = around.filter(o => (o.x === home.x && o.z === home.z || land.isFree(o.x, o.z, 0.7)) && SHOWS.every(([across, high]) => !isHidden(land, beside(o, across, 0), high, trees)));
     const clear = shown.filter(o => !isInTheWay(land, o)), { x, z } = clear.find(o => !isInSomething(land, o)) ?? clear[0] ?? shown[0] ?? home;
     stands.set(home, at = { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
   }
