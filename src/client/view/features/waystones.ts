@@ -128,7 +128,8 @@ function live(game: Game): Scene {
         const rides = isRidden(game, who), gone = max(0.001, arrives ? 1 - between(0.3, 1, k) : between(0.22, 0.95, k)), lift = 0.28 * (arrives ? 1 - between(0.4, 1, k) : between(0, 0.9, k));
         // The mount goes with its rider, and its drawing (steed.ts) moves both.
         if (rides) taken.set(who, { gone, lift, leaves: !arrives }); else { taken.delete(who); person.pose = { ...person.pose, gone, lift }; }
-        person.drawn = 0;
+        // What is in their hand goes to their back before they come apart.
+        person.drawn = arrives ? 0 : Math.min(person.drawn, 1 - between(0, 0.22, k));
         let way = used.get(who);
         if (!way) { used.set(who, way = spare.pop() ?? new Way()); way.begin(); group.add(way.group); }
         way.group.visible = k > 0 && k < 1;
