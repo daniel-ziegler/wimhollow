@@ -106,11 +106,11 @@ it('leads to a puzzle for each weapon, and sells the way there only to whoever m
   // Everyone sees only the recipe of their next level.
   adventure.learnFor(you, 'golden_thread'); expect(adventure.recipesOf(you).filter(threadLevel)).toEqual(['golden_thread_4']);
 
-  // Fights go on teaching patches while puzzles are left. Whoever left out a single one learned nothing new through all the last levels.
+  // Fights teach no patches by chance on this land: levels and puzzles bring those that people pick (tests/patch-ways.test.ts).
   lift(adventure, you, 9); for (const { id } of PATCH_STEPS) openStep(adventure, you, id);
   const patches = () => recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && adventure.hasLearned(you, id)).length, before = patches();
   for (let i = 0; i < 200; i++) trickle(adventure, you);
-  expect(patches()).toBeGreaterThan(before + 3);
+  expect(patches()).toBe(before);
 });
 
 it('sells the Spirit Mount once, only to whoever brought the soup, and lets nobody ride where it can’t go', () => {
