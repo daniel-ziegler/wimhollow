@@ -1,7 +1,7 @@
 // The Pandragon, half dragon and half red panda. Its body is one long shape that bends along a curve, from the neck to the tip of its tail, and its head, paws, wings and
 // flowers sit on that curve. A pose says where the curve runs and where its paws are, and it goes from one pose to the next.
 import * as THREE from 'three';
-import { slump } from './boss-stunned';
+import { slump, type Crown } from './boss-stunned';
 import { GUARD } from '../../../rules/features/bosses/alike';
 import { PANDA } from '../../../rules/features/bosses/pandragon';
 import { BossFigure, lerp, over, Springy, type P } from './boss-figure';
@@ -90,6 +90,7 @@ export class PandragonFigure extends BossFigure {
     this.flowers = BLOOMS.map((_, i) => { const j = this.joint(this.inside); this.add(j, kinds[i % 2]!); return j; });
   }
   get core(): Core { return { on: this.chest, at: [0, 0, 0], wide: 0.95 }; }
+  get crown(): Crown { return { on: this.head, at: [0, 0.3, 0.3], up: 2.1, wide: 1.25 }; }
   /** Its body changes its shape all the time, so that is drawn by itself. */
   override fuse() { fuse(this.group, [this.body]); return this; }
   /** How many of these points it hides from the camera, all in the world. from: the way to the camera, 1 long. */

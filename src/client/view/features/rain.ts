@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
+import { inCave } from '../../old-puzzles';
 import { SEEN_GLSL } from '../coast/line';
 import { Batch, custom, ON_GROUND } from '../ink';
 import { heightAt, HEIGHTS_GLSL } from '../mountain/ground';
@@ -18,6 +19,8 @@ const WATER = 0xa6d6dc, PALE = 0xe2f6f8, SOFT = 0x7fbcc0;
 const STEP = { ground: 0.5, puddle: 0.42 }, FAST = 7;
 /** One hop into a puddle: how long it takes in milliseconds, how high in the figure's units, and when feet leave the ground and land again. */
 const HOP = { takes: 620, high: 8.5, up: 0.24, down: 0.72 };
+/** How long the rain takes to go as you walk into a cave, in seconds. */
+const FADES = 0.35;
 /** Someone hops into a puddle once, and again only after so long out of any, in milliseconds. So walking along its edge is no row of hops. */
 const DRY_FOR = 900;
 /** A step on wet ground: how far ahead of the middle and to the side the foot comes down, in tiles, how wide its ring gets, how much bigger its drops are than others, and how much of the walking speed they take along. */
@@ -42,7 +45,7 @@ vec2 around(vec2 own, vec2 middle, vec2 wide) { return middle + (fract(own - mid
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), puddles = new Puddles(() => game.land), feet = new Map<number, Feet>();
-  const uniforms = { ...PICTURE, uSeconds: { value: 0 }, uPale: { value: new THREE.Color(PALE) } };
+  const uniforms = { ...PICTURE, uRain: { value: 0 }, uSeconds: { value: 0 }, uPale: { value: new THREE.Color(PALE) } };
   // Thin lines across the whole picture, all slanted one way. Two sorts: long ones close by, and short faint ones further off.
   const streaks = new THREE.Mesh(cards(STREAKS.most), custom(/* glsl */`${SHARED} out vec2 vAt; flat out float vStrong;
 void main() { float close = step(.62, aOwn.z), fast = mix(15., 21., close)*(.92 + .16*aOwn.w); vec2 wide = uWide + 3., middle = vec2(dot(uAt, uAcross), dot(uAt, uUpward));
@@ -71,7 +74,7 @@ void main() { float beat = uSeconds/.62 + aOwn.z*7., turn = floor(beat), wide = 
   marks.renderOrder = onSea.renderOrder = 2; streaks.renderOrder = 40;
   const ball = () => new THREE.SphereGeometry(1, 9, 7), drops = new Batch(bare(part(ball(), WATER)), true), hoop = (thick: number, color: number) => new Batch(bare(part(new THREE.TorusGeometry(1, thick, 5, 40).rotateX(Math.PI / 2).scale(1, 0.3, 1), color)), true), rings = hoop(0.04, WATER), small = hoop(0.1, SOFT);
   group.add(streaks, marks, onSea, drops.group, rings.group, small.group);
-  let flying: Drop[] = [], growing: Ring[] = [];
+  let flying: Drop[] = [], growing: Ring[] = [], open = 1;
   const place = (x: number, y: number, z: number, size: number, tall = size) => new THREE.Matrix4().makeScale(size, tall, size).setPosition(x, y, z);
 
   /** Water jumps up around someone's feet. way: where they go, or null for all around. big: from 0 to 1. */
@@ -87,14 +90,18 @@ void main() { float beat = uSeconds/.62 + aOwn.z*7., turn = floor(beat), wide = 
   const ring = (x: number, z: number, wide: number, lasts = 0.75, small = false) => growing.push({ small, x, y: heightAt(x, z) + 0.03, z, age: 0, lasts, wide });
 
   // The land that is drawn last sets it, as with `under` in bits.ts.
-  pools.strike = (x, z, big) => { const pool = SKY.uWet.value > 0.35 ? puddles.at(x, z) : null; if (!pool) return false; splash(x, z, null, big); ring(x, z, reach(pool, x, z), 0.85); ring(x, z, reach(pool, x, z) * 0.6, 0.65); return true; };
+  pools.strike = (x, z, big) => { const pool = SKY.uWet.value > 0.35 && !inCave(game) ? puddles.at(x, z) : null; if (!pool) return false; splash(x, z, null, big); ring(x, z, reach(pool, x, z), 0.85); ring(x, z, reach(pool, x, z) * 0.6, 0.65); return true; };
 
   return {
     group, early: true, grounded: true,
     welcome() { puddles.forget(); feet.clear(); flying = []; growing = []; },
     onLand() { puddles.forget(); },
     frame(now, elapsed) {
-      const rain = SKY.uRain.value, wet = SKY.uWet.value, s = Math.min(elapsed, 100) / 1000, me = game.me?.shown;
+      const s = Math.min(elapsed, 100) / 1000, me = game.me?.shown, within = inCave(game);
+      // No rain and no puddles under the ground. It fades as the dark around the room does.
+      open = clamp(open + (within ? -1 : 1) * s / FADES);
+      const rain = SKY.uRain.value * open, wet = within ? 0 : SKY.uWet.value;
+      uniforms.uRain.value = rain;
       streaks.visible = marks.visible = onSea.visible = rain > 0.01;
       const { uAt: { value: at }, uWide: { value: { x: wide, y: tall } } } = PICTURE, room = Math.sqrt(Math.min(2.2, wide / tall) / 1.6);
       streaks.geometry.instanceCount = Math.min(STREAKS.most, Math.round(STREAKS.each * 16 * room)); splashes.instanceCount = Math.min(MARKS.most, Math.round(MARKS.each * tall * room));

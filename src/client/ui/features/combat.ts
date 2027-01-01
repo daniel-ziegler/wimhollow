@@ -5,6 +5,7 @@ import { WEAPONS } from '../../../rules/features/combat';
 import { kinOf } from '../../../rules/features/combat';
 import { isQuiver, listItems } from '../../../rules/items';
 import { SKY } from '../../view/sky';
+import { inCave } from '../../old-puzzles';
 import { fightOf } from '../../fight';
 import { allyBars } from '../../ally-bars';
 import { Later } from '../../seen';
@@ -174,7 +175,7 @@ export const combat: StartScreen = app => {
         if (h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 1 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }], 600);
       }
       if (chimes && revivedFor(fight, app.game.you, now) > REVIVE.rise) { chimes = false; sounds.play({ t: 'woke', who: app.game.you }, app.game); }
-      sounds.rain(SKY.uRain.value); soundFiles.around(app.game, now);
+      sounds.rain(SKY.uRain.value * (inCave(app.game) ? 0.3 : 1)); soundFiles.around(app.game, now);
       damage.frame(now); stacks.frame(now); eyes();
       trying?.frame();
       const played = pretend.share === null ? null : Math.max(1, Math.floor(fight.most * pretend.share + 1e-6)), health = played ?? healthShown(fight, app.game.you, now);

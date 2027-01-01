@@ -398,7 +398,7 @@ function reason(why: Why): string {
   const { name } = ITEMS[why.item];
   switch (why.k) {
     case 'full': return `no room for more patches on the ${name}`;
-    case 'loop': return `no loop there on the ${name}`;
+    case 'loop': return `the ${name} has no place for it there`;
     case 'penalty': return `already a penalty on the ${name}`;
     case 'useless': return `nothing to improve on the ${name}`;
     case 'touches': return `touches a ${name}`;
@@ -407,7 +407,7 @@ function reason(why: Why): string {
     case 'dark': return `a ${name} lies directly above it`;
     case 'calm': return `a ${name} lies in its line`;
     case 'twice': return `another ${name} already does this here`;
-    case 'has': return `the ${name} already has ${why.elements.map(e => ELEMENTALS[e].name).join(' and ')}${why.takenBy?.length ? `. Remove its ${why.takenBy.map(item => ITEMS[item].name).join(' or ')} to use this one` : ''}`;
+    case 'has': return `the ${name} already has ${[...new Set(why.elements)].map(e => ELEMENTALS[e].name).join(' and ')}${why.takenBy?.length ? `. Remove its ${why.takenBy.map(item => ITEMS[item].name).join(' or ')} to use this one` : ''}`;
     case 'lacks': return `no ${why.stats.map(s => STATS[s]).join(', ').replace(/, (?=[^,]*$)/, ' or ')} on the ${name}`;
   }
 }
@@ -417,7 +417,7 @@ export const whyText = (why: Why) => { const fix = remedy(why); return plainOf(`
 function remedy(why: Why): string | null {
   switch (why.k) {
     case 'full': return `Take a patch off the ${ITEMS[why.item].name}, or point it at other gear`;
-    case 'loop': return `Point its arrow into one of the loops on the ${ITEMS[why.item].name}`;
+    case 'loop': return `Point its arrow into one of the places for patches on the ${ITEMS[why.item].name}`;
     case 'penalty': case 'useless': case 'lacks': return 'Point it at other gear';
     case 'touches': case 'another': case 'pointed': case 'dark': case 'calm': case 'twice': return `Move it away from the ${why.k === 'twice' ? 'other one' : ITEMS[why.item].name}`;
     // Which element patch has to go stands in the reason itself.
