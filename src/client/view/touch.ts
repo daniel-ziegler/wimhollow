@@ -34,15 +34,20 @@ export function hasCome(edge: readonly Spot[], dir: number, { x, z }: Spot, radi
 /** News that says how everything is now, so a newer one must never be shown before an older one. */
 const isState = (feature: FeatureName, news: unknown) => feature === 'stacks' && (news as { t?: string }).t === 'on';
 
+/** How a boss stands and what it does right now. Its later ones don't wait for a hit, or it would stand still until then. So one that waited is left out once a newer one has shown, or the boss would jump back to it for a moment. */
+const ofBoss = (news: unknown) => { const t = (news as { t?: string } | null)?.t; return t === 'boss' || t === 'toad'; };
+
 class Touch {
   private readonly flying = new Map<string, Flying>();
   private kept: Kept[] = [];
   private open: Kept | null = null;
+  /** When news of how a boss stands last came without waiting, by feature. */
+  private readonly newest = new Map<FeatureName, number>();
   constructor(private readonly game: Game) {}
 
   /** Somebody's shot is on its way, or about to leave. The newest of the same name counts. */
   flies(by: number, shot: string, flying: Flying) { this.flying.set(`${by} ${shot}`, flying); }
-  clear() { this.flying.clear(); this.kept = []; this.open = null; fightOf(this.game).awaited_.clear(); }
+  clear() { this.flying.clear(); this.newest.clear(); this.kept = []; this.open = null; fightOf(this.game).awaited_.clear(); }
 
   /** Takes in news. Returns whether it is kept for later. */
   takes(feature: FeatureName, news: unknown, now: number): boolean {
@@ -54,6 +59,7 @@ class Touch {
       return true;
     }
     if (m.met !== undefined) { this.open = null; return true; }
+    if (!this.open && ofBoss(news)) { this.newest.set(feature, now); return false; }
     if (!this.open) { const older = isState(feature, news) ? this.kept.findLast(k => k.news.some(n => isState(n.feature, n.news))) : undefined; older?.news.push({ feature, news }); return older !== undefined; }
     this.open.news.push({ feature, news }); return true;
   }
@@ -63,7 +69,7 @@ class Touch {
     const due = this.kept.filter(k => k !== this.open && this.touches(k, now)); if (!due.length) return;
     this.kept = this.kept.filter(k => !due.includes(k)); this.waits();
     const fight = fightOf(this.game); fight.lands = true;
-    try { for (const { news } of due) for (const n of news) shows(n.feature, n.news); } finally { fight.lands = false; }
+    try { for (const { news, since } of due) for (const n of news) if (!ofBoss(n.news) || since >= (this.newest.get(n.feature) ?? -1)) shows(n.feature, n.news); } finally { fight.lands = false; }
   }
   private waits() { const { awaited_ } = fightOf(this.game); awaited_.clear(); for (const { who } of this.kept) for (const one of 'all' in who ? who.all : [who]) if ('imp' in one) awaited_.add(one.imp); }
   private touches({ flying, who, since }: Kept, now: number): boolean {

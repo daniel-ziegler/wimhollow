@@ -124,7 +124,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   coresOf(game).bosses.push(() => (figure?.group.visible ? figure.core : silk?.group.visible ? silk.core : null));
   /** What her scissors, and those of her shadow, leave in the air. */
   let cutter: BladeTrail | null = null, twinCutter: BladeTrail | null = null, glow: BladeGlow | null = null, light: LightTrail | null = null;
-  let figure: BossFigure | null = null, silk: SilkFigure | null = null, open = false, news: Boss | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 }, clock = 0, clocked = '', thawed = 9, airborne = false, rises = 0, held = 0;
+  let figure: BossFigure | null = null, silk: SilkFigure | null = null, open = false, news: Boss | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 }, clock = 0, clocked = '', lived = 0, thawed = 9, airborne = false, rises = 0, held = 0;
   // News comes ten times a second. In between it goes from where it was said to be last to where it is now, at an even speed.
   let before = { x: 0, z: 0, facing: 0 }, gap = 100;
   let shove = { x: 0, z: 0, size: 0 }, thump = 9, hard = 0, fell = false, shown = '';
@@ -614,7 +614,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         thawed = fight.frozen ? 0 : thawed + seconds;
         const { act } = news, runs = news.more.runs === true, share = fight.frozen && !runs ? 0 : 1 - Math.exp(-seconds * (runs ? 60 : news.more.air ? 14 + 46 * Math.min(1, thawed / 0.16) ** 2 : 18)), was = { ...at }, goal = between(now);
         // Its own clock, so that news which comes a little early or late doesn't make a move jump.
-        const told = news.age + Math.min(0.3, (now - heard) / 1000), key = `${act} ${news.more.again === true}`, still = fight.frozen; if (!still) clock += seconds;
+        // Some live faster than everybody else at times, and their moves go by as much faster.
+        const quick = Number(news.more.haste ?? 1), told = news.age + Math.min(0.3, (now - heard) / 1000) * quick, key = `${act} ${news.more.again === true}`, still = fight.frozen; if (!still) clock += seconds * quick;
         if (key !== clocked || Math.abs(told - clock) > 0.3) { clocked = key; clock = told; } else if (!still) clock += (told - clock) * Math.min(1, seconds * 7);
         const age = clock;
         at.x += (goal.x - at.x) * share; at.z += (goal.z - at.z) * share;
@@ -710,7 +711,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       }
       // Her shadow: some of her strikes once more, a moment later. After her slashes it stands across from her.
       if (twin && news && figure) {
-        const around = news.more.twin as [number, number] | null | undefined, now_ = performance.now();
+        // Its time stands still with the picture, or it would leave out what a hit held.
+        if (!fight.frozen) lived += elapsed;
+        const around = news.more.twin as [number, number] | null | undefined, now_ = lived;
         /** In the third stage it is in her again, and trails a little behind all that she does. */
         const inside = news.more.stage === 3 && !['home', 'rise', 'beaten', 'turns', 'feast'].includes(news.act), wait = inside ? 130 : TWIN.after / Number(news.more.haste ?? 1) * 1000;
         if ((news.more.repeats === true || inside) && seen && !fight.frozen) lately.push({ at: now_, x: at.x, z: at.z, facing: at.facing, act: news.act, age: clock, high: figure.group.position.y, more: news.more, inside, around: around ? { x: around[0], z: around[1] } : null });
@@ -718,7 +721,12 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         if (['stunned', 'jammed', 'turns', 'feast', 'beaten', 'home'].includes(news.act)) lately = [];
         while (lately.length > 1 && lately[1]!.at <= now_ - wait) lately.shift();
         if (lately.length === 1 && lately[0]!.at < now_ - wait - 150) lately = [];
-        const then = lately[0] && lately[0].at <= now_ - wait ? lately[0] : null, was = twin.group.visible;
+        const then = lately[0] && lately[0].at <= now_ - wait ? { ...lately[0] } : null, next = lately[1], was = twin.group.visible;
+        // Between two of her pictures, or it would go on by one, none or two of them whenever pictures don't come evenly.
+        if (then && next && next.act === then.act && next.age >= then.age && Math.hypot(next.x - then.x, next.z - then.z) < 3) {
+          const k = Math.min(1, Math.max(0, (now_ - wait - then.at) / Math.max(1, next.at - then.at)));
+          then.x += (next.x - then.x) * k; then.z += (next.z - then.z) * k; then.facing += nearest(next.facing - then.facing) * k; then.age += (next.age - then.age) * k; then.high += (next.high - then.high) * k;
+        }
         twin.group.visible = then !== null && seen;
         if (then) {
           const { around: middle } = then, turned = middle ? Math.PI : 0, to = middle ? { x: 2 * middle.x - then.x, z: 2 * middle.z - then.z } : { x: then.x, z: then.z };
