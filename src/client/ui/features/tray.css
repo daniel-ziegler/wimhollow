@@ -79,7 +79,7 @@
 #tray .forms .shut svg { width: 1.1rem; height: 1.1rem; }
 #tray .forms hr { flex: none; width: 2px; margin: .2rem .15rem; border: 0; border-radius: 2px; background: #b98f63; }
 
-body.tray :is(#furniture, #hotbar, #worn, #satchel, #homeward, #furnish, #tools, #hint, #punch, #dash, #fireball, #abilities, #spirit) { visibility: hidden; }
+body.tray :is(#hotbar, #worn, #satchel, #homeward, #tools, #hint, #punch, #dash, #fireball, #abilities, .ability, #spirit) { visibility: hidden; }
 
 @media (max-width: 1180px) { #tray .tabs { gap: .2rem; } #tray .tabs button { font-size: .68rem; } #tray select { width: 6.4rem; } #tray label { width: 6.6rem; } }
 @media (min-width: 761px) and (max-width: 1040px) { #tray { grid-template: "tabs tabs" auto "find deeds" auto "cards deeds" auto / 1fr auto; } #tray .find { justify-self: start; } }

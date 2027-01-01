@@ -1,7 +1,5 @@
 /* What the small inventory and its windows need on small and low screens, so that nothing is cut off or lies over something else. */
-/* ---- signs that point at the bar ---- They wait while people build, because they would lie over what can be built. */
-#hud:has(#build:not([hidden])) :is(#hotbar, #worn) .call { display: none; }
-.by-touch #hud:has(#build:not([hidden])) #pendant#pendant::before { content: none; }
+/* ---- signs that point at the bar ---- */
 @media (max-width: 660px) {
   /* The tools stand above the belt on a phone, so a sign over the belt begins to their right, and points down at its slot. */
   #hud.one-bar #worn .gear .call { --at: 0%; translate: 0 0; left: 0; }
@@ -9,8 +7,6 @@
   /* One sign at a time. */
   #hud.one-bar:has(#worn .call) #hotbar .call { display: none; }
 }
-/* The bar for building stands clear of the tab of the inventory. */
-@media (min-width: 661px) { #hud:has(.unfold):not(.unfolds) #build { margin-bottom: .75rem; } }
 /* ---- shops ---- On a phone the tools would lie over their corner. */
 @media (max-width: 660px) { #hud.one-bar:has(:is(#weapon-maps, #wares):not([hidden])) #worn .kit { visibility: hidden; } }
 /* ---- an open chest ---- Nothing to fight with, and nothing to pack up, shows around it. */
@@ -44,12 +40,6 @@
 @container pane (max-width: 375px) { #hud#hud#hud#hud#hud.small-bag #bag .gear-top .pocket > span:not(.no-picture) { padding-inline: 5px; font-size: .62rem; } }
 /* While nothing is chosen, the list has the whole page. */
 @container pane (min-width: 641px) { #hud#hud#hud #bag .recipes.gear-top:has(> .makes.none) { grid-template-columns: minmax(0, 1fr); } }
-/* ---- furniture ---- Rows are as high as what is in them, and the list scrolls. */
-#furniture .pieces { grid-auto-rows: max-content; align-items: stretch; }
-@media (max-width: 760px), (max-height: 480px) { #furniture .pieces { grid-auto-rows: auto; } }
-#furniture .pieces button { min-height: max-content; }
-/* Beside a list this wide there is no room for the whole bar. */
-@media (max-width: 1240px) { body.furnishing :is(#hotbar, #worn, #menus) { visibility: hidden; } body.furnishing :is(#hotbar, #worn) .call { display: none; } }
 /* ---- the menu behind Escape ---- On a low screen all of it scrolls, because what always shows would leave no room for the rest. */
 @media (max-height: 480px) { #menu#menu .leave { position: static; padding-bottom: .9rem; margin-bottom: 0; } }
 /* On a phone the card and the row above the list end where the list does. */

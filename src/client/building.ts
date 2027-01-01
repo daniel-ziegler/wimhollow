@@ -7,8 +7,8 @@ import type { Thing } from '../rules/things';
 import { PLAIN, type Finish } from '../rules/house';
 import { STRAIGHT, type Form } from '../rules/wall-forms';
 
-/** The new building screen (ui/features/tray.ts), on trial at ?test=tray. Without it the older two show. */
-export const TRAY = TRY.includes('show=tray');
+/** The page for trying the building screen (/?test=tray): the tray is open from the beginning, beside houses to build on. */
+export const TRIES_TRAY = TRY.includes('show=tray');
 export type WandTool = Piece | 'take';
 /** What a press would do at the pointer. */
 export type Aim = { build: Piece; plan: Plan; finish: Finish; /** What was chosen for it, without what is there already: for a window in a wall, only the window. */ asked: Finish; /** The story that you build on. */ story: number; allowed: boolean; /** Why it can't stand here, in words, and what the bag lacks for it. */ why: string | null; lacks: string | null; /** The same piece is there already. */ done: boolean; /** It would fit here if it were rotated. */ misfit?: boolean; /** A roof window or a chimney that isn't on a roof that fits: which way it looks, in eighths, and how far the roof under it is from its edge. */ loose?: { way: number; away: number }; /** What it takes from the bag. */ cost: Items; /** The other half of a slanting piece (long-walls.ts). allowed, why and lacks are for both. */ also?: Built } | { take: Thing; why: string | null; also?: Thing };
@@ -18,12 +18,12 @@ class Building {
   /** Whether the wand is out, so that the ground is for building. */
   out = false;
   tool: WandTool = 'wall';
-  /** How a wall, floor or door is to stand (rules/wall-forms.ts, formFor in building-plan.ts). Without the tray a straight wall turns by itself. */
+  /** How a wall, floor or door is to stand (rules/wall-forms.ts, formFor in building-plan.ts). It turns only when someone rotates it. */
   form: Form = STRAIGHT;
   turn = 0;
   /** Whether a press puts up, or would here, a slanting piece of two halves (long-walls.ts), which takes twice as much. */
   long = false;
-  /** Its style, whether a wall has a window and whether a floor is raised. Only the tray changes it. */
+  /** Its style, whether a wall has a window and whether a floor is raised. */
   finish: Finish = PLAIN;
   /** What is in hand: the wand, or a stone wall. */
   kit: 'wand' | 'stone' = 'wand';
@@ -47,6 +47,8 @@ class Building {
   turnOn: () => void = () => {};
   pictureOf: (form: Form) => string = () => '';
   draw: () => void = () => {};
+  /** Takes another piece, in the style of now. The tray sets it. */
+  choose: (tool: Piece) => void = () => {};
   /** Something in it changed. The tray sets it. */
   shown: () => void = () => {};
 }

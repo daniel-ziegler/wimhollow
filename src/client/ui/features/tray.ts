@@ -7,7 +7,7 @@ import { holds, itemInfo, listItems, type Items } from '../../../rules/items';
 import { angleOf, CURVE, DIAGONAL, isAslant, LARGE_CURVE, plainOf, STRAIGHT, type Form } from '../../../rules/wall-forms';
 import { OFFERED, PLAIN, PLAIN_IDS, PLAINS, TOP_COSTS, WINDOW_COST, type Cut, type Finish, type Style } from '../../../rules/house';
 import { TOP_WAYS } from './building';
-import { wand } from '../../building';
+import { TRIES_TRAY, wand } from '../../building';
 import { furnishing } from '../../furnishing';
 import { hands } from '../../hands';
 import { drawnIn } from '../drawn';
@@ -116,7 +116,8 @@ export function startTray(app: App) {
   const hand = () => furnishing.hands!;
   const isOpen = () => wand.out || furnishing.out;
   const chosen = (): Id | null => (furnishing.out ? furnishing.held?.piece ?? null : wand.out && wand.tool !== 'take' ? (held && toolOf(held) === wand.tool ? held : isStone(wand.tool) ? wand.tool : 'wall:') : null);
-  const has = (id: Id) => isYard(id) || (isHouse(id) ? !isPack(read(id).style) || (furnishing.has.packs as readonly string[]).includes(read(id).style) : canHave(furnishing.has.packs, id) || (furnishing.has.kept[id] ?? 0) > 0);
+  /** Without the wand, people build only the stone walls that they carry. */
+  const has = (id: Id) => isYard(id) ? Boolean(game.bag.builders_wand || game.bag.stone_wall) : (isHouse(id) ? Boolean(game.bag.builders_wand) && (!isPack(read(id).style) || (furnishing.has.packs as readonly string[]).includes(read(id).style)) : canHave(furnishing.has.packs, id) || (furnishing.has.kept[id] ?? 0) > 0);
   const enough = (id: Id) => (isPieceId(id) ? hand().canMake(id) : holds(game.bag, takes(id)));
   /** What the cards show. A search looks through everything, whichever tab is open. */
   function shown(): readonly Id[] {
@@ -140,6 +141,11 @@ export function startTray(app: App) {
   const topWayOf = () => wand.turn * 2 + (wand.form === DIAGONAL ? 1 : 0);
   const onWalls = () => tab === 'walls' || tab === 'windows' || tab === 'doors';
   function useWand(id: Exclude<Id, PieceId> | null) { if (furnishing.out) hand().stop(); if (!id) { wand.takesWalls = onWalls() || (wand.walling && (tab === 'all' || tab === 'recent')); wand.takesRoofs = tab === 'roofs' || wand.roofing; } wand.start(); if (id) standAs(id); else if (held) stood[sortOf(held)] = { form: wand.form, turn: wand.turn }; held = id; wand.tool = id ? toolOf(id) : 'take'; wand.finish = id ? finishOf(id) : PLAIN; wand.draw(); }
+  // The outline of the first room asks for the next piece, and a stone wall in hand for more of them.
+  wand.choose = tool => {
+    const id: Exclude<Id, PieceId> = isStone(tool) ? tool : `${tool === 'stairs' || tool === 'door' || tool === 'floor' || tool === 'roof' ? tool : 'wall'}:${held && isHouse(held) ? read(held).style : ''}`;
+    standAs(id); held = id; wand.tool = toolOf(id); wand.finish = finishOf(id); tab = kindOf(id); picking = false; list.scrollTo(0, 0); wand.draw();
+  };
   function choose(id: Id) {
     const before = chosen();
     if (isPieceId(id)) {
@@ -258,7 +264,9 @@ export function startTray(app: App) {
 
   return {
     turn(): boolean { if (!wand.out) return false; turn(); return true; },
-    frame() { if (!begun && game.bag.builders_wand && !document.getElementById('loading')) { begun = true; useWand('wall:'); } },
+    /** Whether there is anything to furnish with. Then it shows the furniture. */
+    furnishes(): boolean { if (!game.bag.builders_wand && !furnishing.has.packs.length) return false; if (['walls', 'windows', 'doors', 'floors', 'roofs'].includes(tab)) tab = 'bed'; list.scrollTo(0, 0); return true; },
+    frame() { if (TRIES_TRAY && !begun && game.bag.builders_wand && !document.getElementById('loading')) { begun = true; useWand('wall:'); } },
     key(code: string): boolean {
       if (!isOpen()) return false;
       if (picking && (code === 'Escape' || /^Digit[1-9]$/.test(code))) { picking = false; draw(); if (code === 'Escape') return true; }
