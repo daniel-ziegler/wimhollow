@@ -553,8 +553,12 @@ export class ForestView implements LandView {
   /** Frees one chunk's own memory, but not the card that all chunks share. */
   private release(shape: THREE.InstancedBufferGeometry) { shape.deleteAttribute('position'); shape.index = null; shape.dispose(); }
 
+  /** What stands here without being a thing of the land, such as the signs of strongholds: no grass grows through its foot. */
+  private extras: readonly Solid[] = [];
+  keepClear(places: readonly Solid[]) { this.extras = places; this.furnishing = true; }
   /** Everything solid that people put anywhere. */
   private *placed(): Generator<Solid> {
+    yield* this.extras;
     for (const { kind, x, z } of this.land.objects.values()) yield { x: x + 0.5, z: z + 0.5, r: OBJECTS[kind].radius + 0.1 };
     for (const thing of this.land.things.values()) {
       // A whole tile, also under an open door. Items keep their spot while they are gone, so that plants don't come and go with them.
