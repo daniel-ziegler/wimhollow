@@ -4,6 +4,7 @@
 import { imbued as imbuedBy, STRENGTHENED, type Bend } from './elementals';
 import { COSTS, SPIRIT } from './spirit';
 import { rightWait } from './clicks';
+import { SPOTS, spotsIn, type SpotsOn } from './patch-spots';
 import { energyIn, isItemId, itemInfo, takesBoth, wearOf, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from './items';
 
 /** The field is this many squares wide and tall. */
@@ -293,9 +294,9 @@ export const stepOf = (count: number): 0 | (typeof TAG_STEPS)[number] => TAG_STE
 /** How many arrows can work on something that people wear. The largest weapons took as many as a main hand and an off-hand together. The newer gear has no off-hand, so there they take as many as the other big ones. */
 /** The endgame weapon for both hands has as much room as the silver ones have once they are of rose quartz. */
 const most = (item: ItemId) => (item === 'nightglass_halberd' ? 5 : 4);
-export const linksOf = (item: ItemId): number => { const links = PIECES[item]?.links ?? 0; return SPIRIT.on ? Math.min(links, most(item)) : links; };
+export const linksOf = (item: ItemId): number => { const spots = spotsIn(item); if (spots) return spots.length; const links = PIECES[item]?.links ?? 0; return SPIRIT.on ? Math.min(links, most(item)) : links; };
 /** How many patches can work on it by itself, without what makes room for more on the board. */
-export const roomIn = (item: ItemId, rose: boolean): number => { const links = linksOf(item); return rose ? Math.max(links, Math.min(links + ROSE.rooms, ROSE.most)) : links; };
+export const roomIn = (item: ItemId, rose: boolean): number => { const spots = spotsIn(item, rose); if (spots) return spots.length; const links = linksOf(item); return rose ? Math.max(links, Math.min(links + ROSE.rooms, ROSE.most)) : links; };
 /** A weapon of rose quartz: so many more patches work on it, and this many at most, also with what makes room for more. */
 export const ROSE = { rooms: 1, most: 5 };
 export const pieceOf = (item: ItemId): PieceInfo | null => PIECES[item] ?? null;
@@ -336,6 +337,15 @@ function turnedOnce(cells: readonly Cell[], turn: number): Cell[] {
 /** The squares that these cover, in the order of `cells`. */
 export const coveredBy = (cells: readonly Cell[], { x, y, turn }: Spot): Cell[] => turned(cells, turn).map(c => [c[0] + x, c[1] + y] as const);
 export const cellsOf = (placed: Placed): Cell[] => coveredBy(PIECES[placed.item]!.cells, placed);
+/** A way into a piece, from the square beside it. */
+export const edgeOf = (x: number, y: number, way: number) => keyOf(x, y) * 4 + way;
+/** A spot of a piece on the board: which square of it, which way out, and the edge that an arrow has to cross there. */
+export interface SpotAt { x: number; y: number; way: number; edge: number }
+/** The spots of a piece where it lies, or null if it has none and patches connect anywhere, see patch-spots.ts. Those at the edge of the field are there too, with -1. */
+export function spotsAt(placed: Placed): SpotAt[] | null {
+  const spots = spotsIn(placed.item, !!placed.rose), cells = spots && cellsOf(placed);
+  return spots && spots.map(([cell, out]) => { const [x, y] = cells![cell]!, way = (out + placed.turn) % 4, [dx, dy] = WAYS[way]!; return { x, y, way, edge: inField([x + dx, y + dy]) ? edgeOf(x + dx, y + dy, (way + 2) % 4) : -1 }; });
+}
 /** The squares that a patch reaches from where it lies, without its own. */
 export function squaresOf(placed: Placed, { shape, size, way = 0 }: Zone): Cell[] {
   const own = cellsOf(placed), out: Cell[] = [];
@@ -521,13 +531,13 @@ export function work(board: Board, wired = false): Working {
   if (wired) return workOut(board, true);
   const known = worked.get(board);
   // While a board is being put together, pieces are still added to it.
-  if (known && known.pieces === board.pieces.length && known.spaces === board.spaces.length) return known.is;
+  if (known && known.pieces === board.pieces.length && known.spaces === board.spaces.length && known.spots === SPOTS.on) return known.is;
   const is = workOut(board, false);
-  worked.set(board, { pieces: board.pieces.length, spaces: board.spaces.length, is });
+  worked.set(board, { pieces: board.pieces.length, spaces: board.spaces.length, spots: SPOTS.on, is });
   return is;
 }
 /** What was worked out already. One step of a dragged patch asks this about the same few boards a dozen times. */
-const worked = new WeakMap<Board, { pieces: number; spaces: number; is: Working }>();
+const worked = new WeakMap<Board, { pieces: number; spaces: number; spots: SpotsOn; is: Working }>();
 function workOut(board: Board, wired: boolean): Working {
   const first = workWith(board, new Set(), wired), idle = new Set(board.pieces.flatMap((_, id) => (idles(board, id, first) ? [id] : [])));
   return idle.size ? workWith(board, idle, wired) : first;
@@ -539,6 +549,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     const w = (way + pieces[id]!.turn) % 4, [x, y] = cells[id]![cell]!, next: Cell = [x + WAYS[w]![0], y + WAYS[w]![1]];
     return { x, y, way: w, to: inField(next) ? owner.get(keyOf(...next)) ?? null : null };
   };
+  const spots = new Map(pieces.flatMap((p, id): [number, Set<number>][] => { const all = spotsAt(p); return all ? [[id, new Set(all.map(s => s.edge))]] : []; }));
   const off = new Map<number, number>();
   /** Which piece's work it does: its own, or for a Raindrop that of the charm behind it. */
   const does = (id: number, seen: number[] = []): number | null => {
@@ -550,7 +561,9 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
   };
   /** Follows an arrow through the Forked Twig, to everything it reaches in the end. */
   const follow = ({ x, y, way, to }: ReturnType<typeof pointsAt>, from: number, nth: number, via: number[] = [], patches = false): Reach[] => {
-    const end = (at: number | null): Reach[] => [{ from, nth, x, y, way, to: at, via }];
+    // The one place where spots count: whatever crosses the outline of a piece anywhere else doesn't get to it.
+    const missed = to !== null && spots.get(to)?.has(edgeOf(x, y, way)) === false;
+    const end = (at: number | null): Reach[] => [{ from, nth, x, y, way, to: missed ? null : at, via }];
     const passes = to === null ? undefined : infos[to]!.passes;
     if (to === null || !passes) return end(to !== null && (infos[to]!.links || (patches && !infos[to]!.free)) ? to : null);
     if (via.includes(to) || to === from || off.has(to)) return end(null);
@@ -561,7 +574,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     ids.flatMap(id => arrows(id).flatMap((a, nth) => follow(pointsAt(id, a), id, nth))).sort((a, b) => a.y - b.y || a.x - b.x || a.way - b.way);
 
   const cores = new Map<number, Core>(), shown = new Map<string, Shown>(), carries = new Map<number, string>();
-  pieces.forEach(({ item, rose }, id) => { const links = linksOf(item) + (rose ? ROSE.rooms : 0); if (links) cores.set(id, { placed: id, item, links, used: 0, element: false, elements: [], efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false, steals: 0, crits: 0, finishes: 0, finales: 0, grander: 0, opens: false, mirrors: 0, giant: 0, holds: 0, drums: 0, drinks: 0, brims: 0, plates: 0, dares: 0, bleeds: false, hastens: 0, ticks: 0, simmers: 0, cools: 0, added: [] }); });
+  pieces.forEach(({ item, rose }, id) => { const links = spots.has(id) ? Infinity : linksOf(item) + (rose ? ROSE.rooms : 0); if (links) cores.set(id, { placed: id, item, links, used: 0, element: false, elements: [], efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false, steals: 0, crits: 0, finishes: 0, finales: 0, grander: 0, opens: false, mirrors: 0, giant: 0, holds: 0, drums: 0, drinks: 0, brims: 0, plates: 0, dares: 0, bleeds: false, hastens: 0, ticks: 0, simmers: 0, cools: 0, added: [] }); });
   /** Arrows that end at a patch: those of Sun Buttons. */
   const beams = new Set<string>();
   const show = (r: Reach, state: ArrowState, element: Element | null) => {
@@ -654,7 +667,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
   const helpers = all.filter(id => !sewnOf(id) && !infos[id]!.chain && !infos[id]!.rooms && !off.has(id) && !turnsOf(id) && (infos[id]!.charm || infos[id]!.copies));
   // What makes room for more patches comes before anything that needs the room. Only the patch itself does, not a Raindrop behind it.
   for (const id of all) { const { rooms, arrows } = infos[id]!; if (rooms && !off.has(id)) run(reaches([id], () => arrows), false, null, (core, from) => { if (core.placed === pendant) return false; core.links += rooms; core.added.push({ from, does: pieces[from]!.item, rooms }); return true; }); }
-  for (const core of cores.values()) if (pieces[core.placed]!.rose) core.links = Math.max(Math.min(core.links, ROSE.most), core.links - ROSE.rooms);
+  for (const core of cores.values()) if (pieces[core.placed]!.rose && !spots.has(core.placed)) core.links = Math.max(Math.min(core.links, ROSE.most), core.links - ROSE.rooms);
   // First the pendant's element, then the Buckle, and then the charms from top to bottom.
   let around = false;
   const turn = (core: Core, from: number, element: Element) => { if (core.elements.includes(element)) return false; core.added.push({ from, does: pieces[does(from)!]!.item, element: true }); core.elements.push(element); return core.element = true; };

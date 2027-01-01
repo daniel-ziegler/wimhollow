@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { slotsOf } from '../src/rules/features/bag';
+import { piecesOf } from '../src/rules/features/first-room';
 import { contents, stored } from '../src/rules/features/storage';
 import { DEFENDED, RAID_AT, RAIDS } from '../src/rules/features/waves';
 import { inUse, itemInfo, ITEM_IDS, slotsIn, stackOf, takesSpace, wearOf, type Items } from '../src/rules/items';
@@ -84,6 +85,11 @@ describe('storage chests', () => {
     const { adventure, ada } = room(), chests = () => adventure.thingsOf('storage_chest');
     const pack = (id: number) => adventure.receive(ada, { t: 'ask', feature: 'placing', ask: { remove: id } });
     adventure.give(ada, { storage_chest: 1 });
+    // Not on open ground, only in a room.
+    adventure.receive(ada, { t: 'useItem', item: 'storage_chest', x: 13.4, z: 15.4 });
+    expect(chests()).toHaveLength(1);
+    for (const { kind, x, z, turn } of piecesOf({ x: 12, z: 14 })) adventure.add(kind, x, z, { turn });
+    adventure.moveTo(ada, 13.5, 16.4);
     for (let i = 0; i < 2; i++) adventure.receive(ada, { t: 'useItem', item: 'storage_chest', x: 13.4, z: 15.4 });
     expect(chests()).toHaveLength(2); expect(adventure.bag(ada)).toEqual({});
     const mine = chests()[1]!;

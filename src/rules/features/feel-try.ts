@@ -3,6 +3,8 @@
 import type { Adventure } from '../adventure';
 import { energyIn, isOnTrial, listItems, recipesOf, takesBoth, type ItemId, type Items, type WearSlot } from '../items';
 import { linksOf, keyOf, pocketsIn, cellsOf, FIELD, fits, isPatch, MOST_POCKETS, pieceOf, ELEMENT_IDS, PIECES, WAYS, work, wornIn, type Board, type Cell, type Element, type Placed } from '../patchwork';
+import { SPOTS, withSpots, type SpotsOn } from '../patch-spots';
+import { resewn } from '../refit';
 import { FROM_PARTS, WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
 import { readyAgain } from './abilities';
@@ -97,6 +99,8 @@ export const isThrows = (id: string | null | undefined): id is ThrowsId => !!id 
 const SEWN = {
   ...THROWS,
   suns: { name: 'Suns on patches', pieces: [['moonsliver', 4, 4, 2], ['yellow_pendant', 4, 3, 0], ['leather_boots', 2, 0, 2], ['fire_patch', 5, 6, 2], ['ladybird', 5, 5, 2], ['sun_button', 5, 4, 1], ['mosquito', 3, 4, 0], ['sun_button', 5, 3, 1], ['sunflower', 6, 5, 1]] },
+  /** For the loops on weapons (/?test=spots): two patches are sewn on the sword, and its third loop waits for one. */
+  loops: { name: 'Loops for patches', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 0, 0, 0], ['leather_boots', 5, 0, 0], ['ladybird', 2, 4, 0], ['mosquito', 4, 4, 2], ['fire_patch', 4, 2, 0]], room: [[2, 2], [2, 3], [4, 3], [3, 5], [3, 1]] },
   roomy: { name: 'Room for more patches', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 2, 0, 0], ['leather_boots', 5, 3, 0], ['mosquito', 2, 2, 0]], room: [[2, 3], [2, 4], [3, 1], [4, 1], [4, 2], [4, 3], [4, 4], [3, 5], [5, 2], [6, 2], [5, 4], [6, 4]] },
   keen: { name: 'Simple ones', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 2, 0, 0], ['leather_boots', 5, 3, 0], ['fire_patch', 3, 5, 3], ['mosquito', 2, 2, 0], ['lucky_penny', 2, 3, 0]] },
   dash: { name: 'Dash chain', pieces: [['moonsliver', 3, 0, 3], ['blue_pendant', 1, 3, 0], ['leather_boots', 0, 1, 3], ['fireball_patch', 1, 1, 0], ['firecracker', 2, 1, 0], ['slingshot', 3, 1, 3], ['fire_patch', 6, 0, 2], ['bead_string', 1, 2, 0]] },
@@ -207,11 +211,11 @@ const SEWN = {
   party_healer: { name: 'Group: healer', pieces: [['bloom_staff', 4, 4, 1], ['blue_pendant', 0, 4, 0], ['leather_boots', 3, 2, 0], ['life_patch', 5, 5, 3], ['quick_feather', 4, 3, 1], ['bluebell', 6, 0, 2], ['quilted_heart', 6, 5, 2]] },
   party_archer: { name: 'Group: archer', pieces: [['ramhorn_bow', 6, 1, 0], ['yellow_pendant', 4, 5, 3], ['leather_boots', 4, 2, 0], ['lightning_patch', 5, 1, 0], ['lucky_penny', 6, 0, 1], ['mosquito', 6, 4, 3], ['quilted_heart', 4, 6, 2]] },
   // The best that people have at level 10, for the bosses after the Tollstorm. The strongest group of the league's boards against the Snufferer, the boss before the Pandragon (scripts/balance/roster-boards.json): with this tank a boss nearly never turns to anybody else.
-  best_tank: { name: 'Level 10: tank', pieces: [['silver_shield', 3, 4, 1], ['leather_boots', 2, 2, 3], ['yellow_pendant', 2, 6, 3], ['bramble_thorn', 3, 6, 3], ['acorn_rattle', 4, 3, 1], ['lightning_patch', 5, 4, 2], ['quick_feather', 1, 2, 0], ['bluebell', 0, 6, 2], ['fairy_ring', 1, 5, 3], ['life_patch', 3, 3, 2], ['quick_feather', 2, 5, 1], ['full_moon', 5, 5, 2]] },
-  best_healer: { name: 'Level 10: healer with a ghost', pieces: [['cloud_staff', 1, 1, 1], ['leather_boots', 5, 2, 3], ['blue_pendant', 1, 5, 0], ['life_patch', 3, 0, 1], ['hand_mirror', 2, 2, 3], ['bluebell', 6, 1, 2], ['bramble_thorn', 1, 0, 1], ['lightning_patch', 4, 3, 0], ['tinderbox', 2, 0, 3]] },
-  best_sword: { name: 'Level 10: sword that casts Fireballs', pieces: [['moonsliver', 1, 2, 0], ['leather_boots', 4, 2, 2], ['yellow_pendant', 5, 5, 1], ['woodpecker', 5, 3, 1], ['fireball_patch', 5, 4, 1], ['fire_patch', 2, 4, 2], ['life_patch', 4, 3, 3], ['lucky_penny', 2, 2, 2], ['bramble_thorn', 2, 3, 1], ['quilted_heart', 4, 4, 1], ['seedling', 5, 0, 1], ['candle', 0, 2, 0], ['pinwheel', 1, 6, 3]] },
-  best_archer: { name: 'Level 10: archer with a ghost', pieces: [['ramhorn_bow', 1, 1, 2], ['leather_boots', 0, 4, 3], ['blue_pendant', 2, 6, 1], ['hand_mirror', 1, 4, 3], ['lightning_patch', 2, 2, 2], ['pinwheel', 2, 3, 2], ['fairy_ring', 3, 3, 0], ['quilted_heart', 3, 1, 0], ['puffcap', 1, 0, 0], ['quilted_heart', 3, 5, 0], ['gem_heart', 0, 6, 3], ['bluebell', 0, 1, 2]] },
-  best_hammer: { name: 'Level 10: giant hammer', pieces: [['bellringer', 1, 4, 2], ['leather_boots', 5, 4, 1], ['blue_pendant', 0, 5, 0], ['prize_pumpkin', 3, 4, 2], ['life_patch', 1, 3, 1], ['gem_heart', 1, 6, 0], ['bluebell', 4, 3, 1], ['radiance_patch', 5, 6, 3], ['cloth_heart', 0, 4, 1], ['seedling', 5, 3, 0], ['bluebell', 4, 6, 2]] },
+  best_tank: { name: 'Level 10: tank', pieces: [['silver_shield', 3, 4, 1], ['leather_boots', 2, 2, 3], ['yellow_pendant', 2, 6, 3], ['bramble_thorn', 3, 6, 3], ['acorn_rattle', 4, 3, 1], ['greater_lightning', 5, 4, 2], ['quick_feather', 1, 2, 0], ['bluebell', 0, 6, 2], ['fairy_ring', 1, 5, 3], ['life_patch', 3, 3, 2], ['quick_feather', 2, 5, 1], ['full_moon', 5, 5, 2]] },
+  best_healer: { name: 'Level 10: healer with a ghost', pieces: [['cloud_staff', 1, 1, 1], ['leather_boots', 5, 2, 3], ['blue_pendant', 1, 5, 0], ['greater_life', 3, 0, 0], ['hand_mirror', 2, 2, 3], ['bluebell', 6, 1, 2], ['bramble_thorn', 1, 0, 1], ['lightning_patch', 4, 3, 0], ['tinderbox', 2, 0, 3]] },
+  best_sword: { name: 'Level 10: sword that casts Fireballs', pieces: [['moonsliver', 1, 2, 0], ['leather_boots', 4, 2, 2], ['yellow_pendant', 5, 5, 1], ['woodpecker', 5, 3, 1], ['fireball_patch', 5, 4, 1], ['greater_fire', 2, 4, 2], ['life_patch', 4, 3, 3], ['lucky_penny', 2, 2, 2], ['bramble_thorn', 2, 3, 1], ['quilted_heart', 4, 4, 1], ['seedling', 5, 0, 1], ['candle', 0, 2, 0], ['pinwheel', 1, 6, 3]] },
+  best_archer: { name: 'Level 10: archer with a ghost', pieces: [['ramhorn_bow', 1, 1, 2], ['leather_boots', 0, 4, 3], ['blue_pendant', 2, 6, 1], ['hand_mirror', 1, 4, 3], ['greater_lightning', 2, 1, 1], ['pinwheel', 2, 3, 2], ['fairy_ring', 3, 3, 0], ['quilted_heart', 3, 1, 0], ['puffcap', 1, 0, 0], ['quilted_heart', 3, 5, 0], ['gem_heart', 0, 6, 3], ['bluebell', 0, 1, 2]] },
+  best_hammer: { name: 'Level 10: giant hammer', pieces: [['bellringer', 2, 4, 0], ['leather_boots', 5, 0, 0], ['blue_pendant', 5, 6, 3], ['prize_pumpkin', 2, 2, 1], ['lucky_penny', 1, 4, 0], ['quick_feather', 4, 4, 2], ['gem_heart', 6, 2, 3], ['greater_shadow', 3, 6, 2], ['gem_heart', 5, 4, 2]] },
   // How far an element goes: from a greater patch, with another one before the boots, from a lesser patch, and none.
   runs_all: { name: 'My whole build is fire', open: true, pieces: [['moonsliver', 1, 2, 3], ['blue_pendant', 0, 3, 0], ['leather_boots', 1, 4, 0], ['greater_fire', 1, 3, 0], ['woodpecker', 3, 3, 0], ['spirit_bolt', 4, 3, 0], ['firecracker', 5, 3, 0]] },
   runs_two: { name: 'All fire, but a wind dash', open: true, pieces: [['moonsliver', 1, 2, 3], ['blue_pendant', 0, 3, 0], ['leather_boots', 2, 5, 0], ['greater_fire', 1, 3, 0], ['wind_patch', 2, 4, 0], ['woodpecker', 3, 3, 0], ['spirit_bolt', 4, 3, 0], ['firecracker', 5, 3, 0]] },
@@ -390,6 +394,17 @@ const MOST = 6000;
 const found = new Map<string, Board | null>();
 /** A board where all of this works, or null if there is none: a Queen Bee does nothing for a main hand, for example. */
 export function boardOfFeel(feel: Feel): Board | null {
+  const board = withSpots('off', () => plainBoard(feel));
+  if (!board || SPOTS.on === 'off') return board;
+  // All of these boards were laid for gear without spots.
+  const known = respotted.get(board);
+  if (known?.on === SPOTS.on) return known.board;
+  const now = resewn(board, 'off');
+  respotted.set(board, { on: SPOTS.on, board: now });
+  return now;
+}
+const respotted = new WeakMap<Board, { on: SpotsOn; board: Board }>();
+function plainBoard(feel: Feel): Board | null {
   const { board: whole } = unsewn(feel);
   if (whole) return sewnBoard(whole);
   const key = JSON.stringify([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...JOINT_IDS.map(j => feel.joints[j] ?? null), feel.suns ?? [], feel.turns ?? [], feel.tops ?? 0, feel.ways ?? []]), old = found.get(key);

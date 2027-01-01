@@ -1,10 +1,9 @@
 // When your last heart is gone: it grows dark, you lie beside the waterfall, and Wim brings you back and says something. Until you stand, nothing you press does anything.
 import { REVIVE } from '../../../rules/features/revive';
 import { fightOf } from '../../fight';
-import { darkness, isReviving, revivedFor } from '../../revive';
+import { darkness, isReviving, revivedFor, wordsFor } from '../../revive';
 import { WIM_AT } from '../../view/features/revive';
 import { overWim } from './wim-bubble';
-import { wimText } from '../../wim-lines';
 import type { StartScreen } from './screen';
 import './revive.css';
 
@@ -32,7 +31,7 @@ export const revive: StartScreen = app => {
       // Where you wake up may arrive a moment after that you do.
       else if (!looks || Math.hypot(x - looks.x, z - looks.z) > 0.1) { looks = { x, z }; app.look({ x, z, ...VIEW }); }
       const at = s > REVIVE.says && s < REVIVE.back ? WIM_AT.get(you) : undefined;
-      if (at) { if (!talks) { bubble.firstElementChild!.textContent = wimText('revive'); bubble.animate([{ opacity: 0 }, { opacity: 1 }], 350); } overWim(app, bubble, { x: at.x, y: at.y + 0.5, z: at.z }); } else if (talks) app.pin(bubble, null);
+      if (at) { if (!talks) { bubble.firstElementChild!.textContent = wordsFor(fight); bubble.animate([{ opacity: 0 }, { opacity: 1 }], 350); } overWim(app, bubble, { x: at.x, y: at.y + 0.5, z: at.z }); } else if (talks) app.pin(bubble, null);
       talks = at !== undefined;
     },
     still, press: still, second: still, key: still,

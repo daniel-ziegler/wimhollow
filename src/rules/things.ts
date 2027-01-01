@@ -93,6 +93,8 @@ export const THINGS = {
   leaf_patch: { name: 'Yellow leaf', radius: 0, state: { shape: 0, turn: 0 } },
   /** A board that sells the maps that lead to weapons (features/weapon-maps.ts), only on their test page. In the game the old spirit does. */
   mapmaker: { name: 'Map board', radius: 0.5, state: {} },
+  /** Stands in for the teacher of patches (features/patch-teacher.ts), only on test pages. */
+  patch_board: { name: 'Patch teacher', radius: 0.5, state: {} },
   /** The cook in the Mushroom Hollow and its pot, see features/cook.ts. */
   mushroom_cook: { name: 'Mushroom cook', radius: 0.6, state: {} },
   cook_pot: { name: 'Pot of soup', radius: 0.66, state: {} },

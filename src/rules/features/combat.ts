@@ -18,6 +18,7 @@ import { dropsFor, RARE_DROPS } from './drops';
 import { fedOf, hasSpice, restOf } from './fed';
 import { SPICE } from '../spices';
 import type { Feature } from './feature';
+import { whyFell, type Why } from './fell';
 import { FINALE, finalePower, finaleReach, nextFinale, whirlOf, whirls, WINDS } from './finale';
 import { intoOf, twiceOf } from './way-numbers';
 import { wornBy } from './gear';
@@ -309,7 +310,7 @@ const SLIPS = 40;
 const SAVED = 1500;
 
 interface Hero {
-  health: number; most: number; /** What part of `most` comes from what they wear. */ worn: number; safeUntil: number; downUntil: number; /** Whether their browser knows where they will wake up. */ knows?: boolean; healAt: number; mendAt: number; /** When they last swung at or hit something. */ fought: number;
+  health: number; most: number; /** What part of `most` comes from what they wear. */ worn: number; safeUntil: number; downUntil: number; /** Whether their browser knows where they will wake up. */ knows?: boolean; /** What Wim may say about it. */ whys?: Why[]; healAt: number; mendAt: number; /** When they last swung at or hit something. */ fought: number;
   /** The combo: which move was last, when the next may start and when the last one started. */
   move: number; free: number; /** Where they pointed as the last one began, if their browser said so. */ points?: { x: number; z: number } | null;
   /** How many attacks they have begun, for whatever counts once in each, see `attackOf`. */
@@ -515,7 +516,7 @@ class Fight {
     if (hero.downUntil) {
       hero.blow = null; hero.flurry = [];
       // So that the land there has grown by then.
-      if (!hero.knows) { hero.knows = true; const { x, z } = wakesAt(adventure, player); adventure.news('combat', { wakes: { x: round(x), z: round(z) } }, player); }
+      if (!hero.knows) { hero.knows = true; const { x, z } = wakesAt(adventure, player); adventure.news('combat', { wakes: { x: round(x), z: round(z) }, whys: hero.whys ?? [] }, player); }
       if (now < hero.downUntil) return;
       hero.knows = false;
       const start = wakesAt(adventure, player);
@@ -575,11 +576,13 @@ class Fight {
     if (adventure.gear) damage = round(damage * (1 + buildOf(adventure, player).pricks) * (1 - lessBy(armorOf(adventure, player))));
     if (adventure.gear) for (const less of HURTS) damage = less(adventure, player, damage);
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
-    if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
+    if (!hero.health && !this.saved(player, hero)) this.falls(player, hero);
     else if (!fedOf(player).steady) adventure.push(player, dir, push);
     adventure.news('combat', { bit: player.id, health: hero.health, dir: round(dir), did: round(damage) });
     if (adventure.gear) for (const heard of HURT) heard(adventure, player, foe);
   }
+
+  private falls(player: Player, hero: Hero) { hero.downUntil = this.adventure.now + HERO.down; hero.whys = whyFell(this.adventure, player, this.imps.all.values(), this.foes); }
 
   /** Whether something keeps them on their feet. Nothing hurts them for a moment then. */
   private saved(player: Player, hero: Hero): boolean {
@@ -606,7 +609,7 @@ class Fight {
     if (hero.downUntil) return;
     if (!own) threaten(adventure, player);
     hero.health = Math.max(0, hero.health - this.sheltered(player, damage)); hero.healAt = now + HERO.rest;
-    if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
+    if (!hero.health && !this.saved(player, hero)) this.falls(player, hero);
     adventure.news('combat', { drained: player.id, health: hero.health });
   }
 
@@ -617,7 +620,7 @@ class Fight {
     damage = this.sheltered(player, harmIn(adventure, damage));
     if (adventure.gear) damage = round(damage * (1 - lessBy(armorOf(adventure, player))));
     hero.health = Math.max(0, hero.health - damage); hero.healAt = now + HERO.rest;
-    if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
+    if (!hero.health && !this.saved(player, hero)) this.falls(player, hero);
     adventure.news('combat', { drained: player.id, health: hero.health });
     return true;
   }

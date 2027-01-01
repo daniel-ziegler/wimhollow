@@ -1,15 +1,17 @@
 // The Mender in the Glowing Deeps, and how Wim finds her broken statue in the ruined market after its memory. A click or tap on her, or E next to her, talks to her. Her yarn lies around her while you look for it.
-// The rules are in rules/features/mender.ts. What she teaches about patches opens through `lessons` in client/mender.ts.
+// The rules are in rules/features/mender.ts. Where she teaches patches, her talk ends with her list, which is in features/patch-teacher.ts.
 import type { MenderNews } from '../../../rules/features/mender';
 import { FAVOR, MENDER_NAME, YARN_AT } from '../../../rules/mender';
 import { companionOf } from '../../companion';
 import { fightOf } from '../../fight';
-import { favorOf, hearMender, lessons, menderIn, menderOf, seeksStatue, statueIn, yarnLeft } from '../../mender';
+import { favorOf, hearMender, menderIn, menderOf, seeksStatue, statueIn, yarnLeft } from '../../mender';
+import { teacherNews } from '../../patch-teacher';
 import { aboveYou } from '../../view/mountain/ground';
 import { MENDER } from '../../view/mender';
 import { wimText } from '../../wim-lines';
 import { isCovered } from './companion';
 import type { StartScreen } from './screen';
+import { mapShop } from './weapon-maps';
 import { overWim } from './wim-bubble';
 import './wim.css';
 import './mender.css';
@@ -37,6 +39,8 @@ export const mender: StartScreen = app => {
   bubble.id = 'mender-says'; bubble.className = 'wim-says'; bubble.hidden = true; bubble.setAttribute('role', 'status');
   document.getElementById('hud')!.append(bubble);
   const to = (at: { x: number; z: number }) => Math.hypot(at.x - game.position.x, at.z - game.position.z), away = () => { const at = menderIn(game); return at ? to(at) : Infinity; };
+  /** Opens what she teaches, or undefined in a world where patches come another way. */
+  const lessons = () => (teacherNews(game) ? () => mapShop.teaches() : undefined), isTeaching = () => mapShop.isOpen && mapShop.at === 'teacher';
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
 
   function begin() {
@@ -48,9 +52,10 @@ export const mender: StartScreen = app => {
   function goOn() { const [line] = lines; lines.shift(); line?.then?.(); begin(); }
   const meets = () => app.ask('mender', { met: true });
   function talk() {
-    if (lessons.isOpen) { lessons.close(); return; }
+    if (mapShop.practises) return;
+    if (isTeaching()) { mapShop.close(); return; }
     if (lines.length) { if (performance.now() - since > 250) goOn(); return; }
-    const { stage, met } = menderOf(game), { have, of } = favorOf(game), opens = lessons.open ?? undefined;
+    const { stage, met } = menderOf(game), { have, of } = favorOf(game), opens = lessons();
     const all = [...(met ? [] : HELLO)];
     if (stage === 'asked') {
       if (have >= of) { lines = [{ says: GIVES }]; app.ask('mender', { gives: true }); begin(); return; }
@@ -62,7 +67,7 @@ export const mender: StartScreen = app => {
     else { if (!met) meets(); if (opens) lines.at(-1)!.then = opens; }
     begin();
   }
-  function leave() { lines = []; app.pin(bubble, null); lessons.close(); }
+  function leave() { lines = []; app.pin(bubble, null); if (isTeaching()) mapShop.close(); }
   bubble.addEventListener('click', talk);
 
   /** Wim looks around in the market, sees the statue, and remembers her a little. */
@@ -96,8 +101,8 @@ export const mender: StartScreen = app => {
       const told = news as MenderNews, before = menderOf(game).stage;
       hearMender(game, told);
       if (!told.now || before !== 'sent') return;
-      if (told.stage === 'asked') { lines = ASKS.map(says => ({ says })); if (lessons.open) lines.at(-1)!.then = lessons.open; begin(); }
-      if (told.stage === 'done') { lines = [{ says: PASSED, ...(lessons.open && { then: lessons.open }) }]; begin(); }
+      if (told.stage === 'asked') { lines = ASKS.map(says => ({ says })); const opens = lessons(); if (opens) lines.at(-1)!.then = opens; begin(); }
+      if (told.stage === 'done') { const opens = lessons(); lines = [{ says: PASSED, ...(opens && { then: opens }) }]; begin(); }
     },
     frame(now, elapsedMs) {
       const at = menderIn(game);
@@ -105,7 +110,7 @@ export const mender: StartScreen = app => {
       wanders(elapsedMs);
       const far = away();
       if (!heard && menderOf(game).stage === 'sent' && far < HEARS && wim.leadsIn('mender.near')) heard = true;
-      if ((lines.length || lessons.isOpen) && (far > LEAVES || fight.isDown)) { leave(); return; }
+      if ((lines.length || isTeaching()) && (far > LEAVES || fight.isDown)) { leave(); return; }
       const [line] = lines;
       if (!line) return;
       if (now - since > readFor(line.says)) { goOn(); return; }
@@ -116,9 +121,9 @@ export const mender: StartScreen = app => {
       if (!at || isBusy()) return null;
       const yarn = yarnLeft(game).find(y => to(y) < PICKS);
       if (yarn) return { word: 'Take', name: 'Lost yarn', far: Math.max(0, to(yarn) - 0.3), at: { ...YARN_AT[yarn.i]!, y: 1.1 }, use: () => app.ask('mender', { yarn: yarn.i }) };
-      const far = away(), shuts = lessons.isOpen;
-      if (far > REACH) return null;
-      return { word: shuts ? 'Close' : 'Talk', name: menderOf(game).met ? MENDER_NAME : 'Old mender', far: Math.max(0.1, far - MENDER.wide), at: { x: at.x, y: MENDER.tall + 0.25, z: at.z }, use: talk, ...(lines.length ? { sign: bubble } : {}) };
+      const far = away(), shuts = isTeaching();
+      if (far > REACH || mapShop.practises) return null;
+      return { word: shuts ? 'Close' : 'Talk', name: menderOf(game).met ? MENDER_NAME : 'Old mender', far: Math.max(0.1, far - MENDER.wide), at: { x: at.x, y: MENDER.tall + 0.25, z: at.z }, use: talk, ...(lines.length ? { sign: bubble } : shuts && mapShop.box ? { sign: mapShop.box } : {}) };
     },
     press: click,
     tap: click,

@@ -390,7 +390,7 @@ const LACKS = {
 export interface Lack { readonly what: keyof typeof LACKS | { readonly kind: Kind } | { readonly tag: Tag }; readonly at?: At; readonly place?: Place }
 /** Why a patch does nothing where it lies. item: the piece at its arrow, or the patch that stops it. */
 export type Why =
-  | { readonly k: 'needs'; readonly all: readonly Lack[] } | { readonly k: 'full' | 'penalty' | 'useless'; readonly item: ItemId }
+  | { readonly k: 'needs'; readonly all: readonly Lack[] } | { readonly k: 'full' | 'loop' | 'penalty' | 'useless'; readonly item: ItemId }
   | { readonly k: 'touches' | 'another' | 'pointed' | 'twice' | 'dark' | 'calm'; readonly item: ItemId } | { readonly k: 'has'; readonly item: ItemId; readonly elements: readonly Element[]; /** There is no room for another element. These patches take it, and one of them has to go. */ readonly takenBy?: readonly ItemId[] } | { readonly k: 'lacks'; readonly item: ItemId; readonly stats: readonly Stat[] };
 const lackOf = ({ what, at, place }: Lack) => `${at === 'front' || at === 'either' ? 'must point at' : 'needs'} ${typeof what === 'string' ? LACKS[what] : 'kind' in what ? `a ${KINDS[what.kind]}` : `an active ${ELEMENTALS[what.tag].name} Tag`}${place ? ` ${placeOf(place)}` : at === 'back' || at === 'starts' && (what === 'gear' || what === 'acting') ? ' behind it' : ''}`;
 function reason(why: Why): string {
@@ -398,6 +398,7 @@ function reason(why: Why): string {
   const { name } = ITEMS[why.item];
   switch (why.k) {
     case 'full': return `no room for more patches on the ${name}`;
+    case 'loop': return `no loop there on the ${name}`;
     case 'penalty': return `already a penalty on the ${name}`;
     case 'useless': return `nothing to improve on the ${name}`;
     case 'touches': return `touches a ${name}`;
@@ -416,6 +417,7 @@ export const whyText = (why: Why) => { const fix = remedy(why); return plainOf(`
 function remedy(why: Why): string | null {
   switch (why.k) {
     case 'full': return `Take a patch off the ${ITEMS[why.item].name}, or point it at other gear`;
+    case 'loop': return `Point its arrow into one of the loops on the ${ITEMS[why.item].name}`;
     case 'penalty': case 'useless': case 'lacks': return 'Point it at other gear';
     case 'touches': case 'another': case 'pointed': case 'dark': case 'calm': case 'twice': return `Move it away from the ${why.k === 'twice' ? 'other one' : ITEMS[why.item].name}`;
     // Which element patch has to go stands in the reason itself.

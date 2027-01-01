@@ -40,7 +40,9 @@ import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import { hands } from './hands';
 import type { Game } from './game';
+import { ROOM_SIZE } from '../rules/features/first-room';
 import { buildGoals } from './builds';
+import { firstRoom, roomNow } from './first-room';
 import { trailGoal } from './glow-trail';
 import { workGoals } from './next-patch';
 import { wayOffBeach } from './beach-gate';
@@ -152,8 +154,10 @@ function craftGoal(game: Game, recipe: RecipeId, another = false): Pick<Goal, 't
   const homes = (map.places ? [map.places.firstImps, ...map.places.startImps ?? []] : []).toSorted(([ax, az], [bx, bz]) => far({ x: ax, z: az }) - far({ x: bx, z: bz })).slice(0, 2);
   const places = item === 'glow_gem' ? near('planter', t => cropOf(t) === 'gem') : item === 'branch' ? () => [] : item === 'thistle_tuft' || item === 'pale_silk' ? (): Place[] => homes.map(([x, z]) => ({ x, z, wide: 6, deep: 4, tall: 0.8, count: 12 })) : near('workbench');
   // What the places are about, or people stand among imps and wonder what for.
-  const more = item ? (RECIPES[recipe].needs as Items)[item]! - (bag[item] ?? 0) : 0, text = `Craft ${another ? 'another' : /^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
-  return { ...(item && NAMES[item] ? { short: text, text: `${text}: ${more} more ${wordFor(item, more)}` } : item ? { text } : { short: text, text: `${text} at a workbench` }), crafts: [recipe], places };
+  const text = `Craft ${another ? 'another' : /^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
+  // All of it at once: with one thing at a time, people brought that one and were sent off again for the next.
+  const lacks = [...new Set([item, ...missing])].flatMap(item => { const more = item ? (RECIPES[recipe].needs as Items)[item]! - (bag[item] ?? 0) : 0; return item && NAMES[item] ? [`${more}${bag[item] ? ' more' : ''} ${wordFor(item, more)}`] : []; });
+  return { ...(item && lacks.length === missing.length ? { short: text, text: `${text}: ${listed(lacks)}` } : item ? { text } : { short: text, text: `${text} at a workbench` }), crafts: [recipe], places };
 }
 /** Its key is in there, because people looked for it in the inventory. */
 const sewOn = (what: string) => `Open your Patchwork${hands.touch ? '' : ' (P)'} and sew your ${what} on`;
@@ -620,6 +624,13 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
     return { ...says, places: nowhere, line: 'go.more' };
   };
   const camp = () => ({ x: INTRO_SPOTS.camp[0], z: INTRO_SPOTS.camp[1] });
+  /** The first room, one kind of piece after the other. Wim waits at its outline, but stays beside you while you look for branches. */
+  const room = (): Omit<Goal, 'done'> => {
+    const now = roomNow(game.land), more = now ? now.left.length - (bag.branch ?? 0) : 0, short = 'Build a room with your wand', wand = { wand: 'builders_wand' } as const;
+    if (!bag.branch) return { short, text: `Gather branches for a room${more > 0 ? `: ${more} more` : ''}`, names: { branches: 'branch' }, places: () => [], line: 'go.sticks', leads: 'go.build' };
+    const says = !now?.next ? { text: `${short}: a floor, walls and a door` } : now.next === 'floor' ? { text: 'Lay the floor of your room with your wand', count: `${now.floors}/${ROOM_SIZE ** 2}` } : now.next === 'wall' ? { text: 'Put walls around your room with your wand', count: `${now.walls}/${now.of}` } : { text: 'Add a door to your room with your wand' };
+    return { ...says, short, names: wand, places: () => [], hover: () => firstRoom.outline && { x: firstRoom.outline.x - 0.7, z: firstRoom.outline.z + ROOM_SIZE + 0.4 }, line: 'go.build', leads: 'go.build' };
+  };
   const all: { readonly [S in GuideStep]?: () => Omit<Goal, 'done'> } = {
     puzzle: () => ({ ...solve(LESSON, atOld(game, LESSON), 'Solve the puzzle down the path', 'new.puzzle'), places: () => garden(LESSON) }),
     // Wim knows a good place for it, but any other is as good.
@@ -634,9 +645,9 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
     planter: () => (bag.planter ? { text: 'Put down your planter', names: { planter: 'planter' }, places: () => near('workbench', 1.8), line: 'go.put' } : craft('Craft a planter to grow things in', 'planter')),
     seed: () => ({ text: 'Plant your gem seed in the planter', names: { 'gem seed': 'gem_seed', planter: 'planter' }, places: () => near('planter', 1.2, s => !s.crop), line: 'go.seed' }),
     wand: () => craft('Craft a Builder’s Wand', 'builders_wand'),
-    // Walls can stand anywhere, so Wim stays beside you. Becca didn't want it to lead back to the gem fruit.
-    build: () => ({ text: bag.branch ? 'Build walls with your wand' : 'Gather branches, then build walls with your wand', names: { wand: 'builders_wand', ...(!bag.branch && { branches: 'branch' }) }, places: () => [], line: bag.branch ? 'go.build' : 'go.sticks', leads: 'go.build' }),
-    chest: () => (bag.storage_chest ? { text: 'Put down your storage chest', names: { 'storage chest': 'storage_chest' }, places: () => near('workbench', 1.8), line: 'go.put' } : craft('Craft a storage chest', 'storage_chest')),
+    build: room,
+    // Chests only go in rooms. Whoever has none, because it is gone or they came this far before that was so, builds one first.
+    chest: () => (!bag.storage_chest ? craft('Craft a storage chest', 'storage_chest') : now === 'chest' && !firstRoom.room ? room() : { text: 'Put your storage chest in your room', names: { 'storage chest': 'storage_chest' }, places: () => (firstRoom.room ? [{ ...firstRoom.room, wide: 1.6, ...STARS }] : []), line: 'go.put' }),
     garden3: () => ({ ...solve('glen', atOld(game, 'glen'), 'Solve the puzzle farther along the path', 'new.garden3'), places: () => garden('glen') }),
     sword: () => craft('Craft a Wooden Sword', 'thorn_sword'),
     imps: () => ({ text: 'Beat thistle imps and collect their tufts', names: { tufts: 'thistle_tuft' }, count: `${Math.min(TUFTS, bag.thistle_tuft ?? 0)}/${TUFTS}`, places: imps, line: 'go.imps' }),

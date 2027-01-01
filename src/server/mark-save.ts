@@ -20,7 +20,11 @@ export class MarkSave {
       for (const [marks, gone] of [[did, 0], [undid, 1]] as const) for (const mark of marks) this.db.run('INSERT INTO marks (who, mark, gone, changed) VALUES (?, ?, ?, ?) ON CONFLICT (who, mark) DO UPDATE SET gone = excluded.gone, changed = excluded.changed WHERE gone != excluded.gone', who, mark, gone, now);
       this.db.run('DELETE FROM marks WHERE who = ? AND mark NOT IN (SELECT mark FROM marks WHERE who = ? ORDER BY changed DESC LIMIT ?)', who, who, MOST_MARKS);
     });
-    const all = this.db.run('SELECT mark, gone FROM marks WHERE who = ? ORDER BY changed', who), those = (gone: number) => all.filter(r => Number(r.gone) === gone).map(r => String(r.mark));
+    return this.of(who);
+  }
+  /** All there is for somebody, which changes nothing. */
+  of(who: string): Marks {
+    const all = this.db.run('SELECT mark, gone FROM marks WHERE who = ? ORDER BY changed', who.toLowerCase()), those = (gone: number) => all.filter(r => Number(r.gone) === gone).map(r => String(r.mark));
     return { did: those(0), undid: those(1) };
   }
 }

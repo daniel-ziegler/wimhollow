@@ -13,6 +13,8 @@ import { boardOf, lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId, WearSlot } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
 import { cellsOf, pack, pieceOf, settle, unpack, waitWith, withAllPockets, work, wornIn, wornOn } from '../src/rules/patchwork';
+import { SPOTS } from '../src/rules/patch-spots';
+import { regeared, resewn } from '../src/rules/refit';
 import { SPIRIT } from '../src/rules/spirit';
 import { World } from '../src/rules/world';
 
@@ -354,4 +356,23 @@ it('Daisy Chains never set off each other, and nobody dashes without end with th
     expect(chained.dash).toBeLessThan(without.dash - 500); expect(chained.shortest).toBeGreaterThan(700);
     expect(chained.shift).toBeLessThan(without.shift - 1000); 
   } finally { SPIRIT.on = false; }
+});
+
+it('loses no patch when boards move over to loops or weapons change, and going back brings the same board back', () => {
+  const was = SPIRIT.on, patches = (b: ReturnType<typeof sewnBoard>) => b.pieces.map(p => p.item).filter(item => !wornIn(item)).sort();
+  SPIRIT.on = true;
+  try {
+    for (const id of ['best_sword', 'best_tank', 'best_archer', 'best_hammer', 'loops'] as const) {
+      SPOTS.on = 'off'; const before = sewnBoard(id);
+      SPOTS.on = 'weapon'; const now = resewn(before, 'off'), worn = wornOn(now);
+      expect(patches(now)).toEqual(patches(before));
+      for (const weapon of ['bellringer', 'nightglass_daggers', 'ramhorn_bow', 'moonsliver'] as const) {
+        const next = regeared(now, [], { ...worn, weapon });
+        expect(patches(next.board)).toEqual(patches(now));
+        const lie = next.board.pieces.flatMap(cellsOf).map(String);
+        expect(new Set(lie).size).toBe(lie.length);
+        expect(regeared(next.board, next.layouts, worn).board).toEqual(now);
+      }
+    }
+  } finally { SPOTS.on = 'off'; SPIRIT.on = was; }
 });

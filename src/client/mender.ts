@@ -24,5 +24,3 @@ export function favorOf(game: Game): { have: number; of: number } {
 }
 /** Her place is circled on your map, from when Wim knows it until you have met her. */
 export const circled = (game: Game) => (menderOf(game).stage === 'sent' ? menderIn(game) : null);
-/** What she teaches about patches. Whoever builds that window sets `open` and `close` here. Until then she only talks. */
-export const lessons: { open: (() => void) | null; close(): void; readonly isOpen: boolean } = { open: null, close() {}, isOpen: false };

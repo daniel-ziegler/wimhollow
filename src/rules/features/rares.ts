@@ -28,7 +28,7 @@ export const RARE = {
   tries: 400,
 } as const;
 /** What people come to a place for. */
-export const QUESTS: ReadonlySet<ThingKind> = new Set<ThingKind>(['garden', 'cairns', 'spirit_cave', 'ruin', 'chest', 'camp_chest', 'mushroom_cook', 'stump_spirit', 'mender', 'leaf_patch', 'trader', 'waystone', 'shrine', 'lantern_tower', 'moon_door', 'beach_gate', 'canoe', 'mapmaker']);
+export const QUESTS: ReadonlySet<ThingKind> = new Set<ThingKind>(['garden', 'cairns', 'spirit_cave', 'ruin', 'chest', 'camp_chest', 'mushroom_cook', 'stump_spirit', 'mender', 'leaf_patch', 'trader', 'waystone', 'shrine', 'lantern_tower', 'moon_door', 'beach_gate', 'canoe', 'mapmaker', 'patch_board']);
 
 /** Which of so many homes it is in now. It moves at nightfall. */
 export const turnOf = (kind: RareKind, moment: number, homes: number): number => (Math.round(nextNight(moment) / ROUND_MS) + RARE_KINDS.indexOf(kind)) % Math.max(1, homes);

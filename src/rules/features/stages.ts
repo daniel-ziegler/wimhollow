@@ -1,5 +1,6 @@
 // The stages of the game, in the order people come to them, each with what someone would have by then. /?stages shows them in a menu at the side and starts any of them, for one person alone.
 // To add one, add an entry to STAGES. docs/guide/stages.md says how. Only a world that runs in one page (client/alone.ts) uses this, never a server.
+import { middleOf, piecesOf, placeForRoom } from './first-room';
 import type { Adventure } from '../adventure';
 import { CAVE, FRONT, signOf, type Old } from '../cave';
 import { oldPuzzles } from './cave-doors';
@@ -25,6 +26,7 @@ import { backAt, type BossKind } from './bosses/boss';
 import { cairnsIn } from './cairns';
 import { after, movesText, solve as wayOut } from './cairn-stones';
 import { lateHome, openLate, type LateKind } from './late';
+import { stageHouse } from './house-stage';
 import { besideRiver } from './canoe';
 import { openBeachGate } from './beach-gate';
 import { hasMender, MENDER_AT } from '../mender';
@@ -138,6 +140,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'ruins', name: 'The old ruins', about: 'Read the tablet, then make a pickaxe', step: 'tablet', at: a => below(fromRuin(ruinOf(a.things.values())!, AT_TABLET.x, AT_TABLET.z), 5, -4), gone: ['workbench'], gets: { axe_stone: 1 }, bag: { birch_wood: 3, branch: 5, stone: 5 } },
   { id: 'forest-path', name: 'Forest path puzzle', about: 'The second fence puzzle', step: 'garden2', at: () => ({ x: 81.6, z: 49.8 }), gets: { pick_stone: 1 }, bag: { birch_wood: 3, branch: 8, stone: 8 } },
   { id: 'planting', name: 'Planting and building', about: 'A planter, your wand and a chest', step: 'planter', at: atCamp, solves: ['pen'], bag: { birch_wood: 3, branch: 16, stone: 10, glow_gem: 3 } },
+  { id: 'first-room', name: 'Your first room', about: 'Fill in the outline with your wand, and put a chest in it', step: 'build', at: atCamp, gets: { builders_wand: 1 }, bag: { birch_wood: 3, branch: 27, stone: 6, glow_gem: 3 } },
   { id: 'third-puzzle', name: 'Third puzzle', about: 'It teaches your first sword', step: 'garden3', at: () => ({ x: 94.2, z: 35.4 }), gets: { builders_wand: 1 }, bag: { birch_wood: 3, branch: 8, stone: 6, glow_gem: 3 } },
   { id: 'sword', name: 'Your first sword', about: 'Craft it at your camp', step: 'sword', at: atCamp, solves: ['glen'], bag: { birch_wood: 3, branch: 8, stone: 6, glow_gem: 3, thistle_tuft: 1 } },
   { id: 'imps', name: 'First imps', about: 'Your first fight, for the boots', step: 'imps', at: () => ({ x: 112, z: 43.5 }), gets: { thorn_sword: 1 }, wears: { weapon: 'thorn_sword' }, bag: { birch_wood: 3, branch: 8, stone: 6, reed: 2 } },
@@ -170,6 +173,8 @@ export const STAGES: readonly Stage[] = [
   { id: 'riddles', name: 'What Burlwick knows', about: 'Trade Gem fruits for riddles about where things are found. You have been to some regions and not to others', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), cooks: true, been: ['start', 'woods', 'giants', 'birches', 'hollow', 'foot'] },
   { id: 'mount-bridge', xp: 50, name: 'Riding over a bridge', about: 'The Spirit Mount is yours: call it with V and ride across the river', at: a => { const d = a.land.map.wild?.decks?.find(d => d.long > 0 && Math.hypot(d.x - 57.6, d.z - 274.9) < 1); return d ? { x: d.x - d.cos * 10, z: d.z + d.sin * 10 } : atCamp(); }, cooks: true, rides: true },
   { id: 'farming', name: 'Farming and cooking', about: 'The goals from your first dish to a better kitchen', at: atCamp, cooks: true, gets: { recipe_book: 1 }, bag: { birch_wood: 6, branch: 20, stone: 20, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3, cooking_fire: 1 } },
+  { id: 'house', name: 'A house to decorate', about: 'Nearly level 2: put a window or furniture in, pick a buff, rest inside for 10 seconds and walk out', at: atCamp, cooks: true, bag: { branch: 60, stone: 40, reed: 20, thistle_tuft: 5, glow_gem: 5 } },
+  { id: 'large-house', name: 'A large house', about: 'Two floors and nearly level 6, with every buff to pick', at: atCamp, cooks: true, bag: { branch: 60, stone: 40, reed: 20, thistle_tuft: 5, glow_gem: 5 } },
   {
     id: 'wartlock', name: 'The Wartlock', about: 'The boss of the Hollow', at: a => below(boss(a), 12), level: 4, xp: 60, learns: (Object.keys(MOMENTS) as RecipeId[]).filter(id => id !== 'golden_thread'),
     bag: { birch_wood: 8, branch: 16, stone: 12, reed: 6, thistle_tuft: 6, glow_gem: 6, amber: 4, glowcap: 8, beeswax: 2, bark_curl: 2, starberry: 4 },
@@ -285,9 +290,13 @@ function buildCamp(adventure: Adventure, step: GuideStep) {
     adventure.add(kind, spot.x, spot.z, 'turn' in spot && typeof spot.turn === 'number' ? { turn: spot.turn, ...state } : state);
   };
   if (at(step) > at('bench')) put('workbench', CAMP.x, CAMP.z);
+  if (at(step) > at('seed')) put('planter', CAMP.x + 2.4, CAMP.z - 0.4, { crop: 'gem', stage: 3 });
   if (at(step) <= at('chest')) return;
-  put('planter', CAMP.x + 2.4, CAMP.z - 0.4, { crop: 'gem', stage: 3 }); put('storage_chest', CAMP.x - 2.2, CAMP.z + 0.6);
-  for (const x of [-1, 0, 1]) put('wall', CAMP.x + x, CAMP.z - 2);
+  const place = placeForRoom(land, CAMP);
+  if (!place) return;
+  for (const { kind, x, z, turn } of piecesOf(place)) put(kind, x, z, { turn });
+  const { x, z } = middleOf(place);
+  adventure.add('storage_chest', x, z);
 }
 
 /**
@@ -392,6 +401,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   const spot = asked ? besideSign(asked) : stage.at?.(adventure);
   if (stage.shrine) { const { x, z } = land.nearestFree(stage.shrine().x, stage.shrine().z); adventure.clearGround(x, z); adventure.add('shrine', x, z, { name: `stage:${id}` }); }
   if (spot) { const free = land.nearestFree(spot.x, spot.z); adventure.clearGround(free.x, free.z); adventure.moveTo(player, free.x, free.z); if (land.map.mountain && mountainOf(land.map).isBeyond(free.x, free.z)) clearMist(adventure); }
+  if (id === 'house' || id === 'large-house') stageHouse(adventure, player, id === 'large-house');
   wait(500);
   if (stage.falls && stage.beats === 'wartlock') nearlyBeaten(adventure, player);
 }

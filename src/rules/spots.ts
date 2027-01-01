@@ -1,5 +1,6 @@
 // Where a thing may stand. The server decides with this, and the browser uses it to show what will be allowed.
 import { PLAYER_RADIUS } from './config';
+import { Cuts, enclosed } from './enclosed';
 import type { Land } from './land';
 import { tileAt } from './map';
 import { exitsOf, isFlight, isOn, spotsOn, storyOf, TOP_STORY } from './flights';
@@ -7,6 +8,8 @@ import { nearestOn, solidRadius, thingInfo, type Thing, type ThingKind } from '.
 import { DIAGONAL, formOf, isLarge, meets, pathOf, STRAIGHT, tilesThrough, TURNS, type Form } from './wall-forms';
 
 export interface Spot { x: number; z: number }
+/** In tiles. Anything bigger counts as open ground. */
+const LARGEST_ROOM = 900;
 /** On which story someone is. */
 const levelOf = (person: Spot) => Number((person as { story?: number }).story) || 0;
 /** turn and form are for the state of walls and doors: with form 0, turn is 0 along x and 1 along z. See wall-forms.ts for the others. */
@@ -94,9 +97,18 @@ function isParted(land: Land, from: Spot, to: Spot): boolean {
 function carriedWhy(land: Land, tile: Pick<Thing, 'x' | 'z' | 'state'>): WhyNot | null {
   const below = land.on(land.level - 1), out = around(tile, 0.15), within = around(tile, -0.1);
   let outside = false;
+  if (!isHeld(below, tile)) return () => 'There’s no room below it. Lay a floor there first';
   for (const [i, at] of out.entries()) if (floorAt(land, at)) { if (!isParted(below, at, within[i]!)) return null; outside = true; }
   for (const t of land.flights) if (storyOf(t) === land.level - 1) { const from = exitsOf(t, -0.1); for (const [i, at] of exitsOf(t, 0.15).entries()) if (covers(tile, at)) { if (!isParted(below, from[i]!, at)) return null; outside = true; } }
   return floorAt(below, tile) && isOnWall(below, tile) ? null : () => (outside ? 'This is outside the walls below' : 'A floor up here begins at the stairs or another floor');
+}
+/** Whether a floor over this tile would lie over the story below and not hang in the air: over a floor of it, or over a room that its walls close in. */
+function isHeld(below: Land, tile: Pick<Thing, 'x' | 'z' | 'state'>, but?: Thing): boolean {
+  const on = (at: Spot) => { const floor = floorAt(below, at); return (floor !== undefined && floor !== but) || below.cutOn(Math.floor(at.x), Math.floor(at.z)) !== undefined; };
+  // What is past a wall of it isn't drawn.
+  if (on(tile) && around(tile, -0.1).every(at => on(at) || isParted(below, tile, at))) return true;
+  const walls = [...below.things.values()].filter(t => storyOf(t) === below.level && thingInfo(t.kind).grid === 'edge');
+  return walls.length > 2 && enclosed(tile, new Cuts(walls.filter(t => formOf(t.state))), LARGEST_ROOM, (x, z) => pieceAt(below, 'edge', { x, z }) !== undefined, () => true) !== null;
 }
 /** Whether a tile reaches a wall of this story. */
 function isOnWall(below: Land, tile: Pick<Thing, 'x' | 'z' | 'state'>): boolean {
@@ -148,6 +160,7 @@ function stairsWhy(land: Land, people: Iterable<Spot>, stairs: Thing): WhyNot | 
 export function whyStay(land: Land, people: Iterable<Spot>, thing: Thing): WhyNot | null {
   const story = storyOf(thing);
   if (isFlight(thing)) { for (const p of people) if ((levelOf(p) === story && isOn(thing, p)) || (levelOf(p) > story && Math.hypot(p.x - thing.x, p.z - thing.z) < 15)) return () => 'Someone is still up there'; return null; }
+  if (thing.kind === 'floor' && story < TOP_STORY && floorAt(land.on(story + 1), thing) && !isHeld(land.on(story), thing, thing)) return () => 'The floor above it would hang in the air';
   if (thing.kind !== 'floor' || !story) return null;
   for (const p of people) if (levelOf(p) === story && covers(thing, p)) return () => SOMEONE_HERE;
   const on = land.on(story);

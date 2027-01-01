@@ -4,9 +4,10 @@ Read this if the person you work for is Tobias. It is no rule for anyone else: t
 
 - **What is finished goes into `dev` right away, without asking.** Start your branch from `dev`, and open the pull request with `base: dev`.
 - **`dev` goes into `prototype` only when Tobias says so**, as one pull request. Nobody else's word counts for that, and a yes is for that one time.
-- **A small change of its own** you merge yourself once `check` and `load-speed` are green on the pull request, which takes several minutes, because four machines share the tests. GitHub runs them again on `dev` after each merge (`check.yml`). When merges come quickly, only the newest waits its turn there, and the ones between show as cancelled, which isn't a failure. If yours breaks something, fix it or take that one change out.
+- **Merge as soon as `check` on the pull request is green.** It is only the types and the build and takes under a minute (`npm run check -- --quick` is the same here). Don't run the tests first, and don't keep anyone waiting for them. Say that it's in `dev`, and look at it yourself afterwards.
+- **Every test runs on `dev` after the merge** (`check.yml`), on the newest commit only, so the ones between show as cancelled, which isn't a failure. If yours breaks something, fix it or take that one change out. All of them have to be green before `dev` goes into `prototype`.
 - **What touches many files, conflicts, or comes from the lab** goes through the session that looks after `dev`, which joins one thing after the other.
-- **The lab stands on `dev`.** Its session joins `dev` before each new version, and it has only things on trial on top. Something on trial stays behind its line in `client/fresh.ts` and off in the normal game until Tobias has chosen it, so that `dev` always shows the game as decided. The links to try things stay the same.
+- **The list for trying things is part of `dev`** (`test-links.md`), so whatever is merged is in it about a minute later. Something on trial stays behind its line in `client/fresh.ts` and off in the normal game until Tobias has chosen it, so that `dev` always shows the game as decided.
 - **`prototype` is joined into `dev` often**, so that the way back stays small. When both have a new land, the newest one of `dev` has to have what the one of `prototype` has.
 - **Its worlds are its own**, and none of the live game's or the prototype's. They may be started over. The map there hides unexplored land, as players see it. `?whole` in the address shows all of it.
 

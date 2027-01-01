@@ -10,7 +10,8 @@ import type { Land } from '../land';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { carried, hasPlaced, hasTaken, justFound, partWith, roomOf, slotsOf, staysInBag } from './bag';
-import { chestSpot } from './building-plan';
+import { chestSpot, placeFor } from './building-plan';
+import { lacksForRoom, onlyInRooms } from '../rooms';
 import { isDown } from './combat';
 import type { WimLineId } from '../wim-lines';
 import type { Feature } from './feature';
@@ -198,6 +199,8 @@ export const storage: Feature = {
   left: (adventure, player) => hold(adventure, player.id, null),
   useItem: {
     storage_chest(adventure, player, { x, z }) {
+      const lacks = lacksForRoom(adventure.land, placeFor('storage_chest', x, z));
+      if (lacks) { adventure.say(player, onlyInRooms(lacks)); return; }
       const spot = chestSpot(adventure.land, adventure.players.values(), x, z);
       if (!spot) { adventure.say(player, 'There’s no room for a storage chest here.'); return; }
       if (!adventure.take(player, { storage_chest: 1 })) return;

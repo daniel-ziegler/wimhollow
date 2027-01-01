@@ -22,5 +22,7 @@ export function harderBy(key: HarderKey, step: number): number {
   const times = 1 + (TIMES[key][step]! - 1) * HARDER.much;
   return key === 'rest' ? Math.max(HARDER.least, times) : times;
 }
+/** What to give as `lasts` to a small one that has the health of before. Big kinds get less on top, see EASES in strength.ts. */
+export const eased = (step: number): number => 1 / harderBy('health', step);
 /** How far ahead it aims because of this, in seconds. */
 export const leadsBy = (step: number): number => Math.min(0.6, HARDER.leads[step]! * HARDER.much);

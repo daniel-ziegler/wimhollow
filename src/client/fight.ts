@@ -12,6 +12,7 @@ import { moves, owned } from './others';
 import { smooth } from '../rules/numbers';
 import { FINALE, finaleReach, nextFinale, whirlOf, whirls, WINDS } from '../rules/features/finale';
 import { REVIVE } from '../rules/features/revive';
+import { WHYS, type Why } from '../rules/features/fell';
 import { pullAlong, pulled, pullShape } from '../rules/features/swing-pull';
 import { beginsOver, TURNED } from '../rules/features/turned';
 import { isThrown, THROWS } from '../rules/features/shield';
@@ -226,6 +227,8 @@ export class Fight {
   readonly down = new Set<number>();
   /** Where you will wake up, while you are down. */
   wakes: { x: number; z: number } | null = null;
+  /** What Wim may say about how you fell. */
+  whys: readonly Why[] = [];
   /** When each person lost their last heart, and when they lay down beside the waterfall for Wim to bring them back. */
   readonly fell = new Map<number, number>();
   readonly woke = new Map<number, number>();
@@ -465,7 +468,7 @@ export class Fight {
       if (who === you) this.health = health;
       if (!health) { this.down.add(who); this.fell.set(who, now); this.news_.push({ t: 'fell', who, dir: 0 }); }
     } else if ('wakes' in m) {
-      const { x, z } = m.wakes as { x: unknown; z: unknown }; this.wakes = { x: num(x), z: num(z) };
+      const { x, z } = m.wakes as { x: unknown; z: unknown }; this.wakes = { x: num(x), z: num(z) }; this.whys = WHYS.filter(why => Array.isArray(m.whys) && m.whys.includes(why));
     } else if ('lie' in m) {
       // Who was down already when you came.
       if (Array.isArray(m.lie)) for (const who of m.lie) this.down.add(num(who));
@@ -777,10 +780,13 @@ export class Fight {
   private blowName(swing: Swing) { return `${swing.weapon} ${swing.move} ${swing.finale ?? 0}`; }
   /** The server says how much a blow took a while after it landed on this screen, and longer the slower the connection is. A number that waits for that comes too late to belong to the blow. So it shows at once what the same blow took last, and the server's word puts it right (ui/features/damage-sources.ts). */
   private guess(imp: SeenImp) {
-    const swing = this.swings.get(this.game.you);
-    if (!swing || this.harm_.some(h => h.who === imp.id && h.by === this.game.you && !h.extra) || this.answers.some(m => m.hit === imp.id && m.by === this.game.you)) return;
-    const was = [...this.took.get(this.blowName(swing)) ?? []].sort((a, b) => a - b), special = swing.move >= WEAPONS[swing.weapon].moves.length, simmers = this.built.get(this.game.you)?.simmers;
-    this.harm_.push({ who: imp.id, by: this.game.you, much: was[was.length >> 1] ?? this.moveOf(swing).damage * (simmers ? partOf(simmers) : 1), x: imp.x, z: imp.z, extra: false, last: !special && swing.move === WEAPONS[swing.weapon].moves.length - 1, from: special ? 'ability' : 'swing', guess: true });
+    const swing = this.swings.get(this.game.you); if (!swing) return;
+    this.guesses(imp, this.blowName(swing), this.moveOf(swing).damage, swing.move >= WEAPONS[swing.weapon].moves.length, swing.move === WEAPONS[swing.weapon].moves.length - 1);
+  }
+  private guesses(imp: SeenImp, name: string, damage: number, special: boolean, last: boolean) {
+    if (this.harm_.some(h => h.who === imp.id && h.by === this.game.you && !h.extra) || this.answers.some(m => m.hit === imp.id && m.by === this.game.you)) return;
+    const was = [...this.took.get(name) ?? []].sort((a, b) => a - b), simmers = this.built.get(this.game.you)?.simmers;
+    this.harm_.push({ who: imp.id, by: this.game.you, much: was[was.length >> 1] ?? damage * (simmers ? partOf(simmers) : 1), x: imp.x, z: imp.z, extra: false, last: !special && last, from: special ? 'ability' : 'swing', guess: true });
   }
 
   /** What something extra of a weapon took last, such as the mark of the Nightglass Shield. */
@@ -798,6 +804,8 @@ export class Fight {
     const last = !extra && swing !== undefined && (!far || kin === 'willow_bow' || kin === 'bloom_staff') && moves.length > 1 && (swing.turns ? (swing.way ?? 0) > DRAWN + (swing.turns - 1) * Math.PI * 2 : swing.move >= moves.length - 1);
     if (by === this.game.you && !extra) {
       if (swing && !far) { const name = this.blowName(swing), was = this.took.get(name) ?? []; this.took.set(name, [...was, much].slice(-3)); }
+      // What they sent out may come to somebody long after the throw, in the middle of the next swing.
+      if (far && from === 'ability' && typeof who === 'number' && this.passed.met.has(who)) { const name = `${this.weapon} sent`; this.took.set(name, [...this.took.get(name) ?? [], much].slice(-3)); }
       const early = this.harm_.findIndex(h => h.guess && !h.extra && h.who === who); if (early >= 0) this.harm_.splice(early, 1);
     }
     if (by === this.game.you && extra && from === 'ability') this.more.set(this.weapon, much);
@@ -996,6 +1004,7 @@ export class Fight {
       const line = alongLine(imp.x - own.from.x, imp.z - own.from.z, own.dir), body = kindOf(imp).target;
       if (passed.met.has(imp.id) || !this.standing(imp) || line.off > passed.wide * this.bigOf(you) + body || line.on < passed.on - body || line.on > on + body) continue;
       passed.met.add(imp.id); this.mark(imp, own.dir, you, now, true);
+      this.guesses(imp, `${this.weapon} sent`, (WEAPONS[this.weapon] as Weapon).special?.damage ?? 0, true, false);
     }
     passed.on = on;
   }

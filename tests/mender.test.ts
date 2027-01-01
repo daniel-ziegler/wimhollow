@@ -6,6 +6,8 @@ import { hasMet, menderStage } from '../src/rules/features/mender';
 import { giveLight, hasLight } from '../src/rules/features/mist';
 import { LANDS, STAYED, WORLDS, type LandName } from '../src/rules/lands';
 import { FAVOR, hasMender, MENDER_AT, statueSpot, WAY_TO_HER, YARN_AT } from '../src/rules/mender';
+import { LESSONS } from '../src/rules/patch-ways';
+import { nextLesson, standsWith } from '../src/rules/features/patch-teacher';
 import type { ServerMessage } from '../src/rules/protocol';
 import { World, type Player } from '../src/rules/world';
 
@@ -27,6 +29,8 @@ describe('the Mender', () => {
     expect(hasMet(adventure, ada)).toBe(false);
     ask(ada, by, { met: true });
     expect([menderStage(adventure, ada), hasMet(adventure, ben)]).toEqual(['asked', false]);
+    // Whoever has met her can have the first lesson, and nobody else.
+    expect([ada, ben].map(p => nextLesson(standsWith(adventure, p)))).toEqual([LESSONS[0], null]);
     adventure.give(ada, FAVOR);
     ask(ada, by, { gives: true });
     for (const i of [0, 1, 1, 7, -1, 0.5]) ask(ada, YARN_AT[i] ?? by, { yarn: i });
