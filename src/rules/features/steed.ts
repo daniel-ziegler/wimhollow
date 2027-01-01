@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import { far, round } from '../numbers';
 import { cleanName } from '../protocol';
-import { crosses, passable, roomNear, stands, STEED_FAST, STEED_PRICE } from '../steed';
+import { crosses, overPond, passable, roomNear, stands, STEED_FAST, STEED_PRICE } from '../steed';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
@@ -16,6 +16,8 @@ export type SteedNews = { own: boolean; name?: string; bought?: true } | { back:
 
 /** What someone may be ahead of what is allowed, in tiles, for messages that come unevenly, and for how many seconds without a message they still count as riding. */
 const SLACK = 3.2, QUIET = 1.6;
+/** How much farther someone may come down who gets off over a pond: from the middle of the largest lake to its shore. */
+const LEAP = 40;
 /** The rules take so many steps to where someone said that they are, about as long as until the next message. */
 const GLIDES = 7;
 /** After a journey their browser may still say for so long that they are where they left, and is believed to ride on while it draws the new place. In milliseconds. */
@@ -82,7 +84,7 @@ export const steed: Feature = {
     }
     if (!isPlace(x, z) || !ownsSteed(adventure, player) || isDown(adventure, player)) return;
     // As it is, because right beside a rock a rounded place could lie in it.
-    const to = { x, z: z as number }, ride = rides.get(player), from = ride ?? player, most = SLACK + STEED_FAST * Math.min(QUIET, ride ? Math.max(0, adventure.now - ride.at) / 1000 : 0);
+    const to = { x, z: z as number }, ride = rides.get(player), from = ride ?? player, most = SLACK + STEED_FAST * Math.min(QUIET, ride ? Math.max(0, adventure.now - ride.at) / 1000 : 0) + (ride && off === true && overPond(land, ride.x, ride.z) ? LEAP : 0);
     if (ride?.late && adventure.now < ride.late && far(ride, to) > most) return;
     // It comes up beside whoever stands right at a wall or a tree, but not behind that.
     // No jumping ahead, no place where it couldn't stand, and through no wall.
