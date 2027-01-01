@@ -126,7 +126,14 @@ void main() { gl_Position = projectionMatrix*viewMatrix*PLACE*vec4(position, 1.)
 }
 
 const FILL = /* glsl */`in vec3 color, aDeep, aPale; out vec3 vColor, vDeep, vPale, vNormal, vAt, vShone; out float vSun; uniform sampler2D uKindle; uniform float uShines;
-void main() { mat4 place = PLACE; vColor = color; vDeep = aDeep; vPale = aPale; vNormal = mat3(place)*normal; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vShone = texture(uKindle, w.xz/64.).rgb; vShone *= vShone*uShines*smoothstep(2.8, .5, w.y); vSun = sunAt(place[3].xz); if (aPale.r > 1.5) vSun = mix(.2, 1., sunAt(w.xz - uToSun.xz/uToSun.y*w.y*.5)); gl_Position = projectionMatrix*viewMatrix*w; }`;
+#ifdef HOLES
+in vec4 aGrain; out vec4 vGrain;
+#endif
+void main() { mat4 place = PLACE; vColor = color;
+#ifdef HOLES
+  vGrain = aGrain; vGrain.yz += fract(dot(place[3].xyz, vec3(.37, .23, .61)))*vec2(23., 41.);
+#endif
+  vDeep = aDeep; vPale = aPale; vNormal = mat3(place)*normal; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vShone = texture(uKindle, w.xz/64.).rgb; vShone *= vShone*uShines*smoothstep(2.8, .5, w.y); vSun = sunAt(place[3].xz); if (aPale.r > 1.5) vSun = mix(.2, 1., sunAt(w.xz - uToSun.xz/uToSun.y*w.y*.5)); gl_Position = projectionMatrix*viewMatrix*w; }`;
 /** What the light by day is for solid things, whatever the time is. */
 const per = (a: readonly number[], day: readonly number[]) => `vec3(${a.map((n, i) => (n / day[i]!).toFixed(5)).join(', ')})`;
 // The Hollow's plants add 2 to the red of their light tone (hollow-things.ts). Then they keep their form in the shade, and trees throw shade across them.
@@ -152,12 +159,20 @@ vec3 stepped(vec3 n) { if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min
 export const inkFill = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`${STEPS}
 #ifdef HOLES
 ${HOLED}
+in vec4 vGrain;
+/** The grain of posts and beams: a few soft lines along the wood, where a stretched noise crosses its middle, so that they swell, fade and now and then close around a knot. */
+float grained() { vec3 q = vGrain.xyz; q.yz += (cuts(vec3(q.x*2.3, q.yz*4.)) - .5)*.07;
+  float a = cuts(vec3(q.x*.85, q.yz*17.)), wide = fwidth(a), line = (1. - smoothstep(.02, .07 + wide, abs(a - .5)))*min(1., .2/(wide + .001)), strong = smoothstep(.15, .6, cuts(vec3(q.x*1.7 + 9., q.yz*8.)));
+  float broad = smoothstep(.35, .75, cuts(vec3(q.x*.6 + 5., q.yz*11. + 3.)));
+  return 1. - smoothstep(0., .1, min(vGrain.x, vGrain.w - vGrain.x))*(.27*line*strong + .06*broad); }
 #endif
 void main() {
+  float grain = 1.;
 #ifdef HOLES
   if (holed(vAt) > 0.) discard;
+  if (vGrain.w > 0.) grain = grained();
 #endif
-  o = vec4(screen(inMist(stepped(normalize(vNormal)), mistOn(vAt))), 1.); }`, extra);
+  o = vec4(screen(inMist(stepped(normalize(vNormal))*grain, mistOn(vAt))), 1.); }`, extra);
 /** In seconds, for `inkDream`. */
 export const DREAM_TIME = { value: 0 };
 /** Dark wood with light that flows up through it in thin veins, from teal over blue and violet to pink. What is pale of it, such as strings, is all light. Its shape is in the units of a held item, `size` tiles each. */
