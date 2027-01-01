@@ -19,7 +19,9 @@ export const grownPlant = GEM_STAGES[3]!;
 const FRONT = 0.733;
 /** Which way a plant with this number is turned. */
 export const turnOf = (id: number) => FRONT + Math.sin(id * 2.4) * 0.3;
-const POP_MS = 650, LEAVE_MS = 260, FLY_MS = 400, NEXT_MS = 60, SPARKLE_MS = 2300;
+const POP_MS = 650, LEAVE_MS = 260, FLY_MS = 400, SPARKLE_MS = 2300;
+/** How long after the one before each of several plants comes out, in milliseconds. */
+export const NEXT_MS = 60;
 /** From one size to the full one, a little past it and back. */
 const pop = (t: number, from: number) => (t >= 1 ? 1 : from + (1 - from) * (1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2));
 const tallOf = ({ solid, glow }: Shape) => Math.max(...[solid, glow].map(part => { part?.computeBoundingBox(); return part?.boundingBox?.max.y ?? 0; }));
