@@ -16,7 +16,7 @@ const stop = (id: string, look?: string): Stop[] => { const f = ALL.find(f => f.
 const more = (id: string, task: string, name: string, opens: string, line: string, about: string): Stop[] => [{ id: `tonight-${id}`, by: 'Tobias', where: 'lab', task, name, line, about, opens }];
 
 export const FRESH_TONIGHT: readonly Stop[] = asked([
-  ...stop('pandragon', 'Learn which way it sneezes, stop the small red pandas before they feed it, and stand on a flower when it blooms. Do its big attacks get easier once you know them?'),
+  ...stop('pandragon', 'Learn which way it blows, stop the small red pandas before they feed it, and stand on a flower when it blooms. Do its big attacks get easier once you know them?'),
   ...stop('knightshift', 'He is beaten twice before it counts, and each time he goes harder. Do his big attacks get easier once you know them?'),
   ...stop('mantis-last', 'Press “Shadows of you” at the left. Do they feel like real clones of you, and can you see their blows coming?'),
   ...stop('halberd', 'Hold left click on the group to rake them into a heap. Then PRESS at one of them and swing it into the others.'),
