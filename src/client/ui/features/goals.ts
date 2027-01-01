@@ -46,6 +46,8 @@ const LOOKS = 120, CLEARS = 1200, SEES = 24, EDGE = 26;
 /** On a page made with "SHOW=goals npm run try" it pops up every time you read the tablet. */
 const AGAIN = TRY.includes('show=goals');
 
+/** A phone held sideways, and how many goals have room there above the round buttons. */
+const LOW = matchMedia('(max-height: 500px)'), LOW_ROWS = 2;
 export const goals: StartScreen = app => {
   const { game } = app;
   const box = document.createElement('section');
@@ -62,7 +64,7 @@ export const goals: StartScreen = app => {
     if (board !== undefined) { pressed.blur(); handOver.openBoard(); return; }
     // A finger's tap shows the card by itself (ui/tip.ts), and a mouse shows it already by pointing. A click brings it back, because the press took it away.
     if (tip) { if ((e as PointerEvent).pointerType !== 'touch') handOver.showCard(pressed); if (e.detail !== 0) pressed.blur(); return; }
-    if (pressed === rest) { rest.blur(); unfolded = !unfolded; draw(performance.now()); return; }
+    if (pressed === rest) { const next = list.querySelector<HTMLElement>('.unpinned'); rest.blur(); unfolded = !unfolded; draw(performance.now()); list.scrollTop = unfolded && next ? next.getBoundingClientRect().top - list.getBoundingClientRect().top : 0; return; }
     // A mouse or finger leaves the keys to the game. With the keyboard, you stay on the button.
     if (e.detail !== 0) button.blur();
     folded = !folded; kept.write('goals-folded', folded);
@@ -249,8 +251,16 @@ export const goals: StartScreen = app => {
     // The story always stays, at the top, because Becca asked for that.
     const story = rows.find(row => row.done === null && isStory(row.goal)), isAside = (row: Row) => row !== story && !colors.has(row.name) && row.lit === null && row.done === null;
     const tracked = WAY === 'one' ? [] : trackedGoals(game), colors = new Map(tracked.map(goal => [goal.name, goal.color]));
+    // On a phone held sideways the whole list would run down behind the round buttons, so what comes after the first ones waits behind "more goals".
+    const below = new Set<Row>();
+    if (WAY !== 'pins' && LOW.matches) {
+      const kept_ = (row: Row) => row === story || row.name === lit || row.lit !== null || row.done !== null;
+      let space = Math.max(0, LOW_ROWS - rows.filter(kept_).length);
+      for (const row of rows) if (!kept_(row) && space-- <= 0) below.add(row);
+    }
     for (const row of rows) {
       write(row);
+      if (WAY !== 'pins') row.li.classList.toggle('unpinned', !unfolded && below.has(row));
       if (WAY === 'one') { choose(row, row.name === lit, open.length > 1 && row.done === null && row.name !== lit); continue; }
       const color = colors.get(row.name);
       choose(row, color !== undefined && open.length > 1, row.done === null && (SEVERAL || row.name !== lit));
@@ -258,8 +268,9 @@ export const goals: StartScreen = app => {
       // What is new or reached shows either way, so that nobody misses it.
       if (WAY === 'pins') row.li.classList.toggle('unpinned', !unfolded && isAside(row));
     }
-    const others = WAY === 'pins' && !folded ? rows.filter(isAside).length : 0, says_ = unfolded ? 'Show fewer' : `${others} more ${others === 1 ? 'goal' : 'goals'}`;
+    const others = folded ? 0 : WAY === 'pins' ? rows.filter(isAside).length : below.size, says_ = unfolded ? 'Show fewer' : `${others} more ${others === 1 ? 'goal' : 'goals'}`;
     rest.hidden = !others; if (rest.textContent !== says_) rest.textContent = says_;
+    box.classList.toggle('whole', unfolded && others > 0);
     full.hidden = folded || now > fullUntil;
     const now_ = rows.map(row => row.li);
     if (now_.length !== list.children.length || now_.some((li, i) => list.children[i] !== li)) {
