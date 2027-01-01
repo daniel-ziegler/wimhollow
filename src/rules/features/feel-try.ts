@@ -421,7 +421,7 @@ const has = (board: Board, to: WearSlot, e: Element) => { const core = work(boar
 function turned(board: Board, turn: Turn): Board | null {
   const [e, to] = turn.split('.') as [Element, 'weapon' | 'boots'], last = board.pieces.length, was = doing(board, last), at = board.pieces.find(p => wornIn(p.item) === to);
   if (at) for (const patch of [...onto(`greater_${e}`, beside(at)), ...onto(`${e}_patch`, beside(at))]) {
-    if (patch.x < 0 || patch.y < 0 || patch.x >= FIELD || patch.y >= FIELD || board.pieces.some(p => cellsOf(p).some(c => c[0] === patch.x && c[1] === patch.y))) continue;
+    if (cellsOf(patch).some(([x, y]) => x < 0 || y < 0 || x >= FIELD || y >= FIELD || board.pieces.some(p => cellsOf(p).some(c => c[0] === x && c[1] === y)))) continue;
     const next = boardWith([...board.pieces, patch].map(rowOf));
     if (has(next, to, e) && doing(next, last) === was) return next;
   }

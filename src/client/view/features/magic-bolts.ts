@@ -149,8 +149,8 @@ export class MagicBolts {
     const body = met === null ? null : middleOf(this.game, this.group, met, x, z), at = body?.at ?? (() => ({ x, y: HIGH, z })), last = { ...at() };
     if (!element) {
       for (let i = this.calm() ? 0 : Math.round((hits ? 16 : 7) * (1 + 1.5 * power)); i > 0; i--) { const a = Math.random() * 6.28, v = (1 + 2.6 * Math.random()) * wide; this.twinkle({ x: last.x, y: last.y, z: last.z, vx: Math.sin(a) * v, vy: 0.4 + 1.6 * Math.random(), vz: Math.cos(a) * v, at: now, lasts: 260 + 340 * Math.random(), size: 0.12 + 0.14 * Math.random() }, SPARKLES); }
-      // One ring runs out to where it hits, and a stronger one stays further in.
-      for (const part of [1, 0.6]) airOf(this.game).ring({ x: last.x, z: last.z, far: wide * part, from: 0.2, at: now, ends: now + 130 + 40 * wide * part, tint: tintOf('storm_staff', null) });
+      // One gust runs out to where it hits.
+      airOf(this.game).burst({ x: last.x, z: last.z, far: wide, from: 0.2, at: now, ends: now + 130 + 40 * wide, tint: tintOf('storm_staff', null), high: 0.4 });
     } else {
       const { stays, bursts, carries } = BOLTS[element as keyof typeof BOLTS] ?? {}, big = size / 0.3;
       elementsOf(this.game).drawn.push({ element, ms: 900, draw: fx => {
