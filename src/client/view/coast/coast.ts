@@ -33,7 +33,7 @@ const ROUND = [[0, 0], [1, 0], [0.707, 0.707], [0, 1], [-0.707, 0.707], [-1, 0],
 const MIXED = 6, SMALL = 14;
 
 interface Piece { mesh: THREE.Mesh | null; bank?: THREE.Mesh | null; wet: readonly number[]; job: Generator<void> | null }
-interface Square { mesh: THREE.Mesh | null; job: Generator<void> | null }
+interface Square { mesh: THREE.Mesh | null; /** The waves on the sand in it. */ wash?: THREE.Mesh | null; job: Generator<void> | null }
 
 export class CoastView {
   readonly group = new THREE.Group();
@@ -64,7 +64,7 @@ export class CoastView {
   /** A bit of rock and of sea, see `Scene.first`. */
   first(): THREE.Object3D[] {
     const shape = (...parts: [string, number][]) => { const g = new THREE.BufferGeometry(); for (const [name, size] of parts) g.setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(size * 3), size)); return g; };
-    return [new THREE.Mesh(shape(['position', 3], ['normal', 3], ['aLook', 3]), this.paint.cliffs), new THREE.Mesh(shape(['position', 3], ['aSea', 2], ['aRun', 3]), this.paint.sea(new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat), new THREE.Vector3(0, 0, SQUARE)))];
+    return [new THREE.Mesh(shape(['position', 3], ['normal', 3], ['aLook', 3]), this.paint.cliffs), new THREE.Mesh(shape(['position', 3], ['aSea', 2], ['aRun', 3]), this.paint.sea(new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat), new THREE.Vector3(0, 0, SQUARE))), new THREE.Mesh(shape(['position', 3]), this.paint.wash)];
   }
   /** Whether the ground here is that of the Hollow. */
   private violet(x: number, z: number) { return (this.wild.hollow?.(x, z) ?? 0) > 0.5; }
@@ -184,6 +184,23 @@ export class CoastView {
     square.mesh = new THREE.Mesh(g, water); square.mesh.matrixAutoUpdate = false;
     square.mesh.addEventListener('removed', () => { contact.dispose(); (square.mesh!.material as THREE.Material).dispose(); });
     this.group.add(square.mesh);
+    if (sea.some((v, n) => n % 2 === 0 && v > 0.9)) { yield; yield* this.washed(west, north, square); }
+  }
+  /** The sand that waves can get to, tile by tile. */
+  private *washed(west: number, north: number, square: Square): Generator<void> {
+    const at: number[] = [], index: number[] = [];
+    for (let b = 0; b < SQUARE; b++) {
+      for (let a = 0; a < SQUARE; a++) {
+        const x = west + a, z = north + b, land = this.coast.land(x + 0.5, z + 0.5);
+        if (land < -1.5 || land > 5.5 || this.coast.sand(x + 0.5, z + 0.5) < -1.5) continue;
+        const n = at.length / 3; at.push(x, 0.01, z, x + 1, 0.01, z, x, 0.01, z + 1, x + 1, 0.01, z + 1); index.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
+      }
+      if (b % 6 === 5) yield;
+    }
+    if (!index.length) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(index); g.computeBoundingSphere();
+    // Before all else that can be seen through, so that shadows fall on it.
+    square.wash = new THREE.Mesh(g, this.paint.wash); square.wash.matrixAutoUpdate = false; square.wash.renderOrder = -97; this.group.add(square.wash);
   }
 
   /** The pieces of the coast that may reach into a square of the sea. */
@@ -238,8 +255,8 @@ export class CoastView {
   }
   private tidy(look: Look) {
     for (const [n, piece] of this.pieces) { const at = this.line.middle(n); if (this.off(at.x, at.z, WIDE, look) > GONE) { this.drop(piece.mesh); this.drop(piece.bank ?? null); this.pieces.delete(n); } }
-    for (const [key, square] of this.squares) { const [i, j] = key.split(' ').map(Number) as [number, number]; if (this.off((i + 0.5) * SQUARE, (j + 0.5) * SQUARE, SQUARE * 0.71, look) > GONE) { this.drop(square.mesh); this.squares.delete(key); } }
+    for (const [key, square] of this.squares) { const [i, j] = key.split(' ').map(Number) as [number, number]; if (this.off((i + 0.5) * SQUARE, (j + 0.5) * SQUARE, SQUARE * 0.71, look) > GONE) { this.drop(square.mesh); this.drop(square.wash ?? null); this.squares.delete(key); } }
   }
   private drop(mesh: THREE.Mesh | null) { if (mesh) { this.group.remove(mesh); mesh.geometry.dispose(); } }
-  dispose() { for (const { mesh } of [...this.pieces.values(), ...this.squares.values()]) this.drop(mesh); for (const { bank } of this.pieces.values()) this.drop(bank ?? null); this.gulls.dispose(); }
+  dispose() { for (const { mesh } of [...this.pieces.values(), ...this.squares.values()]) this.drop(mesh); for (const { bank } of this.pieces.values()) this.drop(bank ?? null); for (const { wash } of this.squares.values()) this.drop(wash ?? null); this.gulls.dispose(); }
 }
