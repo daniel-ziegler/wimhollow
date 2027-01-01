@@ -75,7 +75,7 @@ export const COOL = /* glsl */`vec3 cool(vec3 c) { float green = smoothstep(.02,
 /** The pieces of the painted ground, for what bends and breaks it, see turf.ts. */
 export const painted: { tiles: readonly Tile[] } = { tiles: [] };
 
-interface Tile { readonly sheet: Sheet; readonly number: number; readonly wide: number; readonly tall: number; x: number; y: number; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; shown: number; loading: Promise<void> | null; ready: boolean }
+interface Tile { readonly sheet: Sheet; readonly number: number; readonly wide: number; readonly tall: number; x: number; y: number; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; /** What its paint was last told of `shown`. */ told: number; shown: number; loading: Promise<void> | null; ready: boolean }
 /** The small picture of a whole area: its colors, and how near each spot is. */
 interface Small { readonly color: { value: THREE.Texture | null }; readonly depth: { value: THREE.Texture | null }; readonly has: { value: number }; loading: Promise<void> | null }
 
@@ -158,7 +158,7 @@ ${area ? /* glsl */`
   o = vec4(lit(c, vWorld + uFrom*near*(1. - thick)), 1.); gl_FragDepth = clamp((vDepth.x + near*vDepth.y)*.5 + .5, 0., 1.); }`, uniforms, { stencilWrite: false });
     const mesh = new THREE.Mesh(this.quad(x, x + WIDE, y - TALL, y, pad / (WIDE * px + pad * 2), base), paint);
     mesh.renderOrder = -3; mesh.visible = false; this.group.add(mesh);
-    return { sheet, number: i, wide: WIDE, tall: TALL, x, y, mesh, shown: 0, loading: null, ready: false };
+    return { sheet, number: i, wide: WIDE, tall: TALL, x, y, mesh, shown: 0, told: 0, loading: null, ready: false };
   }
 
   /** Puts these pictures of a sheet into the uniforms. seen: whether a gap shows until they are there. Returns false if nobody needs them any more. */
@@ -219,7 +219,7 @@ ${area ? /* glsl */`
       else if (far > DROP && tile.ready) this.drop(tile);
       if (far < 0 && !tile.ready) this.missing++;
       tile.shown = tile.ready ? (hurried || far > 0 ? 1 : Math.min(1, tile.shown + elapsed * 2)) : 0;
-      tile.mesh.material.uniforms.uShown!.value = (this.areas.find(a => a.area === tile.sheet)?.flowers ?? this.flowers).shown.value[tile.number] = tile.shown;
+      if (tile.shown !== tile.told) tile.mesh.material.uniforms.uShown!.value = (this.areas.find(a => a.area === tile.sheet)?.flowers ?? this.flowers).shown.value[tile.number] = tile.told = tile.shown;
       tile.mesh.visible = (tile.ready || (this.smalls.get(tile.sheet)?.has.value ?? 0) > 0) && far < 0;
     }
     if (!this.climb) { this.trees.frame(seen, elapsed, hurried, LOAD, DROP); this.missing += this.trees.missing; }

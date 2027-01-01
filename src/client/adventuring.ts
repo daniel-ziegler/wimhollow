@@ -95,7 +95,7 @@ export class Adventuring implements App {
     }
     for (const [name, start] of Object.entries(FEATURE_SCREENS)) {
       const screen = start?.(this);
-      if (screen) this.screens.push([name as FeatureName, screen]);
+      if (screen) { this.screens.push([name as FeatureName, screen]); this.named.set(name, `${name} screen`); }
     }
     ahead(() => view.prepare(view.outline.group));
     for (const part of [view, ...this.scenes.map(([, scene]) => scene)]) if (part.first) ahead(() => {
@@ -176,6 +176,8 @@ export class Adventuring implements App {
     for (const [, screen] of this.screens) screen.changed?.();
   }
 
+  /** What the time of each screen is called, see laps.ts. */
+  private readonly named = new Map<string, string>();
   frame(now: number, elapsed: number, online: boolean) {
     if (this.thingsChanged) this.changed();
     touchOf(this.game).frame(now, (feature, news) => { this.foretell(feature, news); });
@@ -200,7 +202,7 @@ export class Adventuring implements App {
     others.you = this.game.you; const fight = fightOf(this.game); settle(fight.inCombat || fight.isDown, elapsed);
     for (const [name, scene] of this.scenes) { actor(null); scene.frame?.(now, elapsed, near); lap(name); }
     actor(null);
-    for (const [name, screen] of this.screens) { screen.frame?.(now, elapsed); lap(`${name} screen`); }
+    for (const [name, screen] of this.screens) { screen.frame?.(now, elapsed); lap(this.named.get(name) ?? name); }
     const walkers: Walker[] = [], lamps: Lamp[] = [];
     this.view.nudge.x = this.view.nudge.z = 0;
     for (const [, scene] of this.scenes) {
