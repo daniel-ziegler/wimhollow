@@ -13,8 +13,8 @@ export type Part = (typeof PARTS)[number];
 export const JOINTS: Record<Part, [number, number, number]> = { left: [-3.2, 0, 0], right: [3.2, 0, 0], body: [0, 0, 0], tail: [2.4, 25.5, -4.6], armL: [-7, 21, 1.5], armR: [7, 21, 1.5], head: [0, 34, 0] };
 /** The middle of a fist, on an arm that hangs down. The left one has `x` the other way round. */
 export const FIST = [0.4, -8.4, 3.4] as const;
-/** The two ends of the scarf: where each starts on the back, how long it is and which way it leans. */
-export const ENDS = [{ at: [-1.7, 24.6, -5.6], long: 11, lean: -1 }, { at: [1.9, 24.6, -5.5], long: 9, lean: 1 }] as const;
+/** The two ends of the scarf: where each starts, how long it is and which way it leans. They start inside of the part around the neck, so that they come out from under it. */
+export const ENDS = [{ at: [-1.7, 24.1, -4.2], long: 10.9, lean: -1 }, { at: [1.9, 24.1, -4.1], long: 8.9, lean: 1 }] as const;
 /** How far apart the two ends lie in their shape until cloth.ts hangs them on the back. */
 export const APART = 50;
 
