@@ -1,5 +1,6 @@
 // What wakes up in the forest at night: flowers that shine in their own colors with fireflies over them, and the moon in the pools.
 import * as THREE from 'three';
+import { hasGround, heightAt, isUpThere } from '../mountain/ground';
 import { chance, CHUNK } from '../../../rules/forest';
 import type { WorldMap } from '../../../rules/map';
 import type { Look } from '../land';
@@ -69,8 +70,12 @@ export function moonsIn({ size, wild }: WorldMap, shore = wild!.shore): { x: num
 type Tint = readonly [red: number, green: number, blue: number];
 /** The colors of fireflies. Gold is in twice, so that it stays the most common. */
 const TINTS: readonly Tint[] = [[1, 0.82, 0.44], [1, 0.82, 0.44], [0.4, 0.8, 1], [1, 0.46, 0.74], [0.72, 0.52, 1]];
+/** On the mountain, for Becca: mint, which stands out on snow and grass and is nowhere else, with some icy white and pale gold. */
+const HIGH_TINTS: readonly Tint[] = [[0.36, 1, 0.72], [0.36, 1, 0.72], [0.8, 0.96, 1], [1, 0.9, 0.5]];
 /** The color of one, from a number between 0 and 1. */
-export const tintOf = (n: number): Tint => TINTS[Math.floor(n * TINTS.length)]!;
+export const tintOf = (n: number, tints = TINTS): Tint => tints[Math.floor(n * tints.length)]!;
+/** Ground of the mountain that is lower than this lies in the clouds, so none fly there. */
+const IN_CLOUDS = -1;
 /** Over shining flowers: how many for each patch, and for how many patches. */
 const EACH = 4, PATCHES = 10;
 /** Everywhere else: the land is laid out in squares this many tiles wide. This share of them has fireflies, one to three each, fewer in the Hollow, which has its own. HIGH of them fly over the treetops. */
@@ -121,7 +126,7 @@ export class Fireflies {
     if (!this.mesh.visible) return;
     const far = (l: Lamp) => Math.hypot(l.x - focus.x, l.z - focus.z), near = [...lamps].sort((a, b) => far(a) - far(b)).slice(0, PATCHES);
     const reach = Math.ceil((Math.hypot(wide / 2, tall) + EDGE) / APIECE), mx = Math.floor(focus.x / APIECE), mz = Math.floor(focus.z / APIECE);
-    const now = `${mx},${mz},${reach},${near.map(l => l.x.toFixed(2)).join()}`;
+    const now = `${mx},${mz},${reach},${near.map(l => l.x.toFixed(2)).join()},${hasGround()}`;
     if (now === this.shown) return;
     this.shown = now;
     let count = 0;
@@ -129,13 +134,16 @@ export class Fireflies {
     const fly = (x: number, z: number, across: number, a: number, b: number, high = 0) => {
       if (count === MOST) return;
       const own = (n: number) => chance(a, b, 80 + n);
-      this.spots.setXYZW(count, x + (own(0) - 0.5) * across, high + 0.7 + own(1) * 1.1, z + (own(2) - 0.5) * across, own(3));
-      this.tints.setXYZ(count++, ...tintOf(own(4)));
+      const px = x + (own(0) - 0.5) * across, pz = z + (own(2) - 0.5) * across, up = this.land.mountain !== undefined && isUpThere(px, pz), ground = up ? heightAt(px, pz) : 0;
+      // Past the corner of the map there is only the mountain.
+      if (up ? !hasGround() || ground < IN_CLOUDS : px < 0 || pz < 0) return;
+      this.spots.setXYZW(count, px, ground + high + 0.7 + own(1) * 1.1, pz, own(3));
+      this.tints.setXYZ(count++, ...tintOf(own(4), up ? HIGH_TINTS : TINTS));
     };
     for (const l of near) for (let j = 0; j < EACH; j++) fly(l.x, l.z, 2.6, Math.round(l.x * 10) + j, Math.round(l.z * 10));
     // The nearest squares first, in case there are too many for a very large screen.
     for (let ring = 0; ring <= reach; ring++) for (let b = mz - ring; b <= mz + ring; b++) for (let a = mx - ring; a <= mx + ring; a++) {
-      if (Math.max(Math.abs(a - mx), Math.abs(b - mz)) !== ring || a < 0 || b < 0 || a * APIECE >= this.land.size || b * APIECE >= this.land.size) continue;
+      if (Math.max(Math.abs(a - mx), Math.abs(b - mz)) !== ring || (!this.land.mountain && (a < 0 || b < 0)) || a * APIECE >= this.land.size || b * APIECE >= this.land.size) continue;
       const x = (a + 0.5) * APIECE, z = (b + 0.5) * APIECE;
       if (chance(a, b, 90) > ((this.land.wild?.hollow?.(x, z) ?? 0) > 0.5 ? HOLLOW : SOME)) continue;
       for (let j = Math.floor(chance(a, b, 91) * 3); j >= 0; j--) fly(x, z, APIECE, a * 3 + j, b + 5000, chance(a * 3 + j, b, 92) < HIGH ? TREETOPS : 0);
