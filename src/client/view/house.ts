@@ -6,7 +6,7 @@ import { fallsTo } from '../../rules/roofs';
 import { DECK, isArched, WINDOWS, type Cut, type Style } from '../../rules/house';
 import { outlineOf, partNamed, WHOLE } from '../../rules/floor-parts';
 import type { Form } from '../../rules/wall-forms';
-import { COLORS } from './palette';
+import { COLORS, INK } from './palette';
 import { bare, fine, join, part, put } from './shapes';
 import { board, soft, type Tones } from './soft';
 import { runOf } from './yard';
@@ -243,14 +243,19 @@ export function doorShape(skin: string, open: boolean, long: number, low = false
 
 // ---- floors ----
 export type P = readonly [number, number];
-interface Slab { x0: number; x1: number; z0: number; z1: number; color: number }
-/** What lies on a square of this size, from 0 on. It goes on in the next one. */
-function pattern(skin: string, side = 1): Slab[] {
-  const { style, cut, floor, ground: [, main, other] } = lookOf(skin), g = 0.0025 / side, all: Slab[] = [];
+/** under: the dark bed that the boards lie on, which shows at the rim of a floor. line: a line between two boards, which runs along x or z. */
+interface Slab { x0: number; x1: number; z0: number; z1: number; color: number; under?: true; line?: 'x' | 'z' }
+/** Half of the gap between two boards, in tiles, how far the bed lies below their tops, and how wide the shape of a line is before the ink paint widens it. */
+const JOINT = 0.0025, SUNK = 0.006, THIN = 0.004;
+/** The color of an ink line around these colors, as `lineOf` in ink.ts mixes it. */
+const inked = (...colors: number[]) => { const all = new THREE.Color(0); for (const c of colors) all.add(new THREE.Color(c).multiplyScalar(0.29 / colors.length)); return new THREE.Color(INK).lerp(all, 0.67).getHex(); };
+/** The boards on a square of this size, from 0 on. They go on in the next one. */
+function boards(skin: string, side = 1): Slab[] {
+  const { style, cut, floor, ground: [, main, other] } = lookOf(skin), g = JOINT / side, all: Slab[] = [{ x0: 0, x1: side, z0: 0, z1: side, color: inked(main, other), under: true }];
   const add = (x0: number, x1: number, z0: number, z1: number, color: number) => all.push({ x0: x0 * side, x1: x1 * side, z0: z0 * side, z1: z1 * side, color });
   if (cut === 'wide') for (let i = 0; i < 3; i++) add(i / 3 + g, (i + 1) / 3 - g, 0, 1, shade(i === 1 ? other : main, [1, 1, 0.95][i]!));
   // Blocks of three strips, by turns along and across.
-  else if (cut === 'parquet') for (let i = 0; i < 2; i++) for (let k = 0; k < 2; k++) for (let n = 0; n < 3; n++) { const a = (n + g * 4) / 6, b = (n + 1 - g * 4) / 6, of = shade(n % 2 ? other : main, 0.95 + 0.08 * roll(i * 2 + k, n)); if ((i + k) % 2) add(i / 2 + a, i / 2 + b, k / 2 + g, (k + 1) / 2 - g, of); else add(i / 2 + g, (i + 1) / 2 - g, k / 2 + a, k / 2 + b, of); }
+  else if (cut === 'parquet') for (let i = 0; i < 2; i++) for (let k = 0; k < 2; k++) for (let n = 0; n < 3; n++) { const a = (n + g) / 6, b = (n + 1 - g) / 6, of = shade(n % 2 ? other : main, 0.95 + 0.08 * roll(i * 2 + k, n)); if ((i + k) % 2) add(i / 2 + a, i / 2 + b, k / 2 + g, (k + 1) / 2 - g, of); else add(i / 2 + g, (i + 1) / 2 - g, k / 2 + a, k / 2 + b, of); }
   else if (cut === 'bond') for (let i = 0; i < 4; i++) { const of = (n: number) => shade(n % 2 ? other : main, 0.95 + 0.09 * roll(i, n)), a = i / 4 + g, b = (i + 1) / 4 - g; if (i % 2) { add(0, 0.25 - g, a, b, of(0)); add(0.25 + g, 0.75 - g, a, b, of(1)); add(0.75 + g, 1, a, b, of(0)); } else { add(g, 0.5 - g, a, b, of(2)); add(0.5 + g, 1 - g, a, b, of(3)); } }
   else if (cut === 'tiles' || (!cut && floor === 'tiles')) for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) add(i / 3 + g, (i + 1) / 3 - g, k / 3 + g, (k + 1) / 3 - g, shade((i * 2 + k) % 3 ? main : other, 0.96 + 0.08 * roll(i, k)));
   else if (cut === 'checks') for (let i = 0; i < 2; i++) for (let k = 0; k < 2; k++) add(i / 2 + g, (i + 1) / 2 - g, k / 2 + g, (k + 1) / 2 - g, (i + k) % 2 ? shade(other, 0.8) : shade(main, 1.08));
@@ -258,28 +263,47 @@ function pattern(skin: string, side = 1): Slab[] {
   // In every row one stone goes on beyond the edge.
   else if (floor === 'flags') for (const [z0, z1, cuts, a, b] of [[0, 0.5, [0.3, 0.86], 1, 0.94], [0.5, 1, [0.12, 0.6], 0.97, 1.04]] as const) {
     add(cuts[0] + g, cuts[1] - g, z0 + g, z1 - g, shade(main, a)); add(0, cuts[0] - g, z0 + g, z1 - g, shade(other, b)); add(cuts[1] + g, 1, z0 + g, z1 - g, shade(other, b));
-  } else if (!style) for (let i = 0; i < 4; i++) { const joint = i % 2 ? 0.59 : 0.41; add(i / 4 + g, (i + 1) / 4 - g, 0.005, joint, i % 2 ? main : other); add(i / 4 + g, (i + 1) / 4 - g, joint, 0.995, i % 2 ? other : main); }
+  } else if (!style) for (let i = 0; i < 4; i++) { const joint = i % 2 ? 0.59 : 0.41; add(i / 4 + g, (i + 1) / 4 - g, g, joint - g, i % 2 ? main : other); add(i / 4 + g, (i + 1) / 4 - g, joint + g, 1 - g, i % 2 ? other : main); }
   else for (let i = 0; i < 5; i++) { const joint = [0.3, 0.75, 0.12, 0.55, 0.9][i]!, a = shade(i % 2 ? other : main, 0.97 + 0.07 * roll(i, 8)); add(i / 5 + g, (i + 1) / 5 - g, 0, joint - g, a); add(i / 5 + g, (i + 1) / 5 - g, joint + g, 1, shade(a, 0.97)); }
   return all;
 }
 /** A flat piece with this outline, whose top is `top` high. */
 const flat = (line: readonly P[], color: number, top = 0.05) => part(new THREE.ExtrudeGeometry(new THREE.Shape(line.map(([x, z]) => new THREE.Vector2(x, z))), { depth: 0.05, bevelEnabled: false }).rotateX(QUARTER), color, 0, top, 0);
-/** Without an ink line where a board is cut in two at the edge of a tile, which lies this far from the middle, because its other half goes on there. */
-function seamless(shape: THREE.BufferGeometry, edge: number): THREE.BufferGeometry {
-  const at = shape.getAttribute('position'), out = shape.getAttribute('aOut'), way = new THREE.Vector3(), cut = (v: number) => Math.abs(Math.abs(v) - edge) < 1e-4;
-  shape.computeBoundingBox(); const middle = shape.boundingBox!.getCenter(new THREE.Vector3());
-  for (let i = 0; i < at.count; i++) {
-    way.fromBufferAttribute(out, i); const x = at.getX(i), z = at.getZ(i), long = way.length(), sideways = cut(x), along = cut(z);
-    if (!sideways && !along) continue;
-    // There the line goes under the board. Along the other edges it stays.
-    way.set(sideways ? 0 : way.x, 0, along ? 0 : way.z); if (way.lengthSq() > 1e-6) way.setLength(long);
-    // Which way is in follows from the board's own middle.
-    out.setXYZ(i, way.x + (sideways ? Math.sign(middle.x - x) * 0.4 : 0), -0.5, way.z + (along ? Math.sign(middle.z - z) * 0.4 : 0));
+/** The same with the lines between them. A board that ends right at the edge goes on in the next square, so it has no line there. */
+function pattern(skin: string, side = 1): Slab[] {
+  const all = boards(skin, side), { ground: [, main, other] } = lookOf(skin), color = new THREE.Color(main).lerp(new THREE.Color(other), 0.5).getHex(), lines = new Map<string, Slab>();
+  const out = (v: number, way: number) => (v <= 0 || v >= side ? v : v + way * JOINT);
+  const add = (line: 'x' | 'z', at: number, from: number, to: number) => {
+    const a = Math.min(side - THIN, Math.max(0, at - THIN / 2)), b = a + THIN, key = [line, at, from, to].map(v => (typeof v === 'number' ? v.toFixed(3) : v)).join();
+    lines.set(key, line === 'z' ? { x0: a, x1: b, z0: from, z1: to, color, line } : { x0: from, x1: to, z0: a, z1: b, color, line });
+  };
+  for (const { x0, x1, z0, z1, under } of all) {
+    if (under) continue;
+    const [a, b, c, d] = [out(x0, -1), out(x1, 1), out(z0, -1), out(z1, 1)];
+    if (x0 > 0) add('z', a, c, d); if (x1 < side) add('z', b, c, d); if (z0 > 0) add('x', c, a, b); if (z1 < side) add('x', d, a, b);
+  }
+  return [...all, ...lines.values()];
+}
+/**
+ * One piece of a pattern with this outline, on a floor this high. `place` says where a point of the pattern lies.
+ * Ink lines around the boards themselves would be cut off by the next board, which left dots. So boards have none, and the lines lie flat on top:
+ * shapes that only the ink paint draws, because they face down, and that it widens to both sides, so they are as wide as other ink lines at any zoom.
+ */
+function lay(line: readonly P[], { x0, x1, z0, z1, color, under, line: runs }: Slab, place: (p: P) => P, top = 0.05): THREE.BufferGeometry {
+  if (!under && !runs) return bare(flat(line, color, top));
+  const shape = runs ? part(new THREE.ShapeGeometry(new THREE.Shape(line.map(([x, z]) => new THREE.Vector2(x, z)))).rotateX(QUARTER), color, 0, top + 0.003, 0) : flat(line, color, top - SUNK);
+  const at = shape.getAttribute('position'), out = shape.getAttribute('aOut'), way = new THREE.Vector3(), mid: P = [(x0 + x1) / 2, (z0 + z1) / 2], [mx, mz] = place(mid), [ax, az] = place(runs === 'z' ? [mid[0] + 1, mid[1]] : [mid[0], mid[1] + 1]);
+  for (let i = 0; i < out.count; i++) {
+    if (runs) way.set(ax - mx, 0, az - mz).multiplyScalar((at.getX(i) - mx) * (ax - mx) + (at.getZ(i) - mz) * (az - mz) < 0 ? -1 : 1);
+    // The line of the bed goes only to the sides, so that the boards of the next floor cover it.
+    else { way.fromBufferAttribute(out, i).setY(0); if (way.lengthSq() > 1e-6) way.normalize(); }
+    out.setXYZ(i, way.x, 0, way.z);
   }
   return shape;
 }
 const joined = (parts: THREE.BufferGeometry[]) => (parts.length ? join(parts) : new THREE.BufferGeometry());
-const straightFloor = (skin: string) => pattern(skin).map(({ x0, x1, z0, z1, color }) => part(new THREE.BoxGeometry(x1 - x0, 0.05, z1 - z0), color, (x0 + x1) / 2 - 0.5, 0.025, (z0 + z1) / 2 - 0.5));
+const middled = ([a, b]: P): P => [a - 0.5, b - 0.5];
+const straightFloor = (skin: string) => pattern(skin).map(slab => { const { x0, x1, z0, z1 } = slab; return lay(([[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as const).map(middled), slab, middled); });
 export const floorShape = (skin: string) => join(straightFloor(skin));
 /** One that ends at a slanting or curved wall. Its pattern is the one of the floor beside it, so beside a turned one it is turned too. */
 export function cutFloor(skin: string, word: string): THREE.BufferGeometry {
@@ -288,14 +312,16 @@ export function cutFloor(skin: string, word: string): THREE.BufferGeometry {
     const all = outlineOf(piece)?.map(([a, b]): P => [a - 0.5, b - 0.5]);
     return joined(all ? [-0.5, 0.5].filter((_, n) => piece.halves![n]).flatMap(cx => {
       const cz = piece.lay === 1 ? cx : -cx;
-      return pattern(skin, Math.SQRT2).flatMap(({ x0, x1, z0, z1, color }) => {
+      return pattern(skin, Math.SQRT2).flatMap(slab => {
+        const { x0, x1, z0, z1, line: runs } = slab;
         // The inverse of how slantedFloor() turns its boards.
         const u = (cx - cz) * half + half, v = (cx + cz) * half + half, line = within(within(within(within(all, half, -half, x0 + u - 2 * half), -half, half, 2 * half - x1 - u), half, half, z0 + v - 2 * half), -half, -half, 2 * half - z1 - v);
-        return line.length > 2 && areaOf(line) > 1e-4 ? [seamless(flat(line, color, 0.057), 0.5)] : [];
+        const place = ([a, b]: P): P => { const s = a + u - 2 * half, t = b + v - 2 * half; return [(s + t) * half, (t - s) * half]; };
+        return line.length > 2 && areaOf(line) > (runs ? 2e-5 : 1e-4) ? [lay(line, slab, place, 0.057)] : [];
       });
     }) : []);
   }
-  return joined(pattern(skin).flatMap(({ x0, x1, z0, z1, color }) => { const line = outlineOf(piece, x0, x1, z0, z1); return line ? [flat(line.map(([a, b]): P => [a - 0.5, b - 0.5]), color)] : []; }));
+  return joined(pattern(skin).flatMap(slab => { const line = outlineOf(piece, slab.x0, slab.x1, slab.z0, slab.z1); return line ? [lay(line.map(middled), slab, middled)] : []; }));
 }
 const areaOf = (line: readonly P[]) => Math.abs(line.reduce((sum, [x, z], i) => { const [a, b] = line.at(i - 1)!; return sum + a * z - x * b; }, 0)) / 2;
 /** What is left of an outline where dx * x + dz * z is above `from`. */
@@ -309,14 +335,14 @@ export function within(line: readonly P[], dx: number, dz: number, from = 0): P[
  * A floor turned by 45 degrees, around its middle. corners: which of its eighths show, two in each of its four tiles (wholeCorners in rules/floor-parts.ts).
  * It is a little higher than the others, so that it lies on top where a straight one reaches under it.
  */
-const slantedFloor = (skin: string, corners: string) => pattern(skin, Math.SQRT2).flatMap(({ x0, x1, z0, z1, color }) => {
-  const half = Math.SQRT1_2, line = ([[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as const).map(([a, b]): P => { const u = a - half, v = b - half; return [(u + v) * half, (v - u) * half]; });
+const slantedFloor = (skin: string, corners: string) => pattern(skin, Math.SQRT2).flatMap(slab => {
+  const { x0, x1, z0, z1 } = slab, half = Math.SQRT1_2, place = ([a, b]: P): P => { const u = a - half, v = b - half; return [(u + v) * half, (v - u) * half]; }, line = ([[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as const).map(place);
   const parts = corners === WHOLE ? [line] : ([[1, 1], [-1, 1], [1, -1], [-1, -1]] as const).flatMap(([sx, sz], n) => {
     const tile = within(within(line, sx, 0), 0, sz), a = corners[n * 2] === '1', b = corners[n * 2 + 1] === '1';
     // The first eighth is the one along x, the second the one along z.
     return a && b ? [tile] : a ? [within(tile, sx, -sz)] : b ? [within(tile, -sx, sz)] : [];
-  }).filter(p => p.length > 2 && areaOf(p) > 1e-4);
-  return parts.map(p => (corners === WHOLE ? flat(p, color, 0.057) : seamless(flat(p, color, 0.057), 0)));
+  }).filter(p => p.length > 2 && areaOf(p) > (slab.line ? 2e-5 : 1e-4));
+  return parts.map(p => lay(p, slab, place, 0.057));
 });
 export const turnedFloor = (skin: string, corners = WHOLE) => joined(slantedFloor(skin, corners));
 /** A raised floor. Its boards lie at 0, and the stones under them reach down to the ground. */
