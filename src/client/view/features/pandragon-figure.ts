@@ -134,7 +134,7 @@ export class PandragonFigure extends BossFigure {
   private opens(wide: number, puffed: number, seconds: number) {
     const k = this.gape += (wide - this.gape) * (1 - Math.exp(-seconds * 26)), c = this.puffed += (puffed - this.puffed) * (1 - Math.exp(-seconds * (puffed > this.puffed ? 13 : 24))), { all, smile, round } = this.muzzle;
     smile.visible = k < 0.12; round.visible = !smile.visible; round.scale.set(0.35 + 0.95 * k, 0.35 + 0.95 * k, 1); all.scale.set(1 - 0.1 * k, 1, 1 + 0.22 * k);
-    this.cheeks.forEach((j, i) => { const s = i ? 1 : -1; j.scale.set(1 + 0.44 * c, 1 + 0.3 * c, 1 + 0.26 * c); j.position.set(s * (CHEEK_AT[0] + 0.1 * c), CHEEK_AT[1] - 0.14 * c, CHEEK_AT[2] + 0.06 * c); });
+    this.cheeks.forEach((j, i) => { const s = i ? 1 : -1; j.scale.set(1 + 0.55 * c, 1 + 0.36 * c, 1 + 0.34 * c); j.position.set(s * (CHEEK_AT[0] + 0.1 * c), CHEEK_AT[1] - 0.14 * c, CHEEK_AT[2] + 0.06 * c); });
   }
   private spot(t: number) { return this.spots[Math.round(t * (STEPS - 1))]!; }
 
@@ -205,10 +205,10 @@ export class PandragonFigure extends BossFigure {
       case 'blows': {
         const { breaths, first, every, around } = PANDA.blows, ways = around[stage - 1]!, [from, side] = (more.turn ?? [0, 1]) as [number, number], n = Math.min(ways.length - 1, Math.max(0, Math.ceil((age - first - 0.12) / every))), at = first + n * every;
         to = mixed(base, POSES.sits, stage === 3 ? 0 : 0.55); quick = 24; mood = 'open';
-        for (const t of breaths) { const k = over(age, t - 0.35, t + 0.2); lean(0, 0.25 * k, -0.35 * k); to[PUFF]! += 0.22 * k; nod(-0.28 * k); }
+        for (const t of breaths) { const k = over(age, t - 0.35, t + 0.2); lean(0, 0.25 * k, -0.35 * k); to[PUFF]! += 0.22 * k; nod(-0.1 * k); }
         // It turns to the next way before it blows there. Its own way comes late over the line, so this counts from where it looks here.
         if (age > 1.15) { const want = from + side * ways[n]! * TAU / 3 - this.group.rotation.y, gap = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)); turn = this.yaw + gap * Math.min(1, seconds * 11); }
-        const out = blown(at, 0.09) + (n ? blown(at - every, 0.12) : 0), holds = over(age, at - 0.45, at - 0.1) * (1 - over(age, at - 0.06, at)); lean(0, 0.5 * holds - 1.4 * out, -0.8 * holds + 1.9 * out); nod(-0.35 * holds + 0.5 * out); to[PUFF]! += 0.15 * holds - 0.2 * out;
+        const out = blown(at, 0.09) + (n ? blown(at - every, 0.12) : 0), holds = over(age, at - 0.45, at - 0.1) * (1 - over(age, at - 0.06, at)); lean(0, 0.5 * holds - 1.4 * out, -0.8 * holds + 1.9 * out); nod(-0.08 * holds + 0.42 * out); to[PUFF]! += 0.15 * holds - 0.2 * out;
         cheeks = Math.max(0.35 * over(age, breaths[0]!, breaths[1]! + 0.3) * (1 - over(age, first - 0.5, first - 0.4)), holds); for (const t of breaths) mouth = Math.max(mouth, 0.6 * over(age, t - 0.2, t) * (1 - over(age, t + 0.25, t + 0.4))); mouth = Math.max(mouth, Math.min(1, out * 1.6) * (1 - holds)); if (holds > 0.2 || out > 0.1) mood = 'shut'; sways = 0.4; break;
       }
       case 'sprouts': {
