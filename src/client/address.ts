@@ -10,6 +10,7 @@ import { FRESH_SCREENS } from './fresh-screens';
 import { FRESH_TONIGHT } from './fresh-tonight';
 import { marks, takeMarksIn } from './marks';
 import { ONE_LIST, waitsFor, type Page } from './one-list';
+import { inList, inOrder } from './phone-list';
 import { TEST_LINKS } from './test-links';
 
 const typed = new URLSearchParams(__TRY__ || __LINK__ || location.search);
@@ -31,7 +32,7 @@ function lineOf(): { page: Page; line: Opens } | null {
   if (named) return { page: on!, line: named };
   // The plain links open the first line that waits: of the kind that the link names, or else of all. Gathering and crafting is a place to try things too, so its link stays there.
   if (on === 'craft' || !(test === 'feel' && typed.size === 1) && !on) return null;
-  const done = marks(), waits = ONE_LIST.filter(f => waitsFor(f, done)), first = waits.find(f => f.page === on) ?? waits[0];
+  const done = marks(), waits = inOrder(ONE_LIST.filter(f => inList(f) && waitsFor(f, done))), first = waits.find(f => f.page === on) ?? waits[0];
   typed.delete('item'); chose = true;
   if (!first || first.page === 'feel') { typed.set('test', 'feel'); return null; }
   if (first.page === 'craft') { typed.set('test', first.id); return null; }

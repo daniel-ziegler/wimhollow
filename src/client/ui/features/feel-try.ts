@@ -1,5 +1,6 @@
 // The playground for how fighting feels (?test=feel): swap weapon, off-hand, pendant and the patches between them while you fight, and see which patch fires on which hit.
 // The boards come from rules/features/feel-try.ts. "Copy this setup" makes a link that opens the same again.
+import { ON_PHONE } from '../../phone-list';
 import { hands } from '../../hands';
 import { PRETEND } from '../../levels';
 import { IN_SHORT, query, REST } from '../../address';
@@ -281,7 +282,7 @@ export function feelPage(app: App) {
   const meet = (whom: Crowd) => { if (waves.on) waves.quit(); crowd = whom; fill(); numbers.clear(); sendCrowd(); mark(); };
   // The patchwork doesn't open by itself, because it would cover the bar at the top and stop whoever goes from one entry to the next.
   /** On the shorter lists the bar says it in one line. */
-  const tell = (f: Fresh) => IN_SHORT ? undefined : app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${hands.touch ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
+  const tell = (f: Fresh) => IN_SHORT || (hands.touch && ON_PHONE[f.id]) ? undefined : app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${hands.touch ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
   /** The light, the weather and what stands beside you, as an entry wants them. */
   const around = (f: Fresh | null, arrives = false) => {
     const when = f?.when ?? (arrives && query.get('when') === 'rain' ? 'rain' : undefined);

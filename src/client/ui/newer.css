@@ -130,3 +130,30 @@ body { --down: max(0px, var(--newer, 0px) - 2.75rem); }
 /* What to do, at the top of the left side of the page for combat. */
 .feel-side .todo { font-size: .88rem; line-height: 1.4; }
 @media (max-width: 740px), (max-height: 500px) { #newer .bar p.says { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; padding-bottom: 0; font-size: .8rem; } }
+
+/* The switch between what can be tried on a phone and everything (phone-list.ts), at the very top. */
+#newer .kinds { flex: none; display: flex; padding: .12rem; border-radius: 1rem; background: rgb(255 248 228 / .14); }
+#newer .kinds button { min-height: 1.75rem; padding: 0 .6rem; border-radius: .9rem; background: none; box-shadow: none; color: inherit; font-size: .76rem; opacity: .85; }
+#newer .kinds button[aria-pressed='true'] { background: #8ff5df; color: #181c34; opacity: 1; }
+/* On a phone the bar is as wide as the screen and low: the switch and the number, the name, the answers, and what to do. The hearts and everything below them begin under it. */
+@media (max-width: 740px) and (min-height: 501px) {
+  .trying-feel #newer .bar, .trying-rest #newer .bar { left: .4rem; top: max(.3rem, env(safe-area-inset-top)); width: calc(100vw - .8rem); max-width: none; gap: .3rem .35rem; padding: .35rem .5rem; }
+  #newer .kinds { order: -3; }
+  #newer .kinds button { min-height: 2.1rem; padding: 0 .8rem; }
+  #newer .bar > button.latest { order: -2; min-height: 2.1rem; padding: 0 .6rem; }
+  #newer .bar > button.more { order: -2; min-height: 2.1rem; margin-left: auto; }
+  :is(.trying-feel, .trying-rest) #newer .bar > p:not(.says, .newly) { order: -1; flex: 1 0 100%; margin: 0; font-size: .88rem; }
+  #newer .bar .buttons { flex: 1 0 100%; flex-wrap: nowrap; }
+  #newer .bar .buttons button { flex: 1 1 auto; min-height: 2.2rem; padding: 0 .4rem; font-size: .78rem; }
+  #newer .about { width: 100%; }
+  #newer .bar p.says { -webkit-line-clamp: 4; line-clamp: 4; }
+  :is(.trying-feel, .trying-rest):not(:has(#bag:not([hidden]))) #hud > #hearts { top: calc(var(--newer, 0px) + .7rem); }
+  :is(.trying-feel, .trying-rest):not(:has(#bag:not([hidden]))) #hud:has(#hearts) #tracks { top: calc(var(--newer, 0px) + 6rem); }
+  :is(.trying-feel, .trying-rest) #side { top: calc(var(--newer, 0px) + .8rem) !important; }
+  :is(.trying-feel, .trying-rest) #hud#hud#hud #notice { top: calc(var(--newer, 0px) + 11.5rem); }
+  #newer .bar .buttons button:disabled:not([aria-pressed]), #newer .bar .buttons .plain[title^="Don’t ask"] { display: none; }
+  /* A shop or the map fills the screen, so the bar makes room until that is closed. */
+  body:not(.trying-screens):has(:is(#bench, #wares, #weapon-maps, #map.big, #menu):not([hidden])) #newer { display: none; }
+  /* The slow motion of the lab lies over the fight. */
+  .trying-feel .feel-strip { display: none; }
+}
