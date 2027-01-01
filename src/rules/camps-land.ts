@@ -81,7 +81,7 @@ export const CAMP_SITES: readonly CampSite[] = [
 const AT_PUZZLES: ReadonlySet<GameIsle> = new Set(['puffball', 'tower', 'drill', 'band', 'flock', 'pass', 'quarry', 'lamps']);
 /** Those on 'camped-11', where the Brass Band stood right behind the bridge up the mountain, and two lakes ended in spikes. */
 export const CAMPS_BY_BRIDGE: readonly CampSite[] = CAMP_SITES.map(({ roundEnds: _, ...site }): CampSite => (site.id === 'band' ? { id: 'band', x: -44, z: -38, horn: [4.6, -15], joins: [[-33.4, -29]], asIs: true } : site));
-/** Those on 'camped-10', where Three Glowing Stones stood on the Covered Pit, a small ruin. */
+/** Those on 'camped-10' and 'camped-20', where Three Glowing Stones stood on the Covered Pit, a small ruin. */
 export const CAMPS_ON_PIT: readonly CampSite[] = CAMPS_BY_BRIDGE.map(site => (site.id === 'lamps' ? { ...site, x: 622, z: 664, joins: [[640, 684], [648, 684.4], [655, 677], [657.4, 662], [656, 644.6]] } : site));
 /** Those on 'camped-9', before Three Glowing Stones had a place. */
 export const CAMPS_WITHOUT_STONES = CAMPS_BY_BRIDGE.filter(site => site.id !== 'lamps');

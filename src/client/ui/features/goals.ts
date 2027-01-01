@@ -9,7 +9,7 @@
 import { OURS, query, TRY } from '../../address';
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import { companionOf } from '../../companion';
-import { asListed, followedName, goalsOf, hearGoals, isStory, nameOf, pick, picked, trackedGoals, type Goal } from '../../goals';
+import { asListed, followedName, goalsOf, hearGoals, isStory, named, nameOf, pick, picked, trackedGoals, type Goal } from '../../goals';
 import { choose as chooseGoal, chosenGoals, COLORS, savedChoice, setChosen, SEVERAL, setWay, unchoose, WAY } from '../../tracking';
 import { justBought, mapGoal } from '../../weapon-maps';
 import { isDishId } from '../../../rules/dishes';
@@ -23,6 +23,7 @@ import { isCovered, isHiding } from './companion';
 import { moments } from '../moments';
 import { team } from '../team';
 import { mapPaper } from '../map-paper';
+import { picture } from '../pictures';
 import { kept } from '../pane';
 import './goals.css';
 import type { StartScreen } from './screen';
@@ -189,7 +190,7 @@ export const goals: StartScreen = app => {
     const recipe = crafts.find(id => RECIPES[id].makes === what);
     if (recipe) return `data-recipe="${recipe}" title="Open its recipe"`;
     if (isDishId(what) && cookbook.has) return `data-dish="${what}" title="Open it in the recipe book"`;
-    return game.gear ? `data-tip="${what}" data-at="goal-${what}"` : null;
+    return game.gear ? `data-tip="${what}" data-sends data-at="goal-${what}"` : null;
   }
   /** The text of a goal, with a link for each name in it that opens something. No button, because a browser never breaks one over two lines like the words around it, which made the box taller. Longer names come first, because the name of a dish may have a plant's in it. */
   function linked(goal: Goal): string {
@@ -207,7 +208,7 @@ export const goals: StartScreen = app => {
   function write({ li, goal, lit, done, going }: Row) {
     const { text, count } = goal;
     const is = done !== null, words = is ? goal.short ?? text : linked(goal);
-    const html = `<i>${is ? TICK : ''}</i><span>${goal.map ? mapPaper(goal.map) : ''}${count && !is ? `<b>${count}</b>` : ''}${lit !== null ? '<small>New</small>' : ''}<u>${words}</u>${is ? '<em>, done</em>' : ''}</span>`;
+    const html = `<i>${is ? TICK : ''}</i><span>${goal.map ? mapPaper(goal.map) : ''}${count && !is ? `<b>${count}</b>` : ''}${lit !== null ? '<small>New</small>' : ''}<u>${words}</u>${goal.still && !is ? `<span class="still">${goal.still.map(([item, n]) => `<a role="button" tabindex="0" ${opens(item, goal) ?? ''} aria-label="${named(item, n)}">${picture(item, false, true)}${n}</a>`).join('')}</span>` : ''}${is ? '<em>, done</em>' : ''}</span>`;
     if (li.dataset.html !== html) { li.dataset.html = html; li.innerHTML = html; }
     li.classList.toggle('done', is); li.classList.toggle('new', lit !== null); li.classList.toggle('going', going !== null);
   }

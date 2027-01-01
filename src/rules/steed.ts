@@ -1,8 +1,10 @@
 // Where the Spirit Mount can go: over ponds and low stones too, which people walk around. The browser asks it for every picture, and the rules (features/steed.ts) for every place that a rider says they are at.
 import { isOnBridge } from './brook';
+import { PLAYER_RADIUS } from './config';
 import { GATE, HEAPS, ruinOf, toRuin, WALLS } from './features/ruin';
 import type { Items } from './items';
 import type { Land } from './land';
+import { mountainOf, onMountain } from './mountain';
 import { nearestOn, solidRadius, type Thing } from './things';
 
 /** What the old spirit on its stump wants for it. */
@@ -41,19 +43,35 @@ export function around(land: Land, x: number, z: number, reach = 0.3) {
   }
   return { stops, low };
 }
-/** The ponds of a map, which it runs over: water with land all around it. The sea and rivers go on to the edge of the map, or a river's course runs through them. Larger waters around a place, like a moat, don't count either. */
-const LARGEST = 300, ponds = new WeakMap<object, Uint8Array>();
+/** The ponds of a map, which it runs over: water with land all around it. The sea and rivers go on to the edge of the map, or a river's course runs through them, and the deep river around the start is a part of the sea, also where bridges cut it into pieces. However large a lake is, it counts (Becca, 31 December 2026). */
+const ponds = new WeakMap<object, Uint8Array>();
 function pondsOf(map: Land['map']) {
   let all = ponds.get(map); if (all) return all;
   const { size, tiles, wild } = map, seen = new Uint8Array(size * size), rivers = [...(wild?.river ? [wild.river] : []), ...(wild?.also ?? [])]; all = new Uint8Array(size * size); ponds.set(map, all);
   for (let i = 0; i < seen.length; i++) if (tiles[i] === 'water' && !seen[i]) {
     const pond = [i]; let shut = true; seen[i] = 1;
     for (let n = 0; n < pond.length; n++) { const x = pond[n]! % size, z = (pond[n]! - x) / size; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const tx = x + dx, tz = z + dz, k = tz * size + tx; if (tx < 0 || tz < 0 || tx >= size || tz >= size) shut = false; else if (tiles[k] === 'water' && !seen[k]) { seen[k] = 1; pond.push(k); } } }
-    if (!shut || pond.length > LARGEST || pond.some(k => rivers.some(r => r.course.some(p => hypot(p[0] - k % size - 0.5, p[1] - Math.floor(k / size) - 0.5) < r.aside)))) continue;
+    if (!shut || pond.some(k => (wild?.coast?.wading(k % size + 0.5, Math.floor(k / size) + 0.5) ?? 0) >= 1) || pond.some(k => rivers.some(r => r.course.some(p => hypot(p[0] - k % size - 0.5, p[1] - Math.floor(k / size) - 0.5) < r.aside)))) continue;
     for (const k of pond) all[k] = 1;
   }
   return all;
 }
+/** The Frozen Lake on the mountain, which nobody can walk into: all that is closed around its middle, in the mountain's own tiles, up to the frozen falls. Of the old bridge only the piers stop it, at PIERS. */
+const LAKE = { u: -14.2, v: -163.9, back: -182, each: 0.5, wide: 150, deep: 100 }, PIERS = [[-24, 9], [-14, 7], [-4, 6], [6, 5], [17, 5], [28, 3]] as const;
+let lake: Uint8Array | null = null;
+function lakeOf() {
+  if (lake) return lake;
+  const { u, v, back, each, wide, deep } = LAKE, left = u - 37, mine = mountainOf({ mountain: 'climb' }), closed = (i: number) => mine.roomIn(left + (i % wide + 0.5) * each, back + (Math.floor(i / wide) + 0.5) * each) < PLAYER_RADIUS + 0.06;
+  const inside = (i: number) => { const a = (left + (i % wide + 0.5) * each - u - 4) / 37, b = (back + (Math.floor(i / wide) + 0.5) * each - v - 4) / 21, c = (left + (i % wide + 0.5) * each - u - 25) / 26, d = (back + (Math.floor(i / wide) + 0.5) * each - v - 12) / 19; return a * a + b * b < 1 || c * c + d * d < 1; };
+  lake = new Uint8Array(wide * deep); const first = Math.floor((v + 4 - back) / each) * wide + Math.floor(37 / each), all = [first]; lake[first] = 1;
+  for (let n = 0; n < all.length; n++) { const i = all[n]!, x = i % wide; for (const k of [x > 0 ? i - 1 : -1, x < wide - 1 ? i + 1 : -1, i - wide, i + wide]) if (k >= 0 && k < lake.length && !lake[k] && inside(k) && closed(k)) { lake[k] = 1; all.push(k); } }
+  return lake;
+}
+const onLake = (land: Land, x: number, z: number) => {
+  if (land.map.mountain !== 'climb' || !land.beyond(x, z)) return false;
+  const { u, v, back, each, wide, deep } = LAKE, at = onMountain(x, z), i = Math.floor((at.u - u + 37) / each), j = Math.floor((at.v - back) / each);
+  return i >= 0 && j >= 0 && i < wide && j < deep && lakeOf()[j * wide + i] === 1 && PIERS.every(([a, b]) => hypot(at.u - u - a, at.v - v - b) > 1.9);
+};
 const pondAt = (map: Land['map'], x: number, z: number) => x >= 0 && z >= 0 && x < map.size && z < map.size && pondsOf(map)[Math.floor(z) * map.size + Math.floor(x)] === 1;
 /** On dry ground, on a pond or on a bridge. */
 const holds = (land: Land, x: number, z: number) => [[0.2, 0.2], [0.2, -0.2], [-0.2, 0.2], [-0.2, -0.2]].every(([dx, dz]) => { const px = x + dx!, pz = z + dz!, tile = land.map.tiles[Math.floor(pz) * land.map.size + Math.floor(px)]; return tile !== undefined && (tile !== 'water' || pondAt(land.map, px, pz) || onBridge(land, px, pz)); });
@@ -61,13 +79,34 @@ const holds = (land: Land, x: number, z: number) => [[0.2, 0.2], [0.2, -0.2], [-
 const KEEPS = 0.72, RING = Array.from({ length: 12 }, (_, i) => [KEEPS * Math.sin(i * Math.PI / 6), KEEPS * Math.cos(i * Math.PI / 6)] as const);
 /** Near water that is closed to it, by where the water is drawn: the tiles along every shore and cliff count as water up to two and a half tiles further in. */
 const nearsWater = (land: Land, x: number, z: number) => land.map.wild !== undefined && land.canWalk(x, z) && RING.every(([dx, dz]) => { const px = x + dx, pz = z + dz; return px >= 0 && pz >= 0 && px < land.map.size && pz < land.map.size && (land.wading(px, pz) === 0 || pondAt(land.map, px, pz)); });
+/** Over water that nobody stands on, from where someone who gets off leaps to the shore, however far that is. */
+export const overPond = (land: Land, x: number, z: number) => pondAt(land.map, x, z) || onLake(land, x, z);
 /** Whether a person can stand here as they get off it: on the middle of a bridge and on the rim of a cliff too, which count as water for whatever is put down. */
 export const stands = (land: Land, x: number, z: number) => land.isFree(x, z) || (land.canWalk(x, z) && (onBridge(land, x, z) || land.wading(x, z) === 0) && passable(land, x, z));
-/** Whether it can have come from one place to the other in a moment: straight there, or around something in between. */
+/** Whether it can have come from one place to the other in a moment: straight there, or around what is in between, with no more than AROUND tiles of a detour. */
+const AROUND = 1.4, FINE = 0.15;
 export function crosses(land: Land, from: { x: number; z: number }, to: { x: number; z: number }) {
-  const far = hypot(to.x - from.x, to.z - from.z), nx = far ? (to.z - from.z) / far : 0, nz = far ? (from.x - to.x) / far : 0;
-  const goes = (a: { x: number; z: number }, b: { x: number; z: number }) => { const n = Math.ceil(hypot(b.x - a.x, b.z - a.z) / 0.3); for (let i = 1; i < n; i++) if (!passable(land, a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n)) return false; return true; };
-  return far < 0.3 || goes(from, to) || [0.6, -0.6, 1.2, -1.2, 2, -2].some(aside => { const by = { x: (from.x + to.x) / 2 + nx * aside, z: (from.z + to.z) / 2 + nz * aside }; return passable(land, by.x, by.z) && goes(from, by) && goes(by, to); });
+  const far = hypot(to.x - from.x, to.z - from.z), n = Math.ceil(far / FINE); let straight = true;
+  for (let i = 1; i < n && straight; i++) straight = passable(land, from.x + (to.x - from.x) * i / n, from.z + (to.z - from.z) * i / n);
+  if (straight) return true;
+  // From spot to spot, all of them so close together that no wall fits in between.
+  const seen = new Set(['0,0']), open: [number, number][] = [[0, 0]];
+  for (const [a, b] of open) {
+    if (hypot(from.x + a * FINE - to.x, from.z + b * FINE - to.z) < FINE) return true;
+    for (const [da, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const p = [a + da, b + db] as [number, number], x = from.x + p[0] * FINE, z = from.z + p[1] * FINE, key = p.join();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (hypot(x - from.x, z - from.z) + hypot(x - to.x, z - to.z) < far + AROUND && passable(land, x, z)) open.push(p);
+    }
+  }
+  return false;
+}
+/** Where it comes together again with its rider: on open ground as close to `at` as there is room for all of it, and not with a part of it in `stone`. */
+export function roomNear(land: Land, at: { x: number; z: number }, stone?: { x: number; z: number }): { x: number; z: number } {
+  const fits = (x: number, z: number) => land.isFree(x, z) && !land.bathes({ x, z }) && (!stone || hypot(x - stone.x, z - stone.z) > 2.4) && RING.every(([dx, dz]) => passable(land, x + dx * 1.7, z + dz * 1.7)) && crosses(land, at, { x, z });
+  for (let far = 0; far < 7; far += 0.4) for (let i = 0; i < (far ? 16 : 1); i++) { const x = at.x + Math.sin(i * Math.PI / 8) * far, z = at.z + Math.cos(i * Math.PI / 8) * far; if (fits(x, z)) return { x, z }; }
+  return at;
 }
 /** Whether it can be here, on top of low stones too. */
-export const passable = (land: Land, x: number, z: number) => land.isFree(x, z) || ((holds(land, x, z) || nearsWater(land, x, z)) && !land.steep(x, z) && !land.beyond(x, z) && !around(land, x, z).stops);
+export const passable = (land: Land, x: number, z: number) => land.isFree(x, z) || onLake(land, x, z) || ((holds(land, x, z) || nearsWater(land, x, z)) && !land.steep(x, z) && !land.beyond(x, z) && !around(land, x, z).stops);

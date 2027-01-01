@@ -20,7 +20,7 @@ import { noHoles } from '../backdrop';
 import { KINDLED_GLSL, KINDLE_GLSL, kindles, RISEN_GLSL, SHINING_GLSL } from './kindle';
 import { BEND_UNIT, type Tread } from './tread';
 import { HILL, HIGH_GLSL, SLOPE } from '../waterfall/bank';
-import { FOAM, MOUTH, OPEN_SEA, RUNS, ROCK_FRAGMENT, ROCK_VERTEX, SAND, SEA_FRAGMENT, SEA_VERTEX } from '../coast/paint';
+import { FOAM, MOUTH, OPEN_SEA, RUNS, ROCK_FRAGMENT, ROCK_VERTEX, SAND, SEA_FRAGMENT, SEA_VERTEX, WASH_FRAGMENT, WASH_VERTEX } from '../coast/paint';
 
 const vec = (color: number) => new THREE.Color(color);
 const cellOf = (name: Stamp) => { const i = STAMPS.indexOf(name); return new THREE.Vector2(i % ACROSS, Math.floor(i / ACROSS)); };
@@ -436,6 +436,8 @@ ${HIGH_GLSL}${SLOPE}
 
     /** For the cliffs, columns and boulders of the shore, see coast/. */
     cliffs: make(ROCK_VERTEX, ROCK_FRAGMENT, false, { ...marks(TREE), stencilRef: 0 }),
+    /** For the waves on a beach's sand, which lie on the ground. */
+    wash: make(WASH_VERTEX, WASH_FRAGMENT, false, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     /** For one square of the sea. `contact` says how far every spot of it is from the nearest rock. */
     sea(contact: THREE.Texture, box: THREE.Vector3) { const paint = make(SEA_VERTEX, SEA_FRAGMENT, false); paint.uniforms = { ...u, uContact: { value: contact }, uSquare: { value: box } }; return paint; },
 

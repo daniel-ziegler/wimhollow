@@ -422,6 +422,9 @@ export class Tip {
     if (inBag && isItemId(item!)) this.card.querySelector('.tip-text > h2')?.insertAdjacentHTML('afterbegin', picture(item));
     // Not in a short look, where a word would catch a blow.
     this.card.classList.toggle('points', !this.timer && !coarse() && this.card.querySelector('u[data-tip]') !== null);
+    // The short card of food says what it does, but a goal sends people out to find it.
+    const sources = short && on.dataset.sends !== undefined && isItemId(item!) ? itemEffects(item).filter(e => e.does.k === 'source').slice(0, 2) : [];
+    if (sources.length && !text.includes('Source:')) this.card.querySelector('.tip-text')?.insertAdjacentHTML('beforeend', effectLines(sources));
     // What only holds for this one, such as how many of a patch are free.
     if (on.dataset.note) this.card.querySelector('.tip-text')?.insertAdjacentHTML('beforeend', `<p class="only">${on.dataset.note}</p>`);
     // A word in a number of the patchwork also says what that number comes from.
