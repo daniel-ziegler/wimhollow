@@ -22,6 +22,7 @@ import { eased } from './kinds/harder';
 import { LASTING, lastsAt } from './kinds/lasting';
 import { CAMPS, campSize, crewFor, evenOut } from './camps';
 import { BIG_ROOM, bigOf, homesUp, HUNT_BACK, HUNTS, strongholdAt, type Big, type Hunt } from './hunts';
+import { isOnHerWay } from '../mender';
 import { BEATEN_RARE, QUESTS, RARE, RARE_KINDS, RARES, tierAt, turnOf, type RareKind } from './rares';
 import { mistAt } from './mist';
 import { LIVES, peakAt, PEAKS, placeOf } from './area-mix';
@@ -105,9 +106,9 @@ const MOUNTAIN = {
 const CLIMB_RAM = 18, CLIMB_QUIET = 8;
 /** How far the areas around it reach from their middles. */
 const PEAK = { wide: 26, deep: 20 } as const;
-export const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'stairs', 'roof', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'waystone', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern', 'spirit_lamp', 'furniture', 'mushroom_cook', 'stump_spirit'];
+export const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'stairs', 'roof', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'waystone', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern', 'spirit_lamp', 'furniture', 'mushroom_cook', 'stump_spirit', 'mender'];
 /** Those of them that also stand there by themselves, and could keep the first imps away for good. */
-const WILD: readonly ThingKind[] = ['gem_plant', 'shrine', 'waystone', 'mushroom_cook', 'stump_spirit'];
+const WILD: readonly ThingKind[] = ['gem_plant', 'shrine', 'waystone', 'mushroom_cook', 'stump_spirit', 'mender'];
 /** THICK: darts for each home that would fit in the Hollow side by side. */
 const TRIES = 9000, THICK = 235, MEADOW = 0.35, AT_ONCE = 800;
 /** On land with areas of their own (rules/wide-map.ts) most enemies live in those, and the ground between them is quieter. */
@@ -228,9 +229,11 @@ export class Dens {
     return true;
   }
   /** Whether nothing made by people, and no puzzle or ruin, is too close. The first imps of the longer first trail don't mind a workbench or a wall, because the trail can't go on without them. */
-  private isLonely(at: Spot, onTrail = false, { hedged, gardens, near } = this.made()): boolean {
+  private isLonely(at: Spot, onTrail = false, { hedged, gardens, near } = this.made(), guards = false): boolean {
     if (!onTrail && hedged && toGrove(this.adventure.land.map, at) < DENS.grove) return false;
-    return gardenAt(gardens, at) === null && !near.some(t => (t.kind === 'ruin' && far(t, at) < DENS.ruin) || (t.kind === 'leaf_patch' && far(t, at) < DENS.leaves) || (BUILT.includes(t.kind) && !(onTrail && (this.adventure.intro || WILD.includes(t.kind))) && far(t, at) < (t.kind === 'waystone' ? DENS.waystone : t.kind === 'mushroom_cook' ? DENS.cook : DENS.built)));
+    // Who guards a puzzle stays there, also beside that way.
+    if (!onTrail && !guards && isOnHerWay(this.adventure.land.map, at)) return false;
+    return gardenAt(gardens, at) === null && !near.some(t => (t.kind === 'ruin' && far(t, at) < DENS.ruin) || (t.kind === 'leaf_patch' && far(t, at) < DENS.leaves) || (BUILT.includes(t.kind) && !(onTrail && (this.adventure.intro || WILD.includes(t.kind))) && far(t, at) < (t.kind === 'waystone' ? DENS.waystone : t.kind === 'mushroom_cook' || t.kind === 'mender' ? DENS.cook : DENS.built)));
   }
   /** What `isLonely` looks at. Collected once for all the darts, because a world has thousands of things. */
   private made() {
@@ -300,7 +303,7 @@ export class Dens {
   /** Those who guard the puzzles come first, and all other homes keep away from them. */
   private *planPosts(): Generator<void> {
     const { land } = this.adventure, made = this.made(), isUp = (at: Spot) => !!climbAt(land.map, at.x, at.z), hollowAt = (at: Spot) => (land.map.wild?.hollow?.(at.x, at.z) ?? 0) >= 1;
-    const posts = yield* postsOf(this.adventure, at => (isUp(at) ? this.isGoodUp(at) : this.isGood(at, hollowAt(at)) && roomAt(land, at.x, at.z) >= 1.2) && this.isLonely(at, false, made));
+    const posts = yield* postsOf(this.adventure, at => (isUp(at) ? this.isGoodUp(at) : this.isGood(at, hollowAt(at)) && roomAt(land, at.x, at.z) >= 1.2) && this.isLonely(at, false, made, true));
     for (const post of posts) this.all.push({ x: post.x, z: post.z, kind: post.guard.who[0]![0], inHollow: !isUp(post) && hollowAt(post), ...(isUp(post) && { onMountain: true as const }), post, stays: true, left: 0, due: 0, used: false });
   }
   /** One home for each rare enemy in each of its areas, between the others, and away from camps, bosses and whatever people come there for. */

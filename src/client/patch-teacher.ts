@@ -2,10 +2,11 @@
 import type { TeacherNews } from '../rules/features/patch-teacher';
 import type { ImpKind } from '../rules/features/kinds';
 import { isRecipeId, type ItemId, type RecipeId } from '../rules/items';
-import { LESSONS, LEVEL_PATCHES, RESTING, TAUGHT, taughtTo, teacherOf, type Lesson } from '../rules/patch-ways';
+import { LESSONS, pickOf, RESTING, TAUGHT, taughtTo, teacherOf, type Lesson } from '../rules/patch-ways';
 import { teachesTrick } from '../rules/patch-tricks';
 import { WITH_NEEDLE, WITH_PENDANT } from '../rules/teaches';
 import type { Game } from './game';
+import { menderIn } from './mender';
 
 const all = new WeakMap<Game, TeacherNews>();
 export const hearTeacher = (game: Game, news: TeacherNews) => { all.set(game, news); };
@@ -29,10 +30,12 @@ export function wayTo(game: Game, id: RecipeId): string | null {
   if (!all.has(game)) return null;
   if (WITH_NEEDLE.includes(id)) return 'You learn it with your needle.';
   if ((WITH_PENDANT as readonly RecipeId[]).includes(id)) return 'You learn it with your first pendant.';
-  const level = Object.entries(LEVEL_PATCHES).find(([, patches]) => patches.some(p => p === id))?.[0];
-  if (level) return `You learn it at level ${level}.`;
+  const pick = pickOf(id);
+  if (pick) return pick.from > 1 ? `Pick it in your Patchwork from level ${pick.from} on.` : 'Pick it in your Patchwork, and your next level or puzzle brings it.';
   if (Object.values(TAUGHT).flat().some(p => p === id)) return teacherOf(id) ? 'A strong enemy teaches it. The spirit in the far south knows which.' : 'The spirit in the far south sews it for you, once she has taught you this kind.';
-  return 'One of the first puzzles teaches it once you have a needle.';
+  return null;
 }
 /** She herself, or what stands in for her. */
-export function teacherIn(game: Game): { x: number; z: number } | null { for (const { x, z } of game.land.ofKind('patch_board')) return { x, z }; return null; }
+export const teacherIn = (game: Game): { x: number; z: number } | null => boardIn(game) ?? menderIn(game);
+/** What stands in for her, on test pages. Her own talk is in ui/features/mender.ts. */
+export function boardIn(game: Game): { x: number; z: number } | null { for (const { x, z } of game.land.ofKind('patch_board')) return { x, z }; return null; }

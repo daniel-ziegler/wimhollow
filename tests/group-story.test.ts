@@ -13,6 +13,8 @@ import { hasWon } from '../src/rules/features/ending';
 import { isOnOwn, ownStep, ownStepNote } from '../src/rules/features/guide-steps';
 import { densOf, impsIn, zap } from '../src/rules/features/combat';
 import { marketStage } from '../src/rules/features/market';
+import { menderStage } from '../src/rules/features/mender';
+import { FAVOR, MENDER_AT, statueSpot, YARN_AT } from '../src/rules/mender';
 import { isMistCleared } from '../src/rules/features/mist';
 import { hitToad, toadOf } from '../src/rules/features/toad';
 import { BEFORE_GATE, GATE, MENDED, mendStage } from '../src/rules/features/mending';
@@ -21,7 +23,7 @@ import { allFences, holds } from '../src/rules/features/puzzle-board';
 import { gardensOf } from '../src/rules/features/puzzle-places';
 import type { Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
-import { ARRIVES, DOOR, fromMarket, LIGHT_AT, mendedMarket } from '../src/rules/market';
+import { ARRIVES, DOOR, fromMarket, mendedMarket } from '../src/rules/market';
 import { mountainOf } from '../src/rules/mountain';
 import type { ServerMessage } from '../src/rules/protocol';
 import type { Player } from '../src/rules/world';
@@ -139,18 +141,28 @@ it('brings every friend from the Seamantis to the ending', () => {
   dan.solve('cairns1');
   expect(has([dan], 'waking_coal')).toEqual([1]);
 
+  // Wim shows Ada and Ben the broken statue, and the Mender gives Ada her light for what she gathers.
+  for (const f of [ada, ben]) { f.ask('market', { remembered: true }); f.go(statueSpot(map), 2, 1); f.ask('mender', { statue: true }); }
+  ada.go(MENDER_AT, 2.5, 2); ada.ask('mender', { met: true }); adventure.give(ada.me, FAVOR);
+  YARN_AT.forEach((at, yarn) => { ada.go(at); ada.ask('mender', { yarn }); });
+  ada.go(MENDER_AT, 2.5, 2); ada.ask('mender', { gives: true });
+  expect([ada, ben, cat].map(f => menderStage(adventure, f.me))).toEqual(['done', 'sent', null]);
   // One light clears the mist for everyone.
-  ada.go(inWest(map, LIGHT_AT)); ada.ask('mist', { take: true });
   const hills = mountainOf(map), { beforeVeil } = hills;
   let deep = beforeVeil;
   for (let i = 0; i < 4000 && hills.veilAt(deep.x, deep.z) < 0.5; i++) { const r = i * 0.01, x = beforeVeil.x + Math.sin(i * 2.4) * r, z = beforeVeil.z + Math.cos(i * 2.4) * r; if (adventure.land.isFree(x, z)) deep = { x, z }; }
   ada.go(deep); wait(500);
   expect(isMistCleared(adventure)).toBe(true);
+  // Ben needs no light any more, so she asks him for nothing.
+  ben.go(MENDER_AT, 2.5, 2); ben.ask('mender', { met: true });
+  expect(menderStage(adventure, ben.me)).toBe('done');
   ben.solve('mole-1'); wait(1000);
   expect(has([...all(), dan], 'sky_bell')).toEqual([0, 1, 0, 0]);
 
   // The Tollstorm falls to all four. Dan only helps, and isn't called back to the market, because he has never been there.
   dan.go(map.ram!, 2, 4); all().forEach((f, i) => f.go(map.ram!, i - 1, 4)); wait(4000);
+  // All of them hit it, because it may send one of them home before it falls.
+  for (const f of [ben, cat, dan]) w.hurt('bellwether', f.me, 20);
   w.beat('bellwether', ada.me);
   expect(has([...all(), dan], 'storm_pearl')).toEqual([1, 1, 1, 1]);
   const stages = (...friends: Friend[]) => friends.map(f => mendStage(adventure, f.me));

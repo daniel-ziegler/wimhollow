@@ -1,7 +1,7 @@
 // The board that stands in for the teacher of patches: E or a click opens her list, which is drawn in ui/patch-teacher.ts and shown in the window of weapon-maps.ts.
 import type { TeacherNews } from '../../../rules/features/patch-teacher';
 import { fightOf } from '../../fight';
-import { hearTeacher, teacherIn, teacherNews } from '../../patch-teacher';
+import { boardIn, hearTeacher, teacherIn, teacherNews } from '../../patch-teacher';
 import type { StartScreen } from './screen';
 import { hasPractice, practiceChain } from '../patch-practice';
 import { mapShop } from './weapon-maps';
@@ -14,11 +14,11 @@ export const patchTeacher: StartScreen = app => {
   const { game } = app, fight = fightOf(game), away = () => { const at = teacherIn(game); return at ? Math.hypot(at.x - game.position.x, at.z - game.position.z) : Infinity; };
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
   let practice: { close(): void } | null = null;
-  const stop = () => { practice?.close(); practice = null; };
+  const stop = () => { practice?.close(); practice = null; mapShop.practises = false; };
   mapShop.learns = lesson => {
-    const ends = () => { practice = null; app.ask('patchTeacher', { learnt: lesson }); mapShop.teaches(); };
+    const ends = () => { practice = null; mapShop.practises = false; app.ask('patchTeacher', { learnt: lesson }); mapShop.teaches(); };
     if (!hasPractice(lesson)) { app.ask('patchTeacher', { learnt: lesson }); return; }
-    mapShop.close(); stop(); practice = practiceChain(ends);
+    mapShop.close(); stop(); practice = practiceChain(ends); mapShop.practises = true;
   };
   function toggle() {
     if (practice) return;
@@ -27,7 +27,7 @@ export const patchTeacher: StartScreen = app => {
     mapShop.teaches();
   }
   const click = (x: number, z: number) => {
-    const at = teacherIn(game);
+    const at = boardIn(game);
     if (!at || away() > REACH || isBusy() || ![0, 0.6, 1.2, TALL].some(high => Math.hypot(x - at.x + DOWN.x * high / UP, z - at.z + DOWN.z * high / UP) < WIDE)) return false;
     toggle();
     return true;
@@ -39,7 +39,7 @@ export const patchTeacher: StartScreen = app => {
     frame() { if (practice && (isBusy() || away() > LEAVES)) stop(); },
     news(news) { hearTeacher(game, news as unknown as TeacherNews); mapShop.draw(); },
     offer() {
-      const at = teacherIn(game), far = away(), open = mapShop.isOpen;
+      const at = boardIn(game), far = away(), open = mapShop.isOpen;
       return at && !practice && far < REACH && !isBusy() ? { word: open ? 'Close' : 'Talk', name: 'Patch teacher', far, at: { x: at.x, y: TALL + 0.35, z: at.z }, use: toggle, ...(open && mapShop.box ? { sign: mapShop.box } : {}) } : null;
     },
     press: click,

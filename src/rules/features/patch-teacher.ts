@@ -1,6 +1,6 @@
 // Patches with one clear way each (rules/patch-ways.ts), on trial where `WAYS` is on: everyone picks the basic ones for themselves (patch-picks.ts), and the spirit in the Glowing Deeps teaches the others, one kind at a time.
 // A lesson is a practice that runs in the person's own browser on a patchwork of its own, so their real one is never touched, and nothing is lost if they leave or an enemy comes. Only its end reaches the rules. The next lesson waits until they have won a fight with the kind before it.
-// Until she is there, the thing `patch_board` stands in for her, on test pages only.
+// She is the Mender (mender.ts), who knows by herself whom she has met. On test pages without her the thing `patch_board` stands in for her.
 import type { Adventure, Note } from '../adventure';
 import type { ItemId, Items, RecipeId } from '../items';
 import { isRecipeId, RECIPES } from '../items';
@@ -12,6 +12,7 @@ import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import type { ImpKind } from './kinds';
+import { hasMet as hasMetMender } from './mender';
 import { madeFirst } from './levels';
 import { openStep } from './patch-steps';
 import { boardOf } from './patchwork';
@@ -27,7 +28,8 @@ const metNote = (key: string) => `patch-teacher:${key}`;
 const STRANGER: TeacherNews = { met: false, kinds: 0, used: false };
 export function standsWith(adventure: Adventure, player: Player): TeacherNews {
   const saved = adventure.recall(metNote(adventure.key(player)));
-  return saved && typeof saved === 'object' && !Array.isArray(saved) ? { ...STRANGER, ...(saved as Partial<TeacherNews>) } : STRANGER;
+  const news = saved && typeof saved === 'object' && !Array.isArray(saved) ? { ...STRANGER, ...(saved as Partial<TeacherNews>) } : STRANGER;
+  return news.met || !hasMetMender(adventure, player) ? news : { ...news, met: true };
 }
 export const hasMet = (adventure: Adventure, player: Player) => standsWith(adventure, player).met;
 /** What she can teach them next, or null while they haven't used the last one or know everything. */
@@ -39,7 +41,7 @@ function tell(adventure: Adventure, player: Player) {
   told.set(player, all); adventure.news('patchTeacher', { ...news }, player);
 }
 function keep(adventure: Adventure, player: Player, change: Partial<TeacherNews>) { adventure.remember(metNote(adventure.key(player)), { ...standsWith(adventure, player), ...change } as unknown as Note); tell(adventure, player); }
-const besideHer = (adventure: Adventure, player: Player) => adventure.thingsOf('patch_board').some(at => far(at, player) <= NEAR);
+const besideHer = (adventure: Adventure, player: Player) => [...adventure.thingsOf('patch_board'), ...adventure.thingsOf('mender')].some(at => far(at, player) <= NEAR);
 /** What she has for them that they don't know yet. */
 const leftWith = (adventure: Adventure, player: Player) => taughtTo(standsWith(adventure, player).kinds).filter(id => !adventure.hasLearned(player, id));
 

@@ -42,6 +42,8 @@ import { batteryOf, batteryOver, cellBack, isCell, isSip, sipBack } from './patc
 import { ordersOf } from './patchwork-order';
 import { FIND, found } from './patchwork-find';
 import { leadCard } from './lead-card';
+import { pickCard } from './pick-card';
+import { strengthCard } from './strength-card';
 import { inGroups, MANY, ROLE_ROW, type Role } from '../patch-groups';
 import { BORDERS, widthsOf } from './patchwork-widths';
 import { appears, auras, back, bridge, connector, edgeLit, LAYERS, GROUND, halo, LINE, linen, MOTES, picks, seam, veil, type Helps } from './patchwork-cloth';
@@ -284,6 +286,7 @@ export const patchwork: StartScreen = app => {
   const part = <E extends Element>(selector: string) => element.querySelector<E & HTMLElement>(selector)!;
   const tray = part('.tray'), svg = element.querySelector<SVGSVGElement>('.cloths')!, glows = element.querySelector<SVGSVGElement>('.auras')!, now = part('.now'), sum = part('.sum'), does = part('.does');
   leadCard(element.querySelector('.roles') ?? tray);
+  pickCard(app, element.querySelector('.roles') ?? tray);
   const ghost = document.createElement('div');
   ghost.id = 'piece'; ghost.hidden = true;
   document.getElementById('hud')!.append(ghost);
@@ -841,7 +844,7 @@ export const patchwork: StartScreen = app => {
     const gone = !preview && moving && h?.what === 'piece' && h.from >= 0 ? settled(without(h)) : null, would = gone ?? shown;
     const on = board;
     numbers = () => {
-      const gained = gainsOf(would), was = preview || gone ? gainsOf(on) : gained, compares = !!(preview?.ok || gone), cards = (short: boolean) => sumCards(was, gained, would, gone ? work(gone) : does_, compares, short);
+      const gained = gainsOf(would), was = preview || gone ? gainsOf(on) : gained, compares = !!(preview?.ok || gone), head = strengthCard(compares ? on : null, would), cards = (short: boolean) => head + sumCards(was, gained, would, gone ? work(gone) : does_, compares, short);
       makeFit(cards);
       const panel = cards(brief);
       if (panel === drawnSum) return false;

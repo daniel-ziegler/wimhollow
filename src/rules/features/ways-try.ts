@@ -1,7 +1,7 @@
 // A page to try the teacher of patches (`&ways=teacher`, client/alone.ts): someone knows all the basic patches, stands in front of the board that stands in for her, and has what some of hers are made of. A Veteran that teaches its trick waits nearby.
 // Only for one person in a world of their own. Nothing here runs anywhere else.
 import type { Adventure } from '../adventure';
-import { listItems, RECIPES, type ItemId } from '../items';
+import { isRecipeId, listItems, RECIPES, type ItemId } from '../items';
 import { far } from '../numbers';
 import { PICKED } from '../patch-ways';
 import { isPatch, PIECES } from '../patchwork';
@@ -28,7 +28,7 @@ export function prepareWays(adventure: Adventure, player: Player) {
   lay(adventure, player, { ...board, pieces: board.pieces.filter(p => !isPatch(p.item)) });
   if (Array.isArray(own)) adventure.remember(note, own.filter(id => !patches.includes(id as ItemId)));
   for (const id of patches) if (bag[id]) adventure.take(player, { [id]: bag[id] });
-  for (const id of KNOWS) { adventure.learnFor(player, id); adventure.give(player, { [id]: 1 }); }
+  for (const id of KNOWS) { if (isRecipeId(id)) adventure.learnFor(player, id); adventure.give(player, { [id]: 1 }); }
   for (const id of CAN) for (const [item, many] of listItems(RECIPES[id].needs)) if (!isPatch(item)) adventure.give(player, { [item]: many });
   // The silk in there would teach these with a big card, in front of everything.
   for (const id of ['violet_silk', 'golden_silk'] as const) adventure.learnFor(player, id);
