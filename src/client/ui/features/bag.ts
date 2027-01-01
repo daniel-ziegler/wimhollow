@@ -365,11 +365,13 @@ export const bag: StartScreen = app => {
   const isCalled = (n: News) => small() && n.item !== undefined && !open && bar[calling()] === n.item;
   /** A rare find has a large line of its own above the bar (features/gathering.ts), so a card beside it that has nothing to add would only say it twice. */
   const isFind = (n: News) => game.gear && n.item !== undefined && rankOf(n.item) !== null && !WHAT_NOW[n.item];
+  /** The same for what things are made of: its line above the bar says that it came, and what for. */
+  const isPlain = (n: News) => game.gear && n.item !== undefined && n.now === undefined && itemInfo(n.item).group === 'materials' && !WHAT_NOW[n.item];
   /** Whatever you unlock comes up big, wherever it came from. Recipes and pages that friends unlocked are only one quiet line, which stays out of the way. Anything else you were given is a small moment. */
   function sayAll() {
     const all = news.splice(0), others = all.filter(n => !n.mine), small: News[] = [];
     const itemOf = (n: News): ItemId => n.item ?? n.page ?? RECIPES[n.recipe!].makes;
-    for (const n of all) if (n.mine) { if (n.recipe) cards.push({ recipe: n.recipe }); else if (n.page) cards.push({ page: n.page }); else if (n.by !== undefined || isUnlock(n)) gifts.push(n.item!); else if (isCalled(n) || isFind(n)) landed = n.item!; else small.push(n); }
+    for (const n of all) if (n.mine) { if (n.recipe) cards.push({ recipe: n.recipe }); else if (n.page) cards.push({ page: n.page }); else if (n.by !== undefined || isUnlock(n)) gifts.push(n.item!); else if (isCalled(n) || isFind(n) || isPlain(n)) landed = n.item!; else small.push(n); }
     const tell = (some: News[], title: string, text?: string, begins?: () => void) => {
       const rows = [...some.filter(n => n.item), ...some.filter(n => !n.item)], more = rows.length - MOST_ROWS;
       moments.tell({

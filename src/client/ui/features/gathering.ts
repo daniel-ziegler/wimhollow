@@ -14,8 +14,8 @@ import './gathering.css';
 import './pickups.css';
 import type { StartScreen } from './screen';
 
-/** Milliseconds: how long a line stays after the last one of its item, and how long it takes to go. */
-const STAYS = 2800, GOES = 250;
+/** Milliseconds: how long a line stays after the last one of its item, how long it takes to go, and after how long everybody has read it. */
+const STAYS = 2800, GOES = 250, READ = 2500;
 /** With more than this many, the ones that have waited longest go first. */
 const MOST = 4;
 /** What is heard as it comes, but not out of a chest. */
@@ -25,7 +25,8 @@ export const gathering: StartScreen = ({ game }) => {
   const list = document.createElement('div');
   list.id = 'gathered'; list.setAttribute('role', 'status'); list.append(moments.element);
   document.getElementById('hud')!.append(list);
-  const lines = new Map<ItemId, { element: HTMLElement; count: number; until: number }>();
+  const lines = new Map<ItemId, { element: HTMLElement; count: number; since: number; until: number }>();
+  let waited = false;
   let before: Items = game.bag;
   /** Every tool you had since you came, because a better one is made from the old one, which is gone by then. */
   let tools: Items = game.bag;
@@ -48,7 +49,7 @@ export const gathering: StartScreen = ({ game }) => {
       if (rank) { element.className = 'find'; element.dataset.rank = rank; element.innerHTML = findLine(rank, picture(item, false, true), ITEMS[item].name, now); }
       else element.innerHTML = `${picture(item)}<b></b><span>${ITEMS[item].name}</span>${now || tag ? `<small${now || special ? '' : ' class="kind"'}>${now || tag}</small>` : ''}`;
       list.append(element);
-      lines.set(item, line = { element, count: 0, until: 0 });
+      lines.set(item, line = { element, count: 0, since: performance.now(), until: 0 });
     } else line.element.querySelector('b')!.animate([{ transform: 'scale(1.45)' }, { transform: 'none' }], 220);
     line.count += count; line.until = Math.max(line.until, performance.now() + (stays ?? (rank ? RANK_STAYS[rank] : STAYS)));
     const number = line.element.querySelector('b')!; number.textContent = `+${line.count}`; number.classList.toggle('one', line.count === 1);
@@ -72,6 +73,9 @@ export const gathering: StartScreen = ({ game }) => {
       // Behind a big card nobody sees them, so they wait and come in once it is gone.
       const waits = ['unlocked', 'gift'].some(id => document.getElementById(id)?.hidden === false);
       list.classList.toggle('waits', waits);
+      // Whoever has had time to read one doesn't need it again after the card.
+      if (waits && !waited) for (const [item, { element, since, until }] of lines) if (now - since > Math.min(READ, (until - since) / 2)) { element.remove(); lines.delete(item); }
+      waited = waits;
       if (waits) for (const line of lines.values()) line.until += elapsed;
       for (const [item, { element, until }] of lines) {
         element.classList.toggle('going', now > until);
