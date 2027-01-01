@@ -226,8 +226,9 @@ export class BellwetherFigure extends BossFigure {
     const cos = Math.cos(pitch), sin = Math.sin(pitch);
     this.legs.forEach((l, i) => {
       // On the ground a leg stays below its hip. The more it is lifted, the more it goes along with the body.
-      const hip = HIPS[i]!, s = i % 2 ? 1 : -1, high = Math.max(0.35, hip[1] + Math.min(0, y) * 0.95), up = Math.min(1, Math.max(0, lift[i]!)), tuck = up * (i < 2 ? 0.45 : 0.2);
-      const upY = hip[1] * cos - hip[2] * sin + y, upZ = hip[1] * sin + hip[2] * cos + forward;
+      // Where the body leaves the ground, the leg first stretches and then goes along, so that it never comes out of the fleece.
+      const hip = HIPS[i]!, s = i % 2 ? 1 : -1, upY = hip[1] * cos - hip[2] * sin + y + Math.max(0, lagY) * 0.45, upZ = hip[1] * sin + hip[2] * cos + forward;
+      const high = Math.max(0.35, hip[1] + Math.min(0, y) * 0.95 + Math.min(0.2, Math.max(0, upY - hip[1]))), gap = upY - high, up = Math.min(1, Math.max(0, lift[i]!, gap > 0 ? gap / (gap + 0.08) : 0)), tuck = up * (i < 2 ? 0.45 : 0.2);
       l.position.set(hip[0], high + (upY + up * 0.15 - high) * up, hip[2] + (i < 2 ? forward * 0.4 : 0) + (upZ - hip[2] - (i < 2 ? forward * 0.4 : 0)) * up);
       const left = stays(APART.legs[0] + i * 0.14, APART.legs[1] + i * 0.14); l.scale.set(left, Math.max(0.001, (high / hip[1] * (1 - up) + up) * left), left); l.rotation.set(-swing[i]! - tuck + pitch * up * 0.6, 0, s * (spread + low * 0.42));
     });
