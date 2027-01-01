@@ -112,6 +112,6 @@ Almost nothing. With four people and their elements, enemies were covered in eff
 | Health that an element gives back | One strand, and from friends only if it comes to you |
 | Flames, wind around it, the dark pool, sparks and shivers at each blow, bubbles of the Simmering Pot, the gust of patches | Gone |
 
-**A stunned boss** shows it with its whole body, in `view/features/boss-stunned.ts`, the same for all of them. `slump(age, lasts)` says how far it sags, how it breathes and when it gets up, and each figure puts that into its own pose (`act === 'stunned'`). What the boss is made of drifts off its back, less and less, and streams back in during the last second. A new boss needs that pose and a line in `LOSES` in `view/features/bosses.ts`. `/?test=boss-stunned` shows them all.
+**A stunned boss** shows it with its whole body, in `view/features/boss-stunned.ts`, the same for all of them. `slump(age, lasts)` says how far it sags, how it breathes and when it gets up, and each figure puts that into its own pose (`act === 'stunned'`). The only thing drawn on top is `DazedStars`, four little stars that go around over its head: Tobias didn't like particles coming off the boss. A new boss needs that pose and a `crown` in its figure, which says where its head is and how wide the circle goes. `/?test=boss-stunned` shows them all.
 
 Plants still catch the light of a burning enemy beside them, because that happens in the world and not on the enemy.

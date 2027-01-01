@@ -1,6 +1,6 @@
 // The Wartlock: a toad living like a hermit crab in a shell that is also its wizard hat. It leans on its staff to stand.
 import * as THREE from 'three';
-import { slump as hangs } from './boss-stunned';
+import { slump as hangs, type Crown } from './boss-stunned';
 import type { Wears } from '../../pack/worn';
 import type { Core } from './cores';
 import { CHASE, SWINGS as CLAWS } from '../../../rules/features/bosses/alike';
@@ -230,6 +230,7 @@ export class ToadFigure {
   flameAt(to: THREE.Vector3) { return this.flame.getWorldPosition(to); }
 
   get core(): Core { return { on: this.tilt, at: [0, 1.1, 0], wide: 1.3 }; }
+  get crown(): Crown { return { on: this.tilt, at: [0, 1.3, 1.0], up: 1.0, wide: 0.75 }; }
 
   /** act: what it does, and for how many seconds. moved: tiles since the last picture. */
   pose(act: ToadAct, age: number, moved: number, seconds: number) {
