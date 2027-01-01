@@ -13,6 +13,7 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
   'spots': 'Tap Menus and drag a Mosquito to the notch at the end of your sword. See how it plugs in, and whether the small flames and leaves read well.',
   'bolt-elements': 'Press the round button with your weapon near the enemies, or hold it for 3 seconds. Then pick Shadow and Wind in the tabs at the left.',
   'three-backpacks': 'Walk to Ondalo, tap the button over him and look at the three backpacks at the top. Pick the one that you want to go for.',
+  'cave': 'Tap the button over the sign and watch the puzzle come up. Then tap “Solve it for me” and watch it sink, and the cave come up in its place.',
   'glow-trail': 'Just start walking, and see whether you notice what to do. Then follow the floating glow cap.',
   'pull-plants': 'Walk to the glowcaps at the lower left and tap the button over them: you take hold and lean back until they plop out. Then try the reeds.',
   'last-maps': 'Scroll through his list with your finger, and buy the map to the Nightglass Halberd.',
