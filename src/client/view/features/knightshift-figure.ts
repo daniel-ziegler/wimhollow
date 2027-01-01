@@ -3,7 +3,7 @@
 // All of his movements are his own. He is slow, and then moves all at once. His shapes are in brightbeard-shapes.ts.
 import * as THREE from 'three';
 import type { BladeEnd } from './blade-trail';
-import { slump } from './boss-stunned';
+import { slump, type Crown } from './boss-stunned';
 import { WATCH } from '../../../rules/features/bosses/knightshift';
 import { BOSS } from '../../../rules/features/bosses';
 import { GUARD } from '../../../rules/features/bosses/alike';
@@ -55,6 +55,7 @@ export class KnightshiftFigure extends BossFigure {
   /** Where the arrow on his bow began when he last held one, and how big it is. */
   readonly arrowAt = new THREE.Vector3(NaN); arrowSize = 1;
   get core(): Core { return { on: this.chest, at: [0, 0.35, 0], wide: 0.34 }; }
+  get crown(): Crown { return { on: this.head, at: [0, 0.15, 0.1], up: 1.25, wide: 0.68 }; }
 
   constructor() {
     super();

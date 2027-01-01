@@ -34,7 +34,7 @@ import { BOSS_LINE } from './lit';
 import { RingLightning } from './ground-lightning';
 import { BossLightning, TOWARD } from './boss-lightning';
 import { flat, Marks } from './boss-marks';
-import { StunBits, type Stuff } from './boss-stunned';
+import { DazedStars } from './boss-stunned';
 import { coresOf } from './cores';
 import { elementsOf } from '../../elements';
 import { actor, moves, whitens } from '../../others';
@@ -80,8 +80,6 @@ interface Shade extends Spot { id: number; of: number; facing: number; age: numb
 /** The way to the camera, as in forest.ts. */
 const TO_CAMERA = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(42));
 /** How wide each is down where the plants are, and how far out and how high a blow lands on it. */
-/** What it is made of, which drifts off it while it is stunned, and where from: how high its back is then, and how far around. */
-const LOSES: Readonly<Record<BossKind, { stuff: Stuff; wide: number; high: number }>> = { bellwether: { stuff: 'cloud', wide: 1.2, high: 1.5 }, seamantis: { stuff: 'petal', wide: 0.75, high: 1.7 }, knightshift: { stuff: 'light', wide: 0.55, high: 1.3 }, snufferer: { stuff: 'leaf', wide: 1.9, high: 1.9 } };
 const SIZE: Record<BossKind, { wide: number; out: number; high: number; make: (last: boolean) => BossFigure }> = {
   bellwether: { wide: 1.7, out: 1.55, high: 1.15, make: () => (REMADE.on ? new TollstormFigure() : new BellwetherFigure()).fuse() }, seamantis: { wide: 1.3, out: 1.05, high: 1.2, make: last => new SeamantisFigure(last ? 'last' : 'usual').fuse() },
   knightshift: { wide: 0.7, out: 0.45, high: 1.35, make: () => new KnightshiftFigure().fuse() }, snufferer: { wide: 1.9, out: 1.4, high: 2, make: () => new PandragonFigure().fuse() },
@@ -120,8 +118,7 @@ const soar = (t: number) => (t < 0.45 ? 1 - (1 - t / 0.45) ** 2.6 : t < 0.72 ? 1
 function sceneOf(game: Game, kind: BossKind): Scene {
   const group = new THREE.Group(), marks = new Marks(RAM.leap.runs, () => calm.matches), sparks = new BlowSparks(), fight = fightOf(game), calm = matchMedia('(prefers-reduced-motion: reduce)'), nudge = { x: 0, z: 0 };
   group.add(marks.group, sparks.mesh);
-  /** What drifts off it while it is stunned. */
-  const loses = new StunBits(); group.add(loses.mesh);
+  const dazed = new DazedStars(); group.add(dazed.mesh);
   coresOf(game).bosses.push(() => (figure?.group.visible ? figure.core : silk?.group.visible ? silk.core : null));
   /** What her scissors, and those of her shadow, leave in the air. */
   let cutter: BladeTrail | null = null, twinCutter: BladeTrail | null = null, glow: BladeGlow | null = null, light: LightTrail | null = null;
@@ -318,7 +315,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     figure = null; silk = null; open = false; news = null; shown = ''; thread = needleOut = null; blows.length = parcels.length = shadowBolts.length = shots.length = bands.length = webs.length = seams.length = needles.length = 0; boulders.clear(); marks.clear();
     for (const r of rings) dropRing(r); rings.length = 0;
     if (kind === 'seamantis') fight.knots.length = 0;
-    loses.clear(); storm?.clear(); armsOn = false; lambs.clear(); snackers.clear(); growths.length = falls.length = 0; flowers.clear(); if (field) field.visible = false; falling.length = arrows.length = 0; shadow.visible = false;
+    dazed.clear(); storm?.clear(); armsOn = false; lambs.clear(); snackers.clear(); growths.length = falls.length = 0; flowers.clear(); if (field) field.visible = false; falling.length = arrows.length = 0; shadow.visible = false;
     nudge.x = nudge.z = 0; thump = 9; line.visible = edge.visible = false;
   };
   const blow = (m: Hit) => {
@@ -660,9 +657,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         figure.shine(elapsed); figure.wears(act === 'beaten' ? undefined : elementsOf(game).wears.get(0), now);
         if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(light ?? airOf(game), tintOfBody('seamantis', own('seamantis')), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); light?.frame(now); if (figure instanceof KnightshiftFigure) swings(figure, act, age, seconds); else if (figure instanceof PandragonFigure) paws(act, age); }
         {
-          // From behind its middle, as you see it, so that its face stays clear.
-          const { stuff, wide, high } = LOSES[kind], big = isLast() ? 1.3 : 1, lies = kind === 'seamantis' ? mantisLies() : kind === 'bellwether' ? ramLies() : act === 'sulks' ? PANDA.sulks : GUARD.stunned;
-          loses.frame(isLast() ? 'shadow' : stuff, { x: at.x - TO_CAMERA.x * wide * 0.5, y: high * big, z: at.z - TO_CAMERA.z * wide * 0.5, wide: wide * big }, news.stunned && act !== 'beaten' ? age : null, lies, fight.frozen ? 0 : seconds, now);
+          const lies = kind === 'seamantis' ? mantisLies() : kind === 'bellwether' ? ramLies() : act === 'sulks' ? PANDA.sulks : GUARD.stunned;
+          dazed.frame(figure.crown, news.stunned && act !== 'beaten' ? age : null, lies, now);
         }
         if (fade && figure instanceof PandragonFigure) {
           figure.group.updateMatrixWorld(true);

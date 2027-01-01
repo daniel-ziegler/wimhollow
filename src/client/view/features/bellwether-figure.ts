@@ -1,6 +1,6 @@
 // The Bellwether: a huge ram whose fleece is a storm cloud, with a bell around its neck. In tiles, looking along +z.
 import * as THREE from 'three';
-import { slump } from './boss-stunned';
+import { slump, type Crown } from './boss-stunned';
 import type { Core } from './cores';
 import { BOSS } from '../../../rules/features/bosses';
 import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
@@ -83,6 +83,7 @@ export class BellwetherFigure extends BossFigure {
   private storm = 0; private ring = 0; private swing = 0; private speed = 0;
   /** High in the fleece, because the head hides what is lower. */
   get core(): Core { return { on: this.wool, at: [0, 0.75, 0], wide: 1.05, long: 1.35 }; }
+  get crown(): Crown { return { on: this.head, at: [0, 0.2, 0.3], up: 1.2, wide: 0.75 }; }
   constructor(s: Shapes = make()) {
     super();
     this.head.scale.setScalar(HEAD_SIZE);

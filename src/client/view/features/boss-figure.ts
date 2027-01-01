@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { Wears } from '../../pack/worn';
 import type { Core } from './cores';
+import type { Crown } from './boss-stunned';
 import { fuse } from '../fused';
 import { Batch } from '../ink';
 import { tube as bent, v, type P } from '../model';
@@ -71,6 +72,8 @@ export abstract class BossFigure {
   private looked = 0;
   /** Where arrows and knives stick. */
   abstract readonly core: Core;
+  /** Where stars go around while it is stunned. */
+  abstract readonly crown: Crown;
   constructor() { this.group.add(this.whole); }
 
   protected joint(to: THREE.Object3D, at: P = [0, 0, 0]) { const g = new THREE.Group(); g.position.set(...at); to.add(g); return g; }

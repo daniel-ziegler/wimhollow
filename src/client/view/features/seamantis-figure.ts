@@ -1,6 +1,6 @@
 // The Seamantis: an orchid mantis who sews. Petals for a skirt, a pincushion for a hat, and one big pair of scissors for both arms. In tiles, looking along +z.
 import * as THREE from 'three';
-import { slump } from './boss-stunned';
+import { slump, type Crown } from './boss-stunned';
 import type { BladeEnd } from './blade-trail';
 import type { Core } from './cores';
 import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
@@ -130,6 +130,7 @@ export class SeamantisFigure extends BossFigure {
   private arming = 0;
   private open = 0.35; private readonly place = new THREE.Vector3(0, 1.9, 1.5); private readonly turn = new THREE.Vector3(0.3, 0, 0);
   get core(): Core { return { on: this.chest, at: [0, 0.5, 0], wide: 0.45 }; }
+  get crown(): Crown { return { on: this.head, at: [0, 0.55, 0.05], up: 0.8, wide: 0.5 }; }
   private readonly size: number;
   constructor(look: MantisLook = 'usual') {
     super();
