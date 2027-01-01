@@ -114,7 +114,7 @@ const time = DEV || TRY || alone ? query.get('time') : null, phase = PHASES.find
 if (phase) keepTime(middleOf(phase)); else if (time && Number.isFinite(Number(time))) keepTime(Number(time) * 1000);
 // Whoever tries something begins by day. The beginning of the game has its own dawn.
 if (time === null && alone && !TRY && !BEGINS) startTime(middleOf('day'));
-if (TRY && Number(query.get('from'))) startTime(Number(query.get('from')) * 1000);
+if ((TRY || DEV) && Number(query.get('from'))) startTime(Number(query.get('from')) * 1000);
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 // Without its own pictures the browser shows its usual ones.
