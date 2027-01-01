@@ -5,12 +5,12 @@ import type { ItemId } from '../items';
 import { far } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
-import { CATCHES, caught, enemiesNear, foesIn, hurled, impsIn, isDown, special, WEAPONS, weaponOf, type Blow, type Foe } from './combat';
+import { CATCHES, caught, enemiesNear, foesIn, hurled, impsIn, isDown, special, stun, WEAPONS, weaponOf, type Blow, type Foe } from './combat';
 import { brimsAlong } from './energy';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { DRAG, type Imp } from './imps';
-import { kindOf } from './kinds';
+import { comesAlong, isLarge, kindOf, LARGE } from './kinds';
 import { homeWay, isThrown, outTime, outWay, setAway, throwGrudge, THROWS, type Thrown } from './shield';
 
 interface Spot { x: number; z: number }
@@ -26,9 +26,6 @@ interface Flight { item: Thrown; from: Spot; at: Spot; dir: number; far: number;
 const flights = new WeakMap<Adventure, Map<Player, Flight>>();
 const flightsIn = (adventure: Adventure) => flights.get(adventure) ?? flights.set(adventure, new Map()).get(adventure)!;
 const lastOf = (item: Thrown) => WEAPONS[item].moves.length - 1;
-
-/** Which part of the way an enemy comes along: all of it for a small one, and less the higher its rank. Those that nothing moves, such as a giant or a tall tower, stay where they are (`steady` in kinds/kind.ts), and so do bosses. */
-export const comesBy = (imp: Imp) => kindOf(imp).power?.pushed ?? 1;
 
 const throwIt: Ability = {
   wait: 6000,
@@ -54,8 +51,10 @@ function meets(adventure: Adventure, player: Player, flight: Flight, to: Spot) {
     const t = long > 0.01 ? Math.max(0, Math.min(1, ((who.x - at.x) * dx + (who.z - at.z) * dz) / long ** 2)) : 0, wide = 'kind' in who ? kindOf(who).target : who.radius;
     if (Math.hypot(who.x - at.x - dx * t, who.z - at.z - dz * t) > flight.wide + wide) continue;
     met.add(who);
-    const part = back ? own.back : 1, gap = far(who, player), comes = back && own.pulls > 0 && 'kind' in who ? Math.max(0, gap - own.pulls) * comesBy(who) : 0;
+    const part = back ? own.back : 1, gap = far(who, player), comes = back && own.pulls > 0 && 'kind' in who ? Math.max(0, gap - own.pulls) * comesAlong(who) : 0;
     const way = back && own.pulls ? Math.atan2(player.x - who.x, player.z - who.z) : dir;
+    // Small ones come all the way, and less the higher their rank. Large ones hardly move and only stagger, and those that nothing moves (`steady` in kinds/kind.ts) stay where they are, as bosses do.
+    if (comes > 0 && 'kind' in who && isLarge(who)) stun(adventure, who, LARGE.staggers);
     hurled(adventure, player, who, way, { ...blow, damage: blow.damage * part, stagger: blow.stagger * part, ...(back && own.pulls > 0 && { push: comes * DRAG.tile, drag: true }) }, flight.struck ? 0 : lastOf(item), flight.grudge);
     flight.struck = true;
   }

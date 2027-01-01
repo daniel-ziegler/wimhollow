@@ -28,12 +28,12 @@ export const puffball: Camp = {
     s.put('logseat', 4.6, -21.6, FRONT + 0.3); s.put('crates', -5, -18.4, FRONT); s.put('hutpatched', -11.6, -13, FRONT); s.put('cookpot', 11.6, 1, FRONT); s.put('hut', 12.6, 6.6, FRONT); s.put('lookout', -3.4, 8.6, FRONT); s.put('bunting', 3.4, 23, FRONT); s.put('bunting', -3.4, 23, FRONT);
     s.put('chieftent', 0, 33.6, FRONT); s.put('fire', -4.6, 27); s.put('drum', 5, 29.4, FRONT + 0.2); s.put('rack', -5.4, 30, FRONT - 0.2);
     s.squad([['imp', 'veteran', -2.4, -17.6], ['imp', 'scrapper', 2.6, -18]], { near: 6 });
-    const last = s.squad([['imp', 'master', 0, 27, 0.8], ['totter', 'elite', -4, 25.4], ['mender', 'veteran', 2.6, 29], ['netter', 'veteran', 4, 25.4]], { near: 9 });
+    const last = s.squad([['imp', 'champion', 0, 27, 0.7], ['totter', 'elite', -4, 25.4], ['mender', 'veteran', 2.6, 29], ['netter', 'veteran', 4, 25.4]], { near: 9 });
     /** Who comes, once it has rolled this part of the way. */
     const waves: readonly { at: number; says: string; who: readonly Who[] }[] = [
-      { at: 0.1, says: 'They want it back! Keep them off the puffball while others push.', who: [['imp', 'veteran', -10.6, -9], ['imp', 'veteran', -11, -11], ['netter', 'scrapper', -9, -7.6]] },
+      { at: 0.1, says: 'They want it back! Keep them off the puffball while others push.', who: [['imp', 'elite', -10.6, -9], ['imp', 'veteran', -11, -11], ['netter', 'scrapper', -9, -7.6]] },
       { at: 0.38, says: 'More of them from the right!', who: [['totter', 'elite', 11, 1.8], ['imp', 'veteran', 10, 0], ['whirl', 'veteran', 11.6, 4]] },
-      { at: 0.64, says: 'From the front and from behind!', who: [['imp', 'elite', 1, 11.6], ['netter', 'scrapper', -1.4, 10.4], ['imp', 'veteran', -4.6, -4.6]] },
+      { at: 0.64, says: 'From the front and from behind!', who: [['imp', 'elite', 1, 11.6], ['netter', 'veteran', -1.4, 10.4], ['imp', 'elite', -4.6, -4.6, 0.7]] },
       { at: 0.86, says: 'Nearly there. The last ones hold the gate!', who: [['totter', 'elite', 0, 14.6, 0.7], ['imp', 'elite', 4, 11]] },
     ];
     s.says = 'The gate won’t open for any weapon. Beat the guards and roll the puffball up the road.';
