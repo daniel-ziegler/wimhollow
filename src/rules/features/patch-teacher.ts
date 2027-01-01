@@ -1,21 +1,20 @@
-// Patches with one clear way each (rules/patch-ways.ts), on trial where `WAYS` is on: levels bring the basic ones, and the spirit in the Glowing Deeps teaches the others, one kind at a time. What the first puzzles bring is in teaching.ts.
+// Patches with one clear way each (rules/patch-ways.ts), on trial where `WAYS` is on: everyone picks the basic ones for themselves (patch-picks.ts), and the spirit in the Glowing Deeps teaches the others, one kind at a time.
 // A lesson is a practice that runs in the person's own browser on a patchwork of its own, so their real one is never touched, and nothing is lost if they leave or an enemy comes. Only its end reaches the rules. The next lesson waits until they have won a fight with the kind before it.
 // She is the Mender (mender.ts), who knows by herself whom she has met. On test pages without her the thing `patch_board` stands in for her.
 import type { Adventure, Note } from '../adventure';
 import type { ItemId, Items, RecipeId } from '../items';
 import { isRecipeId, RECIPES } from '../items';
 import { far } from '../numbers';
-import { CHAIN_GIFT, isLesson, LESSONS, LEVEL_GIFTS, LEVEL_PATCHES, TAUGHT, taughtTo, teacherOf, WAYS, type Lesson } from '../patch-ways';
+import { CHAIN_GIFT, isLesson, LESSONS, TAUGHT, taughtTo, teacherOf, WAYS, type Lesson } from '../patch-ways';
 import { teachesTrick } from '../patch-tricks';
-import { elementOf, needsPendant } from '../patchwork';
+import { elementOf } from '../patchwork';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
-import { isOnOwn } from './guide-steps';
 import type { ImpKind } from './kinds';
 import { hasMet as hasMetMender } from './mender';
-import { levelOf, madeFirst } from './levels';
-import { hadPendant } from './patch-steps';
+import { madeFirst } from './levels';
+import { hadPendant, openStep } from './patch-steps';
 import { boardOf } from './patchwork';
 
 /** To one person: whether they have talked to her, how many kinds she has taught them, and whether they have won a fight with the last of them. */
@@ -62,10 +61,14 @@ function strongFor(adventure: Adventure, player: Player): ItemId {
   return [...TAUGHT.strong].sort((a, b) => many(b) - many(a))[0]!;
 }
 function learnt(adventure: Adventure, player: Player, lesson: Lesson) {
-  if (nextLesson(standsWith(adventure, player)) !== lesson) return;
+  const stands = standsWith(adventure, player);
+  // Chains run on energy, so they come with the first pendant, wherever people are. She teaches only the kinds after them.
+  if (nextLesson(lesson === 'chain' && hadPendant(adventure, player) ? { ...stands, met: true } : stands) !== lesson) return;
   const gift: Items = lesson === 'chain' ? CHAIN_GIFT : lesson === 'strong' ? { [strongFor(adventure, player)]: 1 } : {};
   keep(adventure, player, { kinds: LESSONS.indexOf(lesson) + 1, used: false });
   adventure.give(player, gift);
+  // What four and eight of an element bring is part of this kind, and shows from here on.
+  if (lesson === 'strong') openStep(adventure, player, 'collections');
   for (const id of Object.keys(gift) as ItemId[]) if (isRecipeId(id)) adventure.learnFor(player, id);
 }
 function sew(adventure: Adventure, player: Player, patch: RecipeId) {
@@ -80,18 +83,13 @@ export const patchTeacher: Feature = {
   step(adventure) {
     if (!WAYS.has(adventure) || adventure.now - (looked.get(adventure) ?? 0) < LOOKS) return;
     looked.set(adventure, adventure.now);
-    for (const player of adventure.players.values()) {
-      tell(adventure, player);
-      if (!adventure.bag(player).needle || isOnOwn(adventure, player)) continue;
-      const level = levelOf(adventure, player), flows = hadPendant(adventure, player);
-      for (const [at, patches] of Object.entries(LEVEL_PATCHES)) if (level >= Number(at)) for (const patch of patches) if ((flows || !needsPendant(patch)) && !adventure.hasLearned(player, patch)) adventure.learnFor(player, patch);
-      const note = `patch-gifts:${adventure.key(player)}`, had = Number(adventure.recall(note)) || 0;
-      for (const [at, item] of Object.entries(LEVEL_GIFTS)) if (level >= Number(at) && had < Number(at)) { adventure.remember(note, Number(at)); adventure.give(player, { [item]: 1 }); }
-    }
+    for (const player of adventure.players.values()) tell(adventure, player);
   },
   /** { talk: true } is the first talk with her, { learnt }: a kind whose practice they have finished or skipped, { sew }: a patch. */
   ask(adventure, player, { talk, learnt: lesson, sew: wants }) {
-    if (!WAYS.has(adventure) || isDown(adventure, player) || !besideHer(adventure, player)) return;
+    if (!WAYS.has(adventure) || isDown(adventure, player)) return;
+    if (lesson === 'chain' && hadPendant(adventure, player)) learnt(adventure, player, lesson);
+    if (!besideHer(adventure, player)) return;
     if (talk === true && !hasMet(adventure, player)) keep(adventure, player, { met: true });
     if (isLesson(lesson)) learnt(adventure, player, lesson);
     if (typeof wants === 'string' && isRecipeId(wants)) sew(adventure, player, wants);

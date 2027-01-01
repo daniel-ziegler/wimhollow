@@ -343,12 +343,16 @@ With the newer gear (`SPIRIT.on`), every hit puts a stack of each of its element
 
 **The dividers of the patchwork** (`client/ui/features/patchwork-widths.ts`) follow the pointer to any width. First the panel gives way, down to where it still reads well, then the board, then the panel again. While dragging nothing is drawn again, only the columns change. Once somebody chose a width, the automatic ones are off until a double click.
 
-## On trial: one clear way to every patch
+## One clear way to every patch
 
-Only in the lab, with `&ways` in the address (`WAYS` in `rules/patch-ways.ts`, which has all the lists). Nothing of it is in the normal game until Tobias has decided.
+`rules/patch-ways.ts` has all the lists. It holds on land with the larger market (`divided`), until `PATCH_WAYS.on` is set to false: then patches come by the steps of `patch-order.ts` again, and nobody loses one they have. `&ways` in the address turns it on anywhere for trying.
 
-- **Basic patches** come to everyone: with the needle, from the first two puzzles after it, at certain levels and with the first pendant.
-- **The others** come in three kinds that the spirit in the south teaches one after the other (`features/patch-teacher.ts`). Each begins with a practice, and then she sews every patch of that kind for whoever brings its materials. The next kind waits for a win with the one before it. Big ones are taught by strong enemies (`patch-tricks.ts`).
+- **With the needle** come Ladybird and Cloth Heart, and with the first pendant its own patches.
+- **People pick the next one** (`PICKS`, `features/patch-picks.ts`): three short rows beside the board, where some patches wait for a level. Each level and each puzzle someone solves themselves brings one, and the first is free, so that soon after the first trail there are more patches than pockets. What is earned before they pick waits for them. Everyone in a group picks for themselves, and it is saved by their key. The card is `client/ui/features/pick-card.ts`, the goal in `client/patch-picks.ts`.
+- **Chains** run on energy, so their practice opens beside the board once someone has had a pendant.
+- **Strong elements and big ones** come from the Mender in the Glowing Deeps, one kind after the other (`features/patch-teacher.ts`). She sews each patch of a kind for whoever brings its materials. The next kind waits for a win with the one before it. Big ones are taught by strong enemies (`patch-tricks.ts`).
 - **The practice** (`client/ui/patch-practice.ts`) runs in the browser on a patchwork of its own. The real one is never touched, so there is nothing to put back. It closes by itself when an enemy comes. Only chains have one so far. The fight beside it is a film from the game, in `client/ui/practice/`.
 - **Resting patches** (`RESTING`) aren't in Alpha 1. Nobody learns them, and whoever has one keeps it.
-- `&ways=teacher` puts you beside the board that stands in for the spirit (`features/ways-try.ts`).
+- `/?stage=shrine` begins at the first choice, `/?stage=after-wartlock` at chains, and `/?stage=mender&ways` beside her.
+
+**How strong a patchwork is** (`client/ui/strength.ts`, `features/strength-card.ts`) stands over its sums: damage a second, toughness, healing. While a piece is moved it shows what that gains or loses. They are estimates for a plain fight. `npm run balance:strength` compares them with simulated fights, so run it after a change to what patches do.

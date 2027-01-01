@@ -15,7 +15,8 @@ import { AFTER, COMES_WITH, FIRST, FROM_BOSSES, FROM_MAPS, FROM_PARTS, FROM_TRAD
 import { PATCH_PARTS, PATCH_STEPS, patchesOf, stepOfPatch, type PatchStep } from '../patch-order';
 import { isOfUse, LEADS, nextLead, type Lead } from '../patch-leads';
 import { isTrick, teachesTrick, TRICKS } from '../patch-tricks';
-import { PUZZLE_PATCHES, WAYS } from '../patch-ways';
+import { WAYS } from '../patch-ways';
+import { earned } from './patch-picks';
 import type { Player } from '../world';
 import { hasPut } from './bag';
 import { knowsCooking } from './cook-stage';
@@ -203,18 +204,9 @@ export function teachOwn(adventure: Adventure, player: Player, puzzle: string): 
   if (each) markTaught(adventure, player, puzzle);
   if (recipe && (!each || isOnOwn(adventure, player) || !adventure.hasLearned(player, recipe))) isNew = adventure.learnFor(player, recipe) || !each;
   else isNew = teachNext(adventure, player, others);
-  if (puzzlePatches(adventure, player)) isNew = true;
+  if (WAYS.has(adventure) && earned(adventure, player)) isNew = true;
   handOut(adventure, player);
   return isNew;
-}
-/** Where every patch has one way to get it (rules/patch-ways.ts), the first puzzles that someone solves once they can sew bring certain ones, whichever those are. Returns whether this one did. */
-function puzzlePatches(adventure: Adventure, player: Player): boolean {
-  if (!WAYS.has(adventure) || isOnOwn(adventure, player) || !adventure.bag(player).needle) return false;
-  const note = `teaches:puzzles:${adventure.key(player)}`, many = Number(adventure.recall(note)) || 0, patches = PUZZLE_PATCHES[many];
-  if (!patches) return false;
-  adventure.remember(note, many + 1);
-  for (const patch of patches) adventure.learnFor(player, patch);
-  return true;
 }
 /** The next thing for one person: a recipe or a patch, as `teach` picks it for a group. others: how many puzzles they have left after this one. Returns whether there was any. */
 function teachNext(adventure: Adventure, player: Player, others: number): boolean {

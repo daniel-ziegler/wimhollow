@@ -10,15 +10,21 @@ import { mapShop } from './weapon-maps';
 const REACH = 2.6, LEAVES = 5, ANGRY = 5, TALL = 1.7, WIDE = 0.8;
 /** As in weapon-maps.ts: something this much higher looks like one tile farther up the ground. */
 const UP = 0.8391, DOWN = { x: 0.6691, z: 0.7431 };
+/** Starts the practice for chains wherever you are: it comes with the first pendant, long before people meet her. */
+export const chainPractice: { start: (() => void) | null } = { start: null };
 export const patchTeacher: StartScreen = app => {
   const { game } = app, fight = fightOf(game), away = () => { const at = teacherIn(game); return at ? Math.hypot(at.x - game.position.x, at.z - game.position.z) : Infinity; };
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
-  let practice: { close(): void } | null = null;
+  let practice: { close(): void } | null = null, isHere = false;
   const stop = () => { practice?.close(); practice = null; mapShop.practises = false; };
   mapShop.learns = lesson => {
     const ends = () => { practice = null; mapShop.practises = false; app.ask('patchTeacher', { learnt: lesson }); mapShop.teaches(); };
     if (!hasPractice(lesson)) { app.ask('patchTeacher', { learnt: lesson }); return; }
-    mapShop.close(); stop(); practice = practiceChain(ends); mapShop.practises = true;
+    mapShop.close(); stop(); isHere = false; practice = practiceChain(ends); mapShop.practises = true;
+  };
+  chainPractice.start = () => {
+    if (isBusy()) { app.say('Finish the fight first'); return; }
+    stop(); isHere = true; practice = practiceChain(() => { practice = null; app.ask('patchTeacher', { learnt: 'chain' }); });
   };
   function toggle() {
     if (practice) return;
@@ -36,7 +42,7 @@ export const patchTeacher: StartScreen = app => {
     welcome: stop,
     key(code) { if (!practice || code !== 'Escape') return false; stop(); return true; },
     // Enemies and friends go on meanwhile, so it makes way for a fight at once. She starts it again whenever you like.
-    frame() { if (practice && (isBusy() || away() > LEAVES)) stop(); },
+    frame() { if (practice && (isBusy() || (!isHere && away() > LEAVES))) stop(); },
     news(news) { hearTeacher(game, news as unknown as TeacherNews); mapShop.draw(); },
     offer() {
       const at = boardIn(game), far = away(), open = mapShop.isOpen;
