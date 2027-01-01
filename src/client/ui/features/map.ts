@@ -141,8 +141,13 @@ export const map: StartScreen = app => {
     looksAt = map; explorable = null;
     gently(explorableOn(land), found => { explorable = found; tellShare(); drawnAt = 0; }, () => game.land.map !== map);
   }
+  /** Only the number changes as people walk, and only as the text of a node that is there, because anything put in makes the browser style the whole side of the screen again. */
+  const explored = document.createElement('b'), percent = document.createTextNode(''); explored.append(percent);
   function tellShare() {
-    share.innerHTML = explorable ? `Explored <b>${shareOf(explorable, exploredOf(game))}</b>` : '';
+    if (!explorable) { share.replaceChildren(); return; }
+    const now = shareOf(explorable, exploredOf(game));
+    if (percent.data !== now) percent.data = now;
+    if (!explored.isConnected) share.replaceChildren('Explored ', explored);
   }
   const arrows = new Map<number, HTMLElement>(), calm = matchMedia('(prefers-reduced-motion: reduce)');
 
