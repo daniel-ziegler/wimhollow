@@ -63,7 +63,7 @@ npx vite build --minify false --outDir /tmp/readable --emptyOutDir
 npm run hitches -- --dir /tmp/readable forest windows
 ```
 
-`PLAYS` in `scripts/hitches.mjs` has all names. `--slow 4` slows the processor down to a quarter, `--show 8` lists more pictures, `--more '&explore'` adds to the address, and `--gpu` draws for real, on a computer with a graphics card. A browser without a screen stops at 60 pictures a second. `--free` takes that limit away, and `--whole` lists what a usual picture costs, by function. `still` is an almost empty meadow, for what the computer reaches at most. Without it nothing is drawn, so the numbers say nothing about the chip. Run at most two at once on four processors, and compare only runs made in the same way.
+`PLAYS` in `scripts/hitches.mjs` has all names. `--slow 4` slows the processor down to a quarter, `--show 8` lists more pictures, `--more '&explore'` adds to the address, and `--gpu` draws for real, on a computer with a graphics card. A browser without a screen stops at 60 pictures a second. `--free` takes that limit away, and `--whole` lists what a usual picture costs, by function. `--lines` lists the single lines of code that took the most. `still` is an almost empty meadow, for what the computer reaches at most. Without it nothing is drawn, so the numbers say nothing about the chip. Run at most two at once on four processors, and compare only runs made in the same way.
 
 ## How it works
 

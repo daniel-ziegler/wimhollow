@@ -12,8 +12,9 @@ export class Settle {
   private readonly parts: Part[] = [];
   private key = ''; private t = 0; private age = Infinity; private soft = 1; private known = false; /** Whether its parts stand somewhere else just now than the figure put them. */ private moved = false;
   /** figure: with all its parts, before anything that isn't a part of it is added. */
-  constructor(private readonly figure: THREE.Object3D, /** Whether the pose sets the figure itself too. */ itself = true) {
-    figure.traverse(node => { if (node.matrixAutoUpdate && (itself || node !== figure)) this.parts.push({ node, at: new THREE.Vector3(), turn: new THREE.Euler(), size: new THREE.Vector3(), off: new THREE.Vector3(), twist: new THREE.Quaternion(), grow: new THREE.Vector3(), was: false }); });
+  constructor(private readonly figure: THREE.Object3D, /** Whether the pose sets the figure itself too. */ itself = true, /** Only these, if not all of it. */ only?: readonly THREE.Object3D[]) {
+    const add = (node: THREE.Object3D) => void this.parts.push({ node, at: new THREE.Vector3(), turn: new THREE.Euler(), size: new THREE.Vector3(), off: new THREE.Vector3(), twist: new THREE.Quaternion(), grow: new THREE.Vector3(), was: false });
+    if (only) only.forEach(add); else figure.traverse(node => { if (node.matrixAutoUpdate && (itself || node !== figure)) add(node); });
   }
   /** key: what it does, and t for how long, in milliseconds. soft: how long most of the way takes then, in milliseconds. pose: sets the figure as it should be. */
   pose(key: string, t: number, soft: number, seconds: number, pose: () => void) {
@@ -56,3 +57,6 @@ export class Steady {
     this.shown.copy(turn); return turn;
   }
 }
+
+/** Says who a figure is, so that `npm run stirs` can follow it. bones: what moves a skin, if it isn't made of parts. */
+export function known<T extends THREE.Object3D>(figure: T, who: string, bones?: readonly THREE.Object3D[]): T { figure.userData.moves = who; if (bones) figure.userData.bones = bones; return figure; }

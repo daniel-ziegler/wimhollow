@@ -1,5 +1,6 @@
 // Draws the Spirit Mount: a skin that its bones move, a coat of still light, and mist that keeps coming off it and dissolves in the air. It also holds whoever rides it. Its shape is fetched for whoever has bought it, or once it stands beside the old spirit that sells it.
 import * as THREE from 'three';
+import { known } from '../settle';
 import type { Game, Person } from '../../game';
 import { overPond } from '../../../rules/steed';
 import { hands } from '../../hands';
@@ -91,7 +92,7 @@ function build(game: Game, BODY: Body, walkers: readonly Walker[], steed: Steed,
 
   // The bones.
   const joints = BONES.map(([, up, p]) => { const o = new THREE.Object3D(), q = up < 0 ? [0, 0, 0] : BONES[up]![2]; o.position.set(p[0] - q[0]!, p[1] - q[1]!, p[2] - q[2]!); o.rotation.order = 'YXZ'; return o; }), root = new THREE.Object3D(), unrest = BONES.map(([, , p]) => new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2]));
-  BONES.forEach(([, up], i) => (up < 0 ? root : joints[up]!).add(joints[i]!));
+  BONES.forEach(([name, up], i) => { joints[i]!.name = name; (up < 0 ? root : joints[up]!).add(joints[i]!); }); known(group, 'Spirit Mount', joints);
   const J = Object.fromEntries(BONES.map(([name], i) => [name, joints[i]!])) as Record<string, THREE.Object3D>, BASE = joints[0]!.position.y, BACK = joints[0]!.position.z;
   const placed = (name: string, x: number, y: number, z: number, to = new V3()) => to.set(x, y, z).applyMatrix4(uBones.value[id(name)]!);
   const skinned = (i: number, to: THREE.Vector3) => { const p = new V3().fromArray(position, i * 3); to.set(0, 0, 0); const q = new V3(); for (let j = 0; j < 4; j++) { const w = much[i * 4 + j]! / 255; if (w) to.addScaledVector(q.copy(p).applyMatrix4(uBones.value[bone[i * 4 + j]!]!), w); } return to; };
