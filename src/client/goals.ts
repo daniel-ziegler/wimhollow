@@ -59,6 +59,9 @@ import { LESSON, placeOfGarden } from '../rules/features/puzzle-places';
 import { GUIDE_STEPS, INTRO_STEPS, TUFTS, type GuideStep } from '../rules/features/guide-steps';
 import { AT_TABLET, fromRuin, ruinOf } from '../rules/features/ruin';
 import { spiritIn, spiritStageOf } from './stump-spirit';
+import { ownsSteed } from './steed/ride';
+import { STEED_PRICE } from '../rules/steed';
+import { SPIRIT_NAME } from '../rules/stump-spirit';
 import { INTRO_SPOTS } from '../rules/intro-land';
 import { canSew, hasPocketFor, hasSewn } from './sewing';
 import { spiritOf } from './spirit';
@@ -121,7 +124,7 @@ function onTrail(game: Game, now: GuideStep): Goal[] {
   };
   return [GUIDE_STEPS[at - 1], now].flatMap(step => { const goal = step && all[step]?.(); return goal ? [{ ...goal, step }] : []; });
 }
-const NAMES: { readonly [I in ItemId]?: readonly [one: string, more: string] } = { glow_gem: ['gem fruit', 'gem fruit'], branch: ['branch', 'branches'], thistle_tuft: ['thistle tuft', 'thistle tufts'], stone: ['stone', 'stones'], reed: ['reed', 'reeds'], pale_silk: ['pale silk', 'pale silk'] };
+const NAMES: { readonly [I in ItemId]?: readonly [one: string, more: string] } = { amber: ['amber', 'amber'], glowcap: ['glowcap', 'glowcaps'], glow_gem: ['gem fruit', 'gem fruit'], branch: ['branch', 'branches'], thistle_tuft: ['thistle tuft', 'thistle tufts'], stone: ['stone', 'stones'], reed: ['reed', 'reeds'], pale_silk: ['pale silk', 'pale silk'] };
 const wordFor = (item: ItemId, count: number) => NAMES[item]?.[count > 1 ? 1 : 0] ?? itemInfo(item).name;
 const named = (item: ItemId, count: number) => `${count} ${wordFor(item, count)}`;
 /** Items that a goal calls by their own names. */
@@ -186,9 +189,16 @@ const LEAVES_LEAD = 24;
 /** The soup for the cook's old friend, who sleeps on a stump (rules/features/stump-spirit.ts). */
 function friendGoal(game: Game, cook: () => Place[]): Goal[] {
   const at = spiritIn(game), stage = spiritStageOf(game);
-  if (!at || stage === 'done' || !cook().length) return [];
+  if (at && stage === 'done') return mountGoal(game, at);
+  if (!at || !cook().length) return [];
   if (stage === null) return [{ text: 'Talk to the mushroom cook again', done: false, id: 'soup-again', reached: () => spiritStageOf(game) !== null, places: cook }];
   return [{ text: 'Follow the yellow leaves to the cook’s old friend', done: false, id: 'soup-friend', story: true, quest: false, reached: () => spiritStageOf(game) === 'done', about: 'now.friend', places: () => (Math.hypot(at.x - game.position.x, at.z - game.position.z) < LEAVES_LEAD ? [{ x: at.x, z: at.z, wide: 4.2, deep: 2.8, tall: 2.4, count: 7, front: 2 }] : []) }];
+}
+/** What the old spirit wants for the Spirit Mount, from when it has shown it until you have one. Its price takes a while to gather, and with its shop closed nothing said what was still missing. */
+function mountGoal(game: Game, at: { x: number; z: number }): Goal[] {
+  if (ownsSteed(game)) return [];
+  const lacks = listItems(STEED_PRICE).flatMap(([item, of]) => { const has = game.bag[item] ?? 0; return has < of ? [named(item, of - has)] : []; });
+  return [{ short: 'Buy the Spirit Mount', text: lacks.length ? `Gather ${listed(lacks)} for the Spirit Mount` : `Buy the Spirit Mount from ${SPIRIT_NAME}`, done: false, id: 'mount', aside: true, reached: () => ownsSteed(game), places: () => (lacks.length ? [] : [{ x: at.x, z: at.z, wide: 4.2, deep: 2.8, tall: 2.4, count: 7, front: 2 }]) }];
 }
 /** The cook in the Mushroom Hollow: first the smell of its soup, and then its riddle. */
 function soupGoal(game: Game, told: GoalsNews): Goal[] {
