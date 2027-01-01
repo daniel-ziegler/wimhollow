@@ -78,6 +78,8 @@ export interface Goal {
   places(): Place[];
   /** Where it is for the maps alone, for whoever follows it by a click. Without this it is `places`. */
   onMap?(): Place[];
+  /** It is about the boss they are fighting right now. A phone held sideways shows only this one then. */
+  fight?: boolean;
   /** What Wim says there. */
   line?: WimLineId;
   /** What Wim says as this goal comes, where the story goes on. Only there, because Becca found that Wim said too much. */
@@ -276,7 +278,7 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
   // A step of its own for each, so that the one before gets its tick.
   const won = () => TOLD.get(game)?.won === true, rang = () => TOLD.get(game)?.storm === true;
   if (!told.won) {
-    if (bag.waking_coal) return [{ ...(awake ? { text: 'Fight the shelled beast' } : { text: 'Wake the shelled beast with your Waking Coal, and fight it', names: byName(['waking_coal']) }), done: false, id: 'wartlock', story: true, reached: won, about: 'now.coal', places: big(boss, true) }];
+    if (bag.waking_coal) return [{ ...(awake ? { text: 'Fight the shelled beast' } : { text: 'Wake the shelled beast with your Waking Coal, and fight it', names: byName(['waking_coal']) }), done: false, id: 'wartlock', story: true, fight: awake, reached: won, about: 'now.coal', places: big(boss, true) }];
     const old = atOld(game, 'cairns1');
     // First only the way there. The stone path leads to it, with small mushrooms beside it.
     if (wild?.hollowAt && !old?.cave && !beenInHollow(game)) return [{ text: 'Follow the stone path to the Mushroom Hollow', done: false, id: 'to-hollow', story: true, reached: () => won() || Boolean(game.bag.waking_coal) || beenInHollow(game), about: 'now.stones', places: old?.places ?? big(cairnsIn(things) ?? wild.hollowAt) }];
@@ -289,7 +291,7 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
     if (mistOf(game).waits || mistOf(game).carries) return old;
     // For whoever joins friends who cleared it already, the way to the market still comes first.
     if (!bag.sky_bell && (old.length || traderGoal(game, told).length || toMarket(game) || waitsToRemember(game))) return old;
-    if (bag.sky_bell) return [...old, { ...(awake ? { text: 'Beat the Tollstorm' } : { text: 'Wake the Tollstorm with your Sky Bell, and beat it', names: byName(['sky_bell']) }), done: false, id: 'bellwether', story: true, reached: rang, about: 'now.bell', places: big(ram, true) }, ...camp];
+    if (bag.sky_bell) return [...old, { ...(awake ? { text: 'Beat the Tollstorm' } : { text: 'Wake the Tollstorm with your Sky Bell, and beat it', names: byName(['sky_bell']) }), done: false, id: 'bellwether', story: true, fight: awake, reached: rang, about: 'now.bell', places: big(ram, true) }, ...camp];
     const garden = things.find(t => t.kind === 'garden' && placeOfGarden(String(t.state.board)) === 'garden6'), up = garden && atOld(game, String(garden.state.board));
     return [...old, { text: up?.cave ? 'Look inside the cave on the mountain' : 'Solve the puzzle up on the mountain', done: false, id: 'mountain', story: true, reached: () => rang() || Boolean(game.bag.sky_bell), about: 'now.mountain', places: up?.places ?? big(garden) }, ...camp];
   }
@@ -309,10 +311,12 @@ function lateGoals(game: Game, told: GoalsNews): Goal[] {
   const why = waiting.length ? `to face ${waiting.join(' and ')}` : 'to face the Seamantis again';
   if (level < MOST_LEVEL) return [{ text: `Reach level ${MOST_LEVEL}, ${why}`, count: `${level}/${MOST_LEVEL}`, done: false, id: 'late-level', quest: true, about: 'now.stronger', reached: () => standingOf(game).level >= MOST_LEVEL, places: () => [] }];
   // Two far doors at once, so people choose. Wim leads to the first.
-  const doors = ([['knightshift', 'Beat Brightbeard, behind the storm door in the far west', 'now.watch'], ['snufferer', 'Beat the Pandragon, behind the storm door in the far south', 'now.lamps']] as const)
-    .filter(([kind]) => !beaten(kind)).map(([kind, text, about], i): Goal => ({ text, done: false, id: kind, quest: true, story: true, ...(i === 0 && { leads: 'late.doors' as const }), reached: now(kind), about, places: at(kind) }));
+  // Nobody needs the way there while they fight it.
+  const fought = (kind: LateKind) => { const home = isFighting(game) ? lateHome(map, kind) : null; return !!home && Math.hypot(home.x - game.position.x, home.z - game.position.z) < 30; };
+  const doors = ([['knightshift', 'Beat Brightbeard', ', behind the storm door in the far west', 'now.watch'], ['snufferer', 'Beat the Pandragon', ', behind the storm door in the far south', 'now.lamps']] as const)
+    .filter(([kind]) => !beaten(kind)).map(([kind, text, way, about], i): Goal => ({ text: fought(kind) ? text : text + way, done: false, id: kind, quest: true, story: true, ...(i === 0 && { leads: 'late.doors' as const }), reached: now(kind), about, fight: fought(kind), places: at(kind) }));
   if (doors.length) return doors;
-  return beaten('midnight') ? [] : [{ text: 'The Seamantis is awake again. Face her in her glade', done: false, id: 'midnight', story: true, reached: now('midnight'), about: 'now.midnight', leads: 'late.midnight', places: at('midnight') }];
+  return beaten('midnight') ? [] : [{ text: fought('midnight') ? 'Beat the Midnight Seamantis' : 'The Seamantis is awake again. Face her in her glade', done: false, id: 'midnight', story: true, fight: fought('midnight'), reached: now('midnight'), about: 'now.midnight', leads: 'late.midnight', places: at('midnight') }];
 }
 /** Another area every night, for whoever needs a reason to hunt somewhere else on the way to the last level. */
 function rareGoal(game: Game, { rare }: GoalsNews): Goal[] {
