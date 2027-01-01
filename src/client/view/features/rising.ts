@@ -10,6 +10,7 @@ import { BrokenGround } from './broken-ground';
 import { beacon, clods, flying, tablet, TOP, topOf } from './ancient';
 
 const FACING_YOU = 0.733; // the way from here to the camera
+const ASIDE = 0.85; // tiles that a sign goes to the left while it floats
 const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);
 /** Milliseconds: the earth breaks open before an old puzzle comes up or goes down (WAITS), and how long that takes. */
 const RISES = { waits: 700, takes: 3000 }, SINKS = { waits: 900, takes: 2600 }, CLODS = 46;
@@ -21,8 +22,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 const spot = (x: number, y: number, z: number, turn: number, size: number) => new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(size, size, size)).setPosition(x, y, z);
 
 /** stone: the round stone itself, measured from its middle. Whatever stands on it goes into `body`, at its place in the land and as high above the stone's top as it is. */
-export function rises({ x, z, wide, deep }: Pick<Old, 'x' | 'z' | 'wide' | 'deep'>, stone: { solid: THREE.BufferGeometry; glow: THREE.BufferGeometry; runes: THREE.BufferGeometry }, says: readonly string[]) {
-  const all = new THREE.Group(), body = new THREE.Group(), sign = new THREE.Group(), earth = clods().map(c => new Batch(c)), words = tablet(says), at = signOf({ x, z, wide, deep }), reach = topOf({ wide, deep }), top: Disc = { x, z, wide: reach, high: 0, base: 0, tilt: { x: 0, z: 0 } };
+export function rises({ x, z, wide, deep, stones }: Pick<Old, 'x' | 'z' | 'wide' | 'deep' | 'stones'>, stone: { solid: THREE.BufferGeometry; glow: THREE.BufferGeometry; runes: THREE.BufferGeometry }, says: readonly string[]) {
+  const all = new THREE.Group(), body = new THREE.Group(), sign = new THREE.Group(), earth = clods().map(c => new Batch(c)), words = tablet(says), at = signOf({ x, z, wide, deep, ...(stones && { stones }) }), reach = topOf({ wide, deep }), top: Disc = { x, z, wide: reach, high: 0, base: 0, tilt: { x: 0, z: 0 } };
   // Not marked as solid, so the shadows of what stands on it fall on it.
   for (const [shape, paint] of [[stone.solid, inkFill()], [stone.solid, inkLine()], [stone.glow, inkGlow()], [stone.runes, inkGlow()]] as const) { const mesh = new THREE.Mesh(shape, paint); mesh.position.set(x, 0, z); body.add(mesh); }
   const place = [new THREE.Matrix4().makeRotationY(FACING_YOU).setPosition(at.x, 0, at.z)], solid = new Batch(words.solid, false, line, true), tells = new Batch(words.glow, true, line, true), mark = new Batch(words.sign, true, line, true), light = new Batch(beacon(), true, line, true);
@@ -70,7 +71,10 @@ export function rises({ x, z, wide, deep }: Pick<Old, 'x' | 'z' | 'wide' | 'deep
         // Whoever touched the sign still stands right in front of it, over its words. It floats up until they step aside.
         const inFront = me ? (me.x - at.x) * Math.sin(FACING_YOU) + (me.z - at.z) * Math.cos(FACING_YOU) : 0, beside = me ? Math.abs((me.x - at.x) * Math.cos(FACING_YOU) - (me.z - at.z) * Math.sin(FACING_YOU)) : 0;
         floats = clamp(floats + (told > 0 && close && up && ms > moves.waits + moves.takes && inFront > -0.2 && inFront < 2.2 && beside < 1.4 ? 1 : -1) * passed / 700);
-        if (floats) sign.position.y += (1.15 + Math.sin(now / 620) * 0.05) * floats * floats * (3 - 2 * floats);
+        // Beside a fence garden it goes to the left too, because up there it would cover the edge of the round stone.
+        const lifts = floats * floats * (3 - 2 * floats), aside = stones ? 0 : ASIDE * lifts;
+        sign.position.y += (1.15 + Math.sin(now / 620) * 0.05) * lifts;
+        sign.position.x = -aside * Math.cos(FACING_YOU); sign.position.z = aside * Math.sin(FACING_YOU);
         tells.group.visible = told > 0; tells.group.position.set(0, 0.05, 0.05).applyAxisAngle(UP, FACING_YOU).multiplyScalar(told - 1);
         light.place(sleeps || leaves ? [spot(at.x, 1.3 + Math.sin(now / 620) * 0.06 + leaves * leaves * 2.2, at.z, now / 1400 + leaves * 9, (0.94 + 0.08 * Math.sin(now / 310)) * (1 - leaves) * comes + 0.001)] : []);
       }
