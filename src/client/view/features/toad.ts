@@ -1,7 +1,7 @@
 // The Wartlock's fight: where its claw will land, its fireballs, and what flies around when something is hit.
 import * as THREE from 'three';
 import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
-import { actName, GREAT, HUNT, isTucked, LOB, TOAD, type ToadNews } from '../../../rules/features/toad';
+import { actName, GREAT, HUNT, isTucked, LOB, TOAD, type ToadNews, toadLies } from '../../../rules/features/toad';
 import { fightOf, type WartlockSound } from '../../fight';
 import type { Game } from '../../game';
 import { Fire } from '../fire';
@@ -15,6 +15,7 @@ import { actor, moves, whitens } from '../../others';
 import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
+import { StunBits } from './boss-stunned';
 import { coresOf } from './cores';
 import { burnSpots, burntGround, coolDown, frontOf, type BurntGround } from './burnt-ground';
 import { fillMark, landMark, type LandLook } from './land-marks';
@@ -197,7 +198,9 @@ function live(game: Game): Scene {
   let shown = '', mumbled = 0, burstOut = false;
   /** What it does, for the ear. Several of the same at once make one sound. */
   const heardAt = new Map<string, number>(), sounds = (sound: WartlockSound, x: number, z: number) => { const now = performance.now(); if (now - (heardAt.get(sound) ?? -1e9) < 70) return; heardAt.set(sound, now); fight.note({ t: 'wartlock', sound, x, z }); };
-  const leave = () => { charge(null, false, 0); lift(circles); circles = []; endGreat(); lane.visible = false; nudge.x = nudge.z = 0; thump = 9; if (toad) group.remove(toad.group); toad = null; news = null; endSmash(); fight.boss = null; shown = ''; words.visible = false; blows.length = 0; };
+  /** What drifts off it while it is stunned. */
+  const loses = new StunBits(); group.add(loses.mesh);
+  const leave = () => { loses.clear(); charge(null, false, 0); lift(circles); circles = []; endGreat(); lane.visible = false; nudge.x = nudge.z = 0; thump = 9; if (toad) group.remove(toad.group); toad = null; news = null; endSmash(); fight.boss = null; shown = ''; words.visible = false; blows.length = 0; };
   const place = (batch: Batch, list: THREE.Matrix4[]) => { if (!batch.group.parent) group.add(batch.group); batch.place(list); };
   const matrix = (x: number, y: number, z: number, way: number, size: number) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), way), new THREE.Vector3().setScalar(size));
 
@@ -294,6 +297,7 @@ function live(game: Game): Scene {
         words.visible = act === 'grumble' && age < TOAD.grumble.lasts;
         if (words.visible) { const t = age / TOAD.grumble.lasts, paint = words.material as THREE.MeshBasicMaterial; words.position.set(at.x, 2.5 + t * 0.5, at.z); words.scale.setScalar(Math.min(1, 0.5 + t * 4)); paint.opacity = Math.min(1, (1 - t) * 4); }
         toad.shine(elapsed); toad.wears(act === 'beaten' ? undefined : elementsOf(game).wears.get(0), now);
+        loses.frame('ember', { x: at.x - 0.45, y: 1.5, z: at.z - 0.5, wide: 1.15 }, act === 'dizzy' ? age : null, toadLies(), fight.frozen ? 0 : seconds, now);
         if (!fight.frozen) toad.pose(act, age, act === 'walk' || act === 'dash' || act === 'double' || act === 'hunt' || act === 'chase' || act === 'swing' ? Math.hypot(at.x - was.x, at.z - was.z) : 0, seconds);
         if (smash && (act !== 'smash' || age >= TOAD.smash.lands)) endSmash();
         if (act === 'smash' && age < TOAD.smash.lands) {
