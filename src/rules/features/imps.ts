@@ -201,6 +201,9 @@ export function gardenAt(gardens: readonly GardenSpot[], at: { x: number; z: num
 export const gardensIn = (things: Iterable<Thing>): GardenSpot[] =>
   [...things].flatMap(t => { const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board); return garden ? [{ x: t.x, z: t.z, reach: reachOf(garden) }] : t.kind === 'cairns' ? [{ x: t.x, z: t.z, reach: CAIRNS_REACH }] : []; });
 
+/** The same for whoever asks at every step, without going through the thousands of other things of a world. */
+export const gardensOf = (adventure: Adventure): GardenSpot[] => gardensIn([...adventure.land.ofKind('garden'), ...adventure.land.ofKind('cairns')]);
+
 /** So many times as much harm as usual, while a supporter makes it stronger. */
 export const vigorOf = (imp: Pick<Imp, 'vigor' | 'mild'>, now: number): number => (imp.vigor && now < imp.vigor.until ? imp.vigor.power : 1) * (imp.mild ?? 1);
 /** Which part of a blow hurts it, while a supporter makes it stronger. */
@@ -455,7 +458,7 @@ export class Imps {
 
   /** Finds the gardens and homes again, and whether it is night. Call it before step(). */
   look() {
-    this.gardens = gardensIn(this.adventure.things.values());
+    this.gardens = gardensOf(this.adventure);
     this.homes = safeGround(this.adventure); this.isNight = nightNow(this.adventure) !== null;
   }
 

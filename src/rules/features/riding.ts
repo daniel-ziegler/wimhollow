@@ -9,7 +9,7 @@ import type { SteedNews } from './steed';
 export const QUIET = 1.6;
 /** After a journey their browser may still say for so long that they are where they left, and is believed to ride on while it draws the new place. In milliseconds. */
 const LATE = 3000;
-export interface Ride { x: number; z: number; way: number; at: number; left: number; /** Where they were at the last step, to notice when something else takes them away. */ on: { x: number; z: number }; /** Until when places far away are only late news from before a journey. */ late?: number }
+export interface Ride { x: number; z: number; way: number; at: number; left: number; /** How many steps they get for each message, and how many they have waited for the next one. */ takes: number; waits: number; /** Where they were at the last step, to notice when something else takes them away. */ on: { x: number; z: number }; /** Until when places far away are only late news from before a journey. */ late?: number }
 export const rides = new WeakMap<Player, Ride>();
 
 export const isRider = (player: Player) => rides.has(player);
@@ -18,7 +18,7 @@ export function bring(adventure: Adventure, player: Player, at: { x: number; z: 
   const ride = rides.get(player);
   if (!ride) { adventure.moveTo(player, at.x, at.z); return; }
   const { x, z } = roomNear(adventure.land, at, stone), way = round(stone ? Math.atan2(x - stone.x, z - stone.z) + 0.6 : ride.way), { now } = adventure;
-  rides.set(player, { x, z, way, at: now + LATE - QUIET * 1000, left: 0, on: { x, z }, late: now + LATE });
+  rides.set(player, { x, z, way, at: now + LATE - QUIET * 1000, left: 0, takes: ride.takes, waits: 0, on: { x, z }, late: now + LATE });
   adventure.carry(player, x, z, way);
   adventure.news('steed', { came: { x, z, way } } satisfies SteedNews, player);
 }

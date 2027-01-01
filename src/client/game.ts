@@ -21,7 +21,7 @@ import { round as tidy } from '../rules/numbers';
 export interface Spot { x: number; z: number }
 interface Sample extends Body { tick: number }
 /** hand: what they took from the item bar, which stays in their fist. holds: a weapon they wear on their back. drawn: 0 while it is there, 1 when it is in their hand, and between while it moves. flash: how white they are from a hit, up to 1. */
-export interface Person { /** Counts their blows, so that the picture knows when a new one begins. */ blow?: number; /** How far they are in it, in milliseconds, while it lasts. */ blown?: number; id: number; name: string; look: number; /** What they picked, and how that is drawn, in place of the cloak that goes with `look`. */ picks?: Picks; outfit?: Outfit; /** An outfit over their own clothes, which hides all of them but the face. */ wears: OutfitId | null; /** Their own screen for choosing a look is open, which shows them without it. */ picking?: boolean; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null; /** How far their figure leans away from where they stand, in tiles. The camera doesn't go along. */ lunge?: { readonly x: number; readonly z: number } | null; hand: ItemId | null; /** What is in that fist for a moment instead, such as while they eat. */ shows?: ItemId | null; /** How many waterings are in their pail. */ water?: number; /** Their sickle at its best, once a whetstone has given it another blade. */ sharp?: SickleId | null; /** Whether the weapon they hold is only light. */ ethereal?: boolean; /** How much bigger than usual their weapon is. */ giant?: number; holds: ItemId | null; /** They threw what they hold, and it isn't back yet. */ empty?: boolean; drawn: number; flash: number; /** Whether they were seen turning on the spot, as only a mouse makes people do. */ aims: boolean; /** A shield on their arm: how far it is raised, from 0 to 1, and how hard it was just hit. */ shield: { up: number; hit: number } | null; /** What hangs from their free hand or lies in it: an off-hand other than a shield or a quiver. */ off: ItemId | null; /** The quiver on their back. */ quiver: ItemId | null; /** What part of their health they have, as a friend sees it. */ well: number }
+export interface Person { /** Where they were until just now, to show them evenly. */ past?: Sample[]; /** Counts their blows, so that the picture knows when a new one begins. */ blow?: number; /** How far they are in it, in milliseconds, while it lasts. */ blown?: number; id: number; name: string; look: number; /** What they picked, and how that is drawn, in place of the cloak that goes with `look`. */ picks?: Picks; outfit?: Outfit; /** An outfit over their own clothes, which hides all of them but the face. */ wears: OutfitId | null; /** Their own screen for choosing a look is open, which shows them without it. */ picking?: boolean; samples: Sample[]; /** They came out of a break of the connection this many milliseconds ago or less, so they glide to where they are. */ glides?: number; shown: Body; walking: boolean; pose: Pose | null; /** How far their figure leans away from where they stand, in tiles. The camera doesn't go along. */ lunge?: { readonly x: number; readonly z: number } | null; hand: ItemId | null; /** What is in that fist for a moment instead, such as while they eat. */ shows?: ItemId | null; /** How many waterings are in their pail. */ water?: number; /** Their sickle at its best, once a whetstone has given it another blade. */ sharp?: SickleId | null; /** Whether the weapon they hold is only light. */ ethereal?: boolean; /** How much bigger than usual their weapon is. */ giant?: number; holds: ItemId | null; /** They threw what they hold, and it isn't back yet. */ empty?: boolean; drawn: number; flash: number; /** Whether they were seen turning on the spot, as only a mouse makes people do. */ aims: boolean; /** A shield on their arm: how far it is raised, from 0 to 1, and how hard it was just hit. */ shield: { up: number; hit: number } | null; /** What hangs from their free hand or lies in it: an off-hand other than a shield or a quiver. */ off: ItemId | null; /** The quiver on their back. */ quiver: ItemId | null; /** What part of their health they have, as a friend sees it. */ well: number }
 /** How a feature holds someone for a moment, such as while they punch. Only for looks. turn: which way they face. lean: forward, in radians. lie: 1 is flat on their back.
  * twist: the body turned at the hips, with the left shoulder forward. drop: how far they crouch. stride: the left foot set forward, or with less than 0 the right one.
  * blade: where a held thing points, see Blade. It takes over the first arm.
@@ -54,6 +54,8 @@ const BEHIND = 2.5;
 const MOST_BEHIND = 250;
 /** How softly people move then, at most, in milliseconds. */
 const SOFTEST = 110;
+/** Someone who would go further than `from` tiles in a millisecond glides there instead, for so many milliseconds. Further than `most` they are simply there. */
+export const CATCH_UP = { from: 0.027, most: 7, lasts: 450 };
 /** Someone's own steps can come late too. After a break of up to this many steps they are shown walking on through it, and not standing and then rushing. */
 const WALKS_ON = 9;
 /** Someone who stands still tells the others that they turned at most this often, in milliseconds, and only if they turned this far. */
@@ -108,6 +110,10 @@ export class Game {
   private told: { face: number | null; at: number } = { face: null, at: 0 };
   private clock: number | null = null; // server tick minus local time in steps
   corrections = 0;
+  /** How much longer than usual everybody else is shown behind, in milliseconds. */
+  get waits() { return this.behind.extra; }
+  /** So much later than the news of it everybody else is shown walking, in milliseconds. */
+  get showsLate() { return BEHIND * STEP_MS + this.behind.extra; }
   private readonly behind = new Behind(MOST_BEHIND);
 
   private map: WorldMap;
@@ -257,13 +263,16 @@ export class Game {
     this.settling = Math.max(0, this.settling - elapsedMs / TURNS.lasts);
     this.behind.frame(elapsedMs);
     const at = this.tickNow(now) - BEHIND - this.behind.extra / STEP_MS;
-    for (const person of this.people.values()) if (person !== me) { const { x, z } = person.shown; show(person, at, elapsedMs); this.soften(person, x, z, elapsedMs); }
+    for (const person of this.people.values()) if (person !== me) { const { x, z } = person.shown; if (show(person, at, elapsedMs)) person.glides = 0; else this.soften(person, x, z, elapsedMs); }
   }
 
   /** On an uneven connection, steps that came late arrive together. Then people hurry a little for longer, in place of a jump. */
-  private soften({ shown }: Person, x: number, z: number, elapsedMs: number) {
-    const slow = Math.min(SOFTEST, this.behind.extra * 0.6), far = Math.hypot(shown.x - x, shown.z - z);
-    if (slow < 1 || far > 3) return; // or they were put somewhere else
+  private soften(person: Person, x: number, z: number, elapsedMs: number) {
+    const { shown } = person, far = Math.hypot(shown.x - x, shown.z - z);
+    // Nobody is this fast. After a break in the connection, all that they did meanwhile is there at once.
+    if (far > CATCH_UP.from * elapsedMs && far < CATCH_UP.most) person.glides = CATCH_UP.lasts; else person.glides = Math.max(0, (person.glides ?? 0) - elapsedMs);
+    const slow = person.glides ? SOFTEST : Math.min(SOFTEST, this.behind.extra * 0.6);
+    if (slow < 1 || far > CATCH_UP.most) return; // or they were put somewhere else
     const share = Math.exp(-elapsedMs / slow);
     shown.x += (x - shown.x) * share; shown.z += (z - shown.z) * share;
   }
@@ -309,15 +318,34 @@ function turning(person: Person, to: number, long: number, elapsedMs: number) {
 }
 const fine = (n: number) => Math.round(n * 1000) / 1000;
 
-function show(person: Person, tick: number, elapsedMs: number) {
-  const s = person.samples;
-  while (s.length > 1 && s[1]!.tick <= tick) s.shift();
+/** The server takes the steps of a walk as they come: often none in one tick and then two at once. So others are shown in the middle of where they were from so many ticks before until as many after, which hides that and makes nobody later. */
+const EVENS = 1;
+function placeAt(s: readonly Sample[], tick: number): { x: number; z: number } {
+  let i = 0; while (i < s.length - 1 && s[i + 1]!.tick <= tick) i++;
+  const from = s[i]!, to = s[i + 1]; if (!to || from.tick >= tick) return from;
+  const share = (tick - from.tick) / (to.tick - from.tick); return { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share };
+}
+function evenly(s: readonly Sample[], tick: number, isJump: (a: Sample, b: Sample) => boolean) {
+  let jumps = false, x = 0, z = 0; for (let i = 1; i < s.length; i++) if (s[i]!.tick > tick - EVENS && s[i - 1]!.tick < tick + EVENS && isJump(s[i - 1]!, s[i]!)) jumps = true;
+  // Around a leap to somewhere else there is nothing in between.
+  if (jumps) { let i = 0; while (i < s.length - 1 && s[i + 1]!.tick <= tick) i++; const at = s[i]!, to = s[i + 1]; return to && isJump(at, to) ? { x: at.x, z: at.z } : placeAt(s, tick); }
+  for (const [by, much] of [[-1, 0.125], [-0.5, 0.25], [0, 0.25], [0.5, 0.25], [1, 0.125]] as const) { const at = placeAt(s, tick + by * EVENS); x += at.x * much; z += at.z * much; }
+  return { x, z };
+}
+
+/** Whether they were put somewhere else, and didn't walk there. */
+function show(person: Person, tick: number, elapsedMs: number): boolean {
+  const s = person.samples, isJump = (a: Sample, b: Sample) => Math.hypot(b.x - a.x, b.z - a.z) > 2.5;
+  const past = person.past ??= [];
+  let jumped = false;
+  while (s.length > 1 && s[1]!.tick <= tick) { jumped ||= isJump(s[0]!, s[1]!); past.push(s.shift()!); }
+  while (past.length && (past[1] ?? s[0]!).tick <= tick - EVENS) past.shift();
   const from = s[0]!, to = s[1];
   // News of someone turning on the spot comes only now and then, so they turn softly.
   const soft = 80;
   person.walking = to !== undefined && from.tick <= tick && Math.hypot(to.x - from.x, to.z - from.z) > 1e-3;
-  if (!to || from.tick > tick) { person.shown = { x: from.x, z: from.z, facing: turning(person, from.facing, soft, elapsedMs), story: from.story ?? 0 }; return; }
   // Nobody walks or dashes this far in one step: they are somewhere else at once.
-  const jumps = to.tick - from.tick < 1.5 && Math.hypot(to.x - from.x, to.z - from.z) > 2.5, share = jumps ? 0 : (tick - from.tick) / (to.tick - from.tick);
-  person.shown = { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share, facing: turning(person, turn(from.facing, to.facing, share), soft, elapsedMs), story: (share < 0.5 ? from : to).story ?? 0 };
+  const jumps = to !== undefined && isJump(from, to), share = !to || from.tick > tick || jumps ? 0 : (tick - from.tick) / (to.tick - from.tick), facing = share && to ? turn(from.facing, to.facing, share) : from.facing;
+  person.shown = { ...evenly([...past, ...s], tick, isJump), facing: turning(person, facing, soft, elapsedMs), story: (share < 0.5 || !to ? from : to).story ?? 0 };
+  return jumped;
 }

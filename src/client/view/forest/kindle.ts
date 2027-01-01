@@ -86,6 +86,8 @@ vec3 shining(vec3 c, vec2 p) { vec3 k = texture(uKindle, p*${1 / TILES}).rgb; fl
   float light = min(.85, (.3*most + .75*smoothstep(-.02, .06, wave + (most - .55)*.5)*smoothstep(.05, .4, most))); vec3 hue = k/most; return mix(c, mix(hue, hue*hue, .7), light); }`;
 /** For their fragment shader. c: the plant as it is lit. leaf: its own color before light. up: how high on the plant, from 0 to 1. n: some noise. */
 export const KINDLE_GLSL = /* glsl */`uniform vec3 uKindles;
+/** Ask this first. The noise that the other one needs took a fifth of all the work for plants, and nearly nothing burns. */
+bool isKindled(vec4 k) { return k.a > .4 || max(k.r, max(k.g, k.b)) > .004; }
 vec3 kindled(vec3 c, vec3 leaf, vec4 k, float up, float n) {
   float burnt = smoothstep(.45, .9, k.a)*uKindles.z;
   if (burnt > .01) { float over = up - (1.02 - .5*burnt + (n - .5)*.3); c = mix(c, (.35 + c.g)*vec3(.72, .42, .16), smoothstep(-.12, .12, over)*min(1., burnt*1.5)); c += vec3(1., .34, .05)*smoothstep(.05, .0, abs(over))*smoothstep(.86, 1., k.a)*.7; }

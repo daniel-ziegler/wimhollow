@@ -342,7 +342,7 @@ ${HIGH_GLSL}${SLOPE}
         vec3 plant = mix(inLight(lit(c.rgb, vSun), vLight), c.rgb*1.15, petal*vShine);
         // What grows around it is lit as the ground there is, so that nothing shows where one ends and the other begins.
         if (foot.a > .15) { vec3 on = vec3(vGround.x, 0., vGround.y); plant = mix(plant, inLight(lit(foot.rgb, sunny(vGround, g.r)), lightOn(on) + shoreGlow(lively(vGround), g.a*8. - 4.)), c.a > .15 ? foot.a : 1.); }
-        if (vTuft > -.5) plant = kindled(plant, c.rgb, vKindle, vCard.y, ns(vCard*vec2(7., 5.) + vGround*3. + vec2(0., -uTime*1.5)));
+        if (vTuft > -.5 && isKindled(vKindle)) plant = kindled(plant, c.rgb, vKindle, vCard.y, ns(vCard*vec2(7., 5.) + vGround*3. + vec2(0., -uTime*1.5)));
         // The mist of dawn lies low: it covers the foot of a plant and thins out softly, so the tip stands clear of it. Short grass stays in it.
         o = shown(inMist(plant, vMist*(1. - .88*smoothstep(.14, .62, vFoot.z)))); }`, true, extra);
 

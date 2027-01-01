@@ -265,7 +265,7 @@
 .patchwork .steps-back { pointer-events: none; position: relative; z-index: 2; flex: none; display: flex; gap: .4rem; padding-left: .3rem; }
 #hud #bag .patchwork .steps-back button { width: 2rem; height: 2rem; pointer-events: auto; padding: .35rem; border: 2px solid var(--ink); border-radius: 50%; background: var(--button); color: var(--ink); }
 /* Fingers reach a little further than what they see. */
-.by-touch #hud #bag .patchwork .steps-back button { position: relative; &::after { content: ''; position: absolute; inset: -.5rem -.25rem; } }
+.by-touch #hud #bag .patchwork .steps-back button { position: relative; &::after { content: ''; position: absolute; inset: -.5rem -.2rem; } }
 #hud #bag .patchwork .steps-back button:hover { background: var(--button-top); }
 #hud #bag .patchwork .steps-back button:disabled { opacity: .35; pointer-events: none; }
 .patchwork .steps-back [data-back=redo] svg { transform: scaleX(-1); }

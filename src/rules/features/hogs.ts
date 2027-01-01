@@ -14,7 +14,7 @@ import { areDensPlanned, densOf, isDown } from './combat';
 import type { Feature } from './feature';
 import { easeOut } from './kinds/roomy';
 import { drop } from './storage';
-import { gardenAt, gardensIn, wrap, type GardenSpot } from './imps';
+import { gardenAt, gardensOf, wrap, type GardenSpot } from './imps';
 import { far, round } from '../numbers';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
@@ -88,7 +88,7 @@ class Hogs {
   joined(player: Player) { this.alone.delete(player.id); }
 
   step() {
-    this.gardens = gardensIn(this.adventure.things.values());
+    this.gardens = gardensOf(this.adventure);
     if (!this.all.length) this.settle(); else if (!this.spread && areDensPlanned(this.adventure)) this.spreadOut();
     for (const hog of this.all) this.live(hog);
     if (++this.steps % SHARE_EVERY === 0) this.share();
