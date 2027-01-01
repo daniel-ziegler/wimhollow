@@ -32,7 +32,8 @@ function giveWhistle(adventure: Adventure, player: Player) { if (!adventure.bag(
 /** Gives it to them with its whistle, also for a stage or a page for trying. */
 export function giveSteed(adventure: Adventure, player: Player, bought = false) { adventure.remember(noteOf(adventure, player), true); giveWhistle(adventure, player); tellOwn(adventure, player, bought); }
 
-const isPlace = (land: Adventure['land'], x: unknown, z: unknown): x is number => typeof x === 'number' && typeof z === 'number' && Number.isFinite(x) && Number.isFinite(z) && x >= 0 && z >= 0 && x < land.map.size && z < land.map.size;
+/** Any place at all: the mountain lies beyond the top and left edge of the map, below 0. Whether someone can be there is for `passable`. */
+const isPlace = (x: unknown, z: unknown): x is number => typeof x === 'number' && typeof z === 'number' && Number.isFinite(x) && Number.isFinite(z);
 
 /** On foot from here on. A bridge and the rim of a cliff are no places to put something, so `moveTo` would take them away from there. */
 const getOff = (adventure: Adventure, player: Player, x: number, z: number) => { rides.delete(player); if (stands(adventure.land, x, z)) adventure.carry(player, x, z, player.facing); else adventure.moveTo(player, x, z); };
@@ -65,12 +66,14 @@ export const steed: Feature = {
       if (calls && ownsSteed(adventure, player)) { adventure.remember(nameNote(adventure, player), calls); tellOwn(adventure, player); }
       return;
     }
-    if (!isPlace(land, x, z) || !ownsSteed(adventure, player) || isDown(adventure, player)) return;
-    const to = { x: round(x), z: round(z as number) }, ride = rides.get(player), from = ride ?? player, most = SLACK + STEED_FAST * Math.min(QUIET, ride ? (adventure.now - ride.at) / 1000 : 0);
+    if (!isPlace(x, z) || !ownsSteed(adventure, player) || isDown(adventure, player)) return;
+    // As it is, because right beside a rock a rounded place could lie in it.
+    const to = { x, z: z as number }, ride = rides.get(player), from = ride ?? player, most = SLACK + STEED_FAST * Math.min(QUIET, ride ? (adventure.now - ride.at) / 1000 : 0);
     // It comes up beside whoever stands right at a wall or a tree, but not behind that.
     // No jumping ahead, no place where it couldn't stand, and through no wall.
     if (far(from, to) > most || !passable(land, to.x, to.z) || !(ride ? crosses(land, from, to) : land.reaches(from, to))) {
-      if (land.isFree(player.x, player.z)) rides.delete(player); else getOff(adventure, player, player.x, player.z);
+      // Their browser moved them by itself, so it has to hear where they are. Otherwise they would jump there only at their next step.
+      getOff(adventure, player, player.x, player.z);
       adventure.news('steed', { back: true } satisfies SteedNews, player);
       return;
     }
