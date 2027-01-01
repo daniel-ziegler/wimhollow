@@ -159,8 +159,8 @@ function shelves(A) {
   T.forEach(([r, u, s, l, t, tall]) => { A.trunk(r, u, s, l, t, { tall, slim: 0, clear: .85 });
     // the top, broken off long ago: pale rings in a rough edge
     const [x0, z0] = at(r, u), n = 60, pt = (a, k, y) => { const w = bigWide(l, tall / s, a) * s * k; return V(Math.cos(a) * w, y, Math.sin(a) * w); }, ringOf = (k0, k1, y0, y1, color) => { const p = []; for (let i = 0; i < n; i++) { const a = i / n * 6.28319, b = (i + 1) / n * 6.28319, q = [pt(a, k0, y0(a)), pt(b, k0, y0(b)), pt(b, k1, y1(b)), pt(a, k1, y1(a))]; for (const v of [q[0], q[2], q[1], q[0], q[3], q[2]]) p.push(v.x, v.y, v.z); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); return bare(part(g, color)); };
-    const edge = a => tall + .28 * Math.sin(a * 5 + l) + .2 * Math.sin(a * 11 + l * 2), low = () => tall - .35, S = [ringOf(1.0, 1.02, () => tall - .5, edge, 0x6b4a8c), ringOf(1.02, .9, edge, low, 0xc79ac0)];
-    [[.9, .78, 0xb887b4], [.78, .6, 0xd3a8c4], [.6, .44, 0xb887b4], [.44, .26, 0xd9b2c8], [.26, 0, 0xa877a6]].forEach(([a, b, c]) => S.push(ringOf(a, b, low, low, c))); A.many(S, [[r, u, 1, t]]); void x0; void z0; });
+    const edge = a => tall + .28 * Math.sin(a * 5 + l) + .2 * Math.sin(a * 11 + l * 2), low = () => tall - .35, S = [ringOf(1.0, 1.02, () => tall - .5, edge, 0x6b483b), ringOf(1.02, .9, edge, low, 0xa88470)];
+    [[.9, .78, 0x9c7864], [.78, .6, 0xbf9c84], [.6, .44, 0x9c7864], [.44, .26, 0xc9a88f], [.26, 0, 0x86604f]].forEach(([a, b, c]) => S.push(ringOf(a, b, low, low, c))); A.many(S, [[r, u, 1, t]]); void x0; void z0; });
   const amber = shelf(0xb0523f, 0xe08a4a, 0xf4b866, 0xffe9bd, true), rose = shelf(0x8f3a78, 0xcf6a9c, 0xeea0bc, 0xffe3e4, true), teal = shelf(0x226070, 0x3f9c9c, 0x7accbc, 0xdcf8ea, true);
   // Steps that wind up around the two great stumps
   const stair = (t, n, from, to, up, size) => Array.from({ length: n }, (_, i) => { const k = i / (n - 1); return [1.7 + k * (up - .9), from + (to - from) * k, size * (1 - .22 * k)]; });
@@ -170,9 +170,9 @@ function shelves(A) {
   // a fallen trunk across the lower left, grown over
   const log = { a: [-9.6, 11.6], b: [3.8, 9.4] };
   const L = tube([[...log.a], [-3, 10.8], [...log.b]].map(([r, u]) => { const [x, z] = at(r, u), [a, b] = at(0, 0); return [x - a, 1.05, z - b]; }), t => 1.35 - .12 * t, 70, 60, (t, a) => 1 + .045 * Math.sin(a * 9 + t * 5) + .025 * Math.sin(a * 17 - t * 9));
-  A.many([round(L, [0x35234f, 0x6d4b90, 0xa980ba], c => { const v = .5 + .5 * noise(c.p.x * 1.1 + c.p.z * 1.4 + 90, c.p.y * 6 + 40, 8); times(c, .78 + .35 * v); })], [[0, 0]]);
+  A.many([round(L, [0x432b29, 0x7a5443, 0xb08a6c], c => { const v = .5 + .5 * noise(c.p.x * 1.1 + c.p.z * 1.4 + 90, c.p.y * 6 + 40, 8); times(c, .78 + .35 * v); })], [[0, 0]]);
   // its cut ends
-  for (const [e, f] of [[log.a, log.b], [log.b, log.a]]) { const [x, z] = at(...e), [x2, z2] = at(...f), a = Math.atan2(x - x2, z - z2), w = e === log.a ? 1.35 : 1.23; A.many([[1.0, 0xb887b4], [.8, 0xd3a8c4], [.62, 0xb887b4], [.42, 0xd9b2c8], [.2, 0xa877a6]].map(([k, c], i) => bare(part(new THREE.CylinderGeometry(w * k, w * k, .06 + i * .012, 36).rotateX(Math.PI / 2), c))), [[...e, 1, a, 1.05]]); }
+  for (const [e, f] of [[log.a, log.b], [log.b, log.a]]) { const [x, z] = at(...e), [x2, z2] = at(...f), a = Math.atan2(x - x2, z - z2), w = e === log.a ? 1.35 : 1.23; A.many([[1.0, 0x9c7864], [.8, 0xbf9c84], [.62, 0x9c7864], [.42, 0xc9a88f], [.2, 0x86604f]].map(([k, c], i) => bare(part(new THREE.CylinderGeometry(w * k, w * k, .06 + i * .012, 36).rotateX(Math.PI / 2), c))), [[...e, 1, a, 1.05]]); }
   for (let i = 0; i <= 12; i++) { const k = i / 12; A.solid(log.a[0] + (log.b[0] - log.a[0]) * k, log.a[1] + (log.b[1] - log.a[1]) * k, 1.3); }
   A.many(amber, [[-7.6, 11.6, .85, 1, 2.1], [-6.5, 12.2, .7, 2, 1.7], [-5.6, 11.3, .55, 0, 2.2], [1.2, 10.3, .8, 0, 2.05], [2.1, 10.7, .55, 2, 1.8]]); A.batches(little(0xf6b87a, 0xfff1dc, 9, HAT, { spots: 0 }), [[-3.2, 11, .9, 0, 2.15], [-2.4, 10.8, .65, 0, 2.2], [-1.6, 11.2, .5, 0, 2.0]]);
   const taken = [...T.map(t => [t[0], t[1], t[2] * .62]), [-6, 11.2, 2], [-2, 10.6, 2], [2.4, 9.8, 2]], free = (r, u) => far(r, u, taken, .4) && way(...at(r, u)) > 1.5;
