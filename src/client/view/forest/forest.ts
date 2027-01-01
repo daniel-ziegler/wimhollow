@@ -141,6 +141,8 @@ interface Chunk { cx: number; cz: number; ground: THREE.Mesh; plants: THREE.Mesh
 const NEAR = 2;
 /** For how many pictures at most the trees wait until the backdrop has drawn all of them, and how many tiles you can go meanwhile. */
 const WAITS = 4, WAITS_WITHIN = 2.5;
+/** Half as wide as the shade of a tree's trunk, in tiles. */
+const TRUNK_SHADE = 0.3;
 
 /** What lies underfoot, as far as a blow can tell. `wet`: any ground on a rainy day. */
 export type Ground = 'water' | 'snow' | 'sand' | 'wet' | 'land';
@@ -652,9 +654,11 @@ export class ForestView implements LandView {
   /** Works out sunlight, path, cleared ground and water for one chunk of the ground map. */
   private *shade(cx: number, cz: number): Generator<void> {
     type Dark = { x: number; z: number; r: number };
-    const near: Dark[] = [], later: Dark[] = [];
-    // Only shade that reaches into this chunk counts. Its edge is soft over a quarter of a tile, and ragged by up to 0.55.
-    const reach = 0.8, inside = (s: Dark) => s.x + s.r + reach > cx * CHUNK && s.x - s.r - reach < (cx + 1) * CHUNK && s.z + s.r + reach > cz * CHUNK && s.z - s.r - reach < (cz + 1) * CHUNK;
+    /** The shade of a trunk: a line from its foot to the middle of its treetop's shade, without which that lies in the grass like a hole when the sun is low. */
+    type Line = Dark & { dx: number; dz: number };
+    const near: Dark[] = [], later: Dark[] = [], nearLines: Line[] = [], laterLines: Line[] = [];
+    // Only shade that reaches into this chunk counts. Its edge is soft over half a tile, so that it stays round between the few points of this map, and ragged by up to 0.55.
+    const reach = 1.05, inside = (s: Dark) => s.x + s.r + reach > cx * CHUNK && s.x - s.r - reach < (cx + 1) * CHUNK && s.z + s.r + reach > cz * CHUNK && s.z - s.r - reach < (cz + 1) * CHUNK;
     const keep = (list: Dark[], s: Dark) => { if (inside(s)) list.push(s); };
     const standing: Scenery[] = this.rares.filter(r => Math.abs(r.item.x - cx * CHUNK) < 3 * CHUNK && Math.abs(r.item.z - cz * CHUNK) < 3 * CHUNK).map(r => r.item);
     for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) for (const s of this.wild.scenery(a, b)) if (this.isStanding(a, b, s)) standing.push(s);
@@ -671,21 +675,31 @@ export class ForestView implements LandView {
       if (s.kind === 'hollowtree') { for (const [x, y, z, r] of this.crowns.hollowtree[this.version(s, shape)]!) drop(x, y, z, r); continue; }
       const tall = (s.kind === 'oak' ? CROWN : 0.45) * s.size, r = (s.kind === 'oak' ? 2.35 : s.kind === 'bush' ? 0.95 : 0.7) * s.size;
       cast(s.x, tall, s.z, r);
+      if (s.kind === 'oak') for (const [list, from] of [[nearLines, this.sun], [laterLines, LATE]] as const) {
+        const dx = -(from.x / from.y) * tall, dz = -(from.z / from.y) * tall, far = Math.hypot(dx, dz) / 2;
+        if (inside({ x: s.x + dx / 2, z: s.z + dz / 2, r: far + TRUNK_SHADE * s.size })) list.push({ x: s.x, z: s.z, dx, dz, r: TRUNK_SHADE * s.size });
+      }
     }
     const bareness = this.bareness(cx, cz, clearedAround(cx, cz, this.isCleared));
     const DOTS = this.fine, wide = this.along * CHUNK * DOTS, x0 = (cx + this.margin) * CHUNK * DOTS, z0 = (cz + this.margin) * CHUNK * DOTS, n = CHUNK * DOTS, stones = riverStones(this.land.map, cx * CHUNK, cz * CHUNK, CHUNK);
+    const rough = 0.375 * DOTS; // Finer than that, single points of the map would be lit inside the shade, and show as small squares.
     for (let j = 0; j < n; j++) {
       if (j % 8 === 7) yield;
-      const mid = cz * CHUNK + (j + 0.5) / DOTS, inRow = (s: Dark) => Math.abs(s.z - mid) < s.r + reach, nearRow = near.filter(inRow), laterRow = later.filter(inRow);
+      const mid = cz * CHUNK + (j + 0.5) / DOTS, inRow = (s: Dark) => Math.abs(s.z - mid) < s.r + reach, nearRow = near.filter(inRow), laterRow = later.filter(inRow),
+        crossed = (s: Line) => mid > Math.min(s.z, s.z + s.dz) - s.r - reach && mid < Math.max(s.z, s.z + s.dz) + s.r + reach, nearTrunks = nearLines.filter(crossed), laterTrunks = laterLines.filter(crossed);
       for (let i = 0; i < n; i++) {
-        const x = cx * CHUNK + (i + 0.5) / DOTS, z = cz * CHUNK + (j + 0.5) / DOTS, ragged = (noise(x * 1.5, z * 1.5, 5) - 0.5) * 1.1;
-        const light = (dark: readonly Dark[]) => {
+        const x = cx * CHUNK + (i + 0.5) / DOTS, z = cz * CHUNK + (j + 0.5) / DOTS, ragged = (noise(x * rough, z * rough, 5) - 0.5) * 1.1;
+        const light = (dark: readonly Dark[], trunks: readonly Line[]) => {
           let least = 1;
-          for (const s of dark) { const dx = x - s.x, dz = z - s.z; least = Math.min(least, (Math.sqrt(dx * dx + dz * dz) + ragged - s.r) / 0.5 + 0.5); }
+          for (const s of dark) { const dx = x - s.x, dz = z - s.z; least = Math.min(least, Math.sqrt(dx * dx + dz * dz) + ragged - s.r + 0.5); }
+          for (const s of trunks) {
+            const px = x - s.x, pz = z - s.z, k = Math.min(1, Math.max(0, (px * s.dx + pz * s.dz) / (s.dx * s.dx + s.dz * s.dz))), dx = px - k * s.dx, dz = pz - k * s.dz;
+            least = Math.min(least, Math.sqrt(dx * dx + dz * dz) + ragged * 0.2 - s.r + 0.5);
+          }
           return Math.max(0, least) * 255;
         };
         const at = ((z0 + j) * wide + x0 + i) * 4, sun = sunUnder(this.wild, x, z);
-        this.dots[at] = light(nearRow) * sun; this.late[at / 4] = light(laterRow) * sun;
+        this.dots[at] = light(nearRow, nearTrunks) * sun; this.late[at / 4] = light(laterRow, laterTrunks) * sun;
         this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - (this.wild.earthen ?? this.wild.path)(x, z))) * 255; // a half is one tile out
         const bare = bareness(x, z);
         this.dots[at + 2] = ((this.wild.hollow?.(x, z) ?? 0) > 0.3 ? bare : wornBySpirit(this.land.map, x, z, wornByPuzzles(this.land.map, x, z, wornAt(x, z, bare)))) * 255; // bare ground of its own color in the Hollow, and earth elsewhere
