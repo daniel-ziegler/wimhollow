@@ -6,7 +6,7 @@ import { formOf } from './wall-forms';
 interface Spot { x: number; z: number }
 type Flight = Pick<Thing, 'x' | 'z' | 'state'>;
 /** How high one story is, in tiles: a wall, and the floor over it. */
-export const STORY = 1.8;
+export const STORY = 2.24;
 /** The highest story there can be, from 0 on the ground. */
 export const TOP_STORY = 3;
 /** How thick the sides of the stairs are, which nobody walks through. */

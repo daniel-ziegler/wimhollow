@@ -6,7 +6,7 @@ import { DECK, finishFor, finishOf, isSame, styleOf, type Finish } from '../../.
 import { awayAt, fallOf, isGap, Roofs } from '../../../rules/roofs';
 import { furnishing } from '../../furnishing';
 import { roofsAway } from '../../view/things';
-import { LOW, roofHigh } from '../../view/house';
+import { LOW, roofHigh, TALL } from '../../view/house';
 import { low } from '../../view/low';
 import { builtAt, floorHigh } from '../../view/decks';
 import { exitsOf, isOn, riseAt, STORY, storyOf, TOP_STORY } from '../../../rules/flights';
@@ -34,7 +34,7 @@ const isLongKind = (tool: WandTool) => tool === 'wall' || tool === 'stone_wall' 
 const isFlat = (tool: WandTool) => tool === 'floor' || tool === 'roof';
 const NAMES: Record<WandTool, string> = { wall: 'Wall', floor: 'Floor', door: 'Door', stone_wall: 'Stone wall', stone_gate: 'Gate', stairs: 'Stairs', roof: 'Roof', take: 'Take back' };
 /** The view looks down at 40 degrees, so a point this high hides the ground this many tiles behind it. */
-const LEAN = 1 / Math.tan((40 * Math.PI) / 180), WALL_TOP = 1.7;
+const LEAN = 1 / Math.tan((40 * Math.PI) / 180), WALL_TOP = TALL - 0.05;
 const FORMS: readonly { form: Form; name: string }[] = [{ form: STRAIGHT, name: 'Straight' }, { form: DIAGONAL, name: 'Diagonal' }, { form: CURVE, name: 'Small curve' }, { form: LARGE_CURVE, name: 'Large curve' }];
 /** Those that can stand turned by 45 degrees and in no other form. */
 const isPlain = (tool: WandTool) => tool === 'floor' || tool === 'door';
@@ -150,14 +150,14 @@ export const building: StartScreen = app => {
   let said: { at: Spot; high: number; until: number } | null = null;
   /** Two different signs: a pale one for what is missing in the bag, and a red one for a place where it can't stand. */
   const say = (aim: Aim) => {
-    if ('take' in aim) { if (!aim.why) return; const { x, z, kind } = aim.take; says.innerHTML = `<b>Can’t take it back</b>${whyRed(aim.why)}`; says.classList.add('bad'); said = { at: { x, z }, high: kind === 'floor' ? 0.3 : 1.5, until: performance.now() + SAYS_MS }; return; }
+    if ('take' in aim) { if (!aim.why) return; const { x, z, kind } = aim.take; says.innerHTML = `<b>Can’t take it back</b>${whyRed(aim.why)}`; says.classList.add('bad'); said = { at: { x, z }, high: kind === 'floor' ? 0.3 : TALL - 0.25, until: performance.now() + SAYS_MS }; return; }
     if (aim.done || aim.allowed) return;
     const { why, lacks, plan, build } = aim, { x, z } = app.game.position, own = why === SOMEONE_HERE && Math.hypot(plan.x - x, plan.z - z) < 1;
     const head = why ? 'Can’t go here' : 'Not enough materials', lines = [...(why ? [whyRed(own ? 'You’re standing in the way' : whyHere(app.game, why, plan))] : []), ...(lacks ? [`<span>${lacks}</span>`] : [])];
     says.innerHTML = `<b>${head}</b>${lines.join('')}`;
     says.classList.toggle('bad', why !== null);
     ring = why === NEAR_PUZZLE ? puzzleAt(plan) : null;
-    said = { at: aim.also ? { x: (plan.x + aim.also.plan.x) / 2, z: (plan.z + aim.also.plan.z) / 2 } : { x: plan.x, z: plan.z }, high: build === 'floor' || build === 'stairs' ? 0.3 : 1.95, until: performance.now() + SAYS_MS };
+    said = { at: aim.also ? { x: (plan.x + aim.also.plan.x) / 2, z: (plan.z + aim.also.plan.z) / 2 } : { x: plan.x, z: plan.z }, high: build === 'floor' || build === 'stairs' ? 0.3 : TALL + 0.2, until: performance.now() + SAYS_MS };
   };
   let wide = 0;
   const refuse = (aim: Aim) => { say(aim); says.hidden = false; wide = says.offsetWidth; no(); says.classList.remove('no'); void says.offsetWidth; says.classList.add('no'); };
