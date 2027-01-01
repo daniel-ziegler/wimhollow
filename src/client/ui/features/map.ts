@@ -118,9 +118,9 @@ export const map: StartScreen = app => {
   beside.id = 'map-beside'; beside.hidden = true;
   shut.addEventListener('click', e => { e.stopPropagation(); grow(false); shut.blur(); });
   beside.addEventListener('click', () => grow(false));
-  /** How much of the land you have explored. The big map is moved by it. */
+  /** The strip along the top of the big map: how much of the land you have explored. The map is moved by it. */
   const share = document.createElement('div');
-  share.className = 'share'; share.hidden = true;
+  share.className = 'share';
   box.append(canvas, opener, names, key, zooms, shut, share);
   side().prepend(beside, box);
   friends.id = 'friends'; friends.ariaHidden = 'true';
@@ -141,8 +141,7 @@ export const map: StartScreen = app => {
     gently(explorableOn(land), found => { explorable = found; tellShare(); drawnAt = 0; }, () => game.land.map !== map);
   }
   function tellShare() {
-    share.hidden = !explorable;
-    if (explorable) share.innerHTML = `Explored <b>${shareOf(explorable, exploredOf(game))}</b>`;
+    share.innerHTML = explorable ? `Explored <b>${shareOf(explorable, exploredOf(game))}</b>` : '';
   }
   const arrows = new Map<number, HTMLElement>(), calm = matchMedia('(prefers-reduced-motion: reduce)');
 
