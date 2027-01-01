@@ -27,6 +27,8 @@ All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, 
 ## Does it jitter?
 
 **Enemies, bosses and animals** have a check of their own: `npm run build && npm run stirs -- --fights "imp;seamantis"`. It lets each of them stand, chase, attack and get hit in 144 pictures a second, and lists which part jumps or shakes, in which move, by how many tiles, and how far it went in the pictures around that one. Without `--fights` it plays all kinds of enemies. `--links "stage=mount-path" --acts rides` follows animals, Wim and characters in any place of the game instead: whoever is wrapped in `known` (`settle.ts`). `--strips 3` also takes the pictures around the three worst finds. "jolts" come right after a hit has held the picture, are meant, and only show with `--kinds jolts`.
+- `--acts stunned,beaten` stuns or beats a boss again and again in the middle of whatever it does. For people, `npm run shakes -- --acts "dash in a swing,hurt in a right click"` breaks off one thing with another, each time a little later (`ASKED` in `scripts/shakes.mjs`). Both only run when asked for.
+- Bosses go from one move into the next through `BossFigure.pose`, so a new one needs nothing for it.
 - An enemy's move is drawn from its own beginning and needs to know nothing of the one before: `view/settle.ts` carries every part over, within a few pictures, and faster into a blow (`SETTLES` in `combat.ts`).
 - Arms and legs of two pieces use `bend` from `view/limb.ts`, whose knees and elbows never flip over.
 - `Math.sin(time * (1 + upset))` jumps when `upset` changes. Add up the angle in each picture instead.
