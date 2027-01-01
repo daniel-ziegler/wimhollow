@@ -83,11 +83,24 @@ const nearsWater = (land: Land, x: number, z: number) => land.map.wild !== undef
 export const overPond = (land: Land, x: number, z: number) => pondAt(land.map, x, z) || onLake(land, x, z);
 /** Whether a person can stand here as they get off it: on the middle of a bridge and on the rim of a cliff too, which count as water for whatever is put down. */
 export const stands = (land: Land, x: number, z: number) => land.isFree(x, z) || (land.canWalk(x, z) && (onBridge(land, x, z) || land.wading(x, z) === 0) && passable(land, x, z));
-/** Whether it can have come from one place to the other in a moment: straight there, or around something in between. */
+/** Whether it can have come from one place to the other in a moment: straight there, or around what is in between, with no more than AROUND tiles of a detour. */
+const AROUND = 1.4, FINE = 0.15;
 export function crosses(land: Land, from: { x: number; z: number }, to: { x: number; z: number }) {
-  const far = hypot(to.x - from.x, to.z - from.z), nx = far ? (to.z - from.z) / far : 0, nz = far ? (from.x - to.x) / far : 0;
-  const goes = (a: { x: number; z: number }, b: { x: number; z: number }) => { const n = Math.ceil(hypot(b.x - a.x, b.z - a.z) / 0.3); for (let i = 1; i < n; i++) if (!passable(land, a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n)) return false; return true; };
-  return far < 0.3 || goes(from, to) || [0.6, -0.6, 1.2, -1.2, 2, -2].some(aside => { const by = { x: (from.x + to.x) / 2 + nx * aside, z: (from.z + to.z) / 2 + nz * aside }; return passable(land, by.x, by.z) && goes(from, by) && goes(by, to); });
+  const far = hypot(to.x - from.x, to.z - from.z), n = Math.ceil(far / FINE); let straight = true;
+  for (let i = 1; i < n && straight; i++) straight = passable(land, from.x + (to.x - from.x) * i / n, from.z + (to.z - from.z) * i / n);
+  if (straight) return true;
+  // From spot to spot, all of them so close together that no wall fits in between.
+  const seen = new Set(['0,0']), open: [number, number][] = [[0, 0]];
+  for (const [a, b] of open) {
+    if (hypot(from.x + a * FINE - to.x, from.z + b * FINE - to.z) < FINE) return true;
+    for (const [da, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const p = [a + da, b + db] as [number, number], x = from.x + p[0] * FINE, z = from.z + p[1] * FINE, key = p.join();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (hypot(x - from.x, z - from.z) + hypot(x - to.x, z - to.z) < far + AROUND && passable(land, x, z)) open.push(p);
+    }
+  }
+  return false;
 }
 /** Whether it can be here, on top of low stones too. */
 export const passable = (land: Land, x: number, z: number) => land.isFree(x, z) || onLake(land, x, z) || ((holds(land, x, z) || nearsWater(land, x, z)) && !land.steep(x, z) && !land.beyond(x, z) && !around(land, x, z).stops);

@@ -199,10 +199,12 @@ export class Steed {
   /** It dissolves under them, and they drop onto the ground a little further along their way. */
   private drop(game: Game) {
     const { land } = game, { x, y, z } = this.rider, s = sin(this.facing), c = cos(this.facing); let at: { x: number; z: number } | null = null;
-    for (let far = this.speed * RIDE.drops * 0.75; far > -0.25 && !at; far -= 0.25) { const p = { x: x + s * max(far, 0), z: z + c * max(far, 0) }; if (stands(land, p.x, p.z)) at = p; }
-    // Among stones, the nearest place where a person can stand and that the rules let them reach.
-    find: if (!at) for (let far = 0.3; far < 40; far += 0.3) for (let i = 0; i < 16; i++) { const p = { x: x + sin(i * PI / 8) * far, z: z + cos(i * PI / 8) * far }; if (stands(land, p.x, p.z) && crosses(land, { x, z }, p)) { at = p; break find; } }
-    this.tells?.({ x: this.x, z: this.z, way: this.facing });
+    // Not behind a wall or a fence: the rules only let them get off where it could have gone.
+    const lands = (p: { x: number; z: number }) => stands(land, p.x, p.z) && crosses(land, this, p);
+    for (let far = this.speed * RIDE.drops * 0.75; far > -0.25 && !at; far -= 0.25) { const p = { x: x + s * max(far, 0), z: z + c * max(far, 0) }; if (lands(p)) at = p; }
+    // Among stones, the nearest place where a person can stand.
+    find: if (!at) for (let far = 0.3; far < 40; far += 0.3) for (let i = 0; i < 16; i++) { const p = { x: x + sin(i * PI / 8) * far, z: z + cos(i * PI / 8) * far }; if (lands(p)) { at = p; break find; } }
+    this.tell(true); // from here, so that the rules see the same way down
     // From the middle of a pond it is a longer leap, and they look where they land.
     this.launch = at ?? { x, z }; const away = max(0, hypot(this.launch.x - x, this.launch.z - z) - 2); this.drops = min(RIDE.drops + away * 0.09, LEAPS); this.from = { x, y, z, facing: away ? atan2(this.launch.x - x, this.launch.z - z) : this.facing }; this.mode = 'down'; this.t = 0; this.leaving = false; this.walks = { x: 0, z: 0 };
   }
