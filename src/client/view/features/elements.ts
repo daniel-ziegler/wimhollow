@@ -27,6 +27,7 @@ import { sample } from '../../pack/sting';
 import { samples } from '../../pack/worn';
 import { isWeapon } from '../../../rules/features/combat';
 import { tileAt } from '../../../rules/map';
+import { yours } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { freeFist, wielded } from '../people';
 import { Carried } from '../wind/carried';
@@ -344,7 +345,7 @@ class ElementScene implements Scene {
     const held = wielded.get(person.id), bow = e === 'fire' && !!held && kinOf(held.item) === 'willow_bow';
     if (bow) {
       if (pose?.blade) pose.blade = { ...pose.blade, glow: 0.3 + 0.08 * Math.sin(now / 420), light: LOOK[e].middle };
-      if (held.drawn >= 1 && ms > 0 && Math.random() < ms * 0.0022) this.use(e, 900).glint(held.joint.localToWorld(PLACE.set(0, (Math.random() - 0.5) * 1.1, 0)));
+      if (held.drawn >= 1 && ms > 0 && Math.random() < ms * 0.0022) { held.joint.localToWorld(PLACE.set(0, (Math.random() - 0.5) * 1.1, 0)).y -= yours.lift; this.use(e, 900).glint(PLACE); }
     }
     // Of the coat of a blade a stone has only the fire that a swing leaves behind.
     if (looseOnly(e) || bow || (stone && !hasWake(e))) { blade.coat.frame(null, now, person.id, shown, 0, 0); blade.trails.frame(stopped ? 0 : swung, now, shown, 0).forEach(({ power, ...at }) => this.use(e, 0).gleam(at, power)); return; }
