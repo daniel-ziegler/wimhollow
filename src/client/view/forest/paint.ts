@@ -192,7 +192,7 @@ ${OPEN_SEA}${MOUTH}
         float edge = coast(p), open = smoothstep(4.6, .2, edge), beach = smoothstep(2.6, 0., edge); vec2 wide = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); if (open > 0.) c = mix(c, openSea(wide, min(DEEP, max(0., -w)*1.25), 0.), open);
 #ifdef RIVER
         // More streaks run in the middle, and none in the calm water behind a stone.
-        c = running(c, run, aside, vFlow.w*smoothstep(-.25, -.9, w)*(1. - min(1., vRock.y)), uWater[k + 0], uWater[k + 4]);
+        c = running(c, run, aside, vFlow.w*current(aside)*smoothstep(-.25, -.9, w)*(1. - min(1., vRock.y)), uWater[k + 0], uWater[k + 4]);
 #endif
         if (beach > 0.) c = surf(c, p, wide, max(0., -w), beach*waves(-w), ${FOAM});
         float lap = w + .16 + .05*sin(p.x*4. + p.y*3. + uTime*1.3) + .03*sin(uTime*.9 + p.x*.8);
