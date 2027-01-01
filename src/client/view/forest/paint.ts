@@ -258,7 +258,7 @@ ${SAND}
 #ifdef HILL
         c = banked(c, p, vAt.y, stroke);
 #endif
-        if (sandy(p) > -2.) { float rag = sandy(p) + stroke*.35 + (ns(p*1.9) - .5)*.8; c = mix(c, sand(p, min(edge, shore*1.3 + edge*.4)), smoothstep(-.04, .04, rag)); }
+        if (sandy(p) > -2.) { float rag = sandy(p) + stroke*.35 + (ns(p*1.9) - .5)*.8 + (ns(p*.55 + 9.) - .5)*2.2 + (ns(vec2(q.x*7., q.y*1.6)) - .5)*.7; c = mix(c, sand(p, min(edge, shore*1.3 + edge*.4)), smoothstep(-.04, .04, rag)); }
         // Rain makes earth darker and richer, and grass a little. A puddle is shallow: the wet ground shows through it, most of all along its edge, and the gray sky lies on its middle. Grass reaches into its edge, and a pale glint only catches it here and there.
         if (uWet > 0.) { c = mix(c, c*mix(vec3(.93, .96, .97), vec3(.66, .62, .66), dirt.a), uWet);
           float pool = puddle(p) + (ns(p*3.1) - .5)*.07 + (stroke*.26 + (ns(vec2(q.x*9., q.y*2.)) - .5)*.16)*(1. - dirt.a); if (pool > -.2) { float bend = ns(p*1.7), patchy = ns(p*2.3 + 31.); vec2 v = vec2(q.x, q.y*1.55 + (bend - .5)*.35);
