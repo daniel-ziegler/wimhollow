@@ -6,15 +6,30 @@ export const PLAYS_PATH = '/api/plays';
 /** Deletes all that one random number sent, when its player takes the tick away. */
 export const PLAYS_FORGET_PATH = `${PLAYS_PATH}/forget`;
 /** Letters in one message. */
-export const MOST_PLAY = 8000;
+export const MOST_PLAY = 30_000;
 export const KEPT_DAYS = 90;
 /** How many messages are kept, and how many are taken in a day. One is about two minutes of play. */
 export const PLAYS_KEPT = 40_000, PLAYS_A_DAY = 10_000;
 /** Places are counted in squares of this many tiles. */
 export const SPOT = 16;
 
-/** What can happen, each with what it was about: a kind of enemy, a recipe, a puzzle, or the words of a goal, which are the game's own. */
-export const DEEDS = ['goal', 'beat', 'boss', 'lost', 'puzzle', 'built', 'made'] as const;
+/** What can happen, each with what it was about: a kind of enemy, a recipe, a puzzle, or the words of a goal, which are the game's own.
+ * level: which one they came to. got: an item that the game showed them as new. wants, took: the patch they picked to get next, and one that came like that. board: opened the patchwork. sewing: seconds that it was open. sewn: put this patch on it. moved: changed anything about the patches on it. chain: this patch was set off by another. */
+export const DEEDS = ['goal', 'beat', 'boss', 'lost', 'puzzle', 'built', 'made', 'level', 'got', 'wants', 'took', 'board', 'sewing', 'sewn', 'moved', 'chain'] as const;
+/** So many of `when` in one message. */
+export const MOST_WHEN = 40;
+/** What someone did with their patchwork, in the order in which it happened (client/board-watch.ts). Pieces and boards are as pack() in patchwork.ts gives them: [item, x, y, turn].
+ * board: the whole board, when the server first says it. open: by which key or button, the board, and the numbers that the window shows. close: after so many seconds, and the same two.
+ * set: pieces that went away, pieces that came, and 1 if the window was open. So a move or a turn is one that went and came. spaces: the pockets changed. same: the server left the board as it was. back: a piece was dragged and let go without changing anything.
+ * offer: the patches to pick from. rest: the mouse was on one of them for so many milliseconds. press: pressed one of them, or a button of the window. wants, took: as in DEEDS.
+ * practice: starts, done, skip or ends. fight: 1 as one begins and 0 as it is over. lost: lost all hearts. */
+export const BOARD_CODES = ['board', 'open', 'close', 'set', 'spaces', 'same', 'back', 'offer', 'rest', 'press', 'wants', 'took', 'practice', 'fight', 'lost'] as const;
+export type BoardCode = (typeof BOARD_CODES)[number];
+export type Plain = null | number | string | Plain[] | { [key: string]: Plain };
+/** Seconds of play since the message before come first. */
+export type BoardEntry = [seconds: number, what: BoardCode, ...more: Plain[]];
+/** So many entries and letters of them make a message go out early. */
+export const MOST_BOARD = 300, MOST_BOARD_LETTERS = 12_000;
 export type Deed = (typeof DEEDS)[number];
 /** About two minutes of play. */
 export interface Play {
@@ -30,6 +45,9 @@ export interface Play {
   /** Where they were at the end of it, and the goal they had. */
   at: [x: number, z: number]; goal: string;
   did: [what: Deed, id: string, times: number][];
+  /** When and where something happened for the first time since the game was opened, and every time for lost hearts and bosses. Seconds of play since the message before. */
+  when?: [seconds: number, what: Deed, id: string, x: number, z: number][];
+  board?: BoardEntry[];
 }
 export interface KeptPlay extends Play { came: number }
 
@@ -54,18 +72,31 @@ const text = (v: unknown, most: number) => (typeof v === 'string' ? v.replace(/[
 const num = (v: unknown, most: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-most, Math.min(most, Math.round(v * 10) / 10)) : 0);
 const plus = (v: unknown, most: number) => Math.max(0, num(v, most));
 
+/** Only what boards are made of: numbers, and ids and numbers as the game writes them, never sentences. */
+function plain(v: unknown, deep = 0): Plain {
+  if (typeof v === 'number') return num(v, 1e6);
+  if (typeof v === 'string') return v.replace(/[^\w .,%+-]/g, '').slice(0, 40);
+  if (deep > 3 || typeof v !== 'object' || v === null) return null;
+  if (Array.isArray(v)) return v.slice(0, 200).map(one => plain(one, deep + 1));
+  const { spaces, pieces } = v as Any;
+  return { spaces: plain(spaces, deep + 1), pieces: plain(pieces, deep + 1) };
+}
+
 /** A browser can send anything, so this builds a new one from what it recognizes. */
 export function readPlay(body: string): Play | null {
   const s = parsed(body);
   if (!s || typeof s.who !== 'string' || !NUMBER.test(s.who) || typeof s.run !== 'string' || !NUMBER.test(s.run) || typeof s.part !== 'number' || !Number.isInteger(s.part) || s.part < 0 || s.part > 10_000) return null;
-  const seconds = plus(s.seconds, 3600), at = list(s.at, 2);
+  const seconds = plus(s.seconds, 3600), at = list(s.at, 2), isDeed = (what: unknown): what is Deed => DEEDS.includes(what as Deed);
+  const when = list(s.when, MOST_WHEN).map(w => list(w, 5)).flatMap(([t, what, id, x, z]): NonNullable<Play['when']> => (isDeed(what) ? [[plus(t, 3600), what, text(id, 80), num(x, 1e4), num(z, 1e4)]] : []));
   if (seconds <= 0) return null;
+  const board = list(s.board, MOST_BOARD + 1).map(b => list(b, 8)).flatMap(([t, what, ...more]): BoardEntry[] => (BOARD_CODES.includes(what as BoardCode) ? [[plus(t, 3600), what as BoardCode, ...more.map(one => plain(one))]] : []));
   return {
     who: s.who, run: s.run, part: s.part, build: text(s.build, 40), land: text(s.land, 20), browser: text(s.browser, 40), chip: text(s.chip, 80), seconds, timed: plus(s.timed, 3600),
     gaps: list(s.gaps, 80).map(g => list(g, 2)).map(([ms, n]) => [plus(ms, 1e4), plus(n, 1e6)]),
     places: list(s.places, 60).map(p => list(p, 3)).map(([x, z, t]) => [num(x, 1e4), num(z, 1e4), plus(t, 3600)]),
     at: [num(at[0], 1e4), num(at[1], 1e4)], goal: text(s.goal, 80),
-    did: list(s.did, 80).map(d => list(d, 3)).flatMap(([what, id, times]): Play['did'] => (DEEDS.includes(what as Deed) ? [[what as Deed, text(id, 80), plus(times, 1e4)]] : [])),
+    did: list(s.did, 80).map(d => list(d, 3)).flatMap(([what, id, times]): Play['did'] => (isDeed(what) ? [[what, text(id, 80), plus(times, 1e4)]] : [])),
+    ...(when.length && { when }), ...(board.length && { board }),
   };
 }
 export function readForget(body: string): string | null { const who = parsed(body)?.who; return typeof who === 'string' && NUMBER.test(who) ? who : null; }

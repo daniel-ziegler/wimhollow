@@ -1,8 +1,11 @@
 // Writes down how the alpha runs and how it is played, for whoever agreed (consent.ts), and sends it about every two minutes (rules/plays.ts). It only listens and counts. After any error it stops for good.
-import { browserKind, chipKindName, PLAYS_PATH, SPOT, type Deed, type Play } from '../rules/plays';
-import type { ServerMessage } from '../rules/protocol';
+import { isItemId } from '../rules/items';
+import { isPatch, type Packed } from '../rules/patchwork';
+import { browserKind, chipKindName, MOST_WHEN, PLAYS_PATH, SPOT, type Deed, type Play } from '../rules/plays';
+import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { stepOf } from '../rules/speeds';
 import type { ThingKind } from '../rules/things';
+import { BoardWatch, boardShows } from './board-watch';
 import { consent, forget, newNumber } from './consent';
 import { fightOf } from './fight';
 import type { Game } from './game';
@@ -23,13 +26,21 @@ export class PlayWatch {
   private did = new Map<string, [Deed, string, number]>();
   /** The goal they have now, and all since the page opened. */
   private goal = ''; private readonly goals = new Set<string>();
-  private down = false;
+  private down = false; private fights = false;
+  private when: NonNullable<Play['when']> = [];
+  /** What already happened since the page opened, so that only the first time is written down with its moment. */
+  private readonly before = new Set<string>();
+  /** Their patches as the server last said, and what they pick. Null until it has. */
+  private sewn: Map<string, number> | null = null; private sewnAs = '';
+  private picks: { pick: unknown; took: unknown[] } | null = null;
+  private atBoard = false;
+  private readonly board = new BoardWatch(() => this.ms / 1000, work => { if (consent.on) this.safely(work); }, () => this.pack());
   private waiting: string[] = [];
   private sending: Promise<void> | null = null;
   private stopped = false;
 
   constructor(private readonly game: Game, private readonly gl: WebGL2RenderingContext) {
-    consent.changed = () => { this.waiting = []; this.clear(); this.run = newRun(); this.part = 0; this.goals.clear(); this.goal = ''; return this.sending ?? Promise.resolve(); };
+    consent.changed = () => { this.waiting = []; this.clear(); this.run = newRun(); this.part = 0; this.goals.clear(); this.goal = ''; this.before.clear(); this.atBoard = false; this.board.forget(); return this.sending ?? Promise.resolve(); };
     // Phones may close a page out of sight without another word.
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.safely(() => this.pack()); });
     window.addEventListener('pagehide', () => this.safely(() => this.pack()));
@@ -38,6 +49,8 @@ export class PlayWatch {
 
   /** Before the game itself hears it, so that it can be told what is new. */
   hear(message: ServerMessage) { if (consent.on) this.safely(() => this.take(message)); }
+  /** Everything that the browser asks of the server. */
+  says(message: ClientMessage) { if (message.t === 'ask' && message.feature === 'patchwork' && consent.on) this.board.asks(); }
   private take(message: ServerMessage) {
     const { game } = this;
     if (message.t === 'thing') {
@@ -48,12 +61,41 @@ export class PlayWatch {
       const m = message.news as Record<string, unknown>;
       if (message.feature === 'combat') {
         if (m.hp === 0 && m.by === game.you) { const imp = fightOf(game).imps.get(Number(m.hit)); if (imp && imp.hp > 0) this.note('beat', imp.kind); }
-        if (typeof m.down === 'boolean') { if (m.down && !this.down) this.note('lost', ''); this.down = m.down; }
+        if (typeof m.down === 'boolean') { if (m.down && !this.down) { this.note('lost', ''); this.board.add('lost'); } this.down = m.down; }
       } else if (message.feature === 'crafting') { if (typeof m.made === 'string') this.note('made', m.made); }
+      else if (message.feature === 'levels') { if (m.up === game.you) this.note('level', String(m.level)); }
+      else if (message.feature === 'bag') { if (typeof m.got === 'string') this.note('got', m.got); }
+      else if (message.feature === 'patchPicks') this.picked(m);
+      else if (message.feature === 'patchwork') { if (m.board) this.sews(m.board as Packed); if (typeof m.fights === 'boolean' && m.fights !== this.fights) { this.fights = m.fights; this.board.add('fight', m.fights ? 1 : 0); } }
+      else if (message.feature === 'between') { if (m.chain) this.note('chain', String((m.chain as { item: unknown }).item)); }
       else if ((message.feature === 'bosses' || message.feature === 'toad') && m.t === 'beaten') this.note('boss', message.feature === 'toad' ? 'wartlock' : String(m.kind));
     }
   }
-  private note(what: Deed, id: string) { const key = `${what}|${id}`, had = this.did.get(key); if (had) had[2]++; else this.did.set(key, [what, id, 1]); }
+  private picked({ pick, took }: Record<string, unknown>) {
+    const was = this.picks, now = this.picks = { pick, took: Array.isArray(took) ? took : [] };
+    if (!was) return;
+    if (pick && pick !== was.pick) { this.note('wants', String(pick)); this.board.add('wants', String(pick)); }
+    for (const item of now.took) if (!was.took.includes(item)) { this.note('took', String(item)); this.board.add('took', String(item)); }
+  }
+  /** The server sends the whole board after each change. Gear on it doesn't count, which also changes when someone puts on something else. */
+  private sews(board: Packed) {
+    this.board.hears(board);
+    const patches = board.pieces.filter(([item]) => isItemId(item) && isPatch(item)), as = JSON.stringify(patches), was = this.sewn, now = new Map<string, number>();
+    for (const [item] of patches) now.set(String(item), (now.get(String(item)) ?? 0) + 1);
+    const changed = was && as !== this.sewnAs;
+    this.sewn = now; this.sewnAs = as;
+    if (!changed || !boardShows()) return;
+    this.note('moved', '');
+    for (const [item, n] of now) if (n > (was.get(item) ?? 0)) this.note('sewn', item);
+  }
+  private note(what: Deed, id: string, times = 1) {
+    const key = `${what}|${id}`, had = this.did.get(key);
+    if (had) had[2] += times; else this.did.set(key, [what, id, times]);
+    if ((this.before.has(key) && what !== 'lost' && what !== 'boss') || this.when.length >= MOST_WHEN) return;
+    this.before.add(key);
+    const { x, z } = this.game.position;
+    this.when.push([tenth(this.ms / 1000), what, id, tenth(x), tenth(z)]);
+  }
 
   /** Call for every picture. playing: whether time goes on in the world. counts: whether the picture says how smoothly it runs. */
   frame(gap: number, playing: boolean, counts: boolean) {
@@ -69,21 +111,26 @@ export class PlayWatch {
     const { game: { position }, places } = this, x = Math.floor(position.x / SPOT) * SPOT, z = Math.floor(position.z / SPOT) * SPOT, key = `${x}|${z}`, place = places.get(key), took = (this.ms - this.looked) / 1000;
     if (place) place[2] += took; else places.set(key, [x, z, took]);
     this.looked = this.ms;
+    this.board.look();
+    const atBoard = boardShows();
+    if (atBoard) { if (!this.atBoard) this.note('board', ''); this.note('sewing', '', Math.round(took)); }
+    this.atBoard = atBoard;
     const goal = goalsLeft(this.game)[0]?.text ?? '';
     if (goal === this.goal) return;
     this.goal = goal;
     if (goal && !this.goals.has(goal)) { this.goals.add(goal); this.note('goal', goal); }
   }
-  private clear() { this.ms = this.timed = this.looked = 0; this.gaps = new Map(); this.places = new Map(); this.did = new Map(); }
+  private clear() { this.ms = this.timed = this.looked = 0; this.gaps = new Map(); this.places = new Map(); this.did = new Map(); this.when = []; }
 
   private pack() {
-    const { who } = consent, { game: { position, landName } } = this, tenth = (n: number) => Math.round(n * 10) / 10;
+    const { who } = consent, { game: { position, landName } } = this;
     if (!who) return;
     if (this.ms >= LEAST_MS) {
       this.look();
+      const board = this.board.take();
       this.waiting.push(JSON.stringify({
         who, run: this.run, part: this.part++, build: __BUILD__, land: landName, browser: browserKind(navigator.userAgent), chip: chipKindName(chipName(this.gl)), seconds: tenth(this.ms / 1000), timed: tenth(this.timed / 1000),
-        gaps: [...this.gaps].sort((a, b) => a[0] - b[0]), places: [...this.places.values()].map(([x, z, s]) => [x, z, tenth(s)]), at: [tenth(position.x), tenth(position.z)], goal: this.goal, did: [...this.did.values()],
+        gaps: [...this.gaps].sort((a, b) => a[0] - b[0]), places: [...this.places.values()].map(([x, z, s]) => [x, z, tenth(s)]), at: [tenth(position.x), tenth(position.z)], goal: this.goal, did: [...this.did.values()], ...(this.when.length && { when: this.when }), ...(board.length && { board }),
       } satisfies Play));
       if (this.waiting.length > MOST_WAITING) this.waiting.shift();
       this.clear();
@@ -105,5 +152,6 @@ export class PlayWatch {
     try { work(); } catch (error) { this.stopped = true; this.waiting = []; console.warn('How the game is played is no longer written down', error); }
   }
 }
+const tenth = (n: number) => Math.round(n * 10) / 10;
 /** Only once there is a yes. */
 function newRun() { return consent.on ? newNumber() : ''; }
