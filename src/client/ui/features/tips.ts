@@ -11,7 +11,7 @@ import './tips.css';
 /** In milliseconds: how long it has to be calm first, how long a tip stays, and more for each letter, and how long it takes to go. */
 const CALM = 1500, STAYS = 3500, READS = 45, GOES = 350;
 /** Whatever else people look at or read. */
-const OTHERS = '#companion-says:not([hidden]), .victory, :is(#bag, #bench, #wares, #weapon-maps, #riddle, #cook-says, #cook, #house, #knacks, #mount-name, #menu, #map.big, #toad-bar, #boss-bar, #waves, #notice, #tray):not([hidden]), #ate.on';
+const OTHERS = '.wim-says:not([hidden]), .victory, :is(#bag, #bench, #wares, #weapon-maps, #riddle, #cook, #house, #knacks, #mount-name, #menu, #map.big, #toad-bar, #boss-bar, #waves, #notice, #tray):not([hidden]), #ate.on';
 
 export const tips: StartScreen = app => {
   const { game } = app, element = document.createElement('p');

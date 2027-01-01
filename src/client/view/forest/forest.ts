@@ -59,6 +59,7 @@ import { besideStream } from '../../../rules/waterfall';
 import { hasGround, heightAt, onMountain, snowIn } from '../mountain/ground';
 import { mountainPath, withMountainPath } from '../../../rules/mountain-path';
 import { feet } from './feet';
+import { coming, fromAbove, pickUp } from './grown';
 import { copyHoles, noHoles, type Behind, type Holes, type Stirred } from '../backdrop';
 import { STYLE, usualSettings, type ForestSettings } from './style';
 
@@ -197,7 +198,7 @@ export class ForestView implements LandView {
   /** How many tiles past the edge of the picture the backdrop shows. */
   beyond = 1.4;
   private waited = 0;
-  readonly lookFrom = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(42)); // 40 degrees down and turned 42, as the style guide says
+  readonly lookFrom = fromAbove();
   readonly shadows = false; // the ground map has them
   readonly settings: ForestSettings = usualSettings();
   /** Chunks in and around the picture that haven't grown yet. */
@@ -230,7 +231,7 @@ export class ForestView implements LandView {
   /** Treetops keep their light of the day. Only the color of it changes. */
   private readonly sun = new THREE.Vector3(...LIGHT.from).normalize();
   private readonly chunks = new Map<number, Chunk>();
-  private readonly shapes: Record<Shape, THREE.BufferGeometry[]>;
+  private shapes: Record<Shape, THREE.BufferGeometry[]> = NO_SHAPES.shapes;
   /** Treetops and bushes come twice: `whole`, and soon after the start also without what their leaves always hide. What opens, falls or has leaves of another size is whole. */
   private readonly stands: { shape: Shape; version: number; whole: boolean; mesh: THREE.InstancedMesh; /** The same treetops, for those that open around you. */ near: THREE.InstancedMesh | null; /** What each of its copies is, in their order. */ list: Copy[] }[] = [];
   private readonly falling = new Map<number, { item: Scenery; seconds: number }>();
@@ -241,7 +242,7 @@ export class ForestView implements LandView {
   /** Those that just moved, for how many more pictures, and whether they fall. */
   private readonly moved = new Map<number, { item: Scenery; left: number; falls: boolean }>();
   private canopy: readonly Scenery[] = [];
-  private readonly crowns: Record<'oak' | 'hollowtree', Blob[][]>;
+  private crowns: Record<'oak' | 'hollowtree', Blob[][]> = NO_SHAPES.crowns;
   /** Where the Mushroom Hollow and the paths are, one point for each tile. */
   private readonly place: THREE.DataTexture;
   /** Where the land ends in the sea, for rain. */
@@ -264,6 +265,7 @@ export class ForestView implements LandView {
   /** The shapes that also come without what is hidden. */
   private readonly closed = new Set<THREE.BufferGeometry>();
   private gone = false;
+  private planted = false;
   private stale = true;
   private last: Look | null = null;
   private drawnAt = { x: 1e9, z: 1e9, wide: 0, tall: 0 };
@@ -324,7 +326,19 @@ export class ForestView implements LandView {
     if (this.wild.drops) { this.drops = new Drops(this.wild.drops, coast, this.paint.cliffs); this.group.add(this.drops.group); }
     if (land.map.mountain) { this.mountain = new Mountain(this.tread, land.map); this.group.add(this.mountain.group); }
     if (land.map.market) { this.market = new Market(land.map.market); this.group.add(this.market.group); }
-    ({ shapes: this.shapes, crowns: this.crowns } = this.wild.plain && !this.wild.trees ? NO_SHAPES : growShapes(this.sun, this.away, this.wild.hollow !== undefined));
+    this.unseen = new Unseen(item => {
+      const kind = shapeOf(item), shape = kind === 'oak' ? 'trunk' : kind === 'rock' || kind === 'hollowrock' ? kind : null;
+      return shape && { shape: this.shapes[shape][this.version(item, shape)]!, place: out => this.put(out, shape, item) };
+    });
+    this.group.add(this.unseen.group);
+    if (!coming()) this.standTrees();
+  }
+  /** Gives the trees, bushes and rocks their shapes. While the page loads, a worker makes those, and everything else goes on meanwhile. */
+  standTrees() {
+    if (this.planted) return;
+    this.planted = true;
+    const bare = this.wild.plain && !this.wild.trees, brought = !bare && this.wild.hollow ? pickUp() : null;
+    ({ shapes: this.shapes, crowns: this.crowns } = brought ?? (bare ? NO_SHAPES : growShapes(this.sun, this.away, this.wild.hollow !== undefined)));
     const masks = new Masks(this.paint.values.uStamps.value.image as HTMLCanvasElement);
     for (const shape of Object.keys(this.shapes) as Shape[]) this.shapes[shape].forEach((g, version) => {
       const stand = (form: THREE.BufferGeometry, whole: boolean) => {
@@ -335,15 +349,12 @@ export class ForestView implements LandView {
         this.stands.push({ shape, version, whole, mesh, near, list: [] });
       };
       stand(g, true);
+      const closed = (form: THREE.BufferGeometry) => { stand(form, false); this.closed.add(g); this.stale = true; };
+      if (brought?.opens[shape][version]) void brought.second(shape, version, masks.forLeaves()).then(form => { if (form && !this.gone) closed(form); });
       const seen = g.userData.seen as ((masks: Masks) => THREE.BufferGeometry) | undefined;
-      if (seen) ahead(() => { if (this.gone) return; stand(seen(masks), false); delete g.userData.seen; this.closed.add(g); this.stale = true; });
+      if (seen) ahead(() => { if (this.gone) return; closed(seen(masks)); delete g.userData.seen; });
     });
-    this.unseen = new Unseen(item => {
-      const kind = shapeOf(item), shape = kind === 'oak' ? 'trunk' : kind === 'rock' || kind === 'hollowrock' ? kind : null;
-      return shape && { shape: this.shapes[shape][this.version(item, shape)]!, place: out => this.put(out, shape, item) };
-    });
-    this.group.add(this.unseen.group);
-    this.lookForRares();
+    this.stale = true; this.lookForRares();
   }
 
   /** Past the end of the forest the sun always shines on people, and there is no water. The last point there counts for all that lies further out. */
