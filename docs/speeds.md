@@ -60,7 +60,7 @@ To find out *why* a place is slow, use the other test, `/?alone&dev&speed-test`.
 
 ## Noticing what grows: `npm run grown`
 
-GitHub runs it after each merge, also on `dev`. It counts what people download, what is drawn in a large house, at the mushroom cook and in the Pandragon's Pantry, and how much each of eight people gets and sends. It times nothing, so a slow computer changes nothing, and it fails only when something is half as much again as it was. It then says what grew and by how much. If that is worth it, write the new number into `WAS` in `scripts/grown.mjs`. Here it needs `npm run build` first, and about three minutes.
+GitHub runs it after each merge, also on `dev`. It counts what people download, what is drawn in a large house, at the mushroom cook and in the Pandragon's Pantry, how many functions the game calls for each picture in those three places, and how much each of eight people gets and sends. It times nothing, so a slow computer changes nothing, and it fails only when something is half as much again as it was. It then says what grew and by how much. If that is worth it, write the new number into `WAS` in `scripts/grown.mjs`. Here it needs `npm run build` first, and about three minutes.
 
 Long stops: in a cloud browser, gaps between pictures and `longtask` entries both blame whatever runs in the background there. Time the page's own callbacks instead.
 
