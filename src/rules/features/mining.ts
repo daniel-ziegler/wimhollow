@@ -36,6 +36,8 @@ export const wish: { find: Rarity | null } = { find: null };
 
 /** Nobody gets anything for less than this share of the work. A rock that nobody strikes for this long is whole again. */
 const HELPED = 0.12, HEALS = 4 * 60_000;
+/** The same for so many people at one rock or tree: from five on it is half of an even part, or a big group that shares the work would leave nearly all of them with nothing. */
+export const helpedFrom = (people: number): number => Math.min(HELPED, 0.5 / Math.max(1, people));
 /** Some more reach for a message that comes late. */
 const SLACK = 0.45;
 /** Saved with a world, as the note `mining:rocks`: which round of the rocks' places it has. */
@@ -73,7 +75,7 @@ function chip(adventure: Adventure, player: Player, thing: Thing, ore: Ore, pick
   tell(adventure, how ? { blow: thing.id, by: player.id, pick, quality, ...how, work: along } : { shaken: thing.id, by: player.id, work: along });
   if (rock.work < DONE) return;
   rocks.delete(thing.id);
-  const helped = [...adventure.players.values()].flatMap(who => { const did = rock.parts.get(adventure.key(who)); return did && (who === player || did.work >= HELPED) ? [{ who, did }] : []; });
+  const helped = [...adventure.players.values()].flatMap(who => { const did = rock.parts.get(adventure.key(who)); return did && (who === player || did.work >= helpedFrom(rock.parts.size)) ? [{ who, did }] : []; });
   const share = thing.state.loose ? LOOSE_HIDES : 1;
   const got = helped.map(({ who, did }) => {
     const with_ = bestPick(adventure.bag(who)) ?? pick, perfect = did.perfects / did.blows, odds = oddsOf(ore, with_, wornBy(adventure, who).boots === LUCKY, perfect, luckOf(adventure, who) * share), fell = wish.find ?? roll({ ...odds, epic: odds.epic * eyeOf(adventure, who, perfect) }, adventure.random());
