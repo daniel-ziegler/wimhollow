@@ -42,6 +42,8 @@ const OVER = 0.25, FIGHTING = 5, IN_REACH = 1.8;
 const ASIDE = 1.8;
 /** In tiles: with an angry enemy this close, a click on something to gather is a blow too, and never walks there. In milliseconds: also for a moment after the last one fell, because people go on clicking. */
 const IN_A_FIGHT = 8, CALMS = 700;
+/** In milliseconds: how long a harvest shows before the button for the next step comes over it. */
+const HARVEST_SHOWS = 800;
 
 /** Characters and places that a test link's empty land can't have, so it doesn't spend time on them. */
 const ELSEWHERE: ReadonlySet<string> = new Set<FeatureName>(['folk', 'crow', 'regions', 'hollow']);
@@ -206,19 +208,26 @@ export class Adventuring implements App {
     }
     this.view.walkers = walkers; this.view.lamps = lamps;
   }
+  /** What was ripe and under E in the last picture, and when you harvested last. */
+  private ripe: number | null = null;
+  private harvested = -Infinity;
   /** Puts the button over what E would use, and the faint white line around it. */
   private mark(elapsed: number) {
     const { offer, target, button, view: { outline } } = this, { x, z } = this.game.position;
     outline.point(this.view.portrait ? null : offer?.figure ? { figure: offer.figure } : offer?.thing !== undefined ? { thing: offer.thing } : target && { thing: target.id });
     const use = offer ?? (target && { ...useOf(target), ...(pullsOf(this.game).takes(target) && { word: 'Pull' }) }), at = offer ? offer.at : target && outline.top !== null ? { x: target.x, y: outline.top + OVER, z: target.z } : null;
     if (use) label(button, use);
+    // What comes out of the ground would be hidden behind what you can do next.
+    const now = performance.now(), ripe = !offer && target !== null && use?.word === 'Pick' ? target.id : null;
+    if (this.ripe !== null && ripe !== this.ripe && target?.id === this.ripe) this.harvested = now;
+    this.ripe = ripe;
     const fight = fightOf(this.game);
     button.classList.toggle('fight', (fight.nearest(x, z, FIGHTING, true) ?? fight.nearest(x, z, IN_REACH)) !== null);
     // Something optional has its button only now and then.
     const shows = use?.loose && this.taken ? null : use?.optional && at ? hint(use.name, elapsed) : 'show';
     button.classList.toggle('fade', shows === 'fade');
     const hidden = !offer && target && this.scenes.some(([, { hides }]) => hides === target.id);
-    this.pin(button, offer?.sign || hidden || !shows ? null : at);
+    this.pin(button, offer?.sign || hidden || !shows || (!offer && now - this.harvested < HARVEST_SHOWS) ? null : at);
   }
   /** The closest thing that can be used right now, with no wall between you and it. more: how much farther away something counts. */
   private nearest(from: { x: number; z: number }, reach: number, leave?: (thing: Thing) => boolean, more?: (thing: Thing) => number): Thing | null {

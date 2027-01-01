@@ -64,7 +64,7 @@ export const placing: StartScreen = app => {
   }
 
   // ---- taking back ----
-  let near: Thing | null = null, came = 0, since: number | null = null;
+  let near: Thing | null = null, came = 0, ripe = false, since: number | null = null;
   const stop = () => { since = null; };
   function nearest(): Thing | null {
     const { x, z } = game.position;
@@ -74,9 +74,13 @@ export const placing: StartScreen = app => {
   function takeBack(now: number, elapsed: number) {
     const thing = nearest();
     if (thing?.id !== near?.id) {
-      near = thing; came = now; stop();
+      near = thing; ripe = false; came = now; stop();
       if (thing) { remove.innerHTML = `<kbd aria-hidden="true">Q</kbd>Hold: ${removeWord(thing)}`; remove.setAttribute('aria-keyshortcuts', 'Q'); remove.classList.toggle('calm', thing.kind === 'workbench'); }
     }
+    // Harvesting it starts the wait again, so that nothing covers what comes out of the ground.
+    const ripeNow = thing !== null && useWord(thing) === 'Pick';
+    if (ripe && !ripeNow) came = now;
+    ripe = ripeNow;
     // With Q it is said for a few seconds and then not for a good while, because a base is full of these. Fingers need the button.
     // Over a lantern E already says so, while holding Q still works. At a workbench it is there every time, small, because people move theirs and looked for how.
     const shows = near !== null && useWord(near) !== 'Pick up' && (since !== null || (now - came > SHOWS_AFTER && (hands.touch || near.kind === 'workbench' || hint('take-back', elapsed) !== null)));
