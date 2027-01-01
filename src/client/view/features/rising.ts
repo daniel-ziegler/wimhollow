@@ -34,6 +34,8 @@ export function rises({ x, z, wide, deep }: Pick<Old, 'x' | 'z' | 'wide' | 'deep
     get high() { return top.high; },
     /** Whether it goes up or down right now, which nobody should miss because they stand a little too far away. */
     moves: (now: number) => movesAt !== null && now - movesAt < RISES.waits + RISES.takes + 900,
+    /** Whether it is all the way out of the ground and has settled. */
+    stands: (now: number) => stood === true && (movesAt === null || now - movesAt >= RISES.waits + RISES.takes),
     welcome() { stood = movesAt = null; hid = false; showsAt = -1e9; },
     gone() { DISCS.delete(top); },
     /** Call it for every picture, also while nobody is near, so that nothing is played late. state: of its thing, or null while there is none. close: the view is at it. me: where you stand. */

@@ -260,6 +260,7 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
       // The gardens in the forest stay a surprise until the way there opens.
       group.visible = rise ? state !== null : open && state !== null;
       rise?.frame(now, state, close, me);
+      fencing.stands = rise?.stands(now) ?? true;
       if (group.visible) {
         if (solved && wasSolved === false) solvedAt = now;
         else if (solved && wasSolved === null) solvedAt = -1e9;
