@@ -2,10 +2,14 @@
 // Colors and light follow the style guide. Plants and treetops are flat drawings instead, see forest/paint.ts.
 import * as THREE from 'three';
 import type { Deck } from '../../rules/decks';
+import { gently } from './ahead';
 import { sendShown } from './copies';
+import { spared } from './later';
+import type { Bare, Wanted } from './crop-worker';
 import { MORE } from './forest/answers';
 import { HEIGHTS, HEIGHTS_GLSL } from './mountain/ground';
 import { INK, LIGHT } from './palette';
+import { ANY, FREE, LARGEST, SMALLEST, coarse, isWorth, seenFrom, some, turnOf } from './sides';
 import { GRAIN_GLSL, SKY, SKY_GLSL } from './sky';
 
 /** The width of an ink line, in points of the screen. It stays the same however far you zoom. */
@@ -49,11 +53,11 @@ export function lightFrom(map: { texture: THREE.Texture; box: THREE.Vector4; sea
   if (map) INK_VALUES.uMapBox.value.copy(map.box); else INK_VALUES.uMapBox.value.set(0, 0, 0, 0);
   shadow.visible = shadows.visible = risingShadows.visible = map !== null;
 }
-/** Where walls and doors are open around you and around Wim: the middle of each hole, and how wide it is (through-walls.ts). uFrom is the way to the camera, and uFoot how high the ground is there. Their stones below stay. */
-export const WALL_HOLES = { uHoles: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFrom: { value: new THREE.Vector3(0, 1, 0) }, uFoot: { value: 0 } };
+/** Where walls and doors are open around you and around Wim, and the gate of a camp over a fight: the middle of each hole, and how wide it is (through-walls.ts). uFrom is the way to the camera, and uFoot how high the ground is there. Their stones below stay. */
+export const WALL_HOLES = { uHoles: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uFrom: { value: new THREE.Vector3(0, 1, 0) }, uFoot: { value: 0 } };
 /** How far inside the rim of a hole a point is, in tiles, for what stands in front of its middle. */
-const HOLED = /* glsl */`uniform vec4 uHoles[2]; uniform vec3 uFrom; uniform float uFoot;
-float holed(vec3 at) { float most = -1.; if (at.y - uFoot < .38) return most; for (int i = 0; i < 2; i++) if (uHoles[i].w > 0.) { vec3 d = at - uHoles[i].xyz; if (dot(d.xz, uFrom.xz) > 0.) most = max(most, uHoles[i].w - length(d - uFrom*dot(d, uFrom))); } return most; }`;
+const HOLED = /* glsl */`uniform vec4 uHoles[3]; uniform vec3 uFrom; uniform float uFoot;
+float holed(vec3 at) { float most = -1.; if (at.y - uFoot < .38) return most; for (int i = 0; i < 3; i++) if (uHoles[i].w > 0.) { vec3 d = at - uHoles[i].xyz; if (dot(d.xz, uFrom.xz) > 0.) most = max(most, uHoles[i].w - length(d - uFrom*dot(d, uFrom))); } return most; }`;
 /** Call for each picture: how many tiles one point of the screen covers. */
 export const setLine = (tilesPerPoint: number) => { INK_VALUES.uLine.value = tilesPerPoint * INK_LINE; };
 
@@ -74,7 +78,8 @@ export const ON_GROUND = { depthWrite: false, depthTest: false, stencilWrite: tr
 const START = /* glsl */`precision highp float; uniform sampler2D uMap; uniform vec4 uMapBox; uniform vec3 uToSun, uSun, uShade, uInk; uniform float uLine;${SKY_GLSL}
 uniform vec3 uPerch; uniform vec4 uBridges[2];
 float onBridge(vec2 p) { float most = 0.; for (int i = 0; i < 2; i++) { vec2 d = p - uBridges[i].xy, way = uBridges[i].zw; most = max(most, (1. - smoothstep(.97, 1.05, abs(dot(d, way))))*(1. - smoothstep(1., 1.15, abs(d.x*way.y - d.y*way.x)/length(way)))); } return most; }
-float sunAt(vec2 p) { vec2 at = (p - uMapBox.xy)*uMapBox.zw; return max(max(sunOn(at, texture(uMap, at).r, 0., .36, .5), onBridge(p)), uPerch.z*(1. - smoothstep(.7, 1.1, distance(p, uPerch.xy)))); }
+/** The map ends a little way out. Past it lies only the open mountain, where the sun always reaches. Without this, a third of it took its light from whatever stands at the map's edge, and people there had no shadow. */
+float sunAt(vec2 p) { vec2 at = (p - uMapBox.xy)*uMapBox.zw; if (any(greaterThan(abs(at - .5), vec2(.5)))) return 1.; return max(max(sunOn(at, texture(uMap, at).r, 0., .36, .5), onBridge(p)), uPerch.z*(1. - smoothstep(.7, 1.1, distance(p, uPerch.xy)))); }
 vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)) + GRAIN; }`;
 const VERTEX = /* glsl */`${START}
 #ifdef PARTS
@@ -156,7 +161,7 @@ vec3 stepped(vec3 n) { if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min
     return inLight(toned(t)*mix(uShade*${per([1, 1, 1], LIGHT.shade)}, uSun*${per([1, 1, 1], LIGHT.sun)}, smoothstep(-.2, .4, t)), k) + shone(vColor); }
   float d = dot(n, uToSun), b = (.12 + .55*smoothstep(-.02, .06, d) + .33*smoothstep(.5, .6, d))*vSun;
   return inLight(vColor*mix(uShade*${per([0.46, 0.5, 0.68], LIGHT.shade)}*(.85 + .35*n.y), uSun*${per([1.2, 1.1, 0.92], LIGHT.sun)}, b), lightOn(vAt)) + shone(vColor); }`;
-export const inkFill = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`${STEPS}
+export const inkFill = (extra?: THREE.ShaderMaterialParameters, vertex = FILL) => make(vertex, /* glsl */`${STEPS}
 #ifdef HOLES
 ${HOLED}
 in vec4 vGrain;
@@ -214,7 +219,22 @@ uniform float uShow;
 #ifdef NEAR
 uniform sampler2D uNear; uniform vec3 uFrom; in vec2 vDepth;
 #endif
-void main() { vec4 c = texture(uPicture, vUv); if (c.a < .5) discard; vec3 at = vAt;
+#ifdef WATER
+uniform sampler2D uWater; uniform vec4 uFrame; uniform float uTime;
+#endif
+void main() {
+#ifdef WATER
+  // How far this is from the water's edge, which keeps still. Only the picture of what the water mirrors sways, and a little light drifts over it.
+  float wet = texture(uWater, vUv).r; vec2 wide = uFrame.zw - uFrame.xy, spot = vUv*wide*vec2(1., 1.55);
+  vec2 sway = vec2(sin(spot.y*9. + uTime*.9 + sin(spot.x*3. + uTime*.35)), .5*sin(spot.x*6. - uTime*.7 + spot.y*4.));
+  vec4 c = texture(uPicture, vUv + wet*.03*sway/wide);
+  vec2 drift = spot + .16*vec2(sin(spot.y*3.1 + uTime*.31), sin(spot.x*2.7 - uTime*.27));
+  float glint = sin(drift.y*13. + 1.6*sin(drift.x*2.3 + uTime*.22))*(.5 + .5*sin(drift.x*3.7 - drift.y*2. + uTime*.38));
+  c.rgb *= 1. + wet*.3*smoothstep(.3, 1., glint);
+#else
+  vec4 c = texture(uPicture, vUv);
+#endif
+  if (c.a < .5) discard; vec3 at = vAt;
 #ifdef NEAR
   float near = (dot(texture(uNear, vUv).rgb, vec3(1./3.)) - .5)*2.*float(NEAR); at += uFrom*near; gl_FragDepth = (vDepth.x + (near + .12)*vDepth.y)*.5 + .5;
 #endif
@@ -234,9 +254,9 @@ export const showLines = (shown: boolean) => { for (const paint of lines) paint.
 /** The back of each part, a little bigger, in its own color darkened toward ink. `fine` in shapes.ts makes it finer and paler.
  * Parts with tones of their own (soft.ts) get a line between their deep tone and their main one.
  * `soft` is the line of all creatures: finer than the world's, and only a shade darker than the part itself, except where `dark` marked it. */
-export const inkLine = (extra?: THREE.ShaderMaterialParameters, soft = false) => {
-  const paint = make(/* glsl */`in vec3 color, aOut, aDeep; out vec3 vColor, vEdge, vAt; out float vFine, vDark;
-void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; float wide = min(1., length(aOut)); vFine = 1. - smoothstep(.6, .95, wide); vDark = step(1.5, length(aOut)); vColor = color; vEdge = aDeep.r > 0. ? mix(aDeep, color, mix(.12, .45, smoothstep(-.2, .7, dot(normalize(n + 1e-5), uToSun)))) : vec3(0.); if (aDeep.r > 0.) wide *= .8; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*wide${soft ? '*mix(.62, 1.15, vDark)' : ''}; vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+export const inkLine = (extra?: THREE.ShaderMaterialParameters, soft = false, colored = (vertex: string) => vertex) => {
+  const paint = make(colored(/* glsl */`in vec3 color, aOut, aDeep; out vec3 vColor, vEdge, vAt; out float vFine, vDark;
+void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; float wide = min(1., length(aOut)); vFine = 1. - smoothstep(.6, .95, wide); vDark = step(1.5, length(aOut)); vColor = color; vEdge = aDeep.r > 0. ? mix(aDeep, color, mix(.12, .45, smoothstep(-.2, .7, dot(normalize(n + 1e-5), uToSun)))) : vec3(0.); if (aDeep.r > 0.) wide *= .8; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*wide${soft ? '*mix(.62, 1.15, vDark)' : ''}; vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`),
   /* glsl */`in vec3 vColor, vEdge, vAt; in float vFine, vDark; ${LINE_GLSL}
 #ifdef HOLES
 ${HOLED}
@@ -249,6 +269,15 @@ void main() {
   lines.push(paint);
   return paint;
 };
+/** How much larger a copy is for each step of its color. Nobody can see that. */
+const COLOR_STEP = 0.002;
+/** For many copies of one small creature in several pairs of colors, drawn in one call instead of one for each pair. Pure red in the shape stands for the first color of a pair, pure green for the second.
+ * size: how large every copy is. A copy says by a slightly larger size (`sizeOf`) which pair it has. */
+export function inkPairs(pairs: readonly (readonly [number, number])[], size: number) {
+  const list = pairs.flat().map(c => { const { r, g, b } = new THREE.Color(c); return `vec3(${[r, g, b].map(n => n.toFixed(6)).join(', ')})`; }).join(', ');
+  const colored = (vertex: string) => `const vec3 PAIRS[${pairs.length * 2}] = vec3[](${list});\n${vertex.replace('vColor = color;', `int pair = 2*clamp(int((length(place[0].xyz)/${size.toFixed(6)} - 1.)/${COLOR_STEP} + .5), 0, ${pairs.length - 1}); vColor = PAIRS[pair]*color.r + PAIRS[pair + 1]*color.g;`)}`;
+  return { fill: inkFill(solid, colored(FILL)), line: inkLine(solid, false, colored), sizeOf: (pair: number) => size * (1 + pair * COLOR_STEP) };
+}
 /** For a dark part of a creature in front of another dark one: its soft line gets darker and a little wider. */
 export function dark(shape: THREE.BufferGeometry) { const out = shape.getAttribute('aOut').array as Float32Array; for (let i = 0; i < out.length; i++) out[i]! *= 2; return shape; }
 /** A pale shape for what is hidden. Not for feet, which are always a little hidden by grass. */
@@ -260,12 +289,16 @@ export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters, f
 };
 /** Around a figure in one color, but only where something hides it, because out in the open creatures have only their soft line. Draw it after `inkGhost` with `HIDDEN`, which marks the inside. from: nothing shows below this height, because grass always hides a little there. */
 export const HIDDEN = 8;
+/** Marks the whole shape of a figure, hidden or not, for a halo that shows through other creatures too. Shared with forest/unseen.ts, which is done by then. */
+export const SHAPE = 32;
+export const inkShape = () => make(/* glsl */`void main() { gl_Position = projectionMatrix*viewMatrix*(PLACE*vec4(position, 1.)); }`, /* glsl */`void main() { o = vec4(0.); }`, { transparent: true, colorWrite: false, depthWrite: false, depthTest: false, ...marks(SHAPE) });
+/** nearer: in tiles, what hides it must be at least so far in front. */
 export const inkHalo = (color: number, wide: number, from = 0.1) => {
-  const paint = make(/* glsl */`in vec3 aOut; uniform float uWide; out float vUp;
-void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*uWide*step(.1, dot(aOut, aOut)); vUp = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`,
+  const paint = make(/* glsl */`in vec3 aOut; uniform float uWide, uNearer; out float vUp;
+void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*uWide*step(.1, dot(aOut, aOut)); vUp = w.y; vec4 v = viewMatrix*w; gl_Position = projectionMatrix*v; if (uNearer > 0.) { v.z += uNearer; v = projectionMatrix*v; gl_Position.z = v.z/v.w*gl_Position.w; } }`,
     /* glsl */`in float vUp; uniform vec3 uColor; uniform float uFrom; void main() { if (vUp < uFrom) discard; o = vec4(screen(uColor), uFrom > .2 ? min(1., (vUp - uFrom)*3.) : 1.); }`, { side: THREE.BackSide, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth,
       stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | PERSON | HIDDEN, stencilWriteMask: 0, stencilFunc: THREE.EqualStencilFunc });
-  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uWide: { value: wide }, uFrom: { value: from } };
+  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uWide: { value: wide }, uNearer: { value: 0 }, uFrom: { value: from } };
   return paint;
 };
 /** One clear color over a whole figure for a moment, when it is hit. Each figure has its own, and sets `opacity` in uFlash. It is drawn just in front of the figure itself. */
@@ -313,15 +346,19 @@ void main() {
   paint.uniforms = { ...INK_VALUES, uFrom: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector3() }, uPowers: { value: flat() }, uGuards: { value: flat() }, ...Object.fromEntries(['uFoot', 'uPower', 'uFront', 'uDraw', 'uFlow', 'uGuard', 'uCovers', 'uTime'].map(name => [name, { value: 0 }])) };
   return paint;
 };
+/** The mountain is painted, and the shade of its trees keeps this tone at any time of day. In the evening light the meadow's shade is a strong blue, which looked stuck onto the rosy snow. */
+const HILL_SHADE = 'vec3(.7, .76, .9)';
 /** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.
  * It also falls on grass that stands in it, but not on other solid things, trunks and rocks included. */
-export const pressed = (onto = SOLID, rises = false) => make(/* glsl */`${rises ? '#define RISES\nout float vUp;' : ''} ${HEIGHTS_GLSL} ${onto === SOLID ? '' : 'uniform float uHigh;'} in vec3 aPale; out vec2 vAt;
-void main() { if (aPale.b > 9.) { gl_Position = vec4(2., 2., 2., 1.); return; } mat4 place = PLACE; vec4 w = place*vec4(position, 1.); float low = standsOn(place[3].xz)${onto === SOLID ? '' : ' + uHigh'}; ${onto === SOLID ? '' : 'if (length(w.xz - uToSun.xz/uToSun.y*max(w.y - low, 0.) - uPerch.xy) > .62) low = 0.;'} w.xz -= uToSun.xz/uToSun.y*max(w.y - low, 0.);
+export const pressed = (onto = SOLID, rises = false) => make(/* glsl */`${rises ? '#define RISES\nout float vUp;' : ''} ${HEIGHTS_GLSL} ${onto === SOLID ? '' : 'uniform float uHigh;'} in vec3 aPale; out vec2 vAt; flat out float vHill;
+void main() { if (aPale.b > 9.) { gl_Position = vec4(2., 2., 2., 1.); return; } mat4 place = PLACE; vHill = onHill(place[3].xz) ? 1. : 0.; vec4 w = place*vec4(position, 1.); float low = standsOn(place[3].xz)${onto === SOLID ? '' : ' + uHigh'}; ${onto === SOLID ? '' : 'if (length(w.xz - uToSun.xz/uToSun.y*max(w.y - low, 0.) - uPerch.xy) > .62) low = 0.;'} w.xz -= uToSun.xz/uToSun.y*max(w.y - low, 0.);
 #ifdef RISES
   vUp = w.y - low;
 #endif
   w.y = low + .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
-/* glsl */`${rises ? 'in float vUp;' : ''} in vec2 vAt; void main() { ${rises ? 'if (vUp < 0.) discard;' : ''} o = vec4(mix(vec3(1.), pow(uShade/uSun, vec3(.4545)), sunAt(vAt)), 1.); }`, {
+/* glsl */`${rises ? 'in float vUp;' : ''} in vec2 vAt; flat in float vHill; void main() { ${rises ? 'if (vUp < 0.) discard;' : ''} vec3 k = pow(uShade/uSun, vec3(.4545));
+  k = mix(k, vec3(dot(k, vec3(.3, .6, .1))), smoothstep(0., .5, uDark)*.6); // or it turns pale stone into blue glass in the evening
+  if (vHill > .5) k = mix(vec3(1.), ${HILL_SHADE}, smoothstep(0., .25, 1. - k.r)); o = vec4(mix(vec3(1.), k, sunAt(vAt)), 1.); }`, {
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   stencilWrite: true, stencilRef: 0, stencilFuncMask: onto | SHADED | TREE | HEAP, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
 export const shadow = pressed();
@@ -349,11 +386,44 @@ const wallFill = opening(inkFill({ ...solid, defines: { HOLES: '' } })), wallLin
 interface Frame { /** From a place in the world to the picture, whose edges are at -1 and 1. */ readonly toScreen: THREE.Matrix4; /** How many tiles it reaches from its middle, across and up. */ readonly across: number; readonly up: number; /** How far shadows fall for each tile of height. */ readonly shadeX: number; readonly shadeZ: number }
 const SPARE = 0.15; // tiles past a shape where its ink line and its shadow's edge still show
 
+/** Toward the camera, which every picture sees the world from. */
+const TO_CAMERA = new THREE.Vector3(), AWAY = new THREE.Vector3();
+const bare = (shape: THREE.BufferGeometry): Bare => { const list = (name: string) => shape.getAttribute(name)?.array as Float32Array; return { at: list('position'), out: list('aOut'), pale: list('aPale'), index: shape.index && shape.index.array as Uint16Array }; };
+/** What can show of each shape, by its turns, and its shadow. They are made once the loading screen is gone, and until then the whole shape is drawn, which looks the same. */
+class Lean {
+  private readonly made = new Map<string, THREE.BufferGeometry | null>();
+  constructor(private readonly shape: THREE.BufferGeometry) { shape.addEventListener('dispose', () => { for (const g of this.made.values()) g?.dispose(); this.made.clear(); }); }
+  /** In the worker it is made from the shape's bare lists. Where there is none, this page does it bit by bit. */
+  private get<T>(key: string, wanted: () => Wanted, from: (made: T) => THREE.BufferGeometry, make: () => THREE.BufferGeometry) {
+    const had = this.made.get(key);
+    if (had === undefined) {
+      const keep = (g: THREE.BufferGeometry) => { this.made.set(key, g); leaner++; };
+      this.made.set(key, null);
+      if (typeof Worker === 'undefined') gently((function* () { return make(); })(), keep, () => false);
+      else spared<T>(wanted, made => { if (made !== undefined) keep(from(made)); else gently((function* () { return make(); })(), keep, () => false); });
+    }
+    return had ?? this.shape;
+  }
+  side(turns: number, line: boolean) {
+    const known = turns & ANY ? ANY : turns, { shape } = this;
+    return this.get<Uint32Array>(`${line ? 'line' : 'fill'}${known}`, () => ({ seen: bare(shape), turns: known, from: TO_CAMERA.toArray(), line }), index => some(shape, index), () => seenFrom(shape, known, TO_CAMERA, line));
+  }
+  shadow() { const { shape } = this; return this.get<THREE.BufferGeometry>('shadow', () => ({ shade: bare(shape) }), g => g, () => coarse(shape)); }
+}
+const leans = new WeakMap<THREE.BufferGeometry, Lean>();
+const leanOf = (shape: THREE.BufferGeometry) => { let lean = leans.get(shape); if (!lean) leans.set(shape, lean = new Lean(shape)); return lean; };
+/** Goes up when another one is made. */
+let leaner = 0;
+
+/** Some shapes are nothing at all, such as the glow of a rock without any. Each would cost three calls like any other. */
+const hasTriangles = ({ index, attributes: { position } }: THREE.BufferGeometry) => (index?.count ?? position?.count ?? 0) > 2;
+
 /** The group that a Batch draws in. */
-class Copies extends THREE.Group { constructor(readonly batch: Batch) { super(); } }
+class Copies extends THREE.Group { constructor(readonly batch: Batch) { super(); this.visible = false; } }
 
 /** Many copies of one shape, each with its line and shadow. Only the copies that show in the picture are drawn. */
 export class Batch {
+  /** Hidden while it has no copies, because every picture goes through all that isn't, and hundreds wait for something that isn't there now. Who hides it for another reason does so after `place`. */
   readonly group: THREE.Group = new Copies(this);
   private meshes: THREE.InstancedMesh[] = [];
   /** The place of every copy, also of those that are off the picture now. */
@@ -368,6 +438,9 @@ export class Batch {
   private spots = new Float64Array(0);
   private readonly at = new THREE.Matrix4();
   private measured = false;
+  /** How its copies are turned, see sides.ts, and with which of the shapes there are its meshes were last set. */
+  private turns = FREE;
+  private lean = -1;
   /** Which thing each copy is, if they are things. */
   private ids: readonly number[] = [];
   constructor(readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. A paint of its own is for something solid that `fill` can't draw, such as bark. */ private readonly bright: boolean | 'night' | THREE.Material = false, /** Its ink line, for one with a line of its own. */ private readonly outline: THREE.Material = line, /** Whether it comes out of the ground or goes down into it. */ private readonly rises = false, /** Whether it opens around whoever it hides, as walls do. */ private readonly opens = false) {}
@@ -375,8 +448,10 @@ export class Batch {
   /** ids: the numbers of the things that these are, in the same order, so that the one you can use gets its white line. */
   place(places: readonly THREE.Matrix4[], ids: readonly number[] = []) {
     this.ids = ids;
+    if (!places.length && !this.count) return;
     if (this.all.length < places.length * 16) this.grow(Math.max(16, places.length * 2));
     places.forEach((m, i) => m.toArray(this.all, i * 16));
+    if (!places.length !== !this.count) this.group.visible = places.length > 0;
     this.count = places.length;
     this.moved = true; this.measured = false;
   }
@@ -396,23 +471,38 @@ export class Batch {
       return mesh;
     });
     for (const mesh of this.meshes) mesh.instanceMatrix = this.meshes[0]!.instanceMatrix;
+    this.lean = -1;
     this.meshes[0]!.castShadow = !this.bright || !!own;
   }
 
   private measure() {
     if (!this.shape.boundingSphere) this.shape.computeBoundingSphere();
     const { center, radius } = this.shape.boundingSphere!;
+    let turns = 0;
     for (let i = 0; i < this.count; i++) {
-      const place = PLACE.fromArray(this.all, i * 16).premultiply(this.group.matrixWorld), { x, y, z } = SPOT.copy(center).applyMatrix4(place);
-      this.spots[i * 4] = x; this.spots[i * 4 + 1] = y; this.spots[i * 4 + 2] = z; this.spots[i * 4 + 3] = radius * place.getMaxScaleOnAxis();
+      const place = PLACE.fromArray(this.all, i * 16).premultiply(this.group.matrixWorld), { x, y, z } = SPOT.copy(center).applyMatrix4(place), size = place.getMaxScaleOnAxis();
+      turns |= size < SMALLEST || size > LARGEST ? FREE : turnOf(place);
+      this.spots[i * 4] = x; this.spots[i * 4 + 1] = y; this.spots[i * 4 + 2] = z; this.spots[i * 4 + 3] = radius * size;
     }
+    if (turns !== this.turns) { this.turns = turns; this.lean = -1; }
     this.at.copy(this.group.matrixWorld); this.measured = true;
+  }
+  /** Leaves out of its shape what can't show as its copies are turned now. */
+  private trim() {
+    this.lean = leaner;
+    const [solid, edge, shade] = this.meshes, { shape, turns } = this, paint = solid!.material as THREE.Material;
+    // Land without a picture of its heights has shadows that come from the sides that face the sun.
+    const whole = turns & FREE || !turns || !shadows.visible || !isWorth(shape), lean = whole ? null : leanOf(shape);
+    solid!.geometry = lean && paint.side === THREE.FrontSide && !(this.bright instanceof THREE.Material) ? lean.side(turns, false) : shape;
+    edge!.geometry = lean && lines.includes(this.outline) ? lean.side(turns, true) : shape;
+    shade!.geometry = lean?.shadow() ?? shape;
   }
   /** Puts the copies that this picture shows, or whose shadow it shows, at the front of what is drawn. */
   cull({ toScreen, across, up, shadeX, shadeZ }: Frame) {
     const [first] = this.meshes;
     if (!first) return;
     if (!this.measured || !this.at.equals(this.group.matrixWorld)) this.measure();
+    if (this.lean !== leaner) this.trim();
     // The camera sees everything from the same side, so a place needs no division.
     const { spots } = this, m = toScreen.elements, spread = 1 + Math.hypot(shadeX, shadeZ), shown = this.next, before = this.shown;
     let same = !this.moved, many = 0;
@@ -429,7 +519,7 @@ export class Batch {
     for (let i = 0; i < many; i++) for (let from = shown[i]! * 16, to = i * 16, k = 0; k < 16; k++) into[to + k] = all[from + k]!;
     instanceMatrix.clearUpdateRanges(); instanceMatrix.addUpdateRange(0, shown.length * 16);
     instanceMatrix.needsUpdate = shown.length > 0;
-    for (const mesh of this.meshes) { mesh.count = shown.length; mesh.visible = shown.length > 0; }
+    for (const mesh of this.meshes) { mesh.count = shown.length; mesh.visible = shown.length > 0 && hasTriangles(mesh.geometry); }
   }
 }
 const PLACE = new THREE.Matrix4(), OWN = new THREE.Matrix4(), SPOT = new THREE.Vector3(), TO_SCREEN = new THREE.Matrix4();
@@ -437,6 +527,7 @@ const PLACE = new THREE.Matrix4(), OWN = new THREE.Matrix4(), SPOT = new THREE.V
 export function cullBatches(scene: THREE.Scene, camera: THREE.OrthographicCamera, each: (batch: Batch) => void) {
   const { x, y, z } = SKY.uToSun.value;
   const frame: Frame = { toScreen: TO_SCREEN.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), across: (camera.right - camera.left) / 2, up: (camera.top - camera.bottom) / 2, shadeX: x / y, shadeZ: z / y };
+  TO_CAMERA.copy(camera.getWorldDirection(AWAY)).negate();
   const many: THREE.InstancedMesh[] = [];
   scene.traverseVisible(o => { if (o instanceof Copies) { o.batch.cull(frame); each(o.batch); } else if (o instanceof THREE.InstancedMesh) many.push(o); });
   sendShown(many);

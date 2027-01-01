@@ -6,7 +6,7 @@ import { clamp, ease, far, out3 } from '../../../rules/numbers';
 import { arriving } from '../../arriving';
 import { ChestSounds } from '../../chest-sounds';
 import type { Game } from '../../game';
-import { openedOf, type Opening } from '../../opened';
+import { isLidless, openedOf, type Opening } from '../../opened';
 import { LOCK_SHOWS, PULL, PULLS, RATTLES, rattleAt, refusedOf } from '../../refused';
 import { held } from '../held';
 import { rattleOf } from '../rattle';
@@ -58,9 +58,11 @@ class Light {
   hide() { this.group.visible = false; }
 }
 
+/** What lies open in something is a small find, so it comes to you sooner than out of a chest. */
+const QUICK = { holds: 150, apart: 60, stays: 120, leaves: 60 } as const;
 /** Where everything is so long after it began. pieces: how many things come out. */
-function plan(pieces: number) {
-  const { holds, apart, rises, stays, leaves, flies, shines, dims, nods } = TIMES, out = holds + 60, away = pieces ? out + (pieces - 1) * apart + rises + stays : holds + shines, dark = pieces ? away + (pieces - 1) * leaves + flies * 0.5 : away;
+function plan(pieces: number, lidless: boolean) {
+  const { holds, apart, rises, stays, leaves, flies, shines, dims, nods } = { ...TIMES, ...(lidless && QUICK) }, out = holds + 60, away = pieces ? out + (pieces - 1) * apart + rises + stays : holds + shines, dark = pieces ? away + (pieces - 1) * leaves + flies * 0.5 : away;
   return { rise: (i: number) => out + i * apart, leave: (i: number) => away + i * leaves, land: (i: number) => away + i * leaves + flies, dark, ends: Math.max(dark + dims + nods, pieces ? away + (pieces - 1) * leaves + flies : 0) };
 }
 /** A little past 1 and back. */
@@ -131,7 +133,7 @@ export function openingChests(game: Game) {
     if (before < 0) sounds.wake();
     sounds.near(clamp((HEARD - far(thing, game.position)) / (HEARD - 3)));
     if (shuts) { if (now(TIMES.shuts * 0.6)) sounds.shuts(); return; }
-    if (thing.state.wild !== true) { if (now(1)) sounds.strains(); if (now(TIMES.holds)) sounds.opens(); if (now(when.dark)) sounds.empties(); }
+    if (!isLidless(thing)) { if (now(1)) sounds.strains(); if (now(TIMES.holds)) sounds.opens(); if (now(when.dark)) sounds.empties(); }
     items.forEach((item, i) => {
       if (now(when.rise(i))) sounds.rises(i, i === items.length - 1);
       if (!now(when.land(i))) return;
@@ -177,13 +179,13 @@ export function openingChests(game: Game) {
       drawRattles(now);
       let lit = 0;
       for (const one of [...opened.now.values()]) {
-        const { thing, shuts, items } = one, wild = thing.state.wild === true, when = plan(items.length), t = Math.max(0, now - one.at), over = shuts ? TIMES.shuts : when.ends;
+        const { thing, shuts, items } = one, lidless = isLidless(thing), when = plan(items.length, lidless), t = Math.max(0, now - one.at), over = shuts ? TIMES.shuts : when.ends;
         tell(one, heard.get(one) ?? -1, t, when);
         heard.set(one, t);
         if (t >= over || !game.land.things.has(thing.id)) { ends(one); continue; }
         items.forEach((_, i) => drawPiece(one, i, t, when));
-        // What animals gather lies open anyway: only the things come out.
-        if (wild) continue;
+        // Only the things come out.
+        if (lidless) continue;
         held.hold(thing.id);
         const { box, lid } = drawChest(one, t, when.dark);
         if (shuts || lit >= SPARE) continue;

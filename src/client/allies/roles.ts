@@ -1,5 +1,6 @@
 // The three roles of a group, what each wears, and who fills which place. Only for trying fights in the lab.
 import { feelOf, sewnFeel, type Feel, type SewnId } from '../../rules/features/feel-try';
+import { MAX_PLAYERS } from '../../rules/config';
 import type { ItemId } from '../../rules/items';
 
 export const ROLES = ['tank', 'healer', 'damage'] as const;
@@ -8,7 +9,8 @@ export const SKILLS = ['average', 'good'] as const;
 export type Skill = (typeof SKILLS)[number];
 /** How many people a group has, with you. */
 export const SIZES = [2, 3, 4] as const;
-export type Size = (typeof SIZES)[number];
+/** From the address up to as many as fit in a world, `&party=damage.14.good.first`, to see what a whole playtest looks like. */
+export type Size = number;
 /** first: only a weapon, a pendant and boots, as at the first bosses. later: the second weapons with a few patches. best: whole boards of level 10. */
 export const GEARS = ['first', 'later', 'best'] as const;
 export type GearStep = (typeof GEARS)[number];
@@ -33,7 +35,10 @@ export const feelAs = ({ mine, gear }: Group): Feel => wearsIn(mine === 'damage'
 export function placesFor({ mine, size }: Group): Place[] {
   const all: [Role, Place][] = [['tank', PLACES.tank], ['healer', PLACES.healer], ['damage', PLACES.sword]], rest = all.filter(([role]) => role !== mine).map(([, place]) => place);
   if (size === 2) return [mine === 'healer' ? PLACES.sword : PLACES.healer];
-  return size === 4 ? [...rest, PLACES.archer] : rest;
+  if (size < 4) return rest;
+  // More than four: swords and archers in turn, and with every sixth person another tank or healer.
+  const more = Array.from({ length: size - 4 }, (_, i): Place => { const place = i % 6 === 4 ? PLACES.tank : i % 6 === 5 ? PLACES.healer : i % 2 ? PLACES.archer : PLACES.sword; return { ...place, name: `${place.name} ${Math.floor(i / 2) + 2}` }; });
+  return [...rest, PLACES.archer, ...more];
 }
 
 /** What a group of so many still lacks beside people in these roles: a tank, a healer, a sword and an archer, in that order. */
@@ -51,7 +56,7 @@ const isOne = <T extends string>(all: readonly T[], value: unknown): value is T 
 export function groupOf(asked: unknown): Group | null {
   if (typeof asked !== 'string') return null;
   const group = { ...FIRST_GROUP };
-  for (const word of asked.split('.')) if (isOne(ROLES, word)) group.mine = word; else if (isOne(SKILLS, word)) group.skill = word; else if (isOne(GEARS, word)) group.gear = word; else if (isOne(SIZES.map(String), word)) group.size = Number(word) as Size; else return null;
+  for (const word of asked.split('.')) if (isOne(ROLES, word)) group.mine = word; else if (isOne(SKILLS, word)) group.skill = word; else if (isOne(GEARS, word)) group.gear = word; else if (/^\d+$/.test(word) && Number(word) >= SIZES[0] && Number(word) <= MAX_PLAYERS) group.size = Number(word); else return null;
   return group;
 }
 export const groupText = ({ mine, size, skill, gear }: Group) => `${mine}.${size}.${skill}.${gear}`;

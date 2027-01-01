@@ -20,6 +20,8 @@ const FRONT = 0.733;
 /** Which way a plant with this number is turned. */
 export const turnOf = (id: number) => FRONT + Math.sin(id * 2.4) * 0.3;
 const POP_MS = 650, LEAVE_MS = 260, FLY_MS = 400, SPARKLE_MS = 2300;
+/** How long after the one before each of several plants comes out, in milliseconds. */
+export const NEXT_MS = 60;
 /** From one size to the full one, a little past it and back. */
 const pop = (t: number, from: number) => (t >= 1 ? 1 : from + (1 - from) * (1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2));
 const tallOf = ({ solid, glow }: Shape) => Math.max(...[solid, glow].map(part => { part?.computeBoundingBox(); return part?.boundingBox?.max.y ?? 0; }));
@@ -28,7 +30,7 @@ export interface Growing<K extends string> { id: number; crop: K; stage: number;
 interface Seen<K extends string> extends Growing<K> { since: number; isNew: boolean; /** Who pulled it out. */ by?: number | undefined }
 
 /** Draws plants that pop up when they grow, shrink away when they go, and sparkle when they are ready. */
-export function growing<K extends CropId>(group: THREE.Group, rattle: Rattle, pulls?: ReturnType<typeof pullsOf>, whereIs?: (who: number) => { x: number; z: number } | undefined) {
+export function growing<K extends CropId>(group: THREE.Group, rattle: Rattle, pulls?: ReturnType<typeof pullsOf>, whereIs?: (who: number) => { x: number; z: number } | undefined, /** Who picked this, if it goes to somebody without being pulled. */ pickedBy?: (plant: Growing<K>) => number | undefined) {
   /** Under what somebody pulls out of the ground. */
   const hanging = pulls ? new Batch(roots()) : null;
   if (hanging) group.add(hanging.group);
@@ -76,12 +78,18 @@ export function growing<K extends CropId>(group: THREE.Group, rattle: Rattle, pu
           shining.push(new THREE.Matrix4().makeRotationY(now / 900).scale(new THREE.Vector3().setScalar(Math.max(0.001, Math.sin(k * Math.PI)))).setPosition(x + Math.sin(a) * 0.6, y + 0.8 + k * 0.6, z + Math.cos(a) * 0.6));
         }
       }
-      for (const [id, was] of seen) if (!still.has(id)) leaving.push({ ...was, since: now, by: pulls?.handOn(id) });
+      // Several at once come out one after the other, so that each is seen.
+      let picked = 0;
+      for (const [id, was] of seen) if (!still.has(id)) {
+        const pulled = pulls?.handOn(id), by = pulled ?? (was.stage === CROP_STAGES[was.crop].length - 1 ? pickedBy?.(was) : undefined);
+        leaving.push({ ...was, since: pulled === undefined && by !== undefined ? now + NEXT_MS * picked++ : now, by });
+      }
       leaving = leaving.filter(l => now - l.since < (l.by === undefined ? LEAVE_MS : FLY_MS));
       for (const l of leaving) {
         const to = l.by === undefined ? undefined : whereIs?.(l.by), s = (now - l.since) / FLY_MS;
         // Out of the ground and into the arms of whoever pulled it.
-        if (to) put(l, 1 - 0.75 * s * s, undefined, { x: l.x + (to.x - l.x) * s * s, y: l.y + 0.12 + Math.sin(s * Math.PI * 0.75) * 0.95, z: l.z + (to.z - l.z) * s * s, turn: s * 2.5 });
+        if (to && s < 0) put(l, 1);
+        else if (to) put(l, 1 - 0.75 * s * s, undefined, { x: l.x + (to.x - l.x) * s * s, y: l.y + 0.12 + Math.sin(s * Math.PI * 0.75) * 0.95, z: l.z + (to.z - l.z) * s * s, turn: s * 2.5 });
         else put(l, 1 - ((now - l.since) / LEAVE_MS) ** 2);
       }
       hanging?.place(under);

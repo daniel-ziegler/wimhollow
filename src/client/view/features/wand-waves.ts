@@ -17,7 +17,8 @@ import { aboveYou } from '../mountain/ground';
 import { join, part, put } from '../shapes';
 import { petal, soft, TONES, veined, type Tones } from '../soft';
 import { tintOf, type Tint } from '../wind/looks';
-import { airOf, rush, type Blade, type Flight } from '../wind/wind';
+import { touchOf } from '../touch';
+import { airOf, flown, rush, type Blade, type Flight } from '../wind/wind';
 import { fewer, hush, isQuiet } from '../../others';
 
 export const WAND = tuned('cloud_staff', 'Blast', { wide: 1, deep: 1, tall: 1, big: 1.35, bow: 1, leaves: 1, plants: 1 }, { wide: ['Width', 0.3, 3], deep: ['Thickness', 0.2, 3], tall: ['Height', 0.2, 3], big: ['Second blast: how much taller and thicker', 0.5, 3], bow: ['How far it bends back at its sides', 0, 2], leaves: ['Leaves and dust it carries', 0, 3], plants: ['Life: how many plants', 0, 3] });
@@ -40,7 +41,7 @@ export function blastOf(game: Game, swing: Swing, ms: number, { x, z }: { x: num
   }
   // Until it leaves, it belongs to the hand, which may still move or be held up.
   if (now < w.flight.at) { w.flight.at = at; Object.assign(w, { x, z }); if (!w.told) w.dir = w.flight.dir = swing.dir; Object.assign(w.flight.opens!, { x, z }); }
-  return { tint: element ? tintOf('cloud_staff', element) : AIR, flies: w.flight };
+  return { tint: w.e ? tintOf('cloud_staff', w.e) : AIR, flies: w.flight };
 }
 /** It is at its end when the server's light is, which sets off from the middle of whoever swings. */
 function reaches(w: Wave, far: number) { const goes = Math.max(0.3, far - TIP); w.flight.far = goes; w.flight.speed = goes / lightTakes(far) * 1000; w.flight.brakes = LIGHT_GOES.brakes; }
@@ -80,7 +81,15 @@ export class WandWaves {
     return { x: x + sin * ahead + cos * across, z: z + cos * ahead - sin * across, wide };
   }
   /** The server says how far this one goes, and which way. */
-  told(by: number, nth: number, dir: number, far: number, swing: Swing | undefined) { const w = swing && wavesOf(this.game).get(swing); if (!w || w.nth !== nth || w.told) return; w.told = true; w.by = by; reaches(w, far); w.dir = w.flight.dir = dir; }
+  told(by: number, nth: number, dir: number, far: number, swing: Swing | undefined) { const w = swing && wavesOf(this.game).get(swing); if (!w || w.nth !== nth || w.told) return; w.told = true; w.by = by; reaches(w, far); w.dir = w.flight.dir = dir; this.meets(w); }
+  /** Its hits show as the front that is drawn touches somebody. That one flies on between two pictures. */
+  private meets({ by, nth, flight }: Wave) {
+    const sin = Math.sin(flight.dir), cos = Math.cos(flight.dir);
+    touchOf(this.game).flies(by, `wand ${nth}`, { dir: flight.dir, get ends() { return flight.at + flight.far / flight.speed * 1000; }, edge: now => {
+      if (now < flight.at || !flight.drawn) return null;
+      const on = flown(flight, now - flight.at) - flight.drawn.came; return flight.drawn.edge.map(({ x, z }) => ({ x: x + sin * on, z: z + cos * on }));
+    } });
+  }
 
   frame(now: number) {
     this.now = now;

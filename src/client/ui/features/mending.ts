@@ -7,6 +7,7 @@ import type { WimLineId } from '../../../rules/wim-lines';
 import { query } from '../../address';
 import { companionOf } from '../../companion';
 import { hearMending, mendsFor, mendStageOf, seeMending } from '../../mending';
+import { memorySaid } from '../../memory';
 import { heightAt } from '../../view/mountain/ground';
 import { WIDE } from '../../view/market/mend';
 import { wimRows } from '../../wim-lines';
@@ -50,7 +51,7 @@ export const mending: StartScreen = app => {
         window.dispatchEvent(new Event('blur')); // lets go of every key and press
         say('mend.wakes', SAYS.wakes, performance.now() - since);
         if (since < 1000) sounds.wakes();
-      } else if (stage === 'done' && now) closes(performance.now() + LOOKS);
+      } else if (stage === 'done' && now) closes(Math.max(performance.now() + LOOKS, memorySaid(game)));
     },
     frame(now, elapsedMs) {
       shard.frame(now, elapsedMs);

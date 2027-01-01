@@ -9,3 +9,5 @@ test-output/
 *.tsbuildinfo
 *.log
 .DS_Store
+# What scripts build for themselves for a moment.
+scripts/wifi/.made-*

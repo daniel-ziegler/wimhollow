@@ -2,8 +2,8 @@
 // The slots left of the bar show all four abilities and their waits (ui/slot-waits.ts). Whoever plays with their fingers also gets round buttons,
 // two of them from here. The Fire Pendant's own is the Fireball button, which stands where the pendant's is.
 import { HOP } from '../../../rules/features/crossbow';
-import { DASHES, GHOST, PASSES } from '../../../rules/features/nightglass-shield';
-import { FIGURE, STANDS, TURNS } from '../../../rules/features/daggers';
+import { DASHES, GHOST, PASSES, RAMS } from '../../../rules/features/nightglass-shield';
+import { FIGURE, STANDS, SWITCHES } from '../../../rules/features/daggers';
 import { whereIs, type Sending } from '../../../rules/features/sent';
 import { sentOf } from '../../sent';
 import { KNIVES } from '../../../rules/features/offhands';
@@ -43,8 +43,8 @@ const HOLD = 250, AGAIN = 500;
 /** What someone without a pendant hears, at most this often, in milliseconds. */
 const NEEDS = 'You need a pendant for this.', SAYS = 6000;
 
-/** Whose right click sends something out (rules/features/sent.ts). own: how it goes. wide: how wide it hits on its way, or 0. dashes: the move with which people dash to it when they press again. */
-const SENDS: { readonly [I in ItemId]?: { readonly own: Sending; readonly wide: number; readonly dashes: number | readonly number[] } } = { nightglass_daggers: { own: FIGURE, wide: 0, dashes: TURNS }, nightglass_shield: { own: GHOST, wide: PASSES.wide, dashes: DASHES } };
+/** Whose right click sends something out (rules/features/sent.ts). own: how it goes. wide: how wide it hits on its way, or 0. dashes: the move with which people dash to it when they press again. Without one they switch places with it. rams: that hits everyone on the way. */
+const SENDS: { readonly [I in ItemId]?: { readonly own: Sending; readonly wide: number; readonly dashes?: number; readonly rams?: typeof RAMS } } = { nightglass_daggers: { own: FIGURE, wide: 0 }, nightglass_shield: { own: GHOST, wide: PASSES.wide, dashes: DASHES, rams: RAMS } };
 /** Milliseconds: so soon after it left nobody follows it, or the server might not have sent it yet. In tiles: so far past an enemy it goes for whoever has no mouse. */
 const LEAVES = 70, PAST = 1.5;
 
@@ -104,11 +104,12 @@ export const abilities: StartScreen = app => {
   /** What you sent out with the weapon in your hands, and until when a press that came a moment too early still takes you there. */
   const ghostOut = () => { const one = sentOf(game).get(game.you); return one && one.item === heldIn(game.worn, 'offhand') ? one : null; };
   let follows = 0;
-  /** You dash to it, wherever it is just now. */
+  /** You dash to it, wherever it is just now, or switch places with it. */
   const follow = (now: number) => {
     const one = ghostOut(); if (!one || now - one.off < LEAVES) return false;
-    const { x, z } = whereIs(one, now), { position: me } = game;
-    if (!fight.dashAt(now, { x, z }, SENDS[one.item]!.dashes)) return false;
+    const { dashes, rams } = SENDS[one.item]!, { x, z } = whereIs(one, now), { position: me } = game;
+    if (dashes === undefined) return fight.switches(now, to => { app.ask('abilities', { press: 'offhand', dir: 0, x: Math.round(to.x * 1000) / 1000, z: Math.round(to.z * 1000) / 1000, again: true }); });
+    if (!fight.dashAt(now, { x, z }, dashes, rams)) return false;
     sentOf(game).delete(game.you); fight.note({ t: 'comes', by: game.you, x, z, dir: Math.atan2(x - me.x, z - me.z), n: 0 });
     app.ask('abilities', { press: 'offhand', dir: Math.round(Math.atan2(x - me.x, z - me.z) * 1000) / 1000, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, again: true });
     return true;
@@ -173,14 +174,14 @@ export const abilities: StartScreen = app => {
     const kind = energy()!, { surge, drums } = releaseOf(game);
     shift = 0;
     // One Surge at a time. Whoever presses again sees and hears that it is there, and what takes it.
-    if (kind === 'blue' && hasRight(heldIn(game.worn, 'offhand')) && surge && !drums) { sent = now; app.foretell('release', { by: game.you, kind, ms: null, again: true }); app.say('Your Surge is ready. Your next right click uses it.'); return; }
+    if (kind === 'blue' && surge && !drums) { sent = now; app.foretell('release', { by: game.you, kind, ms: RELEASES.blue.lasts, again: true }); app.say('Your Surge is ready. Your next strike uses it.'); return; }
     // The server says why this comes to nothing.
-    if (kind === 'blue' && !hasRight(heldIn(game.worn, 'offhand'))) { press('pendant', keyAim(app)); return; }
+    if (kind === 'blue' && !game.worn.weapon) { press('pendant', keyAim(app)); return; }
     if (kind === 'white' && !dash.boots) { press('pendant', keyAim(app)); return; }
     sent = now;
     const cut = fight.interrupt(now), pendant = pieceNow(`${kind}_pendant`), dashes = dashesWith(pendant?.drums), element = pendant?.elements[0];
     app.ask('abilities', { press: 'pendant', dir: Math.round((fight.looks.get(game.you) ?? game.position.facing) * 1000) / 1000, ...(cut && { cut }) });
-    app.foretell('release', { by: game.you, kind, ms: kind === 'blue' ? null : RELEASES[kind].lasts, ...(kind === 'blue' && drums && { drums }), ...(kind === 'white' && { dashes }), ...(element && { element }) });
+    app.foretell('release', { by: game.you, kind, ms: RELEASES[kind].lasts, ...(kind === 'blue' && drums && { drums }), ...(kind === 'white' && { dashes }), ...(element && { element }) });
     if (kind === 'white') dash.flit(now, dashes, RELEASES.white.lasts);
     if (heldIn(game.worn, 'offhand') === 'moonwood_lantern') app.foretell('harp', { t: 'plays', who: game.you, song: playsNow(game).song, ready: true });
     if (kind === 'yellow') fight.hasten(1 + rushWith(pieceNow('yellow_pendant')?.efficacy).quicker);
@@ -264,8 +265,8 @@ export const abilities: StartScreen = app => {
       // A beam has nothing to wait for. Its slot is lit for as long as it is on.
       // With the newer kind of gear the weapon's slot never dims, not even for a slow swing, because the only wait there is belongs to the right click.
       const surge = energy() === 'blue' && releaseOf(game).surge;
-      signs.show('weapon', fight.channels ? { left: 0, every: 0, on: fight.channel } : SPIRIT.on || swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
-      const second = { surge: surge || (heldIn(game.worn, 'offhand') === 'moonwood_lantern' && playsNow(game).ready), ...(ghostOut() ? { left: 0, every: 0, on: true } : waitOf('offhand', now)), short: !affords(now), locked: locked(), ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }) };
+      signs.show('weapon', { surge, ...(fight.channels ? { left: 0, every: 0, on: fight.channel } : SPIRIT.on || swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing) });
+      const second = { surge: surge || (heldIn(game.worn, 'offhand') === 'moonwood_lantern' && playsNow(game).ready), ...(ghostOut() && ghostOut()!.switches !== 0 ? { left: 0, every: 0, on: true, ...(ghostOut()!.switches && { charges: [ghostOut()!.switches!, SWITCHES] as const }) } : waitOf('offhand', now)), short: !affords(now) && !ghostOut()?.switches, locked: locked(), ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }) };
       // With the newer kind of gear the right click has a sign of its own, so that the weapon never looks as if all of it had to wait.
       if (SPIRIT.on) { signs.show('right', second); if (has('offhand')) signs.show(slots.offhand.button, second); } else signs.show('offhand', second);
       const dashes: SlotState = boots ? { flits: dash.flies > 0, left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.min(boots.charges, dash.charge), boots.charges] } : { left: 0, every: 0 };

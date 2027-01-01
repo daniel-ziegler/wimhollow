@@ -1,7 +1,10 @@
 // Putting a seed or workbench on the ground: a see-through one shows where it would go, with a sign over it.
 // Taking one back: hold Q beside it, or the button below it. It takes a moment, because Q is right next to the keys for walking and E.
+import { gathers } from '../../errand';
 import { USE_REACH } from '../../../rules/config';
+import { bramblesOn } from '../../../rules/features/grove';
 import { removeWord } from '../../../rules/features/placing';
+import { ahead } from '../../view/ahead';
 import { isSeed, itemInfo, type ItemId } from '../../../rules/items';
 import { useWord, type Thing } from '../../../rules/things';
 import { wand } from '../../building';
@@ -42,15 +45,18 @@ export const placing: StartScreen = app => {
   /** What the last ghost was worked out from. */
   let key = '', looked = 0;
   let refused: number | null = null;
+  /** How wide the words are that say why not, so that they stay on the screen. Measured once. */
+  let refusalWide = 0;
   /** Why it can't go where you point. Or, below a cooking fire that can, that it can't grow there: it would only have to move later. */
   function refuse(now: number) {
     const { ghost } = hand, why = ghost && !ghost.allowed ? ghost.why : undefined, tight = ghost?.allowed === true && ghost.grows === false;
     if (!why && !tight) { refused = null; app.pin(refusal, null); return; }
     refused ??= now;
     const reason = tight ? '' : whyHere(game, why!, ghost!), words = tight ? 'No room for a full kitchen' : ghost!.says ?? `Can’t go here: ${reason}${ghost!.item === 'workbench' && reason !== OUT ? '. Try open ground' : ''}`;
-    if (refusal.textContent !== words) refusal.textContent = words;
+    if (refusal.textContent !== words) { refusal.textContent = words; refusalWide = 0; }
+    if (!refusalWide && !refusal.hidden) refusalWide = refusal.offsetWidth;
     refusal.classList.toggle('later', tight);
-    app.pin(refusal, now - refused > SAYS_AFTER ? { ...above({ ...ghost!, ...hand.shown }), ...(tight && { y: 0 }) } : null);
+    app.pin(refusal, now - refused > SAYS_AFTER ? { ...above({ ...ghost!, ...hand.shown }), ...(tight && { y: 0 }), wide: refusalWide } : null);
   }
   const place = () => { const { ghost } = hand; if (ghost) app.useItem(ghost.item, ghost); };
   function aim(now: number) {
@@ -64,19 +70,28 @@ export const placing: StartScreen = app => {
   }
 
   // ---- taking back ----
-  let near: Thing | null = null, came = 0, since: number | null = null;
+  let near: Thing | null = null, came = 0, ripe = false, since: number | null = null;
   const stop = () => { since = null; };
   function nearest(): Thing | null {
     const { x, z } = game.position;
     if (app.aimed || wand.out || document.body.matches('.at-pot, .at-table') || fight.isDown || fight.nearest(x, z, ANGRY, true)) return null;
+    // What E is for right now comes first. Another thing's sign would lie across the button over that one.
+    const { using } = app, one = using && ('kind' in using ? using : using.thing !== undefined ? game.land.things.get(using.thing) : undefined);
+    if (one && removeWord(one) !== null) return one;
+    // Twigs, reeds and the like have no button to cover.
+    if (one && !gathers(one)) return null;
     return game.land.nearestThing({ x, z }, USE_REACH, thing => removeWord(thing) !== null && game.land.reaches(game.position, thing));
   }
   function takeBack(now: number, elapsed: number) {
     const thing = nearest();
     if (thing?.id !== near?.id) {
-      near = thing; came = now; stop();
+      near = thing; ripe = false; came = now; stop();
       if (thing) { remove.innerHTML = `<kbd aria-hidden="true">Q</kbd>Hold: ${removeWord(thing)}`; remove.setAttribute('aria-keyshortcuts', 'Q'); remove.classList.toggle('calm', thing.kind === 'workbench'); }
     }
+    // Harvesting it starts the wait again, so that nothing covers what comes out of the ground.
+    const ripeNow = thing !== null && useWord(thing) === 'Pick';
+    if (ripe && !ripeNow) came = now;
+    ripe = ripeNow;
     // With Q it is said for a few seconds and then not for a good while, because a base is full of these. Fingers need the button.
     // Over a lantern E already says so, while holding Q still works. At a workbench it is there every time, small, because people move theirs and looked for how.
     const shows = near !== null && useWord(near) !== 'Pick up' && (since !== null || (now - came > SHOWS_AFTER && (hands.touch || near.kind === 'workbench' || hint('take-back', elapsed) !== null)));
@@ -95,7 +110,8 @@ export const placing: StartScreen = app => {
   window.addEventListener('blur', stop);
 
   return {
-    welcome() { hand.ghost = null; key = ''; near = null; stop(); },
+    // Where the brambles stand takes long to work out, and the first thing in hand asks for it. So it is done behind the loading screen.
+    welcome() { ahead(() => bramblesOn(game.land)); hand.ghost = null; key = ''; near = null; stop(); },
     changed() { key = ''; },
     frame(now, elapsed) {
       aim(now); glide(game, elapsed); takeBack(now, elapsed);

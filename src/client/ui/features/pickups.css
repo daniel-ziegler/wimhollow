@@ -2,7 +2,7 @@
 #hud:has(.unfold) {
   #gathered { left: 0; right: 0; bottom: calc(var(--floor) + 200 * var(--bar) + 1.6rem); display: flex; flex-wrap: wrap-reverse; justify-content: center; align-items: center; gap: .35rem .5rem; box-sizing: border-box; padding: 0 max(1rem, 50% - 24rem); pointer-events: none; }
   #gathered > p { padding: .2rem .8rem .2rem .45rem; animation-name: picked-up; }
-  #gathered p.find { margin: 0; font-size: calc(.84rem * var(--big)); transform-origin: 50% 100%; animation-name: picked-find; }
+  #gathered p.find { margin: 0; padding: .6em 1.35em .6em .8em; font-size: calc(.84rem * var(--big)); transform-origin: 50% 100%; animation-name: picked-find; }
   #gathered small.kind { display: none; }
   /* Cards that tell more stay at the lower left. */
   #moments { position: absolute; left: max(10px, 50% - 1055 * var(--bar)); bottom: 0; }
@@ -12,15 +12,26 @@
 }
 /* Written out and not with `&`, which the build can't turn into classes (scripts/states.ts). */
 #hud:has(.unfold):has(#gathered > p) #hint { opacity: 0; }
-#hud:has(.unfold):has(:is(#hotbar, #worn) .call):not(.unfolds) #gathered { margin-bottom: 2.7rem; }
+#hud:has(.unfold):has(:is(#hotbar, #worn) .call:not(.dash-call)):not(.unfolds) #gathered, :root:not(.by-touch) #hud:has(.unfold):has(#worn .dash-call):not(.unfolds) #gathered { margin-bottom: 2.7rem; }
+/* Above the wand's buttons while you build. */
+#hud:has(.unfold):has(#build:not([hidden])) #gathered { margin-bottom: 9.6rem; }
 /* Beside an open chest the slots say it themselves. */
-#hud:has(.unfold):has(.crate) #gathered > p { display: none; }
+#hud:has(.unfold):has(#bag:not([hidden]) .chest:not([hidden]) .crate) #gathered > p { display: none; }
 #hint { transition: opacity .2s; }
 @keyframes picked-up { from { opacity: 0; transform: translateY(.8rem); } }
 @keyframes picked-find { from { opacity: 0; transform: translateY(1.6rem) scale(.7); } }
+/* On a phone held sideways the names of what you picked up reach over to the hint beside the pendant's button. */
+@media (min-width: 661px) { .by-touch #hud:has(#gathered > p) #pendant::before { opacity: 0; animation: none; } }
 @media (max-width: 660px) {
   #hud:has(.unfold):has(.unfold) { #gathered { bottom: calc(var(--above) + 12px); padding: 0 10px; } &.unfolds #gathered > p:nth-last-child(n + 3) { display: none; } #gathered p.find { font-size: calc(.7rem * var(--big)); } }
-  /* Above the signs that stand over the tools. */
-  #hud:has(.unfold):has(:is(#hotbar, #worn, #tracks) .call):not(.unfolds) #gathered { margin-bottom: 7.4rem; }
+  /* Above the whistle's round button. */
+  .by-touch #hud:has(.unfold):has(#steed:not([hidden])) #gathered { margin-bottom: 46px; }
+  /* Above the signs that stand over the tools. The one about dashing or the pendant isn't shown with fingers. */
+  #hud:has(.unfold):has(:is(#hotbar, #worn, #tracks) .call:not(.dash-call)):not(.unfolds) #gathered, :root:not(.by-touch) #hud:has(.unfold):has(#worn .dash-call):not(.unfolds) #gathered { margin-bottom: 7.4rem; }
   .by-touch #hud:has(.unfold) #gathered { padding: 0 84px 0 10px; }
+  /* With the sign beside the pendant's button as well, above both. Without signs over the tools there is room below that one, and higher up a card would cover you. */
+  .by-touch #hud:has(.unfold):has(#pendant:not([data-call=""])[data-call]):has(:is(#hotbar, #worn, #tracks) .call:not(.dash-call)):not(.unfolds) #gathered { margin-bottom: calc(7.4rem + 84px); }
+  /* Beside the small tools at the left, not behind them. */
+  #hud:has(.unfold):has(.kit .slot:not(.bare)):not(.unfolds) #gathered { padding-left: 80px; }
+  #hud:has(.unfold):has(.unfold):has(#build:not([hidden])) #gathered { margin-bottom: calc(124px + 8.8rem); }
 }

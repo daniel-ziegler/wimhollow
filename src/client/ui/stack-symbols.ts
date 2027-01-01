@@ -40,6 +40,12 @@ export function plainSymbol(element: Element, color: string): string {
   return `<svg viewBox="-3 -3 30 30" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${shape(INK, 2.2)}${shape(color, 0)}</svg>`;
 }
 
+/** The same inside another drawing: so wide, with its upper left corner there. */
+export function symbolAt(element: Element, color: string, x: number, y: number, size: number): string {
+  const { d, wide } = SHAPES[element], shape = (paint: string, around: number) => (wide ? `<path d="${d}" fill="none" stroke="${paint}" stroke-width="${wide + 2 * around}"/>` : `<path d="${d}" fill="${paint}" stroke="${paint}" stroke-width="${2 * around}"/>`);
+  return `<g transform="translate(${x} ${y}) scale(${size / 24})" stroke-linejoin="round" stroke-linecap="round">${shape('#fff6e0', 4.6)}${shape(INK, 2.6)}${shape(color, 0)}</g>`;
+}
+
 let ids = 0;
 /** color: of what is filled. light: of the rim that a full one gets. */
 export function stackSymbol(element: Element, many: number, most: number, color: string, light: string): string {
