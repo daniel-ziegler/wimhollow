@@ -11,11 +11,13 @@ const feel = (fight, more = '', gear = 'sword', role = 'damage') => `test=feel&o
 const MANY = 'imp*6,cub*3,hive*2,totter*2,whirl*2';
 /** What is in the address of each fight. */
 const FIGHTS = {
-  brightbeard: feel('knightshift'), arrows: feel('knightshift', '&his=bow'), pandragon: feel('snufferer'), midnight: 'test=mantis-last&own&time=night', wartlock: feel('wartlock'), tollstorm: feel('bellwether'),
+  brightbeard: feel('knightshift'), arrows: feel('knightshift', '&his=bow'), pandragon: feel('snufferer'), midnight: 'test=mantis-last&own&time=night', wartlock: `test=feel&own&feel=thorn_sword,-,-,-&fight=wartlock&party=damage.4.good.first`, tollstorm: feel('bellwether'),
   many: feel(MANY), rain: feel(MANY, '&when=rain', 'hammer'), night: feel(MANY, '&time=night'), bow: feel(MANY, '', 'bow'), healer: feel(MANY, '', 'healer', 'healer'),
   asked: 'test=busy-fight&own', heap: `test=feel&own&feel=${BEST.sword}&fight=totter.veteran*4,cub*6`,
   court: camp('court'), shields: camp('shields', '&time=night'), town: camp('town'), lamps: camp('lamps'), tower: camp('tower'), drill: camp('drill'),
 };
+/** Every other camp by its id in rules/features/camp-grounds/index.ts. */
+for (const isle of ['watch', 'quiet', 'harbour', 'terraces', 'den', 'supper', 'pier', 'ring', 'lair', 'well', 'brothers', 'beds', 'puffball', 'barracks', 'larder', 'frozen', 'band', 'flock', 'pass', 'quarry']) FIGHTS[isle] = camp(isle);
 const given = process.argv.slice(2), take = (name, or) => { const at = given.indexOf(`--${name}`); return at < 0 ? or : given.splice(at, 2)[1]; };
 const size = take('on', 'desk'), out = take('out', '/tmp/crowds'), after = Number(take('after', 6000)), count = Number(take('count', 8)), gap = Number(take('gap', 700)), more = take('more', ''), steps = Number(take('steps', 0)), stands = given.includes('--stands') && !!given.splice(given.indexOf('--stands'), 1), names = given;
 if (!names.length || names.some(n => !FIGHTS[n]) || !SIZES[size]) { console.log(`npm run crowds -- <${Object.keys(FIGHTS).join('|')}> ... [--on desk|phone|wide] [--after ms] [--count pictures] [--gap ms] [--steps n: measure so many steps in place of pictures] [--stands: nobody plays you] [--more "&fights=before"] [--out folder]`); process.exit(2); }
@@ -24,13 +26,16 @@ const server = await serveBuilt(), screen = SIZES[size], KEYS = ['KeyW', 'KeyA',
 
 for (const name of names) {
   const began = Date.now(), it = await film(`${server.url}/?${FIGHTS[name]}${more}`, { size: screen, warm: 90, same: true }), { page, tick } = it;
-  let holds = false, turn = 0, walks = '';
+  let holds = false, turn = 0, walks = '', best = Infinity, since = 0, side = 0;
   /** One moment of somebody who goes to whoever is nearest, swings, and now and then uses the right button, Shift or a dash. */
   const play = async (ms, draw = false) => {
     if (stands) return tick(ms, draw);
     const at = await page.evaluate(() => { const w = window.fightWatch?.(); if (!w) return null; const far = b => Math.hypot(b.wx - w.me.wx, b.wz - w.me.wz), near = [...w.foes, ...(w.boss ? [w.boss] : [])].sort((a, b) => far(a) - far(b))[0]; return near ? { dx: near.x - w.me.x, dy: near.y - w.me.y, x: near.x, y: near.y, far: far(near), boss: near === w.boss } : null; });
     const aim = at ?? { x: screen.width / 2, y: screen.height / 2 - 100, dx: 0, dy: 0, far: 0 }, long = Math.hypot(aim.dx, aim.dy) || 1, near = aim.far < (/^(bow|healer)$/.test(name) ? 6 : aim.boss ? 2.6 : 1.5);
     await page.mouse.move(Math.min(screen.width - 6, Math.max(6, aim.x)), Math.min(screen.height - 6, Math.max(6, aim.y)));
+    // Something solid is in the way when nobody got nearer for a while: then a few steps to one side, and the next time to the other.
+    if (near || aim.far < best - 0.3 || aim.far > best + 4) { best = near ? Infinity : aim.far; since = turn; } else if (turn - since > 12) { side = side > 0 ? -14 : 14; since = turn + 14; }
+    if (side) { [aim.dx, aim.dy] = side > 0 ? [-aim.dy, aim.dx] : [aim.dy, -aim.dx]; side -= Math.sign(side); }
     const go = near ? '' : `${aim.dy < -0.38 * long ? 'W' : aim.dy > 0.38 * long ? 'S' : ''}${aim.dx < -0.38 * long ? 'A' : aim.dx > 0.38 * long ? 'D' : ''}`;
     if (go !== walks) { for (const key of KEYS) await page.keyboard[go.includes(key[3]) ? 'down' : 'up'](key); walks = go; }
     if (!holds) { await page.mouse.down(); holds = true; }
