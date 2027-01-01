@@ -27,7 +27,7 @@ export function towardLevel(game: Game): { have: number; needs: number; ready: b
 /** What is missing for the one you picked, in words. */
 export function leftToDo(game: Game): string {
   const { have, needs, ready, top } = towardLevel(game);
-  return top ? 'Solve a puzzle for it' : ready ? 'Level up at a shrine or solve a puzzle' : `${needs - have} XP to your next level, or solve a puzzle`;
+  return top ? 'Solve a puzzle for it' : ready ? 'Level up at a shrine or solve a puzzle' : `${needs - have} XP to go, or solve a puzzle`;
 }
 export function pickGoals(game: Game): Goal[] {
   const news = all.get(game);
