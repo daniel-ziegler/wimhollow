@@ -1,5 +1,6 @@
 // The Seamantis: an orchid mantis who sews. Petals for a skirt, a pincushion for a hat, and one big pair of scissors for both arms. In tiles, looking along +z.
 import * as THREE from 'three';
+import { slump } from './boss-stunned';
 import type { BladeEnd } from './blade-trail';
 import type { Core } from './cores';
 import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
@@ -296,7 +297,9 @@ export class SeamantisFigure extends BossFigure {
       // Thread between the blades: she pulls at them and can't get them shut or open.
       const free = over(age, mantisLies() - 0.25, mantisLies()), pull = Math.sin(age * 15); shake = (1 - free) * 0.5; open = 0.3 + Math.max(0, pull) * 0.08 + free * 0.5; rz = pull * 0.16 * (1 - free); px = pull * 0.06; py = 1.75; pz = 1.25; headX += 0.28 * (1 - free); headZ = Math.sin(age * 5) * 0.14 * (1 - free); lean = 0.1 * (1 - free); spread += Math.sin(age * 15) * 0.05; bodyZ = -Math.max(0, pull) * 0.18 * (1 - free); bodyX = Math.sin(age * 5) * 0.16 * (1 - free); bank = Math.sin(age * 5) * 0.1 * (1 - free); fast = 30;
     } else if (act === 'stunned') {
-      const d = over(age, 0, 0.35) * (1 - over(age, mantisLies() - 0.4, mantisLies())); low = d * 0.5; down = d; headX += d * 0.4; headZ = Math.sin(time * 3) * 0.42 * d; headY = Math.cos(time * 3) * 0.35 * d; bodyX = Math.sin(time * 3 - 0.8) * 0.16 * d; py -= d * 1.0; pz += 0.15 * d; rx = 0.32 + d * 0.5; open = 0.2; lean = d * 0.2;
+      // Her legs give way, she hangs over her scissors, and their points rest on the ground.
+      const { down: d, reel, breath: slow, stirs } = slump(age, mantisLies()); low = d * 0.62 + slow * 0.03; down = d * 0.6; lean = d * (0.78 + slow * 0.05) - reel * 0.5; headX += d * 0.55 - reel * 0.5; headZ = d * 0.2 + stirs * 0.12; headY = 0; bodyX = stirs * 0.05; bank = d * 0.05 + stirs * 0.03; bodyZ = -reel * 0.4; spread += reel * 0.4 - d * 0.12 + slow * 0.03; quick = 16;
+      open = 0.34 - d * 0.18; py -= d * 0.95; pz += d * 0.1; const tip = 1.8 * this.scissors.scale.x, high = py - (low + down * 0.22) * 0.5; rx += (Math.asin(Math.max(0.1, Math.min(0.95, (high - 0.12) / tip))) - rx) * d;
     } else if (act === 'beaten') {
       // Down on her knees, leaning on her scissors and out of breath. Then she looks up, says her line with a wave of the blades, throws what she has for everyone, and opens her wings.
       const { kneels, says, gives, flies } = MANTIS.farewell, toss = gives - BOSS.toss, fall = over(age, 0.05, kneels), talks = over(age, says - 0.1, says + 0.3), up = over(age, toss - 0.35, toss - 0.05), off = over(age, flies - 0.02, flies + 0.3), knee = fall * (1 - up), pant = Math.sin(age * 9) * knee * (1 - talks), chat = Math.sin(age * 11) * talks * (1 - up);

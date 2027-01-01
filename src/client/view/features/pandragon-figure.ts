@@ -1,6 +1,8 @@
 // The Pandragon, half dragon and half red panda. Its body is one long shape that bends along a curve, from the neck to the tip of its tail, and its head, paws, wings and
 // flowers sit on that curve. A pose says where the curve runs and where its paws are, and it goes from one pose to the next.
 import * as THREE from 'three';
+import { slump } from './boss-stunned';
+import { GUARD } from '../../../rules/features/bosses/alike';
 import { PANDA } from '../../../rules/features/bosses/pandragon';
 import { BossFigure, lerp, over, Springy, type P } from './boss-figure';
 import type { Core } from './cores';
@@ -233,7 +235,10 @@ export class PandragonFigure extends BossFigure {
         // It pats its belly and looks around for them.
         for (const i of [0, 1]) paw(i, 0, 0, 0.35 * Math.max(0, Math.sin(time * 8 + i * Math.PI)) * calls); nod(0.1 * Math.sin(time * 3), 0.45 * Math.sin(time * 1.3) * calls); break;
       }
-      case 'sulks': case 'stunned': to = [...POSES.sulks]; quick = 9; mood = act === 'sulks' ? 'sleepy' : 'shut'; sways = 0.3; to[PUFF]! += breath * 0.08; if (act === 'sulks') nod(0, 0.25 * Math.sin(time * 1.1)); break;
+      // Flat on its belly, whichever way it stood before, and up again at the end.
+      case 'sulks': case 'stunned': {
+        const { down, reel, breath: slow, stirs } = slump(age, act === 'sulks' ? PANDA.sulks : GUARD.stunned); to = mixed(base, POSES.sulks, down); quick = 14; mood = down < 0.5 ? 'cross' : act === 'sulks' ? 'sleepy' : 'shut'; sways = 1 - down * 0.75; to[PUFF]! += slow * 0.1; nod(slow * 0.05 - reel * 0.5, stirs * 0.12 + (act === 'sulks' ? 0.25 * Math.sin(time * 1.1) * down : 0)); mouth = reel > 0.3; break;
+      }
       default: {
         to = [...base]; const step = this.stride * 0.62;
         if (stage < 3) for (let i = 0; i < 4; i++) { if (stage === 2 && i < 2) { paw(i, 0, 0.35 * Math.sin(step + i * Math.PI) * going, 0.3 * Math.sin(step + i * Math.PI) * going); continue; } const a = step + (i === 0 || i === 3 ? 0 : Math.PI); paw(i, 0, 0.75 * Math.max(0, Math.cos(a)) * going, 0.95 * Math.sin(a) * going, 0.35 * Math.max(0, Math.cos(a)) * going); }
