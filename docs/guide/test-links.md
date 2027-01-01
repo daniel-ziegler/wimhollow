@@ -174,3 +174,5 @@ If a merge isn't there after ten minutes, compare `/version.json` at the address
 **A new or changed sound or picture for the lab goes in `src/client/` and is imported there, never in `public/`.** The test pages at the prototype's address get only `/assets/…` from the lab (`server/lab.ts`). For a name in `public/` they get the prototype's file, which is older or missing, and nothing says so. Wim's hello was silent because of that.
 
 **An element on a weapon in a `feel` link**, such as `fire.weapon`, puts the greater patch beside the weapon when it fits, so every hit has the element. A lesser one would only work on its Finisher (`turned` in `rules/features/feel-try.ts`).
+
+**On a phone** the list has a switch at the top, "Mobile" and "Desktop". Mobile shows only the lines in `src/client/phone-list.ts`, which open well on a small screen and can be judged with fingers, and has the words for it. Put a line in there only after you opened it at 390 by 844 with touch. Answers count on both sides.

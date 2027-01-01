@@ -9,7 +9,7 @@ import { heardMore, onAnswered, onOpened, openEntry, without } from './answered'
 import { IN_COMBAT, ON_WINDOW, REST } from '../address';
 import { hasSetup, setupNow } from './setup';
 import { hideSection, section, sidesOn as sides } from './sides';
-import { isFirst } from '../one-list';
+import { fitsPhone, inList, inOrder, isFirst, listFor, ON_PHONE, showFor, type Kind } from '../phone-list';
 import { FINE } from '../quiet';
 import { ALSO, attempt, chosen, heard, isArrival, keepSaid, LIST, PAGE, pageOf, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
 import { keptHere } from './pane';
@@ -37,10 +37,11 @@ interface Around {
   /** What somebody commented on and what this version may answer. */ answers(made: number): { title: string; entry: string }[]; /** An entry was answered, so a comment about it is too. */ settled(entry: string): void;
   /** Opens the box to write what is missing. */ work(test: OpenTest): void; /** Whether it arrived. */ answer(test: OpenTest, words: string): Promise<boolean>;
 }
-const doing = (f: ToTry) => { const press = hands.touch ? 'Press the round button with your weapon' : 'Right click'; return f.line.replace(/(?<=[a-z,] )PRESS/g, press[0]!.toLowerCase() + press.slice(1)).replaceAll('PRESS', press).replace(/old left click/g, hands.touch ? 'old Swing' : 'old left click'); };
+const doing = (f: ToTry) => { const fingers = hands.touch && ON_PHONE[f.id]; if (fingers) return fingers; const press = hands.touch ? 'Press the round button with your weapon' : 'Right click'; return f.line.replace(/(?<=[a-z,] )PRESS/g, press[0]!.toLowerCase() + press.slice(1)).replaceAll('PRESS', press).replace(/old left click/g, hands.touch ? 'old Swing' : 'old left click'); };
 /** The single sounds are short and many, so they are counted apart, as on the project's status page. */
 /** The number in the bar is what matters most. The rest is only counted once that is done. */
 const howMany = (all: readonly { id: string }[]) => { const first = all.filter(isFirst), left = first.length ? first : all; if (!first.length && all.length) return `${all.length} more`; const sounds = left.filter(f => f.id.startsWith('sound-')).length, rest = left.length - sounds; return [rest && `${rest} left`, sounds && `${sounds} ${sounds === 1 ? 'sound' : 'sounds'}`].filter(Boolean).join(' + ') || 'All done'; };
+const KINDS: readonly [Kind, string, string][] = [['mobile', 'Mobile', 'Only what can be tried with your fingers on a phone'], ['desktop', 'Desktop', 'Everything, also what needs a mouse and keys']];
 const asTest = (f: ToTry): OpenTest => ({ id: f.id, title: f.name, line: '', checked: f.tests === 'done', who: '', changed: f.round });
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
 /** What to do, at the top of the left side of the page for combat. */
@@ -131,7 +132,7 @@ export class Newer {
     this.before = this.before.slice(0, this.before.lastIndexOf(f.id)); keptHere.write(BEFORE, this.before);
     this.trying = false; this.begin(f);
   }
-  private following(now: ToTry) { const left = waiting(), at = LIST.indexOf(now); return left.find(f => f !== now && isArrival(f) && (isFirst(f) || !left.some(isFirst))) ?? left.find(f => LIST.indexOf(f) > at) ?? left.find(f => f !== now); }
+  private following(now: ToTry) { const left = waiting(), order = inOrder(LIST), at = order.indexOf(now); return left.find(f => f !== now && isArrival(f) && (isFirst(f) || !left.some(isFirst))) ?? left.find(f => order.indexOf(f) > at) ?? left.find(f => f !== now); }
   private take(f: ToTry) { if (this.trying && this.now && this.now !== f) this.leaves(this.now); this.now = f; this.trying = true; this.after = null; sessionStorage.setItem(TRYING, f.id); }
   /** Nothing is being tried any more, so the next one from the top is offered. */
   private next() { this.now = waiting()[0] ?? null; this.trying = false; sessionStorage.removeItem(TRYING); }
@@ -207,8 +208,8 @@ export class Newer {
     const { brings, toTry } = this, line = make('p', 'newly');
     if (toTry.length) line.append(`New to try: ${some(toTry)}. Press “Load the latest” when it suits you.`);
     else if (brings.length) line.append(`Changed: ${some(brings)}. Press “Load the latest” when it suits you.`);
-    const left = waiting(), most = left.length && !left.some(isFirst) ? [make('p', 'newly', 'You’re done with what matters most. The rest is for when you have time.')] : [];
-    return [...most, ...(left.length ? [] : [make('p', 'newly', 'You gave feedback on everything: fights, camps, gathering and windows. New things show up here by themselves.')]), ...(line.childNodes.length ? [line] : [])];
+    const left = waiting(), others = listFor() === 'mobile' ? LIST.filter(f => !fitsPhone(f) && stateOf(f) !== 'done').length : 0, most = left.length && !left.some(isFirst) ? [make('p', 'newly', 'You’re done with what matters most. The rest is for when you have time.')] : [];
+    return [...most, ...(left.length ? [] : [make('p', 'newly', others ? `You gave feedback on everything that can be tried on a phone. ${others} more wait under Desktop, for when you have a mouse and keys.` : 'You gave feedback on everything: fights, camps, gathering and windows. New things show up here by themselves.')]), ...(line.childNodes.length ? [line] : [])];
   }
   private tellWhen() {
     const made = new Date(__MADE__), today = made.toDateString() === new Date().toDateString(), { behind } = this;
@@ -243,19 +244,27 @@ export class Newer {
     else { if (left.length) buttons.append(this.tries(now)); buttons.append(back); }
     const more = this.press(howMany(left), open ? 'Close the list' : `Show everything to try. ${left.filter(isFirst).length} matter most, and ${left.filter(f => !isFirst(f)).length} more can wait until you have time`, () => { this.open = !this.open; this.show(); }, 'more');
     more.setAttribute('aria-expanded', String(open)); more.append(make('i'));
+    const switches = make('div', 'kinds'); switches.setAttribute('role', 'group'); switches.setAttribute('aria-label', 'What to show'); for (const [kind, label, title] of KINDS) { const b = this.press(label, title, () => this.shows(kind)); b.setAttribute('aria-pressed', String(listFor() === kind)); switches.append(b); }
     const hide = this.press('', 'Hide all of this and just play (L)', () => this.hide(true), 'plain hide'); hide.append(make('span', '', 'Hide'), make('kbd', '', 'L'));
     button.title = this.brings.join('\n'); this.tellWhen();
     // Beside the fight, where it stays: a notice goes as soon as something else is said.
     if (REST === null && sides()) { if (todo.textContent !== doing(now)) todo.textContent = doing(now); if (!todo.isConnected) section({ id: 'todo', name: 'Try this', side: 'left', element: todo }); hideSection('todo', !trying); }
     const told = this.told && (trying || left.length > 0), far = this.about.scrollTop;
     if (told) this.tell(now);
-    this.lay([name, ...(after ? [saved] : []), buttons], [more, hide, this.when, ...this.newly(), ...(told ? [this.about] : trying && now.line && !this.beside(now) ? [this.says(now)] : [])]); if (told) this.about.scrollTop = far;
+    this.lay([switches, name, ...(after ? [saved] : []), buttons], [more, hide, this.when, ...this.newly(), ...(told ? [this.about] : trying && now.line && !this.beside(now) ? [this.says(now)] : [])]); if (told) this.about.scrollTop = far;
     if (open) this.fill(left, trying ? now : null);
     // The bar, the description or the left side says what to do already.
-    const notice = document.getElementById('notice'); if (trying && notice && notice.textContent?.startsWith(doing(now))) notice.hidden = true;
+    const notice = document.getElementById('notice'); if (trying && notice && [doing(now), now.line].some(t => t && notice.textContent?.startsWith(t))) notice.hidden = true;
+  }
+  /** The same list with the same answers, and only what can be tried there. What is being tried goes on if it is in both. */
+  private shows(kind: Kind) {
+    if (listFor() === kind) return;
+    showFor(kind); this.open = true;
+    if (this.now && !inList(this.now)) this.next();
+    this.show();
   }
   private fill(left: readonly ToTry[], first: ToTry | null) {
-    const { list, brings } = this, far = list.scrollTop, done = LIST.filter(f => f !== first && !left.includes(f));
+    const { list, brings } = this, far = list.scrollTop, done = LIST.filter(f => f !== first && !left.includes(f) && (inList(f) || stateOf(f) === 'done')), elsewhere = LIST.filter(f => !inList(f) && f !== first && stateOf(f) !== 'done').length;
     const fold = this.press(`Everything else (${done.length})`, this.done ? 'Fold it' : 'What you answered, and what needs no answer right now', () => { this.done = !this.done; this.show(); }, 'fold more');
     fold.setAttribute('aria-expanded', String(this.done)); fold.append(make('i'));
     const others = this.press(`Also changed (${ALSO.length})`, 'What else came into the game. There is nothing to answer', () => { this.also = !this.also; this.show(); }, 'fold more');
@@ -265,6 +274,7 @@ export class Newer {
     waits.setAttribute('aria-expanded', String(this.later)); waits.append(make('i'));
     const fine = LIST.filter(f => FINE.includes(`${f.id} ${f.round}`) && !saidOf(f)).map(f => f.name);
     list.replaceChildren(make('small', 'brings', this.when.textContent ?? ''), ...(brings.length ? [make('small', 'brings', `“Load the latest” brings: ${brings.join(', ')}`)] : []), ...rows.map(f => this.row(f, f === first)), ...(more.length ? [waits] : []), ...(this.later ? more.map(f => this.row(f)) : []), ...(done.length ? [fold] : []), ...(this.done ? done.map(f => this.row(f)) : []), ...(ALSO.length ? [others] : []), ...(this.also ? ALSO.map(m => make('small', '', m.by && m.by !== HOST ? `${m.title}, by ${m.by}` : m.title)) : []));
+    if (elsewhere) list.append(make('small', 'brings', `${elsewhere} more need a mouse and keys. They are under Desktop.`));
     if (fine.length) list.append(make('small', 'brings', `Small things that count as fine unless you say otherwise: ${fine.join(' · ')}`));
     list.scrollTop = far;
   }
