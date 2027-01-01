@@ -7,6 +7,7 @@ import type { Target } from '../../rules/clicks';
 import { ELEMENTS, type Element, type Kind, type Tag } from '../../rules/patchwork';
 import { BORROW } from '../../rules/features/buckle';
 import type { Rarity } from '../../rules/chopping';
+import { hands } from '../hands';
 import { RARITY_WORDS } from '../../rules/rare';
 import { TRINKETS } from '../../rules/planters';
 import { BOUNTY } from '../../rules/food';
@@ -15,7 +16,7 @@ import { ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 /** What sets an effect off. nth: every so many hits of the weapon (WORDS.weapon_hit), or as often as something triggers the patch. healed: every so much health that you healed. */
 export type When = keyof typeof WHENS | { readonly nth: number; readonly of?: 'trigger' } | { readonly healed: number } | { readonly stacks: number } /** Which hits of a combo, from 1. */ | { readonly hits: readonly number[]; /** The last of them is the Finisher. */ readonly last?: true } /** The button was held for so many milliseconds. */ | { readonly held: number } /** No friend is within so many tiles. */ | { readonly alone: number; /** For so many milliseconds. */ readonly ms: number };
 export const WHENS = {
-  hit: 'On Hit', finisher: 'Finisher', trigger: 'On Trigger', dash: 'On Dash', shift: 'On Shift', right: 'Right Click', kill: 'On Kill', hurt: 'When Hurt', heal: 'On Heal', fight: 'In Combat', strike_next: 'Next Strike', rush: 'On Kill during Rush', surge: 'On Surge', flit: 'On Flit', burning_kill: 'On Kill of a Burning enemy', dash_hit: 'Dash through an enemy', dash_end: 'End of the dash', use: 'On Use', harvest: 'On Harvest',
+  hit: 'On Hit', finisher: 'Finisher', trigger: 'On Trigger', dash: 'On Dash', shift: 'On Shift', /** Phones have a round button for it. */ get right() { return hands.touch ? 'Weapon Ability' : 'Right Click'; }, kill: 'On Kill', hurt: 'When Hurt', heal: 'On Heal', fight: 'In Combat', strike_next: 'Next Strike', rush: 'On Kill during Rush', surge: 'On Surge', flit: 'On Flit', burning_kill: 'On Kill of a Burning enemy', dash_hit: 'Dash through an enemy', dash_end: 'End of the dash', use: 'On Use', harvest: 'On Harvest',
   no_red: 'Without gear', over: 'Turned over', tap: 'Tapped', was_hit: 'When hit', nobody: 'No friend aimed at', stopped: 'When it stops a hit', sung: 'After Shift', song_run: 'Running Song', song_dance: 'Dancing Song', song_guard: 'Guarding Song', perfect: 'Perfect blow', combo: 'During a Combo', shift_hit: 'On Hit during Rush', passes: 'When an arrow passes a friend', low: 'Below half health', night: 'At night', again: 'Pressed again', marked: 'Next hit on a marked enemy',
 } as const;
 /** Which piece a patch does something to: what its yellow arrows point at, or what lies at its red or green arrow. No line says so in words, because the arrow in front of it has that color. */

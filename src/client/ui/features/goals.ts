@@ -7,6 +7,7 @@
 // A click on a goal moves it to the top and lets both maps show it, because Tobias asked for that. The one that they show is lit a little.
 // Whoever arrives finds their goals simply there.
 import { OURS, query, TRY } from '../../address';
+import { hands } from '../../hands';
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import { companionOf } from '../../companion';
 import { asListed, followedName, goalsOf, hearGoals, isStory, named, nameOf, pick, picked, trackedGoals, type Goal } from '../../goals';
@@ -47,7 +48,7 @@ const LOOKS = 120, CLEARS = 1200, SEES = 24, EDGE = 26;
 const AGAIN = TRY.includes('show=goals');
 
 /** A phone held sideways, and how many goals have room there above the round buttons. */
-const LOW = matchMedia('(max-height: 500px)'), LOW_ROWS = 2;
+const LOW = matchMedia('(max-height: 500px)'), LOW_ROWS = 2, NARROW = matchMedia('(max-width: 660px)'), SMALL = matchMedia('(max-width: 660px) and (max-height: 700px)');
 export const goals: StartScreen = app => {
   const { game } = app;
   const box = document.createElement('section');
@@ -251,9 +252,9 @@ export const goals: StartScreen = app => {
     // The story always stays, at the top, because Becca asked for that.
     const story = rows.find(row => row.done === null && isStory(row.goal)), isAside = (row: Row) => row !== story && !colors.has(row.name) && row.lit === null && row.done === null;
     const tracked = WAY === 'one' ? [] : trackedGoals(game), colors = new Map(tracked.map(goal => [goal.name, goal.color]));
-    // On a phone held sideways the whole list would run down behind the round buttons, so what comes after the first ones waits behind "more goals".
+    // On a phone held sideways, on a small one, and on any while the inventory pushes the round buttons up, the whole list would run down behind them or over the player, so what comes after the first ones waits behind "more goals".
     const below = new Set<Row>();
-    if (WAY !== 'pins' && LOW.matches) {
+    if (WAY !== 'pins' && (LOW.matches || hands.touch && (SMALL.matches || NARROW.matches && box.closest('#hud')?.classList.contains('unfolds')))) {
       const kept_ = (row: Row) => row === story || row.name === lit || row.lit !== null || row.done !== null;
       let space = Math.max(0, LOW_ROWS - rows.filter(kept_).length);
       for (const row of rows) if (!kept_(row) && space-- <= 0) below.add(row);
