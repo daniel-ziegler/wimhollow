@@ -8,7 +8,7 @@ import { itemInfo, type ItemId } from '../../rules/items';
 import { wrap } from '../../rules/features/imps';
 import type { BlowNews, BrokeNews, MiningNews, ShakenNews } from '../../rules/features/mining';
 import { wayAround } from '../../rules/features/way';
-import { ORES, bestPick, BLOW, breaks, DONE, FINDS, isGood, isOre, judge, pickFor, PICKS, POWER, ROCK_REACH, sweetFor, timeFor, workOf, type Ore, type PickId, type Quality, type Rarity } from '../../rules/mining';
+import { ORES, bestPick, BLOW, breaks, DONE, FINDS, firstFor, isGood, isOre, judge, pickFor, PICKS, POWER, ROCK_REACH, sweetFor, timeFor, workOf, type Ore, type PickId, type Quality, type Rarity } from '../../rules/mining';
 import { RARITY_WORDS } from '../../rules/rare';
 import { clamp, out3, smooth } from '../../rules/numbers';
 import type { Thing } from '../../rules/things';
@@ -320,7 +320,8 @@ export class Mining implements Scene {
     this.jolt(back, 0.09);
     this.sparks.throw(target.x, y, target.z, back, 9, 0.8, HOT, 4); this.bits.throw('dust', 2, target.x, target.z, back, 1.2, 1, DUST, y * 0.8);
     this.sounds.near(1); this.sounds.clinks();
-    this.links?.panel.tooHard(aName(itemInfo(pickFor(rock.ore)).name), this.links.onScreen({ x: rock.x, y: y + 1.05, z: target.z }));
+    const first = firstFor(m.pick, rock.ore); this.hardFor = first ? 2500 : 1700;
+    this.links?.panel.tooHard(aName(itemInfo(pickFor(rock.ore)).name), first && aName(itemInfo(first).name), this.links.onScreen({ x: rock.x, y: y + 1.05, z: target.z }));
   }
   up() {
     const { press } = this, at = pressedAt();
@@ -372,7 +373,7 @@ export class Mining implements Scene {
     return long < 0.01 ? null : { dx: Math.round(dx / long * 1000) / 1000, dz: Math.round(dz / long * 1000) / 1000 };
   }
   /** While the words about a blow that bounced off are there, the button makes room for them. */
-  get tellsHard() { return this.now - this.hardAt < 1700; } private hardAt = -1e9;
+  get tellsHard() { return this.now - this.hardAt < this.hardFor; } private hardAt = -1e9; private hardFor = 1700;
   private get breathless() { return this.now < this.winded + STAMINA.winded; }
 
   // ---- blows ----
