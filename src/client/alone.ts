@@ -221,7 +221,7 @@ export class Alone {
     if (falls && this.adventure) { if (falls === 'wartlock') this.beginFall(this.adventure); else this.dazes(this.adventure, falls); }
     if (this.adventure && TRY.includes('show=hog')) bringHog(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=hogs')) { this.adventure.give(this.you, { unicorn_carrot: 5 }); for (const x of [-1.6, 1.6]) bringHog(this.adventure, { x: this.you.x + x, z: this.you.z }); }
-    if (this.adventure && TRY.includes('show=revive')) { const { adventure } = this; const wait = window.setInterval(() => { if (document.getElementById('loading')) return; clearInterval(wait); window.setTimeout(() => drainPlayer(adventure, this.you, 1000), 3000); }, 100); }
+    if (this.adventure && TRY.includes('show=revive')) { const { adventure } = this; const wait = window.setInterval(() => { if (document.getElementById('loading')) return; clearInterval(wait); const falls = () => drainPlayer(adventure, this.you, 1000); window.setTimeout(() => { falls(); window.setInterval(falls, 17_000); }, 3000); }, 100); }
     if (this.adventure && TRY.includes('show=shrine')) {
       const first = this.adventure.thingsOf('shrine')[0];
       if (first) this.adventure.moveTo(this.you, first.x + 0.4, first.z + 1.7);

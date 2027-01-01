@@ -92,7 +92,7 @@ const SOUGHT = new Map(EVERY.map(id => [id, plain(`${titleOf(id)} ${WORDS[kindOf
 export function startTray(app: App) {
   const { game } = app, box = document.createElement('section'), key = (name: string) => `<kbd>${name}</kbd>`;
   box.id = 'tray'; box.hidden = true; box.setAttribute('aria-label', 'Build');
-  box.innerHTML = `<div class="forms" role="toolbar" aria-label="Shape"></div>
+  box.innerHTML = `<div class="forms" role="toolbar" aria-label="Designs" hidden></div><button type="button" class="look" aria-expanded="false" hidden></button>
 <div class="tabs" role="tablist">${TABS.map(([id, name, pic]) => `<button type="button" role="tab" data-tab="${id}" ${tipOf(name, TAB_TIPS[id])}>${pic}<span>${name}</span></button>`).join('')}</div>
 <div class="find"><select aria-label="Style" ${tipOf('Style', 'Shows only pieces in one style.')}>${STYLES.map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select><label ${tipOf('Search', 'Looks through all pieces by name, style or material.')}>${LENS}<input type="text" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false"></label></div>
 <button type="button" class="round seek" aria-label="Search" ${tipOf('Search', 'Looks through all pieces by name, style or material.')}>${LENS}</button>
@@ -100,8 +100,10 @@ export function startTray(app: App) {
 <button type="button" class="more" aria-label="Show more at once" ${tipOf('Show more', 'Makes the tray taller, or small again.')}>${UP}</button>
 <div class="deeds"><button type="button" data-do="turn" ${tipOf('Rotate', 'Turns the piece by 45° each time. The dark dot shows how it stands.')}>${key('R')}<i class="dial"></i><span>Rotate</span></button><button type="button" data-do="move" ${tipOf('Move', 'Click furniture that you set down to pick it up, then click its new place.')}><i>${MOVE}</i><span>Move</span></button><button type="button" data-do="take" ${tipOf('Take back', 'Click a piece to take it back. You get its materials, and furniture is kept for you.|The right mouse button does the same at any time.')}>${key('X')}<i>${PICTURES.take}</i><span>Take back</span></button><button type="button" data-do="set" class="set" ${tipOf('Set down', 'Puts the furniture where it is now.')}><i>${CHECK}</i><span>Set down</span></button><button type="button" data-do="done" ${tipOf('Done', 'Closes the tray. What you built stays.')}>${key('B')}<i>${CHECK}</i><span>Done</span></button></div>`;
   document.getElementById('hud')!.append(box);
-  const q = <E extends HTMLElement>(what: string) => box.querySelector<E>(what)!, list = q('.cards'), cards = drawnIn(list), shapes = q('.forms'), search = q<HTMLInputElement>('input'), style = q<HTMLSelectElement>('select'), dial = q('.dial');
-  let tab: Tab = 'walls', recent: Id[] = [], begun = false, dialed = '', shaped = '';
+  const q = <E extends HTMLElement>(what: string) => box.querySelector<E>(what)!, list = q('.cards'), cards = drawnIn(list), shapes = q('.forms'), look = q('.look'), search = q<HTMLInputElement>('input'), style = q<HTMLSelectElement>('select'), dial = q('.dial');
+  let tab: Tab = 'walls', recent: Id[] = [], begun = false, dialed = '', shaped = '', looked = '';
+  /** The designs show only until one is picked, because they lie over the ground that people build on. */
+  let picking = false;
 
   trayTips(box);
   const tellOf = (id: Id) => (isYard(id) ? (id === 'stone_wall' ? 'A low wall for a yard. Click the ground, or hold and drag for a row.' : 'A gate for stone walls. It can also take the place of one.') : isHouse(id) ? HOUSE_TIPS[read(id).what] : hangs(id) ? (partOf(id) === 'flowerbox' ? 'Hangs under a window.' : 'Hangs on a wall.') : 'Click it, then click where it should stand.');
@@ -153,7 +155,7 @@ export function startTray(app: App) {
   }
   function draw() {
     const open = isOpen();
-    if (box.hidden === open) { box.hidden = !open; document.body.classList.toggle('tray', open); if (!open) { search.value = ''; box.classList.remove('seeking'); } }
+    if (box.hidden === open) { box.hidden = !open; document.body.classList.toggle('tray', open); if (!open) { picking = false; search.value = ''; box.classList.remove('seeking'); } }
     if (!open) return;
     const now = chosen(), { bag } = game, all = shown(), taking = wand.out && wand.tool === 'take';
     cards.draw(all.length ? all.map((id, i) => {
@@ -166,7 +168,13 @@ export function startTray(app: App) {
     const wall = now !== null && !isPieceId(now) && isWall(toolOf(now)) && !(isHouse(now) && read(now).pane), looks = wall ? FORMS.map(([form, name]) => `<button type="button" data-form="${form}" ${tipOf(name, FORM_TIPS[form]!)} aria-pressed="${form === plainOf(wand.form) || (!form && wand.form === DIAGONAL)}">${wand.pictureOf((!form && wand.form === DIAGONAL) || form === plainOf(wand.form) ? wand.form : form)}<span>${name}</span></button>`).join('') : '';
     // Doors, windows and floors come in several designs. They stand before the shapes of a wall.
     const own = now !== null && isHouse(now) ? read(now) : null, names = own && DESIGNS[own.what], rows = `${names && own ? (Object.keys(names) as Cut[]).map(cut => `<button type="button" data-cut="${cut}" ${tipOf(names[cut]!, `Changes the design of the ${own.name.toLowerCase()}.`)} aria-pressed="${cut === cutOf(own.what, own.style)}">${housePicture(own.what, own.style, cut)}<span>${names[cut]}</span></button>`).join('') : ''}${names && looks ? '<hr>' : ''}${looks}`;
-    shapes.hidden = !rows;
+    if (!rows) picking = false;
+    shapes.hidden = !picking; look.hidden = !rows;
+    // The small button says which one is in use, and opens them.
+    const cut = names && own ? cutOf(own.what, own.style) : null, form = wand.form === DIAGONAL ? STRAIGHT : plainOf(wand.form);
+    const small = !rows ? '' : `${cut !== null && own ? housePicture(own.what, own.style, cut) : wand.pictureOf(wand.form)}<span>${cut !== null ? names![cut] : FORMS.find(([id]) => id === form)?.[1]}</span>${UP}`;
+    if (small !== looked) { look.innerHTML = looked = small; Object.assign(look.dataset, { tipTitle: cut !== null ? 'Design' : 'Shape', tipText: cut !== null ? `Shows every design of the ${own!.name.toLowerCase()}.` : 'Straight or curved walls.' }); }
+    look.setAttribute('aria-expanded', String(picking));
     if (rows !== shaped) shapes.innerHTML = shaped = rows;
     const at = eighths(), dots = [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<circle cx="${(Math.cos(i * Math.PI / 4) * 36).toFixed(1)}" cy="${(Math.sin(i * Math.PI / 4) * 36).toFixed(1)}" r="${i === at ? 6.5 : 3.5}" fill="${i === at ? '#8a4f2a' : '#cfae78'}"/>`).join('');
     const drawing = `<svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="46" fill="#fdf4df" stroke="#5a3823" stroke-width="4"/>${dots}<rect x="-19" y="-7" width="38" height="14" rx="3" fill="#dba468" stroke="#4a3022" stroke-width="3" transform="rotate(${(at ?? 0) * 45})"/></svg>`;
@@ -181,10 +189,12 @@ export function startTray(app: App) {
   box.addEventListener('click', e => {
     const on = e.target as Element, of = (what: string) => on.closest<HTMLElement>(`[data-${what}]`)?.dataset[what], id = of('id'), to = of('tab'), form = of('form'), cut = of('cut'), act = of('do'), now = chosen();
     if (!on.closest('.find')) (document.activeElement as HTMLElement | null)?.blur();
+    if (on.closest('.look')) { picking = !picking; draw(); return; }
+    if (form || cut !== undefined) picking = false;
     if (id) choose(id as Id);
     else if (to) { tab = to as Tab; search.value = ''; list.scrollTo(0, 0); draw(); }
-    else if (form) { if (Number(form) || wand.form >= CURVE) { wand.form = Number(form) as Form; wand.turn = 0; } wand.draw(); }
-    else if (cut !== undefined && now && isHouse(now)) { cuts[read(now).what] = cut as Cut; wand.finish = finishOf(now); wand.draw(); }
+    else if (form) { if (Number(form) || wand.form >= CURVE) { wand.form = Number(form) as Form; wand.turn = 0; } wand.draw(); draw(); }
+    else if (cut !== undefined && now && isHouse(now)) { cuts[read(now).what] = cut as Cut; wand.finish = finishOf(now); wand.draw(); draw(); }
     else if (act === 'turn') turn(); else if (act === 'move') move(); else if (act === 'take') useWand(null); else if (act === 'set') hand().set(); else if (act === 'done') done();
     else if (on.closest('.more')) { box.classList.toggle('tall'); list.scrollTo(0, 0); }
     else if (on.closest('.seek')) { if (box.classList.toggle('seeking')) search.focus(); else { search.value = style.value = ''; draw(); } }
@@ -196,6 +206,8 @@ export function startTray(app: App) {
   });
   style.addEventListener('change', () => { style.blur(); list.scrollTo(0, 0); draw(); });
 
+  // A press anywhere else closes the designs, and still does what it does there.
+  window.addEventListener('pointerdown', e => { if (picking && !(e.target as Element).closest?.('#tray :is(.forms, .look)')) { picking = false; draw(); } }, true);
   // Taking back is the same for everything: the button and then a click, or the right mouse button at any time. Furniture is looked for first, because it stands on the floors.
   const canvas = document.getElementById('view');
   window.addEventListener('pointerdown', e => {
@@ -211,6 +223,7 @@ export function startTray(app: App) {
     frame() { if (!begun && game.bag.builders_wand && !document.getElementById('loading')) { begun = true; useWand('wall:'); } },
     key(code: string): boolean {
       if (!isOpen()) return false;
+      if (picking && (code === 'Escape' || /^Digit[1-9]$/.test(code))) { picking = false; draw(); if (code === 'Escape') return true; }
       const digit = /^Digit([1-9])$/.exec(code)?.[1];
       if (digit) { const id = shown()[Number(digit) - 1]; if (id) choose(id); return true; }
       if (code === 'KeyR') turn(); else if (code === 'KeyX' && !furnishing.held?.from) useWand(null);

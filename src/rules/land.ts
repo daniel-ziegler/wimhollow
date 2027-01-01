@@ -19,7 +19,7 @@ import { farToUse, nearestOn, solidRadius, thingInfo, type Thing } from './thing
 import { lifts, tooSteep } from './house';
 import { isFlight, isOn, LANDING, offFlight, onFlight, sizeOf, storyHere, storyOf, tilesUnder } from './flights';
 import { floorAt } from './spots';
-import { formOf, isEnd, isLarge, meets, tilesThrough } from './wall-forms';
+import { formOf, isAcross, isEnd, isLarge, meets, tilesThrough } from './wall-forms';
 
 /** story: how many floors up a person is (flights.ts). Enemies and animals have none and stay on the ground. */
 export interface Body { x: number; z: number; facing: number; story?: number }
@@ -81,9 +81,14 @@ export class Land {
   }
   /** Whether there is a floor to stand on here, on an upper story. It also goes on up to a slanting or curved wall. */
   private floored(x: number, z: number) {
-    if (floorAt(this, { x, z })) return true;
-    const tx = Math.floor(x), tz = Math.floor(z);
-    if (this.cutOn(tx, tz) && ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).some(([dx, dz]) => !this.edge(tx, tz, dx, dz) && floorAt(this, { x: tx + 0.5 + dx, z: tz + 0.5 + dz }))) return true;
+    const tx = Math.floor(x), tz = Math.floor(z), cut = this.cutFor(tx, tz), here = floorAt(this, { x, z });
+    if (!cut && here) return true;
+    if (cut) {
+      // Only the side that goes on in a whole floor is there. What lies past the wall below isn't.
+      const below = this.on(this.level - 1), side = isAcross(cut, { x, z });
+      const goesOn = (across: boolean) => ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).some(([dx, dz]) => !below.edge(tx, tz, dx, dz) && !this.cutFor(tx + dx, tz + dz) && isAcross(cut, { x: tx + 0.5 + dx / 2, z: tz + 0.5 + dz / 2 }) === across && floorAt(this, { x: tx + 0.5 + dx, z: tz + 0.5 + dz }));
+      if (goesOn(side) || (here && !goesOn(!side))) return true;
+    }
     for (const stairs of this.flights) if (storyOf(stairs) === this.level - 1 && isOn(stairs, { x, z })) return true;
     return false;
   }
@@ -203,6 +208,8 @@ export class Land {
   }
 
   /** The slanting or curved wall that goes through a tile. */
+  /** The one that cuts the floor of this story in a tile: upstairs, where a floor goes to the edge of the house, it is one of the story below. */
+  cutFor(tx: number, tz: number): Thing | undefined { return (this.level ? this.on(this.level - 1) : this).cutOn(tx, tz); }
   cutOn(tx: number, tz: number): Thing | undefined {
     return this.thingsOn(tx, tz).find(t => thingInfo(t.kind).grid === 'edge' && tilesThrough(t).some(s => s.x === tx && s.z === tz));
   }
