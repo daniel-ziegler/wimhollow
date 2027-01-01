@@ -7,6 +7,8 @@ import { along } from '../../../rules/trail';
 
 /** Something in the water that it runs around: its place, and how wide it is. */
 interface Stone { readonly x: number; readonly z: number; readonly r: number }
+/** How quickly the sea goes by more of the river's course at once, the further it is from its middle. */
+const SOFT = 3;
 const STEP = 0.3, PIECE = 90, OUT = 24; // tiles between two corners, rows of corners in one piece, and how many tiles around its end the sea knows of a river
 type Wild = WorldMap['wild'] & object;
 /** Every river of a land. */
@@ -46,17 +48,37 @@ function rowsOf(river: River): Row[] {
   rowsOfRiver.set(river, rows);
   return rows;
 }
-/** For the sea around a river's mouth, the same as the band knows: how far its water has come, and how far it is from the middle. Then 1, less further away, and 0 where no river is near. */
-export function flowAt(wild: Wild, x: number, z: number): [run: number, aside: number, near: number] {
-  if (!wild.decks) return [0, 0, 0];
-  const rows = riversOf(wild).map(rowsOf).find(r => Math.hypot(r.at(-1)!.x - x, r.at(-1)!.z - z) <= OUT * 2);
-  if (!rows) return [0, 0, 0];
-  const end = rows.at(-1)!;
-  let least = Infinity, best = end;
-  for (let i = Math.max(0, rows.length - Math.round(OUT * 2 / STEP)); i < rows.length; i++) { const r = rows[i]!, far = (r.x - x) ** 2 + (r.z - z) ** 2; if (far < least) { least = far; best = r; } }
+const openFrom = new WeakMap<River, number>();
+/** How far the water has come where the sea is open across the whole river. */
+function opens(wild: Wild, river: River): number {
+  let from = openFrom.get(river);
+  if (from === undefined) {
+    const rows = rowsOf(river), land = ({ x, z, dx, dz }: Row) => Math.max(...[-4, -2, 0, 2, 4].map(t => wild.coast?.land(x - dz * t, z + dx * t) ?? 0));
+    let i = rows.length - 1;
+    while (i > 0 && land(rows[i - 1]!) < 0) i--;
+    openFrom.set(river, from = rows[i]!.run);
+  }
+  return from;
+}
+/** For the sea around a river's mouth, the same as the band knows: how far its water has come, and how far it is from the middle. Then 1, less further away, and 0 where no river is near, and how many tiles out at sea the water is. */
+export function flowAt(wild: Wild, x: number, z: number): [run: number, aside: number, near: number, out: number] {
+  if (!wild.decks) return [0, 0, 0, 0];
+  const river = riversOf(wild).find(r => { const end = rowsOf(r).at(-1)!; return Math.hypot(end.x - x, end.z - z) <= OUT * 2; });
+  if (!river) return [0, 0, 0, 0];
+  const rows = rowsOf(river), from = Math.max(0, rows.length - Math.round(OUT * 2 / STEP));
+  let least = Infinity;
+  for (let i = from; i < rows.length; i++) { const r = rows[i]!; least = Math.min(least, (r.x - x) ** 2 + (r.z - z) ** 2); }
+  // Inside a bend two places along the river can be equally near. Going by the nearest alone folded the streaks along a line there, so further out all of them count, the nearer the more.
+  // In the river itself it stays the nearest, as the band has it.
+  const far = Math.sqrt(least), soft = 0.5 + SOFT * Math.max(0, far - 2.5) ** 2;
+  let all = 0, run = 0, aside = 0;
+  for (let i = from; i < rows.length; i++) {
+    const r = rows[i]!, ox = x - r.x, oz = z - r.z, much = Math.exp((least - ox * ox - oz * oz) / soft);
+    all += much; run += much * (r.run + ox * r.dx + oz * r.dz); aside += much * (oz * r.dx - ox * r.dz);
+  }
   // It fades out all around, so that no line shows where the sea along a beach stops knowing of it.
-  const ox = x - best.x, oz = z - best.z, near = Math.min(1, Math.max(0, (OUT - Math.sqrt(least)) / 9));
-  return [best.run + ox * best.dx + oz * best.dz, oz * best.dx - ox * best.dz, near * near * (3 - 2 * near)];
+  const near = Math.min(1, Math.max(0, (OUT - far) / 9));
+  return [run / all, aside / all, near * near * (3 - 2 * near), Math.max(0, run / all - opens(wild, river))];
 }
 
 export function riverBand(map: WorldMap, paint: THREE.Material): THREE.Group {

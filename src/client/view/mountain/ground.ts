@@ -1,5 +1,6 @@
 // How high the ground of the mountain is, where its snow lies, and what the drawing needs to know about both. The rules only know where people can walk.
 import { bridgeHigh, builtAt } from '../decks';
+import { bathAt } from './baths';
 import * as THREE from 'three';
 import { again } from '../decoded';
 import type { WorldMap } from '../../../rules/map';
@@ -73,6 +74,7 @@ export function groundAt(x: number, z: number) {
   if (!high) return 0;
   const { u, v } = onMountain(x, z);
   if (isClimb() ? !mine.isBeyond(x, z) : v > GATE.v + 2 || (!mine.isBeyond(x, z) && Math.abs(u - GATE.u) > 2)) return 0;
+  const bath = isClimb() ? bathAt(x, z) : null; if (bath) return bath.high;
   let sum = 0;
   for (const [a, b] of [[0, 0], [FOOT, 0], [-FOOT, 0], [0, FOOT], [0, -FOOT]] as const) sum += Math.max(-1.2, highIn(u + a, v + b));
   return sum / 5;

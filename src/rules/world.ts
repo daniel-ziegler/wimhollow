@@ -97,7 +97,8 @@ export class World {
   }
 
   join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...freeLanding(this.land.map, this.players.values()), facing: 0 }): Player {
-    const spot = isPerched(this.land.map, at.x, at.z) ? { x: at.x, z: at.z } : this.land.nearestFree(at.x, at.z);
+    // Whoever left in a pool is still in it when they come back.
+    const spot = isPerched(this.land.map, at.x, at.z) || this.land.bathes(at) ? { x: at.x, z: at.z } : this.land.nearestFree(at.x, at.z);
     const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, story: 0, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, quick: 1, charge: Infinity, dash: 0, dashWay: { dx: 0, dz: 0 }, run: { left: 0, since: 0, count: 0 }, dodge: 0, dashes: 0, face: null, pull: PULL.most, pulled: [0, 0], lunge: { left: 0, steps: 0, later: 0 }, stride: 1, shoved: null };
     this.players.set(player.id, player);
     return player;

@@ -70,8 +70,8 @@ export function moonsIn({ size, wild }: WorldMap, shore = wild!.shore): { x: num
 type Tint = readonly [red: number, green: number, blue: number];
 /** The colors of fireflies. Gold is in twice, so that it stays the most common. */
 const TINTS: readonly Tint[] = [[1, 0.82, 0.44], [1, 0.82, 0.44], [0.4, 0.8, 1], [1, 0.46, 0.74], [0.72, 0.52, 1]];
-/** On the mountain, for Becca: mint, which stands out on snow and grass and is nowhere else, with some icy white and pale gold. */
-const HIGH_TINTS: readonly Tint[] = [[0.36, 1, 0.72], [0.36, 1, 0.72], [0.8, 0.96, 1], [1, 0.9, 0.5]];
+/** On the mountain, for Becca: mint, which stands out on snow and grass and is nowhere else, with some icy white, pale gold and purple. That purple is stronger than the forest's, or it would be lost on blue snow. */
+const HIGH_TINTS: readonly Tint[] = [[0.36, 1, 0.72], [0.36, 1, 0.72], [0.8, 0.96, 1], [1, 0.9, 0.5], [0.64, 0.34, 1]];
 /** The color of one, from a number between 0 and 1. */
 export const tintOf = (n: number, tints = TINTS): Tint => tints[Math.floor(n * tints.length)]!;
 /** Ground of the mountain that is lower than this lies in the clouds, so none fly there. */

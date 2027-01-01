@@ -23,7 +23,6 @@ export class Roofs {
     return this.at.get(key(tx + 0.5, tz + 0.5, story));
   }
 }
-export const hasRoof = (roofs: Roofs, x: number, z: number) => roofs.over(x, z) !== undefined;
 export const isGable = ({ state }: Pick<Thing, 'state'>) => state.gable === true;
 /** Which way its ridge goes, in radians, as shapes are turned. */
 const wayOf = (roof: Tile) => (Number(roof.state.turn) || 0) * Math.PI / 2 + (isTurned(roof) ? Math.PI / 4 : 0);
