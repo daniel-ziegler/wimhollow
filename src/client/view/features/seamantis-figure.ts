@@ -318,7 +318,8 @@ export class SeamantisFigure extends BossFigure {
     this.body.position.set(WAIST[0] + bodyX, WAIST[1] + y - jolt * 0.05, WAIST[2] + bodyZ); this.chest.rotation.set(lean - jolt * 0.12, twist, 0, 'YXZ');
     this.skirt.rotation.set(Math.sin(time * 1.6) * 0.03 - low * 0.12 + jolt * 0.06 + late * 0.8 + going * 0.1, -twist * 0.35 + Math.sin(stride) * 0.05 * going, 0); this.skirt.scale.set(spread, 1 + jolt * 0.04, 1 + (spread - 1) * 0.4);
     this.head.rotation.set(headX, headY - twist * 0.6, headZ, 'YXZ');
-    this.tapes.forEach((t, i) => { t.rotation.set(0.75 + i * -0.35 + Math.sin(time * 2.1 + i) * 0.09 + going * 0.35 + this.high * 0.8 - late * 1.4, i ? -0.5 : 0.7, Math.sin(time * 1.7 + i * 2) * 0.1); });
+    // They hang down her back also while she leans forward, instead of standing off it.
+    this.tapes.forEach((t, i) => { t.rotation.set(0.75 + i * -0.35 + Math.sin(time * 2.1 + i) * 0.09 + going * 0.1 + this.high * 0.8 - late * 1.4 - Math.max(0, lean) * 0.7, i ? -0.5 : 0.7, Math.sin(time * 1.7 + i * 2) * 0.1); });
     this.place.lerp(new THREE.Vector3(px, py + (y < 0 ? y * 0.5 : y * 0.7), pz), soft); this.turn.lerp(new THREE.Vector3(rx, ry, rz), soft); this.open += (open - this.open) * Math.min(1, soft * 1.5);
     this.scissors.position.copy(this.place); this.scissors.rotation.set(this.turn.x, this.turn.y, this.turn.z + shake * Math.sin(time * 40) * 0.05, 'YXZ');
     this.halves[0]!.rotation.y = this.open / 2; this.halves[1]!.rotation.y = -this.open / 2;

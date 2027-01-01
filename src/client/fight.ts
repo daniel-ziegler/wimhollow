@@ -42,6 +42,7 @@ import { wideAt } from '../rules/features/cloud-staff';
 import { meansFull, snapsTo, STAFF } from '../rules/features/healing';
 import { elementsOf } from './elements';
 import { Behind } from './behind';
+import { blowOn, isThere, leadOf, showsAt } from './blow-sync';
 import { freshness, LONGEST, weightOf } from './hit-stop';
 import { dashOf } from './dash';
 import type { Game } from './game';
@@ -416,11 +417,30 @@ export class Fight {
 
   /** Someone went. Who was down then comes back on their feet, so nothing of that may stay. */
   left(who: number) { for (const kept of [this.down, this.fell, this.woke, this.walked, this.stood]) kept.delete(who); }
-  welcome() { this.lent = null; this.channel = false; this.charging.clear(); this.pouring.clear(); this.away.clear(); this.awaited.clear(); this.flurry = null; this.held = null; this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.fell.clear(); this.woke.clear(); this.flights.clear(); sentOf(this.game).clear(); this.armed.clear(); this.built.clear(); this.inCombat = false; this.held_ = null; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.kept = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; this.harm_ = []; for (const p of this.game.people.values()) p.pose = null; }
+  welcome() { this.lent = null; this.bites = []; this.channel = false; this.charging.clear(); this.pouring.clear(); this.away.clear(); this.awaited.clear(); this.flurry = null; this.held = null; this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.fell.clear(); this.woke.clear(); this.flights.clear(); sentOf(this.game).clear(); this.armed.clear(); this.built.clear(); this.inCombat = false; this.held_ = null; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.kept = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; this.harm_ = []; for (const p of this.game.people.values()) p.pose = null; }
 
+  /** Who was hit by a blow that isn't drawn so far yet, see blow-sync.ts. */
+  private bites: { m: Record<string, unknown>; /** Null: with the one before it. */ blow: { imp: SeenImp; when: number } | null; /** It never waits longer. */ most: number }[] = [];
+  private landed_(all = false) {
+    for (let one = this.bites[0]; one && (all || !one.blow || this.now >= one.most || isThere(one.blow) || !this.imps.has(one.blow.imp.id)); one = this.bites[0]) {
+      this.bites.shift();
+      if ('bit' in one.m) this.bitten(one.m, this.now); else { const rest = this.bites; this.bites = []; this.receive(one.m, this.now); this.bites = rest; }
+    }
+  }
+  private bitten(m: Record<string, unknown>, now: number) {
+    const { you } = this.game;
+    const who = num(m.bit), health = num(m.health);
+    this.hurts.set(who, { at: now, dir: num(m.dir) });
+    if (who === you) { this.health = health; this.safeUntil = now + HERO.safe; if (!this.pairs) this.wish = null; /* The second slash of a pair still comes. */ this.stop = { left: OUCH, imps: [] }; }
+    if (!health) { this.down.add(who); this.fell.set(who, now); }
+    this.news_.push({ t: health ? 'bit' : 'fell', who, dir: num(m.dir), did: num(m.did) });
+  }
   receive(news: unknown, now: number) {
     if (typeof news !== 'object' || news === null) return;
     const m = news as Record<string, unknown>, { you } = this.game;
+    if (this.bites.length && ('wakes' in m || 'lie' in m || 'woke' in m)) this.landed_(true);
+    // What else is said about somebody's health keeps its place behind it.
+    if (this.bites.length && 'health' in m && !('bit' in m)) { this.bites.push({ m, blow: null, most: 0 }); return; }
     if (Array.isArray(m.imps)) this.snapshot(num(m.at), m.imps as number[][], now);
     else if ('armed' in m) { if (num(m.armed) === you) this.slower = null; this.armed.set(num(m.armed), weaponIn(m)); this.built.set(num(m.armed), { quick: num(m.quick) || 1, big: num(m.big) || 1, finales: num(m.finales), opens: m.opens === true, giant: num(m.giant), simmers: num(m.simmers) }); }
     else if ('swing' in m) {
@@ -460,11 +480,8 @@ export class Fight {
       const imp = this.imps.get(num(m.stung));
       if (imp) this.harm(imp.id, num(m.by), num(m.did), imp, true, true, sourceIn(m));
     } else if ('bit' in m) {
-      const who = num(m.bit), health = num(m.health);
-      this.hurts.set(who, { at: now, dir: num(m.dir) });
-      if (who === you) { this.health = health; this.safeUntil = now + HERO.safe; if (!this.pairs) this.wish = null; /* The second slash of a pair still comes. */ this.stop = { left: OUCH, imps: [] }; }
-      if (!health) { this.down.add(who); this.fell.set(who, now); }
-      this.news_.push({ t: health ? 'bit' : 'fell', who, dir: num(m.dir), did: num(m.did) });
+      const blow = blowOn(this.imps.values(), this.game.people.get(num(m.bit))?.shown);
+      if (blow && !isThere(blow)) this.bites.push({ m, blow, most: now + 260 }); else if (this.bites.length) this.bites.push({ m, blow: null, most: 0 }); else this.bitten(m, now);
     } else if ('drained' in m) {
       const who = num(m.drained), health = num(m.health);
       if (who === you) this.health = health;
@@ -595,6 +612,7 @@ export class Fight {
     } else this.lag = Math.max(0, this.lag - elapsedMs * 0.6);
     const at = this.serverNow - BEHIND - this.behind.extra - this.lag;
     for (const imp of this.imps.values()) this.show(imp, at, elapsedMs);
+    if (this.bites.length) this.landed_();
     const { you } = this.game;
     for (const [who, swing] of this.swings) {
       const move = this.moveOf(swing);
@@ -715,8 +733,8 @@ export class Fight {
     this.yield(imp);
     imp.facing = from.facing + wrap((to?.facing ?? from.facing) - from.facing) * share;
     // A new state begins at its own moment, between two pieces of news.
-    const state = to && to.since <= at ? to : from;
-    imp.state = state.state; imp.since = state.since; imp.mad = state.mad; imp.form = state.form; imp.after = state.after; imp.held = state.held; imp.t = Math.max(0, at - state.since) * paceOf(imp);
+    const then = at + leadOf(imp, elapsedMs), state = then > at ? s.findLast(one => one.since <= then) ?? from : to && to.since <= at ? to : from;
+    imp.state = state.state; imp.since = state.since; imp.mad = state.mad; imp.form = state.form; imp.after = state.after; imp.held = state.held; imp.t = Math.max(0, then - state.since) * paceOf(imp); showsAt(imp, then);
     if (imp.flung?.flies && imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'wind' && imp.state !== 'tired') { imp.state = 'slash'; imp.t = Math.min(this.now - imp.flung.at, imp.flung.ms); }
     imp.speed += (Math.hypot(imp.x - x, imp.z - z) / Math.max(1, elapsedMs) * 1000 - imp.speed) * Math.min(1, elapsedMs / 80);
     if ((imp.state !== was || (isBig(imp) && !wasBig)) && imp.state !== 'sprout' && imp.state !== 'idle' && imp.state !== 'chase' && imp.state !== 'hurt' && imp.state !== 'dead') this.news_.push({ t: imp.state, kind: imp.kind, x: imp.x, z: imp.z, ...(isBig(imp) && { big: true }) });

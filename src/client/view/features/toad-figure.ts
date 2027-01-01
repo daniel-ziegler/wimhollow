@@ -251,13 +251,13 @@ export class ToadFigure {
     const beaten = act === 'beaten', fall = fallen(beaten ? age : 0);
     if (act === 'smash') {
       age = fit(age, TOAD.smash, 1, 1.95);
-      const up = over(age, 0, 0.55), down = over(age, 0.95, 1.05), back = over(age, 1.45, 1.95), high = up * (1 - down);
+      const up = over(age, 0, 0.55), down = over(age, 0.87, 0.985), back = over(age, 1.45, 1.95), high = up * (1 - down);
       y += high * 0.3 - down * (1 - back) * 0.12; pitch += -high * 0.24 + down * (1 - back) * 0.2; roll += high * 0.12;
       clawX += -high * 2.05 + down * (1 - back) * 0.16; clawY = -0.32 * (up - back); open = lerp(open, 0.6, high); if (down > 0) open *= back; jawX += high * 0.12 + down * (1 - back) * 0.18;
       y += high * Math.sin(age * 60) * 0.012;
     } else if (act === 'slash') {
       age = fit(age, TOAD.slash, 0.7, 1.45);
-      const back = over(age, 0, 0.45), cut = over(age, 0.6, 0.82), rest = over(age, 1.05, 1.45);
+      const back = over(age, 0, 0.45), cut = over(age, 0.58, 0.77), rest = over(age, 1.05, 1.45);
       turn = back * 0.75 * (1 - cut) - cut * 0.85 * (1 - rest); clawY = back * 1.0 * (1 - cut) - cut * 0.75 * (1 - rest); clawX += -0.5 * back * (1 - rest); open = lerp(open, 0.62, back * (1 - cut)); roll -= back * (1 - rest) * 0.05; y += back * (1 - rest) * 0.08;
     } else if (act === 'swing') {
       // The claw goes far out to one side with the whole body behind it, trembles there for a moment, and whips across.
@@ -270,7 +270,7 @@ export class ToadFigure {
       y += -low * 0.26 + rush * 0.12 + low * Math.sin(time * 55) * 0.015; pitch += -low * 0.16 + rush * 0.3; staffX = low * 0.25 - rush * 0.7; clawX += -down * 0.5; clawY = down * 0.95; open = lerp(open, 0.62, down); jawX += rush * 0.3; fire = 1 + down * 0.5; scatter = low * 0.4;
     } else if (act === 'double') {
       // A sweep one way, and back again before it has come to rest.
-      const [one, two] = TOAD.double.lands, back = over(age, 0, one - 0.14), cut = over(age, one - 0.1, one + 0.08), again = over(age, two - 0.12, two + 0.08), rest = over(age, two + 0.25, TOAD.double.lasts), wind = over(age, one + 0.1, two - 0.12);
+      const [one, two] = TOAD.double.lands, back = over(age, 0, one - 0.14), cut = over(age, one - 0.115, one + 0.055), again = over(age, two - 0.13, two + 0.055), rest = over(age, two + 0.25, TOAD.double.lasts), wind = over(age, one + 0.09, two - 0.13);
       const from = lerp(back, -1, cut), side = lerp(lerp(from, -1.2, wind), 1, again) * (1 - rest);
       turn = side * 0.85; clawY = side * 0.95; clawX += -0.5 * back * (1 - rest); open = lerp(open, 0.62, back * (1 - rest)); pitch += (Math.max(0, cut - wind) + again * (1 - rest)) * 0.12; jawX += back * (1 - rest) * 0.2; y += back * (1 - rest) * 0.08;
     } else if (act === 'rain') {
