@@ -457,6 +457,9 @@ export class Tip {
       this.card.style.top = `${above ? row.top - GAP - tall : keep(row.bottom - tall, innerHeight - tall)}px`;
       return;
     }
+    // On a phone held sideways a card above the bar would lie over you, and over what you are about to put down. So it goes to the left edge.
+    const bar = coarse() && innerHeight <= 500 && on.closest('#hotbar')?.getBoundingClientRect();
+    if (bar) { this.card.style.left = '8px'; this.card.style.top = `${keep(bar.top - GAP - tall, innerHeight - tall)}px`; return; }
     const left = at.left - GAP - wide > 8, right = at.right + GAP + wide < innerWidth - 8, beside = !coarse() && !on.closest('#hotbar, #worn, #patch-plan, #hearts .armor') && at.width < WIDE && (right || left);
     this.card.style.left = `${beside ? (right ? at.right + GAP : at.left - GAP - wide) : keep(at.left + at.width / 2 - wide / 2, innerWidth - wide)}px`;
     this.card.style.top = `${beside ? keep(at.top, innerHeight - tall) : at.top - GAP - tall > 8 ? at.top - GAP - tall : keep(at.bottom + GAP, innerHeight - tall)}px`;

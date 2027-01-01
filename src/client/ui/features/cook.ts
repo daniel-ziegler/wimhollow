@@ -72,12 +72,12 @@ export const cook: StartScreen = app => {
     if (!open) return;
     const isFull = !mix.includes(null);
     const down = panel.querySelector('.in')?.scrollTop ?? 0;
-    panel.innerHTML = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2>What goes in the pot?</h2><p>Four go in, in order. Two stay out.</p>
-      <ol class="words">${RIDDLE.map((line, i) => `<li${i === broken ? ' class="broken"' : ''}>${line.says}</li>`).join('')}</ol>
-      <div class="pot">${mix.map((item, i) => `<div>${item ? `<button type="button" data-out="${i}" aria-label="Take out the ${itemInfo(item).name}">${picture(item, false, true)}</button>` : '<i></i>'}<b>${i === 0 ? 'First' : i === PLACES - 1 ? 'Last' : i + 1}</b></div>`).join('')}</div>
+    panel.innerHTML = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><div class="asks"><h2>What goes in the pot?</h2><p>Four go in, in order. Two stay out.</p>
+      <ol class="words">${RIDDLE.map((line, i) => `<li${i === broken ? ' class="broken"' : ''}>${line.says}</li>`).join('')}</ol></div>
+      <div class="mix"><div class="pot">${mix.map((item, i) => `<div>${item ? `<button type="button" data-out="${i}" aria-label="Take out the ${itemInfo(item).name}">${picture(item, false, true)}</button>` : '<i></i>'}<b>${i === 0 ? 'First' : i === PLACES - 1 ? 'Last' : i + 1}</b></div>`).join('')}</div>
       <p class="says" role="status">${says}</p>
       <div class="larder">${LARDER.map(item => `<button type="button" data-in="${item}" ${isFull || mix.includes(item) ? 'disabled' : ''}>${picture(item, false, true)}<span>${itemInfo(item).name}</span></button>`).join('')}</div>
-      <button type="button" class="stir" ${!isFull || sent ? 'disabled' : ''}>Put them in the pot</button></div>`;
+      <button type="button" class="stir" ${!isFull || sent ? 'disabled' : ''}>Put them in the pot</button></div></div>`;
     panel.querySelector('.in')!.scrollTop = down;
   }
   panel.addEventListener('click', e => {
