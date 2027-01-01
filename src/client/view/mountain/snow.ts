@@ -1,12 +1,14 @@
-// Falling snow over the mountain, more of it further up, and what a breeze lifts off the snowfields.
+// Falling snow over the mountain, more of it further up and on a rainy day, and what a breeze lifts off the snowfields.
 import * as THREE from 'three';
 import { carved } from '../features/small-ruins';
 import { custom } from '../ink';
+import { SKY } from '../sky';
 import type { Breeze } from './breeze';
-import { highIn, snowIn } from './ground';
+import { highIn, snowfall, snowIn } from './ground';
 import { COS, SIN, type Seen } from './picture';
 
-const FLAKES = 260, PUFFS = 44, WISPS = 3, GRAINS = 7, EACH = WISPS + GRAINS;
+/** MORE: how many flakes come on top when it snows instead of raining. */
+const FLAKES = 260, MORE = 420, PUFFS = 44, WISPS = 3, GRAINS = 7, EACH = WISPS + GRAINS;
 interface Puff { u: number; s: number; age: number; long: number; size: number; wave: number; grains: (readonly [number, number, number])[] }
 
 export class Snow {
@@ -16,18 +18,18 @@ export class Snow {
   private readonly spots = new Float32Array(PUFFS * EACH * 4);
   private readonly shown = new Float32Array(PUFFS * EACH);
   private readonly puffs: Puff[] = [];
-  private readonly values: { uSeen: { value: THREE.Vector4 }; uDrift: { value: THREE.Vector3 }; uMany: { value: number } };
+  private readonly values: { uSeen: { value: THREE.Vector4 }; uDrift: { value: THREE.Vector3 }; uMany: { value: number }; uSnows: { value: number } };
 
   constructor(private readonly breeze: Breeze, seen: { value: THREE.Vector4 }) {
-    this.values = { uSeen: seen, uDrift: { value: new THREE.Vector3() }, uMany: { value: 0 } };
+    this.values = { uSeen: seen, uDrift: { value: new THREE.Vector3() }, uMany: { value: 0 }, uSnows: { value: 0 } };
     const card = new THREE.PlaneGeometry(1, 1), over = { transparent: true, depthWrite: false, depthTest: false } as const, make = (count: number) => { const g = new THREE.InstancedBufferGeometry(); g.index = card.index; g.setAttribute('position', card.getAttribute('position')); g.instanceCount = count; return g; };
     const paint = /* glsl */`in vec2 vAt; in float vShown; void main() { float d = length(vAt), e = fwidth(d); o = vec4(screen(vec3(1.)*mix(uTint, vec3(1.), .3)), vShown*(1. - smoothstep(1. - e*2., 1. - e*.5, d))); if (o.a < .01) discard; }`;
     // Flakes keep their place over the land while the picture moves, and come back in on the other side.
-    const falling = make(FLAKES);
-    falling.setAttribute('aFlake', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: FLAKES * 4 }, Math.random)), 4));
-    this.flakes = new THREE.Mesh(falling, custom(/* glsl */`in vec4 aFlake; uniform vec4 uSeen; uniform vec3 uDrift; uniform float uMany; out vec2 vAt; out float vShown;
+    const falling = make(FLAKES + MORE);
+    falling.setAttribute('aFlake', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: (FLAKES + MORE) * 4 }, Math.random)), 4));
+    this.flakes = new THREE.Mesh(falling, custom(/* glsl */`in vec4 aFlake; uniform vec4 uSeen; uniform vec3 uDrift; uniform float uMany, uSnows; out vec2 vAt; out float vShown;
 void main() { vAt = position.xy*2.; vShown = .85*step(aFlake.w, uMany); vec2 room = uSeen.zw*2. + .6; float speed = .6 + aFlake.z*.8; vec2 p = aFlake.xy*97. + vec2(uDrift.x*speed + .25*sin(uDrift.z*.9 + aFlake.w*40.), -uDrift.y*speed);
-  p = (fract((p - uSeen.xy)/room) - .5)*room; p += position.xy*speed*.075; gl_Position = vec4(p/uSeen.zw, 0., 1.); if (vShown <= 0.) gl_Position = vec4(2.); }`, paint, this.values, over));
+  p = (fract((p - uSeen.xy)/room) - .5)*room; p += position.xy*speed*.075*(1. + uSnows*(.25 + 1.3*aFlake.z*aFlake.z)); gl_Position = vec4(p/uSeen.zw, 0., 1.); if (vShown <= 0.) gl_Position = vec4(2.); }`, paint, this.values, over));
     const blown = make(PUFFS * EACH);
     blown.setAttribute('aSpot', new THREE.InstancedBufferAttribute(this.spots, 4)); blown.setAttribute('aShown', new THREE.InstancedBufferAttribute(this.shown, 1));
     this.blown = new THREE.Mesh(blown, custom(/* glsl */`in vec4 aSpot; in float aShown; uniform vec4 uSeen; out vec2 vAt; out float vShown;
@@ -41,9 +43,10 @@ void main() { vAt = position.xy*2.; vShown = aShown; gl_Position = vec4((aSpot.x
     // Up close, flakes would cover the words of a small ruin.
     this.group.visible = !breeze.still && v < 41 && carved.read === null;
     if (!this.group.visible) return;
-    const blow = breeze.at(u), up = Math.min(1, Math.max(0.12, (26 - v) / 34)) * Math.min(1, Math.max(0, (41 - v) / 5));
-    uDrift.value.x += seconds * (0.55 + blow * 4.6); uDrift.value.y += seconds * (0.95 + blow * 0.3); uDrift.value.z += seconds;
-    uMany.value = Math.min(1, up * (0.3 + wide * tall / 900) * (1 + blow * 0.9));
+    const blow = breeze.at(u), snows = snowfall.much * SKY.uRain.value, up = Math.min(1, Math.max(0.12, (26 - v) / 34)) * Math.min(1, Math.max(0, (41 - v) / 5));
+    uDrift.value.x += seconds * (0.55 + blow * 4.6); uDrift.value.y += seconds * (0.95 + blow * 0.3 + snows * 0.5); uDrift.value.z += seconds;
+    uMany.value = Math.min(1, up * (0.3 + wide * tall / 900) * (1 + blow * 0.9) + snows * 0.5);
+    this.values.uSnows.value = snows; this.flakes.geometry.instanceCount = FLAKES + Math.round(MORE * snows);
     if (blow > 0.35) for (let i = 0; i < 4 && puffs.length < PUFFS; i++) {
       const a = u + (Math.random() * 1.15 - 0.65) * wide, b = v + (Math.random() - 0.5) * tall / SIN * 1.1;
       if (snowIn(a, b)) puffs.push({ u: a, s: highIn(a, b) * COS - b * SIN + 0.08, age: 0, long: 0.9 + Math.random() * 0.9, size: 0.5 + Math.random() * 0.7, wave: Math.random() * 6, grains: Array.from({ length: GRAINS }, () => [Math.random() * 1.6 - 0.8, Math.random() * 0.34 - 0.05, 0.5 + Math.random()] as const) });
