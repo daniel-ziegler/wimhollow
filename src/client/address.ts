@@ -4,35 +4,49 @@ import { isLone } from '../rules/lone-worlds';
 import { ADVENTURES, HOME, isSharedWorld, isWorldName, type WorldName } from '../rules/lands';
 import { takesNotes } from '../rules/notes';
 import { SPIRIT } from '../rules/spirit';
-import { AHEAD, FRESH_CAMPS } from './fresh-camps';
+import { FRESH_CAMPS } from './fresh-camps';
 import { FRESH_REST } from './fresh-rest';
 import { FRESH_SCREENS } from './fresh-screens';
 import { FRESH_TONIGHT } from './fresh-tonight';
+import { marks, takeMarksIn } from './marks';
+import { ONE_LIST, waitsFor, type Page } from './one-list';
+import { inList, inOrder } from './phone-list';
 import { TEST_LINKS } from './test-links';
 
 const typed = new URLSearchParams(__TRY__ || __LINK__ || location.search);
 // The Snufferer's old link opens the boss that took its place.
 if (typed.get('test') === 'snufferer') typed.set('test', 'pandragon');
-/** Shorter lists that work like the one for everything else: /?test=screens for windows and menus alone, and /?test=tonight for what one night brought. */
-const SHORT = { screens: FRESH_SCREENS, tonight: FRESH_TONIGHT }, named = typed.get('test'), short = named === 'screens' || named === 'tonight' ? named : null;
-/** What this browser has answered of all lists, as ui/answered.ts keeps it. */
-const answers = (): string[] => { try { return JSON.parse(localStorage.getItem('wimhollow-tests-answered') ?? '[]') as string[]; } catch { return []; } };
-function restOf(): (typeof FRESH_REST)[number] | null {
+/** The addresses of single lines. Each list had a page of its own once, so the plain ones lead into the one list. */
+const PAGES = ['rest', 'screens', 'tonight', 'craft'] as const, LINES = { rest: [...FRESH_REST, ...FRESH_CAMPS], screens: FRESH_SCREENS, tonight: FRESH_TONIGHT };
+type Opens = (typeof FRESH_REST)[number];
+/** Whether the plain link chose what this page is about, and nobody asked for that line by name. */
+let chose = false;
+/** Which line of the one list (one-list.ts) this page is about, if that is a page which the line itself describes. */
+function lineOf(): { page: Page; line: Opens } | null {
   const test = typed.get('test');
   if (__TRY__ || ALPHA || typed.has('alpha') || test === null) return null;
-  const done = answers(), waits = (f: { readonly id: string; readonly round?: number; readonly old?: true }) => !f.old && !done.some(d => d.startsWith(`${f.id} `) && Number(d.slice(f.id.length + 1)) >= (f.round ?? 0));
-  // The camps stand first in the list for combat, so its plain link opens one of them while any waits, unless something of the usual page comes before them.
-  if (short) return SHORT[short].find(f => f.id === typed.get('item')) ?? SHORT[short].find(waits) ?? SHORT[short][0] ?? null;
-  if (test !== 'rest') return FRESH_CAMPS.find(f => f.id === test) ?? (test === 'feel' && typed.size === 1 && !AHEAD.some(waits) ? FRESH_CAMPS.find(waits) ?? null : null);
-  return [...FRESH_REST, ...FRESH_CAMPS].find(f => f.id === typed.get('item')) ?? FRESH_REST.find(waits) ?? FRESH_REST.find(f => !f.old) ?? null;
+  takeMarksIn();
+  const camp = FRESH_CAMPS.find(f => f.id === test);
+  if (camp) return { page: 'camp', line: camp };
+  const on = PAGES.find(p => p === test), item = typed.get('item'), named = on && on !== 'craft' && item !== null ? LINES[on].find(f => f.id === item) : undefined;
+  if (named) return { page: on!, line: named };
+  // The plain links open the first line that waits: of the kind that the link names, or else of all. Gathering and crafting is a place to try things too, so its link stays there.
+  if (on === 'craft' || !(test === 'feel' && typed.size === 1) && !on) return null;
+  const done = marks(), waits = inOrder(ONE_LIST.filter(f => inList(f) && waitsFor(f, done))), first = waits.find(f => f.page === on) ?? waits[0];
+  typed.delete('item'); chose = true;
+  if (!first || first.page === 'feel') { typed.set('test', 'feel'); return null; }
+  if (first.page === 'craft') { typed.set('test', first.id); return null; }
+  return { page: first.page, line: (first.page === 'camp' ? FRESH_CAMPS : LINES[first.page]).find(f => f.id === first.id)! };
 }
-const rest = restOf();
+const about = lineOf(), rest = about?.line ?? null;
 /** The line of fresh-rest.ts, fresh-screens.ts, fresh-tonight.ts or fresh-camps.ts that this page is about, or null everywhere else. The page is then exactly what that line opens, with the bar of the list at the top. */
 export const REST: string | null = rest?.id ?? null;
-/** Whether that is a camp, which belongs to the list for combat. */
-export const IN_COMBAT = !!rest && !short && FRESH_CAMPS.includes(rest);
-/** Which of the shorter lists it belongs to, if any. */
-export const IN_SHORT = rest && short;
+/** That line, if the plain link chose it and nobody asked for it by name. */
+export const CHOSEN = chose ? rest?.id ?? '' : '';
+/** Whether that is a camp. */
+export const IN_COMBAT = about?.page === 'camp';
+/** Whether it is one of those that say all in the bar's one line: a window, or a line for one morning. */
+export const IN_SHORT = about?.page === 'screens' || about?.page === 'tonight' ? about.page : null;
 /** Whether it is about a window, so that the bar stays while that is open. */
 export const ON_WINDOW = !!rest && FRESH_SCREENS.some(f => f.id === rest.id);
 const said = rest ? new URLSearchParams([...new URLSearchParams(rest.opens), ...[...typed].filter(([key]) => key !== 'test' && key !== 'item')]) : typed;
@@ -55,6 +69,10 @@ export const TEST: string | null = __TRY__ ? null : given.get('test');
 export const PUZZLE: string | null = given.get('puzzle');
 /** The stage of the game that this page begins at (rules/features/stages.ts), with a menu of all of them: ?stages, or ?stage=canoe. null everywhere else. '' is the first. */
 export const STAGE: string | null = !__TRY__ && TEST === null && (given.has('stages') || given.has('stage')) ? given.get('stage') ?? '' : null;
+/** Whether this page, which plays in the browser alone, still tells how smoothly it runs (speed-watch.ts): what the team tries online, without a name. Never what a program opened. */
+export const TEAMS_SPEED = OURS && !__TRY__ && location.protocol === 'https:' && !navigator.webdriver;
+/** What such a page is called in those reports, where others have the name of their world. */
+export const SPEED_PAGE = (TEST !== null ? `?test=${REST ?? TEST}` : STAGE !== null ? `?stage=${STAGE}` : 'alone').slice(0, 20);
 /** The world for friends that this page opens (friends.ts): ?friends=its-id. null everywhere else. */
 export const FRIENDS: string | null = AS_ALPHA && TEST === null && STAGE === null ? given.get('friends') : null;
 /** Whoever tries something in a saved world goes straight into it: ?alpha&skip. */

@@ -20,6 +20,8 @@ const FILES: Record<string, string> = import.meta.glob('./*.webp', { eager: true
 type Frame = readonly [number, number, number, number];
 /** The corners of a box as they are in drawing.json: x, then y, then z. */
 const SIDES = [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3];
+/** The time for the water in them, in seconds. features/small-ruins.ts sets it. */
+export const FLOWS = { value: 0 };
 const flat = (points: readonly (readonly number[])[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points.flat().map(v => v / 100), 3));
 
 export class Ruin {
@@ -29,13 +31,15 @@ export class Ruin {
   private readonly paints: THREE.ShaderMaterial[] = [];
   private readonly words: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private gone = false;
+  /** Has water, and so a third picture of how far each point of it is from the edge. */
+  private get wet() { return FILES[`./${this.of.id}-water.webp`] !== undefined; }
   private asked = false;
   constructor(readonly of: SmallRuin) {
     const { group } = this, { id, x, z } = of, d = this.drawing = DRAWINGS[id]!, [left, low, right, high] = d.frame as Frame;
     group.position.set(x, heightAt(x, z), z); group.visible = false;
     const card = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([[left, low], [right, low], [right, high], [left, high]].flatMap(([a, b]) => new THREE.Vector3().addScaledVector(RIGHT, a!).addScaledVector(UP, b!).toArray()), 3)).setIndex([0, 1, 2, 0, 2, 3]);
-    const paint = inkPicture({ right: RIGHT, up: UP, middle: group.position, frame: d.frame as Frame }, { ...marks(SOLID), defines: { NEAR } });
-    Object.assign(paint.uniforms, { uNear: { value: null }, uFrom: { value: LOOK_FROM } });
+    const paint = inkPicture({ right: RIGHT, up: UP, middle: group.position, frame: d.frame as Frame }, { ...marks(SOLID), defines: { NEAR, ...(this.wet && { WATER: 1 }) } });
+    Object.assign(paint.uniforms, { uNear: { value: null }, uFrom: { value: LOOK_FROM }, uWater: { value: null }, uTime: FLOWS });
     const shade = new THREE.Mesh(flat(d.shades.flatMap(box => SIDES.map(i => box.slice(i * 3, i * 3 + 3)))), shadow);
     this.words = new THREE.Mesh(flat(d.front).setIndex([0, 1, 2, 0, 2, 3]), inkPicture({ right: RIGHT, up: UP, middle: group.position, frame: d.close as Frame }, { transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: { FADES: 1 } }));
     this.words.material.uniforms.uShow = { value: 0 }; this.words.visible = false; this.words.renderOrder = 1;
@@ -44,12 +48,12 @@ export class Ruin {
     group.add(new THREE.Mesh(card, paint), shade, this.words); this.paints.push(paint, this.words.material);
     void this.load(paint);
   }
-  private async fetch(what: 'color' | 'near' | 'read') { const t = await decoded(FILES[`./${this.of.id}-${what}.webp`]!, what !== 'near', true); if (what === 'near') { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } else { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; } this.pictures.push(t); return t; }
+  private async fetch(what: 'color' | 'near' | 'read' | 'water') { const t = await decoded(FILES[`./${this.of.id}-${what}.webp`]!, what === 'color' || what === 'read', true); if (what === 'near' || what === 'water') { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } else { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; } this.pictures.push(t); return t; }
   private async load(paint: THREE.ShaderMaterial) {
-    const [color, near] = await Promise.all([this.fetch('color'), this.fetch('near')]);
-    await onChip([color, near]);
+    const [color, near, water] = await Promise.all([this.fetch('color'), this.fetch('near'), this.wet ? this.fetch('water') : null]);
+    await onChip(water ? [color, near, water] : [color, near]);
     if (this.gone) { this.dispose(); return; }
-    paint.uniforms.uPicture!.value = color; paint.uniforms.uNear!.value = near; this.group.visible = true;
+    paint.uniforms.uPicture!.value = color; paint.uniforms.uNear!.value = near; paint.uniforms.uWater!.value = water; this.group.visible = true;
   }
   /** Fetches the sharp picture, once somebody comes close. */
   async prepare() {

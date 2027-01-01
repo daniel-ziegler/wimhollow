@@ -5,10 +5,10 @@ import type { Thing } from '../rules/things';
 import type { Game } from './game';
 import { clamp } from '../rules/numbers';
 
-/** since: by this page's clock. let: when they let go of it, and it sinks back. out: when it came out. */
-export interface Pull { thing: number; since: number; let?: number; out?: number }
+/** since: by this page's clock. takes: how long it is shown to take, which is shorter for a friend who was still on the way when it began. let: when they let go of it, and it sinks back. out: when it came out. */
+export interface Pull { thing: number; since: number; takes?: number; let?: number; out?: number }
 /** How long a plant sinks back that was let go, and how long people stay bent over one that is out, in milliseconds. */
-export const SINKS_MS = 220, RISES_MS = 380;
+export const SINKS_MS = 220, RISES_MS = 270;
 
 class Pulls {
   /** Whether plants are pulled in this world. */
@@ -27,7 +27,9 @@ class Pulls {
     const mine = this.by.get(who);
     if (mine?.thing === thing && !mine.let && !mine.out) return;
     if (mine && !mine.out && this.hands.get(mine.thing) === who) this.hands.delete(mine.thing);
-    this.by.set(who, { thing, since: performance.now() }); this.hands.set(thing, who);
+    // A friend takes hold once they are shown to be there.
+    const person = this.game.people.get(who), late = Math.min(PULL.takes / 2, person ? this.game.arrival(person).ms : 0);
+    this.by.set(who, { thing, since: performance.now() + late, takes: PULL.takes - late }); this.hands.set(thing, who);
   }
   letGo(who: number, thing?: number) { const mine = this.by.get(who); if (mine && !mine.let && !mine.out && (thing === undefined || mine.thing === thing)) mine.let = performance.now(); }
   hear(news: PullNews) {
@@ -48,9 +50,9 @@ class Pulls {
   stateOf(thing: number, now = performance.now()): { up: number; long: number; way: number; lean: number; done: number } | null {
     const who = this.hands.get(thing), pull = who === undefined ? undefined : this.by.get(who), by = who === undefined ? undefined : this.game.people.get(who)?.shown, at = this.game.land.things.get(thing);
     if (!pull || pull.thing !== thing || !by) return null;
-    const ms = (pull.let ?? pull.out ?? now) - pull.since, done = clamp(ms / PULL.takes), back = pull.let ? 1 - clamp((now - pull.let) / SINKS_MS) : 1, give = heave(done);
+    const ms = (pull.let ?? pull.out ?? now) - pull.since, done = clamp(ms / (pull.takes ?? PULL.takes)), back = pull.let ? 1 - clamp((now - pull.let) / SINKS_MS) : 1, give = heave(done);
     const way = at ? Math.atan2(by.x - at.x, by.z - at.z) : 0;
-    return { done, up: 0.62 * give * back, long: 0.24 * give * back, way, lean: (0.06 + 0.5 * give) * clamp(ms / 260) * back };
+    return { done, up: 0.62 * give * back, long: 0.24 * give * back, way, lean: (0.06 + 0.5 * give) * clamp(ms / 180) * back };
   }
 }
 /** How hard somebody pulls, from 0 to 1. They take hold once, then lean back more and more without ever easing off, and the last bit goes fastest. */

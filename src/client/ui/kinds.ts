@@ -7,6 +7,7 @@
 import { itemInfo, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 import { isPatch, elementOf, pieceOf, type Cell } from '../../rules/patchwork';
 import { isWire, wireAlone } from './wire';
+import { cutOut } from './element-shapes';
 import { ELEMENTS, NIGHT, outlineOf, trimOf, typeOf } from './patch-shapes';
 import { sews } from './stats';
 import { classOf } from './item-class';
@@ -78,14 +79,16 @@ export function around(cells: readonly Cell[], size: number, gap: number, round:
 /** A patch of cloth in the middle of 100 by 100. Outlined, it is only its thread, for a recipe that nobody made yet. */
 function patch(item: ItemId, outline: boolean): string {
   const { cells } = pieceOf(item)!, wide = Math.max(...cells.map(c => c[0])) + 1, tall = Math.max(...cells.map(c => c[1])) + 1, size = 96 / Math.max(wide, tall), [color, thread] = clothOf(item);
+  const element = elementOf(item);
+  if (element) return [['#5d4349', 9], [color, 3]].map(([c, more]) => cutOut(element, [{ x: 50, y: 50, size: 82 }], Number(more), String(c))).join('');
   if (isWire(item)) { const big = Math.max(wide, tall); return `<g transform="translate(${50 - wide * size / 2} ${50 - tall * size / 2})" ${outline ? 'opacity=".6"' : ''}>${wireAlone(cells, size, null, big > 1 ? 1.5 : 1)}</g>`; }
-  // Elements and spells have a deep color, on which the weave would only be noise.
-  const woven = !['element', 'spell'].includes(typeOf(item)), big = Math.max(wide, tall), edge = outlineOf(item, cells, size, 1.5), inner = typeOf(item) === 'element' ? around(cells, size, size * 0.17, size * 0.17) : '', sewn = around(cells, size, inner ? size * 0.17 : big > 2 ? 6 : size * 0.13, size * 0.15);
+  // Spells have a deep color, on which the weave would only be noise.
+  const woven = typeOf(item) !== 'spell', big = Math.max(wide, tall), edge = outlineOf(item, cells, size, 1.5), sewn = around(cells, size, big > 2 ? 6 : size * 0.13, size * 0.15);
   // A seam between two squares, so that people can count the pockets.
   const seams = cells.flatMap(([x, y]) => [[1, 0], [0, 1]].flatMap(([dx, dy]) => (cells.some(c => c[0] === x + dx! && c[1] === y + dy!) ? [`M${(x + dx!) * size + dy! * 9} ${(y + dy!) * size + dx! * 9}${dx ? 'v' : 'h'}${size - 18}`] : []))).join('');
   const dashes = `stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round" fill="none"`;
   return `<g transform="translate(${50 - wide * size / 2} ${50 - tall * size / 2})">${outline ? `<path d="${edge}" fill="#fff" fill-opacity=".13"/><path d="${around(cells, size, 3, size * 0.18)}${seams}" stroke="#fbf3dc" opacity=".75" ${dashes}/>`
-    : `<pattern id="small-weave" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0h4v4h-4zM4 4h4v4h-4z" fill="#fff" fill-opacity=".34"/><path d="M4 0h4v4h-4zM0 4h4v4h-4z" fill="#6b4a34" fill-opacity=".1"/></pattern><path d="${edge}" fill="${color}"/><path d="${edge}" fill="${woven ? 'url(#small-weave)' : 'none'}" stroke="${SOFT}" stroke-width="3.4" stroke-linejoin="round"/>${inner && `<path d="${inner}" fill="${ELEMENTS[elementOf(item)!].cloth}"/>`}<path d="${sewn}${seams}" stroke="${thread}" ${dashes}/>${trimOf(item, cells, size, SOFT)}`}</g>`;
+    : `<pattern id="small-weave" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0h4v4h-4zM4 4h4v4h-4z" fill="#fff" fill-opacity=".34"/><path d="M4 0h4v4h-4zM0 4h4v4h-4z" fill="#6b4a34" fill-opacity=".1"/></pattern><path d="${edge}" fill="${color}"/><path d="${edge}" fill="${woven ? 'url(#small-weave)' : 'none'}" stroke="${SOFT}" stroke-width="3.4" stroke-linejoin="round"/><path d="${sewn}${seams}" stroke="${thread}" ${dashes}/>${trimOf(item, cells, size, SOFT)}`}</g>`;
 }
 const MEDAL = `<path d="M${Array.from({ length: 24 }, (_, i) => { const a = i / 24 * Math.PI * 2, r = i % 2 ? 41 : 48; return `${(50 + Math.sin(a) * r).toFixed(1)} ${(50 - Math.cos(a) * r).toFixed(1)}`; }).join('L')}Z" fill="#f3b93c" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><circle cx="50" cy="50" r="35" fill="#8476cf" stroke="${INK}" stroke-width="2.5"/>`;
 
@@ -108,7 +111,8 @@ const made = new Map<string, string>();
 /** The layers of a picture as a CSS background, from the front to the back. Null for what is plain. */
 export function layers(item: ItemId, url: string, outline: boolean): string | null {
   const key = `${item} ${outline} ${rareNow(item)}`, kind = kindOf(item), rare = kind !== 'boss' && isMarked(item);
-  if (!rare && (kind === 'material' || kind === 'tool')) return null;
+  // An element is its own shape, without cloth around it.
+  if (!rare && (kind === 'material' || kind === 'tool' || elementOf(item))) return null;
   if (!made.has(key)) {
     const art = (size: number) => `url('${url}') center/${size}% no-repeat`, { wear } = itemInfo(item);
     const cells = pieceOf(item)?.cells ?? [], flat = cells.length === 2, corner = cells.length === 3 && cells.some(c => c[0]) && cells.some(c => c[1]) || cells.length === 4 && cells.some(c => c[0] === 2);

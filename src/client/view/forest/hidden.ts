@@ -1,6 +1,6 @@
 // Finds the parts of a tree or bush that nobody can ever see, because nearer leaves hide them. The camera never turns, so that is known when a shape is made.
 import * as THREE from 'three';
-import { ACROSS, DOWN } from './stamps';
+import { ACROSS, DOWN, STAMPS } from './stamps';
 
 const DOTS = 28; // points of the picture along each tile
 const MASK = 64; // points along a stamp
@@ -9,10 +9,14 @@ const DEEPEST = 12; // how far from its edge a point can count, in the same poin
 const SWAY = 0.07;
 const FAR = 1e9;
 
+/** What a worker needs to know of the stamps, which it can't read itself: the points of each, by its place on the sheet. */
+export type Stamped = ReadonlyMap<number, Uint8Array>;
 /** Which points of a stamp have anything drawn on them. */
 export class Masks {
-  private readonly known = new Map<number, Uint8Array>();
-  constructor(private readonly sheet: CanvasImageSource & { width: number; height: number }) {}
+  private readonly known: Map<number, Uint8Array>;
+  constructor(private readonly sheet: (CanvasImageSource & { width: number; height: number }) | null, known: Stamped = new Map()) { this.known = new Map(known); }
+  /** All that treetops and bushes are made of. */
+  forLeaves(): Stamped { for (const name of ['leaves', 'solid', 'dots', 'platter'] as const) this.of(STAMPS.indexOf(name)); return this.known; }
   of(cell: number) {
     let mask = this.known.get(cell);
     if (!mask) this.known.set(cell, mask = this.read(cell));
@@ -20,6 +24,7 @@ export class Masks {
   }
   /** For each point: 0 where the stamp is clear, and otherwise how many points further in from its edge it is, up to DEEPEST, plus one. */
   private read(cell: number) {
+    if (!this.sheet) throw new Error(`Nobody sent the stamp ${cell}`);
     const page = document.createElement('canvas'), wide = this.sheet.width / ACROSS, tall = this.sheet.height / DOWN;
     page.width = page.height = MASK;
     const g = page.getContext('2d', { willReadFrequently: true })!;

@@ -5,6 +5,8 @@ import leatherBoot from './items/parts/leather_boot.webp';
 import cloverBoot from './items/parts/clover_boot.webp';
 import emberBoot from './items/parts/ember_boot.webp';
 import type { ItemId } from '../../rules/items';
+import { spotsIn } from '../../rules/patch-spots';
+import { signsOn } from './element-shapes';
 import { typeOf } from './patch-shapes';
 import { clothUrl } from './pictures';
 
@@ -18,20 +20,19 @@ export function shapedArt(placed: Placed, cells: readonly Cell[] = cellsOf(place
   const mid = (i: number) => [(cells[i]![0] + 0.5) * q, (cells[i]![1] + 0.5) * q] as const;
   const part = (url: string, i: number, full: number, down = 0) => { const [x, y] = mid(i), size = full * scale; return `<image href="${url}" x="${x - size / 2}" y="${y - size / 2 + down}" width="${size}" height="${size}"/>`; };
   // Along the middle of their squares. They point up at first. Pointing left they are mirrored, so that the face is not upside down.
+  // With places for patches they are a bit shorter, so that one at an end covers nothing of it.
   const long = LONG[placed.item];
   if (long) {
-    const [ax, ay] = mid(0), [bx, by] = mid(long - 1), wide = q * (long - 0.45) * (0.4 + 0.6 * scale);
+    const [ax, ay] = mid(0), [bx, by] = mid(long - 1), wide = q * (long - 0.45) * (0.4 + 0.6 * scale) * (spotsIn(placed.item) ? 0.88 : 1);
     return `<image href="${PARTS[`./items/parts/${placed.item}.webp`]}" x="${-wide / 2}" y="${-wide / 2}" width="${wide}" height="${wide}" transform="translate(${(ax + bx) / 2} ${(ay + by) / 2}) ${placed.turn === 3 ? 'scale(-1 1)' : `rotate(${placed.turn * 90 - 90})`}"/>`;
   }
-  // An element is its own sign, as large as its cloth has room for.
-  if (elementOf(placed.item) && cells.length === 1) return part(clothUrl(placed.item)!, 0, q * 0.84);
-  // A greater one is three of its sign in a row, the middle one in front.
-  if (elementOf(placed.item) && cells.length === 2) { const [ax, ay] = mid(0), [bx, by] = mid(1), url = clothUrl(placed.item)!, sign = (at: number, size: number) => `<image href="${url}" x="${ax + (bx - ax) * at - size / 2}" y="${ay + (by - ay) * at - size / 2}" width="${size}" height="${size}"/>`; return sign(-0.08, q * 0.6) + sign(1.08, q * 0.6) + sign(0.5, q * 0.84); }
+  // An element is its own sign, on a shape cut out for it (element-shapes.ts).
+  if (elementOf(placed.item)) { const url = clothUrl(placed.item)!; return signsOn(cells, q).map(({ x, y, size }) => `<image href="${url}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"/>`).join(''); }
   if (typeOf(placed.item) === 'spell') return part(clothUrl(placed.item)!, 0, q * 0.76);
   switch (placed.item) {
     // A cherry on each square. They stay upright.
     case 'twin_cherry': return `${part(cherry, 0, q * 0.7, 1)}${part(cherry, 1, q * 0.7, 1)}`;
-    case 'leather_boots': case 'clover_boots': case 'ember_clogs': { const url = { leather_boots: leatherBoot, clover_boots: cloverBoot, ember_clogs: emberBoot }[placed.item]; return part(url, 0, q * 0.72) + part(url, 1, q * 0.72); }
+    case 'leather_boots': case 'clover_boots': case 'ember_clogs': { const url = { leather_boots: leatherBoot, clover_boots: cloverBoot, ember_clogs: emberBoot }[placed.item]; const down = spotsIn(placed.item) ? q * 0.1 : 0; return part(url, 0, q * 0.72, down) + part(url, 1, q * 0.72, down); }
     // Its two arms point where it passes things on to, so it turns along.
     case 'forked_twig': { const [x, y] = mid(0), wide = q * 0.72; return `<image href="${clothUrl(placed.item)}" x="${x - wide / 2}" y="${y - wide / 2}" width="${wide}" height="${wide}" transform="rotate(${placed.turn * 90} ${x} ${y})"/>`; }
     // This one has a picture as large as its squares, which turns along.

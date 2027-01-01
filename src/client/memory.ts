@@ -16,3 +16,8 @@ export function beginMemory(game: Game): boolean {
   stateOf(game).begins?.();
   return true;
 }
+
+/** When his last words about it are over, in performance.now(). Whoever sees it in a city that friends have rebuilt already is at the end of the story right after it, and that waits for them. */
+const saidAt = new WeakMap<Game, number>();
+export const speaksOfMemory = (game: Game, until: number) => { saidAt.set(game, until); };
+export const memorySaid = (game: Game): number => saidAt.get(game) ?? 0;

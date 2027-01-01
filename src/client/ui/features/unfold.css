@@ -64,3 +64,5 @@ body:has(#hud.unfolds) #rare-switch { z-index: 29; }
 #hud #hotbar .top-row.both .deeds button { padding-inline: .42rem; }
 @media (max-width: 1180px), (max-height: 720px) { #hotbar .top-row.both .seed-rows { flex-direction: column; align-items: flex-start; } }
 #hud#hud#hud #hotbar .seed-row.wide { flex-wrap: wrap; row-gap: calc(8 * var(--p)); }
+/* No keys to press there. */
+.by-touch #hud#hud#hud#hud #hotbar .unfold kbd { display: none; }

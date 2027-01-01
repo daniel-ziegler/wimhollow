@@ -32,7 +32,7 @@ export function verdictOf(slowest: number, stops: number): Verdict {
 }
 const SAYS: Record<Verdict, string> = { WELL: 'Wimhollow runs well on this computer.', PLAYABLE: 'Wimhollow is playable on this computer, but not smooth everywhere.', 'TOO SLOW': 'Wimhollow is too slow on this computer.' };
 
-interface Step { name: string; at: Subbiome['at'] | null; lasts: number; /** A fight, with so many friends in it. */ friends?: number; counts: boolean; pictures: Picture[]; /** How plain the picture was at the end, from 1, the finest. */ level: number }
+interface Step { name: string; at: Subbiome['at'] | null; lasts: number; /** A fight, with so many friends in it. */ friends?: number; counts: boolean; pictures: Picture[]; /** How sharp the picture was at the end, of 100. */ sharp: number }
 
 export class SpeedCheck {
   private readonly card = document.createElement('section');
@@ -56,7 +56,7 @@ export class SpeedCheck {
   private get running() { return this.at >= 0; }
 
   private start() {
-    const { game } = this.app, spots = subbiomesOn(game.land, game.gear), step = (name: string, at: Step['at'], lasts: number, more: Partial<Step> = {}): Step => ({ name, at, lasts, counts: true, pictures: [], level: 1, ...more });
+    const { game } = this.app, spots = subbiomesOn(game.land, game.gear), step = (name: string, at: Step['at'], lasts: number, more: Partial<Step> = {}): Step => ({ name, at, lasts, counts: true, pictures: [], sharp: 100, ...more });
     const start = { x: game.land.map.spawn.x, z: game.land.map.spawn.z };
     this.steps = [step('Getting ready', null, BEGINS_MS, { counts: false }),
       ...(ONLY_FIGHTS ? [] : PLACES).flatMap(name => { const spot = spots.find(s => s.name === name); return spot ? [step(name.replace(/^The /, ''), spot.at, WALKS_MS)] : []; }),
@@ -90,7 +90,7 @@ export class SpeedCheck {
       if (waited < ARRIVES_MS || (this.view.forest?.missing && waited < LONGEST_ARRIVAL_MS)) return;
       this.measuring = now; this.stood = { ...this.app.game.position, at: now };
       if (step.friends !== undefined) { this.app.ask('testing', { fighters: step.friends }); this.came = 0; this.comes = now; }
-    } else if (now - this.measuring > step.lasts) { step.level = this.quality.level + 1; this.punch(false); this.next(); }
+    } else if (now - this.measuring > step.lasts) { step.sharp = this.quality.sharp; this.punch(false); this.next(); }
     else if (step.friends !== undefined) this.fight(now);
   }
 
@@ -149,14 +149,14 @@ export class SpeedCheck {
   private result(): { verdict: Verdict; short: string; report: string } {
     const counted = this.steps.filter(s => s.counts && s.pictures.length), paces = counted.map((step): [Step, Pace] => [step, paceOf(step.pictures)]), all = paceOf(counted.flatMap(s => s.pictures));
     const slowest = paces.reduce((a, b) => (b[1].rate < a[1].rate ? b : a)), gaps = counted.flatMap(s => s.pictures.map(p => p.gap)), minutes = gaps.reduce((a, b) => a + b, 0) / 60_000;
-    const stops = Math.round(gaps.filter(g => g > STOP_MS).length / minutes), level = Math.max(...counted.map(s => s.level)), verdict = verdictOf(Math.round(slowest[1].rate), stops);
+    const stops = Math.round(gaps.filter(g => g > STOP_MS).length / minutes), sharp = Math.min(...counted.map(s => s.sharp)), verdict = verdictOf(Math.round(slowest[1].rate), stops);
     const chip = chipName(this.view.renderer.getContext() as WebGL2RenderingContext), kind = { software: 'none in use', 'built-in': 'built in', other: 'separate or unknown' }[chipKind(chip)];
     const loaded = Math.round(this.loadedAfter / 1000), { deviceMemory } = navigator as { deviceMemory?: number };
     // Short enough to read out on the phone.
-    const short = `${verdict}: ${Math.round(all.rate)} pictures a second, ${Math.round(slowest[1].rate)} at the slowest, ${stops} ${stops === 1 ? 'stop' : 'stops'} a minute, picture ${level} of 4, ready after ${loaded} seconds`;
+    const short = `${verdict}: ${Math.round(all.rate)} pictures a second, ${Math.round(slowest[1].rate)} at the slowest, ${stops} ${stops === 1 ? 'stop' : 'stops'} a minute, picture ${sharp}% sharp, ready after ${loaded} seconds`;
     const row = (name: string, p: Pace, l: number) => `${name.padEnd(22)}${p.rate.toFixed(0).padStart(5)}${ms(p.slow).padStart(10)}${ms(p.worst).padStart(10)}${ms(p.code).padStart(10)}${ms(p.chip).padStart(10)}${String(l).padStart(9)}`;
     return { verdict, short, report: ['Wimhollow speed test', short, '',
-      `${''.padEnd(22)}${'fps'.padStart(5)}${'slow'.padStart(10)}${'slowest'.padStart(10)}${'code'.padStart(10)}${'chip'.padStart(10)}${'picture'.padStart(9)}`, ...paces.map(([s, p]) => row(s.name, p, s.level)), '',
+      `${''.padEnd(22)}${'fps'.padStart(5)}${'slow'.padStart(10)}${'slowest'.padStart(10)}${'code'.padStart(10)}${'chip'.padStart(10)}${'picture'.padStart(9)}`, ...paces.map(([s, p]) => row(s.name, p, s.sharp)), '',
       'fps: pictures a second. slow: 1 picture in 20 takes longer. stops: pictures over 100 ms. code: the game’s own code. chip: the graphics chip. picture: 1 is the finest, 4 the plainest.',
       `Picture quality in the menu: ${this.quality.pick}`, `Slowest place: ${slowest[0].name}`, `Graphics chip: ${kind}`,
       `Processor threads: ${navigator.hardwareConcurrency || 'unknown'}, memory: ${deviceMemory ? `${deviceMemory} GB or more` : 'unknown'}`, ...device(this.view)].join('\n') };

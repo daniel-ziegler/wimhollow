@@ -63,3 +63,5 @@
 #split.at-slot .amount { gap: .45rem; }
 #split.at-slot input { height: 2.1rem; }
 #split.at-slot .go { min-height: 2.4rem; border-width: 2.5px; font-size: 1.1rem; }
+/* The sign of a door nearby would show between the chest and your own rows. What was in a chest stays in the page after it is closed, so ask for an open one. */
+#hud:has(#bag:not([hidden]) .chest:not([hidden]) .crate) > .over { visibility: hidden; }

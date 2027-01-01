@@ -30,6 +30,8 @@ const alpha = !!process.env.ALPHA || branch === 'alpha';
 const pull = alpha ? null : newestPull();
 /** When this version was made. A page with a later one has everything that an earlier one had. */
 const made = Date.now();
+/** A test copy, such as `dev`: nobody's saved world is there. Cloudflare builds it, but it is neither the live game nor the prototype nor the alpha. */
+const isCopy = !alpha && !['', 'main', 'prototype'].includes(branch);
 /** What was merged lately, for the lists on the pages for trying things. */
 const merged = alpha ? [] : mergedLately();
 
@@ -74,9 +76,9 @@ const versionFile: Plugin = {
   name: 'version-file',
   async generateBundle() {
     // What is new on ?test=feel, so that a page from before can say it.
-    const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts'), { module: { FRESH_CRAFT } } = await runnerImport<typeof import('./src/client/fresh-craft')>('./src/client/fresh-craft.ts'), { module: { FRESH_REST } } = await runnerImport<typeof import('./src/client/fresh-rest')>('./src/client/fresh-rest.ts'), { module: { FRESH_SCREENS } } = await runnerImport<typeof import('./src/client/fresh-screens')>('./src/client/fresh-screens.ts'), { module: { FRESH_TONIGHT } } = await runnerImport<typeof import('./src/client/fresh-tonight')>('./src/client/fresh-tonight.ts'), { module: { FRESH_CAMPS } } = await runnerImport<typeof import('./src/client/fresh-camps')>('./src/client/fresh-camps.ts');
+    const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts'), { module: { FRESH_CRAFT } } = await runnerImport<typeof import('./src/client/fresh-craft')>('./src/client/fresh-craft.ts'), { module: { FRESH_REST } } = await runnerImport<typeof import('./src/client/fresh-rest')>('./src/client/fresh-rest.ts'), { module: { FRESH_SCREENS } } = await runnerImport<typeof import('./src/client/fresh-screens')>('./src/client/fresh-screens.ts'), { module: { FRESH_CAMPS } } = await runnerImport<typeof import('./src/client/fresh-camps')>('./src/client/fresh-camps.ts');
     const names = (list: readonly { id: string; name: string; old?: true; round?: number }[]) => list.filter(f => !f.old).map(({ id, name, round }) => ({ id, name, round }));
-    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: alpha ? [] : names([...FRESH_CAMPS, ...FRESH]), craft: alpha ? [] : names(FRESH_CRAFT), rest: alpha ? [] : names(FRESH_REST), screens: alpha ? [] : names(FRESH_SCREENS), tonight: alpha ? [] : names(FRESH_TONIGHT), merged }) });
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: alpha ? [] : names([...FRESH_CAMPS, ...FRESH]), craft: alpha ? [] : names(FRESH_CRAFT), rest: alpha ? [] : names(FRESH_REST), screens: alpha ? [] : names(FRESH_SCREENS), merged }) });
   },
 };
 
@@ -84,7 +86,7 @@ const versionFile: Plugin = {
 const copyMayTell: Plugin = {
   name: 'copy-may-tell',
   writeBundle({ dir }) {
-    if (!dir || alpha || ['', 'main', 'prototype'].includes(branch)) return;
+    if (!dir || !isCopy) return;
     const file = join(dir, '_headers'), had = readFileSync(file, 'utf8'), now = had.replace("connect-src 'self'", "connect-src 'self' https://*.workers.dev");
     if (now === had) throw new Error('public/_headers has no connect-src to widen');
     writeFileSync(file, now);
@@ -99,10 +101,11 @@ const landAhead: Plugin = {
     const { module: { landFile } } = await runnerImport<typeof import('./src/server/land-file')>('./src/server/land-file.ts'), { module: { newWorldFile } } = await runnerImport<typeof import('./src/server/new-world')>('./src/server/new-world.ts'), { module: { HOME, MOVING_FROM, STAYED, WORLDS } } = await runnerImport<typeof import('./src/rules/lands')>('./src/rules/lands.ts');
     // The worlds with the longer first trail and with the divided land too, because people try things there.
     // Also the land where worlds stay that began earlier. Without its file such a world makes its land by itself, and runs into the time limit of the hosting.
-    const lands = [...new Set<import('./src/rules/lands').LandName>([WORLDS[HOME], WORLDS.intro, WORLDS.divided, STAYED, ...MOVING_FROM])].map(name => ({ kind: 'land', name, path: landFile(name) }) as const);
+    // There is one more of those with every new land, and together they took a minute of each build. A test copy has no old worlds, so it makes only the newest one. FEW_LANDS=1 does the same for a test, which would otherwise run into its time limit.
+    const lands = [...new Set<import('./src/rules/lands').LandName>([WORLDS[HOME], WORLDS.intro, WORLDS.divided, STAYED, ...(isCopy || process.env.FEW_LANDS ? MOVING_FROM.slice(-1) : MOVING_FROM)])].map(name => ({ kind: 'land', name, path: landFile(name) }) as const);
     // And what a new one of the world everyone plays in begins with, for whoever starts one for friends.
-    for (const [{ kind, name, path }, source] of await landsAhead(import.meta.dirname, { __ALPHA__: String(alpha) }, [...lands, { kind: 'new', name: HOME, path: newWorldFile(HOME) } as const])) {
-      this.emitFile({ type: 'asset', fileName: path.slice(1), source });
+    for (const [{ kind, name, path }, source] of await landsAhead(import.meta.dirname, { __ALPHA__: String(alpha) }, [...lands, { kind: 'new', name: HOME, path: newWorldFile(HOME) } as const, ...[WORLDS[HOME], STAYED].map(name => ({ kind: 'maps', name, path: null }) as const)])) {
+      if (path) this.emitFile({ type: 'asset', fileName: path.slice(1), source });
       if (name !== HOME && name !== WORLDS[HOME] && name !== STAYED) continue;
       // The page takes these as well, and the land where worlds stay that are older than the newest one (client/land-ahead.ts). Named after what is in them, so that a browser keeps them, and beside the scripts, because the lab's files come from there.
       const file = `assets/${kind}-${name}-${createHash('sha256').update(source).digest('hex').slice(0, 10)}.gz`, page = bundle['index.html'];

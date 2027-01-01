@@ -8,6 +8,7 @@ import type { Game } from '../game';
 import { CHIP_WARNING, chipKind, chipName, holdsBack, paceOf, type Meter, type Pace, type Picture } from '../speed';
 import { moment } from '../view/sky';
 import type { View } from '../view/view';
+import { openedIn } from './loading';
 import { lastLoss } from './lost';
 import './speed.css';
 
@@ -104,6 +105,7 @@ export class SpeedPanel {
       `Each frame: game code ${ms(pace.code)}, graphics chip ${ms(pace.chip)}`, `Held back by: ${holdsBack(pace)}`,
       `Drawn: ${big(render.calls)} draws, ${big(render.triangles)} triangles`,
       `Place: ${x.toFixed(1)}, ${z.toFixed(1)}${hollow ? ' in the Mushroom Hollow' : ''}, ${phaseAt(moment()).phase}, ${this.game.people.size} here, ${this.game.corrections} corrections`,
+      `Opening the page: ${openedIn()}`,
       ...device(this.view), ...lastLoss(), ...lastDrops(), ...lastFreezes(), ...(dark.length ? ['Dark moments, and changes of the picture’s size:', ...dark] : [])].join('\n');
   }
 }

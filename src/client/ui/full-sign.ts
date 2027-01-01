@@ -1,5 +1,6 @@
 // "Inventory full", for a moment: over your head, and in place of the number on the inventory's tab (unfold.css).
 import type { App } from './features/screen';
+import { overHeads } from './over-heads';
 import './full-sign.css';
 
 /** In milliseconds. */
@@ -9,7 +10,7 @@ let sign: HTMLElement | null = null, timer = 0;
 export function showFull(app: App) {
   const hud = document.getElementById('hud')!, { x, z } = app.game.position;
   // It stays in the page once made, because each new part of `#hud` makes the browser work out the looks of all of it again, mid-fight.
-  if (!sign) { sign = document.createElement('b'); sign.className = 'full-sign'; sign.setAttribute('role', 'status'); hud.prepend(sign); }
+  if (!sign) { sign = document.createElement('b'); sign.className = 'full-sign'; sign.setAttribute('role', 'status'); overHeads().prepend(sign); }
   sign.hidden = false;
   sign.innerHTML = '<span>Inventory full</span>';
   hud.classList.add('is-full');

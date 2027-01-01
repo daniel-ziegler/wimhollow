@@ -22,3 +22,4 @@
 .isles-try .picks { display: flex; flex-wrap: wrap; gap: .25rem; margin: .1rem 0 .35rem; }
 .isles-try .picks button { padding: .1rem .5rem; }
 .isles-try .picks .strength { flex: 1 0 100%; color: #ffdf86; }
+.together-try .keys { color: #ffdf86; }

@@ -1,5 +1,6 @@
 // Draws the Spirit Mount: a skin that its bones move, a coat of still light, and mist that keeps coming off it and dissolves in the air. It also holds whoever rides it. Its shape is fetched for whoever has bought it, or once it stands beside the old spirit that sells it.
 import * as THREE from 'three';
+import { known } from '../settle';
 import type { Game, Person } from '../../game';
 import { overPond } from '../../../rules/steed';
 import { hands } from '../../hands';
@@ -91,7 +92,7 @@ function build(game: Game, BODY: Body, walkers: readonly Walker[], steed: Steed,
 
   // The bones.
   const joints = BONES.map(([, up, p]) => { const o = new THREE.Object3D(), q = up < 0 ? [0, 0, 0] : BONES[up]![2]; o.position.set(p[0] - q[0]!, p[1] - q[1]!, p[2] - q[2]!); o.rotation.order = 'YXZ'; return o; }), root = new THREE.Object3D(), unrest = BONES.map(([, , p]) => new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2]));
-  BONES.forEach(([, up], i) => (up < 0 ? root : joints[up]!).add(joints[i]!));
+  BONES.forEach(([name, up], i) => { joints[i]!.name = name; (up < 0 ? root : joints[up]!).add(joints[i]!); }); known(group, 'Spirit Mount', joints);
   const J = Object.fromEntries(BONES.map(([name], i) => [name, joints[i]!])) as Record<string, THREE.Object3D>, BASE = joints[0]!.position.y, BACK = joints[0]!.position.z;
   const placed = (name: string, x: number, y: number, z: number, to = new V3()) => to.set(x, y, z).applyMatrix4(uBones.value[id(name)]!);
   const skinned = (i: number, to: THREE.Vector3) => { const p = new V3().fromArray(position, i * 3); to.set(0, 0, 0); const q = new V3(); for (let j = 0; j < 4; j++) { const w = much[i * 4 + j]! / 255; if (w) to.addScaledVector(q.copy(p).applyMatrix4(uBones.value[bone[i * 4 + j]!]!), w); } return to; };
@@ -149,9 +150,12 @@ function build(game: Game, BODY: Body, walkers: readonly Walker[], steed: Steed,
 
   /** Whoever rides: they follow the back of the animal a moment late, lean into its turns and give with every stride. */
   const bounce = new Spring(0, 24, 0.5), nods = new Spring(0, 13, 0.55), sways = new Spring(0, 10, 0.6); let seatWas = 1.2, seatFast = 0;
-  const hand = [new V3(), new V3()];
+  const hand = [new V3(), new V3()]; let rises = false;
   function ride(dt: number) {
     const me = who(); if (!me) return;
+    // Called in the middle of a blow, it lifts them as they stand there, and turns them from that and not from the way they walked.
+    if (steed.mode === 'up' && !rises && me.pose?.turn !== undefined) steed.from.facing = me.pose.turn;
+    rises = steed.mode === 'up';
     if (!steed.rides) { if (holds > 0) { me.pose = null; } holds = 0; return; }
     const { mode, t, seat, stride: p, gallop: g, moves: m } = steed, low = seat.y - SIT, r = m * g, w = m * (1 - g);
     const v = (seat.y - seatWas) / max(dt, 0.004); seatWas = seat.y; const push = clamp((v - seatFast) / max(dt, 0.004), -40, 40); seatFast = v;

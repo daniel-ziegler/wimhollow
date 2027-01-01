@@ -84,7 +84,8 @@ function live(game: Game): Scene {
       if (who === undefined || calm.matches) return;
       if (goes) { done(who); trips.set(who, { power: spare.pop() ?? made(), from: now, ended: null, home: null, at: { x: 0, z: 0 } }); }
       if (trip && stopped && trip.home === null) trip.ended ??= now;
-      if (trip && home) trip.home = now;
+      // A friend is shown there a little later, and on a bad connection only after the light would bring them down.
+      if (trip && home) trip.home = now + (who === game.you ? 0 : Math.max(0, game.showsLate - T.waits * 800));
     },
     frame(now) {
       lamps.length = 0;

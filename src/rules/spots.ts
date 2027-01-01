@@ -74,7 +74,7 @@ function turnedWhy(land: Land, { x, z }: Spot, grid: 'floor' | 'roof'): WhyNot |
   return others > (grid === 'floor' ? 3 : 0) ? () => (grid === 'floor' ? OVER_TURNED : 'It would lie over another turned roof') : null;
 }
 /** Whether an upper story carries a floor here, whatever lies beside it: over the story below, and not where stairs come up. */
-export const holdsTurned = (land: Land, tile: Pick<Thing, 'x' | 'z' | 'state'>): boolean => isHeld(land.on(land.level - 1), tile) && !inside(tile).some(at => { const stairs = stairsAt(land, at); return stairs !== undefined && storyOf(stairs) < land.level; });
+export const holdsTurned = (land: Land, tile: Pick<Thing, 'x' | 'z' | 'state'>): boolean => isHeld(land.on(land.level - 1), tile) && !isOverStairs(land, tile);
 
 /** Spots just outside the four sides of a floor or roof tile. */
 export const around = (tile: Pick<Thing, 'x' | 'z' | 'state'>, far: number): Spot[] => {
@@ -85,6 +85,14 @@ export const around = (tile: Pick<Thing, 'x' | 'z' | 'state'>, far: number): Spo
 export const inside = (tile: Pick<Thing, 'x' | 'z' | 'state'>): Spot[] => [{ x: tile.x, z: tile.z }, ...around(tile, -0.12), ...around(tile, -0.3)];
 /** The stairs that go through a spot of this story: those that begin on it, and those that come up to it. */
 export const stairsAt = (land: Land, at: Spot, spare = 0): Thing | undefined => { for (const t of land.flights) if ((storyOf(t) === land.level || storyOf(t) === land.level - 1) && isOn(t, at, spare)) return t; return undefined; };
+/**
+ * Whether stairs from the story below need all of this tile. Slanting ones can lie half a tile off from turned floors. They take only some quarters of such a floor then,
+ * and the rest of it is there, right up to the stairs (shownOf in floor-parts.ts leaves those quarters out).
+ */
+function isOverStairs(land: Land, tile: Pick<Thing, 'x' | 'z' | 'state'>): boolean {
+  const over = inside(tile).flatMap(at => { const stairs = stairsAt(land, at); return stairs && storyOf(stairs) < land.level ? [stairs] : []; });
+  return over.length > 0 && (!isTurned(tile) || over.some(stairs => !formOf(stairs.state)) || [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].every(([dx, dz]) => over.some(stairs => isOn(stairs, { x: tile.x + dx!, z: tile.z + dz! }))));
+}
 /** Whether a wall of this story stands on the way from one spot to another. */
 function isParted(land: Land, from: Spot, to: Spot): boolean {
   const far = Math.hypot(to.x - from.x, to.z - from.z), dx = (to.x - from.x) / far, dz = (to.z - from.z) / far;
@@ -122,7 +130,7 @@ function storyWhy(land: Land, kind: ThingKind, tile: Pick<Thing, 'x' | 'z' | 'st
   const all = inside(tile);
   if (kind === 'floor') {
     if (!land.level) return null;
-    if (all.some(at => { const stairs = stairsAt(land, at); return stairs && storyOf(stairs) < land.level; })) return () => 'The stairs come up here';
+    if (isOverStairs(land, tile)) return () => 'The stairs come up here';
     return carriedWhy(land, tile);
   }
   // Those that come up to this story have room under its roof.

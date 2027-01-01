@@ -76,13 +76,17 @@ const REEDS = 24, REED_GAP = 5, MOSSES = 24, MOSS_GAP = 9;
 export const spread = (...of: Parameters<typeof spreadSlowly>) => atOnce(spreadSlowly(...of));
 /** For work that rests again and again: all of it now. */
 export function atOnce<T>(work: Generator<void, T>): T { for (;;) { const { done, value } = work.next(); if (done) return value; } }
-/** The same, resting after every few spots that it looked at closely, for while people play. */
-export function* spreadSlowly(spots: readonly Spot[], most: number, apart: number, salt: number, clear: (spot: Spot) => boolean): Generator<void, Spot[]> {
-  const kept: Spot[] = [];
-  let looked = 0;
-  for (const { spot } of spots.map(spot => ({ spot, order: chance(Math.floor(spot.x), Math.floor(spot.z), salt) })).sort((a, b) => a.order - b.order)) {
+/** In the order that chance gives them. */
+export const shuffled = (spots: readonly Spot[], salt: number): Spot[] => spots.map(spot => ({ spot, order: chance(Math.floor(spot.x), Math.floor(spot.z), salt) })).sort((a, b) => a.order - b.order).map(({ spot }) => spot);
+/** The same, resting after every few spots that it looked at closely, and after many that it only passed by, for while people play. */
+export const spreadSlowly = (spots: readonly Spot[], most: number, apart: number, salt: number, clear: (spot: Spot) => boolean): Generator<void, Spot[]> => spreadOut(shuffled(spots, salt), most, apart, clear);
+/** The same for spots that are `shuffled` already. */
+export function* spreadOut(spots: readonly Spot[], most: number, apart: number, clear: (spot: Spot) => boolean): Generator<void, Spot[]> {
+  const kept: Spot[] = [], isFar = (a: Spot, b: Spot) => Math.abs(a.x - b.x) >= apart || Math.abs(a.z - b.z) >= apart || far(a, b) >= apart; // the first two are quick, and nearly always enough
+  let looked = 0, passed = 0;
+  for (const spot of spots) {
     if (kept.length === most) break;
-    if (!kept.every(k => far(k, spot) >= apart)) continue;
+    if (!kept.every(k => isFar(k, spot))) { if (++passed % 2000 === 0) yield; continue; }
     if (++looked % 6 === 0) yield;
     if (clear(spot)) kept.push(spot);
   }

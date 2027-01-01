@@ -11,7 +11,10 @@ import { Bits } from './bits';
 import type { FeatureView, Scene } from './scene';
 
 /** How far from someone it circles, how high, and how long one round takes. Tiles and milliseconds. */
-const RING = 0.62, HIGH = 1.15, ROUND = 2600, POLLEN = [0xffe27a, 0xfff6cf, 0xffc94f];
+const RING = 0.62, HIGH = 1.15, ROUND = 2600;
+/** Where it stays at a plant: this far towards the camera in x and in z, and this high. Behind or above one, the plant's own sign ("Water") hid it. */
+const FRONT = 0.3, LOW = 0.55;
+const POLLEN = [0xffe27a, 0xfff6cf, 0xffc94f];
 const DARK = 0x4a2f2a;
 /** A round bee that looks along z. */
 const beeShape = () => join([
@@ -23,7 +26,7 @@ const beeShape = () => join([
   ]),
 ]);
 
-interface Trip { at: number; from: THREE.Vector3; to: THREE.Vector3; pollen: number }
+interface Trip { at: number; from: THREE.Vector3; to: THREE.Vector3; plant: { x: number; z: number }; pollen: number }
 function live(game: Game): Scene {
   const group = new THREE.Group(), shapes = new Batch(beeShape(), true), bits = new Bits(), trips = new Map<number, Trip>();
   group.add(shapes.group, bits.mesh);
@@ -43,7 +46,7 @@ function live(game: Game): Scene {
     welcome() { trips.clear(); },
     news(news) {
       const { by, x, z } = news as unknown as BeeNews, person = game.people.get(by), now = performance.now();
-      if (person) trips.set(by, { at: now, from: where(by, seat(by, person.shown, now), now), to: new THREE.Vector3(x, 0.95, z), pollen: 0 });
+      if (person) trips.set(by, { at: now, from: where(by, seat(by, person.shown, now), now), to: new THREE.Vector3(x + FRONT, LOW, z + FRONT), plant: { x, z }, pollen: 0 });
     },
     frame(now) {
       const places: THREE.Matrix4[] = [], passed = Math.min(100, now - before);
@@ -52,7 +55,7 @@ function live(game: Game): Scene {
         const t = now - trip.at;
         if (t >= whole || !game.people.has(id)) { trips.delete(id); continue; }
         // Golden dust falls on the plants a few times while it is there.
-        if (t > BEE.flies + trip.pollen * BEE.stays / 4 && trip.pollen < 4) { trip.pollen++; bits.throw('spore', 4, trip.to.x, trip.to.z, 0, Math.PI, 0.7, POLLEN, 0.8, 0.35); }
+        if (t > BEE.flies + trip.pollen * BEE.stays / 4 && trip.pollen < 4) { trip.pollen++; bits.throw('spore', 4, trip.plant.x, trip.plant.z, 0, Math.PI, 0.7, POLLEN, 0.8, 0.35); }
       }
       for (const { id, shown } of game.people.values()) {
         if (!buffsOf(game, id).bee) continue;
