@@ -12,11 +12,12 @@
 /* A shield that is up looks pressed in. */
 .ability.up { background: #ffe28a; box-shadow: inset 0 0 0 max(4 * var(--bar), 3px) #f0a63c; }
 #hud .ability .left { font-size: calc(var(--wide) * .46); }
-/* A phone on its side: the button to fight is in the free corner where the thumb is, or it would cover their picture and level. The others make room above it, and what the dash says stands over the bar. */
+/* A phone on its side: the button to fight is in the free corner where the thumb is, or it would cover their picture and level. The others make room above it, and what the dash says stands in front of the bar, beside its own button. */
 @media (min-width: 661px) and (max-height: 500px) {
   .by-touch #hud.with-abilities #punch { width: 4.5rem; height: 4.5rem; bottom: max(.6rem, env(safe-area-inset-bottom)); }
   .by-touch .ability { bottom: calc(var(--floor) + 8 * var(--bar) + var(--wide) + 1.5rem); }
-  .by-touch #hud#hud:has(.dash-call:not(.energy-call)) #dash::before { top: -3.2rem; }
+  .by-touch #hud#hud:has(.dash-call:not(.energy-call)) #dash { z-index: 3; }
+  .by-touch #hud#hud:has(.dash-call:not(.energy-call)) #dash::before { pointer-events: none; }
   /* The ways home and onto the mount, and furnishing, stand in a row above the end of the bar. They were under the dash. */
   .by-touch #hud#hud#hud#hud#hud#hud :is(#homeward, #steed, #furnish) { --wide: 2.75rem; --nth: 1; left: calc(50% + 849 * var(--bar) - .4rem - var(--nth) * 3rem); bottom: calc(var(--floor) + 158 * var(--bar) + .5rem); }
   .by-touch #hud#hud#hud#hud#hud#hud:has(#homeward:not([hidden])) #steed, .by-touch #hud#hud#hud#hud#hud#hud:is(:has(#homeward:not([hidden])), :has(#steed:not([hidden]))) #furnish { --nth: 2; }
