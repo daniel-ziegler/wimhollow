@@ -63,7 +63,8 @@ export class Drops {
         this.parts.push({ x: mid.x, z: mid.z, reach: LONG * EACH / 2 + 4, job: this.build(some, drop) });
       }
       // Where the rim runs on over the sea there is nothing to go down to.
-      if (!drop.own) for (const [n, stairs] of drop.stairs.entries()) if (!coast || coast.land(stairs.x, stairs.z) > 1) this.parts.push({ x: stairs.x, z: stairs.z, reach: 6, job: this.steps(stairs, drop.high, n, drop.bank) });
+      // A bank has none either: people walk over it anywhere, and steps without rock beside them looked like a wall across the path.
+      if (!drop.own && !drop.bank) for (const [n, stairs] of drop.stairs.entries()) if (!coast || coast.land(stairs.x, stairs.z) > 1) this.parts.push({ x: stairs.x, z: stairs.z, reach: 6, job: this.steps(stairs, drop.high, n) });
     }
   }
   private *build(rims: readonly Rim[], { high, stairs }: Drop): Generator<void> {
@@ -116,7 +117,7 @@ export class Drops {
     const mesh = new THREE.Mesh(into.done(), this.paint); mesh.matrixAutoUpdate = false;
     mesh.matrix.setPosition(DOWN.x * by * SEEN_DOWN, by, DOWN.z * by * SEEN_DOWN); mesh.frustumCulled = by === 0; this.group.add(mesh);
   }
-  private *steps({ x, z, dx, dz }: Stairs, high: number, n: number, bank = false): Generator<void> {
+  private *steps({ x, z, dx, dz }: Stairs, high: number, n: number): Generator<void> {
     const into = new Shapes(() => -9), front = dx * DOWN.x + dz * DOWN.z, long = 1.3 + Math.max(0, -front) * (high * SEEN_DOWN + 1);
     /** A place on the stairs, laid on the ground right where the camera sees it. */
     const at = (out: number, aside: number, low: number, k: number) => { const by = low * SEEN_DOWN; return [x + dx * out - dz * aside + DOWN.x * by, 0.02 + (STEPS - k) * 0.004, z + dz * out + dx * aside + DOWN.z * by]; };
@@ -138,8 +139,8 @@ export class Drops {
       }
     }
     yield;
-    // Rocks hold them at both sides. On a bank people walk past there, so nothing stands in their way.
-    if (!bank) for (const side of [-1, 1]) for (const [k, out, low] of [[0, 0.1, 0.1], [1, long * 0.6, high * 0.6], [2, long + 0.1, high]] as const) {
+    // Rocks hold them at both sides.
+    for (const side of [-1, 1]) for (const [k, out, low] of [[0, 0.1, 0.1], [1, long * 0.6, high * 0.6], [2, long + 0.1, high]] as const) {
       const [a, , c] = at(out, side * (WIDE + 0.35), low, 0) as [number, number, number];
       yield* boulder(a, c, 0.36 + 0.2 * chance(n * 5 + side, k, 956), n * 13 + k + side * 3 + 40, () => 0, into);
     }
