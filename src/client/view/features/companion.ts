@@ -25,7 +25,7 @@ const SPARKS = { many: 7, lasts: 1.7, wide: 0.42, low: -0.25, high: 0.6, size: 0
 interface Bit { x: number; y: number; z: number; age: number; own: number }
 
 /** Someone looks at a stone from close up. Then it isn't there, or it would float over the words. */
-const isReading = () => carved.read !== null || tablet.read;
+export const isReading = () => carved.read !== null || tablet.read;
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), body = new WimBody(), lights = new Lights(), sparks = new Lights(true), lamps: Lamp[] = [], at = new THREE.Vector3(), bits: Bit[] = [], last = new THREE.Vector3();

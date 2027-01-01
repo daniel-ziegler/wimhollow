@@ -7,6 +7,7 @@ import { BONES } from '../../steed/bones';
 import { clamp, ease, mix, ownsSteed, RIDE, ridersIn, Spring, Steed, steed as mine } from '../../steed/ride';
 import { Tail } from '../../steed/tail';
 import { water } from '../../steed/water';
+import { isReading } from './companion';
 import { INK_VALUES } from '../ink';
 import { SKY } from '../sky';
 import { Bits } from './bits';
@@ -254,6 +255,8 @@ function live(game: Game): Scene {
   return {
     group, grounded: true, early: true, walkers, onLand(to) { land = to; for (const one of deer.values()) one.onLand(to); },
     frame(now, elapsed) {
+      // Nobody's mount stands in front of a stone that you read, like the people on them.
+      group.visible = !isReading();
       const riders = ridersIn(game), wanted = ownsSteed(game) || mine.mode !== 'free';
       if (!body) { if (!asked && (wanted || riders.size)) void load(); return; }
       if (wanted && !deer.has(mine)) make(mine, () => game.me ?? null);
