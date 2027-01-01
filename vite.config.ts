@@ -101,8 +101,8 @@ const landAhead: Plugin = {
     const { module: { landFile } } = await runnerImport<typeof import('./src/server/land-file')>('./src/server/land-file.ts'), { module: { newWorldFile } } = await runnerImport<typeof import('./src/server/new-world')>('./src/server/new-world.ts'), { module: { HOME, MOVING_FROM, STAYED, WORLDS } } = await runnerImport<typeof import('./src/rules/lands')>('./src/rules/lands.ts');
     // The worlds with the longer first trail and with the divided land too, because people try things there.
     // Also the land where worlds stay that began earlier. Without its file such a world makes its land by itself, and runs into the time limit of the hosting.
-    // There is one more of those with every new land, and together they took a minute of each build. A test copy has no old worlds, so it makes only the newest one.
-    const lands = [...new Set<import('./src/rules/lands').LandName>([WORLDS[HOME], WORLDS.intro, WORLDS.divided, STAYED, ...(isCopy ? MOVING_FROM.slice(-1) : MOVING_FROM)])].map(name => ({ kind: 'land', name, path: landFile(name) }) as const);
+    // There is one more of those with every new land, and together they took a minute of each build. A test copy has no old worlds, so it makes only the newest one. FEW_LANDS=1 does the same for a test, which would otherwise run into its time limit.
+    const lands = [...new Set<import('./src/rules/lands').LandName>([WORLDS[HOME], WORLDS.intro, WORLDS.divided, STAYED, ...(isCopy || process.env.FEW_LANDS ? MOVING_FROM.slice(-1) : MOVING_FROM)])].map(name => ({ kind: 'land', name, path: landFile(name) }) as const);
     // And what a new one of the world everyone plays in begins with, for whoever starts one for friends.
     for (const [{ kind, name, path }, source] of await landsAhead(import.meta.dirname, { __ALPHA__: String(alpha) }, [...lands, { kind: 'new', name: HOME, path: newWorldFile(HOME) } as const])) {
       this.emitFile({ type: 'asset', fileName: path.slice(1), source });
