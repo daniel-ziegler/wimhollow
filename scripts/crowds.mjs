@@ -16,13 +16,16 @@ const FIGHTS = {
   asked: 'test=busy-fight&own', heap: `test=feel&own&feel=${BEST.sword}&fight=totter.veteran*4,cub*6`,
   court: camp('court'), shields: camp('shields', '&time=night'), town: camp('town'), lamps: camp('lamps'), tower: camp('tower'), drill: camp('drill'),
 };
+/** Every weapon and element, mixed: what you hold, and then the tank's, the healer's and the archer's. The friends have little health, so they fall, and with "--leave" they go away and come back. */
+const MIXED = { mix1: ['moonsliver.fire', 'nightglass_shield.shadow,moonwood_lantern.radiance,emberwood_greatbow.wind'], mix2: ['nightglass_daggers.shadow', 'silver_shield.lightning,cloud_staff.life,emberwood_crossbow.fire'], mix3: ['frostfang.lightning', 'nightglass_halberd.shadow,bloom_staff.wind,storm_staff.lightning'], mix4: ['bellringer.radiance', 'edelweiss_spear.fire,moonwood_lantern.life,ramhorn_bow.shadow'], mix5: ['harvest_sickle.life', 'greatsword.wind,cloud_staff.radiance,willow_bow.fire'], mix6: ['thorn_sword.wind', 'acorn_maul.radiance,bloom_staff.shadow,emberwood_crossbow.lightning'] };
+for (const [name, [you, others]] of Object.entries(MIXED)) { const [weapon, element] = you.split('.'); FIGHTS[name] = `test=feel&own&feel=${weapon},-,yellow_pendant,leather_boots,${element}.weapon&fight=imp.veteran*4,cub.veteran*3,hive*2,totter*2,whirl*2&party=damage.4.good.best&others=${others}`; }
 /** Every other camp of the lab, by its id in `ISLE_IDS`. The lab opens its first camp for an id that it doesn't know. */
 for (const isle of ['watch', 'quiet', 'harbour', 'terraces', 'den', 'supper', 'pier', 'ring', 'lair', 'well', 'brothers', 'beds', 'puffball']) FIGHTS[isle] = camp(isle);
 /** Those that only stand in the world itself, which takes longer to open. */
 for (const at of ['barracks', 'larder', 'frozen', 'band', 'flock', 'pass', 'quarry']) FIGHTS[at] = `stage=camp-${at}&party=damage.4.good.best&time=day`;
 const given = process.argv.slice(2), take = (name, or) => { const at = given.indexOf(`--${name}`); return at < 0 ? or : given.splice(at, 2)[1]; };
-const size = take('on', 'desk'), out = take('out', '/tmp/crowds'), after = Number(take('after', 6000)), count = Number(take('count', 8)), gap = Number(take('gap', 700)), more = take('more', ''), steps = Number(take('steps', 0)), stands = given.includes('--stands') && !!given.splice(given.indexOf('--stands'), 1), names = given;
-if (!names.length || names.some(n => !FIGHTS[n]) || !SIZES[size]) { console.log(`npm run crowds -- <${Object.keys(FIGHTS).join('|')}> ... [--on desk|phone|wide] [--after ms] [--count pictures] [--gap ms] [--steps n: measure so many steps in place of pictures] [--stands: nobody plays you] [--more "&fights=before"] [--out folder]`); process.exit(2); }
+const size = take('on', 'desk'), out = take('out', '/tmp/crowds'), after = Number(take('after', 6000)), count = Number(take('count', 8)), gap = Number(take('gap', 700)), more = take('more', ''), steps = Number(take('steps', 0)), leaves = given.includes('--leave') && !!given.splice(given.indexOf('--leave'), 1), stands = given.includes('--stands') && !!given.splice(given.indexOf('--stands'), 1), names = given;
+if (!names.length || names.some(n => !FIGHTS[n]) || !SIZES[size]) { console.log(`npm run crowds -- <${Object.keys(FIGHTS).join('|')}> ... [--on desk|phone|wide] [--after ms] [--count pictures] [--gap ms] [--steps n: measure so many steps in place of pictures] [--stands: nobody plays you] [--leave: the friends go and come back] [--more "&fights=before"] [--out folder]`); process.exit(2); }
 mkdirSync(out, { recursive: true });
 const server = await serveBuilt(), screen = SIZES[size], KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD'];
 
@@ -55,6 +58,8 @@ for (const name of names) {
   const seen = [];
   if (steps) for (let i = 0; i < steps; i++) { if (i % 6 === 0) await play(1000 / 60); else await tick(1000 / 60); seen.push(await page.evaluate(() => window.fightWatch())); }
   else for (let i = 0; i < count; i++) {
+    // The three friends go, and are back two pictures later.
+    if (leaves && (i === 2 || i === 4)) await page.evaluate(back => window.fightFriends(back ? 'damage.4.good.best' : null), i === 4);
     for (let t = gap; t > 100; t -= 100) await play(100);
     await play(Math.min(gap, 100), true);
     await page.screenshot({ path: `${out}/${name}-${size}-${String(i).padStart(2, '0')}.jpg`, type: 'jpeg', quality: 90, timeout: 90_000 });
