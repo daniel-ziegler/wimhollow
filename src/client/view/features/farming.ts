@@ -60,7 +60,12 @@ const FIELDS = ['planter', ...WILD_KINDS] as const;
 /** How much larger a farmer's giant plants are drawn. */
 const HUGE = 1.55;
 const DROPS = 9, FALL_MS = 420, POUR_MS = 1100;
+/** Watering with the pail: how long it tips before the first water leaves it and rights itself after the last, in milliseconds, how much of it falls on each square, and how far away the pail may be, in tiles. */
+const TIPS = 220, RIGHTS = 260, STREAM = 22, WATERS = 4.5;
+/** Where the lip of the tipped pail is: how far ahead of the person and how high, in tiles. */
+const LIP = { far: 0.72, up: 0.72 } as const;
 
+const UP = new THREE.Vector3(0, 1, 0), LONG_DROP = new THREE.Vector3(0.85, 1.9, 0.85);
 /** Which square of which planter this is, or the one so many further along its row. */
 const squareOf = ({ id, state }: Thing, further = 0) => (state.long ? `${state.bed}/${Number(state.nth) + further}` : `${id}`);
 
@@ -80,6 +85,9 @@ function live(game: Game): Scene {
   /** Who has the Lily Pail, everyone's water, and who scoops some up right now. */
   const lilies = new Set<number>(), sharps = new Map<number, SickleId | null>(), chains = chainWater(game);
   const water = new Map<number, number>(), scoops = new Map<number, { at: number; way: number; far: number; had: number }>(), fight = fightOf(game);
+  /** Who empties their pail over something right now: the squares one after the other, and how far to turn to each. */
+  const spent = new Map<number, { at: number; had: number }>();
+  let pours: { who: number; at: number; had: number; x: number; y: number; z: number; facing: number; over: { x: number; y: number; z: number; way: number }[]; /** When they walked off. */ ended: number }[] = [];
   const ripples = new Batch(bare(part(new THREE.TorusGeometry(1, 0.07, 5, 40).rotateX(Math.PI / 2).scale(1, 0.3, 1), 0xb4ece6)), true);
   const wreaths = new Batch(goldenWreath()), lights = new Batch(starlit(), true), covers = new Map<string, Batch>(), moonshine = new Moonshine(), sweeps = new Sweeps(game), glow = new RipeGlow(), CLOSE = 16; // tiles
   const cuts = new Map<number, ReapNews & { at: number; done: boolean; /** How each plant looked before, which it does until the blade is through. */ stood: Map<number, Thing> }>(), bits = new Bits();
@@ -107,6 +115,53 @@ function live(game: Game): Scene {
       if (r > 0 && r < 1) { const wide = 0.1 + 0.32 * Math.sqrt(r); rings.push(new THREE.Matrix4().makeScale(wide, 1 - r, wide).setPosition(ax, y + 0.02, az)); }
     }
     ripples.place(rings);
+  }
+  /** Somebody has just used water, so these squares got it from their pail and not from the sky. Each gets wet when the water is there. */
+  function pour(wetted: readonly { id: number; x: number; y: number; z: number }[], now: number) {
+    if (!wetted.length) return;
+    for (const [who, { at, had }] of spent) {
+      const person = game.people.get(who);
+      if (now - at > 500 || !person) { spent.delete(who); continue; }
+      const { x, z, facing } = person.shown, near = wetted.filter(s => Math.hypot(s.x - x, s.z - z) < WATERS);
+      if (!near.length) continue;
+      spent.delete(who); scoops.delete(who);
+      // From one side to the other, without turning back.
+      const over = near.map(s => { const way = Math.atan2(s.x - x, s.z - z) - facing; return { ...s, way: Math.atan2(Math.sin(way), Math.cos(way)) }; }).sort((a, b) => a.way - b.way);
+      over.forEach((s, i) => poured.set(s.id, now + TIPS + i / over.length * POUR_MS));
+      for (const s of over) byHand.add(s.id);
+      pours.push({ who, at: now, had, x, y: aboveYou(x, z), z, facing, over, ended: Infinity });
+      return;
+    }
+  }
+  /** Which squares got their last water from a pail. */
+  const byHand = new Set<number>();
+  function empty(now: number, falling: THREE.Matrix4[]) {
+    const all = TIPS + POUR_MS + RIGHTS;
+    pours = pours.filter(p => now - p.at < all + FALL_MS * 2);
+    for (const p of pours) {
+      const person = game.people.get(p.who), ms = now - p.at, n = p.over.length;
+      /** How far they have turned this long after the beginning: steadily from the first square to the last. */
+      const turned = (at: number) => { const k = clamp((at - TIPS) / POUR_MS) * (n - 1), i = Math.min(n - 1, Math.floor(k)), a = p.over[i]!.way, b = p.over[Math.min(n - 1, i + 1)]!.way; return a + (b - a) * (k - i); };
+      if (person && ms < all && p.ended === Infinity) {
+        if (person.walking || fight.busy(p.who, now) || scoops.has(p.who)) { p.ended = ms; if (isPail(person.shows) && !scoops.has(p.who)) person.shows = null; } else {
+          const much = smooth(0, 140, ms) * (1 - smooth(all - 150, all, ms)), tip = smooth(40, TIPS + 60, ms) * (1 - smooth(TIPS + POUR_MS - 40, all - 60, ms));
+          person.shows = lilies.has(p.who) ? 'pail_lily' : 'pail';
+          if (ms < TIPS + POUR_MS / 2) person.water = p.had;
+          person.pose = { ...person.pose, turn: person.shown.facing + turned(ms) * much, lean: 0.16 * tip, drop: 0.8 * tip, step: 0, twist: 0, stride: 0, arms: undefined, both: { ahead: 12 + 4 * tip, high: 14 + 3 * tip, tip: 1.25 * tip, much } };
+        }
+      } else if (person && ms >= all && p.ended === Infinity) { p.ended = all; if (isPail(person.shows)) person.shows = null; }
+      // The water leaves the lip, bends down and hops a little where it lands.
+      const { facing } = p;
+      for (let i = 0; i < n * STREAM; i++) {
+        const begins = TIPS + i / (n * STREAM) * POUR_MS, t = (ms - begins) / FALL_MS;
+        if (t <= 0 || t > 1.5 || begins > p.ended) continue;
+        const to = p.over[Math.floor(i / STREAM)]!, a = i * 2.4, r = 0.3 * Math.sqrt((i * 0.618) % 1), ex = to.x + Math.sin(a) * r, ez = to.z + Math.cos(a) * r, ey = to.y + SOIL;
+        if (t > 1) { if (i % 3) continue; const k = (t - 1) * 2; for (const side of [1, -1]) falling.push(new THREE.Matrix4().makeScale(0.6, 0.5, 0.6).setPosition(ex + side * Math.sin(a) * 0.1 * k, ey + 0.3 * k * (1 - k), ez + side * Math.cos(a) * 0.1 * k)); continue; }
+        const way = facing + turned(begins), sx = p.x + Math.sin(way) * LIP.far, sz = p.z + Math.cos(way) * LIP.far, sy = p.y + LIP.up, rises = 0.35, drops = sy + rises - ey;
+        const along = new THREE.Vector3(ex - sx, rises - 2 * drops * t, ez - sz).normalize();
+        falling.push(new THREE.Matrix4().compose(new THREE.Vector3(sx + (ex - sx) * t, sy + rises * t - drops * t * t, sz + (ez - sz) * t), new THREE.Quaternion().setFromUnitVectors(UP, along), LONG_DROP));
+      }
+    }
   }
   /** Leaves fly up from everything that was cut, away from whoever did it. */
   function fall({ cut, reaps }: ReapNews, x: number, z: number, stood?: Map<number, Thing>) {
@@ -169,15 +224,17 @@ function live(game: Game): Scene {
       const { who, water: now, fills, lily } = news as FarmingNews, person = game.people.get(who);
       if (lily) lilies.add(who); else lilies.delete(who);
       if (fills && person) scoops.set(who, { at: performance.now(), ...toWater(game, person.shown), had: water.get(who) ?? 0 });
+      const had = water.get(who) ?? 0;
+      if (!fills && now < had) spent.set(who, { at: performance.now(), had });
       water.set(who, now);
     },
-    welcome() { lit.clear(); ripe.clear(); wilds.clear(); reaped.clear(); chains.welcome(); lilies.clear(); sharps.clear(); water.clear(); scoops.clear(); cuts.clear(); plants.welcome(); wets = new Map(); poured = new Map(); arrived = true; },
+    welcome() { lit.clear(); ripe.clear(); wilds.clear(); reaped.clear(); chains.welcome(); lilies.clear(); sharps.clear(); water.clear(); scoops.clear(); cuts.clear(); spent.clear(); pours = []; byHand.clear(); plants.welcome(); wets = new Map(); poured = new Map(); arrived = true; },
     frame(now) {
       const lists = new Map<string, THREE.Matrix4[]>([...soils.keys()].map(key => [key, []])), here: Growing<CropId>[] = [], falling: THREE.Matrix4[] = [], clock = Date.now(), still = new Map<number, number>(), covered = new Map<string, { at: THREE.Matrix4[]; ids: number[] }>(), cloths = new Map<string, Thing>(), golden: THREE.Matrix4[] = [], shining: THREE.Matrix4[] = [];
       chains.frame(now, falling);
       const ripeNow = new Set<number>(), stood = new Map([...cuts.values()].filter(s => !s.done).flatMap(s => [...s.stood]));
       for (const person of game.people.values()) person.sharp = sharps.get(person.id) ?? null;
-      const wildNow = new Map<number, Thing>();
+      const wildNow = new Map<number, Thing>(), wetted: { id: number; x: number; y: number; z: number }[] = [];
       for (const kind of FIELDS) for (const real of game.land.ofKind(kind)) {
         const thing = stood.get(real.id) ?? real, wild = wildCrop(thing);
         if (wild ? !real.state.gone : isRipe(real)) { ripeNow.add(real.id); grew.set(real.id, wild ?? cropOf(real)!); }
@@ -186,7 +243,7 @@ function live(game: Game): Scene {
         if (wild) here.push({ id: thing.id, crop: wild, stage: !thing.state.gone ? RIPE : wild === 'moonmorel' ? RIPE - 2 : RIPE - 1, x: thing.x, y: aboveYou(thing.x, thing.z) - 0.02, z: thing.z, wild: true });
         if (thing.kind !== 'planter') continue;
         const { id, x, z, state } = thing, y = aboveYou(x, z), crop = cropOf(thing), wet = Number(state.wet);
-        if (!arrived && wet > (wets.get(id) ?? 0) && wet > clock) poured.set(id, now);
+        if (!arrived && wet > (wets.get(id) ?? 0) && wet > clock) { poured.set(id, now); byHand.delete(id); wetted.push({ id, x, y, z }); }
         still.set(id, wet);
         const dim = isCovered(thing);
         // Every cover has its open corner at the same side, also in a plot, whose corners are turned.
@@ -200,7 +257,7 @@ function live(game: Game): Scene {
         lists.get(`${isWet(thing, clock) && since > FALL_MS}/${!state.bed}/${dim}`)!.push(rattle.apply(new THREE.Matrix4().makeTranslation(x, y, z), id, 'stiff'));
         if (crop) here.push({ id, crop, stage: Number(state.stage), x, y: y + SOIL - 0.03, z, dim, big: state.giant ? HUGE : 1 });
         // What a rain chain gives comes from its bowl, see rain-chain.ts.
-        if (since < POUR_MS + FALL_MS && !chains.pours(Number(state.bed), now)) for (let i = 0; i < DROPS * 2; i++) {
+        if (since < POUR_MS + FALL_MS && !byHand.has(id) && !chains.pours(Number(state.bed), now)) for (let i = 0; i < DROPS * 2; i++) {
           const t = (since - i / (DROPS * 2) * POUR_MS) / FALL_MS, a = i * 2.4 + id, r = 0.38 * Math.sqrt((i * 0.618) % 1);
           if (t > 0 && t < 1) falling.push(new THREE.Matrix4().makeTranslation(x + Math.sin(a) * r, y + SOIL + 1.15 * (1 - t * t), z + Math.cos(a) * r));
         }
@@ -227,7 +284,9 @@ function live(game: Game): Scene {
       }
       for (const size of covered.keys()) if (!covers.has(size)) { const [wide, deep] = size.split('/').map(Number), batch = new Batch(shadeCover(wide, deep)); covers.set(size, batch); group.add(batch.group); }
       for (const [size, batch] of covers) { const { at, ids } = covered.get(size) ?? { at: [], ids: [] }; batch.place(at, ids); }
+      pour(wetted, now);
       scoop(now, falling);
+      empty(now, falling);
       reap(now);
       drops.place(falling);
       plants.frame(now, here); mown.clear();
