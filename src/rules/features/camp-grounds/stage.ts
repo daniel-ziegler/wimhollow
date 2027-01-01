@@ -79,7 +79,7 @@ export function keepsOut(adventure: Adventure, ball: { x: number; z: number; rad
   const { land } = adventure;
   land.setBodies(BALL, ball ? [ball] : []);
   if (!ball) return;
-  for (const p of adventure.players.values()) { if (far(p, ball) > ball.radius + 1) continue; const at = { x: p.x, z: p.z }; if (land.keepOut(at)) adventure.moveTo(p, at.x, at.z); }
+  adventure.keepAllOut(p => far(p, ball) <= ball.radius + 1);
   for (const o of foes) {
     const gap = far(o, ball) || 0.01, need = ball.radius + kindOf(o).radius;
     if (gap >= need) continue;

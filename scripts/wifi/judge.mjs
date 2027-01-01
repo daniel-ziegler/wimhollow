@@ -49,3 +49,6 @@ export function judge({ lines, ids, seen, truth }) {
   return found;
 }
 export const table = found => ['connection  who      pictures/s  shown behind  jumps (a minute)  farthest  stood while walking  off (95%)', ...found.map(f => `${f.line.padEnd(11)} ${f.kind.padEnd(8)} ${String(f.rate).padStart(10)}  ${`${f.late} ms`.padStart(12)}  ${`${f.jumps} (${f.aMinute.toFixed(1)})`.padStart(16)}  ${f.far.toFixed(2).padStart(8)}  ${`${(f.stands * 100).toFixed(1)}%`.padStart(19)}  ${f.off.toFixed(2).padStart(9)}`)].join('\n');
+
+/** How often the server put people elsewhere than their own steps had, and how far, for "--sim". Being knocked back is most of it, which no browser can know ahead. */
+export const puts = ({ lines, moved }) => moved.map((all, nth) => { const far = all.map(m => Math.hypot(m.x, m.z)).filter(f => f > 0.02).sort((a, b) => a - b); return `${lines[nth].padEnd(11)} put elsewhere ${String(far.length).padStart(4)} times, half of them over ${(median(far) || 0).toFixed(2)}, ${far.filter(f => f > 1).length} over 1 tile`; }).join('\n');

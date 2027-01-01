@@ -116,6 +116,9 @@ export class World {
     this.jumped.add(player);
   }
 
+  /** Something big that moves shoves someone out of its way, to where there is room. Unlike `moveTo` they keep the steps they have taken meanwhile, their dash and a push: without those their browser, which took them long ago, would see them jump back. */
+  shove(player: Player, x: number, z: number) { player.x = x; player.z = z; this.jumped.add(player); }
+
   /** Pushes someone this many tiles, over the next steps: fast at first, then slower. In one step it would look like a jump, to them and to friends. They can still walk and dash meanwhile, and walls and water stop them. */
   push(player: Player, dir: number, tiles: number) {
     const steps = Math.round(SHOVE.steps + SHOVE.more * tiles), all = steps * (steps + 1) / 2;

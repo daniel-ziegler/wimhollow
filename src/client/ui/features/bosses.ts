@@ -1,16 +1,15 @@
 // The health of the bosses after the Wartlock, their names as they wake up, and what the browser needs to know to walk near them.
 import { TRY } from '../../address';
+import { bossStands } from '../../boss-bodies';
 import { bossGone, bossIs } from '../../boss-music';
 import { kept } from '../pane';
 import './toad.css';
 import './bosses.css';
 import { bodiesOf, BOSS, BOSS_KINDS, type BossKind, type BossNews } from '../../../rules/features/bosses';
-import { RAM } from '../../../rules/features/bosses/bellwether';
 import { WATCH } from '../../../rules/features/bosses/knightshift';
-import { PANDA } from '../../../rules/features/bosses/pandragon';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import { MANTIS } from '../../../rules/features/bosses/seamantis';
-import { DOLLS, DUSK, LAST } from '../../../rules/features/bosses/last';
+import { DOLLS, DUSK } from '../../../rules/features/bosses/last';
 import { stormFell } from '../../shard';
 import { showVictory } from '../victory';
 import { stackSymbol } from '../stack-symbols';
@@ -109,9 +108,7 @@ export const bosses: StartScreen = app => {
       const m = news as BossNews, { kind } = m;
       if (m.t === 'boss') {
         bossIs(songOf(kind), m.act !== 'home' && m.act !== 'beaten', m, app.game.position);
-        // The browser walks you by the same rules as the server, so it has to know what is in the way.
-        const rocks = ((m.more.boulders ?? []) as [number, number, number][]).map(([, x, z]) => ({ x, z, radius: RAM.boulders.radius }));
-        app.game.land.setBodies(bodiesOf(kind), [...rocks, ...((m.act === 'beaten' && !(kind === 'seamantis' && m.age < MANTIS.farewell.stands)) || m.more.runs === true || m.more.air ? [] : [{ x: m.x, z: m.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH, snufferer: PANDA }[kind].body * (m.more.last ? LAST.size : 1) }])]);
+        bossStands(app.game.land, m);
         if (kind === 'seamantis' && m.act === 'beaten') yields ??= { x: m.x, z: m.z, at: performance.now() - m.age * 1000 };
         if (kind === 'seamantis') { isLast = m.more.last === true; const mine = ((m.more.shades ?? []) as { of: number }[]).some(s => s.of === app.game.you), met = kept.read<number>(SHADOWS) ?? 0; if (mine && !shadowed && met < 3 && m.act !== 'feast') { kept.write(SHADOWS, met + 1); app.say(isLast ? CLONE : SHADOW); } shadowed = mine; }
         if (kind === 'seamantis') darken(((m.more.dusk ?? []) as [number, number][]).find(([id]) => id === app.game.you)?.[1] ?? 0);
