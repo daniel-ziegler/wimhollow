@@ -687,6 +687,8 @@ export const ISLE_SHAPES = {
   deadwood: () => ({ solid: deadWood() }), drygrass: () => ({ solid: dryGrass() }), ramp: () => ({ solid: [...ramp(), ...besideStairs(leaves[2])] }), denmouth: () => ({ solid: denMouth() }),
   windring: () => ({ solid: windRing() }), pool0: () => ({ solid: pool(0) }), pool1: () => ({ solid: pool(1) }), pool2: () => ({ solid: pool(2) }), pool3: () => ({ solid: pool(3) }),
   callhorn: () => ({ solid: callHorn() }), capsign: () => ({ solid: capSign() }), capgate: () => ({ solid: capGate() }), dancering: () => ({ solid: danceRing() }), feasttable: () => ({ solid: feastTable() }), toadseat: () => ({ solid: domed(0, 0, 0, 0.42, 0.26, corals[2]) }), petalthrone: () => ({ solid: petalThrone() }),
+  // Around a camp they stand between boulders, so the cap opens above those, or it would cut into them.
+  ringcap: () => ({ solid: domed(0, 0, 0, 1.25, 2.9, violets[2]) }), ringcapred: () => ({ solid: domed(0, 0, 0, 1.1, 2.6, corals[2]) }),
   bigcap: () => ({ solid: [...domed(0, 0, 0, 1.15, 1.5, violets[2]), ...domed(0.85, 0, 0.5, 0.45, 0.5, pinks[2])] }), bigcapred: () => ({ solid: [...domed(0, 0, 0, 1.05, 1.3, corals[2]), ...domed(-0.8, 0, 0.5, 0.5, 0.65, violets[2])] }),
   caplamp: () => ({ solid: capLamp(), glow: capLight() }),
   stairhigh: dock => ({ solid: [...highStairs(), ...besideStairs(leaves[2], true, dock)] }), hoist: () => ({ solid: hoist() }), restfire: () => ({ solid: restFire() }), cliffcloth: () => ({ solid: cliffCloth() }), roperail: () => ({ solid: ropeRail() }), totem: () => ({ solid: totem() }),
