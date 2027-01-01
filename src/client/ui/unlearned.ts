@@ -28,7 +28,7 @@ const ON_TRAIL = new Set<RecipeId>([...INTRO_KEEPS, ...Object.values(INTRO_TEACH
 const BEDS: readonly RecipeId[] = ['garden_plot', 'planter_row', 'long_planter'];
 /** Where to learn it, in the words of rules/features/teaching.ts. It never says what it is. */
 function whereToLearn(id: RecipeId, intro: boolean, cook: boolean, map: WorldMap): string {
-  if (intro && hasWeaponMaps(map) && isMapId(id) && WEAPON_MAPS[id].puzzle) return 'One certain puzzle teaches it, always the same one.';
+  if (intro && hasWeaponMaps(map) && isMapId(id) && WEAPON_MAPS[id].puzzle) return 'One certain puzzle teaches it. An old spirit on a tree stump sells the way there.';
   if (FROM_BOSSES.includes(id)) return 'One of the last bosses teaches it.';
   if (cook && id === 'cooking_fire') return 'Somebody in the Mushroom Hollow gives it to you.';
   if (cook && BEDS.includes(id)) return 'You learn it once you can cook and have harvested a plant for that.';

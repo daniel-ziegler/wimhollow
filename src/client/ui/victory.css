@@ -7,3 +7,5 @@
 @keyframes victory-in { 0% { opacity: 0; } 6% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes victory-pop { from { scale: .4; } }
 @media (prefers-reduced-motion: reduce) { .victory .band, .victory strong { animation: none; } }
+/* On a narrow screen what the boss dropped stands above it. It used to lie over the prize for as long as that showed. */
+@media (max-width: 660px) { .by-touch #hud#hud:has(.unfold):has(.victory):not(.unfolds) #gathered { bottom: calc(22% + 6.2rem); margin-bottom: 0; } }

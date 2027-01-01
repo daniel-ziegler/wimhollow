@@ -71,6 +71,8 @@ body:is(.at-garden, .at-pot, .at-table, .furnishing) #hud > #menus { opacity: 0;
 @media (max-width: 660px) {
   #hotbar .heads { left: 0; right: 0; gap: 2px; }
   #hud#hud #hotbar .heads :is(.unfold, .menu) { padding: 0 .42rem; font-size: .74rem; }
+  /* Beside the word, which it used to cut short. */
+  #hotbar .heads .sign { right: -1rem; top: -.55rem; }
   #hud#hud#hud#hud.small-bag #hotbar .heads kbd { display: none; }
   #hud.below-chest #bag.with-chest .pane:not(.windowed).chest { inset: 0 0 calc(var(--floor) + 180 * var(--bar) + var(--up) + 2.4rem) 0; }
   #hotbar .deeds :is(small, button:not(:first-of-type, .clad), .clad span) { display: none !important; }

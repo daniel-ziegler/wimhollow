@@ -8,6 +8,7 @@ import type { IsleId } from '../../../rules/isles-land';
 import type { TogetherNews } from '../../../rules/together';
 import { fightOf } from '../../fight';
 import { wayTo } from '../../allies/way';
+import { watchFight } from './fight-watch';
 import { side, type StartScreen } from './screen';
 import './isles.css';
 
@@ -47,7 +48,7 @@ export const togetherTry: StartScreen = app => {
   };
   window.setInterval(() => { if (news) says.textContent = state ? `${state.says}${state.left ? ` ${state.left} ${state.left === 1 ? 'enemy' : 'enemies'} left.` : ''} ${clock()}` : clock(); }, 250);
   // For a script that plays a camp through: where everyone is and how the enemies are.
-  const fight = fightOf(app.game);
+  const fight = fightOf(app.game); watchFight(app);
   Object.assign(window, { campWatch: {
     now: () => { const { x, z } = app.game.position; return { x, z, camp: news?.isle, says: state?.says ?? '', left: state?.left ?? null, done: state?.done ?? false, foes: [...fight.imps.values()].filter(i => i.hp > 0 && i.state !== 'dead').map(({ id, kind, hp, x, z }) => ({ id, kind, hp, x, z })), health: fight.health, down: [...fight.down], you: app.game.you }; },
     ask: (feature: 'combat', what: Record<string, unknown>) => app.ask(feature, what),

@@ -10,6 +10,8 @@ export function watchFight(app: App) {
   Object.assign(window, { fightWatch: () => {
     const body = (x: number, z: number) => ({ wx: x, wz: z, ...on(x, 0.5, z) }), me = game.drawnAt, boss = fight.boss;
     return {
+      /** How much longer than usual friends and enemies are shown behind on this connection, in milliseconds. */
+      waits: { all: game.waits, foes: fight.waits },
       /** Where to go first to get around what is in the way: to whoever is nearest, or to the middle of the camp in the address. Only when asked for, because it is slow. */
       way: (to?: { wx: number; wz: number } | null) => { const goal = to ? { x: to.wx, z: to.wz } : camp, go = (near: number) => goal && wayTo(game.land, me, goal, near, 120_000), at = to ? go(1.2) : go(6) ?? go(25); return at ? body(at.x, at.z) : null; },
       /** Enemies in blocks of ice, for the Frozen Five. */

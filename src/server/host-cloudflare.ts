@@ -20,6 +20,7 @@ import type { Env } from './index';
 import { landFile, readLand } from './land-file';
 import { goesOn, moveLand } from './move-land';
 import { beginWith, isNew, newWorldFile, type NewWorld } from './new-world';
+import { Beat } from './beat';
 import { Room } from './room';
 import { keepIn, Rows } from '../client/solo/keep';
 import { Together } from '../client/allies/together';
@@ -57,7 +58,7 @@ export class WorldHost extends DurableObject<Env> {
   private readonly lands = new Map<LandName, WorldMap>();
   /** What it begins with, if nobody was ever here. */
   private begins: NewWorld | undefined;
-  private timer: ReturnType<typeof setInterval> | undefined;
+  private readonly timer = new Beat(STEP_MS, () => this.safely(() => { this.health.stepped(); this.room.step(); this.runTimer(); }));
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -203,9 +204,9 @@ export class WorldHost extends DurableObject<Env> {
 
   private runTimer() {
     // Nobody comes into a world again that was just deleted.
-    if (!this.opened) { clearInterval(this.timer); this.timer = undefined; return; }
-    if (this.room.empty) { if (this.timer !== undefined) clearInterval(this.timer); this.timer = undefined; this.health.rests(); }
-    else this.timer ??= setInterval(() => this.safely(() => { this.health.stepped(); this.room.step(); this.runTimer(); }), STEP_MS);
+    if (!this.opened) { this.timer.stop(); return; }
+    if (this.room.empty) { this.timer.stop(); this.health.rests(); }
+    else this.timer.start();
   }
 
   // ---- a world for friends (docs/guide/friends.md) ----

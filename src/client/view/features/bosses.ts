@@ -127,6 +127,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   let figure: BossFigure | null = null, silk: SilkFigure | null = null, open = false, news: Boss | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 }, clock = 0, clocked = '', thawed = 9, airborne = false, rises = 0, held = 0;
   // News comes ten times a second. In between it goes from where it was said to be last to where it is now, at an even speed.
   let before = { x: 0, z: 0, facing: 0 }, gap = 100;
+  /** When news came again after a break in the connection. For a moment it then glides to where it is, instead of being there in one picture. */
+  let again = -1e9;
   let shove = { x: 0, z: 0, size: 0 }, thump = 9, hard = 0, fell = false, shown = '';
   /** How high you stand, followed as View.lift does. Everything here is lifted by that, but the ram's clearing stays where it is while you are on the stairs below. */
   let lift = 0;
@@ -573,6 +575,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       switch (m.t) {
         case 'boss': {
           if (!figure) { clear(); figure = SIZE[kind].make(m.more.last === true); group.add(figure.group); fade = figure instanceof PandragonFigure ? fading(figure.group, BOSS_LINE, figure.flash) : null; behind = new Opening(); if (figure instanceof KnightshiftFigure) { cutter = new BladeTrail(figure, LIT_SWINGS); light = new LightTrail(); group.add(light.mesh); } if (figure instanceof SeamantisFigure) cutter = new BladeTrail(figure, SCISSORED); if (m.more.last === true) { twin = new SeamantisFigure('shadow').fuse(); veil(twin.group, BOSS_LINE, 0.7); twinCutter = new BladeTrail(twin, SCISSORED); glow = new BladeGlow(); group.add(glow.mesh); twin.group.visible = false; group.add(twin.group); } at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; gap = 100; } else if (news) { before = between(performance.now()); gap = Math.min(150, Math.max(60, gap + (performance.now() - heard - gap) * 0.2)); }
+          if (news && performance.now() - heard > 320) again = performance.now();
           news = m; heard = performance.now();
           if (m.act === 'home') { open = false; if (kind === 'seamantis' && !silk) { silk = new SilkFigure(); group.add(silk.group); } } else if (m.act !== 'rise') open = true;
           const list = (m.more.boulders ?? []) as [number, number, number][];
@@ -612,7 +615,11 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       if (figure && news && seen) {
         // How long the picture has been going on since a hit held it. In the air it catches up bit by bit, or it would be somewhere else at once.
         thawed = fight.frozen ? 0 : thawed + seconds;
-        const { act } = news, runs = news.more.runs === true, share = fight.frozen && !runs ? 0 : 1 - Math.exp(-seconds * (runs ? 60 : news.more.air ? 14 + 46 * Math.min(1, thawed / 0.16) ** 2 : 18)), was = { ...at }, goal = between(now);
+        const { act } = news, runs = news.more.runs === true, goal = between(now);
+        const fast = runs ? 60 : news.more.air ? 14 + 46 * Math.min(1, thawed / 0.16) ** 2 : 18;
+        // In a fast run or roll too little time passes between two pictures to fall this far behind, unless the news was late.
+        if (fast > 30 && now - again > 500 && far(goal, at) > 2.5 && far(goal, at) < 16) again = now;
+        const share = fight.frozen && !runs ? 0 : 1 - Math.exp(-seconds * (14 + (fast - 14) * Math.min(1, (now - again) / 300) ** 2)), was = { ...at };
         // Its own clock, so that news which comes a little early or late doesn't make a move jump.
         const told = news.age + Math.min(0.3, (now - heard) / 1000), key = `${act} ${news.more.again === true}`, still = fight.frozen; if (!still) clock += seconds;
         if (key !== clocked || Math.abs(told - clock) > 0.3) { clocked = key; clock = told; } else if (!still) clock += (told - clock) * Math.min(1, seconds * 7);
