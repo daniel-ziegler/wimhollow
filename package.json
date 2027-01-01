@@ -20,6 +20,7 @@
     "paths": "node scripts/paths.mjs",
     "arcs": "node scripts/arcs.mjs",
     "shakes": "node scripts/shakes.mjs",
+    "stirs": "node scripts/stirs.mjs",
     "holds": "node scripts/holds.mjs",
     "load-speed": "node scripts/load-speed.mjs",
     "smooth": "node scripts/smooth.mjs",
