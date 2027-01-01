@@ -21,6 +21,8 @@ export interface CampSite {
   readonly lake?: number;
   /** That water ends where the way in begins, and never lies below it. */
   readonly dryBelow?: true;
+  /** Its ends beside the way in are round, and not long and sharp. */
+  readonly roundEnds?: true;
   /** What stands in a ring around the part below its first step: boulders, or boulders and large mushrooms in turn. Around a camp between rocks it closes the gaps that its own boulders leave. */
   readonly ring?: 'rocks' | 'caps';
   /** More boulders, where its own and the ring leave a gap: where, and how large. */
@@ -35,6 +37,8 @@ export interface CampSite {
   readonly allAround?: true;
   /** It stands on the painted mountain, where nothing of the land changes for it. */
   readonly asIs?: true;
+  /** It lies a quarter turned: people come in from the left of the screen, and what is up in isles-land.ts is to the right here. */
+  readonly fromLeft?: true;
   /** So far from its middle its ways go, in tiles, if that is further than REACH. */
   readonly reach?: number;
 }
@@ -56,8 +60,8 @@ export const CAMP_SITES: readonly CampSite[] = [
   // Each about one thing that a group has to do together. They come last, because the numbers of what stands in a camp go by its place in this list, and saved worlds know them.
   { id: 'beds', x: 448, z: 230, horn: [5.4, -28], joins: [[466.8, 248], [469, 251.4], [470, 252.6]] },
   { id: 'shields', x: 586, z: 434, horn: [3.4, -27.6], joins: [[606.1, 456.3], [604.6, 454.6]], ring: 'rocks', rocks: [[13.4, -6.1, 2.8], [-6, 18.4, 2.8]] },
-  { id: 'well', x: 590, z: 514, horn: [2.6, -27.8], joins: [[609.3, 537], [615.4, 537.6], [621.6, 534]], lake: 7.5, dryBelow: true },
-  { id: 'brothers', x: 482, z: 534, horn: [3.4, -28.8], joins: [[502.7, 557], [504.2, 559.6]], lake: 6.5, dryBelow: true, asDrawn: true },
+  { id: 'well', x: 590, z: 514, horn: [2.6, -27.8], joins: [[609.3, 537], [615.4, 537.6], [621.6, 534]], lake: 7.5, dryBelow: true, roundEnds: true },
+  { id: 'brothers', x: 482, z: 534, horn: [3.4, -28.8], joins: [[502.7, 557], [504.2, 559.6]], lake: 6.5, dryBelow: true, roundEnds: true, asDrawn: true },
   // Behind doors that open once somebody has beaten the Tollstorm, each with a hard boss at its end (features/late.ts), in two far corners of the land.
   { id: 'barracks', x: 198, z: 660, horn: [3.6, -50.4], joins: [[235.5, 701.5], [241, 694], [243, 672], [240, 640], [238, 606]], ring: 'rocks', asDrawn: true, tight: true, reach: 90 },
   { id: 'larder', x: 682, z: 584, horn: [3.6, -50.4], joins: [[719.5, 625.6], [712, 632], [697, 637], [683, 643], [664, 644], [646, 642], [632, 645]], ring: 'rocks', asDrawn: true, tight: true, reach: 90 },
@@ -67,7 +71,7 @@ export const CAMP_SITES: readonly CampSite[] = [
   { id: 'puffball', x: 485, z: 423, horn: [3.4, -28.8], joins: [[507.6, 448.6], [510.4, 452.2]], ring: 'rocks' },
   { id: 'tower', x: 461, z: 669, horn: [3.4, -32.6], joins: [[485.8, 697], [494, 697], [504.8, 694.5]], ring: 'caps' },
   { id: 'drill', x: 594, z: 567, horn: [-7.6, -29], joins: [[615.2, 595.6]], ring: 'rocks' },
-  { id: 'band', x: -44, z: -38, horn: [4.6, -15], joins: [[-33.4, -29]], asIs: true },
+  { id: 'band', x: -40.2, z: -75.3, horn: [-0.5, -21.5], joins: [[-51.2, -60.7]], asIs: true, fromLeft: true },
   { id: 'flock', x: -294, z: 4, horn: [17.4, -14], joins: [[-272, 6]], asIs: true },
   { id: 'pass', x: -98, z: -126, horn: [-22.5, -3.4], joins: [[-116, -107]], asIs: true },
   { id: 'quarry', x: 52, z: -284, horn: [-20, -8], joins: [[40.5, -267]], asIs: true },
@@ -75,18 +79,20 @@ export const CAMP_SITES: readonly CampSite[] = [
 ];
 /** In front of the puzzles that teach weapons. */
 const AT_PUZZLES: ReadonlySet<GameIsle> = new Set(['puffball', 'tower', 'drill', 'band', 'flock', 'pass', 'quarry', 'lamps']);
+/** Those on 'camped-11', where the Brass Band stood right behind the bridge up the mountain, and two lakes ended in spikes. */
+export const CAMPS_BY_BRIDGE: readonly CampSite[] = CAMP_SITES.map(({ roundEnds: _, ...site }): CampSite => (site.id === 'band' ? { id: 'band', x: -44, z: -38, horn: [4.6, -15], joins: [[-33.4, -29]], asIs: true } : site));
 /** Those on 'camped-10', where Three Glowing Stones stood on the Covered Pit, a small ruin. */
-export const CAMPS_ON_PIT: readonly CampSite[] = CAMP_SITES.map(site => (site.id === 'lamps' ? { ...site, x: 622, z: 664, joins: [[640, 684], [648, 684.4], [655, 677], [657.4, 662], [656, 644.6]] } : site));
+export const CAMPS_ON_PIT: readonly CampSite[] = CAMPS_BY_BRIDGE.map(site => (site.id === 'lamps' ? { ...site, x: 622, z: 664, joins: [[640, 684], [648, 684.4], [655, 677], [657.4, 662], [656, 644.6]] } : site));
 /** Those on 'camped-9', before Three Glowing Stones had a place. */
-export const CAMPS_WITHOUT_STONES = CAMP_SITES.filter(site => site.id !== 'lamps');
+export const CAMPS_WITHOUT_STONES = CAMPS_BY_BRIDGE.filter(site => site.id !== 'lamps');
 /** Those on 'camped-7' and 'camped-8', before weapon puzzles had any. */
-export const CAMPS_WITHOUT_PUZZLES = CAMP_SITES.filter(site => !AT_PUZZLES.has(site.id));
+export const CAMPS_WITHOUT_PUZZLES = CAMPS_BY_BRIDGE.filter(site => !AT_PUZZLES.has(site.id));
 /** Those on 'camped-6', before the mountain had one. */
 export const CAMPS_WITHOUT_FROZEN = CAMPS_WITHOUT_PUZZLES.filter(site => site.id !== 'frozen');
 /** Those on 'camped-5', before the two hard bosses had a place. */
 export const CAMPS_WITHOUT_LATE = CAMPS_WITHOUT_FROZEN.filter(site => site.id !== 'barracks' && site.id !== 'larder');
 /** Those on 'camped-2' and 'camped-3'. */
-export const FIRST_CAMPS = CAMP_SITES.slice(0, 11);
+export const FIRST_CAMPS = CAMPS_BY_BRIDGE.slice(0, 11);
 /** Those on 'camped-4', where the Watered Garden stood in the Near Woods, among people who came far too early for it. */
 export const CAMPS_BEFORE: readonly CampSite[] = CAMPS_WITHOUT_LATE.map(site => (site.id === 'beds' ? { ...site, x: 519, z: 211, joins: [[540.6, 232], [542.4, 231.6]] } : site));
 /** Where people come to it from the way that passes by. */
@@ -97,8 +103,8 @@ const COS = 0.743, SIN = 0.669;
 const SPAN: { readonly [I in GameIsle]?: number } = { town: 80, barracks: 92, larder: 92 };
 const length = (x: number, z: number) => Math.sqrt(x * x + z * z);
 /** A spot of a camp by how it looks on the screen: tiles to the right and up from its middle. */
-export const onSite = (site: { readonly x: number; readonly z: number }, [right, up]: At) => ({ x: site.x + COS * right - SIN * up, z: site.z - SIN * right - COS * up });
-export const localTo = (site: { readonly x: number; readonly z: number }, x: number, z: number): At => { const dx = x - site.x, dz = z - site.z; return [COS * dx - SIN * dz, -SIN * dx - COS * dz]; };
+export const onSite = (site: Pick<CampSite, 'x' | 'z' | 'fromLeft'>, [r, u]: At) => { const right = site.fromLeft ? u : r, up = site.fromLeft ? -r : u; return { x: site.x + COS * right - SIN * up, z: site.z - SIN * right - COS * up }; };
+export const localTo = (site: Pick<CampSite, 'x' | 'z' | 'fromLeft'>, x: number, z: number): At => { const dx = x - site.x, dz = z - site.z, right = COS * dx - SIN * dz, up = -SIN * dx - COS * dz; return site.fromLeft ? [-up, right] : [right, up]; };
 function away(r: number, u: number, a: number, b: number, c: number, d: number) {
   const dr = c - a, du = d - b, share = Math.max(0, Math.min(1, ((r - a) * dr + (u - b) * du) / (dr * dr + du * du || 1)));
   return length(r - a - dr * share, u - b - du * share);
@@ -182,6 +188,8 @@ function squareOf(sites: readonly CampSite[], x: number, z: number): Square {
   }
   return { wet, worn };
 }
+/** Over so many tiles the two edges of a lake blend into each other, see `roundEnds`. */
+const ROUND = 9;
 /** Where a site's lake is wet: above 0 on land. It never reaches the way in. */
 function lakeAt(site: CampSite, x: number, z: number) {
   const [r, u] = localTo(site, x, z), { ground, ponds = [], begins } = GROUNDS[site.id];
@@ -189,7 +197,9 @@ function lakeAt(site: CampSite, x: number, z: number) {
   const rough = (noise(x * 0.5, z * 0.5, 611) - 0.5) * 1.2, here = inside(ground, r, u) + rough, dry = 99;
   const pond = Math.min(ponds.length ? -inside(ponds, r, u) + rough : dry, site.bay ? Math.max(here, -inside(site.bay, r, u) + rough) : dry);
   if (!site.lake) return pond;
-  const outer = Math.min(Math.max(here, inside((GROUNDS[site.id].boards ?? []).map(([a, b, c, d]) => [a, b, c, d, 0] as const), r, u) + rough) + site.lake, length(r - begins[0], site.dryBelow ? Math.max(0, u - begins[1] + 4) : u - begins[1] + 4) - 8.4);
+  const edge = Math.max(here, inside((GROUNDS[site.id].boards ?? []).map(([a, b, c, d]) => [a, b, c, d, 0] as const), r, u) + rough) + site.lake, dryness = length(r - begins[0], site.dryBelow ? Math.max(0, u - begins[1] + 4) : u - begins[1] + 4) - 8.4;
+  // Where the two edges meet at a narrow angle, the water would end in a spike.
+  const meet = site.roundEnds ? Math.max(0, ROUND - Math.abs(edge - dryness)) : 0, outer = Math.min(edge, dryness) - meet * meet / (4 * ROUND);
   return Math.min(pond, Math.max(here, -outer));
 }
 const onBoards = (site: CampSite, x: number, z: number, around = 0) => { const { boards } = GROUNDS[site.id]; if (!boards) return false; const [r, u] = localTo(site, x, z); let beside = 0; for (const b of boards) { const far = away(r, u, ...b); if (far < 1.15 + around) return true; if (far < 1.5) beside++; } /* Rows that lie side by side are one floor. */ return beside > 1; };
