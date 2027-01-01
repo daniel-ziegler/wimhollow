@@ -21,7 +21,7 @@ import { worthOf } from '../rules/features/silk';
 import { threadCost, type ThreadId } from '../rules/golden-thread';
 import { nextThread, threadsUsed } from './threads';
 import { IMP_KINDS } from '../rules/features/kinds';
-import { BIOMES, WEAPON_MAPS } from '../rules/weapon-maps';
+import { BIOMES, WEAPON_MAPS, type MapId } from '../rules/weapon-maps';
 import { chosenGoals, colorOf, COLORS, SEVERAL, setChosen, WAY } from './tracking';
 import { BOSS_MAPS, mapGoal, markedOn, placeName, stepOf, weaponMapsOf } from './weapon-maps';
 import { FROM_LEVEL } from '../rules/patch-order';
@@ -87,6 +87,8 @@ export interface Goal {
   quest?: boolean;
   /** Something beside the way through the game, so the map doesn't send you there. */
   aside?: true;
+  /** The weapon map that it is about, whose picture stands beside the words. */
+  map?: MapId;
   /** You asked for it yourself, so the map shows this one first (builds.ts). */
   chosen?: true;
   /** Where Wim hovers, if that is somewhere else than the first of `places`. now: where it does so already. */
@@ -516,7 +518,7 @@ function mapGoals(game: Game): Goal[] {
   const newest = waits.sort((a, b) => order.indexOf(mapGoal(b.id)) - order.indexOf(mapGoal(a.id))), shown = SEVERAL ? newest : WAY === 'near' ? newest.filter(m => m.next) : newest.filter((m, i) => i < NEWEST || mapGoal(m.id) === is);
   return shown.map(({ id, all, x, z }): Goal => {
     const { boss } = WEAPON_MAPS[id], weapons = listed(all.map(one => itemInfo(one).name)), count = WAY === 'near' && waits.length > 1 ? { count: `${waits.length} maps` } : {};
-    return { text: boss ? `Learn the ${weapons}: ${BOSS_MAPS[boss].task.split(' to learn')[0]!.replace('Beat', 'beat')}` : `Learn the ${weapons}: solve the puzzle in ${placeName(id).replace(/^The /, 'the ')}`, short: `Learn the ${weapons}`, names: byName(all), ...count, done: false, id: mapGoal(id), aside: true, reached: () => stepOf(game, id) !== 'own', places: () => [], onMap: () => [{ x, z, wide: 2.4, ...STARS }] };
+    return { text: boss ? `Learn the ${weapons}: ${BOSS_MAPS[boss].task.split(' to learn')[0]!.replace('Beat', 'beat')}` : `Learn the ${weapons}: solve the puzzle in ${placeName(id).replace(/^The /, 'the ')}`, short: `Learn the ${weapons}`, names: byName(all), ...count, done: false, id: mapGoal(id), map: id, aside: true, reached: () => stepOf(game, id) !== 'own', places: () => [], onMap: () => [{ x, z, wide: 2.4, ...STARS }] };
   });
 }
 

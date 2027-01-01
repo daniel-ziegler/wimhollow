@@ -22,6 +22,7 @@ import { shardOf } from '../../shard';
 import { isCovered, isHiding } from './companion';
 import { moments } from '../moments';
 import { team } from '../team';
+import { mapPaper } from '../map-paper';
 import { kept } from '../pane';
 import './goals.css';
 import type { StartScreen } from './screen';
@@ -206,7 +207,7 @@ export const goals: StartScreen = app => {
   function write({ li, goal, lit, done, going }: Row) {
     const { text, count } = goal;
     const is = done !== null, words = is ? goal.short ?? text : linked(goal);
-    const html = `<i>${is ? TICK : ''}</i><span>${count && !is ? `<b>${count}</b>` : ''}${lit !== null ? '<small>New</small>' : ''}<u>${words}</u>${is ? '<em>, done</em>' : ''}</span>`;
+    const html = `<i>${is ? TICK : ''}</i><span>${goal.map ? mapPaper(goal.map) : ''}${count && !is ? `<b>${count}</b>` : ''}${lit !== null ? '<small>New</small>' : ''}<u>${words}</u>${is ? '<em>, done</em>' : ''}</span>`;
     if (li.dataset.html !== html) { li.dataset.html = html; li.innerHTML = html; }
     li.classList.toggle('done', is); li.classList.toggle('new', lit !== null); li.classList.toggle('going', going !== null);
   }
