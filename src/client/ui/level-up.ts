@@ -1,14 +1,16 @@
 // The moment after a level-up, only for the person whose level it is: a small picture of their patchwork opens above the shrine, the new pocket is sewn on, and it goes into the bag.
-// ui/features/levels.ts starts it. It takes no click and no key, and a fight ends it at once: the pocket is on the patchwork and marked at the bag all the same.
+// ui/features/levels.ts starts it. A click or tap on it opens the patchwork. It takes no key, and a fight ends it at once: the pocket is on the patchwork and marked at the bag all the same.
 import { fightOf } from '../fight';
 import { LIGHT, newPocket } from '../new-pocket';
+import { picksNow } from '../patch-picks';
+import { handOver } from './features/bag';
 import { boardPage } from './features/patchwork';
 import type { App } from './features/screen';
 import { moments } from './moments';
 import './level-up.css';
 
 /** Milliseconds after the level-up: it opens as the light arrives, the pocket is sewn on, and it goes into the bag. waits: this much longer, at most, for the server to say where the pocket is. */
-const CLOTH = { opens: LIGHT.there - 100, sews: LIGHT.there + 650, goes: LIGHT.there + 4300, flies: 650, waits: 3000 } as const;
+const CLOTH = { opens: LIGHT.there - 100, sews: LIGHT.there + 650, goes: LIGHT.there + 5300, flies: 650, waits: 3000 } as const;
 /** How high over the shrine the cloth hangs, in tiles. */
 const OVER = 1.95;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -23,6 +25,7 @@ export class LevelUp {
     const { cloth } = this;
     cloth.id = 'level-cloth'; cloth.hidden = true; cloth.setAttribute('role', 'status');
     document.getElementById('hud')!.append(cloth);
+    cloth.addEventListener('click', () => { if (!this.now_) return; this.lands(); handOver.openBoard(); });
   }
   /** Whether it is on, so that the words over the shrine stay away. */
   get on() { return this.now_ !== null; }
@@ -60,7 +63,7 @@ export class LevelUp {
       const picture = page.small(up.level);
       if (!picture) { if (age > CLOTH.opens + CLOTH.waits) this.lands(); return; }
       up.opened = true; fightOf(app.game).note({ t: 'scene', sound: 'level', x: up.at.x, z: up.at.z }); up.since += age - CLOTH.opens; newPocket.busyUntil += age - CLOTH.opens; age = CLOTH.opens;
-      cloth.innerHTML = `<div class="piece-of"><h2>Level ${up.level}!</h2>${picture}<p>+1 pocket<small>Room for one more patch</small></p></div>`;
+      cloth.innerHTML = `<button type="button" class="piece-of"><span class="level">Level ${up.level}!</span>${picture}<span class="says">+1 pocket<small>${picksNow(app.game)?.earned ? 'Pick a patch' : 'Open your patchwork'}</small></span></button>`;
     }
     const over = { x: up.at.x, y: OVER, z: up.at.z };
     app.pin(cloth, over);
