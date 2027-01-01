@@ -51,10 +51,11 @@ export function ready(up: number, turn: number, now: number, from: Aim | null, l
   return poseOf(each(CALM, UP, t), between(SHOULDERED, arc(angle, 1.05, 0, HIGH, 1), t), turn);
 }
 export function swinging(t: number, aim: Aim, turn: number): Pose { const fast = t * (0.35 + 0.65 * t); return poseOf(each(UP, DOWN, smooth(t)), arc(RAISED * (1 - fast), mix(1.05, aim.far, t), mix(0, aim.high, t), aim.tip, 1 - t), turn); }
-/** Off a trunk that is too hard: thrown back and trembling, the body with it, and then lowered. t: from 0 to 1. */
-export function flung(aim: Aim, t: number, turn: number): Pose {
+/** Off a trunk that is too hard: thrown back and trembling, the body with it, and then lowered. t: from 0 to 1. up: how far it is up already for the next blow. */
+export function flung(aim: Aim, t: number, turn: number, up = 0): Pose {
   const back = out3(clamp(t / 0.34)), lowers = smooth(clamp((t - 0.45) / 0.55)), rings = Math.sin(t * 95) * 0.11 * Math.exp(-t * 6);
-  return poseOf(each(each(DOWN, KNOCKED, back), CALM, lowers), between(arc((RAISED + 0.15) * back + rings, mix(aim.far, 1.05, back), mix(aim.high, 0, back), aim.tip, back), SHOULDERED, lowers), turn);
+  const u = smooth(up);
+  return poseOf(each(each(each(DOWN, KNOCKED, back), CALM, lowers), UP, u), between(between(arc((RAISED + 0.15) * back + rings, mix(aim.far, 1.05, back), mix(aim.high, 0, back), aim.tip, back), SHOULDERED, lowers), arc(RAISED, 1.05, 0, HIGH, 1), u), turn);
 }
 export const biting = (aim: Aim, t: number): Pose => poseOf(each(DOWN, [0.62, 0.2, 2.1, 0.9, 0, 0, 0.7, 0.6], out3(t)), arc(-0.03 * out3(t), aim.far, aim.high, aim.tip), aim.turn);
 

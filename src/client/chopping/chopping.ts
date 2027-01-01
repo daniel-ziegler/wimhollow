@@ -18,7 +18,7 @@ import type { Game, Person } from '../game';
 import type { Clear } from '../keep-clear';
 import { fly, shardShape } from '../shards';
 import { TO_CAMERA } from '../mining/rock';
-import { takesOut } from '../mining/swing';
+import { liftsFor, takesOut, turnsBack } from '../mining/swing';
 import { Bits, under } from '../view/features/bits';
 import { BlowSparks, HOT } from '../view/features/blow-sparks';
 import type { Near, Scene } from '../view/features/scene';
@@ -104,7 +104,7 @@ interface Tree {
   sway: { x: number; z: number }; pull: { x: number; z: number }; rustle: number;
   /** Whether the forest draws it as this says, and not by itself. */ held: boolean;
 }
-interface Blow { tree: Tree; aim: Aim; target: THREE.Vector3; grade: Grade; big: boolean; streak: number; /** How far the tree is after it. */ work: number; came: 1 | -1; side: 1 | -1; from: number; turn: number; /** The tree is too hard for the axe. */ bounces?: true; /** One of the swings in a row at a stump. begun: when it was asked for. */ row?: { begun: number; ends: boolean; heard: boolean } }
+interface Blow { tree: Tree; aim: Aim; target: THREE.Vector3; grade: Grade; big: boolean; streak: number; /** How far the tree is after it. */ work: number; came: 1 | -1; side: 1 | -1; from: number; /** When it began, and how far the tool was up again by then. */ begun: number; had: number; turn: number; /** The tree is too hard for the axe. */ bounces?: true; /** One of the swings in a row at a stump. begun: when it was asked for. */ row?: { begun: number; ends: boolean; heard: boolean } }
 /** Someone with an axe in their hands. */
 interface Cutter { /** How far the tool is out, from 0 on the back to 1 in the hand. */ out: number; /** Nothing of it shows. */ rests: boolean; axe: AxeId; arm: number; turn: number; blow: Blow | null; last: { aim: Aim; at: number; row?: Blow['row']; flung?: true } | null; tree: Tree | null; touched: number }
 /** at: from the middle of the tree. floor: how high the ground is there. */
@@ -113,6 +113,8 @@ interface Drop { item: ItemId; to: number; floor: number; size: number; at: THRE
 interface Loose { item: ItemId; rarity: Rarity; to: number; floor: number; at: THREE.Vector3; speed: THREE.Vector3; from: number }
 interface Slash { at: THREE.Vector3; turn: number; from: number; size: number; color: number }
 
+/** How far the axe is out of the wood again, from 0 to 1. */
+const liftedOf = (last: Cutter['last'], now: number) => (last ? last.flung ? clamp((now - last.at - FEEL.touches) / FEEL.flung) : clamp((now - last.at - FEEL.bites) / FEEL.lift) : 1);
 const paint = (m: THREE.Mesh, color: number, opacity: number) => { const to = m.material as THREE.MeshBasicMaterial; to.color.set(color); to.opacity = opacity; };
 
 const flat = (shape: THREE.BufferGeometry, color: number, order: number, turn: THREE.Quaternion | null = FACING) => { const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); mesh.renderOrder = order; if (turn) mesh.quaternion.copy(turn); mesh.visible = false; mesh.frustumCulled = false; return mesh; };
@@ -517,7 +519,7 @@ export class Chopping implements Scene {
     t.face ??= this.faceFrom(t, at);
     // The axe goes in as close to the notch as it reaches around the trunk from there.
     const a = to + Math.max(-0.45 / r, Math.min(0.45 / r, wrap(t.face - to))), target = new THREE.Vector3(t.x + Math.sin(a) * r, Math.min(t.high, NOTCH.reach) + 0.05 * came, t.z + Math.cos(a) * r);
-    c.blow = { tree: t, target, aim: aimAt(at, target, came < 0 ? BELOW : ABOVE), grade, big, streak, work, came, side, from: Math.max(this.now + FEEL.raise * (1 - c.arm), c.last ? c.last.at + FEEL.bites + FEEL.lift * 0.5 : 0), turn: c.arm > 0.05 ? c.turn : at.facing };
+    c.blow = { tree: t, target, aim: aimAt(at, target, came < 0 ? BELOW : ABOVE), grade, big, streak, work, came, side, from: Math.max(this.now + FEEL.raise * (1 - c.arm), c.last ? c.last.at + FEEL.bites + FEEL.lift * 0.5 : 0), turn: c.turn, begun: this.now, had: liftedOf(c.last, this.now) };
     c.tree = t; c.touched = this.now;
   }
   private land(who: number, c: Cutter, blow: Blow) {
@@ -701,7 +703,7 @@ export class Chopping implements Scene {
   }
   private pose(id: number, who: Person, c: Cutter, seconds: number) {
     const { now } = this, { blow, last } = c, own = id === this.game.you, t = own ? this.hewing ? this.stumps.get(this.hewing.it.id)?.t ?? null : this.here() : c.tree?.state === 'stands' ? c.tree : null;
-    const wants = blow || t && now - c.touched < (own ? 3500 : 2000), lifts = last ? last.flung ? clamp((now - last.at - FEEL.touches) / FEEL.flung) : clamp((now - last.at - FEEL.bites) / FEEL.lift) : 1;
+    const wants = blow || t && now - c.touched < (own ? 3500 : 2000), lifts = last?.flung ? liftedOf(last, now) : liftsFor(liftedOf(last, now), now, blow?.row ? null : blow);
     c.arm = clamp(c.arm + (wants ? blow ? 1000 / FEEL.raise : 5 : -2.8) * seconds); who.lunge = null;
     if (!blow && lifts >= 1 && c.arm <= 0 && (c.rests || c.out <= 0)) { c.rests = true; c.out = who.drawn; if (!own && now - c.touched > 4000) this.cutters.delete(id); c.turn = who.shown.facing; return; }
     c.rests = false; c.out = takesOut(c.out, !!wants || lifts < 1 || c.arm > 0.6, seconds);
@@ -710,10 +712,10 @@ export class Chopping implements Scene {
     if ((blow?.row || last?.row && !blow) && this.inRow(who, c, own)) return;
     const lunge = (blow ?? last)?.aim.lunge; let lean = 0;
     if (blow && now >= blow.from) { const q = clamp((now - blow.from) / FEEL.fall); lean = q; c.arm = 1; c.turn = blow.turn + wrap(blow.aim.turn - blow.turn) * smooth(q); who.pose = swinging(q, blow.aim, c.turn); }
-    else if (last?.flung && lifts < 1) { who.pose = flung(last.aim, lifts, c.turn); lean = 1 - 1.5 * out3(clamp(lifts / 0.3)) + 0.5 * smooth(clamp((lifts - 0.45) / 0.55)); c.arm = 0.02; }
+    else if (last?.flung && lifts < 1) { c.arm = blow ? Math.max(0.02, clamp(1 - (blow.from - now) / FEEL.raise)) : 0.02; who.pose = flung(last.aim, lifts, c.turn, blow ? c.arm : 0); lean = 1 - 1.5 * out3(clamp(lifts / 0.3)) + 0.5 * smooth(clamp((lifts - 0.45) / 0.55)); }
     else if (last && !last.flung && now < last.at + FEEL.bites) { who.pose = biting(last.aim, (now - last.at) / FEEL.bites); c.turn = last.aim.turn; lean = 1; c.arm = 1; }
     else if (last && lifts < 1 && !who.walking) { who.pose = ready(c.arm, c.turn, now, last.aim, lifts); lean = 1 - smooth(lifts); }
-    else { who.pose = ready(c.arm, c.turn, now, null, 1); if (who.walking || lifts >= 1) c.last = who.walking ? null : last; }
+    else { who.pose = ready(c.arm, blow || wants ? c.turn : turnsBack(c.turn, who.shown.facing, c.out), now, null, 1); if (who.walking || lifts >= 1) c.last = who.walking ? null : last; }
     if (lunge && lean !== 0) who.lunge = { x: lunge.x * lean, z: lunge.z * lean };
   }
   /** The swings in a row at a stump. False once the axe only waits for the next one. */

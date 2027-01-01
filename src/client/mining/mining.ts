@@ -32,7 +32,7 @@ import type { Panel } from './panel';
 import { finished, gently } from '../view/ahead';
 import { Cracks, RockKind, TINTS, TO_CAMERA, type Shell } from './rock';
 import { MiningSounds } from './sounds';
-import { aimAt, biting, falling, flung, raised, takesOut, type Aim } from './swing';
+import { aimAt, biting, falling, flung, liftsFor, raised, takesOut, turnsBack, type Aim } from './swing';
 
 /** The small boulders that lie everywhere, see rules/features/boulders.ts. */
 const LOOSE = [[0.7, 0.68, 0.64], [0.78, 0.76, 0.7], [0.88, 0.84, 0.78]] as const;
@@ -89,9 +89,11 @@ interface Rock {
   /** The corner that glints, and since when. */ glint: { corner: number; at: number } | null;
   /** Light in the cracks after a good blow. */ shine: number;
 }
-interface Blow { rock: Rock; corner: number; aim: Aim; quality: Quality; streak: number; /** How far the rock is after it. */ work: number; from: number; strain: number; /** Which way they looked before. */ turn: number; /** The rock is too hard for the pickaxe. */ bounces?: true }
+interface Blow { rock: Rock; corner: number; aim: Aim; quality: Quality; streak: number; /** How far the rock is after it. */ work: number; from: number; /** When it began, and how far the tool was up again by then. */ begun: number; had: number; strain: number; /** Which way they looked before. */ turn: number; /** The rock is too hard for the pickaxe. */ bounces?: true }
 /** Someone with a pickaxe in their hands. */
 interface Miner { /** How far the tool is out, from 0 on the back to 1 in the hand. */ out: number; /** Nothing of it shows. */ rests: boolean; pick: PickId; arm: { up: number; strain: number }; turn: number; blow: Blow | null; /** The last blow, while the pickaxe is still in the rock or on its way up. */ last: { aim: Aim; at: number; holds: number; lift: number; flung?: true } | null; rock: Rock | null; touched: number }
+/** How far the pickaxe is out of the rock again, from 0 to 1. */
+const liftedOf = (last: Miner['last'], now: number) => (last ? clamp((now - last.at - last.holds) / last.lift) : 1);
 interface Flying { shell: Shell; floor: number; at: THREE.Vector3; speed: THREE.Vector3; turn: THREE.Quaternion; axis: THREE.Vector3; spin: number; age: number; life: number }
 interface Drop { item: ItemId; to: number; floor: number; size: number; at: THREE.Vector3; speed: THREE.Vector3; age: number; waits: number; landed: boolean; turn: number }
 
@@ -382,7 +384,7 @@ export class Mining implements Scene {
     this.crackable(rock);
     if (!rock.glint) this.nextGlint(rock, who.shown, null, this.now);
     const { corner } = rock.glint!, target = this.world(rock, corner); target.y -= rock.y;
-    m.blow = { rock, corner, aim: aimAt(who.shown, target), quality, streak, work, from: Math.max(this.now + (m.arm.up < 0.95 ? FEEL.raise * (1 - m.arm.up) : 0), m.last ? m.last.at + m.last.holds + m.last.lift * 0.75 : 0), strain, turn: m.arm.up > 0.05 ? m.turn : who.shown.facing };
+    m.blow = { rock, corner, aim: aimAt(who.shown, target), quality, streak, work, from: Math.max(this.now + (m.arm.up < 0.95 ? FEEL.raise * (1 - m.arm.up) : 0), m.last ? m.last.at + m.last.holds + m.last.lift * 0.75 : 0), strain, turn: m.turn, begun: this.now, had: liftedOf(m.last, this.now) };
     m.touched = this.now;
   }
   /** The next place that glints: where cracks meet, in sight, on the side of whoever strikes, and some way from the last one. */
@@ -560,7 +562,7 @@ export class Mining implements Scene {
     const wants = !(own && this.breathless) && (blow || (rock && !(own && this.going) && now - m.touched < FEEL.waits) || press && rock);
     if (!blow && !press?.started) arm.strain = Math.max(0, arm.strain - seconds * 5);
     arm.up = clamp(arm.up + (wants ? blow ? 1000 / FEEL.raise : 4.5 : -2.6) * seconds);
-    const lifts = last ? clamp((now - last.at - last.holds) / last.lift) : 1;
+    const lifts = last?.flung ? liftedOf(last, now) : liftsFor(liftedOf(last, now), now, blow);
     who.lunge = null;
     if (!blow && lifts >= 1 && arm.up <= 0 && (m.rests || m.out <= 0) && !(own && this.breathless)) { m.rests = true; m.out = who.drawn; if (!own && now - m.touched > 4000) this.miners.delete(id); m.turn = who.shown.facing; return; }
     if (own && this.pick) m.pick = this.pick;
@@ -573,9 +575,9 @@ export class Mining implements Scene {
       const t = clamp((now - blow.from) / FEEL.fall); lean = t;
       arm.up = 1; m.turn = blow.turn + wrap(blow.aim.turn - blow.turn) * smooth(t); who.pose = falling(t, blow.aim, blow.strain, m.turn);
     } else if (last && now < last.at + last.holds) { who.pose = biting(last.aim, (now - last.at) / last.holds); m.turn = last.aim.turn; lean = 1; arm.up = 1; }
-    else if (last?.flung && lifts < 1) { who.pose = flung(last.aim, lifts, m.turn); lean = 1 - 1.5 * out3(clamp(lifts / 0.3)) + 0.5 * smooth(clamp((lifts - 0.45) / 0.55)); arm.up = 0.02; }
+    else if (last?.flung && lifts < 1) { arm.up = blow ? Math.max(0.02, clamp(1 - (blow.from - now) / FEEL.raise)) : 0.02; who.pose = flung(last.aim, lifts, m.turn, blow ? arm.up : 0); lean = 1 - 1.5 * out3(clamp(lifts / 0.3)) + 0.5 * smooth(clamp((lifts - 0.45) / 0.55)); }
     else if (last && lifts < 1 && !who.walking) { who.pose = raised(arm, m.turn, now, last.aim, lifts); lean = 1 - smooth(lifts); }
-    else { who.pose = raised(arm, m.turn, now, null, 1); if (who.walking || lifts >= 1) m.last = null; }
+    else { who.pose = raised(arm, blow || wants ? m.turn : turnsBack(m.turn, who.shown.facing, m.out), now, null, 1); if (who.walking || lifts >= 1) m.last = null; }
     if (own && this.breathless) who.pose = { ...who.pose, asleep: true };
     if (lunge && lean !== 0) who.lunge = { x: lunge.x * lean, z: lunge.z * lean };
   }
