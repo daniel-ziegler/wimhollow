@@ -12,7 +12,7 @@ import type { Feature } from './feature';
 import { isOnOwn } from './guide-steps';
 import { isMistCleared } from './mist';
 import { besideStone } from './revive';
-import { bring } from './steed';
+import { bring } from './riding';
 import { besideTrader } from './trader';
 import { clearViews, waystoneGround } from './views';
 
