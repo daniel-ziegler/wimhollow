@@ -208,6 +208,17 @@ It is so in every world with gear. `/?test=pull-plants` has a switch to how it w
 
 The 55 pieces are no items and have no recipes. They are one kind of thing, `furniture`, whose state says which `piece` it is, its `way` (in eighths of a turn) and the table that it stands `on`. `rules/furniture.ts` has the packs, their prices at Ondalo and what each piece takes: `SHARES` says how much each of the eleven takes in all, and `stony` how much of that is stone. Browser and server ask the same `refusalOf` whether a piece fits, which also gives the reason in words. Moving a table takes along what stands on it. What someone puts away is kept for them (`kept` in the note `furnishing:<person>`), and so is what hung on a wall that is gone.
 
+## Houses and their levels
+
+Becca asked for a level of the home that grows with what people build, and for buffs to pick from that suit each role. Everything that counts, every number and every buff is in `src/rules/house-levels.ts`.
+
+- **What a house is:** at least nine tiles of floor, walls all around, a door and a roof over it. Rooms that share a wall are one house. `buildingsIn` finds them from the doors, with the same `roomAt` that says where a storage chest may stand.
+- **What counts:** furniture, flowers and plants, windows, size and upper floors. The second thing of one sort counts less than the first, and after a few more of it count nothing. Color and style make no new sort. Whoever adds a piece that people build needs nothing here, unless it is a flower (`FLOWERY`) or no furniture (`USEFUL`).
+- **It is counted anew each time**, so a level goes down when things are taken away. What people picked stays, and works again once the level is back.
+- **Whose house:** each person has one home. It is the house at the place chosen for the Homeward Button, or else the one they were last in. Friends can share one, and each picks for themselves. Nothing here changes the Homeward Button's place.
+- **Buffs:** one pick at each of the levels 2, 4 and 6, free to change while at home. After ten seconds of rest at home and out of fights they are ready, and begin when people walk out. They add to food and gear. Going in and out again without the rest only goes on with the time that is left.
+- **A new buff** is an entry in `COMFORTS`, and its sign in `client/ui/features/houses.ts`. Never rename one, because picks are saved by name.
+
 ## Special finds
 
 They have four steps, Uncommon, Rare, Epic and Legendary (the words are in `RARITY_WORDS` in `rules/rare.ts`, the look in `client/ui/find-rank.ts`), which follow from the rules, so a new find has its step by itself. As one comes into the bag, its line at the lower left is larger and stays longer, and a small gem waits on the satchel until the bag is opened. Your own find has no label over the tree or rock, because that covered the light. A friend's has one. What comes out of a chest gets the ordinary line. `/?test=finds` shows all four.
