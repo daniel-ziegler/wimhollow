@@ -409,6 +409,7 @@
     .pane:not(.windowed) .patchwork .sum { container: none; overflow: visible; }
     .pane:not(.windowed) .patchwork .told { display: contents; }
     .pane:not(.windowed) .patchwork .now { grid-area: now; min-height: 2.6em; overflow: visible; padding: 0; text-align: center; }
+    .pane:not(.windowed) .patchwork .now:empty { display: none; }
     #hud .pane:not(.windowed) .patchwork .now .tip-text { box-sizing: border-box; width: 100%; max-width: none; padding-inline: .75rem; }
     /* Undo and Redo reach up into the row of these, so that it is always there. */
     .pane:not(.windowed) .patchwork .does { grid-area: does; justify-self: end; }
