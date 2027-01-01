@@ -16,7 +16,7 @@
 /* Above the wand's buttons while you build. */
 #hud:has(.unfold):has(#build:not([hidden])) #gathered { margin-bottom: 9.6rem; }
 /* Beside an open chest the slots say it themselves. */
-#hud:has(.unfold):has(.crate) #gathered > p { display: none; }
+#hud:has(.unfold):has(#bag:not([hidden]) .chest:not([hidden]) .crate) #gathered > p { display: none; }
 #hint { transition: opacity .2s; }
 @keyframes picked-up { from { opacity: 0; transform: translateY(.8rem); } }
 @keyframes picked-find { from { opacity: 0; transform: translateY(1.6rem) scale(.7); } }
