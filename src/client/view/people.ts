@@ -865,6 +865,7 @@ export class PeopleView {
       this.hold(figure, person.holds, !!person.ethereal, person.holds === 'harvest_sickle' && person.sharp !== 'harvest_sickle' ? person.sharp ?? null : null, !!person.holds && isRose(person.id, person.holds));
       const carries = person.shows ?? (person.hand && person.hand !== person.holds ? person.hand : person.off);
       this.carry(figure, carries, carries === 'pail' || carries === 'pail_lily' ? person.water ?? 0 : 0);
+      figure.carried?.joint.scale.setScalar(Math.max(0.01, person.left ?? 1));
       this.sling(figure, person.quiver);
       this.strap(figure, person.shield !== null);
       // With both hands full, a weapon waits on their back.
