@@ -19,6 +19,7 @@ import { furnishedBy } from './furnishing';
 import { ownStep } from './guide-steps';
 import { canLevelUp, levelOf } from './levels';
 import { gardenFor, hasSolved } from './own-puzzles';
+import { rides } from './riding';
 import { reachOf } from './puzzle-board';
 import { gardensOf } from './puzzle-places';
 
@@ -28,7 +29,7 @@ export interface TipsNews { tip: TipId | null }
 /** In milliseconds: how often to look, how long after somebody comes the first may come, how long after one the next, and how long after one when they are only shown for trying. */
 const LOOKS = 1000, FIRST = 60_000, PAUSE = 4 * 60_000, SHOWN = 1500;
 /** In tiles: this close to a hiding place, and this far around a puzzle, which is as far as the crow listens. */
-const NEAR = 16, AT_PUZZLE = 5;
+const NEAR = 16, AT_PUZZLE = 5, ON_PATH = 2;
 const MINUTE = 60_000;
 
 interface Saved { /** What they have done. */ did: TipId[]; /** The tips they have read. */ seen: TipId[] }
@@ -54,7 +55,10 @@ function puzzleAt(a: Adventure, p: Player): 'free' | 'other' | null {
   return isFree(state) && waitsAt(garden, id => hasSolved(a, p, id), a.intro) ? 'free' : 'other';
 }
 /** For each: how long it has to be so before the tip comes, because most people find out by themselves, and when it makes sense. What they did themselves is in `did`, and only what is known elsewhere is asked here. The first in this list wins, so those about a place come first. */
+/** Riding along a path. Once the tip is there, it stays until they get off, also where the path bends away. */
+const ridesPath = (a: Adventure, p: Player) => { const ride = rides.get(p); return ride !== undefined && (everyone.get(p)?.told === 'paths' || (a.land.map.wild?.path(ride.x, ride.z) ?? 99) < ON_PATH); };
 const DUE: readonly (readonly [id: TipId, after: number, when: (a: Adventure, p: Player) => boolean])[] = [
+  ['paths', 3000, ridesPath],
   ['hideaway', 3000, (a, p) => a.thingsOf('hideaway').some(t => !t.state.open && far(t, p) < NEAR)],
   ['shrine', 1.5 * MINUTE, (a, p) => levelOf(a, p) === 1 && canLevelUp(a, p)],
   ['cook', MINUTE, (a, p) => knowsCooking(a, p) && !hasCooked(a, p) && (Boolean(a.bag(p).cooking_fire) || a.thingsOf('cooking_fire').length > 0)],
@@ -87,6 +91,8 @@ function choose(adventure: Adventure, player: Player, mine: Mine): TipId | null 
   const crow = isDue('crow', AT_CROW, wants('crow') && puzzle === 'free');
   let first: TipId | null = null;
   for (const [id, after, when] of DUE) if (isDue(id, after, wants(id) && when(adventure, player))) first ??= id;
+  // It is about what they do right now, so it doesn't wait for its turn.
+  if (first === 'paths') return first;
   if (now < mine.next) return null;
   // Nobody hears about anything else while they think about a puzzle.
   return puzzle ? (crow ? 'crow' : null) : first;

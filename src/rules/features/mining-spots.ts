@@ -1,4 +1,4 @@
-// Where rocks to mine stand: plain ones all over the forest, amber a bit further out, silver only up on the mountain, rose quartz all over the Mushroom Hollow, and nightglass only in its Glowing Deeps.
+// Where rocks to mine stand: plain ones all over the forest, amber a bit further out, silver mostly up on the mountain and a few on the way there, rose quartz all over the Mushroom Hollow, and nightglass only in its Glowing Deeps.
 import { onRoots } from '../big-trunks';
 import { chance } from '../forest';
 import type { Land } from '../land';
@@ -20,6 +20,10 @@ const ROCKS: Readonly<Record<'stone' | 'amber', { near: number; from: number; wi
 const DEEP: Readonly<Record<'rose_quartz' | 'nightglass', { readonly [P in Place]?: number }>> = {
   rose_quartz: { hollow: 5, caps: 4, shelves: 3, puffs: 3, glow: 2 }, nightglass: { glow: 8 },
 };
+/** The few silver rocks before the mountain, close to a path in the first areas past the start. They need the Amber Pickaxe, so there is a reason to make it, and it is the way to the rose quartz of the Hollow. All of them once give just enough for a Silver Pickaxe. */
+const EARLY_SILVER: { readonly [P in Place]?: number } = { hollow: 3, birches: 1, giants: 1 };
+/** So close to a path, in tiles, that people see them as they walk by. */
+const BY_PATH = 7;
 /** In the mountain's own tiles, see mountain.ts. All were looked at in the game: level, in plain sight, with room to stand beside. */
 const SILVER: readonly (readonly [u: number, v: number])[] = [
   [-13, 32.5], [-13.5, 12.5], [6.5, 10.5], [-8, 3], [10.5, 1], [-11.5, -8], [-10.5, -21],
@@ -43,7 +47,7 @@ export function besideRoots(land: Land, closed: Parameters<typeof open>[1], hide
   return null;
 }
 
-export function rockSpots(land: Land, closed: Parameters<typeof open>[1], hides: Hides): Record<Ore, Spot[]> {
+export function rockSpots(land: Land, closed: Parameters<typeof open>[1], hides: Hides): Record<Ore, Spot[]> & { /** Those of the silver that aren't on the mountain. */ early: Spot[] } {
   const { wild, size, mantis } = land.map, spots: Spot[] = [], dusky: Spot[] = [], start = arrivalOn(land.map);
   // None in the Seamantis's glade, where people need all the room for the fight.
   if (wild) for (let z = 0; z < size; z += 3) for (let x = 0; x < size; x += 3) {
@@ -60,6 +64,7 @@ export function rockSpots(land: Land, closed: Parameters<typeof open>[1], hides:
     return all;
   });
   const [rose, night] = (['rose_quartz', 'nightglass'] as const).map((ore, i) => { const all = share(land, dusky, DEEP[ore], 841 + i, clear, 60); taken.push(...all); return all; });
+  const early = wild ? share(land, [...spots, ...dusky].filter(s => wild.path(s.x, s.z) < BY_PATH), EARLY_SILVER, 851, clear, 60) : [];
   const silver = (land.map.mountain === 'climb' ? climbSpots('dawnsilver') : land.map.mountain ? SILVER.map(([u, v]) => fromMountain(u, v)) : []).filter(s => roomAround(land, s) && !closed.some(c => far(c, s) < c.radius + 1));
-  return { stone: found[0]!, amber: found[1]!, dawnsilver: silver, rose_quartz: rose!, nightglass: night! };
+  return { stone: found[0]!, amber: found[1]!, dawnsilver: [...silver, ...early], rose_quartz: rose!, nightglass: night!, early };
 }

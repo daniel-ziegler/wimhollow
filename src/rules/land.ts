@@ -584,7 +584,7 @@ export class Land {
       if (Math.abs(stairs.x - x) > 3 || Math.abs(stairs.z - z) > 3 || !isOn(stairs, { x, z }, 0.35)) continue;
       const { u, v } = onFlight(stairs, { x, z }), from = onFlight(stairs, body), long = sizeOf(stairs).long;
       // Not whoever walks past beside them, or leaves the landing.
-      if (storyOf(stairs) !== this.level && from.u > long - LANDING && u >= from.u) continue;
+      if (storyOf(stairs) !== this.level && (from.u < 0 || (from.u > long - LANDING && u >= from.u))) continue;
       if ((Math.abs(from.v) < sizeOf(stairs).wide / 2 + 0.1) && Math.abs(u - from.u) > Math.hypot(u - from.u, v - from.v) * 0.3 && u < long + 0.35) ({ x, z } = offFlight(stairs, u, v - Math.max(-GUIDE, Math.min(GUIDE, v))));
     }
     // Slide around round things, more than once so that corners between two of them settle.

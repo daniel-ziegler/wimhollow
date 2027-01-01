@@ -2,7 +2,8 @@
 // There are two kinds. A gable roof has two slopes and a ridge, and R turns the ridge in steps of 45 degrees. A hip roof has four slopes. Both can lie turned by 45 degrees, as floors do (spots.ts).
 import { thingInfo, type Thing } from './things';
 import { Cuts, enclosed } from './enclosed';
-import { formOf } from './wall-forms';
+import { CURVE, DIAGONAL, formOf, isAcross, isLarge, pathOf } from './wall-forms';
+import { styleOf } from './house';
 import { around, covers, inside, isTurned, type Spot } from './spots';
 import { storyOf } from './flights';
 
@@ -24,7 +25,8 @@ export class Roofs {
   readonly lays = new Map<number, Lay>();
   /** The words of the tiles that were asked for, because the mouse asks for the same ones many times in a picture. */
   readonly words = new Map<Tile, string>();
-  constructor(roofs: Iterable<Thing> = []) { for (const roof of roofs) { const lay = layOf(roof), spot = key(roof.x, roof.z, lay.story); this.at.set(spot, roof); this.lays.set(spot, lay); } }
+  /** cuts: what slanting walls take off them, from cutsOf(). */
+  constructor(roofs: Iterable<Thing> = [], readonly cuts: ReadonlyMap<Thing, readonly Cutoff[]> = new Map()) { for (const roof of roofs) { const lay = layOf(roof), spot = key(roof.x, roof.z, lay.story); this.at.set(spot, roof); this.lays.set(spot, lay); } }
   get size() { return this.at.size; }
   /** The one over a spot of a story. */
   over(x: number, z: number, story = 0): Thing | undefined {
@@ -102,8 +104,42 @@ function wordOf(roofs: Roofs, roof: Tile): string {
     return l === low && h === high ? 0 : 3; });
   // On straw a roll lies on the ridge. Where that is right between two tiles, this one draws it.
   const beyond = roof.state.style === 'thatch' && sides.length === 2 && sides[1] === sides[0]! + 1;
-  return `${away.map(far => (far * 2).toString(36)).join('')}${ends.join('')}${gable ? 'g' : 'h'}${beyond ? 'r' : ''}${lay.turned ? 't' : ''}`;
+  return `${away.map(far => (far * 2).toString(36)).join('')}${ends.join('')}${gable ? 'g' : 'h'}${beyond ? 'r' : ''}${lay.turned ? 't' : ''}${cutWord(roofs, roof, away)}`;
 }
+/** What is cut off this tile, and behind another line what is cut off others near enough to lower it too. Everything as seen from the tile, along its ridge and across it. */
+function cutWord(roofs: Roofs, roof: Tile, away: readonly number[]): string {
+  if (!roofs.cuts.size) return '';
+  const own: string[] = [], others: string[] = [], long = isTurned(roof) ? Math.SQRT2 : 1, half = long / 2, way = wayOf(roof), c = Math.cos(way), s = Math.sin(way), n = (value: number) => String(Number(value.toFixed(4)) || 0), highest = Math.max(...away) * long;
+  for (const [tile, cuts] of roofs.cuts) {
+    if (Math.abs(tile.x - roof.x) + Math.abs(tile.z - roof.z) > FAR * 2 || roofs.at.get(key(tile.x, tile.z, storyOf(tile))) !== tile || storyOf(tile) !== storyOf(roof) || !alike(tile, roof)) continue;
+    const isOwn = tile.x === roof.x && tile.z === roof.z, box = inTile(roof, tile);
+    // A gable keeps its height: there the wall goes up to it instead.
+    if (!isOwn && (isGable(roof) || Math.max(Math.abs(box.along), Math.abs(box.across)) > FAR * long)) continue;
+    const seenTile = layOf({ x: tile.x, z: tile.z, state: roof.state }), ways = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const, goesRound = ways.map(([dx, dz]) => { const there = next(roofs, seenTile, dx, dz), beside = there && roofs.at.get(key(there.x, there.z, there.story)); return beside !== undefined && roofs.cuts.get(beside)?.some(cut => cut.round) === true; }), on = ways.map(([dx, dz]) => goesOn(roofs, seenTile, dx, dz));
+    for (const { planes, round } of cuts) {
+      const goes = on.map((is, i) => is && !(round && goesRound[i]));
+      const seen = planes.map(p => ({ x: p.x * c - p.z * s, z: p.x * s + p.z * c, far: p.far - p.x * roof.x - p.z * roof.z, wall: p.wall, reach: p.reach, from: inTile(roof, p.from) }));
+      const farAt = (x: number, z: number) => Math.max(...[x - box.along, box.along - x, z - box.across, box.across - z].flatMap((far, i) => (goes[i] ? [far - half] : [])), ...seen.map(p => p.x * x + p.z * z - p.far));
+      const lowers = () => { if (farAt(0, 0) - half * Math.SQRT2 >= highest) return false; for (let i = 0; i <= 4; i++) for (let k = 0; k <= 4; k++) if (farAt((i / 2 - 1) * half, (k / 2 - 1) * half) < between(away, i / 2, k / 2) * long - 1e-6) return true; return false; };
+      if (isOwn || lowers()) (isOwn ? own : others).push([`${n(box.along)},${n(box.across)},${goes.map(Number).join('')}`, ...seen.map(p => `${n(p.x)},${n(p.z)},${n(p.far)},${n(p.from.along)},${n(p.from.across)},${n(p.reach)},${p.wall ?? '-'}`)].join('/'));
+    }
+  }
+  return own.length || others.length ? `|${own.sort().join(';')}|${others.sort().join(';')}` : '';
+}
+/** One side of a cut, from where on it is taken off: where x * X + z * Z is less than far. wall: the style of the wall that stands there, if one does, which the roof reaches over a little. from: a spot on it, where its rows are counted from. */
+interface Plane { x: number; z: number; far: number; wall: string | null; from: Spot; /** How far that wall goes on from there to each side. */ reach: number }
+/** A piece without a dent in it that is taken off a tile of roof, as the walls around it part it from the rest. */
+export interface Cutoff { planes: readonly Plane[]; /** It lies around a room in a curve, and goes on like that in the next tile with such a cut. */ round?: true }
+/** The same in the word of a tile: the middle of the tile that it is taken off, on which of its sides the roof goes on (to the right, left, front and back), and then the sides of the cut. */
+export interface CutSeen { x: number; z: number; goes: readonly boolean[]; planes: { x: number; z: number; far: number; fromX: number; fromZ: number; reach: number; wall: string | null }[] }
+/** Reads the cuts in a word: those of the tile itself, and those that only lower it. */
+export const cutsIn = (word: string): readonly [CutSeen[], CutSeen[]] => {
+  const read = (text = '') => text.split(';').filter(Boolean).map((cut): CutSeen => {
+    const [at, ...planes] = cut.split('/'), [x, z, goes] = at!.split(',') as [string, string, string];
+    return { x: Number(x), z: Number(z), goes: [...goes].map(g => g === '1'), planes: planes.map(p => { const [px, pz, far, fromX, fromZ, reach, wall] = p.split(','); return { x: Number(px), z: Number(pz), far: Number(far), fromX: Number(fromX), fromZ: Number(fromZ), reach: Number(reach), wall: wall === '-' ? null : wall! }; }) };
+  }), [, own, others] = word.split('|');
+  return [read(own), read(others)];
+};
 /** Which way a tile falls, from how far its nine points are from the edge: in radians, 0 toward +z, or null on a ridge or a corner. */
 export function fallsTo(away: readonly number[]): number | null {
   const x = away[3]! - away[5]!, z = away[1]! - away[7]!;
@@ -161,15 +197,97 @@ export function pastWalls(things: Iterable<Thing>): Set<Thing> {
   }
   return past;
 }
+const spotName = (x: number, z: number) => `${x},${z}`;
+/** The squares of the grid that a tile lies in, by their lowest corner. */
+const squaresOf = (roof: Tile) => (isTurned(roof) ? [[0, 0], [-1, 0], [0, -1], [-1, -1]] as const : [[-0.5, -0.5]] as const).map(([dx, dz]) => ({ x: roof.x + dx, z: roof.z + dz }));
+/**
+ * What slanting and curved walls take off the tiles of roof that they go through, and straight walls off turned ones, so that a roof ends at every wall of a house. roofs: those that show.
+ * The side in a closed room stays. Where nothing is closed yet, the larger side does. A side where the roof goes on over open ground, such as a porch, stays too.
+ */
+export function cutsOf(things: Iterable<Thing>, roofs: Iterable<Thing>): Map<Thing, Cutoff[]> {
+  const found = new Map<Thing, Cutoff[]>(), stories = new Map<number, Thing[]>(), floors = new Map<number, Set<string>>();
+  const cover = (t: Thing) => { let set = floors.get(storyOf(t)); if (!set) floors.set(storyOf(t), set = new Set()); for (const { x, z } of squaresOf(t)) set.add(spotName(x, z)); };
+  for (const t of things) {
+    const { grid } = thingInfo(t.kind), story = storyOf(t);
+    if (grid === 'edge') { const there = stories.get(story); if (there) there.push(t); else stories.set(story, [t]); } else if (t.kind === 'floor') cover(t);
+  }
+  const all = [...roofs]; all.forEach(cover);
+  for (const [story, edges] of stories) {
+    const here = all.filter(t => storyOf(t) === story);
+    if (!here.length) continue;
+    const straight = new Map(edges.filter(t => !formOf(t.state)).map(t => [spotName(t.x, t.z), t])), cuts = new Cuts(edges.filter(t => formOf(t.state))), isWall = (x: number, z: number) => straight.has(spotName(x, z)), covered = floors.get(story)!;
+    const rooms = new Map<string, boolean>(), styleAt = (wall: Thing | undefined) => (wall && (wall.kind === 'wall' || wall.kind === 'door') ? styleOf(wall.state) : 'gray');
+    const isIn = (at: Spot): boolean => {
+      const part = cuts.at(at), known = rooms.get(part);
+      if (known !== undefined) return known;
+      // Ground that is known to be open is not gone over again.
+      const seen = [part]; let out = false;
+      const room = enclosed(at, cuts, LARGEST_ROOM, isWall, (x, z) => { const tx = Math.floor(x), tz = Math.floor(z); if (!cuts.on(tx, tz)) { const name = spotName(tx, tz); seen.push(name); out ||= rooms.get(name) === false; } return !out; }), closed = room !== null && !out;
+      for (const p of closed ? room.parts : seen) rooms.set(p, closed);
+      return closed;
+    };
+    for (const roof of here) {
+      const turned = isTurned(roof);
+      // Most have no wall through them. One along the side of a turned tile takes nothing off.
+      if (!squaresOf(roof).some(({ x, z }) => { const cut = cuts.on(x, z); return cut && !(turned && formOf(cut.state) === DIAGONAL && (Number(cut.state.turn) || 0) % 2 === (x - roof.x === z - roof.z ? 0 : 1)); })
+        && !(turned && [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].some(([dx, dz]) => isWall(roof.x + dx!, roof.z + dz!)))) continue;
+      // The parts of squares that this tile lies over, each with a spot in it.
+      const parts = new Map<string, { at: Spot; square: Spot; across: boolean | null; many: number; stays: boolean }>();
+      for (const square of squaresOf(roof)) for (let i = 0; i < 10; i++) for (let k = 0; k < 10; k++) {
+        const at = { x: square.x + (i + 0.37) / 10, z: square.z + (k + 0.61) / 10 };
+        if (!covers(roof, at)) continue;
+        const part = cuts.at(at), there = parts.get(part), cut = cuts.on(square.x, square.z);
+        if (there) there.many++; else parts.set(part, { at, square, across: cut ? isAcross(cut, at) : null, many: 1, stays: true });
+      }
+      const pieces = [...parts].filter(([, p]) => p.many > 1);
+      if (pieces.length < 2) continue;
+      for (const [, p] of pieces) p.stays = isIn(p.at);
+      if (!pieces.some(([, p]) => p.stays)) {
+        const sides = pieces.map(([name, p]) => ({ name, p, room: enclosed(p.at, cuts, LARGEST_ROOM, isWall, (x, z) => covered.has(spotName(x - 0.5, z - 0.5)))?.parts })), most = sides.reduce((a, b) => ((b.room?.size ?? Infinity) > (a.room?.size ?? Infinity) ? b : a));
+        for (const { name, p, room } of sides) p.stays = !room || room.size === most.room?.size || most.room?.has(name) === true;
+      }
+      const off: Cutoff[] = [];
+      for (const [, { square, across, stays }] of pieces) if (!stays) {
+        const planes: Plane[] = [], cut = cuts.on(square.x, square.z);
+        // A turned tile lies around a corner of the grid, and the two edges from there on part it.
+        if (turned) for (const [dx, dz] of [[1, 0], [0, 1]] as const) {
+          const beyond = dx ? (square.x < roof.x ? 1 : -1) : square.z < roof.z ? 1 : -1, next = { x: square.x + dx * beyond, z: square.z + dz * beyond }, from = { x: dx ? roof.x : square.x + 0.5, z: dx ? square.z + 0.5 : roof.z }, wall = straight.get(spotName(from.x, from.z));
+          planes.push({ x: dx * beyond, z: dz * beyond, far: dx ? roof.x * beyond : roof.z * beyond, wall: wall && pieces.some(([, p]) => p.stays && p.square.x === next.x && p.square.z === next.z) ? styleAt(wall) : null, from, reach: 0.5 });
+        }
+        const other = cut && pieces.some(([, p]) => p.stays && p.square === square);
+        if (!cut || !other) { off.push({ planes }); continue; }
+        const form = formOf(cut.state), path = pathOf(cut, form === DIAGONAL ? 1 : isLarge(form) ? 6 : 4), lines = path.slice(1).map((b, i): Plane => {
+          const a = path[i]!, long = Math.hypot(b.x - a.x, b.z - a.z), from = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+          let x = (b.z - a.z) / long, z = (a.x - b.x) / long;
+          if (isAcross(cut, { x: from.x + x * 0.2, z: from.z + z * 0.2 }) === across) { x = -x; z = -z; }
+          return { x, z, far: x * from.x + z * from.z, wall: styleAt(cut), from, reach: long / 2 };
+        });
+        // Around a room in a curve each of its lines takes something off. A curve that bends into the room takes off one round piece.
+        if (form >= CURVE && across) off.push(...lines.map(line => ({ planes: [...planes, line], round: true as const }))); else off.push({ planes: [...planes, ...lines] });
+      }
+      if (!off.length) continue;
+      const porch = here.filter(t => t !== roof && Math.hypot(t.x - roof.x, t.z - roof.z) < 1.5 && !isIn(t) && !cuts.on(Math.floor(t.x), Math.floor(t.z)));
+      const left = off.filter(({ planes }) => !porch.some(t => planes.every(p => p.x * t.x + p.z * t.z - p.far < -0.2)));
+      if (left.length) found.set(roof, left);
+    }
+  }
+  return found;
+}
+
 /** The tiles that turn along when one of them is laid another way: all of the same roof. */
 export const turnsWith = (roofs: Iterable<Thing>, one: Thing): Set<Thing> => whole(new Roofs(roofs), [one], alike);
 
 /** A spot in the measures of a tile: along its ridge and across it, from its middle. */
 const inTile = (roof: Tile, { x, z }: { x: number; z: number }) => { const way = wayOf(roof), c = Math.cos(way), s = Math.sin(way), dx = x - roof.x, dz = z - roof.z; return { along: dx * c - dz * s, across: dx * s + dz * c }; };
+/** Between the nine points of a tile: u along its ridge and v across it, from 0 to 2. */
+function between(away: readonly number[], u: number, v: number): number {
+  const i = Math.min(1, Math.floor(u)), k = Math.min(1, Math.floor(v)), p = (a: number, b: number) => away[(k + b) * 3 + i + a]!;
+  return (p(0, 0) * (1 - (u - i)) + p(1, 0) * (u - i)) * (1 - (v - k)) + (p(0, 1) * (1 - (u - i)) + p(1, 1) * (u - i)) * (v - k);
+}
 /** How far a spot on a tile is from the edge of the roof, in tiles, which says how high the roof is there. */
 export function awayAt(roofs: Roofs, roof: Tile, at: { x: number; z: number }): number {
-  const { along, across } = inTile(roof, at), long = isTurned(roof) ? Math.SQRT2 : 1, away = [...roofWord(roofs, roof).slice(0, 9)].map(c => parseInt(c, 36) / 2 * long), clamp = (n: number) => Math.max(0, Math.min(2, (n / long + 0.5) * 2)), u = clamp(along), v = clamp(across), i = Math.min(1, Math.floor(u)), k = Math.min(1, Math.floor(v)), p = (a: number, b: number) => away[(k + b) * 3 + i + a]!;
-  return (p(0, 0) * (1 - (u - i)) + p(1, 0) * (u - i)) * (1 - (v - k)) + (p(0, 1) * (1 - (u - i)) + p(1, 1) * (u - i)) * (v - k);
+  const { along, across } = inTile(roof, at), long = isTurned(roof) ? Math.SQRT2 : 1, away = [...roofWord(roofs, roof).slice(0, 9)].map(c => parseInt(c, 36) / 2 * long), clamp = (n: number) => Math.max(0, Math.min(2, (n / long + 0.5) * 2));
+  return between(away, clamp(along), clamp(across));
 }
 /** Whether a place without a roof is a gap in one: it is on at least three of its sides. */
 export const isGap = (roofs: Roofs, place: Tile): boolean => { const lay = layOf(place); return [[-1, 0], [1, 0], [0, -1], [0, 1]].filter(([a, b]) => next(roofs, lay, a!, b!)).length > 2; };

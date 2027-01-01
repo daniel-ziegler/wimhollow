@@ -10,7 +10,7 @@ import { isGathered, isItemId, type ItemId } from '../items';
 import type { Land } from '../land';
 import { tileAt, type Scenery } from '../map';
 import { CROP_IDS, CROPS, isGrown, WILD_KINDS, wildCrop } from '../crops';
-import { hasPlenty, PICKED } from '../plenty';
+import { ACORNS, hasPlenty, PICKED } from '../plenty';
 import { FIND_TEACHES } from '../professions';
 import type { Thing } from '../things';
 import { hasTaken, justFound } from './bag';
@@ -43,6 +43,7 @@ export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: GR
 function backAfter(adventure: Adventure, thing: Thing): number {
   const item = thing.state.item as ItemId;
   if (adventure.gear && isGrown(item)) return 0;
+  if (item === 'golden_acorn' && hasPlenty(adventure.land.map)) return ACORNS.back;
   // Stones at ponds come back soon only until the Seamantis was beaten.
   if (thing.state.pond) return hasStonesEnough(adventure) ? BACK_AFTER_MS[item] ?? 0 : POND_BACK_MS;
   return isCalmed(adventure, thing) ? CALM.back : BACK_AFTER_MS[item] ?? 0;
@@ -162,6 +163,13 @@ function layAgain(adventure: Adventure, items: readonly string[]) {
   adventure.remember('gathering:spread', SPREAD);
 }
 
+/** There are fewer golden acorns now, so a world from before gets them anew, once. */
+function layAcornsAgain(adventure: Adventure) {
+  for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'golden_acorn' && isOut(adventure.land, thing)) adventure.remove(thing);
+  for (const item of ['golden_acorn', 'rose_truffle']) adventure.remember(`gathering:${item}`, false);
+  adventure.remember('gathering:acorns', ACORNS.round);
+}
+
 /** Worlds where something waits for the end of the longer first trail. */
 const waiting = new WeakSet<Adventure>();
 /** What is still being laid while people play, one item in each step. All of it at once would stop the world for everyone. */
@@ -177,6 +185,7 @@ function* lay(adventure: Adventure): Generator<void, void> {
   if (left.length) { left.forEach(seed => adventure.remove(seed)); adventure.remember('gathering:gem_seed', false); }
   const { places } = adventure.land.map, lying: typeof LYING = { ...LYING, ...(adventure.gear && GEAR_LYING) };
   if (places && adventure.recall('gathering:spread') !== SPREAD) layAgain(adventure, Object.keys(lying));
+  if (places && adventure.recall('gathering:acorns') !== ACORNS.round) layAcornsAgain(adventure);
   if (places) for (const [item, spots] of Object.entries(WIDE_LYING)) lying[item as Lying] = a => spots(a.land, closedWithGear(a), hides);
   // Those in groups are laid at the end. A world from before that gets all edelweiss back too, once, because nothing would sprout for what was picked.
   const plenty = adventure.gear && hasPlenty(adventure.land.map), regroup = plenty && !hasGroups(adventure);

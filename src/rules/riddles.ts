@@ -24,7 +24,8 @@ export const RIDDLES = {
     start: 'You ran right past it, on the same high ground where you woke up. Look far away from your waterfall.',
   } },
   dawnsilver: { how: 'mine', riddles: {
-    foot: 'It begins where the mountain begins. One bridge up, and use your eyes.',
+    hollow: 'Where the trees turn purple, a few shine right beside the path. Even you can’t miss those.',
+    foot: 'Most of it begins where the mountain begins. One bridge up, and use your eyes.',
     larch: 'On the mountain, the trees in one place turned gold and stayed that way. Silver under gold. Ha.',
     bridges: 'Old stone bridges, and a long way down. Look at the rocks, not at the drop.',
     springs: 'The water up there is hot enough for tea. Something shiny sits beside the steam.',
@@ -44,7 +45,7 @@ export const RIDDLES = {
     glow: 'Black as night, so where would it be? Where night never leaves and the pools shine by themselves.',
   } },
   starberry: { how: 'pick', riddles: {
-    start: 'You woke up nearly on top of them. Look beside the paths, sleepyhead.',
+    start: 'On the same high ground where you woke up, but not right beside you. Look along the paths, sleepyhead.',
     woods: 'Over any bridge from where you began, then stay near the path. They like plain green woods.',
   } },
   dewberry: { how: 'pick', riddles: {
@@ -79,13 +80,13 @@ export const RIDDLES = {
   } },
   golden_acorn: { how: 'pick', riddles: {
     giants: 'Which tree drops a golden acorn? The kind that three of you couldn’t hug.',
-    hollow: 'The purple trees drop some too. Look around the first ones you meet.',
+    hollow: 'The purple trees drop one now and then. Look around the first ones you meet.',
     caps: 'Some rolled in under the great big mushrooms. Don’t ask me how.',
-    woods: 'One or two lie in the plain woods past the bridges. You’ll need luck, or a clever crow.',
+    woods: 'A single one lies in the plain woods past the bridges. You’ll need luck, or a clever crow.',
   } },
   glowcap: { how: 'pick', riddles: {
-    hollow: 'They stand in little groups and light the way, as soon as the trees turn purple. You can’t miss them.',
-    glow: 'Where it is darkest, look for the little lamps. Whole families of them.',
+    hollow: 'One here, one there, and they light the way as soon as the trees turn purple.',
+    glow: 'Where it is darkest, look for the little lamps. No place has more of them.',
   } },
   moon_moss: { how: 'pick', riddles: {
     shelves: 'Moss loves old dead wood. So find the oldest, deadest, widest wood there is.',

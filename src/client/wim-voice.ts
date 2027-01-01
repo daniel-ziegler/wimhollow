@@ -17,10 +17,13 @@ const LOUD = 0.5;
 const LATE = 600;
 
 /** When it calls while it waits in one spot, in milliseconds. Then it stays quiet until it waits somewhere else. */
-export const CALLS: readonly number[] = [4000, 16_000, 36_000];
+export const CALLS: readonly number[] = [12_000, 100_000];
 
-/** It says "Follow!" again on the way to the same place only so long after the last time, and to any other after `soon`. "C'mon!" comes again after so long too, and until then it sighs instead, because Becca doesn't want it to repeat itself. In milliseconds. */
-export const FOLLOWS_AGAIN = { same: 90_000, soon: 20_000, cmon: 30_000 } as const;
+/** After any sound it makes none by itself for so long, wherever it is and whatever comes next, because Becca heard it too often. Only the hello to whoever talks to it comes sooner. In milliseconds. */
+export const QUIET = 75_000;
+
+/** It says "Follow!" again on the way to the same place only so long after the last time. "C'mon!" comes again after so long too, and until then it sighs instead, because Becca doesn't want it to repeat itself. In milliseconds. */
+export const FOLLOWS_AGAIN = { same: 300_000, cmon: 240_000 } as const;
 
 /** It says hello again only so long after the last time, in milliseconds. */
 export const GREETS_AGAIN = 20_000;
