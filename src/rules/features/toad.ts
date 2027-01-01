@@ -715,13 +715,13 @@ function shakeToad(adventure: Adventure, part: number) {
 const missedNote = (key: string) => `toad:missed:${key}`;
 /** Everyone who had a part in it gets their own prize, and once they have them all, gems. */
 function reward(adventure: Adventure, p: Player) {
-  // With gear also their first pendant, which spirit energy begins with.
+  // With gear also their first pendant, which spirit energy begins with. It comes up big by itself (ui/gift.ts), so the message leaves it out.
   const prize = prizeFor(adventure, p), pendant = adventure.gear && !adventure.bag(p).blue_pendant, again = adventure.gear && !prize && adventure.random() < RARE_ODDS.boss;
   adventure.give(p, { ...(prize ? { [prize]: 1 } : { glow_gem: TOAD.gems }), ...(pendant && { blue_pendant: 1 }), ...(again && { [TROPHIES.wartlock]: 1 }), ...(adventure.gear && BOSS_SILK) });
   if (adventure.gear) adventure.news('bag', { got: 'violet_silk' }, p);
   if (again) adventure.news('bag', { got: TROPHIES.wartlock }, p);
   if (prize || pendant) adventure.news('gear', { found: pendant ? 'blue_pendant' : prize! }, p);
-  adventure.say(p, pendant ? `You beat the Wartlock! It guarded a ${ITEMS.blue_pendant.name}, which is yours now.${prize ? ` ${aboutPart(adventure, p, 'Its', 'ember', 'fireball_patch')}` : ''}` : !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? `You beat the Wartlock! ${aboutPart(adventure, p, 'Its', 'ember', 'fireball_patch')}` : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
+  adventure.say(p, !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? `You beat the Wartlock! ${aboutPart(adventure, p, 'Its', 'ember', 'fireball_patch')}` : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
   finish(adventure, p);
   gainXp(adventure, p, XP.boss, 'fight');
 }
