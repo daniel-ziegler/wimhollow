@@ -346,6 +346,11 @@ export class Alone {
     for (const { item } of sewnBoard(id).pieces) has[item] = (has[item] ?? 0) + 1;
     adventure.give(player, has); wearFeel(adventure, player, sewnFeel(id));
   }
+  /** For films of a mixed group (scripts/crowds.mjs): "others=nightglass_halberd.shadow,ramhorn_bow.wind" says what each of the computer's friends holds, and its element. They have no patches for health, so they fall sooner. */
+  private dressOthers() {
+    const all = query.get('others')?.split(',') ?? [], { adventure } = this;
+    if (adventure) this.helpers?.members.forEach(({ player }, i) => { const [weapon, element] = all[i]?.split('.') ?? [], feel = weapon ? feelOf({ weapon, offhand: null, pendant: 'yellow_pendant', boots: 'leather_boots', joints: {}, turns: element ? [`${element}.weapon`] : [] }) : null; if (feel) wearFeel(adventure, player, feel); });
+  }
   private bring(count: number) {
     if (!this.adventure || !this.helpers) return;
     this.helpers.set(Math.min(5, Math.max(0, Math.floor(count))));
@@ -383,7 +388,7 @@ export class Alone {
         // Allies who play roles, on any page. dress: you wear what your role does too, where the page has no gear of its own.
         else if (m.t === 'ask' && m.feature === 'testing' && 'party' in m.ask) {
           const group = groupOf(m.ask.party), { adventure } = this;
-          this.helpers?.gather(group);
+          this.helpers?.gather(group); this.dressOthers();
           if (adventure && m.ask.dress === true) { if (group) { if (STAGE === null) prepareFeel(adventure, you); wearFeel(adventure, you, feelAs(group)); } else if (CAMPS) dressForCamps(adventure, you, 0); }
           this.plays = group; this.wears = null;
         }

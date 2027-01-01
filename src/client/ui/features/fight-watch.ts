@@ -14,9 +14,9 @@ export function watchFight(app: App) {
       way: (to?: { wx: number; wz: number } | null) => { const goal = to ? { x: to.wx, z: to.wz } : camp, go = (near: number) => goal && wayTo(game.land, me, goal, near, 120_000), at = to ? go(1.2) : go(6) ?? go(25); return at ? body(at.x, at.z) : null; },
       /** Enemies in blocks of ice, for the Frozen Five. */
       ices: [...game.land.things.values()].filter(t => /^ice(?!broken)/.test(String(t.state.look))).map(t => body(t.x, t.z)),
-      me: body(me.x, me.z), friends: [...game.people.values()].filter(p => p.id !== game.you).map(p => ({ id: p.id, name: p.name, ...body(p.shown.x, p.shown.z) })),
+      me: body(me.x, me.z), friends: [...game.people.values()].filter(p => p.id !== game.you).map(p => ({ id: p.id, name: p.name, well: p.well, pose: p.pose?.lie ?? 0, ...body(p.shown.x, p.shown.z) })),
       foes: [...fight.imps.values()].filter(i => i.hp > 0 && i.state !== 'dead').map(i => ({ id: i.id, kind: i.kind, state: i.state, hp: i.hp, target: kindOf(i).target, warns: !!i.warns, barred: !!i.barred, raised: i.raised ?? 0, bar: on(i.x, barHeight(i), i.z), ...body(i.x, i.z) })),
       boss: boss && { name: boss.name, resting: boss.resting, ...body(boss.x, boss.z) },
     };
-  } });
+  }, fightFriends: (party: string | null) => app.ask('testing', { party }) });
 }
