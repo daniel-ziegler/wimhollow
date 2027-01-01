@@ -2,6 +2,7 @@
 export const GIVEN: readonly (readonly [id: string, round: number, good: boolean])[] = [
   ['land-answers', 2, false],
   ['wand-elements', 8, false],
+  ['damage-sources', 8, false],
   ['busy-fight', 8, true],
   ['glow-trail', 0, false],
   ['daggers', 5, false],

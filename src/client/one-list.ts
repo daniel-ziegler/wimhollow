@@ -14,7 +14,7 @@ type Given = Omit<Line, 'page' | 'within'>;
 /** What other lines of the same kind ask about too leaves "Next", so that nobody is asked twice. */
 const on = (page: Page, all: readonly Given[], covered: ReadonlySet<string>): Line[] => all.map(f => ({ ...f, page, ...(covered.has(f.id) && !f.old && { old: true as const, within: true as const }) }));
 const covers = (all: readonly Given[]) => new Set(all.flatMap(f => f.covers ?? []));
-const isAhead = (f: { id: string }) => AHEAD.includes(f.id), fights: readonly Given[] = [...AHEAD.flatMap(id => FRESH.filter(f => f.id === id)), ...FRESH.filter(f => !isAhead(f))];
+const isAhead = (f: { id: string }) => AHEAD.some(a => a.id === f.id), fights: readonly Given[] = [...AHEAD.flatMap(a => FRESH.filter(f => f.id === a.id)), ...FRESH.filter(f => !isAhead(f))];
 /** Many lines for gathering stand in the list of everything else too, and whatever is settled there isn't asked here again. */
 const craft: readonly Given[] = FRESH_CRAFT.map(f => (FRESH_REST.some(r => r.old && ((r.id === f.id && (r.round ?? 0) >= (f.round ?? 0)) || r.covers?.includes(f.id))) ? { ...f, old: true as const } : f));
 const all = [
