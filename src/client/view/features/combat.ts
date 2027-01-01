@@ -32,6 +32,7 @@ import { DROPS, INGREDIENTS_OF } from '../../../rules/features/drops';
 import { type ItemId } from '../../../rules/items';
 import { mixOf } from '../../makings/mix';
 import { Sting } from '../../pack/sting';
+import { onFoes, spares } from '../../on-foes';
 import { Worn } from '../../pack/worn';
 import { shapeOfItem, soonShown } from '../items';
 import { DAWN, GLINTS, LIFE } from '../gear/dawnsilver';
@@ -302,7 +303,7 @@ class Foe {
     this.lean(imp, now, seconds);
     const seen = slower(this.calmly(imp, now), now, soft, this.movedAt, this.litAt, this.litBy), much = onEnemy(imp.yoursAt, now);
     seen.gentle = !!imp.gentle && dead;
-    if (this.sting) this.sting.pose(seen, now, seconds, elementsOf(this.game).ails.get(imp.id), elementsOf(this.game).shocks(imp), elementsOf(this.game).wears.has(imp.id), much); else this.figure.pose(seen, now, seconds);
+    if (this.sting) this.sting.pose(seen, now, seconds, onFoes.few ? undefined : elementsOf(this.game).ails.get(imp.id), !onFoes.few && elementsOf(this.game).shocks(imp), elementsOf(this.game).wears.has(imp.id), much); else this.figure.pose(seen, now, seconds);
     this.worn?.frame(imp.state === 'dead' ? undefined : elementsOf(this.game).wears.get(imp.id), imp.facing, imp.id, now, isWinding(imp.state) ? clamp((1 - imp.held) / 0.35) : 0);
     // On the mountain all of it goes up or down with the ground there. In the forest only its feet do.
     if (this.game.land.beyond(imp.x, imp.z)) this.group.position.y = aboveYou(imp.x, imp.z);
@@ -1586,6 +1587,7 @@ class CombatScene implements Scene {
         // The picture goes along with the blow, also to the side.
         if (h.by === this.game.you && !h.far) this.kicks(h.dir + (across ?? 0) * 0.6, (heavy ? 0.14 : 0.11) * hard, now);
         if (digs) { const { x, z } = this.game.position; bits.throw('dust', 5, h.x, h.z, Math.atan2(h.x - x, h.z - z), 0.55, 3.4, DUST); }
+        if (spares(h.by)) break;
         throwOff(bits, { ...h, turned: this.fight.swings.get(h.by)?.turned }, move, calm && !h.far && hitLook.now === 'star', h.far && kinOf(h.weapon) !== 'willow_bow' ? null : elementsOf(this.game).nth(h.by, move + 1));
         if (hitLook.now !== 'star') { this.struck(h, move, across, hard, now); break; }
         // What the element does shows by itself, and a star over it would be too much. A fireball brings its own sparks.

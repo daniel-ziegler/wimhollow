@@ -1,4 +1,5 @@
 // What a hit on an enemy looks like. It answers to both sides: the weapon says which way things fly and which mark it leaves, and what the enemy is made of says what flies.
+import { onFoes, PIECES } from '../../on-foes';
 import * as THREE from 'three';
 import { kinOf, type WeaponName } from '../../../rules/features/combat';
 import type { Foe } from '../../makings/matter';
@@ -17,12 +18,13 @@ export const drivenBy = (dir: number, across: ReturnType<typeof acrossOf>) => di
 /** The enemy's half of a hit. What it is made of is in BODIES (client/makings/matter.ts), and an element works on that: petals fly up as embers, honey breaks like ice.
  * few: only some, where the light of an element shows the rest. */
 export function throwOff(bits: Bits, h: { kind: Foe; x: number; z: number; dir: number; weapon: WeaponName; far?: boolean; /** It came from the other side (rules/features/turned.ts). */ turned?: boolean | undefined }, move: number, few: boolean, element: Element | null = null, high = 0.6, large = false) {
-  const across = h.far ? 0 : acrossOf(h.weapon, move, h.turned), maul = kinOf(h.weapon) === 'acorn_maul', { body } = mixOf(h.weapon, element, h.kind);
+  if (onFoes.few) few = true;
+  const across = h.far ? 0 : acrossOf(h.weapon, move, h.turned), maul = kinOf(h.weapon) === 'acorn_maul', { body } = mixOf(h.weapon, element, h.kind), part = onFoes.few ? PIECES : 1;
   // A cut takes it along with the blade, a fist drives it straight back, and what comes down from above sends it out all around.
   const [way, spread, speed, much] = across === null ? [h.dir, maul ? Math.PI : 2, maul ? 3.4 : 4.2, 1.35] : across ? [h.dir + across * 0.8, 0.55, 5.4, 1] : [h.dir, 0.5, 5, 0.8];
   // Out to both sides along a large body: straight on it would vanish in it, and straight back behind whoever struck.
-  if (large) { for (const side of [-1, 1]) for (const p of body.pieces) if (p.many > 0) bits.fling(p, Math.max(1, Math.round(p.many * (across === side ? 0.9 : 0.5))), h.x, h.z, h.dir + side * 1.75, 0.45, 5.5 * p.fast, p.colors, high); return; }
-  for (const p of body.pieces) if (p.many > 0) bits.fling(p, Math.max(1, Math.round(p.many * (few ? 0.65 : 1) * much)), h.x, h.z, way, spread, speed * p.fast, p.colors, high);
+  if (large) { for (const side of [-1, 1]) for (const p of body.pieces) if (p.many > 0) bits.fling(p, Math.max(1, Math.round(p.many * (across === side ? 0.9 : 0.5) * part)), h.x, h.z, h.dir + side * 1.75, 0.45, 5.5 * p.fast, p.colors, high); return; }
+  for (const p of body.pieces) if (p.many > 0) bits.fling(p, Math.max(1, Math.round(p.many * (few ? 0.65 : 1) * much * part)), h.x, h.z, way, spread, speed * p.fast, p.colors, high);
   if (!few) bits.throw('dust', across === null ? 10 : 4, h.x, h.z, across === null ? 0 : way, across === null ? Math.PI : 0.7, across === null ? 2.6 : 1.6, DUST);
 }
 
