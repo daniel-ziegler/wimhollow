@@ -10,7 +10,7 @@ import type { Player } from '../world';
 import { CLIMB_HOGS } from '../climb';
 import { fromMountain } from '../mountain';
 import { placeOf } from './area-mix';
-import { areDensPlanned, densOf, isDown } from './combat';
+import { areDensPlanned, densOf, isDown, isOnGround } from './combat';
 import type { Feature } from './feature';
 import { easeOut } from './kinds/roomy';
 import { drop } from './storage';
@@ -30,6 +30,8 @@ export const HOG = {
   notice: 1.9, greet: 3200, shy: 9000,
   /** Someone walks right into it: it curls up for `curl`, and moves away this fast. */
   bump: PLAYER_RADIUS + 0.26, curl: 2800, away: 1.7,
+  /** It keeps this far from someone who lies on the ground, who is much longer than wide. */
+  beside: 1.3,
   /** Someone this close can pet it, for `pet` each time. It comes this near to the hand, at this speed. */
   reach: 1.5, pet: 2400, hand: 0.96, comes: 2.2,
   /** Petting ends when they walk this far. */
@@ -164,8 +166,9 @@ class Hogs {
     if (hog.state === 'pet') { this.petted(hog, turn); return; }
     // Nothing keeps it from its treat.
     if (hog.state === 'treat') { if (now >= hog.until) { this.set(hog, 'sniff', 1800); hog.shyUntil = now + HOG.shy; this.unearth(hog); } return; }
-    if (near && gap < HOG.bump) {
-      if (!((hog.trusts.get(near.id) ?? 0) > now)) {
+    const lies = near !== null && gap < HOG.beside && isOnGround(adventure, near);
+    if (near && (lies || gap < HOG.bump)) {
+      if (!lies && !((hog.trusts.get(near.id) ?? 0) > now)) {
         if (hog.state !== 'curl') this.set(hog, 'curl', HOG.curl);
         hog.until = Math.max(hog.until, now + HOG.curl / 2);
       }
