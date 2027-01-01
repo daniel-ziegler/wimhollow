@@ -17,7 +17,7 @@ const LEAST = 0.55, MORE = 0.6, ROOM = 0.35;
 /** How often to look whether something was put down in one, in milliseconds. */
 const LOOKS = 1500;
 /** Places around a puddle, and how far its widest bend reaches out, as a share of r. */
-const AROUND = Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)] as const), WIDEST = 1.31;
+const AROUND = Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)] as const), WIDEST = 1.28;
 
 export class Puddles {
   /** Of each square: its puddle, as far as the land itself goes. */
@@ -72,7 +72,7 @@ export class Puddles {
     if (wet <= 0) return null;
     for (const p of this.near) {
       const dx = x - p.x, dz = z - p.z, a = Math.atan2(dz, dx) + p.own * 6.283;
-      if (p.r * full * (1 + 0.16 * Math.sin(a * 2) + 0.1 * Math.sin(a * 3 + p.own * 17) + 0.05 * Math.sin(a * 5 + p.own * 31)) > Math.hypot(dx, dz) + 0.05) return p;
+      if (p.r * full * (1 + 0.2 * Math.sin(a * 2) + 0.06 * Math.sin(a * 3 + p.own * 17) + 0.02 * Math.sin(a * 5 + p.own * 31)) > Math.hypot(dx, dz) + 0.05) return p;
     }
     return null;
   }
