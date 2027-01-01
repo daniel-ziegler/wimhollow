@@ -90,6 +90,8 @@ interface Rock {
   /** Light in the cracks after a good blow. */ shine: number;
 }
 interface Blow { rock: Rock; corner: number; aim: Aim; quality: Quality; streak: number; /** How far the rock is after it. */ work: number; from: number; /** When it began, and how far the tool was up again by then. */ begun: number; had: number; strain: number; /** Which way they looked before. */ turn: number; /** It was heard coming down. */ swung?: true; /** The rock is too hard for the pickaxe. */ bounces?: true }
+/** How wide a square of `squares` is, in tiles. */
+const SQUARE = 16;
 /** Someone with a pickaxe in their hands. */
 interface Miner { /** How far the tool is out, from 0 on the back to 1 in the hand. */ out: number; /** Nothing of it shows. */ rests: boolean; pick: PickId; arm: { up: number; strain: number }; turn: number; blow: Blow | null; /** The last blow, while the pickaxe is still in the rock or on its way up. */ last: { aim: Aim; at: number; holds: number; lift: number; flung?: true } | null; rock: Rock | null; touched: number }
 /** How far the pickaxe is out of the rock again, from 0 to 1. */
@@ -121,6 +123,8 @@ export class Mining implements Scene {
   /** Bits and sparks know no height, so this moves to the height of the rock that was struck last. */
   private readonly low = new THREE.Group();
   private readonly rocks = new Map<number, Rock>(); private readonly kinds = new Map<string, RockKind>(); private listed = -1e9; private moved = true; private known = false;
+  /** The same rocks by squares of the land, made again after one came or went, and those of the squares near the picture. */
+  private readonly squares = new Map<string, { readonly x: number; readonly z: number; readonly rocks: Rock[] }>(); private readonly around: Rock[] = [];
   private readonly miners = new Map<number, Miner>();
   private readonly bits = new Bits(); private readonly sparks = new BlowSparks(); readonly sounds = new MiningSounds();
   private flying: Flying[] = []; private drops: Drop[] = []; private readonly items = new Map<ItemId, Batch[]>();
@@ -161,7 +165,7 @@ export class Mining implements Scene {
   // ---- what the server says ----
   welcome() {
     for (const rock of this.rocks.values()) this.group.remove(rock.at);
-    this.rocks.clear(); this.miners.clear(); this.flying = []; this.drops = []; this.shown = null; this.links?.panel.dims(null);
+    this.rocks.clear(); this.squares.clear(); this.around.length = 0; this.miners.clear(); this.flying = []; this.drops = []; this.shown = null; this.links?.panel.dims(null);
     this.listed = -1e9; this.streak = 0; this.stamina = 1; this.letGoOfAll(); this.moved = true;
   }
   news(sent: unknown) {
@@ -214,11 +218,11 @@ export class Mining implements Scene {
       if (!isOre(thing.state.ore)) continue;
       seen.add(thing.id);
       const rock = this.rocks.get(thing.id), stands = !thing.state.gone;
-      if (!rock) { this.rocks.set(thing.id, this.make(thing, thing.state.ore, stands)); this.moved = true; continue; }
+      if (!rock) { this.rocks.set(thing.id, this.make(thing, thing.state.ore, stands)); this.moved = true; this.squares.clear(); continue; }
       if (stands && !rock.stands && !rock.broken) this.grow(rock);
       else if (!stands && rock.stands && !rock.broken && rock.waits === null) this.vanish(rock);
     }
-    for (const [id, rock] of this.rocks) if (!seen.has(id)) { this.group.remove(rock.at); this.rocks.delete(id); this.moved = true; }
+    for (const [id, rock] of this.rocks) if (!seen.has(id)) { this.group.remove(rock.at); this.rocks.delete(id); this.moved = true; this.squares.clear(); }
   }
   private make({ id, x, z, state }: Thing, ore: Ore, stands: boolean): Rock {
     const at = new THREE.Group(), y = heightAt(x, z);
@@ -282,7 +286,7 @@ export class Mining implements Scene {
   /** The closest rock to mine, and how far it is. */
   get closest(): { rock: Rock; far: number } | null {
     const { x, z } = this.game.position; let best: Rock | null = null, far: number = ROCK_REACH;
-    for (const rock of this.rocks.values()) { if (Math.abs(rock.x - x) >= far) continue; const d = Math.hypot(rock.x - x, rock.z - z); if (rock.stands && !rock.broken && rock.kind && d < far && this.game.land.reaches(this.game.position, rock)) { best = rock; far = d; } }
+    for (const rock of this.around) { if (Math.abs(rock.x - x) >= far) continue; const d = Math.hypot(rock.x - x, rock.z - z); if (rock.stands && !rock.broken && rock.kind && d < far && this.game.land.reaches(this.game.position, rock)) { best = rock; far = d; } }
     return best && { rock: best, far };
   }
   private here() { const { rock } = this.mine; return rock && rock.stands && !rock.broken && rock.waits === null && this.breaks(rock) && this.near(rock) && this.rocks.get(rock.id) === rock ? rock : null; }
@@ -509,7 +513,17 @@ export class Mining implements Scene {
     const seconds = Math.max(0, Math.min(elapsed, 100)) / 1000, me = this.me;
     let any = this.flying.length + this.drops.length > 0 || this.shown !== null || this.miners.size > 1;
     if (this.known !== hasGround()) { this.known = hasGround(); for (const r of this.rocks.values()) { r.y = heightAt(r.x, r.z); r.at.position.y = r.y; r.at.updateMatrixWorld(true); } this.moved = true; }
-    for (const rock of this.rocks.values()) {
+    if (this.squares.size === 0 && this.rocks.size) for (const rock of this.rocks.values()) {
+      const x = Math.floor(rock.x / SQUARE), z = Math.floor(rock.z / SQUARE), key = `${x},${z}`, square = this.squares.get(key);
+      if (square) square.rocks.push(rock); else this.squares.set(key, { x: (x + 0.5) * SQUARE, z: (z + 0.5) * SQUARE, rocks: [rock] });
+    }
+    // Only the rocks of squares that reach the picture are asked one by one.
+    this.around.length = 0;
+    for (const { x, z, rocks } of this.squares.values()) {
+      if (near?.(x, z, 6.1 + SQUARE * 0.7072) ?? true) this.around.push(...rocks);
+      else for (const rock of rocks) if (rock.near) { rock.near = false; this.moved = true; }
+    }
+    for (const rock of this.around) {
       const soon = near?.(rock.x, rock.z, 6) ?? true, is = soon && (near?.(rock.x, rock.z, 1.5) ?? true);
       if (!rock.kind && soon) this.build(rock);
       if (is !== rock.near) { rock.near = is; this.moved = true; }
