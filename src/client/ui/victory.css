@@ -9,3 +9,5 @@
 @media (prefers-reduced-motion: reduce) { .victory .band, .victory strong { animation: none; } }
 /* On a narrow screen what the boss dropped stands above it. It used to lie over the prize for as long as that showed. */
 @media (max-width: 660px) { .by-touch #hud#hud:has(.unfold):has(.victory):not(.unfolds) #gathered { bottom: calc(22% + 6.2rem); margin-bottom: 0; } }
+/* On a large screen the prizes stand in the lower middle, so it comes above the fight, where the boss's health was. */
+@media (min-width: 661px) and (min-height: 600px) { .victory .band { bottom: 62%; } }

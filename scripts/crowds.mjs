@@ -24,8 +24,10 @@ for (const [name, [you, others]] of Object.entries(MIXED)) { const [weapon, elem
 for (const isle of ['watch', 'quiet', 'harbour', 'terraces', 'den', 'supper', 'pier', 'ring', 'lair', 'well', 'brothers', 'beds', 'puffball']) FIGHTS[isle] = camp(isle);
 /** Those that only stand in the world itself, which takes longer to open. */
 for (const at of ['barracks', 'larder', 'frozen', 'band', 'flock', 'pass', 'quarry']) FIGHTS[at] = `stage=camp-${at}&party=damage.4.good.best&time=day`;
+/** The bosses where they live, so that their prizes come out too. With "--ends" each blow after the first picture nearly beats them, so they go through their stages and fall. */
+for (const [at, id] of Object.entries({ seamantis: 'seamantis', tollstorm: 'bellwether', tides: 'midnight', panda: 'snufferer', beard: 'knightshift' })) FIGHTS[at] = `stage=${id}&party=damage.4.good.best&time=day`;
 const given = process.argv.slice(2), take = (name, or) => { const at = given.indexOf(`--${name}`); return at < 0 ? or : given.splice(at, 2)[1]; };
-const size = take('on', 'desk'), out = take('out', '/tmp/crowds'), after = Number(take('after', 6000)), count = Number(take('count', 8)), gap = Number(take('gap', 700)), more = take('more', ''), steps = Number(take('steps', 0)), leaves = given.includes('--leave') && !!given.splice(given.indexOf('--leave'), 1), stands = given.includes('--stands') && !!given.splice(given.indexOf('--stands'), 1), names = given;
+const size = take('on', 'desk'), out = take('out', '/tmp/crowds'), after = Number(take('after', 6000)), count = Number(take('count', 8)), gap = Number(take('gap', 700)), more = take('more', ''), steps = Number(take('steps', 0)), leaves = given.includes('--leave') && !!given.splice(given.indexOf('--leave'), 1), ends = given.includes('--ends') && !!given.splice(given.indexOf('--ends'), 1), stands = given.includes('--stands') && !!given.splice(given.indexOf('--stands'), 1), names = given;
 if (!names.length || names.some(n => !FIGHTS[n]) || !SIZES[size]) { console.log(`npm run crowds -- <${Object.keys(FIGHTS).join('|')}> ... [--on desk|phone|wide] [--after ms] [--count pictures] [--gap ms] [--steps n: measure so many steps in place of pictures] [--stands: nobody plays you] [--leave: the friends go and come back] [--more "&fights=before"] [--out folder]`); process.exit(2); }
 mkdirSync(out, { recursive: true });
 const server = await serveBuilt(), screen = SIZES[size], KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD'];
@@ -61,6 +63,7 @@ for (const name of names) {
   else for (let i = 0; i < count; i++) {
     // The three friends go, and are back two pictures later.
     if (leaves && (i === 2 || i === 4)) await page.evaluate(back => window.fightFriends(back ? 'damage.4.good.best' : null), i === 4);
+    if (ends && i) await page.evaluate(() => window.fightEnds());
     for (let t = gap; t > 100; t -= 100) await play(100);
     await play(Math.min(gap, 100), true);
     await page.screenshot({ path: `${out}/${name}-${size}-${String(i).padStart(2, '0')}.jpg`, type: 'jpeg', quality: 90, timeout: 90_000 });

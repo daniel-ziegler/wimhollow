@@ -3,7 +3,7 @@ import { hasPacks } from '../packs-trial';
 import { isItemId, isRecipeId, itemsOf, recipesOf } from '../items';
 import type { Adventure } from '../adventure';
 import { isThingKind } from '../things';
-import { BOSS_KINDS, hurryBoss } from './bosses';
+import { BOSS_KINDS, bossesOf, hurryBoss } from './bosses';
 import { topple } from './cairns';
 import { isRiding } from './canoe';
 import { bring } from './riding';
@@ -50,7 +50,7 @@ export const testing: Feature = {
       if (lamp.state.lit) adventure.say(player, 'The lamp will burn for a minute.');
     },
   },
-  ask(adventure, player, { give, take, kit, learn, empty, all, put, remove, players, grow, boss, foe, gardens, cairns, go }) {
+  ask(adventure, player, { give, take, kit, learn, empty, all, put, remove, players, grow, boss, foe, gardens, cairns, go, weak }) {
     // To the middle of a subbiome, which the browser looks for (client/subbiomes.ts). Only onto open ground.
     if (typeof go === 'object' && go !== null && !isDown(adventure, player) && !isRiding(adventure, player)) {
       const { x, z } = go as Record<string, unknown>;
@@ -73,6 +73,8 @@ export const testing: Feature = {
       forgetEnding(adventure, player);
       hitToad(adventure, player, (toadOf(adventure)?.health ?? 0) - 10 + TOAD.armor, 0);
     }
+    // The next blow beats them, to see what comes then.
+    if (weak === true) for (const one of bossesOf(adventure)) one.health = Math.min(one.health, 1);
     if (boss === 'home') hurryToad(adventure);
     if (adventure.gear) for (const kind of BOSS_KINDS) if (boss === kind) hurryBoss(adventure, kind);
     const kind = IMP_KIND_IDS.find(id => id === foe);

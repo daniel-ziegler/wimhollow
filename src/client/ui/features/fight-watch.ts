@@ -20,5 +20,5 @@ export function watchFight(app: App) {
       foes: [...fight.imps.values()].filter(i => i.hp > 0 && i.state !== 'dead').map(i => ({ id: i.id, kind: i.kind, state: i.state, hp: i.hp, target: kindOf(i).target, warns: !!i.warns, barred: !!i.barred, raised: i.raised ?? 0, bar: on(i.x, barHeight(i), i.z), ...body(i.x, i.z) })),
       boss: boss && { name: boss.name, resting: boss.resting, ...body(boss.x, boss.z) },
     };
-  }, fightFriends: (party: string | null) => app.ask('testing', { party }) });
+  }, fightFriends: (party: string | null) => app.ask('testing', { party }), fightEnds: () => app.ask('testing', { weak: true }) });
 }
