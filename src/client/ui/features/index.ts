@@ -67,6 +67,7 @@ import { smallRuins } from './small-ruins';
 import type { StartScreen } from './screen';
 import { storage } from './storage';
 import { testing } from './testing';
+import { tips } from './tips';
 import { toad } from './toad';
 import { beachGate } from './beach-gate';
 import { cook } from './cook';
@@ -91,4 +92,4 @@ const campScreen: StartScreen = app => {
   const page = (TOGETHER ? togetherTry : islesAlone)(app), gate = watchGate(app);
   return { ...page, welcome() { gate.welcome?.(); page.welcome?.(); }, news(news) { gate.news?.(news); page.news?.(news); }, frame(now, elapsed) { gate.frame?.(now, elapsed); page.frame?.(now, elapsed); } };
 };
-export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { glowTrail, knacks, rose, thread, isles: campScreen, mist, guide, revive, canoe, furnishing, cairns, patchLessons, patchwork, bag, crafting, cooking, ghostCook: ghostRing, slicing, puzzle, crow, ruin, smallRuins, cave, wim, folk, cook, trader, weaponMaps, riddles, homeward, waystones, requests, beachGate, market, tower, mending, building, placing, farming, rain, hogs, food, mining, chopping, pulling, combat, fireball, dash, simmer, harp, abilities, release, spirit, tiers: weaponsTry, bow: movesTry, between, storage, waves, honey, nets, tending, tendrils, toad, bosses, ending, bellstilt, crags, gathering, gear, goals, builds, map, levels, night, chatting, rally, testing, campGrounds: stageAllies, steed: steedScreen, stumpSpirit };
+export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { glowTrail, knacks, rose, thread, isles: campScreen, mist, guide, revive, canoe, furnishing, cairns, patchLessons, patchwork, bag, crafting, cooking, ghostCook: ghostRing, slicing, puzzle, crow, ruin, smallRuins, cave, wim, folk, cook, trader, weaponMaps, riddles, homeward, waystones, requests, beachGate, market, tower, mending, building, placing, farming, rain, hogs, food, mining, chopping, pulling, combat, fireball, dash, simmer, harp, abilities, release, spirit, tiers: weaponsTry, bow: movesTry, between, storage, waves, honey, nets, tending, tendrils, toad, bosses, ending, bellstilt, crags, gathering, gear, goals, builds, map, levels, night, chatting, rally, testing, campGrounds: stageAllies, steed: steedScreen, stumpSpirit, tips };
