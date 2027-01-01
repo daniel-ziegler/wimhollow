@@ -439,7 +439,8 @@ export class Tip {
     const at = on.getBoundingClientRect(), { offsetWidth: wide, offsetHeight: tall } = this.card, keep = (value: number, most: number) => Math.max(8, Math.min(value, most - 8));
     // Beside it. Below your armor, so that health and energy stay free. Above it in the bar, where it would cover the other slots, where the screen is narrow, so that a finger doesn't cover it, and above something long.
     // On the pages for trying things it goes beside the whole side, so that the other pictures there stay free.
-    const side = coarse() ? null : on.closest('.feel-side')?.getBoundingClientRect();
+    // On a phone held sideways, what a goal names opens beside the goals, so that they and the round buttons stay free.
+    const side = (coarse() ? innerHeight <= 500 ? on.closest('#goals') : null : on.closest('.feel-side'))?.getBoundingClientRect();
     if (side) { this.card.style.left = `${side.left - GAP - wide > 8 ? side.left - GAP - wide : keep(side.right + GAP, innerWidth - wide)}px`; this.card.style.top = `${keep(at.top, innerHeight - tall)}px`; return; }
     // Over the row to choose other gear from (swaps.ts), or beside that where the screen is low, so that none of it is covered.
     const row = on.closest('#worn, #swaps') ? document.querySelector('#swaps:not([hidden])')?.getBoundingClientRect() : on.closest('#hotbar') && document.querySelector('#hotbar .unfolded')?.getBoundingClientRect();

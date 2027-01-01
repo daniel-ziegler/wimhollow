@@ -29,6 +29,7 @@ const MARKS = [
 const LOOKS_LOWER = 0.8391; // a point this much nearer to you looks as if it were lower
 const NEARER = 0.3; // dragged stones are this much nearer to you than the piles, and higher by what that looks lower, so that they don't drop when the drag begins
 const WIDE = 12; // no slab, slate or stone is further from the middle, in tiles
+const BURIED = -1.1; // with the top of the round stone this far down, whatever stands on it is in the ground
 const SMALL = 0.62; // a finished cairn, beside the piles it came from
 
 /** How high each stone of a pile lies above its slab. */
@@ -211,8 +212,8 @@ function pilesAt(game: Game, placeId: CairnPlace): Scene {
       if (rise) {
         const me = game.me?.shown;
         rise.frame(now, thing?.state ?? null, thing !== undefined && !!me && Math.hypot(me.x - thing.x, me.z - thing.z) < GO, me);
-        // What is under the ground would still throw a shadow on it.
-        group.visible &&= rise.body.visible && rise.high > -0.42;
+        // All of it is in the ground before that. The loose earth there lies over its shadows (broken-ground.ts).
+        group.visible &&= rise.body.visible && rise.high > BURIED;
         rise.all.visible = near?.(old!.x, old!.z, WIDE) ?? true;
       }
       // Nothing that happened far away is played late.

@@ -280,8 +280,8 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
     frame(now: number, elapsed: number) {
       const { fence, solved, raid, shown } = fencing, piece = fencing.part ?? (shown?.share ? { ...shown, back: false, stuck: false } : null);
       if (!group.visible || rise?.body.visible === false) return;
-      // What is under the ground would still throw a shadow on it.
-      const since = now - solvedAt, under = rise !== null && rise.high < -0.42;
+      // The mice are all in the ground before that. The loose earth there lies over their shadows (broken-ground.ts).
+      const since = now - solvedAt, under = rise !== null && rise.high < -1;
       mice.group.visible = !under; if (lights) lights.mice.group.visible = lights.sparks.group.visible = !under;
 
       const used = new Set<string>();
