@@ -144,6 +144,7 @@ export class ThingsView {
     // Nothing opens in a roof that you lay over yourself.
     const shut = this.room !== null && wand.roofing && me !== null && this.shows.over(me.x, me.z, story) !== undefined;
     this.through.frame(this.tall.filter(t => storyOf(t) >= story && !low.ids.has(t.id) && !storiesAway.has(t.id)), this.gates, this.shows, me && !shut ? { x: me.x, y: ground, z: me.z } : null, shut ? null : wim, ground, story, from, elapsedMs / 1000);
+    if (me && !fresh && !this.waits.size && this.tall.length && this.rested >= APART) { this.rested = 0; this.lower(me); }
     const struck = new Set(rattle.ids), were = this.shaking;
     if (!fresh && !struck.size && !were.size && !this.waits.size) return;
     this.shaking = new Set();
@@ -157,6 +158,14 @@ export class ThingsView {
     }
   }
 
+  /** Makes one shape of a low wall for a house near you, if one is missing: all at once, as you go in for the first time, they stopped the picture for a moment. */
+  private lower(me: Spot) {
+    for (const [key, { places }] of this.lists) {
+      const [kind, word] = key.split('/') as [string, string];
+      if ((kind !== 'wall' && kind !== 'door') || word.startsWith('low') || word.startsWith('beam') || this.looks.has(`${kind}/low${word}`)) continue;
+      if (places.some(({ elements: e }) => Math.hypot(e[12]! - me.x, e[14]! - me.z) < CLOSE)) { this.place(`${kind}/low${word}`); return; }
+    }
+  }
   /** The walls of your story that hide the room you are in. Where that isn't closed yet, those that hide the floor in front of you, but none that carries something of another room. */
   private lowered(land: Land, me: Spot, story: number, from: THREE.Vector3): ReadonlySet<number> {
     const walls = this.tall.filter(t => storyOf(t) === story), on = land.on(story);
