@@ -35,6 +35,8 @@ export const BIG = tuned('radiance_patch', 'The big one, at the end of a combo',
   runs: ['How long it is on its way, ms', 300, 2500], clear: ['How clear it is', 0, 1], net: ['How clear the net on the floor is', 0, 1], spills: ['How far the net goes on beyond the ring, times', 1, 2.5], rays: ['How long its rays are, in tiles', 0, 2],
 });
 const CROWD = 3, MOST_CIRCLES = 48;
+/** How much of the dark cut of a clone shows on an enemy. Its blade and the number say that it hit, and whole cuts followed each other so fast that they hid whoever they hit. */
+const COPY = 0.3;
 /** One flat square for each. aLight: how far it hits, how far it is on its way from 0 to 1, how clear, and how big from 0 to 1. aNet: how clear its net is, two numbers of its own, and how many stacks went off. */
 function circles() {
   const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), light = new THREE.InstancedBufferAttribute(new Float32Array(MOST_CIRCLES * 4), 4), net = new THREE.InstancedBufferAttribute(new Float32Array(MOST_CIRCLES * 4), 4), uniforms = { uBeams: { value: 0.4 }, uCell: { value: 0.4 }, uSpills: { value: 1.6 }, uRays: { value: 0.8 }, uEnds: { value: 1 }, uMess: { value: 0 }, uCore: { value: new THREE.Vector4() } };
@@ -211,7 +213,7 @@ class StackScene implements Scene {
         })));
         break;
       // Where a clone strikes: a dark cut, bigger with more stacks.
-      case 'copy': { const b = this.body(m.at); this.draw('shadow', 500, fx => fx.open('shadow', b.at, null, 0.35 + 0.35 * m.part, 0.3 + 0.35 * m.part, [])); break; }
+      case 'copy': { const b = this.body(m.at); const size = (0.35 + 0.35 * m.part) * (few ? COPY : 1); this.draw('shadow', 500, fx => fx.open('shadow', b.at, null, size, size, [])); break; }
       case 'heal': { const from = this.body(m.at), many = this.on.get(m.at[0])?.has.find(h => h.element === 'life')?.many ?? 1; this.draw('life', 900, fx => { for (const id of few ? m.to.filter(id => id === this.game.you || id === m.to[0]) : m.to) { fx.strand('life', from.at, this.person(id), { run: 140, stay: 130, go: 200, size: 0.45 + 0.12 * many, bow: 0.18, many: many > 3 && !few ? 2 : 1 }); fx.lift('life', this.person(id), 1 + Math.round(many / 3), 700); } }); break; }
     }
   }
