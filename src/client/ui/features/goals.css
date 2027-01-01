@@ -29,6 +29,10 @@
 #tracks #goals li.done i { background: #dcec8c; border-color: #dcec8c; }
 #tracks #goals li.done span { color: #dcec8c; }
 #tracks #goals li em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* What is still missing, as pictures with a number. Each opens its card. */
+#tracks #goals .still { display: flex; flex-wrap: wrap; gap: calc(3 * var(--p)) calc(11 * var(--p)); margin-top: calc(4 * var(--p)); font: 600 calc(16.5 * var(--p))/1 Fredoka, sans-serif; color: #ffb48e; }
+#tracks #goals .still a { display: flex; align-items: center; gap: calc(3 * var(--p)); text-decoration: none; }
+#tracks #goals .still img { width: calc(24 * var(--p)); height: calc(24 * var(--p)); }
 /* A goal that is reached: its tick jumps in with a ring around it, a line goes through the words, and it fades to green until it goes. */
 #tracks #goals li.done i { animation: goal-done .8s cubic-bezier(.2, 1.6, .4, 1), goal-ring .9s ease-out; }
 #tracks #goals li u { text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 56% / 0 max(1.5px, 2 * var(--p)) no-repeat; }
@@ -66,6 +70,10 @@
   #tracks #goals li > span { display: block; }
   #tracks #goals li i { display: grid; width: .75rem; height: .75rem; margin-top: .05rem; }
   #tracks #goals li b { font-size: .72rem; }
+  /* It begins below the circle, so that four of them fit in one row. */
+  #tracks #goals .still { gap: .15rem .36rem; margin: .2rem 0 0 -1.3rem; font-size: .74rem; }
+  #tracks #goals .still a { gap: .1rem; }
+  #tracks #goals .still img { width: 1.1rem; height: 1.1rem; }
 }
 /* With three recipes below it there is no room for the names of what they need, above the buttons at the right. */
 @media (min-width: 741px) and (min-height: 501px) and (max-height: 960px) {
