@@ -74,7 +74,8 @@ export const ON_GROUND = { depthWrite: false, depthTest: false, stencilWrite: tr
 const START = /* glsl */`precision highp float; uniform sampler2D uMap; uniform vec4 uMapBox; uniform vec3 uToSun, uSun, uShade, uInk; uniform float uLine;${SKY_GLSL}
 uniform vec3 uPerch; uniform vec4 uBridges[2];
 float onBridge(vec2 p) { float most = 0.; for (int i = 0; i < 2; i++) { vec2 d = p - uBridges[i].xy, way = uBridges[i].zw; most = max(most, (1. - smoothstep(.97, 1.05, abs(dot(d, way))))*(1. - smoothstep(1., 1.15, abs(d.x*way.y - d.y*way.x)/length(way)))); } return most; }
-float sunAt(vec2 p) { vec2 at = (p - uMapBox.xy)*uMapBox.zw; return max(max(sunOn(at, texture(uMap, at).r, 0., .36, .5), onBridge(p)), uPerch.z*(1. - smoothstep(.7, 1.1, distance(p, uPerch.xy)))); }
+/** The map ends a little way out. Past it lies only the open mountain, where the sun always reaches. Without this, a third of it took its light from whatever stands at the map's edge, and people there had no shadow. */
+float sunAt(vec2 p) { vec2 at = (p - uMapBox.xy)*uMapBox.zw; if (any(greaterThan(abs(at - .5), vec2(.5)))) return 1.; return max(max(sunOn(at, texture(uMap, at).r, 0., .36, .5), onBridge(p)), uPerch.z*(1. - smoothstep(.7, 1.1, distance(p, uPerch.xy)))); }
 vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)) + GRAIN; }`;
 const VERTEX = /* glsl */`${START}
 #ifdef PARTS
