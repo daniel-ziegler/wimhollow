@@ -2,10 +2,12 @@
 // Colors and light follow the style guide. Plants and treetops are flat drawings instead, see forest/paint.ts.
 import * as THREE from 'three';
 import type { Deck } from '../../rules/decks';
+import { gently } from './ahead';
 import { sendShown } from './copies';
 import { MORE } from './forest/answers';
 import { HEIGHTS, HEIGHTS_GLSL } from './mountain/ground';
 import { INK, LIGHT } from './palette';
+import { ANY, FREE, LARGEST, SMALLEST, coarse, isWorth, seenFrom, turnOf } from './sides';
 import { GRAIN_GLSL, SKY, SKY_GLSL } from './sky';
 
 /** The width of an ink line, in points of the screen. It stays the same however far you zoom. */
@@ -342,6 +344,25 @@ const wallFill = opening(inkFill({ ...solid, defines: { HOLES: '' } })), wallLin
 interface Frame { /** From a place in the world to the picture, whose edges are at -1 and 1. */ readonly toScreen: THREE.Matrix4; /** How many tiles it reaches from its middle, across and up. */ readonly across: number; readonly up: number; /** How far shadows fall for each tile of height. */ readonly shadeX: number; readonly shadeZ: number }
 const SPARE = 0.15; // tiles past a shape where its ink line and its shadow's edge still show
 
+/** Toward the camera, which every picture sees the world from. */
+const TO_CAMERA = new THREE.Vector3(), AWAY = new THREE.Vector3();
+/** What can show of each shape, by its turns, and its shadow. They are made once the loading screen is gone, and until then the whole shape is drawn, which looks the same. */
+class Lean {
+  private readonly made = new Map<string, THREE.BufferGeometry | null>();
+  constructor(private readonly shape: THREE.BufferGeometry) { shape.addEventListener('dispose', () => { for (const g of this.made.values()) g?.dispose(); this.made.clear(); }); }
+  private get(key: string, make: () => THREE.BufferGeometry) {
+    const had = this.made.get(key);
+    if (had === undefined) { this.made.set(key, null); gently((function* () { return make(); })(), g => { this.made.set(key, g); leaner++; }, () => false); }
+    return had ?? this.shape;
+  }
+  side(turns: number, line: boolean) { const known = turns & ANY ? ANY : turns; return this.get(`${line ? 'line' : 'fill'}${known}`, () => seenFrom(this.shape, known, TO_CAMERA, line)); }
+  shadow() { return this.get('shadow', () => coarse(this.shape)); }
+}
+const leans = new WeakMap<THREE.BufferGeometry, Lean>();
+const leanOf = (shape: THREE.BufferGeometry) => { let lean = leans.get(shape); if (!lean) leans.set(shape, lean = new Lean(shape)); return lean; };
+/** Goes up when another one is made. */
+let leaner = 0;
+
 /** The group that a Batch draws in. */
 class Copies extends THREE.Group { constructor(readonly batch: Batch) { super(); } }
 
@@ -361,6 +382,9 @@ export class Batch {
   private spots = new Float64Array(0);
   private readonly at = new THREE.Matrix4();
   private measured = false;
+  /** How its copies are turned, see sides.ts, and with which of the shapes there are its meshes were last set. */
+  private turns = FREE;
+  private lean = -1;
   /** Which thing each copy is, if they are things. */
   private ids: readonly number[] = [];
   constructor(readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. A paint of its own is for something solid that `fill` can't draw, such as bark. */ private readonly bright: boolean | 'night' | THREE.Material = false, /** Its ink line, for one with a line of its own. */ private readonly outline: THREE.Material = line, /** Whether it comes out of the ground or goes down into it. */ private readonly rises = false, /** Whether it opens around whoever it hides, as walls do. */ private readonly opens = false) {}
@@ -389,23 +413,38 @@ export class Batch {
       return mesh;
     });
     for (const mesh of this.meshes) mesh.instanceMatrix = this.meshes[0]!.instanceMatrix;
+    this.lean = -1;
     this.meshes[0]!.castShadow = !this.bright || !!own;
   }
 
   private measure() {
     if (!this.shape.boundingSphere) this.shape.computeBoundingSphere();
     const { center, radius } = this.shape.boundingSphere!;
+    let turns = 0;
     for (let i = 0; i < this.count; i++) {
-      const place = PLACE.fromArray(this.all, i * 16).premultiply(this.group.matrixWorld), { x, y, z } = SPOT.copy(center).applyMatrix4(place);
-      this.spots[i * 4] = x; this.spots[i * 4 + 1] = y; this.spots[i * 4 + 2] = z; this.spots[i * 4 + 3] = radius * place.getMaxScaleOnAxis();
+      const place = PLACE.fromArray(this.all, i * 16).premultiply(this.group.matrixWorld), { x, y, z } = SPOT.copy(center).applyMatrix4(place), size = place.getMaxScaleOnAxis();
+      turns |= size < SMALLEST || size > LARGEST ? FREE : turnOf(place);
+      this.spots[i * 4] = x; this.spots[i * 4 + 1] = y; this.spots[i * 4 + 2] = z; this.spots[i * 4 + 3] = radius * size;
     }
+    if (turns !== this.turns) { this.turns = turns; this.lean = -1; }
     this.at.copy(this.group.matrixWorld); this.measured = true;
+  }
+  /** Leaves out of its shape what can't show as its copies are turned now. */
+  private trim() {
+    this.lean = leaner;
+    const [solid, edge, shade] = this.meshes, { shape, turns } = this, paint = solid!.material as THREE.Material;
+    // Land without a picture of its heights has shadows that come from the sides that face the sun.
+    const whole = turns & FREE || !turns || !shadows.visible || !isWorth(shape), lean = whole ? null : leanOf(shape);
+    solid!.geometry = lean && paint.side === THREE.FrontSide && !(this.bright instanceof THREE.Material) ? lean.side(turns, false) : shape;
+    edge!.geometry = lean && lines.includes(this.outline) ? lean.side(turns, true) : shape;
+    shade!.geometry = lean?.shadow() ?? shape;
   }
   /** Puts the copies that this picture shows, or whose shadow it shows, at the front of what is drawn. */
   cull({ toScreen, across, up, shadeX, shadeZ }: Frame) {
     const [first] = this.meshes;
     if (!first) return;
     if (!this.measured || !this.at.equals(this.group.matrixWorld)) this.measure();
+    if (this.lean !== leaner) this.trim();
     // The camera sees everything from the same side, so a place needs no division.
     const { spots } = this, m = toScreen.elements, spread = 1 + Math.hypot(shadeX, shadeZ), shown = this.next, before = this.shown;
     let same = !this.moved, many = 0;
@@ -430,6 +469,7 @@ const PLACE = new THREE.Matrix4(), OWN = new THREE.Matrix4(), SPOT = new THREE.V
 export function cullBatches(scene: THREE.Scene, camera: THREE.OrthographicCamera, each: (batch: Batch) => void) {
   const { x, y, z } = SKY.uToSun.value;
   const frame: Frame = { toScreen: TO_SCREEN.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), across: (camera.right - camera.left) / 2, up: (camera.top - camera.bottom) / 2, shadeX: x / y, shadeZ: z / y };
+  TO_CAMERA.copy(camera.getWorldDirection(AWAY)).negate();
   const many: THREE.InstancedMesh[] = [];
   scene.traverseVisible(o => { if (o instanceof Copies) { o.batch.cull(frame); each(o.batch); } else if (o instanceof THREE.InstancedMesh) many.push(o); });
   sendShown(many);
