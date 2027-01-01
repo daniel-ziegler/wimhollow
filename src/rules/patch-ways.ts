@@ -16,7 +16,7 @@ export const PATCH_WAYS = { on: true };
 /** The basic patches, in the three rows that people pick from. They choose one to work toward, and the next level or puzzle brings it, ready to sew on, with its recipe. from: the level at which it can be picked, so that there are only six to choose from at the start. */
 export interface Pick { readonly patch: ItemId; readonly from: number }
 export const PICKS: readonly { readonly name: string; readonly of: readonly Pick[] }[] = [
-  { name: 'Hit harder', of: [{ patch: 'lucky_penny', from: 1 }, { patch: 'shy_snail', from: 1 }, { patch: 'quick_feather', from: 2 }, { patch: 'stag_beetle', from: 3 }, { patch: 'grumpy_stone', from: 3 }, { patch: 'puffcap', from: 4 }, { patch: 'grasshopper', from: 5 }] },
+  { name: 'Hit harder', of: [{ patch: 'lucky_penny', from: 1 }, { patch: 'quick_feather', from: 1 }, { patch: 'stag_beetle', from: 2 }, { patch: 'grumpy_stone', from: 3 }, /* It lives off empty pockets, and nobody has one before. */ { patch: 'shy_snail', from: 4 }, { patch: 'puffcap', from: 4 }, { patch: 'grasshopper', from: 5 }] },
   { name: 'Elements', of: [{ patch: 'fire_patch', from: 1 }, { patch: 'lightning_patch', from: 1 }, { patch: 'life_patch', from: 2 }, { patch: 'shadow_patch', from: 3 }, { patch: 'radiance_patch', from: 4 }, { patch: 'wind_patch', from: 5 }] },
   { name: 'Stay alive', of: [{ patch: 'mosquito', from: 1 }, { patch: 'bluebell', from: 1 }, { patch: 'turtle', from: 2 }, { patch: 'acorn_rattle', from: 3 }, { patch: 'quilted_heart', from: 6 }, { patch: 'gem_heart', from: 9 }] },
 ];

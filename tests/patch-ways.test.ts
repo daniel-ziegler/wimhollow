@@ -39,7 +39,7 @@ it('brings the basic patches that people pick by puzzles and levels, each once, 
   expect(fresh()).toEqual(['cloth_heart', 'ladybird']);
   const pick = (patch: ItemId) => patchPicks.ask!(adventure, you, { pick: patch }), owns = (patch: ItemId) => adventure.bag(you)[patch] ?? 0;
   // The first choice is free.
-  pick('shy_snail'); expect([fresh(), owns('shy_snail')]).toEqual([['shy_snail'], 1]);
+  pick('quick_feather'); expect([fresh(), owns('quick_feather')]).toEqual([['quick_feather'], 1]);
   // After that, what they picked comes with the next puzzle, and solving the same one again brings nothing.
   pick('lucky_penny'); run(600); expect(fresh()).toEqual([]);
   teachOwn(adventure, you, 'garden17'); expect([fresh(), owns('lucky_penny')]).toEqual([['lucky_penny'], 1]);
