@@ -417,10 +417,10 @@ function plainBoard(feel: Feel): Board | null {
 /** What everything on a board does for something else, but for what comes from `last` on. It goes by how the board is once it is connected. */
 const doing = (board: Board, last: number, wired = true) => { const { cores, off } = work(board, wired); return JSON.stringify([Object.entries(cores).map(([slot, c]) => [slot, c.added.filter(a => a.from < last && !a.element).map(a => `${a.from} ${a.does} ${a.pays ?? a.sets ?? a.setBy ?? a.joins ?? ''}`).sort()]).sort(), off.size]); };
 const has = (board: Board, to: WearSlot, e: Element) => { const core = work(board, true).cores[to]; return !!core && (core.elements.includes(e) || !!core.embers?.includes(e)); };
-/** The same board with an element patch beside this piece, that changes nothing else. */
+/** The same board with an element patch beside this piece, that changes nothing else. The greater one if it fits, since a lesser one on a weapon only works on its Finisher, and these pages are there to show what an element does. */
 function turned(board: Board, turn: Turn): Board | null {
   const [e, to] = turn.split('.') as [Element, 'weapon' | 'boots'], last = board.pieces.length, was = doing(board, last), at = board.pieces.find(p => wornIn(p.item) === to);
-  if (at) for (const patch of onto(`${e}_patch`, beside(at))) {
+  if (at) for (const patch of [...onto(`greater_${e}`, beside(at)), ...onto(`${e}_patch`, beside(at))]) {
     if (patch.x < 0 || patch.y < 0 || patch.x >= FIELD || patch.y >= FIELD || board.pieces.some(p => cellsOf(p).some(c => c[0] === patch.x && c[1] === patch.y))) continue;
     const next = boardWith([...board.pieces, patch].map(rowOf));
     if (has(next, to, e) && doing(next, last) === was) return next;
