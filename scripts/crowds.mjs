@@ -28,16 +28,19 @@ const server = await serveBuilt(), screen = SIZES[size], KEYS = ['KeyW', 'KeyA',
 
 for (const name of names) {
   const began = Date.now(), it = await film(`${server.url}/?${FIGHTS[name]}${more}`, { size: screen, warm: 90, same: true }), { page, tick } = it;
-  let holds = false, turn = 0, walks = '', best = Infinity, since = 0, side = 0;
+  let holds = false, turn = 0, walks = '', leads = null;
   /** One moment of somebody who goes to whoever is nearest, swings, and now and then uses the right button, Shift or a dash. */
+  /* Whoever is nearest, or else a block of ice with an enemy in it. */
+  await page.evaluate(() => { window.nearestOf = w => { const far = b => Math.hypot(b.wx - w.me.wx, b.wz - w.me.wz), first = all => all.sort((a, b) => far(a) - far(b))[0], foe = first([...w.foes, ...(w.boss ? [w.boss] : [])]), at = foe && far(foe) < 15 ? foe : first(w.ices) ?? foe; return at && { at, far: far(at) }; }; });
   const play = async (ms, draw = false) => {
     if (stands) return tick(ms, draw);
-    const at = await page.evaluate(() => { const w = window.fightWatch?.(); if (!w) return null; const far = b => Math.hypot(b.wx - w.me.wx, b.wz - w.me.wz), near = [...w.foes, ...(w.boss ? [w.boss] : [])].sort((a, b) => far(a) - far(b))[0]; return near ? { dx: near.x - w.me.x, dy: near.y - w.me.y, x: near.x, y: near.y, far: far(near), boss: near === w.boss } : null; });
-    const aim = at ?? { x: screen.width / 2, y: screen.height / 2 - 100, dx: 0, dy: 0, far: 0 }, long = Math.hypot(aim.dx, aim.dy) || 1, near = aim.far < (/^(bow|healer)$/.test(name) ? 6 : aim.boss ? 2.6 : 1.5);
+    const at = await page.evaluate(() => { const w = window.fightWatch?.(), to = w && nearestOf(w); return to ? { dx: to.at.x - w.me.x, dy: to.at.y - w.me.y, x: to.at.x, y: to.at.y, far: to.far, boss: to.at === w.boss } : null; });
+    const aim = at ?? { x: screen.width / 2, y: screen.height / 2 - 100, dx: 0, dy: 0, far: 99 }, near = aim.far < (/^(bow|healer)$/.test(name) ? 6 : aim.boss ? 2.6 : 1.5);
+    let long = Math.hypot(aim.dx, aim.dy) || 1;
     await page.mouse.move(Math.min(screen.width - 6, Math.max(6, aim.x)), Math.min(screen.height - 6, Math.max(6, aim.y)));
-    // Something solid is in the way when nobody got nearer for a while: then a few steps to one side, and the next time to the other.
-    if (near || aim.far < best - 0.3 || aim.far > best + 4) { best = near ? Infinity : aim.far; since = turn; } else if (turn - since > 12) { side = side > 0 ? -14 : 14; since = turn + 14; }
-    if (side) { [aim.dx, aim.dy] = side > 0 ? [-aim.dy, aim.dx] : [aim.dy, -aim.dx]; side -= Math.sign(side); }
+    // Around whatever is in the way, such as rocks and cliffs. Looked up twice a second.
+    if (!near && turn % 5 === 0) leads = await page.evaluate(() => { const w = window.fightWatch?.(), to = w && nearestOf(w), at = w && ((to && to.far < 15 ? w.way(to.at) : null) ?? w.way() ?? (to ? w.way(to.at) : null)); return at && { dx: at.x - w.me.x, dy: at.y - w.me.y }; });
+    if (!near && leads) { aim.dx = leads.dx; aim.dy = leads.dy; long = Math.hypot(aim.dx, aim.dy) || 1; }
     const go = near ? '' : `${aim.dy < -0.38 * long ? 'W' : aim.dy > 0.38 * long ? 'S' : ''}${aim.dx < -0.38 * long ? 'A' : aim.dx > 0.38 * long ? 'D' : ''}`;
     if (go !== walks) { for (const key of KEYS) await page.keyboard[go.includes(key[3]) ? 'down' : 'up'](key); walks = go; }
     if (!holds) { await page.mouse.down(); holds = true; }

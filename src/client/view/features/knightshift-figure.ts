@@ -8,6 +8,7 @@ import { WATCH } from '../../../rules/features/bosses/knightshift';
 import { BOSS } from '../../../rules/features/bosses';
 import { GUARD } from '../../../rules/features/bosses/alike';
 import { flowing, HairSwing, lookedAt, type Flowing } from '../flowing';
+import { BIG_BOSS, legible } from '../../legible';
 import { gleamsBy, ofLight, ofMan, Rising } from '../spirit-light';
 import type { Core } from './cores';
 import { ARM, BENT, BOW, HAMMER, HUGE, LEG, LIES, shapesOfHim, TAIL } from './brightbeard-shapes';
@@ -49,7 +50,7 @@ export class KnightshiftFigure extends BossFigure {
   private rising: Rising | null = null; private readonly flows = new HairSwing(); private readonly lift = new THREE.Vector3(); private readonly palms = [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 1)];
   /** What hangs on him swings after him: to the side, and back. */
   private readonly grips = [new Steady(), new Steady()];
-  private readonly sway = new Springy(0, 60, 5); private readonly trail = new Springy(0, 60, 11);
+  private readonly sway = new Springy(0, 60, 5); private readonly trail = new Springy(0, 60, 11); /** 1 while he fights, for how much of his light shows. */ private readonly fainter = new Springy(0, 30, 11);
   private wind = 0;
   private aimed: P = [0, 2.35, 0]; private wielded = { key: '', over: false, yaw: 0, pitch: 0, roll: 0 };
   /** Where the head of his hammer is, and how much it lies on the ground, from 0 to 1. */
@@ -307,12 +308,14 @@ export class KnightshiftFigure extends BossFigure {
     // ---- The light around him ----
     const flare = act === 'rises' && changing > 0 ? Math.exp(-changing * 2.6) : ended ? Math.exp(-(age - ENDS.turns) * 3.5) : 0, at = this.group.position;
 const chest = this.chest.localToWorld(new THREE.Vector3(0, 0.15, 0)), low = this.hips.getWorldPosition(new THREE.Vector3()).y - 0.1; this.group.updateMatrixWorld(true);
+    // While he fights, less of his light stands in front of the people around him. When he rises or is beaten he has all of it.
+    const fights = legible.big && !['home', 'rise', 'rises', 'beaten', 'kneels'].includes(act), faint = 1 - this.fainter.to(fights ? 1 : 0, seconds), part = (left: number) => left + (1 - left) * faint;
     // In a big blow the wind takes his hair up and back.
     this.lift.set(0, 0.42, -0.2).multiplyScalar(Math.max(0, n(23) - 0.35)).applyQuaternion(this.group.quaternion);
-    this.flows.frame(this.hair[0]!, { x: chest.x, z: chest.z, low, high: chest.y + 0.45, wide: 0.42 }, this.lift, this.white, seconds); gleamsBy(mix(before.gleam, glows.gleam, turned) + flare * 0.9);
+    this.flows.frame(this.hair[0]!, { x: chest.x, z: chest.z, low, high: chest.y + 0.45, wide: 0.42 }, this.lift, this.white, seconds); gleamsBy(mix(before.gleam, glows.gleam, turned) * part(BIG_BOSS.gleam) + flare * 0.9);
     this.hair[looks - 1]!.turnTo(lookedAt);
     const middle = this.chest.localToWorld(new THREE.Vector3(0, 0.2, 0)), tip = this.chest.localToWorld((leftHand ? left : hand.clone().addScaledVector(along, HAMMER)).clone()); middle.lerp(tip, 0.3 * shown);
-    this.rising?.frame(Math.min(1, mix(before.strong, glows.strong, turned) * (act === 'beaten' ? 1 - 0.45 * over(age, 1, 2) : 1) + flare * 0.5), mix(before.reach, glows.reach, turned) + flare * 0.4, middle, at.y);
+    this.rising?.frame(Math.min(1, mix(before.strong, glows.strong, turned) * (act === 'beaten' ? 1 - 0.45 * over(age, 1, 2) : 1) * part(BIG_BOSS.aura) + flare * 0.5), mix(before.reach, glows.reach, turned) * part(0.5 + BIG_BOSS.aura / 2) + flare * 0.4, middle, at.y);
     // In the end he goes, in his own light.
     const gone = act === 'beaten' ? 1 - over(age, BOSS.beaten - 0.45, BOSS.beaten - 0.05) : 1; this.whole.scale.set(Math.max(0.01, gone), 1 + (1 - gone) * 0.9, Math.max(0.01, gone)); this.whole.visible = gone > 0.01;
   }
