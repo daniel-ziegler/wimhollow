@@ -6,6 +6,7 @@ import { FIRST } from './one-list';
 
 export const ON_PHONE: Readonly<Record<string, string>> = {
   'quiet-enemies': 'Watch the group fight, or join in with the big sword button. Can you see each enemy, and what it does next?',
+  'busy-fight': 'Fight the crowd with three friends, with the big sword button. Do you always see yourself, and which enemy is about to attack?',
   'pandragon': 'Look at it from all sides: the green spikes grow out of its scales, a mohawk runs from its forehead into them, and it has small tufts on its chest, flanks and tail.',
   'knightshift': 'Watch how he draws back and swings, how his weapons glow only while they are fast, and how his hair and beard flow. The tabs at the left choose his weapon and stage.',
   'damage-sources': 'Fight with the big sword button, and tap the camp’s name at the left to switch between the ways under “Damage numbers”. Which one feels most like your hits?',
