@@ -337,7 +337,8 @@ function laterGoal(game: Game, doors: boolean): Goal[] {
   // The end of the story first, and a shrine that waits has a goal of its own.
   if (!game.gear || goesBack(game) || towerStageOf(game) === 'ready' || ready) return [];
   const reach = (to: number, why = ''): Goal[] => (top ? [] : [{ text: `Reach level ${to}${why}`, count: level === to - 1 ? `${Math.min(have, needs)}/${needs}` : `${level}/${to}`, done: false, id: `level${to}`, reached: () => standingOf(game).level >= to, places: () => [] }]);
-  if (level < GOLDEN_FROM) return reach(GOLDEN_FROM, ', for the strongest patches');
+  // With storm doors, `lateGoals` already says how far it is to the last level, and two goals for levels would leave no room for the puzzles, which help whoever plays alone.
+  if (level < GOLDEN_FROM) return doors ? [] : reach(GOLDEN_FROM, ', for the strongest patches');
   const recipe = GOLDEN.some(id => hasOrUsed(game.bag, RECIPES[id].makes)) ? undefined : GOLDEN.find(id => game.recipes.has(id));
   if (recipe) {
     // Golden silk is made of Violet, and that of the silk that every fight brings. So it counts all of it, in Violet.
@@ -348,7 +349,6 @@ function laterGoal(game: Game, doors: boolean): Goal[] {
   // The best patches are sewn, or nobody knows one yet: Golden Threads, one after the other.
   const thread = nextThread();
   if (level >= MOST_LEVEL && thread && game.recipes.has(thread)) return threadGoal(game, thread);
-  // With storm doors, `lateGoals` already says how far it is to the last level.
   return level < MOST_LEVEL && !doors ? reach(MOST_LEVEL) : [];
 }
 /** Craft or use the Golden Thread of your next level. */
