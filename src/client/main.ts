@@ -85,6 +85,8 @@ import { offerReport, takesReports } from './ui/report';
 import { goToMenu } from './ui/go-to';
 import { stagesMenu } from './ui/stages';
 import { BEGINS, WAKES } from './intro';
+import { isLone } from '../rules/lone-worlds';
+import { growTrees } from './view/crop-maker';
 import { View } from './view/view';
 import { DarkWatch } from './view/dark';
 import { finish } from './view/wear';
@@ -141,6 +143,8 @@ let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: 
 const loading = new Loading();
 fetchPictures();
 const ahead = madeAhead(world, alone || KEEPS, !alone);
+/** Worlds of the lab have hardly any trees. */
+const trees = world === 'main' || isLone(world) ? null : growTrees();
 if (OURS && !TRY) void askWimLines();
 // Whoever comes back from the page /wim hears the new words right away.
 if (OURS && !TRY) { window.addEventListener('focus', () => void askWimLines()); document.addEventListener('visibilitychange', () => { if (!document.hidden) void askWimLines(); }); }
@@ -248,7 +252,11 @@ const plays = AS_ALPHA ? new PlayWatch(game, view.renderer.getContext() as WebGL
 /** Everything that goes to the rules passes the recorder. */
 const heard = (to: { send(message: ClientMessage): boolean }) => ({ send(message: ClientMessage) { recorder.say(message); return to.send(message); } });
 
-for (let done = 0; done < 1;) { done = hurry(100); await loading.step('Waking the creatures…', 0.65 + 0.2 * done); }
+const wake = async () => { for (let done = 0; done < 1;) { done = hurry(100); await loading.step('Waking the creatures…', 0.65 + 0.2 * done); } };
+await wake();
+await trees; view.forest?.standTrees();
+// What a forest without a worker still has to do itself.
+await wake();
 await loading.step('Lighting the fireflies…', 0.92, 2);
 await view.ready(10_000);
 await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 + 0.07 * done, 0.1), 15_000);
