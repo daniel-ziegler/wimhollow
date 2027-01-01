@@ -29,6 +29,10 @@ Pictures larger than about 1000 points across hold up the game when they are sen
 
 The report of F2 also says how long each part of opening the page took on that device, as in "Waking the creatures 1.8 s" (`openedIn` in `client/ui/loading.ts`). A cloud session has no graphics chip, so only a real device can say which part is slow.
 
+**The team's own pages send theirs too**, also those that play in the browser alone (`/?test=…`, `/?stage=…`, `/?alone`), where `team` stands in place of a name and the page in place of the world. `dev` has no family code, so its server takes reports from its own pages only, and only a key reads them: `SPEEDS_AT` is then the address of `dev`. Test pages at the prototype's address send theirs to the prototype. A browser that a script drives sends nothing, and neither do the alpha and the live game's test pages.
+
+The first report of each page has `opened`: how long each part of opening it took there.
+
 Each address has its own: the prototype's say nothing about the live game. Never commit them, because this repository is public, and they have people's names in them.
 
 ## Fetching them with a key
@@ -74,6 +78,6 @@ npm run hitches -- --dir /tmp/readable forest windows
 ## How it works
 
 - `client/speed-watch.ts` counts pictures by how long they took, in all and for each square of 16 tiles, and keeps the 6 slowest of each minute. Counting takes far less than a tenth of a millisecond a picture. The graphics chip is timed for one second in fifteen, where the browser allows it. After any error it stops until the page is loaded again.
-- Loading, a hidden page, an open bag, the screen for your look and breaks over 10 seconds don't count. `/?alone` and pages made for trying send nothing.
+- Loading, a hidden page, an open bag, the screen for your look and breaks over 10 seconds don't count. Pages made with `npm run try` send nothing.
 - A picture's time is only known when the next one begins, so its place, code time and everything else are remembered from the picture before.
 - `SpeedHost` keeps the reports in a Durable Object of its own (`server/speed-save.ts`), away from every world, so a reset doesn't touch them. Above 8 million letters, well over a hundred hours of play, the oldest go.

@@ -90,8 +90,13 @@ export function toGrove(map: On, at: Spot): number {
   let all = Infinity;
   for (const c of clearings) all = join(all, far(at, c) - c.reach);
   for (const { spots } of trails) {
-    let near = Infinity;
-    for (let i = 1; i < spots.length; i++) near = Math.min(near, toLine(at, spots[i - 1]!, spots[i]!));
+    // Whatever is a tile further than the nearest so far changes nothing. So most lines only need a look at the square around them, and the answer stays the same to the last digit.
+    let near = all + WIDE + 1.001;
+    for (let i = 1; i < spots.length; i++) {
+      const a = spots[i - 1]!, b = spots[i]!, low = near + 1e-6;
+      if ((a.x < b.x ? a.x : b.x) - at.x > low || at.x - (a.x > b.x ? a.x : b.x) > low || (a.z < b.z ? a.z : b.z) - at.z > low || at.z - (a.z > b.z ? a.z : b.z) > low) continue;
+      near = Math.min(near, toLine(at, a, b));
+    }
     all = join(all, near - WIDE);
   }
   return all;
