@@ -6,7 +6,7 @@ import type { SeenImp } from './fight';
 /** lead: by how much it catches up, and lands: how long a blow takes to get to you, in milliseconds. near: whose blow it can have been, in tiles. fast: what goes faster than this is leaping, in tiles a second, and has to land where it is drawn. */
 export const MEETS = { on: false, lead: 75, lands: 45, near: 7, fast: 3 };
 /** Whose blow counts for the rules in the moment in which it begins. Others, such as the Totterstack, count later, when people see it land anyway. */
-const AT_ONCE: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'thistlurk', 'huffball', 'barkguard', 'fleecer']);
+const AT_ONCE: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'thistlurk', 'huffball', 'barkguard', 'fleecer', 'oompaw']);
 const CALM: ReadonlySet<string> = new Set(['sprout', 'idle', 'chase', 'hurt', 'dead', 'lurk', 'tired', 'stunned', 'dizzy', 'topple']);
 /** How fast it catches up and falls behind again, for each millisecond. */
 const GAINS = 0.25;
