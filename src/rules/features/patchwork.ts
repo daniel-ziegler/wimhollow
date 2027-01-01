@@ -112,7 +112,7 @@ export function lay(adventure: Adventure, player: Player, wanted: Board) {
 export function respot(adventure: Adventure, player: Player, on: SpotsOn) {
   const before = boardOf(adventure, player), was = SPOTS.on;
   SPOTS.on = on;
-  const pockets = room(adventure, player), worn = wornBy(adventure, player), board = fit(resewn(before, was), adventure.bag(player), worn, pockets, rosesOf(adventure, player));
+  const pockets = room(adventure, player), worn = wornBy(adventure, player), board = fit(on === was ? before : resewn(before, was), adventure.bag(player), worn, pockets, rosesOf(adventure, player));
   adventure.remember(layoutsNote(adventure, player), [pack(board)]);
   keep(adventure, player, board, worn, pockets);
 }
