@@ -1,4 +1,4 @@
-// The Professions page of the bag (menus-on.ts): all of them in a list at the left, the levels of one with what people pick there, and everything it brings home. The lists are in rules/professions.ts, so a new profession is here by itself.
+// The Professions page of the bag (menus-on.ts): all of them in a list at the left, the levels of one with what people pick there, and everything it brings home. The lists are in rules/professions.ts, so a new profession is here by itself. Home building is the last one and works differently, see home-building.ts.
 import { CROP_IDS, CROPS, WILD_CROPS } from '../../rules/crops';
 import { DISH_IDS } from '../../rules/dishes';
 import { RARE_LYING } from '../../rules/features/gathering';
@@ -9,6 +9,7 @@ import { bigsOf, CRAFT_IDS, CRAFTS, freeOf, FROM, isBigJump, isFreeAt, KNACKS, k
 import { learned, picked, waiting } from '../skills';
 import { knowsDish } from './cooking-page';
 import { bullet, effectLines } from './effect';
+import { BUILDING, buildingButton, buildingPage, homeWaits } from './home-building';
 import { itemEffects } from './item-effects';
 import { levelTable, nextLine, pickText } from './level-lines';
 import { picture } from './pictures';
@@ -39,13 +40,14 @@ function sourcesOf(craft: Craft): Source[] {
   return [];
 }
 /** The one that opens by itself: where something waits to be picked, or else the first. */
-export const firstCraft = (): Craft => CRAFT_IDS.find(craft => waiting(craft).length) ?? CRAFT_IDS[0]!;
+export type Trade = Craft | typeof BUILDING;
+export const firstCraft = (): Trade => CRAFT_IDS.find(craft => waiting(craft).length) ?? (homeWaits() ? BUILDING : CRAFT_IDS[0]!);
 
 const bar = (craft: Craft) => { const n = levelAt(craft, learned[craft]), from = FROM[craft][n - 1]!, next = FROM[craft][n]; return `<i class="so-far" aria-hidden="true"><u style="width:${next ? Math.round((learned[craft] - from) / (next - from) * 100) : 100}%"></u></i>`; };
-const list = (on: Craft) => `<nav class="crafts" aria-label="Professions">${CRAFT_IDS.map(craft => {
+const list = (on: Trade) => `<nav class="crafts" aria-label="Professions">${CRAFT_IDS.map(craft => {
   const level = levelAt(craft, learned[craft]), waits = waiting(craft).length > 0;
   return `<button type="button" data-at="craft-${craft}" data-profession="${craft}" aria-pressed="${craft === on}" aria-label="${CRAFTS[craft].name}, level ${level}${waits ? ', a pick waits' : ''}">${picture(PICTURE[craft])}<span><u>${CRAFTS[craft].name}</u><small>${rankOf(craft, level)}</small>${bar(craft)}</span><strong>${level}</strong>${waits ? '<em aria-hidden="true">!</em>' : ''}</button>`;
-}).join('')}</nav>`;
+}).join('')}${buildingButton(on === BUILDING)}</nav>`;
 
 function track(craft: Craft): string {
   const level = levelAt(craft, learned[craft]), next = FROM[craft][level], part = next ? (learned[craft] - FROM[craft][level - 1]!) / (next - FROM[craft][level - 1]!) : 0;
@@ -77,7 +79,8 @@ function findCard(item: ItemId, bag: Readonly<Items>, recipes: ReadonlySet<Recip
       ${uses.length ? `<h3>Makes</h3><div class="uses">${uses.map(id => `<button type="button" data-at="use-${id}" data-torecipe="${id}">${picture(RECIPES[id].makes)}${ITEMS[RECIPES[id].makes].name}</button>`).join('')}</div>` : ''}</div>`;
 }
 
-export function professionsPage(craft: Craft, chosen: ItemId | null, bag: Readonly<Items>, recipes: ReadonlySet<RecipeId>, gear: boolean, back: string): string {
+export function professionsPage(craft: Trade, chosen: ItemId | null, bag: Readonly<Items>, recipes: ReadonlySet<RecipeId>, gear: boolean, back: string): string {
+  if (craft === BUILDING) return `<section class="professions gear-top">${list(craft)}${buildingPage(bag)}</section>`;
   const level = levelAt(craft, learned[craft]), next = FROM[craft][level], sources = sourcesOf(craft), known = craft === 'cooking' ? DISH_IDS.filter(knowsDish) : [];
   const found = craft === 'cooking' ? `<h3 class="part-of">Dishes you know <b>${known.length}/${DISH_IDS.length}</b><button type="button" data-at="to-dishes" data-page="cooking">All dishes</button></h3><div class="tiles">${known.map(id => pocket(id, bag, chosen, 'todish')).join('')}</div>`
     : sources.map(({ name, always, rare }) => `<h3 class="part-of">${name}</h3><div class="tiles">${[...always, ...rare].map(item => pocket(item, bag, chosen, 'find')).join('')}</div>`).join('');

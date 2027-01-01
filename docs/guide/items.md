@@ -223,7 +223,8 @@ Becca asked for a level of the home that grows with what people build, and for b
 - **It is counted anew each time**, so a level goes down when things are taken away. What people picked stays, and works again once the level is back.
 - **Whose house:** each person has one home. It is the house at the place chosen for the Homeward Button, or else the one they were last in. Friends can share one, and each picks for themselves. Nothing here changes the Homeward Button's place.
 - **Buffs:** one pick at each of the levels 2, 4 and 6, free to change while at home. After ten seconds of rest at home and out of fights they are ready, and begin when people walk out. They add to food and gear. Going in and out again without the rest only goes on with the time that is left.
-- **A new buff** is an entry in `COMFORTS`, and its sign in `client/ui/features/houses.ts`. Never rename one, because picks are saved by name.
+- **As a profession:** Becca wants people to find it beside Gathering, Farming and Cooking, so the Professions page (K) lists it as Home building, with what the first house needs, what counts and the picks (`client/ui/home-building.ts`). It is no entry in `CRAFTS`, because the level is the house's, has no saved points and can go down.
+- **A new buff** is an entry in `COMFORTS`, and its sign in `client/ui/home-building.ts`. Never rename one, because picks are saved by name.
 
 ## Special finds
 
