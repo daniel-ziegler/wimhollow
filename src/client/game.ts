@@ -120,7 +120,7 @@ export class Game {
 
   get me() { return this.people.get(this.you); }
   /** Where you are by the rules, as opposed to where you're drawn. */
-  get position(): Body { return this.body; }
+  get position(): Body { return this.aboard > 0 && this.me ? this.me.shown : this.body; }
   /** Where you are drawn. `position` goes in steps, so a label or light over you that follows that would shake. */
   get drawnAt(): { x: number; z: number } { return this.me?.shown ?? this.body; }
 
@@ -247,7 +247,8 @@ export class Game {
     if (aims !== this.aimed) { this.aimed = aims; this.settling = 1; }
     const share = this.spare / STEP_MS, fade = Math.exp(-elapsedMs / 90);
     this.slip.x *= fade; this.slip.z *= fade;
-    me.shown = {
+    this.aboard = Math.max(0, this.aboard - 1);
+    if (!this.aboard) me.shown = {
       x: this.before.x + (this.body.x - this.before.x) * share + this.slip.x,
       z: this.before.z + (this.body.z - this.before.z) * share + this.slip.z,
       facing: turning(me, this.body.facing, TURNS.usual + TURNS.settling * this.settling, elapsedMs),
@@ -267,8 +268,10 @@ export class Game {
     shown.x += (x - shown.x) * share; shown.z += (z - shown.z) * share;
   }
 
-  /** You are in something that moves, such as a canoe: you are there, whatever steps you took. */
-  carry(at: Body) { this.body = { story: 0, ...at }; this.before = { ...this.body }; this.slip = { x: 0, z: 0 }; if (this.me) { this.me.shown = { ...this.body }; this.me.walking = false; } }
+  /** More than 0 while something carries you, and for one more picture. What the server says then is where you were a moment ago: whoever drew with that before `carry` is called again would see you jump back for one picture. */
+  private aboard = 0;
+  /** You are in something that moves, such as a canoe: you are there, whatever steps you took. Call it for every picture. */
+  carry(at: Body) { this.aboard = 2; this.body = { story: 0, ...at }; this.before = { ...this.body }; this.slip = { x: 0, z: 0 }; if (this.me) { this.me.shown = { ...this.body }; this.me.walking = false; } }
 
   /** An attack carries you along, by so much in each of the next steps. */
   pullAlong(dir: number, steps: readonly number[]) { this.stopPull(); this.pulls = steps.map(part => [fine(Math.sin(dir) * part), fine(Math.cos(dir) * part)] as const); }
