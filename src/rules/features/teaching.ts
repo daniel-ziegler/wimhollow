@@ -15,6 +15,7 @@ import { AFTER, COMES_WITH, FIRST, FROM_BOSSES, FROM_MAPS, FROM_PARTS, FROM_TRAD
 import { PATCH_PARTS, PATCH_STEPS, patchesOf, stepOfPatch, type PatchStep } from '../patch-order';
 import { isOfUse, LEADS, nextLead, type Lead } from '../patch-leads';
 import { isTrick, teachesTrick, TRICKS } from '../patch-tricks';
+import { PUZZLE_PATCHES, WAYS } from '../patch-ways';
 import type { Player } from '../world';
 import { hasPut } from './bag';
 import { knowsCooking } from './cook-stage';
@@ -75,7 +76,7 @@ const keptOut = (adventure: Adventure): (RecipeId | undefined)[] => [...Object.v
 const leftFor = (adventure: Adventure, player?: Player): RecipeId[] => { const out = keptOut(adventure); return recipesOf(true).filter(id => !isForPatch(id) && !(player ? adventure.hasLearned(player, id) : adventure.knows(id)) && !out.includes(id) && !(needsPendant(RECIPES[id].makes) && !flows(adventure))); };
 /** The patches that are left for one person, only those whose step is open for them. Where enemies teach their own trick, chance leaves those out until there is nothing else. */
 const patchesLeft = (adventure: Adventure, player: Player): RecipeId[] => { const all = openPatches(adventure, player), others = LEADS.has(adventure) ? all.filter(id => !isTrick(RECIPES[id].makes)) : all; return others.length ? others : all; };
-const openPatches = (adventure: Adventure, player: Player): RecipeId[] => { const out = keptOut(adventure); return recipesOf(true).filter(id => { const { makes } = RECIPES[id]; return isForPatch(id) && !(BY_MATERIAL.has(adventure) && isPiece(id)) && !adventure.hasLearned(player, id) && !out.includes(id) && isPatchTime(adventure, player, makes) && hadPart(adventure, makes) && (!needsPendant(makes) || hadPendant(adventure, player)); }); };
+const openPatches = (adventure: Adventure, player: Player): RecipeId[] => { if (WAYS.has(adventure)) return []; const out = keptOut(adventure); return recipesOf(true).filter(id => { const { makes } = RECIPES[id]; return isForPatch(id) && !(BY_MATERIAL.has(adventure) && isPiece(id)) && !adventure.hasLearned(player, id) && !out.includes(id) && isPatchTime(adventure, player, makes) && hadPart(adventure, makes) && (!needsPendant(makes) || hadPendant(adventure, player)); }); };
 const isForPatch = (id: RecipeId) => isPatch(RECIPES[id].makes);
 /** Whether the group has had what a boss or a rock brings for this patch. Whoever knows what else that part teaches had one, even if it is used up by now. Everyone who sews has beaten the Seamantis. */
 function hadPart(adventure: Adventure, patch: ItemId): boolean {
@@ -202,8 +203,18 @@ export function teachOwn(adventure: Adventure, player: Player, puzzle: string): 
   if (each) markTaught(adventure, player, puzzle);
   if (recipe && (!each || isOnOwn(adventure, player) || !adventure.hasLearned(player, recipe))) isNew = adventure.learnFor(player, recipe) || !each;
   else isNew = teachNext(adventure, player, others);
+  if (puzzlePatches(adventure, player)) isNew = true;
   handOut(adventure, player);
   return isNew;
+}
+/** Where every patch has one way to get it (rules/patch-ways.ts), the first puzzles that someone solves once they can sew bring certain ones, whichever those are. Returns whether this one did. */
+function puzzlePatches(adventure: Adventure, player: Player): boolean {
+  if (!WAYS.has(adventure) || isOnOwn(adventure, player) || !adventure.bag(player).needle) return false;
+  const note = `teaches:puzzles:${adventure.key(player)}`, many = Number(adventure.recall(note)) || 0, patches = PUZZLE_PATCHES[many];
+  if (!patches) return false;
+  adventure.remember(note, many + 1);
+  for (const patch of patches) adventure.learnFor(player, patch);
+  return true;
 }
 /** The next thing for one person: a recipe or a patch, as `teach` picks it for a group. others: how many puzzles they have left after this one. Returns whether there was any. */
 function teachNext(adventure: Adventure, player: Player, others: number): boolean {

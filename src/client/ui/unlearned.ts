@@ -8,6 +8,7 @@ import { AFTER, COMES_WITH, FROM_BOSSES, FROM_MANTIS, FROM_PARTS, INTRO_KEEPS, I
 import type { Game } from '../game';
 import { isOnOwn } from '../goals';
 import { buildsNow } from '../builds';
+import { isResting } from '../patch-teacher';
 import { threadsUsed } from '../threads';
 import { canSew } from '../sewing';
 import { picture, pictureUrl } from './pictures';
@@ -18,7 +19,7 @@ export function unlearned(game: Game): RecipeId[] {
   // The first trail shows only what you have learned, because so much that is still to come would distract from it. Its end brings all of it (`finished` in features/bag.ts).
   if (isOnOwn(game)) return [];
   const sews = canSew(game) || [...game.recipes].some(makesPatch);
-  return recipesOf(true, buildsNow.stall).filter(id => !game.recipes.has(id) && !(id === 'golden_thread' && threadsUsed()) && (sews || !makesPatch(id)));
+  return recipesOf(true, buildsNow.stall).filter(id => !game.recipes.has(id) && !(id === 'golden_thread' && threadsUsed()) && (sews || !makesPatch(id)) && !isResting(game, RECIPES[id].makes));
 }
 
 /** What the longer first trail teaches, and what comes along with that. */
@@ -46,5 +47,5 @@ function whereToLearn(id: RecipeId, intro: boolean, cook: boolean, map: WorldMap
 /** Without a picture it stays empty, because the word in its place would be the name. */
 const shape = (id: RecipeId) => (pictureUrl(RECIPES[id].makes) ? picture(RECIPES[id].makes, false, true) : '');
 export const shapePocket = (id: RecipeId, shown: boolean) => `<button type="button" class="pocket unknown ${shown ? 'picked' : ''}" data-at="recipe-${id}" data-recipe="${id}" aria-label="A recipe you haven’t learned yet" aria-pressed="${shown}">${shape(id)}<span>?</span></button>`;
-export const shapeDetails = (id: RecipeId, intro: boolean, cook: boolean, map: WorldMap, cross: string) => `<article class="makes unknown" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all recipes">${cross}</button>
-    <header>${shape(id)}<div><h3>? ? ?</h3><p>Not learned yet</p></div></header><p class="where">${whereToLearn(id, intro, cook, map)}</p></article>`;
+export const shapeDetails = (id: RecipeId, intro: boolean, cook: boolean, map: WorldMap, cross: string, way: string | null = null) => `<article class="makes unknown" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all recipes">${cross}</button>
+    <header>${shape(id)}<div><h3>? ? ?</h3><p>Not learned yet</p></div></header><p class="where">${way ?? whereToLearn(id, intro, cook, map)}</p></article>`;

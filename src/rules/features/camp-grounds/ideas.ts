@@ -47,7 +47,7 @@ export const shields: Camp = {
 const WINDS = 46_000, SINKS = 0.35, RING = 4.6, POOLS = ['pool0', 'pool1', 'pool2', 'pool3'] as const;
 export const well: Camp = {
   idea: 'Hold the ring, and keep every enemy out of it.',
-  name: 'The Sunken Chest', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'struggle',
+  name: 'The Sunken Chest', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'struggle', fewer: true,
   line: 'Imps have found something heavy at the bottom of the lake, and nearly have it up. Send them away and wind it up yourselves: it rises as long as one of you stands in the ring and no enemy does. More of them come over the three bridges, from another side each time. Decide who holds the ring and who meets them on the planks.',
   xp: 450,
   gives: { blue_silk: 4, golden_acorn: 1 }, rare: true,
@@ -60,13 +60,13 @@ export const well: Camp = {
     s.put('hutpatched', -18.4, 4.4, FRONT); s.put('pierlamp', -13.4, 3.2, FRONT); s.put('boat', -20.6, -1.4, FRONT + 0.8);
     s.put('tent', 18.6, 0.6, FRONT); s.put('fire', 16, -4); s.put('pierlamp', 13.6, -3.2, FRONT);
     s.put('smokehut', 4.4, 19.6, FRONT); s.put('fishbarrel', -1.4, 20, FRONT); s.put('pierlamp', 2.6, 14.2, FRONT);
-    // The last number is how much of its health each has: a quarter less than it was, because the fights dragged for two people who played it. They had weaker builds than today's, and wanted 40% less.
-    const crew = s.squad([['imp', 'veteran', -2.6, 2.6, 0.75], ['imp', 'scrapper', 2.4, 2.2, 0.75], ['netter', 'scrapper', 0.4, 3.8, 0.75]], { near: 7 });
+    // The last number is how much of its health each has. Two people found the fights 40% too long, and with today's builds 0.7 makes them that much shorter (`npm run balance:league`).
+    const crew = s.squad([['imp', 'veteran', -2.6, 2.6, 0.7], ['imp', 'scrapper', 2.4, 2.2, 0.7], ['netter', 'scrapper', 0.4, 3.8, 0.7]], { near: 7 });
     const waves: readonly { at: number; says: string; who: readonly Who[] }[] = [
-      { at: 0.04, says: 'They come from the left!', who: [['imp', 'elite', -15.6, 1.8, 0.75], ['imp', 'elite', -16.4, 0.4, 0.38], ['imp', 'veteran', -15.4, 3.2, 0.75]] },
-      { at: 0.32, says: 'From the right! The Bellstilt shoots petals into the ring from far away.', who: [['bellstilt', 'elite', 16, -1.8, 0.75], ['imp', 'elite', 14.8, -1, 0.75], ['totter', 'elite', 15.4, -2.8, 0.38], ['imp', 'scrapper', 16.8, -0.6, 0.75]] },
-      { at: 0.6, says: 'From behind, with nets!', who: [['totter', 'veteran', 1.6, 16.6, 0.75], ['netter', 'veteran', 0, 16.2, 0.75], ['imp', 'veteran', 3, 16, 0.75]] },
-      { at: 0.86, says: 'The last ones, from all sides!', who: [['imp', 'master', 1.4, 16, 0.75], ['netter', 'elite', -15.6, 1.6, 0.75], ['imp', 'elite', 15, -1.6, 0.45]] },
+      { at: 0.04, says: 'They come from the left!', who: [['imp', 'elite', -15.6, 1.8, 0.7], ['imp', 'elite', -16.4, 0.4, 0.35], ['imp', 'veteran', -15.4, 3.2, 0.7]] },
+      { at: 0.32, says: 'From the right! The Bellstilt shoots petals into the ring from far away.', who: [['bellstilt', 'elite', 16, -1.8, 0.7], ['imp', 'elite', 14.8, -1, 0.7], ['totter', 'elite', 15.4, -2.8, 0.35], ['imp', 'scrapper', 16.8, -0.6, 0.7]] },
+      { at: 0.6, says: 'From behind, with nets!', who: [['totter', 'veteran', 1.6, 16.6, 0.7], ['netter', 'veteran', 0, 16.2, 0.7], ['imp', 'veteran', 3, 16, 0.7]] },
+      { at: 0.86, says: 'The last ones, from all sides!', who: [['imp', 'master', 1.4, 16, 0.7], ['netter', 'elite', -15.6, 1.6, 0.7], ['imp', 'elite', 15, -1.6, 0.42]] },
     ];
     let risen = 0, next = 0, was = s.now, told = -1, up = false;
     s.says = 'Send the divers away, and then wind the chest up yourselves.';

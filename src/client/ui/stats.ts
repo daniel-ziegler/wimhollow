@@ -17,6 +17,7 @@ import { nextThread } from '../threads';
 import { threadLevel } from '../../rules/golden-thread';
 import { energyIn, isPast, isQuiver, isRecipeOnTrial, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type RecipeId } from '../../rules/items';
 import { roomIn } from '../../rules/patchwork';
+import { spotsIn } from '../../rules/patch-spots';
 import { isRose } from '../rose';
 import { numbersOf, plain } from './numbers';
 import { aboutRight, rightKnown } from './right-known';
@@ -111,7 +112,7 @@ export const SEWS = { always: false };
 export const PATCHES = 'Patches';
 const ALWAYS: readonly string[] = [HEALTH, 'Armor', 'Grudge', PATCHES];
 /** How many patches can go on it. Nothing says a word about patches before there is a needle. */
-function room(item: ItemId): Stat[] { const many = sews() ? roomIn(item, isRose(who()?.you ?? -1, item)) : 0; return many ? [{ name: PATCHES, value: `up to ${many}`, much: many }] : []; }
+function room(item: ItemId): Stat[] { const many = sews() ? roomIn(item, isRose(who()?.you ?? -1, item)) : 0; return many ? [{ name: PATCHES, value: spotsIn(item) ? `${many} loops` : `up to ${many}`, much: many }] : []; }
 /** Whether a row belongs to no click. */
 const isAlways = (item: ItemId, { name }: Stat) => isWeapon(item) && ALWAYS.includes(name);
 const ORDER = [DAMAGE, JUMPS, HEALING, '', REACH, 'Speed', GLOWS, HEALTH];

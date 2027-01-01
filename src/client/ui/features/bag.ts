@@ -41,6 +41,7 @@ import { isFiner, SILKS } from '../../../rules/features/silk';
 import { askedItems, isOnOwn, toCraft } from '../../goals';
 import { noteTouched, STORY_ICON, topThree, type Section } from '../top-three';
 import { AIM, inOrder, onShelves, shelfOf, type Shelf } from '../recipe-order';
+import { wayTo } from '../../patch-teacher';
 import { shapeDetails, shapePocket, unlearned } from '../unlearned';
 import { bestRank, gem, rankOf, RANKS } from '../find-rank';
 import { isPatch, kindOf, SLOT_ICONS } from '../kinds';
@@ -801,7 +802,7 @@ export const bag: StartScreen = app => {
   const hasBench = () => count('workbench') > 0 || (placed?.includes('workbench') ?? false);
   /** What the card is about until someone clicks a recipe: the last one they pointed at, or else one that a goal asks for or that they can craft. */
   const glimpse = (): RecipeId | null => { if (glimpsed) return glimpsed; if (hands.touch) return null; const all = inOrder(game.recipes), aims = toCraft(game); return all.find(id => aims.has(id)) ?? all.find(canMake) ?? all[0] ?? null; };
-  const aboutRecipe = (id: RecipeId) => (game.recipes.has(id) ? details(id) : shapeDetails(id, game.intro, hasCook(game.land.map), game.land.map, CROSS));
+  const aboutRecipe = (id: RecipeId) => (game.recipes.has(id) ? details(id) : shapeDetails(id, game.intro, hasCook(game.land.map), game.land.map, CROSS, wayTo(game, id)));
   /** Fills the card while no recipe is chosen. The list beside it isn't drawn again for that. */
   function fillRecipe() {
     const card = shown ? null : main.querySelector<HTMLElement>('.gear-top .makes'), id = card && glimpse();

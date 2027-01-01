@@ -9,6 +9,8 @@ import { heardMore, onAnswered, onOpened, openEntry, without } from './answered'
 import { IN_COMBAT, ON_WINDOW, REST } from '../address';
 import { hasSetup, setupNow } from './setup';
 import { hideSection, section, sidesOn as sides } from './sides';
+import { isFirst } from '../one-list';
+import { FINE } from '../quiet';
 import { ALSO, attempt, chosen, heard, isArrival, keepSaid, LIST, PAGE, pageOf, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
 import { keptHere } from './pane';
 import { hands } from '../hands';
@@ -37,7 +39,8 @@ interface Around {
 }
 const doing = (f: ToTry) => { const press = hands.touch ? 'Press the round button with your weapon' : 'Right click'; return f.line.replace(/(?<=[a-z,] )PRESS/g, press[0]!.toLowerCase() + press.slice(1)).replaceAll('PRESS', press).replace(/old left click/g, hands.touch ? 'old Swing' : 'old left click'); };
 /** The single sounds are short and many, so they are counted apart, as on the project's status page. */
-const howMany = (left: readonly { id: string }[]) => { const sounds = left.filter(f => f.id.startsWith('sound-')).length, rest = left.length - sounds; return [rest && `${rest} left`, sounds && `${sounds} ${sounds === 1 ? 'sound' : 'sounds'}`].filter(Boolean).join(' + ') || 'All done'; };
+/** The number in the bar is what matters most. The rest is only counted once that is done. */
+const howMany = (all: readonly { id: string }[]) => { const first = all.filter(isFirst), left = first.length ? first : all; if (!first.length && all.length) return `${all.length} more`; const sounds = left.filter(f => f.id.startsWith('sound-')).length, rest = left.length - sounds; return [rest && `${rest} left`, sounds && `${sounds} ${sounds === 1 ? 'sound' : 'sounds'}`].filter(Boolean).join(' + ') || 'All done'; };
 const asTest = (f: ToTry): OpenTest => ({ id: f.id, title: f.name, line: '', checked: f.tests === 'done', who: '', changed: f.round });
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
 /** What to do, at the top of the left side of the page for combat. */
@@ -68,7 +71,7 @@ export class Newer {
   private before: string[] = keptHere.read<string[]>(BEFORE) ?? [];
   /** The entry that the page itself opened last. It says so again at every change. */
   private page = '';
-  private open = false; private done = false; private also = false;
+  private open = false; private later = false; private done = false; private also = false;
   private version: Version | null = null;
   private asked = -ASKS_MS; private askedTests = -TESTS_MS;
   private go = false; private loading = false; private busy = false;
@@ -128,7 +131,7 @@ export class Newer {
     this.before = this.before.slice(0, this.before.lastIndexOf(f.id)); keptHere.write(BEFORE, this.before);
     this.trying = false; this.begin(f);
   }
-  private following(now: ToTry) { const left = waiting(), at = LIST.indexOf(now); return left.find(f => f !== now && isArrival(f)) ?? left.find(f => LIST.indexOf(f) > at) ?? left.find(f => f !== now); }
+  private following(now: ToTry) { const left = waiting(), at = LIST.indexOf(now); return left.find(f => f !== now && isArrival(f) && (isFirst(f) || !left.some(isFirst))) ?? left.find(f => LIST.indexOf(f) > at) ?? left.find(f => f !== now); }
   private take(f: ToTry) { if (this.trying && this.now && this.now !== f) this.leaves(this.now); this.now = f; this.trying = true; this.after = null; sessionStorage.setItem(TRYING, f.id); }
   /** Nothing is being tried any more, so the next one from the top is offered. */
   private next() { this.now = waiting()[0] ?? null; this.trying = false; sessionStorage.removeItem(TRYING); }
@@ -204,7 +207,8 @@ export class Newer {
     const { brings, toTry } = this, line = make('p', 'newly');
     if (toTry.length) line.append(`New to try: ${some(toTry)}. Press “Load the latest” when it suits you.`);
     else if (brings.length) line.append(`Changed: ${some(brings)}. Press “Load the latest” when it suits you.`);
-    return [...(waiting().length ? [] : [make('p', 'newly', 'You gave feedback on everything: fights, camps, gathering and windows. New things show up here by themselves.')]), ...(line.childNodes.length ? [line] : [])];
+    const left = waiting(), most = left.length && !left.some(isFirst) ? [make('p', 'newly', 'You’re done with what matters most. The rest is for when you have time.')] : [];
+    return [...most, ...(left.length ? [] : [make('p', 'newly', 'You gave feedback on everything: fights, camps, gathering and windows. New things show up here by themselves.')]), ...(line.childNodes.length ? [line] : [])];
   }
   private tellWhen() {
     const made = new Date(__MADE__), today = made.toDateString() === new Date().toDateString(), { behind } = this;
@@ -237,7 +241,7 @@ export class Newer {
       }
     }
     else { if (left.length) buttons.append(this.tries(now)); buttons.append(back); }
-    const more = this.press(howMany(left), open ? 'Close the list' : `Show everything to try. ${left.length} still wait for your feedback`, () => { this.open = !this.open; this.show(); }, 'more');
+    const more = this.press(howMany(left), open ? 'Close the list' : `Show everything to try. ${left.filter(isFirst).length} matter most, and ${left.filter(f => !isFirst(f)).length} more can wait until you have time`, () => { this.open = !this.open; this.show(); }, 'more');
     more.setAttribute('aria-expanded', String(open)); more.append(make('i'));
     const hide = this.press('', 'Hide all of this and just play (L)', () => this.hide(true), 'plain hide'); hide.append(make('span', '', 'Hide'), make('kbd', '', 'L'));
     button.title = this.brings.join('\n'); this.tellWhen();
@@ -256,7 +260,12 @@ export class Newer {
     fold.setAttribute('aria-expanded', String(this.done)); fold.append(make('i'));
     const others = this.press(`Also changed (${ALSO.length})`, 'What else came into the game. There is nothing to answer', () => { this.also = !this.also; this.show(); }, 'fold more');
     others.setAttribute('aria-expanded', String(this.also)); others.append(make('i'));
-    list.replaceChildren(make('small', 'brings', this.when.textContent ?? ''), ...(brings.length ? [make('small', 'brings', `“Load the latest” brings: ${brings.join(', ')}`)] : []), ...[...(first ? [first] : []), ...left.filter(f => f !== first)].map(f => this.row(f, f === first)), ...(done.length ? [fold] : []), ...(this.done ? done.map(f => this.row(f)) : []), ...(ALSO.length ? [others] : []), ...(this.also ? ALSO.map(m => make('small', '', m.by && m.by !== HOST ? `${m.title}, by ${m.by}` : m.title)) : []));
+    const rows = [...(first ? [first] : []), ...left.filter(f => f !== first && isFirst(f))], more = left.filter(f => f !== first && !isFirst(f));
+    const waits = this.press(`More, when you have time (${more.length})`, this.later ? 'Fold it' : 'These can wait', () => { this.later = !this.later; this.show(); }, 'fold more');
+    waits.setAttribute('aria-expanded', String(this.later)); waits.append(make('i'));
+    const fine = LIST.filter(f => FINE.includes(`${f.id} ${f.round}`) && !saidOf(f)).map(f => f.name);
+    list.replaceChildren(make('small', 'brings', this.when.textContent ?? ''), ...(brings.length ? [make('small', 'brings', `“Load the latest” brings: ${brings.join(', ')}`)] : []), ...rows.map(f => this.row(f, f === first)), ...(more.length ? [waits] : []), ...(this.later ? more.map(f => this.row(f)) : []), ...(done.length ? [fold] : []), ...(this.done ? done.map(f => this.row(f)) : []), ...(ALSO.length ? [others] : []), ...(this.also ? ALSO.map(m => make('small', '', m.by && m.by !== HOST ? `${m.title}, by ${m.by}` : m.title)) : []));
+    if (fine.length) list.append(make('small', 'brings', `Small things that count as fine unless you say otherwise: ${fine.join(' · ')}`));
     list.scrollTop = far;
   }
   /** A press on it tries it. The bar has the answers for the one being tried, and the others show theirs under the mouse. */

@@ -71,10 +71,12 @@ export const CAMP_SITES: readonly CampSite[] = [
   { id: 'flock', x: -294, z: 4, horn: [17.4, -14], joins: [[-272, 6]], asIs: true },
   { id: 'pass', x: -98, z: -126, horn: [-22.5, -3.4], joins: [[-116, -107]], asIs: true },
   { id: 'quarry', x: 52, z: -284, horn: [-20, -8], joins: [[40.5, -267]], asIs: true },
-  { id: 'lamps', x: 622, z: 664, horn: [3.4, -27.6], joins: [[640, 684], [648, 684.4], [655, 677], [657.4, 662], [656, 644.6]], ring: 'caps', rocks: [[-8.6, -6.3, 2.5], [8.6, -6.3, 2.5]], asDrawn: true, tight: true, allAround: true },
+  { id: 'lamps', x: 642, z: 668, horn: [3.4, -27.6], joins: [[660, 688], [666, 687], [671, 680], [672, 666], [668, 654], [663, 644.6]], ring: 'caps', rocks: [[-8.6, -6.3, 2.5], [8.6, -6.3, 2.5]], asDrawn: true, tight: true, allAround: true },
 ];
 /** In front of the puzzles that teach weapons. */
 const AT_PUZZLES: ReadonlySet<GameIsle> = new Set(['puffball', 'tower', 'drill', 'band', 'flock', 'pass', 'quarry', 'lamps']);
+/** Those on 'camped-10', where Three Glowing Stones stood on the Covered Pit, a small ruin. */
+export const CAMPS_ON_PIT: readonly CampSite[] = CAMP_SITES.map(site => (site.id === 'lamps' ? { ...site, x: 622, z: 664, joins: [[640, 684], [648, 684.4], [655, 677], [657.4, 662], [656, 644.6]] } : site));
 /** Those on 'camped-9', before Three Glowing Stones had a place. */
 export const CAMPS_WITHOUT_STONES = CAMP_SITES.filter(site => site.id !== 'lamps');
 /** Those on 'camped-7' and 'camped-8', before weapon puzzles had any. */

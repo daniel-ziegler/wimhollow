@@ -11,6 +11,9 @@ import { standingOf } from '../../levels';
 import { STEED_PRICE } from '../../../rules/steed';
 import { isRiddleId, RIDDLE_IDS, RIDDLE_PRICE, type RiddleId } from '../../../rules/riddles';
 import { firstRiddle, riddleDetails, riddlePocket } from '../riddles';
+import { firstShown, isShown, lessonDetails, patchDetails, patchList, TEACHER, type Shown } from '../patch-teacher';
+import { isLesson, type Lesson } from '../../../rules/patch-ways';
+import { teacherIn } from '../../patch-teacher';
 import { ownsSteed, steedName } from '../../steed/ride';
 import { hands } from '../../hands';
 import { handOver, spiritIn, spiritStageOf } from '../../stump-spirit';
@@ -47,11 +50,11 @@ const buildsOn = (id: MapId): ItemId[] => listItems(RECIPES[id].needs).map(([ite
 type ShopPage = 'things' | 'riddles';
 const PAGES = { things: { tab: 'Things', title: 'The finest things', sub: 'A spirit to ride, and maps to where you learn to make weapons.' }, riddles: { tab: 'Knowledge', title: 'What he knows', sub: 'He knows where things are. He won’t make it easy.' } } as const;
 /** For the old spirit, whose shop this is. at: who has it open. */
-export const mapShop = { isOpen: false, at: null as 'spirit' | 'board' | null, box: null as HTMLElement | null, open(_page: ShopPage = 'things') {}, close() {}, draw() {} };
+export const mapShop = { isOpen: false, at: null as 'spirit' | 'board' | 'teacher' | null, box: null as HTMLElement | null, open(_page: ShopPage = 'things') {}, /** The list of the teacher of patches, in the same window (ui/patch-teacher.ts). */ teaches() {}, /** Set by features/patch-teacher.ts: begins that lesson. */ learns(_lesson: Lesson) {}, close() {}, draw() {} };
 
 export const weaponMaps: StartScreen = app => {
   const { game } = app, fight = fightOf(game), box = document.createElement('section');
-  let open = false, level = 0, shown: MapId | 'deer' | null = null, page: ShopPage = 'things', riddle: RiddleId | null = null;
+  let open = false, level = 0, shown: MapId | 'deer' | null = null, page: ShopPage = 'things', riddle: RiddleId | null = null, patch: Shown | null = null;
   box.id = 'weapon-maps'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Weapon maps');
   box.innerHTML = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2></h2><p class="sub"></p><div class="tabs">${(Object.keys(PAGES) as ShopPage[]).map(id => `<button type="button" data-page="${id}">${PAGES[id].tab}</button>`).join('')}</div><div class="two"><div class="list"></div><div class="one"></div></div></div>`;
   document.getElementById('hud')!.append(box);
@@ -59,8 +62,8 @@ export const weaponMaps: StartScreen = app => {
   const into = { list: drawnIn(box.querySelector('.list')!), one: drawnIn(box.querySelector('.one')!) };
 
   /** Whether this is the old spirit's shop, which has the deer too. */
-  const sellsDeer = () => mapShop.at === 'spirit';
-  const away = () => { const at = sellsDeer() ? spiritIn(game) : mapmakerIn(game); return at ? Math.hypot(at.x - game.position.x, at.z - game.position.z) : Infinity; };
+  const sellsDeer = () => mapShop.at === 'spirit', teaches = () => mapShop.at === 'teacher';
+  const away = () => { const at = sellsDeer() ? spiritIn(game) : teaches() ? teacherIn(game) : mapmakerIn(game); return at ? Math.hypot(at.x - game.position.x, at.z - game.position.z) : Infinity; };
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
   function show(to: boolean) {
     if (open === to) return;
@@ -69,16 +72,17 @@ export const weaponMaps: StartScreen = app => {
     if (to) { turn(page); }
   }
   function turn(to: ShopPage) {
-    page = to; shown = null; riddle = null;
+    page = to; shown = null; riddle = null; patch = null;
     box.querySelector<HTMLElement>('.tabs')!.hidden = !sellsDeer();
     for (const tab of box.querySelectorAll<HTMLElement>('[data-page]')) tab.setAttribute('aria-pressed', String(tab.dataset.page === to));
     box.querySelector('h2')!.textContent = sellsDeer() ? PAGES[to].title : 'Weapon maps'; box.querySelector('.sub')!.textContent = sellsDeer() ? PAGES[to].sub : 'Each map marks the place where you learn the recipe.';
+    if (teaches()) { box.querySelector('h2')!.textContent = TEACHER.title; box.querySelector('.sub')!.textContent = TEACHER.sub; }
     // Which areas you have been to is only asked for here.
     if (to === 'riddles') app.ask('riddles', { open: true });
     draw();
     for (const part of box.querySelectorAll('.list, .tells')) part.scrollTop = 0;
   }
-  Object.assign(mapShop, { box, draw, open(to: ShopPage = 'things') { if (open || spiritStageOf(game) !== 'done') return; mapShop.at = 'spirit'; page = to; show(true); }, close() { show(false); } });
+  Object.assign(mapShop, { box, draw, open(to: ShopPage = 'things') { if (open || spiritStageOf(game) !== 'done') return; mapShop.at = 'spirit'; page = to; show(true); }, teaches() { if (open) return; mapShop.at = 'teacher'; page = 'things'; show(true); }, close() { show(false); } });
   const first = () => (sellsDeer() ? 'deer' as const : firstMap());
   const firstMap = () => openMaps(game).find(id => stepOf(game, id) === 'sold') ?? openMaps(game).find(id => stepOf(game, id) === 'own') ?? null;
   const pocket = (id: MapId, on: boolean) => {
@@ -114,6 +118,13 @@ export const weaponMaps: StartScreen = app => {
   }
   function draw() {
     if (!open) return;
+    if (teaches()) {
+      const now = patch && isShown(game, patch) ? patch : firstShown(game), back = `<button type="button" class="back" data-back aria-label="Back to the list">${ARROW}</button>`;
+      into.list.draw(patchList(game, now));
+      into.one.draw([`<article>${isLesson(now) ? lessonDetails(game, now, back) : patchDetails(game, now, back, rows)}</article>`]);
+      box.classList.toggle('picked', patch !== null && now === patch);
+      return;
+    }
     if (page === 'riddles') {
       const now = riddle ?? firstRiddle(game);
       into.list.draw(RIDDLE_IDS.map(id => riddlePocket(game, id, id === now, TICK)));
@@ -131,7 +142,11 @@ export const weaponMaps: StartScreen = app => {
   box.addEventListener('click', e => {
     const on = e.target as Element, id = on.closest<HTMLElement>('[data-map]')?.dataset.map, buy = on.closest<HTMLElement>('[data-buy]')?.dataset.buy;
     const about = on.closest<HTMLElement>('[data-riddle]')?.dataset.riddle, asks = on.closest<HTMLElement>('[data-ask]')?.dataset.ask, tab = on.closest<HTMLElement>('[data-page]')?.dataset.page;
+    const sews = on.closest<HTMLElement>('[data-sew]')?.dataset.sew, picks = on.closest<HTMLElement>('[data-patch]')?.dataset.patch, lesson = on.closest<HTMLElement>('[data-lesson]')?.dataset.lesson;
     if (on.closest('.shut')) show(false);
+    else if (sews) app.ask('patchTeacher', { sew: sews });
+    else if (picks) { patch = picks as Shown; draw(); }
+    else if (isLesson(lesson)) mapShop.learns(lesson);
     else if (tab) turn(tab as ShopPage);
     else if (isRiddleId(asks)) { riddle = asks; app.ask('riddles', { buy: asks }); }
     else if (isRiddleId(about)) { if (page !== 'riddles') turn('riddles'); riddle = about; draw(); }
@@ -139,7 +154,7 @@ export const weaponMaps: StartScreen = app => {
     else if (on.closest('[data-name]')) handOver.renames();
     else if (buy) { shown = buy as MapId; app.ask('weaponMaps', { buy }); }
     else if (on.closest('[data-opens-map]')) { show(false); HOME.map(true); }
-    else if (on.closest('[data-back]')) { shown = null; riddle = null; draw(); }
+    else if (on.closest('[data-back]')) { shown = null; riddle = null; patch = null; draw(); }
     else if (id) { shown = id as MapId | 'deer'; draw(); }
     // So that the keys reach the game again.
     (document.activeElement as HTMLElement | null)?.blur();
