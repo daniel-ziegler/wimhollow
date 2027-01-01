@@ -8,6 +8,7 @@ const UP = new THREE.Vector3(0, 1, 0), held = new WeakMap<THREE.Object3D, Held>(
 /** How soon a knee is where it should be, and how soon a piece is rolled as it should be, as parts of the way in a second. */
 const KNEE = 22, ROLL = 9;
 
+const across = new THREE.Vector3();
 /** Bends it, with its middle out toward `pole`. Both pieces lie along +y. Gives back where its middle is. */
 export function bend({ a, b, long: [p, q], out: most = 1, size = 1 }: Limb, from: THREE.Vector3, to: THREE.Vector3, pole: THREE.Vector3, seconds: number): THREE.Vector3 {
   const way = to.clone().sub(from), far = Math.max(0.05, Math.min(p + q - 0.008, way.length())), along = (p * p - q * q + far * far) / (2 * far), out = most * Math.sqrt(Math.max(0.0001, p * p - along * along));
@@ -16,7 +17,9 @@ export function bend({ a, b, long: [p, q], out: most = 1, size = 1 }: Limb, from
   let was = held.get(a); const first = !was;
   if (!was) held.set(a, was = { side: wish.clone(), ways: [new THREE.Vector3(), new THREE.Vector3()], turns: [new THREE.Quaternion(), new THREE.Quaternion()] });
   const side = was.side.addScaledVector(way, -was.side.dot(way));
-  if (side.lengthSq() < 1e-4) side.copy(wish); else side.normalize().lerp(wish, 1 - Math.exp(-seconds * KNEE * clear)); // straight through the middle when it has to go to the other side
+  if (side.lengthSq() < 1e-4) side.copy(wish);
+  // Around the limb when it has to go to the other side. Straight across, it would be there from one picture to the next.
+  else { side.normalize(); const angle = Math.atan2(across.crossVectors(side, wish).dot(way), side.dot(wish)); side.applyAxisAngle(way, angle * (1 - Math.exp(-seconds * KNEE * clear))); }
   side.addScaledVector(way, -side.dot(way)); if (side.lengthSq() < 1e-4) side.copy(wish); side.normalize();
   const knee = from.clone().addScaledVector(way, along).addScaledVector(side, out);
   ([[a, from, knee], [b, knee, to]] as const).forEach(([g, s, e], i) => {

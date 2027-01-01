@@ -59,7 +59,7 @@ function live(game: Game): Scene {
   const group = new THREE.Group(), boats = new Batch(hull()), wakes = [wake()], sign = mark();
   group.add(sign.group, boats.group, wakes[0]!.mesh); wakes[0]!.mesh.visible = false;
   /** aside: how far from where the ride begins someone was shown just then. ends: until when a friend whose ride is over is still shown where it ended, because the news of their place is shown later. */
-  let rides: { who: number; ride: Ride; began: number; aside?: { x: number; z: number; at: number }; ends?: number }[] = [];
+  let rides: { who: number; ride: Ride; began: number; aside?: { x: number; z: number; at: number }; ends?: number; /** Which way they are drawn. They turn to the boat, in it and out of it, and never within one picture. */ turn?: number }[] = [];
   return {
     group, grounded: true, early: true,
     welcome() { rides = []; },
@@ -81,6 +81,8 @@ function live(game: Game): Scene {
         const { who, ride, began, ends } = one, person = game.people.get(who), lane = laneOf(river, ride.berth);
         if (!person || !lane) continue;
         const t = min((now - began) / 1000, lasts(lane, ride)), at = ridingAt(lane, ride, t), { canoe, sits, speed, turns } = at, fast = speed / 14, body = { x: at.x, z: at.z, facing: at.facing };
+        const was = one.turn ?? person.pose?.turn ?? person.shown.facing;
+        one.turn = was + Math.atan2(sin(at.facing - was), Math.cos(at.facing - was)) * (1 - Math.exp(-elapsed / 60));
         if (who === game.you) game.carry(body); else {
           // They get in from where they are shown, and not with a leap.
           if (!one.aside) { const x = person.shown.x - at.x, z = person.shown.z - at.z; one.aside = { ...(Math.hypot(x, z) < STEPS.most ? { x, z } : { x: 0, z: 0 }), at: now }; }
@@ -94,7 +96,7 @@ function live(game: Game): Scene {
         // They sit on the middle seat with a hand on each side, sway with the boat and look around now and then.
         const looks = 0.32 * sin(t * 0.55) * sin(t * 0.21 + 1);
         person.pose = {
-          afloat: true, lift: at.y + (bobs + SEAT) * sits, drop: 2.5 * sits, turn: at.facing, twist: sits * looks, lean: sits * (0.03 * sin(t * 1.3) - 0.05 * fast), bend: 0,
+          afloat: true, lift: at.y + (bobs + SEAT) * sits, drop: 2.5 * sits, turn: one.turn, twist: sits * looks, lean: sits * (0.03 * sin(t * 1.3) - 0.05 * fast), bend: 0,
           arms: [{ up: 0.3 * sits, out: 0.34 * sits }, { up: 0.3 * sits, out: 0.34 * sits }],
         };
         person.drawn = 0; person.empty = true;

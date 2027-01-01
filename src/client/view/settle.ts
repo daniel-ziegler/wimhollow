@@ -3,7 +3,7 @@
 // within a few pictures, so no figure has to care what came before.
 import * as THREE from 'three';
 
-interface Part { node: THREE.Object3D; /** As the figure itself set it, without what is added here. */ at: THREE.Vector3; turn: THREE.Euler; size: THREE.Vector3; /** How far off it still is. */ off: THREE.Vector3; twist: THREE.Quaternion; grow: THREE.Vector3; was: boolean }
+interface Part { node: THREE.Object3D; /** As the figure itself set it, without what is added here. */ at: THREE.Vector3; turn: THREE.Euler; size: THREE.Vector3; /** How far off it still is. */ off: THREE.Vector3; twist: THREE.Quaternion; grow: THREE.Vector3; /** Only just added. */ fresh?: boolean; was: boolean }
 const NONE = new THREE.Quaternion(), Q = new THREE.Quaternion();
 /** After this many times `soft` nothing of it is left to see. */
 const OVER = 5;
@@ -12,9 +12,19 @@ export class Settle {
   private readonly parts: Part[] = [];
   private key = ''; private t = 0; private age = Infinity; private soft = 1; private known = false; /** Whether its parts stand somewhere else just now than the figure put them. */ private moved = false;
   /** figure: with all its parts, before anything that isn't a part of it is added. */
-  constructor(private readonly figure: THREE.Object3D, /** Whether the pose sets the figure itself too. */ itself = true, /** Only these, if not all of it. */ only?: readonly THREE.Object3D[]) {
+  constructor(private readonly figure: THREE.Object3D, /** Whether the pose sets the figure itself too. */ itself = true, /** Only these, if not all of it. */ only?: readonly THREE.Object3D[], /** What did this for the same figure until now, while it held something else. */ before?: Settle) {
     const add = (node: THREE.Object3D) => void this.parts.push({ node, at: new THREE.Vector3(), turn: new THREE.Euler(), size: new THREE.Vector3(), off: new THREE.Vector3(), twist: new THREE.Quaternion(), grow: new THREE.Vector3(), was: false });
     if (only) only.forEach(add); else figure.traverse(node => { if (node.matrixAutoUpdate && (itself || node !== figure)) add(node); });
+    if (before) this.goesOn(before);
+  }
+  /** Goes on from where the other one left the parts that both have. What is new begins where it should. */
+  private goesOn(before: Settle) {
+    for (const old of before.parts) {
+      const i = this.parts.findIndex(p => p.node === old.node);
+      if (i >= 0) this.parts[i] = old; else if (before.moved) { old.node.position.copy(old.at); old.node.rotation.copy(old.turn); old.node.scale.copy(old.size); }
+    }
+    for (const p of this.parts) if (!before.parts.includes(p)) { p.at.copy(p.node.position); p.turn.copy(p.node.rotation); p.size.copy(p.node.scale); p.twist.identity(); p.fresh = true; }
+    this.key = before.key; this.t = before.t; this.age = before.age; this.soft = before.soft; this.known = before.known; this.moved = before.moved;
   }
   /** key: what it does, and t for how long, in milliseconds. soft: how long most of the way takes then, in milliseconds. pose: sets the figure as it should be. */
   pose(key: string, t: number, soft: number, seconds: number, pose: () => void) {
@@ -22,7 +32,7 @@ export class Settle {
     this.key = key; this.t = t; this.known = true;
     if (!begins && !moved) { pose(); return; }
     // Where they were seen last, and then back to what the figure knows, because some of it goes on from there.
-    if (begins) for (const p of this.parts) { p.off.copy(p.node.position); p.twist.copy(p.node.quaternion); p.grow.copy(p.node.scale); p.was = p.node.visible; }
+    if (begins) for (const p of this.parts) { p.off.copy(p.node.position); p.twist.copy(p.node.quaternion); p.grow.copy(p.node.scale); p.was = p.node.visible && !p.fresh; p.fresh = false; }
     if (moved) for (const { node, at, turn, size } of this.parts) { node.position.copy(at); node.rotation.copy(turn); node.scale.copy(size); }
     pose();
     if (begins) { this.age = 0; this.soft = soft; }
