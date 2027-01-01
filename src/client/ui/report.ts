@@ -4,6 +4,7 @@ import { FINISHED, MOST_LINE, REPORTS_PATH, sentences, STARTERS, type Report } f
 import { AS_ALPHA, query, STAGE, TRY } from '../address';
 import { halt } from '../pace';
 import { shotPicker } from './shots';
+import { sizable } from './sizable';
 import './report.css';
 
 /** Whether the button is there: in the alpha, at its end as a stage, and with ?report anywhere else, to try it (/?alone&report). */
@@ -37,7 +38,9 @@ export function offerReport(pauses: boolean, where: () => Pick<Report, 'x' | 'z'
   const shots = shotPicker(back, text => { wrong.textContent = text; });
   sent.className = 'sent'; wrong.className = 'wrong'; wrong.setAttribute('role', 'alert');
   no.textContent = 'Cancel'; go.textContent = 'Send'; ends.className = 'ends'; ends.append(wrong, no, go);
-  box.append(title, asks, ...lines.map(l => l.label), shots.row, sent, ends); back.append(box); document.body.append(back);
+  const inside = Object.assign(document.createElement('div'), { className: 'in' });
+  inside.append(title, asks, ...lines.map(l => l.label), shots.row, sent, ends); box.append(inside); back.append(box); document.body.append(back);
+  sizable(box, { name: 'report', least: { w: 20, h: 18 }, most: { w: 48, h: 36 }, over: true });
   document.getElementById('small-ways')?.append(way);
 
   /** Where it was: from when the form opened, because a shared world goes on behind it. */

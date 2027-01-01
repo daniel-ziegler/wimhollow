@@ -1,4 +1,4 @@
-// One address for trying things: the prototype's own, where people are logged in. Its test pages show the lab, the build of a branch with things that aren't in the normal game yet (docs/guide/test-links.md).
+// One address for trying things: that of the branch dev, which has everything new (docs/guide/test-links.md). Test pages at the prototype's address lead there. The prototype's server gives them the page of the lab, the build of another branch, and that page sends people on (client/old-link.ts).
 
 /** The branch whose newest build they show. Cloudflare keeps an address for it, and every push to it is there about a minute later. */
 export const LAB = 'claude-project-thread-vykzc4';
@@ -8,5 +8,7 @@ export const OWN = 'own';
 export const labOf = (host: string): string | null => { const main = /^prototype-(wimhollow\.[a-z0-9-]+\.workers\.dev)$/.exec(host)?.[1]; return main ? `${LAB}-${main}` : null; };
 /** Whether a page with this address shows the lab. The version file is asked for in the same way. */
 export const showsLab = (search: { has(name: string): boolean }) => search.has('test') && !search.has(OWN);
-/** The other way round: the prototype's address for the lab's own, or null anywhere else. */
-export const homeOf = (host: string): string | null => host.startsWith(`${LAB}-wimhollow.`) ? `prototype-${host.slice(LAB.length + 1)}` : null;
+/** The branch whose address has the one list of things to try. */
+const LIST = 'dev';
+/** That address, for the prototype's and the lab's own, or null anywhere else, also there. */
+export const listOf = (host: string): string | null => { const main = new RegExp(`^(?:prototype|${LAB})-(wimhollow\\.[a-z0-9-]+\\.workers\\.dev)$`).exec(host)?.[1]; return main ? `${LIST}-${main}` : null; };

@@ -21,6 +21,7 @@ import { askCards, asks, canBring, wishesNow } from '../asks';
 import { windowed } from '../pane';
 import { furnitureCards, packCard } from '../furniture-cards';
 import { picture } from '../pictures';
+import { sizable } from '../sizable';
 import type { StartScreen } from './screen';
 import { overWim } from './wim-bubble';
 import './wim.css';
@@ -96,6 +97,7 @@ export const trader: StartScreen = app => {
   bubble.id = 'trader-says'; bubble.className = 'wim-says'; bubble.hidden = true; bubble.setAttribute('role', 'status');
   wares.id = 'wares'; wares.hidden = true; wares.setAttribute('role', 'dialog'); wares.setAttribute('aria-label', 'Ondalo’s wares');
   hud.append(bubble, wares);
+  sizable(wares, { name: 'wares', least: { w: 24, h: 20 } });
 
   const away = () => { const at = traderIn(game); return at ? Math.hypot(at.x - game.position.x, at.z - game.position.z) : Infinity; };
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;

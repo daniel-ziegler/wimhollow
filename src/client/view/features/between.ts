@@ -12,6 +12,7 @@ import { BlowSparks } from './blow-sparks';
 import { FACING } from './combat';
 import { tuned } from '../../tune';
 import { airOf } from '../wind/wind';
+import { onFoes } from '../../on-foes';
 import type { FeatureView, Scene } from './scene';
 
 /** From the bright middle to the edge, as the patches themselves look. */
@@ -89,7 +90,7 @@ function live(game: Game): Scene {
       const colors = charged && colorsOf(charged.item);
       if (charged?.until === Infinity && now >= next && place('weapon', spot, 0.35 + Math.random() * 0.65)) { next = now + LIGHTS.every; dot(spot, LIGHTS.size * (0.07 + Math.random() * 0.07), now, LIGHTS.glows, 0.5, colors!); }
       let near = Infinity, gust: { x: number; z: number } | null = null;
-      if (colors) for (const h of fight.happened) {
+      if (colors && !onFoes.few) for (const h of fight.happened) {
         if (h.t !== 'hit' || h.by !== game.you || h.far) continue;
         sparks.throw(h.x, 0.6, h.z, h.dir, 14, 1.4, colors, 0);
         // One gust for a whole blow, around whoever is closest. It is not quite round, because a round one gets a ring (view/wind/burst.ts).
