@@ -114,6 +114,11 @@ export class Game {
   get waits() { return this.behind.extra; }
   /** So much later than the news of it everybody else is shown walking, in milliseconds. */
   get showsLate() { return BEHIND * STEP_MS + this.behind.extra; }
+  /** Where someone stands once they are shown where the last news has them, and in how many milliseconds that is: none for you, and for whoever is there already. What they do there shouldn't begin on the way. */
+  arrival(person: Person): { at: Body; ms: number } {
+    const at = person.id === this.you ? undefined : person.samples.at(-1);
+    return at && Math.hypot(at.x - person.shown.x, at.z - person.shown.z) > 0.15 ? { at, ms: this.showsLate } : { at: person.shown, ms: 0 };
+  }
   private readonly behind = new Behind(MOST_BEHIND);
 
   private map: WorldMap;
