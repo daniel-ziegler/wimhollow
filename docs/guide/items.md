@@ -210,7 +210,7 @@ The 55 pieces are no items and have no recipes. They are one kind of thing, `fur
 
 Becca asked for a level of the home that grows with what people build, and for buffs to pick from that suit each role. Everything that counts, every number and every buff is in `src/rules/house-levels.ts`.
 
-- **What a house is:** at least nine tiles of floor, walls all around, a door and a roof over it. Rooms that share a wall are one house. `buildingsIn` finds them from the doors, with the same `roomAt` that says where a storage chest may stand.
+- **What a house is:** at least nine tiles of floor, walls all around, a door, and a roof or the floor of an upper story over it. Openings over large stairs don't count as missing, and a terrace upstairs needs no roof. Rooms that share a wall are one house. `buildingsIn` finds them from the doors, with the same `roomAt` that says where a storage chest may stand.
 - **What counts:** furniture, flowers and plants, windows, size and upper floors. The second thing of one sort counts less than the first, and after a few more of it count nothing. Color and style make no new sort. Whoever adds a piece that people build needs nothing here, unless it is a flower (`FLOWERY`) or no furniture (`USEFUL`).
 - **It is counted anew each time**, so a level goes down when things are taken away. What people picked stays, and works again once the level is back.
 - **Whose house:** each person has one home. It is the house at the place chosen for the Homeward Button, or else the one they were last in. Friends can share one, and each picks for themselves. Nothing here changes the Homeward Button's place.
