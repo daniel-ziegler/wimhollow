@@ -1,0 +1,22 @@
+name: Quick
+# All that a pull request into dev waits for: the types and the build, in under a minute. Every test runs on dev after the merge (check.yml).
+on:
+  pull_request:
+    branches: [dev]
+    # edited: someone made dev the base of a pull request that was there already.
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+concurrency:
+  group: quick-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - run: npm run check -- --quick

@@ -44,28 +44,29 @@ export class Growth {
   readonly on = new Map<THREE.Object3D, THREE.BufferGeometry[]>();
   readonly size: number;
   /** known: its shapes are there already, so it only counts where they go. */
-  constructor(readonly spots: Spots, private readonly known: boolean) { this.size = spots.size ?? 1; }
+  constructor(readonly spots: Spots, private readonly known: boolean, private readonly jobs?: (() => void)[]) { this.size = spots.size ?? 1; }
+  /** What is left to do once all jobs are done, in order. */
+  readonly ends: (() => void)[] = [];
+  /** Builds something now, or piece by piece in `jobs`, and then hands over its parts. */
+  private make(build: (m: Model) => void, done: (parts: THREE.BufferGeometry[]) => void) {
+    const { jobs } = this, m = new Model(jobs && (job => jobs.push(job)));
+    if (jobs) { jobs.push(() => build(m)); this.ends.push(() => done(m.parts)); } else { build(m); done(m.parts); }
+  }
   /** The single parts of `own`. */
   get own() { return (this.spots.own ?? {}) as { readonly [part: string]: THREE.Object3D | undefined }; }
   /** Something on a part, in the part's own units. */
   onto(on: THREE.Object3D, build: (m: Model) => void) {
-    let parts = this.on.get(on);
-    if (!parts) this.on.set(on, parts = []);
-    if (this.known) return;
-    const m = new Model();
-    build(m);
-    parts.push(...m.parts);
+    const parts = this.on.get(on) ?? [];
+    this.on.set(on, parts);
+    if (!this.known) this.make(build, made => parts.push(...made));
   }
   /** The same on each of several alike. */
   each(name: string, build: (m: Model, i: number) => void) { (this.spots.own?.[name] as readonly THREE.Object3D[]).forEach((on, i) => this.onto(on, m => build(m, i))); }
   /** Something around a spot, in tiles. */
   at(spot: Spot, build: (m: Model) => void, turn: P = [0, 0, 0]) {
-    let parts = this.on.get(spot.on);
-    if (!parts) this.on.set(spot.on, parts = []);
-    if (this.known) return;
-    const m = new Model(), unit = this.spots.unit ?? 1, [x, y, z] = spot.at;
-    build(m);
-    parts.push(...m.parts.map(p => put(p, [x, y, z], turn, this.size * unit)));
+    const parts = this.on.get(spot.on) ?? [], unit = this.spots.unit ?? 1, [x, y, z] = spot.at;
+    this.on.set(spot.on, parts);
+    if (!this.known) this.make(build, made => parts.push(...made.map(p => put(p, [x, y, z], turn, this.size * unit))));
   }
 }
 
@@ -158,24 +159,49 @@ export const LOOKS: Readonly<Record<TierId | ExtraId, Look>> = {
 
 /** What each step or extra grows is made once for each kind, and everyone shares it, so that a mix nobody met before doesn't hold up the picture. */
 const made = new Map<string, (THREE.BufferGeometry | null)[]>();
+/** All that was made so far, by name. */
+export const allGrown = (): ReadonlyMap<string, readonly (THREE.BufferGeometry | null)[]> => made;
+/** Takes what a worker made. False if it is there already, because somebody met one in the meantime. */
+export function bringGrown(key: string, shapes: (THREE.BufferGeometry | null)[]): boolean { if (made.has(key)) return false; made.set(key, shapes); return true; }
 /** Grows what belongs to this rank onto a figure that was just made. Do it before `fuse`, and it costs nothing more to draw. */
 export function dressFor(kind: ImpKind, rank: number, all: readonly Spots[]) {
   const grown = [...(rankWays.tier === 'stars' ? [] : [tierOf(rank)]), ...(rankWays.trait === 'color' ? [] : extrasOf(kind, rank))];
   if (rank) all.forEach((spots, n) => { for (const id of grown) grow(kind, id, spots, n); });
 }
-function grow(kind: ImpKind, id: TierId | ExtraId, spots: Spots, n: number) {
+/** What grows there, and the name that its shapes are kept by. */
+function growthOf(kind: ImpKind, id: TierId | ExtraId, spots: Spots, n: number) {
   // The old Woolgather, which the lab still shows, hasn't the parts that its newer ranks grow on, so it grows what every kind can.
-  const old = kind === 'fleecer' && !spots.own, own = old ? undefined : OWN[kind], step = TIER_IDS.indexOf(id as TierId), grows = !own ? LOOKS[id].grows : step > 0 ? (g: Growth) => own(g, step, n) : undefined, key = `${kind}${old ? '-old' : ''}.${id}.${n}`, had = made.get(key);
+  const old = kind === 'fleecer' && !spots.own, own = old ? undefined : OWN[kind], step = TIER_IDS.indexOf(id as TierId);
+  return { grows: !own ? LOOKS[id].grows : step > 0 ? (g: Growth) => own(g, step, n) : undefined, key: `${kind}${old ? '-old' : ''}.${id}.${n}` };
+}
+const joined = (parts: THREE.BufferGeometry[]) => (parts.length ? join(parts) : null);
+function grow(kind: ImpKind, id: TierId | ExtraId, spots: Spots, n: number) {
+  const { grows, key } = growthOf(kind, id, spots, n), had = made.get(key);
   if (!grows) return;
   const g = new Growth(spots, !!had);
   grows(g);
   // Which parts it grows on is always in the same order.
-  const shapes = had ?? [...g.on.values()].map(parts => (parts.length ? join(parts) : null));
+  const shapes = had ?? [...g.on.values()].map(joined);
   made.set(key, shapes);
   [...g.on.keys()].forEach((on, i) => { const shape = shapes[i]; if (shape) on.add(litPart(shape, spots.flash)); });
 }
-/** Makes all of them for a kind ahead of time. */
-export function growAhead(kind: ImpKind, all: readonly Spots[]) { all.forEach((spots, n) => { for (const id of [...TIER_IDS, ...EXTRA_IDS]) grow(kind, id, spots, n); }); }
+/** Makes all of them for a kind ahead of time, in small pieces, because people play meanwhile: a mane or a bush of bells in one go held up the picture for up to 0.1 seconds. */
+export function* growAhead(kind: ImpKind, all: readonly Spots[]): Generator<void> {
+  for (const [n, spots] of all.entries()) for (const id of [...TIER_IDS, ...EXTRA_IDS]) {
+    const { grows, key } = growthOf(kind, id, spots, n);
+    if (!grows) continue;
+    if (!made.has(key)) {
+      const jobs: (() => void)[] = [], g = new Growth(spots, false, jobs), shapes: (THREE.BufferGeometry | null)[] = [];
+      grows(g);
+      for (const job of jobs) { job(); yield; }
+      for (const end of g.ends) { end(); yield; }
+      for (const parts of g.on.values()) { shapes.push(joined(parts)); yield; }
+      // Somebody may have met one in the meantime.
+      if (!made.has(key)) made.set(key, shapes);
+    }
+    grow(kind, id, spots, n); yield;
+  }
+}
 
 export interface Posture { wide: number; tall: number; lean: number; hop: number }
 /** How it holds itself now: its shape by its size and extras, and how it leans and twitches while it is on its feet. */

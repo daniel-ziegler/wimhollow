@@ -13,7 +13,7 @@ import { isPerched, landingOn, perchHigh, revivedOn } from '../../rules/waterfal
 import { companionOf } from '../companion';
 import { fightOf } from '../fight';
 import type { Game, Person } from '../game';
-import { LEVELS, type Level } from '../quality';
+import { FINEST, type Level } from '../quality';
 import { bigRootHigh } from './areas/heaps';
 import { footingAt } from './forest/soil';
 import { youAre } from './decks';
@@ -27,12 +27,12 @@ import { ObjectsView } from './objects';
 import { Outline } from './outline';
 import { Shaders } from './shaders';
 import { COLORS } from './palette';
-import { gently } from './ahead';
-import { PeopleView } from './people';
+import { PARTS_SEEN, PeopleView } from './people';
 import { PICTURE, FADE, LAMPLIGHT, lightLamps, moment, shine, weather, showMoons, type Lamp } from './sky';
 import { putInPlace } from './placing';
 import { standOn } from './decks';
 import { ThingsView } from './things';
+import { landingsOf } from './landing';
 import { rattleOf } from './rattle';
 
 /** This close, an enemy opens what hides it from you, in tiles. */
@@ -100,7 +100,7 @@ export class View {
   readonly shaders: Shaders;
   private sharpness = 1;
   /** How finely it draws. Phones have more points than the finest shows, but nobody tells them apart in motion, and each one costs. */
-  private level: Level = LEVELS[0]!;
+  private level: Level = FINEST;
   private tall = innerWidth < innerHeight ? 14 : 16; // tiles of height in view
   private width = 1;
   private height = 1;
@@ -112,7 +112,7 @@ export class View {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = new THREE.Color(COLORS.sky);
     this.people = new PeopleView(labels);
-    if (!TESTING_ONE) gently(this.people.weapons(), () => {}, () => false);
+    if (!TESTING_ONE) this.people.weapons();
     this.sun.castShadow = true;
     this.scene.matrixWorldAutoUpdate = false; // `draw` does it itself, before it leaves out what is off the picture
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -322,7 +322,9 @@ export class View {
     shine(forest ? moment() : null, this.inHollow, this.deeps);
     if (!forest) return;
     const reach = Math.hypot(this.tall * this.width / this.height, this.tall * 1.6) / 2, far = (l: Lamp) => Math.hypot(l.x - x, l.z - z) - l.wide * FADE;
-    const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps, ...this.lamps].filter(l => far(l) < reach).map(l => forest.inWind(l)).sort((a, b) => far(a) - far(b));
+    const lit: { lamp: Lamp; away: number }[] = [];
+    for (const all of [forest.lamps(), this.objects.lamps, this.things.lamps, this.lamps]) for (const lamp of all) { const away = far(lamp); if (away < reach) lit.push({ lamp, away }); }
+    const lamps = lit.sort((a, b) => a.away - b.away).map(({ lamp }) => forest.inWind(lamp));
     lightLamps([...people.map(p => ({ x: p.x, y: 0.5 + heightAt(p.x, p.z, p.story ?? 0), z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
     showMoons(forest.moonsNear(x, z));
   }
@@ -348,7 +350,7 @@ export class View {
       bridgesNear(this.map?.wild?.decks, this.focus.x, this.focus.z);
       const { room } = this, l = room ? Math.hypot(this.land.lookFrom.x, this.land.lookFrom.z) : 1, to = this.look ?? (room ? { x: me.shown.x - this.land.lookFrom.x / l * room.up, z: me.shown.z - this.land.lookFrom.z / l * room.up } : me.shown);
       const away = this.look !== null || (this.easing !== null && !room), slow = away ? this.look?.pace ?? 260 : 110;
-      const far = Math.hypot(to.x - this.focus.x, to.z - this.focus.z) > (away ? 45 : 8);
+      const far = Math.hypot(to.x - this.focus.x, to.z - this.focus.z) > (away ? 45 : 16);
       const share = far ? 1 : 1 - Math.exp(-elapsedMs / slow);
       this.focus.x += (to.x - this.focus.x) * share;
       this.focus.z += (to.z - this.focus.z) * share;
@@ -388,14 +390,14 @@ export class View {
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (this.known !== hasGround()) { this.known = hasGround(); this.things.stale = true; }
-    if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land, rattle, me ? me.shown : null, this.wimAt(game), this.land.lookFrom, elapsedMs, this.forest?.hurried); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
+    if (game) { const rattle = rattleOf(game), landings = landingsOf(game); rattle.frame(now); landings.frame(now); game.justPut ??= thing => landings.begin(thing, game.position); game.justGone ??= thing => landings.leave(thing, game.position, [...game.people.values()].map(p => p.shown)); this.things.frame(game.land, rattle, landings, me ? me.shown : null, this.wimAt(game), this.land.lookFrom, elapsedMs, this.forest?.hurried); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
     if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height, (x, z) => this.near(x, z, 2, me?.shown), timedNow(game));
     this.people.group.visible = !this.look?.alone;
     lap('people and things');
     this.movePins();
     // Where the body is, which can be thrown a little way off (`Pose.step`). It lies on its back, or face down with `lie` below 0.
     const bodyOf = ({ shown, pose }: Person) => { const { step = 0, turn = shown.facing } = pose ?? {}; return step ? { ...shown, x: shown.x + Math.sin(turn) * step, z: shown.z + Math.cos(turn) * step } : shown; };
-    const others = [...(game?.people.values() ?? [])].map(bodyOf), mine = me && bodyOf(me);
+    const others = [...(game?.people.values() ?? [])].map(person => ({ ...bodyOf(person), afloat: !!person.pose?.afloat })), mine = me && bodyOf(me);
     const beds = [...(game?.people.values() ?? [])].flatMap(person => {
       const { lie = 0, turn = person.shown.facing } = person.pose ?? {}, { x, z } = bodyOf(person);
       return Math.abs(lie) > 0.01 ? [{ x: x - Math.sin(turn) * 0.5 * Math.sign(lie), z: z - Math.cos(turn) * 0.5 * Math.sign(lie), lie: Math.abs(lie) }] : [];
@@ -421,7 +423,7 @@ export class View {
       lap('shaders');
       this.renderer.render(this.scene, this.camera);
       // For scripts/cut-off.mjs, which draws each effect once more by itself and looks at its edges.
-      (window as { drawnFor?: (all: object) => void }).drawnFor?.({ renderer: this.renderer, scene: this.scene, camera: this.camera, ShaderMaterial: THREE.ShaderMaterial, WebGLRenderTarget: THREE.WebGLRenderTarget });
+      (window as { drawnFor?: (all: object) => void }).drawnFor?.({ limbs: PARTS_SEEN, renderer: this.renderer, scene: this.scene, camera: this.camera, ShaderMaterial: THREE.ShaderMaterial, WebGLRenderTarget: THREE.WebGLRenderTarget });
       this.shaders.show();
       lap('drawing');
       this.over?.draw(this.renderer, this.camera, this.width, this.height); info.autoReset = false;

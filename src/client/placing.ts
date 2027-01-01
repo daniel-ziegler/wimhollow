@@ -43,9 +43,14 @@ const at = (game: Game): Spot => game.me?.shown ?? game.position;
 
 /** An empty planter this close is near enough to ask for a seed, in tiles. */
 const PLANTER_NEAR = 12;
-/** Whether there is somewhere for it: a seed that needs a planter has to wait until an empty one is near. So does a shade cover. */
-export const hasPlaceFor = ({ land, position, gear }: Game, item: ItemId): boolean => !needsPlanter(item, gear)
-  || [...land.things.values()].some(t => t.kind === 'planter' && (item === 'heirloom_seed' ? cropOf(t) !== null : item === 'starlit_fruit' ? cropOf(t) !== null && !isRipe(t) : FITS.includes(item) || cropOf(t) === null) && Math.hypot(t.x - position.x, t.z - position.z) < PLANTER_NEAR);
+/** Whether there is somewhere for it where you are: a canoe waits for the river, a chest for a room, and a seed that needs a planter for an empty one near by. So does a shade cover. */
+export const hasPlaceFor = ({ land, position, gear }: Game, item: ItemId): boolean => {
+  if (item === 'canoe') return canoeSpot(land, position.x, position.z) !== null;
+  if (item === 'storage_chest') return !lacksForRoom(land, position);
+  if (item === 'rain_chain') return chainSpot(land, [], position.x, position.z) !== null;
+  return !needsPlanter(item, gear)
+    || [...land.things.values()].some(t => t.kind === 'planter' && (item === 'heirloom_seed' ? cropOf(t) !== null : item === 'starlit_fruit' ? cropOf(t) !== null && !isRipe(t) : FITS.includes(item) || cropOf(t) === null) && Math.hypot(t.x - position.x, t.z - position.z) < PLANTER_NEAR);
+};
 
 const peopleIn = (game: Game) => [...game.people.values()].map(p => (p.id === game.you ? at(game) : p.shown));
 /** What goes onto a planter jumps over to one this near to where you point, in tiles. */

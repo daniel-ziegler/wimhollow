@@ -167,7 +167,7 @@ export class WoolgatherFigure extends Beast {
     });
     // The tail starts at the end of the rump and curls up, each part a little later than the one before.
     this.spine.getTangentAt(0, way); this.tail[0]!.position.copy(rump.position).addScaledVector(way, -0.14).add(at.set(0, 0.06, 0));
-    this.tail.forEach((g, i) => { g.rotation.set(p.tail * [0.35, 0.75, 1.05, 1.1][i]!, Math.sin(time * 2.4 - i * 0.8) * mix(0.1, 0.2, go) + (p.hides > 0.5 ? 0.5 : 0), 0); });
+    this.tail.forEach((g, i) => { g.rotation.set(p.tail * [0.35, 0.75, 1.05, 1.1][i]!, Math.sin(time * 2.4 - i * 0.8) * mix(0.1, 0.2, go) + 0.5 * smooth(clamp(p.hides)), 0); });
     // The wool is all around it while it hides, and else lies on its back.
     this.wool.visible = dressed; const middle = this.pieces[4]!.position, puff = 1 + (sinceHit < 0.4 ? 0.16 * reacts.squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 30) : 0);
     this.wool.position.set(middle.x * (1 - p.hides), mix(middle.y + 0.13, 0.34, p.hides), mix(middle.z, 0, p.hides)); this.wool.scale.setScalar(mix(0.46, 1.12, p.hides) * puff);

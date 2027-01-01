@@ -96,7 +96,7 @@ const MORE: { readonly [W in WeaponName]?: readonly (readonly [key: string, name
     ['pops', 'You hit somebody it marked', '', 0, g => ({ t: 'pops', by: g.you, ...at(g), dir: 0, n: 0 }), 'imp'],
   ],
   moonwood_lantern: [
-    ['hop', 'A note bounces on', 'One string for each bounce, on through the melody of its song. You hear the first here.', 0, g => ({ t: 'hop', by: g.you, ...at(g), song: 0, n: 0 })],
+    ['hop', 'One stroke across the strings', 'The chord of its song, one for each stroke. The bounces are silent.', 0, g => ({ t: 'hop', by: g.you, ...at(g), song: 0, n: 0 })],
     ['song', 'Right click: on to the next song', 'Its chord.', 'right', g => ({ t: 'song', by: g.you, ...at(g), song: 1, n: 0 })],
     ['chorus', 'Right click after Shift: the strong song for everyone', '', 'right', g => ({ t: 'chorus', by: g.you, ...at(g), song: 0, n: 0 })],
   ],

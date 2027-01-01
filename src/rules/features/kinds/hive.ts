@@ -7,7 +7,7 @@ import { PLAYER_RADIUS, STEP_MS } from '../../config';
 import type { Player } from '../../world';
 import type { Imp } from '../imps';
 import { brewHoney, flingHoney, HONEY, honeyTarget } from '../honey';
-import { gardenAt, gardensIn } from '../imps';
+import { gardenAt, gardensOf } from '../imps';
 import { stun } from '../combat';
 import { isScary } from './dread';
 import { watch } from './fleecer';
@@ -58,7 +58,7 @@ export const HIVE: Kind = {
 
 /** Where it can scoot to: a straight way over open ground, far enough from everyone, with someone to throw at and room around it. */
 function wayOut(imp: Imp, { adventure, goal, far }: KindStep): { x: number; z: number } {
-  const { land, things, players } = adventure, gardens = gardensIn(things.values()), people = [...players.values()].filter(p => far(p) < 14);
+  const { land, players } = adventure, gardens = gardensOf(adventure), people = [...players.values()].filter(p => far(p) < 14);
   const open = (x: number, z: number) => land.isFree(x, z, PLAYER_RADIUS + 0.02) && !gardenAt(gardens, { x, z });
   // Under a treetop nobody would see it.
   const oaks = land.map.scenery.filter(s => s.kind === 'oak' && !land.felled.has(s.id) && far(s) < 12);

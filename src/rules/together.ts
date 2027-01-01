@@ -11,6 +11,8 @@ export const TOGETHER = 'camps-together';
 export const KEY_PRINT = '37fef7d1d15940a4d994eeff083bf210d3096245f78f55a65891728df865bbec';
 /** How the browser says that a key follows, as a protocol of the connection, so that it isn't in an address. */
 export const KNOCKS = 'camps';
+/** Says whether anybody is in that room. */
+export const BUSY_PATH = '/api/together/busy';
 export const FIRST_ISLE: IsleId = 'supper';
 /** next: the build that they change to when the camp starts over. */
 export interface Someone { id: number; name: string; build: BuildId; next: BuildId | null }

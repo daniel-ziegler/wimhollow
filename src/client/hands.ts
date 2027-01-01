@@ -8,7 +8,7 @@ class Hands {
   private now = false;
   private readonly told: (() => void)[] = [];
   constructor() {
-    if (typeof document === 'undefined') return; // in a test
+    if (typeof document === 'undefined' || typeof matchMedia === 'undefined') return; // in a test, which may have half a document
     this.set(guess());
     // Browsers send a mouse that hasn't moved by themselves, for example once a page is drawn, on tablets too. That one says nothing.
     const still = (e: PointerEvent) => e.type === 'pointermove' && e.pointerType === 'mouse' && e.movementX === 0 && e.movementY === 0;

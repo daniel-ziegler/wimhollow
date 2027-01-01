@@ -20,11 +20,12 @@ import type { Env } from './index';
 import { landFile, readLand } from './land-file';
 import { goesOn, moveLand } from './move-land';
 import { beginWith, isNew, newWorldFile, type NewWorld } from './new-world';
+import { Beat } from './beat';
 import { Room } from './room';
 import { keepIn, Rows } from '../client/solo/keep';
 import { Together } from '../client/allies/together';
 import { middleOf } from '../rules/daytime';
-import { KNOCKS, TOGETHER } from '../rules/together';
+import { BUSY_PATH, KNOCKS, TOGETHER } from '../rules/together';
 import { Save, type Database, type Row } from './save';
 import { bringBack, keepCopy, landBefore, startOver } from './start-over';
 import { WildSave } from './wild-save';
@@ -59,7 +60,7 @@ export class WorldHost extends DurableObject<Env> {
   private readonly lands = new Map<LandName, WorldMap>();
   /** What it begins with, if nobody was ever here. */
   private begins: NewWorld | undefined;
-  private timer: ReturnType<typeof setInterval> | undefined;
+  private readonly timer = new Beat(STEP_MS, () => this.safely(() => { this.health.stepped(); this.room.step(); this.runTimer(); }));
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -202,6 +203,8 @@ export class WorldHost extends DurableObject<Env> {
   /** index.ts has already checked the pass, except for a friends' world, which checks who comes by itself. Nothing else can reach this. */
   override async fetch(request: Request): Promise<Response> {
     if (this.friends) return this.knock(this.friends);
+    // Without waking the room: if it sleeps, nobody is in it.
+    if (this.together && new URL(request.url).pathname === BUSY_PATH) return Response.json({ busy: !!this.opened && !this.opened.empty }, { headers: { 'Cache-Control': 'no-store' } });
     if (new URL(request.url).pathname === ATTEMPTS_PATH) return Response.json(this.room.attempts(this.world), { headers: { 'Cache-Control': 'no-store' } });
     if (new URL(request.url).pathname === HEALTH_PATH && !this.opened) { const from = Date.now(); void this.room; await clockGoesOn(); this.health.took('worldOpened', Date.now() - from); }
     if (new URL(request.url).pathname === HEALTH_PATH) return Response.json({ world: this.world, resting: this.room.empty, saveBytes: this.ctx.storage.sql.databaseSize, ...this.health.report() });
@@ -220,9 +223,9 @@ export class WorldHost extends DurableObject<Env> {
 
   private runTimer() {
     // Nobody comes into a world again that was just deleted.
-    if (!this.opened) { clearInterval(this.timer); this.timer = undefined; return; }
-    if (this.room.empty) { if (this.timer !== undefined) clearInterval(this.timer); this.timer = undefined; this.health.rests(); }
-    else this.timer ??= setInterval(() => this.safely(() => { this.health.stepped(); this.room.step(); this.runTimer(); }), STEP_MS);
+    if (!this.opened) { this.timer.stop(); return; }
+    if (this.room.empty) { this.timer.stop(); this.health.rests(); }
+    else this.timer.start();
   }
 
   // ---- a world for friends (docs/guide/friends.md) ----

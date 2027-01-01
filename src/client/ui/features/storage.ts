@@ -5,6 +5,7 @@ import './storage.css';
 import type { StorageNews } from '../../../rules/features/storage';
 import { chestWindow } from './chest-window';
 import { showFull } from '../full-sign';
+import { overHeads } from '../over-heads';
 import type { StartScreen } from './screen';
 
 /** From how close you see how many lie in a pile, in tiles. */
@@ -18,7 +19,7 @@ export const storage: StartScreen = app => {
       if (kind !== 'loot' || Number(state.count) < 2 || numbers.has(id) || Math.hypot(px - x, pz - z) > SEEN_FROM) continue;
       const number = document.createElement('b');
       number.className = 'pile'; number.textContent = String(state.count);
-      document.getElementById('hud')!.prepend(number);
+      overHeads().prepend(number);
       numbers.set(id, number); app.pin(number, { x: px, y: 0.55, z: pz });
     }
     for (const [id, number] of numbers) {

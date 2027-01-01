@@ -72,8 +72,7 @@ function live(game: Game): Scene {
   let blew = 0;
   const blast = (x: number, z: number, far: number, element: Element | null, now: number) => {
     const air = airOf(game), tint = tintOf('bloom_staff', element);
-    air.burst({ x, z, far: far * 1.15, from: 0.35, at: now, ends: now + 230, element: element ?? 'wind', high: 0.6 });
-    for (const [i, part] of [1.1, 0.75].entries()) air.ring({ x, z, far: far * part, from: 0.25, at: now + i * 45, ends: now + 210 + i * 70, tint, early: 2.4 });
+    air.burst({ x, z, far: far * 1.15, from: 0.35, at: now, ends: now + 230, element: element ?? 'wind', high: 0.6, tint });
   };
   // The arrows of the rain are the bow's own, but see-through, and each falls with a line of light behind it.
   const paint = (more: THREE.MeshBasicMaterialParameters = {}) => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, ...more }), many = <M extends THREE.Material>(shape: THREE.BufferGeometry, material: M) => { const mesh = new THREE.InstancedMesh(shape, material, 220); mesh.setColorAt(0, tint); mesh.frustumCulled = false; mesh.count = 0; group.add(mesh); return mesh; };
@@ -115,8 +114,7 @@ function live(game: Game): Scene {
         fight.note({ t: 'block', by: m.who, x: m.x, z: m.z, dir: 0, weapon: 'bloom_staff', heavy: false });
       } else {
         const tint = tintOf('cloud_staff', m.element);
-        air.burst({ x: m.x, z: m.z, far: m.far, from: 0.3, at: now, ends: now + 260, element: m.element ?? 'radiance', high: 0.6 });
-        for (const [i, part] of [1, 0.72].entries()) air.ring({ x: m.x, z: m.z, far: m.far * part, from: 0.3, at: now + i * 70, ends: now + 260 + i * 90, tint, early: 2 });
+        air.burst({ x: m.x, z: m.z, far: m.far, from: 0.3, at: now, ends: now + 260, element: m.element ?? 'radiance', high: 0.6, tint });
         fight.note({ t: 'wave', by: m.by, x: m.x, z: m.z, dir: 0, n: 1 });
       }
     },

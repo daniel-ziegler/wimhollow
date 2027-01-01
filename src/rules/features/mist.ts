@@ -1,9 +1,10 @@
 // Mist along the edge of the world. It thickens the farther out you go, and whoever goes in too deep wakes up on open ground just
 // outside it, near where they went in. Nothing is lost on the way: not health, and nothing from the bag.
-// The same mist lies over the first island of the mountain, until someone carries a light into it, which they find in the temple of the ruined market, or get from the Wartlock on land without one. That light goes out there and clears the mist for good. Becca asked for that.
+// The same mist lies over the first island of the mountain, until someone carries a light into it, which the Mender gives them (mender.ts). On older land they find it in the temple of the ruined market, or get it from the Wartlock where there is no market. That light goes out there and clears the mist for good. Becca asked for that.
 import type { Adventure } from '../adventure';
 import type { WorldMap } from '../map';
 import { LIGHT_AT } from '../market';
+import { hasMender } from '../mender';
 import { inWest } from '../moved';
 import { mountainOf } from '../mountain';
 import type { Feature } from './feature';
@@ -51,7 +52,7 @@ export const isMistCleared = (adventure: Adventure) => adventure.recall(CLEARED)
 export const clearMist = (adventure: Adventure) => adventure.remember(CLEARED, 'cleared');
 const noteOf = (adventure: Adventure, player: Player) => `mountain-light:${adventure.key(player)}`;
 /** Whether someone carries the light. It is no item, so nobody can lose it. */
-const hasLight = (adventure: Adventure, player: Player) => (adventure.land.map.market ? adventure.recall(noteOf(adventure, player)) === true : hasWon(adventure, player));
+export const hasLight = (adventure: Adventure, player: Player) => (adventure.land.map.market ? adventure.recall(noteOf(adventure, player)) === true : hasWon(adventure, player));
 export const giveLight = (adventure: Adventure, player: Player) => adventure.remember(noteOf(adventure, player), true);
 /** How near someone has to be to take it, in tiles, with some room for a message that comes late. */
 const REACH = 4;
@@ -176,7 +177,7 @@ export const mist: Feature = {
   step,
   ask(adventure, player, { take }) {
     const { market, mountain } = adventure.land.map;
-    if (take !== true || !market || !mountain || isMistCleared(adventure) || hasLight(adventure, player) || isDown(adventure, player) || toLight(adventure, player) > REACH) return;
+    if (take !== true || !market || !mountain || hasMender(adventure.land.map) || isMistCleared(adventure) || hasLight(adventure, player) || isDown(adventure, player) || toLight(adventure, player) > REACH) return;
     giveLight(adventure, player);
     adventure.news('mist', { got: 'light' } satisfies MistNews, player);
   },
