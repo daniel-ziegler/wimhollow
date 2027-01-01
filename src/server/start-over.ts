@@ -38,6 +38,13 @@ export function bringBack(db: Database, now: number): string | null {
   return null;
 }
 
+/** The land that the world from before the last reset stands on, which takes long to make. */
+export function landBefore(db: Database): unknown {
+  if (!db.run("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'old_worlds'").length) return undefined;
+  const content = db.run("SELECT content FROM old_worlds WHERE name = 'wild_land' AND world = (SELECT max(world) FROM old_worlds)")[0]?.content;
+  return content === undefined ? undefined : (JSON.parse(String(content)) as Row[])[0]?.name;
+}
+
 /** A copy of the world as it is, among those that bringBack finds, before something that older code couldn't undo, such as a move to newer land. */
 export const keepCopy = (db: Database, now: number) => setAside(db, now, false);
 
