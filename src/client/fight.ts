@@ -335,7 +335,7 @@ export class Fight {
   /** When you hit it last. */
   yoursOnBoss = -1e9;
   /** The boss, while there is one. Its own drawing keeps this up to date. */
-  boss: { name: 'wartlock' | BossKind; x: number; z: number; radius: number; /** Whether it sits in its shell, before the fight. */ resting: boolean } | null = null;
+  boss: { name: 'wartlock' | BossKind; x: number; z: number; radius: number; /** Whether it sits in its shell, before the fight. */ resting: boolean; /** What it does. */ act: string } | null = null;
 
   /** What you fight with. */
   get weapon(): WeaponName { return weaponOf(this.game.worn); }

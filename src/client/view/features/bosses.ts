@@ -123,7 +123,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   coresOf(game).bosses.push(() => (figure?.group.visible ? figure.core : silk?.group.visible ? silk.core : null));
   /** What her scissors, and those of her shadow, leave in the air. */
   let cutter: BladeTrail | null = null, twinCutter: BladeTrail | null = null, glow: BladeGlow | null = null, light: LightTrail | null = null;
-  let figure: BossFigure | null = null, silk: SilkFigure | null = null, open = false, news: Boss | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 }, clock = 0, clocked = '';
+  let figure: BossFigure | null = null, silk: SilkFigure | null = null, open = false, news: Boss | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 }, clock = 0, clocked = '', thawed = 9, airborne = false, rises = 0, held = 0;
   // News comes ten times a second. In between it goes from where it was said to be last to where it is now, at an even speed.
   let before = { x: 0, z: 0, facing: 0 }, gap = 100;
   let shove = { x: 0, z: 0, size: 0 }, thump = 9, hard = 0, fell = false, shown = '';
@@ -609,7 +609,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       if (silk) silk.group.visible = seen && !open;
       if (!seen && fight.boss?.name === kind) fight.boss = null;
       if (figure && news && seen) {
-        const { act } = news, runs = news.more.runs === true, share = fight.frozen && !runs ? 0 : 1 - Math.exp(-seconds * (runs || news.more.air ? 60 : 18)), was = { ...at }, goal = between(now);
+        // How long the picture has been going on since a hit held it. In the air it catches up bit by bit, or it would be somewhere else at once.
+        thawed = fight.frozen ? 0 : thawed + seconds;
+        const { act } = news, runs = news.more.runs === true, share = fight.frozen && !runs ? 0 : 1 - Math.exp(-seconds * (runs ? 60 : news.more.air ? 14 + 46 * Math.min(1, thawed / 0.16) ** 2 : 18)), was = { ...at }, goal = between(now);
         // Its own clock, so that news which comes a little early or late doesn't make a move jump.
         const told = news.age + Math.min(0.3, (now - heard) / 1000), key = `${act} ${news.more.again === true}`, still = fight.frozen; if (!still) clock += seconds;
         if (key !== clocked || Math.abs(told - clock) > 0.3) { clocked = key; clock = told; } else if (!still) clock += (told - clock) * Math.min(1, seconds * 7);
@@ -631,13 +633,16 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           burst('wool', x, y, z, 5, 1.5, 1.3); burst('ember', x, y, z, 1, 1.6, 0.9);
           if (Math.random() < 0.3) { const b = a + 1 + Math.random(); lightning().spark(() => ({ x, y, z }), () => ({ x: at.x + Math.sin(b) * r, y: y + 0.5, z: at.z + Math.cos(b) * r }), 0.9, 200); }
         }
-        fight.boss = act === 'beaten' ? null : { name: kind, x: at.x, z: at.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH, snufferer: PANDA }[kind].radius, resting: act === 'home' };
+        fight.boss = act === 'beaten' ? null : { name: kind, x: at.x, z: at.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH, snufferer: PANDA }[kind].radius, resting: act === 'home', act };
         while (blows[0] && blows[0].at <= now) { const { m } = blows.shift()!; actor(m.by); blow(m); actor(null); }
         if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);
         const trembles = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;
         const air = news.more.air as [number, number] | null | undefined, t = air ? Math.min(1, Math.max(0, (age - air[0]) / (air[1] - air[0]))) : 0;
         // Up fast, a moment at the top, and down faster.
-        const high = act === 'leap' ? HIGH.leap! * soar(t) : act === 'pounce' && LARGE.on && air ? 4.6 * drops(t) : (act === 'pounce' && air && air[0] > 0.3 && air[1] - air[0] < 0.82 ? 2.9 : HIGH[act] ?? 0) * Math.sin(Math.PI * t ** 1.25) ** 0.8;
+        const flies = act === 'leap' ? HIGH.leap! * soar(t) : act === 'pounce' && LARGE.on && air ? 4.6 * drops(t) : (act === 'pounce' && air && air[0] > 0.3 && air[1] - air[0] < 0.82 ? 2.9 : HIGH[act] ?? 0) * Math.sin(Math.PI * t ** 1.25) ** 0.8;
+        // The news that it is in the air can come when it has long been rising. Then it gets there quickly instead of being there at once.
+        if (!!air !== airborne) { airborne = !!air; rises = held - flies; }
+        rises *= Math.exp(-seconds * 20); const high = held = Math.max(0, flies + rises);
         shadow.visible = high > 0.05; shadow.position.set(at.x, 0.06, at.z); shadow.scale.setScalar(SIZE[kind].wide * (1 - high * 0.07)); (shadow.material as THREE.MeshBasicMaterial).opacity = 0.4 * Math.min(1, high);
         figure.group.position.set(at.x + shove.x * shove.size + trembles, high, at.z + shove.z * shove.size); figure.group.rotation.y = at.facing;
         if (yields) {

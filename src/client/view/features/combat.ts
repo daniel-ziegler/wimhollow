@@ -62,6 +62,7 @@ import { LATER } from './dash';
 import { gaits } from '../moves/gait';
 import { LeaveSign, shakeOf } from './leaves';
 import { FIGURES, type Figure } from './figures';
+import { Settle } from '../settle';
 import { dressFor, postureOf } from './rank-looks';
 import { reactsOf } from '../../../rules/features/reacts';
 import { restOf, slower, softFor, WHITE_RESTS } from './reacts';
@@ -203,6 +204,8 @@ function* figureFor({ kind, rank }: SeenImp): Generator<void, Figure> {
   yield* fuseSlowly(figure.group);
   return figure;
 }
+/** How soon an enemy is in its next move (view/settle.ts), in milliseconds. A blow keeps its snap: only the first picture or two lie between. */
+const SETTLES = { blow: 13, fall: 22, other: 34 } as const, BLOWS: ReadonlySet<SeenImp['state']> = new Set(['slash', 'pounce', 'snap', 'slap', 'spring', 'blow', 'rush']);
 /** When a large one that is beaten hits the ground, and when it comes apart, in milliseconds. */
 const TOPPLES = { lands: 390, bursts: 600 };
 class Foe {
@@ -224,10 +227,10 @@ class Foe {
   private leant = 0;
   /** How high it flies just now. */
   private aloft = 0;
-  private readonly figure: Figure; private readonly lane; private readonly marks;
+  private readonly figure: Figure; private readonly lane; private readonly marks; private readonly settle: Settle;
   constructor(imp: SeenImp, private readonly game: Game, figure = finished(figureFor(imp))) {
     const { kind, rank } = imp;
-    this.figure = figure; this.lane = new Lane(kind); this.marks = new Marks(kind, rank);
+    this.figure = figure; this.settle = new Settle(figure.group); this.lane = new Lane(kind); this.marks = new Marks(kind, rank);
     this.leans.matrixAutoUpdate = false; this.leans.add(this.figure.group);
     this.group.add(this.lane.mesh, this.leans, this.marks.group);
     this.sting = game.gear ? new Sting(this.figure) : null; this.worn = game.gear ? new Worn(this.figure.group, this.figure.bare) : null;
@@ -305,7 +308,9 @@ class Foe {
     this.lean(imp, now, seconds);
     const seen = slower(this.calmly(imp, now), now, soft, this.movedAt, this.litAt, this.litBy), much = onEnemy(imp.yoursAt, now);
     seen.gentle = !!imp.gentle && dead;
-    if (this.sting) this.sting.pose(seen, now, seconds, onFoes.few ? undefined : elementsOf(this.game).ails.get(imp.id), !onFoes.few && elementsOf(this.game).shocks(imp), elementsOf(this.game).wears.has(imp.id), much); else this.figure.pose(seen, now, seconds);
+    this.settle.pose(seen.state, seen.t, dead ? SETTLES.fall : BLOWS.has(seen.state) ? SETTLES.blow : SETTLES.other, seconds, () => {
+      if (this.sting) this.sting.pose(seen, now, seconds, onFoes.few ? undefined : elementsOf(this.game).ails.get(imp.id), !onFoes.few && elementsOf(this.game).shocks(imp), elementsOf(this.game).wears.has(imp.id), much); else this.figure.pose(seen, now, seconds);
+    });
     this.worn?.frame(imp.state === 'dead' ? undefined : elementsOf(this.game).wears.get(imp.id), imp.facing, imp.id, now, isWinding(imp.state) ? clamp((1 - imp.held) / 0.35) : 0);
     // On the mountain all of it goes up or down with the ground there. In the forest only its feet do.
     if (this.game.land.beyond(imp.x, imp.z)) this.group.position.y = aboveYou(imp.x, imp.z);

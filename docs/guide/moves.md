@@ -26,6 +26,12 @@ All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, 
 
 ## Does it jitter?
 
+**Enemies, bosses and animals** have a check of their own: `npm run build && npm run stirs -- --fights "imp;seamantis"`. It lets each of them stand, chase, attack and get hit in 144 pictures a second, and lists which part jumps or shakes, in which move, by how many tiles, and how far it went in the pictures around that one. Without `--fights` it plays all kinds of enemies. `--strips 3` also takes the pictures around the three worst finds. "jolts" come right after a hit has held the picture, are meant, and only show with `--kinds jolts`.
+- An enemy's move is drawn from its own beginning and needs to know nothing of the one before: `view/settle.ts` carries every part over, within a few pictures, and faster into a blow (`SETTLES` in `combat.ts`).
+- Arms and legs of two pieces use `bend` from `view/limb.ts`, whose knees and elbows never flip over.
+- `Math.sin(time * (1 + upset))` jumps when `upset` changes. Add up the angle in each picture instead.
+- While a hit holds the picture, time goes on. What a boss does catches up afterwards on a clock of its own (`clock` in `bosses.ts` and `toad.ts`).
+
 **Run this after every change to how something moves:** `npm run build && npm run shakes -- --weapons willow_bow,moonsliver`. Without `--weapons` it plays all of them in about a minute and a half. It holds the button, clicks slowly, uses the right click, walks back and forth, turns, dashes and swings while walking, and writes down where the body, head, hands, feet, scarf and weapon are in every picture.
 
 - **"jumps"**: a part went much further in one picture than in those around it. Something was switched and not carried over: an angle that took the other way around, a direction that flipped, an easing that starts at full speed.
