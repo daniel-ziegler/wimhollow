@@ -2,7 +2,7 @@
 // It has a patchwork of its own and never touches the real one, which is why nothing has to be put back when somebody skips it, leaves or is attacked.
 // The fight is a film of 37 pictures from the game itself, in three versions that only differ after the fourth hit.
 import { itemInfo, type ItemId } from '../../rules/items';
-import { TAUGHT, type Lesson } from '../../rules/patch-ways';
+import { CHAIN_GIFT, TAUGHT, type Lesson } from '../../rules/patch-ways';
 import { picture } from './pictures';
 import bursts from './practice/bursts.webp';
 import ghost from './practice/ghost.webp';
@@ -27,11 +27,11 @@ const LIGHT = 150, GHOST = 1700;
 const SAYS = ['Turn the Woodpecker, so that it points at the Seed Pod.', 'Watch your fourth hit.', 'Put the Echo Shell where the Seed Pod points.', 'Your fourth hit again. Now a ghost of you joins in.', `“${KINDS.chain.after}”`] as const;
 const END = SAYS.length - 1;
 
-/** Opens it. ends: it was finished or skipped. Returns what closes it without that, when an enemy comes or somebody walks away. */
-export function practiceChain(ends: () => void): { close(): void } {
+/** Opens it. hers: the spirit opened it, and can sew more of them afterwards. ends: it was finished or skipped. Returns what closes it without that, when an enemy comes or somebody walks away. */
+export function practiceChain(hers: boolean, ends: () => void): { close(): void } {
   const box = document.createElement('section');
   box.id = 'patch-practice'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Practice: chains');
-  box.innerHTML = `<div class="sheet"><header><p aria-live="polite"></p><button type="button" class="skip">Skip</button></header><div class="cloth">${Array.from({ length: WIDE * HIGH }, () => '<i></i>').join('')}</div><div class="fight"><div></div></div><footer hidden><p>She can sew these for you now</p><div>${TAUGHT.chain.map(id => picture(id, false, true)).join('')}</div><button type="button" class="done">Done</button></footer></div>`;
+  box.innerHTML = `<div class="sheet"><header><p aria-live="polite"></p><button type="button" class="skip">Skip</button></header><div class="cloth">${Array.from({ length: WIDE * HIGH }, () => '<i></i>').join('')}</div><div class="fight"><div></div></div><footer hidden><p>${hers ? 'She can sew these for you now' : 'You get these now'}</p><div>${(hers ? TAUGHT.chain : Object.keys(CHAIN_GIFT) as ItemId[]).map(id => picture(id, false, true)).join('')}</div><button type="button" class="done">Done</button></footer></div>`;
   document.getElementById('hud')!.append(box);
   const find = <T extends HTMLElement>(what: string) => box.querySelector<T>(what)!, cloth = find('.cloth'), cells = [...cloth.querySelectorAll('i')], film = find('.fight div');
   const pieces: Piece[] = [{ item: 'woodpecker', x: 0, y: 1, turn: 3 }, { item: 'firecracker', x: 1, y: 1, turn: 0 }];
@@ -79,7 +79,7 @@ export function practiceChain(ends: () => void): { close(): void } {
     }
     const [x, y] = ahead(pieces[1]!);
     cells.forEach((cell, i) => cell.classList.toggle('here', step === 2 && x === i % WIDE && y === Math.floor(i / WIDE)));
-    find('header p').textContent = step === 0 && missed > 1 ? 'Press the Woodpecker to turn it.' : SAYS[step]!;
+    find('header p').textContent = step === 0 && missed > 1 ? 'Press the Woodpecker to turn it.' : step === END && !hers ? 'Chains are yours now.' : SAYS[step]!;
     find('.skip').hidden = step === END; find('footer').hidden = step !== END;
     pips();
   }

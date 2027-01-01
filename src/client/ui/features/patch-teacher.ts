@@ -20,11 +20,11 @@ export const patchTeacher: StartScreen = app => {
   mapShop.learns = lesson => {
     const ends = () => { practice = null; mapShop.practises = false; app.ask('patchTeacher', { learnt: lesson }); mapShop.teaches(); };
     if (!hasPractice(lesson)) { app.ask('patchTeacher', { learnt: lesson }); return; }
-    mapShop.close(); stop(); isHere = false; practice = practiceChain(ends); mapShop.practises = true;
+    mapShop.close(); stop(); isHere = false; practice = practiceChain(true, ends); mapShop.practises = true;
   };
   chainPractice.start = () => {
     if (isBusy()) { app.say('Finish the fight first'); return; }
-    stop(); isHere = true; practice = practiceChain(() => { practice = null; app.ask('patchTeacher', { learnt: 'chain' }); });
+    stop(); isHere = true; practice = practiceChain(false, () => { practice = null; app.ask('patchTeacher', { learnt: 'chain' }); });
   };
   function toggle() {
     if (practice) return;
