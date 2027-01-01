@@ -7,6 +7,7 @@ import { crosses, passable, stands, STEED_FAST, STEED_PRICE } from '../steed';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
+import { isRiding } from './canoe';
 import { besideSpirit } from './stump-spirit-stage';
 
 /** To one person: whether they have it. back: they couldn't be where they said, so they are here, and off it. riders: who rides right now, by number, to everyone. */
@@ -17,7 +18,8 @@ export type SteedNews = { own: boolean; name?: string; bought?: true } | { back:
 const SLACK = 3.2, QUIET = 1.6;
 /** The rules take so many steps to where someone said that they are, about as long as until the next message. */
 const GLIDES = 7;
-interface Ride { x: number; z: number; way: number; at: number; left: number }
+/** on: where they were at the last step, to notice when something else takes them away. */
+interface Ride { x: number; z: number; way: number; at: number; left: number; on: { x: number; z: number } }
 const rides = new WeakMap<Player, Ride>(), told = new WeakMap<Adventure, string>();
 const ridersOf = (adventure: Adventure) => [...adventure.players.values()].filter(player => rides.has(player)).map(player => player.id);
 const noteOf = (adventure: Adventure, player: Player) => `steed:${adventure.key(player)}`;
@@ -38,6 +40,15 @@ const isPlace = (x: unknown, z: unknown): x is number => typeof x === 'number' &
 /** On foot from here on. A bridge and the rim of a cliff are no places to put something, so `moveTo` would take them away from there. */
 const getOff = (adventure: Adventure, player: Player, x: number, z: number) => { rides.delete(player); if (stands(adventure.land, x, z)) adventure.carry(player, x, z, player.facing); else adventure.moveTo(player, x, z); };
 
+/** Further than any blow pushes within a step: a waystone, a horn's call, the way home or the door of a cave took them along. */
+const TAKEN = 1.5;
+/** Ends the ride of whoever is somewhere else at once or in a canoe. Otherwise the next word of their browser, which still rides at the old place, would bring them back there. Says whether it did. */
+function isTaken(adventure: Adventure, player: Player, ride: Ride) {
+  if (far(ride.on, player) < TAKEN && !isRiding(adventure, player)) return false;
+  rides.delete(player); adventure.news('steed', { back: true } satisfies SteedNews, player);
+  return true;
+}
+
 export const steed: Feature = {
   gear: true,
   joined(adventure, player) { rides.delete(player); if (ownsSteed(adventure, player)) giveWhistle(adventure, player); tellOwn(adventure, player); adventure.news('steed', { riders: ridersOf(adventure) } satisfies SteedNews, player); },
@@ -45,11 +56,12 @@ export const steed: Feature = {
   step(adventure) {
     for (const player of adventure.players.values()) {
       const ride = rides.get(player);
-      if (!ride) continue;
+      if (!ride || isTaken(adventure, player, ride)) continue;
       if (isDown(adventure, player) || adventure.now - ride.at > QUIET * 1000) { getOff(adventure, player, player.x, player.z); continue; }
-      if (ride.left <= 0) continue;
+      if (ride.left <= 0) { ride.on = { x: player.x, z: player.z }; continue; }
       const share = 1 / ride.left--;
       adventure.carry(player, round(player.x + (ride.x - player.x) * share), round(player.z + (ride.z - player.z) * share), ride.way);
+      ride.on = { x: player.x, z: player.z };
     }
     const riders = ridersOf(adventure), now = riders.join();
     if (now !== (told.get(adventure) ?? '')) { told.set(adventure, now); adventure.news('steed', { riders } satisfies SteedNews); }
@@ -66,18 +78,19 @@ export const steed: Feature = {
       if (calls && ownsSteed(adventure, player)) { adventure.remember(nameNote(adventure, player), calls); tellOwn(adventure, player); }
       return;
     }
-    if (!isPlace(x, z) || !ownsSteed(adventure, player) || isDown(adventure, player)) return;
+    if (!isPlace(x, z) || !ownsSteed(adventure, player) || isDown(adventure, player) || isRiding(adventure, player)) return;
     // As it is, because right beside a rock a rounded place could lie in it.
-    const to = { x, z: z as number }, ride = rides.get(player), from = ride ?? player, most = SLACK + STEED_FAST * Math.min(QUIET, ride ? (adventure.now - ride.at) / 1000 : 0);
+    const to = { x, z: z as number }, ride = rides.get(player); if (ride && isTaken(adventure, player, ride)) return;
+    const from = ride ?? player, most = SLACK + STEED_FAST * Math.min(QUIET, ride ? (adventure.now - ride.at) / 1000 : 0);
     // It comes up beside whoever stands right at a wall or a tree, but not behind that.
     // No jumping ahead, no place where it couldn't stand, and through no wall.
     if (far(from, to) > most || !passable(land, to.x, to.z) || !(ride ? crosses(land, from, to) : land.reaches(from, to))) {
       // Their browser moved them by itself, so it has to hear where they are. Otherwise they would jump there only at their next step.
-      getOff(adventure, player, player.x, player.z);
+      if (ride) getOff(adventure, player, player.x, player.z); else adventure.carry(player, player.x, player.z, player.facing);
       adventure.news('steed', { back: true } satisfies SteedNews, player);
       return;
     }
     if (off === true) { getOff(adventure, player, to.x, to.z); return; }
-    rides.set(player, { ...to, way: typeof way === 'number' && Number.isFinite(way) ? round(way) : player.facing, at: adventure.now, left: GLIDES });
+    rides.set(player, { ...to, way: typeof way === 'number' && Number.isFinite(way) ? round(way) : player.facing, at: adventure.now, left: GLIDES, on: { x: player.x, z: player.z } });
   },
 };

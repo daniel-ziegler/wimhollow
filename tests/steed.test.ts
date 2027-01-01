@@ -39,5 +39,9 @@ it.each([
     go(200, way); expect(Math.hypot(game.position.x - at.x, game.position.z - at.z)).toBeLessThan(1.6);
   }
   expect(rode).toBeGreaterThan(100); expect(backs).toBe(0);
+  // A waystone, a horn or the way home takes a rider along, and nothing brings them back to where they rode.
+  steed.call(game); go(1500, { dx: 1, dz: 0 }); adventure.moveTo(you, x + 40, z + 40); const there = { x: you.x, z: you.z }; go(800, null);
+  for (const at of [you, game.position]) expect(Math.hypot(at.x - there.x, at.z - there.z)).toBeLessThan(0.1);
+  expect(steed.mode).toBe('free');
   clock.mockRestore();
 }, 60_000);
