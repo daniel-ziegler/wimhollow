@@ -22,6 +22,8 @@
 @keyframes picked-find { from { opacity: 0; transform: translateY(1.6rem) scale(.7); } }
 @media (max-width: 660px) {
   #hud:has(.unfold):has(.unfold) { #gathered { bottom: calc(var(--above) + 12px); padding: 0 10px; } &.unfolds #gathered > p:nth-last-child(n + 3) { display: none; } #gathered p.find { font-size: calc(.7rem * var(--big)); } }
+  /* Above the whistle's round button. */
+  .by-touch #hud:has(.unfold):has(#steed:not([hidden])) #gathered { margin-bottom: 46px; }
   /* Above the signs that stand over the tools. */
   #hud:has(.unfold):has(:is(#hotbar, #worn, #tracks) .call):not(.unfolds) #gathered { margin-bottom: 7.4rem; }
   .by-touch #hud:has(.unfold) #gathered { padding: 0 84px 0 10px; }

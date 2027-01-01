@@ -12,7 +12,7 @@ import { REST, APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, MAIN_MENU, OURS, WATCHES_
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
-import { REACH } from '../rules/config';
+import { PLAYER_RADIUS, REACH } from '../rules/config';
 import { wayAround } from '../rules/features/way';
 import { middleOf, PHASES } from '../rules/daytime';
 import { Alone, keepOwnLook, PLAIN } from './alone';
@@ -46,11 +46,14 @@ import { Mouse } from './mouse';
 import { askWimLines } from './wim-lines';
 import { HOME } from './home';
 import { isFor } from './keys';
+import { hands } from './hands';
 import { Hover } from './hover/hover';
 import { Recorder } from './playtest/recorder';
 import type { LookNews } from '../rules/features/look';
 import { hasWim } from '../rules/features/wim';
 import type { OutfitNews } from '../rules/features/outfits';
+import { RIDE, steed } from './steed/ride';
+import { solidRadius } from '../rules/things';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { isWaiting, standStill, whileWaiting } from './waiting';
 import { madeAhead, playedOn } from './land-ahead';
@@ -489,12 +492,22 @@ function reveal() {
   if (TRY ? query.get('show') === 'updated' : wasUpdated()) showUpdate();
 }
 
+/** The ground under the finger lies behind anything tall, such as a shrine. So a tap on one walks up to it, on the side where you are. */
+function toTapped(): boolean {
+  const on = hands.touch ? hover?.under(true) : null, thing = on?.key.startsWith('thing ') ? game.land.things.get(on.id) : undefined;
+  if (!thing || !adventuring || solidRadius(thing) <= 0) return false;
+  const { x, z } = game.position, far = Math.hypot(x - thing.x, z - thing.z) || 1, out = Math.max(0.8, solidRadius(thing) + PLAYER_RADIUS + 0.05);
+  if (far > out + 0.2) adventuring.walkTo({ x: thing.x + (x - thing.x) / far * out, z: thing.z + (z - thing.z) / far * out });
+  return true;
+}
+
 const input = new Input({
   canvas,
   ground: (x, y) => view.ground(x, y),
   axes: () => view.axes,
   // Into the middle of a pond or a rock there is none, and then people stop at its edge.
   around(from, to) { const at = wayAround(game.land, from, to, 14); return at.short && at.left! > 1.2 ? null : at; },
+  rides: () => steed.rides ? { x: steed.x, z: steed.z, stops: steed.speed ** 2 / (2 * RIDE.slows) } : null,
   zoom: factor => view.zoom(factor),
   turn(way) {
     // A world without a bar has nothing else for the wheel.
@@ -517,7 +530,7 @@ const input = new Input({
   second(x, z) { if (online) adventuring?.second(x, z); },
   tap(x, z) {
     if (!online) return false;
-    if (!hud.tool) return adventuring?.tap(x, z) ?? false;
+    if (!hud.tool) return (adventuring?.tap(x, z) ?? false) || toTapped();
     const tx = Math.floor(x), tz = Math.floor(z), there = game.land.objectAt(tx, tz);
     if (hud.tool === 'chop') {
       const from = game.position, tree = view.forest?.pick({ x, z });
