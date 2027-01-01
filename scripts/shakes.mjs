@@ -39,6 +39,14 @@ function sudden(part, way, pace) {
 
 const server = url || again ? null : await serveBuilt(), base = url ?? server?.url;
 const at = p => ({ x: p.x ?? p[0], y: p.y ?? p[1] });
+/** Swings, lets something happen in the middle of it, and waits until all of it is over. */
+async function into(it, what, rests = 1100) { for (let i = 0; i < 9; i++) { await it.page.mouse.down(); await it.tick(40 + i * 65 + (i % 3) * 420); await it.page.mouse.up(); await what(it, i); await it.tick(rests); } }
+/** Draws them hurt from one side, as if an enemy had hit. */
+const hurt = (page, i) => page.evaluate(i => { const { fight } = window.feelWatch; fight.hurts.set(fight.game.you, { at: performance.now(), dir: i * 1.3 }); }, i);
+/** Changes to another weapon, or back to the one that is tried. */
+const wears = (page, back) => page.evaluate(back => { const was = window.__weapon ??= window.feelWatch.fight.weapon, item = back ? was : was === 'moonsliver' ? 'willow_bow' : 'moonsliver'; dispatchEvent(new CustomEvent('quick-gear', { detail: { item }, cancelable: true })); }, back);
+/** What breaks something else off takes long, so only when it is asked for. */
+const ASKED = / in a (swing|right click|dash)$/;
 const ACTS = {
   resting: async ({ page, tick }) => {
     // First with the weapon on the back, then in the hand after a blow, and until it is on the back again.
@@ -59,6 +67,17 @@ const ACTS = {
   'right click while walking': async ({ page, tick }) => { for (const key of ['d', 'a']) { await page.keyboard.down(key); await tick(300); await page.mouse.down({ button: 'right' }); await tick(500); await page.mouse.up({ button: 'right' }); await tick(900); await page.keyboard.up(key); } await tick(500); },
   'dash into swings': async ({ page, tick }) => { for (const [key, wait] of [['d', 100], ['a', 260]]) { await page.keyboard.down(key); await tick(200); await page.keyboard.press('Space'); await tick(wait); await page.mouse.down(); await tick(900); await page.keyboard.press('Space'); await tick(900); await page.mouse.up(); await page.keyboard.up(key); await tick(1200); } },
   'dash into right click': async ({ page, tick }) => { await page.keyboard.down('d'); await tick(200); await page.keyboard.press('Space'); await tick(150); await page.mouse.down({ button: 'right' }); await tick(200); await page.mouse.up({ button: 'right' }); await tick(1000); await page.keyboard.up('d'); await tick(600); },
+  // What comes into the middle of a swing, each time a little later in it.
+  'dash in a swing': async it => { await into(it, async ({ page, tick }, i) => { const key = i % 2 ? 'a' : 'd'; await page.keyboard.down(key); await page.keyboard.press('Space'); await tick(300); await page.keyboard.up(key); }); },
+  'right click in a swing': async it => { await into(it, async ({ page, tick }) => { await page.mouse.down({ button: 'right' }); await tick(60); await page.mouse.up({ button: 'right' }); }, 1900); },
+  'swing in a right click': async ({ page, tick }) => { for (let i = 0; i < 8; i++) { await page.mouse.down({ button: 'right' }); await tick(40 + i * 75); await page.mouse.up({ button: 'right' }); await page.mouse.down(); await tick(500); await page.mouse.up(); await tick(1900); } },
+  'dash in a right click': async ({ page, tick }) => { for (let i = 0; i < 8; i++) { const key = i % 2 ? 'a' : 'd'; await page.mouse.down({ button: 'right' }); await tick(40 + i * 75); await page.mouse.up({ button: 'right' }); await page.keyboard.down(key); await page.keyboard.press('Space'); await tick(400); await page.keyboard.up(key); await tick(1900); } },
+  'pendant in a swing': async it => { await into(it, async ({ page }) => { await page.keyboard.press('Shift'); }, 1500); },
+  'another weapon in a swing': async it => { await into(it, async ({ page, tick }, i) => { await wears(page, i % 2); await tick(500); }, 900); },
+  'another weapon in a right click': async ({ page, tick }) => { for (let i = 0; i < 6; i++) { await page.mouse.down({ button: 'right' }); await tick(60 + i * 90); await page.mouse.up({ button: 'right' }); await wears(page, i % 2); await tick(1800); } },
+  'hurt in a swing': async it => { await into(it, ({ page }, i) => hurt(page, i)); },
+  'hurt in a right click': async ({ page, tick }) => { for (let i = 0; i < 8; i++) { await page.mouse.down({ button: 'right' }); await tick(40 + i * 75); await page.mouse.up({ button: 'right' }); await hurt(page, i); await tick(1900); } },
+  'hurt in a dash': async ({ page, tick }) => { for (let i = 0; i < 6; i++) { const key = i % 2 ? 'a' : 'd'; await page.keyboard.down(key); await tick(100); await page.keyboard.press('Space'); await tick(30 + i * 50); await hurt(page, i); await tick(400); await page.keyboard.up(key); await tick(900); } },
   // Each blow goes another eighth of the way round.
   'all around': async ({ page, tick }, me) => { await page.mouse.down(); for (let i = 0; i < 16; i++) { const a = i / 8 * Math.PI * 2; await page.mouse.move(me.x + Math.cos(a) * 180, me.y + Math.sin(a) * 180); await tick(420); } await page.mouse.up(); await tick(900); },
 };
@@ -86,7 +105,7 @@ async function play(weapon) {
   await tick(1500);
   const me = at(await page.evaluate(() => window.feelWatch.me()));
   for (const [name, act] of Object.entries(ACTS)) {
-    if (acts && !acts.includes(name)) continue;
+    if (acts ? !acts.includes(name) : ASKED.test(name)) continue;
     await page.mouse.move(me.x + 200, me.y + 10); await tick(600);
     await page.evaluate(() => { const { limbs } = window.feelWatch; limbs.seen.length = 0; limbs.on = true; });
     await act(it, me);
@@ -96,7 +115,7 @@ async function play(weapon) {
   }
   await it.close();
 }
-if (again) for (const weapon of weapons) for (const name of Object.keys(ACTS)) { if (acts && !acts.includes(name)) continue; note(weapon, name, JSON.parse(readFileSync(`${out}/${weapon}-${name.replaceAll(' ', '-')}.json`))); }
+if (again) for (const weapon of weapons) for (const name of Object.keys(ACTS)) { if (acts ? !acts.includes(name) : ASKED.test(name)) continue; note(weapon, name, JSON.parse(readFileSync(`${out}/${weapon}-${name.replaceAll(' ', '-')}.json`))); }
 const queue = again ? [] : [...weapons]; await Promise.all([0, 1, 2].map(async () => { for (let w; (w = queue.shift());) await play(w).catch(error => { console.log(`BROKE  ${w}: ${error.message.split('\n')[0]}`); process.exitCode = 1; }); }));
 server?.close();
 for (const weapon of weapons) {

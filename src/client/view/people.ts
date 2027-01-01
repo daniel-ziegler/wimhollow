@@ -158,15 +158,19 @@ const settles = new WeakMap<THREE.Object3D, Settle>(), LOOSE = new THREE.Object3
 /** Most of the way from one move into the next takes so long, in milliseconds. */
 const SETTLES = 28;
 /** Where each hand was seen last, from the body. A curved arm takes over from the usual one there, and its hand goes to the bow within a few pictures. sleeved: it was the curved one. */
-const lands = new WeakMap<THREE.Object3D, { at: THREE.Vector3; off: THREE.Vector3; left: number; sleeved: boolean }>();
-function comesFrom(arm: THREE.Object3D, hand: THREE.Vector3) {
+const lands = new WeakMap<THREE.Object3D, { at: THREE.Vector3; off: THREE.Vector3; left: number; sleeved: boolean; /** Where the pose itself had it last. */ goal: THREE.Vector3 }>();
+/** No draw and no release moves the hand at the string faster than this, in a 42nd of a person a millisecond, nor does a smaller step show. Whatever does is a shot, a dash or a leap that broke the last one off, and the hand goes there softly. */
+const SNATCHES = { by: 1.1, least: 7 };
+function comesFrom(arm: THREE.Object3D, hand: THREE.Vector3, /** Whether it is the one at the string. */ draws = false) {
   const was = passing.alone ? null : lands.get(arm); if (!was) return;
   if (!was.sleeved) { was.sleeved = true; was.off.copy(was.at).sub(hand); was.left = 1; }
+  else if (draws && was.goal.distanceTo(hand) > Math.max(SNATCHES.least, SNATCHES.by * passing.took * 1000)) { was.off.copy(was.at).sub(hand); was.left = 1; }
+  was.goal.copy(hand);
   was.left *= Math.exp(-passing.took * 1000 / SETTLES); if (was.left > 0.01) hand.addScaledVector(was.off, was.left);
 }
 /** After everyone is posed. hand: where a curved arm has it, if that is the one that shows. */
 function landed(arm: THREE.Object3D, hand: THREE.Vector3 | null, side: 1 | -1) {
-  let was = lands.get(arm); if (!was) lands.set(arm, was = { at: new THREE.Vector3(), off: new THREE.Vector3(), left: 0, sleeved: true });
+  let was = lands.get(arm); if (!was) lands.set(arm, was = { at: new THREE.Vector3(), off: new THREE.Vector3(), left: 0, sleeved: true, goal: new THREE.Vector3() });
   if (hand) was.at.copy(hand); else { was.at.set(FIST[0] * side, FIST[1], FIST[2]).multiply(arm.scale).applyQuaternion(arm.quaternion).add(arm.position); was.sleeved = false; }
 }
 /** How long the last picture took and what time it is, in seconds, for everything here that goes on from the picture before. */
@@ -317,7 +321,7 @@ function meet(shoulder: THREE.Vector3, hand: THREE.Vector3, elbow: THREE.Vector3
 /** Draws a bow with one whole arm: the hand is at `to`, and the elbow behind it in line with the arrow, or ahead of it on the way back. `back` points from the target to the archer. much: how much of the way it has gone there from where the arm hangs. */
 function drawWith(arm: THREE.Object3D, sleeve: Sleeve, to: THREE.Vector3, back: THREE.Vector3, up: THREE.Vector3, [ahead, high, behind = 0]: readonly [ahead: number, high: number, behind?: number], much: number, folds: number, open: number, time: number) {
   let bends = bending.get(arm); if (!bends) bending.set(arm, bends = { way: new THREE.Vector3(), at: -1 });
-  handAt.set(...FIST).multiply(arm.scale).applyQuaternion(arm.quaternion).add(arm.position).lerp(to, much); comesFrom(arm, handAt);
+  handAt.set(...FIST).multiply(arm.scale).applyQuaternion(arm.quaternion).add(arm.position).lerp(to, much); comesFrom(arm, handAt, true);
   const shoulder = shoulderAt.copy(arm.position).lerp(bent(fold3.set(-SHOULDER[0] * (1 + OPENS.shoulders * open), SHOULDER[1], SHOULDER[2] - OPENS.back * open), folds), much);
   // Low it hangs under the hand, and high it is a little above the arrow.
   elbowAt.copy(back).addScaledVector(up, -0.75 + 1.02 * high).normalize().multiplyScalar(ELBOW.long).addScaledVector(back, ahead / SIZE).add(handAt); elbowAt.z -= behind * ELBOW.long;

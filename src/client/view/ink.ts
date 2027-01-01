@@ -365,10 +365,11 @@ const leanOf = (shape: THREE.BufferGeometry) => { let lean = leans.get(shape); i
 let leaner = 0;
 
 /** The group that a Batch draws in. */
-class Copies extends THREE.Group { constructor(readonly batch: Batch) { super(); } }
+class Copies extends THREE.Group { constructor(readonly batch: Batch) { super(); this.visible = false; } }
 
 /** Many copies of one shape, each with its line and shadow. Only the copies that show in the picture are drawn. */
 export class Batch {
+  /** Hidden while it has no copies, because every picture goes through all that isn't, and hundreds wait for something that isn't there now. Who hides it for another reason does so after `place`. */
   readonly group: THREE.Group = new Copies(this);
   private meshes: THREE.InstancedMesh[] = [];
   /** The place of every copy, also of those that are off the picture now. */
@@ -393,8 +394,10 @@ export class Batch {
   /** ids: the numbers of the things that these are, in the same order, so that the one you can use gets its white line. */
   place(places: readonly THREE.Matrix4[], ids: readonly number[] = []) {
     this.ids = ids;
+    if (!places.length && !this.count) return;
     if (this.all.length < places.length * 16) this.grow(Math.max(16, places.length * 2));
     places.forEach((m, i) => m.toArray(this.all, i * 16));
+    if (!places.length !== !this.count) this.group.visible = places.length > 0;
     this.count = places.length;
     this.moved = true; this.measured = false;
   }

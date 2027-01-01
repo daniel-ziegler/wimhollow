@@ -150,9 +150,12 @@ function build(game: Game, BODY: Body, walkers: readonly Walker[], steed: Steed,
 
   /** Whoever rides: they follow the back of the animal a moment late, lean into its turns and give with every stride. */
   const bounce = new Spring(0, 24, 0.5), nods = new Spring(0, 13, 0.55), sways = new Spring(0, 10, 0.6); let seatWas = 1.2, seatFast = 0;
-  const hand = [new V3(), new V3()];
+  const hand = [new V3(), new V3()]; let rises = false;
   function ride(dt: number) {
     const me = who(); if (!me) return;
+    // Called in the middle of a blow, it lifts them as they stand there, and turns them from that and not from the way they walked.
+    if (steed.mode === 'up' && !rises && me.pose?.turn !== undefined) steed.from.facing = me.pose.turn;
+    rises = steed.mode === 'up';
     if (!steed.rides) { if (holds > 0) { me.pose = null; } holds = 0; return; }
     const { mode, t, seat, stride: p, gallop: g, moves: m } = steed, low = seat.y - SIT, r = m * g, w = m * (1 - g);
     const v = (seat.y - seatWas) / max(dt, 0.004); seatWas = seat.y; const push = clamp((v - seatFast) / max(dt, 0.004), -40, 40); seatFast = v;
