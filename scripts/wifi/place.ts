@@ -9,6 +9,7 @@ import { comerOf } from '../../src/rules/features/feel-try';
 import { grudgesOf } from '../../src/rules/features/grudges';
 import { endToad, toadOf, wakeToad } from '../../src/rules/features/toad';
 import { LANDS, WORLDS } from '../../src/rules/lands';
+import { giveSteed } from '../../src/rules/features/steed';
 import { Room } from '../../src/server/room';
 
 /** Each way, in milliseconds: always so long, up to so much more by chance, and every so often (from, to) nothing comes for a while (from, to) and then all of it at once. */
@@ -54,6 +55,8 @@ export function place({ now, later }: Clock, lineOf: (nth: number) => Line, seed
       room.step(); const toad = toadOf(adventure);
       truth.push({ at: now(), people: people().map(p => [p.id, p.x, p.z, isDown(adventure, p) ? 1 : 0]), foes: [...impsIn(adventure).values()].map(i => [i.id, i.x, i.z, i.state, i.hp]), bosses: [...bossesOf(adventure).map((b): Truth['bosses'][number] => [b.kind, b.x, b.z, b.act, b.health]), ...(toad ? [['wartlock', toad.x, toad.z, toad.act, toad.health] as Truth['bosses'][number]] : [])] });
     },
+    /** Everybody gets a Spirit Mount. */
+    mount() { for (const p of people()) giveSteed(adventure, p); },
     /** Everybody else goes, and these come. */
     meet(text: string) {
       for (const imp of [...impsIn(adventure).values()]) removeImp(adventure, imp);

@@ -1,12 +1,16 @@
 // "npm run wifi -- --sim": the same without browsers. Four people with the game's own code for what a browser believes, on a clock that goes the same way each time. A minute of fighting takes a few seconds.
 import { fightOf } from '../../src/client/fight';
 import { Game } from '../../src/client/game';
-import { STEP_MS } from '../../src/rules/config';
+import { DASH, STEP_MS } from '../../src/rules/config';
 import { WORLDS } from '../../src/rules/lands';
 import type { ServerMessage } from '../../src/rules/protocol';
 import { place, type Line } from './place';
 
 const PICTURE = 1000 / 60;
+/** What they do together without enemies: walk side by side, dash as they go, or ride the Spirit Mount. */
+const WAYS = ['walk', 'dash', 'ride'];
+/** A ride, as client/steed/ride.ts goes: this fast at most, it tells where it is this often, and then it drops its rider. */
+const RIDES = { fast: 8.1, tells: 400, lasts: 9000, drops: 450, rests: 2500 };
 export function simulate({ lines, meets, seconds, builds, seed = 7, touch = false }: { lines: Line[]; meets: string; seconds: number; builds: string[]; seed?: number; touch?: boolean }) {
   let now = 1e12, luck = seed * 31 + 5; const random = () => { luck = (luck * 16807) % 2147483647; return luck / 2147483647; };
   const mail: { at: number; n: number; go: () => void }[] = []; let n = 0;
@@ -18,14 +22,37 @@ export function simulate({ lines, meets, seconds, builds, seed = 7, touch = fals
     // Their own clock has nothing to do with the server's.
     const off = 1e12 - 5000 - nth * 777, local = () => now - off, rows: object[] = [];
     const game: Game = new Game(WORLDS.isles, m => { line.message(JSON.stringify(m)); return true; }, true), fight = fightOf(game);
-    line = it.connect(text => { const m = JSON.parse(text) as ServerMessage; game.receive(m, local()); if (m.t === 'welcome') fight.welcome(); if (m.t === 'news' && m.feature === 'combat') fight.receive(m.news, local()); }, (code, said) => ends.push(`${code} ${said}`));
+    line = it.connect(text => { const m = JSON.parse(text) as ServerMessage; game.receive(m, local()); if (m.t === 'welcome') fight.welcome(); if (m.t === 'news' && m.feature === 'steed' && 'back' in (m.news as object)) ends.push(`refused ${nth}`); if (m.t === 'news' && m.feature === 'combat') fight.receive(m.news, local()); }, (code, said) => ends.push(`${code} ${said}`));
     const send = (what: object) => line.message(JSON.stringify(what));
     send({ t: 'hello', name: ['Ada', 'Ben', 'Cleo', 'Dan'][nth] });
     const far = builds[nth % builds.length] === 'archer' || builds[nth % builds.length] === 'healer' ? 5 : 1.5;
-    let way = { dx: 0, dz: 0 }, thinks = 0, stroll = 0;
+    let way = { dx: 0, dz: 0 }, thinks = 0, stroll = 0, dashed = 0, dashes = 0, heads: number | null = null;
+    const mount = { on: false, since: 0, told: -1e9, x: 0, z: 0, off: false }; let centre: { x: number; z: number } | null = null;
+    /** Around in a circle, all of them side by side, standing still now and then. */
+    const goes = (t: number, me: { x: number; z: number }) => {
+      /* Here there is room on all sides. */ centre ??= { x: it.truth.at(-1)!.people[0]![1] + 0.5, z: it.truth.at(-1)!.people[0]![2] - 2 };
+      const turn = (now - 1e12) / 1000 * 2.4, r = 2.4 + nth * 0.3, rests = (now - 1e12) % 9000 > 7500;
+      if (meets === 'ride') {
+        const done = t - mount.since;
+        if (!mount.on && done > RIDES.rests) { mount.on = true; mount.off = false; mount.since = t; mount.x = me.x; mount.z = me.z; mount.told = -1e9; heads = Math.atan2(me.x - centre.x, me.z - centre.z); }
+        if (mount.on) {
+          // It takes a second to be fast, goes around, and stops for a moment on its way.
+          const lasts = t - mount.since, still = lasts > 4500 && lasts < 5500, pace = mount.off ? 3 : still ? 0 : RIDES.fast * Math.min(1, (lasts > 5500 ? lasts - 5500 : lasts) / 800), far = pace * PICTURE / 1000;
+          const out = Math.hypot(mount.x - centre.x, mount.z - centre.z), to = Math.atan2(centre.x - mount.x, centre.z - mount.z) + (out > 2.6 ? 1.1 : 1.9), off = Math.atan2(Math.sin(to - heads!), Math.cos(to - heads!)); heads! += Math.max(-3.3, Math.min(3.3, off * 6)) * PICTURE / 1000;
+          mount.x += Math.sin(heads!) * far; mount.z += Math.cos(heads!) * far;
+          if (!mount.off && lasts > RIDES.lasts) { mount.off = true; mount.told = t; send({ t: 'ask', feature: 'steed', ask: { x: mount.x, z: mount.z, way: heads } }); }
+          if (mount.off && lasts > RIDES.lasts + RIDES.drops) { mount.on = false; mount.since = t; send({ t: 'ask', feature: 'steed', ask: { off: true, x: mount.x, z: mount.z } }); }
+          else if (!mount.off && t - mount.told >= RIDES.tells) { mount.told = t; send({ t: 'ask', feature: 'steed', ask: { x: mount.x, z: mount.z, way: heads } }); }
+        }
+        way = { dx: 0, dz: 0 }; return;
+      }
+      const at = { x: centre.x + Math.sin(turn) * r, z: centre.z + Math.cos(turn) * r }, dx = at.x - me.x, dz = at.z - me.z, gap = Math.hypot(dx, dz);
+      way = rests || gap < 0.15 ? { dx: 0, dz: 0 } : { dx: dx / gap, dz: dz / gap };
+      if (meets === 'dash' && !rests && t - dashed > 4500 + nth * 130) { dashed = t; dashes = 1; }
+    };
     return { rows, game, fight, send, ready: () => builds[nth % builds.length] !== 'bare' && send({ t: 'ask', feature: 'testing', ask: { build: builds[nth % builds.length] } }), picture(records: boolean) {
       const t = local(), me = game.position;
-      if (records && t > thinks) {
+      if (records && WAYS.includes(meets)) goes(t, me); else if (records && t > thinks) {
         thinks = t + 120 + random() * 80;
         const foe = [...fight.imps.values()].filter(i => i.hp > 0 && i.state !== 'dead').sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0], at = foe ?? [...it.truth.at(-1)!.bosses].map(b => ({ x: b[1], z: b[2] }))[0];
         if (at) {
@@ -36,14 +63,14 @@ export function simulate({ lines, meets, seconds, builds, seed = 7, touch = fals
           if (gap < far + 1.5) { fight.want(t, true); const ask = fight.punch(t, at); if (ask) { game.hurry(); send({ t: 'ask', feature: 'combat', ask }); } }
         } else way = { dx: 0, dz: 0 };
       }
-      game.advance(t, PICTURE, () => (way.dx || way.dz ? way : null)); fight.frame(t, PICTURE);
-      if (records) rows.push({ at: now, waits: { all: game.waits, foes: fight.waits }, me: [game.drawnAt.x, game.drawnAt.z], friends: [...game.people.values()].filter(p => p.id !== game.you).map(p => [p.id, p.shown.x, p.shown.z, fight.down.has(p.id) ? 1 : 0]), foes: [...fight.imps.values()].filter(i => i.state !== 'dead').map(i => [i.id, i.x, i.z, i.state, i.hp, i.flung ? 1 : 0]), boss: null });
+      game.advance(t, PICTURE, () => (dashes && dashes <= DASH.steps.length ? { ...way, dash: dashes++ } : way.dx || way.dz ? way : null)); fight.frame(t, PICTURE);
+      if (records) rows.push({ at: now, waits: { all: game.waits, foes: fight.waits }, me: mount.on ? [mount.x, mount.z] : [game.drawnAt.x, game.drawnAt.z], friends: [...game.people.values()].filter(p => p.id !== game.you).map(p => [p.id, p.shown.x, p.shown.z, fight.down.has(p.id) ? 1 : 0]), foes: [...fight.imps.values()].filter(i => i.state !== 'dead').map(i => [i.id, i.x, i.z, i.state, i.hp, i.flung ? 1 : 0]), boss: null });
     } };
   });
   let steps = 0, records = false; const from = now;
   const run = (ms: number) => { for (const until = now + ms; now < until;) { now += PICTURE; post(); while (now - from >= (steps + 1) * STEP_MS) { steps++; it.step(); } for (const p of people) p.picture(records); } };
-  run(500); for (const p of people) p.ready(); run(1500); it.meet(meets); it.slow(); run(300); records = true;
+  run(500); for (const p of people) p.ready(); run(1500); if (!WAYS.includes(meets)) it.meet(meets); else if (meets === 'ride') it.mount(); it.slow(); run(300); records = true;
   // Others come once these have fallen.
-  for (let t = 0; t < seconds; t++) { run(1000); if (!it.truth.at(-1)!.foes.some(f => f[3] !== 'dead') && !it.truth.at(-1)!.bosses.length) it.meet(meets); }
+  for (let t = 0; t < seconds; t++) { run(1000); if (!WAYS.includes(meets) && !it.truth.at(-1)!.foes.some(f => f[3] !== 'dead') && !it.truth.at(-1)!.bosses.length) it.meet(meets); }
   return { lines, ids: people.map(p => p.game.you), seen: people.map(p => p.rows), truth: it.truth, stops: it.stops, ends };
 }

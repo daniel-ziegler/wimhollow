@@ -49,3 +49,19 @@ it('keeps your own walking exact and others smooth with 80 to 200 ms of delay ea
   // Walking covers 0.073 tiles a frame. A jump would be several times that.
   expect(biggest).toBeLessThan(0.3);
 });
+
+it('shows friends at an even pace when their steps come two at once, and never on the way through a door', () => {
+  const game = new Game('valley-1', () => true), person = (id: number, x: number) => ({ id, name: `${id}`, look: 0, x, z: 20, facing: 0 });
+  game.receive({ t: 'welcome', you: 1, tick: 0, players: [person(1, 20), person(2, 20)], objects: [] } as never, 0);
+  const friend = game.people.get(2)!, steps: number[] = []; let x = 20, was = 20;
+  for (let now = 10; now < 4000; now += 10) {
+    const tick = now / 50;
+    // None in one tick, two in the next. Then the door, in the middle of the walk.
+    if (tick % 2 === 0) { x += tick === 60 ? 30 : 0.44; game.receive({ t: 'tick', tick, moved: [[2, x, 20, 0]] } as never, now); }
+    game.advance(now, 10, () => null);
+    steps.push(friend.shown.x - was); was = friend.shown.x;
+  }
+  const walks = steps.slice(60, 290); expect(Math.min(...walks)).toBeGreaterThan(0.03); expect(Math.max(...walks)).toBeLessThan(0.06);
+  // One leap, and nothing in between.
+  expect(steps.filter(s => s > 0.1 && s < 29)).toEqual([]); expect(steps.filter(s => s >= 29)).toHaveLength(1);
+});

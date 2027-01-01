@@ -12,7 +12,7 @@ import { judge, table } from './wifi/judge.mjs';
 const given = process.argv.slice(2), take = (name, or) => { const at = given.indexOf(`--${name}`); return at < 0 ? or : given.splice(at, 2)[1]; };
 const sim = given.includes('--sim') && given.splice(given.indexOf('--sim'), 1).length > 0;
 const lines = take('lines', 'normal,normal,bad,drops').split(','), meets = take('meet', 'imp*6,cub*4,whirl*2'), seconds = Number(take('seconds', 40)), out = take('out', '/tmp/wifi'), builds = take('builds', 'damage,tank,healer,archer').split(',');
-if (given.length) { console.log('npm run wifi -- [--sim] [--lines normal,normal,bad,drops] [--meet "imp*6,cub*4" or knightshift, snufferer, seamantis, bellwether, wartlock] [--seconds 40] [--builds damage,tank,healer,archer] [--out folder]'); process.exit(2); }
+if (given.length) { console.log('npm run wifi -- [--sim] [--lines normal,normal,bad,drops] [--meet "imp*6,cub*4" or knightshift, snufferer, seamantis, bellwether, wartlock, or with --sim walk, dash, ride] [--seconds 40] [--builds damage,tank,healer,archer] [--out folder]'); process.exit(2); }
 mkdirSync(out, { recursive: true });
 // Beside the scripts, so that it finds what is installed.
 const folder = mkdtempSync(fileURLToPath(new URL('./wifi/.made-', import.meta.url))), file = join(folder, 'server.mjs');
