@@ -27,6 +27,7 @@
     "places": "node scripts/places.mjs",
     "ways": "node scripts/ways.mjs",
     "balance": "node scripts/balance/run.mjs",
+    "balance:loops": "node scripts/balance/run.mjs --loops",
     "balance:league": "node scripts/balance/run.mjs --league",
     "balance:read": "node scripts/balance/run.mjs --read",
     "balance:roster": "node scripts/balance/run.mjs --roster",
