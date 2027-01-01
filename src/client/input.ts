@@ -1,4 +1,5 @@
 import { keysDown } from './pace';
+import { steering } from './steed/steering';
 import { stripAt } from './ui/sideways';
 import { wheelTurns } from './ui/wheel';
 import type { Body, Move } from '../rules/land';
@@ -132,9 +133,11 @@ export class Input {
 
   /** The direction for the next step, or null to stand still. */
   direction(from: Body): Move | null {
+    steering.by = null; steering.at = performance.now();
     let right = 0, down = 0;
     for (const code of this.held) { right += KEYS[code]![0]; down += KEYS[code]![1]; }
     if (right || down) {
+      steering.by = { keys: `${right},${down}` };
       // The camera looks at the land corner-on, so "up" on the screen is diagonal in the world.
       const on = this.o.axes();
       return unit(on.right.x * right + on.down.x * down, on.right.z * right + on.down.z * down);
@@ -142,6 +145,7 @@ export class Input {
     if (this.press?.walks && !this.press.pinched && performance.now() - this.press.since > HOLD_MS) {
       const pointer = this.pointers.get(this.press.id);
       if (!pointer) return null;
+      steering.by = { x: pointer.x, y: pointer.y };
       const at = this.o.ground(pointer.x, pointer.y);
       return Math.hypot(at.x - from.x, at.z - from.z) > 0.35 ? unit(at.x - from.x, at.z - from.z) : null;
     }

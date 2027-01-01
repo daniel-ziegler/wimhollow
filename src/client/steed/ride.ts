@@ -2,6 +2,7 @@
 import type { Game } from '../game';
 import { CLIMB_BRIDGE, fromMountain } from '../../rules/mountain';
 import { around, onBridge, passable, STEED_FAST } from '../../rules/steed';
+import { Follows } from './paths';
 import { footingAt } from '../view/forest/soil';
 
 const { PI, sin, cos, min, max, abs, exp, hypot, atan2 } = Math;
@@ -71,6 +72,7 @@ export class Steed {
   private walks = { x: 0, z: 0 }; private last: { x: number; z: number } | null = null;
   private way = { dx: 0, dz: 0, at: -1e9 };
   private told = 0;
+  /** On a path it takes the curves by itself. */ private readonly follows = new Follows();
 
   /** The leap over small rocks that it is in: from where to where, how high, and how far it has come, from 0 to 1. */
   jump: { x: number; z: number; tx: number; tz: number; high: number; takes: number; u: number } | null = null;
@@ -110,7 +112,8 @@ export class Steed {
     this.here = clamp(this.here + (this.mode === 'up' || this.mode === 'on' || this.mode === 'shown' ? dt / RIDE.rises * 1.15 : -dt / RIDE.fades)); this.pop.go(1, dt);
     if (this.mode === 'free') { const { x, z } = game.drawnAt, k = 1 - exp(-dt * 14); if (this.last) { this.walks.x += (clamp((x - this.last.x) / dt, -9, 9) - this.walks.x) * k; this.walks.z += (clamp((z - this.last.z) / dt, -9, 9) - this.walks.z) * k; } this.last = { x, z }; if (!this.here) return; } else this.last = null;
     let want = { x: 0, z: 0 }, much = 0;
-    if ((this.mode === 'on' || this.mode === 'up') && !this.leaving && performance.now() - this.way.at < 160) { const { dx, dz } = this.way; much = min(1, hypot(dx, dz)); if (much > 0.05) want = across(land, this.x, this.z, { x: dx, z: dz }); else much = 0; }
+    if ((this.mode === 'on' || this.mode === 'up') && !this.leaving && performance.now() - this.way.at < 160) { const { dx, dz } = this.way; much = min(1, hypot(dx, dz)); if (much > 0.05) { const along = this.follows.go(land, this, { x: dx, z: dz }); want = across(land, this.x, this.z, along); this.follows.went(want, want !== along); } else much = 0; }
+    if (!much) this.follows.stop();
     if (this.jump) { this.leap(dt); this.finish(game, dt); return; }
     // As it comes up it turns at once to wherever someone wants to go.
     if (much && this.mode === 'up') this.facing = wrap(this.facing + wrap(atan2(want.x, want.z) - this.facing) * (1 - exp(-dt * 14)));
