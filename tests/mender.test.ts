@@ -4,6 +4,7 @@ import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { FEATURES } from '../src/rules/features';
 import { hasMet, menderStage } from '../src/rules/features/mender';
 import { giveLight, hasLight } from '../src/rules/features/mist';
+import { layGlowcaps } from '../src/rules/features/sprouts';
 import { LANDS, STAYED, WORLDS, type LandName } from '../src/rules/lands';
 import { FAVOR, hasMender, MENDER_AT, statueSpot, WAY_TO_HER, YARN_AT } from '../src/rules/mender';
 import { LESSONS } from '../src/rules/patch-ways';
@@ -12,9 +13,9 @@ import type { ServerMessage } from '../src/rules/protocol';
 import { World, type Player } from '../src/rules/world';
 
 type Spot = { x: number; z: number };
-function begin(name: LandName = WORLDS.divided) {
+function begin(name: LandName = WORLDS.divided, gear = false) {
   const told: { to: Player | undefined; message: ServerMessage }[] = [], keep = () => {}, world = new World(LANDS[name]());
-  const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => 1e12, random: () => 0.5, tell: (message, to) => { told.push({ message, to }); }, cleared: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, true);
+  const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => 1e12, random: () => 0.5, tell: (message, to) => { told.push({ message, to }); }, cleared: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, true, gear);
   FEATURES.mender.open!(adventure);
   const join = (id: string) => { const p = world.join(id, 0, { x: MENDER_AT.x, z: MENDER_AT.z - 40, facing: 0 }); adventure.joined(p); return p; };
   const ask = (p: Player, at: Spot, what: Record<string, unknown>) => { adventure.moveTo(p, at.x, at.z); FEATURES.mender.ask!(adventure, p, what); };
@@ -41,6 +42,23 @@ describe('the Mender', () => {
     expect([hasLight(adventure, ada), menderStage(adventure, ada), adventure.bag(ada).glowcap ?? 0]).toEqual([true, 'done', 0]);
     expect([hasLight(adventure, ben), menderStage(adventure, ben)]).toEqual([false, 'sent']);
   });
+  it('has enough glowcaps around her for a large group, and for a friend who comes when all are picked', () => {
+    const { adventure, join, ask } = begin(WORLDS.divided, true), by = { x: MENDER_AT.x + 3, z: MENDER_AT.z + 1 };
+    layGlowcaps(adventure);
+    const near = () => adventure.thingsOf('pickup').filter(t => t.state.item === 'glowcap' && Math.hypot(t.x - MENDER_AT.x, t.z - MENDER_AT.z) < 100);
+    const meets = (id: string) => { const p = join(id); adventure.remember(`mender:${adventure.key(p)}`, 'sent'); ask(p, by, { met: true }); YARN_AT.forEach((at, yarn) => ask(p, at, { yarn })); return p; };
+    const group = Array.from({ length: 13 }, (_, i) => meets(`Friend ${i}`)), count = near().length;
+    expect(count).toBeGreaterThanOrEqual(8);
+    // Alone, what somebody picked and no longer has doesn't come back to them.
+    const [first] = group; FEATURES.gathering.use!.pickup!(adventure, first!, near()[0]!); adventure.take(first!, { glowcap: adventure.bag(first!).glowcap ?? 0 });
+    ask(first!, by, { gives: true });
+    expect(hasLight(adventure, first!)).toBe(false);
+    for (let i = 1; i < 60 && near().length; i++) FEATURES.gathering.use!.pickup!(adventure, group[i % group.length]!, near()[0]!);
+    expect(near()).toEqual([]);
+    const late = meets('Late');
+    for (const p of [...group, late]) ask(p, by, { gives: true });
+    expect([...group, late].filter(p => !hasLight(adventure, p))).toEqual([]);
+  }, 60_000);
   it('asks nothing of people who have a light from before, and the temple gives none any more', () => {
     const { adventure, join, ask } = begin(), ada = join('Ada'), ben = join('Ben'), by = { x: MENDER_AT.x + 3, z: MENDER_AT.z + 1 };
     giveLight(adventure, ada); adventure.remember(`mender:${adventure.key(ada)}`, 'sent');
