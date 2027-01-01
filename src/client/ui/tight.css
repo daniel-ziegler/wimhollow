@@ -12,7 +12,7 @@
 /* The bar for building stands clear of the tab of the inventory. */
 @media (min-width: 661px) { #hud:has(.unfold):not(.unfolds) #build { margin-bottom: .75rem; } }
 /* ---- shops ---- On a phone the tools would lie over their corner. */
-@media (max-width: 660px) { #hud.one-bar:has(:is(#weapon-maps, #wares):not([hidden])) #worn .kit { visibility: hidden; } }
+@media (max-width: 660px) { #hud.one-bar:has(:is(#weapon-maps, #wares, #riddle):not([hidden])) #worn .kit { visibility: hidden; } }
 /* ---- an open chest ---- Nothing to fight with, and nothing to pack up, shows around it. */
 .by-touch #hud.below-chest :is(#punch, #dash, .ability, #remove-sign) { visibility: hidden; }
 @media (max-width: 380px) { #hud#hud#hud#hud#hud#hud.small-bag #bag .crate { > header button:not(.shut) { padding-inline: .4rem; font-size: .68rem; } > header h2 { font-size: .9rem; } } }
