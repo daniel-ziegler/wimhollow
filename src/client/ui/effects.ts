@@ -5,6 +5,7 @@ import { RUN, STEP_MS } from '../../rules/config';
 import { SIMMER } from '../../rules/features/simmer';
 import { MOMENT } from '../../rules/features/between';
 import { SHELTER } from '../../rules/features/combat';
+import { PLAIN } from '../../rules/features/casts';
 import { CALLS, LIFE, LIGHTNING, THROW } from '../../rules/features/elements';
 import { TWICE } from '../../rules/features/way-numbers';
 import { FINALE } from '../../rules/features/finale';
@@ -152,7 +153,7 @@ export function chainEffects({ does, spell, elements = [], might }: NonNullable<
     case 'stores': return [{ when: { nth: CHAIN.jar, of: 'trigger' }, does: { k: 'chain', by: CHAIN.stored * power } }];
     // One sentence for what it is, and whatever else it does in short. All of them go to the nearest enemy, see aim() in features/chains.ts.
     case 'casts': switch (spell) {
-      case 'spirit': return [casts('spirit_bolt', THROW.damage, power), ...stacks];
+      case 'spirit': return [casts('spirit_bolt', THROW.damage * (elements.length ? 1 : PLAIN), power), ...stacks];
       case 'fireball': return [casts('fireball_patch', THROW.damage, power), { does: { k: 'splash', much: THROW.near * power, within: THROW.blast, state: 'fire', many: round(might ?? 1) } }];
       case 'bolt': return [casts('bolt_patch', THROW.damage, power), { does: { k: 'splash', much: THROW.near * power, more: LIGHTNING.jumps, within: LIGHTNING.reach } }];
       case 'heals': return [{ does: { k: 'spell', item: 'healing_patch', does: { k: 'heal', much: LIFE.heals * power } }, to: 'needy' }, { does: { k: 'heal', much: LIFE.health }, to: 'same', over: LIFE.health * LIFE.every }];
