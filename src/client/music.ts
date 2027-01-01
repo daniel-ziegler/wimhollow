@@ -76,7 +76,14 @@ class Music {
   /** Fades out for that, and in again after it. */
   rest(rests: boolean) {
     this.rests = rests;
-    if (this.audio) this.out.gain.setTargetAtTime(rests ? 0 : LOUD, this.audio.currentTime, rests ? 0.35 : 1);
+    if (this.audio) this.out.gain.setTargetAtTime(rests ? 0 : LOUD * this.soft, this.audio.currentTime, rests ? 0.35 : 1);
+  }
+  /** How much of its loudness is left beside something quiet that is to be heard, such as the Mender's humming. 1 is all. */
+  private soft = 1;
+  soften(soft: number) {
+    if (Math.abs(soft - this.soft) < 0.01 && soft !== 1 || soft === this.soft) return;
+    this.soft = soft;
+    if (this.audio && !this.rests) this.out.gain.setTargetAtTime(LOUD * soft, this.audio.currentTime, 0.8);
   }
   private busy = false;
   /** The place that you are in and don't hear yet, and since when. */

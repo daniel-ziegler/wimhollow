@@ -9,6 +9,8 @@ export const MEANT = [
   ['A slash that flies is pointed at both ends, and fullest in its middle', 'the trail of a blade folds over itself where the blade turns, with its sliders at their highest. The shader itself is gone before the strip ends', .1, 'Silver Sword, sliders at their highest'],
   ['vec2 p = vGround; vec4 g = ground(p)', 'the land, which goes on in the next piece'],
   ['The sea lies a little lower than the river', 'the sea, which goes on in the next piece'],
+  ['a little past the edge of the land, or single points of it show in a row', 'the waves on the sand, which go on in the next piece'],
+  ['(vLit.y > .5 ? soft*(1. + 2.*d)', 'what a puffball puffs out, which by day is discs only a few points big', .2],
   ['The roots of a giant trunk', 'trunks and stems, which stand in the ground'],
   ['Tufts end in a ragged curve', 'grass, which stands in the ground'],
   ['vShown*(1. - smoothstep(1. - e*2.', 'snowflakes, which are only a few points big', .2],

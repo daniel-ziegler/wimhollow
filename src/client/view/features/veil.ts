@@ -3,12 +3,14 @@
 // Where it stops people is `veilAt` in rules/mountain.ts, and who has a light is in client/mist.ts.
 import * as THREE from 'three';
 import { CLIMB_BRIDGE, CLIMB_VEIL, fromMountain, onMountain, VEIL } from '../../../rules/mountain';
+import { hasMender } from '../../../rules/mender';
 import { between as smooth } from '../../../rules/numbers';
 import type { Game } from '../../game';
 import type { MistAround } from '../../mist';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { LAMPLIGHT, SKY, type Lamp } from '../sky';
+import { ballOf } from './mender-light';
 import { Lights } from './goals';
 import { MIST_GLSL } from './mist-close';
 
@@ -94,6 +96,7 @@ export class Veil {
   }
 
   frame(game: Game, mist: MistAround, now: number) {
+    const rolls = hasMender(game.land.map);
     const me = game.me?.shown, { mountain } = game.land.map;
     // How long ago a light cleared it, or null while the mist is there.
     const ago = mist.clearedAt === null ? null : now - mist.clearedAt, open = ago === null ? 0 : Math.min(1, Math.max(0, (ago - OPENS.after) / OPENS.takes));
@@ -122,11 +125,12 @@ export class Veil {
       const on = onMountain(at.x, at.z), parts = smooth(PARTS.from, PARTS.whole, Math.hypot(on.u - ISLAND.u, on.v - ISLAND.v)), shows = smooth(BESIDE.from, BESIDE.whole, now - this.since.get(who)!);
       if (parts > 0 && holes < HOLES) { const y = heightAt(at.x, at.z); uHoles.value[holes++]!.set(at.x - y * SLANT.x, at.z - y * SLANT.z, parts); }
       // It circles slowly over their head, with a few sparks around it. Lights are drawn at their real height, but lamps are lifted to where you stand.
-      const t = now / 1000, turn = t * 0.7 + who * 2, left = shows * (1 - out), x = at.x + Math.cos(turn) * 0.55, z = at.z + Math.sin(turn) * 0.55, y = BESIDE.high + 0.09 * Math.sin(t * 1.9) + 0.5 * flare + 0.7 * out, high = heightAt(at.x, at.z);
-      this.lights.put(n++, x, y + high, z, BESIDE.size * (1 + 0.05 * Math.sin(t * 5.3)) * (1 + 0.9 * flare) * (1 - 0.85 * out), left);
+      const t = now / 1000, turn = t * 0.7 + who * 2, left = shows * (1 - out), ball = rolls ? ballOf(game, who) : null, x = ball?.x ?? at.x + Math.cos(turn) * 0.55, z = ball?.z ?? at.z + Math.sin(turn) * 0.55, y = (rolls ? 0.3 : BESIDE.high + 0.09 * Math.sin(t * 1.9)) + 0.5 * flare + 0.7 * out, high = heightAt(at.x, at.z);
+      // The Mender's is a ball of yarn that rolls along (mender-light.ts). Its light only leaves it where it clears the mist.
+      if (!rolls || flare > 0) this.lights.put(n++, x, y + high, z, BESIDE.size * (1 + 0.05 * Math.sin(t * 5.3)) * (1 + 0.9 * flare) * (1 - 0.85 * out), left);
       if (out > 0 && out < 1) for (let i = 0; i < 14; i++) { const a = i * 2.4, far = (0.5 + (i % 4) * 0.55) * (1 - (1 - out) ** 2) * 1.6; this.lights.put(n++, x + Math.cos(a) * far, y + high + ((i % 5) - 1.5) * 0.4 * out, z + Math.sin(a) * far, 0.2 * (1 - out * 0.6), shows * (1 - out)); }
-      for (let i = 0; i < 4; i++) { const k = (t / 1.6 + i / 4) % 1, a = i * 1.9 + Math.floor(t / 1.6 + i / 4) * 2.4; this.lights.put(n++, x + Math.cos(a) * 0.4 * k, y + high + 0.5 * k, z + Math.sin(a) * 0.4 * k, 0.12, left * Math.min(1, k * 5, (1 - k) * 2)); }
-      this.lamps.push({ x: at.x, y: 1.4 + high - heightAt(me.x, me.z), z: at.z, wide: 4.5 * left * (1 + 0.8 * flare), color: LAMPLIGHT.gold });
+      if (!rolls) for (let i = 0; i < 4; i++) { const k = (t / 1.6 + i / 4) % 1, a = i * 1.9 + Math.floor(t / 1.6 + i / 4) * 2.4; this.lights.put(n++, x + Math.cos(a) * 0.4 * k, y + high + 0.5 * k, z + Math.sin(a) * 0.4 * k, 0.12, left * Math.min(1, k * 5, (1 - k) * 2)); }
+      this.lamps.push({ x: ball?.x ?? at.x, y: (ball ? 0.5 : 1.4) + high - heightAt(me.x, me.z), z: ball?.z ?? at.z, wide: 4.5 * left * (1 + 0.8 * flare), color: LAMPLIGHT.gold });
     }
     this.lights.done(n);
   }

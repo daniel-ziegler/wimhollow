@@ -9,6 +9,7 @@ import { partsOf, SWARMS_WIDER } from '../../../rules/hollow-wide';
 import { chance, type Wild } from '../../../rules/forest';
 import { seeded, type Scenery } from '../../../rules/map';
 import { ahead } from '../ahead';
+import { wantVine } from '../crop-maker';
 import ROAD from './road-mushrooms.json';
 import { Batch, underneath } from '../ink';
 import type { Look } from '../land';
@@ -91,8 +92,12 @@ class Sculpt {
   /** A mark that shines at night. */
   nightMark(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4) { this.nightly.push(bare(this.made(shape, color, at))); }
   private made(shape: THREE.BufferGeometry, color: number, at?: THREE.Matrix4, paint?: Paint) { if (at) shape.applyMatrix4(at); const g = part(shape.applyMatrix4(this.base), color); return hollowLight(soft(g, tonesOf(color), paint ?? usual(g)), 2); }
-  batches() { return [...(this.solid.length ? [new Batch(join(this.solid))] : []), ...(this.bright.length ? [new Batch(join(this.bright), true)] : []), ...(this.nightly.length ? [new Batch(join(this.nightly), 'night')] : [])]; }
+  parts(): Part[] { return ([[this.solid, false], [this.bright, true], [this.nightly, 'night']] as const).flatMap(([list, glows]) => (list.length ? [{ shape: join(list), glows }] : [])); }
+  batches() { return batched(this.parts()); }
 }
+/** Finished shapes, which a worker can send over, because what they are drawn with comes later. */
+export interface Part { shape: THREE.BufferGeometry; glows: boolean | 'night' }
+const batched = (parts: readonly Part[]) => parts.map(({ shape, glows }) => new Batch(shape, glows));
 
 // ---- mushrooms ----
 const CAPS = [0xe8647c, 0xee7488, 0xe05c78] as const;
@@ -190,7 +195,8 @@ const strange: Record<(typeof ODD)[number], () => Batch[]> = {
 
 // ---- the giant vine ----
 /** Old stems grown into each other, with thorns, roots, leaves and curling tips. Each stem has clean steps of light and hardly any grain, so that it doesn't look too realistic. It is darker where it lies against its neighbors, and stained by the ground where it touches it. In world places, around `from`. */
-function vine(at: Spot, from: Spot, points: typeof VINE, wide: number, taper: readonly [number, number], detail: number) {
+export type Vine = readonly [at: Spot, from: Spot, points: typeof VINE, wide: number, taper: readonly [number, number], detail: number];
+export function growVine([at, from, points, wide, taper, detail]: Vine): Part[] {
   const s = new Sculpt(place([-from.x, 0, -from.z])), random = seeded(points.length), between = (a: number, b: number) => a + (b - a) * random();
   const line = new THREE.CatmullRomCurve3(Array.from({ length: 121 }, (_, i) => v(along(at, points, i / 120)))); line.arcLengthDivisions = 600;
   const side = (c: THREE.Curve<THREE.Vector3>, t: number) => new THREE.Vector3().crossVectors(c.getTangentAt(t), UP).normalize();
@@ -267,7 +273,7 @@ function vine(at: Spot, from: Spot, points: typeof VINE, wide: number, taper: re
     for (let i = 0; i <= 12; i++) { const a = Math.PI - (i / 12) * Math.PI * 2.7, k = 0.3 * (1 - (i / 12) * 0.75); curl.push([0.36 + Math.cos(a) * k, 0.62 + Math.sin(a) * k, i * 0.01]); }
     s.add(horn(curl, k => 0.066 * (1 - k * 0.65), 34, 7), 0x4f9f90, place([o.x, o.y, o.z], [0, 0.733, 0], big));
   }
-  return s.batches();
+  return s.parts();
 }
 
 /** The shadow straight under the parts of the vine that people can walk below. It shows how high the vine is there. */
@@ -377,7 +383,7 @@ function leaning(s: Swaying, out: THREE.Matrix4) {
 
 const NEAR = 24; // tiles around the picture where these are made ready
 
-interface Kind { at: { x: number; z: number; r: number }[]; places: THREE.Matrix4[]; swaying: Swaying[]; make: () => Batch[]; batches: Batch[] | null }
+interface Kind { at: { x: number; z: number; r: number }[]; places: THREE.Matrix4[]; swaying: Swaying[]; make: () => Batch[]; batches: Batch[] | null; /** A worker is at it. */ coming?: boolean }
 
 /** Everything here. It is made soon after the page opens, or when you come near it before that, one for each picture drawn so that walking stays smooth. */
 /** Whether the stone path of this land runs right there. The spots are those of the divided land. */
@@ -385,6 +391,7 @@ const isBeside = (wild: Wild, x: number, z: number) => { const far = wild.path(x
 export class HollowThings {
   readonly group = new THREE.Group();
   private readonly kinds: Kind[] = [];
+  private gone = false;
   readonly lamps: readonly Lamp[];
   private readonly glow;
   private readonly under;
@@ -402,18 +409,23 @@ export class HollowThings {
     for (const [middle, points, wide, taper, detail] of [[at, VINE, VINE_WIDE, [1.2, 0.75], 3.4], [at, SHOOT, 0.22, [1.1, 0.45], 6], ...newer.map(part => [part.at, part.vine, VINE_WIDE, [0.9, 1.1], 3.4] as const)] as const) {
       // In a sunny spot, because the light on all of it is that of the place it stands.
       const from = middle === at ? spotAt(at, 0.3, 3.8) : spotAt(middle, 9, middle === wild.hollowBeyond ? -10.5 : -13.5);
-      this.kinds.push({ at: points.map(p => ({ ...spotAt(middle, p[0], p[1]), r: 6 })), places: [place([from.x, 0, from.z])], swaying: [], make: () => vine(middle, from, points, wide, taper, detail), batches: null });
+      const vine: Vine = [middle, from, points, wide, taper, detail], kind: Kind = { at: points.map(p => ({ ...spotAt(middle, p[0], p[1]), r: 6 })), places: [place([from.x, 0, from.z])], swaying: [], make: () => batched(growVine(vine)), batches: null, coming: true };
+      this.kinds.push(kind);
+      // They take the longest of all here, so a worker makes them. Without one they come like the rest.
+      wantVine(vine, parts => { kind.coming = false; if (this.gone) return; if (parts) this.stand(kind, batched(parts)); else ahead(() => this.ready(kind)); });
     }
     this.lamps = lampsOf(at, scenery);
     this.glow = lights(at, wild, scenery, right, up);
     this.under = partsOf(wild).map(part => shadeUnder(part.at, part.vine));
     this.group.add(this.glow.mesh, ...this.under);
-    for (const kind of this.kinds) ahead(() => this.ready(kind));
+    for (const kind of this.kinds) if (!kind.coming) ahead(() => this.ready(kind));
   }
 
   private ready(kind: Kind): readonly Batch[] {
-    if (kind.batches) return kind.batches;
-    kind.batches = kind.make();
+    return kind.batches ?? this.stand(kind, kind.make());
+  }
+  private stand(kind: Kind, batches: Batch[]) {
+    kind.batches = batches;
     for (const b of kind.batches) { b.place(kind.places); b.group.visible = false; this.group.add(b.group); }
     return kind.batches;
   }
@@ -423,7 +435,7 @@ export class HollowThings {
     let made = false;
     for (const kind of this.kinds) {
       const far = Math.min(...kind.at.map(a => Math.hypot(a.x - focus.x, a.z - focus.z) - a.r)), reach = Math.hypot(wide, tall * 1.6) / 2;
-      if (!kind.batches && !made && far < Math.max(reach, NEAR)) {
+      if (!kind.batches && !kind.coming && !made && far < Math.max(reach, NEAR)) {
         made = true;
         this.ready(kind);
       }
@@ -445,5 +457,5 @@ export class HollowThings {
     }
   }
 
-  dispose() { this.group.clear(); for (const shade of this.under) shade.geometry.dispose(); this.glow.mesh.geometry.dispose(); this.glow.mesh.material.dispose(); }
+  dispose() { this.gone = true; this.group.clear(); for (const shade of this.under) shade.geometry.dispose(); this.glow.mesh.geometry.dispose(); this.glow.mesh.material.dispose(); }
 }

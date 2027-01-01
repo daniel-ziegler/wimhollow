@@ -73,7 +73,7 @@ export interface SpeedPart {
   worst: SlowPicture[];
 }
 /** run: one page, from when it opened until it closed. part: counts up from 0. */
-export interface SpeedReport { run: string; part: number; name: string; world: string; build: string; device: SpeedDevice; speed: SpeedPart }
+export interface SpeedReport { run: string; part: number; name: string; world: string; build: string; device: SpeedDevice; speed: SpeedPart; /** Only in the first one of a page: how long each part of opening it took, in words (`openedIn` in client/ui/loading.ts). */ opened?: string }
 
 // ---- what the server accepts ----
 // A browser can send anything, so this builds a new report from what it recognizes.
@@ -92,8 +92,9 @@ export function readReport(body: string): SpeedReport | null {
   const run = text(sent.run, 40), part = num(sent.part), name = cleanName(sent.name), d = object(sent.device), s = object(sent.speed);
   const seconds = num(s.seconds), pictures = num(s.pictures);
   if (!/^[\w-]{8,40}$/.test(run) || !Number.isInteger(part) || part < 0 || !name || seconds <= 0 || pictures <= 0) return null;
+  const opened = text(sent.opened, 1500);
   return {
-    run, part, name, world: text(sent.world, 20), build: text(sent.build, 40),
+    run, part, name, world: text(sent.world, 20), build: text(sent.build, 40), ...(opened && { opened }),
     device: { chip: text(d.chip, 200), browser: text(d.browser, 300), model: text(d.model, 60), screen: nums(d.screen, 2) as [number, number], ratio: num(d.ratio), touch: d.touch === true, cores: some(d.cores), memory: some(d.memory) },
     speed: {
       seconds, pictures, gaps: list(s.gaps, 80).map(g => nums(g, 2) as Counts[number]), code: num(s.code), chip: some(s.chip), points: nums(s.points, 2) as [number, number], tall: num(s.tall),

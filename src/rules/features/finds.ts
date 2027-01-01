@@ -21,7 +21,7 @@ import type { Feature } from './feature';
 import { found, haulOf, luckOf, manyOfFind } from './found';
 import { behindGrand, closedWithGear, hidden } from './gathering';
 import { isOut } from './gathering-wide';
-import { inHollow, open, spread, type Spot } from './gathering-spots';
+import { inHollow, open, shuffled, spreadOut, type Spot } from './gathering-spots';
 import { isIntro } from './guide-steps';
 import { gainXp, XP } from './levels';
 
@@ -101,7 +101,12 @@ function* lay(adventure: Adventure): Generator<void, void> {
   const free = open(land, closedWithGear(adventure), () => false), behind = behindGrand(land), chosen: (Spot & { look: HideawayLook })[] = [];
   const others = () => [...adventure.things.values()].filter(t => t.kind !== 'hideaway');
   const take = (where: Where, there: readonly Spot[]) => chosen.push(...there.map((s, i) => ({ ...s, look: HOLDS[where]!.looks[i % HOLDS[where]!.looks.length]! })));
-  const apart = (where: Where, there: readonly Spot[], clear: (s: Spot) => boolean) => { let best: Spot[] = []; for (let gap = 45; gap > 4 && best.length < HOLDS[where]!.many; gap *= 0.8) { const next = spread(there, HOLDS[where]!.many, gap, 975, clear); if (next.length > best.length) best = next; } take(where, best); };
+  const apart = function* (where: Where, there: readonly Spot[], clear: (s: Spot) => boolean): Generator<void, void> {
+    const order = shuffled(there, 975);
+    let best: Spot[] = [];
+    for (let gap = 45; gap > 4 && best.length < HOLDS[where]!.many; gap *= 0.8) { const next = yield* spreadOut(order, HOLDS[where]!.many, gap, clear); if (next.length > best.length) best = next; }
+    take(where, best);
+  };
   for (const [place, there] of spots) {
     yield;
     const all = others(), clear = (s: Spot) => land.isFree(s.x, s.z, 1) && !hidden(land, s.x, s.z) && free(s) && !behind(s) && all.every(t => Math.abs(t.x - s.x) > 2 || Math.abs(t.z - s.z) > 2);
@@ -110,8 +115,8 @@ function* lay(adventure: Adventure): Generator<void, void> {
   yield;
   // Not in the way of the canoe, nor of the trader.
   const all = others(), clear = (s: Spot) => land.isFree(s.x, s.z, 1) && all.every(t => far(t, s) > 2);
-  apart('beach', sand, s => clear(s) && !hidden(land, s.x, s.z) && all.every(t => (t.kind !== 'canoe' && t.kind !== 'trader') || far(t, s) > 6) && (wild!.river?.ride?.landing ?? []).every(([x, z]) => far(s, { x, z }) > 6) && !inCanoesWay(wild!.river, s.x, s.z, 3));
-  for (const [where, there] of onPeaks(land)) { yield; apart(where, there, s => clear(s) && !campAt(land.map, s.x, s.z)); }
+  yield* apart('beach', sand, s => clear(s) && !hidden(land, s.x, s.z) && all.every(t => (t.kind !== 'canoe' && t.kind !== 'trader') || far(t, s) > 6) && (wild!.river?.ride?.landing ?? []).every(([x, z]) => far(s, { x, z }) > 6) && !inCanoesWay(wild!.river, s.x, s.z, 3));
+  for (const [where, there] of onPeaks(land)) { yield; yield* apart(where, there, s => clear(s) && !campAt(land.map, s.x, s.z)); }
   for (const old of [...adventure.thingsOf('hideaway')]) adventure.remove(old);
   for (const { x, z, look } of chosen) { adventure.clearGround(x, z); adventure.add('hideaway', x, z, { look }); }
   adventure.remember(NOTE, roundOn(land));

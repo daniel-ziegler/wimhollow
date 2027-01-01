@@ -62,15 +62,17 @@ export const pillar = () => join([stone([0, 0.16, 0], [0.42, 0.36, 0.42], 71), s
 
 /** A low gate of boards between two thin pillars. */
 export function yardGate(open: boolean): THREE.BufferGeometry {
+  const { frame, leaf, hinge, turns } = gateParts();
+  return join([...frame, ...leaf.map(p => put(p, [hinge, 0, 0], [0, open ? turns : 0, 0]))]);
+}
+/** What stands still of it and what turns, as `doorParts` in house.ts. */
+export function gateParts(): { frame: THREE.BufferGeometry[]; leaf: THREE.BufferGeometry[]; hinge: number; turns: number } {
   const wood = (shape: THREE.BufferGeometry, at: Three, tones: Tones = TONES.wood, tone = 1) => soft(put(shape, at), tones, c => times(c, tone));
   // From its hinge on, so that it swings there.
   const boards = [0, 1, 2, 3].map(i => wood(board(0.135, 0.6 + 0.05 * Math.sin(i * 1.9 + 0.8), 0.05), [0.085 + i * 0.15, 0.42, 0], TONES.wood, i % 2 ? 0.92 : 1.02));
   const bars = [wood(board(0.6, 0.075, 0.05), [0.31, 0.27, 0.045], TONES.bark), wood(board(0.6, 0.075, 0.05), [0.31, 0.58, 0.045], TONES.bark)];
   const leaf = join([...boards, ...bars, soft(put(new THREE.TorusGeometry(0.05, 0.014, 6, 14), [0.54, 0.44, 0.08]), TONES.iron)]);
-  return join([
-    ...[-1, 1].flatMap(s => [stone([s * 0.41, 0.15, 0], [0.23, 0.33, 0.36], 31 + s), stone([s * 0.415, 0.45, 0], [0.21, 0.32, 0.32], 35 + s), stone([s * 0.41, 0.76, 0], [0.25, 0.3, 0.36], 41 + s, s > 0)]),
-    put(leaf, [-0.31, 0, 0], [0, open ? -Math.PI * 0.46 : 0, 0]),
-  ]);
+  return { frame: [...[-1, 1].flatMap(s => [stone([s * 0.41, 0.15, 0], [0.23, 0.33, 0.36], 31 + s), stone([s * 0.415, 0.45, 0], [0.21, 0.32, 0.32], 35 + s), stone([s * 0.41, 0.76, 0], [0.25, 0.3, 0.36], 41 + s, s > 0)])], leaf: [leaf], hinge: -0.31, turns: -Math.PI * 0.46 };
 }
 
 /** A slice of a trunk: bark around it, and pale wood with rings on top. A little moss at the left if `moss`. */

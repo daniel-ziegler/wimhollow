@@ -197,6 +197,11 @@ export function* boulder(x: number, z: number, wide: number, seed: number, level
   const rock: Rock = { size: [wide * (0.95 + 0.3 * chance(seed, 1, 931)), wide * (0.8 + 0.35 * chance(seed, 2, 931)), wide * (0.8 + 0.2 * chance(seed, 3, 931))], seed: seed % 9000 + 11, turn: chance(seed, 4, 931) * 6, chips: 6, ledges: wide > 0.7 ? 1 : 0 };
   into.shape(yield* stone(rock, x, level(x, z), z, 0, wide > 0.6 ? 9 : 6), 0.35 + 0.35 * chance(seed, 5, 931), KIND.rock);
 }
+/** A long broken rock that comes out of the ground along a rim: half as long as `long`, and only as deep as what stops people there. */
+export function* outcrop({ x, z, nx, nz }: Rim, long: number, seed: number, into: Shapes) {
+  const deep = Math.min(0.62, 0.26 + long * 0.42), rock: Rock = { size: [long, (0.32 + 0.44 * Math.min(1, long)) * (0.75 + 0.6 * chance(seed, 2, 934)), deep], seed: seed % 9000 + 11, turn: Math.atan2(-nx, -nz) + (chance(seed, 4, 934) - 0.5) * 0.3, chips: 7, ledges: long > 0.6 ? 2 : 0, flat: 0.7 };
+  into.shape(yield* stone(rock, x, -0.04, z, 0, long > 0.6 ? 10 : 6), 0.3 + 0.4 * chance(seed, 5, 934), KIND.rock);
+}
 /** What is left of the island out in the water, with the same grass on top. */
 export function* stack(x: number, z: number, seed: number, level: Level, into: Shapes) {
   const N = 104, wide = 1.75, deep = 1.35, ring = (i: number) => { const a = -i / N * Math.PI * 2 - Math.PI / 2, k = 1 + 0.12 * Math.sin(a * 3 + seed) + 0.05 * Math.sin(a * 5 + seed * 2); const u = Math.cos(a) * wide * k, v = Math.sin(a) * deep * k; return [x + RIGHT.x * u + DOWN.x * v, z + RIGHT.z * u + DOWN.z * v] as const; };

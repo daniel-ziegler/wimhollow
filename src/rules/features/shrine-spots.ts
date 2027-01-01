@@ -1,12 +1,14 @@
-// Where the shrines stand: three in each biome, on open ground that people can walk to. In the forest and the Hollow they are picked by chance once for each world. Only levels.ts uses this.
+// Where the shrines stand: three in each biome and a few spare ones, most of them early in the world, on open ground that people can walk to. In the forest and the Hollow they are picked by chance once for each world. Only levels.ts uses this.
 import type { Adventure } from '../adventure';
 import type { Land } from '../land';
 import { tileAt, type Scenery } from '../map';
+import { campCircles } from '../camps-land';
 import { CLIMB_SHRINES } from '../climb';
 import { fromMountain } from '../mountain';
 import { hides, keepOut } from './gathering';
 import { hedgeOf, toGrove } from './grove';
-import { levelThere } from '../hard-places';
+import { hardGround, levelThere } from '../hard-places';
+import { smallRuinsOn } from '../small-ruins';
 import { mistAt } from './mist';
 import { GARDENS } from './puzzle-board';
 import { far } from '../numbers';
@@ -24,18 +26,26 @@ export interface Biome {
   readonly across?: true;
   /** Where all of them stand, for a biome that isn't made of tiles. Nothing is left to chance then. */
   readonly at?: (land: Land) => readonly Spot[];
+  /** Instead of three anywhere in it: one in each of these parts of it, in their order. */
+  readonly parts?: readonly ((land: Land, at: Spot) => boolean)[];
 }
 export const SHRINES_EACH = 3;
+/** So close to a path a spare one stands, in tiles, so that people come by it. */
+const IN_SIGHT = 14;
+/** In the woods around the start, within so many tiles of a place that is this far from the Wartlock. By chance alone both spare ones often stood side by side. */
+const inWoods = (dx: number, dz: number, within: number) => (land: Land, at: Spot) => hardGround(land, at.x, at.z) === 'woods' && !!land.map.boss && far(at, { x: land.map.boss.x + dx, z: land.map.boss.z + dz }) < within;
 /** To add a biome, add a line. Its shrines come into worlds that are already played in too, and raise the highest level by three. */
 export const BIOMES: readonly Biome[] = [
   { id: 'forest', has: land => land.map.wild !== undefined, holds: (land, { x, z }) => (land.map.wild!.hollow?.(x, z) ?? 0) === 0 && !land.beyond(x, z), near: { x: GARDENS[0]!.x, z: GARDENS[0]!.z, from: 7, to: 16 } },
   { id: 'hollow', has: land => land.map.wild?.hollow !== undefined, across: true, holds: ({ map }, { x, z }) => map.wild!.hollow!(x, z) >= 1 },
   // On the larger mountain at its foot, beside the lake and at the springs. On the older one two on the plateau, to both sides of the open ground in its middle, and one on the level below, which people come through on their way up.
   { id: 'mountain', has: land => land.map.mountain !== undefined, holds: (land, { x, z }) => land.beyond(x, z), at: ({ map }) => (map.mountain === 'climb' ? CLIMB_SHRINES : [fromMountain(0, 4), fromMountain(-9, -13), fromMountain(13.5, -12.5)]) },
+  // Spare ones, so that nobody has to find every shrine for the highest level, which stays 10. Becca asked for them, most of them early: one on the start plateau, one in the near woods on the way to the market, one in those on the other side, one in the easiest part of the Hollow.
+  { id: 'spare', has: land => land.map.wild?.start !== undefined, across: true, holds: (land, { x, z }) => !land.beyond(x, z) && land.map.wild!.path(x, z) < IN_SIGHT, parts: [(land, { x, z }) => land.map.wild!.start!(x, z), inWoods(-180, -60, 65), inWoods(0, -75, 75), (land, { x, z }) => hardGround(land, x, z) === 'hollow'] },
 ];
 
 /** Distances in tiles. `apart` is between any two shrines, and shrinks where a biome is too small for it. `open` is the room around one. */
-const APART = 40, OPEN = 1.3, FROM_PATH = 2.2, FROM_WATER = 2.5, FROM_THINGS = 7, FROM_BOSS = 14, FROM_ARENA = 5, MOST_MIST = -0.5;
+const APART = 40, NEAREST = 25, OPEN = 1.3, FROM_PATH = 2.2, FROM_WATER = 2.5, FROM_THINGS = 7, FROM_BOSS = 14, FROM_ARENA = 5, MOST_MIST = -0.5;
 /** A tall tree this much nearer to the camera would still hide it from whoever walks by. */
 const TALL = 3;
 /** The ring of a shrine reaches this far to the left and right on the screen, and neither end of it may stand in something. */
@@ -71,7 +81,7 @@ function beyondHedge(map: Land['map']): Spot | undefined {
 /** New spots for a biome's shrines. `others` are the shrines that stand already. It rests again and again, because looking for them takes up to half a second. */
 export function* shrineSpots(adventure: Adventure, biome: Biome, others: readonly Spot[]): Generator<void, Spot[]> {
   if (biome.at) return biome.at(adventure.land).map(tidy);
-  const { land } = adventure, { map } = land, { wild, boss, arena, mantis, keyChest, size } = map, out = map.places && biome.near ? hedgeOf(map).doors.find(d => d.gate === 'briar') : undefined, reachable = yield* walkable(land, beyondHedge(map), biome.across), shut = keepOut(adventure);
+  const { land } = adventure, { map } = land, { wild, boss, arena, mantis, keyChest, size } = map, out = map.places && biome.near ? hedgeOf(map).doors.find(d => d.gate === 'briar') : undefined, reachable = yield* walkable(land, beyondHedge(map), biome.across), shut = [...keepOut(adventure), ...campCircles(map), ...smallRuinsOn(map).map(({ x, z, wide }) => ({ x, z, radius: wide }))];
   const things = [...adventure.things.values()], brambles = things.some(t => t.kind === 'bramble'), lying = things.filter(t => t.kind === 'pickup'), big = things.filter(t => t.kind !== 'pickup' && t.kind !== 'bramble');
   const trees = new Map<string, Scenery[]>(), cell = (n: number) => n >> 3;
   for (const s of map.scenery) { const key = `${cell(s.x)},${cell(s.z)}`, list = trees.get(key); if (list) list.push(s); else trees.set(key, [s]); }
@@ -91,6 +101,11 @@ export function* shrineSpots(adventure: Adventure, biome: Biome, others: readonl
   const near = out ? { x: out.at[0], z: out.at[1], from: 6, to: 22 } : biome.near;
   if (near) yield* throwDarts(() => { const way = adventure.random() * Math.PI * 2, r = near.from + adventure.random() * (near.to - near.from); return { x: near.x + Math.sin(way) * r, z: near.z + Math.cos(way) * r }; }, 0, 1);
   const wide = map.places ? APART * 2.6 : APART, anywhere = () => ({ x: adventure.random() * size, z: adventure.random() * size });
+  if (biome.parts) {
+    // Where a part has no room, it gets none.
+    for (const part of biome.parts) { const most = found.length + 1; for (let apart = wide; apart > NEAREST && found.length < most; apart *= 0.8) yield* throwDarts(anywhere, apart, most, at => biome.holds(land, at) && part(land, at)); }
+    return found.map(tidy);
+  }
   // The second one is on easy ground too where areas have levels. By chance alone one world in four had none but far among enemies of level 4 and up, and that is too much for whoever has just reached level 2.
   if (near && map.wild?.start) yield* throwDarts(anywhere, wide, 2, at => { const level = levelThere(land, at.x, at.z) ?? 1; return level > 1 && level <= SECOND.level && (!boss || far(at, boss) < SECOND.boss); });
   for (let apart = wide; apart > 8 && found.length < SHRINES_EACH; apart *= 0.8) yield* throwDarts(anywhere, apart, SHRINES_EACH);

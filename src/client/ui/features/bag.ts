@@ -41,6 +41,7 @@ import { isFiner, SILKS } from '../../../rules/features/silk';
 import { askedItems, isOnOwn, toCraft } from '../../goals';
 import { noteTouched, STORY_ICON, topThree, type Section } from '../top-three';
 import { AIM, inOrder, onShelves, shelfOf, type Shelf } from '../recipe-order';
+import { wayTo } from '../../patch-teacher';
 import { shapeDetails, shapePocket, unlearned } from '../unlearned';
 import { bestRank, gem, rankOf, RANKS } from '../find-rank';
 import { isPatch, kindOf, SLOT_ICONS } from '../kinds';
@@ -72,7 +73,7 @@ import '../patch-calls.css';
 import { newPocket } from '../../new-pocket';
 import { newItems, newMark } from '../new-items';
 import { roomLeft } from '../../room-left';
-import { kept, little, onRoom, Pane, room, roomForTwo, windowed } from '../pane';
+import { kept, little, onRoom, Pane, room, roomForTwo, roomOnce, windowed } from '../pane';
 import '../small.css';
 import { madeRow, matching, recipeOf, searchField, wayBack } from '../recipe-needs';
 import { boardPage as anyBoard } from './patchwork';
@@ -364,11 +365,13 @@ export const bag: StartScreen = app => {
   const isCalled = (n: News) => small() && n.item !== undefined && !open && bar[calling()] === n.item;
   /** A rare find has a large line of its own above the bar (features/gathering.ts), so a card beside it that has nothing to add would only say it twice. */
   const isFind = (n: News) => game.gear && n.item !== undefined && rankOf(n.item) !== null && !WHAT_NOW[n.item];
+  /** The same for what things are made of: its line above the bar says that it came, and what for. */
+  const isPlain = (n: News) => game.gear && n.item !== undefined && n.now === undefined && itemInfo(n.item).group === 'materials' && !WHAT_NOW[n.item];
   /** Whatever you unlock comes up big, wherever it came from. Recipes and pages that friends unlocked are only one quiet line, which stays out of the way. Anything else you were given is a small moment. */
   function sayAll() {
     const all = news.splice(0), others = all.filter(n => !n.mine), small: News[] = [];
     const itemOf = (n: News): ItemId => n.item ?? n.page ?? RECIPES[n.recipe!].makes;
-    for (const n of all) if (n.mine) { if (n.recipe) cards.push({ recipe: n.recipe }); else if (n.page) cards.push({ page: n.page }); else if (n.by !== undefined || isUnlock(n)) gifts.push(n.item!); else if (isCalled(n) || isFind(n)) landed = n.item!; else small.push(n); }
+    for (const n of all) if (n.mine) { if (n.recipe) cards.push({ recipe: n.recipe }); else if (n.page) cards.push({ page: n.page }); else if (n.by !== undefined || isUnlock(n)) gifts.push(n.item!); else if (isCalled(n) || isFind(n) || isPlain(n)) landed = n.item!; else small.push(n); }
     const tell = (some: News[], title: string, text?: string, begins?: () => void) => {
       const rows = [...some.filter(n => n.item), ...some.filter(n => !n.item)], more = rows.length - MOST_ROWS;
       moments.tell({
@@ -393,6 +396,8 @@ export const bag: StartScreen = app => {
   }
   /** Whether what waits or shows is what you just won in a fight, and nothing else big comes before it. */
   const isWon = () => gifts.length === 0 && gift.item === null && (news.some(n => n.recipe === WON) || [...cards, ...(card.open ? onCard : [])].some(c => 'recipe' in c && c.recipe === WON));
+  /** Whether the card of a dish that was just made is on the screen. A first dish brings recipes at the same moment, and their card lay on top of it. */
+  const dishShows = () => ['cooked', 'chopped'].some(id => { const e = document.getElementById(id); return e?.hidden === false && e.getClientRects().length > 0; });
   /** The big ones wait for the end of a fight too, or until a tree or rock is done, and go when one begins. A card that nobody had time to read comes again after it. */
   function frameBig(now: number, covered: boolean) {
     if (!isBig()) return;
@@ -450,13 +455,16 @@ export const bag: StartScreen = app => {
   // ---- drawing ----
   const drawn = new Map<HTMLElement, string>();
   let drawnPage = '';
+  /** How far the window was scrolled when it was closed, while it opens again. Asking the page itself would lay out all that was in it, only to replace it. */
+  let wasAt: { pockets: number; tells: number } | null = null, closedAt = { pockets: 0, tells: 0 };
+  const scrolled = (where: HTMLElement) => ({ pockets: where.querySelector('.pockets, .craft')?.scrollTop ?? 0, tells: where.querySelector('.tells')?.scrollTop ?? 0 });
   /** Replaces what is inside, if it changed, and keeps the keyboard where it was. */
   const put = (where: HTMLElement, html: string) => {
     if (drawn.get(where) === html) return;
     drawn.set(where, html);
     const at = where.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.at : undefined;
     // Another page begins at its top.
-    const scroll = where === itemsPane.body && drawnPage !== page ? 0 : where.querySelector('.pockets, .craft')?.scrollTop ?? 0, of = where.querySelector<HTMLElement>('[data-of]')?.dataset.of, read = where.querySelector('.tells')?.scrollTop ?? 0;
+    const was = where === itemsPane.body && wasAt ? wasAt : scrolled(where), scroll = where === itemsPane.body && drawnPage !== page ? 0 : was.pockets, of = where.querySelector<HTMLElement>('[data-of]')?.dataset.of, read = was.tells;
     // The patchwork has more than a thousand pieces. Taken out first, they aren't styled once more only to go.
     const board = boardPage()?.element;
     if (board && where.contains(board)) board.remove();
@@ -465,11 +473,12 @@ export const bag: StartScreen = app => {
     again?.focus({ preventScroll: true });
     if (again instanceof HTMLInputElement) again.setSelectionRange(again.value.length, again.value.length);
     const pockets = where.querySelector('.pockets, .craft');
-    if (pockets) pockets.scrollTop = scroll;
+    // New ones begin at the top by themselves, and setting that would lay out the page as well.
+    if (pockets && scroll) pockets.scrollTop = scroll;
     if (where === itemsPane.body) drawnPage = page;
     // The same recipe stays where you were reading, and another one begins at the top.
     const tells = where.querySelector('.tells');
-    if (tells && of === where.querySelector<HTMLElement>('[data-of]')?.dataset.of) tells.scrollTop = read;
+    if (tells && read && of === where.querySelector<HTMLElement>('[data-of]')?.dataset.of) tells.scrollTop = read;
   };
   const count = (item: ItemId) => game.bag[item] ?? 0;
   /** What of all that lies in one slot is next, and is seen there: a plain dish before a boosted one. */
@@ -564,15 +573,15 @@ export const bag: StartScreen = app => {
     if (!has(id) || busy() && !open) return;
     leaveBench();
     if (chest()) show(false);
-    if (!open) show(true, true);
     carry.let(); shown = dish = find = null; trail = []; note = '';
     if (id === 'professions') trade = firstCraft();
-    page = id; draw();
+    // The page comes first, so that the bag doesn't draw the one it showed last before this one.
+    page = id; if (open) draw(); else show(true, true);
   }
   /** The button for all menus: opens them at the first, or closes them. */
   const allOfThem = () => { if (open && !chest()) show(false); else openMenu('board'); };
   /** The outfits, from the small picture of you in the inventory. */
-  function openOutfits() { show(true, true); seen = clad(); seenFor = 0; page = 'outfits'; draw(); }
+  function openOutfits() { page = 'outfits'; if (open) { seen = clad(); seenFor = 0; draw(); } else show(true, true); }
   /** Whether something is after you, or you fought a moment ago. */
   const fights = () => inFight() || fightOf(game).hunted(game.you, game.position.x, game.position.z);
   function unfold(value: boolean) {
@@ -767,7 +776,7 @@ export const bag: StartScreen = app => {
   /** Walks to the nearest workbench, which opens with this recipe. Without one it is gray and says so. It isn't `disabled`, because a finger can only ask by pressing it. */
   const bench = new ToBench(), NO_BENCH = 'No workbench nearby';
   const walkButton = (id: RecipeId) => {
-    const none = bench.way === null, says = none ? NO_BENCH : 'Walk to a workbench';
+    const none = bench.way === null, says = none ? NO_BENCH : bench.way?.steps.length === 0 ? 'Open the workbench' : 'Walk to a workbench';
     return `<button type="button" class="to-bench" data-at="to-bench" data-walk="${id}" aria-label="${says}" aria-disabled="${none}">${picture('workbench')}<span>${says}</span></button>`;
   };
   /** The recipe on screen that is made at a workbench. */
@@ -801,7 +810,7 @@ export const bag: StartScreen = app => {
   const hasBench = () => count('workbench') > 0 || (placed?.includes('workbench') ?? false);
   /** What the card is about until someone clicks a recipe: the last one they pointed at, or else one that a goal asks for or that they can craft. */
   const glimpse = (): RecipeId | null => { if (glimpsed) return glimpsed; if (hands.touch) return null; const all = inOrder(game.recipes), aims = toCraft(game); return all.find(id => aims.has(id)) ?? all.find(canMake) ?? all[0] ?? null; };
-  const aboutRecipe = (id: RecipeId) => (game.recipes.has(id) ? details(id) : shapeDetails(id, game.intro, hasCook(game.land.map), game.land.map, CROSS));
+  const aboutRecipe = (id: RecipeId) => (game.recipes.has(id) ? details(id) : shapeDetails(id, game.intro, hasCook(game.land.map), game.land.map, CROSS, wayTo(game, id)));
   /** Fills the card while no recipe is chosen. The list beside it isn't drawn again for that. */
   function fillRecipe() {
     const card = shown ? null : main.querySelector<HTMLElement>('.gear-top .makes'), id = card && glimpse();
@@ -865,7 +874,16 @@ export const bag: StartScreen = app => {
     chest: () => { const at = chest(); return at ? { id: at.id, stacks: shelvesOf(contents(at), byKind, mine()).map(({ item, count, nth }) => ({ item, count, nth, started: takesSpace(item) && count < stackOf(item, mine()) })) } : null; },
     move, wear, takeOff, putIn, takeOut, drop: (item, stack, at) => { if (unfolded && at) putDown(item, stack?.slot ?? null, at, stack); else dropFrom(item, stack); }, wearsAtOnce: item => wearsAtOnce(app, item), chooses, say: text => { note = text; if ((unfolded || belowChest()) && text) app.say(text); }, draw, reads: () => cookbook.show(),
   });
-  let showsBoard = false, upWas = '';
+  let showsBoard = false, upWas = '', up = '';
+  /** Tells whatever makes room for the unfolded inventory how high it is. Only those get it, because on the whole interface the browser would style every part of it again. Phones place nearly everything above the hotbar by it, so there the whole interface has it. */
+  const phone = matchMedia('(max-width: 660px)');
+  const raise = () => {
+    const to = `${hotbar.querySelector<HTMLElement>('.unfolded')?.offsetHeight ?? 0}px`, few = [hotbar, crate, document.getElementById('hint'), document.getElementById('gathered')];
+    up = to;
+    for (const e of phone.matches ? [hud] : few) if (e && e.style.getPropertyValue('--up') !== to) e.style.setProperty('--up', to);
+    for (const e of phone.matches ? few : [hud]) if (e?.style.getPropertyValue('--up')) e.style.removeProperty('--up');
+  };
+  phone.addEventListener('change', () => { if (up) raise(); });
   cookbook.heard = () => { if (open && (page === 'cooking' || page === 'items' || page === 'professions')) draw(); };
   cookbook.show = (at?: DishId) => { if (!open) show(true); page = 'cooking'; shown = null; dish = at ?? 'how'; draw(); };
   function draw() {
@@ -880,7 +898,7 @@ export const bag: StartScreen = app => {
     hud.classList.toggle('with-windows', open && windows);
     if (!open) hud.classList.remove('bar-in-bag');
     put(hotbar, covered ? '' : unfolds() + slots(true) + (open ? '' : freshSlot()));
-    if (unfolded || below) hud.style.setProperty('--up', `${hotbar.querySelector<HTMLElement>('.unfolded')?.offsetHeight ?? 0}px`);
+    if (unfolded || below) raise();
     dashCalls = dashCalling(); energyCalls = energyCalling();
     const round = document.getElementById('pendant');
     if (round) round.dataset.call = energyCalls ? ENERGY_TAPS[energyCalls]() : '';
@@ -925,7 +943,7 @@ export const bag: StartScreen = app => {
     bagShut &&= own;
     main.hidden = bagShut || below;
     hud.classList.toggle('bar-in-bag', windows && page === 'items' && !bagShut && !below);
-    if (below && upWas !== hud.style.getPropertyValue('--up')) { upWas = hud.style.getPropertyValue('--up'); chestPane.place(); }
+    if (below && upWas !== up) { upWas = up; chestPane.place(); }
     if (own) put(boardPane.body, `<div class="tabs"><button type="button" data-at="title" aria-selected="true">Patchwork${waits ? sign(waits) : ''}</button></div>${button('dock', 'Put the patchwork back into the bag', BACK)}${button('away', 'Close the patchwork', CROSS)}<div class="lining has-board"><div class="page"></div></div>`);
     if (board) { const on = own || page === 'board', place = (own ? beside : main).querySelector('.page')!; if (on && board.element.parentElement !== place) place.prepend(board.element); if (on !== showsBoard) board.show(showsBoard = on); }
   }
@@ -952,6 +970,19 @@ export const bag: StartScreen = app => {
   // ---- doing ----
   /** Nothing is gray: a tab or a search lasts only until the bag closes, or people wonder why everything is gray. */
   const everything = () => { group = null; search = ''; };
+  /** Shows or hides the windows and draws them. from: how far the bag was scrolled, when that is known already. */
+  function appear(from: typeof wasAt) {
+    wasAt = from;
+    try {
+      pack.hidden = !open;
+      if (!open && chestWindow.on !== null) { app.ask('storage', { chest: chestWindow.on, shut: true }); chestWindow.on = null; warning = chestNote = null; itemsPane.lend(null); chestPane.lend(null); }
+      if (open) { itemsPane.place(); boardPane.place(); chestPane.place(); }
+      if (!open && showsBoard) anyBoard()?.show(showsBoard = false);
+      // Nothing behind the bag can be reached with the Tab key.
+      switchOff(hud, open, other => [pack, split, ghost, leaves.front].includes(other as HTMLElement) || (windowed() && [hotbar, worn, satchel, ways].includes(other as HTMLElement)) || (other === hotbar && belowChest()));
+      draw();
+    } finally { wasAt = null; }
+  }
   /** straight: right to the page it is on, also when there is something new on another one. */
   function show(value: boolean, straight = false) {
     if (open === value) return;
@@ -967,13 +998,9 @@ export const bag: StartScreen = app => {
     if (value) gift.hide(); else { unseen.clear(); tellsOn = glimpsed = glimpsedDish = null; recipeTab = dishTab = null; seekDish = ''; stays = false; seek = ''; trail = []; everything(); }
     if (page === 'outfits') { seen = clad(); seenFor = 0; }
     open = value; bagShut = false; landed = null; shown = null; note = ''; parting = falling = null; drawSplit(); drop(); carry.let();
-    pack.hidden = !open;
-    if (!open && chestWindow.on !== null) { app.ask('storage', { chest: chestWindow.on, shut: true }); chestWindow.on = null; warning = chestNote = null; itemsPane.lend(null); chestPane.lend(null); }
-    if (open) { itemsPane.place(); boardPane.place(); chestPane.place(); }
-    if (!open && showsBoard) anyBoard()?.show(showsBoard = false);
-    // Nothing behind the bag can be reached with the Tab key.
-    switchOff(hud, open, other => [pack, split, ghost, leaves.front].includes(other as HTMLElement) || (windowed() && [hotbar, worn, satchel, ways].includes(other as HTMLElement)) || (other === hotbar && belowChest()));
-    draw();
+    if (!open) closedAt = scrolled(itemsPane.body);
+    // With a chest the bar below the windows changes as they open, so there they have to look again.
+    if (open && !chest()) roomOnce(() => appear(closedAt)); else appear(null);
     arriving = false;
     if (open) for (const pocket of pack.querySelectorAll('.pocket.new')) { const { left, top, width, height } = pocket.getBoundingClientRect(); leaves.burst(left + width / 2, top + height / 2, { count: 26, speed: 900, unit: width / 300, from: 110, seconds: 1.7 }); }
     if (open) (main.hidden ? crate : main).querySelector<HTMLElement>('.shut')?.focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur();
@@ -1540,7 +1567,7 @@ export const bag: StartScreen = app => {
       const at = chest();
       if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > USE_REACH + 0.4 || !game.land.reaches(game.position, at))) show(false);
       if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && (calling() !== calls || dashCalling() !== dashCalls || energyCalling() !== energyCalls)) draw(); }
-      const covered = busy() || isVictory() || document.body.matches('.picking') || document.getElementById('loading') !== null;
+      const covered = busy() || isVictory() || dishShows() || document.body.matches('.picking, .in-new-outfit') || document.getElementById('loading') !== null;
       const toPatches = patchCalls.frame(now, open && showsBoard) && (open || !covered && !isBig());
       hud.classList.toggle('patchwork-calls', toPatches && !open); pack.classList.toggle('patchwork-calls', toPatches && open);
       // All that comes while you fight is said in one go after it.

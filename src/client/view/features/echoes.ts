@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import type { EchoNews } from '../../../rules/features/echoes';
 import { ECHO } from '../../../rules/features/echoes';
-import { isWeapon, kinOf, WEAPONS } from '../../../rules/features/combat';
+import { CLONE, cloneBlow, cloneReach, shoots } from '../../../rules/features/bosses/clones';
+import { isWeapon, kinOf, WEAPONS, type WeaponName } from '../../../rules/features/combat';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import { kindOf } from '../../../rules/features/kinds';
 import { fightOf } from '../../fight';
@@ -14,14 +15,15 @@ import { custom, MOST_PARTS, PERSON } from '../ink';
 import type { Piece } from '../joined';
 import { aboveYou } from '../mountain/ground';
 import { freeFist, onBlade, PeopleView, tipOf } from '../people';
-import { tintOf } from '../wind/looks';
+import { tintOf, tintOfBody } from '../wind/looks';
 import { airOf } from '../wind/wind';
-import { COPIES, facesFrom } from '../../../rules/features/daggers';
+import { COPIES, facesFrom, wayFrom } from '../../../rules/features/daggers';
 import { cameBy, goneAt, whereIs } from '../../../rules/features/sent';
 import { msOf, type Swing } from '../../fight';
 import { NIGHTGLASS } from '../../makings/nightglass';
 import { sentOf } from '../../sent';
 import { DANCE } from '../moves/dagger-dance';
+import { HealthBar } from './health-bar';
 import { BlowSparks } from './blow-sparks';
 import { FACING, poseOf, soloOf, type Solo, type Stance } from './combat';
 import type { FeatureView, Scene } from './scene';
@@ -108,13 +110,13 @@ function joined(pieces: readonly Piece[]): THREE.BufferGeometry {
 class Double {
   private readonly view = new PeopleView(document.createElement('div'), {});
   private shapes: { from: readonly THREE.BufferGeometry[]; all: THREE.BufferGeometry }[] = [];
-  shape(owner: Person, weapon: string | null, pose: Pose, shield: boolean): { pieces: Piece[]; all: THREE.BufferGeometry } {
+  shape(owner: Person, weapon: string | null, pose: Pose, shield: boolean, /** How far along its steps it is, if it runs. */ runs: number | null = null): { pieces: Piece[]; all: THREE.BufferGeometry } {
     const armed = weapon !== null && weapon !== 'fists';
     const as: Person = { ...owner, id: -1000 - owner.id, shown: { x: 0, z: 0, facing: 0 }, walking: false, lunge: null, hand: null, shows: null, off: null, empty: false, flash: 0, ethereal: false, holds: armed ? weapon as Person['holds'] : owner.holds, drawn: armed && pose.blade ? 1 : 0, shield: shield ? { up: 1, hit: 0 } : null, pose };
     const known = () => this.shapes.find(s => s.from.length === pieces.length && s.from.every((g, i) => g === pieces[i]!.shape));
     // The shape is made once for each outfit and weapon. After that only the places of its parts change.
-    let pieces = this.view.posed(as, this.shapes.length > 0), own = known();
-    if (!own && this.shapes.length) { pieces = this.view.posed(as); own = known(); }
+    let pieces = this.view.posed(as, this.shapes.length > 0, runs), own = known();
+    if (!own && this.shapes.length) { pieces = this.view.posed(as, false, runs); own = known(); }
     if (!own) { this.shapes.push(own = { from: pieces.map(p => p.shape), all: joined(pieces) }); if (this.shapes.length > 6) this.shapes.shift()!.all.dispose(); }
     return { pieces, all: own.all };
   }
@@ -143,14 +145,30 @@ function live(game: Game): Scene {
   const doubleOf = (who: number) => doubles.get(who) ?? doubles.set(who, new Double()).get(who)!;
   const meshFor = () => { let mesh = meshes.find(m => !m.used); if (!mesh) { meshes.push(mesh = new Mesh()); group.add(mesh.group); } mesh.used = true; return mesh; };
   /** Shadows that stand there by themselves, for as long as they are in `fight.shades`. */
-  const loose = new Map<number, { mesh: Mesh; solo: Pick<Solo, 'contact' | 'pose'>; weapon: string | null }>();
-  const stand = (now: number) => {
-    for (const [id, l] of loose) if (!fight.shades.some(s => s.id === id)) { paintOf(l.mesh, NIGHT); l.mesh.used = false; l.mesh.group.visible = false; loose.delete(id); }
+  interface Clone { mesh: Mesh; weapon: WeaponName; /** Which blow this is, and since when. */ blow: string; solo: Solo; /** The pose now, and the one that it goes over from since `at`. */ pose: Pose | null; from: Pose | null; at: number; key: object; struck: boolean; steps: number; bar: HealthBar }
+  const loose = new Map<number, Clone>();
+  const stand = (now: number, elapsed: number) => {
+    for (const [id, l] of loose) if (!fight.shades.some(s => s.id === id)) { paintOf(l.mesh, NIGHT); l.mesh.used = false; l.mesh.group.visible = false; l.bar.mesh.removeFromParent(); l.bar.dispose(); loose.delete(id); }
     for (const s of fight.shades) {
       const owner = game.people.get(s.of); if (!owner) continue;
-      const holds = owner.holds && isWeapon(owner.holds) ? owner.holds : null;
-      let l = loose.get(s.id); if (!l || l.weapon !== holds) { l = { mesh: l?.mesh ?? meshFor(), solo: holds ? soloOf(holds, 0) : throws, weapon: holds }; loose.set(s.id, l); }
-      const { mesh, solo } = l, ms = s.swing < 0 ? 0 : s.swing < 1 ? solo.contact * s.swing ** 1.4 : solo.contact + (s.swing - 1) * 260, { pieces, all } = doubleOf(s.of).shape(owner, holds, solo.pose(ms, s.facing), false), floor = aboveYou(s.x, s.z), gone = 1 - clamp(s.age / 0.6), high = floor + 0.06 + 0.03 * Math.sin(now / 240 + s.id), u = mesh.light.uniforms, flash = Math.max(0, 1 - s.hurt / 0.15);
+      const weapon = s.weapon ?? (owner.holds && isWeapon(owner.holds) ? owner.holds : 'fists'), strikes = s.swing >= 0, blow = `${weapon} ${strikes ? s.move : 'rests'}`;
+      let l = loose.get(s.id); if (!l) { loose.set(s.id, l = { mesh: meshFor(), weapon, blow: '', solo: soloOf(weapon, 0), pose: null, from: null, at: now, key: {}, struck: true, steps: s.id, bar: new HealthBar() }); group.add(l.bar.mesh); }
+      const again = l.blow === blow && strikes && s.swing < 0.1 && l.struck;
+      if (l.blow !== blow || again) {
+        // One blow of a combo flows into the next by itself. Into the first and out of the last it goes over softly.
+        const flows = strikes && s.move > 0 && l.weapon === weapon; l.from = flows ? null : l.pose; l.at = now; l.blow = blow; l.weapon = weapon; l.solo = soloOf(weapon, strikes ? s.move : 0); l.key = {}; l.struck = !strikes;
+      }
+      const { mesh, solo } = l, { lands } = cloneBlow(weapon, strikes ? s.move : 0);
+      // It draws back in its own time, and goes through as fast as its person does.
+      const ms = !strikes ? 0 : s.swing < lands ? solo.contact * (s.swing / lands) ** 1.6 : solo.contact + (s.swing - lands) * 1000 / CLONE.slower, goal = solo.pose(ms, 0), t = clamp((now - l.at) / (strikes ? 90 : 200)), own = l.from && t < 1 ? between({ ...l.from, turn: Math.atan2(Math.sin(l.from.turn ?? 0), Math.cos(l.from.turn ?? 0)) }, goal, smooth(t)) as Pose : goal;
+      l.pose = own; l.steps += elapsed / 1000 * 17;
+      const pose: Pose = { ...own, turn: s.facing + (own.turn ?? 0), lean: (own.lean ?? 0) + (s.dashes ? 0.45 : s.runs && !strikes ? 0.14 : 0) }, { pieces, all } = doubleOf(s.of).shape(owner, weapon, pose, false, s.runs || s.dashes ? l.steps : null), floor = aboveYou(s.x, s.z), gone = 1 - clamp(s.age / 0.6), high = floor + 0.04, u = mesh.light.uniforms, flash = Math.max(0, 1 - s.hurt / 0.15);
+      if (strikes) {
+        const trail = solo.wind(l.key, { x: s.x, z: s.z }, s.facing, ms, 1, null), tint = tintOfBody('seamantis', 'shadow');
+        if (trail) wind.blade(-4000 - s.id, { ...trail, tint }, now);
+        if (!l.struck && s.swing >= lands) { l.struck = true; if (solo.straight && !shoots(weapon)) wind.stab(onBlade({ x: s.x, z: s.z, facing: s.facing }, pose, 0.2, hand).clone(), tip.set(s.x + Math.sin(s.facing) * cloneReach(weapon, s.move), 0.6, s.z + Math.cos(s.facing) * cloneReach(weapon, s.move)).clone(), 0.12, tint, now); }
+      }
+      l.bar.show(s.health, s.full, now - s.hurt * 1000, now); l.bar.mesh.visible = gone < 0.5; l.bar.mesh.position.set(s.x, floor + 1.78, s.z); l.bar.mesh.quaternion.copy(FACING);
       pieces.slice(0, MOST_PARTS).forEach(({ joint }, i) => { const { elements } = joint.matrixWorld, at = i * 16; mesh.places.set(elements, at); mesh.places[at + 12]! += s.x; mesh.places[at + 13]! += high; mesh.places[at + 14]! += s.z; });
       mesh.show(all); mesh.group.visible = true; paintOf(mesh, HOSTILE);
       (u.uBody!.value as THREE.Color).copy(NIGHT.body); (u.uLight!.value as THREE.Color).copy(HOSTILE.light); (u.uEye!.value as THREE.Vector3).copy(eye);
@@ -179,7 +197,7 @@ function live(game: Game): Scene {
         const goesOn = f.swing && f.next!.move === f.swing.move + 1; f.swing = f.next; f.next = null; f.solo = soloOf(weapon, f.swing!.move); f.struck = false; f.trail = [{}, {}];
         if (!goesOn) { f.from = f.pose; f.at = now; }
         const near = facesFrom({ x, z }, ((WEAPONS[weapon].moves[f.swing!.move] as { reach?: number }).reach ?? reach) * big, [...fight.imps.values()].filter(i => i.state !== 'dead'), i => kindOf(i).target), { boss } = fight, foe = near ?? (boss && Math.hypot(boss.x - x, boss.z - z) - boss.radius < reach * big + COPIES.sees ? boss : null);
-        f.faces = foe ? Math.atan2(foe.x - x, foe.z - z) : f.swing!.dir;
+        f.faces = wayFrom({ x, z }, f.swing!.points, foe, f.swing!.dir);
       } else if (over) { f.swing = null; f.solo = null; f.from = f.pose; f.at = now; }
       f.way += Math.atan2(Math.sin(f.faces - f.way), Math.cos(f.faces - f.way)) * (1 - Math.exp(-elapsed / 35));
       const ms = f.swing ? msOf(f.swing, now - COPIES.late) : 0, solo = f.solo ?? f.idle, goal = solo.pose(ms, 0), t = clamp((now - f.at) / (f.swing ? 55 : 220)), eased = f.from && t < 1 ? between({ ...f.from, turn: Math.atan2(Math.sin(f.from.turn ?? 0), Math.cos(f.from.turn ?? 0)) }, goal, smooth(t)) as Pose : goal;
@@ -188,7 +206,7 @@ function live(game: Game): Scene {
       pieces.slice(0, MOST_PARTS).forEach(({ joint }, i) => { const { elements } = joint.matrixWorld, at = i * 16; mesh.places.set(elements, at); mesh.places[at + 12]! += x; mesh.places[at + 13]! += high; mesh.places[at + 14]! += z; });
       mesh.show(shape); mesh.group.visible = true; for (const { mesh: around } of mesh.frays) around.visible = false;
       (u.uBody!.value as THREE.Color).copy(DUSK.body); (u.uLight!.value as THREE.Color).copy(DUSK.light); (u.uEye!.value as THREE.Vector3).copy(eye);
-      u.uShow!.value = smooth(clamp(cameBy(sent, now) / 0.7)) * share(); u.uSolid!.value = GLASS.solid; u.uEdge!.value = GLASS.edge; u.uOwn!.value = 0; u.uFlash!.value = 0; u.uNight!.value = 0; u.uWisp!.value = GLASS.mist; u.uShimmer!.value = 0; u.uClock!.value = now / 1000; u.uFloor!.value = mesh.near.uniforms.uFloor!.value = floor; u.uGone!.value = mesh.near.uniforms.uGone!.value = gone;
+      u.uShow!.value = (sent.far > 0 ? smooth(clamp(cameBy(sent, now) / 0.7)) : 1) * share(); u.uSolid!.value = GLASS.solid; u.uEdge!.value = GLASS.edge; u.uOwn!.value = 0; u.uFlash!.value = 0; u.uNight!.value = 0; u.uWisp!.value = GLASS.mist; u.uShimmer!.value = 0; u.uClock!.value = now / 1000; u.uFloor!.value = mesh.near.uniforms.uFloor!.value = floor; u.uGone!.value = mesh.near.uniforms.uGone!.value = gone;
       const { halo: h, sheet } = mesh, flat = (name: string, p: THREE.Vector3) => { p.sub(sheet.position).applyQuaternion(back); (h.uniforms[name]!.value as THREE.Vector2).set(p.x, p.y); };
       sheet.position.set(x, floor + 0.75, z).addScaledVector(eye, 0.5); sheet.quaternion.copy(FACING); back.copy(FACING).invert();
       flat('uFeet', tip.set(x, high + 0.3, z)); flat('uHead', tip.set(x, high + 1.15, z)); flat('uHand', tip.set(x, high + 0.7, z)); flat('uTip', tip.set(x, high + 0.7, z));
@@ -311,7 +329,7 @@ function live(game: Game): Scene {
         return true;
       });
       actor(null);
-      stand(now); copy(now, elapsed);
+      stand(now, elapsed); copy(now, elapsed);
       for (const [who, double] of doubles) if (!game.people.has(who)) { double.dispose(); doubles.delete(who); ready.delete(who); }
       // Yours is made as soon as you hold a weapon, so that the first ghost doesn't stop the picture.
       const me = game.people.get(game.you), holds = me?.holds;

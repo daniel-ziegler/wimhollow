@@ -6,7 +6,7 @@ import type { Player } from '../world';
 import { hurtPlayer, isDown } from './combat';
 import type { Feature } from './feature';
 import { STUNNED } from './stopped';
-import { gardenAt, gardensIn } from './imps';
+import { gardenAt, gardensOf } from './imps';
 import { far, round } from '../numbers';
 
 /** Distances are in tiles, times in milliseconds. A plain heart is 20. */
@@ -45,7 +45,7 @@ const tell = (adventure: Adventure, news: HoneyNews, to?: Player) => adventure.n
 
 /** The closest person that honey can reach from here, also behind walls. Nobody who thinks at a puzzle, or is knocked out. */
 export function honeyTarget(adventure: Adventure, from: Spot): Player | null {
-  const gardens = gardensIn(adventure.things.values());
+  const gardens = gardensOf(adventure);
   return [...adventure.players.values()]
     .filter(p => far(p, from) >= HONEY.nearest && far(p, from) <= HONEY.farthest && !isDown(adventure, p) && !gardenAt(gardens, p))
     .sort((a, b) => far(a, from) - far(b, from))[0] ?? null;

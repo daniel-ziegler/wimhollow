@@ -57,7 +57,7 @@ export function comesBack(adventure: Adventure, name: string, home: Spot, back: 
       if (away > HEARS.near || heard.has(name) || !how) continue;
       heard.add(name);
       const minutes = Math.ceil((back - now) / 60_000);
-      adventure.say(p, `It was beaten a short while ago. It comes back in ${minutes > 1 ? `${minutes} minutes` : 'a minute'}.`);
+      adventure.say(p, `The boss here was beaten a short while ago. It comes back in ${minutes > 1 ? `${minutes} minutes` : 'a minute'}.`);
     }
     return false;
   }

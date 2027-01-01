@@ -13,7 +13,9 @@ const { stones } = COLORS, TAU = Math.PI * 2, V = (x: number, y: number, z: numb
 const STONE: readonly Tones[] = [[0x5a547a, 0xa59aa0, 0xd8cbb6], [0x5a547a, 0x958b9c, 0xc9bda6], [0x635c80, 0xb8ab9f, 0xe6d9ba], [0x544e74, 0x8d849a, 0xbdb1a8]];
 const CLAY: Tones = [0xa8644e, 0xe3a680, 0xf8d2a6], IRON: Tones = [0x2b2748, 0x57527f, 0x948fbe], COPPER: Tones = [0x8f4a3c, 0xe08a5a, 0xffc394];
 /** Where the pan's own fire and the oven's are, for the flames that move. */
-export const PAN = { x: 1.27, z: 0.14, y: [0, 0, 0.16, 0.34, 0.34] } as const, /** mouth: how far to the front its flames are. */ OVEN = { x: 1.36, y: 0.72, z: -0.5, mouth: -0.27 } as const;
+export const PAN = { x: 1.27, z: 0.14, y: [0, 0, 0.16, 0.34, 0.34] } as const, OVEN = { x: 1.36, y: 0.72, z: -0.5 } as const;
+/** The arched openings of the stove under the pan and of the oven, which are dark inside and whose flames stay in them: where their foot is, how wide they are to each side and how high. They lie between the dark and the front of the stones around them. */
+export const MOUTHS = { stove: { x: PAN.x, y: 0.03, z: PAN.z + 0.36, half: 0.22, high: 0.3 }, oven: { x: OVEN.x, y: OVEN.y, z: -0.315, half: 0.245, high: 0.4 } } as const, BEFORE_DARK = 0.012;
 const LEFT = { x: -1.55, z: 0.1 } as const;
 
 const hash = (n: number) => { const k = Math.sin(n * 91.7) * 43758.5; return k - Math.floor(k); };
@@ -77,6 +79,7 @@ const put2 = (parts: THREE.BufferGeometry[], at: Three, turn: Three, size: numbe
 
 /** An arch that is open to the front, as a flat shape: its middle at the bottom. */
 const arch = (x: number, y: number, z: number, wide: number, tall: number, color: number) => { const edge = Array.from({ length: 15 }, (_, i) => { const a = i / 14 * Math.PI; return V(x + Math.cos(a) * wide, y + tall * 0.45 + Math.sin(a) * tall * 0.55, z); }); return mark(V(x, y + tall * 0.4, z), [V(x + wide, y, z), ...edge, V(x - wide, y, z)], V(0, 0, 1), [color, color, color]); };
+const mouth = (of: keyof typeof MOUTHS, color: number) => { const { x, y, z, half, high } = MOUTHS[of]; return arch(x, y, z, half, high, color); };
 /** The oven: a clay dome on a stone foot, with a toadstool for a chimney. */
 function oven(): { solid: THREE.BufferGeometry[]; glow: THREE.BufferGeometry[] } {
   const { x, y } = OVEN, z = -0.95, front = z + 0.6, foot = y - 0.02;
@@ -88,7 +91,7 @@ function oven(): { solid: THREE.BufferGeometry[]; glow: THREE.BufferGeometry[] }
   const cap = [soft(put(turned([[0, 0.02], [0.2, -0.02], [0.36, -0.04], [0.4, 0.0], [0.36, 0.13], [0.22, 0.27], [0.08, 0.32], [0, 0.32]], 20, 32), [cx, top + 0.52, cz]), TONES.coral),
     ...([[0.4, 0.25, 0.062], [1.25, 0.31, 0.05], [2.3, 0.26, 0.058], [0.85, 0.12, 0.05], [-0.45, 0.31, 0.05], [3.6, 0.3, 0.05], [-0.1, 0.13, 0.045]] as const).map(([a, r, size]) => soft(put(new THREE.SphereGeometry(1, 12, 8), [cx + Math.sin(a) * r, top + 0.52 + (r < 0.2 ? 0.292 : r < 0.27 ? 0.232 : 0.17), cz + Math.cos(a) * r], [0, 0, 0], [size, size * 0.45, size]), TONES.cream))];
   const bread = [soft(put(turned([[0, 0], [0.12, 0], [0.14, 0.04], [0.1, 0.1], [0, 0.12]], 10, 18), [x + 0.02, foot + 0.04, front + 0.13], O, [1.15, 1, 0.8]), [0x9a5a34, 0xe0a058, 0xffd79a])];
-  return { solid: [...masonry(1.36, foot, 1.02, 70).map(p => p.translate(x, 0, z)), dome, ...feet, ...stonesAround, sill, stem, ...cap, ...bread], glow: [arch(x, foot + 0.02, front + 0.035, 0.245, 0.4, 0x8a2f33)] };
+  return { solid: [...masonry(1.36, foot, 1.02, 70).map(p => p.translate(x, 0, z)), dome, ...feet, ...stonesAround, sill, stem, ...cap, ...bread], glow: [mouth('oven', 0x8a2f33)] };
 }
 /** Small lanterns on a string behind it all. */
 function lights(): { solid: THREE.BufferGeometry[]; glow: THREE.BufferGeometry[] } {
@@ -113,7 +116,7 @@ export function kitchen(step: number): { solid: THREE.BufferGeometry[]; glow: TH
     // On the left a counter to chop at, on the right one with the pan let into it.
     solid.push(...masonry(1.22, 0.56, 0.74, 5).map(p => p.translate(LEFT.x, 0, LEFT.z)), ...counterTop(LEFT.x, LEFT.z, 1.34, 0.84, 0.55, 3));
     solid.push(...masonry(0.92, 0.5, 0.8, 33, [-0.24, 0.24, 0.34]).map(p => p.translate(x, 0, z)), ...[...grate(0.515, 0.33), ...put2(pan(step === 4 ? COPPER : IRON), [0, 0.53, 0], O, 1)].map(p => p.translate(x, 0, z)));
-    glow.push(arch(x, 0.03, z + 0.36, 0.22, 0.3, 0x7d2f35));
+    glow.push(mouth('stove', 0x7d2f35));
     solid.push(...shelf(LEFT.x, step === 4 ? -1 : -0.5, step === 4 ? 1.42 : 1.22, step === 4));
   }
   if (step === 4) {

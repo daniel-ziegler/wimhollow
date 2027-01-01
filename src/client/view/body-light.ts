@@ -28,11 +28,11 @@ export function lit(paint: THREE.ShaderMaterial, who: number, up: THREE.Object3D
   u.uFoot!.value = foot; u.uPower!.value = own.power * shareOf(who); u.uFront!.value = own.front; u.uDraw!.value = own.draw; u.uFlow!.value = own.flow; u.uGuard!.value = own.guard * shareOf(who); u.uCovers!.value = own.covers;
   return true;
 }
-/** What shows around their body (aura.ts): the shell of a protection, or else the soft light of a stronger hit that waits for them. */
+/** What shows around their body (aura.ts): the shell of a protection, or else the soft light of a stronger hit that waits for them, in the colors of the pendant's element if it has one. */
 export function glowOf(who: number): Glow | null {
   const own = all.get(who); if (!own) return null;
   if (own.guard > 0.01) return { colors: GUARD_TONES, shown: own.guard * shareOf(who), covers: own.covers, shell: 1 };
-  if (own.kind === 'blue' && own.power > 0.01) return { colors: POWERS.blue, shown: READY * Math.min(1, own.power / 0.3) * (1 - own.draw) * shareOf(who), covers: 9, shell: 0 };
+  if (own.kind === 'blue' && own.power > 0.01) return { colors: (own.tones ?? POWERS.blue) as Glow['colors'], shown: READY * Math.min(1, own.power / 0.3) * (1 - own.draw) * shareOf(who), covers: 9, shell: 0 };
   return null;
 }
 /** How strong the soft light is. */

@@ -8,7 +8,7 @@ import { PARTS } from '../view/ink';
 import { linear, NOISE } from './field';
 
 /** What an enemy wears: how far it is taken by each element, in the order of ELEMENT_IDS, from 0 to 1 and a little more with more than five stacks. */
-export interface Wears { has: number[]; /** How much of all this shows, from 0 to 1: less if only others hit it (others.ts). */ much?: number; /** How much wind stokes its fire. */ stoked: number; /** Where it stands and how tall it is, in tiles. */ x: number; y: number; z: number; tall: number; /** 0 for the size of an imp, up to 1 for a giant. */ big: number }
+export interface Wears { has: number[]; /** How much of all this shows, from 0 to 1: less if only others hit it (others.ts). */ much?: number; /** How much wind stokes its fire. */ stoked: number; /** The one element that shows on it (on-foes.ts). */ only?: Element | undefined; /** Where it stands and how tall it is, in tiles. */ x: number; y: number; z: number; tall: number; /** 0 for the size of an imp, up to 1 for a giant. */ big: number }
 /** How much less each element takes for every other one that is there too. */
 const SHARES = 0.3;
 /** How much of the body each one takes, for the sliders of ?test=feel. */

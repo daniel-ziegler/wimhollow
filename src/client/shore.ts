@@ -27,6 +27,8 @@ class Shore {
   private buffer: AudioBuffer | 'coming' | null = null;
   private playing: { readonly source: AudioBufferSourceNode; readonly gain: GainNode; /** When its beginning was, by the sound's own time. */ readonly from: number } | null = null;
   private lookedAt = -Infinity;
+  /** How much was heard at the last place, for whoever stands still. */
+  private heard: { readonly land: Land; readonly x: number; readonly z: number; readonly surf: number } | null = null;
   /** The picture's and the sound's time at the last look. */
   private last = { seen: 0, heard: 0 };
   /** No connection: when to try again. */
@@ -45,7 +47,9 @@ class Shore {
     const a = this.audio;
     if (!a || a.state !== 'running' || now - this.lookedAt < 400) return;
     this.lookedAt = now;
-    const loud = surfAt(game.land, game.position.x, game.position.z) * LOUD * (music.dramatic ? HUSHED : 1);
+    const { land, position: { x, z } } = game;
+    if (!this.heard || this.heard.land !== land || this.heard.x !== x || this.heard.z !== z) this.heard = { land, x, z, surf: surfAt(land, x, z) };
+    const loud = this.heard.surf * LOUD * (music.dramatic ? HUSHED : 1);
     if (!this.buffer) { if (loud && a.currentTime >= this.again) void this.fetch(a); return; }
     if (this.buffer === 'coming') return;
     // While the world stands still behind the menu, so do the waves. The sound goes on, and finds them again afterwards.

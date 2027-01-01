@@ -2,12 +2,17 @@ import { keysDown } from './pace';
 import { steering } from './steed/steering';
 import { stripAt } from './ui/sideways';
 import { wheelTurns } from './ui/wheel';
+import { STEP_MS } from '../rules/config';
 import type { Body, Move } from '../rules/land';
 
 const KEYS: Record<string, [right: number, down: number]> = {
   KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
 const HOLD_MS = 180;
+/** After so many steps against something, a tap goes around it, and it gives up after so many on that way. */
+const BLOCKED = 3, LONGEST = 8000 / STEP_MS;
+/** A mount needs longer to start and to turn around, and finds its own way around things, so it gives up after this many steps. */
+const BALKS = 2600 / STEP_MS;
 /** Nobody writes in these. After a click on one the letters and Shift still play, and only the arrows and Space are its own. */
 const PULLED = new Set(['range', 'checkbox', 'radio', 'color']);
 /** Whether something on the screen wants the wheel for itself: a window, or anything that scrolls. */
@@ -33,6 +38,10 @@ interface Options {
   /** A tap or click on the ground. Return true if a tool used it, and it won't also mean "walk here". */
   tap(x: number, z: number): boolean;
   hover(x: number, z: number): void;
+  /** Where to walk first to get from one place to another near it, when something stands between them. null: there is no way. */
+  around(from: { x: number; z: number }, to: { x: number; z: number }): { x: number; z: number } | null;
+  /** What they ride right now: where it is, how soon it can stand, in tiles. null: they walk. */
+  rides?(): { x: number; z: number; stops: number } | null;
   key(code: string): void;
 }
 
@@ -50,7 +59,7 @@ export class Input {
   private readonly held = new Set<string>();
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private press: { id: number; since: number; pinched: boolean; walks: boolean; startX: number; startY: number } | null = null;
-  private goal: { x: number; z: number; best: number; stuck: number } | null = null;
+  private goal: { x: number; z: number; best: number; stuck: number; /** Around what is in the way. since: the steps since it looked for it, all: since the first time, still: those that got nowhere. */ way?: { x: number; z: number; since: number; all: number; still: number; lastX: number; lastZ: number } } | null = null;
 
   constructor(private readonly o: Options) {
     const { canvas } = o;
@@ -72,7 +81,8 @@ export class Input {
         this.press = null;
         const at = o.ground(e.clientX, e.clientY), means = isMouse ? o.press(at.x, at.z) : 'walk';
         if (means === 'done') return;
-        this.press = { id, since: performance.now(), pinched: false, walks: means === 'walk', startX: e.clientX, startY: e.clientY };
+        // When it really happened: a slow picture can bring both ends of a tap late, and it must still count as one.
+        this.press = { id, since: e.timeStamp, pinched: false, walks: means === 'walk', startX: e.clientX, startY: e.clientY };
         this.goal = null;
       } else if (this.press) this.press.pinched = true;
     };
@@ -105,7 +115,7 @@ export class Input {
       const { since, pinched, walks, startX, startY } = this.press;
       this.press = null;
       const moved = Math.hypot(e.clientX - startX, e.clientY - startY);
-      if (e.type === 'pointercancel' || pinched || moved > 14 || performance.now() - since > HOLD_MS * 1.6) return;
+      if (e.type === 'pointercancel' || pinched || moved > 14 || e.timeStamp - since > HOLD_MS * 1.6) return;
       const at = o.ground(e.clientX, e.clientY);
       if (!o.tap(at.x, at.z) && walks) this.goal = { ...at, best: Infinity, stuck: 0 };
     };
@@ -132,7 +142,8 @@ export class Input {
   release() { this.held.clear(); this.pointers.clear(); this.press = null; this.goal = null; }
 
   /** The direction for the next step, or null to stand still. */
-  direction(from: Body): Move | null {
+  direction(body: Body): Move | null {
+    const mount = this.o.rides?.() ?? null, from = mount ?? body;
     steering.by = null; steering.at = performance.now();
     let right = 0, down = 0;
     for (const code of this.held) { right += KEYS[code]![0]; down += KEYS[code]![1]; }
@@ -151,14 +162,33 @@ export class Input {
     }
     if (this.goal) {
       const goal = this.goal, dx = goal.x - from.x, dz = goal.z - from.z, distance = Math.hypot(dx, dz);
+      if (goal.way && !mount) return this.detour(goal, goal.way, from, distance);
       // Something put you elsewhere, far from where you were going.
-      if (distance > goal.best + 3) { this.goal = null; return null; }
-      // Give up when something is in the way for half a second.
+      if (distance > goal.best + (mount ? 8 : 3)) { this.goal = null; return null; }
       if (distance < goal.best - 0.02) { goal.best = distance; goal.stuck = 0; } else goal.stuck++;
-      if (distance < 0.15 || goal.stuck > 10) { this.goal = null; return null; }
+      if (distance < (mount ? Math.max(0.4, mount.stops) : 0.15)) { this.goal = null; return null; }
+      if (mount) { if (goal.stuck > BALKS) { this.goal = null; return null; } return unit(dx, dz); }
+      // Something is in the way: it goes around that, or gives up where there is no way.
+      if (goal.stuck > BLOCKED) {
+        const at = this.o.around(from, goal);
+        if (!at) { this.goal = null; return null; }
+        goal.way = { ...at, since: 0, all: 0, still: 0, lastX: from.x, lastZ: from.z };
+      }
       return unit(dx, dz);
     }
     return null;
+  }
+
+  private detour(goal: { x: number; z: number }, way: NonNullable<NonNullable<Input['goal']>['way']>, from: { x: number; z: number }, distance: number): Move | null {
+    way.still = Math.hypot(from.x - way.lastX, from.z - way.lastZ) < 0.02 ? way.still + 1 : 0;
+    way.lastX = from.x; way.lastZ = from.z;
+    if (distance < 0.15 || way.still > 10 || ++way.all > LONGEST) { this.goal = null; return null; }
+    if (Math.hypot(way.x - from.x, way.z - from.z) < 0.25 || ++way.since > 10) {
+      const at = this.o.around(from, goal);
+      if (!at || Math.hypot(at.x - from.x, at.z - from.z) < 0.1) { this.goal = null; return null; }
+      way.x = at.x; way.z = at.z; way.since = 0;
+    }
+    return unit(way.x - from.x, way.z - from.z);
   }
 }
 
