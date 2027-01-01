@@ -13,6 +13,7 @@ import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';
+import { wayAround } from '../rules/features/way';
 import { middleOf, PHASES } from '../rules/daytime';
 import { Alone, keepOwnLook, PLAIN } from './alone';
 import { Solo } from './solo/solo';
@@ -492,6 +493,8 @@ const input = new Input({
   canvas,
   ground: (x, y) => view.ground(x, y),
   axes: () => view.axes,
+  // Into the middle of a pond or a rock there is none, and then people stop at its edge.
+  around(from, to) { const at = wayAround(game.land, from, to, 14); return at.short && at.left! > 1.2 ? null : at; },
   zoom: factor => view.zoom(factor),
   turn(way) {
     // A world without a bar has nothing else for the wheel.

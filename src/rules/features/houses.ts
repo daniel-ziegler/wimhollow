@@ -24,6 +24,8 @@ export interface HouseNews {
   by: boolean; inside: boolean;
   /** What the building that they stand in lacks to be a house. */
   lacks: HouseLacks | Lacks | null; tiles: number;
+  /** Where a part of it has a roof or an upper floor: how many more tiles need one. */
+  bare?: number;
   picks: ComfortId[];
   /** In milliseconds: until what they take along is ready, 0 once it is, and null while they are out or in a fight. */
   rest: number | null;
@@ -34,7 +36,7 @@ export interface HouseNews {
 }
 /** What is saved for someone. at: a tile of the house they were last in. until: when what they took along ends. best: the highest level they were told of. */
 interface Mine { at: Spot | null; picks: ComfortId[]; on: ComfortId[]; until: number; lasts: number; best: number }
-interface Now { mine: Mine; inside: boolean; rested: number; ready: boolean; told: string; warmAt: number; lacks: HouseNews['lacks']; tiles: number; by: boolean }
+interface Now { mine: Mine; inside: boolean; rested: number; ready: boolean; told: string; warmAt: number; lacks: HouseNews['lacks']; tiles: number; bare: number; by: boolean }
 /** How often to look for what was built, and where people are, in milliseconds. */
 const LOOKS = 1000, STEPS = 250;
 /** How far from the place they chose their house may be, and how near it its sign shows, in tiles. */
@@ -47,7 +49,7 @@ function saved(note: unknown): Mine {
   return { at: isSpot(at) ? { x: at.x, z: at.z } : null, picks: ids(picks), on: ids(on), until: Number(until) || 0, lasts: Number(lasts) || 1, best: Number(best) || 0 };
 }
 const people = new WeakMap<Player, Now>();
-const nowOf = (adventure: Adventure, player: Player): Now => people.get(player) ?? people.set(player, { mine: saved(adventure.recall(noteOf(adventure.key(player)))), inside: false, rested: 0, ready: false, told: '', warmAt: 0, lacks: null, tiles: 0, by: false }).get(player)!;
+const nowOf = (adventure: Adventure, player: Player): Now => people.get(player) ?? people.set(player, { mine: saved(adventure.recall(noteOf(adventure.key(player)))), inside: false, rested: 0, ready: false, told: '', warmAt: 0, lacks: null, tiles: 0, bare: 0, by: false }).get(player)!;
 const keep = (adventure: Adventure, player: Player, { mine }: Now) => adventure.remember(noteOf(adventure.key(player)), { ...mine, at: mine.at && { ...mine.at } });
 
 const KINDS: readonly Thing['kind'][] = ['furniture', 'planter', 'workbench', 'cooking_fire', 'storage_chest', 'lantern', 'spirit_lamp'];
@@ -92,7 +94,7 @@ function tell(adventure: Adventure, player: Player, now: Now, house: House | nul
   const { mine, inside, ready, rested } = now, fights = inCombat(adventure, player), level = house ? houseLevelAt(house.points) : 0;
   const news: HouseNews = {
     house: house && { level, points: house.points, gives: { ...house.gives }, many: { ...house.many }, x: house.at.x, z: house.at.z },
-    by: now.by, inside, lacks: now.lacks, tiles: now.tiles, picks: [...mine.picks],
+    by: now.by, inside, lacks: now.lacks, tiles: now.tiles, ...(now.bare && { bare: now.bare }), picks: [...mine.picks],
     rest: !inside || !usable(mine, level).length ? null : ready ? 0 : fights ? null : AWAY.rests - rested,
     on: mine.on.length ? { ids: [...mine.on], left: mine.until - adventure.now, lasts: mine.lasts } : null,
   };
@@ -111,6 +113,7 @@ function look(adventure: Adventure, player: Player, passed: number) {
   const house = houseOf(adventure, player), level = house ? houseLevelAt(house.points) : 0, inside = house !== null && here === house;
   now.by = house !== null && isBy(house, at, BESIDE);
   now.tiles = here ? Math.floor(here.tiles) : 0;
+  now.bare = here?.begun ? here.bare : 0;
   now.lacks = here ? here.lacks : !player.story && floorAt(adventure.land, at) ? lacksForRoom(adventure.land, at) : null;
   if (inside) {
     if (inCombat(adventure, player) || isDown(adventure, player)) now.rested = 0;

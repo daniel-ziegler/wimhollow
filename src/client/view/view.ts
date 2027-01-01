@@ -397,7 +397,7 @@ export class View {
     this.movePins();
     // Where the body is, which can be thrown a little way off (`Pose.step`). It lies on its back, or face down with `lie` below 0.
     const bodyOf = ({ shown, pose }: Person) => { const { step = 0, turn = shown.facing } = pose ?? {}; return step ? { ...shown, x: shown.x + Math.sin(turn) * step, z: shown.z + Math.cos(turn) * step } : shown; };
-    const others = [...(game?.people.values() ?? [])].map(bodyOf), mine = me && bodyOf(me);
+    const others = [...(game?.people.values() ?? [])].map(person => ({ ...bodyOf(person), afloat: !!person.pose?.afloat })), mine = me && bodyOf(me);
     const beds = [...(game?.people.values() ?? [])].flatMap(person => {
       const { lie = 0, turn = person.shown.facing } = person.pose ?? {}, { x, z } = bodyOf(person);
       return Math.abs(lie) > 0.01 ? [{ x: x - Math.sin(turn) * 0.5 * Math.sign(lie), z: z - Math.cos(turn) * 0.5 * Math.sign(lie), lie: Math.abs(lie) }] : [];

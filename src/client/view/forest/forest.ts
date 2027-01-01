@@ -720,7 +720,7 @@ export class ForestView implements LandView {
     v.uLeafSize.value = this.settings.leafSize;
     v.uShade.value.copy(SKY.uShade.value).lerp(v.uSun.value, 1 - this.settings.shade).clampScalar(0, 2);
     if (me) v.uMe.value.set(me.x, 0, me.z);
-    v.uPeople.value.forEach((spot, i) => { const p = look.people[i]; if (p && !this.above(p.x, p.z)) spot.set(p.x, p.z, this.inWater(p.x, p.z) ? 1 : 0); else spot.set(1e6, 1e6, 0); });
+    v.uPeople.value.forEach((spot, i) => { const p = look.people[i]; if (p && !this.above(p.x, p.z) && !(p.afloat && this.inWater(p.x, p.z))) spot.set(p.x, p.z, this.inWater(p.x, p.z) ? 1 : 0); else spot.set(1e6, 1e6, 0); });
 
     v.uBeds.value.forEach((spot, i) => { const bed = look.beds[i]; if (bed) spot.set(bed.x, bed.z, bed.lie); else spot.z = 0; });
 
@@ -733,7 +733,7 @@ export class ForestView implements LandView {
     if (!this.raised && hasGround() && this.rares.length) this.raised = this.stale = true;
     this.shake(look.elapsed);
     this.unseen.frame(this.land, me);
-    this.ripples.frame(look.people, look.elapsed, v.uRipples.value);
+    this.ripples.frame(look.people.filter(p => !p.afloat), look.elapsed, v.uRipples.value);
 
     const { x, z } = look.focus;
     this.hollow?.frame(look); if (this.areas) this.areas.hurried = this.hurried; this.areas?.frame(look, this.settings.fade ? this.settings.open : 0, this.wider); this.heaps?.frame(look.focus.x, look.focus.z, look.wide, look.tall); this.waterfall?.frame(look);
