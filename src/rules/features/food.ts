@@ -12,6 +12,7 @@ import { freeAt, heal, healthOf, isDown, restsSlowly, SAVES } from './combat';
 import { spiceOn, useSpice } from './seasoned';
 import type { Feature } from './feature';
 import { fedOf, setFed, setSpend, setSpices, setStops, stopEating } from './fed';
+import { noteMeal } from './fell';
 import { ate } from './healing';
 import { HEART_KINDS } from './health';
 import { inCombat } from './in-combat';
@@ -84,6 +85,7 @@ export function eat(adventure: Adventure, player: Player, food: FoodId): boolean
   if (heals) fed.healing = { food, next: now + heals.each, left: heals.times, heals };
   // Only one that isn't working yet heals at once, so that it is no endless potion in a fight.
   if (spicesIn(season).includes('dewberry') && !fed.eaten.some(e => e.food === food && e.until > now)) ate(adventure, player, heal(adventure, player, SPICE.juicy));
+  noteMeal(adventure, player, foodWith(food, season).lasts);
   if (eaten) change(adventure, player, eaten);
   work(adventure, player);
   tell(adventure, player, { now: food, ...(season && { season }) });
@@ -94,6 +96,7 @@ export function eat(adventure: Adventure, player: Player, food: FoodId): boolean
 function share(adventure: Adventure, from: Player, friend: Player, food: FoodId, season?: Season) {
   const eaten = afterShare(fedIn(adventure, friend).eaten, food, adventure.now, season);
   if (!eaten) return;
+  noteMeal(adventure, friend, foodWith(food, season).lasts);
   change(adventure, friend, eaten);
   work(adventure, friend); tell(adventure, friend);
   adventure.say(friend, `${from.name} shares a ${itemInfo(food).name} with you.`);
