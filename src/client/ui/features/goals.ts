@@ -61,7 +61,7 @@ export const goals: StartScreen = app => {
   let folded = kept.read<boolean>('goals-folded') === true, seen = kept.read<string[]>('goals-seen') ?? [];
   box.addEventListener('click', e => {
     const pressed = (e.target as Element).closest<HTMLElement>('button, a'), { recipe, dish, tip, board } = pressed?.dataset ?? {};
-    if (!pressed) { const row = rows.find(row => row.li === (e.target as Element).closest('li')); if (row) lead(row); return; }
+    if (!pressed) { const row = rows.find(row => row.li === (e.target as Element).closest('li')); if (row) { if (e.detail !== 0) row.li.blur(); lead(row); } return; }
     if (isRecipeId(recipe)) { pressed.blur(); handOver.showRecipe(recipe); return; }
     if (isDishId(dish)) { pressed.blur(); handOver.showDish(dish); return; }
     if (board !== undefined) { pressed.blur(); handOver.openBoard(); return; }
@@ -287,6 +287,10 @@ export const goals: StartScreen = app => {
   }
   /** The box covers part of the way that yellow leaves or the smell of soup show, and players lost it there. So it is nearly see-through while they walk and some of it lies behind the box, and for a moment after that. */
   let looked = 0, clearUntil = -Infinity;
+  function covers(): boolean {
+    const r = box.getBoundingClientRect();
+    return [...document.querySelectorAll<HTMLElement>('button.over, #place-sign')].some(b => { if (!b.checkVisibility()) return false; const on = b.getBoundingClientRect(); return on.right > r.left && on.left < r.right && on.bottom > r.top && on.top < r.bottom; });
+  }
   function steps(now: number) {
     if (now - looked < LOOKS) return;
     looked = now;
@@ -297,8 +301,8 @@ export const goals: StartScreen = app => {
       const r = trail.length ? box.getBoundingClientRect() : null;
       if (r && trail.some(({ x, z }) => { const at = app.onScreen({ x, y: 0, z }); return at.x > r.left - EDGE && at.x < r.right + EDGE && at.y > r.top - EDGE && at.y < r.bottom + EDGE; }) && game.people.get(game.you)?.walking) clearUntil = now + CLEARS;
     }
-    // On a narrow screen it lies over the enemies, so in a fight it is see-through too.
-    box.classList.toggle('clear', now < clearUntil || (NARROW.matches && legible.you && inFight()));
+    // On a narrow screen it lies over the enemies, so in a fight it is see-through too. On a phone also while it lies over a button in the world, such as "Cook".
+    box.classList.toggle('clear', now < clearUntil || (NARROW.matches && ((legible.you && inFight()) || (hands.touch && !box.hidden && covers()))));
   }
   return {
     welcome() { told = NOTHING_TOLD; heard = fresh = false; readAt = -Infinity; rows = []; held.clear(); coming = null; here = 0; sinceNew = Infinity; mates.welcome(); draw(performance.now()); },

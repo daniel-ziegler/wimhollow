@@ -6,6 +6,7 @@ import { rainAt } from '../../../rules/rain';
 import { ITEMS } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
 import { moreWater } from '../../skills';
+import { gathers } from '../../errand';
 import { fightOf } from '../../fight';
 import { placing } from '../../placing';
 import { SCOOP } from '../../view/features/farming';
@@ -92,7 +93,7 @@ export const farming: StartScreen = app => {
       showChain();
       const plant = fill.fills || wheel.isOpen || menu.isOpen || busy() ? null : nearest(SIGN, p => cropOf(p) !== null && !isRipe(p));
       // The button of a workbench or anything else close beside it would lie half over this sign.
-      const { using } = app, on = using && ('at' in using ? { id: using.thing, ...using.at } : using), covered = plant && on && on.id !== plant.id && Math.hypot(on.x - plant.x, on.z - plant.z) < BESIDE;
+      const { using } = app, on = using && ('at' in using ? { id: using.thing, ...using.at } : using), covered = plant && on && on.id !== plant.id && !(using && 'kind' in using && gathers(using)) && Math.hypot(on.x - plant.x, on.z - plant.z) < BESIDE;
       app.pin(sign, plant && !covered ? { x: plant.x, y: SIGN_OVER, z: plant.z } : null);
       if (!plant || covered) return;
       const now = Date.now(), text = `${streak(Math.min(WATER.most, Number(plant.state.days)), isWet(plant, now))}<span>${ITEMS[cropInfo(cropOf(plant)!).fruit].name}: ${daysLeft(ripeAt(plant) - now)}</span>${isNightly(soilOf(plant)) ? `<span class="dark">${MOON}At night or shaded</span>` : ''}${fill.hint(plant)}`;
