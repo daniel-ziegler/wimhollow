@@ -20,8 +20,8 @@ export type SteedNews = { own: boolean; name?: string; bought?: true } | { back:
 const SLACK = 3.2;
 /** How much farther someone may come down who gets off over a pond: from the middle of the largest lake to its shore. */
 const LEAP = 40;
-/** The rules take so many steps to where someone said that they are, about as long as until the next message. */
-const GLIDES = 7;
+/** The rules take so many steps to where someone said that they are: a little longer than until the next message, so that nobody stops in between. Whose messages come unevenly gets more, up to `most`. */
+const GLIDES = { usual: 9, most: 14, back: 0.25 };
 const told = new WeakMap<Adventure, string>();
 const ridersOf = (adventure: Adventure) => [...adventure.players.values()].filter(player => rides.has(player)).map(player => player.id);
 const noteOf = (adventure: Adventure, player: Player) => `steed:${adventure.key(player)}`;
@@ -60,7 +60,7 @@ export const steed: Feature = {
       const ride = rides.get(player);
       if (!ride || isTaken(adventure, player, ride)) continue;
       if (isDown(adventure, player) || adventure.now - ride.at > QUIET * 1000) { getOff(adventure, player, player.x, player.z); continue; }
-      if (ride.left <= 0) { ride.on = { x: player.x, z: player.z }; continue; }
+      if (ride.left <= 0) { ride.waits++; ride.on = { x: player.x, z: player.z }; continue; }
       const share = 1 / ride.left--;
       adventure.carry(player, round(player.x + (ride.x - player.x) * share), round(player.z + (ride.z - player.z) * share), ride.way);
       ride.on = { x: player.x, z: player.z };
@@ -94,6 +94,8 @@ export const steed: Feature = {
       return;
     }
     if (off === true) { getOff(adventure, player, to.x, to.z); return; }
-    rides.set(player, { ...to, way: typeof way === 'number' && Number.isFinite(way) ? round(way) : player.facing, at: adventure.now, left: GLIDES, on: { x: player.x, z: player.z } });
+    // It stood still until this came, so the next one may take longer.
+    const takes = !ride ? GLIDES.usual : ride.waits ? Math.min(GLIDES.most, ride.takes + ride.waits) : Math.max(GLIDES.usual, ride.takes - GLIDES.back);
+    rides.set(player, { ...to, way: typeof way === 'number' && Number.isFinite(way) ? round(way) : player.facing, at: adventure.now, left: Math.round(takes), takes, waits: 0, on: { x: player.x, z: player.z } });
   },
 };
