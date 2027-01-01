@@ -311,6 +311,9 @@ class Foe {
     this.lean(imp, now, seconds);
     const seen = slower(this.calmly(imp, now), now, soft, this.movedAt, this.litAt, this.litBy), much = onEnemy(imp.yoursAt, now);
     seen.gentle = !!imp.gentle && dead;
+    // Its blast is seen and heard at once, while it is drawn a little behind. It is thrown back by it in the same moment.
+    const blew = now - (imp.blewAt ?? -Infinity);
+    if (imp.state === 'wind' && blew < 400) { seen.state = 'blow'; seen.t = blew; } else if (imp.state === 'blow' && blew < 1000) seen.t = Math.max(seen.t, blew);
     this.settle.pose(seen.state, seen.t, dead ? SETTLES.fall : BLOWS.has(seen.state) ? SETTLES.blow : SETTLES.other, seconds, () => {
       if (this.sting) this.sting.pose(seen, now, seconds, onFoes.few ? undefined : elementsOf(this.game).ails.get(imp.id), !onFoes.few && elementsOf(this.game).shocks(imp), elementsOf(this.game).wears.has(imp.id), much); else this.figure.pose(seen, now, seconds);
     });
