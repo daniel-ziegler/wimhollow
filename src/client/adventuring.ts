@@ -1,5 +1,6 @@
 // The browser's side of the prototype's features: passes news to each feature's own files, and knows what E would use.
 // Features live in view/features/ (drawing) and ui/features/ (screens). This file only connects them.
+import { HOME } from './home';
 import { Group } from 'three';
 import { APART, WORLD } from './address';
 import { USE_REACH } from '../rules/config';
@@ -178,8 +179,8 @@ export class Adventuring implements App {
   frame(now: number, elapsed: number, online: boolean) {
     if (this.thingsChanged) this.changed();
     touchOf(this.game).frame(now, (feature, news) => { this.foretell(feature, news); });
-    // Nothing is offered to whoever dissolves on the way to a waystone.
-    const pose = this.game.people.get(this.game.you)?.pose, free = online && !pose?.gone;
+    // Nothing is offered to whoever dissolves on the way to a waystone, or is going home.
+    const pose = this.game.people.get(this.game.you)?.pose, free = online && !pose?.gone && !HOME.going;
     this.target = free && !pose?.afloat ? this.nearest(this.game.position, USE_REACH, noRoomFor, this.aside) ?? this.nearest(this.game.position, USE_REACH, undefined, this.aside) : null;
     this.offer?.sign?.classList.remove('now');
     this.offer = null;
