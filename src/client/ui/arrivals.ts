@@ -1,4 +1,4 @@
-// Shows where things went that you moved between an open chest and your bag or bar: they fly there, wait for the server's answer, and then their stack pops, says "+12" and counts up.
+// Shows where things went that you moved between an open chest and your bag or bar: they fly there, wait for the server's answer, and then their stack pops and counts up. Nothing says "+12", because Becca asked for that.
 // It only knows places and how many lie in each, and finds them on the page through `elementOf`, so any layout of the bag and the chest can use it. What it shows comes from what really changed, never from what was asked for, and only for your own moves.
 import type { ItemId } from '../../rules/items';
 import { moves, SWAPS, travels } from './swap-motion';
@@ -17,14 +17,14 @@ export interface Shelves {
   /** Which chest is open, or null while nothing is to be shown. */ open(): number | null;
 }
 
-/** How long to wait for the server, how long to trust where something was to go although it seems to lie elsewhere (two answers can come one after the other), and how long the pop, the counting and the number last, in milliseconds. */
-const WAITS = 5000, TRUSTS = 250, POP = 340, COUNTS = 480, SAYS = 1500, FADES = 300;
+/** How long to wait for the server, how long to trust where something was to go although it seems to lie elsewhere (two answers can come one after the other), and how long the pop, the counting and the line around the stack last, in milliseconds. */
+const WAITS = 5000, TRUSTS = 250, POP = 340, COUNTS = 480, LIT = 1500;
 /** How much larger a stack gets as it pops. */
 const LARGER = 0.16;
 
 interface Flight { e: HTMLElement; place: Place; to: Point; lands: number }
 interface Move { side: Side; item: ItemId; left: number; from: Point | null; flights: Flight[]; until: number; seen: number }
-interface Gain { side: Side; place: Place; item: ItemId; had: number; more: number; starts: number; flight: Flight | null; badge: HTMLElement | null; on: HTMLElement | null }
+interface Gain { side: Side; place: Place; item: ItemId; had: number; more: number; starts: number; flight: Flight | null; on: HTMLElement | null }
 
 export const keyOf = (p: Place) => ('cell' in p ? `${p.in}-${p.cell}` : 'slot' in p ? `${p.in}-${p.slot}` : p.in);
 const middle = (r: DOMRect): Point => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
@@ -58,7 +58,7 @@ export function arrivals({ over, spots, elementOf, open }: Shelves) {
   const calmed = (g: Gain) => { if (g.on) { g.on.classList.remove('gained', 'lands'); g.on.style.scale = ''; g.on = null; } };
   function stop() {
     for (const m of moving) for (const f of m.flights) f.e.remove();
-    for (const g of gains) { calmed(g); g.badge?.remove(); g.flight?.e.remove(); }
+    for (const g of gains) { calmed(g); g.flight?.e.remove(); }
     moving = []; gains = []; before.clear();
   }
   function begin() { if (!running) { running = true; requestAnimationFrame(frame); } }
@@ -81,7 +81,7 @@ export function arrivals({ over, spots, elementOf, open }: Shelves) {
     // What came into the bag may move on into the bar a moment later, and somebody else may take some of it again.
     gains = gains.filter(g => {
       const all = of(g.side, g.item), is = all.find(s => keyOf(s.place) === keyOf(g.place)) ?? all.find(s => s.count >= g.more && !gains.some(o => o !== g && o.item === g.item && keyOf(o.place) === keyOf(s.place)));
-      if (!is) { calmed(g); g.badge?.remove(); g.flight?.e.remove(); return false; }
+      if (!is) { calmed(g); g.flight?.e.remove(); return false; }
       if (keyOf(is.place) !== keyOf(g.place)) {
         g.place = is.place;
         if (g.flight) { const from = middle(g.flight.e.getBoundingClientRect()); g.flight.e.remove(); g.flight = fly(g.item, g.more, from, is.place); g.starts = g.flight?.lands ?? now; }
@@ -111,7 +111,7 @@ export function arrivals({ over, spots, elementOf, open }: Shelves) {
           // One more while the last one still shows: the number grows, and it pops again.
           if (old.flight) { old.flight.e.remove(); }
           old.more += more; old.flight = flight; old.starts = Math.max(now, flight?.lands ?? 0);
-        } else gains.push({ side: m.side, place: s.place, item: m.item, had: s.count - more, more, starts: Math.max(now, flight?.lands ?? 0), flight, badge: null, on: null });
+        } else gains.push({ side: m.side, place: s.place, item: m.item, had: s.count - more, more, starts: Math.max(now, flight?.lands ?? 0), flight, on: null });
       }
     }
     moving = moving.filter(m => {
@@ -125,23 +125,15 @@ export function arrivals({ over, spots, elementOf, open }: Shelves) {
   function show(g: Gain, now: number): boolean {
     const t = now - g.starts, e = elementOf(g.place, g.item);
     if (e !== g.on) { calmed(g); g.on = e; }
-    if (!e) { g.badge?.remove(); g.flight?.e.remove(); return false; }
+    if (!e) { g.flight?.e.remove(); return false; }
     const number = e.querySelector('.count'), says = (n: number) => { const text = String(n); if (number && number.textContent !== text) number.textContent = text; };
     if (t < 0) { if (g.had > 0) says(g.had); else e.classList.add('lands'); return true; }
     g.flight?.e.remove(); g.flight = null;
     e.classList.remove('lands'); e.classList.add('gained');
     if (moves(over)) e.style.scale = t < POP ? String(1 + LARGER * Math.sin(Math.PI * t / POP)) : '';
     says(g.had + (g.had > 0 && moves(over) ? Math.round(g.more * Math.min(1, t / COUNTS)) : g.more));
-    if (g.had > 0) { // In an empty pocket the number itself says it.
-      if (!g.badge) { g.badge = document.createElement('b'); g.badge.className = 'more'; over.append(g.badge); }
-      const r = e.getBoundingClientRect(), text = `+${g.more}`;
-      if (g.badge.textContent !== text) g.badge.textContent = text;
-      g.badge.hidden = !inSight(e);
-      g.badge.style.translate = `${r.left + r.width / 2}px ${r.top + (moves(over) ? 6 * (1 - Math.min(1, t / POP)) : 0)}px`;
-      g.badge.style.opacity = String(Math.min(1, (SAYS - t) / FADES));
-    }
-    if (t < SAYS) return true;
-    calmed(g); g.badge?.remove();
+    if (t < LIT) return true;
+    calmed(g);
     return false;
   }
   function frame() {

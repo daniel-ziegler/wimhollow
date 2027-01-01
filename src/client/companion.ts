@@ -11,13 +11,13 @@ import type { GuideStep } from '../rules/features/guide-steps';
 import { REVIVE } from '../rules/features/revive';
 import { beatsOf, breathsOf, reading } from './beats';
 import { fightOf } from './fight';
-import { AT_STONES, HARD, hardAt, hardGround, isHarder, pastStones, type HardId, type HardPlace } from '../rules/hard-places';
+import { AT_STONES, HARD, hardAt, hardGround, isAbove, isHarder, pastStones, type HardId, type HardPlace } from '../rules/hard-places';
 import { levelOfFoe } from '../rules/features/tier-spread';
 import { mountainOf } from '../rules/mountain';
 import { mistOf } from './mist';
 import type { Game } from './game';
-import { goalsLeft, isFree, nextFor, TRADER, type Next, type Stop } from './goals';
-import { goesBack, toMarket } from './market';
+import { followsNone, goalsLeft, isFree, ledToMarket, ledToMist, nextFor, TRADER, type Next, type Stop } from './goals';
+import { goesBack } from './market';
 import { menderOf } from './mender';
 import { isAroundTrader } from '../rules/features/meet-trader';
 import { signOf } from '../rules/cave';
@@ -31,7 +31,7 @@ import { stacking } from './stacking';
 import { RIGHT, UP } from './view/ruin/picture';
 import { swing, SWING, toward } from './wim-swing';
 import { inNewWords, wimRows, wimText } from './wim-lines';
-import { CALLS, FOLLOWS_AGAIN, GREETS_AGAIN, type Call } from './wim-voice';
+import { CALLS, FOLLOWS_AGAIN, GREETS_AGAIN, QUIET, type Call } from './wim-voice';
 
 interface Spot { x: number; z: number }
 
@@ -317,7 +317,7 @@ export class Companion {
     const { game } = this, me = game.me?.shown;
     if (!mistOf(game).carries) { this.toMist = 0; return false; }
     this.toMist += Math.min(elapsedMs, 100);
-    if (this.toMist < PACE.north || !me || quiet || !this.free || apart(mountainOf(game.land.map).beforeVeil, me) < PACE.sees) return false;
+    if (this.toMist < PACE.north || !me || quiet || !this.free || !ledToMist(game) || apart(mountainOf(game.land.map).beforeVeil, me) < PACE.sees) return false;
     return this.leadsIn('mist.north');
   }
 
@@ -326,20 +326,20 @@ export class Companion {
   /** When you were last in each area with stones, and the one that you have just come to. */
   private readonly wasIn = new Map<HardId, number>(); private entered: { place: HardId; at: number } | null = null; /** The ground you were on when it last looked. undefined: it hasn't looked. */
   private ground: HardId | null | undefined; private stones = 0; private readonly met = new Set<HardId>();
-  /** Warns you one step before the old stones of a hard area, or walk in between them, every time until the Seamantis is beaten. */
+  /** Warns you one step before the old stones of a hard area, or walk in between them, every time while your level is below that area's. */
   private warnsAtStones(now: number, me: Spot, quiet: boolean) {
-    const here = hardGround(this.game.land, me.x, me.z), next = pastStones(this.game.land, me.x, me.z, this.pace), { ground } = this;
+    const here = hardGround(this.game.land, me.x, me.z), next = pastStones(this.game.land, me.x, me.z, this.pace), { ground } = this, { level } = standingOf(this.game);
     // Whoever turned back before it could say so passes them anew the next time.
     if (this.entered && this.entered.place !== here && this.entered.place !== next) { this.wasIn.delete(this.entered.place); this.entered = null; }
     for (const place of [here, next]) {
       if (!place) continue;
       // Whoever begins in there has passed none, and whoever comes out of a harder place needs no warning.
-      if ((place === next || (ground !== undefined && isHarder(ground, here))) && now - (this.wasIn.get(place) ?? -Infinity) > PACE.outside) this.entered = { place, at: now };
+      if (isAbove(place, level) && (place === next || (ground !== undefined && isHarder(ground, here))) && now - (this.wasIn.get(place) ?? -Infinity) > PACE.outside) this.entered = { place, at: now };
       this.wasIn.set(place, now);
     }
     this.ground = here;
     const { entered } = this;
-    if (!entered || this.free) return;
+    if (!entered) return;
     if (now - entered.at > PACE.late) { this.entered = null; return; }
     if (quiet || !this.here || (this.words && !this.brief)) return;
     const first = !this.met.has(entered.place);
@@ -396,11 +396,13 @@ export class Companion {
   /** Whether you have beaten the Seamantis. Then it leads you only where the story goes on. */
   get free() { return isFree(this.game); }
   /** Whether it leads you: along the longer first trail, and after it to wherever the story sends you. */
-  get leading() { return this.toMarket || (this.free ? this.next.stop !== null : this.step !== null); }
+  get leading() { return !followsNone() && (this.toMarket || (this.free ? this.next.stop !== null : this.step !== null)); }
   /** Whether it leads you to the ruined market. Then it sets off at once, with the last of its words about it. */
   /** The place it leads you to in the end, for the map. */
   get leadsTo(): { x: number; z: number } | null { return this.leading ? this.next.to ?? this.next.stop : null; }
-  get toMarket() { return toMarket(this.game) !== null; }
+  get toMarket() { return ledToMarket(this.game); }
+  /** You follow a goal again after none, so it sets off at once. */
+  resumes() { this.look(); this.off = true; }
   /** It floats here for a while, wherever you are, and so much larger than usual. See ui/features/mending.ts. */
   holds: { x: number; y: number; z: number; size: number } | null = null;
   /** It tells you something from beginning to end by itself: it floats calmly near you, says nothing else, and can't be talked to. See ui/features/mending.ts. */
@@ -475,19 +477,22 @@ export class Companion {
     if (!led) this.setsOff = true;
     if (!this.setsOff || this.swings || !this.here || (this.call && now - this.call.at < PACE.spoken)) return;
     this.setsOff = false;
-    if (apart(stop, me) - stop.aside < PACE.invites || (last && now - last.at < (apart(last.to, stop) < 1 ? FOLLOWS_AGAIN.same : FOLLOWS_AGAIN.soon))) return;
+    if (apart(stop, me) - stop.aside < PACE.invites || this.isQuiet(now) || (last && apart(last.to, stop) < 1 && now - last.at < FOLLOWS_AGAIN.same)) return;
     this.invited = { to: { x: stop.x, z: stop.z }, at: now };
     this.call = { kind: 'follow', take: this.invites++, at: now };
   }
-  /** While it waits for you on the way, it calls you now and then, and wiggles: first "C'mon!", and then it sighs. */
+  /** It made a sound not long ago, so it makes none by itself now. */
+  private isQuiet(now: number) { return this.call !== null && now - this.call.at < QUIET; }
+  /** While it waits for you on the way, it calls you once or twice, and wiggles: first "C'mon!", and then it sighs. */
   private beckons(me: Spot, ms: number, stays: boolean) {
     const { at, spot } = this;
     if (!this.leads || apart(at, spot) > PACE.moved) { spot.x = at.x; spot.z = at.z; this.lingers = this.called = 0; }
     if (!this.leads || stays || this.words || !this.here || apart(at, me) < PACE.calls) return;
     this.lingers += ms;
     const next = CALLS[this.called];
-    if (!next || this.lingers < next) return;
-    const now = performance.now(), urges = this.called === 0 && now - this.urged > FOLLOWS_AGAIN.cmon;
+    const now = performance.now();
+    if (!next || this.lingers < next || this.isQuiet(now)) return;
+    const urges = this.called === 0 && now - this.urged > FOLLOWS_AGAIN.cmon;
     this.called++;
     if (urges) this.urged = now;
     this.call = { kind: urges ? 'cmon' : 'sigh', take: this.calls++, at: now };

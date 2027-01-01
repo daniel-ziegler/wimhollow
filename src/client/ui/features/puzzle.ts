@@ -24,8 +24,8 @@ function firstStep({ id, board }: Garden) {
 }
 /** How long the view stays once it's solved. The small ones let go soon enough to see the flag hop on to the next garden, and the last one once you saw its chest open: then the recipe's card comes. */
 const lingerMs = (garden: Garden) => (garden.chest ? 650 : 1900);
-/** The garden, with the chest that stands on its right. */
-const viewOf = (g: Garden) => (isAncient(g) ? { ...toLand(g, [470, 560]), wide: g.wide + 2.6, deep: g.deep + 3.2 } : g.chest ? { ...toLand(g, [555, 500]), wide: g.wide + 1.9, deep: g.deep + 0.9 } : { ...toLand(g, [500, 480]), wide: g.wide + 1.2, deep: g.deep + 1.8 });
+/** The garden, with the chest that stands on its right, or the sign on the left of an old one (signOf in rules/cave.ts). */
+const viewOf = (g: Garden) => (isAncient(g) ? { ...toLand(g, [500 - 625 / g.wide, 560]), wide: g.wide + 3.5, deep: g.deep + 3.2 } : g.chest ? { ...toLand(g, [555, 500]), wide: g.wide + 1.9, deep: g.deep + 0.9 } : { ...toLand(g, [500, 480]), wide: g.wide + 1.2, deep: g.deep + 1.8 });
 
 /** How near the flag's pole or cloth a press takes it, in points of the screen. Up close a mouse has nothing else to do. A finger may want to walk away, and from farther off a click may be meant for something else. */
 const REACH = { mouse: 56, finger: 44, far: 26 };

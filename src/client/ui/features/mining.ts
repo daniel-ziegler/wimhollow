@@ -1,5 +1,5 @@
 // What you press to mine: hold the mouse, a finger or E at a rock, and let go when the ring is in the band.
-import { ORES, pickFor, type Ore } from '../../../rules/mining';
+import { firstFor, ORES, pickFor, type Ore } from '../../../rules/mining';
 import { itemInfo } from '../../../rules/items';
 import { wand } from '../../building';
 import { fightOf } from '../../fight';
@@ -52,7 +52,8 @@ export const mining: StartScreen = app => {
       const near = rocks.closest;
       if (!near || danger()) return null;
       const { rock, far } = near;
-      return { word: 'Mine', name: rocks.pick && !rocks.breaks(rock) ? `${ORES[rock.ore as Ore].name}, needs ${aName(itemInfo(pickFor(rock.ore)).name)}` : ORES[rock.ore as Ore].name, far: rocks.busy ? 0 : far, at: { x: rock.x, y: 1.35, z: rock.z }, thing: rock.id, ...((rocks.busy || rocks.tellsHard) && { sign: nothing }), use() {
+      const first = firstFor(rocks.pick, rock.ore);
+      return { word: 'Mine', name: rocks.pick && !rocks.breaks(rock) ? `${ORES[rock.ore as Ore].name}, needs ${aName(itemInfo(pickFor(rock.ore)).name)}${first ? `. Craft ${aName(itemInfo(first).name)} first` : ''}` : ORES[rock.ore as Ore].name, far: rocks.busy ? 0 : far, at: { x: rock.x, y: 1.35, z: rock.z }, thing: rock.id, ...((rocks.busy || rocks.tellsHard) && { sign: nothing }), use() {
         rocks.sounds.wake();
         // On a phone the button is let go before this runs, so it only brings people there.
         if (!rocks.pick) without(); else rocks.down(rock, key);

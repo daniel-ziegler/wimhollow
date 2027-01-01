@@ -20,7 +20,7 @@ import { floorAt } from '../../rules/spots';
 import { skinOf, styleOf } from '../../rules/house';
 import { pairsOf } from '../../rules/double-doors';
 import { wand } from '../building';
-import { pastWalls, Roofs, roofWord, wallsUnder, whole } from '../../rules/roofs';
+import { cutsOf, pastWalls, Roofs, roofWord, wallsUnder, whole } from '../../rules/roofs';
 import type { Land } from '../../rules/land';
 import type { Landings } from './landing';
 import type { Rattle } from './rattle';
@@ -120,6 +120,8 @@ export class ThingsView {
   /** Every tile of roof up to the walls (pastWalls), and those that show. The others are over the room that you are in. */
   private roofs = new Roofs();
   private shows = new Roofs();
+  /** What walls cut off the roofs, as text. */
+  private cut = '';
   /** The room that you are in, and the tile that this was found from. */
   private room: Room | null = null;
   private stood = '';
@@ -142,7 +144,7 @@ export class ThingsView {
       const above = this.room && me ? this.above(land, me, story, this.room) : new Set<number>();
       for (const t of this.roofs.at.values()) if (above.has(t.id)) open.add(t);
       if (low.set(me && !wand.roofing && !wand.walling ? this.lowered(land, me, story, from) : new Set()) || above.size !== storiesAway.size || [...above].some(id => !storiesAway.has(id)) || open.size !== roofsAway.length || roofsAway.some(t => !open.has(t))) fresh = true;
-      if (fresh) { roofsAway = [...open]; storiesAway = above; this.shows = new Roofs([...this.roofs.at.values()].filter(t => !open.has(t))); landings.changed = false; this.arrange([...land.things.values(), ...landings.leaving]); }
+      if (fresh) { roofsAway = [...open]; storiesAway = above; this.shows = new Roofs([...this.roofs.at.values()].filter(t => !open.has(t)), this.roofs.cuts); landings.changed = false; this.arrange([...land.things.values(), ...landings.leaving]); }
     }
     this.fades.frame(elapsedMs);
     const ground = me ? heightAt(me.x, me.z, story) : 0;
@@ -217,9 +219,9 @@ export class ThingsView {
     this.walls = all.filter(t => thingInfo(t.kind).grid === 'edge');
     this.tall = this.walls.filter(isTall);
     roofsPast = pastWalls(all);
-    // While the tiles stay, so does all that is known of their shape.
-    const tiles = all.filter(t => t.kind === 'roof' && !roofsPast.has(t)), had = [...this.roofs.at.values()];
-    if (tiles.length !== had.length || tiles.some((t, i) => t !== had[i])) this.roofs = new Roofs(tiles);
+    // While the tiles stay and the walls cut them in the same way, so does all that is known of their shape.
+    const tiles = all.filter(t => t.kind === 'roof' && !roofsPast.has(t)), had = [...this.roofs.at.values()], cuts = cutsOf(built, tiles), word = JSON.stringify([...cuts].map(([t, cut]) => [t.id, cut]));
+    if (word !== this.cut || tiles.length !== had.length || tiles.some((t, i) => t !== had[i])) { this.cut = word; this.roofs = new Roofs(tiles, cuts); }
   }
   /** How the pieces of all houses meet. */
   private meet(all: readonly Thing[]): Fits {

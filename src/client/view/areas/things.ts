@@ -21,9 +21,11 @@ const PICTURES = import.meta.glob('./*.webp', { eager: true, query: '?url', impo
 /** Where it lies on the sheet, its edges on the screen measured in tiles from its foot, and how near its points are at the least and the most. */
 type Card = readonly [x: number, y: number, wide: number, high: number, left: number, bottom: number, right: number, top: number, least: number, most: number];
 const cardsOf = (look: number) => { const { key, area, sheet } = GRANDS[look]!; return (sheets[sheet ?? area].cards as unknown as Record<string, readonly Card[]>)[key] ?? []; };
+/** The bridges over the deep river around the start, whose arches rest on its cliffs: each painted for its own banks (scripts/areas/gorges.py). Only what they look like differs from the others of the same turn. */
+const GORGES: { readonly [key: string]: readonly Card[] } = { 'brook-bridge3': sheets.gorge.cards.gorge1, 'brook-bridge4': sheets.gorge.cards.gorge2, 'brook-bridge5': sheets.gorge.cards.gorge3 } as unknown as Record<string, readonly Card[]>;
 const RISE = 0.7660444; // how much of a height shows on the screen
 /** The wind moves these: how far, at the top. The giant trunks have -1 there instead, which bends their roots. */
-const SWAYS: { readonly [A in AreaId | 'blooms']?: number } = { birches: 0.1, flowers: 0.16, blooms: 0.3 };
+const SWAYS: { readonly [A in SheetId]?: number } = { birches: 0.1, flowers: 0.16, blooms: 0.3 };
 const HIGHEST = 44; // where the giant trunks end, above any picture
 const topOf = (top: number) => (top > 15 ? HIGHEST : top), isTrunk = (s: Scenery) => GRANDS[s.look!]!.key.startsWith('trunk'), isRuin = (s: Scenery) => { const { key } = GRANDS[s.look!]!; return key.includes('ruin') || isDeck(key); };
 /** Which way a bridge is painted. */
@@ -116,7 +118,7 @@ async function outlineOf(color: THREE.Texture, near: THREE.Texture, [w, h]: read
   await breath();
   return { wide, solid, near: read(near, 0) };
 }
-type SheetId = AreaId | 'blooms';
+type SheetId = AreaId | 'blooms' | 'gorge';
 interface Sheet { readonly area: SheetId; readonly all: Scenery[]; mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null; asked: boolean; outline: Outline | null; readonly box: readonly [west: number, east: number, north: number, south: number] }
 /** Its colors and how near they are, and for trees with leaves also the tree without them and whose leaf is where. */
 type Painted = readonly [color: THREE.Texture, near: THREE.Texture, bare?: THREE.Texture, leaves?: THREE.Texture];
@@ -159,9 +161,9 @@ export class AreaThings {
   /** How much shows of the giant trunks that are coming or going. */
   private readonly fading = new Map<Scenery, number>();
 
-  constructor(scenery: readonly Scenery[], private readonly isFelled: (id: number) => boolean, private readonly isBare: (id: number) => boolean, private readonly axes: { right: THREE.Vector3; up: THREE.Vector3; from: THREE.Vector3 }) {
+  constructor(scenery: readonly Scenery[], private readonly isFelled: (id: number) => boolean, private readonly isBare: (id: number) => boolean, private readonly axes: { right: THREE.Vector3; up: THREE.Vector3; from: THREE.Vector3 }, /** Whether the sea lies under this place. */ private readonly isSea: (x: number, z: number) => boolean = () => false) {
     const byArea = new Map<SheetId, Scenery[]>();
-    for (const s of scenery) if (s.kind === 'grand') { const own = GRANDS[s.look!]!, area = own.sheet ?? own.area, list = byArea.get(area); if (list) list.push(s); else byArea.set(area, [s]); }
+    for (const s of scenery) if (s.kind === 'grand') { const own = GRANDS[s.look!]!, area: SheetId = this.overGorge(s) ? 'gorge' : own.sheet ?? own.area, list = byArea.get(area); if (list) list.push(s); else byArea.set(area, [s]); }
     this.sheets = [...byArea].map(([area, all]) => ({ area, all, mesh: null, asked: false, outline: null, box: [Math.min(...all.map(s => s.x)), Math.max(...all.map(s => s.x)), Math.min(...all.map(s => s.z)), Math.max(...all.map(s => s.z))] }));
     this.shared = { uRight: { value: axes.right }, uUp: { value: axes.up }, uFrom: { value: axes.from }, uTime: { value: 0 }, uMe: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uOpen: { value: new THREE.Vector2() } };
     // Never seen: it gets the shader ready behind the loading screen, for when the first area comes near.
@@ -173,13 +175,15 @@ export class AreaThings {
     });
   }
 
+  private overGorge(s: Scenery) { const { key } = GRANDS[s.look!]!; return key in GORGES && this.isSea(s.x, s.z); }
+  private cardsFor(s: Scenery) { return this.overGorge(s) ? GORGES[GRANDS[s.look!]!.key]! : cardsOf(s.look!); }
   private async make(sheet: Sheet) {
     sheet.asked = true;
     const { area } = sheet, painted = await load(area), { size } = sheets[area], [color, near] = painted, pictures = painted.filter(p => p !== undefined);
     if (!this.gone) sheet.outline = await outlineOf(color, near, size);
     await breath();
     if (this.gone) { for (const p of pictures) p.dispose(); return; }
-    const mesh = this.meshOf(size, painted, area === 'blooms', area === 'brook'), show = () => { this.group.add(sheet.mesh = mesh); this.drawnAt.x = 1e9; };
+    const mesh = this.meshOf(size, painted, area === 'blooms', area === 'brook' || area === 'gorge'), show = () => { this.group.add(sheet.mesh = mesh); this.drawnAt.x = 1e9; };
     this.coming.add(pictures, show, () => { for (const p of pictures) p.dispose(); mesh.material.dispose(); });
   }
   /** Sends the graphics chip a little more of the sheets that are coming, and all of them behind the loading screen, where nobody sees a picture that takes longer. Call once for each picture, also while nothing is drawn. */
@@ -274,7 +278,7 @@ export class AreaThings {
   private covers(s: Scenery, { wide, solid, near }: Outline, me: { x: number; y: number; z: number }, body: typeof BODY) {
     const { right, up, from } = this.axes, dx = s.x - me.x, dz = s.z - me.z, size = s.size;
     const across = -(dx * right.x + dz * right.z), high = me.y * RISE - (dx * up.x + dz * up.z), nearer = dx * from.x + dz * from.z + (high / RISE - me.y) * from.y;
-    const cards = cardsOf(s.look!).filter(([, , , , l, b, r, top]) => across + 0.3 > l * size && across - 0.3 < r * size && high + 1.1 > b * size && high - 0.3 < topOf(top) * size);
+    const cards = this.cardsFor(s).filter(([, , , , l, b, r, top]) => across + 0.3 > l * size && across - 0.3 < r * size && high + 1.1 > b * size && high - 0.3 < topOf(top) * size);
     if (!cards.length) return 0;
     return body.filter(([bx, by]) => cards.some(([ax, ay, w, h, l, b, r, top, least, most]) => {
       const t = topOf(top), u = ((across + bx) / size - l) / (r - l), v = (t - (high + by) / size) / (t - b);
@@ -332,7 +336,7 @@ export class AreaThings {
         }
         const pose = this.held.get(s.id), parted = pose?.parted, down = parted || this.isFelled(s.id), scale = s.size * (pose?.size ?? 1);
         if (down && !parted && (area === 'blooms' || this.isBare(s.id))) continue;
-        for (const part of parted ? this.isBare(s.id) ? [2] as const : [1, 2] as const : down ? [1] as const : [0] as const) for (const [ax, ay, w, h, l, b, r, top, least, most] of cardsOf(s.look!)) {
+        for (const part of parted ? this.isBare(s.id) ? [2] as const : [1, 2] as const : down ? [1] as const : [0] as const) for (const [ax, ay, w, h, l, b, r, top, least, most] of this.cardsFor(s)) {
           const t = topOf(top);
           if (!parted && (across + r * s.size < -wide / 2 - size || across + l * s.size > wide / 2 + size || high + t * s.size < -tall / 2 - size || high + b * s.size > tall / 2 + size)) continue;
           const own = GRANDS[s.look!]!, glows = area === 'glow' && own.foot > 0;

@@ -584,7 +584,7 @@ export const map: StartScreen = app => {
       picture?.reveal(m.seen);
     },
     key(code) {
-      if (['Equal', 'NumpadAdd', 'Minus', 'NumpadSubtract'].includes(code)) { zoomBy(code === 'Equal' || code === 'NumpadAdd' ? STEP : 1 / STEP); return true; }
+      if (big && ['Equal', 'NumpadAdd', 'Minus', 'NumpadSubtract'].includes(code)) { zoomBy(code === 'Equal' || code === 'NumpadAdd' ? STEP : 1 / STEP); return true; }
       if (!isFor(code, 'map') && !(code === 'Escape' && big)) return false;
       grow(!big);
       return true;

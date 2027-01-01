@@ -296,12 +296,12 @@ else if (alone) {
   void keptBefore.then(start);
 } else if (KEEPS) {
   const zoom = zoomBefore();
-  if (zoom) view.zoom(zoom / view.zoomed);
+  if (zoom) view.zoomTo(zoom);
   if (FRONT) loading.rest();
   void Promise.resolve(chosen).then(world => { if (typeof world === 'object' && world) visit(world); else if (FRIENDS === null) openSolo(world ?? ''); });
 } else {
   const zoom = zoomBefore();
-  if (zoom) view.zoom(zoom / view.zoomed);
+  if (zoom) view.zoomTo(zoom);
   loading.fill(1);
   if (waiting !== null) connect(waiting); else loading.rest();
   door?.ready();
@@ -511,6 +511,8 @@ function reveal() {
   if (TRY ? query.get('show') === 'updated' : wasUpdated()) showUpdate();
 }
 
+/** Minus and plus show more or less of the world. With the map open they are for that (ui/features/map.ts). */
+const ZOOMS: Record<string, number> = { Minus: 1.15, NumpadSubtract: 1.15, Equal: 1 / 1.15, NumpadAdd: 1 / 1.15 };
 /** The ground under the finger lies behind anything tall, such as a shrine. So a tap on one walks up to it, on the side where you are. */
 function toTapped(): boolean {
   const on = hands.touch ? hover?.under(true) : null, thing = on?.key.startsWith('thing ') ? game.land.things.get(on.id) : undefined;
@@ -539,6 +541,7 @@ const input = new Input({
     // While you choose your home nothing but the map shows, so no key opens anything else.
     if (HOME.picking && !isFor(code, 'map') && !['Escape', 'Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract'].includes(code)) return;
     if (!online || !loaded || lost.shown || colors?.isOpen || adventuring?.key(code)) return;
+    if (ZOOMS[code] && !menu.open) { view.zoom(ZOOMS[code]); return; }
     // Escape closes whatever is open first, and only then opens the menu.
     if (code === 'Escape' && !hud.tool) { if (!notes.escape() && opensMenu()) menu.show(true); } else hud.key(code);
   },

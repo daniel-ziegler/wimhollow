@@ -4,13 +4,13 @@
 // Where the story goes on, Wim says a few words first (`leads` in client/goals.ts), and then it is written into the list.
 // The first time, the box pops up in its place once the view is back out.
 // Becca asked for both ends of a goal to be seen: a new one lights up with "New" beside it, and one that is reached gets its tick, is struck through, and stays for a while before it goes.
-// A click on a goal moves it to the top and lets both maps show it, because Tobias asked for that. The one that they show is lit a little.
+// A click on a goal moves it to the top and lets both maps show it, because Tobias asked for that. The one that they show is lit a little, with a small cross: a click on it deselects it, and then nobody leads you anywhere until you click one again, because Becca asked for that.
 // Whoever arrives finds their goals simply there.
-import { OURS, query, TRY } from '../../address';
+import { FRIENDS, OURS, query, SOLO, TRY, WORLD } from '../../address';
 import { hands } from '../../hands';
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import { companionOf } from '../../companion';
-import { asListed, followedName, goalsOf, hearGoals, isStory, named, nameOf, pick, picked, trackedGoals, type Goal } from '../../goals';
+import { asListed, followedName, followNone, followsNone, goalsOf, hearGoals, isStory, named, nameOf, pick, picked, trackedGoals, type Goal } from '../../goals';
 import { choose as chooseGoal, chosenGoals, COLORS, savedChoice, setChosen, SEVERAL, setWay, unchoose, WAY } from '../../tracking';
 import { justBought, mapGoal } from '../../weapon-maps';
 import { isDishId } from '../../../rules/dishes';
@@ -27,12 +27,15 @@ import { moments } from '../moments';
 import { team } from '../team';
 import { mapPaper } from '../map-paper';
 import { picture } from '../pictures';
-import { kept } from '../pane';
+import { kept, keptHere } from '../pane';
 import './goals.css';
 import type { StartScreen } from './screen';
 
 setWay(OURS ? query.get('goals') : null);
 
+const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+/** The world that this page plays in. Whoever follows no goal in one still does in the others. One that starts over with the page is only remembered in this tab. */
+const HERE = query.has('alone') ? location.search : `${WORLD} ${SOLO ?? FRIENDS ?? ''}`, NONE = query.has('alone') ? keptHere : kept;
 const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4.5 4.5 8.5-10"/></svg>';
 /** A small standing stone, like the tablet. */
 const STONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V9q0-6 7-6t7 6v12Z" fill="#e0cfa9" stroke="#1d1830" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="7.6" r="1.7" fill="#59b3a4"/><path d="M8.4 12.2h7.2M8.4 15h5.4M8.4 17.8h6.6" stroke="#745f60" stroke-width="1.5" stroke-linecap="round"/></svg>';
@@ -76,8 +79,8 @@ export const goals: StartScreen = app => {
   // A link without an address does nothing with the keyboard by itself.
   box.addEventListener('keydown', e => { const on = (e.target as Element).closest<HTMLElement>('a, li'); if (on && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopPropagation(); on.click(); } });
   if (SEVERAL) box.classList.add('several');
-  box.innerHTML = `<h2><button type="button">${STONE}<span>Goals</span><em hidden></em><i class="tiny"></i></button></h2><ul></ul><button type="button" class="rest" hidden></button><p class="full" hidden>You can follow ${COLORS.length} at once. Click one to let it go.</p>`;
-  const button = box.querySelector('button')!, mark = box.querySelector('em')!, list = box.querySelector('ul')!, rest = box.querySelector<HTMLButtonElement>('.rest')!, full = box.querySelector<HTMLElement>('.full')!;
+  box.innerHTML = `<h2><button type="button">${STONE}<span>Goals</span><em hidden></em><i class="tiny"></i></button></h2><ul></ul><p class="none" hidden>No goal selected. ${hands.touch ? 'Tap' : 'Click'} one to follow it.</p><button type="button" class="rest" hidden></button><p class="full" hidden>You can follow ${COLORS.length} at once. Click one to let it go.</p>`;
+  const button = box.querySelector('button')!, mark = box.querySelector('em')!, list = box.querySelector('ul')!, rest = box.querySelector<HTMLButtonElement>('.rest')!, full = box.querySelector<HTMLElement>('.full')!, hint = box.querySelector<HTMLElement>('.none')!;
   /** With pins, whether the goals that aren't pinned show too, and until when it says that no more can be. */
   let unfolded = false, fullUntil = -Infinity;
   let told: GoalsNews = NOTHING_TOLD;
@@ -102,12 +105,14 @@ export const goals: StartScreen = app => {
   /** The goal that you follow, once it has stood in the list. */
   let wasThere: string | null = null;
   const follows = (name: string | null) => { pick(name); kept.write('goal-followed', name); };
+  const rests = (on: boolean) => { followNone(on); NONE.write('goals-none', on ? HERE : null); };
+  followNone(!SEVERAL && NONE.read<string>('goals-none') === HERE);
   /** What was chosen on this browser. Several have a place of their own, so that trying them changes nothing for the one goal. */
-  if (SEVERAL) setChosen(kept.read<(string | null)[]>('goals-tracked') ?? []); else pick(kept.read<string>('goal-followed'));
+  if (SEVERAL) setChosen(kept.read<(string | null)[]>('goals-tracked') ?? []); else pick(followsNone() ? null : kept.read<string>('goal-followed'));
   let keptAs = JSON.stringify(savedChoice());
   /** Those of several that have stood in the list. */
   const were = new Set<string>();
-  /** Moves a goal to the top, where both maps follow it. The others slide down. */
+  /** Moves a goal to the top, where both maps follow it. The others slide down. The one that you follow already is deselected instead, and the story is back at the top. */
   function lead(row: Row) {
     if (row.done !== null) return;
     if (SEVERAL) {
@@ -115,10 +120,17 @@ export const goals: StartScreen = app => {
       draw(performance.now());
       return;
     }
-    if (row.name === followedName(game, told)) return;
     const from = new Map(rows.map(({ li }) => [li, li.getBoundingClientRect().top]));
-    follows(row.name);
-    rows = [row, ...rows.filter(other => other !== row)];
+    if (row.name === followedName(game, told)) {
+      follows(null); rests(true); companionOf(game).hush();
+      const order = asListed(goalsOf(game, told)).map(nameOf);
+      rows = rows.toSorted((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+    } else {
+      const again = followsNone();
+      follows(row.name); rests(false);
+      if (again) companionOf(game).resumes();
+      rows = [row, ...rows.filter(other => other !== row)];
+    }
     draw(performance.now());
     if (!isStill.matches) for (const { li } of rows) { const by = (from.get(li) ?? 0) - li.getBoundingClientRect().top; if (by) li.animate([{ translate: `0 ${by}px` }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' }); }
   }
@@ -213,14 +225,15 @@ export const goals: StartScreen = app => {
   function write({ li, goal, lit, done, going }: Row) {
     const { text, count } = goal;
     const is = done !== null, words = is ? goal.short ?? text : linked(goal);
-    const html = `<i>${is ? TICK : ''}</i><span>${goal.map ? mapPaper(goal.map) : ''}${count && !is ? `<b>${count}</b>` : ''}${lit !== null ? '<small>New</small>' : ''}<u>${words}</u>${goal.still && !is ? `<span class="still">${goal.still.map(([item, n]) => `<a role="button" tabindex="0" ${opens(item, goal) ?? ''} aria-label="${named(item, n)}">${picture(item, false, true)}${n}</a>`).join('')}</span>` : ''}${is ? '<em>, done</em>' : ''}</span>`;
+    const html = `<i>${is ? TICK : ''}</i><span>${goal.map ? mapPaper(goal.map) : ''}${count && !is ? `<b>${count}</b>` : ''}${lit !== null ? '<small>New</small>' : ''}<u>${words}</u>${goal.still && !is ? `<span class="still">${goal.still.map(([item, n]) => `<a role="button" tabindex="0" ${opens(item, goal) ?? ''} aria-label="${named(item, n)}">${picture(item, false, true)}${n}</a>`).join('')}</span>` : ''}${is ? '<em>, done</em>' : ''}</span>${is || SEVERAL ? '' : `<s>${CROSS}</s>`}`;
     if (li.dataset.html !== html) { li.dataset.html = html; li.innerHTML = html; }
     li.classList.toggle('done', is); li.classList.toggle('new', lit !== null); li.classList.toggle('going', going !== null);
   }
 
   function choose({ li }: Row, leads: boolean, can: boolean) {
     if (li.classList.contains('leads') !== leads) { li.classList.toggle('leads', leads); if (leads) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current'); }
-    if (li.classList.contains('can') !== can) { li.classList.toggle('can', can); if (can) { li.tabIndex = 0; li.title = SEVERAL ? 'Follow this goal on the map, or let it go' : 'Follow this goal on the map'; } else { li.removeAttribute('tabindex'); li.removeAttribute('title'); } }
+    if (li.classList.contains('can') !== can) { li.classList.toggle('can', can); if (can) li.tabIndex = 0; else li.removeAttribute('tabindex'); }
+    const says = !can ? '' : SEVERAL ? 'Follow this goal on the map, or let it go' : leads ? 'Stop following this goal' : 'Follow this goal'; if (li.title !== says) li.title = says;
   }
 
   function draw(now: number) {
@@ -249,8 +262,8 @@ export const goals: StartScreen = app => {
     if (mark.textContent !== words) mark.textContent = words;
     const says = folded ? 'Show your goals' : 'Fold your goals'; if (button.title !== says) { button.title = says; button.setAttribute('aria-expanded', String(!folded)); }
     button.querySelector('.tiny')!.classList.toggle('plus', folded);
-    // With a single goal there is nothing to choose, and the light would say nothing.
-    const lit = open.length > 1 ? followedName(game, told) : null;
+    // A single goal too, because people can deselect it.
+    const lit = followedName(game, told);
     // The story always stays, at the top, because Becca asked for that.
     const story = rows.find(row => row.done === null && isStory(row.goal)), isAside = (row: Row) => row !== story && !colors.has(row.name) && row.lit === null && row.done === null;
     const tracked = WAY === 'one' ? [] : trackedGoals(game), colors = new Map(tracked.map(goal => [goal.name, goal.color]));
@@ -269,9 +282,9 @@ export const goals: StartScreen = app => {
     for (const row of rows) {
       write(row);
       if (WAY !== 'pins') row.li.classList.toggle('unpinned', !unfolded && below.has(row));
-      if (WAY === 'one') { choose(row, row.name === lit, open.length > 1 && row.done === null && row.name !== lit); continue; }
+      if (WAY === 'one') { choose(row, row.name === lit, row.done === null); continue; }
       const color = colors.get(row.name);
-      choose(row, color !== undefined && open.length > 1, row.done === null && (SEVERAL || row.name !== lit));
+      choose(row, color !== undefined && (!SEVERAL || open.length > 1), row.done === null);
       if (row.li.style.getPropertyValue('--mark') !== (color ?? '')) row.li.style.setProperty('--mark', color ?? '');
       // What is new or reached shows either way, so that nobody misses it.
       if (WAY === 'pins') row.li.classList.toggle('unpinned', !unfolded && isAside(row));
@@ -280,6 +293,7 @@ export const goals: StartScreen = app => {
     rest.hidden = !others; if (rest.textContent !== says_) rest.textContent = says_;
     box.classList.toggle('whole', unfolded && others > 0);
     full.hidden = folded || now > fullUntil;
+    hint.hidden = folded || !followsNone() || !open.length;
     const now_ = rows.map(row => row.li);
     if (now_.length !== list.children.length || now_.some((li, i) => list.children[i] !== li)) {
       const came = now_.filter(li => li.parentNode !== list);

@@ -21,8 +21,8 @@ class Furnishing {
   taking = false;
   /** These don't show, because you hold them, or because they are on their way to where you set them down. */
   readonly away = new Set<number>();
-  /** Puts away whatever is in hand. The bag sets it. */
-  empties: () => void = () => {};
+  /** Puts away whatever is in hand. folds: closes the inventory above the bar too. The bag sets it. */
+  empties: (folds?: boolean) => void = () => {};
   /** What the tray (ui/features/tray.ts) asks of its screen, which sets these. */
   hands: { start(): void; stop(): void; take(piece: PieceId): void; canMake(piece: PieceId): boolean; drop(): void; turn(by: number): void; set(): void; putAway(id?: number): void; pieceAt(point: { x: number; y: number }): Thing | null } | null = null;
   /** Something in it changed. The tray sets it. */

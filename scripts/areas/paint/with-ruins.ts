@@ -30,12 +30,35 @@ function arched(turn, seed) { return (A, make) => {
   for (const z of [-1, 1]) for (let i = 0; i < 17; i++) { const x = -5.6 + i * .7; if (z > 0 ? q.chance(.42) : q.chance(.14)) continue; const h = q.between(.3, z > 0 ? .4 : .5); g.lay(block(.66, h, .36), [x, rise(x) + h / 2 - .06, z], [0, q.either(0, .05), tip(x)], { half: .5, split: .3, worn: .8 }); }
   g.fallen([[-3.2, 1.75, .4], [3.9, 1.7, .34], [5.2, 1.5, .28]]);
   return place(A, [g], make, { leaves: IVY, mossy: 1.4, dress: () => null, more: (A, [g]) => { grow(A, g, bloom(0xfaf4e6), g.tops(12, .4, 2, .6, .9), .11); } }); }; }
+/** The same bridge over the deep river, whose sides are cliffs. Its one wide arch rests on both of them, below the ground that people walk on, and its last slabs lie in the ground.
+ *  left, right: how far from its middle the land begins, at its middle line and how much further for each tile toward the viewer. They are those of the land, see `Coast.land`. */
+export const OVER = { gorge1: [.733, 6, [-6.47, .96], [5.63, .7]], gorge2: [1.518, 12, [-6.85, .12], [3.8, .25]], gorge3: [2.304, 21, [-5.6, -.12], [4.8, -.04]] };
+const SPRING = -1.9, CROWN = 1.4, END = 7.5;
+function over(turn, seed, left, right) { return (A, make) => {
+  const g = new Piece(0, 0, turn, seed, { ivy: .95, wet: true, below: 2.4 }), q = g.dice, flat = x => Math.max(rise(x), .11), lean = x => Math.abs(x) > 6.25 ? -Math.sign(x) * .1 : tip(x);
+  /** The underside of the arch, for a slice of the bridge. */
+  const arch = z => { const a = left[0] + left[1] * z, b = right[0] + right[1] * z, m = (a + b) / 2, half = (b - a) / 2; return { a, b, under: x => { const t = (x - m) / half; return Math.abs(t) >= 1 ? -99 : Math.min(SPRING + (CROWN - SPRING) * Math.sqrt(1 - t * t), rise(x) - .86); } }; };
+  /** Spots along it, evenly apart. */
+  const along = ({ a, b, under }, wide) => { const points = Array.from({ length: 401 }, (_, i) => { const x = (a + b) / 2 - (b - a) / 2 * Math.cos(i / 400 * Math.PI) * .9999; return [x, under(x)]; }), run = [0]; for (let i = 1; i < points.length; i++) run.push(run[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+    const all = run.at(-1), n = Math.round(all / wide), at = d => { const i = Math.max(1, run.findIndex(r => r >= d)), t = (d - run[i - 1]) / (run[i] - run[i - 1] || 1); return points[i].map((v, k) => points[i - 1][k] + (v - points[i - 1][k]) * t); };
+    return Array.from({ length: n }, (_, i) => { const d = (i + .5) * all / n, [x, y] = at(d), [x0, y0] = at(Math.max(0, d - .15)), [x1, y1] = at(Math.min(all - 1e-6, d + .15)); return { x, y, way: Math.atan2(y1 - y0, x1 - x0), wide: all / n }; }); };
+  for (const z of [-.92, .92]) { const face = arch(z);
+    for (const { x, y, way, wide } of along(face, .5)) g.lay(block(wide * 1.04, .42, .5), [x - Math.sin(way) * .21, y + Math.cos(way) * .21, z], [0, 0, way], { half: .3, split: .15 });
+    // Courses of stone between the arch and the floor.
+    for (let row = 0; row < 14; row++) { const y = SPRING + row * .32; for (let x = -6.2 + (row % 2) * .3; x < 6.2;) { const long = .6 * q.between(.8, 1.2), m = x + long / 2, fits = [x + .08, m, x + long - .08].every(t => y + .14 < rise(t) - .1 && y - .1 > face.under(t) + .2); x += long; if (!fits || (y < -.5 && (m < face.a - .5 || m > face.b + .5))) continue; g.lay(block(long - .012, .31, .44), [m, y, z + q.between(-.04, .04)], [q.either(0, .03), q.either(0, .045), q.either(0, .025)], { half: .36, split: .26 }); } } }
+  // Its underside, from one side to the other, in slices because the cliffs run at a slant to some.
+  for (const z of [-.5, 0, .5]) for (const { x, y, way, wide } of along(arch(z), .55)) g.lay(block(wide * 1.06, .3, .52), [x - Math.sin(way) * .17, y + Math.cos(way) * .17, z], [0, 0, way], { half: 0, split: 0 });
+  const n = Math.round(END * 2 / .67); for (let i = 0; i < n; i++) { const x = -END + .38 + i * (END * 2 - .76) / (n - 1); g.lay(block(.76, .2, q.between(2.1, 2.34)), [x, flat(x) - .1, q.either(0, .05)], [q.either(0, .02), q.either(0, .03), lean(x)], { half: 0, split: i < 3 || i > n - 4 ? 0 : .3, worn: .8 }); }
+  for (let i = 0; i < 35; i++) { const x = -6.1 + i * .359; g.lay(block(.52, .16, 1.9), [x, rise(x) - .27, 0], [0, 0, tip(x)], { half: 0, split: 0 }); }
+  for (const z of [-1, 1]) for (let i = 0; i < 18; i++) { const x = -5.95 + i * .7; if (i > 0 && i < 17 && (z > 0 ? q.chance(.42) : q.chance(.14))) continue; const h = q.between(.3, z > 0 ? .4 : .5); g.lay(block(.66, h, .36), [x, rise(x) + h / 2 - .06, z], [0, q.either(0, .05), tip(x)], { half: .5, split: .3, worn: .8 }); }
+  return place(A, [g], make, { leaves: IVY, mossy: 1.4, dress: () => null, more: (A, [g]) => { grow(A, g, bloom(0xfaf4e6), g.tops(12, .4, 2, .6, .9), .11); } }); }; }
 /** A flat stone to step on, sunk into the bed of the brook. */
 function stepping(n) { return (A, make) => {
   const g = new Piece(0, 0, .733 + n * 2.1, 40 + n, { ivy: .001, wet: true }), q = g.dice, sides = 7 + n % 2, ring = Array.from({ length: sides }, (_, i) => { const a = (i + q.either(0, .28)) / sides * 6.283, r = q.between(.5, .62); return new THREE.Vector2(Math.cos(a) * r * 1.1, Math.sin(a) * r * .92); });
   g.lay(new THREE.ExtrudeGeometry(new THREE.Shape(ring), { depth: .5, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -.25, 0), [0, -.05, 0], [q.either(0, .03), 0, q.either(0, .03)], { half: 0, split: 0, worn: 1 });
   return place(A, [g], make, { leaves: IVY, mossy: n === 2 ? 1.5 : 1, dress: () => null, more: () => {} }); }; }
 export const RUINS = {
+  ...Object.fromEntries(Object.entries(OVER).map(([key, own]) => [key, over(...own)])),
   arch1: arched(.733, 6), arch2: arched(1.518, 12), arch3: arched(2.304, 21), arch4: arched(3.089, 9),
   bridges: bridge(.733, 6), bridges2: bridge(1.518, 12), step1: stepping(1), step2: stepping(2), step3: stepping(3), step4: stepping(4),
   // A gate that nobody goes through any more
