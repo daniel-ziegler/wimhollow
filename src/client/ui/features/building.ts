@@ -5,7 +5,7 @@ import { costOf, costOver, formFor, isPiece, inReach, isStone, isWall, lacksFor,
 import { DECK, finishFor, finishOf, isSame, styleOf, type Finish } from '../../../rules/house';
 import { awayAt, facingOf, fallOf, isGap, Roofs } from '../../../rules/roofs';
 import { furnishing } from '../../furnishing';
-import { roofsAway, storiesAway } from '../../view/things';
+import { roofsAway, roofsPast, storiesAway } from '../../view/things';
 import { LOW, roofHigh, TALL } from '../../view/house';
 import { low } from '../../view/low';
 import { builtAt, floorHigh } from '../../view/decks';
@@ -189,7 +189,7 @@ export const building: StartScreen = app => {
   };
   /** The roof that shows at a point of the screen, or the tile that would show there if it were laid: where that is on it, seen from above. Roofs are higher in their middle, so it looks down along the line of sight. */
   const roofUnder = (at: Spot, laying: boolean, level = story()): { at: Spot; roof?: Thing } | null => {
-    const land = here(), own = rise() - (level - story()) * STORY, there = [...land.ofKind('roof')].filter(t => storyOf(t) === level && (laying || !roofsAway.includes(t))), roofs = new Roofs(there), form = laying ? formFor('roof', wand.form) : STRAIGHT, would = new Map<string, { tile: Thing; roofs: Roofs }>();
+    const land = here(), own = rise() - (level - story()) * STORY, there = [...land.ofKind('roof')].filter(t => storyOf(t) === level && !roofsPast.has(t) && (laying || !roofsAway.includes(t))), roofs = new Roofs(there), form = laying ? formFor('roof', wand.form) : STRAIGHT, would = new Map<string, { tile: Thing; roofs: Roofs }>();
     if (!laying && !there.length) return null;
     for (let up = roofHigh('thatch', there.length ? 7 : 1); up > WALL_TOP; up -= 0.05) {
       const p = shifted(at, up - own), roof = roofs.over(p.x, p.z, level), raised = land.raises > 0 && floorHigh(p.x, p.z, 0) > 0 ? DECK : 0;
@@ -221,7 +221,7 @@ export const building: StartScreen = app => {
       return seen.roof;
     }
     if (!seen || cut !== 'dormer') return seen?.roof ?? null;
-    const level = storyOf(seen.roof), roofs = new Roofs([...app.game.land.ofKind('roof')].filter(t => storyOf(t) === level));
+    const level = storyOf(seen.roof), roofs = new Roofs([...app.game.land.ofKind('roof')].filter(t => storyOf(t) === level && !roofsPast.has(t)));
     if (fallOf(roofs, seen.roof) !== null) return seen.roof;
     for (const far of [0.3, 0.6, 0.9, 1.2]) for (let i = 0; i < 12; i++) { const roof = roofs.over(seen.at.x + Math.cos(i * Math.PI / 6) * far, seen.at.z + Math.sin(i * Math.PI / 6) * far, level); if (roof && fallOf(roofs, roof) !== null) return roof; }
     return seen.roof;
@@ -250,7 +250,7 @@ export const building: StartScreen = app => {
   };
   /** What to take back at a point of the screen: whatever shows there, on any story. It looks down along the line of sight, so the first thing that it meets is in front. */
   const shownUnder = (at: Spot): Thing | undefined => {
-    const { land } = app.game, eye = story() * STORY + rise(), away = new Set(roofsAway), roofs: Thing[][] = Array.from({ length: TOP_STORY + 1 }, () => []), raised = land.raises > 0 ? DECK : 0, decked = (p: Spot) => raised > 0 && floorHigh(p.x, p.z, 0) > 0;
+    const { land } = app.game, eye = story() * STORY + rise(), away = new Set([...roofsAway, ...roofsPast]), roofs: Thing[][] = Array.from({ length: TOP_STORY + 1 }, () => []), raised = land.raises > 0 ? DECK : 0, decked = (p: Spot) => raised > 0 && floorHigh(p.x, p.z, 0) > 0;
     let highest = 0;
     for (const t of land.things.values()) if (isPiece(t.kind) && !storiesAway.has(t.id)) { const on = storyOf(t); highest = Math.max(highest, on); if (t.kind === 'roof' && !away.has(t)) roofs[on]?.push(t); }
     const laid = roofs.map(all => (all.length ? new Roofs(all) : null)), shows = (t: Thing | undefined) => (t && !storiesAway.has(t.id) ? t : undefined), tops = laid.map((all, on) => (all ? on * STORY + roofHigh('thatch', 7) + raised : 0));
@@ -352,7 +352,7 @@ export const building: StartScreen = app => {
     }
     // Over a roof that is there already, a gap right beside the mouse is meant.
     if (tool === 'roof' && !exact && !like && !wand.finish.cut && aim && 'build' in aim && aim.done) {
-      const from = under(at, tool), roofs = new Roofs([...here().ofKind('roof')].filter(t => storyOf(t) === story()));
+      const from = under(at, tool), roofs = new Roofs([...here().ofKind('roof')].filter(t => storyOf(t) === story() && !roofsPast.has(t)));
       for (const far of [...NEARBY, 0.8, 1]) for (let i = 0; i < 12; i++) {
         const to = { x: from.x + Math.cos(i * Math.PI / 6) * far, z: from.z + Math.sin(i * Math.PI / 6) * far };
         if (roofs.over(to.x, to.z, story())) continue;
@@ -561,7 +561,9 @@ export const building: StartScreen = app => {
       app.pin(says, said ? { x: said.at.x, y: said.high, z: said.at.z, wide } : null);
       // Furniture stands on the floors, so it goes first.
       wand.aim = wand.out && mouse && !(wand.tool === 'take' && furnishing.taking && furnishing.over) ? aimAt(app.ground(mouse.x, mouse.y)) : null;
-      const { aim } = wand;
+      const { aim } = wand, long = TRAY && isLongKind(wand.tool) && (aim && 'build' in aim ? !!aim.also || (aim.done && wand.long) : !wand.form && !wand.finish.pane && !firstRoom.outline && isSlantedHere(here(), app.game.position));
+      // The cards say what it takes.
+      if (long !== wand.long) { wand.long = long; wand.shown(); }
       if (!furnishing.held) closedGround.at = said && ring ? ring : aim && 'build' in aim && aim.why === NEAR_PUZZLE ? puzzleAt(aim.plan) : null;
     },
   };

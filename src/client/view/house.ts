@@ -466,7 +466,7 @@ export function stairsShape(style: Style, slanted: boolean): THREE.BufferGeometr
 
 // ---- roofs ----
 /** How steep a roof is, how far it reaches out over the walls, and how high it is right over them: so high that not even a post reaches through it. */
-const SLOPE = 0.62, STEEP = 0.85, EAVES = 0.24, FOOT = TALL + 0.31;
+const SLOPE = 0.62, STEEP = 0.85, EAVES = 0.18, FOOT = TALL + 0.31;
 /** Something with this outline from above, whose top and bottom are this high. */
 export function plate(line: readonly P[], top: (x: number, z: number) => number, under: (x: number, z: number) => number, color: number): THREE.BufferGeometry {
   const at: number[] = [], add = (p: P, high: (x: number, z: number) => number) => at.push(p[0], high(p[0], p[1]), p[1]);

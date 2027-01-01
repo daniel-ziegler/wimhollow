@@ -1,7 +1,9 @@
 // The shape of a roof. People lay it tile by tile, and it rises from its edges by itself, so a house gets a whole roof whatever its size.
 // There are two kinds. A gable roof has two slopes and a ridge, and R turns the ridge in steps of 45 degrees. A hip roof has four slopes. Both can lie turned by 45 degrees, as floors do (spots.ts).
-import type { Thing } from './things';
-import { covers, isTurned } from './spots';
+import { thingInfo, type Thing } from './things';
+import { Cuts, enclosed } from './enclosed';
+import { formOf } from './wall-forms';
+import { around, covers, inside, isTurned, type Spot } from './spots';
 import { storyOf } from './flights';
 
 type Tile = Pick<Thing, 'x' | 'z' | 'state'>;
@@ -107,6 +109,43 @@ export function whole(roofs: Roofs, from: Iterable<Thing>, same: (a: Thing, b: T
     if ((isTurned(t) && isTurned(at) ? dx === 1 && dz === 1 : isTurned(t) || isTurned(at) ? dx + dz < 2 : dx + dz === 1) && same(at, t)) { found.add(t); left.delete(t); todo.push(t); }
   }
   return found;
+}
+/** A room bigger than this many parts of tiles counts as open ground. */
+const LARGEST_ROOM = 900;
+/**
+ * The tiles of roof past the walls of the room that the rest of their roof is over. They aren't drawn, or they would hide most of the wall from the camera: a roof ends at the walls, as floors do.
+ * A roof over no closed room stays whole, and so does a part of one that walls of its own hold, such as a porch.
+ */
+export function pastWalls(things: Iterable<Thing>): Set<Thing> {
+  const stories = new Map<number, { roofs: Thing[]; edges: Thing[] }>(), past = new Set<Thing>();
+  for (const t of things) {
+    const { grid } = thingInfo(t.kind), story = storyOf(t);
+    if (grid !== 'roof' && grid !== 'edge') continue;
+    let there = stories.get(story); if (!there) stories.set(story, there = { roofs: [], edges: [] });
+    (grid === 'roof' ? there.roofs : there.edges).push(t);
+  }
+  for (const { roofs, edges } of stories.values()) {
+    if (!roofs.length || edges.length < 3) continue;
+    const spot = (x: number, z: number) => `${x},${z}`, straight = new Map(edges.filter(t => !formOf(t.state)).map(t => [spot(t.x, t.z), t])), bent = edges.filter(t => formOf(t.state)), cuts = new Cuts(bent), rooms = new Set<string>(), open = new Set<string>(), walls = new Set<string>();
+    const isIn = (at: Spot): boolean => {
+      const part = cuts.at(at);
+      if (rooms.has(part) || open.has(part)) return rooms.has(part);
+      // Ground that is known to be open is not gone over again.
+      const seen = [part]; let out = false;
+      const room = enclosed(at, cuts, LARGEST_ROOM, (x, z) => straight.has(spot(x, z)), (x, z) => { const tx = Math.floor(x), tz = Math.floor(z); if (!cuts.on(tx, tz)) { seen.push(spot(tx, tz)); out ||= open.has(spot(tx, tz)); } return !out; });
+      if (!room || out) { for (const s of seen) open.add(s); return false; }
+      for (const p of room.parts) rooms.add(p);
+      for (const wall of room.walls) walls.add(wall);
+      return true;
+    };
+    const outside = roofs.filter(t => !inside(t).some(isIn));
+    if (!outside.length || outside.length === roofs.length) continue;
+    const all = new Roofs(roofs), covered = whole(all, roofs.filter(t => !outside.includes(t))), left = new Roofs(outside.filter(t => covered.has(t))), slants = new Map(bent.map(t => [spot(t.x, t.z), t]));
+    /** Whether a wall that is not one of the room's stands under an edge of it. */
+    const isHeld = (t: Thing) => around(t, 0).some(({ x, z }) => { const key = spot(Math.round(x * 2) / 2, Math.round(z * 2) / 2), slant = slants.get(key); return (straight.has(key) && !walls.has(key)) || (slant !== undefined && !walls.has(`#${slant.id}`)); });
+    for (const t of left.at.values()) if (!past.has(t)) { const group = whole(left, [t]); if (![...group].some(isHeld)) for (const g of group) past.add(g); }
+  }
+  return past;
 }
 /** The tiles that turn along when one of them is laid another way: all of the same roof. */
 export const turnsWith = (roofs: Iterable<Thing>, one: Thing): Set<Thing> => whole(new Roofs(roofs), [one], alike);
