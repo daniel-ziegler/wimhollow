@@ -203,4 +203,5 @@ float mistOn(vec3 p, float near) { if (uMist <= 0. || p.y > 2. || near <= 0.) re
   float f = mistNoise(vec2(q.x*.16, q.y*.42) + 4.)*.62 + mistNoise(vec2(q.x*.5, q.y*1.3) + 8.)*.28 + mistNoise(vec2(q.x*1.6, q.y*3.4))*.1 - (1. - dry)*.6 - max(p.y, 0.)*.26 - (1. - uMist)*.4 + .05;
   return (smoothstep(.6, .612, f)*.17 + smoothstep(.68, .692, f)*.16 + smoothstep(.76, .772, f)*.14)*min(1., uMist*2.); }
 float mistOn(vec3 p) { return mistOn(p, 1.); }
-vec3 inMist(vec3 c, float a) { return a <= 0. ? c : mix(c, vec3(.88, .7, .92), a); }`;
+// Less of it on what is dark, such as trunks and roots: there its flat layers looked like gray pieces cut off at their feet.
+vec3 inMist(vec3 c, float a) { return a <= 0. ? c : mix(c, vec3(.88, .7, .92), a*mix(.12, 1., smoothstep(.04, .22, dot(c, vec3(.3, .6, .1))))); }`;
