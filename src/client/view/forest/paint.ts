@@ -65,7 +65,7 @@ uniform vec4 uPuddles[${MOST_PUDDLES}]; uniform float uWet;
 /** Tiles to the edge of the nearest puddle, above 0 in it. view/puddles.ts has the same sum. */
 float puddle(vec2 p) { float most = -9.; if (uWet <= 0.) return most; float full = smoothstep(0., .8, uWet);
   for (int i = 0; i < ${MOST_PUDDLES}; i++) { vec4 u = uPuddles[i]; if (u.z <= 0.) break; vec2 d = p - u.xy; float l = dot(d, d); if (l > 6.) continue; float a = atan(d.y, d.x) + u.w*6.283;
-    most = max(most, u.z*full*(1. + .16*sin(a*2.) + .1*sin(a*3. + u.w*17.) + .05*sin(a*5. + u.w*31.)) - sqrt(l)); }
+    most = max(most, u.z*full*(1. + .2*sin(a*2.) + .06*sin(a*3. + u.w*17.) + .02*sin(a*5. + u.w*31.)) - sqrt(l)); }
   return most; }
 /** The sun on the ground, with the uneven edge that the ground's own shade has. */
 float sunny(vec2 p, float early) { return sunOn((p - uMapBox.xy)*uMapBox.zw, early, (ns(p*5.) - .5)*.18, .4, .46); }`;
