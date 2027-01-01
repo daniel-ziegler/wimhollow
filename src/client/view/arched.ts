@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import type { Cut } from '../../rules/house';
 import { bare, fine, put } from './shapes';
 import { soft, type Tones } from './soft';
-import { box, PANE, roll, TALL, type Half, type Look } from './house';
+import { box, PANE, roll, DOOR, type Half, type Look } from './house';
 
 /** The hole in the wall: its middle, half its width, where its round part begins and how high that is. */
 interface Hole { mid: number; half: number; spring: number; rise: number }
 const STONES = 0.13;
-const holeOf = (long: number, other: Half): Hole => (other ? { mid: other * long / 2, half: long - 0.15, spring: 0.92, rise: 0.56 } : { mid: 0, half: long / 2 - 0.14, spring: 1.02, rise: Math.min(0.42, long / 2 - 0.14) });
+const holeOf = (long: number, other: Half): Hole => (other ? { mid: other * long / 2, half: long - 0.15, spring: 1.02, rise: 0.56 } : { mid: 0, half: long / 2 - 0.14, spring: 1.16, rise: Math.min(0.42, long / 2 - 0.14) });
 const topOf = ({ mid, half, spring, rise }: Hole, x: number, less = 0) => spring + (rise - less) * Math.sqrt(Math.max(0, 1 - ((x - mid) / (half - less)) ** 2));
 /** A flat piece with this outline, this thick around the middle of the wall. */
 function sheet(points: readonly (readonly [number, number])[], thick: number, tones: Tones, z = 0): THREE.BufferGeometry {
@@ -34,11 +34,11 @@ function stonesAround(hole: Hole, from: number, to: number, foot: number, deep: 
   return all;
 }
 
-/** What never moves of an arched door: the wall around the hole, its stones, and the beam that goes on from the walls beside it. */
-export function archShape({ tones, trim, base }: Look, long: number, other: Half): THREE.BufferGeometry[] {
-  const hole = holeOf(long, other), { mid, half } = hole, L = long / 2, top = TALL - 0.12, a = Math.max(-L, mid - half), b = Math.min(L, mid + half);
+/** What never moves of an arched door: the wall around the hole, and its stones. The wall over it is doorBeam's. */
+export function archShape({ tones, base }: Look, long: number, other: Half): THREE.BufferGeometry[] {
+  const hole = holeOf(long, other), { mid, half } = hole, L = long / 2, top = DOOR, a = Math.max(-L, mid - half), b = Math.min(L, mid + half);
   const outline: [number, number][] = [[-L, top], ...(a > -L + 1e-6 ? [[-L, 0], [a, 0]] as [number, number][] : []), ...between(a, b, 16).map((x): [number, number] => [x, topOf(hole, x)]), ...(b < L - 1e-6 ? [[b, 0], [L, 0]] as [number, number][] : []), [L, top]];
-  return [bare(sheet(outline, 0.14, tones[0]!)), ...stonesAround(hole, -L - 0.01, L + 0.01, 0, 0.27, base), box(long + 0.02, 0.15, 0.25, trim, [0, TALL - 0.055, 0], 0, 0.96)];
+  return [bare(sheet(outline, 0.14, tones[0]!)), ...stonesAround(hole, -L - 0.01, L + 0.01, 0, 0.27, base)];
 }
 
 /** What fills it, from its hinge at 0. at: where a point this far from the hinge is along x, `hinge` being where that is in the wall. */
@@ -65,9 +65,9 @@ export function archLeaf(cut: Cut, long: number, other: Half, hinge: number, at:
     glass(split + 0.02); parts.push(bx(-0.01, wide + 0.01, split - 0.03, split + 0.03, 0.17, bar));
   } else {
     // Planks with iron straps and a small round window.
-    const n = 4, r = Math.min(0.125, wide * 0.18), y = 1.02;
+    const n = 4, r = Math.min(0.125, wide * 0.18), y = 1.16;
     for (let i = 0; i < n; i++) parts.push(piece(i * wide / n + 0.0035, (i + 1) * wide / n - 0.0035, low, 0.08, door, IN, 9, i % 2 ? 1.05 : 0.96));
-    for (const k of [0.32, other ? 1.24 : 0.74]) parts.push(bx(0.01, wide * 0.72, k - 0.035, k + 0.035, 0.105, metal));
+    for (const k of [0.32, other ? 1.34 : 0.84]) parts.push(bx(0.01, wide * 0.72, k - 0.035, k + 0.035, 0.105, metal));
     parts.push(bare(soft(new THREE.CylinderGeometry(r, r, 0.1, 24).rotateX(Math.PI / 2).translate(mid, y, 0), PANE)), soft(new THREE.TorusGeometry(r, 0.028, 8, 26).scale(1, 1, 2).translate(mid, y, 0), bar), box(0.02, r * 2, 0.108, bar, [mid, y, 0]));
   }
   return { parts, wide };

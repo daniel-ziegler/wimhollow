@@ -125,7 +125,7 @@ export class ThingsView {
       if (fresh) { roofsAway = [...open]; storiesAway = above; this.shows = new Roofs([...this.roofs.at.values()].filter(t => !open.has(t))); this.arrange(land.things.values()); }
     }
     const ground = me ? heightAt(me.x, me.z, story) : 0;
-    this.through.frame(this.tall.filter(t => storyOf(t) === story && !low.ids.has(t.id)), this.shows, me && { x: me.x, y: ground, z: me.z }, wim, ground, from, elapsedMs / 1000);
+    this.through.frame(this.tall.filter(t => storyOf(t) >= story && !low.ids.has(t.id) && !storiesAway.has(t.id)), this.shows, me && { x: me.x, y: ground, z: me.z }, wim, ground, story, from, elapsedMs / 1000);
     const struck = new Set(rattle.ids), were = this.shaking;
     if (!fresh && !struck.size && !were.size && !this.waits.size) return;
     this.shaking = new Set();
