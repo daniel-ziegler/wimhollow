@@ -20,6 +20,7 @@ import { MATERIAL_IDS, MATERIALS, type Shred } from '../../makings/matter';
 import { mixOf, type Breaking, type Mix } from '../../makings/mix';
 import { acrossOf, BLUNT, CUT, LIGHT, STAB, wayOf, type Way } from '../../makings/ways';
 import { share } from '../../others';
+import { onFoes, PIECES, spares } from '../../on-foes';
 
 export type HitLook = 'star' | 'splinters' | 'edge' | 'splash';
 /** size: how big it is, in tiles from its middle. last: milliseconds. pieces: how many fly off, before heavy blows and crowds change that. fast: how fast they are. power: how much the element does to the material. finish: how much bigger the last blow of a combo is. heavy: how much of a heavy blow's weight shows. squeeze: how far the enemy is pressed together along the blow. crowd: how much less there is for each one more that the same swing hits. */
@@ -200,7 +201,7 @@ export class HitMarks {
   }
 
   show(b: Blow, facing: THREE.Quaternion) {
-    const look = hitLook.now; if (look === 'star') return;
+    const look = hitLook.now; if (look === 'star' || spares(b.by)) return;
     const l = HIT_LOOKS[look], way = wayOf(b.weapon, b.across), mixed = mixOf(b.weapon, b.element, null), made = mixed.making.material, power = mixed.element, last = b.move === WEAPONS[b.weapon].moves.length - 1 && moveIn(b.weapon, b.move).stagger >= 9;
     const less = 1 + l.crowd * (b.among - 1), weight = (1 + (b.hard - 1) * l.heavy) * (last ? l.finish : 1) * (b.quiet ? OTHERS : 1), size = l.size * weight * (way === LIGHT ? 0.8 : 1) * (mixed.item.sorts.every(s => s.shape === 'dot') ? 0.6 : 1) / Math.sqrt(less);
     EYE.set(0, 0, 1).applyQuaternion(facing); this.paint();
@@ -230,6 +231,7 @@ export class HitMarks {
 
   /** A boss takes it at `at`, on the side that the blow came to. What is thrown at one shows by itself, except arrows. */
   onBoss(fight: ReturnType<typeof fightOf>, { by, far }: { by: number; far?: boolean | undefined }, at: { x: number; y: number; z: number }, dir: number, heavy: boolean, element: Element | undefined, from: { x: number; z: number }) {
+    if (spares(by)) return;
     const weapon = fight.weaponOf(by), { move = 0, turned } = fight.swings.get(by) ?? {};
     if (fight.boss && this.bits) throwOff(this.bits, { kind: fight.boss.name, x: at.x - Math.sin(dir) * 0.2, z: at.z - Math.cos(dir) * 0.2, dir, weapon, turned, ...(far && { far }) }, move, false, element ?? null, at.y, true);
     if (far && kinOf(weapon) !== 'willow_bow' && !(kinOf(weapon) === 'bloom_staff' && fight.swings.has(by))) return;
@@ -241,7 +243,7 @@ export class HitMarks {
     const chance = (n: number) => Math.floor(n) + Number(Math.random() < n % 1), away = new THREE.Vector3(Math.sin(b.dir), 0, Math.cos(b.dir)), much = mixed.element ? l.power : 0, of: readonly Breaking[] = mixed.item.sorts;
     for (const s of of) {
       let before: Piece | null = null;
-      for (let i = 0, count = chance(l.pieces * s.part * many); i < count; i++) {
+      for (let i = 0, count = chance(l.pieces * s.part * many * (onFoes.few ? PIECES : 1)); i < count; i++) {
         const t = Math.random(), goes = new THREE.Vector3(), start = spot.clone(), any = () => Math.random() * 2 - 1;
         if (way === CUT) { goes.copy(through).addScaledVector(away, 0.25 + 0.3 * any()).add(at.set(any() * 0.28, 0.12 + 0.4 * Math.random(), any() * 0.28)); start.addScaledVector(through, (t * 1.3 - 0.75) * size * 0.8); }
         // What goes in comes out on the far side, and a little of it back along the weapon.
@@ -250,6 +252,7 @@ export class HitMarks {
         const fast = s.fast * l.fast * (0.45 + 0.75 * Math.random()) * Math.sqrt(size), big = (0.7 + 0.6 * Math.random()) * (0.75 + 0.25 * size) * (0.8 + 0.25 * (Number(look === 'splinters')));
         const piece = add({ shape: s.blooms && s.shape === 'spine' ? LEAF : SHREDS[s.shape], long: s.long * big, wide: s.wide * big * (s.blooms && s.shape === 'spine' ? 1.6 : 1), matter: MATERIAL_IDS.indexOf(s.of), burns: MATERIALS[s.of].burns > 0.5, life: s.life * (0.7 + 0.6 * Math.random()), at: start, goes: goes.multiplyScalar(fast), falls: s.falls, drag: s.drag, wait: look === 'splinters' ? 0 : t * l.last / 1000 * 0.45 });
         // What the element makes of the material is worked out in client/makings/mix.ts.
+        if (onFoes.few) continue;
         piece.floats = clamp(s.floats * much); piece.embers = s.embers * much;
         if (before && Math.random() < s.jumps * much) piece.to = before;
         before = piece;

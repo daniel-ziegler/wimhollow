@@ -159,10 +159,10 @@ function currents(pieces: readonly Placed[], does: Working): string {
 function connectors({ currents, arrows }: Working, pieces: readonly Placed[]): string {
   return currents.filter(c => !isWire(pieces[c.to]!.item) && !arrows.some(a => a.x === c.x && a.y === c.y && a.way === c.way)).map(c => `<g class="connector" data-connects="${c.by.join(' ')}" data-to="${c.to}" transform="${over(c)} scale(.82)">${connector(ELEMENT_COLORS[c.element])}</g>`).join('');
 }
-/** The level of the element on a piece: one to three pips in its color, at the lower left corner. top: at the upper left, for gear on one square, where the dots for its patches are below. */
-function levelMark(cells: readonly Cell[], level: number, element: Kind, top = false): string {
-  const [x, y] = cells.reduce((a, c) => (c[1] > a[1] || (c[1] === a[1] && c[0] < a[0]) ? c : a)), wide = 10 + level * 10;
-  return `<g class="level" transform="translate(${x * Q + 6} ${top ? y * Q + 5 : (y + 1) * Q - 21})"><rect width="${wide}" height="16" rx="8" fill="${INK}" stroke="${LINE}" stroke-width="2"/>${Array.from({ length: level }, (_, i) => `<circle cx="${10 + i * 10}" cy="8" r="4" fill="${ELEMENT_COLORS[element]}"/>`).join('')}</g>`;
+/** The level of the element on a piece: one to three pips in its color. On a patch they are at the lower left corner. top: on gear they are at the upper left, because the dots for its patches are below, and beside the handle of a pocket if that is there. */
+function levelMark(cells: readonly Cell[], level: number, element: Kind, top: boolean, handles: readonly (readonly [number, number])[]): string {
+  const [x, y] = cells.reduce((a, c) => ((top ? c[1] < a[1] : c[1] > a[1]) || (c[1] === a[1] && c[0] < a[0]) ? c : a)), wide = 10 + level * 10, aside = handles.some(h => h[0] === x && h[1] === (top ? y : y + 1)) ? 13 : 0;
+  return `<g class="level" transform="translate(${x * Q + 6 + aside} ${top ? y * Q + 5 : (y + 1) * Q - 21})"><rect width="${wide}" height="16" rx="8" fill="${INK}" stroke="${LINE}" stroke-width="2"/>${Array.from({ length: level }, (_, i) => `<circle cx="${10 + i * 10}" cy="8" r="4" fill="${ELEMENT_COLORS[element]}"/>`).join('')}</g>`;
 }
 /** The order in which chains go off, above the light and the arrows. */
 function chainNumbers(pieces: readonly Placed[], does: Working): string {
@@ -774,7 +774,7 @@ export const patchwork: StartScreen = app => {
       does_.arrows.filter(a => !isMet(a, does_.arrows)).map(a => arrow(a)),
       shown.pieces.map((_, id) => pips(id)).join(''),
       shown.pieces.map((p, id) => sunny(cellsOf(p), Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)),
-      [...does_.levels].map(([id, level]) => { const of = does_.currents.find(c => c.to === id)?.element; return of ? levelMark(cellsOf(shown.pieces[id]!), level, of, !!wornIn(shown.pieces[id]!.item) && cellsOf(shown.pieces[id]!).length === 1) : ''; }),
+      [...does_.levels].map(([id, level]) => { const of = does_.currents.find(c => c.to === id)?.element; return of ? levelMark(cellsOf(shown.pieces[id]!), level, of, !!wornIn(shown.pieces[id]!.item), grips.map(c => handleOf(shown, c))) : ''; }),
       chainNumbers(shown.pieces, does_),
       [...new Set([...does_.off.keys(), ...does_.crowded.keys()])].map(id => (isDry(does_, id) ? dry : stopped)(cellsOf(shown.pieces[id]!))).join(''),
       latest && !shows ? `<g class="new-pocket"><path d="${around([latest], Q, 1, 14)}"/></g>` : '',

@@ -28,7 +28,7 @@ const stat = (what: Stat, by: number, flat = false): Does => ({ k: 'stat', stat:
 
 /** much: how many times as strong, with the Efficacy of the patches that count. */
 export function tagEffects(tag: Tag, step: (typeof TAG_STEPS)[number], much = 1): Effect[] {
-  if (step === 4) return [{ does: { k: 'most', state: tag, by: BONUS.stacks } }];
+  if (step === 4) return [{ does: { k: 'most', state: tag, by: BONUS.stacks } }, { does: tag === 'lightning' ? stat('speed', BONUS.lightning.quicker * much) : tag === 'life' ? stat('steal', BONUS.life.steals * much) : stat(tag === 'fire' ? 'burn' : tag === 'wind' ? 'gust' : tag === 'radiance' ? 'glow' : 'shadow', BONUS.first * much) }];
   const { fire: { bursts, erupts }, lightning: { storm }, life: { garden }, wind, shadow, radiance } = BONUS;
   switch (tag) {
     case 'fire': return [{ when: 'hit', does: { k: 'damage', part: erupts.part * much, of: 'hit' }, to: 'all', within: erupts.reach, once: true }, { when: 'burning_kill', does: { k: 'damage', much: bursts.damage * much }, to: 'all', within: bursts.reach }, { when: 'burning_kill', does: { k: 'stack', state: 'fire', many: 1 }, to: 'all', within: bursts.reach }];
@@ -170,7 +170,7 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
   if (!info) return [];
   const { arrows, change, turns, greater, rooms, passes, joins, copies, conducts, sewn, chain, health, grows, counts, guards, clings, bends, over, needs, shades, raises, mixes } = info, all: Effect[] = [], at: At = arrows.length > 1 ? 'either' : 'front';
   const probe = (more: Partial<Around> = {}) => probed(change!, more);
-  if (turns && isElemental(item)) all.push(...(greater ? ['greater', 'chain'] as const : ['touch'] as const).map((says): Effect => ({ does: { k: 'spreads', into: turns, says } })), ...stateEffects(turns, mine));
+  if (turns && isElemental(item)) all.push(...(greater ? ['greater', 'hotter', 'chain'] as const : ['touch'] as const).map((says): Effect => ({ does: { k: 'spreads', into: turns, says } })), ...stateEffects(turns, mine));
   else if (turns) all.push({ at, what: 'any', does: { k: 'turns', into: turns } }, ...stateEffects(turns, mine));
   if (rooms) all.push({ at, what: 'worn', does: { k: 'room', many: rooms } });
   if (passes) all.push({ does: { k: 'passes', many: arrows.length } });

@@ -39,19 +39,25 @@ import { leavesOf, lookOf, LOOKS, Marks, TREE_LOOKS, type TreeLook } from './tre
 const QUAKE = { comes: 90, /** How long it takes to its edge. */ lasts: 420, /** How often it throws something up on its way, and on how many ways it goes. */ steps: 9, ways: 7, /** Its cracks: half as wide as they get at the start, how much of each way they cover, and how long until they have closed again. */ crack: { wide: 0.065, covers: 0.66, stays: 1100 } } as const;
 /** Dark enough to count as earth, so that grass flies up with it (bits.ts). */
 const EARTH = [0x8a5f48, 0xb08660, 0x6e4a38];
-/** One way that a Shockwave goes. bends: by how much it turns until its end, in radians. far: how much of the reach it covers. */
-interface Way { readonly dir: number; readonly bends: number; readonly far: number; /** The line of its crack, as far as the ground there is level and dry. */ readonly line: readonly (readonly [number, number])[] }
-const waysOut = (x: number, z: number, reach: number): readonly Way[] => {
-  const first = Math.random() * 7, high = heightAt(x, z), { covers } = QUAKE.crack;
-  return Array.from({ length: QUAKE.ways }, (_, i) => {
-    const dir = first + (i + Math.random() * 0.6) * Math.PI * 2 / QUAKE.ways, bends = (Math.random() - 0.5) * 0.7, far = 0.75 + Math.random() * 0.25, line: [number, number][] = [];
-    for (let k = 0; k <= 12; k++) {
-      const q = k / 12, away = 0.35 + (reach * far * covers - 0.35) * q, a = dir + bends * q + (k && k < 12 ? (Math.random() - 0.5) * 0.3 / away : 0), at = [x + Math.sin(a) * away, z + Math.cos(a) * away] as [number, number];
-      if (under.at?.(...at) === 'water' || Math.abs(heightAt(...at) - high) > 0.05) break;
-      line.push(at);
-    }
-    return { dir, bends, far, line };
-  });
+/** One way that a Shockwave goes. bends: by how much it turns until its end, in radians. far: how much of the reach it covers. until: how much of that is free, before something solid stands there. */
+interface Way { readonly dir: number; readonly bends: number; readonly far: number; readonly until: number; /** The line of its crack, as far as the ground there is level, dry and free. */ readonly line: readonly (readonly [number, number])[] }
+const wayOut = (x: number, z: number, reach: number, high: number, isFree: (x: number, z: number) => boolean, toward: number): Way => {
+  const { covers } = QUAKE.crack, dir = toward + Math.random() * 0.6 * Math.PI * 2 / QUAKE.ways, bends = (Math.random() - 0.5) * 0.7, far = 0.75 + Math.random() * 0.25, line: [number, number][] = [];
+  const on = (away: number, a: number) => [x + Math.sin(a) * away, z + Math.cos(a) * away] as [number, number];
+  // It begins under what the blow hit, so only what stands there after the first free spot is in its way.
+  let until = 1, out = false;
+  for (let k = 1; k <= 18 && until === 1; k++) { const free = isFree(...on(reach * far * k / 18, dir + bends * k / 18)); if (out && !free) until = (k - 1) / 18; out ||= free; }
+  for (let k = 0; k <= 12; k++) {
+    const q = k / 12, away = 0.35 + (reach * far * Math.min(covers, until) - 0.35) * q, at = on(away, dir + bends * Math.min(covers, until) * q + (k && k < 12 ? (Math.random() - 0.5) * 0.3 / away : 0));
+    if (under.at?.(...at) === 'water' || Math.abs(heightAt(...at) - high) > 0.05) break;
+    line.push(at);
+  }
+  return { dir, bends, far, until, line };
+};
+/** Of a few tries for each way, the one that gets furthest: so it finds the gaps between what stands there. */
+const waysOut = (x: number, z: number, reach: number, isFree: (x: number, z: number) => boolean): readonly Way[] => {
+  const first = Math.random() * 7, high = heightAt(x, z);
+  return Array.from({ length: QUAKE.ways }, (_, i) => [0, 1, 2].map(() => wayOut(x, z, reach, high, isFree, first + i * Math.PI * 2 / QUAKE.ways)).reduce((best, way) => way.until > best.until ? way : best));
 };
 const FEEL = { raise: 170, fall: 45, bites: 110, lift: 190, hangs: 520, trusts: 1500, /** Off a tree that is too hard: how long the axe touches it, and how long it takes to be back at the side. */ touches: 30, flung: 620 } as const;
 /** How far to each side the light swings, in tiles. */
@@ -233,7 +239,7 @@ export class Chopping implements Scene {
   private quaking() {
     const { quaked, now } = this;
     if (quaked && now >= quaked.at) {
-      const { x, z, reach } = quaked; this.quaked = null; this.rolls = { x, z, reach, at: now, ways: waysOut(x, z, reach), thrown: 0 };
+      const { x, z, reach } = quaked; this.quaked = null; this.rolls = { x, z, reach, at: now, ways: waysOut(x, z, reach, (x, z) => this.game.land.isFree(x, z, 0.1)), thrown: 0 };
       this.forest?.gust(x, z, reach + 0.6, (dx, dz, away) => { const k = 15 * (1 - away / (reach + 0.6)) ** 0.5 / Math.max(away, 0.3); return [dx * k, dz * k]; });
       this.bits.throw('dust', 10, x, z, 0, Math.PI, 3, EARTH, 0.1, 0.4);
     }
@@ -855,8 +861,9 @@ export class Chopping implements Scene {
     if (goes < 0 || rolls.thrown >= QUAKE.steps) return;
     for (const to = Math.min(QUAKE.steps, Math.ceil(goes * QUAKE.steps)); rolls.thrown < to; rolls.thrown++) {
       const q = (rolls.thrown + 1) / QUAKE.steps;
-      for (const { dir, bends, far } of rolls.ways) {
-        const away = rolls.reach * far * out3(q), a = dir + bends * q;
+      for (const { dir, bends, far, until } of rolls.ways) {
+        if (out3(q) > until) continue;
+        const away = rolls.reach * far * out3(q), a = dir + bends * out3(q);
         this.bits.throw('dust', q < 0.5 ? 5 : 4, rolls.x + Math.sin(a) * away, rolls.z + Math.cos(a) * away, a, 0.55, 2.7 - 1.3 * q, EARTH, 0.06, 0.14);
       }
     }

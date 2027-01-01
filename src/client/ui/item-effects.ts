@@ -5,7 +5,7 @@ import { manages, secondsFor, TIERS, type Tier } from '../../rules/hardness';
 import { HOOK_IN } from '../../rules/features/halberd';
 import { SONG, SONGS } from '../../rules/songs';
 import { CRACKS, DASHES as TO_GHOST, GHOST, MARK, PASSES } from '../../rules/features/nightglass-shield';
-import { COPIES, FIGURE, TURNS } from '../../rules/features/daggers';
+import { COPIES, FIGURE, SWITCHES } from '../../rules/features/daggers';
 import { AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, type AxeId } from '../../rules/chopping';
 import { rightOf } from '../../rules/clicks';
 import { AT_HOME, HOME_IDS, HOMES, STARLIT, TRINKETS, type HomeId, type TrinketId } from '../../rules/planters';
@@ -168,7 +168,7 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
   switch (item) {
     case 'thorn_sword': return [{ does: { k: 'move', far: LEAP.far } }, { does: hit, to: 'line' }];
     case 'moonsliver': return [{ does: hit, to: 'way', within: reach + ARC.past }];
-    case 'nightglass_daggers': return [{ does: { k: 'figure', part: COPIES.part }, lasts: FIGURE.stays }, { when: 'again', does: { k: 'move', far: FIGURE.far, after: true } }, { when: 'again', does: { k: 'blows', each: TURNS.map(m => moveIn(item, m).damage * power) }, to: 'all', within: moveIn(item, TURNS[0]!).reach! * bigger }];
+    case 'nightglass_daggers': return [{ does: { k: 'figure', part: COPIES.part }, lasts: FIGURE.stays }, { when: 'again', does: { k: 'switches' }, times: SWITCHES }];
     case 'greatsword': return [{ does: hit, to: 'cone', within: reach }, { does: { k: 'stun' }, to: 'hit', lasts: TOSS.dizzy * efficacy }, { does: { k: 'toss', much: special!.damage * TOSS.part * power }, to: 'hit' }, { does: damage(special!.damage * TOSS.splash * power), to: 'others', within: TOSS.near * bigger }];
     case 'nightglass_halberd': return [{ does: { k: 'hooks' }, to: 'first', within: HOOK_IN.reach * bigger }, { does: { k: 'blows', each: [HOOK_IN.catches, HOOK_IN.lands].map(part => special!.damage * part * power) }, to: 'first' }, { does: { k: 'stun' }, to: 'first', lasts: HOOK_IN.dizzy * efficacy }, { does: hit, to: 'others', within: reach }, { does: { k: 'pull' }, to: 'others' }];
     case 'frostfang': { const { many, each } = turnsOf(quicker); return [{ does: { k: 'spins' }, lasts: spinning().for }, { does: damage(special!.damage * each * power), to: 'all', within: reach, times: many }]; }

@@ -17,12 +17,12 @@ import { beginsOver, TURNED } from '../rules/features/turned';
 import { isThrown, THROWS } from '../rules/features/shield';
 import { sentOf } from './sent';
 import { ShieldFlight } from './shield-flight';
-import { cameBy, goneAt, holdsFor, sentTo, type Sending } from '../rules/features/sent';
+import { cameBy, goneAt, holdsFor, sentTo, switched, whereIs, type Sending } from '../rules/features/sent';
 import { SLAM } from '../rules/features/right-clicks';
 import { partOf } from '../rules/features/simmer';
 import { LEAP } from '../rules/features/right-clicks-more';
 import { volleyLasts, volleys } from '../rules/features/bow';
-import { FIGURE, turnLasts, STANDS } from '../rules/features/daggers';
+import { FIGURE, STANDS, SWITCHES } from '../rules/features/daggers';
 import { carriesOn, carrySteps, LUNGE, lungeOf, lungeSteps, stabLasts } from '../rules/features/spear';
 import { pullOf } from '../rules/features/gather';
 import { HOOK_IN, hookWay } from '../rules/features/halberd';
@@ -51,6 +51,8 @@ const BEHIND = 130;
 const MOST_BEHIND = 120;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
 const EARLY = 1100;
+/** Nobody means to switch places twice within so many milliseconds. */
+const SWITCHED = 130;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
 const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: [66, 66, 96, 0, 105], /** Most where the two turns bite. */ nightglass_daggers: [40, 25, 25, 50, 220, 280, 30, 170, 0, 60, 90] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
@@ -614,7 +616,7 @@ export class Fight {
     if (this.flurry) {
       const last = this.swings.get(you), next = this.flurry.moves[0];
       if (!last || this.isDown || last.weapon !== this.weapon || next === undefined) this.flurry = null;
-      else if (now >= last.at - (last.lent ?? 0) + (last.weapon === 'nightglass_daggers' ? turnLasts : last.weapon === 'willow_bow' ? volleyLasts : stabLasts)(last.move, next) / last.quick) this.stab(now, this.flurry.dir, next);
+      else if (now >= last.at - (last.lent ?? 0) + (last.weapon === 'willow_bow' ? volleyLasts : stabLasts)(last.move, next) / last.quick) this.stab(now, this.flurry.dir, next);
     }
     for (const [id, person] of this.game.people) {
       if (!this.looks.has(id) || this.busy(id, now)) continue;
@@ -775,10 +777,13 @@ export class Fight {
   private blowName(swing: Swing) { return `${swing.weapon} ${swing.move} ${swing.finale ?? 0}`; }
   /** The server says how much a blow took a while after it landed on this screen, and longer the slower the connection is. A number that waits for that comes too late to belong to the blow. So it shows at once what the same blow took last, and the server's word puts it right (ui/features/damage-sources.ts). */
   private guess(imp: SeenImp) {
-    const swing = this.swings.get(this.game.you);
-    if (!swing || this.harm_.some(h => h.who === imp.id && h.by === this.game.you && !h.extra) || this.answers.some(m => m.hit === imp.id && m.by === this.game.you)) return;
-    const was = [...this.took.get(this.blowName(swing)) ?? []].sort((a, b) => a - b), special = swing.move >= WEAPONS[swing.weapon].moves.length, simmers = this.built.get(this.game.you)?.simmers;
-    this.harm_.push({ who: imp.id, by: this.game.you, much: was[was.length >> 1] ?? this.moveOf(swing).damage * (simmers ? partOf(simmers) : 1), x: imp.x, z: imp.z, extra: false, last: !special && swing.move === WEAPONS[swing.weapon].moves.length - 1, from: special ? 'ability' : 'swing', guess: true });
+    const swing = this.swings.get(this.game.you); if (!swing) return;
+    this.guesses(imp, this.blowName(swing), this.moveOf(swing).damage, swing.move >= WEAPONS[swing.weapon].moves.length, swing.move === WEAPONS[swing.weapon].moves.length - 1);
+  }
+  private guesses(imp: SeenImp, name: string, damage: number, special: boolean, last: boolean) {
+    if (this.harm_.some(h => h.who === imp.id && h.by === this.game.you && !h.extra) || this.answers.some(m => m.hit === imp.id && m.by === this.game.you)) return;
+    const was = [...this.took.get(name) ?? []].sort((a, b) => a - b), simmers = this.built.get(this.game.you)?.simmers;
+    this.harm_.push({ who: imp.id, by: this.game.you, much: was[was.length >> 1] ?? damage * (simmers ? partOf(simmers) : 1), x: imp.x, z: imp.z, extra: false, last: !special && last, from: special ? 'ability' : 'swing', guess: true });
   }
 
   /** What something extra of a weapon took last, such as the mark of the Nightglass Shield. */
@@ -796,6 +801,8 @@ export class Fight {
     const last = !extra && swing !== undefined && (!far || kin === 'willow_bow' || kin === 'bloom_staff') && moves.length > 1 && (swing.turns ? (swing.way ?? 0) > DRAWN + (swing.turns - 1) * Math.PI * 2 : swing.move >= moves.length - 1);
     if (by === this.game.you && !extra) {
       if (swing && !far) { const name = this.blowName(swing), was = this.took.get(name) ?? []; this.took.set(name, [...was, much].slice(-3)); }
+      // What they sent out may come to somebody long after the throw, in the middle of the next swing.
+      if (far && from === 'ability' && typeof who === 'number' && this.passed.met.has(who)) { const name = `${this.weapon} sent`; this.took.set(name, [...this.took.get(name) ?? [], much].slice(-3)); }
       const early = this.harm_.findIndex(h => h.guess && !h.extra && h.who === who); if (early >= 0) this.harm_.splice(early, 1);
     }
     if (by === this.game.you && extra && from === 'ability') this.more.set(this.weapon, much);
@@ -940,6 +947,19 @@ export class Fight {
     if (!this.special(now, dir)) return false;
     this.swings.get(this.game.you)!.sends = to; return true;
   }
+  /** You switch places with what you sent out, at once and in the middle of anything. first: asks for it, with the spot where you will be. Returns false if that can't be just now. */
+  switches(now: number, first: (to: { x: number; z: number }) => void): boolean {
+    const { game } = this, { you } = game, out = sentOf(game), sent = out.get(you);
+    if (!sent?.switches || this.isDown || this.away.has(you) || now - this.switchedAt < SWITCHED) return false;
+    const to = whereIs(sent, now), { x, z, story = 0 } = game.position;
+    this.switchedAt = now;
+    // Your steps until now, so that both sides agree on the spot that you leave.
+    game.hurry(); first(to); game.jump({ ...to, story: sent.story ?? 0 });
+    out.set(you, switched(sent, { x, z, story })); this.leftFrom.set(you, { x, z });
+    this.news_.push({ t: 'comes', by: you, ...to, dir: Math.atan2(to.x - x, to.z - z), n: 0 });
+    return true;
+  }
+  private switchedAt = -1e9;
   /** You dash to a spot, with this blow at the end, or several. It breaks off everything but another dash, also the end of the throw. */
   dashAt(now: number, to: { x: number; z: number }, moves: number | readonly number[], /** It hits everyone on the way: so wide to each side, so far ahead of you, and so far as it ends. */ hits: { wide: number; ahead: number; ends: number; behind: number } | null = null): boolean {
     const { you, position: me } = this.game, last = this.swings.get(you), dir = Math.atan2(to.x - me.x, to.z - me.z), far = Math.hypot(to.x - me.x, to.z - me.z);
@@ -971,7 +991,7 @@ export class Fight {
     const out = sentOf(this.game), { you } = this.game, mine = this.swings.get(you);
     if (mine?.sends && !mine.thrown && now - mine.at >= this.moveOf(mine).contact) {
       mine.thrown = true; this.passed = { met: new Set(), on: 0, wide: mine.sends.wide };
-      const { x, z } = this.game.position, sent = sentTo(this.game.land, mine.sends.item, mine.sends.own, { x, z }, mine.sends, now, mine.dir, this.bigOf(you));
+      const { x, z, story = 0 } = this.game.position, sent = { ...sentTo(this.game.land, mine.sends.item, mine.sends.own, { x, z, story }, mine.sends, now, mine.dir, this.bigOf(you)), ...(mine.sends.item === 'nightglass_daggers' && { switches: SWITCHES }) };
       out.set(you, sent); this.news_.push({ t: 'sends', by: you, x, z, dir: sent.dir, n: 0 });
     }
     for (const [who, sent] of out) if (now > goneAt(sent) + (who === you ? 0 : 500) || this.down.has(who) || this.weaponOf(who) !== sent.item) out.delete(who);
@@ -981,6 +1001,7 @@ export class Fight {
       const line = alongLine(imp.x - own.from.x, imp.z - own.from.z, own.dir), body = kindOf(imp).target;
       if (passed.met.has(imp.id) || !this.standing(imp) || line.off > passed.wide * this.bigOf(you) + body || line.on < passed.on - body || line.on > on + body) continue;
       passed.met.add(imp.id); this.mark(imp, own.dir, you, now, true);
+      this.guesses(imp, `${this.weapon} sent`, (WEAPONS[this.weapon] as Weapon).special?.damage ?? 0, true, false);
     }
     passed.on = on;
   }

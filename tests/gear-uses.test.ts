@@ -58,8 +58,9 @@ function meadow(sews: Board, foes = 1) {
 }
 const right = (sews: Board, before: (m: ReturnType<typeof meadow>) => void = () => {}) => {
   const m = meadow(sews); before(m);
-  // The figure of the daggers hurts nobody by itself. The blows come as they dash to it.
-  return m.harm(() => { m.press('offhand'); if (sews.pieces[0]!.item === 'nightglass_daggers') { m.run(600); m.again(); } m.run(4000); });
+  // The figure of the daggers hurts nobody by itself, but copies their blows, and only those count here.
+  if (sews.pieces[0]!.item === 'nightglass_daggers') { m.press('offhand'); m.run(600); m.heard.length = 0; m.run(3000, m.punch); return m.heard.reduce((sum, { news }) => sum + (news.hit !== undefined && news.from === 'patch' ? Number(news.did) : 0), 0); }
+  return m.harm(() => { m.press('offhand'); m.run(4000); });
 };
 
 it.each(RIGHT)('a Surge makes the right click of %s as much stronger as it says, once', weapon => {

@@ -51,6 +51,7 @@
 #cookbook .ladle svg { flex: none; width: 1.7rem; height: 1.7rem; }
 #cookbook .ladle:not(.won) svg { filter: grayscale(1); opacity: .5; }
 #cookbook .dishes { display: grid; grid-template-columns: repeat(4, 1fr); gap: .55rem; }
+#cookbook .sized .dishes { grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr)); }
 #cookbook .dish { position: relative; aspect-ratio: 1; padding: .35rem; border: 3px solid #cbb286; border-radius: 1rem; background: #f3e4bd; }
 #cookbook .dish.made { background: #fffaf0; border-color: var(--tan1); }
 #cookbook .dish.page { border-style: dashed; border-color: var(--tan1); }

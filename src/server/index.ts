@@ -6,6 +6,7 @@ import { TEAM_PRINT, FRIENDS_ASKS, FRIENDS_PATH, isWorldId, newWorldId, readCode
 import { HOME, isSharedWorld } from '../rules/lands';
 import { KEY_PRINT, KNOCKS, TOGETHER } from '../rules/together';
 import { ANSWERS_PATH, copyFrom, isMine, MINE, MOST, NOTE_PASS_PATH, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
+import { MARKS_PATH } from '../rules/marks';
 import { PLAYTEST_PATH } from '../rules/playtest';
 import { MOST_PICTURE, MOST_REPORT, REPORT_DONE_PATH, REPORT_PICTURE_PATH, REPORTS_PATH } from '../rules/reports';
 import { MOST_PLAY, PLAYS_FORGET_PATH, PLAYS_PATH } from '../rules/plays';
@@ -71,6 +72,14 @@ export default {
       const id = url.searchParams.get('friends');
       if (!isWorldId(id) || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return answer(404, { state: 'not-found' });
       return request.headers.get('Origin') === url.origin ? env.WORLD.getByName(FRIENDS + id).fetch(request) : answer(403, { state: 'wrong-site' });
+    }
+    // What was answered of the list of things to try, for all of somebody's devices (rules/marks.ts). The list is on a copy without the family code, and there is nothing in it but names of things to try.
+    if (url.pathname === MARKS_PATH && takesNotes(url.hostname)) {
+      if (request.method !== 'POST') return answer(404, { state: 'not-found' });
+      if (request.headers.get('Origin') !== url.origin) return answer(403, { state: 'wrong-site' });
+      if (Number(request.headers.get('Content-Length') ?? Infinity) > 100_000) return answer(413, { state: 'too-long' });
+      if (!(await env.GUESSES.limit({ key: `marks ${network(request.headers.get('CF-Connecting-IP') ?? 'local')}` })).success) return answer(429, { state: 'wait' });
+      return env.NOTES.getByName('marks').fetch(request);
     }
     // The alpha's own Worker (wrangler.alpha.jsonc) has no other worlds and no notes, so nothing else is even asked there.
     if (ALPHA && !IN_ALPHA.includes(url.pathname)) return answer(404, { state: 'not-found' });

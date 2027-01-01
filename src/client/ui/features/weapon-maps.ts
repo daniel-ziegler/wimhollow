@@ -26,6 +26,7 @@ import { picture } from '../pictures';
 import { kindLine, tipBody } from '../tip';
 import { withWords } from '../words';
 import type { StartScreen } from './screen';
+import { sizable } from '../sizable';
 import './weapon-maps.css';
 
 /** In tiles: how close you can look at it, how far you can go until it closes, and how near an angry enemy may be. */
@@ -57,6 +58,7 @@ export const weaponMaps: StartScreen = app => {
   box.id = 'weapon-maps'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Weapon maps');
   box.innerHTML = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2></h2><p class="sub"></p><div class="tabs">${(Object.keys(PAGES) as ShopPage[]).map(id => `<button type="button" data-page="${id}">${PAGES[id].tab}</button>`).join('')}</div><div class="two"><div class="list"></div><div class="one"></div></div></div>`;
   document.getElementById('hud')!.append(box);
+  sizable(box, { name: 'maps', least: { w: 22, h: 24 } });
   const into = { list: drawnIn(box.querySelector('.list')!), one: drawnIn(box.querySelector('.one')!) };
 
   /** Whether this is the old spirit's shop, which has the deer too. */
