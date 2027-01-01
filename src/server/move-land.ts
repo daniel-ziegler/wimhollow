@@ -8,6 +8,7 @@ import { partsOf } from '../rules/hollow-wide';
 import { Land } from '../rules/land';
 import { LANDS, STAYED, type LandName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
+import { isGrownAnew } from '../rules/solid-areas';
 import { GREATS } from '../rules/solid-rocks';
 import { thingInfo, type Thing } from '../rules/things';
 import { ashore } from './ashore';
@@ -28,8 +29,9 @@ export function mayFollow(from: LandName, to: LandName) {
 }
 /** Where worlds stay whose land has a newer one that they may not go to: at the last of their own. */
 const STAYS: { readonly [From: string]: LandName } = { 'divided camped': STAYED };
-/** The land that a save on this one stands on from now on, if new worlds begin on `newest`. Those with camps stay on just their own, because the camps stand elsewhere on each, where people may have built. */
-export const goesOn = (from: LandName, newest: LandName): LandName => (from.startsWith('camped-') ? from : STAYS[`${from.split('-')[0]} ${newest.split('-')[0]}`] ?? newest);
+/** The land that a save on this one stands on from now on, if new worlds begin on `newest`. Those with camps stay on just their own, because the camps stand elsewhere on each, where people may have built, unless a newer one has them all in the same places. */
+const SAME_CAMPS: { readonly [From in LandName]?: LandName } = { 'camped-10': 'camped-20' };
+export const goesOn = (from: LandName, newest: LandName): LandName => (from.startsWith('camped-') ? SAME_CAMPS[from] ?? from : STAYS[`${from.split('-')[0]} ${newest.split('-')[0]}`] ?? newest);
 const BRANCHES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-13': ['gear-1', 'gear-2'], 'wide-8': ['intro-1', 'intro-2', 'intro-3', 'intro-4'], 'wide-9': ['intro-2', 'intro-3', 'intro-4'], 'wide-10': ['intro-3', 'intro-4'] };
 const AROUND = 1.2; // tiles kept free of trees, bushes and rocks around what people built
 
@@ -86,9 +88,9 @@ export function moveLand(db: Database, to: LandName, wild: Kept<WildSave>, save:
       const built = [...objects.map(o => ({ x: o.x + 0.5, z: o.z + 0.5 })), ...things.filter(t => t.kind !== 'pickup' && t.kind !== 'loot' && !ofHollow(t))];
       for (const s of map.scenery)
         if (!shared.has(s.id) && (s.kind === 'oak' || s.kind === 'hollowtree' || s.kind === 'bush' || s.kind === 'rock') && built.some(b => Math.hypot(b.x - s.x, b.z - s.z) < (s.shape === undefined ? s.radius : GREATS[s.shape]!.wide * s.size) + AROUND)) wild.fell(s.id);
-      // A wide flower only makes room for what people made. What lies in the wild goes beside it, below.
+      // A wide flower, or something else large that grew anew, only makes room for what people made. What lies in the wild goes beside it, below.
       const made = built.filter(b => !('kind' in b) || !/^(wild_|ore_rock|hideaway|waystone)/.test(String(b.kind)));
-      for (const s of map.scenery) if (isBloom(s) && !shared.has(s.id) && made.some(b => Math.hypot(b.x - s.x, b.z - s.z) < GRANDS[s.look!]!.room * s.size + AROUND)) wild.fell(s.id);
+      for (const s of map.scenery) if ((isBloom(s) || (s.kind === 'grand' && isGrownAnew(s))) && !shared.has(s.id) && made.some(b => Math.hypot(b.x - s.x, b.z - s.z) < GRANDS[s.look!]!.room * s.size + AROUND)) wild.fell(s.id);
       const land = new Land(map, objects, wild.changes());
       const stoodAt = ({ id, x, z }: Thing): [number, number] => { const at = went.get(id); return at ? [at.x, at.z] : [x, z]; };
       for (const { id, kind, x, z } of things) if (went.has(id) && !/^(wild_|ore_rock|pickup|loot)/.test(kind)) wild.clear(land.clear(Math.floor(x), Math.floor(z)));

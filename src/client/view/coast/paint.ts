@@ -61,7 +61,7 @@ export const RUNS = '3.4', REACH = 12;
 /** Times how high something is, and `up`: how far from it the ground lies that it is seen in front of. */
 export const LEVEL = 1.853;
 
-export const SEA_VERTEX = /* glsl */`in vec2 aSea; in vec3 aRun; out vec3 vAt, vRun; out vec2 vSea; void main() { vRun = aRun; vec4 w = modelMatrix*vec4(position, 1.); vAt = w.xyz; vSea = aSea; gl_Position = projectionMatrix*viewMatrix*w; }`;
+export const SEA_VERTEX = /* glsl */`in vec2 aSea; in vec4 aRun; out vec3 vAt; out vec4 vRun; out vec2 vSea; void main() { vRun = aRun; vec4 w = modelMatrix*vec4(position, 1.); vAt = w.xyz; vSea = aSea; gl_Position = projectionMatrix*viewMatrix*w; }`;
 const tones = (name: string, list: readonly string[]) => list.map((c, i) => `vec3 ${name}${i} = ${color(c)};`).join(' ');
 /** The open sea this far from land, with its swells. q is laid out across the screen. A river takes this color on where it runs out, so that no line shows between them. */
 export const OPEN_SEA = /* glsl */`
@@ -111,8 +111,8 @@ vec3 surf(vec3 c, vec2 p, vec2 q, float w, float beach, vec3 foam) {
   float thick = .16*smoothstep(.3, .75, ns(q*vec2(.42, .2) + 15. + n*3.) + .35*come)*smoothstep(.62, 1., come);
   return mix(c, foam, (1. - smoothstep(thick - .02, thick + .02, abs(off - .03)))*step(.02, thick)*(1. - .8*smoothstep(.56, .62, ns(q*3.7 + 40.)))*strong); }`;
 
-/** vSea: how much of a beach is near, and how much of the Hollow. vRun: how far the water of a river has come, how far it is from its middle, and 1 where one is near. */
-export const SEA_FRAGMENT = /* glsl */`in vec3 vAt, vRun; in vec2 vSea; uniform sampler2D uContact; uniform vec3 uSquare, uWater[10];${OPEN_SEA}${MOUTH}${SHINING_GLSL}
+/** vSea: how much of a beach is near, and how much of the Hollow. vRun: how far the water of a river has come, how far it is from its middle, 1 where one is near, and how many tiles out at sea it is. */
+export const SEA_FRAGMENT = /* glsl */`in vec3 vAt; in vec4 vRun; in vec2 vSea; uniform sampler2D uContact; uniform vec3 uSquare, uWater[10];${OPEN_SEA}${MOUTH}${SHINING_GLSL}
 void main() {
   // The sea lies a little lower than the river. Beside one it is painted as if it didn't, so that a streak goes on right where it was.
   vec2 p = vAt.xz + uUp.xz*(vAt.y*${LEVEL}*vRun.z), q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); float beach = smoothstep(.6, .95, vSea.x), hollow = smoothstep(.1, .9, vSea.y);
@@ -123,19 +123,21 @@ void main() {
   float w = max(0., -edge), rock = texture(uContact, (from - uSquare.xy)/uSquare.z).r*4.;
   // Where a river runs out, both depths add up, so that the shallows bend around the corner of the land into it. Right between the two, only the river's own is left, which the river goes by too.
   // Further out the ground's map isn't filled in, and would say that all of it is a river. There no water is further into it than its middle allows.
-  float river = vRun.z > .01 ? min(4. - ground(p).a*8., mix(9., 3.9 - abs(vRun.y)/(1. + w*.15), smoothstep(.8, 3.5, w))) : -4., bed = max(0., river), near = min(DEEP, length(vec2(min(w, rock + .1), bed*1.25)));
+  // How wide it has fanned out goes by how far the water has come, not by the nearest land: that bent the streaks around every corner of the coast.
+  float out2 = vRun.w*vRun.w/(vRun.w + 3.), fan = 1. + out2*.15;
+  float river = vRun.z > .01 ? min(4. - ground(p).a*8., mix(9., 3.9 - abs(vRun.y)/fan, smoothstep(.8, 3.5, w))) : -4., bed = max(0., river), near = min(DEEP, length(vec2(min(w, rock + .1), bed*1.25)));
   vec3 c = openSea(q, near, hollow);
   // The river goes on into the sea: it fans out, slows down and is lost.
   float left = vRun.z > .01 ? vRun.z*smoothstep(${REACH.toFixed(1)}, 3., w + (ns(q*.45 + 50.) - .5)*4.) : 0.;
   if (left > 0.) {
-    float wide = 1. + w*.15, run = vRun.x + .045*w*w - uTime*${RUNS}, aside = vRun.y/wide + (ns(vec2(run*.16, 3.)) - .5)*.7, core = 3.9 - abs(vRun.y)/wide, out1 = smoothstep(0., 3., w);
+    float run = vRun.x + .045*out2*out2 - uTime*${RUNS}, aside = vRun.y/fan + (ns(vec2(run*.16, 3.)) - .5)*.7, core = 3.9 - abs(vRun.y)/fan, out1 = smoothstep(0., 3., w);
     // Its own water is a little lighter, in soft patches that drift out.
     float cloud = core + (ns(vec2(run*.3, aside*.9 + 7.)) - .5)*3.4; c = mix(c, mix(uWater[1], uWater[2], .35), smoothstep(.2, 2.2, cloud)*left*out1*.42);
     c = running(c, run, aside, smoothstep(.25, .9, mix(river, core, smoothstep(0., 2., w)))*left, uWater[0], mix(uWater[4], uWater[0], .6*out1));
     // Where it meets the swell, low ripples bow out around it and break up.
-    float bow = w + .03*vRun.y*vRun.y + (ns(q*vec2(.3, .42) + 21.) - .5)*1.3;
+    float bow = vRun.w + .03*vRun.y*vRun.y + (ns(q*vec2(.3, .42) + 21.) - .5)*1.3;
     for (int i = 0; i < 3; i++) { float age = fract(uTime*.06 + float(i)/3.), line = abs(bow - 3.6 - 6.*age), thick = .085*smoothstep(.45, .8, ns(q*vec2(.9, 1.3) + float(i)*17. + 3.))*sin(age*3.1416);
-      c = mix(c, uWater[4], (1. - smoothstep(thick - .02, thick + .02, line))*step(.02, thick)*smoothstep(-.6, .8, core)*vRun.z*.5); }
+      c = mix(c, uWater[4], (1. - smoothstep(thick - .02, thick + .02, line))*step(.02, thick)*smoothstep(-.6, .8, core)*smoothstep(1., 3., w)*vRun.z*.5); }
   }
   vec3 foam = mix(${FOAM}, ${color('#eef0fa')}, hollow);
   // Foam only where it meets something. It breathes a little, and the ring around it breaks and closes again.
