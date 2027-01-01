@@ -4,7 +4,7 @@ import { soundVolume } from './volume';
 
 const FILE = '/sounds/mender-hum.mp3';
 /** How loud next to the file, and what is left of it while she talks. */
-const LOUD = 0.5, TALKS = 0;
+const LOUD = 0.15, TALKS = 0;
 /** In tiles: from how near it is as loud as it gets, and from how far nobody hears it. */
 const NEAR = 3, FAR = 20;
 /** What is left of the land's song right beside her. */

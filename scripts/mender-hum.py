@@ -16,32 +16,29 @@ def filt(x, gain):
 def smooth(x, seconds):
     n = max(2, int(seconds * RATE)); k = np.hanning(n + 2)[1:-1]; size = len(x) + n; return np.fft.irfft(np.fft.rfft(x, size) * np.fft.rfft(k / k.sum(), size), size)[(n - 1) // 2:][:len(x)]
 def drift(n, every): at = np.arange(0, n / RATE + every * 2, every); return np.interp(np.arange(n) / RATE, at, rng.normal(0, 1, len(at)))
-pitch, loud, vib, sniff, first = [], [], [], [], True
+pitch, loud, vib, first = [], [], [], True
 for note, beats, breath in TUNE:
     n = int(beats * BEAT * RATE * (1 + rng.uniform(-.04, .06))); s = np.arange(n) / RATE; long = n / RATE
     p = np.full(n, note - 7 + rng.uniform(-.1, .1)); e = np.ones(n)
     if first: p -= .45 * np.exp(-s / .07); e *= np.clip(s / .16, 0, 1) ** .8          # scoops up into a line
     else: e *= 1 - .42 * np.exp(-(s / .07) ** 2)                                      # a soft m on each note
     e *= .8 + .2 * np.sin(np.pi * np.clip(s / long, 0, 1) ** .7)
-    air = np.zeros(n)
-    if breath:                                                                        # lets go, then breathes in through the nose
+    if breath:                                                                        # lets go
         off = long - .95; e *= np.where(s > off, np.exp(-np.clip(s - off, 0, None) / .13), 1); p -= .25 * np.clip((s - off) / .4, 0, 1)
-        air = np.where((s > long - .46) & (s < long - .06), np.sin(np.pi * np.clip((s - long + .46) / .4, 0, 1)) ** 2, 0)
-    pitch.append(p); loud.append(e); sniff.append(air); vib.append(np.clip((s - .38) / .5, 0, 1) * (long > .9)); first = bool(breath)
-pitch, loud, vib, sniff = map(np.concatenate, (pitch, loud, vib, sniff)); n = len(pitch)
+    pitch.append(p); loud.append(e); vib.append(np.clip((s - .38) / .5, 0, 1) * (long > .9)); first = bool(breath)
+pitch, loud, vib = map(np.concatenate, (pitch, loud, vib)); n = len(pitch)
 pitch = smooth(pitch, .075) + .1 * smooth(drift(n, .5), .3) + .03 * smooth(drift(n, .05), .03)
 rate = np.cumsum(4.9 + .3 * smooth(drift(n, .6), .4)) / RATE
 pitch += .2 * smooth(vib, .2) * np.sin(2 * np.pi * rate)
 loud = smooth(loud, .05) * (1 + .07 * vib * np.sin(2 * np.pi * rate + .8)) * (1 + .05 * smooth(drift(n, .12), .1))
 freq = 440 * 2 ** ((pitch - 69) / 12); phase = 2 * np.pi * np.cumsum(freq * (1 + .006 * smooth(drift(n, .004), .004))) / RATE
 # The voice itself, soft and a little breathy, then a closed mouth: a low murmur, a hole near 900 Hz, and hardly anything above.
-voice = sum(np.sin(k * phase) / k ** (1.05 + .5 * (1 - np.clip(loud, 0, 1))) for k in range(1, 20))
+voice = sum(np.sin(k * phase) / k ** (1.2 + .5 * (1 - np.clip(loud, 0, 1))) for k in range(1, 20))
 puffs = filt(rng.normal(0, 1, n), lambda f: np.exp(-((f - 800) / 450) ** 2)); puffs /= np.abs(puffs).max()
 voice = voice * loud + puffs * loud * (.5 + .5 * np.sin(phase)) * .22
 peak = lambda f, at, wide: 1 / (1 + ((f - at) / (wide / 2)) ** 2)
-mouth = lambda f: (.5 * peak(f, 270, 200) + .5 / (1 + (f / 480) ** 4) + .16 * peak(f, 1150, 260) + .04 * peak(f, 2300, 400)) * (1 - .7 * peak(f, 800, 220))
+mouth = lambda f: (.5 * peak(f, 270, 200) + .5 / (1 + (f / 480) ** 4) + .09 * peak(f, 1150, 260) + .04 * peak(f, 2300, 400)) * (1 - .7 * peak(f, 800, 220))
 out = filt(voice, mouth); out /= np.abs(out).max()
-nose = filt(rng.normal(0, 1, n), lambda f: np.exp(-((f - 700) / 350) ** 2) + .4 * np.exp(-((f - 1800) / 500) ** 2)); out += nose / np.abs(nose).max() * sniff * .012
 out = np.concatenate([out, np.zeros(int(REST * RATE))])
 # The dark, soft space between the mushrooms.
 m = int(1.6 * RATE); tail = filt(rng.normal(0, 1, m) * 10 ** (-3 * np.arange(m) / RATE / 1.5), lambda f: 1 / (1 + (f / 1500) ** 2)); tail[:int(.018 * RATE)] = 0; tail /= np.sqrt((tail ** 2).sum())
