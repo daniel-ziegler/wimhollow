@@ -3,7 +3,7 @@
 import type { Source } from '../../../rules/features/sources';
 import { CREAM, GOLD } from './damage-colors';
 
-export type Letters = Source | 'strong' | 'ally' | /** Health that somebody gets, not harm of the element Life. */ 'heal';
+export type Letters = Source | 'strong' | /** Health that somebody gets, not harm of the element Life. */ 'heal';
 /** One number, with a few pictures side by side for those that move. In points, where a letter is EM high. */
 export interface Drawn { sheet: HTMLCanvasElement; wide: number; high: number; frames: number }
 export const EM = 72;
@@ -12,13 +12,13 @@ const PAD = 30, FRAMES = 3, KEPT = 400, FONT = `400 ${EM}px Fredoka, Nunito, san
 const BOLDER = 0.022;
 /** From the bottom up, in flat steps with a wavy edge between them. */
 const FILLS: Readonly<Record<Letters, readonly string[]>> = {
-  swing: [CREAM], strong: [GOLD, '#ffe48c'], ability: ['#ffb52e', '#fff0b0'], ally: ['#d5dbe6'], heal: ['#a0ec76', '#e4fcc6'],
+  swing: [CREAM], strong: [GOLD, '#ffe48c'], ability: ['#ffb52e', '#fff0b0'], heal: ['#a0ec76', '#e4fcc6'],
   fire: ['#ffe08c', '#ffb355', '#f9874a'], lightning: ['#8feaff', '#e6fbff'], shadow: ['#7c3fc4', '#c77dff'], radiance: ['#ffe680', '#fffbe0'], life: ['#7ccf5a', '#cdf3a0'], wind: ['#a9ecd8', '#effff8'],
   patch: ['#ff9fc6'], simmer: ['#d63a63', '#ff7f97'], food: ['#e2ad78', '#f6d5ab'],
 };
 /** The line around them is thin, and a deep shade of their own color instead of ink, so that they sit in the painted world and don't shout. Still dark enough to read them on snow. */
 const LINE = 0.12, FOOT = 0.03, INKS: Readonly<Record<Letters, string>> = {
-  swing: '#4a3326', strong: '#5a3413', ability: '#5f3310', ally: '#3a4050', heal: '#1f4a2a', fire: '#5e2414', lightning: '#1f4060', shadow: '#2e1650', radiance: '#5c4212', life: '#24451f', wind: '#1f4a46', patch: '#5e2142', simmer: '#56122c', food: '#4c2f1a',
+  swing: '#4a3326', strong: '#5a3413', ability: '#5f3310', heal: '#1f4a2a', fire: '#5e2414', lightning: '#1f4060', shadow: '#2e1650', radiance: '#5c4212', life: '#24451f', wind: '#1f4a46', patch: '#5e2142', simmer: '#56122c', food: '#4c2f1a',
 };
 const kept = new Map<string, Drawn>();
 let ready = false;
@@ -92,7 +92,7 @@ function draw(text: string, as: Letters): Drawn {
     // A line of ink around all of it, a little thicker below: the shape itself in that color, moved around in a circle.
     const ink = canvas(w, h), k = ink.getContext('2d')!; k.drawImage(grown, 0, 0); k.globalCompositeOperation = 'source-in'; k.fillStyle = INKS[as]; k.fillRect(0, 0, w, h);
     for (let a = 0; a < 16; a++) o.drawImage(ink, Math.cos(a * Math.PI / 8) * line, Math.sin(a * Math.PI / 8) * line);
-    if (as !== 'ally') for (let a = 1; a < 8; a++) o.drawImage(ink, Math.cos(a * Math.PI / 8) * line, Math.sin(a * Math.PI / 8) * line + EM * FOOT);
+    for (let a = 1; a < 8; a++) o.drawImage(ink, Math.cos(a * Math.PI / 8) * line, Math.sin(a * Math.PI / 8) * line + EM * FOOT);
     o.drawImage(paint, 0, 0);
     if (as === 'lightning') {
       // A jagged line runs through it, and what is above has slipped to the side.

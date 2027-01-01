@@ -9,12 +9,14 @@ import { wornBy } from './gear';
 /** In milliseconds: how long it waits for the Finisher, and how long it still burns once that has landed. */
 const LIT = { waits: 1300, after: 450 };
 const until = new WeakMap<Adventure, WeakMap<Player, number>>();
-SWUNG.push((adventure, { player, move }) => {
+/** A blow of theirs lands, or the blast of a wand leaves, whose swings aren't in SWUNG. */
+export function kindles(adventure: Adventure, player: Player, move: number) {
   const last = WEAPONS[weaponOf(wornBy(adventure, player))].moves.length - 1;
   if (move !== last - 1 && move < last) return;
   const all = until.get(adventure) ?? until.set(adventure, new WeakMap()).get(adventure)!;
   all.set(player, adventure.now + (move < last ? LIT.waits : LIT.after));
-});
+}
+SWUNG.push((adventure, { player, move }) => kindles(adventure, player, move));
 FOR_NOW.push((adventure, player, build) => {
   const { weapon } = build.slots;
   if (!weapon?.embers || adventure.now >= (until.get(adventure)?.get(player) ?? 0)) return build;
