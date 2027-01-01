@@ -15,7 +15,7 @@ import type { FeatureView, Scene } from './scene';
 const EARTH = [0x5a3a3c, 0x94684e, 0xb98a63] as const;
 const ease = (t: number) => { const k = clamp(t); return k * k * (3 - 2 * k); };
 /** How long they take to get hold of it, in milliseconds. */
-const GRABS = 260;
+const GRABS = 180;
 /** How far their feet are from it, in tiles, and how far they lean back at the end, in radians. Both are more for something tall. */
 const STANDS = 0.46, BACK = -0.45;
 const OUT = { up: 1, long: 0, lean: 0.5 };

@@ -4,7 +4,7 @@
 import { Cuts, enclosed } from './enclosed';
 import { thingInfo, type Thing } from './things';
 import { lifts } from './house';
-import { storyOf } from './flights';
+import { isFlight, isOn, storyOf } from './flights';
 import { isTurned } from './spots';
 import { CURVE, DIAGONAL, formOf, isAcross, isAslant, isLarge, pathOf, tilesThrough, type Form } from './wall-forms';
 
@@ -48,14 +48,20 @@ const quartersOf = (floor: Thing) => cornersOf(floor).flatMap(({ x, z }, i) => E
 /** A room bigger than this many tiles counts as open ground. */
 const LARGEST = 900;
 /**
- * The turned floors that don't show as a whole, with a digit for each of their eighths: 1 where it shows. Two things take some away:
+ * The turned floors that don't show as a whole, with a digit for each of their eighths: 1 where it shows. Three things take some away:
  * - Another turned floor that was there before and reaches under it: 2.
+ * - Stairs that come up through it: 0.
  * - Walls through its middle: 0. Then only those sides show that are in a room or go on in a whole floor, so none sticks out behind a wall, whichever came first.
  */
 export function shownOf(things: Iterable<Thing>): Map<number, string> {
   const stories: Thing[][] = [[]], found = new Map<number, string>();
-  for (const t of things) (stories[storyOf(t)] ??= []).push(t);
+  const flights: Thing[] = [];
+  for (const t of things) { (stories[storyOf(t)] ??= []).push(t); if (isFlight(t)) flights.push(t); }
   for (const story of stories) if (story) shownOn(story, found);
+  for (const stairs of flights) for (const f of stories[storyOf(stairs) + 1] ?? []) if (f.kind === 'floor' && isTurned(f) && Math.hypot(f.x - stairs.x, f.z - stairs.z) < 4) {
+    const was = found.get(f.id) ?? WHOLE, digits = quartersOf(f).map(({ x, z, side }, i) => { const [dx, dz] = SIDES[side]!; return isOn(stairs, { x: x + 0.5 + dx / 3, z: z + 0.5 + dz / 3 }) ? '0' : was[i]!; }).join('');
+    if (digits !== was) found.set(f.id, digits);
+  }
   return found;
 }
 function shownOn(things: readonly Thing[], found: Map<number, string>) {
