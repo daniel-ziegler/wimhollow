@@ -204,7 +204,7 @@ hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 keepStates();
 if (WATCHES_DARK) view.dark = new DarkWatch(view.renderer.getContext() as WebGL2RenderingContext);
-const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, level => view.fit(level), text => hud.notice(text));
+const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, () => ({ points: Math.max(1, innerWidth * innerHeight), ratio: devicePixelRatio }), level => view.fit(level), text => hud.notice(text));
 menu.ways.quality = quality;
 menu.ways.pauses = (alone || solo) && !TOGETHER;
 /** Saves the world that this page is in and goes out of it. Says why if that didn't work. */
@@ -648,5 +648,5 @@ function picture() {
   const counts = online && loaded && !lost.shown && !over && !colors?.isOpen && !isHalted();
   watch?.frame(elapsed, performance.now() - now, counts);
   plays?.frame(elapsed, online && loaded && !isHalted(), counts);
-  quality.frame(elapsed, counts && !tour);
+  quality.frame(elapsed, counts && !tour, performance.now() - now);
 }
