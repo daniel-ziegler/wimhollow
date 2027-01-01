@@ -40,7 +40,7 @@ export interface CampSite {
 }
 /** Each lies up the screen from a way, so that people see into it as they come. */
 export const CAMP_SITES: readonly CampSite[] = [
-  { id: 'quiet', x: 482, z: 110, horn: [1.2, -28], joins: [[500.7, 130.8], [500.4, 135], [498.4, 138]], ring: 'rocks' },
+  { id: 'quiet', x: 508, z: 110, horn: [1.2, -28], joins: [[526.7, 130.8], [527.8, 135], [529.4, 137.8]], ring: 'rocks' },
   { id: 'harbour', x: 236, z: 564, horn: [-1.6, -27], joins: [[248.3, 585.2], [250.6, 588.4], [252, 590.5]], lake: 7.5 },
   { id: 'terraces', x: 635, z: 283, horn: [5.6, -28], joins: [[656.6, 302.5], [660, 306]] },
   { id: 'court', x: 379, z: 555, horn: [2.6, -28.5], joins: [[398.4, 576.5], [401.4, 580]], ring: 'caps' },
@@ -75,23 +75,25 @@ export const CAMP_SITES: readonly CampSite[] = [
 ];
 /** In front of the puzzles that teach weapons. */
 const AT_PUZZLES: ReadonlySet<GameIsle> = new Set(['puffball', 'tower', 'drill', 'band', 'flock', 'pass', 'quarry', 'lamps']);
-/** Those on 'camped-10' and 'camped-20', with Three Glowing Stones beside the Covered Pit. Never change it: a camp that goes elsewhere gets a list and a land of its own. */
-export const CAMPS_ON_PIT = CAMP_SITES;
+/** Those on 'camped-10' and 'camped-20', with Three Glowing Stones beside the Covered Pit, and the Too-Quiet Camp right below Burlwick's stump, where Becca doesn't want it. Never change it: a camp that goes elsewhere gets a list and a land of its own. */
+export const CAMPS_ON_PIT: readonly CampSite[] = CAMP_SITES.map(site => (site.id === 'quiet' ? { ...site, x: 482, z: 110, joins: [[500.7, 130.8], [500.4, 135], [498.4, 138]] } : site));
 /** Those on 'camped-9', before Three Glowing Stones had a place. */
-export const CAMPS_WITHOUT_STONES = CAMP_SITES.filter(site => site.id !== 'lamps');
+export const CAMPS_WITHOUT_STONES = CAMPS_ON_PIT.filter(site => site.id !== 'lamps');
 /** Those on 'camped-7' and 'camped-8', before weapon puzzles had any. */
-export const CAMPS_WITHOUT_PUZZLES = CAMP_SITES.filter(site => !AT_PUZZLES.has(site.id));
+export const CAMPS_WITHOUT_PUZZLES = CAMPS_ON_PIT.filter(site => !AT_PUZZLES.has(site.id));
 /** Those on 'camped-6', before the mountain had one. */
 export const CAMPS_WITHOUT_FROZEN = CAMPS_WITHOUT_PUZZLES.filter(site => site.id !== 'frozen');
 /** Those on 'camped-5', before the two hard bosses had a place. */
 export const CAMPS_WITHOUT_LATE = CAMPS_WITHOUT_FROZEN.filter(site => site.id !== 'barracks' && site.id !== 'larder');
 /** Those on 'camped-2' and 'camped-3'. */
-export const FIRST_CAMPS = CAMP_SITES.slice(0, 11);
+export const FIRST_CAMPS = CAMPS_ON_PIT.slice(0, 11);
 /** Those on 'camped-4', where the Watered Garden stood in the Near Woods, among people who came far too early for it. */
 export const CAMPS_BEFORE: readonly CampSite[] = CAMPS_WITHOUT_LATE.map(site => (site.id === 'beds' ? { ...site, x: 519, z: 211, joins: [[540.6, 232], [542.4, 231.6]] } : site));
 /** Where people come to it from the way that passes by. */
 export const entranceOf = ({ joins }: Pick<CampSite, 'joins'>) => { const [x, z] = joins[joins.length - 1]!; return { x, z }; };
-const FIRST = 2_000_000, EACH = 1_000, REACH = 62, STEP_HIGH = 1.9;
+/** Numbers of what stands around camps begin here. */
+export const CAMPS_FIRST = 2_000_000;
+const EACH = 1_000, REACH = 62, STEP_HIGH = 1.9;
 const COS = 0.743, SIN = 0.669;
 /** So far from its middle a camp changes the land at most, for the large one. */
 const SPAN: { readonly [I in GameIsle]?: number } = { town: 80, barracks: 92, larder: 92 };
@@ -205,7 +207,7 @@ function lay(site: CampSite, n: number): Laid {
     const step = stepDown((site.asDrawn ? loop : [...loop, ...loop.slice(0, 2)]).map(at => { const { x, z } = onSite(site, at); return [x, z] as const; }), highs?.[k] ?? STEP_HIGH, [], (x, z) => wornBy(site, ways, x, z));
     drops.push({ ...step.drop, own: true }); faces.push(...step.faces);
   });
-  const scenery: Scenery[] = [], put = (kind: Scenery['kind'], at: At, size: number, shape?: number) => { const { x, z } = onSite(site, at); scenery.push({ id: FIRST + n * EACH + scenery.length, kind, x, z, radius: shape !== undefined ? 0.5 : kind === 'rock' ? 0.55 * size : kind === 'bush' ? 0.45 : 0.35, size, ...(shape !== undefined && { shape }) }); };
+  const scenery: Scenery[] = [], put = (kind: Scenery['kind'], at: At, size: number, shape?: number) => { const { x, z } = onSite(site, at); scenery.push({ id: CAMPS_FIRST + n * EACH + scenery.length, kind, x, z, radius: shape !== undefined ? 0.5 : kind === 'rock' ? 0.55 * size : kind === 'bush' ? 0.45 : 0.35, size, ...(shape !== undefined && { shape }) }); };
   for (const [r, u, kind, size = 1] of stands) if (kind !== 'mushroom') put(kind, [r, u], size);
   for (const [r, u, shape, size] of greats) put('rock', [r, u], size, shape);
   (site.rocks ?? []).forEach(([r, u, size], i) => put('rock', [r, u], size, i % 2 ? 4 : 10));

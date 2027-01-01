@@ -37,7 +37,7 @@ export const WAYSTONES = {
   caps: { name: 'Mushroom Forest', x: 434.5, z: 602.5, of: ['caps'] },
   shelves: { name: 'Shelf Stumps', x: 487.5, z: 485.5, of: ['shelves'] },
   puffs: { name: 'Puffball Field', x: 649.5, z: 480.5, of: ['puffs'] },
-  glow: { name: 'Glowing Deeps', x: 599.5, z: 603.5, of: ['glow'] },
+  glow: { name: 'Glowing Deeps', x: 601.5, z: 603, of: ['glow'] },
   foot: { name: 'Foot of the Mountain', x: -36.5, z: -22.5, of: ['foot', 'larch', 'bridges', 'firs', 'lake'], mountain: true },
   springs: { name: 'Hot Springs', x: 84.5, z: -170.5, of: ['springs', 'crystal'], mountain: true },
   storm: { name: 'High Peaks', x: -243.5, z: -131.5, of: ['peaks'], mountain: true },

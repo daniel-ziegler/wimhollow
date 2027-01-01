@@ -28,7 +28,7 @@ import { withShoreRocks } from './shore-rocks';
 import { BY_THE_WATER } from './shore-rocks-map';
 import { GAPS_FURTHER, withSolidRocks } from './solid-rocks';
 import { TO_FURTHER_HOLLOW, trailTo, withTrail } from './trail';
-import { CAMPS_BEFORE, CAMPS_ON_PIT, CAMPS_WITHOUT_FROZEN, CAMPS_WITHOUT_LATE, CAMPS_WITHOUT_PUZZLES, CAMPS_WITHOUT_STONES, FIRST_CAMPS, withCamps } from './camps-land';
+import { CAMP_SITES, CAMPS_BEFORE, CAMPS_ON_PIT, CAMPS_WITHOUT_FROZEN, CAMPS_WITHOUT_LATE, CAMPS_WITHOUT_PUZZLES, CAMPS_WITHOUT_STONES, FIRST_CAMPS, withCamps } from './camps-land';
 import { withSolidAreas } from './solid-areas';
 import { withTraderBeach } from './trader-beach';
 import { withWholeBrook } from './whole-brook';
@@ -202,6 +202,8 @@ export const LANDS = {
   'camped-10': () => withCamps(withWholeBrook(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole()))))), CAMPS_ON_PIT),
   /** `divided-14` with the same camps in the same places, so that worlds on `camped-10` can move to it (`SAME_CAMPS` in server/move-land.ts). Its number leaves room for those of the branch `dev`. */
   'camped-20': () => withCamps(withSolidAreas(withWholeBrook(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole())))))), CAMPS_ON_PIT),
+  /** The same with the Too-Quiet Camp further from Burlwick. Worlds on `camped-10` and `camped-20` move to it (`SAME_CAMPS` in server/move-land.ts). */
+  'camped-31': () => withCamps(withSolidAreas(withWholeBrook(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole())))))), CAMP_SITES),
   /** A small meadow for testing one thing at a time, see docs/guide/test-links.md. */
   'meadow-1': () => meadow(true),
   /** The same with two trees and two bushes, for /?test=wet-grove. */
@@ -216,9 +218,9 @@ export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'camped-20', meadow: 'meadow-1', grove: 'grove-1', yard: 'yard-1', rising: 'rising-1', isles: 'isles-1', camped: 'camped-20' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'camped-31', meadow: 'meadow-1', grove: 'grove-1', yard: 'yard-1', rising: 'rising-1', isles: 'isles-1', camped: 'camped-31' } as const satisfies Record<string, LandName>;
 /** The lands before those that saves may still stand on. The build makes them ahead too, because a move needs the old land and the new one, and making one of them during the move once took longer than the hosting allows. */
-export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2', 'divided-3', 'divided-5', 'divided-6', 'divided-7', 'divided-8', 'divided-9', 'divided-10', 'divided-11', 'divided-12', 'divided-13', 'camped-2', 'camped-3', 'camped-4', 'camped-5', 'camped-6', 'camped-7', 'camped-8', 'camped-9', 'camped-10'];
+export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2', 'divided-3', 'divided-5', 'divided-6', 'divided-7', 'divided-8', 'divided-9', 'divided-10', 'divided-11', 'divided-12', 'divided-13', 'camped-2', 'camped-3', 'camped-4', 'camped-5', 'camped-6', 'camped-7', 'camped-8', 'camped-9', 'camped-10', 'camped-20'];
 /** Where worlds stay that began before the newest land, which only new worlds get (`goesOn` in server/move-land.ts). */
 export const STAYED = 'divided-14' satisfies LandName;
 export type WorldName = keyof typeof WORLDS;

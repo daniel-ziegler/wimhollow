@@ -209,7 +209,7 @@ it('a world with camps stays on its own land, with what people built where newer
   // Each still has its own camps, and people get in.
   for (const [name, camps] of [['camped-3', 11], ['camped-4', 15]] as const) { const map = LANDS[name](); expect(map.camps).toHaveLength(camps); if (name === 'camped-4') expect(map.camps!.find(s => s.id === 'beds')!.x).toBe(519); }
 }, 120_000);
-it.each([['divided-13', 'divided-14'], ['camped-10', 'camped-20']] as const)('a world on %s goes to %s, and nothing large grows into what people built there', (from, to) => {
+it.each([['divided-13', 'divided-14'], ['camped-10', 'camped-31']] as const)('a world on %s goes to %s, and nothing large grows into what people built there', (from, to) => {
   expect(goesOn(from, WORLDS.divided)).toBe(to);
   const first = { wild: new WildSave(db, from), save: new Save(db), adventure: new AdventureSave(db) }, old = new Land(LANDS[from]()), fresh = LANDS[to]().scenery.filter(s => s.kind === 'grand' && isGrownAnew(s) && old.isFree(s.x, s.z, 0.7)).slice(0, 40);
   expect(fresh.length).toBeGreaterThan(20);
@@ -217,6 +217,28 @@ it.each([['divided-13', 'divided-14'], ['camped-10', 'camped-20']] as const)('a 
   const next = start(goesOn(from, WORLDS.divided)), { things } = next.adventure.load(), land = new Land(LANDS[to](), [], next.wild.changes());
   expect(next.wild.land).toBe(to);
   expect(fresh.filter(({ x, z }, i) => { const t = things.find(t => t.id === 90_001 + i); return t?.x !== x || t.z !== z || !land.isFree(x, z); })).toEqual([]);
+}, 120_000);
+it('takes a camp along that stands elsewhere now, and leaves what people built where it goes and where it was', () => {
+  expect(goesOn('camped-20', WORLDS.divided)).toBe(WORLDS.divided);
+  const old = LANDS['camped-20'](), was = old.camps!.find(s => s.id === 'quiet')!, is = CAMP_SITES.find(s => s.id === 'quiet')!, first = { wild: new WildSave(db, 'camped-20'), save: new Save(db), adventure: new AdventureSave(db) };
+  const begun = new Room(old, first.save, () => now, first.wild, { save: first.adventure, testing: true, gear: true, intro: true, random: () => 0.5 }), ofCamp = (things: readonly Thing[], id: string) => things.filter(t => t.state.camp === id);
+  expect(begun).toBeDefined();
+  const before = first.adventure.load().things, stood = ofCamp(before, 'quiet');
+  expect(stood.length).toBeGreaterThan(20);
+  const mine = [{ id: 990_001, x: is.x + 2.5, z: is.z + 1.5 }, { id: 990_002, x: was.x + 1.5, z: was.z - 1.5 }];
+  for (const t of mine) first.adventure.thing({ ...t, kind: 'storage_chest', state: {} });
+  const rock = old.scenery.find(s => s.id >= 2_000_000 && s.id < 2_001_000 && s.shape !== undefined)!;
+  first.wild.fell(rock.id);
+  const { wild, save, adventure } = start(WORLDS.divided);
+  expect(wild.land).toBe(WORLDS.divided); expect(wild.changes().felled).not.toContain(rock.id);
+  expect(ofCamp(adventure.load().things, 'quiet')).toEqual([]);
+  expect(new Room(LANDS[WORLDS.divided](), save, () => now, wild, { save: adventure, testing: true, gear: true, intro: true, random: () => 0.5 })).toBeDefined();
+  const after = adventure.load().things, moved = ofCamp(after, 'quiet');
+  expect(moved).toHaveLength(stood.length);
+  expect(moved.every(t => Math.hypot(t.x - is.x, t.z - is.z) < 40)).toBe(true);
+  for (const t of mine) expect(after.find(a => a.id === t.id)).toMatchObject({ kind: 'storage_chest', x: t.x, z: t.z });
+  // The other camps stay as they were.
+  expect(ofCamp(after, 'beds')).toEqual(ofCamp(before, 'beds'));
 }, 120_000);
 it('takes bases, puzzles, people and their homes along where the start plateau grew, and leaves what is elsewhere', () => {
   const { adventure, save } = start('divided-8'), put = (id: number, kind: ThingKind, x: number, z: number, state: ThingState = {}) => adventure.thing({ id, kind, x, z, state });

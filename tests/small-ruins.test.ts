@@ -8,7 +8,7 @@ import { SMALL_RUINS, smallRuinsOn } from '../src/rules/small-ruins';
 it('lets people walk up to the stone in every small ruin', () => {
   const land = new Land(LANDS['divided-7']()), stones = drawings as unknown as Record<string, { middle: readonly [number, number, number] }>;
   expect(smallRuinsOn(land.map)).toHaveLength(SMALL_RUINS.length);
-  for (const { id, x, z } of SMALL_RUINS) {
+  for (const { id, x, z } of smallRuinsOn(land.map)) {
     const { middle } = stones[id]!, seen = new Set<string>(), next: [number, number][] = [];
     // From all around it, in steps of a fifth of a tile.
     for (let a = 0; a < 6.28; a += 0.16) next.push([Math.round((x + Math.cos(a) * 7) * 5), Math.round((z + Math.sin(a) * 7) * 5)]);
