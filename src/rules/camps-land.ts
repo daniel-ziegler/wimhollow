@@ -75,6 +75,8 @@ export const CAMP_SITES: readonly CampSite[] = [
 ];
 /** In front of the puzzles that teach weapons. */
 const AT_PUZZLES: ReadonlySet<GameIsle> = new Set(['puffball', 'tower', 'drill', 'band', 'flock', 'pass', 'quarry', 'lamps']);
+/** Those on 'camped-10' and 'camped-20', with Three Glowing Stones beside the Covered Pit. Never change it: a camp that goes elsewhere gets a list and a land of its own. */
+export const CAMPS_ON_PIT = CAMP_SITES;
 /** Those on 'camped-9', before Three Glowing Stones had a place. */
 export const CAMPS_WITHOUT_STONES = CAMP_SITES.filter(site => site.id !== 'lamps');
 /** Those on 'camped-7' and 'camped-8', before weapon puzzles had any. */
