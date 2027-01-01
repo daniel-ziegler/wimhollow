@@ -21,6 +21,7 @@ import { pairsOf } from '../../rules/double-doors';
 import { wand } from '../building';
 import { pastWalls, Roofs, roofWord, wallsUnder, whole } from '../../rules/roofs';
 import type { Land } from '../../rules/land';
+import type { Landings } from './landing';
 import type { Rattle } from './rattle';
 import { FADE, LAMPLIGHT, type Lamp } from './sky';
 import { LAMPLIGHT_REACH } from '../../rules/spirit-lamp';
@@ -125,7 +126,7 @@ export class ThingsView {
   private rested = 0;
 
   /** me: where you stand. from: the way to the camera, 1 long. hurried: the loading screen covers the world, so every shape can be made at once. */
-  frame(land: Land, rattle: Rattle, me: (Spot & { story?: number }) | null, wim: (Spot & { y: number }) | null, from: THREE.Vector3, elapsedMs: number, hurried = false) {
+  frame(land: Land, rattle: Rattle, landings: Landings, me: (Spot & { story?: number }) | null, wim: (Spot & { y: number }) | null, from: THREE.Vector3, elapsedMs: number, hurried = false) {
     this.rested += elapsedMs;
     const story = me?.story ?? 0, on = land.on(story), stands = me ? `${spot(Math.floor(me.x), Math.floor(me.z))},${story}${wand.roofing ? ' roofing' : wand.walling ? ' walling' : ''}` : '';
     let fresh = this.stale || held.changed;
@@ -145,7 +146,7 @@ export class ThingsView {
     const shut = this.room !== null && wand.roofing && me !== null && this.shows.over(me.x, me.z, story) !== undefined;
     this.through.frame(this.tall.filter(t => storyOf(t) >= story && !low.ids.has(t.id) && !storiesAway.has(t.id)), this.gates, this.shows, me && !shut ? { x: me.x, y: ground, z: me.z } : null, shut ? null : wim, ground, story, from, elapsedMs / 1000);
     if (me && !fresh && !this.waits.size && this.tall.length && this.rested >= APART) { this.rested = 0; this.lower(me); }
-    const struck = new Set(rattle.ids), were = this.shaking;
+    const struck = new Set([...rattle.ids, ...landings.ids]), were = this.shaking;
     if (!fresh && !struck.size && !were.size && !this.waits.size) return;
     this.shaking = new Set();
     for (const [key, list] of this.lists) {
@@ -154,7 +155,7 @@ export class ThingsView {
       if (!this.looks.has(key) && !(this.beside(key, list, me, hurried) ?? this.makes(list, hurried ? null : me))) { this.waits.add(key); continue; }
       const late = this.waits.delete(key);
       if (!late && !(fresh && this.changed.has(key)) && !shakes && !were.has(key)) continue;
-      this.place(key, shakes ? { ...list, places: list.places.map((place, i) => (struck.has(list.ids[i]!) ? rattle.apply(place.clone(), list.ids[i]!, 'stiff') : place)) } : list);
+      this.place(key, shakes ? { ...list, places: list.places.map((place, i) => (struck.has(list.ids[i]!) ? landings.apply(rattle.apply(place.clone(), list.ids[i]!, 'stiff'), list.ids[i]!) : place)) } : list);
     }
   }
 

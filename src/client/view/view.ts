@@ -33,6 +33,7 @@ import { PICTURE, FADE, LAMPLIGHT, lightLamps, moment, shine, weather, showMoons
 import { putInPlace } from './placing';
 import { standOn } from './decks';
 import { ThingsView } from './things';
+import { landingsOf } from './landing';
 import { rattleOf } from './rattle';
 
 /** This close, an enemy opens what hides it from you, in tiles. */
@@ -388,7 +389,7 @@ export class View {
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (this.known !== hasGround()) { this.known = hasGround(); this.things.stale = true; }
-    if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land, rattle, me ? me.shown : null, this.wimAt(game), this.land.lookFrom, elapsedMs, this.forest?.hurried); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
+    if (game) { const rattle = rattleOf(game), landings = landingsOf(game); rattle.frame(now); landings.frame(now); game.justPut ??= thing => landings.begin(thing, game.position); this.things.frame(game.land, rattle, landings, me ? me.shown : null, this.wimAt(game), this.land.lookFrom, elapsedMs, this.forest?.hurried); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
     if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height, (x, z) => this.near(x, z, 2, me?.shown), timedNow(game));
     this.people.group.visible = !this.look?.alone;
     lap('people and things');
