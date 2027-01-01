@@ -4,8 +4,9 @@
 import { costOf as wallCost, isStone, isWall, STONE_PIECES, type Piece } from '../../../rules/features/building-plan';
 import { canHave, costOf, hangs, isBasic, isPack, isPieceId, nameOf, PACKS, PACK_IDS, packOf, partOf, PIECE_IDS, type Part, type PieceId, type PlainPart } from '../../../rules/furniture';
 import { holds, itemInfo, listItems, type Items } from '../../../rules/items';
-import { CURVE, DIAGONAL, isAslant, LARGE_CURVE, plainOf, STRAIGHT, type Form } from '../../../rules/wall-forms';
+import { angleOf, CURVE, DIAGONAL, isAslant, LARGE_CURVE, plainOf, STRAIGHT, type Form } from '../../../rules/wall-forms';
 import { PLAIN, PLAIN_IDS, PLAINS, TOP_COSTS, WINDOW_COST, type Cut, type Finish, type Style } from '../../../rules/house';
+import { TOP_WAYS } from './building';
 import { wand } from '../../building';
 import { furnishing } from '../../furnishing';
 import { hands } from '../../hands';
@@ -72,7 +73,7 @@ const TABS: readonly [Tab, string, string][] = [['all', 'All', ALL], ['recent', 
 /** What the tips say. A | begins a new line. */
 const TAB_TIPS: Record<Tab, string> = {
   all: 'Everything that you can build.', recent: 'What you used last.', walls: 'Walls in every style. Hold the mouse button and drag to build a row.', windows: 'Windows to put in the walls that you built.', doors: 'Doors to walk through. Two side by side open together.',
-  floors: 'Floors, and stairs to the next story.', roofs: 'Roofs, and the windows and chimneys that go on them. A roof hides while you are under it.', garden: 'Flower pots and plants for outside, and flower boxes that hang under windows.',
+  floors: 'Floors, and stairs to the next story.', roofs: 'Roofs, and the windows and chimneys that go on them. The one over you shows while you work on it, and hides when you build anything else.', garden: 'Flower pots and plants for outside, and flower boxes that hang under windows.',
   bed: 'Beds for your home.', seat: 'Chairs, stools, benches and sofas.', table: 'Tables. Small things can stand on them.', store: 'Shelves, cupboards and dressers.', light: 'Lamps and candles.', decor: 'Rugs, pictures and small things.',
 };
 const HOUSE_TIPS: Record<What, string> = {
@@ -85,7 +86,8 @@ const kindOf = (id: Id): Kind => (isYard(id) ? 'walls' : isHouse(id) ? read(id).
 const styleOf = (id: Id): string => (isYard(id) ? 'stonework' : isHouse(id) ? (read(id).top ? 'any' : read(id).style || 'wood') : packOf(id));
 const STYLES: readonly [string, string][] = [['', 'Any style'], ['wood', 'Wood'], ...PLAIN_IDS.map(id => [id, PLAINS[id].name] as [string, string]), ['stonework', 'Rough stone'], ...PACK_IDS.map(id => [id, PACKS[id].name] as [string, string])];
 const titleOf = (id: Id) => (isYard(id) ? (id === 'stone_wall' ? 'Stone wall' : 'Gate') : isHouse(id) ? (read(id).top ? read(id).name : `${STYLED[read(id).style]} ${read(id).name}`) : nameOf(id));
-const takes = (id: Id): Items => (isPieceId(id) ? costOf(id) : isHouse(id) && read(id).top ? TOP_COSTS[cutOf(read(id).what, read(id).style)]! : isHouse(id) && read(id).pane ? WINDOW_COST : wallCost(toolOf(id), isWall(toolOf(id)) && wand.tool === toolOf(id) ? wand.form : STRAIGHT, finishOf(id)));
+const takes = (id: Id): Items => { const one = takesOne(id); return wand.long && !isPieceId(id) && wand.tool === toolOf(id) && (isHouse(id) && read(id).pane === true) === wand.finish.pane ? Object.fromEntries(listItems(one).map(([item, of]) => [item, of * 2])) as Items : one; };
+const takesOne = (id: Id): Items => (isPieceId(id) ? costOf(id) : isHouse(id) && read(id).top ? TOP_COSTS[cutOf(read(id).what, read(id).style)]! : isHouse(id) && read(id).pane ? WINDOW_COST : wallCost(toolOf(id), isWall(toolOf(id)) && wand.tool === toolOf(id) ? wand.form : STRAIGHT, finishOf(id)));
 const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
 const EVERY: readonly Id[] = [...WHATS.flatMap(what => (HOUSE[what].top ? [''] as const : ['', ...PLAIN_IDS, ...PACK_IDS] as const).map((style): House => `${what}:${style}`)), ...STONE_PIECES, ...PIECE_IDS.filter(id => isBasic(packOf(id))), ...PIECE_IDS.filter(id => !isBasic(packOf(id)))];
 const SOUGHT = new Map(EVERY.map(id => [id, plain(`${titleOf(id)} ${WORDS[kindOf(id)]} ${isHouse(id) ? read(id).words : ''} ${partOf(id as PieceId) === 'rug' ? 'carpet' : ''} ${STYLES.find(([style]) => style === styleOf(id))?.[1] ?? ''} ${listItems(takes(id)).map(([item]) => itemInfo(item).name).join(' ')}`)]));
@@ -99,7 +101,7 @@ export function startTray(app: App) {
 <button type="button" class="round seek" aria-label="Search" ${tipOf('Search', 'Looks through all pieces by name, style or material.')}>${LENS}</button>
 <div class="cards"></div><button type="button" class="go" data-go="-1" aria-label="Back" hidden><i>${UP}</i></button><button type="button" class="go" data-go="1" aria-label="More pieces" hidden><i>${UP}</i></button>
 <button type="button" class="every" ${tipOf('Show all', 'Makes the tray taller, or small again.')} hidden><span></span>${UP}</button>
-<div class="deeds"><button type="button" data-do="turn" ${tipOf('Rotate', 'Turns the piece by 45° each time. The dark dot shows how it stands.')}>${key('R')}<i class="dial"></i><span>Rotate</span></button><button type="button" data-do="move" ${tipOf('Move', 'Click furniture that you set down to pick it up, then click its new place.')}><i>${MOVE}</i><span>Move</span></button><button type="button" data-do="take" ${tipOf('Take back', 'Click a piece to take it back. You get its materials, and furniture is kept for you.|The right mouse button does the same at any time.')}>${key('X')}<i>${PICTURES.take}</i><span>Take back</span></button><button type="button" data-do="set" class="set" ${tipOf('Set down', 'Puts the furniture where it is now.')}><i>${CHECK}</i><span>Set down</span></button><button type="button" data-do="done" ${tipOf('Done', 'Closes the tray. What you built stays.')}>${key('B')}<i>${CHECK}</i><span>Done</span></button></div>`;
+<div class="deeds"><button type="button" data-do="turn" ${tipOf('Rotate', 'Turns the piece by 45° each time. The dark dot shows how it stands.')}>${key('R')}<i class="dial"></i><span>Rotate</span></button><button type="button" data-do="move" ${tipOf('Move', 'Click furniture that you set down to pick it up, then click its new place.')}><i>${MOVE}</i><span>Move</span></button><button type="button" data-do="take" ${tipOf('Take back', 'Click a piece to take it back. You get its materials, and furniture is kept for you.|The right mouse button does the same at any time.|For the roof over you, open Roofs first.')}>${key('X')}<i>${PICTURES.take}</i><span>Take back</span></button><button type="button" data-do="set" class="set" ${tipOf('Set down', 'Puts the furniture where it is now.')}><i>${CHECK}</i><span>Set down</span></button><button type="button" data-do="done" ${tipOf('Done', 'Closes the tray. What you built stays.')}>${key('B')}<i>${CHECK}</i><span>Done</span></button></div>`;
   document.getElementById('hud')!.append(box);
   const q = <E extends HTMLElement>(what: string) => box.querySelector<E>(what)!, list = q('.cards'), cards = drawnIn(list), shapes = q('.forms'), look = q('.look'), search = q<HTMLInputElement>('input'), style = q<HTMLSelectElement>('select'), dial = q('.dial');
   let tab: Tab = 'walls', recent: Id[] = [], begun = false, dialed = '', shaped = '', looked = '';
@@ -124,7 +126,18 @@ export function startTray(app: App) {
     return words.length ? [...found.filter(named), ...found.filter(id => !named(id))] : found;
   }
   const refuse = (id: Id) => { const card = list.querySelector<HTMLElement>(`[data-id="${id}"]`); card?.classList.remove('no'); void card?.offsetWidth; card?.classList.add('no'); };
-  function useWand(id: Exclude<Id, PieceId> | null) { if (furnishing.out) hand().stop(); wand.start(); held = id; wand.tool = id ? toolOf(id) : 'take'; wand.finish = id ? finishOf(id) : PLAIN; wand.draw(); }
+  /** How the last piece of each sort stood, so that the next one of it stands the same. Walls and what goes in them share it. */
+  type Sort = 'edge' | 'floor' | 'stairs' | 'roof' | 'top';
+  const stood: Partial<Record<Sort, { form: Form; turn: number }>> = {};
+  const sortOf = (id: Exclude<Id, PieceId>): Sort => { const tool = toolOf(id); return isHouse(id) && read(id).top ? 'top' : tool === 'floor' || tool === 'stairs' || tool === 'roof' ? tool : 'edge'; };
+  /** A door or a window goes the way from one end of a curve to the other. */
+  function standAs(id: Exclude<Id, PieceId>) {
+    if (held) stood[sortOf(held)] = { form: wand.form, turn: wand.turn };
+    const { form, turn } = stood[sortOf(id)] ?? { form: STRAIGHT, turn: 0 }, bends = isWall(toolOf(id)) && !(isHouse(id) && read(id).pane), angle = angleOf(form, turn);
+    wand.form = form >= CURVE && !bends ? angle % 2 as Form : form; wand.turn = form >= CURVE && !bends ? angle >> 1 : turn;
+  }
+  const topWayOf = () => wand.turn * 2 + (wand.form === DIAGONAL ? 1 : 0);
+  function useWand(id: Exclude<Id, PieceId> | null) { if (furnishing.out) hand().stop(); if (!id) wand.takesRoofs = tab === 'roofs' || wand.roofing; wand.start(); if (id) standAs(id); else if (held) stood[sortOf(held)] = { form: wand.form, turn: wand.turn }; held = id; wand.tool = id ? toolOf(id) : 'take'; wand.finish = id ? finishOf(id) : PLAIN; wand.draw(); }
   function choose(id: Id) {
     const before = chosen();
     if (isPieceId(id)) {
@@ -132,7 +145,7 @@ export function startTray(app: App) {
       if (!hand().canMake(id)) { refuse(id); return; }
       if (!furnishing.out) hand().start();
       hand().take(id);
-    } else { if (!isWall(toolOf(id)) && wand.form >= CURVE) { wand.form = STRAIGHT; wand.turn = 0; } useWand(id); }
+    } else useWand(id);
     if (tab !== 'recent') recent = [id, ...recent.filter(other => other !== id)].slice(0, RECENT); else if (!recent.includes(id)) recent.push(id);
     // It would lie over the ground that people now want to build on.
     box.classList.remove('tall');
@@ -142,15 +155,15 @@ export function startTray(app: App) {
   }
   const move = () => { if (furnishing.out) hand().drop(); else hand().start(); };
   const turn = () => { if (furnishing.out) hand().turn(1); else if (eighths() !== null) wand.turnOn(); draw(); };
-  const done = () => { if (furnishing.out) hand().stop(); if (wand.out) furnishing.empties(); if (wand.tool === 'take') { held = 'wall:'; wand.tool = 'wall'; wand.finish = PLAIN; } };
+  const done = () => { if (furnishing.out) hand().stop(); if (wand.out) furnishing.empties(); if (wand.tool === 'take') { standAs('wall:'); held = 'wall:'; wand.tool = 'wall'; wand.finish = PLAIN; } };
 
   /** In eighths of a turn. null: it can't be turned. */
   function eighths(): number | null {
     const id = chosen();
     if (!id) return null;
-    if (isPieceId(id)) return hangs(id) && furnishing.at ? furnishing.at.way : furnishing.held!.way;
+    if (isPieceId(id)) return furnishing.held!.way;
     const tool = toolOf(id);
-    if (isHouse(id) && (read(id).top || read(id).pane)) return null;
+    if (tool === 'roof' && wand.finish.cut) return TOP_WAYS[wand.finish.cut] === 1 ? null : topWayOf();
     if (tool === 'roof' && wand.finish.gable) return (wand.turn * 2 + (wand.form === DIAGONAL ? 7 : 0)) % 8;
     if (tool === 'floor' || tool === 'roof') return wand.form === DIAGONAL ? 1 : 0;
     if (isAslant(wand.form)) return (wand.turn * 2 + 7) % 8;
@@ -209,8 +222,12 @@ export function startTray(app: App) {
     if (on.closest('.shut')) { picking = false; draw(); return; }
     if (form || cut !== undefined) picking = false;
     if (id) choose(id as Id);
-    else if (to) { tab = to as Tab; search.value = ''; list.scrollTo(0, 0); draw(); }
-    else if (form) { if (Number(form) || wand.form >= CURVE) { wand.form = Number(form) as Form; wand.turn = 0; } wand.draw(); draw(); }
+    else if (to) { tab = to as Tab; if (tab !== 'all' && tab !== 'recent') wand.takesRoofs = tab === 'roofs'; search.value = ''; list.scrollTo(0, 0); draw(); }
+    else if (form) { if (Number(form) || wand.form >= CURVE) {
+      // From one curve to another, and back to a straight wall, the angle stays.
+      const to = Number(form) as Form, angle = angleOf(wand.form, wand.turn);
+      if (!to) { wand.form = angle % 2 as Form; wand.turn = angle >> 1; } else if (wand.form >= CURVE) wand.form = isAslant(wand.form) ? to + 2 as Form : to; else { wand.form = to; wand.turn = 0; }
+    } wand.draw(); draw(); }
     else if (cut !== undefined && now && isHouse(now)) { cuts[read(now).what] = cut as Cut; wand.finish = finishOf(now); wand.draw(); draw(); }
     else if (act === 'turn') turn(); else if (act === 'move') move(); else if (act === 'take') useWand(null); else if (act === 'set') hand().set(); else if (act === 'done') done();
     // Almost as far as what shows, so that the last piece of before is still there.
@@ -232,7 +249,7 @@ export function startTray(app: App) {
   window.addEventListener('pointerdown', e => {
     if (!isOpen() || e.target !== canvas) return;
     if (!(e.pointerType === 'mouse' && e.button === 2) && !(wand.out && wand.tool === 'take' && e.button === 0)) return;
-    const thing = hand().pieceAt({ x: e.clientX, y: e.clientY });
+    const thing = wand.out && wand.roofAt(e.clientX, e.clientY) ? null : hand().pieceAt({ x: e.clientX, y: e.clientY });
     if (thing) hand().putAway(thing.id);
     if (thing || (furnishing.out && e.button === 2)) { e.stopImmediatePropagation(); e.preventDefault(); }
   }, true);

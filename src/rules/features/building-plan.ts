@@ -4,14 +4,14 @@ import { BUILD_REACH } from '../config';
 import { itemInfo, listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
 import { CAIRNS_REACH } from './cairns';
-import { isOn } from '../flights';
+import { isOn, storyOf } from '../flights';
 import { finishFor, finishOf, frameOf, isSame, PLAIN, priceOf, type Finish } from '../house';
 import { hidden } from './gathering';
 import { reachOf } from './puzzle-board';
 import { ALL_GARDENS } from './puzzle-places';
 import { covers, flightAt, pieceAt, placeOf, spotOrWhy, touches, type Place, type Spot, type WhyNot } from '../spots';
 import { nearestOn, solidRadius, thingInfo, type Thing } from '../things';
-import { fallOf, Roofs } from '../roofs';
+import { fallOf, pastWalls, Roofs } from '../roofs';
 import { DIAGONAL, FORM_COSTS, formOf, plainOf, STRAIGHT, type Form } from '../wall-forms';
 import { arrivalOn } from '../waterfall';
 
@@ -96,6 +96,10 @@ function swapOf(land: Land, piece: Stands, place: Place, finish: Finish): Plan |
 }
 /** The same, with the reason when there is no room. */
 export function planOrWhy(land: Land, people: Iterable<Spot>, piece: Stands, x: number, z: number, form: Form = STRAIGHT, turn = 0, finish: Finish = PLAIN): Plan | WhyNot {
+  if (piece === 'roof' && !finish.cut) {
+    const at = placeFor(piece, x, z, form, turn), tile: Thing = { id: -1, kind: piece, x: at.x, z: at.z, state: { turn: at.turn ?? 0, form: at.form ?? STRAIGHT, story: land.level } };
+    if (pastWalls([...[...land.things.values()].filter(t => t.kind !== 'roof' || t.x !== tile.x || t.z !== tile.z || storyOf(t) !== land.level), tile]).has(tile)) return () => 'A roof ends at the walls of the house';
+  }
   const swapped = swapOf(land, piece, placeFor(piece, x, z, form, turn), finish);
   if (swapped) return swapped;
   const place = placeFor(piece, x, z, form, turn), wall = piece === 'storage_chest' ? undefined : WALL_OF[piece], there = wall && pieceAt(land, 'edge', place);
