@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'rolldown';
 import { builtFiles } from './built.mjs';
-import { judge, table } from './wifi/judge.mjs';
+import { judge, puts, table } from './wifi/judge.mjs';
 
 const given = process.argv.slice(2), take = (name, or) => { const at = given.indexOf(`--${name}`); return at < 0 ? or : given.splice(at, 2)[1]; };
 const sim = given.includes('--sim') && given.splice(given.indexOf('--sim'), 1).length > 0;
@@ -20,7 +20,7 @@ let serve, simulate;
 try { await build({ input: fileURLToPath(new URL(sim ? './wifi/sim.ts' : './wifi/server.ts', import.meta.url)), platform: 'node', logLevel: 'silent', output: { file, format: 'esm' } }); ({ serve, simulate } = await import(pathToFileURL(file).href)); } finally { rmSync(folder, { recursive: true, force: true }); }
 if (sim) {
   const all = simulate({ lines, meets, seconds, builds });
-  writeFileSync(`${out}/fight.json`, JSON.stringify(all)); console.log(`${out}/fight.json`); console.log(table(judge(all))); process.exit(0);
+  writeFileSync(`${out}/fight.json`, JSON.stringify(all)); console.log(`${out}/fight.json`); console.log(`${table(judge(all))}\n${puts(all)}`); process.exit(0);
 }
 const names = ['Ada', 'Ben', 'Cleo', 'Dan'], it = serve(builtFiles(), nth => lines[nth % lines.length]);
 await new Promise(done => it.server.listen(0, '127.0.0.1', done));

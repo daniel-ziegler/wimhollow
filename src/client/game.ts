@@ -92,7 +92,7 @@ export class Game {
   private body: Body = { x: 0, z: 0, facing: 0, story: 0 };
   private before: Body = { x: 0, z: 0, facing: 0, story: 0 };
   /** Leftover from a correction, faded out so you don't jump. */
-  private slip = { x: 0, z: 0 };
+  private slip = { x: 0, z: 0, vx: 0, vz: 0 };
   private pending: { seq: number; move: Move }[] = [];
   private outbox: Move[] = [];
   private seq = 0;
@@ -150,7 +150,7 @@ export class Game {
         this.people.clear();
         this.you = m.you;
         this.clock = m.tick - now / STEP_MS; this.behind.clear();
-        this.pending = []; this.outbox = []; this.seq = 0; this.spare = 0; this.slip = { x: 0, z: 0 }; this.told = { face: null, at: 0 }; this.pulls = [];
+        this.pending = []; this.outbox = []; this.seq = 0; this.spare = 0; this.slip = { x: 0, z: 0, vx: 0, vz: 0 }; this.told = { face: null, at: 0 }; this.pulls = [];
         for (const p of m.players) this.meet(p, m.tick);
         this.body = { ...this.me!.shown };
         this.before = { ...this.body };
@@ -226,7 +226,7 @@ export class Game {
     if (gap < 1e-4) return;
     this.corrections++;
     this.before.x -= dx; this.before.z -= dz;
-    if (gap < 2) { this.slip.x += dx; this.slip.z += dz; } else this.slip = { x: 0, z: 0 };
+    if (gap < 2) { this.slip.x += dx; this.slip.z += dz; } else this.slip = { x: 0, z: 0, vx: 0, vz: 0 };
   }
 
   /** Call once per drawn frame. steer is asked for a direction once per step. */
@@ -256,8 +256,9 @@ export class Game {
     }
     const aims = this.face !== null;
     if (aims !== this.aimed) { this.aimed = aims; this.settling = 1; }
-    const share = this.spare / STEP_MS, fade = Math.exp(-elapsedMs / 90);
-    this.slip.x *= fade; this.slip.z *= fade;
+    const share = this.spare / STEP_MS, seconds = elapsedMs / 1000, fade = Math.exp(-SLIPS * seconds), { slip } = this;
+    // It sets off gently too. A blow that throws you comes as one correction in each step, and with a fade that is fastest at once you went in twenty jerks a second.
+    for (const [at, v] of [['x', 'vx'], ['z', 'vz']] as const) { const push = slip[v] + SLIPS * slip[at]; slip[at] = (slip[at] + push * seconds) * fade; slip[v] = (slip[v] - SLIPS * push * seconds) * fade; }
     this.aboard = Math.max(0, this.aboard - 1);
     if (!this.aboard) me.shown = {
       x: this.before.x + (this.body.x - this.before.x) * share + this.slip.x,
@@ -285,14 +286,14 @@ export class Game {
   /** More than 0 while something carries you, and for one more picture. What the server says then is where you were a moment ago: whoever drew with that before `carry` is called again would see you jump back for one picture. */
   private aboard = 0;
   /** You are in something that moves, such as a canoe: you are there, whatever steps you took. Call it for every picture. */
-  carry(at: Body) { this.aboard = 2; this.body = { story: 0, ...at }; this.before = { ...this.body }; this.slip = { x: 0, z: 0 }; if (this.me) { this.me.shown = { ...this.body }; this.me.walking = false; } }
+  carry(at: Body) { this.aboard = 2; this.body = { story: 0, ...at }; this.before = { ...this.body }; this.slip = { x: 0, z: 0, vx: 0, vz: 0 }; if (this.me) { this.me.shown = { ...this.body }; this.me.walking = false; } }
 
   /** You are there from this moment on, and the server hears of it with your steps. Ask the feature that allows it first (`mayJump` in rules/adventure.ts). */
   jump(to: { x: number; z: number; story: number }) {
     const move: Move = { dx: 0, dz: 0, to: [fine(to.x), fine(to.z), to.story] };
     this.land.stride(this.body, move);
     this.pending.push({ seq: ++this.seq, move }); this.outbox.push(move); this.flush();
-    this.before = { ...this.body }; this.slip = { x: 0, z: 0 };
+    this.before = { ...this.body }; this.slip = { x: 0, z: 0, vx: 0, vz: 0 };
     if (this.me) this.me.shown = { ...this.me.shown, x: this.body.x, z: this.body.z, story: to.story };
   }
   /** An attack carries you along, by so much in each of the next steps. */
@@ -311,6 +312,8 @@ export class Game {
   }
 }
 
+/** How firmly you go where the server has you: most of the way in about 2 / SLIPS seconds. */
+const SLIPS = 22;
 /** How long most of a turn takes you, in milliseconds. settling: how much longer at first when you begin or stop looking at the mouse, and lasts: until that is over. */
 const TURNS = { usual: 60, settling: 200, lasts: 700 } as const;
 /** How fast each person turns right now, in radians a second. */

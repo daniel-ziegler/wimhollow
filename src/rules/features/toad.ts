@@ -815,8 +815,8 @@ export const toad: Feature = {
     if (fight.boss) lob(adventure, fight, b);
     if (!fight.boss) return;
     // Nobody can stand inside it, and when it comes at someone it shoves them along.
-    adventure.land.setBodies('toad', bodiesOf(b));
-    for (const p of adventure.players.values()) { const at = { x: p.x, z: p.z }; if (adventure.land.keepOut(at)) adventure.moveTo(p, at.x, at.z); }
+    adventure.land.setBodies('toad', bodiesOf({ x: round(b.x), z: round(b.z), act: b.act }));
+    adventure.keepAllOut();
     if (b.act !== before || b.step % (b.act === 'shell' || (b.act === 'wait' && b.bored > 0) ? 20 : 2) === 0) share(adventure, b);
   },
 };
