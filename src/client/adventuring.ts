@@ -32,6 +32,7 @@ import { CREATURES } from './view/features/figures';
 import type { Near, Scene } from './view/features/scene';
 import type { Walker } from './view/land';
 import type { Lamp } from './view/sky';
+import { touchOf } from './view/touch';
 import type { Look, Pin, View } from './view/view';
 import { hands } from './hands';
 
@@ -149,7 +150,7 @@ export class Adventuring implements App {
   receive(message: ServerMessage) {
     switch (message.t) {
       case 'welcome':
-        this.view.things.stale = true; this.taken = true; this.errand.stop();
+        this.view.things.stale = true; this.taken = true; this.errand.stop(); touchOf(this.game).clear();
         for (const [, part] of [...this.scenes, ...this.screens]) part.welcome?.();
         this.changed();
         break;
@@ -157,6 +158,7 @@ export class Adventuring implements App {
       case 'thing': case 'thingGone': this.view.things.stale = this.thingsChanged = true; break;
       case 'bag': case 'learned': this.changed(); break;
       case 'news':
+        if (touchOf(this.game).takes(message.feature, message.news, performance.now())) break;
         this.foretell(message.feature, message.news);
         if (message.feature === 'gear' || message.feature === 'outfits' || (message.feature === 'knacks' && /trial|learned|picked/.test(Object.keys(message.news ?? {}).join()))) this.changed();
         if (message.feature === 'bag' && typeof (message.news as Partial<Packed>).taken === 'boolean') this.taken = (message.news as unknown as Packed).taken;
@@ -171,6 +173,7 @@ export class Adventuring implements App {
 
   frame(now: number, elapsed: number, online: boolean) {
     if (this.thingsChanged) this.changed();
+    touchOf(this.game).frame(now, (feature, news) => { this.foretell(feature, news); });
     this.target = online && !this.game.people.get(this.game.you)?.pose?.afloat ? this.nearest(this.game.position, USE_REACH, noRoomFor, this.aside) ?? this.nearest(this.game.position, USE_REACH, undefined, this.aside) : null;
     this.offer?.sign?.classList.remove('now');
     this.offer = null;

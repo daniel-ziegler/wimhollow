@@ -30,8 +30,8 @@ export const ELEMENT_IDS = ['fire', 'lightning', 'life', 'wind', 'shadow', 'radi
 export type Element = (typeof ELEMENT_IDS)[number];
 /** A weapon, a pair of boots or a patch takes `each` elements. The Silver Staff takes more, see `takes`. What it has by itself counts too. Of too many, the strongest stays, and of equal ones the one that was laid first.
  * An element has a level on each thing: 1 for its own, 1 for each lesser patch and 2 for a greater one, up to `most`. For patches and boots the level is how many stacks each hit puts on, and patches do `stronger` more damage for each level after the first.
- * weapon: the same for a main hand. At level 1 only its Finisher has the element. */
-export const ELEMENTS = { each: 1, most: 3, stronger: 0.25, weapon: [1, 1, 2] } as const;
+ * weapon: the same for a main hand. At level 1 only its Finisher has the element, and puts on two, because it comes once in a combo. From level 2 on every hit does. hotter: how much stronger the element itself gets on a main hand for each level after the first, or a greater Fire Patch would bring little: a few hits fill an enemy with Burn either way. */
+export const ELEMENTS = { each: 1, most: 3, stronger: 0.25, weapon: [2, 1, 2], hotter: 0.5 } as const;
 /** How much stronger what a patch does is with an element of this level. */
 export const levelPower = (level = 1): number => 1 + ELEMENTS.stronger * (level - 1);
 /** How many elements this takes. */
@@ -47,14 +47,14 @@ export type Kind = (typeof KIND_IDS)[number];
 export interface Zone { shape: 'diamond' | 'outline' | 'circle' | 'line'; size: number; way?: number }
 /** With so many of one tag, everyone gets its bonuses, see BONUS. They add to each other. */
 export const TAG_STEPS = [4, 8] as const;
-/** How the bonuses are in numbers. The first is the same for every element: so much more room for its stacks, as a part of what there can be anyway. The second is one big thing for each, in features/tags.ts or as a Bend in elementals.ts. Distances in tiles, times in milliseconds. */
+/** How the bonuses are in numbers. 4 bring so much more room for the element's stacks, as a part of what there can be anyway, and one plain thing: Speed for Lightning, Life Steal for Life, and stronger stacks (`first`) for the others. 8 bring one big thing for each, in features/tags.ts or as a Bend in elementals.ts. Distances in tiles, times in milliseconds. */
 export const BONUS = {
-  stacks: 0.6,
+  stacks: 0.6, first: 0.25,
   fire: { bursts: { damage: 8, reach: 2.2 }, erupts: { part: 0.25, reach: 2 } },
-  lightning: { storm: { every: 900, damage: 9, reach: 6 } },
+  lightning: { quicker: 0.1, storm: { every: 900, damage: 9, reach: 6 } },
   /** What these change about their element's stacks. */
   wind: { more: 1 }, shadow: { more: 0.75 }, radiance: { more: 0.75 },
-  life: { garden: { every: 1000, heals: 2, damage: 6, reach: 3.5 } },
+  life: { steals: 0.05, garden: { every: 1000, heals: 2, damage: 6, reach: 3.5 } },
 } as const;
 /** How many of one tag a board has. from: the pieces that count, by their places in board.pieces. much: how many times as strong its bonuses are, from the Efficacy of the patches that count: the average of all that count. */
 export interface Tagged { count: number; from: readonly number[]; much: number }
@@ -146,10 +146,10 @@ export const SOFT = { from: 1, part: 0.5, quickest: 2, least: 0.25, shortest: 0.
 export const shortestOf = (alone: number, slot: WearSlot) => Math.max(alone * SOFT.shortest, slot === 'boots' ? SOFT.dash : 0);
 /** The cooldown of a right click or of Shift, with a board. */
 export const waitWith = (alone: number, { quicker, cools = 0 }: { quicker: number; cools?: number }) => Math.max(alone * SOFT.shortest, (alone / quicker) * (1 - cools));
-/** The Cuckoo Clock: so many milliseconds sooner, and how long until a Finisher does it again, because some weapons have nothing but Finishers. */
-export const TICK = { sooner: 2000, every: 1500 } as const;
-/** The Daisy Chain: so many milliseconds sooner each time, without a rest. leaves: all of them together never leave less than this part of a cooldown. No tooltip says so. Without it a dash was back about every second. */
-export const DAISY = { sooner: 1000, leaves: 0.5 } as const;
+/** The Cuckoo Clock: so many milliseconds sooner for each Finisher that hits. Nothing that makes a cooldown shorter at a moment rests or stops at a least, because Tobias wants it to do what it says every time. So if a build goes on forever, these numbers get smaller. */
+export const TICK = { sooner: 1000 } as const;
+/** The Daisy Chain: so many milliseconds sooner each time. */
+export const DAISY = { sooner: 1000 } as const;
 /** Charms that do something at one moment and not all the time, so that a Daisy Chain can hear them. Whoever does it calls acted() in features/build.ts. Every patch of a chain and every patch between two pieces of gear counts too. */
 export const ACTS: ReadonlySet<ItemId> = new Set<ItemId>(['lucky_penny', 'stag_beetle', 'spinning_top', 'grasshopper', 'cuckoo_clock', 'swallow', 'turtle', 'red_kerchief', 'kettle_drum']);
 const soft = (n: number) => (n > 1 + SOFT.from ? 1 + SOFT.from + (n - 1 - SOFT.from) * SOFT.part : n), tidy = (n: number) => Math.round(n * 1000) / 1000;
@@ -190,7 +190,7 @@ export const THORN = { pricks: 0.07 };
 export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   // It takes as many squares as a main hand and an off-hand together, and as many arrows.
   greatsword: wear(both, 6), frostfang: wear(both, 6), nightglass_halberd: wear(both, 6), storm_staff: { ...wear(both, 6), takes: 2, imbues: 0.1 }, edelweiss_spear: wear(both, 6),
-  thorn_sword: wear(three, 3), moonsliver: wear(three, 3), ramhorn_bow: wear(three, 3), emberwood_crossbow: wear(three, 3), emberwood_greatbow: wear(three, 4), cloud_staff: wear(three, 3), moonwood_lantern: wear(three, 4), bloom_staff: wear(three, 3), harvest_sickle: wear([[0, 0], [1, 0], [0, 1]], 3), acorn_maul: wear(four, 4), bellringer: wear(four, 4),
+  thorn_sword: wear(three, 3), moonsliver: wear(three, 3), ramhorn_bow: wear(three, 3), emberwood_crossbow: wear(three, 4), emberwood_greatbow: wear(three, 4), cloud_staff: wear(three, 3), moonwood_lantern: wear(three, 4), bloom_staff: wear(three, 3), harvest_sickle: wear([[0, 0], [1, 0], [0, 1]], 3), acorn_maul: wear(four, 4), bellringer: wear(four, 4),
   nightglass_daggers: wear(three, 4),
   acorn_shield: wear(two, 3), silver_shield: wear(four, 4), nightglass_shield: wear(four, 4), silver_knives: wear(two, 3), willow_bow: wear(three, 3),
   // No patch works on a quiver, and none takes it for a piece behind that could pay, because it does nothing by itself.
@@ -691,6 +691,8 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     go(false, greater ? 2 : 1);
     if (greater) go(true, 1);
   }
+  /** What a greater patch makes of the element itself on a main hand. */
+  const hotter: Bend[] = [];
   for (const [to, from] of gets) {
     const core = cores.get(to), spell = infos[to]!.chain?.spell, first = SPIRIT.on && spell ? SPELL_OF[spell] : undefined, had = core?.elements ?? (first ? [first] : []);
     // Healing has no use for anything but Life.
@@ -701,6 +703,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     for (const { element, much, own } of takes) {
       const now = Math.min(ELEMENTS.most, much + (own ? 1 : 0)), by = from.filter(g => g.element === element);
       level = Math.max(level, now);
+      if (SPIRIT.on && core && now > 1 && wornIn(core.item) === 'weapon') hotter.push({ on: element, more: imbuedBy(ELEMENTS.hotter * (now - 1)) });
       if (!core) { if (!own) imbued.set(to, [...(imbued.get(to) ?? []), element]); }
       else {
         for (const g of by) core.added.push({ from: g.by, does: pieces[does(g.by)!]!.item, element: true });
@@ -862,7 +865,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     for (const r of follow(pointsAt(id, [infos[id]!.cells.length - 1, R]), id, 0, [], true)) {
       const front = r.to === null ? undefined : cores.get(r.to), patch = r.to !== null && !front;
       if (patch) beams.add(`${r.from}:${r.nth}`);
-      const waits = front ? slotOf(front.placed) === 'boots' || slotOf(front.placed) === 'pendant' || (slotOf(front.placed) === 'weapon' && rightWait(front.item) > 0) : patch && moments.some(m => m.from === r.to);
+      const waits = front ? slotOf(front.placed) === 'boots' || slotOf(front.placed) === 'pendant' || (slotOf(front.placed) === 'weapon' && rightWait(front.item) > 0) : patch && moments.some(m => m.from === r.to && m.gives !== 'sooner');
       if (!waits || (source === null && !fed.has(id))) { show(r, 'off', null); continue; }
       if (taken(r) || (front && front.used >= front.links)) { show(r, 'full', null); full = true; continue; }
       works = true; show(r, 'on', null); carry(r, null);
@@ -874,6 +877,8 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     if (works && !copy && found && source !== null) carry(found, null);
   }
   for (const id of off.keys()) if (!infos[id]!.passes) infos[id]!.arrows.forEach((a, nth) => { const p = pointsAt(id, a); show({ from: id, nth, x: p.x, y: p.y, way: p.way, to: p.to, via: [] }, 'off', null); });
+  if (SPIRIT.on && stepOf(counts.lightning)) for (const core of cores.values()) core.quicker += BONUS.lightning.quicker * tags.lightning.much;
+  if (SPIRIT.on && stepOf(counts.life)) for (const core of cores.values()) if (slotOf(core.placed) === 'weapon') core.steals = tidy(core.steals + BONUS.life.steals * tags.life.much);
   for (const core of cores.values()) { core.efficacy = soft(core.efficacy); core.grudge = Math.max(SOFT.least, core.grudge); core.stronger = Math.max(SOFT.least, soft(core.stronger)); core.quicker = Math.min(SOFT.quickest, Math.max(SOFT.least, core.quicker) / (waits.get(core) ?? 1));
     const less = core.hastens, dash = itemInfo(core.item).dash?.recharge;
     // The Speed of a weapon is about its swings, and that of a pendant about its energy, so what shortens their cooldowns stays apart. Boots do nothing but wait.
@@ -887,7 +892,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
   const out: { [S in WearSlot]?: Core } = {};
   for (const core of cores.values()) out[wornIn(core.item)!] = { ...core, efficacy: tidy(core.efficacy), stronger: tidy(core.stronger), quicker: tidy(core.quicker), bigger: tidy(core.bigger), grudge: tidy(core.grudge) };
   const pricks = tidy([...cores.values()].reduce((n, core) => n + core.added.reduce((m, a) => m + (a.change?.pricks ?? 0), 0), [...kindled.values()].reduce((n, k) => n + k.pricks, 0)));
-  return { crowded, cores: out, arrows: [...shown.values()], health, pricks, guards: tidy(guards), clings: tidy(clings), buckled, moments, daisies, chains, areas, off, healths, much: efficacy, tags, shines, flows, currents, levels, kindles: kindled, bends: [...kindling, ...[...cores.values()].flatMap(core => { const by = SPIRIT.on && infos[core.placed]!.imbues; return by ? core.elements.map(on => ({ on, more: imbuedBy(by) })) : []; }), ...all.flatMap(id => { const by = off.has(id) ? null : does(id), info = by === null ? undefined : infos[by]!, bend = info?.bends; return bend ? [bend] : []; })] };
+  return { crowded, cores: out, arrows: [...shown.values()], health, pricks, guards: tidy(guards), clings: tidy(clings), buckled, moments, daisies, chains, areas, off, healths, much: efficacy, tags, shines, flows, currents, levels, kindles: kindled, bends: [...hotter, ...kindling, ...[...cores.values()].flatMap(core => { const by = SPIRIT.on && infos[core.placed]!.imbues; return by ? core.elements.map(on => ({ on, more: imbuedBy(by) })) : []; }), ...all.flatMap(id => { const by = off.has(id) ? null : does(id), info = by === null ? undefined : infos[by]!, bend = info?.bends; return bend ? [bend] : []; })] };
 }
 
 // ---- as a message and in the save ----

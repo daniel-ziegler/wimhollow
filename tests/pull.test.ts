@@ -69,6 +69,19 @@ describe('the pull of an attack', () => {
     for (const [side, hand] of [[1, 0.6], [-1, 0.56], [-1, 0.2]] as const) { now += 600; b.fight.want(now); ways.push(b.fight.punch(now, { x: b.game.position.x + side * 3, z }, { x: hand, y: 0.5 })!.punch); }
     expect(ways[0]).toBeCloseTo(Math.PI / 2, 1); expect(ways[1]).toBeCloseTo(Math.PI / 2, 1); expect(ways[2]).toBeCloseTo(-Math.PI / 2, 1);
   });
+  it('lets people jump only where a feature allows it, and both sides agree on where they were', () => {
+    const b = browser(), world = new World(b.game.land.map), ada = world.join('Ada', 0, { ...b.start, facing: 0 }), { x, z } = b.start, to = { x: x + 1, z: z + 0.5, story: 0 };
+    let read = 0; const hears = () => { for (const m of b.sent.slice(read)) if (m.t === 'walk') { const r = parseClientMessage(JSON.stringify(m)); if (r?.t === 'walk') world.receive(ada, r.seq, r.moves); } read = b.sent.length; };
+    b.game.jump({ x: x + 9, z: z + 9, story: 0 }); hears(); for (let i = 0; i < 5; i++) world.step(STEP_MS);
+    expect([ada.x, ada.z]).toEqual([b.start.x, b.start.z]);
+    b.game.receive({ t: 'tick', tick: 5, moved: [[1, ada.x, ada.z, 0]], ack: ada.ack } as never, 1000);
+    expect(b.game.position.x).toBeCloseTo(x, 3);
+    b.run(200, { dx: 1, dz: 0 }); const from = { ...b.game.position }; let left = { x: 0, z: 0 };
+    b.game.hurry(); world.mayJump(ada, to, was => { left = was; }); b.game.jump(to); b.run(200, { dx: 0, dz: 1 }); b.game.hurry(); hears(); for (let i = 0; i < 10; i++) world.step(STEP_MS);
+    expect(Math.hypot(left.x - from.x, left.z - from.z)).toBeLessThan(0.01);
+    expect(Math.hypot(ada.x - b.game.position.x, ada.z - b.game.position.z)).toBeLessThan(0.01);
+    expect(b.game.position.z).toBeGreaterThan(to.z + 0.3);
+  });
   it('has a limit on the server, in one step and over time', () => {
     const read = (pull: unknown) => parseClientMessage(JSON.stringify({ t: 'walk', seq: 1, moves: [{ dx: 0, dz: 0, pull }] }));
     expect(read([0.1, 0.2])).toEqual({ t: 'walk', seq: 1, moves: [{ dx: 0, dz: 0, pull: [0.1, 0.2] }] });

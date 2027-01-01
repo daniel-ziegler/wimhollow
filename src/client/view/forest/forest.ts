@@ -899,8 +899,8 @@ export class ForestView implements LandView {
     if (shore(x, z) < -0.05 || (coast && coast.land(x, z) < 0)) return 'water';
     return coast && coast.sand(x, z) > 0.2 ? 'sand' : SKY.uWet.value > 0.5 ? 'wet' : 'land';
   }
-  /** Whether there is water here to splash. Rivers and ponds get a ring too, the open sea shows none. */
-  splash(x: number, z: number) { if (this.inWater(x, z)) this.ripples.strike(x, z); return this.groundAt(x, z) === 'water'; }
+  /** Whether there is water here to splash. Rivers and ponds get a ring too, the open sea shows none. size: how far it runs out, in tiles. */
+  splash(x: number, z: number, size?: number) { if (this.inWater(x, z)) this.ripples.strike(x, z, size); return this.groundAt(x, z) === 'water'; }
   /** Something heavy came down: the grass there lies flat for a while. */
   flatten(x: number, z: number, reach: number) { this.tread.flatten(x, z, reach, LIES); }
   /** Flapkins fly off from a blow. */

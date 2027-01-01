@@ -152,6 +152,8 @@ const SEWN = {
   only_life: { name: 'Life', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_life', 1, 2, 0]] },
   only_wind: { name: 'Wind', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_wind', 1, 2, 0]] },
   daggers_shadow: { name: 'Nightglass Daggers with Shadow', pieces: [['nightglass_daggers', 3, 2, 0], ['leather_boots', 0, 6, 0], ['shadow_patch', 2, 2, 0]] },
+  // Many quick hits, shadow that bites, and critical ones: what makes the most damage numbers.
+  daggers_quick: { name: 'Nightglass Daggers with Shadow and critical hits', pieces: [['nightglass_daggers', 3, 2, 0], ['yellow_pendant', 2, 0, 0], ['leather_boots', 5, 3, 0], ['shadow_patch', 2, 2, 0], ['lucky_penny', 2, 3, 0]] },
   rose_four: { name: 'Four patches on a rose quartz sword', pieces: [['moonsliver', 2, 3, 0], ['yellow_pendant', 6, 0, 0], ['leather_boots', 5, 6, 0], ['lightning_patch', 1, 3, 0], ['ladybird', 3, 3, 0], ['stag_beetle', 1, 4, 0], ['spinning_top', 3, 4, 2]] },
   only_shadow: { name: 'Shadow', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_shadow', 1, 2, 0]] },
   only_radiance: { name: 'Radiance', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_radiance', 1, 2, 0]] },
@@ -262,6 +264,8 @@ function rowsNow(rows: readonly Row[]): readonly Row[] {
   return rows;
 }
 export const sewnName = (id: SewnId): string => SEWN[id].name;
+/** What lies on it, for the balance scripts. */
+export const sewnRows = (id: SewnId): readonly Row[] => rowsNow(SEWN[id].pieces);
 /** The gear of such a board, with nothing else chosen. */
 export function sewnFeel(id: SewnId): Feel {
   const of = (slot: WearSlot) => rowsNow(SEWN[id].pieces).find(([item]) => wornIn(item) === slot)?.[0] ?? null;

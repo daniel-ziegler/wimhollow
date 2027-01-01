@@ -4,7 +4,7 @@
 import { SONGS } from '../../rules/songs';
 import { ELEMENTALS } from '../../rules/elementals';
 import type { Target } from '../../rules/clicks';
-import { type Element, type Kind, type Tag } from '../../rules/patchwork';
+import { ELEMENTS, type Element, type Kind, type Tag } from '../../rules/patchwork';
 import { BORROW } from '../../rules/features/buckle';
 import type { Rarity } from '../../rules/chopping';
 import { RARITY_WORDS } from '../../rules/rare';
@@ -15,7 +15,7 @@ import { ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 /** What sets an effect off. nth: every so many hits of the weapon (WORDS.weapon_hit), or as often as something triggers the patch. healed: every so much health that you healed. */
 export type When = keyof typeof WHENS | { readonly nth: number; readonly of?: 'trigger' } | { readonly healed: number } | { readonly stacks: number } /** Which hits of a combo, from 1. */ | { readonly hits: readonly number[]; /** The last of them is the Finisher. */ readonly last?: true } /** The button was held for so many milliseconds. */ | { readonly held: number } /** No friend is within so many tiles. */ | { readonly alone: number; /** For so many milliseconds. */ readonly ms: number };
 export const WHENS = {
-  hit: 'On Hit', finisher: 'Finisher', trigger: 'On Trigger', dash: 'On Dash', shift: 'On Shift', right: 'Right Click', kill: 'On Kill', hurt: 'When Hurt', heal: 'On Heal', fight: 'In Combat', right_next: 'Next Right Click', rush: 'On Kill during Rush', surge: 'On Surge', flit: 'On Flit', burning_kill: 'On Kill of a Burning enemy', dash_hit: 'Dash through an enemy', dash_end: 'End of the dash', use: 'On Use', harvest: 'On Harvest',
+  hit: 'On Hit', finisher: 'Finisher', trigger: 'On Trigger', dash: 'On Dash', shift: 'On Shift', right: 'Right Click', kill: 'On Kill', hurt: 'When Hurt', heal: 'On Heal', fight: 'In Combat', strike_next: 'Next Strike', rush: 'On Kill during Rush', surge: 'On Surge', flit: 'On Flit', burning_kill: 'On Kill of a Burning enemy', dash_hit: 'Dash through an enemy', dash_end: 'End of the dash', use: 'On Use', harvest: 'On Harvest',
   no_red: 'Without gear', over: 'Turned over', tap: 'Tapped', was_hit: 'When hit', nobody: 'No friend aimed at', stopped: 'When it stops a hit', sung: 'After Shift', song_run: 'Running Song', song_dance: 'Dancing Song', song_guard: 'Guarding Song', perfect: 'Perfect blow', combo: 'During a Combo', shift_hit: 'On Hit during Rush', passes: 'When an arrow passes a friend', low: 'Below half health', night: 'At night', again: 'Pressed again', marked: 'Next hit on a marked enemy',
 } as const;
 /** Which piece a patch does something to: what its yellow arrows point at, or what lies at its red or green arrow. No line says so in words, because the arrow in front of it has that color. */
@@ -26,7 +26,7 @@ const WHATS: Record<What, string> = { gear: 'Gear', special: 'Ability', patch: '
 
 /** Who gets it. */
 export type Who = keyof typeof WHOS | { readonly more: number };
-export const WHOS = { them: 'them', enemy: 'the enemy', hit: 'every enemy hit', all: 'all enemies', others: 'all other enemies', missed: 'all enemies the hit missed', line: 'all enemies in a line', way: 'all enemies in its way', cone: 'all enemies in a cone ahead', first: 'the first enemy in its way', random: '1 random enemy', nearest: 'the nearest enemy', you: 'you', friend: 'the friend you aim at', passed: 'that friend', crossed: 'every hurt friend in its way', friends: 'friends', same: 'the same person', group: 'you and friends', weakest: 'the friend with the least health', both: 'you and the friend with the least health', needy: 'whoever has the least health, you or a friend,', tied: 'all other enemies with Shadow, split between them,' } as const;
+export const WHOS = { them: 'them', enemy: 'the enemy', hit: 'every enemy hit', all: 'all enemies', others: 'all other enemies', missed: 'all enemies the hit missed', line: 'all enemies in a line', way: 'all enemies in its way', cone: 'all enemies in a cone ahead', first: 'the first enemy in its way', random: '1 random enemy', nearest: 'the nearest enemy', you: 'you', friend: 'the friend you aim at', passed: 'that friend', crossed: 'every hurt friend in its way', friends: 'friends', same: 'the same person', group: 'you and friends', everyone: 'you, friends and enemies', weakest: 'the friend with the least health', both: 'you and the friend with the least health', needy: 'whoever has the least health, you or a friend,', tied: 'all other enemies with Shadow, split between them,' } as const;
 
 /** Whom a click of a weapon is for, see rules/clicks.ts. The only words for that. */
 export const TARGETS: Record<Target, string> = { enemies: 'Enemies', friends: 'Friends', both: 'Both' };
@@ -78,7 +78,7 @@ export type Does =
   | { readonly k: 'first' } | { readonly k: 'ghost'; readonly part: number } | { readonly k: 'repeat'; readonly part: number }
   | { readonly k: 'sooner'; /** Below 0: so much later. */ readonly ms: number; readonly of?: 'right' | 'dash' | 'shift' | 'both' } | { readonly k: 'gain'; readonly much: number }
   | { readonly k: 'turns'; readonly into: Element } | { readonly k: 'elements'; readonly many: number } | /** Room for more patches. */ { readonly k: 'room'; readonly many: number } | { readonly k: 'chain'; readonly by: number }
-  | /** A figure of you that does so much of the damage of your attacks. */ { readonly k: 'figure'; readonly part: number } | { readonly k: 'stops' } | /** What a patch can't do without, see `needs` in patchwork.ts. */ { readonly k: 'only'; readonly with: 'light' | 'wind' } | { readonly k: 'passes'; readonly many: number } | { readonly k: 'copies' } | /** An element patch whose element runs along with the energy: what one line says about it. */ { readonly k: 'spreads'; readonly into: Element; readonly says: 'touch' | 'greater' | 'chain' } | /** Lesser element patches count as greater ones. */ { readonly k: 'raises' } | { readonly k: 'conducts' } | { readonly k: 'uses_up' } | /** All at once, a part of what a burn would still have done. */ { readonly k: 'flares'; readonly state: Element; readonly part: number } | { readonly k: 'refresh'; readonly state: Element } | { readonly k: 'stays'; readonly state: Element; readonly ms: number } /** What the line before comes to with as many stacks as there can be. */ | { readonly k: 'max'; readonly does: Does }
+  | /** A figure of you that does so much of the damage of your attacks. */ { readonly k: 'figure'; readonly part: number } | /** With that figure. */ { readonly k: 'switches' } | { readonly k: 'stops' } | /** What a patch can't do without, see `needs` in patchwork.ts. */ { readonly k: 'only'; readonly with: 'light' | 'wind' } | { readonly k: 'passes'; readonly many: number } | { readonly k: 'copies' } | /** An element patch whose element runs along with the energy: what one line says about it. */ { readonly k: 'spreads'; readonly into: Element; readonly says: 'touch' | 'greater' | 'hotter' | 'chain' } | /** Lesser element patches count as greater ones. */ { readonly k: 'raises' } | { readonly k: 'conducts' } | { readonly k: 'uses_up' } | /** All at once, a part of what a burn would still have done. */ { readonly k: 'flares'; readonly state: Element; readonly part: number } | { readonly k: 'refresh'; readonly state: Element } | { readonly k: 'stays'; readonly state: Element; readonly ms: number } /** What the line before comes to with as many stacks as there can be. */ | { readonly k: 'max'; readonly does: Does }
   | { readonly k: 'pays'; readonly health: number; readonly least: number } | { readonly k: 'longer'; readonly ms: number; readonly most: number }
   | { readonly k: 'charge'; readonly ms: number; readonly to: number } | { readonly k: 'ends' } | { readonly k: 'least'; readonly much: number } | { readonly k: 'negates' } | /** See features/tough.ts. */ { readonly k: 'plate'; readonly part: number; readonly most: number } | { readonly k: 'crowd'; readonly armor: number; readonly within: number; readonly most: number }
   /** Gust makes the other elements stronger, see MIXES. */ | { readonly k: 'mixes' } | /** Hits with this element do more. */ { readonly k: 'marked'; readonly state: Element; readonly part: number } | /** Only to whom the line before happens. */ { readonly k: 'highest' } | { readonly k: 'fades'; readonly by: number } | /** So many more stacks with each hit. */ { readonly k: 'puts'; readonly state: Element; readonly by: number } | /** What a clone does. */ { readonly k: 'clone'; readonly part: number }
@@ -109,7 +109,7 @@ export interface Effect {
   readonly per?: Per; readonly where?: Place;
   /** How often in one go, such as arrows or turns. */ readonly times?: number;
   /** Only with this element on the weapon. */ readonly with?: Element;
-  readonly every?: number; readonly lasts?: number; /** Bit by bit. */ readonly over?: number;
+  readonly every?: number; readonly lasts?: number; /** It is there for the next one only so long. */ readonly waits?: number; /** Bit by bit. */ readonly over?: number;
   /** Each stack does this. How many there can be, and how long they stay. */ readonly stacks?: { readonly most: number; readonly ms: number };
   /** Hits on an enemy with stacks of this. */ readonly state?: Element;
   /** It happens at most once in this time. */ readonly rests?: number;
@@ -139,7 +139,7 @@ const ifOf = (cond: If) => (cond === 'life' ? 'if this weapon has Life' : cond =
 const nth = (many: number) => `${many}${many === 2 ? 'nd' : many === 3 ? 'rd' : 'th'}`;
 
 /** A share of something, such as of a hit. */
-const shareOf = (does: Extract<Does, { k: 'damage' }>) => `${pct(does.part!)} ${does.of === 'stacked' ? 'of the damage of all hits that applied the stacks' : does.of === 'taken' ? 'of the damage it stopped' : 'of the hit’s damage'}`;
+const shareOf = (does: Extract<Does, { k: 'damage' }>) => `${pct(does.part!)} ${does.of === 'stacked' ? 'of the damage of all your hits since the first stack' : does.of === 'taken' ? 'of the damage it stopped' : 'of the hit’s damage'}`;
 /** How much something does, without what it does. */
 const amountOf = (does: Does): string => (does.k === 'damage' ? does.much === undefined ? shareOf(does) : `${n(round(does.much))} damage` : does.k === 'heal' ? does.much === undefined ? `${pct(does.part!)} of ${does.of === 'that' ? 'that' : 'the hit’s damage'}` : `${n(round(does.much))} health` : does.k === 'slow' ? `${pct(does.part)} slower` : does.k === 'marked' ? `${pct(does.part)} higher` : '');
 /** The words for one thing, with whom it is for in its place. */
@@ -167,6 +167,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'pull': return `pulls ${who} together in front of you`;
     case 'mark': return `marks ${who}`;
     case 'figure': return `sends out a figure of you that copies your attacks with ${pct(does.part)} damage`;
+    case 'switches': return 'switches places with it';
     case 'move': return does.after ? 'dashes to it, also while it still flies' : does.back ? `moves you ${tiles(round(does.far))} back` : does.behind ? `moves you behind the enemy you aim at, up to ${tiles(round(does.far))} away. Nothing can hurt you on the way` : `moves you up to ${tiles(round(does.far))} ahead`;
     case 'triggers': return `triggers ${does.at === 'each' ? 'each' : 'the'} patch it points at`;
     case 'uses': return 'triggers every patch that this gear triggers';
@@ -187,7 +188,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'stops': return many ? 'stop working' : 'stops working';
     case 'passes': return `copies the patch that points at its stem to ${n(does.many)} pieces of gear, and carries elements on`;
     case 'copies': return 'copies the patch behind it, with its penalty';
-    case 'spreads': { const { name } = ELEMENTALS[does.into]; return { touch: `everything it touches gains ${n('+1')} ${name} level`, greater: `everything it touches gains ${n('+2')} ${name} levels`, chain: `goes on through connected patches, which gain ${n('+1')}` }[does.says]; }
+    case 'spreads': { const { name } = ELEMENTALS[does.into]; return { touch: `everything it touches gains ${n('+1')} ${name} level`, greater: `everything it touches gains ${n('+2')} ${name} levels`, hotter: `on a weapon, every hit applies it, and it is ${pct(ELEMENTS.hotter)} stronger`, chain: `goes on through connected patches, which gain ${n('+1')}` }[does.says]; }
     case 'raises': return `lesser element patches count as greater ones`;
     case 'conducts': return 'connects every patch that touches it to your pendant, and carries elements on';
     case 'uses_up': return 'uses up all stacks';
@@ -223,7 +224,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'arrows': return `shoots ${n(does.many)} arrows`;
     case 'fewer': return `more arrows of one shot deal ${pct(does.part)} damage to the same enemy`;
     case 'harder': return `${signed(does.by)} damage for each enemy the arrow has gone through already, up to ${signed(does.most)}`;
-    case 'lines_up': return `pulls enemies within ${tiles(round(does.far))} of its path into one line`;
+    case 'lines_up': return `pulls enemies within ${tiles(round(does.far))} of its path into one line and holds them there`;
     case 'back': return `hits again on its way back${does.part === 1 ? '' : ` for ${pct(does.part)} of its damage`}`;
     case 'away': return 'no attacks until it is back';
     case 'notices': return `attacks everyone within ${tiles(does.far)}`;
@@ -295,12 +296,12 @@ function ownLabel({ does, when, at, what, items, place, of = 'gear' }: Effect): 
 }
 /** What happens, without the label. */
 export function textOf(e: Effect): string {
-  const { when, at, gear, place, does, to, within, per, where, times, every, lasts, next, if: cond, once, capped, rests, over, state, stacks } = e;
+  const { when, at, gear, place, does, to, within, per, where, times, every, lasts, waits, next, if: cond, once, capped, rests, over, state, stacks } = e;
   const who = to === undefined ? '' : `${typeof to === 'object' ? `${n(to.more)} more enemies` : WHOS[to]}${within === undefined || to === 'you' ? '' : ` within ${tiles(round(within))}`}`;
   // A piece of the patchwork that something sets off: "the gear gets +60% damage and healing". What says for each kind of gear what it gets needs no more.
   const there = gear ? `the ${ITEMS[gear].name}` : e.special && at === 'front' && !(does.k === 'by' && does.of.some(([, d]) => d.k === 'gain')) ? 'the gear it points at' : when && at && does.k !== 'by' && !isOnly(e) ? 'the gear' : '', use = next === 'combo' ? 'Combo' : next === 'either' ? `Combo (${WHATS.weapon.toLowerCase()}) or use` : next, later = next && does.k === 'stat', piece = later || (there && does.k === 'by') ? there && `${there} gets ` : next ? `next ${use}${there && ` of ${there}`} ` : there && `${there}: `;
   const each = `${per ? ` ${perOf(per)}` : ''}${state && per === 'stack' ? ` of ${ELEMENTALS[state].stack}` : ''}${where ? ` ${placeOf(where)}` : ''}`, said = deed(does, who, each, !!place, e.told), left = said.includes(each) ? '' : each;
-  return [piece, every && `every ${time(every)}, `, said, times && `, ${n(times)} times`, left, later && ` for ${there ? 'its' : 'the'} next ${use}`, lasts && ` for ${time(lasts)}`, stacks && (when ? `, up to ${n(stacks.most)} stacks for ${time(stacks.ms)}` : ` for ${time(stacks.ms)}, up to ${n(stacks.most)} stacks`), over && ` over ${time(over)}`,
+  return [piece, every && `every ${time(every)}, `, said, times && `, ${n(times)} times`, left, later && ` for ${there ? 'its' : 'the'} next ${use}`, lasts && ` for ${time(lasts)}`, waits && ` within ${time(waits)}`, stacks && (when ? `, up to ${n(stacks.most)} stacks for ${time(stacks.ms)}` : ` for ${time(stacks.ms)}, up to ${n(stacks.most)} stacks`), over && ` over ${time(over)}`,
     cond && ` ${does.k === 'stat' && typeof cond === 'object' && 'below' in cond ? `against enemies ${ifOf(cond)}` : ifOf(cond)}`, once && ', once per swing', capped && ` (capped at ${pct(capped)})`, rests && `, at most every ${time(rests)}`,
   ].filter(Boolean).join('').replace(/,$/, '');
 }

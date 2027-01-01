@@ -17,18 +17,26 @@
 #weapon-maps { container: shop / inline-size; }
 @container shop (min-width: 56rem) { #weapon-maps .list { grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr)); } }
 #weapon-maps .list .art { position: relative; flex: none; display: grid; place-items: center; width: 3.1rem; height: 3.1rem; }
-#weapon-maps .list img { width: 3rem; height: 3rem; object-fit: contain; }
+#weapon-maps .list .map-paper { font-size: 3.5rem; margin: 0 -.2rem; }
+#weapon-maps header .map-paper { font-size: 5.6rem; }
+/* The weapon itself, as it looks once it is made. */
+#weapon-maps .leads-to { display: flex; align-items: center; gap: .5rem; margin-top: .2rem; }
+#weapon-maps .leads-to img { flex: none; width: 2.3rem; height: 2.3rem; object-fit: contain; }
+#weapon-maps .leads-to p { margin: 0; font-size: .85rem; color: #7a5130; }
+#weapon-maps .list .art > img { width: 3rem; height: 3rem; object-fit: contain; }
 #weapon-maps .list .art b { position: absolute; right: -.35rem; bottom: -.2rem; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border: 2px solid var(--ink); border-radius: 50%; background: #59b36a; color: #fff; }
-#weapon-maps .list .art svg { width: .8rem; height: .8rem; }
+#weapon-maps .list .art b svg { width: .8rem; height: .8rem; }
 #weapon-maps .list span { min-width: 0; display: grid; }
 #weapon-maps .list small { font: 700 .78rem/1.2 Nunito, sans-serif; color: #7a5130; }
 #weapon-maps .list strong { font: 600 1.1rem/1.15 Fredoka, sans-serif; }
 #weapon-maps .list em { font: 700 .8rem/1.2 Nunito, sans-serif; color: #7a5130; }
-#weapon-maps .list :is(.own, .known, .made, .sold) em { color: #2f6b3c; }
+#weapon-maps .list :is(.own, .sold) em { color: #2f6b3c; }
 /* Only its shape shows of what people haven't found yet. */
 #weapon-maps .list .far { border-color: #17414e; border-style: dashed; background: #2a6877; color: #cfe9e2; opacity: 1; cursor: default; }
 #weapon-maps .list .far :is(small, em) { color: #a9d8cc; }
-#weapon-maps .list .far img { filter: brightness(0) opacity(.45); }
+/* A map that he doesn't show yet: only the paper, dark. */
+#weapon-maps .list .far .map-paper { opacity: .55; filter: saturate(.5) brightness(.75); }
+#weapon-maps .list .far .map-paper.map-paper.map-paper > img { filter: brightness(0) opacity(.45); }
 #weapon-maps .one { min-height: 0; overflow: hidden; box-sizing: border-box; border: 3px solid var(--ink); border-radius: 1.4rem; background: #fbf3dc; }
 #weapon-maps .one article { position: relative; display: flex; flex-direction: column; height: 100%; }
 #weapon-maps .tells { flex: 1; padding: .8rem 1rem; }
@@ -36,8 +44,8 @@
 #weapon-maps .foot p { margin: 0; }
 #weapon-maps .foot h4 { margin: 0; padding: 0; border: 0; }
 #weapon-maps .none { margin: 0; padding: 1rem; }
+#weapon-maps .list .none { font-weight: 700; color: #7a5130; }
 #weapon-maps header { display: flex; align-items: center; gap: .8rem; margin-bottom: .4rem; }
-#weapon-maps header img { flex: none; width: 5rem; height: 5rem; object-fit: contain; }
 #weapon-maps h3 { margin: 0; font: 600 1.35rem/1.1 Fredoka, sans-serif; }
 #weapon-maps header p { margin: .2rem 0 0; font-size: .85rem; color: #7a5130; }
 /* The whole mount beside its name, and the price in pairs, so that all of it shows without scrolling. */
@@ -100,12 +108,10 @@
 #weapon-maps .where { display: block; margin: 2px 0 0; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 
 /* Every card in the list has the same shape. Its left edge and its last line have the color of how far you are with it. */
-#weapon-maps { --sold: #a8620f; --own: #1f7480; --learned: #3b7a45; }
+#weapon-maps { --sold: #a8620f; --own: #1f7480; }
 #weapon-maps#weapon-maps#weapon-maps .list button[data-map]:not(.deer) { border-left: .45rem solid var(--sold); }
 #weapon-maps#weapon-maps#weapon-maps .list button.own[data-map]:not(.deer) { border-left-color: var(--own); }
-#weapon-maps#weapon-maps#weapon-maps .list button:is(.known, .made)[data-map]:not(.deer) { border-left-color: var(--learned); }
 #weapon-maps#weapon-maps .list button.own[data-map]:not(.deer) em { color: var(--own); }
 #weapon-maps#weapon-maps .list button.sold em.short { color: var(--l-card-dim, #7a5130); }
 /* Dashed all around, with its picture in line with the others. */
 #weapon-maps .list button.far { padding-left: calc(1.05rem - 3px); }
-#weapon-maps .list button:is(.known, .made) .art b { background: var(--learned); }
