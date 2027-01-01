@@ -1001,7 +1001,7 @@ export class Fight {
       const line = alongLine(imp.x - own.from.x, imp.z - own.from.z, own.dir), body = kindOf(imp).target;
       if (passed.met.has(imp.id) || !this.standing(imp) || line.off > passed.wide * this.bigOf(you) + body || line.on < passed.on - body || line.on > on + body) continue;
       passed.met.add(imp.id); this.mark(imp, own.dir, you, now, true);
-      this.guesses(imp, `${this.weapon} sent`, WEAPONS[this.weapon].special?.damage ?? 0, true, false);
+      this.guesses(imp, `${this.weapon} sent`, (WEAPONS[this.weapon] as Weapon).special?.damage ?? 0, true, false);
     }
     passed.on = on;
   }
