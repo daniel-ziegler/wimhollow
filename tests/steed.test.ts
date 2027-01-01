@@ -7,15 +7,16 @@ import { STEP_MS } from '../src/rules/config';
 import { giveSteed } from '../src/rules/features/steed';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
+import { stands, treads } from '../src/rules/steed';
 import { World } from '../src/rules/world';
 
 const map = LANDS[WORLDS.divided]();
 
 it.each([
-  ['the Hot Springs on the mountain', 117, -214.6], ['the Giant Trees', 118, 514], ['a ruin with a pond', 132, 210],
-])('riding and getting off at %s leaves you there', (_, x, z) => {
+  ['the Hot Springs on the mountain', 117, -214.6], ['the Giant Trees', 118, 514], ['a ruin with a pond', 132, 210], ['a farm full of planters', 118, 514, true],
+] as [string, number, number, boolean?][])('riding and getting off at %s leaves you there', (_, x, z, farm) => {
   let now = 1e6; const clock = vi.spyOn(performance, 'now').mockImplementation(() => now), skip = () => {};
-  const world = new World(map), you = world.join('Ada', 0, { x, z, facing: 0 }), steed = new Steed(); let backs = 0, here = false;
+  const world = new World(map), you = world.join('Ada', 0, { x, z, facing: 0 }), steed = new Steed(); let backs = 0, here = false, leapt = 0, seen = 0; let passed = 0; const other = new Steed(), shown = { x, z, facing: 0 };
   const game = new Game(WORLDS.divided, m => { if (m.t === 'walk') world.receive(you, m.seq, m.moves, m.face); return true; }, true, true, map);
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => 1e12 + now, random: () => 0.5, cleared: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip }, tell: (m: ServerMessage) => { if (m.t === 'news' && m.feature === 'steed' && 'back' in (m.news as object)) { backs++; steed.end(); } else if (here && m.t !== 'news') game.receive(m, now); } }, true, true, true);
   game.receive({ t: 'welcome', you: you.id, tick: 0, players: [{ id: you.id, name: 'Ada', look: 0, x: you.x, z: you.z, facing: 0 }], objects: [], wild: { land: WORLDS.divided, felled: [], cleared: [] }, adventure: structuredClone(adventure.welcome(you)) } as unknown as ServerMessage, now);
@@ -24,20 +25,28 @@ it.each([
     for (let t = 0; t < ms; t += 10) {
       now += 10; if (steed.rides) steed.steer(way);
       game.advance(now, 10, () => (steed.rides ? null : way)); steed.update(game, 0.01);
+      // It never walks or stands on a planter, and someone else sees it clear them.
+      if (farm) { if (steed.mode === 'on' && !steed.jump) expect(treads(game.land, steed.x, steed.z), `on a planter at ${steed.x}, ${steed.z}`).toBe(true); if (steed.jump && !game.land.isFree(steed.x, steed.z)) leapt++; shown.x += (you.x - shown.x) * 0.1; shown.z += (you.z - shown.z) * 0.1; shown.facing = you.facing; other.follow(game, shown, steed.rides, 0.01); if (steed.mode === 'on' && !treads(game.land, other.x, other.z)) { passed++; if (other.up > 0.35) seen++; } }
       if (steed.mode === 'down') { const u = Math.min(1, steed.t / steed.drops); Object.assign(steed.rider, { x: steed.from.x + (steed.launch.x - steed.from.x) * u, z: steed.from.z + (steed.launch.z - steed.from.z) * u }); } else Object.assign(steed.rider, { x: steed.x, z: steed.z });
       if (steed.rides) game.carry({ ...steed.rider, facing: steed.facing });
       if (t % STEP_MS === 0) { const moved = world.step(STEP_MS); adventure.step(); if (moved.length) game.receive({ t: 'tick', tick: world.tick, moved: moved.map(p => [p.id, p.x, p.z, p.facing, p.story]), ack: you.ack } as unknown as ServerMessage, now); }
     }
   };
+  if (farm) for (let i = -5; i <= 5; i++) for (let k = -5; k <= 5; k++) for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 1]] as const) {
+    // Plots, rows and single ones, some so close together that there is hardly room between them.
+    const at = { x: Math.floor(x) + i * 5 + a + 0.5, z: Math.floor(z) + k * 4 + b + 0.5 }; if ((a || b) && (i + k) % 3 === 0) continue;
+    if (Math.hypot(at.x - x, at.z - z) > 2 && game.land.isFree(at.x, at.z)) adventure.add('planter', at.x, at.z, { crop: i % 2 ? 'starberry' : '', stage: 3, bed: 1 + i * 100 + k });
+  }
   let rode = 0;
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < (farm ? 40 : 12); i++) {
     const a = i * 2.4, way = { dx: Math.sin(a), dz: Math.cos(a) }, from = { ...game.position };
     steed.call(game); go(1500 + i * 90, way); steed.getOff(); go(1600, null);
     const at = { ...game.position }; rode += Math.hypot(at.x - from.x, at.z - from.z);
-    expect(steed.mode).toBe('free');
+    expect(steed.mode).toBe('free'); if (farm) expect(stands(game.land, at.x, at.z)).toBe(true);
     expect(Math.hypot(you.x - at.x, you.z - at.z), `ride ${i} at ${at.x}, ${at.z}`).toBeLessThan(0.1);
     go(200, way); expect(Math.hypot(game.position.x - at.x, game.position.z - at.z)).toBeLessThan(1.6);
   }
   expect(rode).toBeGreaterThan(100); expect(backs).toBe(0);
+  if (farm) { expect(leapt).toBeGreaterThan(100); expect(seen / passed).toBeGreaterThan(0.6); }
   clock.mockRestore();
 }, 60_000);
