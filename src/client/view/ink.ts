@@ -316,6 +316,7 @@ void main() { if (aPale.b > 9.) { gl_Position = vec4(2., 2., 2., 1.); return; } 
 #endif
   w.y = low + .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
 /* glsl */`${rises ? 'in float vUp;' : ''} in vec2 vAt; flat in float vHill; void main() { ${rises ? 'if (vUp < 0.) discard;' : ''} vec3 k = pow(uShade/uSun, vec3(.4545));
+  k = mix(k, vec3(dot(k, vec3(.3, .6, .1))), smoothstep(0., .5, uDark)*.6); // or it turns pale stone into blue glass in the evening
   if (vHill > .5) k = mix(vec3(1.), ${HILL_SHADE}, smoothstep(0., .25, 1. - k.r)); o = vec4(mix(vec3(1.), k, sunAt(vAt)), 1.); }`, {
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   stencilWrite: true, stencilRef: 0, stencilFuncMask: onto | SHADED | TREE | HEAP, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
