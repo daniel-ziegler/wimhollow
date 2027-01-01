@@ -1139,7 +1139,7 @@ export class PeopleView {
         // On its way between the back and the hand: over the shoulder, with the arm reaching for the grip.
         const { position: at, quaternion: way } = thing.joint;
         const over = drawn * drawn * (3 - 2 * drawn); // it sets off and arrives softly
-        if (isSheathed(thing.item)) overHead(thing.joint, worn!, drawn, turnedOn);
+        if (isSheathed(thing.item)) overHead(thing.joint, worn!, drawn, yaw, turnedOn);
         else {
           at.lerpVectors(worn!.at, away.copy(at), over); at.y += Math.sin(over * Math.PI) * (thing.twin ? 0 : 9); at.x -= Math.sin(over * Math.PI) * (thing.twin ? 6 : 9);
           turnedOn(way, worn!.turn, over, thing.joint);
