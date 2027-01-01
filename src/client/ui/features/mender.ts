@@ -13,11 +13,12 @@ import { isCovered } from './companion';
 import type { StartScreen } from './screen';
 import { mapShop } from './weapon-maps';
 import { overWim } from './wim-bubble';
+import { MenderHum } from '../../mender-hum';
 import './wim.css';
 import './mender.css';
 
 /** In tiles: how close you can talk to her and how far you can go until she is done, how close you pick up yarn, and how close to her Wim says that it hears her. */
-const REACH = 4.4, LEAVES = 8.5, PICKS = 2.2, HEARS = 15;
+const REACH = 5.2, LEAVES = 8.5, PICKS = 2.2, HEARS = 15;
 /** With an angry enemy this close, a click fights. */
 const ANGRY = 5;
 /** In the market, in milliseconds: how long Wim is silent after its memory before it wanders off, and how long it looks around at each stop. In tiles: from how close it speaks about the statue, how close it counts as there, and how far ahead of you it goes at most. */
@@ -34,7 +35,7 @@ const PASSED = 'You have been through the cold mist already. I can smell it on y
 const GIVES = 'There. Keep it close. It likes company.', WAITS = 'No hurry. I never hurry.', AGAIN = 'Back again? Good. Sit, sit.';
 
 export const mender: StartScreen = app => {
-  const { game } = app, fight = fightOf(game), wim = companionOf(game), bubble = document.createElement('div');
+  const { game } = app, fight = fightOf(game), wim = companionOf(game), bubble = document.createElement('div'), hum = new MenderHum();
   let lines: { says: string; then?(): void }[] = [], since = 0, free = 0, stop = 0, stood = 0, speaks: 'swirl' | 'hums' | null = null, waiting = false, heard = false;
   bubble.id = 'mender-says'; bubble.className = 'wim-says'; bubble.hidden = true; bubble.setAttribute('role', 'status');
   document.getElementById('hud')!.append(bubble);
@@ -107,9 +108,10 @@ export const mender: StartScreen = app => {
     },
     frame(now, elapsedMs) {
       const at = menderIn(game);
-      if (!at) return;
+      if (!at) { hum.ends(); return; }
       wanders(elapsedMs);
       const far = away();
+      hum.frame(now, far, lines.length > 0 || isTeaching());
       if (!heard && menderOf(game).stage === 'sent' && far < HEARS && wim.leadsIn('mender.near')) heard = true;
       if ((lines.length || isTeaching()) && (far > LEAVES || fight.isDown)) { leave(); return; }
       const [line] = lines;
