@@ -6,7 +6,7 @@ import { fallsTo } from '../../rules/roofs';
 import { DECK, isArched, WINDOWS, type Cut, type Style } from '../../rules/house';
 import { outlineOf, partNamed, WHOLE } from '../../rules/floor-parts';
 import type { Form } from '../../rules/wall-forms';
-import { COLORS, INK } from './palette';
+import { COLORS } from './palette';
 import { bare, fine, join, part, put } from './shapes';
 import { board, soft, type Tones } from './soft';
 import { runOf } from './yard';
@@ -243,15 +243,19 @@ export function doorShape(skin: string, open: boolean, long: number, low = false
 
 // ---- floors ----
 export type P = readonly [number, number];
-/** under: the dark bed that the boards lie on, which shows at the rim of a floor. line: a line between two boards, which runs along x or z. */
+/** under: the bed that the boards lie on, which shows at the rim of a floor. line: a line between two boards, which runs along x or z. */
 interface Slab { x0: number; x1: number; z0: number; z1: number; color: number; under?: true; line?: 'x' | 'z' }
 /** Half of the gap between two boards, in tiles, how far the bed lies below their tops, and how wide the shape of a line is before the ink paint widens it. */
 const JOINT = 0.0025, SUNK = 0.006, THIN = 0.004;
-/** The color of an ink line around these colors, as `lineOf` in ink.ts mixes it. */
-const inked = (...colors: number[]) => { const all = new THREE.Color(0); for (const c of colors) all.add(new THREE.Color(c).multiplyScalar(0.29 / colors.length)); return new THREE.Color(INK).lerp(all, 0.67).getHex(); };
+/** The lines between boards: how wide they are beside other ink lines, and how bright beside the boards. Narrower than this they break into dots on screens with large points. */
+const LINE_WIDE = 0.7, LINE_LIGHT = 0.5;
+/** How bright the ink paint makes a line of this width, see `vFine` in ink.ts. */
+const inkLight = (wide: number) => { const t = THREE.MathUtils.smoothstep(wide, 0.6, 0.95); return 0.42 * (1 - t) + 0.194 * t; };
+/** The color between those of the boards, which the lines and the bed have. */
+const between = (skin: string) => { const { ground: [, main, other] } = lookOf(skin); return new THREE.Color(main).lerp(new THREE.Color(other), 0.5).getHex(); };
 /** The boards on a square of this size, from 0 on. They go on in the next one. */
 function boards(skin: string, side = 1): Slab[] {
-  const { style, cut, floor, ground: [, main, other] } = lookOf(skin), g = JOINT / side, all: Slab[] = [{ x0: 0, x1: side, z0: 0, z1: side, color: inked(main, other), under: true }];
+  const { style, cut, floor, ground: [, main, other] } = lookOf(skin), g = JOINT / side, all: Slab[] = [{ x0: 0, x1: side, z0: 0, z1: side, color: between(skin), under: true }];
   const add = (x0: number, x1: number, z0: number, z1: number, color: number) => all.push({ x0: x0 * side, x1: x1 * side, z0: z0 * side, z1: z1 * side, color });
   if (cut === 'wide') for (let i = 0; i < 3; i++) add(i / 3 + g, (i + 1) / 3 - g, 0, 1, shade(i === 1 ? other : main, [1, 1, 0.95][i]!));
   // Blocks of three strips, by turns along and across.
@@ -271,7 +275,7 @@ function boards(skin: string, side = 1): Slab[] {
 const flat = (line: readonly P[], color: number, top = 0.05) => part(new THREE.ExtrudeGeometry(new THREE.Shape(line.map(([x, z]) => new THREE.Vector2(x, z))), { depth: 0.05, bevelEnabled: false }).rotateX(QUARTER), color, 0, top, 0);
 /** The same with the lines between them. A board that ends right at the edge goes on in the next square, so it has no line there. */
 function pattern(skin: string, side = 1): Slab[] {
-  const all = boards(skin, side), { ground: [, main, other] } = lookOf(skin), color = new THREE.Color(main).lerp(new THREE.Color(other), 0.5).getHex(), lines = new Map<string, Slab>();
+  const all = boards(skin, side), color = between(skin), lines = new Map<string, Slab>();
   const out = (v: number, way: number) => (v <= 0 || v >= side ? v : v + way * JOINT);
   const add = (line: 'x' | 'z', at: number, from: number, to: number) => {
     const a = Math.min(side - THIN, Math.max(0, at - THIN / 2)), b = a + THIN, key = [line, at, from, to].map(v => (typeof v === 'number' ? v.toFixed(3) : v)).join();
@@ -287,16 +291,19 @@ function pattern(skin: string, side = 1): Slab[] {
 /**
  * One piece of a pattern with this outline, on a floor this high. `place` says where a point of the pattern lies.
  * Ink lines around the boards themselves would be cut off by the next board, which left dots. So boards have none, and the lines lie flat on top:
- * shapes that only the ink paint draws, because they face down, and that it widens to both sides, so they are as wide as other ink lines at any zoom.
+ * shapes that only the ink paint draws, because they face down, and that it widens to both sides, so they keep their width at any zoom.
  */
 function lay(line: readonly P[], { x0, x1, z0, z1, color, under, line: runs }: Slab, place: (p: P) => P, top = 0.05): THREE.BufferGeometry {
   if (!under && !runs) return bare(flat(line, color, top));
   const shape = runs ? part(new THREE.ShapeGeometry(new THREE.Shape(line.map(([x, z]) => new THREE.Vector2(x, z)))).rotateX(QUARTER), color, 0, top + 0.003, 0) : flat(line, color, top - SUNK);
-  const at = shape.getAttribute('position'), out = shape.getAttribute('aOut'), way = new THREE.Vector3(), mid: P = [(x0 + x1) / 2, (z0 + z1) / 2], [mx, mz] = place(mid), [ax, az] = place(runs === 'z' ? [mid[0] + 1, mid[1]] : [mid[0], mid[1] + 1]);
+  const at = shape.getAttribute('position'), out = shape.getAttribute('aOut'), paint = shape.getAttribute('color').array as Float32Array, way = new THREE.Vector3(), mid: P = [(x0 + x1) / 2, (z0 + z1) / 2], [mx, mz] = place(mid), [ax, az] = place(runs === 'z' ? [mid[0] + 1, mid[1]] : [mid[0], mid[1] + 1]);
+  // The camera looks along x and z at once, from above, so what is wide that way looks narrower. These lines get wider, to look alike.
+  const wide = LINE_WIDE * (runs ? 1 + 0.15 * (ax - mx + az - mz) ** 2 : 1);
+  if (runs) for (let i = 0; i < paint.length; i++) paint[i]! *= LINE_LIGHT / inkLight(wide);
   for (let i = 0; i < out.count; i++) {
-    if (runs) way.set(ax - mx, 0, az - mz).multiplyScalar((at.getX(i) - mx) * (ax - mx) + (at.getZ(i) - mz) * (az - mz) < 0 ? -1 : 1);
+    if (runs) way.set(ax - mx, 0, az - mz).multiplyScalar(wide * ((at.getX(i) - mx) * (ax - mx) + (at.getZ(i) - mz) * (az - mz) < 0 ? -1 : 1));
     // The line of the bed goes only to the sides, so that the boards of the next floor cover it.
-    else { way.fromBufferAttribute(out, i).setY(0); if (way.lengthSq() > 1e-6) way.normalize(); }
+    else { way.fromBufferAttribute(out, i).setY(0); if (way.lengthSq() > 1e-6) way.setLength(wide); }
     out.setXYZ(i, way.x, 0, way.z);
   }
   return shape;
