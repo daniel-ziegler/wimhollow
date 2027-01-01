@@ -16,9 +16,21 @@ const SAYS: Readonly<Record<Way, string>> = {
 /** How often a button does it, and how many milliseconds apart. */
 const TIMES: Partial<Record<SetsOff, number>> = { swing: 3, shadow: 3, radiance: 2, ally: 3 }, EVERY = 420;
 const BUTTONS: readonly (readonly [SetsOff, string])[] = [['swing', 'Your hits'], ['ability', 'An ability'], ['fire', 'Burn'], ['shadow', 'Shadow'], ['lightning', 'Lightning'], ['radiance', 'Radiance'], ['patch', 'A patch'], ['food', 'Food'], ['ally', 'A friend']];
-const textOf = () => `${SOURCES.way},${SOURCES.friends}${SOURCES.busy === 'all' && SOURCES.birth === 'over' ? '' : `,${SOURCES.busy}`}${SOURCES.birth === 'over' ? '' : `,${SOURCES.birth}`}`, USUAL = textOf();
+const textOf = () => `${SOURCES.way},${SOURCES.friends}${SOURCES.busy === 'all' && SOURCES.birth === 'pile' ? '' : `,${SOURCES.busy}`}${SOURCES.birth === 'pile' ? '' : `,${SOURCES.birth}`}`, USUAL = textOf();
 /** "signs,all" for the address, and nothing if it is as in the game. */
 export const sourceText = () => { const text = textOf(); return text === USUAL ? '' : text; };
+
+const births = () => (Object.keys(BIRTHS) as Birth[]);
+const BIRTH_SAYS: Readonly<Record<Birth, string>> = { pile: 'Over the head and on up. Quick hits overlap, the newest in front.', near: 'On the enemy, where you hit it.', beat: 'One larger number for each enemy. The next one takes its place.', over: 'Each new number pushes the older ones up.' };
+/** Only the ways of a hit, for the panel of a camp: whether the address asks for it with &numbers. */
+export function numbersTry(make: (text: string, act: () => void) => HTMLButtonElement): HTMLElement | null {
+  if (!query.has('numbers')) return null;
+  const picks = document.createElement('div'), title = document.createElement('b'), says = document.createElement('p'), all = births().map(b => ({ b, button: make(BIRTHS[b], () => { SOURCES.birth = b; press(); }) }));
+  const press = () => { for (const { b, button: to } of all) to.setAttribute('aria-pressed', String(SOURCES.birth === b)); says.textContent = BIRTH_SAYS[SOURCES.birth]; };
+  const given = query.get('numbers') ?? ''; if (Object.hasOwn(BIRTHS, given)) SOURCES.birth = given as Birth;
+  picks.className = 'picks'; title.className = 'strength'; title.textContent = 'Damage numbers'; picks.append(title, ...all.map(a => a.button), says); press();
+  return picks;
+}
 
 /** invites: brings friends if nobody is there. */
 export function sourceTry(app: App, { marks, mark, pressed }: Pick<ReturnType<typeof marking>, 'marks' | 'mark' | 'pressed'>, changed: () => void, invites: () => void): HTMLElement {
@@ -34,7 +46,7 @@ export function sourceTry(app: App, { marks, mark, pressed }: Pick<ReturnType<ty
   };
   return inside(
     row('Where damage comes from', ...(Object.keys(WAYS) as Way[]).map(w => pressed(button(WAYS[w], () => { SOURCES.way = w; mark(); changed(); }), () => SOURCES.way === w))).part, says,
-    row('How the number of a hit moves', ...(Object.keys(BIRTHS) as Birth[]).map(b => pressed(button(BIRTHS[b], () => { SOURCES.birth = b; SOURCES.way = 'joined'; mark(); changed(); }), () => SOURCES.birth === b))).part,
+    row('How the number of a hit moves', ...births().map(b => pressed(button(BIRTHS[b], () => { SOURCES.birth = b; SOURCES.way = 'joined'; mark(); changed(); }), () => SOURCES.birth === b))).part,
     row('When you hit many enemies', ...(Object.keys(BUSY) as Busy[]).map(b => pressed(button(BUSY[b], () => { SOURCES.busy = b; if (b !== 'all') SOURCES.way = 'joined'; mark(); changed(); }), () => SOURCES.busy === b))).part,
     row('Set one off', ...BUTTONS.map(([what, name]) => button(name, () => { off(what); })), button('All at once', () => { for (const [what] of BUTTONS) off(what); })).part,
     row('Numbers of your friends', ...(Object.keys(FRIENDS) as Friends[]).map(f => pressed(button(FRIENDS[f], () => { SOURCES.friends = f; mark(); changed(); }), () => SOURCES.friends === f))).part,

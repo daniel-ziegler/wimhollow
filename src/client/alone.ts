@@ -11,7 +11,7 @@ import { BEGIN, isFight, keepTrying, tryFight } from '../rules/features/crags-tr
 import { clearingOf, keepTryingOffhand, prepareOffhands, trialOf, tryOffhand } from '../rules/features/offhands-try';
 import { askChests, tryChests } from '../rules/features/chest-try';
 import { layProps } from '../rules/features/props-try';
-import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, sewnFeel, sewnNow, wearFeel } from '../rules/features/feel-try';
+import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, sewnFeel, sewnNow, wearFeel, type SewnId } from '../rules/features/feel-try';
 import { Endless } from '../rules/features/endless';
 import { askFood, type FoodAsk } from '../rules/features/food-try';
 import { startTrails } from '../rules/features/glow-trail';
@@ -329,7 +329,16 @@ export class Alone {
     const { adventure, you } = this, level = CAMPS_OF[isle].level === 9 ? 10 : CAMPS_OF[isle].level, role = this.plays?.mine ?? 'damage';
     if (!adventure || this.wears === level || this.plays?.gear === 'first') return;
     this.wears = level; wearKit(adventure, you, role === 'tank' ? 'Tank' : role === 'healer' ? 'Healer' : 'Sword', level);
+    // The page for damage numbers needs many quick hits.
+    if (query.has('numbers') && role === 'damage') this.dress(you, 'daggers_quick');
     for (const { player, place } of this.helpers?.members ?? []) wearKit(adventure, player, place, level);
+  }
+  /** Gives somebody all the pieces of a sewn patchwork, and puts it on. */
+  private dress(player: Player, id: SewnId) {
+    const { adventure } = this, has: Partial<Record<ItemId, number>> = { needle: 1 };
+    if (!adventure) return;
+    for (const { item } of sewnBoard(id).pieces) has[item] = (has[item] ?? 0) + 1;
+    adventure.give(player, has); wearFeel(adventure, player, sewnFeel(id));
   }
   private bring(count: number) {
     if (!this.adventure || !this.helpers) return;
@@ -345,11 +354,7 @@ export class Alone {
   private fighters(count: number) {
     const { adventure, helpers, you } = this, boards = sewnNow();
     if (!adventure || !helpers) return;
-    const dress = (player: Player, id: (typeof boards)[number]) => {
-      const has: Partial<Record<ItemId, number>> = { needle: 1 };
-      for (const { item } of sewnBoard(id).pieces) has[item] = (has[item] ?? 0) + 1;
-      adventure.give(player, has); wearFeel(adventure, player, sewnFeel(id));
-    };
+    const dress = (player: Player, id: SewnId) => { this.dress(player, id); };
     let friend = 0;
     if (!helpers.count) dress(you, boards[0]!);
     helpers.hunts = player => { adventure.joined(player); dress(player, boards[++friend % boards.length]!); growHealth(adventure, player, 10); };
