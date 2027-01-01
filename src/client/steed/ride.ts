@@ -8,7 +8,7 @@ const { PI, sin, cos, min, max, abs, exp, hypot, atan2 } = Math;
 export const clamp = (v: number, a = 0, b = 1) => min(b, max(a, v)), ease = (t: number) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const wrap = (a: number) => a - 2 * PI * Math.round(a / (2 * PI));
 /** Tiles and seconds. fast: at a gallop. */
-export const RIDE = { fast: STEED_FAST, gains: 6, slows: 8, /** Seconds: it comes up under someone, it dissolves, they drop to the ground, and they catch themselves. */ rises: 0.5, fades: 0.65, drops: 0.46, lands: 0.16, /** Backwards. */ back: 2.1 } as const;
+export const RIDE = { fast: STEED_FAST, gains: 6, slows: 8, /** When its rider reads something. */ stops: 32, /** Seconds: it comes up under someone, it dissolves, they drop to the ground, and they catch themselves. */ rises: 0.5, fades: 0.65, drops: 0.46, lands: 0.16, /** Backwards. */ back: 2.1 } as const;
 /** The rules hear where you are this often, in milliseconds. */
 const TELLS = 400;
 /** Something that swings back to 0, or to wherever `to` is. */
@@ -77,6 +77,7 @@ export class Steed {
   /** How high above the ground it is: the higher of its leap and its step over low stones. */ up = 0;
   private high = 0; private readonly lift = new Spring(0, 13, 0.95); /** Its front is higher than its back, or lower, on low stones. */ readonly tilt = new Spring(0, 11, 0.95);
   private backs = 0;
+  /** Whoever rides it reads something, so it stops at once and stays. */ waits = false;
 
   steer(move: { dx: number; dz: number } | null) { this.way = { dx: move?.dx ?? 0, dz: move?.dz ?? 0, at: performance.now() }; }
   /** Someone wants to go somewhere right now. */
@@ -125,7 +126,7 @@ export class Steed {
     // It leans into its turns, tighter when it is slow, and slows down for a sharp one.
     const most = mix(5.4, 3.3, quick); this.turns += (clamp(off * 6, -most, most) * (0.4 + 0.6 * clamp(this.speed / 1.5)) - this.turns) * (1 - exp(-dt * 9)); this.facing = wrap(this.facing + this.turns * dt);
     const goal = much * RIDE.fast * (0.35 + 0.65 * clamp(cos(off * 0.8))), gap = goal - this.speed;
-    if (this.speed >= 0) this.speed = max(0, this.speed + clamp(gap * 3.2, -RIDE.slows, RIDE.gains) * dt);
+    if (this.speed >= 0) this.speed = max(0, this.speed + clamp(gap * (this.waits ? 12 : 3.2), this.waits ? -RIDE.stops : -RIDE.slows, RIDE.gains) * dt);
     if (this.speed > 0.01) {
       // Around whatever is in the way: the first direction that is free.
       const far = this.speed * dt, ahead = (a: number, more: number) => passable(land, this.x + sin(a) * (far + more), this.z + cos(a) * (far + more));
@@ -209,3 +210,7 @@ export class Steed {
   private tell(now = false) { const t = performance.now(); if (!now && t - this.told < TELLS) return; this.told = t; this.tells?.(this.mode === 'free' || this.mode === 'down' ? { off: true, x: this.launch.x, z: this.launch.z } : { x: this.x, z: this.z, way: this.facing }); }
 }
 export const steed = new Steed();
+/** How much farther away whoever rides can read something: the mount is long, so they sit a step behind where they would stand. */
+export const readsFarther = () => (steed.rides ? 0.8 : 0);
+/** How far someone may get from where they began to read before the view moves out again, in tiles. The mount takes a few steps until it stands. */
+export const readsWithin = () => (steed.rides ? 4 : 0.3);

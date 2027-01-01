@@ -1,6 +1,7 @@
 // Reading the stone in a small ruin, just like the tablet in the first one (ruin.ts): a button over it, E or a click moves the view in until its words can be read. Another click, any key or Back moves it out again.
 import { smallRuinsOn, type SmallRuin } from '../../../rules/small-ruins';
 import { fightOf } from '../../fight';
+import { readsFarther, readsWithin } from '../../steed/ride';
 import { carved } from '../../view/features/small-ruins';
 import { heightAt } from '../../view/mountain/ground';
 import { DRAWINGS } from '../../view/small-ruins/ruin';
@@ -39,7 +40,7 @@ export const smallRuins: StartScreen = app => {
     app.look({ x: at.x - DOWN.x * up / UP, z: at.z - DOWN.z * up / UP, wide: (right! - left!) * 1.12, deep: (high! - low!) * 1.5, alone: true });
   }
   const click = (x: number, z: number) => {
-    if (!closest || reading || away(closest) > SIGN || isBusy()) return false;
+    if (!closest || reading || away(closest) > SIGN + readsFarther() || isBusy()) return false;
     const { close: [left, low, right, high] } = DRAWINGS[closest.id]!, from = heightAt(app.game.position.x, app.game.position.z) - heightAt(closest.x, closest.z), dx = x - closest.x, dz = z - closest.z;
     // As the picture is measured: across the screen and up it.
     const across = dx * DOWN.z - dz * DOWN.x, high0 = from * 0.766 - (dx * DOWN.x + dz * DOWN.z) * 0.6428;
@@ -69,15 +70,15 @@ export const smallRuins: StartScreen = app => {
         carved.near = closest && away(closest) < FETCH ? closest.id : null;
         if (closest) label(sign, { word: 'Read', name: closest.name });
       }
-      const other = app.using !== null && !sign.classList.contains('now'), at = closest && !reading && !other && away(closest) < SIGN && !isBusy() ? stoneOf(closest) : null;
+      const other = app.using !== null && !sign.classList.contains('now'), at = closest && !reading && !other && away(closest) < SIGN + readsFarther() && !isBusy() ? stoneOf(closest) : null;
       app.pin(sign, at && { x: at.x, z: at.z, y: at.top + 0.25 });
       // Something pushed or beat you.
-      if (reading && (Math.hypot(x - reading.x, z - reading.z) > 0.3 || fight.isDown)) close();
+      if (reading && (Math.hypot(x - reading.x, z - reading.z) > readsWithin() || fight.isDown)) close();
     },
     offer() {
       if (!closest || reading) return null;
       const far = away(closest), ruin = closest, at = stoneOf(ruin);
-      return far < BESIDE ? { word: 'Read', name: ruin.name, far, at: { x: at.x, y: at.top + 0.25, z: at.z }, use: () => open(ruin), sign } : null;
+      return far < BESIDE + readsFarther() ? { word: 'Read', name: ruin.name, far, at: { x: at.x, y: at.top + 0.25, z: at.z }, use: () => open(ruin), sign } : null;
     },
     still: () => reading !== null,
     press: click,
