@@ -186,14 +186,14 @@ type Hides = (s: Scenery, x: number, z: number) => boolean;
 /** Nobody sees one that lies behind the great vine. */
 export const behindVine = ({ map }: Land, { x, z }: Spot, hides: Hides) => map.scenery.some(s => s.kind === 'vine' && hides(s, x, z));
 /** Beside the mushroom families of the Hollow, a little farther out than the glowcaps: some all over it, then a few in plain sight, as close to the cairns as they may be. */
-export function truffleSpots(land: Land, hides: Hides): Spot[] {
+export function truffleSpots(land: Land, hides: Hides, most = TRUFFLES, mostClose = TRUFFLES_CLOSE): Spot[] {
   const all: Spot[] = [], found: Spot[] = [], cairns = cairnsSpot(land.map), { boss } = land.map;
   for (const { at, families } of partsOf(land.map.wild)) for (const [r, u] of families) {
     const free = ([[-2.2, -1.9], [2.3, -1.7], [0.6, -2.7]] as const).map(([dr, du]) => spotAt(at, r + dr, u + du)).filter(({ x, z }) => land.isFree(x, z, 0.35));
     all.push(...free); if (free.length) found.push(free[0]!);
   }
-  const spread = apart(found.map((spot, i) => ({ spot, order: chance(i, 7, 33) })).sort((a, b) => a.order - b.order).map(f => f.spot).filter(s => !behindVine(land, s, hides)), TRUFFLES, TRUFFLE_GAP);
+  const spread = apart(found.map((spot, i) => ({ spot, order: chance(i, 7, 33) })).sort((a, b) => a.order - b.order).map(f => f.spot).filter(s => !behindVine(land, s, hides)), most, TRUFFLE_GAP);
   if (!cairns) return spread;
   const close = all.filter(s => far(s, cairns) >= CLOSE_FROM && (!boss || far(s, boss) >= OFF_BOSS) && !land.map.scenery.some(tree => hides(tree, s.x, s.z))).sort((a, b) => far(a, cairns) - far(b, cairns));
-  return apart([...spread, ...close], spread.length + TRUFFLES_CLOSE, TRUFFLE_GAP);
+  return apart([...spread, ...close], spread.length + mostClose, TRUFFLE_GAP);
 }
