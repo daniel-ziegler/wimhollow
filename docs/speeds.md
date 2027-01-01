@@ -48,7 +48,7 @@ To end a key, take its fingerprint out again.
 
 ## One computer: `/?speedtest`
 
-Send this link to anyone whose computer should be tried. It says WELL, PLAYABLE or TOO SLOW (`verdictOf` in `client/ui/speed-check.ts`), from the slowest place and from how many pictures a minute took over 100 ms. It plays as the game really runs there: the picture quality goes down by itself, and `picture 3 of 4` says how far. The seconds until it was ready include the download. The first picture at each place doesn't count, because it jumps there and all land grows at once. Nothing is sent: people copy the result and pass it on.
+Send this link to anyone whose computer should be tried. It says WELL, PLAYABLE or TOO SLOW (`verdictOf` in `client/ui/speed-check.ts`), from the slowest place and from how many pictures a minute took over 100 ms. It plays as the game really runs there: the picture quality goes down by itself, and `picture 76% sharp` says how far. The seconds until it was ready include the download. The first picture at each place doesn't count, because it jumps there and all land grows at once. Nothing is sent: people copy the result and pass it on.
 
 It ends with two fights, first alone and then with three friends, which is as many as the alpha has in one world. Everyone wears a full patchwork, each another one. `/?speedtest=friends` has only those two and takes less than a minute after loading. The friends are played by the rules in the same page, so it costs a little more there than with real friends, whose rules run on the server.
 

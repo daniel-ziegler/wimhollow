@@ -13,7 +13,7 @@ import { isPerched, landingOn, perchHigh, revivedOn } from '../../rules/waterfal
 import { companionOf } from '../companion';
 import { fightOf } from '../fight';
 import type { Game, Person } from '../game';
-import { LEVELS, type Level } from '../quality';
+import { FINEST, type Level } from '../quality';
 import { bigRootHigh } from './areas/heaps';
 import { footingAt } from './forest/soil';
 import { youAre } from './decks';
@@ -101,7 +101,7 @@ export class View {
   readonly shaders: Shaders;
   private sharpness = 1;
   /** How finely it draws. Phones have more points than the finest shows, but nobody tells them apart in motion, and each one costs. */
-  private level: Level = LEVELS[0]!;
+  private level: Level = FINEST;
   private tall = innerWidth < innerHeight ? 14 : 16; // tiles of height in view
   private width = 1;
   private height = 1;
