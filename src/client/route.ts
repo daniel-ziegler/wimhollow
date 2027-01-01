@@ -1,5 +1,6 @@
 // A way to somewhere far off, along the paths where there are any. It is searched a little in each picture, so that no picture waits for it.
 import type { Land } from '../rules/land';
+import { campAt, type CampSite } from '../rules/camps-land';
 import { PLAYER_RADIUS } from '../rules/config';
 import { tileAt } from '../rules/map';
 
@@ -7,6 +8,8 @@ interface Spot { x: number; z: number }
 interface Step extends Spot { from: Step | null; cost: number; left: number }
 /** How many tiles it looks at before it asks how late it is, and at most in all, how much longer a way through the grass and through shallow water counts, and how close to the place it ends, in tiles. */
 const EACH = 20, MOST = 200_000, GRASS = 1.4, WADE = 3, CLOSE = 1.6;
+/** How much longer a way through an enemy camp counts, and how close to its ground that begins, in tiles. So it goes around a camp, unless the place is in there or nothing else leads to it. */
+const CAMP = 8, CAMP_NEAR = 4;
 /** A way that ends further from the place than this doesn't lead there. Some places, such as a chest, can't be stood on. */
 const ENDS = 5;
 /** How many tiles a straight piece of the way is long at most, and how far it may be from the way that was found, in tiles. */
@@ -79,6 +82,7 @@ export class Route {
   private readonly seen = new Map<number, number>();
   private readonly first: Step; private best: Step; private looked = 0; /** How far the best one is from the place. */ private least: number; private over = false;
   private readonly ground = new Map<number, number>();
+  private readonly camps = new Map<number, boolean>(); private readonly into: CampSite | null;
   /** Where one gets onto a known way, by tile, and how many steps are left from there. */
   private readonly joins = new Map<number, { way: Way; at: number; left: number }>();
   private join: { step: Step; to: { way: Way; at: number }; all: number } | null = null; private furthest = Infinity;
@@ -91,6 +95,7 @@ export class Route {
     const { x, z } = land.canWalk(from.x, from.z) ? from : land.nearestFree(from.x, from.z);
     this.first = this.best = { x, z, from: null, cost: 0, left: this.far({ x, z }) };
     this.least = !ends || ends(this.first) ? this.first.left : Infinity;
+    this.into = campAt(land.map, to.x, to.z, CAMP_NEAR);
     const lefts = new Map<Way, number | null>();
     // How many steps it is from the first step of a way to the place, or null if that way doesn't come past it.
     const leftOf = (way: Way): number | null => {
@@ -114,6 +119,14 @@ export class Route {
     const { land, ground } = this, key = tileOf({ x, z });
     let is = ground.get(key);
     if (is === undefined) ground.set(key, is = land.isFree(x, z) ? (land.beyond(x, z) ? OTHER : PLAIN) : land.canWalk(x, z) ? WET : NONE);
+    return is;
+  }
+
+  /** Whether it is in a camp that the way doesn't lead to. */
+  private inCamp(x: number, z: number): boolean {
+    const { camps, land } = this, key = tileOf({ x, z });
+    let is = camps.get(key);
+    if (is === undefined) camps.set(key, is = ![null, this.into].includes(campAt(land.map, x, z, CAMP_NEAR)));
     return is;
   }
 
@@ -142,7 +155,7 @@ export class Route {
         if (known <= at.cost + long + 1e-6) continue;
         const there = this.groundOf(x, z);
         if (there === NONE) continue;
-        const cost = at.cost + long * (there === WET ? WADE : isPath(tileAt(land.map, tx + dx, tz + dz) ?? '') ? 1 : GRASS);
+        const cost = at.cost + long * (there === WET ? WADE : isPath(tileAt(land.map, tx + dx, tz + dz) ?? '') ? 1 : GRASS) * (this.inCamp(x, z) ? CAMP : 1);
         if (known <= cost + 1e-6) continue;
         // Between two plain tiles only what stands there can be in the way. That is most of them, and quick to tell.
         const plain = here === PLAIN && there === PLAIN && (!dx || !dz || (tileAt(land.map, tx + dx, tz) !== 'water' && tileAt(land.map, tx, tz + dz) !== 'water')) && !land.steep((at.x + x) / 2, (at.z + z) / 2);
@@ -159,7 +172,7 @@ export class Route {
     for (let from = on; from; from = from.way.on) known.push(...from.way.steps.slice(from.at));
     const last = known.reduce((best, s, i) => (this.far(s) < this.far(known[best]!) ? i : best), 0);
     this.rest = { found: found.reverse(), i: 0, line: [found[0]!], on: known.slice(0, last + 1), j: 0, around: null };
-    this.open = []; this.seen.clear(); this.ground.clear();
+    this.open = []; this.seen.clear(); this.ground.clear(); this.camps.clear();
   }
   /** The rest is done a little at a time too: straightening what was found, and looking whether the known way can still be walked. */
   private goOn(rest: NonNullable<Route['rest']>) {
