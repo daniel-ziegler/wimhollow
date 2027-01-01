@@ -178,12 +178,14 @@ export class Adventuring implements App {
   frame(now: number, elapsed: number, online: boolean) {
     if (this.thingsChanged) this.changed();
     touchOf(this.game).frame(now, (feature, news) => { this.foretell(feature, news); });
-    this.target = online && !this.game.people.get(this.game.you)?.pose?.afloat ? this.nearest(this.game.position, USE_REACH, noRoomFor, this.aside) ?? this.nearest(this.game.position, USE_REACH, undefined, this.aside) : null;
+    // Nothing is offered to whoever dissolves on the way to a waystone.
+    const pose = this.game.people.get(this.game.you)?.pose, free = online && !pose?.gone;
+    this.target = free && !pose?.afloat ? this.nearest(this.game.position, USE_REACH, noRoomFor, this.aside) ?? this.nearest(this.game.position, USE_REACH, undefined, this.aside) : null;
     this.offer?.sign?.classList.remove('now');
     this.offer = null;
     const { x, z } = this.game.position;
     let far = this.target ? farToUse(this.target, { x, z }) + this.aside(this.target) : Infinity;
-    if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(), counts = offer?.far ? offer.far + this.aside(offer.at) : 0; if (offer && counts < far && (!offer.far || offer.through || this.game.land.reaches(this.game.position, offer.at))) { this.offer = offer; far = counts; } }
+    if (free) for (const [, screen] of this.screens) { const offer = screen.offer?.(), counts = offer?.far ? offer.far + this.aside(offer.at) : 0; if (offer && counts < far && (!offer.far || offer.through || this.game.land.reaches(this.game.position, offer.at))) { this.offer = offer; far = counts; } }
     if (this.offer) this.target = null;
     if (this.inFight(now)) this.fought = now;
     if (!online || this.still) this.errand.stop();
