@@ -1,0 +1,57 @@
+// "npm run crowds" films fights of a full group: somebody plays along with three friends that the computer plays, and pictures are taken on the way. docs/guide/pictures.md says how to use it.
+// The same fight goes the same way each time, so two versions of the game can be compared, until something in the rules changes.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { serveBuilt } from './built.mjs';
+import { film } from './film.mjs';
+import { SIZES } from './look.mjs';
+
+const BEST = { sword: 'moonsliver,-,yellow_pendant,leather_boots,board.best_sword', hammer: 'bellringer,-,yellow_pendant,leather_boots,board.best_hammer', bow: 'ramhorn_bow,-,yellow_pendant,leather_boots,board.best_archer', healer: 'cloud_staff,-,yellow_pendant,leather_boots,board.best_healer' };
+const feel = (fight, more = '', gear = 'sword', role = 'damage') => `test=feel&own&feel=${BEST[gear]}&fight=${fight}&party=${role}.4.good.best${more}`, camp = (isle, more = '') => `test=camps&own&isle=${isle}&party=damage.4.good.best${more}`;
+const MANY = 'imp*6,cub*3,hive*2,totter*2,whirl*2';
+/** What is in the address of each fight. */
+const FIGHTS = {
+  brightbeard: feel('knightshift'), pandragon: feel('snufferer'), midnight: 'test=mantis-last&own&time=night', wartlock: feel('wartlock'), tollstorm: feel('bellwether'),
+  many: feel(MANY), rain: feel(MANY, '&when=rain', 'hammer'), night: feel(MANY, '&time=night'), bow: feel(MANY, '', 'bow'), healer: feel(MANY, '', 'healer', 'healer'),
+  asked: 'test=busy-fight&own', heap: `test=feel&own&feel=${BEST.sword}&fight=totter.veteran*4,cub*6`,
+  court: camp('court'), shields: camp('shields', '&time=night'), town: camp('town'), lamps: camp('lamps'), tower: camp('tower'), drill: camp('drill'),
+};
+const given = process.argv.slice(2), take = (name, or) => { const at = given.indexOf(`--${name}`); return at < 0 ? or : given.splice(at, 2)[1]; };
+const size = take('on', 'desk'), out = take('out', '/tmp/crowds'), after = Number(take('after', 6000)), count = Number(take('count', 8)), gap = Number(take('gap', 700)), more = take('more', ''), steps = Number(take('steps', 0)), stands = given.includes('--stands') && !!given.splice(given.indexOf('--stands'), 1), names = given;
+if (!names.length || names.some(n => !FIGHTS[n]) || !SIZES[size]) { console.log(`npm run crowds -- <${Object.keys(FIGHTS).join('|')}> ... [--on desk|phone|wide] [--after ms] [--count pictures] [--gap ms] [--steps n: measure so many steps in place of pictures] [--stands: nobody plays you] [--more "&fights=before"] [--out folder]`); process.exit(2); }
+mkdirSync(out, { recursive: true });
+const server = await serveBuilt(), screen = SIZES[size], KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD'];
+
+for (const name of names) {
+  const began = Date.now(), it = await film(`${server.url}/?${FIGHTS[name]}${more}`, { size: screen, warm: 90, same: true }), { page, tick } = it;
+  let holds = false, turn = 0, walks = '';
+  /** One moment of somebody who goes to whoever is nearest, swings, and now and then uses the right button, Shift or a dash. */
+  const play = async (ms, draw = false) => {
+    if (stands) return tick(ms, draw);
+    const at = await page.evaluate(() => { const w = window.fightWatch?.(); if (!w) return null; const far = b => Math.hypot(b.wx - w.me.wx, b.wz - w.me.wz), near = [...w.foes, ...(w.boss ? [w.boss] : [])].sort((a, b) => far(a) - far(b))[0]; return near ? { dx: near.x - w.me.x, dy: near.y - w.me.y, x: near.x, y: near.y, far: far(near), boss: near === w.boss } : null; });
+    const aim = at ?? { x: screen.width / 2, y: screen.height / 2 - 100, dx: 0, dy: 0, far: 0 }, long = Math.hypot(aim.dx, aim.dy) || 1, near = aim.far < (/^(bow|healer)$/.test(name) ? 6 : aim.boss ? 2.6 : 1.5);
+    await page.mouse.move(Math.min(screen.width - 6, Math.max(6, aim.x)), Math.min(screen.height - 6, Math.max(6, aim.y)));
+    const go = near ? '' : `${aim.dy < -0.38 * long ? 'W' : aim.dy > 0.38 * long ? 'S' : ''}${aim.dx < -0.38 * long ? 'A' : aim.dx > 0.38 * long ? 'D' : ''}`;
+    if (go !== walks) { for (const key of KEYS) await page.keyboard[go.includes(key[3]) ? 'down' : 'up'](key); walks = go; }
+    if (!holds) { await page.mouse.down(); holds = true; }
+    if (turn % 30 === 22) { await page.mouse.up(); holds = false; await page.mouse.click(Math.max(6, Math.min(screen.width - 6, aim.x)), Math.max(6, Math.min(screen.height - 6, aim.y)), { button: 'right' }); }
+    if (turn % 400 === 35) await page.keyboard.press('ShiftLeft');
+    if (turn % 40 === 30) await page.keyboard.press('Space');
+    turn++; await tick(ms, draw);
+  };
+  await page.addStyleTag({ content: '.newer, #side, .side, .sides { visibility: hidden !important; }' });
+  await page.keyboard.press('l');
+  for (let t = 0; t < after; t += 100) await play(100);
+  const seen = [];
+  if (steps) for (let i = 0; i < steps; i++) { if (i % 6 === 0) await play(1000 / 60); else await tick(1000 / 60); seen.push(await page.evaluate(() => window.fightWatch())); }
+  else for (let i = 0; i < count; i++) {
+    for (let t = gap; t > 100; t -= 100) await play(100);
+    await play(Math.min(gap, 100), true);
+    await page.screenshot({ path: `${out}/${name}-${size}-${String(i).padStart(2, '0')}.jpg`, type: 'jpeg', quality: 90, timeout: 90_000 });
+    seen.push(await page.evaluate(() => window.fightWatch()));
+  }
+  writeFileSync(`${out}/${name}-${size}.json`, JSON.stringify(seen));
+  for (const line of it.unpainted) console.log(line);
+  await it.close(); console.log(`${resolve(out)}/${name}-${size}: ${Math.round((Date.now() - began) / 1000)} seconds`);
+}
+server.close(); process.exit(0);
