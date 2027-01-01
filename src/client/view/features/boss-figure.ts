@@ -9,6 +9,7 @@ import { tube as bent, v, type P } from '../model';
 import { BOSS_LINE, BossLight } from './lit';
 import { bare, part, put } from '../shapes';
 import { ease } from '../../../rules/numbers';
+import { Settle } from '../settle';
 
 export { v, type P };
 export const ball = (wide = 20, high = 14) => new THREE.SphereGeometry(1, wide, high);
@@ -58,6 +59,8 @@ export class Joined {
 
 /** Faster than this, in tiles a second, nobody runs on their legs. */
 const RUNS = 9;
+/** Most of the way from one move into the next takes so long, in milliseconds. */
+const SETTLES = 34;
 
 export abstract class BossFigure {
   /** Put it where the boss is. */
@@ -75,6 +78,7 @@ export abstract class BossFigure {
   private leap: { act: string; air: [number, number]; age: number } | null = null;
   protected turning = 0; protected high = 0; protected flown = 0;
   private looked = 0;
+  private settle: Settle | null = null;
   /** Where arrows and knives stick. */
   abstract readonly core: Core;
   /** Where stars go around while it is stunned. */
@@ -120,7 +124,8 @@ export abstract class BossFigure {
     this.flown = air ? Math.min(1, Math.max(0, (age - air[0]) / (air[1] - air[0]))) : 0; this.high = 4 * this.flown * (1 - this.flown);
     if (act === 'swing' && (this.swung.act !== 'swing' || age < this.swung.age - 0.2)) this.swings = -this.swings;
     this.swung.act = act; this.swung.age = age;
-    this.move(act, age, seconds, more);
+    // Stunned or beaten in the middle of a blow, it would otherwise lie there from one picture to the next.
+    (this.settle ??= new Settle(this.group, false)).pose(act, age * 1000, SETTLES, seconds, () => { this.move(act, age, seconds, more); });
   }
   /** Whether its last swing went to the other side. */
   get swungBack() { return this.swings < 0; }

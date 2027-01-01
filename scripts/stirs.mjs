@@ -14,6 +14,7 @@ if (given.length) { console.log('npm run stirs -- [--fights "imp;cub.elite*2;sea
 mkdirSync(out, { recursive: true });
 const inPage = `${readFileSync(fileURLToPath(new URL('stirs-page.mjs', import.meta.url)), 'utf8').replace('export function', 'function')}\nstirsPage();`;
 
+const TOAD = [...readFileSync(new URL('../src/rules/features/toad.ts', import.meta.url), 'utf8').match(/const ACTS[^=]*= \[(.*?)\]/s)[1].matchAll(/'(\w+)'/g)].map(m => m[1]);
 const ACTS = {
   waits: async ({ tick }) => { await tick(9000); },
   walks: async ({ page, tick }) => { for (const keys of ['d', 'ds', 's', 'sa', 'a', 'aw', 'w', 'wd']) { for (const k of keys) await page.keyboard.down(k); await tick(650); for (const k of keys) await page.keyboard.up(k); } await tick(600); },
@@ -21,6 +22,25 @@ const ACTS = {
   rides: async ({ page, tick }) => { await page.keyboard.press('v'); await tick(6000); for (const keys of ['d', 's', 'sa', 'w', 'wd']) { for (const k of keys) await page.keyboard.down(k); await tick(900); if (keys === 's') { await page.keyboard.press('Space'); await tick(900); } for (const k of keys) await page.keyboard.up(k); await tick(300); } await page.keyboard.press('v'); await tick(2500); },
   hits: async ({ page, tick }) => { for (let i = 0; i < 24; i++) { const foe = await page.evaluate(() => window.feelWatch?.foe() ?? null); if (foe) await page.mouse.move(foe.x, foe.y); await page.mouse.down(); await tick(430); await page.mouse.up(); } await tick(1200); },
 };
+/** A boss stunned or beaten in the middle of whatever it does, each time a little further into it. The world goes on as before, and only the page believes it: what it is told of the boss says so for a while. */
+const breaks = does => async ({ page, tick }) => {
+  await page.evaluate(toad => {
+    const { game } = window.feelWatch.fight, receive = game.receive; if (window.breaks) return; window.breaks = { act: null, at: 0 };
+    game.receive = function (m, now) {
+      const { act, at } = window.breaks, news = m.t === 'news' ? m.news : null;
+      if (act && (news?.t === 'boss' || news?.t === 'toad')) Object.assign(news, { age: (performance.now() - at) / 1000, ...(news.t === 'toad' ? { act: toad[act] } : { act, stunned: act === 'stunned', more: { ...news.more, air: null } }) });
+      return receive.call(this, m, now);
+    };
+  }, { stunned: TOAD.indexOf('dizzy'), beaten: TOAD.indexOf('beaten') });
+  await tick(4000);
+  for (let i = 0; i < 26; i++) {
+    await tick(700 + (i * 370) % 1300); await page.evaluate(act => { window.breaks = { act, at: performance.now() }; }, does);
+    await tick(900); await page.evaluate(() => { window.breaks.act = null; });
+  }
+};
+ACTS.stunned = breaks('stunned'); ACTS.beaten = breaks('beaten');
+/** These only when they are asked for. */
+const ASKED = ['rides', 'stunned', 'beaten'];
 /** Plays the same again and takes the pictures around each find, each around whoever did it. */
 async function show(name, link, finds) {
   const it = await film(`${base}/?${link}${more && `&${more}`}`, { before: inPage, same: true, warm: 30 }), step = 1000 / fps;
@@ -39,7 +59,7 @@ async function show(name, link, finds) {
       at += last;
     }
   };
-  for (const [act, run] of Object.entries(ACTS)) if (acts ? acts.includes(act) : act !== 'rides') await run({ ...it, tick });
+  for (const [act, run] of Object.entries(ACTS)) if (acts ? acts.includes(act) : !ASKED.includes(act)) await run({ ...it, tick });
   await it.close();
 }
 const server = url ? null : await serveBuilt(), base = url ?? server.url, results = [];
@@ -47,7 +67,7 @@ async function play(name, link) {
   const it = await film(`${base}/?${link}${more && `&${more}`}`, { before: inPage, same: true, warm: 30 });
   await it.page.evaluate(step => { window.__film.step = step; }, 1000 / fps);
   for (const [act, run] of Object.entries(ACTS)) {
-    if (acts ? !acts.includes(act) : act === 'rides') continue;
+    if (acts ? !acts.includes(act) : ASKED.includes(act)) continue;
     await it.page.evaluate(() => window.stirs.start());
     await run(it);
     const { found, looked } = await it.page.evaluate(f => window.stirs.end(f), fine);
