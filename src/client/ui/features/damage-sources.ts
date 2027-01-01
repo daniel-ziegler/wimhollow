@@ -131,6 +131,7 @@ export class SourceNumbers {
   private drop(n: Live) { this.app.pin(n.pin, null); n.pin.remove(); }
 
   frame(now: number, harmed: readonly Harm[]) {
+    if (this.all.length || harmed.length) this.measure(now);
     for (const n of this.all) this.follow(n);
     this.all = this.all.filter(n => { if (now < n.began + n.stays) return true; this.drop(n); return false; });
     for (const n of this.all) {
@@ -365,8 +366,20 @@ export class SourceNumbers {
       const q = since / THROWN.springs, flat = THROWN.press * Math.cos(q * Math.PI * 1.5) * (1 - q), turn = Math.atan2(path.thrown.y, path.thrown.x);
       shape = ` rotate(${turn.toFixed(3)}rad) scale(${(1 - flat).toFixed(3)}, ${(1 + flat * 0.6).toFixed(3)}) rotate(${(-turn).toFixed(3)}rad)`;
     }
-    word.style.transform = `translate(calc(-50% + ${x.toFixed(1)}px), calc(-50% + ${(y - this.pushOf(n, now)).toFixed(1)}px)) scale(${size.toFixed(3)})${shape}`;
+    word.style.transform = `translate(calc(-50% + ${x.toFixed(1)}px), calc(-50% + ${this.below(n, x, y - this.pushOf(n, now), size).toFixed(1)}px)) scale(${size.toFixed(3)})${shape}`;
     word.style.opacity = (stay * (n.strong ? 1 : this.aged(n, now, OLDER.seen))).toFixed(3);
+  }
+  /** The boss's health at the top of the screen, which hides what goes behind it. Measured now and then, because it comes, goes and changes its size. */
+  private bar: DOMRect | null = null; private measured = -1e9;
+  private measure(now: number) {
+    if (now - this.measured < 400) return;
+    this.measured = now; this.bar = document.querySelector('#boss-bar:not([hidden]), #toad-bar:not([hidden])')?.getBoundingClientRect() ?? null;
+  }
+  /** How high a number may be there, so that it stays below that bar: on a phone held sideways a boss's head is right under it. */
+  private below(n: Live, x: number, y: number, size: number) {
+    const { bar } = this; if (!bar) return y;
+    const at = this.app.onScreen(n.at), px = at.x + x;
+    return px < bar.left - n.w / 2 || px > bar.right + n.w / 2 ? y : Math.max(y, bar.bottom + n.h * size / 2 + 3 - at.y);
   }
   private move(n: Live, now: number) {
     const { word, path, from, stays, strong } = n, waits = path.waits ?? 0, there = waits + COMES, seen = 1;
