@@ -36,8 +36,8 @@ for (const name of names) {
   const began = Date.now(), it = await film(`${server.url}/?${FIGHTS[name]}${more}`, { size: screen, warm: 90, same: true }), { page, tick } = it;
   let holds = false, turn = 0, walks = '', leads = null;
   /** One moment of somebody who goes to whoever is nearest, swings, and now and then uses the right button, Shift or a dash. */
-  /* Whoever is nearest, or else a block of ice with an enemy in it. */
-  await page.evaluate(() => { window.nearestOf = w => { const far = b => Math.hypot(b.wx - w.me.wx, b.wz - w.me.wz), first = all => all.sort((a, b) => far(a) - far(b))[0], foe = first([...w.foes, ...(w.boss ? [w.boss] : [])]), at = foe && far(foe) < 15 ? foe : first(w.ices) ?? foe; return at && { at, far: far(at) }; }; });
+  /* Whoever is nearest, or else a block of ice with an enemy in it. With "--ends" only the boss counts. */
+  await page.evaluate(ends => { window.nearestOf = w => { if (ends && w.boss) return { at: w.boss, far: Math.hypot(w.boss.wx - w.me.wx, w.boss.wz - w.me.wz) }; const far = b => Math.hypot(b.wx - w.me.wx, b.wz - w.me.wz), first = all => all.sort((a, b) => far(a) - far(b))[0], foe = first([...w.foes, ...(w.boss ? [w.boss] : [])]), at = foe && far(foe) < 15 ? foe : first(w.ices) ?? foe; return at && { at, far: far(at) }; }; }, ends);
   const play = async (ms, draw = false) => {
     if (stands) return tick(ms, draw);
     const at = await page.evaluate(() => { const w = window.fightWatch?.(), to = w && nearestOf(w); return to ? { dx: to.at.x - w.me.x, dy: to.at.y - w.me.y, x: to.at.x, y: to.at.y, far: to.far, boss: to.at === w.boss } : null; });
