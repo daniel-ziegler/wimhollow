@@ -129,7 +129,7 @@ export class ThingsView {
   frame(land: Land, rattle: Rattle, landings: Landings, me: (Spot & { story?: number }) | null, wim: (Spot & { y: number }) | null, from: THREE.Vector3, elapsedMs: number, hurried = false) {
     this.rested += elapsedMs;
     const story = me?.story ?? 0, on = land.on(story), stands = me ? `${spot(Math.floor(me.x), Math.floor(me.z))},${story}${wand.roofing ? ' roofing' : wand.walling ? ' walling' : ''}` : '';
-    let fresh = this.stale || held.changed;
+    let fresh = this.stale || held.changed || landings.changed;
     if (fresh) this.look(land.things.values());
     if (fresh || stands !== this.stood) {
       this.stood = stands;
@@ -139,7 +139,7 @@ export class ThingsView {
       const above = this.room && me ? this.above(land, me, story, this.room) : new Set<number>();
       for (const t of this.roofs.at.values()) if (above.has(t.id)) open.add(t);
       if (low.set(me && !wand.roofing && !wand.walling ? this.lowered(land, me, story, from) : new Set()) || above.size !== storiesAway.size || [...above].some(id => !storiesAway.has(id)) || open.size !== roofsAway.length || roofsAway.some(t => !open.has(t))) fresh = true;
-      if (fresh) { roofsAway = [...open]; storiesAway = above; this.shows = new Roofs([...this.roofs.at.values()].filter(t => !open.has(t))); this.arrange(land.things.values()); }
+      if (fresh) { roofsAway = [...open]; storiesAway = above; this.shows = new Roofs([...this.roofs.at.values()].filter(t => !open.has(t))); landings.changed = false; this.arrange([...land.things.values(), ...landings.leaving]); }
     }
     const ground = me ? heightAt(me.x, me.z, story) : 0;
     // Nothing opens in a roof that you lay over yourself.
