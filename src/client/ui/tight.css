@@ -26,6 +26,8 @@
 @media (max-height: 500px) { #hud #hotbar .deeds button { padding-inline: .4rem; } }
 /* Where little is left between the inventory and one's health, the round buttons wait until it is shut. */
 @media (max-width: 660px) and (max-height: 720px) { #hud.unfolds :is(.ability, #punch) { visibility: hidden; } }
+/* On taller ones the open inventory pushes these two up over the goals. Swinging and dashing still work there. */
+@media (max-width: 660px) { .by-touch #hud.unfolds .ability { visibility: hidden; } }
 /* ---- pages ---- */
 /* A phone on its side: a long name takes two lines, and the picture makes room for it. */
 @container pane (min-aspect-ratio: 6/5) and (max-height: 520px) {

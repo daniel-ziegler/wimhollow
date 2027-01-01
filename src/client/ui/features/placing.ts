@@ -1,5 +1,6 @@
 // Putting a seed or workbench on the ground: a see-through one shows where it would go, with a sign over it.
 // Taking one back: hold Q beside it, or the button below it. It takes a moment, because Q is right next to the keys for walking and E.
+import { gathers } from '../../errand';
 import { USE_REACH } from '../../../rules/config';
 import { removeWord } from '../../../rules/features/placing';
 import { isSeed, itemInfo, type ItemId } from '../../../rules/items';
@@ -42,15 +43,18 @@ export const placing: StartScreen = app => {
   /** What the last ghost was worked out from. */
   let key = '', looked = 0;
   let refused: number | null = null;
+  /** How wide the words are that say why not, so that they stay on the screen. Measured once. */
+  let refusalWide = 0;
   /** Why it can't go where you point. Or, below a cooking fire that can, that it can't grow there: it would only have to move later. */
   function refuse(now: number) {
     const { ghost } = hand, why = ghost && !ghost.allowed ? ghost.why : undefined, tight = ghost?.allowed === true && ghost.grows === false;
     if (!why && !tight) { refused = null; app.pin(refusal, null); return; }
     refused ??= now;
     const reason = tight ? '' : whyHere(game, why!, ghost!), words = tight ? 'No room for a full kitchen' : ghost!.says ?? `Can’t go here: ${reason}${ghost!.item === 'workbench' && reason !== OUT ? '. Try open ground' : ''}`;
-    if (refusal.textContent !== words) refusal.textContent = words;
+    if (refusal.textContent !== words) { refusal.textContent = words; refusalWide = 0; }
+    if (!refusalWide && !refusal.hidden) refusalWide = refusal.offsetWidth;
     refusal.classList.toggle('later', tight);
-    app.pin(refusal, now - refused > SAYS_AFTER ? { ...above({ ...ghost!, ...hand.shown }), ...(tight && { y: 0 }) } : null);
+    app.pin(refusal, now - refused > SAYS_AFTER ? { ...above({ ...ghost!, ...hand.shown }), ...(tight && { y: 0 }), wide: refusalWide } : null);
   }
   const place = () => { const { ghost } = hand; if (ghost) app.useItem(ghost.item, ghost); };
   function aim(now: number) {
@@ -69,6 +73,11 @@ export const placing: StartScreen = app => {
   function nearest(): Thing | null {
     const { x, z } = game.position;
     if (app.aimed || wand.out || document.body.matches('.at-pot, .at-table') || fight.isDown || fight.nearest(x, z, ANGRY, true)) return null;
+    // What E is for right now comes first. Another thing's sign would lie across the button over that one.
+    const { using } = app, one = using && ('kind' in using ? using : using.thing !== undefined ? game.land.things.get(using.thing) : undefined);
+    if (one && removeWord(one) !== null) return one;
+    // Twigs, reeds and the like have no button to cover.
+    if (one && !gathers(one)) return null;
     return game.land.nearestThing({ x, z }, USE_REACH, thing => removeWord(thing) !== null && game.land.reaches(game.position, thing));
   }
   function takeBack(now: number, elapsed: number) {

@@ -8,4 +8,4 @@ export function days(ms: number): string {
   return `${whole || ''}${QUARTERS[quarters % 4]} ${quarters > 4 ? 'days' : 'day'}`;
 }
 /** For something that people watch growing: the last minute and a half, which is all that gem fruit takes to come back, is only "almost ripe". */
-export const daysLeft = (ms: number): string => (ms < 90_000 ? 'almost ripe' : days(ms));
+export const daysLeft = (ms: number): string => (ms < 90_000 ? 'almost ripe' : `ripe in ${days(ms)}`);

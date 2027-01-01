@@ -31,6 +31,8 @@ import { GUARDED, HELPING } from '../../../rules/helping';
 import { knobsFor } from '../../tune';
 import { pullSliders } from './pull-sliders';
 import { aimed, clickless, DEV, keyAim, side, type StartScreen } from './screen';
+import { AT_HAND, BITES } from '../../fed';
+import { ITEMS } from '../../../rules/items';
 import { hands } from '../../hands';
 import { glowCursor } from '../../cursor';
 
@@ -60,10 +62,11 @@ export const combat: StartScreen = app => {
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
   const damage = new DamageNumbers(app), stacks = new StackMarks(app), eyes = bossAggro(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), armor = armorSign(hearts.element), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
   punch.type = 'button'; let armed: string | null = null;
+  const atHand = () => AT_HAND.get(app.game)?.() ?? null;
   // With gear, slot-waits.css shows it to whoever plays with their fingers.
   hands.follow(() => { punch.hidden = !app.game.gear && !hands.touch; });
   // On press and not on release, so that it feels quick. Only a keyboard's click has no pointer.
-  punch.addEventListener('pointerdown', e => { e.preventDefault(); finger = e.pointerId; press('button', null); });
+  punch.addEventListener('pointerdown', e => { e.preventDefault(); const food = atHand(); if (food) { BITES.get(app.game)?.(food); return; } finger = e.pointerId; press('button', null); });
   punch.addEventListener('click', e => { if (e.detail === 0) { press('button', null); held.clear(); } punch.blur(); });
   for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, e => { if (e.pointerId === finger) held.delete('button'); if (e.pointerType === 'mouse') held.delete('mouse'); });
   // While the right button is still down, the left one coming up is no pointerup.
@@ -161,9 +164,9 @@ export const combat: StartScreen = app => {
       const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);
       go(now, aim());
       glowCursor( fight.busy(app.game.you, now) || fight.charging.has(app.game.you) || !!fight.channel, now);
-      const word = fight.weapon === 'fists' ? 'Punch' : kinOf(fight.weapon) === 'bloom_staff' ? elementsOf(app.game).edges.get(app.game.you) === 'life' ? 'Heal' : 'Shoot' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
+      const food = atHand(), shows = food ?? fight.weapon, word = food ? `Hold to eat: ${ITEMS[food].name}` : fight.weapon === 'fists' ? 'Punch' : kinOf(fight.weapon) === 'bloom_staff' ? elementsOf(app.game).edges.get(app.game.you) === 'life' ? 'Heal' : 'Shoot' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
       // What you strike with, in the same style as the buttons beside it. The word is for whoever has the page read out.
-      if (fight.weapon !== armed) { armed = fight.weapon; punch.innerHTML = fight.weapon === 'fists' ? FIST : picture(fight.weapon, false, true); }
+      if (shows !== armed) { armed = shows; punch.innerHTML = shows === 'fists' ? FIST : `${picture(shows, false, true)}${food ? '<b>Hold: Eat</b>' : ''}`; }
       if (punch.ariaLabel !== word) punch.ariaLabel = word;
       for (const h of fight.happened) {
         // You hear yourself wake up only once Wim's light lifts you.

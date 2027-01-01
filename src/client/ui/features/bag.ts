@@ -73,7 +73,7 @@ import '../patch-calls.css';
 import { newPocket } from '../../new-pocket';
 import { newItems, newMark } from '../new-items';
 import { roomLeft } from '../../room-left';
-import { kept, little, onRoom, Pane, room, roomForTwo, windowed } from '../pane';
+import { kept, little, onRoom, Pane, room, roomForTwo, roomOnce, windowed } from '../pane';
 import '../small.css';
 import { madeRow, matching, recipeOf, searchField, wayBack } from '../recipe-needs';
 import { boardPage as anyBoard } from './patchwork';
@@ -453,13 +453,16 @@ export const bag: StartScreen = app => {
   // ---- drawing ----
   const drawn = new Map<HTMLElement, string>();
   let drawnPage = '';
+  /** How far the window was scrolled when it was closed, while it opens again. Asking the page itself would lay out all that was in it, only to replace it. */
+  let wasAt: { pockets: number; tells: number } | null = null, closedAt = { pockets: 0, tells: 0 };
+  const scrolled = (where: HTMLElement) => ({ pockets: where.querySelector('.pockets, .craft')?.scrollTop ?? 0, tells: where.querySelector('.tells')?.scrollTop ?? 0 });
   /** Replaces what is inside, if it changed, and keeps the keyboard where it was. */
   const put = (where: HTMLElement, html: string) => {
     if (drawn.get(where) === html) return;
     drawn.set(where, html);
     const at = where.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.at : undefined;
     // Another page begins at its top.
-    const scroll = where === itemsPane.body && drawnPage !== page ? 0 : where.querySelector('.pockets, .craft')?.scrollTop ?? 0, of = where.querySelector<HTMLElement>('[data-of]')?.dataset.of, read = where.querySelector('.tells')?.scrollTop ?? 0;
+    const was = where === itemsPane.body && wasAt ? wasAt : scrolled(where), scroll = where === itemsPane.body && drawnPage !== page ? 0 : was.pockets, of = where.querySelector<HTMLElement>('[data-of]')?.dataset.of, read = was.tells;
     // The patchwork has more than a thousand pieces. Taken out first, they aren't styled once more only to go.
     const board = boardPage()?.element;
     if (board && where.contains(board)) board.remove();
@@ -468,11 +471,12 @@ export const bag: StartScreen = app => {
     again?.focus({ preventScroll: true });
     if (again instanceof HTMLInputElement) again.setSelectionRange(again.value.length, again.value.length);
     const pockets = where.querySelector('.pockets, .craft');
-    if (pockets) pockets.scrollTop = scroll;
+    // New ones begin at the top by themselves, and setting that would lay out the page as well.
+    if (pockets && scroll) pockets.scrollTop = scroll;
     if (where === itemsPane.body) drawnPage = page;
     // The same recipe stays where you were reading, and another one begins at the top.
     const tells = where.querySelector('.tells');
-    if (tells && of === where.querySelector<HTMLElement>('[data-of]')?.dataset.of) tells.scrollTop = read;
+    if (tells && read && of === where.querySelector<HTMLElement>('[data-of]')?.dataset.of) tells.scrollTop = read;
   };
   const count = (item: ItemId) => game.bag[item] ?? 0;
   /** What of all that lies in one slot is next, and is seen there: a plain dish before a boosted one. */
@@ -955,6 +959,19 @@ export const bag: StartScreen = app => {
   // ---- doing ----
   /** Nothing is gray: a tab or a search lasts only until the bag closes, or people wonder why everything is gray. */
   const everything = () => { group = null; search = ''; };
+  /** Shows or hides the windows and draws them. from: how far the bag was scrolled, when that is known already. */
+  function appear(from: typeof wasAt) {
+    wasAt = from;
+    try {
+      pack.hidden = !open;
+      if (!open && chestWindow.on !== null) { app.ask('storage', { chest: chestWindow.on, shut: true }); chestWindow.on = null; warning = chestNote = null; itemsPane.lend(null); chestPane.lend(null); }
+      if (open) { itemsPane.place(); boardPane.place(); chestPane.place(); }
+      if (!open && showsBoard) anyBoard()?.show(showsBoard = false);
+      // Nothing behind the bag can be reached with the Tab key.
+      switchOff(hud, open, other => [pack, split, ghost, leaves.front].includes(other as HTMLElement) || (windowed() && [hotbar, worn, satchel, ways].includes(other as HTMLElement)) || (other === hotbar && belowChest()));
+      draw();
+    } finally { wasAt = null; }
+  }
   /** straight: right to the page it is on, also when there is something new on another one. */
   function show(value: boolean, straight = false) {
     if (open === value) return;
@@ -970,13 +987,9 @@ export const bag: StartScreen = app => {
     if (value) gift.hide(); else { unseen.clear(); tellsOn = glimpsed = glimpsedDish = null; recipeTab = dishTab = null; seekDish = ''; stays = false; seek = ''; trail = []; everything(); }
     if (page === 'outfits') { seen = clad(); seenFor = 0; }
     open = value; bagShut = false; landed = null; shown = null; note = ''; parting = falling = null; drawSplit(); drop(); carry.let();
-    pack.hidden = !open;
-    if (!open && chestWindow.on !== null) { app.ask('storage', { chest: chestWindow.on, shut: true }); chestWindow.on = null; warning = chestNote = null; itemsPane.lend(null); chestPane.lend(null); }
-    if (open) { itemsPane.place(); boardPane.place(); chestPane.place(); }
-    if (!open && showsBoard) anyBoard()?.show(showsBoard = false);
-    // Nothing behind the bag can be reached with the Tab key.
-    switchOff(hud, open, other => [pack, split, ghost, leaves.front].includes(other as HTMLElement) || (windowed() && [hotbar, worn, satchel, ways].includes(other as HTMLElement)) || (other === hotbar && belowChest()));
-    draw();
+    if (!open) closedAt = scrolled(itemsPane.body);
+    // With a chest the bar below the windows changes as they open, so there they have to look again.
+    if (open && !chest()) roomOnce(() => appear(closedAt)); else appear(null);
     arriving = false;
     if (open) for (const pocket of pack.querySelectorAll('.pocket.new')) { const { left, top, width, height } = pocket.getBoundingClientRect(); leaves.burst(left + width / 2, top + height / 2, { count: 26, speed: 900, unit: width / 300, from: 110, seconds: 1.7 }); }
     if (open) (main.hidden ? crate : main).querySelector<HTMLElement>('.shut')?.focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur();
