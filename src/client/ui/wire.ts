@@ -5,7 +5,7 @@ import type { Energy } from '../../rules/spirit';
 
 export const isWire = (item: ItemId): boolean => !!pieceOf(item)?.conducts;
 const EDGE = '#241f47';
-export const PALE = '#cfc6ee', LIT: Record<Energy, string> = { yellow: '#ffc21f', blue: '#3f9cf5' };
+export const PALE = '#cfc6ee', LIT: Record<Energy, string> = { yellow: '#ffc21f', blue: '#3f9cf5', white: '#c3cff0' };
 const same = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1];
 const mid = ([x, y]: Cell, size: number) => [(x + 0.5) * size, (y + 0.5) * size] as const;
 /** A straight bit from the middle of a square towards one of its sides, so far. */

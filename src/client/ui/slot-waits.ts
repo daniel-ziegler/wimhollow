@@ -30,7 +30,8 @@ export interface SlotState {
   /** It is in use right now, such as a staff that charges. */ on?: boolean;
   /** There isn't enough spirit energy for it. */ short?: boolean;
   /** There is no right click before there is a pendant, whose energy it needs. */ locked?: boolean;
-  /** A Surge makes the next use of this stronger. Only the right click ever has it. */ surge?: boolean;
+  /** A Surge makes the next strike stronger, so the main hand and its right click both have it. */ surge?: boolean;
+  /** A Flit goes on, in which boots are ready much sooner. */ flits?: boolean;
   /** How many are ready, for boots with more than one dash. What is left of a whole one is how far the next has come back. */ charges?: readonly [ready: number, most: number];
 }
 /** Milliseconds: from this long on, a wait has a number and a small glow when it is over. Shorter ones are only the end of a swing. */
@@ -49,16 +50,16 @@ export class SlotWaits {
       if (!found) return;
       this.shown.set(slot, old = { slot: found, text: '', waits: old?.waits ?? false });
     }
-    const { on = false, short = false, locked = false, surge = false, charges } = state, waits = state.left > 0, long = state.every >= LONG;
+    const { on = false, short = false, locked = false, surge = false, flits = false, charges } = state, waits = state.left > 0, long = state.every >= LONG;
     const full = waits ? Math.round((1 - Math.min(1, state.left / state.every)) * 100) / 100 : 1, seconds = waits && long ? Math.ceil(state.left / 1000) : '';
     // How full each dot is, in steps that nobody sees.
     const dots = charges && charges[1] > 1 ? Array.from({ length: charges[1] }, (_, i) => Math.floor(Math.max(0, Math.min(1, charges[0] - i)) * 50 + 1e-6) / 50) : [];
-    const text = [full, seconds, on, short, locked, surge, dots].join();
+    const text = [full, seconds, on, short, locked, surge, flits, dots].join();
     if (text !== old.text) {
       old.text = text;
       const { slot: at } = old;
       at.style.setProperty('--full', String(full));
-      at.classList.toggle('waiting', waits); at.classList.toggle('up', on); at.classList.toggle('short', short); at.classList.toggle('locked', locked); at.classList.toggle('surge', surge);
+      at.classList.toggle('waiting', waits); at.classList.toggle('up', on); at.classList.toggle('short', short); at.classList.toggle('locked', locked); at.classList.toggle('surge', surge); at.classList.toggle('flits', flits);
       at.querySelector('.left')!.textContent = String(seconds);
       const all = at.querySelector<HTMLElement>('.charges')!;
       if (all.childElementCount !== dots.length) all.innerHTML = '<i></i>'.repeat(dots.length);

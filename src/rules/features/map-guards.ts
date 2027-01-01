@@ -2,6 +2,7 @@
 // Tobias wants those puzzles behind harder enemies, so that going there with friends pays off. The puzzle and the recipe stay each person's own, and nobody has to beat them first.
 // dens.ts settles them like strongholds: always the same ones, with the tall sign, whole again each night. They bring no prize, because the recipe is one.
 import type { Adventure } from '../adventure';
+import type { GameIsle } from '../isles-land';
 import { far } from '../numbers';
 import { LANDMARK_RADIUS, type LandmarkLook } from '../things';
 import { hasWeaponMaps, puzzleOf, type MapId } from '../weapon-maps';
@@ -16,8 +17,8 @@ export interface Guard {
   readonly stands: readonly LandmarkLook[];
 }
 /**
- * None at the first two puzzles, where people learn what maps are. The Bellringer's has the Frozen Five beside it, the Queen Bee's the Watered Garden, and the late bosses guard their own.
- * The Silver Crossbow's is beside the Silver Shield's, and the Emberwood Greatbow's beside the Ember Clogs', so one pack is there for both.
+ * None at the first two puzzles, where people learn what maps are. The Bellringer's has the Frozen Five beside it, the Queen Bee's the Watered Garden, and the late bosses guard their own. Those with a camp of their own (CAMP_AT) have one only in older worlds.
+ * The Rose Quartz Crossbow's is beside the Silver Shield's, and the Emberwood Greatbow's beside the Ember Clogs', so one pack is there for both.
  * `npm run balance:guards` measures how hard each is alone and for two.
  */
 export const GUARDS: { readonly [M in MapId]?: Guard } = {
@@ -33,6 +34,8 @@ export const GUARDS: { readonly [M in MapId]?: Guard } = {
   ember_clogs: { who: [['bellstilt', 'elite'], ['whirl', 'veteran'], ['imp', 'veteran'], ['imp', 'scrapper']], stands: ['bellflower', 'caps', 'bellflower', 'bellflower', 'smallcaps', 'bellflower'] },
   rose_binding: { who: [['moletain', 'master'], ['oompaw', 'elite'], ['imp', 'elite'], ['imp', 'veteran']], stands: ['totem', 'banner', 'deadwood', 'rack', 'banner'] },
 };
+/** Where a whole camp stands in front of it, on land that has it (../camps-land.ts), and no pack is needed. */
+const CAMP_AT: { readonly [M in MapId]?: GameIsle } = { storm_staff: 'tower', clover_boots: 'drill', silver_shield: 'puffball', frostfang: 'band', cloud_staff: 'flock', edelweiss_spear: 'pass', rose_binding: 'quarry', ember_clogs: 'lamps' };
 export const GUARD_IDS = Object.keys(GUARDS) as MapId[];
 
 /** In tiles. from, to: how far they are from the puzzle. People solve it in peace, and see them on the way there. room: how far other homes stay away. ring: how far from their middle the things stand. */
@@ -45,6 +48,7 @@ export function* postsOf(adventure: Adventure, isGood: (at: Spot) => boolean): G
   if (!adventure.gear || !hasWeaponMaps(adventure.land.map)) return [];
   const posts: Post[] = [], stones = adventure.thingsOf('waystone');
   for (const id of GUARD_IDS) {
+    if (adventure.land.map.camps?.some(camp => camp.id === CAMP_AT[id])) continue;
     const guard = GUARDS[id]!, kept = adventure.recall(noteOf(id));
     if (Array.isArray(kept)) { posts.push({ id, guard, x: Number(kept[0]), z: Number(kept[1]) }); continue; }
     const puzzle = puzzleOf(adventure.things.values(), id);

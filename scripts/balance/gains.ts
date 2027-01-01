@@ -5,7 +5,7 @@ import './tries';
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import { WALK_SPEED } from '../../src/rules/config';
 import { nextNight, ROUND_MS } from '../../src/rules/daytime';
-import { densOf, HERO } from '../../src/rules/features/combat';
+import { densOf } from '../../src/rules/features/combat';
 import type { Den } from '../../src/rules/features/dens';
 import { STRONGHOLD } from '../../src/rules/features/hunts';
 import type { ImpKind } from '../../src/rules/features/kinds';
@@ -20,6 +20,7 @@ import { dangerOf } from '../../src/rules/features/tier-spread';
 import { LANDS, WORLDS } from '../../src/rules/lands';
 import { World } from '../../src/rules/world';
 import { fight, GEAR, mean, quiet, random } from './camp-fight';
+import { rested, restFor } from './resting';
 import { partyFight, PARTIES } from './party-fight';
 
 const { SEEDS = '1', WHO = 'alone,three,good,average,nohealer', CALM, AIM = 'silk', GEARED = 'level 7', RARE, PRIZE, SCARIES, SLOW = '1' } = process.env, ODDS: Readonly<Record<string, number | undefined>> = RARE_ODDS;
@@ -41,7 +42,6 @@ function fought(foes: readonly Foe[], who: string, strong: boolean): Fought {
   known.set(key, made);
   return made;
 }
-const restFor = (part: number) => (part <= 0 ? 0 : HERO.rest / 1000 + part / HERO.heals * HERO.heal / 1000);
 
 useDread(!CALM);
 for (let seed = 1; seed <= Number(SEEDS); seed++) {
@@ -64,12 +64,12 @@ for (let seed = 1; seed <= Number(SEEDS); seed++) {
         if ((home.strong && !withStrong) || Math.hypot(home.den.x - at.x, home.den.z - at.z) > 220) continue;
         const f = fought(home.foes, who, home.strong);
         if (f.lost) continue;
-        const there = Math.max(t + Math.hypot(home.den.x - at.x, home.den.z - at.z) * AROUND / WALK_SPEED, due.get(home.den) ?? 0, t + restFor(who === 'alone' ? Math.min(1, f.lacks + 0.15) - health : 0.75 - health)), worth = (AIM === 'xp' ? home.xp : home.silk + VIOLET * home.rare) / (there - t + f.seconds + PAUSE);
+        const there = Math.max(t + Math.hypot(home.den.x - at.x, home.den.z - at.z) * AROUND / WALK_SPEED, due.get(home.den) ?? 0, t + restFor(health, who === 'alone' ? Math.min(1, f.lacks + 0.15) : 0.75)), worth = (AIM === 'xp' ? home.xp : home.silk + VIOLET * home.rare) / (there - t + f.seconds + PAUSE);
         if (worth > most) { most = worth; best = home; when = there; }
       }
       if (!best) break;
       const f = fought(best.foes, who, best.strong), counts = t > DAY, from = t;
-      health = Math.max(0, Math.min(1, health + Math.max(0, when - t - HERO.rest / 1000) * HERO.heals / (HERO.heal / 1000)) - f.lacks); t = when + f.seconds + PAUSE; at = best.den;
+      health = Math.max(0, rested(health, when - t) - f.lacks); t = when + f.seconds + PAUSE; at = best.den;
       if (counts) { got.xp += best.xp; got.silk += best.silk; got.rare += best.rare; got.falls += f.falls; got.homes++; if (best.strong) { got.strongs++; got.there += t - from; got.thereSilk += best.silk; got.thereRare += best.rare; } }
       due.set(best.den, dens.isCamp(best.den) ? nextNight(t * 1000) / 1000 : t + dens.backOf(best.den) / 1000);
     }

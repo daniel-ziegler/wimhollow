@@ -12,6 +12,7 @@ import { COOK } from '../../view/mushroom-cook';
 import { wimText } from '../../wim-lines';
 import { moments } from '../moments';
 import { picture } from '../pictures';
+import { sizable } from '../sizable';
 import { isCovered } from './companion';
 import { showing } from '../showing';
 import type { StartScreen } from './screen';
@@ -24,7 +25,7 @@ const HELLO = ['Ooh, a nose! And someone behind it.', 'My soup isn’t done. I h
 const WRONG = ['Hmm. No. That tastes of wet socks.', 'Pfff! Now it tastes of old boots.', 'Bleh! Look, that line up there. You forgot it.', 'My spoon is crying. Read that line again.'], HELPS_FROM = 3;
 /** So long Wim has to be there in peace before it speaks of the soup, in milliseconds. */
 const SNIFFS_MS = 1500;
-const THANKS = ['Mmm! There it is. You listen well.', 'Take my little fire, and my book. I know it all by heart.'], AGAIN = ['Stir, stir. Are you cooking yet?', 'Never trust a cook without a spot on the apron.', 'Glowcaps. Everybody tries the glowcaps first.'];
+const THANKS = ['Mmm! There it is. You listen well.', 'Take my little fire, and my book. I know it all by heart.', 'Dewberries grow right beside my pot. Three of them make a fine first dish.'], AGAIN = ['Stir, stir. Are you cooking yet?', 'Never trust a cook without a spot on the apron.', 'Glowcaps. Everybody tries the glowcaps first.'];
 /** What it asks of whoever knows how to cook now, by itself once they are close. Becca's idea: the two are old friends. */
 const FAVOR = ['Oh, one more thing! I have an old friend, Burlwick. He sleeps all day.', 'Follow the yellow leaves and you’ll find him. Take him this soup, while it’s warm.', 'And mind his temper.'];
 /** In tiles: how close you can talk to it, how far you can go until it stops, and from where Wim sees the pot. */
@@ -45,6 +46,7 @@ export const cook: StartScreen = app => {
   bubble.id = 'cook-says'; bubble.className = 'wim-says'; bubble.hidden = true; bubble.setAttribute('role', 'status');
   panel.id = 'riddle'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'The cook’s riddle');
   hud.append(bubble, panel);
+  sizable(panel, { name: 'riddle', least: { w: 21, h: 20 }, most: { w: 44, h: 42 } });
 
   const away = () => { const at = cookIn(game); return at ? Math.hypot(at.x - game.position.x, at.z - game.position.z) : Infinity; };
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
@@ -69,12 +71,14 @@ export const cook: StartScreen = app => {
   function draw() {
     if (!open) return;
     const isFull = !mix.includes(null);
-    panel.innerHTML = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><h2>What goes in the pot?</h2><p>Four go in, in order. Two stay out.</p>
+    const down = panel.querySelector('.in')?.scrollTop ?? 0;
+    panel.innerHTML = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2>What goes in the pot?</h2><p>Four go in, in order. Two stay out.</p>
       <ol class="words">${RIDDLE.map((line, i) => `<li${i === broken ? ' class="broken"' : ''}>${line.says}</li>`).join('')}</ol>
       <div class="pot">${mix.map((item, i) => `<div>${item ? `<button type="button" data-out="${i}" aria-label="Take out the ${itemInfo(item).name}">${picture(item, false, true)}</button>` : '<i></i>'}<b>${i === 0 ? 'First' : i === PLACES - 1 ? 'Last' : i + 1}</b></div>`).join('')}</div>
       <p class="says" role="status">${says}</p>
       <div class="larder">${LARDER.map(item => `<button type="button" data-in="${item}" ${isFull || mix.includes(item) ? 'disabled' : ''}>${picture(item, false, true)}<span>${itemInfo(item).name}</span></button>`).join('')}</div>
-      <button type="button" class="stir" ${!isFull || sent ? 'disabled' : ''}>Put them in the pot</button>`;
+      <button type="button" class="stir" ${!isFull || sent ? 'disabled' : ''}>Put them in the pot</button></div>`;
+    panel.querySelector('.in')!.scrollTop = down;
   }
   panel.addEventListener('click', e => {
     const on = e.target as Element, into = on.closest<HTMLElement>('[data-in]')?.dataset.in, out = on.closest<HTMLElement>('[data-out]')?.dataset.out, item = LARDER.find(id => id === into), free = mix.indexOf(null);

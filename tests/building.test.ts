@@ -1,4 +1,5 @@
 // The builder's wand: walls, floors and doors.
+import { BUILD_REACH } from '../src/rules/config';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
@@ -73,7 +74,7 @@ describe('the wand', () => {
   it('needs the wand, a branch, room and to be close, and takes nothing when it says no', () => {
     const ada = join('Ada', 1), ben = join('Ben', 1, false), [spot, other] = freeTiles(ada);
     ben.ask({ build: 'wall', ...spot!.near });
-    ada.ask({ build: 'wall', x: ada.me.x + 9, z: ada.me.z });
+    ada.ask({ build: 'wall', x: ada.me.x + BUILD_REACH + 4, z: ada.me.z });
     for (const bad of [{ build: 'chest' }, { build: 'wall', x: null }, { build: 'wall', x: '1' }, { take: 1.5 }, { take: 'x' }, {}, { build: 'wall', x: 1e300 }]) ada.ask({ ...spot!.near, ...bad });
     expect(ben.built()).toEqual([]);
     expect(ada.bag()).toEqual({ builders_wand: 1, branch: 1 });
@@ -136,7 +137,17 @@ describe('raised floors, windows and styles', () => {
     const ada = join('Ada', 5), [spot] = freeTiles(ada);
     ada.ask({ build: 'wall', ...spot!.edge, style: 'leaf' });
     expect(ada.built().filter(t => t.kind === 'wall')).toHaveLength(0); // that pack isn't theirs
-    ada.ask({ build: 'wall', ...spot!.edge }); ada.ask({ build: 'wall', ...spot!.edge, pane: true }); ada.ask({ build: 'door', ...spot!.edge });
+    ada.ask({ build: 'wall', ...spot!.edge, pane: true });
+    expect(ada.built().filter(t => t.kind === 'wall')).toHaveLength(0); // a window needs a wall
+    ada.ask({ build: 'wall', ...spot!.edge }); ada.ask({ build: 'wall', ...spot!.edge, pane: true, cut: 'round', style: 'cream' });
+    expect(ada.bag().branch).toBe(3);
+    // The wall in another style keeps its window, and the window comes out before the wall.
+    ada.ask({ build: 'wall', ...spot!.edge, style: 'oak' });
+    expect(ada.built().at(-1)!.state).toMatchObject({ style: 'oak', pane: true, cut: 'round', frame: 'cream' });
+    ada.ask({ take: ada.built().at(-1)!.id });
+    expect(ada.built().at(-1)!.state).toMatchObject({ style: 'oak', pane: false });
+    expect(ada.bag().branch).toBe(4);
+    ada.ask({ build: 'wall', ...spot!.edge, pane: true }); ada.ask({ build: 'door', ...spot!.edge });
     expect(ada.bag().branch).toBe(4);
     ada.ask({ take: ada.built().at(-1)!.id });
     expect(ada.bag().branch).toBe(5);
@@ -170,7 +181,7 @@ describe('an upper story', () => {
     ada.ask({ build: 'stairs', ...spot, turn });
     const stairs = adventure.thingsOf('stairs')[0]!, top = offFlight(stairs, 3.5, 0);
     expect(stairs.state.tall).toBe(true);
-    ada.ask({ build: 'wall', ...top }); // on the ground
+    ada.ask({ build: 'wall', ...offFlight(stairs, 4, 0) }); // on the ground, and the floor above ends there
     Object.assign(player, offFlight(stairs, 2.7, 0), { story: 1 });
     ada.ask({ build: 'floor', ...top }); ada.ask({ take: stairs.id });
     expect(adventure.thingsOf('floor').map(f => f.state.story)).toEqual([1]);

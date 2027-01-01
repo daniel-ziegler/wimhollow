@@ -6,7 +6,8 @@ import { far as gap, round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import { buildOf, type Element, type SlotBuild } from './build';
-import { alongLine, enemiesNear, foesIn, hurled, HURTS, impsIn, isDown, special, STRUCK, stun, SWUNG, weaponOf, WEAPONS, wield, type Foe } from './combat';
+import { twiceOf } from './way-numbers';
+import { alongLine, enemiesNear, foesIn, hurled, rams as ramsInto, HURTS, impsIn, isDown, moveIn, special, STRUCK, stun, SWUNG, weaponOf, WEAPONS, wield, type Foe } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
@@ -20,11 +21,13 @@ import { dealsAs } from './sources';
 /** most: how many cracks there can be. lasts: after so many milliseconds without a new one they close. part: how much of the last blow's damage each of them does to everyone around. wide: how far that goes, in tiles. stuns: how long it stuns with all of them, in milliseconds. */
 export const CRACKS = { most: 5, lasts: 12_000, part: 0.3, wide: 3, stuns: 700 };
 /** The ghost of it that the right click sends out, see sent.ts. */
-export const GHOST: Sending = { near: 1.5, far: 9, fast: 19, stays: 2500, safe: 220 };
+export const GHOST: Sending = { near: 1.5, far: 9, fast: 38, stays: 2500, safe: 220 };
 /** What it does on its way. wide: how wide it hits, to each side. grudge: how many times its damage counts as Grudge, with what the shield has by itself. */
 export const PASSES = { wide: 0.6, grudge: 4 };
+/** The dash to it hits everyone on the way, each as they are passed. wide: how wide, to each side. ahead: so far ahead of them the shield is. ends: and how far it gets as they stop. behind: whoever is this far behind where they were a step ago isn't hit any more, so that nobody who walks onto their path once they are past is hit late. */
+export const RAMS = { wide: 0.9, ahead: 0.45, ends: 1.3, behind: 0.4 };
 /** The mark that it leaves, for `lasts` milliseconds or until its owner's next hit. That does so much more damage, and makes the enemy go for them for so long. */
-export const MARK = { lasts: 6000, damage: 8, stagger: 6, taunts: 2000 };
+export const MARK = { lasts: 6000, damage: 9, stagger: 6, taunts: 2000 };
 
 export type NightglassNews =
   /** So many cracks are in it now. fresh: one of them is new. */
@@ -41,13 +44,15 @@ const tell = (adventure: Adventure, news: NightglassNews, to?: Player) => advent
 interface Has { many: number; /** When the last one came. */ came: number }
 /** What the ghost of somebody does on this flight. met: whom it has hit. on: how far it had come in the last step. */
 interface Pass { met: Set<Imp | Foe>; on: number; damage: number; grudge: number; wide: number }
-interface State { cracks: Map<Player, Has>; passes: Map<Player, Pass>; /** Whom somebody has marked, and until when. */ marks: Map<Player, Map<Imp | Foe, number>>; /** Who is in the dash, which isn't the last blow of a combo, until when. */ dashes: Map<Player, number> }
+/** Somebody in the dash: from where, which way and how far. */
+interface Ram { /** How far they had come in the last step. */ came: number; met: Set<Imp | Foe>; from: Spot; dir: number; far: number; until: number }
+interface State { rams: Map<Player, Ram>; cracks: Map<Player, Has>; passes: Map<Player, Pass>; /** Whom somebody has marked, and until when. */ marks: Map<Player, Map<Imp | Foe, number>>; /** Who is in the dash, which isn't the last blow of a combo, until when. */ dashes: Map<Player, number> }
 const states = new WeakMap<Adventure, State>();
-const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { cracks: new Map(), passes: new Map(), marks: new Map(), dashes: new Map() }).get(adventure)!;
+const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { cracks: new Map(), passes: new Map(), marks: new Map(), dashes: new Map(), rams: new Map() }).get(adventure)!;
 const holds = (adventure: Adventure, player: Player) => !isDown(adventure, player) && weaponOf(wornBy(adventure, player)) === 'nightglass_shield';
 export const cracksOf = (adventure: Adventure, player: Player) => stateOf(adventure).cracks.get(player)?.many ?? 0;
 const LAST = WEAPONS.nightglass_shield.moves.length - 1;
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * twiceOf(piece.twice) * glowOf(adventure, player);
 function closes(adventure: Adventure, player: Player) { if (stateOf(adventure).cracks.delete(player)) tell(adventure, { t: 'cracks', by: player.id, many: 0 }); }
 
 // A hit cracks it however little of it is left after armor.
@@ -112,7 +117,13 @@ const sends: Ability = {
     const state = stateOf(adventure);
     // Whoever it has just come to is hit before they are gone.
     passesBy(adventure, player);
-    if (!dashTo(adventure, player, at, 'nightglass_shield', DASHES)) return;
+    const from = { x: player.x, z: player.z };
+    if (!at || !dashTo(adventure, player, at, 'nightglass_shield', DASHES, 1, undefined, () => {
+      const ram = state.rams.get(player); if (!ram) return;
+      ramsBy(adventure, player, ram, RAMS.ends); state.rams.delete(player);
+      for (const heard of SWUNG) heard(adventure, { player, damage: round(moveIn('nightglass_shield', DASHES).damage * mightOf(adventure, player)), dir: ram.dir, move: LAST });
+    })) return;
+    state.rams.set(player, { came: 0, met: new Set(), from, dir: Math.atan2(at.x - from.x, at.z - from.z), far: gap(from, at), until: adventure.now + 1500 });
     state.passes.delete(player); state.dashes.set(player, adventure.now + 1500);
     tell(adventure, { t: 'dashes', by: player.id });
   },
@@ -121,6 +132,18 @@ const sends: Ability = {
 export const DASHES = WEAPONS.nightglass_shield.moves.length + 1;
 Object.assign(ABILITIES as { [I in ItemId]?: Ability }, { nightglass_shield: sends });
 
+const mightOf = (adventure: Adventure, player: Player) => { const piece = buildOf(adventure, player).slots.weapon; return piece ? might(adventure, player, piece) : 1; };
+/** It hits whoever they have come to in their dash. ahead: how far the shield is ahead of them. */
+function ramsBy(adventure: Adventure, player: Player, ram: Ram, ahead: number = RAMS.ahead) {
+  const { met, from, dir, far, came } = ram;
+  const own = moveIn('nightglass_shield', DASHES), bigger = buildOf(adventure, player).slots.weapon?.bigger ?? 1, along = Math.min(far, alongLine(player.x - from.x, player.z - from.z, dir).on), on = along + ahead * bigger;
+  ram.came = along;
+  for (const who of enemiesNear(adventure, player, far + 3)) {
+    const line = alongLine(who.x - from.x, who.z - from.z, dir), body = 'kind' in who ? kindOf(who).target : who.radius;
+    if (met.has(who) || !alive(adventure, who) || line.off > RAMS.wide * bigger + body || line.on < came - body - (came > 0 ? RAMS.behind : 0) || line.on > on + body) continue;
+    met.add(who); ramsInto(adventure, player, who, dir, own, LAST);
+  }
+}
 /** It hits and marks whoever it came past since the last time. Each only once. */
 function passesBy(adventure: Adventure, player: Player) {
   const pass = stateOf(adventure).passes.get(player), sent = sentBy(adventure, player);
@@ -143,9 +166,10 @@ export const nightglassShield: Feature = {
     for (const [who, { many }] of cracks) tell(adventure, { t: 'cracks', by: who.id, many }, player);
     for (const [by, all] of marks) for (const who of all.keys()) tellMark(adventure, 'marks', by, who, player);
   },
-  left(adventure, player) { const { cracks, passes, marks, dashes } = stateOf(adventure); cracks.delete(player); passes.delete(player); marks.delete(player); dashes.delete(player); },
+  left(adventure, player) { const { cracks, passes, marks, dashes, rams } = stateOf(adventure); rams.delete(player); cracks.delete(player); passes.delete(player); marks.delete(player); dashes.delete(player); },
   step(adventure) {
-    const { cracks, passes, marks } = stateOf(adventure);
+    const { cracks, passes, marks, rams } = stateOf(adventure);
+    for (const [player, ram] of [...rams]) if (adventure.now > ram.until || !holds(adventure, player)) rams.delete(player); else ramsBy(adventure, player, ram);
     for (const [player, { came }] of cracks) if (adventure.now > came + CRACKS.lasts || !holds(adventure, player)) closes(adventure, player);
     for (const player of [...passes.keys()]) passesBy(adventure, player);
     for (const player of fades(adventure, 'nightglass_shield')) { passes.delete(player); tell(adventure, { t: 'fades', by: player.id }); }

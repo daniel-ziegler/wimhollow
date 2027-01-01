@@ -12,11 +12,12 @@ import { HEART_KINDS } from '../../rules/features/health';
 import { KNIVES } from '../../rules/features/offhands';
 import { givesOf, lessBy } from '../../rules/features/shield';
 import { ENERGIES, holdsOf } from '../../rules/spirit';
-import { trial } from '../skills';
+import { buildsNow } from '../builds';
 import { nextThread } from '../threads';
 import { threadLevel } from '../../rules/golden-thread';
-import { energyIn, isPast, isQuiver, isRecipeOnTrial, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
+import { energyIn, isPast, isQuiver, isRecipeOnTrial, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type RecipeId } from '../../rules/items';
 import { roomIn } from '../../rules/patchwork';
+import { spotsIn } from '../../rules/patch-spots';
 import { isRose } from '../rose';
 import { numbersOf, plain } from './numbers';
 import { aboutRight, rightKnown } from './right-known';
@@ -24,6 +25,7 @@ import { RATE } from './rate';
 import { rangesOf } from './item-effects';
 import { comboStrip } from './effect';
 import { days } from './days';
+import { WHAT_NOW } from './what-now';
 
 /** One line of the table. much: for comparing. less: the smaller one is better. */
 export interface Stat { name: string; value: string; much?: number; less?: true }
@@ -110,7 +112,7 @@ export const SEWS = { always: false };
 export const PATCHES = 'Patches';
 const ALWAYS: readonly string[] = [HEALTH, 'Armor', 'Grudge', PATCHES];
 /** How many patches can go on it. Nothing says a word about patches before there is a needle. */
-function room(item: ItemId): Stat[] { const many = sews() ? roomIn(item, isRose(who()?.you ?? -1, item)) : 0; return many ? [{ name: PATCHES, value: `up to ${many}`, much: many }] : []; }
+function room(item: ItemId): Stat[] { const many = sews() ? roomIn(item, isRose(who()?.you ?? -1, item)) : 0; return many ? [{ name: PATCHES, value: spotsIn(item) ? `${many} loops` : `up to ${many}`, much: many }] : []; }
 /** Whether a row belongs to no click. */
 const isAlways = (item: ItemId, { name }: Stat) => isWeapon(item) && ALWAYS.includes(name);
 const ORDER = [DAMAGE, JUMPS, HEALING, '', REACH, 'Speed', GLOWS, HEALTH];
@@ -142,10 +144,17 @@ export function thanOf(item: ItemId): string {
   const { wear } = itemInfo(item), worn = wear ? who()?.worn[wear] ?? null : null;
   return worn && worn !== item && statsOf(item).length ? `<span class="than"><span><i class="better">▲</i><i class="worse">▼</i></span> vs. ${ITEMS[worn].name}${changed(pieceNow(worn)) ? ' without patches' : ''}</span>` : '';
 }
+/** What a find is good for first, in a few words: what to do with it, or the simplest thing that you know how to make from it. finds: also says so when nothing is known yet. */
+export function firstUseOf(item: ItemId, finds = false): string {
+  if (WHAT_NOW[item]) return WHAT_NOW[item];
+  const uses = RECIPE_IDS.filter(id => !isPast(id) && RECIPES[id].makes !== item && listItems(RECIPES[id].needs).some(([need]) => need === item)), takes = (id: RecipeId) => listItems(RECIPES[id].needs).reduce((sum, [, many]) => sum + many, 0);
+  const [first] = uses.filter(id => who()?.recipes.has(id)).sort((a, b) => takes(a) - takes(b));
+  return first ? `For: ${ITEMS[RECIPES[first].makes].name}` : finds && uses.length ? 'Keep it for a later recipe' : '';
+}
 /** What people make from it: the recipes they know by name, and how many more there are. */
 export function usesOf(item: ItemId): string {
   /** Of the Golden Threads only the one that you can craft now, or level 1. */
-  const thread = nextThread() ?? 'golden_thread', uses = RECIPE_IDS.filter(id => !isPast(id) && (!threadLevel(id) || id === thread) && (trial.on || !isRecipeOnTrial(id)) && listItems(RECIPES[id].needs).some(([need]) => need === item)), game = who(), known = uses.filter(id => game?.recipes.has(id)), more = uses.length - known.length;
+  const thread = nextThread() ?? 'golden_thread', uses = RECIPE_IDS.filter(id => !isPast(id) && (!threadLevel(id) || id === thread) && (buildsNow.stall || !isRecipeOnTrial(id)) && listItems(RECIPES[id].needs).some(([need]) => need === item)), game = who(), known = uses.filter(id => game?.recipes.has(id)), more = uses.length - known.length;
   if (!uses.length) return '';
   // Stones go into nearly everything, and nobody reads thirty names.
   const names = known.map(id => ITEMS[RECIPES[id].makes].name);

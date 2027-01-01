@@ -17,14 +17,14 @@ import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } fro
 import { OBJECTS, type PlacedObject } from './objects';
 import { farToUse, nearestOn, solidRadius, thingInfo, type Thing } from './things';
 import { lifts, tooSteep } from './house';
-import { isFlight, isOn, offFlight, onFlight, sizeOf, storyHere, storyOf, tilesUnder } from './flights';
+import { isFlight, isOn, LANDING, offFlight, onFlight, sizeOf, storyHere, storyOf, tilesUnder } from './flights';
 import { floorAt } from './spots';
 import { formOf, isEnd, isLarge, meets, tilesThrough } from './wall-forms';
 
 /** story: how many floors up a person is (flights.ts). Enemies and animals have none and stay on the ground. */
 export interface Body { x: number; z: number; facing: number; story?: number }
 /** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. run: 1 begins a run in place of a dash, 2 goes on with it. pull: tiles that an attack moves them besides, along x and z. */
-export interface Move { dx: number; dz: number; dash?: number; run?: 1 | 2; pull?: readonly [number, number] }
+export interface Move { dx: number; dz: number; dash?: number; run?: 1 | 2; pull?: readonly [number, number]; /** They are somewhere else from now on, and take no step. The server only does this where a feature lets them, and to the spot that it knows: see `jump` in world.ts. */ to?: readonly [x: number, z: number, story: number] }
 const GUIDE = 0.2; // tiles in one step, a little less than a step itself
 /** Brush cleared from one chunk: a bit for each of its 64 tiles, in two halves. */
 export type Cleared = [chunk: number, low: number, high: number];
@@ -497,6 +497,7 @@ export class Land {
 
   /** One step of a person, who honey and nets slow down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
   stride(body: Body, move: Move, quick = 1) {
+    if (move.to) { [body.x, body.z, body.story] = move.to; if (!body.story) this.keepOut(body); return; }
     if ((body.story ?? 0) !== this.level) { this.on(body.story).stride(body, move, quick); return; }
     const keeps = Math.min(move.dash || this.sure.has(body) ? 1 : this.pace(body), this.nets.get(body) ?? 1, move.dash ? 1 : this.numb.get(body) ?? 1, this.clung.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
@@ -566,7 +567,8 @@ export class Land {
     for (const stairs of this.flights) if (storyOf(stairs) === this.level || storyOf(stairs) === this.level - 1) {
       if (Math.abs(stairs.x - x) > 3 || Math.abs(stairs.z - z) > 3 || !isOn(stairs, { x, z }, 0.35)) continue;
       const { u, v } = onFlight(stairs, { x, z }), from = onFlight(stairs, body), long = sizeOf(stairs).long;
-      // Not whoever walks past beside them.
+      // Not whoever walks past beside them, or leaves the landing.
+      if (storyOf(stairs) !== this.level && from.u > long - LANDING && u >= from.u) continue;
       if ((Math.abs(from.v) < sizeOf(stairs).wide / 2 + 0.1) && Math.abs(u - from.u) > Math.hypot(u - from.u, v - from.v) * 0.3 && u < long + 0.35) ({ x, z } = offFlight(stairs, u, v - Math.max(-GUIDE, Math.min(GUIDE, v))));
     }
     // Slide around round things, more than once so that corners between two of them settle.

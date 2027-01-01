@@ -33,14 +33,14 @@ const songOf = (kind: BossKind) => `boss-${kind === 'knightshift' || kind === 's
 const TIED = 'You’re tied! Hit the red bow to break free. Or lay the thread across her dashed lines to jam her.', JAMMED = 'jammed-her';
 /** The first times that she cuts your shadow loose. */
 const FEASTS = 'Her shadows crawl to her from all sides! Each one that gets there heals her, so spread out and beat them all.', FED = 'met-feast';
-const SHADOW = 'That’s your own shadow! It swings whenever you swing. Hit it until it’s gone.', SHADOWS = 'met-shadow';
+const SHADOW = 'That’s your own shadow! It swings whenever you swing. Hit it until it’s gone.', CLONE = 'She made a shadow clone of you! It fights with your own weapon. Hit it until it’s gone.', SHADOWS = 'met-shadow';
 
 /** How much of the world shows while you fight the Pandragon, and how far the view goes up toward its head, in tiles. */
 const TALL_ONE = { tall: 23, up: 4.2 };
 /** What the Seamantis says when she gives up, and how high over the ground the tip of its bubble is. */
 const LINE = 'Fine, you got me… for now! Next time I’ll sew tighter.', OVER = 3.75, /** Room beside it, in points. */ EDGE = 10;
 /** What Brightbeard says: as he meets you, both times that he gets up again, and at the end. */
-const KNIGHT = { meets: 'A visitor! At last! Come on, come on, show me!', again: ['Ha! What a fight! Again, again! And this time properly!', 'Oh, I haven’t had this much fun in two hundred years. Once more, with everything!'], ends: 'Hah… thank you. Best night of my life.', high: 2.9 };
+const KNIGHT = { meets: 'A visitor! At last! Come on, come on, show me!', again: ['Ha! What a fight! Again, again! And this time properly!', 'Oh, I haven’t had this much fun in two hundred years. Once more, with everything!'], ends: 'Hah… thank you. Best night of my life.', high: 3.25 };
 /** "Boss defeated!" comes once she has flown out of the picture. */
 const AFTER = MANTIS.farewell.flies + 2;
 
@@ -113,7 +113,7 @@ export const bosses: StartScreen = app => {
         const rocks = ((m.more.boulders ?? []) as [number, number, number][]).map(([, x, z]) => ({ x, z, radius: RAM.boulders.radius }));
         app.game.land.setBodies(bodiesOf(kind), [...rocks, ...((m.act === 'beaten' && !(kind === 'seamantis' && m.age < MANTIS.farewell.stands)) || m.more.runs === true || m.more.air ? [] : [{ x: m.x, z: m.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH, snufferer: PANDA }[kind].body * (m.more.last ? LAST.size : 1) }])]);
         if (kind === 'seamantis' && m.act === 'beaten') yields ??= { x: m.x, z: m.z, at: performance.now() - m.age * 1000 };
-        if (kind === 'seamantis') { isLast = m.more.last === true; const mine = ((m.more.shades ?? []) as { of: number }[]).some(s => s.of === app.game.you), met = kept.read<number>(SHADOWS) ?? 0; if (mine && !shadowed && met < 3 && m.act !== 'feast') { kept.write(SHADOWS, met + 1); app.say(SHADOW); } shadowed = mine; }
+        if (kind === 'seamantis') { isLast = m.more.last === true; const mine = ((m.more.shades ?? []) as { of: number }[]).some(s => s.of === app.game.you), met = kept.read<number>(SHADOWS) ?? 0; if (mine && !shadowed && met < 3 && m.act !== 'feast') { kept.write(SHADOWS, met + 1); app.say(isLast ? CLONE : SHADOW); } shadowed = mine; }
         if (kind === 'seamantis') darken(((m.more.dusk ?? []) as [number, number][]).find(([id]) => id === app.game.you)?.[1] ?? 0);
         if (kind === 'seamantis') tied(m.more.thread as Tie | null | undefined, m.more.ring as Parameters<typeof tied>[1]);
         const near = Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < NEAR;

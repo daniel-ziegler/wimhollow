@@ -1,23 +1,24 @@
 // The builder's wand: take it in hand with B or its slot, choose a wall, floor or door, and press the ground. A stone wall in hand does the same with stone walls and gates. The only text comes when a press does nothing: whether materials are missing or the piece can't stand there, and why.
 // Above them is how a wall stands: straight, slanting, or curved, small or large. Floors and doors stand straight or turned by 45 degrees. T turns it, and so does the button for it on a touch screen.
 // A mouse draws a row of walls or floors while you hold it, and its right button takes one back. R goes on to the next piece, and Q leaves, as B and Escape do. On a touch screen each tap is one piece, and holding still walks.
-import { costOf, costOver, formFor, isPiece, inReach, isStone, isWall, lacksFor, onRoofs, PIECES, placeFor, planOrWhy, STONE_PIECES } from '../../../rules/features/building-plan';
-import { DECK, finishFor, finishOf, isSame } from '../../../rules/house';
-import { Roofs } from '../../../rules/roofs';
+import { costOf, costOver, formFor, isPiece, inReach, isStone, isWall, lacksFor, NEAR_PUZZLE, onOthers, PIECES, placeFor, planOrWhy, puzzleRoom, STONE_PIECES } from '../../../rules/features/building-plan';
+import { DECK, finishFor, finishOf, isSame, styleOf } from '../../../rules/house';
+import { awayAt, isGap, Roofs } from '../../../rules/roofs';
 import { furnishing } from '../../furnishing';
 import { roofsAway } from '../../view/things';
-import { LOW } from '../../view/house';
+import { LOW, roofHigh } from '../../view/house';
 import { low } from '../../view/low';
 import { builtAt, floorHigh } from '../../view/decks';
-import { isOn, offFlight, riseAt, sizeOf, STORY, storyOf } from '../../../rules/flights';
+import { exitsOf, isOn, riseAt, STORY, storyOf } from '../../../rules/flights';
 import { holds } from '../../../rules/items';
 import { edgeAt, flightAt, floorAt, isTurned, pieceAt, placeOf, sideIn, SOMEONE_HERE, whyStay } from '../../../rules/spots';
 import { nearestOn, thingInfo, type Thing } from '../../../rules/things';
-import { floorParts } from '../../../rules/floor-parts';
-import { CURVE, DIAGONAL, endsOf, formOf, isAslant, LARGE_CURVE, pathOf, plainOf, STRAIGHT, TURNS, type Form } from '../../../rules/wall-forms';
+import { floorParts, withBelow } from '../../../rules/floor-parts';
+import { CURVE, DIAGONAL, endsOf, formOf, isAslant, LARGE_CURVE, meets, pathOf, plainOf, STRAIGHT, TURNS, type Form } from '../../../rules/wall-forms';
 import { TRAY, wand, type Aim, type WandTool } from '../../building';
 import { soundFiles } from '../../sound-files';
 import { whyHere } from '../../old-puzzles';
+import { closedGround, whyRed } from '../why-red';
 import './building.css';
 import { floorPicture, formPicture, PICTURES, STONES, TURN, TWIGS } from './building-pictures';
 import type { StartScreen } from './screen';
@@ -34,8 +35,10 @@ const FORMS: readonly { form: Form; name: string }[] = [{ form: STRAIGHT, name: 
 /** Those that can stand turned by 45 degrees and in no other form. */
 const isPlain = (tool: WandTool) => tool === 'floor' || tool === 'door';
 const SNAPS = 2.6; // how far a new turned floor looks for others and for diagonal walls to lie in line with
+const BEGINS = 2.1; // how far from the mouse the first floor of a story may go to begin at the stairs
+const NEARBY = [0.15, 0.3, 0.45, 0.6]; // how far from the mouse open ground still counts as meant, for a floor
 const CORNER = 0.42; // how near the mouse must come to a corner for a wall to go there
-const SAYS_MS = 2600; // how long it says why a press did nothing
+const SAYS_MS = 5000; // how long it says why a press did nothing
 const FORGET_MS = 900; // how long to wait for the server before asking for the same tile again
 
 export const building: StartScreen = app => {
@@ -132,19 +135,28 @@ export const building: StartScreen = app => {
   };
   Object.assign(wand, { turnOn, pictureOf, draw: () => { said = null; show(); } });
   const choose = (tool: WandTool) => { wand.tool = tool; said = null; show(); };
+  /** The ground of the puzzle that is too close. */
+  let ring: typeof closedGround.at = null;
+  const puzzleAt = ({ x, z }: Spot) => {
+    let found: typeof ring = null, least = Infinity;
+    for (const kind of ['garden', 'cairns'] as const) for (const t of app.game.land.ofKind(kind)) { const radius = puzzleRoom(app.game.land, t), far = Math.hypot(t.x - x, t.z - z) - radius; if (radius && far < least) { least = far; found = { x: t.x, z: t.z, radius }; } }
+    return found;
+  };
   /** What the last press that did nothing says, over the piece that it was for. */
   let said: { at: Spot; high: number; until: number } | null = null;
   /** Two different signs: a pale one for what is missing in the bag, and a red one for a place where it can't stand. */
   const say = (aim: Aim) => {
-    if ('take' in aim) { if (!aim.why) return; const { x, z, kind } = aim.take; says.innerHTML = `<b>Can’t take it back</b><span>${aim.why}</span>`; says.classList.add('bad'); said = { at: { x, z }, high: kind === 'floor' ? 0.3 : 1.5, until: performance.now() + SAYS_MS }; return; }
+    if ('take' in aim) { if (!aim.why) return; const { x, z, kind } = aim.take; says.innerHTML = `<b>Can’t take it back</b>${whyRed(aim.why)}`; says.classList.add('bad'); said = { at: { x, z }, high: kind === 'floor' ? 0.3 : 1.5, until: performance.now() + SAYS_MS }; return; }
     if (aim.done || aim.allowed) return;
     const { why, lacks, plan, build } = aim, { x, z } = app.game.position, own = why === SOMEONE_HERE && Math.hypot(plan.x - x, plan.z - z) < 1;
-    const head = why ? 'Can’t go here' : 'Not enough materials', lines = [...(why ? [own ? 'You’re standing in the way' : whyHere(app.game, why, plan)] : []), ...(lacks ? [lacks] : [])];
-    says.innerHTML = `<b>${head}</b>${lines.map(line => `<span>${line}</span>`).join('')}`;
+    const head = why ? 'Can’t go here' : 'Not enough materials', lines = [...(why ? [whyRed(own ? 'You’re standing in the way' : whyHere(app.game, why, plan))] : []), ...(lacks ? [`<span>${lacks}</span>`] : [])];
+    says.innerHTML = `<b>${head}</b>${lines.join('')}`;
     says.classList.toggle('bad', why !== null);
+    ring = why === NEAR_PUZZLE ? puzzleAt(plan) : null;
     said = { at: { x: plan.x, z: plan.z }, high: build === 'floor' || build === 'stairs' ? 0.3 : 1.95, until: performance.now() + SAYS_MS };
   };
-  const refuse = (aim: Aim) => { say(aim); no(); says.classList.remove('no'); void says.offsetWidth; says.classList.add('no'); };
+  let wide = 0;
+  const refuse = (aim: Aim) => { say(aim); says.hidden = false; wide = says.offsetWidth; no(); says.classList.remove('no'); void says.offsetWidth; says.classList.add('no'); };
   const no = () => { bar.classList.remove('no'); void bar.offsetWidth; bar.classList.add('no'); };
 
   /** The wall or door this close to a point on the ground. */
@@ -160,19 +172,34 @@ export const building: StartScreen = app => {
     const a = app.ground(0, 0), b = app.ground(0, 10), back = (up * LEAN) / (Math.hypot(b.x - a.x, b.z - a.z) || 1);
     return { x: at.x + (b.x - a.x) * back, z: at.z + (b.z - a.z) * back };
   };
+  /** The roof that shows at a point of the screen, or the tile that would show there if it were laid: where that is on it, seen from above. Roofs are higher in their middle, so it looks down along the line of sight. */
+  const roofUnder = (at: Spot, laying: boolean): { at: Spot; roof?: Thing } | null => {
+    const land = here(), own = rise(), there = [...land.ofKind('roof')].filter(t => storyOf(t) === story() && (laying || !roofsAway.includes(t))), roofs = new Roofs(there), form = laying ? formFor('roof', wand.form) : STRAIGHT, would = new Map<string, { tile: Thing; roofs: Roofs }>();
+    if (!laying && !there.length) return null;
+    for (let up = roofHigh('thatch', there.length ? 7 : 1); up > WALL_TOP; up -= 0.05) {
+      const p = shifted(at, up - own), roof = roofs.over(p.x, p.z, story()), raised = land.raises > 0 && floorHigh(p.x, p.z, 0) > 0 ? DECK : 0;
+      if (roof) { if (up - raised <= roofHigh(styleOf(roof.state), awayAt(roofs, roof, p))) return { at: p, roof }; continue; }
+      if (!laying) continue;
+      const to = form ? cornerFor(p) : placeOf('roof', p.x, p.z), key = `${to.x},${to.z}`;
+      let one = would.get(key);
+      if (!one) { const tile: Thing = { id: -1, kind: 'roof', x: to.x, z: to.z, state: { turn: wand.turn, form, story: story(), ...wand.finish } }; would.set(key, one = { tile, roofs: new Roofs([...there, tile]) }); }
+      if (up - raised <= roofHigh(wand.finish.style, awayAt(one.roofs, one.tile, p))) return { at: p };
+    }
+    return null;
+  };
   /** What the mouse is over, from the ground at your own height there: the top of a raised floor or the ground, and for a roof the height of the walls. */
   const under = (at: Spot, tool: WandTool): Spot => {
     const own = rise(), land = here(), decked = (p: Spot) => land.raises > 0 && floorHigh(p.x, p.z, 0) > 0;
-    if (tool === 'roof') { const up = shifted(at, WALL_TOP - own), raised = shifted(at, WALL_TOP + DECK - own); return decked(raised) ? raised : up; }
+    if (tool === 'roof') { const seen = roofUnder(at, true); if (seen) return seen.at; const up = shifted(at, WALL_TOP - own), raised = shifted(at, WALL_TOP + DECK - own); return decked(raised) ? raised : up; }
     if (!land.raises) return own ? shifted(at, -own) : at;
     const up = shifted(at, DECK - own);
     return decked(up) ? up : own ? shifted(at, -own) : at;
   };
   /** The piece that is drawn at a point of the screen, if `at` is the ground under that point. Walls stand in front of the ground behind them. */
   const pieceUnder = (at: Spot): Thing | undefined => {
-    const land = here(), own = rise(), roofs = new Roofs([...land.ofKind('roof')].filter(t => storyOf(t) === story() && !roofsAway.includes(t)));
+    const land = here(), own = rise(), top = roofUnder(at, false)?.roof;
     // Not the roof that is away because you are under it.
-    if (roofs.size) { const up = shifted(at, WALL_TOP + 0.35 - own), roof = roofs.over(up.x, up.z, story()); if (roof) return roof; }
+    if (top) return top;
     for (let up = WALL_TOP + (land.raises ? DECK : 0) - own; up >= 0; up -= 0.08) {
       const wall = wallNear(shifted(at, up), 0.13);
       if (wall && !(up > LOW && low.ids.has(wall.id))) return wall;
@@ -186,12 +213,20 @@ export const building: StartScreen = app => {
    * The corner that a turned floor at this point would lie around. Two of them have it inside, and they never fit beside each other.
    * It takes the one in line with the nearest turned floor or diagonal wall, or with `like`, and without any the nearer one.
    */
-  const cornerFor = (at: Spot, like?: Spot): Spot => {
+  const cornerFor = (at: Spot, like?: Spot, floor = false): Spot => {
     const odd = ({ x, z }: Spot) => Math.abs(Math.round(x + z)) % 2, near = placeOf('floor', at.x, at.z, DIAGONAL), dx = at.x - near.x, dz = at.z - near.z;
+    if (floor && !like) {
+      // A floor that is there, or else the one that lies over fewer others, so that it fills what is left between them.
+      const other = Math.abs(dx) > Math.abs(dz) ? { x: near.x + (Math.sign(dx) || 1), z: near.z } : { x: near.x, z: near.z + (Math.sign(dz) || 1) }, there = floorAt(here(), at);
+      if (there && isTurned(there)) return { x: there.x, z: there.z };
+      const over = (p: Spot) => [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([x, z]) => pieceAt(here(), 'floor', { x: p.x + x!, z: p.z + z! })).length, a = over(near), b = over(other);
+      if (a !== b) return a < b ? near : other;
+    }
     let line = like ? odd(like) : null, least = SNAPS;
-    if (line === null) for (let tz = Math.floor(at.z) - 3; tz <= at.z + 3; tz++) for (let tx = Math.floor(at.x) - 3; tx <= at.x + 3; tx++) for (const t of here().thingsOn(tx, tz)) {
+    // Upstairs, before anything stands there, the story below says it.
+    for (const land of story() ? [here(), app.game.land.on(story() - 1)] : [here()]) if (line === null) for (let tz = Math.floor(at.z) - 3; tz <= at.z + 3; tz++) for (let tx = Math.floor(at.x) - 3; tx <= at.x + 3; tx++) for (const t of land.thingsOn(tx, tz)) {
       const { grid } = thingInfo(t.kind), far = Math.hypot(t.x - at.x, t.z - at.z);
-      if (far >= least || formOf(t.state) !== DIAGONAL || !(grid === 'edge' || ((grid === 'floor' || grid === 'roof') && isTurned(t)))) continue;
+      if (far >= least || t.kind === 'stairs' || formOf(t.state) !== DIAGONAL || !(grid === 'edge' || ((grid === 'floor' || grid === 'roof') && isTurned(t)))) continue;
       least = far; line = grid !== 'edge' ? odd(t) : 1 - odd(endsOf(t)[0]);
     }
     if (line === null || line === odd(near)) return near;
@@ -204,33 +239,65 @@ export const building: StartScreen = app => {
       const found = pieceUnder(seen), own = found && thingInfo(found.kind).grid === 'edge' ? found : undefined, stands = own && formOf(own.state);
       if (own && stands !== undefined && formFor(tool, stands) === stands) return { x: own.x, z: own.z, form: stands, turn: Number(own.state.turn) || 0 };
     }
-    if (isFlat(tool) && form) return { ...cornerFor(at, like), form, turn: tool === 'roof' ? wand.turn : 0 };
+    // A window on the wall under the mouse, however that stands.
+    if (tool === 'wall' && wand.finish.pane) {
+      const found = pieceUnder(seen), { x, z, state } = found?.kind === 'wall' ? found : { ...at, state: {} as Thing['state'] };
+      return { x, z, form: formOf(state), turn: Number(state.turn) || 0 };
+    }
+    if (isFlat(tool) && form) return { ...cornerFor(at, like, tool === 'floor'), form, turn: tool === 'roof' ? wand.turn : 0 };
     if (TRAY && thingInfo(tool).grid === 'edge') return form ? { ...at, form, turn: wand.turn } : { ...(wand.turn % 2 ? { x: Math.round(at.x), z: Math.floor(at.z) + 0.5 } : { x: Math.floor(at.x) + 0.5, z: Math.round(at.z) }), form, turn: wand.turn % 2 };
     return { x: at.x, z: at.z, form, turn: (form === DIAGONAL ? sideIn(land, Math.floor(at.x), Math.floor(at.z)) : null) ?? wand.turn };
+  };
+  /** Whether a wall stands between a spot and the one this far from it. */
+  const crosses = (from: Spot, dx: number, dz: number, far: number) => {
+    for (let ox = -2; ox <= 2; ox++) for (let oz = -2; oz <= 2; oz++) for (const t of here().thingsOn(Math.floor(from.x) + ox, Math.floor(from.z) + oz)) if (thingInfo(t.kind).grid === 'edge') { const at = meets(t, from, dx, dz); if (at !== null && at <= far) return true; }
+    return false;
   };
   /** exact: a place in a row, and not one that the mouse is over. */
   const aimAt = (at: Spot, tool = wand.tool, like?: Spot, exact = false): Aim | null => {
     const aim = aimFor(at, tool, like, exact);
+    // Over a floor that is there already, a bit of open ground close by is meant. A narrow one would be hard to hit otherwise.
+    if (tool === 'floor' && !exact && !like && aim && 'build' in aim && aim.done) {
+      const from = under(at, tool);
+      for (const far of NEARBY) for (let i = 0; i < 12; i++) {
+        const dx = Math.cos(i * Math.PI / 6), dz = Math.sin(i * Math.PI / 6), to = { x: from.x + dx * far, z: from.z + dz * far };
+        if (floorAt(here(), to) || crosses(from, dx, dz, far)) continue;
+        const next = aimFor(to, tool, undefined, true);
+        if (next && 'build' in next && !next.done && !next.why) return next;
+      }
+    }
+    // Over a roof that is there already, a gap right beside the mouse is meant.
+    if (tool === 'roof' && !exact && !like && !wand.finish.cut && aim && 'build' in aim && aim.done) {
+      const from = under(at, tool), roofs = new Roofs([...here().ofKind('roof')].filter(t => storyOf(t) === story()));
+      for (const far of [...NEARBY, 0.8, 1]) for (let i = 0; i < 12; i++) {
+        const to = { x: from.x + Math.cos(i * Math.PI / 6) * far, z: from.z + Math.sin(i * Math.PI / 6) * far };
+        if (roofs.over(to.x, to.z, story())) continue;
+        const form = formFor(tool, wand.form), { x, z } = form ? cornerFor(to) : placeOf('roof', to.x, to.z);
+        if (!isGap(roofs, { x, z, state: { turn: wand.turn, form, story: story() } })) continue;
+        const next = aimFor(to, tool, undefined, true);
+        if (next && 'build' in next && !next.done && !next.why) return next;
+      }
+    }
     // The first floor of a story begins at the stairs, so near them it goes there by itself.
     if (tool !== 'floor' || exact || !aim || !('build' in aim) || !aim.why || !story()) return aim;
+    const { plan } = aim, far = (p: Spot) => Math.hypot(p.x - plan.x, p.z - plan.z);
     for (const t of app.game.land.flights) if (storyOf(t) === story() - 1) {
-      const top = offFlight(t, sizeOf(t).long + (formOf(t.state) ? Math.SQRT1_2 : 0.5), 0);
-      if (Math.hypot(top.x - aim.plan.x, top.z - aim.plan.z) > SNAPS || floorAt(here(), top)) continue;
-      const first = aimFor(top, tool, undefined, true);
-      if (first && 'build' in first && !first.why) return first;
+      const exits = exitsOf(t, formOf(t.state) ? Math.SQRT1_2 : 0.5);
+      if (exits.some(at => floorAt(here(), at))) continue;
+      for (const at of exits.filter(p => far(p) < BEGINS).sort((a, b) => far(a) - far(b))) { const first = aimFor(at, tool, undefined, true); if (first && 'build' in first && !first.why) return first; }
     }
     return aim;
   };
   const aimFor = (at: Spot, tool: WandTool, like?: Spot, exact = false): Aim | null => {
     const { position, bag } = app.game, land = here();
     if (tool === 'take') { const thing = pieceUnder(at); return thing && inReach(position, thing) && (wand.kit === 'wand' || isStone(thing.kind)) ? { take: thing, why: whyStay(app.game.land, people(), thing)?.() ?? null } : null; }
-    const to = meant(exact ? at : under(at, tool), tool, like, at), wished = finishFor(tool, wand.finish), set = onRoofs(land, tool, to.x, to.z, to.form, to.turn, wished), { x, z, form, turn, finish } = typeof set === 'function' ? { ...to, finish: wished } : set, { grid } = thingInfo(tool), place = placeFor(tool, x, z, form, turn);
+    const to = meant(exact ? at : under(at, tool), tool, like, at), wished = finishFor(tool, wand.finish), set = onOthers(land, tool, to.x, to.z, to.form, to.turn, wished), { x, z, form, turn, finish } = typeof set === 'function' ? { ...to, finish: wished } : set, { grid } = thingInfo(tool), place = placeFor(tool, x, z, form, turn);
     if (!inReach(position, place)) return null;
-    const found = typeof set === 'function' ? set : planOrWhy(land, people(), tool, x, z, form, turn, finish), plan = typeof found === 'function' ? null : found, there = tool === 'stairs' ? flightAt(land, place) : pieceAt(land, grid!, place), filled = tool === 'floor' && !form && !finish.up && !there && land.cutOn(Math.floor(place.x), Math.floor(place.z)) !== undefined && floorParts([...land.things.values()].filter(t => storyOf(t) === land.level)).some(p => p.x === place.x - 0.5 && p.z === place.z - 0.5 && (p.across || !isAslant(formOf(p.wall.state))));
+    const found = typeof set === 'function' ? set : planOrWhy(land, people(), tool, x, z, form, turn, finish), plan = typeof found === 'function' ? null : found, there = tool === 'stairs' ? flightAt(land, place) : pieceAt(land, grid!, place), filled = tool === 'floor' && !form && !finish.up && !there && land.cutOn(Math.floor(place.x), Math.floor(place.z)) !== undefined && floorParts(withBelow(land.things.values())).some(p => storyOf(p.wall) === land.level && p.x === place.x - 0.5 && p.z === place.z - 0.5 && (p.across || !isAslant(formOf(p.wall.state))));
     // A floor beside a slanting or curved wall has filled the tile up to it already.
     const done = filled || !plan?.instead && there?.kind === tool && isSame(finishOf(there.state), finish) && (!place.form || (formOf(there.state) === place.form && (Number(there.state.turn) || 0) === (place.turn ?? 0)));
     const was = plan?.instead, lacks = lacksFor(bag, costOver(costOf(tool, place.form, finish), was && isPiece(was.kind) ? costOf(was.kind, formOf(was.state), finishOf(was.state)) : {}).takes);
-    return { build: tool, plan: plan ?? place, finish, story: story(), allowed: plan !== null && !lacks, why: typeof found === 'function' ? found() : null, lacks, done };
+    return { build: tool, plan: plan ?? place, finish, asked: wished, story: story(), allowed: plan !== null && !lacks, why: typeof found === 'function' ? found() : null, lacks, done };
   };
   /** Does it. Returns whether it could. */
   const act = (aim: Aim): boolean => {
@@ -239,7 +306,7 @@ export const building: StartScreen = app => {
     const { x, z } = 'take' in aim ? aim.take : aim.plan, key = `${'take' in aim ? 'take' : `${aim.build}${aim.plan.form ?? 0}${aim.plan.turn ?? 0}${JSON.stringify(aim.finish)}${aim.story}`} ${x} ${z}`, now = performance.now();
     if (now - (asked.get(key) ?? -Infinity) < FORGET_MS) return true;
     asked.set(key, now);
-    app.ask('building', 'take' in aim ? { take: aim.take.id } : { build: aim.build, x, z, ...(aim.plan.form && { form: aim.plan.form }), ...(aim.plan.turn && { turn: aim.plan.turn }), ...(aim.finish.style && { style: aim.finish.style }), ...(aim.finish.cut && { cut: aim.finish.cut }), ...(aim.finish.pane && { pane: true }), ...(aim.finish.up && { up: true }), ...(aim.finish.gable && { gable: true }) });
+    app.ask('building', 'take' in aim ? { take: aim.take.id } : { build: aim.build, x, z, ...(aim.plan.form && { form: aim.plan.form }), ...(aim.plan.turn && { turn: aim.plan.turn }), ...(aim.asked.style && { style: aim.asked.style }), ...(aim.asked.cut && { cut: aim.asked.cut }), ...(aim.asked.pane && { pane: true }), ...(aim.asked.up && { up: true }), ...(aim.asked.gable && { gable: true }) });
     return true;
   };
   /** A row goes on past what is in its way, but says when the materials ran out. */
@@ -248,7 +315,7 @@ export const building: StartScreen = app => {
   const stepTo = ({ x, z }: Spot, to: Spot): Spot => (Math.abs(to.x - x) > Math.abs(to.z - z) ? { x: x + Math.sign(to.x - x), z } : { x, z: z + Math.sign(to.z - z) });
   /** Goes on with the row as the mouse moves. Floors follow its tiles. Walls follow the corners it comes near, so a shaky hand still draws a straight wall. */
   const drawTo = (seen: Spot) => {
-    if (!drag || !isRow(wand.tool) || (wand.tool === 'roof' && wand.finish.cut)) return;
+    if (!drag || !isRow(wand.tool) || (wand.tool === 'roof' && wand.finish.cut) || wand.finish.pane) return;
     const now = under(seen, wand.tool);
     // With the tray a row of straight walls goes only the way that they stand.
     if (TRAY && isWall(wand.tool) && !wand.form) {
@@ -287,7 +354,7 @@ export const building: StartScreen = app => {
     }
   };
   const startAt = (at: Spot): Spot => {
-    if (isFlat(wand.tool) && formFor(wand.tool, wand.form)) return cornerFor(at);
+    if (isFlat(wand.tool) && formFor(wand.tool, wand.form)) return cornerFor(at, undefined, wand.tool === 'floor');
     if (TRAY && isWall(wand.tool) && !wand.form) { const { x, z } = meant(at, wand.tool); return { x, z }; }
     if (isFlat(wand.tool) || wand.form) return placeOf('floor', at.x, at.z);
     // The end of the first wall that is nearer to the hand.
@@ -340,9 +407,11 @@ export const building: StartScreen = app => {
       if (out && kit !== wand.kit) { wand.kit = kit; choose(TOOLS[kit][0]!); }
       if (out !== wand.out) hold(out);
       if (said && performance.now() > said.until) said = null;
-      app.pin(says, said ? { x: said.at.x, y: said.high, z: said.at.z } : null);
+      app.pin(says, said ? { x: said.at.x, y: said.high, z: said.at.z, wide } : null);
       // Furniture stands on the floors, so it goes first.
       wand.aim = wand.out && mouse && !(wand.tool === 'take' && furnishing.taking && furnishing.over) ? aimAt(app.ground(mouse.x, mouse.y)) : null;
+      const { aim } = wand;
+      if (!furnishing.held) closedGround.at = said && ring ? ring : aim && 'build' in aim && aim.why === NEAR_PUZZLE ? puzzleAt(aim.plan) : null;
     },
   };
 };

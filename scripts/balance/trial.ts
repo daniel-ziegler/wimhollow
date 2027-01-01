@@ -27,6 +27,9 @@ import { SPIRIT } from '../../src/rules/spirit';
 import { World, type Player } from '../../src/rules/world';
 import { random } from './camp-fight';
 import { PLANS, WORLD_PLANS, type Goal } from './isle-plans';
+import { berriesFor, rested, restAsLater, WAIT, WAY } from './resting';
+
+restAsLater();
 
 SPIRIT.on = true;
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [], empty: true }, ISLES = { ...islesLand(), empty: true };
@@ -43,13 +46,15 @@ export interface Foe { kind: ImpKind; rank: number; lasts: number }
 export interface Setup { /** Everyone at level 10 in the best gear there is, for the late camps. */ best?: boolean; camp: string; members: readonly Member[]; skill: Skill; seed: number; strength?: number; /** For strongholds, see tier-spread.ts. */ danger?: number; /** These in place of a camp or stronghold, on open grass, such as everyone who lives in a home. */ foes?: readonly Foe[]; /** So many ranks higher everyone in a camp is than the game has them (HIGHER in isles/stage.ts). */ ranks?: number; say?: boolean }
 /** won: the camp is beaten. wiped: all lay on the ground at once. worn: they fell so often that people would have given up. late: the time ran out while they fought. stuck: they found no way, which says nothing about the camp. */
 export type End = 'won' | 'wiped' | 'worn' | 'late' | 'stuck';
-export interface Told { end: End; seconds: number; /** Of each member: how often they fell, what they lost and what they lost for each second that they stood, as parts of all their health. */ falls: number[]; lost: number[]; /** What they gave others and themselves back. */ healed: number[]; /** The part of all enemies' health that was left. */ left: number; /** Who hurt them how much, by kind and rank, as parts of one person's health. What no single one did, such as a cloud, is "other". */ by: Record<string, number> }
+export interface Told { end: End; seconds: number; /** So many of those seconds they waited to get well, see PAUSE. */ paused: number; /** Star berries each of them ate meanwhile, with REST=berries. */ berries: number; /** Of each member: how often they fell, what they lost and what they lost for each second that they stood, as parts of all their health. */ falls: number[]; lost: number[]; /** What they gave others and themselves back. */ healed: number[]; /** The part of all enemies' health that was left. */ left: number; /** Who hurt them how much, by kind and rank, as parts of one person's health. What no single one did, such as a cloud, is "other". */ by: Record<string, number> }
 /** Whoever falls wakes at the camp's way in, as in the lab, and is away for as long as they walk back to their friends. Once all are down or away, the camp is lost. WALK=stone has them wake at the waystone of that area, as in the game: these are the tiles from there to each camp's way in, and USUAL is for camps without a place in the world, as far as about half of all homes are. WALK=0 puts them beside their friends at once, as the league did at first, which makes everything look too easy. */
 export const WALKS: { readonly [camp: string]: number } = { quiet: 32, court: 98, harbour: 207, terraces: 250 };
 const WALK = process.env.WALK ?? 'way', USUAL = 100, /** Tiles a second, and how much longer a way is than a straight line. */ PACE = 4.4, BENDS = 1.2;
 /** So many falls of all together within WITHIN seconds are too many for four, two for each. Twice as many in all are too. */
 export const WORN = 8;
 const WITHIN = 90;
+/** PAUSE=0.9: once nobody fights them, they wait until each has this part of their health again, resting or eating berries as REST says. Without it they go straight on to the next enemies, and how fast resting heals changes nothing. */
+const PAUSE = Number(process.env.PAUSE ?? 0);
 const MOST = Number(process.env.MOST ?? 480), LOST_FOR = 60_000;
 let heard: (adventure: Adventure, player: Player, foe?: number) => void = () => {};
 HURT.push((adventure, player, foe) => heard(adventure, player, foe));
@@ -94,7 +99,7 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
   /** The first steps of the plan lead in, and whoever comes back takes them again. */
   const ways = plan.slice(0, Math.max(0, plan.findIndex(g => !('go' in g)))) as { go: At }[];
   let via = ways.length, viaSince = 0;
-  let goal = 0, lefts = -1, since = now, seconds = MOST, end: End = 'late', still = now;
+  let paused = 0, berries = 0, goal = 0, lefts = -1, since = now, seconds = MOST, end: End = 'late', still = now;
   const isThere = (g: Goal) => { if (!('hit' in g)) return false; const spot = onIsle(isle!, g.at); return [...adventure.thingsOf('landmark')].some(l => l.state.look === g.hit && Math.hypot(l.x - spot.x, l.z - spot.z) < 0.3); };
   const { receive } = adventure, strikes = (at: { x: number; z: number }) => receive.call(adventure, leader, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(at.x - leader.x, at.z - leader.z), seen: now } });
   heard = (a, p, id) => { if (a !== adventure) return; const foe = id === undefined ? undefined : impsIn(adventure).get(id), key = foe ? `${foe.kind} ${foe.rank}` : 'other'; by[key] = Math.round(((by[key] ?? 0) + blow / healthOf(adventure, p).most) * 1000) / 1000; };
@@ -106,7 +111,11 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
     if (foes.some(f => f.target !== null)) still = now;
     if (!pulled && stage && foes.some(f => f.target !== null)) { pulled = true; stage.sendAll(); }
     if (stage && now - Math.max(since, still) > LOST_FOR) { end = 'stuck'; seconds = t / 1000; break; }
-    if (stage && isle && !isDown(adventure, leader) && !back[lead]) {
+    const tired = PAUSE && isle && !foes.some(f => f.target !== null) ? players.filter(p => !isDown(adventure, p) && healthOf(adventure, p).health < healthOf(adventure, p).most * PAUSE) : [];
+    if (tired.length) {
+      since = now; guide.leads = null; paused += STEP_MS;
+      if (WAY === 'berries' && now - still > WAIT * 1000) for (const p of tired) { const hero = healthOf(adventure, p) as { health: number; most: number }, was = hero.health / hero.most, is = rested(was, WAIT + STEP_MS / 1000, hero.most); berries += berriesFor(was, is, hero.most); hero.health = is * hero.most; }
+    } else if (stage && isle && !isDown(adventure, leader) && !back[lead]) {
       const next = () => { goal++; since = now; if (plan[goal] && !('calm' in plan[goal]!)) { const missed = plan.findIndex((g, n) => n < goal && 'calm' in g && isThere(g)); if (missed >= 0) goal = missed; } if (say) console.log(`   ${(t / 1000).toFixed(0)} s: goal ${goal} of ${plan.length}, ${stage.foesHere.length} left`); }, at = plan[goal], slow = now - since > 45_000;
       guide.leads = null;
       if (lives > 1 && via < ways.length) { const to = onIsle(isle, ways[via]!.go); guide.leads = to; if (gap(to) < 1.3 || now - viaSince > 8000) { via++; viaSince = now; } since = now; }
@@ -138,5 +147,5 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
   const spotOf = (p: { x: number; z: number }) => (isle ? [sideOf(isle, p), upOf(isle, p)] : [p.x, p.z]).map(n => n.toFixed(1)).join(',');
   if (say && stage) console.log(`   ${(stage as { says?: string }).says}; ${[...adventure.thingsOf('landmark')].filter(l => String(l.state.look).startsWith('ice')).map(l => `${l.state.look} ${l.state.worn ?? 0}`).join(', ')}`);
   if (say) console.log(`   ${end}, goal ${goal}, left: ${alive().map(f => `${f.kind}${f.rank} ${f.state} ${spotOf(f)}${f.returning ? ' going home' : ''}`).join(', ')}; leader ${lead + 1}, at ${players.map(spotOf).join(' ')}`);
-  return { end, seconds, falls, lost: lost.map(n => Math.round(n * 100) / 100), healed: healed.map(Math.round), left: Math.round(has / Math.max(1, had) * 1000) / 1000, by };
+  return { end, seconds, paused: paused / 1000, berries: berries / members.length, falls, lost: lost.map(n => Math.round(n * 100) / 100), healed: healed.map(Math.round), left: Math.round(has / Math.max(1, had) * 1000) / 1000, by };
 }

@@ -1,7 +1,7 @@
 // Draws the bag pictures of items from their own shapes, with the game's light and lines. paint.mjs opens it.
 import * as THREE from 'three';
 import type { ItemId } from '../../src/rules/items';
-import { INK_VALUES, inkFill, inkGlow, inkLine } from '../../src/client/view/ink';
+import { INK_VALUES, inkDream, inkFill, inkGlow, inkLine } from '../../src/client/view/ink';
 import { ITEM_SHAPES } from '../../src/client/view/items';
 import { handLantern } from '../../src/client/view/furniture';
 import { lilyPail, pail } from '../../src/client/view/planter';
@@ -12,6 +12,7 @@ import { MATERIALS } from '../../src/client/makings/matter';
 import { roseOf } from '../../src/client/rose';
 import { remade } from '../../src/client/view/gear/remade';
 import { POSES } from './poses';
+import { GEAR_ITEMS, GEAR_RECIPES } from '../../src/rules/gear-items';
 
 /** What has a picture in the bag's style although it is no item. */
 const OTHERS: Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }> = { 'lent-lantern': () => handLantern(true) };
@@ -20,7 +21,7 @@ const SIZE = 256, BIG = 4, ROOM = 0.93;
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true, premultipliedAlpha: true });
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // The shaders have already made them screen colors.
 renderer.setSize(SIZE * BIG, SIZE * BIG, false); renderer.setClearColor(0, 0);
-const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50), fill = inkFill(), glow = inkGlow(), line = inkLine(), clear = new THREE.MeshBasicMaterial({ colorWrite: false }), chalk = inkLine();
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50), fill = inkFill(), dream = inkDream(1), glow = inkGlow(), line = inkLine(), clear = new THREE.MeshBasicMaterial({ colorWrite: false }), chalk = inkLine();
 chalk.fragmentShader = chalk.fragmentShader.replace(/void main\(\) \{[^]*$/, 'void main() { o = vec4(1.); }');
 
 /** Pictures of an item that looks different at times, by the name of their file. */
@@ -34,7 +35,7 @@ const shapeOf = (item: ItemId) => (OTHERS[item] ?? MORE[item] ?? ITEM_SHAPES[ite
 /** `outlined`: only white lines, for a recipe that nobody has made yet. */
 function draw(item: ItemId, outlined: boolean, /** Lying flat with its handle on the left, for the patchwork. */ flat = false): string {
   const { solid, glow: bright } = shapeOf(item), { turn = [0, 0, 0], from = 0.3 } = POSES[item] ?? POSES[item.split('-')[0] as ItemId] ?? {}, group = new THREE.Group(), scene = new THREE.Scene();
-  for (const [shape, paint] of [[solid, fill], [bright, glow]] as const) if (shape) group.add(new THREE.Mesh(shape, outlined ? clear : paint), new THREE.Mesh(shape, outlined ? chalk : line));
+  for (const [shape, paint] of [[solid, item === 'moonwood_lantern' ? dream : fill], [bright, glow]] as const) if (shape) group.add(new THREE.Mesh(shape, outlined ? clear : paint), new THREE.Mesh(shape, outlined ? chalk : line));
   group.rotation.set(flat ? 0 : turn[0], flat ? 0.2 : turn[1], flat ? -Math.PI / 2 : turn[2], 'ZXY'); scene.add(group); group.updateMatrixWorld(true);
   camera.position.set(0, Math.sin(from), Math.cos(from)).multiplyScalar(10); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
   // As big as fits.
@@ -58,3 +59,5 @@ function draw(item: ItemId, outlined: boolean, /** Lying flat with its handle on
   return from2.toDataURL('image/webp', 0.9);
 }
 Object.assign(window, { draw, weigh: (item: ItemId) => { const t = performance.now(), { solid, glow } = shapeOf(item); return [Math.round(performance.now() - t), ((solid?.index?.count ?? 0) + (glow?.index?.count ?? 0)) / 3]; } });
+
+Object.assign(window, { all: [GEAR_ITEMS, GEAR_RECIPES] });

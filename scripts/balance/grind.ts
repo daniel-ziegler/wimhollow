@@ -7,7 +7,7 @@ import { KITS } from '../../src/client/allies/kits';
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import { WALK_SPEED } from '../../src/rules/config';
 import { nextNight, ROUND_MS } from '../../src/rules/daytime';
-import { densOf, HERO } from '../../src/rules/features/combat';
+import { densOf } from '../../src/rules/features/combat';
 import type { Den } from '../../src/rules/features/dens';
 import { STRONGHOLD } from '../../src/rules/features/hunts';
 import type { ImpKind } from '../../src/rules/features/kinds';
@@ -24,6 +24,7 @@ import { isPatch } from '../../src/rules/patchwork';
 import { LANDS, WORLDS } from '../../src/rules/lands';
 import { World } from '../../src/rules/world';
 import { fight, GEAR, mean, quiet, random } from './camp-fight';
+import { rested, restFor } from './resting';
 
 const { WHO = 'good', SEED = '1', FIRST = '10' } = process.env, PEOPLE = 4, AROUND = 1.25, PAUSE = 1.5, SPARE = 0.15, NIGHT = ROUND_MS / 1000;
 const AWAKE = WHO === 'good' ? 0.8 : 0.5, ROLES = ['Tank', 'Healer', 'Sword', 'Archer'] as const;
@@ -31,8 +32,8 @@ const AWAKE = WHO === 'good' ? 0.8 : 0.5, ROLES = ['Tank', 'Healer', 'Sword', 'A
 const CAMPS = { count: 1, xp: 350, late: 550, seconds: 150 + 90 };
 /** What the best boards need on top of the good ones of level 10 (best_tank and so on in feel-try.ts). */
 const BEST: Record<(typeof ROLES)[number], ItemId[]> = {
-  Tank: ['lightning_patch', 'quick_feather', 'life_patch', 'full_moon', 'bramble_thorn', 'acorn_rattle'], Healer: ['hand_mirror', 'tinderbox', 'lightning_patch', 'bramble_thorn'],
-  Sword: ['lucky_penny', 'bramble_thorn', 'seedling'], Archer: ['pinwheel', 'fairy_ring', 'gem_heart', 'quilted_heart', 'puffcap'],
+  Tank: ['greater_lightning', 'quick_feather', 'life_patch', 'full_moon', 'bramble_thorn', 'acorn_rattle'], Healer: ['greater_life', 'hand_mirror', 'tinderbox', 'lightning_patch', 'bramble_thorn'],
+  Sword: ['greater_fire', 'lucky_penny', 'bramble_thorn', 'seedling'], Archer: ['greater_lightning', 'pinwheel', 'fairy_ring', 'gem_heart', 'quilted_heart', 'puffcap'],
 };
 const recipeOf = (item: ItemId) => recipesOf(true).find(id => RECIPES[id].makes === item);
 const WORTH: Record<string, number> = { pale_silk: 1, blue_silk: 4, violet_silk: 16, golden_silk: 64 };
@@ -80,7 +81,6 @@ const fought = (h: Home) => {
   return had;
 };
 let at: { x: number; z: number } = homes[0]!.den, health = 1, camped = -1, hunted = 0;
-const restFor = (part: number) => (part <= 0 ? 0 : HERO.rest / 1000 + part / HERO.heals * HERO.heal / 1000);
 function camps() { const night = Math.floor(t / NIGHT); if (night === camped) return; camped = night; t += CAMPS.count * CAMPS.seconds; earn(CAMPS.count * (level >= 9 ? CAMPS.late : CAMPS.xp)); }
 function hunt(until: () => boolean, most: number) {
   const end = t + most;
@@ -90,12 +90,12 @@ function hunt(until: () => boolean, most: number) {
     for (const home of homes) {
       const way = Math.hypot(home.den.x - at.x, home.den.z - at.z); if (way > 160) continue;
       const f = fought(home); if (f.hurt > 0.85) continue;
-      const there = Math.max(t + way * AROUND / WALK_SPEED, due.get(home.den) ?? 0, t + restFor(Math.min(1, f.hurt + SPARE) - health)), worth = home.xp / (there - t + f.seconds + PAUSE);
+      const there = Math.max(t + way * AROUND / WALK_SPEED, due.get(home.den) ?? 0, t + restFor(health, Math.min(1, f.hurt + SPARE))), worth = home.xp / (there - t + f.seconds + PAUSE);
       if (worth > worthy) { worthy = worth; best = home; when = there; }
     }
     if (!best) { say('nothing left to hunt'); t += 60; continue; }
     const f = fought(best), was = t;
-    health = Math.max(0, Math.min(1, health + Math.max(0, when - t - HERO.rest / 1000) * HERO.heals / (HERO.heal / 1000)) - f.hurt); t = when + f.seconds + PAUSE; hunted += t - was; at = best.den; clock = 1e12 + t * 1000;
+    health = Math.max(0, rested(health, when - t) - f.hurt); t = when + f.seconds + PAUSE; hunted += t - was; at = best.den; clock = 1e12 + t * 1000;
     due.set(best.den, dens.isCamp(best.den) ? nextNight(t * 1000) / 1000 : t + dens.backOf(best.den) / 1000);
     earn(best.xp);
     for (const foe of best.foes) { beaten++; for (const one of people) { trickle(adventure, one.p); for (const s of silkFor(adventure, one.p, tierOf(foe.rank), levelOfChampion(foe.rank), best.strong ? STRONGHOLD.silk : 1)) one.silk += WORTH[s]!; } }

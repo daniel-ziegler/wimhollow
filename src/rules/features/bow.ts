@@ -5,6 +5,7 @@ import type { Player } from '../world';
 import type { ItemId } from '../items';
 import { ABILITIES, type Ability } from './abilities';
 import { buildOf, type Element, type SlotBuild } from './build';
+import { twiceOf } from './way-numbers';
 import { BROKEN, CASTS, enemiesNear, flurry, foesIn, grandOf, impsIn, isDown, moveIn, STRUCK, SWUNG, WEAPONS, weaponOf, wield, type Foe, type WeaponName } from './combat';
 import type { Feature } from './feature';
 import type { Pull } from './gather';
@@ -45,7 +46,7 @@ export function volleyOf(weapon: WeaponName, move: number): Volley {
 }
 /** The last shot of a bow's combo. */
 const LAST = WEAPONS.willow_bow.moves.length - 1;
-/** The Silver Crossbow. last: which move is the huge bolt. wide: how far it bursts, in tiles, and part: how much of its damage that does to the others. */
+/** The Rose Quartz Crossbow. last: which move is the huge bolt. wide: how far it bursts, in tiles, and part: how much of its damage that does to the others. */
 export const HUGE = { last: WEAPONS.emberwood_crossbow.moves.length - 1, wide: 2, part: 0.8 };
 
 type Enemy = Imp | Foe;
@@ -65,28 +66,27 @@ export type BowNews =
 /** What arrows that were loosed together share, so that three of them don't do three times the damage to one enemy. */
 interface Shot { hits: Map<Enemy, number>; move: number; swung: boolean }
 interface Bursts { wide: number; part: number }
-interface Arrow { id: number; by: Player; x: number; z: number; dir: number; left: number; damage: number; again: number; shot: Shot; hit: Set<Enemy>; until: number; state: 'flies' | 'lies' | 'stuck'; /** How many more it goes through. */ through: number; push: number; /** Instead of the usual. */ stagger: number | null; heavy: boolean; in: Enemy | null; /** It bursts where it ends: so far, in tiles, and with this part of its damage. */ bursts: Bursts | null; /** From a right click. */ right: boolean; /** One of the Emberwood Greatbow. */ great: Great | null }
-/** harder: how much more it does for each one that it has gone through. most: for so many of them. sees: beyond so many tiles from whoever shot it, it only hits those who are fighting somebody already, or one arrow would wake half of the land and people could beat enemies that never answer. wake: so far beside its way it draws everyone in behind it, in tiles. */
-export interface Great { harder: number; most: number; sees: number; wake: number }
+export interface Arrow { id: number; by: Player; x: number; z: number; dir: number; left: number; damage: number; again: number; shot: Shot; hit: Set<Enemy>; until: number; state: 'flies' | 'lies' | 'stuck'; /** How many more it goes through. */ through: number; push: number; /** Instead of the usual. */ stagger: number | null; heavy: boolean; in: Enemy | null; /** It bursts where it ends: so far, in tiles, and with this part of its damage. */ bursts: Bursts | null; /** From a right click. */ right: boolean; /** One of the Emberwood Greatbow. */ great: boolean }
 interface State { arrows: Arrow[]; later: { at: number; by: Player; /** Which way, where the browser said so shortly before. */ aim?: number; run: (aim?: number) => void }[]; next: number; /** Where people aim now with a right click that shoots several times. */ aims: Map<Player, number> }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { arrows: [], later: [], next: 1, aims: new Map() }).get(adventure)!;
 const tell = (adventure: Adventure, news: BowNews) => adventure.news('bow', news as unknown as Note);
 const tenth = (n: number) => Math.round(n * 10) / 10;
 const alive = (adventure: Adventure, who: Enemy) => ('kind' in who ? who.hp > 0 && who.state !== 'dead' && impsIn(adventure).has(who.id) : foesIn(adventure).has(who));
-export const might = (adventure: Adventure, player: Player, piece: SlotBuild | null | undefined) => (piece ? piece.stronger * (piece.twice ? 1.5 : 1) : 1) * glowOf(adventure, player);
+export const might = (adventure: Adventure, player: Player, piece: SlotBuild | null | undefined) => (piece ? piece.stronger * twiceOf(piece.twice) : 1) * glowOf(adventure, player);
 
-export function loose(adventure: Adventure, player: Player, dirs: readonly number[], what: { damage: number; again: number; reach: number; move: number; kind: Extract<BowNews, { t: 'shot' }>['kind']; element: Element | null; through?: number; push?: number; stagger?: number; heavy?: boolean; great?: Great; bursts?: Bursts; right?: true; /** It is one more of the same press, which counted as the end of a combo already. */ more?: boolean; /** All of them go the same way, this far apart. */ beside?: number }) {
+export function loose(adventure: Adventure, player: Player, dirs: readonly number[], what: { damage: number; again: number; reach: number; move: number; kind: Extract<BowNews, { t: 'shot' }>['kind']; element: Element | null; through?: number; push?: number; stagger?: number; heavy?: boolean; great?: true; bursts?: Bursts; right?: true; /** It is one more of the same press, which counted as the end of a combo already. */ more?: boolean; /** All of them go the same way, this far apart. */ beside?: number }) {
   const state = stateOf(adventure), { land } = adventure, shot: Shot = { hits: new Map(), move: what.move, swung: !!what.more };
   const arrows = dirs.map((dir, i): Arrow => {
     const aside = (i - (dirs.length - 1) / 2) * (what.beside ?? 0), x = player.x + Math.cos(dir) * aside, z = player.z - Math.sin(dir) * aside;
     // Walls and trunks don't move, so everyone knows from the start where it comes down.
     let far = 0;
     while (far < what.reach && !land.stopsShot(x + Math.sin(dir) * (far + 0.1), z + Math.cos(dir) * (far + 0.1), 0.06, !!what.great)) far += 0.1;
-    return { id: state.next++, by: player, x, z, dir, left: far, damage: what.damage, again: what.again, shot, hit: new Set(), until: 0, state: 'flies', through: what.through ?? 0, push: what.push ?? 0, stagger: what.stagger ?? null, heavy: !!what.heavy, in: null, bursts: what.bursts ?? null, right: !!what.right, great: what.great ?? null };
+    return { id: state.next++, by: player, x, z, dir, left: far, damage: what.damage, again: what.again, shot, hit: new Set(), until: 0, state: 'flies', through: what.through ?? 0, push: what.push ?? 0, stagger: what.stagger ?? null, heavy: !!what.heavy, in: null, bursts: what.bursts ?? null, right: !!what.right, great: !!what.great };
   });
   state.arrows.push(...arrows);
   tell(adventure, { t: 'shot', by: player.id, arrows: arrows.map(a => [a.id, round(a.x), round(a.z), round(a.dir), round(a.left)] as const), lies: BOW.fades, kind: what.kind, element: what.element, ...(what.heavy && { heavy: true }), ...(what.through && { through: what.through }) });
+  return arrows;
 }
 
 CASTS.willow_bow = CASTS.ramhorn_bow = CASTS.emberwood_crossbow = CASTS.emberwood_greatbow = (adventure, player, _at, quick, dir, move, into) => {
@@ -95,12 +95,12 @@ CASTS.willow_bow = CASTS.ramhorn_bow = CASTS.emberwood_crossbow = CASTS.emberwoo
   state.later.push({ at: adventure.now + (contact - into) / quick, by: player, run: (aimed = dir) => {
     const dir = aimed, { weapon } = buildOf(adventure, player).slots, power = might(adventure, player, weapon) * grand.power, { damage, push, stagger, reach: own = WEAPONS[name].reach } = moveIn(name, move), { ways, again, beside, kind, through, heavy } = volleyOf(name, move), reach = own * (weapon?.bigger ?? 1) * grand.reach, element = weapon?.element ?? null;
     if (weaponOf(wornBy(adventure, player)) !== name) return;
-    loose(adventure, player, ways.map(a => dir + a), { damage: damage * power, again, reach, move, kind, element, beside, ...(through && { through }), ...(push && { push, stagger }), heavy, ...(name === 'emberwood_greatbow' && { great: { ...GREAT, wake: 0 } }), ...(name === 'emberwood_crossbow' && move === HUGE.last && { bursts: { wide: HUGE.wide * (weapon?.bigger ?? 1) * grand.reach, part: HUGE.part } }) });
+    loose(adventure, player, ways.map(a => dir + a), { damage: damage * power, again, reach, move, kind, element, beside, ...(through && { through }), ...(push && { push, stagger }), heavy, ...(name === 'emberwood_greatbow' && { great: true }), ...(name === 'emberwood_crossbow' && move === HUGE.last && { bursts: { wide: HUGE.wide * (weapon?.bigger ?? 1) * grand.reach, part: HUGE.part } }) });
   } });
 };
 
-/** The Emberwood Greatbow, see greatbow.ts. */
-export const GREAT: Great = { harder: 0.2, most: 5, sees: 12, wake: 2.6 };
+/** The Emberwood Greatbow, see greatbow.ts. harder: how much more an arrow does for each one that it has gone through. most: for so many of them. sees: beyond so many tiles from whoever shot it, it only hits those who are fighting somebody already, or one arrow would wake half of the land and people could beat enemies that never answer. */
+export const GREAT = { harder: 0.2, most: 5, sees: 12 };
 /** Where somebody aims by now with a right click that follows the mouse. It is forgotten as they begin one. */
 export const aimedBy = (adventure: Adventure, player: Player) => stateOf(adventure).aims.get(player);
 export const aimsAnew = (adventure: Adventure, player: Player) => { const state = stateOf(adventure); state.aims.delete(player); state.later = state.later.filter(l => l.by !== player); };
@@ -128,7 +128,7 @@ BROKEN.push((adventure, player) => { const state = stateOf(adventure), had = sta
 
 /** An arrow on its way out meets somebody and stays in them. */
 function strike(adventure: Adventure, a: Arrow, who: Enemy, pulls?: Pull) {
-  const n = a.shot.hits.get(who) ?? 0, damage = tenth(a.damage * (n ? a.again : 1) * (a.great ? 1 + Math.min(a.great.most, a.hit.size) * a.great.harder : 1)), { move } = a.shot, player = a.by;
+  const n = a.shot.hits.get(who) ?? 0, damage = tenth(a.damage * (n ? a.again : 1) * (a.great ? 1 + Math.min(GREAT.most, a.hit.size) * GREAT.harder : 1)), { move } = a.shot, player = a.by;
   a.hit.add(who); a.shot.hits.set(who, n + 1);
   tell(adventure, { t: 'pierced', by: player.id, x: round(who.x), z: round(who.z), dir: round(a.dir), n: n + 1 });
   dealsAs(a.right ? 'ability' : 'swing', () => { wield(adventure, player, who, a.dir, { damage, stagger: a.stagger ?? (n ? 2 : 5), push: a.push, still: !pulls, ...(pulls && { pulls }) }); });
@@ -142,16 +142,20 @@ function strike(adventure: Adventure, a: Arrow, who: Enemy, pulls?: Pull) {
   if (first) for (const heard of SWUNG) heard(adventure, { player, damage, dir: a.dir, move });
   burst(adventure, a, who);
 }
-/** An arrow of the Emberwood Greatbow goes on through everybody. With a wake it also draws in whoever stands beside its way, once it has passed them, so that they stand in one line for the next. */
-function greatly(adventure: Adventure, a: Arrow, { sees, wake }: Great) {
-  const far = Math.hypot(a.x - a.by.x, a.z - a.by.z) > sees, sin = Math.sin(a.dir), cos = Math.cos(a.dir);
-  const meets = (o: Enemy) => !a.hit.has(o) && alive(adventure, o) && (!far || ('kind' in o ? o.target !== null : (o.left ?? 1) < 1));
-  for (const who of enemiesNear(adventure, a, BOW.heavy.wide)) if (meets(who)) strike(adventure, a, who);
-  if (wake) for (const who of enemiesNear(adventure, a, wake)) {
-    const dx = who.x - a.x, dz = who.z - a.z, off = dx * cos - dz * sin;
-    if ('kind' in who && meets(who) && dx * sin + dz * cos <= 0 && (who.x - a.by.x) * sin + (who.z - a.by.z) * cos > 0) strike(adventure, a, who, { way: a.dir - Math.sign(off) * Math.PI / 2, tiles: Math.abs(off) });
-  }
+/** Whom an arrow of the Emberwood Greatbow, or the roots behind it, may hit so far from whoever shot it. */
+const minds = (who: Enemy, far: number) => far <= GREAT.sees || ('kind' in who ? who.target !== null : (who.left ?? 1) < 1);
+/** An arrow of the Emberwood Greatbow goes on through everybody. */
+function greatly(adventure: Adventure, a: Arrow) {
+  const far = Math.hypot(a.x - a.by.x, a.z - a.by.z);
+  for (const who of enemiesNear(adventure, a, BOW.heavy.wide)) if (!a.hit.has(who) && alive(adventure, who) && minds(who, far)) strike(adventure, a, who);
 }
+/** Everyone beside the way of such an arrow, from where it left to where it ended. */
+export function besideWay(adventure: Adventure, { x, z, dir, far }: { x: number; z: number; dir: number; far: number }, wide: number): Enemy[] {
+  const sin = Math.sin(dir), cos = Math.cos(dir), on = (o: Enemy) => (o.x - x) * sin + (o.z - z) * cos;
+  return enemiesNear(adventure, { x: x + sin * far / 2, z: z + cos * far / 2 }, far / 2 + wide).filter(o => alive(adventure, o) && on(o) > 0 && on(o) < far + 0.5 && Math.abs((o.x - x) * cos - (o.z - z) * sin) <= wide && minds(o, on(o)));
+}
+/** The roots of such an arrow drag somebody along. Whom the arrow hit already stands on its way, and isn't hurt again. */
+export const drag = (adventure: Adventure, a: Arrow, who: Enemy, pulls: Pull) => { if (alive(adventure, who) && !a.hit.has(who)) strike(adventure, a, who, pulls); };
 /** Whoever stands around the end of its way gets a part of it. met: who has had all of it. */
 function burst(adventure: Adventure, a: Arrow, met: Enemy | null) {
   if (!a.bursts) return;
@@ -183,7 +187,7 @@ export const bow: Feature = {
       if (a.state === 'flies') {
         for (let go = (a.heavy ? BOW.heavy.speed : BOW.speed) / 20; go > 0 && a.left > 0 && a.state === 'flies'; go -= PART) {
           const part = Math.min(PART, go, a.left); a.x += Math.sin(a.dir) * part; a.z += Math.cos(a.dir) * part; a.left -= part;
-          if (a.great) { greatly(adventure, a, a.great); continue; }
+          if (a.great) { greatly(adventure, a); continue; }
           const who = enemiesNear(adventure, a, a.heavy ? BOW.heavy.wide : BOW.wide).find(o => !a.hit.has(o) && alive(adventure, o));
           if (who) strike(adventure, a, who);
         }

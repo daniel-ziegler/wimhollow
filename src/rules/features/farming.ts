@@ -55,7 +55,7 @@ const ROOM = 0.42, THING_GAP = 1.1, LOW_GAP = 0.8, SPAWN_ROOM = 2;
 type Room = (at: Spot) => boolean;
 /** What there is to look at for one spot, worked out once. */
 function roomOn(land: Land, people: readonly Spot[]): Room {
-  const things = [...land.things.values()], closed = keepOut({ land }), start = arrivalOn(land.map), { boss, arena, mantis } = land.map;
+  const things = [...land.things.values()].filter(t => !t.state.free), closed = keepOut({ land }), start = arrivalOn(land.map), { boss, arena, mantis } = land.map;
   const near = (a: Spot, b: Spot, gap: number) => Math.hypot(a.x - b.x, a.z - b.z) < gap;
   return at => spotFor(land, people, 'planter', at.x, at.z) !== null && land.isFree(at.x, at.z, ROOM) && !near(at, start, SPAWN_ROOM)
     && ![boss, arena, mantis].some(open => open && near(open, at, open.radius + ROOM)) && !closed.some(c => near(c, at, c.radius + ROOM))

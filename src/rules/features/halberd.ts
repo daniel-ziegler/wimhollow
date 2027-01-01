@@ -6,18 +6,19 @@ import { clamp, round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import type { Element, SlotBuild } from './build';
+import { twiceOf } from './way-numbers';
 import { cleave, enemiesNear, isDown, special, STRUCK, SWUNG, toss, weaponOf, WEAPONS, wield, type Foe } from './combat';
 import type { Feature } from './feature';
 import { pullOf } from './gather';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { wrap, type Imp } from './imps';
-import { kindOf } from './kinds';
+import { comesAlong, kindOf } from './kinds';
 import { endOf } from './kinds/thrown';
 import { passes } from './twirl';
 
-/** Distances in tiles, times in milliseconds. wait: the cooldown. reach: how far away the hook catches somebody, and aside: how far beside the way they look, in radians. swings: how long the turn takes. holds: how far away the one on the hook is meanwhile. ahead: where it ends in front of them. lands: how many times the damage of the turn the one on the hook takes as it lands, and catches: the same as it is caught. dizzy: how long it lies there. */
-export const HOOK_IN = { wait: 8000, reach: 3.7, aside: 0.8, swings: 620, holds: 2.2, ahead: 1.75, catches: 0.25, lands: 0.6, dizzy: 1000 };
+/** Distances in tiles, times in milliseconds. wait: the cooldown. reach: how far away the hook catches somebody, and aside: how far beside the way they look, in radians. swings: how long the turn takes, and heavy: how fast it sets off, where 1 is as fast as on average. holds: how far away the one on the hook is meanwhile. ahead: where it ends in front of them. lands: how many times the damage of the turn the one on the hook takes as it lands, and catches: the same as it is caught. dizzy: how long it lies there. */
+export const HOOK_IN = { wait: 8000, reach: 4, aside: 0.8, swings: 430, heavy: 0.3, holds: 2.2, ahead: 1.75, catches: 0.25, lands: 0.6, dizzy: 1000 };
 export type HalberdNews =
   /** The hook goes in, and the turn begins. who: the one on it, or null. x, z: where it lands. off: where it stood beside the way they look, in radians, and gap: how far away. */
   | { t: 'hook'; by: number; dir: number; ms: number; ends: number; who: number | null; x: number; z: number; off: number; gap: number; element: Element | null }
@@ -27,13 +28,13 @@ const TURN = Math.PI * 2;
 /** The turn begins a little beside the way they look, so that whoever stands in front is met at once. */
 const BEGINS = -0.7;
 /** Which way the hook points so many milliseconds into the turn, from the way they looked. It sets off heavily and is fastest near its end. */
-export const hookWay = (ms: number, from = BEGINS): number => { const q = clamp(ms / HOOK_IN.swings); return from + (TURN - from) * (0.45 * q + 0.55 * q * q); };
+export const hookWay = (ms: number, from = BEGINS): number => { const q = clamp(ms / HOOK_IN.swings); return from + (TURN - from) * (HOOK_IN.heavy * q + (1 - HOOK_IN.heavy) * q * q); };
 
 interface Turn { at: number; dir: number; dashes: number; was: number; who: Imp | null; to: { x: number; z: number }; way: number; damage: number; power: number; met: Set<Imp | Foe>; element: Element | null }
 const turns = new WeakMap<Adventure, Map<Player, Turn>>();
 const turnsIn = (adventure: Adventure) => turns.get(adventure) ?? turns.set(adventure, new Map()).get(adventure)!;
 const tell = (adventure: Adventure, news: HalberdNews) => adventure.news('halberd', news as unknown as Note);
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * twiceOf(piece.twice) * glowOf(adventure, player);
 const LAST = WEAPONS.nightglass_halberd.moves.length - 1;
 
 const hook: Ability = {
@@ -81,7 +82,7 @@ export const halberd: Feature = {
       const all = cleave(adventure, player, reach, (other, way) => {
         if (other === who || met.has(other) || met.size >= most || !passes(way - dir, was, is)) return null;
         met.add(other);
-        const pulls = 'kind' in other ? pullOf(player, dir, Math.hypot(to.x - player.x, to.z - player.z), other, kindOf(other).power?.pushed) : null;
+        const pulls = 'kind' in other ? pullOf(player, dir, Math.hypot(to.x - player.x, to.z - player.z), other, comesAlong(other)) : null;
         return { damage: damage * power, stagger, push, ...(pulls && { pulls }) };
       });
       for (const struck of all) for (const heard of STRUCK) heard(adventure, { ...struck, move: 0 });

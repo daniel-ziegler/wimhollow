@@ -1,6 +1,7 @@
 // What a swing does to the land around it: the air it moves bends grass and flowers, trees shudder and lose leaves, bushes toss, stone gives sparks.
 // Every browser works it out by itself from the swings it draws anyway, so nothing of this is sent or saved, and the rules know nothing about it.
 import { kinOf, moveIn, WEAPONS, type Kin, type Weapon, type WeaponName } from '../../../rules/features/combat';
+import { TOLL } from '../../../rules/features/tiers';
 import { wrap } from '../../../rules/features/imps';
 import { GRANDS, type AreaId } from '../../../rules/areas-map';
 import type { Scenery, SceneryKind } from '../../../rules/map';
@@ -25,6 +26,7 @@ import type { Bits, Turning } from './bits';
 import type { Cuts, CutLook } from './cuts';
 import { type BlowSparks, HOT } from './blow-sparks';
 import { LASTS } from './dash';
+import { Splashes, type Splashing } from './splash';
 
 /** What things are made of, as far as a blow can tell. */
 export const MADE_OF: Record<SceneryKind, Matter | null> = { oak: 'wood', hollowtree: 'wood', pine: 'wood', vine: null, bush: 'leaves', rock: 'stone', boulder: 'stone', well: 'stone', mushroom: 'mushroom', odd: 'mushroom', grand: null };
@@ -42,7 +44,6 @@ const MARKS_OF: { readonly [L in LandmarkLook]?: Matter } = { stakes: 'wood', ba
 const matterOf = ({ kind, state }: Thing): Matter | null => (kind === 'bramble' && state.open || state.gone ? null : kind === 'landmark' ? MARKS_OF[state.look as LandmarkLook] ?? null : THINGS_OF[kind] ?? null);
 const { woods, stones, plums, pinks } = COLORS, { leaves, hollow } = STYLE;
 /** A petal of a flower on the ground, no larger than those that grow there. */
-const PETAL = { ...PIECES.leaf, size: [0.04, 0.06] as const };
 const DUST = [0xe6d9ba], FRESH = [0xcfe07c, ...leaves.slice(0, 2)], CHIPS = [woods[3], woods[2], 0xf0d2a0], DARK_CHIPS = [0xd9a9a0, 0xa67bb6, 0x7f5a99], GRIT = [stones[2], stones[3], stones[1]], SNOW = [0xffffff, 0xe4ecf8], SPORES = [pinks[3], plums[3], 0xfff3c0];
 
 /** How hard each weapon strikes what stands around, how wide its wind is beyond its reach, in tiles, and how long your own swing halts in wood, in milliseconds. */
@@ -54,19 +55,18 @@ const SMASH = 1.6; // how much harder the sword's last cut strikes
 const GUST = 14;
 /** The wind of a dash, milder than a blade's: how strong next to a full gust, how far to each side, and how near something has to be to sway, both in tiles. hard: next to a cut of the sword.
  * petals and blades: the share of flowers and of grass that lose one, and the most of both in one dash. */
-const DASHES = { wind: 0.9, wide: 1.35, near: 0.6, hard: 0.4, petals: 0.35, blades: 0.05, most: 12 };
+const DASHES = { wind: 0.9, wide: 1.35, near: 0.6, hard: 0.4, petals: 0.35, blades: 0.07, most: 12 };
 /** Where a blade strikes water: this share of the way from the hand to its tip, both from the middle of the body in tiles. HEAD: how far from the body the head of a hammer comes down, at least. ONE_BLOW: milliseconds in which all splashes are of the same blow. */
-const HAND = 0.35, STRIKES = 2 / 3, HEAD = 1.4, ONE_BLOW = 140;
+const HAND = 0.35, STRIKES = 2 / 3, ONE_BLOW = 140;
+export const HEAD = 1.4;
 /** How long a ring of wind runs, in milliseconds. */
 const RING = 260;
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
 /** From this power on a ring comes from something heavy, which leaves the grass flat behind, over this share of its reach. */
 const HEAVY = 1.1, FLAT = 0.5;
-/** The most bits of plants that a blow without an element takes along. */
-const CUT = 3;
-/** What flies up where a blade goes through water. */
-const WATER = [0xe2f6e8, 0xb9e4dc, 0x70c0ac];
+/** How many bits of plants a stab or a slam without an element takes along, and in how many places a cut does for each radian of its way. */
+const CUT = 4, SWEPT = 2.2;
 /** Steam: pale puffs that rise slowly, few of them. */
 const STEAM = { ...PIECES.dust, up: [0.9, 1.5], life: [0.55, 0.95], size: [0.1, 0.19], drag: 1.6 } as const, PALE_STEAM = [0xf4f8f8, 0xdfeaec];
 /** What hangs in wet leaves and on wet wood falls once, and needs this long to gather again, in milliseconds. */
@@ -118,15 +118,18 @@ const LEAVES: Record<Element, { piece?: Partial<Piece>; fast?: number; turns?: T
 const CHARS: { readonly [E in Element]?: number } = { fire: 1, lightning: 0.55, shadow: 0.35 };
 
 interface At { x: number; z: number }
+/** What a blow throws up out of water, and how far its rings run, in tiles. */
+type Wet = Omit<Splashing, 'x' | 'z' | 'dir'> & { rings: number };
 interface Ring extends At { at: number; far: number; power: number; es: readonly Element[]; was: number; bushes: Target[]; /** Whether somebody else made it. */ quiet: boolean }
 /** Something that a blow can meet: part of the land, or a thing that people built or planted. For a wall, x and z are the point of it that is nearest. */
 interface Target extends At { id: string; radius: number; what: Matter; size: number; item?: Scenery; thing?: Thing }
 
 export class Stir {
   land: ForestView | null = null;
+  readonly splashes: Splashes;
   private rings: Ring[] = [];
   /** What each person's swing has struck already. */
-  private readonly done = new Map<number, { swing: Swing; struck: Set<string>; hard: boolean; /** It goes straight ahead. */ stab: boolean; /** How many bits of plants it tore off. */ torn: number; drag: Drag | null; /** What the blade has gone into, and where bits come off while it drags there. */ cut: Set<string>; path: { points: { at: Vector3; out: Vector3 }[]; what: Matter; from: number; to: number; bits: number } | null }>();
+  private readonly done = new Map<number, { swing: Swing; struck: Set<string>; hard: boolean; /** It goes straight ahead. */ stab: boolean; /** How many bits of plants it tore off. */ torn: number; /** How far a cut is on its way to the next bits of grass, from 0 to 1. */ mown: number; drag: Drag | null; /** What the blade has gone into, and where bits come off while it drags there. */ cut: Set<string>; path: { points: { at: Vector3; out: Vector3 }[]; what: Matter; from: number; to: number; bits: number } | null }>();
 
   /** Who is dashing: since when, where they were a picture ago, and what they brushed past already. */
   private readonly dashes = new Map<number, { at: number; was: At | null; struck: Set<string>; lost: number }>();
@@ -140,12 +143,12 @@ export class Stir {
   /** When the water in something last fell. */
   private readonly shed = new Map<string, number>();
 
-  constructor(private readonly game: Game, private readonly fight: Fight, private readonly bits: Bits, private readonly sparks: BlowSparks, private readonly jolt: (dir: number, tiles: number, now: number) => void, private readonly cuts: Cuts) { dragging.set(game, this.lags); }
+  constructor(private readonly game: Game, private readonly fight: Fight, private readonly bits: Bits, private readonly sparks: BlowSparks, private readonly jolt: (dir: number, tiles: number, now: number) => void, private readonly cuts: Cuts) { dragging.set(game, this.lags); this.splashes = new Splashes(bits, (x, z, size) => this.land?.splash(x, z, size)); }
   private readonly lags = new Map<number, { lag: number; step: number }>();
 
   private doneOf(who: number, swing: Swing) {
     let done = this.done.get(who);
-    if (done?.swing !== swing) this.done.set(who, done = { swing, struck: new Set(), hard: false, stab: false, torn: 0, drag: null, cut: new Set(), path: null });
+    if (done?.swing !== swing) this.done.set(who, done = { swing, struck: new Set(), hard: false, stab: false, torn: 0, mown: 0, drag: null, cut: new Set(), path: null });
     return done!;
   }
   /** Where somebody's blade is drawn in their swing: behind it while it drags. */
@@ -246,10 +249,10 @@ export class Stir {
       // A few bits of what it goes through fly off, glowing.
       if (ms > contact * 0.7) for (const { x, z } of this.land?.passed({ x: (at.x + tip.x) / 2, z: (at.z + tip.z) / 2 }, tip, 0.4) ?? []) if (done.torn < TORN && Math.random() < 0.05) { done.torn++; this.bits.throw('leaf', 1, x, z, way, 1.2, 2, [LIGHT[es[done.torn % es.length]!].color.getHex(LINEAR)], 0.8); }
     }
-    if (lands) this.meets(at, dir, blade, before ? Math.max(before, HEAD * this.fight.bigOf(who)) : HAND + (blade - HAND) * STRIKES, es);
+    if (lands) this.meets(at, dir, blade, before ? Math.max(before, HEAD * this.fight.bigOf(who)) : HAND + (blade - HAND) * STRIKES, es, yaw !== null, this.splashOf(weapon, move, far, before, yaw !== null, this.fight.bigOf(who)));
     if (yaw) {
       const from = dir + yaw(was), to = dir + yaw(ms), turn = Math.sign(to - from);
-      if (turn) { this.sweep(at, from, to, far, force.wind); this.kindle(es, at, from, to, blade); }
+      if (turn) { this.sweep(at, from, to, far, force.wind); this.kindle(es, at, from, to, blade); if (!es.length && ms > contact * 0.6) this.mows(done, at, from, to, turn, blade); }
       if (turn) for (const s of this.around(at, far)) {
         const way = Math.atan2(s.x - at.x, s.z - at.z);
         if (done.struck.has(s.id) || !(done.cut.has(s.id) || passed(way, from, to))) continue;
@@ -270,27 +273,42 @@ export class Stir {
     if (lands && done.hard && !yaw && !done.stab && !done.drag && !this.fighting(at) && who === this.game.you) this.fight.halt(force.halt);
   }
 
+  /** A cut from side to side takes a few blades and leaves along where its tip goes over them, all along its way. */
+  private mows(done: { mown: number }, at: At, from: number, to: number, turn: number, blade: number) {
+    done.mown += Math.abs(to - from) * SWEPT;
+    for (; done.mown >= 1; done.mown--) { const way = from + (to - from) * Math.random(), far = HAND + (blade - HAND) * (0.6 + 0.4 * Math.random()); this.land?.mow(at.x + Math.sin(way) * far, at.z + Math.cos(way) * far, 1 + Number(Math.random() < 0.5), way + turn * 1.1, 0.5, 2.8, 0.3); }
+  }
+
   /** The moment a blow lands: it strikes the water, or takes a few bits of the plants along, and flapkins fly off. mid: how far ahead the weight of the weapon comes down, such as the head of a hammer. */
-  private meets(at: At, dir: number, far: number, mid: number, es: readonly Element[]) {
+  private meets(at: At, dir: number, far: number, mid: number, es: readonly Element[], sweeps: boolean, wet: Wet) {
     const { land } = this, x = at.x + Math.sin(dir) * mid, z = at.z + Math.cos(dir) * mid;
     if (!land) return;
     const burns = es.includes('fire');
     land.startle(x, z, far + 1); land.waft(x, z, far + 1.5, burns);
     if (burns) this.steams(x, z, land.groundAt(x, z) === 'water');
-    if (this.water(x, z, 0.55, 4, dir, 0.9)) return;
+    if (this.water(x, z, 0.55, dir, wet)) return;
     // An element tears off its own, which glow.
     if (es.length) return;
-    const met = [...land.passed(at, { x: at.x + Math.sin(dir) * far, z: at.z + Math.cos(dir) * far }, 0.6)];
-    for (let n = Math.min(met.length, CUT); n > 0; n--) { const { x: px, z: pz, petal, leaf } = met[Math.floor(Math.random() * met.length)]!; if (petal === null) land.clippings.cut({ x: px, z: pz, leaf }, dir, 1.1, 2.6, 0.5); else this.bits.fling(PETAL, 1, px, pz, dir, 1.1, 2.6, [petal], 0.5); }
+    if (!sweeps) land.mow(x, z, CUT, dir, 1.1, 2.6, 0.5);
   }
 
-  /** Water here, a pond or a puddle, answers with one set of rings around this place, and a few drops. A blow that comes down in several ways at once makes them only once. */
-  private water(x: number, z: number, big: number, drops: number, dir: number, spread: number) {
+  /** Water here, a pond or a puddle, answers with one splash at this place (features/splash.ts), and with rings that run out as far as the blow reaches. A blow that comes down in several ways at once makes them only once. */
+  private water(x: number, z: number, big: number, dir: number, s: Wet) {
     const { wet } = this, now = performance.now(), same = now - wet.at < ONE_BLOW && wet.quiet === isQuiet() && Math.hypot(x - wet.x, z - wet.z) < 3;
     if (same) return true;
-    if (!(MORE.pools > 0 && (pools.strike?.(x, z, big) ?? false))) { if (!this.land?.splash(x, z)) return false; this.bits.throw('drop', drops, x, z, dir, spread, 2.4, WATER, 0.05, 0.2); }
+    if (!(MORE.pools > 0 && (pools.strike?.(x, z, big) ?? false))) { if (!this.land?.splash(x, z, s.rings)) return false; this.splashes.throw({ x, z, dir, ...s }); }
     this.wet = { x, z, at: now, quiet: isQuiet() };
     return true;
+  }
+  /** The splash of each weapon: what comes down heavily throws up a crown as wide as it hits, a stab or a long blade one that is narrow and long, and a cut a low sheet of water ahead of it. */
+  private splashOf(weapon: WeaponName, move: number, far: number, before: number | undefined, sweeps: boolean, big: number): Wet {
+    const { line } = moveIn(weapon, move), { hard } = FORCE[kinOf(weapon)], tall = 0.5 * Math.sqrt(hard) * big;
+    if (sweeps) return { long: far * 0.3, wide: far * 0.5, tall: tall * 0.75, ahead: 1, jet: 0, rings: far * 0.7 };
+    if (weapon === 'fists') return { long: 0.28, wide: 0.28, tall: 0.22, ahead: 0, jet: 0, rings: 0.6 };
+    if (line) return { long: far * 0.42, wide: Math.max(0.3, line * big), tall: tall * 1.1, ahead: 0, jet: 0, rings: far * 0.6 };
+    // The head comes down a little further ahead than the middle of what it hits.
+    const wide = far - Math.max(0, HEAD - (before ?? HEAD)) * big * 0.5;
+    return { long: wide, wide, tall: tall * 1.35, ahead: 0, jet: before !== undefined ? tall * 2 : 0, rings: weapon === 'bellringer' && move === WEAPONS.bellringer.moves.length - 1 ? TOLL.far * big : far * 1.15 };
   }
   private wet = { x: 0, z: 0, at: -1e9, quiet: false };
   /** Fire meets water: on a pond or the sea, or in the rain. */
@@ -312,7 +330,7 @@ export class Stir {
   ring(x: number, z: number, far: number, power: number, now: number, es: readonly Element[] = []) {
     const { land } = this;
     land?.startle(x, z, far + 1.5); land?.waft(x, z, far + 2, es.includes('fire'));
-    const wet = this.water(x, z, 0.9, Math.round(6 * power), 0, Math.PI);
+    const wide = far * 0.55, wet = this.water(x, z, 0.9, 0, { long: wide, wide, tall: 0.42 * Math.sqrt(far) * Math.min(1.4, power), ahead: 0, jet: power >= HEAVY ? 0.8 : 0, rings: far * 0.8 });
     if (power >= HEAVY && !wet) land?.flatten(x, z, far * FLAT * small());
     this.rings.push({ x, z, at: now, far, power, es, was: 0, bushes: this.around({ x, z }, far).filter(s => s.what !== 'stone'), quiet: isQuiet() });
   }
@@ -333,7 +351,7 @@ export class Stir {
     });
     for (const { x: px, z: pz, petal, leaf } of this.land?.passed(was, to, 0.6) ?? []) if (run.lost < most && Math.random() < (petal === null ? blades : petals)) {
       run.lost++;
-      if (petal === null) this.land!.clippings.cut({ x: px, z: pz, leaf }, way, 0.7, 2.4, 0.75); else this.bits.fling(PETAL, 1, px, pz, way, 0.7, 2.4, [petal], 0.75);
+      this.land!.clippings.cut({ x: px, z: pz, leaf: petal ?? leaf }, way, 0.7, 2.4, 0.3, petal !== null ? 'petal' : run.lost % 2 ? 'blade' : 'leaf');
     }
     for (const s of this.around(middle, long / 2 + near)) {
       const t = clamp(((s.x - was.x) * dx + (s.z - was.z) * dz) / long ** 2), by = { x: was.x + dx * t, z: was.z + dz * t };

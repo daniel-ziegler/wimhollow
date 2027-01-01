@@ -117,7 +117,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
     /** Who lies on the ground: the middle of them, and how flat they lie, from 0 to 1. Plants lie down there, and rise again as they get up. */
     uBeds: { value: Array.from({ length: MOST_BEDS }, () => new THREE.Vector3(0, 0, 0)) },
     /** Rings on the water: where, and how old in seconds. */
-    uRipples: { value: Array.from({ length: MOST_RIPPLES }, () => new THREE.Vector3(0, 0, -1)) },
+    uRipples: { value: Array.from({ length: MOST_RIPPLES }, () => new THREE.Vector4(0, 0, -1, 1)) },
     ...rockPictures(only !== undefined), ...slabPictures(only !== undefined),
     uPick: { value: new THREE.Vector2(1e6, 1e6) },
     uStamps: { value: sheet(drawStamps(only)) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uTreeLine: { value: triple(STYLE.treeLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
@@ -156,7 +156,7 @@ ${HIGH_GLSL}
         w.y += high(w.xz);
 #endif
         vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`, /* glsl */`
-      in vec3 vAt; uniform sampler2D uBlades; uniform vec3 uGround[9], uWater[10]; uniform float uBladeStrength; uniform vec3 uRipples[${MOST_RIPPLES}], uMoons[${MOST_MOONS}]; uniform float uMoon;
+      in vec3 vAt; uniform sampler2D uBlades, uTread; uniform vec3 uGround[9], uWater[10]; uniform float uBladeStrength; uniform vec4 uRipples[${MOST_RIPPLES}]; uniform vec3 uMoons[${MOST_MOONS}]; uniform float uMoon;
       float rim = 0.;
 #ifdef HILL
 ${HIGH_GLSL}${SLOPE}
@@ -199,7 +199,7 @@ ${OPEN_SEA}${MOUTH}
         // Each ring grows, breaks into pieces and fades. It pushes the line along the shore a little as it passes.
         float ring = 0., torn = ns(p*5. + uTime*.3);
         for (int i = 0; i < ${MOST_RIPPLES}; i++) { float age = uRipples[i].z/${RIPPLE_SECONDS.toFixed(1)}; if (age < 0.) continue;
-          float l = length(p - uRipples[i].xy), big = .12 + 1.15*age*(1.6 - .6*age), left = 1. - age; if (l > big + .5) continue;
+          float l = length(p - uRipples[i].xy), much = uRipples[i].w, big = .12 + much*(much > 1.2 ? 1. - pow(1. - age, 3.) : age*(1.6 - .6*age)), left = 1. - age; if (l > big + .5) continue;
           lap += .13*left*sin((l - big)*11.)*smoothstep(.5, 0., abs(l - big));
           for (int j = 0; j < 2; j++) ring = max(ring, smoothstep(.042, .022, abs(l - big*(1. - .42*float(j))))*smoothstep(age - .12, age + .02, torn + .3)*left*(1. - .35*float(j))); }
 #ifdef RIVER
@@ -238,8 +238,10 @@ ${SAND}
         if (shore < 0.) { vec3 c = inLight(water(p, shore)*mix(vec3(.55, .7, .82), vec3(1.04), s), k); c = shining(mix(mirrored(c, p, shore), vec3(.3, .95, .9), rim*glow*.8), p); o = shown(inMist(c, mist)); return; }
         k += shoreGlow(glow, shore);
         // Blades are painted standing up, so they are laid out across the screen and not across the ground.
-        vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1.;
-        vec3 c = turf(p, stroke); float bare = smoothstep(.5, .56, g.b + stroke*.14); bool dusk = hollow(p) > .5; if (dusk) c = mix(c, uGround[7], bare*.75); c *= 1. + stroke*uBladeStrength;
+        vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); vec4 trod = texture(uTread, p*${tread.across}); trod.b *= 1. - trod.a;
+        // Under a blow the painted blades lean aside with those that stand there, and show their pale side.
+        vec2 leans = (trod.xy*255. - 128.)/${BEND_UNIT}.*(1. - trod.a); float stroke = texture(uBlades, vec2(q.x, -q.y)/5. - vec2(dot(leans, uRight.xz), -dot(leans, uUp.xz))*.03).r*2. - 1.;
+        vec3 c = turf(p, stroke); float bare = smoothstep(.5, .56, g.b + stroke*.14); bool dusk = hollow(p) > .5; if (dusk) c = mix(c, uGround[7], bare*.75); c *= 1. + stroke*uBladeStrength*(1. + 1.5*trod.b); c *= 1. + trod.b*(.07 + .22*smoothstep(.1, .7, stroke));
         float far = min(fromPath(p), dusk ? 9. : fromPatch(g.b));
 #ifdef PLOT
         vec3 grass = c; float beyond = plotAt(p).y; far = min(far, fromPlot(beyond));
@@ -257,12 +259,12 @@ ${SAND}
         c = banked(c, p, vAt.y, stroke);
 #endif
         if (sandy(p) > -2.) { float rag = sandy(p) + stroke*.35 + (ns(p*1.9) - .5)*.8; c = mix(c, sand(p, min(edge, shore*1.3 + edge*.4)), smoothstep(-.04, .04, rag)); }
-        // Rain makes earth darker and richer, and grass a little. Puddles are shallow water with the gray sky in it: a wet rim, a pale line and two flat tones.
+        // Rain makes earth darker and richer, and grass a little. Puddles are shallow water with the gray sky in it: the ground gets darker toward them, grass reaches into their edge, and then come a pale line and two flat tones.
         if (uWet > 0.) { c = mix(c, c*mix(vec3(.93, .96, .97), vec3(.66, .62, .66), dirt.a), uWet);
-          float pool = puddle(p) + (ns(p*3.1) - .5)*.07; if (pool > -.12) { vec2 v = vec2(q.x, q.y*1.55); float gleam = ns(v*vec2(1.3, 6.) + vec2(uTime*.1, uTime*.06));
-            c = mix(c, uGround[dusk ? 8 : 3]*.8, smoothstep(-.12, -.07, pool)*(dusk ? .5 : .8));
+          float pool = puddle(p) + (ns(p*3.1) - .5)*.07 + (stroke*.26 + (ns(vec2(q.x*9., q.y*2.)) - .5)*.16)*(1. - dirt.a); if (pool > -.2) { vec2 v = vec2(q.x, q.y*1.55); float gleam = ns(v*vec2(1.3, 6.) + vec2(uTime*.1, uTime*.06));
+            c *= mix(vec3(1.), dusk ? vec3(.74, .74, .8) : vec3(.6, .64, .6), smoothstep(-.2, -.02, pool));
             vec3 w = mix(mix(uWater[dusk ? 5 : 0], vec3(.36, .52, .6), .45), mix(uWater[dusk ? 6 : 1], vec3(.2, .36, .46), .4), smoothstep(.13, .17, pool + (ns(p*1.7) - .5)*.12)); w = mix(w, vec3(.62, .77, .82), smoothstep(.66, .7, gleam)*.55); w = shining(w, p);
-            c = mix(c, mix(w, uWater[dusk ? 9 : 4], smoothstep(.022, .008, abs(pool - .035))*.75), smoothstep(-.005, .008, pool)); } }
+            c = mix(c, mix(w, uWater[dusk ? 9 : 4], smoothstep(.022, .008, abs(pool - .035))*mix(.45, .75, dirt.a)), smoothstep(-.005, .008, pool)); } }
         c = lit(c, s);
         // The path's stones have their light painted on, as the big rocks do. In the Hollow they are pale moonstone, which Becca chose, so that the path stands out from the purple. Each stone changes as a whole.
         if (stony(p) > .02) { vec4 stone = slab(p); if (hollow(slabMiddle) > .5) stone.rgb = dot(stone.rgb, vec3(.3, .6, .1))*(stone.g > stone.r*1.08 ? vec3(.4, 1.2, 1.05) : vec3(1.3, 1.21, 1.5)); c = c*(1. - stone.a) + stone.rgb*mix(min(uShade/uSun, 1.), vec3(1.), s); }
@@ -297,6 +299,8 @@ ${HIGH_GLSL}${SLOPE}
         for (int i = 0; i < ${MOST_BEDS}; i++) size.y *= 1. - .92*uBeds[i].z*smoothstep(1.7, 1.15, length(at.xz - uBeds[i].xy + normalize(uAway.xz)*.5));
         // Bodies push plants aside, and a little down. Each part of the drawing feels what is right beside it, so a clump opens around a leg instead of moving as one flat card.
         float side = position.x*size.x*(r2 < .5 ? -1. : 1.); vec4 tread = texture(uTread, at.xz*${tread.across}); vKindle = texture(uKindle, at.xz*${tread.across}); float clear = 1. - max(tread.a, alight(vKindle)); size.y *= (1. - .4*tread.b)*risen(vKindle);
+        // Grass that lies down shows its pale side, so a blow over a plain meadow can be seen in it.
+        if (k == 0) vLeaf *= 1. + .4*tread.b*clear;
         vec2 push = (texture(uTread, (at.xz + uRight.xz*side*.8)*${tread.across}).xy*255. - 128.)/${BEND_UNIT}.*(.8 + .4*fract(r*91.)), lean = WIND*(.02 + gust(at.xz)*.07 + .02*sin(uTime*2.3 + r*6.3 + at.x))*(1. - tread.b);
         // A stem bends in a curve and keeps its length: its foot stays, and its tip goes furthest.
         float bend = min(length(push), 1.2), tall = up; vec2 aside = vec2(0.); if (bend > .02) { tall = sin(bend*up)/bend; aside = normalize(push)*(1. - cos(bend*up))/bend; }

@@ -20,9 +20,11 @@ import { Fireflies, flowerLamp, moonsIn } from './night';
 import type { LandView, Look } from '../land';
 import { ontoBridges } from './bridge-ways';
 import { wholeHollow } from './hollow-whole';
+import { floorAt } from '../../../rules/spots';
 import { fromPath } from './earth';
 import type { Held } from './held';
 import { makePaint, type Paint } from './paint';
+import { wornByPuzzles } from './puzzle-ground';
 import { wornBySpirit } from './spirit-ground';
 import { clearedAround, clearing, growBed, NUMBERS, PLAIN, PLANTS, solidsUnder, wornAt, type Bed, type Solid } from './plants';
 import { logCovers } from '../features/hollow-log';
@@ -146,6 +148,8 @@ const WAITS = 4, WAITS_WITHIN = 2.5;
 export type Ground = 'water' | 'snow' | 'sand' | 'wet' | 'land';
 /** How long grass lies flat after something heavy, in seconds. */
 const LIES = 1;
+/** Fewer plants than 4 on a tile, here for a square of 2 by 2, are only the edge of a path, or something single in a crack. Grass has about 14. */
+const SPARSE = 16;
 
 export class ForestView implements LandView {
   readonly group = new THREE.Group();
@@ -565,6 +569,8 @@ export class ForestView implements LandView {
       if (thing.kind === 'hideaway' && thing.state.look === 'log') { yield* logCovers(thing); continue; }
       // The leaves that lead to the old spirit lie on top of the grass: no blade or flower stands in one, or in front of it on the screen.
       if (thing.kind === 'leaf_patch') { for (const down of [0, 0.75]) yield { x: thing.x + down * 0.6691, z: thing.z + down * 0.7431, r: 0.52 }; continue; }
+      // Nobody is stopped by a boat on the shore, but no grass stands in it.
+      if (thing.kind === 'landmark' && thing.state.look === 'boat') { const way = Number(thing.state.turn ?? 0) * Math.PI / 2; for (const t of [-0.95, -0.35, 0.35, 0.95]) yield { x: thing.x + Math.cos(way) * t, z: thing.z - Math.sin(way) * t, r: 0.7 }; continue; }
       const radius = thingInfo(thing.kind).grid ? 0.6 : thing.kind === 'pickup' ? 0.35 : thing.kind === 'loot' ? 0.6 : solidRadius(thing);
       if (radius > 0) yield { x: thing.x, z: thing.z, r: radius + 0.1 };
     }
@@ -680,7 +686,7 @@ export class ForestView implements LandView {
         this.dots[at] = light(nearRow) * sun; this.late[at / 4] = light(laterRow) * sun;
         this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - (this.wild.earthen ?? this.wild.path)(x, z))) * 255; // a half is one tile out
         const bare = bareness(x, z);
-        this.dots[at + 2] = ((this.wild.hollow?.(x, z) ?? 0) > 0.3 ? bare : wornBySpirit(this.land.map, x, z, wornAt(x, z, bare))) * 255; // bare ground of its own color in the Hollow, and earth elsewhere
+        this.dots[at + 2] = ((this.wild.hollow?.(x, z) ?? 0) > 0.3 ? bare : wornBySpirit(this.land.map, x, z, wornByPuzzles(this.land.map, x, z, wornAt(x, z, bare)))) * 255; // bare ground of its own color in the Hollow, and earth elsewhere
         const land = shoreAt(stones, x, z, this.wild.shore(x, z)), shore = this.wild.falls ? drawnShore(x, z, land, this.wild.falls) : land;
         this.dots[at + 3] = Math.min(1, Math.max(0, (shore + 4) / 8)) * 255;
         // The sun on the ruined market is painted on already, and there is no water.
@@ -895,8 +901,8 @@ export class ForestView implements LandView {
     if (shore(x, z) < -0.05 || (coast && coast.land(x, z) < 0)) return 'water';
     return coast && coast.sand(x, z) > 0.2 ? 'sand' : SKY.uWet.value > 0.5 ? 'wet' : 'land';
   }
-  /** Whether there is water here to splash. Rivers and ponds get a ring too, the open sea shows none. */
-  splash(x: number, z: number) { if (this.inWater(x, z)) this.ripples.strike(x, z); return this.groundAt(x, z) === 'water'; }
+  /** Whether there is water here to splash. Rivers and ponds get a ring too, the open sea shows none. size: how far it runs out, in tiles. */
+  splash(x: number, z: number, size?: number) { if (this.inWater(x, z)) this.ripples.strike(x, z, size); return this.groundAt(x, z) === 'water'; }
   /** Something heavy came down: the grass there lies flat for a while. */
   flatten(x: number, z: number, reach: number) { this.tread.flatten(x, z, reach, LIES); }
   /** Flapkins fly off from a blow. */
@@ -933,6 +939,28 @@ export class ForestView implements LandView {
         if (kind !== 'boulder' && kind !== 'pad') yield { x, z, petal: STYLE.plants[kind].petals[code & 3] ?? null, leaf: kind === 'grass' ? null : STYLE.plants[kind].leaf };
       }
     }
+  }
+  /** Whether the ground here is painted as grass, and not as earth, sand, stones or a floor. It asks the map that the paint reads. */
+  private painted(x: number, z: number) {
+    const { coast, stony } = this.wild, dot = (v: number) => Math.floor((v + this.margin * CHUNK) * this.fine), at = (dot(z) * this.along * CHUNK * this.fine + dot(x)) * 4;
+    return !this.land.beyond(x, z) && !this.land.inMarket(x, z) && this.dots[at + 1]! < 50 && this.dots[at + 2]! < 115 && !(coast && coast.sand(x, z) > -0.2) && !((stony?.(x, z) ?? 0) > 0.05) && !floorAt(this.land, { x, z });
+  }
+  /** Something strikes the ground, and a few of the plants that grow there fly off: blades, scraps of leaves and petals. False where nothing grows, such as on sand, stone, a floor or a dirt path, and there nothing flies. soil: crumbs of the earth below come along, in these colors.
+   * dir, spread and speed: which way they fly, and how fast. wide: how far around the place they begin. */
+  mow(x: number, z: number, many: number, dir: number, spread: number, speed: number, wide = 0.35, soil?: readonly number[]): boolean {
+    if (this.groundAt(x, z) === 'water' || this.above(x, z)) return false;
+    let grown: (Grown & { petal: number | null })[] = [...this.passed({ x, z: z - wide }, { x, z: z + wide }, wide)];
+    if (grown.length < wide * wide * SPARSE) {
+      // Where people cleared the ground, grass is only painted, but it is grass all the same.
+      if (!this.painted(x, z)) return false;
+      grown = Array.from({ length: many }, () => ({ x: x + (Math.random() * 2 - 1) * wide, z: z + (Math.random() * 2 - 1) * wide, petal: null, leaf: null }));
+    }
+    for (let i = 0, first = Math.floor(Math.random() * 60); i < many; i++) {
+      const n = first + i, at = grown[Math.floor(Math.random() * grown.length)]!, { petal } = at, all = spread >= Math.PI, sort = petal !== null && n % 3 ? 'petal' : soil && n % 4 === 3 ? 'crumb' : n % 5 < 2 ? 'blade' : 'leaf';
+      // From a blow that goes out all around, each flies away from the middle.
+      this.clippings.cut(sort === 'petal' ? { ...at, leaf: petal } : sort === 'crumb' ? { ...at, leaf: soil![n % soil!.length]! } : at, all ? Math.atan2(at.x - x, at.z - z) : dir, all ? 0.5 : spread, speed, 0.1, sort);
+    }
+    return true;
   }
   /** The firs of the mountain near a place, which only its drawing knows one by one. */
   firsNear(x: number, z: number, far: number): readonly Scenery[] { return this.mountain?.firsNear(x, z, far) ?? []; }

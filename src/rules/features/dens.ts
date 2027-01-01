@@ -18,6 +18,7 @@ import { rankOf } from './kinds/ranks';
 import type { Habit } from './kinds/kind';
 import { roomAt } from './kinds/roomy';
 import { manyIn } from './difficulty';
+import { eased } from './kinds/harder';
 import { LASTING, lastsAt } from './kinds/lasting';
 import { CAMPS, campSize, crewFor, evenOut } from './camps';
 import { BIG_ROOM, bigOf, homesUp, HUNT_BACK, HUNTS, strongholdAt, type Big, type Hunt } from './hunts';
@@ -188,7 +189,7 @@ export class Dens {
     const { u, v } = onMountain(at.x, at.z), { from, to, quiet, around, free } = MOUNTAIN;
     if (!land.isFree(at.x, at.z, 0.85) || inLamplight(land, at)) return false;
     if (climb ? !climbAt(land.map, at.x, at.z) || far(at, land.map.ram!) < CLIMB_RAM || CLIMB_SHRINES.some(s => far(s, at) < CLIMB_QUIET) : (!peak && (u < from.u || u > to.u || v < from.v || v > to.v)) || quiet.some(q => Math.hypot(u - q.u, v - q.v) < q.far)) return false;
-    if (campAt(land.map, at.x, at.z, 4)) return false;
+    if (campAt(land.map, at.x, at.z, DENS.camps)) return false;
     const things = [...this.adventure.things.values()];
     if (gardenAt(gardensIn(things), at) !== null || things.some(t => (t.kind === 'cairns' && far(t, at) < MOUNTAIN.cairns) || (t.kind === 'waystone' && far(t, at) < DENS.waystone))) return false;
     const up = mountainOf(this.adventure.land.map);
@@ -392,10 +393,11 @@ export class Dens {
     return choices.find(c => (roll -= c.share) < 0)?.kind ?? choices.at(-1)?.kind ?? null;
   }
 
-  /** Someone of this home comes, who lasts as long as they do there. The very first imps and those near the start never last longer. */
+  /** Someone of this home comes, who lasts as long as they do there. The very first imps and those near the start never last longer, and the ones in the two homes near the start also don't have what harder.ts adds, so that thistle tufts are quick to get. */
   private lives(den: Den, at: Spot, kind: ImpKind, rolled = 0): Imp | null {
     const rank = this.toMarket(den) ? Math.min(rolled, BESIDE_IT) : rolled;
-    if (!LASTING.on || !this.adventure.gear || den === this.first || den.start || isIntro(this.adventure)) return this.imps.spawn(at.x, at.z, null, kind, rank);
+    if (den.start) return this.imps.spawn(at.x, at.z, null, kind, rank, eased(rank));
+    if (!LASTING.on || !this.adventure.gear || den === this.first || isIntro(this.adventure)) return this.imps.spawn(at.x, at.z, null, kind, rank);
     const strong = this.strong(den) !== null;
     return this.imps.spawn(at.x, at.z, null, kind, rank, lastsAt(kind, dangerOf(this.adventure, den, this.fromStart(den)), rank, strong, isMildAt(this.adventure.land.map, kind, rank, at)));
   }

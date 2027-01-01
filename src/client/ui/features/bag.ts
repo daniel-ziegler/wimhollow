@@ -46,7 +46,8 @@ import { bestRank, gem, rankOf, RANKS } from '../find-rank';
 import { isPatch, kindOf, SLOT_ICONS } from '../kinds';
 import '../lacking.css';
 import { looksNow, overlay, picture, SATCHEL, showKinds } from '../pictures';
-import { WHAT_NOW, moments } from '../moments';
+import { moments } from '../moments';
+import { WHAT_NOW } from '../what-now';
 import { isAlone, RecipeCard, sign, spray, type Unlocked } from '../recipe-card';
 import { isArriving } from '../../arriving';
 import { carrying } from './carry';
@@ -136,12 +137,12 @@ const SETTLES_MS = 3000, FLIES_MS = 520;
 /** How wide the card beside an open chest has to be at least, in pixels. */
 const LEAST_TIP = 220;
 /** The sign over someone's first boots. Fingers have a round Dash button instead of a key. */
-const DASH_CALL = '<span class="call dash-call"><span class="keys">Hold <kbd>Space</kbd> to Dash</span><span class="fingers">Tap Dash to dash</span></span>';
+const DASH_CALL = '<span class="call dash-call"><span>Hold <kbd>Space</kbd> to Dash</span></span>';
 /** The sign over someone's first pendant of each kind, until they let its energy go. */
 const energyCall = (words: string) => `<span class="call dash-call energy-call"><span>${words}</span></span>`;
-const ENERGY_CALLS: Record<Energy, string> = { yellow: energyCall('Press <kbd>Shift</kbd> to Rush'), blue: energyCall('Press <kbd>Shift</kbd>, then right click') };
+const ENERGY_CALLS: Record<Energy, string> = { yellow: energyCall('Press <kbd>Shift</kbd> to Rush'), blue: energyCall('Press <kbd>Shift</kbd>, then right click'), white: energyCall('Press <kbd>Shift</kbd>, then dash through enemies') };
 /** The same for fingers, beside the pendant's round button. */
-const ENERGY_TAPS: Record<Energy, () => string> = { yellow: () => 'Tap to Rush', blue: () => `Tap this, then the one ${matchMedia('(max-width: 660px)').matches ? 'above' : 'beside it'}` };
+const ENERGY_TAPS: Record<Energy, () => string> = { yellow: () => 'Tap to Rush', blue: () => `Tap this, then the one ${matchMedia('(max-width: 660px)').matches ? 'above' : 'beside it'}`, white: () => 'Tap, then dash through enemies' };
 /** How often to look whether the sign over something to put down should show, in milliseconds. It hides in combat. */
 const LOOKS_EVERY = 250;
 /** How long each sign over the bar shows, once in this browser, in milliseconds. */

@@ -1,5 +1,6 @@
 // Slow motion on the pages for trying things, and the pause behind the menu wherever you play alone: the whole page goes by this clock, the rules too, so what you see is exactly what happens at full speed.
 // It has to come before everything that reads the time, so main.ts takes it in first. Buttons and keys are in ui/features/slow.ts.
+import { LAB } from './keys';
 import { TEST, TRY } from './address';
 
 /** Whether this page can go slower. */
@@ -54,7 +55,7 @@ window.addEventListener('keydown', e => { if (!(e.target instanceof HTMLInputEle
 window.addEventListener('keyup', e => { keysDown.delete(e.code); }, true);
 window.addEventListener('blur', () => keysDown.clear());
 // Nothing in a world that stands still hears a key, except N, which writes a note about the menu too (ui/notes.ts). This is the first listener of all, and what the browser does with a key, such as pressing a button of the menu, still happens. What somebody writes in the window for feedback (ui/report.ts) never reaches the game, also where the world goes on.
-window.addEventListener('keydown', e => { if (e.code !== 'Escape' && e.target instanceof Element && e.target.closest('#report')) { e.stopImmediatePropagation(); return; } if (halted && !(e.target instanceof HTMLTextAreaElement) && e.code !== 'Escape' && e.code !== 'F2' && e.code !== 'KeyN' && !e.ctrlKey && !e.metaKey && !e.altKey) e.stopImmediatePropagation(); }, true);
+window.addEventListener('keydown', e => { if (e.code !== 'Escape' && e.target instanceof Element && e.target.closest('#report')) { e.stopImmediatePropagation(); return; } if (halted && !(e.target instanceof HTMLTextAreaElement) && e.code !== 'Escape' && e.code !== 'F2' && e.code !== LAB.note && e.code !== LAB.dictate && !e.ctrlKey && !e.metaKey && !e.altKey) e.stopImmediatePropagation(); }, true);
 // A slow picture holds up what listens to a press, but the browser knows when it was.
 let press: Event | null = null;
 for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'keydown', 'keyup']) window.addEventListener(type, e => { press = e; }, true);

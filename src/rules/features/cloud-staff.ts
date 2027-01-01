@@ -6,11 +6,14 @@ import { STEP_MS } from '../config';
 import { far as gap, round } from '../numbers';
 import type { Player } from '../world';
 import { buildOf } from './build';
+import { twiceOf } from './way-numbers';
 import { alongLine, BROKEN, CASTS, enemiesNear, grandOf, healthOf, isDown, moveIn, STRUCK, weaponOf, wield, type Foe } from './combat';
+import { kindles } from './embers';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { balmOnHit, CAST, glow, heal, HEALED, livens, mendsWith, neediest, lightAt, lightTakes, WAVED, WAVES_OF_LIGHT } from './healing';
 import { Imps, type Imp } from './imps';
+import { meets, metOf } from './meeting';
 import { tellTier } from './tier-news';
 import { dealsAs } from './sources';
 
@@ -18,13 +21,13 @@ import { dealsAs } from './sources';
 interface Light { by: Player; x: number; z: number; dir: number; ms: number; was: number; far: number; big: number; nth: number; heals: number; damage: number; /** How old the enemies are that whoever sent it sees. */ behind: number; met: Set<Player | Imp | Foe>; /** It hit an enemy before. */ struck?: boolean }
 const lights = new WeakMap<Adventure, Light[]>();
 const lightsIn = (adventure: Adventure) => lights.get(adventure) ?? lights.set(adventure, []).get(adventure)!;
-/** Its hits come clearly before its front is drawn at an enemy, because an exact touch already feels late. In milliseconds. EARLY: so much sooner it sets off here than on the screen. AHEAD: so far its hitting front then runs ahead of the drawn one. That one ends where the drawn one does, so it reaches no further. */
-const EARLY = 70, AHEAD = 45;
+/** Each browser shows a hit in the picture in which the drawn front touches whoever it is (client/view/touch.ts). These two only make sure that the answer is there by then, also with a slow connection, so they don't change how a hit feels. In milliseconds. EARLY: so much sooner it sets off here than on the screen. AHEAD: so far its hitting front then runs ahead of the drawn one. That one ends where the drawn one does, so it reaches no further. */
+const EARLY = 60, AHEAD = 45;
 /** What hasn't left the staff yet. */
 const waiting = new WeakMap<Adventure, { by: Player; at: number; run: (since: number) => void }[]>();
 const waitingIn = (adventure: Adventure) => waiting.get(adventure) ?? waiting.set(adventure, []).get(adventure)!;
 const LAST = WAVES_OF_LIGHT.length - 1;
-const might = (adventure: Adventure, by: Player) => { const piece = buildOf(adventure, by).slots.weapon; return (piece?.stronger ?? 1) * (piece?.twice ? 1.5 : 1); };
+const might = (adventure: Adventure, by: Player) => { const piece = buildOf(adventure, by).slots.weapon; return (piece?.stronger ?? 1) * twiceOf(piece?.twice); };
 
 /** Without a mouse: to the friend who needs it most, or else to the nearest enemy, or straight ahead. */
 function ahead(adventure: Adventure, player: Player, reach: number): number {
@@ -38,6 +41,7 @@ CASTS.cloud_staff = (adventure, player, at, quick, _dir, move, into, { late, beh
     lightsIn(adventure).push({ by: player, x, z, dir, ms: since, was: 0, behind, far, big, nth: move, heals: own.heals * power, damage: own.damage * power, met: new Set([player]) });
     tellTier(adventure, { t: 'wave', by: player.id, x: round(x), z: round(z), dir: round(dir), far: round(far), big: round(big), element, nth: move });
     for (const heard of WAVED) heard(adventure, { player, dir, damage: Math.round(own.damage * power * glowOf(adventure, player) * 10) / 10, move });
+    kindles(adventure, player, move);
     if (move === LAST) for (const heard of CAST) heard(adventure, player, dir);
   });
 };
@@ -57,19 +61,23 @@ function shine(adventure: Adventure, light: Light, to: number) {
   if (mends) for (const friend of adventure.players.values()) {
     if (met.has(friend) || isDown(adventure, friend) || !touches(light, to, friend, 0.3)) continue;
     met.add(friend);
-    const much = heal(adventure, by, friend, light.heals, 'staff', piece);
-    for (const heard of HEALED) heard(adventure, { player: by, friend, much, pulse: nth });
-    if (livens(piece) && nth === LAST) glow(adventure, by, friend);
-    if (piece?.mends) balmOnHit(adventure, by, friend);
+    meets(adventure, by, `wand ${nth}`, { person: friend.id }, () => {
+      const much = heal(adventure, by, friend, light.heals, 'staff', piece);
+      for (const heard of HEALED) heard(adventure, { player: by, friend, much, pulse: nth });
+      if (livens(piece) && nth === LAST) glow(adventure, by, friend);
+      if (piece?.mends) balmOnHit(adventure, by, friend);
+    });
   }
   for (const who of enemiesNear(adventure, { x, z }, light.far + 1.5)) {
     if (met.has(who) || !touches(light, to, 'trail' in who ? Imps.seenBy(who, by.id, adventure.now - light.behind) : who, 'radius' in who ? who.radius : 0.3)) continue;
-    // A little of the life that a wave takes comes back to whoever sent it.
-    if (livens(piece) && !light.struck) heal(adventure, by, by, WAVES_OF_LIGHT[nth]!.back * might(adventure, by), 'staff', piece);
-    met.add(who); light.struck = true;
-    const { dir } = light, damage = Math.round(light.damage * glowOf(adventure, by) * 10) / 10;
-    dealsAs('swing', () => { wield(adventure, by, who, dir, { damage, stagger: moveIn('cloud_staff', nth).stagger, push: 0, still: true, light: nth === LAST ? 'last' : 'light' }); });
-    for (const heard of STRUCK) heard(adventure, { player: by, who, damage, dir, move: nth });
+    meets(adventure, by, `wand ${nth}`, metOf(who), () => {
+      // A little of the life that a wave takes comes back to whoever sent it.
+      if (livens(piece) && !light.struck) heal(adventure, by, by, WAVES_OF_LIGHT[nth]!.back * might(adventure, by), 'staff', piece);
+      met.add(who); light.struck = true;
+      const { dir } = light, damage = Math.round(light.damage * glowOf(adventure, by) * 10) / 10;
+      dealsAs('swing', () => { wield(adventure, by, who, dir, { damage, stagger: moveIn('cloud_staff', nth).stagger, push: 0, still: true, light: nth === LAST ? 'last' : 'light' }); });
+      for (const heard of STRUCK) heard(adventure, { player: by, who, damage, dir, move: nth });
+    });
   }
 }
 /** Someone left. */

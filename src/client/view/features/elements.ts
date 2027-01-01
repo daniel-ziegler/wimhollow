@@ -27,6 +27,7 @@ import { sample } from '../../pack/sting';
 import { samples } from '../../pack/worn';
 import { isWeapon } from '../../../rules/features/combat';
 import { tileAt } from '../../../rules/map';
+import { yours } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { freeFist, wielded } from '../people';
 import { Carried } from '../wind/carried';
@@ -39,6 +40,7 @@ import { middleOf } from './cores';
 import type { ForestView } from '../forest/forest';
 import type { FeatureView, Scene } from './scene';
 import { actor, carry, doerOf, hush, isQuiet, jolts } from '../../others';
+import { onFoes, spares } from '../../on-foes';
 
 interface Spot { x: number; z: number }
 interface End extends Spot { y: number }
@@ -135,6 +137,7 @@ class ElementScene implements Scene {
   private body([id, x, z]: Mark): { at: () => End; front: number } { return middleOf(this.game, this.group, id, x, z) ?? { at: () => ({ x, y: 0.8, z }), front: 0 }; }
   /** A small shock: a twitch, the current over its body and spikes of light. Whoever it hits goes on with what they do. */
   private zap(mark: Mark, size = 1, { at, front } = this.body(mark)) {
+    if (onFoes.few) return;
     this.use('lightning', 200).zap('lightning', at, size, front);
     if (this.fight.imps.get(mark[0])?.state === 'stunned') return;
     if (mark[0]) Object.assign(this.elements.ail(mark[0]), { twitch: this.now, still: isQuiet() && !jolts.all });
@@ -150,7 +153,7 @@ class ElementScene implements Scene {
   }
   /** What an element does in an enemy once the blow is over (`after` in client/makings/matter.ts), for as long as it stays in one like that. */
   private after(e: Element, mark: Mark, kind: Foe, dir: number) {
-    const { after } = POWERS[e]; if (!after) return;
+    const { after } = POWERS[e]; if (!after || onFoes.few) return;
     const { how, size } = after, ms = after.ms * mixOf('fists', e, kind).stays, [id, x, z] = mark;
     if (how === 'zap') { this.zap(mark, size); return; }
     // With stacks of its own, only whoever takes more is wrapped in it (WRAP in stacks.ts), so nothing of it stays on the others.
@@ -163,6 +166,7 @@ class ElementScene implements Scene {
     else fx.drift(e, x, z, dir, 1.8, 5, ms, 0.4, size);
   }
   private burn(mark: Mark, big: boolean) {
+    if (onFoes.few) return;
     // Wool burns longer than what is full of honey.
     const [id] = mark, imp = id ? this.fight.imps.get(id) : undefined, long = (big ? CALM.big : CALM.fire) * (imp ? mixOf('fists', 'fire', imp.kind).stays : 1);
     if (id) { const ail = this.elements.ail(id), again = this.now < ail.burnt; if (!again) ail.burn = this.now; ail.burnt = Math.max(ail.burnt, this.now + long); if (again) return; }
@@ -193,6 +197,7 @@ class ElementScene implements Scene {
     if (m.t === 'edge') { this.elements.turn(m.who, m.elements); if (m.ethereal) this.elements.ethereal.add(m.who); else this.elements.ethereal.delete(m.who); return; }
     if (m.t === 'throw') { this.thrown(m); return; }
     if (m.t === 'mend') { this.healed(m); return; }
+    if (spares(m.by) && m.t !== 'steal' && !(m.t === 'bloom' && m.to.includes(this.game.you))) return;
     // The server decides a blow before it lands on this screen.
     const wait = this.fight.untilContact(m.by, now, true);
     switch (m.t) {
@@ -263,7 +268,7 @@ class ElementScene implements Scene {
     for (const h of fight.happened) {
       actor(doerOf(h));
       if (h.t === 'hit' && !h.far) for (const e of elements.made.get(h.by) ?? []) this.after(e, [h.imp, h.x, h.z], h.kind, h.dir);
-      else if (h.t === 'stunned') { const imp = [...fight.imps.values()].find(o => o.state === 'stunned' && Math.hypot(o.x - h.x, o.z - h.z) < 0.01); if (imp && elements.shocks(imp)) this.use('lightning', LIGHTNING.stun).crackle('lightning', this.seen([imp.id, imp.x, imp.z]), LIGHTNING.stun); }
+      else if (h.t === 'stunned' && !onFoes.few) { const imp = [...fight.imps.values()].find(o => o.state === 'stunned' && Math.hypot(o.x - h.x, o.z - h.z) < 0.01); if (imp && elements.shocks(imp)) this.use('lightning', LIGHTNING.stun).crackle('lightning', this.seen([imp.id, imp.x, imp.z]), LIGHTNING.stun); }
     }
     actor(null);
     for (const draw of elements.life.splice(0)) draw(this.use('life', 0));
@@ -277,10 +282,10 @@ class ElementScene implements Scene {
     }
   }
 
-  /** Small stars that go around over the head of whoever a blow stunned, with no element in it. */
+  /** Small stars that go around over the head of whoever is stunned: one sign for it, whatever did it. Before, lightning had its own. */
   private dizzy(now: number) {
     let n = 0;
-    for (const imp of this.fight.imps.values()) if (imp.state === 'stunned' && !imp.flung?.high && !this.elements.shocks(imp)) for (let i = 0; i < 3 && n < STARS; i++) {
+    for (const imp of this.fight.imps.values()) if (imp.state === 'stunned' && !imp.flung?.high && (onFoes.few || !this.elements.shocks(imp))) for (let i = 0; i < 3 && n < STARS; i++) {
       const a = now / 190 + i * 2.094 + imp.id, big = 0.15 * Math.min(1, imp.t / 90) * (0.85 + 0.15 * Math.sin(a));
       this.stars.setMatrixAt(n++, AT.compose(PLACE.set(imp.x + Math.sin(a) * 0.36, 1.12 + Math.sin(a * 2) * 0.03, imp.z + Math.cos(a) * 0.36), TURN.setFromAxisAngle(AHEAD, now / 260 + i).premultiply(FACING), SIZE.setScalar(Math.max(0.001, big))));
     }
@@ -340,7 +345,7 @@ class ElementScene implements Scene {
     const held = wielded.get(person.id), bow = e === 'fire' && !!held && kinOf(held.item) === 'willow_bow';
     if (bow) {
       if (pose?.blade) pose.blade = { ...pose.blade, glow: 0.3 + 0.08 * Math.sin(now / 420), light: LOOK[e].middle };
-      if (held.drawn >= 1 && ms > 0 && Math.random() < ms * 0.0022) this.use(e, 900).glint(held.joint.localToWorld(PLACE.set(0, (Math.random() - 0.5) * 1.1, 0)));
+      if (held.drawn >= 1 && ms > 0 && Math.random() < ms * 0.0022) { held.joint.localToWorld(PLACE.set(0, (Math.random() - 0.5) * 1.1, 0)).y -= yours.lift; this.use(e, 900).glint(PLACE); }
     }
     // Of the coat of a blade a stone has only the fire that a swing leaves behind.
     if (looseOnly(e) || bow || (stone && !hasWake(e))) { blade.coat.frame(null, now, person.id, shown, 0, 0); blade.trails.frame(stopped ? 0 : swung, now, shown, 0).forEach(({ power, ...at }) => this.use(e, 0).gleam(at, power)); return; }

@@ -1,8 +1,9 @@
 // Every sound that the sound lab goes through (?test=sound), and how to hear each in a real fight. A new sound of a fight gets a line here.
+import { signOf, SOUND_KEYS } from '../../keys';
 import { ELEMENT_IDS } from '../../../rules/patchwork';
 import { HEARD, type Heard } from './heard';
 import { DRY } from '../../makings/dry-sounds';
-import { newestOf } from '../../makings/new-sounds';
+import { OWN } from '../../makings/own-sounds';
 import type { Game } from '../../game';
 import type { Happening } from '../../fight';
 import type { Element } from '../../pack/look';
@@ -24,22 +25,23 @@ export interface Entry { key: string; group: string; name: string; /** What is h
 type Round = { round: number; says: string; /** The version it begins with. */ take?: string };
 const judged = ([begins, today, other]: Heard): string => {
   if (!today && other) return `the game has no sound here yet. ChatGPT listened blind: ${other} of 10 for this one.`;
-  if (!today) return begins ? 'it begins with the version that won ChatGPT’s blind rounds. Press B for today’s sound.' : 'today’s sound won ChatGPT’s blind rounds, so it begins with that.';
+  if (!today) return begins ? `it begins with the version that won ChatGPT’s blind rounds. Press ${signOf(SOUND_KEYS.compare)} for today’s sound.` : 'today’s sound won ChatGPT’s blind rounds, so it begins with that.';
   const best = begins ? other : today, less = begins ? today : other, whose = begins ? 'this one' : 'today’s sound';
   return best < 6.5 ? `ChatGPT likes no version much yet: ${best} of 10 for ${whose}, ${less} for ${begins ? 'today’s' : 'the new one'}.` : best === less ? `ChatGPT likes both equally: ${best} of 10. It begins with today’s.` : `ChatGPT listened blind: ${best} of 10 for ${whose}, ${less} for ${begins ? 'today’s' : 'the new one'}.`;
 };
 export const ROUNDS: Readonly<Record<string, Round>> = {
   ...Object.fromEntries(Object.entries(HEARD).map(([key, h]): [string, Round] => [key, { round: 1, says: judged(h), ...(h[0] && { take: h[0] }) }])),
   ...Object.fromEntries(Object.keys(DRY).map((key): [string, Round] => [key, { round: 1, says: 'dry and short now, without bells or notes. The earlier versions are below.', take: 'dry' }])),
+  ...Object.fromEntries(Object.keys(OWN).map((key): [string, Round] => [key, { round: 2, says: 'made anew as one whole sound, after your answers of 31 December. The earlier versions are below.', take: 'own' }])),
   ...Object.fromEntries([0, 1, 2, 3, 4, 5].flatMap((move): [string, Round][] => [
     [`swing.moonsliver.${move}`, { round: 2, take: 'silk', says: 'a gentler swish with a little thin metal in it. Two more versions are below.' }],
-    [`hit.moonsliver.${move}`, { round: 2, take: newestOf(`hit.moonsliver.${move}`), says: move ? 'a real blade slicing, and no ring after it. The chop and the punch are gone. Two more versions are below.' : 'a real blade slicing, and silver that rings. The chop and the punch are gone. Two more versions are below.' }],
+    [`hit.moonsliver.${move}`, { round: 3, take: 'cut', says: 'made anew: a quick crack, a cut through leaves and a short thump, all at once. The earlier versions are below.' }],
   ])),
 };
 export const roundOf = (key: string) => ROUNDS[key]?.round ?? 1;
 
 const ONE = 'imp,still', at = (game: Game) => ({ x: game.position.x, z: game.position.z });
-const feelOf = (weapon: WeaponName, element: Element | null = null, pendant: 'yellow_pendant' | 'blue_pendant' = 'yellow_pendant'): Feel => ({ weapon: weapon as Feel['weapon'], offhand: null, pendant, boots: 'leather_boots', joints: {}, ...(element && { turns: [`${element}.weapon` as NonNullable<Feel['turns']>[number]] }) });
+const feelOf = (weapon: WeaponName, element: Element | null = null, pendant: 'yellow_pendant' | 'blue_pendant' | 'white_pendant' = 'yellow_pendant'): Feel => ({ weapon: weapon as Feel['weapon'], offhand: null, pendant, boots: 'leather_boots', joints: {}, ...(element && { turns: [`${element}.weapon` as NonNullable<Feel['turns']>[number]] }) });
 const swing = (weapon: WeaponName, move: number) => (game: Game): Happening => ({ t: 'swing', who: game.you, move, weapon });
 const hit = (weapon: WeaponName, kind: ImpKind = 'imp') => (game: Game): Happening => ({ t: 'hit', by: game.you, imp: -1, kind, ...at(game), dir: 0, weapon });
 const plain: Alone = { move: 0, element: null };
@@ -94,7 +96,7 @@ const MORE: { readonly [W in WeaponName]?: readonly (readonly [key: string, name
     ['pops', 'You hit somebody it marked', '', 0, g => ({ t: 'pops', by: g.you, ...at(g), dir: 0, n: 0 }), 'imp'],
   ],
   moonwood_lantern: [
-    ['hop', 'A note bounces on', 'One string for each bounce, on through the melody of its song. You hear the first here.', 0, g => ({ t: 'hop', by: g.you, ...at(g), song: 0, n: 0 })],
+    ['hop', 'One stroke across the strings', 'The chord of its song, one for each stroke. The bounces are silent.', 0, g => ({ t: 'hop', by: g.you, ...at(g), song: 0, n: 0 })],
     ['song', 'Right click: on to the next song', 'Its chord.', 'right', g => ({ t: 'song', by: g.you, ...at(g), song: 1, n: 0 })],
     ['chorus', 'Right click after Shift: the strong song for everyone', '', 'right', g => ({ t: 'chorus', by: g.you, ...at(g), song: 0, n: 0 })],
   ],
@@ -201,6 +203,7 @@ const USUAL: readonly Entry[] = [
   you('dash', 'You', 'Dash', 'Your dash, with nothing on it.', g => ({ t: 'dash', who: g.you }), { does: 'dash', meet: 'none', feel: sword }),
   you('release.yellow', 'You', 'Shift with the yellow pendant: Rush', 'The energy leaves the pendant and reaches the weapon.', g => ({ t: 'release', who: g.you, kind: 'yellow', again: false }), { does: 'shift', meet: ONE, feel: sword }),
   you('release.blue', 'You', 'Shift with the blue pendant: Surge', 'Deeper and slower than Rush.', g => ({ t: 'release', who: g.you, kind: 'blue', again: false }), { does: 'shift', meet: ONE, feel: feelOf(SWORD, null, 'blue_pendant') }),
+  you('release.white', 'You', 'Shift with the white pendant: Flit', 'You get light. The dashes after it have a sound of their own.', g => ({ t: 'release', who: g.you, kind: 'white', again: false }), { does: 'shift', meet: ONE, feel: feelOf(SWORD, null, 'white_pendant') }),
   you('bit', 'You', 'You are hurt', 'An enemy hits you. In the fight it takes a few seconds until one does.', g => ({ t: 'bit', who: g.you, dir: 0 }), { does: 'wait', meet: 'cub,only.cub.rush', feel: sword }),
   you('release.yellow.again', 'You', 'Shift with the yellow pendant, pressed again', 'Only the ring at the end of Rush.', g => ({ t: 'release', who: g.you, kind: 'yellow', again: true }), null),
   you('release.blue.again', 'You', 'Shift with the blue pendant, pressed again', 'Only the ring at the end of Surge.', g => ({ t: 'release', who: g.you, kind: 'blue', again: true }), null),
@@ -216,7 +219,7 @@ const USUAL: readonly Entry[] = [
   you('bolt.small', 'Patches', 'A lightning bolt', '', g => ({ t: 'bolt', by: g.you, ...at(g), dir: 0, n: 1 }), null),
   you('bolt.large', 'Patches', 'A lightning bolt that jumps on', '', g => ({ t: 'bolt', by: g.you, ...at(g), dir: 0, n: 3 }), null),
   you('drum', 'Patches', 'A wave of energy around you', '', g => ({ t: 'drum', by: g.you, ...at(g), reach: 3 }), null),
-  you('beaten', 'Enemies', 'An enemy is beaten', 'Comes on top of the last blow.', g => ({ t: 'beaten', by: g.you, imp: -1, kind: 'imp', ...at(g), dir: 0, weapon: SWORD }), { does: 'combo', meet: 'imp', feel: sword }),
+  ...IMP_KIND_IDS.map(kind => you(`beaten.${kind}`, 'Enemies', `${plainOf(kind).one} falls`, 'Comes on top of the last blow.', g => ({ t: 'beaten', by: g.you, imp: -1, kind, ...at(g), dir: 0, weapon: SWORD }), { does: 'combo', meet: kind, feel: sword })),
   you('tuft', 'Enemies', 'It leaves something behind', 'Comes a moment after it is beaten.', g => ({ t: 'tuft', who: g.you, ...at(g), item: 'thistle_tuft' }), null),
   you('drop', 'Enemies', 'A boss falls down', 'Its whole weight.', g => ({ t: 'drop', ...at(g), weight: 1 }), null),
   ...IMP_KIND_IDS.map((kind): Entry => { const { one: name } = plainOf(kind); return { key: `body.${kind}`, group: 'Enemies', name: `${name}: what comes off it`, says: 'What this enemy adds to every blow, such as leaves or wood.', happens: hit(SWORD, kind), alone: plain, scene: { does: 'combo', move: 0, meet: `${kind},still`, feel: sword } }; }),

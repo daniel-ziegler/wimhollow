@@ -18,6 +18,7 @@
 - A camp is lost once all four are down at once, once they fell eight times together within a minute and a half, or sixteen times in all. Running out of time and finding no way are counted apart.
 
 - Beside the standard builds go checks whose answer is known: `bare` has the same gear without a patch and must come out weak, `twin` is a copy and must come out equal. `SHUFFLE=1` with step 4 mixes up who played what, and then nothing may stand out. If one of these fails, don't trust the rest.
+- `ROLES=damage,damage,damage` in step 3 always sends these, whatever the camp is meant for. With `AIMED=1`, `PLACE=world` and `ROLES=tank,healer,damage,damage` the share of won fights is what the aims of 90, 60 and 15% mean.
 - `PLACE=world` in step 3 plays the camps where they stand in the game (`features/camp-grounds/`) and not on the lab's islands, and `DREAD=0` turns the scarier Elites off (`kinds/dread.ts`). The camps were tuned with those: without them good groups win nearly every fight, also at Kettle Cliff.
 - `RANKS=1` in step 3 makes everyone in a camp one rank higher, `RANKS=-1` one lower. `BEGIN=result.json` lets it begin where fights are about even.
 - From Veteran to Elite is a cliff: with `HARDER.much = 1` and the scarier Elites an imp goes from 220 health to 2,817, and from there to a Master only 1.3 times as much. How hard a camp is depends on how many Elites it has.

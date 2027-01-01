@@ -1,15 +1,16 @@
 // The shapes of what homes are built of, in plain wood and in the styles of the five furniture packs: walls with and without a window, posts, doors, floors, raised floors, stairs and roofs.
 // The looks of the packs are those of the rooms that their furniture was drawn in.
 import * as THREE from 'three';
-import { STORY } from '../../rules/flights';
+import { LANDING, STORY } from '../../rules/flights';
 import { fallsTo } from '../../rules/roofs';
 import { DECK, isArched, WINDOWS, type Cut, type Style } from '../../rules/house';
-import { outlineOf, partNamed } from '../../rules/floor-parts';
+import { outlineOf, partNamed, WHOLE } from '../../rules/floor-parts';
 import type { Form } from '../../rules/wall-forms';
 import { COLORS } from './palette';
-import { bare, join, part, put } from './shapes';
+import { bare, fine, join, part, put } from './shapes';
 import { board, soft, type Tones } from './soft';
 import { runOf } from './yard';
+import { isOther, otherLeaf } from './doors';
 import { archLeaf, archShape, archWindow } from './arched';
 import { onRoof, strawOn, strawRidge, strawUnder } from './house-roof';
 
@@ -41,8 +42,8 @@ export const LOOKS: { readonly [S in Style]: Look } = {
   clay: { wall: 'bricks', tones: [[0x8a4632, 0xc4714f, 0xe29a74], [0x80402e, 0xb66546, 0xd48c68]], trim: [0x6a4a38, 0xa47c5c, 0xcaa480], bar: [0xb8a588, 0xf0e2c4, 0xfcf4e0], door: [0x4c4a3c, 0x7c7a5c, 0xa8a680], floor: 'tiles', ground: [0x8a4632, 0xd08a62, 0xc27a54], base: [0x85786a, 0xb8a992, 0xdccfb4], roof: [0x8e5240, 0x824937, 0x9c5f4b, 0x764130] },
   gray: { wall: 'field', tones: [[0x77726a, 0xaaa396, 0xd0c9ba], [0x6c675f, 0x9a9386, 0xc2baaa], [0x837c70, 0xbab2a2, 0xdcd5c6]], trim: [0x5e4634, 0x8c6a4c, 0xb48e68], bar: [0x5e4634, 0x8c6a4c, 0xb48e68], door: [0x3c4c56, 0x5e7682, 0x8ca2ac], floor: 'flags', ground: [0x77726a, 0xc0b8a8, 0xb0a898], base: [0x6c675f, 0x9a9386, 0xc2baaa], roof: [0x6a6a6e, 0x5f5f64, 0x77777a, 0x56565a] },
 };
-/** A style and a design in one word, such as 'oak.glass' (skinOf in rules/house.ts). */
-const lookOf = (skin: string) => { const [style, cut = ''] = skin.split('.') as [Style, Cut?]; return { ...LOOKS[style], style, cut }; };
+/** A style and a design in one word, such as 'oak.glass', and for a window also its own style, such as 'oak.round.cream' (skinOf in rules/house.ts). */
+const lookOf = (skin: string) => { const [style, cut = '', frame = style] = skin.split('.') as [Style, Cut?, Style?]; return { ...LOOKS[style], style, cut, frame }; };
 /** From 0 to 1, always the same for the same numbers. */
 export const roll = (a: number, b: number) => { const k = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return k - Math.floor(k); };
 export const shade = (color: number, by: number) => new THREE.Color(color).multiplyScalar(by).getHex();
@@ -60,11 +61,13 @@ const HOLES: { readonly [C in (typeof WINDOWS)[number]]: readonly Hole[] } = {
   round: [{ at: 0, half: 0.27, low: 0.76, high: 1.3, bars: [0], rungs: [0] }],
   shut: [{ at: 0, half: 0.19, low: 0.78, high: 1.36, bars: [0], rungs: [0.03] }],
   cottage: [{ at: 0, half: 0.235, low: 0.72, high: 1.38, bars: [0], rungs: [-0.33, 0.33] }],
-  arched: [{ at: 0, half: 0.25, low: 0.7, high: 1.43, bars: [], rungs: [] }],
+  arched: [{ at: 0, half: 0.28, low: 0.7, high: 1.43, bars: [], rungs: [] }],
   lattice: [{ at: 0, half: 0.3, low: 0.78, high: 1.36, bars: [], rungs: [] }],
 };
 export const PANE: Tones = [0x9fd4e2, 0xbfe6e6, 0xe6f8ea];
 interface Bit { a: number; b: number; low: number; high: number; deep: number; tones: Tones; by: number; /** Whether a gap shows at each end: not where it goes on in the next piece of wall. */ open: readonly [boolean, boolean] }
+/** Plaster has no edges of its own: it goes on around windows and into the next piece of wall as one smooth face on each side. */
+interface Smooth { low: number; high: number; deep: number; tones: Tones }
 /** Pieces side by side in a row, `each` long, that go on beyond the ends of the wall in the same way. */
 function course(long: number, each: number, off: number, low: number, high: number, deep: number, tones: readonly Tones[], seed: number, vary = 0.14): Bit[] {
   const count = Math.max(1, Math.round(long / each)), wide = long / count, bits: Bit[] = [];
@@ -83,18 +86,35 @@ function pierced(bits: Bit[], middle: number, { half, low, high }: Hole): Bit[] 
     return [{ ...q, b: l }, { ...q, a: r }, { ...q, a, b, high: low }, { ...q, a, b, low: high }].filter(p => p.b - p.a > 0.02 && p.high - p.low > 0.02);
   });
 }
+/** The faces of plaster, with the holes of windows left out. All corners meet, so that nothing shows between them. */
+function smooth({ low, high, deep, tones }: Smooth, long: number, at: (far: number) => readonly [number, number, number], bent: boolean, holes: readonly Hole[]): THREE.BufferGeometry {
+  const inside = holes.map(h => ({ l: long / 2 + h.at - h.half, r: long / 2 + h.at + h.half, low: h.low, high: h.high })), steps = bent ? Math.ceil(long / 0.09) : 1, sorted = (all: number[], from: number, to: number) => [...new Set(all.map(v => Math.min(to, Math.max(from, v))))].sort((a, b) => a - b);
+  const xs = sorted([...Array.from({ length: steps + 1 }, (_, i) => i * long / steps), ...inside.flatMap(h => [h.l, h.r])], 0, long), ys = sorted([low, high, ...inside.flatMap(h => [h.low, h.high])], low, high), spots: number[] = [], normals: number[] = [];
+  for (const side of [1, -1]) {
+    const corner = (far: number, y: number) => { const [x, z, turn] = at(far), nx = Math.sin(turn) * side, nz = Math.cos(turn) * side; spots.push(x + nx * deep / 2, y, z + nz * deep / 2); normals.push(nx, 0, nz); };
+    for (let i = 1; i < xs.length; i++) for (let k = 1; k < ys.length; k++) {
+      const a = xs[i - 1]!, b = xs[i]!, c = ys[k - 1]!, d = ys[k]!, mx = (a + b) / 2, my = (c + d) / 2;
+      if (inside.some(h => mx > h.l && mx < h.r && my > h.low && my < h.high)) continue;
+      const [l, r] = side > 0 ? [a, b] : [b, a];
+      corner(l, c); corner(r, c); corner(r, d); corner(l, c); corner(r, d); corner(l, d);
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  return bare(soft(g, tones));
+}
 /** What stands in the hole, around its middle: frame, bars and glass. */
 function windowShape({ half, low, high, bars, rungs }: Hole, cut: Cut, deep: number, look: Look): THREE.BufferGeometry[] {
-  const { trim, bar, door, tones } = look;
-  if (cut === 'arched') return archWindow({ half, low, high }, deep, look);
+  const { trim, bar, door, tones, wall } = look, plain = wall === 'stucco' || wall === 'plaster' || wall === 'timber', thick = wall === 'stucco' ? 0.14 : 0.12;
+  if (cut === 'arched') return archWindow({ half, low, high }, deep, look, plain ? thick : 0.13);
   const tall = high - low, y = (low + high) / 2, frame: THREE.BufferGeometry[] = [bare(box(half * 2, tall, 0.02, PANE, [0, y, 0]))];
-  for (const x of bars) frame.push(box(0.04, tall, 0.06, bar, [x * half, y, 0]));
-  for (const k of rungs) frame.push(box(half * 2, 0.04, 0.06, bar, [0, y + k * tall / 2, 0]));
+  for (const x of bars) frame.push(fine(box(0.052, tall, 0.06, bar, [x * half, y, 0]), 0.4));
+  for (const k of rungs) frame.push(fine(box(half * 2, 0.052, 0.058, bar, [0, y + k * tall / 2, 0]), 0.4));
   if (cut === 'round') {
     // A round hole in a board that fills the corners.
     const board = new THREE.Shape([[-half, -half], [half, -half], [half, half], [-half, half]].map(([x, z]) => new THREE.Vector2(x, z))), hole = new THREE.Path(); hole.absarc(0, 0, half - 0.03, 0, Math.PI * 2, true); board.holes.push(hole);
-    const flat = new THREE.ExtrudeGeometry(board, { depth: 0.15, bevelEnabled: false, curveSegments: 20 }).translate(0, y, -0.075); flat.computeVertexNormals();
-    return [...frame, soft(flat, tones[0]!), soft(new THREE.TorusGeometry(half - 0.01, 0.045, 8, 28).scale(1, 1, deep / 0.09 * 0.95).translate(0, y, 0), trim)];
+    const flat = new THREE.ExtrudeGeometry(board, { depth: plain ? thick : 0.15, bevelEnabled: false, curveSegments: 20 }).translate(0, y, plain ? -thick / 2 : -0.075); flat.computeVertexNormals();
+    const corners = soft(flat, tones[0]!);
+    return [...frame, plain ? bare(corners) : corners, soft(new THREE.TorusGeometry(half - 0.01, 0.045, 8, 28).scale(1, 1, deep / 0.09 * 0.95).translate(0, y, 0), trim)];
   }
   const side = cut === 'twin' ? 0.06 : 0.09;
   for (const s of [-1, 1]) frame.push(box(side, tall + 0.06, deep, trim, [s * (half + side / 4), y, 0]));
@@ -116,26 +136,40 @@ function windowShape({ half, low, high, bars, rungs }: Hole, cut: Cut, deep: num
   if (cut === 'shut') for (const s of [-1, 1]) for (const z of [-1, 1]) frame.push(box(0.17, tall + 0.04, 0.035, door, [s * (half + 0.125), y, z * (deep / 2 - 0.01)]), ...[-0.2, -0.07, 0.06, 0.19].map(k => box(0.12, 0.05, 0.05, door, [s * (half + 0.125), y + k, z * (deep / 2 - 0.005)], 0, 1.12)));
   return frame;
 }
+const holesOf = (cut: Cut, bend: unknown) => HOLES[cut as (typeof WINDOWS)[number]].map(h => (bend ? { ...h, at: h.at * 0.8, half: Math.min(h.half, 0.28) } : h));
+/** The wall's own look with the wood of its window. */
+const framed = (look: ReturnType<typeof lookOf>): Look => { const { trim, bar, door } = LOOKS[look.frame]; return { ...look, trim, bar, door }; };
+/** The hole of a window as one solid piece. */
+function filled({ half, low, high }: Hole, cut: Cut, deep: number, tones: Tones): THREE.BufferGeometry[] {
+  const disc = (y: number) => soft(new THREE.CylinderGeometry(half, half, deep, 24).rotateX(QUARTER).translate(0, y, 0), tones);
+  return cut === 'round' ? [disc((low + high) / 2)] : cut === 'arched' ? [disc(high - half), box(half * 2, high - half - low, deep, tones, [0, (high - half + low) / 2, 0])] : [box(half * 2, high - low, deep, tones, [0, (low + high) / 2, 0])];
+}
+/** Only the window, a little thicker than in its wall, to show what goes in or comes out. */
+export function windowAlone(skin: string, form: Form): THREE.BufferGeometry {
+  const look = lookOf(skin), { long, at, bend } = runOf(form), deep = bend ? 0.33 : 0.25;
+  return join(holesOf(look.cut, bend).map(h => { const [x, z, turn] = at(long / 2 + h.at); return put(join([...windowShape(h, look.cut, deep, framed(look)), ...filled(h, look.cut, deep - 0.01, look.bar)]), [x, 0, z], [0, turn, 0]); }));
+}
 /** low: only its very bottom, where the whole wall would hide the room that you are in (low.ts). */
 export function wallShape(skin: string, form: Form, pane: boolean, low = false): THREE.BufferGeometry {
-  const look = lookOf(skin), { style, cut, wall, tones, trim, base } = look, { long, at, bend } = runOf(form), top = TALL - BEAM, bits: Bit[] = [], dark = tones.map(([deep]): Tones => [shade(deep, 0.7), shade(deep, 0.8), shade(deep, 0.95)]);
+  const look = lookOf(skin), { style, cut, wall, tones, trim, base } = look, { long, at, bend } = runOf(form), top = TALL - BEAM, bits: Bit[] = [], faces: Smooth[] = [], dark = tones.map(([deep]): Tones => [shade(deep, 0.7), shade(deep, 0.8), shade(deep, 0.95)]);
   const rail = (low: number, high: number, deep: number, of = trim) => bits.push({ a: 0, b: long, low, high, deep, tones: of, by: 1, open: [false, false] });
+  const plaster = (low: number, deep: number) => faces.push({ low, high: top, deep, tones: tones[0]! });
   const feet = (low: number) => { bits.push(...course(long, 0.33, 0, 0, low / 2, 0.2, [base], 1), ...course(long, 0.4, 0.5, low / 2, low, 0.2, [base], 2)); };
   if (low) { const of = wall === 'bricks' || wall === 'slabs' || wall === 'field' || wall === 'logs' ? tones[0]! : wall === 'plaster' || wall === 'timber' ? trim : base; rail(0, LOW - 0.07, 0.1, dark[0]); bits.push(...course(long, 0.33, 0, 0, (LOW - 0.07) / 2, 0.19, [of], 1), ...course(long, 0.4, 0.5, (LOW - 0.07) / 2, LOW - 0.07, 0.19, [of], 2)); }
   else if (wall === 'bricks') { rail(0, top, 0.1, dark[0]); const rows = 7; for (let i = 0; i < rows; i++) bits.push(...course(long, 0.5, i % 2 ? 0.5 : 0, i * top / rows, (i + 1) * top / rows, 0.17, tones, i + 3)); }
   else if (wall === 'slabs') { rail(0.12, top, 0.12, dark[0]); rail(0, 0.13, 0.2, base); for (let i = 0; i < 2; i++) bits.push(...course(long, 1, i ? 0.5 : 0, i ? 0.87 : 0.13, i ? top : 0.87, 0.16, tones, i + 3, 0.04)); }
-  else if (wall === 'plaster') { rail(0.5, top, 0.12, tones[0]); rail(0, 0.5, 0.1, dark[0]); bits.push(...course(long, 0.25, 0, 0, 0.5, 0.17, [trim], 5)); rail(0.5, 0.58, 0.21); }
+  else if (wall === 'plaster') { plaster(0.5, 0.12); rail(0, 0.5, 0.1, dark[0]); bits.push(...course(long, 0.25, 0, 0, 0.5, 0.17, [trim], 5)); rail(0.5, 0.58, 0.21); }
   else if (wall === 'planks') { feet(0.2); rail(0.2, top, 0.1, dark[0]); const rows = 8, h = (top - 0.2) / rows; for (let i = 0; i < rows; i++) bits.push(...course(long, 1, roll(i, 4) * 0.8 + 0.1, 0.2 + i * h, 0.2 + (i + 1) * h, 0.15, tones, i + 3, 0.07)); }
   else if (wall === 'logs') { rail(0, top, 0.1, dark[0]); const rows = 7; for (let i = 0; i < rows; i++) bits.push(...course(long, 1, i % 3 ? 0 : 0.5, i * top / rows, (i + 1) * top / rows, i % 2 ? 0.17 : 0.19, tones, i + 3, 0.12)); }
-  else if (wall === 'timber') { feet(0.2); rail(0.2, top, 0.12, tones[0]); rail(0.2, 0.31, 0.18); rail(0.6, 0.69, 0.17); bits.push({ a: long / 2 - 0.05, b: long / 2 + 0.05, low: 0.31, high: 0.6, deep: 0.165, tones: trim, by: 1, open: [true, true] }, { a: long / 2 - 0.05, b: long / 2 + 0.05, low: 0.69, high: top, deep: 0.165, tones: trim, by: 1, open: [true, true] }); }
+  else if (wall === 'timber') { feet(0.2); plaster(0.2, 0.12); rail(0.2, 0.31, 0.18); rail(0.6, 0.69, 0.17); bits.push({ a: long / 2 - 0.05, b: long / 2 + 0.05, low: 0.31, high: 0.6, deep: 0.165, tones: trim, by: 1, open: [true, true] }, { a: long / 2 - 0.05, b: long / 2 + 0.05, low: 0.69, high: top, deep: 0.165, tones: trim, by: 1, open: [true, true] }); }
   // Smooth, on a foot of round stones.
-  else if (wall === 'stucco') { rail(0, 0.2, 0.12, dark[0]); bits.push(...course(long, 0.28, 0.4, 0, 0.21, 0.23, [base], 4, 0.2)); rail(0.2, top, 0.14, tones[0]); }
+  else if (wall === 'stucco') { rail(0, 0.2, 0.12, dark[0]); bits.push(...course(long, 0.28, 0.4, 0, 0.21, 0.23, [base], 4, 0.2)); plaster(0.2, 0.14); }
   // Rows of stones of different heights and lengths.
   else if (wall === 'field') { rail(0, top, 0.1, dark[0]); let y = 0; for (const [i, share] of [0.21, 0.15, 0.19, 0.14, 0.18, 0.13].entries()) { const high = y + share * top; bits.push(...course(long, i % 2 ? 0.34 : 0.5, [0, 0.45, 0.6, 0.2, 0.75, 0.4][i]!, y, high, i % 2 ? 0.165 : 0.18, tones, i + 3, 0.18)); y = high; } }
   else { const high = style ? 0.2 : 0.37; feet(high); rail(high, top, 0.08, dark[0]); bits.push(...course(long, style ? 0.33 : 0.25, 0, high, top, 0.13, tones, 6, style ? 0.16 : 0.05)); if (!style) rail(0.37, 0.46, 0.18); }
   if (low) rail(LOW - 0.07, LOW, 0.21); else rail(top, TALL, 0.23);
   const made: THREE.BufferGeometry[] = [], gap = 0.006, middle = long / 2;
-  const holes = pane && !low ? HOLES[cut as (typeof WINDOWS)[number]].map(h => (bend ? { ...h, at: h.at * 0.8, half: Math.min(h.half, 0.28) } : h)) : [];
+  const holes = pane && !low ? holesOf(cut, bend) : [];
   for (const q of holes.reduce((all, h) => pierced(all, middle + h.at, h), bits)) {
     const pieces = bend ? Math.ceil((q.b - q.a) / 0.27) : 1;
     for (let i = 0; i < pieces; i++) {
@@ -144,7 +178,8 @@ export function wallShape(skin: string, form: Form, pane: boolean, low = false):
       made.push(box(b - a + (bend && pieces > 1 ? 0.02 : 0), q.high - q.low - (q.deep > 0.12 && q.deep < 0.2 ? 0.01 : 0), q.deep, q.tones, [x, (q.low + q.high) / 2, z], turn, q.by, pieces > 1 || !q.open[0] || !q.open[1] ? 0.006 : 0.018));
     }
   }
-  for (const h of holes) { const [x, z, turn] = at(middle + h.at); made.push(put(join(windowShape(h, cut, bend ? 0.32 : 0.24, look)), [x, 0, z], [0, turn, 0])); }
+  for (const f of faces) made.push(smooth(f, long, at, !!bend, holes));
+  for (const h of holes) { const [x, z, turn] = at(middle + h.at); made.push(put(join(windowShape(h, cut, bend ? 0.32 : 0.24, framed(look))), [x, 0, z], [0, turn, 0])); }
   return join(made);
 }
 /** Where walls meet or end. */
@@ -169,7 +204,7 @@ export function doorBeam(skin: string, long: number, half: Half = 0) {
 function leafOf(cut: Cut, wide: number, high: number, door: Tones, bar: Tones, metal: Tones, at: (far: number) => number): THREE.BufferGeometry[] {
   const mid = at(wide / 2), foot = 0.05, top = high - 0.02, tall = top - foot, STILE = 0.11, inner = wide - 2 * STILE, all: THREE.BufferGeometry[] = [], b = (w: number, low: number, up: number, deep: number, tones: Tones, x = mid, by = 1) => box(w, up - low, deep, tones, [x, (low + up) / 2, 0], 0, by);
   const stiles = () => [at(STILE / 2), at(wide - STILE / 2)].map(x => b(STILE - 0.004, foot, top, 0.1, door, x));
-  const glass = (low: number, up: number, across: number, down: number) => { all.push(bare(b(inner, low, up, 0.02, PANE))); for (let i = 1; i < across; i++) all.push(b(0.03, low, up, 0.05, bar, at(STILE + inner * i / across))); for (let i = 1; i < down; i++) all.push(b(inner, low + (up - low) * i / down - 0.015, low + (up - low) * i / down + 0.015, 0.05, bar)); };
+  const glass = (low: number, up: number, across: number, down: number) => { all.push(bare(b(inner, low, up, 0.02, PANE))); for (let i = 1; i < across; i++) all.push(fine(b(0.045, low, up, 0.05, bar, at(STILE + inner * i / across)), 0.4)); for (let i = 1; i < down; i++) all.push(fine(b(inner, low + (up - low) * i / down - 0.022, low + (up - low) * i / down + 0.022, 0.048, bar), 0.4)); };
   if (cut === 'panel') { all.push(...stiles()); for (const [low, up] of [[0, 0.12], [0.44, 0.53], [0.93, 1]] as const) all.push(b(inner, foot + low * tall, foot + up * tall, 0.098, door)); for (const [low, up] of [[0.12, 0.44], [0.53, 0.93]] as const) all.push(b(inner, foot + low * tall, foot + up * tall, 0.05, door, mid, 0.84), b(inner - 0.12, foot + low * tall + 0.06, foot + up * tall - 0.06, 0.08, door, mid, 1.08)); }
   else if (cut === 'glass') { all.push(...stiles(), b(inner, foot, foot + 0.3 * tall, 0.075, door, mid, 0.92), b(inner, foot + 0.3 * tall, foot + 0.36 * tall, 0.1, door), b(inner, top - 0.07 * tall, top, 0.1, door)); glass(foot + 0.36 * tall, top - 0.07 * tall, 2, 3); }
   else if (cut === 'dutch') {
@@ -193,16 +228,17 @@ export function doorShape(skin: string, open: boolean, long: number, low = false
   }
   // From its hinge at 0 to its other side, along x.
   const side = half || 1, hinge = -side * (long / 2 - 0.12), wide = half ? long - 0.125 : long - 0.24, at = (far: number) => side * far, planks = half ? 4 : 3, each = wide / planks;
-  const leaf = cut && !low ? leafOf(cut, wide, high, door, bar, metal, at) : [...Array.from({ length: planks }, (_, i) => box(each - 0.007, high - 0.07, 0.08, door, [at((i + 0.5) * each), high / 2 + 0.03, 0], 0, i % 2 ? 1.06 : 0.95)), ...(low ? [] : half ? [0.22, high - 0.2] : [0.4, high - 0.32]).map(y => box(wide - 0.04, 0.09, 0.12, metal, [at(wide / 2), y, 0]))];
+  const cloth = cut === 'curtain' && !low, leaf = isOther(cut) && !low ? otherLeaf(cut, wide, high, look, at, open) : cut && !low ? leafOf(cut, wide, high, door, bar, metal, at) : [...Array.from({ length: planks }, (_, i) => box(each - 0.007, high - 0.07, 0.08, door, [at((i + 0.5) * each), high / 2 + 0.03, 0], 0, i % 2 ? 1.06 : 0.95)), ...(low ? [] : half ? [0.22, high - 0.2] : [0.4, high - 0.32]).map(y => box(wide - 0.04, 0.09, 0.12, metal, [at(wide / 2), y, 0]))];
   if (half && !low && !cut) {
     // A slanting board on each half, so that both together make a point at the top, and a long handle.
     const rise = high - 0.52, run = wide - 0.16, lean = Math.atan2(rise, run) * side;
     leaf.push(put(box(Math.hypot(rise, run), 0.085, 0.115, metal, [0, 0, 0]), [at(wide / 2), high / 2 + 0.01, 0], [0, 0, lean]), box(0.07, high - 0.12, 0.125, trim, [at(wide - 0.035), high / 2 + 0.03, 0]));
     for (const z of [-0.085, 0.085]) leaf.push(soft(new THREE.CapsuleGeometry(0.026, 0.24, 4, 10).translate(at(wide - 0.1), 0.86, z), [golds[0], golds[1], golds[2]]), ...[0.74, 0.98].map(y => soft(new THREE.SphereGeometry(0.036, 8, 6).translate(at(wide - 0.1), y, z * 0.9), [golds[0], golds[1], golds[2]])));
-  } else if (!low) leaf.push(...[-0.075, 0.075].map(z => soft(new THREE.SphereGeometry(0.045, 10, 8).translate(at(wide - 0.11), 0.8, z), [golds[0], golds[1], golds[2]])));
+  } else if (!low && !cloth) leaf.push(...[-0.075, 0.075].map(z => soft(new THREE.SphereGeometry(0.045, 10, 8).translate(at(wide - 0.11), 0.8, z), [golds[0], golds[1], golds[2]])));
   return join([...[-1, 1].filter(s => s !== half).map(s => box(half ? 0.16 : 0.13, high, half ? 0.28 : 0.24, trim, [s * (long / 2 - 0.06), high / 2, 0])), box(half ? long : wide, 0.06, 0.24, base, [0, 0.03, 0]),
     // It turns around its hinge, to the front.
-    ...leaf.map(p => put(p, [hinge, 0, open ? 0.05 : 0], [0, open ? -side * QUARTER : 0, 0]))]);
+    // A curtain only goes aside.
+    ...leaf.map(p => put(p, [hinge, 0, open && !cloth ? 0.05 : 0], [0, open && !cloth ? -side * QUARTER : 0, 0]))]);
 }
 
 // ---- floors ----
@@ -270,15 +306,19 @@ export function within(line: readonly P[], dx: number, dz: number, from = 0): P[
   });
 }
 /**
- * A floor turned by 45 degrees, around its middle. corners: in which of its four tiles it lies (wholeCorners in rules/floor-parts.ts).
+ * A floor turned by 45 degrees, around its middle. corners: which of its eighths show, two in each of its four tiles (wholeCorners in rules/floor-parts.ts).
  * It is a little higher than the others, so that it lies on top where a straight one reaches under it.
  */
 const slantedFloor = (skin: string, corners: string) => pattern(skin, Math.SQRT2).flatMap(({ x0, x1, z0, z1, color }) => {
   const half = Math.SQRT1_2, line = ([[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as const).map(([a, b]): P => { const u = a - half, v = b - half; return [(u + v) * half, (v - u) * half]; });
-  const parts = corners === '1111' ? [line] : ([[1, 1], [-1, 1], [1, -1], [-1, -1]] as const).flatMap(([sx, sz], n) => (corners[n] === '1' ? [within(within(line, sx, 0), 0, sz)] : [])).filter(p => p.length > 2);
-  return parts.map(p => (corners === '1111' ? flat(p, color, 0.057) : seamless(flat(p, color, 0.057), 0)));
+  const parts = corners === WHOLE ? [line] : ([[1, 1], [-1, 1], [1, -1], [-1, -1]] as const).flatMap(([sx, sz], n) => {
+    const tile = within(within(line, sx, 0), 0, sz), a = corners[n * 2] === '1', b = corners[n * 2 + 1] === '1';
+    // The first eighth is the one along x, the second the one along z.
+    return a && b ? [tile] : a ? [within(tile, sx, -sz)] : b ? [within(tile, -sx, sz)] : [];
+  }).filter(p => p.length > 2 && areaOf(p) > 1e-4);
+  return parts.map(p => (corners === WHOLE ? flat(p, color, 0.057) : seamless(flat(p, color, 0.057), 0)));
 });
-export const turnedFloor = (skin: string, corners = '1111') => joined(slantedFloor(skin, corners));
+export const turnedFloor = (skin: string, corners = WHOLE) => joined(slantedFloor(skin, corners));
 /** A raised floor. Its boards lie at 0, and the stones under them reach down to the ground. */
 export function deckShape(skin: string, slanted: boolean): THREE.BufferGeometry {
   const { base } = lookOf(skin), long = slanted ? Math.SQRT2 : 1, turn = slanted ? QUARTER / 2 : 0, skirt: THREE.BufferGeometry[] = [box(long, DECK - 0.01, long, [shade(base[0], 0.7), base[0], base[0]], [0, -DECK / 2 - 0.005, 0], 0, 1, 0.004)];
@@ -286,26 +326,33 @@ export function deckShape(skin: string, slanted: boolean): THREE.BufferGeometry 
     const l = a + (open[0] ? 0.005 : 0), r = b - (open[1] ? 0.005 : 0);
     skirt.push(put(box(r - l, DECK / 2 - 0.01, 0.12, base, [(l + r) / 2 - long / 2, -DECK * (0.75 - row / 2), long / 2], 0, by), [0, 0, 0], [0, side * QUARTER, 0]));
   }
-  return join([put(join(skirt), [0, 0, 0], [0, turn, 0]), ...(slanted ? slantedFloor(skin, '1111') : straightFloor(skin))]);
+  return join([put(join(skirt), [0, 0, 0], [0, turn, 0]), ...(slanted ? slantedFloor(skin, WHOLE) : straightFloor(skin))]);
 }
 /** A floor of an upper story: the same boards, and what holds them, which is the ceiling of the room below. */
-export function slabShape(skin: string, slanted: boolean): THREE.BufferGeometry {
-  const { trim } = lookOf(skin), long = slanted ? Math.SQRT2 : 1;
-  return join([put(box(long + 0.02, 0.1, long + 0.02, trim, [0, -0.02, 0]), [0, 0, 0], [0, slanted ? QUARTER / 2 : 0, 0]), ...(slanted ? slantedFloor(skin, '1111') : straightFloor(skin))]);
+export function slabShape(skin: string, slanted: boolean, ends = '0000'): THREE.BufferGeometry {
+  const { trim } = lookOf(skin), long = slanted ? Math.SQRT2 : 1, turn = slanted ? QUARTER / 2 : 0;
+  const all = join([put(box(long + 0.02, 0.1, long + 0.02, trim, [0, -0.02, 0]), [0, 0, 0], [0, turn, 0]), ...(slanted ? slantedFloor(skin, WHOLE) : straightFloor(skin))]);
+  if (ends === '0000') return all;
+  // Where it ends at a wall, it stops at the side of that and leaves its top free.
+  const [right, left, front, back] = [...ends].map(n => (n === '1' ? 0.125 : 0)) as [number, number, number, number];
+  return all.rotateY(-turn).scale((long - left - right) / long, 1, (long - front - back) / long).translate((left - right) / 2, 0, (back - front) / 2).rotateY(turn);
 }
 /** The large stairs, up toward -z from the ground to the next story, with a rail on each side that stands on the steps. They are narrow enough to stand between walls. */
 export function flightShape(style: Style, slanted: boolean): THREE.BufferGeometry {
-  const { base, trim, tones, ground: [deep, main], floor } = LOOKS[style], long = slanted ? 2 * Math.SQRT2 : 3, wide = (slanted ? Math.SQRT2 : 1) - 0.3, parts: THREE.BufferGeometry[] = [], steps = 9, each = long / steps, tread: Tones = floor === 'boards' ? [deep, main, shade(main, 1.12)] : [base[1], main, shade(main, 1.05)], body = tones[0]!;
+  const { base, trim, tones, ground: [deep, main], floor } = LOOKS[style], long = slanted ? 2 * Math.SQRT2 : 3, full = slanted ? Math.SQRT2 : 1, wide = full - 0.3, parts: THREE.BufferGeometry[] = [], steps = 8, run = long - LANDING, each = run / steps, tread: Tones = floor === 'boards' ? [deep, main, shade(main, 1.12)] : [base[1], main, shade(main, 1.05)], body = tones[0]!;
   for (let i = 0; i < steps; i++) {
     const front = long / 2 - i * each, high = (i + 1) * STORY / steps;
     parts.push(box(wide - 0.06, high - 0.05, each + 0.004, body, [0, (high - 0.05) / 2, front - each / 2], 0, 0.9 + (i % 3) * 0.06), box(wide, 0.06, each + 0.04, tread, [0, high - 0.025, front - each / 2 + 0.02]));
   }
-  // The rails follow the steps, on posts.
-  const lean = Math.atan2(STORY, long), rail = 0.5, length = Math.hypot(STORY, long);
+  // The landing is as wide as the floor beside it, and stands on two walls of the same wood.
+  const end = -long / 2;
+  parts.push(box(full - 0.02, 0.1, LANDING, tread, [0, STORY - 0.005, end + LANDING / 2]), box(wide - 0.06, STORY - 0.06, LANDING - 0.12, body, [0, (STORY - 0.06) / 2, end + LANDING / 2 + 0.03], 0, 0.86));
+  // The rails follow the steps, on posts, and end at the landing.
+  const lean = Math.atan2(STORY, run), rail = 0.5, length = Math.hypot(STORY, run);
   for (const s of [-1, 1]) {
     const x = s * (wide / 2 - 0.045);
-    parts.push(put(box(0.08, 0.075, length, trim, [0, 0, 0]), [x, STORY / 2 + rail + 0.05, 0], [lean, 0, 0]));
-    for (let i = 0; i <= 4; i++) { const z = long / 2 - 0.06 - (long - 0.12) * i / 4, foot = Math.max(0, (long / 2 - z) / long * STORY - 0.06), top = (long / 2 - z) / long * STORY + rail + (i % 4 ? 0.04 : 0.16); parts.push(box(i % 4 ? 0.06 : 0.1, top - foot, i % 4 ? 0.06 : 0.1, trim, [x, (foot + top) / 2, z])); }
+    parts.push(put(box(0.08, 0.075, length, trim, [0, 0, 0]), [x, STORY / 2 + rail + 0.05, LANDING / 2], [lean, 0, 0]));
+    for (let i = 0; i <= 4; i++) { const z = long / 2 - 0.06 - (run - 0.12) * i / 4, foot = Math.max(0, (long / 2 - z) / run * STORY - 0.06), top = (long / 2 - z) / run * STORY + rail + (i % 4 ? 0.04 : 0.16); parts.push(box(i % 4 ? 0.06 : 0.1, top - foot, i % 4 ? 0.06 : 0.1, trim, [x, (foot + top) / 2, z])); }
   }
   return put(join(parts), [0, 0, 0], [0, slanted ? QUARTER / 2 : 0, 0]);
 }
@@ -335,9 +382,42 @@ export function plate(line: readonly P[], top: (x: number, z: number) => number,
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
   return part(g, color);
 }
-/** One tile of a roof, from the word that rules/roofs.ts gives it. */
-export function roofShape(skin: string, word: string): THREE.BufferGeometry {
-  const look = lookOf(skin), { roof, trim, tones, style, cut } = look, straw = style === 'thatch', slope = straw ? STEEP : SLOPE, long = word.endsWith('t') ? Math.SQRT2 : 1, half = long / 2, away = [...word.slice(0, 9)].map(c => parseInt(c, 36) / 2 * long), parts: THREE.BufferGeometry[] = [], gable = word[13] === 'g', ROW = long / (long > 1 ? 6 : 4);
+/** How high a roof of this style is over the floor, this many tiles from its edge. */
+export const roofHigh = (style: Style, away: number) => FOOT + (style === 'thatch' ? STEEP : SLOPE) * away;
+/**
+ * A wall that goes on up to a roof, drawn like the walls of its style (wallShape). It stands along x around z = 0 from -half to half, and its top goes through the heights at both ends and in the middle.
+ */
+function risenWall(style: Style, half: number, tops: readonly [number, number, number]): THREE.BufferGeometry[] {
+  const { wall, tones, trim } = LOOKS[style], long = half * 2, foot = TALL - 0.02, high = Math.max(...tops), dark = shade(tones[0]![0], 0.8), all: THREE.BufferGeometry[] = [];
+  /** Under both slopes of the roof. */
+  const under = (line: readonly P[]) => { const [a, m, b] = tops, up = (m - a) / half, down = (b - m) / half; return within(within(line, up, -1, -m), down, -1, -m); };
+  const piece = (x0: number, x1: number, y0: number, y1: number, deep: number, of: Tones, by = 1, flat = false) => {
+    const line = under([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+    if (line.length < 3 || areaOf(line) < 5e-4) return;
+    // Its outline lies flat first, and then it is stood up.
+    const g = soft(plate(line.map(([x, y]): P => [x, -y]), () => deep / 2, () => -deep / 2, of[1]), of.map(c => shade(c, by)) as unknown as Tones).rotateX(QUARTER);
+    all.push(flat ? bare(g) : g);
+  };
+  const rows = (each: number, long0: number, off: (i: number) => number, deep: number, vary = 0.14) => { for (let i = 0; foot + i * each < high; i++) for (const q of course(long, long0, off(i), 0, 1, deep, tones, i + 3, vary)) piece(q.a - half + (q.open[0] ? 0.006 : 0), q.b - half - (q.open[1] ? 0.006 : 0), foot + i * each, foot + (i + 1) * each - 0.01, deep, q.tones, q.by); };
+  const top = TALL - BEAM;
+  if (wall === 'plaster' || wall === 'stucco' || wall === 'timber') {
+    piece(-half, half, foot, high, wall === 'stucco' ? 0.14 : 0.12, tones[0]!, 1, true);
+    if (wall === 'timber') { piece(-0.05, 0.05, foot, high, 0.165, trim); piece(-half, half, foot + 0.62, foot + 0.71, 0.17, trim); }
+    return all;
+  }
+  piece(-half, half, foot, high, 0.09, [dark, dark, dark], 1, true);
+  if (wall === 'bricks') rows(top / 7, 0.5, i => (i % 2 ? 0.5 : 0), 0.17);
+  else if (wall === 'slabs') rows(0.74, 1, i => (i % 2 ? 0.5 : 0), 0.16, 0.04);
+  else if (wall === 'planks') rows((top - 0.2) / 8, 1, i => roll(i, 4) * 0.8 + 0.1, 0.15, 0.07);
+  else if (wall === 'logs') rows(top / 7, 1, i => (i % 3 ? 0 : 0.5), 0.18, 0.12);
+  else if (wall === 'field') rows(0.28, 0.42, i => [0, 0.45, 0.6, 0.2, 0.75, 0.4][i % 6]!, 0.17, 0.18);
+  else for (const q of course(long, style ? 0.33 : 0.25, 0, 0, 1, 0.13, tones, 6, style ? 0.16 : 0.05)) piece(q.a - half + 0.006, q.b - half - 0.006, foot, high, 0.13, q.tones, q.by);
+  return all;
+}
+/** One tile of a roof, from the word that rules/roofs.ts gives it. Behind a colon it has the styles of the walls under its four sides (wallsUnder). */
+export function roofShape(skin: string, all: string): THREE.BufferGeometry {
+  const [word, under = ''] = all.split(':') as [string, string?], walls = under.split(',').map(s => (s === '-' || !under ? null : s as Style));
+  const look = lookOf(skin), { roof, trim, style, cut } = look, straw = style === 'thatch', slope = straw ? STEEP : SLOPE, long = word.endsWith('t') ? Math.SQRT2 : 1, half = long / 2, away = [...word.slice(0, 9)].map(c => parseInt(c, 36) / 2 * long), parts: THREE.BufferGeometry[] = [], gable = word[13] === 'g', ROW = long / (long > 1 ? 6 : 4);
   // On the sides without a neighbor it reaches out: down along a slope, and level past a gable.
   const [left, right, back, front] = [...word.slice(9, 13)].map(Number) as [number, number, number, number], out = { left: left === 1, right: right === 1, back: back === 1, front: front === 1 };
   const point = (i: number): [number, number, number] => {
@@ -377,15 +457,14 @@ export function roofShape(skin: string, word: string): THREE.BufferGeometry {
       parts.push(bare(plate(tile, lies, (x, z) => high(x, z) - 0.03, shade(roof[Math.floor(roll(((u % 4) + 4) % 4 + (gx ? 5 : 0), ((v % 4) + 4) % 4) * roof.length)]!, 0.96 + 0.08 * roll(u, v)))));
     }
   }
-  // The wall under a gable goes up to the roof.
-  if (gable) for (const [is, side] of [[left, -1], [right, 1]] as const) if (is) for (const [k, { line, high }] of slopes.entries()) {
-    const at = side * (half - 0.001), a = Math.min(...line.map(p => p[1])), b = Math.max(...line.map(p => p[1])), boards = straw ? 1 : 2;
-    if (line.filter(p => Math.sign(p[0]) === side && Math.abs(p[0]) > half - 0.01).length < 2) continue;
-    for (let i = 0; i < boards; i++) {
-      const from = Math.max(-half, a + (b - a) * i / boards), to = Math.min(half, a + (b - a) * (i + 1) / boards), seam = straw ? 0 : 0.004, of = tones[(i + k) % tones.length]!;
-      if (to - from > 0.02) { const wall = plate([[at - 0.07, from + seam], [at + 0.07, from + seam], [at + 0.07, to - seam], [at - 0.07, to - seam]], (_x, z) => high(at, z) - 0.05, () => TALL - 0.01, shade(of[1], 0.95 + 0.08 * roll(i, k))); parts.push(straw ? bare(soft(wall, of)) : wall); }
+  // The wall under a gable goes up to the roof, in its own style. So does one under an edge that is higher than it, while a row of the roof is laid.
+  if (gable) {
+    const top = (i: number) => FOOT + slope * away[i]! - 0.05, beam = (at: number) => plate([[-half, at - 0.115], [half, at - 0.115], [half, at + 0.115], [-half, at + 0.115]], () => TALL + 0.03, () => TALL - 0.03, trim[1]);
+    for (const [n, [is, side]] of ([[left, -1], [right, 1]] as const).entries()) if (is === 1 || is === 3) {
+      const at = side * (half - 0.001), of = walls[n] ?? style, col = side < 0 ? 0 : 2, wall = join([...risenWall(of, half, [top(col + 6), top(col + 3), top(col)]), ...(is === 1 && walls[n] === null ? [beam(0)] : [])]);
+      parts.push(put(wall, [at, 0, 0], [0, QUARTER, 0]));
     }
-    parts.push(plate([[at - 0.1, -half], [at + 0.1, -half], [at + 0.1, half], [at - 0.1, half]], () => TALL + 0.05, () => TALL - 0.03, trim[1]));
+    for (const [n, [is, side]] of ([[back, -1], [front, 1]] as const).entries()) { const mid = side < 0 ? 1 : 7; if (is === 1 && away[mid]! > 0.01) parts.push(put(join(risenWall(walls[n + 2] ?? style, half, [top(mid), top(mid), top(mid)])), [0, 0, side * (half - 0.001)])); }
   }
   if (cut) { const down = fallsTo(away); parts.push(...onRoof(cut, look, FOOT + slope * middle[1], slope, down)); }
   return long > 1 ? put(join(parts), [0, 0, 0], [0, QUARTER / 2, 0]) : join(parts);

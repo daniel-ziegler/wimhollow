@@ -1,5 +1,4 @@
 // Alpha 1.0: whom enemies go for, the shield, healing and the glow, what pendants add, the board, levels, and what puzzles teach.
-import { setGathering } from '../src/rules/gathers';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fightOf } from '../src/client/fight';
 import { Game } from '../src/client/game';
@@ -434,8 +433,8 @@ describe('healing', () => {
       for (let ms = STEP_MS; ms < 1600; ms += STEP_MS) { on += away * STEP_MS / 1000; Object.assign(foe, { state: 'hurt', since: m.now(), x: X, z: Z + on }); m.run(STEP_MS); if (foe.hp < hp) { hits.push({ ms, on }); hp = foe.hp; } }
       if (away && far > own.reach - 1.5) { expect(hits.length, name).toBeLessThan(2); continue; }
       expect(hits.length, name).toBe(1); const [{ ms, on: where }] = hits as [{ ms: number; on: number }];
-      // It leaves somewhere between two steps, so it can be nearly one step further.
-      expect(lightAt(own.reach, ms + 2 * STEP_MS), name).toBeGreaterThan(where - 0.7); if (ms) expect(lightAt(own.reach, ms), name).toBeLessThan(where);
+      // It leaves somewhere between two steps, so it can be nearly one step further, and it runs ahead of the drawn one by nearly another (AHEAD in cloud-staff.ts).
+      expect(lightAt(own.reach, ms + 3 * STEP_MS), name).toBeGreaterThan(where - 0.7); if (ms) expect(lightAt(own.reach, ms), name).toBeLessThan(where);
     }
   });
   it('and whoever lets go of the wand walks freely once the blow is out, but can\'t attack as fast by letting go between two blows', () => {
@@ -757,7 +756,7 @@ describe('cutting wood', () => {
     // Every so many blows are perfect, and the others only good.
     const long = 570, { right, gold } = windowsOf(long, 'moon', 'axe_rose'), good = (right + gold) / 2;
     const goes = (perfect: (nth: number) => boolean, many: number) => {
-      const m = meadow(); setGathering(m.adventure, true); const tree = m.adventure.add('rare_tree', X + 1.4, Z, { wood: 'moon' }), all = ['Ada', 'Bo'].slice(0, many).map((name, i) => m.join(name, X, Z + i * 0.5, 'axe_rose'));
+      const m = meadow(); const tree = m.adventure.add('rare_tree', X + 1.4, Z, { wood: 'moon' }), all = ['Ada', 'Bo'].slice(0, many).map((name, i) => m.join(name, X, Z + i * 0.5, 'axe_rose'));
       for (let nth = 0; nth < 120 && m.adventure.things.has(tree.id); nth++) { m.run(950); for (const who of all) m.ask(who, 'chopping', { tree: -tree.id, off: perfect(nth) ? 0 : good, long }); }
       return m.news('chopping').some(n => 'fell' in n);
     };
@@ -829,9 +828,12 @@ describe('a bow and its quiver', () => {
     SPIRIT.on = true;
     const n = meadow(), ben = n.join('Ben', X, Z, 'emberwood_greatbow', 'wooden_quiver', 'yellow_pendant'), loose = [[-2, 4], [1.8, 6], [-1.5, 8]].map(([x, z]) => n.imp(X + x!, Z + z!));
     for (const wear of ['emberwood_greatbow', 'yellow_pendant']) n.ask(ben, 'gear', { wear });
-    n.run(300, () => loose.forEach(foe => { foe.state = 'hurt'; })); n.ask(ben, 'abilities', { press: 'offhand', dir: 0, x: X, z: Z + 6 }); n.run(800);
+    n.run(300, () => loose.forEach(foe => { foe.state = 'hurt'; })); n.ask(ben, 'abilities', { press: 'offhand', dir: 0, x: X, z: Z + 6 }); n.run(1200);
     for (const foe of loose) expect(foe.hp).toBeLessThan(1000);
     for (const foe of loose) expect(Math.abs(foe.x - X)).toBeLessThan(0.7);
+    // The roots hold them there, and let go again.
+    const at = loose.map(foe => [foe.x, foe.z]); n.run(300); expect(loose.map(foe => [foe.x, foe.z])).toEqual(at);
+    n.run(2500); expect(loose.map(foe => [foe.x, foe.z])).not.toEqual(at);
   });
 });
 
@@ -913,5 +915,13 @@ describe('the ghost of the Nightglass Shield', () => {
     expect(isMarked(m.adventure, ada, foe)).toBe(true);
     ada.z = Z + 2; m.punch(ada, 0); m.run(500);
     expect(foe.hp).toBeLessThan(after); expect(isMarked(m.adventure, ada, foe)).toBe(false);
+  });
+  it('hits whoever the dash goes through as they are passed, each only once, and nobody who steps in behind', () => {
+    const { m, ada, press } = thrown(), near = m.imp(X, Z + 2), far = m.imp(X, Z + 6), late = m.imp(X + 4, Z + 2);
+    press(X, Z + 8); m.run(700); const [a, b] = [near.hp, far.hp];
+    press(X, Z + 8, true); ada.z = Z + 2; m.run(50);
+    expect(near.hp).toBeLessThan(a); expect(far.hp).toBe(b);
+    const once = near.hp, never = late.hp; ada.z = Z + 5; m.run(50); late.x = X; ada.z = Z + 8; m.run(600);
+    expect(far.hp).toBeLessThan(b); expect(near.hp).toBe(once); expect(late.hp).toBe(never);
   });
 });

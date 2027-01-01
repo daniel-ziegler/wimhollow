@@ -107,3 +107,18 @@ All of them are CC0 1.0 (public domain): free for any use, also commercial, and 
 | `whump-2` | Kenney, Impact Sounds | `impactPunch_heavy_003` |
 | `yap-1` | OpenGameArt | `dog-1` |
 | `yap-2` | OpenGameArt | `dog-4` |
+
+## Whole sounds, mixed ahead
+
+These are several of the recordings above laid over each other, with short noises and low thumps that our own script worked out. K is Kenney (Impact Sounds and RPG Audio), O the folder `opengameart` and F the folder `freesound` of the package named above, so all of it is CC0. "Voice" is worked out too, and nobody's recording.
+
+| File | What is in it |
+| --- | --- |
+| `sever-1` to `sever-3`, `hew-1` | K `impactPunch_medium`, `knifeSlice`, `knifeSlice2`, `drawKnife1` to `drawKnife3`, `cloth1`, O `leaves-3` |
+| `ouch-1` to `ouch-3` | K `impactSoft_heavy_000`, `cloth2`, O `breath-1`, `breath-2`, voice |
+| `impwarn-1`, `impwarn-2` | O `zombie-1`, `zombie-4`, `breath-1`, `leaves-1` |
+| `impbite-1`, `impbite-2` | O `whoosh-2`, K `knifeSlice`, `knifeSlice2` |
+| `imppeek-1` | O `dog-1`, `leaves-3`, F `pig-3`, voice |
+| `impyelp-1` to `impyelp-3` | O `cat-1` |
+| `fallimp-1`, `fallimp-2` | O `cat-1`, `leaves`, `twig_snap-2`, K `impactSoft_heavy`, `footstep_grass` |
+| All others with `fall` | K `impactSoft_heavy`, `impactPunch_medium`, `impactWood`, `impactPlank_medium`, `impactMining`, `impactGlass_heavy`, `footstep_grass`, `cloth`, `dropLeather`, O `leaves`, `twig_snap`, `squish`, `splash`, `spray`, `bubbles`, `dig`, `ice`, `paper`, `page_turn`, `breath`, `hiss`, `whoosh`, `sheep`, `dog`, F `pig`, `bee`, voice. Each has a few of them |

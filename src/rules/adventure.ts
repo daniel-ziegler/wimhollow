@@ -9,7 +9,7 @@ import { isKeyOnOwn, isOnOwn } from './features/guide-steps';
 import { needsPlanter } from './features/farming';
 import { leave } from './features/storage';
 import type { GoneId } from './gone-items';
-import { isGathering } from './gathers';
+import { hasPacks } from './packs-trial';
 import { isHigherThread, savedThreads, threadNote, threadOf, TOP_THREAD, type ThreadId } from './golden-thread';
 import { grownBag, growsIn, holds, isRecipeId, isRecipeOnTrial, listItems, isPast, RECIPES, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
@@ -177,7 +177,7 @@ export class Adventure {
   /** For a message to this person about something that these found: whose find it was, or nothing if it is their own or nobody's. */
   finderFor(player: Player, by: readonly Player[]): { by?: number } { return by.length && !by.includes(player) ? { by: by[0]!.id } : {}; }
   /** Some recipes are only there where gathering is on trial. */
-  private has(recipe: RecipeId): boolean { return !isRecipeOnTrial(recipe) || isGathering(this); }
+  private has(recipe: RecipeId): boolean { return !isRecipeOnTrial(recipe) || hasPacks(this); }
   private hasNew(recipe: RecipeId): boolean {
     if (this.recipes.has(recipe)) return false;
     this.recipes.add(recipe);
@@ -287,6 +287,10 @@ export class Adventure {
   news(feature: FeatureName, news: Note, to?: Player) { this.host.tell({ t: 'news', feature, news }, to); }
   /** Puts someone somewhere else at once, or as near as there is room. */
   moveTo(player: Player, x: number, z: number) { this.world.moveTo(player, x, z); }
+  /** Lets someone be there at once, without waiting for an answer: their browser moves them first and says so (`jump` in client/game.ts). done: hears where they were. */
+  mayJump(player: Player, to: { x: number; z: number; story: number }, done: (from: { x: number; z: number; story: number }) => void) { this.world.mayJump(player, to, done); }
+  /** Pushes someone this many tiles within the next moment, so that they are seen moving there. */
+  push(player: Player, dir: number, tiles: number) { this.world.push(player, dir, tiles); }
   /** Lets an attack carry someone this far, in tiles, for so many steps. Their browser sends the steps, and walls and water still stop them. later: how much of it is for after the first blow. */
   lunge(player: Player, tiles: number, steps: number, later = 0) { player.lunge = { left: tiles, steps, later }; }
   /** Takes someone along with something that moves, such as a canoe. Call it on every step. Until it ends their own steps do nothing. */

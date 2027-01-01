@@ -10,7 +10,7 @@ import { brims, keepsBrimming } from './energy';
 import type { Feature } from './feature';
 import { balm } from './healing';
 import { wrap } from './imps';
-import { refuse, release, surged, surgeOf } from './release';
+import { lentTo, refuse, release, surged, surgeOf } from './release';
 import { rightCosts, rightOf, rightWait } from '../clicks';
 import { RELEASES, SPIRIT, type Energy } from '../spirit';
 import { stopEating } from './fed';
@@ -31,7 +31,7 @@ export interface Ability {
   again?(adventure: Adventure, player: Player, aim: Aim, piece: SlotBuild): void;
 }
 /** The Fire Pendant isn't here, because fireball.ts has had its own message and button since before there were slots. */
-export const ABILITIES: { readonly [I in ItemId]?: Ability } = { yellow_pendant: release('yellow'), blue_pendant: release('blue') };
+export const ABILITIES: { readonly [I in ItemId]?: Ability } = { yellow_pendant: release('yellow'), blue_pendant: release('blue'), white_pendant: release('white') };
 
 /** What the browser hears: this slot is ready again in `ready` of `every` milliseconds. */
 export interface AbilityNews { slot: PressSlot; ready: number; every: number }
@@ -131,7 +131,7 @@ export const abilities: Feature = {
     const at = number(x) && number(z) && Math.hypot(x - player.x, z - player.z) < FAR ? { x, z } : null;
     // A right click takes the Surge that is waiting, unless nothing comes of it.
     const power = right ? surgeOf(adventure, player) : 1, full = costs > 0 && brims(adventure, player);
-    if (!ability.use(adventure, player, { dir: wrap(dir), power, at, who: (number(who) && adventure.players.get(who)) || null, behind: number(seen) ? Math.max(0, Math.min(LATE, now - seen)) : 0 }, power > 1 ? { ...piece, stronger: piece.stronger * power } : piece, build)) return;
+    if (!ability.use(adventure, player, { dir: wrap(dir), power, at, who: (number(who) && adventure.players.get(who)) || null, behind: number(seen) ? Math.max(0, Math.min(LATE, now - seen)) : 0 }, power > 1 ? { ...lentTo(piece, build.slots.pendant, 'blue'), stronger: piece.stronger * (piece.surging ? 1 : power) } : piece, build)) return;
     spend(adventure, player, costs);
     if (right) beginsAttack(adventure, player);
     if (full) keepsBrimming(adventure, player);

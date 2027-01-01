@@ -56,10 +56,10 @@ interface Ground {
   /** What grows or lies there. The camp puts up the mushrooms, because only the Mushroom Hollow itself has them as scenery. */
   readonly stands: readonly (readonly [right: number, up: number, kind: SceneryKind, size?: number])[];
 }
-export const ISLE_IDS = ['watch', 'lamps', 'quiet', 'harbour', 'terraces', 'den', 'court', 'supper', 'pier', 'ring', 'lair', 'town', 'shields', 'well', 'brothers', 'beds', 'puffball'] as const;
+export const ISLE_IDS = ['watch', 'lamps', 'quiet', 'harbour', 'terraces', 'den', 'court', 'supper', 'pier', 'ring', 'lair', 'town', 'shields', 'well', 'brothers', 'beds', 'puffball', 'tower', 'drill'] as const;
 export type IsleId = (typeof ISLE_IDS)[number];
 /** Those that the land of the game may have. */
-export type GameIsle = IsleId | 'barracks' | 'larder' | 'frozen';
+export type GameIsle = IsleId | 'barracks' | 'larder' | 'frozen' | 'band' | 'flock' | 'pass' | 'quarry';
 export const isIsle = (value: unknown): value is IsleId => ISLE_IDS.some(id => id === value);
 
 export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
@@ -235,6 +235,23 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
     dust: [[-1, -20.6, 1, -20, 2.6], [0, 26, 0, 27, 3]], bare: [[0, 14, 0, 20, 5], [0, -24, 0, -17, 5]],
     stands: [[-6.6, -23, 'mushroom', 1.1], [7, -20.4, 'mushroom', 1.2], [-13, -9.6, 'mushroom', 1.1], [0.6, -10.8, 'mushroom', 0.8], [-10.4, -3, 'mushroom', 0.8], [9.6, -5.4, 'mushroom', 0.8], [13.8, 4.6, 'mushroom', 1.1], [-5.2, 11, 'mushroom', 1], [-7.6, 30, 'mushroom', 1.2], [7.6, 30.4, 'mushroom', 1.1], [-4.4, -29.6, 'bush'], [4.6, -31, 'rock', 0.9]],
   },
+  tower: {
+    home: 'caps',
+    // A waiting place, two ledges on the way, and a wide round clearing where the tower stands between four nests.
+    begins: [0, -33],
+    ground: [[0, -34, 0, -27, 5.2], [0, -20, 0, -18, 8.4], [-6, -10, -9, -8, 5.6], [6, -10, 9, -8, 5.6], [-7, -5, -3, -1, 4], [7, -5, 3, -1, 4], [0, 9, 0, 11, 13.4], [0, 23, 0, 25, 6]], ponds: [[0, -9.4, 0, -7.4, 1.9]],
+    paths: [[[0, -38], [0, -19], [-6, -12], [-8, -8], [-4, -2], [0, 3], [0, 22]], [[0, -19], [6, -12], [8, -8], [4, -2], [0, 3]]], dust: [[0, 9, 0, 10, 4.6]],
+    stands: [[-7, -22, 'mushroom', 1.1], [7.2, -21, 'mushroom', 1.2], [-13.6, -9, 'mushroom', 1.1], [13.6, -8.4, 'mushroom', 1], [-12, 5, 'mushroom', 1.1], [12.2, 5.4, 'mushroom', 1.2], [-11.6, 16.6, 'mushroom', 1.2], [11.4, 17, 'mushroom', 1.1], [-5, 27.4, 'mushroom', 1.1], [5, 27.6, 'mushroom', 1.2], [-3.8, -13.6, 'mushroom', 0.8], [3.8, -13.4, 'mushroom', 0.8]],
+  },
+  drill: {
+    home: 'shelves',
+    // Three yards along a winding way, the last one up a step.
+    begins: [-4, -32],
+    ground: [[-4, -32, -2, -27, 5], [-1, -24, 3, -20, 4.4], [5, -18, 9, -16, 8], [3, -12, -2, -7, 4.4], [-8, -5, -5, -3, 8.6], [2, 5, 4, 7, 6], [0, 16, 0, 19, 11]],
+    paths: [[[-5, -37], [-3, -28], [4, -20], [7, -16], [2, -10], [-6, -4], [-1, 3], [1, 8], [0, 18]]], dust: [[5, -17, 8, -16, 3.6], [-8, -4, -5, -3.6, 3.8], [-2, 17, 2, 17, 4.6]],
+    stairs: ['stairlogs'], rims: [[[13, 8.6], [8, 9.4], [3, 9.8], [-3, 9.8], [-9, 9.2], [-13, 8]]],
+    stands: [[-8.4, -29, 'bush'], [2.4, -28.6, 'rock', 1], [14.6, -20, 'bush'], [15, -13, 'rock', 1.2], [-1.6, -17.4, 'rock', 0.9], [-15.4, -7, 'bush'], [-14.4, 0.8, 'rock', 1.1], [8.4, 2.4, 'bush'], [-9.6, 21, 'bush'], [9.4, 22, 'rock', 1.2], [-6.6, 26, 'rock', 1], [6, 26.6, 'bush']],
+  },
   // ---- the way to the two hard bosses, each at the end of its camp: a door, the camp, a gate, and the boss's own ground. See features/late.ts ----
   barracks: {
     // A yard with a post on each side of it, then where they sleep, and behind that a round square.
@@ -253,11 +270,16 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
     stands: [[-7.4, -33, 'rock', 1.1], [7.6, -28, 'rock', 1.2], [4.6, -50.6, 'bush'], [-26.4, -11, 'rock', 1.1], [-14, -18.6, 'bush'], [26.6, 3, 'rock', 1.2], [15, 6.4, 'bush']],
   },
   // A terrace high up on the mountain, whose ground and cliffs are painted, so this only says where the camp is.
+  // On the mountain as it is, in front of the puzzles of four weapons. Only how far each reaches.
+  band: { begins: [2, -14], ground: [[2, -14, 1, -8, 4.5], [0, -3, 0, -2, 8], [-3, 6, -3, 7, 7]], paths: [], stands: [] },
+  flock: { begins: [19, -17], ground: [[19, -17, 17, -16, 5], [8, -16, 9, -15, 7], [-7, 5, -5, 5, 8]], paths: [], stands: [] },
+  pass: { begins: [-26, -2], ground: [[-26, -2, -20, -1, 5], [-8, 1, -4, 1, 9], [12, 2, 16, 2, 6], [16, 3, 26, 10, 4], [31, 13, 32, 14, 5]], paths: [], stands: [] },
+  quarry: { begins: [-20, -5], ground: [[-20, -5, -17, -4, 5], [-9, -2, -8, -2, 8], [3, 6, 4, 6, 9]], paths: [], stands: [] },
   frozen: { begins: [16, -19.4], ground: [[-9, 9, 9, 7, 7.5], [-9, -13, 9, -13, 7], [-9, -2, 9, -2, 8.5], [12, -15, 16, -19, 4]], paths: [], stands: [] },
 };
 
 /** Which square each has. The cliff of the Watch needs the most room, so it lies in the middle, far from the mist at the edge. */
-const SQUARES: readonly (IsleId | null)[] = ['terraces', 'lamps', 'quiet', 'supper', 'puffball', 'court', 'watch', 'den', 'pier', null, 'harbour', 'town', 'lair', 'ring', null, 'shields', 'well', 'brothers', 'beds'];
+const SQUARES: readonly (IsleId | null)[] = ['terraces', 'lamps', 'quiet', 'supper', 'puffball', 'court', 'watch', 'den', 'pier', 'tower', 'harbour', 'town', 'lair', 'ring', 'drill', 'shields', 'well', 'brothers', 'beds'];
 export const middleOf = (id: IsleId) => { const i = SQUARES.indexOf(id); return { x: (i % ROW + 0.5) * CELL, z: (Math.floor(i / ROW) + 0.5) * CELL }; };
 /** A spot of an island by how it looks on the screen. */
 export const onIsle = (id: IsleId, [right, up]: At) => { const { x, z } = middleOf(id); return { x: x + 0.743 * right - 0.669 * up, z: z - 0.669 * right - 0.743 * up }; };

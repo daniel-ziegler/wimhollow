@@ -1,4 +1,5 @@
 // What the second tier of weapons does on top of its blows: the Silver Sword's lance of light, the ring of the Silver Hammer, the waves of light from the Silver Wand, the lightning of the Silver Staff, the light on the Silver Spear while it is charged, and the streak of a stab. See rules/features/tiers.ts.
+import { onFoes } from '../../on-foes';
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { clamp } from '../../../rules/numbers';
@@ -24,7 +25,7 @@ import { onBlade, tipOf } from '../people';
 import { cutOf, FACING } from './combat';
 import { middleOf } from './cores';
 import { ChargeMarks } from './charge-marks';
-import { MagicBolts } from './magic-bolts';
+import { MagicBolts, overGround } from './magic-bolts';
 import { WandWaves } from './wand-waves';
 import { knobsFor, tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
@@ -177,7 +178,7 @@ function live(game: Game): Scene {
           leavesTip(by); fight.charging.delete(by);
           const ends = path.map(([px, pz, id]) => {
             const body = hits ? middleOf(game, group, id, px, pz) : null, at = body?.at ?? (() => ({ x: px, y: 0.5, z: pz })), front = body?.front ?? 0.6;
-            return { at, front, body: !!body, lands: () => { if (body) storm.zap(at, 1 + 0.3 * power, front); if (id) Object.assign(elementsOf(game).ail(id), { twitch: performance.now(), still: !moves(by) }); } };
+            return { at, front, body: !!body, lands: () => { if (body && !onFoes.few) storm.zap(at, 1 + 0.3 * power, front); if (id) Object.assign(elementsOf(game).ail(id), { twitch: performance.now(), still: !moves(by) }); } };
           });
           // One ray from the staff's end to the last enemy, just as thick everywhere and however long it was charged.
           storm.chain(element, backOfStaff(by, dir, x, z), ends, rayOf(element ?? 'lightning'));
@@ -302,7 +303,7 @@ function live(game: Game): Scene {
         const person = game.people.get(who); if (s.weapon !== 'cloud_staff' || !person?.pose) continue;
         const ms = msOf(s, now), { contact, time } = moveIn('cloud_staff', s.move), large = s.move ? 1 : 0, wound = clamp(ms / contact), much = ms < contact ? wound ** 1.5 : 1 - clamp((ms - contact) / (time - contact) * 1.6); if (much <= 0) continue;
         const { x, y, z } = onBlade(person.shown, person.pose, 0.85, spot), colors = magicOf(who), glow = halo(colors[0], MAGIC.tip * much * (large ? 1.3 : 0.9));
-        glow.position.set(x, y, z); glow.quaternion.copy(FACING); glow.scale.setScalar((large ? 0.85 : 0.6) * (0.5 + 0.5 * much));
+        glow.position.set(x, y, z); glow.quaternion.copy(FACING); glow.scale.setScalar((large ? 0.85 : 0.6) * (0.5 + 0.5 * much)); overGround(glow);
       }
       actor(null); bolts.frame(now, passed);
       for (let i = shown; i < halos.length; i++) halos[i]!.visible = false;

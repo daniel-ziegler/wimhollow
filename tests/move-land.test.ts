@@ -200,7 +200,7 @@ it('a world from before the camps got land of their own stays as it is, with wha
 }, 120_000);
 it('a world with camps stays on its own land, with what people built where newer ones have a camp', () => {
   const site = CAMP_SITES.find(s => s.id === 'beds')!;
-  for (const name of ['camped-2', 'camped-3', 'camped-4'] as const) expect(goesOn(name, WORLDS.divided)).toBe(name);
+  for (const name of ['camped-2', 'camped-3', 'camped-4', 'camped-7'] as const) expect(goesOn(name, WORLDS.divided)).toBe(name);
   const first = start('camped-4');
   first.adventure.thing({ id: 90_001, kind: 'storage_chest', x: site.x, z: site.z, state: {} });
   const next = start(goesOn('camped-4', WORLDS.divided));

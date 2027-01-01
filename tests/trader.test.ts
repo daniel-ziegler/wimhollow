@@ -8,7 +8,7 @@ import { roomOf } from '../src/rules/features/bag';
 import { bookOf } from '../src/rules/features/cooking';
 import { threaten } from '../src/rules/features/in-combat';
 import { PACK_PRICES, traderSpot, WARES } from '../src/rules/features/trader';
-import { setGathering } from '../src/rules/gathers';
+import { HAS_STALL } from '../src/rules/builds';
 import { WISHES } from '../src/rules/requests';
 import { listItems, PACK_ITEMS, SPACES, spacesIn, spacesUsed, stackOf, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
@@ -77,10 +77,10 @@ it('gives for what it asks for once, and asks for the next thing in the morning'
   expect(adventure.bag(ada).glowcap).toBeUndefined(); expect(bookOf(adventure).pages.some(id => !DISHES[id].page && new Set(DISHES[id].mix).size > 1)).toBe(true);
 });
 
-it('sells the three backpacks in any order where gathering is on trial, and loses nobody a space', () => {
+it('sells the three backpacks in any order where they are on trial, and loses nobody a space', () => {
   const all: Items = { ...PACK_PRICES.golden_backpack }, { adventure, ada, ask } = beside(all);
   ask({ backpack: 'golden_backpack' }); expect(adventure.bag(ada)).toEqual(all); // Not on trial here.
-  setGathering(adventure, true);
+  HAS_STALL.add(adventure);
   ask({ trade: 'deeper_backpack' }); for (const backpack of ['toString', 'thorn_sword', 5, null]) ask({ backpack }); expect(adventure.bag(ada)).toEqual(all);
   ask({ backpack: 'golden_backpack' }); expect(adventure.bag(ada)).toEqual({ golden_backpack: 1 });
   adventure.give(ada, PACK_PRICES.flax_backpack); ask({ backpack: 'golden_backpack' }); ask({ backpack: 'flax_backpack' });
@@ -90,7 +90,7 @@ it('sells the three backpacks in any order where gathering is on trial, and lose
 it('gives whoever has Deeper Backpacks the backpack with as many spaces', () => {
   for (const has of [1, 2, 3]) {
     const { adventure, ada } = beside({ deeper_backpack: has, reed: 5 }), before = spacesIn(adventure.bag(ada));
-    setGathering(adventure, true); adventure.joined(ada); adventure.joined(ada);
+    HAS_STALL.add(adventure); adventure.joined(ada); adventure.joined(ada);
     expect(adventure.bag(ada)).toEqual({ deeper_backpack: has, reed: 5, [PACK_ITEMS[has - 1]!]: 1 }); expect(spacesIn(adventure.bag(ada))).toBe(before);
   }
 });

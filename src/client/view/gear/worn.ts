@@ -4,10 +4,11 @@ import { COLORS } from '../palette';
 import { put } from '../shapes';
 import { petal } from '../soft';
 import type { SickleId } from '../../../rules/crops';
-import { DAWN } from './dawnsilver';
+import { DAWN, ROSE } from './dawnsilver';
 import type { Shape } from '../items';
 import type { Three } from '../soft';
 import { ball, bare, flank, golds, join, lathe, O, outline, piece, rod, scales, slab, TAU, teals, woods, wound, type Flat } from './pieces';
+import { BIRCHBARK, CHARRED } from './emberwood-greatbow';
 
 const { leaves, plums } = COLORS, EDGE = 0xe4ebf5, CREAM = 0xfff0d4, NUT = 0xd08a45;
 
@@ -106,12 +107,23 @@ export function willowBow(string = true): Shape {
     ...(string ? [rod([[-0.17, y + 0.58, 0], [-0.17, y - 0.58, 0]], 0.009, CREAM, 2, 5)] : []),
   ]) };
 }
-/** An arrow along y, from its feathers at 0 to its tip at 0.78. color: all of it in one, for one that shines. */
-export function willowArrow(color?: number): THREE.BufferGeometry {
+/** An arrow along y, from its feathers at 0 to its tip at 0.78. color: all of it in one, for one that shines. rose: a bolt of the Rose Quartz Crossbow. */
+export function willowArrow(color?: number, rose = false): THREE.BufferGeometry {
   const { corals } = COLORS, c = (own: number) => color ?? own;
   return join([
-    rod([[0, 0, 0], [0, 0.66, 0]], 0.018, c(woods[3]), 1, 6), piece(new THREE.ConeGeometry(0.048, 0.15, 4), c(EDGE), [0, 0.705, 0], O, [1, 1, 0.55]),
-    ...Array.from({ length: 3 }, (_, i) => { const a = i / 3 * TAU; return piece(new THREE.BoxGeometry(0.075, 0.17, 0.012), c(i ? CREAM : corals[2]), [Math.sin(a) * 0.045, 0.11, Math.cos(a) * 0.045], [0, a + Math.PI / 2, 0]); }),
+    rod([[0, 0, 0], [0, 0.66, 0]], 0.018, c(rose ? 0xd2932f : woods[3]), 1, 6), piece(new THREE.ConeGeometry(rose ? 0.058 : 0.048, rose ? 0.19 : 0.15, 4), c(rose ? ROSE.main : EDGE), [0, rose ? 0.685 : 0.705, 0], O, [1, 1, rose ? 0.8 : 0.55]),
+    ...Array.from({ length: 3 }, (_, i) => { const a = i / 3 * TAU; return piece(new THREE.BoxGeometry(0.075, 0.17, 0.012), c(i ? CREAM : rose ? ROSE.deep : corals[2]), [Math.sin(a) * 0.045, 0.11, Math.cos(a) * 0.045], [0, a + Math.PI / 2, 0]); }),
+  ]);
+}
+/** An arrow of the Emberwood Greatbow, as long as the others but far heavier: a shaft of charred ember wood with bands of birch bark, a broad head with two barbs, cut like a leaf, and long white feathers with black ends. color: of its head and feathers, for one with an element. */
+export function greatArrow(color?: number): THREE.BufferGeometry {
+  const head = outline([[0, 0.8], [0.05, 0.7], [0.082, 0.575], [0.1, 0.5], [0.05, 0.53], [0.02, 0.555], [-0.02, 0.555], [-0.05, 0.53], [-0.1, 0.5], [-0.082, 0.575], [-0.05, 0.7]]), inner = outline([[0, 0.755], [0.034, 0.68], [0.05, 0.575], [0, 0.6], [-0.05, 0.575], [-0.034, 0.68]]);
+  const vane = outline([[0.012, 0.02], [0.085, -0.045], [0.092, 0.1], [0.062, 0.2], [0.012, 0.29]]), end = outline([[0.05, -0.02], [0.088, -0.05], [0.095, 0.05], [0.06, 0.04]]);
+  return join([
+    rod([[0, 0, 0], [0, 0.6, 0]], 0.021, CHARRED.COAL, 1, 7), ...[0.33, 0.36, 0.52].map(y => piece(new THREE.CylinderGeometry(0.027, 0.027, 0.016, 8), BIRCHBARK.PALE, [0, y, 0])),
+    // Two blades across each other, so that it is broad from every side.
+    ...[0, 1].flatMap(i => [piece(slab(head, 0.014, 0.004), color ?? BIRCHBARK.PALE, O, [0, i * Math.PI / 2, 0]), bare(piece(slab(inner, 0.03, 0.002), color ? BIRCHBARK.PALE : CHARRED.COAL, O, [0, i * Math.PI / 2, 0]))]),
+    ...[0, 1, 2].flatMap(i => { const turn: Three = [0, i / 3 * TAU, 0]; return [piece(slab(vane, 0.01, 0.002), color ?? BIRCHBARK.PALE, O, turn), bare(piece(slab(end, 0.016, 0.002), CHARRED.COAL, O, turn))]; }),
   ]);
 }
 /** A quiver of the bow's wood with a pale carved band, bound with twine, a cut twig at its side and arrows in it. It stands on y = 0, and its mouth is at 0.56. */
@@ -184,13 +196,17 @@ export function lightningPendant(): Shape {
   const bolt = outline([[0.035, 0.36], [-0.085, 0.185], [-0.012, 0.185], [-0.045, 0.055], [0.09, 0.245], [0.012, 0.245], [0.07, 0.36]]);
   return pendant(0x24508a, 0x86d6fa, [piece(slab(bolt, 0.03, 0.006), 0xe0fcff, [0.004, -0.045, 0.02], O, [1.32, 1.3, 1])]);
 }
-/** The two that hold spirit energy (rules/spirit.ts): a quick spark, and a calm drop. */
+/** Those that hold spirit energy (rules/spirit.ts): a quick spark, a calm drop, and a feather. */
 export function yellowPendant(): Shape {
   const spark = outline([[0, 0.345], [0.035, 0.235], [0.125, 0.2], [0.035, 0.165], [0, 0.055], [-0.035, 0.165], [-0.125, 0.2], [-0.035, 0.235]]);
   return pendant(0x6b4a12, 0xffd23f, [piece(slab(spark, 0.03, 0.006), 0xffe06a, [0, -0.03, 0.02], O, [1.15, 1.15, 1])]);
 }
 export function bluePendant(): Shape {
   return pendant(0x17346e, 0x63b6ff, [piece(slab(drop(0.56), 0.03, 0.006), 0x6cc0ff, [0, 0.02, 0.02])]);
+}
+export function whitePendant(): Shape {
+  const plume = outline([[-0.1, 0.045], [-0.075, 0.13], [-0.1, 0.17], [-0.07, 0.235], [-0.085, 0.265], [-0.01, 0.345], [0.1, 0.39], [0.105, 0.29], [0.075, 0.275], [0.08, 0.215], [0.035, 0.195], [0.03, 0.14], [-0.045, 0.115]]);
+  return pendant(0x4a5a8c, 0xeef3ff, [piece(slab(plume, 0.03, 0.006), 0xf6f9ff, [0, -0.005, 0.02]), rod([[-0.1, 0.045, 0.045], [-0.03, 0.17, 0.05], [0.07, 0.33, 0.045]], 0.011, 0x8fa2d6, 8, 6)]);
 }
 export function lifePendant(): Shape {
   const side = (s: 1 | -1) => [flank([[0, 0.17], [s * 0.05, 0.215], [s * 0.1, 0.285]], t => 0.036 * Math.sin(Math.PI * Math.min(1, t * 0.92 + 0.08)) ** 0.8, () => 0.016, 1, 10), flank([[0, 0.17], [s * 0.05, 0.215], [s * 0.1, 0.285]], t => 0.036 * Math.sin(Math.PI * Math.min(1, t * 0.92 + 0.08)) ** 0.8, () => 0.016, -1, 10)].map((g, i) => piece(g, i ? 0x83ea3e : 0xcbff94, [0, 0, 0.03]));

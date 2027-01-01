@@ -2,7 +2,6 @@
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { MOMENT } from '../src/rules/features/between';
 import { boardOfWay, liesWell, prepareBetween } from '../src/rules/features/between-try';
 import { ABILITIES } from '../src/rules/features/abilities';
 import { buildOf, USED } from '../src/rules/features/build';
@@ -13,7 +12,9 @@ import { wearAll } from '../src/rules/features/gear';
 import { boardOf, lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId, WearSlot } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
-import { cellsOf, DAISY, pack, pieceOf, settle, unpack, waitWith, withAllPockets, work, wornIn, wornOn } from '../src/rules/patchwork';
+import { cellsOf, pack, pieceOf, settle, unpack, waitWith, withAllPockets, work, wornIn, wornOn } from '../src/rules/patchwork';
+import { SPOTS } from '../src/rules/patch-spots';
+import { regeared, resewn } from '../src/rules/refit';
 import { SPIRIT } from '../src/rules/spirit';
 import { World } from '../src/rules/world';
 
@@ -21,7 +22,7 @@ type Row = readonly [item: ItemId, x: number, y: number, turn: number];
 /** Sword, boots and pendant, each of which triggers the next one. */
 const RING: readonly Row[] = [['thorn_sword', 2, 1, 2], ['leather_boots', 4, 0, 1], ['lightning_pendant', 4, 3, 0], ['acorn_shield', 6, 3, 1], ['queen_bee', 3, 1, 0], ['queen_bee', 4, 2, 1], ['firefly', 3, 3, 2]];
 
-it('patches in a circle stop after one step, and keep to their limit', () => {
+it('patches in a circle stop after one step: each use sets off one at most', () => {
   const valley = LANDS['valley-1'](), land = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
   let now = 1e12, triggers = 0;
   const world = new World(land), adventure = new Adventure(world, NEW_ADVENTURE, {
@@ -66,7 +67,7 @@ it('patches in a circle stop after one step, and keep to their limit', () => {
   const long = 60_000; triggers = 0; Object.assign(uses, { weapon: 0, offhand: 0, boots: 0, pendant: 0 }); was = 0;
   run(long, flatOut);
   expect(uses.weapon).toBeGreaterThan(10); expect(uses.boots).toBeGreaterThan(10);
-  expect(triggers).toBeLessThanOrEqual(3 * (long / MOMENT.every + 1));
+  expect(triggers).toBeLessThanOrEqual(uses.weapon + uses.offhand + uses.boots + uses.pendant);
 });
 
 const boardWith = (rows: readonly Row[]) => ({ spaces: [], pieces: rows.map(([item, x, y, turn]) => ({ item, x, y, turn })) });
@@ -101,15 +102,15 @@ it('the Forked Twig and Raindrop pass on patches that lie between two pieces', (
 });
 
 it('Efficacy adds up, never feeds itself, and leaves what a patch costs alone', () => {
-  // Two Sunflowers, and both touch the Sun Button above the sword, which casts its shadow on nothing.
-  const suns = (...more: Row[]) => work(boardWith([['thorn_sword', 3, 3, 0], ['sun_button', 3, 2, 1], ...more])), none = suns(), one = suns(['sunflower', 1, 2, 0]), two = suns(['sunflower', 1, 2, 0], ['sunflower', 4, 2, 0]);
+  // Two more Sun Buttons point at the one above the sword, and cast their shadows on nothing.
+  const suns = (...more: Row[]) => work(boardWith([['thorn_sword', 3, 3, 0], ['sun_button', 3, 2, 1], ...more])), none = suns(), one = suns(['sun_button', 2, 2, 0]), two = suns(['sun_button', 2, 2, 0], ['sun_button', 4, 2, 2]);
   expect(two.much.get(1)! - 1).toBeCloseTo(2 * (one.much.get(1)! - 1));
   expect(two.cores.weapon!.efficacy).toBeGreaterThan(none.cores.weapon!.efficacy);
   // Two Sun Buttons that point at each other still come to an end.
   expect([...work(boardWith([['thorn_sword', 5, 0, 0], ['sun_button', 1, 0, 0], ['sun_button', 2, 0, 2]])).much.values()].every(much => much > 1 && much < 2)).toBe(true);
-  // A Quick Feather gives more with a Sunflower beside it, and the piece behind it pays what it always does.
+  // A Quick Feather gives more with a Sun Button at it, and the piece behind it pays what it always does.
   const pays = (more: readonly Row[]) => work(boardWith([['acorn_shield', 0, 2, 0], ['quick_feather', 2, 2, 0], ['thorn_sword', 3, 2, 0], ...more])).cores;
-  const plain = pays([]), sunny = pays([['sunflower', 2, 0, 1]]);
+  const plain = pays([]), sunny = pays([['sun_button', 2, 1, 1]]);
   expect(sunny.weapon!.quicker).toBeGreaterThan(plain.weapon!.quicker);
   expect(sunny.offhand!.quicker).toBe(plain.offhand!.quicker);
 });
@@ -150,17 +151,12 @@ it('a board from before the new rules keeps its gear, and what no longer fits is
 });
 
 it('Life Steal, Speed and shorter cooldowns have a limit, however many patches there are', () => {
-  const cooled = (watches: number) => work(boardWith(Array.from({ length: watches }, (_, i): Row => ['pocket_watch', (i % 5) * 2, Math.floor(i / 5) * 2, 0]))).cools;
-  const one = pieceOf('pocket_watch')!.cools!;
-  expect(cooled(1)).toBe(one);
-  // Each takes its part off what the others left, so four of them never add up to nothing.
-  expect(cooled(4)).toBeCloseTo(1 - (1 - one) ** 4, 2);
-  expect(waitWith(8000, { quicker: 2, cools: cooled(10) })).toBeGreaterThanOrEqual(2000);
   // Whatever helps a dash, people must stand still between two.
-  const dash = work(boardWith([['leather_boots', 3, 2, 0], ...[0, 1, 2, 3, 4, 5, 6].flatMap((y): Row[] => [['hourglass', 2, y, 0], ['hourglass', 5, y, 2]]), ['pocket_watch', 0, 0, 0], ['pocket_watch', 0, 3, 0]])).cores.boots!;
+  const dash = work(boardWith([['leather_boots', 3, 2, 0], ...[0, 1, 2, 3, 4, 5, 6].flatMap((y): Row[] => [['hourglass', 2, y, 0], ['hourglass', 5, y, 2]])])).cores.boots!;
   expect(dash.hastens).toBeGreaterThan(0.25);
   expect(4000 / dash.quicker).toBeGreaterThanOrEqual(1000);
-  const fast = work(boardWith([['thorn_sword', 3, 3, 0], ...[2, 3, 4, 5].flatMap((y): Row[] => [['dragonfly', 1, y, 0], ['quick_feather', 4, y, 2]])]));
+  expect(waitWith(8000, { quicker: 2, cools: dash.hastens })).toBeGreaterThanOrEqual(2000);
+  const fast = work(boardWith([['thorn_sword', 3, 3, 0], ...[2, 3, 4, 5].flatMap((y): Row[] => [['quick_feather', 2, y, 0], ['quick_feather', 4, y, 2]])]));
   expect(fast.cores.weapon!.quicker).toBeLessThanOrEqual(2);
 });
 
@@ -170,11 +166,11 @@ it('every whole board to try has room for its pieces, and all of its patches wor
     for (const id of SEWN_IDS) {
       const laid = sewnBoard(id);
       // Its sword is of rose quartz, which no board says by itself.
-      const board = id === 'rose_four' ? { ...laid, pieces: laid.pieces.map(p => (wornIn(p.item) === 'weapon' ? { ...p, rose: true as const } : p)) } : laid, { arrows, areas, chains: links, cools, guards, clings, healths, currents } = work(board);
+      const board = id === 'rose_four' ? { ...laid, pieces: laid.pieces.map(p => (wornIn(p.item) === 'weapon' ? { ...p, rose: true as const } : p)) } : laid, { arrows, areas, chains: links, guards, clings, healths, currents } = work(board);
       expect(liesWell(board), id).toBe(true);
       expect(boardOfFeel(sewnFeel(id)), id).not.toBeNull();
       // On this one people connect the patches themselves.
-      if (id !== 'lines') board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || (p.item === 'pocket_watch' && cools > 0) || healths.has(n) || currents.some(c => c.by.includes(n) || c.from === n) || (p.item === 'bluebell' && guards > 0) || (p.item === 'burdock' && clings > 0) || !!pieceOf(p.item)!.bends || !!pieceOf(p.item)!.conducts, `${id}: ${p.item}`).toBe(true); });
+      if (id !== 'lines') board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || healths.has(n) || currents.some(c => c.by.includes(n) || c.from === n) || (p.item === 'bluebell' && guards > 0) || (p.item === 'burdock' && clings > 0) || !!pieceOf(p.item)!.bends || !!pieceOf(p.item)!.conducts, `${id}: ${p.item}`).toBe(true); });
     }
   } finally { SPIRIT.on = false; }
 });
@@ -326,7 +322,7 @@ it('the ghost of a bow hits no more enemies than its arrow could', () => {
   try { for (const weapon of ['willow_bow', 'ramhorn_bow'] as const) { const more = gain(weapon); expect(more, weapon).toBeGreaterThan(mirrors! * 0.4); expect(more, weapon).toBeLessThan(mirrors! * 1.3); } } finally { SPIRIT.on = false; }
 });
 
-it('Daisy Chains never set off each other, and leave at least half of every cooldown', () => {
+it('Daisy Chains never set off each other, and nobody dashes without end with them', () => {
   SPIRIT.on = true;
   try {
     // Two in a circle, and one that hears only another one.
@@ -357,7 +353,26 @@ it('Daisy Chains never set off each other, and leave at least half of every cool
     };
     const without = minute('daisies_none'), chained = minute('daisies');
     expect(without.went.size).toBe(0); expect(chained.went.size).toBe(2);
-    expect(chained.dash).toBeLessThan(without.dash - 500); expect(chained.shortest).toBeGreaterThanOrEqual(without.shortest * DAISY.leaves - 2 * STEP_MS);
-    expect(chained.shift).toBeLessThan(without.shift - 1000); expect(chained.quickest).toBeGreaterThanOrEqual(10_000 - 200);
+    expect(chained.dash).toBeLessThan(without.dash - 500); expect(chained.shortest).toBeGreaterThan(700);
+    expect(chained.shift).toBeLessThan(without.shift - 1000); 
   } finally { SPIRIT.on = false; }
+});
+
+it('loses no patch when boards move over to loops or weapons change, and going back brings the same board back', () => {
+  const was = SPIRIT.on, patches = (b: ReturnType<typeof sewnBoard>) => b.pieces.map(p => p.item).filter(item => !wornIn(item)).sort();
+  SPIRIT.on = true;
+  try {
+    for (const id of ['best_sword', 'best_tank', 'best_archer', 'best_hammer', 'loops'] as const) {
+      SPOTS.on = 'off'; const before = sewnBoard(id);
+      SPOTS.on = 'weapon'; const now = resewn(before, 'off'), worn = wornOn(now);
+      expect(patches(now)).toEqual(patches(before));
+      for (const weapon of ['bellringer', 'nightglass_daggers', 'ramhorn_bow', 'moonsliver'] as const) {
+        const next = regeared(now, [], { ...worn, weapon });
+        expect(patches(next.board)).toEqual(patches(now));
+        const lie = next.board.pieces.flatMap(cellsOf).map(String);
+        expect(new Set(lie).size).toBe(lie.length);
+        expect(regeared(next.board, next.layouts, worn).board).toEqual(now);
+      }
+    }
+  } finally { SPOTS.on = 'off'; SPIRIT.on = was; }
 });

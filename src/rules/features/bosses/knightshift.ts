@@ -50,14 +50,14 @@ export const WATCH = {
   rains: { first: 1.9, every: 0.62, shows: 1.05, times: [5, 6, 8], radius: 1.9, more: 3, around: 6, hurts: 27, ends: 0.8 },
 
   /** The sword at his target: three quick cuts in front of him, and then once all the way around, which is for everybody who stands close. */
-  slices: { lands: [0.6, 1.1, 1.65, 2.8], still: 0.1, steps: [1, 1, 1.2], radius: 4.6, arc: 1.1, spin: 4.5, hurts: [26, 26, 30, 48], ends: 0.65 },
+  slices: { lands: [0.75, 1.4, 2.05, 3.25], still: 0.1, steps: [1, 1, 1.2], radius: 4.6, arc: 1.1, spin: 4.5, hurts: [30, 30, 35, 55], ends: 0.65 },
   /** One long dash after another, straight through somebody and everybody behind them. */
   dashes: { aims: 0.8, runs: 0.2, every: 1.15, times: [1, 2, 3], long: 10, wide: 0.95, hurts: 38, ends: 0.6 },
   /** The blade goes around him like the hand of a clock. Step through behind it: from his second stage on it stops after a round and comes back, and in the third there are two hands, across from each other. shows: how long each hour shows before. */
   clock: { blades: 12, first: 1.6, every: [0.3, 0.27, 0.25], shows: 1.2, radius: 12, rounds: [1, 2, 2], hands: [1, 1, 2], turns: 0.75, hurts: 40, ends: 0.9 },
 
   /** The spear at his target: three stabs that go far through them, and then a wide sweep at the length of its shaft. */
-  thrusts: { lands: [0.65, 1.05, 1.45, 2.6], still: 0.1, steps: [0.9, 0.7, 0.7], long: 8.5, wide: 0.5, radius: 6.4, arc: 1.4, hurts: [28, 28, 28, 44], ends: 0.65 },
+  thrusts: { lands: [0.75, 1.25, 1.75, 2.95], still: 0.1, steps: [0.9, 0.7, 0.7], long: 8.5, wide: 0.5, radius: 6.4, arc: 1.4, hurts: [32, 32, 32, 50], ends: 0.65 },
   /** High up, and down onto whoever is furthest away. Then the ground breaks in a cross from there. */
   leaps: { crouch: 0.35, flies: 0.9, every: 2.6, times: [1, 1, 2], radius: 2.7, hurts: 40, shows: 0.8, lines: [4, 6, 8], long: 9, wide: 0.42, cracks: 28, ends: 0.6 },
   /** Spears of light fly over the whole ground side by side. Step from where it is safe now to where they have just been. From the second stage on they come from the side too. apart: from one to the next. wide: to each side. */
