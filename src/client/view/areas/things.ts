@@ -14,6 +14,7 @@ import { openAt, Opening } from '../opening';
 import { heapCovers } from './heaps';
 import type { Look } from '../land';
 import { LAMPLIGHT, type Lamp } from '../sky';
+import { FIRST, LETS_GO, MOUTHS, PAUSE, Spores, strain } from './spores';
 import sheets from './sheets.json';
 
 const PICTURES = import.meta.glob('./*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -41,7 +42,7 @@ const NUMBERS = 24, SOON = 30, FAR = 90; // tiles around the picture where an ar
 
 const VERTEX = /* glsl */`in vec4 aSpot, aFrame, aAt, aNear, aLean, aCut; uniform vec3 uRight; uniform vec2 uSheet; uniform float uTime; out vec3 vAt, vPlain; out vec2 vUv, vDepth; flat out vec4 vOwn; flat out float vShown, vNearer, vRooted; flat out vec2 vOpens; flat out vec4 vPart; flat out vec2 vTile; out float vUp; flat out vec3 vCut; out float vSide;
 float wave(float t) { return sin(t) + .5*sin(t*1.7 + 1.); }
-void main() { vec2 k = position.xy + .5; vec2 s = mix(aFrame.xy, aFrame.zw, k)*aSpot.z; vUv = vec2(mix(aAt.x + 1., aAt.z - 1., k.x), mix(aAt.w - 1., aAt.y + 1., k.y))/uSheet; vUp = s.y; vSide = s.x; vCut = aCut.yzw; s.y *= 1. + aLean.y;
+void main() { vec2 k = position.xy + .5; vec2 s = mix(aFrame.xy, aFrame.zw, k)*aSpot.z; vUv = vec2(mix(aAt.x + 1., aAt.z - 1., k.x), mix(aAt.w - 1., aAt.y + 1., k.y))/uSheet; vUp = s.y; vSide = s.x; vCut = aCut.yzw; s.y *= 1. + aLean.y; if (aCut.w < .5) s.x *= 1. + aCut.x; // a puffball swells
   float lean = max(s.y, 0.)*max(s.y, 0.)*.022*max(aNear.z, 0.)*(.4 + wave(uTime*.9 + aSpot.x*.35 + aSpot.y*.2)) + max(s.y, 0.)*aLean.x;
   // It falls over around the place where it was cut through.
   if (aCut.w > 1.5) { vec2 q = s - vec2(0., aCut.y); float c = cos(aCut.x), n = sin(aCut.x); s = vec2(q.x*c + q.y*n, q.y*c - q.x*n) + vec2(0., aCut.y); lean = 0.; }
@@ -96,6 +97,7 @@ void main() { vec2 uv = vUv;
   c.rgb /= pow(c.a, 2.2);
   if (ring < 1.) { float wave = ring + (lump(vec2(vSide, vUp)*(3./vCut.y)) + .5)*.05, grain = smoothstep(.35, .65, abs(fract(wave*3.) - .5)*2.); c.rgb = mix(vec3(.72, .37, .13), vec3(.87, .62, .32), grain)*(1. - .55*smoothstep(.9, .97, wave)); }
   vec3 k = lightOn(at); if (vOwn.z > 0.) k = mix(k, vec3(1.02, 1.06, 1.1), uDark*vOwn.z*smoothstep(.15, .6, vUp/vOwn.w));
+  if (vCut.z < .5) k = mix(k, vec3(1.02, 1.0, 1.06), uDark*vCut.x*.5*smoothstep(.1, 1., vUp/vOwn.w)); // a puffball about to let its spores go
   o = vec4(screen(inMist(inLight(c.rgb, k), mistOn(at))), 1.); }`;
 
 /** Where a sheet is painted and how near, small enough to ask it which points hide you. */
@@ -145,6 +147,11 @@ export class AreaThings {
   /** Trees that people are cutting, see held.ts, and whether everything has to be put in its place again. */
   private readonly held = new Map<Scenery['id'], Held>();
   private stale = false;
+  /** Puffballs that hold their breath: since when, and whether the spores are out. Time here stands still while the game does. */
+  private readonly strains = new Map<Scenery, { since: number; out: boolean }>();
+  private readonly spores: Spores | null = null;
+  private clock = 0;
+  private nextPuff = FIRST;
   private drawnAt = { x: 1e9, z: 1e9, wide: 0, tall: 0 };
   private gone = false;
   /** Sheets on their way to the graphics chip, which get drawn once all of it is there. */
@@ -159,6 +166,7 @@ export class AreaThings {
     this.shared = { uRight: { value: axes.right }, uUp: { value: axes.up }, uFrom: { value: axes.from }, uTime: { value: 0 }, uMe: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uOpen: { value: new THREE.Vector2() } };
     // Never seen: it gets the shader ready behind the loading screen, for when the first area comes near.
     const spare = this.meshOf([1, 1], []); spare.visible = false; this.group.add(spare);
+    if (byArea.has('puffs')) this.group.add((this.spores = new Spores(axes)).mesh);
     this.lamps = (byArea.get('glow') ?? []).flatMap((s): Lamp[] => {
       const { key, tall, foot } = GRANDS[s.look!]!, color = key.startsWith('mint') || key === 'shine1' ? LAMPLIGHT.mint : key.startsWith('blue') || key === 'shine2' ? LAMPLIGHT.blue : LAMPLIGHT.violet;
       return foot > 0 ? [{ x: s.x, y: Math.min(1.6, tall * 0.4), z: s.z, wide: tall > 2 ? 2.6 + tall * 0.42 : 1.7, color }] : [];
@@ -199,9 +207,32 @@ export class AreaThings {
   hold(s: Scenery, how: Held | null) { if (how) this.held.set(s.id, how); else this.held.delete(s.id); this.stale = true; }
   /** The numbers for how it is cut: how far it has fallen on the screen, where, how wide it is there, and which part this is. */
   private cutOf(s: Scenery, part: 0 | 1 | 2): readonly [number, number, number, number] {
-    if (!part) return [0, 0, 0, 0];
+    if (!part) { const now = this.strainOf(s); return now ? [now.wide, now.lit, 0, 0] : [0, 0, 0, 0]; }
     const { r, high } = gripOf(s), held = this.held.get(s.id), { right } = this.axes, side = held && Math.sin(held.dir) * right.x + Math.cos(held.dir) * right.z < 0 ? -1 : 1;
     return [(held?.lean ?? 0) * side, high * RISE, r, part];
+  }
+
+  private strainOf(s: Scenery) { const own = this.strains.get(s); return own ? strain(this.clock - own.since) : null; }
+  /** Every now and then one puffball in the picture strains, and puffs out its spores. */
+  private puff({ focus, wide, tall, elapsed }: Look) {
+    if (!this.spores) return;
+    this.clock += Math.min(elapsed, 0.1);
+    for (const [s, own] of this.strains) {
+      const seen = this.drawn.find(d => d.s === s), over = !this.strainOf(s);
+      if (over || !seen) this.strains.delete(s);
+      if (!seen) continue;
+      this.tell(seen.mesh, s, seen.first, seen.cards);
+      if (!own.out && this.clock - own.since >= LETS_GO) { own.out = true; this.spores.puff(s.x, s.z, s.size, MOUTHS[GRANDS[s.look!]!.key]!, RISE, this.clock); }
+    }
+    this.spores.frame(this.clock);
+    if (this.clock < this.nextPuff) return;
+    const { right, up } = this.axes, ready = this.drawn.filter(({ s }) => {
+      const mouth = MOUTHS[GRANDS[s.look!]!.key], dx = s.x - focus.x, dz = s.z - focus.z;
+      return mouth && GRANDS[s.look!]!.area === 'puffs' && !this.strains.has(s) && !this.held.has(s.id) && Math.abs(dx * right.x + dz * right.z) < wide / 2 - 1 && Math.abs(dx * up.x + dz * up.z + mouth.up * s.size) < tall / 2 - 1;
+    });
+    const one = ready[Math.floor(Math.random() * ready.length)];
+    if (one) this.strains.set(one.s, { since: this.clock, out: false });
+    this.nextPuff = this.clock + (one ? PAUSE[0] + Math.random() * (PAUSE[1] - PAUSE[0]) : 1);
   }
 
   /** What people and animals bump into leans away, and comes back. */
@@ -219,7 +250,8 @@ export class AreaThings {
   }
   private tell(mesh: NonNullable<Sheet['mesh']>, s: Scenery, first: number, cards: number) {
     const held = (mesh.geometry.getAttribute('aLean') as THREE.InterleavedBufferAttribute).data, lean = this.leanOf(s);
-    for (let i = first; i < first + cards; i++) (held.array as Float32Array).set(lean, i * NUMBERS + 16);
+    const cut = this.cutOf(s, 0);
+    for (let i = first; i < first + cards; i++) { (held.array as Float32Array).set(lean, i * NUMBERS + 16); (held.array as Float32Array).set(cut, i * NUMBERS + 20); }
     held.needsUpdate = true;
   }
   /** How it leans on the screen, to the right and up, and how far it is open around you and Wim, both in one number: steps of 1/255 for you, and what is behind the point for Wim. */
@@ -227,7 +259,8 @@ export class AreaThings {
     const swing = this.swings.get(s), { right, up } = this.axes;
     const [mine, wims] = this.open, opens = Math.floor((mine.get(s)?.now ?? 0) * 255) + (wims.get(s)?.now ?? 0) * 0.99, held = this.held.get(s.id);
     if (held && !held.parted) return [held.x * right.x + held.z * right.z + Math.sin(held.lean) * (Math.sin(held.dir) * right.x + Math.cos(held.dir) * right.z), 0, opens];
-    return swing ? [swing.leanX * right.x + swing.leanZ * right.z, (swing.leanX * up.x + swing.leanZ * up.z) / RISE, opens] : [0, 0, opens];
+    const higher = this.strainOf(s)?.high ?? 0;
+    return swing ? [swing.leanX * right.x + swing.leanZ * right.z, (swing.leanX * up.x + swing.leanZ * up.z) / RISE + higher, opens] : [0, higher, opens];
   }
   /** A blow makes it lean over. way: which way it is pushed. */
   strike(s: Scenery, way: number, hard: number) {
@@ -266,8 +299,8 @@ export class AreaThings {
     }
   }
 
-  frame({ focus, wide, tall, seconds, elapsed, walkers, me, high = 0, wim, foe }: Look, opens: number, /** How much wider it opens around you, in a fight. */ wider = 1) {
-    const { x, z } = focus, d = this.drawnAt;
+  frame(look: Look, opens: number, /** How much wider it opens around you, in a fight. */ wider = 1) {
+    const { focus, wide, tall, seconds, elapsed, walkers, me, high = 0, wim, foe } = look, { x, z } = focus, d = this.drawnAt;
     this.shared.uTime.value = seconds % 1000;
     if (me) this.shared.uMe.value[0]!.set(me.x, high + 0.5, me.z); if (wim) this.shared.uMe.value[1]!.set(wim.x, wim.y, wim.z);
     this.shared.uOpen.value.set(opens * WIDE[0] * wider, opens * WIDE[1]);
@@ -276,7 +309,7 @@ export class AreaThings {
       const [west, east, north, south] = sheet.box, off = Math.hypot(Math.max(0, west - x, x - east), Math.max(0, north - z, z - south)) - tall;
       if (!sheet.asked && off < SOON) void this.make(sheet).catch(error => console.error(`Couldn't draw the ${sheet.area}`, error)); else if (sheet.mesh && off > FAR) this.drop(sheet);
     }
-    this.bump(walkers, elapsed);
+    this.bump(walkers, elapsed); this.puff(look);
     if (!this.fading.size && !this.stale && Math.abs(d.x - x) + Math.abs(d.z - z) < 1 && d.wide === wide && d.tall === tall) return;
     const jumped = Math.abs(d.x - x) + Math.abs(d.z - z) > 12;
     this.drawnAt = { x, z, wide, tall }; this.stale = false;
@@ -318,7 +351,7 @@ export class AreaThings {
     }
   }
 
-  dispose() { this.gone = true; this.coming.dispose(); for (const sheet of this.sheets) this.drop(sheet); this.card.dispose(); }
+  dispose() { this.gone = true; this.spores?.dispose(); this.coming.dispose(); for (const sheet of this.sheets) this.drop(sheet); this.card.dispose(); }
 }
 
 const swingOf = (s: Scenery): Swing => {

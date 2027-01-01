@@ -57,6 +57,12 @@ function pondsOf(map: Land['map']) {
 const pondAt = (map: Land['map'], x: number, z: number) => x >= 0 && z >= 0 && x < map.size && z < map.size && pondsOf(map)[Math.floor(z) * map.size + Math.floor(x)] === 1;
 /** On dry ground, on a pond or on a bridge. */
 const holds = (land: Land, x: number, z: number) => [[0.2, 0.2], [0.2, -0.2], [-0.2, 0.2], [-0.2, -0.2]].every(([dx, dz]) => { const px = x + dx!, pz = z + dz!, tile = land.map.tiles[Math.floor(pz) * land.map.size + Math.floor(px)]; return tile !== undefined && (tile !== 'water' || pondAt(land.map, px, pz) || onBridge(land, px, pz)); });
+/** How far its middle stays from a river or the sea, in tiles, so that its feet are on the ground whichever way it looks. */
+const KEEPS = 0.72, RING = Array.from({ length: 12 }, (_, i) => [KEEPS * Math.sin(i * Math.PI / 6), KEEPS * Math.cos(i * Math.PI / 6)] as const);
+/** Near water that is closed to it, by where the water is drawn: the tiles along every shore and cliff count as water up to two and a half tiles further in. */
+const nearsWater = (land: Land, x: number, z: number) => land.map.wild !== undefined && land.canWalk(x, z) && RING.every(([dx, dz]) => { const px = x + dx, pz = z + dz; return px >= 0 && pz >= 0 && px < land.map.size && pz < land.map.size && (land.wading(px, pz) === 0 || pondAt(land.map, px, pz)); });
+/** Whether a person can stand here as they get off it: on the middle of a bridge and on the rim of a cliff too, which count as water for whatever is put down. */
+export const stands = (land: Land, x: number, z: number) => land.isFree(x, z) || (land.canWalk(x, z) && (onBridge(land, x, z) || land.wading(x, z) === 0) && passable(land, x, z));
 /** Whether it can have come from one place to the other in a moment: straight there, or around something in between. */
 export function crosses(land: Land, from: { x: number; z: number }, to: { x: number; z: number }) {
   const far = hypot(to.x - from.x, to.z - from.z), nx = far ? (to.z - from.z) / far : 0, nz = far ? (from.x - to.x) / far : 0;
@@ -64,4 +70,4 @@ export function crosses(land: Land, from: { x: number; z: number }, to: { x: num
   return far < 0.3 || goes(from, to) || [0.6, -0.6, 1.2, -1.2, 2, -2].some(aside => { const by = { x: (from.x + to.x) / 2 + nx * aside, z: (from.z + to.z) / 2 + nz * aside }; return passable(land, by.x, by.z) && goes(from, by) && goes(by, to); });
 }
 /** Whether it can be here, on top of low stones too. */
-export const passable = (land: Land, x: number, z: number) => land.isFree(x, z) || (holds(land, x, z) && !land.steep(x, z) && !land.beyond(x, z) && !around(land, x, z).stops);
+export const passable = (land: Land, x: number, z: number) => land.isFree(x, z) || ((holds(land, x, z) || nearsWater(land, x, z)) && !land.steep(x, z) && !land.beyond(x, z) && !around(land, x, z).stops);

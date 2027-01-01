@@ -43,6 +43,8 @@ import { bossSong } from './boss-music';
 import { music, regionAt } from './music';
 import { Mouse } from './mouse';
 import { askWimLines } from './wim-lines';
+import { HOME } from './home';
+import { isFor } from './keys';
 import { Hover } from './hover/hover';
 import { Recorder } from './playtest/recorder';
 import type { LookNews } from '../rules/features/look';
@@ -499,6 +501,8 @@ const input = new Input({
   hover: (x, z) => { pointedAt = { x, z }; pointed = { x: Math.floor(x), z: Math.floor(z) }; },
   key(code) {
     if (code === 'Escape' && menu.open) { menu.show(false); return; }
+    // While you choose your home nothing but the map shows, so no key opens anything else.
+    if (HOME.picking && !isFor(code, 'map') && !['Escape', 'Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract'].includes(code)) return;
     if (!online || !loaded || lost.shown || colors?.isOpen || adventuring?.key(code)) return;
     // Escape closes whatever is open first, and only then opens the menu.
     if (code === 'Escape' && !hud.tool) { if (!notes.escape() && opensMenu()) menu.show(true); } else hud.key(code);
