@@ -1076,6 +1076,8 @@ export const growHealth = (adventure: Adventure, player: Player, hearts = 1) => 
 /** Whether enemies go for them: not while they are down, or for a moment after waking up. */
 export const canFight = (adventure: Adventure, player: Player): boolean => fightIn(adventure).canFight(player);
 export const isDown = (adventure: Adventure, player: Player): boolean => fightIn(adventure).hero(player).downUntil > 0;
+/** Whether someone lies on the ground: beaten, or while Wim brings them back. */
+export const isOnGround = (adventure: Adventure, player: Player): boolean => { const { downUntil, move, free } = fightIn(adventure).hero(player); return downUntil > 0 || (move === -1 && free > adventure.now); };
 /** When the punch that someone is in ends. It moves on with every new one. */
 /** How much more their weapon does right now, because it is a finale: for what isn't a blow, such as an arrow. */
 export const grandOf = (adventure: Adventure, player: Player): { finale: number; power: number; reach: number } => { const hero = fightIn(adventure).hero(player), finale = hero.move < 0 ? 0 : hero.finale; return { finale, power: finalePower(finale, buildOf(adventure, player).slots.weapon?.grander), reach: finaleReach(finale) }; };
