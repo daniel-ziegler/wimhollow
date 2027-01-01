@@ -18,6 +18,8 @@
 #hearts > span { position: absolute; top: calc(100% - .3rem); left: .3rem; font-size: 1.2rem; }
 #hearts .lost { color: #ff9a68; }
 #hearts .won { color: #cfe07c; }
+/* On a phone held sideways the goals begin right below it, so it begins closer to the bar and further in, away from their title. */
+@media (max-height: 520px) { #hearts > span { top: calc(100% - 1.05rem); left: 3.2rem; font-size: 1.05rem; } }
 /* The stages of low-health.ts. */
 #hearts[data-low] .life .sign { --turn: 3deg; animation: low .9s ease-in-out infinite alternate; }
 #hearts[data-low='2'] .life .sign { --turn: 4deg; animation-duration: .7s; }
