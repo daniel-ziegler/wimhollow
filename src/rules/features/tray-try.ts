@@ -4,11 +4,12 @@ import { fenceText } from './puzzle-board';
 import type { Adventure } from '../adventure';
 import type { ThingState } from '../things';
 import type { Player } from '../world';
+import { OFFERED } from '../house';
 import { hungOn, type PieceId } from '../furniture';
 import { openGround } from './raid-try';
 
 /** byWall: people begin in front of a row of thatched walls with windows and doors, instead of in the wooden house. */
-export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'doors' | 'floors' | 'upstairs' | 'corners' | 'terrace' | 'puzzle' | null = null) {
+export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'doors' | 'floors' | 'upstairs' | 'corners' | 'terrace' | 'puzzle' | 'materials' | null = null) {
   adventure.give(player, { stone_wall: 60 });
   const at = [[-1, -9], [1, -9], [-3, -10], [2, -11], [8, 0], [-9, 0], [0, 9], [9, 7], [-9, 7]].map(([x, z]) => openGround(adventure, { x: player.x + x!, z: player.z + z! }, 3, 3, 4)).find(spot => spot && [...adventure.thingsOf('floor')].every(f => Math.hypot(f.x - spot.x, f.z - spot.z) > 4));
   if (at) tryStone(adventure, at);
@@ -19,6 +20,7 @@ export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'doo
   if (home && by === 'upstairs') tryUpstairs(adventure, player, home);
   if (home && by === 'corners') tryCorners(adventure, player, home);
   if (home && by === 'terrace') tryCorners(adventure, player, home, true);
+  if (home && by === 'materials') tryMaterials(adventure, player, home);
   // One that is still under the grass, whose ground stays closed.
   if (home && by === 'puzzle') { const garden = ALL_GARDENS.find(g => g.id === 'hogs-small')!; adventure.add('garden', Math.floor(home.x) + 0.5, Math.floor(home.z) + 9.5, { board: garden.id, fence: fenceText([garden.board.start]), solved: false, up: false, waits: false }); adventure.moveTo(player, Math.floor(home.x) + 4, Math.floor(home.z) + 13); }
 }
@@ -26,6 +28,18 @@ function tryRow(adventure: Adventure, player: Player, { x, z }: { x: number; z: 
   for (let tx = -5; tx <= 5; tx += 2) for (const tz of [5, 7]) adventure.clearGround(x + tx, z + tz);
   for (const [i, cut] of ['', 'arched', '', 'arch', 'lattice', 'shut', 'round', 'archpanel', 'arched'].entries()) adventure.add(cut === 'arch' || cut === 'archpanel' ? 'door' : 'wall', x - 4 + i, z + 5.5, { style: 'thatch', turn: 0, ...(cut && { cut, ...(!cut.startsWith('arch') || cut === 'arched' ? { pane: true } : {}) }) });
   adventure.moveTo(player, x - 3.5, z + 8);
+}
+/** Every material that the tray offers, in two rows that look straight on the screen, and behind them the same with a window and beside a bend. */
+function tryMaterials(adventure: Adventure, player: Player, home: { x: number; z: number }) {
+  const x = Math.floor(home.x) - 1, z = Math.floor(home.z) + 11;
+  // a to the right and b to the front, in squares.
+  const at = (a: number, b: number) => ({ x: x + a + b, z: z - a + b });
+  for (let a = -1; a <= 8; a++) for (let b = -5; b <= 4; b++) { const spot = at(a, b); adventure.clearGround(spot.x, spot.z); }
+  for (const [i, style] of OFFERED.entries()) {
+    const a = (i % 5) * 1.5, row = i < 5 ? 0 : 2, put = (b: number, state: ThingState) => { const spot = at(a, b); adventure.add('wall', Math.floor(spot.x) + 0.5, Math.floor(spot.z) + 0.5, { style, form: 1, turn: 0, ...state }); };
+    put(row, {}); put(row - 4, i % 2 ? { pane: true } : { form: 2 });
+  }
+  const { x: px, z: pz } = at(3, 4.4); adventure.moveTo(player, px, pz);
 }
 /** A row with each of the newer doors, and at its end two that open together. */
 function tryDoors(adventure: Adventure, player: Player, { x, z }: { x: number; z: number }) {

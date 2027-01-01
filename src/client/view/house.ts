@@ -55,6 +55,18 @@ export const shade = (color: number, by: number) => new THREE.Color(color).multi
 export const box = (w: number, h: number, d: number, tones: Tones, [x, y, z]: readonly [number, number, number], turn = 0, by = 1, round = 0.018) =>
   soft(put(board(w, h, d, Math.min(round, w / 2.2, h / 2.2, d / 2.2)), [x, y, z], [0, turn, 0]), tones.map(c => shade(c, by)) as unknown as Tones);
 
+/**
+ * Marks a part as timber, whose grain the paint of walls draws (`grained` in ink.ts). Call it while the part still lies along x or stands along y: the grain then turns with it.
+ * from and long: where it begins on a longer beam, whose lines fade out at its ends, where the next one begins. seed: another number for other lines.
+ */
+function timber(shape: THREE.BufferGeometry, along: 'x' | 'y', seed: number, from = 9, long = 99): THREE.BufferGeometry {
+  const at = shape.getAttribute('position'), grain = new Float32Array(at.count * 4);
+  for (let i = 0; i < at.count; i++) { const x = at.getX(i), y = at.getY(i); grain.set(along === 'x' ? [x + from, y + seed, at.getZ(i), long] : [y + from, x + seed, at.getZ(i), long], i * 4); }
+  return shape.setAttribute('aGrain', new THREE.BufferAttribute(grain, 4));
+}
+/** A box of timber, with its grain along its longer side. */
+const beamBox = (w: number, h: number, d: number, tones: Tones, at: readonly [number, number, number], turn = 0, by = 1, seed = at[0] * 7 + at[1] * 3) => put(timber(box(w, h, d, tones, [0, 0, 0], 0, by), h > w ? 'y' : 'x', seed), [...at], [0, turn, 0]);
+
 // ---- walls ----
 interface Hole { /** How far beside the middle. */ at: number; half: number; low: number; high: number; /** Its bars, upright and level, as shares of it. */ bars: readonly number[]; rungs: readonly number[] }
 const HOLES: { readonly [C in (typeof WINDOWS)[number]]: readonly Hole[] } = {
@@ -121,8 +133,8 @@ function windowShape({ half, low, high, bars, rungs }: Hole, cut: Cut, deep: num
     return [...frame, plain ? bare(corners) : corners, soft(new THREE.TorusGeometry(half - 0.01, 0.045, 8, 28).scale(1, 1, deep / 0.09 * 0.95).translate(0, y, 0), trim)];
   }
   const side = cut === 'twin' ? 0.06 : 0.09;
-  for (const s of [-1, 1]) frame.push(box(side, tall + 0.06, deep, trim, [s * (half + side / 4), y, 0]));
-  frame.push(box(half * 2 + (cut === 'twin' ? 0.1 : 0.24), 0.09, deep + 0.06, trim, [0, low - 0.02, 0]), box(half * 2 + (cut === 'twin' ? 0.1 : 0.2), 0.09, deep + 0.02, trim, [0, high + 0.02, 0]));
+  for (const s of [-1, 1]) frame.push(beamBox(side, tall + 0.06, deep, trim, [s * (half + side / 4), y, 0]));
+  frame.push(beamBox(half * 2 + (cut === 'twin' ? 0.1 : 0.24), 0.09, deep + 0.06, trim, [0, low - 0.02, 0]), beamBox(half * 2 + (cut === 'twin' ? 0.1 : 0.2), 0.09, deep + 0.02, trim, [0, high + 0.02, 0]));
   // Bars that cross each other at a slant.
   if (cut === 'lattice') for (const s of [-1, 1]) for (let k = -3; k <= 3; k++) {
     const ends = within(within(within(within([[-2, s * -2 + k * 0.2], [2, s * 2 + k * 0.2], [2, s * 2 + k * 0.2 + 1e-4], [-2, s * -2 + k * 0.2 + 1e-4]], 1, 0, -half), -1, 0, -half), 0, 1, -tall / 2), 0, -1, -tall / 2);
@@ -180,7 +192,10 @@ export function wallShape(skin: string, form: Form, pane: boolean, low = false, 
     for (let i = 0; i < pieces; i++) {
       const a = q.a + (q.b - q.a) * i / pieces + (i === 0 && q.open[0] ? gap : 0), b = q.a + (q.b - q.a) * (i + 1) / pieces - (i === pieces - 1 && q.open[1] ? gap : 0), [x, z, turn] = at((a + b) / 2);
       // On a curve each reaches a little into the next, so that no gap shows outside.
-      made.push(box(b - a + (bend && pieces > 1 ? 0.02 : 0), q.high - q.low - (q.deep > 0.12 && q.deep < 0.2 ? 0.01 : 0), q.deep, q.tones, [x, (q.low + q.high) / 2, z], turn, q.by, pieces > 1 || !q.open[0] || !q.open[1] ? 0.006 : 0.018));
+      const wide = b - a + (bend && pieces > 1 ? 0.02 : 0), tall = q.high - q.low - (q.deep > 0.12 && q.deep < 0.2 ? 0.01 : 0), piece = box(wide, tall, q.deep, q.tones, [0, 0, 0], 0, q.by, pieces > 1 || !q.open[0] || !q.open[1] ? 0.006 : 0.018);
+      // What has the color of the posts is timber, except the short boards at the foot of plaster.
+      if (q.tones === trim && wall !== 'plaster') { if (tall > wide && q.open[0]) timber(piece, 'y', q.low * 7); else timber(piece, 'x', q.low * 7, (a + b) / 2, long); }
+      made.push(put(piece, [x, (q.low + q.high) / 2, z], [0, turn, 0]));
     }
   }
   for (const f of faces) made.push(smooth(f, long, at, !!bend, holes));
@@ -190,8 +205,8 @@ export function wallShape(skin: string, form: Form, pane: boolean, low = false, 
 /** Where walls meet or end. */
 export function postShape(style: Style, x: number, z: number, low = false): THREE.BufferGeometry {
   const { trim } = LOOKS[style];
-  if (low) return join([box(0.24, LOW + 0.03, 0.24, trim, [x, LOW / 2 + 0.015, z]), box(0.28, 0.06, 0.28, trim, [x, LOW + 0.04, z], 0, 0.92)]);
-  return join([box(0.24, TALL + 0.04, 0.24, trim, [x, TALL / 2 + 0.02, z]), box(0.3, 0.08, 0.3, trim, [x, TALL + 0.05, z], 0, 0.92)]);
+  if (low) return join([beamBox(0.24, LOW + 0.03, 0.24, trim, [x, LOW / 2 + 0.015, z]), beamBox(0.28, 0.06, 0.28, trim, [x, LOW + 0.04, z], 0, 0.92)]);
+  return join([beamBox(0.24, TALL + 0.04, 0.24, trim, [x, TALL / 2 + 0.02, z]), beamBox(0.3, 0.08, 0.3, trim, [x, TALL + 0.05, z], 0, 0.92)]);
 }
 /** The end where the other half of a double door is, along x: 1, -1, or 0 for a door by itself. */
 export type Half = -1 | 0 | 1;
@@ -200,9 +215,9 @@ export function doorBeam(skin: string, long: number, half: Half = 0) {
   const look = lookOf(skin), { trim, base, cut } = look;
   const over = wallShape(look.style, 0, false, false, long);
   if (isArched(cut)) return join([over, ...archShape(look, long, half)]);
-  if (!half) return join([over, box(long + 0.02, 0.15, 0.28, trim, [0, DOOR - 0.055, 0], 0, 0.94)]);
+  if (!half) return join([over, beamBox(long + 0.02, 0.15, 0.28, trim, [0, DOOR - 0.055, 0], 0, 0.94)]);
   const mid = half * long / 2;
-  return join([over, box(long + 0.02, 0.2, 0.3, trim, [0, DOOR - 0.04, 0], 0, 0.94), box(long * 0.62, 0.07, 0.34, trim, [half * long * 0.19, DOOR + 0.09, 0], 0, 1.06),
+  return join([over, beamBox(long + 0.02, 0.2, 0.3, trim, [0, DOOR - 0.04, 0], 0, 0.94), beamBox(long * 0.62, 0.07, 0.34, trim, [half * long * 0.19, DOOR + 0.09, 0], 0, 1.06),
     // Each half draws half of the stone.
     box(0.14, 0.32, 0.38, base, [mid - half * 0.07, DOOR - 0.02, 0], 0, 1.05), bare(put(part(new THREE.OctahedronGeometry(0.075), golds[1]!), [mid, DOOR, 0.2], [0, 0, 0], [0.9, 1.15, 0.5])), bare(put(part(new THREE.OctahedronGeometry(0.075), golds[1]!), [mid, DOOR, -0.2], [0, 0, 0], [0.9, 1.15, 0.5]))]);
 }
@@ -241,7 +256,7 @@ export function doorShape(skin: string, open: boolean, long: number, low = false
     leaf.push(put(box(Math.hypot(rise, run), 0.085, 0.115, metal, [0, 0, 0]), [at(wide / 2), high / 2 + 0.01, 0], [0, 0, lean]), box(0.07, high - 0.12, 0.125, trim, [at(wide - 0.035), high / 2 + 0.03, 0]));
     for (const z of [-0.085, 0.085]) leaf.push(soft(new THREE.CapsuleGeometry(0.026, 0.24, 4, 10).translate(at(wide - 0.1), 0.86, z), [golds[0], golds[1], golds[2]]), ...[0.74, 0.98].map(y => soft(new THREE.SphereGeometry(0.036, 8, 6).translate(at(wide - 0.1), y, z * 0.9), [golds[0], golds[1], golds[2]])));
   } else if (!low && !cloth) leaf.push(...[-0.075, 0.075].map(z => soft(new THREE.SphereGeometry(0.045, 10, 8).translate(at(wide - 0.11), 0.8, z), [golds[0], golds[1], golds[2]])));
-  return join([...[-1, 1].filter(s => s !== half).map(s => box(half ? 0.16 : 0.13, high, half ? 0.28 : 0.24, trim, [s * (long / 2 - 0.06), high / 2, 0])), box(half ? long : wide, 0.06, 0.24, base, [0, 0.03, 0]),
+  return join([...[-1, 1].filter(s => s !== half).map(s => beamBox(half ? 0.16 : 0.13, high, half ? 0.28 : 0.24, trim, [s * (long / 2 - 0.06), high / 2, 0])), box(half ? long : wide, 0.06, 0.24, base, [0, 0.03, 0]),
     // It turns around its hinge, to the front.
     // A curtain only goes aside.
     ...leaf.map(p => put(p, [hinge, 0, open && !cloth ? 0.05 : 0], [0, open && !cloth ? -side * QUARTER : 0, 0]))]);
@@ -493,6 +508,7 @@ function risenWall(style: Style, half: number, tops: readonly [number, number, n
     if (line.length < 3 || areaOf(line) < 5e-4) return;
     // Its outline lies flat first, and then it is stood up.
     const g = soft(plate(line.map(([x, y]): P => [x, -y]), () => deep / 2, () => -deep / 2, of[1]), of.map(c => shade(c, by)) as unknown as Tones).rotateX(QUARTER);
+    if (of === trim) timber(g, y1 - y0 > x1 - x0 ? 'y' : 'x', y0 * 7);
     all.push(flat ? bare(g) : g);
   };
   const rows = (each: number, long0: number, off: (i: number) => number, deep: number, vary = 0.14) => { for (let i = 0; foot + i * each < high; i++) for (const q of course(long, long0, off(i), 0, 1, deep, tones, i + 3, vary)) piece(q.a - half + (q.open[0] ? 0.006 : 0), q.b - half - (q.open[1] ? 0.006 : 0), foot + i * each, foot + (i + 1) * each - 0.01, deep, q.tones, q.by); };

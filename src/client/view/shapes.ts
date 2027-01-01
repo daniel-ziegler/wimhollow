@@ -60,6 +60,8 @@ export function join(parts: THREE.BufferGeometry[], share = true): THREE.BufferG
   const all = parts.map(p => (p.index ? p.toNonIndexed() : p));
   // Next to parts with soft tones (soft.ts), the others say that they have none.
   if (all.some(p => p.hasAttribute('aDeep'))) for (const p of all) for (const tone of ['aDeep', 'aPale']) if (!p.hasAttribute(tone)) p.setAttribute(tone, new THREE.BufferAttribute(new Float32Array(p.getAttribute('position').count * 3), 3));
+  // The same for the grain of timber (house.ts).
+  if (all.some(p => p.hasAttribute('aGrain'))) for (const p of all) if (!p.hasAttribute('aGrain')) p.setAttribute('aGrain', new THREE.BufferAttribute(new Float32Array(p.getAttribute('position').count * 4), 4));
   const whole = mergeGeometries(all);
   if (!whole) throw new Error('These shapes cannot be merged');
   return share ? shareCorners(whole) : whole;

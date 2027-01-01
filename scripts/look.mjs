@@ -27,13 +27,13 @@ function quick() {
   }
 }
 
-/** Opens a browser. Each `player(name, size)` is a page of its own, with its own save in the browser. */
-export async function open(url, { out = '/tmp/look' } = {}) {
+/** Opens a browser. sharp: 2 for a picture as on a screen with fine points. Each `player(name, size)` is a page of its own, with its own save in the browser. */
+export async function open(url, { out = '/tmp/look', sharp = 1 } = {}) {
   mkdirSync(out, { recursive: true });
   const proxy = !/localhost|127\.0\.0\.1/.test(url) && process.env.HTTPS_PROXY;
   const browser = await playwright().chromium.launch(proxy ? { proxy: { server: proxy } } : {}), errors = [];
   const player = async (name, size = 'desk') => {
-    const context = await browser.newContext({ viewport: SIZES[size] ?? SIZES.desk, hasTouch: size !== 'desk', isMobile: !['desk', 'touchscreen'].includes(size) }), page = await context.newPage();
+    const context = await browser.newContext({ viewport: SIZES[size] ?? SIZES.desk, deviceScaleFactor: sharp, hasTouch: size !== 'desk', isMobile: !['desk', 'touchscreen'].includes(size) }), page = await context.newPage();
     page.on('pageerror', error => { errors.push(`${name}: ${error.message}`); console.log(`ERROR in ${name}: ${error.message}`); });
     await page.addInitScript(quick);
     // Windows calls a finger the main pointer of such a computer, and this browser can't pretend that by itself.

@@ -254,7 +254,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=house')) tryHouse(this.adventure, this.you);
     if (this.adventure && (TRY.includes('show=furnish') || TRIES_TRAY)) tryFurnish(this.adventure, this.you);
-    if (this.adventure && TRIES_TRAY) tryTray(this.adventure, this.you, (['walls', 'doors', 'floors', 'upstairs', 'corners', 'terrace', 'puzzle'] as const).find(by => new URLSearchParams(location.search).has(by)) ?? null);
+    if (this.adventure && TRIES_TRAY) tryTray(this.adventure, this.you, (['walls', 'doors', 'floors', 'upstairs', 'corners', 'terrace', 'puzzle', 'materials'] as const).find(by => new URLSearchParams(location.search).has(by)) ?? null);
     if (this.adventure && TRY.includes('show=walls')) tryWalls(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=turned')) tryTurned(this.adventure, this.you);
     if (this.adventure && NIGHT) tryNight(this.adventure, this.you, TRY.includes('show=night-yard'));
