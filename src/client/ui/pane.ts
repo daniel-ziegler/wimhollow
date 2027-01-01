@@ -31,8 +31,12 @@ export const keptHere = {
 
 export const EDGES = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'];
 const GAP = 8;
+let known: Box | null = null;
+/** Asks for the room only once, before the work begins. Every question in the middle of it would make the browser lay out the whole page with what is half done. */
+export function roomOnce(work: () => void) { known = room(); try { work(); } finally { known = null; } }
 /** The part of the screen that windows may cover: the bar below them always shows. */
 export function room(): Box {
+  if (known) return known;
   const bar = document.getElementById('hotbar')?.getBoundingClientRect(), floor = bar?.height ? bar.top : innerHeight * 0.87;
   // Only on /?test=screens, where the bar that asks about a window stands above it.
   const asks = document.querySelector('.trying-screens #newer .bar')?.getBoundingClientRect(), top = asks?.height ? asks.bottom + GAP : GAP;
