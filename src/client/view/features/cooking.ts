@@ -8,13 +8,13 @@ import type { Thing } from '../../../rules/things';
 import type { Game } from '../../game';
 import { Batch } from '../ink';
 import { ITEM_SHAPES } from '../items';
-import { kitchen, OVEN, PAN } from '../kitchen';
+import { BEFORE_DARK, kitchen, MOUTHS, OVEN, PAN } from '../kitchen';
 import type { CookingNews } from '../../../rules/features/cooking';
 import type { GhostNews } from '../../../rules/features/ghost-cook';
 import { ghost, ghostArm, hat } from '../slicing/shapes';
 import { flips } from '../../flip';
 import { heightAt } from '../mountain/ground';
-import { underPan, underPot, WorldFires, type WorldFire } from '../world-fires';
+import { inMouth, underPan, underPot, WorldFires, type WorldFire } from '../world-fires';
 import { COLORS } from '../palette';
 import { bare, boulder, join, part, put } from '../shapes';
 import { board, hoop, petal, soft, times, TONES, tube, turned, veined, type Three, type Tones } from '../soft';
@@ -136,6 +136,8 @@ function live(game: Game): Scene {
   }
   const flames = new WorldFires(), burning: WorldFire[] = [];
   group.add(flames.mesh);
+  /** The flames in one of its arches. */
+  const within = (fire: Thing, of: keyof typeof MOUTHS, y: number, tall: number) => { const m = MOUTHS[of], at = beside(fire, m.x, m.z + BEFORE_DARK); return inMouth(at.x, y + m.y, at.z, m.half, m.high, TURN, tall); };
   /** The step that each station had when it was last drawn, and when it grew. */
   const grew = new Map<number, { step: number; at: number }>();
   function draw(fire: Thing, now: number) {
@@ -169,8 +171,8 @@ function live(game: Game): Scene {
     if (step >= 2) {
       const to = beside(fire, PAN.x, PAN.z), fries = inPan ? busy : 0;
       if (step === 2) burning.push(...underPan(to.x, y + 0.14, to.z, 0.3, 0.26, 0.8));
-      else { const mouth = beside(fire, PAN.x, PAN.z + 0.4); burning.push({ x: mouth.x, y: y + 0.05, z: mouth.z, size: 0.21 * (1 + 0.15 * fries), tall: 1.15 }); }
-      if (step >= 4) { const mouth = beside(fire, OVEN.x, OVEN.mouth); burning.push({ x: mouth.x, y: y + OVEN.y + 0.06, z: mouth.z, size: 0.25 * (1 + (inOven ? 0.2 * busy : 0)), tall: 1.35 }); }
+      else burning.push(...within(fire, 'stove', y, 1.05 + 0.2 * fries));
+      if (step >= 4) burning.push(...within(fire, 'oven', y, 1.05 + (inOven ? 0.25 * busy : 0)));
       // It sizzles.
       for (let i = 0; i < 3 + Math.round(fries * 5); i++) { const t = (s * (0.42 + 0.3 * fries) + i * 0.33) % 1, a = i * 2.4; add(k.steam, at(to.x + Math.sin(a) * 0.14, y + PAN.y[step]! + 0.26 + t * (0.42 + 0.2 * fries), to.z + Math.cos(a) * 0.14, (0.034 + 0.02 * fries) * Math.sin(Math.PI * t) ** 0.7)); }
       // What fries shakes a little, and is flipped once: high and all the way round when its cook does it at the right moment, and a little by itself when nobody does.
