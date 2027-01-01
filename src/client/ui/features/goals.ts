@@ -21,6 +21,8 @@ import { handOver } from './bag';
 import { canSew } from '../../sewing';
 import { shardOf } from '../../shard';
 import { isCovered, isHiding } from './companion';
+import { legible } from '../../legible';
+import { inFight } from '../../others';
 import { moments } from '../moments';
 import { team } from '../team';
 import { mapPaper } from '../map-paper';
@@ -294,7 +296,8 @@ export const goals: StartScreen = app => {
       const r = trail.length ? box.getBoundingClientRect() : null;
       if (r && trail.some(({ x, z }) => { const at = app.onScreen({ x, y: 0, z }); return at.x > r.left - EDGE && at.x < r.right + EDGE && at.y > r.top - EDGE && at.y < r.bottom + EDGE; }) && game.people.get(game.you)?.walking) clearUntil = now + CLEARS;
     }
-    box.classList.toggle('clear', now < clearUntil);
+    // On a narrow screen it lies over the enemies, so in a fight it is see-through too.
+    box.classList.toggle('clear', now < clearUntil || (NARROW.matches && legible.you && inFight()));
   }
   return {
     welcome() { told = NOTHING_TOLD; heard = fresh = false; readAt = -Infinity; rows = []; held.clear(); coming = null; here = 0; sinceNew = Infinity; mates.welcome(); draw(performance.now()); },
