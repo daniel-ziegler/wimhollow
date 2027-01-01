@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import type { LandName } from './src/rules/lands';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -98,7 +99,8 @@ const landAhead: Plugin = {
     if (this.meta.watchMode || process.env.NO_LANDS) return;
     const { module: { landFile } } = await runnerImport<typeof import('./src/server/land-file')>('./src/server/land-file.ts'), { module: { newWorldFile } } = await runnerImport<typeof import('./src/server/new-world')>('./src/server/new-world.ts'), { module: { HOME, MOVING_FROM, STAYED, WORLDS } } = await runnerImport<typeof import('./src/rules/lands')>('./src/rules/lands.ts');
     // The worlds with the longer first trail and with the divided land too, because people try things there.
-    const lands = [...new Set([WORLDS[HOME], WORLDS.intro, WORLDS.divided, ...MOVING_FROM])].map(name => ({ kind: 'land', name, path: landFile(name) }) as const);
+    // Also the land where worlds stay that began earlier. Without its file such a world makes its land by itself, and runs into the time limit of the hosting.
+    const lands = [...new Set<LandName>([WORLDS[HOME], WORLDS.intro, WORLDS.divided, STAYED, ...MOVING_FROM])].map(name => ({ kind: 'land', name, path: landFile(name) }) as const);
     // And what a new one of the world everyone plays in begins with, for whoever starts one for friends.
     for (const [{ kind, name, path }, source] of await landsAhead(import.meta.dirname, { __ALPHA__: String(alpha) }, [...lands, { kind: 'new', name: HOME, path: newWorldFile(HOME) } as const])) {
       this.emitFile({ type: 'asset', fileName: path.slice(1), source });
