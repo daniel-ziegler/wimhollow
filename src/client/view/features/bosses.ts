@@ -57,7 +57,7 @@ import { far } from '../../../rules/numbers';
 
 const { golds } = COLORS;
 /** The moves in which Brightbeard's weapon leaves its light behind. */
-const LIT_SWINGS: ReadonlySet<string> = new Set(['slices', 'thrusts', 'pounds', 'bounds', 'quakes', 'clock', 'rows']);
+const LIT_SWINGS: ReadonlySet<string> = new Set(['slices', 'thrusts', 'pounds', 'bounds', 'quakes', 'bashes', 'clock', 'rows']);
 /** The moves in which her scissors slash, and leave air behind their tips. */
 const SCISSORED: ReadonlySet<string> = new Set(['slash', 'swat', 'swing', 'snip', 'dart', 'great']);
 /** How long after the Seamantis has stopped turning she also looks still here, in seconds. */
