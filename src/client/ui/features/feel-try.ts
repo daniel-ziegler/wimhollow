@@ -36,7 +36,7 @@ import { DREAD, useDread } from '../../../rules/features/kinds/dread';
 import { CHARM, CHARMS } from '../../view/features/charm';
 import { ELITES, dreadFor, dreadKnobs, dreadMoved, dreadText, dreadWords, readDread } from './dread-knobs';
 import { CLONES, LAST } from '../../../rules/features/bosses/last';
-import { SHIFT } from '../../../rules/features/bosses/knightshift';
+import { MOVES, SHIFT } from '../../../rules/features/bosses/knightshift';
 import { NAP } from '../../../rules/features/bosses/pandragon';
 import { LAST_STARTS, LARGE_STARTS, largeFor, largeKnobs, largeMoved, largeText, largeWords, readLarge } from './large-knobs';
 import { readThread, threadKnobs, threadMoved, threadMoves, threadWords } from './thread-knobs';
@@ -182,6 +182,8 @@ export function feelPage(app: App) {
   const { froze, back, says: frozeSays } = afterFreeze(['tune', 'foe', 'rank', 'spread', 'thread', 'large', 'crowd', 'elites', 'harder', 'tells', 'fierce', 'versions', 'new', 'slow', 'stacks']);
   // Which stage of Brightbeard or the Pandragon the fight begins with.
   SHIFT.from = NAP.from = Number(query.get('stage')) || 1;
+  // Brightbeard with only this weapon, such as `&his=bow`.
+  const his = query.get('his') as keyof typeof MOVES; if (his in MOVES) SHIFT.weapon = his;
   largeFor(about); groupFor(about); dreadFor(about); harderFor(about); tellsFor(about); fierceFor(about);
   if (!froze) { readLarge(query.get('large')); readCrowd(query.get('crowd')); readDread(query.get('elites')); readHarder(query.get('harder')); readTells(query.get('tells')); readFierce(query.get('fierce')); readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); readThread(query.get('thread')); }
   const from = query.get('from') ?? about?.from; FROM.part = isPart(from) ? from : 'early';

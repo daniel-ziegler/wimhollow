@@ -14,6 +14,7 @@ import { doll, dollArms } from './last-shapes';
 import type { ItemId } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
+import { BIG_BOSS, legible } from '../../legible';
 import type { Element } from '../../pack/look';
 import { explorer, JOINTS, outfitOf } from '../explorer';
 import { Batch } from '../ink';
@@ -424,7 +425,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       // One arrow, straight through everybody.
       case 'arrow': looses({ x, z }, way); if (performance.now() - forked > 60) { forked = performance.now(); note('snap'); note('swoosh'); note('lit'); shake(0.12); } burst('dust', x, 0.12, z, 6, 2.4, 1.1); break;
       case 'skyward': note('soars'); note('lit'); shake(0.08); break;
-      case 'drops': pillar({ x, z }, 0.9); if (performance.now() - forked > 60) { forked = performance.now(); note('clang'); note('lit'); shake(0.12); } ring('knightshift', x, z, WATCH.rains.radius); burst('dust', x, 0.15, z, 12, 3, 1.4); falling.push({ x, z, age: 0 }); break;
+      case 'drops': pillar({ x, z }, legible.big ? BIG_BOSS.rains : 0.9); if (performance.now() - forked > 60) { forked = performance.now(); note('clang'); note('lit'); shake(0.12); } ring('knightshift', x, z, WATCH.rains.radius); burst('dust', x, 0.15, z, 12, 3, 1.4); falling.push({ x, z, age: 0 }); break;
       // His sword: cuts, once around, dashes, and the hours of the clock.
       case 'slice0': case 'slice1': case 'slice2': note('lit'); shake(0.1); break;
       case 'slice3': gust('knightshift', x, z, WATCH.slices.spin + 0.4, 0.35, 'radiance'); note('crash'); note('lit'); shake(0.36); burst('dust', x, 0.15, z, 34, 6, 1.9); break;

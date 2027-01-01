@@ -11,7 +11,7 @@ const feel = (fight, more = '', gear = 'sword', role = 'damage') => `test=feel&o
 const MANY = 'imp*6,cub*3,hive*2,totter*2,whirl*2';
 /** What is in the address of each fight. */
 const FIGHTS = {
-  brightbeard: feel('knightshift'), pandragon: feel('snufferer'), midnight: 'test=mantis-last&own&time=night', wartlock: feel('wartlock'), tollstorm: feel('bellwether'),
+  brightbeard: feel('knightshift'), arrows: feel('knightshift', '&his=bow'), pandragon: feel('snufferer'), midnight: 'test=mantis-last&own&time=night', wartlock: feel('wartlock'), tollstorm: feel('bellwether'),
   many: feel(MANY), rain: feel(MANY, '&when=rain', 'hammer'), night: feel(MANY, '&time=night'), bow: feel(MANY, '', 'bow'), healer: feel(MANY, '', 'healer', 'healer'),
   asked: 'test=busy-fight&own', heap: `test=feel&own&feel=${BEST.sword}&fight=totter.veteran*4,cub*6`,
   court: camp('court'), shields: camp('shields', '&time=night'), town: camp('town'), lamps: camp('lamps'), tower: camp('tower'), drill: camp('drill'),
