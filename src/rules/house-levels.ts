@@ -1,7 +1,7 @@
 // What makes a building a house, how its level grows with what people put into it, and what each of them can take along when they leave home. Becca asked for all of it.
 // Finding the houses of a world, and who lives in which, is in features/houses.ts.
 import { Cuts } from './enclosed';
-import { storyOf } from './flights';
+import { isFlight, storyOf, tilesUnder } from './flights';
 import type { Buffs } from './food';
 import { isBasic, isPieceId, packOf, partOf, type PieceId } from './furniture';
 import type { Land } from './land';
@@ -23,7 +23,7 @@ const WORTH = { furniture: [4, 2, 1, 1], flowers: [3, 2, 2, 1, 1, 1], windows: [
 const SIZE = { tiles: 2, most: 20, upstairs: 12, stories: 2, least: 6 } as const;
 /** How far outside a wall flowers still belong to the house, in tiles. */
 const GARDEN = 1.6;
-/** A roof may leave out this part of a large house, where slanting walls leave corners that no roof fits on. */
+/** A roof, or the floors of the story above, may leave out this part of a large house, where slanting walls leave corners that no roof fits on. */
 const OPEN_ROOF = 0.1;
 
 export const COUNTS = { furniture: 'Furniture', flowers: 'Flowers and plants', windows: 'Windows', size: 'Size', upstairs: 'Upper floors' } as const;
@@ -36,6 +36,8 @@ export interface House {
   parts: ReadonlySet<string>; cuts: Cuts;
   /** The middle of one of its tiles. It always finds the same house again while that tile is inside. */
   at: Spot; lacks: HouseLacks | null; tiles: number;
+  /** How many more tiles need a roof or an upper floor over them, and whether any has one. */
+  bare: number; begun: boolean;
   /** Points, and how many of each there are. */
   points: number; gives: Readonly<Record<Count, number>>; many: Readonly<Record<Count, number>>;
 }
@@ -68,7 +70,10 @@ export function buildingsIn(land: Land, things: readonly Thing[]): House[] {
 function measure(land: Land, things: readonly Thing[], parts: ReadonlySet<string>, cuts: Cuts): House {
   const tiles = [...parts].map(part => { const [x, z] = part.split(',').map(word => parseInt(word, 10)) as [number, number]; return { x: x + 0.5, z: z + 0.5, whole: !cuts.on(x, z) }; }), whole = tiles.filter(t => t.whole), house = { parts, cuts };
   const size = tiles.reduce((sum, t) => sum + (t.whole ? 1 : 0.5), 0), roofs = things.filter(t => t.kind === 'roof');
-  const bare = whole.filter(t => !roofs.some(roof => Math.abs(roof.x - t.x) < 1.1 && Math.abs(roof.z - t.z) < 1.1 && covers(roof, t))).length;
+  // What lies over the ground floor: a roof, or the floor of the story above, which may be a terrace under the open sky. Large stairs need the opening over them.
+  const above = land.on(1), stairs = new Set(things.filter(t => isFlight(t) && !storyOf(t)).flatMap(tilesUnder).map(t => `${t.x},${t.z}`));
+  const open = whole.filter(t => !floorAt(above, t) && !roofs.some(roof => Math.abs(roof.x - t.x) < 1.1 && Math.abs(roof.z - t.z) < 1.1 && covers(roof, t))), gaps = open.filter(t => !stairs.has(`${t.x - 0.5},${t.z - 0.5}`)).length;
+  const bare = Math.max(0, gaps - Math.floor(whole.length * OPEN_ROOF));
   const sorts: Record<keyof typeof WORTH, Map<string, number>> = { furniture: new Map(), flowers: new Map(), windows: new Map() }, count = (what: keyof typeof WORTH, sort: string) => sorts[what].set(sort, (sorts[what].get(sort) ?? 0) + 1);
   for (const t of things) {
     const { piece } = t.state;
@@ -83,7 +88,7 @@ function measure(land: Land, things: readonly Thing[], parts: ReadonlySet<string
   while (stories < SIZE.stories && whole.filter(t => floorAt(land.on(stories + 1), t)).length >= SIZE.least) stories++;
   const gives = { furniture: sum('furniture'), flowers: sum('flowers'), windows: sum('windows'), size: Math.min(SIZE.most, Math.max(0, Math.floor((size - SMALLEST) / SIZE.tiles))), upstairs: stories * SIZE.upstairs };
   const first = whole[0] ?? tiles[0]!;
-  return { ...house, at: { x: first.x, z: first.z }, lacks: size < SMALLEST ? 'small' : bare > whole.length * OPEN_ROOF ? 'roof' : null, tiles: size, points: COUNT_IDS.reduce((all, id) => all + gives[id], 0), gives, many: { furniture: many('furniture'), flowers: many('flowers'), windows: many('windows'), size: Math.floor(size), upstairs: stories } };
+  return { ...house, at: { x: first.x, z: first.z }, lacks: size < SMALLEST ? 'small' : bare ? 'roof' : null, tiles: size, bare, begun: open.length < whole.length, points: COUNT_IDS.reduce((all, id) => all + gives[id], 0), gives, many: { furniture: many('furniture'), flowers: many('flowers'), windows: many('windows'), size: Math.floor(size), upstairs: stories } };
 }
 
 // ---- what people take along ----

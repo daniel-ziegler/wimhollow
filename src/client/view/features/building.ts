@@ -16,7 +16,7 @@ import { closedGround } from '../../ui/why-red';
 import { roomOutline } from './first-room';
 import { shownOf, WHOLE, withBelow } from '../../../rules/floor-parts';
 import { cutFloor, deckShape, doorBeam, doorShape, flightShape, floorShape, type Half, postShape, roofShape, slabShape, splitFloor, stairsShape, turnedFloor, wallShape, windowAlone } from '../house';
-import { endsAt, roofsAway } from '../things';
+import { endsAt } from '../things';
 import { groundAt, yours } from '../mountain/ground';
 import { logLantern, pillar, stoneWall, yardGate } from '../yard';
 import { join, part, put } from '../shapes';
@@ -119,18 +119,6 @@ function live(game: Game): Scene {
     const all = [...game.land.ofKind('roof')], along = instead && turnsWith(all, instead);
     return roofWord(new Roofs([...all.filter(t => t !== instead).map(t => (along?.has(t) ? { ...t, state: { ...t.state, turn: tile.state.turn ?? 0, gable: isGable(tile) } } : t)), tile]), tile) + ':' + walled(tile);
   };
-  /** The roof that is away because you are inside, faintly, so that you see where to go on with it. */
-  const faint = new THREE.Group(), pale = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false });
-  let laid: readonly Thing[] = [];
-  const showFaint = () => {
-    const now = wand.out && wand.tool === 'roof' ? roofsAway : [];
-    if (now === laid) return;
-    laid = now; faint.clear();
-    if (!now.length) return;
-    const roofs = new Roofs(game.land.ofKind('roof'));
-    for (const t of now) { const word = `${roofWord(roofs, t)}:${walled(t)}`, skin = skinOf(t), one = new THREE.Mesh(shapeOf(`faint/${word}/${skin}`, () => roofShape(skin, word)), pale); one.position.set(t.x, groundAt(t.x, t.z) + baseOf(t) - yours.lift, t.z); one.rotation.y = (Number(t.state.turn) || 0) * QUARTER; one.renderOrder = 2.8; faint.add(one); }
-  };
-  group.add(faint);
   /** The ground that a puzzle keeps free, through whatever stands on it. */
   const line = new THREE.MeshBasicMaterial({ color: COLORS.refused, transparent: true, opacity: 0.75, depthTest: false, depthWrite: false }), fill = new THREE.MeshBasicMaterial({ color: COLORS.refused, transparent: true, opacity: 0.12, depthTest: false, depthWrite: false });
   const closed = new THREE.Group(); closed.visible = false; group.add(closed);
@@ -167,7 +155,7 @@ function live(game: Game): Scene {
     welcome() { bursts = []; },
     news(news) { const { x, z, gone, story = 0 } = news as { x: number; z: number; gone: boolean; story?: number }; bursts.push({ x, z, gone, story, began: performance.now() }); },
     frame(now) {
-      showFaint(); showClosed(); outline.frame(now);
+      showClosed(); outline.frame(now);
       const { aim } = wand;
       ghost.visible = aim !== null && !('done' in aim && aim.done);
       tile.visible = ghost.visible && aim !== null && ('take' in aim ? aim.take.kind : aim.build) === 'floor';
@@ -194,7 +182,9 @@ function live(game: Game): Scene {
         tile.position.set(x, base, z); tile.rotation.y = form ? QUARTER / 2 : 0; tile.scale.setScalar(form ? Math.SQRT2 : 1);
         const poor = !taking && aim.why === null && aim.lacks !== null, color = poor ? COLORS.stones[3] : taking || !aim.allowed ? COLORS.refused : COLORS.teals[3];
         paint.color.set(color); under.color.set(color); (veiled.uniforms.uColor!.value as THREE.Color).set(color);
-        paint.opacity = (poor ? 0.42 : 0.62) + Math.sin(now / 260) * 0.08;
+        // Many roofs are red themselves, so there the mark is stronger.
+        const onRoof = taking && kind === 'roof';
+        paint.opacity = (poor ? 0.42 : onRoof ? 0.78 : 0.62) + Math.sin(now / 260) * (onRoof ? 0.2 : 0.08);
       }
       // Gem sparks fly up and out from a new piece, and gather where one was taken away.
       bursts = bursts.filter(b => now - b.began < SPARK_MS);
