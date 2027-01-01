@@ -1,6 +1,6 @@
 // Moving things between the bag, the bar, what you wear and an open chest, in one way everywhere: drag it, or click it and then where it goes. ui/places.ts has the rules, ui/swap-motion.ts how it moves, shared with the patchwork.
 // Pockets with room get the patchwork's quiet tint. What is held settles where it will go, and what makes room shows its way there, all before letting go.
-import { isRecipeId, isSeed, ITEMS, listItems, packOf, spacesIn, takesSpace, wearOf, type ItemId, type Items, type WearSlot } from '../../../rules/items';
+import { isRecipeId, isSeed, itemInfo, ITEMS, listItems, packOf, spacesIn, takesSpace, wearOf, type ItemId, type Items, type WearSlot } from '../../../rules/items';
 import type { Stack } from '../../../rules/slots';
 import { kept as stored } from '../pane';
 import { TEST } from '../../address';
@@ -227,9 +227,11 @@ export function carrying(host: Host) {
   }
   const freeIn = ({ bar, keeps }: Around, item: ItemId) => { const own = bar.findIndex((s, i) => !s && keeps?.[i] === item); return own >= 0 ? own : bar.findIndex((s, i) => !s && !keeps?.[i]); };
   const NOWHERE = 'Your hotbar is full';
+  /** In a full bar, something to place, plant or eat takes the slot of the last thing that only lies there, such as branches. Goals ask people to put down what they were just given, and their bar is full by then. */
+  const givesWay = ({ bar, keeps }: Around, item: ItemId) => (itemInfo(item).use ? bar.findLastIndex((s, i) => s && !keeps?.[i] && !itemInfo(s.item).use) : -1);
   /** Shift and a click, or two clicks: to the other side at once. That is the chest while one is open, and otherwise the bar or what you wear. */
   function across(h: Held & { stack?: Stack }) {
-    const all = around(), chest = host.chest(), slot = freeIn(all, h.item), cells = (n: number) => Array.from({ length: n }, (_, i) => i);
+    const all = around(), chest = host.chest(), free = freeIn(all, h.item), slot = free >= 0 ? free : givesWay(all, h.item), cells = (n: number) => Array.from({ length: n }, (_, i) => i);
     const to: Place | null = h.from.in === 'chest' || h.from.in === 'worn' ? { in: 'bag', cell: -1 } : chest ? { in: 'chest', cell: -1 } : host.gear() && wearOf(h.item) ? { in: 'worn', slot: wearOf(h.item)! } : h.from.in === 'bar' ? { in: 'bag', cell: -1 } : slot >= 0 ? { in: 'bar', slot } : null;
     const p = to ? planFor(h, to, all, cells(Math.max(all.bag.length, all.chest?.length ?? 0))) : null;
     let_(); ghost.hidden = true;

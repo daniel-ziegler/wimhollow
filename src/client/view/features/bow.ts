@@ -236,8 +236,7 @@ function live(game: Game): Scene {
         // The bolt is gone, and what it was made of flies in all directions.
         const a = state.arrows.find(o => o.id === m.id), air = airOf(game), tint = tintOf('emberwood_crossbow', m.element); if (a) a.until = now + 1;
         hush(m.by !== game.you);
-        air.burst({ x: m.x, z: m.z, far: m.wide, from: 0.25, at: now, ends: now + 280, ...(m.element && { element: m.element }), high: 0.8, by: { x: m.x, z: m.z } });
-        air.ring({ x: m.x, z: m.z, far: m.wide, from: 0.3, at: now, ends: now + 300, tint, early: 2.2 }); air.ring({ x: m.x, z: m.z, far: m.wide * 0.7, from: 0.2, at: now + 45, ends: now + 380, tint, early: 2.2, strong: 0.7 });
+        air.burst({ x: m.x, z: m.z, far: m.wide, from: 0.25, at: now, ends: now + 280, ...(m.element && { element: m.element }), high: 0.8, by: { x: m.x, z: m.z }, tint });
         hush(false);
         const look: Look = m.element ?? 'glass', turn = Math.random() * 6;
         for (let i = 0; i < 9; i++) { const way = turn + i / 9 * Math.PI * 2, long = m.wide * (0.6 + 0.4 * Math.random()), up = 0.35 + 0.5 * Math.random(); mark(look, now, 260, (q, ribbon) => { const goes = 1 - (1 - q) ** 2.5; ribbon.show(k => { const f = long * goes * (0.45 + 0.55 * k); return new THREE.Vector3(m.x + Math.sin(way) * f, 0.4 + up * Math.sin(Math.PI * Math.min(1, goes * (0.6 + 0.4 * k))), m.z + Math.cos(way) * f); }, 0, 1, k => 0.13 * k * (1 - q), EYE); }); }

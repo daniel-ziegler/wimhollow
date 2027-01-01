@@ -299,11 +299,17 @@ export class ForestView implements LandView {
     this.lateMap.needsUpdate = true;
     this.pieces = [new Pieces(this.map, this.dots, 4), new Pieces(this.lateMap, this.late, 1)];
     lateShadows(this.lateMap);
-    this.moons = moonsIn(land.map);
+    // Two things below ask how far the water is from the middle of every tile, which takes longer than all else they do. So each answer is kept until both have it.
+    const size = land.map.size, far = new Float64Array(size * size).fill(NaN), shore = (x: number, z: number) => {
+      if (!(x > 0 && z > 0 && x < size && z < size)) return this.wild.shore(x, z);
+      const at = Math.floor(z) * size + Math.floor(x), known = far[at]!;
+      return known === known ? known : far[at] = this.wild.shore(x, z);
+    };
+    this.moons = moonsIn(land.map, this.wild.shore === land.map.wild!.shore ? shore : undefined);
     this.fireflies = new Fireflies(this.right, this.up, land.map);
     this.group.add(this.fireflies.mesh, this.flapkins.group);
     const place = new Uint8Array(tiles * tiles * 4), { hollow, hollowAt, stony, coast } = this.wild;
-    for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 4] = (hollow?.(x, z) ?? 0) * 255; place[i * 4 + 1] = (stony?.(x, z) ?? 0) * 255; place[i * 4 + 2] = this.dirtAt(x, z); place[i * 4 + 3] = coast ? Math.min(255, Math.max(0, (coast.land(x, z) + 10) * 255 / 16)) : 255; }
+    for (let i = 0; i < tiles * tiles; i++) { const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5; place[i * 4] = (hollow?.(x, z) ?? 0) * 255; place[i * 4 + 1] = (stony?.(x, z) ?? 0) * 255; place[i * 4 + 2] = this.dirtAt(x, z, shore); place[i * 4 + 3] = coast ? Math.min(255, Math.max(0, (coast.land(x, z) + 10) * 255 / 16)) : 255; }
     this.brighten();
     this.place = new THREE.DataTexture(place, tiles, tiles, THREE.RGBAFormat);
     this.place.minFilter = this.place.magFilter = THREE.LinearFilter;
@@ -470,7 +476,7 @@ export class ForestView implements LandView {
     }
   }
 
-  private dirtAt(x: number, z: number) { const { earthen, path, shore } = this.wild; return fromPath((earthen ?? path)(x, z), shore(x, z)) * 255; }
+  private dirtAt(x: number, z: number, shore = this.wild.shore) { const { earthen, path } = this.wild; return fromPath((earthen ?? path)(x, z), shore(x, z)) * 255; }
   /** The graphics chip lost everything. Three.js sends most of it again by itself, and this sees to the rest. */
   renew() {
     for (const map of this.pieces) map.renew();
