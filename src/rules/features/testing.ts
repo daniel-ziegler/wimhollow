@@ -3,9 +3,10 @@ import { hasPacks } from '../packs-trial';
 import { isItemId, isRecipeId, itemsOf, recipesOf } from '../items';
 import type { Adventure } from '../adventure';
 import { isThingKind } from '../things';
-import { BOSS_KINDS, hurryBoss } from './bosses';
+import { BOSS_KINDS, bossesOf, hurryBoss } from './bosses';
 import { topple } from './cairns';
 import { isRiding } from './canoe';
+import { bring } from './riding';
 import { growHealth, isDown, spawnFoe } from './combat';
 import { forgetEnding } from './ending';
 import { giveNeedle } from './patchwork';
@@ -49,11 +50,11 @@ export const testing: Feature = {
       if (lamp.state.lit) adventure.say(player, 'The lamp will burn for a minute.');
     },
   },
-  ask(adventure, player, { give, take, kit, learn, empty, all, put, remove, players, grow, boss, foe, gardens, cairns, go }) {
+  ask(adventure, player, { give, take, kit, learn, empty, all, put, remove, players, grow, boss, foe, gardens, cairns, go, weak }) {
     // To the middle of a subbiome, which the browser looks for (client/subbiomes.ts). Only onto open ground.
     if (typeof go === 'object' && go !== null && !isDown(adventure, player) && !isRiding(adventure, player)) {
       const { x, z } = go as Record<string, unknown>;
-      if (typeof x === 'number' && typeof z === 'number' && Number.isFinite(x) && Number.isFinite(z) && adventure.land.isFree(x, z)) { adventure.moveTo(player, x, z); layEarly(adventure); }
+      if (typeof x === 'number' && typeof z === 'number' && Number.isFinite(x) && Number.isFinite(z) && adventure.land.isFree(x, z)) { bring(adventure, player, { x, z }); layEarly(adventure); }
     }
     if (typeof players === 'number' && Number.isInteger(players) && players >= 1 && players <= 8) countAs(adventure, players);
     if (isItemId(give) && itemsOf(adventure.gear, hasPacks(adventure)).includes(give)) { if (give === 'needle') giveNeedle(adventure, player); else adventure.give(player, { [give]: 1 }); }
@@ -72,6 +73,8 @@ export const testing: Feature = {
       forgetEnding(adventure, player);
       hitToad(adventure, player, (toadOf(adventure)?.health ?? 0) - 10 + TOAD.armor, 0);
     }
+    // The next blow beats them, to see what comes then.
+    if (weak === true) for (const one of bossesOf(adventure)) one.health = Math.min(one.health, 1);
     if (boss === 'home') hurryToad(adventure);
     if (adventure.gear) for (const kind of BOSS_KINDS) if (boss === kind) hurryBoss(adventure, kind);
     const kind = IMP_KIND_IDS.find(id => id === foe);

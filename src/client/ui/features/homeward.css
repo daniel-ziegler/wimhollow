@@ -39,5 +39,8 @@ body:is(.at-garden, .at-pot, .at-table) #homeward { opacity: 0; pointer-events: 
 #side #map .home-card button:hover { background: #f0dfc0; }
 /* Usually it lies under the map, so that it hides none of it. On its side a phone has no room there. */
 @media (max-height: 500px) { .home-card { top: auto; bottom: .7rem; } }
+/* The land is a narrow strip in the middle there, with sea beside it, so the card stands on the sea. */
+@media (max-height: 500px) and (min-width: 640px) { .home-card { left: auto; right: .7rem; translate: none; width: 11.5rem; flex-direction: column; align-items: stretch; } }
 .picking-home #map.big kbd { display: none; }
-.picking-home #feedback { visibility: hidden; }
+/* Nothing of the play screen shows meanwhile, because the card lies where the bars are. Their places stay measurable, for the button flies to its own right after. */
+.picking-home :is(#feedback, #labels), .picking-home #hud > :not(#side, #notice, #tip), .picking-home #hud > :not(#side, #notice, #tip) *, .picking-home #side > :not(#map, #map-beside), .picking-home #side > :not(#map, #map-beside) * { visibility: hidden !important; transition: none !important; }

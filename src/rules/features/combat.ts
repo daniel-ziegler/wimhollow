@@ -37,7 +37,7 @@ import { givenBy, isAway, lessBy, ownGrudge } from './shield';
 import { slowly } from './simmer';
 import { weakOf } from './tendrils';
 import { stormXp } from './tier-spread';
-import { round } from '../numbers';
+import { fine, round } from '../numbers';
 import { dealsAs, sourceOr } from './sources';
 
 /** Whether blows with it neither push nor stop anyone. client/elements.ts says the same. */
@@ -992,7 +992,7 @@ class Fight {
       const near = [...this.imps.all.values()].filter(i => Math.hypot(i.x - player.x, i.z - player.z) < SEE), hero = this.hero(player);
       if (!near.length && hero.alone) continue;
       hero.alone = !near.length;
-      adventure.news('combat', { at: now, imps: near.map(i => [i.id, round(i.x), round(i.z), round(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad || ((i.kind === 'cub' || i.kind === 'thistlurk') && i.memory.angry) ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind), i.form, i.target ?? 0, i.rank, i.lasts ?? 1, round(i.held ?? 1), i.mild ? 1 : 0]) }, player);
+      adventure.news('combat', { at: now, imps: near.map(i => [i.id, round(i.x), round(i.z), round(i.facing), IMP_STATES.indexOf(i.state), Math.round(now - i.since), i.hp > 0 ? Math.max(0.001, fine(i.hp)) : i.hp, i.mad || ((i.kind === 'cub' || i.kind === 'thistlurk') && i.memory.angry) ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind), i.form, i.target ?? 0, i.rank, i.lasts ?? 1, round(i.held ?? 1), i.mild ? 1 : 0]) }, player);
     }
   }
 }
@@ -1076,6 +1076,8 @@ export const growHealth = (adventure: Adventure, player: Player, hearts = 1) => 
 /** Whether enemies go for them: not while they are down, or for a moment after waking up. */
 export const canFight = (adventure: Adventure, player: Player): boolean => fightIn(adventure).canFight(player);
 export const isDown = (adventure: Adventure, player: Player): boolean => fightIn(adventure).hero(player).downUntil > 0;
+/** Whether someone lies on the ground: beaten, or while Wim brings them back. */
+export const isOnGround = (adventure: Adventure, player: Player): boolean => { const { downUntil, move, free } = fightIn(adventure).hero(player); return downUntil > 0 || (move === -1 && free > adventure.now); };
 /** When the punch that someone is in ends. It moves on with every new one. */
 /** How much more their weapon does right now, because it is a finale: for what isn't a blow, such as an arrow. */
 export const grandOf = (adventure: Adventure, player: Player): { finale: number; power: number; reach: number } => { const hero = fightIn(adventure).hero(player), finale = hero.move < 0 ? 0 : hero.finale; return { finale, power: finalePower(finale, buildOf(adventure, player).slots.weapon?.grander), reach: finaleReach(finale) }; };

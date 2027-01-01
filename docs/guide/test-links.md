@@ -19,10 +19,11 @@ Read this before you hand anything to a person to try. A test link opens the gam
 - `covers` names other lines that the same answer settles.
 - **A merge into `dev` is in the list about a minute later.** There is no other version to wait for, and nobody has to put anything online.
 - **About eight things come first.** `FIRST` in `client/one-list.ts` names them in order, and they are the number in the bar. All others stand folded under “More, when you have time”. Whoever adds something that matters more takes another one out. A small thing that hardly needs anyone's taste goes into `FINE` in `client/quiet.ts` with its round: it counts as fine, and one line at the end of the list names it.
+- **An answer in the chat counts too.** Whoever reads it adds the line and its round to `client/given.ts`, so that the list doesn't ask the same thing again. The next `round` does.
 - **How many things wait** is what `npm run lab:waiting` says, from the same list and the answers on the server. Never count by hand.
 - **A line asks again only when its `round` goes up.** Do that with every change that needs an answer, and take away `old` and its line in `client/quiet.ts` if it has one. `quiet.ts` has what nobody needs to answer now.
-- **An answer counts on all devices.** The page keeps it in the browser and tells the server (`rules/marks.ts`, `server/mark-save.ts`): only the line and its round, never words. Somebody without a name there counts as Tobias, because nearly everything asks them. `client/given.ts` has what was answered before, and `node scripts/lab/given.mjs answers.json` makes it anew.
-- **Test links at the prototype's address lead there** (`client/old-link.ts`), with the answers of that browser. They stay where they are if a comment still waits to be sent, or with `&own` in the address, which `npm run look --commit` adds by itself to check a merge.
+- **An answer counts on all devices.** The page keeps it in the browser and tells the server (`rules/marks.ts`, `server/mark-save.ts`): only the line and its round, never words. Somebody without a name there counts as Tobias, because nearly everything asks them. `client/given.ts` has what was answered before.
+- **Test links at the prototype's address lead there** (`client/old-link.ts`), with the answers of that browser. They stay where they are if a comment still waits to be sent, or with `&own` in the address, which `npm run look --commit` adds by itself to check a merge. `/?test=tray` stays at the prototype (`OWN_PAGES` in `src/rules/lab.ts`), because building is only worked on there.
 - What you merge into `dev` is in the list about a minute later. `npm run lab:opens -- --parts plain` goes through all that waits.
 - The page that sends people on comes from the **lab**, the build of the branch named in `src/rules/lab.ts`, as test pages at the prototype's address always did (`src/server/lab.ts`). If it doesn't answer, the prototype's own page opens (the header `X-Lab` says why).
 
@@ -171,3 +172,7 @@ If a merge isn't there after ten minutes, compare `/version.json` at the address
 **A puzzle:** `/?stage=cave&puzzle=hogs-small` begins beside the sign of any puzzle, asleep and with only its last move left. The word is a garden's board or the place of stacked stones (`cairns1`), see `rules/features/puzzle-places.ts`. For the first trail use `/?stage=forest-path&puzzle=pen`, and for the mountain `/?stage=mountain&puzzle=mole-1`.
 
 **A new or changed sound or picture for the lab goes in `src/client/` and is imported there, never in `public/`.** The test pages at the prototype's address get only `/assets/…` from the lab (`server/lab.ts`). For a name in `public/` they get the prototype's file, which is older or missing, and nothing says so. Wim's hello was silent because of that.
+
+**An element on a weapon in a `feel` link**, such as `fire.weapon`, puts the greater patch beside the weapon when it fits, so every hit has the element. A lesser one would only work on its Finisher (`turned` in `rules/features/feel-try.ts`).
+
+**On a phone** the list has a switch at the top, "Mobile" and "Desktop". Mobile shows only the lines in `src/client/phone-list.ts`, which open well on a small screen and can be judged with fingers, and has the words for it. Put a line in there only after you opened it at 390 by 844 with touch. Answers count on both sides.

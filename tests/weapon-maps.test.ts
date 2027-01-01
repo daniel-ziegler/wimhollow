@@ -130,7 +130,7 @@ it('sells the Spirit Mount once, only to whoever brought the soup, and lets nobo
   stumpSpirit.ask!(adventure, you, { told: true }); expect([...notes].find(([key]) => key.startsWith('waystones:'))?.[1]).toMatchObject({ bought: ['birches'] });
   buy(); buy(); expect(gems()).toBe(had - STEED_PRICE.glow_gem);
   adventure.moveTo(you, begins.x, begins.z);
-  rides(begins.x + 2.4, begins.z); run(400); expect(you.x).toBeCloseTo(begins.x + 2.4, 1);
+  rides(begins.x + 2.4, begins.z); run(500); expect(you.x).toBeCloseTo(begins.x + 2.4, 1);
   // Far ahead, and into the stump.
   rides(begins.x + 60, begins.z); run(400); expect(you.x).toBeCloseTo(begins.x + 2.4, 1);
   adventure.moveTo(you, SPIRIT_AT.x + 2, SPIRIT_AT.z + 1.6); rides(SPIRIT_AT.x, SPIRIT_AT.z); run(400); expect(Math.hypot(you.x - SPIRIT_AT.x, you.z - SPIRIT_AT.z)).toBeGreaterThan(1.7);

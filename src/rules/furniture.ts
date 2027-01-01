@@ -114,8 +114,8 @@ function meet(a: Box, b: Box, spare = HAIR): boolean {
 /** How far a point is from a box, 0 inside. */
 function farFromBox(box: Box, at: Spot) { const { x, z } = into(box, at); return Math.hypot(Math.max(0, Math.abs(x) - box.wide), Math.max(0, Math.abs(z) - box.deep)); }
 
-/** How high the middle of a hanging piece is, so that it stays on a wall 1.75 tall. */
-const hungAt = (id: PieceId) => (isSill(id) ? 0.7 : 1.52 - roomOf(id).high);
+/** How high the middle of a hanging piece is, so that it stays on a wall 2.19 tall (TALL in client/view/house.ts) and right under a window. */
+const hungAt = (id: PieceId) => (isSill(id) ? 0.88 : 1.8 - roomOf(id).high);
 /** What hangs under a window, where other things that hang need a wall without one. */
 export const isSill = (id: PieceId) => partOf(id) === 'flowerbox';
 /** How high over the ground a piece is. */
@@ -134,11 +134,10 @@ function* hooks(land: Land, piece: PieceId, near: Spot): Generator<{ far: number
   const seen = new Set<Thing>();
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (const wall of land.thingsOn(Math.floor(near.x) + dx, Math.floor(near.z) + dz)) if (!seen.has(wall)) { seen.add(wall); const both = sidesOf(wall, piece); if (both.length) { const far = Math.hypot((both[0]!.x + both[1]!.x) / 2 - near.x, (both[0]!.z + both[1]!.z) / 2 - near.z); for (const at of both) yield { far, at, wall }; } }
 }
-const apart = (a: number, b: number) => { const by = Math.abs(a - b) % 8; return Math.min(by, 8 - by); };
-/** Where a piece hangs near a spot: on the closest wall, and on the side that it faces the most when it is turned this way. */
+/** Where a piece that is turned this way hangs near a spot: on the closest wall that it fits, on the side that it faces. It never turns by itself, so null where no wall fits. */
 export function hungOn(land: Land, piece: PieceId, near: Spot, way = 0): Stands | null {
   let best: Stands | null = null, least = 0.9;
-  for (const { far, at } of hooks(land, piece, near)) if (far < least - 1e-6 || (best && far < least + 1e-6 && apart(at.way, way) < apart(best.way, way))) { least = far; best = at; }
+  for (const { far, at } of hooks(land, piece, near)) if (at.way === way && far < least) { least = far; best = at; }
   return best;
 }
 /** The wall that it hangs on, if that is still there. */

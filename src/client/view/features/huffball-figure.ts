@@ -79,7 +79,7 @@ interface Tail { root: THREE.Group; joints: THREE.Group[]; skins: THREE.Group[] 
 
 export class HuffballFigure extends Beast {
   private readonly whole; private readonly round; private readonly hole; private readonly cracks; private readonly star; private readonly arms: { root: THREE.Group; tip: THREE.Group; way: number }[]; private readonly tails: Tail[]; private readonly spears: Spear[]; private readonly faces: Record<Look, THREE.Group>;
-  private stride = 0; private turn = 0; private was = ''; private out = 0; private lift = 0; private wide = 0; private flat = 1; private threw = false;
+  private stride = 0; private turn = 0; private was = ''; private out = 0; private lift = 0; private wide = 0; private flat = 1; private tip = 0; private threw = false;
   constructor() {
     super();
     const s = made ??= shapes();
@@ -131,10 +131,10 @@ export class HuffballFigure extends Beast {
       default:
     }
     if (!this.wide) this.wide = wide;
-    const ease = Math.min(1, seconds * rush); this.wide += (wide - this.wide) * Math.min(1, seconds * rush); this.flat += (flat - this.flat) * ease;
+    const ease = Math.min(1, seconds * rush); this.wide += (wide - this.wide) * Math.min(1, seconds * rush); this.flat += (flat - this.flat) * ease; this.tip += (pitch - this.tip) * Math.min(1, seconds * Math.max(30, rush));
     const jolt = sinceHit < 0.5 ? reactsFor(imp).squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 32) : 0, tall = this.flat * (1 - 0.18 * jolt), broad = 1 / Math.sqrt(tall);
     this.group.position.set(imp.x, 0, imp.z); this.group.rotation.y = imp.facing; this.group.scale.setScalar(Math.max(0.01, shown * this.wide)); this.group.visible = shown > 0.01;
-    this.whole.position.y = up / this.wide; this.whole.rotation.set(pitch, 0, roll);
+    this.whole.position.y = up / this.wide; this.whole.rotation.set(this.tip, 0, roll);
     this.round.scale.set(broad * puff, tall * puff, broad * puff); this.round.position.y = 0.06;
     this.star.rotation.y = 0; this.star.scale.set(broad, 1 - 0.25 * clamp(1 - tall), broad);
     this.cracks.visible = glow > 0;

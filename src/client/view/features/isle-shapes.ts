@@ -264,15 +264,19 @@ function hull(long: number, wide: number, deep: number, colors: readonly number[
 }
 /** Pulled ashore onto two round logs. Boards cover its floor, or grass would stand in it. */
 const ASHORE = 0.16;
+const rowboat = (up: number): Shape[] => [
+  ...hull(1.35, 0.62, 0.5, [woods[1], woods[2], corals[1]]).map(g => put(g, [0, 0.3, 0], [0.04, 0, 0.03])), part(block(0.24, 0.07, 1.02, 0.02), woods[3], -0.35, 0.26), part(block(0.24, 0.07, 0.96, 0.02), woods[3], 0.45, 0.26),
+  ...[-0.4, -0.2, 0, 0.2, 0.4].map((z, i) => part(block(2.2 * (1 - (Math.abs(z) / 0.6) ** 2) ** 0.45, 0.04, 0.19, 0.01), woods[i % 2 ? 1 : 2], 0, 0.13, z)),
+  pole(V(-0.7, 0.3, 0.5), V(0.9, 0.52, -0.3), 0.035, woods[3]), put(part(block(0.34, 0.03, 0.15, 0.01), woods[2]), [1, 0.54, -0.35], [0, 0.45, 0.13]), part(ball(0.16, 0.8), golds[1], 0.05, 0.24, 0.1),
+].map(g => put(g, [0, up, 0]));
 const boat = (): Shape[] => [
-  ...[
-    ...hull(1.35, 0.62, 0.5, [woods[1], woods[2], corals[1]]).map(g => put(g, [0, 0.3, 0], [0.04, 0, 0.03])), part(block(0.24, 0.07, 1.02, 0.02), woods[3], -0.35, 0.26), part(block(0.24, 0.07, 0.96, 0.02), woods[3], 0.45, 0.26),
-    ...[-0.4, -0.2, 0, 0.2, 0.4].map((z, i) => part(block(2.2 * (1 - (Math.abs(z) / 0.6) ** 2) ** 0.45, 0.04, 0.19, 0.01), woods[i % 2 ? 1 : 2], 0, 0.13, z)),
-    pole(V(-0.7, 0.3, 0.5), V(0.9, 0.52, -0.3), 0.035, woods[3]), put(part(block(0.34, 0.03, 0.15, 0.01), woods[2]), [1, 0.54, -0.35], [0, 0.45, 0.13]), part(ball(0.16, 0.8), golds[1], 0.05, 0.24, 0.1),
-  ].map(g => put(g, [0, ASHORE, 0])),
+  ...rowboat(ASHORE),
   ...[-0.62, 0.66].map(x => pole(V(x, 0.05, -0.74), V(x + 0.05, 0.05, 0.74), 0.09, woods[1])),
   pole(V(1.25, 0.35 + ASHORE, 0), V(1.5, 0.05, 0.3), 0.022, golds[0]),
 ];
+/** On the water instead, without logs: its keel is under it and its floor above. */
+const AFLOAT = 0.05;
+const boatAfloat = (): Shape[] => rowboat(AFLOAT);
 /** A net of thin rope between two poles, with corks at the top and a few fish in it. */
 const netRack = (): Shape[] => {
   const all: Shape[] = [], sag = (t: number) => 1.72 - 0.9 * t * (1 - t), low = (t: number) => 0.42 - 0.2 * Math.sin(t * Math.PI);
@@ -398,6 +402,16 @@ const ramp = (): Shape[] => {
 const domed = (x: number, y: number, z: number, r: number, stem: number, color: number, spots = true): Shape[] => [
   part(lathe([[0, 0], [r * 0.42, 0], [r * 0.3, stem * 0.5], [r * 0.34, stem], [0, stem]], r < 0.36 ? 8 : 14), stones[4], x, y, z), part(new THREE.CylinderGeometry(r * 0.98, r * 0.5, r * 0.12, r < 0.36 ? 12 : 24), pinks[3], x, y + stem, z), part(new THREE.SphereGeometry(r, r < 0.36 ? 12 : 24, r < 0.36 ? 6 : 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.68, 1), color, x, y + stem + r * 0.04, z),
   ...(spots ? ([[0.1, 0.55], [1, 0.3], [5.4, 0.36], [0.6, 0.8], [5.9, 0.7]] as const).map(([a, up]) => { const out = Math.cos(Math.asin(up)) * r; return bare(part((r < 0.36 ? new THREE.SphereGeometry(r * 0.13, 7, 5).scale(1, 0.7, 1) : ball(r * 0.13, 0.7)), golds[3], x + Math.sin(a) * out, y + stem + up * r * 0.7, z + Math.cos(a) * out)); }) : []),
+];
+/** A tall one for the ring around a camp, which people see from every side: spots of three sizes lie all around its cap, close together at the top, and a torn skirt hangs on its stem. */
+const ringCap = (r: number, stem: number, color: number): Shape[] => [
+  ...domed(0, 0, 0, r, stem, color, false),
+  part(lathe([[r * 0.33, 0.2 * r], [r * 0.4, 0.1 * r], [r * 0.56, -0.06 * r], [r * 0.5, -0.04 * r], [r * 0.32, 0.08 * r]], 14), pinks[3], 0, stem - r * 0.34),
+  ...Array.from({ length: 17 }, (_, i) => {
+    const a = i * 2.4 + 0.4, up = 0.97 - 0.85 * ((i + 0.3) / 17) ** 0.8, out = Math.sqrt(1 - up * up), size = r * [0.19, 0.1, 0.145][i % 3]!, lean = new THREE.Vector3(Math.sin(a) * out, up / 0.68, Math.cos(a) * out).normalize();
+    const spot = new THREE.SphereGeometry(size, 12, 6).scale(1, 0.3, 0.86).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), lean));
+    return bare(part(spot, golds[3], Math.sin(a) * out * r, stem + r * 0.04 + up * r * 0.68, Math.cos(a) * out * r));
+  }),
 ];
 /** Two old mushrooms that lean together over the way in, with a rope of flags between them. */
 const capGate = (): Shape[] => [...domed(-2.25, 0, 0, 1.45, 2.3, corals[2]).map(g => put(g, [0, 0, 0], [0, 0, -0.07])), ...domed(2.25, 0, 0, 1.35, 2.1, violets[2]).map(g => put(g, [0, 0, 0], [0, 0, 0.07])), ...domed(-3, 0, 0.7, 0.5, 0.5, violets[2]), ...domed(3, 0, 0.6, 0.55, 0.6, corals[2]), ...flags(V(-1.7, 1.75, 0.4), V(1.7, 1.75, 0.4), 0.2, 9)];
@@ -681,12 +695,14 @@ const iceLeft = (): Shape[] => [...Array.from({ length: 9 }, (_, i) => { const a
 export const ISLE_SHAPES = {
   icewolf: worn => frozen(wolf(), worn, 1.12), icemole: worn => frozen(mole(), worn, 1.12), icehorn: worn => frozen(marmot(), worn, 1.12), icebark: worn => frozen(guard(), worn, 1.2), icelarge: worn => frozen(wolf(), worn, 1.6), icebroken: () => ({ solid: iceLeft() }),
   hut: () => ({ solid: impHut(0), glow: hutLight(0) }), hutpatched: () => ({ solid: impHut(1), glow: hutLight(1) }), hutthistle: () => ({ solid: impHut(2) }), hutdown: () => ({ solid: hutDown() }), laundry: () => ({ solid: laundry() }),
-  boards: () => ({ solid: boards() }), boat: () => ({ solid: boat() }), netrack: () => ({ solid: netRack() }), fishbarrel: () => ({ solid: fishBarrel() }), fishstall: () => ({ solid: fishStall() }), smokehut: () => ({ solid: smokeHut() }), shiphouse: () => ({ solid: shipHouse() }),
+  boards: () => ({ solid: boards() }), boat: () => ({ solid: boat() }), boatafloat: () => ({ solid: boatAfloat() }), netrack: () => ({ solid: netRack() }), fishbarrel: () => ({ solid: fishBarrel() }), fishstall: () => ({ solid: fishStall() }), smokehut: () => ({ solid: smokeHut() }), shiphouse: () => ({ solid: shipHouse() }),
   pierlamp: () => ({ solid: pierLamp(), glow: [part(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 8), golds[2], LAMP_AT.x, LAMP_AT.y, LAMP_AT.z)] }),
   flowerbed: () => ({ solid: flowerBed() }), flowerarch: () => ({ solid: flowerArch() }), honeysign: () => ({ solid: honeySign() }), honeypress: () => ({ solid: honeyPress() }), honeytree: () => ({ solid: honeyTree() }),
   deadwood: () => ({ solid: deadWood() }), drygrass: () => ({ solid: dryGrass() }), ramp: () => ({ solid: [...ramp(), ...besideStairs(leaves[2])] }), denmouth: () => ({ solid: denMouth() }),
   windring: () => ({ solid: windRing() }), pool0: () => ({ solid: pool(0) }), pool1: () => ({ solid: pool(1) }), pool2: () => ({ solid: pool(2) }), pool3: () => ({ solid: pool(3) }),
   callhorn: () => ({ solid: callHorn() }), capsign: () => ({ solid: capSign() }), capgate: () => ({ solid: capGate() }), dancering: () => ({ solid: danceRing() }), feasttable: () => ({ solid: feastTable() }), toadseat: () => ({ solid: domed(0, 0, 0, 0.42, 0.26, corals[2]) }), petalthrone: () => ({ solid: petalThrone() }),
+  // Around a camp they stand between boulders, so the cap opens above those, or it would cut into them.
+  ringcap: () => ({ solid: ringCap(1.25, 2.9, violets[2]) }), ringcapred: () => ({ solid: ringCap(1.1, 2.6, corals[2]) }),
   bigcap: () => ({ solid: [...domed(0, 0, 0, 1.15, 1.5, violets[2]), ...domed(0.85, 0, 0.5, 0.45, 0.5, pinks[2])] }), bigcapred: () => ({ solid: [...domed(0, 0, 0, 1.05, 1.3, corals[2]), ...domed(-0.8, 0, 0.5, 0.5, 0.65, violets[2])] }),
   caplamp: () => ({ solid: capLamp(), glow: capLight() }),
   stairhigh: dock => ({ solid: [...highStairs(), ...besideStairs(leaves[2], true, dock)] }), hoist: () => ({ solid: hoist() }), restfire: () => ({ solid: restFire() }), cliffcloth: () => ({ solid: cliffCloth() }), roperail: () => ({ solid: ropeRail() }), totem: () => ({ solid: totem() }),

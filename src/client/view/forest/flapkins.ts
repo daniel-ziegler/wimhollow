@@ -1,7 +1,7 @@
 // Flapkins: small colorful creatures that fly from flower to flower with their ears. They are only for looks, so the rules know nothing about them.
 import * as THREE from 'three';
 import { chance, CHUNK } from '../../../rules/forest';
-import { Batch } from '../ink';
+import { Batch, inkPairs } from '../ink';
 import type { Look } from '../land';
 import { bare, fine, join, part } from '../shapes';
 import { SKY } from '../sky';
@@ -14,6 +14,9 @@ const COLORS: readonly (readonly [body: number, tip: number])[] = [
   [0xa996ee, 0xffc2d6], [0xf58fb4, 0xffdf8a], [0xffb35c, 0xfff0d2], [0x58b2f2, 0xfff0b4], [0xffdb58, 0xff9d78],
 ];
 const SIZE = 0.112;
+/** What stands for the two colors in its shape, so that all of them are drawn together. */
+const BODY = 0xff0000, TIP = 0x00ff00;
+const PAINTS = inkPairs(COLORS, SIZE);
 /** How wide the outline is. Below 0.6 it also keeps to the color of what it goes around. */
 const OUTLINE = 0.5;
 /** The share of chunks with enough flowers that have some, and the most in one of them. */
@@ -98,13 +101,18 @@ const EDGE = 3; // tiles past the edge of the screen
 
 export class Flapkins {
   readonly group = new THREE.Group();
-  private readonly batches: { body: Batch; ears: Batch; bodies: THREE.Matrix4[]; pairs: THREE.Matrix4[] }[] = COLORS.map(([color, tip]) => ({ body: new Batch(body(color, tip)), ears: new Batch(ear(color, tip)), bodies: [], pairs: [] }));
+  private readonly body = new Batch(body(BODY, TIP), PAINTS.fill, PAINTS.line);
+  private readonly ears = new Batch(ear(BODY, TIP), PAINTS.fill, PAINTS.line);
+  private bodies: THREE.Matrix4[] = [];
+  private pairs: THREE.Matrix4[] = [];
   /** Blows that they fly away from, and for how many more seconds. */
   private scares: { x: number; z: number; reach: number; left: number }[] = [];
   private readonly homes = new Map<string, { bed: Bed; flapkins: Flapkin[] }>();
 
   /** `solidsIn` says what stands in and around a chunk. */
-  constructor(private readonly solidsIn: (cx: number, cz: number) => Solid[]) { for (const { body, ears } of this.batches) this.group.add(body.group, ears.group); }
+  constructor(private readonly solidsIn: (cx: number, cz: number) => Solid[]) { this.group.add(this.body.group, this.ears.group); }
+  /** Their paints, so that the loading screen makes them ready. */
+  first(): THREE.Object3D[] { return [PAINTS.fill, PAINTS.line].map(paint => new THREE.InstancedMesh(this.body.shape, paint, 1)); }
 
   private settle({ cx, cz, bed }: Ground, before: readonly Flapkin[]): Flapkin[] {
     const flowers = flowersIn(bed, cx, cz);
@@ -125,7 +133,7 @@ export class Flapkins {
   frame(look: Look, chunks: Iterable<Ground>) {
     if (this.scares.length) this.scares = this.scares.filter(s => (s.left -= look.elapsed) > 0);
     const { focus } = look, reach = Math.hypot(look.wide / 2, look.tall) + EDGE, seen = new Set<string>();
-    for (const batch of this.batches) { batch.bodies = []; batch.pairs = []; }
+    this.bodies = []; this.pairs = [];
     // The real time, so that everyone sees them at the same flowers.
     const seconds = Date.now() / 1000, elapsed = Math.min(look.elapsed, 0.1), asleep = SKY.uDark.value > 0.6 || SKY.uRain.value > 0.4;
     for (const chunk of chunks) {
@@ -137,7 +145,7 @@ export class Flapkins {
       for (const flapkin of home.flapkins) this.fly(flapkin, look, seconds, elapsed, asleep);
     }
     for (const key of this.homes.keys()) if (!seen.has(key)) this.homes.delete(key);
-    for (const { body, ears, bodies, pairs } of this.batches) { body.place(bodies); ears.place(pairs); }
+    this.body.place(this.bodies); this.ears.place(this.pairs);
   }
 
   private fly(f: Flapkin, look: Look, seconds: number, elapsed: number, asleep: boolean) {
@@ -194,8 +202,8 @@ export class Flapkins {
       f.heading += by * share; f.lean += (Math.max(-0.5, Math.min(0.5, -by * 0.5)) - f.lean) * share;
     } else f.lean *= Math.exp(-elapsed * 5);
 
-    const { bodies, pairs } = this.batches[f.color]!;
-    PLACE.compose(f.at, TURN.setFromEuler(EULER.set(-0.15 - Math.cos(f.beat) * f.effort * air * 0.12, f.heading, f.lean, 'YXZ')), SCALE.setScalar(SIZE));
+    const { bodies, pairs } = this;
+    PLACE.compose(f.at, TURN.setFromEuler(EULER.set(-0.15 - Math.cos(f.beat) * f.effort * air * 0.12, f.heading, f.lean, 'YXZ')), SCALE.setScalar(PAINTS.sizeOf(f.color)));
     bodies.push(PLACE.clone());
     for (const side of [1, -1]) {
       TURN.setFromEuler(EULER.set(0, -side * 0.08, side > 0 ? raise : Math.PI - raise, 'YXZ'));
@@ -203,5 +211,5 @@ export class Flapkins {
     }
   }
 
-  dispose() { for (const { body, ears } of this.batches) { body.shape.dispose(); ears.shape.dispose(); } }
+  dispose() { this.body.shape.dispose(); this.ears.shape.dispose(); }
 }

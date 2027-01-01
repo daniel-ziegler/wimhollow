@@ -1,5 +1,6 @@
 // The playground for how fighting feels (?test=feel): swap weapon, off-hand, pendant and the patches between them while you fight, and see which patch fires on which hit.
 // The boards come from rules/features/feel-try.ts. "Copy this setup" makes a link that opens the same again.
+import { ON_PHONE } from '../../phone-list';
 import { hands } from '../../hands';
 import { PRETEND } from '../../levels';
 import { IN_SHORT, query, REST } from '../../address';
@@ -35,7 +36,7 @@ import { DREAD, useDread } from '../../../rules/features/kinds/dread';
 import { CHARM, CHARMS } from '../../view/features/charm';
 import { ELITES, dreadFor, dreadKnobs, dreadMoved, dreadText, dreadWords, readDread } from './dread-knobs';
 import { CLONES, LAST } from '../../../rules/features/bosses/last';
-import { SHIFT } from '../../../rules/features/bosses/knightshift';
+import { MOVES, SHIFT } from '../../../rules/features/bosses/knightshift';
 import { NAP } from '../../../rules/features/bosses/pandragon';
 import { LAST_STARTS, LARGE_STARTS, largeFor, largeKnobs, largeMoved, largeText, largeWords, readLarge } from './large-knobs';
 import { readThread, threadKnobs, threadMoved, threadMoves, threadWords } from './thread-knobs';
@@ -55,6 +56,7 @@ import { picture } from '../pictures';
 import './feel-try.css';
 import { FRESH, onTryFresh, type Fresh } from '../../fresh';
 import { HOW } from './weapons-try';
+import { watchFight } from './fight-watch';
 import { hitNumbers } from './hit-numbers';
 import { lowHealthTry } from './low-health-try';
 import { feelKnobs, inWords, isMoved, movedKnobs, movedText, movedWords, readMoved, sliderLine, type Slider } from './feel-knobs';
@@ -81,7 +83,7 @@ import { aggroTry } from './aggro-try';
 import { others } from '../../others';
 import { legibleText } from '../../legible';
 import { othersText, othersTry } from './others-try';
-import { spotsText, spotsTry, spotsWords } from './spots-try';
+import { joinsFrom, spotsText, spotsTry, spotsWords } from './spots-try';
 import { isSpotsOn, SPOTS, type SpotsOn } from '../../../rules/patch-spots';
 import { hitStopText, hitStopTry, hitStopWords } from './hit-stop-try';
 import { hitStop, isStrength } from '../../hit-stop';
@@ -110,12 +112,13 @@ import { boardWords, soundBoard } from './sound-board';
 import { newSounds } from '../../makings/new-sounds';
 import { weaving } from './woven';
 import { TURNED } from '../../../rules/features/turned';
+import { MEETS } from '../../blow-sync';
 import { canBeRose } from '../../../rules/features/rose';
 import { isRose, roseName } from '../../rose';
 import { PARTS_SEEN } from '../../view/people';
 
 /** How the game is by itself, read before any address or button changes it. Written down twice, a switch once stayed on after the game had turned it off. */
-const GAME = { land: LAND.on, some: LAND.some, pivot: PIVOT.on, gaits: GAITS.on, whip: WHIP.on, bare: HELPING.bare, hit: hitLook.now, tier: rankWays.tier, turned: TURNED.on };
+const GAME = { land: LAND.on, some: LAND.some, pivot: PIVOT.on, gaits: GAITS.on, whip: WHIP.on, bare: HELPING.bare, hit: hitLook.now, tier: rankWays.tier, turned: TURNED.on, met: MEETS.on };
 
 
 const BETWEEN: Record<JointId, string> = { finish: 'Combo → off-hand', answer: 'Off-hand → combo', dash: 'Dash → combo', away: 'Combo → dash', cast: 'Shift → combo', feed: 'Combo → energy' };
@@ -180,12 +183,14 @@ export function feelPage(app: App) {
   const { froze, back, says: frozeSays } = afterFreeze(['tune', 'foe', 'rank', 'spread', 'thread', 'large', 'crowd', 'elites', 'harder', 'tells', 'fierce', 'versions', 'new', 'slow', 'stacks']);
   // Which stage of Brightbeard or the Pandragon the fight begins with.
   SHIFT.from = NAP.from = Number(query.get('stage')) || 1;
+  // Brightbeard with only this weapon, such as `&his=bow`.
+  const his = query.get('his') as keyof typeof MOVES; if (his in MOVES) SHIFT.weapon = his;
   largeFor(about); groupFor(about); dreadFor(about); harderFor(about); tellsFor(about); fierceFor(about);
   if (!froze) { readLarge(query.get('large')); readCrowd(query.get('crowd')); readDread(query.get('elites')); readHarder(query.get('harder')); readTells(query.get('tells')); readFierce(query.get('fierce')); readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); readThread(query.get('thread')); }
   const from = query.get('from') ?? about?.from; FROM.part = isPart(from) ? from : 'early';
   readRemade(froze ? null : (query.get('versions') ?? query.get('new')), true);
   if (query.has('slow') && !froze) slowdown.now = Math.min(2, Math.max(0, Number(query.get('slow')) || 0));
-  const loopsIn = (f: Fresh | null): SpotsOn => (f?.id === 'spots' ? 'weapon' : 'off'), loops = query.get('loops'); SPOTS.on = isSpotsOn(loops) ? loops : loopsIn(about);
+  const loopsIn = (f: Fresh | null): SpotsOn => (f?.id === 'spots' ? 'weapon' : 'off'), loops = query.get('loops'); SPOTS.on = isSpotsOn(loops) ? loops : loopsIn(about); joinsFrom(query);
   { const stops = query.get('stops'); if (isStrength(stops)) hitStop.strength = stops; }
   // How it was before, only by its link.
   WHIP.on = query.get('whip') !== 'off'; GAITS.on = query.get('walk') !== 'today'; PIVOT.on = query.get('pivot') !== 'today';
@@ -243,6 +248,7 @@ export function feelPage(app: App) {
   };
   if (query.get('woven') === 'off') weaving.on = false;
   TURNED.on = query.has('over') ? query.get('over') === 'new' : GAME.turned;
+  MEETS.on = query.has('blows') ? query.get('blows') === 'met' : GAME.met;
   newSounds.offered = true; newSounds.on = query.has('sounds') ? query.get('sounds') === 'new' : !!about?.sounds;
   const hears = (f: Fresh | null) => { newSounds.only = f?.hears ? new RegExp(`^(?:${f.hears})$`) : null; }; hears(about);
   const crowdFor = (f: Fresh | null) => crowdOf(f?.fight ?? 'still')!, friendsFor = (f: Fresh | null) => (f?.ally ? 2 : 0), partyFor = (f: Fresh | null) => groupOf(f?.party);
@@ -281,7 +287,7 @@ export function feelPage(app: App) {
   const meet = (whom: Crowd) => { if (waves.on) waves.quit(); crowd = whom; fill(); numbers.clear(); sendCrowd(); mark(); };
   // The patchwork doesn't open by itself, because it would cover the bar at the top and stop whoever goes from one entry to the next.
   /** On the shorter lists the bar says it in one line. */
-  const tell = (f: Fresh) => IN_SHORT ? undefined : app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${hands.touch ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
+  const tell = (f: Fresh) => IN_SHORT || (hands.touch && ON_PHONE[f.id]) ? undefined : app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${hands.touch ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
   /** The light, the weather and what stands beside you, as an entry wants them. */
   const around = (f: Fresh | null, arrives = false) => {
     const when = f?.when ?? (arrives && query.get('when') === 'rain' ? 'rain' : undefined);
@@ -301,7 +307,7 @@ export function feelPage(app: App) {
     const to = readFeel(f.feel); if (!to) return;
     // "Next" can be pressed over the open menu and in a pause. In a world that stands still, nobody new would come.
     if (menu.open) menu.show(false); pace.goOn();
-    asNow(); SPOTS.on = loopsIn(f); newSounds.on = !!f.sounds; TURNED.on = GAME.turned; hears(f); aggro.ends(); SHOWN.on = true;
+    asNow(); SPOTS.on = loopsIn(f); newSounds.on = !!f.sounds; TURNED.on = GAME.turned; MEETS.on = !!f.met || GAME.met; hears(f); aggro.ends(); SHOWN.on = true;
     const mixed = about?.mix; about = null; bare.clear(); app.ask('rose', { item: to.weapon, on: !!f.rose }); wear(to); about = f; around(f);
     if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
     const party = partyFor(f);
@@ -468,7 +474,7 @@ export function feelPage(app: App) {
   const pricks: Slider = { part: 'Bramble Thorn', key: 'pricks', name: 'Enemies hit you harder by, each Thorn', min: 0, max: 1, step: 0.01, was: THORN_PRICKS, get: () => THORN.pricks, set: value => { THORN.pricks = value; if (started) wear({ ...wish }); } };
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
   const itself = REST ? `test=${IN_SHORT ?? 'rest'}&item=${REST}` : 'test=feel';
-  const linkOf = () => { const moved = movedText(); return `/?${itself}&feel=${textOf(feel)}${about?.at ? `&at=${about.at}` : ''}${SHIFT.from > 1 && crowd.boss === 'knightshift' ? `&stage=${SHIFT.from}` : NAP.from > 1 && crowd.boss === 'snufferer' ? `&stage=${NAP.from}` : ''}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${(group.now ? groupText(group.now) : '') === (about?.party ?? '') ? '' : `&party=${group.now ? groupText(group.now) : 'none'}`}${about ? `&about=${about.id}` : ''}${canBeRose(feel.weapon) && isRose(app.game.you, feel.weapon) !== !!about?.rose ? `&rose=${about?.rose ? 'off' : 'on'}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${weaving.on ? '' : '&woven=off'}${newSounds.on === !!about?.sounds ? '' : `&sounds=${newSounds.on ? 'new' : 'today'}`}${TURNED.on === GAME.turned ? '' : `&over=${TURNED.on ? 'new' : 'today'}`}${chargeLook.now === 'bar' ? '' : `&charge=${chargeLook.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${PIVOT.on ? '' : '&pivot=today'}${isMoved(pricks) ? `&pricks=${pricks.get()}` : ''}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${rhythm.map(k => (isMoved(k) ? `&${k.key}=${k.get()}` : '')).join('')}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${largeText() === (about?.large ? 'new,first' : 'before') ? '' : `&large=${largeText()}`}${dreadText() === (about?.dread ? 'new' : 'before') ? '' : `&elites=${dreadText()}`}${harderText() ? `&harder=${harderText()}` : ''}${crowdTextOf() === (about?.crowd ? 'new' : 'before') ? '' : `&crowd=${crowdTextOf()}`}${fierceText() === (about?.fierce ? 'new' : 'before') ? '' : `&fierce=${fierceText()}`}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${FROM.part === (about?.from ?? 'early') ? '' : `&from=${FROM.part}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${sourceText() ? `&source=${sourceText()}` : ''}${tellsText() ? `&tells=${tellsText()}` : ''}${othersText()}${spotsText(loopsIn(about))}${hitStopText()}${legibleText()}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?${itself}&feel=${textOf(feel)}${about?.at ? `&at=${about.at}` : ''}${SHIFT.from > 1 && crowd.boss === 'knightshift' ? `&stage=${SHIFT.from}` : NAP.from > 1 && crowd.boss === 'snufferer' ? `&stage=${NAP.from}` : ''}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${(group.now ? groupText(group.now) : '') === (about?.party ?? '') ? '' : `&party=${group.now ? groupText(group.now) : 'none'}`}${about ? `&about=${about.id}` : ''}${canBeRose(feel.weapon) && isRose(app.game.you, feel.weapon) !== !!about?.rose ? `&rose=${about?.rose ? 'off' : 'on'}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${weaving.on ? '' : '&woven=off'}${newSounds.on === !!about?.sounds ? '' : `&sounds=${newSounds.on ? 'new' : 'today'}`}${TURNED.on === GAME.turned ? '' : `&over=${TURNED.on ? 'new' : 'today'}`}${MEETS.on === (!!about?.met || GAME.met) ? '' : `&blows=${MEETS.on ? 'met' : 'today'}`}${chargeLook.now === 'bar' ? '' : `&charge=${chargeLook.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${PIVOT.on ? '' : '&pivot=today'}${isMoved(pricks) ? `&pricks=${pricks.get()}` : ''}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${rhythm.map(k => (isMoved(k) ? `&${k.key}=${k.get()}` : '')).join('')}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${largeText() === (about?.large ? 'new,first' : 'before') ? '' : `&large=${largeText()}`}${dreadText() === (about?.dread ? 'new' : 'before') ? '' : `&elites=${dreadText()}`}${harderText() ? `&harder=${harderText()}` : ''}${crowdTextOf() === (about?.crowd ? 'new' : 'before') ? '' : `&crowd=${crowdTextOf()}`}${fierceText() === (about?.fierce ? 'new' : 'before') ? '' : `&fierce=${fierceText()}`}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${FROM.part === (about?.from ?? 'early') ? '' : `&from=${FROM.part}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${sourceText() ? `&source=${sourceText()}` : ''}${tellsText() ? `&tells=${tellsText()}` : ''}${othersText()}${spotsText(loopsIn(about))}${hitStopText()}${legibleText()}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0, told: (() => void) | null = null;
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, group: group.now ? groupText(group.now) : 'none', sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, hitStop: hitStop.strength, whip: WHIP.much, charge: chargeLook.now, reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', numbers: sourceText() || 'as in the game', others: others.strength, sounds: newSounds.on ? 'new' : 'today', counts: SHOWN.on ? 'symbols' : 'none', tiers: rankMoves() || 'as in the game', newEnemies: remadeText(), seamantis: largeText(), wartlock: crowdTextOf(), elites: dreadText(), harder: HARDER.much, tells: `${TELLS.shows}.${PACE.now ?? 'game'}`, tollstorm: fierceText(), shows: waysText(), mix: mixText() || 'as in the game' }));
   const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
@@ -533,7 +539,7 @@ export function feelPage(app: App) {
   const sends = handOver({
     linkOf, changed: () => remember(),
     moved: () => [...[slow, ...rhythm, whip, lag, hangs, leap, head, ...hitKnobs(), ...windKnobs(), pricks].filter(isMoved), ...movedKnobs(), ...reactMoved(), ...stackMoved(), ...rankKnobsMoved(), ...spreadMoved(), ...threadMoved(), ...largeMoved(), ...crowdMoved(), ...dreadMoved(), ...harderMoved(), ...fierceMoved(), ...remadeMoved(), ...mixMoved()],
-    words: () => [...(TURNED.on === GAME.turned ? [] : [TURNED.on ? 'Combos: begin where the weapon is' : 'Combos: begin as before']), ...(weaving.on ? [] : ['Fight sounds: as before']), ...(newSounds.on === !!about?.sounds ? [] : [newSounds.on ? 'Fight sounds: the new ones' : 'Fight sounds: today’s']), ...boardWords(), ...spotsWords(), ...hitStopWords(), ...inWords('', [slow, ...rhythm, whip, lag, hangs, leap, head, pricks]), ...movedWords(), ...reactWords(), ...stackWords(), ...rankMoved(), ...spreadWords(), ...threadWords(), ...largeWords(), ...crowdWords(), ...dreadWords(), ...harderWords(), ...tellsWords(), ...fierceWords(), ...remadeWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs()), ...mixWords()],
+    words: () => [...(MEETS.on === GAME.met ? [] : ['Being hit: the flash comes with the blow']), ...(TURNED.on === GAME.turned ? [] : [TURNED.on ? 'Combos: begin where the weapon is' : 'Combos: begin as before']), ...(weaving.on ? [] : ['Fight sounds: as before']), ...(newSounds.on === !!about?.sounds ? [] : [newSounds.on ? 'Fight sounds: the new ones' : 'Fight sounds: today’s']), ...boardWords(), ...spotsWords(), ...hitStopWords(), ...inWords('', [slow, ...rhythm, whip, lag, hangs, leap, head, pricks]), ...movedWords(), ...reactWords(), ...stackWords(), ...rankMoved(), ...spreadWords(), ...threadWords(), ...largeWords(), ...crowdWords(), ...dreadWords(), ...harderWords(), ...tellsWords(), ...fierceWords(), ...remadeWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs()), ...mixWords()],
   });
   patched.prepend(boards('Patches that look around them', NEAR_BOARDS), boards('Elements that run along', RUN_BOARDS), boards('Daisy Chain', DAISY_BOARDS), boards('Simmering Pot', POT_BOARDS));
   patched.append(more('Ready-made patchworks', boards('Chains and more', sewnNow().filter(id => !elsewhere.includes(id) && !isThrows(id))), boards('Areas of different shapes', AREA_BOARDS), boards('Tags: 2, 4 and 8 of one', TAG_BOARDS), boards('Few and many patches', PANEL_BOARDS)));
@@ -566,10 +572,11 @@ export function feelPage(app: App) {
   section({ id: 'tells', name: 'Swings and speed', side: 'left', after: 'todo', element: inside(howFast, howTold) }); marks.push(() => hideSection('tells', !opened()?.tells));
   section({ id: 'sources', name: 'Damage numbers', side: 'left', after: 'todo', element: sourceTry(app, { marks, mark, pressed }, () => remember()) }); marks.push(() => hideSection('sources', opened()?.id !== 'damage-sources' && !sourceText()));
   const oneOrAll = row('How much of it', ...([[true, 'Only this sound'], [false, 'The whole fight']] as const).map(([one, name]) => pressed(button(name, () => { hears(one ? opened() : null); mark(); }), () => (newSounds.only !== null) === one))).part;
+  section({ id: 'blows', name: 'When a blow hits you', side: 'left', after: 'todo', element: inside(row('The flash comes', ...([[true, 'With the blow'], [false, 'As before']] as const).map(([on, name]) => pressed(button(name, () => { MEETS.on = on; mark(); remember(); }), () => MEETS.on === on))).part) }); marks.push(() => hideSection('blows', !opened()?.met && MEETS.on === GAME.met));
   section({ id: 'turned', name: 'Where a combo begins', side: 'left', after: 'todo', element: inside(row('When you repeat it', ...([[true, 'Where the weapon is'], [false, 'As before']] as const).map(([on, name]) => pressed(button(name, () => { TURNED.on = on; mark(); remember(); }), () => TURNED.on === on))).part) }); marks.push(() => hideSection('turned', !opened()?.over && TURNED.on === GAME.turned));
   section({ id: 'new-sounds', name: 'New fight sounds', side: 'left', after: 'todo', element: inside(row('What you hear', ...([[true, 'The new sounds'], [false, 'Today’s sounds']] as const).map(([on, name]) => pressed(button(name, () => { newSounds.on = on; mark(); remember(); }), () => newSounds.on === on))).part, oneOrAll) }); marks.push(() => { oneOrAll.hidden = !opened()?.hears; hideSection('new-sounds', !opened()?.sounds && !newSounds.on); });
   section({ id: 'busy', name: 'Busy fights', side: 'left', after: 'todo', element: othersTry({ mark, pressed }, () => remember()) }); marks.push(() => hideSection('busy', opened()?.id !== 'busy-fight' && opened()?.id !== 'your-group' && opened()?.id !== 'quiet-enemies' && !othersText() && !legibleText()));
-  section({ id: 'spots', name: 'Loops for patches', side: 'left', after: 'todo', element: spotsTry(app, { mark, pressed }, () => remember()) }); marks.push(() => hideSection('spots', opened()?.id !== 'spots' && SPOTS.on === 'off'));
+  section({ id: 'spots', name: 'Where patches connect', side: 'left', after: 'todo', element: spotsTry(app, { mark, pressed }, () => remember()) }); marks.push(() => hideSection('spots', opened()?.id !== 'spots' && SPOTS.on === 'off'));
   section({ id: 'hit-stop', name: 'Hit stop', side: 'left', after: 'todo', element: hitStopTry({ mark, pressed }, { weapon: () => (bare.has('weapon') ? 'fists' : feel.weapon) as ItemId, wears: weapon => { bare.delete('weapon'); wear({ ...wish, weapon }); }, foes: () => crowdText(crowd), meets: foes => { meet(crowdOf(foes)!); remember(); }, changed: remember }) }); marks.push(() => hideSection('hit-stop', opened()?.id !== 'hit-stop' && !hitStopText()));
   section({ id: 'aggro', name: 'Who has aggro', side: 'left', after: 'todo', element: aggro.element }); marks.push(() => hideSection('aggro', opened()?.id !== 'aggro'));
   const builds = row('You wear', ...BEST_DAMAGE.map(([says, id]) => pressed(button(says, () => { const was = about; wear(sewnFeel(id)); about = was; mark(); }), () => feel.board === id))).part;
@@ -645,6 +652,7 @@ export function feelPage(app: App) {
       }
     }
   });
+  watchFight(app);
   const numbers = hitNumbers(app, much => { sum += much; last = performance.now(); const pip = pips[move]; if (pip) again(pip, 'hits'); if (total) total.textContent = `Damage of ${move === pips.length - 1 ? 'a whole combo' : 'this combo'}: ${whole(sum)}`; });
 
   /** For scripts/mixes.mjs, which waits for hits and points at the nearest enemy. */

@@ -1,10 +1,11 @@
 // Every message between browser and server. A browser can send anything at all, so the server only accepts
 // what parseClientMessage() lets through.
-import { DASH, MAX_NAME_LENGTH, MAX_STEPS_PER_MESSAGE, PULL } from './config';
+import { DASH, MAX_STEPS_PER_MESSAGE, PULL } from './config';
 import { isFeatureName, type FeatureName } from './features';
 import { isItemId, type ItemId, type Items, type RecipeId } from './items';
 import type { Changes, Cleared, Move } from './land';
 import type { LandName } from './lands';
+import { cleanName } from './names';
 import { isObjectKind, type ObjectKind, type PlacedObject } from './objects';
 import type { Note } from './adventure';
 import type { Thing } from './things';
@@ -67,12 +68,7 @@ export const CLOSE = { elsewhere: 4001, idle: 4002, full: 4003, badMessage: 4004
 
 export const MAX_MESSAGE_LENGTH = 1024;
 
-/** A tidy name, or null if it can't be one. */
-export function cleanName(value: unknown): string | null {
-  if (typeof value !== 'string' || value.length > 200) return null;
-  const name = value.normalize('NFKC').replace(/[^\p{L}\p{M}\p{N} '._-]/gu, '').replace(/\s+/g, ' ').trim();
-  return /[\p{L}\p{N}]/u.test(name) && [...name].length <= MAX_NAME_LENGTH ? name : null;
-}
+export { cleanName };
 /** Two spellings with the same key are the same person. */
 export const nameKey = (name: string) => name.toLowerCase();
 

@@ -264,6 +264,8 @@
 /* Only its buttons catch the mouse: in a wide window it lies beside the search, and its empty part over it. */
 .patchwork .steps-back { pointer-events: none; position: relative; z-index: 2; flex: none; display: flex; gap: .4rem; padding-left: .3rem; }
 #hud #bag .patchwork .steps-back button { width: 2rem; height: 2rem; pointer-events: auto; padding: .35rem; border: 2px solid var(--ink); border-radius: 50%; background: var(--button); color: var(--ink); }
+/* Fingers reach a little further than what they see. */
+.by-touch #hud #bag .patchwork .steps-back button { position: relative; &::after { content: ''; position: absolute; inset: -.5rem -.2rem; } }
 #hud #bag .patchwork .steps-back button:hover { background: var(--button-top); }
 #hud #bag .patchwork .steps-back button:disabled { opacity: .35; pointer-events: none; }
 .patchwork .steps-back [data-back=redo] svg { transform: scaleX(-1); }
@@ -296,7 +298,9 @@
 /* A phone on its side. */
 @container pane (max-height: 500px) and (min-aspect-ratio: 6/5) {
   #bag .has-board .page { padding: 46px 10px 6px; }
-  .patchwork { grid-template: minmax(0, 1fr) var(--told) / auto minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "field tray sum" "field told told"; gap: 6px 10px; }
+  .patchwork { grid-template: minmax(0, 1fr) var(--told) / auto minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "field tray sum" "field tray told"; gap: 6px 10px; }
+  /* Nothing to tell: no empty stripe below what you have on. */
+  .patchwork:has(.now:empty):has(.does[hidden]) { grid-template-areas: "field tray sum" "field tray sum"; }
   .patchwork .field { height: 100%; }
   .patchwork { --told: 4rem; }
   .patchwork .tray { grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr)); }
@@ -304,6 +308,9 @@
   #hud #bag .patchwork .sum section { padding: .45rem .55rem; }
 }
 
+/* Set by patchwork-widths.ts on the page and on the board, which alone use them. If everything inside inherited them, the browser would work out the looks of the whole page again for each width that is tried. */
+@property --list { syntax: "*"; inherits: false; }
+@property --board { syntax: "*"; inherits: false; }
 /* The borders can be dragged (patchwork-widths.ts). In a window with two columns there is one, which lies in the gap. */
 @container pane (max-width: 1179px) and (min-width: 640px) and (min-aspect-ratio: 4/3) {
   .windowed .patchwork .border[data-border="board"] { display: block; z-index: 1; width: .8rem; grid-row: 1 / -1; grid-column: 1; justify-self: end; translate: 100% 0; }
@@ -407,6 +414,7 @@
     .pane:not(.windowed) .patchwork .sum { container: none; overflow: visible; }
     .pane:not(.windowed) .patchwork .told { display: contents; }
     .pane:not(.windowed) .patchwork .now { grid-area: now; min-height: 2.6em; overflow: visible; padding: 0; text-align: center; }
+    .pane:not(.windowed) .patchwork .now:empty { display: none; }
     #hud .pane:not(.windowed) .patchwork .now .tip-text { box-sizing: border-box; width: 100%; max-width: none; padding-inline: .75rem; }
     /* Undo and Redo reach up into the row of these, so that it is always there. */
     .pane:not(.windowed) .patchwork .does { grid-area: does; justify-self: end; }

@@ -30,6 +30,25 @@ describe('a house', () => {
     const slanted: Put[] = [['floor', 12, 12, { form: DIAGONAL }], ['wall', 11.5, 11.5, { form: DIAGONAL, turn: 0 }], ['wall', 12.5, 12.5, { form: DIAGONAL, turn: 0 }], ['wall', 12.5, 11.5, { form: DIAGONAL, turn: 1 }], ['door', 11.5, 12.5, { form: DIAGONAL, turn: 1 }]];
     expect(all(...slanted).map(h => h.lacks)).toEqual(['small']);
   });
+  it('may have an upper floor in place of a roof, with a terrace, and openings over its stairs', () => {
+    const xs = [10, 11, 12, 13, 14, 15], zs = [10, 11, 12, 13, 14], spots = xs.flatMap(x => zs.map(z => [x + 0.5, z + 0.5] as const)), up = { story: 1 };
+    const isCorner = (x: number, z: number) => x === 10.5 && z === 10.5, isStairs = (x: number, z: number) => x === 15.5 && z > 11 && z < 14;
+    const ground: Put[] = [
+      ...spots.filter(([x, z]) => !isCorner(x, z)).map(([x, z]): Put => ['floor', x, z]), ['wall', 10.5, 10.5, { form: DIAGONAL, turn: 0 }],
+      ...xs.flatMap((x): Put[] => [...(x > 10 ? [['wall', x + 0.5, 10, { turn: 0 }] as Put] : []), [x === 12 ? 'door' : 'wall', x + 0.5, 15, { turn: 0 }]]),
+      ...zs.flatMap((z): Put[] => [...(z > 10 ? [['wall', 10, z + 0.5, { turn: 1 }] as Put] : []), ['wall', 16, z + 0.5, { turn: 1 }]]),
+      ['stairs', 15.5, 12.5, { tall: true, turn: 0 }],
+    ];
+    const floors = spots.filter(([x, z]) => !isCorner(x, z) && !isStairs(x, z)).map(([x, z]): Put => ['floor', x, z, up]);
+    // A smaller room upstairs, with its own walls and roof. The rest up there is a terrace.
+    const upstairs: Put[] = [...xs.map((x): Put => ['wall', x + 0.5, 13, { turn: 0, ...up }]), ...spots.filter(([, z]) => z < 13).map(([x, z]): Put => ['roof', x, z, up])];
+    expect(all(...ground)).toMatchObject([{ lacks: 'roof', begun: false }]);
+    expect(all(...ground, ...floors, ...upstairs)).toMatchObject([{ lacks: null, bare: 0 }]);
+    expect(all(...ground, ...floors)).toMatchObject([{ lacks: null }]);
+    // Without the floor over the front rows, it says how much is missing there.
+    expect(all(...ground, ...floors.filter(([, , z]) => z < 13), ...upstairs)).toMatchObject([{ lacks: 'roof', begun: true, bare: 9 }]);
+    expect(all(...ground, ...roof(10, 10), ...roof(13, 10), ...floors.filter(([, , z]) => z > 13))).toMatchObject([{ lacks: null }]);
+  });
   it('counts more of the same less, and nothing outside', () => {
     const chairs = (n: number, x = 11.5): Put[] => Array.from({ length: n }, () => ['furniture', x, 11.5, { piece: 'oak_seat' }]), points = (...more: Put[]) => all(...room(10, 10), ...roof(10, 10), ...more)[0]!.points;
     expect(points(...chairs(1))).toBeGreaterThan(points(...chairs(2)) - points(...chairs(1)));

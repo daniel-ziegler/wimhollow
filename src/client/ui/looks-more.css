@@ -1,12 +1,12 @@
 /* The rest of the menus in the three looks of looks.css, whose values (--l-…) they use: the station, its book, Ondalo's wares, furniture, the map, the menu behind Escape, the goals, the cards that pop up. */
 html[data-look] {
   /* ---- windows: the leather, the light or the cloth ---- */
-  :is(#cook#cook#cook, #wares#wares#wares, #furniture#furniture#furniture) { border-color: var(--l-window-line); background: var(--l-window); box-shadow: var(--l-window-shadow); color: var(--l-text); }
+  :is(#cook#cook#cook, #wares#wares#wares) { border-color: var(--l-window-line); background: var(--l-window); box-shadow: var(--l-window-shadow); color: var(--l-text); }
   :is(#cook#cook, #wares#wares)::before { border-color: var(--l-stitch); opacity: 1; }
-  :is(#cook, #cook-parts, #cookbook, #cooked, #chop, #chopped, #station-steps, #grow, #wares, #furniture, #knacks, #reward):is(#hud *) { --ink: var(--l-ink); --button: var(--l-button); --button-top: var(--l-button-top); --button-lit: var(--l-button-top); }
+  :is(#cook, #cook-parts, #cookbook, #cooked, #chop, #chopped, #station-steps, #grow, #wares, #knacks, #reward):is(#hud *) { --ink: var(--l-ink); --button: var(--l-button); --button-top: var(--l-button-top); --button-lit: var(--l-button-top); }
 
   /* Every round cross in a corner. */
-  :is(#cook, #cookbook, #grow, #wares, #furniture, #knacks, #menu):is(#cook, #cookbook, #grow, #wares, #furniture, #knacks, #menu) .shut.shut { border-color: var(--l-line); background: var(--l-button); color: var(--l-ink); }
+  :is(#cook, #cookbook, #grow, #wares, #knacks, #menu):is(#cook, #cookbook, #grow, #wares, #knacks, #menu) .shut.shut { border-color: var(--l-line); background: var(--l-button); color: var(--l-ink); }
 
   /* ---- the cooking station ---- */
   #hud#hud #cook :is(.hint, .skill) { color: var(--l-window-text); }
@@ -62,14 +62,6 @@ html[data-look] {
   #trader-says#trader-says { border-color: var(--l-line); background: var(--l-card); color: var(--l-card-text); }
   #trader-says#trader-says::after { border-color: var(--l-line); }
 
-  /* ---- furniture ---- */
-  #furniture#furniture#furniture :is(h2, h3) { color: var(--l-window-text); }
-  #furniture#furniture#furniture :is(h3 small, footer p) { color: var(--l-window-text); opacity: .85; }
-  #furniture#furniture#furniture .packs button { border-color: var(--l-line); background: var(--l-button); }
-  #furniture#furniture#furniture .packs [aria-selected=true] { background: var(--l-on); }
-  #furniture#furniture#furniture .pieces button { border-color: transparent; background: var(--l-card); color: var(--l-card-text); }
-  #furniture#furniture#furniture .pieces [aria-pressed=true] { box-shadow: 0 0 0 3px var(--l-pick); }
-  #furniture#furniture#furniture .pieces .poor { background: var(--l-card-box); }
 
   /* ---- the small map and the large one, and the round buttons under it ---- */
   #side#side #map { border-color: var(--l-ring); outline-color: var(--l-window-line); }

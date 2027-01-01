@@ -18,6 +18,8 @@ export const PLAIN_IDS = Object.keys(PLAINS) as Plain[];
 export const isPlain = (value: unknown): value is Plain => typeof value === 'string' && Object.hasOwn(PLAINS, value);
 /** '' is the first plain wood. The others are the plain styles, and the packs of furniture.ts. Saved, so never rename one. */
 export type Style = '' | Plain | Pack;
+/** The styles that people can build in. The others were taken out to keep the choice small: nobody can choose them any more, but they stay where someone built them, so their shapes and ids stay too. Furniture still comes in all of them. */
+export const OFFERED: readonly Style[] = ['', 'thatch', 'oak', 'birch', 'walnut', 'cedar', 'cream', 'clay', 'gray', 'spirit'];
 export const isStyle = (value: unknown): value is Style => value === '' || isPlain(value) || isPack(value);
 /** The designs of doors, windows and floors, which each come in every style. '' is the first one, and for a floor the one of its style. Saved, so never rename one. */
 export const DOORS = ['', 'panel', 'glass', 'dutch', 'port', 'slats', 'arch', 'archpanel', 'archglass', 'archdutch', 'flower', 'moon', 'stained', 'irongate', 'curtain', 'leaves', 'slab', 'woven'] as const, WINDOWS = ['', 'wide', 'tall', 'twin', 'round', 'shut', 'cottage', 'arched', 'lattice'] as const, FLOORS = ['', 'wide', 'parquet', 'checks', 'tiles', 'bond'] as const;

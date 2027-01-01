@@ -77,7 +77,7 @@ export const crags: Feature = {
     const bodies = bodiesOf(here.stones.filter(s => s.up), impsIn(adventure).values());
     land.setBodies('crags', bodies);
     if (!bodies.length) return;
-    for (const p of adventure.players.values()) { const at = { x: p.x, z: p.z }; if (land.keepOut(at)) adventure.moveTo(p, at.x, at.z); }
+    adventure.keepAllOut();
     // Enemies go around stones too, except one that digs under them or flies.
     for (const o of impsIn(adventure).values()) {
       if (o.kind === 'moletain' || o.state === 'pounce' || o.state === 'spring' || o.state === 'dead') continue;

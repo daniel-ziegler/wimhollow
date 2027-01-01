@@ -60,15 +60,16 @@ export class Mountains {
   roomAt(x: number, z: number) { const { u, v } = onMountain(x, z); return this.roomIn(u, v); }
   hasRoom(x: number, z: number, radius: number) { return this.roomAt(x, z) >= Math.min(this.most, radius) - 0.02; }
   /** Moves a spot out of whatever it is too close to, so that people slide along it. */
-  keepClear(at: { x: number; z: number }) {
+  /** room: in place of `roomIn`, for whoever may go where it says there is none (pools.ts). */
+  keepClear(at: { x: number; z: number }, room = (u: number, v: number) => this.roomIn(u, v)) {
     let { u, v } = onMountain(at.x, at.z);
     const e = this.grid.each / 2;
     for (let i = 0; i < 4; i++) {
-      const room = this.roomIn(u, v);
-      if (room >= PLAYER_RADIUS) break;
-      const a = this.roomIn(u + e, v) - this.roomIn(u - e, v), b = this.roomIn(u, v + e) - this.roomIn(u, v - e), l = Math.sqrt(a * a + b * b);
+      const here = room(u, v);
+      if (here >= PLAYER_RADIUS) break;
+      const a = room(u + e, v) - room(u - e, v), b = room(u, v + e) - room(u, v - e), l = Math.sqrt(a * a + b * b);
       if (l < 1e-5) break;
-      u += a / l * (PLAYER_RADIUS - room); v += b / l * (PLAYER_RADIUS - room);
+      u += a / l * (PLAYER_RADIUS - here); v += b / l * (PLAYER_RADIUS - here);
     }
     Object.assign(at, fromMountain(u, v));
   }

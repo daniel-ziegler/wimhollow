@@ -172,6 +172,12 @@ it('every whole board to try has room for its pieces, and all of its patches wor
       // On this one people connect the patches themselves.
       if (id !== 'lines') board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || healths.has(n) || currents.some(c => c.by.includes(n) || c.from === n) || (p.item === 'bluebell' && guards > 0) || (p.item === 'burdock' && clings > 0) || !!pieceOf(p.item)!.bends || !!pieceOf(p.item)!.conducts, `${id}: ${p.item}`).toBe(true); });
     }
+    // A link such as bellringer,-,-,leather_boots,fire.weapon lays the element beside the weapon, and not half under it.
+    for (const weapon of ['moonsliver', 'bellringer', 'acorn_maul', 'silver_shield', 'nightglass_shield', 'harvest_sickle'] as const) {
+      const board = boardOfFeel({ weapon, offhand: null, pendant: 'yellow_pendant', boots: 'leather_boots', joints: {}, turns: ['fire.weapon'] })!;
+      expect(liesWell(board), weapon).toBe(true);
+      expect(work(board).cores.weapon!.elements, weapon).toEqual(['fire']);
+    }
   } finally { SPIRIT.on = false; }
 });
 

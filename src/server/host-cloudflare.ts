@@ -20,13 +20,14 @@ import type { Env } from './index';
 import { landFile, readLand } from './land-file';
 import { goesOn, moveLand } from './move-land';
 import { beginWith, isNew, newWorldFile, type NewWorld } from './new-world';
+import { Beat } from './beat';
 import { Room } from './room';
 import { keepIn, Rows } from '../client/solo/keep';
 import { Together } from '../client/allies/together';
 import { middleOf } from '../rules/daytime';
 import { BUSY_PATH, KNOCKS, TOGETHER } from '../rules/together';
 import { Save, type Database, type Row } from './save';
-import { bringBack, keepCopy, startOver } from './start-over';
+import { bringBack, keepCopy, landBefore, startOver } from './start-over';
 import { WildSave } from './wild-save';
 
 /** Friends' worlds are named with this and their id. */
@@ -46,6 +47,8 @@ export class WorldHost extends DurableObject<Env> {
   private readonly health: Health;
   /** Something went wrong, and it is about to restart from the save. */
   private over = false;
+  /** It is being reset, or an earlier world brought back. */
+  private renewing = false;
   private readonly world: WorldName;
   /** Only in a world for friends. */
   private readonly friends: FriendsSave | null;
@@ -57,7 +60,7 @@ export class WorldHost extends DurableObject<Env> {
   private readonly lands = new Map<LandName, WorldMap>();
   /** What it begins with, if nobody was ever here. */
   private begins: NewWorld | undefined;
-  private timer: ReturnType<typeof setInterval> | undefined;
+  private readonly timer = new Beat(STEP_MS, () => this.safely(() => { this.health.stepped(); this.room.step(); this.runTimer(); }));
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -106,6 +109,7 @@ export class WorldHost extends DurableObject<Env> {
   }
   /** The land that the build made ahead (land-file.ts). Without it the world makes its land by itself, which takes several seconds. */
   private async fetchLand(name: LandName) {
+    if (this.lands.has(name)) return;
     const shared = sharedLands.get(name);
     if (shared) { this.lands.set(name, shared); return; }
     const from = Date.now();
@@ -139,7 +143,7 @@ export class WorldHost extends DurableObject<Env> {
   private open(name: WorldName, db: Database): Room {
     if (this.together) return this.openTogether();
     const wild = name === 'main' ? undefined : new WildSave(db, WORLDS[name]);
-    const { friends } = this, adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), think: ADVENTURES[name].gear ? this.think() : undefined, failed: (what: string, error: unknown) => { console.error(`Error in ${what}. The rest of the world goes on`, error); this.health.failed(what, error); }, startOver: () => this.startOver(name, db), bringBack: () => this.bringBack(name, db),
+    const { friends } = this, adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), think: ADVENTURES[name].gear ? this.think() : undefined, failed: (what: string, error: unknown) => { console.error(`Error in ${what}. The rest of the world goes on`, error); this.health.failed(what, error); }, startOver: () => this.startOver(name, db), bringBack: (no: (why: string) => void) => this.bringBack(name, db, no),
       // Strangers play in these: no test tools, nothing written down for the team, and nobody who answers live.
       ...(friends && { testing: false, attempts: undefined, think: undefined, startOver: undefined, bringBack: undefined, most: MOST_FRIENDS }) };
     const save = new Save(db), { begins } = this;
@@ -164,15 +168,31 @@ export class WorldHost extends DurableObject<Env> {
     });
   }
 
-  /** The test tools' reset. The old room is over before anyone can come in again, so nothing from it reaches the new save. */
+  /**
+   * The test tools' reset. The old room is over before anyone can come in again, so nothing from it reaches the new save.
+   * A new world may begin on other land than this one stands on (`STAYED`). Making that here takes longer than Cloudflare lets a world
+   * run, which then ends it with nothing saved and nobody told. So what the build made ahead is fetched first.
+   */
   private startOver(name: WorldName, db: Database) {
-    startOver(db, Date.now());
-    this.openAgain(name, db, WAS_RESET);
+    this.whenFetched(() => [this.fetchNew(name), this.fetchLand(WORLDS[name])], () => {
+      if (!this.lands.has(WORLDS[name])) { this.begins = undefined; this.room.sayToAll('The world could not be reset just now. Nothing was lost. Please try again.'); return; }
+      startOver(db, Date.now());
+      this.openAgain(name, db, WAS_RESET);
+    });
   }
-  private bringBack(name: WorldName, db: Database): string | null {
-    const why = bringBack(db, Date.now());
-    if (!why) this.openAgain(name, db, WAS_RETURNED);
-    return why;
+  /** `no` hears why, if it can't. */
+  private bringBack(name: WorldName, db: Database, no: (why: string) => void) {
+    const land = landBefore(db);
+    this.whenFetched(() => isLandName(land) ? [...new Set([land, goesOn(land, WORLDS[name])])].map(l => this.fetchLand(l)) : [], () => {
+      const why = bringBack(db, Date.now());
+      if (why) no(why); else this.openAgain(name, db, WAS_RETURNED);
+    });
+  }
+  /** Nothing else happens in the world meanwhile, and a second press meanwhile does nothing. What is fetched has to begin in there: an answer to anything begun before would wait for the end of it, and the other way round. */
+  private whenFetched(fetch: () => Promise<void>[], then: () => void) {
+    if (this.renewing) return;
+    this.renewing = true;
+    void this.ctx.blockConcurrencyWhile(async () => { await Promise.all(fetch()); this.safely(then); this.renewing = false; });
   }
   private openAgain(name: WorldName, db: Database, said: string) {
     const old = this.room;
@@ -203,9 +223,9 @@ export class WorldHost extends DurableObject<Env> {
 
   private runTimer() {
     // Nobody comes into a world again that was just deleted.
-    if (!this.opened) { clearInterval(this.timer); this.timer = undefined; return; }
-    if (this.room.empty) { if (this.timer !== undefined) clearInterval(this.timer); this.timer = undefined; this.health.rests(); }
-    else this.timer ??= setInterval(() => this.safely(() => { this.health.stepped(); this.room.step(); this.runTimer(); }), STEP_MS);
+    if (!this.opened) { this.timer.stop(); return; }
+    if (this.room.empty) { this.timer.stop(); this.health.rests(); }
+    else this.timer.start();
   }
 
   // ---- a world for friends (docs/guide/friends.md) ----

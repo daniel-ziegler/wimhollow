@@ -6,8 +6,10 @@ import { STEP_MS } from '../src/rules/config';
 import { doorwayClear, planFor } from '../src/rules/features/building-plan';
 import { isOn, offFlight, onFlight, sizeOf } from '../src/rules/flights';
 import { floorParts, withBelow } from '../src/rules/floor-parts';
+import { lineOf, straighten } from '../src/rules/floor-lines';
 import { Land } from '../src/rules/land';
-import { placeOf } from '../src/rules/spots';
+import { floorAt, placeOf } from '../src/rules/spots';
+import { formOf, isAcross } from '../src/rules/wall-forms';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
 import type { Thing, ThingKind } from '../src/rules/things';
@@ -191,6 +193,37 @@ describe('an upper story', () => {
     for (const [x, z] of [[24.5, 21.5], [19.5, 21.5], [21.5, 19.5]] as const) expect(planFor(land.on(1), [], 'floor', x, z), `${x}, ${z}`).toBeNull();
     expect(planFor(land.on(1), [], 'floor', 21.5, 21.5, 0, 0, { style: 'oak', pane: false, up: false, gable: false, cut: '' })).not.toBeNull();
     expect([land.on(1).canWalk(23.3, 23.3), land.on(1).canWalk(23.8, 23.8), land.on(1).canWalk(21.1, 22.8)]).toEqual([true, false, true]);
+  });
+  it('ends at round walls below, also where a whole tile lies across one', () => {
+    // A turned house whose four corners are small curves of 45 degrees, with straight floors on three stories. Without its first wall it isn't closed yet.
+    const walls = [[3.5, -2.5, 4, 2], [0.5, 0.5, 4, 3], [1.5, -0.5, 1, 0], [2.5, -1.5, 1, 0], [4.5, -1.5, 1, 1], [5.5, -0.5, 1, 1], [6.5, 0.5, 4, 1], [5.5, 1.5, 1, 0], [4.5, 2.5, 1, 0], [3.5, 3.5, 4, 0], [2.5, 2.5, 1, 1], [1.5, 1.5, 1, 1]] as const;
+    for (const open of [0, 1]) {
+      const things: Thing[] = [], add = (kind: ThingKind, x: number, z: number, state: Thing['state']) => things.push({ id: things.length + 1, kind, x: x + 20, z: z + 20, state });
+      for (const story of [0, 1, 2]) {
+        if (story < 2) for (const [x, z, form, turn] of walls.slice(open)) add('wall', x, z, { form, turn, ...(story && { story }) });
+        for (let x = 0.5; x < 7; x++) for (let z = -2.5; z < 4; z++) if (Math.abs(x - 3.5) + Math.abs(z - 0.5) < 3.1) add('floor', x, z, story ? { story } : {});
+      }
+      const parts = floorParts(withBelow(things)).filter(p => p.wall.state.story || !open);
+      expect(parts).toHaveLength((12 - open) * (open ? 2 : 3));
+      // Each fills the side where the middle of the house is.
+      for (const { wall, across, x, z } of parts) expect(across, `${x}, ${z}`).toBe(formOf(wall.state) === 1 && isAcross(wall, { x: 23.5, z: 20.5 }));
+    }
+  });
+  it('lays turned floors that are half a tile off in line, so that all stays covered and nobody gains by it', () => {
+    join('Ada', 5);
+    const adventure = room['adventure']!, me = [...adventure.players.values()][0]!, { land } = adventure, state = { form: 1, turn: 0 };
+    // Two by two in one line, and two in the other that lie over their edge.
+    const around = [...Array(900).keys()].map(i => ({ x: Math.round(me.x) + (i % 30) - 15, z: Math.round(me.z) + Math.floor(i / 30) - 15 })), cells = [[0, 0], [1, 1], [1, -1], [2, 0], [3, 0], [4, 1]] as const;
+    const at = around.find(({ x, z }) => [-1, 0, 1, 2, 3, 4, 5].every(dx => [-2, -1, 0, 1, 2].every(dz => planFor(land, [], 'floor', x + dx, z + dz, 1))))!;
+    for (const [x, z] of cells) adventure.add('floor', at.x + x, at.z + z, state);
+    const spots = [...Array(400).keys()].map(i => ({ x: at.x - 2 + (i % 20) * 0.4 + 0.01, z: at.z - 3 + Math.floor(i / 20) * 0.3 + 0.02 })).filter(p => floorAt(land, p));
+    straighten(adventure);
+    const floors = adventure.thingsOf('floor');
+    expect(new Set(floors.map(lineOf)).size).toBe(1);
+    expect(spots.filter(p => !floorAt(land, p))).toEqual([]);
+    expect(floors.filter(f => !f.state.spare).length).toBeLessThanOrEqual(cells.length);
+    const ids = floors.map(f => f.id); straighten(adventure);
+    expect(adventure.thingsOf('floor').map(f => f.id)).toEqual(ids);
   });
   it('is built by whoever stands on it, and stays while someone is up there', () => {
     const ada = join('Ada', 12), adventure = room['adventure']!, player = [...adventure.players.values()][0]!;

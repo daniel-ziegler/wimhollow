@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { STONE_SHAPES } from '../../../rules/features/building';
 import { thingInfo, type Thing, type ThingKind, type ThingState } from '../../../rules/things';
 import { endsOf, formOf, waysOf, type Form } from '../../../rules/wall-forms';
-import { wand } from '../../building';
+import { wand, type Built } from '../../building';
 import type { Game } from '../../game';
 import { Batch, inkGhost } from '../ink';
 import { COLORS } from '../palette';
@@ -13,10 +13,12 @@ import { finishOf, isArched, skinOf, styleOf, type Style } from '../../../rules/
 import { baseOf } from '../decks';
 import { storyOf } from '../../../rules/flights';
 import { closedGround } from '../../ui/why-red';
+import { doorSwings } from './door-swings';
 import { roomOutline } from './first-room';
 import { shownOf, WHOLE, withBelow } from '../../../rules/floor-parts';
-import { cutFloor, deckShape, doorBeam, doorShape, flightShape, floorShape, type Half, postShape, roofShape, slabShape, stairsShape, turnedFloor, wallShape, windowAlone } from '../house';
-import { endsAt, roofsAway } from '../things';
+import { cutFloor, deckShape, doorBeam, doorShape, flightShape, floorShape, type Half, postShape, roofShape, slabShape, splitFloor, stairsShape, turnedFloor, wallShape, windowAlone } from '../house';
+import { endsAt, roofsPast } from '../things';
+import { topAlone } from '../house';
 import { groundAt, yours } from '../mountain/ground';
 import { logLantern, pillar, stoneWall, yardGate } from '../yard';
 import { join, part, put } from '../shapes';
@@ -61,7 +63,7 @@ const shapes = {
   // Its looks at slanting and curved walls have the names of rules/floor-parts.ts.
   floor: {
     look: s => `${Number(s.story) ? `slab${formOf(s)}` : s.up === true ? `deck${formOf(s)}` : ''}~${skinOf({ kind: 'floor', state: s })}`,
-    draw: look => { const { word, skin } = read(look); return { solid: word.startsWith('turned') ? turnedFloor(skin, word.slice(6)) : word.startsWith('slab') ? slabShape(skin, word[4] === '1', word.slice(5) || undefined) : word.startsWith('deck') ? deckShape(skin, word === 'deck1') : word ? cutFloor(skin, word) : floorShape(skin) }; },
+    draw: look => { const { word, skin } = read(look); return { solid: word.startsWith('over') ? splitFloor(skin, word.slice(4)) : word.startsWith('turned') ? turnedFloor(skin, word.slice(6, 14), word[14] === '+') : word.startsWith('slab') ? slabShape(skin, word[4] === '1', word.slice(5, 9) || undefined, word.slice(9, 17) || undefined, word.slice(17, 25) || undefined, word[25] === '+') : word.startsWith('deck') ? deckShape(skin, word === 'deck1') : word ? cutFloor(skin, word) : floorShape(skin) }; },
   },
   stairs: { opens: true, look: s => `${s.tall === true ? 'tall' : 'step'}${formOf(s)}~${styleOf(s)}`, draw: look => { const { word, style } = read(look); return { solid: (word.startsWith('tall') ? flightShape : stairsShape)(style, word.endsWith('1')) }; } },
   // view/things.ts gives it its looks, because they follow from the whole roof.
@@ -94,13 +96,13 @@ function live(game: Game): Scene {
   ghost.renderOrder = 3; behind.renderOrder = 2; ghost.add(behind); ghost.visible = tile.visible = false;
   const sparks = new Batch(part(put(new THREE.OctahedronGeometry(0.075), [0, 0, 0], [0, 0, 0], [0.8, 1.4, 0.8]), COLORS.gem), true);
   let bursts: { x: number; z: number; gone: boolean; story: number; began: number }[] = [], drawn = 0;
-  const outline = roomOutline(game);
-  group.add(ghost, tile, sparks.group, outline.group);
+  const outline = roomOutline(game), swings = doorSwings(game);
+  group.add(swings.group, ghost, tile, sparks.group, outline.group);
 
   /** What the ghost would meet, by the same rules as the walls themselves. */
-  const besides = (ghost: Thing, but?: Thing): Beside => end => {
-    const { x, z } = endsOf(ghost)[end], there = new Set<Thing>();
-    for (const [dx, dz] of [[0, 0], [-1, 0], [0, -1], [-1, -1]] as const) for (const t of game.land.on(storyOf(ghost)).thingsOn(x + dx, z + dz)) if (thingInfo(t.kind).grid === 'edge' && t !== but && t.id !== ghost.id) there.add(t);
+  const besides = (ghost: Thing, but?: Thing, also?: Thing, butAlso?: Thing): Beside => end => {
+    const { x, z } = endsOf(ghost)[end], there = new Set<Thing>(also ? [also] : []);
+    for (const [dx, dz] of [[0, 0], [-1, 0], [0, -1], [-1, -1]] as const) for (const t of game.land.on(storyOf(ghost)).thingsOn(x + dx, z + dz)) if (thingInfo(t.kind).grid === 'edge' && t !== but && t !== butAlso && t.id !== ghost.id && t.id !== also?.id) there.add(t);
     return [ghost, ...there].flatMap(t => { const ways = waysOf(t); return endsOf(t).flatMap((at, i) => (at.x === x && at.z === z ? [{ id: t.id, kind: t.kind, way: ways[i]! }] : [])); });
   };
   /** Which eighths of a turned floor would show here, worked out again only when it or anything around it changes. */
@@ -116,21 +118,9 @@ function live(game: Game): Scene {
   const endsOver = (floor: Pick<Thing, 'x' | 'z' | 'state'>) => endsAt(floor, { get: key => { const [x, z, story] = key.split(',').map(Number) as [number, number, number]; return wallOn(x, z, story); } });
   /** The word of a roof tile among the others, which turn along with it. */
   const roofWithin = (tile: Thing, instead?: Thing) => {
-    const all = [...game.land.ofKind('roof')], along = instead && turnsWith(all, instead);
+    const all = [...game.land.ofKind('roof')].filter(t => t === instead || !roofsPast.has(t)), along = instead && turnsWith(all, instead);
     return roofWord(new Roofs([...all.filter(t => t !== instead).map(t => (along?.has(t) ? { ...t, state: { ...t.state, turn: tile.state.turn ?? 0, gable: isGable(tile) } } : t)), tile]), tile) + ':' + walled(tile);
   };
-  /** The roof that is away because you are inside, faintly, so that you see where to go on with it. */
-  const faint = new THREE.Group(), pale = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false });
-  let laid: readonly Thing[] = [];
-  const showFaint = () => {
-    const now = wand.out && wand.tool === 'roof' ? roofsAway : [];
-    if (now === laid) return;
-    laid = now; faint.clear();
-    if (!now.length) return;
-    const roofs = new Roofs(game.land.ofKind('roof'));
-    for (const t of now) { const word = `${roofWord(roofs, t)}:${walled(t)}`, skin = skinOf(t), one = new THREE.Mesh(shapeOf(`faint/${word}/${skin}`, () => roofShape(skin, word)), pale); one.position.set(t.x, groundAt(t.x, t.z) + baseOf(t) - yours.lift, t.z); one.rotation.y = (Number(t.state.turn) || 0) * QUARTER; one.renderOrder = 2.8; faint.add(one); }
-  };
-  group.add(faint);
   /** The ground that a puzzle keeps free, through whatever stands on it. */
   const line = new THREE.MeshBasicMaterial({ color: COLORS.refused, transparent: true, opacity: 0.75, depthTest: false, depthWrite: false }), fill = new THREE.MeshBasicMaterial({ color: COLORS.refused, transparent: true, opacity: 0.12, depthTest: false, depthWrite: false });
   const closed = new THREE.Group(); closed.visible = false; group.add(closed);
@@ -148,37 +138,56 @@ function live(game: Game): Scene {
     }
     closed.position.set(at.x, groundAt(at.x, at.z) - yours.lift + 0.03, at.z);
   };
+  interface Mate { thing: Thing; instead?: Thing; posts: string[] }
+  const mateOf = (aim: NonNullable<typeof wand.aim>): Mate | null => {
+    if (!aim.also) return null;
+    if ('take' in aim) { const thing = aim.also as Thing; return { thing, posts: thing.kind === 'wall' ? postsOf(thing, besides(thing)).map(p => p.look) : [] }; }
+    const stateOf = ({ plan, finish, story }: Built): ThingState => ({ turn: plan.turn ?? 0, form: plan.form ?? 0, ...finish, story }), also = aim.also as Built, thing: Thing = { id: -2, kind: also.build, x: also.plan.x, z: also.plan.z, state: stateOf(also) }, first: Thing = { id: -1, kind: aim.build, x: aim.plan.x, z: aim.plan.z, state: stateOf(aim) }, { instead } = also.plan;
+    return { thing, ...(instead && { instead }), posts: also.build === 'wall' ? postsOf(thing, besides(thing, instead, first, aim.plan.instead)).map(p => p.look) : [] };
+  };
+  /** The shape of a ghost together with its other half. */
+  const withMate = (mate: Mate | null, off: number, alone: boolean, shape: THREE.BufferGeometry): THREE.BufferGeometry => {
+    if (!mate) return shape;
+    const { thing: { kind, state }, posts } = mate, skin = skinOf({ kind, state }), style = styleOf(state), half: Half = off > 0 ? -1 : 1;
+    const other = alone ? windowAlone(skin, 0) : kind === 'stone_wall' ? stoneWall(0, 0) : kind === 'door' ? join([doorShape(skin, state.open === true, 1, false, half), doorBeam(skin, 1, half)]) : join([wallShape(skin, 0, state.pane === true), ...posts.map(p => { const [px, pz] = postAt(p)!; return postShape(style, px, pz); })]);
+    return join([shape.clone(), put(other, [off, 0, 0])]);
+  };
   return {
     group,
-    welcome() { bursts = []; },
+    welcome() { bursts = []; swings.welcome(); },
     news(news) { const { x, z, gone, story = 0 } = news as { x: number; z: number; gone: boolean; story?: number }; bursts.push({ x, z, gone, story, began: performance.now() }); },
     frame(now) {
-      showFaint(); showClosed(); outline.frame(now);
+      showClosed(); outline.frame(now); swings.frame(now);
       const { aim } = wand;
       ghost.visible = aim !== null && !('done' in aim && aim.done);
       tile.visible = ghost.visible && aim !== null && ('take' in aim ? aim.take.kind : aim.build) === 'floor';
       if (aim) {
         const taking = 'take' in aim, kind = taking ? aim.take.kind : aim.build, { x, z } = taking ? aim.take : aim.plan;
         const state: ThingState = taking ? aim.take.state : { turn: aim.plan.turn ?? 0, form: aim.plan.form ?? 0, ...aim.finish, ...(kind === 'stairs' && { tall: true }), story: aim.story }, form = formOf(state), style = styleOf(state), skin = skinOf({ kind, state });
-        const posts = kind === 'wall' ? postsOf(taking ? aim.take : { id: -1, kind, x, z, state }, besides(taking ? aim.take : { id: -1, kind, x, z, state }, taking ? undefined : aim.plan.instead)).map(p => p.look) : [];
+        // A slanting piece of two halves (client/long-walls.ts). off: how far the other one is along the first.
+        const mate = mateOf(aim), dx = mate ? mate.thing.x - x : 0, dz = mate ? mate.thing.z - z : 0, off = [dx, -dz, -dx, dz][Number(state.turn ?? 0) % 4]!;
+        const posts = kind === 'wall' ? postsOf(taking ? aim.take : { id: -1, kind, x, z, state }, besides(taking ? aim.take : { id: -1, kind, x, z, state }, taking ? undefined : aim.plan.instead, mate?.thing, mate?.instead)).map(p => p.look) : [];
         // A window goes in and comes out without its wall.
         const alone = kind === 'wall' && (taking ? state.pane === true : aim.asked.pane);
-        const word = kind === 'roof' ? roofWithin(taking ? aim.take : { id: -1, kind, x, z, state }, taking ? undefined : aim.plan.instead) : '';
+        const word = kind === 'roof' && (taking || !aim.loose) ? roofWithin(taking ? aim.take : { id: -1, kind, x, z, state }, taking ? undefined : aim.plan.instead) : '';
         // Only what will show of a floor, or shows of it now.
         const eighths = kind === 'floor' && form && !state.up ? shownBy(taking ? aim.take : { id: Infinity, kind, x, z, state }, taking ? undefined : aim.plan.instead) : WHOLE;
-        const own = kind === 'door' ? pairsOf([...game.land.ofKind('door')].filter(t => taking || t !== aim.plan.instead).concat(taking ? [] : [{ id: Infinity, kind, x, z, state }])).get(taking ? aim.take.id : Infinity) : undefined, ends = kind === 'floor' && storyOf({ state }) ? endsOver({ x, z, state }) : '', half: Half = own ? (own.end ? 1 : -1) : 0;
-        behind.geometry = ghost.geometry = shapeOf(`${kind}${half}/${form}/${posts.join()}/${state.open ?? ''}/${skin}/${state.pane ?? ''}/${state.up ?? ''}/${state.tall ?? ''}${storyOf({ state }) > 0}/${word}/${eighths}${alone}${ends}`, () => (alone ? windowAlone(skin, form) : kind === 'stone_wall' ? stoneWall(0, form) : kind === 'stone_gate' ? yardGate(state.open === true)
+        const own = kind === 'door' ? pairsOf([...game.land.ofKind('door')].filter(t => taking || t !== aim.plan.instead).filter(t => t !== mate?.instead).concat(taking ? [] : [{ id: Infinity, kind, x, z, state }, ...(mate ? [{ ...mate.thing, id: -2 }] : [])])).get(taking ? aim.take.id : Infinity) : undefined, ends = kind === 'floor' && storyOf({ state }) ? endsOver({ x, z, state }) : '', half: Half = own ? (own.end ? 1 : -1) : 0;
+        const loose = taking ? undefined : aim.loose;
+        behind.geometry = ghost.geometry = loose ? shapeOf(`top/${skin}/${loose.way}/${loose.away}`, () => topAlone(skin, loose.way, loose.away)) : shapeOf(`${kind}${half}/${form}/${posts.join()}/${state.open ?? ''}/${skin}/${state.pane ?? ''}/${state.up ?? ''}/${state.tall ?? ''}${storyOf({ state }) > 0}/${word}/${eighths}${alone}${ends}${mate ? `/${off}/${skinOf(mate.thing)}/${mate.posts.join()}` : ''}`, () => withMate(mate, off, alone, alone ? windowAlone(skin, form) : kind === 'stone_wall' ? stoneWall(0, form) : kind === 'stone_gate' ? yardGate(state.open === true)
           : kind === 'wall' ? join([wallShape(skin, form, state.pane === true), ...posts.map(p => { const [px, pz] = postAt(p)!; return postShape(style, px, pz); })])
           : kind === 'door' ? slanted(join([doorShape(skin, state.open === true, doorLong(form), false, half), doorBeam(skin, doorLong(form), half)]), form)
-          : kind === 'roof' ? roofShape(skin, word) : kind === 'stairs' ? (state.tall === true ? flightShape : stairsShape)(style, form > 0) : eighths !== WHOLE ? turnedFloor(skin, eighths) : storyOf({ state }) ? slabShape(skin, form > 0, ends) : state.up === true ? deckShape(skin, form > 0) : form ? turnedFloor(skin) : floorShape(skin)));
+          : kind === 'roof' ? roofShape(skin, word) : kind === 'stairs' ? (state.tall === true ? flightShape : stairsShape)(style, form > 0) : storyOf({ state }) ? slabShape(skin, form > 0, ends, eighths) : eighths !== WHOLE ? turnedFloor(skin, eighths) : state.up === true ? deckShape(skin, form > 0) : form ? turnedFloor(skin) : floorShape(skin)));
         if (eighths !== WHOLE) tile.visible = false;
         const base = groundAt(x, z) + baseOf({ kind, x, z, state }) - yours.lift;
-        ghost.position.set(x, base + 0.01, z); ghost.rotation.y = Number(state.turn ?? 0) * QUARTER;
+        ghost.position.set(x, base + 0.01, z); ghost.rotation.y = loose ? 0 : Number(state.turn ?? 0) * QUARTER;
         ghost.scale.setScalar(alone ? 1 : taking || aim.plan.instead ? 1.03 : 1);
         tile.position.set(x, base, z); tile.rotation.y = form ? QUARTER / 2 : 0; tile.scale.setScalar(form ? Math.SQRT2 : 1);
         const poor = !taking && aim.why === null && aim.lacks !== null, color = poor ? COLORS.stones[3] : taking || !aim.allowed ? COLORS.refused : COLORS.teals[3];
         paint.color.set(color); under.color.set(color); (veiled.uniforms.uColor!.value as THREE.Color).set(color);
-        paint.opacity = (poor ? 0.42 : 0.62) + Math.sin(now / 260) * 0.08;
+        // Many roofs are red themselves, so there the mark is stronger.
+        const onRoof = taking && kind === 'roof';
+        paint.opacity = (poor ? 0.42 : onRoof ? 0.78 : 0.62) + Math.sin(now / 260) * (onRoof ? 0.2 : 0.08);
       }
       // Gem sparks fly up and out from a new piece, and gather where one was taken away.
       bursts = bursts.filter(b => now - b.began < SPARK_MS);

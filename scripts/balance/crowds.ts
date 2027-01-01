@@ -1,17 +1,18 @@
 // "npm run balance:crowds": each camp of the world against one person, two and four that the computer plays (client/allies/), with the gear of the level it is for, to see that a friend never makes one harder.
-// ONLY=supper,watch looks at some, RUNS says how many fights each, SKILL=average plays them less well, and PEOPLE=1,2 only so many. PEOPLE=3b,4b are three and four without a tank or healer. PAUSE=0.9 has them get well between fights, as REST says (resting.ts).
+// ONLY=supper,watch looks at some, RUNS says how many fights each, SKILL=average plays them less well, and PEOPLE=1,2 only so many. PEOPLE=3b,4b are three and four without a tank or healer. PLAY=1 gives them the ready-made builds of the page /?test=together. PAUSE=0.9 has them get well between fights, as REST says (resting.ts).
 import { readFileSync } from 'node:fs';
 import { CAMPS } from '../../src/rules/features/camp-grounds';
 import type { GameIsle } from '../../src/rules/isles-land';
 import type { Skill } from '../../src/client/allies/roles';
 import type { Build, StageId } from './roster';
 import { trial } from './trial';
+import { BOARDS_OF, ROLE_OF } from '../../src/client/allies/builds';
 
 const { ONLY, RUNS = '8', PEOPLE = '1,2,4', SKILL = 'good' } = process.env, pool = JSON.parse(readFileSync('scripts/balance/roster-boards.json', 'utf8')) as Build[];
 const stageFor = (level: number): StageId => (level < 6 ? 'energy' : level < 8 ? 'silver' : 'late'), ROLES: Record<string, readonly string[]> = { 1: ['damage'], 2: ['damage', 'damage'], 3: ['tank', 'healer', 'damage'], 4: ['tank', 'healer', 'damage', 'damage'], '3b': ['damage', 'damage', 'damage'], '4b': ['damage', 'damage', 'damage', 'damage'] };
 for (const camp of Object.keys(CAMPS) as GameIsle[]) {
   if (ONLY && !ONLY.split(',').includes(camp)) continue;
-  const { level, people } = CAMPS[camp], stage = stageFor(level), here = pool.filter(b => b.stage === stage && b.kind === 'proto'), of = (role: string) => here.filter(b => b.role === role);
+  const { level, people } = CAMPS[camp], stage = stageFor(level), at = level < 6 ? 5 : level < 8 ? 7 : 10, protos = pool.filter(b => b.stage === stage && b.kind === 'proto'), here = process.env.PLAY ? (Object.keys(BOARDS_OF) as (keyof typeof BOARDS_OF)[]).map((name): Build => ({ ...protos[0]!, key: `play.${name}`, role: ROLE_OF[name], rows: [...BOARDS_OF[name][at]] })) : protos, of = (role: string) => here.filter(b => b.role === role);
   const says = PEOPLE.split(',').map(many => {
     const roles = ROLES[many]!, runs = Array.from({ length: Number(RUNS) }, (_, n) => trial({ camp, members: roles.map((role, i) => of(role)[(n + i) % of(role).length]!), skill: SKILL as Skill, seed: n * 17 + 3 })), won = runs.filter(r => r.end === 'won'), mean = (all: readonly number[]) => all.reduce((a, b) => a + b, 0) / Math.max(1, all.length);
     const stuck = runs.filter(r => r.end === 'stuck').length;

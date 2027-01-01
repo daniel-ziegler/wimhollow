@@ -8,7 +8,8 @@ import { EATS, FOODS, isEdible, type BuffId, type Buffs, type FoodId } from '../
 import { isSeason, seasonText, SPICES, spicesIn, type Season } from '../../../rules/spices';
 import { ITEMS } from '../../../rules/items';
 import { dashOf } from '../../dash';
-import { BITES, buffsOf, fedOf, forgetFed, hearFed, keepSure, LED, spiceOn, wouldEat, wouldLose, stillWorks } from '../../fed';
+import { hands } from '../../hands';
+import { AT_HAND, BITES, buffsOf, fedOf, forgetFed, hearFed, keepSure, LED, spiceOn, wouldEat, wouldLose, stillWorks } from '../../fed';
 import { fightOf } from '../../fight';
 import { BUFF_NAMES, buffSign } from '../buff-signs';
 import { picture } from '../pictures';
@@ -78,6 +79,7 @@ export const food: StartScreen = app => {
     ring.style.setProperty('--done', '0'); ring.hidden = false;
   }
   BITES.set(game, eat);
+  AT_HAND.set(game, () => (hands.touch && !fight.inCombat ? biting?.item ?? mine() : null));
   const typing = (e: Event) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
   addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat && !typing(e)) key = true; }, true);
   addEventListener('keyup', e => { if (e.code === 'KeyE') { key = false; if (biting?.by === 'key') stop(); } }, true);

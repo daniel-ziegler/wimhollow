@@ -159,10 +159,12 @@ it('brings every friend from the Seamantis to the ending', () => {
   ben.solve('mole-1'); wait(1000);
   expect(has([...all(), dan], 'sky_bell')).toEqual([0, 1, 0, 0]);
 
-  // The Tollstorm falls to the first three.
-  dan.go(far); all().forEach((f, i) => f.go(map.ram!, i - 1, 4)); wait(4000);
+  // The Tollstorm falls to all four. Dan only helps, and isn't called back to the market, because he has never been there.
+  dan.go(map.ram!, 2, 4); all().forEach((f, i) => f.go(map.ram!, i - 1, 4)); wait(4000);
+  // All of them hit it, because it may send one of them home before it falls.
+  for (const f of [ben, cat, dan]) w.hurt('bellwether', f.me, 20);
   w.beat('bellwether', ada.me);
-  expect(has([...all(), dan], 'storm_pearl')).toEqual([1, 1, 1, 0]);
+  expect(has([...all(), dan], 'storm_pearl')).toEqual([1, 1, 1, 1]);
   const stages = (...friends: Friend[]) => friends.map(f => mendStage(adventure, f.me));
   expect(stages(...all(), dan)).toEqual(['ready', 'ready', 'ready', null]);
 

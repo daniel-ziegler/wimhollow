@@ -1,4 +1,4 @@
-// Which rounds of the list were answered, at whatever address, up to when this was made: the line, its round, and whether it felt good. Made by scripts/lab/given.mjs, not by hand.
+// Which rounds of the list were answered, at whatever address, up to when this was made: the line, its round, and whether it felt good. What somebody answers in the chat gets a line here at once, by hand, so that the list doesn't ask it again.
 export const GIVEN: readonly (readonly [id: string, round: number, good: boolean])[] = [
   ['land-answers', 2, false],
   ['wand-elements', 8, false],
@@ -17,7 +17,6 @@ export const GIVEN: readonly (readonly [id: string, round: number, good: boolean
   ['screen-inventory', 0, false],
   ['forked-twig', 2, true],
   ['knightshift', 8, false],
-  ['pandragon', 3, false],
   ['greatbow', 0, false],
   ['acorn-bash', 2, true],
   ['short-tips', 2, true],
@@ -29,4 +28,7 @@ export const GIVEN: readonly (readonly [id: string, round: number, good: boolean
   ['birch-three', 0, true],
   ['swing-rares', 0, true],
   ['world-fires', 2, false],
+  ['pandragon', 4, false],
+  ['boss-stunned', 2, true],
+  ['spots', 0, false],
 ];

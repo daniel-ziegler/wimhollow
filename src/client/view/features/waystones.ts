@@ -5,6 +5,7 @@ import { DISSOLVES, RETURNS } from '../../../rules/features/waystones';
 import { noise } from '../../../rules/forest';
 import { between, clamp } from '../../../rules/numbers';
 import type { Game } from '../../game';
+import { isRidden, takenIn } from '../../steed/ride';
 import { travelsIn } from '../../waystones';
 import { bare, join, put } from '../shapes';
 import { petal, rings, soft, times, toward, type Corner, type Tones } from '../soft';
@@ -96,25 +97,25 @@ const standing = (parts: THREE.BufferGeometry[]) => join(parts.map(s => put(s, [
 class Way extends WimBody {
   private readonly stuffs = [0, 1, 2].map(i => this.stuff(WISPS, i === 1 ? '-.35' : '.6', 11)); private readonly shine = { value: 0 };
   private readonly aura = this.glow(this.group, this.shine); private readonly under = this.onGround();
-  /** k: how far it is, from 0 to 1. */
-  frame(x: number, z: number, k: number, arrives: boolean, now: number) {
-    const time = now / 1000, heart = V(x, 0.62, z), strong = sin(PI * clamp(k)) ** 0.7;
+  /** k: how far it is, from 0 to 1. big: around a rider and their mount. */
+  frame(x: number, z: number, k: number, arrives: boolean, now: number, big: boolean) {
+    const time = now / 1000, heart = V(x, big ? 1.25 : 0.62, z), wide = big ? 2.1 : 1, tall = big ? 1.9 : 1, strong = sin(PI * clamp(k)) ** 0.7;
     this.show(heart, time, 0);
-    this.aura.position.copy(heart); this.aura.scale.setScalar(1.25); this.shine.value = 0.6 * strong;
-    this.under.position.set(x, 0.03, z); this.under.scale.setScalar(0.01 + 1.8 * strong);
+    this.aura.position.copy(heart); this.aura.scale.setScalar(1.25 * wide); this.shine.value = 0.6 * strong;
+    this.under.position.set(x, 0.03, z); this.under.scale.setScalar(0.01 + 1.8 * wide * strong);
     this.stuffs.forEach((stuff, s) => {
       stuff.mesh.position.copy(heart);
       this.pieces(stuff, 14, i => { const starts = 0.05 + 0.5 * own(i + s * 14, 4), t = (k - starts) / 0.45; return arrives ? 1 - t : t; }, (i, f) => {
         const me = i + s * 14, from = (own(me, 1) - 0.5) * 0.5, high = own(me, 2) * 1.1 - 0.55, turn = me * 2.4 + f * 3.4;
-        return { x: from * (1 - f) + (0.18 + 0.75 * f) * cos(turn) * f, y: high + 1.25 * f ** 1.3 + 0.16 * sin(turn) * f };
-      }, (i, f) => ({ size: (0.6 + 0.55 * SIZES[(i + s * 4) % SIZES.length]!) * between(0, 0.15, f) * (1 - 0.6 * f), clear: between(0, 0.1, f) * (1 - between(0.65, 1, f)), long: 0.085, thick: 0.055 }), time);
+        return { x: (from * (1 - f) + (0.18 + 0.75 * f) * cos(turn) * f) * wide, y: high * tall + 1.25 * f ** 1.3 + 0.16 * sin(turn) * f };
+      }, (i, f) => ({ size: (big ? 1.5 : 1) * (0.6 + 0.55 * SIZES[(i + s * 4) % SIZES.length]!) * between(0, 0.15, f) * (1 - 0.6 * f), clear: between(0, 0.1, f) * (1 - between(0.65, 1, f)), long: 0.085, thick: 0.055 }), time);
     });
   }
 }
 function live(game: Game): Scene {
-  const group = new THREE.Group(), travels = travelsIn(game), spare = [new Way()], used = new Map<number, Way>();
+  const group = new THREE.Group(), travels = travelsIn(game), taken = takenIn(game), spare = [new Way()], used = new Map<number, Way>();
   group.add(spare[0]!.group); spare[0]!.group.visible = false;
-  const done = (who: number) => { const way = used.get(who); if (way) { way.group.visible = false; spare.push(way); used.delete(who); } };
+  const done = (who: number) => { taken.delete(who); const way = used.get(who); if (way) { way.group.visible = false; spare.push(way); used.delete(who); } };
   return {
     group, early: true,
     frame(now) {
@@ -124,12 +125,15 @@ function live(game: Game): Scene {
         // Someone who never arrives is just there again.
         if (!person || (arrives ? k >= 1 : k > 2.5)) { travels.delete(who); done(who); continue; }
         // Those who come back are drawn first where they were, until the news of their place is shown.
-        person.pose = { ...person.pose, gone: max(0.001, arrives ? 1 - between(0.3, 1, k) : between(0.22, 0.95, k)), lift: 0.28 * (arrives ? 1 - between(0.4, 1, k) : between(0, 0.9, k)) };
-        person.drawn = 0;
+        const rides = isRidden(game, who), gone = max(0.001, arrives ? 1 - between(0.3, 1, k) : between(0.22, 0.95, k)), lift = 0.28 * (arrives ? 1 - between(0.4, 1, k) : between(0, 0.9, k));
+        // The mount goes with its rider, and its drawing (steed.ts) moves both.
+        if (rides) taken.set(who, { gone, lift, leaves: !arrives }); else { taken.delete(who); person.pose = { ...person.pose, gone, lift }; }
+        // What is in their hand goes to their back before they come apart.
+        person.drawn = arrives ? 0 : Math.min(person.drawn, 1 - between(0, 0.22, k));
         let way = used.get(who);
         if (!way) { used.set(who, way = spare.pop() ?? new Way()); way.begin(); group.add(way.group); }
         way.group.visible = k > 0 && k < 1;
-        if (way.group.visible) way.frame(person.shown.x, person.shown.z, k, arrives, now);
+        if (way.group.visible) way.frame(person.shown.x, person.shown.z, k, arrives, now, rides);
       }
     },
   };

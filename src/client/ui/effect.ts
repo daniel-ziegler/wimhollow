@@ -7,6 +7,7 @@ import type { Target } from '../../rules/clicks';
 import { ELEMENTS, type Element, type Kind, type Tag } from '../../rules/patchwork';
 import { BORROW } from '../../rules/features/buckle';
 import type { Rarity } from '../../rules/chopping';
+import { hands } from '../hands';
 import { RARITY_WORDS } from '../../rules/rare';
 import { TRINKETS } from '../../rules/planters';
 import { BOUNTY } from '../../rules/food';
@@ -15,7 +16,7 @@ import { ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 /** What sets an effect off. nth: every so many hits of the weapon (WORDS.weapon_hit), or as often as something triggers the patch. healed: every so much health that you healed. */
 export type When = keyof typeof WHENS | { readonly nth: number; readonly of?: 'trigger' } | { readonly healed: number } | { readonly stacks: number } /** Which hits of a combo, from 1. */ | { readonly hits: readonly number[]; /** The last of them is the Finisher. */ readonly last?: true } /** The button was held for so many milliseconds. */ | { readonly held: number } /** No friend is within so many tiles. */ | { readonly alone: number; /** For so many milliseconds. */ readonly ms: number };
 export const WHENS = {
-  hit: 'On Hit', finisher: 'Finisher', trigger: 'On Trigger', dash: 'On Dash', shift: 'On Shift', right: 'Right Click', kill: 'On Kill', hurt: 'When Hurt', heal: 'On Heal', fight: 'In Combat', strike_next: 'Next Strike', rush: 'On Kill during Rush', surge: 'On Surge', flit: 'On Flit', burning_kill: 'On Kill of a Burning enemy', dash_hit: 'Dash through an enemy', dash_end: 'End of the dash', use: 'On Use', harvest: 'On Harvest',
+  hit: 'On Hit', finisher: 'Finisher', trigger: 'On Trigger', dash: 'On Dash', shift: 'On Shift', /** Phones have a round button for it. */ get right() { return hands.touch ? 'Weapon Ability' : 'Right Click'; }, kill: 'On Kill', hurt: 'When Hurt', heal: 'On Heal', fight: 'In Combat', strike_next: 'Next Strike', rush: 'On Kill during Rush', surge: 'On Surge', flit: 'On Flit', burning_kill: 'On Kill of a Burning enemy', dash_hit: 'Dash through an enemy', dash_end: 'End of the dash', use: 'On Use', harvest: 'On Harvest',
   no_red: 'Without gear', over: 'Turned over', tap: 'Tapped', was_hit: 'When hit', nobody: 'No friend aimed at', stopped: 'When it stops a hit', sung: 'After Shift', song_run: 'Running Song', song_dance: 'Dancing Song', song_guard: 'Guarding Song', perfect: 'Perfect blow', combo: 'During a Combo', shift_hit: 'On Hit during Rush', passes: 'When an arrow passes a friend', low: 'Below half health', night: 'At night', again: 'Pressed again', marked: 'Next hit on a marked enemy',
 } as const;
 /** Which piece a patch does something to: what its yellow arrows point at, or what lies at its red or green arrow. No line says so in words, because the arrow in front of it has that color. */
@@ -56,7 +57,7 @@ const USES = {
   sews: () => 'sews patches onto your patchwork (key P)', sewable: () => 'needs a Needle to sew it on', bolt: () => 'its first element changes the bolt', marks: () => 'your map shows the place once you have found it', hint: () => 'a crow trades a hint for it', ring: () => 'let go when the ring reaches the gold', light: () => 'press when the light is on the gold',
   binds: () => 'taken in hand, upgrades the weapon you wear: one more patch works on it', bindable: () => 'works once on each silver weapon, the Birch Bow and the Wooden Sickle',
   threads: () => 'taken in hand, sewn into you for good in 3 seconds', after_thread: (n: string) => `you need level ${n} first`,
-  bench: () => 'crafted at a workbench', both: () => 'needs both hands', empty: () => 'nothing in this slot', pendant: () => 'needs a pendant', levels: () => 'level up at a shrine when the ring is full', pocket: (n: string) => `+${n} pocket per level`, shrines: () => 'every shrine is used', quiver: () => 'your bow needs a quiver in this slot', home: (n: string) => `teleports you to the waterfall after you stand still for ${n} s, not while In Combat`, reads: () => 'click it to open the Cooking page', spaces: (n: string) => `+${n} inventory slots`, fits: () => 'fits into something bigger', calls: () => 'calls your Spirit Mount, not while In Combat', river: () => 'place it on the big river in the west, then ride it to the sea', holds: (n: string) => `place it, then grow ${n} ${n.includes('>1<') ? 'plant' : 'plants'} in it`, safe: () => 'enemies ignore it', shades: () => 'place it over a planter, then mushrooms and truffles grow there day and night', framed: () => 'put it on a planter, or two of them on a garden plot', loves: (n: string, what: string) => `${what} grow ${n} faster in it`, corners: (n: string) => `holds ${n} ${n.includes('>1<') ? 'trinket' : 'trinkets'}`, atop: (_: string, what: string) => `goes on top of a ${what}, and a garden plot takes two`,
+  bench: () => 'crafted at a workbench', both: () => 'needs both hands', empty: () => 'nothing in this slot', pendant: () => 'needs a pendant', levels: () => 'level up at a shrine when the ring is full', pocket: (n: string) => `+${n} pocket per level`, shrines: () => 'every shrine is used', quiver: () => 'your bow needs a quiver in this slot', home: (n: string) => `teleports you to the waterfall after you stand still for ${n} s, not while In Combat`, reads: () => `${hands.touch ? 'tap' : 'click'} it to open the Cooking page`, spaces: (n: string) => `+${n} inventory slots`, fits: () => 'fits into something bigger', calls: () => 'calls your Spirit Mount, not while In Combat', river: () => 'place it on the big river in the west, then ride it to the sea', holds: (n: string) => `place it, then grow ${n} ${n.includes('>1<') ? 'plant' : 'plants'} in it`, safe: () => 'enemies ignore it', shades: () => 'place it over a planter, then mushrooms and truffles grow there day and night', framed: () => 'put it on a planter, or two of them on a garden plot', loves: (n: string, what: string) => `${what} grow ${n} faster in it`, corners: (n: string) => `holds ${n} ${n.includes('>1<') ? 'trinket' : 'trinkets'}`, atop: (_: string, what: string) => `goes on top of a ${what}, and a garden plot takes two`,
   woven: () => 'trinkets hang from it', honeyed: (n: string) => `spice: the dish lasts ${n} longer`, bold: (n: string) => `spice: the dish is ${n} stronger`, salts: (n: string) => `add up to ${n} to a dish: it’s more likely to come out tasty or delicious`, salty: () => 'made from spirits you beat. They’re still salty about it', hangs: () => 'hang it on a planter or garden plot with a frame', butterfly: () => 'each harvest also brings fruit from another kind of plant beside it', scares: () => 'raiders leave the plants there alone', golden: () => 'plant it beside a growing plant, which then stays forever', ripens: () => 'put it on a growing plant, which is then ripe at once', only: (_: string, what: string) => `grows only in a planter with a ${what}`, catches: () => 'place it over a garden plot, then rain fills it', mornings: (n: string) => `waters the plot on each of the next ${n} mornings`, sunless: () => 'nothing else grows under it', dark: (_: string, what: string) => `grows only at night without a ${what}`, waters: (n: string) => `waters ${n} times per fill`, fills: () => 'fills at any water', shines: () => 'place it for light at night', wards: () => 'enemies do not spawn where its light falls', sharpens: (_: string, what: string) => `sharpens ${what}`,
   dish: (n: string, what: string) => `cook it with ${n} ${what}`,
   cooks: (n: string) => `place it, then cook ${n} crops into a dish`, breaks: (_: string, what: string, less?: string) => `breaks ${allOf(what, less)}`, cuts: (_: string, what: string, less?: string) => `cuts ${allOf(what, less)}`, breaks_in: (n: string, what: string) => `breaks ${what} in about ${n} seconds`, cuts_in: (n: string, what: string) => `cuts ${what} in about ${n} seconds`, grows: () => `grows in a planter or garden plot`, nothing: () => 'no effect', arrows: () => 'needed to shoot a bow', all_tags: () => 'counts as every Tag',
@@ -398,7 +399,7 @@ function reason(why: Why): string {
   const { name } = ITEMS[why.item];
   switch (why.k) {
     case 'full': return `no room for more patches on the ${name}`;
-    case 'loop': return `no loop there on the ${name}`;
+    case 'loop': return `the ${name} has no place for it there`;
     case 'penalty': return `already a penalty on the ${name}`;
     case 'useless': return `nothing to improve on the ${name}`;
     case 'touches': return `touches a ${name}`;
@@ -407,7 +408,7 @@ function reason(why: Why): string {
     case 'dark': return `a ${name} lies directly above it`;
     case 'calm': return `a ${name} lies in its line`;
     case 'twice': return `another ${name} already does this here`;
-    case 'has': return `the ${name} already has ${why.elements.map(e => ELEMENTALS[e].name).join(' and ')}${why.takenBy?.length ? `. Remove its ${why.takenBy.map(item => ITEMS[item].name).join(' or ')} to use this one` : ''}`;
+    case 'has': return `the ${name} already has ${[...new Set(why.elements)].map(e => ELEMENTALS[e].name).join(' and ')}${why.takenBy?.length ? `. Remove its ${why.takenBy.map(item => ITEMS[item].name).join(' or ')} to use this one` : ''}`;
     case 'lacks': return `no ${why.stats.map(s => STATS[s]).join(', ').replace(/, (?=[^,]*$)/, ' or ')} on the ${name}`;
   }
 }
@@ -417,7 +418,7 @@ export const whyText = (why: Why) => { const fix = remedy(why); return plainOf(`
 function remedy(why: Why): string | null {
   switch (why.k) {
     case 'full': return `Take a patch off the ${ITEMS[why.item].name}, or point it at other gear`;
-    case 'loop': return `Point its arrow into one of the loops on the ${ITEMS[why.item].name}`;
+    case 'loop': return `Point its arrow into one of the places for patches on the ${ITEMS[why.item].name}`;
     case 'penalty': case 'useless': case 'lacks': return 'Point it at other gear';
     case 'touches': case 'another': case 'pointed': case 'dark': case 'calm': case 'twice': return `Move it away from the ${why.k === 'twice' ? 'other one' : ITEMS[why.item].name}`;
     // Which element patch has to go stands in the reason itself.

@@ -1,5 +1,5 @@
 // Which small plants grow where. They're only for looks, so unlike trees they can be changed at any time.
-import { onStairs, SEEN_DOWN } from '../../../rules/divided-land';
+import { onStairs, SEEN_DOWN, type Drop } from '../../../rules/divided-land';
 import { floraAt } from '../areas/flora';
 import { groundOf } from '../areas/things';
 import { chance, CHUNK, noise, type Wild } from '../../../rules/forest';
@@ -32,6 +32,15 @@ export const PLAIN: ReadonlySet<Stamp> = new Set<Stamp>(['fern', 'grass', 'daisy
 export const FIRST_LYING = PLANTS.length - LYING;
 
 export interface Bed { data: Uint16Array<ArrayBuffer>; /** How many to draw for 0, 1, 2... plants on each tile. */ upTo: number[] }
+
+/** Writes the first plants of a bed into what the graphics chip gets, those closest to the camera first. They look the same in any order, but what is hidden behind another one is then left out before its color is worked out, and grass stands so close that this was most of the work. toward: where the camera looks from. */
+export function nearestFirst(data: Uint16Array, count: number, toward: { x: number; z: number }, into: Uint16Array) {
+  const near = new Float64Array(count), far = 65535 * 2;
+  // One number for each: how far back it stands, and behind the point which one it is.
+  for (let i = 0; i < count; i++) near[i] = Math.round(far - data[i * NUMBERS]! * toward.x - data[i * NUMBERS + 1]! * toward.z) + i / count;
+  near.sort();
+  for (let n = 0; n < count; n++) { const from = Math.round((near[n]! % 1) * count) * NUMBERS; for (let k = 0; k < NUMBERS; k++) into[n * NUMBERS + k] = data[from + k]!; }
+}
 
 type Flowers = readonly [kind: PlantKind, color: number, thick: number];
 const MEADOW: readonly Flowers[] = [['lupin', 0, 0.6], ['lupin', 1, 0.6], ['foxglove', 0, 0.5], ['daisy', 0, 0.75], ['daisy', 1, 0.6], ['wild', 0, 0.65], ['wild', 1, 0.65], ['poppy', 0, 0.6], ['iris', 0, 0.4], ['iris', 1, 0.4]];
@@ -139,6 +148,14 @@ function rockFaces(wild: Wild, cx: number, cz: number): (x: number, z: number) =
 }
 /** A rim of a step whose front faces the camera less than this gets a ledge of rocks. */
 export const HIDDEN = 0.12;
+const shown = new WeakMap<readonly Drop[], readonly Drop[]>();
+/** The steps in the land whose stairs are drawn: banks have none, so grass grows there. Always the same list, because `onStairs` keeps what it finds for each. */
+function withStairs(drops: readonly Drop[] | undefined) {
+  if (!drops) return undefined;
+  let list = shown.get(drops);
+  if (!list) shown.set(drops, list = drops.filter(d => !d.bank));
+  return list;
+}
 /** Where the ledge of rocks stands along a rim that is turned away from the camera, see `crest` in coast/drops.ts: 2 on it, 1 close in front of it, where only grass may grow, and 0 elsewhere. */
 function crests(wild: Wild, cx: number, cz: number): (x: number, z: number) => number {
   const west = cx * CHUNK, north = cz * CHUNK, some: { ax: number; az: number; dx: number; dz: number; long: number }[] = [];
@@ -194,7 +211,7 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
     const wide = kind === 'boulder' ? stoneWide(size) * 0.8 : SIZES[kind][0] * (kind === 'grass' ? 0.15 : 0.4), free = (s: Solid) => (s.x - x) ** 2 + (s.z - z) ** 2 > (s.r + wide) ** 2;
     return solids.every(free) && (kind === 'grass' || plain.every(free)) && (kind === 'boulder' || stones.every(free));
   };
-  const pastRim = rockFaces(wild, cx, cz), crest = crests(wild, cx, cz);
+  const pastRim = rockFaces(wild, cx, cz), crest = crests(wild, cx, cz), steps = withStairs(wild.drops);
   let n = 0;
   for (let layer = 0; layer < layers; layer++) {
     yield;
@@ -202,7 +219,7 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
       const { dx, dz, roll, size } = spotOf(t.x, t.z, layer);
       const worn = bareness(t.x + dx, t.z + dz) > 0.5, ring = worn && layer < LEADING ? inRing(t.x + dx, t.z + dz) : null;
       if ((worn && ring === null) || (t.path < 2.2 && !byPath(wild, t.x + dx, t.z + dz, layer))) continue;
-      if (onStairs(wild.drops, t.x + dx, t.z + dz)) continue;
+      if (onStairs(steps, t.x + dx, t.z + dz)) continue;
       const x = t.x + dx, z = t.z + dz, land = wild.coast?.land(x, z) ?? 9;
       let [past, front] = pastRim(x, z);
       if (land < 0.03 - past) { past = 0.03 - land; front = past < 1 ? (land - wild.coast!.land(x + DOWN.x * 0.5, z + DOWN.z * 0.5)) * 2 : 0; }

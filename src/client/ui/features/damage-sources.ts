@@ -1,6 +1,6 @@
 // Where each number over an enemy comes from: your own blow, an ability, an element, a patch or food (rules/features/sources.ts says which).
 // Only your own damage has numbers: those of friends, computer ones too, were only clutter in a fight with four people. The enemy's health bar shows what they do.
-// Every tick has a number of its own, whole and rounded up. Nothing is added up, because that hides the source.
+// Every tick has a number of its own, whole and rounded up. Nothing is added up, because that hides the source, except what Radiance does to one enemy in the same moment (`together`).
 // The game uses `joined`: a number is born white where the blow lands, in the same picture as the flash and the sound, and jumps to the place of its source on a way of its own. Its letters say what it is (damage-letters.ts), without a sign.
 // The others are there to compare in /?test=feel&source=both: a small sign beside the number, only the way it moves, and only a fixed place.
 import { overHeads } from '../over-heads';
@@ -58,6 +58,8 @@ const WAY = { pile: { on: 0.85, aside: 0.2, stays: 0.74, size: 1 }, near: { on: 
 const OLDER = { size: 0.88, seen: 0.72, most: 3, takes: 120 } as const;
 /** In the ways where nothing is pushed a number is in its place this soon, before the next quick blow lands. */
 const QUICK = 160;
+/** What lands on one enemy within so many milliseconds is one moment. */
+const AT_ONCE = 60;
 /** One after the other: so long a number is there at least, and a strong one, before the next takes its place. */
 const TURN = { gone: 130, strong: 330 } as const;
 /** So long a number that this browser guessed waits for the server's word (Harm.guess), and it fades this quickly if none comes. */
@@ -106,6 +108,17 @@ function placeOn({ x0, y0, x, y, rises, waits = 0, hops = 0, thrown, on, takes =
 const thereOn = (path: Path) => (path.waits ?? 0) + (path.thrown ? path.takes ?? THROWN.takes : COMES);
 interface Live { /** So many newer numbers of your blows came on the same enemy, and when the last did. */ older: number; aged: number; /** So much higher it was pushed by a newer number that comes up below it, in points. */ pushed?: { from: number; to: number; at: number }; who: Harm['who']; from: Source; pin: HTMLElement; word: HTMLElement; at: Pin; /** Which part of its enemy's height it is at, and so much above. */ part: number; over: number; path: Path; began: number; w: number; h: number; follows: boolean; stays: number; strong: boolean; /** How much smaller and shorter it is in a crowd. */ less: { size: number; stays: number } | null; /** The size of its letters, in points. */ px: number; much: number; extra: boolean; /** Not said by the server yet. */ guess: boolean; /** Its letters, where they are drawn, and which of their pictures shows. */ drawn?: Drawn; face?: HTMLCanvasElement; shows?: string; moves?: Animation; /** So long before its end it begins to go. */ fades: number }
 
+/** With Radiance everybody whom a blow hits shines on all the others, so each of three enemies took two bites at once, and six small numbers stood over them. What comes from it in the same picture is one number for each enemy. */
+function together(harmed: readonly Harm[]): readonly Harm[] {
+  const shone = new Map<string, Harm>(), all: Harm[] = [];
+  for (const h of harmed) {
+    const key = h.from === 'radiance' && !h.guess ? `${h.by} ${h.who}` : null, had = key === null ? undefined : shone.get(key);
+    if (had) { had.much += h.much; continue; }
+    const one = key === null ? h : { ...h }; all.push(one); if (key !== null) shone.set(key, one);
+  }
+  return all;
+}
+
 export class SourceNumbers {
   private all: Live[] = [];
   /** From 0, a few enemies, to 1, a crowd. Only where numbers are quieter then. */
@@ -118,6 +131,7 @@ export class SourceNumbers {
   private drop(n: Live) { this.app.pin(n.pin, null); n.pin.remove(); }
 
   frame(now: number, harmed: readonly Harm[]) {
+    if (this.all.length || harmed.length) this.measure(now);
     for (const n of this.all) this.follow(n);
     this.all = this.all.filter(n => { if (now < n.began + n.stays) return true; this.drop(n); return false; });
     for (const n of this.all) {
@@ -125,7 +139,7 @@ export class SourceNumbers {
       if (n.drawn) { this.paint(n, now); this.pose(n, now); }
     }
     this.look(harmed, now);
-    for (const h of harmed) {
+    for (const h of together(harmed)) {
       if (h.by === this.app.game.you && !this.settles(h, now)) this.add(h, now);
     }
   }
@@ -295,7 +309,10 @@ export class SourceNumbers {
   /** Makes room for it where others are, also those of an enemy beside it: further up, or further out. */
   private settle(n: Live, now: number) {
     const { path, w } = n, here = this.app.onScreen(n.at), out = path.x < 0 ? -1 : 1;
-    const loose = this.rising(n) && SOURCES.birth !== 'over', others = loose ? [] : this.all.filter(o => now < o.began + o.stays - FADES && !(this.rising(n) && this.rising(o) && o.who === n.who)).map(o => { const at = this.app.onScreen(o.at), p = placeOn(o.path, Math.max(now - o.began, thereOn(o.path))); return { x: at.x + p.x, y: at.y + p.y, w: o.w, h: o.h }; });
+    const loose = this.rising(n) && SOURCES.birth !== 'over', others = this.all.filter(loose
+      // Numbers of one moment, as of three arrows, stand side by side. On top of each other an 18 and a 19 read as 189.
+      ? o => o.who === n.who && this.rising(o) && now - o.began < AT_ONCE
+      : o => now < o.began + o.stays - FADES && !(this.rising(n) && this.rising(o) && o.who === n.who)).map(o => { const at = this.app.onScreen(o.at), p = placeOn(o.path, Math.max(now - o.began, thereOn(o.path))); return { x: at.x + p.x, y: at.y + p.y, w: o.w, h: o.h }; });
     // Nor over your own name, or the "!" of whoever is about to attack.
     const me = this.app.game.position, name = this.app.onScreen({ x: me.x, y: 1.62, z: me.z }), tile = this.tile(n.at);
     others.push({ ...name, w: 44, h: 24 });
@@ -349,8 +366,20 @@ export class SourceNumbers {
       const q = since / THROWN.springs, flat = THROWN.press * Math.cos(q * Math.PI * 1.5) * (1 - q), turn = Math.atan2(path.thrown.y, path.thrown.x);
       shape = ` rotate(${turn.toFixed(3)}rad) scale(${(1 - flat).toFixed(3)}, ${(1 + flat * 0.6).toFixed(3)}) rotate(${(-turn).toFixed(3)}rad)`;
     }
-    word.style.transform = `translate(calc(-50% + ${x.toFixed(1)}px), calc(-50% + ${(y - this.pushOf(n, now)).toFixed(1)}px)) scale(${size.toFixed(3)})${shape}`;
+    word.style.transform = `translate(calc(-50% + ${x.toFixed(1)}px), calc(-50% + ${this.below(n, x, y - this.pushOf(n, now), size).toFixed(1)}px)) scale(${size.toFixed(3)})${shape}`;
     word.style.opacity = (stay * (n.strong ? 1 : this.aged(n, now, OLDER.seen))).toFixed(3);
+  }
+  /** The boss's health at the top of the screen, which hides what goes behind it. Measured now and then, because it comes, goes and changes its size. */
+  private bar: DOMRect | null = null; private measured = -1e9;
+  private measure(now: number) {
+    if (now - this.measured < 400) return;
+    this.measured = now; this.bar = document.querySelector('#boss-bar:not([hidden]), #toad-bar:not([hidden])')?.getBoundingClientRect() ?? null;
+  }
+  /** How high a number may be there, so that it stays below that bar: on a phone held sideways a boss's head is right under it. */
+  private below(n: Live, x: number, y: number, size: number) {
+    const { bar } = this; if (!bar) return y;
+    const at = this.app.onScreen(n.at), px = at.x + x;
+    return px < bar.left - n.w / 2 || px > bar.right + n.w / 2 ? y : Math.max(y, bar.bottom + n.h * size / 2 + 3 - at.y);
   }
   private move(n: Live, now: number) {
     const { word, path, from, stays, strong } = n, waits = path.waits ?? 0, there = waits + COMES, seen = 1;

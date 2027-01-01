@@ -3,7 +3,7 @@
 import { fromMarket, REMEMBERS_AT } from '../../market-place';
 import type { WimLineId } from '../../../rules/wim-lines';
 import { companionOf } from '../../companion';
-import { hearMemory, remembersSoon, waitsToRemember, waitWithMemory } from '../../memory';
+import { hearMemory, remembersSoon, speaksOfMemory, waitsToRemember, waitWithMemory } from '../../memory';
 import { music } from '../../music';
 import { aboveYou } from '../../view/mountain/ground';
 import { holdRain } from '../../view/sky';
@@ -32,6 +32,8 @@ const TOWN = { u: -7.4, tall: 54 } as const, RUINS = { stays: 1000, pace: 750, b
 const SLANT = Math.sin(Math.PI * 40 / 180);
 /** So long after people can move again Wim asks them something, in milliseconds. */
 const ASKS = 2000;
+/** So long after the memory nothing else begins, which leaves time to read that. */
+const LINGERS = 7000;
 const ease = (t: number) => { const s = Math.max(0, Math.min(1, t)); return s * s * (3 - 2 * s); };
 
 export function memoryScene(app: App) {
@@ -90,7 +92,7 @@ export function memoryScene(app: App) {
   };
   const over = () => {
     if (view !== 'you') app.look(null);
-    view = 'you'; asks = performance.now() + ASKS;
+    view = 'you'; asks = performance.now() + ASKS; speaksOfMemory(game, performance.now() + LINGERS);
     runs = false; all.hidden = true; document.body.classList.remove('remembering');
     sounds.ends(); music.rest(false); holdRain(false); skip.blur();
     waitWithMemory(game, null); hearMemory(game, false); wim.awaits = null; waiting = false;
@@ -103,6 +105,8 @@ export function memoryScene(app: App) {
       const since = t - (i === 0 ? 0 : SCENE.song + i * SCENE.each), next = i + 1 < slides.length ? t - SCENE.song - (i + 1) * SCENE.each : 0;
       slide.style.visibility = since >= 0 && next < SCENE.blends ? 'visible' : 'hidden';
       slide.style.opacity = String(i === 0 ? 1 : ease(since / SCENE.blends));
+      // His words are gone before the next picture brings its own, so that two rows never lie over each other.
+      words.style.opacity = i + 1 < slides.length ? String(1 - ease((next + SCENE.words) / SCENE.words)) : '1';
       [...words.children].forEach((row, n) => { (row as HTMLElement).style.opacity = String(ease((since - (i === 0 ? SCENE.song - SCENE.first : 0) - SCENE.first - n * SCENE.second) / SCENE.words)); });
     });
     skip.style.opacity = t < ends ? '' : '0';

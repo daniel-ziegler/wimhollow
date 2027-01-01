@@ -77,7 +77,7 @@ import { usual } from './pace';
 import { thinkHere } from './think';
 import { clock, moment } from './view/sky';
 import { hands } from './hands';
-import { TRAY } from './building';
+import { TRIES_TRAY } from './building';
 
 /** &lag=100: as over a connection where an answer takes so many milliseconds, to see what waits for the server's word. */
 const LAG = Math.min(1000, Math.max(0, Number(query.get('lag')) || 0));
@@ -261,8 +261,8 @@ export class Alone {
     if (this.adventure && TRY.includes('show=rising')) tryRising(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=house')) tryHouse(this.adventure, this.you);
-    if (this.adventure && (TRY.includes('show=furnish') || TRAY)) tryFurnish(this.adventure, this.you);
-    if (this.adventure && TRAY) tryTray(this.adventure, this.you, (['walls', 'doors', 'floors', 'upstairs', 'puzzle'] as const).find(by => new URLSearchParams(location.search).has(by)) ?? null);
+    if (this.adventure && (TRY.includes('show=furnish') || TRIES_TRAY)) tryFurnish(this.adventure, this.you);
+    if (this.adventure && TRIES_TRAY) tryTray(this.adventure, this.you, (['walls', 'doors', 'floors', 'upstairs', 'corners', 'terrace', 'puzzle', 'materials'] as const).find(by => new URLSearchParams(location.search).has(by)) ?? null);
     if (this.adventure && TRY.includes('show=walls')) tryWalls(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=turned')) tryTurned(this.adventure, this.you);
     if (this.adventure && NIGHT) tryNight(this.adventure, this.you, TRY.includes('show=night-yard'));
@@ -346,6 +346,11 @@ export class Alone {
     for (const { item } of sewnBoard(id).pieces) has[item] = (has[item] ?? 0) + 1;
     adventure.give(player, has); wearFeel(adventure, player, sewnFeel(id));
   }
+  /** For films of a mixed group (scripts/crowds.mjs): "others=nightglass_halberd.shadow,ramhorn_bow.wind" says what each of the computer's friends holds, and its element. They have no patches for health, so they fall sooner. */
+  private dressOthers() {
+    const all = query.get('others')?.split(',') ?? [], { adventure } = this;
+    if (adventure) this.helpers?.members.forEach(({ player }, i) => { const [weapon, element] = all[i]?.split('.') ?? [], feel = weapon ? feelOf({ weapon, offhand: null, pendant: 'yellow_pendant', boots: 'leather_boots', joints: {}, turns: element ? [`${element}.weapon`] : [] }) : null; if (feel) wearFeel(adventure, player, feel); });
+  }
   private bring(count: number) {
     if (!this.adventure || !this.helpers) return;
     this.helpers.set(Math.min(5, Math.max(0, Math.floor(count))));
@@ -383,7 +388,7 @@ export class Alone {
         // Allies who play roles, on any page. dress: you wear what your role does too, where the page has no gear of its own.
         else if (m.t === 'ask' && m.feature === 'testing' && 'party' in m.ask) {
           const group = groupOf(m.ask.party), { adventure } = this;
-          this.helpers?.gather(group);
+          this.helpers?.gather(group); this.dressOthers();
           if (adventure && m.ask.dress === true) { if (group) { if (STAGE === null) prepareFeel(adventure, you); wearFeel(adventure, you, feelAs(group)); } else if (CAMPS) dressForCamps(adventure, you, 0); }
           this.plays = group; this.wears = null;
         }

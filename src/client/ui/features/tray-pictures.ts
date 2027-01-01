@@ -37,6 +37,8 @@ function hole(style: Style, cut: Cut): string {
 }
 /** A window by itself, larger than in a wall. */
 const window = (style: Style, cut: Cut) => `<g transform="translate(24 24) scale(1.38) translate(-24 -22.700)">${hole(style, cut)}</g>`;
+/** A beam with two lines of its grain. */
+const beam = (a0: number, a1: number, b0: number, b1: number, [deep, main]: readonly [number, number, number]) => `${box(upright, a0, a1, b0, b1, main)}<g opacity=".45">${stroke([upright(a0 + 0.1, b0 + (b1 - b0) * 0.36), upright(a0 + 0.52, b0 + (b1 - b0) * 0.36)], deep, 0.8)}${stroke([upright(a0 + 0.42, b0 + (b1 - b0) * 0.7), upright(a1 - 0.08, b0 + (b1 - b0) * 0.7)], deep, 0.8)}</g>`;
 function wall(style: Style): string {
   const { wall: kind, tones, trim, base } = LOOKS[style], [, main, pale] = tones[0]!, other = (tones[1] ?? tones[0]!)[1], all: string[] = [], on = upright;
   if (kind === 'bricks' || kind === 'field') for (let i = 0; i < 5; i++) for (const [k, cut] of (i % 2 ? [0, 0.5, 1] : [0, 0.25, 0.75, 1]).entries()) { const next = (i % 2 ? [0, 0.5, 1] : [0, 0.25, 0.75, 1])[k + 1]; if (next) all.push(box(on, cut, next, i / 5, (i + 1) / 5, (i + k) % 3 ? main : pale)); }
@@ -46,7 +48,7 @@ function wall(style: Style): string {
   else if (kind === 'timber') all.push(box(on, 0, 1, 0, 0.88, pale), box(on, 0, 1, 0.55, 0.62, trim[1]), box(on, 0.46, 0.54, 0, 0.88, trim[1]), box(on, 0, 1, 0.88, 1, base[1]));
   else if (kind === 'planks' || kind === 'logs') for (let i = 0; i < 5; i++) all.push(box(on, 0, 1, i / 5, (i + 1) / 5, i % 2 ? main : pale));
   else { for (let i = 0; i < 4; i++) all.push(box(on, i / 4, (i + 1) / 4, 0, 0.85, i % 2 ? other === main ? pale : other : main)); all.push(box(on, 0, 0.45, 0.85, 1, base[1]), box(on, 0.45, 1, 0.85, 1, base[2])); }
-  return [...all, box(on, -0.05, 1.05, -0.12, 0.03, trim[1])].join('');
+  return [...all, beam(-0.05, 1.05, -0.12, 0.03, trim)].join('');
 }
 function leaf(style: Style, cut: Cut): string[] {
   const { door: tones, bar } = LOOKS[style], on = upright, whole = box(on, 0.2, 0.8, 0.05, 1, tones[1]), glass = (b0: number, b1: number) => [box(on, 0.28, 0.72, b0, b1, GLASS), stroke([on(0.5, b0), on(0.5, b1)], bar[1], 1.8)];

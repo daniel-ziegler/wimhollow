@@ -46,6 +46,7 @@ export class Connection {
     // Phones freeze pages in the background, so look at once when the page or the network comes back.
     document.addEventListener('visibilitychange', this.wake);
     window.addEventListener('online', this.wake);
+    window.addEventListener('offline', this.cut);
     this.open();
   }
 
@@ -71,6 +72,7 @@ export class Connection {
     clearTimeout(this.retry);
     document.removeEventListener('visibilitychange', this.wake);
     window.removeEventListener('online', this.wake);
+    window.removeEventListener('offline', this.cut);
     this.socket?.close();
     this.socket = null;
   }
@@ -80,6 +82,9 @@ export class Connection {
     if (this.socket) this.check();
     else { clearTimeout(this.retry); this.open(); }
   };
+
+  /** The network is gone. A socket doesn't notice that by itself, and people would play on for 15 seconds in a world that no longer hears them. */
+  private cut = () => { if (this.socket && !this.stopped) this.lost(0, 'The network went away'); };
 
   private check() {
     const now = performance.now(), pause = now - this.lastCheck;

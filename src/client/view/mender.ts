@@ -1,4 +1,4 @@
-// STAND-IN shapes of the Mender, her statue and her yarn, until her look is chosen. They only show where she is, so nothing of this may be merged.
+// STAND-IN shapes of the Mender, her statue and her yarn, until they are drawn. They only show where she is.
 import * as THREE from 'three';
 /** How tall and how wide from her middle she is, in tiles. */
 export const MENDER = { tall: 2.6, wide: 1.5 } as const;

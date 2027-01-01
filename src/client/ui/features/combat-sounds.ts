@@ -479,7 +479,8 @@ export class FightSounds {
       case 'rush': if (h.kind === 'whirl') { tone(t, 0.35, 260 * p, 620 * p, 0.12, 'triangle'); tone(t + 0.3, 1.8, 600 * p, 300 * p, 0.1, 'triangle'); hiss(t, 1.6, 900, 1500, 0.14, 0.2); break; }
         [980, 1240, 1040, 1320, 1120].forEach((f, i) => tone(t + i * 0.075, 0.065, f * p, f * 1.18, 0.2, 'triangle')); break;
       case 'slash': if (h.kind === 'whirl') { tone(t, 0.4, 1500 * p, 500 * p, 0.2, 'triangle'); hiss(t, 0.35, 3200, 900, 0.3, 0.02); break; }
-        hiss(t + 0.13, 0.13, 1400 * p, 4200, 0.5, 0.04); tone(t, 0.14, 620 * p, 1080, 0.18, 'triangle'); break;
+        // It strikes as soon as this begins, only the cub turns into it a moment longer.
+        hiss(h.kind === 'cub' ? t + 0.02 : t, 0.13, 1400 * p, 4200, 0.5, 0.03); tone(t, 0.14, 620 * p, 1080, 0.18, 'triangle'); break;
       // The Totterstack: three little hops up, a spring for the bounce, and a squeak from the one that flies off.
       case 'gather': [520, 660, 830].forEach((f, i) => tone(t + 0.05 + i * 0.2, 0.09, f * p, f * 1.4, 0.18, 'triangle')); break;
       case 'bounce': tone(t, 0.24, 210 * p, 640, 0.22, 'triangle'); break;
@@ -515,7 +516,7 @@ export class FightSounds {
       // The Moletain: soil that rumbles, a slap with both hands, and a groan when it is dizzy.
       case 'emerge': hiss(t, 0.45, 260, 700, 0.6, 0.1); tone(t, 0.4, 60, 105, 0.5); break;
       case 'dive': hiss(t, 0.5, 700, 200, 0.55, 0.05); tone(t, 0.4, 100, 45, 0.5); break;
-      case 'slap': tone(t + 0.08, 0.36, 130, 34, 1.1); hiss(t + 0.08, 0.2, 900, 200, 0.7, 0.004); break;
+      case 'slap': tone(t + 0.035, 0.36, 130, 34, 1.1); hiss(t + 0.035, 0.2, 900, 200, 0.7, 0.004); break;
       case 'dizzy': tone(t, 0.7, 210 * p, 120, 0.25, 'triangle'); [0, 0.14, 0.28].forEach((d, i) => tone(t + d, 0.12, 1050 + i * 160, 1050 + i * 160, 0.09, 'triangle')); break;
       case 'crag':
         switch (h.sound) {

@@ -10,6 +10,7 @@ import { FRESH_SCREENS } from './fresh-screens';
 import { FRESH_TONIGHT } from './fresh-tonight';
 import { marks, takeMarksIn } from './marks';
 import { ONE_LIST, waitsFor, type Page } from './one-list';
+import { inList, inOrder } from './phone-list';
 import { TEST_LINKS } from './test-links';
 
 const typed = new URLSearchParams(__TRY__ || __LINK__ || location.search);
@@ -31,7 +32,7 @@ function lineOf(): { page: Page; line: Opens } | null {
   if (named) return { page: on!, line: named };
   // The plain links open the first line that waits: of the kind that the link names, or else of all. Gathering and crafting is a place to try things too, so its link stays there.
   if (on === 'craft' || !(test === 'feel' && typed.size === 1) && !on) return null;
-  const done = marks(), waits = ONE_LIST.filter(f => waitsFor(f, done)), first = waits.find(f => f.page === on) ?? waits[0];
+  const done = marks(), waits = inOrder(ONE_LIST.filter(f => inList(f) && waitsFor(f, done))), first = waits.find(f => f.page === on) ?? waits[0];
   typed.delete('item'); chose = true;
   if (!first || first.page === 'feel') { typed.set('test', 'feel'); return null; }
   if (first.page === 'craft') { typed.set('test', first.id); return null; }
@@ -68,6 +69,10 @@ export const TEST: string | null = __TRY__ ? null : given.get('test');
 export const PUZZLE: string | null = given.get('puzzle');
 /** The stage of the game that this page begins at (rules/features/stages.ts), with a menu of all of them: ?stages, or ?stage=canoe. null everywhere else. '' is the first. */
 export const STAGE: string | null = !__TRY__ && TEST === null && (given.has('stages') || given.has('stage')) ? given.get('stage') ?? '' : null;
+/** Whether this page, which plays in the browser alone, still tells how smoothly it runs (speed-watch.ts): what the team tries online, without a name. Never what a program opened. */
+export const TEAMS_SPEED = OURS && !__TRY__ && location.protocol === 'https:' && !navigator.webdriver;
+/** What such a page is called in those reports, where others have the name of their world. */
+export const SPEED_PAGE = (TEST !== null ? `?test=${REST ?? TEST}` : STAGE !== null ? `?stage=${STAGE}` : 'alone').slice(0, 20);
 /** The world for friends that this page opens (friends.ts): ?friends=its-id. null everywhere else. */
 export const FRIENDS: string | null = AS_ALPHA && TEST === null && STAGE === null ? given.get('friends') : null;
 /** Whoever tries something in a saved world goes straight into it: ?alpha&skip. */

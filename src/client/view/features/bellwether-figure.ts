@@ -1,6 +1,6 @@
 // The Bellwether: a huge ram whose fleece is a storm cloud, with a bell around its neck. In tiles, looking along +z.
 import * as THREE from 'three';
-import { slump } from './boss-stunned';
+import { slump, type Crown } from './boss-stunned';
 import type { Core } from './cores';
 import { BOSS } from '../../../rules/features/bosses';
 import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
@@ -83,6 +83,7 @@ export class BellwetherFigure extends BossFigure {
   private storm = 0; private ring = 0; private swing = 0; private speed = 0;
   /** High in the fleece, because the head hides what is lower. */
   get core(): Core { return { on: this.wool, at: [0, 0.75, 0], wide: 1.05, long: 1.35 }; }
+  get crown(): Crown { return { on: this.head, at: [0, 0.2, 0.3], up: 1.2, wide: 0.75 }; }
   constructor(s: Shapes = make()) {
     super();
     this.head.scale.setScalar(HEAD_SIZE);
@@ -142,7 +143,7 @@ export class BellwetherFigure extends BossFigure {
     } else if (act === 'butt') {
       // Down to one side, and up across in one swing, with all of its weight behind it.
       const { lands, lasts } = RAM.butt, back = over(age, 0, lands - 0.18), hit = over(age, lands - 0.17, lands + 0.05), rest = over(age, lands + 0.15, lasts), wind = back * (1 - hit), swung = hit * (1 - rest);
-      neckX += wind * 0.7 - swung * 0.55; neckY = wind * -1 + swung * 1.05; forward = -wind * 0.6 + swung * 0.8; pitch += -wind * 0.06 + swung * 0.12; roll += wind * 0.16 - swung * 0.2; neckZ = neckY * 0.35;
+      neckX += wind * 0.7 - swung * 0.12; neckY = wind * -0.8 + swung * 0.62; forward = -wind * 0.4 + swung * 1.25; pitch += -wind * 0.06 + swung * 0.12; roll += wind * 0.16 - swung * 0.2; neckZ = neckY * 0.35;
       y += Math.sin(over(age, lands - 0.2, lands + 0.12) * Math.PI) * 0.3 - wind * 0.16; tall = -wind * 0.07 + Math.sin(hit * Math.PI) * 0.08; swing[0]! += swung * 0.25 - wind * 0.18; swing[1]! += swung * 0.25 - wind * 0.18;
     } else if (act === 'charge') {
       const again = more.again === true, { goes } = again ? RAM.charge.next : RAM.charge, run = more.runs === true ? 1 : 0, down = over(age, 0, again ? 0.18 : 0.4);
@@ -225,8 +226,9 @@ export class BellwetherFigure extends BossFigure {
     const cos = Math.cos(pitch), sin = Math.sin(pitch);
     this.legs.forEach((l, i) => {
       // On the ground a leg stays below its hip. The more it is lifted, the more it goes along with the body.
-      const hip = HIPS[i]!, s = i % 2 ? 1 : -1, high = Math.max(0.35, hip[1] + Math.min(0, y) * 0.95), up = Math.min(1, Math.max(0, lift[i]!)), tuck = up * (i < 2 ? 0.45 : 0.2);
-      const upY = hip[1] * cos - hip[2] * sin + y, upZ = hip[1] * sin + hip[2] * cos + forward;
+      // Where the body leaves the ground, the leg first stretches and then goes along, so that it never comes out of the fleece.
+      const hip = HIPS[i]!, s = i % 2 ? 1 : -1, upY = hip[1] * cos - hip[2] * sin + y + Math.max(0, lagY) * 0.45, upZ = hip[1] * sin + hip[2] * cos + forward;
+      const high = Math.max(0.35, hip[1] + Math.min(0, y) * 0.95 + Math.min(0.2, Math.max(0, upY - hip[1]))), gap = upY - high, up = Math.min(1, Math.max(0, lift[i]!, gap > 0 ? gap / (gap + 0.08) : 0)), tuck = up * (i < 2 ? 0.45 : 0.2);
       l.position.set(hip[0], high + (upY + up * 0.15 - high) * up, hip[2] + (i < 2 ? forward * 0.4 : 0) + (upZ - hip[2] - (i < 2 ? forward * 0.4 : 0)) * up);
       const left = stays(APART.legs[0] + i * 0.14, APART.legs[1] + i * 0.14); l.scale.set(left, Math.max(0.001, (high / hip[1] * (1 - up) + up) * left), left); l.rotation.set(-swing[i]! - tuck + pitch * up * 0.6, 0, s * (spread + low * 0.42));
     });

@@ -51,6 +51,16 @@
 #wares .tabs button { min-height: 2.75rem; padding: 0 1.1rem; border: 3px solid var(--ink); border-radius: 1.4rem; background: #2f7f83; color: #fbf3dc; font: 600 1.1rem/1 Fredoka, sans-serif; cursor: pointer; }
 #wares .tabs button[aria-pressed=true] { background: #f5e9d2; color: var(--ink); }
 #wares .tabs b { display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem; margin-left: .4rem; border-radius: 1rem; background: #ffdf86; color: var(--ink); font-size: .95rem; }
+/* They stay at the top, because the list of wares is long. */
+#wares .tabs { position: sticky; top: -.9rem; z-index: 2; margin: 0 -1rem .3rem; padding: .5rem 0; background: var(--l-full, #1f5768); }
+@media (max-width: 400px) { #wares .tabs { gap: .35rem; } #wares .tabs button { padding: 0 .8rem; font-size: 1rem; } }
+/* His name stands beside them on a phone on its side, so that what something costs shows without scrolling. */
+@media (max-height: 559px) and (min-width: 640px) { #wares .in > h2 { float: left; margin: .6rem 0 0 .6rem; } #wares .tabs { margin: 0 0 .5rem; } #wares .tabs button { min-height: 2.5rem; } }
+/* A little tighter there too, so that the button to trade shows whole. */
+@media (max-height: 559px) and (min-width: 640px) {
+  #wares article { gap: .3rem .8rem; padding: .45rem .7rem .6rem; align-content: space-between; } #wares article p { margin: 0; font-size: .84rem; line-height: 1.2; } #wares h3 { font-size: 1.12rem; }
+  #wares .pay { padding-top: .35rem; } #wares .pay button { min-height: 2.5rem; }
+}
 #wares .gift { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .2rem .5rem; margin: 0 0 .7rem; text-align: center; color: #8fd8c4; }
 #wares .gift strong { flex-basis: 100%; color: #fbf3dc; font: 600 1.05rem/1.25 Fredoka, sans-serif; }
 #wares .gift i { display: flex; gap: .25rem; }

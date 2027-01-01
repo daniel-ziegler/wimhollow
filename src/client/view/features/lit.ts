@@ -24,7 +24,7 @@ export class BossLight {
   /** What elements leave on its body. */
   readonly worn = new BossWorn();
   private readonly red: THREE.Mesh[] = []; private readonly flashes: THREE.Mesh[] = [];
-  private readonly flash = inkFlash(0xfff8e4); /** How white it is now. */ white = 0; private readonly outline = inkHalo(0xe0322e, 4.9);
+  /** What lights it up when it is hit. */ readonly flash = inkFlash(0xfff8e4); /** How white it is now. */ white = 0; private readonly outline = inkHalo(0xe0322e, 4.9);
   /** Milliseconds since the last blow, and how strong it was. */
   private since = 1e9; private strong = 0; private bright = 0; /** Since your own last one, which is the only bright kind. */ private yours = 1e9;
   /** clear: for a part of see-through light, which has a paint of its own (spirit-light.ts). It gets everything but its color and its ink line. */
@@ -44,7 +44,7 @@ export class BossLight {
   /** Goes on while the picture holds still. Its outline is white for a moment too, which shows behind trees. */
   shine(ms: number) {
     this.since += ms; this.yours += ms;
-    const white = this.white = Math.max(0, 1 - (this.since / (150 + 60 * this.strong)) ** 3) * this.bright;
+    const white = this.white = Math.max(0, 1 - (this.since / ((150 + 60 * this.strong) * (legible.big ? BIG_BOSS.snap : 1))) ** 3) * this.bright;
     this.flash.uniforms.uFlash!.value = white;
     for (const m of this.flashes) m.visible = white > 0.01;
     this.outline.uniforms.uColor!.value.copy(RED).lerp(WHITE, white);
