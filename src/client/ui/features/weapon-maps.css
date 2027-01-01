@@ -143,5 +143,8 @@
   #weapon-maps#weapon-maps .mount h3 { font-size: 1.15rem; }
   #weapon-maps header > img { width: 3rem; height: 3rem; }
   #weapon-maps#weapon-maps .foot:has(> .buy) > .pairs { flex: 1 0 100%; justify-content: space-between; }
+  #weapon-maps#weapon-maps .foot:has(> .buy) > .pairs li { display: grid; grid-template-columns: auto auto; gap: 0 .3rem; line-height: 1.1; }
+  #weapon-maps#weapon-maps .foot:has(> .buy) > .pairs li span { display: block; font-size: .74rem; }
+  #weapon-maps .foot > .pairs li span > * { display: none; }
   #weapon-maps#weapon-maps .foot:has(> .pairs) > .buy { flex: 1; }
 }
