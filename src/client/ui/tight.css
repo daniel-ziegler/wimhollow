@@ -63,3 +63,5 @@ body:is(.at-pot, .at-table) #hud .ability { visibility: hidden; }
 @media (max-width: 660px) { #hud.one-bar #write-note { bottom: max(9.9rem, calc(env(safe-area-inset-bottom) + 9.6rem)); } #hud.one-bar.unfolds #write-note, #hud:has(:is(#weapon-maps, #wares):not([hidden])) #write-note { visibility: hidden; } }
 /* Where a card and what somebody just picked up would share a place, the card stands above it. */
 @media (max-width: 1250px) { #hud:has(.unfold) #moments { transition: bottom .2s; } #hud:has(.unfold) #gathered:has(> p) #moments { bottom: calc(100% + .35rem); } }
+/* On a phone the tools have that corner, so a card stands above them. */
+@media (max-width: 660px) { #hud:has(.unfold):has(.kit .slot:not(.bare)):not(.unfolds) #moments { bottom: 62px; } #hud:has(.unfold):has(.kit .slot:not(.bare)):not(.unfolds) #gathered:has(> p) #moments { bottom: max(62px, 100% + .35rem); } }

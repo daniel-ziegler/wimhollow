@@ -121,3 +121,5 @@
 #weapon-maps .tells .is { margin: .2rem 0 0; font-size: 1.05rem; }
 /* Beside the way back on a phone. */
 #weapon-maps .tells .says { margin: .2rem 2.6rem .7rem 0; font-size: 1.05rem; color: #7a5130; }
+/* On a small phone what the weapon does gets the room. */
+@media (max-width: 639px) and (max-height: 700px) { #weapon-maps .in > .sub { display: none; } #weapon-maps h2 { margin-bottom: .5rem; } #weapon-maps .tells { padding-block: .55rem; } #weapon-maps .foot { padding: .4rem 1rem .7rem; } #weapon-maps .foot li { min-height: 0; } #weapon-maps .foot .buy { margin-top: .45rem; } }

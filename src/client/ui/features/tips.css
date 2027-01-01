@@ -6,5 +6,7 @@
 @keyframes tip-in { from { opacity: 0; transform: translateY(-.6rem); } }
 @media (max-width: 1100px) { #tip-line { max-width: min(26rem, 100vw - 26rem); } }
 @media (max-width: 740px) { #tip-line { top: var(--below, 12rem); max-width: calc(100vw - 2rem); font-size: .9rem; } }
+/* The round buttons for fingers stand at the right. */
+@media (max-width: 660px) and (min-height: 501px) { :where(.by-touch) #tip-line { left: 1rem; translate: none; max-width: calc(100vw - 7.4rem); } }
 @media (min-width: 741px) { #hud:has(#tip-line:not([hidden])) #hovered { top: var(--tip-ends, 5rem); } }
 @media (prefers-reduced-motion: reduce) { #tip-line { animation: none; } }
