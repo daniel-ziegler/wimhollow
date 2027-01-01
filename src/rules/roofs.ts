@@ -97,6 +97,8 @@ export function fallsTo(away: readonly number[]): number | null {
 }
 /** The same for a tile of a roof that stands. */
 export const fallOf = (roofs: Roofs, roof: Tile) => fallsTo([...roofWord(roofs, roof).slice(0, 9)].map(c => parseInt(c, 36)));
+/** Which way what stands on a tile looks, down the slope, in eighths of a turn from 0 to 7. On a ridge or a corner it goes by the tile. */
+export const facingOf = (roofs: Roofs, roof: Tile): number => ((Math.round((wayOf(roof) + (fallOf(roofs, roof) ?? 0)) / (Math.PI / 4)) % 8) + 8) % 8;
 /** Every tile that hangs together with one of these. */
 export function whole(roofs: Roofs, from: Iterable<Thing>, same: (a: Thing, b: Thing) => boolean = () => true): Set<Thing> {
   const found = new Set(from), todo = [...found], left = new Set(roofs.at.values());
