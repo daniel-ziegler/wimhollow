@@ -569,6 +569,8 @@ export class ForestView implements LandView {
       if (thing.kind === 'hideaway' && thing.state.look === 'log') { yield* logCovers(thing); continue; }
       // The leaves that lead to the old spirit lie on top of the grass: no blade or flower stands in one, or in front of it on the screen.
       if (thing.kind === 'leaf_patch') { for (const down of [0, 0.75]) yield { x: thing.x + down * 0.6691, z: thing.z + down * 0.7431, r: 0.52 }; continue; }
+      // Nobody is stopped by a boat on the shore, but no grass stands in it.
+      if (thing.kind === 'landmark' && thing.state.look === 'boat') { const way = Number(thing.state.turn ?? 0) * Math.PI / 2; for (const t of [-0.95, -0.35, 0.35, 0.95]) yield { x: thing.x + Math.cos(way) * t, z: thing.z - Math.sin(way) * t, r: 0.7 }; continue; }
       const radius = thingInfo(thing.kind).grid ? 0.6 : thing.kind === 'pickup' ? 0.35 : thing.kind === 'loot' ? 0.6 : solidRadius(thing);
       if (radius > 0) yield { x: thing.x, z: thing.z, r: radius + 0.1 };
     }
