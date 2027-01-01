@@ -18,7 +18,7 @@ import type { Game, Person } from '../game';
 import type { Clear } from '../keep-clear';
 import { fly, shardShape } from '../shards';
 import { TO_CAMERA } from '../mining/rock';
-import { Bits } from '../view/features/bits';
+import { Bits, under } from '../view/features/bits';
 import { BlowSparks, HOT } from '../view/features/blow-sparks';
 import type { Near, Scene } from '../view/features/scene';
 import type { ForestView } from '../view/forest/forest';
@@ -27,6 +27,7 @@ import { Batch } from '../view/ink';
 import { shapeOfItem, soonShown } from '../view/items';
 import { hasGround, heightAt } from '../view/mountain/ground';
 import { aName } from '../ui/a-name';
+import { Fissures } from '../view/features/fissure';
 import type { Panel } from './panel';
 import { WoodSounds } from './sounds';
 import { ABOVE, aimAt, BELOW, biting, falling, flung, lowering, ready, rising, swinging, type Aim } from './swing';
@@ -35,7 +36,23 @@ import { leavesOf, lookOf, LOOKS, Marks, TREE_LOOKS, type TreeLook } from './tre
 
 /** Every time in milliseconds. raise: from carrying the axe to ready. fall: how fast it comes down. bites: how long it stays in the wood. lift: until it is ready again. hangs: how long a tree still stands after the last blow. trusts: how long it waits for the server's word that it falls. */
 /** A Shockwave is seen this long after the server says so, in milliseconds, so that it comes with the blow that sent it. */
-const QUAKE = { comes: 90, /** How long its ring takes to its edge. */ lasts: 420 } as const;
+const QUAKE = { comes: 90, /** How long it takes to its edge. */ lasts: 420, /** How often it throws something up on its way, and on how many ways it goes. */ steps: 9, ways: 7, /** Its cracks: half as wide as they get at the start, how much of each way they cover, and how long until they have closed again. */ crack: { wide: 0.065, covers: 0.66, stays: 1100 } } as const;
+/** Dark enough to count as earth, so that grass flies up with it (bits.ts). */
+const EARTH = [0x8a5f48, 0xb08660, 0x6e4a38];
+/** One way that a Shockwave goes. bends: by how much it turns until its end, in radians. far: how much of the reach it covers. */
+interface Way { readonly dir: number; readonly bends: number; readonly far: number; /** The line of its crack, as far as the ground there is level and dry. */ readonly line: readonly (readonly [number, number])[] }
+const waysOut = (x: number, z: number, reach: number): readonly Way[] => {
+  const first = Math.random() * 7, high = heightAt(x, z), { covers } = QUAKE.crack;
+  return Array.from({ length: QUAKE.ways }, (_, i) => {
+    const dir = first + (i + Math.random() * 0.6) * Math.PI * 2 / QUAKE.ways, bends = (Math.random() - 0.5) * 0.7, far = 0.75 + Math.random() * 0.25, line: [number, number][] = [];
+    for (let k = 0; k <= 12; k++) {
+      const q = k / 12, away = 0.35 + (reach * far * covers - 0.35) * q, a = dir + bends * q + (k && k < 12 ? (Math.random() - 0.5) * 0.3 / away : 0), at = [x + Math.sin(a) * away, z + Math.cos(a) * away] as [number, number];
+      if (under.at?.(...at) === 'water' || Math.abs(heightAt(...at) - high) > 0.05) break;
+      line.push(at);
+    }
+    return { dir, bends, far, line };
+  });
+};
 const FEEL = { raise: 170, fall: 45, bites: 110, lift: 190, hangs: 520, trusts: 1500, /** Off a tree that is too hard: how long the axe touches it, and how long it takes to be back at the side. */ touches: 30, flung: 620 } as const;
 /** How far to each side the light swings, in tiles. */
 const REACH = { quick: 0.78, big: 1.05 } as const;
@@ -92,8 +109,6 @@ interface Slash { at: THREE.Vector3; turn: number; from: number; size: number; c
 const paint = (m: THREE.Mesh, color: number, opacity: number) => { const to = m.material as THREE.MeshBasicMaterial; to.color.set(color); to.opacity = opacity; };
 
 const flat = (shape: THREE.BufferGeometry, color: number, order: number, turn: THREE.Quaternion | null = FACING) => { const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); mesh.renderOrder = order; if (turn) mesh.quaternion.copy(turn); mesh.visible = false; mesh.frustumCulled = false; return mesh; };
-/** A ring on the ground. What stands there hides it. */
-function lying(from: number, to: number, color: number) { const mesh = flat(new THREE.RingGeometry(from, to, 72), color, 3, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)); (mesh.material as THREE.MeshBasicMaterial).depthTest = true; return mesh; }
 function starShape(thin: number) { const s = new THREE.Shape(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = i % 2 ? thin : 1; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } return new THREE.ShapeGeometry(s); }
 function rayShape(count: number) {
   const at: number[] = [], light: number[] = []; for (let i = 0; i < count; i++) { const a = i / count * Math.PI * 2, w = Math.PI / count * (i % 2 ? 0.34 : 0.52); at.push(0, 0, 0, Math.sin(a + w), Math.cos(a + w), 0, Math.sin(a - w), Math.cos(a - w), 0); light.push(1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0); }
@@ -127,8 +142,9 @@ export class Chopping implements Scene {
   private readonly wedges: { at: THREE.Vector3; speed: THREE.Vector3; turn: THREE.Quaternion; axis: THREE.Vector3; age: number; look: TreeLook; size: number; tall: number; floor: number }[] = [];
   private readonly flash = [flat(starShape(0.34), GOLD, 16), flat(starShape(0.3), CREAM, 17)]; private flashed = { at: -1e9, size: 1 };
   private readonly wave = flat(shardShape(), CREAM, 16);
-  /** A Shockwave runs over the ground: a band of light with a thin line of ink at its edge. */
-  private readonly ripples = [lying(0.9, 0.99, CREAM), lying(0.99, 1.01, INK)]; private rolls = { x: 0, z: 0, reach: 1, at: -1e9 };
+  /** The Shockwave that runs over the ground: what it tears up on its way, and the cracks behind it. */
+  private readonly cracks = new Fissures();
+  private rolls = { x: 0, z: 0, reach: 1, at: -1e9, ways: [] as readonly Way[], thrown: 0 };
   private readonly dot = [flat(new THREE.CircleGeometry(0.085, 20), INK, 14), flat(new THREE.CircleGeometry(0.055, 20), CREAM, 15)]; private readonly glint = flat(starShape(0.2), 0xffffff, 16);
   private readonly rays = [0, 1].map(() => { const m = flat(rayShape(9), GOLD, 3); Object.assign(m.material, { depthTest: true, vertexColors: true }); return m; });
   private readonly pillar = [0, 1].map(() => { const m = flat(pillarShape(), GOLD, 2, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(42))); Object.assign(m.material, { depthTest: true, vertexColors: true }); return m; });
@@ -156,7 +172,7 @@ export class Chopping implements Scene {
     this.marks = Object.fromEntries(TREE_LOOKS.map(look => [look, new Marks(look)])) as Record<TreeLook, Marks>;
     this.low.add(this.bits.mesh, this.flecks.mesh);
     soonShown([...WOOD_IDS.flatMap(w => [...Object.keys(givesOf(w, true)) as ItemId[], ...Object.values(FINDS[w])]), 'clover']);
-    this.group.add(this.rings.group, this.low, ...TREE_LOOKS.flatMap(w => this.marks[w].batches.map(b => b.group)), ...this.bars, ...this.cutsShown.flat(), ...this.flash, this.wave, ...this.ripples, ...this.dot, this.glint, ...this.rays, ...this.pillar, ...this.stars);
+    this.group.add(this.cracks.mesh, this.rings.group, this.low, ...TREE_LOOKS.flatMap(w => this.marks[w].batches.map(b => b.group)), ...this.bars, ...this.cutsShown.flat(), ...this.flash, this.wave, ...this.dot, this.glint, ...this.rays, ...this.pillar, ...this.stars);
   }
   onLand(land: ForestView) { this.forest = land; land.bare = this.bare; land.unearthed(this.bare); land.grew = id => this.grow(id); }
 
@@ -217,9 +233,9 @@ export class Chopping implements Scene {
   private quaking() {
     const { quaked, now } = this;
     if (quaked && now >= quaked.at) {
-      const { x, z, reach } = quaked; this.quaked = null; this.rolls = { x, z, reach, at: now };
+      const { x, z, reach } = quaked; this.quaked = null; this.rolls = { x, z, reach, at: now, ways: waysOut(x, z, reach), thrown: 0 };
       this.forest?.gust(x, z, reach + 0.6, (dx, dz, away) => { const k = 15 * (1 - away / (reach + 0.6)) ** 0.5 / Math.max(away, 0.3); return [dx * k, dz * k]; });
-      this.bits.throw('dust', 22, x, z, 0, Math.PI, 4.2, [CREAM, 0xe5cea8], 0.1, 0.4);
+      this.bits.throw('dust', 10, x, z, 0, Math.PI, 3, EARTH, 0.1, 0.4);
     }
     for (const { tree: t } of this.waves.filter(w => now >= w.at)) {
       if (t.state !== 'stands') continue;
@@ -646,7 +662,7 @@ export class Chopping implements Scene {
       const down = t.state !== 'flees' && isCut(this.game.land, t.it.id) && !t.fell && t.waits === null;
       if (!this.shows(t) ? t.state !== 'stands' || down : down) this.drop(t);
     }
-    const any = this.trees.size + this.stumps.size + this.drops.length + this.loose.length > 0 || this.shown !== null || this.cutters.size > 1;
+    const any = this.trees.size + this.stumps.size + this.drops.length + this.loose.length > 0 || this.shown !== null || this.cutters.size > 1 || now - this.rolls.at < QUAKE.crack.stays + 100;
     this.group.visible = any;
     if (!me) return;
     const since = now - this.slow.at, tempo = since < this.slow.takes && !this.calm.matches ? 0.2 : 1;
@@ -826,14 +842,32 @@ export class Chopping implements Scene {
   /** A place beside the middle of a trunk, right and up on the screen, in front of everything. */
   private beside(t: Tree, y: number, u: number, v: number) { return this.anchor(t).add(new THREE.Vector3(0, y, 0)).addScaledVector(TO_CAMERA, 1.4).addScaledVector(RIGHT, u).addScaledVector(HIGHER, v); }
   private bar(at: THREE.Vector3, wide: number, tall: number, color: number, opacity = 1, order = 12, spin = 0) { const m = this.bars[this.barsUsed++]; if (!m) return; m.visible = true; m.position.copy(at); m.scale.set(Math.max(0.001, wide), Math.max(0.001, tall), 1); if (spin) m.quaternion.copy(upright(spin)); else m.quaternion.copy(FACING); m.renderOrder = order; paint(m, color, opacity); }
+  /** The Shockwave goes out like roots, each on its own bent way and not equally far, and throws up earth and grass where it is. */
+  private tearsUp() {
+    const { rolls, now, cracks } = this, goes = (now - rolls.at) / QUAKE.lasts, { wide, stays } = QUAKE.crack, closes = clamp((now - rolls.at - QUAKE.lasts) / (stays - QUAKE.lasts));
+    cracks.begin();
+    if (goes >= 0 && closes < 1) {
+      cracks.mesh.position.y = heightAt(rolls.x, rolls.z);
+      const to = out3(clamp(goes)) * 1.15;
+      for (const { line } of rolls.ways) if (line.length > 2) cracks.split(line, i => { const q = i / (line.length - 1); return wide * clamp((to - q) * 6) * (1 - q * 0.75) * clamp(q * 9 + 0.15) * (i < line.length - 1 ? 1 : 0) * (1 - closes ** 2); }, 0);
+    }
+    cracks.end();
+    if (goes < 0 || rolls.thrown >= QUAKE.steps) return;
+    for (const to = Math.min(QUAKE.steps, Math.ceil(goes * QUAKE.steps)); rolls.thrown < to; rolls.thrown++) {
+      const q = (rolls.thrown + 1) / QUAKE.steps;
+      for (const { dir, bends, far } of rolls.ways) {
+        const away = rolls.reach * far * out3(q), a = dir + bends * q;
+        this.bits.throw('dust', q < 0.5 ? 5 : 4, rolls.x + Math.sin(a) * away, rolls.z + Math.cos(a) * away, a, 0.55, 2.7 - 1.3 * q, EARTH, 0.06, 0.14);
+      }
+    }
+  }
   private drawMarks() {
     const { now, me } = this, t = this.here(); this.barsUsed = 0; for (const m of [...this.bars, ...this.dot, this.glint]) m.visible = false;
     // Not for someone who only walks past.
     if (t && this.links && now > t.grown + 500 && (!me?.walking || now - this.mine.touched < 2500)) this.drawSwing(t);
     const q = (now - this.flashed.at) / 260;
     this.flash.forEach((f, i) => { f.visible = q < 1; f.scale.setScalar(this.flashed.size * (i ? 0.62 : 1) * (q < 0.3 ? 0.6 + q * 1.5 : 1.05 - (q - 0.3) * 1.4)); });
-    const { rolls } = this, goes = (now - rolls.at) / QUAKE.lasts;
-    for (const [i, m] of this.ripples.entries()) { m.visible = goes >= 0 && goes < 1; if (!m.visible) continue; m.position.set(rolls.x, heightAt(rolls.x, rolls.z) + 0.12, rolls.z); m.scale.setScalar(rolls.reach * (0.12 + 0.88 * out3(goes))); paint(m, i ? INK : CREAM, (i ? 0.9 : 0.75) * (1 - goes ** 2)); }
+    this.tearsUp();
     fly(this.wave, (now - this.flashed.at) / 380); this.wave.scale.setScalar(this.flashed.size * 1.7);
     this.cutsShown.forEach((pair, i) => { const s = this.slashes[i], p = s ? (now - s.from) / 300 : 1; pair.forEach((m, k) => { m.visible = !!s && p < 1; if (!s || p >= 1) return; const goes = out3(clamp(p / 0.35)), fades = 1 - clamp((p - 0.35) / 0.65); m.position.copy(s.at); m.quaternion.copy(upright(s.turn)); m.scale.set(s.size * (0.25 + 0.75 * goes), s.size * (0.25 + 0.75 * fades), 1); paint(m, k ? 0xffffff : s.color, Math.min(1, fades * 1.6)); }); });
   }
