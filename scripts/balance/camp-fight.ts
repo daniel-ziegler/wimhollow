@@ -5,6 +5,7 @@ import { FEATURES } from '../../src/rules/features';
 import { healthOf, impsIn, spawnFoe, WEAPONS, type Weapon } from '../../src/rules/features/combat';
 import { grudgesOf } from '../../src/rules/features/grudges';
 import { kindOf, type ImpKind } from '../../src/rules/features/kinds';
+import { fitTo, MOST_FOR, type Place } from '../../src/rules/features/kinds/for-few';
 import { provoke } from '../../src/rules/features/offhands-try';
 import { LANDS } from '../../src/rules/lands';
 import { World } from '../../src/rules/world';
@@ -23,7 +24,7 @@ export const GEAR: Record<string, { pieces: Pieces; late: number }> = { starter:
 
 const COMES = new Set(['wind', 'pounce', 'slash', 'bounce', 'crouch', 'spring', 'snarl', 'snap', 'slap', 'rush', 'blow']);
 export interface Result { seconds: number; /** Of all their health, for each person. */ hurt: number; most: number; /** Of the first of them, all of it. */ health: number }
-export function fight(foes: readonly { kind: ImpKind; rank: number; lasts?: number }[], people: number, pieces: Pieces, seed: number, skill = 0.6): Result {
+export function fight(foes: readonly { kind: ImpKind; rank: number; lasts?: number }[], people: number, pieces: Pieces, seed: number, skill = 0.6, /** What they are made easier as for one or two people (kinds/for-few.ts). */ made: Place | null = null): Result {
   let now = 1e12, most = 0, seconds = 150;
   const luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), world = new World(OPEN as never), { spawn } = OPEN;
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: luck, ...quiet() } as never, true, true);
@@ -37,8 +38,9 @@ export function fight(foes: readonly { kind: ImpKind; rank: number; lasts?: numb
     return { p, seq: 0, had: healthOf(adventure, p).health, states: new Map<number, string>(), sees: new Map<number, boolean>(), dash: 0, dashAt: 0 };
   });
   // The one in front notices them first, and the others come along.
-  foes.forEach(({ kind, rank, lasts }, i) => {
+  foes.slice(0, made === 'strong' ? MOST_FOR.strong[people] : undefined).forEach(({ kind, rank, lasts }, i) => {
     const a = i * 2.4, foe = spawnFoe(adventure, kind, spawn.x + 5 + Math.sin(a) * (i ? 2 : 0), spawn.z + Math.cos(a) * (i ? 2 : 0), null, rank, lasts), who = bots[i % people]!.p;
+    if (foe && made) fitTo(foe, made, Math.min(3, people));
     if (foe) { foe.hitBy.add(adventure.key(who)); grudgesOf(adventure).add(who, foe.id, 1); }
   });
   for (let t = 0; t < 150_000; t += STEP_MS) {
