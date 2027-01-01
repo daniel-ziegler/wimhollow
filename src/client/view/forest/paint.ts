@@ -259,12 +259,14 @@ ${SAND}
         c = banked(c, p, vAt.y, stroke);
 #endif
         if (sandy(p) > -2.) { float rag = sandy(p) + stroke*.35 + (ns(p*1.9) - .5)*.8; c = mix(c, sand(p, min(edge, shore*1.3 + edge*.4)), smoothstep(-.04, .04, rag)); }
-        // Rain makes earth darker and richer, and grass a little. Puddles are shallow water with the gray sky in it: the ground gets darker toward them, grass reaches into their edge, and then come a pale line and two flat tones.
+        // Rain makes earth darker and richer, and grass a little. A puddle is shallow: the wet ground shows through it, most of all along its edge, and the gray sky lies on its middle. Grass reaches into its edge, and a pale glint only catches it here and there.
         if (uWet > 0.) { c = mix(c, c*mix(vec3(.93, .96, .97), vec3(.66, .62, .66), dirt.a), uWet);
-          float pool = puddle(p) + (ns(p*3.1) - .5)*.07 + (stroke*.26 + (ns(vec2(q.x*9., q.y*2.)) - .5)*.16)*(1. - dirt.a); if (pool > -.2) { vec2 v = vec2(q.x, q.y*1.55); float gleam = ns(v*vec2(1.3, 6.) + vec2(uTime*.1, uTime*.06));
-            c *= mix(vec3(1.), dusk ? vec3(.74, .74, .8) : vec3(.6, .64, .6), smoothstep(-.2, -.02, pool));
-            vec3 w = mix(mix(uWater[dusk ? 5 : 0], vec3(.36, .52, .6), .45), mix(uWater[dusk ? 6 : 1], vec3(.2, .36, .46), .4), smoothstep(.13, .17, pool + (ns(p*1.7) - .5)*.12)); w = mix(w, vec3(.62, .77, .82), smoothstep(.66, .7, gleam)*.55); w = shining(w, p);
-            c = mix(c, mix(w, uWater[dusk ? 9 : 4], smoothstep(.022, .008, abs(pool - .035))*mix(.45, .75, dirt.a)), smoothstep(-.005, .008, pool)); } }
+          float pool = puddle(p) + (ns(p*3.1) - .5)*.07 + (stroke*.26 + (ns(vec2(q.x*9., q.y*2.)) - .5)*.16)*(1. - dirt.a); if (pool > -.2) { float bend = ns(p*1.7), patchy = ns(p*2.3 + 31.); vec2 v = vec2(q.x, q.y*1.55 + (bend - .5)*.35);
+            float gleam = ns(v*vec2(1.3, 4.5) + vec2(uTime*.1, uTime*.06)), lap = pool + (bend - .5)*.2, mid = smoothstep(.1, .13, lap), deep = smoothstep(.27, .3, lap);
+            c *= mix(vec3(1.), vec3(.8, .8, .84), smoothstep(-.14, -.1, pool + (patchy - .5)*.16)); vec3 bed = c*vec3(.72, .76, .84);
+            vec3 w = mix(mix(uWater[dusk ? 5 : 0], vec3(.44, .55, .66), .7), mix(uWater[dusk ? 6 : 1], vec3(.3, .42, .55), .65), deep); w = mix(w, vec3(.62, .77, .82), smoothstep(.62, .68, gleam)*smoothstep(.06, .2, pool)*.4); w = shining(w, p);
+            w = mix(bed, w, .24 + .2*mid + .18*deep); w = mix(w, uWater[dusk ? 9 : 4], smoothstep(.018, .006, abs(pool - .03))*smoothstep(.5, .62, patchy)*.5);
+            c = mix(c, w, smoothstep(-.005, .008, pool)); } }
         c = lit(c, s);
         // The path's stones have their light painted on, as the big rocks do. In the Hollow they are pale moonstone, which Becca chose, so that the path stands out from the purple. Each stone changes as a whole.
         if (stony(p) > .02) { vec4 stone = slab(p); if (hollow(slabMiddle) > .5) stone.rgb = dot(stone.rgb, vec3(.3, .6, .1))*(stone.g > stone.r*1.08 ? vec3(.4, 1.2, 1.05) : vec3(1.3, 1.21, 1.5)); c = c*(1. - stone.a) + stone.rgb*mix(min(uShade/uSun, 1.), vec3(1.), s); }
