@@ -59,7 +59,7 @@
     "balance:stuns": "node scripts/balance/run.mjs --stuns",
     "balance:elites": "node scripts/balance/run.mjs --elites",
     "notes": "node scripts/notes.mjs",
-    "lab": "node scripts/lab/join.mjs",
+    "lab:waiting": "NODE_USE_ENV_PROXY=1 node scripts/lab/waiting.mjs",
     "lab:opens": "node scripts/lab/opens.mjs",
     "prepare": "node scripts/lab/hook.mjs",
     "speeds": "node scripts/speeds.mjs",

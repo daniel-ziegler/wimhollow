@@ -21,8 +21,12 @@ const all = [
   ...on('feel', fights.filter(isAhead), covers(FRESH)), ...on('camp', FRESH_CAMPS, covers(FRESH_CAMPS)), ...on('feel', fights.filter(f => !isAhead(f)), covers(FRESH)),
   ...on('rest', FRESH_REST, covers(FRESH_REST)), ...on('craft', craft, new Set([...covers(FRESH_REST), ...covers(craft)])), ...on('screens', FRESH_SCREENS, covers(FRESH_SCREENS)), ...on('tonight', FRESH_TONIGHT, new Set()),
 ];
+/** What matters most right now, in this order. It comes before everything else and is the number in the bar, so keep it to about eight. All others stand folded under “More, when you have time”. */
+export const FIRST: readonly string[] = ['quiet-enemies', 'daggers', 'knightshift', 'pandragon', 'damage-sources', 'greatbow', 'crossbow', 'elements-run'];
+export const isFirst = (f: { readonly id: string }) => FIRST.includes(f.id);
 /** In the order of "Next". Of two lines with one id only the newer one is here, or else the first. */
-export const ONE_LIST: readonly Line[] = all.filter((f, i) => !all.some((o, j) => o.id === f.id && ((o.round ?? 0) > (f.round ?? 0) || ((o.round ?? 0) === (f.round ?? 0) && j < i))));
+const once = all.filter((f, i) => !all.some((o, j) => o.id === f.id && ((o.round ?? 0) > (f.round ?? 0) || ((o.round ?? 0) === (f.round ?? 0) && j < i))));
+export const ONE_LIST: readonly Line[] = [...FIRST.flatMap(id => once.filter(f => f.id === id)), ...once.filter(f => !isFirst(f))];
 
 /** The address that opens a line, with the bar asking about it. */
 export const linkOf = ({ id, page }: Pick<Line, 'id' | 'page'>) => (page === 'rest' || page === 'screens' || page === 'tonight' ? `/?test=${page}&item=${id}` : `/?test=${id}`);

@@ -17,6 +17,9 @@ Read this before you hand anything to a person to try. A test link opens the gam
 
 - `/?test=rest`, `/?test=screens` and `/?test=tonight` open the first that waits of their kind, and then the list goes on as always. `/?test=craft` is the page for trying things out.
 - `covers` names other lines that the same answer settles.
+- **A merge into `dev` is in the list about a minute later.** There is no other version to wait for, and nobody has to put anything online.
+- **About eight things come first.** `FIRST` in `client/one-list.ts` names them in order, and they are the number in the bar. All others stand folded under “More, when you have time”. Whoever adds something that matters more takes another one out. A small thing that hardly needs anyone's taste goes into `FINE` in `client/quiet.ts` with its round: it counts as fine, and one line at the end of the list names it.
+- **How many things wait** is what `npm run lab:waiting` says, from the same list and the answers on the server. Never count by hand.
 - **A line asks again only when its `round` goes up.** Do that with every change that needs an answer, and take away `old` and its line in `client/quiet.ts` if it has one. `quiet.ts` has what nobody needs to answer now.
 - **An answer counts on all devices.** The page keeps it in the browser and tells the server (`rules/marks.ts`, `server/mark-save.ts`): only the line and its round, never words. Somebody without a name there counts as Tobias, because nearly everything asks them. `client/given.ts` has what was answered before, and `node scripts/lab/given.mjs answers.json` makes it anew.
 - **Test links at the prototype's address lead there** (`client/old-link.ts`), with the answers of that browser. They stay where they are if a comment still waits to be sent, or with `&own` in the address, which `npm run look --commit` adds by itself to check a merge.
@@ -120,14 +123,14 @@ Give the link as soon as it runs, and go on checking meanwhile. On the task boar
 
 They have `/?test=craft` or `/?test=feel` open the whole time and never need another link. Each round goes like this:
 
-1. **Merge as soon as it runs.** Once `npm run check` passes and you have seen it once, open the pull request to `prototype` and merge it yourself, with `tests: 'running'` on its entry. Don't wait for GitHub's tests. The lab takes over every merge by itself, usually within a few minutes. Something that shouldn't be on `prototype` yet gets the label `lab` on its open pull request instead, and the lab has it all the same.
+1. **Merge as soon as it runs.** Once `npm run check` passes and you have seen it once, open the pull request to `dev` and merge it yourself, with `tests: 'running'` on its entry. Don't wait for GitHub's tests. About a minute later it is in the list.
 2. **Test in the background.** Go on testing after the merge. Fix what you find with another small merge, and take the entry to `tests: 'done'`.
 3. **Tell them to reload the moment it is there.** The page asks every 15 seconds, and "Load the latest" lights up in the bar by itself, with your pull request's title. Look at `/version.json?test=craft` until it has your merge, then say in the chat: "Press Load the latest: …", with what to look at. Never say it earlier. Nothing reloads by itself, and their setup and spot come back.
 4. **Look for their comments every minute or two** while they try things (`docs/notes.md`): `npm run notes`. Answer each at once with `--state working`, and with `--state ready --commit <the merge>` once it is there, so that they see both in the game.
 
 **Before the first round, try the way back once.** Ask them to press N, type "test" and press Enter. If you can read it, all is well. The first time it asks for the family code. While a comment is still on its way, a yellow button at the bottom left says so, and it is sent again by itself. Without the notes key you can't read any: ask for the key at once, and until then ask them to write in the chat.
 
-If a merge isn't there after ten minutes, look at the last run of `lab.yml` on GitHub: "LEFT OUT" in its log says what couldn't be joined and which files are in the way. Join it by hand once with `npm run lab`, or ask the Claude whose change it is.
+If a merge isn't there after ten minutes, compare `/version.json` at the address of `dev` with your commit. Cloudflare's build fails now and then, and the next merge builds again.
 
 ## The list of what to try
 

@@ -13,5 +13,8 @@ knightshift 9, cursor 2, sound-moonwood_lantern 3,
 sound-moonsliver 2, sound-beaten 2, sound-imp 2, sound-hurt 2, sound-dash 0, sound-thorn_sword 0, sound-silver_shield 0, sound-edelweiss_spear 0, sound-storm_staff 0, sound-nightglass_daggers 0, sound-fire 0, sound-lightning 0, sound-life 0, sound-wind 0, sound-shadow 0, sound-radiance 0, sound-shift 0, sound-healed 0, sound-frostfang 0, sound-nightglass_halberd 0, sound-bellringer 0, sound-nightglass_shield 0, sound-ramhorn_bow 0, sound-emberwood_crossbow 0, sound-emberwood_greatbow 0, sound-moonwood_lantern 2, sound-cloud_staff 0, sound-bloom_staff 0, sound-greatsword 0, sound-acorn_maul 0, sound-harvest_sickle 0, sound-acorn_shield 0, sound-willow_bow 0
 `.split(',').map(s => s.trim()));
 
+/** Small things that hardly need anybody's taste. They count as fine until somebody says otherwise, and the list names them in one line at its end. */
+export const FINE: readonly string[] = ['world-fires 3', 'screen-sizes 0', 'screen-dividers 0', 'screen-goals 0', 'cursor 2'];
+
 /** quiet: nobody has to answer it, which is not the same as answered. */
-export const asked = <F extends { readonly id: string; readonly round?: number }>(lines: readonly F[]): readonly (F & { readonly old?: true; readonly quiet?: true })[] => lines.map(f => (QUIET.has(`${f.id} ${f.round ?? 0}`) ? { ...f, old: true, quiet: true } : f));
+export const asked = <F extends { readonly id: string; readonly round?: number }>(lines: readonly F[]): readonly (F & { readonly old?: true; readonly quiet?: true })[] => lines.map(f => (QUIET.has(`${f.id} ${f.round ?? 0}`) || FINE.includes(`${f.id} ${f.round ?? 0}`) ? { ...f, old: true, quiet: true } : f));
