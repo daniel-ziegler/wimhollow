@@ -1,27 +1,31 @@
 // Runs in the page for "npm run stirs" (stirs.mjs): writes down where every part of every creature is in each picture, and finds parts that jump, shake, or come and go at once.
 export function stirsPage() {
-  const all = new Map(), stirs = window.stirs = { on: false, at: 0, camera: null };
+  const all = new Map(), named = new Map(), stirs = window.stirs = { on: false, at: 0, camera: null };
   const inverse = (m, V) => m.clone().invert();
   window.drawnFor = ({ scene, camera }) => {
     stirs.camera = camera; stirs.scene = scene;
     if (!stirs.on) return;
     const now = performance.now(), done = new Set(), imps = [...(window.feelWatch?.fight.imps.values() ?? [])];
     scene.traverse(o => {
-      const places = o.places; if (!places?.nodes || done.has(places)) return;
+      // Joined figures know their parts. Others say who they are in `userData.moves`, and a skin over bones has those in `userData.bones`.
+      const { moves, bones } = o.userData; let { places } = o;
+      if (moves && !named.has(o)) { let joined = false; o.traverse(n => { if (n.places?.nodes) joined = true; }); if (joined) named.set(o, null); }
+      if (moves && named.get(o) !== null) { places = named.get(o); if (!places) { const nodes = bones ?? []; if (!bones) o.traverse(n => { if (n !== o && n.isMesh && !n.isInstancedMesh) nodes.push(n); }); named.set(o, places = { nodes }); } places.shows = places.nodes.map(n => { if (!bones) for (let p = n; p !== o; p = p.parent) if (!p || !p.visible) return 0; return 1; }); }
+      if (!places?.nodes || done.has(places)) return;
       done.add(places);
-      const figure = o.parent; let shown = true; for (let p = figure; p; p = p.parent) if (!p.visible) shown = false;
+      const figure = moves && named.get(o) ? o : o.parent; let shown = true; for (let p = figure; p; p = p.parent) if (!p.visible) shown = false;
       if (!shown) return;
       const root = figure.matrixWorld.elements; let of = all.get(places);
       if (!of) {
         const boss = window.feelWatch?.fight.boss, imp = imps.map(i => [Math.hypot(i.x - root[12], i.z - root[14]), i]).sort((a, b) => a[0] - b[0])[0];
         // Three corners of each part, in its own space.
         const corners = places.nodes.map(n => { const g = n.geometry; if (!g?.attributes?.position) return null; if (!g.boundingBox) g.computeBoundingBox(); const { min, max } = g.boundingBox; return [[min.x, min.y, min.z], [max.x, max.y, min.z], [min.x, max.y, max.z]]; });
-        all.set(places, of = { figure, id: imp && imp[0] < 1.2 ? imp[1].id : null, kind: imp && imp[0] < 1.2 ? imp[1].kind : boss && Math.hypot(boss.x - root[12], boss.z - root[14]) < 1 ? boss.name : '', name: figure.name || '', corners, names: places.nodes.map(n => { const way = []; for (let p = n; p && p !== figure; p = p.parent) way.unshift(p.name || p.parent.children.indexOf(p)); return way.join('/'); }), seen: [] });
+        all.set(places, of = { figure, id: imp && imp[0] < 1.2 ? imp[1].id : null, kind: imp && imp[0] < 1.2 ? imp[1].kind : boss && Math.hypot(boss.x - root[12], boss.z - root[14]) < 1 ? boss.name : '', name: moves || figure.userData.moves || figure.parent?.userData.moves || figure.name || '', corners, names: places.nodes.map(n => { const way = []; for (let p = n; p && p !== figure; p = p.parent) way.unshift(p.name || (p.parent?.children.indexOf(p) ?? 0)); return way.join('/'); }), seen: [] });
       }
       const imp = of.id === null ? null : window.feelWatch.fight.imps.get(of.id), back = inverse(figure.matrixWorld);
       const parts = new Float32Array(places.nodes.length * 9), m = back.clone();
       places.nodes.forEach((n, i) => {
-        m.multiplyMatrices(back, n.matrixWorld); const e = m.elements, c = of.corners[i] ?? [[0, 0, 0], [0.2 / (Math.hypot(e[0], e[1], e[2]) || 1), 0, 0], [0, 0.2 / (Math.hypot(e[4], e[5], e[6]) || 1), 0]];
+        if (bones) m.copy(n.matrixWorld); else m.multiplyMatrices(back, n.matrixWorld); const e = m.elements, c = of.corners[i] ?? [[0, 0, 0], [0.2 / (Math.hypot(e[0], e[1], e[2]) || 1), 0, 0], [0, 0.2 / (Math.hypot(e[4], e[5], e[6]) || 1), 0]];
         // In the figure's own space, but as large as in the world.
         const big = Math.hypot(root[0], root[1], root[2]);
         for (let k = 0; k < 3; k++) { const [x, y, z] = c[k]; for (let a = 0; a < 3; a++) parts[i * 9 + k * 3 + a] = (e[a] * x + e[4 + a] * y + e[8 + a] * z + e[12 + a]) * big; }
