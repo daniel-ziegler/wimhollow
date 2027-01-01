@@ -10,9 +10,10 @@ on:
     types: [opened, synchronize, reopened, edited]
 permissions:
   contents: read
-# A newer push to a pull request stops the run of the one before. After a merge every run goes to its end.
+# A newer push to a pull request stops the run of the one before. After a merge to main or prototype every run goes to its end.
+# dev gets many merges in a few minutes, and only 20 machines run at once: there one run always finishes, and only the newest commit waits for it. The ones between show as cancelled.
 concurrency:
-  group: check-${{ github.event.pull_request.number || github.sha }}
+  group: check-${{ github.event.pull_request.number || (github.ref == 'refs/heads/dev' && 'dev') || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   tests:
