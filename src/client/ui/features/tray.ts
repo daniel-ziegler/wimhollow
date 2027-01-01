@@ -103,7 +103,7 @@ export function startTray(app: App) {
   document.getElementById('hud')!.append(box);
   const q = <E extends HTMLElement>(what: string) => box.querySelector<E>(what)!, list = q('.cards'), cards = drawnIn(list), shapes = q('.forms'), look = q('.look'), search = q<HTMLInputElement>('input'), style = q<HTMLSelectElement>('select'), dial = q('.dial');
   let tab: Tab = 'walls', recent: Id[] = [], begun = false, dialed = '', shaped = '', looked = '';
-  /** The designs show only until one is picked, because they lie over the ground that people build on. */
+  /** Whether the designs show. They come by themselves with another door or window in hand, and only until one is picked or they are closed, because they lie over the ground that people build on. */
   let picking = false;
 
   trayTips(box);
@@ -126,6 +126,7 @@ export function startTray(app: App) {
   const refuse = (id: Id) => { const card = list.querySelector<HTMLElement>(`[data-id="${id}"]`); card?.classList.remove('no'); void card?.offsetWidth; card?.classList.add('no'); };
   function useWand(id: Exclude<Id, PieceId> | null) { if (furnishing.out) hand().stop(); wand.start(); held = id; wand.tool = id ? toolOf(id) : 'take'; wand.finish = id ? finishOf(id) : PLAIN; wand.draw(); }
   function choose(id: Id) {
+    const before = chosen();
     if (isPieceId(id)) {
       if (furnishing.held?.piece === id && !furnishing.held.from) { hand().drop(); return; }
       if (!hand().canMake(id)) { refuse(id); return; }
@@ -135,6 +136,7 @@ export function startTray(app: App) {
     if (tab !== 'recent') recent = [id, ...recent.filter(other => other !== id)].slice(0, RECENT); else if (!recent.includes(id)) recent.push(id);
     // It would lie over the ground that people now want to build on.
     box.classList.remove('tall');
+    picking = id !== before && isHouse(id) && ['door', 'window'].includes(read(id).what);
     draw();
     list.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
