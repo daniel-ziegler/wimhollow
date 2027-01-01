@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { clamp, mix, smooth } from '../../rules/numbers';
 import { tuned } from '../tune';
 import type { FlameBox } from '../view/flame-box';
-import { fades, fewer, share } from '../others';
+import { legible, YOU } from '../legible';
+import { fades, fewer, inFight, share } from '../others';
 import { aboveYou } from '../view/mountain/ground';
 import type { FlyingRow } from '../view/wind/wind';
 import type { Element } from './look';
@@ -147,7 +148,7 @@ export class FlyingSlashes {
         rows.push({ edge: new THREE.Vector3(x, aboveYou(x, z) + ROUND.high, z), inner: new THREE.Vector3(x2, aboveYou(x2, z2) + ROUND.high, z2), gone: s * r.far });
       }
       // Leaves would hardly show as a thin line on grass. So sprouts come up all around, just behind the front.
-      if (e === 'life') for (const many = Math.round(r.far * SPROUTS); r.grown < many && t > RINGS.runs * (0.45 + 0.5 * r.grown / many); r.grown++) {
+      if (e === 'life') for (const many = Math.round(r.far * SPROUTS * (legible.you && inFight() ? YOU.sprouts : 1)); r.grown < many && t > RINGS.runs * (0.45 + 0.5 * r.grown / many); r.grown++) {
         const a = r.turn + r.grown * 2.4, out = r.far * (0.8 + 0.12 * Math.sin(r.grown * 5)); this.grows(new THREE.Vector3(r.x + Math.sin(a) * out, 0, r.z + Math.cos(a) * out));
       }
       let key = this.keys.get(r); if (!key) this.keys.set(r, key = r.es.map(() => ({}))); this.show(key[nth]!, e, rows, radius - ROUND.from, over, null, now);
