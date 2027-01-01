@@ -270,8 +270,8 @@ ${SAND}
             w = mix(bed, w, .24 + .2*mid + .18*deep); w = mix(w, uWater[dusk ? 9 : 4], smoothstep(.018, .006, abs(pool - .03))*smoothstep(.5, .62, patchy)*.5);
             c = mix(c, w, smoothstep(-.005, .008, pool)); } }
         c = lit(c, s);
-        // The path's stones have their light painted on, as the big rocks do. In the Hollow they are pale moonstone, which Becca chose, so that the path stands out from the purple. Each stone changes as a whole.
-        if (stony(p) > .02) { vec4 stone = slab(p); if (hollow(slabMiddle) > .5) stone.rgb = dot(stone.rgb, vec3(.3, .6, .1))*(stone.g > stone.r*1.08 ? vec3(.4, 1.2, 1.05) : vec3(1.3, 1.21, 1.5)); c = c*(1. - stone.a) + stone.rgb*mix(min(uShade/uSun, 1.), vec3(1.), s); }
+        // The path's stones have their light painted on, as the big rocks do. Under the orange sun of the evening their shade would be a bright blue, so most of that color fades. In the Hollow they are pale moonstone, which Becca chose, so that the path stands out from the purple. Each stone changes as a whole.
+        if (stony(p) > .02) { vec4 stone = slab(p); if (hollow(slabMiddle) > .5) stone.rgb = dot(stone.rgb, vec3(.3, .6, .1))*(stone.g > stone.r*1.08 ? vec3(.4, 1.2, 1.05) : vec3(1.3, 1.21, 1.5)); vec3 shade = min(uShade/uSun, 1.); shade = mix(shade, vec3(dot(shade, vec3(.3, .6, .1))), smoothstep(0., .5, uDark)*.75); c = c*(1. - stone.a) + stone.rgb*mix(shade, vec3(1.), s); }
         o = shown(inMist(inLight(c, k), mist)); }`, false, { ...UNMARKED, ...extra });
   const plants = (extra?: THREE.ShaderMaterialParameters) => make(/* glsl */`
       const int SHORE = ${PLANTS.indexOf('boulder')}; const float SHORES = ${SHORE.length}.; in vec4 aPlant; uniform vec3 uLeaf[${PLANTS.length}], uPetal[${PLANTS.length * 3}]; uniform vec2 uSize[${PLANTS.length}], uCell[${PLANTS.length}], uFootCell[3]; uniform sampler2D uTread; ${KINDLED_GLSL}${RISEN_GLSL} flat out vec4 vKindle; uniform vec3 uBeds[${MOST_BEDS}], uFoot[${PLANTS.length}];

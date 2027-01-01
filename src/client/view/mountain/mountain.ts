@@ -65,7 +65,9 @@ bool inForest(float u, float v, vec3 at) { return v > brink(u) && at.z > ${n(FOR
 /** How much the clouds cover the first part of the mountain near the sides of its pictures. Its land goes on past them, and the areas beside it reach under its right side. */
 float sideMist(vec2 at) { float edge = min(at.x - ${n(left)}, ${n(right - BESIDE)} - at.x), high = ${n(top)} + at.y*${n(SIN)}; return 1. - smoothstep(0., .35, min(edge/4., high/2.5) - ns(at*vec2(.3, .8))*.55); }
 /** Colors of a picture in the light of the day. By day they are as they were painted. */
-vec3 lit(vec3 c, vec3 at) { if (uDark <= 0.) return c; vec3 l = mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.0405, c)); return screen(mountainLight(l, lightOnLand(at))); }`;
+// Slate is blue already. In the blue light of the night it would turn into a strong royal blue, unlike any other stone, so its own color fades first.
+vec3 slate(vec3 c, vec3 k) { float gray = dot(c, vec3(.3, .6, .1)), blue = (c.b - max(c.r, c.g))/max(c.b, .001); return mix(c, vec3(gray*1.15), smoothstep(.2, .6, blue)*(1. - smoothstep(.12, .4, gray))*smoothstep(0., .4, k.b - k.r)*.75); }
+vec3 lit(vec3 c, vec3 at) { if (uDark <= 0.) return c; vec3 l = mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.0405, c)), k = lightOnLand(at); return screen(mountainLight(slate(l, k), k)); }`;
 
 /** The grass up here is a little bluer than in the forest. Only what is green in the picture changes, and not the trees and flowers. */
 export const COOL = /* glsl */`vec3 cool(vec3 c) { float green = smoothstep(.02, .14, c.g - max(c.r, c.b)); return mix(c, vec3(c.r*.80, c.g*.965, c.b + (c.g - c.b)*.34), green); }`;
