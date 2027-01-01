@@ -174,8 +174,8 @@ function grow(kind: ImpKind, id: TierId | ExtraId, spots: Spots, n: number) {
   made.set(key, shapes);
   [...g.on.keys()].forEach((on, i) => { const shape = shapes[i]; if (shape) on.add(litPart(shape, spots.flash)); });
 }
-/** Makes all of them for a kind ahead of time. */
-export function growAhead(kind: ImpKind, all: readonly Spots[]) { all.forEach((spots, n) => { for (const id of [...TIER_IDS, ...EXTRA_IDS]) grow(kind, id, spots, n); }); }
+/** Makes all of them for a kind ahead of time, one after another. */
+export function* growAhead(kind: ImpKind, all: readonly Spots[]): Generator<void> { for (const [n, spots] of all.entries()) for (const id of [...TIER_IDS, ...EXTRA_IDS]) { grow(kind, id, spots, n); yield; } }
 
 export interface Posture { wide: number; tall: number; lean: number; hop: number }
 /** How it holds itself now: its shape by its size and extras, and how it leans and twitches while it is on its feet. */

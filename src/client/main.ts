@@ -242,7 +242,7 @@ const plays = AS_ALPHA ? new PlayWatch(game, view.renderer.getContext() as WebGL
 /** Everything that goes to the rules passes the recorder. */
 const heard = (to: { send(message: ClientMessage): boolean }) => ({ send(message: ClientMessage) { recorder.say(message); return to.send(message); } });
 
-for (let done = 0; done < 1;) { done = hurry(40); await loading.step('Waking the creatures…', 0.65 + 0.2 * done); }
+for (let done = 0; done < 1;) { done = hurry(100); await loading.step('Waking the creatures…', 0.65 + 0.2 * done); }
 await loading.step('Lighting the fireflies…', 0.92, 2);
 await view.ready(10_000);
 await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 + 0.07 * done, 0.1), 15_000);
