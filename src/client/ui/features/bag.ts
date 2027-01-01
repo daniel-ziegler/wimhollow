@@ -874,7 +874,16 @@ export const bag: StartScreen = app => {
     chest: () => { const at = chest(); return at ? { id: at.id, stacks: shelvesOf(contents(at), byKind, mine()).map(({ item, count, nth }) => ({ item, count, nth, started: takesSpace(item) && count < stackOf(item, mine()) })) } : null; },
     move, wear, takeOff, putIn, takeOut, drop: (item, stack, at) => { if (unfolded && at) putDown(item, stack?.slot ?? null, at, stack); else dropFrom(item, stack); }, wearsAtOnce: item => wearsAtOnce(app, item), chooses, say: text => { note = text; if ((unfolded || belowChest()) && text) app.say(text); }, draw, reads: () => cookbook.show(),
   });
-  let showsBoard = false, upWas = '';
+  let showsBoard = false, upWas = '', up = '';
+  /** Tells whatever makes room for the unfolded inventory how high it is. Only those get it, because on the whole interface the browser would style every part of it again. Phones place nearly everything above the hotbar by it, so there the whole interface has it. */
+  const phone = matchMedia('(max-width: 660px)');
+  const raise = () => {
+    const to = `${hotbar.querySelector<HTMLElement>('.unfolded')?.offsetHeight ?? 0}px`, few = [hotbar, crate, document.getElementById('hint'), document.getElementById('gathered')];
+    up = to;
+    for (const e of phone.matches ? [hud] : few) if (e && e.style.getPropertyValue('--up') !== to) e.style.setProperty('--up', to);
+    for (const e of phone.matches ? few : [hud]) if (e?.style.getPropertyValue('--up')) e.style.removeProperty('--up');
+  };
+  phone.addEventListener('change', () => { if (up) raise(); });
   cookbook.heard = () => { if (open && (page === 'cooking' || page === 'items' || page === 'professions')) draw(); };
   cookbook.show = (at?: DishId) => { if (!open) show(true); page = 'cooking'; shown = null; dish = at ?? 'how'; draw(); };
   function draw() {
@@ -889,7 +898,7 @@ export const bag: StartScreen = app => {
     hud.classList.toggle('with-windows', open && windows);
     if (!open) hud.classList.remove('bar-in-bag');
     put(hotbar, covered ? '' : unfolds() + slots(true) + (open ? '' : freshSlot()));
-    if (unfolded || below) hud.style.setProperty('--up', `${hotbar.querySelector<HTMLElement>('.unfolded')?.offsetHeight ?? 0}px`);
+    if (unfolded || below) raise();
     dashCalls = dashCalling(); energyCalls = energyCalling();
     const round = document.getElementById('pendant');
     if (round) round.dataset.call = energyCalls ? ENERGY_TAPS[energyCalls]() : '';
@@ -934,7 +943,7 @@ export const bag: StartScreen = app => {
     bagShut &&= own;
     main.hidden = bagShut || below;
     hud.classList.toggle('bar-in-bag', windows && page === 'items' && !bagShut && !below);
-    if (below && upWas !== hud.style.getPropertyValue('--up')) { upWas = hud.style.getPropertyValue('--up'); chestPane.place(); }
+    if (below && upWas !== up) { upWas = up; chestPane.place(); }
     if (own) put(boardPane.body, `<div class="tabs"><button type="button" data-at="title" aria-selected="true">Patchwork${waits ? sign(waits) : ''}</button></div>${button('dock', 'Put the patchwork back into the bag', BACK)}${button('away', 'Close the patchwork', CROSS)}<div class="lining has-board"><div class="page"></div></div>`);
     if (board) { const on = own || page === 'board', place = (own ? beside : main).querySelector('.page')!; if (on && board.element.parentElement !== place) place.prepend(board.element); if (on !== showsBoard) board.show(showsBoard = on); }
   }

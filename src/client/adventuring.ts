@@ -24,6 +24,7 @@ import { actor, others, ownerOf, settle } from './others';
 import { ghostAt, placing } from './placing';
 import { pullsOf } from './pulls';
 import { FEATURE_SCREENS } from './ui/features';
+import { overHeads } from './ui/over-heads';
 import type { App, Offer, Screen } from './ui/features/screen';
 import { hint, rest } from './ui/hints';
 import { label, overButton, useOf } from './ui/use';
@@ -98,6 +99,8 @@ export class Adventuring implements App {
       const screen = start?.(this);
       if (screen) { this.screens.push([name as FeatureName, screen]); this.named.set(name, `${name} screen`); }
     }
+    // Made before anybody plays, because putting it in makes the browser style the whole interface again.
+    overHeads();
     ahead(() => view.prepare(view.outline.group));
     for (const part of [view, ...this.scenes.map(([, scene]) => scene)]) if (part.first) ahead(() => {
       const all = new Group();

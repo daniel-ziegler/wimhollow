@@ -47,7 +47,7 @@ export const tips: StartScreen = app => {
       const goals = document.getElementById('tracks')?.getBoundingClientRect().bottom ?? 0;
       element.style.setProperty('--below', `${Math.round(Math.min(Math.max(goals, 0) + 8, innerHeight / 2))}px`);
       // The card of what the mouse points at goes below it.
-      document.getElementById('hud')!.style.setProperty('--tip-ends', `${element.offsetTop + element.offsetHeight + 8}px`);
+      document.getElementById('hovered')?.style.setProperty('--tip-ends', `${element.offsetTop + element.offsetHeight + 8}px`);
       since = now; until = now + STAYS + words.length * READS;
     },
   };
