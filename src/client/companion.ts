@@ -16,8 +16,8 @@ import { levelOfFoe } from '../rules/features/tier-spread';
 import { mountainOf } from '../rules/mountain';
 import { mistOf } from './mist';
 import type { Game } from './game';
-import { goalsLeft, isFree, nextFor, TRADER, type Next, type Stop } from './goals';
-import { goesBack, toMarket } from './market';
+import { followsNone, goalsLeft, isFree, ledToMarket, ledToMist, nextFor, TRADER, type Next, type Stop } from './goals';
+import { goesBack } from './market';
 import { isAroundTrader } from '../rules/features/meet-trader';
 import { beginMemory, waitsToRemember } from './memory';
 import { revivedFor } from './revive';
@@ -314,7 +314,7 @@ export class Companion {
     const { game } = this, me = game.me?.shown;
     if (!mistOf(game).carries) { this.toMist = 0; return false; }
     this.toMist += Math.min(elapsedMs, 100);
-    if (this.toMist < PACE.north || !me || quiet || !this.free || apart(mountainOf(game.land.map).beforeVeil, me) < PACE.sees) return false;
+    if (this.toMist < PACE.north || !me || quiet || !this.free || !ledToMist(game) || apart(mountainOf(game.land.map).beforeVeil, me) < PACE.sees) return false;
     return this.leadsIn('mist.north');
   }
 
@@ -390,11 +390,13 @@ export class Companion {
   /** Whether you have beaten the Seamantis. Then it leads you only where the story goes on. */
   get free() { return isFree(this.game); }
   /** Whether it leads you: along the longer first trail, and after it to wherever the story sends you. */
-  get leading() { return this.toMarket || (this.free ? this.next.stop !== null : this.step !== null); }
+  get leading() { return !followsNone() && (this.toMarket || (this.free ? this.next.stop !== null : this.step !== null)); }
   /** Whether it leads you to the ruined market. Then it sets off at once, with the last of its words about it. */
   /** The place it leads you to in the end, for the map. */
   get leadsTo(): { x: number; z: number } | null { return this.leading ? this.next.to ?? this.next.stop : null; }
-  get toMarket() { return toMarket(this.game) !== null; }
+  get toMarket() { return ledToMarket(this.game); }
+  /** You follow a goal again after none, so it sets off at once. */
+  resumes() { this.look(); this.off = true; }
   /** It floats here for a while, wherever you are, and so much larger than usual. See ui/features/mending.ts. */
   holds: { x: number; y: number; z: number; size: number } | null = null;
   /** It tells you something from beginning to end by itself: it floats calmly near you, says nothing else, and can't be talked to. See ui/features/mending.ts. */

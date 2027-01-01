@@ -3,7 +3,7 @@
 // Settings, names, saves and notes stay. A new first time gets a line here.
 
 const FIRSTS: ReadonlySet<string> = new Set([
-  ...['walks', 'goals-seen', 'called', 'ever-had', 'new-patches', 'new-pocket', 'seed-bag', 'peeked', 'explained', 'tear-a-tentacle', 'tore-a-net', 'jammed-her', 'met-shadow'].map(name => `wimhollow-${name}`),
+  ...['walks', 'goals-seen', 'goals-none', 'called', 'ever-had', 'new-patches', 'new-pocket', 'seed-bag', 'peeked', 'explained', 'tear-a-tentacle', 'tore-a-net', 'jammed-her', 'met-shadow'].map(name => `wimhollow-${name}`),
   'mining-learned', 'chopping-learned', 'filling-learned',
 ]);
 const isFirst = (key: string) => FIRSTS.has(key) || key.startsWith('wimhollow-led-') || key.startsWith('hint-');

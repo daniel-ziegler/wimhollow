@@ -3,6 +3,7 @@
 import { fromMarket, REMEMBERS_AT } from '../../market-place';
 import type { WimLineId } from '../../../rules/wim-lines';
 import { companionOf } from '../../companion';
+import { followsNone } from '../../goals';
 import { hearMemory, remembersSoon, waitsToRemember, waitWithMemory } from '../../memory';
 import { music } from '../../music';
 import { aboveYou } from '../../view/mountain/ground';
@@ -136,7 +137,8 @@ export function memoryScene(app: App) {
         return;
       }
       if (performance.now() > asks && wim.here && !wim.words && !isCovered()) { asks = Infinity; wim.remarks({ text: wimText('memory.asks'), needs: [] }); }
-      if (!remembersSoon(game)) { if (wim.awaits) { wim.awaits = null; waitWithMemory(game, null); } wandered = 0; if (opens < Infinity) { opens = Infinity; wim.telling = false; } return; }
+      // Whoever follows no goal only has it near the temple.
+      if (!remembersSoon(game) || (followsNone() && opens === Infinity && Math.hypot(game.position.x - REMEMBERS_AT.x, game.position.z - REMEMBERS_AT.z) > WANDERS.near)) { if (wim.awaits) { wim.awaits = null; waitWithMemory(game, null); } wandered = 0; if (opens < Infinity) { opens = Infinity; wim.telling = false; } return; }
       const { x, z } = game.position;
       if (!waitsToRemember(game)) {
         if (speaks || wim.words || !wim.here || isCovered()) return;
