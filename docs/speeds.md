@@ -54,6 +54,12 @@ To find out *why* a place is slow, use the other test, `/?alone&dev&speed-test`.
 
 `client/behind.ts` shows friends and enemies a little later where news comes unevenly, up to 0.25 and 0.12 seconds more than usual, and goes back by itself. In a simulated busy wifi friends stood still in 13% of all pictures before and in 1% with it, and in a slow one far away in 23% and 3%. To try it with other delays, change those in `tests/lag.test.ts`.
 
+## Noticing what grows: `npm run grown`
+
+GitHub runs it after each merge, also on `dev`. It counts what people download, what is drawn in a large house, at the mushroom cook and in the Pandragon's Pantry, and how much each of eight people gets and sends. It times nothing, so a slow computer changes nothing, and it fails only when something is half as much again as it was. It then says what grew and by how much. If that is worth it, write the new number into `WAS` in `scripts/grown.mjs`. Here it needs `npm run build` first, and about three minutes.
+
+Long stops: in a cloud browser, gaps between pictures and `longtask` entries both blame whatever runs in the background there. Time the page's own callbacks instead.
+
 ## Finding what holds a picture up: `npm run hitches`
 
 It plays the game in a browser without a person (walking, fights, bosses, camps, windows), and for each of the slowest pictures names the code that took the time. A build with readable names comes first:
