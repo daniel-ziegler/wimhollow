@@ -22,26 +22,30 @@ const MIXED = { mix1: ['moonsliver.fire', 'nightglass_shield.shadow,moonwood_lan
 for (const [name, [you, others]] of Object.entries(MIXED)) { const [weapon, element] = you.split('.'); FIGHTS[name] = `test=feel&own&feel=${weapon},-,yellow_pendant,leather_boots,${element}.weapon&fight=imp.veteran*4,cub.veteran*3,hive*2,totter*2,whirl*2&party=damage.4.good.best&others=${others}`; }
 /** Every other camp of the lab, by its id in `ISLE_IDS`. The lab opens its first camp for an id that it doesn't know. */
 for (const isle of ['watch', 'quiet', 'harbour', 'terraces', 'den', 'supper', 'pier', 'ring', 'lair', 'well', 'brothers', 'beds', 'puffball']) FIGHTS[isle] = camp(isle);
+/** What a new group meets first, in the gear of that time. With "--party damage.14.good.first" as many as fit in a world. */
+for (const [name, fight, wears] of [['early', 'imp*4,cub*2', 'thorn_sword,-,-,leather_boots'], ['mantis', 'seamantis', 'thorn_sword,-,-,leather_boots'], ['toad', 'wartlock', 'thorn_sword,-,blue_pendant,leather_boots'], ['mend', 'wartlock', 'bloom_staff,-,blue_pendant,leather_boots']]) FIGHTS[name] = `test=feel&own&feel=${wears}&fight=${fight}&party=${name === 'mend' ? 'healer' : 'damage'}.4.good.first&time=day`;
 /** Those that only stand in the world itself, which takes longer to open. */
 for (const at of ['barracks', 'larder', 'frozen', 'band', 'flock', 'pass', 'quarry']) FIGHTS[at] = `stage=camp-${at}&party=damage.4.good.best&time=day`;
 /** The bosses where they live, so that their prizes come out too. With "--ends" each blow after the first picture nearly beats them, so they go through their stages and fall. */
-for (const [at, id] of Object.entries({ seamantis: 'seamantis', tollstorm: 'bellwether', tides: 'midnight', panda: 'snufferer', beard: 'knightshift' })) FIGHTS[at] = `stage=${id}&party=damage.4.good.best&time=day`;
+for (const [at, id] of Object.entries({ seamantis: 'seamantis', shell: 'wartlock', tollstorm: 'bellwether', tides: 'midnight', panda: 'snufferer', beard: 'knightshift' })) FIGHTS[at] = `stage=${id}&party=damage.4.good.best&time=day`;
 const given = process.argv.slice(2), take = (name, or) => { const at = given.indexOf(`--${name}`); return at < 0 ? or : given.splice(at, 2)[1]; };
-const size = take('on', 'desk'), out = take('out', '/tmp/crowds'), after = Number(take('after', 6000)), count = Number(take('count', 8)), gap = Number(take('gap', 700)), more = take('more', ''), steps = Number(take('steps', 0)), leaves = given.includes('--leave') && !!given.splice(given.indexOf('--leave'), 1), ends = given.includes('--ends') && !!given.splice(given.indexOf('--ends'), 1), stands = given.includes('--stands') && !!given.splice(given.indexOf('--stands'), 1), names = given;
-if (!names.length || names.some(n => !FIGHTS[n]) || !SIZES[size]) { console.log(`npm run crowds -- <${Object.keys(FIGHTS).join('|')}> ... [--on desk|phone|wide] [--after ms] [--count pictures] [--gap ms] [--steps n: measure so many steps in place of pictures] [--stands: nobody plays you] [--leave: the friends go and come back] [--more "&fights=before"] [--out folder]`); process.exit(2); }
+const size = take('on', 'desk'), out = take('out', '/tmp/crowds'), after = Number(take('after', 6000)), count = Number(take('count', 8)), gap = Number(take('gap', 700)), more = take('more', ''), party = take('party', ''), steps = Number(take('steps', 0)), leaves = given.includes('--leave') && !!given.splice(given.indexOf('--leave'), 1), ends = given.includes('--ends') && !!given.splice(given.indexOf('--ends'), 1), stands = given.includes('--stands') && !!given.splice(given.indexOf('--stands'), 1), names = given;
+if (!names.length || names.some(n => !FIGHTS[n]) || !SIZES[size]) { console.log(`npm run crowds -- <${Object.keys(FIGHTS).join('|')}> ... [--on desk|phone|wide] [--after ms] [--count pictures] [--gap ms] [--steps n: measure so many steps in place of pictures] [--stands: nobody plays you] [--leave: the friends go and come back] [--party damage.14.good.first] [--more "&fights=before"] [--out folder]`); process.exit(2); }
 mkdirSync(out, { recursive: true });
 const server = await serveBuilt(), screen = SIZES[size], KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD'];
 
 for (const name of names) {
-  const began = Date.now(), it = await film(`${server.url}/?${FIGHTS[name]}${more}`, { size: screen, warm: 90, same: true }), { page, tick } = it;
+  const asks = party ? FIGHTS[name].replace(/&party=[^&]*/, '') + `&party=${party}` : FIGHTS[name], began = Date.now(), it = await film(`${server.url}/?${asks}${more}`, { size: screen, warm: 90, same: true }), { page, tick } = it;
   let holds = false, turn = 0, walks = '', leads = null;
   /** One moment of somebody who goes to whoever is nearest, swings, and now and then uses the right button, Shift or a dash. */
   /* Whoever is nearest, or else a block of ice with an enemy in it. With "--ends" only the boss counts. */
   await page.evaluate(ends => { window.nearestOf = w => { if (ends && w.boss) return { at: w.boss, far: Math.hypot(w.boss.wx - w.me.wx, w.boss.wz - w.me.wz) }; const far = b => Math.hypot(b.wx - w.me.wx, b.wz - w.me.wz), first = all => all.sort((a, b) => far(a) - far(b))[0], foe = first([...w.foes, ...(w.boss ? [w.boss] : [])]), at = foe && far(foe) < 15 ? foe : first(w.ices) ?? foe; return at && { at, far: far(at) }; }; }, ends);
   const play = async (ms, draw = false) => {
     if (stands) return tick(ms, draw);
+    // The outfit after the Wartlock, which would stand over the next fight.
+    if (turn % 10 === 0) await page.evaluate(() => { const box = document.querySelector('#reward:not([hidden])'); if (box) { box.querySelector('button:not(.go)')?.click(); box.querySelector('.go')?.click(); } });
     const at = await page.evaluate(() => { const w = window.fightWatch?.(), to = w && nearestOf(w); return to ? { dx: to.at.x - w.me.x, dy: to.at.y - w.me.y, x: to.at.x, y: to.at.y, far: to.far, boss: to.at === w.boss } : null; });
-    const aim = at ?? { x: screen.width / 2, y: screen.height / 2 - 100, dx: 0, dy: 0, far: 99 }, near = aim.far < (/^(bow|healer)$/.test(name) ? 6 : aim.boss ? 2.6 : 1.5);
+    const aim = at ?? { x: screen.width / 2, y: screen.height / 2 - 100, dx: 0, dy: 0, far: 99 }, near = aim.far < (/^(bow|healer|mend)$/.test(name) ? 6 : aim.boss ? 2.6 : 1.5);
     let long = Math.hypot(aim.dx, aim.dy) || 1;
     await page.mouse.move(Math.min(screen.width - 6, Math.max(6, aim.x)), Math.min(screen.height - 6, Math.max(6, aim.y)));
     // Around whatever is in the way, such as rocks and cliffs. Looked up twice a second.
@@ -62,7 +66,7 @@ for (const name of names) {
   if (steps) for (let i = 0; i < steps; i++) { if (i % 6 === 0) await play(1000 / 60); else await tick(1000 / 60); seen.push(await page.evaluate(() => window.fightWatch())); }
   else for (let i = 0; i < count; i++) {
     // The three friends go, and are back two pictures later.
-    if (leaves && (i === 2 || i === 4)) await page.evaluate(back => window.fightFriends(back ? 'damage.4.good.best' : null), i === 4);
+    if (leaves && (i === 2 || i === 4)) await page.evaluate(back => window.fightFriends(back), i === 4 ? party || 'damage.4.good.best' : null);
     if (ends && i) await page.evaluate(() => window.fightEnds());
     for (let t = gap; t > 100; t -= 100) await play(100);
     await play(Math.min(gap, 100), true);
