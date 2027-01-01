@@ -30,6 +30,8 @@ const readFor = (line: string) => 1500 + line.length * 42;
 /** Her first words, whoever comes. */
 const HELLO = ['Oh, look at those elbows. Come here, little one.', 'I mended for the whole city once. Rich coats, poor coats. A hole is a hole.', 'Then they said my thread glowed too brightly. So I took it, and I went. Slowly.'];
 const ASKS = ['I see that your journey pulls you to the far north. But you will need help to cross the mist.', `Bring me ${FAVOR.glowcap} glowcaps, and the yarn I lost on the way here. I do lose yarn.`];
+/** When others are in the world too. */
+const TOGETHER = 'If a friend picks glowcaps around here, I count them for all of you.';
 /** Whoever has no use for her light any more. */
 const PASSED = 'You have been through the cold mist already. I can smell it on your sleeves.';
 const GIVES = 'There. Keep it close. It likes company.', WAITS = 'No hurry. I never hurry.', AGAIN = 'Back again? Good. Sit, sit.';
@@ -103,7 +105,7 @@ export const mender: StartScreen = app => {
       const told = news as MenderNews, before = menderOf(game).stage;
       hearMender(game, told);
       if (!told.now || before !== 'sent') return;
-      if (told.stage === 'asked') { lines = ASKS.map(says => ({ says })); const opens = lessons(); if (opens) lines.at(-1)!.then = opens; begin(); }
+      if (told.stage === 'asked') { lines = [...ASKS, ...(game.people.size ? [TOGETHER] : [])].map(says => ({ says })); const opens = lessons(); if (opens) lines.at(-1)!.then = opens; begin(); }
       if (told.stage === 'done') { const opens = lessons(); lines = [{ says: PASSED, ...(opens && { then: opens }) }]; begin(); }
     },
     frame(now, elapsedMs) {
