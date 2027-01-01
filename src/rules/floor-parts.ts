@@ -113,7 +113,35 @@ function shownOn(things: readonly Thing[], found: Map<number, string>) {
 export function floorParts(things: Iterable<Thing>): FloorPart[] {
   const stories: Thing[][] = [[]];
   for (const t of things) (stories[storyOf(t)] ??= []).push(t);
-  return stories.flatMap(partsOn);
+  return stories.flatMap((story, level) => inRooms(story, partsOn(story), !level));
+}
+/** Of those parts, the ones in rooms: where only one side of a wall is closed in, nothing shows on the other, whatever lies in that tile. On the ground it shows if a floor goes on there, such as a terrace. Upstairs `things` has the walls below, see withBelow(). */
+function inRooms(things: readonly Thing[], parts: FloorPart[], ground: boolean): FloorPart[] {
+  if (!parts.length) return parts;
+  const walls = things.filter(t => thingInfo(t.kind).grid === 'edge'), cuts = new Cuts(walls.filter(t => formOf(t.state))), edges = new Set(walls.filter(t => !formOf(t.state)).map(t => name(t.x, t.z))), known = new Map<string, boolean>();
+  const isIn = ({ x, z, wall }: FloorPart, across: boolean): boolean => {
+    const key = `${x},${z}${across ? '+' : '-'}`, there = known.get(key);
+    if (there !== undefined) return there;
+    // A spot of that side, just inside the edge of the tile.
+    const at = WAYS.flatMap(([dx, dz]) => ALONG.map(s => (dx ? { x: x + 0.5 + dx * 0.49, z: z + s } : { x: x + s, z: z + 0.5 + dz * 0.49 }))).find(spot => isAcross(wall, spot) === across), room = at ? enclosed(at, cuts, LARGEST, (ex, ez) => edges.has(name(ex, ez)), () => true) : null;
+    known.set(key, room !== null);
+    for (const part of room?.parts ?? []) known.set(part, true);
+    return room !== null;
+  };
+  const floors = new Set(things.filter(t => t.kind === 'floor' && !isTurned(t)).map(t => name(Math.floor(t.x), Math.floor(t.z))));
+  const goesOn = ({ x, z, wall, across }: FloorPart) => WAYS.some(([dx, dz]) => floors.has(name(x + dx, z + dz)) && !cuts.on(x + dx, z + dz) && !edges.has(name(x + 0.5 + dx / 2, z + 0.5 + dz / 2)) && ALONG.some(s => isAcross(wall, dx ? { x: x + 0.5 + dx / 2, z: z + s } : { x: x + s, z: z + 0.5 + dz / 2 }) === across));
+  const shown = (part: FloorPart) => {
+    const other = { ...part, across: !part.across };
+    if (isIn(part, part.across)) return true;
+    if (isIn(part, other.across)) return ground && goesOn(part);
+    // Walls that close in nothing yet: upstairs the side with more floor stays.
+    return ground || goesOn(part) || !goesOn(other);
+  };
+  const shows = new Map<string, FloorPart>(), add = (part: FloorPart) => { const key = `${part.x},${part.z},${part.across}`; if (!shows.has(key)) shows.set(key, part); }, outside: FloorPart[] = [];
+  for (const part of parts) if (shown(part)) add(part); else outside.push(part);
+  // A floor of that tile itself fills the side that is in the room instead.
+  for (const part of outside) if (part.from && !isTurned(part.from) && Math.floor(part.from.x) === part.x && Math.floor(part.from.z) === part.z) add({ ...part, across: !part.across });
+  return [...shows.values()];
 }
 function partsOn(things: readonly Thing[]): FloorPart[] {
   const floors = new Map<string, Thing>(), edges = new Set<string>(), bent: Thing[] = [], turned: Thing[] = [];
