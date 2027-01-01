@@ -61,10 +61,19 @@ export function falling(t: number, aim: Aim, strain: number, turn: number): Pose
   const fast = t * (0.4 + 0.6 * t);
   return poseOf(each(each(UP, STRAINED, strain), DOWN, smooth(t)), arc(mix(mix(RAISED, FURTHEST, strain), aim.angle, fast), mix(1.15, aim.far, t)), turn);
 }
-/** Off a rock that is too hard: thrown back over the shoulder and trembling, the body with it, and then lowered. t: from 0 to 1. */
-export function flung(aim: Aim, t: number, turn: number): Pose {
+/** Off a rock that is too hard: thrown back over the shoulder and trembling, the body with it, and then lowered. t: from 0 to 1. up: how far it is up already for the next blow. */
+export function flung(aim: Aim, t: number, turn: number, up = 0): Pose {
   const back = out3(clamp(t / 0.34)), lowers = smooth(clamp((t - 0.45) / 0.55)), rings = Math.sin(t * 95) * 0.11 * Math.exp(-t * 6);
-  return poseOf(each(each(DOWN, KNOCKED, back), CALM, lowers), between(arc(mix(aim.angle, RAISED + 0.3, back) + rings, mix(aim.far, 1.2, back)), SHOULDERED, lowers), turn);
+  const u = smooth(up);
+  return poseOf(each(each(each(DOWN, KNOCKED, back), CALM, lowers), UP, u), between(between(arc(mix(aim.angle, RAISED + 0.3, back) + rings, mix(aim.far, 1.2, back)), SHOULDERED, lowers), arc(RAISED, 1.15), u), turn);
 }
 /** In the rock. It sinks in a little further while it is held there. */
 export const biting = (aim: Aim, t: number): Pose => poseOf(each(DOWN, [0.34, 0.42, 3.3, 1, 0, 0, 0.55, 0.5], out3(t)), arc(aim.angle - 0.035 * out3(t), aim.far), aim.turn);
+
+/** How far it is out of the wood or the rock again, from 0 to 1. Whoever strikes before it is all the way up gets it there just in time. */
+export const liftsFor = (lifts: number, now: number, blow: { begun: number; had: number; from: number } | null): number =>
+  lifts < 1 && blow && blow.from > blow.begun ? Math.max(lifts, clamp(blow.had + (1 - blow.had) * (now - blow.begun) / (blow.from - blow.begun))) : lifts;
+/** Which way they turn while the tool goes to the back: all the way to where they look by the time it is there. */
+export const turnsBack = (turn: number, facing: number, out: number): number => facing + Math.atan2(Math.sin(turn - facing), Math.cos(turn - facing)) * smooth(clamp(out * 2));
+/** How far a tool is out after this picture: from the back to the hand before the first blow, and back again a little slower. */
+export const takesOut = (out: number, busy: boolean, seconds: number): number => clamp(out + seconds / (busy ? 0.15 : -0.3));
