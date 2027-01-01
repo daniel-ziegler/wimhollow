@@ -24,7 +24,7 @@ import { Room } from './room';
 import { keepIn, Rows } from '../client/solo/keep';
 import { Together } from '../client/allies/together';
 import { middleOf } from '../rules/daytime';
-import { KNOCKS, TOGETHER } from '../rules/together';
+import { BUSY_PATH, KNOCKS, TOGETHER } from '../rules/together';
 import { Save, type Database, type Row } from './save';
 import { bringBack, keepCopy, startOver } from './start-over';
 import { WildSave } from './wild-save';
@@ -183,6 +183,8 @@ export class WorldHost extends DurableObject<Env> {
   /** index.ts has already checked the pass, except for a friends' world, which checks who comes by itself. Nothing else can reach this. */
   override async fetch(request: Request): Promise<Response> {
     if (this.friends) return this.knock(this.friends);
+    // Without waking the room: if it sleeps, nobody is in it.
+    if (this.together && new URL(request.url).pathname === BUSY_PATH) return Response.json({ busy: !!this.opened && !this.opened.empty }, { headers: { 'Cache-Control': 'no-store' } });
     if (new URL(request.url).pathname === ATTEMPTS_PATH) return Response.json(this.room.attempts(this.world), { headers: { 'Cache-Control': 'no-store' } });
     if (new URL(request.url).pathname === HEALTH_PATH && !this.opened) { const from = Date.now(); void this.room; await clockGoesOn(); this.health.took('worldOpened', Date.now() - from); }
     if (new URL(request.url).pathname === HEALTH_PATH) return Response.json({ world: this.world, resting: this.room.empty, saveBytes: this.ctx.storage.sql.databaseSize, ...this.health.report() });
