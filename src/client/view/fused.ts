@@ -78,13 +78,15 @@ export const resting = new WeakSet<THREE.Object3D>();
 const canFuse = (o: THREE.Object3D): o is THREE.Mesh<THREE.BufferGeometry, THREE.Material> =>
   o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && !(o instanceof Fused) && paintForParts(o.material) !== null;
 
-interface Whole { attributes: Record<string, THREE.BufferAttribute>; /** The corners of each part's triangles. */ indices: Uint32Array[]; count: number; /** One shape for every set of parts that shows. */ shown: Map<string, THREE.BufferGeometry> }
+interface Whole { attributes: Record<string, THREE.BufferAttribute>; /** The corners of all triangles. */ index: Uint16Array | Uint32Array; /** Those of each part, which are pieces of the same list, so that nothing is kept twice. */ indices: (Uint16Array | Uint32Array)[]; count: number; /** One shape for every set of parts that shows. */ shown: Map<string, THREE.BufferGeometry> }
 /** By the first of its shapes, so that they are forgotten together. */
 const wholes = new WeakMap<THREE.BufferGeometry, Map<string, Whole>>();
 
 /** How many steps a shape can be long, for one number out of three. */
 const SIDE = 1 << 14;
-interface Coarse { at: Float32Array; index: Uint32Array }
+interface Coarse { at: Float32Array; index: Uint16Array | Uint32Array }
+/** A list of corners, in half the room where that is enough. */
+const corners = (long: number, count: number) => (count < 65536 ? new Uint16Array(long) : new Uint32Array(long));
 /** Most parts of an enemy are the same whatever its step, so each shape is worked out only once for a size. */
 const coarser = new WeakMap<THREE.BufferGeometry, Map<string, Coarse>>();
 /** The triangles of a shape with corners at least `step` apart, for its shadow. */
@@ -112,7 +114,8 @@ function makeCoarse(shape: THREE.BufferGeometry, step: number): Coarse {
     const low = Math.min(a, b, c), high = Math.max(a, b, c), key = (low * all + a + b + c - low - high) * all + high;
     if (!known.has(key)) { known.add(key); index.push(a, b, c); }
   }
-  return { at: out, index: Uint32Array.from(index) };
+  const list = corners(index.length, all); list.set(index);
+  return { at: out, index: list };
 }
 function wholeOf(shapes: readonly THREE.BufferGeometry[], steps: readonly number[] | null): Whole {
   const key = shapes.map((s, i) => `${s.id}${steps ? `/${steps[i]!.toPrecision(3)}` : ''}`).join(' ');
@@ -122,7 +125,7 @@ function wholeOf(shapes: readonly THREE.BufferGeometry[], steps: readonly number
   if (had) return had;
   const rough = steps && shapes.map((s, i) => coarse(s, steps[i]!));
   const counts = shapes.map((s, i) => (rough ? rough[i]!.at.length / 3 : s.getAttribute('position').count)), count = counts.reduce((a, b) => a + b, 0);
-  const attributes: Whole['attributes'] = {}, indices: Uint32Array[] = [], parts = new Float32Array(count);
+  const attributes: Whole['attributes'] = {}, indices: Whole['indices'] = [], parts = new Float32Array(count);
   // A part that lacks one of these gets zeros there, which is what the graphics chip would read by itself.
   for (const name of rough ? ['position'] : new Set(shapes.flatMap(s => Object.keys(s.attributes)))) {
     const size = shapes.find(s => s.hasAttribute(name))!.getAttribute(name).itemSize, all = new Float32Array(count * size);
@@ -130,16 +133,17 @@ function wholeOf(shapes: readonly THREE.BufferGeometry[], steps: readonly number
     shapes.forEach((s, i) => { const a = rough ? rough[i]!.at : s.getAttribute(name)?.array; if (a) all.set(a, from * size); from += counts[i]!; });
     attributes[name] = new THREE.BufferAttribute(all, size);
   }
-  let from = 0;
-  shapes.forEach((s, i) => {
+  const lists = shapes.map((s, i) => (rough ? rough[i]!.index : s.index?.array)), longs = lists.map((l, i) => l?.length ?? counts[i]!), index = corners(longs.reduce((a, b) => a + b, 0), count);
+  let from = 0, begins = 0;
+  lists.forEach((own, i) => {
     parts.fill(i, from, from + counts[i]!);
-    const own = rough ? rough[i]!.index : s.index?.array, list = new Uint32Array(own?.length ?? counts[i]!); // loops, because Uint32Array.from is many times slower
+    const list = index.subarray(begins, begins += longs[i]!); // loops, because Uint32Array.from is many times slower
     if (own) for (let k = 0; k < list.length; k++) list[k] = own[k]! + from; else for (let k = 0; k < list.length; k++) list[k] = k + from;
     indices.push(list);
     from += counts[i]!;
   });
   attributes.aPart = new THREE.BufferAttribute(parts, 1);
-  const whole: Whole = { attributes, indices, count, shown: new Map() };
+  const whole: Whole = { attributes, index, indices, count, shown: new Map() };
   known.set(key, whole);
   return whole;
 }
@@ -150,9 +154,9 @@ function shapeOf(whole: Whole, shows: readonly boolean[]) {
   if (!shape) {
     whole.shown.set(key, shape = new THREE.BufferGeometry());
     for (const [name, a] of Object.entries(whole.attributes)) shape.setAttribute(name, a);
-    const lists = whole.indices.filter((_, i) => shows[i]), index = whole.count < 65536 ? new Uint16Array(lists.reduce((n, l) => n + l.length, 0)) : new Uint32Array(lists.reduce((n, l) => n + l.length, 0));
+    const lists = whole.indices.filter((_, i) => shows[i]), all = lists.length === whole.indices.length, index = all ? whole.index : corners(lists.reduce((n, l) => n + l.length, 0), whole.count);
     let from = 0;
-    for (const l of lists) { index.set(l, from); from += l.length; }
+    if (!all) for (const l of lists) { index.set(l, from); from += l.length; }
     shape.setIndex(new THREE.BufferAttribute(index, 1));
   }
   return shape;
