@@ -143,7 +143,7 @@ export class BellwetherFigure extends BossFigure {
     } else if (act === 'butt') {
       // Down to one side, and up across in one swing, with all of its weight behind it.
       const { lands, lasts } = RAM.butt, back = over(age, 0, lands - 0.18), hit = over(age, lands - 0.17, lands + 0.05), rest = over(age, lands + 0.15, lasts), wind = back * (1 - hit), swung = hit * (1 - rest);
-      neckX += wind * 0.7 - swung * 0.55; neckY = wind * -1 + swung * 1.05; forward = -wind * 0.6 + swung * 0.8; pitch += -wind * 0.06 + swung * 0.12; roll += wind * 0.16 - swung * 0.2; neckZ = neckY * 0.35;
+      neckX += wind * 0.7 - swung * 0.12; neckY = wind * -0.8 + swung * 0.62; forward = -wind * 0.4 + swung * 1.25; pitch += -wind * 0.06 + swung * 0.12; roll += wind * 0.16 - swung * 0.2; neckZ = neckY * 0.35;
       y += Math.sin(over(age, lands - 0.2, lands + 0.12) * Math.PI) * 0.3 - wind * 0.16; tall = -wind * 0.07 + Math.sin(hit * Math.PI) * 0.08; swing[0]! += swung * 0.25 - wind * 0.18; swing[1]! += swung * 0.25 - wind * 0.18;
     } else if (act === 'charge') {
       const again = more.again === true, { goes } = again ? RAM.charge.next : RAM.charge, run = more.runs === true ? 1 : 0, down = over(age, 0, again ? 0.18 : 0.4);
