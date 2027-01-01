@@ -11,8 +11,8 @@ import { roofsFor, whyStay } from '../spots';
 import { finishFor, finishOf, isStyle, WINDOW_COST, type Cut, type Finish } from '../house';
 import { isPack } from '../furniture';
 import { furnishedBy } from './furnishing';
-import { costOf, costOver, doorwayClear, inReach, isPiece, isStone, onOthers, planFor } from './building-plan';
-import { turnsWith } from '../roofs';
+import { costOf, costOver, doorwayClear, inReach, isPiece, isStone, onOthers, planFor, roofSwap } from './building-plan';
+import { pastWalls, turnsWith } from '../roofs';
 import type { Thing } from '../things';
 import { formOf, isForm, STRAIGHT } from '../wall-forms';
 import type { Player } from '../world';
@@ -47,10 +47,21 @@ function swing(adventure: Adventure, _player: Player, door: Thing) {
 export const building: Feature = {
   /** Floors that people laid half a tile off from each other before the game did this by itself. */
   open: straighten,
-  /** `form` and `turn` say how a wall stands, see wall-forms.ts. { build, x, z } puts up a piece on that tile or its nearest edge, and { take } takes back the piece with that number. The browser shows what is allowed, so a no needs no words. */
-  ask(adventure, player, { build, x, z, take, form, turn, style, pane, up, gable, cut, on }) {
+  /** `form` and `turn` say how a wall stands, see wall-forms.ts. { build, x, z } puts up a piece on that tile or its nearest edge, { build: 'roof', over } makes all of the roof with that tile another kind (roofSwap), and { take } takes back the piece with that number. The browser shows what is allowed, so a no needs no words. */
+  ask(adventure, player, { build, x, z, take, form, turn, style, pane, up, gable, cut, on, over, turns }) {
     const wand = Boolean(adventure.bag(player).builders_wand);
-    if (isPiece(build) && (wand || isStone(build)) && Number.isFinite(x) && Number.isFinite(z)) {
+    if (build === 'roof' && typeof over === 'number') {
+      const tile = adventure.things.get(over);
+      if (!wand || tile?.kind !== 'roof' || !inReach(player, tile, USE_SLACK) || (isPack(style) && !furnishedBy(adventure, player).packs.includes(style))) return;
+      const past = pastWalls(adventure.things.values());
+      if (past.has(tile)) return;
+      const swap = roofSwap([...adventure.thingsOf('roof')].filter(t => !past.has(t)), tile, finishFor(build, { style: isStyle(style) ? style : '', pane: false, up: false, gable: gable === true }), Number.isInteger(turn) ? Math.abs(Number(turn)) % 2 : 0, turns === true);
+      if (!swap.changes.length || !adventure.take(player, swap.takes)) return;
+      for (const { thing, state } of swap.changes) adventure.change(thing, state);
+      adventure.give(player, swap.gives);
+      hasPlaced(adventure, player, 'builders_wand');
+      tell(adventure, { x: tile.x, z: tile.z, gone: false, ...(storyOf(tile) && { story: storyOf(tile) }) });
+    } else if (isPiece(build) && (wand || isStone(build)) && Number.isFinite(x) && Number.isFinite(z)) {
       const how = isForm(form) ? form : STRAIGHT, way = Number.isInteger(turn) ? Math.abs(Number(turn)) % 4 : 0;
       // A style comes with its pack of furniture.
       if (isPack(style) && !furnishedBy(adventure, player).packs.includes(style)) return;
