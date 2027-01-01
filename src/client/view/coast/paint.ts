@@ -133,7 +133,10 @@ void main() {
     float run = vRun.x + .045*out2*out2 - uTime*${RUNS}, aside = vRun.y/fan + (ns(vec2(run*.16, 3.)) - .5)*.7, core = 3.9 - abs(vRun.y)/fan, out1 = smoothstep(0., 3., w);
     // Its own water is a little lighter, in soft patches that drift out.
     float cloud = core + (ns(vec2(run*.3, aside*.9 + 7.)) - .5)*3.4; c = mix(c, mix(uWater[1], uWater[2], .35), smoothstep(.2, 2.2, cloud)*left*out1*.42);
-    c = running(c, run, aside, smoothstep(.25, .9, mix(river, core, smoothstep(0., 2., w)))*left, uWater[0], mix(uWater[4], uWater[0], .6*out1));
+    // A river is wider at its banks than its middle stream. What comes along them drifts on into the sea too, and each streak there is lost after a few tiles, the sooner the further it is from the middle.
+    float side = core + 2.8, lasts = 2.5 + 2.6*max(0., side) + (ns(vec2(aside*1.7 + 9., run*.08)) - .5)*5.;
+    float goes = smoothstep(0., 2., side)*max(smoothstep(.4, 2.6, core), 1. - smoothstep(lasts*.25, lasts, vRun.w));
+    c = running(c, run, aside, mix(smoothstep(.25, .9, river), goes, smoothstep(0., 2., w))*left, uWater[0], mix(uWater[4], uWater[0], .6*out1));
     // Where it meets the swell, low ripples bow out around it and break up.
     float bow = vRun.w + .03*vRun.y*vRun.y + (ns(q*vec2(.3, .42) + 21.) - .5)*1.3;
     for (int i = 0; i < 3; i++) { float age = fract(uTime*.06 + float(i)/3.), line = abs(bow - 3.6 - 6.*age), thick = .085*smoothstep(.45, .8, ns(q*vec2(.9, 1.3) + float(i)*17. + 3.))*sin(age*3.1416);
