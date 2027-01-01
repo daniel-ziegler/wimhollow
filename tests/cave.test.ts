@@ -11,6 +11,7 @@ import type { Thing, ThingState } from '../src/rules/things';
 import { canoe, canoeSpot, isForRiver, towardsRiver } from '../src/rules/features/canoe';
 import { planOrWhy } from '../src/rules/features/building-plan';
 import { cave } from '../src/rules/features/cave';
+import { hurtPlayer, spawnFoe } from '../src/rules/features/combat';
 import { puzzle } from '../src/rules/features/puzzle';
 import { POOLS } from '../src/rules/features/puzzle-finds';
 import { recipesOf, type RecipeId } from '../src/rules/items';
@@ -254,3 +255,20 @@ it('the one near the Wartlock has no sign before it is beaten, and its cave give
   canoe.use!.canoe!(adventure, you, boat);
   expect(isForRiver(adventure, you)).toBe(false);
 }, 60_000);
+
+// The sign, and where the view moves in, lie further out than the ground that enemies keep off. open: not at stacked stones, where that ground reaches past the sign.
+it.each([['hogs-1', true], ['cairns5', false]] as const)('no enemy goes for whoever solves %s, also at its sign, but for a friend there and for whoever fights or leaves', (id, open) => {
+  const s = started('old-puzzle'), { adventure, you, wait } = s, bo = s.join('Bo'), { old } = plans(s, id), sign = signOf(old), gap = Math.hypot(sign.x - old.x, sign.z - old.z);
+  const out = (more: number) => ({ x: old.x + (sign.x - old.x) * (1 + more / gap), z: old.z + (sign.z - old.z) * (1 + more / gap) }), edge = out(1.6), by = out(3.4);
+  const foe = spawnFoe(adventure, 'imp', by.x, by.z)!;
+  const after = (who: typeof you) => { Object.assign(foe, { x: by.x, z: by.z, home: { ...by }, target: who.id, state: 'chase', returning: false }); wait(100); return foe.target === who.id; };
+  wait(5000); adventure.moveTo(you, edge.x, edge.z); adventure.moveTo(bo, edge.x + 0.3, edge.z);
+  expect(after(you)).toBe(open);
+  puzzle.ask!(adventure, you, { wake: id });
+  expect([after(you), hurtPlayer(adventure, you, 1, 0)]).toEqual([false, false]);
+  expect(after(bo)).toBe(open);
+  adventure.receive(you, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: 0 } });
+  expect(after(you)).toBe(open);
+  const gone = out(6); wait(3000); adventure.moveTo(you, gone.x, gone.z);
+  expect(after(you)).toBe(true);
+});
