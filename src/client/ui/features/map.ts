@@ -2,7 +2,7 @@
 // Both zoom with + and −, the scroll wheel and two fingers. The big one can be dragged, and zooms out until all of the land is on it, also where nobody has been: there it shows only its shape (map-share.ts).
 // On a computer the big one is a window: its edges and corners change its size, and the sign at its top moves it.
 import { isFor } from '../../keys';
-import { floorParts, outlineOf } from '../../../rules/floor-parts';
+import { floorParts, outlineOf, withBelow } from '../../../rules/floor-parts';
 import { CURVE, formOf, pathOf } from '../../../rules/wall-forms';
 import { QUICK } from '../../address';
 import { ahead, gently } from '../../view/ahead';
@@ -252,7 +252,7 @@ export const map: StartScreen = app => {
     const things = [...game.land.things.values()].filter(isSeen);
     bases = basesIn(things);
     floors = new Path2D(); walls = new Path2D();
-    const parts = floorParts(things), parted = new Set(parts.map(p => `${p.x},${p.z}`));
+    const parts = floorParts(withBelow(things)), parted = new Set(parts.map(p => `${p.x},${p.z}`));
     for (const p of parts) outlineOf(p)?.forEach(([x, z], i) => { if (i) floors.lineTo(p.x + x, p.z + z); else floors.moveTo(p.x + x, p.z + z); });
     for (const { kind, x, z, state } of things) {
       if ((kind === 'floor' || kind === 'stairs') && formOf(state)) { floors.moveTo(x, z - 1); floors.lineTo(x + 1, z); floors.lineTo(x, z + 1); floors.lineTo(x - 1, z); floors.closePath(); continue; }

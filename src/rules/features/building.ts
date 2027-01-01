@@ -4,7 +4,7 @@ import { USE_SLACK } from '../config';
 import { hasPlaced } from './bag';
 import { hasBuilt } from './guide';
 import { pairsOf } from '../double-doors';
-import { storyOf } from '../flights';
+import { storyOf, TOP_STORY } from '../flights';
 import { roofsFor, whyStay } from '../spots';
 import { finishFor, finishOf, isStyle, WINDOW_COST, type Cut, type Finish } from '../house';
 import { isPack } from '../furniture';
@@ -44,7 +44,7 @@ function swing(adventure: Adventure, _player: Player, door: Thing) {
 
 export const building: Feature = {
   /** `form` and `turn` say how a wall stands, see wall-forms.ts. { build, x, z } puts up a piece on that tile or its nearest edge, and { take } takes back the piece with that number. The browser shows what is allowed, so a no needs no words. */
-  ask(adventure, player, { build, x, z, take, form, turn, style, pane, up, gable, cut }) {
+  ask(adventure, player, { build, x, z, take, form, turn, style, pane, up, gable, cut, on }) {
     const wand = Boolean(adventure.bag(player).builders_wand);
     if (isPiece(build) && (wand || isStone(build)) && Number.isFinite(x) && Number.isFinite(z)) {
       const how = isForm(form) ? form : STRAIGHT, way = Number.isInteger(turn) ? Math.abs(Number(turn)) % 4 : 0;
@@ -52,8 +52,8 @@ export const building: Feature = {
       if (isPack(style) && !furnishedBy(adventure, player).packs.includes(style)) return;
       const asked: Finish = finishFor(build, { style: isStyle(style) ? style : '', pane: pane === true, up: up === true, gable: gable === true, cut: cut as Cut });
       const at = { x: Number(x), z: Number(z) };
-      // They build on the story that they are on.
-      const story = player.story ?? 0, land = adventure.land.on(story);
+      // They build on the story that they are on. What goes on a roof goes on any, as it is seen from outside.
+      const story = build === 'roof' && asked.cut && Number.isInteger(on) && Number(on) >= 0 && Number(on) <= TOP_STORY ? Number(on) : player.story ?? 0, land = adventure.land.on(story);
       const set = Math.hypot(at.x, at.z) < 1e5 ? onOthers(land, build, at.x, at.z, how, way, asked) : null;
       if (!set || typeof set === 'function') return;
       const { finish } = set, plan = planFor(land, adventure.players.values(), build, set.x, set.z, set.form, set.turn, finish);
@@ -76,7 +76,7 @@ export const building: Feature = {
       tell(adventure, { x: plan.x, z: plan.z, gone: false, ...(story && { story }) });
     } else if (typeof take === 'number') {
       const thing = adventure.things.get(take);
-      if (!thing || !isPiece(thing.kind) || !(wand || isStone(thing.kind)) || !inReach(player, thing, USE_SLACK) || storyOf(thing) !== (player.story ?? 0) || whyStay(adventure.land, adventure.players.values(), thing)) return;
+      if (!thing || !isPiece(thing.kind) || !(wand || isStone(thing.kind)) || !inReach(player, thing, USE_SLACK) || (storyOf(thing) !== (player.story ?? 0) && !(thing.kind === 'roof' && finishOf(thing.state).cut)) || whyStay(adventure.land, adventure.players.values(), thing)) return;
       const finish = finishOf(thing.state), was = costOf(thing.kind, formOf(thing.state), finish);
       // First what is on a roof, and then the roof.
       if (thing.kind === 'roof' && finish.cut) { adventure.change(thing, { cut: '' }); adventure.give(player, costOver(was, costOf('roof', formOf(thing.state), { ...finish, cut: '' })).takes); }
