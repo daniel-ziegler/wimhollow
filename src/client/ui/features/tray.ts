@@ -97,8 +97,8 @@ export function startTray(app: App) {
 <div class="tabs" role="tablist">${TABS.map(([id, name, pic]) => `<button type="button" role="tab" data-tab="${id}" ${tipOf(name, TAB_TIPS[id])}>${pic}<span>${name}</span></button>`).join('')}</div>
 <div class="find"><select aria-label="Style" ${tipOf('Style', 'Shows only pieces in one style.')}>${STYLES.map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select><label ${tipOf('Search', 'Looks through all pieces by name, style or material.')}>${LENS}<input type="text" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false"></label></div>
 <button type="button" class="round seek" aria-label="Search" ${tipOf('Search', 'Looks through all pieces by name, style or material.')}>${LENS}</button>
-<div class="cards"></div>
-<button type="button" class="more" aria-label="Show more at once" ${tipOf('Show more', 'Makes the tray taller, or small again.')}>${UP}</button>
+<div class="cards"></div><button type="button" class="go" data-go="-1" aria-label="Back" hidden><i>${UP}</i></button><button type="button" class="go" data-go="1" aria-label="More pieces" hidden><i>${UP}</i></button>
+<button type="button" class="every" ${tipOf('Show all', 'Makes the tray taller, or small again.')} hidden><span></span>${UP}</button>
 <div class="deeds"><button type="button" data-do="turn" ${tipOf('Rotate', 'Turns the piece by 45° each time. The dark dot shows how it stands.')}>${key('R')}<i class="dial"></i><span>Rotate</span></button><button type="button" data-do="move" ${tipOf('Move', 'Click furniture that you set down to pick it up, then click its new place.')}><i>${MOVE}</i><span>Move</span></button><button type="button" data-do="take" ${tipOf('Take back', 'Click a piece to take it back. You get its materials, and furniture is kept for you.|The right mouse button does the same at any time.')}>${key('X')}<i>${PICTURES.take}</i><span>Take back</span></button><button type="button" data-do="set" class="set" ${tipOf('Set down', 'Puts the furniture where it is now.')}><i>${CHECK}</i><span>Set down</span></button><button type="button" data-do="done" ${tipOf('Done', 'Closes the tray. What you built stays.')}>${key('B')}<i>${CHECK}</i><span>Done</span></button></div>`;
   document.getElementById('hud')!.append(box);
   const q = <E extends HTMLElement>(what: string) => box.querySelector<E>(what)!, list = q('.cards'), cards = drawnIn(list), shapes = q('.forms'), look = q('.look'), search = q<HTMLInputElement>('input'), style = q<HTMLSelectElement>('select'), dial = q('.dial');
@@ -156,6 +156,18 @@ export function startTray(app: App) {
     if (isAslant(wand.form)) return (wand.turn * 2 + 7) % 8;
     return wand.form === DIAGONAL && tool !== 'stone_gate' ? wand.turn * 2 + 1 : (tool === 'stairs' ? wand.turn : wand.turn % (isWall(tool) && wand.form ? 4 : 2)) * 2;
   }
+  /** Arrows wherever the row of pieces goes on, and how many there are, so that nobody misses those out of sight. */
+  const goes = [...box.querySelectorAll<HTMLElement>('.go')], every = q('.every');
+  let count = 0;
+  function ends() {
+    if (box.hidden) return;
+    const { scrollLeft, clientWidth, scrollWidth } = list, tall = box.classList.contains('tall'), wide = scrollWidth > clientWidth + 2, text = tall ? 'Show less' : `Show all ${count}`;
+    goes[0]!.hidden = tall || scrollLeft < 4; goes[1]!.hidden = tall || scrollLeft + clientWidth > scrollWidth - 4;
+    every.hidden = !tall && !wide;
+    if (every.firstElementChild!.textContent !== text) every.firstElementChild!.textContent = text;
+  }
+  list.addEventListener('scroll', ends, { passive: true });
+  new ResizeObserver(ends).observe(list);
   function draw() {
     const open = isOpen();
     if (box.hidden === open) { box.hidden = !open; document.body.classList.toggle('tray', open); if (!open) { picking = false; search.value = ''; box.classList.remove('seeking'); } }
@@ -167,6 +179,7 @@ export function startTray(app: App) {
       const needs = kept ? 'You put it away, so it costs nothing.' : `Takes ${listItems(takes(id)).map(([item, of]) => `${itemInfo(item).name} ×${of} (you have ${bag[item] ?? 0})`).join(', ')}.`;
       return `<button type="button" data-id="${id}" ${tipOf(titleOf(id), `${tellOf(id)}|${needs}`)} class="${enough(id) ? '' : 'poor'}" aria-pressed="${id === now}">${i < KEYS ? key(String(i + 1)) : ''}${isYard(id) ? PICTURES[id] : isHouse(id) ? housePicture(read(id).what, read(id).style, cutOf(read(id).what, read(id).style)) : face(id)}<b>${titleOf(id)}</b><small>${cost}</small></button>`;
     }) : [`<p>${search.value ? 'Nothing found' : tab === 'recent' ? 'What you build shows up here' : 'Nothing in this style'}</p>`]);
+    count = all.length; requestAnimationFrame(ends);
     for (const b of box.querySelectorAll<HTMLElement>('[data-tab]')) b.setAttribute('aria-selected', String(!search.value && b.dataset.tab === tab));
     const wall = now !== null && !isPieceId(now) && isWall(toolOf(now)) && !(isHouse(now) && read(now).pane), looks = wall ? FORMS.map(([form, name]) => `<button type="button" data-form="${form}" ${tipOf(name, FORM_TIPS[form]!)} aria-pressed="${form === plainOf(wand.form) || (!form && wand.form === DIAGONAL)}">${wand.pictureOf((!form && wand.form === DIAGONAL) || form === plainOf(wand.form) ? wand.form : form)}<span>${name}</span></button>`).join('') : '';
     // Doors, windows and floors come in several designs. They stand before the shapes of a wall.
@@ -190,7 +203,7 @@ export function startTray(app: App) {
   wand.shown = furnishing.shown = draw;
 
   box.addEventListener('click', e => {
-    const on = e.target as Element, of = (what: string) => on.closest<HTMLElement>(`[data-${what}]`)?.dataset[what], id = of('id'), to = of('tab'), form = of('form'), cut = of('cut'), act = of('do'), now = chosen();
+    const on = e.target as Element, of = (what: string) => on.closest<HTMLElement>(`[data-${what}]`)?.dataset[what], id = of('id'), to = of('tab'), form = of('form'), cut = of('cut'), act = of('do'), by = of('go'), now = chosen();
     if (!on.closest('.find')) (document.activeElement as HTMLElement | null)?.blur();
     if (on.closest('.look')) { picking = !picking; draw(); return; }
     if (on.closest('.shut')) { picking = false; draw(); return; }
@@ -200,7 +213,9 @@ export function startTray(app: App) {
     else if (form) { if (Number(form) || wand.form >= CURVE) { wand.form = Number(form) as Form; wand.turn = 0; } wand.draw(); draw(); }
     else if (cut !== undefined && now && isHouse(now)) { cuts[read(now).what] = cut as Cut; wand.finish = finishOf(now); wand.draw(); draw(); }
     else if (act === 'turn') turn(); else if (act === 'move') move(); else if (act === 'take') useWand(null); else if (act === 'set') hand().set(); else if (act === 'done') done();
-    else if (on.closest('.more')) { box.classList.toggle('tall'); list.scrollTo(0, 0); }
+    // Almost as far as what shows, so that the last piece of before is still there.
+    else if (by) list.scrollBy({ left: Number(by) * Math.max(120, list.clientWidth - 150), behavior: 'smooth' });
+    else if (on.closest('.every')) { box.classList.toggle('tall'); list.scrollTo(0, 0); ends(); }
     else if (on.closest('.seek')) { if (box.classList.toggle('seeking')) search.focus(); else { search.value = style.value = ''; draw(); } }
   });
   search.addEventListener('input', () => { list.scrollTo(0, 0); draw(); });
