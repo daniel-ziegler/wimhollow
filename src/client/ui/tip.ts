@@ -150,6 +150,9 @@ export class Tip {
   /** What somebody clicked, see PINS. It stays, whatever the mouse is on. */
   private pin: HTMLElement | null = null;
 
+  /** What the finger went down on. What only slides under it afterwards gets no card. */
+  private pressed: string | undefined;
+
   /** What can be done with something, for a button at the end of its tooltip. */
   deedOf: (on: HTMLElement) => Deed | null = () => null;
   /** What needs none, because the page itself says all of it. */
@@ -173,14 +176,17 @@ export class Tip {
       if ((e.target as Element).closest('#tip .tip-do')) { this.act(); return; }
       if (this.card.contains(e.target as Node)) { if (this.pin) return; clearTimeout(this.timer); this.timer = 0; this.card.classList.remove('fades'); this.tapped = !this.tapped; this.tappedWord = this.tapped ? wordAt(e.target) : null; this.fill(); return; }
       // Not for what a press only brought up under the finger, and not over the buttons of a page for trying things.
-      if ((e as PointerEvent).pointerType === 'mouse' || !(e.target as Element).closest('[data-tip]') || (e.target as Element).closest('.feel-side')) return; const { x, y } = e as PointerEvent; setTimeout(() => this.over(document.elementFromPoint(x, y)));
+      const about = this.pressed;
+      if ((e as PointerEvent).pointerType === 'mouse' || about === undefined || (e.target as Element).closest('.feel-side')) return;
+      const { x, y } = e as PointerEvent;
+      setTimeout(() => { const on = document.elementFromPoint(x, y); if (on?.closest<HTMLElement>('[data-tip]')?.dataset.tip === about) this.over(on); });
     });
     // Where even that isn't enough room, the wheel scrolls it while Ctrl is held.
     addEventListener('wheel', e => { if (this.on && explains() && this.card.classList.contains('long')) { e.preventDefault(); e.stopPropagation(); this.card.scrollTop += e.deltaY; } }, { passive: false, capture: true });
     onWhole(() => { if (this.on) { clearTimeout(this.timer); this.timer = 0; this.card.classList.remove('fades'); this.fill(); } });
     onExplain(() => { if (this.stays && !explains()) { this.stays = false; this.settle(); return; } if (this.on) { this.card.classList.remove('fades'); this.fill(); } });
     // Away while something is dragged, and when what it is about has gone.
-    addEventListener('pointerdown', e => { if (!this.card.contains(e.target as Node) && !(this.pin && isAside(e.target))) { this.pin = null; this.show(null); } }, true);
+    addEventListener('pointerdown', e => { this.pressed = (e.target as Element).closest?.<HTMLElement>('[data-tip]')?.dataset.tip; if (!this.card.contains(e.target as Node) && !(this.pin && isAside(e.target))) { this.pin = null; this.show(null); } }, true);
     document.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !this.pin) this.show(null); }); // A finger leaves after each tap.
     // The menu that Escape opens would lie below it.
     addEventListener('keydown', e => { if (e.key === 'Escape' && !this.pin) this.show(null); });
