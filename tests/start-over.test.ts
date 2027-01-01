@@ -17,7 +17,7 @@ const db: Database = {
 };
 const open = (testing: boolean): Room => {
   const wild = new WildSave(db, 'forest-4'), save = new Save(db);
-  return new Room(LANDS[wild.land](), save, () => now, wild, { save: new AdventureSave(db), testing, random: () => 0.5, startOver: () => { startOver(db, now); again(testing, WAS_RESET); }, bringBack: () => { const why = bringBack(db, now); if (!why) again(testing, WAS_RETURNED); return why; } });
+  return new Room(LANDS[wild.land](), save, () => now, wild, { save: new AdventureSave(db), testing, random: () => 0.5, startOver: () => { startOver(db, now); again(testing, WAS_RESET); }, bringBack: no => { const why = bringBack(db, now); if (why) no(why); else again(testing, WAS_RETURNED); } });
 };
 const again = (testing: boolean, said: string) => { const old = room; room = open(testing); old.end(said); };
 beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; room = open(true); });
