@@ -75,15 +75,16 @@ export const cook: StartScreen = app => {
     panel.innerHTML = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><div class="asks"><h2>What goes in the pot?</h2><p>Four go in, in order. Two stay out.</p>
       <ol class="words">${RIDDLE.map((line, i) => `<li${i === broken ? ' class="broken"' : ''}>${line.says}</li>`).join('')}</ol></div>
       <div class="mix"><div class="pot">${mix.map((item, i) => `<div>${item ? `<button type="button" data-out="${i}" aria-label="Take out the ${itemInfo(item).name}">${picture(item, false, true)}</button>` : '<i></i>'}<b>${i === 0 ? 'First' : i === PLACES - 1 ? 'Last' : i + 1}</b></div>`).join('')}</div>
-      <p class="says" role="status">${says}</p>
-      <div class="larder">${LARDER.map(item => `<button type="button" data-in="${item}" ${isFull || mix.includes(item) ? 'disabled' : ''}>${picture(item, false, true)}<span>${itemInfo(item).name}</span></button>`).join('')}</div>
+      <p class="says" role="status">${says || (isFull && !sent ? 'Take one out to change it.' : '')}</p>
+      <div class="larder">${LARDER.map(item => `<button type="button" data-in="${item}" ${mix.includes(item) ? `class="in-pot" aria-pressed="true"` : isFull ? 'disabled' : ''}>${picture(item, false, true)}<span>${itemInfo(item).name}</span></button>`).join('')}</div>
       <button type="button" class="stir" ${!isFull || sent ? 'disabled' : ''}>Put them in the pot</button></div></div>`;
     panel.querySelector('.in')!.scrollTop = down;
   }
   panel.addEventListener('click', e => {
-    const on = e.target as Element, into = on.closest<HTMLElement>('[data-in]')?.dataset.in, out = on.closest<HTMLElement>('[data-out]')?.dataset.out, item = LARDER.find(id => id === into), free = mix.indexOf(null);
+    const on = e.target as Element, into = on.closest<HTMLElement>('[data-in]')?.dataset.in, out = on.closest<HTMLElement>('[data-out]')?.dataset.out, item = LARDER.find(id => id === into), free = mix.indexOf(null), held = item ? mix.indexOf(item) : -1;
     if (on.closest('.shut')) close();
-    else if (item && free >= 0 && !mix.includes(item) && !sent) { mix[free] = item; says = ''; broken = -1; draw(); }
+    else if (held >= 0 && !sent) { mix[held] = null; draw(); }
+    else if (item && free >= 0 && !sent) { mix[free] = item; says = ''; broken = -1; draw(); }
     else if (out && !sent) { mix[Number(out)] = null; draw(); }
     else if (on.closest('.stir') && free < 0 && !sent) { sent = true; app.ask('cook', { mix }); draw(); }
     // So that the keys reach the game again.
