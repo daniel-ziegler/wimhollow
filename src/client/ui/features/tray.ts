@@ -137,7 +137,8 @@ export function startTray(app: App) {
     wand.form = form >= CURVE && !bends ? angle % 2 as Form : form; wand.turn = form >= CURVE && !bends ? angle >> 1 : turn;
   }
   const topWayOf = () => wand.turn * 2 + (wand.form === DIAGONAL ? 1 : 0);
-  function useWand(id: Exclude<Id, PieceId> | null) { if (furnishing.out) hand().stop(); if (!id) wand.takesRoofs = tab === 'roofs' || wand.roofing; wand.start(); if (id) standAs(id); else if (held) stood[sortOf(held)] = { form: wand.form, turn: wand.turn }; held = id; wand.tool = id ? toolOf(id) : 'take'; wand.finish = id ? finishOf(id) : PLAIN; wand.draw(); }
+  const onWalls = () => tab === 'walls' || tab === 'windows' || tab === 'doors';
+  function useWand(id: Exclude<Id, PieceId> | null) { if (furnishing.out) hand().stop(); if (!id) { wand.takesWalls = onWalls() || (wand.walling && (tab === 'all' || tab === 'recent')); wand.takesRoofs = tab === 'roofs' || wand.roofing; } wand.start(); if (id) standAs(id); else if (held) stood[sortOf(held)] = { form: wand.form, turn: wand.turn }; held = id; wand.tool = id ? toolOf(id) : 'take'; wand.finish = id ? finishOf(id) : PLAIN; wand.draw(); }
   function choose(id: Id) {
     const before = chosen();
     if (isPieceId(id)) {
@@ -222,7 +223,7 @@ export function startTray(app: App) {
     if (on.closest('.shut')) { picking = false; draw(); return; }
     if (form || cut !== undefined) picking = false;
     if (id) choose(id as Id);
-    else if (to) { tab = to as Tab; if (tab !== 'all' && tab !== 'recent') wand.takesRoofs = tab === 'roofs'; search.value = ''; list.scrollTo(0, 0); draw(); }
+    else if (to) { tab = to as Tab; if (tab !== 'all' && tab !== 'recent') { wand.takesRoofs = tab === 'roofs'; wand.takesWalls = onWalls(); } search.value = ''; list.scrollTo(0, 0); draw(); }
     else if (form) { if (Number(form) || wand.form >= CURVE) {
       // From one curve to another, and back to a straight wall, the angle stays.
       const to = Number(form) as Form, angle = angleOf(wand.form, wand.turn);

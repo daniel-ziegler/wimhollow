@@ -7,8 +7,10 @@ import type { Thing } from '../../rules/things';
 import { pathOf } from '../../rules/wall-forms';
 import { TALL } from './house';
 
-/** How many tiles a room may have, and how much of its edge must be walls. */
-const LARGEST = 260, WALLED = 0.6;
+/** How many tiles a room may have, without a floor and with one, and how much of its edge must be walls. */
+const LARGEST = 260, FLOORED = 900, WALLED = 0.6;
+/** How far around you a room that isn't closed yet counts, in tiles. */
+const SIGHT = 14;
 const key = (x: number, z: number) => x * 100_003 + z;
 export type Room = ReadonlySet<number>;
 export const isIn = (room: Room, { x, z }: Spot) => room.has(key(Math.floor(x), Math.floor(z)));
@@ -24,10 +26,36 @@ export function roomAt(land: Land, roofs: Roofs, me: Spot): Set<number> | null {
     // A slanting or curved wall ends it inside of a tile, which belongs to it.
     if (land.cutOn(tx, tz)) { walls++; room.add(k); continue; }
     if (within && !built(tx, tz)) { gaps++; continue; }
-    if (room.size >= LARGEST) return null;
+    if (room.size >= (within ? FLOORED : LARGEST)) return null;
     room.add(k); todo.push([tx, tz]);
   }
   return walls > 0 && walls / (walls + gaps) >= WALLED ? room : null;
+}
+/** Whether these walls leave an opening through which the room goes on behind one of them, as from an unfinished room upstairs out onto the floor around it. */
+export const leaks = (walls: readonly Thing[], room: Room) => walls.some(wall => {
+  const path = pathOf(wall, 4), a = path[1]!, b = path[3]!, { x, z } = path[2]!, long = Math.hypot(b.x - a.x, b.z - a.z), far = wall.state.form ? 0.8 : 0.5, dx = (b.z - a.z) / long * far, dz = (a.x - b.x) / long * far;
+  return isIn(room, { x: x + dx, z: z + dz }) && isIn(room, { x: x - dx, z: z - dz });
+});
+/** For a room that isn't closed yet: the floor around you that no wall parts from you. Empty where you stand on none. */
+export function seenFrom(land: Land, walls: readonly Thing[], me: Spot): Set<number> {
+  const found = new Set<number>(), floored = (x: number, z: number) => floorAt(land, { x, z }) !== undefined || land.cutOn(Math.floor(x), Math.floor(z)) !== undefined;
+  if (!floored(me.x, me.z)) return found;
+  const paths = walls.filter(w => Math.abs(w.x - me.x) < SIGHT + 2 && Math.abs(w.z - me.z) < SIGHT + 2).map(w => pathOf(w, w.state.form ? 4 : 1)), mx = Math.floor(me.x), mz = Math.floor(me.z);
+  for (let tz = mz - SIGHT; tz <= mz + SIGHT; tz++) for (let tx = mx - SIGHT; tx <= mx + SIGHT; tx++) {
+    const x = tx + 0.5, z = tz + 0.5, dx = x - me.x, dz = z - me.z;
+    if (!floored(x, z)) continue;
+    const parted = paths.some(path => path.some((b, i) => {
+      const a = path[i - 1];
+      if (!a) return false;
+      const ex = b.x - a.x, ez = b.z - a.z, turn = dx * ez - dz * ex;
+      if (Math.abs(turn) < 1e-6) return false;
+      // A slanting wall goes through the middle of its tile, which still belongs to you.
+      const far = ((a.x - me.x) * ez - (a.z - me.z) * ex) / turn, along = ((a.x - me.x) * dz - (a.z - me.z) * dx) / turn;
+      return far > 0 && far < 0.98 && along >= 0 && along <= 1;
+    }));
+    if (!parted) found.add(key(tx, tz));
+  }
+  return found;
 }
 /** Those of these walls that hide some of the room. from: the way to the camera, 1 long. */
 export function hiding(walls: readonly Thing[], room: Room, from: THREE.Vector3): Set<number> {
