@@ -173,7 +173,7 @@ export class FightSounds {
   }
 
   /** The rain that Becca chose. Like the songs, its file has the last second before the loop and the first one after it. `long` is the loop, in seconds, and `loud` keeps it under the music, and `hushed` is what is left of that while a boss's song plays. docs/guide/music.md says where it is from. */
-  private readonly drizzle = { file: '/sounds/rain.mp3', long: 48, loud: 0.9, hushed: 0.2 };
+  private readonly drizzle = { file: '/sounds/rain.mp3', long: 48, loud: 0.46, hushed: 0.2 };
   private shower: GainNode | 'coming' | null = null;
   /** No connection: when to try again. */
   private again = 0;

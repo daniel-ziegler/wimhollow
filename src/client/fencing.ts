@@ -87,6 +87,8 @@ export class Fencing {
   solved = false;
   /** Whether the gardens before it are solved, so that the flag is here. One that stands alone is open wherever it exists. */
   open = false;
+  /** Whether it is all the way out of the ground. The drawing says so, because it plays how it comes up. Until then nothing asks for a hand, but whoever takes the flag early may. */
+  stands = true;
   /** What a finished fence that doesn't hold leads to. hog: the way that the fence stops the thistlehog on, if it does. pulled: whether the fence went back already. The mice may still be on their way home. */
   raid: { began: number; raids: Raid[]; hog: { way: Stride[]; free: number } | null; pulled: boolean } | null = null;
   private drag: { was: string; at: Spot; moved: boolean } | null = null;
@@ -99,7 +101,7 @@ export class Fencing {
 
   get drawing() { return this.drag !== null; }
   /** Whether the flag waits for a hand. */
-  waits(now: number) { return this.open && !this.solved && !this.drag && now > this.heldUntil && (!this.raid || this.raid.pulled); }
+  waits(now: number) { return this.open && this.stands && !this.solved && !this.drag && now > this.heldUntil && (!this.raid || this.raid.pulled); }
 
   /** Call for every picture while the view is here. `to`: the corner that it shows the way to. */
   show(now: number, to: number | undefined) {

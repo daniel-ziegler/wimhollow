@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { growHealth } from '../src/rules/features/combat';
-import { halveToad, hitToad, SPLIT, TOAD, toadOf, wakeToad, type ToadNews } from '../src/rules/features/toad';
+import { CROWD, halveToad, hitToad, SPLIT, TOAD, toadOf, wakeToad, type ToadNews } from '../src/rules/features/toad';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
 import { World, type Player } from '../src/rules/world';
@@ -57,6 +57,21 @@ describe('the Wartlock', () => {
     expect(boss()).toMatchObject({ crowd: 2, stagger: 60 }); expect(boss().health).toBeCloseTo(TOAD.health * 0.75 * (1 + TOAD.group.more), 0);
     world.leave(ben.id); step(20);
     expect(boss().crowd).toBe(2); expect(boss().health).toBeCloseTo(TOAD.health * 0.75 * (1 + TOAD.group.more), 0);
+  });
+  it('has its fight for groups only while somebody else is there, and keeps its share of health', () => {
+    CROWD.on = true;
+    try {
+      const { world, adventure, ada, step } = start(6, 0.5, true), boss = () => toadOf(adventure)!, alone = TOAD.gear.solo, two = TOAD.gear.health * (1 + TOAD.group.more) * CROWD.health;
+      expect(boss().health).toBe(alone);
+      hitToad(adventure, ada, alone / 4 + TOAD.armor, 0.1);
+      const share = boss().health / alone, ben = world.join('Ben', 1, { x: boss().x + 5, z: boss().z, facing: 0 });
+      step(); expect(boss().crowd).toBe(2); expect(boss().health / two).toBeCloseTo(share, 2);
+      world.leave(ben.id);
+      // Nobody fights it meanwhile, so it may heal a little: what counts is the moment when it changes.
+      let before = 0;
+      for (let i = 0; i < (TOAD.group.gone + 1) * 20 && boss().crowd === 2; i++) { before = boss().health / two; step(); }
+      expect(boss().crowd).toBe(1); expect(boss().health / alone).toBeCloseTo(before, 1);
+    } finally { CROWD.on = false; }
   });
 });
 

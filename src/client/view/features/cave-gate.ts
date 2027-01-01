@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { noise } from '../../../rules/forest';
 import { bare, put } from '../shapes';
 import { board, faceted, soft, tube, turned, type Three, type Tones } from '../soft';
-import { browHigh, DOOR, fern, flower, hewn, highOf, INNER_MOSS, line, lit, machine, MOSS, PAVING, ROCK, root, shroom, STONE, stone, tint } from './cave-shapes';
+import { BOULDER, rocky } from './cave-rock';
+import { browHigh, DOOR, fern, flower, hewn, highOf, INNER_MOSS, line, lit, machine, PAVING, ROCK, root, shroom, stone, tint } from './cave-shapes';
 
 type Shape = THREE.BufferGeometry;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), Z = DOOR.z, W = DOOR.wide, TALL = DOOR.tall;
@@ -12,8 +13,10 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), Z = D
 export const HINGE = { x: W, z: Z + 0.1, turns: 1.9 } as const;
 
 const ROCKS = [[-1.75, 0.3, 0.05, 0.55, 0.5, 0.5, 1], [1.78, 0.34, 0.08, 0.6, 0.55, 0.5, 4], [-2.4, 0.2, -0.25, 0.42, 0.34, 0.42, 7], [2.5, 0.2, -0.3, 0.44, 0.36, 0.42, 9], [-1.55, 1.0, -0.2, 0.42, 0.34, 0.36, 12], [1.6, 1.1, -0.22, 0.4, 0.36, 0.34, 15], [3.2, 0.2, -1.0, 0.4, 0.34, 0.4, 24], [-3.0, 0.25, -0.95, 0.5, 0.42, 0.46, 27], [-2.35, 1.25, -1.15, 0.62, 0.42, 0.5, 61], [2.5, 1.0, -1.1, 0.6, 0.46, 0.5, 64], [-2.95, 0.55, -2.1, 0.6, 0.5, 0.6, 67], [3.15, 0.45, -2.2, 0.55, 0.5, 0.55, 70], [1.75, highOf(1.75, -1.0) - 0.05, -2.95, 0.55, 0.34, 0.45, 73]] as const;
-const rocks = () => ROCKS.map(([x, y, z, w, h, d, s]) => stone([x, y, Z + z], [w, h, d], s, STONE, 0.55));
-const step = (x: number, z: number, w: number, seed: number) => hewn([x, 0.03, Z + z], [w, 0.12, 0.42], seed, STONE, [0, 0.12 * (seed % 2 ? 1 : -1), 0], 0.2);
+/** Moss grows on it as on the boulders, see cave-rock.ts. */
+const mossy = (shape: Shape, share = 0.26): Shape => { shape.userData.rock[2] = share; return shape; };
+const rocks = () => ROCKS.map(([x, y, z, w, h, d, s]) => mossy(stone([x, y, Z + z], [w, h, d], s, BOULDER, 0)));
+const step = (x: number, z: number, w: number, seed: number) => mossy(hewn([x, 0.03, Z + z], [w, 0.12, 0.42], seed, BOULDER, [0, 0.12 * (seed % 2 ? 1 : -1), 0], 0), 0.15);
 const PINK: Tones = [0xc8648c, 0xf094b4, 0xffd0dc], WHITE: Tones = [0xb7b2d2, 0xf4f0f6, 0xffffff];
 const mushrooms = (spots: readonly (readonly [number, number, number])[]) => { const solid: Shape[] = [], glow: Shape[] = []; for (const [x, z, size] of spots) { const { stem, cap } = shroom(x, 0, Z + z, size); solid.push(stem); glow.push(cap); } return { solid, glow }; };
 
@@ -54,9 +57,9 @@ export function leaf(s: number): { solid: Shape[]; glow: Shape[] } {
 /** All that stands around the gate and never moves. */
 export function frame(): { solid: Shape[]; glow: Shape[] } {
   const m = mushrooms([[-1.75, 1.0, 1.0], [-2.0, 1.2, 0.65], [1.75, 1.1, 0.95], [1.98, 1.24, 0.6]]), z = Z, sign = line(Array.from({ length: 14 }, (_, i) => { const a = i * 0.62, r = 0.03 + i * 0.0105; return [Math.sin(a) * r, 2.36 + Math.cos(a) * r] as const; }), 0.05, (x, y) => V(x, y, Z + 0.44));
-  const arch = [...[-1, 1].flatMap(s => [0.42, 0.36, 0.4].map((h, i) => hewn([s * (W + 0.22 + 0.03 * (i % 2)), [0.2, 0.61, 1.01][i]!, z + 0.04 + 0.02 * i], [0.46, h, 0.6], i * 3 + s + 20, STONE, [0, s * 0.08, 0], 0.4))), ...Array.from({ length: 7 }, (_, i) => { const a = (i + 0.5) / 7 * Math.PI - Math.PI / 2, r = W + 0.23, key = i === 3; return hewn([Math.sin(a) * r, TALL + Math.cos(a) * r + (key ? 0.07 : 0), z + (key ? 0.09 : 0.03)], [0.44, key ? 0.64 : 0.48, key ? 0.66 : 0.58], i + 40, STONE, [0, 0, -a], 0.5); })];
+  const arch = [...[-1, 1].flatMap(s => [0.42, 0.36, 0.4].map((h, i) => hewn([s * (W + 0.22 + 0.03 * (i % 2)), [0.2, 0.61, 1.01][i]!, z + 0.04 + 0.02 * i], [0.46, h, 0.6], i * 3 + s + 20, BOULDER, [0, s * 0.08, 0], 0))), ...Array.from({ length: 7 }, (_, i) => { const a = (i + 0.5) / 7 * Math.PI - Math.PI / 2, r = W + 0.23, key = i === 3; return hewn([Math.sin(a) * r, TALL + Math.cos(a) * r + (key ? 0.07 : 0), z + (key ? 0.09 : 0.03)], [0.44, key ? 0.64 : 0.48, key ? 0.66 : 0.58], i + 40, BOULDER, [0, 0, -a], 0); })].map(s => mossy(s, 0.22));
   const roots = [root([[0.45, browHigh(0.45, z - 1.3) - 0.35, z - 1.3], [0.7, browHigh(0.7, z - 0.8) - 0.14, z - 0.8], [1.15, 2.3, z - 0.05], [1.6, 1.7, z + 0.1], [1.72, 1.0, z + 0.3], [2.0, 0.5, z + 0.5], [2.45, -0.08, z + 0.7]], 0.17), root([[0.15, browHigh(0.15, z - 1.2) - 0.35, z - 1.2], [-0.3, browHigh(-0.3, z - 0.7) - 0.14, z - 0.7], [-1.0, 2.4, z - 0.02], [-1.55, 1.8, z + 0.1], [-1.72, 1.0, z + 0.3], [-2.1, 0.4, z + 0.5], [-2.5, -0.08, z + 0.6]], 0.15)];
-  return { solid: [...rocks(), ...arch, ...roots, step(0, 0.75, 1.5, 63), step(0.1, 1.22, 1.2, 66), hewn([0, 0.03, z + 0.18], [W * 2 + 0.06, 0.18, 0.66], 95, STONE, [0, 0, 0], 0.02, MOSS, 0), ...fern(-2.5, 0, z + 0.75, 0.5, 0.3), ...fern(2.7, 0, z + 0.5, 0.5, 1), ...fern(-3.55, 0, z - 0.7, 0.6, 2), ...flower(-1.12, 2.22, z + 0.22, PINK, 0.13), ...flower(-1.36, 1.98, z + 0.28, WHITE, 0.1), ...flower(1.3, 2.12, z + 0.2, WHITE, 0.12), ...m.solid], glow: [...m.glow, sign] };
+  return { solid: [...rocks(), ...arch, ...roots, step(0, 0.75, 1.5, 63), step(0.1, 1.22, 1.2, 66), hewn([0, 0.03, z + 0.18], [W * 2 + 0.06, 0.18, 0.66], 95, BOULDER, [0, 0, 0], 0, undefined, 0), ...fern(-2.5, 0, z + 0.75, 0.5, 0.3), ...fern(2.7, 0, z + 0.5, 0.5, 1), ...fern(-3.55, 0, z - 0.7, 0.6, 2), ...flower(-1.12, 2.22, z + 0.22, PINK, 0.13), ...flower(-1.36, 1.98, z + 0.28, WHITE, 0.1), ...flower(1.3, 2.12, z + 0.2, WHITE, 0.12), ...m.solid], glow: [...m.glow, sign] };
 }
 
 /** What shows through the open gate: the way into the room itself, with the old machine at its end. All of it stands there in full, and the crystal's light falls on it. */
@@ -73,7 +76,7 @@ export function porch(): { solid: Shape[]; glow: Shape[] } {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(index); g.computeVertexNormals();
   const n = g.getAttribute('normal'); if (n.getX(12 * (sides + 1) + 4) < 0) { g.setIndex(index.reverse()); g.computeVertexNormals(); }
-  solid.push(bare(soft(g, ROCK, c => { const m = noise(c.p.z * 2.4, c.p.y * 2.4 + c.p.x, 983); if (m > 0.6) tint(c, MOSSY, Math.min(1, (m - 0.6) * 8) * 0.8); })));
+  solid.push(rocky(bare(soft(g, ROCK, c => { const m = noise(c.p.z * 2.4, c.p.y * 2.4 + c.p.x, 983); if (m > 0.6) tint(c, MOSSY, Math.min(1, (m - 0.6) * 8) * 0.8); })), 5, 0.6));
   const back = new THREE.PlaneGeometry(4, 2.4, 12, 8).translate(0, 1.2, Z - deep); solid.push(bare(soft(back, ROCK)));
   const earth = new THREE.PlaneGeometry(3.4, deep, 18, 18).rotateX(-Math.PI / 2).translate(0, 0.03, Z - deep / 2); solid.push(bare(soft(earth, [0x2c2442, 0x43385c, 0x574a70])));
   // Worn slabs lead in, a little crooked, each its own height.

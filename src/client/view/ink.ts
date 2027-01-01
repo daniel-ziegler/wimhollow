@@ -219,7 +219,22 @@ uniform float uShow;
 #ifdef NEAR
 uniform sampler2D uNear; uniform vec3 uFrom; in vec2 vDepth;
 #endif
-void main() { vec4 c = texture(uPicture, vUv); if (c.a < .5) discard; vec3 at = vAt;
+#ifdef WATER
+uniform sampler2D uWater; uniform vec4 uFrame; uniform float uTime;
+#endif
+void main() {
+#ifdef WATER
+  // How far this is from the water's edge, which keeps still. Only the picture of what the water mirrors sways, and a little light drifts over it.
+  float wet = texture(uWater, vUv).r; vec2 wide = uFrame.zw - uFrame.xy, spot = vUv*wide*vec2(1., 1.55);
+  vec2 sway = vec2(sin(spot.y*9. + uTime*.9 + sin(spot.x*3. + uTime*.35)), .5*sin(spot.x*6. - uTime*.7 + spot.y*4.));
+  vec4 c = texture(uPicture, vUv + wet*.03*sway/wide);
+  vec2 drift = spot + .16*vec2(sin(spot.y*3.1 + uTime*.31), sin(spot.x*2.7 - uTime*.27));
+  float glint = sin(drift.y*13. + 1.6*sin(drift.x*2.3 + uTime*.22))*(.5 + .5*sin(drift.x*3.7 - drift.y*2. + uTime*.38));
+  c.rgb *= 1. + wet*.3*smoothstep(.3, 1., glint);
+#else
+  vec4 c = texture(uPicture, vUv);
+#endif
+  if (c.a < .5) discard; vec3 at = vAt;
 #ifdef NEAR
   float near = (dot(texture(uNear, vUv).rgb, vec3(1./3.)) - .5)*2.*float(NEAR); at += uFrom*near; gl_FragDepth = (vDepth.x + (near + .12)*vDepth.y)*.5 + .5;
 #endif

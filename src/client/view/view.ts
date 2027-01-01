@@ -34,12 +34,16 @@ import { standOn } from './decks';
 import { ThingsView } from './things';
 import { landingsOf } from './landing';
 import { rattleOf } from './rattle';
+import { kept } from '../ui/pane';
 
 /** This close, an enemy opens what hides it from you, in tiles. */
 const FOE_NEAR = 4;
 const DISTANCE = 60, SHADOW_REACH = 17;
 /** Tiles beyond the edge of the picture that still count as near: a few seconds of walking, and room for zooming out. */
 const SOON = 20;
+/** How many tiles of height people can have in view: the closest, and the furthest. Further out costs more to draw, and names and signs cover more of the world. */
+const CLOSEST = 7, FURTHEST = 24, usualTall = () => (innerWidth < innerHeight ? 14 : 16);
+const inReach = (tall: number) => Math.min(FURTHEST, Math.max(CLOSEST, tall));
 const RIGHT = new THREE.Vector3(), UP = new THREE.Vector3(), TOWARD = new THREE.Vector3();
 const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
 
@@ -101,7 +105,9 @@ export class View {
   private sharpness = 1;
   /** How finely it draws. Phones have more points than the finest shows, but nobody tells them apart in motion, and each one costs. */
   private level: Level = FINEST;
-  private tall = innerWidth < innerHeight ? 14 : 16; // tiles of height in view
+  /** Tiles of height in view, on its way to what people `chose`. */
+  private tall = inReach(kept.read<number>('zoom') || usualTall());
+  private chosen = this.tall;
   private width = 1;
   private height = 1;
 
@@ -240,7 +246,10 @@ export class View {
 
   /** How many tiles of height are in view. */
   get zoomed() { return this.tall; }
-  zoom(factor: number) { this.tall = Math.min(22, Math.max(7, this.tall * factor)); this.aim(); }
+  /** Closer or further for good, above 1 further. It gets there within a few pictures, and this browser remembers it. */
+  zoom(factor: number) { this.chosen = inReach(this.chosen * factor); kept.write('zoom', this.chosen); }
+  /** The same at once, and not remembered. */
+  zoomTo(tall: number) { this.tall = this.chosen = inReach(tall); this.aim(); }
 
   /** near: how far from the camera the picture begins. */
   private aim(near = 1) {
@@ -346,6 +355,8 @@ export class View {
   draw(game: Game | null, now: number, elapsedMs: number, tour: { x: number; z: number; tall: number } | null = null) {
     const me = game?.me;
     if (!this.blind && !this.covered) this.fitCanvas();
+    // While it changes at all, the backdrop has to be drawn whole each time, so the last bit is one step.
+    if (this.tall !== this.chosen) { const next = this.chosen + (this.tall - this.chosen) * Math.exp(-elapsedMs / 80); this.tall = Math.abs(next / this.chosen - 1) < 0.004 ? this.chosen : next; }
     if (me) {
       bridgesNear(this.map?.wild?.decks, this.focus.x, this.focus.z);
       const { room } = this, l = room ? Math.hypot(this.land.lookFrom.x, this.land.lookFrom.z) : 1, to = this.look ?? (room ? { x: me.shown.x - this.land.lookFrom.x / l * room.up, z: me.shown.z - this.land.lookFrom.z / l * room.up } : me.shown);
