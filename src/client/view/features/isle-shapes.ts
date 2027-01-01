@@ -146,10 +146,10 @@ const lookout = (): Shape[] => [
   ...[-0.17, 0.17].map(x => pole(V(-1.12, 0, x), V(-0.8, 1.72, x), 0.04, woods[3])), ...[0.3, 0.65, 1, 1.35].map(y => { const x = -1.12 + 0.32 * y / 1.72; return pole(V(x, y, -0.2), V(x, y, 0.2), 0.032, woods[2]); }),
   part(new THREE.ConeGeometry(1.12, 0.72, 9), leaves[1], 0, 3.02), part(new THREE.ConeGeometry(0.8, 0.56, 9), leaves[2], 0, 3.26), part(ball(0.1), golds[1], 0, 3.58),
 ];
-/** A pot of stew on three poles, and the wood under it. view/world-fires.ts draws the fire. */
+/** A pot of stew on three poles, which stand so far apart that they clear the pot and its flames, and the wood under it. view/world-fires.ts draws the fire. */
 const cookpot = (): Shape[] => [
-  ...[0.5, 2.6, 4.7].map(a => pole(V(Math.sin(a) * 0.86, 0, Math.cos(a) * 0.86), V(-Math.sin(a) * 0.08, 1.86, -Math.cos(a) * 0.08), 0.055, woods[1])), part(torus(0.1, 0.04, 7, 14).rotateX(Math.PI / 2), golds[0], 0, 1.72),
-  pole(V(0, 1.7, 0), V(0, 1.1, 0), 0.025, plums[0]),
+  ...[0.5, 2.6, 4.7].map(a => pole(V(Math.sin(a) * 1.12, 0, Math.cos(a) * 1.12), V(-Math.sin(a) * 0.08, 2.4, -Math.cos(a) * 0.08), 0.055, woods[1])), part(torus(0.1, 0.04, 7, 14).rotateX(Math.PI / 2), golds[0], 0, 2.24),
+  pole(V(0, 2.22, 0), V(0, 1.1, 0), 0.025, plums[0]),
   part(new THREE.LatheGeometry([[0, 0], [0.32, 0.03], [0.52, 0.24], [0.54, 0.44], [0.44, 0.62], [0.5, 0.68], [0.4, 0.68], [0.36, 0.56], [0, 0.56]].map(([x, y]) => new THREE.Vector2(x, y)), 22), plums[1], 0, 0.4),
   bare(part(new THREE.CircleGeometry(0.39, 20).rotateX(-Math.PI / 2), golds[1], 0, 1)), ...([[0.14, 0.1, 0], [-0.16, 0.04, 1], [0.02, -0.18, 2]] as const).map(([x, z, i]) => part(ball(0.09, 0.7), [corals[2], leaves[2], corals[3]][i]!, x, 1.01, z)),
   pole(V(0.12, 0.95, -0.1), V(0.52, 1.42, -0.26), 0.035, woods[3]), ...Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2; return part(boulder(0.13, i + 3), stones[1 + i % 3]!, Math.sin(a) * 0.55, 0.05, Math.cos(a) * 0.55); }),

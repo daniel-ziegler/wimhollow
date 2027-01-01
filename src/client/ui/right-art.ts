@@ -39,7 +39,7 @@ const RIGHT_ART: { readonly [I in ItemId]?: string } = {
   // One long arrow through a row, and what stood beside it comes in.
   emberwood_greatbow: put(arrow(), 24, 24, 45, 1.25) + dashes('M7 20C9 26 13 29 18 29M28 41C28 36 27 33 25 30M18 29 13 24M18 29 11 31M25 30 21 35M25 30 31 33'),
   // Three bolts one way, and a hop the other way.
-  emberwood_crossbow: put(arrow(NIGHT.pale), 33, 12, 62, 0.7) + put(arrow(NIGHT.pale), 35, 24, 90, 0.7) + put(arrow(NIGHT.pale), 33, 36, 118, 0.7) + dashes('M20 40C18 27 11 25 6 33M6 33 5 24M6 33 14 32', NIGHT.dash),
+  emberwood_crossbow: put(arrow(PINK), 33, 12, 62, 0.7) + put(arrow(PINK), 35, 24, 90, 0.7) + put(arrow(PINK), 33, 36, 118, 0.7) + dashes('M20 40C18 27 11 25 6 33M6 33 5 24M6 33 14 32'),
   ramhorn_bow: put(arrow(), 10, 17, 180, 0.8) + put(arrow(), 24, 27, 180, 0.8) + put(arrow(), 38, 19, 180, 0.8) + dashes('M4 44H16M31 44H44'),
   bloom_staff: around(petal, 5) + `<circle cx="24" cy="25" r="5.5" fill="${GOLD}" stroke="${INK}" stroke-width="2.8"/>`,
   cloud_staff: around(shape('M-4-13 0-22 4-13Z', GOLD, 2.6), 8) + `<circle cx="24" cy="24" r="9" fill="#fff6cf" stroke="${INK}" stroke-width="3"/>`,

@@ -224,7 +224,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'arrows': return `shoots ${n(does.many)} arrows`;
     case 'fewer': return `more arrows of one shot deal ${pct(does.part)} damage to the same enemy`;
     case 'harder': return `${signed(does.by)} damage for each enemy the arrow has gone through already, up to ${signed(does.most)}`;
-    case 'lines_up': return `pulls enemies within ${tiles(round(does.far))} of its path into one line`;
+    case 'lines_up': return `pulls enemies within ${tiles(round(does.far))} of its path into one line and holds them there`;
     case 'back': return `hits again on its way back${does.part === 1 ? '' : ` for ${pct(does.part)} of its damage`}`;
     case 'away': return 'no attacks until it is back';
     case 'notices': return `attacks everyone within ${tiles(does.far)}`;

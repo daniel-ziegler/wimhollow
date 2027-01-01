@@ -170,7 +170,7 @@ export type Happening =
   /** Someone's shield leaves their hand, turns around, or is back in it. See view/features/shield-flight.ts. */
   | { t: 'thrown' | 'turned' | 'shield-caught'; by: number; x: number; z: number; dir: number; item: ItemId }
   /** What arrows do, see view/features/bow.ts. n: how many, or which one in a row. */
-  | { t: 'bow'; does: 'quick' | 'fan' | 'twin' | 'ray' | 'stick' | 'pierce' | 'bolt' | 'huge' | 'hops' | 'winds' | 'bursts'; by: number; x: number; z: number; dir: number; n: number }
+  | { t: 'bow'; does: 'quick' | 'fan' | 'twin' | 'ray' | 'stick' | 'pierce' | 'bolt' | 'huge' | 'hops' | 'winds' | 'bursts' | 'roots'; by: number; x: number; z: number; dir: number; n: number }
   | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName; /** With something thrown. */ far?: boolean; /** The last one that a swing came to, of several. */ last?: boolean }
   /** A blow on the boss: one that went in, and one that its armor stopped. `block`: petals stop a whole blow on someone, see view/features/right-clicks-more.ts. */
   | { t: 'thud' | 'clink' | 'block'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean; /** The hard side of a small enemy, whose drawing shows no sparks of its own. */ sparks?: boolean }
@@ -402,6 +402,10 @@ export class Fight {
   get frozen() { return this.stop !== null; }
   /** How fast the picture of the fight goes: 1, or less for a moment when the last enemy is beaten. */
   get tempo() { return this.slowed > 0 && !this.stop ? 1 - (1 - LAST.pace) * Math.min(1, this.slowed / 220) : 1; }
+  /** Enemies whom something is on its way to, that the rules let hit already (view/touch.ts). */
+  readonly awaited_ = new Set<number>();
+  /** What is heard just now belongs to a hit that shows in this very picture. */
+  lands = false;
   get isDown() { return this.down.has(this.game.you); }
   get serverNow() { return this.now + (this.offset ?? 0); }
 
@@ -490,7 +494,7 @@ export class Fight {
     for (const [id = 0, x = 0, z = 0, facing = 0, state = 0, age = 0, hp = 0, mad = 0, kind = 0, form = 0, after = 0, rank = 0, lasts = 1, held = 1, mild = 0] of list) {
       here.add(id);
       const sample: Sample = { at, x, z, facing, state: IMP_STATES[state] ?? 'idle', since: at - age, hp, mad: mad === 1, form, after, held }, imp = this.imps.get(id);
-      if (imp) { imp.samples.push(sample); if (imp.samples.length > 20) imp.samples.shift(); if (form !== imp.samples.at(-2)?.form || hp !== imp.hp && !this.answers.some(m => m.hit === id)) imp.hp = hp; if (lasts !== (imp.lasts ?? 1)) imp.lasts = lasts; if (mild !== (imp.mild ?? 0)) imp.mild = mild; }
+      if (imp) { imp.samples.push(sample); if (imp.samples.length > 20) imp.samples.shift(); if (form !== imp.samples.at(-2)?.form || hp !== imp.hp && !this.awaited_.has(id) && !this.answers.some(m => m.hit === id)) imp.hp = hp; if (lasts !== (imp.lasts ?? 1)) imp.lasts = lasts; if (mild !== (imp.mild ?? 0)) imp.mild = mild; }
       else this.imps.set(id, { ...sample, id, kind: IMP_KIND_IDS[kind] ?? 'imp', rank: isRank(rank) ? rank : 0, samples: [sample], t: age, speed: 0, hitAt: -1e9, feltAt: -1e9, hitDir: 0, gear: this.game.gear, ...(lasts !== 1 && { lasts }), ...(mild && { mild }) });
     }
     for (const id of this.imps.keys()) if (!here.has(id)) this.imps.delete(id);
@@ -755,6 +759,7 @@ export class Fight {
 
   /** For the boss's drawing: how long until a blow of this person lands, in milliseconds. */
   untilContact(who: number, now: number, /** Until the blade went past everyone, for what happens to all that it hit. */ all = false) {
+    if (this.lands) return 0;
     const swing = this.swings.get(who), blade = swing && all ? bladeOf(swing.weapon, swing.move, swing.turned) : null;
     return swing ? Math.max(0, swing.at + this.moveOf(swing).contact + (blade ? sweepTime(blade, this.arcOf(swing)).to / swing.quick : 0) - now) : 0;
   }

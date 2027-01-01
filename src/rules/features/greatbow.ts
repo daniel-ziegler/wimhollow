@@ -1,21 +1,61 @@
 // The Emberwood Greatbow, for lining enemies up: every arrow goes through everybody, as far as anyone sees, and hits harder with each one it has gone through. Trees and rocks don't stop it, only walls, shut doors and cliffs.
-// Its right click looses an arrow with a wake that draws everyone beside its way into one line, for the arrows after it.
+// Its right click looses a straight arrow, and a moment later roots shoot up along its way, drag everyone beside it onto that line, and hold their feet for a second, for the arrows after it. Large ones hardly come along, and bosses are only hurt.
 // Its arrows are in bow.ts, and what each of its shots does is in WEAPONS (combat.ts).
+import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';
+import { round } from '../numbers';
 import { ABILITIES, type Ability } from './abilities';
-import { aimedBy, aimsAnew, GREAT, loose, might } from './bow';
-import { special, WEAPONS } from './combat';
+import { aimedBy, aimsAnew, besideWay, drag, loose, might, type Arrow } from './bow';
+import { isDown, root, rootedFor, special, WEAPONS } from './combat';
 import type { Feature } from './feature';
+import { DRAG } from './imps';
+import { comesAlong } from './kinds';
+
+/** wide: how far to each side of the arrow's way the roots reach, in tiles. after: how long after the arrow leaves they get hold of everyone, and drags: how much later they pull, in milliseconds. holds: how long they hold on to whoever they pulled there, in milliseconds. */
+export const ROOTS = { wide: 2.6, after: 260, drags: 90, holds: 1000 };
+/** way: an arrow left whose roots come in so many milliseconds. grabs: they have these, by their numbers, and hold each for so long in all. */
+export type GreatbowNews =
+  | { t: 'way'; id: number; by: number; x: number; z: number; dir: number; far: number; wide: number; comes: number }
+  | { t: 'grabs'; id: number; imps: readonly (readonly [id: number, holds: number])[]; drags: number };
+
+interface Way { arrow: Arrow; from: { x: number; z: number; dir: number; far: number }; wide: number; at: number; /** Whom they have, once they do. */ has: ReturnType<typeof besideWay> | null }
+const states = new WeakMap<Adventure, Way[]>(), tell = (adventure: Adventure, news: GreatbowNews) => adventure.news('greatbow', news as unknown as Note);
 
 const draws: Ability = {
   wait: 6000,
   use(adventure, player, { dir }, piece) {
     const { damage, stagger } = WEAPONS.emberwood_greatbow.special, { reach, moves: { length } } = WEAPONS.emberwood_greatbow;
-    if (!special(adventure, player, dir, () => { loose(adventure, player, [aimedBy(adventure, player) ?? dir], { damage: damage * might(adventure, player, piece), again: 1, reach, move: length - 1, kind: 'ray', element: piece.element, through: 99, heavy: true, stagger, right: true, great: { ...GREAT, wake: GREAT.wake * piece.bigger } }); })) return false;
+    if (!special(adventure, player, dir, () => {
+      const way = aimedBy(adventure, player) ?? dir, [arrow] = loose(adventure, player, [way], { damage: damage * might(adventure, player, piece), again: 1, reach, move: length - 1, kind: 'ray', element: piece.element, through: 99, heavy: true, stagger, right: true, great: true });
+      const from = { x: arrow!.x, z: arrow!.z, dir: way, far: arrow!.left }, wide = ROOTS.wide * piece.bigger;
+      states.set(adventure, [...states.get(adventure) ?? [], { arrow: arrow!, from, wide, at: adventure.now + ROOTS.after, has: null }]);
+      tell(adventure, { t: 'way', id: arrow!.id, by: player.id, x: round(from.x), z: round(from.z), dir: round(way), far: round(from.far), wide: round(wide), comes: ROOTS.after });
+    })) return false;
     aimsAnew(adventure, player);
     return true;
   },
 };
 Object.assign(ABILITIES as { [I in ItemId]?: Ability }, { emberwood_greatbow: draws });
 
-export const greatbow: Feature = { gear: true };
+export const greatbow: Feature = {
+  gear: true,
+  left(adventure, player) { states.set(adventure, (states.get(adventure) ?? []).filter(w => w.arrow.by !== player)); },
+  step(adventure) {
+    const ways = states.get(adventure), { now } = adventure; if (!ways?.length) return;
+    states.set(adventure, ways.filter(w => !(w.has && now >= w.at) && !isDown(adventure, w.arrow.by)));
+    for (const w of ways) {
+      if (now < w.at || isDown(adventure, w.arrow.by)) continue;
+      const { x, z, dir } = w.from, { id } = w.arrow;
+      if (!w.has) {
+        w.has = besideWay(adventure, w.from, w.wide); w.at = now + ROOTS.drags;
+        tell(adventure, { t: 'grabs', id, imps: w.has.flatMap(who => ('kind' in who ? [[who.id, Math.round(ROOTS.drags + DRAG.ms + rootedFor(who, ROOTS.holds))] as const] : [])), drags: ROOTS.drags });
+        continue;
+      }
+      for (const who of w.has) {
+        const off = (who.x - x) * Math.cos(dir) - (who.z - z) * Math.sin(dir);
+        drag(adventure, w.arrow, who, { way: dir - Math.sign(off) * Math.PI / 2, tiles: Math.abs(off) * ('kind' in who ? Math.min(1, comesAlong(who)) : 1) });
+        if ('kind' in who) root(adventure, who, DRAG.ms, rootedFor(who, ROOTS.holds));
+      }
+    }
+  },
+};
