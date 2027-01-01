@@ -52,8 +52,8 @@ html[data-look] {
   #wares#wares#wares .pay { border-color: var(--l-card-rule); }
   #wares#wares#wares .pay button:not(:disabled) { border-color: var(--l-ink); background: var(--l-button); box-shadow: inset 0 .35rem 0 var(--l-button-top), 0 .18rem 0 var(--l-ink); color: var(--l-ink); }
   #wares#wares#wares .pay button:disabled { border-color: transparent; background: var(--l-card-box); color: var(--l-card-dim); }
-  #wares#wares#wares .tabs button { border-color: var(--l-line); background: var(--l-tab); color: var(--l-tab-text); }
-  #wares#wares#wares .tabs [aria-pressed=true] { background: var(--l-tab-on); color: var(--l-tab-on-text); }
+  #wares#wares#wares .tabs button { border-color: var(--l-line); background: var(--l-button); color: var(--l-ink); }
+  #wares#wares#wares .tabs [aria-pressed=true] { background: var(--l-on); color: var(--l-on-text); }
   #wares#wares#wares .later { border-color: var(--l-dim); }
   #wares#wares#wares .later p { color: var(--l-dim); }
   #wares#wares#wares .who { border-color: var(--l-card-line); background: var(--l-card); color: var(--l-card-text); }
@@ -65,8 +65,8 @@ html[data-look] {
   /* ---- furniture ---- */
   #furniture#furniture#furniture :is(h2, h3) { color: var(--l-window-text); }
   #furniture#furniture#furniture :is(h3 small, footer p) { color: var(--l-window-text); opacity: .85; }
-  #furniture#furniture#furniture .packs button { border-color: var(--l-line); background: var(--l-tab); }
-  #furniture#furniture#furniture .packs [aria-selected=true] { background: var(--l-tab-on); }
+  #furniture#furniture#furniture .packs button { border-color: var(--l-line); background: var(--l-button); }
+  #furniture#furniture#furniture .packs [aria-selected=true] { background: var(--l-on); }
   #furniture#furniture#furniture .pieces button { border-color: transparent; background: var(--l-card); color: var(--l-card-text); }
   #furniture#furniture#furniture .pieces [aria-pressed=true] { box-shadow: 0 0 0 3px var(--l-pick); }
   #furniture#furniture#furniture .pieces .poor { background: var(--l-card-box); }
@@ -139,8 +139,8 @@ html[data-look] {
   #weapon-maps#weapon-maps .in > h2 { color: var(--l-text); }
   #weapon-maps#weapon-maps .sub { color: var(--l-dim); }
   #weapon-maps#weapon-maps :is(.shut, .back) { border-color: var(--l-line); background: var(--l-button); color: var(--l-ink); }
-  #weapon-maps#weapon-maps .tabs button { border-color: var(--l-line); background: var(--l-tab); color: var(--l-tab-text); }
-  #weapon-maps#weapon-maps .tabs [aria-pressed=true] { background: var(--l-tab-on); color: var(--l-tab-on-text); }
+  #weapon-maps#weapon-maps .tabs button { border-color: var(--l-line); background: var(--l-button); color: var(--l-ink); }
+  #weapon-maps#weapon-maps .tabs [aria-pressed=true] { background: var(--l-on); color: var(--l-on-text); }
   #weapon-maps#weapon-maps .list button { border-color: var(--l-slot-line); background: var(--l-slot); box-shadow: var(--l-slot-shadow); color: var(--l-card-text); }
   #weapon-maps#weapon-maps .list button:hover:not(:disabled) { background: var(--l-over); }
   #weapon-maps#weapon-maps .list button[aria-pressed=true] { border-color: var(--l-pick); background: var(--l-over); box-shadow: 0 0 0 1.5px var(--l-pick), var(--l-slot-shadow, 0 0 transparent); }

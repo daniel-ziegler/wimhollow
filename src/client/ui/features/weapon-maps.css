@@ -13,6 +13,9 @@
 #weapon-maps .list button[aria-pressed=true] { background: #fffaf0; box-shadow: 0 0 0 3px #8fd8c4; }
 /* So that the ring around the chosen one isn't cut off. */
 #weapon-maps .list { padding: 3px .4rem 3px 3px; }
+/* What is in it goes by its own width, because people can make it wider or narrower. */
+#weapon-maps { container: shop / inline-size; }
+@container shop (min-width: 56rem) { #weapon-maps .list { grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr)); } }
 #weapon-maps .list .art { position: relative; flex: none; display: grid; place-items: center; width: 3.1rem; height: 3.1rem; }
 #weapon-maps .list img { width: 3rem; height: 3rem; object-fit: contain; }
 #weapon-maps .list .art b { position: absolute; right: -.35rem; bottom: -.2rem; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border: 2px solid var(--ink); border-radius: 50%; background: #59b36a; color: #fff; }
@@ -80,8 +83,8 @@
 @media (max-height: 559px) { #weapon-maps .tabs { margin-bottom: .4rem; } #weapon-maps { top: 43%; height: calc(100dvh - 5rem); } #weapon-maps .sub { display: none; } #weapon-maps h2 { margin-bottom: .4rem; font-size: 1.2rem; } }
 /* A low screen has no room for a part that stays. */
 @media (max-height: 559px) { #weapon-maps .one { overflow: hidden auto; } #weapon-maps .one article { height: auto; } #weapon-maps .tells { flex: none; overflow: visible; } }
-@media (max-width: 639px) {
-  #weapon-maps { height: min(42rem, 100dvh - 11rem); }
+@media (max-width: 639px) { #weapon-maps { height: min(42rem, 100dvh - 11rem); } }
+@container shop (max-width: 585px) {
   #weapon-maps .two { grid-template-columns: minmax(0, 1fr); }
   #weapon-maps .one { display: none; }
   #weapon-maps.picked .one { display: block; }

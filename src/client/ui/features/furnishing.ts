@@ -16,6 +16,7 @@ import { groundAt } from '../../view/mountain/ground';
 import { floorHigh } from '../../view/decks';
 import { storyOf } from '../../../rules/flights';
 import { drawnIn } from '../drawn';
+import { sizable } from '../sizable';
 import { packUrl, pieceUrl } from '../furniture-pictures';
 import { picture } from '../pictures';
 import type { StartScreen } from './screen';
@@ -43,6 +44,7 @@ export const furnishing: StartScreen = app => {
   says.id = 'furniture-says'; says.hidden = true; says.setAttribute('role', 'status');
   hud.append(open, box, says);
   box.innerHTML = `<header><h2>Furnish</h2><button type="button" class="shut" aria-label="Close">${CROSS}</button></header><div class="packs" role="tablist"></div><h3></h3><div class="pieces"></div><footer></footer>`;
+  sizable(box, { name: 'furniture', least: { w: 17, h: 20 }, most: { w: 46, h: 60 } });
   const list = box.querySelector<HTMLElement>('.pieces')!, tiles = drawnIn(list), last = new Map<string, string>();
   /** Writes a part of the list only when it changed. */
   const fill = (part: string, html: string) => { if (last.get(part) !== html) { last.set(part, html); box.querySelector(part)!.innerHTML = html; } };
