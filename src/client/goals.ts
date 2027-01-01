@@ -399,7 +399,7 @@ function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'cra
   const { bag, position } = game, things = [...game.land.things.values()], far = (t: { x: number; z: number }) => Math.hypot(t.x - position.x, t.z - position.z);
   const near = (is: (thing: Thing) => boolean, wide = 1.6) => (): Place[] => { const t = things.filter(is).sort((a, b) => far(a) - far(b))[0]; return t ? [{ x: t.x, z: t.z, wide, ...STARS }] : []; };
   const bench = near(t => t.kind === 'workbench', 1.8), fire = near(t => t.kind === 'cooking_fire', 2), nowhere = () => [];
-  const make = (item: 'planter' | 'pail' | 'cooking_fire', what: string, then: string) => (bag[item] ? { text: `Put down your ${what}`, names: { [what]: item }, places: nowhere } : { text: `Craft a ${itemInfo(item).name} at a workbench, ${then}`, crafts: [item], places: bench });
+  const make = (item: 'planter' | 'cooking_fire', what: string, then: string) => (bag[item] ? { text: `Put down your ${what}`, names: { [what]: item }, places: nowhere } : { text: `Craft a ${itemInfo(item).name} at a workbench, ${then}`, crafts: [item], places: bench });
   switch (step) {
     case 'pick': return { text: 'Pick a plant that grows wild beside a path', places: near(t => wildCrop(t) !== null && !t.state.gone) };
     case 'plant': {
@@ -409,7 +409,8 @@ function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'cra
     }
     case 'water': {
       const pail = pailOf(bag);
-      if (!pail) return make('pail', 'pail', 'to water your plant');
+      // Says why, because people didn't see what water is for.
+      if (!pail) return { text: `Craft a ${itemInfo('pail').name} for faster plant growth`, crafts: ['pail'], places: bench };
       const dry = (t: Thing) => t.kind === 'planter' && isThirsty([t], Date.now());
       return game.people.get(game.you)?.water ? { text: 'Water a plant in a planter', names: { planter: 'planter' }, places: near(dry, 1.2) } : { text: 'Fill your pail at a pond', names: { pail }, places: () => { const pond = pondNear(game); return pond ? [{ ...pond, wide: 1.6, ...STARS }] : []; } };
     }
