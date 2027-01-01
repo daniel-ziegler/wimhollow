@@ -66,9 +66,13 @@ export const gathering: StartScreen = ({ game }) => {
       for (const item of ITEM_IDS) { const more = (game.bag[item] ?? 0) - (before[item] ?? 0); if (more > 0) { if (chests.takes(item, more) || arriving.has(item)) later.set(item, (later.get(item) ?? 0) + more); else got(item, more); } }
       before = game.bag; tools = { ...tools, ...before };
     },
-    frame(now) {
+    frame(now, elapsed) {
       for (const [item, until] of arriving) if (now > until) arriving.delete(item);
       for (const [item, count] of later) if (!arriving.has(item)) { later.delete(item); got(item, count); }
+      // Behind a big card nobody sees them, so they wait and come in once it is gone.
+      const waits = ['unlocked', 'gift'].some(id => document.getElementById(id)?.hidden === false);
+      list.classList.toggle('waits', waits);
+      if (waits) for (const line of lines.values()) line.until += elapsed;
       for (const [item, { element, until }] of lines) {
         element.classList.toggle('going', now > until);
         if (now > until + GOES) { element.remove(); lines.delete(item); }
