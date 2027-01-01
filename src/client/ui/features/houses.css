@@ -4,6 +4,8 @@
 /* On a phone it ends before the map and the small buttons below it. */
 @media (max-width: 660px) { #hud #tracks > #house-sign { max-width: min(14.2rem, 100vw - 158px); } }
 @media (max-width: 400px) and (max-height: 700px) { :where(.by-touch) #hud #tracks > #house-sign { max-width: 10.4rem; padding-inline: .65rem; } :where(.by-touch) #hud #house-sign i { display: none; } :where(.by-touch) #house-sign u { width: 6.5rem; } }
+/* On a phone held sideways the open inventory needs that room, so only the first goal stands above it then. */
+@media (max-height: 500px) { .by-touch #hud.unfolds :is(#house-sign, #goals .rest) { display: none; } }
 #house-sign:focus-visible { outline: 3px solid #fff8e4; outline-offset: 2px; }
 #house-sign i { flex: none; width: 2.1rem; line-height: 0; }
 #house-sign i svg { width: 100%; }
