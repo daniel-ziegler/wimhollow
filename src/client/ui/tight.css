@@ -8,20 +8,22 @@
   #hud.one-bar:has(#worn .call) #hotbar .call { display: none; }
 }
 /* ---- shops ---- On a phone the tools would lie over their corner. */
-@media (max-width: 660px) { #hud.one-bar:has(:is(#weapon-maps, #wares):not([hidden])) #worn .kit { visibility: hidden; } }
+@media (max-width: 660px) { #hud.one-bar:has(:is(#weapon-maps, #wares, #riddle):not([hidden])) #worn .kit { visibility: hidden; } }
 /* ---- an open chest ---- Nothing to fight with, and nothing to pack up, shows around it. */
 .by-touch #hud.below-chest :is(#punch, #dash, .ability, #remove-sign) { visibility: hidden; }
 @media (max-width: 380px) { #hud#hud#hud#hud#hud#hud.small-bag #bag .crate { > header button:not(.shut) { padding-inline: .4rem; font-size: .68rem; } > header h2 { font-size: .9rem; } } }
 /* A phone on its side: the chest stands above the inventory as everywhere, without its lid, and scrolls if it has to. */
 @media (max-height: 500px) and (min-width: 661px) {
   #hud.below-chest #bag.with-chest .pane:not(.windowed).chest { inset: 4px 0 calc(var(--floor) + 180 * var(--bar) + var(--up) + 1.9rem) 0; }
-  #hud#hud#hud#hud#hud#hud.small-bag #bag .crate { left: calc(50% - 642 * var(--bar)); right: calc(50% - 642 * var(--bar)); bottom: 3px; max-height: calc(100% - 6px); > header button:not(.shut) { height: 1.7rem; padding-inline: .35rem; font-size: .66rem; } > header h2 { font-size: .9rem; } > u { display: none; } > header { margin-bottom: 3px; } > header h2 span { display: none; } > header h2::first-letter { text-transform: uppercase; } }
+  #hud#hud#hud#hud#hud#hud.small-bag #bag .crate { left: calc(50% - 642 * var(--bar)); right: calc(50% - 642 * var(--bar)); bottom: 3px; max-height: calc(100% - 6px); > header button:not(.shut) { height: 2.1rem; padding-inline: .5rem; font-size: .78rem; } > header .shut { margin-left: .5rem; } > header h2 { font-size: .9rem; } > u { display: none; } > header { margin-bottom: 3px; } > header h2 span { display: none; } > header h2::first-letter { text-transform: uppercase; } }
 }
 /* ---- the top row of the inventory ---- In a small window the words go before the seeds have to. */
 @media (max-width: 1180px), (max-height: 720px) { #hotbar .top-row { gap: .4rem; } #hotbar .deeds small, #hotbar .deeds .clad span { display: none; } #hud #hotbar .deeds .clad { padding: 0 .3rem; } #hud#hud#hud #hotbar .seed-row { flex-wrap: nowrap; gap: calc(8 * var(--p)); } }
 @media (max-height: 500px) { #hud #hotbar .deeds button { padding-inline: .4rem; } }
 /* Where little is left between the inventory and one's health, the round buttons wait until it is shut. */
 @media (max-width: 660px) and (max-height: 720px) { #hud.unfolds :is(.ability, #punch) { visibility: hidden; } }
+/* On taller ones the open inventory pushes these two up over the goals. Swinging and dashing still work there. */
+@media (max-width: 660px) { .by-touch #hud.unfolds .ability { visibility: hidden; } }
 /* ---- pages ---- */
 /* A phone on its side: a long name takes two lines, and the picture makes room for it. */
 @container pane (min-aspect-ratio: 6/5) and (max-height: 520px) {
@@ -33,6 +35,12 @@
   #hud#hud#hud#hud.small-bag #bag .recipes.gear-top .makes.makes { grid-row: 1 / -1; margin-top: 0; padding-top: .6rem; }
   #hud#hud#hud#hud.small-bag #bag .gear-top .makes > .deeds.deeds { position: sticky; z-index: 1; bottom: -1px; margin-top: auto; }
   #hud#hud#hud#hud.small-bag #bag .gear-top .makes[data-of] .tells { overflow: visible; min-height: 0; }
+  /* What a thing is made of comes first, because its text alone fills the card. What you have enough of stands in pairs. */
+  #hud#hud#hud#hud.small-bag #bag .gear-top .makes:has(> .tells > .tip-text) { display: flex; > * { flex: none; } > header { order: -2; } > .takes { order: -1; } > .takes ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: .35rem; } li:not(.enough), li:has(small, .quick) { grid-column: 1 / -1; } > .takes { padding-inline: .4rem; } li.enough { gap: .2rem; font-size: .78rem; line-height: 1.05; img { width: 1.3rem; height: 1.3rem; } .jump { gap: .2rem; } u svg { display: none; } b { font-size: .85rem; } > i { display: none; } } }
+  /* Text fades before the buttons instead of being cut through. */
+  #hud#hud#hud#hud.small-bag #bag .gear-top .makes[data-of] > .deeds::before { content: ''; position: absolute; inset: auto 0 100%; height: .9rem; background: linear-gradient(transparent, var(--paper)); pointer-events: none; }
+  /* What goes into a dish shows whole above the button. */
+  #hud#hud#hud#hud.small-bag #bag .gear-top .makes[data-of] { > header :is(img, .no-picture) { width: 2.6rem; height: 2.6rem; } > header h3 { font-size: 1.05rem; line-height: 1.1; } > .takes { padding-block: .25rem; } > .takes h4 { display: none; } }
 }
 @container pane (max-width: 900px) and (max-height: 520px) { #hud#hud #bag .professions .track:has(li:nth-child(12)) li:nth-child(4) small { visibility: hidden; } }
 /* A narrow phone: the search has the whole row, and the ways to sort stand below it from the same edge. */
@@ -42,14 +50,23 @@
 @container pane (min-width: 641px) { #hud#hud#hud #bag .recipes.gear-top:has(> .makes.none) { grid-template-columns: minmax(0, 1fr); } }
 /* ---- the menu behind Escape ---- On a low screen all of it scrolls, because what always shows would leave no room for the rest. */
 @media (max-height: 480px) { #menu#menu .leave { position: static; padding-bottom: .9rem; margin-bottom: 0; } }
+/* Two columns on a phone on its side, so that the way out shows without scrolling. */
+@media (max-height: 480px) and (min-width: 640px) {
+  #menu#menu section:not(:has(.lists, .with-friends)) { width: min(41rem, 100%); }
+  #menu#menu .in:not(.lists, .with-friends) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.6rem; align-content: start; align-items: center; > :is(h2, p, .leave) { grid-column: 1 / -1; } > .leave { padding-block: .6rem .2rem; } > .shut + .row + .row { border-top: 0; } > .row { min-width: 0; } }
+}
 /* On a phone the card and the row above the list end where the list does. */
 @container pane (max-width: 640px) { #hud#hud#hud #bag .recipes.gear-top > header { padding-right: 0; } #hud#hud#hud#hud.small-bag #bag .recipes.gear-top .makes { margin-right: 0; margin-left: 0; } }
 /* Nobody fights at the stove. */
 body:is(.at-pot, .at-table) #hud .ability { visibility: hidden; }
 /* Nor in front of somebody's shop, where Dash looked out from behind the window. */
-.by-touch #hud:has(:is(#weapon-maps, #wares):not([hidden])) :is(#punch, #dash, .ability, .call) { visibility: hidden; }
+.by-touch #hud:has(:is(#weapon-maps, #wares, #riddle):not([hidden])) :is(#punch, #dash, .ability, .call) { visibility: hidden; }
 /* The team's comment button stands where cards tell what somebody got or reached: it waits until they are gone. On a phone it stands above the tools, not on them. */
 @media (max-width: 1250px) { #hud:has(#moments > :not(.going)) #write-note { visibility: hidden; } }
 @media (max-width: 660px) { #hud.one-bar #write-note { bottom: max(9.9rem, calc(env(safe-area-inset-bottom) + 9.6rem)); } #hud.one-bar.unfolds #write-note, #hud:has(:is(#weapon-maps, #wares):not([hidden])) #write-note { visibility: hidden; } }
 /* Where a card and what somebody just picked up would share a place, the card stands above it. */
 @media (max-width: 1250px) { #hud:has(.unfold) #moments { transition: bottom .2s; } #hud:has(.unfold) #gathered:has(> p) #moments { bottom: calc(100% + .35rem); } }
+/* On a phone the tools have that corner, so a card stands above them. */
+@media (max-width: 660px) { #hud:has(.unfold):has(.kit .slot:not(.bare)):not(.unfolds) #moments { bottom: 62px; } #hud:has(.unfold):has(.kit .slot:not(.bare)):not(.unfolds) #gathered:has(> p) #moments { bottom: max(62px, 100% + .35rem); } }
+/* Of a recipe that nobody has learned, where it comes from is all there is to read. It stands below the name, not at the far end of an empty card. */
+#hud#hud#hud #bag .gear-top.recipes:not(.dishes) .makes.unknown > .where:last-child { position: static; margin-top: .8rem; }

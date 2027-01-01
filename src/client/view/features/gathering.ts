@@ -132,12 +132,13 @@ function live(game: Game): Scene {
         const gone = state.gone === true, pile = kind === 'loot';
         let mine = seen.get(id);
         if (pile) lie.set(id, { id, item: state.item, x, z });
+        // Its shape is made when it is first seen, also far away, so that it is there before you are.
+        if (!mine || mine.gone !== gone) batchesOf(state.item);
         if (!mine) seen.set(id, mine = { gone, since: pile && piles ? now : -1e9, round });
         else if (mine.gone !== gone) { mine.gone = gone; mine.since = now; }
         mine.round = round; there++;
-        const { bright } = batchesOf(state.item); // also for what is far away, so that its shape is there before you are
         if (near && !near(x, z, 1)) continue;
-        const size = SIZE[state.item] ?? 1, places = placesOf(state.item);
+        const { bright } = batchesOf(state.item), size = SIZE[state.item] ?? 1, places = placesOf(state.item);
         ids.get(state.item)![places.length] = id; // each one here puts down one copy, or none
         const t = now - mine.since, turn = turned(state.item, id), rooted = pulls.takes(thing), lies = rooted ? UPRIGHT : LIES[state.item];
         if (rooted && !gone) grow.set(id, { id, item: state.item, x, z });

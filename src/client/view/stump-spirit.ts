@@ -1,5 +1,6 @@
 // The old spirit on its hollow stump: its parts, made ahead by concept/stump-spirit/ (`npm run stump-spirit`), and how they move: it sleeps, startles, grumbles, drinks and looks at you.
 import * as THREE from 'three';
+import { known } from './settle';
 import type { Mood } from '../stump-spirit';
 import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from './ink';
 import { unpack, type Layer } from './packed';
@@ -32,7 +33,7 @@ function meshes(shape: THREE.BufferGeometry, falls: boolean) {
 class Swing { x = 0; v = 0; constructor(readonly firm: number, readonly calm: number) {} go(to: number, dt: number) { this.v += ((to - this.x) * this.firm ** 2 - 2 * this.calm * this.firm * this.v) * dt; return this.x += this.v * dt; } }
 
 export class StumpSpirit {
-  readonly group = new THREE.Group();
+  readonly group = known(new THREE.Group(), 'Burlwick');
   private readonly at = {} as Record<Part, THREE.Group>; private readonly zs: THREE.Group[] = [];
   private asked = false; whole = false;
   private readonly nod = new Swing(6, 0.75); private readonly turn = new Swing(7, 0.7); private readonly side = new Swing(6, 0.8); private readonly brow = new Swing(16, 0.6); private readonly hop = new Swing(15, 0.42); private readonly arms = new Swing(9, 0.9);

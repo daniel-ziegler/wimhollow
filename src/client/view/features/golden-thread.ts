@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { THREAD } from '../../../rules/golden-thread';
 import { clamp, mix, smooth } from '../../../rules/numbers';
 import { fightOf } from '../../fight';
-import type { Game, Pose } from '../../game';
+import type { Game } from '../../game';
 import { actor, fades } from '../../others';
 import { Ribbon } from '../../pack/vine';
 import { FALLS_MS, sewing, SHINES_MS, type Sewn } from '../../threads';
@@ -18,8 +18,8 @@ import type { FeatureView, Scene } from './scene';
 const GOLD = ['#b87018', '#ffc93c', '#fff6cf'] as const;
 /** When each part of it begins or ends, in milliseconds from the start: the thread leaves the hand, the last of it is out, it begins to pull tight, and is all in. */
 const T = { out: 260, round: 1950, tight: 2060, in: 2720, ends: THREAD.takes } as const;
-/** Once it is done: how long they stay open in the air, when they are down again, and how long the ring and the threads that fly off last. */
-const B = { opens: 130, falls: 420, down: 640, ring: 620, flies: 760 } as const;
+/** Once it is done: how long they take to burst open, how long they stay so in the air, when they are down again, and how long the ring and the threads that fly off last. */
+const B = { bursts: 60, opens: 130, falls: 420, down: 640, ring: 620, flies: 760 } as const;
 /** radius: how far the thread is from them, in tiles. tall: how high it winds. lift: how high they float. wide: half of how wide the thread is. */
 const SIZE = { radius: 0.56, tall: 1.55, lift: 0.34, wide: 0.036 } as const;
 /** The turns of the first level, and the most. */
@@ -140,15 +140,16 @@ function live(game: Game): Scene {
   }
   /** They hold the thread out, open up as it winds around them, curl up as it pulls tight, and burst open. */
   function pose(person: NonNullable<ReturnType<typeof game.people.get>>, ms: number, after: number, falls: number, lift: number, tight: number, now: number) {
-    const in_ = ease(ms / 260), winds = ease((ms - 500) / 900), curls = after >= 0 ? 0 : tight, opens = after < 0 ? 0 : 1 - ease((after - B.opens - 60) / (B.falls - B.opens)), lands = after < B.falls ? 0 : Math.sin(clamp((after - B.falls) / (B.down - B.falls)) * Math.PI);
-    const much = (after >= 0 ? 1 - ease((after - B.down + 60) / 240) : in_) * (1 - ease(falls * 1.6)), sways = 0.05 * Math.sin(now / 330) * winds * (1 - curls);
-    const right = mix(mix(0.72, 0.95, winds), 0.62, curls), left = mix(0.75 * winds, 0.62, curls), burst: Partial<Pose> = after >= 0 ? { lean: -0.3 * opens + 0.3 * lands, drop: 5 * lands } : { lean: -0.16 * winds * (1 - curls) + 0.36 * curls + sways, drop: 1.5 * curls };
+    const in_ = ease(ms / 260), winds = ease((ms - 500) / 900), opens = after < 0 ? 0 : 1 - ease((after - B.opens - 60) / (B.falls - B.opens)), lands = after < B.falls ? 0 : Math.sin(clamp((after - B.falls) / (B.down - B.falls)) * Math.PI);
+    const much = (after >= 0 ? 1 - ease((after - B.down + 60) / 240) : in_) * (1 - ease(falls * 1.6)), sways = 0.05 * Math.sin(now / 330) * winds * (1 - tight);
+    // From curled up to wide open, fast but never within one picture.
+    const curled = { lean: -0.16 * winds * (1 - tight) + 0.36 * tight + sways, drop: 1.5 * tight, give: 0.1 * tight, head: mix(-0.2 * winds, 0.32, tight), left: [mix(0.75 * winds, 0.62, tight), 0.15 * tight], right: [mix(mix(0.72, 0.95, winds), 0.62, tight), 0.3 * (1 - tight)], foot: [-1.6 * tight, 0.8 * tight], wide: 0.6 * winds };
+    const open = { lean: -0.3 * opens + 0.3 * lands, drop: 5 * lands, give: -0.14 * opens + 0.2 * lands, head: -0.35 * opens }, q = after < 0 ? 0 : ease(after / B.bursts), to = (from: number, then: number) => mix(from, then, q) * much;
     person.drawn = Math.min(person.drawn, 1 - much);
-    const more = { ...NONE, give: after >= 0 ? -0.14 * opens + 0.2 * lands : 0.1 * curls, head: [0, after >= 0 ? -0.35 * opens : mix(-0.2 * winds, 0.32, curls), 0] as const, feet: [[-0.6 * winds, 0, -1.6 * curls, 0], [0.6 * winds, 0, 0.8 * curls, 0]] as const };
     person.pose = {
-      ...person.pose, lift, stride: 0, lean: burst.lean! * much, drop: burst.drop! * much, hop: 0, twist: 0,
-      arms: after >= 0 ? [{ up: 1.45 * opens, out: 0 }, { up: 1.45 * opens, out: 0 }] : [{ up: left * much, out: 0.15 * curls * much }, { up: right * much, out: 0.3 * (1 - curls) * much }],
-      more: { ...more, give: more.give * much, head: [0, more.head[1] * much, 0], feet: [[more.feet[0][0] * much, 0, more.feet[0][2] * much, 0], [more.feet[1][0] * much, 0, more.feet[1][2] * much, 0]] },
+      ...person.pose, lift, stride: 0, lean: to(curled.lean, open.lean), drop: to(curled.drop, open.drop), hop: 0, twist: 0,
+      arms: [{ up: to(curled.left[0]!, 1.45 * opens), out: to(curled.left[1]!, 0) }, { up: to(curled.right[0]!, 1.45 * opens), out: to(curled.right[1]!, 0) }],
+      more: { ...NONE, give: to(curled.give, open.give), head: [0, to(curled.head, open.head), 0], feet: [[-curled.wide * much, 0, to(curled.foot[0]!, 0), 0], [curled.wide * much, 0, to(curled.foot[1]!, 0), 0]] },
     };
   }
   return { group, grounded: true, welcome() { for (const who of [...shown.keys()]) drop(who); }, frame };

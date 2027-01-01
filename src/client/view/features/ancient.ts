@@ -136,6 +136,12 @@ export function goalFlag({ side, taller }: FlagWay) {
   const glow = [line(Array.from({ length: 18 }, (_, i) => [Math.sin(i * 0.6) * (0.012 + i * 0.0098), Math.cos(i * 0.6) * (0.012 + i * 0.0098)] as const), 0.042, on), soft(turned([[0, top + 0.05], [0.085, top + 0.17], [0.085, top + 0.19], [0, top + 0.36]], 6, 6), LIGHT)];
   return { solid: join(solid), glow: join(glow) };
 }
+/** Light that winds in to the middle of something, flat on the ground: three arms of the old people's spiral, each thin at both ends. About 0.7 tiles wide. */
+export function windings(arms = 3, steps = 16): THREE.BufferGeometry {
+  const to: number[] = [], at = (arm: number, q: number, side: number) => { const a = arm / arms * Math.PI * 2 + q * 1.9, r = 0.7 - q * 0.26 + side * 0.05 * Math.sin(Math.PI * Math.min(1, q * 0.94 + 0.06)); return [Math.sin(a) * r, 0, Math.cos(a) * r]; };
+  for (let arm = 0; arm < arms; arm++) for (let i = 0; i < steps; i++) { const q = i / steps, next = (i + 1) / steps; to.push(...at(arm, q, -1), ...at(arm, q, 1), ...at(arm, next, 1), ...at(arm, q, -1), ...at(arm, next, 1), ...at(arm, next, -1)); }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(to, 3));
+}
 const inside = (loop: readonly THREE.Vector2[], p: THREE.Vector2) => loop.reduce((is, a, i) => { const b = loop[(i + 1) % loop.length]!; return a.y > p.y !== b.y > p.y && p.x < a.x + ((p.y - a.y) / (b.y - a.y)) * (b.x - a.x) ? !is : is; }, false);
 const ring = (x: number, z: number, r: number, wide: number, y: number, tones: Tones) => bare(soft(new THREE.RingGeometry(r - wide / 2, r + wide / 2, 36).rotateX(-Math.PI / 2).translate(x, y, z), tones));
 const RUNES: readonly (readonly (readonly [number, number])[])[][] = [

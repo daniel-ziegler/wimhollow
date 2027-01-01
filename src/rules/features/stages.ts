@@ -30,6 +30,8 @@ import { lateHome, openLate, type LateKind } from './late';
 import { stageHouse } from './house-stage';
 import { besideRiver } from './canoe';
 import { openBeachGate } from './beach-gate';
+import { hasMender, MENDER_AT } from '../mender';
+import { setMenderStage } from './mender';
 import { hasCook } from '../cook';
 import { thank } from './cook';
 import { setSpiritStage } from './stump-spirit-stage';
@@ -249,6 +251,8 @@ export const STAGES: readonly Stage[] = [
   { id: 'market', name: 'The ruined market', about: 'What is left of it, behind the door', at: a => fromMarket(ARRIVES.r, ARRIVES.u + 5, westBy(a.land.map)), market: 'seen', gone: ['moon_piece'] },
   { id: 'memory', name: 'Wim’s memory', about: 'Walk up to Wim in front of the round temple', at: a => fromMarket(1.6, -1.4, westBy(a.land.map)), market: 'seen' },
 
+  { id: 'statue', name: 'The broken statue', about: 'Wim looks around in the market and recognizes somebody', at: a => fromMarket(1.6, -1.4, westBy(a.land.map)), market: 'seen' },
+  { id: 'mender', name: 'The Mender', about: 'Talk to her in the Glowing Deeps, and gather what she asks for', at: () => ({ x: MENDER_AT.x + 2.4, z: MENDER_AT.z + 2.7 }), market: 'seen', level: 6, xp: 40 },
   {
     id: 'mountain', part: 'The mountain', name: 'Up the mountain', about: 'Over the bridge to the puzzle up there', at: a => (a.land.map.mountain === 'climb' ? mountainOf(a.land.map).beforeVeil : { x: 25.4, z: 32 }), light: true, level: 6, xp: 120, learns: ['quilted_heart', 'crow_feather', 'domino'],
     gets: { axe_amber: 1 }, gone: ['axe_stone'],
@@ -278,7 +282,7 @@ export const STAGES: readonly Stage[] = [
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
 /** The stages that a land has a place for. */
-export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.late || !!lateHome(map, 'knightshift')) && (!s.nearly || map.divided) && ((!s.rare && s.id !== 'hot-springs') || map.mountain === 'climb') && (!['cook', 'stump-spirit', 'burlwick-soup', 'spirit-mount', 'riddles', 'mount-bridge', 'mount-path', 'last-maps'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
+export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!['statue', 'mender'].includes(s.id) || hasMender(map)) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.late || !!lateHome(map, 'knightshift')) && (!s.nearly || map.divided) && ((!s.rare && s.id !== 'hot-springs') || map.mountain === 'climb') && (!['cook', 'stump-spirit', 'burlwick-soup', 'spirit-mount', 'riddles', 'mount-bridge', 'mount-path', 'last-maps'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
 export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === id);
 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);
@@ -390,7 +394,8 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   if (all.market && land.map.market) {
     adventure.remember(`market:${key}`, all.market);
     if (STAGES.indexOf(stage) > STAGES.findIndex(s => s.id === 'memory')) hasRemembered(adventure, player);
-    if (all.light) giveLight(adventure, player);
+    if (id === 'mender' && hasMender(land.map)) setMenderStage(adventure, player, 'sent');
+    if (all.light) { giveLight(adventure, player); if (hasMender(land.map)) { adventure.remember(`mender-met:${key}`, true); setMenderStage(adventure, player, 'done'); } }
     if (all.mended || stage.late) hasMended(adventure, player);
     if (all.market === 'seen') for (const door of adventure.thingsOf('moon_door')) adventure.change(door, { open: true });
   }

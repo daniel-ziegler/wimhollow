@@ -91,7 +91,7 @@ export class HiveFigure {
   /** Drawn over it when it is hit. */
   private readonly flash = flashOf();
   private readonly faces; private readonly arm; private readonly dip; private readonly legs; private readonly bees;
-  private stride = 0;
+  private stride = 0; /** How far its bees have flown around it, and how upset they are. */ private round = Math.random() * 6; private upset = 0;
 
   constructor() {
     const s = made ??= shapes();
@@ -161,9 +161,10 @@ export class HiveFigure {
     const sore = state === 'hurt' || state === 'dead' || state === 'dizzy' || sinceHit < 0.25 || !!hive.wince, angry = !sore && (state === 'wind' || state === 'pounce' || state === 'swell');
     this.faces.sore.visible = sore; this.faces.angry.visible = angry; this.faces.calm.visible = !sore && !angry;
     // The bees go round, wider and faster while it is upset.
-    const upset = sore || angry ? 1 : 0;
+    this.upset += ((sore || angry ? 1 : 0) - this.upset) * (1 - Math.exp(-seconds * 9)); this.round += seconds * (1.5 + this.upset);
+    const { upset } = this;
     this.bees.forEach((bee, i) => {
-      const a = time * (1.5 + upset) + i * TAU / 3, r = 0.5 + 0.09 * Math.sin(time * 2 + i * 2) + upset * 0.12;
+      const a = this.round + i * TAU / 3, r = 0.5 + 0.09 * Math.sin(time * 2 + i * 2) + upset * 0.12;
       bee.position.set(Math.sin(a) * r, 1.28 + i * 0.09 + Math.sin(time * 5 + i * 2.1) * 0.06 + (state === 'sprout' ? y : 0), Math.cos(a) * r * 0.8);
       bee.rotation.set(0, a + Math.PI / 2, Math.sin(time * 9 + i) * 0.15);
     });

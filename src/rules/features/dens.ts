@@ -18,9 +18,11 @@ import { rankOf } from './kinds/ranks';
 import type { Habit } from './kinds/kind';
 import { roomAt } from './kinds/roomy';
 import { manyIn } from './difficulty';
+import { eased } from './kinds/harder';
 import { LASTING, lastsAt } from './kinds/lasting';
 import { CAMPS, campSize, crewFor, evenOut } from './camps';
 import { BIG_ROOM, bigOf, homesUp, HUNT_BACK, HUNTS, strongholdAt, type Big, type Hunt } from './hunts';
+import { isOnHerWay } from '../mender';
 import { BEATEN_RARE, QUESTS, RARE, RARE_KINDS, RARES, tierAt, turnOf, type RareKind } from './rares';
 import { mistAt } from './mist';
 import { LIVES, peakAt, PEAKS, placeOf } from './area-mix';
@@ -36,7 +38,14 @@ import { POST, postsOf, type Post } from './map-guards';
 interface Spot { x: number; z: number }
 /** The way from Ondalo's gate to the moon door, where the story leads people soon after the Wartlock, also someone alone who is still level 2. The ground there is meant for level 4, and an Elite beside it beats them in seconds. */
 const TO_MARKET: readonly Spot[] = [{ x: 18, z: 260 }, { x: 37, z: 278 }, { x: 37, z: 327 }, { x: 47, z: 350 }];
-/** The strongest that lives beside it. */
+/** The way that Wim shows up the mountain, from the first bridge to the second. Everybody comes through there, also alone and at level 6. */
+const UP_MOUNTAIN: readonly Spot[] = [{ x: -31.6, z: -15.5 }, { x: -24.4, z: -24.9 }, { x: -3.5, z: -46.6 }, { x: 1.5, z: -53 }, { x: 1.4, z: -64.3 }];
+/** How far a spot is from such a way. */
+const offWay = (way: readonly Spot[], at: Spot) => Math.min(...way.slice(1).map((b, i) => {
+  const a = way[i]!, share = clamp(((at.x - a.x) * (b.x - a.x) + (at.z - a.z) * (b.z - a.z)) / ((b.x - a.x) ** 2 + (b.z - a.z) ** 2));
+  return far(at, { x: a.x + share * (b.x - a.x), z: a.z + share * (b.z - a.z) });
+}));
+/** The strongest that lives beside the way to the market. */
 const BESIDE_IT = rankOf('veteran');
 /** Distances are in tiles, times in milliseconds. */
 export const DENS = {
@@ -50,6 +59,8 @@ export const DENS = {
   river: 20,
   /** Nor do Elites and rare enemies live this close to the way from Ondalo's gate to the moon door (`TO_MARKET`). */
   market: 16,
+  /** Nor does anyone live this close to the way up the mountain (`UP_MOUNTAIN`). */
+  story: 12,
   /** Only where there is less mist than this. */
   mist: -0.5,
   /** Nor this close to anything people built. */
@@ -95,9 +106,9 @@ const MOUNTAIN = {
 const CLIMB_RAM = 18, CLIMB_QUIET = 8;
 /** How far the areas around it reach from their middles. */
 const PEAK = { wide: 26, deep: 20 } as const;
-export const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'stairs', 'roof', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'waystone', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern', 'spirit_lamp', 'furniture', 'mushroom_cook', 'stump_spirit'];
+export const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'stairs', 'roof', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'waystone', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern', 'spirit_lamp', 'furniture', 'mushroom_cook', 'stump_spirit', 'mender'];
 /** Those of them that also stand there by themselves, and could keep the first imps away for good. */
-const WILD: readonly ThingKind[] = ['gem_plant', 'shrine', 'waystone', 'mushroom_cook', 'stump_spirit'];
+const WILD: readonly ThingKind[] = ['gem_plant', 'shrine', 'waystone', 'mushroom_cook', 'stump_spirit', 'mender'];
 /** THICK: darts for each home that would fit in the Hollow side by side. */
 const TRIES = 9000, THICK = 235, MEADOW = 0.35, AT_ONCE = 800;
 /** On land with areas of their own (rules/wide-map.ts) most enemies live in those, and the ground between them is quieter. */
@@ -188,7 +199,7 @@ export class Dens {
     const { u, v } = onMountain(at.x, at.z), { from, to, quiet, around, free } = MOUNTAIN;
     if (!land.isFree(at.x, at.z, 0.85) || inLamplight(land, at)) return false;
     if (climb ? !climbAt(land.map, at.x, at.z) || far(at, land.map.ram!) < CLIMB_RAM || CLIMB_SHRINES.some(s => far(s, at) < CLIMB_QUIET) : (!peak && (u < from.u || u > to.u || v < from.v || v > to.v)) || quiet.some(q => Math.hypot(u - q.u, v - q.v) < q.far)) return false;
-    if (campAt(land.map, at.x, at.z, DENS.camps)) return false;
+    if (campAt(land.map, at.x, at.z, DENS.camps) || (climb && offWay(UP_MOUNTAIN, at) < DENS.story)) return false;
     const things = [...this.adventure.things.values()];
     if (gardenAt(gardensIn(things), at) !== null || things.some(t => (t.kind === 'cairns' && far(t, at) < MOUNTAIN.cairns) || (t.kind === 'waystone' && far(t, at) < DENS.waystone))) return false;
     const up = mountainOf(this.adventure.land.map);
@@ -218,9 +229,11 @@ export class Dens {
     return true;
   }
   /** Whether nothing made by people, and no puzzle or ruin, is too close. The first imps of the longer first trail don't mind a workbench or a wall, because the trail can't go on without them. */
-  private isLonely(at: Spot, onTrail = false, { hedged, gardens, near } = this.made()): boolean {
+  private isLonely(at: Spot, onTrail = false, { hedged, gardens, near } = this.made(), guards = false): boolean {
     if (!onTrail && hedged && toGrove(this.adventure.land.map, at) < DENS.grove) return false;
-    return gardenAt(gardens, at) === null && !near.some(t => (t.kind === 'ruin' && far(t, at) < DENS.ruin) || (t.kind === 'leaf_patch' && far(t, at) < DENS.leaves) || (BUILT.includes(t.kind) && !(onTrail && (this.adventure.intro || WILD.includes(t.kind))) && far(t, at) < (t.kind === 'waystone' ? DENS.waystone : t.kind === 'mushroom_cook' ? DENS.cook : DENS.built)));
+    // Who guards a puzzle stays there, also beside that way.
+    if (!onTrail && !guards && isOnHerWay(this.adventure.land.map, at)) return false;
+    return gardenAt(gardens, at) === null && !near.some(t => (t.kind === 'ruin' && far(t, at) < DENS.ruin) || (t.kind === 'leaf_patch' && far(t, at) < DENS.leaves) || (BUILT.includes(t.kind) && !(onTrail && (this.adventure.intro || WILD.includes(t.kind))) && far(t, at) < (t.kind === 'waystone' ? DENS.waystone : t.kind === 'mushroom_cook' || t.kind === 'mender' ? DENS.cook : DENS.built)));
   }
   /** What `isLonely` looks at. Collected once for all the darts, because a world has thousands of things. */
   private made() {
@@ -273,11 +286,11 @@ export class Dens {
       const lost = (at: Spot) => (this.habit({ kind, inHollow }).shuns ? around.filter(s => far(s, at) < DENS.shuns).length : 0);
       const least = Math.min(...could.map(lost)), best = could.filter(at => lost(at) === least), at = best[Math.floor(random() * best.length)];
       if (at) { settle(at, kind); rest.delete(at); }
+      yield;
     }
-    yield;
     let settled = 0;
-    for (const at of rest) { const kind = this.pick(at, at.inHollow); if (kind) settle(at, kind); if (++settled % 20 === 0) yield; }
-    if (map.mountain && adventure.gear) { yield; this.planUp(); }
+    for (const at of rest) { const kind = this.pick(at, at.inHollow); if (kind) settle(at, kind); if (++settled % 5 === 0) yield; }
+    if (map.mountain && adventure.gear) { yield; this.planUp(); yield; }
     // Whoever has just beaten the Seamantis is on level 1, so only packs of imps live around her glade.
     const glade = map.mantis, gentle = new Set(glade && adventure.gear ? this.all.filter(den => !den.region && !den.hunt && !den.big && !den.post && !den.inHollow && far(den, glade) < glade.radius + WIDE.around) : []);
     for (const den of gentle) Object.assign(den, { kind: 'imp' satisfies ImpKind });
@@ -290,7 +303,7 @@ export class Dens {
   /** Those who guard the puzzles come first, and all other homes keep away from them. */
   private *planPosts(): Generator<void> {
     const { land } = this.adventure, made = this.made(), isUp = (at: Spot) => !!climbAt(land.map, at.x, at.z), hollowAt = (at: Spot) => (land.map.wild?.hollow?.(at.x, at.z) ?? 0) >= 1;
-    const posts = yield* postsOf(this.adventure, at => (isUp(at) ? this.isGoodUp(at) : this.isGood(at, hollowAt(at)) && roomAt(land, at.x, at.z) >= 1.2) && this.isLonely(at, false, made));
+    const posts = yield* postsOf(this.adventure, at => (isUp(at) ? this.isGoodUp(at) : this.isGood(at, hollowAt(at)) && roomAt(land, at.x, at.z) >= 1.2) && this.isLonely(at, false, made, true));
     for (const post of posts) this.all.push({ x: post.x, z: post.z, kind: post.guard.who[0]![0], inHollow: !isUp(post) && hollowAt(post), ...(isUp(post) && { onMountain: true as const }), post, stays: true, left: 0, due: 0, used: false });
   }
   /** One home for each rare enemy in each of its areas, between the others, and away from camps, bosses and whatever people come there for. */
@@ -392,22 +405,18 @@ export class Dens {
     return choices.find(c => (roll -= c.share) < 0)?.kind ?? choices.at(-1)?.kind ?? null;
   }
 
-  /** Someone of this home comes, who lasts as long as they do there. The very first imps and those near the start never last longer. */
+  /** Someone of this home comes, who lasts as long as they do there. The very first imps and those near the start never last longer, and the ones in the two homes near the start also don't have what harder.ts adds, so that thistle tufts are quick to get. */
   private lives(den: Den, at: Spot, kind: ImpKind, rolled = 0): Imp | null {
     const rank = this.toMarket(den) ? Math.min(rolled, BESIDE_IT) : rolled;
-    if (!LASTING.on || !this.adventure.gear || den === this.first || den.start || isIntro(this.adventure)) return this.imps.spawn(at.x, at.z, null, kind, rank);
+    if (den.start) return this.imps.spawn(at.x, at.z, null, kind, rank, eased(rank));
+    if (!LASTING.on || !this.adventure.gear || den === this.first || isIntro(this.adventure)) return this.imps.spawn(at.x, at.z, null, kind, rank);
     const strong = this.strong(den) !== null;
     return this.imps.spawn(at.x, at.z, null, kind, rank, lastsAt(kind, dangerOf(this.adventure, den, this.fromStart(den)), rank, strong, isMildAt(this.adventure.land.map, kind, rank, at)));
   }
   /** Whether it is beside the way to the moon door. */
   private toMarket(at: Spot): boolean {
     const { beachGate, moved } = this.adventure.land.map;
-    return !!beachGate && !!moved && TO_MARKET.some((a, i) => {
-      const b = TO_MARKET[i + 1];
-      if (!b) return false;
-      const share = clamp(((at.x - a.x) * (b.x - a.x) + (at.z - a.z) * (b.z - a.z)) / ((b.x - a.x) ** 2 + (b.z - a.z) ** 2));
-      return far(at, { x: a.x + share * (b.x - a.x), z: a.z + share * (b.z - a.z) }) < DENS.market;
-    });
+    return !!beachGate && !!moved && offWay(TO_MARKET, at) < DENS.market;
   }
   /** How many live together there this time. Only near the start does it matter how many people play. Elsewhere the difficulty changes it, and never for the first imps. */
   private size(den: Den): number { if (den.rare) return 1; if (den.start) return Math.min(START.most, START.many + Math.floor(this.adventure.players.size / START.each)); const strong = this.strong(den); if (strong) return strong.length; return den === this.first ? (isIntro(this.adventure) ? this.usual(den) : WIDE.later) : manyIn(this.adventure, this.usual(den)); }
@@ -451,6 +460,8 @@ export class Dens {
     const calm = isIntro(this.adventure), waits = calm && !hasReached(this.adventure, 'imps'), glade = this.adventure.land.map.mantis;
     const night = nightNow(this.adventure), ending = isEnding(this.adventure);
     for (const den of this.all) {
+      // Nearly every home is empty and far from everyone, and nothing below would happen there.
+      if (!living.has(den) && !people.some(p => far(p, den) <= DENS.wakes)) continue;
       const quiet = den !== this.first && !den.start && (calm || learners.some(p => far(p, den) < DENS.wakes)) && (this.fromStart(den) < WIDE.calm || (glade && far(den, glade) < glade.radius + WIDE.around));
       if (den === this.first || den.start ? waits : calm && quiet) continue;
       const here = living.get(den) ?? [], near = Math.min(Infinity, ...people.map(p => Math.min(far(p, den), ...here.map(imp => far(p, imp)))));

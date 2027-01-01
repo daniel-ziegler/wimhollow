@@ -18,7 +18,10 @@ import { mistOf } from './mist';
 import type { Game } from './game';
 import { goalsLeft, isFree, nextFor, TRADER, type Next, type Stop } from './goals';
 import { goesBack, toMarket } from './market';
+import { menderOf } from './mender';
 import { isAroundTrader } from '../rules/features/meet-trader';
+import { signOf } from '../rules/cave';
+import { oldOn } from './old-puzzles';
 import { beginMemory, waitsToRemember } from './memory';
 import { revivedFor } from './revive';
 import { isOver, Route, strolls } from './route';
@@ -341,10 +344,13 @@ export class Companion {
     if (quiet || !this.here || (this.words && !this.brief)) return;
     const first = !this.met.has(entered.place);
     this.met.add(entered.place); this.entered = null;
+    if (this.sends(entered.place)) return;
     let line: WimLineId = HARD[entered.place].line;
     if (!first) do line = AT_STONES[this.stones++ % AT_STONES.length]!; while (line === this.warnedWith);
     this.warnedWith = line; this.murmur(wimText(line)); this.urgent = true;
   }
+  /** It leads you in there itself, to the Mender, so it doesn't warn you of that place. */
+  private sends(place: HardId) { const { stage } = menderOf(this.game); return HARD[place].line === 'warn.glow' && (stage === 'sent' || stage === 'asked'); }
   private urgent = false;
   /** It is warning you at the old stones right now. That shows beside a small card too, because it would come too late after it. */
   get isWarning() { return this.words !== null && this.urgent; }
@@ -359,7 +365,7 @@ export class Companion {
     const { level } = standingOf(game), here = hardAt(game.land, me.x, me.z), speed = Math.hypot(this.pace.x, this.pace.z);
     for (const far of PACE.warns) {
       const x = me.x + this.pace.x / speed * far, z = me.z + this.pace.z / speed * far, place = hardAt(game.land, x, z);
-      const line: WimLineId | null = game.land.map.mountain && mountainOf(game.land.map).veilAt(x, z) > 0 && !mistOf(game).light.has(game.you) && mistOf(game).clearedAt === null && !game.land.beyond(me.x, me.z) ? 'warn.mist' : place && place !== here && !this.free && ((HARD[place] as HardPlace).level ?? 0) > level ? HARD[place].line : null;
+      const line: WimLineId | null = game.land.map.mountain && mountainOf(game.land.map).veilAt(x, z) > 0 && !mistOf(game).light.has(game.you) && mistOf(game).clearedAt === null && !game.land.beyond(me.x, me.z) ? 'warn.mist' : place && place !== here && !this.free && !this.sends(place) && ((HARD[place] as HardPlace).level ?? 0) > level ? HARD[place].line : null;
       if (!line || warned.has(line)) continue;
       warned.add(line); this.murmur(wimText(line));
       return line;
@@ -534,7 +540,7 @@ export class Companion {
     this.fetches = wants && (this.unseen > PACE.unseen || (this.fetches && apart(at, me) > PACE.fetched && !(this.coming > PACE.comes && this.inView && Math.hypot(going.x, going.z) < 0.3)));
     // After the first trail you may well have something else in mind, so it gives you time again.
     if (this.fetches && this.free && !this.toMarket && performance.now() - this.foughtAt > PACE.fought) { this.off = false; this.idle = 0; }
-    const leads = this.leads = wants && !this.fetches, to = leads ? this.lead(me, stop, narrow, dt) : this.telling ? this.standBy(me) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me), goes = this.clearOf(leads && this.passes ? to : this.besideTrunks(to), me);
+    const leads = this.leads = wants && !this.fetches, to = leads ? this.lead(me, stop, narrow, dt) : this.telling ? this.standBy(me) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me), goes = this.clearOf(leads && this.passes ? to : this.besideTrunks(leads ? to : this.besideSign(to, me)), me);
     if (!leads) {
       // A search that isn't done goes on when it leads again. A long one would never end otherwise.
       if (this.route?.found) this.route = null;
@@ -559,6 +565,19 @@ export class Companion {
     let here = this.trees.find(t => t.map === map && apart(t, spot) <= PACE.trees);
     if (!here) { here = { x: spot.x, z: spot.z, map, near: map.scenery.filter(s => apart(s, spot) < PACE.trees * 2 + 12) }; this.trees = [here, ...this.trees.slice(0, 5)]; }
     return trunksOver(here.near, felled, spot, 1.15);
+  }
+  /** The same spot, or one left of an old puzzle's tablet and of whoever stands there, because Wim would cover the words otherwise. Right of it lies the puzzle. */
+  private besideSign(spot: Spot, me: Spot): Spot {
+    for (const old of oldOn(this.game.land.map)) {
+      if (Math.abs(old.x - spot.x) > 12 || Math.abs(old.z - spot.z) > 12) continue;
+      const sign = signOf(old), x = spot.x - sign.x, z = spot.z - sign.z, across = x * RIGHT.x + z * RIGHT.z;
+      if (Math.abs(across) >= 1.25 || Math.abs(x * UP.x + z * UP.z) >= 1.9) continue;
+      // An upright phone has no room left of you, so it stays in sight in front of the tablet there, far enough that its bubble covers neither you nor the words.
+      if (innerWidth < innerHeight) { const far = 5.5 / Math.hypot(UP.x, UP.z); return { x: sign.x - UP.x * far, z: sign.z - UP.z * far }; }
+      const mine = (me.x - sign.x) * RIGHT.x + (me.z - sign.z) * RIGHT.z, by = Math.min(-1.25, mine - 0.85) - across;
+      return { x: spot.x + by * RIGHT.x, z: spot.z + by * RIGHT.z };
+    }
+    return spot;
   }
   /** The same spot, or one to the side of the trunk that would hide Wim there. It takes the side where it is already. Becca doesn't want it to stop behind one, but on its way it flies straight past (`passes`), because dodging each one looked like zigzagging. */
   private besideTrunks(spot: Spot): Spot {
@@ -608,6 +627,8 @@ export class Companion {
     const isWide = aside > 1.5 && innerWidth < innerHeight, right = side * aside * (isWide ? 0.55 : 1), up = isWide ? aside : 0;
     return { x: x + RIGHT.x * right - DOWN.x * up, z: z + RIGHT.z * right - DOWN.z * up };
   }
+  /** Which steps of the way you can walk straight to. Kept for a moment while you stand still, because a door or a tree can change it. */
+  private readonly straights = { steps: null as readonly Spot[] | null, x: 0, z: 0, left: 0, answers: new Map<number, boolean>() };
   /**
    * Where to go for now on its way there, along the paths, as you would walk. It is never out of your sight unless you walk away:
    * it goes to the farthest spot of the way that is near you and has no treetop in front of it, and waits there. As soon as you walk its way it goes on, and keeps ahead of you until you stop or turn away.
@@ -639,7 +660,9 @@ export class Companion {
     if (this.rested > PACE.rests) this.reached = this.goal;
     this.along = Math.max(this.along, Math.min(this.reached, this.goal));
     /** Whether you can walk straight to that step. People go to Wim and not along its way, so around a bend it would call them against a cliff. */
-    const straight = (i: number) => strolls(land, me, steps[i]!);
+    const known = this.straights;
+    if (known.steps !== steps || known.x !== me.x || known.z !== me.z || (known.left -= dt) <= 0) { known.steps = steps; known.x = me.x; known.z = me.z; known.left = 0.2; known.answers.clear(); }
+    const straight = (i: number) => { let is = known.answers.get(i); if (is === undefined) known.answers.set(i, is = strolls(land, me, steps[i]!)); return is; };
     // How far along the way you are yourself, if you are on it. A step behind a wall or a cliff isn't where you are, however near.
     const around = steps.flatMap((s, i) => { const far = apart(s, me); return far < PACE.strays ? [{ i, far }] : []; }).sort((a, b) => a.far - b.far), mine = (around.find(({ i }) => straight(i)) ?? around[0])?.i ?? -1;
     /** The nearest it leads while you can't walk straight any further. With a rock right before you that is the step beside it, or it would hover behind the rock for good. */

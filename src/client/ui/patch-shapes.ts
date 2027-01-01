@@ -1,10 +1,10 @@
 // What type a patch is, by the outline of its cloth, so that people see it at a glance, also when it is small or gray. The color of its thread still says whose gear it helps (features/patchwork-cloth.ts).
 // - Charm: a plain square with round corners. Most patches are one, so this is the quiet one.
-// - Element: cloth in its own deep color, with an edge that only this element has: flames, bolts, leaves, waves, crescents or rays.
+// - Element: no square at all, but the shape of the element itself: a flame, a bolt, leaves, a gust, a moon or a sun (element-shapes.ts).
 // - Chain: cut corners. Spell: the same, because something sets it off too, but of night cloth with stars.
 // - Connector: a bite out of each corner with an eyelet in it, as if other things were tied to it.
 // - Heart: a lace edge.
-// All of it follows from the rules, so a new patch has its outline by itself. A new element needs a line in ELEMENTS.
+// All of it follows from the rules, so a new patch has its outline by itself. A new element needs a line in ELEMENTS and one in element-shapes.ts.
 import type { ItemId } from '../../rules/items';
 import { elementOf, pieceOf, type Cell, type Element } from '../../rules/patchwork';
 import { around, type Corner } from './kinds';
@@ -25,42 +25,30 @@ function rim(t: number, half: number): Point {
 /** One tooth of an edge: from its foot at `from` to the next foot at `to`, as a path that goes on from the first. low, high: half the width of the square between and at the tips. */
 type Tooth = (from: number, to: number, low: number, high: number) => string;
 const between = (from: number, to: number, part: number) => from + (to - from) * part;
-const TEETH = {
-  // Tongues that all lean the same way.
-  fire: (a, b, low, high) => `Q${at(rim(between(a, b, 0.6), low), rim(between(a, b, 0.84), high))}Q${at(rim(between(a, b, 1.04), between(low, high, 0.5)), rim(b, low))}`,
-  // Sharp and leaning, as a bolt runs.
-  lightning: (a, b, low, high) => `L${at(rim(between(a, b, 0.7), high))}L${at(rim(b, low))}`,
-  // Leaves with a point.
-  life: (a, b, low, high) => { const wide = between(low, high, 0.7); return `Q${at(rim(between(a, b, 0.04), wide), rim(between(a, b, 0.5), high))}Q${at(rim(between(a, b, 0.96), wide), rim(b, low))}`; },
-  // Waves that roll on.
-  wind: (a, b, low, high) => `C${at(rim(between(a, b, 0.35), low), rim(between(a, b, 0.4), high), rim(between(a, b, 0.72), high))}C${at(rim(between(a, b, 1), high), rim(between(a, b, 0.96), low), rim(b, low))}`,
-  // Hollow between its points, as a crescent is.
-  shadow: (a, b, low, high) => `Q${at(rim(between(a, b, 0.5), 2 * low - high), rim(b, high))}`,
-  // Straight rays with room between them.
-  radiance: (a, b, low, high) => `L${at(rim(between(a, b, 0.2), low))}L${at(rim(between(a, b, 0.5), high))}L${at(rim(between(a, b, 0.8), low))}L${at(rim(b, low))}`,
-  heart: (a, b, low, high) => `C${at(rim(between(a, b, 0), high), rim(between(a, b, 1), high), rim(b, low))}`,
-} satisfies Record<Element | 'heart', Tooth>;
+/** The edge of lace. */
+const LACE: Tooth = (a, b, low, high) => `C${at(rim(between(a, b, 0), high), rim(between(a, b, 1), high), rim(b, low))}`;
 
-/** edge, cloth: its two colors. teeth: how many it has. high, low: how far its tips and what is between them are from the edge of the square, for a square of 64. */
-export interface ElementLook { edge: string; cloth: string; teeth: number; high: number; low: number }
+/** edge: its color. cloth: a deep one of it, for the line around its shape. */
+export interface ElementLook { edge: string; cloth: string }
 export const ELEMENTS: Readonly<Record<Element, ElementLook>> = {
-  fire: { edge: '#f0634a', cloth: '#7a2440', teeth: 12, high: 1.5, low: 7.5 },
-  lightning: { edge: '#45b4ff', cloth: '#1c3c96', teeth: 12, high: 1, low: 7.5 },
-  life: { edge: '#67a457', cloth: '#174a43', teeth: 12, high: 1.5, low: 7 },
-  wind: { edge: '#a9ecdd', cloth: '#1f5768', teeth: 12, high: 2, low: 7 },
-  shadow: { edge: '#a65fe0', cloth: '#2b1d4d', teeth: 8, high: 1, low: 4.5 },
-  radiance: { edge: '#ffdf86', cloth: '#8a4326', teeth: 16, high: 1.5, low: 6.5 },
+  fire: { edge: '#f0634a', cloth: '#7a2440' },
+  lightning: { edge: '#45b4ff', cloth: '#1c3c96' },
+  life: { edge: '#67a457', cloth: '#174a43' },
+  wind: { edge: '#a9ecdd', cloth: '#1f5768' },
+  shadow: { edge: '#a65fe0', cloth: '#2b1d4d' },
+  radiance: { edge: '#ffdf86', cloth: '#8a4326' },
 };
+/** How many teeth, and how far their tips and what is between them are from the edge of the square, for a square of 64. */
 const HEART = { teeth: 16, high: 2, low: 6 } as const;
 const CORNERS: { readonly [T in PatchType]?: Corner } = { chain: 'cut', spell: 'cut', connector: 'bite' };
 
 /** The outline of a patch on these squares, as an SVG path. size: how wide a square is. gap: how far inside its squares a plain one is. */
 export function outlineOf(item: ItemId, cells: readonly Cell[], size: number, gap: number): string {
-  const type = typeOf(item), k = size / 64, toothed = type === 'element' ? elementOf(item)! : type === 'heart' ? type : null;
-  if (toothed && cells.length === 1) {
-    const { teeth, high, low } = toothed === 'heart' ? HEART : ELEMENTS[toothed], [x, y] = cells[0]!, half = size / 2, tooth: Tooth = TEETH[toothed], tips = half - high * k, feet = half - low * k;
-    const d = Array.from({ length: teeth }, (_, i) => tooth(i / teeth, (i + 1) / teeth, feet, tips)).join('');
-    return shifted(`M${at(rim(0, toothed === 'shadow' ? tips : feet))}${d}Z`, (x + 0.5) * size, (y + 0.5) * size);
+  const type = typeOf(item), k = size / 64;
+  if (type === 'heart' && cells.length === 1) {
+    const { teeth, high, low } = HEART, [x, y] = cells[0]!, half = size / 2, tips = half - high * k, feet = half - low * k;
+    const d = Array.from({ length: teeth }, (_, i) => LACE(i / teeth, (i + 1) / teeth, feet, tips)).join('');
+    return shifted(`M${at(rim(0, feet))}${d}Z`, (x + 0.5) * size, (y + 0.5) * size);
   }
   const corner = CORNERS[type];
   return around(cells, size, gap, 13 * k, corner);

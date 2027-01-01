@@ -8,6 +8,8 @@ import { mendStageOf } from './mending';
 
 const stages = new WeakMap<Game, MarketStage | null>();
 export const hearMarket = (game: Game, stage: MarketStage | null) => { stages.set(game, stage); };
+/** Whether you have been to the ruined market. */
+export const hasSeenMarket = (game: Game) => stages.get(game) === 'seen';
 /** Whether Ondalo has given you its gift, or you have no need of it any more. */
 export const hasMoonPiece = (game: Game) => Boolean(stages.get(game)) || Boolean(game.bag.moon_piece);
 /** The door in the cliff, on land that has one. */

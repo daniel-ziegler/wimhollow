@@ -1,5 +1,6 @@
 // On test links (?test=…) one click in the bag puts gear on at once, without choosing a slot. The real game's bag never does this.
 import { TEST } from '../address';
+import { TOGETHER } from '../together';
 import type { ItemId, WearSlot } from '../../rules/items';
 import type { App } from './features/screen';
 
@@ -12,12 +13,15 @@ export type Quick = { item: ItemId } | { off: WearSlot };
 export const pageWears = (what: Quick) => QUICK && !dispatchEvent(new CustomEvent<Quick>(WEARS, { detail: what, cancelable: true }));
 /** Puts it on at once. False in the real game, where that is up to the bag. */
 export function wearsAtOnce(app: App, item: ItemId): boolean {
-  if (QUICK && !pageWears({ item })) app.ask('testing', { wears: item });
+  // Where several people play, a real server answers, and it only knows the game's own way.
+  if (TOGETHER) app.ask('gear', { wear: item });
+  else if (QUICK && !pageWears({ item })) app.ask('testing', { wears: item });
   return QUICK;
 }
 /** Takes it off at once. False in the real game. */
 export function offAtOnce(app: App, off: WearSlot): boolean {
-  if (QUICK && !pageWears({ off })) app.ask('testing', { off });
+  if (TOGETHER) app.ask('gear', { off });
+  else if (QUICK && !pageWears({ off })) app.ask('testing', { off });
   return QUICK;
 }
 /** For a page with its own way to put things on. wears: false if this isn't for it. */

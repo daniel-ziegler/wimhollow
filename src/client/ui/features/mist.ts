@@ -2,6 +2,7 @@
 import type { MistNews } from '../../../rules/features/mist';
 import { LIGHT_AT } from '../../market-place';
 import { companionOf } from '../../companion';
+import { hasMender } from '../../../rules/mender';
 import { mistOf } from '../../mist';
 import { wimText } from '../../wim-lines';
 import { moments } from '../moments';
@@ -23,13 +24,13 @@ export const mist: StartScreen = app => {
       if ('asleep' in said) mine.fell(said.asleep, performance.now());
       else if ('light' in said) { mine.light = new Set(said.light); mine.told = true; mine.clearedAt = said.cleared ? -Infinity : null; }
       else if ('clears' in said) mine.clears(said.clears, performance.now());
-      else if (app.game.land.map.market) { moments.tell({ title: 'You found a light!', rows: [{ picture: PICTURE, name: 'A light from the old temple' }] }); saysAt = performance.now() + AFTER; }
+      else if (app.game.land.map.market) { moments.tell({ title: hasMender(app.game.land.map) ? 'You got a light!' : 'You found a light!', rows: [{ picture: PICTURE, name: hasMender(app.game.land.map) ? 'A ball of glowing yarn' : 'A light from the old temple' }] }); saysAt = performance.now() + AFTER; }
       else moments.tell({ title: 'You got a light!', rows: [{ picture: PICTURE, name: 'The Wartlock’s light', text: 'Carry it into the mist before the mountain to clear the way' }], after: 'A path to the mountain has appeared by the waterfall.' });
     },
     frame() { const now = still(); if (slept && !now) app.say('What happened in there?'); slept = now;
       if (saysAt !== null && performance.now() >= saysAt && wim.here) { saysAt = null; wim.remarks({ text: wimText('light.found'), needs: [] }); } },
     offer() {
-      if (!mine.waits) return null;
+      if (!mine.waits || hasMender(app.game.land.map)) return null;
       const { x, z } = LIGHT_AT, far = Math.hypot(x - app.game.position.x, z - app.game.position.z);
       return far > REACH ? null : { word: 'Take', name: 'Light', far: Math.max(0, far - 1), at: { x, y: 2.1, z }, use: () => app.ask('mist', { take: true }) };
     },
