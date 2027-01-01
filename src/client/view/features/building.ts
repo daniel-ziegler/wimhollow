@@ -13,6 +13,7 @@ import { finishOf, isArched, skinOf, styleOf, type Style } from '../../../rules/
 import { baseOf } from '../decks';
 import { storyOf } from '../../../rules/flights';
 import { closedGround } from '../../ui/why-red';
+import { roomOutline } from './first-room';
 import { shownOf, WHOLE, withBelow } from '../../../rules/floor-parts';
 import { cutFloor, deckShape, doorBeam, doorShape, flightShape, floorShape, type Half, postShape, roofShape, slabShape, stairsShape, turnedFloor, wallShape, windowAlone } from '../house';
 import { endsAt, roofsAway } from '../things';
@@ -93,7 +94,8 @@ function live(game: Game): Scene {
   ghost.renderOrder = 3; behind.renderOrder = 2; ghost.add(behind); ghost.visible = tile.visible = false;
   const sparks = new Batch(part(put(new THREE.OctahedronGeometry(0.075), [0, 0, 0], [0, 0, 0], [0.8, 1.4, 0.8]), COLORS.gem), true);
   let bursts: { x: number; z: number; gone: boolean; story: number; began: number }[] = [], drawn = 0;
-  group.add(ghost, tile, sparks.group);
+  const outline = roomOutline(game);
+  group.add(ghost, tile, sparks.group, outline.group);
 
   /** What the ghost would meet, by the same rules as the walls themselves. */
   const besides = (ghost: Thing, but?: Thing): Beside => end => {
@@ -151,7 +153,7 @@ function live(game: Game): Scene {
     welcome() { bursts = []; },
     news(news) { const { x, z, gone, story = 0 } = news as { x: number; z: number; gone: boolean; story?: number }; bursts.push({ x, z, gone, story, began: performance.now() }); },
     frame(now) {
-      showFaint(); showClosed();
+      showFaint(); showClosed(); outline.frame(now);
       const { aim } = wand;
       ghost.visible = aim !== null && !('done' in aim && aim.done);
       tile.visible = ghost.visible && aim !== null && ('take' in aim ? aim.take.kind : aim.build) === 'floor';

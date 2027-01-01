@@ -1,5 +1,6 @@
 // The stages of the game, in the order people come to them, each with what someone would have by then. /?stages shows them in a menu at the side and starts any of them, for one person alone.
 // To add one, add an entry to STAGES. docs/guide/stages.md says how. Only a world that runs in one page (client/alone.ts) uses this, never a server.
+import { middleOf, piecesOf, placeForRoom } from './first-room';
 import type { Adventure } from '../adventure';
 import { CAVE, FRONT, signOf, type Old } from '../cave';
 import { oldPuzzles } from './cave-doors';
@@ -136,6 +137,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'ruins', name: 'The old ruins', about: 'Read the tablet, then make a pickaxe', step: 'tablet', at: a => below(fromRuin(ruinOf(a.things.values())!, AT_TABLET.x, AT_TABLET.z), 5, -4), gone: ['workbench'], gets: { axe_stone: 1 }, bag: { birch_wood: 3, branch: 5, stone: 5 } },
   { id: 'forest-path', name: 'Forest path puzzle', about: 'The second fence puzzle', step: 'garden2', at: () => ({ x: 81.6, z: 49.8 }), gets: { pick_stone: 1 }, bag: { birch_wood: 3, branch: 8, stone: 8 } },
   { id: 'planting', name: 'Planting and building', about: 'A planter, your wand and a chest', step: 'planter', at: atCamp, solves: ['pen'], bag: { birch_wood: 3, branch: 16, stone: 10, glow_gem: 3 } },
+  { id: 'first-room', name: 'Your first room', about: 'Fill in the outline with your wand, and put a chest in it', step: 'build', at: atCamp, gets: { builders_wand: 1 }, bag: { birch_wood: 3, branch: 27, stone: 6, glow_gem: 3 } },
   { id: 'third-puzzle', name: 'Third puzzle', about: 'It teaches your first sword', step: 'garden3', at: () => ({ x: 94.2, z: 35.4 }), gets: { builders_wand: 1 }, bag: { birch_wood: 3, branch: 8, stone: 6, glow_gem: 3 } },
   { id: 'sword', name: 'Your first sword', about: 'Craft it at your camp', step: 'sword', at: atCamp, solves: ['glen'], bag: { birch_wood: 3, branch: 8, stone: 6, glow_gem: 3, thistle_tuft: 1 } },
   { id: 'imps', name: 'First imps', about: 'Your first fight, for the boots', step: 'imps', at: () => ({ x: 112, z: 43.5 }), gets: { thorn_sword: 1 }, wears: { weapon: 'thorn_sword' }, bag: { birch_wood: 3, branch: 8, stone: 6, reed: 2 } },
@@ -281,9 +283,13 @@ function buildCamp(adventure: Adventure, step: GuideStep) {
     adventure.add(kind, spot.x, spot.z, 'turn' in spot && typeof spot.turn === 'number' ? { turn: spot.turn, ...state } : state);
   };
   if (at(step) > at('bench')) put('workbench', CAMP.x, CAMP.z);
+  if (at(step) > at('seed')) put('planter', CAMP.x + 2.4, CAMP.z - 0.4, { crop: 'gem', stage: 3 });
   if (at(step) <= at('chest')) return;
-  put('planter', CAMP.x + 2.4, CAMP.z - 0.4, { crop: 'gem', stage: 3 }); put('storage_chest', CAMP.x - 2.2, CAMP.z + 0.6);
-  for (const x of [-1, 0, 1]) put('wall', CAMP.x + x, CAMP.z - 2);
+  const place = placeForRoom(land, CAMP);
+  if (!place) return;
+  for (const { kind, x, z, turn } of piecesOf(place)) put(kind, x, z, { turn });
+  const { x, z } = middleOf(place);
+  adventure.add('storage_chest', x, z);
 }
 
 /**

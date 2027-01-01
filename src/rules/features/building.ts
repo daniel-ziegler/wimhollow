@@ -2,7 +2,8 @@
 import type { Adventure } from '../adventure';
 import { USE_SLACK } from '../config';
 import { hasPlaced } from './bag';
-import { hasBuilt } from './guide';
+import { hasMadeRoom } from './first-room';
+import { isOnOwn } from './guide-steps';
 import { pairsOf } from '../double-doors';
 import { storyOf } from '../flights';
 import { roofsFor, whyStay } from '../spots';
@@ -72,7 +73,7 @@ export const building: Feature = {
       if (build === 'door') { const [, other] = bothOf(adventure, made); if (other?.state.open) adventure.change(made, { open: true }); }
       adventure.give(player, gives);
       hasPlaced(adventure, player, isStone(build) ? 'stone_wall' : 'builders_wand');
-      if (!isStone(build)) hasBuilt(adventure, player);
+      if (!story && isOnOwn(adventure, player)) hasMadeRoom(adventure, player, made);
       tell(adventure, { x: plan.x, z: plan.z, gone: false, ...(story && { story }) });
     } else if (typeof take === 'number') {
       const thing = adventure.things.get(take);

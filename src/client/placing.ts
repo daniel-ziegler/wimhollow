@@ -3,7 +3,8 @@
 import { USE_REACH } from '../rules/config';
 import { cropFrom, cropOf, isRipe, PLANTER_SEEDS } from '../rules/crops';
 import { canoeSpot } from '../rules/features/canoe';
-import { chestSpot } from '../rules/features/building-plan';
+import { lacksForRoom, onlyInRooms } from '../rules/rooms';
+import { chestSpot, placeFor } from '../rules/features/building-plan';
 import { benchSpot, whyNotStand } from '../rules/features/crafting';
 import { emptyPlanterAt, fitSpot, goldenSpot, growingSpot, needsPlanter, planterSpot, plotSpot, rowSpot, shadeSpot, whyNotHere } from '../rules/features/farming';
 import { hasRoom } from '../rules/features/cooking';
@@ -16,7 +17,7 @@ import type { Spot } from '../rules/spots';
 import { STATION } from '../rules/station';
 import type { Game } from './game';
 
-export interface Ghost extends Spot { item: ItemId; allowed: boolean; /** Why it can't go there, in words, for what stands on the ground. */ why?: string; /** For a cooking fire: whether the last step of the station has room there too. */ grows?: boolean; /** How it is turned, in radians, if the place says so. */ way?: number; /** Where the mouse asked for it. */ wish?: Spot; /** How far to the side of where you look it is, in radians, when no mouse asks. */ aside?: number }
+export interface Ghost extends Spot { item: ItemId; allowed: boolean; /** Why it can't go there, in words, for what stands on the ground. */ why?: string; /** The same as a whole sentence, which stands alone. */ says?: string; /** For a cooking fire: whether the last step of the station has room there too. */ grows?: boolean; /** How it is turned, in radians, if the place says so. */ way?: number; /** Where the mouse asked for it. */ wish?: Spot; /** How far to the side of where you look it is, in radians, when no mouse asks. */ aside?: number }
 /** One item is in hand, so there is one of these. */
 export const placing: { ghost: Ghost | null; /** Where it is drawn, see `glide`. */ shown: Spot | null; /** Puts the drawing there. The screens come after the drawings in each picture, so it would be a picture late if it looked by itself. */ moved?: (to: Spot) => void } = { ghost: null, shown: null };
 
@@ -73,7 +74,7 @@ const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number, last
   cooking_fire: (game, x, z, last) => benchSpot(game.land, peopleIn(game), x, z, 'cooking_fire', last),
   lantern: (game, x, z, last) => benchSpot(game.land, peopleIn(game), x, z, 'lantern', last),
   spirit_lamp: (game, x, z, last) => benchSpot(game.land, peopleIn(game), x, z, 'spirit_lamp', last),
-  storage_chest: (game, x, z) => chestSpot(game.land, peopleIn(game), x, z),
+  storage_chest: (game, x, z) => (lacksForRoom(game.land, placeFor('storage_chest', x, z)) ? null : chestSpot(game.land, peopleIn(game), x, z)),
   planter: (game, x, z) => planterSpot(game.land, peopleIn(game), x, z),
   garden_plot: (game, x, z) => plotSpot(game.land, peopleIn(game), x, z),
   rain_chain: (game, x, z) => chainSpot(game.land, peopleIn(game), x, z),
@@ -96,7 +97,8 @@ export function ghostAt(game: Game, item: ItemId, { x, z }: Spot): Ghost {
   // Nobody plants through a wall.
   const shut = goes && needsPlanter(item, game.gear) && !game.land.reaches(game.position, goes), spot = shut ? null : goes;
   const planter = shut ? 'a wall is in between' : !spot && needsPlanter(item, game.gear) ? whyNotHere(game.land, to.x, to.z, item) : null;
-  return { item, ...(spot ?? to), allowed: Boolean(spot), wish: to, ...(spot && item === 'cooking_fire' && { grows: hasRoom(game.land, spot, STATION.length) }), ...(planter && { why: planter }), ...(!spot && STANDS.includes(item) && { why: whyNotStand(game.land, peopleIn(game), to.x, to.z, item === 'cooking_fire' || item === 'lantern' || item === 'spirit_lamp' ? item : 'workbench') }) };
+  const lacks = !spot && item === 'storage_chest' ? lacksForRoom(game.land, placeFor('storage_chest', to.x, to.z)) : null;
+  return { item, ...(spot ?? to), allowed: Boolean(spot), ...(lacks && { says: onlyInRooms(lacks) }), wish: to, ...(spot && item === 'cooking_fire' && { grows: hasRoom(game.land, spot, STATION.length) }), ...(planter && { why: planter }), ...(!spot && STANDS.includes(item) && { why: whyNotStand(game.land, peopleIn(game), to.x, to.z, item === 'cooking_fire' || item === 'lantern' || item === 'spirit_lamp' ? item : 'workbench') }) };
 }
 /** In front of you, or beside you when there is no room. */
 export function ghostAhead(game: Game, item: ItemId): Ghost {
