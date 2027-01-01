@@ -117,7 +117,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
     /** Who lies on the ground: the middle of them, and how flat they lie, from 0 to 1. Plants lie down there, and rise again as they get up. */
     uBeds: { value: Array.from({ length: MOST_BEDS }, () => new THREE.Vector3(0, 0, 0)) },
     /** Rings on the water: where, and how old in seconds. */
-    uRipples: { value: Array.from({ length: MOST_RIPPLES }, () => new THREE.Vector3(0, 0, -1)) },
+    uRipples: { value: Array.from({ length: MOST_RIPPLES }, () => new THREE.Vector4(0, 0, -1, 1)) },
     ...rockPictures(only !== undefined), ...slabPictures(only !== undefined),
     uPick: { value: new THREE.Vector2(1e6, 1e6) },
     uStamps: { value: sheet(drawStamps(only)) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uTreeLine: { value: triple(STYLE.treeLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
@@ -156,7 +156,7 @@ ${HIGH_GLSL}
         w.y += high(w.xz);
 #endif
         vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`, /* glsl */`
-      in vec3 vAt; uniform sampler2D uBlades, uTread; uniform vec3 uGround[9], uWater[10]; uniform float uBladeStrength; uniform vec3 uRipples[${MOST_RIPPLES}], uMoons[${MOST_MOONS}]; uniform float uMoon;
+      in vec3 vAt; uniform sampler2D uBlades, uTread; uniform vec3 uGround[9], uWater[10]; uniform float uBladeStrength; uniform vec4 uRipples[${MOST_RIPPLES}]; uniform vec3 uMoons[${MOST_MOONS}]; uniform float uMoon;
       float rim = 0.;
 #ifdef HILL
 ${HIGH_GLSL}${SLOPE}
@@ -199,7 +199,7 @@ ${OPEN_SEA}${MOUTH}
         // Each ring grows, breaks into pieces and fades. It pushes the line along the shore a little as it passes.
         float ring = 0., torn = ns(p*5. + uTime*.3);
         for (int i = 0; i < ${MOST_RIPPLES}; i++) { float age = uRipples[i].z/${RIPPLE_SECONDS.toFixed(1)}; if (age < 0.) continue;
-          float l = length(p - uRipples[i].xy), big = .12 + 1.15*age*(1.6 - .6*age), left = 1. - age; if (l > big + .5) continue;
+          float l = length(p - uRipples[i].xy), much = uRipples[i].w, big = .12 + much*(much > 1.2 ? 1. - pow(1. - age, 3.) : age*(1.6 - .6*age)), left = 1. - age; if (l > big + .5) continue;
           lap += .13*left*sin((l - big)*11.)*smoothstep(.5, 0., abs(l - big));
           for (int j = 0; j < 2; j++) ring = max(ring, smoothstep(.042, .022, abs(l - big*(1. - .42*float(j))))*smoothstep(age - .12, age + .02, torn + .3)*left*(1. - .35*float(j))); }
 #ifdef RIVER

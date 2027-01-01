@@ -137,6 +137,18 @@ function rockFaces(wild: Wild, cx: number, cz: number): (x: number, z: number) =
     return [past, facing];
   };
 }
+/** A rim of a step whose front faces the camera less than this gets a ledge of rocks. */
+export const HIDDEN = 0.12;
+/** Where the ledge of rocks stands along a rim that is turned away from the camera, see `crest` in coast/drops.ts: 2 on it, 1 close in front of it, where only grass may grow, and 0 elsewhere. */
+function crests(wild: Wild, cx: number, cz: number): (x: number, z: number) => number {
+  const west = cx * CHUNK, north = cz * CHUNK, some: { ax: number; az: number; dx: number; dz: number; long: number }[] = [];
+  for (const { rim, high, bank } of wild.drops ?? []) if (!bank) for (let i = 1; i < rim.length; i++) {
+    const by = high * SEEN_DOWN * 0.1, [px, pz] = rim[i - 1]!, [qx, qz] = rim[i]!, ax = px + DOWN.x * by, az = pz + DOWN.z * by, bx = qx + DOWN.x * by, bz = qz + DOWN.z * by, long = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / long, dz = (bz - az) / long;
+    if (long > 0 && dz * DOWN.x - dx * DOWN.z < HIDDEN && Math.max(ax, bx) > west - 3 && Math.min(ax, bx) < west + CHUNK + 3 && Math.max(az, bz) > north - 3 && Math.min(az, bz) < north + CHUNK + 3) some.push({ ax, az, dx, dz, long });
+  }
+  const far = (x: number, z: number) => some.reduce((least, { ax, az, dx, dz, long }) => { const on = Math.min(long, Math.max(0, (x - ax) * dx + (z - az) * dz)); return Math.min(least, Math.hypot(x - ax - dx * on, z - az - dz * on)); }, 9);
+  return some.length ? (x, z) => (far(x, z) < 0.42 ? 2 : far(x, z) < 0.8 || far(x - DOWN.x * 0.9, z - DOWN.z * 0.9) < 0.8 ? 1 : 0) : () => 0;
+}
 const rockyAt = (x: number, z: number) => noise(x * 0.35, z * 0.35, 63);
 /** Stones along the shore lie in groups with bare stretches between them. This is 0 on those and 1 in the middle of a group. */
 const strewnAt = (x: number, z: number) => Math.min(1, Math.max(0, (noise(x * 0.3, z * 0.3, 64) - 0.54) * 6));
@@ -182,7 +194,7 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
     const wide = kind === 'boulder' ? stoneWide(size) * 0.8 : SIZES[kind][0] * (kind === 'grass' ? 0.15 : 0.4), free = (s: Solid) => (s.x - x) ** 2 + (s.z - z) ** 2 > (s.r + wide) ** 2;
     return solids.every(free) && (kind === 'grass' || plain.every(free)) && (kind === 'boulder' || stones.every(free));
   };
-  const pastRim = rockFaces(wild, cx, cz);
+  const pastRim = rockFaces(wild, cx, cz), crest = crests(wild, cx, cz);
   let n = 0;
   for (let layer = 0; layer < layers; layer++) {
     yield;
@@ -196,6 +208,8 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
       if (land < 0.03 - past) { past = 0.03 - land; front = past < 1 ? (land - wild.coast!.land(x + DOWN.x * 0.5, z + DOWN.z * 0.5)) * 2 : 0; }
       // Nothing grows on sand or on rock. Some grass stands right on the rim of a cliff, unevenly far out, and hides the smooth turf of its rock.
       if (past > over(Math.min(1, front)) * (1 - 0.45 * size * size) || (wild.coast && wild.coast.sand(x, z) > -0.4)) continue;
+      const ledge = crest(x, z);
+      if (ledge === 2) continue;
       const shore = t.shore < 2 ? wild.shore(t.x + dx, t.z + dz) : t.shore, wet = shore < 0.2;
       // The Hollow's pools show their whole shore: nothing stands on it or in front of it.
       if (t.hollow && !wet && (shore < 0.35 || (shore < 1.6 && wild.shore(t.x + dx - FRONT.x, t.z + dz - FRONT.z) < 0.35))) continue;
@@ -206,7 +220,7 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
         else if (stones.length && isStone(t.x + dx, t.z + dz, layer)) kind = 'boulder';
         else if (shore < -0.7 && !t.flows && t.rocky > 0.5 && roll < 0.36) { kind = roll < 0.12 ? 'lily' : 'pad'; if (layer > 3) continue; }
         else continue;
-      } else if (layer < LEADING) {
+      } else if (layer < LEADING && !ledge) {
         const own = wild.plain ? null : shore > 0.35 ? floraAt(wild, t.x + dx, t.z + dz, roll, shore) : undefined;
         const drift = own === undefined && shore > 0.6 ? driftAt(t.x + dx, t.z + dz, t.woods, t.path, t.hollow) : null;
         if (wild.plain) { if (wild.ferns?.(t.x + dx, t.z + dz)) { if (roll < 0.24) kind = 'fern'; } else if (roll > 0.985) kind = 'daisy'; }
