@@ -22,7 +22,7 @@ export const dash: StartScreen = app => {
     key(code) { if (code !== 'Space') return false; want(); return true; },
     steer(move) {
       const now = performance.now(), { you, position } = app.game;
-      if (mine.start(now, move, fight.looks.get(you) ?? position.facing)) { if (mine.boots?.runs) fight.ran(you); else fight.dashed(you, now, mine.flew); }
+      if (!app.game.land.bathes(position as { x: number; z: number }) && mine.start(now, move, fight.looks.get(you) ?? position.facing)) { if (mine.boots?.runs) fight.ran(you); else fight.dashed(you, now, mine.flew); }
       return mine.active ? mine.step() : mine.running(now, move);
     },
     news(news) {
