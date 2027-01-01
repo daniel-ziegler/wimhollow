@@ -24,7 +24,7 @@ import { formOf, isEnd, isLarge, meets, tilesThrough } from './wall-forms';
 /** story: how many floors up a person is (flights.ts). Enemies and animals have none and stay on the ground. */
 export interface Body { x: number; z: number; facing: number; story?: number }
 /** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. run: 1 begins a run in place of a dash, 2 goes on with it. pull: tiles that an attack moves them besides, along x and z. */
-export interface Move { dx: number; dz: number; dash?: number; run?: 1 | 2; pull?: readonly [number, number] }
+export interface Move { dx: number; dz: number; dash?: number; run?: 1 | 2; pull?: readonly [number, number]; /** They are somewhere else from now on, and take no step. The server only does this where a feature lets them, and to the spot that it knows: see `jump` in world.ts. */ to?: readonly [x: number, z: number, story: number] }
 const GUIDE = 0.2; // tiles in one step, a little less than a step itself
 /** Brush cleared from one chunk: a bit for each of its 64 tiles, in two halves. */
 export type Cleared = [chunk: number, low: number, high: number];
@@ -497,6 +497,7 @@ export class Land {
 
   /** One step of a person, who honey and nets slow down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
   stride(body: Body, move: Move, quick = 1) {
+    if (move.to) { [body.x, body.z, body.story] = move.to; if (!body.story) this.keepOut(body); return; }
     if ((body.story ?? 0) !== this.level) { this.on(body.story).stride(body, move, quick); return; }
     const keeps = Math.min(move.dash || this.sure.has(body) ? 1 : this.pace(body), this.nets.get(body) ?? 1, move.dash ? 1 : this.numb.get(body) ?? 1, this.clung.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;

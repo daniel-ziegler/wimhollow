@@ -270,6 +270,14 @@ export class Game {
   /** You are in something that moves, such as a canoe: you are there, whatever steps you took. */
   carry(at: Body) { this.body = { story: 0, ...at }; this.before = { ...this.body }; this.slip = { x: 0, z: 0 }; if (this.me) { this.me.shown = { ...this.body }; this.me.walking = false; } }
 
+  /** You are there from this moment on, and the server hears of it with your steps. Ask the feature that allows it first (`mayJump` in rules/adventure.ts). */
+  jump(to: { x: number; z: number; story: number }) {
+    const move: Move = { dx: 0, dz: 0, to: [fine(to.x), fine(to.z), to.story] };
+    this.land.stride(this.body, move);
+    this.pending.push({ seq: ++this.seq, move }); this.outbox.push(move); this.flush();
+    this.before = { ...this.body }; this.slip = { x: 0, z: 0 };
+    if (this.me) this.me.shown = { ...this.me.shown, x: this.body.x, z: this.body.z, story: to.story };
+  }
   /** An attack carries you along, by so much in each of the next steps. */
   pullAlong(dir: number, steps: readonly number[]) { this.stopPull(); this.pulls = steps.map(part => [fine(Math.sin(dir) * part), fine(Math.cos(dir) * part)] as const); }
   /** Ends a pull early. */
@@ -306,6 +314,7 @@ function show(person: Person, tick: number, elapsedMs: number) {
   const soft = 80;
   person.walking = to !== undefined && from.tick <= tick && Math.hypot(to.x - from.x, to.z - from.z) > 1e-3;
   if (!to || from.tick > tick) { person.shown = { x: from.x, z: from.z, facing: turning(person, from.facing, soft, elapsedMs), story: from.story ?? 0 }; return; }
-  const share = (tick - from.tick) / (to.tick - from.tick);
+  // Nobody walks or dashes this far in one step: they are somewhere else at once.
+  const jumps = to.tick - from.tick < 1.5 && Math.hypot(to.x - from.x, to.z - from.z) > 2.5, share = jumps ? 0 : (tick - from.tick) / (to.tick - from.tick);
   person.shown = { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share, facing: turning(person, turn(from.facing, to.facing, share), soft, elapsedMs), story: (share < 0.5 ? from : to).story ?? 0 };
 }
