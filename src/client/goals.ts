@@ -92,6 +92,8 @@ export interface Goal {
   quest?: boolean;
   /** Something beside the way through the game, so the map doesn't send you there. */
   aside?: true;
+  /** How many of what are still missing, for a goal that stays in the list for long. They stand below its words as pictures, because all their names took four lines of a phone. */
+  still?: readonly (readonly [item: ItemId, count: number])[];
   /** The weapon map that it is about, whose picture stands beside the words. */
   map?: MapId;
   /** You asked for it yourself, so the map shows this one first (builds.ts). */
@@ -126,7 +128,7 @@ function onTrail(game: Game, now: GuideStep): Goal[] {
 }
 const NAMES: { readonly [I in ItemId]?: readonly [one: string, more: string] } = { amber: ['amber', 'amber'], glowcap: ['glowcap', 'glowcaps'], glow_gem: ['gem fruit', 'gem fruit'], branch: ['branch', 'branches'], thistle_tuft: ['thistle tuft', 'thistle tufts'], stone: ['stone', 'stones'], reed: ['reed', 'reeds'], pale_silk: ['pale silk', 'pale silk'] };
 const wordFor = (item: ItemId, count: number) => NAMES[item]?.[count > 1 ? 1 : 0] ?? itemInfo(item).name;
-const named = (item: ItemId, count: number) => `${count} ${wordFor(item, count)}`;
+export const named = (item: ItemId, count: number) => `${count} ${wordFor(item, count)}`;
 /** Items that a goal calls by their own names. */
 const byName = (items: readonly ItemId[]): Names => Object.fromEntries(items.map(item => [itemInfo(item).name, item]));
 const listed = (words: readonly string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
@@ -197,8 +199,8 @@ function friendGoal(game: Game, cook: () => Place[]): Goal[] {
 /** What the old spirit wants for the Spirit Mount, from when it has shown it until you have one. Its price takes a while to gather, and with its shop closed nothing said what was still missing. */
 function mountGoal(game: Game, at: { x: number; z: number }): Goal[] {
   if (ownsSteed(game)) return [];
-  const missing = listItems(STEED_PRICE).flatMap(([item, of]) => { const has = game.bag[item] ?? 0; return has < of ? [[item, of - has] as const] : []; }), lacks = missing.map(([item, count]) => named(item, count));
-  return [{ short: 'Buy the Spirit Mount', text: lacks.length ? `Gather ${listed(lacks)} for the Spirit Mount` : `Buy the Spirit Mount from ${SPIRIT_NAME}`, names: Object.fromEntries(missing.map(([item, count]) => [wordFor(item, count), item])), done: false, id: 'mount', aside: true, reached: () => ownsSteed(game), places: () => (lacks.length ? [] : [{ x: at.x, z: at.z, wide: 4.2, deep: 2.8, tall: 2.4, count: 7, front: 2 }]) }];
+  const lacks = listItems(STEED_PRICE).flatMap(([item, of]) => { const has = game.bag[item] ?? 0; return has < of ? [[item, of - has] as const] : []; });
+  return [{ short: 'Buy the Spirit Mount', ...(lacks.length ? { text: 'Gather for the Spirit Mount', still: lacks } : { text: `Buy the Spirit Mount from ${SPIRIT_NAME}` }), done: false, id: 'mount', aside: true, reached: () => ownsSteed(game), places: () => (lacks.length ? [] : [{ x: at.x, z: at.z, wide: 4.2, deep: 2.8, tall: 2.4, count: 7, front: 2 }]) }];
 }
 /** The cook in the Mushroom Hollow: first the smell of its soup, and then its riddle. */
 function soupGoal(game: Game, told: GoalsNews): Goal[] {
