@@ -5,7 +5,7 @@ import { LANDING, STORY } from '../../rules/flights';
 import { fallsTo } from '../../rules/roofs';
 import { DECK, isArched, WINDOWS, type Cut, type Style } from '../../rules/house';
 import { outlineOf, partNamed, WHOLE } from '../../rules/floor-parts';
-import type { Form } from '../../rules/wall-forms';
+import { DIAGONAL, formOf, type Form } from '../../rules/wall-forms';
 import { COLORS } from './palette';
 import { bare, fine, join, part, put } from './shapes';
 import { board, soft, type Tones } from './soft';
@@ -321,6 +321,14 @@ export const floorShape = (skin: string) => join(straightFloor(skin));
 /** One that ends at a slanting or curved wall. Its pattern is the one of the floor beside it, so beside a turned one it is turned too. */
 export function cutFloor(skin: string, word: string): THREE.BufferGeometry {
   const piece = partNamed(word), half = Math.SQRT1_2;
+  // Upstairs it has what holds it too, and leaves the top of a slanting wall free.
+  if (word.split(',')[6] === '1') {
+    let all = outlineOf(piece)?.map(middled);
+    if (!all) return joined([]);
+    if (formOf(piece.wall.state) === DIAGONAL) { const way = Number(piece.wall.state.turn) % 2 ? 1 : -1, side = Math.sign(all.reduce((sum, [x, z]) => sum + x - z * way, 0)); all = within(all, side * half, -side * way * half, ON_WALL); }
+    const from: P = piece.lay === 2 ? [0.5, -0.5] : piece.lay ? [0.5, 0.5] : [0, 0], [low, high] = piece.halves ?? [true, true], parts = !piece.lay || (low && high) ? [all] : [low, high].flatMap((shows, n) => { const x = n - 0.5, z = piece.lay === 1 ? x : -x; return shows ? [[[1, 1], [1, -1], [-1, 1], [-1, -1]].reduce<readonly P[]>((line, [a, b]) => within(line, a!, b!, a! * x + b! * z - 1), all!)] : []; });
+    return joined([...parts.filter(p => p.length > 2).map(p => held(skin, p)), ...paved(skin, piece.lay > 0, from, parts)]);
+  }
   if (piece.lay) {
     const all = outlineOf(piece)?.map(([a, b]): P => [a - 0.5, b - 0.5]);
     return joined(all ? [-0.5, 0.5].filter((_, n) => piece.halves![n]).flatMap(cx => {
@@ -335,6 +343,35 @@ export function cutFloor(skin: string, word: string): THREE.BufferGeometry {
     }) : []);
   }
   return joined(pattern(skin).flatMap(slab => { const line = outlineOf(piece, slab.x0, slab.x1, slab.z0, slab.z1); return line ? [lay(line.map(middled), slab, middled)] : []; }));
+}
+/**
+ * A pattern over any outlines, as one goes on over a whole floor. Its squares lie around `from` and every other place of their grid, straight or turned by 45 degrees.
+ * So what is cut off from a square never moves or squeezes the boards of the rest. rimmed: whether there is a line around all of it.
+ */
+function paved(skin: string, slanted: boolean, [ox, oz]: P, regions: readonly (readonly P[])[], top = slanted ? 0.057 : 0.05, rimmed = true): THREE.BufferGeometry[] {
+  const side = slanted ? Math.SQRT2 : 1, h = Math.SQRT1_2, slabs = pattern(skin, side), all: THREE.BufferGeometry[] = [];
+  for (let i = -3; i <= 3; i++) for (let k = -3; k <= 3; k++) {
+    if (slanted && (i + k) % 2) continue;
+    const cx = ox + i, cz = oz + k, place = ([a, b]: P): P => { const u = a - side / 2, v = b - side / 2; return slanted ? [cx + (u + v) * h, cz + (v - u) * h] : [cx + u, cz + v]; };
+    for (const region of regions) {
+      // The outline as the square sees it.
+      const own = region.map(([x, z]): P => { const u = x - cx, v = z - cz; return slanted ? [(u - v) * h + side / 2, (u + v) * h + side / 2] : [u + side / 2, v + side / 2]; });
+      if (areaOf(within(within(within(within(own, 1, 0), -1, 0, -side), 0, 1), 0, -1, -side)) < 1e-4) continue;
+      for (const slab of slabs) {
+        const line = within(within(within(within(own, 1, 0, slab.x0), -1, 0, -slab.x1), 0, 1, slab.z0), 0, -1, -slab.z1);
+        if (line.length > 2 && areaOf(line) > (slab.line ? 2e-5 : 1e-4)) all.push(slab.under && !rimmed ? bare(flat(line.map(place), slab.color, top - SUNK)) : lay(line.map(place), slab, place, top));
+      }
+    }
+  }
+  return all;
+}
+/** The part of a floor that looks like the one on the other side of a wall, right on top of it. The word has how that one lies, and the outline (Split in rules/floor-lines.ts). */
+export function splitFloor(skin: string, word: string): THREE.BufferGeometry {
+  const [slanted, ...points] = word.split(';'), [lies, ox, oz] = slanted!.split(',').map(Number) as [number, number, number];
+  const line = points.map(p => p.split(',').map(Number) as unknown as P), mid: P = [line.reduce((n, [x]) => n + x, 0) / line.length, line.reduce((n, [, z]) => n + z, 0) / line.length];
+  // A hair wider than it is, or the floor under it shows through the seam.
+  const wider = line.map(([x, z]): P => { const far = Math.hypot(x - mid[0], z - mid[1]) || 1; return [x + (x - mid[0]) / far * 0.02, z + (z - mid[1]) / far * 0.02]; });
+  return joined(paved(skin, lies === 1, [ox, oz], [wider], 0.064, false));
 }
 const areaOf = (line: readonly P[]) => Math.abs(line.reduce((sum, [x, z], i) => { const [a, b] = line.at(i - 1)!; return sum + a * z - x * b; }, 0)) / 2;
 /** What is left of an outline where dx * x + dz * z is above `from`. */
@@ -357,7 +394,15 @@ const slantedFloor = (skin: string, corners: string) => pattern(skin, Math.SQRT2
   }).filter(p => p.length > 2 && areaOf(p) > (slab.line ? 2e-5 : 1e-4));
   return parts.map(p => lay(p, slab, place, 0.057));
 });
-export const turnedFloor = (skin: string, corners = WHOLE) => joined(slantedFloor(skin, corners));
+/** shifted: its pattern goes on from floors that lie half a tile off from it (shiftedOf in rules/floor-lines.ts). */
+export const turnedFloor = (skin: string, corners = WHOLE, shifted = false) => joined(shifted ? paved(skin, true, [1, 0], eighthsOf(corners).map(n => EIGHTHS[n]!)) : slantedFloor(skin, corners));
+/** The outlines of its eighths, in the order of rules/floor-parts.ts, and their numbers the way around, from +x toward +z. */
+const EIGHTHS: readonly (readonly P[])[] = ([[1, 1], [-1, 1], [1, -1], [-1, -1]] as const).flatMap(([sx, sz]) => [[[0, 0], [sx, 0], [sx / 2, sz / 2]], [[0, 0], [sx / 2, sz / 2], [0, sz]]] as P[][]), AROUND = [0, 1, 3, 2, 6, 7, 5, 4] as const;
+const eighthsOf = (corners: string) => [0, 1, 2, 3, 4, 5, 6, 7].filter(n => corners[n] === '1');
+/** How far a floor upstairs stays away from the middle of a wall below, so that the top of that stays free. */
+const ON_WALL = 0.125;
+/** What holds a floor of an upper story, which is the ceiling of the room below. */
+const held = (skin: string, line: readonly P[]) => part(new THREE.ExtrudeGeometry(new THREE.Shape(line.map(([x, z]) => new THREE.Vector2(x, z))), { depth: 0.1, bevelEnabled: false }).rotateX(QUARTER), lookOf(skin).trim[1]!, 0, 0.03, 0);
 /** A raised floor. Its boards lie at 0, and the stones under them reach down to the ground. */
 export function deckShape(skin: string, slanted: boolean): THREE.BufferGeometry {
   const { base } = lookOf(skin), long = slanted ? Math.SQRT2 : 1, turn = slanted ? QUARTER / 2 : 0, skirt: THREE.BufferGeometry[] = [box(long, DECK - 0.01, long, [shade(base[0], 0.7), base[0], base[0]], [0, -DECK / 2 - 0.005, 0], 0, 1, 0.004)];
@@ -367,14 +412,27 @@ export function deckShape(skin: string, slanted: boolean): THREE.BufferGeometry 
   }
   return join([put(join(skirt), [0, 0, 0], [0, turn, 0]), ...(slanted ? slantedFloor(skin, WHOLE) : straightFloor(skin))]);
 }
-/** A floor of an upper story: the same boards, and what holds them, which is the ceiling of the room below. */
-export function slabShape(skin: string, slanted: boolean, ends = '0000'): THREE.BufferGeometry {
-  const { trim } = lookOf(skin), long = slanted ? Math.SQRT2 : 1, turn = slanted ? QUARTER / 2 : 0;
-  const all = join([put(box(long + 0.02, 0.1, long + 0.02, trim, [0, -0.02, 0]), [0, 0, 0], [0, turn, 0]), ...(slanted ? slantedFloor(skin, WHOLE) : straightFloor(skin))]);
-  if (ends === '0000') return all;
-  // Where it ends at a wall, it stops at the side of that and leaves its top free.
-  const [right, left, front, back] = [...ends].map(n => (n === '1' ? 0.125 : 0)) as [number, number, number, number];
-  return all.rotateY(-turn).scale((long - left - right) / long, 1, (long - front - back) / long).translate((left - right) / 2, 0, (back - front) / 2).rotateY(turn);
+/**
+ * A floor of an upper story: the same boards, and what holds them. ends: on which sides it ends at a wall below (endsAt in things.ts).
+ * corners: which eighths of a turned one the walls below leave, and drawn: which of those are drawn here and not as the part of a round wall.
+ */
+export function slabShape(skin: string, slanted: boolean, ends = '0000', corners = WHOLE, drawn = corners, shifted = false): THREE.BufferGeometry {
+  const half = slanted ? Math.SQRT1_2 : 0.5, h = Math.SQRT1_2;
+  // Right, left, front and back, seen the way that it lies.
+  const ended = (line: readonly P[]) => ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).reduce((left, [a, b], i) => (ends[i] === '1' ? within(left, ...(slanted ? [-(a + b) * h, -(b - a) * h] as const : [-a, -b] as const), ON_WALL - half) : left), line);
+  let regions: (readonly P[])[];
+  if (!slanted) regions = [ended([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]])];
+  else if (corners === WHOLE && drawn === WHOLE) regions = [ended([[0, -1], [1, 0], [0, 1], [-1, 0]])];
+  else regions = AROUND.flatMap((n, i) => {
+    if (drawn[n] !== '1' || corners[n] !== '1') return [];
+    let line = ended(EIGHTHS[n]!);
+    // Where the next or the one after it is gone, a wall stands between them. way: on which side of this one.
+    for (const way of [1, -1]) for (const on of [0, 1]) if (corners[AROUND[(i + way * (on + 1) + 8) % 8]!] === '0' && (!on || corners[AROUND[(i + way + 8) % 8]!] !== '0')) {
+      const a = (i + (way > 0 ? 1 + on : -on)) * Math.PI / 4; line = within(line, Math.sin(a) * way, -Math.cos(a) * way, ON_WALL);
+    }
+    return line.length > 2 && areaOf(line) > 1e-4 ? [line] : [];
+  });
+  return joined([...regions.map(line => held(skin, line)), ...paved(skin, slanted, shifted ? [1, 0] : [0, 0], regions)]);
 }
 /** The large stairs, up toward -z from the ground to the next story, with a rail on each side that stands on the steps. They are narrow enough to stand between walls. */
 export function flightShape(style: Style, slanted: boolean): THREE.BufferGeometry {
@@ -408,7 +466,7 @@ export function stairsShape(style: Style, slanted: boolean): THREE.BufferGeometr
 
 // ---- roofs ----
 /** How steep a roof is, how far it reaches out over the walls, and how high it is right over them: so high that not even a post reaches through it. */
-const SLOPE = 0.62, STEEP = 0.85, EAVES = 0.24, FOOT = TALL + 0.31;
+const SLOPE = 0.62, STEEP = 0.85, EAVES = 0.18, FOOT = TALL + 0.31;
 /** Something with this outline from above, whose top and bottom are this high. */
 export function plate(line: readonly P[], top: (x: number, z: number) => number, under: (x: number, z: number) => number, color: number): THREE.BufferGeometry {
   const at: number[] = [], add = (p: P, high: (x: number, z: number) => number) => at.push(p[0], high(p[0], p[1]), p[1]);
@@ -452,6 +510,11 @@ function risenWall(style: Style, half: number, tops: readonly [number, number, n
   else if (wall === 'field') rows(0.28, 0.42, i => [0, 0.45, 0.6, 0.2, 0.75, 0.4][i % 6]!, 0.17, 0.18);
   else for (const q of course(long, style ? 0.33 : 0.25, 0, 0, 1, 0.13, tones, 6, style ? 0.16 : 0.05)) piece(q.a - half + 0.006, q.b - half - 0.006, foot, high, 0.13, q.tones, q.by);
   return all;
+}
+/** A roof window or a chimney without its roof. way: in eighths of a turn. away: how far from the edge the roof under it would be. */
+export function topAlone(skin: string, way: number, away: number): THREE.BufferGeometry {
+  const look = lookOf(skin), slope = look.style === 'thatch' ? STEEP : SLOPE;
+  return join(onRoof(look.cut, look, FOOT + slope * away, slope, way * Math.PI / 4));
 }
 /** One tile of a roof, from the word that rules/roofs.ts gives it. Behind a colon it has the styles of the walls under its four sides (wallsUnder). */
 export function roofShape(skin: string, all: string): THREE.BufferGeometry {

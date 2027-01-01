@@ -4,7 +4,8 @@ import { cropOf, isRipe, wildCrop, type CropId } from '../../rules/crops';
 import type { Spot } from '../../rules/spots';
 import { thingInfo, type Thing, type ThingKind } from '../../rules/things';
 import { THING_SHAPES } from './features';
-import { floorParts, partName, shownOf, wholeCorners, withBelow } from '../../rules/floor-parts';
+import { shiftedOf, splitsOf } from '../../rules/floor-lines';
+import { floorParts, partName, shownOf, WHOLE, wholeCorners, withBelow } from '../../rules/floor-parts';
 import { CURVE, endsOf, formOf, waysOf } from '../../rules/wall-forms';
 import type { WallEnd } from './features/scene';
 import { held } from './held';
@@ -17,7 +18,8 @@ import { STORY, storyOf } from '../../rules/flights';
 import { floorAt } from '../../rules/spots';
 import { skinOf, styleOf } from '../../rules/house';
 import { pairsOf } from '../../rules/double-doors';
-import { Roofs, roofWord, wallsUnder, whole } from '../../rules/roofs';
+import { wand } from '../building';
+import { pastWalls, Roofs, roofWord, wallsUnder, whole } from '../../rules/roofs';
 import type { Land } from '../../rules/land';
 import type { Rattle } from './rattle';
 import { FADE, LAMPLIGHT, type Lamp } from './sky';
@@ -68,8 +70,10 @@ const BUILDS: ReadonlySet<ThingKind> = new Set(['wall', 'door', 'stone_wall', 's
 /** Stone walls are too low to hide anyone. */
 const isTall = ({ kind }: Thing) => kind !== 'stone_wall' && kind !== 'stone_gate';
 
-/** The tiles of roof that are away, for the wand to show them faintly while it lays more. */
+/** The tiles of roof that are away. */
 export let roofsAway: readonly Thing[] = [];
+/** Those past the walls of their house, which are never drawn. */
+export let roofsPast: ReadonlySet<Thing> = new Set();
 /** All that is away because it is over the story of a home that you are in, by number. */
 export let storiesAway: ReadonlySet<number> = new Set();
 
@@ -77,7 +81,11 @@ export let storiesAway: ReadonlySet<number> = new Set();
 export function endsAt({ x, z, state }: Pick<Thing, 'x' | 'z' | 'state'>, walls: { get(key: string): Thing | undefined }): string {
   const below = storyOf({ state }) - 1, turned = formOf(state) > 0;
   // A corner of the grid is the middle of a turned one, whose sides are diagonals.
-  return ([[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]] as const).map(([a, b]) => { const wall = walls.get(`${spot(turned ? x + a + b : x + a, turned ? z - a + b : z + b)},${below}`); return wall && (formOf(wall.state) === 1) === turned ? 1 : 0; }).join('');
+  return ([[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]] as const).map(([a, b]) => {
+    const wall = walls.get(`${spot(turned ? x + a + b : x + a, turned ? z - a + b : z + b)},${below}`);
+    // One that only comes up to that side from across it is no end.
+    return wall && (formOf(wall.state) === 1) === turned && (!turned || (Number(wall.state.turn) || 0) % 2 === (a ? 1 : 0)) ? 1 : 0;
+  }).join('');
 }
 
 /** Draws everything in rules/things.ts, using the shapes in features/. */
@@ -99,7 +107,7 @@ export class ThingsView {
   /** The gates of camps, which open over a fight. */
   private gates: readonly Thing[] = [];
   private readonly through = new ThroughWalls();
-  /** Every tile of roof, and those that show. The others are over the room that you are in. */
+  /** Every tile of roof up to the walls (pastWalls), and those that show. The others are over the room that you are in. */
   private roofs = new Roofs();
   private shows = new Roofs();
   /** The room that you are in, and the tile that this was found from. */
@@ -113,21 +121,23 @@ export class ThingsView {
   /** me: where you stand. from: the way to the camera, 1 long. hurried: the loading screen covers the world, so every shape can be made at once. */
   frame(land: Land, rattle: Rattle, me: (Spot & { story?: number }) | null, wim: (Spot & { y: number }) | null, from: THREE.Vector3, elapsedMs: number, hurried = false) {
     this.rested += elapsedMs;
-    const story = me?.story ?? 0, on = land.on(story), stands = me ? `${spot(Math.floor(me.x), Math.floor(me.z))},${story}` : '';
+    const story = me?.story ?? 0, on = land.on(story), stands = me ? `${spot(Math.floor(me.x), Math.floor(me.z))},${story}${wand.roofing ? ' roofing' : ''}` : '';
     let fresh = this.stale || held.changed;
     if (fresh) this.look(land.things.values());
     if (fresh || stands !== this.stood) {
       this.stood = stands;
-      // In a room its roof is away, and the walls that would hide it are low.
+      // In a room its roof is away, and the walls that would hide it are low. Whoever works on the roof sees both whole, as from outside. Higher stories are away in any case.
       this.room = me && (this.tall.length || this.roofs.size) ? roomAt(on, this.roofs, me) ?? (this.roofs.over(me.x, me.z, story) || floorAt(land.on(story + 1), me) ? new Set() : null) : null;
-      const open = this.room && me ? whole(this.roofs, [...this.roofs.at.values()].filter(t => storyOf(t) === story && (t === this.roofs.over(me.x, me.z, story) || isIn(this.room!, t)))) : new Set<Thing>();
+      const open = this.room && me && !wand.roofing ? whole(this.roofs, [...this.roofs.at.values()].filter(t => storyOf(t) === story && (t === this.roofs.over(me.x, me.z, story) || isIn(this.room!, t)))) : new Set<Thing>();
       const above = this.room && me ? this.above(land, me, story, this.room) : new Set<number>();
       for (const t of this.roofs.at.values()) if (above.has(t.id)) open.add(t);
-      if (low.set(this.room ? hiding(this.tall.filter(t => storyOf(t) === story), this.room, from) : new Set()) || above.size !== storiesAway.size || [...above].some(id => !storiesAway.has(id)) || open.size !== roofsAway.length || roofsAway.some(t => !open.has(t))) fresh = true;
+      if (low.set(this.room && !wand.roofing ? hiding(this.tall.filter(t => storyOf(t) === story), this.room, from) : new Set()) || above.size !== storiesAway.size || [...above].some(id => !storiesAway.has(id)) || open.size !== roofsAway.length || roofsAway.some(t => !open.has(t))) fresh = true;
       if (fresh) { roofsAway = [...open]; storiesAway = above; this.shows = new Roofs([...this.roofs.at.values()].filter(t => !open.has(t))); this.arrange(land.things.values()); }
     }
     const ground = me ? heightAt(me.x, me.z, story) : 0;
-    this.through.frame(this.tall.filter(t => storyOf(t) >= story && !low.ids.has(t.id) && !storiesAway.has(t.id)), this.gates, this.shows, me && { x: me.x, y: ground, z: me.z }, wim, ground, story, from, elapsedMs / 1000);
+    // Nothing opens in a roof that you lay over yourself.
+    const shut = this.room !== null && wand.roofing && me !== null && this.shows.over(me.x, me.z, story) !== undefined;
+    this.through.frame(this.tall.filter(t => storyOf(t) >= story && !low.ids.has(t.id) && !storiesAway.has(t.id)), this.gates, this.shows, me && !shut ? { x: me.x, y: ground, z: me.z } : null, shut ? null : wim, ground, story, from, elapsedMs / 1000);
     const struck = new Set(rattle.ids), were = this.shaking;
     if (!fresh && !struck.size && !were.size && !this.waits.size) return;
     this.shaking = new Set();
@@ -171,7 +181,8 @@ export class ThingsView {
     const all = [...things];
     this.walls = all.filter(t => thingInfo(t.kind).grid === 'edge');
     this.tall = this.walls.filter(isTall); this.gates = all.filter(isGate);
-    this.roofs = new Roofs(all.filter(t => t.kind === 'roof'));
+    roofsPast = pastWalls(all);
+    this.roofs = new Roofs(all.filter(t => t.kind === 'roof' && !roofsPast.has(t)));
   }
   private arrange(things: Iterable<Thing>) {
     this.stale = held.changed = false;
@@ -182,10 +193,10 @@ export class ThingsView {
     for (const wall of this.walls) { const ways = waysOf(wall); endsOf(wall).forEach((at, i) => { const key = `${spot(at.x, at.z)},${storyOf(wall)}`, end = { id: wall.id, kind: wall.kind, way: ways[i]! }, there = corners.get(key); if (there) there.push(end); else corners.set(key, [end]); }); }
     const pairs = pairsOf(all.filter(t => t.kind === 'door'));
     // Floors end at slanting and curved walls, and go on up to them.
-    const parted = new Set<string>(), curved = new Set<string>(), walled = withBelow(all), shown = shownOf(walled), edges = new Map(this.walls.map(t => [`${spot(t.x, t.z)},${storyOf(t)}`, t]));
+    const parted = new Set<string>(), curved = new Set<string>(), walled = withBelow(all), shown = shownOf(walled), shifted = shiftedOf(walled), edges = new Map(this.walls.map(t => [`${spot(t.x, t.z)},${storyOf(t)}`, t]));
     const styleAt = (story: number) => (x: number, z: number) => { const wall = edges.get(`${spot(x, z)},${story}`); return wall?.kind === 'wall' ? styleOf(wall.state) : undefined; };
     for (const piece of floorParts(walled)) {
-      const x = piece.x + 0.5, z = piece.z + 0.5, key = `floor/${partName(piece)}~${piece.from ? skinOf(piece.from) : ''}`;
+      const x = piece.x + 0.5, z = piece.z + 0.5, key = `floor/${partName(piece)},${storyOf(piece.wall) ? 1 : 0}~${piece.from ? skinOf(piece.from) : ''}`;
       let list = lists.get(key);
       if (!list) lists.set(key, list = { places: [], ids: [] });
       const up = storyOf(piece.wall);
@@ -194,8 +205,19 @@ export class ThingsView {
       parted.add(`${spot(x, z)},${up}`);
       if (formOf(piece.wall.state) >= CURVE) curved.add(`${spot(piece.x, piece.z)},${up}`);
     }
+    // Where a wall goes across a floor, the part on its other side looks like the floor there.
+    for (const { floor, line, like } of splitsOf(all, shown)) {
+      if (held.ids.has(floor.id) || storiesAway.has(floor.id)) continue;
+      const { x, z } = floor, lies = formOf(like.state) > 0, from = lies ? [like.x - x, like.z - z].map(Math.abs) : [], own = formOf(floor.state) > 0;
+      // Where its pattern begins, from the middle of this floor: the same few places for all of them, so that they share their shapes.
+      const at = !lies ? (own ? '0.5,0.5' : '0,0') : own ? ((from[0]! + from[1]!) % 2 ? '1,0' : '0,0') : (Math.round(like.x - x - 0.5) + Math.round(like.z - z - 0.5)) % 2 ? '-0.5,0.5' : '0.5,0.5';
+      const key = `floor/over${lies ? 1 : 0},${at};${line.map(p => p.map(n => Number(n.toFixed(3))).join()).join(';')}~${skinOf(like)}`;
+      let list = lists.get(key);
+      if (!list) lists.set(key, list = { places: [], ids: [] });
+      list.places.push(new THREE.Matrix4().makeTranslation(x, groundAt(x, z) + baseOf(floor), z)); list.ids.push(floor.id);
+    }
     for (const thing of all) {
-      const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(`${spot(at.x, at.z)},${storyOf(thing)}`) ?? []; }, { look, also } = THING_SHAPES[kind], story = storyOf(thing), flat = kind === 'floor' && state.up !== true, word = kind === 'roof' ? (away.has(id) ? null : `${roofWord(roofs, thing)}:${wallsUnder(thing, styleAt(story))}~${skinOf(thing)}`) : flat && formOf(state) && (!story || curved.size || shown.has(id)) ? `turned${wholeCorners(thing, (x, z) => curved.has(`${spot(x, z)},${story}`), shown.get(id))}~${skinOf(thing)}` : flat && story ? `slab${formOf(state)}${endsAt(thing, edges)}~${skinOf(thing)}` : look ? look(state, thing) : '';
+      const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(`${spot(at.x, at.z)},${storyOf(thing)}`) ?? []; }, { look, also } = THING_SHAPES[kind], story = storyOf(thing), flat = kind === 'floor' && state.up !== true, word = kind === 'roof' ? (away.has(id) || roofsPast.has(thing) ? null : `${roofWord(roofs, thing)}:${wallsUnder(thing, styleAt(story))}~${skinOf(thing)}`) : flat && formOf(state) ? ((eighths, drawn) => `${story ? `slab1${endsAt(thing, edges)}${eighths}${drawn}` : `turned${drawn}`}${shifted.has(id) ? '+' : ''}~${skinOf(thing)}`)(shown.get(id) ?? WHOLE, wholeCorners(thing, (x, z) => curved.has(`${spot(x, z)},${story}`), shown.get(id))) : flat && story ? `slab0${endsAt(thing, edges)}~${skinOf(thing)}` : look ? look(state, thing) : '';
       if (word === null || held.ids.has(id) || storiesAway.has(id) || (flat && parted.has(`${spot(x, z)},${story}`))) continue;
       const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, BUILDS.has(kind) ? groundAt(x, z) + baseOf(thing) : heightAt(x, z, 0), z);
       const add = (shape: string) => {
