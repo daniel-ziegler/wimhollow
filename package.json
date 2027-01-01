@@ -53,6 +53,7 @@
     "balance:guards": "node scripts/balance/run.mjs --guards",
     "balance:crowds": "PLACE=world node scripts/balance/run.mjs --crowds",
     "balance:places": "node scripts/balance/run.mjs --places",
+    "balance:whole": "node scripts/balance/run.mjs --whole",
     "balance:patchwork": "node scripts/balance/run.mjs --patchwork",
     "balance:tiers": "node scripts/balance/run.mjs --tiers",
     "balance:stuns": "node scripts/balance/run.mjs --stuns",

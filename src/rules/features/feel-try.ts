@@ -264,6 +264,8 @@ function rowsNow(rows: readonly Row[]): readonly Row[] {
   return rows;
 }
 export const sewnName = (id: SewnId): string => SEWN[id].name;
+/** What lies on it, for the balance scripts. */
+export const sewnRows = (id: SewnId): readonly Row[] => rowsNow(SEWN[id].pieces);
 /** The gear of such a board, with nothing else chosen. */
 export function sewnFeel(id: SewnId): Feel {
   const of = (slot: WearSlot) => rowsNow(SEWN[id].pieces).find(([item]) => wornIn(item) === slot)?.[0] ?? null;
