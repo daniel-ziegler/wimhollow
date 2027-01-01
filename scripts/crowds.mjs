@@ -16,8 +16,10 @@ const FIGHTS = {
   asked: 'test=busy-fight&own', heap: `test=feel&own&feel=${BEST.sword}&fight=totter.veteran*4,cub*6`,
   court: camp('court'), shields: camp('shields', '&time=night'), town: camp('town'), lamps: camp('lamps'), tower: camp('tower'), drill: camp('drill'),
 };
-/** Every other camp by its id in rules/features/camp-grounds/index.ts. */
-for (const isle of ['watch', 'quiet', 'harbour', 'terraces', 'den', 'supper', 'pier', 'ring', 'lair', 'well', 'brothers', 'beds', 'puffball', 'barracks', 'larder', 'frozen', 'band', 'flock', 'pass', 'quarry']) FIGHTS[isle] = camp(isle);
+/** Every other camp of the lab, by its id in `ISLE_IDS`. The lab opens its first camp for an id that it doesn't know. */
+for (const isle of ['watch', 'quiet', 'harbour', 'terraces', 'den', 'supper', 'pier', 'ring', 'lair', 'well', 'brothers', 'beds', 'puffball']) FIGHTS[isle] = camp(isle);
+/** Those that only stand in the world itself, which takes longer to open. */
+for (const at of ['barracks', 'larder', 'frozen', 'band', 'flock', 'pass', 'quarry']) FIGHTS[at] = `stage=camp-${at}&party=damage.4.good.best&time=day`;
 const given = process.argv.slice(2), take = (name, or) => { const at = given.indexOf(`--${name}`); return at < 0 ? or : given.splice(at, 2)[1]; };
 const size = take('on', 'desk'), out = take('out', '/tmp/crowds'), after = Number(take('after', 6000)), count = Number(take('count', 8)), gap = Number(take('gap', 700)), more = take('more', ''), steps = Number(take('steps', 0)), stands = given.includes('--stands') && !!given.splice(given.indexOf('--stands'), 1), names = given;
 if (!names.length || names.some(n => !FIGHTS[n]) || !SIZES[size]) { console.log(`npm run crowds -- <${Object.keys(FIGHTS).join('|')}> ... [--on desk|phone|wide] [--after ms] [--count pictures] [--gap ms] [--steps n: measure so many steps in place of pictures] [--stands: nobody plays you] [--more "&fights=before"] [--out folder]`); process.exit(2); }
@@ -44,7 +46,7 @@ for (const name of names) {
     if (turn % 40 === 30) await page.keyboard.press('Space');
     turn++; await tick(ms, draw);
   };
-  await page.addStyleTag({ content: '.newer, #side, .side, .sides { visibility: hidden !important; }' });
+  await page.addStyleTag({ content: '.newer, #side, .side, .sides { visibility: hidden !important; } #goals, #goals * { pointer-events: none !important; }' });
   await page.keyboard.press('l');
   for (let t = 0; t < after; t += 100) await play(100);
   const seen = [];

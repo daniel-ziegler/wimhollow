@@ -44,14 +44,18 @@ function one(app: App, at: Old) {
 export const cave: StartScreen = app => {
   /** Made once the land is there. */
   let caves: (ReturnType<typeof one> & { at: Old })[] = [], of: unknown = null, looking = false, went = kept.read(WENT_IN) === true;
-  const sign = document.createElement('div');
+  const sign = document.createElement('button'); sign.type = 'button';
   sign.id = 'cave-sign'; sign.className = 'over'; sign.textContent = 'Go in'; sign.hidden = true;
   document.getElementById('hud')!.prepend(sign);
+  let asks: Old | null = null;
+  // It looks like a button, so that a finger or a click on it walks in, up to the crystal.
+  sign.addEventListener('click', () => { if (asks) app.walkTo(fromCave(asks, 0, MOUTH.z + 1.2), fromCave(asks, 0, 1.35)); sign.blur(); });
   /** Over the open door of a cave whose crystal still waits, until you have been in one. */
   function invite(states: ReadonlyMap<string, ThingState>) {
     if (went) return;
     const me = app.game.position, open = caves.find(({ at }) => caveIn(states.get(at.id)) === CAVE.open && Math.hypot(at.x - me.x, at.z - me.z) < NEAR);
     if (open && isInside(open.at, me)) { went = true; kept.write(WENT_IN, true); }
+    asks = open?.at ?? null;
     app.pin(sign, open && !went && !fightOf(app.game).inCombat ? { ...fromCave(open.at, 0, MOUTH.z), y: DOOR_TOP } : null);
   }
   const all = () => { const { map } = app.game.land; if (of !== map) { of = map; caves = oldOn(map).map(at => ({ at, ...one(app, at) })); } return caves; };
