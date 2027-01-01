@@ -13,4 +13,4 @@ const PAPER = '<svg viewBox="0 0 64 64" aria-hidden="true">'
   + '<path class="way" d="M11 50c5-7 2-11 5-15s5-14 13-15 9 3 14 1 6-3 8-3" fill="none" stroke="#8a5a34" stroke-width="2.4" stroke-linecap="round" stroke-dasharray=".1 4.6"/>'
   + '<path d="m48 43 7 7m0-7-7 7" fill="none" stroke="#1d1830" stroke-width="5.6" stroke-linecap="round"/><path d="m48 43 7 7m0-7-7 7" fill="none" stroke="#e2473f" stroke-width="3.2" stroke-linecap="round"/></svg>';
 
-export const mapPaper = (id: MapId): string => `<i class="map-paper" role="img" aria-label="Map to the ${itemInfo(id).name}">${PAPER}<img src="${pictureUrl(id) ?? ''}" alt="" draggable="false"></i>`;
+export const mapPaper = (id: MapId): string => `<span class="map-paper" role="img" aria-label="Map to the ${itemInfo(id).name}">${PAPER}<img src="${pictureUrl(id) ?? ''}" alt="" draggable="false"></span>`;

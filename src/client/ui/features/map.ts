@@ -16,7 +16,8 @@ import { HOME } from '../../home';
 import { isShutOff, noHomes } from '../../../rules/features/homeward';
 import { mistOf } from '../../mist';
 import { companionOf } from '../../companion';
-import { picked, whereNext } from '../../goals';
+import { alsoNext, picked, trackedGoals, whereNext } from '../../goals';
+import { choose, chosenGoals, SEVERAL, unchoose } from '../../tracking';
 import { campWay, leadsOn } from '../../camp-way';
 import { raid } from '../../raid';
 import { groundReady } from '../../view/mountain/ground';
@@ -192,7 +193,7 @@ export const map: StartScreen = app => {
     home: ({ x, y, w, h }) => { const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), wide = Math.min(w, 61 * rem, innerHeight * 1.45 - 15 * rem), high = Math.min(h, 45 * rem); return { x: x + (w - wide) / 2, y: y + (h - high) / 2, w: wide, h: high }; },
   });
   // A tap on an icon only says what it is, except on a waystone that you have bought, which takes you there.
-  box.addEventListener('click', e => { if (dragged) return; if (HOME.picking && big) { const at = fromMiddle(e); if (view) HOME.tries(shifted(view, at.x / view.k, at.y / view.k)); return; } const to = (e.target as Element).closest<HTMLElement>('#map-names i')?.dataset.go; if (big && isWaystoneId(to)) { grow(false); TRAVEL.to(to); return; } if (!big || !(e.target as Element).closest('#map-names i')) grow(!big); opener.blur(); });
+  box.addEventListener('click', e => { if (dragged) return; if (HOME.picking && big) { const at = fromMiddle(e); if (view) HOME.tries(shifted(view, at.x / view.k, at.y / view.k)); return; } const { go: to, track } = (e.target as Element).closest<HTMLElement>('#map-names i')?.dataset ?? {}; if (big && track) { if (SEVERAL && chosenGoals().includes(track)) unchoose(track); else choose(track); drawnAt = 0; return; } if (big && isWaystoneId(to)) { grow(false); TRAVEL.to(to); return; } if (!big || !(e.target as Element).closest('#map-names i')) grow(!big); opener.blur(); });
   HOME.map = grow;
   grow(false);
 
@@ -274,6 +275,7 @@ export const map: StartScreen = app => {
       if (!MORE_TIPS.has(tip)) MORE_TIPS.set(tip, () => `<div class="tip-text"><h2>${place.name}</h2>${place.line ? `<p>${place.line}</p>` : ''}</div>`);
       if (spot.dataset.tip !== tip) spot.dataset.tip = tip;
       if (spot.dataset.go !== place.go) { if (place.go) spot.dataset.go = place.go; else delete spot.dataset.go; }
+      if (spot.dataset.track !== place.track) { if (place.track) spot.dataset.track = place.track; else delete spot.dataset.track; }
       if (spot.style.transform !== at) spot.style.transform = at;
       if (spot.style.width !== `${wide}px`) spot.style.width = spot.style.height = `${wide}px`;
     });
@@ -387,6 +389,8 @@ export const map: StartScreen = app => {
     const less = !big ? 1 : WHOLE ? Math.min(1, (wide < 500 ? 0.62 : 0.8) * Math.sqrt(bigZoom)) : Math.max(0.62, Math.min(1, Math.sqrt(bigZoom)));
     // Fewer icons are easier to read, so one that would lie on another isn't drawn.
     for (const place of places) {
+      // Weapon maps stay on the big map for good, and on the small one only while you follow them. The puzzle itself still shows there.
+      if (!big && place.shows && !place.wanted) continue;
       const p = inside(spot(place), place.boss ? 14 : place.shows && big ? 24 : 11);
       if (p.out && place.small) continue;
       // The small map shows only what is in its range, bosses too, and where you should go now. The big one shows them all until you zoom in.
@@ -415,16 +419,23 @@ export const map: StartScreen = app => {
     const wim = companionOf(game), found = leadsOn(game.position), next: ReturnType<typeof whereNext> = found ? { ...found, wide: 1, deep: 1, tall: 1, count: 0, sign: undefined } : whereNext(game);
     // While Wim leads you, it is the sign for where to go. After the first trail there may be a closer goal beside the story.
     // The goal that you clicked is the one to show, and Wim's only while it is the same.
-    const own = picked() !== null && next !== null, isWims = own && wim.leadsTo !== null && Math.hypot(wim.leadsTo.x - next.x, wim.leadsTo.z - next.z) < 3;
+    const follows = trackedGoals(game), own = picked() !== null && next !== null, isWims = own && wim.leadsTo !== null && Math.hypot(wim.leadsTo.x - next.x, wim.leadsTo.z - next.z) < 3;
     if (next && (own ? !isWims : !(wim.here && wim.leading && (!wim.free || wim.toMarket)))) {
-      const p = inside(spot(next), 9), along = calm.matches ? 0.4 : performance.now() % NEXT.rings / NEXT.rings;
+      const p = inside(spot(next), 9), along = calm.matches ? 0.4 : performance.now() % NEXT.rings / NEXT.rings, color = follows[0]?.color ?? NEXT.blue;
       sign(p, big ? 1.15 : 1, 0, () => {
-        pen.beginPath(); pen.arc(0, 0, (next.sign ? 8 : 5) + along * 7, 0, 7); pen.globalAlpha = 1 - along; pen.strokeStyle = NEXT.blue; pen.lineWidth = 2.4; pen.stroke(); pen.globalAlpha = 1;
+        pen.beginPath(); pen.arc(0, 0, (next.sign ? 8 : 5) + along * 7, 0, 7); pen.globalAlpha = 1 - along; pen.strokeStyle = color; pen.lineWidth = 2.4; pen.stroke(); pen.globalAlpha = 1;
         if (next.sign) { drawIcon(pen, next.sign.icon); return; }
-        pen.beginPath(); pen.arc(0, 0, 5, 0, 7); pen.strokeStyle = INK; pen.lineWidth = 4; pen.stroke(); pen.fillStyle = NEXT.blue; pen.fill();
+        pen.beginPath(); pen.arc(0, 0, 5, 0, 7); pen.strokeStyle = INK; pen.lineWidth = 4; pen.stroke(); pen.fillStyle = color; pen.fill();
         pen.beginPath(); pen.arc(0, 0, 2.1, 0, 7); pen.fillStyle = '#ffffff'; pen.fill();
       });
       if (!paid(p)) shown.push({ place: { ...next, icon: 'shrine', name: found ? 'The open gate' : next.sign?.name ?? 'Your next goal' }, x: p.x, y: p.y, wide: 20 * small });
+    }
+    // The others that you follow, smaller and still, each in its color. A weapon has its own sign there.
+    for (const { name: called, color, ...to } of alsoNext(game)) {
+      const p = inside(spot(to), 9);
+      if (paid(p)) continue;
+      sign(p, big ? 1.05 : 0.85, 0, () => { pen.beginPath(); pen.arc(0, 0, 5, 0, 7); pen.strokeStyle = INK; pen.lineWidth = 4; pen.stroke(); pen.fillStyle = color; pen.fill(); pen.beginPath(); pen.arc(0, 0, 2.1, 0, 7); pen.fillStyle = '#ffffff'; pen.fill(); });
+      shown.push({ place: { ...to, icon: 'shrine', name: called }, x: p.x, y: p.y, wide: 18 * small });
     }
     const goal = wim.here && (picked() === null || isWims) ? wim.leadsTo : null;
     if (goal) {
@@ -446,6 +457,8 @@ export const map: StartScreen = app => {
       if (place.shows?.how !== 'waits') continue;
       const points = big ? isPointed(place) : undefined, ring = calm.matches ? 0.4 : performance.now() % NEXT.rings / NEXT.rings;
       if (points) sign({ x, y }, 1, 0, () => { pen.beginPath(); pen.arc(0, 0, 18 + ring * 16, 0, 7); pen.globalAlpha = (1 - ring) * fades; pen.strokeStyle = '#ffc93d'; pen.lineWidth = 4; pen.stroke(); pen.globalAlpha = 1; });
+      const follow = follows.find(goal => goal.name === place.track);
+      if (follow) sign({ x, y }, size / 24 / small, 0, () => { pen.beginPath(); pen.arc(0, 0, 14.5, 0, 7); pen.strokeStyle = INK; pen.lineWidth = 5; pen.stroke(); pen.strokeStyle = follow.color; pen.lineWidth = 2.8; pen.stroke(); });
       sign({ x, y }, size / 24 / small * (points ? 1 + 0.35 * fades : 1), 0, () => drawItemSign(pen, place.shows!.item, 'waits'));
       if (points) sign({ x, y }, 1, 0, () => {
         const called = points.all.map(id => itemInfo(id).name).join(' and ');

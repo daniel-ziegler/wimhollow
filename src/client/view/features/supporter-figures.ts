@@ -7,6 +7,7 @@ import { clamp, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import { even, petal, type Egg } from '../face';
 import { Model, tube } from '../model';
+import { yours } from '../mountain/ground';
 import { ball, Beast, faceOn, hump, join, lathe, O, onFace, past, TAU, type Mood, type P } from './beast';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
@@ -133,6 +134,6 @@ export class DrizzlepotFigure extends Supporter {
     super.pose(imp, now, seconds);
     if (!this.group.visible) { MOUTHS.delete(imp.id); return; }
     // Inside the lip, so that the water comes from behind it.
-    if (imp.state === 'swell' || imp.state === 'toot' || imp.form === RAGES) { this.group.updateMatrixWorld(); MOUTHS.set(imp.id, this.body.localToWorld(new THREE.Vector3(0, MOUTH - 0.02, 0.2))); }
+    if (imp.state === 'swell' || imp.state === 'toot' || imp.form === RAGES) { this.group.updateMatrixWorld(); const mouth = this.body.localToWorld(new THREE.Vector3(0, MOUTH - 0.02, 0.2)); mouth.y -= yours.lift; MOUTHS.set(imp.id, mouth); }
   }
 }

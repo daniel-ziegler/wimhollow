@@ -51,7 +51,7 @@ function press(rows: readonly Row[], many: number): Rate {
     const at = { x: you.x, z: you.z + (bow ? 3 : 1.1) };
     FEATURES.combat.ask!(adventure, you, { punch: 0, seen: now, at: [at.x, at.z] } as never);
     FEATURES.abilities.ask!(adventure, you, { press: 'pendant', dir: 0, ...at });
-    if (rightOf(weapon)) { FEATURES.abilities.ask!(adventure, you, { press: 'offhand', dir: 0, ...at }); if (weapon === 'nightglass_daggers') FEATURES.abilities.ask!(adventure, you, { press: 'offhand', dir: 0, ...at, again: true }); }
+    if (rightOf(weapon)) { FEATURES.abilities.ask!(adventure, you, { press: 'offhand', dir: 0, ...at }); }
     if (you.charge >= 1) { side = -side; for (let dash = 1; dash <= 12; dash++) world.receive(you, ++seq, [{ dx: side, dz: 0, dash }]); }
     world.step(STEP_MS); adventure.step();
   }

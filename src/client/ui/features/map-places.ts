@@ -21,7 +21,7 @@ import { cookStageOf, smellsSoup } from '../../cook';
 import { findsNear } from '../../finds-near';
 import { spiritStageOf } from '../../stump-spirit';
 import { SPIRIT_NAME } from '../../../rules/stump-spirit';
-import { farmMarks, hasWonHere } from '../../goals';
+import { farmMarks, hasWonHere, trackedGoals } from '../../goals';
 import { isAway, nameOf, rareTreesOf, type RareWood } from '../../../rules/chopping';
 import type { Game } from '../../game';
 import { HOME } from '../../home';
@@ -32,7 +32,7 @@ import { CAMPS } from '../../../rules/features/camp-grounds';
 import type { GameIsle } from '../../../rules/isles-land';
 import { RALLIES } from '../../rallies';
 import { WEAPON_MAPS } from '../../../rules/weapon-maps';
-import { BOSS_MAPS, markedOn } from '../../weapon-maps';
+import { BOSS_MAPS, mapGoal, markedOn } from '../../weapon-maps';
 import { itemInfo, type ItemId } from '../../../rules/items';
 import type { IconName } from './map-icons';
 import { WHOLE } from './map-whole';
@@ -58,6 +58,8 @@ export interface MapPlace {
   shows?: { readonly item: ItemId; readonly how: 'waits' | 'known' | 'made' };
   /** A click on it on the big map takes you to this waystone. */
   go?: WaystoneId;
+  /** The goal that a click on it on the big map follows. */
+  track?: string;
 }
 
 /** What the cave of a solved puzzle changes about its mark: bright until somebody has opened what it keeps. */
@@ -103,10 +105,11 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   // First, so that nothing lies over one that you want to click.
   game => stones(game, true),
   // Where your weapon maps lead, before the puzzles themselves, so that each shows its weapon and not a fence.
-  game => markedOn(game).map(({ id, all, step, x, z, next }) => ({
-    x, z, icon: 'garden' as const, name: all.map(one => itemInfo(one).name).join(' and '), unseen: true as const, wanted: next, shows: { item: id, how: step === 'made' ? 'made' as const : step === 'known' ? 'known' as const : 'waits' as const },
+  // At the edge of the small map only those that people follow, because Tobias found the others in the way there.
+  game => { const all = markedOn(game), follows = new Set(all.length ? trackedGoals(game).map(goal => goal.name) : []); return all.map(({ id, all, step, x, z }) => ({
+    x, z, icon: 'garden' as const, name: all.map(one => itemInfo(one).name).join(' and '), unseen: true as const, wanted: step === 'own' && follows.has(mapGoal(id)), ...(step === 'own' && { track: mapGoal(id) }), shows: { item: id, how: step === 'made' ? 'made' as const : step === 'known' ? 'known' as const : 'waits' as const },
     line: step === 'made' ? 'You have made it.' : step === 'known' ? 'You know the recipe. Craft it at a workbench.' : WEAPON_MAPS[id].boss ? BOSS_MAPS[WEAPON_MAPS[id].boss].task : 'Solve this puzzle to learn the recipe.',
-  })),
+  })); },
   ({ gear, land: { map: { mantis } } }) => (gear && mantis ? [{ x: mantis.x, z: mantis.z, icon: 'seamantis', name: 'The Seamantis', line: 'Someone sleeps in all that silk.', boss: true }] : []),
   ({ gear, land: { map } }) => (gear ? ([['knightshift', 'Brightbeard', 'He is old, and he would love a fight.'], ['snufferer', 'The Pandragon', 'It was asleep. Now it isn’t.']] as const).flatMap(([kind, name, line]) => { const at = lateHome(map, kind); return at ? [{ ...at, icon: kind, name, line, boss: true as const }] : []; }) : []),
   ({ gear, land: { map: { ram } } }) => (gear && ram ? [{ x: ram.x, z: ram.z, icon: 'bellwether', name: 'The Tollstorm', line: 'It sleeps very deeply.', boss: true }] : []),

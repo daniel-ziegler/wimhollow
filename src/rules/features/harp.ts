@@ -29,7 +29,7 @@ export type HarpNews =
   /** They feel this song for so long, and strongly for so long. ms 0: no more. */
   | { t: 'feels'; who: number; song: number; ms: number; strong: number }
   /** An enemy feels the other side of this song for so long, and strongly for so long. foe: 0 for a boss. */
-  | { t: 'weighs'; foe: number; song: number; ms: number; strong: number }
+  | { t: 'weighs'; by: number; foe: number; song: number; ms: number; strong: number }
   | { t: 'chorus'; by: number; song: number; x: number; z: number; far: number };
 const tell = (adventure: Adventure, news: HarpNews, to?: Player) => adventure.news('harp', news as unknown as Note, to);
 
@@ -73,7 +73,7 @@ function weighs(adventure: Adventure, by: Player, who: Enemy, strong = 0) {
   for (const [other, had] of own) if (other !== song && had.by === by) own.delete(other);
   const lasts = SONG.lasts * (buildOf(adventure, by).slots.weapon?.efficacy ?? 1), next: Feels = { by, until: Math.max(was?.until ?? 0, now + Math.max(lasts, strong)), strong: Math.max(was?.strong ?? 0, now + strong) };
   own.set(song, next); burdens(adventure, who, own);
-  tell(adventure, { t: 'weighs', foe: 'kind' in who ? who.id : 0, song, ms: Math.round(next.until - now), strong: Math.round(next.strong - now) });
+  tell(adventure, { t: 'weighs', by: by.id, foe: 'kind' in who ? who.id : 0, song, ms: Math.round(next.until - now), strong: Math.round(next.strong - now) });
 }
 /** What the songs do to an enemy right now is kept with it, for whatever moves it or hurts it. */
 function burdens(adventure: Adventure, who: Enemy, own: ReadonlyMap<number, Felt> | undefined) {

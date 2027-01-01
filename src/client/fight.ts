@@ -17,12 +17,12 @@ import { beginsOver, TURNED } from '../rules/features/turned';
 import { isThrown, THROWS } from '../rules/features/shield';
 import { sentOf } from './sent';
 import { ShieldFlight } from './shield-flight';
-import { cameBy, goneAt, holdsFor, sentTo, type Sending } from '../rules/features/sent';
+import { cameBy, goneAt, holdsFor, sentTo, switched, whereIs, type Sending } from '../rules/features/sent';
 import { SLAM } from '../rules/features/right-clicks';
 import { partOf } from '../rules/features/simmer';
 import { LEAP } from '../rules/features/right-clicks-more';
 import { volleyLasts, volleys } from '../rules/features/bow';
-import { FIGURE, turnLasts, STANDS } from '../rules/features/daggers';
+import { FIGURE, STANDS, SWITCHES } from '../rules/features/daggers';
 import { carriesOn, carrySteps, LUNGE, lungeOf, lungeSteps, stabLasts } from '../rules/features/spear';
 import { pullOf } from '../rules/features/gather';
 import { HOOK_IN, hookWay } from '../rules/features/halberd';
@@ -51,6 +51,8 @@ const BEHIND = 130;
 const MOST_BEHIND = 120;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
 const EARLY = 1100;
+/** Nobody means to switch places twice within so many milliseconds. */
+const SWITCHED = 130;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
 const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: [66, 66, 96, 0, 105], /** Most where the two turns bite. */ nightglass_daggers: [40, 25, 25, 50, 220, 280, 30, 170, 0, 60, 90] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
@@ -168,7 +170,7 @@ export type Happening =
   /** Someone's shield leaves their hand, turns around, or is back in it. See view/features/shield-flight.ts. */
   | { t: 'thrown' | 'turned' | 'shield-caught'; by: number; x: number; z: number; dir: number; item: ItemId }
   /** What arrows do, see view/features/bow.ts. n: how many, or which one in a row. */
-  | { t: 'bow'; does: 'quick' | 'fan' | 'twin' | 'ray' | 'stick' | 'pierce' | 'bolt' | 'huge' | 'hops' | 'winds' | 'bursts'; by: number; x: number; z: number; dir: number; n: number }
+  | { t: 'bow'; does: 'quick' | 'fan' | 'twin' | 'ray' | 'stick' | 'pierce' | 'bolt' | 'huge' | 'hops' | 'winds' | 'bursts' | 'roots'; by: number; x: number; z: number; dir: number; n: number }
   | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName; /** With something thrown. */ far?: boolean; /** The last one that a swing came to, of several. */ last?: boolean }
   /** A blow on the boss: one that went in, and one that its armor stopped. `block`: petals stop a whole blow on someone, see view/features/right-clicks-more.ts. */
   | { t: 'thud' | 'clink' | 'block'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean; /** The hard side of a small enemy, whose drawing shows no sparks of its own. */ sparks?: boolean }
@@ -614,7 +616,7 @@ export class Fight {
     if (this.flurry) {
       const last = this.swings.get(you), next = this.flurry.moves[0];
       if (!last || this.isDown || last.weapon !== this.weapon || next === undefined) this.flurry = null;
-      else if (now >= last.at - (last.lent ?? 0) + (last.weapon === 'nightglass_daggers' ? turnLasts : last.weapon === 'willow_bow' ? volleyLasts : stabLasts)(last.move, next) / last.quick) this.stab(now, this.flurry.dir, next);
+      else if (now >= last.at - (last.lent ?? 0) + (last.weapon === 'willow_bow' ? volleyLasts : stabLasts)(last.move, next) / last.quick) this.stab(now, this.flurry.dir, next);
     }
     for (const [id, person] of this.game.people) {
       if (!this.looks.has(id) || this.busy(id, now)) continue;
@@ -940,6 +942,19 @@ export class Fight {
     if (!this.special(now, dir)) return false;
     this.swings.get(this.game.you)!.sends = to; return true;
   }
+  /** You switch places with what you sent out, at once and in the middle of anything. first: asks for it, with the spot where you will be. Returns false if that can't be just now. */
+  switches(now: number, first: (to: { x: number; z: number }) => void): boolean {
+    const { game } = this, { you } = game, out = sentOf(game), sent = out.get(you);
+    if (!sent?.switches || this.isDown || this.away.has(you) || now - this.switchedAt < SWITCHED) return false;
+    const to = whereIs(sent, now), { x, z, story = 0 } = game.position;
+    this.switchedAt = now;
+    // Your steps until now, so that both sides agree on the spot that you leave.
+    game.hurry(); first(to); game.jump({ ...to, story: sent.story ?? 0 });
+    out.set(you, switched(sent, { x, z, story })); this.leftFrom.set(you, { x, z });
+    this.news_.push({ t: 'comes', by: you, ...to, dir: Math.atan2(to.x - x, to.z - z), n: 0 });
+    return true;
+  }
+  private switchedAt = -1e9;
   /** You dash to a spot, with this blow at the end, or several. It breaks off everything but another dash, also the end of the throw. */
   dashAt(now: number, to: { x: number; z: number }, moves: number | readonly number[], /** It hits everyone on the way: so wide to each side, so far ahead of you, and so far as it ends. */ hits: { wide: number; ahead: number; ends: number; behind: number } | null = null): boolean {
     const { you, position: me } = this.game, last = this.swings.get(you), dir = Math.atan2(to.x - me.x, to.z - me.z), far = Math.hypot(to.x - me.x, to.z - me.z);
@@ -971,7 +986,7 @@ export class Fight {
     const out = sentOf(this.game), { you } = this.game, mine = this.swings.get(you);
     if (mine?.sends && !mine.thrown && now - mine.at >= this.moveOf(mine).contact) {
       mine.thrown = true; this.passed = { met: new Set(), on: 0, wide: mine.sends.wide };
-      const { x, z } = this.game.position, sent = sentTo(this.game.land, mine.sends.item, mine.sends.own, { x, z }, mine.sends, now, mine.dir, this.bigOf(you));
+      const { x, z, story = 0 } = this.game.position, sent = { ...sentTo(this.game.land, mine.sends.item, mine.sends.own, { x, z, story }, mine.sends, now, mine.dir, this.bigOf(you)), ...(mine.sends.item === 'nightglass_daggers' && { switches: SWITCHES }) };
       out.set(you, sent); this.news_.push({ t: 'sends', by: you, x, z, dir: sent.dir, n: 0 });
     }
     for (const [who, sent] of out) if (now > goneAt(sent) + (who === you ? 0 : 500) || this.down.has(who) || this.weaponOf(who) !== sent.item) out.delete(who);
