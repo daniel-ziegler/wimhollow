@@ -10,6 +10,7 @@ import { Batch } from '../ink';
 import { aboveYou } from '../mountain/ground';
 import { Moonshine } from '../moonshine';
 import { RipeGlow, tallOfRipe } from '../ripe-glow';
+import { Sowing } from '../sowing';
 import { Sweeps } from '../sweeps';
 import { between, CARRY } from '../people';
 import { DOWN_ROW, hasCorner, homeOf, isTrinket, type HomeId } from '../../../rules/planters';
@@ -92,6 +93,7 @@ function live(game: Game): Scene {
   const wreaths = new Batch(goldenWreath()), lights = new Batch(starlit(), true), covers = new Map<string, Batch>(), moonshine = new Moonshine(), sweeps = new Sweeps(game), glow = new RipeGlow(), CLOSE = 16; // tiles
   const cuts = new Map<number, ReapNews & { at: number; done: boolean; /** How each plant looked before, which it does until the blade is through. */ stood: Map<number, Thing> }>(), bits = new Bits();
   let before = 0;
+  const sows = new Sowing(game, fight);
   group.add(wreaths.group, lights.group, bits.mesh, drops.group, ripples.group, moonshine.mesh, sweeps.group, glow.mesh);
   /** Down into the water with the pail, and up again with the water in it. */
   function scoop(now: number, falling: THREE.Matrix4[]) {
@@ -290,7 +292,7 @@ function live(game: Game): Scene {
       reap(now);
       drops.place(falling);
       plants.frame(now, here); mown.clear();
-      sweeps.frame();
+      sweeps.frame(); sows.frame(now);
       const { x, z } = game.position;
       // Only what someone grows. Wild plants are always ripe, and a starlit or golden one shines in its own way.
       glow.place(now, here.filter(p => { const t = game.land.things.get(p.id); return p.stage >= RIPE && t?.kind === 'planter' && !t.state.lit && !t.state.golden; }).map(p => ({ ...p, tall: tallOfRipe(p.crop) })));
