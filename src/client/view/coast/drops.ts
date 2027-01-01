@@ -16,7 +16,7 @@ export const DOWN = { x: 0.669, z: 0.743 }, EACH = 0.17, LONG = 110, SOON = 14;
 const mostOf = ({ nx, nz }: Rim) => 1.05 - 0.33 * Math.max(0, nx * DOWN.x + nz * DOWN.z);
 /** Half the stairs, as wide as the gap in what stops people. */
 const WIDE = 1.9, STEPS = 6;
-interface Part { readonly x: number; readonly z: number; readonly reach: number; job: Generator<void> | null }
+interface Part { readonly x: number; readonly z: number; readonly reach: number; job: Generator<void> | null; /** All that was made for it, which is hidden while it is far from the picture. */ readonly made: THREE.Group }
 
 /** Places close together along a rim, each with the way out from it. */
 export function rimsOf({ rim }: Drop): Rim[] {
@@ -34,19 +34,22 @@ export class Drops {
   readonly group = new THREE.Group();
   missing = 0;
   private readonly parts: Part[] = [];
+  /** Where the part that is being made goes. */
+  private into = this.group;
   constructor(drops: readonly Drop[], private readonly coast: Coast | undefined, private readonly paint: THREE.Material) {
     for (const drop of drops) {
       const rims = rimsOf(drop);
       // A bank is painted into the grass, see bank.ts.
       if (!drop.bank) for (let from = 0; from < rims.length - 3; from += LONG) {
         const some = rims.slice(Math.max(0, from - 1), from + LONG + 2), mid = some[some.length >> 1]!;
-        this.parts.push({ x: mid.x, z: mid.z, reach: LONG * EACH / 2 + 4, job: this.build(some, drop) });
+        this.parts.push({ x: mid.x, z: mid.z, reach: LONG * EACH / 2 + 4, job: this.build(some, drop), made: this.room() });
       }
       // Where the rim runs on over the sea there is nothing to go down to.
       // A bank has none either: people walk over it anywhere, and steps without rock beside them looked like a wall across the path.
-      if (!drop.own && !drop.bank) for (const [n, stairs] of drop.stairs.entries()) if (!coast || coast.land(stairs.x, stairs.z) > 1) this.parts.push({ x: stairs.x, z: stairs.z, reach: 6, job: this.steps(stairs, drop.high, n) });
+      if (!drop.own && !drop.bank) for (const [n, stairs] of drop.stairs.entries()) if (!coast || coast.land(stairs.x, stairs.z) > 1) this.parts.push({ x: stairs.x, z: stairs.z, reach: 6, job: this.steps(stairs, drop.high, n), made: this.room() });
     }
   }
+  private room() { const made = new THREE.Group(); made.visible = false; this.group.add(made); return made; }
   private *build(rims: readonly Rim[], { high, stairs }: Drop): Generator<void> {
     const open = (r: Rim) => (this.coast && this.coast.land(r.x, r.z) < 0.6) || stairs.some(s => Math.abs((r.x - s.x) * s.dz - (r.z - s.z) * s.dx) < WIDE + 0.1 && Math.hypot(r.x - s.x, r.z - s.z) < 4);
     for (const behind of [false, true]) {
@@ -89,13 +92,13 @@ export class Drops {
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(dark, 4)); g.setIndex(index); g.computeBoundingSphere();
-    const mesh = new THREE.Mesh(g, this.shadow); mesh.matrixAutoUpdate = false; mesh.renderOrder = -1; this.group.add(mesh);
+    const mesh = new THREE.Mesh(g, this.shadow); mesh.matrixAutoUpdate = false; mesh.renderOrder = -1; this.into.add(mesh);
   }
   private readonly shadow = new THREE.MeshBasicMaterial({ color: '#173a3f', vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   /** Moved straight toward the camera, so that something this far below the ground comes to lie on it. */
   private add(into: Shapes, by: number) {
     const mesh = new THREE.Mesh(into.done(), this.paint); mesh.matrixAutoUpdate = false;
-    mesh.matrix.setPosition(DOWN.x * by * SEEN_DOWN, by, DOWN.z * by * SEEN_DOWN); mesh.frustumCulled = by === 0; this.group.add(mesh);
+    mesh.matrix.setPosition(DOWN.x * by * SEEN_DOWN, by, DOWN.z * by * SEEN_DOWN); mesh.frustumCulled = by === 0; this.into.add(mesh);
   }
   private *steps({ x, z, dx, dz }: Stairs, high: number, n: number): Generator<void> {
     const into = new Shapes(() => -9), front = dx * DOWN.x + dz * DOWN.z, long = 1.3 + Math.max(0, -front) * (high * SEEN_DOWN + 1);
@@ -130,10 +133,14 @@ export class Drops {
     this.missing = 0;
     const until = performance.now() + (hurried ? 100 : 2), wide = Math.hypot(look.wide, look.tall / 0.643) / 2;
     for (const part of this.parts) {
-      if (!part.job || Math.hypot(part.x - look.focus.x, part.z - look.focus.z) > wide + part.reach + SOON) continue;
+      const near = Math.hypot(part.x - look.focus.x, part.z - look.focus.z) <= wide + part.reach + SOON;
+      // Otherwise every step that somebody has ever come by is drawn wherever they are.
+      if (part.made.visible !== near) part.made.visible = near;
+      if (!part.job || !near) continue;
+      this.into = part.made;
       while (part.job && performance.now() < until) if (part.job.next().done) part.job = null;
       if (part.job) this.missing++;
     }
   }
-  dispose() { for (const mesh of this.group.children) if (mesh instanceof THREE.Mesh) mesh.geometry.dispose(); this.shadow.dispose(); }
+  dispose() { this.group.traverse(mesh => { if (mesh instanceof THREE.Mesh) mesh.geometry.dispose(); }); this.shadow.dispose(); }
 }
