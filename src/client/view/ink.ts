@@ -152,7 +152,7 @@ vec3 stepped(vec3 n) { if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min
     return inLight(toned(t)*mix(uShade*${per([1, 1, 1], LIGHT.shade)}, uSun*${per([1, 1, 1], LIGHT.sun)}, smoothstep(-.2, .4, t)), k) + shone(vColor); }
   float d = dot(n, uToSun), b = (.12 + .55*smoothstep(-.02, .06, d) + .33*smoothstep(.5, .6, d))*vSun;
   return inLight(vColor*mix(uShade*${per([0.46, 0.5, 0.68], LIGHT.shade)}*(.85 + .35*n.y), uSun*${per([1.2, 1.1, 0.92], LIGHT.sun)}, b), lightOn(vAt)) + shone(vColor); }`;
-export const inkFill = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`${STEPS}
+export const inkFill = (extra?: THREE.ShaderMaterialParameters, vertex = FILL) => make(vertex, /* glsl */`${STEPS}
 #ifdef HOLES
 ${HOLED}
 #endif
@@ -222,9 +222,9 @@ export const showLines = (shown: boolean) => { for (const paint of lines) paint.
 /** The back of each part, a little bigger, in its own color darkened toward ink. `fine` in shapes.ts makes it finer and paler.
  * Parts with tones of their own (soft.ts) get a line between their deep tone and their main one.
  * `soft` is the line of all creatures: finer than the world's, and only a shade darker than the part itself, except where `dark` marked it. */
-export const inkLine = (extra?: THREE.ShaderMaterialParameters, soft = false) => {
-  const paint = make(/* glsl */`in vec3 color, aOut, aDeep; out vec3 vColor, vEdge, vAt; out float vFine, vDark;
-void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; float wide = min(1., length(aOut)); vFine = 1. - smoothstep(.6, .95, wide); vDark = step(1.5, length(aOut)); vColor = color; vEdge = aDeep.r > 0. ? mix(aDeep, color, mix(.12, .45, smoothstep(-.2, .7, dot(normalize(n + 1e-5), uToSun)))) : vec3(0.); if (aDeep.r > 0.) wide *= .8; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*wide${soft ? '*mix(.62, 1.15, vDark)' : ''}; vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+export const inkLine = (extra?: THREE.ShaderMaterialParameters, soft = false, colored = (vertex: string) => vertex) => {
+  const paint = make(colored(/* glsl */`in vec3 color, aOut, aDeep; out vec3 vColor, vEdge, vAt; out float vFine, vDark;
+void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; float wide = min(1., length(aOut)); vFine = 1. - smoothstep(.6, .95, wide); vDark = step(1.5, length(aOut)); vColor = color; vEdge = aDeep.r > 0. ? mix(aDeep, color, mix(.12, .45, smoothstep(-.2, .7, dot(normalize(n + 1e-5), uToSun)))) : vec3(0.); if (aDeep.r > 0.) wide *= .8; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*wide${soft ? '*mix(.62, 1.15, vDark)' : ''}; vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`),
   /* glsl */`in vec3 vColor, vEdge, vAt; in float vFine, vDark; ${LINE_GLSL}
 #ifdef HOLES
 ${HOLED}
@@ -237,6 +237,15 @@ void main() {
   lines.push(paint);
   return paint;
 };
+/** How much larger a copy is for each step of its color. Nobody can see that. */
+const COLOR_STEP = 0.002;
+/** For many copies of one small creature in several pairs of colors, drawn in one call instead of one for each pair. Pure red in the shape stands for the first color of a pair, pure green for the second.
+ * size: how large every copy is. A copy says by a slightly larger size (`sizeOf`) which pair it has. */
+export function inkPairs(pairs: readonly (readonly [number, number])[], size: number) {
+  const list = pairs.flat().map(c => { const { r, g, b } = new THREE.Color(c); return `vec3(${[r, g, b].map(n => n.toFixed(6)).join(', ')})`; }).join(', ');
+  const colored = (vertex: string) => `const vec3 PAIRS[${pairs.length * 2}] = vec3[](${list});\n${vertex.replace('vColor = color;', `int pair = 2*clamp(int((length(place[0].xyz)/${size.toFixed(6)} - 1.)/${COLOR_STEP} + .5), 0, ${pairs.length - 1}); vColor = PAIRS[pair]*color.r + PAIRS[pair + 1]*color.g;`)}`;
+  return { fill: inkFill(solid, colored(FILL)), line: inkLine(solid, false, colored), sizeOf: (pair: number) => size * (1 + pair * COLOR_STEP) };
+}
 /** For a dark part of a creature in front of another dark one: its soft line gets darker and a little wider. */
 export function dark(shape: THREE.BufferGeometry) { const out = shape.getAttribute('aOut').array as Float32Array; for (let i = 0; i < out.length; i++) out[i]! *= 2; return shape; }
 /** A pale shape for what is hidden. Not for feet, which are always a little hidden by grass. */
@@ -364,6 +373,9 @@ const leanOf = (shape: THREE.BufferGeometry) => { let lean = leans.get(shape); i
 /** Goes up when another one is made. */
 let leaner = 0;
 
+/** Some shapes are nothing at all, such as the glow of a rock without any. Each would cost three calls like any other. */
+const hasTriangles = ({ index, attributes: { position } }: THREE.BufferGeometry) => (index?.count ?? position?.count ?? 0) > 2;
+
 /** The group that a Batch draws in. */
 class Copies extends THREE.Group { constructor(readonly batch: Batch) { super(); this.visible = false; } }
 
@@ -465,7 +477,7 @@ export class Batch {
     for (let i = 0; i < many; i++) for (let from = shown[i]! * 16, to = i * 16, k = 0; k < 16; k++) into[to + k] = all[from + k]!;
     instanceMatrix.clearUpdateRanges(); instanceMatrix.addUpdateRange(0, shown.length * 16);
     instanceMatrix.needsUpdate = shown.length > 0;
-    for (const mesh of this.meshes) { mesh.count = shown.length; mesh.visible = shown.length > 0; }
+    for (const mesh of this.meshes) { mesh.count = shown.length; mesh.visible = shown.length > 0 && hasTriangles(mesh.geometry); }
   }
 }
 const PLACE = new THREE.Matrix4(), OWN = new THREE.Matrix4(), SPOT = new THREE.Vector3(), TO_SCREEN = new THREE.Matrix4();

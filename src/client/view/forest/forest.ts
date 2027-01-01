@@ -499,7 +499,7 @@ export class ForestView implements LandView {
     return [...[paint.ground, paint.bank].map(p => new THREE.Mesh(p === paint.bank ? this.bankShape : this.groundShape, p)), ...[paint.plants, paint.bankPlants].map(p => new THREE.Mesh(blades, p)), ...this.stands.map(s => s.mesh)];
   }
   /** Samples of what comes near only later, see `Scene.first`. */
-  first() { return [this.clippings.sample(), ...(this.shore?.first() ?? [])]; }
+  first() { return [this.clippings.sample(), ...this.flapkins.first(), ...(this.shore?.first() ?? [])]; }
 
   /** The path to the mountain, on land that has one. */
   showPath(open: boolean) {
