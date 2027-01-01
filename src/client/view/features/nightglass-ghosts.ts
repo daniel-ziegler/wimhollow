@@ -15,6 +15,7 @@ import { hush, share } from '../../others';
 import { sentOf } from '../../sent';
 import { tuned } from '../../tune';
 import { ghostEdge, ghostPane } from '../gear/nightglass-shield';
+import { yours } from '../mountain/ground';
 import { carriedOn, onShield } from '../people';
 import { tintOf } from '../wind/looks';
 import { airOf, type RibbonPoint } from '../wind/wind';
@@ -34,6 +35,9 @@ const TRIP = tuned('nightglass_shield', 'The dash', { goes: 35, comes: 150, back
 const GASH = { long: 2.6, ms: 170 };
 /** What the ghost leaves behind as it flies: the dark, so many tiles long, fainter ghosts, one every so many tiles, and for how long all of it stays. */
 const WAKE = { long: 5.5, every: 1.1, stays: 190, wide: 1.5 };
+
+/** A place that counts from the ground up, as everything in here does. The one of a joint counts from the sea, which is more on the mountain. */
+const grounded = (place: THREE.Matrix4) => { const own = place.clone(); own.elements[13] = own.elements[13]! - yours.lift; return own; };
 
 interface Ghost { on: THREE.Group; glass: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }
 interface Echo { at: number; ms: number; matrix: THREE.Matrix4; by: number; strong: number; /** Which way it drifts, and how far. */ dir: number; far: number; grows: number }
@@ -98,9 +102,9 @@ export function ghosts(game: Game) {
         if ((swing.move < 2 || spins) && ms > contact - (spins ? 170 : 50) && ms < contact + (spins ? 90 : 45) && now - (last.get(swing) ?? -1e9) >= LOOKS.every * (spins ? 1.5 : 1)) {
           last.set(swing, now); joint.updateWorldMatrix(true, false);
           const e = joint.matrixWorld.elements, dir = Math.atan2(e[12]! - at.x, e[14]! - at.z);
-          echoes.push({ at: now, ms: LOOKS.stays * (spins ? 1.5 : 1), matrix: joint.matrixWorld.clone(), by: who, strong: LOOKS.slashes, dir, far: spins ? DRIFTS : 0.12, grows: 0 });
+          echoes.push({ at: now, ms: LOOKS.stays * (spins ? 1.5 : 1), matrix: grounded(joint.matrixWorld), by: who, strong: LOOKS.slashes, dir, far: spins ? DRIFTS : 0.12, grows: 0 });
         }
-        if (swing.move === 2 && !done.has(swing) && ms >= contact - 15) { done.add(swing); joint.updateWorldMatrix(true, false); echoes.push({ at: now, ms: PUSHED.ms, matrix: joint.matrixWorld.clone(), by: who, strong: 1, dir: swing.dir, far: PUSHED.far, grows: 0.35 }); }
+        if (swing.move === 2 && !done.has(swing) && ms >= contact - 15) { done.add(swing); joint.updateWorldMatrix(true, false); echoes.push({ at: now, ms: PUSHED.ms, matrix: grounded(joint.matrixWorld), by: who, strong: 1, dir: swing.dir, far: PUSHED.far, grows: 0.35 }); }
         if (swing.move === DASHES && !done.has(swing)) { done.add(swing); hush(who !== game.you); trips.begin(who, TRIP, Math.max(TRIP.comes, (swing.holds ?? 0) + contact / swing.quick)); hush(false); }
       }
       for (const h of fight.happened) {

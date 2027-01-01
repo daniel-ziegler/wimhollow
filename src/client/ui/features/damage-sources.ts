@@ -1,7 +1,8 @@
-// Where each number over an enemy comes from: your own blow, an ability, an element, a patch, food or a friend (rules/features/sources.ts says which).
+// Where each number over an enemy comes from: your own blow, an ability, an element, a patch or food (rules/features/sources.ts says which).
+// Only your own damage has numbers: those of friends, computer ones too, were only clutter in a fight with four people. The enemy's health bar shows what they do.
 // Every tick has a number of its own, whole and rounded up. Nothing is added up, because that hides the source.
 // The game uses `joined`: a number is born white where the blow lands, in the same picture as the flash and the sound, and jumps to the place of its source on a way of its own. Its letters say what it is (damage-letters.ts), without a sign.
-// The others are there to compare in /?test=feel&source=both,hits: a small sign beside the number, only the way it moves, and only a fixed place.
+// The others are there to compare in /?test=feel&source=both: a small sign beside the number, only the way it moves, and only a fixed place.
 import { overHeads } from '../over-heads';
 import { whole } from '../../../rules/numbers';
 import type { Source } from '../../../rules/features/sources';
@@ -18,9 +19,6 @@ import { roomOver } from './stack-marks';
 
 export const WAYS = { joined: 'Places and paths', places: 'A place for each', paths: 'Only paths', both: 'Signs and paths', signs: 'Only signs', before: 'As before' } as const;
 export type Way = keyof typeof WAYS;
-/** What shows of friends: nothing, their blows, or their burns and the like too. */
-export const FRIENDS = { none: 'Nothing', hits: 'Their hits', all: 'Hits and burns' } as const;
-export type Friends = keyof typeof FRIENDS;
 /** How your own numbers show when you hit many enemies at once, in the version with places and paths. */
 export const BUSY = { all: 'As with one enemy', quiet: 'Quieter' } as const;
 export type Busy = keyof typeof BUSY;
@@ -29,21 +27,20 @@ export type Busy = keyof typeof BUSY;
  * `over` is how it was: a newer number pushes all older ones up by its whole height. With quick weapons that built a tower of up to eight numbers, far away from the enemy, which jerked with each hit. */
 export const BIRTHS = { pile: 'Overlapping', near: 'Close to the hit', beat: 'One after the other', over: 'As before' } as const;
 export type Birth = keyof typeof BIRTHS;
-export const SOURCES: { way: Way; friends: Friends; busy: Busy; birth: Birth } = { way: 'joined', friends: 'hits', busy: 'all', birth: 'pile' };
+export const SOURCES: { way: Way; busy: Busy; birth: Birth } = { way: 'joined', busy: 'all', birth: 'pile' };
 
-type From = Source | 'ally';
 /** size: 1 is a letter of 1.05rem where a tile is `NEAR` points wide. On a larger screen the numbers grow with the enemies. */
-const STYLE: Readonly<Record<From, { color: string; size: number }>> = {
+const STYLE: Readonly<Record<Source, { color: string; size: number }>> = {
   swing: { color: CREAM, size: 1.65 }, ability: { color: CREAM, size: 1.95 },
   fire: { color: TINTS.fire![1], size: 1.4 }, lightning: { color: TINTS.lightning![1], size: 1.5 }, shadow: { color: '#cf82ff', size: 1.4 }, radiance: { color: TINTS.radiance![1], size: 1.4 }, life: { color: TINTS.life![1], size: 1.4 }, wind: { color: TINTS.wind![1], size: 1.4 },
-  patch: { color: '#ffb0cf', size: 1.45 }, simmer: { color: '#ff7f97', size: 1.5 }, food: { color: '#e8c39a', size: 1.4 }, ally: { color: '#c6cfdf', size: 1 },
+  patch: { color: '#ffb0cf', size: 1.45 }, simmer: { color: '#ff7f97', size: 1.5 }, food: { color: '#e8c39a', size: 1.4 },
 };
 /** Your own strong blows, as before: from so much on, or the last of a combo. */
 const MUCH = 15, STRONG = 1.4;
 /** What counts as strong goes by your own blows: so many times what the middle one of your last ones took. Otherwise every blow is golden with late gear, and a critical hit is nothing special. Until there are `least` of them it is `MUCH`. What took less than `weak` of the most, such as blows on a shield, isn't usual. */
 const USUAL = { last: 24, least: 6, times: 1.6, weak: 0.35 } as const;
-/** In the version with places and paths everything is a little smaller, strong blows and friends' most. */
-const SMALLER = 0.92, CALMER = { strong: 0.88, ally: 0.92 } as const;
+/** In the version with places and paths everything is a little smaller, strong blows most. */
+const SMALLER = 0.92, CALMER = 0.88;
 const NEAR = 40, LEAST = 1, LARGEST = 2.2;
 /** What takes more is a little larger. Bites of 1 or 2 come in swarms, so they are the smallest. */
 const weight = (much: number, blow: boolean) => (blow ? Math.min(1.2, 0.9 + much / 50) : much <= 2 ? 0.8 : 1);
@@ -66,14 +63,12 @@ const TURN = { gone: 130, strong: 330 } as const;
 /** So long a number that this browser guessed waits for the server's word (Harm.guess), and it fades this quickly if none comes. */
 const UNSURE = 700, TAKEN_BACK = 120;
 /** How large it is in its first picture, next to how it stays. It is at its largest right away, because that is the moment to connect it with the blow. */
-const POPS = { strong: 1.5, ability: 1.5, swing: 1.35, tick: 1.1, ally: 1 } as const;
+const POPS = { strong: 1.5, ability: 1.5, swing: 1.35, tick: 1.1 } as const;
 /** Quieter in a crowd: with up to `few` enemies everything is as always, and from `many` on all of this counts. One number of each blow leads, the largest or else the nearest. The others and small bites are smaller and gone sooner, and what is new on an enemy sends off what was there before. Every hit keeps a number of its own: adding them up would hide where it comes from. */
 const CROWD = { few: 2, many: 5, lead: { size: 0.9, stays: 0.7 }, rest: { size: 0.62, stays: 0.45 }, bites: { size: 0.75, stays: 0.65 } } as const, SENT_OFF = 110;
 /** So long an enemy counts as one of the crowd after you hit it, and so long a blade takes to sweep through all of them, which is one blow with one number that leads. */
 const COUNTS = 1500, SWEEPS = 260;
-/** Friends' go sooner, and only so many are over one enemy at once, or four people would bury it in numbers. */
-const QUIET = { stays: 600, most: 2 };
-/** So many at once. Then friends' go first, then what isn't a blow, the oldest first. */
+/** So many at once. Then what isn't a blow goes first, the oldest first. */
 const MOST = 26;
 /** Where a number looks for room if others are in its way: so many of its widths to the side, and of its heights up. What goes straight up stays over the head of its own enemy, because beside it, in a crowd, nobody can tell whose it is. */
 const ROOM = [[0, 0], [0, 1], [1, 0], [1, 1], [0, 2], [-1, 1], [1, 2], [2, 0], [2, 1], [0, 3]] as const, NARROW = [[0, 0], [0, 1], [0.5, 0], [-0.5, 0], [0.5, 1], [-0.5, 1]] as const, LOOSE = [[0, 0], [0.6, 0], [-0.6, 0], [1, 0], [-1, 0]] as const;
@@ -82,14 +77,13 @@ const INK = '#1d1830';
 /** The signs that aren't elements, in a square of 24: a stitched patch, a berry, and somebody's head and shoulders. */
 const sign = (inside: string) => `<svg viewBox="-3 -3 30 30" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${inside}</svg>`;
 const drawn = (d: string, color: string) => `<path d="${d}" fill="${color}" stroke="${INK}" stroke-width="4.500" paint-order="stroke"/>`;
-function signOf(from: From): string {
+function signOf(from: Source): string {
   const { color } = STYLE[from];
   switch (from) {
     case 'swing': case 'ability': return '';
     case 'patch': return sign(`${drawn('M2 2H22V22H2Z', color)}<path d="M6 6H18V18H6Z" fill="none" stroke="${INK}" stroke-width="2.200" stroke-dasharray="3 3.500"/>`);
     case 'simmer': return sign(drawn('M3 9H21V15C21 20 17 22 12 22S3 20 3 15ZM8 5A2 2 0 1 0 8 1A2 2 0 0 0 8 5ZM15 6A2.500 2.500 0 1 0 15 1A2.500 2.500 0 0 0 15 6Z', color));
     case 'food': return sign(`${drawn('M12 8C5 4 1 9 2 14C3 20 8 23 12 21C16 23 21 20 22 14C23 9 19 4 12 8Z', color)}${drawn('M12 7C12 3 15 0 19 0C19 4 16 7 12 7Z', color)}`);
-    case 'ally': return sign(`${drawn('M12 12.500A5.700 5.700 0 1 0 12 1A5.700 5.700 0 0 0 12 12.500ZM1.500 23C1.500 17.500 6 14.500 12 14.500S22.500 17.500 22.500 23Z', color)}`);
     default: return plainSymbol(from, color);
   }
 }
@@ -110,7 +104,7 @@ function placeOn({ x0, y0, x, y, rises, waits = 0, hops = 0, thrown, on, takes =
 }
 /** When it is in its place. */
 const thereOn = (path: Path) => (path.waits ?? 0) + (path.thrown ? path.takes ?? THROWN.takes : COMES);
-interface Live { /** So many newer numbers of your blows came on the same enemy, and when the last did. */ older: number; aged: number; /** So much higher it was pushed by a newer number that comes up below it, in points. */ pushed?: { from: number; to: number; at: number }; who: Harm['who']; from: From; pin: HTMLElement; word: HTMLElement; at: Pin; /** Which part of its enemy's height it is at, and so much above. */ part: number; over: number; path: Path; began: number; w: number; h: number; follows: boolean; stays: number; strong: boolean; /** How much smaller and shorter it is in a crowd. */ less: { size: number; stays: number } | null; /** The size of its letters, in points. */ px: number; much: number; extra: boolean; /** Not said by the server yet. */ guess: boolean; /** Its letters, where they are drawn, and which of their pictures shows. */ drawn?: Drawn; face?: HTMLCanvasElement; shows?: string; moves?: Animation; /** So long before its end it begins to go. */ fades: number }
+interface Live { /** So many newer numbers of your blows came on the same enemy, and when the last did. */ older: number; aged: number; /** So much higher it was pushed by a newer number that comes up below it, in points. */ pushed?: { from: number; to: number; at: number }; who: Harm['who']; from: Source; pin: HTMLElement; word: HTMLElement; at: Pin; /** Which part of its enemy's height it is at, and so much above. */ part: number; over: number; path: Path; began: number; w: number; h: number; follows: boolean; stays: number; strong: boolean; /** How much smaller and shorter it is in a crowd. */ less: { size: number; stays: number } | null; /** The size of its letters, in points. */ px: number; much: number; extra: boolean; /** Not said by the server yet. */ guess: boolean; /** Its letters, where they are drawn, and which of their pictures shows. */ drawn?: Drawn; face?: HTMLCanvasElement; shows?: string; moves?: Animation; /** So long before its end it begins to go. */ fades: number }
 
 export class SourceNumbers {
   private all: Live[] = [];
@@ -132,14 +126,12 @@ export class SourceNumbers {
     }
     this.look(harmed, now);
     for (const h of harmed) {
-      if (this.settles(h, now)) continue;
-      if (h.by !== this.app.game.you && (SOURCES.friends === 'none' || (SOURCES.friends === 'hits' && h.extra))) continue;
-      this.add(h, now);
+      if (h.by === this.app.game.you && !this.settles(h, now)) this.add(h, now);
     }
   }
   /** The server's word on a number that shows already. A blow that took much more than expected, such as a critical hit, jumps out once more. */
   private settles(h: Harm, now: number) {
-    if (h.guess || h.by !== this.app.game.you) return false;
+    if (h.guess) return false;
     const n = this.all.find(o => o.guess && o.who === h.who && o.extra === h.extra && (!h.extra || o.from === h.from));
     if (!n) return false;
     n.guess = false;
@@ -168,15 +160,15 @@ export class SourceNumbers {
 
   /** was: the guessed number that this one replaces. It stays as large and as long as that one. */
   private add(h: Harm, now: number, was?: Live): Live {
-    const { app } = this, way = SOURCES.way, joined = way === 'joined', mine = h.by === app.game.you, from: From = mine ? h.from : 'ally', blow = from === 'swing' || from === 'ability', strong = blow && (h.last || (mine ? this.stands(h.much) : h.much >= MUCH)), { color, size } = STYLE[from], k = Math.max(LEAST, Math.min(LARGEST, this.tile({ x: h.x, y: 0, z: h.z, free: true }) / NEAR));
-    const part = CROWD[!blow ? 'bites' : h === this.lead ? 'lead' : 'rest'], less = was?.less ?? (mine && this.crowd ? { size: 1 + (part.size - 1) * this.crowd, stays: 1 + (part.stays - 1) * this.crowd } : null);
-    if (less && !was) for (const o of this.all) if (o.who === h.who && o.from !== 'ally' && (blow ? o.from === 'swing' || o.from === 'ability' : o.from === from) && now - o.began > COMES) this.fade(o, now, SENT_OFF);
-    const px = (less?.size ?? 1) * 16.8 * size * (strong ? (from === 'ability' ? 1.2 : STRONG) : 1) * (joined ? SMALLER * (from === 'ally' ? CALMER.ally : strong ? CALMER.strong : 1) : 1) * weight(h.much, blow || !mine) * k * (joined && blow && SOURCES.birth !== 'over' ? WAY[SOURCES.birth].size : 1), text = String(whole(h.much)), signs = way === 'both' || way === 'signs';
+    const { app } = this, way = SOURCES.way, joined = way === 'joined', { from } = h, blow = from === 'swing' || from === 'ability', strong = blow && (h.last || this.stands(h.much)), { color, size } = STYLE[from], k = Math.max(LEAST, Math.min(LARGEST, this.tile({ x: h.x, y: 0, z: h.z, free: true }) / NEAR));
+    const part = CROWD[!blow ? 'bites' : h === this.lead ? 'lead' : 'rest'], less = was?.less ?? (this.crowd ? { size: 1 + (part.size - 1) * this.crowd, stays: 1 + (part.stays - 1) * this.crowd } : null);
+    if (less && !was) for (const o of this.all) if (o.who === h.who && (blow ? o.from === 'swing' || o.from === 'ability' : o.from === from) && now - o.began > COMES) this.fade(o, now, SENT_OFF);
+    const px = (less?.size ?? 1) * 16.8 * size * (strong ? (from === 'ability' ? 1.2 : STRONG) : 1) * (joined ? SMALLER * (strong ? CALMER : 1) : 1) * weight(h.much, blow) * k * (joined && blow && SOURCES.birth !== 'over' ? WAY[SOURCES.birth].size : 1), text = String(whole(h.much)), signs = way === 'both' || way === 'signs';
     const pin = document.createElement('div'), word = document.createElement('b'), shows = signs ? signOf(from) : '';
-    pin.className = 'damage'; word.className = `round from${strong || from === 'ability' ? ' strong' : ''}${from === 'ally' ? ' ally' : ''}`;
+    pin.className = 'damage'; word.className = `round from${strong || from === 'ability' ? ' strong' : ''}`;
     if (!joined) word.innerHTML = `${shows}<span>${text}</span>${signs && from === 'ability' ? STROKE : ''}`;
     word.style.fontSize = `${px / 16}rem`; word.style.color = strong ? GOLD : color; pin.append(word);
-    const n: Live = { who: h.who, from, pin, word, at: { x: h.x, y: 0, z: h.z, free: true }, part: 1, over: OVER, path: null!, began: now, older: 0, aged: 0, fades: 0, w: (text.length * 0.62 + (shows ? 1.1 : 0)) * px + 5, h: px * (joined && (from === 'fire' || from === 'shadow' || from === 'radiance' || from === 'life') ? 1.3 : 1.05), follows: true, less, stays: Math.max(READ, (less?.stays ?? 1) * (from === 'ally' ? (joined ? QUIET.stays * 0.85 : QUIET.stays) : !joined ? STAYS : (strong ? HEAVY : blow ? BLOWS : TICKS) * (blow && SOURCES.birth !== 'over' ? WAY[SOURCES.birth].stays : 1))), strong, px, much: h.much, extra: h.extra, guess: h.guess === true };
+    const n: Live = { who: h.who, from, pin, word, at: { x: h.x, y: 0, z: h.z, free: true }, part: 1, over: OVER, path: null!, began: now, older: 0, aged: 0, fades: 0, w: (text.length * 0.62 + (shows ? 1.1 : 0)) * px + 5, h: px * (joined && (from === 'fire' || from === 'shadow' || from === 'radiance' || from === 'life') ? 1.3 : 1.05), follows: true, less, stays: Math.max(READ, (less?.stays ?? 1) * (!joined ? STAYS : (strong ? HEAVY : blow ? BLOWS : TICKS) * (blow && SOURCES.birth !== 'over' ? WAY[SOURCES.birth].stays : 1))), strong, px, much: h.much, extra: h.extra, guess: h.guess === true };
     if (joined) {
       const drawn = n.drawn = lettersFor(text, strong && from === 'swing' ? 'strong' : from), face = n.face = document.createElement('canvas');
       face.width = drawn.wide; face.height = drawn.high; face.style.width = `${drawn.wide / EM}em`; word.className = 'drawn'; word.append(face); this.paint(n, now);
@@ -186,13 +178,11 @@ export class SourceNumbers {
     n.at.y = this.height(h.who) * n.part + n.over;
     this.follow(n); this.settle(n, now); if (this.rising(n) && !was) this.makeWay(n, now); this.move(n, now);
     // The newest is in front of the others, but all of them stay behind what else is over heads.
-    const front = mine && SOURCES.birth !== 'over' ? this.all.findLast(o => o.from !== 'ally')?.pin : undefined;
+    const front = SOURCES.birth !== 'over' ? this.all.at(-1)?.pin : undefined;
     if (front) front.after(pin); else overHeads().prepend(pin);
     app.pin(pin, n.at); this.all.push(n);
-    const others = mine ? [] : this.all.filter(o => o.from === 'ally' && o.who === h.who);
-    if (others.length > QUIET.most) this.away(others[0]!);
     if (this.all.length > MOST) {
-      const gone = this.all.find(o => o.from === 'ally') ?? this.all.find(o => o.from !== 'swing' && o.from !== 'ability') ?? this.all[0]!;
+      const gone = this.all.find(o => o.from !== 'swing' && o.from !== 'ability') ?? this.all[0]!;
       if (gone !== n) this.away(gone);
     }
     return n;
@@ -229,7 +219,7 @@ export class SourceNumbers {
   private paint(n: Live, now: number) {
     const { drawn, face } = n, t = now - n.began;
     if (!drawn || !face) return;
-    const white = t < WHITE && n.from !== 'ally', frame = drawn.frames > 1 ? Math.floor(t / BURNS) % drawn.frames : 0, shows = white ? 'white' : `${frame}`;
+    const white = t < WHITE, frame = drawn.frames > 1 ? Math.floor(t / BURNS) % drawn.frames : 0, shows = white ? 'white' : `${frame}`;
     if (n.shows === shows) return;
     n.shows = shows;
     const to = face.getContext('2d')!; to.globalCompositeOperation = 'source-over'; to.clearRect(0, 0, face.width, face.height);
@@ -245,7 +235,7 @@ export class SourceNumbers {
     const { game } = this.app, by = h.by === game.you ? game.position : game.people.get(h.by)?.shown, a = by && this.app.onScreen({ x: by.x, y: 0, z: by.z }), b = this.app.onScreen({ x: h.x, y: 0, z: h.z }), dx = a ? b.x - a.x : 0, dy = a ? b.y - a.y : -1, long = Math.hypot(dx, dy) || 1;
     return { x: dx / long, y: dy / long };
   }
-  /** Each source has a way of its own, which says what it is: a blow flies on along the swing, a burn climbs beside the flames, a bolt comes from above, shadow out of the ground, a ghost from the side, and a friend's stays on their side. */
+  /** Each source has a way of its own, which says what it is: a blow flies on along the swing, a burn climbs beside the flames, a bolt comes from above, shadow out of the ground and a ghost from the side. */
   private along(n: Live, h: Harm): Path {
     const tile = this.tile(n.at), way = this.wayTo(h), wide = (h.who === 'boss' ? 1.3 : 0.3 + 0.14 * this.height(h.who)) * tile, side = way.x < 0 ? -1 : 1;
     const at = (part: number, over = 0) => { n.part = part; n.over = over; };
@@ -258,15 +248,13 @@ export class SourceNumbers {
       case 'simmer': at(1); return { x0: 0, y0: 0, x: 0, y: -0.1 * tile, rises: 30 };
       case 'radiance': case 'life': case 'wind': at(1); return { x0: 0, y0: 0, x: -side * wide * 1.2, y: -0.1 * tile, rises: 22 };
       case 'patch': case 'food': at(0.55); return { x0: side * (wide + tile), y0: 0, x: side * (wide + 0.2 * tile), y: 0, rises: 18 };
-      case 'ally': at(0.35); return { x0: -way.x * tile * 1.1, y0: 0, x: -(Math.abs(way.x) < 0.3 ? 0.3 * side : way.x) * (wide + 0.35 * tile), y: 0.1 * tile, rises: 14 };
     }
   }
-  /** The place of each source, and its own way there. Yours are over the head, elements at the right, patches and food at the left, and friends low down, so that they never mix with yours.
+  /** The place of each source, and its own way there. Yours are over the head, elements at the right, patches and food at the left.
    * A blow begins where it landed, on the side of whoever struck, and jumps up. A burn climbs out of the flames, shadow comes up from the ground, a bolt drops from above, and what a patch does hops in from the side. */
   private joined(n: Live, h: Harm): Path {
-    const tile = this.tile(n.at), tall = this.height(h.who), wide = (h.who === 'boss' ? 1.3 : 0.3 + 0.14 * tall) * tile, way = this.wayTo(h), out = wide + n.w / 2, up = Math.abs(this.app.onScreen({ ...n.at, y: tall }).y - this.app.onScreen({ ...n.at, y: 0 }).y);
+    const tile = this.tile(n.at), tall = this.height(h.who), wide = (h.who === 'boss' ? 1.3 : 0.3 + 0.14 * tall) * tile, out = wide + n.w / 2, up = Math.abs(this.app.onScreen({ ...n.at, y: tall }).y - this.app.onScreen({ ...n.at, y: 0 }).y);
     const at = (part: number, over = 0) => { n.part = part; n.over = over; };
-    const hit = { x: -way.x * wide * 0.5, y: -way.y * wide * 0.35 };
     switch (n.from) {
       case 'swing': case 'ability': at(1, OVER); return this.thrown(n, h);
       case 'fire': at(0.55); return { x0: out * 0.55, y0: up * 0.25, x: out, y: 0, rises: 34, waits: 15 };
@@ -276,7 +264,6 @@ export class SourceNumbers {
       case 'simmer': at(0.75); return { x0: -out * 0.4, y0: up * 0.2, x: -out, y: 0, rises: 26, waits: 15 };
       case 'radiance': case 'life': case 'wind': at(0.75); return { x0: 0, y0: 0, x: out, y: 0, rises: 14, waits: 15 };
       case 'patch': case 'food': at(0.6); return { x0: -out - 0.5 * tile, y0: 0, x: -out, y: 0, rises: 12, hops: tile * 0.3 };
-      case 'ally': at(0); return { x0: hit.x, y0: -up * 0.3, x: hit.x * 1.4, y: tile * 0.16, rises: -6, waits: 15 };
     }
   }
   /** Out of the very point where the weapon met the enemy, where its flash is too (`spot` in view/features/hit-looks.ts), and off the way that the blow drives them. */
@@ -295,13 +282,12 @@ export class SourceNumbers {
     const top = barHeight(imp) + roomOver(imp) + 0.62, from = this.app.onScreen({ ...n.at, y: barHeight(imp) + OVER }).y;
     return Math.max(0, from - this.app.onScreen({ ...n.at, y: top }).y + n.h / 2);
   }
-  /** Always the same place: blows over the head, elements to the right, patches and food to the left, friends at the feet. */
+  /** Always the same place: blows over the head, elements to the right, patches and food to the left. */
   private placed(n: Live): Path {
     const wide = (n.who === 'boss' ? 1.3 : 0.3 + 0.14 * this.height(n.who)) * this.tile(n.at) + 12, still = (x: number, part: number): Path => { n.part = part; n.over = part === 1 ? OVER : 0; return { x0: x, y0: 0, x, y: 0, rises: 22 }; };
     switch (n.from) {
       case 'swing': case 'ability': return still(0, 1);
       case 'patch': case 'food': case 'simmer': return still(-wide, 0.6);
-      case 'ally': return still(0, -0.1);
       default: return still(wide, 0.6);
     }
   }
@@ -355,7 +341,7 @@ export class SourceNumbers {
   /** Where the drawn letters are now, and how large. By the clock of the fight and not as an animation of the page, so that they go slowly in slow motion too and never leave their blow. */
   private pose(n: Live, now: number) {
     const { word, path, from, stays, strong } = n, calm = this.calm.matches, waits = path.waits ?? 0, there = waits + COMES, t = calm ? Math.max(now - n.began, thereOn(path)) : now - n.began, { x, y } = calm ? placeOn(path, thereOn(path)) : placeOn(path, t);
-    const pops = calm ? 1 : POPS[from === 'ability' ? 'ability' : from === 'ally' ? 'ally' : from !== 'swing' ? 'tick' : strong ? 'strong' : 'swing'], stay = Math.max(0, Math.min(1, (stays - (now - n.began)) / n.fades)), since = Math.max(0, t - waits);
+    const pops = calm ? 1 : POPS[from === 'ability' ? 'ability' : from !== 'swing' ? 'tick' : strong ? 'strong' : 'swing'], stay = Math.max(0, Math.min(1, (stays - (now - n.began)) / n.fades)), since = Math.max(0, t - waits);
     const size = (t < waits ? pops : t < there ? pops + (0.94 - pops) * (t - waits) / COMES : Math.min(1, 0.94 + (t - there) / 1000)) * (0.85 + 0.15 * stay) * (n.strong ? 1 : this.aged(n, now, OLDER.size));
     // Flat against the blow at first, then long the way it flies, and back into shape.
     let shape = '';
@@ -364,16 +350,16 @@ export class SourceNumbers {
       shape = ` rotate(${turn.toFixed(3)}rad) scale(${(1 - flat).toFixed(3)}, ${(1 + flat * 0.6).toFixed(3)}) rotate(${(-turn).toFixed(3)}rad)`;
     }
     word.style.transform = `translate(calc(-50% + ${x.toFixed(1)}px), calc(-50% + ${(y - this.pushOf(n, now)).toFixed(1)}px)) scale(${size.toFixed(3)})${shape}`;
-    word.style.opacity = ((from === 'ally' ? 0.55 : 1) * stay * (n.strong ? 1 : this.aged(n, now, OLDER.seen))).toFixed(3);
+    word.style.opacity = (stay * (n.strong ? 1 : this.aged(n, now, OLDER.seen))).toFixed(3);
   }
   private move(n: Live, now: number) {
-    const { word, path, from, stays, strong } = n, waits = path.waits ?? 0, there = waits + COMES, seen = from !== 'ally' ? 1 : n.drawn ? 0.55 : 0.8;
+    const { word, path, from, stays, strong } = n, waits = path.waits ?? 0, there = waits + COMES, seen = 1;
     const put = (t: number, size = 1) => { const { x, y } = placeOn(path, t); return `translate(calc(-50% + ${x.toFixed(1)}px), calc(-50% + ${y.toFixed(1)}px)) scale(${size.toFixed(2)})`; };
     if (n.drawn) { n.fades = Math.min(FADES, stays * 0.4); this.pose(n, now); return; }
     word.style.transform = put(there); word.style.opacity = String(seen);
     if (this.calm.matches) return;
     // It is there at once and at its largest, stands still for a moment where it can be read, and only then floats away.
-    const fades = Math.min(FADES, stays * 0.4), pops = POPS[from === 'ability' ? 'ability' : from === 'ally' ? 'ally' : from !== 'swing' ? 'tick' : strong ? 'strong' : 'swing'], at = (t: number, size: number, opacity = seen): Keyframe => ({ transform: put(t, size), offset: t / stays, opacity });
+    const fades = Math.min(FADES, stays * 0.4), pops = POPS[from === 'ability' ? 'ability' : from !== 'swing' ? 'tick' : strong ? 'strong' : 'swing'], at = (t: number, size: number, opacity = seen): Keyframe => ({ transform: put(t, size), offset: t / stays, opacity });
     const way = [0.2, 0.4, 0.7].map(q => at(waits + COMES * q, pops + (0.94 - pops) * q));
     n.moves = word.animate([at(0, pops), ...(waits ? [at(waits, pops)] : []), ...way, at(there, 0.94), at(there + 60, 1), at(stays - fades, 1), at(stays, 0.85, 0)], { duration: stays, fill: 'forwards' });
   }
