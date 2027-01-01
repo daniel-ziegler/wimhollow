@@ -41,7 +41,7 @@ export interface Camp {
   readonly size: 'small' | 'medium' | 'large';
   /** Its Elites go easy on somebody who has come alone. It settles by itself who two and three people meet. Camps that are meant for one or two do so by themselves (`suit`). */
   readonly eases?: true;
-  /** For one or two people, each group that comes later lacks its last third. So whoever matters most in a group is named first. */
+  /** For one or two people, each group that comes later lacks its second enemy, and the others are one rank lower (`cameFor`). */
   readonly fewer?: true;
   readonly gives: Items;
   /** XP for everyone there at the end, if it is another amount than its level gives (`CLEARED`). */
@@ -88,6 +88,11 @@ export function keepsOut(adventure: Adventure, ball: { x: number; z: number; rad
   }
 }
 export const BALL = 'camp-ball';
+
+const MILDER: { readonly [T in TierId]?: TierId } = { master: 'elite', elite: 'veteran' };
+/** Who of those really comes, for so many people. In a camp with `fewer`, one or two people don't meet the second of each wave, and the others are one rank lower. Without the weakest instead, pairs of computer players won 9% of the fights. This way they win about 80%, as four people do (`SIZE=2 npm run balance:league`). The lab's own stage asks this too (isles/stage.ts). */
+export const cameFor = (camp: Camp, people: number, all: readonly Who[]): readonly Who[] =>
+  (camp.fewer && people < 3 ? all.filter((_, n) => n !== 1).map(([kind, tier, ...rest]): Who => [kind, MILDER[tier] ?? tier, ...rest]) : all);
 
 export class Squad {
   readonly foes: Imp[] = [];
@@ -309,7 +314,7 @@ export class Stage {
   }
   /** More of them come: the ground bursts where each stands up a moment later, and then all go for people. */
   come(all: readonly Who[], says: string, ready?: (squad: Squad) => void) {
-    const who = this.camp.fewer && this.around < 3 ? all.slice(0, Math.ceil(all.length * 2 / 3)) : all;
+    const who = cameFor(this.camp, this.around, all);
     this.says = says; this.news({ t: 'sound', what: 'horn' });
     for (const [, , r, u] of who) this.news({ t: 'mark', mark: { shape: 'spot', ...this.at(r, u), radius: 0.9 }, ms: 1100 });
     this.later(1100, () => { const squad = this.squad(who, { near: 40 }); for (const imp of squad.foes) this.news({ t: 'burst', x: imp.x, z: imp.z, radius: 1.2 }); this.send(squad); ready?.(squad); });
