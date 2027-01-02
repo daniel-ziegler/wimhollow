@@ -724,7 +724,7 @@ export class Chopping implements Scene {
     if (blow && now >= blow.from) { const q = clamp((now - blow.from) / FEEL.fall); lean = q; c.arm = 1; c.turn = blow.turn + wrap(blow.aim.turn - blow.turn) * smooth(q); who.pose = swinging(q, blow.aim, c.turn); }
     else if (last?.flung && lifts < 1) { c.arm = blow ? Math.max(0.02, clamp(1 - (blow.from - now) / FEEL.raise)) : 0.02; who.pose = flung(last.aim, lifts, c.turn, blow ? c.arm : 0); lean = 1 - 1.5 * out3(clamp(lifts / 0.3)) + 0.5 * smooth(clamp((lifts - 0.45) / 0.55)); }
     else if (last && !last.flung && now < last.at + FEEL.bites) { who.pose = biting(last.aim, (now - last.at) / FEEL.bites); c.turn = last.aim.turn; lean = 1; c.arm = 1; }
-    else if (last && lifts < 1 && !who.walking) { who.pose = ready(c.arm, c.turn, now, last.aim, lifts); lean = 1 - smooth(lifts); }
+    else if (last && lifts < 1) { if (!blow) c.arm = 1; /* All the way up first, also when the tree is gone. */ who.pose = ready(c.arm, c.turn, now, last.aim, lifts); lean = 1 - smooth(lifts); }
     else { who.pose = ready(c.arm, blow || wants ? c.turn : turnsBack(c.turn, who.shown.facing, c.out), now, null, 1); if (who.walking || lifts >= 1) c.last = who.walking ? null : last; }
     c.leans = lean; stands();
   }
