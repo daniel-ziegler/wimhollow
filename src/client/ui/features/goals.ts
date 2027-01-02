@@ -308,15 +308,17 @@ export const goals: StartScreen = app => {
     const tracked = WAY === 'one' ? [] : trackedGoals(game), colors = new Map(tracked.map(goal => [goal.name, goal.color]));
     // On a phone held sideways, on a small one, and on any while the inventory pushes the round buttons up, the whole list would run down behind them or over the player, so what comes after the first ones waits behind "more goals".
     const below = new Set<Row>();
+    // With enough XP, leveling up always shows, and takes no room from the others. Behind "more goals" a player missed it while a patch waited to be picked.
+    const levelsUp = ({ goal, done }: Row) => done === null && !goal.count && goal.id?.startsWith('shrine') === true;
     const pushed = hands.touch && (NARROW.matches || LOW.matches) && (box.closest('#hud')?.classList.contains('unfolds') ?? false);
     if (WAY !== 'pins' && (LOW.matches || hands.touch && SMALL.matches || pushed)) {
-      const kept_ = (row: Row) => row === story || row.name === lit || row.lit !== null || row.done !== null;
+      const kept_ = (row: Row) => row === story || levelsUp(row) || row.name === lit || row.lit !== null || row.done !== null;
       let space = Math.max(0, (pushed ? 1 : LOW_ROWS) - rows.filter(kept_).length);
       for (const row of rows) if (!kept_(row) && space-- <= 0) below.add(row);
     }
     // Elsewhere all of the story shows, and only the first few of the others: a patch that waits to be picked, then what the game wants to show you, such as the cook, and then the rest.
     else if (WAY !== 'pins' && game.intro) {
-      const rank = ({ goal }: Row) => (goal.id === 'pick' ? 2 : goal.story ? 1 : 0), sides = rows.filter(row => !isStory(row.goal) && row.lit === null && row.done === null).toSorted((a, b) => rank(b) - rank(a));
+      const rank = ({ goal }: Row) => (goal.id === 'pick' ? 2 : goal.story ? 1 : 0), sides = rows.filter(row => !isStory(row.goal) && !levelsUp(row) && row.lit === null && row.done === null).toSorted((a, b) => rank(b) - rank(a));
       let space = Math.max(1, SHOWN - rows.filter(row => isStory(row.goal) && row.done === null).length) - sides.filter(row => row.name === lit).length;
       for (const row of sides) if (row.name !== lit && space-- <= 0) below.add(row);
     }

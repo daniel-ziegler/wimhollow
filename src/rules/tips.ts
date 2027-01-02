@@ -10,6 +10,7 @@ export const TIPS = {
   eat: { text: 'You can eat plants raw, too. Each kind helps you in its own way.' },
   mix: { text: 'Try cooking a mix of your own. If it doesn’t work, you get your ingredients back.' },
   chest: { text: 'Your inventory is almost full. Craft a Storage Chest and put it in a room that you built.' },
+  backpack: { text: 'Your inventory is almost full. Ondalo can give you a backpack with more room, in return for flax.' },
   plant: { text: 'You can plant your seeds in a planter to grow more.' },
   house: { text: 'Your room can grow into a whole house. Your Builder’s Wand can add windows, more walls and a roof.' },
   furniture: { text: 'Ondalo sells packs of furniture for your home.' },

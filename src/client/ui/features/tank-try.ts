@@ -1,4 +1,4 @@
-// The page for a tank whose Turtle goes off (rules/tank-trial.ts): the switch between new and old, of the Turtle or of Radiance, and whom you fight, at the edge of the screen.
+// The page for a tank whose Turtle goes off (rules/tank-trial.ts): the switch between new and old, of the Turtle, of Radiance or of critical hits, and whom you fight, at the edge of the screen.
 import { FLASH } from '../../../rules/element-verbs';
 import { TANK } from '../../../rules/tank-trial';
 import type { StartScreen } from './screen';
@@ -9,16 +9,16 @@ const FOES = [['Veterans', 'imp.veteran*4,cub.veteran'], ['One strong', 'cub.eli
 
 export const tankTry: StartScreen = app => {
   if (!TANK.on) return {};
-  const box = document.createElement('div'); let foes = 0;
+  const box = document.createElement('div'); let foes = TANK.cat ? 3 : 0;
   box.id = 'tank-try';
   const draw = () => {
     const row = (name: string, all: readonly (readonly [string, boolean, string])[]) => `<div><b>${name}</b>${all.map(([text, on, does]) => `<button type="button" aria-pressed="${on}" data-do="${does}">${text}</button>`).join('')}</div>`;
-    box.innerHTML = `${TANK.radiant ? row('Extra Glow', [['Flashes', FLASH.on, 'new'], ['Does nothing', !FLASH.on, 'old']]) : row('Turtle', [['New', TANK.breaks, 'new'], ['Old', !TANK.breaks, 'old']])}${row('Enemies', FOES.map(([name], i) => [name, i === foes, `foes${i}`] as const))}`;
+    box.innerHTML = `${TANK.cat ? row('Critical hits', [['Set off patches', TANK.crits, 'new'], ['Only damage', !TANK.crits, 'old']]) : TANK.radiant ? row('Extra Glow', [['Flashes', FLASH.on, 'new'], ['Does nothing', !FLASH.on, 'old']]) : row('Turtle', [['New', TANK.breaks, 'new'], ['Old', !TANK.breaks, 'old']])}${row('Enemies', FOES.map(([name], i) => [name, i === foes, `foes${i}`] as const))}`;
   };
   box.addEventListener('click', e => {
     const does = (e.target as Element).closest<HTMLElement>('[data-do]')?.dataset.do;
     if (!does) return;
-    if (does === 'new' || does === 'old') { if (TANK.radiant) FLASH.on = does === 'new'; else TANK.breaks = does === 'new'; } else { foes = Number(does.slice(4)); app.ask('testing', { meet: FOES[foes]![1] }); }
+    if (does === 'new' || does === 'old') { if (TANK.cat) TANK.crits = does === 'new'; else if (TANK.radiant) FLASH.on = does === 'new'; else TANK.breaks = does === 'new'; } else { foes = Number(does.slice(4)); app.ask('testing', { meet: FOES[foes]![1] }); }
     draw(); (document.activeElement as HTMLElement | null)?.blur();
   });
   draw(); document.getElementById('hud')!.append(box);

@@ -27,6 +27,8 @@ export const VERB_HOLDS: { readonly [E in Element]?: Hold } = {
 };
 /** Radiance on a full enemy, on trial too (`useRadiant` in tank-trial.ts): no Glow is wasted. The enemy keeps all that it has, and every so many more go off in a flash.
  * blows: its harm, as a part of the hits that brought them, and at least `least`. gives: so much Glow for everyone else in it. That never counts towards another flash, and the same enemy rests for `apart`, so flashes can't set each other off. */
-export const FLASH = { on: false, every: 5, blows: 0.6, least: 14, reach: 3, gives: 1, apart: 700 };
+export const FLASH = { on: false, every: 5, blows: 0.6, least: 14, reach: 3 as number, gives: 1, apart: 700, /** Each gust of Wind that is in the Glow makes the flash as strong as one more of it, and reach so much further. It has the same time as in a fire (HEAT.stays). */ wider: 1 };
+/** How many flashes one is worth, and how far it reaches, with so many gusts in it. */
+export const flashWith = (gusts: number) => ({ times: 1 + gusts, reach: FLASH.reach + gusts * FLASH.wider });
 /** How many times as fast a fire burns: at level 1 without a gust in it, and one level more for each. */
 export const heatOf = (level: number): number => 1 + (level - 1) * HEAT.faster;
