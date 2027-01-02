@@ -2,7 +2,7 @@
 import { OWN_HIT } from '../../own-hit';
 import { fetchStrums, strumOf } from '../harp-strums';
 import { elementsOf } from '../../elements';
-import { spinning } from '../../../rules/features/twirl';
+import { fullAt } from '../../../rules/features/twirl';
 import { kinOf, moveIn, WEAPONS } from '../../../rules/features/combat';
 import { fightOf, whenOf, type Happening } from '../../fight';
 import type { Game } from '../../game';
@@ -423,11 +423,11 @@ export class FightSounds {
       case 'charged': { const f = 330 * 1.1892 ** (h.n - 1); tone(t, 0.16, f, f * 1.02, 0.2, 'triangle'); hiss(t, 0.05, 5200, 2600, 0.2, 0.002); if (h.n === 6) { tone(t + 0.05, 0.4, f * 1.5, f * 1.5, 0.2, 'triangle'); tone(t + 0.05, 0.4, f * 2, f * 2, 0.14, 'triangle'); } break; }
       case 'blast': { const much = h.n / 10; hiss(t, 0.07, 9000, 1500, 1 + 0.4 * much, 0.001); tone(t, 0.25 + 0.4 * much, 150, 28, 0.7 + 0.8 * much); hiss(t + 0.03, 0.3 + 0.5 * much, 1800, 110, 0.4 + 0.5 * much, 0.01); tone(t, 0.14, 1700, 120, 0.35, 'sawtooth'); break; }
       case 'wave': if (h.n) { hiss(t, 0.7, 2400, 400, 0.34, 0.03); tone(t, 0.35, 150, 55, 0.6); } else hiss(t, 0.34, 2600 * p, 900 * p, 0.2, 0.03); (h.n ? [392, 587, 784, 1175, 1568] : [659, 988, 1319]).forEach((f, i) => tone(t + i * 0.035, h.n ? 0.85 : 0.42, f, f * 1.004, 0.1, 'triangle')); break;
-      // One deep rush of air for each turn, which runs into the next. At the end the silver rings out.
+      // One deep rush of air for each turn, which runs into the next, higher and shorter the faster it goes. At the end the air goes out of it, and the silver rings softly.
       case 'turn': {
-        const long = spinning().for / h.of / 1000, last = h.n >= h.of;
-        if (last) { hiss(t, 0.34, 900 * p, 180, 0.4, 0.02); tone(t, 0.4, 1175, 1170, 0.1, 'triangle'); break; }
-        hiss(t, long * 1.25, (300 + 25 * h.n) * p, (1500 + 90 * h.n) * p, 0.5, long * 0.55); tone(t, long, 82 * p, 150 * p, 0.24, 'triangle'); break;
+        if (h.n >= h.of) { hiss(t, 0.5, 620 * p, 130, 0.3, 0.03); tone(t, 0.45, 1175, 1165, 0.07, 'triangle'); break; }
+        const long = (fullAt(h.n + 1, h.of) - (h.n ? fullAt(h.n, h.of) : 0)) / 1000, fast = (0.4 / long) ** 0.5;
+        hiss(t, long * 1.25, 330 * fast * p, 1600 * fast * p, Math.min(0.62, 0.46 * fast), long * 0.55); tone(t, long, 82 * fast * p, 145 * fast * p, 0.24, 'triangle'); break;
       }
       // It hums as it spins, turns with a higher note, and rings as the hand stops it.
       case 'thrown': for (let i = 0; i < 4; i++) hiss(t + i * 0.08, 0.09, 1700 + i * 180, 3000 + i * 180, 0.24 - i * 0.03, 0.03); tone(t, 0.34, 392 * p, 523 * p, 0.09, 'triangle'); break;
