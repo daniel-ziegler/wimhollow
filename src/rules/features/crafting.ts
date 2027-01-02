@@ -126,7 +126,8 @@ function pay(adventure: Adventure, player: Player, recipe: RecipeId, count: numb
   return takeWith(adventure, player, needs, chests);
 }
 
-function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: number): boolean {
+/** Makes something at the workbench someone stands at. False when they can't, and then nothing is taken. */
+export function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: number): boolean {
   if (!adventure.hasLearned(player, recipe)) return false;
   // Everyone knows only the Golden Thread of their next level. The first stays learned, but another one would be wasted silk.
   if (recipe === 'golden_thread' && !adventure.recipesOf(player).includes(recipe)) return false;
