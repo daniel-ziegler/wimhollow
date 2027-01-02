@@ -1,4 +1,5 @@
 // Every sound of a fight is made in code. Nothing plays before the first press, because browsers don't allow it.
+import { OWN_HIT } from '../../own-hit';
 import { fetchStrums, strumOf } from '../harp-strums';
 import { elementsOf } from '../../elements';
 import { spinning } from '../../../rules/features/twirl';
@@ -95,9 +96,13 @@ export class FightSounds {
   }
   /** much: how close it is, and how fresh. */
   private wayOf(h: Happening, game: Game, key: string, alone: boolean, much: number): AudioNode {
-    if (!newSounds.on || alone) return this.out;
+    const ouch = OWN_HIT.on && (h.t === 'bit' || h.t === 'fell') && h.who === game.you;
+    if ((!newSounds.on && !OWN_HIT.on) || alone) return this.out;
     const a = this.audio!, t = a.currentTime, by = doerOf(h);
     if (!this.ways) { const way = () => { const g = a.createGain(); g.connect(this.out); return g; }; this.ways = { mine: way(), theirs: way() }; }
+    // Everything else steps back for a moment, so that the blow on you is heard through a group without being louder.
+    if (!newSounds.on && ouch) for (const { gain } of [this.ways.theirs, this.ways.mine]) { gain.cancelScheduledValues(t); gain.setTargetAtTime(OWN_HIT.quiet, t, ROOM.falls); gain.setTargetAtTime(1, t + 0.16, ROOM.rises); }
+    if (!newSounds.on) return by === null || ouch ? this.out : by === game.you ? this.ways.mine : this.ways.theirs;
     if (WARNS.test(key) && !ANSWERS.has(key) || ((h.t === 'bit' || h.t === 'fell') && h.who === game.you)) {
       for (const [way, less] of [[this.ways.theirs, ROOM.theirs], [this.ways.mine, ROOM.mine]] as const) { const g = way.gain; g.cancelScheduledValues(t); g.setTargetAtTime(1 - (1 - less) * Math.min(1, much), t, ROOM.falls); g.setTargetAtTime(1, t + ROOM.stays, ROOM.rises); }
       return this.out;
@@ -215,7 +220,7 @@ export class FightSounds {
   play(h: Happening, game: Game, alone?: Alone) {
     const a = this.audio;
     if (!a || !this.on) return;
-    const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, close = alone ? 1 : (at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0) * loudness(h);
+    const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, close = alone ? 1 : (at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0) * loudness(h) * (OWN_HIT.on && (h.t === 'bit' || h.t === 'fell') && h.who === game.you ? 0.7 + 0.5 * (fightOf(game).ownHurt?.much ?? 0.6) : 1);
     if (close <= 0 || (!alone && !isHeard(h, performance.now(), h.t === 'swing' && h.move > 0 && h.move === WEAPONS[h.weapon].moves.length - 1))) return;
     const t = a.currentTime + 0.001;
     const key = keyOf(h), tired = alone ? 1 : this.worn(key, t); this.to = this.wayOf(h, game, key, !!alone, h.t === 'bit' || h.t === 'fell' ? 1 : tired * Math.sqrt(close));
