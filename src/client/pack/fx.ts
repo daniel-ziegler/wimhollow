@@ -459,6 +459,8 @@ export class Effects {
       this.field.onGround(() => { for (const p of who?.(now) ?? []) for (const s of [-1, 1]) this.field.hold({ x: p.x + this.right.x * 0.26 * s, y: 0.06, z: p.z + this.right.z * 0.26 * s }, seconds, 0.5 * l.tall, 0.5, false); });
     });
   }
+  /** Ground that burns for as long as somebody calls this again. strength: from 0 to 1. */
+  smoulder(x: number, z: number, r: number, strength: number, life: number) { this.add(life, (_, _age, seconds) => this.field.onGround(() => this.field.ground(x, z, r, seconds, strength))); }
   /** A burst of the living fire itself, all around one place. */
   cloud(e: Element, x: number, z: number, r: number, life: number) {
     this.rolls(e, x, z, 0.1, r * 1.3, life * 0.6);
