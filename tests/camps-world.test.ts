@@ -256,8 +256,8 @@ it('lets Brightbeard wander the Giant Trees: he tells people that they are too w
   expect(far(him(), him().home)).toBeGreaterThan(100); expect(far(him(), ann)).toBeGreaterThan(15);
   expect(until(() => told.length > 0)).toBe(true);
   expect(told[0]).toContain('too weak'); expect(far(him(), ann)).toBeLessThan(3.5);
-  // She walks right through him, and he leaves her alone for some minutes.
-  expect(adventure.land.canWalk(him().x, him().z)).toBe(true); w.run(60_000); expect(told.length).toBe(1); expect(him().act).toBe('home');
+  // She can walk right through him. He goes around her, and leaves her alone for some minutes.
+  expect(adventure.land.canWalk(him().x, him().z)).toBe(true); let least = 9; for (let i = 0; i < 150; i++) { w.run(100); least = Math.min(least, far(him(), ann)); } expect(least).toBeGreaterThan(1.2); w.run(45_000); expect(told.length).toBe(1); expect(him().act).toBe('home');
   // He goes all the way around without getting stuck anywhere, with somebody always near enough to see him.
   const been = new Set<string>(); for (let i = 0; i < 420; i++) { w.run(1000); const at = him(), to = adventure.land.nearestFree(at.x + 15, at.z); adventure.moveTo(ann, to.x, to.z); been.add(`${Math.round(at.x / 12)} ${Math.round(at.z / 12)}`); }
   expect(been.size).toBeGreaterThan(18);
