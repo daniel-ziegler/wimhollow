@@ -181,7 +181,7 @@ export const build: Feature = {
       liftPockets(adventure, player, MOST_POCKETS);
       const missing = (['needle', ...Object.keys(PIECES)] as ItemId[]).filter(item => !bag[item]);
       if (missing.length) adventure.give(player, Object.fromEntries(missing.map(item => [item, 1])));
-      adventure.say(player, 'You have every piece, and 11 pockets.');
+      adventure.say(player, `You have every piece, and ${MOST_POCKETS} pockets.`);
       return;
     }
     if (board === null) { liftPockets(adventure, player, null); lay(adventure, player, { ...NEW_BOARD, pieces: boardOf(adventure, player).pieces.filter(p => wornIn(p.item)) }); adventure.say(player, 'Your patchwork is empty again.'); return; }

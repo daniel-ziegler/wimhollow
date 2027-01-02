@@ -5,7 +5,7 @@ import { boardWith, type Row } from '../../rules/features/build';
 import { lay, liftPockets } from '../../rules/features/patchwork';
 import type { Player } from '../../rules/world';
 
-/** By level, and by what the place is called (roles.ts). */
+/** By what was the level for it when 10 was the highest (`kitFor`), and by what the place is called (roles.ts). */
 export const KITS: { readonly [L in 5 | 7 | 10]: { readonly [place: string]: readonly Row[] } } = {
   5: {
     Tank: [['acorn_shield', 3, 1, 3], ['leather_boots', 5, 5, 3], ['blue_pendant', 2, 0, 3], ['turtle', 3, 3, 3], ['burdock', 0, 2, 3], ['quilted_heart', 4, 1, 2], ['bluebell', 4, 3, 1], ['claw_patch', 3, 0, 3], ['fire_patch', 2, 2, 3]],
@@ -26,6 +26,8 @@ export const KITS: { readonly [L in 5 | 7 | 10]: { readonly [place: string]: rea
     Archer: [['ramhorn_bow', 2, 4, 0], ['leather_boots', 5, 0, 0], ['blue_pendant', 5, 6, 3], ['hand_mirror', 3, 6, 2], ['fire_patch', 5, 1, 0], ['greater_wind', 0, 5, 2], ['pinwheel', 2, 3, 1], ['raindrop', 6, 1, 0], ['gem_heart', 4, 4, 0], ['gem_heart', 3, 5, 0], ['wind_chime', 3, 4, 2], ['quick_feather', 1, 6, 0]],
   },
 };
+/** Which of them people wear for a camp of this level: the wooden weapons, the silver ones or the best. */
+export const kitFor = (level: number): 5 | 7 | 10 => (level < 8 ? 5 : level < 12 ? 7 : 10);
 /** Lays the whole patchwork of this place. They need the pieces in their bag, as after prepareFeel. */
 export function wearKit(adventure: Adventure, player: Player, place: string, level: 5 | 7 | 10) {
   liftPockets(adventure, player, 40); lay(adventure, player, boardWith(KITS[level][place] ?? KITS[level].Sword!)); calmDown(player);

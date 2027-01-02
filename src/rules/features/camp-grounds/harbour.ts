@@ -2,7 +2,7 @@ import { FRONT, type Camp, type OnStage } from './stage';
 
 export const harbour: Camp = {
   idea: 'Nets reach across the water. Never stand still.',
-  name: 'The Netmakers’ Harbour', people: 'Two to four', size: 'medium', group: 4, level: 7, kind: 'hard',
+  name: 'The Netmakers’ Harbour', people: 'Two to four', size: 'medium', group: 4, level: 10, kind: 'hard',
   line: 'Snare imps live out on the water, where they knot their nets and smoke their fish. Boardwalks join their yards: over the market and the smokehouse, or straight over the small island at the right. Their nets reach across the water, so don’t stand still on the boards. The harbour master lives under the old ship, and whistles for help when it gets hurt.',
   gives: { blue_silk: 5 },
   build(s: OnStage) {

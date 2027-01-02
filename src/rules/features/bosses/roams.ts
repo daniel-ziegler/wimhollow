@@ -69,7 +69,7 @@ export const isReadyFor = (adventure: Adventure, p: Player) => !lateHome(adventu
 export function groupOf(adventure: Adventure, p: Player): Group {
   if (hasBeaten(adventure, p, 'knightshift')) return 'again';
   const level = levelOf(adventure, p), storm = hasStorm(adventure, p);
-  return level >= MOST_LEVEL ? (storm ? 'ready' : 'storm') : storm ? 'young' : level >= 7 ? 'soon' : 'weak';
+  return level >= MOST_LEVEL ? (storm ? 'ready' : 'storm') : storm ? 'young' : level >= 10 ? 'soon' : 'weak';
 }
 
 /** What he says instead after he has beaten somebody's enemies for them. The others say what they still lack, as always. */

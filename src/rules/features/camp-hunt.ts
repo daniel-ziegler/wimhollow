@@ -1,4 +1,4 @@
-// The enemy camp to clear next, as a goal from level 5 on. No other goal ever named the camps, although they give the most, so people only met them by chance.
+// The enemy camp to clear next, as a goal from level 6 on. No other goal ever named the camps, although they give the most, so people only met them by chance.
 // One at a time, for the level and for how many are playing, and only while it is full. All of it comes from CAMPS, so a new camp needs nothing here.
 import type { Adventure } from '../adventure';
 import { entranceOf } from '../camps-land';
@@ -25,13 +25,13 @@ function suits(id: GameIsle, { people, group }: Camp, many: number): boolean {
   return (said[0] ?? 1) <= many && group <= many + 1;
 }
 /** So many levels below their own a camp may be. */
-const BELOW = 2;
+const BELOW = 3;
 /** Which one each was sent to, so that it doesn't change while they walk. */
 const sent = new WeakMap<Player, GameIsle>();
 
 export function campNews(adventure: Adventure, player: Player): CampNews | null {
   const sites = adventure.land.map.camps?.filter(site => !LATE.has(site.id)), level = levelOf(adventure, player);
-  if (!sites?.length || level < 5 || !hasWon(adventure, player)) return null;
+  if (!sites?.length || level < 6 || !hasWon(adventure, player)) return null;
   const isOver = (id: GameIsle) => { const note = adventure.recall(noteOf(id)) as Beaten | undefined; return note?.done === true && adventure.moment < note.until; };
   const beaten = sites.filter(site => isOver(site.id)).map(site => site.id), many = fightersIn(adventure);
   // Not far below their level either: there they would only lose time on the way up.
