@@ -245,7 +245,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | Speed | Swings are faster and cooldowns shorter: "+20% Speed" |
 | range | How far and how wide: "+30% range" |
 | Grudge | A number that each enemy keeps for each person. It attacks whoever has the most: "+40% Grudge". Never "enemies go for you more" |
-| Armor | Every hit deals less damage to you: "+25 Armor". A number and never a percentage, so that it can add up |
+| Toughness | Every hit deals less damage to you. Players read only what it takes off, "you take 29% less damage from hits" (`lessOf` in `client/ui/effect.ts`). In the code it is `armor`, a number, so that it can add up. No text in the game says armor |
 | You: | For the person and not for one piece: "You: +15 health" |
 
 - **A patch's own text** is written from its data by `client/ui/effects.ts` and `effect.ts`, never by hand. See `texts.md`.
