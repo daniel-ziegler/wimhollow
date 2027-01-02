@@ -373,8 +373,8 @@ const UNEVEN = 200;
 export const ARMORS: ((adventure: Adventure, player: Player) => number)[] = [];
 /** All the armor that somebody has right now: from a shield, from food and for a moment. */
 export const armorOf = (adventure: Adventure, player: Player): number => givenBy(wornBy(adventure, player)).armor + (fedOf(player).armor ?? 0) + ARMORS.reduce((sum, more) => sum + more(adventure, player), 0);
-/** What changes how much a hit hurts, after armor, also one that no shield can stop. Each gets what is left of the damage and returns what is left then. */
-export const HURTS: ((adventure: Adventure, player: Player, damage: number) => number)[] = [];
+/** What changes how much a hit hurts, after armor, also one that no shield can stop. Each gets what is left of the damage and returns what is left then. foe: whose blow it is, if an enemy struck it. */
+export const HURTS: ((adventure: Adventure, player: Player, damage: number, foe?: number) => number)[] = [];
 /** What can stop a whole hit. Whoever says true has used it up. foe: whose blow it is, or undefined if nobody struck it, such as a falling rock or honey. */
 export const WARDS: ((adventure: Adventure, player: Player, foe?: number) => boolean)[] = [];
 /** Whoever has thrown their weapon, and can't swing until it is back. */
@@ -578,7 +578,7 @@ class Fight {
     damage = this.sheltered(player, harmIn(adventure, damage));
     // Armor and thorns are only for hits. What drains health, such as poison, goes past them.
     if (adventure.gear) damage = round(damage * (1 + buildOf(adventure, player).pricks) * (1 - lessBy(armorOf(adventure, player))));
-    if (adventure.gear) for (const less of HURTS) damage = less(adventure, player, damage);
+    if (adventure.gear) for (const less of HURTS) damage = less(adventure, player, damage, foe);
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
     const by = !hero.health && !this.saved(player, hero) ? this.falls(player, hero, 'other', foe) : null;
     if (by === null && !fedOf(player).steady) adventure.push(player, dir, push);
