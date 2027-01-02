@@ -13,7 +13,7 @@ export interface Grown { key: string; shapes: ({ shape: THREE.BufferGeometry; fi
 
 /** ready: gets one of each kind with all of it. */
 export function growLater(ready: (group: THREE.Group) => void) {
-  const maker = new Maker<ImpKind>(() => new Worker(new URL('./growth-worker.ts', import.meta.url), { type: 'module' })), left = [...COMING];
+  const maker = new Maker<ImpKind>(() => new Worker(new URL('../helper.ts', import.meta.url), { type: 'module', name: 'growth' })), left = [...COMING];
   // What is left is to put it on a figure, which takes little of each picture.
   const here = (kind: ImpKind) => gently(grown(kind), figure => { ready(figure.group); next(); }, () => false);
   const next = () => {

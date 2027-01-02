@@ -62,20 +62,24 @@ const bitAt = (tx: number, tz: number) => (tz % CHUNK) * CHUNK + (tx % CHUNK);
  */
 /** Cosine and sine of 10 to 80 degrees, for `slides`. */
 const TURNED = [[0.985, 0.174], [0.94, 0.342], [0.866, 0.5], [0.766, 0.643], [0.643, 0.766], [0.5, 0.866], [0.342, 0.94], [0.174, 0.985]] as const;
+/** What stands on each tile of a map before anybody changes anything. */
+interface Laid { readonly rocks: ReadonlySet<number>; readonly sceneryByTile: ReadonlyMap<number, Scenery[]>; readonly solidsByTile: ReadonlyMap<number, (Solid & { rail?: Rail })[]>; readonly bridgesByTile: ReadonlyMap<number, readonly Deck[]> }
+/** Working that out takes a good part of a second on a phone, and a browser with a world of its own has two or three `Land`s of one map, so they share it. Nothing writes into it. */
+const LAID = new WeakMap<WorldMap, Laid>();
 export class Land {
   readonly objects = new Map<number, PlacedObject>();
   /** The ids of all rocks, whose solid spots stop more than those of trees do. */
-  private readonly rocks = new Set<number>();
+  private readonly rocks: Laid['rocks'];
   private readonly byTile = new Map<number, PlacedObject>();
   private readonly mountain: Mountains | null;
   /** Only in worlds with the prototype's features. */
   readonly things = new Map<number, Thing>();
   private readonly thingsByTile = new Map<number, Thing[]>();
   private readonly thingsByKind = new Map<string, Set<Thing>>();
-  private readonly sceneryByTile = new Map<number, Scenery[]>();
-  private readonly solidsByTile = new Map<number, (Solid & { rail?: Rail })[]>();
+  private readonly sceneryByTile: Laid['sceneryByTile'];
+  private readonly solidsByTile: Laid['solidsByTile'];
   /** The bridges that a tile is under or beside. */
-  private readonly bridgesByTile = new Map<number, readonly Deck[]>();
+  private readonly bridgesByTile: Laid['bridgesByTile'];
 
   /** Honey on the ground, by number. It isn't saved. Both sides know it, because it slows people down: see features/honey.ts. */
   readonly puddles = new Map<number, { x: number; z: number; radius: number; deep?: boolean }>();
@@ -113,25 +117,33 @@ export class Land {
   constructor(readonly map: WorldMap, objects: Iterable<PlacedObject> = [], changes?: Changes) {
     this.mountain = map.mountain ? mountainOf(map) : null;
     this.market = map.market ? marketOf(map.market, westBy(map)) : null;
+    let laid = LAID.get(map);
+    if (!laid) LAID.set(map, laid = this.layOut(map));
+    ({ rocks: this.rocks, sceneryByTile: this.sceneryByTile, solidsByTile: this.solidsByTile, bridgesByTile: this.bridgesByTile } = laid);
+    for (const object of objects) this.add(object);
+    for (const id of changes?.felled ?? []) this.felled.add(id);
+    for (const [chunk, low, high] of changes?.cleared ?? []) this.cleared.set(chunk, [chunk, low, high]);
+  }
+
+  private layOut(map: WorldMap): Laid {
+    const rocks = new Set<number>(), sceneryByTile = new Map<number, Scenery[]>(), solidsByTile = new Map<number, (Solid & { rail?: Rail })[]>(), bridgesByTile = new Map<number, readonly Deck[]>();
     for (const grown of map.scenery) {
       // A few bushes have grown on bridges, where nobody could get past them. They aren't drawn either.
       if (grown.radius > 0 && map.wild && isOnBridge(map.wild.decks, grown.x, grown.z, grown.radius)) continue;
       const item = map.wild && grown.kind === 'oak' ? { ...grown, radius: oakFoot(grown) } : grown;
-      if (isRock(item)) this.rocks.add(item.id);
+      if (isRock(item)) rocks.add(item.id);
       const key = this.key(Math.floor(item.x), Math.floor(item.z));
-      this.sceneryByTile.set(key, [...(this.sceneryByTile.get(key) ?? []), item]);
+      sceneryByTile.set(key, [...(sceneryByTile.get(key) ?? []), item]);
     }
     for (const solid of [...bridgeSides(map, withoutBanks(map, solidsOf(map))), ...ruinSolidsOf(map), ...rockBesideStairs(map)]) {
-      const key = this.key(Math.floor(solid.x), Math.floor(solid.z)), there = this.solidsByTile.get(key);
-      if (there) there.push(solid); else this.solidsByTile.set(key, [solid]);
+      const key = this.key(Math.floor(solid.x), Math.floor(solid.z)), there = solidsByTile.get(key);
+      if (there) there.push(solid); else solidsByTile.set(key, [solid]);
     }
     for (const deck of map.wild?.decks ?? []) if (deck.long > 0) {
       const reach = Math.ceil(deck.long + NEAR_DECK.past + 1), cx = Math.floor(deck.x), cz = Math.floor(deck.z);
-      for (let tz = cz - reach; tz <= cz + reach; tz++) for (let tx = cx - reach; tx <= cx + reach; tx++) { const key = this.key(tx, tz); this.bridgesByTile.set(key, [...(this.bridgesByTile.get(key) ?? []), deck]); }
+      for (let tz = cz - reach; tz <= cz + reach; tz++) for (let tx = cx - reach; tx <= cx + reach; tx++) { const key = this.key(tx, tz); bridgesByTile.set(key, [...(bridgesByTile.get(key) ?? []), deck]); }
     }
-    for (const object of objects) this.add(object);
-    for (const id of changes?.felled ?? []) this.felled.add(id);
-    for (const [chunk, low, high] of changes?.cleared ?? []) this.cleared.set(chunk, [chunk, low, high]);
+    return { rocks, sceneryByTile, solidsByTile, bridgesByTile };
   }
 
   private key(tx: number, tz: number) { return (tz + PAST) * (this.map.size + PAST * 2) + tx + PAST; }

@@ -10,7 +10,7 @@ type Spot = { readonly x: number; readonly z: number };
 /** So much stays free to each side of the middle of a path, and so far something goes for it at most, in tiles. */
 const FREE = 1, MOST = 6;
 /** Whether something this wide would stand on one of those. */
-export const onClimbPath = (land: Pick<Land, 'map'>, { x, z }: Spot, radius: number) => land.map.mountain === 'climb' && Math.min(climbPath(x, z), ...mountainPath(land.map).map(([a, b]) => Math.hypot(a - x, b - z))) - radius < FREE;
+export const onClimbPath = (land: Pick<Land, 'map'>, { x, z }: Spot, radius: number) => land.map.mountain === 'climb' && (climbPath(x, z) - radius < FREE || mountainPath(land.map).some(([a, b]) => Math.abs(a - x) < FREE + radius + 0.01 && Math.hypot(a - x, b - z) - radius < FREE));
 /** The same spot, or the closest open one beside the path. */
 export function asideOf(land: Land, at: Spot, radius: number): Spot {
   if (!onClimbPath(land, at, radius)) return at;

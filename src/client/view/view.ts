@@ -21,7 +21,7 @@ import { bridgeHigh, youAre } from './decks';
 import { hasGround, heightAt, yours } from './mountain/ground';
 import { renewComing, sendComing } from './decoded';
 import { ForestView } from './forest/forest';
-import { type Batch, bridgesNear, cullBatches, lightFrom, setLine, showLines, INK_VALUES } from './ink';
+import { type Batch, bridgesNear, cullBatches, measureShapes, lightFrom, setLine, showLines, INK_VALUES } from './ink';
 import { ValleyView, type LandView, type Walker } from './land';
 import { shareOf } from './areas/flora';
 import { ObjectsView } from './objects';
@@ -384,6 +384,8 @@ export class View {
   }
 
   /** tour: somewhere else to look and how many tiles to show, for the speed test. */
+  /** Measures the shapes of all that is there, in small steps. */
+  measures() { return measureShapes(this.scene); }
   /** Goes on with the land around where a new world begins, while the first screen covers it, and says whether all of it is there. */
   settles(): boolean { this.draw(null, performance.now(), 0, { x: this.focus.x, z: this.focus.z, tall: this.tall }); return !this.forest?.missing; }
 
