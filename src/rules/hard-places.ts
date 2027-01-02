@@ -73,8 +73,24 @@ export function pastStones(land: Pick<Land, 'map' | 'things'>, x: number, z: num
   }
   return null;
 }
-/** How hard it is there on such land: the levels that Becca gave the areas. */
-const LEVELS: { readonly [place in HardId]?: number } = { woods: 2.5, hollow: 3, giants: 4, birches: 4, brook: 4, flowers: 5, caps: 5, shelves: 5, puffs: 5, glow: 6 };
+/** How hard it is there on such land. Becca gave the areas levels from 2 to 7 when 10 was the highest, and these are the same steps on the way to 16. How strong enemies are there goes by `stepOf`. */
+const LEVELS: { readonly [place in HardId]?: number } = { woods: 2.5, hollow: 3, giants: 5, birches: 5, brook: 5, flowers: 6, caps: 6, shelves: 6, puffs: 6, glow: 8 };
+/** Levels of areas now, and what the same ground was called when 10 was the highest level. Enemies were tuned with those, so they go by them. */
+const STEPS = [[1, 1], [2.5, 2.5], [3, 3], [5, 4], [6, 5], [8, 6], [10, 7]] as const;
+/** How strong enemies are in ground of this level, from 1 at the start to 7 where it is hardest. */
+export function stepOf(level: number): number {
+  const next = STEPS.findIndex(([now]) => level <= now);
+  if (next <= 0) return next ? STEPS.at(-1)![1] : 1;
+  const [a, from] = STEPS[next - 1]!, [b, to] = STEPS[next]!;
+  return from + (to - from) * (level - a) / (b - a);
+}
+/** The level that people have for an enemy of such a step, the other way around. */
+export function levelAtStep(step: number): number {
+  const next = STEPS.findIndex(([, was]) => step <= was);
+  if (next <= 0) return next ? STEPS.at(-1)![0] : 1;
+  const [from, a] = STEPS[next - 1]!, [to, b] = STEPS[next]!;
+  return from + (to - from) * (step - a) / (b - a);
+}
 /** Whether an area is above someone's level. Where Becca gave it two levels, the lower one counts: the woods are for level 2 and 3, so 2 is enough. */
 export const isAbove = (id: HardId, level: number) => Math.floor(LEVELS[id] ?? 1) > level;
 /** Only on land with a start of its own, and past it. Elsewhere it is the distance that counts, see features/tier-spread.ts. */

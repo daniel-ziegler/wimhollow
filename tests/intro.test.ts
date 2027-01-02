@@ -3,11 +3,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { hasPlaced } from '../src/rules/features/bag';
-import { hasDone } from '../src/rules/features/did';
-import { firstPatchFor, roleNow, roleTaken } from '../src/rules/features/first-role';
+import { hasBeatenMantis, hasDone, isPastMantis } from '../src/rules/features/did';
+import { roleNow, roleTaken } from '../src/rules/features/first-role';
 import { wearAll } from '../src/rules/features/gear';
 import { guide, openTrail } from '../src/rules/features/guide';
 import { GUIDE_NOTE, hasOnlyTufts, needsImps, ownStep, ownStepNote } from '../src/rules/features/guide-steps';
+import { hasSewn } from '../src/rules/features/patchwork';
 import { allFences, holds } from '../src/rules/features/puzzle-board';
 import { CAIRN_PLACE_IDS, gardensOf, puzzlesAt } from '../src/rules/features/puzzle-places';
 import { isPatchTime, openStep } from '../src/rules/features/patch-steps';
@@ -80,8 +81,10 @@ it('gives whoever begins with the last puzzle all that a sword takes', () => {
   expect(w.adventure.bag(w.ada).golden_thimble).toBeUndefined();
   w.make('leather_boots');
   expect([w.step(), w.adventure.bag(w.ada).golden_thimble]).toEqual(['mantis', 1]);
-  w.adventure.give(w.ada, { needle: 1 }); w.wait(600);
-  expect(w.step()).toBe('sew');
+  // The Needle and the first patch came with the sword, sewn on already, and don't count as having beaten her.
+  expect([w.adventure.bag(w.ada).needle, w.adventure.bag(w.ada).ladybird, hasSewn(w.adventure, w.ada)]).toEqual([1, 1, true]);
+  isPastMantis(w.adventure, w.ada); w.wait(600);
+  expect(w.step()).toBe('done');
 }, 60_000);
 
 it('goes on after the first puzzle, and in worlds that stood at the lantern', () => {
@@ -144,8 +147,8 @@ it('teaches every patch after the trail, step by step', () => {
   for (const { id } of PATCH_STEPS) openStep(w.adventure, w.ada, id);
   w.adventure.give(w.ada, { blue_pendant: 1 });
   // The strongest wait for a high level. Shrines need real chance to find their places, which this world doesn't have, so it gets some.
-  gainXp(w.adventure, w.ada, xpUpTo(10), 'fight');
-  for (let i = 0; i < 9; i++) w.adventure.add('shrine', w.ada.x, w.ada.z, { name: `test-${i}` });
+  gainXp(w.adventure, w.ada, xpUpTo(MOST_LEVEL), 'fight');
+  for (let i = 0; i < MOST_LEVEL - 1; i++) w.adventure.add('shrine', w.ada.x, w.ada.z, { name: `test-${i}` });
   for (const { id, x, z } of w.adventure.thingsOf('shrine')) { w.adventure.moveTo(w.ada, x + 1.5, z); w.ask('levels', { shrine: id }); }
   expect(levelOf(w.adventure, w.ada)).toBeGreaterThanOrEqual(Math.max(...Object.values(FROM_LEVEL)));
   for (let i = 0; i < 3000; i++) trickle(w.adventure, w.ada);
@@ -205,9 +208,10 @@ it('never leaves anyone without a first weapon, and brings the patch of each tha
   again.ask('firstRole', { choose: 'supporter' }); again.ask('firstRole', { choose: 'protector' }); again.wait(600);
   expect([again.step(), roleTaken(adventure, ada), has('bloom_staff'), has('acorn_shield')]).toEqual(['imps', 'supporter', 1, 0]);
   expect(roleNow(adventure, ada)).toBe('supporter');
-  expect(firstPatchFor(adventure, ada)).toBe('supporter');
-  // What comes along with a second weapon waits for the needle and until they wear it, and comes once.
-  again.make('acorn_shield'); wearAll(adventure, ada, { weapon: 'acorn_shield' }); again.wait(1200); expect(has('turtle')).toBe(0);
-  adventure.give(ada, { needle: 1 }); again.wait(1200); expect(has('turtle')).toBe(1);
-  wearAll(adventure, ada, { weapon: 'bloom_staff' }); again.wait(1200); wearAll(adventure, ada, { weapon: 'acorn_shield' }); again.wait(1200); expect([has('turtle'), has('healing_patch')]).toEqual([1, 0]);
+  // Its patch is sewn on right away, once, also for whoever comes back or takes it off.
+  expect([has('needle'), has('healing_patch'), hasSewn(adventure, ada), hasBeatenMantis(adventure, ada)]).toEqual([1, 1, true, false]);
+  // What comes along with a second weapon waits until they wear it, and comes once.
+  again.make('acorn_shield'); again.wait(1200); expect(has('turtle')).toBe(0);
+  wearAll(adventure, ada, { weapon: 'acorn_shield' }); again.wait(1200); expect(has('turtle')).toBe(1);
+  wearAll(adventure, ada, { weapon: 'bloom_staff' }); again.wait(1200); wearAll(adventure, ada, { weapon: 'acorn_shield' }); again.wait(1200); expect([has('turtle'), has('healing_patch'), has('needle')]).toEqual([1, 1, 1]);
 });

@@ -1,5 +1,5 @@
 // The maps that lead to weapons: which puzzle or late boss teaches which one, where that is, and what its map costs. features/weapon-maps.ts sells them and features/teaching.ts teaches by this list.
-// Only on the divided land, where every puzzle is each person's own. One material goes into all maps, with one find of the area that the weapon itself doesn't need. From level 7 on that is the treasure of its land, which the big camps give (features/camp-grounds/treasures.ts).
+// Only on the divided land, where every puzzle is each person's own. One material goes into all maps, with one find of the area that the weapon itself doesn't need. From level 10 on that is the treasure of its land, which the big camps give (features/camp-grounds/treasures.ts).
 import type { AreaId } from './areas-map';
 import { entranceOf, type CampSite } from './camps-land';
 import { climbAt, type ClimbId } from './climb';
@@ -45,7 +45,7 @@ interface PuzzleMap extends Sold { readonly biome: BiomeId; readonly puzzle: Puz
 interface BossMap extends Sold { readonly boss: LateKind; readonly biome?: undefined; readonly puzzle?: undefined }
 export type WeaponMap = PuzzleMap | BossMap;
 const at = (level: number, biome: BiomeId, puzzle: PuzzlePlace, find: Items): WeaponMap => ({ biome, puzzle, needs: [biome], price: { ...PAPER, ...find }, level });
-const beats = (boss: LateKind, needs: readonly BiomeId[], find: Items): WeaponMap => ({ boss, needs, price: { ...PAPER, ...find }, level: 10 });
+const beats = (boss: LateKind, needs: readonly BiomeId[], find: Items): WeaponMap => ({ boss, needs, price: { ...PAPER, ...find }, level: 16 });
 /**
  * One for each area but the Giant Flowers, and two in the Glowing Deeps and the Puffball Field. Only gear belongs here, because Tobias wants it so: weapons, the Clover Boots, the Ember Clogs, and the Rose Quartz Binding, which makes a weapon better. Patches have their own ways (patch-ways.ts). Each recipe makes the item of the same name. The first number is the character level.
  * People have to have been to the area, and nothing else: the far areas keep the strong weapons. The level is the one of the area (`LEVELS` in hard-places.ts, `CLIMB_AREAS` in climb.ts), or of what the weapon is made of.
@@ -57,23 +57,23 @@ const MAPS = {
   acorn_maul: at(1, 'brook', 'garden15', { dewberry: 3 }),
   greatsword: at(1, 'giants', 'garden13', { acorn_squash: 2 }),
   willow_bow: at(3, 'birches', 'garden9', { unicorn_carrot: 2 }),
-  storm_staff: at(5, 'caps', 'garden8', { wobble_stone: 2 }),
-  clover_boots: at(5, 'shelves', 'garden11', { heartbeet: 2 }),
+  storm_staff: at(6, 'caps', 'garden8', { wobble_stone: 2 }),
+  clover_boots: at(6, 'shelves', 'garden11', { heartbeet: 2 }),
   // The last of the three piles there.
-  silver_shield: at(5, 'puffs', 'cairns5:2', { bilberry: 2 }),
+  silver_shield: at(6, 'puffs', 'cairns5:2', { bilberry: 2 }),
   // The second pile there. Its level is that of rose quartz and not of the area.
-  emberwood_crossbow: at(8, 'puffs', 'cairns5:1', { whirl_eye: 1 }),
-  frostfang: at(5, 'foot', 'garden20', { edelweiss: 2 }),
-  ramhorn_bow: at(5, 'larch', 'garden10', { cloudberry: 3 }),
-  cloud_staff: at(6, 'firs', 'garden21', { horn_chip: 1 }),
-  edelweiss_spear: at(6, 'lake', 'garden14', { cloud_wool: 2 }),
-  bellringer: at(7, 'peaks', 'garden12', { mountain_heart: 1 }),
+  emberwood_crossbow: at(11, 'puffs', 'cairns5:1', { whirl_eye: 1 }),
+  frostfang: at(6, 'foot', 'garden20', { edelweiss: 2 }),
+  ramhorn_bow: at(6, 'larch', 'garden10', { cloudberry: 3 }),
+  cloud_staff: at(8, 'firs', 'garden21', { horn_chip: 1 }),
+  edelweiss_spear: at(8, 'lake', 'garden14', { cloud_wool: 2 }),
+  bellringer: at(10, 'peaks', 'garden12', { mountain_heart: 1 }),
   // What ember wood is for, besides the last pickaxe. Its level is that of the wood and not of the area: nobody has an axe for it much earlier.
-  ember_clogs: at(8, 'glow', 'cairns3:2', { whirl_eye: 1 }),
+  ember_clogs: at(11, 'glow', 'cairns3:2', { whirl_eye: 1 }),
   // The last pile at the same place, with the same wood. It is the one endgame weapon that no boss teaches, so that everyone has something to go to the late bosses with.
-  emberwood_greatbow: at(9, 'glow', 'cairns3:3', { whirl_eye: 1 }),
+  emberwood_greatbow: at(13, 'glow', 'cairns3:3', { whirl_eye: 1 }),
   // What rose quartz and golden wood are for. It comes before the late bosses.
-  rose_binding: at(9, 'crystal', 'cairns4:0', { mountain_heart: 1 }),
+  rose_binding: at(13, 'crystal', 'cairns4:0', { mountain_heart: 1 }),
   // The late bosses teach these. Two from the same boss come with one map.
   nightglass_halberd: beats('knightshift', ['westdoor'], { golden_mane: 1 }),
   // The Moonwood Harp.

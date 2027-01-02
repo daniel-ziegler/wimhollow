@@ -11,7 +11,7 @@ import { RARE_KINDS, type RareKind } from './rares';
 import { hasStorm } from './tower';
 
 /** From this level on. At the last one the bosses behind the storm doors are what to do. */
-const FROM = 8;
+const FROM = 11;
 export interface RareNews { /** Which ones somebody has beaten since nightfall. */ readonly beaten: readonly RareKind[]; readonly next?: { readonly kind: RareKind; readonly biome: BiomeId; readonly x: number; readonly z: number } }
 
 /** Which one this person could hunt now, or null for whoever has something else to do. Nobody is sent alone: good simulated players won a third of those fights or fewer (`balance:lone` with these kinds, level 7 and level 10 gear), and two won all but one of 72. Somebody alone gets a camp to clear instead (camp-hunt.ts). */

@@ -1,6 +1,7 @@
 // Your XP and level, and which shrines you have used, as the rules last told this browser.
 // view/features/levels.ts draws the shrines, ui/features/levels.ts has the bar and the words, and the small map shows their signs.
 import { levelThere } from '../rules/hard-places';
+import { isSpent } from '../rules/shrine-turns';
 import { MOST_LEVEL, xpFor, xpUpTo, type LevelNews } from '../rules/features/levels';
 import type { Thing } from '../rules/things';
 import { isExplored } from './explored';
@@ -11,7 +12,8 @@ const all = new WeakMap<Game, Told>(), NOTHING: Told = { xp: 0, used: new Set() 
 export const hearLevels = (game: Game, { xp, used }: LevelNews) => { all.set(game, { xp, used: new Set(used) }); };
 const told = (game: Game) => all.get(game) ?? NOTHING;
 
-export const hasUsed = (game: Game, shrine: Thing) => told(game).used.has(String(shrine.state.name));
+/** Whether you have leveled up there and have to go to the others first. */
+export const hasUsed = (game: Game, shrine: Thing) => isSpent(told(game).used, [...game.land.ofKind('shrine')].map(s => String(s.state.name)), String(shrine.state.name));
 /** How far someone is from a shrine, and more where it stands among enemies too strong for their level: as if each level past the next one were this many tiles. */
 const TOO_HARD = 150;
 function farTo(game: Game, shrine: Thing): number {
@@ -47,7 +49,7 @@ export interface Standing {
   level: number;
   /** The XP toward the next level, how much that takes, and how many levels are waiting for a shrine. */
   have: number; needs: number; ready: number;
-  /** You have used every shrine there is. XP goes on collecting for later ones. */
+  /** You have the highest level, or there are no shrines here. XP goes on collecting. */
   top: boolean;
 }
 /** On the page for trying fights there are no shrines, so there you begin at level 4 and go up by yourself, to see the XP move. */
@@ -59,9 +61,8 @@ export function standingOf(game: Game): Standing {
     return { level, have: xp - xpUpTo(level), needs: xpFor(level), ready: 0, top: false };
   }
   const { xp, used } = told(game), level = Math.min(MOST_LEVEL, 1 + used.size);
-  let ready = 0, left = 0;
-  for (const thing of game.land.ofKind('shrine')) if (!hasUsed(game, thing)) left++;
-  const most = Math.min(MOST_LEVEL, level + left);
+  let ready = 0, most = level;
+  for (const _ of game.land.ofKind('shrine')) { most = MOST_LEVEL; break; }
   while (level + ready < most && xp >= xpUpTo(level + ready + 1)) ready++;
   return { level, have: xp - xpUpTo(level), needs: xpFor(level), ready, top: level === most };
 }

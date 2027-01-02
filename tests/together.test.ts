@@ -100,7 +100,7 @@ it('lets nobody have what others solved or learned, until they beat the Seamanti
   again.goToHer(1); w.wait(1000);
   expect(w.mantis.act).not.toBe('home');
   w.wait(3000); w.beat(ben.me);
-  expect([again.step(), ben.step()]).toEqual(['sew', 'sew']);
+  expect([again.step(), ben.step()]).toEqual(['done', 'done']);
   // Each has the patch for the weapon they fight with, and how to make it.
   for (const one of [again, ben]) { const { first } = ROLES[roleNow(w.adventure, one.me)]; expect([isOnOwn(w.adventure, one.me), one.knows().has(first), w.adventure.bag(one.me)[first]]).toEqual([false, true, 1]); }
   // From here on they share.
@@ -130,9 +130,9 @@ it('lets nobody have what others solved or learned, until they beat the Seamanti
   cat.goToHer(); w.wait(4000);
   expect([w.mantis.act !== 'home', w.mantis.full]).toEqual([true, MANTIS.health]);
   w.beat(cat.me);
-  expect([cat.step(), cat.sees('even-1'), cat.knows().has('canoe')]).toEqual(['sew', true, true]);
+  expect([cat.step(), cat.sees('even-1'), cat.knows().has('canoe')]).toEqual(['done', true, true]);
   w.wait(500);
-  expect([...cat.knows()].filter(id => isPatch(RECIPES[id].makes))).toEqual([ROLES[roleNow(w.adventure, cat.me)].first]);
+  expect([...cat.knows()].filter(id => isPatch(RECIPES[id].makes))).toEqual([ROLES[roleNow(w.adventure, cat.me)].first, 'cloth_heart']);
 }, 240_000);
 
 it('ends her whole chain of slashes when a shield stuns her in the middle of it', () => {

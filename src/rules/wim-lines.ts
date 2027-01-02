@@ -119,7 +119,7 @@ export const WIM_LINES = {
   'now.puzzles': now('the puzzles that are left', 'A few puzzles are still unfinished. Doesn’t that itch?'),
   'now.watch': now('to beat Brightbeard, behind the storm door in the west', 'There’s an old man out west with a very big beard. He wants to fight everybody. Just for fun. Bring friends, and a shield!'),
   'now.lamps': now('to beat the Pandragon, behind the storm door in the south', 'Everything tasty keeps disappearing down south. Something in there must be very hungry. Don’t go alone! A shield helps.'),
-  'now.stronger': now('to reach level 10, before the two bosses behind the storm doors', 'Those doors can wait. Let’s get you brighter first. Camps are good for that, and the high mountain!'),
+  'now.stronger': now('to reach the highest level, before the two bosses behind the storm doors', 'Those doors can wait. Let’s get you brighter first. Camps are good for that, and the high mountain!'),
   'now.rare': now('to hunt a rare enemy, which is in another area every night', 'Something rare is out there. It moves house every night. So picky.'),
   'now.camp': now('to clear an enemy camp', 'A whole camp of them! It fills up again every night. Bring a friend and there’s more for everyone.'),
   'now.midnight': now('to face the Seamantis again', 'She’s awake again. She has you in her silk now. Lots of you. So bring lots of friends, and a shield!'),

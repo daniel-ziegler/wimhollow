@@ -70,7 +70,7 @@ export function priceOf(id: WaystoneId): Items {
 }
 
 /** Whoever falls in ground without a stone, such as the woods, doesn't wake in one that is this many levels harder. */
-const HARDER = 1.6;
+const HARDER = 2.1;
 /** This close to one no enemy notices anybody who hasn't fought it, in tiles. People wake up within it. */
 const CALM = 6;
 export const isAtWaystone = (land: Pick<Land, 'ofKind'>, at: Spot): boolean => { for (const stone of land.ofKind('waystone')) if (far(stone, at) < CALM) return true; return false; };

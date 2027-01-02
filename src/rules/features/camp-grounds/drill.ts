@@ -3,7 +3,7 @@ import { FRONT, type Camp, type OnStage } from './stage';
 /** No rule of its own, like The Totterstacks: three yards of imps, each in a tight group and stronger than the one before. */
 export const drill: Camp = {
   idea: 'Three yards where imps train, each group stronger than the one before.',
-  name: 'The Boot Camp', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'hard',
+  name: 'The Boot Camp', people: 'Three or four', size: 'medium', group: 4, level: 10, kind: 'hard',
   line: 'Imps train here from morning to night. The new ones practise in the first yard, the good ones in the second, and up the steps the drill master has the best of them around. They stay close together, so keep them busy, stop the one who heals and take one yard at a time.',
   gives: { blue_silk: 4 }, rare: true,
   build(s: OnStage) {

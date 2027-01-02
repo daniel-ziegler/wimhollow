@@ -110,7 +110,7 @@ function startSewing(adventure: Adventure, player: Player) {
  * along: from this level on they bring one now and then while puzzles are left too, because nothing new came for hours to whoever left out a single one.
  * late: from this level on only the strongest are left, so the fewer there are, the longer each takes. They all came within minutes before.
  */
-const TRICKLE = { every: 10, along: { level: 4, every: 20 }, late: { level: 8, over: 300, most: 80 } } as const;
+const TRICKLE = { every: 10, along: { level: 5, every: 20 }, late: { level: 11, over: 300, most: 80 } } as const;
 const beaten = new WeakMap<Player, number>();
 /** How many they have beaten since their last one, written down at every tenth, so that whoever plays in short visits gets there too. */
 const beatenNote = (key: string) => `teaches:beaten:${key}`;

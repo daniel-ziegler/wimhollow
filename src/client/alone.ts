@@ -69,11 +69,13 @@ import { boardWith } from '../rules/features/build';
 import { lay, liftPockets, replace, respot } from '../rules/features/patchwork';
 import { useTouch } from '../rules/patch-touch';
 import { GEAR_LOOK } from './ui/gear-moments';
-import { useTricks } from '../rules/element-tricks';
+import { trickBoard, TRICKS, useTricks } from '../rules/element-tricks';
 import { usePowers } from '../rules/features/powers';
 import { POWERS } from '../rules/powers';
 import { usePendants } from '../rules/features/tank-pendants';
 import { RADIANT_BOARD, TANK, useAreas, useBuilds, useCat, WHOLE_BOARDS, useEdge, useHearts, useIdeas, useRadiant, useTank } from '../rules/tank-trial';
+import { NEW } from '../rules/new-board';
+import { startNewBoard } from '../rules/features/new-board';
 import { isPlacesOn } from '../rules/patch-places';
 import { isSpotsOn } from '../rules/patch-spots';
 import { askedOf, beLevel, fightBetween, isWay, keepTryingBetween, layWay, prepareBetween } from '../rules/features/between-try';
@@ -81,7 +83,7 @@ import { endToad, hitToad, nearlyBeaten, toadOf, wakeToad } from '../rules/featu
 import type { ThingKind } from '../rules/things';
 import { World, type Player } from '../rules/world';
 import { Helpers } from './helpers';
-import { wearKit } from './allies/kits';
+import { kitFor, wearKit } from './allies/kits';
 import { feelAs, groupOf, type Group } from './allies/roles';
 import { usual } from './pace';
 import { thinkHere } from './think';
@@ -111,10 +113,12 @@ const LADDERS = TEST !== null && query.has('ladders');
 /** What gear does, told by moment, on trial (ui/gear-moments.ts). */
 if (TEST !== null && query.has('moments')) GEAR_LOOK.on = true;
 /** A tank whose Turtle goes off, on trial (rules/tank-trial.ts). */
-if (TEST !== null && query.has('tank')) { useTank(); if (query.get('tank') === 'radiant') useRadiant(); if (query.get('tank') === 'cat') useCat(); if (query.get('tank') === 'pendants') usePendants(); if (query.get('tank') === 'tricks') useTricks(); if (query.get('tank') === 'edge') useEdge(); if (query.get('tank') === 'hearts') useHearts(); if (query.get('tank') === 'ideas') useIdeas(); if (query.get('tank') === 'areas' || query.get('tank') === 'builds') { useCat(); useAreas(); } if (query.get('tank') === 'builds') useBuilds(); }
+if (TEST !== null && query.has('tank')) { useTank(); if (query.get('tank') === 'radiant') useRadiant(); if (query.get('tank') === 'cat') useCat(); if (query.get('tank') === 'pendants') usePendants(); if (query.get('tank') === 'tricks') useTricks(query.get('trick')); if (query.get('tank') === 'edge') useEdge(); if (query.get('tank') === 'hearts') useHearts(); if (query.get('tank') === 'ideas') useIdeas(); if (query.get('tank') === 'areas' || query.get('tank') === 'builds') { useCat(); useAreas(); } if (query.get('tank') === 'builds') useBuilds(); }
 if (LADDERS || TEST !== null && query.has('touch')) useTouch();
 /** One strong ability for each pendant, on trial (rules/powers.ts). */
 if (TEST !== null && query.has('powers')) usePowers();
+/** The patchwork with few rules, on trial (rules/new-board.ts). */
+if (TEST !== null && query.has('newboard')) startNewBoard();
 const HUNT = TRY.includes('show=hunt'), FROM = HUNT ? HUNT_STAGE : TRY.includes('show=maps') ? 'shrine' : isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
 /** The camps on islands of their own, and the one that it begins at. */
 const CAMPS = TRY.includes('show=camps'), FIRST_CAMP = [/isle=(\w+)/.exec(TRY)?.[1]].find(isIsle) ?? IN_ORDER[0]!;
@@ -357,7 +361,7 @@ export class Alone {
   private plays: Group | null = null; private wears: number | null = null;
   /** On the page of the camps everyone wears what people have at the level that a camp is meant for. Only when that changes, so that what somebody sews there themselves stays. */
   private kitted(isle: IsleId) {
-    const { adventure, you } = this, level = CAMPS_OF[isle].level === 9 ? 10 : CAMPS_OF[isle].level, role = this.plays?.mine ?? 'damage';
+    const { adventure, you } = this, level = kitFor(CAMPS_OF[isle].level), role = this.plays?.mine ?? 'damage';
     if (!adventure || this.wears === level || this.plays?.gear === 'first') return;
     this.wears = level; wearKit(adventure, you, role === 'tank' ? 'Tank' : role === 'healer' ? 'Healer' : 'Sword', level);
     // The page for damage numbers needs many quick hits.
@@ -381,7 +385,7 @@ export class Alone {
   /** Friends for the page with three whole boards, each with another one. */
   private builders(count: number) {
     const { adventure, helpers } = this; if (!adventure || !helpers) return;
-    const boards = [WHOLE_BOARDS.star_lantern, WHOLE_BOARDS.candle, WHOLE_BOARDS.black_cat]; let friend = 0;
+    /** For the elements on trial a friend has no patches, so that what your light gives them stands out. */ const boards = TRICKS.on ? [{ good: trickBoard('shadow', 'moonsliver', false).filter(([item]) => item !== 'shadow_patch') }] : [WHOLE_BOARDS.star_lantern, WHOLE_BOARDS.candle, WHOLE_BOARDS.black_cat]; let friend = 0;
     helpers.practice = false;
     helpers.hunts = player => {
       adventure.joined(player);
@@ -444,12 +448,12 @@ export class Alone {
         else if ((BETWEEN || FEEL) && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.sees === 'boolean') this.adventure?.news('bag', { opens: m.ask.sees ? 'board' : 'none' }, you);
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && 'between' in m.ask) { const asked = askedOf(m.ask.between); if (this.adventure && this.helpers && asked) { this.helpers.set(asked.tank && asked.fight ? 1 : 0); fightBetween(this.adventure, you, asked); } }
         else if (CHECKS_SPEED && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.fighters === 'number') this.fighters(m.ask.fighters);
-        else if (TANK.builds && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') this.builders(m.ask.friends);
-        else if ((FEEL || POWERS.on) && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = m.ask.fights !== true; this.helpers.runs = m.ask.runs === true; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
+        else if ((TANK.builds || TRICKS.on) && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') this.builders(m.ask.friends);
+        else if ((FEEL || POWERS.on) && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = m.ask.fights !== true; this.helpers.runs = m.ask.runs === true; this.helpers.close = TRICKS.on; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
         else if ((FEEL || TANK.on) && m.t === 'ask' && m.feature === 'testing' && isPlacesOn(m.ask.places)) { if (this.adventure) replace(this.adventure, you, m.ask.places); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && isSpotsOn(m.ask.spots)) { if (this.adventure) respot(this.adventure, you, m.ask.spots); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'feel' in m.ask) { const feel = feelOf(m.ask.feel); if (this.adventure && feel) wearFeel(this.adventure, you, feel, Array.isArray(m.ask.bare) ? m.ask.bare.filter(isWearSlot) : []); }
-        else if ((FEEL || TANK.on || POWERS.on) && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only, crowd.half); }
+        else if ((FEEL || TANK.on || POWERS.on || NEW.on) && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only, crowd.half); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && setsOff(m.ask.setsOff)) { if (this.adventure) setOff(this.adventure, you, m.ask.setsOff); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'aggro' in m.ask) { if (this.adventure) stageAggro(this.adventure, you, isAggro(m.ask.aggro) ? m.ask.aggro : null); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'spawn' in m.ask) { const comer = comerOf(m.ask.spawn); if (comer) this.situation?.add(comer); }

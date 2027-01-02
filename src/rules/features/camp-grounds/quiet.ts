@@ -20,7 +20,7 @@ const HORDE = [['imp', 'scrapper'], ['imp', 'grunt'], ['imp', 'veteran'], ['nett
 
 export const quiet: Camp = {
   idea: 'The alarm brings a horde. Beat them faster than they come.',
-  name: 'The Too-Quiet Camp', people: 'Two or more', size: 'medium', group: 4, level: 5, kind: 'struggle',
+  name: 'The Too-Quiet Camp', people: 'Two or more', size: 'medium', group: 4, level: 6, kind: 'struggle',
   line: 'The soup is hot, the washing is out, a locked chest stands in the middle, and only one of them is up: the watchman, who has the key. Once he sees you he beats the drum, and the gate falls shut. For a minute and a half they come out of the huts one after the other, always equally fast, whatever you do. Beat them quickly and there are never many. Be slow, and they bury you.',
   gives: { blue_silk: 3 },
   build(s: OnStage) {

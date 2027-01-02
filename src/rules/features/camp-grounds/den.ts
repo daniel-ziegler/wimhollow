@@ -2,7 +2,7 @@ import { FRONT, type Camp, type OnStage } from './stage';
 
 export const den: Camp = {
   idea: 'Choose a side. Whoever you pass by comes when their mother calls.',
-  name: 'The Bramble Den', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'hard',
+  name: 'The Bramble Den', people: 'Three or four', size: 'medium', group: 4, level: 10, kind: 'hard',
   line: 'A family of thistle cubs lives between these rocks. The small ones play at the waterhole. From there one way goes up to the ledge at the left, where the others lie in the sun, and one through the dry grass at the right, where not every thistle is one. Both end below the cave, and their mother is at home. When she is hurt she calls the family, so whoever you left behind you comes too, and her strongest with them. Beat them group by group, and hardly anybody is left to call.',
   gives: { blue_silk: 3 },
   build(s: OnStage) {
