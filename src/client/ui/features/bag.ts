@@ -1590,6 +1590,7 @@ export const bag: StartScreen = app => {
 
   return {
     // Where the window fills the screen, nobody sees where they go.
+    strays() { const at = open ? chest() ?? (benchAt === null ? undefined : game.land.things.get(benchAt)) : undefined; return at ? farToUse(at, game.position) : null; },
     still: () => open && (!windowed() && !belowChest() ? true : chest() || benchAt !== null ? 'near' : 'roams'),
     welcome() { onTrail = AGAIN; fills = false; trailAt = performance.now() + 1500; lay(NO_SLOTS); made = null; before = null; beforeMine = {}; unseen.clear(); newItems.clear(); settled = performance.now() + SETTLES_MS; chosen = []; placed = null; hand = loose = back = null; told = ''; handed = false; waits = null; old = null; known = new Set(game.recipes); news = []; solved = null; gifts = []; cards = []; gift.hide(); card.hide(); moments.clear(); drop(); landed = null; app.hold(null); show(false); },
     changed() {

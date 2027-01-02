@@ -725,7 +725,7 @@ function picture() {
   });
   // Not every picture has a step.
   if (steps) walks = moves > 0;
-  seeThrough.frame(now, walks && !!footing && !!game.me, () => { const { x, z } = game.me!.shown; return view.onScreen({ x, y: 0.7, z }); });
+  seeThrough.frame(now, walks && !!footing && !!game.me, () => adventuring?.strays ?? null, () => { const { x, z } = game.me!.shown; return view.onScreen({ x, y: 0.7, z }); });
   speedCheck?.frame(now, online && loaded);
   view.objects.preview(preview());
   if (loaded) hover?.point(now);
