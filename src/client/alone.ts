@@ -67,6 +67,7 @@ import type { NewWorld } from '../server/new-world';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { replace, respot } from '../rules/features/patchwork';
 import { useTouch } from '../rules/patch-touch';
+import { usePendants } from '../rules/features/tank-pendants';
 import { TANK, useCat, useRadiant, useTank } from '../rules/tank-trial';
 import { isPlacesOn } from '../rules/patch-places';
 import { isSpotsOn } from '../rules/patch-spots';
@@ -103,7 +104,7 @@ const NIGHT = TRY.includes('show=night');
 const LADDERS = TEST !== null && query.has('ladders');
 /** Patches help everything they touch, on trial (rules/patch-touch.ts). */
 /** A tank whose Turtle goes off, on trial (rules/tank-trial.ts). */
-if (TEST !== null && query.has('tank')) { useTank(); if (query.get('tank') === 'radiant') useRadiant(); if (query.get('tank') === 'cat') useCat(); }
+if (TEST !== null && query.has('tank')) { useTank(); if (query.get('tank') === 'radiant') useRadiant(); if (query.get('tank') === 'cat') useCat(); if (query.get('tank') === 'pendants') usePendants(); }
 if (LADDERS || TEST !== null && query.has('touch')) useTouch();
 const HUNT = TRY.includes('show=hunt'), FROM = HUNT ? HUNT_STAGE : TRY.includes('show=maps') ? 'shrine' : isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
 /** The camps on islands of their own, and the one that it begins at. */

@@ -40,6 +40,17 @@ export function givePlate(adventure: Adventure, player: Player, part: number) {
   const has = of(player);
   has.came = adventure.now; has.given = Math.max(has.given, part); has.plates = Math.min(TOUGH.plates.most, has.plates + 1); tell(adventure, player);
 }
+/** How many they have. */
+export const platesOf = (player: Player): number => all.get(player)?.plates ?? 0;
+/** One breaks without a hit (tank-pendants.ts). False if there is none. */
+export function breakPlate(adventure: Adventure, player: Player): boolean {
+  const has = of(player);
+  if (!has.plates) return false;
+  if (!--has.plates) has.given = 0;
+  tell(adventure, player, true);
+  for (const heard of BROKE) heard(adventure, player);
+  return true;
+}
 HURTS.push((adventure, player, damage) => {
   const has = of(player), part = has.plates ? Math.max(has.given, buildOf(adventure, player).slots.weapon?.plates ?? 0) : 0;
   if (!part || damage <= 0) return damage;
