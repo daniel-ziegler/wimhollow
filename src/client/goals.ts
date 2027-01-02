@@ -722,7 +722,7 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
     chest: () => (!bag.storage_chest ? craft('Craft a storage chest', 'storage_chest') : now === 'chest' && !firstRoom.room ? room() : { text: 'Put your storage chest in your room', names: { 'storage chest': 'storage_chest' }, places: () => (firstRoom.room ? [{ ...firstRoom.room, wide: 1.6, ...STARS }] : []), line: 'go.put' }),
     garden3: () => ({ ...solve('glen', atOld(game, 'glen'), 'Solve the puzzle farther along the path', 'new.garden3'), places: () => garden('glen') }),
     sword: () => craft('Craft a Wooden Sword', 'thorn_sword'),
-    imps: () => ({ text: 'Beat thistle imps and collect their tufts', names: { tufts: 'thistle_tuft' }, count: `${Math.min(TUFTS, bag.thistle_tuft ?? 0)}/${TUFTS}`, places: imps, line: 'go.imps' }),
+    imps: () => ({ text: 'Beat thistle imps and collect their tufts', names: { tufts: 'thistle_tuft' }, ...((bag.thistle_tuft ?? 0) < TUFTS && { count: `${bag.thistle_tuft ?? 0}/${TUFTS}` }), places: imps, line: 'go.imps' }),
     boots: () => craft('Craft Woven Boots', 'leather_boots'),
     mantis: () => {
       const at = map.mantis, waits = now === 'mantis' && fightOf(game).boss?.resting !== false ? TOLD.get(game)?.waits : undefined;

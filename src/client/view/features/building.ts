@@ -1,6 +1,8 @@
 // Floors on the tiles, walls and doors on the lines between them, and what the wand would do.
 import * as THREE from 'three';
 import { STONE_SHAPES } from '../../../rules/features/building';
+import type { RoofSwap } from '../../../rules/features/building-plan';
+import type { Spot } from '../../../rules/spots';
 import { thingInfo, type Thing, type ThingKind, type ThingState } from '../../../rules/things';
 import { endsOf, formOf, waysOf, type Form } from '../../../rules/wall-forms';
 import { wand, type Built } from '../../building';
@@ -126,6 +128,16 @@ function live(game: Game): Scene {
     lastRoof = { tile: asked, at: now, word: roofWord(new Roofs(roofs, cutsOf(game.land.things.values(), roofs)), tile) + ':' + walled(tile) };
     return lastRoof.word;
   };
+  /** A whole roof as another kind, around its middle. Made again only when something about it changes. */
+  let swapped: { word: string; shape: THREE.BufferGeometry; at: Spot } | null = null;
+  const roofAs = ({ all, changes }: RoofSwap): NonNullable<typeof swapped> => {
+    const word = `${game.land.things.size} ${all.map(t => `${t.id}${JSON.stringify(t.state)}`).join()} ${JSON.stringify(changes[0]?.state)} ${changes.map(({ thing, state }) => `${thing.id}.${state.turn}`).join()}`;
+    if (swapped?.word === word) return swapped;
+    swapped?.shape.dispose();
+    const to = new Map(changes.map(({ thing, state }) => [thing, { ...thing, state: { ...thing.state, ...state } }])), tiles = all.map(t => to.get(t) ?? t), others = [...game.land.ofKind('roof')].filter(t => !roofsPast.has(t) && !all.includes(t)), every = [...others, ...tiles], roofs = new Roofs(every, cutsOf(game.land.things.values(), every));
+    const at = { x: all.reduce((sum, t) => sum + t.x, 0) / all.length, z: all.reduce((sum, t) => sum + t.z, 0) / all.length };
+    return swapped = { word, at, shape: join(tiles.map(t => put(roofShape(skinOf(t), `${roofWord(roofs, t)}:${walled(t)}`).clone(), [t.x - at.x, 0, t.z - at.z], [0, (Number(t.state.turn) || 0) * QUARTER, 0]))) };
+  };
   /** The ground that a puzzle keeps free, through whatever stands on it. */
   const line = new THREE.MeshBasicMaterial({ color: COLORS.refused, transparent: true, opacity: 0.75, depthTest: false, depthWrite: false }), fill = new THREE.MeshBasicMaterial({ color: COLORS.refused, transparent: true, opacity: 0.12, depthTest: false, depthWrite: false });
   const closed = new THREE.Group(); closed.visible = false; group.add(closed);
@@ -166,7 +178,16 @@ function live(game: Game): Scene {
       const { aim } = wand;
       ghost.visible = aim !== null && !('done' in aim && aim.done);
       tile.visible = ghost.visible && aim !== null && ('take' in aim ? aim.take.kind : aim.build) === 'floor';
-      if (aim) {
+      if (aim && 'build' in aim && aim.swap) {
+        if (ghost.visible) {
+          const { shape, at } = roofAs(aim.swap), { tile: { x, z, state } } = aim.swap;
+          behind.geometry = ghost.geometry = shape;
+          ghost.position.set(at.x, groundAt(x, z) + baseOf({ kind: 'roof', x, z, state }) - yours.lift + 0.04, at.z); ghost.rotation.y = 0; ghost.scale.set(1.01, 1, 1.01);
+          const color = aim.allowed ? COLORS.teals[3] : COLORS.stones[3];
+          paint.color.set(color); (veiled.uniforms.uColor!.value as THREE.Color).set(color);
+          paint.opacity = (aim.allowed ? 0.5 : 0.4) + Math.sin(now / 260) * 0.08;
+        }
+      } else if (aim) {
         const taking = 'take' in aim, kind = taking ? aim.take.kind : aim.build, { x, z } = taking ? aim.take : aim.plan;
         const state: ThingState = taking ? aim.take.state : { turn: aim.plan.turn ?? 0, form: aim.plan.form ?? 0, ...aim.finish, ...(kind === 'stairs' && { tall: true }), story: aim.story }, form = formOf(state), style = styleOf(state), skin = skinOf({ kind, state });
         // A slanting piece of two halves (client/long-walls.ts). off: how far the other one is along the first.

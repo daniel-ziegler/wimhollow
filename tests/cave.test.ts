@@ -111,6 +111,25 @@ it('comes up where its solved puzzle sank, and teaches once, inside', () => {
   expect(adventure.thingsOf('garden').filter(t => t.state.board === old.id).map(t => of(s, t).cave)).toEqual([CAVE.left]);
 }, 60_000);
 
+it('nothing harms somebody from solving a puzzle until its cave is gone, and whoever falls elsewhere in between finds the cave open later', () => {
+  const s = started('old-puzzle'), { adventure, you, wait } = s, { old, thing } = plans(s, 'cairns2'), mine = () => of(s, thing).cave;
+  const hurts = () => hurtPlayer(adventure, you, 1, 0);
+  solve(s, 'cairns2'); wait(2500);
+  expect([of(s, thing).solved, hurts()]).toEqual([true, false]);
+  // They walk off and lose their last heart while it sinks.
+  adventure.moveTo(you, old.x + 25, old.z); wait(200); hurtPlayer(adventure, you, 9999, 0);
+  wait(TIMES.stays + TIMES.sinks + TIMES.rises + 30_000);
+  expect(mine()).toBe(CAVE.open);
+  const { x, z } = at(old, 0, 3.6); adventure.moveTo(you, x, z); wait(200);
+  expect([wayIn(s.land, you, old), hurts()]).toEqual([true, false]);
+  readIn(s, old); wait(TIMES.whirls + 300);
+  expect([mine(), hurts()]).toEqual([CAVE.given, false]);
+  adventure.moveTo(you, x, z); wait(200);
+  expect([mine(), hurts()]).toEqual([CAVE.goes, false]);
+  wait(TIMES.goes + 300);
+  expect([mine(), hurts()]).toEqual([CAVE.left, true]);
+}, 60_000);
+
 it('every puzzle has a sign that people can reach and room for its cave', () => {
   const s = started('cave'), { adventure, land } = s, all = oldPuzzles(adventure);
   expect(all.length).toBe(adventure.thingsOf('garden').length + adventure.thingsOf('cairns').length);

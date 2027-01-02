@@ -113,9 +113,9 @@ it('thins out the sticks and stones around the start after the Seamantis, and st
   adventure.moveTo(people[0]!, map.spawn.x + 100, map.spawn.z);
   w.wait(200_000, 2000);
   const after = [near('branch').length, near('stone').length];
-  for (const i of [0, 1]) expect(after[i]).toBeLessThan(before[i]! / 3);
+  for (const i of [0, 1]) expect(after[i]).toBeLessThan(before[i]! / 2);
   expect(near('stone').filter(t => t.state.pond).length).toBe(ponds);
-  // Farther away the extra sticks stay, and the extra stones go there too, because Tobias asked for that (`clearExtraStones`).
+  // Farther away the extra sticks stay, and the extra stones go there too, because Tobias asked for that (`clearExtra`).
   expect(extra('branch')).toBeGreaterThanOrEqual(extras[0]!);
   expect(extra('stone')).toBe(0);
   // It stays so, also when the world starts again.

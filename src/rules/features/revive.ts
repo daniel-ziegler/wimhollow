@@ -9,6 +9,7 @@ import { revivedOn } from '../waterfall';
 import { stoneFor } from '../waystones';
 import type { Player } from '../world';
 import type { Feature } from './feature';
+import { passedBy } from './waystones-passed';
 import { GARDENS } from './puzzle-board';
 
 /** From the last heart until they lie beside the waterfall, in milliseconds. By then their screen is all dark. */
@@ -39,11 +40,11 @@ function onTheWay(adventure: Adventure, player: Player): { x: number; z: number 
 }
 /** Whoever falls this close around a camp fell because of it, in tiles: its enemies run a few steps after people. */
 const AROUND = 8;
-/** Where someone wakes up: at the way into the camp where they fell, because the next waystone can be minutes away and their friends still fight. Elsewhere it is the waystone of that area, on land that has any, and otherwise beside the waterfall. */
+/** Where someone wakes up: at the way into the camp where they fell, because the next waystone can be minutes away and their friends still fight. Elsewhere it is the waystone of that area, on land that has any, or the closest one that they have run past, and otherwise beside the waterfall. */
 export function wakesAt(adventure: Adventure, player: Player): { x: number; z: number } {
   const { land } = adventure, onTrail = isOnOwn(adventure, player), site = onTrail ? null : campAt(land.map, player.x, player.z, AROUND);
   if (site) return besideStone(adventure, player, onSite(site, GROUNDS[site.id].begins));
-  const stone = !onTrail || hasOwnReached(adventure, player, 'mantis') ? stoneFor(land, player) : null;
+  const stone = !onTrail || hasOwnReached(adventure, player, 'mantis') ? stoneFor(land, player, passedBy(adventure, player)) : null;
   if (stone) return besideStone(adventure, player, stone);
   const near = onTheWay(adventure, player);
   return near ? land.nearestFree(near.x, near.z) : homeAt(adventure, player);

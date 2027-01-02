@@ -3,14 +3,15 @@ import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { hasPlaced } from '../src/rules/features/bag';
-import { hasMined, guide, openTrail } from '../src/rules/features/guide';
-import { GUIDE_NOTE, ownStep, ownStepNote } from '../src/rules/features/guide-steps';
+import { hasDone } from '../src/rules/features/did';
+import { guide, openTrail } from '../src/rules/features/guide';
+import { GUIDE_NOTE, needsImps, ownStep, ownStepNote } from '../src/rules/features/guide-steps';
 import { allFences, holds } from '../src/rules/features/puzzle-board';
 import { CAIRN_PLACE_IDS, gardensOf, puzzlesAt } from '../src/rules/features/puzzle-places';
 import { isPatchTime, openStep } from '../src/rules/features/patch-steps';
-import { gainXp, levelOf, lift, MOST_LEVEL, xpUpTo } from '../src/rules/features/levels';
+import { gainXp, levelOf, lift, madeFirst, MOST_LEVEL, xpUpTo } from '../src/rules/features/levels';
 import { teach, trickle } from '../src/rules/features/teaching';
-import { RECIPES, recipesOf } from '../src/rules/items';
+import { RECIPES, recipesOf, type RecipeId } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { isPatch } from '../src/rules/patchwork';
 import { FROM_LEVEL, PATCH_PARTS, PATCH_STEPS } from '../src/rules/patch-order';
@@ -29,6 +30,8 @@ function world(name: 'intro' | 'divided' = 'intro', random = () => 0.5, sqlite =
   const adventure = room['adventure']!, ada = [...adventure.players.values()][0]!;
   return {
     adventure, ada, step: () => ownStep(adventure, ada),
+    /** They made one of these themselves. */
+    make(recipe: RecipeId) { adventure.give(ada, { [RECIPES[recipe].makes]: 1 }); madeFirst(adventure, ada, recipe); this.wait(600); },
     wait(ms: number) { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; room.step(); } },
     ask(feature: string, ask: object) { line.message(JSON.stringify({ t: 'ask', feature, ask })); },
     solve(id: string) {
@@ -47,7 +50,10 @@ it('gives whoever begins with the last puzzle all that a sword takes', () => {
   w.solve('glen');
   // The pickaxe comes first, and then all that the puzzle brings.
   expect(w.step()).toBe('pick');
-  w.adventure.give(w.ada, { pick_stone: 1 }); hasMined(w.adventure, w.ada); w.wait(1000);
+  // One from a friend isn't theirs.
+  w.adventure.give(w.ada, { pick_stone: 1 }); w.wait(600);
+  expect(w.step()).toBe('pick');
+  w.make('pick_stone'); hasDone(w.adventure, w.ada, 'mined'); w.wait(1000);
   expect(w.step()).toBe('planter');
   expect(knows(w, 'thorn_sword', 'planter', 'axe_stone', 'pick_stone')).toEqual([]);
   expect(w.adventure.bag(w.ada)).toMatchObject({ workbench: 1, thistle_tuft: 2 });
@@ -58,15 +64,19 @@ it('gives whoever begins with the last puzzle all that a sword takes', () => {
   w.adventure.take(w.ada, { thistle_tuft: 2 }); w.wait(600);
   expect(w.adventure.bag(w.ada).thistle_tuft).toBe(1);
   w.adventure.give(w.ada, { thistle_tuft: 1 });
-  // Whoever has a sword needs none of what they left out. They have the tufts already that the imps would drop.
+  // Whoever has made a sword needs none of what they left out. They have enough tufts already, but still beat an imp themselves.
   w.adventure.give(w.ada, { thorn_sword: 1 }); w.wait(600);
+  expect(w.step()).toBe('planter');
+  w.make('thorn_sword');
+  expect([w.step(), needsImps(w.adventure, w.ada)]).toEqual(['imps', true]);
+  hasDone(w.adventure, w.ada, 'fought'); w.wait(600);
   expect(w.step()).toBe('boots');
   // No thistle cub lives near before the Seamantis, so there would be no way to the boots.
   expect(w.adventure.bag(w.ada).soft_fur).toBe(1);
   expect(knows(w, 'builders_wand', 'storage_chest')).toEqual([]);
   // What wakes the Seamantis comes only when she is next.
   expect(w.adventure.bag(w.ada).golden_thimble).toBeUndefined();
-  w.adventure.give(w.ada, { leather_boots: 1 }); w.wait(600);
+  w.make('leather_boots');
   expect([w.step(), w.adventure.bag(w.ada).golden_thimble]).toEqual(['mantis', 1]);
   w.adventure.give(w.ada, { needle: 1 }); w.wait(600);
   expect(w.step()).toBe('sew');
@@ -78,12 +88,14 @@ it('goes on after the first puzzle, and in worlds that stood at the lantern', ()
   expect(w.adventure.recipesOf(w.ada)).toEqual([]);
   w.solve('dawn');
   expect([w.step(), w.adventure.bag(w.ada).workbench, w.adventure.hasLearned(w.ada, 'workbench')]).toEqual(['bench', 1, true]);
+  // Branches from light wood come with the axe, before the pickaxe.
+  expect(knows(w, 'axe_stone', 'branch', 'pick_stone')).toEqual(['pick_stone']);
   // Nobody gets past the pickaxe without one of their own.
   w.solve('pen');
   expect(w.step()).toBe('pick');
-  w.adventure.give(w.ada, { pick_stone: 1 }); w.wait(600);
+  w.make('pick_stone');
   expect(w.step()).toBe('rock');
-  hasMined(w.adventure, w.ada); w.wait(1000);
+  hasDone(w.adventure, w.ada, 'mined'); w.wait(1000);
   expect(w.step()).toBe('planter');
   // One off the trail brings something too, once.
   w.solve('even-1');

@@ -14,7 +14,7 @@ import { underMoon } from './fed';
 import { armsOf, eyeOf, found, haulOf, isBetter, luckOf, manyOfFind, struck, wideOf } from './found';
 import { closedWithGear, hides } from './gathering';
 import { wornBy } from './gear';
-import { hasMined } from './guide';
+import { hasDone } from './did';
 import { gainXp, XP } from './levels';
 import { besideRoots, inRoots, rockSpots } from './mining-spots';
 import { builtOn, HOME } from './rare-trees';
@@ -44,6 +44,13 @@ const SLACK = 0.45;
 const LAID = 5;
 /** How much rarer a find is in one of the small boulders that lie everywhere (boulders.ts), so that they are mostly for stone. */
 const LOOSE_HIDES = 1 / 3;
+/** In a group, rocks with amber, silver, rose quartz or nightglass are back sooner, because Becca wants more of those for more people: with each further person who plays, this much more of them comes back in the same time. Up to `most` people count. Plain rocks take as long as ever, because she found too many stones in a group. */
+export const GROUP = { more: 0.5, most: 4 } as const;
+/** When a broken rock is there again. It goes by who plays now, so it changes as people come and leave, also for rocks that were broken before. */
+export function rockBack({ players }: Pick<Adventure, 'players'>, { ore, until }: Thing['state']): number {
+  const back = isOre(ore) && ore !== 'stone' ? ORES[ore].back : 0, faster = 1 + GROUP.more * (Math.min(GROUP.most, Math.max(1, players.size)) - 1);
+  return Number(until) - back * (1 - 1 / faster);
+}
 /** Nothing grows back onto people or what they built. */
 const CLEAR = 1.25;
 
@@ -87,7 +94,7 @@ function chip(adventure: Adventure, player: Player, thing: Thing, ore: Ore, pick
   tell(adventure, { broke: thing.id, by: player.id, helped: got.map(g => [g.who.id, g.whole, g.items] as [number, boolean, Items]), finds: got.flatMap(g => (g.find ? [[g.who.id, g.find] as [number, Rarity]] : [])) });
   for (const g of got) for (const heard of BROKE) heard(adventure, g.who, ore, g.items);
   adventure.change(thing, { gone: true, until: now + ORES[ore].back });
-  for (const { who, items, whole } of got) { hasMined(adventure, who); if (items.amber) adventure.remember(amberNote(adventure, who), true); adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); found(adventure, who, ore, ROCK_TEACHES[ore] + (whole ? WELL_TEACHES : 0)); }
+  for (const { who, items, whole } of got) { hasDone(adventure, who, 'mined'); if (items.amber) adventure.remember(amberNote(adventure, who), true); adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); found(adventure, who, ore, ROCK_TEACHES[ore] + (whole ? WELL_TEACHES : 0)); }
 }
 /** Hears whoever gets something from one that is gone, before they have it. */
 export const BROKE: ((adventure: Adventure, player: Player, ore: Ore, items: Readonly<Items>) => void)[] = [];
@@ -138,7 +145,7 @@ export const mining: Feature = {
     const state = stateOf(adventure), { now } = adventure;
     if (now - state.looked < 1000) return;
     state.looked = now;
-    for (const thing of adventure.thingsOf('ore_rock')) if (thing.state.gone && now >= Number(thing.state.until) && isClear(adventure, thing)) adventure.change(thing, { gone: false, until: 0 });
+    for (const thing of adventure.thingsOf('ore_rock')) if (thing.state.gone && now >= rockBack(adventure, thing.state) && isClear(adventure, thing)) adventure.change(thing, { gone: false, until: 0 });
     for (const [id, rock] of state.rocks) if (now - rock.at > HEALS) { state.rocks.delete(id); tell(adventure, { work: [[id, 0]] }); }
   },
   ask(adventure, player, { rock, off }) {

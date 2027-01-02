@@ -153,8 +153,8 @@ class Furniture implements Scene {
     all.forEach((p, i) => { const one = this.held.children[i]!; one.position.set(p.x, p.y + 0.02, p.z); one.scale.setScalar(mine.taking ? 1.03 : 1); one.rotation.y = turnOf(p.way); });
     this.red += ((fits ? 0 : 1) - this.red) * (1 - Math.exp(-elapsed / 70));
     this.paint.color.lerpColors(this.white, this.refused, this.red); this.paint.opacity = 0.92 - this.red * 0.3;
-    // What doesn't fit shows over everything else, so that it can't hide inside what is in its way.
-    this.near.depthTest = this.paint.depthTest = fits;
+    // What doesn't fit shows over everything else, so that it can't hide inside what is in its way, and so does what would hang on the far side of a wall.
+    this.near.depthTest = this.paint.depthTest = fits && !mine.behind;
   }
   frame(_now: number, elapsed: number, _near?: Near) {
     if (mine.out) for (const pack of mine.has.packs) void load(pack);

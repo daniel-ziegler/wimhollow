@@ -11,7 +11,7 @@ import { reachOf } from './puzzle-board';
 import { ALL_GARDENS } from './puzzle-places';
 import { covers, flightAt, pieceAt, placeOf, spotOrWhy, touches, type Place, type Spot, type WhyNot } from '../spots';
 import { nearestOn, solidRadius, thingInfo, type Thing } from '../things';
-import { fallOf, pastWalls, Roofs } from '../roofs';
+import { fallOf, pastWalls, Roofs, turnsWith, whole } from '../roofs';
 import { DIAGONAL, FORM_COSTS, formOf, plainOf, STRAIGHT, type Form } from '../wall-forms';
 import { arrivalOn } from '../waterfall';
 
@@ -126,6 +126,25 @@ export function planOrWhy(land: Land, people: Iterable<Spot>, piece: Stands, x: 
     if (piece === 'stairs' ? isOn(stands, t, 0.1) : piece === 'floor' || piece === 'roof' ? covers(stands, t) : Math.hypot(t.x - nearestOn(stands, t).x, t.z - nearestOn(stands, t).z) < PLANT_ROOM + (piece === 'storage_chest' ? solidRadius(stands) : 0)) return () => (t.state.gone ? 'Something grows back here' : `${t.kind === 'gem_plant' ? thingInfo(t.kind).name : itemInfo(t.state.item as ItemId).name} is in the way`);
   }
   return instead ? { ...spot, instead } : spot;
+}
+
+/** What changes when a whole roof becomes another kind: its tiles that look different afterwards, and what that takes from the bag and gives back. */
+export interface RoofSwap { tile: Thing; all: readonly Thing[]; changes: { thing: Thing; state: { style: Finish['style']; gable: boolean; turn: number; spare: false } }[]; takes: Items; gives: Items }
+/**
+ * Another kind of roof over one that stands, for all of it that hangs together. Each tile keeps how it lies, whichever way the piece in hand is turned, and what is on it.
+ * roofs: those that show, see pastWalls(). ridge: which way the piece in hand has its ridge, for a roof without one. turns: someone rotated it for this roof, whose ridge then goes along.
+ */
+export function roofSwap(roofs: Iterable<Thing>, tile: Thing, { style, gable = false }: Finish, ridge: number, turns: boolean): RoofSwap {
+  const there = [...roofs], all = [...whole(new Roofs(there), [tile])], along = turns ? turnsWith(there, tile) : null, before: Items = {}, after: Items = {}, changes: RoofSwap['changes'] = [];
+  const add = (to: Items, cost: Items) => { for (const [item, of] of listItems(cost)) to[item] = (to[item] ?? 0) + of; };
+  for (const thing of all) {
+    const own = finishOf(thing.state), way = Number(thing.state.turn) || 0, turn = gable && (!own.gable || along?.has(thing)) ? ridge % 2 : way;
+    if (own.style === style && !own.gable === !gable && turn === way) continue;
+    changes.push({ thing, state: { style, gable, turn, spare: false } });
+    if (!thing.state.spare) add(before, costOf('roof', formOf(thing.state), own));
+    add(after, costOf('roof', formOf(thing.state), { ...own, style }));
+  }
+  return { tile, all, changes, ...costOver(after, before) };
 }
 
 /** Where a storage chest goes near a point: the middle of its tile, or null if there is no room. */
