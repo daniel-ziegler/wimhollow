@@ -256,6 +256,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | The eight large areas (Giant Trees, Glowing Deeps and so on), only in the world `wide` | `../areas-map.ts`, `../areas.ts` | `client/view/areas/` | |
 | Enemy camps to try in the lab, each on an island of its own (`/?test=camps`, see `docs/guide/test-links.md`) | `isles/` runs them, each camp is a file in `camp-grounds/`, their land in `../isles-land.ts` | `isles.ts`, `isle-shapes.ts` | `isles.ts` |
 | Four enemy camps with land of their own, only on `camped-1`, where new worlds begin | `camp-grounds/`, their land in `../camps-land.ts` and `../isles-land.ts` | `isles.ts`, `isle-shapes.ts`, `lamp-beams.ts` | |
+| A country around a camp, on trial: one people lives around its camp, with homes, tracks and signs far out, so that the land tells who lives there. Only in the world `country`, which `/?stage=country-den` opens | `../countries.ts`, `rough` and `trails` in `../camps-land.ts`, `inhabit` in `regions.ts` | `isle-shapes.ts`, `amongCubs` in `client/view/areas/flora.ts` | |
 | The great horn at each camp with land of its own: whoever blows it calls everyone, who can then go there at once. Everyone gets more from the last chest for each friend (`FRIENDS` in `camp-grounds/stage.ts`) | `rally.ts` | `rally.ts`, shape in `isle-shapes.ts` | `rally.ts`, `client/rallies.ts` for the map |
 | Areas with one kind of enemy, and the imp camps, only in the world `wide` | `regions.ts` | `regions.ts` | |
 | What lies and lives in each area, only in the world `wide` | `area-mix.ts` | | |

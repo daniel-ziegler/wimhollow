@@ -1,8 +1,12 @@
 // The large attacks of the Seamantis: the silk that everything of them is made of. It is the same loose strands as the silk that people sew with (view/gear/silk.ts). In tiles.
+import { ROSE, WINE } from './midnight';
 import { join, put } from '../shapes';
 import { soft, tube, type Tones } from '../soft';
 
 const PALE: Tones = [0x9a90b4, 0xece6f2, 0xffffff], LILAC: Tones = [0x857ba4, 0xc6bdd8, 0xefe9f8], RED: Tones = [0x8f1f30, 0xe23a42, 0xff8a7c];
+
+/** In the last fight rose takes the place of lilac. */
+const lilac = (last: boolean) => (last ? ROSE : LILAC);
 
 /** A few threads that flow side by side along a way, thin at both ends. */
 const strand = (way: (t: number) => readonly [number, number, number], tones: readonly Tones[], thick: number, rows: number, wave = 0.05, waves = 2) => tones.map((own, i) => {
@@ -14,15 +18,16 @@ const strand = (way: (t: number) => readonly [number, number, number], tones: re
   }), t => 0.004 + thick * Math.min(1, 0.05 + 4 * Math.min(t, 1 - t)), rows, 6), own);
 });
 /** What runs from a shadow to her as she drinks it, one long along +z: dark, with light in the middle. */
-export const drain = () => join(strand(t => [0, 0.55 + 1.5 * t * t, t], [[0x2a1740, 0x4a2470, 0x7a3fb0], [0x8a3fd0, 0xc565ff, 0xf0a6f2], [0x2a1740, 0x4a2470, 0x7a3fb0]], 0.035, 24, 0.06, 2.5));
+export const drain = () => join(strand(t => [0, 0.55 + 1.5 * t * t, t], [[WINE.night, WINE.deep, WINE.main], [WINE.main, WINE.light, WINE.rose], [WINE.night, WINE.deep, WINE.main]], 0.035, 24, 0.06, 2.5));
 /** What a needle pulls along behind it, one long along +z. */
-export const tail = () => join(strand(t => [0, 0, t], [PALE, RED, LILAC], 0.05, 20, 0.05, 1.5));
+export const tail = (last = false) => join(strand(t => [0, 0, t], [PALE, RED, lilac(last)], 0.05, 20, 0.05, 1.5));
 /** A band of silk across the clearing, one long along +z: loose strands beside and over each other, with a red one in the middle. */
-export const ribbon = () => join([...strand(t => [0, 0.1, t], [LILAC, PALE, RED, PALE, LILAC], 0.075, 44, 0.09, 3), ...strand(t => [0, 0.16, t], [PALE, LILAC, PALE], 0.065, 44, 0.3, 2)]);
+export const ribbon = (last = false) => join([...strand(t => [0, 0.1, t], [lilac(last), PALE, RED, PALE, lilac(last)], 0.075, 44, 0.09, 3), ...strand(t => [0, 0.16, t], [PALE, lilac(last), PALE], 0.065, 44, 0.3, 2)]);
 /** How wide the silk around her is made, in tiles. It is stretched to the circle. */
 export const WEB = 5.5;
 /** The silk that pulls tight all around her, as wide as the circle: strands from her to the edge, and two rounds across them. */
-export const web = () => {
+export const web = (last = false) => {
+  const LILAC = lilac(last);
   const spokes = 12, R = WEB;
   return join([
     ...Array.from({ length: spokes }, (_, i) => strand(t => [0, 0.05 + Math.sin(t * Math.PI) * 0.4, 0.8 + t * (R - 0.85)], i % 3 ? [PALE, LILAC] : [PALE, RED], 0.06, 18, 0.09, 1.5).map(p => put(p, [0, 0, 0], [0, i / spokes * Math.PI * 2, 0]))).flat(),
