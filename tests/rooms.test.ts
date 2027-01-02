@@ -1,9 +1,7 @@
 // Storage chests only go in rooms, and the first room that people are guided to can always be built.
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
-import { middleOf, piecesOf, placeForRoom, roomOf, roomPlaceOf } from '../src/rules/features/first-room';
-import { ownStep } from '../src/rules/features/guide-steps';
-import { madeFirst } from '../src/rules/features/levels';
+import { homeStep, middleOf, piecesOf, placeForRoom, roomOf, roomPlaceOf } from '../src/rules/features/first-room';
 import { beginStage } from '../src/rules/features/stages';
 import { INTRO_SPOTS } from '../src/rules/intro-land';
 import { Land } from '../src/rules/land';
@@ -68,15 +66,15 @@ it('leads through the first room, and puts a chest only in there', () => {
   beginStage(adventure, you, 'first-room', wait); adventure.joined(you); wait(4000);
   const place = roomPlaceOf(adventure, you)!, { x, z } = middleOf(place), chests = () => [...adventure.thingsOf('storage_chest')].length;
   expect(Math.hypot(x - INTRO_SPOTS.camp[0], z - INTRO_SPOTS.camp[1])).toBeLessThan(12);
-  expect([ownStep(adventure, you), place]).toEqual(['build', expect.anything()]);
-  adventure.give(you, { storage_chest: 1 }); madeFirst(adventure, you, 'storage_chest');
+  expect([homeStep(adventure, you), place]).toEqual(['room', expect.anything()]);
+  adventure.give(you, { storage_chest: 1 });
   adventure.moveTo(you, x, z + 3); adventure.receive(you, { t: 'useItem', item: 'storage_chest', x, z: z + 2.6 });
   expect(chests()).toBe(0); expect(said.some(m => m.includes('Chests can only go in rooms'))).toBe(true);
   for (const p of piecesOf(place)) { expect(roomOf(adventure, you)).toBeNull(); adventure.receive(you, { t: 'ask', feature: 'building', ask: { build: p.kind, x: p.x, z: p.z } }); }
   expect(roomOf(adventure, you)).not.toBeNull();
-  wait(600); expect(ownStep(adventure, you)).toBe('chest');
+  wait(600); expect(homeStep(adventure, you)).toBeNull();
   adventure.moveTo(you, x, z + 0.95); adventure.receive(you, { t: 'useItem', item: 'storage_chest', x, z });
-  wait(600); expect(chests()).toBe(1); expect(ownStep(adventure, you)).toBe('garden3');
+  wait(600); expect(chests()).toBe(1);
 }, 60_000);
 
 it('gives nobody a room that a friend built, and lets everyone build one of their own', () => {
@@ -91,21 +89,20 @@ it('gives nobody a room that a friend built, and lets everyone build one of thei
   for (const p of [ada, ben]) { beginStage(adventure, p, 'first-room', wait); adventure.joined(p); adventure.give(p, { branch: 60 }); }
   wait(4000);
   const build = (who: typeof ada, pieces: ReturnType<typeof piecesOf>) => { for (const p of pieces) { adventure.moveTo(who, p.x, p.z + 1); adventure.receive(who, { t: 'ask', feature: 'building', ask: { build: p.kind, x: p.x, z: p.z, turn: p.turn } }); } };
-  const steps = () => [ownStep(adventure, ada), ownStep(adventure, ben)], first = roomPlaceOf(adventure, ben)!, all = piecesOf(first);
-  expect(steps()).toEqual(['build', 'build']);
+  const steps = () => [homeStep(adventure, ada), homeStep(adventure, ben)], first = roomPlaceOf(adventure, ben)!, all = piecesOf(first);
+  expect(steps()).toEqual(['room', 'room']);
   // Ada builds right in Ben's outline, and Ben puts up the last piece and stands in there.
   build(ada, all.slice(0, -1)); build(ben, all.slice(-1));
   adventure.moveTo(ben, middleOf(first).x, middleOf(first).z); wait(4000);
-  expect(steps()).toEqual(['chest', 'build']);
-  expect([roomOf(adventure, ada), roomOf(adventure, ben), adventure.hasLearned(ben, 'storage_chest')]).toEqual([expect.anything(), null, false]);
-  expect(said.some(m => m.includes('Build one of your own'))).toBe(true);
+  expect(steps()).toEqual([null, 'room']);
+  expect([roomOf(adventure, ada), roomOf(adventure, ben)]).toEqual([expect.anything(), null]);
   // A chest from Ada in her room doesn't help him either.
   adventure.give(ben, { storage_chest: 1 }); const { x, z } = middleOf(first);
   adventure.receive(ben, { t: 'useItem', item: 'storage_chest', x: x + 1, z }); wait(600);
-  expect([[...adventure.thingsOf('storage_chest')].length, steps()[1]]).toEqual([1, 'build']);
+  expect([[...adventure.thingsOf('storage_chest')].length, steps()[1]]).toEqual([1, 'room']);
   // He gets another outline, and it is his room with a few pieces from Ada, also when she puts up the last.
   const next = roomPlaceOf(adventure, ben)!, more = piecesOf(next);
   expect(next).not.toEqual(first);
   build(ben, more.slice(0, 12)); adventure.moveTo(ben, next.x - 3, next.z - 3); build(ada, more.slice(12)); wait(600);
-  expect([steps()[1], adventure.hasLearned(ben, 'storage_chest')]).toEqual(['chest', true]);
+  expect(steps()[1]).toBeNull();
 }, 60_000);

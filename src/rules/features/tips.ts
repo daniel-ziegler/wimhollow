@@ -10,7 +10,7 @@ import { far } from '../numbers';
 import { isTipId, TIP_IDS, type TipId } from '../tips';
 import type { Player } from '../world';
 import { isUp } from '../cave';
-import { hasPut } from './bag';
+import { hasPut, slotsLeft } from './bag';
 import { knowsCooking } from './cook-stage';
 import { bookOf, skillOf } from './cooking';
 import { isFree, waitsAt } from './crow';
@@ -31,6 +31,8 @@ const LOOKS = 1000, FIRST = 60_000, PAUSE = 4 * 60_000, SHOWN = 1500;
 /** In tiles: this close to a hiding place, and this far around a puzzle, which is as far as the crow listens. */
 const NEAR = 16, AT_PUZZLE = 5, ON_PATH = 2;
 const MINUTE = 60_000;
+/** With so few slots of the inventory left somebody hears about chests. */
+const ALMOST = 4;
 
 interface Saved { /** What they have done. */ did: TipId[]; /** The tips they have read. */ seen: TipId[] }
 const noteOf = (adventure: Adventure, player: Player) => `tips:${adventure.key(player)}`;
@@ -60,6 +62,7 @@ const ridesPath = (a: Adventure, p: Player) => { const ride = rides.get(p); retu
 const DUE: readonly (readonly [id: TipId, after: number, when: (a: Adventure, p: Player) => boolean])[] = [
   ['paths', 3000, ridesPath],
   ['hideaway', 3000, (a, p) => a.thingsOf('hideaway').some(t => !t.state.open && far(t, p) < NEAR)],
+  ['chest', 5000, (a, p) => a.hasLearned(p, 'storage_chest') && !a.bag(p).storage_chest && !hasPut(a, p, 'storage_chest') && slotsLeft(a, p) <= ALMOST],
   ['shrine', 1.5 * MINUTE, (a, p) => levelOf(a, p) === 1 && canLevelUp(a, p)],
   ['cook', MINUTE, (a, p) => knowsCooking(a, p) && !hasCooked(a, p) && (Boolean(a.bag(p).cooking_fire) || a.thingsOf('cooking_fire').length > 0)],
   ['plant', MINUTE, (a, p) => PLANTER_SEEDS.some(seed => a.bag(p)[seed]) && !PLANTER_SEEDS.some(seed => hasPut(a, p, seed))],

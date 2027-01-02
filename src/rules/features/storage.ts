@@ -12,7 +12,6 @@ import type { Player } from '../world';
 import { carried, hasPlaced, hasTaken, justFound, partWith, roomOf, slotsOf, staysInBag } from './bag';
 import { chestSpot, placeFor } from './building-plan';
 import { lacksForRoom, onlyInRooms } from '../rooms';
-import { hasPutChest } from './first-room';
 import { isDown } from './combat';
 import type { WimLineId } from '../wim-lines';
 import type { Feature } from './feature';
@@ -208,7 +207,6 @@ export const storage: Feature = {
       adventure.clearGround(spot.x, spot.z);
       adventure.add('storage_chest', spot.x, spot.z, { turn: way / 2 });
       hasPlaced(adventure, player, 'storage_chest');
-      hasPutChest(adventure, player, spot);
     },
   },
   use: {

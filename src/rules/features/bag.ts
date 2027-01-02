@@ -1,6 +1,6 @@
 // The five slots of each person's hotbar, and the recipes they gather for. What is in the bag itself is in adventure.ts.
 import type { Adventure } from '../adventure';
-import { carriedOf, growsIn, RECIPES, holds, isItemId, isKeepsake, isLoose, isRecipeId, isSeed, wearOf, listItems, takesBoth, RECIPE_IDS, roomFor, stackOf, toolSlotOf, type ItemId, type Items, type RecipeId, type Worn } from '../items';
+import { carriedOf, growsIn, inUse, slotsIn, RECIPES, holds, isItemId, isKeepsake, isLoose, isRecipeId, isSeed, wearOf, listItems, takesBoth, RECIPE_IDS, roomFor, stackOf, toolSlotOf, type ItemId, type Items, type RecipeId, type Worn } from '../items';
 import { isPatch } from '../patchwork';
 import { EMPTY_BAR, emptyFor, inSlotOf, keep, NO_SLOTS, openTo, place, rearrange, settle, SLOTS, slotsWith, stacksIn, tidy, without, type Slots } from '../slots';
 import { INTRO_KEEPS, KNOWN } from '../teaches';
@@ -122,6 +122,8 @@ export function slotsNow(adventure: Adventure, player: Player): Slots {
   const bag = carried(adventure, player), before = seen.get(player), slots = slotsOf(adventure, player);
   return !before || before === bag ? slots : settled(adventure, bag, slots, before, read(adventure, player)?.placed);
 }
+/** How many slots of their inventory are empty. */
+export const slotsLeft = (adventure: Adventure, player: Player): number => { const bag = carried(adventure, player), { bar } = slotsNow(adventure, player); return slotsIn(bag, bar) - inUse(bag, bar); };
 /** How many more of an item someone can carry. */
 export const roomOf = (adventure: Adventure, player: Player, item: ItemId) => (alwaysInBar(item) ? Infinity : roomFor(carried(adventure, player), item, openTo(slotsNow(adventure, player), item)) + (wearsNew(adventure, player, item) ? 1 : 0));
 /** Whether they put on the first of these at once, because nothing is in its place (wornBy). Then it takes no slot. */
