@@ -1,5 +1,6 @@
 // What someone does with their patchwork, for whoever agreed to be recorded (play-watch.ts): a list of short entries that go out with the rest every two minutes.
 // It only reads what the server says anyway, and the window while that is open. Nothing runs for each picture or movement of the mouse.
+import { isFor } from './keys';
 import { MOST_BOARD, MOST_BOARD_LETTERS, type BoardCode, type BoardEntry, type Plain } from '../rules/plays';
 import type { Packed } from '../rules/patchwork';
 import { isFor } from './keys';
