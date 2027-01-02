@@ -90,9 +90,10 @@ export class MistScene implements Scene {
   private lay(size: number) {
     this.size = size;
     this.values.uHalf.value = size / 2;
-    const at: number[] = [], index: number[] = [], a = -PAST, b = MIST.begins + 4, c = size - b, d = size + PAST;
+    const at: number[] = [], index: number[] = [], a = -PAST, d = size + PAST;
     for (let i = 0; i < SHEETS; i++) {
-      const y = LOWEST + (HIGHEST - LOWEST) * i / (SHEETS - 1);
+      // The higher a sheet, the farther out its mist begins, so it reaches inward only as far as the paint below can show any (the same limit as there, with a little to spare).
+      const up = i / (SHEETS - 1), y = LOWEST + (HIGHEST - LOWEST) * up, b = Math.min(size / 2, MIST.begins + Math.min(4, (MIST.begins - MIST.turns) * (1.17 - up * 1.7))), c = size - b;
       for (const [x0, z0, x1, z1] of [[a, a, d, b], [a, c, d, d], [a, b, b, c], [c, b, d, c]] as const) {
         const n = at.length / 3;
         at.push(x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1);
