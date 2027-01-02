@@ -23,7 +23,7 @@ export class Marks {
   /** Those that are drawn as what lands there (land-marks.ts). */
   readonly lands = new Map<number, { mesh: LandMesh; age: number; lands: number; off: number }>();
   private readonly volts = new VoltMarks();
-  /** Those of Brightbeard and the Pandragon, which build up in the ground. */
+  /** Those of Brightbeard, which build up in the ground. */
   readonly powers = new GroundPower();
   /** The bolts in the areas of the two big slams. */
   private readonly storms = new Map<number, { bolts: GroundLightning; age: number; lands: number; off: number }>();

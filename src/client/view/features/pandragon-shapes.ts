@@ -1,4 +1,4 @@
-// What the Pandragon is made of: the head of a red panda cub, a long body that bends, small wings that turn from fur to a dragon's skin, and what grows where it hits.
+// What the Pandragon is made of: the head of a red panda cub, a long body that bends, small wings that turn from fur to a dragon's skin, and what it makes of the fruit and the ground around it.
 import * as THREE from 'three';
 import { bare, fine, join, part, put } from '../shapes';
 import { even, eye, MARK, onEgg, softBrow, type Egg } from '../face';
@@ -7,7 +7,7 @@ import { blob, over, stroke, tube, type P } from './boss-figure';
 type Shape = THREE.BufferGeometry;
 const TAU = Math.PI * 2, lerp = THREE.MathUtils.lerp, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export const FUR = 0xd96a3c, FUR_DARK = 0xb94c2d, FUR_PALE = 0xe9874f, SOCK = 0x5c3636, SOCK_PALE = 0x744646, CREAM = 0xfff1dc, PAD = 0xf2a0a0, BAND = 0xf6c794;
-export const LEAF = 0x5fae45, LEAF_PALE = 0x8fd057, STEM = 0x3b8440, THORN = 0xeed9a6, ROSE = 0xf07fa8, ROSE_PALE = 0xffb9cf, YOLK = 0xffd25e;
+export const LEAF = 0x5fae45, LEAF_PALE = 0x8fd057, ROSE = 0xf07fa8, ROSE_PALE = 0xffb9cf, YOLK = 0xffd25e;
 const SCALE = 0xa8432c, SKIN = 0xf6b76c, BONE = 0xdc8a4b;
 const line = (s: Shape) => fine(s, 0.8);
 
@@ -219,21 +219,27 @@ export function snackPanda(full = true): Shape[] {
 }
 /** A steamed bun on a leaf. */
 export const bun = (): Shape[] => [sheet([-0.32, -0.05, 0], [1, 0.05, 0], [0, 1, 0], 0.66, 0.2, LEAF, { bend: -0.1, tip: 1 }), blob([0, 0.08, 0], [0.23, 0.16, 0.23], CREAM), blob([0, 0.24, 0], [0.05, 0.04, 0.05], ROSE)];
-/** What shoots out of the ground: three thick briars that wind up out of a nest of leaves and hook outward at their tips, about a tile and a half high and wide. With blooms, a large rose sits in the middle and a bud on one of them. */
-export function thorns(blooms = false): Shape[] {
-  const out: Shape[] = [];
-  for (const [i, h, r] of [[0, 1.75, 0.2], [1, 1.3, 0.17], [2, 1.5, 0.185]] as const) {
-    const from = i / 3 * TAU + 0.3, at = (t: number): P => { const a = from + t * 1.5, far = 0.3 + 0.16 * Math.sin(t * Math.PI) + 0.62 * Math.max(0, t - 0.55) ** 1.3 * 2; return [Math.sin(a) * far, -0.15 + h * Math.sin(Math.min(1, t * 1.06) * 1.95), Math.cos(a) * far]; };
-    const points = [0, 0.14, 0.28, 0.42, 0.56, 0.7, 0.84, 1].map(at), curve = new THREE.CatmullRomCurve3(points.map(p => V(...p)));
-    out.push(shade(line(tube(points, t => r * (1 - t) ** 0.62 * (1 + 0.25 * Math.max(0, 1 - t * 4)) + 0.012, STEM, 18, 8)), [0, 0, 0], [0, 1, 0], h, [[0, 0x2c6a37], [0.45, i % 2 ? 0x4a9647 : STEM], [1, LEAF_PALE]]));
-    for (const [n, t] of [0.3, 0.48, 0.66].entries()) {
-      const p = curve.getPoint(t), w = curve.getTangent(t), flat = V(p.x, 0, p.z).normalize(), d = flat.applyAxisAngle(w, (n % 2 ? 1 : -1) * 0.75).addScaledVector(w, 0.5).normalize(), k = r * (1 - t) ** 0.62;
-      out.push(spike(p.addScaledVector(d, k * 0.55).toArray() as P, d.toArray() as P, w.clone().negate().toArray() as P, 0.3 - n * 0.04, 0.062, 0.085, [[0, 0x7fae4e], [0.35, THORN], [1, 0xfff6d8]], 0.3));
-    }
-  }
-  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + (i % 2) * 0.2, x = Math.sin(a), z = Math.cos(a); out.push(sheet([x * 0.16, 0, z * 0.16], [x, 0.5 - (i % 2) * 0.2, z], [-x * 0.5, 1, -z * 0.5], 0.66 + (i % 3) * 0.1, 0.2, i % 2 ? LEAF : LEAF_PALE, { bend: 0.34, cup: 0.25, tip: 1 })); }
-  if (blooms) out.push(...flower([0, 1, 0], [0.28, 1, 0.3], 0.56, ROSE, ROSE_PALE, 6), line(tube([[0, -0.1, 0], [0.04, 0.5, -0.03], [0, 1.02, 0]], () => 0.07, STEM, 6, 6)));
+/** The ripe fruit that falls when it drums: a peach, a persimmon and a plum. juice: what they leave on the ground. */
+export const FRUITS = [{ skin: 0xffa98a, blush: 0xf0705f, flesh: 0xffd98c, juice: 0xffb35e }, { skin: 0xff9a3c, blush: 0xf0742a, flesh: 0xffc25a, juice: 0xff9f3a }, { skin: 0xa95fc4, blush: 0x7e3fa0, flesh: 0xffd36e, juice: 0xd05a9a }] as const;
+/** One of them, a little over two tiles high, around its middle. */
+export function fruit(n: number): Shape[] {
+  const { skin, blush } = FRUITS[n]!, flat = n === 1 ? 0.8 : 0.98, body = shade(even(blob([0, 0, 0], [1.05, flat, 1.05], skin), 0.5), [0, -0.9, 0], [0.5, 1, 0.3], 1.9, [[0, blush], [0.55, skin], [1, skin]]);
+  const top = flat * 0.94, leaves = n === 1 ? [0, 1, 2, 3].map(i => { const a = i / 4 * TAU + 0.4; return sheet([0, top, 0], [Math.sin(a), 0.12, Math.cos(a)], [0, 1, 0], 0.72, 0.27, i % 2 ? LEAF : LEAF_PALE, { bend: 0.2, cup: 0.1, tip: 1 }); }) : [sheet([0, top + 0.1, 0], [1, 0.35, 0.3], [0, 1, 0], 1, 0.3, LEAF, { bend: 0.3, tip: 1 }), sheet([0, top + 0.1, 0], [-0.7, 0.5, 0.4], [0, 1, 0], 0.7, 0.23, LEAF_PALE, { bend: 0.3, tip: 1 })];
+  return [body, line(tube([[0, top - 0.1, 0], [0.03, top + 0.18, 0], [0.12, top + 0.4, 0.03]], t => 0.085 - 0.03 * t, 0x7a4a2e, 6, 6)), ...leaves];
+}
+/** A piece of it that flies off. */
+export const slice = (n: number): Shape[] => { const { skin, flesh } = FRUITS[n]!; return [blob([0, 0, 0], [0.3, 0.2, 0.2], skin), even(blob([0, 0.07, 0.03], [0.26, 0.17, 0.18], flesh), 0.6)]; };
+/** A torn piece of turf: a slab of grass with soil and a root or two hanging from it. No two kinds have the same outline. Its upper side is at 0. n: which of SODS. */
+export const SODS = 3;
+export function sod(n: number): Shape[] {
+  // Every corner goes in or out by its own share, the same for the grass and the soil below it.
+  const corners = 6 + n, reach = (a: number) => 0.8 + 0.2 * Math.sin(a * 2 + n * 2.1) + 0.13 * Math.sin(a * 5 + n * 4.7), long = n === 1 ? 1.25 : 1;
+  const slab = (top: number, bottom: number, high: number, y: number, color: number) => {
+    const shape = new THREE.CylinderGeometry(top, bottom, high, corners * 2, 1), at = shape.attributes.position!;
+    for (let i = 0; i < at.count; i++) { const x = at.getX(i), z = at.getZ(i), k = reach(Math.atan2(x, z)); at.setXYZ(i, x * k * long, at.getY(i) + y + (at.getY(i) < 0 ? 0.1 * Math.sin(Math.atan2(x, z) * 3 + n) : 0), z * k); }
+    shape.computeVertexNormals(); return part(shape, color);
+  };
+  const out: Shape[] = [slab(0.94, 0.5, 0.5, -0.33, 0x7b5334), even(slab(0.95, 1, 0.17, -0.06, 0x62b043), 0.6), line(tube([[0.2, -0.5, 0], [0.34, -0.75, 0.06], [0.28, -0.95, 0.1]], t => 0.045 - 0.03 * t, 0xa9814f, 5, 5))];
+  for (let i = 0; i < 4 + n; i++) { const a = i * 2.4 + n, r = 0.18 + 0.13 * i * 0.9, x = Math.sin(a) * r, z = Math.cos(a) * r; out.push(sheet([x, 0, z], [x * 0.9 + 0.1, 1, z * 0.9], [x, 0.2, z + 0.1], 0.36 + (i % 3) * 0.12, 0.09, i % 2 ? 0x74bd4b : 0x96cf58, { bend: 0.35, cup: 0, tip: 0.8, rows: 3, cols: 1, thick: 0.03 })); }
   return out;
 }
-/** The flower that keeps people safe, one tile from its middle to its edge, flat on the ground. */
-export const safeFlower = (): Shape[] => Array.from({ length: 9 }, (_, i) => { const a = i / 9 * TAU; return bare(sheet([Math.sin(a) * 0.14, 0.03 + (i % 2) * 0.012, Math.cos(a) * 0.14], [Math.sin(a), 0.03, Math.cos(a)], [0, 1, 0], 0.84, 0.33, i % 2 ? ROSE_PALE : ROSE, { bend: 0, cup: 0.02, tip: 0.6, thick: 0.02 })); }).concat(bare(blob([0, 0.05, 0], [0.18, 0.05, 0.18], YOLK)));
