@@ -371,6 +371,7 @@
 #hud .tip-text .row.pays { color: #c2261f; }
 #hud .tip-text .none { color: #7a5130; }
 /* Why it does nothing comes before all that it would do. */
+#hud .tip-text .part { margin-top: .35rem; color: #b3271d; }
 #hud .tip-text .why { margin-bottom: .45rem; color: #b3271d; }
 #hud .tip-text .stats small { font-weight: 700; }
 #hud .worse { color: #c2261f; }
@@ -384,7 +385,7 @@
 /* A square with something in it that counts. */
 .patchwork .area .has { stroke-width: 4; stroke-dasharray: none; }
 .patchwork .area.on .has { stroke-width: 6; fill-opacity: .12; }
-.patchwork .stopped { pointer-events: none; }
+.patchwork :is(.stopped, .dud) { pointer-events: none; }
 #hud .tip-text .about { margin: .25rem 0 .4rem; line-height: 1.35; }
 /* The steps of a chain, on what starts it. */
 #hud .steps { display: flex; flex-direction: column; gap: .2rem; margin: .2rem 0 0; padding: 0 0 0 1.75rem; list-style: decimal; text-align: left; }

@@ -14,7 +14,7 @@ import { ENERGIES, ENERGY_PATCHES, holdsOf, RELEASES } from '../../rules/spirit'
 import { ELEMENTALS } from '../../rules/elementals';
 import { DAISY, isDry, cellsOf, elementOf, type Element, isElemental, levelPower, pieceOf, type Sewn, within, WAYS, work, wornIn, wornOn, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { numbersOf, plain } from './numbers';
-import { inOne, lower, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why } from './effect';
+import { inOne, lower, partText, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why } from './effect';
 import { attachedEffects, kindledEffect, pricksEffect, bothOf, isKind, patchEffects, placeIn, wants } from './effects';
 import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
@@ -107,6 +107,27 @@ export function levelsOf(id: number, does: Working): string[] {
   const link = does.chains.find(l => l.from === id), given = new Set(does.currents.filter(c => c.to === id && !c.gear).map(c => c.element)), level = does.levels.get(id);
   return link && level ? [...new Set([...link.elements, ...given])].filter(e => link.elements.includes(e) || level > 1).map(e => { const [name, does] = levelText(e, level).split(': '); return row('gains', name!, does!); }) : [];
 }
+/** A connection that does nothing, of a patch that isn't stopped as a whole: where it is, and why. */
+export interface Dud { from: number; to: number; x: number; y: number; way: number; why: Why }
+/** Every connection that touches gear, or a patch that could have taken its element, for nothing. */
+export function dudsOn({ pieces }: Board, does: Working): Dud[] {
+  const reached = new Set(does.currents.flatMap(c => c.by)), works = new Set(does.arrows.filter(a => a.state === 'on').map(a => a.from));
+  const elements = does.lost.filter(l => reached.has(l.by) && !does.off.has(l.by)).map(({ by, from: _, to, x, y, way, element, has }): Dud => {
+    const { item } = pieces[to]!, heals = pieceOf(item)!.chain?.spell === 'heals' && element !== 'life';
+    return { from: by, to, x, y, way, why: heals ? { k: 'useless', item } : { k: 'has', item, elements: has } };
+  });
+  const arrows = does.arrows.flatMap(({ from, to, x, y, way, state, back }): Dud[] => {
+    if (back || to === null || state === 'on' || does.off.has(from)) return [];
+    const { item } = pieces[to]!, patch = pieces[from]!.item, { chain, passes } = pieceOf(patch)!;
+    if (state === 'full') return [{ from, to, x, y, way, why: { k: 'full', item } }];
+    // Where no arrow works, the text of the whole patch says why.
+    if (!works.has(from) || !wornIn(item) || chain || passes) return [];
+    return [{ from, to, x, y, way, why: patch === 'hourglass' ? { k: 'lacks', item, stats: ['cooldown'] } : does.cores.boots?.placed === to && !does.cores.boots.element ? { k: 'lacks', item, stats: ['damage', 'healing', 'range'] } : { k: 'useless', item } }];
+  });
+  return [...elements, ...arrows];
+}
+/** The same in words, for one patch that works somewhere else. */
+export const dudLines = (board: Board, id: number, does: Working = work(board)): string[] => (whyNot(board, id, does) ? [] : [...new Set(dudsOn(board, does).filter(d => d.from === id).map(d => partText(d.why)))]);
 /** What a patch gives Efficacy to or turns into an element, other than gear, a line for each kind of patch. */
 export const shinesOn = (board: Board, from: number, does: Working): string[] => {
   const to = new Map<string, number>();
