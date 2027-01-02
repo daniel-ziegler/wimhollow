@@ -208,8 +208,8 @@ export class Alone {
     if (this.adventure && TRY.includes('show=acorn')) { this.adventure.give(this.you, { golden_acorn: 4 }); }
     if (this.adventure && (TRY.includes('show=opened') || TRY.includes('show=look-'))) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); if (TRY.includes('show=opened-lit')) { finishWartlock(this.adventure, this.you); giveLight(this.adventure, this.you); } }
     if (this.adventure && CANOE) { openTrail(this.adventure); this.adventure.learn('canoe'); this.adventure.give(this.you, { canoe: 1, thorn_sword: 1, leather_boots: 1 }); }
-    if (this.adventure && TRY.includes('show=trader')) { openTrail(this.adventure); this.adventure.give(this.you, { leather_boots: 1, glow_gem: 18, glowcap: 6, reed: 30, brook_flax: 40, branch: 48, beeswax: 12, bell_petal: 6 }); const { x, z } = traderSpot(this.map) ?? this.you; this.adventure.moveTo(this.you, x + 1.7, z - 1.1); }
-    if (this.adventure && TRY.includes('show=market')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); const inside = TRY.includes('show=market-in'), { x, z } = inside ? fromMarket(8, 48) : fromMarket(DOOR.r, DOOR.u + 3); this.adventure.moveTo(this.you, x, z); giveMoonPiece(this.adventure, this.you); if (inside) for (const door of this.adventure.thingsOf('moon_door')) this.adventure.change(door, { open: true }); }
+    if (this.adventure && TRY.includes('show=trader')) { openTrail(this.adventure); this.adventure.remember(`canoe:rode:${this.adventure.key(this.you)}`, true); this.adventure.give(this.you, { leather_boots: 1, glow_gem: 18, glowcap: 6, reed: 30, brook_flax: 40, branch: 48, beeswax: 12, bell_petal: 6 }); const { x, z } = traderSpot(this.map) ?? this.you; this.adventure.moveTo(this.you, x + 1.7, z - 1.1); }
+    if (this.adventure && TRY.includes('show=market')) { openTrail(this.adventure); this.adventure.remember(`canoe:rode:${this.adventure.key(this.you)}`, true); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); const inside = TRY.includes('show=market-in'), { x, z } = inside ? fromMarket(8, 48) : fromMarket(DOOR.r, DOOR.u + 3); this.adventure.moveTo(this.you, x, z); giveMoonPiece(this.adventure, this.you); if (inside) for (const door of this.adventure.thingsOf('moon_door')) this.adventure.change(door, { open: true }); }
     if (this.adventure && TRY.includes('show=maps')) tryMaps(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=chopping')) openTrail(this.adventure);
     this.adventure?.joined(this.you);
@@ -262,7 +262,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=house')) tryHouse(this.adventure, this.you);
     if (this.adventure && (TRY.includes('show=furnish') || TRIES_TRAY)) tryFurnish(this.adventure, this.you);
-    if (this.adventure && TRIES_TRAY) tryTray(this.adventure, this.you, (['walls', 'doors', 'floors', 'upstairs', 'corners', 'terrace', 'puzzle', 'materials'] as const).find(by => new URLSearchParams(location.search).has(by)) ?? null);
+    if (this.adventure && TRIES_TRAY) tryTray(this.adventure, this.you, (['walls', 'doors', 'floors', 'upstairs', 'corners', 'terrace', 'puzzle', 'materials', 'slanted', 'halfway', 'slants'] as const).find(by => new URLSearchParams(location.search).has(by)) ?? null);
     if (this.adventure && TRY.includes('show=walls')) tryWalls(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=turned')) tryTurned(this.adventure, this.you);
     if (this.adventure && NIGHT) tryNight(this.adventure, this.you, TRY.includes('show=night-yard'));

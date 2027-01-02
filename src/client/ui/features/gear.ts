@@ -4,7 +4,9 @@ import type { GearNews } from '../../../rules/features/gear';
 import { bestTool, energyIn, heldIn, isQuiver, itemInfo, wearOf, ITEMS, lacksQuiver, slotsOf, takesBoth, TOOL_SLOTS, WEAR, WEAR_SLOTS, type Items, type ToolSlot, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
 import type { Game } from '../../game';
 import { SLOT_ICONS } from '../kinds';
+import { onPicks, picksNow, rowsNow } from '../../patch-picks';
 import { moments } from '../moments';
+import { gainsAhead } from '../pick-gain';
 import { rightSign, slotSigns } from '../slot-waits';
 import { overlay, picture } from '../pictures';
 import { MORE_TIPS } from '../tip';
@@ -73,6 +75,16 @@ export const bareTool = (slot: ToolSlot) => `<div class="pocket none bare" data-
 
 /** What someone was given to wear, said by moments.ts together with whatever came with it. */
 const saysOf = (item: ItemId, withGear: boolean): string => itemInfo(item).dash ? 'Now you can dash!' : isQuiver(item) ? 'Bows need a quiver in the off-hand now. Here is yours!' : energyIn(item) ? `Spirit energy! ${hands.touch ? 'It powers the round buttons of your weapon and your pendant.' : 'It powers right click and Shift.'}` : item === 'fire_pendant' ? `${hands.touch ? 'The Fireball button' : withGear ? 'Shift' : 'Right click or the comma key'} throws a fireball!` : '';
-export const gear: StartScreen = ({ game }) => ({
-  news(news) { const m = news as GearNews; if ('found' in m) moments.got(m.found, saysOf(m.found, game.gear)); },
-});
+export const gear: StartScreen = ({ game }) => {
+  /** The weapon and the offered patches that were last worked out ahead for the patchwork's card. */
+  let asked = '';
+  const readies = () => {
+    const { weapon } = game.worn, news = picksNow(game);
+    if (!weapon || !news) return;
+    const offers = [...new Set([...(news.pick ? [news.pick] : []), ...rowsNow(game).flatMap(row => row.of.map(({ patch }) => patch))])], wants = [weapon, ...offers].join(' ');
+    if (wants === asked) return;
+    asked = wants; gainsAhead(weapon, offers, () => asked !== wants);
+  };
+  onPicks(readies);
+  return { news(news) { const m = news as GearNews; if ('found' in m) moments.got(m.found, saysOf(m.found, game.gear)); if ('worn' in m) readies(); } };
+};

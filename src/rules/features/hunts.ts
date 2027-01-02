@@ -16,7 +16,7 @@ export interface Hunt {
   /** So many of the homes are strongholds, far apart from each other and the first one in the middle. */
   readonly big?: Big;
 }
-/** A stronghold: a camp for three or four people, with a tall sign. Somebody alone usually falls there, and the prize is worth coming back for with friends. Tobias wanted those in place of more health for each further person, so that bringing friends always helps. */
+/** A stronghold: a camp for three or four people, with a tall sign. One or two people meet only the first of them, and weaker ones (kinds/for-few.ts), and the prize is worth coming back for with friends. Tobias wanted those in place of more health for each further person, so that bringing friends always helps. */
 export interface Big {
   readonly homes: number;
   /** Who lives there, by how dangerous it is: from the last of these whose `from` it has. The leader first, and always the same ones. */

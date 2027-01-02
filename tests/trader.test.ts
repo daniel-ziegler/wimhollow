@@ -18,7 +18,7 @@ const map = LANDS[WORLDS.wide]();
 function beside(bag: Items, now = () => 1e12) {
   const keep = () => {}, world = new World(map), adventure = new Adventure(world, NEW_ADVENTURE, { now, random: () => 0.5, cleared: keep, tell: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, false, true);
   const at = traderSpot(map)!, ada = world.join('Ada', 0, { x: at.x + 2, z: at.z, facing: 0 });
-  adventure.joined(ada); adventure.give(ada, bag);
+  adventure.joined(ada); adventure.give(ada, bag); adventure.remember(`canoe:rode:${adventure.key(ada)}`, true);
   return { world, adventure, ada, ask: (ask: Record<string, unknown>) => adventure.receive(ada, { t: 'ask', feature: 'trader', ask: ask as never }) };
 }
 

@@ -1,7 +1,8 @@
 // The crow that gives hints. It sits beside a puzzle, and its first hint there is free. For each one after that it takes a rare find, from anyone, and everyone who shares the puzzle sees the answer.
 // The first time that someone finds what it eats, a crow comes by and says what it is for (client/ui/features/crow.ts).
 // At a fence garden it marks one furrow of the answer for good, with small pegs. The free hint is the next move from where the fence is right so far, and each paid one lies far from all that is known (`nextClue`).
-// At the cairns it shows one next move from the stones as they lie. If they can't be won from there it takes nothing, and says so.
+// At the cairns it shows one next move from the stones as they lie. If they can't be won from there it shakes its head, takes back the moves since they still could, and shows the next one from there.
+// Taking back costs nothing, and neither does a hint that it has shown for those stones before. So an acorn always buys a new move.
 import { isEachOwn, isUp } from '../cave';
 import type { Adventure } from '../adventure';
 import { chance } from '../forest';
@@ -12,7 +13,7 @@ import type { Land } from '../land';
 import type { Scenery } from '../map';
 import type { Thing } from '../things';
 import type { Player } from '../world';
-import { after, allowed, isWon, move as moved, readMoves, STEPS, type Move, type Stones } from './cairn-stones';
+import { after, allowed, isWon, move as moved, movesText, readMoves, STEPS, type Move, type Stones } from './cairn-stones';
 import { beside, boardOf, cairnsIn, cairnsSpot, placeOf } from './cairns';
 import { changeGarden, changeStones, gardenFor, hasSolved, sharing, stonesFor } from './own-puzzles';
 import clues from './garden-clues.json';
@@ -103,8 +104,8 @@ export function hintFor(stones: Stones, text: unknown): Move | null {
   return allowed(stones, by) ? by : null;
 }
 
-/** What everyone hears: who fed it, `free` if it wanted nothing for that, or that the stones are stuck. */
-export type CrowNews = { at: string } & ({ fed: number; free: boolean } | { stuck: true });
+/** What everyone hears: who fed it and `free` if it wanted nothing for that, or that the stones were stuck and go back to this many moves. */
+export type CrowNews = { at: string } & ({ fed: number; free: boolean } | { back: number });
 /** What one person hears when they come: which of its foods it has told them about. */
 export interface CrowMet { met: ItemId[] }
 const metNote = (adventure: Adventure, player: Player) => `crow:met:${adventure.key(player)}`;
@@ -129,19 +130,26 @@ function feedAtGarden(adventure: Adventure, player: Player, garden: Garden, clue
   for (const p of sharing(adventure, player)) adventure.news('crow', { at: garden.id, fed: player.id, free }, p);
   changeGarden(adventure, player, thing, { clues: cluesText([...cluesIn(garden, state.clues), { line, fence: true }]) });
 }
-/** The browser looks for the way, because that takes too long for the server. `way` is every move until it's won, and playing it through is quick. */
-function feedAtCairns(adventure: Adventure, player: Player, thing: Thing, made: unknown, way: unknown) {
+/** The browser looks for the way, because that takes too long for the server. `way` is every move until it's won, and playing it through is quick. `back`: how many moves stand, if the stones can't be won with all of them. */
+function feedAtCairns(adventure: Adventure, player: Player, thing: Thing, made: unknown, way: unknown, back: unknown) {
   const state = stonesFor(adventure, player, thing), place = placeOf(thing), at = crowAt(place), step = stepsAt(place)[Number(state.step)]!, who = isEachOwn(adventure) ? sharing(adventure, player) : [...adventure.players.values()];
   const tell = (news: CrowNews) => { for (const p of who) adventure.news('crow', news, p); };
   if (state.solved || !isUp(state) || !hintsAt(place, Number(state.step)) || far(player, thing) > CAIRNS_REACH) return;
-  const moves = readMoves(step, state.moves), stones = after(step, moves);
-  if (made !== moves.length || hintFor(stones, state.hint)) return;
-  if (way === null) { adventure.attempts.hint(player, 'cairns', boardOf({ state }), 'stuck'); tell({ at, stuck: true }); return; }
+  const moves = readMoves(step, state.moves), goesBack = Number.isInteger(back) && Number(back) >= 0 && Number(back) < moves.length, kept = goesBack ? moves.slice(0, Number(back)) : moves, stones = after(step, kept);
+  if (made !== moves.length || (back !== undefined && !goesBack) || (!goesBack && hintFor(stones, state.hint))) return;
   if (!Array.isArray(way) || !way.length || way.length > LONGEST) return;
   let then = stones;
   for (const by of way) { if (!isMove(by) || !allowed(then, by)) return; then = moved(step, then, by); }
+  if (!isWon(then)) return;
+  if (goesBack) {
+    adventure.attempts.hint(player, 'cairns', boardOf({ state }), 'stuck');
+    adventure.attempts.now(player, 'cairns', boardOf({ state }), kept.map(m => [...m]));
+    tell({ at, back: kept.length });
+    changeStones(adventure, player, thing, { moves: movesText(kept) });
+    if (hintFor(stones, state.hint)) return;
+  }
   const free = isFree(state);
-  if (!isWon(then) || (!free && !adventure.take(player, { [FOOD.cairns]: 1 }))) return;
+  if (!free && !adventure.take(player, { [FOOD.cairns]: 1 })) return;
   adventure.attempts.hint(player, 'cairns', boardOf({ state }), [...way[0] as Move]);
   tell({ at, fed: player.id, free });
   changeStones(adventure, player, thing, { hint: hintText(stones, way[0] as Move) });
@@ -149,13 +157,13 @@ function feedAtCairns(adventure: Adventure, player: Player, thing: Thing, made: 
 
 export const crow: Feature = {
   joined(adventure, player) { adventure.news('crow', { met: metBy(adventure, player) }, player); },
-  /** { garden, clues }: ask it for a hint there, after these. { place, made, way }: at the cairns, after so many moves. { met }: it has told them what this food is for. */
-  ask(adventure, player, { garden: id, clues, place = 'cairns1', made, way, met }) {
+  /** { garden, clues }: ask it for a hint there, after these. { place, made, way, back }: at the cairns, after so many moves. { met }: it has told them what this food is for. */
+  ask(adventure, player, { garden: id, clues, place = 'cairns1', made, way, back, met }) {
     const food = Object.values(FOOD).find(item => item === met), before = food && metBy(adventure, player);
     if (food) { if (!before!.includes(food)) adventure.remember(metNote(adventure, player), [...before!, food]); return; }
     const garden = gardensOf(adventure.land.map, adventure.gear).find(g => g.id === id), thing = isCairnPlace(place) ? cairnsIn(adventure.thingsOf('cairns'), place) : undefined;
     if (garden) feedAtGarden(adventure, player, garden, clues);
-    else if (thing && way !== undefined) feedAtCairns(adventure, player, thing, made, way);
+    else if (thing && way !== undefined) feedAtCairns(adventure, player, thing, made, way, back);
   },
 };
 
@@ -186,14 +194,14 @@ type Hides = (s: Scenery, x: number, z: number) => boolean;
 /** Nobody sees one that lies behind the great vine. */
 export const behindVine = ({ map }: Land, { x, z }: Spot, hides: Hides) => map.scenery.some(s => s.kind === 'vine' && hides(s, x, z));
 /** Beside the mushroom families of the Hollow, a little farther out than the glowcaps: some all over it, then a few in plain sight, as close to the cairns as they may be. */
-export function truffleSpots(land: Land, hides: Hides): Spot[] {
+export function truffleSpots(land: Land, hides: Hides, most = TRUFFLES, mostClose = TRUFFLES_CLOSE): Spot[] {
   const all: Spot[] = [], found: Spot[] = [], cairns = cairnsSpot(land.map), { boss } = land.map;
   for (const { at, families } of partsOf(land.map.wild)) for (const [r, u] of families) {
     const free = ([[-2.2, -1.9], [2.3, -1.7], [0.6, -2.7]] as const).map(([dr, du]) => spotAt(at, r + dr, u + du)).filter(({ x, z }) => land.isFree(x, z, 0.35));
     all.push(...free); if (free.length) found.push(free[0]!);
   }
-  const spread = apart(found.map((spot, i) => ({ spot, order: chance(i, 7, 33) })).sort((a, b) => a.order - b.order).map(f => f.spot).filter(s => !behindVine(land, s, hides)), TRUFFLES, TRUFFLE_GAP);
+  const spread = apart(found.map((spot, i) => ({ spot, order: chance(i, 7, 33) })).sort((a, b) => a.order - b.order).map(f => f.spot).filter(s => !behindVine(land, s, hides)), most, TRUFFLE_GAP);
   if (!cairns) return spread;
   const close = all.filter(s => far(s, cairns) >= CLOSE_FROM && (!boss || far(s, boss) >= OFF_BOSS) && !land.map.scenery.some(tree => hides(tree, s.x, s.z))).sort((a, b) => far(a, cairns) - far(b, cairns));
-  return apart([...spread, ...close], spread.length + TRUFFLES_CLOSE, TRUFFLE_GAP);
+  return apart([...spread, ...close], spread.length + mostClose, TRUFFLE_GAP);
 }

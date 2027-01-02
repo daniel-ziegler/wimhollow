@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { doorwayClear, planFor } from '../src/rules/features/building-plan';
 import { isOn, offFlight, onFlight, sizeOf } from '../src/rules/flights';
-import { floorParts, withBelow } from '../src/rules/floor-parts';
+import { floorParts, shownOf, withBelow } from '../src/rules/floor-parts';
 import { lineOf, straighten } from '../src/rules/floor-lines';
 import { Land } from '../src/rules/land';
 import { floorAt, placeOf } from '../src/rules/spots';
@@ -137,6 +137,19 @@ describe('raised floors, windows and styles', () => {
     expect(goes(21.5, 21.5, 0, 1).z).toBeGreaterThan(24.5);
     expect(goes(21.5, 21.5, 1, 0).x).toBeLessThan(23.1);
   });
+  it('swap a whole roof at once, whichever way it is turned in hand, and give back all that it was made of', () => {
+    const ann = join('Ann', 9), { x, z } = ann.me, at = { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }, roofs = () => [...room['world'].land.ofKind('roof')];
+    for (let i = 0; i < 20; i++) ann.say({ t: 'ask', feature: 'testing', ask: { give: 'stone' } });
+    const before = ann.bag();
+    for (const dx of [0, 1, 2]) ann.ask({ build: 'roof', x: at.x + dx, z: at.z, style: 'oak' });
+    ann.ask({ build: 'roof', x: at.x, z: at.z, style: 'oak', cut: 'chimney', on: 0 });
+    expect(roofs()).toHaveLength(3);
+    ann.ask({ build: 'roof', over: roofs()[2]!.id, style: 'clay', turn: 1 });
+    expect(roofs().map(t => `${t.state.style} ${t.state.turn} ${t.state.cut ?? ''}`).sort()).toEqual(['clay 0 ', 'clay 0 ', 'clay 0 chimney']);
+    for (let i = 0; i < 4; i++) for (const t of roofs()) ann.ask({ take: t.id });
+    expect(roofs()).toHaveLength(0);
+    expect(ann.bag()).toEqual(before);
+  });
   it('give back exactly what they took, also in place of another piece', () => {
     const ada = join('Ada', 5), [spot] = freeTiles(ada);
     ada.ask({ build: 'wall', ...spot!.edge, style: 'leaf' });
@@ -181,6 +194,27 @@ describe('an upper story', () => {
     for (const [from, to] of [[at(1.5, 2.5), at(1.5, 0)], [at(1.5, -2.5), at(1.5, 0)], [at(long + 2), at(long)]] as const) { const end = goes(from, to); expect(end.story).toBe(0); expect(isOn(stairs, end)).toBe(false); }
     // An enemy has no story, and stays below.
     const imp = { ...at(-1.5), facing: 0 }; for (let i = 0; i < 60; i++) land.walk(imp, { dx: at(1).x - at(0).x, dz: at(1).z - at(0).z }); expect('story' in imp).toBe(false);
+  });
+  it.each([0, 1, 2, 3].flatMap(turn => [[turn, 0], [turn, 1]] as const))('goes on all around slanting stairs, also where they lie half a tile off from its floor, turn %i, line %i', (turn, line) => {
+    const land = field(), stairs: Thing = { id: 1, kind: 'stairs', x: 20.5, z: 20.5, state: { turn, form: 1, tall: true } }, { long, wide } = sizeOf(stairs), at = (u: number, v = 0) => offFlight(stairs, u, v), up = land.on(1);
+    let id = 2;
+    land.putThing(stairs);
+    const tiles = [...Array(13 * 13).keys()].map(i => ({ x: 14 + (i % 13), z: 14 + Math.floor(i / 13) })).filter(({ x, z }) => (x + z) % 2 === line);
+    for (const { x, z } of tiles) land.putThing({ id: id++, kind: 'floor', x, z, state: { form: 1 } });
+    // As people lay them: one after another, wherever there is room.
+    for (let more = true; more;) { more = false; for (const { x, z } of tiles) if (planFor(up, [], 'floor', x, z, 1)) { land.putThing({ id: id++, kind: 'floor', x, z, state: { form: 1, story: 1 } }); more = true; } }
+    const half = wide / 2;
+    for (const [u, v] of [[long + 0.4, 0], [long + 0.4, half], [long - 0.4, half + 0.4], [long - 0.4, -half - 0.4], [1, half + 0.4], [1, -half - 0.4], [-0.5, 0]] as const) expect(up.canWalk(at(u, v).x, at(u, v).z), `${u}, ${v}`).toBe(true);
+    const goes = (body: { x: number; z: number; facing: number; story: number }, to: { x: number; z: number }) => { for (let i = 0; i < 90 && Math.hypot(to.x - body.x, to.z - body.z) > 0.1; i++) { const far = Math.hypot(to.x - body.x, to.z - body.z); land.stride(body, { dx: (to.x - body.x) / far, dz: (to.z - body.z) / far }); } return body; };
+    // Up, off the landing to either side, all the way around the opening, and nobody falls in.
+    for (const side of [1, -1]) {
+      const body = { ...at(-1), facing: 0, story: 0 };
+      for (const [u, v] of [[long - 0.4, 0], [long - 0.4, side * (half + 0.5)], [-0.6, side * (half + 0.5)], [-0.6, 0]] as const) { goes(body, at(u, v)); expect(body.story).toBe(1); expect(Math.hypot(body.x - at(u, v).x, body.z - at(u, v).z), `${u}, ${v}`).toBeLessThan(0.15); }
+      goes(body, at(1.5)); expect(body.story).toBe(1); expect(isOn(stairs, body)).toBe(false);
+    }
+    // What lies over the steps isn't drawn: two whole tiles of it, in quarters or as tiles that are left out.
+    const shown = shownOf(withBelow(land.things.values())), over = [...up.ofKind('floor')].filter(t => t.state.story === 1), gone = over.reduce((n, t) => n + [...(shown.get(t.id) ?? '')].filter(d => d === '0').length, 0);
+    expect(gone).toBe(over.some(t => shown.has(t.id)) ? 16 : 0);
   });
   it('has floors to the edge of the house below and never past it, whatever stands on them', () => {
     // A room of 4 by 4 with a slanting corner, open at one side, and a slanting wall in the middle of the story above.

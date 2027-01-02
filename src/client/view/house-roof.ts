@@ -29,7 +29,8 @@ export function strawOn(line: readonly P[], high: High, dx: number, dz: number, 
     if (shape.length < 3 || spread(shape) < 1e-4) continue;
     all.push(bare(plate(shape, (x, z) => high(x, z) + 0.008 + 0.05 * (x * dx + z * dz - low) / R, (x, z) => high(x, z) - 0.02, shade(colors[Math.floor(seed * colors.length)]!, 0.94 + 0.1 * roll(k, row + 5)))));
   }
-  if (eaves !== null) for (let k = 0, w = W * 0.95, from = Math.min(...vs), n = Math.round((Math.max(...vs) - from) / w); k < n; k++) { const wide = (Math.max(...vs) - from) / n; all.push(bare(plate(tongue(eaves - 0.2, from + k * wide, 0.27, wide), (x, z) => high(x, z) + 0.045, (x, z) => high(x, z) - 0.15, shade(colors[2]!, 1 + 0.08 * roll(k, 2))))); }
+  const brim = eaves === null ? [] : vs.filter((_, i) => us[i]! > eaves - 0.02);
+  if (eaves !== null && Math.max(...brim) - Math.min(...brim) > 0.02) for (let k = 0, w = W * 0.95, from = Math.min(...brim), n = Math.max(1, Math.round((Math.max(...brim) - from) / w)); k < n; k++) { const wide = (Math.max(...brim) - from) / n; all.push(bare(plate(tongue(eaves - 0.2, from + k * wide, 0.27, wide), (x, z) => high(x, z) + 0.045, (x, z) => high(x, z) - 0.15, shade(colors[2]!, 1 + 0.08 * roll(k, 2))))); }
   return all;
 }
 const spread = (line: readonly P[]) => Math.abs(line.reduce((sum, [x, z], i) => { const [a, b] = line.at(i - 1)!; return sum + a * z - x * b; }, 0)) / 2;
@@ -81,7 +82,7 @@ const FACE = 0.34, LIP = 0.13;
  */
 function dormerShape(look: Look, high: number, slope: number): THREE.BufferGeometry[] {
   const straw = look.style === 'thatch', all: THREE.BufferGeometry[] = [], plane = (z: number) => high - slope * z, foot = plane(FACE), { tones, trim, bar, roof } = look;
-  const HALF = straw ? 0.76 : 0.46, crest = straw ? 0.86 : 0.76;
+  const HALF = straw ? 0.76 : 0.46, crest = straw ? 0.86 : 0.78;
   const over = (x: number) => (straw ? crest * Math.exp(-((Math.abs(x) / 0.48) ** 3)) : crest - Math.abs(x) * 1.02), top: High = (x, z) => foot + over(x) + (FACE - z) * (straw ? 0.12 : 0) + 0.02;
   // Its roof goes back into the slope, where it ends.
   const back = -(crest / Math.max(0.3, slope) + 0.12) + FACE, front = FACE + LIP, strips = straw ? 14 : 2;
@@ -89,9 +90,9 @@ function dormerShape(look: Look, high: number, slope: number): THREE.BufferGeome
     const a = -HALF + 2 * HALF * i / strips, b = a + 2 * HALF / strips, line: P[] = [[a, back], [b, back], [b, front], [a, front]];
     all.push(bare(plate(line, (x, z) => top(x, z) - 0.005, (x, z) => top(x, z) - (straw ? 0.14 : 0.1), straw ? DARK_STRAW : shade(roof[0]!, 0.5))));
     if (!straw) {
-      // Tiles in rows down each side.
-      const s = i ? 1 : -1, R = 0.23;
-      for (let row = 0; row < 3; row++) for (let k = 0; k * 0.22 < front - back; k++) { const tile = inside([[s * row * R, back + k * 0.22 + (row % 2) * 0.11 - 0.11], [s * (row + 1) * R - s * 0.01, back + k * 0.22 + (row % 2) * 0.11 - 0.11], [s * (row + 1) * R - s * 0.01, back + k * 0.22 + (row % 2) * 0.11 + 0.095], [s * row * R, back + k * 0.22 + (row % 2) * 0.11 + 0.095]], line); if (tile.length > 2 && spread(tile) > 1e-4) all.push(bare(plate(tile, (x, z) => top(x, z) + 0.01 + 0.035 * (Math.abs(x) - row * R) / R, (x, z) => top(x, z) - 0.03, shade(roof[(row + k + i) % roof.length]!, 0.96 + 0.08 * roll(row, k))))); }
+      // Tiles in rows down each side, as large as those of the roof once the window is grown.
+      const s = i ? 1 : -1, R = 0.155, L = 0.147;
+      for (let row = 0; row < 3; row++) for (let k = 0; k * L < front - back; k++) { const tile = inside([[s * row * R, back + k * L + (row % 2) * L / 2 - L / 2], [s * (row + 1) * R - s * 0.01, back + k * L + (row % 2) * L / 2 - L / 2], [s * (row + 1) * R - s * 0.01, back + k * L + (row % 2) * L / 2 + L / 2 - 0.01], [s * row * R, back + k * L + (row % 2) * L / 2 + L / 2 - 0.01]], line); if (tile.length > 2 && spread(tile) > 1e-4) all.push(bare(plate(tile, (x, z) => top(x, z) + 0.01 + 0.035 * (Math.abs(x) - row * R) / R, (x, z) => top(x, z) - 0.03, shade(roof[(row + k + i) % roof.length]!, 0.96 + 0.08 * roll(row, k))))); }
     }
   }
   if (straw) { all.push(...strawOn([[-HALF, back], [HALF, back], [HALF, front], [-HALF, front]], top, 0, 1, roof, 1, front)); all.forEach(calmer); }
@@ -99,14 +100,19 @@ function dormerShape(look: Look, high: number, slope: number): THREE.BufferGeome
   // The wall in front, and its window.
   const half = straw ? 0.6 : 0.35, xs = Array.from({ length: 17 }, (_, i) => -half + 2 * half * i / 16), wall = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-half, foot - 0.12), ...xs.map(x => new THREE.Vector2(x, Math.max(foot - 0.1, foot + over(x) - 0.06))), new THREE.Vector2(half, foot - 0.12)]), { depth: 0.08, bevelEnabled: false }).translate(0, 0, FACE - 0.08);
   wall.computeVertexNormals(); all.push(bare(soft(wall, tones[0]!)));
-  const w = straw ? 0.25 : 0.19, sill = foot + 0.07, spring = sill + (straw ? 0.28 : 0.2), arch = (r: number, low: number, z: number, deep: number, of: Tones) => { const s = new THREE.Shape(); s.moveTo(-r, low); s.lineTo(r, low); s.lineTo(r, spring); s.absarc(0, spring, r, 0, Math.PI, false); s.lineTo(-r, low); const g = new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, z); g.computeVertexNormals(); return soft(g, of); };
+  const w = straw ? 0.25 : 0.19, sill = foot + 0.07, spring = sill + (straw ? 0.28 : 0.22), arch = (r: number, low: number, z: number, deep: number, of: Tones) => { const s = new THREE.Shape(); s.moveTo(-r, low); s.lineTo(r, low); s.lineTo(r, spring); s.absarc(0, spring, r, 0, Math.PI, false); s.lineTo(-r, low); const g = new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, z); g.computeVertexNormals(); return soft(g, of); };
   all.push(arch(w + 0.045, sill - 0.03, FACE - 0.02, 0.05, trim), bare(arch(w, sill, FACE + 0.02, 0.02, PANE)), box(0.042, spring + w - sill, 0.03, bar, [0, (sill + spring + w) / 2, FACE + 0.045]), box(w * 2, 0.042, 0.028, bar, [0, spring, FACE + 0.045]), box(w * 2 + 0.2, 0.06, 0.14, trim, [0, sill - 0.03, FACE + 0.03]));
   return all;
 }
 
+/** How much larger roof windows and chimneys are than they were first drawn, because Becca found them too small on a large house. Windows on straw were wide already. */
+const WINDOW = 1.5, STRAW_WINDOW = 1.2, CHIMNEY = 1.5;
+/** Larger around a spot, which stays where it is. */
+const grown = (shape: THREE.BufferGeometry, by: number, [x, y, z]: readonly [number, number, number]) => shape.translate(-x, -y, -z).scale(by, by, by).translate(x, y, z);
 /** What someone put on this tile of roof. high: the roof in its middle. way: which way it falls, in radians, 0 being toward +z, or null on a ridge. */
 export function onRoof(cut: Cut, look: Look, high: number, slope: number, way: number | null): THREE.BufferGeometry[] {
-  if (cut === 'dormer') return way === null ? [] : dormerShape(look, high, slope).map(p => put(p, [0, 0, 0], [0, way, 0]));
-  return cut === 'chimney' || cut === 'brick' || cut === 'pipe' ? chimneyOn(cut, look, high, slope * 0.27).map(p => put(p, [0, 0, 0], [0, way ?? 0, 0])) : [];
+  // A window grows from the foot of its wall, which lies on the slope, and a chimney from the middle of its tile.
+  if (cut === 'dormer') return way === null ? [] : dormerShape(look, high, slope).map(p => put(grown(p, look.style === 'thatch' ? STRAW_WINDOW : WINDOW, [0, high - slope * FACE, FACE]), [0, 0, 0], [0, way, 0]));
+  return cut === 'chimney' || cut === 'brick' || cut === 'pipe' ? chimneyOn(cut, look, high, slope * 0.27).map(p => put(grown(p, CHIMNEY, [0, high, 0]), [0, 0, 0], [0, way ?? 0, 0])) : [];
 }
 export const strawUnder = (line: readonly P[], high: High) => bare(plate(line, (x, z) => high(x, z) - 0.002, (x, z) => high(x, z) - 0.19, DARK_STRAW));

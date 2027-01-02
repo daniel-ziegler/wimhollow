@@ -1,4 +1,4 @@
-// How things change places, in the patchwork, the bag, the bar and a chest alike: what makes room shows its way again and again while something is held over it, and both travel once it is let go.
+// How things change places, in the patchwork, the bag, the bar and a chest alike: both travel once what is held is let go. Only in the patchwork, what makes room also shows its way again and again while something is held over it.
 // Each screen says where its things are. What is here only knows the timing and the way between two points, for SVG and for the page.
 import { tuned } from '../tune';
 

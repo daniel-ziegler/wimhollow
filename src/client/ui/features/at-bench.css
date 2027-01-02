@@ -5,7 +5,7 @@
 #bag .how-many { display: grid; grid-template-columns: 2.8rem 1fr 2.8rem auto; align-items: center; gap: .4rem; }
 #bag .how-many b { text-align: center; font: 600 1.3rem/1 Fredoka, sans-serif; font-variant-numeric: tabular-nums; }
 #hud#hud #bag .how-many button { padding: 0; font-size: 1.35rem; }
-#hud#hud #bag .how-many .most { padding: 0 .8rem; font-size: .95rem; }
+#hud#hud #bag .how-many .most { padding: 0 .8rem; min-width: 4.4rem; font-size: .95rem; }
 #hud#hud #bag .takes small.chested { color: #7a5130; font-weight: 700; }
 #hud #bag .quick { min-width: 4.4rem; min-height: 2rem; padding: 0 .5rem; font-size: .9rem; white-space: nowrap; }
 /* What can be crafted for it right here has its button below its own line. */

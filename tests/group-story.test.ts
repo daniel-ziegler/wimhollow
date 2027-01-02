@@ -1,6 +1,7 @@
 // The story with friends, from the Seamantis to the end of the alpha: each of them gets what the next part needs, also whoever left in the middle of a fight, only helped, or came later.
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
+import { madeFirst } from '../src/rules/features/levels';
 import { inWest, westBy } from '../src/rules/moved';
 import { STEP_MS } from '../src/rules/config';
 import { fromCave, signOf } from '../src/rules/cave';
@@ -56,6 +57,7 @@ function world() {
       use(id: number) { send({ t: 'use', id }); wait(PULL.takes + 500); },
       put: (item: string, x: number, z: number) => send({ t: 'useItem', item, x, z }),
       go: ({ x, z }: { x: number; z: number }, dx = 0, dz = 0) => adventure.moveTo(me, x + dx, z + dz),
+      make(recipe: 'thorn_sword' | 'leather_boots') { madeFirst(adventure, me, recipe); this.give({ [recipe]: 1 }); },
       give(items: Items) { adventure.give(me, items); wait(600); },
       /** From its sign to the crystal in its cave. */
       solve(id: string) {
@@ -65,7 +67,7 @@ function world() {
         wait(13_000);
         adventure.moveTo(me, room.x, room.z); FEATURES.cave.ask!(adventure, me, { read: true }); wait(5000);
       },
-      learnTrail() { for (const id of ['dawn', 'pen', 'glen']) this.solve(id); this.give({ thorn_sword: 1 }); this.give({ leather_boots: 1 }); },
+      learnTrail() { for (const id of ['dawn', 'pen', 'glen']) this.solve(id); this.make('thorn_sword'); this.make('leather_boots'); },
     };
   };
   const boss = (kind: BossKind) => bossesOf(adventure).find(b => b.kind === kind)!;
@@ -193,7 +195,7 @@ it('keeps the missions before the Seamantis for each friend, whatever the others
   const beat = (...by: Player[]) => { for (const imp of imps()) for (const p of by) zap(adventure, p, imp, 0, { damage: p === by.at(-1) ? 500 : 1, stagger: 0, push: 0 }); wait(500); };
   const step = (f: Friend, to: string) => adventure.remember(ownStepNote(f.me.name.toLowerCase()), to), tufts = (f: Friend) => f.bag().thistle_tuft ?? 0;
   densOf(adventure);
-  for (const f of [ada, ben]) { for (const id of ['dawn', 'pen', 'glen']) f.solve(id); f.give({ thorn_sword: 1 }); adventure.take(f.me, { thistle_tuft: tufts(f) }); step(f, 'imps'); wait(500); }
+  for (const f of [ada, ben]) { for (const id of ['dawn', 'pen', 'glen']) f.solve(id); f.make('thorn_sword'); adventure.take(f.me, { thistle_tuft: tufts(f) }); step(f, 'imps'); wait(500); }
   expect([ada, ben, cat].map(f => ownStep(adventure, f.me))).toEqual(['imps', 'imps', 'puzzle']);
 
   // Ada beats all of them alone, and Ben stands right there with nothing.
@@ -235,7 +237,7 @@ it('keeps the missions before the Seamantis for each friend, whatever the others
   expect(rocks.some(rock => !rock.state.gone)).toBe(true);
 
   // Nobody needs the imps any more, so they take their time: the next ones come a minute after the last was beaten.
-  ben.give({ leather_boots: 1 }); ada.give({ leather_boots: 1 }); ada.go({ x, z }, 14); wait(65_000); beat(ada.me); ada.go({ x, z }, 14); wait(30_000);
+  ben.make('leather_boots'); ada.make('leather_boots'); ada.go({ x, z }, 14); wait(65_000); beat(ada.me); ada.go({ x, z }, 14); wait(30_000);
   expect(imps()).toHaveLength(0);
 }, 240_000);
 

@@ -7,7 +7,7 @@ import type { ItemId } from '../items';
 import type { Land } from '../land';
 import { fromMountain } from '../mountain';
 import { HOMES } from '../planters';
-import { FARM_ONLY, hasPlenty, PICKED } from '../plenty';
+import { FARM_ONLY, FEW_NEAR_START, hasPlenty, PICKED } from '../plenty';
 import { FIND_TEACHES } from '../professions';
 import type { Thing } from '../things';
 import { far } from '../numbers';
@@ -45,15 +45,15 @@ function* pickFrom(land: Land, kind: keyof typeof AMOUNTS, spots: Spot[], salt: 
   for (const [i, middle] of [...found, ...close].entries()) { if (i % 3 === 2) yield; all.push(...patch(middle, salt + i, seen)); }
   return all;
 }
-/** On a wide land crops grow in small patches beside the paths, because a lone plant far off was hardly ever found: how far from a path at most, how many plants stand in one, and how far apart, all in tiles. */
-const PATCH = { path: 8, most: 3, near: 1.3, far: 2.1 } as const;
+/** On a wide land crops grow beside the paths, because a plant far off was hardly ever found: how far from a path at most, how often one has a second or even a third beside it, and how far apart those are, all in tiles. Becca wants people to find mostly one at a time. */
+const PATCH = { path: 8, second: 0.18, third: 0.04, near: 1.3, far: 2.1 } as const;
 /** And how many patches of the first crops are this close to the start. */
-const CLOSE = { near: { wild_dewberry: 8, wild_starberry: 4, wild_unicorn_carrot: 2 } as { readonly [K in WildKind]?: number }, from: 22, to: 85, apart: 20 } as const;
+const CLOSE = { near: { wild_dewberry: 4, wild_starberry: 2, wild_unicorn_carrot: 1 } as { readonly [K in WildKind]?: number }, from: 22, to: 85, apart: 20 } as const;
 /** Raise it after a change to where they grow: worlds that people play in then get them anew, also those that were picked for good. Saved as a note. */
-const PATCHES = 4, PATCHES_NOTE = 'farming:wild:patches';
-/** A plant with one or two more of its kind around it, unevenly. */
+const PATCHES = 5, PATCHES_NOTE = 'farming:wild:patches';
+/** A plant, sometimes with one or two more of its kind around it, unevenly. */
 function patch(middle: Spot, salt: number, clear: (s: Spot) => boolean): Spot[] {
-  const all = [middle], many = PATCH.most - (chance(middle.x, middle.z, salt + 7) < 0.4 ? 1 : 0), turn = chance(middle.x, middle.z, salt + 8) * Math.PI * 2;
+  const all = [middle], luck = chance(middle.x, middle.z, salt + 7), many = luck < PATCH.third ? 3 : luck < PATCH.second ? 2 : 1, turn = chance(middle.x, middle.z, salt + 8) * Math.PI * 2;
   for (let i = 0; i < 9 && all.length < many; i++) {
     const way = turn + i * 2.4, out = PATCH.near + (PATCH.far - PATCH.near) * chance(middle.x + i, middle.z, salt + 9), next = { x: Math.round((middle.x + Math.sin(way) * out) * 100) / 100, z: Math.round((middle.z + Math.cos(way) * out) * 100) / 100 };
     if (all.every(o => far(o, next) >= PATCH.near) && clear(next)) all.push(next);
@@ -149,6 +149,14 @@ function put(adventure: Adventure, kind: WildKind, spots: readonly Spot[]) {
   if (!spots.length) return;
   for (const { x, z } of spots) { adventure.clearGround(x, z); adventure.add(kind, x, z); }
   adventure.remember(noteOf(kind), true);
+  thinOut(adventure, kind);
+}
+/** Takes away what is too much near the start (FEW_NEAR_START), the closest first. Also in worlds that people already play in, each time they start. */
+function thinOut(adventure: Adventure, kind: WildKind) {
+  const few = FEW_NEAR_START[kind], { map } = adventure.land;
+  if (!few || !hasPlenty(map)) return;
+  const near = [...adventure.thingsOf(kind)].map(t => ({ t, out: far(t, map.spawn) })).filter(({ out }) => out < few.within).sort((a, b) => b.out - a.out);
+  for (const { t } of near.slice(few.most)) adventure.remove(t);
 }
 /** Until somebody has been taught by the cook in the Mushroom Hollow, only star berries grow in the forest around the start. Becca asked for one kind there, because all of them at once were too much right after the Seamantis. */
 const FOREST: readonly WildKind[] = ['wild_dewberry', 'wild_bellsquash', 'wild_elderberry', 'wild_unicorn_carrot', 'wild_lantern_gourd', 'wild_acorn_squash'];
@@ -231,6 +239,7 @@ export const wildCrops: Feature = {
         return;
       }
     }
+    for (const kind of WILD_KINDS) thinOut(adventure, kind);
     // Laid before there was a cook, in a world where nobody has begun to cook.
     if (!anyoneCooks(adventure)) for (const kind of FOREST) if (adventure.recall(noteOf(kind))) { for (const plant of adventure.thingsOf(kind)) adventure.remove(plant); adventure.remember(noteOf(kind), false); }
     const kinds = WILD_KINDS.filter(kind => !adventure.recall(noteOf(kind)));

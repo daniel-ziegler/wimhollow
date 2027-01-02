@@ -73,14 +73,20 @@ export function plotSpot(land: Land, people: Iterable<Spot>, x: number, z: numbe
   const at = { x: Math.round(x), z: Math.round(z) }, room = roomOn(land, [...people]);
   return CORNERS.every(([dx, dz]) => room({ x: at.x + dx, z: at.z + dz })) ? at : null;
 }
-/** Where a row goes that begins at this spot: straight away from whoever puts it down, or to a side of that where there is more room. way: how it is turned, in radians. */
-export function rowSpot(land: Land, people: Iterable<Spot>, from: Spot, x: number, z: number, item: RowId): (Spot & { way: number; squares: Spot[] }) | null {
+/** Which ways a row may go from the square where it begins, the better one first. Only people turn it: way, in eighths of a turn, says whether it lies along x or z. It goes away from whoever stands at its end, and otherwise always to the same side. */
+export function rowWays(from: Spot, at: Spot, way: number): [x: number, z: number][] {
+  const dx = at.x - from.x, dz = at.z - from.z, down = way % 4 >= 2, [on, off] = down ? [dz, dx] : [dx, dz], sign = Math.abs(on) > Math.abs(off) && on < 0 ? -1 : 1;
+  return down ? [[0, sign], [0, -sign]] : [[sign, 0], [-sign, 0]];
+}
+/** How a row is turned that goes this way, in radians. */
+export const rowAngle = ([x, z]: readonly [x: number, z: number]) => Math.atan2(-z, x);
+/** Where a row goes that begins at this spot, or null. turned: how someone rotated it, in eighths of a turn. way: how it lies then, in radians. */
+export function rowSpot(land: Land, people: Iterable<Spot>, from: Spot, x: number, z: number, item: RowId, turned: number): (Spot & { way: number; squares: Spot[] }) | null {
   const at = { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }, room = roomOn(land, [...people]);
   if (!room(at)) return null;
-  const dx = at.x - from.x, dz = at.z - from.z, [sx, sz] = [dx < 0 ? -1 : 1, dz < 0 ? -1 : 1], ways = Math.abs(dx) > Math.abs(dz) ? [[sx, 0], [0, sz], [0, -sz]] : [[0, sz], [sx, 0], [-sx, 0]];
-  for (const [wx, wz] of ways as [number, number][]) {
+  for (const [wx, wz] of rowWays(from, at, turned)) {
     const squares = Array.from({ length: ROWS[item] }, (_, i) => ({ x: at.x + wx * i, z: at.z + wz * i }));
-    if (squares.slice(1).every(room)) return { ...at, way: Math.atan2(-wz, wx), squares };
+    if (squares.slice(1).every(room)) return { ...at, way: rowAngle([wx, wz]), squares };
   }
   return null;
 }
@@ -342,8 +348,8 @@ export const farming: Feature = {
     for (const planter of adventure.things.values()) growTo(adventure, planter, adventure.now);
   },
   useItem: {
-    ...Object.fromEntries(ROW_IDS.map(item => [item, (adventure: Adventure, player: Player, { x, z }: Spot) => {
-      const spot = rowSpot(adventure.land, adventure.players.values(), player, x, z, item);
+    ...Object.fromEntries(ROW_IDS.map(item => [item, (adventure: Adventure, player: Player, { x, z }: Spot, way = 0) => {
+      const spot = rowSpot(adventure.land, adventure.players.values(), player, x, z, item, way);
       if (!spot) { adventure.say(player, `There’s no room for a ${itemInfo(item).name.toLowerCase()} here.`); return; }
       if (!adventure.take(player, { [item]: 1 })) return;
       const squares = spot.squares.toSorted((a, b) => a.x - b.x || a.z - b.z), long = squares.length, turn = squares[0]!.x === squares[1]!.x ? DOWN_ROW : 0;
