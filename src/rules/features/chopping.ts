@@ -4,6 +4,7 @@ import type { Adventure } from '../adventure';
 import { AXES, bestAxe, cuts, isCut, isRare, needsFor, RARE_SHARES, RARITIES, treeBy, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, STUMP, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type RareWood, type Rarity, type Tree, type Wood } from '../chopping';
 import { LUCKY } from '../mining';
 import type { ItemId, Items } from '../items';
+import { hasDone } from './did';
 import { helpedFrom } from './mining';
 import { countsFrom } from '../late';
 import { far } from '../numbers';
@@ -115,7 +116,7 @@ function cut(adventure: Adventure, player: Player, it: Tree, axe: AxeId, grade: 
   for (const h of helped) for (const heard of FELLED) heard(adventure, h.who, wood);
   const thing = id < 0 ? adventure.things.get(-id) : undefined;
   if (thing && isRare(wood)) { adventure.remove(thing); expect(adventure, wood, thing, now + WOODS[wood].back); } else { down.set(id, now + WOODS[wood].back); adventure.remember(DOWN, [...down]); adventure.fell(id); }
-  for (const { who, well, items } of helped) { adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); found(adventure, who, wood, TREE_TEACHES[wood] + (well ? WELL_TEACHES : 0)); }
+  for (const { who, well, items } of helped) { hasDone(adventure, who, 'felled'); adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); found(adventure, who, wood, TREE_TEACHES[wood] + (well ? WELL_TEACHES : 0)); }
 }
 /** Hears whoever gets something from one that is gone, before they have it. */
 export const FELLED: ((adventure: Adventure, player: Player, wood: Wood) => void)[] = [];

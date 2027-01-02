@@ -5,6 +5,7 @@ import { expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { GUIDE_NOTE, guideStep, isOnOwn, ownStep, ownStepNote, waitsFor } from '../src/rules/features/guide-steps';
 import { bossesOf } from '../src/rules/features/bosses';
+import { madeFirst } from '../src/rules/features/levels';
 import { WARDS } from '../src/rules/features/combat';
 import { allFences, fenceText, holds } from '../src/rules/features/puzzle-board';
 import { gardensOf } from '../src/rules/features/puzzle-places';
@@ -53,8 +54,9 @@ function world() {
           w.wait(1000);
         },
         give(items: Items) { w.adventure.give(me, items); w.wait(600); },
+        make(recipe: 'thorn_sword' | 'leather_boots') { madeFirst(w.adventure, me, recipe); this.give({ [recipe]: 1 }); },
         /** All they need until the Seamantis. */
-        prepare() { this.solve('dawn'); this.solve('pen'); this.solve('glen'); this.give({ thorn_sword: 1 }); this.give({ leather_boots: 1 }); },
+        prepare() { this.solve('dawn'); this.solve('pen'); this.solve('glen'); this.make('thorn_sword'); this.make('leather_boots'); },
         goToHer(dx = 0) { w.adventure.moveTo(me, home.x + 4 + dx, home.z + 2); },
       };
     },
