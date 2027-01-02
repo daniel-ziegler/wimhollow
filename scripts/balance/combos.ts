@@ -3,6 +3,7 @@
 import './tries';
 import { arena, type Fight, type Habit, type Outcome } from './arena';
 import { fitsIn } from './builds';
+import { finisherNote } from './finishers';
 import { buildFrom, boardWith, type Row } from '../../src/rules/features/build';
 import type { ItemId } from '../../src/rules/items';
 import { sewnBoard } from '../../src/rules/features/feel-try';
@@ -55,6 +56,6 @@ const best = (made: readonly { rows: Row[] }[], fight: Fight): Way => made.flatM
 for (const name of BOARDS) { const rows = sewn(name); console.log(kinds.map(([kind, fight]) => { const all = runs(best([{ rows }], fight), fight); return `${kind} ${mean(all).toFixed(1).padStart(5)} s, lost ${of(all, o => o.lost - o.healed).toFixed(2)}`; }).join('   ') + `   ${name}`); }
 if (!BOARDS.length) for (const weapon of weapons.split(',') as ItemId[]) {
   const bare = kinds.map(([, fight]) => run(best(layOuts(weapon, [], 5, 1), fight), fight));
-  console.log(`\n${weapon}: ${kinds.map(([name], i) => `${name} ${bare[i]!.toFixed(1)} s`).join(', ')}`);
+  console.log(`\n${weapon}, ${finisherNote(weapon)}: ${kinds.map(([name], i) => `${name} ${bare[i]!.toFixed(1)} s`).join(', ')}`);
   for (const combo of COMBOS) { const made = layOuts(weapon, read(combo)), { left } = made[0]!; console.log(kinds.map(([, fight], i) => { const all = runs(best(made, fight), fight); return (bare[i]! / mean(all)).toFixed(2).padStart(8) + (HEALTH ? of(all, o => o.lost - o.healed).toFixed(2).padStart(6) : ''); }).join('') + `   ${combo}${left.length ? `   without ${left.join(' ')}` : ''}`); }
 }
