@@ -505,6 +505,20 @@ export function onBlade(at: { x: number; z: number; facing?: number }, pose: Pos
   return out;
 }
 
+/** How both feet of someone stand who swings a tool: the one on the other side from it ahead, as far apart as this, in the figure's own units. lifts: how high each comes up as it is set down there. */
+const PLANTED = { wide: 3.6, ahead: 1.8, lifts: 1.2 };
+/** Leaves the feet where they are on the ground while the body turns to `turn` over them. One is set down after the other. */
+function plant({ up, parts }: { up: THREE.Object3D; parts: Record<Part, THREE.Group> }, { turn: points, much, steps, x, z }: NonNullable<Pose['planted']>, turn: number, stands: number) {
+  const off = Math.atan2(Math.sin(points - turn), Math.cos(points - turn)), c = Math.cos(off), s = Math.sin(off);
+  [parts.left, parts.right].forEach((foot, i) => {
+    const k = smooth(clamp(much * 1.6 - (i ? 0 : 0.6))) * stands, side = i ? 1 : -1, fx = side * PLANTED.wide, fz = side * PLANTED.ahead;
+    foot.position.x += (fx * c + fz * s - foot.position.x) * k; foot.position.z += (fz * c - fx * s - foot.position.z) * k; foot.position.y += ((Math.sin(Math.PI * k) + Math.sin(Math.PI * clamp(steps * 2 - (i ? 0 : 1)))) * PLANTED.lifts - foot.position.y) * k;
+    foot.rotation.y += (off - foot.rotation.y) * k; foot.rotation.x *= 1 - k;
+  });
+  const cos = Math.cos(turn), sin = Math.sin(turn);
+  up.position.x += (x * cos - z * sin) / SIZE; up.position.z += (x * sin + z * cos) / SIZE;
+}
+
 const low = new THREE.Vector3();
 /** A pose with its weapon held so high that neither its point nor its other end goes into the ground, however far the body leans. from, to: those two ends, in tiles from the hand. The arm lifts it, so it keeps pointing the same way, and only if that isn't enough does the weapon itself tip up. */
 export function offGround(pose: Pose, from: number, to: number, high = 0.17): Pose {
@@ -878,6 +892,7 @@ export class PeopleView {
         const steps = figure.held?.string.length ? figure.held.steps : null;
         if (steps) { steps.turn.copy(figure.up.quaternion).invert(); steps.give.set(1, 1, 1).divide(figure.up.scale); steps.high = -figure.up.position.y; }
         gaits.get(person.id)?.put(figure, { seconds, walking: person.walking, stride: figure.stride, ahead, side, calm: 1 - (person.pose?.more?.free.much ?? 0), still: figure.held?.string.length ? drawn : 0, hop: person.pose?.hop ?? 0, arms: drawn <= 0 && !person.pose?.both && !person.hand && !person.off && !person.shield, raised: raisedIn(person.pose), step: drawn <= 0 ? (person.pose?.stride ?? 0) * 4.5 * (1 - figure.sway) : 0 });
+        if (person.pose?.planted) plant(figure, person.pose.planted, turn, 1 - figure.sway);
         if (steps) { steps.turn.multiply(figure.up.quaternion); steps.give.multiply(figure.up.scale); steps.high += figure.up.position.y; }
         if (bath || figure.bath > 0) this.bathe(figure, bath);
         this.overGround(figure, person.pose, drawn, 1 - Math.exp(-seconds * 35));
