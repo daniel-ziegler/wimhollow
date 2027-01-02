@@ -77,9 +77,11 @@ From the [Durable Objects pricing](https://developers.cloudflare.com/durable-obj
 | --- | --- | --- |
 | Running time | 13,000 GB-s (gigabyte-seconds) | 450 an hour while anyone is connected, so about 28 hours. All worlds share it, test copies too |
 | Requests | 100,000 | 20 incoming messages count as one. A walking person sends 10 a second, so nine people walking without a pause last about 6 hours. Standing still uses almost nothing |
-| Rows written to the save | 100,000 | One for each thing placed or removed, and up to 3 a minute for each walking person |
+| Rows written to the save | 100,000 | About 9,000 for each new world, 750 more in its first two minutes, and then up to about 4,000 an hour while four people explore new land. So about 10 new worlds a day, whatever else happens |
 
-These are calculations, not measurements. When an allowance runs out, the game stops until midnight UTC. The [paid plan](https://developers.cloudflare.com/workers/platform/pricing/) starts at $5 a month. Loading the page itself is free.
+The rows and messages were measured in January 2027 with four simulated people who walk all the time, on Cloudflare's own engine on a cloud computer. The rest is worked out from the prices. So the free plan carries about five new groups of four a day who play two hours each. When an allowance runs out, the game stops until midnight UTC. The [paid plan](https://developers.cloudflare.com/workers/platform/pricing/) starts at $5 a month, which includes about 890 hours with somebody in a world, 50 million rows (about 5,000 new worlds) and a million requests (about 140 hours of four people who never stop walking). Beyond that, an hour of four people costs about one cent at most. Loading the page itself is free.
+
+Cloudflare may run several worlds in one process, which has 128 MB for all of them. One world takes about 65 MB, mostly the land, which they share, and each further one about 2 MB. Eight that open at the same moment reach about 110 MB, because they fetch the land one after the other (`inTurn` in `server/host-cloudflare.ts`).
 
 The world stops running when nobody is connected. People who do nothing for 15 minutes are disconnected so that it can.
 
