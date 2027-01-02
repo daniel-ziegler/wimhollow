@@ -16,12 +16,12 @@ const SAYS: Readonly<Record<Way, string>> = {
 /** How often a button does it, and how many milliseconds apart. */
 const TIMES: Partial<Record<SetsOff, number>> = { swing: 3, shadow: 3, radiance: 2 }, EVERY = 420;
 const BUTTONS: readonly (readonly [SetsOff, string])[] = [['swing', 'Your hits'], ['ability', 'An ability'], ['fire', 'Burn'], ['shadow', 'Shadow'], ['lightning', 'Lightning'], ['radiance', 'Radiance'], ['patch', 'A patch'], ['food', 'Food']];
-const textOf = () => `${SOURCES.way}${SOURCES.busy === 'all' && SOURCES.birth === 'pile' ? '' : `,${SOURCES.busy}`}${SOURCES.birth === 'pile' ? '' : `,${SOURCES.birth}`}`, USUAL = textOf();
+const textOf = () => `${SOURCES.way}${SOURCES.busy === 'all' && SOURCES.birth === 'mix' ? '' : `,${SOURCES.busy}`}${SOURCES.birth === 'mix' ? '' : `,${SOURCES.birth}`}`, USUAL = textOf();
 /** "signs,quiet" for the address, and nothing if it is as in the game. */
 export const sourceText = () => { const text = textOf(); return text === USUAL ? '' : text; };
 
 const births = () => (Object.keys(BIRTHS) as Birth[]);
-const BIRTH_SAYS: Readonly<Record<Birth, string>> = { pile: 'Over the head and on up. Quick hits overlap, the newest in front.', near: 'On the enemy, where you hit it.', beat: 'One larger number for each enemy. The next one takes its place.', over: 'Each new number pushes the older ones up.' };
+const BIRTH_SAYS: Readonly<Record<Birth, string>> = { mix: 'Out of the hit and up a little. Alone a number stays longer, and when many come the older ones fade sooner.', pile: 'Over the head and on up, each for the same time.' };
 /** Only the ways of a hit, for the panel of a camp: whether the address asks for it with &numbers. */
 export function numbersTry(make: (text: string, act: () => void) => HTMLButtonElement): HTMLElement | null {
   if (!query.has('numbers')) return null;
