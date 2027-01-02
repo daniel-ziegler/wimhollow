@@ -115,6 +115,8 @@ const SEWN = {
   heavy_shadow: { name: 'Shadow', pieces: [['bellringer', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_shadow', 1, 2, 0]] },
   base_radiance: { name: 'Radiance', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_radiance', 4, 2, 0]] },
   heavy_radiance: { name: 'Radiance', pieces: [['bellringer', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_radiance', 1, 2, 0]] },
+  bolts_rings: { name: 'A sword with both', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_lightning', 1, 2, 0], ['greater_radiance', 4, 2, 0]] },
+  bolts_clones: { name: 'A sword with both', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_lightning', 1, 2, 0], ['greater_shadow', 4, 2, 0]] },
   bolts_alone: { name: 'Only Lightning', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_lightning', 1, 2, 0]] },
   suns: { name: 'Suns on patches', pieces: [['moonsliver', 4, 4, 2], ['yellow_pendant', 4, 3, 0], ['leather_boots', 2, 0, 2], ['fire_patch', 5, 6, 2], ['ladybird', 5, 5, 2], ['sun_button', 5, 4, 1], ['mosquito', 3, 4, 0], ['sun_button', 5, 3, 1], ['sunflower', 6, 5, 1]] },
   /** For the places on weapons where patches connect (/?test=spots): two patches are on the sword, and its third place waits for one. */
@@ -270,6 +272,8 @@ const RUN_PATCHES: Items = { fire_patch: 2, greater_fire: 1, wind_patch: 2, grea
 export const BASE_BOARDS = ['base_fire', 'base_shadow', 'base_radiance'] as const satisfies readonly (keyof typeof SEWN)[], HEAVY_BOARDS = ['heavy_fire', 'heavy_shadow', 'heavy_radiance'] as const satisfies readonly (keyof typeof SEWN)[];
 export const RING_BOARDS = ['rings_sword', 'rings_alone', 'verbs_sword'] as const satisfies readonly (keyof typeof SEWN)[];
 export const CLONE_BOARDS = ['clones_sword', 'clones_alone', 'verbs_sword'] as const satisfies readonly (keyof typeof SEWN)[];
+export const BOLT_RING_BOARDS = ['bolts_rings', 'rings_alone', 'bolts_sword'] as const satisfies readonly (keyof typeof SEWN)[];
+export const BOLT_CLONE_BOARDS = ['bolts_clones', 'clones_alone', 'bolts_sword'] as const satisfies readonly (keyof typeof SEWN)[];
 export const BOLT_BOARDS = ['bolts_sword', 'bolts_alone', 'verbs_fire'] as const satisfies readonly (keyof typeof SEWN)[];
 export const VERB_BOARDS = ['verbs_sword', 'verbs_fire', 'verbs_wind', 'verbs_both'] as const satisfies readonly (keyof typeof SEWN)[];
 /** Those for where patches lie. */

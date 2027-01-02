@@ -129,6 +129,8 @@ function flareUp(adventure: Adventure, player: Player, at: readonly { who: Enemy
   tell(adventure, { t: 'more', by: player.id, of: 'fire', at: still.map(({ who }) => markOf(who)) });
   for (const { who, many } of still) hurt(adventure, player, who, (hold.burns?.rate ?? 0) * most * FULL.fire / 1000 * many * warm(adventure, worldOf(adventure).on.get(who)?.get('fire'), who), 'fire');
 }
+/** Lightning carries one stack of each element. Of Shadow, which has its own count up to 100, that is a fifth of all that fits, and never more than the first enemy has. */
+const CARRIED = 0.2;
 /** All stacks of every element on somebody. Shadow has its own count up to 100, so there full is as much as full elsewhere. */
 function allOn(adventure: Adventure, who: Enemy): number {
   const { on, marks } = worldOf(adventure); let many = 0;
@@ -136,28 +138,30 @@ function allOn(adventure: Adventure, who: Enemy): number {
   return many + Math.max(0, ...[...marks.values()].map(m => { const own = m.on.get(who); return own ? Math.round(own.many / own.most * 5) : 0; }));
 }
 /** Lightning goes off on everyone who is full of it. All of them are counted before any of it changes something, so it doesn't matter who was hit first. */
-function bolt(adventure: Adventure, player: Player, hits: readonly { who: Enemy }[]) {
-  const { on } = worldOf(adventure), { now } = adventure, at: Extract<StacksNews, { t: 'bolt' }>['at'] = [], blows: { who: Enemy; damage: number }[] = [], full: { who: Enemy; many: number }[] = [];
+function bolt(adventure: Adventure, player: Player, hits: readonly { who: Enemy }[]): { who: Enemy }[] {
+  const { on, marks } = worldOf(adventure), { now } = adventure, at: Extract<StacksNews, { t: 'bolt' }>['at'] = [], blows: { who: Enemy; damage: number }[] = [], full: { who: Enemy; many: number }[] = [];
   const all = [...new Set(hits.map(h => h.who))].flatMap(who => {
     const own = on.get(who), s = own?.get('lightning'), rules = s && rulesFor('lightning', bendsOf(adventure, player)), bolts = rules?.hold.bolts;
     if (!own || !s || !bolts || s.many < rules.most || isGone(adventure, who)) return [];
-    return [{ who, s, bolts, many: allOn(adventure, who), to: enemiesNear(adventure, who, bolts.reach).filter(o => o !== who && !isGone(adventure, o)).slice(0, bolts.jumps), carries: [...own].filter(([of, o]) => of !== 'lightning' && o.many > SPENT) }];
+    return [{ who, s, bolts, many: allOn(adventure, who), to: enemiesNear(adventure, who, bolts.reach).filter(o => o !== who && !isGone(adventure, o)).slice(0, bolts.jumps), carries: [...own].filter(([of, o]) => of !== 'lightning' && o.many > SPENT), dark: [...marks].flatMap(([p, m]) => { const o = m.on.get(who); return o ? [{ m, much: Math.min(o.many, o.most * CARRIED), most: o.most, lasts: rulesFor(m.of, bendsOf(adventure, p)).lasts }] : []; }) }];
   });
-  for (const { who, s, bolts, many, to, carries } of all) {
+  for (const { who, s, bolts, many, to, carries, dark } of all) {
     s.many = SPENT; s.built = 0; s.until = now + ELEMENTALS.lightning.lasts; blows.push({ who, damage: bolts.each * many });
     for (const o of to) {
       for (const [of, from] of carries) {
         const { most } = rulesFor(of, bendsOf(adventure, from.by)), was = on.get(o)?.get(of)?.many ?? 0, got = handOn(adventure, of, from, o, 1, most);
         if (was >= most && onFull(of, got, 1)) full.push({ who: o, many: 1 });
       }
+      for (const { m, much, most, lasts } of dark) { const was = m.on.get(o); m.on.set(o, { more: was?.more ?? [], many: Math.max(was?.many ?? 0, Math.min(most, (was?.many ?? 0) + much)), most, until: now + lasts, at: now }); }
       blows.push({ who: o, damage: bolts.each * allOn(adventure, o) });
     }
-    at.push({ path: [who, ...to].map(markOf), of: carries.map(([of]) => of) });
+    at.push({ path: [who, ...to].map(markOf), of: [...carries.map(([of]) => of), ...new Set(dark.map(d => d.m.of))] });
   }
-  if (!at.length) return;
+  if (!at.length) return [];
   tell(adventure, { t: 'bolt', by: player.id, at });
   for (const { who, damage } of blows) hurt(adventure, player, who, damage, 'lightning');
   flareUp(adventure, player, full);
+  return all.flatMap(({ to }) => to.map(who => ({ who })));
 }
 /** Until when an enemy hurts people less, and somebody does more damage, after a ring of light. */
 const weakened = new WeakMap<Enemy, number>(), shining = new WeakMap<Player, number>();
@@ -339,10 +343,11 @@ export function soak(adventure: Adventure, player: Player, elements: readonly El
     }
     for (const element of uses) { const s = elements.includes(element) ? undefined : all.get(element); if (s) s.built += damage; }
   }
-  if (VERBS.on && elements.includes('lightning')) bolt(adventure, player, hits);
+  const carried = VERBS.on && elements.includes('lightning') ? bolt(adventure, player, hits) : [];
   if (fuller.length) flareUp(adventure, player, fuller);
   if (VERBS.on && elements.includes('wind')) gust(adventure, player, hits);
-  if (FLASH.on && elements.includes('radiance')) flash(adventure, player, hits);
+  // Glow that Lightning carried counts as well, so several enemies can flash.
+  if (FLASH.on && (elements.includes('radiance') || carried.length)) flash(adventure, player, [...hits, ...carried]);
   // Only once everyone has their stacks, so that it doesn't matter who was hit first.
   for (const { who, damage } of hits) for (const { element, s, most, hold } of doesOn(adventure, who)) {
     const { burns, bursts, heals, shines, flares } = hold;

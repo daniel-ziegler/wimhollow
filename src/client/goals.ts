@@ -54,7 +54,7 @@ import { remembersSoon, waitsToRemember } from './memory';
 import { LIGHT_AT, REMEMBERS_AT } from './market-place';
 import { goesBack, hasMoonPiece, isMarketEarly, moonDoor, toMarket } from './market';
 import { mendStageOf } from './mending';
-import { traderIn } from './trader';
+import { hasTraded, traderIn } from './trader';
 import { towerOf, towerStageOf } from './tower';
 import { mistOf } from './mist';
 import { oldOn, oldStates } from './old-puzzles';
@@ -787,7 +787,7 @@ function marketGoal(game: Game): Goal[] {
 /** From the end of the canoe ride until Ondalo has given you its gift, which comes after your first talk. If you walk away before that, Wim comes for you (`callsBack` in companion.ts). */
 function traderGoal(game: Game, told: GoalsNews): Goal[] {
   const at = told.trader && isFree(game) && !hasMoonPiece(game) ? traderIn(game) : null;
-  return at ? [{ text: 'Talk to Ondalo, the trader on the beach', done: false, id: TRADER, story: true, reached: () => Boolean(game.bag.moon_piece), about: 'now.trader', places: () => [{ x: at.x, z: at.z, wide: 2.8, deep: 1.6, tall: 2.4, count: 7, front: 1 }] }] : [];
+  return at ? [{ text: hasTraded(game) ? 'Ondalo has something for you before you go' : 'Talk to Ondalo, the trader on the beach', done: false, id: TRADER, story: true, reached: () => Boolean(game.bag.moon_piece), about: 'now.trader', places: () => [{ x: at.x, z: at.z, wide: 2.8, deep: 1.6, tall: 2.4, count: 7, front: 1 }] }] : [];
 }
 /** From the open moon door until you have the light from the temple, and Wim leads you up to it. Where the Mender has the light, until Wim has found her statue. */
 function exploreGoal(game: Game): Goal[] {

@@ -4,6 +4,8 @@
 // data-from and data-to are places in board.pieces: patchwork.ts lights up those when someone points at a line.
 import { TOUCH } from '../../../rules/patch-touch';
 import { momentsAt } from '../touch-text';
+import { GEAR_LOOK, momentsOn, type Moment, type Said } from '../gear-moments';
+import './gear-moments.css';
 import { spotsIn } from '../../../rules/patch-spots';
 import { ITEMS, type ItemId, type WearSlot } from '../../../rules/items';
 import { rightOf } from '../../../rules/clicks';
@@ -11,7 +13,7 @@ import { SPIRIT } from '../../../rules/spirit';
 import type { Board, Core, Working } from '../../../rules/patchwork';
 import { tagsShown } from '../../tags-shown';
 import { abilityOf, type Fact } from '../board-text';
-import { lower, plainOf, pricesOf, STATS, WHENS, type Price } from '../effect';
+import { inOne, lower, plainOf, pricesOf, STATS, WHENS, type Price } from '../effect';
 import { stepsList, type Chain } from '../chain-text';
 import { TANK } from '../../../rules/tank-trial';
 import { colorOfChain } from './patchwork-order';
@@ -90,8 +92,27 @@ function addsText(lines: readonly Added[], to: number | null): string {
   return all && `<ul class="adds">${all}</ul>`;
 }
 
+/** The buttons between the looks on trial (gear-moments.ts). */
+const looksRow = () => `<span class="looks">${([['words', 'In words'], ['pictures', 'In pictures'], ['today', 'Today']] as const).map(([look, name]) => `<button type="button" data-look="${look}" aria-pressed="${GEAR_LOOK.look === look}">${name}</button>`).join('')}</span>`;
+/** What gear does, moment by moment. had: the same as the board is now, while something is moved, so that what changes is marked. */
+function momentCards(all: readonly Moment[], had: readonly Moment[] | null, old: Board | null, board: Board, prices: ReadonlyMap<string, string>): string {
+  const pic = (id: number) => `<i data-from="${id}">${picture(board.pieces[id]!.item, false, true)}</i>`, pics = (s: Said) => s.from.map(pic).join(s.again && !s.after ? '<b class="then">→</b>' : '');
+  /** Patches that did something then and won't any more. */
+  const lostAt = (m: Moment) => { const now = new Set(all.find(a => a.key === m.key)?.said.flatMap(s => s.from).map(id => board.pieces[id]!.item)); return [...new Set(had?.find(h => h.key === m.key)?.said.flatMap(s => s.from).map(id => old!.pieces[id]!.item))].filter(item => !now.has(item)).map(item => `<i>${picture(item, false, true)}</i>`).join(''); };
+  const gone = (had ?? []).filter(h => !all.some(m => m.key === h.key)).map((m): Moment => ({ ...m, gear: null, facts: [], said: [] }));
+  return [...all, ...gone].map(m => {
+    const was = had?.find(h => h.key === m.key), key = (s: Said) => `${s.text} ${s.again ? s.from.length : ''}`, isNew = (s: Said) => !!had && !was?.said.some(h => key(h) === key(s));
+    const facts = m.facts.map(f => factText(f, was?.facts.find(b => b.sort === f.sort), !!had && !!was, partsOf([], m.gear))).join(''), price = prices.get(m.key) ?? '', lost = lostAt(m);
+    const lines = m.said.map(s => `<li class="${s.costs ? 'less' : ''} ${s.after ? 'after' : ''} ${s.again ? 'again' : ''} ${isNew(s) ? 'moves' : ''}" data-from="${s.from.join(' ')}"><span class="who">${pics(s)}</span>${s.again ? s.after ? '' : `<span>${`Sets off ${s.from.length > 1 ? 'these' : 'this'}${m.said.length > 1 ? ' too' : ''}`}</span>` : `<span>${underlined(s.text)}</span>`}</li>`).join('') + (lost && `<li class="gone"><span class="who">${lost}</span><span>No longer</span></li>`);
+    const head = `${m.gear === null ? '' : `<i class="with" data-from="${m.gear}">${picture(board.pieces[m.gear]!.item, false, true)}</i>`}<h4>${m.name}</h4>`, tag = `style="--slot:${m.slot ? SLOT_COLORS[m.slot] : '#e9d8b4'}"`;
+    if (GEAR_LOOK.look === 'words') return `<div class="moment" ${tag}><div class="top">${head}<p>${facts}${price}</p></div>${lines ? `<ul>${lines}</ul>` : ''}</div>`;
+    const row = m.said.map(s => `<span class="${s.after ? 'after' : ''} ${s.costs ? 'less' : ''} ${isNew(s) ? 'moves' : ''}">${pics(s)}</span>`).join('') + (lost && `<span class="gone">${lost}</span>`);
+    return `<details class="moment short" ${tag}><summary class="top">${head}<span class="who">${row}</span></summary><p>${facts}${price}</p>${lines ? `<ul>${lines}</ul>` : ''}</details>`;
+  }).join('');
+}
+
 /** before: as the board is now. after: as it would be, or the same. board and does: the one it would be. moving: they are to be compared. brief: the next step of an element is only its number, and pointing at it says the rest. */
-export function sumCards(before: Gains, after: Gains, board: Board, does: Working, moving: boolean, brief: boolean): string {
+export function sumCards(before: Gains, after: Gains, board: Board, does: Working, moving: boolean, brief: boolean, old: { board: Board; does: Working } | null = null): string {
   const now = alone(after.stats), then = moving ? alone(before.stats) : [];
   /** What adds up for one piece, or for everything (null). */
   const statsFor = (to: WearSlot | null, at: number | null) => {
@@ -109,11 +130,17 @@ export function sumCards(before: Gains, after: Gains, board: Board, does: Workin
       <p>${shift ? '' : `<span>${abilityOf(item)}</span>`}${shown.join('')}${more.join('')}</p>${price ? buttonText(shift ? abilityOf(item) : WHENS.right, price, moving && was ? priceOf(was.core) : null, partsOf(waits, from)) : ''}${draws}${from === null ? '' : momentsAt(board, from, does)}${addsText(lines, from)}${after.chains.filter(c => c.by === slot).map(chainText(board)).join('')}</div></div>`;
   }).join('');
 
+  const byMoment = () => {
+    const prices = new Map<string, string>();
+    for (const { slot, item } of after.gear) { const shift = slot === 'pendant' ? shiftOf(item) : null, price = shift ? withPiece(shift.price, does.cores[slot]) : slot === 'weapon' ? rightPrice(item, does.cores[slot]) : null; if (price) prices.set(shift ? 'shift' : 'right', pricesOf(price).map(p => `<span>${p}</span>`).join('')); if (shift) prices.set('shift', `<span class="does">${plainOf(shift.effects.map(e => inOne([e])).join(', '))}</span>${prices.get('shift')}`); }
+    return momentCards(momentsOn(board, does, after), moving && old ? momentsOn(old.board, old.does, before) : null, old?.board ?? null, board, prices);
+  };
+
   // For everything: what is no piece's own, the elements, and what the fight sets off.
   const stats = statsFor(null, null).map(({ html }) => `<li>${html}</li>`).join(''), all = `${stats ? `<ul class="stats-of-all">${stats}</ul>` : ''}${addsText(after.everywhere, null)}`;
   // What is about to be gone altogether stays until it is.
   const lostTags = moving ? before.tags.filter(b => !after.tags.some(t => t.tag === b.tag)).map((t): Tag => ({ ...t, count: 0, next: t.steps[0]!.at, from: [], steps: t.steps.map(s => ({ ...s, on: false })) })) : [];
   const elements = [...after.tags, ...lostTags].sort((a, b) => b.count - a.count).map(t => ({ on: t.steps[0]!.on, html: elementText(t, before.tags.find(b => b.tag === t.tag), board, moving, brief) })), part = (on: boolean) => elements.filter(e => e.on === on).map(e => e.html).join('');
-  const bonuses = `${all ? `<div class="all">${all}</div>` : ''}${part(true)}${after.chains.filter(c => !c.by).map(chainText(board)).join('')}${part(false)}`;
-  return `${bonuses ? `<section class="bonuses"><div><h3>Bonuses</h3>${bonuses}</div></section>` : ''}<section class="wears"><div><h3>Gear</h3>${gear}</div></section>`;
+  const bonuses = `${all ? `<div class="all">${all}</div>` : ''}${part(true)}${after.chains.filter(c => !c.by && !(GEAR_LOOK.on && GEAR_LOOK.look !== 'today')).map(chainText(board)).join('')}${part(false)}`;
+  return `${bonuses ? `<section class="bonuses"><div><h3>Bonuses</h3>${bonuses}</div></section>` : ''}<section class="wears ${GEAR_LOOK.on ? 'by-moment' : ''}"><div><h3>${GEAR_LOOK.on ? 'In a fight' : 'Gear'}${GEAR_LOOK.on ? looksRow() : ''}</h3>${GEAR_LOOK.on && GEAR_LOOK.look !== 'today' ? byMoment() : gear}</div></section>`;
 }
