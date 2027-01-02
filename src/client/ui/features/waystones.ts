@@ -3,6 +3,7 @@ import { DISSOLVES, RETURNS, type WaystoneNews } from '../../../rules/features/w
 import { isWaystoneId, waystoneOf } from '../../../rules/waystones';
 import type { Thing } from '../../../rules/things';
 import { query } from '../../address';
+import { goesSoon } from '../../bound';
 import { fightOf } from '../../fight';
 import { hearWaystones, TRAVEL, travelsIn, waystonesOf } from '../../waystones';
 import { WHOLE } from '../../played';
@@ -66,6 +67,7 @@ export const waystones: StartScreen = app => {
       const way = { arrives, at: arrives && you ? Infinity : arrives ? now + Math.max(0, game.showsLate - RETURNS * 0.25) : now };
       travels.set(heard.who, way);
       if (!you) return;
+      if (heard.to) goesSoon(game, heard.to, DISSOLVES);
       // Drawing a new place for the first time can take a slow computer a second. So it opens only once you are drawn there, or the old place would show once more.
       const from = game.me && { ...game.me.shown }, began = now;
       const after = (pictures: number) => {
