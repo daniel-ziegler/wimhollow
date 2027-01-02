@@ -122,7 +122,8 @@ export class Stacking {
     const pile = this.stones.spots[by[0]]!;
     this.calm();
     this.shown = this.stones;
-    if (!allowed(this.stones, by)) { this.act('no', pile.slice(-by[1])); if (by[2] === this.stones.crow) this.act('mine', []); return false; }
+    // The stone that it doesn't fit on shakes with it, so that people see which two are meant.
+    if (!allowed(this.stones, by)) { this.act('no', [...pile.slice(-by[1]), ...(this.stones.spots[by[2]] ?? []).slice(-1)]); if (by[2] === this.stones.crow) this.act('mine', []); return false; }
     const before = this.step, won = isWon(after(this.board, [...this.moves, by])), last = before === this.steps.length - 1;
     this.show(by, won && !last ? () => this.begin(before + 1) : undefined);
     this.wait(won && !last ? `${before + 1}//false` : `${before}/${movesText(this.moves)}/${won}`);

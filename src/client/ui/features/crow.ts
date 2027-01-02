@@ -71,6 +71,7 @@ export const crow: StartScreen = app => {
   function feed() {
     const now = performance.now();
     if (asked) { restart(); return; }
+    if (at !== null && !has()) { app.say(`Caw! A hint here costs a ${itemInfo(food()).name.toLowerCase()}, and you have none.`); return; }
     if (at === null || !has() || crows.get(at)?.busy || now - fedAt < PAUSE) return;
     const fencing = atStones() ? undefined : fencingAt(at);
     if (fencing?.drawing) return;

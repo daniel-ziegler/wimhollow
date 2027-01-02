@@ -753,7 +753,7 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
     seed: () => ({ text: 'Plant your gem seed in the planter', names: { 'gem seed': 'gem_seed', planter: 'planter' }, places: () => near('planter', 1.2, s => !s.crop), line: 'go.seed' }),
     garden3: () => ({ ...solve('glen', atOld(game, 'glen'), 'Solve the puzzle farther along the path', 'new.garden3'), places: () => garden('glen') }),
     sword: arms,
-    imps: () => ({ text: 'Beat thistle imps and collect their tufts', names: { tufts: 'thistle_tuft' }, ...((bag.thistle_tuft ?? 0) < TUFTS && { count: `${bag.thistle_tuft ?? 0}/${TUFTS}` }), places: imps, line: 'go.imps' }),
+    imps: () => ({ text: now === 'imps' && TOLD.get(game)?.alone ? 'Beat a thistle imp yourself' : 'Beat thistle imps and collect their tufts', names: { tufts: 'thistle_tuft' }, ...((bag.thistle_tuft ?? 0) < TUFTS && { count: `${bag.thistle_tuft ?? 0}/${TUFTS}` }), places: imps, line: 'go.imps' }),
     boots: () => craft('Craft Woven Boots', 'leather_boots'),
     mantis: () => {
       const at = map.mantis, waits = now === 'mantis' && fightOf(game).boss?.resting !== false ? TOLD.get(game)?.waits : undefined;

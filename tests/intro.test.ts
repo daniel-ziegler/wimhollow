@@ -7,7 +7,7 @@ import { hasDone } from '../src/rules/features/did';
 import { firstPatchFor, roleNow, roleTaken } from '../src/rules/features/first-role';
 import { wearAll } from '../src/rules/features/gear';
 import { guide, openTrail } from '../src/rules/features/guide';
-import { GUIDE_NOTE, needsImps, ownStep, ownStepNote } from '../src/rules/features/guide-steps';
+import { GUIDE_NOTE, hasOnlyTufts, needsImps, ownStep, ownStepNote } from '../src/rules/features/guide-steps';
 import { allFences, holds } from '../src/rules/features/puzzle-board';
 import { CAIRN_PLACE_IDS, gardensOf, puzzlesAt } from '../src/rules/features/puzzle-places';
 import { isPatchTime, openStep } from '../src/rules/features/patch-steps';
@@ -71,7 +71,7 @@ it('gives whoever begins with the last puzzle all that a sword takes', () => {
   w.adventure.give(w.ada, { thorn_sword: 1 }); w.wait(600);
   expect(w.step()).toBe('planter');
   w.make('thorn_sword');
-  expect([w.step(), needsImps(w.adventure, w.ada)]).toEqual(['imps', true]);
+  expect([w.step(), needsImps(w.adventure, w.ada), hasOnlyTufts(w.adventure, w.ada)]).toEqual(['imps', true, true]);
   hasDone(w.adventure, w.ada, 'fought'); w.wait(600);
   expect(w.step()).toBe('boots');
   // No thistle cub lives near before the Seamantis, so there would be no way to the boots.
