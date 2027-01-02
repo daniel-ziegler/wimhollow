@@ -22,7 +22,7 @@ export function highs(list: Uint16Array<ArrayBuffer>, wide: number, deep: number
 async function load(shape: MarketShape, rebuilt = false) {
   const { grid } = marketOf(shape), picture = rebuilt ? mended : shape === 'large' ? large : usual;
   left = grid.left; back = grid.back; each = grid.each / 2; wide = grid.wide * 2; deep = grid.deep * 2;
-  const image = await createImageBitmap(await (await fetch(picture)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), pen = new OffscreenCanvas(wide, deep).getContext('2d', { willReadFrequently: true })!;
+  const image = await createImageBitmap(await (await fetch(picture, { priority: 'low' })).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), pen = new OffscreenCanvas(wide, deep).getContext('2d', { willReadFrequently: true })!;
   pen.drawImage(image, 0, 0); image.close();
   // In red and green, in thousandths of a tile from 12 below.
   const dots = pen.getImageData(0, 0, wide, deep).data, y = new Uint16Array(wide * deep);

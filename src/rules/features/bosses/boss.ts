@@ -13,10 +13,11 @@ import { lateGifts, wonLate, type LateKind } from '../late';
 import { gainXp } from '../levels';
 import { ONLY_NEAR, onlyOf } from '../one-attack';
 import { ITEMS, type Items, type ItemId, type RecipeId } from '../../items';
-import { aboutPart, crowdAt, crowdNow, goOn, GUARD, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via, CHASE, chaseAfter, chaseSpeed, SWINGS } from './alike';
+import { aboutPart, crowdAt, crowdNow, goOn, GUARD, healthFor, HOMEWARD, lacking, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via, CHASE, chaseAfter, chaseSpeed, SWINGS } from './alike';
 import { ahead, isIn, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
 import { far, round } from '../../numbers';
 import { sourceOr, type Source } from '../sources';
+import { helpersIn } from '../helpers';
 
 export type BossKind = 'seamantis' | 'bellwether' | 'knightshift' | 'snufferer';
 /** Whose ground it is on, for `setBodies`. */
@@ -204,7 +205,7 @@ export abstract class Boss {
   protected wait(act: string, again: number) { this.ready.set(act, this.step + steps(again / this.pace)); }
   protected look(most = 0.2) { if (this.target) this.face(wayTo(this, this.target), most); }
   protected face(way: number, most: number) { this.facing = turned(this.facing, way, most); }
-  protected hurt(p: Player, damage: number, from: Spot, push: number): boolean { return hurtPlayer(this.adventure, p, damage, wayTo(from, p), push, this.id); }
+  protected hurt(p: Player, damage: number, from: Spot, push: number): boolean { return hurtPlayer(this.adventure, p, damage * (this.eases ? lacking(this.crowd, this.helpers) : 1), wayTo(from, p), push, this.id); }
   protected hurtIn(mark: Mark, damage: number, push: number, from: Spot = this) { for (const p of this.people) if (isIn(mark, p)) this.hurt(p, damage, from, push); }
   private placed({ mark, turns }: Warned): Mark { return turns && 'way' in mark ? { ...mark, ...ahead(this, this.facing, mark.z), way: this.facing + mark.way } : mark; }
   /** Shows where something will hit, and does it when the time is up. shows: false for a part of something that shows already. */
@@ -330,6 +331,14 @@ export abstract class Boss {
   private near(within: number) { return crowdAt(this.here, this, within); }
   /** Someone joined the fight or left it: it keeps the share of health and of its bar that it had. */
   private fit() {
+    const was = this.crowd;
+    this.fitCrowd();
+    if (this.eases && (this.helpers < 0 || !this.fights || this.crowd !== was)) this.helpers = helpersIn(this.adventure, this.here.filter(p => far(p, this) < BOSS.chase.loses));
+  }
+  /** Whether it goes easier on a group without a tank or a healer, see LACKS, and how many of the two there are. That is settled before the fight and again when somebody comes or goes, so changing gear in the middle of it changes nothing. */
+  protected get eases(): boolean { return false; }
+  private helpers = -1;
+  private fitCrowd() {
     const { crowd, fewer } = crowdNow(this, this.near(BOSS.sees), Math.max(1, this.near(BOSS.chase.loses)), BOSS.group.gone);
     this.fewer = fewer;
     // Taking patches off in the middle of a fight doesn't make it weaker, but someone who comes or goes counts anew.

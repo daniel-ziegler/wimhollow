@@ -3,7 +3,7 @@
 // Whoever gets health from a friend's weapon or light also glows for a while, see glow.ts.
 import type { Adventure, Note } from '../adventure';
 import { HELPING } from '../helping';
-import type { ItemId } from '../items';
+import { isMending } from '../items';
 import type { Player } from '../world';
 import { buildOf, type SlotBuild } from './build';
 import { twiceOf } from './way-numbers';
@@ -55,8 +55,6 @@ export const HARP = {
 export const staffOf = (item: string | undefined): { readonly pulses: readonly { heals: number; damage: number }[] } | null => (item === 'bloom_staff' ? STAFF : item === 'cloud_staff' ? { pulses: WAVES_OF_LIGHT } : item === 'moonwood_lantern' ? { pulses: HARP.throws } : null);
 /** Whether this move is the last one of the weapon's combo, its Finisher. */
 export const isLast = (adventure: Adventure, player: Player, move: number): boolean => { const name = weaponOf(wornBy(adventure, player)); return move === (staffOf(name)?.pulses.length ?? WEAPONS[name].moves.length) - 1; };
-/** Whether this is a weapon that heals friends: a staff or the sickle. */
-export const isMending = (item: ItemId) => staffOf(item) !== null || item === 'harvest_sickle';
 /** Whether this piece heals friends. A staff and the sickle do it by themselves (HELPING.bare). */
 export const mendsWith = (piece: Pick<SlotBuild, 'item' | 'elements'> | null): boolean => !!piece && isMending(piece.item) && (!!HELPING.bare || piece.elements.includes('life'));
 /** The same with Life on it. That also heals whoever holds it and makes friends glow. */

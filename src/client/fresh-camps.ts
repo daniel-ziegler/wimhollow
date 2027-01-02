@@ -1,5 +1,6 @@
 // The enemy camps, which stand first in the list for combat (/?test=feel), from the easiest to the hardest (IN_ORDER in rules/features/isles/index.ts).
 // Each opens on the page for camps (/?test=camps) with a group that the computer plays, and the bar at the top asks about it there (address.ts). The link to one is /?test=camp-lamps.
+import { ALPHA } from '../rules/alpha';
 import type { FreshRest } from './fresh-rest';
 import { asked } from './quiet';
 import type { IsleId } from '../rules/isles-land';
@@ -15,7 +16,7 @@ const camp = (id: IsleId, people: 2 | 3 | 4, name: string, line: string, now?: s
 export const AHEAD: readonly { readonly id: string; readonly round?: number }[] = [
   { id: 'elements-run' }, { id: 'no-rests' }, { id: 'pandragon', round: 2 }, { id: 'daggers', round: 4 }, { id: 'halberd', round: 2 }, { id: 'greatbow', round: 6 }, { id: 'nightglass-shield', round: 2 }, { id: 'busy-fight', round: 9 }, { id: 'knightshift', round: 7 }, { id: 'mantis-last', round: 6 }, { id: 'lantern', round: 5 }, { id: 'hit-stop' }, { id: 'from-where-it-is' }, { id: 'wooden-bow' }, { id: 'birch-three' }, { id: 'swing-rares' }, { id: 'wand-elements', round: 6 }, { id: 'land-answers', round: 4 }, { id: 'world-fires' }, { id: 'acorn-bash', round: 2 }, { id: 'crossbow', round: 4 }, { id: 'ember-clogs', round: 2 }, { id: 'cursor', round: 2 }, { id: 'short-tips', round: 2 }, { id: 'forked-twig', round: 2 },
 ];
-export const FRESH_CAMPS: readonly (FreshRest & { opens: string })[] = asked([
+export const FRESH_CAMPS: readonly (FreshRest & { opens: string })[] = asked(ALPHA ? [] : [
   // A trial in a camp and not a camp: the switch for it is in the panel there (numbersTry in ui/features/source-try.ts).
   { id: 'damage-sources', round: 14, by: 'Tobias', where: 'lab', task: 'YVb3q', tests: 'running', opens: 'test=camps&isle=shields&party=damage.4.good.later&numbers', name: 'Damage numbers: a little higher', line: 'Fight this camp with the shield. Are the numbers high enough now? “As before” in the panel is there to compare.',
     about: 'New in this round: every number appears a little higher on its enemy, whatever it is from. Places, sizes, colors and how long they stay are as in the last round.', said: 'Just generally make the damage numbers all appear a little bit higher, slightly higher.' },
