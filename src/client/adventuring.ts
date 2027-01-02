@@ -295,6 +295,9 @@ export class Adventuring implements App {
   /** What that means for walking: true keeps you where you are, whatever else is open. */
   get footing(): Still { let least: Still = false; for (const [, screen] of this.screens) { const is = screen.still?.() ?? false; if (is === true) return true; if (is && least !== 'near') least = is; } return least; }
 
+  /** How many tiles you are from the place whose window is open, or null without one. */
+  get strays(): number | null { for (const [, screen] of this.screens) { const far = screen.strays?.() ?? null; if (far !== null) return far; } return null; }
+
   /** Returns true if a key did something here. */
   key(code: string): boolean {
     if (code === 'KeyE') { this.use(); return true; }

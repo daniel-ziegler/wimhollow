@@ -19,7 +19,7 @@ export const spares = (by: number | null | undefined): boolean => onFoes.few && 
 export const isMarked = (yoursAt: number | undefined, now: number): boolean => !onFoes.few || now - (yoursAt ?? -1e9) < YOURS;
 
 interface Has { readonly element: Element; readonly many: number; readonly most: number; readonly until: number }
-/** The one element that shows: one that your own weapon is made of, and of those the fullest. What friends put there changes nothing that you do. was: the one until now, which only gives way to one that is clearly fuller, or they would take turns all the time. */
+/** The one element that shows: one that something of yours puts there, be it your weapon, your boots or a patch, and of those the fullest. What friends put there changes nothing that you do. was: the one until now, which only gives way to one that is clearly fuller, or they would take turns all the time. */
 export function leading<H extends Has>(has: readonly H[], yours: readonly string[], now: number, was?: Element): H | undefined {
   const part = (h: H) => h.many / h.most + (h.element === was ? 0.25 : 0);
   return has.filter(h => h.many > 0 && h.until > now && yours.includes(h.element)).reduce<H | undefined>((best, h) => (!best || part(h) > part(best) ? h : best), undefined);

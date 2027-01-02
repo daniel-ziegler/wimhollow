@@ -22,6 +22,7 @@ import { landFile, readLand } from './land-file';
 import { goesOn, moveLand } from './move-land';
 import { beginWith, isNew, newWorldFile, type NewWorld } from './new-world';
 import { Beat } from './beat';
+import { packed, takesPacks } from './packs';
 import { Room } from './room';
 import { keepIn, Rows } from '../client/solo/keep';
 import { Together } from '../client/allies/together';
@@ -61,13 +62,15 @@ export class WorldHost extends DurableObject<Env> {
   private readonly lands = new Map<LandName, WorldMap>();
   /** What it begins with, if nobody was ever here. */
   private begins: NewWorld | undefined;
-  private readonly timer = new Beat(STEP_MS, () => this.safely(() => { this.health.stepped(); this.room.step(); this.runTimer(); }));
+  /** Something was written since the last look at how long that takes, and when that was. */
+  private wrote = false; private timedAt = 0;
+  private readonly timer = new Beat(STEP_MS, () => this.safely(() => { this.health.stepped(); this.room.step(); this.runTimer(); this.timeSaves(); }));
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     const { storage } = ctx;
     const db: Database = {
-      run: (sql, ...values) => { try { return storage.sql.exec(sql, ...values).toArray() as Row[]; } catch (cause) { throw new SaveError('The save failed', { cause }); } },
+      run: (sql, ...values) => { if (!sql.startsWith('SELECT')) this.wrote = true; try { return storage.sql.exec(sql, ...values).toArray() as Row[]; } catch (cause) { throw new SaveError('The save failed', { cause }); } },
       together: work => storage.transactionSync(work),
     };
     // Cloudflare can start a world without telling it its name. Find it by its id then, so that no world opens another one's save.
@@ -214,13 +217,21 @@ export class WorldHost extends DurableObject<Env> {
     // Plain accept(), not Cloudflare's hibernating sockets: the timer keeps this object awake while anyone plays,
     // and with nobody connected it goes to sleep by itself.
     server.accept();
-    const guest = this.room.connect(server);
-    server.addEventListener('message', event => this.safely(() => guest.message(event.data)));
+    const to = packed(server), guest = this.room.connect(to);
+    server.addEventListener('message', event => this.safely(() => { to.packs ||= takesPacks(event.data); guest.message(event.data); }));
     const closed = () => this.safely(() => { guest.closed(); this.runTimer(); });
     server.addEventListener('close', closed);
     server.addEventListener('error', closed);
     this.runTimer();
     return new Response(null, { status: 101, webSocket: browser, ...(this.together && { headers: { 'Sec-WebSocket-Protocol': KNOCKS } }) });
+  }
+
+  /** Cloudflare holds back what the world says until all that it saved before is safe in several places. Once a second this measures how long that takes. */
+  private timeSaves() {
+    const from = Date.now();
+    if (!this.wrote || from - this.timedAt < 1000) return;
+    this.wrote = false; this.timedAt = from;
+    this.ctx.storage.sync().then(() => this.health.saved(Date.now() - from), () => { /* the save says so itself */ });
   }
 
   private runTimer() {
@@ -255,7 +266,9 @@ export class WorldHost extends DurableObject<Env> {
       const person = friends.person(print);
       if (!person) { away(CLOSE.removed, 'No character here'); return; }
       this.safely(() => {
-        guest = this.room.connect(server);
+        const to = packed(server);
+        to.packs = takesPacks(data);
+        guest = this.room.connect(to);
         // The name is the one that belongs to the secret, whatever the browser says.
         guest.message(JSON.stringify({ ...said, name: person.name, secret: undefined }));
         friends.visited(Date.now());

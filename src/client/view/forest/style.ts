@@ -26,6 +26,8 @@ export const STYLE = {
     reed: { leaf: 0x3f8a50, petals: [0x8a4a34] }, poppy: { leaf: 0x4f9a52, petals: [0xf0634a, 0xff8f5c, 0xf0634a] }, iris: { leaf: 0x3f8a50, petals: [0xf6f2ff, 0xc3b0ee, 0xa9bdf2] },
     // The Mushroom Hollow's own.
     duskfern: { leaf: 0x493e86, petals: [], stamp: 'fern' }, dusktuft: { leaf: 0x963c81, petals: [], stamp: 'broad' }, spire: { leaf: 0x395e84, petals: [0x70d0cd, 0xea9bd7, 0xa587e6], stamp: 'lupin' }, snowbell: { leaf: 0x50509a, petals: [0xe6f0ff, 0xc8b4f4, 0xe6f0ff], stamp: 'wild' },
+    // Where thistle cubs live.
+    bracken: { leaf: 0xc08c3c, petals: [], stamp: 'fern' },
     lily: { leaf: 0x3f8a50, petals: [0xf0a3b4, 0xf6c6cc, 0xe88aa0] }, pad: { leaf: 0x66ab55, petals: [] }, boulder: { leaf: 0x86b458, petals: [0xb3a89f] },
   },
   /** The three rare trees, from their sunniest leaves to their darkest. */
