@@ -3,6 +3,8 @@ import { isFor, KEY } from '../../keys';
 import { HOMEWARD, MOVES, type HomewardNews, type Stopped, type Unfit } from '../../../rules/features/homeward';
 import { itemInfo, listItems } from '../../../rules/items';
 import { HOME, type Why } from '../../home';
+import { goesSoon } from '../../bound';
+import { revivedOn } from '../../../rules/waterfall';
 import { fightOf } from '../../fight';
 import { hands } from '../../hands';
 import { moments } from '../moments';
@@ -53,7 +55,7 @@ export const homeward: StartScreen = app => {
 
   const has = () => !!game.bag.homeward_button;
   function press() { if (since === null && !HOME.at && !HOME.picking && !fighting && !fight.isDown) { HOME.begin('button'); return; } app.ask('homeward', { go: since === null }); }
-  function begin() { HOME.going = true; since = performance.now(); bar.hidden = false; }
+  function begin() { HOME.going = true; since = performance.now(); bar.hidden = false; goesSoon(game, HOME.at ?? revivedOn(game.land.map), HOMEWARD.goes); }
   function end() { HOME.going = false; since = null; bar.hidden = true; app.pin(bar, null); button.style.removeProperty('--gone'); button.classList.remove('goes'); }
   function opens() { shut = null; blink.classList.remove('shuts'); }
   // A tap goes home, so for fingers no tooltip covers the way.
@@ -73,7 +75,7 @@ export const homeward: StartScreen = app => {
       if (who !== undefined && who !== game.you) return;
       if (now !== undefined) fighting = now;
       if (goes) begin();
-      if (stopped) { end(); opens(); if (WHY[stopped] && !fight.isDown) app.say(WHY[stopped]); }
+      if (stopped) { goesSoon(game, null); end(); opens(); if (WHY[stopped] && !fight.isDown) app.say(WHY[stopped]); }
       // You are home. A moment more, so that the land there is drawn.
       if (home) { end(); setTimeout(opens, STAYS_MS); }
       show();

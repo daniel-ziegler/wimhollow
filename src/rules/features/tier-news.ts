@@ -11,7 +11,9 @@ export type TierNews = { by: number; x: number; z: number } & (
   /** Lightning from the Silver Staff through everyone on the path, or into thin air. power: how far it was charged, from 0 to 1. */
   | { t: 'bolt'; path: readonly (readonly [x: number, z: number, /** Of an enemy, and 0 for a boss or nobody. */ id: number])[]; hits: boolean; power: number }
   /** A magic bolt leaves the Silver Staff, or breaks off one. far: how far it flies. size: how wide it is. power: how far it was charged, from 0 to 1. See magic-bolt.ts. */
-  | { t: 'orb'; id: number; element: Element | null; dir: number; far: number; speed: number; size: number; power: number; small: boolean; /** A patch threw it, and no staff. */ flung?: true }
+  | { t: 'orb'; id: number; element: Element | null; dir: number; far: number; speed: number; size: number; power: number; small: boolean; /** A patch threw it, and no staff. */ flung?: true; /** It leaves the staff only so many milliseconds from now. */ in?: number }
+  /** Someone who has drawn back the Silver Staff begins to swing it forward, and what is on its tip leaves so many milliseconds from now. The browser waits for this, so that the swing and the flight are one movement however slow the connection is. */
+  | { t: 'throws'; in: number }
   /** It flies on in another direction from here. */
   | { t: 'bends'; id: number; dir: number }
   /** It ends here. wide: how far it bursts, or how wide what stays there is. lasts: for how long that stays, in milliseconds, or 0. ends: how far it bursts after that. x, z: the middle of whoever it hit first, or where it was. met: that enemy, 0 for a boss, and null for nobody. */

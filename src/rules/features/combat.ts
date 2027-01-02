@@ -72,7 +72,7 @@ export interface Weapon {
   /** The combo, one after another. time: until the next can begin. contact: when it lands. stagger: how far it brings a foe with a stagger bar toward falling. Imps have none. push: about 6.5 for each tile.
    * reach and arc: instead of the weapon's own. charges: the server follows the blow until it lands and hits one after the other. Quick cuts without it are decided as they land too, all at once.
    * pull: how far the weight of the swing takes you along, in tiles, or less when an enemy is close. When and which way is in swing-pull.ts. steps: it is a blow of a dash, which begins at once. line and ahead: instead of the weapon's own, and 0 for none. behind: for a `flurry`, everyone they ran past during this blow is hit too, and so many tiles further back. */
-  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; /** It throws them back so many tiles as it goes off. */ kicks?: number; /** So many times the damage from behind, and whoever is hit there doesn't turn around by it. */ back?: number; /** With nobody in reach it takes them up to so many tiles further, to whoever they go for. */ seeks?: number; reach?: number; arc?: number; line?: number; ahead?: number; behind?: number; steps?: boolean; charges?: boolean; /** It takes the same time however quick the weapon is. */ steady?: boolean; /** The next one follows by itself, so that a click plays both as fast as holding the button does. */ leads?: boolean; /** How fast they walk during this one, instead of the weapon's own. In a dash (`steps`) from the moment that it has taken them there. */ walks?: number; /** The weapon leaves the hand as this lands, see shield-throw.ts. */ throws?: boolean; /** It drags whoever it hits together, to a spot so many tiles ahead, see gather.ts. `push` is then only for those it beats. */ gathers?: number; /** It hits somewhere else than where the weapon is, so the browser waits for the server's word. */ afar?: boolean; /** Which finale it is, see finale.ts. */ finale?: number }[];
+  moves: readonly { time: number; contact: number; /** Of a right click that swings forward only once the server says so: how long before it lands that is, and until then they stay drawn back. Then the swing and what it sends off are one movement, however slow the connection is. */ early?: number; damage: number; stagger: number; push: number; pull: number; /** It throws them back so many tiles as it goes off. */ kicks?: number; /** So many times the damage from behind, and whoever is hit there doesn't turn around by it. */ back?: number; /** With nobody in reach it takes them up to so many tiles further, to whoever they go for. */ seeks?: number; reach?: number; arc?: number; line?: number; ahead?: number; behind?: number; steps?: boolean; charges?: boolean; /** It takes the same time however quick the weapon is. */ steady?: boolean; /** The next one follows by itself, so that a click plays both as fast as holding the button does. */ leads?: boolean; /** How fast they walk during this one, instead of the weapon's own. In a dash (`steps`) from the moment that it has taken them there. */ walks?: number; /** The weapon leaves the hand as this lands, see shield-throw.ts. */ throws?: boolean; /** It drags whoever it hits together, to a spot so many tiles ahead, see gather.ts. `push` is then only for those it beats. */ gathers?: number; /** It hits somewhere else than where the weapon is, so the browser waits for the server's word. */ afar?: boolean; /** Which finale it is, see finale.ts. */ finale?: number }[];
   /** What the right mouse button does with a weapon that takes both hands. It isn't part of the combo, and counts as the move after its last. */
   special?: Weapon['moves'][number];
   /** More blows of the special, one right after another, see `flurry`. They count as the moves after it. */
@@ -229,7 +229,7 @@ export const WEAPONS = {
     { time: 300, contact: 225, damage: 10, stagger: 9, push: 1.2, pull: 0.18, arc: Math.PI, charges: true },
     { time: 520, contact: 420, damage: 10, stagger: 10, push: 1.6, pull: 0.35, reach: 2.6, arc: Math.PI, charges: true },
     { time: 680, contact: 310, damage: 17, stagger: 22, push: 6, pull: 0.5, reach: 2.8, arc: Math.PI, charges: true },
-  ], special: { time: 640, contact: 240, damage: 27, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
+  ], special: { time: 720, contact: 350, early: 150, damage: 27, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
 /** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */
 const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', nightglass_halberd: 'greatsword', bellringer: 'acorn_maul', ramhorn_bow: 'willow_bow', emberwood_crossbow: 'willow_bow', emberwood_greatbow: 'willow_bow', cloud_staff: 'bloom_staff', moonwood_lantern: 'bloom_staff', storm_staff: 'greatsword', silver_shield: 'acorn_shield', nightglass_shield: 'acorn_shield' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };
@@ -725,8 +725,8 @@ class Fight {
     this.adventure.news('combat', { aimed: player.id, dir: round(dir) });
   }
 
-  /** The special of what they hold. It breaks off a swing. run: what happens when it lands. more: what else everyone hears of it. Returns false while they can't. */
-  special(player: Player, dir: number, run: () => void, more: { turns?: number } = {}): boolean {
+  /** The special of what they hold. It breaks off a swing. run: what happens when it lands, or `early` before that, and then it hears how long is left until it lands. more: what else everyone hears of it. Returns false while they can't. */
+  special(player: Player, dir: number, run: (rest: number) => void, more: { turns?: number } = {}): boolean {
     this.rearm(player);
     const { adventure } = this, { now } = adventure, hero = this.hero(player), name = weaponOf(wornBy(adventure, player)), weapon: Weapon = WEAPONS[name], move = weapon.special;
     if (!move || hero.downUntil) return false;
@@ -734,7 +734,8 @@ class Fight {
     this.settle(hero);
     hero.attacks++; hero.move = -1; hero.free = now + move.time / quick; hero.look = { dir, x: player.x, z: player.z }; this.fights(hero);
     adventure.news('combat', { swing: player.id, dir: round(dir), move: weapon.moves.length, weapon: name, ...(quick !== 1 && { quick: round(quick) }), ...more });
-    hero.blow = { at: now + move.contact / quick, dir, seen: now, weapon, move, run };
+    const rest = (move.early ?? 0) / quick;
+    hero.blow = { at: now + move.contact / quick - rest, dir, seen: now, weapon, move, run: () => run(rest) };
     return true;
   }
 
@@ -1033,7 +1034,7 @@ export const mindsIn = (adventure: Adventure) => [...foesIn(adventure)].flatMap(
 /** How much health someone has, and the most they can have. */
 export const healthOf = (adventure: Adventure, player: Player): { readonly health: number; readonly most: number } => fightIn(adventure).hero(player);
 /** Begins the special of what someone holds, see Weapon. */
-export const special = (adventure: Adventure, player: Player, dir: number, run: () => void, more: { turns?: number } = {}): boolean => fightIn(adventure).special(player, dir, run, more);
+export const special = (adventure: Adventure, player: Player, dir: number, run: (rest: number) => void, more: { turns?: number } = {}): boolean => fightIn(adventure).special(player, dir, run, more);
 /** Cuts whoever is near them all around, see Fight. */
 export const cleave = (adventure: Adventure, player: Player, reach: number, meets: (who: Imp | Foe, way: number) => Blow | null): Struck[] => fightIn(adventure).cleave(player, reach, meets);
 /** The same for a special of several blows, see Weapon. moves: which of them, counted on from its combo. */

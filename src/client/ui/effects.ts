@@ -45,11 +45,13 @@ export function tagEffects(tag: Tag, step: (typeof TAG_STEPS)[number], much = 1)
 
 // ---- what stacks do on an enemy ----
 
-function holdEffects({ burns, slows, bursts, heals, shines, marks, flares }: Hold, most: number): Effect[] {
+function holdEffects({ burns, slows, bursts, heals, shines, marks, flares, bares, gusts }: Hold, most: number): Effect[] {
   return [
     ...(burns ? [{ does: { k: 'damage', much: burns.rate }, per: ['second', 'stack'] } satisfies Effect] : []),
     ...(flares ? [{ when: 'finisher', does: { k: 'flares', state: 'fire', part: flares.part } } satisfies Effect] : []),
     ...(slows ? [{ does: { k: 'slow', part: slows.part }, to: 'enemy', per: 'stack' } satisfies Effect, { does: { k: 'mixes' } } satisfies Effect] : []),
+    ...(bares ? [{ does: { k: 'bared', part: bares.part } } satisfies Effect] : []),
+    ...(gusts ? [{ when: { stacks: most }, does: { k: 'raises' } }, { when: { stacks: most }, does: { k: 'damage', part: gusts.blows, of: 'stacked' }, to: 'all', within: gusts.reach }, { when: { stacks: most }, does: { k: 'uses_up' } }] satisfies Effect[] : []),
     ...(bursts ? [{ when: { stacks: most }, does: { k: 'damage', part: bursts.part * most, of: 'stacked' } }, { when: { stacks: most }, does: { k: 'stun' }, to: 'enemy', lasts: bursts.stuns }, { when: { stacks: most }, does: { k: 'uses_up' } }] satisfies Effect[] : []),
     ...(heals ? [{ when: 'hit', does: { k: 'heal', part: heals.part }, per: 'stack' } satisfies Effect, ...(heals.friends ? [{ when: 'hit', does: { k: 'heal', part: heals.part * heals.friends }, to: 'friends', within: heals.reach, per: 'stack' } satisfies Effect] : [])] : []),
     ...(shines ? [{ when: 'hit', does: { k: 'damage', part: shines.part, of: 'hit' }, to: 'all', within: shines.reach, per: 'stack' } satisfies Effect] : []),

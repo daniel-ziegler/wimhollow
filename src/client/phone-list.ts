@@ -10,7 +10,6 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
   'pandragon': 'Look at it from all sides: the green spikes grow out of its scales, a mohawk runs from its forehead into them, and it has small tufts on its chest, flanks and tail.',
   'knightshift': 'Watch how he draws back and swings, how his weapons glow only while they are fast, and how his hair and beard flow. The tabs at the left choose his weapon and stage.',
   'damage-sources': 'Fight with the big sword button. Do the numbers feel right now? Tap the camp’s name at the left for “As before”, to compare.',
-  'spots': 'Tap Menus and drag a Mosquito to the notch at the end of your sword. See how it plugs in, and whether the small flames and leaves read well.',
   'bolt-elements': 'Press the round button with your weapon near the enemies, or hold it for 3 seconds. Then pick Shadow and Wind in the tabs at the left.',
   'three-backpacks': 'Walk to Ondalo, tap the button over him and look at the three backpacks at the top.',
   'name-tags': 'Walk around your friends and read their names, then fight with the big sword button. Then tap the round menu button at the top left and turn off “Names over friends”.',
@@ -23,7 +22,7 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
   'ghost-gardener': 'Stand beside the garden and watch: your ghost harvests what is ripe, plants it again and puts it all into the chest.',
   'garden-feel': 'With your sound on, tap Pick over the heartbeets. Then plant seeds, fill your pail at the pond and water them. “Garden sounds” at the left turns them off.',
   'big-harvest': 'Pick the four heartbeets in front of you, the huge one too. Then tap Menus and Professions, and pick any one more for Farming.',
-  'professions-found': 'Tap Take at the acorn in front of you, then tap Menus and Professions. Tap the XP bar for your level out of 16, and a pick of level 4 for what it does.',
+  'professions-found': 'Tap Take at the acorn in front of you, then tap Menus and Professions. From level 4 on, open “Everything you can gather” at the bottom and tap a picture for more about it.',
   'gathering-levels': 'Tap Menus and Professions, and pick one for Gathering at each level and any one more at 16. Then go chop and mine.',
   'hold-to-eat': 'Tap the plain Nutshell Pie in your bar and hold the button over your head until its ring is full. Then eat the tasty one: the card says what it takes the place of.',
   'spirit-salt': 'Walk up to the cooking station and pick three plants. Press + in the row for Spirit salt below them and watch the chances change. Then cook.',
@@ -32,7 +31,7 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
 };
 
 /** What matters most on a phone, beside what does everywhere (`FIRST`). */
-const FIRST_HERE: readonly string[] = ['spots', 'last-maps', 'screen-inventory'];
+const FIRST_HERE: readonly string[] = ['last-maps', 'screen-inventory'];
 
 export type Kind = 'mobile' | 'desktop';
 const KEEPS = 'wimhollow-list-for';
