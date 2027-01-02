@@ -254,7 +254,7 @@ function leftCaves(game: Game, others: readonly Goal[]): Goal[] {
   const waits = [...oldStates(game)].flatMap(([id, state]) => { const old = state.solved === true && !isGiven(state) ? atOld(game, id) : null; return old?.cave ? old.places() : []; });
   if (!waits.length) return [];
   const led = others.filter(goal => !goal.done).flatMap(goal => goal.places()), left = waits.filter(({ x, z }) => !led.some(p => p.x === x && p.z === z));
-  return left.length ? [{ text: left.length > 1 ? 'Get your rewards from the caves under the puzzles you solved' : 'Get your reward from the cave under the puzzle you solved', ...(left.length > 1 && { count: `${left.length} caves` }), done: false, id: 'left-cave', aside: true, places: () => left }] : [];
+  return left.length ? [{ text: left.length > 1 ? 'Get your puzzle rewards from the old caves' : 'Get your puzzle reward from the old cave', ...(left.length > 1 && { count: `${left.length} caves` }), done: false, id: 'left-cave', aside: true, places: () => left }] : [];
 }
 /** The canoe that this cave gave you, until you have ridden down the river in one. */
 function riverGoal(game: Game, told: GoalsNews): Goal[] {
