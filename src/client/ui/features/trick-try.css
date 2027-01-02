@@ -11,3 +11,4 @@ body:has(#bag:not([hidden])) #trick-try { visibility: hidden; }
   #trick-try { left: .5rem; right: auto; top: 23rem; width: 14rem; justify-items: start; text-align: left; gap: .3rem; } #trick-try div { justify-content: start; gap: .3rem; }
   #trick-try button { padding: 0 .6rem; font-size: .82rem; } #trick-try .fold { display: block; } #trick-try:not(.open) div { display: none; } #trick-try output small { font-size: .8rem; width: 8rem; }
 }
+.light-gift { position: absolute; left: 0; top: 0; width: max-content; transform: translate(-50%, -100%); padding: .2rem .55rem; border-radius: .7rem; background: #2b2140d9; text-align: center; color: #ffe38a; font: 600 .82rem/1.2 Fredoka, sans-serif; z-index: 2; }
