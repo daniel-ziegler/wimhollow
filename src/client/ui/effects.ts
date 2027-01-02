@@ -16,6 +16,7 @@ import { FAN, KNIVES } from '../../rules/features/offhands';
 import { BORROW } from '../../rules/features/buckle';
 import type { Build, SlotBuild } from '../../rules/features/build';
 import { RING, ringOf } from '../../rules/features/boots';
+import { PLACES } from '../../rules/patch-places';
 import { energyIn, wearOf, type ItemId, type WearSlot } from '../../rules/items';
 import { BONUS, CHAIN, DAISY, ELEMENT_IDS, elementOf, KIND_IDS, kindles, pieceOf, PRICE, isElemental, type TAG_STEPS, TAG_IDS, TICK, type Added, type Around, type Change, type Element, type Kind, type Link, type PieceInfo, type Tag, type Zone } from '../../rules/patchwork';
 import { ENERGY_PATCHES, GIVES, RELEASES, rushWith, SPIRIT, type Energy } from '../../rules/spirit';
@@ -205,7 +206,7 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
       const to = sewn.to === 'all' ? 'any' : sewn.to;
       all.push(...changeEffects(sewn.change, { place: placeIn(sewn.area), of: to, ...(mixes && { per: 'element' as const }) }, null), ...(sewn.smothers ? [{ place: 'touching', of: 'patch', does: { k: 'stops' } } satisfies Effect] : []));
     }
-    if ('spread' in sewn) all.push({ does: stat('health', sewn.spread, true) }, { does: stat('health', -sewn.near, true), per: 'heart', where: { squares: 2 }, bad: true }, { does: { k: 'least', much: sewn.least } });
+    if ('spread' in sewn && PLACES.on === 'likes' && item === 'cloth_heart') all.push({ does: stat('health', sewn.spread, true) }); else if ('spread' in sewn) all.push({ does: stat('health', sewn.spread, true) }, { does: stat('health', -sewn.near, true), per: 'heart', where: { squares: 2 }, bad: true }, { does: { k: 'least', much: sewn.least } });
   } else if (health) all.push({ does: stat('health', health, true) });
   if (needs) all.push({ does: { k: 'only', with: needs }, bad: true });
   if (grows) all.push({ does: stat('health', grows.health, true), per: isKind(counts!.of) ? { kind: counts!.of } : { tag: counts!.of }, where: placeIn(counts!.zone) });
