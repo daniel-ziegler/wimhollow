@@ -1,19 +1,19 @@
 // What patches say on trial, where they help everything they touch (rules/patch-touch.ts): one short line for each kind of gear, in the words of GIFTS. On the board, lines of gear that a patch doesn't touch are pale, so people see what another place would bring.
-import { ITEMS, type ItemId, type WearSlot } from '../../rules/items';
-import { ANYWHERE, CHAINED, GIFTS, TOUCH } from '../../rules/patch-touch';
+import { ITEMS, type ItemId } from '../../rules/items';
+import { ANYWHERE, CHAINED, GIFTS, TOUCH, type Gifts } from '../../rules/patch-touch';
 import { wornIn, type Board, type Working } from '../../rules/patchwork';
 import { startOf } from './chain-text';
 import './touch-text.css';
 
-const NAMES: Partial<Record<WearSlot, string>> = { weapon: 'Weapon', boots: 'Boots', pendant: 'Pendant' };
+const NAMES: Partial<Record<keyof Gifts, string>> = { wisp: 'Healing Wisp', weapon: 'Weapon', boots: 'Boots', pendant: 'Pendant' };
 const line = (name: string, text: string, how: '' | 'costs' | 'waits' = '') => `<p class="touches ${how}"><b>${name}:</b> ${text}</p>`;
 const listed = (all: readonly string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0] ?? '');
 /** What a patch does, wherever it lies. Null if this rule is off, or has no words of its own for it. */
 export function touchLines(item: ItemId): string | null {
   const gifts = TOUCH.on && GIFTS[item];
   if (!TOUCH.on) return null;
-  if (!gifts) { const says = CHAINED[item] ?? ANYWHERE[item]; return says ? `<p class="touches-all">${says}.</p>${CHAINED[item] && !/^Every|^Getting/.test(says) ? line('Set off by', 'any gear it touches') : ''}` : null; }
-  return `${(Object.entries(gifts) as [WearSlot, NonNullable<(typeof gifts)[WearSlot]>][]).map(([slot, { says, costs }]) => line(NAMES[slot]!, says, costs ? 'costs' : '')).join('')}${item === 'hot_coal' ? line('Patches', 'those that touch it stop working', 'costs') : ''}`;
+  if (!gifts) { const says = CHAINED[item] ?? ANYWHERE[item]; return says ? `<p class="touches-all">${says}.</p>${CHAINED[item] && !/^Every|^Each hit/.test(says) ? line('Set off by', 'any gear it touches') : ''}` : null; }
+  return `${(Object.entries(gifts) as [keyof Gifts, NonNullable<(typeof gifts)[keyof Gifts]>][]).map(([slot, { says, costs }]) => line(NAMES[slot]!, says, costs ? 'costs' : '')).join('')}${item === 'hot_coal' ? line('Patches', 'those that touch it stop working', 'costs') : ''}`;
 }
 /** The same for one on the board: what it does right there. */
 export function touchHere(board: Board, id: number, does: Working, brief = false): string | null {
@@ -21,8 +21,8 @@ export function touchHere(board: Board, id: number, does: Working, brief = false
   if (!TOUCH.on || does.off.has(id)) return null;
   const touched = [...new Set(does.arrows.filter(a => a.from === id && a.state === 'on' && a.to !== null).map(a => a.to!))];
   if (gifts) {
-    const slots = new Map(touched.map(to => [wornIn(itemAt(to)), itemAt(to)]));
-    return `${(Object.entries(gifts) as [WearSlot, NonNullable<(typeof gifts)[WearSlot]>][]).map(([slot, { says, costs }]) => { const on = slots.get(slot); return on ? line(ITEMS[on].name, says, costs ? 'costs' : '') : costs || brief ? '' : line(NAMES[slot]!, says, 'waits'); }).join('')}${item === 'hot_coal' && !brief ? line('Patches', 'those that touch it stop working', 'costs') : ''}`;
+    const slots = new Map(touched.map(to => [itemAt(to) === 'healing_patch' ? 'wisp' : wornIn(itemAt(to)), itemAt(to)]));
+    return `${(Object.entries(gifts) as [keyof Gifts, NonNullable<(typeof gifts)[keyof Gifts]>][]).map(([slot, { says, costs }]) => { const on = slots.get(slot); return on ? line(ITEMS[on].name, says, costs ? 'costs' : '') : brief ? '' : line(NAMES[slot]!, says, 'waits'); }).join('')}${item === 'hot_coal' && !brief ? line('Patches', 'those that touch it stop working', 'costs') : ''}`;
   }
   if (!CHAINED[item]) return ANYWHERE[item] ? touchLines(item) : null;
   const links = does.chains.filter(l => l.from === id), by = links.flatMap(l => (l.back ? [itemAt(does.cores[l.back]!.placed)] : [])), before = does.chains.filter(l => l.next.includes(id) && !(l.does && by.length)).map(l => ITEMS[l.item].name), sets = [...new Set(links.flatMap(l => l.next))].map(to => ITEMS[itemAt(to)].name);

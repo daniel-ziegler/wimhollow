@@ -1,6 +1,7 @@
 // The one tooltip for items. Anything on the screen with data-tip="<item id>" gets it: point at it, move there with the Tab key, or tap it on a phone.
 // Nobody writes what it says: effects.ts and item-effects.ts have it as data from the rules, and effect.ts turns that into lines. See docs/guide/texts.md.
 import { touchLines } from './touch-text';
+import { TOUCH } from '../../rules/patch-touch';
 import { likeLine } from './like-text';
 import { hands } from '../hands';
 import type { Cell } from '../../rules/patchwork';
@@ -32,7 +33,7 @@ const coarse = () => hands.touch;
 
 /** "Main hand · Left click", or "Charm · 1 pocket". */
 export function kindLine(item: ItemId): string {
-  const wear = wearOf(item), button = wear && BUTTONS[wear], tags = sews() && tagsShown() && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
+  const wear = wearOf(item), button = wear && BUTTONS[wear], tags = sews() && tagsShown() && !TOUCH.on && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
   return `${wear ? `${WEAR[wear]}${coarse() || !button || wear === 'weapon' || wear === 'pendant' && energyIn(item) ? '' : ` · ${button}`}` : isPatch(item) && !sews() ? 'Patch' : classOf(item)}${tags}${onlyOne(item) && sews() ? ' · Unique' : ''}${sews() && PIECES[item]?.loner ? ' · Loner' : ''}`;
 }
 /** The same for a card: how rare it is stands on a label in its color (rare-look.ts). */

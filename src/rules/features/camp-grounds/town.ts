@@ -59,7 +59,7 @@ export const town: Camp = {
       if (drummers.fights && called === null && sleepers.sleeps) { called = s.now; s.says = 'They drum for help! Break the two drums, or everybody wakes.'; s.news({ t: 'sound', what: 'horn' }); }
       if (called !== null && !heard) {
         if (whole.every(d => !d.up) || !drummers.left) { heard = true; s.says = 'The drums are silent. The others sleep on.'; }
-        else if (s.now - called > DRUM.calls) { heard = true; s.says = 'The drums have woken the lane!'; s.send(sleepers); }
+        else if (s.now - called > DRUM.calls * s.slower) { heard = true; s.says = 'The drums have woken the lane!'; s.send(sleepers); }
       }
       // Whoever sleeps wakes from a blow, or from a fight right beside them.
       if (sleepers.sleeps) for (const one of sleepers.foes) if (one.rests && (one.hitBy.size || sleepers.foes.some(o => o !== one && !o.rests && o.hp > 0 && far(o, one) < 3.6))) s.wake(sleepers, [one]);

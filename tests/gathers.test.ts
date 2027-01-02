@@ -43,14 +43,14 @@ it('gives a beginner half of a rock and a master more than all of it', () => {
 
 it('lets a master pick one of each level and any one more, and swaps only for a price', () => {
   const pick = (id: KnackId, free: boolean, level: number, has: KnackId[]) => pickedWith(id, free, level, has);
-  expect(pick('hot_streak', false, 3, [])).toBeNull(); expect(pick('light_feet', true, 13, ['hot_streak'])).toBeNull(); expect(pick('hot_streak', true, 16, ['hot_streak'])).toBeNull();
-  expect(pick('light_feet', false, 13, ['hot_streak'])).toEqual({ picked: ['light_feet'], swaps: true });
-  expect(pick('light_feet', true, 16, ['hot_streak'])).toEqual({ picked: ['hot_streak', 'light_feet'], swaps: false });
-  expect(pick('big_bundles', true, 16, ['hot_streak', 'light_feet'])).toEqual({ picked: ['hot_streak', 'big_bundles'], swaps: true });
+  expect(pick('hot_streak', false, 3, [])).toBeNull(); expect(pick('treasure_map', true, 13, ['hot_streak'])).toBeNull(); expect(pick('hot_streak', true, 16, ['hot_streak'])).toBeNull();
+  expect(pick('treasure_map', false, 13, ['hot_streak'])).toEqual({ picked: ['treasure_map'], swaps: true });
+  expect(pick('treasure_map', true, 16, ['hot_streak'])).toEqual({ picked: ['hot_streak', 'treasure_map'], swaps: false });
+  expect(pick('big_bundles', true, 16, ['hot_streak', 'treasure_map'])).toEqual({ picked: ['hot_streak', 'big_bundles'], swaps: true });
   const { adventure, ada } = start(), says = (ask: Record<string, Note>) => adventure.receive(ada, { t: 'ask', feature: 'knacks', ask });
-  setLearned(adventure, ada, 'gathering', MASTER); says({ pick: 'hot_streak' }); says({ pick: 'light_feet' }); expect(pickedBy(adventure, ada)).toEqual(['hot_streak']);
-  adventure.give(ada, { glow_gem: 1 }); says({ pick: 'light_feet' }); expect([pickedBy(adventure, ada), adventure.bag(ada).glow_gem]).toEqual([['light_feet'], undefined]);
-  expect(paceOf(adventure, ada)).toBeCloseTo(1.26); for (const ask of [{}, { pick: 'toString' }, { pick: 7, free: 'x' }, { pick: ['hot_streak'] }]) says(ask as never);
+  setLearned(adventure, ada, 'gathering', MASTER); says({ pick: 'hot_streak' }); says({ pick: 'treasure_map' }); expect(pickedBy(adventure, ada)).toEqual(['hot_streak']);
+  adventure.give(ada, { glow_gem: 1 }); says({ pick: 'treasure_map' }); expect([pickedBy(adventure, ada), adventure.bag(ada).glow_gem]).toEqual([['treasure_map'], undefined]);
+  says({ pick: 'light_feet' }); expect(paceOf(adventure, ada)).toBeCloseTo(1.26); for (const ask of [{}, { pick: 'toString' }, { pick: 7, free: 'x' }, { pick: ['hot_streak'] }]) says(ask as never);
 });
 
 it('saves a streak with a Safety net, and sends a Shockwave to trees that the tool can cut but not to those at home', () => {
@@ -81,7 +81,7 @@ it('lets gatherers carry larger stacks, and nobody loses anything when a friend 
   says(ben, 'storage', { chest: chest.id, all: true }); says(ada, 'bag', { drop: 'amber', count: 120, from: 0, x: ada.x, z: ada.z + 1 });
   const laid = () => stacksIn(adventure.bag(ada), slotsOf(adventure, ada), 'amber').reduce((sum, s) => sum + s.count, 0);
   // Smaller stacks again: all of it stays.
-  adventure.give(ada, { glow_gem: 1 }); adventure.step(); says(ada, 'knacks', { pick: 'light_feet' }); expect(size(ada, 'amber')).toBe(stackOf('amber') * 3); expect(laid()).toBe(adventure.bag(ada).amber);
+  adventure.give(ada, { glow_gem: 1 }); adventure.step(); says(ada, 'knacks', { pick: 'treasure_map' }); expect(size(ada, 'amber')).toBe(stackOf('amber') * 3); expect(laid()).toBe(adventure.bag(ada).amber);
   setLearned(adventure, ada, 'gathering', 0); adventure.joined(ada); adventure.step(); expect(all()).toBe(was); expect(laid()).toBe(adventure.bag(ada).amber); expect(roomOf(adventure, ada, 'stone')).toBe(0);
   const bag: Items = { ...adventure.bag(ada) }; adventure.take(ada, { amber: 1 }); expect(adventure.bag(ada).amber).toBe(bag.amber! - 1);
 });

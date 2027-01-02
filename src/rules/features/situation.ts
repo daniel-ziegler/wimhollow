@@ -36,6 +36,14 @@ const listOf = (text: string | null): [name: string, count: number][] => (text ?
   return [name.trim(), Math.min(999, Math.max(1, Math.floor(Number(count)) || 1))];
 });
 
+/** What someone has learned in each profession and picked there, as `learned=` and `picks=` say. Stages take both too. Gives back the names that the game doesn't know. */
+export function trainAs(adventure: Adventure, player: Player, asked: { get(key: string): string | null }): string[] {
+  const crafts = listOf(asked.get('learned')), picks = listOf(asked.get('picks')).map(([name]) => name);
+  for (const [name, points] of crafts) if (isCraft(name)) beginWith(adventure, player, name, points);
+  if (picks.length) keepPicked(adventure, player, picks.filter(isKnack));
+  return [...crafts.map(([name]) => name).filter(name => !isCraft(name)), ...picks.filter(name => !isKnack(name))];
+}
+
 export class Situation {
   private foes: (Imp | null)[] = [];
   private readonly hurt = new WeakMap<Imp, { hp: number; at: number }>();
@@ -90,10 +98,7 @@ export class Situation {
     if (knows !== null) { for (const [name] of listOf(knows)) if (isRecipeId(name)) adventure.learnAll(name); else this.unknown.push(name); }
     else for (const recipe of this.tour ? knownAt(this.tour) : quiet ? recipesOf(adventure.gear) : adventure.gear && worn.length ? [...WITH_NEEDLE, ...FIRST] : []) adventure.learnAll(recipe);
     for (const [name] of listOf(asked.get('learn'))) if (isRecipeId(name)) adventure.learnAll(name); else this.unknown.push(name);
-    for (const [name, points] of listOf(asked.get('learned'))) if (isCraft(name)) beginWith(adventure, player, name, points); else this.unknown.push(name);
-    const picks = listOf(asked.get('picks')).map(([name]) => name);
-    this.unknown.push(...picks.filter(name => !isKnack(name)));
-    if (picks.length) keepPicked(adventure, player, picks.filter(isKnack));
+    this.unknown.push(...trainAs(adventure, player, asked));
     if (adventure.gear && worn.length) has.needle = 1;
     adventure.give(player, has);
     freely.add(adventure);
