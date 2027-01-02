@@ -136,7 +136,7 @@ export const WEAPONS = {
     { time: 700, contact: 335, damage: 18, stagger: 13, push: 2.4, pull: 0.35, charges: true },
     { time: 860, contact: 440, damage: 24, stagger: 20, push: 2.8, pull: 0.4, reach: 2.6, arc: 2.55, charges: true },
     { time: 1060, contact: 480, damage: 33, stagger: 31, push: 6, pull: 0.5, reach: 3, line: 0.95, charges: true },
-  ], special: { time: 2640, contact: 260, damage: 10, stagger: 10, push: 0.5, pull: 0, reach: 2.4, arc: Math.PI, charges: true, steady: true } },
+  ], special: { time: 2640, contact: 110, damage: 10, stagger: 10, push: 0.5, pull: 0, reach: 2.4, arc: Math.PI, charges: true, steady: true } },
   /** They drag it around from one side and then from the other, and bring it down far ahead. */
   bellringer: { reach: 2.35, arc: 2.1, most: 12, hearts: 0, from: 5.2, moves: [
     { time: 1040, contact: 580, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
@@ -968,7 +968,7 @@ class Fight {
   }
   /** Gives health back, and returns how much of it was missing. */
   heal(player: Player, amount: number): number {
-    const hero = this.hero(player), given = hero.downUntil ? 0 : Math.min(round(amount * (1 + (fedOf(player).mends ?? 0))), hero.most - hero.health);
+    const hero = this.hero(player), given = hero.downUntil ? 0 : Math.min(round(amount * MENDED.reduce((all, more) => all * (1 + more(this.adventure, player)), 1 + (fedOf(player).mends ?? 0))), hero.most - hero.health);
     if (given <= 0) return 0;
     hero.health += given;
     this.tell(player);
@@ -1121,6 +1121,8 @@ export const stun = (adventure: Adventure, who: Imp | Foe, ms: number, rests?: n
 /** Throws an enemy through the air to a place, and leaves it dizzy there, see Imps. */
 export const toss = (adventure: Adventure, who: Imp, to: { x: number; z: number; short: boolean }, ms: number, dizzy: number): boolean => fightIn(adventure).imps.toss(who, to, ms, dizzy);
 /** Gives someone health back who isn't knocked out. Returns how much they were missing of it. It is quiet, and nobody minds: healing.ts has what belongs to a weapon that heals. */
+/** How much more every healing gives somebody just now, as a part, such as from a song that they hear. */
+export const MENDED: ((adventure: Adventure, player: Player) => number)[] = [];
 export const heal = (adventure: Adventure, player: Player, amount: number): number => fightIn(adventure).heal(player, amount);
 /** Everything that can be hit within so many tiles of a spot, the nearest first. */
 export const enemiesNear = (adventure: Adventure, at: { x: number; z: number }, within: number): (Imp | Foe)[] => fightIn(adventure).near(at, within);

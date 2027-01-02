@@ -39,7 +39,7 @@ export const MOMENTS = {
   spirit_salt: 'You learn it when your cooking fire is upgraded for the first time.',
 } as const satisfies { readonly [R in RecipeId]?: string };
 /** Whoever knows the first also knows the others. Branches from light wood come with the axe that splits it, because Becca asked for that. A yard with a lantern is for the nights, which are dangerous from then on (features/night.ts). So no puzzle teaches the others by themselves. */
-export const COMES_WITH: { readonly [R in RecipeId]?: readonly RecipeId[] } = { builders_wand: ['storage_chest', 'stone_wall', 'lantern'], axe_stone: ['branch'] };
+export const COMES_WITH: { readonly [R in RecipeId]?: readonly RecipeId[] } = { builders_wand: ['storage_chest', 'stone_wall', 'lantern'], axe_stone: ['branch'], blue_silk: ['pale_silk'] };
 /** Only Ondalo teaches these, for a price (features/trader.ts). */
 export const FROM_TRADER = ['spirit_lamp'] as const satisfies readonly RecipeId[];
 /** Only the puzzle at the end of its map teaches this (weapon-maps.ts), so in a world without maps nothing does. */

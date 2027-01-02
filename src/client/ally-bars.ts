@@ -36,7 +36,7 @@ export class AllyBar {
     classList.toggle('on', on); classList.toggle('low', low); classList.toggle('heals', allyBars.heals); classList.toggle('meant', allyBars.meant === who);
     style.setProperty('--well', well.toFixed(3));
   }
-  /** The three songs over their health, always in the same places, so that a gap shows which one is missing. */
+  /** The four songs over their health, always in the same places, so that a gap shows which one is missing. */
   private hear(who: number, lives: boolean) {
     const all = lives ? allyBars.songs?.(who) : null, says = all ? all.map(s => `${Math.ceil(s.part * 24)}${s.strong ? '!' : ''}`).join() : '';
     if (says === this.heard) return;

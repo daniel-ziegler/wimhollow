@@ -1016,6 +1016,11 @@ export class PeopleView {
   /** What hangs on the back comes up a little too where tipping isn't enough, as in a dash close to the ground. */
   private wornClear(up: THREE.Object3D, thing: THREE.Object3D, shape: THREE.BufferGeometry, ease: number, much = 1) {
     clears(up, thing, shape, 0, much, CLEAR.high, undefined, ease, 1);
+    this.lifted(up, thing, shape, much);
+  }
+  /** Brings something straight up, as far as its lowest point is in the ground. */
+  private lifted(up: THREE.Object3D, thing: THREE.Object3D, shape: THREE.BufferGeometry, much: number) {
+    up.updateMatrix();
     const e = up.matrix.elements; skyward.set(e[1]!, e[5]!, e[9]!);
     let low = Infinity; for (const p of outerOf(shape)) low = Math.min(low, reaches.copy(p).applyQuaternion(thing.quaternion).add(thing.position).dot(skyward) + e[13]!);
     if (low < CLEAR.high) thing.position.addScaledVector(skyward, (CLEAR.high - low) * much / skyward.lengthSq());
@@ -1029,7 +1034,9 @@ export class PeopleView {
     else if (!thing.string.length) {
       // On its way to the back it goes from the one to the other, or it would turn all at once as it gets there.
       const strikes = pose?.strikes ?? 0, much = 1 - (PLAYED.has(thing.item) ? strikes * 0.5 : strikes), hand = inHand(drawn);
-      clears(up, joint, shape, (pose?.blade?.slide ?? 0) / SIZE, much * hand, CLEAR.high, undefined, ease, 2);
+      // A shield is as wide as it is high. Tipped, it would fall over to one side and back with every step, so it only comes up.
+      if (kinOf(thing.item) === 'acorn_shield') this.lifted(up, joint, shape, much * hand);
+      else clears(up, joint, shape, (pose?.blade?.slide ?? 0) / SIZE, much * hand, CLEAR.high, undefined, ease, 2);
       if (hand < 1) this.wornClear(up, joint, sheathed ? this.cover! : shape, 1, much * (1 - hand));
     }
   }
