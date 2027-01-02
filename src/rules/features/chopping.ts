@@ -56,7 +56,7 @@ const CLEAR = 0.7;
 /** The trees that are down and when each comes back. Only these are saved. Whatever else is felled, such as by a base, stays away. */
 const DOWN = 'chopping:down';
 /** The trees whose stump people took away. Saved too. They stay in the land's list of felled ones, and never in DOWN. */
-const BARE = 'chopping:bare';
+export const BARE = 'chopping:bare';
 
 /** When and from where the next rare trees come, for each that is gone: the wood, the time and the old place. Saved too. A world that has no such note yet gets its first rare trees. */
 const DUE = 'chopping:rare';

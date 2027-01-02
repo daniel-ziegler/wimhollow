@@ -7,6 +7,8 @@ import { sizeOf } from '../size';
 
 /** How the picture of you is taken: how many tiles it shows, how high its middle is, how far you turn, and how much it looks down. */
 const SHOT = { tall: 0.9, middle: 1.02, turn: -0.6, down: 0.3 } as const;
+/** Call before anybody is in the world. */
+export const warmFace = () => studio().warm(SHOT);
 const ROUND = 2 * Math.PI * 43;
 
 /** Call the function that comes back for each picture. withXp: whether there is any XP to show yet. */

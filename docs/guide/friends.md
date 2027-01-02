@@ -27,6 +27,11 @@ Read this before you change how people open or join a world with an invite code,
 
 **Out to the main menu.** The browser sends `leave`. The room saves them and lets them out, like anyone who closes the page, and answers `safe`. Only then the page goes (`leave` in `client/connection.ts`). Without that answer the menu says so and lets them choose. Everyone else plays on.
 
+**So that nobody waits long at the door:**
+- The code of a new world shows at once, and its land is fetched after that. Cloudflare puts a world without anybody to sleep after about 10 seconds, and getting up takes one or two. So the front screen asks for its `state` as Continue begins to work, or as the mouse comes near its button (`friends.wake`), and the world gets up meanwhile (`opensSoon` in `host-cloudflare.ts`).
+- The front screen makes the ground ready behind itself, as the world is going to tell of it: for whoever comes back around the place where they left (`client/left-at.ts`, kept by their browser), otherwise where new worlds begin. What a feature clears or fells in the first steps of a new world has to be foretold there too (`clearedFirst`), or the same ground grows twice while somebody waits.
+- Only ground that shows is waited for. Plants out of sight make room later.
+
 **Saves.** The world itself is saved as every other, with `UPGRADES` and new land. The two tables have no versions: add a column with `ALTER TABLE` where `FriendsSave` opens, and never rename one. The world is `HOME` at the time it was made (`world` in its table).
 
 `tests/friends.test.ts` and "opens a world for friends" in `tests/server.test.ts` have what must not break: who gets in, and as whom.

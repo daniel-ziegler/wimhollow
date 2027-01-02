@@ -14,6 +14,7 @@ import { gainXp } from '../levels';
 import { ONLY_NEAR, onlyOf } from '../one-attack';
 import { ITEMS, type Items, type ItemId, type RecipeId } from '../../items';
 import { aboutPart, crowdAt, crowdNow, goOn, GUARD, healthFor, HOMEWARD, lacking, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via, CHASE, chaseAfter, chaseSpeed, SWINGS } from './alike';
+import { bossGround } from './grounds';
 import { ahead, isIn, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
 import { far, round } from '../../numbers';
 import { sourceOr, type Source } from '../sources';
@@ -249,7 +250,7 @@ export abstract class Boss {
   // ---- The fight ----
   arrive() {
     const { adventure } = this;
-    for (let dz = -12; dz <= 12; dz += 2) for (let dx = -12; dx <= 12; dx += 2) if (Math.hypot(dx, dz) < 13) adventure.clearGround(this.x + dx, this.z + dz);
+    for (const { x, z } of bossGround(this)) adventure.clearGround(x, z);
     this.health = this.full;
     const boss = this;
     const mind: Mind = { id: this.id, get fights() { return boss.fights; }, get target() { return boss.target?.id ?? null; }, hitBy: this.hitBy, shake: part => this.shake(part) };

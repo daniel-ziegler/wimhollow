@@ -41,6 +41,8 @@ export class Loading {
   say(text: string) {
     if (this.words.textContent === text) return;
     this.words.textContent = text;
+    // All is loaded, and somebody waits for a world: a light runs along the bar, because nobody knows how long that takes.
+    this.bar.classList.toggle('walks', this.share === 1 && text.endsWith('…'));
     if (text && !over) parts.push([text.replace(/…$/, ''), performance.now()]);
   }
   /** It never goes back. */
