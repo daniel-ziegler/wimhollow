@@ -46,16 +46,17 @@ function* aroundSlowly(R: number): Generator<void, { solid: Shape[]; runes: Shap
   }
   return { solid, runes };
 }
-const around = (R: number) => finished(aroundSlowly(R));
 /** The round stone that stacked stones stand on: paved, with nothing on it that people have to understand. */
-export function paved(R: number) {
-  const { solid, runes } = around(R), glow: Shape[] = [], out = R - 0.45;
+export const paved = (R: number) => finished(pavedSlowly(R));
+export function* pavedSlowly(R: number): Generator<void, { solid: Shape; glow: Shape; runes: Shape }> {
+  const { solid, runes } = yield* aroundSlowly(R), glow: Shape[] = [], out = R - 0.45;
   for (const [n, [r0, r1, many]] of ([[0, out * 0.27, 1], [out * 0.27, out * 0.62, 7], [out * 0.62, out, 12]] as const).entries()) for (let i = 0; i < many; i++) {
     const gap = 0.035, turn = n * 0.4, a = turn + i / many * TAU, b = turn + (i + 1) / many * TAU, arc = (r: number, back: boolean) => Array.from({ length: 7 }, (_, k) => { const off = gap / r, t = a + off + (b - a - off * 2) * (back ? 1 - k / 6 : k / 6); return new THREE.Vector2(Math.sin(t) * r, Math.cos(t) * r); });
     const shade = 0.93 + 0.12 * noise(n * 9 + i * 3.1, 4, 983), edge = many === 1 ? Array.from({ length: 24 }, (_, k) => new THREE.Vector2(Math.sin(k / 24 * TAU) * (r1 - gap), Math.cos(k / 24 * TAU) * (r1 - gap))) : [...arc(r0 + gap, false), ...arc(r1 - gap, true)];
     solid.push(slab(edge, -0.09, 0, SLAB, c => { for (const k of [c.deep, c.main, c.pale]) k.multiplyScalar(shade); mossy(0.22)(c); }));
   }
   glow.push(ring(0, 0, out * 0.2, 0.03, 0.006, FAINT));
+  yield;
   return { solid: join(solid), glow: join(glow), runes: join(runes) };
 }
 /** The round stone with its beds, and everything on it that never moves. rune: the marks around it, which light up when the puzzle is solved. */
