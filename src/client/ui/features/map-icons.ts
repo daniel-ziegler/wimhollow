@@ -42,6 +42,8 @@ const HULL = 'M-11 -2.5Q-8 0 0 0Q8 0 11 -2.5Q10.5 6.5 4 6.5H-4Q-10.5 6.5 -11 -2.
 const TRUNK = 'M-1.8 4H1.8L3 10H-3Z', ROUND = 'M-9.5 -1Q-11 -5.5 -6.5 -7Q-4.5 -11.5 0 -10.8Q4.5 -11.5 6.5 -7Q11 -5.5 9.5 -1Q10 4 5 4.6Q0 6.5 -5 4.6Q-10 4 -9.5 -1Z', PINE = 'M0 -12L4.5 -5.5H2.8L7 0.2H4.8L9 6H-9L-4.8 0.2H-7L-2.8 -5.5H-4.5Z';
 const PLATES = 'M-10 1.5Q-9 -3 -4.5 -2.4Q-6 -6.5 -4 -8Q0 -12 4 -8Q6 -6.5 4.5 -2.4Q9 -3 10 1.5Q5.5 5.2 0 3.6Q-5.5 5.2 -10 1.5Z';
 const LID = 'M-11 -0.6Q-9.5 -7.4 0 -7.4Q9.5 -7.4 11 -0.6Q6 1.2 0 1.2Q-6 1.2 -11 -0.6Z', KNOB = 'M-1.2 -7V-8.4Q-2.6 -9.2 -2.2 -10.4Q0 -12.4 2.2 -10.4Q2.6 -9.2 1.2 -8.4V-7Z', COOK = 'M-5 0H5Q6.6 6 5.4 8.6Q3.6 10.6 0 10.6Q-3.6 10.6 -5.4 8.6Q-6.6 6 -5 0Z', LADLE = 'M8.2 2H10V7Q11.6 7.6 11.4 9Q11 10.8 9.1 10.8Q7.2 10.8 6.8 9Q6.6 7.6 8.2 7Z';
+/** A rock with crystals of this color, for what a Treasure map shows. */
+const ore = (color: string, shine: string) => { const rock = 'M-10 9Q-11.5 3 -7 1.5L7 1.5Q11.5 3 10 9Z', gems = 'M-8 4L-8.6 -3L-5.6 -6.6L-3 -3.4L-2.6 -8L0.6 -11.5L3.8 -7.6L3.6 -2.4L6.2 -5L8.8 -2L7.6 4Z'; return icon(`${rock}${gems}`, [gems, color, 1.2], ['M-1.2 1.5L-1.4 -7.2L0.5 -9.4L0.6 1.5ZM-6.8 2L-7.2 -2.6L-5.7 -4.4L-5.2 2Z', shine], [rock, '#8d8794', 1.3]); };
 const ICONS = {
   golden: icon(`${ROUND}${TRUNK}`, [TRUNK, '#8a5a34', 1], [ROUND, '#f5b93c', 1.2], ['M-6 -4.5Q-4 -8.8 0.5 -8.6Q-2.6 -6.6 -3 -3.6Q-4.6 -4.8 -6 -4.5Z', '#fff0a0']),
   moon_tree: icon(`${PLATES}${TRUNK}`, [TRUNK, '#55608f', 1], [PLATES, '#a3bdf5', 1.2], ['M-2.8 -6.4Q0 -9.6 2.4 -7.4Q0 -7.2 -1 -4.8Z', '#f4faff']),
@@ -73,8 +75,10 @@ const ICONS = {
   bell: icon(BELL, [BELL, '#6d63c6', 1.2], [dot(0, 7.6, 1.9), '#ffdf86', 0.8]),
   shrine: icon(`${dot(0, 0, 8)}${RING}`, [dot(0, 0, 7), '#3fc7b4'], [WHIRL, '#e4fff7'], [RING, '#e6d9ba', 1.2]),
   sprig: icon('M0 10V1Q-9 1 -9 -8Q-1 -8 0 -1Q1 -8 9 -8Q9 1 0 1V10', ['M0 10V0', null, 2.6], ['M0 1Q-9 1 -9 -8Q-1 -8 0 1Z', '#8fd18a', 1.4], ['M0 1Q9 1 9 -8Q1 -8 0 1Z', '#5fae7c', 1.4]),
-  nugget: icon('M-9 5L-6 -5L1 -9L8 -4L9.5 5L2 9H-5Z', ['M-9 5L-6 -5L1 -9L8 -4L9.5 5L2 9H-5Z', '#8d8794', 1.4], ['M-4 3L-2 -3L3 -4L5 1L1 5Z', '#ffb13d', 1]),
-  birch: icon(`${dot(0, -3, 7.5)}M-1.8 3H1.8V10H-1.8Z`, ['M-1.8 2H1.8V10H-1.8Z', '#fff8e6', 1.2], [dot(0, -3, 7), '#ffd45f', 1.4]),
+  amber: ore('#ffb13d', '#ffe9a8'),
+  dawnsilver: ore('#d9e3ee', '#ffffff'),
+  rose_quartz: ore('#f28db3', '#ffe3ea'),
+  nightglass: ore('#3a4170', '#b4c2e2'),
   cache: icon('M0 -10L3 -3L10 0L3 3L0 10L-3 3L-10 0L-3 -3Z', ['M0 -10L3 -3L10 0L3 3L0 10L-3 3L-10 0L-3 -3Z', '#a5a4f2', 1.4]),
   spent: icon(`${dot(0, 0, 8)}${LEFT}`, [dot(0, 0, 7), '#6f6a7a', 1], [LEFT, '#a59aa0', 1.2], ['M-3.6 0.2L-1 3L4 -3.2', null, 2.6]),
   waystone: { ...icon(`${HORNS_OF}${GEM_BIG}`, [HORNS_OF, '#fff3c0', 1.2], [GEM_BIG, '#3fa9ff', 1.2], [FACET_BIG, '#e4f6ff']), glow: '#7fd4ff' },
