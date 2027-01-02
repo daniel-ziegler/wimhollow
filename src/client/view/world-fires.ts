@@ -95,14 +95,19 @@ void main() {
     // Two licks run up each side in turn, from the near and the far part of the bed.
     for (int i = 0; i < 4; i++) { float side = float(i % 2)*2. - 1., back = float(i/2); outer = join(outer, lick(p, side*mix(1.05, 1.9, back), wide, high*(mix(.62, .5, back) + .5*slow(2 + i)), .3, side*.22), .22); }
     outer = min(outer, max((far/R - .9)*3.5, bed*1.5));
-    // Its front: licks that stand on the near edge of the bed, each at its own place on the round, and follow the pot's belly up.
+    // Under a kettle that hangs high, the middle is filled up to its bottom.
+    outer = join(outer, tongue(vP, 0., 0., max((vOver.x - R)*1.5, .1), .5), .2);
+    // What lies under the pot is hidden by its round bottom, so of the bed a crescent shows.
+    float belly = (length(q)/R - .9)*8.; outer = min(outer, max(belly, outer - 2.*smoothstep(0., -.4, belly)));
+    // Its front: licks that stand around the near edge of the bed, and come out from under the pot and up along its belly, as far as a ring around it that the camera sees from above. So the one in the middle is short, and the others fan out and reach higher, into those at the sides.
     float front = -1.;
-    for (int i = 0; i < 3; i++) {
-      float n = float(i) - 1., turn = n*.8 + (slow(11 + i) - .5)*.25; vec2 foot = wide*.82*vec2(sin(turn), -cos(turn)*${FLAT});
-      float top = (vOver.x - foot.y)*(.5 + .55*slow(6 + i)), k = clamp((vP.y - foot.y)/top, 0., 1.);
-      front = join(front, tongue(vP - foot, 0., n*(R*.62 - wide*.7)*k + sway*.2, top, .36), .2);
+    for (int i = 0; i < 5; i++) {
+      float turn = (float(i) - 2.)*.52 + (slow(11 + i) - .5)*.3, lat = mix(-.65, .6, slow(6 + i)); vec2 foot = wide*.9*vec2(sin(turn), -cos(turn)*${FLAT}), tip = vec2(0., vOver.x) + R*vec2(cos(lat)*sin(turn), sin(lat)*.83 - cos(lat)*cos(turn)*${FLAT});
+      float top = max(tip.y - foot.y, .25), k = clamp((vP.y - foot.y)/top, 0., 1.);
+      front = join(front, tongue(vec2(vP.x - mix(foot.x, tip.x, k*(2. - k)) - sway*.15*k, vP.y - foot.y), 0., 0., top, .3), .2);
     }
-    outer = join(outer, front, .25); inner = min(join(bed*1.3, front - .08, .3), outer); heart = glowing(vP + vec2(0., .1), wide*.85, high);
+    float near = min(bed, belly); outer = join(outer, front, .2); inner = min(join(near*1.2, front - .1, .25), outer);
+    heart = min(disc(vP + vec2(0., .1), wide*1.25)*1.3 + .12*slow(9) + .14*max(front, 0.), belly + .68);
     warm = (1. - smoothstep(.94, 1., length(q)/R))*smoothstep(.2, -1.1, q.y/R)*(.3 + .14*vFlick);
   } else if (${is('behind')}) {
     // Behind the pot only its tips show, beside the pot and over its far rim. It has no hot heart, so that it stays in the background.
