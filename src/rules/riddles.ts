@@ -25,8 +25,9 @@ export const RIDDLES = {
   } },
   dawnsilver: { how: 'mine', riddles: {
     birches: 'White trunks, purple flowers. Yes, right here, under my nose. There isn’t much, so don’t get greedy.',
-    caps: 'Walk where the mushrooms are your roof. A few shine there, a long way in.',
-    shelves: 'Between the stumps of the cut giants sits a single one. Or did I dream that?',
+    hollow: 'Where the trees turn purple, don’t stop at the first ones. Keep going until it gets narrow, then look around.',
+    caps: 'Walk where the mushrooms are your roof. A few shine right where you come in.',
+    puffs: 'Big, soft, round things, everywhere. What you want is hard and shiny, and sits at their edge.',
     foot: 'Most of it begins where the mountain begins. One bridge up, and use your eyes.',
     larch: 'On the mountain, the trees in one place turned gold and stayed that way. Silver under gold. Ha.',
     bridges: 'Old stone bridges, and a long way down. Look at the rocks, not at the drop.',
@@ -39,6 +40,7 @@ export const RIDDLES = {
   rose_quartz: { how: 'mine', riddles: {
     shelves: 'Someone cut down giants long ago and left the stumps. Something pink sits between them.',
     puffs: 'Big, soft, round things, everywhere. The hard pink ones are what you want.',
+    caps: 'Walk where the mushrooms are your roof, and then walk further. The pink rocks like the shade.',
     flowers: 'Flowers as tall as trees, and the pink thing you want isn’t one of them. Look where it gets rocky.',
   } },
   nightglass: { how: 'mine', riddles: {

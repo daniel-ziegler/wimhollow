@@ -1,6 +1,7 @@
 // The Spirit Mount that the old spirit on its stump sells: who has one, and where they ride. Everyone buys their own.
 // The browser moves it (client/steed/ride.ts), because it goes where people can't walk, and tells where it is a few times a second. Here that is checked, and others see the rider glide there.
 import type { Adventure } from '../adventure';
+import { STEP_MS } from '../config';
 import { far, round } from '../numbers';
 import { cleanName } from '../names';
 import { crosses, overPond, passable, stands, STEED_FAST, STEED_PRICE } from '../steed';
@@ -25,7 +26,8 @@ const LEAP = 40;
 /** The rules take so many steps to where someone said that they are: a little longer than until the next message, so that nobody stops in between. Whose messages come unevenly gets more, up to `most`. */
 const GLIDES = { usual: 9, most: 14, back: 0.25 };
 const told = new WeakMap<Adventure, string>();
-const ridersOf = (adventure: Adventure) => [...adventure.players.values()].filter(player => rides.has(player)).map(player => player.id);
+/** Whoever leaps down isn't one of them any more, so that others see them leap too. */
+const ridersOf = (adventure: Adventure) => [...adventure.players.values()].filter(player => rides.has(player) && !rides.get(player)!.lands).map(player => player.id);
 const noteOf = (adventure: Adventure, player: Player) => `steed:${adventure.key(player)}`;
 export const ownsSteed = (adventure: Adventure, player: Player) => adventure.recall(noteOf(adventure, player)) === true;
 const nameNote = (adventure: Adventure, player: Player) => `steed-name:${adventure.key(player)}`;
@@ -62,6 +64,7 @@ export const steed: Feature = {
       const ride = rides.get(player);
       if (!ride || isTaken(adventure, player, ride)) continue;
       if (isDown(adventure, player) || adventure.now - ride.at > QUIET * 1000) { getOff(adventure, player, player.x, player.z); continue; }
+      if (ride.left <= 0 && ride.lands) { getOff(adventure, player, ride.x, ride.z); continue; }
       if (ride.left <= 0) { ride.waits++; ride.on = { x: player.x, z: player.z }; continue; }
       const share = 1 / ride.left--;
       adventure.carry(player, round(player.x + (ride.x - player.x) * share), round(player.z + (ride.z - player.z) * share), ride.way);
@@ -70,8 +73,8 @@ export const steed: Feature = {
     const riders = ridersOf(adventure), now = riders.join();
     if (now !== (told.get(adventure) ?? '')) { told.set(adventure, now); adventure.news('steed', { riders } satisfies SteedNews); }
   },
-  /** { buy }: at the stump. { name }: what they call theirs from now on. { x, z, way }: they ride and are there. off: they get off there. */
-  ask(adventure, player, { buy, name, x, z, way, off }) {
+  /** { buy }: at the stump. { name }: what they call theirs from now on. { x, z, way }: they ride and are there. lands: they leap down to there, which takes them so many seconds. off: they get off there. */
+  ask(adventure, player, { buy, name, x, z, way, off, lands }) {
     const { land } = adventure;
     if (buy === true) {
       if (!ownsSteed(adventure, player) && !isDown(adventure, player) && besideSpirit(adventure, player) && adventure.take(player, STEED_PRICE)) giveSteed(adventure, player, true);
@@ -85,7 +88,7 @@ export const steed: Feature = {
     if (!isPlace(x, z) || !ownsSteed(adventure, player) || isDown(adventure, player) || isRiding(adventure, player)) return;
     // As it is, because right beside a rock a rounded place could lie in it.
     const to = { x, z: z as number }, ride = rides.get(player); if (ride && isTaken(adventure, player, ride)) return;
-    const from = ride ?? player, most = SLACK + STEED_FAST * mountFrom(id => hasKnack(adventure, player, id)) * Math.min(QUIET, ride ? Math.max(0, adventure.now - ride.at) / 1000 : 0) + (ride && off === true && overPond(land, ride.x, ride.z) ? LEAP : 0);
+    const from = ride ?? player, most = SLACK + STEED_FAST * mountFrom(id => hasKnack(adventure, player, id)) * Math.min(QUIET, ride ? Math.max(0, adventure.now - ride.at) / 1000 : 0) + (ride && (off === true || lands !== undefined) && overPond(land, ride.x, ride.z) ? LEAP : 0);
     if (ride?.late && adventure.now < ride.late && far(ride, to) > most) return;
     // It comes up beside whoever stands right at a wall or a tree, but not behind that.
     // No jumping ahead, no place where it couldn't stand, and through no wall.
@@ -96,6 +99,10 @@ export const steed: Feature = {
       return;
     }
     if (off === true) { getOff(adventure, player, to.x, to.z); return; }
+    if (lands !== undefined) {
+      if (!ride || typeof lands !== 'number' || !(lands > 0 && lands < QUIET)) return;
+      rides.set(player, { ...ride, ...to, at: adventure.now, left: Math.max(1, Math.round(lands * 1000 / STEP_MS)), waits: 0, on: { x: player.x, z: player.z }, lands: true }); return;
+    }
     // It stood still until this came, so the next one may take longer.
     const takes = !ride ? GLIDES.usual : ride.waits ? Math.min(GLIDES.most, ride.takes + ride.waits) : Math.max(GLIDES.usual, ride.takes - GLIDES.back);
     rides.set(player, { ...to, way: typeof way === 'number' && Number.isFinite(way) ? round(way) : player.facing, at: adventure.now, left: Math.round(takes), takes, waits: 0, on: { x: player.x, z: player.z } });

@@ -290,6 +290,9 @@ export class ThingsView {
     for (const [key, list] of lists) if (!this.looks.has(key) && (this.beside(key, list, null, true) ?? true)) { this.place(key); yield; }
   }
 
+  /** Makes the shape of one look before the first of them is there, such as of what the world itself sets down. */
+  ready(kind: ThingKind, look: string) { const key = `${kind}/${look}`; if (!this.looks.has(key)) this.place(key); }
+
   private place(key: string, { places, ids }: Pick<Places, 'places' | 'ids'> = { places: [], ids: [] }) {
     let look = this.looks.get(key);
     if (!look) {

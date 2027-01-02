@@ -117,13 +117,14 @@ export class Steed {
   }
   hide() { if (this.mode === 'shown') { this.mode = 'free'; this.t = 0; } }
   /** At once and without a leap, such as when they lost their last heart or the rules put them somewhere else. */
-  end() { if (this.rides) { this.mode = 'free'; this.t = 0; this.leaving = false; this.jump = null; } }
+  end() { if (this.rides) { this.falls = { high: max(0, this.rider.y - this.ground), t: 0 }; this.mode = 'free'; this.t = 0; this.leaving = false; this.jump = null; } }
   /** The rules have taken it somewhere else, with whoever rides it. */
   arrive(game: Game, { x, z, way }: { x: number; z: number; way: number }) {
     if (!this.rides || this.mode === 'down') return;
     Object.assign(this, { x, z, facing: way, speed: 0, turns: 0, moves: 0, gallop: 0, up: 0, high: 0, side: 0, jump: null, leaving: false }); this.ground = footingAt(game.land.map, x, z); this.way.at = -1e9;
     for (const spring of [this.lift, this.tilt, this.dip]) spring.x = spring.v = 0; this.calls++;
   }
+  /** Whoever was on it as it was suddenly gone falls from so high. */ falls: { high: number; t: number } | null = null;
   getOff() { if (this.mode === 'on' || this.mode === 'up') this.leaving = true; }
 
   update(game: Game, dt: number) {
@@ -155,7 +156,10 @@ export class Steed {
   follow(game: Game, at: { x: number; z: number; facing: number }, on: boolean, dt: number) {
     this.t += dt;
     if (on && this.mode === 'free') { const { x, z, facing } = at; Object.assign(this, { x, z, facing, from: { x: 0, y: 0, z: 0, facing }, speed: 0, turns: 0, here: 0, t: 0, mode: 'up' }); this.ground = footingAt(game.land.map, x, z); this.pop.x = 0.2; this.pop.v = 0; this.calls++; }
-    else if (!on && this.mode !== 'free') { this.mode = 'free'; this.t = 0; }
+    else if (on && this.mode === 'down') { this.mode = 'up'; this.t = 0; this.from = { x: 0, y: 0, z: 0, facing: at.facing }; }
+    // They leap down while the rules take them to where they land.
+    else if (!on && (this.mode === 'up' || this.mode === 'on')) { const { x, y, z } = this.rider; this.from = { x, y, z, facing: this.facing }; this.drops = RIDE.drops; this.mode = 'down'; this.t = dt; }
+    else if (this.mode === 'down' && this.t >= this.drops + RIDE.lands) { this.mode = 'free'; this.t = 0; }
     this.here = clamp(this.here + (on ? dt / RIDE.rises * 1.15 : -dt / RIDE.fades)); this.pop.go(1, dt);
     if (!this.here) return;
     if (on) {
@@ -166,7 +170,7 @@ export class Steed {
       const off = wrap((this.speed > 2 && far > 0.01 ? atan2(dx, dz) : at.facing) - this.facing), was = this.facing; this.facing = wrap(this.facing + off * (1 - exp(-dt * 12)));
       this.turns += (clamp(wrap(this.facing - was) / max(dt, 0.004), -4, 4) - this.turns) * (1 - exp(-dt * 8));
       this.leaps(game.land, dt);
-    } else { this.speed *= exp(-dt * 5); this.jump = null; this.high = 0; }
+    } else { this.speed *= exp(-dt * 3); this.x += sin(this.facing) * this.speed * dt; this.z += cos(this.facing) * this.speed * dt; this.jump = null; this.high = 0; this.launch.x = at.x; this.launch.z = at.z; }
     this.finish(game, dt);
   }
   /** off: how far it is from where it is to look. */
@@ -213,10 +217,10 @@ export class Steed {
     this.gallop += (ease((this.speed - 2.4) / 3) - this.gallop) * (1 - exp(-dt * 6)); this.moves += (clamp(abs(this.speed) / 1.3 + abs(this.turns) * 0.12) - this.moves) * (1 - exp(-dt * 8));
     this.stride = (this.stride + max(this.speed, abs(this.turns) * 0.35 /* It steps around on the spot. */) / mix(1.75, 4.9, this.gallop) * dt * (this.jump ? 0.15 : 1) + 1) % 1;
     this.dip.go(0, dt);
-    if (this.leaving && this.mode === 'on' && !this.jump) this.drop(game, dt);
+    if (this.leaving && this.mode === 'on') this.drop(game, dt);
     if (!this.rides) return;
     if (this.mode === 'up' && this.t >= RIDE.rises) { this.mode = 'on'; this.t = 0; }
-    if (this.mode === 'down' && this.t >= this.drops + (this.wanted ? 0 : RIDE.lands)) { this.mode = 'free'; this.t = 0; this.tell(true); }
+    if (this.mode === 'down' && this.t >= this.drops + (this.wanted ? 0 : RIDE.lands)) { this.mode = 'free'; this.t = 0; this.tell(true); if (this === steed) game.setDown(this.launch.x, this.launch.z, performance.now()); }
     if (this.mode !== 'down') this.tell();
   }
   /** It dissolves under them, and they drop onto the ground a little further along their way. */
@@ -230,9 +234,10 @@ export class Steed {
     this.tell(true); // from here, so that the rules see the same way down
     // From the middle of a pond it is a longer leap, and they look where they land.
     this.launch = at ?? { x, z }; const away = max(0, hypot(this.launch.x - x, this.launch.z - z) - 2); this.drops = min(RIDE.drops + away * 0.09, LEAPS); this.from = { x, y, z, facing: away ? atan2(this.launch.x - x, this.launch.z - z) : this.facing }; this.mode = 'down'; this.t = dt /* or they would hang still for one picture */; this.leaving = false; this.walks = { x: 0, z: 0 };
+    this.tells?.({ ...this.launch, lands: this.drops });
   }
   /** Tells the rules where you are, a few times a second (rules/features/steed.ts). */
-  tells: ((at: { x: number; z: number; way: number } | { off: true; x: number; z: number }) => void) | null = null;
+  tells: ((at: { x: number; z: number; way: number } | { lands: number; x: number; z: number } | { off: true; x: number; z: number }) => void) | null = null;
   private tell(now = false) { const t = performance.now(); if (!now && t - this.told < (abs(wrap(this.facing - this.toldWay)) > TURNED.by ? TURNED.after : TELLS)) return; this.told = t; this.toldWay = this.facing; this.tells?.(this.mode === 'free' || this.mode === 'down' ? { off: true, x: this.launch.x, z: this.launch.z } : { x: this.x, z: this.z, way: this.facing }); }
 }
 export const steed = new Steed();
