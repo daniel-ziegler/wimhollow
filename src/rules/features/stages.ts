@@ -64,6 +64,8 @@ import { STEED_PRICE } from '../steed';
 import { nearlyBeaten } from './toad';
 import { traderSpot } from './trader';
 import { wim } from './wim';
+import { hasWaystones, isWaystoneId, stoneFor } from '../waystones';
+import { pass } from './waystones-passed';
 
 type Spot = { x: number; z: number };
 type Win = BossKind | 'wartlock';
@@ -99,6 +101,8 @@ export interface Stage {
   /** Fence gardens by their board, and cairns by their place (puzzle-places.ts). */
   /** An old garden, still asleep, whose fence only lacks its last piece, only here. */
   readonly nearly?: string;
+  /** Stacked stones that are out of the ground already, at their last step, only here. */
+  readonly stones?: CairnPlace;
   readonly solves?: readonly string[]; readonly stacks?: readonly CairnPlace[];
   /** `just`: right after it, so it isn't back yet. */
   readonly beats?: Win; readonly just?: true;
@@ -173,6 +177,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'onward', part: 'The wide forest', name: 'After the first trail', about: 'What to do next: a Cloth Heart, another patch and your first level', step: 'done', at: a => below(mantis(a), 4), beats: 'seamantis', just: true, level: 1, xp: 0, sewn: { pockets: [], patches: [['ladybird', 3, 2, 0]] }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 1, glow_gem: 2, amber: 2, pale_silk: 1 } },
   { id: 'shrine', name: 'First shrine', about: 'Level up, and make a shield or staff', gets: { cloth_heart: 1, ladybird: 2 }, at: () => below(CAMP, 5.6, 5), shrine: () => below(CAMP, 4, 5), level: 1, xp: 70, sewn: { pockets: [], patches: [['ladybird', 3, 2, 0], ['cloth_heart', 4, 2, 0]] }, bag: { birch_wood: 6, branch: 14, stone: 10, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3 } },
   { id: 'cave', name: 'The cave of the old spirits', about: 'Wake the puzzle at its sign and finish the fence', at: atSign('even-2'), nearly: 'even-2', learns: ['pick_amber', 'axe_amber'] },
+  { id: 'stone-hints', name: 'The crow at the stacked stones', about: 'Ask it for hints, also after a wrong move', at: a => below(cairnsIn(a.things.values(), 'cairns6')!, 3.4), stones: 'cairns6', bag: { golden_acorn: 6 } },
   {
     id: 'hollow', name: 'The Mushroom Hollow', about: 'The stacked stones puzzle', at: a => below(cairnsIn(a.things.values())!, 7), level: 3, xp: 70,
     solves: ['even-1', 'mole-first'], learns: ['lightning_patch', 'wind_patch', 'willow_bow', 'sun_button', 'honey_drop'],
@@ -194,10 +199,10 @@ export const STAGES: readonly Stage[] = [
   { id: 'spirit-mount', name: 'Buying the Spirit Mount', about: 'The soup is drunk and Burlwick shows his prize: buy it, get the whistle and name it', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), cooks: true, bag: FOR_MOUNT },
   // Its page of riddles opens at once (client/ui/features/stump-spirit.ts).
   { id: 'riddles', name: 'What Burlwick knows', about: 'Trade Gem fruits for riddles about where things are found. You have been to some regions and not to others', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), cooks: true, been: ['start', 'woods', 'giants', 'birches', 'hollow', 'foot'] },
-  { id: 'mount-bridge', xp: 50, name: 'Riding over a bridge', about: 'The Spirit Mount is yours: call it with V and ride across the river', at: a => { const d = a.land.map.wild?.decks?.find(d => d.long > 0 && Math.hypot(d.x - 57.6, d.z - 274.9) < 1); return d ? { x: d.x - d.cos * 10, z: d.z + d.sin * 10 } : atCamp(); }, cooks: true, rides: true },
+  { id: 'mount-bridge', xp: 50, name: 'Riding over a bridge', about: 'The Spirit Mount is yours: call it with R and ride across the river', at: a => { const d = a.land.map.wild?.decks?.find(d => d.long > 0 && Math.hypot(d.x - 57.6, d.z - 274.9) < 1); return d ? { x: d.x - d.cos * 10, z: d.z + d.sin * 10 } : atCamp(); }, cooks: true, rides: true },
   { id: 'hot-springs', xp: 50, name: 'Wading in the Hot Springs', about: 'Walk up to the rim of a low pool and on: you climb in, and out again the same way on any side', at: () => fromMountain(223.4, -31.8), cooks: true, rides: true },
-  { id: 'mount-path', xp: 50, name: 'Riding along a path', about: 'Call the Spirit Mount with V and hold W: it follows the winding path until you steer another way', at: () => ({ x: 264.4, z: 226.2 }), cooks: true, rides: true },
-  { id: 'mount-garden', xp: 50, name: 'Leaping over planters', about: 'Call the Spirit Mount with V and ride at the planters: it leaps over them by itself', at: openGround, cooks: true, rides: true },
+  { id: 'mount-path', xp: 50, name: 'Riding along a path', about: 'Call the Spirit Mount with R and hold W: it follows the winding path until you steer another way', at: () => ({ x: 264.4, z: 226.2 }), cooks: true, rides: true },
+  { id: 'mount-garden', xp: 50, name: 'Leaping over planters', about: 'Call the Spirit Mount with R and ride at the planters: it leaps over them by itself', at: openGround, cooks: true, rides: true },
   { id: 'farming', name: 'Farming and cooking', about: 'The goals from your first dish to a better kitchen', at: atCamp, cooks: true, gets: { recipe_book: 1 }, bag: { birch_wood: 6, branch: 20, stone: 20, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3, cooking_fire: 1 } },
   { id: 'first-dish', name: 'Your first dish', about: 'You are hurt: eat a Dewberry Bowl and watch your health come back, or cook one from three dewberries', at: () => below(CAMP, 5.6, 5), cooks: true, bag: { dewberry_compote: 2, dewberry: 6, starberry: 2, cooking_fire: 1 } },
   { id: 'house', name: 'A house to decorate', about: 'Nearly level 2: put a window or furniture in, pick a buff, rest inside for 10 seconds and walk out', at: atCamp, cooks: true, bag: { branch: 60, stone: 40, reed: 20, thistle_tuft: 5, glow_gem: 5 } },
@@ -434,6 +439,12 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   const spot = asked ? besideSign(asked) : stage.at?.(adventure);
   if (stage.shrine) { const { x, z } = land.nearestFree(stage.shrine().x, stage.shrine().z); adventure.clearGround(x, z); adventure.add('shrine', x, z, { name: `stage:${id}` }); }
   if (spot) { const free = land.nearestFree(spot.x, spot.z); adventure.clearGround(free.x, free.z); adventure.moveTo(player, free.x, free.z); if (land.map.mountain && mountainOf(land.map).isBeyond(free.x, free.z)) clearMist(adventure); }
+  // Whoever tries a stage falls back to the waystone of its area, as if they had come there on foot.
+  const stone = hasWaystones(land.map) ? stoneFor(land, player)?.state.stone : null;
+  if (isWaystoneId(stone)) pass(adventure, player, stone);
+  // Only now, because they sink again when nobody is there.
+  const awake = stage.stones && cairnsIn(adventure.things.values(), stage.stones);
+  if (awake) changeStones(adventure, player, awake, { step: stepsAt(stage.stones!).length - 1, moves: '', solved: false, hint: '', up: true });
   if (id === 'mount-garden') stageGarden(adventure, player);
   if (id === 'house' || id === 'large-house') stageHouse(adventure, player, id === 'large-house');
   wait(500);

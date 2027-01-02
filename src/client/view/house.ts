@@ -572,8 +572,8 @@ const beyond = (line: P[], a: Side, b: Side, by = 0): P[] => {
   return Math.hypot(x, z) < 1e-3 ? (far <= 1e-3 ? line : []) : within(line, x, z, far);
 };
 const LEVEL: Side = { x: 0, z: 0, far: 0 }, shows = (line: P[]) => line.length > 2 && areaOf(line) > 2e-4;
-/** All sides of what is cut off a tile, with those of the tile where the roof goes on beside it. */
-const sidesOf = ({ x, z, goes, planes }: CutSeen, half: number): (Side & { from?: P })[] => [...[{ x: 1, z: 0, far: x + half }, { x: -1, z: 0, far: half - x }, { x: 0, z: 1, far: z + half }, { x: 0, z: -1, far: half - z }].filter((_, i) => goes[i]), ...planes.map(p => ({ x: p.x, z: p.z, far: p.far, ...(p.wall !== null && { from: [p.fromX, p.fromZ] as P }) }))];
+/** All sides of what is cut off a tile, with where it ends beyond its walls. */
+const sidesOf = ({ x, z, goes, planes }: CutSeen, half: number): (Side & { from?: P })[] => [...[{ x: 1, z: 0, far: x + half }, { x: -1, z: 0, far: half - x }, { x: 0, z: 1, far: z + half }, { x: 0, z: -1, far: half - z }].flatMap((side, i) => (goes[i] ? [{ ...side, far: side.far + (goes[i]! - 1) * half * 2 }] : [])), ...planes.map(p => ({ x: p.x, z: p.z, far: p.far, ...(p.wall !== null && { from: [p.fromX, p.fromZ] as P }) }))];
 /** Lowers a roof around what is cut off it, so that it falls to the slanting wall there as it does to straight ones. */
 function lowered(facets: readonly Facet[], cut: CutSeen, half: number): Facet[] {
   const sides = sidesOf(cut, half);

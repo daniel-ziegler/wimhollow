@@ -22,11 +22,11 @@ const MOST_ROWS = 25;
 const long = (seconds: number) => (seconds < 90 ? `${Math.round(seconds)} s` : seconds < 5400 ? `${Math.round(seconds / 60)} min` : `${(seconds / 3600).toFixed(1)} h`);
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const RUNS = { well: 'Runs well', okay: 'Playable', badly: 'Too slow' } as const;
-const BOSSES: Record<string, string> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', bellwether: 'The Bellwether' };
-const DID: Record<Exclude<Deed, 'goal'>, string> = { beat: 'Beat', boss: 'Boss beaten', lost: 'Lost all hearts', puzzle: 'Solved puzzle', built: 'Put down', made: 'Crafted', level: 'Came to level', got: 'Got', wants: 'Picked as next patch', took: 'Got the picked patch', board: 'Opened the patchwork', sewing: 'Seconds at the patchwork', sewn: 'Sewed on', moved: 'Changed the patchwork', chain: 'Set off in a chain' };
+const BOSSES: Record<string, string> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', bellwether: 'The Bellwether', knightshift: 'Brightbeard', snufferer: 'The Pandragon' };
+const DID: Record<Exclude<Deed, 'goal'>, string> = { beat: 'Beat', boss: 'Boss beaten', lost: 'Lost all hearts to', puzzle: 'Solved puzzle', built: 'Put down', made: 'Crafted', level: 'Came to level', got: 'Got', wants: 'Picked as next patch', took: 'Got the picked patch', board: 'Opened the patchwork', sewing: 'Seconds at the patchwork', sewn: 'Sewed on', moved: 'Changed the patchwork', chain: 'Set off in a chain', xp: 'XP from', near: 'Seconds with a friend near' };
 function nameOf(what: Deed, id: string): string {
-  if (what === 'beat' && isImpKind(id)) return upper(kindOf({ kind: id }).one);
-  if (what === 'boss') return BOSSES[id] ?? id;
+  if ((what === 'beat' || what === 'lost') && isImpKind(id)) return upper(kindOf({ kind: id }).one);
+  if (what === 'boss' || (what === 'lost' && id in BOSSES)) return BOSSES[id] ?? id;
   if (what === 'built' && isThingKind(id)) return thingInfo(id).name;
   if (what === 'made' && Object.hasOwn(RECIPES, id)) try { return itemInfo(id as ItemId).name; } catch { /* a recipe that makes no item of its name */ }
   return upper(id.replaceAll('_', ' '));
@@ -71,7 +71,7 @@ function draw(s: Summary) {
     table('Where players spend their time', 'The time of all players together.', [{ head: 'Place' }, { head: 'Time' }, { head: '', number: true }, { head: 'Players', number: true }],
       s.places.filter(p => p.seconds > 0).slice(0, MOST_ROWS).map(p => [spot(p.land, p.x, p.z), bar(p.seconds / most, long(p.seconds)), long(p.seconds), String(p.players)])),
     table('What players do', 'Fights, puzzles, building and crafting.', [{ head: 'What' }, { head: '' }, { head: 'Times', number: true }, { head: 'Players', number: true }],
-      s.did.map(d => [DID[d.what as Exclude<Deed, 'goal'>], d.what === 'lost' ? '' : nameOf(d.what, d.id), String(d.times), String(d.players)])),
+      s.did.map(d => [DID[d.what as Exclude<Deed, 'goal'>], nameOf(d.what, d.id), String(d.times), String(d.players)])),
   );
 }
 

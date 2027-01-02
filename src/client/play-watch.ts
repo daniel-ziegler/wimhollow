@@ -15,6 +15,8 @@ import { chipName } from './speed';
 const SEND_MS = 120_000, LEAST_MS = 3000, LOOK_MS = 2000, MOST_WAITING = 5;
 /** The computer slept or the browser stopped the page. */
 const PAUSE_MS = 10_000;
+/** A friend within so many tiles is near: about as far as people see. */
+const NEAR = 20;
 const BUILT: readonly ThingKind[] = ['workbench', 'planter', 'cooking_fire', 'storage_chest', 'lantern', 'spirit_lamp', 'wall', 'floor', 'stairs', 'roof', 'door', 'stone_wall', 'stone_gate', 'rain_chain', 'furniture'];
 
 export class PlayWatch {
@@ -63,16 +65,24 @@ export class PlayWatch {
         if (m.hp === 0 && m.by === game.you) { const imp = fightOf(game).imps.get(Number(m.hit)); if (imp && imp.hp > 0) this.note('beat', imp.kind); }
         // The blow or the poison that takes the last heart only says that none are left. `down` comes when they wake up.
         const fell = m.down === true || ((m.bit === game.you || m.drained === game.you) && m.health === 0);
-        if (fell && !this.down) { this.note('lost', ''); this.board.add('lost'); }
+        if (fell && !this.down) { this.note('lost', consent.all && typeof m.felledBy === 'string' ? m.felledBy : ''); this.board.add('lost'); }
         if (fell || m.down === false) this.down = fell;
       } else if (message.feature === 'crafting') { if (typeof m.made === 'string') this.note('made', m.made); }
-      else if (message.feature === 'levels') { if (m.up === game.you) this.note('level', String(m.level)); }
+      else if (message.feature === 'levels') {
+        if (m.up === game.you) this.note('level', String(m.level));
+        if (consent.all && typeof m.gain === 'number' && typeof m.why === 'string') this.note('xp', `${m.why} ${this.together() ? 'together' : 'alone'}`, m.gain);
+      }
       else if (message.feature === 'bag') { if (typeof m.got === 'string') this.note('got', m.got); }
       else if (message.feature === 'patchPicks') this.picked(m);
       else if (message.feature === 'patchwork') { if (m.board) this.sews(m.board as Packed); if (typeof m.fights === 'boolean' && m.fights !== this.fights) { this.fights = m.fights; this.board.add('fight', m.fights ? 1 : 0); } }
       else if (message.feature === 'between') { if (m.chain) this.note('chain', String((m.chain as { item: unknown }).item)); }
       else if ((message.feature === 'bosses' || message.feature === 'toad') && m.t === 'beaten') this.note('boss', message.feature === 'toad' ? 'wartlock' : String(m.kind));
     }
+  }
+  private together(): boolean {
+    const { people, you, position: { x, z } } = this.game;
+    for (const { id, shown } of people.values()) if (id !== you && Math.hypot(shown.x - x, shown.z - z) < NEAR) return true;
+    return false;
   }
   private picked({ pick, took }: Record<string, unknown>) {
     const was = this.picks, now = this.picks = { pick, took: Array.isArray(took) ? took : [] };
@@ -94,6 +104,7 @@ export class PlayWatch {
   private note(what: Deed, id: string, times = 1) {
     const key = `${what}|${id}`, had = this.did.get(key);
     if (had) had[2] += times; else this.did.set(key, [what, id, times]);
+    if (what === 'xp' || what === 'near') return;
     if ((this.before.has(key) && what !== 'lost' && what !== 'boss') || this.when.length >= MOST_WHEN) return;
     this.before.add(key);
     const { x, z } = this.game.position;
@@ -115,6 +126,7 @@ export class PlayWatch {
     if (place) place[2] += took; else places.set(key, [x, z, took]);
     this.looked = this.ms;
     this.board.look();
+    if (consent.all && this.together()) this.note('near', '', Math.round(took));
     const atBoard = boardShows();
     if (atBoard) { if (!this.atBoard) this.note('board', ''); this.note('sewing', '', Math.round(took)); }
     this.atBoard = atBoard;

@@ -10,6 +10,7 @@ import { cleanName } from '../../rules/protocol';
 import { ALPHA } from '../../rules/alpha';
 import { enter, status } from '../connection';
 import { consent } from '../consent';
+import { agreeMore } from './agree-more';
 import { forgetFirsts } from '../firsts';
 import { byTeam, copy, friends, hasTeamKey, FriendsError, hostLink, invited, inviteLink, returning, type Friend, type HostLink } from '../friends';
 import { NO_FILL } from './no-fill';
@@ -58,6 +59,7 @@ export class Front {
   private busy = false;
   /** The page that the privacy text was opened from, if somebody was filling it in. */
   private asked: 'new' | 'join' | null = null;
+  private readonly more = agreeMore('agree-more');
   /** The new game is for friends too. */
   private shared = false;
   /** The host's own link that opened this page. */
@@ -79,6 +81,7 @@ export class Front {
       ${([['privacy', 'Privacy', PRIVACY], ['credits', 'Credits', CREDITS]] as const).map(([page, name, text]) => `<section data-page="${page}" class="paper print"><h2>${name}</h2><div tabindex="0" role="region" aria-label="${name}">${text}</div><footer><button type="button" class="back">Back</button></footer></section>`).join('')}
       <p role="status"></p>
       <div data-page="home" class="small"><button type="button" data-to="privacy">Privacy</button><button type="button" data-to="credits">Credits</button></div>`;
+    this.get('nav[data-page=home]').append(this.more.row);
     // Opening a world for friends needs nothing that loads, so they can send its code meanwhile.
     waitsForWorld(this.get('.on'), this.get('.on small')); waitsForWorld(this.get('[data-page=new] [type=submit]'), this.get('[data-page=new] [type=submit] span'), () => this.shared);
     for (const goes of ['[data-page=join] [type=submit]', '.in', '.return']) waitsForWorld(this.get(goes), this.get(`${goes} span`));
@@ -167,6 +170,7 @@ export class Front {
     this.get('.on').hidden = !last; this.get('.all').hidden = !saves.length;
     if (last) says(this.get('.on small'), `${last.title} · ${'spent' in last ? lasted(last.spent) : 'with friends'}`);
     document.body.classList.toggle('bar-in-button', page === 'home' ? !!last : page === 'new' ? !this.shared : ['join', 'made', 'back'].includes(page));
+    if (page === 'home') this.more.tell();
     if (page === 'list') this.list();
     if (page === 'friends') this.visits();
     if (page === 'new') { this.get('[data-page=new] h2').textContent = this.shared ? 'A world for friends' : 'New game'; says(this.get('[data-page=new] [type=submit] span'), this.shared ? 'Open the world' : 'Start'); this.get('.who').hidden = !this.shared; this.get<HTMLInputElement>('.who input').required = this.shared; if (!again) { this.needsCode(false); if (this.shared) void this.askForCode(); } }

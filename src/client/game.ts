@@ -233,7 +233,7 @@ export class Game {
     if (gap < 1e-4) return;
     this.corrections++;
     this.before.x -= dx; this.before.z -= dz;
-    if (gap < 2) { this.slip.x += dx; this.slip.z += dz; } else this.slip = { x: 0, z: 0, vx: 0, vz: 0 };
+    if (gap < (performance.now() < this.thrown ? CATCH_UP.most : 2)) { this.slip.x += dx; this.slip.z += dz; } else this.slip = { x: 0, z: 0, vx: 0, vz: 0 };
   }
 
   /** Call once per drawn frame. steer is asked for a direction once per step. */
@@ -264,9 +264,9 @@ export class Game {
     }
     const aims = this.face !== null;
     if (aims !== this.aimed) { this.aimed = aims; this.settling = 1; }
-    const share = this.spare / STEP_MS, seconds = elapsedMs / 1000, fade = Math.exp(-SLIPS * seconds), { slip } = this;
+    const share = this.spare / STEP_MS, seconds = elapsedMs / 1000, slips = now < this.thrown ? THROWN.slips : SLIPS, fade = Math.exp(-slips * seconds), { slip } = this;
     // It sets off gently too. A blow that throws you comes as one correction in each step, and with a fade that is fastest at once you went in twenty jerks a second.
-    for (const [at, v] of [['x', 'vx'], ['z', 'vz']] as const) { const push = slip[v] + SLIPS * slip[at]; slip[at] = (slip[at] + push * seconds) * fade; slip[v] = (slip[v] - SLIPS * push * seconds) * fade; }
+    for (const [at, v] of [['x', 'vx'], ['z', 'vz']] as const) { const push = slip[v] + slips * slip[at]; slip[at] = (slip[at] + push * seconds) * fade; slip[v] = (slip[v] - slips * push * seconds) * fade; }
     this.aboard = Math.max(0, this.aboard - 1);
     if (!this.aboard) me.shown = {
       x: this.before.x + (this.body.x - this.before.x) * share + this.slip.x,
@@ -298,6 +298,9 @@ export class Game {
 
   /** Whatever carried you set you down here, and the server hears of it just now. Until it has, it still says where you were on the way, and whoever believed that would be thrown back there and forward again. late: the last of that, in case it was right. */
   landed: { x: number; z: number; seq: number; until: number; late: readonly [x: number, z: number, story: number] | null } | null = null;
+  /** Until when you are on your way through the air after a fall at a gallop. The rules had you a few tiles back, and you tumble there instead of being there at once. */
+  private thrown = 0;
+  throwOff(now: number) { this.thrown = now + THROWN.lasts; }
   /** You are on your own feet again from this picture on. */
   setDown(x: number, z: number, now: number) {
     this.aboard = 0; this.body = { ...this.body, x, z }; this.before = { ...this.body }; this.slip = { x: 0, z: 0, vx: 0, vz: 0 }; if (this.me) this.me.shown = { ...this.me.shown, x, z };
@@ -331,6 +334,8 @@ export class Game {
 
 /** For so long after something set you down, what the server says may still be from before, in milliseconds. */
 const LATE_NEWS = 1500;
+/** How long a fall off a mount lasts, in milliseconds, and how firmly it ends where the rules have you. */
+const THROWN = { lasts: 900, slips: 9 };
 /** How firmly you go where the server has you: most of the way in about 2 / SLIPS seconds. */
 const SLIPS = 22;
 /** How long most of a turn takes you, in milliseconds. settling: how much longer at first when you begin or stop looking at the mouse, and lasts: until that is over. */

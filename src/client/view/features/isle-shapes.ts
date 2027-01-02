@@ -656,12 +656,18 @@ const bentBed = (): Shape[] => {
     ...Array.from({ length: 9 }, (_, i) => { const [x, z] = at((i + 0.6) / 9.2, i % 2 ? 0.2 : -0.18); return bloom(x, z, 0.14, 0.3 + 0.34 * Math.abs(Math.sin(i * 1.7)), i, 0.15 + 0.03 * (i % 3)); }).flat()];
 };
 
-/** The great horn of a camp, taller than a person, on two crossed trunks among stones, with a red pennant and golden bands. */
-const callHorn = (): Shape[] => [
+const star = (r: number) => new THREE.ExtrudeGeometry(new THREE.Shape(Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2, far = i % 2 ? r * 0.5 : r; return new THREE.Vector2(Math.sin(a) * far, Math.cos(a) * far); })), { depth: 0.05, bevelEnabled: false });
+/** It hangs on two ropes in front of the horn's trunks. The stars that are missing are only carved into it. */
+const starBoard = (stars: number): Shape[] => [
+  ...[-0.66, 0.66].map(x => pole(V(x * 0.9, 1.5, 0.2), V(x, 0.98, 0.5), 0.03, golds[0])), put(part(block(2.1, 0.56, 0.1, 0.05), woods[1]), [0, 0.78, 0.52], [-0.12, 0, 0]),
+  ...Array.from({ length: 5 }, (_, i) => { const on = i < stars, one = part(star(on ? 0.21 : 0.15), on ? golds[2] : woods[0]); return put(on ? fine(one) : bare(one), [(i - 2) * 0.39, 0.77, on ? 0.58 : 0.535], [-0.12, 0, 0]); }),
+];
+/** The great horn of a camp, taller than a person, on two crossed trunks among stones, with golden bands. A board hangs from it with one to five golden stars for how hard its camp is (`starsOf`), or else a red pennant. */
+const callHorn = (stars = 0): Shape[] => [
   ...[-1, 1].map(s => pole(V(s * 0.62, 0, 0.12 * s), V(-s * 0.24, 1.75, 0), 0.1, woods[s > 0 ? 1 : 2])), pole(V(0, 0, -0.7), V(0, 1.3, -0.02), 0.085, woods[1]), part(torus(0.17, 0.06, 7, 16).rotateX(Math.PI / 2), corals[1], 0, 1.27),
   ...horn([V(-1.12, 1.98, 0.2), V(-0.74, 1.5, 0.12), V(0, 1.42, 0.06), V(0.78, 1.72, 0.2), V(1.26, 2.24, 0.5)], 0.085, 0.52),
   ...[[-0.72, 0.1, 0.27], [0.74, 0.06, 0.3], [-0.2, -0.62, 0.25], [0.32, -0.52, 0.2], [-0.4, 0.42, 0.18]].map(([x, z, r], i) => part(boulder(r!, i + 2), stones[2 + i % 3]!, x!, 0.07, z!)),
-  put(part(new THREE.ConeGeometry(0.2, 0.62, 3).scale(1, 1, 0.12), corals[2]), [0.02, 0.98, 0.16], [Math.PI, 0, 0]), part(ball(0.06), golds[2], 0.02, 1.22, 0.2),
+  ...(stars ? starBoard(stars) : [put(part(new THREE.ConeGeometry(0.2, 0.62, 3).scale(1, 1, 0.12), corals[2]), [0.02, 0.98, 0.16], [Math.PI, 0, 0]), part(ball(0.06), golds[2], 0.02, 1.22, 0.2)]),
 ];
 /** A board with four little toadstools on it, for how many a feast is meant. */
 const capSign = (): Shape[] => [
@@ -729,7 +735,7 @@ export const ISLE_SHAPES = {
   clawtree: () => ({ solid: clawTree() }), burrow: () => ({ solid: burrow() }), pawprints: () => ({ solid: pawPrints() }),
   deadwood: () => ({ solid: deadWood() }), drygrass: () => ({ solid: dryGrass() }), ramp: () => ({ solid: [...ramp(), ...besideStairs(leaves[2])] }), denmouth: () => ({ solid: denMouth() }),
   windring: () => ({ solid: windRing() }), pool0: () => ({ solid: pool(0) }), pool1: () => ({ solid: pool(1) }), pool2: () => ({ solid: pool(2) }), pool3: () => ({ solid: pool(3) }),
-  callhorn: () => ({ solid: callHorn() }), capsign: () => ({ solid: capSign() }), capgate: () => ({ solid: capGate() }), dancering: () => ({ solid: danceRing() }), feasttable: () => ({ solid: feastTable() }), toadseat: () => ({ solid: domed(0, 0, 0, 0.42, 0.26, corals[2]) }), petalthrone: () => ({ solid: petalThrone() }),
+  callhorn: (stars = 0) => ({ solid: callHorn(stars) }), capsign: () => ({ solid: capSign() }), capgate: () => ({ solid: capGate() }), dancering: () => ({ solid: danceRing() }), feasttable: () => ({ solid: feastTable() }), toadseat: () => ({ solid: domed(0, 0, 0, 0.42, 0.26, corals[2]) }), petalthrone: () => ({ solid: petalThrone() }),
   // Around a camp they stand between boulders, so the cap opens above those, or it would cut into them.
   ringcap: () => ({ solid: ringCap(1.25, 2.9, violets[2]) }), ringcapred: () => ({ solid: ringCap(1.1, 2.6, corals[2]) }),
   bigcap: () => ({ solid: [...domed(0, 0, 0, 1.15, 1.5, violets[2]), ...domed(0.85, 0, 0.5, 0.45, 0.5, pinks[2])] }), bigcapred: () => ({ solid: [...domed(0, 0, 0, 1.05, 1.3, corals[2]), ...domed(-0.8, 0, 0.5, 0.5, 0.65, violets[2])] }),

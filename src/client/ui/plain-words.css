@@ -1,0 +1,10 @@
+/* Beside the way back while somebody reads a stone, and its words in plain letters over the lower part of the picture. */
+.plain-words[hidden], .plain-card[hidden] { display: none; }
+.plain-words { min-height: 48px; padding: 0 20px; pointer-events: auto; }
+body.reading .plain-words { position: fixed; z-index: 5; top: calc(14px + env(safe-area-inset-top)); right: calc(14px + env(safe-area-inset-right)); }
+.plain-card { box-sizing: border-box; margin: 0; border: 3px solid #1d1830; border-radius: 22px; background: #fbf3e2; color: #1d1830; font: 800 clamp(18px, 2.6vmin, 26px)/1.45 Nunito, sans-serif; text-align: center; text-wrap: balance; user-select: text; -webkit-user-select: text; }
+body.reading .plain-card { position: fixed; z-index: 5; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); width: max-content; max-width: min(620px, calc(100vw - 28px)); max-height: 60dvh; overflow: auto; padding: 16px 24px; translate: -50% 0; pointer-events: auto; }
+/* At a puzzle both stand in the corner at the top left, which is empty there, so that they never cover the puzzle. */
+#sign-words { position: fixed; z-index: 2; top: calc(14px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); display: grid; justify-items: start; gap: 8px; pointer-events: none; }
+#sign-words[hidden] { display: none; }
+#sign-words .plain-card { width: max-content; max-width: min(240px, 54vw); padding: 10px 16px; font-size: 17px; line-height: 1.3; }

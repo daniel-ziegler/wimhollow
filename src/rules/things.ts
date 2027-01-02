@@ -123,7 +123,7 @@ export const THINGS = {
   wild_button_squash: { name: 'Bellsquash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_heartbeet: { name: 'Heartbeets', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_moon_truffle: { name: 'Starry bilberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  workbench: { name: 'Workbench', radius: 0.65, state: {}, use: () => 'Craft' },
+  workbench: { name: 'Workbench', radius: 0.65, state: { turn: 0 }, use: () => 'Craft' },
   /** A fire with a pot. While something cooks, mix lists what is in it, dish says what comes out, and until says when, and by is who cooks. step says how far it has grown, see station.ts. See features/cooking.ts. */
   cooking_fire: { name: 'Cooking fire', radius: 0.62, state: { mix: '', dish: '', until: 0, by: 0, step: 1 }, use: s => (s.mix ? null : 'Cook') },
   /** Lies beside the ruin for everyone, see recipe-book.ts. */
@@ -143,7 +143,7 @@ export const THINGS = {
   /** Its light keeps enemies from appearing, see spirit-lamp.ts. */
   spirit_lamp: { name: 'Spirit Lamp', radius: 0.34, state: {}, use: () => 'Pick up' },
   /** For keeping things in. Its state also holds how many there are of each item, see features/storage.ts. */
-  storage_chest: { name: 'Storage chest', radius: 0.45, state: {}, use: () => 'Open' },
+  storage_chest: { name: 'Storage chest', radius: 0.45, state: { turn: 0 }, use: () => 'Open' },
   /** What a thief dropped, which walking there picks up. With `placed`, someone dropped it out of their bar, and it waits for Use. See features/storage.ts. */
   loot: { name: 'Dropped things', radius: 0, state: { item: 'stone', count: 1, placed: false }, use: s => (s.placed ? 'Take' : null) },
   /** The light that leads to rings of glow caps, while it waits. size: how many rings it has been to. See features/glow-trail.ts. */
