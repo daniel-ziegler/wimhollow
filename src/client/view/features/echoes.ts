@@ -1,5 +1,6 @@
 // A ghost of someone steps out of them and strikes, whenever something of theirs acts for free (rules/features/echoes.ts): their own figure in their own clothes, with the weapon's own swing, made of light.
 // A new weapon, outfit or move needs nothing here. The more there are, the fainter each gets, and beyond COUNT.most a strike joins them as one more cut through the air.
+import { TANK } from '../../../rules/tank-trial';
 import * as THREE from 'three';
 import type { EchoNews } from '../../../rules/features/echoes';
 import { ECHO } from '../../../rules/features/echoes';
@@ -306,7 +307,7 @@ function live(game: Game): Scene {
         pieces.slice(0, MOST_PARTS).forEach(({ joint }, i) => { const { elements } = joint.matrixWorld, at = i * 16; mesh.places.set(elements, at); mesh.places[at + 12]! += x; mesh.places[at + 13]! += high; mesh.places[at + 14]! += z; });
         mesh.show(all);
         const crowd = 1 / (1 + LIGHT.thin * ((much.get(news.by) ?? 1) - 1)), since = t - news.lead, flash = since < 0 ? 0 : Math.exp(-since / 45) * Math.min(1, 0.35 + 0.15 * g.joins), own = colorsOf(news.element), u = mesh.light.uniforms;
-        (u.uBody!.value as THREE.Color).copy(PALE.body); (u.uLight!.value as THREE.Color).copy(PALE.light); if (own) { (u.uBody!.value as THREE.Color).lerp(BODY.set(own.body), LIGHT.element); (u.uLight!.value as THREE.Color).set(own.light); }
+        (u.uBody!.value as THREE.Color).copy(PALE.body); (u.uLight!.value as THREE.Color).copy(PALE.light); if (own) { (u.uBody!.value as THREE.Color).lerp(BODY.set(own.body), TANK.radiant ? 0.85 : LIGHT.element); (u.uLight!.value as THREE.Color).set(own.light); }
         u.uShow!.value = (g.follows ? 1 : smooth(clamp(t / 60))) * crowd * (1 - gone * 0.4) * share(); u.uSolid!.value = LIGHT.solid; u.uEdge!.value = LIGHT.edge; u.uOwn!.value = LIGHT.own; u.uFlash!.value = flash; (u.uEye!.value as THREE.Vector3).copy(eye);
         const { dark } = news;
         if (dark !== undefined) { (u.uBody!.value as THREE.Color).copy(NIGHT.body); (u.uLight!.value as THREE.Color).copy(NIGHT.light); u.uShow!.value *= mix(DARK.faint, 1, dark) / Math.max(0.01, crowd); u.uSolid!.value = DARK.solid; u.uEdge!.value = DARK.edge; u.uOwn!.value = 0; u.uFlash!.value = flash * 0.3; }

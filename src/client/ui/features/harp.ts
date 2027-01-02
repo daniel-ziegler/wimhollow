@@ -3,7 +3,7 @@
 // Going on to the next song with the right click is in abilities.ts.
 import type { HarpNews } from '../../../rules/features/harp';
 import { SONGS } from '../../../rules/songs';
-import { feelsNow, forgetSongs, hearSongs, keepPace, playsNow, SONG_LOOKS, songArt, songChip } from '../../songs';
+import { feelsNow, forgetSongs, hearSongs, keepPace, playsNow, restsFor, SONG_LOOKS, songArt, songChip } from '../../songs';
 import { allyBars } from '../../ally-bars';
 import { hands } from '../../hands';
 import { bullet, STATS } from '../effect';
@@ -46,6 +46,7 @@ export const harp: StartScreen = app => {
       keepPace(game); allyBars.songs = game.worn.weapon === 'moonwood_lantern' ? heardBy : null; allyBars.you = game.you;
       const { song, ready } = playsNow(game), is = `${song} ${ready}`;
       if (is !== drawn) { drawn = is; redraw(); }
+      all.classList.toggle('rests', !ready && restsFor(game, now) > 0);
       const over = game.worn.weapon === 'moonwood_lantern' ? document.querySelector(hands.touch ? '#offhand' : '#worn .right') : null;
       if (all.parentElement !== over) { if (over) over.append(all); else all.remove(); }
       const felt = feelsNow(game, game.you, now), text = felt.map(f => `${f.song}${f.strong ? '!' : ''}`).join(' ');

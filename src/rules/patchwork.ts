@@ -142,7 +142,7 @@ export type Sewn = { pull: Change; free: Change | null } | { hurries: true } | {
 /** starts: what in a fight begins a chain with it, which is every CHAIN.hits hits of a main hand, an enemy defeated, or getting hurt.
  * does: what it does once something sets it off, which is another patch that points at it, or gear at its back when it is used. Then it sets off whatever its own arrows point at.
  * uses: the gear in front, for free. Then whatever has that gear at its back goes on. passes: only passes it on. grows: and makes the rest stronger. stores: only every CHAIN.jar times, but much stronger. bursts, echoes: harm of its own. casts: a spell. */
-export interface ChainPart { starts?: 'hits' | 'kills' | 'hurt'; does?: 'uses' | 'bursts' | 'passes' | 'grows' | 'stores' | 'echoes' | 'casts'; /** The spell of whatever casts one, see features/casts.ts. */ spell?: Spell }
+export interface ChainPart { starts?: 'hits' | 'kills' | 'hurt' | /** A Turtle's plate breaks, on trial (tank-trial.ts). */ 'breaks'; does?: 'uses' | 'bursts' | 'passes' | 'grows' | 'stores' | 'echoes' | 'casts'; /** The spell of whatever casts one, see features/casts.ts. */ spell?: Spell }
 /** What patches throw or heal by themselves. */
 export type Spell = 'spirit' | 'fireball' | 'bolt' | 'heals' | 'knives' | 'whirlwind' | 'claw' | 'sunbeam';
 /** One patch of a chain on a board. next: which patches it sets off, by their places in board.pieces. fronts: the gear that it uses. */

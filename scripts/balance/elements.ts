@@ -4,6 +4,7 @@
 import './tries';
 import { arena, type Fight, type Habit, type Outcome } from './arena';
 import { does, fitsIn } from './builds';
+import { finisherNote } from './finishers';
 import { boardWith, buildFrom, type Row } from '../../src/rules/features/build';
 import type { ItemId } from '../../src/rules/items';
 import { ELEMENT_IDS, elementOf, wornOn, type Element } from '../../src/rules/patchwork';
@@ -37,7 +38,7 @@ for (const [name, fight] of Object.entries(FIGHTS)) {
   for (const weapon of WEAPONS) {
     const plain = run(board(weapon, extra), fight), s = mean(plain, o => o.seconds), lost = mean(plain, o => Math.max(0, o.lost - o.healed));
     const cells = ELEMENT_IDS.map((e, i) => { const all = run(board(weapon, [(more.includes('greater') ? `greater_${e}` : `${e}_patch`) as ItemId, ...extra]), fight), faster = s / mean(all, o => o.seconds) - 1; sums[i]! += faster; return `${Math.round(faster * 100)}/${Math.round((lost - mean(all, o => Math.max(0, o.lost - o.healed))) * 100)}`; });
-    console.log(weapon.padEnd(17) + s.toFixed(1).padStart(9) + cells.map(c => c.padStart(11)).join(''));
+    console.log(weapon.padEnd(17) + s.toFixed(1).padStart(9) + cells.map(c => c.padStart(11)).join('') + `   ${finisherNote(weapon)}`);
   }
   console.log('mean'.padEnd(26) + sums.map(n => `${Math.round(n / WEAPONS.length * 100)}`.padStart(11)).join(''));
 }

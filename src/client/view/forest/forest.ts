@@ -357,7 +357,7 @@ export class ForestView implements LandView {
     }
     if (this.wild.decks) this.group.add(this.river = riverBand(land.map, this.paint.river));
     if (coast) { this.shore = new CoastView(this.wild, coast, land.map.size, this.paint, this.right, this.up, had?.line); this.group.add(this.shore.group); }
-    if (this.wild.drops) { this.drops = new Drops(this.wild.drops, coast, this.paint.cliffs); this.group.add(this.drops.group); }
+    if (this.wild.drops) { this.drops = new Drops(this.wild.drops, coast, this.paint.cliffs, (x, z) => deckAt(this.wild.decks, x, z) > 0); this.group.add(this.drops.group); }
     if (land.map.mountain) { this.mountain = new Mountain(this.tread, land.map); this.group.add(this.mountain.group); }
     if (land.map.market) { this.market = new Market(land.map.market); this.group.add(this.market.group); }
     this.unseen = new Unseen(item => {

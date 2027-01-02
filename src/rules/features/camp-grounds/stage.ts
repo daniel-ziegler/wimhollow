@@ -180,9 +180,8 @@ export class Stage {
     let meets = '';
     drops.forEach((drop, n) => { for (const { x, z, dx, dz } of drop.stairs) {
       const high = drop.high > 3, foot = localTo(site, x + dx * HIGH_STAIRS, z + dz * HIGH_STAIRS);
-      let dock = 0;
-      for (const [a, b, r, u] of high ? GROUNDS[id].boards ?? [] : []) if (Math.hypot(r - foot[0], u - foot[1]) < 4.2) { const from = this.at(a, b); dock = Math.sign((from.x - x) * dz - (from.z - z) * dx); meets = foot.map(k => k.toFixed(2)).join(); }
-      this.stand(drop.high > 3 ? 'stairhigh' : GROUNDS[id].stairs?.[n] ?? 'stairlogs', { x, z }, Math.atan2(dx, dz) / (Math.PI / 2), dock ? { dock } : {});
+      for (const [, , r, u] of high ? GROUNDS[id].boards ?? [] : []) if (Math.hypot(r - foot[0], u - foot[1]) < 4.2) meets = foot.map(k => k.toFixed(2)).join();
+      this.stand(drop.high > 3 ? 'stairhigh' : GROUNDS[id].stairs?.[n] ?? 'stairlogs', { x, z }, Math.atan2(dx, dz) / (Math.PI / 2));
     } });
     if (GROUNDS[id].boards) this.stand('boards', this.at(...deckMiddle(id)), 0, { deck: id, ...(meets && { meets }) });
     GROUNDS[id].stands.forEach(([r, u, kind, size = 1], n) => { if (kind === 'mushroom') this.put(size < 1 ? 'smallcaps' : n % 2 ? 'bigcap' : 'bigcapred', r, u, FRONT + n * 0.13); });
@@ -251,7 +250,7 @@ export class Stage {
   later(ms: number, run: () => void) { this.laters.push({ at: this.now + ms, run }); }
 
   put(look: LandmarkLook, right: number, up: number, turn = 0): Thing { return this.stand(look, this.at(right, up), turn); }
-  private stand(look: LandmarkLook, { x, z }: Spot, turn = 0, more: { deck?: GameIsle; meets?: string; dock?: number } = {}): Thing {
+  private stand(look: LandmarkLook, { x, z }: Spot, turn = 0, more: { deck?: GameIsle; meets?: string } = {}): Thing {
     if (look === 'boat' && (this.adventure.land.map.wild?.shore(x, z) ?? 0) < AFLOAT) look = 'boatafloat';
     const thing = this.found('landmark', x, z, { look, turn, camp: this.id, ...more });
     if (!this.building) this.passing.push(thing);

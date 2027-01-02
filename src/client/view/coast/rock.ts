@@ -197,6 +197,10 @@ export function* boulder(x: number, z: number, wide: number, seed: number, level
   const rock: Rock = { size: [wide * (0.95 + 0.3 * chance(seed, 1, 931)), wide * (0.8 + 0.35 * chance(seed, 2, 931)), wide * (0.8 + 0.2 * chance(seed, 3, 931))], seed: seed % 9000 + 11, turn: chance(seed, 4, 931) * 6, chips: 6, ledges: wide > 0.7 ? 1 : 0 };
   into.shape(yield* stone(rock, x, level(x, z), z, 0, wide > 0.6 ? 9 : 6), 0.35 + 0.35 * chance(seed, 5, 931), KIND.rock);
 }
+/** One rock of a given size, half as wide and deep as that, which stands on the ground. */
+export function* block({ x, z, turn, size, seed }: { x: number; z: number; turn: number; size: readonly [number, number, number]; seed: number }, into: Shapes) {
+  into.shape(yield* stone({ size, seed: seed % 9000 + 11, turn, chips: 7, ledges: size[1] > 0.9 ? 2 : 0, flat: 0.45 }, x, -0.04, z, 0, size[1] > 0.7 ? 12 : 7, 0.2), 0.35 + 0.3 * chance(seed, 5, 937), KIND.rock);
+}
 /** A long broken rock that comes out of the ground along a rim: half as long as `long`, and only as deep as what stops people there. */
 export function* outcrop({ x, z, nx, nz }: Rim, long: number, seed: number, into: Shapes) {
   const deep = Math.min(0.62, 0.26 + long * 0.42), rock: Rock = { size: [long, (0.32 + 0.44 * Math.min(1, long)) * (0.75 + 0.6 * chance(seed, 2, 934)), deep], seed: seed % 9000 + 11, turn: Math.atan2(-nx, -nz) + (chance(seed, 4, 934) - 0.5) * 0.3, chips: 7, ledges: long > 0.6 ? 2 : 0, flat: 0.7 };

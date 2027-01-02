@@ -67,6 +67,7 @@ import type { NewWorld } from '../server/new-world';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { replace, respot } from '../rules/features/patchwork';
 import { useTouch } from '../rules/patch-touch';
+import { TANK, useRadiant, useTank } from '../rules/tank-trial';
 import { isPlacesOn } from '../rules/patch-places';
 import { isSpotsOn } from '../rules/patch-spots';
 import { askedOf, beLevel, fightBetween, isWay, keepTryingBetween, layWay, prepareBetween } from '../rules/features/between-try';
@@ -101,6 +102,8 @@ const NIGHT = TRY.includes('show=night');
 /** The three paths through the first patches, on trial (rules/patch-ladders.ts). */
 const LADDERS = TEST !== null && query.has('ladders');
 /** Patches help everything they touch, on trial (rules/patch-touch.ts). */
+/** A tank whose Turtle goes off, on trial (rules/tank-trial.ts). */
+if (TEST !== null && query.has('tank')) { useTank(); if (query.get('tank') === 'radiant') useRadiant(); }
 if (LADDERS || TEST !== null && query.has('touch')) useTouch();
 const HUNT = TRY.includes('show=hunt'), FROM = HUNT ? HUNT_STAGE : TRY.includes('show=maps') ? 'shrine' : isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
 /** The camps on islands of their own, and the one that it begins at. */
@@ -346,7 +349,7 @@ export class Alone {
     if (!adventure || this.wears === level || this.plays?.gear === 'first') return;
     this.wears = level; wearKit(adventure, you, role === 'tank' ? 'Tank' : role === 'healer' ? 'Healer' : 'Sword', level);
     // The page for damage numbers needs many quick hits.
-    if (query.has('numbers') && role === 'damage') this.dress(you, 'daggers_quick');
+    if (query.has('numbers') && role === 'damage') this.dress(you, 'shield_chain');
     for (const { player, place } of this.helpers?.members ?? []) wearKit(adventure, player, place, level);
   }
   /** Gives somebody all the pieces of a sewn patchwork, and puts it on. */
@@ -418,7 +421,7 @@ export class Alone {
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && isPlacesOn(m.ask.places)) { if (this.adventure) replace(this.adventure, you, m.ask.places); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && isSpotsOn(m.ask.spots)) { if (this.adventure) respot(this.adventure, you, m.ask.spots); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'feel' in m.ask) { const feel = feelOf(m.ask.feel); if (this.adventure && feel) wearFeel(this.adventure, you, feel, Array.isArray(m.ask.bare) ? m.ask.bare.filter(isWearSlot) : []); }
-        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only, crowd.half); }
+        else if ((FEEL || TANK.on) && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only, crowd.half); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && setsOff(m.ask.setsOff)) { if (this.adventure) setOff(this.adventure, you, m.ask.setsOff); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'aggro' in m.ask) { if (this.adventure) stageAggro(this.adventure, you, isAggro(m.ask.aggro) ? m.ask.aggro : null); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'spawn' in m.ask) { const comer = comerOf(m.ask.spawn); if (comer) this.situation?.add(comer); }

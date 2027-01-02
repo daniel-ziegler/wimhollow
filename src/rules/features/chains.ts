@@ -22,6 +22,8 @@ import { glowOf } from './glow';
 import type { Imp } from './imps';
 import { canCast, FLIES, SPELLS } from './casts';
 import { spend } from './spirit';
+import { TANK } from '../tank-trial';
+import { BROKE } from './tough';
 import { COSTS } from '../spirit';
 
 /** What the browser hears for each patch that a chain gets to. back: the gear that began it. front: the gear that it used or helped. full: a Jam Jar that isn't full yet has this many of CHAIN.jar in it. */
@@ -148,6 +150,8 @@ function begin(adventure: Adventure, player: Player, which: (link: Link) => bool
 
 USED.push((adventure, player, slot, left) => { begin(adventure, player, l => l.back === slot, slot, left); });
 KILLED.push((adventure, player) => { const { last } = mineOf(adventure, player); begin(adventure, player, l => l.starts === 'kills', null, undefined, last?.at === adventure.now ? last.dir : null); });
+// A plate takes one hit, and comes with a Finisher, so nobody has more than three of these at once, and nothing that they set off brings a new plate.
+BROKE.push((adventure, player) => { if (TANK.breaks) begin(adventure, player, l => l.starts === 'breaks'); });
 HURT.push((adventure, player) => { begin(adventure, player, l => l.starts === 'hurt'); });
 STRUCK.push((adventure, struck) => {
   if (!buildOf(adventure, struck.player).chains.length) return;

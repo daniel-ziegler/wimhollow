@@ -51,12 +51,12 @@ function tell(adventure: Adventure, player: Player, pool: Pool | null, short = f
 }
 
 /** Whether they have a right click at all, which only a pendant gives. Always true with the gear from before. */
-export const hasRightClick = (adventure: Adventure, player: Player): boolean => !SPIRIT.on || kindOf(adventure, player) !== null;
+export const hasRightClick = (adventure: Adventure, player: Player): boolean => !SPIRIT.on || SPIRIT.free || kindOf(adventure, player) !== null;
 /** Whether they have this much. Always true for what is free, and with the gear from before. */
-export const canSpend = (adventure: Adventure, player: Player, costs: number): boolean => !SPIRIT.on || costs <= 0 || (poolOf(adventure, player)?.left ?? 0) >= costs - 0.01;
+export const canSpend = (adventure: Adventure, player: Player, costs: number): boolean => !SPIRIT.on || SPIRIT.free || costs <= 0 || (poolOf(adventure, player)?.left ?? 0) >= costs - 0.01;
 /** Takes it, or returns false and takes nothing. quiet: for patches that try by themselves. Too little of it isn't shown then, and with a Blood Thistle health pays for what is missing. */
 export function spend(adventure: Adventure, player: Player, costs: number, quiet = false): boolean {
-  if (!SPIRIT.on || costs <= 0) return true;
+  if (!SPIRIT.on || SPIRIT.free || costs <= 0) return true;
   if (quiet && !canSpend(adventure, player, costs) && bleed(adventure, player, costs)) return true;
   const pool = poolOf(adventure, player), enough = canSpend(adventure, player, costs);
   if (pool && enough) pool.left = Math.max(0, pool.left - costs);

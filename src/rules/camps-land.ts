@@ -91,11 +91,14 @@ const GONE: ReadonlySet<GameIsle> = new Set(['supper', 'pier', 'ring', 'lair', '
 const ROUGH: ReadonlySet<GameIsle> = new Set(['den', 'shields', 'puffball', 'drill', 'town']);
 /** More boulders around the Bramble Den, smaller the further out, so that its rocks run out into the forest. */
 const DEN_ROCKS: NonNullable<CampSite['rocks']> = [[-17.5, -17, 2.2], [-20.5, -13, 1.6], [-21, -19.5, 1.2], [-25, -16, 0.9], [17.5, -18, 2.1], [20.6, -14.5, 1.5], [22, -20, 1.1], [15, -23.5, 1.2], [25.5, -17, 0.8], [-13, -24, 1.5], [-16.5, -27, 0.9], [20.5, 2, 1.8], [23.5, -2, 1.1], [-22, 3, 1.7], [-25.5, 0, 1]];
+/** On the mountain the firs are painted ahead and can't be cleared, so two horns stand a step beside where they were, where no fir hides them or their board. */
+const HORNS_IN_VIEW: { readonly [I in GameIsle]?: At } = { band: [-0.5, -20.4], pass: [-23.7, -3.4] };
 /** Where the camps are now, most of them in the homeland of whoever lives there (countries.ts). */
 export const CAMP_SITES: readonly CampSite[] = [
   ...CAMPS_EVENLY.filter(site => !GONE.has(site.id)).map((site): CampSite => ({
     ...site, aside: true, ...(ROUGH.has(site.id) && { rough: true }),
     ...(site.id === 'den' && { rocks: DEN_ROCKS }),
+    horn: HORNS_IN_VIEW[site.id] ?? site.horn,
   })),
   { id: 'twins', x: 9, z: -259, horn: [9.4, -17.6], joins: [[27, -250]], asIs: true },
 ];
