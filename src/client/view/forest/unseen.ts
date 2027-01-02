@@ -65,6 +65,8 @@ export class Unseen {
   private readonly paints = [
     paint('SEEN', 0, 0, { colorWrite: false, stencilRef: DRAWN, stencilZPass: THREE.ReplaceStencilOp }),
     paint('HIDDEN', STYLE.rock[2], 0.6, BEHIND),
+    // Takes its marks away again. People mark their own shape with the same one (SHAPE in ink.ts), and the line around you would be missing in front of the trunk that hides you.
+    paint('SEEN', 0, 0, { colorWrite: false, depthTest: false, stencilRef: 0, stencilZPass: THREE.ReplaceStencilOp }),
   ];
   private readonly kinds = new Map<THREE.BufferGeometry, Kind>();
   private readonly spot = new THREE.Matrix4();
