@@ -141,6 +141,7 @@ const THEIRS: readonly (readonly [key: string, name: string, says: string, happe
   ['crag.rise', 'A stone comes up', 'Once for each stone of the row or fence.', g => ({ t: 'crag', sound: 'rise', ...at(g) }), 'moletain,only.moletain.row'],
   ['crag.crumble', 'A stone falls apart', '', g => ({ t: 'crag', sound: 'crumble', ...at(g) }), 'moletain,only.moletain.fence'],
   ['crag.bounce', 'A blast is thrown back', '', g => ({ t: 'crag', sound: 'bounce', ...at(g) }), null],
+  ['fume', 'Poison slips out', 'Little puffs before the Bellstilt’s cloud, louder towards the end.', g => ({ t: 'fume', much: 0.8, ...at(g) }), 'bellstilt,only.bellstilt.cloud'],
   ['slam', 'Something heavy comes down', 'Such as the Bellstilt with its poison cloud.', g => ({ t: 'slam', ...at(g) }), 'bellstilt,only.bellstilt.cloud'],
 ];
 const GIANTS = {
