@@ -162,7 +162,9 @@ let prepared = false, loaded = false, waiting: string | null = null;
 /** If a step fails, the page says so. When it could go on after all, the next step's words take the place of these. */
 const failed = () => { if (!prepared) opening.failed(); if (!prepared) loading.say('Something went wrong while loading. Try loading the page again.'); };
 window.addEventListener('error', failed); window.addEventListener('unhandledrejection', failed);
-const door = alone || KEEPS ? null : new Door(name => { loading.say('Walking in…'); if (prepared) connect(name); else waiting = name; });
+const door = alone || KEEPS ? null : new Door(name => { loading.say('Walking in…'); if (prepared) connect(name); else waiting = name; }, OURS);
+/** Whether play is recorded here for whoever ticked the box for it (docs/plays.md): in the alpha, and in the team's shared worlds. */
+const RECORDS = AS_ALPHA || (door !== null && OURS);
 void door?.open();
 /** On the page for fighting the camps together: who somebody is there, asked while the rest loads. */
 const comes = TOGETHER ? askWho() : null;
@@ -226,7 +228,7 @@ if (KEEPS) menu.ways.leaves = { label: 'Save and exit to main menu', save: () =>
 // The world that everyone shares isn't in the main menu. It has a first screen of its own, which asks for the name.
 else if (!alone) menu.ways.leaves = { label: 'Save and exit', save: () => saveAndGo(), go: () => location.reload() };
 else if (!__TRY__) menu.ways.leaves = { label: 'Exit to main menu', note: 'Nothing on this page is saved. It is only for trying things.', save: null, go: () => location.assign(MAIN_MENU) };
-if (AS_ALPHA) menu.ways.records = consent;
+if (RECORDS) menu.ways.records = consent;
 menu.begin(on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
   // Alone there is no door to walk back in through.
@@ -261,8 +263,8 @@ if (adventuring) {
   if (!TOGETHER) notes.offer();
 }
 opensWindow();
-/** In the alpha, and only for whoever ticked the box for it. */
-const plays = AS_ALPHA ? new PlayWatch(game, view.renderer.getContext() as WebGL2RenderingContext) : null;
+/** Only for whoever ticked the box for it. */
+const plays = RECORDS ? new PlayWatch(game, view.renderer.getContext() as WebGL2RenderingContext) : null;
 /** Everything that goes to the rules passes the recorder. */
 const heard = (to: { send(message: ClientMessage): boolean }) => ({ send(message: ClientMessage) { recorder.say(message); plays?.says(message); return to.send(message); } });
 

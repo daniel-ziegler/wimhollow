@@ -51,6 +51,13 @@ input { width: 100%; background: #fff8e4; color: #1d1830; }
 button { background: var(--button); color: #1d1830; font-weight: 700; cursor: pointer; }
 button:disabled { opacity: .55; cursor: default; }
 :focus-visible { outline: 3px solid #8ff5df; outline-offset: 2px; }
+#door .agree { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .55rem; font-size: .9rem; line-height: 1.4; }
+#door .agree input { flex: none; width: 1.3rem; height: 1.3rem; min-height: 0; margin: 0; padding: 0; accent-color: #2f7f83; cursor: pointer; }
+#door .agree span { flex: 1; }
+#door .agree label { display: inline; font: inherit; cursor: pointer; }
+#door .agree button { min-height: 0; padding: 0; border: 0; background: none; color: #8ff5df; font: inherit; text-decoration: underline; text-underline-offset: .2em; }
+#door .agree div { flex: 1 0 100%; max-height: 30vh; overflow: auto; }
+#door .agree p { margin: 0; }
 #door-note { margin: 0; min-height: 1.4em; font-size: .92rem; color: #ffdf86; }
 #door-note:empty { min-height: 0; }
 

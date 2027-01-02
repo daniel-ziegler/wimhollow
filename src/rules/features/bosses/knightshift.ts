@@ -168,8 +168,8 @@ export class Knightshift extends Boss {
     if (away < reach) { this.begin(hits); return; }
     this.go(this.toward(who), (away > walks.far ? walks.hurries : walks.speed) * (this.weapon === 'hammer' ? walks.drags : 1));
   }
-  /** Steps along with a blow, and never through anybody. */
-  private stepIn(left: number, long: number) { if (left > 0.04 && left < 0.24 && this.target && far(this, this.target) > 1.7) this.go(this.facing, long / 0.2); }
+  /** Lunges along with a blow, and never through anybody. In his windup he stands still. */
+  private stepIn(left: number, long: number) { if (left > 0.04 && left < 0.17 && this.target && far(this, this.target) > 1.7) this.go(this.facing, long / 0.15); }
 
   // ---- The hammer ----
   private pound(n: number) {
