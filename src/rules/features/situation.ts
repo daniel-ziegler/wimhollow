@@ -196,7 +196,8 @@ export class Situation {
   private hold(foe: Imp) {
     const { now } = this.adventure;
     if (foe.hp !== this.hurt.get(foe)?.hp) this.hurt.set(foe, { hp: foe.hp, at: now });
-    if (foe.hp < STANDS && now - this.hurt.get(foe)!.at > 1500) foe.hp = STANDS;
+    // Also in the middle of many blows, so that it never falls.
+    if (foe.hp < STANDS / 2 || (foe.hp < STANDS && now - this.hurt.get(foe)!.at > 1500)) foe.hp = STANDS;
     foe.target = null;
     if (foe.state !== 'sprout' && foe.state !== 'hurt' && foe.state !== 'stunned' && foe.state !== 'dead' && foe.state !== 'idle') { foe.state = 'idle'; foe.since = now; }
     foe.stroll = { ...foe.home, until: now + 5000 };
