@@ -22,7 +22,7 @@ const pc = (part: number) => `${Math.round(part * 100)}%`;
 /** What one of them does, in words. */
 export function says(id: ComfortId): string {
   const { buffs, heals, walks, saves, warms } = doneBy([id]), { armor, strikes, hearts, flow, quick, luck, crits, dash } = buffs;
-  if (armor) return `You take ${pc(lessBy(armor))} less damage`;
+  if (armor) return `You take ${pc(lessBy(armor))} less damage from hits`;
   if (strikes) return `You deal ${pc(strikes)} more damage`;
   if (hearts) return `${hearts * HEART_KINDS[0].adds} more health`;
   if (flow) return `Spirit energy comes back ${pc(flow)} faster`;
