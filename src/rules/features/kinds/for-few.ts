@@ -1,6 +1,8 @@
 // How much easier enemies are for somebody who plays alone, and how hard a place that is made for three or four is for two. From three people on nothing changes, unless nobody takes the blows or nobody heals (`fitWithout`).
-// Becca asked for it: camps were much too hard for one person. What counts is how many people are in the world now, wherever they are.
+// Becca asked for it: camps were much too hard for one person. What counts is how many people are in the world now, wherever they are, without those who still learn the game on their first trail (`fightersIn`).
 // Each place settles it while nobody fights there (dens.ts, camp-grounds/stage.ts), and it stays so until the fight is over, whoever comes or leaves.
+import type { Adventure } from '../../adventure';
+import { isOnOwn } from '../guide-steps';
 import type { Imp } from '../imps';
 import { fullHealth, kindOf } from './index';
 import { REMADE } from './remade';
@@ -27,8 +29,16 @@ export const fitWithout = (people: number, helpers: number): Fit | undefined => 
 /** At most so many live in a usual home for somebody alone, and in a stronghold for one and for two: the first ones of it, so its leader is always there. */
 export const MOST_FOR = { home: 3, strong: { 1: 3, 2: 4 } as { readonly [people: number]: number } };
 
+/** How many people can go to such places together now. Whoever is still on the first trail can't, and would only make the fights of their friends far away harder: a level 6 home took 57% of somebody's health instead of 32%. Where everyone is on it, all of them count. */
+export function fightersIn(adventure: Adventure): number {
+  const { players } = adventure;
+  if (players.size < 2) return players.size;
+  let past = 0;
+  for (const player of players.values()) if (!isOnOwn(adventure, player)) past++;
+  return past || players.size;
+}
 /** For how many people places are made now: one, two, or three for any more. */
-export const peopleIn = ({ players }: { readonly players: { readonly size: number } }): number => Math.min(3, Math.max(1, players.size));
+export const peopleIn = (adventure: Adventure): number => Math.min(3, Math.max(1, fightersIn(adventure)));
 /** Makes one that nobody has touched yet right for so many people. group: what it is for three or more. Says whether that changed anything. */
 export function fitTo(imp: Imp, place: Place, people: number, gear = true, group?: Fit): boolean {
   const fit = people < 3 ? FITS[place][people as 1 | 2] : group;
