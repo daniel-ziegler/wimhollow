@@ -1,6 +1,6 @@
 // The three ways to fight that people choose from with their first level: what each begins with, and which basic patches suit it. Only data, the moment itself is in features/first-role.ts.
 // It is no class: everyone learns both recipes whatever they pick, and what the Patchwork suggests later goes by what they wear.
-import type { ItemId, RecipeId } from './items';
+import { itemInfo, type ItemId, type RecipeId, type Worn } from './items';
 
 export const ROLE_IDS = ['protector', 'supporter', 'fighter'] as const;
 export type Role = (typeof ROLE_IDS)[number];
@@ -30,6 +30,12 @@ export const ROLES: { readonly [R in Role]: RoleInfo } = {
     fits: [{ patch: 'lightning_patch', why: 'Every few hits strike and stun.' }, { patch: 'lucky_penny', why: 'Some of your hits are Critical Hits.' }, { patch: 'stag_beetle', why: 'You finish off weak enemies.' }, { patch: 'grumpy_stone', why: 'You hit slower, but much harder.' }],
   },
 };
+const HEALS: readonly ItemId[] = ['bloom_staff', 'cloud_staff', 'moonwood_lantern'];
+/** Which role gear is for: a shield, in whichever slot, or a staff that heals. null for gear that only does damage. */
+export function gearFor({ weapon, offhand }: Worn): { role: Role; item: ItemId } | null {
+  const shield = [weapon, offhand].find(item => item && itemInfo(item).shield);
+  return shield ? { role: 'protector', item: shield } : weapon && HEALS.includes(weapon) ? { role: 'supporter', item: weapon } : null;
+}
 /** The recipes whose first card is this choice. */
 export const ROLE_RECIPES: readonly RecipeId[] = ROLE_IDS.flatMap(id => ROLES[id].recipe ?? []);
 /** The level that brings the choice. */
