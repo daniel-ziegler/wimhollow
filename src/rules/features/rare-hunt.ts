@@ -10,18 +10,16 @@ import { levelOf, MOST_LEVEL } from './levels';
 import { RARE_KINDS, type RareKind } from './rares';
 import { hasStorm } from './tower';
 
-/** Whom somebody alone can beat at that level. In `npm run balance:lone` with these kinds, level 7 gear and a good player, somebody won 5 of 8 fights against an Elite Barkguard, and 1 of 8 against each of the others. Four people beat all of them. */
-const ALONE: readonly RareKind[] = ['barkguard'];
 /** From this level on. At the last one the bosses behind the storm doors are what to do. */
 const FROM = 8;
 export interface RareNews { /** Which ones somebody has beaten since nightfall. */ readonly beaten: readonly RareKind[]; readonly next?: { readonly kind: RareKind; readonly biome: BiomeId; readonly x: number; readonly z: number } }
 
-/** Which one this person could hunt now, or null for whoever has something else to do. */
+/** Which one this person could hunt now, or null for whoever has something else to do. Nobody is sent alone: good simulated players won a third of those fights or fewer (`balance:lone` with these kinds, level 7 and level 10 gear), and two won all but one of 72. Somebody alone gets a camp to clear instead (camp-hunt.ts). */
 export function rareNews(adventure: Adventure, player: Player): RareNews | null {
-  if (!areDensPlanned(adventure) || !hasStorm(adventure, player)) return null;
+  if (!areDensPlanned(adventure) || !hasStorm(adventure, player) || fightersIn(adventure) < 2) return null;
   const level = levelOf(adventure, player);
   if (level < FROM || level >= MOST_LEVEL) return null;
-  const dens = densOf(adventure), night = Math.round(nextNight(adventure.moment) / ROUND_MS), kinds = fightersIn(adventure) > 1 ? RARE_KINDS : ALONE, there = kinds.filter(kind => dens.rareHome(kind));
+  const dens = densOf(adventure), night = Math.round(nextNight(adventure.moment) / ROUND_MS), there = RARE_KINDS.filter(kind => dens.rareHome(kind));
   if (!there.length) return null;
   const beaten = there.filter(kind => !dens.rareNow(kind));
   for (let i = 0; i < there.length; i++) {
