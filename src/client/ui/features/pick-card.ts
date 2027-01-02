@@ -89,7 +89,7 @@ export function pickCard(app: App, before: Element) {
     const last = news.took.at(-1), came = earned && last && game.bag[last] ? `You got your ${ITEMS[last].name}. You have ${earned} more to pick.` : '';
     return [`<h3 class="${earned ? 'ready' : ''}">${earned ? `Pick ${earned > 1 ? `${earned} patches` : 'a patch'} to get now` : 'Pick your next patch'}</h3>`, `<p class="${came ? 'do' : 'how'}">${came ? came : earned ? 'Every level and every puzzle brings you one.' : 'Your next level or puzzle brings it.'}</p>`,
       ...rows.map(row => `<div class="sort"><small>${row.name}</small><div>${row.of.map(({ patch, from }) => {
-        const { name } = ITEMS[patch], waits = from > level, notes = [waits ? `From level ${from} on.` : '', gain(patch) ? `About ${gain(patch)}.` : ''].filter(Boolean).join(' ');
+        const { name } = ITEMS[patch], waits = from > level, notes = [waits ? `From level ${from} on.` : '', gain(patch)].filter(Boolean).join(' ');
         return `<button type="button" data-pick="${patch}" data-tip="${patch}" data-note="${notes}" ${waits ? 'class="waits"' : ''} aria-label="${name}. ${notes}" ${patch === (looks ?? pick) ? 'aria-pressed="true"' : ''}>${picture(patch)}${waits ? `<b>Lv ${from}</b>` : ''}</button>`;
       }).join('')}</div></div>`), ...(about || [])];
   };

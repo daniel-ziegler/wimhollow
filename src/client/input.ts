@@ -1,4 +1,4 @@
-import { keysDown } from './pace';
+import { keysDown, pressedAt } from './pace';
 import { steering } from './steed/steering';
 import { stripAt } from './ui/sideways';
 import { wheelTurns } from './ui/wheel';
@@ -62,7 +62,7 @@ export class Input {
   /** Keys that were down when `rest` was called. They walk again once they are pressed anew. */
   private readonly rests = new Set<string>();
   private readonly pointers = new Map<number, { x: number; y: number }>();
-  private press: { id: number; since: number; pinched: boolean; walks: boolean; startX: number; startY: number } | null = null;
+  private press: { id: number; since: number; /** The same on the clock of performance.now, which stands still behind the menu. */ began: number; pinched: boolean; walks: boolean; startX: number; startY: number } | null = null;
   private goal: { x: number; z: number; best: number; stuck: number; /** Around what is in the way. since: the steps since it looked for it, all: since the first time, still: those that got nowhere. */ way?: { x: number; z: number; since: number; all: number; still: number; lastX: number; lastZ: number } } | null = null;
 
   constructor(private readonly o: Options) {
@@ -86,7 +86,7 @@ export class Input {
         const at = o.ground(e.clientX, e.clientY), means = isMouse ? o.press(at.x, at.z) : 'walk';
         if (means === 'done') return;
         // When it really happened: a slow picture can bring both ends of a tap late, and it must still count as one.
-        this.press = { id, since: e.timeStamp, pinched: false, walks: means === 'walk', startX: e.clientX, startY: e.clientY };
+        this.press = { id, since: e.timeStamp, began: pressedAt(), pinched: false, walks: means === 'walk', startX: e.clientX, startY: e.clientY };
         this.goal = null;
       } else if (this.press) this.press.pinched = true;
     };
@@ -159,7 +159,7 @@ export class Input {
       const on = this.o.axes();
       return unit(on.right.x * right + on.down.x * down, on.right.z * right + on.down.z * down);
     }
-    if (this.press?.walks && !this.press.pinched && performance.now() - this.press.since > HOLD_MS) {
+    if (this.press?.walks && !this.press.pinched && performance.now() - this.press.began > HOLD_MS) {
       const pointer = this.pointers.get(this.press.id);
       if (!pointer) return null;
       steering.by = { x: pointer.x, y: pointer.y };
