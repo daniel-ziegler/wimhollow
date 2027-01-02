@@ -79,8 +79,9 @@ const POINTING: { readonly [I in SidedId]?: (turn: number) => string } = {
 };
 /** The picture of one without a direction, upright however it lies. */
 function upright(p: Lying, cells: readonly Cell[]): string {
-  if (infoOf(p.id).gear && p.id !== 'blue_pendant') return shapedArt({ item: p.id, x: p.x, y: p.y, turn: p.turn }, cells, Q)!;
-  const x = cells.reduce((n, c) => n + c[0] + 0.5, 0) / cells.length * Q, y = cells.reduce((n, c) => n + c[1] + 0.5, 0) / cells.length * Q, size = 41;
+  const { gear } = infoOf(p.id), shaped = gear && p.id !== 'blue_pendant' ? shapedArt({ item: p.id, x: p.x, y: p.y, turn: p.turn }, cells, Q) : null;
+  if (shaped) return shaped;
+  const x = cells.reduce((n, c) => n + c[0] + 0.5, 0) / cells.length * Q, y = cells.reduce((n, c) => n + c[1] + 0.5, 0) / cells.length * Q, size = gear && cells.length > 2 ? 96 : 41;
   return `<image href="${clothUrl(p.id)}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"/>`;
 }
 /** The color of its cloth, which an element changes. */
