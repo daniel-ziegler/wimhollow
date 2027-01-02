@@ -210,9 +210,11 @@ export function usePowers() {
   }
   // The pendants of their own, each with its one ability, which Burlwick sells the maps of.
   sellPendants();
+  const pieces = PIECES as { [I in ItemId]?: PieceInfo };
   for (const id of PENDANT_IDS) {
     const power = itemInfo(id).power!;
-    (PIECES as { [I in ItemId]?: PieceInfo })[id] = PIECES.blue_pendant!;
+    // Only added, never in the place of a piece that the game has.
+    pieces[id] ??= PIECES.blue_pendant!;
     (ABILITIES as Record<string, Ability>)[id] = { wait: POWER_INFO[power].wait, later: LATER.has(power), use: (adventure, player, aim) => press(adventure, player, aim, power) };
   }
 }
