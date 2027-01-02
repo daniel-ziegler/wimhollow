@@ -19,12 +19,13 @@ import type { Feature } from './feature';
 import { isOnOwn } from './guide-steps';
 import { fedOf } from './fed';
 import { gainXp, XP } from './levels';
-import { aboutPart, CHASE, chaseAfter, chaseSpeed, comesBack, crowdAt as countAt, crowdNow, goOn, GUARD, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, SWINGS, turned, viaTo, type Via } from './bosses/alike';
+import { aboutPart, CHASE, chaseAfter, chaseSpeed, comesBack, crowdAt as countAt, crowdNow, goOn, GUARD, healthFor, HOMEWARD, lacking, pauseAfter, pickOne, seconds, steps, SWINGS, turned, viaTo, type Via } from './bosses/alike';
 import { EDGE, turnTo, wayTo } from './bosses/marks';
 import { far, round } from '../numbers';
 import { ONLY_NEAR, onlyOf } from './one-attack';
 import { HEALED } from './healing';
 import { sourceOr, type Source } from './sources';
+import { helpersIn } from './helpers';
 
 /** Everything to tune about the fight, in seconds, tiles and health. A plain heart is 20. Its poses in toad-figure.ts follow the same times. */
 export const TOAD = {
@@ -162,7 +163,7 @@ interface Boss extends Body {
   /** Whom the throw that is coming is for, if that isn't whoever it fights. */ at: number | null; /** Whose feet `aim` follows. null: a new throw, so it begins right there. */ after: number | null; /** Whom the balls to the left, in the middle and to the right are for. null flies beside the middle one. */ each: (number | null)[]; /** How many balls each had in this attack. */ had: Map<number, number>; /** Where the balls of this throw go. Empty when they all fly at one person. */ balls: Flight[]; /** `aim` has stopped for whoever `at` is. */ stopped: boolean;
   /** Steps until it may do these again. */
   /** For how many more steps it runs after someone. */ chasing: number;
-  rainAt: number; dashAt: number; /** Throws that are still to come after this one. */ throws: number; /** Fire for everyone, while its circles follow people, and steps until its staff does that by itself. */ lob: Lob | null; lobAt: number; /** Attacks since the last one for a group, which of those comes next, and steps until the next great fire. */ plain: number; turn: number; greatAt: number; /** What it still takes to put out the great fire. */ fire: number; /** How much each has healed since it last went for a healer. */ healed: Map<number, number>; /** Attacks with the claw since its last fire. */ claws: number; /** The step its last attack began. */ began: number; stagger: number; /** Steps since the last blow. */ quiet: number; /** How many players its health and stagger bar are made for, and for how many steps there have been fewer. */ crowd: number; fewer: number; last: ToadAct; /** Steps since it last had someone to fight. */ bored: number; /** Whether it is in a fight, and so chases people. */ angry: boolean; /** Steps until it grumbles again. */ grumbleAt: number; /** Where it walks to get around something, and until which step. */ via: Via | null; /** Where it lives. Null if it was called, and then it leaves once nobody is near. */ home: Home | null; hitBy: Set<number>; step: number;
+  rainAt: number; /** How many of a tank and a healer are there, see LACKS, or -1 before it looked. */ helpers: number; dashAt: number; /** Throws that are still to come after this one. */ throws: number; /** Fire for everyone, while its circles follow people, and steps until its staff does that by itself. */ lob: Lob | null; lobAt: number; /** Attacks since the last one for a group, which of those comes next, and steps until the next great fire. */ plain: number; turn: number; greatAt: number; /** What it still takes to put out the great fire. */ fire: number; /** How much each has healed since it last went for a healer. */ healed: Map<number, number>; /** Attacks with the claw since its last fire. */ claws: number; /** The step its last attack began. */ began: number; stagger: number; /** Steps since the last blow. */ quiet: number; /** How many players its health and stagger bar are made for, and for how many steps there have been fewer. */ crowd: number; fewer: number; last: ToadAct; /** Steps since it last had someone to fight. */ bored: number; /** Whether it is in a fight, and so chases people. */ angry: boolean; /** Steps until it grumbles again. */ grumbleAt: number; /** Where it walks to get around something, and until which step. */ via: Via | null; /** Where it lives. Null if it was called, and then it leaves once nobody is near. */ home: Home | null; hitBy: Set<number>; step: number;
 }
 /** The open ground that it lives on. */
 interface Home { readonly x: number; readonly z: number; readonly radius: number }
@@ -209,6 +210,8 @@ const chasesIn = (b: Boss) => isGroup(b) && CHASE.on;
 function fit(adventure: Adventure, b: Boss) {
   const { crowd, fewer } = crowdNow(b, crowdAt(adventure, b), Math.max(1, crowdAt(adventure, b, TOAD.chase.loses)), TOAD.group.gone);
   b.fewer = fewer;
+  // Settled before the fight and again when somebody comes or goes, so changing gear in the middle of it changes nothing.
+  if (b.helpers < 0 || !isFighting(b.act) || crowd !== b.crowd) b.helpers = helpersIn(adventure, [...adventure.players.values()].filter(p => far(p, b) < TOAD.chase.loses));
   if (crowd === b.crowd) return;
   const grows = healthOf(crowd, b.gear) / fullHealth(b);
   b.health = round(b.health * grows); b.fire *= grows; b.stagger = round(b.stagger * staggerFor(b, crowd) / fullStagger(b));
@@ -224,7 +227,7 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   // Tall grass would hide where the claw is about to land.
   for (let dz = -4; dz <= 4; dz += 2) for (let dx = -4; dx <= 4; dx += 2) if (Math.hypot(dx, dz) < 5) adventure.clearGround(at.x + dx, at.z + dz);
   const crowd = Math.max(1, crowdAt(adventure, near));
-  fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), gear: adventure.gear, crowd, fewer: 0, health: healthOf(crowd, adventure.gear), act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, at: null, after: null, each: [], had: new Map(), balls: [], stopped: false, chasing: 0, rainAt: steps(11), dashAt: steps(3), throws: 0, lob: null, lobAt: 0, plain: 0, turn: 0, greatAt: steps(GREAT.first), fire: 0, healed: new Map(), claws: 0, began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
+  fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), gear: adventure.gear, crowd, fewer: 0, helpers: -1, health: healthOf(crowd, adventure.gear), act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, at: null, after: null, each: [], had: new Map(), balls: [], stopped: false, chasing: 0, rainAt: steps(11), dashAt: steps(3), throws: 0, lob: null, lobAt: 0, plain: 0, turn: 0, greatAt: steps(GREAT.first), fire: 0, healed: new Map(), claws: 0, began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
   const { boss } = fight;
   const mind: Mind = { id: TOAD_ID, get fights() { return isFighting(boss.act); }, get target() { return boss.target; }, hitBy: boss.hitBy, shake: part => shakeToad(adventure, part) };
   fight.foe = { ...(adventure.gear && { mind }), get left() { return boss.health / fullHealth(boss); }, get x() { return boss.x; }, get z() { return boss.z; }, get facing() { return boss.facing; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger, far) => { hitToad(adventure, player, damage * takesOf(mind), stagger, far); } };
@@ -271,7 +274,7 @@ const hurtAt = new WeakMap<Player, number>();
 /** shielded: whether a shield can stop it. Not what falls from the sky or burns on the ground. */
 const hurt = (adventure: Adventure, player: Player, damage: number, from: { x: number; z: number }, push: number, shielded = true) => {
   const { boss } = fightOf(adventure);
-  if (boss && isGroup(boss)) damage *= CROWD.harm;
+  if (boss && isGroup(boss)) damage *= CROWD.harm * lacking(boss.crowd, boss.helpers);
   if (boss?.gear && !isGroup(boss)) damage *= TOAD.gear.soloHarm;
   if (hurtPlayer(adventure, player, damage, wayTo(from, player), push, shielded ? TOAD_ID : undefined)) hurtAt.set(player, adventure.now);
 };
@@ -430,7 +433,7 @@ function prizeFor(adventure: Adventure, player: Player): ItemId | null {
 function grumble(b: Boss) { begin(b, 'grumble'); b.grumbleAt = steps(TOAD.grumble.again); }
 /** The fight begins. */
 function rise(adventure: Adventure, b: Boss) {
-  begin(b, 'rise'); b.angry = true; b.bored = 0; b.rainAt = steps(11); b.dashAt = steps(3); b.claws = 0; b.plain = 0; b.greatAt = steps(GREAT.first); b.healed.clear();
+  begin(b, 'rise'); b.angry = true; b.bored = 0; b.rainAt = steps(11); b.dashAt = steps(3); b.claws = 0; b.plain = 0; b.greatAt = steps(GREAT.first); b.healed.clear(); b.helpers = -1;
   fit(adventure, b);
 }
 

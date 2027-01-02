@@ -69,6 +69,11 @@ export function comesBack(adventure: Adventure, name: string, home: Spot, back: 
   return true;
 }
 
+/** So much of their usual harm the harder Wartlock and Tollstorm do to two, three, and four or more people: with neither somebody who has a shield nor somebody who has a weapon that heals friends, with one of the two, and with both. Without it well played groups of two or three never won, whoever was in them, and four only with both. With it three or four win about half to three quarters of their fights (`FIERCE=1 LOSE=1 GEAR=first WHO=goodfighters3,threet,threeh,three ONLY=toad npm run balance:allies`). */
+const LACKS: { readonly [crowd: number]: readonly [neither: number, one: number, both: number] } = { 2: [0.33, 0.38, 0.5], 3: [0.48, 0.62, 0.82], 4: [0.6, 0.7, 1] };
+/** See LACKS. helpers: as `helpersIn` counts them, or -1 before anybody looked. */
+export const lacking = (crowd: number, helpers: number): number => (crowd < 2 || helpers < 0 ? 1 : LACKS[Math.min(4, crowd)]![helpers]!);
+
 /** How many players are near a point, also those who are knocked out. */
 export const crowdAt = (players: Iterable<Player>, at: Spot, within: number) => [...players].filter(p => far(p, at) < within).length;
 /** Its health for so many people. */

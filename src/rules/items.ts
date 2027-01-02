@@ -34,6 +34,9 @@ export const lacksQuiver = ({ weapon, offhand }: Worn): boolean => !SPIRIT.on &&
 export const isShield = (item: ItemId | null): boolean => item !== null && itemInfo(item).shield === true;
 /** Where someone has their shield, if they have one: with the newer kind of gear it is a weapon. */
 export const shieldSlot = ({ weapon, offhand }: Worn): 'weapon' | 'offhand' | null => (isShield(weapon) ? 'weapon' : isShield(offhand) ? 'offhand' : null);
+const MENDING: readonly (ItemId | null)[] = ['bloom_staff', 'cloud_staff', 'moonwood_lantern', 'harvest_sickle'];
+/** Whether this is a weapon that heals friends: a staff (STAFF, WAVES_OF_LIGHT and HARP in healing.ts) or the sickle. */
+export const isMending = (item: ItemId | null): boolean => MENDING.includes(item);
 /** How often someone can dash. recharge: milliseconds until a dash is back. pace: 1.05 is walking 5% faster. runs: with a Simmering Pot they run instead of dashing, so much faster than they walk (RUN in config.ts). */
 export interface Dashing { charges: number; recharge: number; pace?: number; runs?: number }
 export interface ItemInfo {
