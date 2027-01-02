@@ -23,6 +23,7 @@ import { CRITS } from './keen';
 import type { Imp } from './imps';
 import { canCast, FLIES, SPELLS } from './casts';
 import { spend } from './spirit';
+import { IDEAS, strengthsFrom } from '../patch-ideas';
 import { TANK } from '../tank-trial';
 import { BROKE } from './tough';
 import { COSTS } from '../spirit';
@@ -31,7 +32,7 @@ import { COSTS } from '../spirit';
 export interface ChainNews { chain: { from: number; item: ItemId; back: WearSlot | null; front: WearSlot | null; full?: number; /** For a Daisy Chain: so many milliseconds sooner, and the patch in front of it if that is no gear. */ ms?: number; to?: number } }
 
 /** One chain on its way. boost: Efficacy that it picked up. met: the patches that it has been to. left: where the dash that began it set out. blow: the way of the blow that began it, for whatever flies. */
-interface Spark { at: number; player: Player; id: number; boost: number; met: Set<number>; links: readonly Link[]; back: WearSlot | null; left: { x: number; z: number } | undefined; blow: number | null }
+interface Spark { at: number; player: Player; id: number; boost: number; met: Set<number>; links: readonly Link[]; back: WearSlot | null; left: { x: number; z: number } | undefined; blow: number | null; /** The second time of something that goes off twice. */ again?: true; /** How strong each patch still is that far from the gear, on trial. */ fades?: ReadonlyMap<number, number> }
 interface Mine { jars: Map<number, number>; hits: number; hitAt: number; last: { at: number; dir: number; hit: Struck[] } | null; /** When it was last enough hits. */ pecked?: number }
 interface World { sparks: Spark[]; people: Map<Player, Mine> }
 const worlds = new WeakMap<Adventure, World>();
@@ -102,25 +103,27 @@ function flies(links: readonly Link[], id: number, met = new Set<number>()): boo
   met.add(id); return (link.does === 'casts' && FLIES.includes(link.spell!)) || link.next.some(next => flies(links, next, met));
 }
 /** One patch does its part, and hands on what it got. */
-function go(adventure: Adventure, { player, id, boost, met, links, back, left, blow }: Spark) {
+function go(adventure: Adventure, { player, id, boost, met, links, back, left, blow, again, fades }: Spark) {
   const { chains, moments, daisies } = buildOf(adventure, player), mine = mineOf(adventure, player);
   // Whoever changes their patchwork ends what was on its way.
-  if (chains !== links || !adventure.players.has(player.id) || isDown(adventure, player) || met.has(id)) return;
+  if (chains !== links || !adventure.players.has(player.id) || isDown(adventure, player) || (met.has(id) && !again)) return;
   met.add(id);
   const tell = (item: ItemId, front: WearSlot | null, full?: number) => adventure.news('between', { chain: { from: id, item, back, front, ...(full !== undefined && { full }) } } satisfies ChainNews as unknown as Note, player);
-  const on = (to: readonly number[], more: number) => { for (const next of to) if (!met.has(next)) worldOf(adventure).sparks.push({ at: adventure.now + (flies(links, next) ? 0 : CHAIN.step), player, id: next, boost: Math.min(CHAIN.most, more), met, links, back: null, left, blow }); };
+  const on = (to: readonly number[], more: number) => { for (const next of to) if (!met.has(next)) worldOf(adventure).sparks.push({ at: adventure.now + (flies(links, next) ? 0 : CHAIN.step), player, id: next, boost: Math.min(CHAIN.most, more), met, links, back: null, left, blow, ...(fades && { fades }) }); };
   const moment = moments.find(m => m.from === id), link = links.find(l => l.from === id);
   if (moment) { if (setOffBy(adventure, player, moment, boost)) tell(moment.item, moment.front); return; }
   const daisy = daisies.find(d => d.from === id);
   if (daisy) { hurry(adventure, player, daisy, boost); return; }
   if (!link) return;
-  const { item, does, much, next, fronts } = link, power = (much + boost) * levelPower(link.might);
+  const { item, does, much, next, fronts } = link, power = (much + boost) * levelPower(link.might) * (fades?.get(id) ?? 1);
   // Too little spirit energy, and the chain ends here.
   if (does === 'casts' && !canCast(adventure, player, link.spell!, enemiesNear(adventure, player, CHAIN.sees).length > 0)) return;
   // On trial, only what people press themselves costs energy.
   const costs = !TOUCH.on && !(WISP.on && link.spell === 'heals') && (does === 'uses' || does === 'bursts' || does === 'echoes' || does === 'casts');
   if (costs && !spend(adventure, player, COSTS[does], true)) return;
   acted(adventure, player, id);
+  // The second time starts nothing new, because whatever comes after it has gone off in this chain already.
+  if (link.twice && !again) worldOf(adventure).sparks.push({ at: adventure.now + IDEAS.apart, player, id, boost, met, links, back, left, blow, again: true, ...(fades && { fades }) });
   if (does === 'stores') {
     const full = (mine.jars.get(id) ?? 0) + 1;
     mine.jars.set(id, full % CHAIN.jar); tell(item, null, full);
@@ -145,8 +148,8 @@ function begin(adventure: Adventure, player: Player, which: (link: Link) => bool
   const { chains } = buildOf(adventure, player);
   if (!chains.length || isDown(adventure, player)) return;
   // On trial, all that gear sets off is one chain: each patch goes off once, also where two touch the gear and each other.
-  const all = new Set<number>();
-  for (const link of chains) if (which(link)) worldOf(adventure).sparks.push({ at: adventure.now, player, id: link.from, boost: 0, met: TOUCH.on ? all : new Set(), links: chains, back, left, blow });
+  const all = new Set<number>(), fades = IDEAS.on ? strengthsFrom(chains, chains.filter(which).map(l => l.from)) : undefined;
+  for (const link of chains) if (which(link)) worldOf(adventure).sparks.push({ at: adventure.now, player, id: link.from, boost: 0, met: TOUCH.on ? all : new Set(), links: chains, back, left, blow, ...(fades && { fades }) });
 }
 
 USED.push((adventure, player, slot, left) => { begin(adventure, player, l => l.back === slot, slot, left); });

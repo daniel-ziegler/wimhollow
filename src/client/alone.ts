@@ -69,7 +69,7 @@ import { boardWith } from '../rules/features/build';
 import { lay, replace, respot } from '../rules/features/patchwork';
 import { useTouch } from '../rules/patch-touch';
 import { usePendants } from '../rules/features/tank-pendants';
-import { RADIANT_BOARD, TANK, useCat, useEdge, useHearts, useRadiant, useTank } from '../rules/tank-trial';
+import { RADIANT_BOARD, TANK, useCat, useEdge, useHearts, useIdeas, useRadiant, useTank } from '../rules/tank-trial';
 import { isPlacesOn } from '../rules/patch-places';
 import { isSpotsOn } from '../rules/patch-spots';
 import { askedOf, beLevel, fightBetween, isWay, keepTryingBetween, layWay, prepareBetween } from '../rules/features/between-try';
@@ -105,7 +105,7 @@ const NIGHT = TRY.includes('show=night');
 const LADDERS = TEST !== null && query.has('ladders');
 /** Patches help everything they touch, on trial (rules/patch-touch.ts). */
 /** A tank whose Turtle goes off, on trial (rules/tank-trial.ts). */
-if (TEST !== null && query.has('tank')) { useTank(); if (query.get('tank') === 'radiant') useRadiant(); if (query.get('tank') === 'cat') useCat(); if (query.get('tank') === 'pendants') usePendants(); if (query.get('tank') === 'edge') useEdge(); if (query.get('tank') === 'hearts') useHearts(); }
+if (TEST !== null && query.has('tank')) { useTank(); if (query.get('tank') === 'radiant') useRadiant(); if (query.get('tank') === 'cat') useCat(); if (query.get('tank') === 'pendants') usePendants(); if (query.get('tank') === 'edge') useEdge(); if (query.get('tank') === 'hearts') useHearts(); if (query.get('tank') === 'ideas') useIdeas(); }
 if (LADDERS || TEST !== null && query.has('touch')) useTouch();
 const HUNT = TRY.includes('show=hunt'), FROM = HUNT ? HUNT_STAGE : TRY.includes('show=maps') ? 'shrine' : isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
 /** The camps on islands of their own, and the one that it begins at. */

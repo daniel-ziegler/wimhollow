@@ -114,12 +114,12 @@ export type BoardId = keyof typeof LAID;
 export const BOARDS: Readonly<Record<BoardId, { readonly name: string }>> = LAID;
 const isBoardId = (value: unknown): value is BoardId => typeof value === 'string' && Object.hasOwn(LAID, value);
 /** A board of these, with pockets under its patches and no more, but never fewer than everyone begins with. */
-export function boardWith(rows: readonly Row[]): Board {
+export function boardWith(rows: readonly Row[], pockets = NEW_BOARD.spaces.length): Board {
   const pieces = rows.map(([item, x, y, turn]): Placed => ({ item, x, y, turn })), under = pieces.filter(p => !pieceOf(p.item)!.free).flatMap(cellsOf), keys = new Set(under.map(c => keyOf(...c)));
   const worn = new Set(pieces.filter(p => pieceOf(p.item)!.free).flatMap(cellsOf).map(c => keyOf(...c))), spaces = [...under];
   // What is missing lies beside those, or else where it does for everyone. It can't lie under gear.
   for (const c of [...under.flatMap(([x, y]): Cell[] => [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]]), ...NEW_BOARD.spaces]) {
-    if (spaces.length >= NEW_BOARD.spaces.length) break;
+    if (spaces.length >= pockets) break;
     if (inField(c) && !worn.has(keyOf(...c)) && !keys.has(keyOf(...c))) { keys.add(keyOf(...c)); spaces.push(c); }
   }
   return { spaces, pieces };

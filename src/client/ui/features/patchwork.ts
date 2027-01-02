@@ -1,5 +1,6 @@
 // The page "Patchwork" in the bag, in worlds with gear: pockets, and the pieces that people lay in them and beside them.
 // Drag a piece with the mouse or a finger, or tap it and then a spot. It shows what would change before you let go. bag.ts gives the page its place.
+import { IDEAS, strengthsOn } from '../../../rules/patch-ideas';
 import { hands } from '../../hands';
 import { newItems } from '../new-items';
 import { NOT_NOW } from '../../../rules/features/in-combat';
@@ -153,10 +154,10 @@ function areaOf(placed: Placed, { from, cells, feels }: Area, pieces: readonly P
   return `<g class="area ${hearts ? 'quiet' : ''}" data-area="${from}">${cells.map(square).join('')}</g>`;
 }
 /** How much Efficacy a piece has, on a small sun at its upper right corner. */
-function sunny(cells: readonly Cell[], much: number): string {
-  if (much <= 1) return '';
-  const [x, y] = cells.reduce((a, c) => (c[1] < a[1] || (c[1] === a[1] && c[0] > a[0]) ? c : a)), text = `+${percent(much - 1)}`, wide = text.length * 8 + 12;
-  return `<g class="sunny" transform="translate(${(x + 1) * Q - wide / 2 + 3} ${y * Q + 5})"><path d="${Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2; return `M${(Math.cos(a) * (wide / 2 + 1)).toFixed(1)} ${(Math.sin(a) * 11).toFixed(1)}L${(Math.cos(a) * (wide / 2 + 5)).toFixed(1)} ${(Math.sin(a) * 15).toFixed(1)}`; }).join('')}" stroke="#ffc93d" stroke-width="4" stroke-linecap="round"/><rect x="${-wide / 2}" y="-10" width="${wide}" height="20" rx="10" fill="#ffc93d" stroke="${LINE}" stroke-width="2.2"/><text y="5" font-size="14" font-weight="800" text-anchor="middle" fill="#5a3410" stroke="none">${text}</text></g>`;
+function sunny(cells: readonly Cell[], much: number, says?: string): string {
+  if (much <= 1 && !says) return '';
+  const [x, y] = cells.reduce((a, c) => (c[1] < a[1] || (c[1] === a[1] && c[0] > a[0]) ? c : a)), text = says ?? `+${percent(much - 1)}`, wide = text.length * 8 + 12;
+  return `<g class="sunny" transform="translate(${(x + 1) * Q - wide / 2 * (says ? 0.8 : 1) + 3} ${y * Q + 5})${says ? ' scale(.8)' : ''}"><path d="${Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2; return `M${(Math.cos(a) * (wide / 2 + 1)).toFixed(1)} ${(Math.sin(a) * 11).toFixed(1)}L${(Math.cos(a) * (wide / 2 + 5)).toFixed(1)} ${(Math.sin(a) * 15).toFixed(1)}`; }).join('')}" stroke="#ffc93d" stroke-width="4" stroke-linecap="round"/><rect x="${-wide / 2}" y="-10" width="${wide}" height="20" rx="10" fill="#ffc93d" stroke="${LINE}" stroke-width="2.2"/><text y="5" font-size="14" font-weight="800" text-anchor="middle" fill="#5a3410" stroke="none">${text}</text></g>`;
 }
 /** Over a patch that something else stops. */
 /** Spirit energy on its way: light in its color that runs along the edge of all that is connected to the pendant, and over from one to the next. A chain without energy has the same line, but pale. Whatever has an element has the light of that instead, also without a pendant, so that people see how far it goes. */
@@ -826,7 +827,8 @@ export const patchwork: StartScreen = app => {
       TOUCH.on ? shown.pieces.map(p => pointing(p.item, cellsOf(p)[0]!, p.turn, false)) : does_.arrows.filter(a => !isMet(a, does_.arrows)).map(a => arrow(a, (a.state === 'on' && joins.moves.get(edgeOf(a.x, a.y, a.way))) || 0)),
       shown.pieces.map((_, id) => pips(id)).join(''),
       crossed(does_, dudsOn(shown, does_)),
-      shown.pieces.map((p, id) => sunny(cellsOf(p), does_.likes.get(id)?.adds ? 1 : Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)),
+      shown.pieces.map((p, id) => sunny(cellsOf(p), IDEAS.on && !wornIn(p.item) ? 1 : does_.likes.get(id)?.adds ? 1 : Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)),
+      IDEAS.on ? [...strengthsOn(does_)].map(([id, much]): [number, string] => [id, [Math.abs(much - 1) > 0.005 ? percent(much) : '', does_.chains.some(l => l.from === id && l.twice) ? '×2' : ''].filter(Boolean).join(' ')]).filter(([id, text]) => text && shown.pieces[id]!.item !== 'pinwheel').map(([id, text]) => sunny(cellsOf(shown.pieces[id]!), 1, text)) : '',
       liking.stitches, liking.badges,
       [...does_.levels].map(([id, level]) => { const of = does_.currents.find(c => c.to === id)?.element; return of ? levelMark(cellsOf(shown.pieces[id]!), level, of, !!wornIn(shown.pieces[id]!.item), grips.map(c => handleOf(shown, c))) : ''; }),
       chainNumbers(shown.pieces, does_),
