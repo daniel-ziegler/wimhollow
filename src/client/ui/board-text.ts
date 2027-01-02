@@ -15,7 +15,7 @@ import { ENERGIES, ENERGY_PATCHES, holdsOf, RELEASES } from '../../rules/spirit'
 import { ELEMENTALS } from '../../rules/elementals';
 import { DAISY, isDry, cellsOf, elementOf, type Element, isElemental, levelPower, pieceOf, type Sewn, within, WAYS, work, wornIn, wornOn, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { numbersOf, plain } from './numbers';
-import { inOne, lower, partText, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why } from './effect';
+import { inOne, lessOf, lower, partText, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why } from './effect';
 import { attachedEffects, kindledEffect, pricksEffect, bothOf, isKind, patchEffects, placeIn, wants } from './effects';
 import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
@@ -67,9 +67,9 @@ function factsOf(piece: SlotBuild): Fact[] {
   if (piece.brims) add('brims', signed(piece.brims), '', `${STATS[bothOf(piece)]} ${PLENTY}`);
   if (piece.drinks) add('drinks', `+${tenth(piece.drinks)}`, '', NAMES.drinks);
   if (piece.plates) add('plates', part(Math.min(TOUGH.plates.least, piece.plates)), '', lower(NAMES.plates));
-  if (piece.dares) add('dares', `+${tenth(piece.dares)}`, '', NAMES.dares);
+  if (piece.dares) add('dares', `−${lessOf(piece.dares)}`, '', NAMES.dares);
   if (piece.finishes) facts.push(factOf('finishes', { ...more('damage', piece.finishes), if: { below: KEEN.low } }));
-  if (isShield(piece.item)) { const { health, armor } = givesOf(piece.item); add('health', `+${health}`, `+${health}`, STATS.health); add('armor', `+${armor}`, `+${armor}`, STATS.armor); }
+  if (isShield(piece.item)) { const { health, armor } = givesOf(piece.item); add('health', `+${health}`, `+${health}`, STATS.health); add('armor', `−${lessOf(armor)}`, `−${lessOf(armor)}`, STATS.hits); }
   if (grudge !== 1 || isShield(piece.item)) { const own = ownGrudge(piece.item); add('grudge', signed(grudge - 1), own === 1 ? '' : signed(own - 1), STATS.grudge, grudge < own); }
   return facts;
 }
@@ -79,7 +79,7 @@ export const NAMES = {
   health: upper(STATS.health), armor: STATS.armor, damage: upper(STATS.damage), jumps: 'Lightning jumps', healing: upper(STATS.healing), wait: upper(STATS.cooldown), speed: STATS.speed, dashes: 'Dashes in a row', range: upper(STATS.range), efficacy: STATS.efficacy, grudge: STATS.grudge, steals: STATS.steal, crits: STATS.crit, taken: upper(STATS.taken),
   finales: `Extra ${WHENS.finisher}s`, opens: 'First hit after a dash', mirrors: 'Ghost that repeats each hit', finishes: `${upper(STATS.damage)} below ${part(KEEN.low)} health`,
   pricks: upper(STATS.hits), burn: upper(STATS.burn), energy: upper(STATS.holds), gains: STATS.flow, bleeds: `Health per missing ${STATS.energy}`, brims: upper(PLENTY), drinks: `${STATS.energy} per ${lower(WHENS.dash_hit)}`,
-  plates: 'Off one hit per plate', dares: `${STATS.armor} after a ${lower(WHENS.dash_hit)}`, clings: `${STATS.armor} per enemy close by`, knits: `${STATS.health} a second in a fight`,
+  plates: 'Off one hit per plate', dares: `${upper(STATS.hits)} after a ${lower(WHENS.dash_hit)}`, clings: `${upper(STATS.hits)} with ${TOUGH.burrs.most} enemies close by`, knits: `${STATS.health} a second in a fight`,
 } as const;
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort as keyof typeof NAMES]}</dt><dd>${f.changed ? `${f.was && f.sort !== 'wait' ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');
@@ -269,7 +269,7 @@ export function sumOf(board: Board): Sum {
   if (knits) whole.push({ sort: 'knits', value: `+${tenth(knits)}`, word: NAMES.knits, changed: true, worse: false, was: '' });
   if (pricks) whole.push({ sort: 'pricks', value: signed(pricks), word: STATS.hits, changed: true, worse: true });
   if (guards) whole.push(factOf('guards', more('taken', -Math.min(SHELTER.most, guards))));
-  if (clings) whole.push({ sort: 'clings', value: `+${tenth(clings)}`, word: `${STATS.armor} per enemy close by`, changed: true, worse: false, was: '' });
+  if (clings) whole.push({ sort: 'clings', value: `−${lessOf(clings * TOUGH.burrs.most)}`, word: lower(NAMES.clings), changed: true, worse: false, was: '' });
   return { slots: WEAR_SLOTS.flatMap(slot => { const piece = slots[slot]; return piece ? [{ slot, item: piece.item, facts: factsOf(piece) }] : []; }), whole };
 }
 const said = ({ value, word }: Fact) => `${value} ${word}`;

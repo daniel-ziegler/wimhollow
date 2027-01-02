@@ -50,10 +50,8 @@ import { leadCard } from './lead-card';
 import { pickCard } from './pick-card';
 import { strengthCard } from './strength-card';
 import { inGroups, MANY, ROLE_ROW, type Role } from '../patch-groups';
-import { ROLES } from '../../../rules/first-role';
-import { hasBegun, roleOf } from '../../first-role';
 import { BORDERS, widthsOf } from './patchwork-widths';
-import { appears, auras, back, bridge, connector, edgeLit, LAYERS, GROUND, halo, LINE, linen, MOTES, picks, seam, veil, type Helps } from './patchwork-cloth';
+import { appears, auras, back, bridge, connector, edgeLit, LAYERS, GROUND, halo, LINE, linen, MOTES, picks, seam, torn, veil, type Helps } from './patchwork-cloth';
 import { allOf, clothAt, clothsOf, clusterAt, framed, handleOf, inGroup, joined, placeGroup, toggled } from './patchwork-group';
 import { mostLogical, OTHERWISE, SNAP, type Spot as Near } from './patchwork-snap';
 import { backAgain, between, fliers, SWAPS, play, showWay, swapMark, swapped, swapWays, type Swap } from './patchwork-swap';
@@ -71,7 +69,7 @@ const NUDGE = 2.3;
 /** Whether a piece looks the same whichever way it lies: one square or four, without an arrow. */
 /** A gray arrow whose way is taken by one that works and comes from there. It would lie on top of that one, and nothing could go against it anyway. */
 const isMet = (a: Shown, all: readonly Shown[]) => a.state === 'off' && !a.back && all.some(b => b.state === 'on' && !b.back && b.way === (a.way + 2) % 4 && b.x === a.x + WAYS[a.way]![0] && b.y === a.y + WAYS[a.way]![1]);
-const isEven = (item: ItemId) => { const { cells, arrows } = pieceOf(item)!; return !arrows.length && zoneOf(item)?.shape !== 'line' && (cells.length === 1 || cells.length === 4 && cells.every(([x, y]) => x < 2 && y < 2)); };
+const isEven = (item: ItemId) => { const { cells, arrows, points } = pieceOf(item)!; return !points && !arrows.length && zoneOf(item)?.shape !== 'line' && (cells.length === 1 || cells.length === 4 && cells.every(([x, y]) => x < 2 && y < 2)); };
 /** How far a press moves before it is a drag, in pixels. With the mouse, what is pressed is lifted at once and follows from the first pixel on. This is only how far a click may slip and still be a click. */
 const DRAG = 7, SLIPS = 4;
 const INK = '#1d1830';
@@ -126,6 +124,8 @@ function arrow({ x, y, way, state, element, back, from, to }: Pick<Shown, 'x' | 
   const [dx, dy] = WAYS[way]!, cx = (x + 0.5 + dx * 0.44) * Q + dx * into, cy = (y + 0.5 + dy * 0.44) * Q + dy * into, fill = state === 'on' ? (element ? ELEMENT_COLORS[element] : '#ffc93d') : '#a9a493';
   return `<g transform="translate(${cx} ${cy}) rotate(${way * 90})${small}" ${from === undefined ? '' : `data-arrow="${from}" data-to="${to ?? ''}"`} class="arrow ${state}"><path d="M-7 -11 L10 0 L-7 11 Z" fill="${fill}" stroke="${LINE}" stroke-width="2.6" stroke-linejoin="round"/></g>`;
 }
+/** For one that points: where it helps, and its other sides, where it harms. */
+const pointing = (item: ItemId, [x, y]: Cell, turn: number, sides = true): string => (pieceOf(item)!.points ? [0, ...(sides ? [1, 2, 3] : [])].map(way => arrow({ x, y, way: (way + turn) % 4, state: 'on', element: null, ...(way && { back: 'pays' as const }) })).join('') : '');
 /** To the middle of the seam that an arrow crosses, with the piece it points at to the right. */
 const over = ({ x, y, way }: Pick<Shown, 'x' | 'y' | 'way'>) => { const [dx, dy] = WAYS[way]!; return `translate(${(x + 0.5 + dx * 0.5) * Q} ${(y + 0.5 + dy * 0.5) * Q}) rotate(${way * 90})`; };
 /** Which way it is turned over: more grudge or less. */
@@ -211,13 +211,13 @@ const plainBack = (item: ItemId, cells: readonly Cell[], thick = 1) => (isWire(i
 /** A piece by itself, for the pieces beside the board. */
 function alone(item: ItemId, turn = 0, over = false, least = 2): string {
   const placed: Placed = { item, x: 0, y: 0, turn, ...(over && { over: true as const }) }, cells = cellsOf(placed), wide = Math.max(...cells.map(c => c[0])) + 1, tall = Math.max(...cells.map(c => c[1])) + 1, size = Math.max(wide, tall, least), places = loopsAlone(placed);
-  const free = pieceOf(item)!.arrows.map(([cell, way]) => { const [x, y] = cells[cell]!; return arrow({ x, y, way: (way + turn) % 4, state: 'on', element: pieceOf(item)!.turns ?? null }); }).join('') + behind(item, cells, turn), like = likeOf(item), [bx, by] = cornerOf(cells), badge = like ? likeBadge({ like, by: [], adds: 0 }, (bx + 1) * Q - 2, (by + 1) * Q - 2, 1) : '';
+  const free = pieceOf(item)!.arrows.map(([cell, way]) => { const [x, y] = cells[cell]!; return arrow({ x, y, way: (way + turn) % 4, state: 'on', element: pieceOf(item)!.turns ?? null }); }).join('') + behind(item, cells, turn) + pointing(item, cells[0]!, turn), like = likeOf(item), [bx, by] = cornerOf(cells), badge = like ? likeBadge({ like, by: [], adds: 0 }, (bx + 1) * Q - 2, (by + 1) * Q - 2, 1) : '';
   return `<svg viewBox="${(wide - size) / 2 * Q - 4} ${(tall - size) / 2 * Q - 4} ${size * Q + 8} ${size * Q + 8}" aria-hidden="true">${places.below}${plainBack(item, cells, Math.min(size / 1.25, 2))}${art(placed)}${side(placed)}${free}${places.over}${badge}</svg>`;
 }
 /** A piece as it hangs at the pointer, as large as on the board. hangs: the square of it that the pointer has. */
 function hanging(item: ItemId, turn: number, over: boolean, hangs: number): string {
   const placed: Placed = { item, x: 0, y: 0, turn, ...(over && { over: true as const }) }, cells = cellsOf(placed), [x, y] = cells[hangs]!, places = loopsAlone(placed);
-  const arrows = pieceOf(item)!.arrows.map(([cell, way]) => { const [ax, ay] = cells[cell]!; return arrow({ x: ax, y: ay, way: (way + turn) % 4, state: 'on', element: pieceOf(item)!.turns ?? null }); }).join('') + behind(item, cells, turn);
+  const arrows = pieceOf(item)!.arrows.map(([cell, way]) => { const [ax, ay] = cells[cell]!; return arrow({ x: ax, y: ay, way: (way + turn) % 4, state: 'on', element: pieceOf(item)!.turns ?? null }); }).join('') + behind(item, cells, turn) + pointing(item, cells[0]!, turn);
   return `<svg viewBox="${(x - 0.5) * Q} ${(y - 0.5) * Q} ${Q * 2} ${Q * 2}">${places.below}${plainBack(item, cells)}${art(placed)}${side(placed)}${arrows}${places.over}<g class="cant">${verdict(cells, 'no')}</g></svg>`;
 }
 /** The square closest to the middle of a piece, by which it hangs when it comes from the list. */
@@ -233,6 +233,7 @@ function shapeOf(item: ItemId): string | null {
   const placed: Placed = { item, x: 3, y: 3, turn: 0 }, cells = cellsOf(placed), zone = info.sewn && 'spread' in info.sewn ? null : zoneOf(item), own = new Set(cells.map(c => keyOf(...c)));
   const arrows = info.arrows.map(([cell, way]) => ({ x: cells[cell]![0], y: cells[cell]![1], way, tone: 'gains' as Tone })), rear = behindOf(item);
   if (rear) arrows.push({ x: cells[0]![0], y: cells[0]![1], ...rear });
+  if (info.points) arrows.push(...[0, 1, 2, 3].map(way => ({ x: cells[0]![0], y: cells[0]![1], way, tone: way ? 'pays' as const : 'gains' as const })));
   if (!arrows.length && !zone) return null;
   const reach = (zone ? squaresOf(placed, zone) : []).filter(c => !own.has(keyOf(...c))), at = (a: { x: number; y: number; way: number }): Cell => [a.x + WAYS[a.way]![0], a.y + WAYS[a.way]![1]];
   const all = [...cells, ...reach, ...arrows.map(at)], left = Math.min(...all.map(c => c[0])), top = Math.min(...all.map(c => c[1])), wide = Math.max(...all.map(c => c[0])) - left + 1, tall = Math.max(...all.map(c => c[1])) - top + 1;
@@ -813,14 +814,14 @@ export const patchwork: StartScreen = app => {
     const liking = likings(shown.pieces, does_);
     const lines = above.is.draw(([
       yes,
-      does_.arrows.map(a => { const from = shown.pieces[a.from]!, beside = a.state === 'on' && next(a); return beside && !(battery?.pieces.includes(a.from) && battery.pieces.includes(shown.pieces.indexOf(beside))) ? `<g class="seam" data-seam="${a.from} ${shown.pieces.indexOf(beside)}" transform="${over(a)}">${seam(helps(from, a.from), wornIn(from.item), wornIn(beside.item))}</g>` : ''; }),
+      does_.arrows.map(a => { const from = shown.pieces[a.from]!, beside = a.state === 'on' && next(a); return beside && !(battery?.pieces.includes(a.from) && battery.pieces.includes(shown.pieces.indexOf(beside))) ? `<g class="seam" data-seam="${a.from} ${shown.pieces.indexOf(beside)}" transform="${over(a)}">${a.hurts ? torn() : seam(helps(from, a.from), wornIn(from.item), wornIn(beside.item))}</g>` : ''; }),
       battery ? batteryOver(shown.pieces, battery) + [...charged].map(id => side(shown.pieces[id]!)).join('') : '',
       does_.areas.map(a => areaOf(shown.pieces[a.from]!, a, shown.pieces)),
       // The arrows lie on top of the light, so that people still see which way a chain goes.
       currents(shown.pieces, does_),
       connectors(does_, shown.pieces),
       joins.over,
-      TOUCH.on ? [] : does_.arrows.filter(a => !isMet(a, does_.arrows)).map(a => arrow(a, (a.state === 'on' && joins.moves.get(edgeOf(a.x, a.y, a.way))) || 0)),
+      TOUCH.on ? shown.pieces.map(p => pointing(p.item, cellsOf(p)[0]!, p.turn, false)) : does_.arrows.filter(a => !isMet(a, does_.arrows)).map(a => arrow(a, (a.state === 'on' && joins.moves.get(edgeOf(a.x, a.y, a.way))) || 0)),
       shown.pieces.map((_, id) => pips(id)).join(''),
       crossed(does_, dudsOn(shown, does_)),
       shown.pieces.map((p, id) => sunny(cellsOf(p), does_.likes.get(id)?.adds ? 1 : Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)),
@@ -918,7 +919,7 @@ export const patchwork: StartScreen = app => {
   }
   /** Gear that stands first in the list while the window is open: what is new, and what begins the way of fighting that you picked. Otherwise it would be at the very end, below all patches. */
   let firsts = new Set<ItemId>(), opens = false;
-  const findFirsts = () => { const role = roleOf(game), begins = role && !hasBegun(game) ? ROLES[role].item : null; firsts = new Set(spare().flatMap(({ item }) => (wornIn(item) && (item === begins || newItems.has(item)) ? [item] : []))); };
+  const findFirsts = () => { firsts = new Set(spare().flatMap(({ item }) => (wornIn(item) && newItems.has(item) ? [item] : []))); };
   /** The board is still being sewn on, until then. */
   let sewnAt = 0;
   function showHow(first: NonNullable<ReturnType<typeof firstPatch>>) {

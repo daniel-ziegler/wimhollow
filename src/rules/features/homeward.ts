@@ -1,5 +1,5 @@
-// The Homeward Button, which people get from Ondalo: whoever stands still for a while goes home. Not in a fight, and a hit or a step stops it. Tobias asked for that.
-// Everyone chooses on the map where their own home is, once and for nothing. To change it later they pay Ondalo, so that nobody travels wherever they like with it. Becca asked for that. Where people wake up after a defeat is another thing, see revive.ts.
+// The Homeward Button, which people get from the old spirit on its stump once they have built a home, and on older land from Ondalo: whoever stands still for a while goes home. Not in a fight, and a hit or a step stops it. Tobias asked for that.
+// Everyone chooses on the map where their own home is, once and for nothing. To change it later they pay whoever sold it, so that nobody travels wherever they like with it. Becca asked for that. Where people wake up after a defeat is another thing, see revive.ts.
 import type { Adventure } from '../adventure';
 import type { Items } from '../items';
 import type { Land } from '../land';
@@ -14,7 +14,7 @@ import { hasSeen } from './map';
 import { isMistCleared } from './mist';
 import { homeAt } from './revive';
 import { bring, isRider } from './riding';
-import { besideTrader } from './trader';
+import { besideHomeSeller } from './trader';
 
 /** goes: how long it takes, which Tobias wants to be 3 seconds. The moments of how it looks are in `T` of client/view/features/homeward.ts. stands: how long people have to come to a stop, because their last steps arrive late. reins: the same for whoever rides, because a mount at a run takes longer. All in milliseconds. still: whoever moves farther than this many tiles after that has walked away. */
 export const HOMEWARD = { goes: 3000, stands: 400, reins: 1800, still: 0.25 } as const;
@@ -28,7 +28,7 @@ export interface HomewardNews { who?: number; goes?: true; stopped?: Stopped; ho
 type Spot = { x: number; z: number };
 /** Why a home can't be somewhere. */
 export type Unfit = 'unseen' | 'solid' | 'closed' | 'boss' | 'enemies' | 'puzzle';
-/** What Ondalo wants for another home: things that people can always get more of. */
+/** What another home costs: things that people can always get more of. */
 export const MOVES = { glow_gem: 5, branch: 10 } as const satisfies Items;
 /** In tiles: how far from the place that they chose people may arrive, because a map is small and people build. How far a home is from a boss, and from where enemies live. */
 const NEARBY = 9, BOSS = 24, DEN = 7;
@@ -116,7 +116,7 @@ export const homeward: Feature = {
       }
     }
   },
-  /** go: true begins, false stops. tries: { x, z } asks about a place on the map, and home: { x, z } makes it theirs. moves: they have a home and pay Ondalo for another. all: their map shows the whole land, which only the team's worlds allow. */
+  /** go: true begins, false stops. tries: { x, z } asks about a place on the map, and home: { x, z } makes it theirs. moves: they have a home and pay for another, beside whoever sells the button. all: their map shows the whole land, which only the team's worlds allow. */
   ask(adventure, player, { go, tries, home, moves, all: whole }) {
     const every = whole === true && adventure.testing;
     if (isSpot(tries) && has(adventure, player)) { const found = homeNear(adventure, player, tries, every); tell(adventure, player, { tried: found }); return; }
@@ -125,7 +125,7 @@ export const homeward: Feature = {
       // Asking twice never pays twice.
       if ((was !== null) !== (moves === true) || (was && far(was, home) < 0.01)) return;
       if (typeof found === 'string') { tell(adventure, player, { tried: found }); return; }
-      if (was && (!besideTrader(adventure, player) || !adventure.take(player, MOVES))) return;
+      if (was && (!besideHomeSeller(adventure, player) || !adventure.take(player, MOVES))) return;
       adventure.remember(noteOf(adventure, player), { ...found });
       tell(adventure, player, { place: found, new: true });
       return;

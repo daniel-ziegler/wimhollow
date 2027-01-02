@@ -10,6 +10,7 @@ import { round } from '../numbers';
 import type { Player } from '../world';
 import { hurry, setOffBy } from './between';
 import { lend, showSweeps } from './buckle';
+import { jumpOn } from './jumps';
 import { acted, buildOf, USED } from './build';
 import { enemiesNear, harm, HURT, isDown, KILLED, STRUCK, type Foe, type Struck } from './combat';
 import { strike, type Through } from './echoes';
@@ -73,6 +74,9 @@ function burst(adventure: Adventure, player: Player, power: number, own: readonl
   showSweeps(adventure, { by: player.id, x: at.x, z: at.z, dir: player.facing, reach: CHAIN.burst.reach, arc: Math.PI, heals: false, pops: true }, elements);
   const found = enemiesNear(adventure, at, CHAIN.burst.reach);
   for (const who of found) harm(adventure, player, who, damage);
+  const jumped = new Set(found.flatMap(who => jumpOn(adventure, player, who, damage, 'pod') ?? []));
+  // Each gets a small burst of its own.
+  for (const to of jumped) showSweeps(adventure, { by: player.id, x: to.x, z: to.z, dir: player.facing, reach: 0.9, arc: Math.PI, heals: false }, elements);
   addAll(adventure, player, elements, found, damage, power, might);
 }
 /** The Echo Shell: the last hit of their main hand once more, on whoever felt it. */

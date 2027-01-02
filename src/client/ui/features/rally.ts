@@ -1,5 +1,7 @@
 // The great horn at a camp: E blows it, and everyone else gets a card with a button that takes them there. The rules are in rules/features/rally.ts.
 import { type Call, CALLS, HORN_REACH, type RallyNews } from '../../../rules/features/rally';
+import { campsGive } from '../../../rules/features/camp-grounds/treasures';
+import { CAMPS_HERE } from '../item-effects';
 import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
 import { RALLIES } from '../../rallies';
@@ -47,7 +49,7 @@ export const rally: StartScreen = app => {
     return best && { thing: best, far: near };
   };
   return {
-    welcome() { hide(); RALLIES.forget(); },
+    welcome() { hide(); RALLIES.forget(); CAMPS_HERE.on = campsGive(app.game.land.map); },
     news(news) {
       const heard = news as RallyNews;
       if ('blown' in heard) {

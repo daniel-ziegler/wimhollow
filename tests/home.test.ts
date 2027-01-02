@@ -1,10 +1,12 @@
-// Choosing a home for the Homeward Button: nobody can be stranded there or get past a closed way with it, the first choice is free and only once, and another one is paid once, at Ondalo's.
+// Choosing a home for the Homeward Button: nobody can be stranded there or get past a closed way with it, the first choice is free and only once, and another one is paid once, beside whoever sells the button.
 import { expect, it } from 'vitest';
 import { westBy } from '../src/rules/moved';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { chosenHome, homeNear, HOMEWARD, isShutOff, MOVES } from '../src/rules/features/homeward';
 import { FEATURES } from '../src/rules/features';
 import { clearMist } from '../src/rules/features/mist';
+import { setSpiritStage } from '../src/rules/features/stump-spirit-stage';
+import { SPIRIT_AT } from '../src/rules/stump-spirit';
 import { traderSpot } from '../src/rules/features/trader';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { fromMarket } from '../src/rules/market';
@@ -43,7 +45,7 @@ it('is only where people can stand and walk to everything else, and never behind
   expect(homes.filter(home => ![0, 0.5].some(a => [0, 0.5].some(b => reached.has(name(Math.floor(home.x * 2) / 2 + a, Math.floor(home.z * 2) / 2 + b)))))).toEqual([]);
 }, 120_000);
 
-it('is chosen once for nothing, and then paid for once, beside Ondalo', () => {
+it('is chosen once for nothing, and then paid for once, beside the old spirit', () => {
   const { adventure, ada, ask, wait } = begin(), start = map.spawn, spot = homeNear(adventure, ada, { x: at.x + 6, z: at.z }, true), other = homeNear(adventure, ada, { x: at.x + 14, z: at.z - 8 }, true);
   if (typeof spot === 'string' || typeof other === 'string') throw new Error('No room on the beach');
   ask({ home: spot, all: true }); expect(chosenHome(adventure, ada)).toBeNull();
@@ -55,6 +57,7 @@ it('is chosen once for nothing, and then paid for once, beside Ondalo', () => {
   ask({ home: spot, all: true }); ask({ home: other, all: true }); expect(chosenHome(adventure, ada)).toEqual(spot);
   adventure.moveTo(ada, start.x, start.z); ask({ home: other, moves: true, all: true }); expect(chosenHome(adventure, ada)).toEqual(spot);
   ask({ go: true }); wait(HOMEWARD.goes + 200); expect(Math.hypot(ada.x - spot.x, ada.z - spot.z)).toBeLessThan(1);
-  adventure.moveTo(ada, at.x + 2, at.z); ask({ home: other, moves: true, all: true }); ask({ home: other, moves: true, all: true });
+  adventure.moveTo(ada, at.x + 2, at.z); ask({ home: other, moves: true, all: true }); expect(chosenHome(adventure, ada)).toEqual(spot);
+  setSpiritStage(adventure, ada, 'done'); adventure.moveTo(ada, SPIRIT_AT.x + 2.8, SPIRIT_AT.z + 2.8); ask({ home: other, moves: true, all: true }); ask({ home: other, moves: true, all: true });
   expect(chosenHome(adventure, ada)).toEqual(other); expect(adventure.bag(ada)).toMatchObject({ glow_gem: 20 - MOVES.glow_gem, branch: 40 - MOVES.branch });
 });

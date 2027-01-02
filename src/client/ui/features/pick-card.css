@@ -36,3 +36,5 @@
   #hud #bag .patchwork .picks [data-pick] { width: 2.6rem; height: 2.6rem; }
 }
 @container pane (max-height: 500px) and (min-aspect-ratio: 6/5) { .patchwork .picks :is(.how, .what, .sort small) { display: none; } }
+/* The patch's own tooltip, on the paper that its colors are made for. */
+.patchwork .picks .words { margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: #fbf3de; color: var(--ink); font-size: 13px; }

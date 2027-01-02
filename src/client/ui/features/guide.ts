@@ -26,7 +26,7 @@ const MOMENTS: readonly Moment[] = [
   // The first puzzle, down the path.
   { steps: ['puzzle'], near: 11, at: () => FENCINGS.find(f => f.garden.lesson)?.garden, wide: 21, deep: 15, between: true, lasts: 2600, pace: 600 },
   // The old ruin.
-  { steps: ['puzzle', 'bench', 'axe', 'wood', 'tablet'], near: 11, at: ruin, wide: 21, deep: 15, between: true, lasts: 2600, pace: 600 },
+  { steps: ['puzzle', 'bench', 'axe', 'wood', 'pick'], near: 11, at: ruin, wide: 21, deep: 15, between: true, lasts: 2600, pace: 600 },
   // The open ground at the end of the forest path, with the next puzzle.
   { steps: ['garden2'], near: 14, at: () => FENCINGS.find(f => f.garden.id === 'pen')?.garden, wide: 21, deep: 15, lasts: 2600, pace: 600 },
   // Silk between the trees, in the last sun.
@@ -44,10 +44,10 @@ export const guide: StartScreen = app => {
   let step: GuideStep | null = null, mine: Look | null = null, over = 0, until = 0;
   const end = () => { if (mine && app.looking === mine) app.look(null); mine = null; };
   return {
-    welcome() { end(); firstRoom.outline = firstRoom.room = null; },
+    welcome() { end(); firstRoom.outline = firstRoom.home = null; },
     news(news) {
-      const { outline = null, room = null } = news as GuideNews, was = step;
-      ({ step } = news as GuideNews); Object.assign(firstRoom, { outline, room });
+      const { outline = null, home = null } = news as GuideNews, was = step;
+      ({ step } = news as GuideNews); Object.assign(firstRoom, { outline, home });
       if (game.intro && step && step !== was) companionOf(game).begins(step);
     },
     frame(now, elapsedMs) {

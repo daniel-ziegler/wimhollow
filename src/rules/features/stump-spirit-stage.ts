@@ -19,5 +19,9 @@ export function giveSoup(adventure: Adventure, player: Player) {
 /** From how far away people can talk to it and buy from it, from the middle of its stump, in tiles, with some room for a message that comes late. */
 export const SPIRIT_NEAR = 8;
 export const isAtSpirit = (adventure: Adventure, player: Player) => adventure.thingsOf('stump_spirit').some(at => far(at, player) <= SPIRIT_NEAR);
+const homeNote = (adventure: Adventure, player: Player) => `home-built:${adventure.key(player)}`;
+/** Whether they have built a home once: a room with a floor, walls and a door. From then on it sells them the Homeward Button. features/houses.ts finds out. */
+export const hasBuiltHome = (adventure: Adventure, player: Player) => adventure.recall(homeNote(adventure, player)) === true;
+export const builtHome = (adventure: Adventure, player: Player) => { adventure.remember(homeNote(adventure, player), true); };
 /** Whether they are there and it trades with them. */
 export const besideSpirit = (adventure: Adventure, player: Player) => spiritStage(adventure, player) === 'done' && isAtSpirit(adventure, player);

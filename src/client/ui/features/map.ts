@@ -1,7 +1,7 @@
 // The small map at the top left, and the arrows to friends who are close but outside your screen. M or a tap makes the map big, and M, Escape, the X or a click beside it small again.
 // Both zoom with + and −, the scroll wheel and two fingers. The big one can be dragged, and zooms out until all of the land is on it, also where nobody has been: there it shows only its shape (map-share.ts).
 // On a computer the big one is a window: its edges and corners change its size, and the sign at its top moves it.
-import { hardMarks } from '../hard-marks';
+import { hardMarks, treasureSign } from '../hard-marks';
 import { isFor } from '../../keys';
 import { floorParts, outlineOf, withBelow } from '../../../rules/floor-parts';
 import { CURVE, formOf, pathOf } from '../../../rules/wall-forms';
@@ -46,6 +46,8 @@ import { side, type StartScreen } from './screen';
 
 /** An arrow points to a friend who is up to this many tiles away. It goes once they are `more` further, so that it doesn't flicker. */
 export const CLOSE = { far: 40, more: 3 } as const;
+/** Where the arrows to friends are right now, so that no other sign at the edge lies on one. */
+export const FRIENDS_AT: { x: number; y: number }[] = [];
 /** How many tiles fit across the small map, and at least across the big one. */
 const ACROSS = 58, BIG_ACROSS = 60;
 /** How far the small map zooms, against how it starts, and how many points a tile gets at most on the big one. */
@@ -279,7 +281,7 @@ export const map: StartScreen = app => {
     shown.forEach(({ place, x, y, wide }, i) => {
       const spot = (names.children[i] ?? names.appendChild(document.createElement('i'))) as HTMLElement, at = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
       const tip = `place: ${place.name} ${place.line ?? ''}`;
-      if (!MORE_TIPS.has(tip)) MORE_TIPS.set(tip, () => `<div class="tip-text"><h2>${place.name}</h2>${place.camp ? hardMarks(place.camp) : ''}${place.line ? `<p>${place.line}</p>` : ''}</div>`);
+      if (!MORE_TIPS.has(tip)) MORE_TIPS.set(tip, () => `<div class="tip-text"><h2>${place.name}</h2>${place.camp ? hardMarks(place.camp) + treasureSign(place.camp) : ''}${place.line ? `<p>${place.line}</p>` : ''}</div>`);
       if (spot.dataset.tip !== tip) spot.dataset.tip = tip;
       if (spot.dataset.go !== place.go) { if (place.go) spot.dataset.go = place.go; else delete spot.dataset.go; }
       if (spot.dataset.track !== place.track) { if (place.track) spot.dataset.track = place.track; else delete spot.dataset.track; }
@@ -542,6 +544,7 @@ export const map: StartScreen = app => {
   /** Puts an arrow at the edge of the screen for each friend who is close and outside it. */
   function point() {
     const me = game.me;
+    FRIENDS_AT.length = 0;
     if (!me) return;
     let from: { x: number; y: number } | null = null;
     const placed: { x: number; y: number; name: HTMLElement; says: string; more: number }[] = [], fights = inFight(), away = (p: Person) => Math.hypot(p.shown.x - me.shown.x, p.shown.z - me.shown.z);
@@ -571,6 +574,7 @@ export const map: StartScreen = app => {
       arrow.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -50%)`;
       (arrow.firstChild as SVGElement).style.transform = `rotate(${Math.atan2(x, -y).toFixed(3)}rad)`;
     }
+    FRIENDS_AT.push(...placed);
     for (const { name, says, more } of placed) { const text = more ? `${says} +${more}` : says; if (name.textContent !== text) name.textContent = text; }
     for (const [id, arrow] of arrows) if (!game.people.has(id)) { arrow.remove(); arrows.delete(id); }
   }

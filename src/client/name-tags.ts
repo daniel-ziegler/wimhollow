@@ -1,4 +1,4 @@
-// The name over a friend's head: cream letters over a bit of thread in the color of their cloak, without a box behind them. Your own doesn't show. People turn them off in the menu (ui/menu.ts).
+// The name over a friend's head: cream letters whose dark outline has a little of their cloak's color, without a box behind them. Your own doesn't show. People turn them off in the menu (ui/menu.ts).
 // In a fight the fight comes first: names get faint, and one that would lie over you, over a health bar or over another name goes away until there is room again. Outside, names that meet move up instead.
 import { HIGHER, type AllyBar } from './ally-bars';
 import { inFight } from './others';
@@ -27,8 +27,6 @@ function calls(id: number, name: string) {
 const APART = 4, STAYS = 2;
 /** You, from the middle of your head: so far to each side, up and down, in points of the screen. */
 const YOU = { half: 30, up: 24, down: 62 };
-const WAY = 'M2 6C10 2 18 2 22 6C25 9.500 17.500 10 20 5.500C23 1.500 32 2.500 40 5';
-const THREAD = `<svg viewBox="0 0 42 11" aria-hidden="true"><path d="${WAY}"/><path d="${WAY}"/></svg>`;
 interface Box { readonly x: number; readonly half: number; readonly top: number; readonly low: number }
 const meets = (a: Box, b: Box, room: number) => Math.abs(a.x - b.x) < a.half + b.half + room && a.top < b.low + room && b.top < a.low + room;
 
@@ -36,7 +34,7 @@ export class NameTag {
   readonly element = document.createElement('b');
   /** Over whose head it is, on the screen. away: it isn't to be seen at all right now. */
   x = 0; y = 0; away = false;
-  private wide = 60; private high = 18; private up = 0; private out = false; private set = false; private soft = false; private over = false;
+  private wide = 60; private high = 18; private up = 0; private out = false; private set = false; private soft = false;
   /** Tells the size without asking the page for it in the middle of a picture. */
   private readonly sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(([e]) => { const box = e?.borderBoxSize[0]; if (box?.inlineSize) { this.wide = box.inlineSize; this.high = box.blockSize; } });
   constructor(private readonly id: number, private readonly name: string, readonly bar: () => AllyBar | null) {
@@ -47,7 +45,7 @@ export class NameTag {
   private cloak = -1;
   /** They can pick another color at any time. */
   dye(cloak: number) { if (cloak !== this.cloak) { this.cloak = cloak; this.element.style.setProperty('--cloak', `#${cloak.toString(16).padStart(6, '0')}`); } }
-  write() { this.element.textContent = calls(this.id, this.name); this.element.insertAdjacentHTML('beforeend', THREAD); }
+  write() { this.element.textContent = calls(this.id, this.name); }
   remove() { all.delete(this); this.sizes?.disconnect(); this.element.remove(); }
 
   /** After the bars have their places. you: where your head is on the screen. */
@@ -62,7 +60,6 @@ export class NameTag {
       if (element.hidden !== tag.away) element.hidden = tag.away;
       if (tag.away) { tag.set = false; continue; }
       const bar = own.get(tag);
-      if (!!bar !== tag.over) { tag.over = !!bar; element.classList.toggle('on-bar', tag.over); }
       let low = bar ? bar.top - 1 : tag.y - HIGHER;
       const box = (): Box => ({ x, half: wide / 2, top: low - high, low });
       let out = false;

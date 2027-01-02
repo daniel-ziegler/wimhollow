@@ -18,7 +18,7 @@ export const puffball: Camp = {
   idea: 'Roll the giant puffball up to the gate. More of you push faster, and enemies push back.',
   name: 'The Rolling Puffball', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'hard',
   line: 'A palisade closes the only way, and no weapon gets through its gate. But a giant puffball lies at the bottom of the road. Stand next to it and it rolls uphill, faster with each of you. Enemies that fight beside it push it back, so some of you push while the others keep them away. Whoever stands in its way is run over. At the gate it bursts, and its dust stuns everyone behind it.',
-  gives: { blue_silk: 4, golden_acorn: 1, moon_moss: 2 },
+  gives: { blue_silk: 4 },
   build(s: OnStage) {
     const lengths = ROAD.slice(1).map(([r, u], i) => Math.hypot(r - ROAD[i]![0], u - ROAD[i]![1])), long = lengths.reduce((a, b) => a + b, 0);
     /** The spot so many tiles along the road. */

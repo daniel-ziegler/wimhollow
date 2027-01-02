@@ -27,7 +27,7 @@ export function groupOf(item: ItemId): Group | null {
   const piece = pieceOf(item);
   if (!piece) return null;
   if (wearOf(item)) return 'gear';
-  if (piece.gifts) { if (piece.gifts.wisp) return 'helps'; if (!piece.gifts.weapon) return 'health'; const main = piece.gifts.weapon?.change ?? {}; return main.quicker || main.bigger ? 'speed' : main.steals || main.plates || main.grudge ? 'health' : 'damage'; }
+  if (piece.gifts) { if (piece.gifts.wisp) return 'helps'; if (!piece.gifts.weapon) return 'health'; const main = piece.gifts.weapon?.change ?? {}; return piece.points || main.quicker || main.bigger ? 'speed' : main.steals || main.plates || main.grudge ? 'health' : 'damage'; }
   const { turns, bends, chain, conducts, health, grows, guards, clings, raises, passes, copies, joins, rooms } = piece, is = changeOf(item), moment = momentOf(item);
   if (chain) return 'chain';
   if (turns || bends || raises) return 'element';

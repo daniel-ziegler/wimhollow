@@ -139,7 +139,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
         if (seen) { const out = wayOut(p, marks.map(m => m.mark)); dx = Math.sin(out); dz = Math.cos(out); flees = true; hurry = marks.some(m => m.mark.shape === 'spot' && isIn(m.mark, p)); }
       } else if (comes && notices(`a${attack}`)) { if (mark) { const to = ahead({ x: 0, z: 0 }, outOf(mark as Mark, p), 2); dx += to.x; dz += to.z; flees = true; } else away(toad?.act === 'smash' ? toad.aim : boss, 2); hurry = true; }
       else if (sweeps && notices(`s${Math.floor(now / 400)}`)) hurry = true;
-      const wanted = bow ? 5.5 : staff ? 5 : toad ? 3.2 : 2.8;
+      const wanted = bow ? 5.5 : staff ? 5 : slots.weapon?.item === 'acorn_shield' ? 1.9 : toad ? 3.2 : 2.8;
       if (!flees) { if (gap > wanted + 0.1) { dx = boss.x - p.x; dz = boss.z - p.z; } else if ((staff || bow) && gap < 4.2) away(boss, 1); }
       const long = Math.hypot(dx, dz);
       if (!b.dash && p.charge >= 1 && now > b.dashAt && hurry) { b.dash = 1; b.dashAt = now + 1000; }

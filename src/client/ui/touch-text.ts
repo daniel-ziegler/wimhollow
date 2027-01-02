@@ -1,17 +1,20 @@
 // What patches say on trial, where they help everything they touch (rules/patch-touch.ts): one short line for each kind of gear, in the words of GIFTS. On the board, lines of gear that a patch doesn't touch are pale, so people see what another place would bring.
 import { ITEMS, type ItemId } from '../../rules/items';
-import { ANYWHERE, CHAINED, GIFTS, TOUCH, type Gifts } from '../../rules/patch-touch';
-import { wornIn, type Board, type Working } from '../../rules/patchwork';
+import { ANYWHERE, CHAINED, GIFTS, POINTS, TOUCH, type Gifts } from '../../rules/patch-touch';
+import { TENDED, wornIn, type Board, type Working } from '../../rules/patchwork';
 import { startOf } from './chain-text';
 import './touch-text.css';
 
-const NAMES: Partial<Record<keyof Gifts, string>> = { wisp: 'Healing Wisp', weapon: 'Weapon', boots: 'Boots', pendant: 'Pendant' };
+const NAMES: Partial<Record<keyof Gifts, string>> = { wisp: 'Healing Wisp', pod: 'Seed Pod', bolt: 'Spirit Bolt', weapon: 'Weapon', boots: 'Boots', pendant: 'Pendant' };
 const line = (name: string, text: string, how: '' | 'costs' | 'waits' = '') => `<p class="touches ${how}"><b>${name}:</b> ${text}</p>`;
+const pct = (n: number) => `${Math.round(n * 100)}%`;
 const listed = (all: readonly string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0] ?? '');
 /** What a patch does, wherever it lies. Null if this rule is off, or has no words of its own for it. */
 export function touchLines(item: ItemId): string | null {
   const gifts = TOUCH.on && GIFTS[item];
   if (!TOUCH.on) return null;
+  const points = POINTS[item];
+  if (points) return `${line('In front', `gear gets ${pct(points.quicker)} faster, and ${pct(points.each)} more for each thing on the other sides`)}${line('Other sides', `gear gets ${pct(points.gear)} slower, patches work only ${pct(points.patch)}`, 'costs')}`;
   if (!gifts) { const says = CHAINED[item] ?? ANYWHERE[item]; return says ? `<p class="touches-all">${says}.</p>${CHAINED[item] && !/^Every|^Each hit/.test(says) ? line('Set off by', 'any gear it touches') : ''}` : null; }
   return `${(Object.entries(gifts) as [keyof Gifts, NonNullable<(typeof gifts)[keyof Gifts]>][]).map(([slot, { says, costs }]) => line(NAMES[slot]!, says, costs ? 'costs' : '')).join('')}${item === 'hot_coal' ? line('Patches', 'those that touch it stop working', 'costs') : ''}`;
 }
@@ -19,9 +22,11 @@ export function touchLines(item: ItemId): string | null {
 export function touchHere(board: Board, id: number, does: Working, brief = false): string | null {
   const item = board.pieces[id]!.item, gifts = TOUCH.on && GIFTS[item], itemAt = (to: number) => board.pieces[to]!.item;
   if (!TOUCH.on || does.off.has(id)) return null;
+  const points = POINTS[item];
+  if (points) return does.arrows.filter(a => a.from === id && a.state === 'on' && a.to !== null).sort((a, b) => +!!a.hurts - +!!b.hurts).map(a => { const to = itemAt(a.to!), slot = wornIn(to), much = slot && does.cores[slot]!.added.find(c => c.from === id)?.change?.quicker; return line(ITEMS[to].name, !a.hurts ? `${gifts && slot && gifts[slot]?.says}, +${pct(much || 0)}` : slot ? `${pct(points.gear)} slower` : `works only ${pct(points.patch)}`, a.hurts ? 'costs' : ''); }).join('') || null;
   const touched = [...new Set(does.arrows.filter(a => a.from === id && a.state === 'on' && a.to !== null).map(a => a.to!))];
   if (gifts) {
-    const slots = new Map(touched.map(to => [itemAt(to) === 'healing_patch' ? 'wisp' : wornIn(itemAt(to)), itemAt(to)]));
+    const slots = new Map<keyof Gifts | null, ItemId>(touched.map(to => [TENDED[itemAt(to) as keyof typeof TENDED] ?? wornIn(itemAt(to)), itemAt(to)]));
     return `${(Object.entries(gifts) as [keyof Gifts, NonNullable<(typeof gifts)[keyof Gifts]>][]).map(([slot, { says, costs }]) => { const on = slots.get(slot); return on ? line(ITEMS[on].name, says, costs ? 'costs' : '') : brief ? '' : line(NAMES[slot]!, says, 'waits'); }).join('')}${item === 'hot_coal' && !brief ? line('Patches', 'those that touch it stop working', 'costs') : ''}`;
   }
   if (!CHAINED[item]) return ANYWHERE[item] ? touchLines(item) : null;
@@ -39,6 +44,6 @@ export function touchingGear(board: Board, id: number, does: Working): string | 
   const slot = TOUCH.on && wornIn(board.pieces[id]!.item);
   if (!slot) return null;
   const by = [...new Set(does.arrows.filter(a => a.to === id && a.state === 'on').map(a => a.from))].filter(from => !does.off.has(from));
-  const rows = by.map(from => { const { item } = board.pieces[from]!, gift = GIFTS[item]?.[slot]; return gift ? line(ITEMS[item].name, gift.says, gift.costs ? 'costs' : '') : CHAINED[item] && does.chains.some(l => l.from === from && l.back === slot) ? line(ITEMS[item].name, `set off by your ${startOf(board.pieces[id]!.item)}`) : ''; });
+  const rows = by.map(from => { const { item } = board.pieces[from]!, gift = GIFTS[item]?.[slot], quicker = POINTS[item] && does.cores[slot]!.added.find(a => a.from === from)?.change?.quicker; return quicker ? line(ITEMS[item].name, `${pct(Math.abs(quicker))} ${quicker > 0 ? 'faster' : 'slower'}`, quicker > 0 ? '' : 'costs') : gift ? line(ITEMS[item].name, gift.says, gift.costs ? 'costs' : '') : CHAINED[item] && does.chains.some(l => l.from === from && l.back === slot) ? line(ITEMS[item].name, `set off by your ${startOf(board.pieces[id]!.item)}`) : ''; });
   return [...new Set(rows)].join('');
 }

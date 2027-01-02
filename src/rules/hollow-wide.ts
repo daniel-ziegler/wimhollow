@@ -7,7 +7,7 @@
 import { listsKnown } from './ahead';
 import { CHUNK, noise, type Wild } from './forest';
 import { FAMILIES, GREEN_TOP, lowParts, ODD_RADIUS, seenFrom, spotAt, TREE_LOOKS, VINE, VINE_WIDE, worn, type Spot } from './hollow';
-import { FAMILIES_BEYOND, VINE_BEYOND } from './hollow-beyond';
+import { BEYOND_FIRST, FAMILIES_BEYOND, VINE_BEYOND } from './hollow-beyond';
 import { seeded, type Scenery, type Tile, type WorldMap } from './map';
 
 /** The middle that everything here is measured from. */
@@ -32,6 +32,10 @@ const VINE_WIDER: typeof VINE = [
   [-27.6, -9.4, -0.6], [-25.8, -9.8, 0.35], [-23.2, -10.6, 0.5], [-20.8, -10.4, 1.9], [-18.2, -9.6, 3.4], [-15.4, -9.4, 3.3], [-12.8, -10, 1.8], [-11, -11, 0.45], [-8.6, -11.4, 0.35], [-6.4, -10.8, 0.6], [-4, -9.8, 2.6],
   [-1, -9, 4.4], [2.2, -8.8, 4.9], [5.4, -9.2, 4.2], [8.2, -10.2, 2.3], [10, -11, 0.5], [12.6, -11.4, 0.35], [15.2, -11, 0.5], [17.6, -10, 1.8], [20.2, -9, 3.2], [22.8, -8.8, 3], [25.2, -9.6, 1.5], [27, -10.4, 0.4], [29.4, -10.6, 0.35], [31.2, -10, -0.6],
 ];
+/** The same where a stone path runs across its left end, on the divided land: it comes out of the ground beside the path. Only the drawing uses this. What stood on the path before keeps its numbers and is taken away when a world starts (features/hollow.ts), so the land keeps its name. */
+const VINE_BY_PATH: typeof VINE = [[-23, -10.6, -0.6], [-22.1, -10.6, 0.35], ...VINE_WIDER.slice(3)];
+/** And the second vine, whose first arch there is a little wider, so that it comes down beside the stone path and not on its edge. */
+const VINE_OVER_PATH: typeof VINE = VINE_BEYOND.map((p, i) => (i === 6 ? [p[0], p[1], 2.7] : i === 7 ? [p[0], p[1], 1.8] : p));
 const ARCHES = [{ right: -16.8, up: -9.5, wide: 5 }, { right: 2, up: -8.9, wide: 8 }, { right: 21.4, up: -8.9, wide: 5 }];
 /** Strange plants, by their number in ODD. */
 const ODD_SPOTS: readonly (readonly [look: number, right: number, up: number, size: number])[] = [
@@ -53,10 +57,12 @@ const BOULDERS: readonly (readonly [right: number, up: number, size: number])[] 
 
 /** Numbers from here on belong to this part. */
 export const WIDER_FIRST = 180_000;
+/** The low parts of the third and the second vine that lay on the stone path of the divided land, where neither is drawn low any more. */
+export const VINE_ON_PATH = [...Array.from({ length: 10 }, (_, i) => WIDER_FIRST + i), ...[14, 15, 16, 17].map(i => BEYOND_FIRST + i)];
 
 /** The parts of the Hollow that a land has, oldest first: the middle of each, and the mushroom families, vines and fireflies that are measured from it. */
-export const partsOf = ({ hollowAt, hollowBeyond, hollowWider }: Pick<Wild, 'hollowAt' | 'hollowBeyond' | 'hollowWider'> = {}) => [
-  ...(hollowAt ? [{ at: hollowAt, families: FAMILIES, vine: VINE }] : []), ...(hollowBeyond ? [{ at: hollowBeyond, families: FAMILIES_BEYOND, vine: VINE_BEYOND }] : []), ...(hollowWider ? [{ at: hollowWider, families: FAMILIES_WIDER, vine: VINE_WIDER }] : []),
+export const partsOf = ({ hollowAt, hollowBeyond, hollowWider, drops }: Pick<Wild, 'hollowAt' | 'hollowBeyond' | 'hollowWider' | 'drops'> = {}) => [
+  ...(hollowAt ? [{ at: hollowAt, families: FAMILIES, vine: VINE }] : []), ...(hollowBeyond ? [{ at: hollowBeyond, families: FAMILIES_BEYOND, vine: drops ? VINE_OVER_PATH : VINE_BEYOND }] : []), ...(hollowWider ? [{ at: hollowWider, families: FAMILIES_WIDER, vine: drops ? VINE_BY_PATH : VINE_WIDER }] : []),
 ];
 
 /** Further from its middle than this, a spot is far outside every piece, however softly they join. */

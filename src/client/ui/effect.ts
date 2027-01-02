@@ -5,6 +5,7 @@ import { SONGS } from '../../rules/songs';
 import { ELEMENTALS } from '../../rules/elementals';
 import type { Target } from '../../rules/clicks';
 import { ELEMENTS, type Element, type Kind, type Tag } from '../../rules/patchwork';
+import { lessBy } from '../../rules/features/shield';
 import { BORROW } from '../../rules/features/buckle';
 import type { Rarity } from '../../rules/chopping';
 import { hands } from '../hands';
@@ -35,7 +36,7 @@ export const TARGETS: Record<Target, string> = { enemies: 'Enemies', friends: 'F
 /** Numbers that something adds to. */
 export type Stat = keyof typeof STATS;
 export const STATS = {
-  both: 'damage and healing', damage: 'damage', healing: 'healing', mended: 'healing you get', regen: 'health regeneration', efficacy: 'Efficacy', speed: 'Speed', attack: 'attack speed', range: 'range', grudge: 'Grudge', steal: 'Life Steal', crit: 'Critical Hit chance', health: 'health', armor: 'Armor', taken: 'damage taken', hits: 'damage taken from hits', cooldown: 'cooldown', charge: 'dash charge', cooldowns: 'cooldown for boots, pendant and right click',
+  both: 'damage and healing', damage: 'damage', healing: 'healing', mended: 'healing you get', regen: 'health regeneration', efficacy: 'Efficacy', speed: 'Speed', attack: 'attack speed', range: 'range', grudge: 'Grudge', steal: 'Life Steal', crit: 'Critical Hit chance', health: 'health', armor: 'Toughness', taken: 'damage taken', hits: 'damage taken from hits', cooldown: 'cooldown', charge: 'dash charge', cooldowns: 'cooldown for boots, pendant and right click',
   chase: 'chase distance', knocked: 'knockback taken', dazed: 'time stopped by a hit', rest: 'time between attacks', scale: 'size', burst: 'size of its explosion', xp: 'XP',
   window: 'time for it', growth: 'growth speed', starlit: 'chance of a Starlit Fruit', giant: `chance that a harvest counts ×${TRINKETS.giant_melon.more}`, stays: 'chance that the plant stays', seed: 'chance of an extra seed', crops: 'yield per plant', imbued: 'strength of its elements',
   energy: 'Energy', holds: 'maximum Energy', flow: 'Energy per second', size: 'weapon size', walk: 'movement speed', dash: 'dash cooldown', right: 'right click cooldown', shift: 'Shift cooldown', press: 'cooldown of its dash, right click or Shift',
@@ -62,7 +63,7 @@ const USES = {
   dish: (n: string, what: string) => `cook it with ${n} ${what}`,
   cooks: (n: string) => `place it, then cook ${n} crops into a dish`, breaks: (_: string, what: string, less?: string) => `breaks ${allOf(what, less)}`, cuts: (_: string, what: string, less?: string) => `cuts ${allOf(what, less)}`, breaks_in: (n: string, what: string) => `breaks ${what} in about ${n} seconds`, cuts_in: (n: string, what: string) => `cuts ${what} in about ${n} seconds`, grows: () => `grows in a planter or garden plot`, nothing: () => 'no effect', arrows: () => 'needed to shoot a bow', all_tags: () => 'counts as every Tag',
 } satisfies Record<string, (n: string, what: string) => string>;
-const SOURCES = { forest: 'forest', hollow: 'Mushroom Hollow', mountain: 'mountain', water: 'water’s edge in the forest', brook: 'Boulder Brook (behind Ondalo’s beach)', planters: 'what you grow in planters', trader: 'Ondalo', stump: 'Burlwick', cook: 'the mushroom cook', foes: 'Grunts (now and then)', veterans: 'Veterans', elites: 'Elites and stronger', bosses: 'later bosses', champions: 'camps led by a Champion', chests: 'chests of the hardest camps', bench: 'workbench', silks: 'other silk (in your bag)' } as const;
+const SOURCES = { forest: 'forest', hollow: 'Mushroom Hollow', mountain: 'mountain', water: 'water’s edge in the forest', brook: 'Boulder Brook (behind Ondalo’s beach)', planters: 'what you grow in planters', trader: 'Ondalo', stump: 'Burlwick', cook: 'the mushroom cook', foes: 'Grunts (now and then)', veterans: 'Veterans', elites: 'Elites and stronger', bosses: 'later bosses', champions: 'camps led by a Champion', chests: 'chests of the hardest camps', valleycamps: 'big enemy camps in the valley', hollowcamps: 'big enemy camps in the Mushroom Hollow', mountaincamps: 'big enemy camps on the mountain', swaps: 'Ondalo, who swaps treasures', bench: 'workbench', silks: 'other silk (in your bag)' } as const;
 
 /** One thing that happens. */
 export type Does =
@@ -130,6 +131,8 @@ const tiles = (far: number) => `${n(far)} ${far === 1 ? 'tile' : 'tiles'}`;
 const pct = (part: number) => n(`${Math.round(part * 1000) / 10 % 1 && part < 0.1 ? Math.round(part * 1000) / 10 : Math.round(part * 100)}%`);
 export const time = (ms: number) => n(ms >= 120_000 ? `${round(ms / 60_000)} min` : `${round(ms / 1000)} s`);
 const signed = (by: number, flat = false) => n(`${by < 0 ? '−' : '+'}${flat ? round(Math.abs(by)) : `${Math.round(Math.abs(by) * 100)}%`}`);
+/** What armor means to whoever has it. Players never read the word armor or its number, only this: the part that it takes off each hit. */
+export const lessOf = (armor: number) => `${Math.round(lessBy(armor) * 100)}%`;
 const oneOf = (names: readonly string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)!}` : names[0] ?? '');
 /** What lies at an arrow. */
 const whatOf = ({ what = 'gear', items }: Pick<Effect, 'what' | 'items'>): string => (items ? oneOf(items.map(item => ITEMS[item].name)) : typeof what === 'string' ? WHATS[what] : oneOf(what.map((w, i) => (i ? WHATS[w].toLowerCase() : WHATS[w]))));
@@ -149,7 +152,7 @@ function allOf(what: string, less?: string) { return [what, less && `everything 
 function deed(does: Does, who: string, per = '', many = false, told = false): string {
   const to = who && ` to ${who}`;
   switch (does.k) {
-    case 'stat': return `${signed(does.by, does.flat)} ${STATS[does.stat]}${does.stat === 'charge' && does.by > 1 ? 's' : ''}${per}${who && ` for ${who}`}`;
+    case 'stat': if (does.stat === 'armor') return `${who || 'you'} take${who ? 's' : ''} ${n(lessOf(does.by))} less damage from hits${per}`; return `${signed(does.by, does.flat)} ${STATS[does.stat]}${does.stat === 'charge' && does.by > 1 ? 's' : ''}${per}${who && ` for ${who}`}`;
     case 'damage': return told ? `hits ${who}` : `deals ${amountOf(does)}${per}${to}`;
     case 'reaches': return `${does.moves ? 'moves you ahead and ' : ''}hits ${who}`;
     case 'level': return [does.far !== undefined && `${tiles(round(does.far))} ahead`, `${does.each.length > 1 ? `${n(does.each.length)} hits for ` : ''}${does.each.map(much => n(round(much))).join('\u00a0· ')} damage`, does.within !== undefined && `${tiles(round(does.within))} far`].filter(Boolean).join(', ');
@@ -268,7 +271,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'firm': return 'nothing pushes you';
     case 'sure': return 'honey doesn’t slow you';
     case 'plate': return `gives you a plate that takes ${pct(does.part)} off one hit, up to ${n(does.most)} plates`;
-    case 'crowd': return `${signed(does.armor, true)} ${STATS.armor} per enemy within ${tiles(does.within)}, up to ${n(does.most)} enemies`;
+    case 'crowd': return `you take ${n(lessOf(does.armor * does.most))} less damage from hits with ${n(does.most)} enemies within ${tiles(does.within)}, and a part of it with fewer`;
     case 'negates': return `negates the next hit on ${who}`;
   }
 }

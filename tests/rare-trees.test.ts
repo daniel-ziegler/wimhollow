@@ -9,10 +9,11 @@ import { World } from '../src/rules/world';
 const map = LANDS[WORLDS.divided](), WOODS = ['golden', 'moon', 'ember'], ORES = ['rose_quartz', 'nightglass'];
 /** A world whose save outlives it: `open` starts it again from only what was saved. */
 function saved() {
-  let now = 1e12, seed = 7; const heard: object[] = [], things = new Map<number, Thing>(), notes = new Map<string, unknown>();
+  let now = 1e12, seed = 7; const heard: object[] = [], things = new Map<number, Thing>(), notes = new Map<string, unknown>(), felled = new Set<number>();
   const open = () => {
-    const world = new World(map), save = { ...NEW_ADVENTURE, things: [...things.values()].map(t => structuredClone(t)), nextThing: Math.max(0, ...things.keys()) + 1, notes: [...notes] } as typeof NEW_ADVENTURE;
-    const adventure = new Adventure(world, save, { now: () => now, random: () => (seed = (seed * 16807) % 2147483647) / 2147483647, cleared: () => {}, tell: m => { heard.push(m); }, keep: { thing: t => { things.set(t.id, structuredClone(t)); }, thingGone: id => { things.delete(id); }, bag: () => {}, recipe: () => {}, note: (key, value) => { notes.set(key, value); } } }, false, true, true);
+    const world = new World(map); for (const id of felled) world.land.felled.add(id);
+    const save = { ...NEW_ADVENTURE, things: [...things.values()].map(t => structuredClone(t)), nextThing: Math.max(0, ...things.keys()) + 1, notes: [...notes] } as typeof NEW_ADVENTURE;
+    const adventure = new Adventure(world, save, { now: () => now, random: () => (seed = (seed * 16807) % 2147483647) / 2147483647, cleared: () => {}, felled: id => { felled.add(id); }, grown: ids => { for (const id of ids) felled.delete(id); }, tell: m => { heard.push(m); }, keep: { thing: t => { things.set(t.id, structuredClone(t)); }, thingGone: id => { things.delete(id); }, bag: () => {}, recipe: () => {}, note: (key, value) => { notes.set(key, value); } } }, false, true, true);
     const run = (ms: number, by = 1000) => { for (let t = 0; t < ms; t += by) { now += by; adventure.step(); } }, join = (name: string) => { const who = world.join(name, 0); adventure.joined(who); return who; };
     return { adventure, run, join, trees: (wood: string) => [...adventure.thingsOf('rare_tree')].filter(t => t.state.wood === wood), rocks: (ore: string) => [...adventure.thingsOf('ore_rock')].filter(t => t.state.ore === ore) };
   };

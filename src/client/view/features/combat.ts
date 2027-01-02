@@ -51,7 +51,7 @@ import { DAGGERS_READY, daggerMoves, DANCE } from '../moves/dagger-dance';
 import { fuseSlowly } from '../fused';
 import { calmer, heldOf, PARTS, type Body, type PartOf } from '../moves/body';
 import { springAt } from '../moves/springs';
-import { charging, settled, shooting } from '../moves/storm-charge';
+import { charging, shooting } from '../moves/storm-charge';
 import { stormDance, trailOf, WOUND } from '../moves/storm-dance';
 import { bodyOf, movedAt, ways, type Way } from '../moves/ways';
 import { awaiting, hurling } from '../moves/hurl';
@@ -601,10 +601,10 @@ const flat = (yaw: number, elev: number, far: number, roll = 0): Blade => ({ yaw
 const FLIP = 3.4;
 /** While the Silver Hammer waits for its jump, they stand upright with one foot a little behind, and only the back arches as the hammer hangs far behind them. `lean` tips the whole body with its legs, so it stays near 0 here. The jump begins right there (its first pose in OWN), with a short dip into the knees. */
 const CROUCHED: readonly [Stance, Stance] = [[-0.6, -0.02, 0.8, -0.6, 0, 0, 1, 0.45, -0.22], [-0.8, -0.05, 1.4, -0.85, 0, 0, 1, 0.55, -0.42]];
-/** While the Silver Staff is charged, its crystal is behind them and gathers lightning, and its back end points where the bolt will go. It trembles more and more. */
+/** While the Silver Staff is charged, its crystal is behind them and gathers lightning, and its back end points ahead. It trembles more and more. */
 const CHARGE: Stance = [-0.7, 0.1, 3, 0.9, 0, 0, 0, 0], CHARGE_BLADE = two(-Math.PI, 0.16, [-1.15, -0.5], 1.05);
-/** While flames pour out of its back end. */
-const POURING: Stance = [0.7, 0.3, 3.3, 1.5, 0, 0, 0, 0], POURING_BLADE = two(-Math.PI, 0.06, [-0.32, -0.22], 1.5);
+/** While flames pour out of its crystal. */
+const POURING: Stance = [0.7, 0.3, 3.3, 1.5, 0, 0, 0, 0], POURING_BLADE: Blade = { ...two(0, 0.02, [0.08, -0.12], 1.9), slide: 0.3 };
 /** While the Silver Spear is charged, they crouch behind it with the point ahead, and lean further and further back. */
 const COILED: Stance = [-1.4, -0.04, 3.8, 1, 0, 0, 0, 0], COILED_BLADE = pointed(0.08, 0.04, [-2.3, -0.85], 1);
 /** What the body does when the Silver Hammer is hauled from one side to the other. way: 1 from their right to their left, and -1 back. */
@@ -674,7 +674,7 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { tracks: snapped(stretched(SLAMS, CHOP / 480), CHOP), via: { at: -110, points: { yaw: -2.85, elev: 1.05, roll: 0 }, goes: { yaw: -0.011, elev: -0.005 } }, leaps: { high: 11, from: CHOP - 160, to: CHOP - 2 }, body: [[-0.4, -0.22, -0.6, -1.1, 0, 0, 0, 0, -0.5], [0.1, 0.36, 5.4, 1.5, 0, 0, 0, 0, 0.8], [-0.4, 0.24, 4.2, 0.6, 0, 0, 0, 0, 0.35]], blade: [cleaving(0), cleaving(1), two(-1.3, -0.2, [-0.3, -0.75], 1.05)], arc: cleaving, lofts: true, over: HEAVE.over, from: CHOP - 112, for: 112, stays: 280, rest: 1090, holds: 190, oomph: 2.9 },
     { tracks: HOOKING, leaps: { high: 8, from: HOOKED_AT + HOOK_IN.swings * 0.5, to: HOOKED_AT + HOOK_IN.swings * 0.97 }, body: [[-1.5, 0.4, 6.2, -1.5, 0, 0, 0, 0, 0.35], [0.7, 0.5, 5.5, 3.6, 0, 0, 0, 0, 0.6], [0.8, 0.26, 4, 1.4, 0, 0, 0, 0, 0.25]], blade: [two(hookWay(0), -0.05, [-0.35, -0.3], 1.7), two(0, -0.3, [0.05, -0.5], 1.6), two(0.75, -0.2, [0.55, -0.5], 1.2)], sinks: true, spin: Math.PI * 2, pace: HOOKS, from: HOOKED_AT, for: HOOK_IN.swings, rest: WEAPONS.nightglass_halberd.special.time - 40, holds: 130, oomph: 2.3 },
   ],
-  // A dance that never stops turning the same way. A slice runs on into two turns of the whole body, which climb and wind up into a charge, and that lets go into one more wide turn. The fifth sends the bolt out of the back end.
+  // A dance that never stops turning the same way. A slice runs on into two turns of the whole body, which climb and wind up into a charge, and that lets go into one more wide turn. The fifth is the throw of the right click: moves/storm-charge.ts.
   // All of its face, from the right and from the left. For the last one they sink behind it and charge.
   acorn_shield: [
     ...SHOVES, CHARGED,
@@ -906,9 +906,19 @@ const hopOf = ({ leaps }: Cut, ms: number) => (leaps ? leaps.high * Math.sin(Mat
 const along = (cut: Cut, ms: number) => { const q = clamp((ms - cut.from) / cut.for); const [begins, ends] = cut.pace ?? (cut.flows ? [0.8, 0.8] : cut.thrust ? [0.6, 0.3] : [0.3, 0.45]); return cut.gathers ? q ** cut.gathers : glide(0, 1, begins, ends, q); };
 /** A sword's cut, for the light that an element gives it. */
 export const cutting = (weapon: WeaponName, move: number, ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade; hop: number } => swinging(weapon, move, ms, from, fromBlade);
-export const cutOf = (weapon: WeaponName, move: number): Pick<Cut, 'from' | 'for'> => seen(cutAt(weapon, move)!);
+export const cutOf = (weapon: WeaponName, move: number): Pick<Cut, 'from' | 'for'> => slashes(weapon, move);
 /** When its trail shows. What comes down from above sets off so slowly that there is nothing to see at first. */
 const seen = (cut: Cut) => (cut.tracks && cut.arc ? { from: cut.from + cut.for * 0.45, for: cut.for * 0.55 } : cut);
+/** From when to when a move really slashes, in its own milliseconds. This is the one place that says when anything may trail behind a weapon, be it air, an element or fire: never while it is drawn back, brought home or carried over into the next slash (tests/slash-trails.test.ts). turns: how often the whole body turns in a charged spin. */
+const slashes = (weapon: WeaponName, move: number, turns = 0): Pick<Cut, 'from' | 'for'> => (turns ? twirlTrail(turns) : (weapon === 'storm_staff' ? trailOf(plain(move)) : null) ?? seen(cutAt(weapon, move)!));
+/** How much longer than the slash its fire may go on, until it has faded with the blade, in milliseconds. */
+const BURNS_OUT = 40;
+/** Whether someone's weapon really slashes right now. Weapons without cuts, such as bows, say yes for their whole swing. */
+export function isSlashing(swing: Swing | undefined, ms: number): boolean {
+  if (!swing) return false;
+  const move = drawnMove(swing), turns = swing.turns ?? 0; if (!cutAt(swing.weapon, move)) return true;
+  const { from, for: goes } = slashes(swing.weapon, move, turns); return ms >= from && ms <= from + goes + BURNS_OUT;
+}
 /** Where the body and the blade are `ms` into a cut that began from a stance. */
 function swinging(weapon: WeaponName, move: number, ms: number, from: Stance, fromBlade: Blade, came: Going = STILL): { stance: Stance; blade: Blade; spin?: number; hop: number } {
   const cut = cutAt(weapon, move)!, held = swung(weapon, move, ms, from, fromBlade, came);
@@ -1153,7 +1163,7 @@ class Slash {
   static wind(key: object, weapon: WeaponName, big: number, { x, z }: { x: number; z: number }, turn: number, move: number, ms: number, from: Stance, fromBlade: Blade, moves: ((ms: number) => Moved) | null, lent: 'stronger' | 'mends' | null, turns: number, element: Element | null, second = false): WindBlade | null {
     const cut = cutAt(weapon, move)!;
     if (cut.thrust) return null;
-    const trail = turns ? twirlTrail(turns) : weapon === 'storm_staff' && moves ? trailOf(move, moves) : null, { from: begins, for: goes } = trail ?? seen(cut), grown = grownOf(weapon) * big, long = tipOf(weapon), { wide: widens, strong } = hurls(weapon, move) ? HURLED : trails.get(weapon) ?? TRAIL, hard = cut.oomph ?? 1, wide = Math.min(long * 0.92, (cut.arc ? 1 : 0.8) * Math.min(1.4, hard) * widens);
+    const { from: begins, for: goes } = slashes(weapon, move, turns), grown = grownOf(weapon) * big, long = tipOf(weapon), { wide: widens, strong } = hurls(weapon, move) ? HURLED : trails.get(weapon) ?? TRAIL, hard = cut.oomph ?? 1, wide = Math.min(long * 0.92, (cut.arc ? 1 : 0.8) * Math.min(1.4, hard) * widens);
     return { key, from: begins, to: begins + goes, ms, x, z, turn, hard, strong, tint: lent ? TINTS[lent === 'stronger' ? 'firefly' : 'life'] : tintOf(weapon, element), at(when, tip, inner) {
       const held: Moved = moves ? moves(when) : swinging(weapon, move, when, from, fromBlade), pose = poseOf(held.stance, held.blade, turn + (held.spin ?? 0), 0, held.hop, held.more);
       for (const [to, far] of [[tip, long + 0.04], [inner, long + 0.04 - wide]] as const) { onBlade({ x, z }, pose, far, to, 0, second); to.set(x + (to.x - x) * grown, Math.max(0.05, to.y), z + (to.z - z) * grown); }
@@ -1161,11 +1171,11 @@ class Slash {
   }
   /** ms: how far into the cut. from: how the body and the blade began it. */
   frame(weapon: WeaponName, big: number, at: { x: number; z: number }, turn: number, move: number, ms: number, from: Stance, fromBlade: Blade, moves: ((ms: number) => Moved) | null = null, lent: 'stronger' | 'mends' | null = null, turns = 0) {
-    const trail = turns ? twirlTrail(turns) : weapon === 'storm_staff' && moves ? trailOf(move, moves) : null, grown = grownOf(weapon) * big, long = tipOf(weapon), cut = cutAt(weapon, move)!, { from: begins, for: goes } = trail ?? seen(cut), end = begins + goes, { wide: widens, tail: TAIL, fade: FADE, strong } = trails.get(weapon) ?? TRAIL;
+    const { from: begins, for: goes } = slashes(weapon, move, turns), grown = grownOf(weapon) * big, long = tipOf(weapon), cut = cutAt(weapon, move)!, end = begins + goes, { wide: widens, tail: TAIL, fade: FADE, strong } = trails.get(weapon) ?? TRAIL;
     this.mesh.visible = !cut.thrust && ms > begins + 8 && ms < end + FADE;
     if (!this.mesh.visible) return;
     this.mesh.geometry.setAttribute('color', this.colors[lent === 'stronger' ? 4 : lent === 'mends' ? 3 : OWN[weapon] || weapon === 'cloud_staff' || weapon === 'moonwood_lantern' ? 1 : 0]!);
-    const over = clamp((ms - end) / FADE), last = Math.min(ms, end), tail = turns ? TAIL / TRAIL.tail * TWIRLS * (fullAt(turns - 1, turns) - fullAt(turns - 2, turns)) : trail && move || cut.spin || cut.path || Math.abs(cut.blade[1].yaw - cut.blade[0].yaw) > 4.5 ? TAIL * 1.5 : TAIL, first = mix(Math.max(begins, last - tail), end - 1, 1 - (1 - over) ** 2), wide = Math.min(long * 0.92, (cut.arc ? 1 : 0.8) * Math.min(1.4, cut.oomph ?? 1) * widens) * (1 - 0.7 * over);
+    const over = clamp((ms - end) / FADE), last = Math.min(ms, end), tail = turns ? TAIL / TRAIL.tail * TWIRLS * (fullAt(turns - 1, turns) - fullAt(turns - 2, turns)) : weapon === 'storm_staff' && move || cut.spin || cut.path || Math.abs(cut.blade[1].yaw - cut.blade[0].yaw) > 4.5 ? TAIL * 1.5 : TAIL, first = mix(Math.max(begins, last - tail), end - 1, 1 - (1 - over) ** 2), wide = Math.min(long * 0.92, (cut.arc ? 1 : 0.8) * Math.min(1.4, cut.oomph ?? 1) * widens) * (1 - 0.7 * over);
     this.mesh.material.opacity = (1 - over ** 3) * strong;
     for (let i = 0; i <= STEPS; i++) {
       const t = i / STEPS, held: Moved = moves ? moves(mix(first, last - 0.01, t)) : swinging(weapon, move, mix(first, last - 0.01, t), from, fromBlade), w = wide * t ** 0.65 * (1 - 0.3 * t ** 6), pose = poseOf(held.stance, held.blade, turn + (held.spin ?? 0), 0, held.hop, held.more);
@@ -1470,7 +1480,7 @@ class CombatScene implements Scene {
         if (held.more) held.more = calmer(held.more, t);
       } else {
         if (weapon === 'edelweiss_spear') held.moves = null;
-        if (weapon === 'storm_staff') { const blade = unwound(held.blade, HELD(weapon).ready); held.blade = { ...blade, roll: settled(blade.roll) }; }
+        if (weapon === 'storm_staff') held.blade = unwound(held.blade, HELD(weapon).ready);
         const bob = Math.sin(now / 170) * held.ready, own = HELD(weapon), rest = (sword ? own.stance : GUARD).map((v, i) => mix((sword && own.calm?.[i]) || 0, v ?? 0, held.ready) + (i === 2 ? bob * 0.35 : i === 5 || i === 7 ? bob * 0.04 : 0));
         // An archer stays as they are for a moment: the next shot often begins a picture or two later, and until then they would jerk toward this and back.
         // From the end of a long way around it sets off softly, also when a dash broke that off.

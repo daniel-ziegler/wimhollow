@@ -8,6 +8,7 @@ import { isGathered, listItems, type ItemId } from '../items';
 import type { Land } from '../land';
 import { campAt } from '../camps-land';
 import { CLIMB_FREE } from '../climb';
+import { onClimbPath } from './off-paths';
 import { fromMountain, mountainOf } from '../mountain';
 import { far } from '../numbers';
 import { ACORNS, FARM_ONLY, hasPlenty } from '../plenty';
@@ -71,7 +72,7 @@ const FIRST: { readonly [I in ItemId]?: number } = { golden_acorn: 1 };
 function onPeaks(land: Land): Map<Where, Spot[]> {
   const known = Object.values(ON_WIDE_MOUNTAIN).flat(), found = new Map<Where, Spot[]>();
   if (!land.map.mountain) return found;
-  if (land.map.mountain === 'climb') return new Map([...CLIMB_FREE].map(([area, spots]) => [`peak-${area === 'bridges' ? 'pillars' : area}`, [...spots]]));
+  if (land.map.mountain === 'climb') return new Map([...CLIMB_FREE].map(([area, spots]) => [`peak-${area === 'bridges' ? 'pillars' : area}`, spots.filter(s => !onClimbPath(land, s, WHERE.beside[0]))]));
   const roomIn = (u: number, v: number) => mountainOf(land.map).roomIn(u, v);
   for (const [u, v] of known) for (const out of WHERE.beside) for (let i = 0; i < 8; i++) {
     const a = u + out * TURNS[i]![0], b = v + out * TURNS[i]![1], spot = fromMountain(a, b), where = whereIs(land, spot), room = where === 'peak-pillars' ? 0 : WHERE.room; // hardly any room between the pillars
