@@ -216,18 +216,23 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
   const data = new Uint16Array(CHUNK * CHUNK * layers * NUMBERS), upTo = [0];
   // Lilies stay on still water. A fast river has none.
   const stream = wild.river?.ride ? wild.river.course.filter(p => p[0] > cx * CHUNK - 6 && p[0] < (cx + 1) * CHUNK + 6 && p[1] > cz * CHUNK - 6 && p[1] < (cz + 1) * CHUNK + 6) : [];
-  const tiles = Array.from({ length: CHUNK * CHUNK }, (_, i) => {
+  const tileAt = (i: number) => {
     const x = cx * CHUNK + (i % CHUNK), z = cz * CHUNK + Math.floor(i / CHUNK);
     return { x, z, hollow: inHollow(wild, x + 0.5, z + 0.5), woods: wild.woods(x + 0.5, z + 0.5), path: wild.path(x + 0.5, z + 0.5), shore: wild.shore(x + 0.5, z + 0.5),
       rocky: rockyAt(x, z), ferny: noise(x * 0.21, z * 0.21, 31), which: noise(x * 0.12, z * 0.12, 55), flows: stream.some(p => Math.hypot(p[0] - x, p[1] - z) < 5) };
-  });
+  };
+  // In small parts: all of it at once took up to 15 ms of one picture, and somebody who rides comes by several chunks a second.
+  const tiles: ReturnType<typeof tileAt>[] = []; for (let i = 0; i < CHUNK * CHUNK; i++) { tiles.push(tileAt(i)); if (i % 16 === 15) yield; }
   const stones = shoreStones(wild, cx, cz), isStone = (x: number, z: number, layer: number) => stones.some(s => s.layer === layer && s.x === x && s.z === z);
   /** Wide plants keep further off, so that their leaves don't cut into a stone beside them. */
   const fits = (kind: PlantKind, x: number, z: number, size: number) => {
     const wide = kind === 'boulder' ? stoneWide(size) * 0.8 : SIZES[kind][0] * (kind === 'grass' ? 0.15 : 0.4), free = (s: Solid) => (s.x - x) ** 2 + (s.z - z) ** 2 > (s.r + wide) ** 2;
     return solids.every(free) && (kind === 'grass' || plain.every(free)) && (kind === 'boulder' || stones.every(free));
   };
-  const pastRim = rockFaces(wild, cx, cz), crest = crests(wild, cx, cz), atEdge = atHiddenEdge(wild, cx, cz), steps = withStairs(wild.drops);
+  yield;
+  const pastRim = rockFaces(wild, cx, cz); yield;
+  const crest = crests(wild, cx, cz); yield;
+  const atEdge = atHiddenEdge(wild, cx, cz), steps = withStairs(wild.drops);
   let n = 0;
   for (let layer = 0; layer < layers; layer++) {
     yield;

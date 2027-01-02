@@ -21,11 +21,14 @@ export class Shapes {
   constructor(private readonly level: Level) {}
   get empty() { return this.index.length === 0; }
   /** look: its tone from 0 for dark to 1 for light, what it is, and how deep in a cleft it lies. */
-  add(at: ArrayLike<number>, normal: ArrayLike<number>, look: ArrayLike<number>, index: ArrayLike<number>) {
+  add(at: ArrayLike<number>, normal: ArrayLike<number>, look: ArrayLike<number>, index: ArrayLike<number>) { for (const _ of this.adding(at, normal, look, index)); }
+  /** The same in small parts. A long rock face took up to 20 ms of one picture. */
+  *adding(at: ArrayLike<number>, normal: ArrayLike<number>, look: ArrayLike<number>, index: ArrayLike<number>): Generator<void> {
     const from = this.at.length / 3, over: number[] = [];
-    for (let i = 0; i < at.length; i++) { this.at.push(at[i]!); this.normal.push(normal[i]!); this.look.push(look[i]!); }
-    for (let i = 0; i < at.length; i += 3) over.push(at[i + 1]! - this.level(at[i]!, at[i + 2]!));
+    for (let i = 0; i < at.length; i++) { this.at.push(at[i]!); this.normal.push(normal[i]!); this.look.push(look[i]!); if (i % 6000 === 5999) yield; }
+    for (let i = 0; i < at.length; i += 3) { over.push(at[i + 1]! - this.level(at[i]!, at[i + 2]!)); if (i % 1500 === 1497) yield; }
     for (let i = 0; i < index.length; i += 3) {
+      if (i % 3000 === 2997) yield;
       const cross: number[] = [];
       for (let e = 0; e < 3; e++) {
         const a = index[i + e]!, b = index[i + (e + 1) % 3]!, ya = over[a]!, yb = over[b]!;
@@ -71,7 +74,7 @@ interface Face { readonly out: number; readonly lean: number; readonly seed: num
 export function* face(rims: readonly Rim[], level: Level, into: Shapes, { out, lean, seed, behind, most: atMost, full }: Face) {
   const steps = rims.map(({ x, z }) => (behind ? 4 : Math.ceil((0.5 - level(x, z)) / DOWN_STEP))), rows = TURF_ROWS + Math.max(...steps) + 1, at: number[] = [], shaped: number[] = atMost ? [] : at, look: number[] = [], index: number[] = [];
   for (let c = 0; c < rims.length; c++) {
-    if (c % 12 === 11) yield;
+    if (c % 4 === 3) yield;
     const { s, x, z, nx, nz } = rims[c]!, foot = level(x, z) - 0.5, tall = -foot, high = -0.06 + 0.13 * uneven(s, 1.9, seed + 1), big = out * uneven(s, 2.3, seed), deepest = clamp(tall / 2.4);
     const clefts: number[][] = [], most = full?.[c] ?? 1, limit = atMost?.(rims[c]!);
     for (let k = Math.floor(s / 2.7) - 1; k <= Math.floor(s / 2.7) + 1; k++) if (chance(k, 3, seed) < 0.8) clefts.push([(k + chance(k, 4, seed)) * 2.7, (chance(k, 5, seed) - 0.5) * 0.4, 0.05 + 0.09 * chance(k, 6, seed), 0.2 + 0.4 * chance(k, 7, seed)]);
@@ -97,14 +100,15 @@ export function* face(rims: readonly Rim[], level: Level, into: Shapes, { out, l
       if (limit) shaped.push(x + nx * shape, y, z + nz * shape);
     }
   }
+  yield;
   // It has to face out, whichever way the rim runs.
   const a = rims[0]!, b = rims[1]!, turned = (b.x - a.x) * a.nz - (b.z - a.z) * a.nx > 0;
   for (let c = 0; c < rims.length - 1; c++) for (let i = 0; i < rows - 1; i++) { const p = c * rows + i, q = p + rows; if (turned) index.push(p, p + 1, q, q, p + 1, q + 1); else index.push(p, q, p + 1, q, q + 1, p + 1); }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(shaped, 3)); g.setIndex(index); g.computeVertexNormals();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(shaped, 3)); yield; g.setIndex(index); g.computeVertexNormals();
   yield;
   const strip = (rows - 1) * 6;
-  into.add(at, g.getAttribute('normal').array, look, index.slice(strip, index.length - strip)); g.dispose();
+  yield* into.adding(at, g.getAttribute('normal').array, look, index.slice(strip, index.length - strip)); g.dispose();
 }
 
 const CELL = 0.92, ROW = CELL * 0.866, REACH = 2;
