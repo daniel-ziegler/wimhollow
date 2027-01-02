@@ -87,14 +87,14 @@ export const combat: StartScreen = app => {
   for (const type of ['pointermove', 'pointerdown'] as const) window.addEventListener(type, e => { const side = Math.min(innerWidth, innerHeight) || 1; hand = e.pointerType === 'mouse' ? { x: e.clientX / side, y: e.clientY / side } : null; }, { capture: true, passive: true });
   /** Punches at once if you are free to, and otherwise as soon as you are. */
   const go = (now: number, at: { x: number; z: number } | null) => { const ask = fight.punch(now, at, at && (using === 'mouse' || using === 'Period') ? hand : null); if (ask?.leaps) app.game.hurry(); if (ask) app.ask('combat', ask); };
+  /** Until when a beam stays on although nothing is held: a tap on the land brings one cast, and a short click lasts until its first pulse, or whoever clicks as with a sword would never hit. */
+  let stays = 0;
   const press = (by: string, at: { x: number; z: number } | null) => {
     const now = performance.now(); sounds.wake(); using = by;
     held.add(by); since = now;
     // The Wooden Staff is on for as long as it is held, see `frame`.
-    if (fight.channels) { begin(now, at); return; } fight.want(now); go(now, at);
+    if (fight.channels) { stays = Math.max(stays, now + WEAPONS.bloom_staff.moves[0].contact + 100); begin(now, at); return; } fight.want(now); go(now, at);
   };
-  /** Until when a beam stays on although nothing is held: a tap on the land brings one cast. */
-  let stays = 0;
   const begin = (now: number, at: { x: number; z: number } | null) => { fight.channel = true; fight.want(now); go(now, at); };
   /** Your beam ends at once, and there is nothing to wait for before the next one. */
   const stop = () => { fight.channel = false; fight.letGo(app.game.you); app.ask('healing', { stop: true }); };

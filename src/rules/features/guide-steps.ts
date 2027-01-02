@@ -63,14 +63,17 @@ export const needsImps = (adventure: Adventure, player: Player) => { return isOn
 
 /** Within so many tiles of the Seamantis people count as there. */
 const TOGETHER = 14;
-/** Whom someone who is ready for the Seamantis waits for. behind: others aren't as far yet. apart: all are, and not all are with her. `ready` of `all` are. */
-export interface Waits { why: 'behind' | 'apart'; ready: number; all: number }
+/** Whom someone who is ready for the Seamantis waits for. behind: others aren't as far yet. apart: all are, and not all are with her. `ready` of `all` are. who: the one who is furthest behind, and what they have to do next. */
+export interface Waits { why: 'behind' | 'apart'; ready: number; all: number; who?: { name: string; step: GuideStep } }
 /** null: nobody. Only people who are here now count, so nobody who left can hold up the others, and neither do those who have beaten her. */
 export function waitsFor(adventure: Adventure, player: Player): Waits | null {
   const home = adventure.land.map.mantis;
   if (!home || !isOnOwn(adventure, player) || !hasOwnReached(adventure, player, 'mantis')) return null;
   const all = [...adventure.players.values()].filter(p => isOnOwn(adventure, p)), ready = all.filter(p => hasOwnReached(adventure, p, 'mantis')), here = ready.filter(p => Math.hypot(p.x - home.x, p.z - home.z) < TOGETHER);
-  if (ready.length < all.length) return { why: 'behind', ready: ready.length, all: all.length };
+  if (ready.length < all.length) {
+    const steps = stepsOf(adventure.intro), at = (p: Player) => steps.indexOf(ownStep(adventure, p)!), last = all.reduce((a, b) => (at(b) < at(a) ? b : a));
+    return { why: 'behind', ready: ready.length, all: all.length, who: { name: last.name, step: steps[at(last)]! } };
+  }
   return here.length < all.length && all.length > 1 ? { why: 'apart', ready: here.length, all: all.length } : null;
 }
 

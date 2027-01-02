@@ -81,7 +81,7 @@ it('lets nobody have what others solved or learned, until they beat the Seamanti
   // She is early, so she hears why nothing happens.
   ada.goToHer(); w.wait(3000);
   expect(w.mantis.act).toBe('home');
-  expect(waitsFor(w.adventure, ada.me)).toEqual({ why: 'behind', ready: 1, all: 2 });
+  expect(waitsFor(w.adventure, ada.me)).toEqual({ why: 'behind', ready: 1, all: 2, who: { name: 'Ben', step: 'puzzle' } });
   expect(ada.heard.some(m => m.t === 'say' && m.text.includes('friends'))).toBe(true);
   // The same puzzle for the second one, who leaves in the middle and comes back, also to a world that started again.
   ben.solve('dawn');
