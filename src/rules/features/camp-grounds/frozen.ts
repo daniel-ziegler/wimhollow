@@ -17,13 +17,13 @@ const FROZEN: readonly { readonly look: LandmarkLook; readonly who: Who; readonl
   { look: 'icelarge', who: ['fleecer', 'champion', -5, 9], large: true },
 ];
 /** What everyone finds in the chest on top, by how many of them were out at the same time. */
-const BRAVE = { 2: { blue_silk: 1 }, 3: { blue_silk: 2, dawnsilver: 2 } } as const;
+const BRAVE = { 2: { blue_silk: 1 }, 3: { blue_silk: 2, mountain_heart: 1 } } as const;
 
 export const frozen: Camp = {
   idea: 'Five enemies frozen in ice. You choose whom to free, and how many at once.',
   name: 'The Frozen Five', people: 'Four, or one with patience', size: 'medium', group: 4, level: 9, kind: 'struggle', eases: true,
   line: 'Five of the fiercest on the mountain froze here in the great storm. You see in the ice who they are. Break it and one of them comes out. The burst blinds every enemy around it, so the next block can also save you, but then you have one more to fight. The more of them are out at once, the more the chest gives.',
-  gives: { golden_acorn: 2, blue_silk: 4, dawnsilver: 4 }, rare: true, bonus: 'More blue silk and dawnsilver if two or three of the five are out at once',
+  gives: { blue_silk: 4 }, rare: true, bonus: 'More blue silk if two of the five are out at once, and one more Heart of the mountain if three are',
   build(s: Stage) {
     // Imps found them and would like to thaw them out. They stay far enough from the puzzle beside them not to notice somebody there.
     s.put('fire', 1.4, -16.6); s.put('crates', 5.4, -16.4, FRONT); s.put('logseat', -1.2, -15.2, FRONT + 0.3); s.put('banner', 14.6, -17.4);

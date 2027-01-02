@@ -47,7 +47,7 @@ What can be asked for, also together. Names are the ids in the code, `*5` is how
 | In the address | What it does |
 | --- | --- |
 | `wear=moonsliver,silver_knives,leather_boots,fire_pendant,buckle` | Puts these on: a main hand, an off-hand, boots, a pendant and one patch. Without a main hand it is the Wooden Sword |
-| `first` | The very first visit to the Patchwork: only the two white pockets, nothing on them yet. With `wear` and `bag=ladybird` it is what a new player sees (`/?test=first-patch`) |
+| `first` | The very first visit to the Patchwork: only the two white pockets, nothing on them yet. With `wear` and `bag=quick_feather` it is what a new player sees (`/?test=first-patch`) |
 | `step=4` | The Patchwork as it is when that step of the patches opens (`rules/patch-order.ts`): the gear, the pockets and every patch people can know by then. `plan=` is an order that somebody made. `/?test=patches` has all steps on one screen, and a bar goes from step to step while you play |
 | `bag=branch*10,gem_seed*3` | Has these in the bag |
 | `foes=imp*5,cub` | These come at once, up the screen from you, and again 2.5 seconds after the last one fell or you did. The ids are in `rules/features/kinds/index.ts`. `foes=wartlock`, `seamantis` or `bellwether` calls that giant |
@@ -64,7 +64,7 @@ What can be asked for, also together. Names are the ids in the code, `*5` is how
 | `friends=2` | Helpers that fight beside you |
 | `called` | The computer's friends have made-up names like people's over their heads, in place of “Tank” or “Healer” |
 | `hurt` | Those helpers only stand there and lose health again and again, to heal them |
-| `finds=thread` | On trial: what shows that a find of the Treasure map is near, `thread`, `sign` or `both`, with buttons to switch (`client/find-leads.ts`). It needs `picks=treasure_map` |
+| `finds=both` | On trial: what shows that a find of the Treasure map is near, `glimmer`, `sign` or `both`, with buttons to switch (`client/find-leads.ts`). It needs `picks=treasure_map` |
 | `open=crafting` | Begins with that window open: any name of `KEY` in `client/keys.ts`, `use` for whatever stands beside you (E), or `shop` beside Ondalo. It works behind a stage too. `pick=pail` also chooses that recipe (`client/ui/opens-window.ts`) |
 | `lacks=pale`, `compare` | How recipes look that you know but can't craft yet: `wash`, `pale` or `sign`. `compare` adds a small box that switches between them (`client/ui/lacking.ts`) |
 | `say=PRESS throws it.` | One line on the screen at the start. PRESS becomes "Right click", or the round button on a phone |

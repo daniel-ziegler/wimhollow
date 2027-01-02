@@ -4,6 +4,8 @@ import { expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { hasPlaced } from '../src/rules/features/bag';
 import { hasDone } from '../src/rules/features/did';
+import { firstPatchFor, roleNow, roleTaken } from '../src/rules/features/first-role';
+import { wearAll } from '../src/rules/features/gear';
 import { guide, openTrail } from '../src/rules/features/guide';
 import { GUIDE_NOTE, needsImps, ownStep, ownStepNote } from '../src/rules/features/guide-steps';
 import { allFences, holds } from '../src/rules/features/puzzle-board';
@@ -11,7 +13,7 @@ import { CAIRN_PLACE_IDS, gardensOf, puzzlesAt } from '../src/rules/features/puz
 import { isPatchTime, openStep } from '../src/rules/features/patch-steps';
 import { gainXp, levelOf, lift, madeFirst, MOST_LEVEL, xpUpTo } from '../src/rules/features/levels';
 import { teach, trickle } from '../src/rules/features/teaching';
-import { RECIPES, recipesOf, type RecipeId } from '../src/rules/items';
+import { RECIPES, recipesOf, type ItemId, type RecipeId } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { isPatch } from '../src/rules/patchwork';
 import { FROM_LEVEL, PATCH_PARTS, PATCH_STEPS } from '../src/rules/patch-order';
@@ -181,3 +183,24 @@ it('takes out the workbenches that used to stand ready, and never one that someb
   guide.open!(w.adventure);
   expect(w.adventure.thingsOf('workbench').map(t => t.x)).toEqual(old.map(([x]) => x + 1.5));
 }, 60_000);
+
+it('never leaves anyone without a first weapon, and brings the patch of each that they fight with', () => {
+  const db = new DatabaseSync(':memory:'), w = world('intro', undefined, db), role = (who = w.ada) => roleTaken(w.adventure, who);
+  w.ask('firstRole', { choose: 'protector' }); expect(role()).toBe(null);
+  openTrail(w.adventure, 'sword'); w.wait(1000);
+  expect([w.step(), knows(w, ...FIRST_ARMS)]).toEqual(['sword', []]);
+  w.ask('firstRole', { choose: 'nobody' }); expect(role()).toBe(null);
+  // Whoever closes the game before they chose is asked again, and choosing twice changes nothing.
+  const again = world('intro', undefined, db); again.wait(600);
+  again.ask('firstRole', { choose: 'protector' }); again.ask('firstRole', { choose: 'fighter' });
+  expect([again.step(), roleTaken(again.adventure, again.ada)]).toEqual(['sword', 'protector']);
+  // Making another than the one they took is as good.
+  again.make('bloom_staff'); expect(again.step()).toBe('imps');
+  const { adventure, ada } = again, has = (item: ItemId) => adventure.bag(ada)[item] ?? 0;
+  expect(roleNow(adventure, ada)).toBe('supporter');
+  expect(firstPatchFor(adventure, ada)).toBe('supporter');
+  // What comes along with a second weapon waits for the needle and until they wear it, and comes once.
+  again.make('acorn_shield'); wearAll(adventure, ada, { weapon: 'acorn_shield' }); again.wait(1200); expect(has('turtle')).toBe(0);
+  adventure.give(ada, { needle: 1 }); again.wait(1200); expect(has('turtle')).toBe(1);
+  wearAll(adventure, ada, { weapon: 'bloom_staff' }); again.wait(1200); wearAll(adventure, ada, { weapon: 'acorn_shield' }); again.wait(1200); expect([has('turtle'), has('healing_patch')]).toEqual([1, 0]);
+});
