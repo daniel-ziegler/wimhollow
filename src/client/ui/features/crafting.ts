@@ -281,5 +281,6 @@ export const crafting: StartScreen = app => {
       if (!table || farToUse(table, { x, z }) > LEAVE_REACH || !game.land.reaches(game.position, table)) show(null);
     },
     still: () => at !== null && (windowed() ? 'near' : true),
+    strays() { const table = at === null ? undefined : game.land.things.get(at); return table ? farToUse(table, game.position) : null; },
   };
 };
