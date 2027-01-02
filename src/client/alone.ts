@@ -15,7 +15,6 @@ import { layProps } from '../rules/features/props-try';
 import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, sewnFeel, sewnNow, wearFeel, type SewnId } from '../rules/features/feel-try';
 import { Endless } from '../rules/features/endless';
 import { askFood, type FoodAsk } from '../rules/features/food-try';
-import { startTrails } from '../rules/features/glow-trail';
 import { dressFriend, ladderOf, prepareLadders } from '../rules/features/ladders';
 import { prepareLeads } from '../rules/features/leads-try';
 import { forgetBuilds, startBuilds } from '../rules/features/builds';
@@ -225,7 +224,6 @@ export class Alone {
     if (this.adventure && TRY.includes('show=maps')) tryMaps(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=chopping')) openTrail(this.adventure);
     this.adventure?.joined(this.you);
-    if (this.adventure && query.has('glowtrail')) startTrails(this.adventure);
     if (this.adventure && (query.has('builds') || query.has('stall') || query.has('choice'))) startBuilds(this.adventure, this.you, { stall: query.has('stall'), choice: query.has('choice') });
     if (CAMPS && this.adventure) { dressForCamps(this.adventure, this.you, 0); this.kitted(FIRST_CAMP); enter(this.adventure, FIRST_CAMP); }
     if (this.situation) this.beginSituation(this.situation);

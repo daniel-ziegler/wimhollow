@@ -19,10 +19,6 @@
 #wares h3 { margin: 0; font: 600 1.3rem/1.15 Fredoka, sans-serif; }
 #wares article p { margin: .15rem 0 0; color: #6b4a34; }
 #wares .yours p { color: #2f6b3c; }
-#wares .nth { color: #2f6b3c; }
-#wares .nth span { display: inline-flex; gap: .2rem; margin-right: .45rem; vertical-align: -.05rem; }
-#wares .nth u { width: .8rem; height: .8rem; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 50%; background: #e5cea8; }
-#wares .nth u.on { background: #59b3a4; }
 #wares .pay q { flex-basis: 100%; color: #6b4a34; font-style: italic; quotes: '“' '”'; }
 #wares .pay div { flex: 1; display: flex; flex-wrap: wrap; gap: .3rem .6rem; }
 #wares .pay { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; padding-top: .55rem; border-top: 2px dashed #dcc9a0; }
@@ -86,7 +82,6 @@
 #wares .few { gap: .6rem; }
 #wares .few article { grid-template-columns: 4.2rem 1fr; gap: .35rem .8rem; padding: .55rem .7rem; }
 #wares .few .art { width: 4.2rem; height: 4.2rem; border-radius: 1.1rem; } #wares .few .art img { width: 3.2rem; height: 3.2rem; margin-top: .3rem; } #wares .few .art b { font-size: .95rem; }
-#wares .few .nth { display: none; }
 #wares .few .pay { padding-top: .35rem; gap: .1rem .7rem; }
 :where(:root:not(.by-touch)) #wares .few .pay button { min-height: 2.3rem; }
 #wares article.fresh { animation: out-of-the-bag .45s cubic-bezier(.3, 1.5, .5, 1) both; box-shadow: 0 0 0 3px #ffdf86; }
