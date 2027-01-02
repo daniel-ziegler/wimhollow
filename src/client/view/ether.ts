@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { share } from '../others';
 
-const VERTEX = /* glsl */`uniform vec2 uSize; uniform float uNear; out vec2 vAt; void main() { vAt = vec2(position.y*uSize.x, position.x*2.*uSize.y); vec4 at = modelViewMatrix*vec4(position, 1.); gl_Position = projectionMatrix*at; at.z += uNear; vec4 near = projectionMatrix*at; gl_Position.z = near.z/near.w*gl_Position.w; }`;
+const VERTEX = /* glsl */`uniform vec2 uSize; uniform float uNear, uBend; out vec2 vAt; void main() { vAt = vec2(position.y*uSize.x, position.x*2.*uSize.y); vec4 at = modelViewMatrix*vec4(position, 1.); at.xyz += mat3(viewMatrix)*vec3(0., uBend*4.*position.y*(1. - position.y), 0.); gl_Position = projectionMatrix*at; at.z += uNear; vec4 near = projectionMatrix*at; gl_Position.z = near.z/near.w*gl_Position.w; }`;
 const SHARED = /* glsl */`precision highp float; in vec2 vAt; out vec4 o; uniform vec2 uSize; uniform vec3 uGlow, uCore; uniform float uMuch, uT, uSeed, uOn, uSpeed;
 float rnd(float n) { return fract(sin(n*127.1 + 11.7)*43758.5453); }
 float soft(float x) { float i = floor(x), f = fract(x); f = f*f*(3. - 2.*f); return mix(rnd(i), rnd(i + 1.), f); }
@@ -149,28 +149,40 @@ void main() {
   float edge = (1. - smoothstep(.72, 1., q))*smoothstep(.2, 1.4, d)*smoothstep(uSize.x, uSize.x - 1.4, d);
   shine(bright*edge*.8, airy*edge);
 }`;
+/** Air that an arrow of wood tears open: pale streaks that run along its way, whole right behind it and in shreds further back. In clean steps like the gust of a blade, not as soft as light. */
+const GUST = /* glsl */`${SHARED}
+float rows(float x, float y) { float i = floor(y), f = fract(y); f = f*f*(3. - 2.*f); return mix(soft(x + rnd(i)*60.), soft(x + rnd(i + 1.)*60.), f); }
+void main() {
+  float d = vAt.x, behind = uOn - d; if (behind < 0.) discard;
+  float age = clamp(behind/uSpeed/GUST_LASTS, 0., 1.), s = vAt.y - .05*age*wander(d*.5 + uSeed), f = .6*rows(d*.45 + uSeed, s*17. + uSeed) + .4*rows(d*1.3 - uSeed, s*38. + uSeed*3.);
+  // It opens behind the tip, and each side ends where its own streaks do.
+  float wide = uSize.y*(.16 + .74*(1. - exp(-behind*.75)))*(1. + .15*wander(d*.6 + sign(s)*7. + uSeed)), v = 1. - abs(s)/wide - (1. - f)*(.3 + 1.15*age) - .5*age;
+  float e = fwidth(v)*.75 + .004, rim = smoothstep(-e, e, v), mid = smoothstep(-e, e, v - .16), heart = smoothstep(-e, e, v - .4);
+  float a = (rim*.3 + mid*.32 + heart*.3)*(1. - age*age)*smoothstep(0., .5, d)*smoothstep(uSize.x, uSize.x - .8, d)*uMuch; if (a < .004) discard;
+  o = vec4(mix(uGlow*mix(.72, 1., mid), uCore, max(heart, mid*.35))*a, a);
+}`;
 /** How long an arrow's wake stays in the air, in seconds. */
-export const WAKE_LASTS = 0.46;
-const KINDS = { wake: WAKE, torrent: TORRENT, gathers: GATHERS, veil: VEIL, pool: POOL, rises: RISES, comet: COMET, line: LINE, path: PATH, drawn: DRAWN };
+export const WAKE_LASTS = 0.46, GUST_LASTS = 0.34;
+const KINDS = { wake: WAKE, torrent: TORRENT, gathers: GATHERS, veil: VEIL, pool: POOL, rises: RISES, comet: COMET, line: LINE, path: PATH, drawn: DRAWN, gust: GUST };
 /** Its white heart, and the glow around that: moonlight on birch. */
 export const MOONLIT = { glow: '#b9c8ff', core: '#ffffff' };
 /** The glow of its right click, which is deeper, so that both are told apart at a glance. */
 export const DEEP_LIGHT = '#7f86ff';
 
-const along = new THREE.Vector3(), across = new THREE.Vector3(), face = new THREE.Vector3(), SQUARE = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+const along = new THREE.Vector3(), across = new THREE.Vector3(), face = new THREE.Vector3(), SQUARE = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), BENDS = new THREE.PlaneGeometry(1, 1, 1, 10).translate(0, 0.5, 0);
 export class Ether {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private readonly uniforms = { uSize: { value: new THREE.Vector2() }, uGlow: { value: new THREE.Vector3() }, uCore: { value: new THREE.Vector3() }, uMuch: { value: 0 }, uT: { value: 0 }, uSeed: { value: 0 }, uOn: { value: 0 }, uSpeed: { value: 0 }, uNear: { value: 0 } };
+  private readonly uniforms = { uSize: { value: new THREE.Vector2() }, uGlow: { value: new THREE.Vector3() }, uCore: { value: new THREE.Vector3() }, uMuch: { value: 0 }, uT: { value: 0 }, uSeed: { value: 0 }, uOn: { value: 0 }, uSpeed: { value: 0 }, uNear: { value: 0 }, uBend: { value: 0 } };
   constructor(kind: keyof typeof KINDS, order = 9) {
-    this.mesh = new THREE.Mesh(SQUARE, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: KINDS[kind].replace('LASTS', WAKE_LASTS.toFixed(2)), side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
+    this.mesh = new THREE.Mesh(kind === 'gust' ? BENDS : SQUARE, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: KINDS[kind].replace('GUST_LASTS', GUST_LASTS.toFixed(2)).replace('LASTS', WAKE_LASTS.toFixed(2)), side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
     this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.renderOrder = order; this.mesh.visible = false;
   }
   /** One picture of it, from one place to another and `wide` to each side. eye: from the camera into the world, or straight down for what lies on the ground. on and speed: see the kind. */
-  show(from: THREE.Vector3, to: THREE.Vector3, wide: number, eye: THREE.Vector3, { much, seed, now, on, speed, near = 0, glow = MOONLIT.glow, core = MOONLIT.core }: { much: number; seed: number; now: number; on: number; speed: number; /** So much nearer to the camera does it count, in tiles, so that short grass doesn't cover what lies on the ground. */ near?: number; glow?: string; core?: string }) {
+  show(from: THREE.Vector3, to: THREE.Vector3, wide: number, eye: THREE.Vector3, { much, seed, now, on, speed, near = 0, bend = 0, glow = MOONLIT.glow, core = MOONLIT.core }: { much: number; seed: number; now: number; on: number; speed: number; /** So much nearer to the camera does it count, in tiles, so that short grass doesn't cover what lies on the ground. */ near?: number; /** So much higher is its middle than its ends, in tiles. Only the gust bends. */ bend?: number; glow?: string; core?: string }) {
     const { uniforms: u, mesh } = this, long = along.subVectors(to, from).length(); mesh.visible = much > 0.01 && long > 0.05; if (!mesh.visible) return;
     across.crossVectors(along, eye).normalize(); face.crossVectors(across, along).normalize();
     mesh.matrix.makeBasis(across.multiplyScalar(wide * 2), along, face).setPosition(from); mesh.matrixWorldNeedsUpdate = true;
-    u.uSize.value.set(long, wide); u.uMuch.value = much * share(); u.uT.value = now / 1000 % 1000; u.uSeed.value = seed; u.uOn.value = on; u.uSpeed.value = speed; u.uNear.value = near;
+    u.uSize.value.set(long, wide); u.uMuch.value = much * share(); u.uT.value = now / 1000 % 1000; u.uSeed.value = seed; u.uOn.value = on; u.uSpeed.value = speed; u.uNear.value = near; u.uBend.value = bend;
     for (const [value, color] of [[u.uGlow.value, glow], [u.uCore.value, core]] as const) { const n = Number.parseInt(color.slice(1), 16); value.set(n >> 16, n >> 8 & 255, n & 255).divideScalar(255); }
   }
   dispose() { this.mesh.material.dispose(); }
