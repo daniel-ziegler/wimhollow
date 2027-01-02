@@ -9,6 +9,7 @@ import './ui/sideways';
 import { keepStates } from './ui/states';
 import { opensWindow } from './ui/opens-window';
 import { REST, APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, MAIN_MENU, OURS, WATCHES_DARK, query, SOLO, STAGE, START, TRY, WORLD } from './address';
+import { JUMPS } from './played';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -252,9 +253,9 @@ const recorder = new Recorder({
   using: () => usingNow(),
 });
 const usingNow = () => { const target = adventuring?.using; if (!target) return null; const { word, name } = 'word' in target ? target : useOf(target); return `${word}: ${name}`; };
-// In every world of the prototype, but not on the live game or a page for trying one thing.
-if (REST === null && (STAGE !== null || (!TRY && OURS))) stagesMenu(STAGE === null ? null : game.land.map);
-if (adventuring && OURS && REST === null && (STAGE !== null || !TRY)) goToMenu(game, go => connection?.send({ t: 'ask', feature: 'testing', ask: { go } }));
+// Where the team looks things over, but not in a world that people play in, unless they ask for it, and not on a page for trying one thing.
+if (REST === null && (STAGE !== null || (!TRY && JUMPS))) stagesMenu(STAGE === null ? null : game.land.map);
+if (adventuring && JUMPS && REST === null && (STAGE !== null || !TRY)) goToMenu(game, go => connection?.send({ t: 'ask', feature: 'testing', ask: { go } }));
 if (adventuring) {
   noted = { game, view, world, alone: alone || solo, using: usingNow, say: text => hud.notice(text), pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null), ready: () => loaded && !lost.shown && !colors?.isOpen && game.me !== undefined };
   if (!TOGETHER) notes.offer();
@@ -422,10 +423,8 @@ function meetLook({ looks, choose }: LookNews) {
   const own = looks.find(([id]) => id === game.me?.id)?.[1];
   if (own && !alone && !solo) keepOwnLook(own);
   if (!BEGINS) { if (choose) connection?.send({ t: 'ask', feature: 'look', ask: { picks: PLAIN } }); else if (DEV) pickLook(); return; }
-  if (choose || ((WAKES || (!KEEPS && callsAgain())) && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook();
+  if (choose || (WAKES && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook();
 }
-/** The longer first trail begins with Wim's call, also for people who have a look from another world, until someone has solved a puzzle. */
-const callsAgain = () => { const things = [...game.land.things.values()]; return game.intro && hasWim(things) && !things.some(t => t.kind === 'garden' && t.state.solved === true); };
 /** How the game begins for someone without a look: Wim calls them first, on land where it lives, and then they pick one. */
 function begin() {
   if (colors?.isOpen) return; // it began before the connection was lost
