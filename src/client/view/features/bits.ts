@@ -20,7 +20,7 @@ const INSTEAD: { readonly [G in Ground]?: { sort: PieceSort; share: number; colo
 /** Dust that begins higher than this comes off something that stands there, not off the ground. */
 const LOW = 0.25;
 /** Says what lies on the ground. The land that is drawn sets it (combat.ts). */
-export const under: { at: ((x: number, z: number) => Ground) | null; /** Throws up what grows there instead (`mow` in forest.ts), and says whether anything does. */ mow: ((x: number, z: number, many: number, dir: number, spread: number, speed: number, wide?: number, soil?: readonly number[]) => boolean) | null } = { at: null, mow: null };
+export const under: { at: ((x: number, z: number) => Ground) | null; /** Throws up what grows there instead (`mow` in forest.ts), and says whether anything does. */ mow: ((x: number, z: number, many: number, dir: number, spread: number, speed: number, wide?: number, soil?: readonly number[]) => boolean) | null; /** Lets leaves burst out of something (`bursts` in forest.ts). */ bursts: ((x: number, z: number, leaves: number, colors: readonly number[], ground: number, speed: number, wide: number) => void) | null } = { at: null, mow: null, bursts: null };
 /** So many pieces of plants for each piece of dust. */
 const MOWN = 0.75;
 /** They are lighter than earth and fly further. */

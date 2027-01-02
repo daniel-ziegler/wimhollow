@@ -1095,7 +1095,7 @@ function grounded(stance: Stance, blade: Blade, high: number, hop: number): Blad
 
 /** How much further a weapon reaches than its blade and an arm. What the Silver Wand sends out goes on by itself. Its marks grow with that, so that they show what it hits. */
 /** How much larger a streak is drawn than the way of the blade, for weapons whose streak must not grow with their reach. It ends where their hits do: a hit reaches about 0.25 further than `reach`, because an enemy is wider than what it is hit at. */
-const GROWN: { readonly [W in WeaponName]?: number } = { nightglass_daggers: 1.2, nightglass_halberd: 1.23, cloud_staff: 1, moonwood_lantern: 1, thorn_sword: 1.04, harvest_sickle: 1.1, moonsliver: 1.08, bellringer: 1.75, storm_staff: 1.22 };
+const GROWN: { readonly [W in WeaponName]?: number } = { nightglass_daggers: 1.2, nightglass_shield: 1.5, nightglass_halberd: 1.23, cloud_staff: 1, moonwood_lantern: 1, thorn_sword: 1.04, harvest_sickle: 1.1, moonsliver: 1.08, bellringer: 1.75, storm_staff: 1.22 };
 export const grownOf = (weapon: WeaponName) => GROWN[weapon] ?? (kinOf(weapon) === 'acorn_shield' ? 1.25 : WEAPONS[weapon].reach / (tipOf(weapon) + 0.3));
 /** How long the end of a swing is held once it is over, in milliseconds. */
 const lingers = (weapon: WeaponName, move: number) => { const cut = cutAt(weapon, move); return cut ? cut.holds * 1.5 + 80 : 0; };
@@ -1305,7 +1305,7 @@ class CombatScene implements Scene {
     this.group.add(this.wind.group, this.wave.mesh, this.bits.mesh, this.stir.splashes.mesh, this.sparks.mesh, this.gashes.group, this.cuts.mesh, this.marks.mesh, ...this.stars.map(s => s.mesh));
   }
   first() { const lane = new Lane('imp').mesh; lane.visible = true; return [lane, new Marks('imp', 1).group, new Streak().mesh, new Slash().mesh, new Cuts().mesh, this.stir.splashes.sample(), ...this.wind.first()]; }
-  onLand(land: ForestView) { this.stir.land = land; this.group.add(land.clippings.mesh); under.at = (x, z) => land.groundAt(x, z); under.mow = (...a) => land.mow(...a); }
+  onLand(land: ForestView) { this.stir.land = land; this.group.add(land.clippings.mesh); under.at = (x, z) => land.groundAt(x, z); under.mow = (...a) => land.mow(...a); under.bursts = (...a) => land.bursts(...a, this.bits); }
   welcome() { this.fight.welcome(); this.wind.clear(); }
   get walkers() {
     return [...this.fight.imps.values()].filter(imp => imp.state !== 'dead').flatMap(imp => this.foes.get(imp.id)?.steps ?? [{ x: imp.x, z: imp.z, r: FIGURES[imp.kind].wide }]);
