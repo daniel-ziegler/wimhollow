@@ -15,12 +15,12 @@ const MOST = 32;
 /** How fast each grows and goes, in milliseconds, and how much it jumps when another step comes. */
 const PACE = { grows: 170, goes: 260, jumps: 0.2, settles: 300 };
 
-interface Has { readonly element: Element; readonly many: number; readonly most: number; readonly until: number; readonly level: number; readonly came: number; readonly hot?: number | undefined }
+interface Has { readonly element: Element; readonly many: number; readonly most: number; readonly until: number; readonly level: number; readonly came: number; readonly hot?: number | undefined; /** Glow that has no most (rules/element-tricks.ts): how much of it there is, from 0 to 1. It shows without the trial of this file. */ readonly glow?: number | undefined }
 interface Stands { readonly x: number; readonly y: number; readonly z: number; /** In tiles. */ readonly tall: number; readonly wide: number; /** How clear, from 0 to 1. */ readonly much: number }
-interface One { of: number; part: number; there: number; wind: number; /** How many times as large, for a fire that gets hotter. */ size: number; beat: number; came: number; seen: boolean; at: Stands }
+interface One { of: number; part: number; there: number; wind: number; /** How many times as large, for a fire that gets hotter. */ size: number; beat: number; came: number; seen: boolean; at: Stands; /** When its light last went off, and how strongly. */ flared: number; strong: number }
 
 /** How far along it is, from 0 to 1. Glow goes on beyond its full stacks, to where it flashes. */
-const partOf = (h: Has) => { const full = Math.min(1, h.many / h.most); return h.element === 'radiance' && FLASH.on ? 0.5 * full + 0.5 * Math.min(1, Math.max(0, h.level - 1) / (FLASH.every - 1)) : h.element === 'shadow' ? full ** 0.6 : full; };
+const partOf = (h: Has) => { if (h.glow !== undefined) return h.glow; const full = Math.min(1, h.many / h.most); return h.element === 'radiance' && FLASH.on ? 0.5 * full + 0.5 * Math.min(1, Math.max(0, h.level - 1) / (FLASH.every - 1)) : h.element === 'shadow' ? full ** 0.6 : full; };
 /** How large and quick a fire is that gets hotter by itself (rules/base-elements.ts), from its first moment to its hottest. */
 const HEATS = { from: 0.5, to: 1.7, quick: 0.8 };
 
@@ -51,7 +51,7 @@ void main() {
     // Light that comes out from behind it in uneven beams, wider and longer the more there is.
     vec2 q = vec2(x, y - .3); float r = length(q), a = atan(q.x, q.y), swell = .5 + .5*sin(t), reach = (.42 + .26*part)*(1. + .12*part*swell);
     float beams = ns(vec2(a*2.6 + seed, t*.13 + seed))*.6 + ns(vec2(a*6.1 - seed, t*.21))*.4; beams = smoothstep(.34, .74, beams);
-    float soft = pow(max(0., 1. - r/reach), 1.7), ray = beams*pow(max(0., 1. - r/(reach*1.08)), .9)*(.25 + .75*part), o = (soft*(.4 + .6*part) + .62*ray)*smoothstep(0., .22, y)*(.8 + .2*swell);
+    float soft = pow(max(0., 1. - r/reach), 1.7), ray = beams*pow(max(0., 1. - r/(reach*1.08)), .9)*(.25 + .75*part), o = (soft*(.4 + .6*part) + (.62 + .4*part*part)*ray)*smoothstep(0., .22, y)*(.8 + .2*swell);
     o = min(.92, o); c = vec4(mix(vec3(1., .78, .3), vec3(1., .96, .8), smoothstep(.35, .95, o))*o, o*.85);
   }
   c *= vHow.z; if (c.a + c.r < .008) discard; gl_FragColor = c;
@@ -90,11 +90,13 @@ export class ElementBodies {
     this.ground = make(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), 'vAt = position.xz; gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position, 1.);', GROUND, 1);
   }
   clear() { this.ones.clear(); }
+  /** The light of this one goes off: for a moment its beams reach much further, the more so the more Glow it has. */
+  flare(id: number, now: number) { const one = this.ones.get(id); if (one?.of === 1) { one.flared = now; one.strong = one.part; } }
   /** Says in each picture what this enemy has, or nothing, and where it stands. */
   tell(id: number, has: Has | undefined, wind: number, at: Stands, elapsedMs: number) {
-    const of = has && BODIES.on ? KINDS[has.element] : undefined; let one = this.ones.get(id);
+    const of = has && (BODIES.on || has.glow !== undefined) ? KINDS[has.element] : undefined; let one = this.ones.get(id);
     if (of === undefined) { if (one) { one.at = at; one.seen = true; this.moves(one, 0, one.part, 0, elapsedMs); } return; }
-    if (!one || one.of !== of) this.ones.set(id, one = { of, part: 0, there: 0, wind: 0, size: has!.hot === undefined ? 1 : HEATS.from, beat: 0, came: 0, seen: true, at });
+    if (!one || one.of !== of) this.ones.set(id, one = { of, part: 0, there: 0, wind: 0, size: has!.hot === undefined ? 1 : HEATS.from, beat: 0, came: 0, seen: true, at, flared: -1e9, strong: 0 });
     one.at = at; one.seen = true; one.came = has!.came; const { hot } = has!; one.size += ((hot === undefined ? 1 : HEATS.from + (HEATS.to - HEATS.from) * hot) - one.size) * (1 - Math.exp(-Math.min(100, elapsedMs) / PACE.settles)); this.moves(one, 1, partOf(has!), Math.max(wind, (hot ?? 0) * HEATS.quick), elapsedMs);
   }
   private moves(one: One, there: number, part: number, wind: number, elapsedMs: number) {
@@ -110,13 +112,16 @@ export class ElementBodies {
       if (!one.seen) this.moves(one, 0, one.part, 0, elapsedMs); one.seen = false;
       if (one.there < 0.02) { this.ones.delete(id); continue; }
       if (n >= MOST) continue;
-      const { at, part, of } = one, jump = 1 + PACE.jumps * Math.max(0, 1 - (now - one.came) / PACE.settles), clear = one.there * at.much, wide = at.wide, high = of === 0 ? at.tall * (0.85 + 0.75 * part) * (0.7 + 0.3 * one.there) * jump * one.size * (1 + 0.05 * one.wind) : at.tall * (1.3 + 0.6 * part);
+      const { at, part, of } = one, jump = 1 + PACE.jumps * Math.max(0, 1 - (now - one.came) / PACE.settles), clear = one.there * at.much, burst = FLARES.most * one.strong * flareAt(now - one.flared), wide = at.wide, high = of === 0 ? at.tall * (0.85 + 0.75 * part) * (0.7 + 0.3 * one.there) * jump * one.size * (1 + 0.05 * one.wind) : at.tall * (1.3 + 0.6 * part) * (1 + burst) * jump;
       const set = (to: { mesh: THREE.InstancedMesh; how: THREE.InstancedBufferAttribute; also: THREE.InstancedBufferAttribute }, sx: number, sy: number, y: number) => { to.mesh.setMatrixAt(n, AT.makeScale(sx, sy, sx).setPosition(at.x, at.y + y, at.z)); to.how.setXYZW(n, of, part, clear, id % 13); };
-      set(this.behind, 1, of === 2 ? 0 : high, 0); this.behind.also.setXYZW(n, one.beat, one.wind, of === 0 ? wide * (1.05 + 0.7 * part) * (0.4 + 0.6 * one.size) : wide * (1.9 + 1.1 * part), wide * (0.5 + 0.12 * Math.min(3, wide)));
-      const reach = wide * (of === 2 ? 1.3 + 0.55 * part : 1.7 + 0.9 * part) * jump; set(this.ground, reach, 1, 0.045); this.ground.also.setXYZW(n, one.beat, one.wind, 0, 0);
+      set(this.behind, 1, of === 2 ? 0 : high, 0); this.behind.also.setXYZW(n, one.beat, one.wind, of === 0 ? wide * (1.05 + 0.7 * part) * (0.4 + 0.6 * one.size) : wide * (1.9 + 1.1 * part) * (1 + burst) * jump, wide * (0.5 + 0.12 * Math.min(3, wide)));
+      const reach = wide * (of === 2 ? 1.3 + 0.55 * part : 1.7 + 0.9 * part) * jump * (1 + 0.5 * burst); set(this.ground, reach, 1, 0.045); this.ground.also.setXYZW(n, one.beat, one.wind, 0, 0);
       n++;
     }
     for (const { mesh, how, also } of [this.behind, this.ground]) { mesh.count = n; mesh.visible = n > 0; if (n) mesh.instanceMatrix.needsUpdate = how.needsUpdate = also.needsUpdate = true; }
   }
 }
 const AT = new THREE.Matrix4();
+/** How much further beams reach as they go off, and how fast they come and go, in milliseconds. */
+const FLARES = { most: 0.9, opens: 70, goes: 320 };
+const flareAt = (t: number) => (t < 0 || t > FLARES.opens + FLARES.goes ? 0 : t < FLARES.opens ? t / FLARES.opens : (1 - (t - FLARES.opens) / FLARES.goes) ** 2);
