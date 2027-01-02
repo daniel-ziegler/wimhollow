@@ -1,7 +1,7 @@
 // Where wild enemies live. Homes are spread evenly over the whole land, a little by chance, and each kind has its own habits
 // (`forest` and `hollow` in kinds/). Nothing here is saved: after a restart the homes are somewhere else.
 // Only homes near people are lived in. The others wait, so a big land costs no more than a small one.
-import { around } from '../countries';
+import { around, insideOf, LOOSE, planOf, type Country } from '../countries';
 import { campAt } from '../camps-land';
 import { hasReached, isIntro, isOnOwn, needsImps } from './guide-steps';
 import type { Adventure } from '../adventure';
@@ -53,6 +53,8 @@ const BESIDE_IT = rankOf('veteran');
 export const DENS = {
   /** From one home to the next in the forest and in the Hollow. When the Hollow got three times the ground, Becca asked for no more enemies there, only more room between them. The forest that grew around it got no more either. */
   apart: 21.5, inHollow: 26,
+  /** So many homes in the whole Hollow on land with homelands, the four of its rare enemy not counted. */
+  hollowMost: 68,
   /** No home is closer to the start, to the ruin, to the way to the fence gardens, to the boss or to the chest in the Hollow. `arena` is from the edge of the open ground beside the boss. */
   start: 9, ruin: 8, grove: 3, boss: 10, arena: 3, chest: 6,
   /** Nor to a beach, from its middle. Becca wants no enemies on the shore where canoes land. */
@@ -124,6 +126,9 @@ const WIDE = {
   /** The first imps, close to where the first trail ends. */ first: [0, 1] as readonly number[], /** Once it is over, the first goals send people back to them for more tufts (`patchGoals` in client/goals.ts). So then there are this many, and they are always back after so long, in milliseconds. */ later: 3, soon: 60_000, /** On the longer first trail nobody but the first imps lives this close to the start until it ends, so that its way stays peaceful, and those only come once the group has a sword. */ calm: 122, /** Nobody else lives this close to them, or people would meet a bear cub there with their first sword. */ around: 24,
 } as const;
 
+/** No other home is so close to the edge of a people's homeland, or to one of the small groups. */
+const COUNTRY = { off: 6, loose: 24 } as const;
+
 /** The plain imps near the start (`startImps` in wide-map.ts), so that nobody runs out of thistle tufts. `many` alone in each home, one more for every `each` people who play, and never more than `most`. Full again `back` milliseconds after the last fight. They look for a spot up to `strays` from their own, because people build around there, and no other wild home is closer than `around`. */
 export const START = { many: 2, each: 2, most: 4, back: 60_000, strays: 10, around: 16 } as const;
 
@@ -146,6 +151,8 @@ export interface Den extends Spot {
   readonly start?: true;
   /** The area it is in, on land that has some. */
   readonly region?: Region;
+  /** The homeland it is in (countries.ts), or one of the small groups anywhere else in the world. */
+  readonly folk?: Pick<Country, 'crews'>;
   /** How many live together there, where that isn't up to their kind: how often one, two, three and so on. */
   readonly group?: readonly number[];
   /** The hunting ground it belongs to (hunts.ts), where homes fill up again sooner. */
@@ -267,8 +274,8 @@ export class Dens {
     yield* this.planPosts();
     const made = this.made();
     const { places } = map, apart = places ? WIDE.apart : DENS.apart, apartInHollow = places ? WIDE.inHollow : DENS.inHollow;
-    if (places) { this.planAreas(places.regions); yield; }
-    const offAreas = (at: Spot) => !this.byPost(at) && !places?.regions.some(r => { const dx = r.x - at.x, dz = r.z - at.z, off = r.radius + WIDE.off; return dx * dx + dz * dz < off * off; }) && !(this.first && far(this.first, at) < WIDE.around) && !places?.startImps?.some(([x, z]) => far({ x, z }, at) < START.around);
+    if (places) { this.planAreas(places.regions); yield; this.planCountries(); yield; }
+    const offAreas = (at: Spot) => !this.byPost(at) && !map.countries?.some(c => insideOf(c, at.x, at.z) > -COUNTRY.off || LOOSE.some(l => far(l, at) < COUNTRY.loose)) && !places?.regions.some(r => { const dx = r.x - at.x, dz = r.z - at.z, off = r.radius + WIDE.off; return dx * dx + dz * dz < off * off; }) && !(this.first && far(this.first, at) < WIDE.around) && !places?.startImps?.some(([x, z]) => far({ x, z }, at) < START.around);
     const middle = map.wild?.hollowAt, widest = Math.max(...IMP_KIND_IDS.map(kind => kindOf({ kind }).room ?? 0));
     // Most darts end here, tens of thousands of them, so this only looks at the homes around, and does without Math.hypot, which is slow.
     const wide = Math.max(apart, apartInHollow), row = Math.ceil(map.size / wide) + 4, homes = new Map<number, typeof spots>(), cell = (at: Spot) => (Math.floor(at.z / wide) + 2) * row + Math.floor(at.x / wide) + 2;
@@ -302,15 +309,17 @@ export class Dens {
       yield;
     }
     let settled = 0;
-    for (const at of rest) { const kind = this.pick(at, at.inHollow); if (kind) settle(at, kind); if (++settled % 5 === 0) yield; }
+    // Becca wants no more enemies in the Hollow than there were before the homelands, so what lives in those there is missing elsewhere in it.
+    let left = map.countries ? DENS.hollowMost - this.all.filter(d => d.inHollow).length : Infinity;
+    for (const at of rest) { if (at.inHollow && left-- <= 0) continue; const kind = this.pick(at, at.inHollow); if (kind) settle(at, kind); if (++settled % 5 === 0) yield; }
     if (map.mountain && adventure.gear) { yield; this.planUp(); yield; }
     // Whoever has just beaten the Seamantis is on level 1, so only packs of imps live around her glade.
-    const glade = map.mantis, gentle = new Set(glade && adventure.gear ? this.all.filter(den => !den.region && !den.hunt && !den.big && !den.post && !den.inHollow && far(den, glade) < glade.radius + WIDE.around) : []);
+    const glade = map.mantis, gentle = new Set(glade && adventure.gear ? this.all.filter(den => !den.region && !den.folk && !den.hunt && !den.big && !den.post && !den.inHollow && far(den, glade) < glade.radius + WIDE.around) : []);
     for (const den of gentle) Object.assign(den, { kind: 'imp' satisfies ImpKind });
     // The first imps that people meet are only imps.
     // Every second home of a hunting ground with crews is a pack, because camps only come back at night and nobody could hunt there otherwise.
     let nth = 0;
-    if (adventure.gear) for (const den of this.all) if (den !== this.first && !den.start && !den.post && !gentle.has(den)) den.crew = den.hunt?.crews ? !den.big && nth++ % 2 ? null : den.hunt.crews[Math.floor(random() * den.hunt.crews.length)]! : crewFor(den, this.fromStart(den), roomAt(adventure.land, den.x, den.z), random);
+    if (adventure.gear) for (const den of this.all) if (den !== this.first && !den.start && !den.post && !gentle.has(den)) den.crew = den.folk ? (den.folk.crews ? den.folk.crews[Math.floor(random() * den.folk.crews.length)]! : null) : den.hunt?.crews ? !den.big && nth++ % 2 ? null : den.hunt.crews[Math.floor(random() * den.hunt.crews.length)]! : crewFor(den, this.fromStart(den), roomAt(adventure.land, den.x, den.z), random);
     if (places && adventure.gear) yield* this.planRares();
   }
   /** Those who guard the puzzles come first, and all other homes keep away from them. */
@@ -363,6 +372,15 @@ export class Dens {
       for (const at of here) if (big.has(at) || ![...big].some(o => far(o, at) < BIG_ROOM)) this.all.push({ ...at, kind: region.kind, inHollow, region, ...(village && { stays: true as const }), group: hunt?.group ?? region.group, ...(hunt && { hunt }), ...(big.has(at) && { big: hunt!.big! }), ...rest });
     }
   }
+  /** The homes of each people in its homeland, and the small groups in the rest of the world. Those on the mountain are in `homesUp`. */
+  private planCountries() {
+    const { adventure } = this, { land } = adventure, { countries } = land.map, rest = { left: 0, due: 0, used: false };
+    if (!countries || !adventure.gear) return;
+    const made = this.made(), hollowAt = (at: Spot) => (land.map.wild?.hollow?.(at.x, at.z) ?? 0) >= 1;
+    const settle = (x: number, z: number, folk: Pick<Country, 'crews'>, kind: ImpKind, group?: readonly number[]) => { const at = around(x, z, 5).find(at => this.isGood(at, hollowAt(at)) && this.isLonely(at, false, made)); if (at) this.all.push({ ...at, kind, inHollow: hollowAt(at), folk, ...(group && { group }), ...rest }); };
+    for (const country of countries) if (!country.up) for (const [x, z] of planOf(country).homes) settle(x, z, country, country.kind);
+    for (const { x, z, who } of LOOSE) settle(x, z, { crews: [who] }, who[0]!, who.map((_, i) => Number(i === who.length - 1)));
+  }
   /** The large areas have a mix of their own (LIVES in area-mix.ts): each home goes to the kind that is furthest behind its share. Returns the homes that are settled, or that have no room for anyone who lives there. */
   private planPlaces(spots: readonly (Spot & { inHollow: boolean })[]): Set<Spot & { inHollow: boolean }> {
     const { land } = this.adventure, done = new Set<Spot & { inHollow: boolean }>(), many = new Map<string, number>();
@@ -380,7 +398,7 @@ export class Dens {
   }
   /** The mountain's own kinds take turns, so that there are as many of each. */
   private planUp() {
-    if (this.adventure.land.map.mountain === 'climb') { for (const { at, kind, hunt, big } of homesUp(at => !this.byPost(at) && this.isGoodUp(at))) this.all.push({ ...at, kind, inHollow: false, onMountain: true, left: 0, due: 0, used: false, ...(hunt && { hunt, group: hunt.group }), ...(big && { big }) }); return; }
+    if (this.adventure.land.map.mountain === 'climb') { for (const { at, kind, hunt, big } of homesUp(at => !this.byPost(at) && this.isGoodUp(at), this.adventure.land.map.countries)) this.all.push({ ...at, kind, inHollow: false, onMountain: true, left: 0, due: 0, used: false, ...(hunt && { hunt, group: hunt.group }), ...(big && { big }) }); return; }
     const { adventure } = this, { from, to, homes, apart } = MOUNTAIN, kinds = IMP_KIND_IDS.filter(kind => kindOf({ kind }).mountain), up: Spot[] = [], first = Math.floor(adventure.random() * kinds.length);
     for (let i = 0; i < TRIES && up.length < homes; i++) {
       const at = fromMountain(from.u + adventure.random() * (to.u - from.u), from.v + adventure.random() * (to.v - from.v));

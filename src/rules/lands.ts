@@ -19,7 +19,7 @@ import { withHollowBeyond } from './hollow-beyond';
 import { FURTHER, withHollowFurther } from './hollow-further';
 import { withWiderHollow } from './hollow-wide';
 import { withGlade } from './mantis-glade';
-import { CUBS, withCountry } from './countries';
+import { withCountries } from './countries';
 import { isLone } from './lone-worlds';
 import { meadow } from './meadow';
 import { valley, type WorldMap } from './map';
@@ -30,7 +30,7 @@ import { withShoreRocks } from './shore-rocks';
 import { BY_THE_WATER } from './shore-rocks-map';
 import { GAPS_FURTHER, withSolidRocks } from './solid-rocks';
 import { TO_FURTHER_HOLLOW, trailTo, withTrail } from './trail';
-import { CAMP_SITES, CAMPS_BEFORE, CAMPS_WITHOUT_FROZEN, CAMPS_WITHOUT_LATE, CAMPS_WITHOUT_PUZZLES, CAMPS_ON_PIT, CAMPS_BY_BRIDGE, CAMPS_BY_BURLWICK, CAMPS_HORN_ON_STAIRS, CAMPS_STRAIGHT, CAMPS_WITHOUT_STONES, FIRST_CAMPS, withCamps } from './camps-land';
+import { CAMP_SITES, CAMPS_EVENLY, CAMPS_BEFORE, CAMPS_WITHOUT_FROZEN, CAMPS_WITHOUT_LATE, CAMPS_WITHOUT_PUZZLES, CAMPS_ON_PIT, CAMPS_BY_BRIDGE, CAMPS_BY_BURLWICK, CAMPS_HORN_ON_STAIRS, CAMPS_STRAIGHT, CAMPS_WITHOUT_STONES, FIRST_CAMPS, withCamps } from './camps-land';
 import { withSolidAreas } from './solid-areas';
 import { withTraderBeach } from './trader-beach';
 import { withWholeBrook } from './whole-brook';
@@ -91,6 +91,8 @@ const divided = (deeper = false, drawn = false, up = withMountain) => mantisAt(F
 /** The Whirls' area, south of where it was, because the mushroom cook moved in there and Becca wants no enemies near it. Only where they live changes, no ground, tree or rock. */
 const whirlsFurther = (land: WorldMap): WorldMap => (land.places ? { ...land, places: { ...land.places, regions: land.places.regions.map(r => (r.id === 'spin' ? { ...r, x: 272, z: 334 } : r)) } } : land);
 const dividedWhole = () => whirlsFurther(withWholePonds(withTraderBeach(withApron(withClimbPuzzles(withMarket(divided(true, true, withClimb), 'large'))))));
+/** The land that homelands are laid on, for scripts/countries.ts too. */
+export const beforeCountries = (): WorldMap => withRiverToSea(withCamps(withSolidAreas(withWholeBrook(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole())))))), CAMP_SITES, true));
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
 export const LANDS = {
@@ -221,7 +223,7 @@ export const LANDS = {
   /** `camped-23` with the same river. */
   'camped-34': () => withRiverToSea(withCamps(withSolidAreas(withWholeBrook(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole())))))), CAMPS_BY_BURLWICK)),
   /** The same with the Too-Quiet Camp further from Burlwick, and no boulder of any camp on a path. Worlds from `camped-10` on move to it (`SAME_CAMPS` in server/move-land.ts). */
-  'camped-35': () => withRiverToSea(withCamps(withSolidAreas(withWholeBrook(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole())))))), CAMP_SITES, true)),
+  'camped-35': () => withRiverToSea(withCamps(withSolidAreas(withWholeBrook(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole())))))), CAMPS_EVENLY, true)),
   /** A small meadow for testing one thing at a time, see docs/guide/test-links.md. */
   'meadow-1': () => meadow(true),
   /** The same with two trees and two bushes, for /?test=wet-grove. */
@@ -229,8 +231,8 @@ export const LANDS = {
   /** The same with a few trees and a pond, for ?test=craft. */
   'yard-1': craftYard,
   'rising-1': risingGround,
-  /** The newest land with a people's own country around one camp, on trial. Nobody's save stands on it, so it may change. */
-  'country-1': () => withCountry(withSolidAreas(withWholeBrook(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole())))))), CUBS),
+  /** The same with the camps in homelands, one for each people, see countries.ts. The numbers between are for other changes. */
+  'camped-40': () => withCountries(beforeCountries()),
   /** Islands with one enemy camp each, for ?test=camps. */
   'isles-1': islesLand,
 } as const satisfies Record<string, () => WorldMap>;
@@ -238,9 +240,9 @@ export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'camped-35', meadow: 'meadow-1', grove: 'grove-1', yard: 'yard-1', rising: 'rising-1', isles: 'isles-1', camped: 'camped-35', country: 'country-1' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'camped-40', meadow: 'meadow-1', grove: 'grove-1', yard: 'yard-1', rising: 'rising-1', isles: 'isles-1', camped: 'camped-40' } as const satisfies Record<string, LandName>;
 /** The lands before those that saves may still stand on. The build makes them ahead too, because a move needs the old land and the new one, and making one of them during the move once took longer than the hosting allows. */
-export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2', 'divided-3', 'divided-5', 'divided-6', 'divided-7', 'divided-8', 'divided-9', 'divided-10', 'divided-11', 'divided-12', 'divided-13', 'divided-14', 'camped-2', 'camped-3', 'camped-4', 'camped-5', 'camped-6', 'camped-7', 'camped-8', 'camped-9', 'camped-10', 'camped-11', 'camped-12', 'camped-20', 'camped-21', 'camped-22', 'camped-23', 'camped-32', 'camped-34'];
+export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2', 'divided-3', 'divided-5', 'divided-6', 'divided-7', 'divided-8', 'divided-9', 'divided-10', 'divided-11', 'divided-12', 'divided-13', 'divided-14', 'camped-2', 'camped-3', 'camped-4', 'camped-5', 'camped-6', 'camped-7', 'camped-8', 'camped-9', 'camped-10', 'camped-11', 'camped-12', 'camped-20', 'camped-21', 'camped-22', 'camped-23', 'camped-32', 'camped-34', 'camped-35'];
 /** Where worlds stay that began before the newest land, which only new worlds get (`goesOn` in server/move-land.ts). */
 export const STAYED: LandName = 'divided-16';
 export type WorldName = keyof typeof WORLDS;
@@ -249,7 +251,7 @@ export const HOME = 'divided' satisfies WorldName;
 /** Worlds with the game's features: bags, Use, crafting and so on. `testing` adds the tools that hand out any item. `gear` is the switch for Alpha 1.0: roles through gear, the patchwork board, levels. Everything new asks for it, as `adventure.gear` or `game.gear`, so the other worlds stay as they are. `intro` is the longer first trail, see INTRO_STEPS in features/guide-steps.ts. */
 /** Never in the alpha, whatever its page asks for. */
 const testing = !ALPHA;
-export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true; intro?: true } } = { prototype: { testing }, hollow: { testing }, gear: { testing, gear: true }, wide: { testing, gear: true, intro: true }, intro: { testing, gear: true, intro: true }, divided: { testing, gear: true, intro: true }, meadow: { testing, gear: true }, grove: { testing, gear: true }, yard: { testing, gear: true }, rising: { testing, gear: true }, isles: { testing, gear: true }, camped: { testing, gear: true, intro: true }, country: { testing, gear: true, intro: true } };
+export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true; intro?: true } } = { prototype: { testing }, hollow: { testing }, gear: { testing, gear: true }, wide: { testing, gear: true, intro: true }, intro: { testing, gear: true, intro: true }, divided: { testing, gear: true, intro: true }, meadow: { testing, gear: true }, grove: { testing, gear: true }, yard: { testing, gear: true }, rising: { testing, gear: true }, isles: { testing, gear: true }, camped: { testing, gear: true, intro: true } };
 export const isWorldName = (value: unknown): value is WorldName => typeof value === 'string' && Object.hasOwn(WORLDS, value);
 /** The same for a world that people can join. The meadow and the yard run in one page only. */
 export const isSharedWorld = (value: unknown): value is WorldName => isWorldName(value) && !isLone(value);

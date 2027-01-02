@@ -23,4 +23,5 @@ export const FEW_PEOPLE: { readonly [I in GameIsle]?: { readonly 1?: Few; readon
   shields: { 1: { part: 0.3, milder: true, apart: 4000 }, 2: { part: 0.5, milder: true, apart: 4000 } },
   terraces: { 1: { part: 0.6, apart: 4000 } },
   brothers: { 1: { part: 0.5, milder: true, apart: 4000, slower: 2 } },
+  twins: { 1: { part: 0.5, milder: true, apart: 4000, slower: 2 } },
 };
