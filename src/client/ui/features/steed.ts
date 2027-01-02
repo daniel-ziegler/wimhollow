@@ -1,4 +1,4 @@
-// Calling the Spirit Mount, letting it go, and steering it. Whoever bought it from the old spirit has its whistle: a round button, and V. On its own page for trying (SHOW=steed) it is a button over the bar, and E.
+// Calling the Spirit Mount, letting it go, and steering it. Whoever bought it from the old spirit has its whistle: a round button, and R, unless something in hand or on the patchwork turns with it. On its own page for trying (SHOW=steed) it is a button over the bar, and E.
 import { isFor, KEY } from '../../keys';
 import { restWhenAlone } from '../../steed/rest';
 import type { SteedNews } from '../../../rules/features/steed';

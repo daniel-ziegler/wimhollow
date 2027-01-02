@@ -5,8 +5,8 @@ import { KEY, LAB, SOUND_KEYS } from '../src/client/keys';
 
 /** Walking, using, putting away, the pendant and punching. */
 const ELSEWHERE = [...'WASDEQFJ'];
-/** Those that use such a key for something of their own, only while their window or tooltip is open. */
-const ONLY_WHILE_OPEN = ['client/keys.ts', 'client/errand.ts', 'client/input.ts', 'client/ui/brief.ts', 'client/ui/features/crafting.ts', 'client/ui/features/bag.ts', 'client/ui/features/tray.ts', 'client/ui/features/knacks.ts'];
+/** Those that use such a key for something of their own, only while their window or tooltip is open, or while the piece in hand turns. board-watch.ts only writes down what people do, and uses no key. */
+const ONLY_WHILE_OPEN = ['client/keys.ts', 'client/board-watch.ts', 'client/errand.ts', 'client/input.ts', 'client/ui/brief.ts', 'client/ui/features/crafting.ts', 'client/ui/features/bag.ts', 'client/ui/features/tray.ts', 'client/ui/features/knacks.ts', 'client/ui/features/patchwork.ts', 'client/ui/features/placing.ts'];
 
 const FILES = readdirSync('src/client', { recursive: true, encoding: 'utf8' }).filter(file => file.endsWith('.ts')).map(file => `client/${file.replaceAll('\\', '/')}`);
 
