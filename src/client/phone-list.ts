@@ -5,13 +5,16 @@ import { hands } from './hands';
 import { FIRST } from './one-list';
 
 export const ON_PHONE: Readonly<Record<string, string>> = {
-  'shadow-burst': 'Hold the big sword button and watch your shadow spread out under the enemy. At the end of the combo it pulls it all up, towers over the enemy and cuts. Does that feel huge? “With a chain” stacks fastest.',
+  'shadow-burst': 'Hold the big sword button and watch the shadow climb up the enemy with each hit, and sink as it fades. At the end of the combo your own shadow towers up and cuts. Does that feel huge? “With a chain” stacks fastest.',
   'light-shared': 'Hold the big sword button in the middle of the group and watch the light grow. You and your friend get a buff when it touches you. Does it feel good to light up a whole crowd?',
   'fire-ten': 'Hold the big sword button until enemies wear a crown of flames: those are full. Then keep as many as you can at full. Is it fun to keep them burning?',
   'three-builds': 'Hold the big sword button and watch the flames jump with each Finisher. Then tap “Fire · Change” and pick Shadow: after a Finisher, dash through the enemy with the boots button. Then Radiance, against Ten. Do they feel like three different ways to play?',
   'element-bases': 'Pick an element at the left, then one of its three forms. Which form of each do you want to keep playing?',
   'area-patches': 'Hold the big sword button: your Finisher throws one flame. Then tap Menus, then Patchwork, and bring more Fire into the Candle’s area, until five fly at once.',
   'patch-ideas': 'Tap Menus, then Patchwork, and move things until the layout points at the top go up. Then close it and land Finishers to feel the difference.',
+  'new-seekers': 'Tap “Patchwork”, then the Hot Coal on the board to see how many Fire patches it counts, and bring it more of them. Close it and fight. Then try another from the table. Which one made you want to build everything around it?',
+  'new-prices': 'Tap “Patchwork”, then the Siphon between your sword and the Crow Feather: one gets weaker, and the other much stronger. Close it, fight, and then put it between other things. What did you like to weaken, and for what?',
+  'new-hearts': 'Tap “Patchwork”, drag a heart from the table onto the board, fight, and swap it for another. Tap one to read what it does there. Which do you want, and did you care where it lay?',
   'new-board': 'Fight, then tap “Patchwork”, move a few patches and fight again. Tap one to read what it does right now, and again to turn it. Did moving them change how you fight?',
   'open-sides': 'Drag the Quick Feather so that it speeds up your sword and slows down your boots, and tap it to turn it. Could you tell which sides connect before you tried?',
   'middle-hearts': 'Land a Finisher and watch the heart beat and the bells ring around you. Then tap Menus and Patchwork, and move both: the more goes off beside them, the more they do. In a corner they hardly help.',
@@ -27,7 +30,7 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
   'busy-fight': 'Fight the crowd with three friends, with the big sword button. Do you always see yourself, and which enemy is about to attack?',
   'pandragon': 'Look at it from all sides: the green spikes grow out of its scales, a mohawk runs from its forehead into them, and it has small tufts on its chest, flanks and tail.',
   'knightshift': 'Watch how he draws back and swings, how his weapons glow only while they are fast, and how his hair and beard flow. The tabs at the left choose his weapon and stage.',
-  'damage-sources': 'Fight with the big shield button. Are the numbers high enough now? Tap the camp’s name at the left for “As before”, to compare.',
+  'damage-sources': 'Fight with the big shield button. Do the big hits stay in front, and is the size right? Tap the camp’s name at the left for “As before”, to compare.',
   'bolt-elements': 'Press the round button with your weapon near the enemies, or hold it for 3 seconds. Then pick Shadow and Wind in the tabs at the left.',
   'three-backpacks': 'Walk to Ondalo, tap the button over him and look at the three backpacks at the top.',
   'name-tags': 'Walk around your friends and read their names, then fight with the big sword button. Then tap the round menu button at the top left and turn off “Names over friends”.',

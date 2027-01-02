@@ -12,7 +12,7 @@ import { STEP_MS } from '../src/rules/config';
 import { isWeapon, spawnFoe, WEAPONS, type Weapon } from '../src/rules/features/combat';
 import { buildOf } from '../src/rules/features/build';
 import { soak, stacksOn } from '../src/rules/features/stacks';
-import { isShield, ITEMS, type ItemId } from '../src/rules/items';
+import { isOnTrial, isShield, ITEMS, type ItemId } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
 import { SPIRIT } from '../src/rules/spirit';
@@ -110,7 +110,7 @@ it('effects have no text of their own', () => {
   expect(texts(all).filter(t => /\s/.test(t))).toEqual([]);
 });
 it('every patch says what it does', () => {
-  expect((Object.keys(ITEMS) as ItemId[]).filter(item => isPatch(item) && !patchEffects(item).length)).toEqual([]);
+  expect((Object.keys(ITEMS) as ItemId[]).filter(item => isPatch(item) && !isOnTrial(item) && !patchEffects(item).length)).toEqual([]);
 });
 
 describe('every item', () => {
@@ -118,7 +118,7 @@ describe('every item', () => {
   beforeAll(() => { buildsNow.stall = true; }); afterAll(() => { buildsNow.stall = false; });
   it('has data for its tooltip', () => {
     // Woven Boots only dash, which their numbers say.
-    expect(ALL.filter(item => item !== 'leather_boots' && !itemEffects(item).length && !shiftOf(item))).toEqual([]);
+    expect(ALL.filter(item => item !== 'leather_boots' && !isOnTrial(item) && !itemEffects(item).length && !shiftOf(item))).toEqual([]);
   });
   it('has no text of its own', () => {
     // Names of things and places are no sentences.

@@ -13,6 +13,7 @@ import { choosesRole, hearRoles, rolesNow } from '../../first-role';
 import { fightOf } from '../../fight';
 import { named } from '../../goals';
 import { hands } from '../../hands';
+import { isFor } from '../../keys';
 import { studio, type Posed } from '../../view/studio';
 import { Leaves } from '../leaves';
 import { moments } from '../moments';
@@ -151,7 +152,7 @@ export const firstRole: StartScreen = app => {
     if (enter && !picked && document.activeElement?.closest('#roles [data-role]')) return; // picks that one
     e.preventDefault();
     if (e.repeat) return;
-    if (sews !== null) { if (age > LANDS && (enter || e.code === 'Escape' || e.code === 'KeyE' || e.code === 'KeyP')) hide(); return; }
+    if (sews !== null) { if (age > LANDS && (enter || e.code === 'Escape' || e.code === 'KeyE' || isFor(e.code, 'patchwork'))) hide(); return; }
     if (way) pick(ORDER[picked ? (ORDER.indexOf(picked) + way + count) % count : way > 0 ? 0 : count - 1]!, true);
     else if (digit) pick(ORDER[Number(digit) - 1]!, true);
     else if (enter) { if (document.activeElement?.closest('#roles .others')) others(); else if (document.activeElement?.closest('#roles .shut')) hide(); else take(); }

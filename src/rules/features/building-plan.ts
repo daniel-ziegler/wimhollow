@@ -94,11 +94,12 @@ function swapOf(land: Land, piece: Stands, place: Place, finish: Finish): Plan |
   const like = there.kind === piece, own = !isSame(finishFor(piece, finish), finishOf(there.state)) || (piece === 'roof' && finish.gable === true && (Number(there.state.turn) || 0) % 2 !== place.turn);
   return (like && own) || (piece === 'door' && there.kind === 'wall') ? { ...place, instead: there } : null;
 }
+export const ROOF_ENDS = 'A roof ends at the walls of the house';
 /** The same, with the reason when there is no room. */
 export function planOrWhy(land: Land, people: Iterable<Spot>, piece: Stands, x: number, z: number, form: Form = STRAIGHT, turn = 0, finish: Finish = PLAIN): Plan | WhyNot {
   if (piece === 'roof' && !finish.cut) {
     const at = placeFor(piece, x, z, form, turn), tile: Thing = { id: -1, kind: piece, x: at.x, z: at.z, state: { turn: at.turn ?? 0, form: at.form ?? STRAIGHT, story: land.level } };
-    if (pastWalls([...[...land.things.values()].filter(t => t.kind !== 'roof' || t.x !== tile.x || t.z !== tile.z || storyOf(t) !== land.level), tile]).has(tile)) return () => 'A roof ends at the walls of the house';
+    if (pastWalls([...[...land.things.values()].filter(t => t.kind !== 'roof' || t.x !== tile.x || t.z !== tile.z || storyOf(t) !== land.level), tile]).has(tile)) return () => ROOF_ENDS;
   }
   const swapped = swapOf(land, piece, placeFor(piece, x, z, form, turn), finish);
   if (swapped) return swapped;

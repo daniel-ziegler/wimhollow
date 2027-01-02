@@ -16,12 +16,12 @@ const SAYS: Readonly<Record<Way, string>> = {
 /** How often a button does it, and how many milliseconds apart. */
 const TIMES: Partial<Record<SetsOff, number>> = { swing: 3, shadow: 3, radiance: 2 }, EVERY = 420;
 const BUTTONS: readonly (readonly [SetsOff, string])[] = [['swing', 'Your hits'], ['ability', 'An ability'], ['fire', 'Burn'], ['shadow', 'Shadow'], ['lightning', 'Lightning'], ['radiance', 'Radiance'], ['patch', 'A patch'], ['food', 'Food']];
-const textOf = () => `${SOURCES.way}${SOURCES.busy === 'all' && SOURCES.birth === 'high' ? '' : `,${SOURCES.busy}`}${SOURCES.birth === 'high' ? '' : `,${SOURCES.birth}`}`, USUAL = textOf();
+const textOf = () => `${SOURCES.way}${SOURCES.busy === 'all' && SOURCES.birth === 'front' ? '' : `,${SOURCES.busy}`}${SOURCES.birth === 'front' ? '' : `,${SOURCES.birth}`}`, USUAL = textOf();
 /** "signs,quiet" for the address, and nothing if it is as in the game. */
 export const sourceText = () => { const text = textOf(); return text === USUAL ? '' : text; };
 
 const births = () => (Object.keys(BIRTHS) as Birth[]);
-const BIRTH_SAYS: Readonly<Record<Birth, string>> = { high: 'Every number appears a little higher on its enemy.', close: 'Every number appears a little lower, as in the last round.' };
+const BIRTH_SAYS: Readonly<Record<Birth, string>> = { front: 'Bigger hits are always in front, and all numbers are 10% smaller.', high: 'The newest number is in front, and all are larger.' };
 /** Only the ways of a hit, for the panel of a camp: whether the address asks for it with &numbers. */
 export function numbersTry(make: (text: string, act: () => void) => HTMLButtonElement): HTMLElement | null {
   if (!query.has('numbers')) return null;

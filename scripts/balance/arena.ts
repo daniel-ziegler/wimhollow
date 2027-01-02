@@ -7,7 +7,7 @@ import { STEP_MS } from '../../src/rules/config';
 import { FEATURES } from '../../src/rules/features';
 import { boardWith, buildOf, type Row } from '../../src/rules/features/build';
 import { calmDown } from '../../src/rules/features/between';
-import { healthOf, impsIn, spawnFoe, WEAPONS, type Weapon, type WeaponName } from '../../src/rules/features/combat';
+import { growHealth, healthOf, impsIn, spawnFoe, WEAPONS, type Weapon, type WeaponName } from '../../src/rules/features/combat';
 import { grudgesOf } from '../../src/rules/features/grudges';
 import { kindOf, type ImpKind } from '../../src/rules/features/kinds';
 import { rankOf, type TierId } from '../../src/rules/features/kinds/ranks';
@@ -27,7 +27,7 @@ const random = (seed: number) => { let n = (seed * 48271 + 11) % 2147483647; ret
 
 /** right: when they right-click. dash: only out of the way, or also into enemies to strike out of it. charge: hold what can be held until it is full. */
 export interface Habit { right: 'often' | 'surge' | 'never'; dash: 'away' | 'into'; charge: boolean; /** Who uses the ability of their pendant on trial (rules/powers.ts): the first of them, everyone or nobody. */ powers?: 'first' | 'all' | 'nobody' }
-export interface Fight { /** Their step on the ladder by its name, or by its number: 5 is a Champion 1. */ foes: readonly (readonly [ImpKind, TierId | number])[]; /** A friend with a plain sword fights beside them. */ friend?: true; /** So many people with this same build fight together. */ team?: number; /** People with different builds fight together, instead of `team`. */ mixed?: readonly (readonly Row[])[]; /** Enemies last so many times as long, without hitting any harder: a high step of the ladder would knock people out with one blow, and then heal. */ tough?: number }
+export interface Fight { /** Nobody's health is kept in the middle: they begin with all of it, and it ends when somebody falls. Give it a large `tough`, and see `dealt`. */ falls?: true; /** So many more hearts of health than somebody new has. */ hearts?: number; /** Their step on the ladder by its name, or by its number: 5 is a Champion 1. */ foes: readonly (readonly [ImpKind, TierId | number])[]; /** A friend with a plain sword fights beside them. */ friend?: true; /** So many people with this same build fight together. */ team?: number; /** People with different builds fight together, instead of `team`. */ mixed?: readonly (readonly Row[])[]; /** Enemies last so many times as long, without hitting any harder: a high step of the ladder would knock people out with one blow, and then heal. */ tough?: number }
 /** seconds: until all enemies are gone. lost: health that was lost and not healed, as a part of all health, so 1 is a whole life. healed: the same for what came back. */
 export interface Outcome { seconds: number; lost: number; healed: number; lowest: number; won: boolean; friend: number; rights: number; shifts: number; /** How often they wanted to right-click and had too little energy, in half seconds. */ short: number; /** How often each patch that acts by itself did. */ acts: Record<string, number>; /** What each of them lost and got back, as parts of their own health. */ each: readonly { lost: number; healed: number }[]; /** All that the enemies lost. */ dealt: number; /** The part of the time that the first of them attacked faster than usual. */ rushed: number }
 
@@ -42,7 +42,7 @@ const MOST = 120_000;
 export interface Skill { /** The part of attacks they see coming. */ sees: number; /** How far off they aim, in radians. */ aims: number; /** The part of the time they do nothing. */ rests: number }
 export const PERSON: Skill = { sees: 0.6, aims: 0.12, rests: 0.12 };
 
-export function arena(rows: readonly Row[], { foes, friend, team = 1, mixed, tough = 1 }: Fight, habit: Habit, seed = 1, skill: Skill = PERSON): Outcome {
+export function arena(rows: readonly Row[], { foes, friend, team = 1, mixed, tough = 1, falls, hearts = 0 }: Fight, habit: Habit, seed = 1, skill: Skill = PERSON): Outcome {
   let now = 1e12;
   const luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, world = new World(OPEN as never), { spawn } = OPEN, acts: Record<string, number> = {};
   const ready = new Map<number, Record<string, number>>();
@@ -61,7 +61,7 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, mixed, tou
     adventure.joined(p);
     const count: Partial<Record<ItemId, number>> = { needle: 1 };
     for (const [item] of mine) count[item] = (count[item] ?? 0) + 1;
-    adventure.give(p, count); liftPockets(adventure, p, 40); lay(adventure, p, boardWith(mine)); calmDown(p);
+    adventure.give(p, count); liftPockets(adventure, p, 40); lay(adventure, p, boardWith(mine)); calmDown(p); if (hearts) growHealth(adventure, p, hearts);
     adventure.moveTo(p, spawn.x + i * 1.5, spawn.z);
     const weapon = mine[0]![0] as WeaponName;
     return { p, weapon, info: WEAPONS[weapon] as Weapon, habit: i && friend ? { right: 'never', dash: 'away', charge: false } as Habit : habit, seq: 0, had: 0, left: 1, lowest: 1, healed: 0, lost: 0, states: new Map<number, string>(), sees: new Map<number, boolean>(), dash: 0, dashAt: 0, away: 0, off: 0, rests: false, held: 0, rights: 0, shifts: 0, short: 0, side: i % 2 ? 1 : -1, rightAt: 0 };
@@ -69,7 +69,7 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, mixed, tou
   for (let i = 0; i < 24; i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
   // Everyone begins with all the energy that their pendant holds.
   for (const b of bots) refill(adventure, b.p, 1000);
-  const PIN = 0.72;
+  const PIN = falls ? 1 : 0.72;
   for (const b of bots) { const hero = healthOf(adventure, b.p) as { health: number; most: number }; b.had = hero.health = Math.round(hero.most * PIN); }
   foes.forEach(([kind, tier], i) => {
     const far = FAR_KINDS.has(kind), a = 0.6 + i * 2.4 + seed, away = far ? 7 : 4 + (i % 3) * 1.6, foe = spawnFoe(adventure, kind, spawn.x + Math.sin(a) * away, spawn.z + Math.cos(a) * away, null, typeof tier === 'number' ? tier : rankOf(tier));
@@ -144,8 +144,9 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, mixed, tou
       const hero = healthOf(adventure, bot.p) as { health: number; most: number }, change = (hero.health - bot.had) / hero.most;
       if (change < 0) bot.lost -= change; else if (change > 0) { const got = Math.min(change, 1 - bot.left); bot.healed += Math.max(0, got); }
       bot.left = Math.min(1, bot.left + change); bot.lowest = Math.min(bot.lowest, bot.left);
-      bot.had = hero.health = Math.round(hero.most * PIN);
+      bot.had = falls ? hero.health : hero.health = Math.round(hero.most * PIN);
     }
+    if (falls && bots.some(b => healthOf(adventure, b.p).health <= 0)) { seconds = t / 1000; break; }
   }
   const [me, other] = bots, dealt = full - [...impsIn(adventure).values()].filter(f => f.state !== 'dead').reduce((sum, f) => sum + f.hp, 0);
   return { seconds, lost: me!.lost, healed: me!.healed, lowest: me!.lowest, won, friend: other?.lost ? other.lost - other.healed : 0, rights: me!.rights, shifts: me!.shifts, short: me!.short, acts, each: bots.map(({ lost, healed }) => ({ lost, healed })), dealt, rushed: rushed / Math.max(1, ticks) };

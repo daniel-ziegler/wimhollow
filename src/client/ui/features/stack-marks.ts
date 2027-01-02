@@ -7,6 +7,7 @@ import { tierOf } from '../../../rules/features/kinds/ranks';
 import { frameOver } from '../../view/features/health-bar';
 import { overStars } from '../../view/features/rank-stars';
 import { rankWays } from '../../view/features/rank-ways';
+import { isBase, TRICKS } from '../../../rules/element-tricks';
 import { HEAT, VERBS } from '../../../rules/element-verbs';
 import { ELEMENTALS } from '../../../rules/elementals';
 import { clamp } from '../../../rules/numbers';
@@ -87,6 +88,8 @@ export class StackMarks {
   }
   /** One for each enemy at most, and only where you fight yourself. */
   private shown(id: number, has: ReadonlyArray<{ readonly element: Element; readonly many: number; readonly most: number; readonly until: number; readonly level: number; readonly gusts?: readonly number[] }>, now: number) {
+    // On trial these two have no most, so nothing fills up. Nobody understood their signs, and the light and the shadow show how much there is.
+    if (isBase() && TRICKS.of !== 'fire') has = has.filter(h => h.element !== 'radiance' && h.element !== 'shadow');
     const yoursAt = id ? this.fight.imps.get(id)?.yoursAt : this.fight.yoursOnBoss;
     // On trial all of yours show. With friends around, theirs filled the air over every enemy, so there it takes a blow of yours too, and one that was there stays as long as what it has on its body.
     if (!onFoes.few || VERBS.on) return has.filter(h => h.many > 0 && h.until > now && (!onFoes.few || this.app.game.people.size < 2 || (now - (yoursAt ?? -1e9) < BODIES.stays && this.elements.yours.includes(h.element))));

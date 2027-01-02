@@ -13,7 +13,7 @@ import { STRONGHOLD } from '../../src/rules/features/hunts';
 import { levelOfChampion, powerOf, tierOf } from '../../src/rules/features/kinds/ranks';
 import { silkOf } from '../../src/rules/features/silk';
 import { XP } from '../../src/rules/features/levels';
-import { dangerOf, stormAt, stormXp } from '../../src/rules/features/tier-spread';
+import { dangerOf, stormAt, homeXp } from '../../src/rules/features/tier-spread';
 import { levelThere } from '../../src/rules/hard-places';
 import { LANDS, WORLDS } from '../../src/rules/lands';
 import { puzzleXp } from '../../src/rules/puzzle-xp';
@@ -43,7 +43,7 @@ for (let seed = 1; seed <= Number(SEEDS); seed++) for (const { gear, areas, boss
   const dens = densOf(adventure).finish(), inner = dens as unknown as { size(den: Den): number; fromStart(den: Den): number };
   const homes = dens.all.filter(den => (levelThere(adventure.land, den.x, den.z) ?? 1) <= areas).map(den => {
     const strong = dens.strong(den), foes = dens.ranksOf(den, inner.size(den), true).map((rank, i): Foe => { const kind = strong?.[i]?.[0] ?? den.crew?.[i % den.crew.length] ?? den.kind; return { kind, rank, lasts: lastsAt(kind, dangerOf(adventure, den, inner.fromStart(den)), rank, !!strong) }; });
-    return { den, foes, xp: foes.reduce((n, f) => n + Math.round((f.kind === 'bellstilt' ? XP.bellstilt : XP.enemy) * powerOf(f.kind, f.rank).worth * stormXp(adventure, den)), 0) };
+    return { den, foes, xp: foes.reduce((n, f) => n + Math.round((f.kind === 'bellstilt' ? XP.bellstilt : XP.enemy) * powerOf(f.kind, f.rank).worth * homeXp(adventure, den)), 0) };
   });
   for (const people of (process.env.PEOPLE ?? '1,4').split(',').map(Number)) {
     const known = new Map<string, { seconds: number; hurt: number; most: number }>(), fought = (foes: readonly Foe[]) => {
