@@ -1202,8 +1202,9 @@ export const bag: StartScreen = app => {
   }
   /** Puts away what you hold. What you held before comes back in the next picture (makeWay). */
   function letGoOf() { const then = back; take(null); waits = then; draw(); }
+  const isSecondHalf = (e: MouseEvent) => performance.now() - reached.at < DOUBLE.ms && Math.hypot(e.clientX - reached.x, e.clientY - reached.y) < DOUBLE.near;
   for (const type of ['pointerdown', 'mousedown', 'click'] as const) addEventListener(type, e => {
-    if ((e.target as Element).id !== 'view' || performance.now() - reached.at > DOUBLE.ms || Math.hypot(e.clientX - reached.x, e.clientY - reached.y) > DOUBLE.near) return;
+    if ((e.target as Element).id !== 'view' || !isSecondHalf(e)) return;
     e.preventDefault(); e.stopImmediatePropagation();
   }, true);
   /** Nobody holds a weapon and something of the bar at once. Whoever takes something in hand between two swings puts the weapon away (view/features/combat.ts), until the next one. */
@@ -1270,6 +1271,8 @@ export const bag: StartScreen = app => {
     if (open && small() && !chest()) { show(false); unfold(true); return; }
     if (open) { pressed(e); return; }
     if (unfolded) { if (carry.pressed(e)) (document.activeElement as HTMLElement | null)?.blur(); return; }
+    // Letting go took it in hand and closed the inventory, and this click belongs to the same press.
+    if (isSecondHalf(e)) return;
     if (swallow) { swallow = false; return; }
     const slot = (e.target as Element).closest<HTMLElement>('[data-slot]');
     if (slot) { leaveBench(); if (Number(slot.dataset.slot) === LOOSE) letGoOf(); else take(Number(slot.dataset.slot)); (document.activeElement as HTMLElement | null)?.blur(); }
