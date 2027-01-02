@@ -16,6 +16,8 @@ import type { ServerMessage } from '../src/rules/protocol';
 import type { Player } from '../src/rules/world';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
+import { ROLES } from '../src/rules/first-role';
+import { roleNow } from '../src/rules/features/first-role';
 import { findPage } from '../src/rules/features/cooking';
 import { Save, type Database, type Row } from '../src/server/save';
 import { WildSave } from '../src/server/wild-save';
@@ -99,7 +101,8 @@ it('lets nobody have what others solved or learned, until they beat the Seamanti
   expect(w.mantis.act).not.toBe('home');
   w.wait(3000); w.beat(ben.me);
   expect([again.step(), ben.step()]).toEqual(['sew', 'sew']);
-  expect([isOnOwn(w.adventure, again.me), ben.knows().has('ladybird'), again.knows().has('ladybird')]).toEqual([false, true, true]);
+  // Each has the patch for the weapon they fight with, and how to make it.
+  for (const one of [again, ben]) { const { first } = ROLES[roleNow(w.adventure, one.me)]; expect([isOnOwn(w.adventure, one.me), one.knows().has(first), w.adventure.bag(one.me)[first]]).toEqual([false, true, 1]); }
   // From here on they share.
   w.adventure.learn('canoe');
   expect([again.knows().has('canoe'), ben.knows().has('canoe')]).toEqual([true, true]);
@@ -129,7 +132,7 @@ it('lets nobody have what others solved or learned, until they beat the Seamanti
   w.beat(cat.me);
   expect([cat.step(), cat.sees('even-1'), cat.knows().has('canoe')]).toEqual(['sew', true, true]);
   w.wait(500);
-  expect([...cat.knows()].filter(id => isPatch(RECIPES[id].makes)).sort()).toEqual(['ladybird']);
+  expect([...cat.knows()].filter(id => isPatch(RECIPES[id].makes))).toEqual([ROLES[roleNow(w.adventure, cat.me)].first]);
 }, 240_000);
 
 it('ends her whole chain of slashes when a shield stuns her in the middle of it', () => {
