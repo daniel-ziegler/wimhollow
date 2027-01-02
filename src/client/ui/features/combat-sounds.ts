@@ -444,6 +444,23 @@ export class FightSounds {
       // A heavy blade far down, hardly changed recordings.
       case 'reaps': this.woven?.play(tuned(([['hew', 1, 0.72], ['pound', 0.9, 0.75], ['gust', 0.35, 0.7, 0.5]] as const).map(([source, loud_, rate, fades]): Sounding => ({ layer: 'hit', source, at: 0, loud: loud_ * (0.7 + 0.5 * h.much), rate, ...(fades && { fades }) })), { ...tune, loud: 1 }), t + tune.late / 1000, loud, 1, { out, pitch: tune.pitch, long: tune.long, vary: tune.vary }); break;
       case 'drum': hiss(t, 0.05, 3200, 500, 1, 0.001); tone(t, 0.62, 168 * p, 58, 1.1); tone(t, 0.34, 252 * p, 96, 0.42, 'triangle'); tone(t, 0.42, 92, 30, 1); hiss(t + 0.02, 0.45, 620, 110, 0.5, 0.01); tone(t + 0.17, 0.4, 132 * p, 56, 0.4); break;
+      // Abilities of pendants on trial: each begins with a breath that says which one it is, and ends with its weight.
+      case 'power': switch (h.does) {
+        // Its light has a sound of its own, see `release`.
+        case 'rush': tone(t + 0.08, 0.2, 130 * p, 62, 0.5); break;
+        case 'gather': hiss(t, 0.16, 500 * p, 2100 * p, 0.4, 0.06); tone(t, 0.16, 300 * p, 420 * p, 0.14, 'triangle'); break;
+        case 'yank': hiss(t, 0.28, 2600 * p, 380 * p, 0.62, 0.01); tone(t, 0.26, 460 * p, 130 * p, 0.34, 'triangle'); break;
+        case 'pile': tone(t, 0.3, 150 * p, 42, 1.1); [0, 0.045, 0.085].forEach((later, i) => tone(t + later, 0.12, (230 + i * 40) * p, 80, 0.5)); hiss(t, 0.14, 1700, 240, 0.7, 0.002); break;
+        case 'leap': hiss(t, 0.34, 420 * p, 2300 * p, 0.5, 0.05); tone(t, 0.14, 190 * p, 90, 0.5); break;
+        case 'slam': tone(t, 0.5, 120 * p, 30, 1.3); tone(t, 0.16, 300 * p, 70, 0.7, 'triangle'); hiss(t, 0.05, 4200, 900, 0.9, 0.001); hiss(t + 0.02, 0.42, 900, 120, 0.7, 0.005); break;
+        case 'giant': hiss(t, 0.26, 260 * p, 1300 * p, 0.45, 0.09); tone(t, 0.1, 210 * p, 150 * p, 0.3); tone(t + 0.09, 0.36, 110 * p, 233 * p, 0.55); tone(t + 0.13, 0.4, 220 * p, 466 * p, 0.17, 'triangle'); break;
+        case 'huge': tone(t, 0.75, 105 * p, 25, 1.5); tone(t, 0.2, 340 * p, 60, 0.9, 'triangle'); hiss(t, 0.06, 5200, 700, 1.1, 0.001); hiss(t + 0.02, 0.6, 760, 90, 0.8, 0.005); tone(t + 0.02, 0.5, 523 * p, 518 * p, 0.16, 'triangle'); break;
+        case 'vanish': hiss(t, 0.42, 3200 * p, 300, 0.42, 0.03); [988, 740, 554].forEach((f, i) => tone(t + i * 0.06, 0.28, f * p, f * 0.985 * p, 0.09, 'triangle')); break;
+        case 'appear': hiss(t, 0.14, 700 * p, 2900 * p, 0.3, 0.02); break;
+        case 'ambush': tone(t, 0.3, 170 * p, 40, 1.1); hiss(t, 0.05, 6400, 2000, 0.8, 0.001); tone(t, 0.34, 1245 * p, 1230 * p, 0.17, 'triangle'); break;
+        case 'banner': hiss(t, 0.18, 500 * p, 1700 * p, 0.3, 0.04); break;
+        case 'planted': tone(t, 0.26, 175 * p, 48, 1); hiss(t, 0.07, 2400, 500, 0.6, 0.002); hiss(t + 0.05, 0.3, 900, 2200, 0.22, 0.06); [294, 440, 587].forEach((f, i) => tone(t + 0.1 + i * 0.09, 0.42, f, f * 1.003, 0.15, 'triangle')); break;
+      } break;
       case 'toll': [[262, 0.5, 1.3], [524, 0.3, 1], [629, 0.2, 0.8], [786, 0.16, 0.7], [1056, 0.12, 0.5]].forEach(([f, v, long]) => tone(t, long!, f!, f! * 0.995, v!)); tone(t, 0.36, 100, 34, 0.9); hiss(t, 0.3, 500, 2200, 0.3, 0.05); break;
       // In a Flit: the same air, lighter and quicker. It hits nobody, so it has no edge.
       case 'dash': if (h.flit) { const q = 0.9 + Math.random() * 0.2; hiss(t, 0.2, 620 * q, 3000 * q, 0.5, 0.045); hiss(t + 0.09, 0.16, 2600 * q, 900, 0.16, 0.05); } else hiss(t, 0.24, 420 * p, 1900 * p, 0.45, 0.05); break;

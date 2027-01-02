@@ -20,7 +20,7 @@ const threadOf = (helps: Helps) => dark(colorOf(helps), 0.14);
 // ---- colors ----
 const mix = (a: string, b: string, t: number) => `#${[1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('')}`;
 export const dark = (c: string, t = 0.3) => mix(c, INK, t);
-const light = (c: string, t = 0.3) => mix(c, '#fff6e0', t);
+export const light = (c: string, t = 0.3) => mix(c, '#fff6e0', t);
 
 // ---- lines and stitches ----
 /** A point on a line, and the way out of the shape there. */
@@ -56,9 +56,9 @@ const n1 = (n: number) => n.toFixed(1);
 /** Short stitches across a line, from so far outside it to so far inside, and leaning. */
 const ticks = (line: readonly At[], out: number, inside: number, lean = 0) => line.map(([x, y, nx, ny]) => `M${n1(x + nx * out + ny * lean)} ${n1(y + ny * out - nx * lean)}L${n1(x - nx * inside - ny * lean)} ${n1(y - ny * inside + nx * lean)}`).join('');
 /** Thread lies on the cloth, so it has a little shade below it. */
-const thread = (d: string, color: string, wide = 2.6, dash = '') => ['stroke-opacity=".32" transform="translate(.7 1.5)"', ''].map((more, i) => `<path d="${d}" fill="none" stroke="${i ? color : INK}" stroke-width="${wide}" stroke-linecap="round" stroke-linejoin="round" ${dash && `stroke-dasharray="${dash}"`} ${more}/>`).join('');
+export const thread = (d: string, color: string, wide = 2.6, dash = '') => ['stroke-opacity=".32" transform="translate(.7 1.5)"', ''].map((more, i) => `<path d="${d}" fill="none" stroke="${i ? color : INK}" stroke-width="${wide}" stroke-linecap="round" stroke-linejoin="round" ${dash && `stroke-dasharray="${dash}"`} ${more}/>`).join('');
 /** A piece of cloth that lies on the board: its shadow, its line of ink, itself. */
-const lie = (d: string, fill: string, line: string) => `<path d="${d}" fill="${INK}" stroke="${INK}" stroke-width="${FINE}" opacity=".2" transform="translate(3 4)"/><path class="cloth" d="${d}" fill="${fill}" stroke="${line}" stroke-width="${FINE}" stroke-linejoin="round"/>`;
+export const lie = (d: string, fill: string, line: string) => `<path d="${d}" fill="${INK}" stroke="${INK}" stroke-width="${FINE}" opacity=".2" transform="translate(3 4)"/><path class="cloth" d="${d}" fill="${fill}" stroke="${line}" stroke-width="${FINE}" stroke-linejoin="round"/>`;
 const flat = (d: string, fill: string, more = '') => `<path class="cloth" d="${d}" fill="${fill}" ${more}/>`;
 const box = (inset: number, round: number, fill: string, more = '') => `<rect x="${inset}" y="${inset}" width="${S - 2 * inset}" height="${S - 2 * inset}" rx="${round}" fill="${fill}" ${more}/>`;
 
@@ -68,7 +68,7 @@ const roundBox = (i: number, r: number) => `M${i + r} ${i}H${S - i - r}Q${S - i}
 let looms: SVGSVGElement | null = null;
 const woven = new Set<string>();
 /** One small picture that repeats, because thousands of drawn threads made the page slow. Every picture on the page can use it, so it is kept in one place of its own. */
-function tiled(id: string, wide: number, paint: (pen: CanvasRenderingContext2D) => void): string {
+export function tiled(id: string, wide: number, paint: (pen: CanvasRenderingContext2D) => void): string {
   if (!woven.has(id)) {
     woven.add(id);
     if (!looms) {
