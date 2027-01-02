@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { TRICKS } from '../../../rules/element-tricks';
 import type { TricksNews } from '../../../rules/features/tricks';
+import type { Gift } from '../../../rules/shared-gifts';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { NOTHING, targetOf, tricksOf } from '../../tricks';
@@ -15,6 +16,8 @@ const KICK = { far: 0.16, lasts: 170 } as const;
 
 /** The light of a Radiance that somebody has on their body: how much between two lights and as one comes, how long that takes to settle, and how long before its end it goes, in milliseconds. */
 const LIT = { stays: 0.62, settles: 420, goes: 700 } as const;
+/** How much a gift does, from 0 to 1, for how large its light is. What a weapon gives by itself comes to about a third, and with a few patches to share to more than half. */
+const givesOf = (g: Gift) => 1 - Math.exp(-((g.stronger ?? 0) + (g.quicker ?? 0) + (g.crits ?? 0) + (g.guards ?? 0) + (g.heals ?? 0) / 20) / 0.15);
 function live(game: Game): Scene {
   const group = new THREE.Group(), mine = tricksOf(game), fight = fightOf(game); if (!TRICKS.on) return { group };
   const pools = new Map<number, ShadowPool>(), nudge = { x: 0, z: 0 }, calm = matchMedia('(prefers-reduced-motion: reduce)'); let kicked = -Infinity, hard = 0, way = 0;
@@ -28,9 +31,10 @@ function live(game: Game): Scene {
     frame(now, elapsedMs) {
       for (const { who } of mine.now.gifts) if (!lit.has(who)) lit.set(who, { at: now, much: 0 });
       for (const [who, own] of lit) {
-        const has = mine.now.gifts.some(g => g.who === who), flare = Math.max(0, 1 - (now - Math.max(own.at, mine.reached.get(who) ?? 0)) / LIT.settles), to = has ? LIT.stays + (1 - LIT.stays) * flare : 0;
+        const has = mine.now.gifts.find(g => g.who === who), flare = Math.max(0, 1 - (now - Math.max(own.at, mine.reached.get(who) ?? 0)) / LIT.settles), to = has ? LIT.stays + (1 - LIT.stays) * flare : 0;
         own.much += (to - own.much) * (1 - Math.exp(-Math.min(100, elapsedMs) / (has ? 60 : LIT.goes / 3)));
-        lightUp(who).strong = own.much; if (!has && own.much < 0.02) { lightUp(who).strong = 0; lit.delete(who); }
+        const light = lightUp(who); light.strong = own.much; if (has) { const gives = givesOf(has.gift); light.gives = light.gives === undefined ? gives : light.gives + (gives - light.gives) * (1 - Math.exp(-Math.min(100, elapsedMs) / 150)); }
+        if (!has && own.much < 0.02) { light.strong = 0; light.gives = undefined; lit.delete(who); }
       }
       for (const s of mine.now.shadows) if (!pools.has(s.by)) { const p = new ShadowPool(); pools.set(s.by, p); group.add(p.group); }
       for (const h of fight.harmed) if (h.from === 'shadow') {
