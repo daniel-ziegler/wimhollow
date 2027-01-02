@@ -1,5 +1,6 @@
 // The page for the elements on trial (rules/element-tricks.ts): one tap for the element, the rule, the weapon, its patches, whom you fight and whether a friend helps, and a line that says what yours does right now. Over whoever stands in a Radiance light it says what they get.
-import { armsOf, type Gift, harder, type Held, isBase, type Of, trickBoard, TRICKS } from '../../../rules/element-tricks';
+import { armsOf, harder, type Held, isBase, type Of, trickBoard, TRICKS } from '../../../rules/element-tricks';
+import type { Gift } from '../../../rules/shared-gifts';
 import { boardWith } from '../../../rules/features/build';
 import { pack } from '../../../rules/patchwork';
 import { tricksOf } from '../../tricks';
