@@ -1,5 +1,6 @@
 // The page for a tank whose Turtle goes off (rules/tank-trial.ts): the switch between new and old, of the Turtle, of Radiance or of critical hits, and whom you fight, at the edge of the screen.
 import { FLASH } from '../../../rules/element-verbs';
+import { TRICKS } from '../../../rules/element-tricks';
 import { layoutWorth } from '../../../rules/patch-ideas';
 import { areaWorth } from '../../../rules/area-patches';
 import { AREA_MOST, areaBoard, WHOLE_BOARDS, EDGE_BOARDS, IDEA_BOARDS, IDEA_POCKETS, PENDANTS, TANK, type AreaKind } from '../../../rules/tank-trial';
@@ -37,7 +38,7 @@ const isArea = (idea: Idea): idea is AreaKind => AREA_NAMES.some(([, i]) => i ==
 const layoutOf = (idea: Idea, good: boolean) => boardWith(isArea(idea) ? TANK.builds ? WHOLE_BOARDS[idea][good ? 'good' : 'begins'] : areaBoard(idea, good ? 'good' : 'begins') : IDEA_BOARDS[idea][good ? 'good' : 'begins'], IDEA_POCKETS);
 
 export const tankTry: StartScreen = app => {
-  if (!TANK.on) return {};
+  if (!TANK.on || TRICKS.on) return {};
   const box = document.createElement('div'); const crowds: readonly (readonly [string, string])[] = TANK.builds ? LONG_FOES : FOES; let friends = 0, foes = TANK.builds ? 0 : TANK.cat ? 3 : TANK.ideas ? 3 : 0, idea: Idea = TANK.areas ? 'candle' : 'pinwheel', good = false, /** On a phone the buttons would cover the fight, so there they open from one. */ open = false;
   box.id = 'tank-try';
   const /** The board of each weapon as they left it. */ left = new Map<ItemId, ReturnType<typeof pack>>(), wields = () => app.game.worn.weapon ?? app.game.worn.offhand;

@@ -173,7 +173,10 @@ export class Tip {
       this.mouse = { x: e.clientX, y: e.clientY };
       if (!this.isNear(GAP + 4)) this.settle();
     });
-    within.addEventListener('focusin', e => { if ((e.target as Element).matches(':focus-visible')) this.over(e.target); });
+    // Only whoever goes through the page with Tab. After a click and then any key, a slot that is drawn again counts as visibly focused too, and its card then stood there until the mouse was on something else.
+    let tabs = false;
+    addEventListener('keydown', e => { tabs = e.key === 'Tab'; }, true);
+    within.addEventListener('focusin', e => { if (tabs && (e.target as Element).matches(':focus-visible')) this.over(e.target); });
     // A tap shows it until the next one. The press itself may draw everything again, so this waits for that.
     within.addEventListener('click', e => {
       if ((e.target as Element).closest('#tip .tip-do')) { this.act(); return; }

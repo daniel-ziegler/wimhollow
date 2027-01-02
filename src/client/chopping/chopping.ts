@@ -198,7 +198,9 @@ export class Chopping implements Scene {
     const news = sent as ChoppingNews;
     if ('work' in news && Array.isArray(news.work)) { for (const [id, work] of news.work) { const tree = this.treeOf(id); if (tree) { tree.truth = tree.work = work; if (!work) this.begun.delete(id); if (!work) Object.assign(tree, { cuts: [], came: 0, face: null, fades: null }); } } return; }
     if ('fades' in news) this.fades(news); else if ('fled' in news) this.flees(news); else if ('blow' in news) this.hears(news); else if ('shaken' in news) this.quakes(news); else if ('fell' in news) this.falls(news); else if ('stump' in news) this.hews(news);
-    else if ('bare' in news) { const changed = new Set([...this.bare, ...news.bare]); this.bare.clear(); for (const id of news.bare) this.bare.add(id); this.forest?.unearthed(changed); }
+    else if ('bare' in news) { // Only around those that came or went. Everyone hears of all of them on coming in, and growing the same ground again made people wait.
+      const now = new Set(news.bare), changed = [...now].filter(id => !this.bare.has(id)).concat([...this.bare].filter(id => !now.has(id)));
+      this.bare.clear(); for (const id of now) this.bare.add(id); this.forest?.unearthed(changed); }
   }
   /** Someone struck a stump. Your own blow shows already. */
   private hews({ stump: id, by, axe, left }: StumpNews) {

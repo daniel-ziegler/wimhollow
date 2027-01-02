@@ -261,6 +261,8 @@ export const HERO = {
   /** Until then you still get `mends` health back every `mend`, but not in worlds with gear: there, only weapons, pendants and food heal in a fight. */
   mend: 2000, mends: 1,
   down: FALLS, safeAwake: REVIVE.land * 1000 + CALM,
+  /** With this part of their greatest health Wim brings people back. Tobias chose it, so that falling costs something. */
+  wakes: 0.2,
   /** A combo goes on at least this soon after a dash, or longer if `chainOf` says so. */
   dashed: 350,
 } as const;
@@ -390,6 +392,8 @@ export const SWUNG: ((adventure: Adventure, swing: Omit<Struck, 'who'>) => void)
 
 /** Asked when someone would be knocked out: which part of their health they stay up with instead, or 0. Whoever answers has used it up. */
 export const SAVES: ((adventure: Adventure, player: Player) => number)[] = [];
+/** Called as soon as someone has lost their last heart. */
+export const FELL: ((adventure: Adventure, player: Player) => void)[] = [];
 /** Called for everyone who hit an enemy that is beaten now, and for whoever a blow just hurt, in worlds with gear. */
 export const KILLED: ((adventure: Adventure, player: Player, imp: Imp) => void)[] = [], HURT: ((adventure: Adventure, player: Player, /** Whose blow it was, if somebody struck it. */ foe?: number) => void)[] = [];
 /** still: it never pushes, however angry or beaten its enemy is. drag: it moves them just as far as it says, also heavy and angry ones. */
@@ -522,7 +526,7 @@ class Fight {
       if (now < hero.downUntil) return;
       hero.knows = false;
       const start = wakesAt(adventure, player);
-      hero.downUntil = 0; hero.health = hero.most; hero.safeUntil = now + HERO.safeAwake; hero.free = now + REVIVE.land * 1000; hero.move = -1; hero.bites = []; hero.waits = null;
+      hero.downUntil = 0; hero.health = Math.ceil(hero.most * HERO.wakes); hero.safeUntil = now + HERO.safeAwake; hero.free = now + REVIVE.land * 1000; hero.move = -1; hero.bites = []; hero.waits = null;
       endCombat(adventure, player);
       adventure.moveTo(player, start.x, start.z);
       adventure.news('combat', { woke: player.id, health: hero.health });
@@ -588,7 +592,7 @@ class Fight {
   }
 
   /** Returns who did it. or: what to call it if nobody struck them. */
-  private falls(player: Player, hero: Hero, or: string, foe?: number): string { hero.downUntil = this.adventure.now + HERO.down; hero.whys = whyFell(this.adventure, player, this.imps.all.values(), this.foes); return whoFelled(player, this.imps.all, this.foes, or, foe); }
+  private falls(player: Player, hero: Hero, or: string, foe?: number): string { hero.downUntil = this.adventure.now + HERO.down; hero.whys = whyFell(this.adventure, player, this.imps.all.values(), this.foes); for (const lost of FELL) lost(this.adventure, player); return whoFelled(player, this.imps.all, this.foes, or, foe); }
 
   /** Whether something keeps them on their feet. Nothing hurts them for a moment then. */
   private saved(player: Player, hero: Hero): boolean {

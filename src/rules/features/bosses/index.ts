@@ -4,6 +4,7 @@ import type { WorldMap } from '../../map';
 import { far } from '../../numbers';
 import type { Feature } from '../feature';
 import { Bellwether } from './bellwether';
+import { bossGround, toadGround } from './grounds';
 import { backAt, missedNote, type Boss, type BossKind } from './boss';
 import { Knightshift } from './knightshift';
 import { type Spot } from './marks';
@@ -43,6 +44,11 @@ const KINDS: Readonly<Record<BossKind, { readonly home: (map: WorldMap) => Spot 
 };
 export const BOSS_KINDS = Object.keys(KINDS) as BossKind[];
 export const homeOf = (map: WorldMap, kind: BossKind) => KINDS[kind].home(map);
+/** What the bosses clear in the first step of a new world, so that a page can make its land like that before anybody is in it. */
+export function* clearedFirst(map: WorldMap): Generator<Spot> {
+  for (const kind of BOSS_KINDS) { const home = homeOf(map, kind); if (home) yield* bossGround(home); }
+  if (map.boss) yield* toadGround(map.boss);
+}
 
 const here = new WeakMap<Adventure, Map<BossKind, Boss>>();
 const all = (adventure: Adventure) => { let of = here.get(adventure); if (!of) here.set(adventure, of = new Map()); return of; };

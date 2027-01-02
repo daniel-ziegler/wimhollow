@@ -22,7 +22,7 @@ export function offerReport(pauses: boolean, where: () => Pick<Report, 'x' | 'z'
   const way = document.createElement('button'), back = document.createElement('div'), box = document.createElement('form'), title = document.createElement('h2'), asks = document.createElement('p');
   const sent = document.createElement('p'), wrong = document.createElement('p'), ends = document.createElement('div'), no = document.createElement('button'), go = document.createElement('button');
   way.type = no.type = 'button'; go.type = 'submit';
-  way.id = 'report-way'; way.innerHTML = `${BUBBLE}Feedback`; way.title = 'Tell us what you think';
+  way.id = 'report-way'; way.innerHTML = `${BUBBLE}<span>Feedback</span>`; way.title = 'Tell us what you think'; way.ariaLabel = 'Feedback';
   back.id = 'report'; back.hidden = true;
   box.tabIndex = -1; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'report-title');
   title.id = 'report-title'; title.textContent = 'What do you think?';

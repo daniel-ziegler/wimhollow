@@ -238,6 +238,8 @@ export class ForestView implements LandView {
   readonly settings: ForestSettings = usualSettings();
   /** Chunks in and around the picture that haven't grown yet. */
   missing = 0;
+  /** Whether anything still has to grow again, also out of sight. */
+  get regrows() { return this.due.size > 0; }
   /** Whether land was missing that shows, as this picture began. */
   lacking = false;
   /** Whether light covers the screen for a moment, as on the way home (client/bound.ts). */
@@ -462,15 +464,15 @@ export class ForestView implements LandView {
     if (chunk.light) { yield* this.shade(chunk.cx, chunk.cz); chunk.light = false; yield; }
     yield* this.plant(chunk);
   }
-  /** Goes on with those for a moment in each picture. */
-  private regrow() {
+  /** Goes on with those for a moment in each picture, the closest to what you see first. */
+  private regrow(look: Look) {
     if (this.furnishing) {
       this.furnishing = false;
       const placed = this.placedByChunk();
       for (const chunk of this.chunks.values()) if (chunk.planted && !this.due.has(chunk) && JSON.stringify(placed.get(this.key(chunk.cx, chunk.cz)) ?? []) !== chunk.placed) this.again(chunk, false);
     }
     const until = performance.now() + (this.hurried ? 100 : AGAIN_MS);
-    for (const chunk of this.due) {
+    for (const chunk of this.due.size > 1 ? [...this.due].map(chunk => [chunk, this.offScreen(chunk.cx, chunk.cz, look)] as const).sort((a, b) => a[1] - b[1]).map(([chunk]) => chunk) : this.due) {
       if (this.work(chunk, until)) this.due.delete(chunk);
       if (performance.now() >= until) break;
     }
@@ -814,12 +816,14 @@ export class ForestView implements LandView {
     this.fireflies.frame(look, [...this.chunks.values()].flatMap(c => c.lamp ?? []));
     this.flapkins.frame(look, this.chunks.values());
     const began = performance.now();
-    this.regrow();
+    this.regrow(look);
+    // Nobody waits at the door for plants that only have to make room somewhere out of sight.
+    let again = 0; for (const { cx, cz } of this.due) if (this.offScreen(cx, cz, look) <= EDGE) again++;
     if (this.ahead) this.lately = { at: this.ahead, left: 2 }; else if (this.lately && (this.lately.left -= look.elapsed) <= 0) this.lately = null;
     const needed = new Set<number>(), missing = this.missingIn(look, needed), soon = this.lately ? this.missingIn({ ...look, focus: this.lately.at }, needed) : [], next = this.lately ? null : this.heading(look), coming = next ? this.missingIn({ ...look, focus: next }, needed) : [];
     this.mountain?.frame(look, this.hurried);
     this.shore?.frame(look, this.hurried); this.drops?.frame(look, this.hurried); this.market?.frame(look, this.hurried);
-    this.missing = missing.length + this.due.size + (this.mountain?.missing ?? 0) + (this.market?.missing ?? 0) + (this.shore?.missing ?? 0) + (this.drops?.missing ?? 0);
+    this.missing = missing.length + again + (this.mountain?.missing ?? 0) + (this.market?.missing ?? 0) + (this.shore?.missing ?? 0) + (this.drops?.missing ?? 0);
     this.lacking = missing.some(m => m.far <= 0);
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
     // Shores and what grows again have had their part of this picture already, and all of them together used to make one that stood out.
@@ -920,7 +924,7 @@ export class ForestView implements LandView {
     const reach = Math.ceil((look.wide + look.tall * 2) / 2 / CHUNK) + 2, mx = Math.floor(x / CHUNK), mz = Math.floor(z / CHUNK);
     for (let cz = mz - reach; cz <= mz + reach; cz++) for (let cx = mx - reach; cx <= mx + reach; cx++) {
       if (!this.inside(cx, cz) || this.wild.beyond && (this.wild.beyond((cx + 1) * CHUNK, (cz + 1) * CHUNK) || (!this.wild.apron && (cz + 1) * CHUNK <= FOREST_ENDS)) || this.atSea(cx, cz)) continue;
-      const seen = this.onScreen((cx + 0.5) * CHUNK, (cz + 0.5) * CHUNK, CHUNK * 0.71, look);
+      const seen = this.offScreen(cx, cz, look);
       if (seen > SPARE * CHUNK) continue;
       const key = this.key(cx, cz);
       needed.add(key);
@@ -929,6 +933,7 @@ export class ForestView implements LandView {
     }
     return missing.sort((a, b) => a.far - b.far);
   }
+  private offScreen(cx: number, cz: number, look: Look) { return this.onScreen((cx + 0.5) * CHUNK, (cz + 0.5) * CHUNK, CHUNK * 0.71, look); }
   /** How far outside the screen a round spot is, in tiles. 0 or less can be seen. */
   private onScreen(x: number, z: number, radius: number, look: Look, height = TREE_HEIGHT) {
     const dx = x - look.focus.x, dz = z - look.focus.z, across = dx * this.right.x + dz * this.right.z, upward = dx * this.up.x + dz * this.up.z;

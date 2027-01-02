@@ -45,7 +45,12 @@
 #small-ways .muted .off { display: inline; }
 #small-ways .muted { color: #1d1830a6; }
 #side #report-way { grid-auto-flow: column; align-items: center; gap: .35rem; width: auto; padding: 0 .85rem 0 .6rem; border-radius: 1.2rem; font: 600 .95rem/1 Fredoka, sans-serif; }
+/* With fingers only the picture: the wide button lay where people tap to walk, and one newcomer opened the form six times in an hour. */
+:where(.by-touch) #side #report-way { width: 2.4rem; padding: 0; border-radius: 50%; }
+:where(.by-touch) #report-way span { display: none; }
 /* On a narrow phone the goals are beside that row, so it goes below. */
 @media (max-width: 480px) { #small-ways { flex-wrap: wrap; max-width: 9rem; } }
+/* All four fit beside the goals there. */
+@media (min-width: 375px) and (max-width: 480px) { :where(.by-touch) #small-ways { gap: .3rem; max-width: 11rem; } }
 /* On a narrow and low phone the goals begin right beside the map, so these stand below each other. */
 @media (max-width: 400px) and (max-height: 700px) { :where(.by-touch) #small-ways { flex-direction: column; flex-wrap: nowrap; width: max-content; } }

@@ -7,7 +7,7 @@ import { windowsOf, oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/ch
 import { DASH, STEP_MS } from '../src/rules/config';
 import { BLADE_WAYS, ONE_BY_ONE, sweepTime, touches } from '../src/rules/features/blade-way';
 import { boardWith, laidBoard } from '../src/rules/features/build';
-import { chainOf, drainPlayer, harm, healthOf, hurtPlayer, isDown, KILLED, kinOf, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
+import { chainOf, drainPlayer, harm, healthOf, HERO, hurtPlayer, isDown, KILLED, kinOf, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
 import { RIPE } from '../src/rules/crops';
 import { pick } from '../src/rules/features/farming';
 import { fedOf } from '../src/rules/features/fed';
@@ -636,6 +636,14 @@ describe('food', () => {
     drainPlayer(m.adventure, ada, 9999); expect(isDown(m.adventure, ada)).toBe(false);
     m.run(3000); drainPlayer(m.adventure, ada, 9999);
     expect(isDown(m.adventure, ada)).toBe(true);
+  });
+
+  it('falling takes away what someone ate, and brings them back with a fifth of their health', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'bellsquash'), before = healthOf(m.adventure, ada).most;
+    eatNow(m.adventure, ada, 'bellsquash'); m.run(100); expect(Object.keys(fedOf(ada))).not.toEqual([]);
+    drainPlayer(m.adventure, ada, 9999); expect(fedOf(ada)).toEqual({});
+    m.run(HERO.down + 200);
+    expect(healthOf(m.adventure, ada)).toMatchObject({ health: Math.ceil(before * HERO.wakes), most: before });
   });
 
   it('lets the shell and the soft wool take what no shield can stop too, such as a falling rock', () => {

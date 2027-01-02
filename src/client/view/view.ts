@@ -41,6 +41,8 @@ import { kept } from '../ui/pane';
 
 /** This close, an enemy opens what hides it from you, in tiles. */
 const FOE_NEAR = 4;
+/** So long the same thing has to be in reach before the trees in front of it make way, in milliseconds. */
+const TAKES_MS = 350;
 const DISTANCE = 60, SHADOW_REACH = 17;
 /** Tiles beyond the edge of the picture that still count as near: a few seconds of walking, and room for zooming out. */
 const SOON = 20;
@@ -311,11 +313,22 @@ export class View {
   }
 
   private fought = -1e9;
+  /** What E would take right now, from adventuring.ts, and since when it has been the same. */
+  takes: { id: number; x: number; z: number } | null = null;
+  private taking: { id: number | undefined; since: number } = { id: undefined, since: 0 };
   /** Everyone in your fight, for the trees in front of them, and the way to enemies further off. */
   private fightersIn(game: Game, me: { x: number; z: number }, people: readonly { x: number; z: number }[], now: number): Fighter[] {
     const fight = fightOf(game), near = (at: { x: number; z: number }, far: number) => Math.hypot(at.x - me.x, at.z - me.z) < far, out: Fighter[] = [];
     if (fight.inCombat) this.fought = now;
-    if (!clearing.on || now - this.fought > LINGERS * 1000) return out;
+    if (!clearing.on) return out;
+    if (now - this.fought > LINGERS * 1000) {
+      // Before a fight: an enemy beside you, unless it lies in wait, and what E would take, once it has been so for a moment. Otherwise every twig you run past would move a tree.
+      for (const imp of fight.imps.values()) if (imp.hp > 0 && imp.state !== 'lurk' && near(imp, FOE_NEAR)) out.push({ x: imp.x, z: imp.z, room: ROOM.beside });
+      const { takes } = this;
+      if (takes?.id !== this.taking.id) this.taking = { id: takes?.id, since: now };
+      if (takes && now - this.taking.since > TAKES_MS) out.push({ x: takes.x, z: takes.z, room: ROOM.beside });
+      return out;
+    }
     out.push({ x: me.x, z: me.z, room: ROOM.you });
     for (const { x, z } of people) if (near({ x, z }, AROUND.friends)) out.push({ x, z, room: ROOM.others });
     const foes: { x: number; z: number }[] = [...fight.imps.values()].filter(imp => imp.hp > 0 && imp.after);
@@ -388,8 +401,10 @@ export class View {
   /** tour: somewhere else to look and how many tiles to show, for the speed test. */
   /** Measures the shapes of all that is there, in small steps. */
   measures() { return measureShapes(this.scene); }
+  /** Looks there from now on, before anybody is in the world. */
+  goesTo({ x, z }: { x: number; z: number }) { this.focus.set(x, 0, z); }
   /** Goes on with the land around where a new world begins, while the first screen covers it, and says whether all of it is there. */
-  settles(): boolean { this.draw(null, performance.now(), 0, { x: this.focus.x, z: this.focus.z, tall: this.tall }); return !this.forest?.missing; }
+  settles(): boolean { this.draw(null, performance.now(), 0, { x: this.focus.x, z: this.focus.z, tall: this.tall }); return !this.forest?.missing && !this.forest?.regrows; }
 
   draw(game: Game | null, now: number, elapsedMs: number, tour: { x: number; z: number; tall: number } | null = null) {
     const me = game?.me;

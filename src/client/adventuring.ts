@@ -12,7 +12,7 @@ import type { Packed } from '../rules/features/bag';
 import { isItemId, itemInfo, type ItemId } from '../rules/items';
 import { roomLeft } from './room-left';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
-import { farToUse, useWord, type Thing } from '../rules/things';
+import { farToUse, reachesMore, useWord, type Thing } from '../rules/things';
 import { wand } from './building';
 import { Errand, gathers } from './errand';
 import type { ToBench, WayToBench } from './to-bench';
@@ -209,6 +209,7 @@ export class Adventuring implements App {
     const pointed = online ? this.pointed(true) : null;
     if (pointed && useWord(pointed) && (!this.fighting(now) || this.reaches(pointed))) { this.target = pointed; this.offer = null; }
     this.offer?.sign?.classList.add('now');
+    this.view.takes = this.target;
     this.mark(elapsed);
     const shown = this.game.me?.shown, near: Near = (x, z, radius) => this.view.near(x, z, radius, shown);
     lap('steps');
@@ -248,9 +249,9 @@ export class Adventuring implements App {
     const hidden = !offer && target && this.scenes.some(([, { hides }]) => hides === target.id);
     this.pin(button, offer?.sign || hidden || this.still || !shows || (!offer && now - this.harvested < HARVEST_SHOWS) ? null : at);
   }
-  /** The closest thing that can be used right now, with no wall between you and it. more: how much farther away something counts. */
+  /** The closest thing that can be used right now, with no wall between you and it. more: how much farther away something counts. That a workbench can be used from farther away doesn't make it closer than what is right before you, such as a ripe planter beside it. */
   private nearest(from: { x: number; z: number }, reach: number, leave?: (thing: Thing) => boolean, more?: (thing: Thing) => number): Thing | null {
-    return this.game.land.nearestThing(from, reach, thing => useWord(thing) !== null && !leave?.(thing) && this.game.land.reaches(this.game.position, thing), more);
+    return this.game.land.nearestThing(from, reach, thing => useWord(thing) !== null && !leave?.(thing) && this.game.land.reaches(this.game.position, thing), thing => (more?.(thing) ?? 0) + reachesMore(thing.kind));
   }
   /** How much farther away something counts for E because you don't look at it, in tiles. With a fire, a workbench and a planter side by side, people got the neighbor of what they faced. */
   private readonly aside = (at: { x: number; z: number }): number => {
