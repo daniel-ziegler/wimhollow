@@ -74,7 +74,7 @@ export type Big = (typeof BIG)[number] | 'great' | 'dolls' | 'tides' | 'clock';
 export interface Nums { burst: typeof BURST; hem: typeof HEM; weave: typeof WEAVE; dart: typeof DART; /** bounces: how many jumps follow the first one, and one more below half her health. */ pounce: { readonly [key in 'up' | 'lands' | 'next' | 'ends' | 'radius' | 'wider' | 'most' | 'again' | 'bounces']: number } }
 export const USUAL: Nums = { burst: BURST, hem: HEM, weave: WEAVE, dart: DART, pounce: { ...MANTIS.pounce, bounces: 1 } };
 /** The first time, on the longer first trail, her blows are weaker, because people have only their first sword and boots. Her health is the same for everyone, as with every boss: Tobias wants them to be hard for somebody alone. */
-const GENTLE = { hits: 0.55, /** Whoever is beaten and comes back finds her as hurt as she was, but never closer to the end than this. */ keeps: 0.3 } as const;
+const GENTLE = { hits: 0.55 } as const;
 /** What someone hears who gets to her before their friends, this close to her, in tiles. */
 const WAITS = { behind: 'Your friends need to get this far too before you can fight her.', apart: 'She only wakes once you are all here together.' } as const, TELLS = 9;
 /** This close to the middle of a path, in tiles. */
@@ -88,7 +88,6 @@ export const calledBack = new WeakSet<object>();
 export class Seamantis extends Boss {
   readonly kind = 'seamantis'; readonly name: string = 'The Seamantis'; /** Whether this is somebody's first boss. */
   protected gentle = isIntro(this.adventure);
-  protected override get keeps() { return this.gentle ? GENTLE.keeps : null; }
   readonly alone: number = MANTIS.health;
   readonly radius: number = MANTIS.radius; readonly body: number = MANTIS.body;
   /** The numbers of her attacks. The final fight has its own (last.ts). */

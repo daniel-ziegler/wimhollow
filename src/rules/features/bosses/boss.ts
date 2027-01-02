@@ -93,10 +93,6 @@ export abstract class Boss {
   protected age = 0; protected rest = 0; protected last = ''; protected step = 0;
   private began = 0;
   health = 0;
-  /** null: it is whole again once nobody fights it. Or the share of its health that it has at least when the next try begins, and until then it stays as hurt as it is. */
-  protected get keeps(): number | null { return null; }
-  /** Whether it was clearly hurt already when this try began, see `keeps`. */
-  protected tired = false;
   private stagger = 0; private quiet = 0; crowd = 1; fewer = 0; private bored = 0;
   private via: Via | null = null;
   protected target: Player | null = null;
@@ -430,9 +426,8 @@ export abstract class Boss {
 
   /** The fight begins, with as many players as are near. */
   private wake() {
-    const left = this.left;
     this.wakes();
-    this.crowd = Math.max(1, this.near(BOSS.sees)); const share = this.keeps === null ? 1 : Math.max(this.keeps, left); this.tired = share < 0.95; this.firm = this.firmFor(this.here.filter(p => far(p, this) < BOSS.chase.loses)); this.health = round(share * this.full); this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear(); this.leavers.clear();
+    this.crowd = Math.max(1, this.near(BOSS.sees)); this.firm = this.firmFor(this.here.filter(p => far(p, this) < BOSS.chase.loses)); this.health = this.full; this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear(); this.leavers.clear();
     this.begin('rise');
   }
   /** For trying it: awake without what usually wakes it. */
@@ -474,10 +469,10 @@ export abstract class Boss {
     this.target = who;
     if (this.chasing <= 0 && this.act === 'chase' && this.age === 1) this.chasing = steps(CHASE.most);
     this.chasing -= tempoOf(this.foe?.mind);
-    const { slower } = SWINGS[this.kind], reach = SWINGS[this.kind].reach * this.longer, away = far(this, who), way = wayTo(this, who), lands = CHASE.lands * slower, over = this.chasing <= 0 || this.hurried;
+    const { slower, locks }: { slower: number; locks?: number } = SWINGS[this.kind], reach = SWINGS[this.kind].reach * this.longer, away = far(this, who), way = wayTo(this, who), lands = CHASE.lands * slower, over = this.chasing <= 0 || this.hurried;
     const ends = () => { this.chasing = 0; this.rest = steps(0.25); this.last = ''; this.begin('wait'); };
     if (this.act === 'swing') {
-      if (now < lands - CHASE.locks) { this.face(way, 0.35); if (away > this.body + 0.75) this.go(way, chaseSpeed(away, slower)); }
+      if (now < lands - (locks ?? CHASE.locks)) { this.face(way, 0.35); if (away > this.body + 0.75) this.go(way, chaseSpeed(away, slower)); }
       if (this.at(lands)) { this.hurtIn({ shape: 'wedge', x: this.x, z: this.z, way: this.facing, radius: reach, arc: CHASE.arc }, this.swingHurts, 0.8); this.did('swing', this, this.facing); }
       if (now < CHASE.lasts * slower) return;
       if (over) ends(); else this.begin(away < reach ? 'swing' : 'chase');
@@ -517,9 +512,9 @@ export abstract class Boss {
     this.bored++;
     if (this.bored < steps(BOSS.chase.looks)) { if (this.act !== 'wait') this.begin('wait'); return; }
     this.stagger = 0;
-    if (this.keeps === null) this.health = Math.min(this.full, round(this.health + this.full / steps(BOSS.chase.heals)));
+    this.health = Math.min(this.full, round(this.health + this.full / steps(BOSS.chase.heals)));
     if (far(this, this.home) > 0.3) { if (this.act !== 'walk') this.begin('walk'); const way = this.toward(this.home); this.go(way, BOSS.speed); this.face(way, 0.13); return; }
-    if (this.keeps === null && this.health < this.full) { if (this.act !== 'wait') this.begin('wait'); return; }
+    if (this.health < this.full) { if (this.act !== 'wait') this.begin('wait'); return; }
     this.x = this.home.x; this.z = this.home.z; this.facing = HOMEWARD; this.ends(); this.begin('home');
   }
 
