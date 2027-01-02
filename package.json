@@ -61,6 +61,7 @@
     "balance:guards": "node scripts/balance/run.mjs --guards",
     "balance:crowds": "PLACE=world node scripts/balance/run.mjs --crowds",
     "balance:open": "node scripts/balance/run.mjs --open",
+    "balance:homelands": "node scripts/balance/run.mjs --homelands",
     "balance:places": "node scripts/balance/run.mjs --places",
     "balance:whole": "node scripts/balance/run.mjs --whole",
     "balance:strength": "node scripts/balance/run.mjs --strength",

@@ -1,5 +1,5 @@
 // What shows who lives in a homeland (rules/countries.ts): their signs beside the way, more of them toward their camps, what belongs to each of their homes, and prints along their trails. Put down once, when a world begins, always in the same places.
-import { around, countryAt, heartAt, insideOf, LOOSE, planOf, type Country, type People, type Point } from '../countries';
+import { around, countryAt, heartAt, insideOf, livesIn, LOOSE, planOf, type Country, type People, type Point } from '../countries';
 import { campAt, onSite } from '../camps-land';
 import { seeded } from '../map';
 import { LANDMARK_RADIUS, type LandmarkLook } from '../things';
@@ -80,7 +80,7 @@ function inhabit(adventure: Adventure, countries: readonly Country[]) {
   };
   for (const { id, x, z } of LOOSE) atHome(x, z, AT_LOOSE[id] ?? []);
   for (const country of countries) {
-    const { signs, home, trail, apart, marks } = PEOPLES[country.id], up = !!country.up, { homes, trails } = planOf(country), random = seeded(country.id.length * 977 + Math.round(country.ground[0]![0] * 31 + country.ground[0]![1]) + 100_000);
+    const { signs, home, trail, apart, marks } = PEOPLES[country.id], up = !!country.up, homes = livesIn(country), { trails } = planOf(country), random = seeded(country.id.length * 977 + Math.round(country.ground[0]![0] * 31 + country.ground[0]![1]) + 100_000);
     for (const [look, x, z, turn] of marks ?? []) put(look, x, z, turn);
     for (const [x, z] of homes) atHome(x, z, home, up);
     for (const line of trails) if (trail) along(line, trail, apart);
