@@ -14,7 +14,7 @@ import { Pandragon } from './pandragon';
 import type { Player } from '../../world';
 import { isOnOwn } from '../guide-steps';
 import { beatBoth, hasBeaten, lateHome } from '../late';
-import { canSew } from '../patchwork';
+import { hasBeatenMantis } from '../did';
 import { comesBack, type Wakes } from './alike';
 import { hasStorm } from '../tower';
 
@@ -25,7 +25,7 @@ const NIGHT = { from: 48, sees: 19 } as const;
 /** Whether the Midnight Seamantis hangs there instead: somebody near has beaten both bosses behind the storm doors, and nobody near still has to meet the usual one. */
 function atMidnight(adventure: Adventure, home: Spot): boolean {
   const near = [...adventure.players.values()].filter(p => far(p, home) < NIGHT.from);
-  return near.some(p => beatBoth(adventure, p)) && near.every(p => !isOnOwn(adventure, p) && canSew(adventure, p));
+  return near.some(p => beatBoth(adventure, p)) && near.every(p => !isOnOwn(adventure, p) && hasBeatenMantis(adventure, p));
 }
 /** Worlds where somebody has stood near enough to see her since the last step. */
 const watched = new WeakSet<Adventure>();
@@ -54,11 +54,11 @@ const here = new WeakMap<Adventure, Map<BossKind, Boss>>();
 const all = (adventure: Adventure) => { let of = here.get(adventure); if (!of) here.set(adventure, of = new Map()); return of; };
 export const bossesOf = (adventure: Adventure): Boss[] => [...all(adventure).values()].filter(boss => !boss.gone);
 
-/** Whether someone has what wakes it, also if they have beaten it before. The Seamantis is only for whoever has no Needle yet, and for whoever has beaten both bosses behind the storm doors she is the Midnight Seamantis. */
+/** Whether someone has what wakes it, also if they have beaten it before. The Seamantis is only for whoever hasn't beaten her yet, and for whoever has beaten both bosses behind the storm doors she is the Midnight Seamantis. */
 const wakesIt = (adventure: Adventure, kind: BossKind) => (player: Player): Wakes => {
   const bag = adventure.bag(player);
   if (kind === 'knightshift' || kind === 'snufferer') return hasBeaten(adventure, player, kind) ? 'again' : 'first';
-  if (kind === 'seamantis') return bag.golden_thimble && !bag.needle ? 'first' : !beatBoth(adventure, player) ? null : hasBeaten(adventure, player, 'midnight') ? 'again' : 'first';
+  if (kind === 'seamantis') return bag.golden_thimble && !hasBeatenMantis(adventure, player) ? 'first' : !beatBoth(adventure, player) ? null : hasBeaten(adventure, player, 'midnight') ? 'again' : 'first';
   return !bag.sky_bell ? null : hasStorm(adventure, player) ? 'again' : 'first';
 };
 /** Lets it live where the land has a place for it. */
