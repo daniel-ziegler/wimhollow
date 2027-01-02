@@ -9,6 +9,16 @@ const NAMES = { damage: ['Damage', 'a second', 'What your main hand does to one 
 const DEALS = new Set(['uses', 'bursts', 'echoes', 'casts']);
 const hasChain = (board: Board) => !TOUCH.on && work(board).chains.some(l => l.does && DEALS.has(l.does));
 const shown = (n: number) => (n < 100 ? String(Math.round(n * 10) / 10) : String(Math.round(n)));
+/** What a move gains or loses, in one line: "Damage +12%". Empty where nothing changes, or where only a chain comes or goes, because the damage leaves those out. */
+export function strengthSaid(was: Board, now: Board): string {
+  const before = strengthFrom(was), after = strengthFrom(now), turns = hasChain(was) !== hasChain(now);
+  return (['damage', 'takes', 'heals'] as const).flatMap(key => {
+    const by = after[key] - before[key];
+    if (shown(after[key]) === shown(before[key]) || (key === 'damage' && turns)) return [];
+    const part = before[key] ? Math.round(Math.abs(by) / before[key] * 100) : 0;
+    return [`<span class="${by > 0 ? 'up' : 'down'}">${NAMES[key][0]} ${by > 0 ? '+' : '−'}${part ? `${part}%` : shown(Math.abs(by))}</span>`];
+  }).join(' ');
+}
 /** was: the board as it is, while something is moved. */
 export function strengthCard(was: Board | null, now: Board): string {
   const before = was && strengthFrom(was), after = strengthFrom(now), chains = hasChain(now), had = !!was && hasChain(was);

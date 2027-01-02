@@ -955,8 +955,8 @@ export const bag: StartScreen = app => {
   phone.addEventListener('change', () => { if (up) raise(); });
   cookbook.heard = () => { if (open && (page === 'cooking' || page === 'items' || page === 'professions')) draw(); };
   cookbook.show = (at?: DishId) => { if (!open) show(true); page = 'cooking'; shown = null; dish = at ?? 'how'; draw(); };
-  /** With fingers, the signs beside the round buttons lie where enemies stand. So in a fight each is only a small name on its button (bag.css). */
-  let briefly = false;
+  /** With fingers, the signs beside the round buttons lie where enemies stand. So in a fight each is only a small name on its button (bag.css), and on a phone on its side always, where they would cover other buttons. */
+  const low = matchMedia('(max-height: 500px)'); let briefly = false;
   const brief = (now: boolean) => { if (now === briefly) return; briefly = now; for (const id of ['pendant', 'dash']) document.getElementById(id)?.toggleAttribute('data-brief', now); };
   function draw() {
     if (carry.moving) return;
@@ -1684,7 +1684,7 @@ export const bag: StartScreen = app => {
       makeWay(now);
       const at = chest();
       if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > LEAVE_REACH || !game.land.reaches(game.position, at))) show(false);
-      if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; brief(inFight()); if (!open && (calling() !== calls || dashCalling() !== dashCalls || energyCalling() !== energyCalls)) draw(); }
+      if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; brief(inFight() || low.matches); if (!open && (calling() !== calls || dashCalling() !== dashCalls || energyCalling() !== energyCalls)) draw(); }
       const covered = busy() || isVictory() || dishShows() || document.body.matches('.picking, .in-new-outfit, .at-roles') || document.getElementById('loading') !== null;
       const toPatches = patchCalls.frame(now, open && showsBoard) && (open || !covered && !isBig());
       hud.classList.toggle('patchwork-calls', toPatches && !open); pack.classList.toggle('patchwork-calls', toPatches && open);

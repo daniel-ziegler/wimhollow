@@ -7,6 +7,7 @@ import { dishOf, isDishId, isPart, plainPart } from '../dishes';
 import { isEdible } from '../food';
 import { backpacks, listItems } from '../items';
 import { far } from '../numbers';
+import { hasIdle } from '../patchwork';
 import { isTipId, TIP_IDS, type TipId } from '../tips';
 import type { Player } from '../world';
 import { isUp } from '../cave';
@@ -20,6 +21,7 @@ import { furnishedBy } from './furnishing';
 import { ownStep } from './guide-steps';
 import { canLevelUp, levelOf } from './levels';
 import { gardenFor, hasSolved } from './own-puzzles';
+import { boardOf } from './patchwork';
 import { rides } from './riding';
 import { reachOf } from './puzzle-board';
 import { gardensOf } from './puzzle-places';
@@ -68,6 +70,8 @@ const DUE: readonly (readonly [id: TipId, after: number, when: (a: Adventure, p:
   ['chest', 5000, (a, p) => a.hasLearned(p, 'storage_chest') && !a.bag(p).storage_chest && !hasPut(a, p, 'storage_chest') && slotsLeft(a, p) <= ALMOST],
   ['backpack', 5000, (a, p) => metTrader(a, p) && !backpacks(a.bag(p)) && slotsLeft(a, p) <= ALMOST],
   ['shrine', 1.5 * MINUTE, (a, p) => levelOf(a, p) === 1 && canLevelUp(a, p)],
+  // Whoever is still trying things out finds it by themselves.
+  ['gray', 2 * MINUTE, (a, p) => hasIdle(boardOf(a, p))],
   ['cook', MINUTE, (a, p) => knowsCooking(a, p) && !hasCooked(a, p) && (Boolean(a.bag(p).cooking_fire) || a.thingsOf('cooking_fire').length > 0)],
   ['plant', MINUTE, (a, p) => PLANTER_SEEDS.some(seed => a.bag(p)[seed]) && !PLANTER_SEEDS.some(seed => hasPut(a, p, seed))],
   ['hog', MINUTE / 2, (a, p) => Boolean(a.bag(p).unicorn_carrot)],

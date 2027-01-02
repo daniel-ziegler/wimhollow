@@ -102,11 +102,11 @@ export const WEAPONS = {
   bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.6, moves: [{ time: 1800, contact: 450, damage: 33, stagger: 1, push: 0, pull: 0, charges: true }], special: { time: 460, contact: 40, damage: 10, stagger: 14, push: 6, pull: 0, reach: 3, charges: true } },
   harvest_sickle: { reach: 1.72, arc: 1.75, most: 8, hearts: 0, from: 4.2, moves: [
     // A slash, two quick ones, and a short breath before two turns, which both hit all around.
-    { time: 330, contact: 180, damage: 6, stagger: 5, push: 1.4, pull: 0.12 },
-    { time: 285, contact: 145, damage: 5, stagger: 4, push: 0.8, pull: 0.1 },
-    { time: 355, contact: 148, damage: 5, stagger: 4, push: 1.2, pull: 0.12 },
-    { time: 385, contact: 290, damage: 6, stagger: 6, push: 0.6, pull: 0.2, reach: 1.8, arc: Math.PI, charges: true },
-    { time: 580, contact: 115, damage: 9, stagger: 11, push: 3, pull: 0.25, reach: 1.9, arc: Math.PI, charges: true },
+    { time: 330, contact: 180, damage: 7, stagger: 5, push: 1.4, pull: 0.12 },
+    { time: 285, contact: 145, damage: 6, stagger: 4, push: 0.8, pull: 0.1 },
+    { time: 355, contact: 148, damage: 6, stagger: 4, push: 1.2, pull: 0.12 },
+    { time: 385, contact: 290, damage: 7, stagger: 6, push: 0.6, pull: 0.2, reach: 1.8, arc: Math.PI, charges: true },
+    { time: 580, contact: 115, damage: 11, stagger: 11, push: 3, pull: 0.25, reach: 1.9, arc: Math.PI, charges: true },
   ], special: { /** Of each of its many hits, see THROW in right-clicks.ts. */ time: 430, contact: 210, damage: 3, stagger: 6, push: 1.2, pull: 0, reach: 1.4, line: 0.6, charges: true } },
   /** See bow.ts, which looses the arrows. The numbers here are for each arrow. The last shot is one heavy arrow through everybody, and the right click three volleys of three. The string is all the way back well before `contact`, and is held there (BACK in view/features/bow-pose.ts). */
   willow_bow: { reach: 8.8, arc: 0, most: 1, hearts: 0, from: 0, moves: [
