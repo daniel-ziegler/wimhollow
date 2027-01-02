@@ -18,6 +18,8 @@ import { shareOf } from '../../others';
 const AIR = { rest: 58, swing: 34, slows: 6.5, lets: 0.85, fastest: 5.5, around: [0.13, 0.27], turns: [2.2, 4], climbs: 0.14, least: 5, each: 5.5, most: 14 } as const;
 /** A blade that is faster than this, in tiles a second, tears the wisps off, because a swing has the wind of its weapon. */
 const TEARS = 4.5;
+/** How fast its wisps are back with the weapon once a slash is over, in seconds. */
+const SETTLES = 0.06;
 
 /** The faint light around each of them: how much wider than the thing itself, and at least how wide, in tiles. */
 const HALO = { wide: 2.6, least: 0.12 } as const;
@@ -42,7 +44,7 @@ export class Carried {
   private readonly mesh = new THREE.InstancedMesh(LEAF, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), AIR.most);
   private readonly halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), halo(), AIR.most);
   private all: One[] = []; private wisps: Wisp[] = [];
-  private who = 0; private ms = 0; private clock = 0; private roused = 0; private fresh = false; private worn: Wears | null = null; private tint: Tint | null = null;
+  private who = 0; private ms = 0; private clock = 0; private roused = 0; private slashing = false; /** How far its wisps are left behind in the air, from 0 to 1. Only a real slash does that. */ private loose = 0; private fresh = false; private worn: Wears | null = null; private tint: Tint | null = null;
   constructor(private readonly wind: Wind) {
     this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.setColorAt(0, new THREE.Color());
     this.halos.frustumCulled = false; this.halos.count = 0; this.halos.renderOrder = 1;
@@ -52,14 +54,14 @@ export class Carried {
   }
   end() { this.all = []; this.mesh.count = this.halos.count = 0; this.fresh = false; for (const w of this.wisps) { w.points = []; delete w.from; } }
   dispose() { this.mesh.dispose(); (this.mesh.material as THREE.Material).dispose(); this.halos.dispose(); this.halos.geometry.dispose(); this.halos.material.dispose(); }
-  /** ms: since the last picture, and 0 while a blow stands still. roused: from 0, at rest, to 1 in a swing. */
-  frame(worn: Wears, who: number, roused: number, ms: number, tint: Tint) {
+  /** ms: since the last picture, and 0 while a blow stands still. roused: from 0, at rest, to 1 in a swing. slashing: whether it is in the real slash of it. */
+  frame(worn: Wears, who: number, roused: number, ms: number, tint: Tint, slashing: boolean) {
     if (worn !== this.worn) {
       this.worn = worn; this.all = []; const many = worn.wisps?.many ?? 0;
       this.wisps = Array.from({ length: many }, (_, i) => ({ q: 0.95 - 0.8 * i / Math.max(1, many), way: i * 2.1, seed: Math.random(), gone: 0, points: [] }));
     }
     if (!this.all.length) this.all = Array.from({ length: AIR.most }, (_, i) => this.one(worn.things, i));
-    this.who = who; this.roused = roused; this.ms += ms; this.tint = tint; this.fresh = true;
+    this.who = who; this.roused = roused; this.slashing = slashing; this.ms += ms; this.tint = tint; this.fresh = true;
   }
   private one(sorts: readonly Light[], i: number): One {
     let n = Math.random() * sorts.reduce((sum, s) => sum + s.part, 0); const sort = sorts.find(s => (n -= s.part) <= 0) ?? sorts[0]!;
@@ -106,17 +108,17 @@ export class Carried {
     if (worn.glows) { this.halos.instanceMatrix.needsUpdate = true; const { uColor, uStrong } = this.halos.material.uniforms; (uColor!.value as THREE.Color).set(worn.glows.color).convertLinearToSRGB(); uStrong!.value = worn.glows.bits * shareOf(this.who); }
     this.stream(parts, joint, seconds);
   }
-  /** The wisps: each point of them stays in the air where the blade left it, and goes along with the air. */
+  /** The wisps: in a slash each point of them stays in the air where the blade left it, and goes along with the air. Otherwise they come along with the weapon, or they would be a trail where nothing cuts. */
   private stream(parts: readonly (readonly [number, number])[], joint: THREE.Object3D, seconds: number) {
     const { clock } = this, of = this.worn!.wisps; if (!of) return;
+    this.loose = this.slashing ? 1 : this.loose * Math.exp(-seconds / SETTLES);
     const tint: Tint = of.air ? tinted(of.air) : this.tint!;
     this.wisps.forEach((w, i) => {
       w.way += (1.5 + 0.5 * i) * seconds; this.place(parts, joint, (i + 0.5) / of.many, w.q, w.way, 0.05);
       const goes = of.creeps ? creep.copy(axis).multiplyScalar(of.creeps).lerp(drift, this.roused) : drift, sways = of.creeps ? 0.15 + 0.85 * this.roused : 1;
       const last = w.points.at(-1);
-      // They come along with a weapon that is only held, instead of staying in the air where it was.
-      if (of.creeps && w.from) { along.subVectors(to, w.from).multiplyScalar(1 - this.roused); if (along.lengthSq() < 0.25) for (const o of w.points) o.p.add(along); }
-      if (of.creeps) (w.from ??= V()).copy(to);
+      if (w.from) { along.subVectors(to, w.from).multiplyScalar(1 - this.loose); if (along.lengthSq() < 4) for (const o of w.points) o.p.add(along); }
+      (w.from ??= V()).copy(to);
       const moved = last ? last.p.distanceTo(to) : 0; if (moved > TEARS * Math.max(seconds, 0.001) + 0.02) w.points = [];
       w.gone += moved + (of.creeps ?? 0) * (1 - this.roused) * seconds; if (seconds) w.points.push({ p: to.clone(), at: clock, gone: w.gone });
       w.points = w.points.filter(({ at }) => clock - at < of.lasts);

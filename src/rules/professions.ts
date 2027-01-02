@@ -184,21 +184,21 @@ export function pickedWith(id: KnackId, free: boolean, level: number, picked: re
 
 // ---- in words ----
 /** One thing that levels make better, and how much it is at a level. The two read as one sentence, and the value says what kind of more it is: “13% more”, “3% wider”, never a bare “+13%”, which Tobias couldn't read. */
-export interface Gained { readonly name: string; readonly value: string }
+export interface Gained { readonly name: string; readonly value: string; /** Both in as few words as possible, for the path of levels (client/ui/level-path.ts). Its first number is the one that grows. */ readonly line: string }
 /** All that the levels up to this one bring, next to level 1. */
 export function gainedAt(craft: Craft, level: number): Gained[] {
   const all: (Gained | false)[] = [], by = (part: number, how: string) => `${pc(part)} ${how}`, steps = level - 1;
   if (craft === 'gathering') {
     const luck = sumOf('luck', level), gold = sumOf('gold', level), pace = sumOf('pace', level), sees = seesAt(level);
-    all.push(steps > 0 && { name: 'Wood and stone from each tree and rock', value: by(steps * YIELD.more / YIELD.first, 'more') }, steps > 0 && { name: 'Harvest from each wild plant', value: by(PLANTS_GROW * steps / (topOf(craft) - 1), 'more') }, steps > 0 && { name: 'Gathered things in one stack', value: `${Math.round(STACK * (stacksAt(level) - 1))} more` },
-      luck > 0 && { name: 'Rare finds turn up', value: by(luck, 'more often') }, gold > 0 && { name: 'Time to land a perfect blow', value: by(gold, 'longer') }, sees > 0 && { name: 'Finds show on your map', value: `within ${sees} tiles` }, pace > 0 && { name: 'Walking outside fights', value: by(pace, 'faster') });
+    all.push(steps > 0 && { name: 'Wood and stone from each tree and rock', value: by(steps * YIELD.more / YIELD.first, 'more'), line: `${pc(steps * YIELD.more / YIELD.first)} more wood and stone` }, steps > 0 && { name: 'Harvest from each wild plant', value: by(PLANTS_GROW * steps / (topOf(craft) - 1), 'more'), line: `${pc(PLANTS_GROW * steps / (topOf(craft) - 1))} more from wild plants` }, steps > 0 && { name: 'Gathered things in one stack', value: `${Math.round(STACK * (stacksAt(level) - 1))} more`, line: `${Math.round(STACK * (stacksAt(level) - 1))} more in each stack` },
+      luck > 0 && { name: 'Rare finds turn up', value: by(luck, 'more often'), line: `${pc(luck)} more rare finds` }, gold > 0 && { name: 'Time to land a perfect blow', value: by(gold, 'longer'), line: `${pc(gold)} more time to land a perfect blow` }, sees > 0 && { name: 'Finds show on your map', value: `within ${sees} tiles`, line: `Finds within ${sees} tiles show on your map` }, pace > 0 && { name: 'Walking outside fights', value: by(pace, 'faster'), line: `You walk ${pc(pace)} faster outside fights` });
   } else if (craft === 'cooking') {
     const { tasty, delicious, back, batch, quick, lasts } = cookAt(level);
-    all.push({ name: 'Chance of a tasty dish, at the best kitchen', value: chance(tasty) }, { name: 'Chance of a delicious dish, at the best kitchen', value: chance(delicious) }, lasts > 0 && { name: 'Effects of your dishes last', value: `${lasts}% longer` },
-      back > 0 && { name: 'Chance to get an ingredient back', value: pc(back) }, batch > 0 && { name: 'Dishes you can cook at once', value: `${batch} more` }, quick > 1 && { name: 'Your dishes are done', value: by(quick - 1, 'faster') });
+    all.push({ name: 'Chance of a tasty dish, at the best kitchen', value: chance(tasty), line: `Up to ${chance(tasty)} chance of a tasty dish` }, { name: 'Chance of a delicious dish, at the best kitchen', value: chance(delicious), line: `Up to ${chance(delicious)} chance of a delicious dish` }, lasts > 0 && { name: 'Effects of your dishes last', value: `${lasts}% longer`, line: `Your dishes last ${lasts}% longer` },
+      back > 0 && { name: 'Chance to get an ingredient back', value: pc(back), line: `${pc(back)} chance to get an ingredient back` }, batch > 0 && { name: 'Dishes you can cook at once', value: `${batch} more`, line: `Cook ${batch} more at once` }, quick > 1 && { name: 'Your dishes are done', value: by(quick - 1, 'faster'), line: `Your dishes are done ${pc(quick - 1)} faster` });
   } else {
     const farms = farmerAt(level);
-    all.push(farms.more > 0 && { name: 'Harvest from each plant at home', value: by(farms.more, 'more') }, farms.quick > 0 && { name: 'What you plant grows', value: by(farms.quick, 'faster') }, farms.stars > 0 && { name: 'Starlit Fruits and heirloom seeds turn up', value: by(farms.stars, 'more often') }, farms.water > 0 && { name: 'Waterings in your pail', value: `${farms.water} more` });
+    all.push(farms.more > 0 && { name: 'Harvest from each plant at home', value: by(farms.more, 'more'), line: `${pc(farms.more)} more from each harvest at home` }, farms.quick > 0 && { name: 'What you plant grows', value: by(farms.quick, 'faster'), line: `What you plant grows ${pc(farms.quick)} faster` }, farms.stars > 0 && { name: 'Starlit Fruits and heirloom seeds turn up', value: by(farms.stars, 'more often'), line: `${pc(farms.stars)} more Starlit Fruits and heirloom seeds` }, farms.water > 0 && { name: 'Waterings in your pail', value: `${farms.water} more`, line: `${farms.water} more ${farms.water === 1 ? 'watering' : 'waterings'} in your pail` });
   }
   return all.filter(line => line !== false);
 }
