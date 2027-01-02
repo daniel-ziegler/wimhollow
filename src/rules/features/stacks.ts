@@ -3,6 +3,7 @@
 // Whoever hits an enemy adds to the same stacks, so friends build them up together. Only those of shadow belong to one person each (`darken`). Harm from here is never a hit of its own: it puts nothing on.
 import type { Adventure, Note } from '../adventure';
 import { BASES, BONFIRE, DARK, heatAfter, LIGHT, TORCH, warmth, WAYS } from '../base-elements';
+import { isGloom } from '../element-tricks';
 import { fallsFrom, heatAt, torchOf } from './base-ways';
 import { CLONES_MORE } from '../element-verbs';
 import { STEP_MS } from '../config';
@@ -58,8 +59,8 @@ export interface Stack { many: number; until: number; by: Player; fed: Map<Playe
 interface World { /** When Wind last went off on somebody. */ gusts: WeakMap<Enemy, number>; on: Map<Enemy, Map<Element, Stack>>; told: string; /** Stacks that belong to one person each. */ marks: Map<Player, Marks> }
 /** at: when they last hit it. */
 /** more: clones that Wind brought. Each keeps its place beside the enemy, so that one that goes doesn't move the others. */
-interface Own { many: number; most: number; until: number; at: number; more: { until: number; twin: number }[] }
-interface Marks { of: Element; on: Map<Enemy, Own>; /** Those that take more now, the one with the most first. */ bonus: Set<Enemy>; told: string }
+export interface Own { many: number; most: number; until: number; at: number; more: { until: number; twin: number }[] }
+export interface Marks { of: Element; on: Map<Enemy, Own>; /** Those that take more now, the one with the most first. */ bonus: Set<Enemy>; told: string }
 const worlds = new WeakMap<Adventure, World>();
 const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { gusts: new WeakMap(), on: new Map(), told: '', marks: new Map() }).get(adventure)!;
 const tell = (adventure: Adventure, news: StacksNews, player?: Player) => { adventure.news('stacks', news as unknown as Note, player); };
@@ -254,7 +255,7 @@ const doesOn = (adventure: Adventure, who: Enemy): { element: Element; s: Stack;
 };
 /** Fire doesn't grow with the weapon, so a ring of light makes it stronger here. The rest already has it from the blow. */
 const lit = (adventure: Adventure, by: Player) => (BASES.radiance && (shining.get(by) ?? 0) > adventure.now ? 1 + LIGHT.stronger : 1);
-function hurt(adventure: Adventure, player: Player, who: Enemy, damage: number, by: Element) { if (damage >= 0.05 && !isGone(adventure, who)) dealsAs(by, () => { harm(adventure, player, who, tenth(damage)); }); }
+export function hurt(adventure: Adventure, player: Player, who: Enemy, damage: number, by: Element) { if (damage >= 0.05 && !isGone(adventure, who)) dealsAs(by, () => { harm(adventure, player, who, tenth(damage)); }); }
 
 const room = new WeakMap<Player, { left: number; at: number }>();
 function mend(adventure: Adventure, from: Player, to: Player, much: number): boolean {
@@ -266,7 +267,11 @@ function mend(adventure: Adventure, from: Player, to: Player, much: number): boo
 }
 
 /** Who takes more from this person: only the one with the most stacks, or everyone who is full. Whoever leads keeps the lead, with the clone, until another one is a whole hit ahead, or it would jump to and fro between two that are hit in turn. */
+/** On trial (tricks.ts, which fills these in): Shadow for one target, without a maximum. puts: they hit with Shadow. swings: they swung their weapon. */
+export const GLOOMS: { puts?: (adventure: Adventure, player: Player, mine: Marks, hits: readonly { who: Enemy; damage: number }[], copies: number) => void; swings?: (adventure: Adventure, player: Player, mine: Marks, hits: readonly Struck[], copies: number) => void } = {};
+export const marksOf = (adventure: Adventure, player: Player): Marks | undefined => worldOf(adventure).marks.get(player);
 function choose(adventure: Adventure, player: Player, { of, on, bonus }: Marks) {
+  if (isGloom()) { bonus.clear(); return; }
   const [led] = bonus, ahead = rulesFor(of, bendsOf(adventure, player)).hold.marks?.each ?? 1, all = [...on].filter(([who]) => !isGone(adventure, who)), full = all.filter(([, o]) => o.many >= o.most);
   const much = ([who, o]: (typeof all)[number]) => o.many + (who === led ? ahead - 0.01 : 0), [first] = [...(full.length ? full : all)].sort((a, b) => much(b) - much(a) || b[1].at - a[1].at);
   bonus.clear();
@@ -283,6 +288,7 @@ function deeper(adventure: Adventure, player: Player, mine: Marks, who: Enemy): 
 function darken(adventure: Adventure, player: Player, element: Element, hits: readonly { who: Enemy; damage: number }[], might: (who: Enemy) => number) {
   const { marks } = worldOf(adventure), { now } = adventure, { most, lasts, hold } = rulesFor(element, bendsOf(adventure, player));
   const mine = marks.get(player) ?? marks.set(player, { of: element, on: new Map(), bonus: new Set(), told: '' }).get(player)!;
+  if (isGloom()) { GLOOMS.puts?.(adventure, player, mine, hits, hold.marks!.copies); return; }
   for (const { who, damage } of hits) if (!isGone(adventure, who)) { const old = mine.on.get(who), was = old?.many ?? 0; mine.on.set(who, { more: old?.more ?? [], many: Math.max(was, Math.min(most, was + (BASES.shadow ? damage / DARK.per : hold.marks!.each) * might(who))), most, until: now + lasts, at: now }); }
   choose(adventure, player, mine);
   for (const { who, damage } of hits) hurt(adventure, player, who, damage * deeper(adventure, player, mine, who), element);
@@ -291,6 +297,7 @@ function darken(adventure: Adventure, player: Player, element: Element, hits: re
 export function clone(adventure: Adventure, player: Player, hits: readonly Struck[], /** For a single hit that has it to itself: from which side it strikes, and then it is whoever was hit, however many stacks they have. */ way?: number, /** How much of the hit it does, if not as much as usual. */ part?: number) {
   const mine = worldOf(adventure).marks.get(player), item = buildOf(adventure, player).slots.weapon?.item, rules = mine && rulesFor(mine.of, bendsOf(adventure, player)).hold.marks;
   if (!mine || !item || !rules?.copies) return;
+  if (isGloom()) { GLOOMS.swings?.(adventure, player, mine, hits, rules.copies); return; }
   choose(adventure, player, mine);
   const [first] = mine.bonus, who = way === undefined ? first : hits[0]!.who, own = who && mine.on.get(who); if (!own || (way === undefined && own.many < rules.from)) return;
   const damage = Math.max(...hits.map(h => h.damage)) * (part ?? rules.copies), { dir, move } = hits[0]!;
@@ -403,7 +410,7 @@ const bares = (adventure: Adventure) => { for (const { player, who, damage } of 
 } };
 
 /** What a blow puts on. The element of a lesser patch is only for the Finisher, also while the blade shows it already (embers.ts). */
-const lastOnly = (weapon: SlotBuild | null, last: boolean): readonly Element[] => { const { elements = [], embers = [] } = weapon ?? {}; return embers.length ? [...elements.filter(e => !embers.includes(e)), ...(last ? embers : [])] : elements; };
+const lastOnly = (weapon: SlotBuild | null, last: boolean): readonly Element[] => { const { elements = [], embers = [] } = weapon ?? {}; return isGloom() ? [...new Set([...elements, ...embers])] : embers.length ? [...elements.filter(e => !embers.includes(e)), ...(last ? embers : [])] : elements; };
 
 export const stacks: Feature = {
   gear: true,
