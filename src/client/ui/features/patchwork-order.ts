@@ -5,7 +5,7 @@ import { SLOT_COLORS } from '../kinds';
 import { LINE } from './patchwork-cloth';
 
 const Q = 64;
-const STARTS = { hits: ['#22897b', `${CHAIN.hits}th hit`], kills: ['#8a5a2b', 'Kill'], hurt: ['#6a54a8', 'Hurt'], breaks: ['#4f8a4a', 'Plate breaks'] } as const;
+const STARTS = { hits: ['#22897b', `${CHAIN.hits}th hit`], kills: ['#8a5a2b', 'Kill'], hurt: ['#6a54a8', 'Hurt'], breaks: ['#4f8a4a', 'Plate breaks'], crits: ['#b8862b', 'Critical hit'] } as const;
 /** The color of a chain is that of the gear that starts it. What a fight starts has colors of its own. */
 export const colorOfChain = ({ how, by }: Chain): string => (how ? STARTS[how][0] : by ? DEEP[by] : LINE);
 /** Those of the gear, deep enough for white numbers. */

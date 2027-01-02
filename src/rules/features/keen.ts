@@ -1,7 +1,8 @@
 // What patches add to every hit of a main hand: a Lucky Penny's critical hits, a Stag Beetle's extra damage to enemies who are almost beaten, and a Mosquito's Life Steal. Only in worlds with gear.
 // It goes by the blows that landed, so it works the same for blades, bows and staffs.
-import type { Adventure } from '../adventure';
+import type { Adventure, Note } from '../adventure';
 import { round } from '../numbers';
+import { TANK } from '../tank-trial';
 import type { Player } from '../world';
 import { acted, buildOf } from './build';
 import { harm, STRUCK, type Foe, type Struck } from './combat';
@@ -10,6 +11,10 @@ import type { Feature } from './feature';
 import type { Imp } from './imps';
 import { fullHealth, kindOf } from './kinds';
 
+/** Only on the page with the Black Cat: where a critical hit landed. */
+export interface KeenNews { crit: readonly [number, number] }
+/** Called for each critical hit. */
+export const CRITS: ((adventure: Adventure, player: Player) => void)[] = [];
 /** crit: how much more a critical hit does, 1 is twice as much. low: below this part of its health an enemy is almost beaten. most: no chance gets higher. */
 export const KEEN = { crit: 1, low: 0.35, most: 0.75 } as const;
 
@@ -38,7 +43,7 @@ export const keen: Feature = {
         finished ||= low;
         if (more) harm(adventure, player, who, round(damage * more));
       }
-      if (crit) acted(adventure, player, 'lucky_penny');
+      if (crit) { acted(adventure, player, 'lucky_penny'); if (TANK.cat && hit[0]) adventure.news('keen', { crit: [round(hit[0].who.x), round(hit[0].who.z)] } satisfies KeenNews as unknown as Note, player); for (const heard of CRITS) heard(adventure, player); }
       if (finished) acted(adventure, player, 'stag_beetle');
       if (steals) steal(adventure, player, hit.map(h => ({ ...h, damage: h.damage * (crit ? 1 + KEEN.crit : 1) })), steals);
     }
