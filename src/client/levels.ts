@@ -20,14 +20,15 @@ function farTo(game: Game, shrine: Thing): number {
   const { land, position } = game, there = levelThere(land, shrine.x, shrine.z) ?? 1;
   return Math.hypot(shrine.x - position.x, shrine.z - position.z) + TOO_HARD * Math.max(0, there - standingOf(game).level - 1);
 }
-/** While you can level up: the closest shrine on your map that you haven't used, or 'unseen' while you have to find one first. One across the bridge to the mountain only when your map has none on this side. */
+/** While you can level up: the shrine that the goal, both maps and the words below your XP lead to. It is the closest one that you haven't used, also where you have never been: a newcomer looked for one for 21 minutes while only the goal knew it. One across the bridge to the mountain only when there is none on this side, and only if you have seen it. */
 export function shrineFor(game: Game): Thing | 'unseen' | null {
   if (!standingOf(game).ready) return null;
-  const { land, position } = game, side = land.beyond(position.x, position.z);
+  const here = nextShrine(game);
+  if (here) return here;
   let best: Thing | 'unseen' = 'unseen', least = Infinity;
-  for (const thing of land.things.values()) {
+  for (const thing of game.land.things.values()) {
     if (thing.kind !== 'shrine' || hasUsed(game, thing) || !isExplored(game, thing)) continue;
-    const far = farTo(game, thing) + (land.beyond(thing.x, thing.z) === side ? 0 : 1e6);
+    const far = farTo(game, thing);
     if (far < least) { best = thing; least = far; }
   }
   return best;

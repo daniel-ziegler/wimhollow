@@ -13,7 +13,7 @@ import './powers-try.css';
 const FOES = [['Group', 'imp.veteran*3,cub'], ['Eight small', 'imp*8'], ['One strong', 'cub.elite'], ['Never falls', 'cub.elite,still'], ['A boss', 'seamantis']] as const;
 const ARMS = [['Sword', 'moonsliver'], ['Hammer', 'bellringer'], ['Shield', 'acorn_shield'], ['Staff', 'storm_staff'], ['Bow', 'willow_bow']] as const satisfies readonly (readonly [string, ItemId])[];
 export const powersTry: StartScreen = app => {
-  if (!POWERS.on) return {};
+  if (!POWERS.on || POWERS.swaps) return {};
   const box = document.createElement('div'); let friends = 0, foes = 0, open = false, told = '', until = 0;
   box.id = 'powers-try';
   const maps = new URLSearchParams(location.search).get('test') === 'maps', levels = [...new Set(PENDANT_IDS.map(id => opensAt(id)!))].sort((a, b) => a - b);

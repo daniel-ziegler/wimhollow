@@ -4,6 +4,7 @@ import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';
 import { isPatch } from '../patchwork';
 import { FROM_LEVEL, PATCH_STEPS, patchesOf, stepOfPatch, type StepId } from '../patch-order';
+import type { Swapped } from '../powers';
 import { PENDANTS } from '../teaches';
 import type { Player } from '../world';
 import type { ImpKind } from './kinds';
@@ -38,6 +39,8 @@ function mineOf(adventure: Adventure, key: string): Mine {
 const save = (adventure: Adventure, key: string) => adventure.remember(note(key), { ...mineOf(adventure, key) } as unknown as Note);
 
 export const isStepOpen = (adventure: Adventure, player: Player, id: StepId): boolean => mineOf(adventure, adventure.key(player)).open.includes(id);
+/** Whether this person has ever had this one. */
+export const everHad = (adventure: Adventure, player: Player, pendant: Swapped): boolean => mineOf(adventure, adventure.key(player)).pendants.includes(pendant) || !!adventure.bag(player)[pendant];
 /** Whether this person has ever had a pendant, so that energy means something to them. */
 export const hadPendant = (adventure: Adventure, player: Player): boolean => mineOf(adventure, adventure.key(player)).pendants.length > 0 || PENDANTS.some(id => adventure.bag(player)[id]);
 /** Whether a patch may come yet for this person, from a puzzle, a beaten enemy or as a lucky find. Friends can still give them any. */

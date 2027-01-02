@@ -272,6 +272,8 @@ export const abilities: StartScreen = app => {
     },
     second(x, z) { if (!has('offhand')) return false; use('offhand', aimed(app, { x, z }), 'mouse'); return true; },
     frame(now) {
+      // The patches' words say how much a press sets off, which depends on the pendant that you wear.
+      if (POWERS.swaps) POWERS.now = powerIn(game.worn.pendant) ?? POWERS.now;
       if (changes && (now > changes || !tunes() || unable())) changes = 0; else if (changes && restsFor(game, now) <= 0) { changes = 0; tune(now); }
       if (follows && (now > follows || unable() || !ghostOut() || follow(now))) follows = 0;
       if (shift) { if (!energy() || fight.isDown) shift = 0; else if (shiftIn(now) <= 0) goShift(now); else if (now > shift) refuseShift(now); }
