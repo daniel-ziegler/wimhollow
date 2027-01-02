@@ -11,7 +11,9 @@ const { PI, sin, cos, min, max, abs, exp, hypot, atan2 } = Math;
 export const clamp = (v: number, a = 0, b = 1) => min(b, max(a, v)), ease = (t: number) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const wrap = (a: number) => a - 2 * PI * Math.round(a / (2 * PI));
 /** Tiles and seconds. fast: at a gallop. */
-export const RIDE = { fast: STEED_FAST, gains: 6, slows: 8, /** When its rider reads something. */ stops: 32, /** Seconds: it comes up under someone, it dissolves, they drop to the ground, and they catch themselves. */ rises: 0.5, fades: 0.65, drops: 0.46, lands: 0.16 } as const;
+export const RIDE = { fast: STEED_FAST, gains: 6, slows: 8, /** When its rider reads something. */ stops: 32, /** Seconds: it comes up under someone, it dissolves, they drop to the ground, and they catch themselves. */ rises: 0.5, fades: 0.6, drops: 0.46, lands: 0.16 } as const;
+/** It gallops in from behind, out of light, while they leap up, and runs on alone once they are down. In tiles and seconds. back, aside: from how far at most. takes: until it is under them. seated: when they land on it. beside: how far to its side they leap down. leaves: how fast it runs off at least, and veers: how far it turns away from them, in radians. */
+export const COMES = { back: 2.3, aside: 0.55, takes: 0.36, seated: 0.42, beside: 0.85, leaves: 5.5, veers: 0.4 } as const;
 /** How it turns to where its rider wants to go, in radians and seconds: about half a second for a turn right around, from a stand as at a run, and right beside a wall or a tree too. stand, run: how fast at most. goes: how firmly it heads there. eases: how soon it is that fast. sides: for more than this it keeps to the side it has begun with, or it would sway between left and right. */
 const TURN = { stand: 9.5, run: 7, goes: 8, eases: 18, sides: 2.3 } as const;
 /** The longest that a leap to the shore of a pond takes, in seconds. The rules take someone off after a little longer without news (QUIET in rules/features/steed.ts). */
@@ -93,6 +95,14 @@ export class Steed {
   /** Which way around it turns. */ private side = 0;
   /** Whoever rides it reads something or is on the way to a waystone, so it stops at once and stays. */ waits = false;
 
+  /** How far behind and beside where it will be it begins its run, right now from 1 to 0, and how fast that run is. */ readonly start = { back: 0, aside: 0 }; get comes() { if (this.mode !== 'up') return 0; const u = clamp(this.t / COMES.takes); return (1 - u) * (1 - u * 0.55); }
+  get rushes() { return this.mode === 'up' && this.t < COMES.takes ? this.start.back * (1.55 - 1.1 * clamp(this.t / COMES.takes)) / COMES.takes : 0; }
+  /** Which way it goes once they have leapt off. */ private parts: { facing: number; fast: number } | null = null;
+  /** From behind, on the side with more room, and never out of a wall. */
+  private runsIn(land: Game['land']) {
+    const s = sin(this.facing), c = cos(this.facing); this.start.back = this.start.aside = 0;
+    for (const side of [1, -1]) { let far = 0; while (far < 1 && passable(land, this.x - (s * COMES.back - c * side * COMES.aside) * (far + 0.1), this.z - (c * COMES.back + s * side * COMES.aside) * (far + 0.1))) far += 0.1; if (far * COMES.back > this.start.back + 0.01) Object.assign(this.start, { back: far * COMES.back, aside: far * side * COMES.aside }); }
+  }
   steer(move: { dx: number; dz: number } | null) { this.way = { dx: move?.dx ?? 0, dz: move?.dz ?? 0, at: performance.now() }; }
   /** Someone wants to go somewhere right now. */
   private get wanted() { return performance.now() - this.way.at < 160 && hypot(this.way.dx, this.way.dz) > 0.05; }
@@ -105,7 +115,7 @@ export class Steed {
     find: if (!treads(land, x, z)) for (let far = 0.2; far < 2; far += 0.2) for (let i = 0; i < 16; i++) { const p = { x: x + sin(i * PI / 8) * far, z: z + cos(i * PI / 8) * far }; if (treads(land, p.x, p.z) && land.reaches({ x, z }, p)) { at = p; break find; } }
     this.x = at.x; this.z = at.z; this.from = { x: x - at.x, y: 0, z: z - at.z, facing }; this.facing = walks ? atan2(this.walks.x, this.walks.z) : facing; this.ground = footingAt(land.map, at.x, at.z);
     this.speed = walks ? min(pace * 1.1, RIDE.fast * mountFrom(hasKnack)) : 0; this.moves = walks ? 1 : 0; this.gallop = ease((this.speed - 2.4) / 3); this.turns = this.side = this.up = this.high = 0; this.jump = null; this.lift.x = this.lift.v = this.tilt.x = this.tilt.v = this.dip.x = this.dip.v = 0;
-    this.here = 0; this.pop.x = 0.2; this.pop.v = 0; this.calls++; this.mode = 'up'; this.t = 0; this.leaving = false;
+    this.here = 0; this.pop.x = 0.9; this.pop.v = 0; this.calls++; this.mode = 'up'; this.t = 0; this.leaving = false; this.runsIn(land);
   }
   /** Someone is on it, or about to be, or on the way down. */
   get rides() { return this.mode !== 'free' && this.mode !== 'shown'; }
@@ -137,12 +147,12 @@ export class Steed {
     if (this.jump) { /* As it comes down it turns already. */ if (much && this.jump.u > 0.6) this.turn(wrap(atan2(want.x, want.z) - this.facing), dt); else this.turns *= exp(-dt * 8); this.leap(dt); this.finish(game, dt); return; }
     // As it comes up it turns at once to wherever someone wants to go.
     if (much && this.mode === 'up') this.facing = wrap(this.facing + wrap(atan2(want.x, want.z) - this.facing) * (1 - exp(-dt * 14)));
-    const off = much ? wrap(atan2(want.x, want.z) - this.facing) : 0;
+    const parts = this.mode === 'down' || this.mode === 'free' ? this.parts : null, off = much ? wrap(atan2(want.x, want.z) - this.facing) : parts ? wrap(parts.facing - this.facing) : 0;
     if (much && abs(off) < 0.75 && this.looksOver(land)) { this.leap(dt); this.finish(game, dt); return; }
     // It leans into its turns, and slows down for a sharp one.
     this.turn(off, dt);
-    const goal = much * RIDE.fast * mountFrom(hasKnack) * (0.35 + 0.65 * clamp(cos(off * 0.8))), gap = goal - this.speed;
-    if (this.speed >= 0) this.speed = max(0, this.speed + clamp(gap * (this.waits ? 12 : 3.2), this.waits ? -RIDE.stops : abs(off) > 1.2 ? -RIDE.slows * 2 : -RIDE.slows, RIDE.gains) * dt);
+    const goal = parts ? parts.fast : much * RIDE.fast * mountFrom(hasKnack) * (0.35 + 0.65 * clamp(cos(off * 0.8))), gap = goal - this.speed;
+    if (this.speed >= 0) this.speed = max(0, this.speed + clamp(gap * (this.waits ? 12 : 3.2), this.waits ? -RIDE.stops : abs(off) > 1.2 ? -RIDE.slows * 2 : -RIDE.slows, parts ? 22 : RIDE.gains) * dt);
     if (this.speed > 0.01) {
       // Around whatever is in the way: the first direction that is free.
       const far = this.speed * dt, ahead = (a: number, more: number) => treads(land, this.x + sin(a) * (far + more), this.z + cos(a) * (far + more));
@@ -155,8 +165,8 @@ export class Steed {
   /** Under someone else: it goes wherever they are shown, and comes and goes as the rules say. */
   follow(game: Game, at: { x: number; z: number; facing: number }, on: boolean, dt: number) {
     this.t += dt;
-    if (on && this.mode === 'free') { const { x, z, facing } = at; Object.assign(this, { x, z, facing, from: { x: 0, y: 0, z: 0, facing }, speed: 0, turns: 0, here: 0, t: 0, mode: 'up' }); this.ground = footingAt(game.land.map, x, z); this.pop.x = 0.2; this.pop.v = 0; this.calls++; }
-    else if (on && this.mode === 'down') { this.mode = 'up'; this.t = 0; this.from = { x: 0, y: 0, z: 0, facing: at.facing }; }
+    if (on && this.mode === 'free') { const { x, z, facing } = at; Object.assign(this, { x, z, facing, from: { x: 0, y: 0, z: 0, facing }, speed: 0, turns: 0, here: 0, t: 0, mode: 'up' }); this.ground = footingAt(game.land.map, x, z); this.pop.x = 0.9; this.pop.v = 0; this.calls++; this.runsIn(game.land); }
+    else if (on && this.mode === 'down') { this.mode = 'up'; this.t = 0; this.from = { x: 0, y: 0, z: 0, facing: at.facing }; this.runsIn(game.land); }
     // They leap down while the rules take them to where they land.
     else if (!on && (this.mode === 'up' || this.mode === 'on')) { const { x, y, z } = this.rider; this.from = { x, y, z, facing: this.facing }; this.drops = RIDE.drops; this.mode = 'down'; this.t = dt; }
     else if (this.mode === 'down' && this.t >= this.drops + RIDE.lands) { this.mode = 'free'; this.t = 0; }
@@ -170,7 +180,7 @@ export class Steed {
       const off = wrap((this.speed > 2 && far > 0.01 ? atan2(dx, dz) : at.facing) - this.facing), was = this.facing; this.facing = wrap(this.facing + off * (1 - exp(-dt * 12)));
       this.turns += (clamp(wrap(this.facing - was) / max(dt, 0.004), -4, 4) - this.turns) * (1 - exp(-dt * 8));
       this.leaps(game.land, dt);
-    } else { this.speed *= exp(-dt * 3); this.x += sin(this.facing) * this.speed * dt; this.z += cos(this.facing) * this.speed * dt; this.jump = null; this.high = 0; this.launch.x = at.x; this.launch.z = at.z; }
+    } else { this.speed += (max(this.speed, COMES.leaves) - this.speed) * (1 - exp(-dt * 9)); this.x += sin(this.facing) * this.speed * dt; this.z += cos(this.facing) * this.speed * dt; this.jump = null; this.high = 0; this.launch.x = at.x; this.launch.z = at.z; }
     this.finish(game, dt);
   }
   /** off: how far it is from where it is to look. */
@@ -215,7 +225,7 @@ export class Steed {
     this.lift.go(to, dt); this.up = max(this.high, this.lift.x, 0);
     this.ground += (footingAt(game.land.map, this.x, this.z) - this.ground) * (1 - exp(-dt * 14));
     this.gallop += (ease((this.speed - 2.4) / 3) - this.gallop) * (1 - exp(-dt * 6)); this.moves += (clamp(abs(this.speed) / 1.3 + abs(this.turns) * 0.12) - this.moves) * (1 - exp(-dt * 8));
-    this.stride = (this.stride + max(this.speed, abs(this.turns) * 0.35 /* It steps around on the spot. */) / mix(1.75, 4.9, this.gallop) * dt * (this.jump ? 0.15 : 1) + 1) % 1;
+    this.stride = (this.stride + max(this.speed, this.rushes, abs(this.turns) * 0.35 /* It steps around on the spot. */) / mix(1.75, 4.9, this.gallop) * dt * (this.jump ? 0.15 : 1) + 1) % 1;
     this.dip.go(0, dt);
     if (this.leaving && this.mode === 'on') this.drop(game, dt);
     if (!this.rides) return;
@@ -228,12 +238,15 @@ export class Steed {
     const { land } = game, { x, y, z } = this.rider, s = sin(this.facing), c = cos(this.facing); let at: { x: number; z: number } | null = null;
     // Not behind a wall or a fence: the rules only let them get off where it could have gone.
     const lands = (p: { x: number; z: number }) => stands(land, p.x, p.z) && crosses(land, this, p);
-    for (let far = this.speed * RIDE.drops * 0.75; far > -0.25 && !at; far -= 0.25) { const p = { x: x + s * max(far, 0), z: z + c * max(far, 0) }; if (lands(p)) at = p; }
+    // To its side, so that it can run on without going through them: to the one that the view is from, where it doesn't hide them, if there is room.
+    const near = c - s > 0 ? 1 : -1; let side = 0;
+    find: for (let far = this.speed * RIDE.drops * 0.75; far > -0.25; far -= 0.25) for (const a of [near, -near, near * 0.5, -near * 0.5, 0]) { const on = max(far, 0), to = a * COMES.beside, p = { x: x + s * on + c * to, z: z + c * on - s * to }; if (lands(p)) { at = p; side = a; break find; } }
+    this.parts = { facing: this.facing - Math.sign(side) * COMES.veers, fast: max(this.speed, COMES.leaves) };
     // Among stones, the nearest place where a person can stand.
     find: if (!at) for (let far = 0.3; far < 40; far += 0.3) for (let i = 0; i < 16; i++) { const p = { x: x + sin(i * PI / 8) * far, z: z + cos(i * PI / 8) * far }; if (lands(p)) { at = p; break find; } }
     this.tell(true); // from here, so that the rules see the same way down
     // From the middle of a pond it is a longer leap, and they look where they land.
-    this.launch = at ?? { x, z }; const away = max(0, hypot(this.launch.x - x, this.launch.z - z) - 2); this.drops = min(RIDE.drops + away * 0.09, LEAPS); this.from = { x, y, z, facing: away ? atan2(this.launch.x - x, this.launch.z - z) : this.facing }; this.mode = 'down'; this.t = dt /* or they would hang still for one picture */; this.leaving = false; this.walks = { x: 0, z: 0 };
+    this.launch = at ?? { x, z }; const away = max(0, hypot(this.launch.x - x, this.launch.z - z) - 3); this.drops = min(RIDE.drops + away * 0.09, LEAPS); this.from = { x, y, z, facing: away ? atan2(this.launch.x - x, this.launch.z - z) : this.facing }; this.mode = 'down'; this.t = dt /* or they would hang still for one picture */; this.leaving = false; this.walks = { x: 0, z: 0 };
     this.tells?.({ ...this.launch, lands: this.drops });
   }
   /** Tells the rules where you are, a few times a second (rules/features/steed.ts). */
