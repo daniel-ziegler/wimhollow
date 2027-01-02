@@ -9,16 +9,11 @@ import { fightOf, msOf, type Fight } from './fight';
 import type { Game } from './game';
 import { soloOf } from './view/features/combat';
 
-<<<<<<< HEAD
-interface One { x: number; z: number; since: number }
-export interface Tricks { now: Now; ones: Map<number, One>; before: number; /** Your last Radiance light: how much Glow was in it, and on how many. */ light: { glow: number; touched: number; at: number } | null }
-=======
 /** drawn: how much of the shadow on the ground it has drawn up into itself for a big blow, from 0 to 1. */
 interface One { x: number; z: number; since: number; drawn: number }
 /** From so many stacks on it grows for a big blow, which does so many times the harm of the first one. least, more: how much larger it gets, with few stacks and with many on top. stays: how long after it lands, and goes how fast it is itself again, in milliseconds. */
 const GROWS = { from: 4, full: 20, harm: 1.4, least: 0.5, more: 0.55, out: 0.55, stays: 200, goes: 110 } as const;
-export interface Tricks { now: TricksNews; ones: Map<number, One>; before: number }
->>>>>>> origin/dev
+export interface Tricks { now: Now; ones: Map<number, One>; before: number; /** Your last Radiance light: how much Glow was in it, and on how many. */ light: { glow: number; touched: number; at: number } | null }
 const known = new WeakMap<Game, Tricks>();
 export const NOTHING: Now = { t: 'now', shadows: [], gifts: [], fires: { all: 0, full: 0 } };
 export const tricksOf = (game: Game): Tricks => known.get(game) ?? known.set(game, { now: NOTHING, ones: new Map(), before: 0, light: null }).get(game)!;

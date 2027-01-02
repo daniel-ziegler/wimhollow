@@ -32,7 +32,7 @@ for (const [name, foe] of Object.entries(FIGHTS)) {
   if (env.ONLY && !env.ONLY.split('|').includes(name)) continue;
   for (const board of list('BOARDS', 'plain,chain') as ('plain' | 'chain')[]) for (const people of list('PEOPLE', '1,2,4').map(Number)) {
     const cells = (list('WEAPONS', 'moonsliver,harvest_sickle,bellringer') as Arm[]).map(weapon => {
-      const of = (form: string) => { const [patch, is] = FORMS[form]!; TRICKS.gloom = is; return seconds(TRICK_BOARDS[weapon][board].flatMap(([item, ...at]) => (item !== 'shadow_patch' ? [[item, ...at] as Row] : patch ? [[patch, ...at] as Row] : [])), foe(people), people); };
+      const of = (form: string) => { const [patch, is] = FORMS[form]!; TRICKS.base = is; return seconds(TRICK_BOARDS[weapon][board].flatMap(([item, ...at]) => (item !== 'shadow_patch' ? [[item, ...at] as Row] : patch ? [[patch, ...at] as Row] : [])), foe(people), people); };
       const bare = of('none'); return `${weapon} ${bare.toFixed(0)}s: ${forms.map(f => `${f} ${Math.round((bare / of(f) - 1) * 100)}`.padEnd(f.length + 5)).join(' ')}`;
     });
     console.log(`${name.padEnd(7)}${board.padEnd(6)}${people}  ${cells.join(' | ')}`);
