@@ -1,0 +1,71 @@
+// The board on trial (src/rules/new-board.ts) in simulated fights. Small runs, to see that things work and not to settle numbers.
+// "npm run balance -- --new-board" measures how often each action comes, what each patch changes alone beside the weapon, and compares random layouts. `often`, `each`, `boards` or `laid` after it does only that.
+import { arena, type Fight, type Outcome } from './arena';
+import { USED, type Row } from '../../src/rules/features/build';
+import { partOf, secondsOf, startNewBoard, type Act } from '../../src/rules/features/new-board';
+import { layoutFor, lyingOf, patchOf, readBoard, type Arm, type Role, worksAt } from '../../src/rules/new-board';
+import { cellsOf, FIELD, type Placed } from '../../src/rules/patchwork';
+import type { ItemId } from '../../src/rules/items';
+
+startNewBoard();
+const only = process.argv.slice(2).filter(a => !a.startsWith('--')), does = (what: string) => !only.length || only.includes(what);
+const ONE: Fight = { foes: [['cub', 'elite']], tough: 4 }, GROUP: Fight = { foes: Array.from({ length: 7 }, () => ['imp', 'veteran'] as const), tough: 2 };
+const HABIT = { right: 'often', dash: 'into', charge: false } as const, n = (x: number, d = 1) => x.toFixed(d);
+const mean = (all: readonly number[]) => all.reduce((a, b) => a + b, 0) / all.length;
+const fight = (rows: readonly Row[], how: Fight, seeds: number): Outcome => { const all = Array.from({ length: seeds }, (_, s) => arena(rows, how, HABIT, s + 1)); return { ...all[0]!, seconds: mean(all.map(a => a.seconds)), lost: mean(all.map(a => a.lost)), healed: mean(all.map(a => a.healed)) }; };
+const bare = (arm: Arm): Row[] => [[arm, 2, 2, 0], ['leather_boots', 5, 6, 0], ['blue_pendant', 6, 0, 0]];
+
+if (does('often')) for (const arm of ['moonsliver', 'cloud_staff', 'silver_shield'] as const) {
+  const many: Record<string, number> = {}, count: (typeof USED)[number] = (_, __, slot) => { many[slot] = (many[slot] ?? 0) + 1; };
+  USED.push(count); const { seconds } = fight(bare(arm), { ...ONE, tough: 12 }, 1); USED.splice(USED.indexOf(count), 1);
+  const line = (act: Act, slot: string) => `${act} every ${n(seconds / (many[slot] ?? 0))} s (${n(secondsOf(act, arm, 'leather_boots'))} worked out, part ${partOf(act, arm, 'leather_boots')})`;
+  console.log(`${arm}: ${n(seconds)} s. ${line('finisher', 'weapon')}, ${line('right', 'offhand')}, ${line('dash', 'boots')}, ${line('shift', 'pendant')}`);
+}
+if (does('each')) {
+  const at = (item: ItemId, x = 3, y = 3, turn = 0): Row => [item, x, y, turn], tries: [string, Row[], Row[]][] = [
+    ...(['ladybird', 'healing_patch', 'turtle', 'firecracker', 'mosquito', 'queen_bee', 'crow_feather', 'fire_patch', 'shadow_patch', 'radiance_patch'] as const).map((i): [string, Row[], Row[]] => [i, [], [at(i)]]),
+    ['echo_shell at the weapon', [], [at('echo_shell', 3, 3, 2)]], ['echo_shell at a pod', [at('firecracker')], [at('firecracker'), at('echo_shell', 4, 3, 2)]],
+    ['black_cat with 2 Shadow', [at('shadow_patch', 3, 2), at('shadow_patch', 3, 4)], [at('shadow_patch', 3, 2), at('shadow_patch', 3, 4), at('black_cat')]],
+    ['candle with Fire', [at('fire_patch')], [at('fire_patch'), at('candle', 4, 3)]],
+  ];
+  for (const [name, before, after] of tries) for (const [what, how] of [['one', ONE], ['group', GROUP]] as const) { const a = fight([...bare('moonsliver'), ...before], how, 8), b = fight([...bare('moonsliver'), ...after], how, 8); console.log(`${name}, ${what}: ${n(a.seconds)} → ${n(b.seconds)} s, lost ${n(a.lost, 2)} → ${n(b.lost, 2)}, healed ${n(a.healed, 2)} → ${n(b.healed, 2)}`); }
+}
+
+// ---- random layouts of the same patches ----
+let seed = 7; const luck = () => (seed = (seed * 48271) % 2147483647) / 2147483647, pick = (most: number) => Math.floor(luck() * most);
+const SETS: Record<Role, { arm: Arm; patches: ItemId[] }> = {
+  damage: { arm: 'moonsliver', patches: ['fire_patch', 'shadow_patch', 'shadow_patch', 'firecracker', 'firecracker', 'crow_feather', 'echo_shell', 'black_cat', 'ladybird', 'queen_bee', 'mosquito'] },
+  tank: { arm: 'silver_shield', patches: ['turtle', 'radiance_patch', 'firecracker', 'firecracker', 'healing_patch', 'echo_shell', 'ladybird', 'queen_bee', 'mosquito', 'fire_patch', 'candle'] },
+  support: { arm: 'cloud_staff', patches: ['healing_patch', 'radiance_patch', 'echo_shell', 'ladybird', 'queen_bee', 'firecracker', 'firecracker', 'turtle', 'fire_patch', 'fire_patch', 'candle'] },
+};
+function random(role: Role): Placed[] {
+  const { arm, patches } = SETS[role], placed: Placed[] = [];
+  for (const item of [arm, 'leather_boots', 'blue_pendant', ...patches] as ItemId[]) for (;;) { const p = { item, x: pick(FIELD), y: pick(FIELD), turn: pick(4) }; if (lay(p, placed)) { placed.push(p); break; } }
+  return placed;
+}
+const lay = (p: Placed, others: readonly Placed[]) => { const mine = cellsOf(p), taken = new Set(others.flatMap(cellsOf).map(String)); return mine.every(([x, y]) => x >= 0 && y >= 0 && x < FIELD && y < FIELD) && !mine.some(c => taken.has(String(c))); };
+const rowsOf = (placed: readonly Placed[]): Row[] => placed.map(p => [p.item, p.x, p.y, p.turn]);
+/** How well a fight went for a role: how fast it was, and what health was lost and not healed. */
+const worth = (role: Role, placed: readonly Placed[], seeds: number) => { const all = [ONE, GROUP].map(how => fight(rowsOf(placed), role === 'support' ? { ...how, team: 2 } : how, seeds)), speed = mean(all.map(a => 100 / a.seconds)), hurt = mean(all.map(a => Math.max(0, a.lost - a.healed))); return { score: role === 'damage' ? speed : speed / (0.35 + hurt), seconds: mean(all.map(a => a.seconds)), hurt }; };
+/** One step from there: a patch or a piece of gear somewhere else, turned, or swapped with another. */
+function next(placed: readonly Placed[]): Placed[] { for (;;) { const i = pick(placed.length), j = pick(placed.length), all = [...placed]; if (luck() < 0.35 && i !== j) { all[i] = { ...placed[i]!, x: placed[j]!.x, y: placed[j]!.y }; all[j] = { ...placed[j]!, x: placed[i]!.x, y: placed[i]!.y }; } else all[i] = { ...placed[i]!, x: pick(FIELD), y: pick(FIELD), turn: pick(4) }; if (all.every((p, k) => lay(p, all.slice(0, k)))) return all; } }
+/** How closely all lies together: the part of all pairs of squares side by side that there could be, and how many patches hang together in the largest clump. */
+function shape(placed: readonly Placed[]) { const read = readBoard(placed.flatMap(p => lyingOf(p) ?? [])), seen = new Set<number>(); let most = 0; read.pieces.forEach((_, i) => { if (seen.has(i)) return; const edge = [i]; seen.add(i); let many = 0; while (edge.length) { many++; for (const j of read.sewn[edge.pop()!]!) if (!seen.has(j)) { seen.add(j); edge.push(j); } } most = Math.max(most, many); }); return `largest clump ${most} of ${read.pieces.length}, ${read.sewn.reduce((s, l) => s + l.length, 0) / 2} seams, ${read.pieces.filter((p, i) => patchOf(p.id) && !read.sewn[i]!.length).length} loose`; }
+const draw = (placed: readonly Placed[]) => JSON.stringify(rowsOf(placed));
+/** The closest heap that there is: everything around the weapon, in a random order. */
+function heap(role: Role): Placed[] { const all = random(role), out: Placed[] = []; for (const p of all) { let best: Placed | null = null, near = Infinity; for (let y = 0; y < FIELD; y++) for (let x = 0; x < FIELD; x++) { const t = { ...p, x, y }; if (!lay(t, out)) continue; const d = mean(cellsOf(t).map(([u, v]) => Math.hypot(u - 3, v - 3))) + luck() * 0.4; if (d < near) { near = d; best = t; } } out.push(best!); } return out; }
+if (does('boards')) for (const role of (only.map(o => o as Role).filter(o => o in SETS).length ? only.filter(o => o in SETS) : Object.keys(SETS)) as Role[]) {
+  const all = Array.from({ length: 40 }, () => random(role)).map(placed => ({ placed, ...worth(role, placed, 2) })).sort((a, b) => b.score - a.score), heaps = Array.from({ length: 12 }, () => heap(role)).map(placed => ({ placed, ...worth(role, placed, 2) })).sort((a, b) => b.score - a.score);
+  let best = [all[0]!, heaps[0]!].sort((a, b) => b.score - a.score)[0]!; for (let i = 0; i < 90; i++) { const placed = next(best.placed), now = worth(role, placed, 2); if (now.score > best.score) best = { placed, ...now }; }
+  const again = (x: { placed: Placed[] }) => ({ placed: x.placed, ...worth(role, x.placed, 8) }), say = (name: string, x: { placed: Placed[] }) => { const a = again(x); console.log(`  ${name}: ${n(a.score, 2)}, ${n(a.seconds)} s, lost for good ${n(a.hurt, 2)}. ${shape(x.placed)}`); };
+  console.log(role); say('best found', best); say('best of 40 random', all[0]!); say('median', all[20]!); say('worst', all[39]!); say('best heap', heaps[0]!); say('median heap', heaps[6]!); console.log(`  ${draw(best.placed)}`);
+}
+if (does('laid')) for (const role of Object.keys(SETS) as Role[]) for (const arm of ['moonsliver', 'cloud_staff', 'silver_shield'] as const) for (const [what, how] of [['one', ONE], ['group', GROUP]] as const) { const a = fight(layoutFor(role, arm), how, 8), b = fight(bare(arm), how, 8); console.log(`${role}, ${arm}, ${what}: ${n(b.seconds)} → ${n(a.seconds)} s, lost for good ${n(Math.max(0, b.lost - b.healed), 2)} → ${n(Math.max(0, a.lost - a.healed), 2)}. ${Object.entries(a.acts).filter(([k]) => k.startsWith('went')).map(([k, v]) => `${layoutFor(role, arm)[Number(k.slice(5))]?.[0]} ${v}`).join(', ')}`); }
+/** The layouts that the page begins with: for each weapon a good one, not the best there is. */
+if (only.includes('make')) for (const role of Object.keys(SETS) as Role[]) for (const arm of ['moonsliver', 'cloud_staff', 'silver_shield'] as const) {
+  SETS[role].arm = arm;
+  const readOf = (placed: readonly Placed[]) => readBoard(placed.flatMap(p => lyingOf(p) ?? [])), idle = (placed: readonly Placed[]) => { const read = readOf(placed); return read.pieces.filter((_, i) => !worksAt(read, i)).length; }, score = (placed: readonly Placed[]) => worth(role, placed, 1).score * 0.85 ** idle(placed) * 0.75 ** short(placed), /** Every piece of gear sets something off, and the weapon more than one. */ short = (placed: readonly Placed[]) => { const { sets } = readOf(placed); return Math.max(0, 2 - (sets.weapon?.length ?? 0)) + Number(!sets.pendant?.length) + Number(!sets.boots?.length); };
+  let best = Array.from({ length: 300 }, () => heap(role)).sort((a, b) => idle(a) - idle(b))[0]!, had = score(best);
+  for (let i = 0; i < 60; i++) { let to = next(best); for (let t = 0; t < 400 && idle(to) > idle(best); t++) to = next(best); if (idle(to) > idle(best)) continue; const now = score(to); if (now > had) { best = to; had = now; } }
+  console.log(`  ${role}_${arm} idle ${idle(best)}: ${draw(best)}`);
+}

@@ -20,7 +20,7 @@ const FIGHTS: Record<string, (people: number) => Fight | number> = {
   boss: n => 800 * n,
 };
 /** Which patch takes the place of Shadow on the board, and whether Shadow works in its new form. */
-const FORMS: Record<string, [ItemId | null, boolean]> = { none: [null, true], shadow: ['shadow_patch', true], 'shadow-old': ['shadow_patch', false], fire: ['fire_patch', true], radiance: ['radiance_patch', true] };
+const FORMS: Record<string, [ItemId | null, boolean]> = { none: [null, true], shadow: ['shadow_patch', true], 'shadow-old': ['shadow_patch', false], fire: ['fire_patch', true], 'fire-old': ['fire_patch', false], radiance: ['radiance_patch', true] };
 const habit: Habit = { right: 'often', dash: 'away', charge: true }, runs = Number(process.argv[2] ?? 8), forms = list('FORMS', 'shadow,shadow-old,fire,radiance');
 function seconds(rows: readonly Row[], foe: Fight | number, people: number): number {
   let sum = 0;
@@ -32,7 +32,7 @@ for (const [name, foe] of Object.entries(FIGHTS)) {
   if (env.ONLY && !env.ONLY.split('|').includes(name)) continue;
   for (const board of list('BOARDS', 'plain,chain') as ('plain' | 'chain')[]) for (const people of list('PEOPLE', '1,2,4').map(Number)) {
     const cells = (list('WEAPONS', 'moonsliver,harvest_sickle,bellringer') as Arm[]).map(weapon => {
-      const of = (form: string) => { const [patch, is] = FORMS[form]!; TRICKS.gloom = is; return seconds(TRICK_BOARDS[weapon][board].flatMap(([item, ...at]) => (item !== 'shadow_patch' ? [[item, ...at] as Row] : patch ? [[patch, ...at] as Row] : [])), foe(people), people); };
+      const of = (form: string) => { const [patch, is] = FORMS[form]!; TRICKS.base = is; return seconds(TRICK_BOARDS[weapon][board].flatMap(([item, ...at]) => (item !== 'shadow_patch' ? [[item, ...at] as Row] : patch ? [[patch, ...at] as Row] : [])), foe(people), people); };
       const bare = of('none'); return `${weapon} ${bare.toFixed(0)}s: ${forms.map(f => `${f} ${Math.round((bare / of(f) - 1) * 100)}`.padEnd(f.length + 5)).join(' ')}`;
     });
     console.log(`${name.padEnd(7)}${board.padEnd(6)}${people}  ${cells.join(' | ')}`);

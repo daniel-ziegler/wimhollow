@@ -143,7 +143,7 @@ function live(game: Game): Scene {
       for (const { group } of rings.values()) group.visible = false;
       glow.begin();
       for (const shrine of shrines) {
-        const { id, x, z } = shrine, used = hasUsed(game, shrine), mine = ups.find(u => u.shrine === id && u.who === me), age = used ? (mine ? (calm.matches ? Math.max(FALLS, (now - mine.at) / 1000) : (now - mine.at) / 1000) : OVER) : null, light = shrineLight(id);
+        const { id, x, z } = shrine, used = hasUsed(game, shrine), mine = ups.find(u => u.shrine === id && u.who === me), /* The last of them works again at once, but its stones come down first like everywhere. */ age = mine ? (calm.matches ? Math.max(FALLS, (now - mine.at) / 1000) : (now - mine.at) / 1000) : used ? OVER : null, light = shrineLight(id);
         // All of this is lifted to where you stand, and on the mountain a shrine can be higher or lower than that.
         const up = heightAt(x, z) - group.position.y, place = new THREE.Matrix4().makeTranslation(x, up, z), stays = age === null ? 1 : age * 1000 < MOVES.leaves ? 1 : 0, strong = stays * (ready || age !== null ? 1 : 0.72);
         const here = ringFor(shrine), still = age !== null && age >= OVER;
@@ -155,7 +155,7 @@ function live(game: Game): Scene {
         }
         LAMPLIGHT.mint.forEach((c, i) => { light[i] = c * strong; });
         if (strong > 0.01 && turning < whirls.length) whirls[turning++]!.set(x, up + HIGH, z, t + id * 2.3 + (age === null ? 0 : 2.5 * smooth(0, TURNS, age)), strong, 1 + (age === null ? 0 : 0.14 * smooth(0, 0.5, age)) - 0.75 * (1 - stays));
-        if (used || !ready) continue;
+        if (age !== null || !ready) continue;
         for (let i = 0; i < DRIFT; i++) {
           const a = i / DRIFT * TAU + t * (0.16 + 0.1 * own(i, 1)), out = 1.2 + 0.3 * own(i, 2), side = Math.sin(a) * out, front = 0.35 * Math.cos(a);
           glow.add(x + RIGHT.x * side + LOOK_FROM.x * front, up + 0.4 + 1.9 * own(i, 3) + 0.1 * Math.sin(t * 0.8 + i), z + RIGHT.z * side + LOOK_FROM.z * front, 0.15, 0.6 + 0.35 * Math.sin(t * 1.2 + i * 2.1), 1);

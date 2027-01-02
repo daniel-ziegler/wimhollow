@@ -2,7 +2,7 @@ import { FRONT, type Camp, type OnStage } from './stage';
 
 export const terraces: Camp = {
   idea: 'Climb while honey rains down, from step to step.',
-  name: 'The Honey Terraces', people: 'Two to four', size: 'medium', group: 4, level: 7, kind: 'hard',
+  name: 'The Honey Terraces', people: 'Two to four', size: 'medium', group: 4, level: 10, kind: 'hard',
   line: 'Grumblehives have dug their hill into steps and planted each with flowers for their honey. The stairs go up from side to side, and whoever stands above throws honey down. Thistlurks sleep in the beds. The queen lives at the top, by the honey tree.',
   gives: { blue_silk: 3 },
   build(s: OnStage) {

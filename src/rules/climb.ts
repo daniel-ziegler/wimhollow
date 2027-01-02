@@ -1,4 +1,4 @@
-// The eight areas of the larger mountain in the divided land, the levels that Becca gave them, and what stands and lives in each.
+// The eight areas of the larger mountain in the divided land, their levels (the ones that Becca gave them, on the way to 16: see `LEVELS` in hard-places.ts), and what stands and lives in each.
 // Where anything can stand is in climb-spots.json, which "python3 concept/pack-climb.py" writes: level ground that people get to, with nothing in front of it.
 import type { ImpKind } from './features/kinds';
 import type { Spot } from './hollow';
@@ -18,16 +18,16 @@ interface Area {
 }
 const many = (of: number, ...kinds: ImpKind[]) => Array.from({ length: of }, (_, i) => kinds[i % kinds.length]!);
 export const CLIMB_AREAS = {
-  foot: { u: -19.7, v: -37.9, wide: 82, deep: 39, level: 5, homes: many(4, 'oompaw'), things: { edelweiss: 7, cloudberry: 5, stone: 6, branch: 6, dawnsilver: 2 } },
-  larch: { u: -137.5, v: -81.3, wide: 80, deep: 44.7, level: 5, homes: many(6, 'oompaw'), things: { cloudberry: 7, branch: 8, edelweiss: 3, stone: 4, dawnsilver: 3 } },
+  foot: { u: -19.7, v: -37.9, wide: 82, deep: 39, level: 6, homes: many(4, 'oompaw'), things: { edelweiss: 7, cloudberry: 5, stone: 6, branch: 6, dawnsilver: 2 } },
+  larch: { u: -137.5, v: -81.3, wide: 80, deep: 44.7, level: 6, homes: many(6, 'oompaw'), things: { cloudberry: 7, branch: 8, edelweiss: 3, stone: 4, dawnsilver: 3 } },
   // Too narrow for a fight.
-  bridges: { u: 103, v: -46, wide: 40, deep: 44, level: 5, homes: [], things: { stone: 4, cloudberry: 3, edelweiss: 3, dawnsilver: 1 } },
+  bridges: { u: 103, v: -46, wide: 40, deep: 44, level: 6, homes: [], things: { stone: 4, cloudberry: 3, edelweiss: 3, dawnsilver: 1 } },
   // For the most part a place to rest.
-  springs: { u: 224, v: -52.8, wide: 73, deep: 42, level: 5, homes: many(3, 'oompaw', 'moletain'), things: { cloudberry: 8, reed: 6, edelweiss: 5, stone: 4, dawnsilver: 2 } },
-  firs: { u: -157.8, v: -168, wide: 95, deep: 51.5, level: 6, homes: many(7, 'fleecer', 'fleecer', 'oompaw'), things: { ice_shard: 9, branch: 8, stone: 4, cloudberry: 3, dawnsilver: 3 } },
-  lake: { u: -14.2, v: -163.9, wide: 62, deep: 39, level: 6, homes: many(4, 'fleecer', 'oompaw', 'moletain'), things: { ice_shard: 5, reed: 7, edelweiss: 5, stone: 3, dawnsilver: 1 } },
-  crystal: { u: 199.7, v: -178.8, wide: 88, deep: 48.7, level: 6, homes: many(7, 'moletain'), things: { ice_shard: 13, stone: 8, edelweiss: 3, dawnsilver: 6 } },
-  peaks: { u: -61.6, v: -254.6, wide: 101, deep: 44.7, level: 7, homes: many(8, 'fleecer', 'moletain', 'oompaw'), things: { ice_shard: 11, edelweiss: 5, stone: 5, dawnsilver: 5 } },
+  springs: { u: 224, v: -52.8, wide: 73, deep: 42, level: 6, homes: many(3, 'oompaw', 'moletain'), things: { cloudberry: 8, reed: 6, edelweiss: 5, stone: 4, dawnsilver: 2 } },
+  firs: { u: -157.8, v: -168, wide: 95, deep: 51.5, level: 8, homes: many(7, 'fleecer', 'fleecer', 'oompaw'), things: { ice_shard: 9, branch: 8, stone: 4, cloudberry: 3, dawnsilver: 3 } },
+  lake: { u: -14.2, v: -163.9, wide: 62, deep: 39, level: 8, homes: many(4, 'fleecer', 'oompaw', 'moletain'), things: { ice_shard: 5, reed: 7, edelweiss: 5, stone: 3, dawnsilver: 1 } },
+  crystal: { u: 199.7, v: -178.8, wide: 88, deep: 48.7, level: 8, homes: many(7, 'moletain'), things: { ice_shard: 13, stone: 8, edelweiss: 3, dawnsilver: 6 } },
+  peaks: { u: -61.6, v: -254.6, wide: 101, deep: 44.7, level: 10, homes: many(8, 'fleecer', 'moletain', 'oompaw'), things: { ice_shard: 11, edelweiss: 5, stone: 5, dawnsilver: 5 } },
 } as const satisfies { readonly [id: string]: Area };
 export type ClimbId = keyof typeof CLIMB_AREAS;
 const ALL = Object.entries(CLIMB_AREAS) as [ClimbId, Area][];

@@ -1,0 +1,20 @@
+/* The page for patches that connect only on certain sides (/?test=rest&item=open-sides). It lies over the meadow. */
+#open-sides { position: fixed; inset: 0; z-index: 11; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: .5rem; padding: calc(var(--newer, 3rem) + 1.1rem) .6rem max(.6rem, env(safe-area-inset-bottom)); background: #e9dcc2; color: #1d1830; color-scheme: light; pointer-events: auto; user-select: none; -webkit-user-select: none; }
+#open-sides .top { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .4rem .5rem; }
+#open-sides button { min-height: 2.75rem; padding: 0 1rem; border: 2px solid #5d4349; border-radius: 1.4rem; font: 600 .98rem/1 Fredoka, sans-serif; }
+#open-sides button[aria-pressed='true'] { background: #fffdf5; box-shadow: inset 0 0 0 2px #2f7f83; }
+#open-sides .says { box-sizing: border-box; width: min(46rem, 100%); min-height: 2.9em; margin: 0; display: grid; place-items: center; text-align: center; font: 700 1rem/1.35 Nunito, sans-serif; }
+#open-sides .room { flex: 1; min-height: 0; width: 100%; }
+#open-sides svg.field { display: block; width: 100%; height: 100%; touch-action: none; overflow: visible; cursor: default; }
+#open-sides .piece { cursor: grab; }
+#open-sides.drags, #open-sides.drags .piece { cursor: grabbing; }
+#open-sides .halo { pointer-events: none; }
+#open-sides .hangs { pointer-events: none; filter: drop-shadow(0 6px 4px rgb(29 24 48 / .4)); }
+#open-sides .new .stitch { animation: sews .24s ease-out; }
+#open-sides .shakes { animation: no-room .3s; }
+/* On a phone held sideways the words stand beside the board. */
+@media (max-height: 500px) { #open-sides { flex-direction: row; padding-top: calc(var(--newer, 3rem) + 1rem); } #open-sides .top { flex: none; flex-direction: column; } #open-sides .says { width: 11rem; flex: none; } #open-sides .room { height: 100%; } }
+@keyframes sews { from { transform: scaleY(.1); opacity: 0; } 70% { transform: scaleY(1.15); } }
+@keyframes no-room { 25% { transform: translateX(-4px); } 60% { transform: translateX(4px); } }
+/* Nothing else of the game shows or takes a press meanwhile, except the bar with the question and the notes that answer it. */
+.tries-sides #hud > :not(#open-sides, #newer, #note, #comments) { visibility: hidden !important; pointer-events: none !important; }

@@ -7,7 +7,7 @@ const HORN = { blows: 1500, hits: 3 }, SEES = 5.5, NOISE = { fight: 3.6, dash: 3
 
 export const watch: Camp = {
   idea: 'They sleep. Wake as few at once as you can.',
-  name: 'The Sleeping Watch', people: 'Two to four', size: 'medium', group: 4, level: 5, kind: 'struggle',
+  name: 'The Sleeping Watch', people: 'Two to four', size: 'medium', group: 4, level: 6, kind: 'struggle',
   line: 'Imps have built a small village on top of a cliff, and most of it sleeps. Climb to the ledge and on to the gate. The guard there runs for the horn by the stairs if it sees you. Go up group by group: the kitchen, the sleepers, then the chief. Whoever still sleeps when the chief fights comes to help.',
   gives: { blue_silk: 1 },
   build(s: OnStage) {

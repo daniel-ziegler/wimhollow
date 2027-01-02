@@ -13,8 +13,8 @@ import type { NextPatch } from './teaching';
 
 /** fights: so many enemies beaten with a patch of the step before. orAny: or so many with any patch at all, so that nobody is stuck behind a step they don't like. shifts: how often they used Shift before chains come. */
 export const STEPPING = { fights: 5, orAny: 40, shifts: 5 };
-/** The levels that give a board enough pockets: 3 for elements, 4 for a price, 6 for neighbours, 7 for collections, 8 for the rule benders. Single patches can wait for a later one (FROM_LEVEL in patch-order.ts). */
-const LEVEL = { elements: 2, price: 3, neighbours: 5, collections: 6, benders: 7 } as const;
+/** The levels that give a board enough pockets: 3 for elements, 4 for a price, 7 for neighbours, 9 for collections, 10 for the rule benders. Single patches can wait for a later one (FROM_LEVEL in patch-order.ts). */
+const LEVEL = { elements: 2, price: 3, neighbours: 6, collections: 8, benders: 9 } as const;
 
 /** On trial (`LEADS` in patch-leads.ts): someone's next patch, and the kinds of enemies that would teach them their trick now. */
 export interface LeadsNews { next: NextPatch | null; tricks: ImpKind[] }

@@ -25,9 +25,9 @@ const { SEEDS = '1' } = process.env, AROUND = 1.25, PAUSE = 1.5, SPARE = 0.15, D
 /** areas: the hardest that people go to. bosses, days: how far the world has come, which makes homes harder. */
 const STAGES = [
   { gear: 'starter', areas: 2.5, bosses: ['seamantis:back'], days: 1 },
-  { gear: 'level 4', areas: 4, bosses: ['seamantis:back'], days: 5 },
-  { gear: 'level 7', areas: 6, bosses: ['seamantis:back', 'bellwether:back'], days: 16 },
-  { gear: 'level 10', areas: 9, bosses: ['seamantis:back', 'bellwether:back'], days: 30 },
+  { gear: 'level 4', areas: 5, bosses: ['seamantis:back'], days: 5 },
+  { gear: 'level 7', areas: 8, bosses: ['seamantis:back', 'bellwether:back'], days: 16 },
+  { gear: 'level 10', areas: 15, bosses: ['seamantis:back', 'bellwether:back'], days: 30 },
 ] as const;
 type Foe = { kind: ImpKind; rank: number; lasts: number };
 const land = LANDS[WORLDS.divided]();
