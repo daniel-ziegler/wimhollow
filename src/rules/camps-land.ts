@@ -157,6 +157,8 @@ export function campAt(map: Pick<WorldMap, 'camps'>, x: number, z: number, aroun
   }
   return null;
 }
+/** Whether `campAt` says this camp. Much faster for the many places that are far from it. */
+export function isAtCamp(map: Pick<WorldMap, 'camps'>, site: CampSite, x: number, z: number): boolean { const dx = x - site.x, dz = z - site.z; return dx * dx + dz * dz <= 2 * REACH * REACH && campAt(map, x, z) === site; }
 /** Circles over the whole ground of all camps, for whatever is spread over the land. */
 export const campCircles = (map: Pick<WorldMap, 'camps'>) => (map.camps ?? []).flatMap(site => GROUNDS[site.id].ground.flatMap(([a, b, c, d, wide]) => { const parts = Math.ceil(length(c - a, d - b) / 3); return Array.from({ length: parts + 1 }, (_, i) => ({ ...onSite(site, [a + (c - a) * i / (parts || 1), b + (d - b) * i / (parts || 1)]), radius: wide + 1.5 })); }));
 
