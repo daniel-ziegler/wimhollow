@@ -1,6 +1,6 @@
-// The moment of your first level: two new things to try, as a small web on cloth. You are in the middle with your sword, the shield and the staff are beside you, and threads join each of them with the first patches. The rules are in rules/features/first-role.ts, its words in rules/first-role.ts.
-// Pressing one puts it in your hands and lights its threads. It is no class and never says so: every patch is joined with all three things, and both recipes are yours whatever you try first.
-// It stands in for the cards of the two recipes. The one you try comes up as its card right after.
+// The moment of your first level: what else there is to fight with, as a small web on cloth. You are in the middle with your sword, the shield and the staff are beside you, and threads join each of them with the first patches. The rules are in rules/features/first-role.ts, its words in rules/first-role.ts.
+// Pressing one puts it in your hands and lights its threads. It is no class and never says so: every patch is joined with all three things, and all three recipes are yours since the third puzzle.
+// So nothing here is called new, and whoever made the shield or the staff first keeps it.
 import { ROLE_IDS, ROLES, type Role } from '../../../rules/first-role';
 import type { RoleNews } from '../../../rules/features/first-role';
 import { ITEMS, type ItemId } from '../../../rules/items';
@@ -37,10 +37,11 @@ export const firstRole: StartScreen = app => {
   const itemOf = (role: Role): ItemId => (role === 'fighter' && game.worn.weapon && game.worn.weapon !== 'bloom_staff' ? game.worn.weapon : ROLES[role].item);
   const sounds = (sound: 'pick' | 'wear') => fightOf(game).note({ t: 'scene', sound, by: game.you, ...game.position });
 
-  const isNew = (role: Role) => ROLES[role].recipe !== null;
+  /** Drawn as a thing beside you. You yourself are in the middle. */
+  const isAside = (role: Role) => ROLES[role].recipe !== null, has = (role: Role) => [game.worn.weapon, game.worn.offhand].includes(itemOf(role)) || (game.bag[itemOf(role)] ?? 0) > 0;
   const button = (role: Role) => {
     const { first, says, does, alone } = ROLES[role], item = itemOf(role);
-    return `<button type="button" role="radio" aria-checked="false" data-role="${role}" style="--thread:${THREAD[role]}"><span class="thing" data-end>${isNew(role) ? `<em>New</em><span class="art"><img src="${pictureUrl(item)}" alt="" draggable="false"></span><strong>${ITEMS[item].name}</strong><span>${game.people.size > 1 ? does : alone}</span>` : `<span class="art you"><i></i><canvas></canvas></span>`}<span class="friends"></span></span><span class="sewn"><span class="art" data-end>${picture(first)}</span><strong>${ITEMS[first].name}</strong><span>${says}</span></span></button>`;
+    return `<button type="button" role="radio" aria-checked="false" data-role="${role}" style="--thread:${THREAD[role]}"><span class="thing" data-end>${isAside(role) ? `<span class="art"><img src="${pictureUrl(item)}" alt="" draggable="false"></span><strong>${ITEMS[item].name}</strong><span>${game.people.size > 1 ? does : alone}</span>` : `<span class="art you"><i></i><canvas></canvas></span>`}<span class="friends"></span></span><span class="sewn"><span class="art" data-end>${picture(first)}</span><strong>${ITEMS[first].name}</strong><span>${says}</span></span></button>`;
   };
   /** Who of your friends picked what, by name. */
   function showFriends() {
@@ -72,8 +73,8 @@ export const firstRole: StartScreen = app => {
     for (const card of all.querySelectorAll<HTMLElement>('[data-role]')) card.setAttribute('aria-checked', String(card.dataset.role === picked));
     all.dataset.tries = picked ?? '';
     const go = all.querySelector<HTMLButtonElement>('.go')!, name = picked && ITEMS[itemOf(picked)].name;
-    go.disabled = !picked; go.textContent = !picked ? 'Press one to try it' : isNew(picked) ? `Try the ${name}` : `Keep the ${name}`;
-    all.querySelector('.later')!.textContent = picked ? `${game.bag[ROLES[picked].first] ? 'Another ' : ''}${ITEMS[ROLES[picked].first].name} comes with it. Mix them any way you like.` : 'Both are yours. Mix them any way you like.';
+    go.disabled = !picked; go.textContent = !picked ? 'Press one to try it' : has(picked) ? `Keep the ${name}` : `Try the ${name}`;
+    all.querySelector('.later')!.textContent = picked ? `${game.bag[ROLES[picked].first] ? 'Another ' : ''}${ITEMS[ROLES[picked].first].name} comes with it. Mix them any way you like.` : 'You can make all of them. Mix them any way you like.';
     sew();
   }
   function pick(role: Role, focus = false) {
@@ -89,11 +90,9 @@ export const firstRole: StartScreen = app => {
     app.ask('firstRole', { choose: picked });
     (document.activeElement as HTMLElement | null)?.blur();
     leaves.burst(innerWidth / 2, innerHeight / 2, { count: 60, speed: 900, from: 20, front: 1, unit: Math.min(1, innerWidth / 900 + 0.3), seconds: 2 });
-    const { recipe } = ROLES[picked];
-    if (recipe) moments.recipe(recipe);
   }
   function open() {
-    all.innerHTML = `<div class="dim"></div><div class="middle"><div class="cloth"><h2 id="roles-title">${RIBBON}<b>Two new things to try!</b></h2><svg class="threads" aria-hidden="true"></svg><div class="web" role="radiogroup" aria-labelledby="roles-title">${ORDER.map(button).join('')}</div></div><button type="button" class="go" disabled></button><p class="later"></p></div>`;
+    all.innerHTML = `<div class="dim"></div><div class="middle"><div class="cloth"><h2 id="roles-title">${RIBBON}<b>How do you like to fight?</b></h2><svg class="threads" aria-hidden="true"></svg><div class="web" role="radiogroup" aria-labelledby="roles-title">${ORDER.map(button).join('')}</div></div><button type="button" class="go" disabled></button><p class="later"></p></div>`;
     picked = null; age = 0; left = null; spun = {}; friends = '';
     all.classList.remove('going'); all.hidden = false; showFriends(); mark();
     hud.classList.add('at-roles'); document.body.classList.add('at-roles');
@@ -128,7 +127,7 @@ export const firstRole: StartScreen = app => {
       if (!('roles' in (news as RoleNews))) return;
       const roles = rolesNow(game);
       // What a friend picks while you are here is one quiet line.
-      if (heard) for (const [id, role] of Object.entries(roles)) { const name = game.people.get(Number(id))?.name; if (Number(id) !== game.you && !heard[Number(id)] && name) moments.tell({ quiet: true, title: `${name} ${isNew(role) ? 'tries' : 'keeps'} the ${ITEMS[ROLES[role].item].name}`, rows: [{ picture: picture(ROLES[role].item) }] }); }
+      if (heard) for (const [id, role] of Object.entries(roles)) { const name = game.people.get(Number(id))?.name; if (Number(id) !== game.you && !heard[Number(id)] && name) moments.tell({ quiet: true, title: `${name} ${isAside(role) ? 'tries' : 'keeps'} the ${ITEMS[ROLES[role].item].name}`, rows: [{ picture: picture(ROLES[role].item) }] }); }
       heard = { ...roles };
     },
     still: () => !all.hidden,

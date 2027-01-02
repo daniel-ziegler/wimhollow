@@ -1,9 +1,12 @@
-// "npm run balance:mantis": one to four computer players with what people have when they first meet the Seamantis, a Wooden Sword and boots, against her as she is in the game and with her large attacks (LARGE in seamantis.ts).
+// "npm run balance:mantis": one to four computer players with what people have when they first meet the Seamantis, a Wooden Sword (or HAS=acorn_shield, HAS=bloom_staff) and boots, against her as she is in the game and with her large attacks (LARGE in seamantis.ts).
 // They leave a red mark by the shortest way, however it is shaped. "-- 40 0.35" does 40 fights each, with players who see 35% of what comes. SET=burst.times=3,large.every=2 tries other numbers.
 import { BURST, HEM, LARGE, WEAVE } from '../../src/rules/features/bosses/seamantis';
 import { fight, type Pieces } from './fight';
+import { SPIRIT } from '../../src/rules/spirit';
 
-const [, , times = '40', ...skills] = process.argv, GEAR: Pieces = [['thorn_sword', 2, 1, 3], ['leather_boots', 0, 0, 1]];
+// As in the game, where a shield is a weapon. Without it, whoever has one fights with bare fists.
+SPIRIT.on = true;
+const [, , times = '40', ...skills] = process.argv, GEAR: Pieces = [[process.env.HAS ?? 'thorn_sword', 2, 1, 3], ['leather_boots', 0, 0, 1]];
 const mean = (all: number[]) => all.reduce((a, b) => a + b, 0) / all.length, middle = (all: number[], at: number) => [...all].sort((a, b) => a - b)[Math.floor((all.length - 1) * at)]!;
 LARGE.first = true;
 for (const part of (process.env.SET ?? '').split(',').filter(Boolean)) { const [whose, key, value] = part.split(/[.=]/, 3) as [string, string, string]; Object.assign({ large: LARGE, burst: BURST, hem: HEM, weave: WEAVE }[whose]!, { [key]: Number(part.split('=')[1] ?? value) }); }
