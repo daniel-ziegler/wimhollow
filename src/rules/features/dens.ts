@@ -282,7 +282,7 @@ export class Dens {
     yield* this.planPosts();
     const made = this.made();
     const { places } = map, apart = places ? WIDE.apart : DENS.apart, apartInHollow = places ? WIDE.inHollow : DENS.inHollow;
-    if (places) { this.planAreas(places.regions); yield; this.planCountries(); yield; }
+    if (places) { yield* this.planAreas(places.regions); yield* this.planCountries(); }
     const offAreas = (at: Spot) => !map.countries?.some(c => insideOf(c, at.x, at.z) > -COUNTRY.off) && !(map.countries && LOOSE.some(l => far(l, at) < COUNTRY.loose)) && !this.byPost(at) && !places?.regions.some(r => { const dx = r.x - at.x, dz = r.z - at.z, off = r.radius + WIDE.off; return dx * dx + dz * dz < off * off; }) && !(this.first && far(this.first, at) < WIDE.around) && !places?.startImps?.some(([x, z]) => far({ x, z }, at) < START.around);
     const middle = map.wild?.hollowAt, widest = Math.max(...IMP_KIND_IDS.map(kind => kindOf({ kind }).room ?? 0));
     // Most darts end here, tens of thousands of them, so this only looks at the homes around, and does without Math.hypot, which is slow.
@@ -305,7 +305,7 @@ export class Dens {
     for (let i = places ? WIDE.rest * Math.max(1, (map.size / 432) ** 2) : TRIES, n = 1; i > 0; i--, n++) { const at = { x: random() * map.size, z: random() * map.size }; if (fits(at, false)) keep({ ...at, inHollow: false }); if (n % AT_ONCE === 0) yield; }
     const settle = (at: Spot & { inHollow: boolean }, kind: ImpKind) => { this.all.push({ ...at, kind, left: 0, due: 0, used: false }); };
     const rest = new Set(spots.sort((a, b) => far(a, map.spawn) - far(b, map.spawn)));
-    if (places) { this.planPlaces(spots).forEach(at => rest.delete(at)); yield; }
+    if (places) { (yield* this.planPlaces(spots)).forEach(at => rest.delete(at)); }
     // Each kind gets a home before the rest is up to chance, so that none is ever missing. The pickiest is last in the list.
     const wild = IMP_KIND_IDS.filter(kind => { const { forest, hollow, mountain } = kindOf({ kind }); return forest || hollow || mountain; });
     for (const inHollow of [true, false]) for (const kind of [...wild].reverse()) {
@@ -341,28 +341,35 @@ export class Dens {
   private *planRares(): Generator<void> {
     const { adventure } = this, { land } = adventure, { map } = land, made = this.made(), others = [...this.all];
     const quests = [...adventure.things.values()].filter(t => QUESTS.has(t.kind)), bosses = [map.boss, map.mantis, map.ram].filter(b => b !== undefined);
-    const gap = (at: Spot) => Math.min(...others.map(d => far(d, at)));
+    // Asked for thousands of spots, and again for each kind.
+    const gaps = new Map<Spot, number>(), gap = (at: Spot) => { let least = gaps.get(at); if (least === undefined) { let best = Infinity, next = at; for (const d of others) { const dx = d.x - at.x, dz = d.z - at.z, off = dx * dx + dz * dz; if (off < best) { best = off; next = d; } } gaps.set(at, least = best === Infinity ? best : far(next, at)); } return least; };
     const good = (at: Spot, up: boolean, inHollow: boolean) => gap(at) >= RARE.apart && (up ? this.isGoodUp(at) : this.isGood(at, inHollow)) && this.isLonely(at, false, made) && (up || roomAt(land, at.x, at.z) >= RARE.room)
       && !this.toMarket(at) && !quests.some(t => far(t, at) < RARE.quest) && !bosses.some(b => far(b, at) < RARE.boss) && !campAt(map, at.x, at.z, RARE.camp);
-    const settle = (kind: RareKind, spots: readonly Spot[], inHollow: boolean, up: boolean) => {
-      const best = spots.map(at => ({ at, off: gap(at) })).sort((a, b) => b.off - a.off).find(({ at }) => !this.all.some(d => d.rare === kind && far(d, at) < RARE.other) && good(at, up, inHollow));
-      if (best) this.all.push({ x: best.at.x, z: best.at.z, kind, rare: kind, inHollow, ...(up && { onMountain: true as const }), left: 0, due: 0, used: false });
+    const all = this.all;
+    const settle = function* (kind: RareKind, spots: readonly Spot[], inHollow: boolean, up: boolean): Generator<void> {
+      let tried = 0;
+      for (const { at } of spots.map(at => ({ at, off: gap(at) })).sort((a, b) => b.off - a.off)) {
+        if (++tried % 10 === 0) yield;
+        if (all.some(d => d.rare === kind && far(d, at) < RARE.other) || !good(at, up, inHollow)) continue;
+        all.push({ x: at.x, z: at.z, kind, rare: kind, inHollow, ...(up && { onMountain: true as const }), left: 0, due: 0, used: false });
+        return;
+      }
     };
     for (const kind of RARE_KINDS) {
       const lives = RARES[kind];
-      if ('up' in lives) { if (map.mountain === 'climb') for (const area of lives.up) { settle(kind, CLIMB_FREE.get(area) ?? [], false, true); yield; } continue; }
+      if ('up' in lives) { if (map.mountain === 'climb') for (const area of lives.up) { yield* settle(kind, CLIMB_FREE.get(area) ?? [], false, true); yield; } continue; }
       for (const place of lives.in) {
         // Around the homes that are in this area already, because it can be anywhere on the land and of any shape.
         const homes = others.filter(d => !d.onMountain && placeOf(land, d) === place), inHollow = homes.some(d => d.inHollow);
         if (!homes.length) continue;
         const spots = Array.from({ length: RARE.tries }, () => { const by = homes[Math.floor(adventure.random() * homes.length)]!, way = adventure.random() * Math.PI * 2, r = RARE.apart * (1 + adventure.random()); return { x: by.x + Math.sin(way) * r, z: by.z + Math.cos(way) * r }; });
-        settle(kind, spots.filter(at => placeOf(land, at) === place), inHollow, false);
+        yield* settle(kind, spots.filter(at => placeOf(land, at) === place), inHollow, false);
         yield;
       }
     }
   }
   /** The homes in each area, all of one kind and close together, and the first imps, close to where the first trail ends. */
-  private planAreas(regions: readonly Region[]) {
+  private *planAreas(regions: readonly Region[]): Generator<void> {
     const { adventure } = this, { land } = adventure, first = land.map.places?.firstImps, made = this.made(), rest = { left: 0, due: 0, used: false };
     if (first) this.all.push(this.first = { x: first[0], z: first[1], kind: 'imp', inHollow: false, group: WIDE.first, ...rest });
     for (const [x, z] of land.map.places?.startImps ?? []) this.all.push({ x, z, kind: 'imp', inHollow: false, start: true, ...rest });
@@ -379,27 +386,32 @@ export class Dens {
       }
       const big = bigOf(here.filter(at => this.toShrine(at) >= DENS.strongShrine), region, hunt?.big?.homes ?? 0);
       for (const at of here) if (big.has(at) || ![...big].some(o => far(o, at) < BIG_ROOM)) this.all.push({ ...at, kind: region.kind, inHollow, region, ...(village && { stays: true as const }), group: hunt?.group ?? region.group, ...(hunt && { hunt }), ...(big.has(at) && { big: hunt!.big! }), ...rest });
+      yield;
     }
   }
   /** The homes of each people in its homeland, and the small groups in the rest of the world. Those on the mountain are in `homesUp`. */
-  private planCountries() {
+  private *planCountries(): Generator<void> {
     const { adventure } = this, { land } = adventure, { countries } = land.map, rest = { left: 0, due: 0, used: false };
     if (!countries || !adventure.gear) return;
     const made = this.made(), hollowAt = (at: Spot) => (land.map.wild?.hollow?.(at.x, at.z) ?? 0) >= 1;
     const settle = (x: number, z: number, folk: Pick<Country, 'crews'>, kind: ImpKind, group?: readonly number[]) => { const at = around(x, z, 5).find(at => this.isGood(at, hollowAt(at)) && this.isLonely(at, false, made)); if (at) this.all.push({ ...at, kind, inHollow: hollowAt(at), folk, ...(group && { group }), ...rest }); };
     const way = (at: Spot) => Math.min(land.map.wild?.path(at.x, at.z) ?? 99, land.map.wild?.earthen?.(at.x, at.z) ?? 99), homes = countries.filter(c => !c.up).flatMap(country => livesIn(country).map(([x, z]) => ({ x, z, country })));
-    for (const home of homes) if (!homes.some((o, i) => o !== home && far(o, home) < COUNTRY.same && (way(o) - way(home) || homes.indexOf(home) - i) > 0)) settle(home.x, home.z, home.country, home.country.kind);
-    for (const { x, z, who } of LOOSE) settle(x, z, { crews: [who] }, who[0]!, who.map((_, i) => Number(i === who.length - 1)));
+    let settled = 0;
+    for (const home of homes) if (!homes.some((o, i) => o !== home && far(o, home) < COUNTRY.same && (way(o) - way(home) || homes.indexOf(home) - i) > 0)) { settle(home.x, home.z, home.country, home.country.kind); if (++settled % 5 === 0) yield; }
+    for (const { x, z, who } of LOOSE) { settle(x, z, { crews: [who] }, who[0]!, who.map((_, i) => Number(i === who.length - 1))); if (++settled % 5 === 0) yield; }
+    yield;
   }
   /** The large areas have a mix of their own (LIVES in area-mix.ts): each home goes to the kind that is furthest behind its share. Returns the homes that are settled, or that have no room for anyone who lives there. */
-  private planPlaces(spots: readonly (Spot & { inHollow: boolean })[]): Set<Spot & { inHollow: boolean }> {
+  private *planPlaces(spots: readonly (Spot & { inHollow: boolean })[]): Generator<void, Set<Spot & { inHollow: boolean }>> {
     const { land } = this.adventure, done = new Set<Spot & { inHollow: boolean }>(), many = new Map<string, number>();
     for (const at of spots) {
       const place = placeOf(land, at), mix = LIVES[place];
       if (!mix) continue;
       done.add(at);
+      if (done.size % 10 === 0) yield;
+      const room = roomAt(land, at.x, at.z);
       const has = (kind: string) => many.get(`${place} ${kind}`) ?? 0;
-      const kinds = IMP_KIND_IDS.filter(kind => mix[kind] && roomAt(land, at.x, at.z) >= (kindOf({ kind }).room ?? 0)).sort((a, b) => (has(a) + 0.5) / mix[a]! - (has(b) + 0.5) / mix[b]!), kind = kinds[0];
+      const kinds = IMP_KIND_IDS.filter(kind => mix[kind] && room >= (kindOf({ kind }).room ?? 0)).sort((a, b) => (has(a) + 0.5) / mix[a]! - (has(b) + 0.5) / mix[b]!), kind = kinds[0];
       if (!kind) continue;
       many.set(`${place} ${kind}`, has(kind) + 1);
       this.all.push({ ...at, kind, left: 0, due: 0, used: false });

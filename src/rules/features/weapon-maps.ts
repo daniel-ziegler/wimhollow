@@ -63,6 +63,10 @@ export const beenTo = (adventure: Adventure, player: Player): ReadonlySet<BiomeI
 /** Puts these areas on someone's list, for trying things. */
 export function hasBeen(adventure: Adventure, player: Player, biomes: readonly BiomeId[]) { const { been } = mineOf(adventure, player); for (const id of biomes) been.add(id); save(adventure, player); }
 
+/** So long after someone first came to an area they hear of its maps, in milliseconds. At once it covered the moment of arriving, such as the mist opening before the mountain. */
+const ARRIVES = 7000;
+const hears = new WeakMap<Player, { at: number; text: string }>();
+
 export const weaponMaps: Feature = {
   gear: true,
   joined(adventure, player) { if (hasWeaponMaps(adventure.land.map)) tell(adventure, player); },
@@ -74,6 +78,8 @@ export const weaponMaps: Feature = {
     // Nothing is written down for a world where nobody sells any.
     if (!hasWeaponMaps(adventure.land.map) || !(adventure.thingsOf('mapmaker').length || adventure.thingsOf('stump_spirit').length)) return;
     for (const player of adventure.players.values()) {
+      const told = hears.get(player);
+      if (told && adventure.now >= told.at) { hears.delete(player); adventure.say(player, told.text); }
       const { been, own, made } = mineOf(adventure, player), here = foundAt(adventure.land, player.x, player.z).filter(id => !been.has(id)), bag = adventure.bag(player);
       const fresh = MAP_IDS.filter(id => own.has(id) && !made.has(id) && bag[RECIPES[id].makes]);
       if (!fresh.length && !here.length) continue;
@@ -83,7 +89,7 @@ export const weaponMaps: Feature = {
       save(adventure, player);
       // Whoever has woken him hears that it's worth a visit.
       const news = MAP_IDS.filter(id => showsMap(id, been) && !had.includes(id) && !own.has(id) && !adventure.hasLearned(player, id));
-      if (news.length && spiritStage(adventure, player) === 'done') adventure.say(player, `${SPIRIT_NAME} has ${news.length > 1 ? 'new maps' : 'a new map'} for you: ${news.map(id => itemInfo(RECIPES[id].makes).name).join(', ')}.`);
+      if (news.length && spiritStage(adventure, player) === 'done') hears.set(player, { at: adventure.now + ARRIVES, text: `${SPIRIT_NAME} has ${news.length > 1 ? 'new maps' : 'a new map'} for you: ${news.map(id => itemInfo(RECIPES[id].makes).name).join(', ')}.` });
     }
   },
   /** { buy }: the name of a map. */

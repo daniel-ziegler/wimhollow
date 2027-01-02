@@ -144,10 +144,13 @@ const outermost = new WeakMap<THREE.BufferGeometry, THREE.Vector3[]>();
 function outerOf(shape: THREE.BufferGeometry): THREE.Vector3[] {
   let known = outermost.get(shape);
   if (!known) {
-    const spots = shape.getAttribute('position'), found = new Set<number>(), many = 120, p = new THREE.Vector3(), way = new THREE.Vector3();
+    const spots = shape.getAttribute('position'), found = new Set<number>(), many = 120, { count } = spots;
+    // Read out once, because it asks 120 times for each point, and that was a stop of the picture as a weapon was first in hand.
+    const points = new Float64Array(count * 3);
+    for (let i = 0; i < count; i++) { points[i * 3] = spots.getX(i); points[i * 3 + 1] = spots.getY(i); points[i * 3 + 2] = spots.getZ(i); }
     for (let k = 0; k < many; k++) {
-      const y = 1 - 2 * (k + 0.5) / many, wide = Math.sqrt(1 - y * y), around = k * 2.39996; way.set(Math.cos(around) * wide, y, Math.sin(around) * wide);
-      let best = 0, far = -Infinity; for (let i = 0; i < spots.count; i++) { const d = p.fromBufferAttribute(spots, i).dot(way); if (d > far) { far = d; best = i; } }
+      const y = 1 - 2 * (k + 0.5) / many, wide = Math.sqrt(1 - y * y), around = k * 2.39996, wx = Math.cos(around) * wide, wz = Math.sin(around) * wide;
+      let best = 0, far = -Infinity; for (let i = 0; i < count; i++) { const d = points[i * 3]! * wx + points[i * 3 + 1]! * y + points[i * 3 + 2]! * wz; if (d > far) { far = d; best = i; } }
       found.add(best);
     }
     outermost.set(shape, known = [...found].map(i => new THREE.Vector3().fromBufferAttribute(spots, i)));
