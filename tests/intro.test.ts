@@ -190,13 +190,20 @@ it('never leaves anyone without a first weapon, and brings the patch of each tha
   openTrail(w.adventure, 'sword'); w.wait(1000);
   expect([w.step(), knows(w, ...FIRST_ARMS)]).toEqual(['sword', []]);
   w.ask('firstRole', { choose: 'nobody' }); expect(role()).toBe(null);
-  // Whoever closes the game before they chose is asked again, and choosing twice changes nothing.
+  // Away from a workbench, or without what it takes, nothing is made and nothing is lost.
+  for (const t of w.adventure.thingsOf('workbench')) w.adventure.remove(t);
+  w.adventure.give(w.ada, { ...RECIPES.acorn_shield.needs }); w.ask('firstRole', { choose: 'protector' });
+  const has0 = (item: ItemId) => w.adventure.bag(w.ada)[item] ?? 0;
+  expect([role(), has0('acorn_shield'), has0('glow_gem') >= 3]).toEqual([null, 0, true]);
+  // Whoever closes the game before they chose can still choose. It is crafted at once, and choosing twice changes nothing.
   const again = world('intro', undefined, db); again.wait(600);
-  again.ask('firstRole', { choose: 'protector' }); again.ask('firstRole', { choose: 'fighter' });
-  expect([again.step(), roleTaken(again.adventure, again.ada)]).toEqual(['sword', 'protector']);
-  // Making another than the one they took is as good.
-  again.make('bloom_staff'); expect(again.step()).toBe('imps');
   const { adventure, ada } = again, has = (item: ItemId) => adventure.bag(ada)[item] ?? 0;
+  adventure.add('workbench', ada.x + 1, ada.z);
+  adventure.take(ada, { ...RECIPES.acorn_shield.needs });
+  again.ask('firstRole', { choose: 'fighter' }); expect([again.step(), has('thorn_sword')]).toEqual(['sword', 0]);
+  adventure.give(ada, { ...RECIPES.bloom_staff.needs });
+  again.ask('firstRole', { choose: 'supporter' }); again.ask('firstRole', { choose: 'protector' }); again.wait(600);
+  expect([again.step(), roleTaken(adventure, ada), has('bloom_staff'), has('acorn_shield')]).toEqual(['imps', 'supporter', 1, 0]);
   expect(roleNow(adventure, ada)).toBe('supporter');
   expect(firstPatchFor(adventure, ada)).toBe('supporter');
   // What comes along with a second weapon waits for the needle and until they wear it, and comes once.
