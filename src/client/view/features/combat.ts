@@ -327,7 +327,7 @@ class Foe {
     this.settle.pose(seen.state, seen.t, dead ? SETTLES.fall : BLOWS.has(seen.state) ? SETTLES.blow : SETTLES.other, seconds, () => {
       if (this.sting) this.sting.pose(seen, now, seconds, onFoes.few ? undefined : elementsOf(this.game).ails.get(imp.id), !onFoes.few && elementsOf(this.game).shocks(imp), elementsOf(this.game).wears.has(imp.id), much); else this.figure.pose(seen, now, seconds);
     });
-    this.worn?.frame(imp.state === 'dead' ? undefined : elementsOf(this.game).wears.get(imp.id), imp.facing, imp.id, now, isWinding(imp.state) ? clamp((1 - imp.held) / 0.35) : 0);
+    this.worn?.frame(imp.state === 'dead' ? undefined : elementsOf(this.game).wears.get(imp.id), imp.facing, imp.id, now, isWinding(imp.state) ? clamp((1 - imp.held) / 0.35) : 0, isWinding(imp.state));
     // On the mountain all of it goes up or down with the ground there. In the forest only its feet do.
     if (this.game.land.beyond(imp.x, imp.z)) this.group.position.y = aboveYou(imp.x, imp.z);
     // Long legs find the ground by themselves. The others stand in shallow water as deep as people do.
