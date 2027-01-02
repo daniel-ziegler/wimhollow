@@ -1,7 +1,7 @@
 // The builder's wand: take it in hand with B or its slot, choose a piece in the tray (tray.ts), and press the ground. A stone wall in hand opens the tray too. The only text comes when a press does nothing: whether materials are missing or the piece can't stand there, and why.
 // Everything keeps the way it stands until R or the button for it rotates it, by 45 degrees each time.
 // A mouse draws a row of walls or floors while you hold it, and its right button takes one back. On a touch screen each tap is one piece, and holding still walks.
-import { costOf, costOver, formFor, isPiece, inReach, isStone, isWall, lacksFor, NEAR_PUZZLE, onOthers, placeFor, planOrWhy, puzzleRoom, roofSwap } from '../../../rules/features/building-plan';
+import { costOf, costOver, formFor, isPiece, inReach, isStone, isWall, lacksFor, NEAR_PUZZLE, onOthers, placeFor, planOrWhy, puzzleRoom, ROOF_ENDS, roofSwap } from '../../../rules/features/building-plan';
 import { DECK, finishFor, finishOf, isSame, styleOf, type Finish } from '../../../rules/house';
 import { awayAt, facingOf, fallOf, isGap, Roofs } from '../../../rules/roofs';
 import { furnishing } from '../../furnishing';
@@ -303,6 +303,15 @@ export const building: StartScreen = app => {
         if (roofs.over(to.x, to.z, story())) continue;
         const form = formFor(tool, wand.form), { x, z } = form ? cornerFor(to) : placeOf('roof', to.x, to.z);
         if (!isGap(roofs, { x, z, state: { turn: wand.turn, form, story: story() } })) continue;
+        const next = aimFor(to, tool, undefined, true);
+        if (next && 'build' in next && !next.done && !next.why) return next;
+      }
+    }
+    // People point at the floor that they see, while a roof goes by the height of the walls, which is past the front wall there. Then that floor is meant, or else the nearest one without a roof.
+    if (tool === 'roof' && !exact && !like && !wand.finish.cut && aim && 'build' in aim && aim.why === ROOF_ENDS) {
+      const from = under(at, tool), ground = under(at, 'floor'), roofs = new Roofs([...here().ofKind('roof')].filter(t => storyOf(t) === story() && !roofsPast.has(t)));
+      for (const to of [ground, ...[0.5, 1, 1.5].flatMap(far => Array.from({ length: 12 }, (_, i) => ({ x: from.x + Math.cos(i * Math.PI / 6) * far, z: from.z + Math.sin(i * Math.PI / 6) * far })))]) {
+        if (!floorAt(here(), to) || roofs.over(to.x, to.z, story())) continue;
         const next = aimFor(to, tool, undefined, true);
         if (next && 'build' in next && !next.done && !next.why) return next;
       }
