@@ -1,6 +1,6 @@
 // On trial (rules/powers.ts): what each ability on Shift does. Everyone hears of it, and view/features/powers.ts shows it.
 import type { Adventure, Note } from '../adventure';
-import { BANNER, GATHERING, GROWING, isCloth, isPower, LEAPING, leapTo, POWER_INFO, POWERS, RUSHING, VANISHING, type Cloth, type Power } from '../powers';
+import { BANNER, GATHERING, GROWING, isCloth, isPower, LEAPING, leapTo, POWER_INFO, POWERS, RUSHING, VANISHING, type Cloth, type ClothLook, type Power } from '../powers';
 import { STEP_MS } from '../config';
 import { energyIn, itemInfo, powerIn, type ItemId } from '../items';
 import { NEW, patchOf, readPlaced, type Read } from '../new-board';
@@ -11,11 +11,12 @@ import { PENDANT_IDS, sellPendants } from '../weapon-maps';
 import type { Player } from '../world';
 import { ABILITIES, readyAgain, sooner, type Ability, type Aim } from './abilities';
 import { buildOf, FOR_NOW, USED, used, type Build, type SlotBuild } from './build';
-import { HIDDEN } from './chatting';
-import { AMBUSH, attackOf, enemiesNear, heal, healthOf, HURTS, isDown, keepSafe, KILLED, LEFTS, rearm, STRUCK, toss, zap } from './combat';
+import { HIDDEN, WAITS } from './chatting';
+import { AMBUSH, attackOf, enemiesNear, heal, healthOf, HURTS, isDown, keepSafe, KILLED, LEFTS, moveIn, rearm, STRUCK, stun, swingOf, toss, weaponOf, WEAPONS, zap } from './combat';
 import type { Feature } from './feature';
 import { hasUsed } from './first-energy';
 import { wornBy } from './gear';
+import { isLarge } from './kinds';
 import { endOf } from './kinds/thrown';
 import { besideOf, giveTo } from './gifts';
 import { lift } from './levels';
@@ -24,7 +25,7 @@ import { boardOf } from './patchwork';
 
 /** What everyone hears. on: it begins, and lasts so many milliseconds (0: until it is used). off: it is over, used: by an attack. pulls: who is on the way to this spot, and where each lands. lands: a leap comes down. mends: the banner heals. */
 export type PowerNews =
-  | { t: 'on'; by: number; power: Power; ms: number; x: number; z: number; dir: number; far?: number; cloth?: Cloth; id?: number }
+  | { t: 'on'; by: number; power: Power; ms: number; x: number; z: number; dir: number; far?: number; cloth?: ClothLook; id?: number }
   | { t: 'off'; by: number; power: Power; used?: true }
   | { t: 'pulls'; by: number; x: number; z: number; ms: number; ends: number; who: [id: number, x: number, z: number][]; boss?: [x: number, z: number] }
   | { t: 'lands'; by: number; x: number; z: number; dir: number; many: number }
@@ -34,7 +35,7 @@ const tell = (adventure: Adventure, news: PowerNews, to?: Player) => { adventure
 const tidy = (n: number) => Math.round(n * 100) / 100;
 
 /** shares: what it hands on from the patches that touch its owner's pendant, which changes with their patchwork for as long as they are there. */
-interface Flag { id: number; by: number; x: number; z: number; until: number; heals: number; cloth: Cloth; /** The help that was picked on the page, whatever the cloth looks like. */ picked: Cloth; shares: Shares }
+interface Flag { id: number; by: number; x: number; z: number; until: number; heals: number; cloth: ClothLook; /** The help that was picked on the page, whatever the cloth looks like. */ picked: Cloth; shares: Shares }
 /** What a banner gives besides its own help. steals: this part of what they do heals them. */
 export interface Shares { readonly gift: Gift; readonly elements: readonly Element[]; readonly steals: number }
 const NOTHING: Shares = { gift: {}, elements: [], steals: 0 };
@@ -52,7 +53,7 @@ function sharesNow(adventure: Adventure, player: Player): Shares {
   return item ? { gift: besideOf(adventure, player, of => of === item, part), elements: buildOf(adventure, player).slots.pendant?.elements ?? [], steals: 0 } : NOTHING;
 }
 /** Which cloth says best what it shares. */
-const clothFor = ({ gift, elements }: Shares): Cloth => (elements.includes('fire') ? 'fire' : gift.heals ? 'healing' : gift.stronger || gift.crits || gift.quicker ? 'damage' : 'plain');
+const clothFor = ({ gift, elements }: Shares): ClothLook => (elements.includes('fire') ? 'fire' : elements.includes('shadow') ? 'shadow' : elements.includes('radiance') ? 'radiance' : gift.heals ? 'healing' : gift.stronger || gift.crits || gift.quicker ? 'damage' : 'plain');
 /** An ability has landed there: once, whatever touches the pendant goes off at that spot. */
 function lands(adventure: Adventure, player: Player, spot: { x: number; z: number }) { sets(adventure, player, spot); used(adventure, player, 'pendant'); }
 /** Whose ability goes off just now, so that it counts as much as its own wait is long. */
@@ -105,6 +106,7 @@ const DOES: Record<Power, (adventure: Adventure, player: Player, aim: Aim) => vo
 const LATER: ReadonlySet<Power> = new Set<Power>(['gather', 'leap', 'giant']);
 /** What a press does. Where it has landed already, the patches go off right away: around the banner, or around you. */
 function press(adventure: Adventure, player: Player, aim: Aim, power: Power) {
+  WAITS.delete(player);
   DOES[power](adventure, player, aim);
   // The sign that says what Shift does goes once they have pressed it.
   const kind = energyIn(wornBy(adventure, player).pendant); if (kind) hasUsed(adventure, player, kind);
@@ -113,8 +115,11 @@ function press(adventure: Adventure, player: Player, aim: Aim, power: Power) {
 }
 const later = (adventure: Adventure, player: Player, ms: number, does: () => void) => { hasOf(player).soon.push({ at: adventure.now + ms, does }); };
 
+const inReach = (player: Player, foe: { x: number; z: number }) => Math.hypot(foe.x - player.x, foe.z - player.z) <= GATHERING.reach + 0.3;
 function pull(adventure: Adventure, player: Player) {
   const near = enemiesNear(adventure, player, GATHERING.boss), boss = near.find(w => !('kind' in w)), who: [number, number, number][] = [];
+  // It caught nobody, so it is ready again at once, and nothing goes off.
+  if (!boss && !near.some(foe => inReach(player, foe))) { readyAgain(adventure, player, 'pendant'); adventure.say(player, 'Nobody is close enough to gather.'); return; }
   let to = { x: player.x, z: player.z }, rams: [number, number] | undefined;
   if (boss) {
     const way = Math.atan2(boss.x - player.x, boss.z - player.z), far = Math.hypot(boss.x - player.x, boss.z - player.z) - ('radius' in boss ? boss.radius : 1) - 0.9;
@@ -122,11 +127,12 @@ function pull(adventure: Adventure, player: Player) {
     rams = [tidy(boss.x), tidy(boss.z)];
   }
   for (const foe of near) {
-    if (!('kind' in foe) || Math.hypot(foe.x - player.x, foe.z - player.z) > GATHERING.reach + 0.3) continue;
+    if (!('kind' in foe) || !inReach(player, foe)) continue;
     const way = Math.atan2(foe.x - to.x, foe.z - to.z), goal = endOf(adventure.land, foe, way + Math.PI, Math.max(0, Math.hypot(foe.x - to.x, foe.z - to.z) - GATHERING.ring));
+    if (isLarge(foe)) stun(adventure, foe, GATHERING.large, -Infinity);
     const light = toss(adventure, foe, goal, GATHERING.flies, GATHERING.dizzy);
     // Whoever is too large to fly is dragged along the ground.
-    zap(adventure, player, foe, way, light ? { damage: GATHERING.damage, stagger: 0, push: 0, still: true, light: 'light' } : { damage: GATHERING.damage, stagger: GATHERING.dizzy, push: 0, pulls: { way: way + Math.PI, tiles: Math.min(GATHERING.drags, Math.hypot(goal.x - foe.x, goal.z - foe.z)) } });
+    zap(adventure, player, foe, way, light ? { damage: GATHERING.damage, stagger: 0, push: 0, still: true, light: 'light' } : { damage: GATHERING.damage, stagger: GATHERING.large, push: 0, pulls: { way: way + Math.PI, tiles: Math.min(GATHERING.drags, Math.hypot(goal.x - foe.x, goal.z - foe.z)) } });
     if (light) who.push([foe.id, tidy(goal.x), tidy(goal.z)]);
   }
   tell(adventure, { t: 'pulls', by: player.id, x: tidy(to.x), z: tidy(to.z), ms: GATHERING.flies, ends: adventure.now + GATHERING.flies, who, ...(rams && { boss: rams }) });
@@ -184,14 +190,26 @@ STRUCK.push((adventure, { player, who, dir, damage }) => {
   tell(adventure, { t: 'struck', by: player.id, x: tidy(who.x), z: tidy(who.z), dir: tidy(dir), power: attack.of });
   if (attack.of !== 'giant') return;
   // Once it is clear whom the blow itself met, the ground shakes everybody else around there.
-  const at = { x: who.x, z: who.z };
+  const at = { x: who.x, z: who.z }, more = attack.right ? Math.round(addsWith(adventure, player) * (buildOf(adventure, player).slots.weapon?.stronger ?? 1) / GROWING.stronger) : 0, shakes = Math.max(1, Math.round((damage + more) * GROWING.others));
   later(adventure, player, 0, () => {
-    for (const other of enemiesNear(adventure, player, 14)) if (!attack.had.has(other) && Math.hypot(other.x - at.x, other.z - at.z) < GROWING.shakes + ('kind' in other ? 0 : 1)) zap(adventure, player, other, Math.atan2(other.x - at.x, other.z - at.z), { damage, stagger: 450, push: 0.9 });
+    const near = enemiesNear(adventure, player, 14);
+    if (more && near.includes(who)) zap(adventure, player, who, dir, { damage: more, stagger: 450, push: 0.9 });
+    for (const other of near) if (!attack.had.has(other) && Math.hypot(other.x - at.x, other.z - at.z) < GROWING.shakes + ('kind' in other ? 0 : 1)) zap(adventure, player, other, Math.atan2(other.x - at.x, other.z - at.z), { damage: shakes, stagger: 450, push: 0.9 });
     lands(adventure, player, at);
   });
 });
 /** Whether what they do just now is still that attack. An arrow may be on its way when the next one begins, and a beam never ends by itself. */
 const isOn = (adventure: Adventure, player: Player, { attack, at, leaves, right }: NonNullable<Has['attack']>) => { const since = adventure.now - at; return adventure.now <= leaves || since < (right ? 700 : 0) || since < 1700 && attack === attackOf(adventure, player); };
+/** What a giant blow does on top: as much as their weapon does in so long. */
+function addsWith(adventure: Adventure, player: Player): number {
+  const { moves }: { readonly moves: readonly { damage: number; time: number }[] } = WEAPONS[weaponOf(wornBy(adventure, player))];
+  return GROWING.adds * moves.reduce((sum, m) => sum + m.damage, 0) / moves.reduce((sum, m) => sum + m.time, 0);
+}
+/** How many times as strong that makes the blow that they are in. A right click gets its part as it lands, see STRUCK. */
+function giantly(adventure: Adventure, player: Player, { attack }: Has): number {
+  const swing = attack && !attack.right && isOn(adventure, player, attack) ? swingOf(adventure, player) : null;
+  return swing && swing.move >= 0 ? 1 + addsWith(adventure, player) / moveIn(weaponOf(wornBy(adventure, player)), swing.move).damage : GROWING.stronger;
+}
 /** What their weapon is for a moment. */
 FOR_NOW.push((adventure, player, build): Build => {
   const { weapon } = build.slots;
@@ -199,7 +217,7 @@ FOR_NOW.push((adventure, player, build): Build => {
   const has = hasOf(player), taken = has.attack && isOn(adventure, player, has.attack) ? has.attack.of : null, as = has.next ?? taken, by = flagsBy(adventure, player), faster = has.rush ? 1 + RUSHING.quicker : 1;
   if (!as && !by.length && faster === 1) return build;
   const banners = by.reduce((sum, { picked }) => sum + BANNER.stronger + (picked === 'damage' ? BANNER.more : 0), 1), brings = [...new Set<Element>(by.flatMap(f => [...(f.picked === 'fire' ? ['fire' as const] : []), ...f.shares.elements]))].filter(e => !weapon.elements.includes(e)), steals = by.reduce((sum, f) => sum + f.shares.steals, 0);
-  const now: SlotBuild = { ...weapon, quicker: weapon.quicker * faster, stronger: weapon.stronger * banners * (as === 'giant' ? GROWING.stronger : as === 'vanish' ? VANISHING.stronger : 1),
+  const now: SlotBuild = { ...weapon, quicker: weapon.quicker * faster, stronger: weapon.stronger * banners * (as === 'giant' ? giantly(adventure, player, has) : as === 'vanish' ? VANISHING.stronger : 1),
     ...(as === 'giant' && { bigger: weapon.bigger * GROWING.bigger, giant: (weapon.giant ?? 0) + GROWING.weapon }), ...(brings.length && { elements: [...weapon.elements, ...brings], element: weapon.element ?? brings[0]! }), ...(steals && { steals: (weapon.steals ?? 0) + steals }) };
   return { ...build, slots: { ...build.slots, weapon: now } };
 });
@@ -235,8 +253,10 @@ function stop(adventure: Adventure, player: Player) {
 export const powers: Feature = {
   gear: true,
   /** From the page: another ability for Shift, which is ready at once, or another cloth on the banner. */
-  ask(adventure, player, { power, cloth, level }) {
+  ask(adventure, player, { power, cloth, level, waits }) {
     if (!POWERS.on) return;
+    // The page to try them has just opened: nobody attacks before the first press or blow.
+    if (waits === true) { WAITS.set(player, adventure.now); return; }
     // On the page of the maps: a higher level, at which more of them are sold.
     if (typeof level === 'number') { lift(adventure, player, level); return; }
     if (isCloth(cloth)) POWERS.cloth = cloth;
@@ -246,7 +266,7 @@ export const powers: Feature = {
   joined(adventure, player) {
     for (const f of flagsIn(adventure)) tell(adventure, { t: 'on', by: f.by, power: 'banner', ms: f.until - adventure.now, x: tidy(f.x), z: tidy(f.z), dir: 0, cloth: f.cloth, id: f.id }, player);
   },
-  left(_, player) { all.delete(player); HIDDEN.delete(player); },
+  left(_, player) { all.delete(player); HIDDEN.delete(player); WAITS.delete(player); },
   step(adventure) {
     if (!POWERS.on) return;
     const { now } = adventure;

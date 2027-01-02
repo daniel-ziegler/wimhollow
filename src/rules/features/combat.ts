@@ -38,7 +38,7 @@ import { powerOf } from './kinds/ranks';
 import { givenBy, isAway, lessBy, ownGrudge } from './shield';
 import { slowly } from './simmer';
 import { weakOf } from './tendrils';
-import { stormXp } from './tier-spread';
+import { homeXp } from './tier-spread';
 import { fine, round } from '../numbers';
 import { dealsAs, sourceOr } from './sources';
 
@@ -998,7 +998,7 @@ class Fight {
   private reward(player: Player, imp: Imp) {
     const { worth, finds } = powerOf(imp.kind, imp.rank);
     // One in parts gives its XP with its last part.
-    if (!this.imps.kin(imp).length) gainXp(this.adventure, player, Math.round((imp.kind === 'bellstilt' ? XP.bellstilt : XP.enemy) * worth * stormXp(this.adventure, imp.home)), 'fight');
+    if (!this.imps.kin(imp).length) gainXp(this.adventure, player, Math.round((imp.kind === 'bellstilt' ? XP.bellstilt : XP.enemy) * worth * homeXp(this.adventure, imp.home)), 'fight');
     if (!kindOf(imp).tufts) return;
     hasDone(this.adventure, player, 'fought');
     const { adventure } = this, note = `combat:dry:${adventure.key(player)}`, dry = Number(adventure.recall(note) ?? 0) + 1;

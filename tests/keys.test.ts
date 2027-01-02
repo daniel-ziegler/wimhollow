@@ -5,8 +5,8 @@ import { KEY, LAB, SOUND_KEYS } from '../src/client/keys';
 
 /** Walking, using, putting away, the pendant and punching. */
 const ELSEWHERE = [...'WASDEQFJ'];
-/** Those that use such a key for something of their own, only while their window or tooltip is open, or while the piece in hand turns. board-watch.ts only writes down what people do, and uses no key. */
-const ONLY_WHILE_OPEN = ['client/keys.ts', 'client/board-watch.ts', 'client/errand.ts', 'client/input.ts', 'client/ui/brief.ts', 'client/ui/features/crafting.ts', 'client/ui/features/bag.ts', 'client/ui/features/tray.ts', 'client/ui/features/knacks.ts', 'client/ui/features/patchwork.ts', 'client/ui/features/placing.ts'];
+/** Those that use such a key for something of their own, only while their window or tooltip is open, or while the piece or patch in hand turns. board-watch.ts only writes down what people do, and uses no key. */
+const ONLY_WHILE_OPEN = ['client/keys.ts', 'client/board-watch.ts', 'client/errand.ts', 'client/input.ts', 'client/ui/brief.ts', 'client/ui/features/crafting.ts', 'client/ui/features/bag.ts', 'client/ui/features/tray.ts', 'client/ui/features/knacks.ts', 'client/ui/features/patchwork.ts', 'client/ui/features/placing.ts', 'client/ui/open-sides.ts', 'client/ui/features/new-board-try.ts'];
 
 const FILES = readdirSync('src/client', { recursive: true, encoding: 'utf8' }).filter(file => file.endsWith('.ts')).map(file => `client/${file.replaceAll('\\', '/')}`);
 
@@ -36,7 +36,7 @@ it('gives the pages for trying things and the comments only keys that the game n
     expect(all.filter(key => game.has(key))).toEqual([]);
     expect(new Set(all).size).toBe(all.length);
   }
-  // Whatever a lab file listens to by name is one of its keys. E there only folds the text once somebody uses something in the game, and the speed test presses the attack itself.
-  const own = new Set<string>([...Object.values(LAB), 'KeyE', 'Period']);
+  // Whatever a lab file listens to by name is one of its keys. E there only folds the text once somebody uses something in the game, and the speed test presses the attack itself. R turns a patch in hand, as on the game's own board.
+  const own = new Set<string>([...Object.values(LAB), 'KeyE', 'KeyR', 'Period']);
   expect(LABS.flatMap(file => keysIn(file).filter(key => !own.has(key)).map(key => `${file}: ${key}`))).toEqual([]);
 });

@@ -82,10 +82,13 @@ const POINTING: { readonly [I in SidedId]?: (turn: number) => string } = {
 };
 /** The picture of one without a direction, upright however it lies. */
 function upright(p: Lying, cells: readonly Cell[]): string {
-  if (infoOf(p.id).gear && p.id !== 'blue_pendant') return shapedArt({ item: p.id, x: p.x, y: p.y, turn: p.turn }, cells, Q)!;
-  const x = cells.reduce((n, c) => n + c[0] + 0.5, 0) / cells.length * Q, y = cells.reduce((n, c) => n + c[1] + 0.5, 0) / cells.length * Q, size = 41;
+  const { gear } = infoOf(p.id), shaped = gear && p.id !== 'blue_pendant' ? shapedArt({ item: p.id, x: p.x, y: p.y, turn: p.turn }, cells, Q) : null;
+  if (shaped) return shaped;
+  const x = cells.reduce((n, c) => n + c[0] + 0.5, 0) / cells.length * Q, y = cells.reduce((n, c) => n + c[1] + 0.5, 0) / cells.length * Q, size = gear && cells.length > 2 ? 96 : 41;
   return `<image href="${clothUrl(p.id)}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"/>`;
 }
+/** The color of its cloth, which an element changes. */
+export const colorOfPiece = (id: SidedId, dyed: readonly Element[]): string => dyed.flatMap(e => DYES[e] ?? [])[0] ?? COLORS[id];
 /** The cloth of a piece and the picture on it, which lies over the seams, so that a beak or a fuse reaches across. sewn: which of its edges have a seam, as "x y way", so that no threads hang there. plain: as patches look where arrows say it. dyed: the elements that it has. One colors all of the cloth, and two a half each. */
 export function pieceArt(p: Lying, sewn: ReadonlySet<string>, plain: boolean, dyed: readonly Element[] = []): { below: string; above: string } {
   const cells = squaresOf(p), dyes = dyed.flatMap(e => DYES[e] ?? []), color = dyes[0] ?? COLORS[p.id], { gear } = infoOf(p.id), edge = dark(color, gear ? 0.5 : 0.42), sides = [0, 1, 2, 3].map(way => sideOf(p, way)), night = p.id === 'spirit_bolt', cloth = gear ? color : night ? '#4b4fa6' : tintedCloth(color), d = around(cells, Q, GAP, 9);

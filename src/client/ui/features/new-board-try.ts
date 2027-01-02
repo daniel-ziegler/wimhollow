@@ -1,17 +1,18 @@
 // The page for the patchwork with few rules (/?test=rest&item=new-board, rules/new-board.ts): the board beside the fight, or over it on a phone, with all patches to drag and turn. Every change counts at once, also in the middle of a fight, and patches light up on the board as they go off.
-// Their cloth and the laces between them are in ui/patch-fabric.ts, and the pictures on it in ui/open-sides-art.ts.
+// Their cloth and the laces between them are in ui/woven-piece.ts and ui/patch-fabric.ts, and the pictures on it in ui/open-sides-art.ts.
 // `&newboard=hearts` is the same board with all kinds of hearts on the table (/?test=rest&item=new-hearts).
 import { boardWith, type Row } from '../../../rules/features/build';
 import type { NewBoardNews } from '../../../rules/features/new-board';
 import { layoutFor, lyingOf, NEW, NEW_POCKETS, patchOf, placedOf, readBoard, supply, type Arm, type Role } from '../../../rules/new-board';
 import { infoOf, sideOf, squaresOf, touches, turnedOnce, type Lying } from '../../../rules/open-sides';
-import { FIELD, pack, WAYS, type Cell, type Element } from '../../../rules/patchwork';
+import { FIELD, pack, WAYS, type Cell, type Element as Power } from '../../../rules/patchwork';
+import { WOVEN } from '../../address';
 import { hands } from '../../hands';
 import { isFor } from '../../keys';
-import { WOVEN } from '../../address';
 import { titleFor, wordsFor } from '../new-board-words';
-import { colorOf, pieceArt, Q, seam, wovenArt } from '../open-sides-art';
-import { CUT, laced, type Laced } from '../patch-fabric';
+import { pieceArt, Q, seam } from '../open-sides-art';
+import { CUT } from '../patch-fabric';
+import { lacedAt, wovenPiece } from '../woven-piece';
 import { halo, linen } from './patchwork-cloth';
 import type { StartScreen } from './screen';
 import './new-board-try.css';
@@ -69,11 +70,13 @@ export const newBoardTry: StartScreen = app => {
   }
   /** What the board comes to with everything there. Whatever lies on the table is loose, so it gets a place of its own far away. */
   const read = (all: readonly Lying[]) => readBoard(all.map((p, i) => (isOff(p) ? { ...p, x: 1000 * (i + 1), y: 0 } : p)));
-  const art = (p: Lying, sewn: ReadonlySet<string>, has: readonly Element[]) => (WOVEN ? wovenArt(p, sewn, has) : pieceArt(p, sewn, false, patchOf(p.id)?.gives ? [] : has));
   const moved = (p: Lying): Lying => { const [x, y] = drawnAt([p.x, p.y]); return { ...p, x, y }; };
   function target({ piece, square, from, x, y, slip }: Hand): Lying[] | null { const [cx, cy] = squareAt(x - slip[0], y - slip[1]), [sx, sy] = squaresOf({ ...piece, x: 0, y: 0 })[square]!; return put({ ...piece, x: cx - sx, y: cy - sy }, from); }
-  function hangs({ piece, square, x, y, slip }: Hand, has: readonly Element[]): string {
-    const p = { ...piece, x: 0, y: 0 }, { below, above } = art(p, new Set(), has), [sx, sy] = squaresOf(p)[square]!;
+  /** The elements that its cloth shows: what it gives, or what it got. */
+  const dyes = (id: Lying['id'], got: readonly Power[] = []): readonly Power[] => { const gives = patchOf(id)?.gives; return !gives ? got : WOVEN ? [gives] : []; };
+  const artOf = (p: Lying, sewn: ReadonlySet<string>, got?: readonly Power[]) => (WOVEN ? wovenPiece(p, sewn, dyes(p.id, got)) : pieceArt(p, sewn, false, dyes(p.id, got)));
+  function hangs({ piece, square, x, y, slip }: Hand): string {
+    const p = { ...piece, x: 0, y: 0 }, { below, above } = artOf(p, new Set()), [sx, sy] = squaresOf(p)[square]!;
     return `<g class="hangs" transform="translate(${(x - slip[0]) * Q} ${(y - slip[1]) * Q}) scale(1.06) translate(${-(sx + 0.5) * Q} ${-(sy + 0.5) * Q})">${below}${above}</g>`;
   }
   /** The squares around a patch that count for it, as one patch of light. */
@@ -89,11 +92,9 @@ export const newBoardTry: StartScreen = app => {
     if (!open) return;
     const over = hand?.moved ? target(hand) : null, all = over ?? pieces, now = read(all), seams = touches(all).filter(t => t.sewn && !isOff(all[t.from]!)), key = (t: (typeof seams)[number]) => `${t.from} ${t.to} ${t.x} ${t.y} ${t.way}`;
     const sewnAt = (i: number) => new Set(seams.flatMap(t => { const [dx, dy] = WAYS[t.way]!; return t.from === i ? [`${t.x} ${t.y} ${t.way}`] : t.to === i ? [`${t.x + dx} ${t.y + dy} ${(t.way + 2) % 4}`] : []; }));
-    const arts = all.map((p, i) => ({ p, i })).filter(({ i }) => !hand?.moved || over || i !== hand.from).map(({ p, i }) => ({ p, i, ...art(moved(p), sewnAt(i), now.elements[i]!) })), one = ({ i }: (typeof arts)[number], drawn: string) => `<g class="piece ${shakes === i ? 'shakes' : ''}" data-at="${i}">${drawn}</g>`;
+    const arts = all.map((p, i) => ({ p, i })).filter(({ i }) => !hand?.moved || over || i !== hand.from).map(({ p, i }) => ({ p, i, ...artOf(moved(p), sewnAt(i), now.elements[i]) })), one = ({ i }: (typeof arts)[number], drawn: string) => `<g class="piece ${shakes === i ? 'shakes' : ''}" data-at="${i}">${drawn}</g>`;
     const tray = `<rect x="${TABLE.x * Q}" y="${TABLE.y * Q}" width="${TABLE.w * Q}" height="${TABLE.h * Q}" rx="16" fill="#cdb894" fill-opacity=".55" stroke="#a78d64" stroke-width="2.4"/>`, reaches = (s: (typeof seams)[number]) => [sideOf(all[s.from]!, s.way), sideOf(all[s.to]!, (s.way + 2) % 4)].some(side => side !== 'open');
-    const clothAt = (i: number): Laced => (infoOf(all[i]!.id).gear ? { gear: colorOf(all[i]!.id, now.elements[i]) } : now.elements[i]![0] ?? null);
-    const sews = (s: (typeof seams)[number]) => (WOVEN ? `<g transform="translate(${(s.x + 0.5 + WAYS[s.way]![0] / 2) * Q} ${(s.y + 0.5 + WAYS[s.way]![1] / 2) * Q}) rotate(${s.way * 90})"><g class="stitch">${laced(clothAt(s.from), clothAt(s.to))}</g></g>` : seam(s.x, s.y, s.way, reaches(s)));
-    svg.innerHTML = `<defs>${CUT}</defs>${linen(Array.from({ length: FIELD * FIELD }, (_, i) => [i % FIELD, Math.floor(i / FIELD)] as const))}${tray}${area(all)}${arts.map(a => one(a, a.below)).join('')}${seams.map(s => `<g class="${before.has(key(s)) ? '' : 'new'}">${sews(s)}</g>`).join('')}${chosen !== null && (over || !hand?.moved) ? halo(squaresOf(moved(all[chosen]!))) : ''}${arts.map(a => one(a, a.above)).join('')}${hand?.moved && !over ? hangs(hand, [patchOf(hand.piece.id)?.gives ?? patchOf(hand.piece.id)?.own ?? []].flat()) : ''}`;
+    svg.innerHTML = `<defs>${CUT}</defs>${linen(Array.from({ length: FIELD * FIELD }, (_, i) => [i % FIELD, Math.floor(i / FIELD)] as const))}${tray}${area(all)}${arts.map(a => one(a, a.below)).join('')}${seams.map(s => `<g class="${before.has(key(s)) ? '' : 'new'}">${WOVEN ? lacedAt(s.x, s.y, s.way, all[s.from]!, all[s.to]!, dyes(all[s.from]!.id, now.elements[s.from]), dyes(all[s.to]!.id, now.elements[s.to])) : seam(s.x, s.y, s.way, reaches(s))}</g>`).join('')}${chosen !== null && (over || !hand?.moved) ? halo(squaresOf(moved(all[chosen]!))) : ''}${arts.map(a => one(a, a.above)).join('')}${hand?.moved && !over ? hangs(hand) : ''}`;
     before = new Set(seams.map(key)); shakes = null;
     title.textContent = chosen === null ? '' : titleFor(now, chosen);
     says.textContent = chosen === null ? `Drag patches, and ${hands.touch ? 'tap' : 'click'} one to turn it and read what it does.` : wordsFor(now, chosen);
