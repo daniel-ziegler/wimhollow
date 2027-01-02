@@ -7,6 +7,7 @@ import { ROUND_MS } from '../src/rules/daytime';
 import { BOUNTY } from '../src/rules/food';
 import { sow, takeBack } from '../src/rules/features/farming';
 import { noteOf, wildCrops } from '../src/rules/features/wild-crops';
+import { beginWith } from '../src/rules/features/skills';
 import { ITEMS, type ItemId, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { notePulling } from '../src/rules/pulling';
@@ -70,7 +71,8 @@ describe('crops', () => {
     const { adventure, join, wait } = start(), ada = join(), kind = Object.keys(WILD_CROPS)[0] as keyof typeof WILD_CROPS, fruit = CROPS[WILD_CROPS[kind]!].fruit;
     adventure.give(ada, { shining_harvest_moon_crepes: 1 });
     eat(adventure, ada, 'shining_harvest_moon_crepes'); wait(50);
-    const gets = (id: number) => { const before = adventure.bag(ada)[fruit] ?? 0; adventure.receive(ada, { t: 'use', id }); wait(50); return (adventure.bag(ada)[fruit] ?? 0) - before; };
+    // Higher gathering levels bring more, which is not what this is about.
+    const gets = (id: number) => { beginWith(adventure, ada, 'gathering', 0); const before = adventure.bag(ada)[fruit] ?? 0; adventure.receive(ada, { t: 'use', id }); wait(50); return (adventure.bag(ada)[fruit] ?? 0) - before; };
     adventure.receive(ada, { t: 'use', id: adventure.add('planter', X - 1, Z, { crop: 'dewberry', stage: RIPE }).id }); wait(50);
     expect(Array.from({ length: 11 }, () => { const plant = adventure.add(kind, X + 1, Z, {}), many = gets(plant.id); adventure.remove(plant); return many; })).toEqual([...Array<number>(10).fill(WILD.fruit * BOUNTY), WILD.fruit]);
   });
@@ -139,6 +141,7 @@ describe('crops', () => {
     for (const [i, kind] of WILD_KINDS.entries()) {
       if (!plants[i]!.length) continue;
       const { x, z, id } = plants[i]![0]!, { seed, fruit } = CROPS[WILD_CROPS[kind]];
+      beginWith(adventure, ada, 'gathering', 0); // Higher levels bring more.
       adventure.moveTo(ada, x + 0.6, z); adventure.receive(ada, { t: 'use', id });
       const seeds = adventure.bag(ada)[seed] ?? 0;
       const gives = !hasPlenty(adventure.land.map) ? WILD.fruit : FARM_ONLY.includes(WILD_CROPS[kind]) ? 0 : PICKED.crop;

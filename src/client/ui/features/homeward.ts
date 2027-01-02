@@ -3,7 +3,7 @@ import { isFor, KEY } from '../../keys';
 import { HOMEWARD, MOVES, type HomewardNews, type Stopped, type Unfit } from '../../../rules/features/homeward';
 import { itemInfo, listItems } from '../../../rules/items';
 import { HOME, type Why } from '../../home';
-import { goesSoon } from '../../bound';
+import { goesSoon, onceThere, veil } from '../../bound';
 import { revivedOn } from '../../../rules/waterfall';
 import { fightOf } from '../../fight';
 import { hands } from '../../hands';
@@ -17,13 +17,13 @@ import './homeward.css';
 const WHY: Readonly<Record<Stopped, string>> = { fight: 'You can’t go home in the middle of a fight.', walk: 'Stand still to go home.', ride: 'You can’t go home from a canoe.', end: '' };
 /** Why your home can't be where you tapped. */
 const UNFIT: Readonly<Record<Unfit, string>> = { unseen: 'You haven’t been there yet.', solid: 'There is no room to stand there.', closed: 'The way there isn’t open yet.', boss: 'That is too close to something big.', enemies: 'Enemies live there.', puzzle: 'There is a puzzle there.' };
-/** How long before you go the screen turns white, how long it stays so once you are there, so that the land is drawn, and after how long it opens in any case. In milliseconds. */
-const SHUTS_MS = 650, STAYS_MS = 200, OPENS_MS = 1900;
+/** How long before you go the screen turns white, when its light covers everything, how long it stays so at least once you are there, how long it waits for the land there to be drawn, and after how long it opens in any case. In milliseconds. */
+const SHUTS_MS = 650, COVERS_MS = 600, STAYS_MS = 200, WAITS_MS = 3000, OPENS_MS = 4500;
 
 export const homeward: StartScreen = app => {
   const { game } = app, fight = fightOf(game), hud = document.getElementById('hud')!, button = document.createElement('button'), bar = document.createElement('div'), blink = document.createElement('div');
   /** Since when you are on your way, and since when the screen is closed. */
-  let since: number | null = null, shut: number | null = null, fighting = false;
+  let since: number | null = null, shut: number | null = null, fighting = false, waits = () => {};
   button.id = 'homeward'; button.type = 'button'; button.hidden = true; button.setAttribute('aria-label', 'Go home');
   button.innerHTML = `${picture('homeward_button', false, true)}<kbd>${KEY.home}</kbd>`;
   bar.id = 'going-home'; bar.hidden = true; bar.setAttribute('role', 'status'); bar.innerHTML = '<span>Going home</span><i></i>';
@@ -57,7 +57,7 @@ export const homeward: StartScreen = app => {
   function press() { if (since === null && !HOME.at && !HOME.picking && !fighting && !fight.isDown) { HOME.begin('button'); return; } app.ask('homeward', { go: since === null }); }
   function begin() { HOME.going = true; since = performance.now(); bar.hidden = false; goesSoon(game, HOME.at ?? revivedOn(game.land.map), HOMEWARD.goes); }
   function end() { HOME.going = false; since = null; bar.hidden = true; app.pin(bar, null); button.style.removeProperty('--gone'); button.classList.remove('goes'); }
-  function opens() { shut = null; blink.classList.remove('shuts'); }
+  function opens() { waits(); veil(game, false); shut = null; blink.classList.remove('is-light'); }
   // A tap goes home, so for fingers no tooltip covers the way.
   function show() { button.hidden = !has(); if (hands.touch) delete button.dataset.tip; else button.dataset.tip = 'homeward_button'; button.classList.toggle('rests', fighting || fight.isDown); }
   button.addEventListener('click', () => { press(); button.blur(); });
@@ -76,20 +76,20 @@ export const homeward: StartScreen = app => {
       if (now !== undefined) fighting = now;
       if (goes) begin();
       if (stopped) { goesSoon(game, null); end(); opens(); if (WHY[stopped] && !fight.isDown) app.say(WHY[stopped]); }
-      // You are home. A moment more, so that the land there is drawn.
-      if (home) { end(); setTimeout(opens, STAYS_MS); }
+      // You are home. The light stays until the land there is drawn.
+      if (home) { end(); const came = performance.now(); waits(); waits = onceThere(game, WAITS_MS, () => setTimeout(opens, came + STAYS_MS - performance.now())); }
       show();
     },
     key(code) { if (!isFor(code, 'home') || !has()) return false; press(); return true; },
     frame(now) {
       button.classList.toggle('rests', fighting || fight.isDown);
-      if (shut !== null && now - shut > OPENS_MS) opens();
+      if (shut !== null && now - shut > OPENS_MS) opens(); else if (shut !== null && now - shut > COVERS_MS) veil(game, true);
       if (since === null) return;
       const gone = Math.min(1, (now - since) / HOMEWARD.goes);
       button.classList.add('goes');
       for (const one of [button, bar]) one.style.setProperty('--gone', gone.toFixed(3));
       app.pin(bar, { x: game.drawnAt.x, y: 0, z: game.drawnAt.z });
-      if (shut === null && now - since > HOMEWARD.goes - SHUTS_MS) { shut = now; blink.hidden = false; void blink.offsetWidth; blink.classList.add('shuts'); }
+      if (shut === null && now - since > HOMEWARD.goes - SHUTS_MS) { shut = now; blink.hidden = false; void blink.offsetWidth; blink.classList.add('is-light'); }
     },
   };
 };
