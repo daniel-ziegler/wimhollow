@@ -378,6 +378,17 @@ With the newer gear (`SPIRIT.on`), every hit puts a stack of each of its element
 - **The Healing Wisp** (`features/healing-wisp.ts`) takes the place of the Healing Light there. `useWisp()` turns it on without the rest.
 - **The Damage number** (`played` in `client/ui/strength.ts`) counts dashes, Shift and chains there. `CHECK=1 npm run balance:touch` compares it with fights, `AUDIT=1` says what each patch is worth with one, two or three pieces of gear, and `CLIMB=1` searches the best boards and how many different ones are about as good.
 
+## A patchwork with few rules, on trial
+
+In the lab, `/?test=rest&item=new-board` (`&newboard` in the address, off everywhere else). Nothing of the board above counts there: `buildFrom` asks `NEW.on` and leaves `work` out.
+
+- **What each patch is** stands in `PATCHES` in `rules/new-board.ts`, one line for each, and its open sides in `rules/open-sides.ts`. `readBoard` says what a board comes to, and both the rules and the page ask it. The words are in `client/ui/new-board-words.ts`.
+- **What happens in a fight** is in `features/new-board.ts`. The Finisher, the right click, Shift and the dash set off what their gear touches, and each patch those that it touches, at 70% for each step (`STEP`). `partOf` makes what comes more often weaker: the seconds between two of them, over 4.
+- **A pendant with an ability of its own** calls `landedAt(adventure, player, { x, z })` when that lands. Without one, Shift does it where you stand.
+- **Two elements** on one piece take turns, hit by hit.
+- **Limits:** each patch goes off once for each of those four. Without that, two that touch would never stop.
+- `npm run balance -- --new-board` compares layouts in simulated fights.
+
 ## The three paths, on trial
 
 In the lab, `/?test=rest&item=ladder-supporter` (also `ladder-fighter`, `ladder-protector`) plays the first ten levels with only three cards at each: the next step for supporter, damage and tank. Which patches, in which order, is `LADDERS` in `rules/patch-ladders.ts`. The page itself is `features/ladders.ts` in the rules and in `client/ui`. None of them is an element. Every step must show in a fight, do something with the weapon or a neighbor, and be large enough to feel. What the supporter's patches give to whoever is healed (Honey Drop, Candle, Garden Gnome) is `TENDS` in `rules/patch-touch.ts` and `features/healed-more.ts`, both for the weapon's healing and for a Healing Wisp that they touch. Nothing of it is in the normal game.

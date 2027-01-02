@@ -1,6 +1,6 @@
 // How a patch shows which of its sides connect, on trial (rules/open-sides.ts): an open side is frayed, with loose threads that hang out of it, and a closed one is folded over into a thick hem. Where two open sides meet, the threads become one seam.
 // What has a direction is also drawn so that it points: the whole drawing turns with the patch, and only its face stays upright.
-import { WAYS, type Cell } from '../../rules/patchwork';
+import { WAYS, type Cell, type Element } from '../../rules/patchwork';
 import { infoOf, isSided, sideOf, squaresOf, type Lying, type Side, type SidedId } from '../../rules/open-sides';
 import { dark, tintedCloth } from './features/patchwork-cloth';
 import { around, SLOT_COLORS } from './kinds';
@@ -15,7 +15,10 @@ const COLORS: Record<SidedId, string> = {
   moonsliver: SLOT_COLORS.weapon, leather_boots: SLOT_COLORS.boots, blue_pendant: SLOT_COLORS.pendant,
   quick_feather: '#8fd8c4', firecracker: '#a3c763', woodpecker: '#dba468', echo_shell: '#eda0bd', spirit_bolt: '#4b4fa6',
   ladybird: '#f0634a', cloth_heart: '#e27fa6', fire_patch: '#ff9a68', lucky_penny: '#f2b63d',
+  cloud_staff: SLOT_COLORS.weapon, silver_shield: SLOT_COLORS.weapon, healing_patch: '#9fd6a0', turtle: '#7fc2a0', black_cat: '#b9a7d6', queen_bee: '#f4c64a', mosquito: '#d9a0a0', candle: '#f3e2b8', crow_feather: '#a99fd0', shadow_patch: '#8d79cf', radiance_patch: '#ffe27a',
 };
+/** What an element does to the cloth of whatever has it. */
+const DYES: { readonly [E in Element]?: string } = { fire: '#ff7a4d', shadow: '#7d66c8', radiance: '#ffd84f' };
 const n1 = (n: number) => n.toFixed(1);
 const ink = (d: string, fill: string, more = '') => `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="${WIDE}" stroke-linejoin="round" stroke-linecap="round" ${more}/>`;
 const line = (d: string, color: string, wide: number, more = '') => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${wide}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
@@ -76,15 +79,15 @@ const POINTING: { readonly [I in SidedId]?: (turn: number) => string } = {
 };
 /** The picture of one without a direction, upright however it lies. */
 function upright(p: Lying, cells: readonly Cell[]): string {
-  if (p.id === 'moonsliver' || p.id === 'leather_boots') return shapedArt({ item: p.id, x: p.x, y: p.y, turn: p.turn }, cells, Q)!;
+  if (infoOf(p.id).gear && p.id !== 'blue_pendant') return shapedArt({ item: p.id, x: p.x, y: p.y, turn: p.turn }, cells, Q)!;
   const x = cells.reduce((n, c) => n + c[0] + 0.5, 0) / cells.length * Q, y = cells.reduce((n, c) => n + c[1] + 0.5, 0) / cells.length * Q, size = 41;
   return `<image href="${clothUrl(p.id)}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"/>`;
 }
-/** The cloth of a piece and the picture on it, which lies over the seams, so that a beak or a fuse reaches across. sewn: which of its edges have a seam, as "x y way", so that no threads hang there. plain: as patches look where arrows say it. */
-export function pieceArt(p: Lying, sewn: ReadonlySet<string>, plain: boolean): { below: string; above: string } {
-  const cells = squaresOf(p), color = COLORS[p.id], { gear } = infoOf(p.id), edge = dark(color, gear ? 0.5 : 0.42), sides = [0, 1, 2, 3].map(way => sideOf(p, way)), night = p.id === 'spirit_bolt', cloth = gear ? color : night ? '#4b4fa6' : tintedCloth(color), d = around(cells, Q, GAP, 9);
+/** The cloth of a piece and the picture on it, which lies over the seams, so that a beak or a fuse reaches across. sewn: which of its edges have a seam, as "x y way", so that no threads hang there. plain: as patches look where arrows say it. dyed: the elements that it has. One colors all of the cloth, and two a half each. */
+export function pieceArt(p: Lying, sewn: ReadonlySet<string>, plain: boolean, dyed: readonly Element[] = []): { below: string; above: string } {
+  const cells = squaresOf(p), dyes = dyed.flatMap(e => DYES[e] ?? []), color = dyes[0] ?? COLORS[p.id], { gear } = infoOf(p.id), edge = dark(color, gear ? 0.5 : 0.42), sides = [0, 1, 2, 3].map(way => sideOf(p, way)), night = p.id === 'spirit_bolt', cloth = gear ? color : night ? '#4b4fa6' : tintedCloth(color), d = around(cells, Q, GAP, 9);
   const has = (x: number, y: number) => cells.some(c => c[0] === x && c[1] === y), loose = plain ? '' : cells.map(c => WAYS.map(([dx, dy], way) => (sides[way] === 'closed' || has(c[0] + dx, c[1] + dy) || sewn.has(`${c[0]} ${c[1]} ${way}`) ? '' : toward(c, way, fray(gear ? '#ffe3c4' : night ? '#c9b2ea' : THREAD, has(c[0] + dy, c[1] - dx), has(c[0] - dy, c[1] + dx))))).join('')).join('');
-  const shade = `<path d="${d}" fill="${INK}" opacity=".22" transform="translate(2.5 4)"/>`, body = `<path d="${d}" fill="${cloth}" stroke="${edge}" stroke-width="${WIDE + 0.4}" stroke-linejoin="round"/>`;
+  const shade = `<path d="${d}" fill="${INK}" opacity=".22" transform="translate(2.5 4)"/>`, halves = dyes.length > 1 ? `dyes-${dyes.map(c => c.slice(1)).join('-')}` : '', body = `${halves && `<defs><linearGradient id="${halves}" x1="0" y1="0" x2="1" y2="1">${dyes.map((c, i) => `<stop offset="${i / dyes.length}" stop-color="${c}"/><stop offset="${(i + 1) / dyes.length}" stop-color="${c}"/>`).join('')}</linearGradient></defs>`}<path d="${d}" fill="${halves ? `url(#${halves})` : cloth}" stroke="${edge}" stroke-width="${WIDE + 0.4}" stroke-linejoin="round"/>`;
   const folded = plain ? '' : sides.map((s, way) => (s !== 'closed' ? '' : night ? rod(cells, way) : hem(cells, way, dark(color, 0.34)))).join('');
   const stitches = gear || plain ? line(around(cells, Q, GAP + 5, 6), gear ? '#ffe3c4' : dark(color, 0.3), 1.8, 'stroke-dasharray="5 4.5" opacity=".8"') : '';
   const points = !plain && POINTING[p.id], [x, y] = [p.x * Q, p.y * Q];

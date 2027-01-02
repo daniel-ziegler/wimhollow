@@ -1,6 +1,7 @@
 // The page for the elements on trial (rules/element-tricks.ts): one tap for the element, the rule, the weapon, its patches, whom you fight and whether a friend helps, and a line that says what yours does right now. Over whoever stands in a Radiance light it says what they get.
 import { armsOf, harder, type Held, isBase, type Of, trickBoard, TRICKS } from '../../../rules/element-tricks';
 import type { Gift } from '../../../rules/shared-gifts';
+import { NEW } from '../../../rules/new-board';
 import { boardWith } from '../../../rules/features/build';
 import { pack } from '../../../rules/patchwork';
 import { tricksOf } from '../../tricks';
@@ -16,7 +17,7 @@ const part = (n: number) => `+${Math.round(n * 100)}%`;
 const wordsOf = ({ stronger, quicker, crits, guards, heals }: Gift): string[] => [...(stronger ? [`${part(stronger)} damage`] : []), ...(quicker ? [`${part(quicker)} attack speed`] : []), ...(crits ? [`${part(crits)} critical hits`] : []), ...(guards ? [`${Math.round(guards * 100)}% less harm`] : []), ...(heals ? [`${Math.round(heals * 10) / 10} health a second`] : [])];
 
 export const trickTry: StartScreen = app => {
-  if (!TRICKS.on) return {};
+  if (!TRICKS.on || NEW.on) return {};
   const box = document.createElement('div'); box.id = 'trick-try'; let of: Of = TRICKS.of, foes = of === 'shadow' ? 0 : 1, arm: Held = 'moonsliver', more = of === 'radiance', friend = false, met = false, said = '', best = 0, /** On a phone the buttons would cover the fight, so there they open from one. */ open = false;
   const over = new Map<number, HTMLElement>(), name = () => ELEMENTS.find(([, e]) => e === of)![0];
   const draw = () => {
