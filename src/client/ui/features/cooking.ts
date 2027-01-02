@@ -413,5 +413,6 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
       panel.style.setProperty('--done', busy ? String(Math.min(1, Math.max(0, 1 - (busy - 1500 - COOKING.reveal - now) / (cookMs() - COOKING.reveal)))) : '0');
     },
     still: () => at !== null && 'near',
+    strays() { const fire = at === null ? undefined : game.land.things.get(at); return fire ? farFrom(fire, game.position) : null; },
   };
 };

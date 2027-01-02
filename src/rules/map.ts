@@ -2,6 +2,7 @@
 // Placeholder valley. World generation isn't decided yet: anything that returns a WorldMap can replace valley().
 
 import type { CampSite } from './camps-land';
+import type { Country } from './countries';
 import type { Wild } from './forest';
 import type { MarketShape } from './market';
 import type { Places } from './wide-map';
@@ -36,6 +37,8 @@ export interface WorldMap {
   beachGate?: true;
   /** Enemy camps with land of their own, see camps-land.ts. */
   camps?: readonly CampSite[];
+  /** The land around one of them that belongs to who lives there, on trial, see countries.ts. */
+  country?: Country;
   /** On land where a part of an older one lies elsewhere now, see wider-field.ts and moved.ts. */
   moved?: Moves;
   /** The open ground where the Seamantis hangs in her silk, on land that has a place for her. No enemy lives there and nothing can be built. See features/bosses/. */
