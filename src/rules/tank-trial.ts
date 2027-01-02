@@ -4,11 +4,12 @@ import type { ItemId } from './items';
 import { FLASH } from './element-verbs';
 import { CHAIN, PIECES, type PieceInfo } from './patchwork';
 import { CHAINED, useTouch } from './patch-touch';
+import { RINGS } from './ringing';
 import { STRONG } from './strong-edge';
 import { SPIRIT, type Energy } from './spirit';
 
 /** breaks: whether a plate that breaks sets anything off. A switch on the page turns it off, to compare. */
-export const TANK = { on: false, breaks: true, /** The page with Radiance: whatever it touches is called Radiant and brings Glow. */ radiant: false, /** The page with the Black Cat: a board that deals damage. */ cat: false, /** The page with a strong place on each piece of gear. */ edge: false, /** crits: whether a critical hit sets off what touches the Lucky Penny. */ crits: true, /** The page with three pendants to swap, each with a Shift of its own (features/tank-pendants.ts). */ pendants: false };
+export const TANK = { on: false, breaks: true, /** The page with Radiance: whatever it touches is called Radiant and brings Glow. */ radiant: false, /** The page with the Black Cat: a board that deals damage. */ cat: false, /** The page with a strong place on each piece of gear. */ edge: false, /** The page where hearts and the Bluebell answer what goes off beside them. */ hearts: false, /** crits: whether a critical hit sets off what touches the Lucky Penny. */ crits: true, /** The page with three pendants to swap, each with a Shift of its own (features/tank-pendants.ts). */ pendants: false };
 /** What Shift does with each of them there. wait: until it can be done again, in milliseconds. */
 export const PENDANTS: Record<Energy, { readonly name: string; readonly says: string; readonly wait: number }> = {
   blue: { name: 'Shell Up', says: 'Fills all your plates at once', wait: 12_000 },
@@ -20,6 +21,10 @@ export const SHIFTS = { part: 0.35, apart: 260, damage: 20, reach: 2.6 };
 /** The board that Tobias played in the last playtest: item, x, y, turn. The Turtle lies where it touches the Seed Pod as well as the shield, and Radiance, the Echo Shell and the pendant made room for it. */
 export const TANK_BOARD: readonly (readonly [ItemId, number, number, number])[] = [
   ['acorn_shield', 3, 2, 3], ['leather_boots', 5, 3, 3], ['blue_pendant', 5, 1, 0], ['grasshopper', 2, 2, 0], ['turtle', 4, 3, 0], ['firecracker', 4, 2, 0], ['echo_shell', 4, 1, 0], ['radiance_patch', 5, 2, 0], ['bluebell', 0, 0, 0], ['cloth_heart', 1, 0, 0],
+];
+/** The same with the heart between shield and Echo Shell, and the Bluebell between Turtle and boots. */
+export const HEART_BOARD: typeof TANK_BOARD = [
+  ['acorn_shield', 3, 2, 3], ['leather_boots', 5, 3, 3], ['blue_pendant', 5, 1, 0], ['grasshopper', 2, 2, 0], ['turtle', 4, 3, 0], ['firecracker', 4, 2, 0], ['echo_shell', 4, 1, 0], ['radiance_patch', 5, 2, 0], ['bluebell', 4, 4, 0], ['cloth_heart', 3, 1, 0],
 ];
 /** The same with the greater Radiance, which touches the Echo Shell, the Seed Pod, the boots and the pendant at once. */
 export const RADIANT_BOARD: typeof TANK_BOARD = [...TANK_BOARD.filter(([item]) => item !== 'radiance_patch' && item !== 'blue_pendant'), ['blue_pendant', 6, 1, 0], ['greater_radiance', 5, 1, 1]];
@@ -44,11 +49,15 @@ export const EDGE_BOARDS: { readonly [I in ItemId]?: typeof TANK_BOARD } = {
 };
 /** Without a number of patches for each piece of gear, and with one strong place on each. Call it after useTank. */
 export function useEdge() {
-  STRONG.on = true; TANK.edge = true;
+  STRONG.on = true; TANK.edge = true; largeHearts();
+}
+/** What is better is larger, as the greater elements are already. */
+function largeHearts() {
   const all = PIECES as { [I in ItemId]?: PieceInfo };
-  // What is better is larger, as the greater elements are already.
   all.quilted_heart = { ...all.quilted_heart!, cells: [[0, 0], [1, 0]] }; all.gem_heart = { ...all.gem_heart!, cells: [[0, 0], [1, 0], [0, 1], [1, 1]] };
 }
+/** Hearts and the Bluebell in the middle of the board. Call it after useTank. */
+export function useHearts() { TANK.hearts = true; RINGS.on = true; largeHearts(); }
 /** Full enemies flash with every fifth Glow more (FLASH in element-verbs.ts). Call it after useTank. */
 export function useRadiant() { TANK.radiant = true; FLASH.on = true; }
 /** Call it before anything asks what a patch does. It can't be taken back on that page. */

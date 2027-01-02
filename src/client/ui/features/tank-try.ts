@@ -3,6 +3,7 @@ import { FLASH } from '../../../rules/element-verbs';
 import { EDGE_BOARDS, PENDANTS, TANK } from '../../../rules/tank-trial';
 import type { Energy } from '../../../rules/spirit';
 import type { ItemId } from '../../../rules/items';
+import { RINGS } from '../../../rules/ringing';
 import { STRONG } from '../../../rules/strong-edge';
 import { boardNow } from './patchwork';
 import { boardWith } from '../../../rules/features/build';
@@ -28,13 +29,14 @@ export const tankTry: StartScreen = app => {
     const row = (name: string, all: readonly (readonly [string, boolean, string])[]) => `<div><b>${name}</b>${all.map(([text, on, does]) => `<button type="button" aria-pressed="${on}" data-do="${does}">${text}</button>`).join('')}</div>`;
     const now = TANK.edge ? ARMS.find(([, item]) => item === wields())?.[0] ?? 'Weapon' : TANK.pendants ? PENDANTS[KINDS.find(kind => app.game.worn.pendant === `${kind}_pendant`) ?? 'blue'].name : FOES[foes]![0];
     box.classList.toggle('open', open);
-    box.innerHTML = `<button type="button" class="fold" aria-expanded="${open}" data-do="fold">${open ? 'Close' : `${now} · Change`}</button>${TANK.edge ? row('Gold notch', [['Twice as strong', STRONG.on, 'edgenew'], ['Without', !STRONG.on, 'edgeold']]) + row('Weapon', ARMS.map(([name, item]) => [name, wields() === item, `arms${item}`] as const)) : TANK.pendants ? row('Shift', KINDS.map(kind => [PENDANTS[kind].name, app.game.worn.pendant === `${kind}_pendant`, `wear${kind}`] as const)) : TANK.cat ? row('Critical hits', [['Set off patches', TANK.crits, 'new'], ['Only damage', !TANK.crits, 'old']]) : TANK.radiant ? row('Extra Glow', [['Flashes', FLASH.on, 'new'], ['Does nothing', !FLASH.on, 'old']]) : row('Turtle', [['New', TANK.breaks, 'new'], ['Old', !TANK.breaks, 'old']])}${row('Enemies', FOES.map(([name], i) => [name, i === foes, `foes${i}`] as const))}`;
+    box.innerHTML = `<button type="button" class="fold" aria-expanded="${open}" data-do="fold">${open ? 'Close' : `${now} · Change`}</button>${TANK.hearts ? row('Heart and Bluebell', [['New', RINGS.on, 'ringnew'], ['Old', !RINGS.on, 'ringold']]) : TANK.edge ? row('Gold notch', [['Twice as strong', STRONG.on, 'edgenew'], ['Without', !STRONG.on, 'edgeold']]) + row('Weapon', ARMS.map(([name, item]) => [name, wields() === item, `arms${item}`] as const)) : TANK.pendants ? row('Shift', KINDS.map(kind => [PENDANTS[kind].name, app.game.worn.pendant === `${kind}_pendant`, `wear${kind}`] as const)) : TANK.cat ? row('Critical hits', [['Set off patches', TANK.crits, 'new'], ['Only damage', !TANK.crits, 'old']]) : TANK.radiant ? row('Extra Glow', [['Flashes', FLASH.on, 'new'], ['Does nothing', !FLASH.on, 'old']]) : row('Turtle', [['New', TANK.breaks, 'new'], ['Old', !TANK.breaks, 'old']])}${row('Enemies', FOES.map(([name], i) => [name, i === foes, `foes${i}`] as const))}`;
   };
   box.addEventListener('click', e => {
     const does = (e.target as Element).closest<HTMLElement>('[data-do]')?.dataset.do;
     if (!does) return;
     if (does === 'fold') { open = !open; draw(); return; }
     if (does.startsWith('edge')) { STRONG.on = does === 'edgenew'; app.ask('testing', { places: 'off' }); draw(); (document.activeElement as HTMLElement | null)?.blur(); return; }
+    if (does.startsWith('ring')) { RINGS.on = does === 'ringnew'; app.ask('testing', { places: 'off' }); draw(); (document.activeElement as HTMLElement | null)?.blur(); return; }
     if (does.startsWith('arms')) { const to = does.slice(4) as ItemId, now = boardNow(), held = wields(); if (now && held) left.set(held, pack(now)); app.ask('patchwork', { board: left.get(to) ?? pack(boardWith(EDGE_BOARDS[to]!)) }); (document.activeElement as HTMLElement | null)?.blur(); return; }
     if (does.startsWith('wear')) { app.ask('gear', { wear: `${does.slice(4)}_pendant` }); app.say(`Shift: ${PENDANTS[does.slice(4) as Energy].says}.`); (document.activeElement as HTMLElement | null)?.blur(); return; }
     if (does === 'new' || does === 'old') { if (TANK.cat) TANK.crits = does === 'new'; else if (TANK.radiant) FLASH.on = does === 'new'; else TANK.breaks = does === 'new'; } else { foes = Number(does.slice(4)); app.ask('testing', { meet: FOES[foes]![1] }); }
