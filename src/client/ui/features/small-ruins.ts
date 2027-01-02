@@ -5,6 +5,7 @@ import { readsFarther, readsWithin } from '../../steed/ride';
 import { carved } from '../../view/features/small-ruins';
 import { heightAt } from '../../view/mountain/ground';
 import { DRAWINGS } from '../../view/small-ruins/ruin';
+import { plainWords } from '../plain-words';
 import { label, overButton } from '../use';
 import './ruin.css';
 import type { StartScreen } from './screen';
@@ -21,20 +22,20 @@ const WALK = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'A
 const stoneOf = ({ id, x, z }: SmallRuin) => { const { middle, high } = DRAWINGS[id]!; return { x: x + middle[0]! / 100, y: middle[1]! / 100, z: z + middle[2]! / 100, top: high / 100 }; };
 
 export const smallRuins: StartScreen = app => {
-  const fight = fightOf(app.game), back = document.createElement('button'), sign = overButton(() => { if (closest) open(closest); }), canvas = document.getElementById('view') as HTMLCanvasElement;
+  const fight = fightOf(app.game), back = document.createElement('button'), sign = overButton(() => { if (closest) open(closest); }), canvas = document.getElementById('view') as HTMLCanvasElement, plain = plainWords();
   let reading: { x: number; z: number } | null = null, closest: SmallRuin | null = null;
   const away = (ruin: SmallRuin) => { const at = stoneOf(ruin), me = app.game.position; return Math.hypot(at.x - me.x, at.z - me.z); };
   const isBusy = () => { const me = app.game.position; return fight.isDown || fight.nearest(me.x, me.z, ANGRY, true) !== null; };
 
   function close() {
     if (!reading) return;
-    reading = null; carved.read = null; back.hidden = true;
+    reading = null; carved.read = null; back.hidden = true; plain.hide();
     document.body.classList.remove('reading');
     app.look(null);
   }
   function open(ruin: SmallRuin) {
     const { x, z } = app.game.position, at = stoneOf(ruin), { close: [left, low, right, high] } = DRAWINGS[ruin.id]!, up = at.y;
-    reading = { x, z }; carved.near = carved.read = ruin.id; back.hidden = false;
+    reading = { x, z }; carved.near = carved.read = ruin.id; back.hidden = false; plain.show(ruin.text);
     back.setAttribute('aria-label', `The stone says: ${ruin.text} Back`);
     document.body.classList.add('reading');
     app.look({ x: at.x - DOWN.x * up / UP, z: at.z - DOWN.z * up / UP, wide: (right! - left!) * 1.12, deep: (high! - low!) * 1.5, alone: true });
@@ -52,10 +53,10 @@ export const smallRuins: StartScreen = app => {
   back.id = 'stone-back'; back.type = 'button'; back.hidden = true;
   back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7"/></svg>Back';
   back.addEventListener('click', () => { back.blur(); close(); });
-  document.getElementById('hud')!.append(back);
+  document.getElementById('hud')!.append(back, plain.button, plain.card);
   window.addEventListener('pointerdown', e => { if (reading && e.target === canvas) { e.stopImmediatePropagation(); e.preventDefault(); close(); } }, true);
   window.addEventListener('keydown', e => {
-    if (!reading || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Shift' || e.key === 'Tab' || (e.target === back && (e.key === 'Enter' || e.key === ' '))) return;
+    if (!reading || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Shift' || e.key === 'Tab' || ((e.target === back || e.target === plain.button) && (e.key === 'Enter' || e.key === ' '))) return;
     if (!WALK.has(e.code)) { e.stopImmediatePropagation(); e.preventDefault(); }
     close();
   }, true);

@@ -1,6 +1,8 @@
 // The stone in front of an old puzzle. While the puzzle sleeps in the ground, E there brings it out. After that the stone says what to do by itself, as soon as the view has moved in (view/features/rising.ts).
-import { SIGN_REACH, signOf } from '../../../rules/cave';
+import { isUp, SIGN_REACH, signOf } from '../../../rules/cave';
 import { oldOn, oldStates } from '../../old-puzzles';
+import { SAYS } from '../../view/features/ancient';
+import { plainWords } from '../plain-words';
 import type { App, Offer } from './screen';
 
 export const wakeOffer = (app: App) => (): Offer | null => {
@@ -13,3 +15,16 @@ export const wakeOffer = (app: App) => (): Offer | null => {
   }
   return null;
 };
+
+/** While the view is at a puzzle, a button in the corner shows what its stone says in plain letters. Call the answer for every picture. */
+export function signWords(app: App) {
+  const plain = plainWords(), both = document.createElement('div');
+  both.id = 'sign-words'; both.hidden = true; both.append(plain.button, plain.card);
+  document.getElementById('hud')!.append(both);
+  return () => {
+    const { x, z } = app.game.position, far = (o: { x: number; z: number }) => Math.hypot(o.x - x, o.z - z), states = document.body.classList.contains('at-garden') ? oldStates(app.game) : null;
+    const old = states && oldOn(app.game.land.map).filter(o => { const state = states.get(o.id); return state && isUp(state) && !state.solved && !state.gone && far(o) < 14; }).sort((a, b) => far(a) - far(b))[0];
+    both.hidden = !old;
+    if (old) plain.show((old.stones ? SAYS.stones : SAYS.fence).join(' ')); else plain.hide();
+  };
+}
