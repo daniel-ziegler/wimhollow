@@ -205,6 +205,8 @@ export type Happening =
   | { t: 'flop'; who: number; x: number; z: number }
   /** Something heavy comes down. */
   | { t: 'slam'; x: number; z: number }
+  /** A little poison slips out of a Bellstilt before its cloud. much: how far it is, from 0 to 1. */
+  | { t: 'fume'; x: number; z: number; much: number }
   /** The Wartlock grumbles in its shell, or bursts out of it. */
   | { t: 'grumble' | 'roar'; x: number; z: number }
   /** Something on the mountain, by the name of its sound. */
