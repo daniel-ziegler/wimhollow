@@ -30,7 +30,8 @@ export const LEAPING = { far: 6.5, least: 1.2, airs: 450, reach: 2.6, damage: 35
 export const GROWING = { bigger: 2, stronger: 2, shakes: 2.4, body: 1.45, weapon: 0.5 };
 /** late: a browser may be a little behind with its attack. shown: whoever only holds the button down stays hidden at least this long, so that it is seen at all. */
 export const VANISHING = { lasts: 4000, stronger: 3, late: 250, shown: 350 };
-export const BANNER = { stands: 20_000, reach: 4.5, ahead: 0.9, stronger: 0.15, less: 0.15, more: 0.2, heals: 0.05, every: 2000 };
+/** mends: health a second for everyone from each Healing Wisp at the pendant. alone: so much more of what it shares for whoever plays by themselves. */
+export const BANNER = { stands: 20_000, reach: 4.5, ahead: 0.9, stronger: 0.15, less: 0.15, more: 0.2, heals: 0.05, every: 2000, mends: 4, alone: 1.5 };
 
 /** How far and which way a leap goes. Browser and server both ask here. */
 export function leapTo(from: { x: number; z: number }, to: { x: number; z: number } | null, dir: number): { dir: number; far: number } {

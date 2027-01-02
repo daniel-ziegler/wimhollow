@@ -15,3 +15,6 @@ body:has(#bag:not([hidden])) #powers-try { visibility: hidden; }
 @media (min-aspect-ratio: 1/1) { #powers-try.beside-maps { top: 0.8rem; right: auto; left: 50%; transform: translateX(-50%); } }
 /* On a narrow screen it stands above the signs that say what to build. */
 @media (max-aspect-ratio: 1/1) { #powers-try.beside-maps:not(.open) { bottom: 15rem; } }
+/* Beside the patchwork that has few rules, which is at the right. */
+#powers-try p { margin: 0; max-width: 17rem; padding: .5rem .7rem; border-radius: .8rem; background: #1d1830d9; color: #fff; font: 600 .95rem/1.35 Nunito, sans-serif; }
+@media (min-aspect-ratio: 1/1) { #powers-try.beside-board { right: auto; left: 4.5rem; top: auto; bottom: 10rem; max-width: 31rem; } #powers-try.beside-board b { display: none; } #powers-try.beside-board p { order: -1; max-width: 29rem; } }
