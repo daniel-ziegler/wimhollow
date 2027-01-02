@@ -8,7 +8,7 @@
 #songs .ends { opacity: .6; }
 .right-click .right-art, .ability .right-art { overflow: visible; }
 /* The four songs over the right click, in the order in which a press goes through them. The one you play is lit and larger. */
-#worn .right, #offhand { position: relative; }
+#worn .right { position: relative; }
 .song-row { position: absolute; z-index: 3; left: 50%; bottom: calc(100% + .75rem); display: flex; align-items: center; gap: .18rem; transform: translateX(-50%); pointer-events: none; }
 .song-row span { display: block; flex: none; width: 1.5rem; height: 1.5rem; opacity: .65; transition: width .12s, height .12s, opacity .12s; }
 .song-row span.is { width: 2.4rem; height: 2.4rem; opacity: 1; filter: drop-shadow(0 0 .3rem #fff8e4); }
