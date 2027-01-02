@@ -1,0 +1,37 @@
+name: Lands
+# Makes the lands that every build needs, and keeps them in the release `lands`. Cloudflare takes them from there (scripts/lands-ahead.ts), so a merge is online in about a minute and not in three to five.
+# Each is used only while every file that it is made with is still the same. If this fails, builds are slow again and nothing else happens.
+on:
+  push:
+    branches: [prototype, dev]
+permissions:
+  contents: write
+# Only the newest commit of a branch matters.
+concurrency:
+  group: lands-${{ github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      KEPT: node_modules/.cache/lands
+      FILE: lands-${{ github.ref_name }}.tar
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      # Begins with what is there, so that it makes only what changed.
+      - run: |
+          mkdir -p "$KEPT"
+          gh release view lands >/dev/null 2>&1 || gh release create lands --prerelease --target "$GITHUB_SHA" --title "Lands made ahead" --notes "Files for the build, not a version of the game. See .github/workflows/lands.yml."
+          if gh release download lands --pattern "$FILE" --dir /tmp; then tar -xf "/tmp/$FILE" -C "$KEPT"; fi
+          cat "$KEPT"/*.json 2>/dev/null | sha256sum > /tmp/before
+      - run: npm run build
+      - run: |
+          if cat "$KEPT"/*.json | sha256sum | cmp -s - /tmp/before; then echo "Nothing changed"; exit 0; fi
+          tar -cf "/tmp/$FILE" -C "$KEPT" $(cd "$KEPT" && ls | grep -E '^(land|maps|new)-.*\.(gz|json)$')
+          gh release upload lands "/tmp/$FILE" --clobber
