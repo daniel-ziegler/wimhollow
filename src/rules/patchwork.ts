@@ -940,14 +940,16 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
       return found;
     };
     const linked = all.filter(i => infos[i]!.chain && !off.has(i)), next = new Map(linked.map(id => [id, (pinwheelOn(pieces[id]!.item) ? rays4(id) : touches(id)).filter(s => infos[s.to]!.chain?.does)])), gear = new Map(linked.map(id => [id, infos[id]!.chain!.does && !infos[id]!.chain!.starts ? touches(id).filter(s => cores.has(s.to)) : []]));
-    const alive = new Set(linked.filter(id => infos[id]!.chain!.starts ? infos[id]!.chain!.does || next.get(id)!.length : gear.get(id)!.length));
+    // A chain starts at gear: whatever waits for a beaten enemy, a critical hit or a broken plate has to touch the weapon that does it. Only a Hedgehog still waits for you to be hit.
+    const begun = new Map(linked.filter(id => infos[id]!.chain!.starts).map(id => [id, touches(id).filter(s => cores.has(s.to) && (slotOf(s.to) === 'weapon' || slotOf(s.to) === 'offhand'))])), starts = (id: number) => infos[id]!.chain!.starts === 'hurt' || begun.get(id)!.length > 0;
+    const alive = new Set(linked.filter(id => infos[id]!.chain!.starts ? starts(id) && (infos[id]!.chain!.does || next.get(id)!.length) : gear.get(id)!.length));
     for (const id of alive) for (const { to } of next.get(id)!) alive.add(to);
     for (const id of alive) {
       const { item } = pieces[id]!, link = { ...infos[id]!.chain!, from: id, item, much: muchOf(id), fronts: [], next: next.get(id)!.map(s => s.to), elements: imbued.get(id) ?? [], ...((levels.get(id) ?? 1) > 1 && { might: levels.get(id)! }), ...(doubled.has(id) && { twice: true as const }) }, backs = gear.get(id)!.map(s => slotOf(s.to));
       for (const back of backs.length ? backs : [null]) chains.push({ ...link, back, much: link.much * (back ? timesAt(id, cores.get(gear.get(id)!.find(s => slotOf(s.to) === back)!.to)!.placed) : 1) });
       for (const { to } of gear.get(id)!) { const core = cores.get(to)!; core.used++; core.added.push({ from: id, does: item, starts: true }); }
       // Where two set each other off, one stitch is enough.
-      marks([...gear.get(id)!, ...next.get(id)!.filter(s => !(alive.has(s.to) && s.to < id && infos[id]!.chain!.does && infos[s.to]!.chain!.does))]);
+      marks([...gear.get(id)!, ...(begun.get(id) ?? []), ...next.get(id)!.filter(s => !(alive.has(s.to) && s.to < id && infos[id]!.chain!.does && infos[s.to]!.chain!.does))]);
     }
     for (const id of all.filter(i => !off.has(i) && ringsBy(pieces[i]!.item))) {
       const beside = touches(id).filter(({ to }) => cores.has(to) || alive.has(to));

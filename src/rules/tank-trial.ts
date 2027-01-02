@@ -29,9 +29,9 @@ export const HEART_BOARD: typeof TANK_BOARD = [
 ];
 /** The same with the greater Radiance, which touches the Echo Shell, the Seed Pod, the boots and the pendant at once. */
 export const RADIANT_BOARD: typeof TANK_BOARD = [...TANK_BOARD.filter(([item]) => item !== 'radiance_patch' && item !== 'blue_pendant'), ['blue_pendant', 6, 1, 0], ['greater_radiance', 5, 1, 1]];
-/** A board for damage around the Black Cat: Shadow patches in its area bring critical hits, and those set off the patches that touch the Lucky Penny. */
+/** A board for damage around the Black Cat: Shadow patches in its area bring critical hits, and those set off the patches that touch the Lucky Penny. Penny and Crow Feather touch the sword, because a chain starts at gear. */
 export const CAT_BOARD: typeof TANK_BOARD = [
-  ['moonsliver', 3, 2, 0], ['leather_boots', 1, 5, 0], ['blue_pendant', 4, 5, 0], ['black_cat', 4, 2, 2], ['shadow_patch', 2, 2, 0], ['shadow_patch', 3, 1, 0], ['crow_feather', 5, 3, 0], ['lucky_penny', 4, 3, 0], ['firecracker', 4, 4, 0], ['echo_shell', 5, 4, 0], ['ladybird', 3, 5, 0],
+  ['moonsliver', 3, 2, 0], ['leather_boots', 1, 5, 0], ['blue_pendant', 5, 4, 0], ['black_cat', 4, 2, 2], ['shadow_patch', 2, 2, 0], ['shadow_patch', 3, 1, 0], ['crow_feather', 3, 5, 0], ['lucky_penny', 4, 3, 0], ['firecracker', 4, 4, 0], ['echo_shell', 4, 5, 0], ['ladybird', 2, 4, 0],
 ];
 /** For each idea the same patches laid carelessly and well, and about the most that a long search found (layoutWorth in patch-ideas.ts). The best numbers are for the Silver Sword. */
 export const IDEA_POCKETS = 20;
@@ -56,7 +56,7 @@ export function useCat() {
   TANK.cat = true;
   const all = PIECES as { [I in ItemId]?: PieceInfo };
   all.lucky_penny = { ...all.lucky_penny!, chain: { starts: 'crits' } };
-  (CHAINED as { [I in ItemId]?: string }).crow_feather = 'Each enemy you defeat sets off the patches it touches';
+  (CHAINED as { [I in ItemId]?: string }).crow_feather = 'Each enemy you defeat with the weapon it touches sets off the patches beside it';
 }
 /** The same patches around other weapons, for the page with the gold notches. */
 export const EDGE_BOARDS: { readonly [I in ItemId]?: typeof TANK_BOARD } = {
