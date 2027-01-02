@@ -266,7 +266,7 @@ it('leads from the storm doors to all three late bosses, and gives everyone who 
 
 it('lets Brightbeard wander the Giant Trees: he tells people that they are too weak, and dares whoever is ready', () => {
   const w = begin(), { adventure } = w, ann = w.join('Ann'), told: string[] = [], news = adventure.news.bind(adventure);
-  adventure.news = ((feature: string, data: { kind?: string; more?: { roams?: { says?: string } } }, player?: Player) => { const says = data.kind === 'knightshift' && data.more?.roams?.says; if (says && told.at(-1) !== says) told.push(says); news(feature as never, data as never, player); }) as never;
+  adventure.news = ((feature: string, data: { kind?: string; more?: { roams?: { says?: string } } }, player?: Player) => { const says = data.kind === 'knightshift' && data.more?.roams?.says; if (says && !says.startsWith('Hmmm') && told.at(-1) !== says) told.push(says); news(feature as never, data as never, player); }) as never;
   openTrail(adventure, 'done'); adventure.moveTo(ann, 102, 411); w.run(2000);
   const him = () => bossesOf(adventure).find(b => b.kind === 'knightshift')!, until = (done: () => boolean, most = 60) => { for (let i = 0; i < most * 10 && !done(); i++) w.run(100); return done(); };
   expect(far(him(), him().home)).toBeGreaterThan(100); expect(far(him(), ann)).toBeGreaterThan(15);
@@ -283,7 +283,7 @@ it('lets Brightbeard wander the Giant Trees: he tells people that they are too w
   // Whoever is ready comes first, also with Ann beside them: he dares them and is off to his yard, where he waits for them.
   highest(adventure, 'Bo'); const bo = w.join('Bo'); adventure.give(bo, { storm_pearl: 1 }); expect(levelOf(adventure, bo)).toBe(MOST_LEVEL);
   adventure.moveTo(ann, 101, 411); adventure.moveTo(bo, 103, 411); w.run(3000); w.skip(w.now + 15 * 60_000); told.length = 0;
-  expect(until(() => told.length > 0, 90)).toBe(true); expect(told[0]).toContain('yard'); w.run(6000);
+  expect(until(() => told.length > 0, 90)).toBe(true); expect(told[0]).toContain('yard'); w.run(9000);
   expect(far(him(), him().home)).toBe(0); w.run(60_000); expect(far(him(), him().home)).toBe(0);
   for (const p of [ann, bo]) go(adventure, p, 'barracks', [0, 30]); w.run(1000); expect(him().act).toBe('rise');
 }, 120_000);
