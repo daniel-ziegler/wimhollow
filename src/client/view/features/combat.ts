@@ -1305,7 +1305,7 @@ class CombatScene implements Scene {
     this.group.add(this.wind.group, this.wave.mesh, this.bits.mesh, this.stir.splashes.mesh, this.sparks.mesh, this.gashes.group, this.cuts.mesh, this.marks.mesh, ...this.stars.map(s => s.mesh));
   }
   first() { const lane = new Lane('imp').mesh; lane.visible = true; return [lane, new Marks('imp', 1).group, new Streak().mesh, new Slash().mesh, new Cuts().mesh, this.stir.splashes.sample(), ...this.wind.first()]; }
-  onLand(land: ForestView) { this.stir.land = land; this.group.add(land.clippings.mesh); under.at = (x, z) => land.groundAt(x, z); under.mow = (...a) => land.mow(...a); }
+  onLand(land: ForestView) { this.stir.land = land; this.group.add(land.clippings.mesh); under.at = (x, z) => land.groundAt(x, z); under.mow = (...a) => land.mow(...a); under.bursts = (...a) => land.bursts(...a, this.bits); }
   welcome() { this.fight.welcome(); this.wind.clear(); }
   get walkers() {
     return [...this.fight.imps.values()].filter(imp => imp.state !== 'dead').flatMap(imp => this.foes.get(imp.id)?.steps ?? [{ x: imp.x, z: imp.z, r: FIGURES[imp.kind].wide }]);
@@ -1746,6 +1746,8 @@ class CombatScene implements Scene {
         else if (h.does === 'fan' || h.does === 'ray') {
           bits.throw('dust', 7, h.x, h.z, back, 0.8, 2.2, DUST);
           this.stir.loosed(h, h.dir, 1.6);
+          // The greatbow kicks back.
+          if (h.by === this.game.you && this.fight.weaponOf(h.by) === 'emberwood_greatbow') this.kicks(back, this.fight.swings.get(h.by)?.move === 2 ? 0.14 : 0.09, now);
         } else if (h.does === 'quick' || h.does === 'twin') this.stir.loosed(h, h.dir, 1);
         break;
       }

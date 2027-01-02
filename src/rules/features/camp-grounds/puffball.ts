@@ -46,7 +46,7 @@ export const puffball: Camp = {
       const ms = s.now - was; was = s.now;
       if (over) return;
       const at = along(gone), pushers = s.able.filter(p => far(p, at) < REACH).length, holders = s.foesHere.filter(f => f.hp > 0 && f.target !== null && far(f, at) < REACH).length;
-      const push = SPEEDS[Math.min(pushers, SPEEDS.length - 1)]!, speed = Math.max(-BACK, push - holders * HOLDS), before = gone;
+      const push = SPEEDS[Math.min(pushers, SPEEDS.length - 1)]!, speed = Math.max(-BACK, push - holders * HOLDS / s.slower), before = gone;
       gone = Math.max(0, Math.min(long, gone + speed * ms / 1000));
       const now = along(gone);
       // Whoever it rolls over is hurt and lies there for a moment.

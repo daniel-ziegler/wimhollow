@@ -102,7 +102,10 @@ export class Stage {
     return { posts, get open() { return open; }, fall() { if (open) return; open = true; for (const p of posts) own.change(p, fallen); if (own.stands) own.news({ t: 'sound', what: shut === 'stormdoor' ? 'storm' : 'gate' }); } };
   }
 
-  squad(who: readonly Who[], { near = 7, sleeps = false }: { near?: number; sleeps?: boolean } = {}): Squad {
+  /** Here it is always as for a group. */
+  readonly slower = 1;
+  comers(all: readonly Who[]): readonly Who[] { return all; }
+  squad(who: readonly Who[], { near = 7, sleeps = false }: { near?: number; sleeps?: boolean; whole?: boolean; chosen?: boolean } = {}): Squad {
     const squad = new Squad(near);
     squad.sleeps = sleeps;
     for (const one of who) this.foe(squad, one);
