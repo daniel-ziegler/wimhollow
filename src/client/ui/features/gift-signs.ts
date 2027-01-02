@@ -1,8 +1,7 @@
-// What others, or your own light, give you for a few seconds (rules/features/gifts.ts): a round sign below your health like those of food, whose ring runs out, and small signs over friends. The numbers show when you point at either.
+// What others, or your own light, give you for a few seconds (rules/features/gifts.ts): a round sign below your health like those of food, whose ring runs out. The numbers show when you point at it, or at a friend. Nothing stands over anybody's head: there the glow on their body says it (view/features/tricks.ts).
 import { GLARE } from '../../../rules/element-tricks';
 import type { BuffId } from '../../../rules/food';
 import type { Gift } from '../../../rules/shared-gifts';
-import { allyBars } from '../../ally-bars';
 import type { Game } from '../../game';
 import { tricksOf } from '../../tricks';
 import { buffSign } from '../buff-signs';
@@ -25,7 +24,6 @@ export const giftSigns: StartScreen = app => {
   const { game } = app, sign = document.createElement('span'); let shows = '', lit = 0;
   sign.id = 'given'; sign.dataset.tip = 'given'; sign.tabIndex = 0; sign.setAttribute('role', 'listitem');
   MORE_TIPS.set('given', () => { const gift = giftOn(game, game.you); return gift ? `<div class="tip-text"><h2>${leftOf(game, game.you) === null ? 'From a banner' : 'In the light'}</h2>${giftWords(gift).map(w => `<p>${w}</p>`).join('')}</div>` : ''; });
-  allyBars.gets = who => { const gift = giftOn(game, who); return gift ? has(gift).map(([, id]) => id).join() : ''; };
   const draw = (gift: Gift | null) => {
     const row = document.getElementById('fed'), ids = gift ? has(gift).map(([, id]) => id) : [], says = ids.join();
     if (!row || says === shows && (!gift || sign.isConnected)) return;
