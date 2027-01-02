@@ -24,7 +24,7 @@ import { SLAM } from '../rules/features/right-clicks';
 import { partOf } from '../rules/features/simmer';
 import { LEAP } from '../rules/features/right-clicks-more';
 import { volleyLasts, volleys } from '../rules/features/bow';
-import { FIGURE, STANDS, SWITCHES } from '../rules/features/daggers';
+import { FIGURE, SPINS, STANDS, SWITCHES, TURNS as ROUNDS, turnLasts } from '../rules/features/daggers';
 import { carriesOn, carrySteps, LUNGE, lungeOf, lungeSteps, stabLasts } from '../rules/features/spear';
 import { pullOf } from '../rules/features/gather';
 import { HOOK_IN, hookWay } from '../rules/features/halberd';
@@ -57,12 +57,12 @@ const BEHIND = 130;
 const MOST_BEHIND = 120;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
 const EARLY = 1100;
-/** Nobody means to switch places twice within so many milliseconds. */
-const SWITCHED = 130;
+/** Nobody means to switch places twice within so many milliseconds, or so soon after sending the figure out. */
+const SWITCHED = 250;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
 const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: [66, 66, 96, 0, 105], /** Most where the two turns bite. */ nightglass_daggers: [40, 25, 25, 50, 220, 280, 30, 170, 0, 60, 90] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
-const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], /** Much more than any other: it goes into them, sticks, and is ripped out again. */ nightglass_halberd: [180, 280, 280, 560, 460, 600, 150, 440], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 112, 125, 28, 135], silver_shield: [20, 49, 20, 49, 26, 26, 70, 0, 88], nightglass_shield: [56, 56, 64, 112, 0, 62, 118] };
+const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], /** Much more than any other: it goes into them, sticks, and is ripped out again. */ nightglass_halberd: [180, 280, 280, 560, 460, 600, 150, 440], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 112, 125, 28, 135], silver_shield: [60, 20, 49, 26, 26, 70, 0, 88], nightglass_shield: [56, 56, 64, 30, 150, 0, 62, 155] };
 /** How long each enemy that a dash goes through holds the picture, and all of them together, in milliseconds. */
 const RAMMED = { each: 34, most: 90 };
 /** Moves that go on through a hit instead of stopping: how much of that time they lose. The Silver Staff creeps on through its hits, so that each is felt and the movement still never ends. */
@@ -686,7 +686,7 @@ export class Fight {
     if (this.flurry) {
       const last = this.swings.get(you), next = this.flurry.moves[0];
       if (!last || this.isDown || last.weapon !== this.weapon || next === undefined) this.flurry = null;
-      else if (now >= last.at - (last.lent ?? 0) + (last.weapon === 'willow_bow' ? volleyLasts : stabLasts)(last.move, next) / last.quick) this.stab(now, this.flurry.dir, next);
+      else if (now >= last.at - (last.lent ?? 0) + (last.weapon === 'nightglass_daggers' ? turnLasts : last.weapon === 'willow_bow' ? volleyLasts : stabLasts)(last.move, next) / last.quick) this.stab(now, this.flurry.dir, next);
     }
     for (const [id, person] of this.game.people) {
       if (!this.looks.has(id) || this.busy(id, now)) continue;
@@ -1020,18 +1020,21 @@ export class Fight {
   /** The right click that sends something out to this spot, which leaves as its blow lands. */
   sends(now: number, dir: number, to: NonNullable<Swing['sends']>): boolean {
     if (!this.special(now, dir)) return false;
-    this.swings.get(this.game.you)!.sends = to; return true;
+    this.swings.get(this.game.you)!.sends = to; this.switchedAt = now; return true;
   }
-  /** You switch places with what you sent out, at once and in the middle of anything. first: asks for it, with the spot where you will be. Returns false if that can't be just now. */
-  switches(now: number, first: (to: { x: number; z: number }) => void): boolean {
+  /** Whether a press would be the second half of a double click. */
+  tooSoon(now: number) { return now - this.switchedAt < SWITCHED; }
+  /** You switch places with what you sent out, at once and in the middle of anything, and go around twice there, as it does where you were. first: asks for it, with the spot where you will be. Returns false if that can't be just now. */
+  switches(now: number, dir: number, first: (to: { x: number; z: number }) => void): boolean {
     const { game } = this, { you } = game, out = sentOf(game), sent = out.get(you);
-    if (!sent?.switches || this.isDown || this.away.has(you) || now - this.switchedAt < SWITCHED) return false;
+    if (!sent?.switches || this.isDown || this.away.has(you) || this.tooSoon(now)) return false;
     const to = whereIs(sent, now), { x, z, story = 0 } = game.position;
     this.switchedAt = now;
     // Your steps until now, so that both sides agree on the spot that you leave.
     game.hurry(); first(to); game.jump({ ...to, story: sent.story ?? 0 });
-    out.set(you, switched(sent, { x, z, story })); this.leftFrom.set(you, { x, z });
+    out.set(you, switched(sent, { x, z, story }, now + SPINS)); this.leftFrom.set(you, { x, z });
     this.news_.push({ t: 'comes', by: you, ...to, dir: Math.atan2(to.x - x, to.z - z), n: 0 });
+    game.stopPull(); this.wish = null; this.pairs = false; this.flurry = { dir, moves: [...ROUNDS] }; this.stab(now, dir, ROUNDS[0]!);
     return true;
   }
   private switchedAt = -1e9;

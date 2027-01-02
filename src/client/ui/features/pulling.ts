@@ -23,7 +23,7 @@ const LATE = 250;
 export const pulling: StartScreen = app => {
   const { game } = app, pulls = pullsOf(game), fight = fightOf(game), ring = document.createElement('div');
   ring.id = 'pulling'; ring.hidden = true;
-  ring.innerHTML = '<svg viewBox="0 0 48 48" role="progressbar" aria-label="Pulling it out"><circle cx="24" cy="24" r="20"/><circle class="done" cx="24" cy="24" r="20" pathLength="100"/><path d="m18 18 12 12m0-12L18 30"/></svg><button type="button" aria-label="Stop pulling" aria-keyshortcuts="E"><kbd aria-hidden="true">E</kbd>Stop</button>';
+  ring.innerHTML = '<svg viewBox="0 0 48 48" role="progressbar" aria-label="Pulling it out"><circle cx="24" cy="24" r="20"/><circle class="done" cx="24" cy="24" r="20" pathLength="100"/><path d="m18 18 12 12m0-12L18 30"/></svg><button type="button" aria-label="Stop pulling" aria-keyshortcuts="E"></button>';
   const bar = ring.querySelector('svg')!;
   document.getElementById('hud')!.append(ring);
   /** Whether E or the button over a plant is down, and whether you are walking. */

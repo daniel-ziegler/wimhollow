@@ -9,8 +9,6 @@ const url = take('url'), only = take('only')?.split(','), log = given.includes('
 const ALL = ['thorn_sword', 'harvest_sickle', 'moonsliver', 'greatsword', 'frostfang', 'acorn_maul', 'bellringer', 'edelweiss_spear', 'storm_staff', 'bloom_staff', 'cloud_staff', 'moonwood_lantern', 'willow_bow', 'ramhorn_bow', 'acorn_shield', 'nightglass_shield', 'silver_shield', 'nightglass_halberd', 'emberwood_crossbow', 'emberwood_greatbow'], FEW = ['bloom_staff', 'cloud_staff', 'moonsliver', 'willow_bow'];
 /** How long after an interruption the next attack may begin at most, in milliseconds. A few pictures, because everything goes by those. */
 const SOON = 90;
-/** The two pairs of the Silver Shield have a long pause between them. */
-const AWAY = 900;
 
 const server = url ? null : await serveBuilt(), base = url ?? server.url;
 let bad = 0;
@@ -41,10 +39,10 @@ async function open(weapon, touch = false) {
 }
 /** Whether an attack began right after this moment. A beam also has to be on, and to hurt soon. from: attacks count from here on, for a dash is the wind-up of the next one. */
 async function goesOn({ seen, tick }, weapon, over, from = over) {
-  await tick(weapon === 'silver_shield' ? AWAY : 500);
-  const { swings, hits, beam } = await seen(), next = swings.find(s => s.at >= from), late = weapon === 'silver_shield' ? AWAY : SOON;
+  await tick(500);
+  const { swings, hits, beam } = await seen(), next = swings.find(s => s.at >= from);
   if (!next) return 'no attack came';
-  if (next.at - over > late) return `the next attack came ${Math.round(next.at - over)} ms later`;
+  if (next.at - over > SOON) return `the next attack came ${Math.round(next.at - over)} ms later`;
   return weapon === 'bloom_staff' && (!beam || !hits.some(at => at > over)) ? 'its beam was off' : null;
 }
 

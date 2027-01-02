@@ -41,6 +41,10 @@ export interface CampSite {
   readonly fromLeft?: true;
   /** Its way in runs dead straight between two even edges, as on the older lands. */
   readonly straight?: true;
+  /** Smaller boulders lie in front of those of its ring, so that it looks like rocks that tumbled down and not like a fence. */
+  readonly rough?: true;
+  /** Narrow trails around it, each from one spot of the land to the next (countries.ts). */
+  readonly trails?: readonly (readonly Point[])[];
   /** So far from its middle its ways go, in tiles, if that is further than REACH. */
   readonly reach?: number;
 }
@@ -163,7 +167,7 @@ function outline(counts: (r: number, u: number) => boolean, from: At): At[] {
 interface Laid { readonly site: CampSite; readonly drops: readonly Drop[]; readonly faces: readonly Solid[]; readonly scenery: readonly Scenery[]; readonly caps: readonly At[]; readonly decks: readonly Deck[] }
 type Line = readonly [a: number, b: number, c: number, d: number];
 /** What is bare earth: its paths, the way to it, and the places beside them. */
-interface Worn { readonly paths: readonly Line[]; readonly joins: readonly Line[]; readonly dust: readonly Strip[] }
+interface Worn { readonly paths: readonly Line[]; readonly joins: readonly Line[]; readonly trails: readonly Line[]; readonly dust: readonly Strip[] }
 const linesOf = (points: readonly (readonly [number, number])[]): Line[] => points.slice(1).map((p, i) => [...points[i]!, ...p]);
 /** How a way in swings to the left and back, away from the horn on its right: how far along, and how many tiles. */
 const SWING: readonly At[] = [[0.14, -0.9], [0.28, -1.7], [0.42, -2], [0.56, -1.5], [0.7, -0.5], [0.84, 0.3]];
@@ -174,15 +178,16 @@ function bent(path: readonly At[]): readonly At[] {
   const far = Math.min(long, 18), much = Math.min(1, far / 14), x = (c - a) / long, y = (d - b) / long;
   return [path[0]!, ...SWING.map(([along, aside]): At => [a + x * far * along + y * aside * much, b + y * far * along - x * aside * much]), ...(far < long ? [[a + x * far, b + y * far] as const] : []), ...path.slice(1)];
 }
-const wornOf = (site: CampSite): Worn => { const { paths, dust = [] } = GROUNDS[site.id]; return { paths: paths.flatMap((path, i) => linesOf(i || site.straight ? path : bent(path))), joins: linesOf(site.joins), dust }; };
+const wornOf = (site: CampSite): Worn => { const { paths, dust = [] } = GROUNDS[site.id]; return { paths: paths.flatMap((path, i) => linesOf(i || site.straight ? path : bent(path))), joins: linesOf(site.joins), trails: (site.trails ?? []).flatMap(linesOf), dust }; };
 /** Further from it than this, nothing is worn. */
-const WORN_TO = 12;
-function wornBy(site: CampSite, { paths, joins, dust }: Worn, x: number, z: number) {
+const WORN_TO = 12, /** So much further away a narrow trail counts as, so that less of it is bare. */ NARROWER = 0.55;
+function wornBy(site: CampSite, { paths, joins, trails, dust }: Worn, x: number, z: number) {
   const [r, u] = localTo(site, x, z), reach = site.reach ?? REACH;
   if (r > reach || r < -reach || u > reach || u < -reach) return 99;
   let far = Math.min(99, 0.9 - inside(dust, r, u));
   for (const [a, b, c, d] of paths) far = Math.min(far, away(r, u, a, b, c, d));
   for (const [a, b, c, d] of joins) far = Math.min(far, away(x, z, a, b, c, d));
+  for (const [a, b, c, d] of trails) far = Math.min(far, away(x, z, a, b, c, d) + NARROWER);
   if (far > WORN_TO) return 99;
   const rough = (noise(x * 0.7, z * 0.7, 613) - 0.5) * 0.8;
   // In wider and narrower stretches, so that the two edges never run side by side.
@@ -201,8 +206,8 @@ function squareOf(sites: readonly CampSite[], x: number, z: number): Square {
     const [r, u] = localTo(site, x, z), { ground, ponds } = GROUNDS[site.id], all = wornOf(site), close = WORN_TO + CORNER;
     // One without any water only matters on its own ground, which it keeps dry.
     if (ponds?.length || site.bay || site.lake || inside(ground, r, u) > 0.6 - CORNER) wet.push(site);
-    const here = { site, paths: all.paths.filter(l => away(r, u, ...l) < close), joins: all.joins.filter(l => away(x, z, ...l) < close), dust: all.dust.filter(s => 0.9 - inside([s], r, u) < close) };
-    if (here.paths.length || here.joins.length || here.dust.length) worn.push(here);
+    const here = { site, paths: all.paths.filter(l => away(r, u, ...l) < close), joins: all.joins.filter(l => away(x, z, ...l) < close), trails: all.trails.filter(l => away(x, z, ...l) < close), dust: all.dust.filter(s => 0.9 - inside([s], r, u) < close) };
+    if (here.paths.length || here.joins.length || here.trails.length || here.dust.length) worn.push(here);
   }
   return { wet, worn };
 }
@@ -251,6 +256,12 @@ function lay(site: CampSite, n: number): Laid {
       // No mushroom stands in front, because its cap would hide what is behind it.
       if (site.ring === 'caps' && !front && many % 2) { caps.push(at); many++; } else put('rock', at, size, [0, 2, 4, 5, 10, 11, 3][many++ % 7]!);
       last = at;
+      // So many tiles further out, and a little to the side.
+      const a = inside(ground, r + 0.5, u) - inside(ground, r - 0.5, u), b = inside(ground, r, u + 0.5) - inside(ground, r, u - 0.5), steep = length(a, b);
+      if (site.rough && steep > 0.1) for (const [salt, out, big] of [[633, 1.7, 1.5], [637, 3.1, 0.95], [639, 4.8, 0.6]] as const) {
+        const roll = noise(r * 0.9, u * 0.9, salt), aside = (noise(r, u, salt + 1) - 0.5) * 3, spot: At = [r - a / steep * out + b / steep * aside, u - b / steep * out - a / steep * aside], { x, z } = onSite(site, spot);
+        if (roll > 0.42 && wornBy(even, ways, x, z) > 2.2 + big && lakeAt(site, x, z) > 1.6) put('rock', spot, big * (0.8 + 0.5 * roll), [4, 10, 2, 5][many % 4]!);
+      }
     }
   }
   /** So far from the ends of the planks, or the foam around these shows past them. */
@@ -300,7 +311,13 @@ export function withCamps(land: WorldMap, sites: readonly CampSite[] = CAMP_SITE
     if (tree || grand) for (let up = 1; up <= (grand ? 11 : 6); up++) if (inCamp(site, s.x - SIN * up, s.z - COS * up) > 0 || way(s.x - SIN * up, s.z - COS * up) < 1.4) return false;
     return true;
   };
-  const known = new Map<number, Scenery[]>(), found = all.flatMap(one => one.scenery), gone = new Set<number>();
+  /** The same rock a little further from the way that passes by, if it would lie on it. */
+  const offWay = (s: Scenery): Scenery => {
+    let { x, z } = s;
+    for (let i = 0; i < 8 && old.path(x, z) < s.size * 0.55 + 1.5; i++) { const a = old.path(x + 0.5, z) - old.path(x - 0.5, z), b = old.path(x, z + 0.5) - old.path(x, z - 0.5), long = length(a, b) || 1; x += a / long * 0.5; z += b / long * 0.5; }
+    return { ...s, x, z };
+  };
+  const known = new Map<number, Scenery[]>(), found = all.flatMap(one => (one.site.rough ? one.scenery.map(offWay) : one.scenery)), gone = new Set<number>();
   const scenery = listsKnown() ? [] : land.scenery.filter(s => stays(s) || (gone.add(s.id), false)).concat(found);
   const wild: Wild = {
     ...old, shore, path: (x, z) => Math.min(old.path(x, z), way(x, z)), earthen: (x, z) => Math.min((old.earthen ?? old.path)(x, z), way(x, z)),
