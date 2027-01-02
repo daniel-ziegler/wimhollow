@@ -1,5 +1,5 @@
 // What you just got in XP, the few words over a shrine, and the moment you level up. The rules are in rules/features/levels.ts.
-import type { LevelNews, LevelUpNews } from '../../../rules/features/levels';
+import { MOST_LEVEL, type LevelNews, type LevelUpNews } from '../../../rules/features/levels';
 import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
 import { nextCost, threadsGive, threadsUsed } from '../../threads';
@@ -23,6 +23,8 @@ const REACH = 2.6, ANGRY = 5, OVER = 2.55;
 const EDGE = 8;
 /** How long the sign over the shrine stays away after a new level, and how long what you just got shows, in milliseconds. */
 const STAYS = 3200, GOT = 1500;
+/** Whether your XP is always there as a number below your face, such as 340 / 900. false brings back only what you just got. */
+const NUMBER = true;
 const RING = `<svg viewBox="-24 -24 48 48" aria-hidden="true"><circle r="15" fill="#3fc7b4"/><path d="M10 0Q9 -10 -1 -10Q5 -6 2 -1ZM-10 0Q-9 10 1 10Q-5 6 -2 1Z" fill="#e4fff7"/>${Array.from({ length: 10 }, (_, i) => `<rect x="-5" y="-22" width="10" height="7.5" rx="2.2" transform="rotate(${i * 36})" fill="#e6d9ba" stroke="#1d1830" stroke-width="2.2"/>`).join('')}</svg>`;
 
 export const levels: StartScreen = app => {
@@ -30,7 +32,8 @@ export const levels: StartScreen = app => {
   // Without gear there are no levels, only your face.
   if (!game.gear) return { frame: () => face(false) };
   const hud = document.getElementById('hud')!, words = document.createElement('div'), card = document.createElement('div');
-  words.id = 'level';
+  words.id = 'level'; words.innerHTML = '<b></b><span></span>';
+  const [got, rest] = words.children as unknown as [HTMLElement, HTMLElement];
   card.id = 'shrine'; card.hidden = true;
   card.innerHTML = '<h2>Shrine</h2><p></p><button type="button"><kbd aria-hidden="true">E</kbd>Level up</button>';
   const text = card.querySelector('p')!, button = card.querySelector('button')!;
@@ -93,14 +96,16 @@ export const levels: StartScreen = app => {
     frame(now) {
       face(!hides);
       newer.frame(now, ['bag', 'bench'].some(id => document.getElementById(id)?.hidden === false));
-      if (hides) { say(words, ''); near = null; app.pin(card, null); return; }
-      // Below your face: what you just got, or where to go once it is full.
-      say(words, now - gotAt < GOT ? `+${sum} XP` : standingOf(game).ready > 0 ? hint() : '');
+      if (hides) { say(got, ''); say(rest, ''); near = null; app.pin(card, null); return; }
+      // Below your face: what you just got, and how much you have, or where to go once it is full.
+      const gains = now - gotAt < GOT, stands = standingOf(game), counts = NUMBER && !stands.ready && stands.level < MOST_LEVEL; // by the level alone, because shrines come a moment later
+      say(got, gains ? `+${sum}${counts ? '' : ' XP'}` : '');
+      say(rest, counts ? `${stands.have} / ${stands.needs}` : !gains && stands.ready ? hint() : '');
       near = beside();
       if (near?.id !== justUsed) justUsed = null;
       // The light goes over to you first.
       if (!near || newer.on || near.id === justUsed || now - newAt < STAYS) { app.pin(card, null); return; }
-      const { level, have, needs, top } = standingOf(game), can = canUse(near);
+      const { level, have, needs, top } = stands, can = canUse(near);
       say(text, can ? `Level ${level + 1} gives you 1 more pocket.${later()}` : hasUsed(game, near) ? 'You have used this one. Each shrine works once.' : top ? 'You have the highest level already.' : `Level ${level + 1} needs ${needs - have} more XP.`);
       button.hidden = !can;
       const over = { x: near.x, y: OVER, z: near.z };

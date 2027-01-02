@@ -1,9 +1,10 @@
-// The small menu that Escape opens once nothing else is left to close: how loud the sound and the music are, how large the interface is, how finely the picture is drawn, full screen, and a list of the keys, and the way out to the main menu. There is a small round button for it below the map too.
+// The small menu that Escape opens once nothing else is left to close: how loud the sound and the music are, how large the interface is, how finely the picture is drawn, names over friends, full screen, and a list of the keys, and the way out to the main menu. There is a small round button for it below the map too.
 // In a world of one's own also how hard fights are, and in the alpha whether play is recorded. It holds nothing else on purpose. Whoever plays alone has the world stand still behind it. A world with others goes on, and you can still walk.
 import { KEY } from '../keys';
 import { DEV, side } from './features/screen';
 import { hiddenSwitch } from './dev-mode';
 import { kept } from './pane';
+import { nameTags } from '../name-tags';
 import { sizable } from './sizable';
 import type { Difficulty } from '../../rules/features/difficulty';
 import type { Pick } from '../quality';
@@ -104,6 +105,7 @@ export class Menu {
     this.loudness(card, 'Music', music, musicVolume);
     this.steps(card, 'Interface size', () => `${sizeNow()}%`, ['Smaller', 'Larger'], way => resize(sizeNow() + way * SIZE.step));
     if (quality) this.row(card, 'Picture', ([['Low', 'low'], ['Normal', 'normal'], ['Auto', 'auto']] as const).map(([text, pick]) => [text, () => { quality.pick = pick; }, () => quality.pick === pick]));
+    this.row(card, 'Names over friends', [['Off', () => { nameTags.on = false; }, () => !nameTags.on], ['On', () => { nameTags.on = true; }, () => nameTags.on]]);
     if (document.fullscreenEnabled) {
       const full = () => document.fullscreenElement !== null;
       this.row(card, 'Full screen', [['Off', () => { if (full()) void fullScreen(false); }, () => !full()], ['On', () => { if (!full()) void fullScreen(true); }, full]]);
