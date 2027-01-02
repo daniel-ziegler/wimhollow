@@ -2,7 +2,7 @@
 import type { Adventure, Note } from '../adventure';
 import { BANNER, GATHERING, GROWING, isCloth, isPower, LEAPING, leapTo, POWER_INFO, POWERS, RUSHING, VANISHING, type Cloth, type Power } from '../powers';
 import { STEP_MS } from '../config';
-import { itemInfo, powerIn, type ItemId } from '../items';
+import { energyIn, itemInfo, powerIn, type ItemId } from '../items';
 import { NEW, patchOf, readPlaced, type Read } from '../new-board';
 import { PIECES, type Element, type PieceInfo } from '../patchwork';
 import { type Gift, plus } from '../shared-gifts';
@@ -14,6 +14,7 @@ import { buildOf, FOR_NOW, USED, used, type Build, type SlotBuild } from './buil
 import { HIDDEN } from './chatting';
 import { AMBUSH, attackOf, enemiesNear, heal, healthOf, HURTS, isDown, keepSafe, KILLED, LEFTS, rearm, STRUCK, toss, zap } from './combat';
 import type { Feature } from './feature';
+import { hasUsed } from './first-energy';
 import { wornBy } from './gear';
 import { endOf } from './kinds/thrown';
 import { besideOf, giveTo } from './gifts';
@@ -105,6 +106,8 @@ const LATER: ReadonlySet<Power> = new Set<Power>(['gather', 'leap', 'giant']);
 /** What a press does. Where it has landed already, the patches go off right away: around the banner, or around you. */
 function press(adventure: Adventure, player: Player, aim: Aim, power: Power) {
   DOES[power](adventure, player, aim);
+  // The sign that says what Shift does goes once they have pressed it.
+  const kind = energyIn(wornBy(adventure, player).pendant); if (kind) hasUsed(adventure, player, kind);
   if (!LATER.has(power)) sets(adventure, player, power === 'banner' ? flagsIn(adventure).at(-1)! : player);
   return true;
 }
