@@ -8,7 +8,7 @@
 #new-board button[aria-pressed='true'] { background: #fffdf5; box-shadow: inset 0 0 0 2px #2f7f83; }
 #new-board button:hover, #new-board-open:hover { filter: brightness(1.07); }
 #new-board-open { pointer-events: auto; position: fixed; right: 1.4rem; top: 7.5rem; z-index: 12; min-width: 5.5rem; }
-#new-board .says { box-sizing: border-box; min-height: 2.7em; margin: 0; display: grid; place-items: center; text-align: center; font: 700 .95rem/1.33 Nunito, sans-serif; }
+#new-board .says { box-sizing: border-box; min-height: 4em; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font: 700 .95rem/1.33 Nunito, sans-serif; }
 #new-board .room { flex: 1; min-height: 0; }
 #new-board svg { display: block; width: 100%; height: 100%; touch-action: none; overflow: visible; cursor: default; }
 #new-board .piece { cursor: grab; }

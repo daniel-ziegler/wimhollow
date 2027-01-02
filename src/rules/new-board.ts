@@ -2,6 +2,7 @@
 // 1. A patch helps whatever its open sides touch, gear and patches alike. Which sides are open is in open-sides.ts.
 // 2. Some patches go off: with the Finisher and the right click if they touch the weapon, with Shift if they touch the pendant, and with the dash if they touch the boots. Each one that goes off sets off those that it touches, a bit weaker with each step away from the gear (STEP).
 // 3. A patch is a bug, a bird or a plant, or none of them, and it can have an element. An element patch gives its element to all that it touches, and that isn't passed on.
+//    So does everything else that a patch gives: how strong a piece is counts for its hits, for what it sets off if it has none of its own, and for the health of a heart.
 // 4. With two elements, a piece has both and they take turns: one hit or one time that it goes off is the first, the next is the second. So each comes half as often, and nothing else has to be known about it.
 import type { Bend } from './elementals';
 import type { ItemId, WearSlot } from './items';
@@ -10,15 +11,16 @@ import { wornIn, type Element, type Placed } from './patchwork';
 import { SPIRIT } from './spirit';
 import { useTricks } from './element-tricks';
 
-export const NEW = { on: false };
+/** hearts: the page has all kinds of hearts to try, and more patches that look for a type. */
+export const NEW = { on: false, hearts: false };
 /** Call it once, before the world starts. */
-export function useNewBoard() { NEW.on = true; SPIRIT.free = true; useTricks(); }
+export function useNewBoard(hearts = false) { NEW.on = true; NEW.hearts = hearts; SPIRIT.free = true; useTricks(); }
 
 export type Kind = 'bug' | 'bird' | 'plant';
 /** What a patch does when it goes off. */
 export type Does = 'bursts' | 'heals' | 'plates' | 'dives';
 /** What it does for what it touches, as a part. */
-export type Much = 'stronger' | 'quicker' | 'crits' | 'steals';
+export type Much = 'stronger' | 'quicker' | 'crits' | 'steals' | 'wider';
 export interface PatchInfo {
   readonly kind?: Kind;
   /** It gives this to all that it touches. */ readonly gives?: Element;
@@ -27,6 +29,12 @@ export interface PatchInfo {
   readonly helps?: { readonly what: Much; /** Without anything else. */ readonly plain: number; /** For each patch of this kind that it touches, or of this element in its area. */ readonly each: number; readonly of: Kind | Element; /** How many squares its area reaches. Without it, only what it touches counts. */ readonly area?: number };
   /** Fire can have so many more stacks for each Fire patch that it touches. */ readonly holds?: number;
   /** It repeats what is at its open side, and so strong. */ readonly repeats?: number;
+  /** A heart: so much more health, and what else it does. */ readonly health?: number;
+  /** So much health comes back each second, and to friends this near too. */ readonly mends?: number; readonly near?: number;
+  /** Whoever hits you gets so many stacks of its element. */ readonly stings?: number;
+  /** Everything that touches it is weaker by this part. */ readonly weighs?: number;
+  /** All your damage is higher by the first part, and all that you take by the second. */ readonly rages?: readonly [deals: number, takes: number];
+  /** All your damage is higher by this part when you have no health left, and by less the more you have. */ readonly grim?: number;
 }
 /** Everything that is no gear. A new patch is one line here, its sides in open-sides.ts, and words if it does something new. */
 export const PATCHES = {
@@ -40,6 +48,15 @@ export const PATCHES = {
   turtle: { does: 'plates' },
   crow_feather: { kind: 'bird', own: 'shadow', does: 'dives' },
   echo_shell: { repeats: 0.5 },
+  bird_bath: { helps: { what: 'stronger', plain: 0, each: 0.1, of: 'bird', area: 2 } },
+  star_lantern: { helps: { what: 'wider', plain: 0, each: 0.2, of: 'radiance', area: 2 } },
+  cloth_heart: { health: 40 },
+  clover_heart: { kind: 'plant', health: 20, mends: 1 },
+  firefly_heart: { kind: 'bug', own: 'fire', health: 25, stings: 3 },
+  dove_heart: { kind: 'bird', own: 'radiance', health: 25, mends: 0.8, near: 6 },
+  heavy_heart: { kind: 'bug', own: 'shadow', health: 65, weighs: 0.3 },
+  thorn_heart: { kind: 'plant', own: 'fire', health: 55, rages: [0.12, 0.15] },
+  raven_heart: { kind: 'bird', own: 'shadow', health: 20, grim: 0.35 },
   fire_patch: { gives: 'fire' }, shadow_patch: { gives: 'shadow' }, radiance_patch: { gives: 'radiance' },
 } as const satisfies { readonly [I in SidedId]?: PatchInfo };
 export type PatchId = keyof typeof PATCHES;
@@ -69,10 +86,12 @@ export interface Read {
   /** What each is sewn to. */ readonly sewn: readonly (readonly number[])[];
   /** What each has, at most one of its own. With several they take turns. */ readonly elements: readonly (readonly Element[])[];
   /** What patches do for each. */ readonly helped: readonly Readonly<Record<Much, number>>[];
+  /** How strong each is, 1 without any help. What makes it stronger adds up, and each thing that makes it weaker takes its part of the rest, so nothing ever gets to zero. */ readonly strength: readonly number[];
   /** What each patch of `helps` comes to right now. */ readonly much: readonly number[];
   /** All that goes off with each piece of gear, the nearest first. */ readonly sets: Readonly<Partial<Record<WearSlot, readonly Goes[]>>>;
   /** Where each piece of gear lies. */ readonly gear: Readonly<Partial<Record<WearSlot, number>>>;
   /** So many more stacks of Fire. */ readonly holds: number;
+  /** What all hearts together bring. */ readonly health: number;
   /** Echo Shells, and what each repeats. */ readonly shells: readonly { readonly at: number; readonly of: number }[];
 }
 /** How many squares lie between two pieces, as steps. */
@@ -87,8 +106,8 @@ export function readBoard(pieces: readonly Lying[]): Read {
   for (const t of touches(pieces)) if (t.sewn) { near[t.from]!.add(t.to); near[t.to]!.add(t.from); }
   const sewn = near.map(s => [...s]), infos = pieces.map(p => patchOf(p.id));
   const elements = pieces.map((_, i) => { const own = infos[i]?.gives ?? infos[i]?.own; return [...new Set([...(own ? [own] : []), ...(infos[i]?.gives ? [] : sewn[i]!.flatMap(j => infos[j]?.gives ?? []))])]; });
-  const read = { pieces, sewn, elements }, helped = pieces.map(() => ({ stronger: 0, quicker: 0, crits: 0, steals: 0 }));
-  const much = infos.map((info, i) => { const h = info?.helps; return h ? h.plain + (h.each && h.each * countOf(read, i, h.of, h.area)) : 0; });
+  const read = { pieces, sewn, elements }, helped = pieces.map(() => ({ stronger: 0, quicker: 0, crits: 0, steals: 0, wider: 0 })), light = sewn.map(near => near.reduce((n, j) => n * (1 - (infos[j]?.weighs ?? 0)), 1));
+  const much = infos.map((info, i) => { const h = info?.helps; return h ? (h.plain + (h.each && h.each * countOf(read, i, h.of, h.area))) * light[i]! : 0; });
   infos.forEach((info, i) => { if (info?.helps) for (const j of sewn[i]!) helped[j]![info.helps.what] += much[i]!; });
   pieces.forEach((p, i) => {
     const slot = infos[i] ? null : slotOf(p.id); if (!slot) return;
@@ -97,9 +116,10 @@ export function readBoard(pieces: readonly Lying[]): Read {
     for (let step = 0; edge.length; step++) { edge = edge.flatMap(from => sewn[from]!.filter(j => { if (!infos[j]?.does || met.has(j)) return false; met.add(j); list.push({ at: j, step }); return true; })); }
     sets[slot] = list;
   });
-  const holds = infos.reduce((sum, info, i) => sum + (info?.holds ? info.holds * countOf(read, i, 'fire') : 0), 0);
+  const holds = infos.reduce((sum, info, i) => sum + (info?.holds ? info.holds * countOf(read, i, 'fire') * light[i]! : 0), 0);
   const shells = infos.flatMap((info, i) => (info?.repeats ? sewn[i]!.filter(j => !infos[j] || infos[j]!.does).map(of => ({ at: i, of })) : []));
-  return { pieces, sewn, elements, helped, much, sets, gear, holds: Math.round(holds), shells };
+  const strength = helped.map((h, i) => (1 + h.stronger) * light[i]!), health = Math.round(infos.reduce((sum, info, i) => sum + (info?.health ?? 0) * strength[i]!, 0));
+  return { pieces, sewn, elements, helped, strength, much, sets, gear, holds: Math.round(holds), health, shells };
 }
 /** The same object for the same board, as it is asked for with every hit. */
 const known = new WeakMap<readonly Placed[], Read>();
@@ -113,6 +133,9 @@ export const bendsOf = ({ holds }: Read, most: number): Bend[] => (holds ? [{ on
 
 /** Everything there is to lay, besides gear. */
 export const SUPPLY: readonly PatchId[] = ['fire_patch', 'fire_patch', 'shadow_patch', 'shadow_patch', 'radiance_patch', 'firecracker', 'firecracker', 'healing_patch', 'crow_feather', 'turtle', 'echo_shell', 'black_cat', 'candle', 'ladybird', 'queen_bee', 'mosquito'];
+/** And for the page with the hearts, which are first, so that they lie side by side on the table. */
+export const ALL_HEARTS: readonly PatchId[] = ['cloth_heart', 'clover_heart', 'firefly_heart', 'dove_heart', 'heavy_heart', 'thorn_heart', 'raven_heart'];
+export const supply = (): readonly PatchId[] => (NEW.hearts ? [...ALL_HEARTS, 'bird_bath', 'star_lantern', 'crow_feather', ...SUPPLY] : SUPPLY);
 export type Arm = 'moonsliver' | 'cloud_staff' | 'silver_shield';
 export type Role = 'damage' | 'tank' | 'support';
 type Rows = readonly (readonly [ItemId, number, number, number])[];
@@ -142,15 +165,18 @@ export function worksAt(read: Read, at: number): boolean {
   const goes = (i: number) => Object.values(read.sets).some(list => list.some(g => g.at === i)), isGear = (i: number, ...slots: WearSlot[]) => slots.some(slot => read.gear[slot] === i);
   if (info.does) return goes(at);
   if (info.gives) return near.some(i => isGear(i, 'weapon', 'pendant', 'boots') || goes(i) || read.pieces[i]!.id === 'candle');
+  if (info.health) return true;
   if (info.holds) return countOf(read, at, 'fire') > 0;
   if (info.repeats) return read.shells.some(s => s.at === at && (isGear(s.of, 'weapon', 'boots') || isGear(s.of, 'pendant') && !!read.sets.pendant?.length || goes(s.of)));
   const { what } = info.helps!;
   return read.much[at]! > 0 && near.some(i => helpsAt(read, what, i));
 }
-/** Whether this piece can use that kind of help. Boots hit only with an element, which makes a ring where a dash ends. */
+/** Whether this piece can use that kind of help. Boots and pendants have no hits of their own, so what they set off gets stronger. With an element they also make a ring. */
 export function helpsAt(read: Read, what: Much, at: number): boolean {
-  const does = patchOf(read.pieces[at]!.id)?.does, slot = (Object.keys(read.gear) as WearSlot[]).find(s => read.gear[s] === at);
+  const info = patchOf(read.pieces[at]!.id), does = info?.does, slot = (Object.keys(read.gear) as WearSlot[]).find(s => read.gear[s] === at), colored = !!read.elements[at]!.length;
   if (what === 'quicker') return !!slot;
-  if (slot) return slot === 'weapon' || what === 'stronger' && slot === 'boots' && !!read.elements[at]!.length;
-  return !!does && (what !== 'steals' || does === 'bursts' || does === 'dives') && Object.values(read.sets).some(list => list.some(g => g.at === at));
+  if (slot === 'weapon') return true;
+  if (slot) return what === 'stronger' && (colored || !!read.sets[slot]?.length) || what === 'wider' && colored;
+  if (info?.health) return what === 'stronger' || what === 'wider' && !!info.near;
+  return !!does && (what !== 'steals' || does === 'bursts' || does === 'dives') && (what !== 'wider' || does === 'bursts' || does === 'heals' && colored) && Object.values(read.sets).some(list => list.some(g => g.at === at));
 }

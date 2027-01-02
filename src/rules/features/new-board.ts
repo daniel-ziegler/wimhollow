@@ -11,12 +11,12 @@ import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import { showSweeps } from './buckle';
 import { FOR_NOW, USED, type Build } from './build';
-import { enemiesNear, harm, HURTS, impsIn, isDown, isWeapon, STRUCK, SWUNG, WEAPONS, weaponOf, type Struck, type Weapon } from './combat';
+import { enemiesNear, harm, healthOf, HURTS, impsIn, isDown, isWeapon, STRUCK, SWUNG, WEAPONS, weaponOf, type Struck, type Weapon } from './combat';
 import { strike } from './echoes';
 import { addAll, hurtNear } from './elements';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
-import { glowOf } from './glow';
+import { BRIGHTER, glowOf } from './glow';
 import { heal, HEALED, WAVED } from './healing';
 import type { WispNews } from './healing-wisp';
 import { CRITS } from './keen';
@@ -28,8 +28,8 @@ import type { ToughNews } from './tough';
 export type Act = 'finisher' | 'right' | 'shift' | 'dash';
 /** per: an action that people can do every so many seconds counts as one whole. shift: the wait of every pendant here, in milliseconds.
  * apart: until the next patch goes off, and again: until a shell repeats one. sees: how far a crow sees. burst, lands: how far a Seed Pod and a pendant with an element reach. puts: so many stacks for a whole action.
- * fades: a plate loses half of what it takes in this time. flies: a healing light is on its way for so long. back: what somebody throws is back by then. pays: what the Mosquito drinks comes this often, so that it is one number and not ten. */
-export const TIMES = { per: 4, shift: 8000, apart: 130, again: 260, sees: 9, burst: 2.6, lands: 2.6, puts: 1, fades: 5000, flies: 450, back: 4000, pays: 500 };
+ * fades: a plate loses half of what it takes in this time. flies: a healing light is on its way for so long. back: what somebody throws is back by then. pays: what the Mosquito drinks comes this often, so that it is one number and not ten, and mends: how often hearts heal. */
+export const TIMES = { per: 4, shift: 8000, apart: 130, again: 260, sees: 9, burst: 2.6, lands: 2.6, puts: 1, fades: 5000, flies: 450, back: 4000, pays: 500, mends: 2000 };
 /** How many seconds there are between two of these with this gear, for somebody who does only that whenever they can. A faster weapon doesn't change it, so what makes it faster brings more. */
 export function secondsOf(act: Act, weapon: ItemId | null, boots: ItemId | null): number {
   if (act === 'shift') return TIMES.shift / 1000;
@@ -44,11 +44,11 @@ export const partOf = (act: Act, weapon: ItemId | null, boots: ItemId | null): n
 export interface NewBoardNews { went: number[] }
 
 interface Spot { x: number; z: number }
-interface Mine { /** What a plate still takes, and when that was counted. */ plate: number; at: number; element: Element | null; told: number; /** Health that the Mosquito drank. */ drunk: number; paysAt: number; /** Whose turn it is where there are two elements, and parts of a stack that wait for the rest. */ turns: Map<string, number>; rest: Map<string, number>; /** Blows and healing that an Echo Shell repeats in the next step. */ hit: Struck[]; healed: { friend: Player; much: number }[]; lastHit: number; /** Until when the next Finisher that the game tells of is really a right click: what the Silver Sword and the shields throw counts as one elsewhere. */ thrown: number }
+interface Mine { /** What a plate still takes, and when that was counted. */ plate: number; at: number; element: Element | null; told: number; /** Health that the Mosquito drank. */ drunk: number; paysAt: number; /** Whose turn it is where there are two elements, and parts of a stack that wait for the rest. */ turns: Map<string, number>; rest: Map<string, number>; /** Blows and healing that an Echo Shell repeats in the next step. */ hit: Struck[]; healed: { friend: Player; much: number }[]; lastHit: number; mendsAt: number; /** Until when the next Finisher that the game tells of is really a right click: what the Silver Sword and the shields throw counts as one elsewhere. */ thrown: number }
 interface Due { at: number; player: Player; run: () => void }
 const worlds = new WeakMap<Adventure, { due: Due[]; people: Map<Player, Mine> }>();
 const worldOf = (adventure: Adventure) => worlds.get(adventure) ?? worlds.set(adventure, { due: [], people: new Map() }).get(adventure)!;
-const mineOf = (adventure: Adventure, player: Player): Mine => { const { people } = worldOf(adventure); return people.get(player) ?? people.set(player, { plate: 0, at: 0, element: null, told: 0, drunk: 0, paysAt: 0, turns: new Map(), rest: new Map(), hit: [], healed: [], lastHit: 0, thrown: 0 }).get(player)!; };
+const mineOf = (adventure: Adventure, player: Player): Mine => { const { people } = worldOf(adventure); return people.get(player) ?? people.set(player, { plate: 0, at: 0, element: null, told: 0, drunk: 0, paysAt: 0, turns: new Map(), rest: new Map(), hit: [], healed: [], lastHit: 0, mendsAt: 0, thrown: 0 }).get(player)!; };
 const later = (adventure: Adventure, player: Player, ms: number, run: () => void) => { worldOf(adventure).due.push({ at: adventure.now + ms, player, run }); };
 const readOf = (adventure: Adventure, player: Player): Read => readPlaced(boardOf(adventure, player).pieces);
 
@@ -76,9 +76,9 @@ function go(adventure: Adventure, player: Player, at: number, power: number, spo
   const read = readOf(adventure, player), p = read.pieces[at], info = p && patchOf(p.id);
   // Whoever changes their patchwork ends what was on its way.
   if (!info?.does || read.pieces !== left || !adventure.players.has(player.id) || isDown(adventure, player)) return;
-  const mine = mineOf(adventure, player), { stronger, crits, steals } = read.helped[at]!, element = turnOf(mine, `p${at}`, read.elements[at]!), key = `p${at}`, here = spot ?? { x: player.x, z: player.z };
+  const mine = mineOf(adventure, player), { crits, steals, wider } = read.helped[at]!, element = turnOf(mine, `p${at}`, read.elements[at]!), key = `p${at}`, here = spot ?? { x: player.x, z: player.z };
   // A chance above 1 is one sure critical hit and the rest of it for another.
-  const lucky = Math.floor(crits) + (adventure.random() < crits % 1 ? 1 : 0), much = POWER[info.does] * power * (1 + stronger) * (1 + lucky), star = (who: Spot) => { if (lucky) adventure.news('keen', { crit: [round(who.x), round(who.z)] }, player); };
+  const lucky = Math.floor(crits) + (adventure.random() < crits % 1 ? 1 : 0), much = POWER[info.does] * power * read.strength[at]! * (1 + lucky), star = (who: Spot) => { if (lucky) adventure.news('keen', { crit: [round(who.x), round(who.z)] }, player); };
   adventure.news('newBoard', { went: [at] } satisfies NewBoardNews as unknown as Note, player);
   const hits = (found: readonly Struck['who'][], reach: number, where: Spot, pops: boolean) => dealsAs('patch', () => {
     const damage = round(much * glowOf(adventure, player)), dir = Math.atan2(where.x - player.x, where.z - player.z) || player.facing;
@@ -87,7 +87,8 @@ function go(adventure: Adventure, player: Player, at: number, power: number, spo
     mine.drunk += damage * found.length * steals;
     put(adventure, player, key, element, found, damage, power * TIMES.puts);
   });
-  if (info.does === 'bursts') hits(enemiesNear(adventure, here, TIMES.burst), TIMES.burst, here, true);
+  const reach = TIMES.burst * (1 + wider);
+  if (info.does === 'bursts') hits(enemiesNear(adventure, here, reach), reach, here, true);
   else if (info.does === 'dives') { const [to] = enemiesNear(adventure, here, TIMES.sees); if (to) hits([to], 1.1, { x: to.x, z: to.z }, false); }
   else if (info.does === 'plates') { plateOf(adventure, mine); mine.plate += much; mine.element = element; tellPlate(adventure, player, mine); }
   else {
@@ -97,8 +98,8 @@ function go(adventure: Adventure, player: Player, at: number, power: number, spo
       if (!adventure.players.has(to.id) || isDown(adventure, to)) return;
       heal(adventure, player, to, round(much), 'balm', null);
       if (!element) return;
-      const found = enemiesNear(adventure, to, TIMES.burst);
-      showSweeps(adventure, { by: player.id, x: round(to.x), z: round(to.z), dir: to.facing, reach: TIMES.burst, arc: Math.PI, heals: true }, [element]);
+      const found = enemiesNear(adventure, to, reach);
+      showSweeps(adventure, { by: player.id, x: round(to.x), z: round(to.z), dir: to.facing, reach, arc: Math.PI, heals: true }, [element]);
       put(adventure, player, key, element, found, much, power * TIMES.puts);
     });
   }
@@ -116,7 +117,7 @@ function setOff(adventure: Adventure, player: Player, list: readonly Goes[], pow
 const shellsAt = (read: Read, slot: 'weapon' | 'boots' | 'pendant') => read.shells.filter(s => s.of === read.gear[slot]).map(s => ({ at: s.at, part: patchOf(read.pieces[s.at]!.id)!.repeats! }));
 function act(adventure: Adventure, player: Player, what: Act, spot: Spot | null = null) {
   if (isDown(adventure, player)) return;
-  const read = readOf(adventure, player), slot = what === 'shift' ? 'pendant' : what === 'dash' ? 'boots' : 'weapon', worn = wornBy(adventure, player), part = partOf(what, worn.weapon ?? null, worn.boots ?? null), list = read.sets[slot] ?? [];
+  const read = readOf(adventure, player), slot = what === 'shift' ? 'pendant' : what === 'dash' ? 'boots' : 'weapon', worn = wornBy(adventure, player), at = read.gear[slot], /** The weapon is strong by its own hits, and the others by what they set off. */ part = partOf(what, worn.weapon ?? null, worn.boots ?? null) * (slot === 'weapon' || at === undefined ? 1 : read.strength[at]!), list = read.sets[slot] ?? [];
   setOff(adventure, player, list, part, spot);
   if (slot === 'weapon') return;
   for (const shell of shellsAt(read, slot)) {
@@ -128,14 +129,14 @@ function act(adventure: Adventure, player: Player, what: Act, spot: Spot | null 
 /** What Shift does wherever it lands: it sets off once all that the pendant's patches trigger, at that spot, and the pendant's element comes to everyone around it. A pendant with an ability of its own calls this when that lands. Until there are any, Shift does it where you stand. */
 export function landedAt(adventure: Adventure, player: Player, spot: Spot) {
   if (!NEW.on) return;
-  const read = readOf(adventure, player), at = read.gear.pendant, elements = at === undefined ? [] : read.elements[at]!, element = turnOf(mineOf(adventure, player), 'pendant', elements);
-  showSweeps(adventure, { by: player.id, x: round(spot.x), z: round(spot.z), dir: player.facing, reach: TIMES.lands, arc: Math.PI, heals: true, rings: true }, element ? [element] : []);
-  put(adventure, player, 'pendant', element, enemiesNear(adventure, spot, TIMES.lands), POWER.bursts, partOf('shift', null, null) * TIMES.puts);
+  const read = readOf(adventure, player), at = read.gear.pendant, elements = at === undefined ? [] : read.elements[at]!, element = turnOf(mineOf(adventure, player), 'pendant', elements), reach = TIMES.lands * (1 + (at === undefined ? 0 : read.helped[at]!.wider)), power = at === undefined ? 1 : read.strength[at]!;
+  showSweeps(adventure, { by: player.id, x: round(spot.x), z: round(spot.z), dir: player.facing, reach, arc: Math.PI, heals: true, rings: true }, element ? [element] : []);
+  put(adventure, player, 'pendant', element, enemiesNear(adventure, spot, reach), POWER.bursts * power, partOf('shift', null, null) * power * TIMES.puts);
   act(adventure, player, 'shift', { x: spot.x, z: spot.z });
 }
 /** Call it once, before the world starts. It can't be taken back on that page. */
-export function startNewBoard() {
-  useNewBoard();
+export function startNewBoard(hearts = false) {
+  useNewBoard(hearts);
   for (const kind of Object.keys(RELEASES) as Energy[]) {
     Object.assign(RELEASES[kind], { name: 'Shift', wait: TIMES.shift, costs: 0 });
     (ABILITIES as Record<string, Ability>)[`${kind}_pendant`] = { get wait() { return RELEASES[kind].wait; }, use: (adventure, player) => { landedAt(adventure, player, player); return true; } };
@@ -163,6 +164,30 @@ const nextTurn = (adventure: Adventure, player: Player, slot: string) => { const
 SWUNG.push((adventure, { player }) => { if (NEW.on) nextTurn(adventure, player, 'weapon'); });
 WAVED.push((adventure, { player }) => { if (NEW.on) nextTurn(adventure, player, 'weapon'); });
 USED.push((adventure, player, slot) => { if (NEW.on && slot === 'boots') nextTurn(adventure, player, 'boots'); });
+
+/** What the hearts of somebody do, each as strong as it is right now. */
+const heartsOf = (read: Read) => read.pieces.flatMap((p, at) => { const info = patchOf(p.id); return info?.health ? [{ at, info, strength: read.strength[at]! }] : []; });
+BRIGHTER.push((adventure, player) => {
+  if (!NEW.on) return 0;
+  const read = readOf(adventure, player); if (!read.health) return 0;
+  const { health, most } = healthOf(adventure, player), gone = Math.max(0, 1 - health / most);
+  return heartsOf(read).reduce((sum, { info, strength }) => sum + ((info.rages?.[0] ?? 0) + (info.grim ?? 0) * gone) * strength, 0);
+});
+// Before the plates, so that they stop what would really come.
+HURTS.push((adventure, player, damage, foe) => {
+  if (!NEW.on || damage <= 0) return damage;
+  const read = readOf(adventure, player), hearts = read.health ? heartsOf(read) : [], who = foe === undefined ? undefined : impsIn(adventure).get(foe);
+  for (const { at, info, strength } of hearts) if (info.stings && who) { put(adventure, player, `p${at}`, turnOf(mineOf(adventure, player), `p${at}`, read.elements[at]!), [who], POWER.bursts, info.stings * strength); adventure.news('newBoard', { went: [at] } satisfies NewBoardNews as unknown as Note, player); }
+  return round(damage * (1 + hearts.reduce((sum, { info }) => sum + (info.rages?.[1] ?? 0), 0)));
+});
+/** Hearts that heal. They do it every so often and not all the time, so that each is a number that people can read. */
+function mend(adventure: Adventure, player: Player) {
+  const read = readOf(adventure, player); if (!read.health || isDown(adventure, player)) return;
+  for (const { at, info, strength } of heartsOf(read)) if (info.mends) for (const to of info.near ? adventure.players.values() : [player]) {
+    if (isDown(adventure, to) || Math.hypot(to.x - player.x, to.z - player.z) > (info.near ?? 0) * (1 + read.helped[at]!.wider)) continue;
+    const { health, most } = healthOf(adventure, to); if (health < most) heal(adventure, player, to, info.mends * strength * TIMES.mends / 1000, 'balm', null);
+  }
+}
 
 const helpOf = (read: Read, slot: 'weapon') => (read.gear[slot] === undefined ? null : read.helped[read.gear[slot]!]!);
 STRUCK.push((adventure, struck) => {
@@ -206,6 +231,7 @@ export const newBoard: Feature = {
   step(adventure) {
     if (!NEW.on) return;
     const world = worldOf(adventure);
+    for (const player of adventure.players.values()) { const mine = mineOf(adventure, player); if (adventure.now >= mine.mendsAt) { mine.mendsAt = adventure.now + TIMES.mends; mend(adventure, player); } }
     for (const [player, mine] of world.people) {
       if (mine.hit.length || mine.healed.length) echo(adventure, player, mine);
       if (mine.plate) { plateOf(adventure, mine); tellPlate(adventure, player, mine); }

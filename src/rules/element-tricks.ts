@@ -1,6 +1,6 @@
 // On trial in the lab (/?test=rest&item=shadow-burst): another simple base for an element, to swap in and out with a tap: one for Shadow, one for Radiance and one for Fire. Each only changes how your damage lands, whatever dealt it.
 // Shadow: every hit with Shadow puts one stack on your target alone. There is no maximum, and a fifth of them fades each second. Your shadow stands there and copies your hits on that enemy, harder with each stack. So whoever stacks fast and then hits hard gets the most.
-// Radiance: every hit puts Glow on everyone it meets, without a maximum. Hitting somebody who glows lets light burst around them, which is as strong as all the Glow on everyone it touches, and gives you and friends in it a buff for a few seconds. Your weapon picks that one, and the patches that touch your Radiance patch give friends a part of what they do.
+// Radiance: every hit puts Glow on everyone it meets, without a maximum. Hitting somebody who glows lets light burst around them, which is as strong as all the Glow that you put on everyone it touches, and gives you and friends in it a buff for a few seconds. Your weapon picks that one, and the patches that touch your Radiance patch give friends a part of what they do.
 // Fire: as in the game, with room for more stacks that run out sooner. Every hit puts one on, also with a lesser patch on the weapon. So it is about getting everyone to the most there can be and keeping them there.
 // What they do is in features/tricks.ts. `isBase` says whether it is on.
 import type { ItemId } from './items';
@@ -16,11 +16,11 @@ export const harder = (many: number) => 1 + GLOOM.grows * many;
 
 /** part: how much of the hit the light does for each Glow in it, and reach: how far it goes, in tiles. fades, ends: as in GLOOM, for the Glow on an enemy. after: the light waits so long for all enemies that one swing comes to, in milliseconds, so that a swing makes one light and not one for each of them. lasts: the buff. shares: the part of what a patch does that friends get, and keeps: that you get. shows: as in GLOOM. */
 export const GLARE = { part: 0.009, reach: 3, fades: 0.1, ends: 0.1, after: 130, lasts: 4000, shares: 1 / 3, keeps: 0.1, shows: 20 };
-const harderBlows: Gift = { stronger: 0.12 }, faster: Gift = { quicker: 0.12 }, sharper: Gift = { crits: 0.12 }, mending: Gift = { heals: 2 };
-const OF_WEAPONS: { readonly [I in ItemId]?: Gift } = { harvest_sickle: faster, nightglass_daggers: faster, willow_bow: sharper, ramhorn_bow: sharper, emberwood_greatbow: sharper, bloom_staff: mending, cloud_staff: mending, moonwood_lantern: mending, acorn_shield: { guards: 0.12 } };
+const harderBlows: Gift = { stronger: 0.06 }, faster: Gift = { quicker: 0.06 }, sharper: Gift = { crits: 0.06 }, mending: Gift = { heals: 1 };
+const OF_WEAPONS: { readonly [I in ItemId]?: Gift } = { harvest_sickle: faster, nightglass_daggers: faster, willow_bow: sharper, ramhorn_bow: sharper, emberwood_greatbow: sharper, bloom_staff: mending, cloud_staff: mending, moonwood_lantern: mending, acorn_shield: { guards: 0.06 } };
 export const giftOf = (weapon: ItemId): Gift => OF_WEAPONS[weapon] ?? harderBlows;
 /** most, lasts and rate: as in ELEMENTALS, where rate is what each stack does in a second. share: the same as a part of the hit, with TRICKS.share. each: how long the next stack stays once time is up, in milliseconds, with TRICKS.drops. spills: a hit on somebody who is full does this part of what one more stack would do in all that time, at once. */
-export const BLAZE = { most: 10, lasts: 4000, rate: 0.65, share: 0.045, each: 200, spills: 0.4 };
+export const BLAZE = { most: 10, lasts: 4000, rate: 0.8, share: 0.055, each: 200, spills: 0.4 };
 
 type Rows = readonly (readonly [ItemId, number, number, number])[];
 export type Arm = 'moonsliver' | 'harvest_sickle' | 'bellringer';

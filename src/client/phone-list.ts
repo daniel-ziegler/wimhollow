@@ -12,6 +12,7 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
   'element-bases': 'Pick an element at the left, then one of its three forms. Which form of each do you want to keep playing?',
   'area-patches': 'Hold the big sword button: your Finisher throws one flame. Then tap Menus, then Patchwork, and bring more Fire into the Candle’s area, until five fly at once.',
   'patch-ideas': 'Tap Menus, then Patchwork, and move things until the layout points at the top go up. Then close it and land Finishers to feel the difference.',
+  'new-hearts': 'Tap “Patchwork”, drag a heart from the top row of the table onto the board, fight, and swap it for another. Tap one to read what it does there. Which do you want, and did you care where it lay?',
   'new-board': 'Fight, then tap “Patchwork”, move a few patches and fight again. Tap one to read what it does right now, and again to turn it. Did moving them change how you fight?',
   'open-sides': 'Drag the Quick Feather so that it speeds up your sword and slows down your boots, and tap it to turn it. Could you tell which sides connect before you tried?',
   'middle-hearts': 'Land a Finisher and watch the heart beat and the bells ring around you. Then tap Menus and Patchwork, and move both: the more goes off beside them, the more they do. In a corner they hardly help.',
