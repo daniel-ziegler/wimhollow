@@ -51,9 +51,13 @@ export function playedOn(world: WorldName, land: LandName) { try { localStorage.
 export function wasIn(world: WorldName): boolean { try { return localStorage.getItem(LAST + world) !== null; } catch { return false; } }
 function lastLand(world: WorldName): LandName { try { const last = localStorage.getItem(LAST + world); if (isLandName(last) && document.querySelector(`meta[name="land-${last}"]`)) return last; } catch { /* private browsing */ } return WORLDS[world]; }
 
+/** A browser asks for the script of a worker after everything else, so the trees only began to grow once the whole land was there. Asked for by the page first, it has them already when the worker wants them. */
+function helpersAhead() { for (const file of document.querySelector<HTMLMetaElement>('meta[name="helpers"]')?.content.split(' ') ?? []) void fetch(file).then(answer => answer.arrayBuffer()).catch(() => { /* The worker asks for it again. */ }); }
+
 /** Asks for the files of this world. Call it early, because they arrive while the page is busy with the rest. */
 export async function madeAhead(world: WorldName, /** Whether a new world begins in this page. */ begins: boolean, /** Whether it may be one that this browser was in before. */ again = false): Promise<MadeAhead> {
   const name = again ? lastLand(world) : WORLDS[world], at = (what: string) => document.querySelector<HTMLMetaElement>(`meta[name="${what}"]`)?.content, land = at(`land-${name}`), fresh = begins ? at(`new-${world}`) : undefined;
+  helpersAhead();
   const or = <T>(file: string | undefined, read: (bytes: ArrayBuffer) => T) => (file ? unpacked(file).then(read).catch((error: unknown) => { console.warn('What was made ahead was no use, so it is made here', error); return null; }) : null);
   const [map, maps, made] = await Promise.all([or(land, bytes => landOf(name, new Uint8Array(bytes))), or(at(`maps-${name}`), bytes => readMaps(name, new Uint8Array(bytes))), or(fresh, bytes => JSON.parse(new TextDecoder().decode(bytes)) as NewWorld)]);
   if (map && maps) madeFor(map, maps);

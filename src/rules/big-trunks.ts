@@ -29,9 +29,12 @@ export function footOf(key: string) {
   };
 }
 const EDGE = 180, edges = new Map<string, readonly (readonly [x: number, z: number])[]>();
+/** A land has a few hundred of them among many thousand trees and stones. */
+const bigOnes = new WeakMap<readonly Scenery[], readonly Scenery[]>();
+function bigOf(scenery: readonly Scenery[]) { let big = bigOnes.get(scenery); if (!big) bigOnes.set(scenery, big = scenery.filter(s => bigKey(s))); return big; }
 /** Whether something this wide would touch a root or trunk as it is drawn. People walk over the low ends of roots, so `Land.isFree` doesn't know of those. Only for placing things on the server. */
 export function onRoots({ scenery }: Pick<WorldMap, 'scenery'>, { x, z }: { x: number; z: number }, wide: number): boolean {
-  return scenery.some(s => {
+  return bigOf(scenery).some(s => {
     if (Math.abs(s.x - x) > 12 || Math.abs(s.z - z) > 12) return false;
     const key = bigKey(s); if (!key) return false;
     const foot = footOf(key), dx = (x - s.x) / s.size, dz = (z - s.z) / s.size;

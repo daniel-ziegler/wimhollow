@@ -34,7 +34,7 @@ export class Maker<Wants> {
   end() { this.worker?.terminate(); this.worker = null; const all = [...this.waiting.values()]; this.waiting.clear(); for (const done of all) done(undefined); }
 }
 
-const maker = new Maker<Wanted>(() => new Worker(new URL('./crop-worker.ts', import.meta.url), { type: 'module' }));
+const maker = new Maker<Wanted>(() => new Worker(new URL('../helper.ts', import.meta.url), { type: 'module', name: 'crops' }));
 export const later = <T>(wanted: Wanted, done: (made: T | undefined) => void) => maker.make(wanted, done);
 /** Whether nothing is made beside the page, because there is no worker. */
 export const isAlone = () => maker.alone;
