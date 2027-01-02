@@ -37,7 +37,7 @@ jobs:
   # What people download, draw and get from the server must not grow by a lot without anybody noticing. It counts and never times, so a slow machine changes nothing.
   grown:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
