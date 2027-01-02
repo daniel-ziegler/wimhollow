@@ -10,6 +10,7 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
   'element-bases': 'Pick an element at the left, then one of its three forms. Which form of each do you want to keep playing?',
   'area-patches': 'Hold the big sword button: your Finisher throws one flame. Then tap Menus, then Patchwork, and bring more Fire into the Candle’s area, until five fly at once.',
   'patch-ideas': 'Tap Menus, then Patchwork, and move things until the layout points at the top go up. Then close it and land Finishers to feel the difference.',
+  'open-sides': 'Drag the Quick Feather so that it speeds up your sword and slows down your boots, and tap it to turn it. Could you tell which sides connect before you tried?',
   'middle-hearts': 'Land a Finisher and watch the heart beat and the bells ring around you. Then tap Menus and Patchwork, and move both: the more goes off beside them, the more they do. In a corner they hardly help.',
   'strong-edge': 'Tap Menus, then Patchwork, and move a patch into the gold notch of your shield, boots or pendant: it works twice as well there. Then swap your weapon with the button at the left and see where its notch is.',
   'tank-pendants': 'Hit with the big sword button and tap your pendant’s button. Then swap the pendant with the button at the left.',
