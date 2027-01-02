@@ -57,6 +57,8 @@ export class MistScene implements Scene {
       void main() {
         vec2 d = abs(vAt.xz - uHalf) - (uHalf - ${MIST.begins.toFixed(2)});
         float deep = (d.x > 0. && d.y > 0. ? length(d) : max(d.x, d.y))/${(MIST.begins - MIST.turns).toFixed(2)}, high = (vAt.y - ${LOWEST})/${(HIGHEST - LOWEST).toFixed(2)};
+        // Its sheets reach over the clear land too. Where nothing below can bring any mist, it is done: billows add at most .27, an island's ragged edge .5, and the rest keeps the soft line clear of it.
+        if (deep - high*1.7 < -1.17) discard;
         // It draws aside before the bridge to the mountain, and lies as a bank of clouds along the end of the forest there.
         if (uGap >= 0.) {
           vec2 g = vAt.xz - vec2(${GATE.x.toFixed(2)}, ${GATE.z.toFixed(2)}); float u = dot(g, vec2(.7431, -.6691)), v = dot(g, vec2(.6691, .7431)), wave = (ns(vec2(v*.35 + uTime*.12, uTime*.16 + step(0., u)*7.)) - .5)*2.6;
@@ -88,9 +90,10 @@ export class MistScene implements Scene {
   private lay(size: number) {
     this.size = size;
     this.values.uHalf.value = size / 2;
-    const at: number[] = [], index: number[] = [], a = -PAST, b = MIST.begins + 4, c = size - b, d = size + PAST;
+    const at: number[] = [], index: number[] = [], a = -PAST, d = size + PAST;
     for (let i = 0; i < SHEETS; i++) {
-      const y = LOWEST + (HIGHEST - LOWEST) * i / (SHEETS - 1);
+      // The higher a sheet, the farther out its mist begins, so it reaches inward only as far as the paint below can show any (the same limit as there, with a little to spare).
+      const up = i / (SHEETS - 1), y = LOWEST + (HIGHEST - LOWEST) * up, b = Math.min(size / 2, MIST.begins + Math.min(4, (MIST.begins - MIST.turns) * (1.17 - up * 1.7))), c = size - b;
       for (const [x0, z0, x1, z1] of [[a, a, d, b], [a, c, d, d], [a, b, b, c], [c, b, d, c]] as const) {
         const n = at.length / 3;
         at.push(x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1);
