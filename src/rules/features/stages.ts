@@ -261,7 +261,7 @@ export const STAGES: readonly Stage[] = [
   },
   { id: 'trader', name: 'The trader', about: 'Ondalo on the beach, with enough to trade', at: a => { const spot = traderSpot(a.land.map)!; return { x: spot.x + 1.7, z: spot.z - 1.1 }; },
     // Enough for everything that it has, all three backpacks too.
-    bag: { birch_wood: 10, branch: 60, stone: 14, reed: 30, thistle_tuft: 8, glow_gem: 28, amber: 5, glowcap: 8, beeswax: 12, bell_petal: 6, golden_mane: 5 } },
+    bag: { birch_wood: 10, branch: 60, stone: 14, reed: 30, thistle_tuft: 8, glow_gem: 28, amber: 20, glowcap: 15, beeswax: 12, bell_petal: 6, golden_mane: 5, pale_silk: 3, brook_flax: 50, golden_wood: 6, whirl_eye: 5, mountain_heart: 3 } },
   { id: 'spirit-mount', name: 'Buying the Spirit Mount', about: 'Ondalo sells it: buy it, get the whistle and name it', at: a => { const spot = traderSpot(a.land.map)!; return { x: spot.x + 1.7, z: spot.z - 1.1 }; }, cooks: true, bag: FOR_MOUNT },
 
   {
