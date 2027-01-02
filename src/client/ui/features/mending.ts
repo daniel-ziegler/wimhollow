@@ -34,7 +34,7 @@ export const mending: StartScreen = app => {
   const free = () => { runs = false; wim.holds = null; wim.telling = false; document.body.classList.remove('mending'); if (wide) app.look(null); wide = false; };
   const screen = () => last ??= finishedScreen(['Half of the old city stands again.', 'Far off, among the flowers, something turns over in its sleep.'], () => { wim.telling = false; });
   /** The ending is over, once for each person, right after Wim's last line. Whatever comes after the story begins here. */
-  const ended = () => screen().open();
+  const ended = () => { screen().open(); app.ask('mending', { last: true }); };
   /** From the rebuilding until the last screen closes he speaks by himself, near you, and nobody has to press anything. */
   const closes = (from: number) => { wim.telling = true; say('mend.done', SAYS.done, from, ended); };
   const still = () => runs || last?.shown === true;
