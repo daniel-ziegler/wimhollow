@@ -1,6 +1,12 @@
-/* The ring over a plant that you pull out of the ground. It fills clockwise. */
+/* The ring over a plant that you pull out of the ground. It fills clockwise. Below it stands the key that stops it, and with fingers the whole ring does. */
 #pulling { position: absolute; left: 0; top: 0; width: 2.7rem; height: 2.7rem; border-radius: 50%; background: rgb(29 24 48 / .55); pointer-events: none; }
 #pulling[hidden] { display: none; }
 #pulling svg { width: 100%; height: 100%; display: block; }
 #pulling circle { fill: none; stroke: rgb(251 243 220 / .28); stroke-width: 7; }
 #pulling .done { stroke: #ffdf86; stroke-dasharray: var(--done, 0) 100; transform: rotate(-90deg); transform-origin: center; }
+#pulling path { display: none; fill: none; stroke: #fbf3dc; stroke-width: 4; stroke-linecap: round; }
+#pulling button { position: absolute; left: 50%; top: calc(100% + .2rem); display: flex; align-items: center; gap: .3rem; min-height: 0; margin: 0; padding: .1rem .5rem .1rem .2rem; border-radius: .8rem; background: rgb(29 24 48 / .7); color: #fbf3dc; font-size: .75rem; line-height: 1.4; box-shadow: none; transform: translateX(-50%); pointer-events: auto; }
+#pulling kbd { min-width: 1.5em; padding: 0 .3em; border-radius: .35rem; background: #fbf3dc; color: #4a3550; box-shadow: 0 .1rem 0 #a87748; font: inherit; text-align: center; }
+:where(.by-touch) #pulling { width: 3.2rem; height: 3.2rem; pointer-events: auto; }
+:where(.by-touch) #pulling path { display: block; }
+:where(.by-touch) #pulling button { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; transform: none; }

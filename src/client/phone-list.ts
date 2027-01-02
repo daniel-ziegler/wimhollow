@@ -16,7 +16,7 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
   'screen-craft': 'Turn your sound on and tap Craft. Then tap it quickly a few times, and once with “All”.',
   'cave': 'Tap the button over the sign and watch the puzzle come up. Then tap “Solve it for me” and watch it sink, and the cave come up in its place.',
   'glow-trail': 'Just start walking, and see whether you notice what to do. Then follow the floating glow cap.',
-  'pull-plants': 'Walk to the glowcaps at the lower left and tap the button over them: you take hold and lean back until they plop out. Then try the reeds.',
+  'pull-plants': 'Walk to the glowcaps at the lower left, tap the button over them and keep a finger on the ground to walk: you stay until they plop out, and then go. Then tap the ring in the middle of a pull, and it stops.',
   'last-maps': 'Scroll through his list with your finger, and buy the map to the Nightglass Halberd.',
   'too-hard': 'You have only stone tools. Hit a purple tree and a silver rock: they bounce off, and you read what you need.',
   'starlit-fruits': 'Plant a dewberry or a heartbeet in the empty garden plot. Then tap a Starlit Fruit in your bar and use it on the plant.',
