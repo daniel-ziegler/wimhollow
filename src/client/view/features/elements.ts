@@ -13,7 +13,7 @@ import { POWERS, type Foe } from '../../makings/matter';
 import { looseOnly, mixOf } from '../../makings/mix';
 import { ARC } from '../../pack/arc';
 import { dragging } from './stir';
-import type { Element } from '../../pack/look';
+import type { Element, Stuff } from '../../pack/look';
 import { LOOK } from '../../pack/look';
 import { burningArrows } from '../../pack/arrow-fire';
 import type { FlameBox } from '../flame-box';
@@ -71,7 +71,7 @@ class ElementScene implements Scene {
   readonly group = new THREE.Group();
   readonly early = true;
   private readonly fight; private readonly elements; private readonly casts;
-  private readonly fx = new Map<Element, { effects: Effects; until: number }>();
+  private readonly fx = new Map<Stuff, { effects: Effects; until: number }>();
   /** By person, and then by each element that their blade is made of. */
   private readonly blades = new Map<number, { /** From 0, a blade at rest, to 1, a blade that strikes. */ roused: number; parts: Map<Element, Part>; /** Only with a weapon whose power sits in a stone. */ stone?: Stone }>();
   /** All weapons that burn are one fire. */
@@ -119,7 +119,7 @@ class ElementScene implements Scene {
   private drop(id: number) { const b = this.blades.get(id); for (const p of b?.parts.values() ?? []) { this.group.remove(p.trails.group, p.coat.group); p.coat.end(); if (p.air) { this.group.remove(p.air.group); p.air.dispose(); } } if (b?.stone) { this.group.remove(b.stone.group); b.stone.dispose(); } this.blades.delete(id); }
 
   /** The effects of an element, which are drawn for as long as this needs. */
-  private use(e: Element, ms: number): Effects {
+  private use(e: Stuff, ms: number): Effects {
     if (this.warm) { this.warm = false; for (const { effects } of this.fx.values()) { effects.clear(); effects.land = this.ripples; } }
     let f = this.fx.get(e);
     // Only for trying what no pendant gives yet (client/makings/). It isn't made ready ahead of time.

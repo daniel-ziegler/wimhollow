@@ -1,7 +1,7 @@
 // What this browser knows about elements, in worlds with gear: what each blade is made of, and what each enemy goes through.
 // view/features/elements.ts keeps it up to date. The fight and the enemies look things up here.
 import type { Blade, Game, More } from './game';
-import type { Element } from './pack/look';
+import type { Element, Stuff } from './pack/look';
 import type { Element as PatchElement } from '../rules/patchwork';
 import type { WeaponName } from '../rules/features/combat';
 import type { Effects } from './pack/fx';
@@ -12,7 +12,7 @@ import { carry, keeps } from './others';
 /** What an enemy goes through because of an element, by this browser's clock. A stun is a state of its own. */
 export interface Ail { /** A small shock, which stops nothing. */ twitch: number; /** It came from somebody else, so the body stays still under it. */ still?: boolean; burn: number; burnt: number }
 
-const lifes = () => keeps<(effects: Effects) => void>(carry), draws = () => keeps<{ element: Element; ms: number; draw: (effects: Effects) => void }>(d => ({ ...d, draw: carry(d.draw) }));
+const lifes = () => keeps<(effects: Effects) => void>(carry), draws = () => keeps<{ element: Stuff; ms: number; draw: (effects: Effects) => void }>(d => ({ ...d, draw: carry(d.draw) }));
 
 export class Elements {
   /** All that everyone's weapon is made of. Nobody without an element is in it. */
