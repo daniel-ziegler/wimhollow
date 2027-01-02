@@ -62,15 +62,15 @@ export class NameTag {
       if (element.hidden !== tag.away) element.hidden = tag.away;
       if (tag.away) { tag.set = false; continue; }
       const bar = own.get(tag);
-      if (!!bar !== tag.over) { tag.over = !!bar; element.classList.toggle('over', tag.over); }
+      if (!!bar !== tag.over) { tag.over = !!bar; element.classList.toggle('on-bar', tag.over); }
       let low = bar ? bar.top - 1 : tag.y - HIGHER;
       const box = (): Box => ({ x, half: wide / 2, top: low - high, low });
       let out = false;
       if (fights) out = taken.some(other => other !== bar && meets(box(), other, tag.out ? APART : -STAYS));
       else for (const other of taken.sort((a, b) => b.low - a.low)) if (other !== bar && meets(box(), other, 0)) low = other.top - 1;
       if (!out) taken.push(box());
-      if (out !== tag.out) { tag.out = out; element.classList.toggle('out', out); }
-      if (fights !== tag.soft) { tag.soft = fights; element.classList.toggle('fights', fights); }
+      if (out !== tag.out) { tag.out = out; element.classList.toggle('gives-way', out); }
+      if (fights !== tag.soft) { tag.soft = fights; element.classList.toggle('in-fight', fights); }
       const up = tag.y - low;
       tag.up = tag.set ? tag.up + (up - tag.up) * soon : up; tag.set = true;
       element.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${(tag.y - tag.up).toFixed(1)}px)`;

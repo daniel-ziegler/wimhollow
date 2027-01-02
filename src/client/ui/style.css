@@ -39,11 +39,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #24504f; ove
 @media (prefers-reduced-motion: reduce) { .ally-bar.low svg { animation: none; } }
 /* A friend's name, see name-tags.ts: letters with an ink edge, in cream with a little of their cloak's color, and a bit of its thread under them. No box, so that it covers as little as it can. */
 #labels .name-tag { position: absolute; left: 0; top: 0; padding: 0 .25rem .5rem; font: 600 1rem/1.1 Fredoka, sans-serif; white-space: nowrap; color: color-mix(in srgb, var(--cloak) 22%, #fff8e4); -webkit-text-stroke: 3.5px #1d1830; paint-order: stroke fill; transition: opacity .25s; will-change: transform; }
-#labels .name-tag.fights { opacity: .65; }
+#labels .name-tag.in-fight { opacity: .65; }
 /* Right on their health, where the thread would only be one line more. */
-#labels .name-tag.over { padding-bottom: .1rem; }
-.name-tag.over svg { display: none; }
-#labels .name-tag.out { opacity: 0; }
+#labels .name-tag.on-bar { padding-bottom: .1rem; }
+.name-tag.on-bar svg { display: none; }
+#labels .name-tag.gives-way { opacity: 0; }
 .name-tag svg { position: absolute; left: 50%; bottom: 0; width: 2.5rem; translate: -50% 0; fill: none; stroke: #1d1830; stroke-width: 5; stroke-linecap: round; overflow: visible; }
 .name-tag path + path { stroke: var(--cloak); stroke-width: 2.2; }
 #labels > .low:not(.ally-bar) { position: absolute; left: 0; top: 0; width: 1.35rem; }
