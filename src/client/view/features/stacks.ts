@@ -161,7 +161,7 @@ class StackScene implements Scene {
   news(message: unknown) {
     const m = message as StacksNews, now = performance.now(); this.now = now;
     if (m.t === 'on') { this.shared = m.on.map(({ at, has }) => ({ at, bonus: false, has: has.map(([element, many, ms, most, level = 1, gusts = []]) => ({ element, many, most, level, until: now + ms, gusts: gusts.map(g => now + g) })) })); this.shows(now); return; }
-    if (m.t === 'marks') { this.mine = m.on.map(({ at, many, ms, most, bonus }) => ({ at, bonus, has: [{ element: m.of, many, most, level: 1, until: now + ms }] })); this.shows(now); return; }
+    if (m.t === 'marks') { this.mine = m.on.map(({ at, many, ms, most, bonus, gusts = [] }) => ({ at, bonus, has: [{ element: m.of, many, most, level: 1, until: now + ms, gusts: gusts.map(g => now + g) }] })); this.shows(now); return; }
     // The server decides a blow before it lands on this screen.
     this.in(m.t === 'copy' ? 0 : this.fight.untilContact(m.by, now, true), () => this.happens(m));
   }
