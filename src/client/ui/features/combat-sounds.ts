@@ -307,7 +307,8 @@ export class FightSounds {
           else if (h.move === 3) { hiss(t + 0.07, 0.14, 640 * p, 2600 * p, 0.35, 0.07); tone(t + 0.25, 0.16, 250, 460, 0.13, 'triangle'); hiss(t + 0.25, 0.14, 1200, 3800, 0.13, 0.11); hiss(t + 0.28, 0.2, 400 * p, 2500 * p, 0.75, 0.09); }
           // The last one draws in the air, and then everything goes at once.
           else if (h.move === 4) { hiss(t + 0.04, 0.17, 900, 3400, 0.16, 0.13); hiss(t + 0.17, 0.27, 340 * p, 3100 * p, 1.05, 0.09); tone(t + 0.22, 0.36, 100, 36, 0.85); }
-          else hiss(t, 0.09, 900 * p, 2600 * p, 0.35, 0.03);
+          // The throw of the right click: the same rush of air, loudest as the ball leaves.
+          else hiss(t + 0.13, 0.18, 420 * p, 2900 * p, 0.8, 0.09);
         }
         // Each pulse of the Wooden Staff has its own sound, see 'pulse'.
         else if (h.weapon === 'bloom_staff') { if (!h.move) break; hiss(t, 0.26, 2600 * p, 300 * p, 1.1, 0.012); tone(t, 0.22, 170, 48, 0.8); [659, 784, 988, 1319].forEach((f, i) => tone(t + 0.06 + i * 0.05, 0.32, f, f, 0.08, 'triangle')); }
