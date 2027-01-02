@@ -63,7 +63,7 @@ import type { ForestView } from '../forest/forest';
 import { SilkFigure } from './seamantis-silk';
 import { MIDNIGHT_AIR, WINE } from './midnight';
 import { drain, ribbon, tail, web, WEB } from './seamantis-large';
-import { far } from '../../../rules/numbers';
+import { clamp, far } from '../../../rules/numbers';
 
 const { golds } = COLORS;
 /** The moves in which Brightbeard's weapon leaves its light behind. */
