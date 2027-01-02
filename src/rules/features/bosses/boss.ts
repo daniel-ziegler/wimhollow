@@ -48,6 +48,8 @@ export const BOSS = {
   /** Everyone who hit it or is this near when it is beaten gets what it drops. So does whoever only healed the others. */
   shares: 18, xp: 100, gems: 3,
 } as const;
+/** From how near, in tiles, someone it isn't there for could walk into it. */
+const THIN = 6;
 /** Who is this near hears all that a boss does out in the world. */
 const NEWS = 46;
 /** What a hit costs. The same as the Wartlock's, because a stronger boss doesn't hit harder. */
@@ -269,6 +271,12 @@ export abstract class Boss {
   protected canWake(_p: Player): boolean { return true; }
   /** Whether someone can be part of the fight. Nobody else can hurt it, and they get nothing from it. */
   protected counts(_p: Player): boolean { return true; }
+  /** Whether it is there for someone while it waits at home. Whoever it isn't there for hears nothing of it until a friend wakes it, and can't wake it. */
+  protected thereFor(_p: Player): boolean { return true; }
+  /** Who has heard that it is there. */
+  private readonly saw = new Set<Player>();
+  /** Somebody it isn't there for is so close that they would walk into nothing. Then nobody is stopped by it, because the land is the same for all. */
+  private thin = false;
   /** What it does before a fight besides waiting, each step. Whether that keeps it from waking. */
   protected strolls(): boolean { return false; }
   /** Whether it is somewhere else than where it fights. There nothing hurts it, and nothing of anybody's goes for it. */
@@ -277,7 +285,7 @@ export abstract class Boss {
   protected get busy() { return false; }
   /** It is about to wake. */
   protected wakes() {}
-  private opens(p: Player) { return this.canWake(p) && (this.key === null || (this.adventure.bag(p)[this.key] ?? 0) > 0); }
+  private opens(p: Player) { return this.thereFor(p) && this.canWake(p) && (this.key === null || (this.adventure.bag(p)[this.key] ?? 0) > 0); }
   /** For everyone who took part. */
   protected readonly xp: number = BOSS.xp;
   /** Which of those after the Tollstorm it is, which give something of their own (../late.ts). */
@@ -334,6 +342,7 @@ export abstract class Boss {
 
   private hit(player: Player, damage: number, stagger: number, thrown: boolean) {
     if (this.act === 'home') {
+      if (!this.thereFor(player)) return;
       this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by: player.id, big: false, blocked: true, far: thrown });
       if (this.opens(player)) this.wake();
       else if (this.quiet > steps(4)) { this.quiet = 0; this.adventure.say(player, this.lockedFor(player)); }
@@ -382,7 +391,7 @@ export abstract class Boss {
   tick() {
     const { adventure } = this;
     this.age++; this.step++; this.quiet++;
-    const before = this.act, full = this.bar * this.crowd;
+    const before = this.act, wasThin = this.thin, full = this.bar * this.crowd;
     if (!this.stunned && this.quiet > steps(BOSS.calms.waits)) this.stagger = Math.max(0, this.stagger - full / steps(BOSS.calms.lasts));
     if (this.act !== 'beaten' && this.act !== 'home') { this.fit(); this.always(); }
     this.soar();
@@ -394,11 +403,12 @@ export abstract class Boss {
     if (this.gone) return;
     if (this.foe && this.abroad !== away) { this.hidden = !away; if (away) addFoe(adventure, this.foe); else removeFoe(adventure, this.foe); }
     // Where the browsers hear that it is, or else everyone beside it would be moved by a hair again and again.
-    adventure.land.setBodies(bodiesOf(this.kind), [...this.solids(), ...((this.act === 'beaten' && this.now >= this.farewell.stands) || this.light ? [] : [{ x: round(this.x), z: round(this.z), radius: this.body }])]);
+    this.thin = this.act === 'home' && [...adventure.players.values()].some(p => !this.thereFor(p) && far(p, this) < THIN);
+    adventure.land.setBodies(bodiesOf(this.kind), [...this.solids(), ...(this.thin || (this.act === 'beaten' && this.now >= this.farewell.stands) || this.light ? [] : [{ x: round(this.x), z: round(this.z), radius: this.body }])]);
     adventure.keepAllOut();
     // Out in the world it concerns whoever can see it, and everybody else only hears now and then where it is.
     if (this.abroad && away) { const all = this.step % 40 === 0; if (all) this.share(); else if (this.step % 2 === 0) for (const p of adventure.players.values()) if (far(p, this) < NEWS) this.share(p); return; }
-    if (this.act !== before || this.abroad !== away || this.step % (this.act === 'home' && !this.busy ? 20 : 2) === 0) this.share();
+    if (this.act !== before || this.thin !== wasThin || this.abroad !== away || this.step % (this.act === 'home' && !this.busy ? 20 : 2) === 0) this.share();
   }
 
   /** The fight begins, with as many players as are near. */
@@ -509,7 +519,13 @@ export abstract class Boss {
   }
 
   share(to?: Player) {
+    const all = to ? [to] : [...this.adventure.players.values()], sees = this.act === 'home' ? all.filter(p => this.thereFor(p)) : all;
+    for (const p of this.saw) if (!this.adventure.players.has(p.id)) this.saw.delete(p);
+    for (const p of all) if (sees.includes(p)) this.saw.add(p); else if (this.saw.delete(p)) this.tell({ t: 'gone' }, p);
+    if (sees.length === this.adventure.players.size) this.state(); else for (const p of sees) this.state(p);
+  }
+  private state(to?: Player) {
     this.tell({ t: 'boss', x: round(this.x), z: round(this.z), facing: round(this.facing), act: this.act, age: round(this.now), health: this.health, full: this.full,
-      stagger: round(this.stunned ? Math.max(0, 1 - this.now / this.lies) : this.stagger / (this.bar * this.crowd)), stunned: this.stunned, more: { ...this.more(), air: this.flight && [round(this.flight.up), round(this.flight.lands)] } }, to);
+      stagger: round(this.stunned ? Math.max(0, 1 - this.now / this.lies) : this.stagger / (this.bar * this.crowd)), stunned: this.stunned, more: { ...this.more(), ...(this.thin && { thin: true }), air: this.flight && [round(this.flight.up), round(this.flight.lands)] } }, to);
   }
 }
