@@ -21,6 +21,8 @@ import { fullHealth, kindOf } from './kinds';
 import { lastsHere } from './kinds/lasting';
 import { endToad, halveToad, toadOf, wakeToad } from './toad';
 import { setLinked } from './first-energy';
+import { isCraft, isKnack } from '../professions';
+import { beginWith, keepPicked } from './skills';
 
 /** The next ones come this long after the last one fell, in milliseconds. */
 const AGAIN_MS = 2500;
@@ -88,6 +90,10 @@ export class Situation {
     if (knows !== null) { for (const [name] of listOf(knows)) if (isRecipeId(name)) adventure.learnAll(name); else this.unknown.push(name); }
     else for (const recipe of this.tour ? knownAt(this.tour) : quiet ? recipesOf(adventure.gear) : adventure.gear && worn.length ? [...WITH_NEEDLE, ...FIRST] : []) adventure.learnAll(recipe);
     for (const [name] of listOf(asked.get('learn'))) if (isRecipeId(name)) adventure.learnAll(name); else this.unknown.push(name);
+    for (const [name, points] of listOf(asked.get('learned'))) if (isCraft(name)) beginWith(adventure, player, name, points); else this.unknown.push(name);
+    const picks = listOf(asked.get('picks')).map(([name]) => name);
+    this.unknown.push(...picks.filter(name => !isKnack(name)));
+    if (picks.length) keepPicked(adventure, player, picks.filter(isKnack));
     if (adventure.gear && worn.length) has.needle = 1;
     adventure.give(player, has);
     freely.add(adventure);
