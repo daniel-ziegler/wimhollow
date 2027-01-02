@@ -1784,7 +1784,7 @@ class CombatScene implements Scene {
         else if (h.does === 'slams') { if (h.by === this.game.you) { this.jolt(0.733, ownShake(0.16, now), now, 0.16); this.fight.halt(45); } }
         break;
       }
-      case 'cast': case 'healed': case 'swing': case 'echo': case 'struck': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'toot': case 'plug': case 'dizzy': case 'crag': break;
+      case 'reaps': case 'cast': case 'healed': case 'swing': case 'echo': case 'struck': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'toot': case 'plug': case 'dizzy': case 'crag': break;
       case 'snap': case 'crouch': case 'spring': bits.throw('dust', 5, h.x, h.z, 0, Math.PI, 1.8, DUST); break;
       case 'peel': bits.throw('petal', 22, h.x, h.z, 0, Math.PI, 3.2, FIGURES[h.kind].fluff); break;
       case 'blow': case 'topple': bits.throw('dust', 8, h.x, h.z, 0, Math.PI, 2, DUST); break;
