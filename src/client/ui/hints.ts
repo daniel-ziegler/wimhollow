@@ -1,9 +1,12 @@
 // The button over something optional, such as petting, would soon be in the way. So it shows for a moment, and then
 // stays away for a good while. E works all the time, and the faint white line still says what it would use.
+import { onForget } from '../firsts';
+
 const SHOWS_MS = 4000, FADES_MS = 400, RESTS_MS = 30 * 60_000;
 
 /** What has shown lately, by name: for how long, and when it was seen enough, by the real clock. */
 const shown = new Map<string, number>(), rested = new Map<string, number>();
+onForget(() => { shown.clear(); rested.clear(); });
 const key = (name: string) => `hint-${name}`;
 function seenAt(name: string): number {
   let at = rested.get(name);

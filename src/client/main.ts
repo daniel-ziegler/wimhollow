@@ -73,8 +73,10 @@ import { PlayWatch } from './play-watch';
 import { consent } from './consent';
 import { lap, nextPicture, startLap } from './laps';
 import { VERSION, fetchPage, leaveForUpdate, liftPicture, reloadAndReturn, reloadBehindPicture, wasUpdated, zoomBefore } from './still';
-import { Loading } from './ui/loading';
+import { pieceMs } from './calm';
+import { breath, Loading } from './ui/loading';
 import { showUpdate } from './ui/updated';
+import { world as opening } from './ui/start-button';
 import { Waking } from './ui/waking';
 import { canDraw, Lost } from './ui/lost';
 import { hurry, meanwhile } from './view/ahead';
@@ -82,6 +84,7 @@ import { BOSSES } from './view/features/bosses';
 import { CREATURES } from './view/features/figures';
 import { stampsAhead } from './view/forest/stamp-maker';
 import { awaitingPictures, fetchPictures } from './view/pictures';
+import { beforeForest } from './view/forest/forest';
 import type { ForestSettings } from './view/forest/style';
 import { ringed } from './view/forest/plants';
 import { keepTime, startTime } from './view/sky';
@@ -156,7 +159,7 @@ try { sessionStorage.removeItem('loaded-anew'); } catch { /* private browsing */
 /** Whether everything that doesn't depend on who comes in is made, whether the loading screen is gone, and who wants in meanwhile. */
 let prepared = false, loaded = false, waiting: string | null = null;
 /** If a step fails, the page says so. When it could go on after all, the next step's words take the place of these. */
-const failed = () => { if (!prepared) loading.say('Something went wrong while loading. Try loading the page again.'); };
+const failed = () => { if (!prepared) opening.failed(); if (!prepared) loading.say('Something went wrong while loading. Try loading the page again.'); };
 window.addEventListener('error', failed); window.addEventListener('unhandledrejection', failed);
 const door = alone || KEEPS ? null : new Door(name => { loading.say('Walking in…'); if (prepared) connect(name); else waiting = name; });
 void door?.open();
@@ -186,6 +189,7 @@ await stamps;
 if (game.intro) ringed.around = game.land.map.mantis ?? null;
 await loading.step('Growing the forest…', 0.55, 1.5);
 const lost = new Lost(canvas, alone);
+for (const _ of beforeForest(game.land.map)) await breath();
 const view = await (async () => {
   try { return new View(canvas, document.getElementById('labels')!, game.land); } catch (error) {
     if (canDraw()) throw error;
@@ -207,6 +211,7 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   under: finger => hover?.under(finger) ?? null,
   restMouse: () => mouse.rest(),
 }) : null;
+if (adventuring) for (let from = performance.now(), parts = adventuring.begin(); !parts.next().done;) if (performance.now() - from > pieceMs()) { await breath(); from = performance.now(); }
 hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 keepStates();
@@ -260,7 +265,7 @@ const plays = AS_ALPHA ? new PlayWatch(game, view.renderer.getContext() as WebGL
 /** Everything that goes to the rules passes the recorder. */
 const heard = (to: { send(message: ClientMessage): boolean }) => ({ send(message: ClientMessage) { recorder.say(message); plays?.says(message); return to.send(message); } });
 
-const wake = async () => { for (let done = 0; done < 1;) { done = hurry(100); await loading.step('Waking the creatures…', 0.65 + 0.2 * done); } };
+const wake = async () => { for (let done = 0; done < 1;) { done = hurry(pieceMs()); await loading.step('Waking the creatures…', 0.65 + 0.2 * done); } };
 await wake();
 await trees; view.forest?.standTrees();
 // What a forest without a worker still has to do itself.

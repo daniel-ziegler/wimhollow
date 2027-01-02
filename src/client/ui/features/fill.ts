@@ -1,5 +1,6 @@
 // Holding on after planting: the same seed goes into the rest of that half of the planter, and then into the other half.
 // It doesn't matter how the first seed went in (E, the wheel, the button on a phone or a seed in hand), only that whoever planted it still presses.
+import { onForget } from '../../firsts';
 import { hands } from '../../hands';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
 import { bedOf, cropFrom, cropInfo, cropOf, growsHere, seedsIn } from '../../../rules/crops';
@@ -23,6 +24,7 @@ interface Fill { planter: number; seed: ItemId; half: 0 | 1; since: number; aske
 export function filling(app: App, busy: () => boolean) {
   const { game } = app, sweeps = sweepsOf(game), leaving: { sweep: Sweep; since: number }[] = [], nothing = document.createElement('i');
   let press: Press | null = null, fill: Fill | null = null, done = learned();
+  onForget(() => { done = 0; });
   const things = () => game.land.things, bed = (planter: Thing) => bedOf(things().values(), planter);
   const empties = (planter: Thing, seed: ItemId) => { const crop = cropFrom(seed); return crop ? bed(planter).filter(p => cropOf(p) === null && growsHere(p, crop)) : []; };
 
