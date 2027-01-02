@@ -106,10 +106,7 @@ export function byTeam(): boolean {
   return true;
 }
 export const hasTeamKey = () => isSecret(kept.read(TEAM));
-/** The code that this page was opened with, once. */
-export function invited(): string {
-  const code = /^#join=([\w-]{1,20})$/.exec(location.hash)?.[1] ?? '';
-  if (code) history.replaceState(null, '', location.pathname + location.search);
-  return code;
-}
+/** The code that this page was opened with. It stays in the address until `inviteUsed`, so that somebody who reloads while the game loads is still invited. */
+export const invited = () => /^#join=([\w-]{1,20})$/.exec(location.hash)?.[1] ?? '';
+export const inviteUsed = () => { if (invited()) history.replaceState(null, '', location.pathname + location.search); };
 export async function copy(text: string): Promise<boolean> { try { await navigator.clipboard.writeText(text); return true; } catch { return false; } }
