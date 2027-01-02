@@ -11,7 +11,7 @@ import { PENDANT_IDS, sellPendants } from '../weapon-maps';
 import type { Player } from '../world';
 import { ABILITIES, readyAgain, sooner, type Ability, type Aim } from './abilities';
 import { buildOf, FOR_NOW, USED, used, type Build, type SlotBuild } from './build';
-import { HIDDEN } from './chatting';
+import { HIDDEN, WAITS } from './chatting';
 import { AMBUSH, attackOf, enemiesNear, heal, healthOf, HURTS, isDown, keepSafe, KILLED, LEFTS, rearm, STRUCK, toss, zap } from './combat';
 import type { Feature } from './feature';
 import { hasUsed } from './first-energy';
@@ -105,6 +105,7 @@ const DOES: Record<Power, (adventure: Adventure, player: Player, aim: Aim) => vo
 const LATER: ReadonlySet<Power> = new Set<Power>(['gather', 'leap', 'giant']);
 /** What a press does. Where it has landed already, the patches go off right away: around the banner, or around you. */
 function press(adventure: Adventure, player: Player, aim: Aim, power: Power) {
+  WAITS.delete(player);
   DOES[power](adventure, player, aim);
   // The sign that says what Shift does goes once they have pressed it.
   const kind = energyIn(wornBy(adventure, player).pendant); if (kind) hasUsed(adventure, player, kind);
@@ -235,8 +236,10 @@ function stop(adventure: Adventure, player: Player) {
 export const powers: Feature = {
   gear: true,
   /** From the page: another ability for Shift, which is ready at once, or another cloth on the banner. */
-  ask(adventure, player, { power, cloth, level }) {
+  ask(adventure, player, { power, cloth, level, waits }) {
     if (!POWERS.on) return;
+    // The page to try them has just opened: nobody attacks before the first press or blow.
+    if (waits === true) { WAITS.set(player, adventure.now); return; }
     // On the page of the maps: a higher level, at which more of them are sold.
     if (typeof level === 'number') { lift(adventure, player, level); return; }
     if (isCloth(cloth)) POWERS.cloth = cloth;
@@ -246,7 +249,7 @@ export const powers: Feature = {
   joined(adventure, player) {
     for (const f of flagsIn(adventure)) tell(adventure, { t: 'on', by: f.by, power: 'banner', ms: f.until - adventure.now, x: tidy(f.x), z: tidy(f.z), dir: 0, cloth: f.cloth, id: f.id }, player);
   },
-  left(_, player) { all.delete(player); HIDDEN.delete(player); },
+  left(_, player) { all.delete(player); HIDDEN.delete(player); WAITS.delete(player); },
   step(adventure) {
     if (!POWERS.on) return;
     const { now } = adventure;
