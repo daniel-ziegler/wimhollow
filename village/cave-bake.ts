@@ -1,0 +1,17 @@
+// @ts-nocheck
+// Paints the first room for the game: the color, how near each spot is, and which spots belong to the two doors. ?s=asleep|shut|open, and &bare leaves the doors away.
+const q = new URLSearchParams(location.search), W = 26, H = 18, MIDDLE = 2, PX = +(q.get('px') || 88), { LOOKS, Y0 } = await import('./cave-looks');
+globalThis.__size = 96; globalThis.__ruin = true; globalThis.__reach = 24; globalThis.__fine = 4096; globalThis.__night = true; globalThis.__lamps = 90; globalThis.__cave = LOOKS.room1; globalThis.__state = q.get('s') ?? 'shut'; globalThis.__slabs = !q.has('bare');
+const { begin, at, TOCAM, THREE } = await import('./kit'), { CAVES } = await import('./caves'), { hurry } = await import('../src/client/view/ahead'), { keepTime } = await import('../src/client/view/sky'), { middleOf } = await import('../src/rules/daytime');
+const { view, scene, forest, area, set } = begin(CAVES.room1); keepTime(middleOf('night')); forest.hurried = true;
+const w = W * PX, h = H * PX, big = 2, [fx, fz] = at(0, -MIDDLE / TOCAM.y + set.up), F = { x: fx, z: fz, tall: H }, R = view.renderer, c = view.canvas;
+Object.assign(c.style, { width: w + 'px', height: h + 'px' }); view.width = w; view.height = h; R.setPixelRatio(1); R.setSize(64, 44, false);
+for (let n = 0; n < 9; n++) { hurry(4000); view.draw(null, 3000 + n * 90, 90, F); await 0; } set.after?.(view, scene); await new Promise(r => setTimeout(r, 1500));
+R.setSize(w * big, h * big, false); for (let n = 0; n < 2; n++) view.draw(null, 9000 + n * 90, 90, F); window.__png = c.toDataURL('image/png');
+const deep = new THREE.WebGLRenderTarget(w, h); deep.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType); const flat = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+const read = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); read.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { t: { value: deep.depthTexture } }, depthTest: false, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D t; varying vec2 v; void main() { gl_FragColor = vec4(texture2D(t, v).r, 0., 0., 1.); }' })));
+R.setRenderTarget(deep); R.clear(); R.render(scene, view.camera); R.setRenderTarget(flat); R.render(read, eye); const out = new Float32Array(w * h * 4); R.readRenderTargetPixels(flat, 0, 0, w, h, out); R.setRenderTarget(null);
+const k = view.camera, dir = k.getWorldDirection(new THREE.Vector3()), long = k.far - k.near, near = new Uint16Array(w * h), p = new THREE.Vector3();
+for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { p.set((i + .5) / w * 2 - 1, (j + .5) / h * 2 - 1, -1).unproject(k); near[(h - 1 - j) * w + i] = Math.round(Math.max(-19, Math.min(20, (Y0 - p.y) / dir.y - out[(j * w + i) * 4] * long)) * 100 + 2000); }
+const bytes = new Uint8Array(near.buffer); let b = ''; for (let i = 0; i < bytes.length; i += 32768) b += String.fromCharCode(...bytes.subarray(i, i + 32768)); window.__near = btoa(b);
+window.__say = { w, h, walls: globalThis.__walls, lamps: area.lamps.map(l => { const r = (l.x - 48) * Math.cos(.733) - (l.z - 48) * Math.sin(.733), u = (l.x - 48) * Math.sin(.733) + (l.z - 48) * Math.cos(.733); return [r, u, l.y - Y0, l.wide, l.color].flat().map(v => +v.toFixed(2)); }) }; window.ready = true;

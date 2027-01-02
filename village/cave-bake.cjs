@@ -1,0 +1,6 @@
+// node cave-bake.cjs: paints every state at once into /tmp/room
+const { chromium } = require('playwright'), fs = require('fs');
+(async () => { fs.mkdirSync('/tmp/room', { recursive: true }); const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const one = async n => { const p = await b.newPage({ viewport: { width: 640, height: 360 } }), t = Date.now(); p.on('pageerror', e => console.log(n, 'ERR', (e.stack || e.message).slice(0, 500)));
+    await p.goto(`http://localhost:5199/bake-cave.html?s=${n}`); await p.waitForFunction('window.ready', null, { timeout: 170000 }); const f = n.replace('&', '-'); fs.writeFileSync(`/tmp/room/${f}.png`, Buffer.from((await p.evaluate('window.__png')).split(',')[1], 'base64')); fs.writeFileSync(`/tmp/room/${f}.near`, Buffer.from(await p.evaluate('window.__near'), 'base64')); fs.writeFileSync(`/tmp/room/${f}.json`, JSON.stringify(await p.evaluate('window.__say'))); console.log(n, Date.now() - t); await p.close(); };
+  const all = process.argv.slice(2); const todo = all.length ? all : ['shut', 'open', 'asleep', 'shut&bare']; while (todo.length) await Promise.all(todo.splice(0, 2).map(one)); await b.close(); })();
