@@ -291,8 +291,9 @@ function leftCaves(game: Game, others: readonly Goal[]): Goal[] {
   const led = others.filter(goal => !goal.done).flatMap(goal => goal.places()), left = waits.filter(({ x, z }) => !led.some(p => p.x === x && p.z === z));
   return left.length ? [{ text: left.length > 1 ? 'Get your puzzle rewards from the old caves' : 'Get your puzzle reward from the old cave', ...(left.length > 1 && { count: `${left.length} caves` }), done: false, id: 'left-cave', dismissAs: `left-cave:${left.map(({ x, z }) => `${Math.round(x)},${Math.round(z)}`).join(';')}`, aside: true, places: () => left }] : [];
 }
-/** The canoe that this cave gave you, until you have ridden down the river in one. */
+/** The canoe that this cave gave you, until you have ridden down the river in one. It stays through the ride, so that no other goal comes up for those few seconds. */
 function riverGoal(game: Game, told: GoalsNews): Goal[] {
+  if (told.river === 'rides') return [{ text: 'Ride down the river', done: false, id: 'river', story: true, signs: true, reached: () => !TOLD.get(game)?.river, about: 'now.river', places: () => [] }];
   const at = told.river && landing(game);
   return at ? [{ text: at.west ? 'Take the canoe to the big river in the west' : 'Take the canoe to the river', names: { canoe: 'canoe' }, done: false, id: 'river', story: true, signs: true, /** Wim waits on the bank, not on the water. */ hover: () => (game.bag.canoe ? { x: at.x, z: at.z } : null), reached: () => !TOLD.get(game)?.river, about: 'now.river', places: () => {
     // Once it lies on the water somewhere, that is where to go.
