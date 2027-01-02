@@ -53,6 +53,8 @@ import { changeGarden, changeStones } from './own-puzzles';
 import { hasFought } from './patch-steps';
 import { markTaught, nearlyTaught } from './teaching';
 import { lay } from './patchwork';
+import { FIRST_OF_KIND } from '../professions';
+import { beginWith } from './skills';
 import { allFences, fenceText, holds } from './puzzle-board';
 import { gardensOf, placeOfGarden, puzzlesAt, stepsAt, type CairnPlace } from './puzzle-places';
 import { AT_TABLET, fromRuin, ruinOf } from './ruin';
@@ -340,6 +342,8 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   adventure.remember(`levels:xp:${key}`, xpUpTo(all.level) + all.xp);
   adventure.remember(`levels:shrines:${key}`, shrines.slice(0, all.level - 1));
   noFirstBench(adventure, player);
+  // The professions that they have found by then, each with what its first time teaches.
+  for (const [craft, has] of [['gathering', at(all.step) > at('axe')], ['farming', at(all.step) > at('build')], ['cooking', all.cooks]] as const) if (has) beginWith(adventure, player, craft, FIRST_OF_KIND);
   if (at(all.step) > at('tablet')) giveGoals(adventure, player);
 
   // The start calms down once the Seamantis was beaten (gathering-more.ts).
