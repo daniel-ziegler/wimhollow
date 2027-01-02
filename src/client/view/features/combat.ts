@@ -1234,6 +1234,8 @@ const TAKES_OUT = 140;
 const TAKES = 90;
 /** Milliseconds: how long someone hurt is white, how long they are bent, and one blink after that. */
 const FLASH = 130, REEL = 420, BLINK = 170;
+/** So far over anybody bends at most, in radians. */
+const BENDS = 0.85;
 /** What the drawing remembers of one person. from: the stance their punch began in. thrown: whether its streak or its dust has been shown. */
 interface Held { /** What is left of a push that they give way to, and how much of it goes with each millisecond. */ owes?: { left: number; each: number }; /** How far the Silver Staff was charged as the button was let go, from 0 to 1. */ charged: number; /** How they turn around for a blow the other way. */ pivot: Pivot; /** The way of the last blow or turn to one that `pivot` knows about. */ sought: Swing | 'dash' | null; /** How much of a blow this is, 0 to 1: that may go into the ground. */ strikes: number; /** The swing that a dash broke off. */ broke: Swing | null; brokeAt: number; /** What `more` was when the swing began. */ fromMore: More | null; /** How far the whole body has turned around in a swing, in radians. */ spin: number; /** Whether `moves` is what they still do. */ flows: boolean; lie: number; ready: number; turn: number | null; /** How fast they turn, in radians each second. */ turns: number; stance: Stance; from: Stance; /** How body and blade moved as this swing began, how they move now, and where they were in the last picture. */ came: Going; goes: Going; /** A dash broke off their swing: the blade goes on for a moment as fast as it went. */ coasts: { goes: Going; at: number } | null; last: { stance: Stance; blade: Blade } | null; swing: Swing | null; /** How far into it the last picture was, in milliseconds. */ was: number; streak: Streak; thrown: boolean; blade: Blade; fromBlade: Blade; /** What a way on trial adds, and its swing. */ more: More | null; moves: ((ms: number) => Moved) | null; slash: Slash; /** When they last swung, or something was after them. */ fought: number }
 
@@ -1510,17 +1512,24 @@ class CombatScene implements Scene {
     }
   }
 
+  /** How far the last blow has bent each of them just now, and what was left of the one before it: lean, twist and drop. */
+  private readonly bent = new Map<number, { at: number; now: [number, number, number]; left: [number, number, number] }>();
   /** Someone hurt turns white, bends the way they were pushed, and blinks for as long as nothing can hurt them again. */
   private reel(person: Person, now: number) {
     const hurt = this.fight.hurts.get(person.id), since = hurt ? now - hurt.at : 1e9, own = OWN_HIT.on && person.id === this.game.you ? this.fight.ownHurt : null;
     person.flash = 0; person.blush = 0; person.ring = own ? ringBy(own, since) : 0;
     if (own) { const { lit, red } = litBy(own, since); person.flash = lit; person.blush = red; }
     if (!hurt || since > Math.max(HERO.safe, REEL)) return;
-    const down = this.fight.down.has(person.id), k = Math.sin(Math.PI * Math.min(1, since / REEL) ** 0.45);
+    const down = this.fight.down.has(person.id), k = Math.sin(Math.PI * Math.min(1, since / REEL) ** 0.45) * clamp(since / 45) /* It takes three pictures to get there, or the head is somewhere else from one to the next. */;
     if (!own) person.flash = since < FLASH ? 0.9 * (1 - (since / FLASH) ** 3) : down || this.calm.matches || since > HERO.safe ? 0 : 0.42 * Number((since - FLASH) % BLINK > BLINK / 2);
-    if (down || since > REEL) return;
+    if (down || since > REEL) { this.bent.delete(person.id); return; }
     const pose = person.pose ?? {}, bends = own ? 0.6 + 0.9 * own.much : 1, way = hurt.dir - (pose.turn ?? person.shown.facing);
-    person.pose = { ...pose, lean: (pose.lean ?? 0) + 0.6 * bends * k * Math.cos(way), twist: (pose.twist ?? 0) + 0.5 * bends * k * Math.sin(way), drop: (pose.drop ?? 0) + 2.5 * bends * k };
+    // A blow right after another one goes on from how far that had bent them, or they would stand up straight for one picture in between.
+    let was = this.bent.get(person.id); if (!was) this.bent.set(person.id, was = { at: hurt.at, now: [0, 0, 0], left: [0, 0, 0] });
+    if (was.at !== hurt.at) { was.at = hurt.at; was.left = was.now; }
+    const stays = Math.exp(-since / 55), [lean, twist, drop] = was.now = [0.6 * bends * k * Math.cos(way) + was.left[0] * stays, 0.5 * bends * k * Math.sin(way) + was.left[1] * stays, 2.5 * bends * k + was.left[2] * stays];
+    const leant = pose.lean ?? 0, most = Math.max(pose.strikes ? 0.6 : BENDS, Math.abs(leant)); // A swing leans too, and both together would lay them flat on the ground.
+    person.pose = { ...pose, lean: Math.max(-most, Math.min(most, leant + lean)), twist: (pose.twist ?? 0) + twist, drop: (pose.drop ?? 0) + drop * (pose.strikes ? clamp(1 - Math.abs(leant) / 0.6) : 1) /* Whoever bends down for a swing already is low enough. */ };
   }
 
   /** The blade gets there, whether or not it hits anything. The last cut goes into the ground. */
