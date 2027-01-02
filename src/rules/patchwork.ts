@@ -561,6 +561,8 @@ function idles(board: Board, id: number, { arrows, areas, chains, off, currents 
   if (info.sewn && 'area' in info.sewn || info.raises || info.counts && !info.arrows.length) return !areas.some(a => a.from === id && a.feels.length);
   return info.arrows.length > 0 && !arrows.some(a => a.from === id && a.state === 'on' && !(a.back && info.sewn && 'push' in info.sewn));
 }
+/** Whether any patch on the board does nothing where it lies. The page shows those in gray. */
+export const hasIdle = (board: Board): boolean => { const does = work(board); return board.pieces.some((_, id) => idles(board, id, does)); };
 /** Everything that the pieces on a board do for each other. wired: as if every patch were connected to the pendant. Only patches that do something count for their tags, and which do is known once everything is worked out. So it is done twice if some don't. */
 export function work(board: Board, wired = false): Working {
   if (wired) return workOut(board, true);
