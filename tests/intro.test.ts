@@ -78,6 +78,8 @@ it('goes on after the first puzzle, and in worlds that stood at the lantern', ()
   expect(w.adventure.recipesOf(w.ada)).toEqual([]);
   w.solve('dawn');
   expect([w.step(), w.adventure.bag(w.ada).workbench, w.adventure.hasLearned(w.ada, 'workbench')]).toEqual(['bench', 1, true]);
+  // Branches from light wood come with the axe, before the pickaxe.
+  expect(knows(w, 'axe_stone', 'branch', 'pick_stone')).toEqual(['pick_stone']);
   // Nobody gets past the pickaxe without one of their own.
   w.solve('pen');
   expect(w.step()).toBe('pick');
