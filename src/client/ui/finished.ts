@@ -11,7 +11,7 @@ export function finishedScreen(story: readonly string[], closed: () => void): Fi
   const all = document.createElement('div'), box = document.createElement('div'), title = document.createElement('h2'), thanks = document.createElement('p'), ways = document.createElement('div'), tell = document.createElement('button'), on = document.createElement('button');
   all.id = 'finished'; all.hidden = true;
   all.setAttribute('role', 'dialog'); all.setAttribute('aria-modal', 'true'); all.setAttribute('aria-labelledby', 'finished-title');
-  title.id = 'finished-title'; title.textContent = 'Congrats, you finished the playtest!';
+  title.id = 'finished-title'; title.textContent = 'Congrats, you finished the alpha!';
   tell.type = on.type = 'button'; on.textContent = 'Keep playing'; ways.className = 'ways'; ways.append(tell, on);
   box.append(...story.map(text => { const line = document.createElement('p'); line.textContent = text; return line; }), title, thanks, ways);
   all.append(box); document.getElementById('hud')!.append(all);

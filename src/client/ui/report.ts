@@ -56,7 +56,7 @@ export function offerReport(pauses: boolean, where: () => Pick<Report, 'x' | 'z'
   const begin = (then: typeof arrived) => {
     const { x, z, world } = where();
     arrived = then; about = { x: Math.floor(x), z: Math.floor(z), world, build: __BUILD__ };
-    sent.textContent = `We also get your place on the map (${about.x}, ${about.z})${then ? ',' : ' and'} the game’s version (${about.build.slice(0, 7)})${then ? ' and that you finished the playtest' : ''}. Not your name. Please don’t write or show anything private.`;
+    sent.textContent = `We also get your place on the map (${about.x}, ${about.z})${then ? ',' : ' and'} the game’s version (${about.build.slice(0, 7)})${then ? ' and that you finished the alpha' : ''}. Not your name. Please don’t write or show anything private.`;
     wrong.textContent = ''; show(true);
   };
   opens = begin;
