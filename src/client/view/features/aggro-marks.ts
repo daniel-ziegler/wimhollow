@@ -7,7 +7,8 @@ import { aggroOf, type Seen } from '../../aggro';
 import { AGGRO_SIGN } from '../../aggro-sign';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
-import { BARS, countBars, manyBars } from '../../legible';
+import { BARS, BIG_BOSS, countBars, legible, manyBars } from '../../legible';
+import { MOST_LIGHT } from '../flames';
 import { barHeight } from './bar-height';
 import { makeRoom, orderOf, type Bar } from './bar-room';
 import { FACING } from './combat';
@@ -98,6 +99,7 @@ export class AggroMarks {
     for (const imp of imps.values()) imp.fought = watch.knows(imp.id);
     for (const [id, one] of marks) if (!seen.has(id) || !imps.has(id)) { this.group.remove(one.group); one.dispose(); marks.delete(id); }
     countBars(); this.room(now);
+    const most = legible.big && this.fight.boss && !this.fight.boss.resting ? BIG_BOSS.shine : 1; MOST_LIGHT.value += (most - MOST_LIGHT.value) * 0.06;
     for (const [id, s] of seen) {
       const imp = imps.get(id);
       if (!imp) continue;
