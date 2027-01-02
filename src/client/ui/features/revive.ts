@@ -27,7 +27,7 @@ export const revive: StartScreen = app => {
       const now = performance.now(), { you, me } = game, s = revivedFor(fight, you, now), { black, around } = darkness(fight, you, now);
       document.body.classList.toggle('reviving', still());
       dark.hidden = black + around < 0.002;
-      if (!dark.hidden) { dark.style.setProperty('--black', black.toFixed(3)); dark.style.setProperty('--around', around.toFixed(3)); }
+      if (!dark.hidden) { hud.style.setProperty('--black', black.toFixed(3)); hud.style.setProperty('--around', around.toFixed(3)); }
       // Close to you while you lie there. As soon as you walk, or Wim is done talking, the view goes back out.
       const near = !fight.isDown && me !== undefined && s < REVIVE.back && !(s > REVIVE.land && me.walking);
       const { x, z } = game.position;
@@ -39,6 +39,8 @@ export const revive: StartScreen = app => {
       const at = s > REVIVE.says && s < REVIVE.back && !leaves ? WIM_AT.get(you) : undefined;
       if (at) { if (!talks) { bubble.firstElementChild!.textContent = wordsFor(fight); bubble.animate([{ opacity: 0 }, { opacity: 1 }], 350); } overWim(app, bubble, { x: at.x, y: at.y + 0.5, z: at.z }); } else if (talks) app.pin(bubble, null);
       talks = at !== undefined;
+      // Where you stand up, something to take often lies close, and its sign would cover Wim. It comes back once you walk or Wim is done.
+      document.body.classList.toggle('revived', talks && !me?.walking);
     },
     still, press: still, second: still, key: still,
   };

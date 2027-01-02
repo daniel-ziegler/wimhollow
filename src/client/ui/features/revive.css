@@ -1,3 +1,5 @@
 /* The dark while Wim brings you back. It lies under the hearts. */
-#reviving { --black: 0; --around: 0; position: absolute; inset: 0; background: linear-gradient(rgb(6 10 24 / var(--black)) 0 0), radial-gradient(ellipse 62% 80% at 47% 48%, rgb(8 14 40 / calc(var(--around) * .08)) 25%, rgb(8 13 38 / calc(var(--around) * .62)) 75%, rgb(7 11 30 / calc(var(--around) * .8))); }
-body.reviving .over { display: none; }
+#reviving { position: absolute; inset: 0; background: linear-gradient(rgb(6 10 24 / var(--black)) 0 0), radial-gradient(ellipse 62% 80% at 47% 48%, rgb(8 14 40 / calc(var(--around) * .08)) 25%, rgb(8 13 38 / calc(var(--around) * .62)) 75%, rgb(7 11 30 / calc(var(--around) * .8))); }
+body:is(.reviving, .revived) .over { display: none; }
+/* Nothing you press does anything until you stand, and bright buttons would float in the dark. They go and come back with the light. */
+body.reviving #hud > :is(#hotbar, #worn, #menus, #satchel, #punch, #offhand, #pendant, #dash, #homeward, #steed, .kit) { opacity: calc(1 - .88 * max(var(--black), min(1, var(--around) * 1.2))); }
