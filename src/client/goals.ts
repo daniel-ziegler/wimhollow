@@ -362,10 +362,10 @@ function lateGoals(game: Game, told: GoalsNews): Goal[] {
   // Two far doors at once, so people choose. Wim leads to the first.
   // Nobody needs the way there while they fight it.
   const fought = (kind: LateKind) => { const home = isFighting(game) ? lateHome(map, kind) : null; return !!home && Math.hypot(home.x - game.position.x, home.z - game.position.z) < 30; };
-  const doors = ([['knightshift', 'Beat Brightbeard', ', behind the storm door in the far west', 'now.watch'], ['snufferer', 'Beat the Pandragon', ', behind the storm door in the far south', 'now.lamps']] as const)
+  const doors = ([['knightshift', 'Beat Brightbeard', ', behind the storm door in the far west. Best with friends', 'now.watch'], ['snufferer', 'Beat the Pandragon', ', behind the storm door in the far south. Best with friends', 'now.lamps']] as const)
     .filter(([kind]) => !beaten(kind)).map(([kind, text, way, about], i): Goal => ({ text: fought(kind) ? text : text + way, done: false, id: kind, quest: true, story: true, ...(i === 0 && { leads: 'late.doors' as const }), reached: now(kind), about, fight: fought(kind), places: at(kind) }));
   if (doors.length) return doors;
-  return beaten('midnight') ? [] : [{ text: fought('midnight') ? 'Beat the Midnight Seamantis' : 'The Seamantis is awake again. Face her in her glade', done: false, id: 'midnight', story: true, fight: fought('midnight'), reached: now('midnight'), about: 'now.midnight', leads: 'late.midnight', places: at('midnight') }];
+  return beaten('midnight') ? [] : [{ text: fought('midnight') ? 'Beat the Midnight Seamantis' : 'The Seamantis is awake again. Face her in her glade, best with friends', done: false, id: 'midnight', story: true, fight: fought('midnight'), reached: now('midnight'), about: 'now.midnight', leads: 'late.midnight', places: at('midnight') }];
 }
 /** Another area every night, for whoever needs a reason to hunt somewhere else on the way to the last level. */
 function rareGoal(game: Game, { rare }: GoalsNews): Goal[] {
