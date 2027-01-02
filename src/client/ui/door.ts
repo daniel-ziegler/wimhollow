@@ -3,6 +3,8 @@ import { cleanName } from '../../rules/protocol';
 import { liftPicture } from '../still';
 import { enter, status, trouble, type DoorState } from '../connection';
 import { noAnswer } from '../drops';
+import { consent } from '../consent';
+import { RECORDED } from './small-print';
 
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const NOTES: Partial<Record<DoorState, string>> = {
@@ -40,10 +42,27 @@ export class Door {
   /** The code from a join link, until it has been tried. */
   private linkCode: string;
 
-  constructor(private readonly go: (name: string) => void) {
+  /** The tick for being recorded (docs/plays.md), where that runs. */
+  private readonly agrees: HTMLInputElement | null;
+
+  /** records: whether it asks if their play may be recorded. */
+  constructor(private readonly go: (name: string) => void, records: boolean) {
+    this.agrees = records ? this.offer() : null;
     this.code.value = this.linkCode = takeCodeFromAddress();
     this.name.value = localStorage.getItem('wimhollow-name') ?? '';
     get('enter').addEventListener('submit', event => { event.preventDefault(); void this.submit(); });
+  }
+
+  /** The words are Becca's, as where a new game of the alpha starts (front.ts). */
+  private offer(): HTMLInputElement {
+    const row = document.createElement('div');
+    row.className = 'agree';
+    row.innerHTML = `<input type="checkbox" id="agrees"><span><label for="agrees">I consent to my play session being recorded</label> <button type="button" aria-expanded="false" aria-controls="agrees-to">Privacy</button></span><div id="agrees-to" hidden>${RECORDED}</div>`;
+    this.button.before(row);
+    const tick = row.querySelector('input')!, more = row.querySelector('button')!, text = row.querySelector('div')!;
+    tick.checked = consent.on;
+    more.addEventListener('click', () => { text.hidden = !text.hidden; more.setAttribute('aria-expanded', String(!text.hidden)); });
+    return tick;
   }
 
   /** The world is loaded, so from now on people can walk in. */
@@ -105,6 +124,7 @@ export class Door {
     if (state === 'inside') {
       this.code.value = '';
       localStorage.setItem('wimhollow-name', name);
+      if (this.agrees) consent.on = this.agrees.checked;
       get('door').hidden = true;
       (document.activeElement as HTMLElement | null)?.blur();
       this.go(name);

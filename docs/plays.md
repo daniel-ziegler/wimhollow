@@ -1,4 +1,4 @@
-# How people play the alpha
+# How people play, from those who agreed
 
 Whoever ticks "I consent to my play session being recorded" where a new game starts sends how the game runs and what they do in it. Becca chose those words. **It starts without the tick, and the game is the same without it.** The screen doesn't say that it is optional, and the privacy text does.
 
@@ -8,6 +8,10 @@ Whoever ticks "I consent to my play session being recorded" where a new game sta
 
 **The yes and the no** (`client/consent.ts`): without a yes there is no random number and nothing is sent. "Record my play" in the menu behind Escape changes it, and so does the tick at the next new game. After a no the only thing sent is the number itself, so that the server deletes everything under it. Without a connection that waits until the game opens again. It counts for the whole browser, not for one save.
 
-**Where it runs:** in the alpha, and at `/?alpha` on the prototype, which keeps what comes there in its own place. `client/play-watch.ts` counts and sends every two minutes and when the page is hidden.
+**Where it runs:** in the alpha, at `/?alpha` on the prototype, and in the shared worlds at the prototype's and dev's plain address, where the first screen has the same tick (`client/ui/door.ts`). Not on the live game, test pages or `/?alone`. Each address keeps what comes there in its own place. `client/play-watch.ts` counts and sends every two minutes and when the page is hidden.
 
 **Limits:** kept 90 days (`KEPT_DAYS`, deleted once a day by an alarm), the newest 40,000 messages, 10,000 a day. They are in a `NoteHost` named `plays` (`server/play-save.ts`), so the alpha's server needs no new setting.
+
+## Everyone's patchwork as it is saved
+
+`/api/boards` at the address where people play, in a browser with the family code or with the key for notes, gives the patchwork of everyone in the shared world as the save has it right now: the board, their boards with other gear, what they wear, XP, shrines used, their picks, what the Mender taught them and the patches they own (`server/boards.ts`). It is only how things stand, without a history. People are numbers in it, and no names are sent. It reads the save alone, so it is safe while people play. `?back=1` gives the world from before the last reset, and `?name=wide` another shared world.
