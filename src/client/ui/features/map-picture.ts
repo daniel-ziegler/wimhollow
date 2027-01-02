@@ -36,9 +36,10 @@ const TOPS: Partial<Record<SceneryKind, { colors: readonly [string, string]; wid
 
 type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
+/** One that the processor draws, because it is so large: 82 MB on the largest land. */
 function canvas(size: number) {
   const made = document.createElement('canvas');
-  made.width = made.height = size;
+  made.width = made.height = size; made.getContext('2d', { willReadFrequently: true });
   return made;
 }
 /** Many round spots of one color. Some hundred in one go, because filling thousands stops the picture. */
@@ -225,35 +226,64 @@ export function* paint<C extends HTMLCanvasElement | OffscreenCanvas = HTMLCanva
   return picture;
 }
 
-/** Copies these squares from the whole picture to the one that shows, in round pieces that overlap, so that the edge of what you know looks like a cloud. */
-export function reveal(pen: Pen, whole: HTMLCanvasElement | OffscreenCanvas, map: WorldMap, squares: readonly number[]) {
-  if (!squares.length) return;
-  const fine = fineOf(map), start = -before(map), radius = SQUARE * 0.78 * fine, found = squares.map(square => { const at = middleOfSquare(square); return [(at.x - start) * fine, (at.z - start) * fine] as const; });
+/** The picture is kept in square pieces with this many points on each side. As one it took 82 MB of the graphics chip's memory, and the part of it that shows as much again, however little that was. */
+const PIECE = 464;
+/** Each piece goes on this far under those beside it, so that no line shows between them. */
+const RIM = 8;
+/** How many points one piece has on each side, with what goes on under the others. */
+export const PIECE_SIZE = PIECE + 2 * RIM;
+const acrossOf = (map: WorldMap) => Math.ceil(pointsOf(map) / PIECE);
+export const piecesOn = (map: WorldMap) => acrossOf(map) ** 2;
+type Corner = readonly [x: number, y: number];
+/** Where in the whole picture a piece begins. */
+export const cornerOf = (map: WorldMap, piece: number): Corner => { const across = acrossOf(map); return [(piece % across) * PIECE - RIM, Math.floor(piece / across) * PIECE - RIM]; };
+/** How far around its middle a square shows, in points. */
+const showsOf = (map: WorldMap) => SQUARE * 0.78 * fineOf(map);
+const pointOf = (map: WorldMap, square: number): Corner => { const at = middleOfSquare(square), fine = fineOf(map), start = before(map); return [(at.x + start) * fine, (at.z + start) * fine]; };
+/** The pieces that these squares lie on, each with its squares. */
+export function byPiece(map: WorldMap, squares: readonly number[]) {
+  const all = new Map<number, number[]>(), across = acrossOf(map), far = showsOf(map) + RIM, held = (p: number) => Math.max(0, Math.min(across - 1, Math.floor(p / PIECE)));
+  for (const square of squares) {
+    const [x, y] = pointOf(map, square);
+    for (let b = held(y - far); b <= held(y + far); b++) for (let a = held(x - far); a <= held(x + far); a++) { const n = b * across + a, had = all.get(n); if (had) had.push(square); else all.set(n, [square]); }
+  }
+  return all;
+}
+
+type Source = HTMLCanvasElement | OffscreenCanvas | ImageBitmap;
+/** Copies these squares onto a piece, in round parts that overlap, so that the edge of what you know looks like a cloud. from: where in the whole picture the source begins, and on: where the piece does. */
+export function reveal(pen: Pen, source: Source, map: WorldMap, squares: readonly number[], from: Corner, on: Corner) {
+  // A few squares at a time: with thousands of round parts in one go, the browser draws nothing at all.
+  for (let i = 0; i < squares.length; i += 24) revealFew(pen, source, map, squares.slice(i, i + 24), from, on);
+}
+function revealFew(pen: Pen, source: Source, map: WorldMap, squares: readonly number[], from: Corner, on: Corner) {
+  const radius = showsOf(map);
   pen.save();
   pen.beginPath();
-  // Only what lies around them is copied. The whole picture has millions of points, and people walk onto new squares all the time.
+  // Only what lies around them is copied.
   let left = Infinity, top = Infinity, right = 0, bottom = 0;
-  for (const [x, z] of found) {
-    pen.moveTo(x + radius, z);
-    pen.arc(x, z, radius, 0, 7);
-    left = Math.min(left, x - radius); top = Math.min(top, z - radius); right = Math.max(right, x + radius); bottom = Math.max(bottom, z + radius);
+  for (const square of squares) {
+    const [a, b] = pointOf(map, square), x = a - on[0], y = b - on[1];
+    pen.moveTo(x + radius, y);
+    pen.arc(x, y, radius, 0, 7);
+    left = Math.min(left, x - radius); top = Math.min(top, y - radius); right = Math.max(right, x + radius); bottom = Math.max(bottom, y + radius);
   }
   pen.clip();
-  left = Math.max(0, Math.floor(left)); top = Math.max(0, Math.floor(top));
-  const wide = Math.min(whole.width, Math.ceil(right)) - left, high = Math.min(whole.height, Math.ceil(bottom)) - top;
-  if (wide > 0 && high > 0) pen.drawImage(whole, left, top, wide, high, left, top, wide, high);
+  // Within the piece, and within what there is to copy.
+  const dx = on[0] - from[0], dy = on[1] - from[1];
+  left = Math.max(0, -dx, Math.floor(left)); top = Math.max(0, -dy, Math.floor(top));
+  const wide = Math.min(PIECE_SIZE, source.width - dx, Math.ceil(right)) - left, high = Math.min(PIECE_SIZE, source.height - dy, Math.ceil(bottom)) - top;
+  if (wide > 0 && high > 0) pen.drawImage(source, left + dx, top + dy, wide, high, left, top, wide, high);
   pen.restore();
 }
 
 /** The land as far as you have seen it. The rest is clear. */
 export class MapPicture {
-  readonly shown: HTMLCanvasElement;
-  private readonly pen: CanvasRenderingContext2D;
-  /** In tiles: where it begins, along both sides. */
-  readonly start: number;
-  /** Points for each tile. */
-  readonly fine: number;
-  private readonly whole: HTMLCanvasElement;
+  /** What shows, only where something does. */
+  private readonly pieces = new Map<number, CanvasRenderingContext2D>();
+  /** Squares that still wait for their piece to be unpacked. */
+  private readonly waits = new Map<number, number[]>();
+  private busy = false;
 
   /** Paints it in small parts, one for each time that it is asked to go on, and then shows these squares of it in the same way. */
   static *slowly(map: WorldMap, pathed: boolean, seen: () => readonly number[]): Generator<void, MapPicture> {
@@ -262,19 +292,69 @@ export class MapPicture {
       yield;
       // Asked again each time, because people walk on meanwhile.
       const next = seen().filter(square => !done.has(square)).slice(0, 24);
-      if (!next.length) return made;
+      if (!next.length) { void made.pack(); return made; }
       made.reveal(next);
       for (const square of next) done.add(square);
     }
   }
-  /** made: what a worker has painted already (map-maker.ts), and what of it shows. */
-  constructor(readonly map: WorldMap, /** With the path to the mountain. */ readonly pathed = false, painted?: HTMLCanvasElement, shown?: HTMLCanvasElement) {
-    if (!painted) { const painting = paint(map, pathed); let part = painting.next(); while (!part.done) part = painting.next(); painted = part.value; }
-    this.fine = fineOf(map); this.whole = painted; this.start = -before(map);
-    this.shown = shown ?? canvas(this.whole.width); this.pen = this.shown.getContext('2d')!;
+  /** All of it at once, behind the loading screen. */
+  static atOnce(map: WorldMap, pathed: boolean) {
+    const painting = paint(map, pathed); let part = painting.next(); while (!part.done) part = painting.next();
+    const made = new MapPicture(map, pathed, part.value); void made.pack(); return made;
   }
+  /** whole: as it was painted, or packed in pieces. */
+  constructor(readonly map: WorldMap, /** With the path to the mountain. */ readonly pathed: boolean, private whole: HTMLCanvasElement | readonly Blob[], /** More of it shows. */ private readonly changed = () => {}) {}
 
-  /** Shows more of it. */
-  reveal(squares: readonly number[]) { if (squares.length) reveal(this.pen, this.whole, this.map, squares); }
-  forget() { this.pen.clearRect(0, 0, this.shown.width, this.shown.height); }
+  /** Keeps it in packed pieces from now on, which take about a hundredth of the space. */
+  private async pack() {
+    const { whole, map } = this, packed: Blob[] = [];
+    if (!(whole instanceof HTMLCanvasElement)) return;
+    const one = canvas(PIECE_SIZE), pen = one.getContext('2d')!;
+    for (let n = 0; n < piecesOn(map); n++) {
+      const [x, y] = cornerOf(map, n); pen.clearRect(0, 0, PIECE_SIZE, PIECE_SIZE); pen.drawImage(whole, -x, -y);
+      const blob = await new Promise<Blob | null>(done => one.toBlob(done));
+      if (!blob) return;
+      packed.push(blob);
+    }
+    this.whole = packed; whole.width = whole.height = 0;
+  }
+  private piece(n: number) {
+    let pen = this.pieces.get(n);
+    if (!pen) { const made = document.createElement('canvas'); made.width = made.height = PIECE_SIZE; this.pieces.set(n, pen = made.getContext('2d')!); }
+    return pen;
+  }
+  /** What a worker has made of a piece already. */
+  take(n: number, shown: ImageBitmap) { this.piece(n).drawImage(shown, 0, 0); shown.close(); }
+
+  /** Shows more of it, a moment later where it has to be unpacked. */
+  reveal(squares: readonly number[]) {
+    for (const [n, its] of byPiece(this.map, squares)) {
+      if (this.whole instanceof HTMLCanvasElement) reveal(this.piece(n), this.whole, this.map, its, [0, 0], cornerOf(this.map, n));
+      else this.waits.set(n, [...this.waits.get(n) ?? [], ...its]);
+    }
+    if (!this.busy && this.waits.size) void this.unpack();
+  }
+  private async unpack() {
+    this.busy = true;
+    for (let next; (next = this.waits.entries().next().value);) {
+      const [n, squares] = next, corner = cornerOf(this.map, n);
+      try {
+        const image = await createImageBitmap((this.whole as readonly Blob[])[n]!);
+        // All of it may have been forgotten meanwhile, and more may have come.
+        reveal(this.piece(n), image, this.map, this.waits.get(n) ?? [], corner, corner); image.close();
+      } catch (error) { console.warn('A piece of the map is missing', error, squares.length); }
+      this.waits.delete(n); this.changed();
+    }
+    this.busy = false;
+  }
+  forget() { this.pieces.clear(); this.waits.clear(); }
+
+  /** In tiles. isNear: whether something this far around a spot can be seen now. */
+  draw(pen: CanvasRenderingContext2D, isNear: (at: { x: number; z: number }, far: number) => boolean) {
+    const fine = fineOf(this.map), start = before(this.map), long = PIECE_SIZE / fine;
+    for (const [n, { canvas: its }] of this.pieces) {
+      const [a, b] = cornerOf(this.map, n), x = a / fine - start, z = b / fine - start;
+      if (isNear({ x: x + long / 2, z: z + long / 2 }, long * 0.71)) pen.drawImage(its, x, z, long, long);
+    }
+  }
 }
