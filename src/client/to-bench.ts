@@ -34,7 +34,7 @@ export class ToBench {
     const was = this.way, moved = !this.from || Math.hypot(me.x - this.from.x, me.z - this.from.z) > 1;
     if (!this.search && (moved || this.stale) && now - this.since > HOLDS_MS) this.begin(land, me, now);
     if (this.search) this.go(land, this.search, budget);
-    return this.way !== was && !(this.way && was && this.way.thing.id === was.thing.id);
+    return this.way !== was && !(this.way && was && this.way.thing.id === was.thing.id && (this.way.steps.length === 0) === (was.steps.length === 0));
   }
   /** The way from right here, for a press on the button. */
   now(land: Land, me: Spot): WayToBench | null {
