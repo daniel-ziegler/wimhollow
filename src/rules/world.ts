@@ -5,6 +5,7 @@ import { tileAt, type Scenery, type WorldMap } from './map';
 import { OBJECTS, type ObjectKind, type PlacedObject } from './objects';
 import { nearestOn, solidRadius } from './things';
 import { freeLanding, isPerched } from './waterfall';
+import { isRider } from './features/riding';
 
 export type Refusal = 'far' | 'taken' | 'water' | 'someone' | 'full' | 'gone';
 
@@ -168,7 +169,7 @@ export class World {
     this.jumped.add(player);
   }
 
-  private canDash(player: Player): boolean { return player.boots !== null && player.charge >= 1 - EARLY; }
+  private canDash(player: Player): boolean { return !isRider(player) && player.boots !== null && player.charge >= 1 - EARLY; }
 
   /** Whether they have begun a dash whose steps are here but not taken yet. */
   dashComes(player: Player): boolean { return this.canDash(player) && player.queue.some(move => move.dash === 1); }
