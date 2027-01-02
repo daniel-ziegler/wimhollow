@@ -61,9 +61,18 @@ export function stormAt(adventure: Adventure, home: Spot): number {
   return [...adventure.players.values()].some(p => far(p, home) < SPARES && !hasStorm(adventure, p)) ? 0 : STORM_LEVELS.indexOf(level) + 1;
 }
 
-/** So many times the XP for whoever beats those enemies, for levels 11, 13 and 15. Homes are far apart up there, and without it four people got more XP a minute from the easier ground below. With it they get about a fifth more up there, and as much silk as elsewhere (`STORM=1 npm run balance:xp`). */
-const STORM_XP = [1, 1.8, 2.2, 2.6] as const;
-export const stormXp = (adventure: Adventure, home: Spot): number => STORM_XP[stormAt(adventure, home)] ?? 1;
+/** So many times the XP for whoever beats those enemies, for levels 11, 13 and 15. Homes are far apart up there, and without it four people got more XP a minute from the easier ground below. With it they get more up there, and as much silk as elsewhere (`STORM=1 npm run balance:xp`). The last is lower, because enemies there give so much by themselves that the last level flew by (`AREAS=1 npm run balance:climb`). */
+const STORM_XP = [1, 1.8, 2.6, 1.4] as const;
+/** The same for homes in areas from this level on, which are further apart and harder than the meadows and gave less than those to whoever was right for them. */
+const AREA_XP = [{ from: 8, times: 2 }, { from: 6, times: 1.25 }] as const;
+/** So many times the XP for the enemies of a home, by where it is. Camps with ground of their own give XP of their own. */
+export function homeXp(adventure: Adventure, home: Spot): number {
+  const storm = stormAt(adventure, home);
+  if (storm) return STORM_XP[storm] ?? 1;
+  if (!adventure.gear || isIntro(adventure) || campAt(adventure.land.map, home.x, home.z)) return 1;
+  const level = levelThere(adventure.land, home.x, home.z) ?? 1;
+  return AREA_XP.find(({ from }) => level >= from)?.times ?? 1;
+}
 
 /** way: tiles from the start. late: from 0 to 1. */
 export function dangerAt(way: number, late: number): number {
