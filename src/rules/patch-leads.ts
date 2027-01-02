@@ -51,7 +51,7 @@ export function factsOf(item: ItemId): Facts {
     if ('moment' in sewn) { is.add('answers'); is.add(sewn.moment === 'stronger' ? 'damage' : sewn.moment === 'sooner' ? 'wait' : 'healing'); }
     if ('hurries' in sewn) { is.add('wait'); wants.add('acts'); wants.add('answers'); }
   }
-  if (piece?.chain?.starts) { is.add('starts'); is.add(piece.chain.starts); }
+  if (piece?.chain?.starts && piece.chain.starts !== 'breaks') { is.add('starts'); is.add(piece.chain.starts); }
   if (piece?.chain?.does) { is.add('answers'); if (piece.chain.spell === 'heals') is.add('healing'); }
   const waits = !!piece?.chain?.does || !!(sewn && 'moment' in sewn);
   const made = { is, wants, waits };

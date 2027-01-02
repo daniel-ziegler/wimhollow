@@ -1,6 +1,7 @@
 // What a tank has earned right now, on their body, see rules/features/tough.ts: the plates of a Turtle, which circle them and break one by one, a burr at their feet for each enemy that a Burdock counts, and the Red Kerchief around their neck for as long as it gives armor.
 import * as THREE from 'three';
 import { TOUGH, type ToughNews } from '../../../rules/features/tough';
+import { TANK } from '../../../rules/tank-trial';
 import { clamp } from '../../../rules/numbers';
 import type { Game } from '../../game';
 import { Ribbon } from '../../pack/vine';
@@ -39,6 +40,7 @@ function live(game: Game): Scene {
     news(news) {
       const m = news as unknown as ToughNews, who = game.people.get(m.by)?.shown, s = states.get(m.by) ?? { plates: 0, burrs: 0, dares: 0, sizes: [], dots: [], cloth: null };
       states.set(m.by, s); s.plates = m.plates; s.burrs = m.burrs; s.dares = m.dares ? performance.now() + m.dares : 0;
+      if (m.broke && who && TANK.on) { bits.throw('chip', 16, who.x, who.z, 0, Math.PI, 5, [0xf6c552, 0xffe594, 0xa9d67a], heightAt(who.x, who.z) + 0.75, 0.35); }
       if (m.broke && who) bits.throw('chip', m.by === game.me?.id ? 12 : 5, who.x, who.z, 0, Math.PI, 3, CHIPS, heightAt(who.x, who.z) + 0.65, 0.3);
     },
     frame(now) {

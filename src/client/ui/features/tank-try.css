@@ -1,0 +1,8 @@
+#tank-try { position: fixed; right: 1rem; bottom: 7rem; z-index: 3; display: grid; gap: .5rem; }
+#tank-try div { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+#tank-try b { min-width: 4.6rem; color: #fff; font: 600 1rem/1 Fredoka, sans-serif; text-shadow: 0 1px 3px #000a; }
+#tank-try button { min-height: 2.2rem; padding: 0 .8rem; border: 2px solid #2b2140; border-radius: 1.1rem; background: #e3d3b4; color: #2b2140; font: 600 .95rem/1 Fredoka, sans-serif; cursor: pointer; }
+#tank-try button[aria-pressed="true"] { background: #fbf3dc; box-shadow: 0 0 0 3px #ffd23f; }
+#tank-try button:hover { filter: brightness(1.08); }
+body:has(#bag:not([hidden])) #tank-try { visibility: hidden; }
+@media (max-aspect-ratio: 1/1) { #tank-try { left: .5rem; right: 7.5rem; bottom: 15rem; gap: .3rem; } #tank-try b { min-width: 100%; } #tank-try button { min-height: 2rem; padding: 0 .6rem; font-size: .82rem; } }

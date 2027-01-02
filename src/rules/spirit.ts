@@ -2,7 +2,7 @@
 // It is on in every world with gear, in the browser (client/address.ts) and on the server (enter() in server/room.ts), except on a few pages for trying the older kind.
 import type { Dashing } from './items';
 
-export const SPIRIT = { on: false };
+export const SPIRIT = { on: false, /** Nothing costs any, and nobody sees it: on trial (tank-trial.ts). */ free: false };
 
 export type Energy = 'yellow' | 'blue' | 'white';
 /** most: how much of it a pendant holds. fights, calm: how much comes back each second in a fight, and out of one. One point does the same in all of them, so everything has only one cost.
