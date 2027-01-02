@@ -16,12 +16,12 @@ const SAYS: Readonly<Record<Way, string>> = {
 /** How often a button does it, and how many milliseconds apart. */
 const TIMES: Partial<Record<SetsOff, number>> = { swing: 3, shadow: 3, radiance: 2 }, EVERY = 420;
 const BUTTONS: readonly (readonly [SetsOff, string])[] = [['swing', 'Your hits'], ['ability', 'An ability'], ['fire', 'Burn'], ['shadow', 'Shadow'], ['lightning', 'Lightning'], ['radiance', 'Radiance'], ['patch', 'A patch'], ['food', 'Food']];
-const textOf = () => `${SOURCES.way}${SOURCES.busy === 'all' && SOURCES.birth === 'even' ? '' : `,${SOURCES.busy}`}${SOURCES.birth === 'even' ? '' : `,${SOURCES.birth}`}`, USUAL = textOf();
+const textOf = () => `${SOURCES.way}${SOURCES.busy === 'all' && SOURCES.birth === 'close' ? '' : `,${SOURCES.busy}`}${SOURCES.birth === 'close' ? '' : `,${SOURCES.birth}`}`, USUAL = textOf();
 /** "signs,quiet" for the address, and nothing if it is as in the game. */
 export const sourceText = () => { const text = textOf(); return text === USUAL ? '' : text; };
 
 const births = () => (Object.keys(BIRTHS) as Birth[]);
-const BIRTH_SAYS: Readonly<Record<Birth, string>> = { even: 'Size goes by how much a hit is, not by its kind. White, purple and patches are brighter, and burns add up.', mix: 'Golden numbers twice as large as white ones, and small ticks.' };
+const BIRTH_SAYS: Readonly<Record<Birth, string>> = { close: 'Every number is near the middle of its enemy, and they may overlap a little.', even: 'Purple numbers on the right and patches on the left, further out.' };
 /** Only the ways of a hit, for the panel of a camp: whether the address asks for it with &numbers. */
 export function numbersTry(make: (text: string, act: () => void) => HTMLButtonElement): HTMLElement | null {
   if (!query.has('numbers')) return null;
