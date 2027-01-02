@@ -2,9 +2,9 @@
 // The slots left of the bar show all four abilities and their waits (ui/slot-waits.ts). Whoever plays with their fingers also gets round buttons,
 // two of them from here. The Fire Pendant's own is the Fireball button, which stands where the pendant's is.
 import { HOP } from '../../../rules/features/crossbow';
-import { DASHES, GHOST, PASSES, RAMS } from '../../../rules/features/nightglass-shield';
+import { ARRIVES, DASHES, GHOST, PASSES, RAMS } from '../../../rules/features/nightglass-shield';
 import { FIGURE, STANDS, SWITCHES } from '../../../rules/features/daggers';
-import { whereIs, type Sending } from '../../../rules/features/sent';
+import { landsAt, whereIs, type Sending } from '../../../rules/features/sent';
 import { sentOf } from '../../sent';
 import { KNIVES } from '../../../rules/features/offhands';
 import { knivesLeft } from '../../view/features/offhands';
@@ -17,7 +17,7 @@ import { heldFor, isHeld, jumpTo } from '../../../rules/features/right-clicks';
 import { LEAP } from '../../../rules/features/right-clicks-more';
 import { chargeOf, jumpsOf, STORM } from '../../../rules/features/storm-staff';
 import { dashOf } from '../../dash';
-import { fightOf } from '../../fight';
+import { fightOf, type Rams } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import { buttonSigns, hasRight, type SlotState, SlotWaits } from '../slot-waits';
 import { MORE_TIPS, rightPart } from '../tip';
@@ -44,7 +44,7 @@ const HOLD = 250, AGAIN = 500;
 const NEEDS = 'You need a pendant for this.', SAYS = 6000;
 
 /** Whose right click sends something out (rules/features/sent.ts). own: how it goes. wide: how wide it hits on its way, or 0. dashes: the move with which people dash to it when they press again. Without one they switch places with it. rams: that hits everyone on the way. */
-const SENDS: { readonly [I in ItemId]?: { readonly own: Sending; readonly wide: number; readonly dashes?: number; readonly rams?: typeof RAMS } } = { nightglass_daggers: { own: FIGURE, wide: 0 }, nightglass_shield: { own: GHOST, wide: PASSES.wide, dashes: DASHES, rams: RAMS } };
+const SENDS: { readonly [I in ItemId]?: { readonly own: Sending; readonly wide: number; readonly dashes?: number; readonly rams?: Rams } } = { nightglass_daggers: { own: FIGURE, wide: 0 }, nightglass_shield: { own: GHOST, wide: PASSES.wide, dashes: DASHES, rams: { ...RAMS, bursts: ARRIVES } } };
 /** Milliseconds: so soon after it left nobody follows it, or the server might not have sent it yet. In tiles: so far past an enemy it goes for whoever has no mouse. */
 const LEAVES = 70, PAST = 1.5;
 
@@ -110,9 +110,9 @@ export const abilities: StartScreen = app => {
   /** You dash to it, wherever it is just now, or switch places with it. */
   const follow = (now: number) => {
     const one = ghostOut(); if (!one || now - one.off < LEAVES) return false;
-    const { dashes, rams } = SENDS[one.item]!, { x, z } = whereIs(one, now), { position: me } = game;
+    const { dashes, rams, own } = SENDS[one.item]!, { position: me } = game, at = whereIs(one, now), { x, z } = own.through ? landsAt(game.land, me, at) : at;
     if (dashes === undefined) { const dir = Math.round((game.face ?? me.facing) * 1000) / 1000; return fight.switches(now, dir, to => { app.ask('abilities', { press: 'offhand', dir, x: Math.round(to.x * 1000) / 1000, z: Math.round(to.z * 1000) / 1000, again: true }); }); }
-    if (!fight.dashAt(now, { x, z }, dashes, rams)) return false;
+    if (!fight.dashAt(now, { x, z }, dashes, rams, own)) return false;
     sentOf(game).delete(game.you); fight.note({ t: 'comes', by: game.you, x, z, dir: Math.atan2(x - me.x, z - me.z), n: 0 });
     app.ask('abilities', { press: 'offhand', dir: Math.round(Math.atan2(x - me.x, z - me.z) * 1000) / 1000, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, again: true });
     return true;

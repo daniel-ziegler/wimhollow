@@ -5,7 +5,7 @@ export const drill: Camp = {
   idea: 'Three yards where imps train, each group stronger than the one before.',
   name: 'The Boot Camp', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'hard',
   line: 'Imps train here from morning to night. The new ones practise in the first yard, the good ones in the second, and up the steps the drill master has the best of them around. They stay close together, so keep them busy, stop the one who heals and take one yard at a time.',
-  gives: { blue_silk: 4, golden_acorn: 1, stone: 6 }, rare: true,
+  gives: { blue_silk: 4 }, rare: true,
   build(s: OnStage) {
     s.put('banner', -6.8, -26.6); s.put('banner', 0.8, -26.4); s.put('crates', -6.4, -30.6, FRONT + 0.3);
     // The first yard: stakes to practise on.

@@ -26,6 +26,7 @@ import { goalsNote, hasGoals } from './has-goals';
 import { GUIDE_NOTE as NOTE, guideStep, INTRO_STEPS, hasOwnReached, hasReached, isLessonDone, isOnOwn, LEARNS, ownStep, ownStepNote, stepsOf, TUFTS, type GuideStep } from './guide-steps';
 import { hasLookedAt, hasPut } from './bag';
 import { bringIn, hasOpened, takeAlong } from './own-puzzles';
+import { firstPatches } from './first-role';
 import { teachGroup } from './teaching';
 import { hasSewn } from './patchwork';
 import { GARDENS, reachOf } from './puzzle-board';
@@ -217,7 +218,7 @@ function joinGroup(adventure: Adventure, player: Player, step: GuideStep) {
   if (shares) for (const recipe of own) adventure.learn(recipe);
   adventure.remember(ownStepNote(adventure.key(player)), step);
   // Only what comes from the Seamantis gets a card. Whoever comes late would have to look at everything else that the group knows.
-  const more = adventure.recipesOf(player).filter(id => !own.includes(id)), hers: readonly RecipeId[] = WITH_NEEDLE;
+  const more = adventure.recipesOf(player).filter(id => !own.includes(id)), hers: readonly RecipeId[] = [...WITH_NEEDLE, ...firstPatches(adventure, player)];
   hasLookedAt(adventure, player, more.filter(id => !hers.includes(id)));
   adventure.tellLearned(player, more);
   for (const kind of ['garden', 'chest'] as const) for (const thing of adventure.thingsOf(kind)) adventure.show(player, thing);

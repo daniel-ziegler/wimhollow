@@ -39,6 +39,7 @@ import type { BiomeId } from '../weapon-maps';
 import { hasBeen } from './weapon-maps';
 import { benchSpot, noFirstBench } from './crafting';
 import { finish } from './ending';
+import { firstPatchFor } from './first-role';
 import { wearAll } from './gear';
 import { giveGoals } from './goals';
 import { openTrail } from './guide';
@@ -173,7 +174,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'sword', name: 'Your first weapon', about: 'Craft a sword, a staff or a shield at your camp', step: 'sword', at: atCamp, solves: ['glen'], bag: { birch_wood: 3, branch: 8, stone: 6, glow_gem: 3, thistle_tuft: 1 } },
   { id: 'imps', name: 'First imps', about: 'Your first fight, for the boots', step: 'imps', at: () => ({ x: 112, z: 43.5 }), gets: { thorn_sword: 1 }, wears: { weapon: 'thorn_sword' }, bag: { birch_wood: 3, branch: 8, stone: 6, reed: 2 } },
   { id: 'seamantis', name: 'The Seamantis', about: 'The first boss', step: 'mantis', at: () => ({ x: 154, z: 108 }), gets: { leather_boots: 1, golden_thimble: 1 }, wears: { boots: 'leather_boots' }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 2 } },
-  { id: 'first-patch', name: 'Your first patch', about: 'Right after the Seamantis', step: 'sew', at: a => below(mantis(a), 4), beats: 'seamantis', just: true, gets: { needle: 1, living_thread: 1, ladybird: 1 }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 3, amber: 2 } },
+  { id: 'first-patch', name: 'Your first patch', about: 'Right after the Seamantis', step: 'sew', at: a => below(mantis(a), 4), beats: 'seamantis', just: true, gets: { needle: 1, living_thread: 1, quick_feather: 1 }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 3, amber: 2 } },
 
   { id: 'onward', part: 'The wide forest', name: 'After the first trail', about: 'What to do next: a Cloth Heart, another patch and your first level', step: 'done', homeless: true, at: a => below(mantis(a), 4), beats: 'seamantis', just: true, level: 1, xp: 0, sewn: { pockets: [], patches: [['ladybird', 3, 2, 0]] }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 1, glow_gem: 2, amber: 2, pale_silk: 1 } },
   { id: 'first-room', name: 'Your first room', about: 'Fill in the outline with your wand', at: atCamp, homeless: true, gets: { builders_wand: 1 }, level: 1, xp: 0, sewn: { pockets: [], patches: [['ladybird', 3, 2, 0]] }, bag: { birch_wood: 3, branch: 27, stone: 6, glow_gem: 3, reed: 2, thistle_tuft: 1 } },
@@ -254,7 +255,7 @@ export const STAGES: readonly Stage[] = [
   },
   { id: 'trader', name: 'The trader', about: 'Ondalo on the beach, with enough to trade', at: a => { const spot = traderSpot(a.land.map)!; return { x: spot.x + 1.7, z: spot.z - 1.1 }; },
     // Enough for everything that it has, all three backpacks too.
-    bag: { birch_wood: 10, branch: 60, stone: 14, reed: 30, thistle_tuft: 8, glow_gem: 28, amber: 5, glowcap: 8, beeswax: 12, bell_petal: 6 } },
+    bag: { birch_wood: 10, branch: 60, stone: 14, reed: 30, thistle_tuft: 8, glow_gem: 28, amber: 5, glowcap: 8, beeswax: 12, bell_petal: 6, golden_mane: 5 } },
   { id: 'spirit-mount', name: 'Buying the Spirit Mount', about: 'Ondalo sells it: buy it, get the whistle and name it', at: a => { const spot = traderSpot(a.land.map)!; return { x: spot.x + 1.7, z: spot.z - 1.1 }; }, cooks: true, bag: FOR_MOUNT },
 
   {
@@ -284,7 +285,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'later', part: 'After the story', name: 'After the end', about: 'The goals for whoever plays on. The Tollstorm is away for five minutes', at: a => below(ram(a), 18), beats: 'bellwether', just: true, market: 'seen', mended: true, level: 8, xp: 900, learns: ['gem_heart'], bag: { violet_silk: 5 } },
   { id: 'high-mountain', name: 'The high mountain, after the storm', about: 'Harder enemies there, for levels 8 to 10. Best with friends', at: () => fromMountain(162.2, -147.4) },
   { id: 'golden-tree', name: 'A Golden Tree', about: 'Hold it back with perfect blows, before its spirit gets away', at: a => { const tree = [...a.thingsOf('rare_tree')].filter(t => t.state.wood === 'golden').at(-1); return tree ? below(tree, 0.5, -1.9) : CAMP; }, bag: { axe_silver: 1 } },
-  { id: 'last-maps', name: 'Burlwick’s last maps', about: 'He sells the way to the last weapons, also to those that the late bosses teach', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), maps: ['flowers', 'glow', 'crystal', 'puffs', 'westdoor', 'southdoor'], level: 10, xp: 0, bag: { reed: 25, bilberry: 5, bellsquash: 2, bell_petal: 5, edelweiss: 3, acorn_squash: 4, pale_silk: 2, ember_wood: 3, ember_feather: 1, red_resin: 2, soft_fur: 2 } },
+  { id: 'last-maps', name: 'Burlwick’s last maps', about: 'He sells the way to the last weapons, also to those that the late bosses teach', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), maps: ['flowers', 'glow', 'crystal', 'puffs', 'westdoor', 'southdoor'], level: 10, xp: 0, bag: { reed: 25, golden_mane: 3, whirl_eye: 5, mountain_heart: 3, bellsquash: 2, ember_wood: 3, ember_feather: 1, red_resin: 2, soft_fur: 2 } },
   { id: 'top-level', name: 'The highest level', about: 'Level up at the shrine beside you, and every outfit is yours', at: () => below(CAMP, 5.6, 5), shrine: () => below(CAMP, 4, 5), level: 9, xp: 5750 },
   { id: 'golden-thread', name: 'The Golden Thread', about: 'What golden silk is for at the highest level: a little stronger for good, level after level', at: a => below(ram(a), 18), beats: 'bellwether', just: true, market: 'seen', mended: true, level: 10, xp: 0, learns: ['golden_thread', 'gem_heart'], bag: { golden_thread: 1, golden_thread_2: 1, golden_silk: 30, gem_heart: 1 } },
   { id: 'brightbeard-ready', name: 'Brightbeard dares you', about: 'You are level 10 now, and the Tollstorm is beaten. Stand still until he finds you', at: () => ({ x: 102, z: 450 }), roams: true, level: 10, xp: 0, late: 'open' },
@@ -356,7 +357,8 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   if (at(all.step) > at('wood')) giveGoals(adventure, player);
 
   // The start calms down once the Seamantis was beaten (gathering-more.ts).
-  if (won('seamantis')) adventure.remember(backAt('seamantis'), 0);
+  // She left them the patch for their weapon, and its recipe comes as they start to sew.
+  if (won('seamantis')) { adventure.remember(backAt('seamantis'), 0); firstPatchFor(adventure, player); }
   // Whoever is just beaten is back after a few minutes, as in the game. The rules would put them there at their first step.
   if (stage.just) adventure.remember(backAt(stage.beats as BossKind), adventure.now + 5 * 60_000);
   // The rules have to see the first trail before it ends, or they put up no shrines.

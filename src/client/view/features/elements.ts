@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CALLS, LIFE, LIGHTNING, type ElementNews, type Mark } from '../../../rules/features/elements';
 import { elementsOf } from '../../elements';
-import { fightOf, sends } from '../../fight';
+import { fightOf, msOf, sends } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import { ELEMENTALS } from '../../../rules/elementals';
 import { SPIRIT } from '../../../rules/spirit';
@@ -35,7 +35,7 @@ import { tintOf, type Tint } from '../wind/looks';
 import { rake, rakeLasts, rakesFrom, TO_CAMERA } from '../wind/rake';
 import { twister, twisterLasts, type TwisterOf } from '../wind/twister';
 import { airOf } from '../wind/wind';
-import { FACING } from './combat';
+import { FACING, isSlashing } from './combat';
 import { middleOf } from './cores';
 import type { ForestView } from '../forest/forest';
 import type { FeatureView, Scene } from './scene';
@@ -341,8 +341,10 @@ class ElementScene implements Scene {
     // While a blade drags in a tree, so does what it leaves in the air (stir.ts).
     const lags = dragging.get(this.game)?.get(person.id), swung = Math.max(0, ms - (lags?.step ?? 0));
     const blade = this.partOf(person.id, e), { shown, pose } = person, stopped = this.fight.frozen && person.id === this.game.you;
+    // Nothing trails behind a weapon that is drawn back or brought home.
+    const swing = this.fight.swings.get(person.id), slashing = !sends(swing) && (this.fight.awaited.has(person.id) || isSlashing(swing, swing ? msOf(swing, now) - (lags?.lag ?? 0) : 0));
     const { wears } = POWERS[e], item = wielded.get(person.id)?.item;
-    if (wears && item && isWeapon(item) && !stone) { if (!blade.air) this.group.add((blade.air = new Carried(airOf(this.game))).group); blade.air.frame(wears, person.id, roused, stopped ? 0 : ms, tintOf(item, e)); } else blade.air?.end();
+    if (wears && item && isWeapon(item) && !stone) { if (!blade.air) this.group.add((blade.air = new Carried(airOf(this.game))).group); blade.air.frame(wears, person.id, roused, stopped ? 0 : ms, tintOf(item, e), slashing); } else blade.air?.end();
     if (pose?.blade && !stone && (!wears || wears.shines)) pose.blade = { ...pose.blade, glow: Math.max(wears?.glows?.blade ?? 0, Coat.glow(e) * (0.1 + 0.9 * roused)), light: Coat.light(e) };
     // A bow doesn't burn itself, only its arrows do (bow.ts). It has a faint glow, and now and then a small spark comes off it.
     const held = wielded.get(person.id), bow = e === 'fire' && !!held && kinOf(held.item) === 'willow_bow';
@@ -352,7 +354,7 @@ class ElementScene implements Scene {
     }
     // Of the coat of a blade a stone has only the fire that a swing leaves behind.
     if (looseOnly(e) || bow || (stone && !hasWake(e))) { blade.coat.frame(null, now, person.id, shown, 0, 0); blade.trails.frame(stopped ? 0 : swung, now, shown, 0).forEach(({ power, ...at }) => this.use(e, 0).gleam(at, power)); return; }
-    const on = blade.coat.frame(e, now, person.id, shown, roused, stopped ? 0 : ms, this.fight.swings.get(person.id)?.move, !sends(this.fight.swings.get(person.id)));
+    const on = blade.coat.frame(e, now, person.id, shown, roused, stopped ? 0 : ms, swing?.move, slashing);
     if (on) { const power = Math.max(0.4 * roused, 0.8 * on.wake); if (power > 0.02) this.use(e, 0).gleam(on, power); }
     for (const { power, ...at } of blade.trails.frame(stopped ? 0 : swung, now, shown, pose?.turn ?? shown.facing)) this.use(e, 0).gleam(at, power);
   }

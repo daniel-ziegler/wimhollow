@@ -1,4 +1,6 @@
 // The enemy camps with land of their own: the server runs them for everybody, and what is beaten stays so until the next night.
+import { TREASURES } from '../src/rules/features/camp-grounds/treasures';
+import { traderSpot } from '../src/rules/features/trader';
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { CAMP_SITES, campAt, inCamp, onSite } from '../src/rules/camps-land';
@@ -102,6 +104,8 @@ it('runs a camp for several people, keeps what is beaten until night, and never 
   // The same for both, and more than for one alone.
   const got = [ann, bo].map((p, i) => (adventure.bag(p).blue_silk ?? 0) - had[i]!);
   expect(got[0]).toBe(got[1]); expect(got[0]).toBeGreaterThan(CAMPS.harbour.gives.blue_silk!);
+  // The treasure is the same for everyone, and doesn't grow with friends.
+  expect([ann, bo].map(p => adventure.bag(p).golden_mane)).toEqual([1, 1]);
   // Also after the world was started again.
   const later = begin({ ...NEW_ADVENTURE, things: [...w.things.values()], notes: new Map(w.notes) } as never, w.now), cy = later.join('Cy');
   go(later.adventure, cy, 'harbour', GROUNDS.harbour.begins); later.run(300);
@@ -117,10 +121,20 @@ it('opens a chest at the side of a camp only for whoever opened it, also once th
   go(adventure, ann, 'town', GROUNDS.town.begins); w.run(200); stage().foesHere.forEach(beat); w.run(200);
   open(side); expect(state(side)).toBe(true); back(); expect([state(side), state(other)]).toEqual([true, false]);
   stage().finish(); back(); expect([state(side), state(other)]).toEqual([true, false]);
-  const has = () => adventure.bag(ann).golden_acorn ?? 0, before = has();
+  const has = () => adventure.bag(ann).blue_silk ?? 0, before = has();
   open(other); expect(has()).toBeGreaterThan(before); expect(state(other)).toBe(true);
 }, 120_000);
 
+it('lets Ondalo swap treasures of the camps only for a price of his, and only up close', () => {
+  const { adventure, join } = begin(), ann = join('Ann'), at = traderSpot(map)!, ask = (treasure: unknown, way: unknown) => adventure.receive(ann, { t: 'ask', feature: 'trader', ask: { treasure, way } as never }), has = () => TREASURES.map(t => adventure.bag(ann)[t] ?? 0);
+  adventure.remember(`canoe:rode:${adventure.key(ann)}`, true); adventure.give(ann, { golden_mane: 5 });
+  ask('whirl_eye', 0); expect(has()).toEqual([5, 0, 0]);
+  adventure.moveTo(ann, at.x + 2, at.z);
+  for (const way of [1, 2, 3, -1, 0.5, '0', null, 'length']) ask('whirl_eye', way);
+  for (const what of ['violet_silk', 'toString', null]) ask(what, 0);
+  expect(has()).toEqual([5, 0, 0]);
+  ask('whirl_eye', 0); ask('mountain_heart', 0); ask('mountain_heart', 0); expect(has()).toEqual([1, 1, 1]);
+});
 it('keeps the part of whoever lost their connection in a camp, once, but not of those who left long before', () => {
   const w = begin(), { adventure } = w, ann = w.join('Ann'), bo = w.join('Bo'), cy = w.join('Cy'), stage = () => stagesOf(adventure).get('harbour')!, acorns = (p: Player) => Object.values(adventure.bag(p)).reduce((sum, n) => sum + (n ?? 0), 0);
   for (const p of [ann, bo, cy]) go(adventure, p, 'harbour', GROUNDS.harbour.begins);
@@ -155,7 +169,7 @@ it('tells whoever comes to a camp later how it stands', () => {
 }, 120_000);
 
 it('keeps the chest of the Too-Quiet Camp shut until its whole alarm is over, also for whoever leaves, and leaves nothing of it behind', () => {
-  const w = begin(), { adventure } = w, ann = w.join('Ann'), chest = adventure.thingsOf('camp_chest').find(c => c.state.camp === 'quiet')!, count = () => adventure.thingsOf('landmark').filter(t => t.state.camp === 'quiet').length, all = count(), has = () => adventure.bag(ann).beeswax ?? 0, before = has();
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), chest = adventure.thingsOf('camp_chest').find(c => c.state.camp === 'quiet')!, count = () => adventure.thingsOf('landmark').filter(t => t.state.camp === 'quiet').length, all = count(), has = () => adventure.bag(ann).golden_mane ?? 0, before = has();
   const stage = () => stagesOf(adventure).get('quiet')!, near = () => adventure.moveTo(ann, chest.x + 1, chest.z + 1), open = () => { near(); adventure.receive(ann, { t: 'use', id: chest.id } as never); };
   /** Somebody who beats whoever comes at once and can't fall. */
   const hold = (seconds: number) => { for (let i = 0; i < seconds * 2; i++) { near(); w.run(500); stage().foesHere.forEach(beat); } };
@@ -181,7 +195,7 @@ it('lets out whoever is in the ice only once it breaks, keeps the chest shut unt
   breakIt([...ice()][0]!); expect(ice()).toHaveLength(3); adventure.moveTo(ann, FAR.x, FAR.z); w.run(500);
   go(adventure, ann, 'frozen', [4, -4]); w.run(500); expect(ice()).toHaveLength(4); expect(stage().foesHere).toHaveLength(0);
   for (const thing of [...ice()]) { breakIt(thing); heal(adventure, ann, 500); } expect(stage().foesHere).toHaveLength(4); open(); expect(chest.state.open).toBe(false);
-  const had = adventure.bag(ann).dawnsilver ?? 0; stage().foesHere.forEach(beat); w.run(1500); open(); expect(chest.state.open).toBe(true); expect(adventure.bag(ann).dawnsilver ?? 0).toBeGreaterThanOrEqual(had + 4);
+  const had = adventure.bag(ann).mountain_heart ?? 0; stage().foesHere.forEach(beat); w.run(1500); open(); expect(chest.state.open).toBe(true); expect(adventure.bag(ann).mountain_heart ?? 0).toBe(had + 3);
   expect(site.asIs).toBe(true);
 }, 120_000);
 

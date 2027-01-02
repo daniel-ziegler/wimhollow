@@ -22,7 +22,7 @@ import { round as tidy } from '../rules/numbers';
 export interface Spot { x: number; z: number }
 interface Sample extends Body { tick: number }
 /** hand: what they took from the item bar, which stays in their fist. holds: a weapon they wear on their back. drawn: 0 while it is there, 1 when it is in their hand, and between while it moves. flash: how white they are from a hit, up to 1. blush: how red that is instead, only on you. ring: how red the ring at your feet is. */
-export interface Person { blush?: number; ring?: number; /** Where they were until just now, to show them evenly. */ past?: Sample[]; /** Counts their blows, so that the picture knows when a new one begins. */ blow?: number; /** How far they are in it, in milliseconds, while it lasts. */ blown?: number; id: number; name: string; look: number; /** What they picked, and how that is drawn, in place of the cloak that goes with `look`. */ picks?: Picks; outfit?: Outfit; /** An outfit over their own clothes, which hides all of them but the face. */ wears: OutfitId | null; /** Their own screen for choosing a look is open, which shows them without it. */ picking?: boolean; samples: Sample[]; /** They came out of a break of the connection this many milliseconds ago or less, so they glide to where they are. */ glides?: number; shown: Body; walking: boolean; pose: Pose | null; /** How far their figure leans away from where they stand, in tiles. The camera doesn't go along. */ lunge?: { readonly x: number; readonly z: number } | null; hand: ItemId | null; /** What is in that fist for a moment instead, such as while they eat. */ shows?: ItemId | null; /** How much is left of what is in that fist, from 0 to 1, or all of it. */ left?: number; /** How many waterings are in their pail. */ water?: number; /** Their sickle at its best, once a whetstone has given it another blade. */ sharp?: SickleId | null; /** Whether the weapon they hold is only light. */ ethereal?: boolean; /** How much bigger than usual their weapon is. */ giant?: number; holds: ItemId | null; /** They threw what they hold, and it isn't back yet. */ empty?: boolean; drawn: number; flash: number; /** Whether they were seen turning on the spot, as only a mouse makes people do. */ aims: boolean; /** A shield on their arm: how far it is raised, from 0 to 1, and how hard it was just hit. */ shield: { up: number; hit: number } | null; /** What hangs from their free hand or lies in it: an off-hand other than a shield or a quiver. */ off: ItemId | null; /** The quiver on their back. */ quiver: ItemId | null; /** What part of their health they have, as a friend sees it. */ well: number }
+export interface Person { blush?: number; ring?: number; /** Where they were until just now, to show them evenly. */ past?: Sample[]; /** Counts their blows, so that the picture knows when a new one begins. */ blow?: number; /** How far they are in it, in milliseconds, while it lasts. */ blown?: number; id: number; name: string; look: number; /** What they picked, and how that is drawn, in place of the cloak that goes with `look`. */ picks?: Picks; outfit?: Outfit; /** An outfit over their own clothes, which hides all of them but the face. */ wears: OutfitId | null; /** Their own screen for choosing a look is open, which shows them without it. */ picking?: boolean; samples: Sample[]; /** They are somewhere else at once, which the next news of their steps says. What they do there began as it came, so they are shown there then, and not a moment later as usual. */ leaps?: boolean; /** They came out of a break of the connection this many milliseconds ago or less, so they glide to where they are. */ glides?: number; shown: Body; walking: boolean; pose: Pose | null; /** How far their figure leans away from where they stand, in tiles. The camera doesn't go along. */ lunge?: { readonly x: number; readonly z: number } | null; hand: ItemId | null; /** What is in that fist for a moment instead, such as while they eat. */ shows?: ItemId | null; /** How much is left of what is in that fist, from 0 to 1, or all of it. */ left?: number; /** How many waterings are in their pail. */ water?: number; /** Their sickle at its best, once a whetstone has given it another blade. */ sharp?: SickleId | null; /** Whether the weapon they hold is only light. */ ethereal?: boolean; /** How much bigger than usual their weapon is. */ giant?: number; holds: ItemId | null; /** They threw what they hold, and it isn't back yet. */ empty?: boolean; drawn: number; flash: number; /** Whether they were seen turning on the spot, as only a mouse makes people do. */ aims: boolean; /** A shield on their arm: how far it is raised, from 0 to 1, and how hard it was just hit. */ shield: { up: number; hit: number } | null; /** What hangs from their free hand or lies in it: an off-hand other than a shield or a quiver. */ off: ItemId | null; /** The quiver on their back. */ quiver: ItemId | null; /** What part of their health they have, as a friend sees it. */ well: number }
 /** How a feature holds someone for a moment, such as while they punch. Only for looks. turn: which way they face. lean: forward, in radians. lie: 1 is flat on their back.
  * twist: the body turned at the hips, with the left shoulder forward. drop: how far they crouch. stride: the left foot set forward, or with less than 0 the right one.
  * blade: where a held thing points, see Blade. It takes over the first arm.
@@ -111,6 +111,8 @@ export class Game {
   justGone: ((thing: Thing) => void) | null = null;
   /** The steps that an attack still pulls you. */
   private pulls: (readonly [number, number])[] = [];
+  /** They go through trees. */
+  private through = false;
   /** What the others last heard of it. */
   private told: { face: number | null; at: number } = { face: null, at: 0 };
   private clock: number | null = null; // server tick minus local time in steps
@@ -172,6 +174,7 @@ export class Game {
           if (id === this.you) { this.correct(x, z, story, m.ack ?? 0); continue; }
           const person = this.people.get(id);
           if (!person) continue;
+          if (person.leaps) { person.leaps = false; person.past = []; person.samples = [{ x, z, facing, story, tick: m.tick }]; person.shown = { ...person.shown, x, z, story }; person.glides = 0; continue; }
           const last = person.samples.at(-1)!;
           // Nothing is sent about people who stand still, so mark when they set off.
           const gap = m.tick - last.tick, before = person.samples.at(-2);
@@ -245,10 +248,10 @@ export class Game {
     while (this.spare >= STEP_MS) {
       this.spare -= STEP_MS;
       this.before = { ...this.body };
-      const way = this.way = steer(), pull = way?.dash ? null : this.pulls.shift() ?? this.swept?.(now - this.spare + STEP_MS), pulled = pull && (pull[0] || pull[1]);
+      const way = this.way = steer(), through = this.through && !way?.dash && this.pulls.length > 0, pull = way?.dash ? null : this.pulls.shift() ?? this.swept?.(now - this.spare + STEP_MS), pulled = pull && (pull[0] || pull[1]);
       // A pull that belongs to the attack after it waits until the dash is over.
       if (way?.dash === 1) this.stopPull();
-      const move: Move | null = pulled ? { ...(way ?? { dx: 0, dz: 0 }), pull } : way;
+      const move: Move | null = pulled ? { ...(way ?? { dx: 0, dz: 0 }), pull, ...(through && { through }) } : way;
       if (move) {
         this.land.stride(this.body, move, this.quick);
         this.pending.push({ seq: ++this.seq, move });
@@ -317,7 +320,9 @@ export class Game {
     if (this.me) this.me.shown = { ...this.me.shown, x: this.body.x, z: this.body.z, story: to.story };
   }
   /** An attack carries you along, by so much in each of the next steps. */
-  pullAlong(dir: number, steps: readonly number[]) { this.stopPull(); this.pulls = steps.map(part => [fine(Math.sin(dir) * part), fine(Math.cos(dir) * part)] as const); }
+  pullAlong(dir: number, steps: readonly number[], through = false) { this.stopPull(); this.through = through; this.pulls = steps.map(part => [fine(Math.sin(dir) * part), fine(Math.cos(dir) * part)] as const); }
+  /** Whether it still does. */
+  get pulled() { return this.pulls.length > 0; }
   /** Ends a pull early. */
   stopPull() { this.pulls = []; this.swept = null; }
   /** The weight of a swing takes you along. Asked once for each step, with the moment at which you will be seen at its end, and says how far along x and z, or null for not at all. */

@@ -10,12 +10,12 @@ export interface Step { readonly patch: ItemId; /** What it does, in a few words
 export const LADDERS: { readonly [R in Role]: readonly Step[] } = {
   supporter: [
     { patch: 'healing_patch', says: 'Your Finisher sends a light that heals whoever is hurt most' },
-    { patch: 'honey_drop', says: 'Half of what you heal jumps on to another hurt friend' },
-    { patch: 'candle', says: 'Whoever you heal hits 25% harder' },
-    { patch: 'garden_gnome', says: 'Whoever you heal gets a plate that softens their next hit' },
+    { patch: 'honey_drop', says: 'A quarter of what it touches jumps on to the next one: heals and hits' },
+    { patch: 'candle', says: 'Whoever you heal takes 10% less damage, once for each thing that heals them' },
+    { patch: 'garden_gnome', says: 'Your Finisher on a friend gives them a plate that softens one hit' },
   ],
   fighter: [
-    { patch: 'quick_feather', says: 'You attack 35% faster, but boots that touch it get slower' },
+    { patch: 'quick_feather', says: 'Your weapon in front of it gets faster, and more so for each thing that it weakens on its other sides' },
     { patch: 'firecracker', says: 'Your Finisher sets off a burst around you' },
     { patch: 'mosquito', says: 'Your hits heal you' },
     { patch: 'lucky_penny', says: 'Some of your hits do double damage' },

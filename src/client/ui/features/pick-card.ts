@@ -6,9 +6,10 @@ import { CHAIN_GIFT } from '../../../rules/patch-ways';
 import { PENDANTS } from '../../../rules/teaches';
 import { standingOf } from '../../levels';
 import { hearPicks, leftToDo, onPicks, picksNow, rowsNow, takes, towardLevel } from '../../patch-picks';
-import { ROLES } from '../../../rules/first-role';
-import { hasBegun, leanOf, roleOf } from '../../first-role';
+import { ROLE_IDS, ROLES } from '../../../rules/first-role';
+import { leanOf } from '../../first-role';
 import { drawnIn } from '../drawn';
+import { patchLines } from '../tip';
 import { picture } from '../pictures';
 import { gainOf } from '../pick-gain';
 import { lessonNow, teacherNews } from '../../patch-teacher';
@@ -63,10 +64,14 @@ export function pickCard(app: App, before: Element) {
   };
   const drawn = drawnIn(card), parts = (): string[] => {
     const news = picksNow(game), lean = leanOf(game), fits = lean ? ROLES[lean.role].fits : [], why = (patch: ItemId) => fits.find(f => f.patch === patch)?.why ?? '';
-    if (!news || news.waits) return [];
+    if (!news) return [];
     const rows = suited(rowsNow(game));
     // The very first patch goes on the board before anything else comes up.
-    if (!news.took.length && !boardNow()?.pieces.some(p => isPatch(p.item)) && (Object.keys(game.bag) as ItemId[]).some(id => game.bag[id] && isPatch(id))) return [];
+    const firsts = !news.took.length && !boardNow()?.pieces.some(p => isPatch(p.item)) ? (Object.keys(game.bag) as ItemId[]).filter(id => game.bag[id] && isPatch(id)) : [];
+    if (firsts.length) {
+      const mine = ROLE_IDS.map(id => ROLES[id]).find(({ first }) => firsts.includes(first));
+      return mine ? [`<h3 class="ready">For your ${ITEMS[mine.item].name}</h3>`, `<div class="next about"><span class="of" tabindex="0" data-tip="${mine.first}">${picture(mine.first)}</span><div><b>${ITEMS[mine.first].name}</b></div></div>`, `<div class="words">${patchLines(mine.first)}</div>`] : [];
+    }
     const { pick, earned } = news, { level } = standingOf(game), { have, needs, ready, top } = towardLevel(game), weapon = game.worn.weapon, gain = (patch: ItemId) => (weapon ? gainOf(weapon, patch) : '');
     const links = chained();
     if (links.length) return ['<h3 class="ready">You got these!</h3>', `<div class="links">${links.map(id => `<span class="of" tabindex="0" data-tip="${id}">${picture(id)}${CHAIN_GIFT[id as keyof typeof CHAIN_GIFT]! > 1 ? `<b>×${CHAIN_GIFT[id as keyof typeof CHAIN_GIFT]}</b>` : ''}</span>`).join('')}</div>`,
@@ -80,10 +85,8 @@ export function pickCard(app: App, before: Element) {
     if (!rows.length) return [];
     const shown = rows.flatMap(row => row.of).find(p => p.patch === looks), about = shown && [`<div class="next about"><span class="of">${picture(shown.patch)}</span><div><b>${ITEMS[shown.patch].name}</b>${why(shown.patch) ? `<span class="why">${why(shown.patch)}</span>` : ''}${gain(shown.patch) ? `<span class="gain">${gain(shown.patch)}</span>` : ''}</div></div>`,
       shown.from > level ? `<p class="how">You can pick it from level ${shown.from} on.</p>` : `<button type="button" class="take" data-picks="take">${earned ? 'Get this one' : 'Pick this one'}</button>`];
-    // Says what the last one was spent on, above all when the choice of how to fight brought it.
-    const last = news.took.at(-1), role = roleOf(game), came = earned && last && game.bag[last] ? `You got your ${ITEMS[last].name}${news.took.length === 1 && role && ROLES[role].fits.some(f => f.patch === last) ? ` with your ${ITEMS[ROLES[role].item].name}` : ''}. You have ${earned} more to pick.` : '';
-    // The first gear for what they picked lies in the list below. Three rows of patches would push it out of sight.
-    if (earned && !chooses && role && !hasBegun(game) && ROLES[role].recipe && game.bag[ROLES[role].item]) return [came ? `<p class="do">${came}</p>` : '', '<button type="button" data-picks="change">Pick a patch</button>'];
+    // Says what the last one was spent on.
+    const last = news.took.at(-1), came = earned && last && game.bag[last] ? `You got your ${ITEMS[last].name}. You have ${earned} more to pick.` : '';
     return [`<h3 class="${earned ? 'ready' : ''}">${earned ? `Pick ${earned > 1 ? `${earned} patches` : 'a patch'} to get now` : 'Pick your next patch'}</h3>`, `<p class="${came ? 'do' : 'how'}">${came ? came : earned ? 'Every level and every puzzle brings you one.' : 'Your next level or puzzle brings it.'}</p>`,
       ...rows.map(row => `<div class="sort"><small>${row.name}</small><div>${row.of.map(({ patch, from }) => {
         const { name } = ITEMS[patch], waits = from > level, notes = [waits ? `From level ${from} on.` : '', gain(patch) ? `About ${gain(patch)}.` : ''].filter(Boolean).join(' ');

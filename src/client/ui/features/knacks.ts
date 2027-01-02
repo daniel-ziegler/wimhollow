@@ -42,7 +42,7 @@ export const knacks: StartScreen = app => {
       return `<section class="${open ? '' : 'later'}${at === now ? ' now' : ''}${free ? ' free' : ''}"><h3>${rankOf(craft!, at)}<small>Level ${at}</small></h3><div style="--many:${free ? 3 : all.length}">${inside}</div></section>`;
     });
     const down = box.querySelector('.all')?.scrollTop ?? 0, focus = (document.activeElement as HTMLElement | null)?.dataset?.pick;
-    card.innerHTML = `<div class="all"><h2>${titleOf(craft, level)}</h2><p class="so-far"><b>${CRAFTS[craft].name} level ${level}</b><i aria-hidden="true"><u style="width:${next ? Math.round((points - begins) / (next - begins) * 100) : 100}%"></u></i><span>${next ? `${Math.floor(points)} of ${next} points` : 'The highest level'}</span></p>${levelTable(craft)}${rows.join('')}<button type="button" class="more" aria-expanded="${whole}">${whole ? 'Only this level' : 'Show all levels'}</button></div><button type="button" class="shut" aria-label="Close">${CROSS}</button>`;
+    card.innerHTML = `<div class="all"><h2>${titleOf(craft, level)}</h2><p class="so-far"><b>${CRAFTS[craft].name} level ${level}</b><i aria-hidden="true"><u style="width:${next ? Math.round((points - begins) / (next - begins) * 100) : 100}%"></u></i><span>${next ? `${Math.floor(points - begins)} / ${next - begins} XP` : 'The highest level'}</span></p>${levelTable(craft)}${rows.join('')}<button type="button" class="more" aria-expanded="${whole}">${whole ? 'Only this level' : 'Show all levels'}</button></div><button type="button" class="shut" aria-label="Close">${CROSS}</button>`;
     box.classList.toggle('whole', whole);
     box.querySelector('.all')!.scrollTop = down;
     if (focus) box.querySelector<HTMLElement>(`[data-pick="${focus}"]`)?.focus();

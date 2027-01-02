@@ -63,7 +63,7 @@ export class LevelUp {
       const picture = page.small(up.level);
       if (!picture) { if (age > CLOTH.opens + CLOTH.waits) this.lands(); return; }
       up.opened = true; fightOf(app.game).note({ t: 'scene', sound: 'level', x: up.at.x, z: up.at.z }); up.since += age - CLOTH.opens; newPocket.busyUntil += age - CLOTH.opens; age = CLOTH.opens;
-      cloth.innerHTML = `<button type="button" class="piece-of"><span class="level">Level ${up.level}!</span>${picture}<span class="says">+1 pocket<small>${picksNow(app.game)?.earned && !picksNow(app.game)?.waits ? 'Pick a patch' : 'Open your patchwork'}</small></span></button>`;
+      cloth.innerHTML = `<button type="button" class="piece-of"><span class="level">Level ${up.level}!</span>${picture}<span class="says">+1 pocket<small>${picksNow(app.game)?.earned ? 'Pick a patch' : 'Open your patchwork'}</small></span></button>`;
     }
     const over = { x: up.at.x, y: OVER, z: up.at.z };
     app.pin(cloth, over);

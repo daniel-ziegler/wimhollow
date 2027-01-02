@@ -46,6 +46,23 @@ export function ghostEdge(held = false): THREE.BufferGeometry {
   const ring = (half: Flat, thick: number) => { const out = all(half), shape = new THREE.Shape(out.map(([x, y]) => new THREE.Vector2(x, y))), less = 1 - thick; shape.holes.push(new THREE.Path(out.map(([x, y]) => new THREE.Vector2(x * less, y * less)))); return new THREE.ShapeGeometry(shape).toNonIndexed().getAttribute('position').array as Float32Array; };
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([...ring(RIM, 0.13), ...ring(PANE, 0.14)], 3)).translate(0, held ? Y : 0, 0);
 }
+/** The large one around the shield while they fight. It is bowed like a bell, so that something of it shows from the side too. The glow is strongest at the rim, runs out softly beyond it, and is thin over the middle. In the measures of the shield itself, for onShield. */
+export function auraShape(): { pane: THREE.BufferGeometry; edge: THREE.BufferGeometry } {
+  const out = all(RIM), inner = all(PANE), BACK = -0.1, FRONT = 0.07, pane: number[] = [], light: number[] = [], edge: number[] = [], lit = (...all: number[]) => { for (const a of all) light.push(1, 1, 1, a); };
+  const at = ([x, y]: readonly [number, number], z: number, less = 1) => [x * less, Y + y * less, z] as const, quad = (to: number[], a: readonly number[], b: readonly number[], c: readonly number[], d: readonly number[]) => to.push(...a, ...b, ...c, ...a, ...c, ...d);
+  out.forEach((p, i) => {
+    const j = (i + 1) % out.length, q = out[j]!, a = inner[i]!, b = inner[j]!;
+    quad(pane, at(p, BACK), at(q, BACK), at(b, FRONT), at(a, FRONT)); lit(1, 1, 0.3, 1, 0.3, 0.3); pane.push(...at(a, FRONT), ...at(b, FRONT), 0, Y, FRONT + 0.03); lit(0.3, 0.3, 0.1);
+    quad(pane, at(p, BACK, 1.22), at(q, BACK, 1.22), at(q, BACK), at(p, BACK)); lit(0, 0, 1, 0, 1, 1);
+    quad(edge, at(p, BACK), at(q, BACK), at(q, BACK + 0.012, 0.94), at(p, BACK + 0.012, 0.94)); quad(edge, at(a, FRONT), at(b, FRONT), at(b, FRONT, 0.93), at(a, FRONT, 0.93));
+    // A thin rib at every third corner, from the rim to the ridge around the middle.
+    if (i % 3) return;
+    const long = Math.hypot(p[0], p[1]) || 1, sx = -p[1] / long * 0.004, sy = p[0] / long * 0.004;
+    quad(edge, at([p[0] + sx, p[1] + sy], BACK), at([p[0] - sx, p[1] - sy], BACK), at([a[0] - sx, a[1] - sy], FRONT), at([a[0] + sx, a[1] + sy], FRONT));
+  });
+  const made = (from: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(from, 3));
+  return { pane: made(pane).setAttribute('color', new THREE.Float32BufferAttribute(light, 4)), edge: made(edge) };
+}
 /** The way of each crack over the glass, from the middle out. They come in this order, each on another side. */
 const WAYS: readonly (readonly (readonly [number, number])[])[] = [
   [[0.01, 0.0], [0.06, 0.06], [0.05, 0.12], [0.14, 0.17], [0.2, 0.24]],

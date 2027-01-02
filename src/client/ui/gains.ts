@@ -13,7 +13,7 @@ import { BONUS, ELEMENTS, pieceOf, PRICE, stepOf, TAG_IDS, TAG_STEPS, work, worn
 import { CLOTH } from '../../rules/patch-places';
 import { attachedOn, onceEach, NAMES, PLENTY, signed, sumOf, type Fact } from './board-text';
 import { chainsOn, type Chain } from './chain-text';
-import { inOne, STATS, toneOf, upper, type Effect } from './effect';
+import { inOne, lessOf, STATS, toneOf, upper, type Effect } from './effect';
 import { bothOf, isWait, patchEffects } from './effects';
 import { percent } from './stats';
 import { bonusLines, bonusText, TAG_NAMES } from './tags';
@@ -79,23 +79,23 @@ export function gainsOf(board: Board): Gains {
     add('steals', NAMES.steals, core.steals, `+${percent(core.steals)}`, slot, [...of('steals'), ...bonus('life', BONUS.life.steals)]);
     add('crits', NAMES.crits, core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
     add('brims', `${upper(both)} ${PLENTY}`, core.brims, signed(core.brims), slot, of('brims'));
-    const tens = (n: number) => Math.round(n * 10) / 10, flat = (key: 'dares') => core.added.flatMap(({ from, change }): Part[] => (change?.[key] ? [{ from, name: nameOf(from), value: `+${tens(change[key])}` }] : []));
+    const flat = (key: 'dares') => core.added.flatMap(({ from, change }): Part[] => (change?.[key] ? [{ from, name: nameOf(from), value: `−${lessOf(change[key])}` }] : []));
     add('plates', NAMES.plates, core.plates, percent(Math.min(TOUGH.plates.least, core.plates)), slot, of('plates'));
-    add('dares', NAMES.dares, core.dares, `+${tens(core.dares)}`, slot, flat('dares'));
+    add('dares', NAMES.dares, core.dares, `−${lessOf(core.dares)}`, slot, flat('dares'));
     add('finishes', NAMES.finishes, core.finishes, `+${percent(core.finishes)}`, slot, of('finishes'));
     const own = ownGrudge(core.item) - 1, grudge = core.grudge - 1 + own;
     add('grudge', NAMES.grudge, grudge, signed(grudge), slot, [...(own ? [{ from: core.placed, name: nameOf(core.placed), value: signed(own) }] : []), ...of('grudge')]);
   }
   const worn = wornOn(board), shield = shieldSlot(worn), gives = givenBy(worn), health = does.health + gives.health;
   /** The shield itself, for what it gives. */
-  const from = (much: number): Part[] => (shield && much ? [{ from: cores[shield]?.placed ?? null, name: ITEMS[worn[shield]!].name, value: `+${much}` }] : []);
+  const from = (much: number, value = `+${much}`): Part[] => (shield && much ? [{ from: cores[shield]?.placed ?? null, name: ITEMS[worn[shield]!].name, value }] : []);
   add('health', NAMES.health, health, `+${health}`, null, [...from(gives.health), ...[...does.healths].map(([from, n]) => ({ from, name: nameOf(from), value: `+${n}` }))]);
   add('knits', NAMES.knits, does.knits, `+${Math.round(does.knits * 10) / 10}`, null, [...does.likes].flatMap(([from, { all }]) => ((all?.length ?? 0) >= CLOTH.from ? [{ from, name: nameOf(from), value: `+${CLOTH.heals}` }] : [])));
-  add('armor', NAMES.armor, gives.armor, `+${gives.armor}`, null, from(gives.armor));
+  add('armor', NAMES.armor, gives.armor, `−${lessOf(gives.armor)}`, null, from(gives.armor, `−${lessOf(gives.armor)}`));
   add('pricks', NAMES.pricks, does.pricks, signed(does.pricks), null, [...Object.values(cores).flatMap(core => core.added.map(({ from, change }) => ({ from, pricks: change?.pricks }))), ...[...does.kindles].map(([from, { pricks }]) => ({ from, pricks }))].flatMap(({ from, pricks }) => (pricks ? [{ from, name: nameOf(from), value: signed(pricks) }] : [])), true);
   const first = stepOf(tags.fire.count) ? BONUS.first * tags.fire.much : 0, hotter = does.bends.reduce((n, { more }) => n * (1 + (more?.['burns.rate'] ?? 0)), 1 + first) - 1, raised = Math.max(0, (cores.weapon?.elements.includes('fire') ? cores.weapon.level ?? 1 : 1) - 1) * ELEMENTS.hotter;
   if (hotter) add('burn', NAMES.burn, hotter, signed(hotter), null, [...[...does.kindles].map(([from, { by }]): Part => ({ from, name: nameOf(from), value: signed(by) })), ...Object.values(cores).flatMap((core): Part[] => { const by = core.elements.includes('fire') && pieceOf(core.item)?.imbues; return by ? [{ from: core.placed, name: ITEMS[core.item].name, value: signed(by) }] : []; }), ...(raised ? cores.weapon!.added.filter(a => a.element && pieceOf(board.pieces[a.from]!.item)?.greater).map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(raised) })) : []), ...bonus('fire', BONUS.first)]);
-  const armor = (n: number) => `+${Math.round(n * 10) / 10}`;
+  const armor = (n: number) => `−${lessOf(n * TOUGH.burrs.most)}`;
   add('clings', NAMES.clings, does.clings, armor(does.clings), null, on.flatMap(({ id, info, much }) => (info.clings ? [{ from: id, name: nameOf(id), value: armor(info.clings * much) }] : [])));
   const guards = Math.min(SHELTER.most, does.guards);
   add('guards', NAMES.taken, -guards, signed(-guards), null, on.flatMap(({ id, info, much }) => (info.guards ? [{ from: id, name: nameOf(id), value: signed(-info.guards * much) }] : [])), true);

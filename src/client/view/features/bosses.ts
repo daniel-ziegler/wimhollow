@@ -50,6 +50,8 @@ import type { FeatureView, Scene } from './scene';
 import { BladeGlow } from './blade-glow';
 import { POOL, pools } from './stacks';
 import { BladeTrail } from './blade-trail';
+import { LightMotes } from './light-motes';
+import { DashTrail } from './dash-trail';
 import { LightTrail } from './light-trail';
 import { bead, button, knot, needle, SeamantisFigure, wisp } from './seamantis-figure';
 import { fallenShape, flownShape, thrownShape } from './brightbeard-shapes';
@@ -131,14 +133,14 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const dazed = new DazedStars(); group.add(dazed.mesh);
   coresOf(game).bosses.push(() => (figure?.group.visible ? figure.core : silk?.group.visible ? silk.core : null));
   /** What her scissors, and those of her shadow, leave in the air. */
-  let cutter: BladeTrail | null = null, twinCutter: BladeTrail | null = null, glow: BladeGlow | null = null, light: LightTrail | null = null;
+  let cutter: BladeTrail | null = null, twinCutter: BladeTrail | null = null, glow: BladeGlow | null = null, light: LightTrail | null = null, motes: LightMotes | null = null, dashes: DashTrail | null = null;
   let figure: BossFigure | null = null, silk: SilkFigure | null = null, open = false, news: Boss | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 }, clock = 0, clocked = '', lived = 0, thawed = 9, airborne = false, rises = 0, held = 0;
   // News comes ten times a second. In between it goes from where it was said to be last to where it is now, at an even speed.
   let before = { x: 0, z: 0, facing: 0 }, gap = 100;
   /** When news came again after a break in the connection. For a moment it then glides to where it is, instead of being there in one picture. */
   let again = -1e9;
   /** What Brightbeard did last out in the world, and whether he has left from there in light. */
-  let errand = '', dashed: Spot = { x: 0, z: 0 };
+  let errand = '';
   let shove = { x: 0, z: 0, size: 0 }, thump = 9, hard = 0, fell = false, shown = '';
   /** How high you stand, followed as View.lift does. Everything here is lifted by that, but the ram's clearing stays where it is while you are on the stairs below. */
   let lift = 0;
@@ -262,8 +264,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       // Both paws come together from the sides, for the clap.
       { act: 'swipes', lands: PANDA.swipes.lands[0], leads: 0.1, arc: 0.6, far: PANDA.swipes.radius[0], y: 1.9, deep: 0.9, ms: 130, back: n === 1, heavy: false, side: n ? -0.62 : 0.62 },
     ]),
-    { act: 'bats', lands: PANDA.bats.lands[2], leads: 0.16, arc: PANDA.bats.arc[2], far: PANDA.bats.radius[2], y: 0.6, deep: 1.3, ms: 230, back: false, heavy: true, behind: true },
-    { act: 'lunges', lands: PANDA.lunges.lands[3], leads: 0.24, arc: Math.PI, far: PANDA.lunges.spin, y: 0.7, deep: 1.1, ms: 330, back: false, heavy: true },
+    { act: 'bats', lands: PANDA.bats.lands[2], leads: 0.17, arc: PANDA.bats.arc[2], far: PANDA.bats.radius[2], y: 0.6, deep: 1.3, ms: 230, back: false, heavy: true, behind: true },
+    { act: 'lunges', lands: PANDA.lunges.lands[3], leads: 0.17, arc: PANDA.lunges.arc, far: PANDA.lunges.radius, y: 0.6, deep: 1.3, ms: 230, back: false, heavy: true, behind: true },
   ];
   let swungAt = { act: '', age: 0 }, hauled = 0, scraped = 0; const headWas = new THREE.Vector3();
   const paws = (act: string, age: number) => {
@@ -275,9 +277,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   };
   /** What the Pandragon blows out of its mouth: wind, and the leaves in it. arc: how far to each side. side: half of its breadth where it goes straight ahead. */
   const BLOWN = [LEAF, LEAF_PALE, 0xb9e07a, ROSE_PALE], breaths: BreathOf[] = [], blown = new BlownLeaves(BLOWN); group.add(blown.mesh);
-  const puff = (way: number, arc: number, side: number, far: number) => {
+  const puff = (way: number, arc: number, side: number, far: number, mouth?: THREE.Vector3) => {
     if (!(figure instanceof PandragonFigure)) return;
-    const from = group.worldToLocal(figure.mouthAt()); breaths.push({ from, way, arc, side, far, at: performance.now(), seed: Math.random(), tint: tintOfBody('snufferer', 'life') });
+    const from = mouth ?? group.worldToLocal(figure.mouthAt()); breaths.push({ from, way, arc, side, far, at: performance.now(), seed: Math.random(), tint: tintOfBody('snufferer', 'life') });
   };
   /** Thorns shoot up here. Many at once would hide each other and cost a lot, so there is an end to them. */
   const grow = (x: number, z: number, size: number, waits = 0) => { if (growths.length < 150) growths.push({ x, z, way: Math.random() * 6.283, size: size * (0.85 + Math.random() * 0.3), age: -waits }); };
@@ -334,7 +336,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     if (silk) group.remove(silk.group);
     if (twin) group.remove(twin.group);
     if (glow) { group.remove(glow.mesh); glow.mesh.geometry.dispose(); glow.mesh.material.dispose(); }
-    if (light) { group.remove(light.mesh); light.dispose(); }
+    if (light) { group.remove(light.mesh); light.dispose(); } if (motes) { group.remove(motes.mesh); motes.dispose(); motes = null; }
+    if (dashes) { group.remove(dashes.mesh); dashes.dispose(); dashes = null; }
     light = null; glow = null; twin = null; twinCutter = cutter = null; twinAt = null; lately = []; chain = null; shades = []; shadesAt.clear(); if (kind === 'seamantis') fight.shades = [];
     if (fight.boss?.name === kind) fight.boss = null;
     figure = null; silk = null; open = false; news = null; shown = ''; thread = needleOut = null; blows.length = parcels.length = shadowBolts.length = shots.length = bands.length = webs.length = seams.length = needles.length = 0; boulders.clear(); marks.clear();
@@ -469,9 +472,18 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'swipes2': { note('thud'); note('crash'); note('grows'); shake(0.45); for (const [n, d] of [3, 5, 7].entries()) { const e = ahead({ x, z }, way, d); burst('dust', e.x, 0.15, e.z, 18, 4.6, 1.9); burst('chunk', e.x, 0.15, e.z, 6, 4, 1); for (const side of [-1, 1]) { const g = ahead({ x, z }, way + side * 0.2, d); grow(g.x, g.z, 0.8, n * 0.04); } } { const e = ahead({ x, z }, way, 4); ring('snufferer', e.x, e.z, 3.2, 0.28); } break; }
       case 'tail': note('thud'); note('rumble'); shake(0.26); for (const s of [-0.7, 0, 0.7]) { const e = ahead({ x, z }, way + s, 6); burst('dust', e.x, 0.15, e.z, 14, 4, 1.7); burst('petal', e.x, 0.3, e.z, 6, 3, 1); } break;
       case 'lunge': { const { long, wide } = PANDA.lunges; puff(way, 0, wide, long); note('puffs'); shake(0.14); const e = ahead({ x, z }, way, long - 1.5); burst('dust', e.x, 0.2, e.z, 12, 3, 1.4); break; }
-      case 'spins': note('thud'); note('gusts'); shake(0.34); ring('snufferer', x, z, PANDA.lunges.spin, 0.3); burst('dust', x, 0.15, z, 36, 6, 2); burst('petal', x, 0.6, z, 20, 5, 1.2); break;
+      case 'slap': {
+        // All the air under its tail has to go somewhere.
+        const { radius, arc } = PANDA.slaps; puff(way, arc, 0.9, radius, new THREE.Vector3(...(({ x, z }) => [x, 0.7, z] as const)(ahead({ x, z }, way, 2.5)))); note('crash'); note('thud'); note('gusts'); shake(0.5);
+        for (const d of [3, 4.8, 6.6]) for (const s of [-1, 1]) { const e = ahead(ahead({ x, z }, way, d), way + s * Math.PI / 2, 0.9); burst('dust', e.x, 0.15, e.z, 9, 3.8, 1.5); } for (const d of [4, 6]) { const e = ahead({ x, z }, way, d); burst('chunk', e.x, 0.2, e.z, 6, 4.2, 1); } break;
+      }
       // It rolls, dives and jumps.
-      case 'rolls': note('rumble'); note('gallop'); shake(0.26); burst('dust', x, 0.15, z, 26, 4, 1.9); for (let d = 2; d < PANDA.rolls.long; d += 2.2) { const e = ahead({ x, z }, way, d); window.setTimeout(() => { if (news) burst('dust', e.x, 0.15, e.z, 9, 2.8, 1.7); }, d / PANDA.rolls.long * PANDA.rolls.runs * 1000); } break;
+      case 'rolls': {
+        // Earth and grass fly up where it goes, as it gets there, and it stops with a thud.
+        const { long, runs, wide } = PANDA.rolls; note('rumble'); note('gallop'); shake(0.18); burst('dust', x, 0.15, z, 16, 3, 1.6);
+        for (let d = 1.5, n = 0; d < long - 1; d += 1.5, n++) { const e = ahead(ahead({ x, z }, way, d), way + (n % 2 ? 1 : -1) * Math.PI / 2, wide * 0.55), t = 0.5 - Math.sin(Math.asin(1 - 2 * d / (long - 1)) / 3); window.setTimeout(() => { if (news) { burst('dust', e.x, 0.15, e.z, 8, 2.6, 1.6); if (n % 2) burst('chunk', e.x, 0.15, e.z, 3, 3.2, 0.8); } }, t * runs * 1000); }
+        window.setTimeout(() => { if (news?.act === 'rolls') { const e = ahead({ x, z }, way, long - 0.2); note('thud'); shake(0.24); burst('dust', e.x, 0.15, e.z, 18, 3.6, 1.7); burst('chunk', e.x, 0.15, e.z, 7, 3.6, 1); } }, runs * 1000); break;
+      }
       case 'dives': note('soars'); shake(0.16); air.stab(new THREE.Vector3(x, aboveYou(x, z) + 1.2, z), new THREE.Vector3(x + Math.sin(way) * PANDA.dives.long, aboveYou(x, z) + 0.8, z + Math.cos(way) * PANDA.dives.long), 0.7, tintOfBody('snufferer', 'life'), performance.now()); burst('dust', x, 0.15, z, 20, 4, 1.8); break;
       case 'landed': note('thud'); shake(0.3); burst('dust', x, 0.15, z, 34, 5, 2); burst('petal', x, 0.5, z, 14, 4, 1.2); break;
       case 'burst': note('grows'); shake(0.22); gust('snufferer', x, z, PANDA.dives.bursts.radius, 0.34); for (let i = 0; i < 11; i++) { const e = ahead({ x, z }, i * 2.4, 1.3 + (i % 3) * 0.95); grow(e.x, e.z, 0.85, i % 3 * 0.03); } break;
@@ -482,7 +494,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'inhales': note('inhales'); shake(0.06); for (let i = 0; i < 44; i++) { const to = i * 2.4, d = 4 + (i * 37) % 9, e = ahead({ x, z }, to, d); air.bits?.throw('leaf', 1, e.x, e.z, to + Math.PI, 0.12, 9 + d, BLOWN, 0.3 + (i % 4) * 0.3, 0.3); } break;
       case 'blows': { const { radius, arc } = PANDA.blows; puff(way, arc, 0.4, radius); note('blows'); shake(0.4); for (const a of [-0.7, 0, 0.7]) { const e = ahead({ x, z }, way + a * arc, 2.5); burst('dust', e.x, 0.15, e.z, 5, 3.4, 1.4); } break; }
       case 'thumps': note('thud'); note('rumble'); shake(0.3); ring('snufferer', x, z, 3.5, 0.3); burst('dust', x, 0.15, z, 26, 4.4, 1.9); break;
-      case 'sprout': note('grows'); for (let i = 0; i < 4; i++) { const e = i ? ahead({ x, z }, i * 2.09, 0.95) : { x, z }; grow(e.x, e.z, i ? 0.75 : 1.05); } burst('dust', x, 0.15, z, 8, 2.4, 1.3); break;
+      case 'sprout': note('grows'); grow(x, z, 1.35); for (let i = 0; i < 3; i++) { const e = ahead({ x, z }, i * 2.09 + x, 1.15); grow(e.x, e.z, 0.6, 0.05); } burst('dust', x, 0.15, z, 8, 2.4, 1.3); break;
       case 'ring0': case 'ring1': case 'ring2': { const n = Number(what.slice(4)), { rings: outs } = PANDA.stomps, out = outs[n]!, inner = outs[n - 1] ?? 1.6, many = 10 + n * 9; note('thud'); note('grows'); shake(0.38); ring('snufferer', x, z, out, 0.26); for (let i = 0; i < many; i++) { const e = ahead({ x, z }, i / many * Math.PI * 2, inner + (out - inner) * (i % 2 ? 0.72 : 0.3)); grow(e.x, e.z, 1); if (i % 2) burst('dust', e.x, 0.15, e.z, 5, 3, 1.8); } break; }
       case 'opens': note('opens'); if (news?.act === 'blooms') shake(0.08); break;
       case 'thorns': note('grows'); note('crash'); shake(0.55); for (let i = 0; i < 95; i++) { const e = ahead({ x, z }, i * 2.4, 2 + Math.sqrt(i / 95) * 14.5); if (![...flowers.values()].some(f => f.off < 0.4 && f.age > 1 && far(f, e) < PANDA.blooms.safe + 0.5)) grow(e.x, e.z, 1.1, (i % 5) * 0.02); } break;
@@ -591,10 +603,10 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       const m = message as BossNews;
       switch (m.t) {
         case 'boss': {
-          if (!figure) { clear(); figure = bossFigure(kind, m.more.last === true); group.add(figure.group); fade = figure instanceof PandragonFigure ? fading(figure.group, BOSS_LINE, figure.flash) : null; behind = new Opening(); if (figure instanceof KnightshiftFigure) { cutter = new BladeTrail(figure, LIT_SWINGS); light = new LightTrail(); group.add(light.mesh); } if (figure instanceof SeamantisFigure) cutter = new BladeTrail(figure, SCISSORED); if (m.more.last === true) { twin = new SeamantisFigure('shadow').fuse(); veil(twin.group, BOSS_LINE, 0.7); twinCutter = new BladeTrail(twin, SCISSORED); glow = new BladeGlow(); group.add(glow.mesh); twin.group.visible = false; group.add(twin.group); } at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; gap = 100; } else if (news) { before = between(performance.now()); gap = Math.min(150, Math.max(60, gap + (performance.now() - heard - gap) * 0.2)); }
+          if (!figure) { clear(); figure = bossFigure(kind, m.more.last === true); group.add(figure.group); fade = figure instanceof PandragonFigure ? fading(figure.group, BOSS_LINE, figure.flash) : null; behind = new Opening(); if (figure instanceof KnightshiftFigure) { cutter = new BladeTrail(figure, LIT_SWINGS); light = new LightTrail(); motes = new LightMotes(); dashes = new DashTrail(); group.add(light.mesh, motes.mesh, dashes.mesh); } if (figure instanceof SeamantisFigure) cutter = new BladeTrail(figure, SCISSORED); if (m.more.last === true) { twin = new SeamantisFigure('shadow').fuse(); veil(twin.group, BOSS_LINE, 0.7); twinCutter = new BladeTrail(twin, SCISSORED); glow = new BladeGlow(); group.add(glow.mesh); twin.group.visible = false; group.add(twin.group); } at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; gap = 100; } else if (news) { before = between(performance.now()); gap = Math.min(150, Math.max(60, gap + (performance.now() - heard - gap) * 0.2)); }
           if (news && performance.now() - heard > 320) again = performance.now();
           // From his round in the world to his yard, or the other way: he is simply there.
-          if (news && far(news, m) > 20) { at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; dashed = { ...at }; }
+          if (news && far(news, m) > 20) { at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; dashes?.begins(); }
           news = m; heard = performance.now();
           if (m.act === 'home') { open = false; if (kind === 'seamantis' && !silk) { silk = new SilkFigure(); group.add(silk.group); } } else if (m.act !== 'rise') open = true;
           const list = (m.more.boulders ?? []) as [number, number, number][];
@@ -615,7 +627,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           break;
         }
         case 'gone': if (news && news.act !== 'beaten' && news.act !== 'home') burst('dust', news.x, 0.5, news.z, 26, 3, 2); clear(); break;
-        case 'mark': marks.add(m.id, m.mark, m.lands, m.turns, m.look, slices % 2 ? -1 : 1, kind === 'knightshift' ? 'radiance' : null); break;
+        case 'mark': marks.add(m.id, m.mark, m.lands, m.turns, m.look, slices % 2 ? -1 : 1, kind === 'knightshift' ? 'radiance' : kind === 'snufferer' ? 'life' : null); break;
         case 'off': marks.off(m.ids); break;
         // It shows when the fist or blade gets there, which is a moment after the server decided.
         case 'hit': blows.push({ m, at: performance.now() + fight.untilContact(m.by, performance.now()) }); break;
@@ -669,13 +681,13 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         if (roams && does !== errand) {
           const note = (sound: string) => fight.note({ t: 'boss', sound, x: at.x, z: at.z });
           if (roams.does === 'spots') note('lit'); else if (roams.does === 'peers') note('grumbles'); else if (roams.does === 'points' || roams.does === 'dares') note('huff');
-          if (does.endsWith('light')) { gust('knightshift', at.x, at.z, 2.6, 0.3, 'radiance'); burst('dust', at.x, 0.12, at.z, 18, 4, 1.6); note('swoosh'); note('leap'); dashed = { ...at }; }
+          if (does.endsWith('light')) { gust('knightshift', at.x, at.z, 2.6, 0.3, 'radiance'); burst('dust', at.x, 0.12, at.z, 18, 4, 1.6); note('swoosh'); note('leap'); dashes?.begins(); }
           // He stands again, and the light flies off him.
           if (wasLight && roams.does === 'looms') { gust('knightshift', at.x, at.z, 3, 0.34, 'radiance'); burst('ember', at.x, 1, at.z, 22, 4, 1.3); burst('dust', at.x, 0.12, at.z, 20, 4, 1.7); note('thud'); shake(0.16); }
         }
         errand = does;
-        // What he leaves behind him as he goes: one long streak out of pieces, and sparks.
-        if (does.endsWith('light') && !fight.frozen) { const long = far(dashed, at); if (long > 1.1 && long < 9) { rays(dashed, [Math.atan2(at.x - dashed.x, at.z - dashed.z)], 0, long + 0.3, 0.62); burst('ember', at.x, 1, at.z, 5, 1.4, 1.1); } if (long > 1.1) dashed = { ...at }; }
+        // What he leaves behind him as he goes.
+        if (dashes) { if (does.endsWith('light')) dashes.add(at.x, 1.35, at.z, now); dashes.frame(now); }
         fight.boss = act === 'beaten' || roams?.out ? null : { name: kind, x: at.x, z: at.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH, snufferer: PANDA }[kind].radius, resting: act === 'home', act };
         if (kind === 'knightshift') brightbeardAt.at = fight.boss;
         while (blows[0] && blows[0].at <= now) { const { m } = blows.shift()!; actor(m.by); blow(m); actor(null); }
@@ -711,7 +723,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           shown = act;
         }
         figure.shine(elapsed); figure.wears(act === 'beaten' ? undefined : elementsOf(game).wears.get(0), now);
-        if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(light ?? airOf(game), airBy('seamantis'), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); light?.frame(now); if (figure instanceof KnightshiftFigure) swings(figure, act, age, seconds); else if (figure instanceof PandragonFigure) paws(act, age); }
+        if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(light ?? airOf(game), airBy('seamantis'), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); light?.frame(now); if (figure instanceof KnightshiftFigure) motes?.frame(figure.gathers, figure.stroke !== null, 0, seconds); if (figure instanceof KnightshiftFigure) swings(figure, act, age, seconds); else if (figure instanceof PandragonFigure) paws(act, age); }
         for (let i = breaths.length - 1; i >= 0; i--) if (now - breaths[i]!.at > BREATH_LASTS) breaths.splice(i, 1); else breath(airOf(game), breaths[i]!, now);
         blown.frame(breaths, now);
         {
@@ -870,10 +882,11 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       if (kind === 'snufferer') {
         const vines: THREE.Matrix4[] = [], roses: THREE.Matrix4[] = [], beds: THREE.Matrix4[] = [], pandas: THREE.Matrix4[] = [], buns: THREE.Matrix4[] = [];
         for (let i = growths.length - 1; i >= 0; i--) {
-          const g = growths[i]!, t = g.age += seconds; if (t > 0.95) { growths.splice(i, 1); continue; } if (t < 0) continue;
-          // Up in a moment and a little too far, and back down more slowly.
-          const up = t < 0.09 ? t / 0.09 * 1.15 : t < 0.2 ? 1.15 - 0.15 * (t - 0.09) / 0.11 : 1 - over(t, 0.5, 0.95), wide = g.size * (0.7 + 0.3 * Math.min(1, up));
-          (g.way % 1 < 0.35 ? roses : vines).push(matrix(g.x, 0, g.z, g.way, [wide, g.size * Math.max(0.02, up), wide]));
+          const g = growths[i]!, t = g.age += seconds; if (t > 1.15) { growths.splice(i, 1); continue; } if (t < 0) continue;
+          // It winds out of the ground in a moment and a little too far, stands there, and winds back in.
+          const up = t < 0.11 ? t / 0.11 * 1.16 : t < 0.26 ? 1.16 - 0.16 * over(t, 0.11, 0.26) : 1 - over(t, 0.7, 1.15), wide = g.size * (0.35 + 0.65 * Math.min(1, up)), turns = g.way + (1 - Math.min(1, up)) * (t < 0.3 ? -2.2 : 1.6);
+          (g.way % 1 < 0.35 ? roses : vines).push(matrix(g.x, 0, g.z, turns, [wide, g.size * Math.max(0.02, up), wide]));
+          if (t - seconds < 0.75 && t >= 0.75 && g.way % 1 < 0.35) burst('petal', g.x, 0.9 * g.size, g.z, 4, 1.6, 0.8);
         }
         for (const [key, f] of flowers) {
           f.age += seconds; if (f.off >= 0 && (f.off += seconds) > 0.5) { flowers.delete(key); continue; }
