@@ -4,7 +4,7 @@ import { cloneBlow } from '../rules/features/bosses/clones';
 import { isWeapon, moveIn, WEAPONS } from '../rules/features/combat';
 import { clamp, smooth } from '../rules/numbers';
 import { kindOf } from '../rules/features/kinds';
-import type { TricksNews } from '../rules/features/tricks';
+import type { Now } from '../rules/features/tricks';
 import { fightOf, msOf, type Fight } from './fight';
 import type { Game } from './game';
 import { soloOf } from './view/features/combat';
@@ -13,13 +13,13 @@ import { soloOf } from './view/features/combat';
 interface One { x: number; z: number; since: number; drawn: number }
 /** From so many stacks on it grows for a big blow, which does so many times the harm of the first one. least, more: how much larger it gets, with few stacks and with many on top. stays: how long after it lands, and goes how fast it is itself again, in milliseconds. */
 const GROWS = { from: 4, full: 20, harm: 1.4, least: 0.5, more: 0.55, out: 0.55, stays: 200, goes: 110 } as const;
-export interface Tricks { now: TricksNews; ones: Map<number, One>; before: number }
+export interface Tricks { now: Now; ones: Map<number, One>; before: number; /** Your last Radiance light: how much Glow was in it, and on how many. */ light: { glow: number; touched: number; at: number } | null }
 const known = new WeakMap<Game, Tricks>();
-export const NOTHING: TricksNews = { t: 'now', shadows: [] };
-export const tricksOf = (game: Game): Tricks => known.get(game) ?? known.set(game, { now: NOTHING, ones: new Map(), before: 0 }).get(game)!;
+export const NOTHING: Now = { t: 'now', shadows: [], gifts: [], fires: { all: 0, full: 0 } };
+export const tricksOf = (game: Game): Tricks => known.get(game) ?? known.set(game, { now: NOTHING, ones: new Map(), before: 0, light: null }).get(game)!;
 
 /** Where somebody's target is as it is drawn, and how wide it is. */
-export function targetOf(game: Game, { at, x, z }: TricksNews['shadows'][number]): { x: number; z: number; wide: number } {
+export function targetOf(game: Game, { at, x, z }: Now['shadows'][number]): { x: number; z: number; wide: number } {
   const fight = fightOf(game), imp = at[0] ? fight.imps.get(at[0]) : undefined, boss = at[0] ? null : fight.boss;
   return imp ? { x: imp.x, z: imp.z, wide: kindOf(imp).target } : boss ? { x: boss.x, z: boss.z, wide: boss.radius } : { x, z, wide: 0.5 };
 }

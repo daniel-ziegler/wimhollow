@@ -2,6 +2,7 @@
 // It goes by the blows that landed, so it works the same for blades, bows and staffs.
 import type { Adventure, Note } from '../adventure';
 import { round } from '../numbers';
+import { NEW } from '../new-board';
 import { TANK } from '../tank-trial';
 import type { Player } from '../world';
 import { acted, buildOf } from './build';
@@ -36,14 +37,14 @@ export const keen: Feature = {
   step(adventure) {
     const all = blowsIn(adventure);
     for (const [player, hit] of all) {
-      const { steals = 0, crits = 0, finishes = 0 } = buildOf(adventure, player).slots.weapon ?? {}, crit = crits > 0 && adventure.random() < Math.min(KEEN.most, crits);
+      const { steals = 0, crits = 0, finishes = 0 } = buildOf(adventure, player).slots.weapon ?? {}, crit = crits > 0 && adventure.random() < Math.min(NEW.on ? 1 : KEEN.most, crits);
       let finished = false;
       for (const { who, damage } of hit) {
         const low = finishes > 0 && leftOf(adventure, who) < KEEN.low, more = (crit ? KEEN.crit : 0) + (low ? finishes : 0);
         finished ||= low;
         if (more) harm(adventure, player, who, round(damage * more));
       }
-      if (crit) { acted(adventure, player, 'lucky_penny'); if (TANK.cat && hit[0]) adventure.news('keen', { crit: [round(hit[0].who.x), round(hit[0].who.z)] } satisfies KeenNews as unknown as Note, player); for (const heard of CRITS) heard(adventure, player); }
+      if (crit) { acted(adventure, player, 'lucky_penny'); if ((TANK.cat || NEW.on) && hit[0]) adventure.news('keen', { crit: [round(hit[0].who.x), round(hit[0].who.z)] } satisfies KeenNews as unknown as Note, player); for (const heard of CRITS) heard(adventure, player); }
       if (finished) acted(adventure, player, 'stag_beetle');
       if (steals) steal(adventure, player, hit.map(h => ({ ...h, damage: h.damage * (crit ? 1 + KEEN.crit : 1) })), steals);
     }
