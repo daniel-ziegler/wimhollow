@@ -255,7 +255,7 @@ export const STAGES: readonly Stage[] = [
     bag: { birch_wood: 10, branch: 60, stone: 14, reed: 30, thistle_tuft: 8, glow_gem: 28, amber: 5, glowcap: 8, beeswax: 12, bell_petal: 6 } },
 
   {
-    id: 'moon-door', name: 'The moon door', about: 'Place the moon piece that the trader gave you', at: a => fromMarket(DOOR.r, DOOR.u + 6, westBy(a.land.map)), market: 'go', gets: { homeward_button: 1, deeper_backpack: 1, moon_piece: 1 },
+    id: 'moon-door', name: 'The moon door', about: 'Place the moon piece that the trader gave you', at: a => fromMarket(DOOR.r, DOOR.u + 6, westBy(a.land.map)), market: 'go', gets: { homeward_button: 1, flax_backpack: 1, moon_piece: 1 },
     bag: { birch_wood: 10, branch: 6, stone: 14, reed: 2, thistle_tuft: 8, glow_gem: 3, amber: 5, glowcap: 4, beeswax: 3, bark_curl: 2, starberry: 5 },
   },
   { id: 'market', name: 'The ruined market', about: 'What is left of it, behind the door', at: a => fromMarket(ARRIVES.r, ARRIVES.u + 5, westBy(a.land.map)), market: 'seen', gone: ['moon_piece'] },
@@ -282,7 +282,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'high-mountain', name: 'The high mountain, after the storm', about: 'Harder enemies there, for levels 8 to 10. Best with friends', at: () => fromMountain(162.2, -147.4) },
   { id: 'golden-tree', name: 'A Golden Tree', about: 'Hold it back with perfect blows, before its spirit gets away', at: a => { const tree = [...a.thingsOf('rare_tree')].filter(t => t.state.wood === 'golden').at(-1); return tree ? below(tree, 0.5, -1.9) : CAMP; }, bag: { axe_silver: 1 } },
   { id: 'last-maps', name: 'Burlwick’s last maps', about: 'He sells the way to the last weapons, also to those that the late bosses teach', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), maps: ['flowers', 'glow', 'crystal', 'puffs', 'westdoor', 'southdoor'], level: 10, xp: 0, bag: { reed: 25, bilberry: 5, bellsquash: 2, bell_petal: 5, edelweiss: 3, acorn_squash: 4, pale_silk: 2, ember_wood: 3, ember_feather: 1, red_resin: 2, soft_fur: 2 } },
-  { id: 'top-level', name: 'The highest level', about: 'Level up at the shrine beside you, and every outfit is yours', at: () => below(CAMP, 5.6, 5), shrine: () => below(CAMP, 4, 5), level: 9, xp: 7200 },
+  { id: 'top-level', name: 'The highest level', about: 'Level up at the shrine beside you, and every outfit is yours', at: () => below(CAMP, 5.6, 5), shrine: () => below(CAMP, 4, 5), level: 9, xp: 5750 },
   { id: 'golden-thread', name: 'The Golden Thread', about: 'What golden silk is for at the highest level: a little stronger for good, level after level', at: a => below(ram(a), 18), beats: 'bellwether', just: true, market: 'seen', mended: true, level: 10, xp: 0, learns: ['golden_thread', 'gem_heart'], bag: { golden_thread: 1, golden_thread_2: 1, golden_silk: 30, gem_heart: 1 } },
   { id: 'brightbeard-ready', name: 'Brightbeard dares you', about: 'You are level 10 now, and the Tollstorm is beaten. Stand still until he finds you', at: () => ({ x: 102, z: 450 }), roams: true, level: 10, xp: 0, late: 'open' },
   // At level 10 with what the way there gives, which is less than these ask for: the camps and rare finds bring the rest.

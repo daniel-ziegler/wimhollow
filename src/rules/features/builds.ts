@@ -1,6 +1,5 @@
 // Builds to go after, on trial with shadow: a material teaches what it is for, what lives in the Shelf Stumps is covered in shadow and drops moon moss, and two camps have a chest with something for it.
 // Only in the lab for now: it does nothing until `startBuilds` is called, which a page does for `&builds` in its address (client/alone.ts). What belongs to a build is in rules/builds.ts, and its page in client/ui/features/builds.ts.
-import { changeOld } from './trader';
 import type { Adventure, Note } from '../adventure';
 import { BUILD_CAMPS, BUILDS, BY_MATERIAL, HAS_STALL, isPiece, IDEAS, isIdea, STITCHES, SURE, SURE_IDS, type BuildsNews, type Idea, type IdeaId, type SureId } from '../builds';
 import type { Wood } from '../chopping';
@@ -42,7 +41,7 @@ export function forgetBuilds(adventure: Adventure, player: Player, choice = fals
   if (choice) for (const patch of new Set(IDEAS.flatMap((i: Idea) => i.patches))) { const has = adventure.bag(player)[patch]; if (has) adventure.take(player, { [patch]: has }); }
 }
 /** What people have in the bag as the trial of Ondalo's stall begins: enough for the first backpack, and nothing for what comes after it. */
-const BEGINS: Items = { glow_gem: 14, glowcap: 0, reed: 8, branch: 14, beeswax: 3, bell_petal: 0, amber: 0, whirl_feather: 0, bark_curl: 0, birch_wood: 6, owl_feather: 0, moon_moss: 0, blue_silk: 0, blue_amber: 0, star_iron: 0, homeward_button: 0, deeper_backpack: 0 };
+const BEGINS: Items = { glow_gem: 14, glowcap: 0, reed: 8, branch: 14, beeswax: 3, bell_petal: 0, amber: 0, whirl_feather: 0, bark_curl: 0, birch_wood: 6, owl_feather: 0, moon_moss: 0, blue_silk: 0, blue_amber: 0, star_iron: 0, homeward_button: 0 };
 /** What each person had of the finds of trees when the last one fell, because those fall out while they cut. */
 const HAD = new WeakMap<Player, Items>();
 const told = (trial: Trial, dark: readonly number[]) => ({ on: true, dark, stall: trial.stall }) satisfies BuildsNews as unknown as Note;
@@ -78,7 +77,7 @@ export function startBuilds(adventure: Adventure, player: Player, { stall = fals
   HAD.set(player, { ...adventure.bag(player) });
   const bench = roomNear(adventure, [player.x + 3, player.z - 2]);
   if (bench) adventure.add('workbench', bench.x, bench.z);
-  trials.set(adventure, trial); BY_MATERIAL.add(adventure); if (stall) { HAS_STALL.add(adventure); changeOld(adventure, player); }
+  trials.set(adventure, trial); BY_MATERIAL.add(adventure); if (stall) HAS_STALL.add(adventure);
   adventure.news('builds', told(trial, []));
   tellLeft(adventure, trial, player); tellWork(adventure, trial, player);
   TRIED.set(adventure, (player, chest) => openCamp(adventure, trial, player, chest));

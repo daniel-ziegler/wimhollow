@@ -11,5 +11,5 @@ export const giveGlow = (adventure: Adventure, player: Player, ms: number) => { 
 export const dimGlow = (adventure: Adventure, player: Player) => { until(adventure).delete(adventure.key(player)); };
 /** What a glow makes of someone's damage. */
 export const glowOf = (adventure: Adventure, player: Player): number => BRIGHTER.reduce((n, more) => n * (1 + more(adventure, player)), adventure.gear && glowLeft(adventure, player) ? GLOW.stronger : 1);
-/** What else makes everything that somebody does stronger, by this part (near.ts). */
+/** What else makes everything that somebody does stronger, by this part (healed-more.ts). */
 export const BRIGHTER: ((adventure: Adventure, player: Player) => number)[] = [];
