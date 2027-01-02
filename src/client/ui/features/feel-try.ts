@@ -15,7 +15,7 @@ import type { BetweenNews } from '../../../rules/features/between';
 import { FROM_DASH, WEAPONS } from '../../../rules/features/combat';
 import { GROUPS } from '../../../rules/features/group-try';
 import { attacksOf, GIANT_IDS, GIANT_NAMES, isGiant, type FoeId } from '../../../rules/features/one-attack';
-import { VERB_BOARDS, AREA_BOARDS, boardOfFeel, comerText, crowdOf, crowdText, DAISY_BOARDS, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, patchesNow, jointsNow, sewnBoard, sewnFor, sewnNow, isThrows, sewnFeel, sewnName, SUNS, ELEMENT_BOARDS, PANEL_BOARDS, POT_BOARDS, NEAR_BOARDS, PLACE_BOARDS, RUN_BOARDS, TAG_BOARDS, TURNS, unsewn, WAYS_TO, type Way, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
+import { BOLT_BOARDS, VERB_BOARDS, AREA_BOARDS, boardOfFeel, comerText, crowdOf, crowdText, DAISY_BOARDS, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, patchesNow, jointsNow, sewnBoard, sewnFor, sewnNow, isThrows, sewnFeel, sewnName, SUNS, ELEMENT_BOARDS, PANEL_BOARDS, POT_BOARDS, NEAR_BOARDS, PLACE_BOARDS, RUN_BOARDS, TAG_BOARDS, TURNS, unsewn, WAYS_TO, type Way, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
 import { IMP_KIND_IDS, plainOf } from '../../../rules/features/kinds';
 import type { ImpKind } from '../../../rules/features/kinds';
 import { MOST_RANK, rankName, rankOf, TIER_IDS, tierOf, TIERS } from '../../../rules/features/kinds/ranks';
@@ -197,7 +197,7 @@ export function feelPage(app: App) {
   readRemade(froze ? null : (query.get('versions') ?? query.get('new')), true);
   if (query.has('slow') && !froze) slowdown.now = Math.min(2, Math.max(0, Number(query.get('slow')) || 0));
   const loopsIn = (f: Fresh | null): SpotsOn => (f?.id === 'spots' ? 'weapon' : 'off'), loops = query.get('loops'); SPOTS.on = isSpotsOn(loops) ? loops : loopsIn(about); joinsFrom(query);
-  const places = query.get('places'), basicsIn = (f: Fresh | null) => { PLACES.basics = f?.id === 'likes'; VERBS.on = f?.id === 'element-verbs'; }; if (isPlacesOn(places)) PLACES.on = places; basicsIn(about);
+  const places = query.get('places'), basicsIn = (f: Fresh | null) => { PLACES.basics = f?.id === 'likes'; VERBS.on = f?.id === 'element-verbs' || f?.id === 'element-bolts'; }; if (isPlacesOn(places)) PLACES.on = places; basicsIn(about);
   { const stops = query.get('stops'); if (isStrength(stops)) hitStop.strength = stops; }
   // How it was before, only by its link.
   WHIP.on = query.get('whip') !== 'off'; GAITS.on = query.get('walk') !== 'today'; PIVOT.on = query.get('pivot') !== 'today';
@@ -453,7 +453,7 @@ export function feelPage(app: App) {
   patched.prepend(ways.part, heals.part, tops.part, pivots.part); patched.append(suns.part, shines);
   const bonuses = document.createElement('div'); bonuses.className = 'does';
   marks.push(() => { bonuses.innerHTML = gainsOf(boardOfFeel(feel)!).tags.map(t => `<p><b>${t.name} ${t.count}</b>${t.next ? `, next at ${t.next}` : ''}${t.steps.filter(s => s.on).map(s => `<br>${s.at}: ${s.lines.join('<br>')}`).join('')}</p>`).join(''); });
-  const boards = (name: string, ids: readonly Parameters<typeof sewnFeel>[0][]) => row(name, ...ids.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part, elsewhere: readonly string[] = [...TAG_BOARDS, ...PANEL_BOARDS, ...AREA_BOARDS, ...POT_BOARDS, ...DAISY_BOARDS, ...PLACE_BOARDS, ...VERB_BOARDS, ...RUN_BOARDS, ...NEAR_BOARDS, ...ELEMENT_BOARDS.flat()];
+  const boards = (name: string, ids: readonly Parameters<typeof sewnFeel>[0][]) => row(name, ...ids.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part, elsewhere: readonly string[] = [...TAG_BOARDS, ...PANEL_BOARDS, ...AREA_BOARDS, ...POT_BOARDS, ...DAISY_BOARDS, ...PLACE_BOARDS, ...VERB_BOARDS, ...BOLT_BOARDS, ...RUN_BOARDS, ...NEAR_BOARDS, ...ELEMENT_BOARDS.flat()];
   const panel = patchTry({ put: id => wear(sewnFeel(id)), now: () => feel.board });
   marks.push(panel.again);
   const open = button('Open the patchwork', () => app.ask('testing', { sees: true }));
@@ -589,6 +589,7 @@ export function feelPage(app: App) {
   section({ id: 'busy', name: 'Busy fights', side: 'left', after: 'todo', element: othersTry({ mark, pressed }, () => remember()) }); marks.push(() => hideSection('busy', opened()?.id !== 'busy-fight' && opened()?.id !== 'your-group' && opened()?.id !== 'quiet-enemies' && !othersText() && !legibleText()));
   section({ id: 'spots', name: 'Where patches connect', side: 'left', after: 'todo', element: spotsTry(app, { mark, pressed }, () => remember()) }); marks.push(() => hideSection('spots', opened()?.id !== 'spots' && SPOTS.on === 'off'));
   section({ id: 'element-verbs', name: 'Fire and Wind', side: 'left', after: 'todo', element: verbsTry({ mark, pressed }, { foes: () => crowdText(crowd), meets: foes => { meet(crowdOf(foes)!); remember(); }, again: () => { const was = about; wear(feel); about = was; } }, boards('You wear', VERB_BOARDS)) }); marks.push(() => hideSection('element-verbs', opened()?.id !== 'element-verbs'));
+  section({ id: 'element-bolts', name: 'Fire and Lightning', side: 'left', after: 'todo', element: verbsTry({ mark, pressed }, { foes: () => crowdText(crowd), meets: foes => { meet(crowdOf(foes)!); remember(); }, again: () => { const was = about; wear(feel); about = was; } }, boards('You wear', BOLT_BOARDS), true) }); marks.push(() => hideSection('element-bolts', opened()?.id !== 'element-bolts'));
   section({ id: 'places', name: 'Where patches lie', side: 'left', after: 'todo', element: placesTry(app, { marks, mark, pressed }, () => remember(), boards('Patchworks', PLACE_BOARDS)) }); marks.push(() => hideSection('places', opened()?.id !== 'likes' && PLACES.on === 'likes'));
   section({ id: 'hit-stop', name: 'Hit stop', side: 'left', after: 'todo', element: hitStopTry({ mark, pressed }, { weapon: () => (bare.has('weapon') ? 'fists' : feel.weapon) as ItemId, wears: weapon => { bare.delete('weapon'); wear({ ...wish, weapon }); }, foes: () => crowdText(crowd), meets: foes => { meet(crowdOf(foes)!); remember(); }, changed: remember }) }); marks.push(() => hideSection('hit-stop', opened()?.id !== 'hit-stop' && !hitStopText()));
   section({ id: 'aggro', name: 'Who has aggro', side: 'left', after: 'todo', element: aggro.element }); marks.push(() => hideSection('aggro', opened()?.id !== 'aggro'));
