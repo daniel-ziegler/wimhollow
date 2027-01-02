@@ -76,7 +76,7 @@ function rideOf(map: WorldMap) {
   if (at === undefined) rides.set(map, at = map.wild?.river?.ride ? besideRiver(map) : null);
   return at;
 }
-const MARKED = ['trader', 'stump_spirit', 'moon_door', 'beach_gate'] as const;
+const MARKED = ['trader', 'stump_spirit', 'mender', 'moon_door', 'beach_gate'] as const;
 /** Marked only where the whole land shows (map-whole.ts): places that people should come upon by themselves. */
 const reviewed = (game: Game): MapPlace[] => {
   const { gear, land } = game, { map } = land;
