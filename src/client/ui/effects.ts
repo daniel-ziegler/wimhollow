@@ -217,6 +217,7 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
     if (near.heals) all.push({ when: 'fight', every: 1000, does: { k: 'heal', much: near.heals }, ...on });
     if (near.guards) all.push({ does: stat('taken', -near.guards), ...on });
     if (near.stronger) all.push({ does: stat('damage', near.stronger), ...on });
+    if (near.steals) all.push({ does: stat('steal', near.steals), ...on });
   }
   if (clings) all.push({ does: { k: 'crowd', armor: clings, within: TOUGH.burrs.reach, most: TOUGH.burrs.most } });
   if (chain) {

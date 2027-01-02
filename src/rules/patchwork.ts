@@ -62,7 +62,7 @@ export const BONUS = {
 export interface Tagged { count: number; from: readonly number[]; much: number }
 
 /** heals: health a second in a fight. The others are parts. */
-export interface Near { readonly heals?: number; readonly guards?: number; readonly stronger?: number }
+export interface Near { readonly heals?: number; readonly guards?: number; readonly stronger?: number; readonly steals?: number }
 export interface PieceInfo {
   /** Its squares, before it is turned. */
   cells: readonly Cell[];
@@ -928,7 +928,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
 
   const healths = new Map<number, number>();
   const giving: { -readonly [K in keyof Near]: number } = {};
-  for (const id of all) { const gives = off.has(id) ? undefined : infos[id]!.near; if (gives) for (const key of ['heals', 'guards', 'stronger'] as const) if (gives[key]) giving[key] = tidy((giving[key] ?? 0) + gives[key] * muchOf(id)); }
+  for (const id of all) { const gives = off.has(id) ? undefined : infos[id]!.near; if (gives) for (const key of ['heals', 'guards', 'stronger', 'steals'] as const) if (gives[key]) giving[key] = tidy((giving[key] ?? 0) + gives[key] * muchOf(id)); }
   let health = 0, guards = 0, clings = 0;
   for (const id of all) if (!off.has(id)) { const { grows } = infos[id]!, gives = spread.get(id) ?? (grows ? Math.round(grows.health * (found.get(id)?.length ?? 0) * muchOf(id)) : 0); if (gives) healths.set(id, gives); health += gives; guards += (infos[id]!.guards ?? 0) * muchOf(id); clings += (infos[id]!.clings ?? 0) * muchOf(id); }
   const out: { [S in WearSlot]?: Core } = {};

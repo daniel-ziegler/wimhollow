@@ -365,4 +365,4 @@ With the newer gear (`SPIRIT.on`), every hit puts a stack of each of its element
 
 ## The three paths, on trial
 
-In the lab, `/?test=rest&item=ladder-supporter` (also `ladder-fighter`, `ladder-protector`) plays the first ten levels with only three cards at each: the next step for supporter, damage and tank. Which patches, in which order, is `LADDERS` in `rules/patch-ladders.ts`. The page itself is `features/ladders.ts` in the rules and in `client/ui`. There, Honey Drop, Garden Gnome and Candle help friends within 6 tiles (`near` in `rules/patchwork.ts`, `features/near.ts`). Nothing of it is in the normal game.
+In the lab, `/?test=rest&item=ladder-supporter` (also `ladder-fighter`, `ladder-protector`) plays the first ten levels with only three cards at each: the next step for supporter, damage and tank. Which patches, in which order, is `LADDERS` in `rules/patch-ladders.ts`. The page itself is `features/ladders.ts` in the rules and in `client/ui`. None of them is an element. There, Honey Drop, Garden Gnome, Candle and Bird Bath help friends within 6 tiles (`near` in `rules/patchwork.ts`, `features/near.ts`). Nothing of it is in the normal game.
