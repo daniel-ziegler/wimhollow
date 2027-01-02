@@ -192,7 +192,7 @@ export const abilities: StartScreen = app => {
     if (power === 'leap') { game.stopPull(); game.hurry(); }
     app.ask('abilities', { press: 'pendant', dir, ...(at && { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }), ...(cut && { cut }) });
     powersOf(game).foretold(power, now);
-    app.foretell('powers', { t: 'on', by: game.you, power, ms: 0, x: me.x, z: me.z, dir, own: true });
+    app.foretell('powers', { t: 'on', by: game.you, power, ms: 0, x: me.x, z: me.z, dir, ...(power === 'leap' && { far: to.far }), own: true });
     if (power === 'leap') game.pullAlong(dir, LEAP_STEPS.map(part => part * to.far), true);
     if (power === 'rush') { app.foretell('release', { by: game.you, kind: 'yellow', ms: RUSHING.lasts }); fight.hasten(1 + RUSHING.quicker); }
   };
@@ -272,6 +272,8 @@ export const abilities: StartScreen = app => {
     },
     second(x, z) { if (!has('offhand')) return false; use('offhand', aimed(app, { x, z }), 'mouse'); return true; },
     frame(now) {
+      // The patches' words say how much a press sets off, which depends on the pendant that you wear.
+      if (POWERS.swaps) POWERS.now = powerIn(game.worn.pendant) ?? POWERS.now;
       if (changes && (now > changes || !tunes() || unable())) changes = 0; else if (changes && restsFor(game, now) <= 0) { changes = 0; tune(now); }
       if (follows && (now > follows || unable() || !ghostOut() || follow(now))) follows = 0;
       if (shift) { if (!energy() || fight.isDown) shift = 0; else if (shiftIn(now) <= 0) goShift(now); else if (now > shift) refuseShift(now); }

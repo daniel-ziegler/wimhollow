@@ -15,7 +15,7 @@ export const TIPS = {
   house: { text: 'Your room can grow into a whole house. Your Builder’s Wand can add windows, more walls and a roof.' },
   furniture: { text: 'Ondalo sells packs of furniture for your home.' },
   gray: { text: 'A patch of yours does nothing where it is. It is gray in your Patchwork, which also says why.' },
-  shrine: { text: 'You have enough XP to level up. Look for a shrine.' },
+  shrine: { text: 'You have enough XP to level up. Your map shows the closest shrine.' },
   waystone: { text: 'Ondalo can power waystones for you. Then click one on your map to travel there.', touch: 'Ondalo can power waystones for you. Then tap one on your map to travel there.' },
   crow: { text: 'Stuck? The crow beside a puzzle gives you your first hint there for free.' },
   hog: { text: 'Thistlehogs love Unicorn Carrots. Give one a carrot, and it digs something up for you.' },

@@ -137,7 +137,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
     return { x, z, icon: 'cairns' as const, name: 'Stone puzzle', faded: solved === true, ...(solved === true ? { line: 'Solved.' } : all.length > 1 && { line: `${done} of ${all.length} solved.` }), ...ofCave(thing.state) };
   }),
   // Shining while you can use them, and gray with a tick until you have used all the others.
-  game => { const next = shrineFor(game), { top } = standingOf(game); return [...game.land.ofKind('shrine')].map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: used ? 'spent' as const : 'shrine' as const, name: used ? 'Used shrine' : top ? 'Shrine' : 'New shrine', faded: top && !used, line: used ? 'You have leveled up here. It works again once you have used all the others.' : top ? 'You have the highest level already.' : 'Level up here.', wanted: shrine === next }; }); },
+  game => { const next = shrineFor(game), { top } = standingOf(game); return [...game.land.ofKind('shrine')].map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: used ? 'spent' as const : 'shrine' as const, name: used ? 'Used shrine' : top ? 'Shrine' : 'New shrine', faded: top && !used, line: used ? 'You have leveled up here. It works again once you have used all the others.' : top ? 'You have the highest level already.' : 'Level up here.', wanted: shrine === next, ...(shrine === next && { unseen: true as const }) }; }); },
   // Enemy camps with land of their own, and whoever calls people to one.
   ({ gear, land: { map: { camps } } }) => (gear && camps ? camps.map((site): MapPlace => {
     const { name, people } = CAMPS[site.id], by = RALLIES.of(site.id);

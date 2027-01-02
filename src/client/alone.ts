@@ -115,10 +115,10 @@ if (TEST !== null && query.has('moments')) GEAR_LOOK.on = true;
 /** A tank whose Turtle goes off, on trial (rules/tank-trial.ts). */
 if (TEST !== null && query.has('tank')) { useTank(); if (query.get('tank') === 'radiant') useRadiant(); if (query.get('tank') === 'cat') useCat(); if (query.get('tank') === 'pendants') usePendants(); if (query.get('tank') === 'tricks') useTricks(query.get('trick')); if (query.get('tank') === 'edge') useEdge(); if (query.get('tank') === 'hearts') useHearts(); if (query.get('tank') === 'ideas') useIdeas(); if (query.get('tank') === 'areas' || query.get('tank') === 'builds') { useCat(); useAreas(); } if (query.get('tank') === 'builds') useBuilds(); }
 if (LADDERS || TEST !== null && query.has('touch')) useTouch();
-/** One strong ability for each pendant, on trial (rules/powers.ts). */
-if (TEST !== null && query.has('powers')) usePowers();
 /** The patchwork with few rules, on trial (rules/new-board.ts). */
 if (TEST !== null && query.has('newboard')) startNewBoard();
+/** One strong ability for each pendant, on trial (rules/powers.ts). After the new patchwork, whose Shift it replaces. */
+if (query.get('powers') === 'swap' || (TEST !== null && query.has('powers'))) usePowers(query.get('powers') === 'swap');
 const HUNT = TRY.includes('show=hunt'), FROM = HUNT ? HUNT_STAGE : TRY.includes('show=maps') ? 'shrine' : isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
 /** The camps on islands of their own, and the one that it begins at. */
 const CAMPS = TRY.includes('show=camps'), FIRST_CAMP = [/isle=(\w+)/.exec(TRY)?.[1]].find(isIsle) ?? IN_ORDER[0]!;

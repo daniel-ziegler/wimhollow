@@ -1,5 +1,9 @@
 // Energy that someone let go with Shift. It comes out of the pendant and goes into them: a glint on the chest, light that runs out from there over their whole body while they gather and straighten up, and then a rim that stays for as long as it lasts, with a thin wisp off the shoulders now and then. Nothing is drawn around them or on the ground.
 // Yellow is a Rush and stays on the body. A pendant with an element from the board lights up in the colors of that. White is a Flit and stays on the body too, and what its dashes look like is in dash.ts. Blue is a Surge, which goes on into the weapon and waits there for the next strike, also while that is on their back. In its last seconds the light on the weapon beats and runs back from the tip to the hand, so everyone sees that it is about to end. docs/guide/effects.md has the principles behind it, and the light itself is `inkBody` in ink.ts.
+import type { Tint } from '../wind/looks';
+import { airOf, type RibbonPoint } from '../wind/wind';
+import { heightAt } from '../mountain/ground';
+import { POWERS as TRIAL, RUSHING } from '../../../rules/powers';
 import * as THREE from 'three';
 import type { ReleaseNews } from '../../../rules/features/release';
 import { clamp, mix, smooth } from '../../../rules/numbers';
@@ -50,7 +54,9 @@ const shine = (back: boolean, tones: readonly string[]) => fades(new THREE.Shade
     void main() { if (vAt > uFar) discard; float runs = fract(vAt * .7 - uTime * .55); bool front = uFar < 1.2 && vAt > uFar - .14, streak = runs > .86;
       gl_FragColor = uBack ? vec4(front ? uTones[2] : uTones[1], .95 * uShown) : front || streak ? vec4(uTones[2], .8 * uShown) : vec4(uTones[1], .3 * uShown); }`,
 }));
-interface Aura { kind: Energy; at: number; ends: number; /** When it was used up, for a Surge. */ used: number; /** When Shift was pressed again while it waited. */ again: number; /** The Kettle Drum has a move of its own. */ drums: boolean; group: THREE.Group; glint: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]; wisps: Ribbon[]; /** What sticks to the weapon. */ on: THREE.Group; shells: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] }
+/** strands: how far to the side each is, how high, and how long against the longest. */
+const RUNS: { ms: number; strands: [side: number, high: number, long: number][]; tint: Tint } = { ms: 520, strands: [[-0.3, 0.45, 1], [0.3, 0.62, 0.8], [0.05, 1.02, 0.65]], tint: [new THREE.Color(0xfff9dc), new THREE.Color(0xf6c85a)] };
+interface Aura { kind: Energy; at: number; ends: number; /** When it was used up, for a Surge. */ used: number; /** When Shift was pressed again while it waited. */ again: number; /** The Kettle Drum has a move of its own. */ drums: boolean; /** Where they ran in the last moment. */ way: { x: number; z: number; at: number; gone: number }[]; group: THREE.Group; glint: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]; wisps: Ribbon[]; /** What sticks to the weapon. */ on: THREE.Group; shells: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] }
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), auras = new Map<number, Aura>(), disc = new THREE.CircleGeometry(1, 24), none = new THREE.BufferGeometry();
@@ -76,6 +82,18 @@ function live(game: Game): Scene {
     ribbon.show(t => { const curl = side * (1 + 0.55 * t) + 0.09 * Math.sin(t * 6 + turn * 2.1 + q * 2.5) * (0.3 + t); return spot.clone().set(x, low + WISP.tall * t, z).addScaledVector(aside, curl); },
       clamp(q * 1.5 - 0.5), 1 - (1 - q) ** 2.2, t => WISP.wide * much * Math.sin(Math.PI * clamp(t * 0.9 + 0.1)) * (1 - q * 0.6), eye);
   }
+  /** Long torn strands of air stay behind somebody who runs faster than they could. */
+  function runs(a: Aura, { x, z }: { x: number; z: number }, now: number, much: number) {
+    const last = a.way.at(-1), far = last ? Math.hypot(x - last.x, z - last.z) : 1;
+    if (far > 3) a.way = []; if (far > 0.03) a.way.push({ x, z, at: now, gone: (last?.gone ?? 0) + far });
+    while (a.way[0] && now - a.way[0].at > RUNS.ms) a.way.shift();
+    const n = a.way.length, head = a.way.at(-1), tail = a.way[0]; if (n < 4 || head!.gone - tail!.gone < 0.5) return;
+    const dx = head!.x - tail!.x, dz = head!.z - tail!.z, d = Math.hypot(dx, dz) || 1;
+    RUNS.strands.forEach(([side, high, long], i) => airOf(game).ribbon(a.way.filter(f => now - f.at < RUNS.ms * long).map((f): RibbonPoint => {
+      const old = (now - f.at) / (RUNS.ms * long), out = side * (1 + 0.5 * old);
+      return { p: new THREE.Vector3(f.x - dz / d * out - dx / d * 0.25, heightAt(f.x, f.z) + high + 0.08 * Math.sin(f.gone * 2.2 + i * 2), f.z + dx / d * out - dz / d * 0.25), gone: f.gone, age: 0.1 + 0.75 * old, wide: 0.3 * Math.sin(Math.PI * (0.12 + 0.88 * (1 - old))) ** 0.7 * (1 - old * 0.5) };
+    }), 1.3 * much, 0.3 + i * 0.21, RUNS.tint));
+  }
   return {
     group,
     welcome() { for (const who of [...auras.keys()]) drop(who); },
@@ -85,7 +103,7 @@ function live(game: Game): Scene {
       if (ms === 0) { if (had) { const uses = kind === 'blue' && !gone; had.ends = Math.min(had.ends, now + (uses ? FLARES : FADES)); if (uses) had.used = now; } return; }
       // Pressed again while it waits: it flares once more.
       if (again) { if (had) had.again = now; fight.note({ t: 'release', who: by, kind, again }); return; }
-      if (more && had) { had.ends = now + ms; return; }
+      if (more && had) { had.ends = now + ms; /* Each hit that keeps it going shows on them. */ if (TRIAL.on && now - had.again > 180) had.again = now; return; }
       // Your own is shown as you press Shift. What the server says a moment later only corrects it.
       if (had && by === game.you && had.kind === kind && now - had.at < FORETOLD && had.ends > now && had.used < 0) { had.ends = now + ms; if (drums) had.drums = true; return; }
       drop(by); fight.note({ t: 'release', who: by, kind, again: false });
@@ -94,7 +112,7 @@ function live(game: Game): Scene {
       const wisps = Array.from({ length: WISP.many }, () => { const w = new Ribbon([edge, middle, core], 4); w.mesh.visible = false; all.add(w.mesh); return w; });
       const shells = kind === 'blue' && !brief ? [true, false].map(back => { const m = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(none, shine(back, tones)); m.frustumCulled = false; on.add(m); return m; }) : [];
       on.visible = false; all.add(on); group.add(all); lightUp(by).seen = false; lightUp(by).tones = tones;
-      auras.set(by, { kind, at: now, ends: now + ms, used: -1, again: -1e9, drums: !!drums, group: all, glint, wisps, on, shells });
+      auras.set(by, { kind, at: now, ends: now + ms, used: -1, again: -1e9, drums: !!drums, way: [], group: all, glint, wisps, on, shells });
     },
     frame(now) {
       for (const [who, a] of auras) {
@@ -103,7 +121,10 @@ function live(game: Game): Scene {
         const age = now - a.at, own = lightUp(who), goes = clamp((a.ends - now) / (a.used < 0 ? FADES : FLARES)), flare = 1 - clamp((now - (a.used < 0 ? a.again : a.used)) / FLARES);
         const front = clamp((age - LEAVES) / CROSSES), settled = smooth(clamp((age - 380) / (SETTLED - 380))), beat = 1 + 0.07 * Math.sin(age / 210);
         own.kind = a.kind; own.front = 1.7 * (1 - (1 - front) ** 2); own.draw = 1 - settled; own.flow = age / 1000;
-        own.power = Math.max(mix(PEAK, STAYS[a.kind] * beat, settled) * smooth(goes), PEAK * flare);
+        // On trial, a Rush burns down as its time runs out, and the air tears behind whoever runs in it.
+        const left = TRIAL.on && a.kind === 'yellow' ? 0.45 + 0.75 * clamp((a.ends - now) / RUSHING.lasts) : 1;
+        own.power = Math.max(mix(PEAK, STAYS[a.kind] * beat * left, settled) * smooth(goes), PEAK * flare);
+        if (TRIAL.on && a.kind === 'yellow') runs(a, person.shown, now, smooth(goes) * left);
         // The pendant lights up first.
         const g = age / 320, big = g < 1 && own.seen ? GLINT * (g < 0.3 ? smooth(g / 0.3) : 1 - smooth((g - 0.3) / 0.7)) : 0;
         a.glint.forEach((m, i) => { m.visible = big > 0.004; m.position.copy(own.at).addScaledVector(eye, -0.35); m.scale.setScalar(big * [1, 0.72, 0.4][i]!); });

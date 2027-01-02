@@ -27,6 +27,7 @@ import { ONLY_NEAR, onlyOf } from './one-attack';
 import { HEALED } from './healing';
 import { sourceOr, type Source } from './sources';
 import { Helpers } from './helpers';
+import { bringsFor, letPick, PICK_SAYS } from './pendant-swap';
 
 /** Everything to tune about the fight, in seconds, tiles and health. A plain heart is 20. Its poses in toad-figure.ts follow the same times. */
 export const TOAD = {
@@ -725,12 +726,13 @@ const missedNote = (key: string) => `toad:missed:${key}`;
 /** Everyone who had a part in it gets their own prize, and once they have them all, gems. */
 function reward(adventure: Adventure, p: Player) {
   // With gear also their first pendant, which spirit energy begins with. It comes up big by itself (ui/gift.ts), so the message leaves it out.
-  const prize = prizeFor(adventure, p), pendant = adventure.gear && !adventure.bag(p).blue_pendant, again = adventure.gear && !prize && adventure.random() < RARE_ODDS.boss;
-  adventure.give(p, { ...(prize ? { [prize]: 1 } : { glow_gem: TOAD.gems }), ...(pendant && { blue_pendant: 1 }), ...(again && { [TROPHIES.wartlock]: 1 }), ...(adventure.gear && BOSS_SILK) });
+  const prize = prizeFor(adventure, p), { pendant, pick } = adventure.gear ? bringsFor(adventure, p, 'blue_pendant') : { pendant: null, pick: false }, again = adventure.gear && !prize && adventure.random() < RARE_ODDS.boss;
+  adventure.give(p, { ...(prize ? { [prize]: 1 } : { glow_gem: TOAD.gems }), ...(pendant && { [pendant]: 1 }), ...(again && { [TROPHIES.wartlock]: 1 }), ...(adventure.gear && BOSS_SILK) });
   if (adventure.gear) adventure.news('bag', { got: 'violet_silk' }, p);
   if (again) adventure.news('bag', { got: TROPHIES.wartlock }, p);
-  if (prize || pendant) adventure.news('gear', { found: pendant ? 'blue_pendant' : prize! }, p);
-  adventure.say(p, !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? `You beat the Wartlock! ${aboutPart(adventure, p, 'Its', 'ember', 'fireball_patch')}` : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
+  if (prize || pendant) adventure.news('gear', { found: pendant ?? prize! }, p);
+  if (pick) letPick(adventure, p, 'blue_pendant');
+  adventure.say(p, (!prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? `You beat the Wartlock! ${aboutPart(adventure, p, 'Its', 'ember', 'fireball_patch')}` : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.') + (pick ? ` ${PICK_SAYS}` : ''));
   finish(adventure, p);
   gainXp(adventure, p, XP.boss, 'fight');
 }

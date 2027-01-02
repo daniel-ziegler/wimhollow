@@ -1,5 +1,5 @@
 // What people can carry, and what they can craft from it. What only worlds with gear have is in gear-items.ts.
-import { POWERS, type Power } from './powers';
+import { isSwapped, POWERS, type Power } from './powers';
 import { GEAR_ITEMS, GEAR_RECIPES } from './gear-items';
 import { isHigherThread, THREAD } from './golden-thread';
 import { isOlder } from './older-gear';
@@ -100,7 +100,7 @@ export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const isItemId = (value: unknown): value is ItemId => typeof value === 'string' && Object.hasOwn(ITEMS, value);
 export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
 /** The items of a world. The newer kind of gear leaves out some older ones (older-gear.ts). Of the Golden Threads only the first is here, because the others look the same. */
-export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => !isHigherThread(id) && !isOnTrial(id) && (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
+export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => !isHigherThread(id) && !isOnTrial(id) && !isSwapped(id) && (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
 /** What there is only on the lab's boards (SEWN in features/feel-try.ts): elements that run along with spirit energy. Nobody can make or find them. */
 const LAB_ONLY: ReadonlySet<ItemId> = new Set<ItemId>();
 /** The pendants with a power are on trial too, and there where POWERS is on. */
@@ -224,4 +224,4 @@ export const isRecipeOnTrial = (id: RecipeId) => isOnTrial(RECIPES[id].makes) ||
 /** The recipes that a world can teach. The higher Golden Threads come by themselves, one level after the other (adventure.ts). */
 export const recipesOf = (gear: boolean) => RECIPE_IDS.filter(id => !isHigherThread(id) && !isRecipeOnTrial(id) && (THREAD.on || id !== 'golden_thread') && (gear ? !isPast(id) : !Object.hasOwn(GEAR_RECIPES, id)));
 /** Whether a recipe belongs to the kind of gear from before. A save may still hold it, but nobody can use it. */
-export const isPast = (id: RecipeId): boolean => SPIRIT.on && isOlder(id);
+export const isPast = (id: RecipeId): boolean => (SPIRIT.on && isOlder(id)) || isSwapped(id);

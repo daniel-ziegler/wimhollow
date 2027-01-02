@@ -3,7 +3,18 @@
 export type Power = 'rush' | 'gather' | 'leap' | 'giant' | 'vanish' | 'banner';
 /** What the Rallying Banner gives besides its usual help. Later that comes from the patches that touch the pendant. */
 export type Cloth = 'plain' | 'damage' | 'healing' | 'fire';
-export const POWERS: { on: boolean; now: Power; cloth: Cloth } = { on: false, now: 'rush', cloth: 'plain' };
+/** How the cloth looks. Two elements have a look of their own and are no help that somebody picks. */
+export type ClothLook = Cloth | 'shadow' | 'radiance';
+/** swaps: today's pendants become new ones, as the whole game would have it (SWAPS). The pages to try the abilities on leave it out, because there any pendant has the one that is picked. */
+export const POWERS: { on: boolean; swaps: boolean; now: Power; cloth: Cloth } = { on: false, swaps: false, now: 'rush', cloth: 'plain' };
+/** What each of today's pendants becomes for whoever has one, whatever their level. features/pendant-swap.ts does it. */
+export const SWAPS = { blue_pendant: 'gather_pendant', yellow_pendant: 'rush_pendant', white_pendant: 'leap_pendant' } as const;
+export type Swapped = keyof typeof SWAPS;
+export const SWAPPED = Object.keys(SWAPS) as Swapped[];
+/** Whether this item or recipe is one of today's pendants, in a game where they have become new ones. */
+export const isSwapped = (id: string): id is Swapped => POWERS.swaps && Object.hasOwn(SWAPS, id);
+/** What the Wartlock and the Bellwether bring for the first time in place of today's pendants: a patch to pick, or the pendant that theirs became. Land without the maps and the picks always has the pendant, because nothing else there brings one. */
+export const BOSS_BRINGS: { now: 'patch' | 'pendant' } = { now: 'patch' };
 /** wait: milliseconds from one press to the next. level: from which one on its map can be bought. */
 export const POWER_INFO: Readonly<Record<Power, { readonly name: string; readonly says: string; readonly wait: number; readonly level: number }>> = {
   rush: { name: 'Rush', says: 'You attack much faster, and every hit makes it last longer', wait: 16_000, level: 3 },
@@ -30,7 +41,8 @@ export const LEAPING = { far: 6.5, least: 1.2, airs: 450, reach: 2.6, damage: 35
 export const GROWING = { bigger: 2, stronger: 2, shakes: 2.4, body: 1.45, weapon: 0.5 };
 /** late: a browser may be a little behind with its attack. shown: whoever only holds the button down stays hidden at least this long, so that it is seen at all. */
 export const VANISHING = { lasts: 4000, stronger: 3, late: 250, shown: 350 };
-export const BANNER = { stands: 20_000, reach: 4.5, ahead: 0.9, stronger: 0.15, less: 0.15, more: 0.2, heals: 0.05, every: 2000 };
+/** mends: health a second for everyone from each Healing Wisp at the pendant. alone: so much more of what it shares for whoever plays by themselves. */
+export const BANNER = { stands: 20_000, reach: 4.5, ahead: 0.9, stronger: 0.15, less: 0.15, more: 0.2, heals: 0.05, every: 2000, mends: 4, alone: 1.5 };
 
 /** How far and which way a leap goes. Browser and server both ask here. */
 export function leapTo(from: { x: number; z: number }, to: { x: number; z: number } | null, dir: number): { dir: number; far: number } {
