@@ -24,6 +24,7 @@ import { skillOf } from './cooking';
 import { isPathOpen } from './ending';
 import { hasHarvested } from './farming';
 import type { Feature } from './feature';
+import { firstPatches } from './first-role';
 import { wornBy } from './gear';
 import type { ImpKind } from './kinds';
 import { boardOf } from './patchwork';
@@ -101,7 +102,7 @@ const puzzlesLeft = (adventure: Adventure, but = '', player?: Player) => puzzles
 /** Someone's first needle: the first step of the patches. */
 function startSewing(adventure: Adventure, player: Player) {
   adventure.remember(SEWS, true); adventure.remember(EACH, true);
-  for (const recipe of adventure.intro ? WITH_NEEDLE.slice(0, 1) : WITH_NEEDLE) adventure.learnFor(player, recipe);
+  for (const recipe of adventure.intro ? firstPatches(adventure, player) : WITH_NEEDLE) adventure.learnFor(player, recipe);
   openStep(adventure, player, 'first');
 }
 /**
