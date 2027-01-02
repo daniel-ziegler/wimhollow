@@ -10,6 +10,7 @@ import { arrivalOn } from '../waterfall';
 import { share, type Place } from './area-mix';
 import { inHollow, open, spread, type Hides, type Spot } from './gathering-spots';
 import { isOut } from './gathering-wide';
+import { asideOf } from './off-paths';
 
 /** How many stand in each place, and how many more close to where people arrive, so that nobody has to search for their first one. None is closer than `from`: at the beginning there is only stone, and amber comes a little later. */
 const ROCKS: Readonly<Record<'stone' | 'amber', { near: number; from: number; within: number; amounts: { readonly [P in Place]?: number } }>> = {
@@ -65,6 +66,6 @@ export function rockSpots(land: Land, closed: Parameters<typeof open>[1], hides:
   });
   const [rose, night] = (['rose_quartz', 'nightglass'] as const).map((ore, i) => { const all = share(land, dusky, DEEP[ore], 841 + i, clear, 60); taken.push(...all); return all; });
   const early = wild ? share(land, [...spots, ...dusky].filter(s => wild.path(s.x, s.z) < BY_PATH), EARLY_SILVER, 851, clear, 60) : [];
-  const silver = (land.map.mountain === 'climb' ? climbSpots('dawnsilver') : land.map.mountain ? SILVER.map(([u, v]) => fromMountain(u, v)) : []).filter(s => roomAround(land, s) && !closed.some(c => far(c, s) < c.radius + 1));
+  const silver = (land.map.mountain === 'climb' ? climbSpots('dawnsilver').map(s => asideOf(land, s, ROCK_WIDE)) : land.map.mountain ? SILVER.map(([u, v]) => fromMountain(u, v)) : []).filter(s => roomAround(land, s) && !closed.some(c => far(c, s) < c.radius + 1));
   return { stone: found[0]!, amber: found[1]!, dawnsilver: [...silver, ...early], rose_quartz: rose!, nightglass: night!, early };
 }
