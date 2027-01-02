@@ -23,6 +23,8 @@ import { fillBubble, overWim } from './wim-bubble';
 
 /** In tiles: how close it has to be to talk to, which is also where it waits beside a puzzle, how near to it a click has to be, and how close an angry enemy is when a click fights. */
 const REACH = 10, NEARER = 4, ON_IT = 0.75, ANGRY = 5;
+/** A finger on it from further off than this walks there while it leads, in tiles. */
+const BESIDE = 2;
 /** The tip of the bubble over it. */
 const OVER = 0.5;
 /** It says that E talks to it once you stood still for this long, in milliseconds. E does so while you walk too, where it does nothing else (`spare`). */
@@ -133,6 +135,7 @@ export const wim: StartScreen = (app: App) => {
     // Once it is only company, it takes more than a stray E to make it talk.
     spare() { if (mine.here && !mine.telling && !mine.keepsQuiet && !mine.free && !isBusy() && !atPlant() && !isQuiet() && away() < reach()) talk(); },
     press: click,
-    tap: click,
+    // Whoever follows it taps right where it flies ahead, and wants to go there.
+    tap: (x, z) => !(mine.leading && away() > BESIDE) && click(x, z),
   };
 };

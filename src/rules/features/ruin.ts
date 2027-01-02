@@ -42,6 +42,8 @@ const LATER: readonly Solid[] = [
   [-4.1, -0.93, 0.27], [-2.32, -0.55, 0.24], [-3, 1.95, 0.26], [-3.72, 1.12, 0.24], [3, 2.62, 0.24], [-3.27, 0.57, 0.3], [-2.66, 1.8, 0.2], [2.6, 0.12, 0.27],
   // Gaps between those that are too narrow to get out of.
   [3.08, 0.1, 0.24], [3.08, -0.42, 0.24], [-2.82, 0.02, 0.2],
+  // Behind the heap at the right, where people stood hidden and only one way led out.
+  [2.88, 0.68, 0.3], [2.5, 0.72, 0.2],
 ];
 const SOLID: readonly Solid[] = [
   ...Object.values(WALLS).flatMap(({ from: [x0, z0], to: [x1, z1] }) => {
