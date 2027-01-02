@@ -14,7 +14,7 @@ sound-moonsliver 2, sound-beaten 2, sound-imp 2, sound-hurt 2, sound-dash 0, sou
 `.split(',').map(s => s.trim()));
 
 /** Small things that hardly need anybody's taste. They count as fine until somebody says otherwise, and the list names them in one line at its end. */
-export const FINE: readonly string[] = ['screen-sizes 0', 'screen-dividers 0', 'screen-goals 0', 'cursor 2'];
+export const FINE: readonly string[] = ['screen-sizes 0', 'screen-dividers 0', 'screen-goals 0', 'cursor 2', 'three-backpacks 3'];
 
 /** quiet: nobody has to answer it, which is not the same as answered. */
 export const asked = <F extends { readonly id: string; readonly round?: number }>(lines: readonly F[]): readonly (F & { readonly old?: true; readonly quiet?: true })[] => lines.map(f => (QUIET.has(`${f.id} ${f.round ?? 0}`) || FINE.includes(`${f.id} ${f.round ?? 0}`) ? { ...f, old: true, quiet: true } : f));

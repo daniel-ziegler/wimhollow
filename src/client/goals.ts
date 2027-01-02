@@ -45,7 +45,6 @@ import type { Game } from './game';
 import { ROOM_SIZE } from '../rules/features/first-room';
 import { buildGoals } from './builds';
 import { firstRoom, roomNow } from './first-room';
-import { trailGoal } from './glow-trail';
 import { workGoals } from './next-patch';
 import { pickGoals, picksNow } from './patch-picks';
 import { wayOffBeach } from './beach-gate';
@@ -98,7 +97,7 @@ export interface Goal {
   story?: true;
   /** Whether it belongs to the main story, where that isn't the same as `story`: Wim also leads people to the cook, but cooking is no story quest. */
   quest?: boolean;
-  /** Signs in the world show the way, so the maps and Wim stay quiet about it while you are near them. It is still the goal that you follow. */
+  /** You can see where to go, or are there already, so the maps and Wim may stay quiet about it for a while. It is still the goal that you follow. */
   signs?: true;
   /** Something beside the way through the game, so the map doesn't send you there. */
   aside?: true;
@@ -286,7 +285,7 @@ function leftCaves(game: Game, others: readonly Goal[]): Goal[] {
 /** The canoe that this cave gave you, until you have ridden down the river in one. */
 function riverGoal(game: Game, told: GoalsNews): Goal[] {
   const at = told.river && landing(game);
-  return at ? [{ text: at.west ? 'Take the canoe to the big river in the west' : 'Take the canoe to the river', names: { canoe: 'canoe' }, done: false, id: 'river', story: true, /** Wim waits on the bank, not on the water. */ hover: () => (game.bag.canoe ? { x: at.x, z: at.z } : null), reached: () => !TOLD.get(game)?.river, about: 'now.river', places: () => {
+  return at ? [{ text: at.west ? 'Take the canoe to the big river in the west' : 'Take the canoe to the river', names: { canoe: 'canoe' }, done: false, id: 'river', story: true, signs: true, /** Wim waits on the bank, not on the water. */ hover: () => (game.bag.canoe ? { x: at.x, z: at.z } : null), reached: () => !TOLD.get(game)?.river, about: 'now.river', places: () => {
     // Once it lies on the water somewhere, that is where to go.
     const mine = game.bag.canoe ? null : canoeNear(game), { x, z } = mine ?? at.boat;
     return [{ x, z, wide: 3.6, ...STARS, deep: 1.8, count: 7, sign: { icon: 'canoe', name: mine ? 'Your canoe' : 'Put your canoe on the river here' } }];
@@ -708,9 +707,11 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
     if (loose.length) return { ...says, short: text, text: `${text}: ${listed(loose)}`, places: nowhere, line: missing.some(item => item === 'branch' || item === 'stone') ? 'go.sticks' : 'go.reeds' };
     if (missing.includes('birch_wood')) return { ...says, places: nowhere, hover: tree, line: 'go.wood' };
     if (missing.includes('glow_gem')) {
-      const planters = things.filter(t => t.kind === 'planter');
-      if (planters.some(isRipe)) return { ...says, places: () => near('planter', 1.2, (_, t) => isRipe(t)), line: 'go.ripe' };
-      return planters.some(t => cropOf(t) !== null) ? { ...says, places: () => near('planter', 1.2, (_, t) => cropOf(t) !== null), line: 'go.grow' } : { ...says, places: () => near('planter', 1.2), line: 'go.seed' };
+      // The goal says it too. Without that it looked ready to make while the fruit was still growing.
+      const planters = things.filter(t => t.kind === 'planter'), fruit = named('glow_gem', (RECIPES[recipe].needs as Items).glow_gem! - (bag.glow_gem ?? 0)).replace(' ', ' more ');
+      const grows = (what: string, is: (state: Thing['state'], thing: Thing) => boolean, line: NonNullable<Goal['line']>) => ({ ...says, short: text, text: `${text}: ${what}`, places: () => near('planter', 1.2, is), line });
+      if (planters.some(isRipe)) return grows(`pick ${fruit}`, (_, t) => isRipe(t), 'go.ripe');
+      return planters.some(t => cropOf(t) !== null) ? grows(fruit, (_, t) => cropOf(t) !== null, 'go.grow') : grows(fruit, () => true, 'go.seed');
     }
     if (missing.includes('thistle_tuft') && at > steps.indexOf('sword')) return { ...says, places: imps, line: 'go.imps', leads: 'new.imps' };
     return { ...says, places: nowhere, line: 'go.more' };
@@ -785,8 +786,8 @@ function traderGoal(game: Game, told: GoalsNews): Goal[] {
 function exploreGoal(game: Game): Goal[] {
   const mist = mistOf(game);
   if (!game.gear || !mist.waits || !hasMoonPiece(game) || isMarketEarly(game) || moonDoor(game)?.state.open !== true) return [];
-  if (hasMender(game.land.map)) return menderOf(game).stage ? [] : [{ text: 'Explore the market', done: false, id: 'explore', story: true, reached: () => menderOf(game).stage !== null, places: () => [], hover: () => (seeksStatue(game) ? statueIn(game) : null) }];
-  return [{ text: 'Explore the market', done: false, id: 'explore', story: true, reached: () => mist.carries || mist.clearedAt !== null, places: () => [], hover: () => LIGHT_AT }];
+  if (hasMender(game.land.map)) return menderOf(game).stage ? [] : [{ text: 'Explore the market', done: false, id: 'explore', story: true, signs: true, reached: () => menderOf(game).stage !== null, places: () => [], hover: () => (seeksStatue(game) ? statueIn(game) : null) }];
+  return [{ text: 'Explore the market', done: false, id: 'explore', story: true, signs: true, reached: () => mist.carries || mist.clearedAt !== null, places: () => [], hover: () => LIGHT_AT }];
 }
 /** From her statue to the Mender, and then what she asks for. The story only waits for it while people need her light: for everyone else she is somebody to visit, and Wim doesn't lead there. */
 function menderGoal(game: Game): Goal[] {
@@ -807,7 +808,7 @@ function towerGoal(game: Game): Goal[] {
 /** With the light from the temple. */
 const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: mistOf(game).north ? 'Clear the mountain mist in the north' : 'Clear the mountain mist', done: false, id: 'mist', story: true, about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
 /** The weapon and the Wartlock are your own, and on land where they lie in the ground the puzzles too. */
-const workOut = (game: Game, told: GoalsNews): Goal[] => [...friendGoal(game), ...trailGoal(game), ...buildGoals(game), ...workGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...(mistOf(game).waits ? menderGoal(game) : []), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told), ...pickGoals(game), ...(mistOf(game).waits ? [] : menderGoal(game)), ...mapGoals(game)];
+const workOut = (game: Game, told: GoalsNews): Goal[] => [...friendGoal(game), ...buildGoals(game), ...workGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...(mistOf(game).waits ? menderGoal(game) : []), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told), ...pickGoals(game), ...(mistOf(game).waits ? [] : menderGoal(game)), ...mapGoals(game)];
 let holds = false, held: { game: Game; told: GoalsNews; chosen: string; goals: Goal[] } | null = null;
 /** Makes a picture in which the goals are worked out only once: the list, both maps, Wim and the fireflies all ask for them, several times in every picture. */
 export function withOneListOfGoals(picture: () => void) { holds = true; try { picture(); } finally { holds = false; held = null; } }
