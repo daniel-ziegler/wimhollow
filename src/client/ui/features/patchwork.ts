@@ -60,6 +60,7 @@ import { mostLogical, OTHERWISE, SNAP, type Spot as Near } from './patchwork-sna
 import { backAgain, between, fliers, SWAPS, play, showWay, swapMark, swapped, swapWays, type Swap } from './patchwork-swap';
 import { dusk, powers, roomForPiece, roomForPocket, ShowsHow, TINT, tints, verdict, whyNoRoom, withPockets } from './patchwork-place';
 import { stepsTip, sumCards } from './patchwork-sum';
+import { GEAR_LOOK } from '../gear-moments';
 import type { StartScreen } from './screen';
 import { drawnIn } from '../drawn';
 import { isLooped, loop, paleRails } from './patchwork-loop';
@@ -891,7 +892,7 @@ export const patchwork: StartScreen = app => {
     const gone = !preview && moving && h?.what === 'piece' && h.from >= 0 ? settled(without(h)) : null, would = gone ?? shown;
     const on = board;
     numbers = () => {
-      const gained = gainsOf(would), was = preview || gone ? gainsOf(on) : gained, compares = !!(preview?.ok || gone), head = strengthCard(compares ? on : null, would), cards = (short: boolean) => head + sumCards(was, gained, would, gone ? work(gone) : does_, compares, short);
+      const gained = gainsOf(would), was = preview || gone ? gainsOf(on) : gained, compares = !!(preview?.ok || gone), head = strengthCard(compares ? on : null, would), cards = (short: boolean) => head + sumCards(was, gained, would, gone ? work(gone) : does_, compares, short, compares ? { board: on, does: work(on) } : null);
       makeFit(cards);
       const panel = cards(brief);
       if (panel === drawnSum) return false;
@@ -1171,6 +1172,8 @@ export const patchwork: StartScreen = app => {
     const line = target.closest<HTMLElement>('.sum [data-from]'), places = line ? `${line.dataset.from} ${line.dataset.to ?? ''}`.split(' ').filter(Boolean).map(Number) : [];
     return line && places.length ? { on: places, line: line.dataset.parts ? `From ${line.dataset.parts}` : '' } : null;
   }
+  // On trial (gear-moments.ts): the looks of what gear does.
+  sum.addEventListener('click', e => { const look = (e.target as Element).closest<HTMLElement>('[data-look]')?.dataset.look; if (!look) return; GEAR_LOOK.look = look as typeof GEAR_LOOK.look; drawnSum = ''; draw(); });
   // A finger can't point, so it taps the line, and once more to let go of it.
   sum.addEventListener('click', e => { if (!touch || held || (e.target as Element).closest('u')) return; const on = lineAt(e.target as Element); about = on && JSON.stringify(on) !== JSON.stringify(about) ? on : null; light(); tell(); });
   // Pointing at a patch shows which piece it is attached to, and the other way round. A line beside the board does the same.
