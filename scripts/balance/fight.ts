@@ -57,7 +57,7 @@ function wayOut(p: { x: number; z: number }, all: readonly Mark[]): number {
   return 0;
 }
 /** skill: how likely someone sees an attack coming in time, and how much of the time that they could hit they do. */
-export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as BossName, health = 0, skill = 0.4, seed = 1, most = 300, rights = false, /** The Seamantis as at a first meeting. */ first = FIRST, /** The part of its health that a boss which keeps its wounds (`keeps` in boss.ts) still has from the try before. */ starts = 1, /** They leave a mark by the shortest way out of all of them, and not away from the boss. */ /** So many seconds they are gone after a fall, because in the game they wake up far away. Once all are gone at the same time, the fight is lost. */ walks = 0, sidesteps = false } = {}): Result & { builds: Build[] } {
+export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as BossName, health = 0, skill = 0.4, seed = 1, most = 300, rights = false, /** The Seamantis as at a first meeting. */ first = FIRST, /** They leave a mark by the shortest way out of all of them, and not away from the boss. */ /** So many seconds they are gone after a fall, because in the game they wake up far away. Once all are gone at the same time, the fight is lost. */ walks = 0, sidesteps = false } = {}): Result & { builds: Build[] } {
   let now = 1e12;
   const luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, { spawn } = OPEN;
   const world = new World(OPEN as never), result: Result = { won: false, seconds: most, downs: 0, wipes: 0, stuns: 0, taken: roles.map(() => 0), healed: roles.map(() => 0), aimed: roles.map(() => 0), dealt: 0, left: 0, acts: {}, blame: {} };
@@ -77,7 +77,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
         else if (n.t === 'drop') { if (n.r) lobbed = now; add(n.x, n.z, n.r ?? TOAD.rain.radius, 650 + (n.burns ?? 1) * 1000, n.r ? 200 : 350); }
       }
       else if (feature === 'healing' && 'heal' in n) { const i = of(n.heal); if (i >= 0) { const got = n.got ?? n.much; result.healed[i]! += got; bots[i]!.from[n.from] = (bots[i]!.from[n.from] ?? 0) + got; } }
-      else if (feature === 'combat' && 'bit' in n) { const by = result.blame[doing()] ??= { harm: 0, hits: 0, at: [], downs: 0 }; by.hits++; by.at.push(now); if (n.health === 0) { result.downs++; by.downs++; } }
+      else if (feature === 'combat' && 'bit' in n) { const by = result.blame[doing()] ??= { harm: 0, hits: 0, at: [], downs: 0 }; by.hits++; by.at.push(now); const hit = bots.find(b => healthOf(adventure, b.p).health === n.health); if (hit) by.harm += Math.max(0, hit.health - Number(n.health)); if (n.health === 0) { result.downs++; by.downs++; } }
     },
   }, true, true);
   roles.forEach((pieces, i) => { const p = world.join(`P${i}`, 0 as never, { x: spawn.x + (i - 1) * 1.5, z: spawn.z + 5, facing: Math.PI }); adventure.joined?.(p); equip(adventure, p, pieces); bots.push({ p, pieces, seq: 0, health: 0, minds: new Map(), gone: 0, dash: 0, dashAt: 0, rests: 0, from: {} }); });
@@ -86,7 +86,6 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
   for (const b of bots) b.health = healthOf(adventure, b.p).health;
   const other = which === 'wartlock' ? null : new (which === 'seamantis' ? Seamantis : Bellwether)(adventure, { x: spawn.x, z: spawn.z });
   if (other && which === 'seamantis' && first) Object.defineProperty(other, 'gentle', { get: () => true, set: () => {} });
-  if (other && starts < 1) Object.defineProperty(other, 'left', { get: () => starts, set: () => {} });
   if (health) { if (other) Object.defineProperty(other, 'alone', { value: health }); else Object.assign(TOAD.gear, { health }); }
   if (other) { for (const { p } of bots) adventure.give(p, { golden_thimble: 1, sky_bell: 1 }); other.arrive(); } else wakeToad(adventure, spawn, true);
   let act = '', attack = 0, wiped = false;
