@@ -81,7 +81,7 @@ import { rankWays, waysText } from './rank-ways';
 import { HIT_LOOKS, hitLook, hitsOf } from './hit-looks';
 import { hex, LOOK, type Element } from '../../pack/look';
 import { fourOf, looseOnly } from '../../makings/mix';
-import { MAKINGS } from '../../makings/matter';
+import { MAKINGS, PIECES } from '../../makings/matter';
 import { coreOf } from '../../pack/stone';
 import { TINTS, tintOf, wind } from '../wind/looks';
 import { tinted } from '../wind/burst';
@@ -1264,6 +1264,8 @@ function star(): THREE.Group {
 /** What flies along with the light of the Silver Wand: glints of silver, or petals of its element. */
 const petalsOf = (element: Element | undefined) => (element === 'life' ? [LIFE.body, LIFE.light, LIFE.light, 0xffffff] : element ? [LOOK[element].middle, LOOK[element].bright, LOOK[element].core].map(hex) : GLINTS);
 const SOIL = [0x8a5f48, 0x74503f, 0xa07355];
+/** Lumps of earth. */
+const CLODS = { ...PIECES.chip, shape: [0.9, 0.7, 1.35], size: [0.045, 0.08], up: [1.6, 3.2] } as const;
 const DUST = [0xe6d9ba], WARM = [0xf0634a, 0xff9a68, 0xfff3c0], FRESH = [0xa3c763, 0xcfe07c, 0x8fd8c4];
 
 /** How long after the end of a fight the sword goes back into its sheath, in milliseconds. */
@@ -1766,6 +1768,13 @@ class CombatScene implements Scene {
           if (h.n < 4) this.star(h.x - Math.sin(h.dir) * 0.2, 0.62, h.z - Math.cos(h.dir) * 0.2, last ? 0.95 : 0.5, now, true);
           if (last) this.stir.loosed(h, h.dir, 1.2);
           bits.throw('dust', 2, h.x, h.z, h.dir, 0.35, 5, [CREAM]);
+        } else if (h.does === 'stick' && !h.n) {
+          // From above, it kicks earth and torn grass up all around. On bare ground there are only crumbs, or what water, sand and snow give.
+          if (!under.mow?.(h.x, h.z, 4, 0, Math.PI, 2.4, 0.22, SOIL)) {
+            const ground = under.at?.(h.x, h.z), earth = ground === 'land' || ground === 'wet';
+            if (earth) bits.fling(CLODS, 4, h.x, h.z, 0, Math.PI, 1.5, SOIL, 0.1, 0.1); else bits.throw('dust', 2, h.x, h.z, 0, Math.PI, 1.5, DUST);
+          }
+          this.stir.arrow(h.by, h, h.dir, now);
         } else if (h.does === 'stick') { bits.throw('dust', 3, h.x, h.z, back, 0.7, 1.8, DUST); under.mow?.(h.x, h.z, 1, back, 0.7, 2); this.stir.arrow(h.by, h, h.dir, now); }
         else if (h.does === 'fan' || h.does === 'ray' || h.does === 'finale') {
           bits.throw('dust', h.does === 'finale' ? 16 : 7, h.x, h.z, back, 0.8, 2.2, DUST);
