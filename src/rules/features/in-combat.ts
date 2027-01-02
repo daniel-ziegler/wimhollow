@@ -11,6 +11,8 @@ import type { Imp } from './imps';
  * friend: in tiles, how close a friend is whose enemies count for you too, which is about as far as you see. boss: this near a boss that fights, whoever it is after. */
 export const COMBAT = { lasts: 4000, friend: 12, boss: 16 } as const;
 
+/** Why nobody crafts a patch in the middle of a fight. */
+export const NOT_CRAFTING = 'You can craft patches as soon as the fight is over.';
 /** Why the patchwork can't be changed. */
 export const NOT_NOW = 'You can change your patchwork as soon as the fight is over.';
 

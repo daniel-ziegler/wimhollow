@@ -6,7 +6,7 @@ import { OURS, TEST } from '../../address';
 import { hasCook } from '../../../rules/cook';
 import { hintOf, placesOf, shortOf } from '../item-effects';
 import { toolRow } from '../tool-row';
-import { byHand, enoughFor, hasTool } from '../../../rules/features/crafting';
+import { byHand, enoughFor, hasTool, sewnAnywhere } from '../../../rules/features/crafting';
 import { FRESH, MOST_CHOSEN, NO_ROOM, WAND, type Packed } from '../../../rules/features/bag';
 import { keep, NO_SLOTS, openTo, rearrange, slotsWith, stacksIn, used as usedUp, waitsFor, without, type Bar, type Slots, type Stack } from '../../../rules/slots';
 import { keptFor } from '../places';
@@ -83,6 +83,7 @@ import { kept, little, onRoom, Pane, room, roomForTwo, roomOnce, windowed } from
 import '../small.css';
 import { madeRow, matching, recipeOf, searchField, wayBack } from '../recipe-needs';
 import { boardPage as anyBoard } from './patchwork';
+import { craftPatch } from './craft-card';
 import { HEART } from './reward';
 import { statsFor } from '../stats';
 import { cardOf, changeButton, changePage, gearTop, type CardDeed } from '../gear-top';
@@ -627,6 +628,8 @@ export const bag: StartScreen = app => {
   /** The chests that this workbench can use, and all there is to craft from. */
   const chestsHere = () => { const at = benchAt === null ? undefined : game.land.things.get(benchAt); return at ? chestsBy(game.land, at) : []; };
   const stock = (): Readonly<Items> => (benchAt === null ? game.bag : stockOf(game.bag, chestsHere()));
+  /** A patch, which is crafted right here instead of at a workbench. */
+  const sews = (id: RecipeId) => benchAt === null && sewnAnywhere(game.gear, id, canSew(game));
   const canMake = (id: RecipeId) => { const all = byHand(game.gear, id) ? game.bag : stock(); return hasTool(game.bag, id) && holds(all, RECIPES[id].needs); };
   /** With `where`, what is still missing says where to get it. With `hints`, that comes up at the side when you point at it or tap it. */
   const needs = (id: RecipeId, where = false, hints = false, many = 1) => listItems(RECIPES[id].needs).map(([item, wanted]) => {
@@ -784,7 +787,7 @@ export const bag: StartScreen = app => {
     const { makes } = RECIPES[id], byHands = byHand(game.gear, id), ready = canMake(id), on = chosen.includes(id), kind = game.gear ? kindLine(makes) : '';
     const here = benchAt !== null && !byHands, all = here ? stock() : game.bag, most = here && ready ? enoughFor(all, id) : 0;
     if (here) times = Math.max(1, Math.min(times, most));
-    const craft = byHands ? `<button type="button" class="craft" data-at="make" data-make="${id}" ${ready ? '' : `disabled aria-label="Craft. ${hasTool(game.bag, id) ? 'Something is missing' : 'You need an axe'}"`}>${ready || hasTool(game.bag, id) ? 'Craft' : 'You need an axe'}</button>` : here ? benchDeeds(id, most) : walkButton(id);
+    const craft = byHands ? `<button type="button" class="craft" data-at="make" data-make="${id}" ${ready ? '' : `disabled aria-label="Craft. ${hasTool(game.bag, id) ? 'Something is missing' : 'You need an axe'}"`}>${ready || hasTool(game.bag, id) ? 'Craft' : 'You need an axe'}</button>` : here ? benchDeeds(id, most) : sews(id) ? `<button type="button" class="craft" data-at="sew" data-sew="${id}" ${ready ? '' : 'disabled aria-label="Craft. Something is missing"'}>Craft</button>` : walkButton(id);
     return `<article class="makes" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all recipes">${CROSS}</button>${wayBack(trail.at(-1))}
       <header>${picture(makes)}<div><h3>${ITEMS[makes].name}</h3><p>${kind ? `${kind}<br>` : ''}You have ${count(makes)}</p></div></header>
       <div class="tells">${game.gear ? `<div class="tip-text">${withWords(tipBody(makes, false))}</div>` : ''}${onTop() ? '</div>' : ''}<div class="takes"><h4>What you need</h4><ul>${needs(id, game.gear, false, here ? times : 1)}</ul></div>${onTop() ? '' : '</div>'}
@@ -816,7 +819,7 @@ export const bag: StartScreen = app => {
     return `<button type="button" class="to-bench" data-at="to-bench" data-walk="${id}" aria-label="${says}" aria-disabled="${none}">${picture('workbench')}<span>${says}</span></button>`;
   };
   /** The recipe on screen that is made at a workbench. */
-  const forBench = () => { const id = shown ?? (onTop() ? glimpse() : null); return open && !bagShut && page === 'recipes' && id && game.recipes.has(id) && !byHand(game.gear, id) ? id : null; };
+  const forBench = () => { const id = shown ?? (onTop() ? glimpse() : null); return open && !bagShut && page === 'recipes' && id && game.recipes.has(id) && !byHand(game.gear, id) && !sews(id) ? id : null; };
   function walkToBench(id: RecipeId) {
     const way = bench.now(game.land, game.position);
     if (!way) { note = `${NO_BENCH}.`; draw(); return; }
@@ -1408,6 +1411,7 @@ export const bag: StartScreen = app => {
     else if (isRecipeId(data.torecipe)) { page = 'recipes'; find = null; trail = []; seek = ''; pick(data.torecipe); return; }
     else if (data.order) { if (page === 'cooking' && isDishSort(data.order)) dishesBy = data.order; else if (isRecipeSort(data.order)) { recipesBy = data.order; if (places) places.can = null; } draw(); main.querySelector('.pockets')?.scrollTo(0, 0); return; }
     else if (data.group) { group = isTab(data.group) && data.group !== group ? data.group : null; stays = false; draw(); main.querySelector('.pockets')?.scrollTo(0, 0); return; }
+    else if (isRecipeId(data.sew)) { craftPatch(app, data.sew); return; }
     else if (isRecipeId(data.make)) { app.ask('crafting', { make: data.make, count: 1 }); return; }
     else if (isRecipeId(data.choose)) { choose(data.choose); return; }
     else if (isRecipeId(data.quick)) { if ((e as MouseEvent).detail < 2) craftHere(data.quick, Number(data.times), true); return; }

@@ -1,0 +1,25 @@
+/* Crafting a patch beside the board (craft-card.ts). The rest of its look is that of the card for the next patch (pick-card.css). */
+#hud #bag .patchwork .sews { padding: 0; overflow: hidden; }
+#hud #bag .patchwork .sews:has([aria-expanded="true"]) { padding-bottom: .5rem; }
+.patchwork .sews > :not(.opens) { margin-inline: .55rem; }
+#hud #bag .patchwork .sews .opens { display: flex; align-items: center; gap: .4rem; width: 100%; min-height: 2.2rem; padding: .35rem .55rem; border: 0; background: none; color: var(--paper); font: 600 1rem/1.1 Fredoka, sans-serif; text-align: left; cursor: pointer; }
+#hud #bag .patchwork .sews .opens:is(:hover, :focus-visible) { background: var(--scrap-lit); }
+.patchwork .sews .opens b { min-width: 1.3rem; box-sizing: border-box; padding: .1rem .3rem; border-radius: 1rem; background: #ffd75e; color: #2b2250; font-size: .82rem; text-align: center; }
+.patchwork .sews .turns { width: 1.1rem; height: 1.1rem; margin-left: auto; transition: rotate .15s; }
+.patchwork .sews [aria-expanded="true"] .turns { rotate: 180deg; }
+.patchwork .sews .known { display: flex; flex-wrap: wrap; gap: .3rem; max-height: 9.9rem; padding: .2rem; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; }
+#hud #bag .patchwork .sews [data-sew] { flex: none; box-sizing: border-box; width: 2.9rem; height: 2.9rem; padding: .2rem; border: 2px solid var(--ink); border-radius: .6rem; background: var(--scrap-lit); cursor: pointer; }
+#hud #bag .patchwork .sews [data-sew]:is(:hover, :focus-visible, [aria-pressed="true"]) { outline: 3px solid var(--button-top); outline-offset: -2px; }
+#hud #bag .patchwork .sews .lacks { background: none; border-style: dashed; }
+.patchwork .sews [data-sew] > * { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.patchwork .sews .lacks > * { opacity: .45; }
+.patchwork .sews ul { display: grid; gap: .2rem; margin-block: 0; padding: 0; list-style: none; }
+.patchwork .sews li { display: grid; grid-template-columns: 1.7rem minmax(0, 1fr) auto; align-items: center; gap: .4rem; color: #ffc9a8; font-weight: 700; }
+.patchwork .sews li.enough { color: var(--paper); }
+.patchwork .sews li > :first-child { width: 1.7rem; height: 1.7rem; object-fit: contain; }
+#hud #bag .patchwork .sews .take:hover { background: #ffe694; }
+#hud #bag .patchwork .sews .take:disabled { background: var(--scrap-lit); color: var(--t3); cursor: default; }
+@container pane (max-aspect-ratio: 6/5) {
+  #hud #bag .patchwork .sews { flex-wrap: nowrap; flex-direction: column; gap: .35rem; }
+  .patchwork .sews .known { flex-wrap: nowrap; flex: none; overflow: auto hidden; scrollbar-width: none; }
+}
