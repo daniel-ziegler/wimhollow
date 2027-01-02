@@ -22,7 +22,7 @@ export const TRIGGERS = {
   shift: { says: 'You have used Shift 5 times', short: 'using Shift', level: 5, needs: 'blue_pendant' },
   level6: { says: `Level 6, with ${pocketsAt(6)} pockets`, short: 'level 6', level: 6 },
   level7: { says: `Level 7, with ${pocketsAt(7)} pockets`, short: 'level 7', level: 7 },
-  yellow: { says: 'The yellow pendant, from the Bellwether', short: 'the yellow pendant', level: 8, has: 'yellow_pendant' },
+  yellow: { says: 'The yellow pendant, from the Bellwether', short: 'the yellow pendant', level: 10, has: 'yellow_pendant' },
   level9: { says: `Level 9, with ${pocketsAt(9)} pockets`, short: 'level 9', level: 9 },
 } as const satisfies Record<string, Opening>;
 export type Trigger = keyof typeof TRIGGERS;
@@ -126,7 +126,7 @@ export function standAt({ steps }: Plan, at: number): Stand {
 const STARTS = (Object.keys(PIECES) as ItemId[]).filter(item => PIECES[item]!.chain?.starts), DOES = (Object.keys(PIECES) as ItemId[]).filter(item => PIECES[item]!.chain?.does);
 const ELEMENT_PATCHES = (Object.keys(PIECES) as ItemId[]).filter(isElemental);
 /** What a boss or a rock brings comes with these. */
-const PARTS_AT: { readonly [P in ItemId]?: { level: number; from: string } } = { ember: { level: 5, from: 'the Wartlock' }, storm_pearl: { level: 8, from: 'the Bellwether' }, dawnsilver: { level: 5, from: 'the silver rocks' } };
+const PARTS_AT: { readonly [P in ItemId]?: { level: number; from: string } } = { ember: { level: 5, from: 'the Wartlock' }, storm_pearl: { level: 10, from: 'the Bellwether' }, dawnsilver: { level: 5, from: 'the silver rocks' } };
 
 /** A thing that can't work in an order: at which step, about which patch, and what is wrong. `needs` are other patches, one of which has to come sooner. */
 export interface Problem { step: number; patch?: ItemId; kind: 'needs' | 'pendant' | 'pockets' | 'part' | 'trigger' | 'empty' | 'many' | 'start'; needs?: ItemId[]; much?: number; from?: string }

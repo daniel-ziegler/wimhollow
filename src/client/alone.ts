@@ -79,7 +79,7 @@ import { endToad, hitToad, nearlyBeaten, toadOf, wakeToad } from '../rules/featu
 import type { ThingKind } from '../rules/things';
 import { World, type Player } from '../rules/world';
 import { Helpers } from './helpers';
-import { wearKit } from './allies/kits';
+import { kitFor, wearKit } from './allies/kits';
 import { feelAs, groupOf, type Group } from './allies/roles';
 import { usual } from './pace';
 import { thinkHere } from './think';
@@ -353,7 +353,7 @@ export class Alone {
   private plays: Group | null = null; private wears: number | null = null;
   /** On the page of the camps everyone wears what people have at the level that a camp is meant for. Only when that changes, so that what somebody sews there themselves stays. */
   private kitted(isle: IsleId) {
-    const { adventure, you } = this, level = CAMPS_OF[isle].level === 9 ? 10 : CAMPS_OF[isle].level, role = this.plays?.mine ?? 'damage';
+    const { adventure, you } = this, level = kitFor(CAMPS_OF[isle].level), role = this.plays?.mine ?? 'damage';
     if (!adventure || this.wears === level || this.plays?.gear === 'first') return;
     this.wears = level; wearKit(adventure, you, role === 'tank' ? 'Tank' : role === 'healer' ? 'Healer' : 'Sword', level);
     // The page for damage numbers needs many quick hits.

@@ -6,7 +6,7 @@ const DRUM = { calls: 14_000, hits: 4 } as const;
 
 export const town: Camp = {
   idea: 'A whole town. Choose your way, rest at the fires, and keep something for the chief.',
-  name: 'Kettle Cliff, the town of the imps', people: 'Three or four', size: 'large', group: 4, level: 10, kind: 'deadly',
+  name: 'Kettle Cliff, the town of the imps', people: 'Three or four', size: 'large', group: 4, level: 15, kind: 'deadly',
   line: 'A whole town on a cliff. The front stairs lead to the market, and the jetty at the right goes over the bay to the net lofts. Between them burns a quiet fire where you can rest. Above the market lies the lane where they sleep, and above the lofts the yard with their drums: once the drums call, break them before the lane wakes. Then a gate opens straight back down to the fire, and only the great stairs are left.',
   gives: { violet_silk: 1, blue_silk: 4 }, rare: true, bonus: 'The market and the net lofts have a chest each',
   build(s: OnStage) {

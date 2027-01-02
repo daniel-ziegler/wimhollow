@@ -331,7 +331,7 @@ export interface Placed extends Spot { item: ItemId; /** Turned over. */ over?: 
 /** spaces: the pockets, all of which always lie on the board (withAllPockets). All are single ones, also the first two, which are only there from the start. */
 export interface Board { spaces: Cell[]; pieces: Placed[] }
 /** Two from the start, and one for each level after the first. */
-export const MOST_POCKETS = 11;
+export const MOST_POCKETS = 17;
 /** Everyone's first two pockets lie there from the start. They touch the main hand, the off-hand and the boots in their HOMES, so the first patch in one works at once. With spirit energy a pendant takes the place of the off-hand, because patches have to touch it. */
 export const NEW_BOARD: Board = { spaces: [[3, 2], [4, 2]], pieces: [] };
 /** Where something goes when it is put on by itself. */

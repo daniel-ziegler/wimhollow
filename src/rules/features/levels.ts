@@ -1,7 +1,8 @@
-// XP, levels and shrines, in worlds with gear. Everything people do gives a little XP. With enough of it, a shrine that they haven't used yet takes them up a level.
+// XP, levels and shrines, in worlds with gear. Everything people do gives a little XP. With enough of it, a shrine takes them up a level (`levelUp`, which knows nothing of shrines but the name that is saved). Which shrines still work for someone is in rules/shrine-turns.ts.
 // XP is only ever added up: a level is a shrine that someone has used, so what they have on top of it is never lost.
 import type { Adventure } from '../adventure';
 import { puzzleXp, WATCHED } from '../puzzle-xp';
+import { isSpent, nextUse } from '../shrine-turns';
 import { isItemId, type RecipeId } from '../items';
 import type { Thing } from '../things';
 import type { Player } from '../world';
@@ -11,15 +12,16 @@ import { BACK_AFTER_MS } from './gathering';
 import { isIntro, isOnOwn } from './guide-steps';
 import { BIOMES, shrineSpots } from './shrine-spots';
 
-export const MOST_LEVEL = 10;
+export const MOST_LEVEL = 16;
 /** The XP that it takes to get from level 1 to 2, from 2 to 3 and so on. The first ones come quickly, and then each takes clearly more than the one before.
- * Tobias asked for about 75% of the 19,050 that it took before, with the middle levels cut most. `npm run balance:xp` measures how much hunting gives.
+ * Tobias asked for about 75% more time up to level 16 than level 10 took before (14,270 XP), on a similar curve. `npm run balance:xp` measures how much hunting gives.
  * The last line counts, and the ones before are what the levels took once. To change the numbers, add a line with a new note and never edit one that is merged: each world goes through the lines it hasn't had yet, so everyone keeps their level and their share of the next one (`keepShare`). */
 export const NUMBERS: readonly { /** Saved with each world that has these. */ readonly note: string; readonly takes: readonly number[] }[] = [
   { note: 'levels:longer', takes: [60, 120, 180, 240, 300, 360, 420, 480, 540] },
   { note: 'levels:steeper', takes: [60, 130, 230, 400, 650, 950, 1300, 1700, 2200] },
   { note: 'levels:steepest', takes: [60, 140, 300, 600, 1100, 1900, 3050, 4700, 7200] },
   { note: 'levels:gentler', takes: [60, 140, 250, 420, 700, 1200, 2100, 3650, 5750] },
+  { note: 'levels:sixteen', takes: [60, 130, 190, 260, 350, 470, 640, 870, 1180, 1600, 2150, 2850, 3750, 4750, 5750] },
 ];
 const TAKES = NUMBERS.at(-1)!.takes;
 /** The XP that it takes to get from this level to the next. */
@@ -50,7 +52,7 @@ const AT_PUZZLE = 9;
 const REACH = 3.4;
 
 /** To one person: how it stands with them. gain: what they just got. */
-export interface LevelNews { xp: number; /** The names of the shrines they have used. */ used: string[]; gain?: number; /** What the gain is for. */ why?: XpFor; /** On the longer first trail: it adds up unseen until the end of that. */ later?: true }
+export interface LevelNews { xp: number; /** One name for each level-up, see rules/shrine-turns.ts. */ used: string[]; gain?: number; /** What the gain is for. */ why?: XpFor; /** On the longer first trail: it adds up unseen until the end of that. */ later?: true }
 /** To everyone: someone went up a level at a shrine. */
 export interface LevelUpNews { up: number; level: number; shrine: number }
 
@@ -111,14 +113,24 @@ export function lift(adventure: Adventure, player: Player, level: number) {
 }
 /** How many pockets someone's board has: 2 to begin with, and one more for each level. */
 export const pocketsOf = (adventure: Adventure, player: Player): number => 1 + levelOf(adventure, player);
-/** Whether someone has the XP for their next level, and a shrine left for it. */
+/** Whether someone has the XP for their next level, and there is a shrine for it. */
 export function canLevelUp(adventure: Adventure, player: Player): boolean {
   if (!adventure.gear || isLater(adventure, player)) return false;
   const { xp, used } = mineOf(adventure, adventure.key(player)), level = levelWith(used);
-  return level < MOST_LEVEL && xp >= xpUpTo(level + 1) && adventure.thingsOf('shrine').some(s => !used.includes(nameOf(s)));
+  return level < MOST_LEVEL && xp >= xpUpTo(level + 1) && adventure.thingsOf('shrine').length > 0;
 }
-/** Whether someone has leveled up at this shrine. */
-export const hasUsed = (adventure: Adventure, player: Player, shrine: Thing): boolean => mineOf(adventure, adventure.key(player)).used.includes(nameOf(shrine));
+/** Whether someone has leveled up at this shrine and has to go to the others first. */
+export const hasUsed = (adventure: Adventure, player: Player, shrine: Thing): boolean => isSpent(mineOf(adventure, adventure.key(player)).used, adventure.thingsOf('shrine').map(nameOf), nameOf(shrine));
+/** Takes someone up a level if they have the XP for it, wherever that happens. by: what is saved for it, which has to be new for this person. Returns their new level, or null. */
+function levelUp(adventure: Adventure, player: Player, by: string): number | null {
+  const key = adventure.key(player), mine = mineOf(adventure, key), level = levelWith(mine.used);
+  if (level >= MOST_LEVEL || mine.xp < xpUpTo(level + 1) || mine.used.includes(by)) return null;
+  mine.used.push(by);
+  save(adventure, key, mine);
+  adventure.remember(`levels:shrines:${key}`, [...mine.used]);
+  tell(adventure, player, mine);
+  return level + 1;
+}
 /** Call this wherever someone earns XP. Without gear it does nothing, and on the longer first trail neither: that brought enough for three levels at once, so the first one meant nothing. */
 export function gainXp(adventure: Adventure, player: Player, amount: number, why: XpFor): void {
   if (!adventure.gear || !(amount > 0) || isLater(adventure, player)) return;
@@ -224,12 +236,8 @@ export const levels: Feature = {
     if (adventure.testing && typeof xp === 'number' && Number.isInteger(xp) && xp > 0 && xp <= 1000) gainXp(adventure, player, xp, 'fight');
     const thing = typeof shrine === 'number' ? adventure.things.get(shrine) : undefined;
     if (thing?.kind !== 'shrine' || Math.hypot(thing.x - player.x, thing.z - player.z) > REACH || !adventure.land.reaches(player, thing)) return;
-    const key = adventure.key(player), mine = mineOf(adventure, key), level = levelWith(mine.used);
-    if (mine.used.includes(nameOf(thing)) || level >= MOST_LEVEL || mine.xp < xpUpTo(level + 1)) return;
-    mine.used.push(nameOf(thing));
-    save(adventure, key, mine);
-    adventure.remember(`levels:shrines:${key}`, [...mine.used]);
-    tell(adventure, player, mine);
-    adventure.news('levels', { up: player.id, level: level + 1, shrine: thing.id } satisfies LevelUpNews);
+    if (hasUsed(adventure, player, thing)) return;
+    const level = levelUp(adventure, player, nextUse(mineOf(adventure, adventure.key(player)).used, nameOf(thing)));
+    if (level !== null) adventure.news('levels', { up: player.id, level, shrine: thing.id } satisfies LevelUpNews);
   },
 };

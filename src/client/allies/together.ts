@@ -10,7 +10,7 @@ import type { ServerMessage } from '../../rules/protocol';
 import { FIRST_ISLE, isBuild, type BuildId, type TogetherNews } from '../../rules/together';
 import type { Player, World } from '../../rules/world';
 import { ROLE_OF, wearBuild } from './builds';
-import { wearKit } from './kits';
+import { kitFor, wearKit } from './kits';
 import { Party } from './party';
 import { missingPlaces, placesOf, ROLES, type Place, type Role } from './roles';
 
@@ -36,7 +36,7 @@ export class Together {
   }
 
   /** There is gear for 5, 7 and 10. */
-  private get level() { const { level } = CAMPS[this.isle]; return level === 9 ? 10 : level; }
+  private get level() { return kitFor(CAMPS[this.isle].level); }
   /** Whether anybody has started to fight here. */
   private get fights() { const all = [...impsIn(this.adventure).values()]; return !!stageOf(this.adventure) && (all.some(i => i.target !== null) || all.filter(i => i.hp > 0).length < this.first); }
 

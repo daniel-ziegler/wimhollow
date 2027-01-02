@@ -10,7 +10,7 @@ import type { Feature } from './feature';
 import { hidden } from './gathering';
 import { wearAll } from './gear';
 import { comerOf } from './feel-try';
-import { levelOf, lift, MOST_LEVEL } from './levels';
+import { levelOf, lift } from './levels';
 import { boardOf } from './patchwork';
 
 /** pick: three patches to choose from. ready: waits until they start the fight. won: the last fight is over too. */
@@ -19,8 +19,9 @@ export interface LadderNews { state: LadderState; path: Role; level: number; mos
 interface Trial { state: LadderState; readonly path: Role; readonly took: ItemId[]; readonly foes: Set<number>; fell: boolean; told: string; clearAt: number }
 const trials = new WeakMap<Adventure, Trial>();
 
-/** Who comes at each level, for one person. Each friend brings one more imp, and from `tough` on one more cub. */
+/** Who comes at each level, for one person. The page ends with the last of them, also where the game goes on. Each friend brings one more imp, and from `tough` on one more cub. */
 const WAVES: readonly string[] = ['imp*2', 'imp*3', 'imp*2,cub', 'cub*2,imp*2', 'totter,imp*3', 'cub*3,imp*2', 'imp.veteran,imp*3', 'cub.veteran,cub,imp*2', 'totter.veteran,cub*2,imp*2', 'imp.elite,cub*2,imp*3'];
+const LAST = WAVES.length;
 const COMES = { tough: 5, far: 7, /** How long after the last one fell the next level comes. */ rests: 1200 } as const;
 const comers = (level: number, friends: number) => [WAVES[level - 1]!, friends ? `${level >= COMES.tough ? 'cub' : 'imp'}*${friends}` : ''].filter(Boolean).join(',').split(',').flatMap(part => { const [name = '', many = '1'] = part.split('*'), comer = comerOf(name); return comer ? Array.from({ length: Number(many) }, () => comer) : []; });
 
@@ -49,7 +50,7 @@ function send(adventure: Adventure, trial: Trial, player: Player) {
 }
 function tell(adventure: Adventure, trial: Trial, player: Player) {
   const last = trial.took.at(-1) ?? null, { state, path, foes, fell } = trial;
-  const news: LadderNews = { state, path, level: levelOf(adventure, player), most: MOST_LEVEL, offer: state === 'pick' ? nextSteps(p => trial.took.includes(p)) : [], last, sewn: !!last && boardOf(adventure, player).pieces.some(p => p.item === last), left: foes.size, fell };
+  const news: LadderNews = { state, path, level: levelOf(adventure, player), most: LAST, offer: state === 'pick' ? nextSteps(p => trial.took.includes(p)) : [], last, sewn: !!last && boardOf(adventure, player).pieces.some(p => p.item === last), left: foes.size, fell };
   const all = JSON.stringify(news);
   if (all === trial.told) return;
   trial.told = all; adventure.news('ladders', news as unknown as Note, player);
@@ -70,7 +71,7 @@ export const ladders: Feature = {
         trial.foes.clear(); trial.fell = true; trial.state = 'ready';
       } else if (!trial.foes.size) {
         trial.clearAt ||= adventure.now + COMES.rests;
-        if (adventure.now >= trial.clearAt) { const level = levelOf(adventure, player); if (level >= MOST_LEVEL) trial.state = 'won'; else { lift(adventure, player, level + 1); trial.state = 'pick'; } }
+        if (adventure.now >= trial.clearAt) { const level = levelOf(adventure, player); if (level >= LAST) trial.state = 'won'; else { lift(adventure, player, level + 1); trial.state = 'pick'; } }
       }
     }
     tell(adventure, trial, player);

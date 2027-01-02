@@ -18,7 +18,7 @@ export interface Pick { readonly patch: ItemId; readonly from: number }
 export const PICKS: readonly { readonly name: string; readonly of: readonly Pick[] }[] = [
   { name: 'Hit harder', of: [{ patch: 'lucky_penny', from: 1 }, { patch: 'quick_feather', from: 1 }, { patch: 'stag_beetle', from: 2 }, { patch: 'grumpy_stone', from: 3 }, /* It lives off empty pockets, and nobody has one before. */ { patch: 'shy_snail', from: 4 }, { patch: 'puffcap', from: 4 }, { patch: 'grasshopper', from: 5 }] },
   { name: 'Elements', of: [{ patch: 'fire_patch', from: 1 }, { patch: 'lightning_patch', from: 1 }, { patch: 'life_patch', from: 2 }, { patch: 'shadow_patch', from: 3 }, { patch: 'radiance_patch', from: 4 }, { patch: 'wind_patch', from: 5 }] },
-  { name: 'Stay alive', of: [{ patch: 'mosquito', from: 1 }, { patch: 'bluebell', from: 1 }, { patch: 'turtle', from: 2 }, { patch: 'acorn_rattle', from: 3 }, { patch: 'quilted_heart', from: 6 }, { patch: 'gem_heart', from: 9 }] },
+  { name: 'Stay alive', of: [{ patch: 'mosquito', from: 1 }, { patch: 'bluebell', from: 1 }, { patch: 'turtle', from: 2 }, { patch: 'acorn_rattle', from: 3 }, { patch: 'quilted_heart', from: 8 }, { patch: 'gem_heart', from: 13 }] },
 ];
 export const PICKED: readonly Pick[] = PICKS.flatMap(row => row.of);
 export const pickOf = (item: unknown): Pick | undefined => PICKED.find(p => p.patch === item);

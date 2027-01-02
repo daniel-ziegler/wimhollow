@@ -8,7 +8,7 @@ import { FRONT, type Camp, type OnStage, type Who } from './stage';
 const HOLDS = 1.5;
 export const shields: Camp = {
   idea: 'One holds the shields in front, the others hit them from behind.',
-  name: 'The Shield Wall', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'hard',
+  name: 'The Shield Wall', people: 'Three or four', size: 'medium', group: 4, level: 10, kind: 'hard',
   line: 'Three Barkguards stand shoulder to shoulder between the rocks, and blows on their shields do next to nothing. They turn to whoever is after them. So one of you holds their attention in front, and the others take the narrow ways around and hit them in the back. A healer mends them from behind, and a Bellstilt shoots petals over their heads.',
   gives: { blue_silk: 4 },
   build(s: OnStage) {
@@ -47,7 +47,7 @@ export const shields: Camp = {
 const WINDS = 46_000, SINKS = 0.35, RING = 4.6, POOLS = ['pool0', 'pool1', 'pool2', 'pool3'] as const;
 export const well: Camp = {
   idea: 'Hold the ring, and keep every enemy out of it.',
-  name: 'The Sunken Chest', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'struggle', fewer: true,
+  name: 'The Sunken Chest', people: 'Three or four', size: 'medium', group: 4, level: 10, kind: 'struggle', fewer: true,
   line: 'Imps have found something heavy at the bottom of the lake, and nearly have it up. Send them away and wind it up yourselves: it rises as long as one of you stands in the ring and no enemy does. More of them come over the three bridges, from another side each time. Decide who holds the ring and who meets them on the planks.',
   xp: 450,
   gives: { blue_silk: 4 }, rare: true,
@@ -92,7 +92,7 @@ const TURNS_BACK = 12_000, BACK_WITH = 0.6;
 const HELP = { valley: { first: 'totter', elite: 'totter', last: 'whirl' }, mountain: { first: 'fleecer', elite: 'fleecer', last: 'oompaw' } } as const;
 const twoBrothers = (help: (typeof HELP)[keyof typeof HELP], up = false): Camp => ({
   idea: 'Both have to fall together. Split up, or bring both low first.',
-  name: 'The Two Brothers', people: 'Four', size: 'medium', group: 4, level: 10, kind: 'hard',
+  name: 'The Two Brothers', people: 'Four', size: 'medium', group: 4, level: 15, kind: 'hard',
   line: `Two old Grumpeaks, each on ${up ? 'his own side of the ledge' : 'a rock of his own'}, and neither goes without the other. When one falls, a circle fills around him, and once it is full he gets up again, unless his brother has fallen too by then. Split up and beat both at the same time, or bring both low before you finish the first.${up ? '' : ' A bridge joins the rocks for whoever is needed on the other side.'}`,
   gives: { violet_silk: 1 }, rare: true,
   build(s: OnStage) {
@@ -132,7 +132,7 @@ export const brothers = twoBrothers(HELP.valley), twins = twoBrothers(HELP.mount
 const REGROWS = 11_000, GROWN = 0.6;
 export const beds: Camp = {
   idea: 'Everything grows back until the one with the water is gone. Get to it first.',
-  name: 'The Watered Garden', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'hard',
+  name: 'The Watered Garden', people: 'Three or four', size: 'medium', group: 4, level: 10, kind: 'hard',
   line: 'Somebody planted a garden that fights back. Whatever falls in a bed grows again, as long as the Drizzlepot behind it still waters the bed. So don’t stay with the flowers in front: get through to the one with the water first, and only then clear the bed. There are three beds, each one step higher than the last.',
   gives: { blue_silk: 1 },
   build(s: OnStage) {

@@ -144,8 +144,8 @@ it('teaches every patch after the trail, step by step', () => {
   for (const { id } of PATCH_STEPS) openStep(w.adventure, w.ada, id);
   w.adventure.give(w.ada, { blue_pendant: 1 });
   // The strongest wait for a high level. Shrines need real chance to find their places, which this world doesn't have, so it gets some.
-  gainXp(w.adventure, w.ada, xpUpTo(10), 'fight');
-  for (let i = 0; i < 9; i++) w.adventure.add('shrine', w.ada.x, w.ada.z, { name: `test-${i}` });
+  gainXp(w.adventure, w.ada, xpUpTo(MOST_LEVEL), 'fight');
+  for (let i = 0; i < MOST_LEVEL - 1; i++) w.adventure.add('shrine', w.ada.x, w.ada.z, { name: `test-${i}` });
   for (const { id, x, z } of w.adventure.thingsOf('shrine')) { w.adventure.moveTo(w.ada, x + 1.5, z); w.ask('levels', { shrine: id }); }
   expect(levelOf(w.adventure, w.ada)).toBeGreaterThanOrEqual(Math.max(...Object.values(FROM_LEVEL)));
   for (let i = 0; i < 3000; i++) trickle(w.adventure, w.ada);
