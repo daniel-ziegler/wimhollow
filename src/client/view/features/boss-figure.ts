@@ -70,7 +70,7 @@ export abstract class BossFigure {
   private readonly light = new BossLight();
   protected readonly joined = new Joined();
   /** How much a blow still shakes it. */
-  protected jolt = 0; protected time = 0; protected stride = 0; protected going = 0;
+  protected jolt = 0; protected time = 0; protected stride = 0; protected going = 0; /** How fast it goes, in tiles a second. */ protected pace = 0;
   /** How fast it turns, softened: more than 0 to its left. And how high it is in the air, from 0 to 1 and back, and how much of the way is behind it. */
   /** Which side its swing begins on, 1 or -1. Each goes the other way from the last. */
   protected swings = 1; private swung = { act: '', age: 0 };
@@ -114,6 +114,7 @@ export abstract class BossFigure {
     const pace = seconds > 0 ? moved / seconds : 0, leaps = !!more.air || pace > RUNS;
     this.time += seconds; this.stride += Math.min(moved, RUNS * seconds) * 2.6 * (leaps ? 0.3 : 1);
     if (seconds > 0) this.going += ((leaps ? 0 : Math.min(1, pace / 1.1)) - this.going) * Math.min(1, seconds * (leaps ? 16 : 8));
+    if (seconds > 0) this.pace += ((leaps ? 0 : pace) - this.pace) * Math.min(1, seconds * 10);
     this.jolt *= Math.exp(-seconds * 8);
     const turn = this.group.rotation.y - this.looked; this.looked = this.group.rotation.y;
     if (seconds > 0) this.turning += (Math.max(-4, Math.min(4, Math.atan2(Math.sin(turn), Math.cos(turn)) / seconds)) - this.turning) * Math.min(1, seconds * 7);

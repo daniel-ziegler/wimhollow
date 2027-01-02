@@ -106,7 +106,7 @@ const shadowBolt = () => join([part(new THREE.ConeGeometry(0.1, 0.62, 5).rotateX
 const DARKS = [0xff6a6a, 0xa3173a, 0x7a2bb4, 0x2a1240].map(c => new THREE.Color(c));
 const shadeRing = () => bare(part(new THREE.TorusGeometry(0.62, 0.045, 6, 40).rotateX(Math.PI / 2), 0xd9c4ff)), shadeDot = () => bare(part(new THREE.SphereGeometry(0.085, 10, 8).scale(1, 0.4, 1), 0xb79bf0));
 /** How high each jump goes, in tiles. */
-const HIGH: Record<string, number> = { flops: 5, bounds: 5, leaps: 6.5, vaults: 2.2, hops: 0.6, leap: RAM.leap.high, pounce: 4.3, hop: 1.6 };
+const HIGH: Record<string, number> = { flops: 5, bounds: 5, leaps: 6.5, vaults: 2.2, pounces: 1.5, hops: 0.6, leap: RAM.leap.high, pounce: 4.3, hop: 1.6 };
 
 /** Where the Seamantis is this many seconds after she took off, from where she knelt: once around, a little toward you so that it all shows, and off up the picture. */
 function flewAt(s: number): { x: number; y: number; z: number; way: number } {
