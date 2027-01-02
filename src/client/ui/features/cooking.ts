@@ -230,17 +230,17 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     look({ x: fire.x + DOWN * down - 0.35, z: fire.z + DOWN * down - 0.35, wide, deep: [5.7, 6.9, 7.3, 8.4][step() - 1]! });
   }
   function inert() { const top = !grow.hidden ? grow : !open.hidden ? open : at !== null ? panel : null; switchOff(hud, top !== null, other => other === top || (top === panel && (other === signs || other === pan))); top?.focus({ preventScroll: true }); }
-  /** What someone had chosen who walked off, for when they come back to the same station. busy: until when it cooks there, if it did. */
-  let leftHere: { fire: number; mix: Part[]; spices: readonly SpiceId[]; salt: number; place: How; busy: number } | null = null;
+  /** What someone had chosen who walked off, for when they come back to the same station. What cooks by then is done without them. */
+  let leftHere: { fire: number; mix: Part[]; spices: readonly SpiceId[]; salt: number; place: How } | null = null;
   /** strolls: they walked away, and didn't close it. */
   function show(id: number | null, strolls = false) {
     if (at === id) return;
-    if (at !== null) leftHere = strolls && mix.length ? { fire: at, mix, spices, salt, place, busy } : null;
+    if (at !== null) leftHere = strolls && mix.length && !busy ? { fire: at, mix, spices, salt, place } : null;
     at = id; mix = []; spices = []; salt = 0; busy = 0; said = 0; place = 'pot'; signs.hidden = true; from = { x: game.position.x, z: game.position.z }; seen = { x: 0, z: 0 };
     if (id !== null && leftHere?.fire === id) {
-      const was = leftHere, now = performance.now();
-      // What cooks is out of the bag already. Of the rest, somebody may have used something up meanwhile.
-      if (was.busy ? now < was.busy : listItems([...was.mix, ...was.spices].reduce<Items>((sum, one) => ({ ...sum, [one]: (sum[one] ?? 0) + 1 }), was.salt ? { [SALT.item]: was.salt } : {})).every(([item, n]) => (stock()[item] ?? 0) >= n)) ({ mix, spices, salt, place, busy } = was);
+      const was = leftHere;
+      // Somebody may have used something up meanwhile.
+      if (listItems([...was.mix, ...was.spices].reduce<Items>((sum, one) => ({ ...sum, [one]: (sum[one] ?? 0) + 1 }), was.salt ? { [SALT.item]: was.salt } : {})).every(([item, n]) => (stock()[item] ?? 0) >= n)) ({ mix, spices, salt, place } = was);
     }
     if (id !== null) leftHere = null;
     panel.hidden = id === null; won.hidden = true; open.hidden = true; grow.hidden = true;
@@ -375,7 +375,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
       }
       else if ('learned' in now) { learned.cooking = now.learned; if (now.level) cookbook.rose = now.level; if (now.found) tellFound('cooking'); draw(); cookbook.heard(); }
       else if ('seasoned' in now) hearSeasoned(game, now.seasoned);
-      else if ('done' in now) { if (leftHere?.fire === now.done.fire && leftHere.busy) leftHere = null; if (now.done.fire === at) done(now.done); else if (!now.done.item) app.say('Those three don’t go together. You got everything back.'); else app.say(`${now.done.many > 1 ? `${now.done.many} × ` : ''}${ITEMS[now.done.item].name} added to your bag. ${roseText()}`.trim()); }
+      else if ('done' in now) { if (now.done.fire === at) done(now.done); else if (!now.done.item) app.say('Those three don’t go together. You got everything back.'); else app.say(`${now.done.many > 1 ? `${now.done.many} × ` : ''}${ITEMS[now.done.item].name} added to your bag. ${roseText()}`.trim()); }
       else if ('grown' in now) {
         const { fire, step } = now.grown;
         if (TRY.includes('show=station')) app.ask('testing', { supplies: true });

@@ -198,7 +198,7 @@ export class Alone {
       }
       this.behind = 0;
     }
-    if (__TRY__) Object.assign(globalThis, { goTo: (x: number, z: number) => this.adventure?.moveTo(this.you, x, z), thingsOf: (kind: ThingKind) => structuredClone(this.adventure?.thingsOf(kind)), giveMe: (items: Items) => this.adventure?.give(this.you, items) }); // for trying it from a script
+    if (__TRY__) Object.assign(globalThis, { whereAmI: () => ({ x: this.you.x, z: this.you.z }), goTo: (x: number, z: number) => this.adventure?.moveTo(this.you, x, z), thingsOf: (kind: ThingKind) => structuredClone(this.adventure?.thingsOf(kind)), giveMe: (items: Items) => this.adventure?.give(this.you, items) }); // for trying it from a script
     const { id, look, x, z, facing } = this.you;
     if (this.adventure && TRY.includes('show=rising')) forgetForRising(this.adventure);
     if (this.adventure && (query.has('builds') || query.has('stall') || query.has('choice'))) forgetBuilds(this.adventure, this.you, query.has('choice') || query.has('stall'));
