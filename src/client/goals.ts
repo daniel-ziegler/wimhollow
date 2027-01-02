@@ -154,8 +154,8 @@ function lightsGoal(game: Game, told: GoalsNews): Goal[] {
   const { bag } = game, lit = [bag.living_thread || bag.healing_patch, told.won, told.storm].filter(Boolean).length;
   return [{ text: 'Wake the three old lights', done: lit === 3, count: `${lit}/3`, id: 'lights', places: () => [] }];
 }
-/** Whether they have this or something that was made out of it, such as the Silver Shield out of an Acorn Shield. */
-export const hasOrUsed = (bag: Game['bag'], item: ItemId): boolean => Boolean(bag[item]) || RECIPE_IDS.some(id => item in RECIPES[id].needs && hasOrUsed(bag, RECIPES[id].makes));
+/** Whether they have this or something that was made out of it, such as the Silver Shield out of an Acorn Shield. Pale silk out of Blue is left out, because that goes round in a circle. */
+export const hasOrUsed = (bag: Game['bag'], item: ItemId): boolean => Boolean(bag[item]) || RECIPE_IDS.some(id => item in RECIPES[id].needs && id !== 'pale_silk' && hasOrUsed(bag, RECIPES[id].makes));
 /** So many patches somebody has, sewn on or not. */
 const patchesIn = (game: Game) => listItems(game.bag).reduce((sum, [item, count]) => sum + (isPatch(item) ? count : 0), 0);
 const HEARTS = ['cloth_heart', 'quilted_heart', 'gem_heart'] as const satisfies readonly ItemId[];
@@ -262,8 +262,8 @@ function shrineGoal(game: Game): Goal[] {
   // The very first level has its goal before there is enough XP for it, so that people know what it is for.
   const { have, needs } = standingOf(game);
   const at = (to: Thing): Place[] => [{ x: to.x, z: to.z, wide: 2.2, ...STARS }];
-  // It shows the way to the shrine from the start, and enemies live around it. Without that nobody had anywhere to go for about 7 minutes after the Seamantis.
-  if (!shrine && level === 1 && game.intro) { const to = nextShrine(game); return [...used, { ...(have < needs ? { text: 'Earn XP, then level up at the shrine', count: `${have}/${needs}` } : { text: 'Level up at a shrine' }), done: false, id: 'shrine1', reached: () => standingOf(game).level > 1, about: 'now.xp', places: () => (to ? at(to) : []) }]; }
+  // Until there is enough XP it leads to the closest enemies, and then to the shrine. Without that nobody had anywhere to go for about 7 minutes after the Seamantis.
+  if (!shrine && level === 1 && game.intro) { const to = nextShrine(game), prey = have < needs ? TOLD.get(game)?.prey : undefined; return [...used, { ...(have < needs ? { text: 'Beat enemies for XP, then level up at the shrine', count: `${have}/${needs}` } : { text: 'Level up at a shrine' }), done: false, id: 'shrine1', reached: () => standingOf(game).level > 1, about: 'now.xp', places: () => (prey ? [{ ...prey, wide: 6, deep: 4, tall: 0.8, count: 9 }] : to ? at(to) : []) }]; }
   return shrine ? [...used, { text: level > 1 ? 'Level up again, at another shrine' : 'Level up at a shrine', done: false, id: `shrine${level}`, reached: () => standingOf(game).level > level, about: 'now.shrine', places: () => at(shrine) }] : used;
 }
 /** Where to go for a puzzle that lies in the ground: its sign while it sleeps, the puzzle itself, and then the door of its cave, because people walked up its outside when Wim waited beside it. null where puzzles stand in the open. */
@@ -788,7 +788,8 @@ function traderGoal(game: Game, told: GoalsNews): Goal[] {
 /** From the open moon door until you have the light from the temple, and Wim leads you up to it. Where the Mender has the light, until Wim has found her statue. */
 function exploreGoal(game: Game): Goal[] {
   const mist = mistOf(game);
-  if (!game.gear || !mist.waits || !hasMoonPiece(game) || isMarketEarly(game) || moonDoor(game)?.state.open !== true) return [];
+  // Not while Wim waits with his memory: exploring leads to nothing before that, and both goals stood together.
+  if (!game.gear || !mist.waits || waitsToRemember(game) || !hasMoonPiece(game) || isMarketEarly(game) || moonDoor(game)?.state.open !== true) return [];
   if (hasMender(game.land.map)) return menderOf(game).stage ? [] : [{ text: 'Explore the market', done: false, id: 'explore', story: true, signs: true, reached: () => menderOf(game).stage !== null, places: () => [], hover: () => (seeksStatue(game) ? statueIn(game) : null) }];
   return [{ text: 'Explore the market', done: false, id: 'explore', story: true, signs: true, reached: () => mist.carries || mist.clearedAt !== null, places: () => [], hover: () => LIGHT_AT }];
 }

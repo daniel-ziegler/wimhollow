@@ -4,6 +4,7 @@ import type { LandmarkLook } from '../../../rules/things';
 import { HARDNESS, MARKS } from '../../../rules/features/camp-grounds/hardness';
 import type { GameIsle } from '../../../rules/isles-land';
 import { COLORS } from '../palette';
+import { HOMELAND_SHAPES } from './homeland-shapes';
 import { flatsOf } from './rank-badges';
 import { bare, block, crystal, leaf, boulder, fine, part, put } from '../shapes';
 
@@ -742,6 +743,7 @@ function frozen(inside: readonly Flat[], worn = 0, size = 1): ReturnType<Drawn> 
 /** What is left of a block. */
 const iceLeft = (): Shape[] => [...Array.from({ length: 9 }, (_, i) => { const a = i * 2.4 + 0.3, r = 0.35 + 0.75 * Math.sqrt(i / 9); return part(boulder(0.13 + 0.07 * (i % 3), i + 2), ice[1 + i % 3]!, Math.sin(a) * r, 0.05, Math.cos(a) * r); }), ...[0.6, 2.9, 4.6].map(a => bare(put(part(ball(0.34), mist[2]), [Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5], [0, 0, 0], [1, 0.25, 0.8])))];
 export const ISLE_SHAPES = {
+  ...HOMELAND_SHAPES,
   icewolf: worn => frozen(wolf(), worn, 1.12), icemole: worn => frozen(mole(), worn, 1.12), icehorn: worn => frozen(marmot(), worn, 1.12), icebark: worn => frozen(guard(), worn, 1.2), icelarge: worn => frozen(wolf(), worn, 1.6), icebroken: () => ({ solid: iceLeft() }),
   hut: () => ({ solid: impHut(0), glow: hutLight(0) }), hutpatched: () => ({ solid: impHut(1), glow: hutLight(1) }), hutthistle: () => ({ solid: impHut(2) }), hutdown: () => ({ solid: hutDown() }), laundry: () => ({ solid: laundry() }),
   boards: () => ({ solid: boards() }), boat: () => ({ solid: boat() }), boatafloat: () => ({ solid: boatAfloat() }), netrack: () => ({ solid: netRack() }), fishbarrel: () => ({ solid: fishBarrel() }), fishstall: () => ({ solid: fishStall() }), smokehut: () => ({ solid: smokeHut() }), shiphouse: () => ({ solid: shipHouse() }),

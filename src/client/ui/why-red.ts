@@ -1,6 +1,7 @@
 // What someone reads who clicks a red piece: the reason from the rules, said plainly, and below it what to do about it.
 // The reasons themselves are in rules/spots.ts, features/building-plan.ts and furniture.ts. One without a line here shows as it is.
 import { NEAR_PUZZLE } from '../../rules/features/building-plan';
+import { NOT_BUILDING } from '../../rules/features/in-combat';
 import { hands } from '../hands';
 
 /** The ground that a puzzle keeps free, drawn as a red circle (view/features/building.ts) while a piece is refused because of it. */
@@ -9,7 +10,8 @@ export const closedGround: { at: { x: number; z: number; radius: number } | null
 /** Nothing turns by itself, so these say what to do where a piece would fit if it were rotated. */
 export const WALL_TURNED = 'This wall goes another way', ROOF_TURNED = 'This roof faces another way', FLOOR_TURNED = 'These stairs go another way than this floor';
 const PUZZLE = ['This ground belongs to a puzzle', 'It can still be under the grass. Build outside the red circle, or here once everyone has solved it.'] as const, ASIDE = 'Build a little further away';
-const MEANS: Readonly<Record<string, readonly [why: string, help: string]>> = {
+export const MEANS: Readonly<Record<string, readonly [why: string, help: string]>> = {
+  [NOT_BUILDING]: [NOT_BUILDING, 'You can go on as soon as the fight is over'],
   [NEAR_PUZZLE]: PUZZLE, 'Too close to a puzzle or its path': PUZZLE,
   'It would lie over another turned floor': ['Turned floors already cover this ground', 'Take one back first to change it'],
   'It would lie over another turned roof': ['Another turned roof is in the way', 'Take it back first, or build beside it'],

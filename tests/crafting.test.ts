@@ -230,33 +230,20 @@ describe('the costs in worlds with gear', () => {
 describe('silk', () => {
   /** Everything in Pale silk, by what the recipes take. */
   const worth = (bag: Items) => (bag.pale_silk ?? 0) + 4 * (bag.blue_silk ?? 0) + 16 * (bag.violet_silk ?? 0) + 64 * (bag.golden_silk ?? 0);
-  const turner = () => { world = 'gear'; sqlite = new DatabaseSync(':memory:'); start(); const ada = join('Ada'); return { ada, turn: (finer: unknown, up: unknown, all?: unknown) => ada.say({ t: 'ask', feature: 'silk', ask: { finer, up, all } }) }; };
-  it('turns both ways, far from a workbench, and is always worth as much as before', () => {
-    const { ada, turn } = turner();
-    ada.give({ pale_silk: 9, golden_silk: 1 });
+  it('goes both ways far from a workbench, and is always worth as much as before', () => {
+    world = 'gear'; sqlite = new DatabaseSync(':memory:'); start();
+    const ada = join('Ada');
+    ada.tool({ learn: 'blue_silk' }); ada.tool({ learn: 'pale_silk' });
+    ada.give({ pale_silk: 9, violet_silk: 1 });
     const before = worth(ada.bag());
-    turn('blue_silk', true);
-    expect(ada.bag()).toMatchObject({ pale_silk: 5, blue_silk: 1, golden_silk: 1 });
-    // The second click finds enough, the third doesn't.
-    turn('blue_silk', true); turn('blue_silk', true);
-    expect(ada.bag()).toMatchObject({ pale_silk: 1, blue_silk: 2 });
-    // Two clicks on the only Golden one give four Violet ones, not eight.
-    turn('golden_silk', false); turn('golden_silk', false);
-    expect(ada.bag()).toMatchObject({ violet_silk: 4 });
-    turn('violet_silk', false, true);
-    expect(ada.bag()).toMatchObject({ pale_silk: 1, blue_silk: 18 });
-    for (const [finer, up] of [['pale_silk', true], ['stone', false], [null, true], ['blue_silk', 'yes'], ['golden_silk', true]] as const) turn(finer, up, true);
+    ada.craft('blue_silk', 2);
+    expect(ada.bag()).toMatchObject({ pale_silk: 1, blue_silk: 2, violet_silk: 1 });
+    // The second click doesn't find enough.
+    ada.craft('pale_silk', 2); ada.craft('pale_silk', 2);
+    expect(ada.bag()).toMatchObject({ pale_silk: 9, violet_silk: 1 });
     expect(worth(ada.bag())).toBe(before);
   });
-  it('stays as it is where the bag has no room for more', () => {
-    const { ada, turn } = turner();
-    ada.give({ golden_silk: 40 });
-    const fill = recipesOf(true).flatMap(id => listItems(RECIPES[id].needs).map(([item]) => item)).filter((item, i, all) => all.indexOf(item) === i && !item.endsWith('_silk'));
-    for (const item of fill) ada.give({ [item]: 1 });
-    const before = worth(ada.bag());
-    turn('golden_silk', false, true);
-    // Something stayed Golden, and nothing fell on the ground.
-    expect(ada.bag().golden_silk).toBeGreaterThan(0);
-    expect(worth(ada.bag())).toBe(before);
+  it('is worth the same in every recipe that makes some', () => {
+    for (const id of recipesOf(true).filter(id => RECIPES[id].makes.endsWith('_silk'))) expect([id, worth(RECIPES[id].needs)]).toEqual([id, worth({ [RECIPES[id].makes]: givesFor(id) })]);
   });
 });

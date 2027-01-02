@@ -1,6 +1,6 @@
 // The one order of recipes, for the bag and the workbench. It follows only from what a recipe makes and takes, never from the bag or from when people learned it.
 // So every recipe keeps its place while people play, and a new one finds its own. Only a new material that isn't found right at the start needs a word here, in LATER.
-import { isPatch, pieceOf } from '../../rules/patchwork';
+import { isPatch } from '../../rules/patchwork';
 import { WOOD_IDS, WOODS, FINDS as IN_TREES } from '../../rules/chopping';
 import { FINDS as IN_ROCKS, isGem, ORES, type Ore } from '../../rules/mining';
 import { isRecipeId, itemInfo, listItems, RECIPE_IDS, RECIPES, TOOL_SLOTS, TOOLS, toolSlotOf, wearOf, WEAR_SLOTS, type ItemId, type RecipeId } from '../../rules/items';
@@ -11,13 +11,13 @@ import './recipe-order.css';
 /** On a recipe that one of your goals asks for: the open circle that the goal has in its list. */
 export const AIM = '<i class="goal" role="img" aria-label="One of your goals" title="One of your goals"></i>';
 
-/** The headings, in their order. */
-export const SHELVES = { weapon: 'Weapons', worn: 'Boots and pendants', tool: 'Tools', place: 'Things to place', charm: 'Patches: charms', connector: 'Patches: connectors', heart: 'Patches: hearts', rest: 'Other things' } as const;
+/** The headings, in their order. All patches are one kind at the very bottom, because Tobias asked for that. */
+export const SHELVES = { weapon: 'Weapons', worn: 'Boots and pendants', tool: 'Tools', place: 'Things to place', rest: 'Other things', patch: 'Patches' } as const;
 export type Shelf = keyof typeof SHELVES;
 export function shelfOf(id: RecipeId): Shelf {
   const item = RECIPES[id].makes, { group, use } = itemInfo(item), wear = wearOf(item);
   if (wear) return wear === 'weapon' ? 'weapon' : 'worn';
-  if (isPatch(item)) { const piece = pieceOf(item)!; return piece.charm ? 'charm' : piece.health ? 'heart' : 'connector'; }
+  if (isPatch(item)) return 'patch';
   return (use || item === 'stone_wall') && group === 'tools' ? 'place' : group === 'tools' ? 'tool' : 'rest';
 }
 
@@ -59,8 +59,8 @@ const ORDER = [...RECIPE_IDS].sort((a, b) => { const x = keys.get(a)!, y = keys.
 
 /** These recipes in their order. */
 export const inOrder = (recipes: Iterable<RecipeId>): RecipeId[] => { const some = new Set(recipes); return ORDER.filter(id => some.has(id)); };
-/** The same with a small heading over each kind of thing. first: a few that go above the rest, under a heading of their own. last: some that go to the end of their kind, such as those still to learn. */
-export function onShelves(recipes: Iterable<RecipeId>, draw: (id: RecipeId) => string, first: { name: string; recipes: Iterable<RecipeId> } | null = null, last: Iterable<RecipeId> = []): string {
+/** The same with a small heading over each kind of thing. first: a few that go above the rest, under a heading of their own. last: some that go to the end of their kind, such as those still to learn. patches: draws that part by itself, with its search. */
+export function onShelves(recipes: Iterable<RecipeId>, draw: (id: RecipeId) => string, first: { name: string; recipes: Iterable<RecipeId> } | null = null, last: Iterable<RecipeId> = [], patches?: (some: readonly RecipeId[]) => string): string {
   const part = (name: string, some: readonly RecipeId[]) => (some.length ? `<h3>${name}</h3>${some.map(draw).join('')}` : ''), all = [...inOrder(recipes), ...inOrder(last)];
-  return (first ? part(first.name, inOrder(first.recipes)) : '') + (Object.keys(SHELVES) as Shelf[]).map(shelf => part(SHELVES[shelf], all.filter(id => shelfOf(id) === shelf))).join('');
+  return (first ? part(first.name, inOrder(first.recipes)) : '') + (Object.keys(SHELVES) as Shelf[]).map(shelf => { const some = all.filter(id => shelfOf(id) === shelf); return shelf === 'patch' && patches ? patches(some) : part(SHELVES[shelf], some); }).join('');
 }

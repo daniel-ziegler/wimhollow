@@ -24,7 +24,7 @@ const score = (rows: readonly Row[], role: Role): number => {
   const fed = new Set<number>(), walk = (i: number) => { if (fed.has(i)) return; fed.add(i); const l = chains.find(c => c.from === i); l?.next.forEach(walk); };
   chains.filter(c => c.starts === 'hits').forEach(c => walk(c.from));
   const boost = chains.filter(c => c.starts && fed.has(c.from)).reduce((n, c) => n + c.much - 1, 0);
-  for (const c of chains) if (fed.has(c.from) && c.does) { const m = c.much + boost; if (c.does === 'bursts') harm += 16 * m; else if (c.does === 'echoes') harm += 9 * m; else if (c.does === 'casts') { if (c.spell === 'heals') mends += 12 * m; else harm += 14 * m; } cost += c.does in COSTS ? COSTS[c.does as keyof typeof COSTS] : 0; }
+  for (const c of chains) if (fed.has(c.from) && c.does) { const m = c.much + boost; if (c.does === 'bursts') harm += 16 * m; else if (c.does === 'echoes') harm += 3 * m; else if (c.does === 'casts') { if (c.spell === 'heals') mends += 12 * m; else harm += 14 * m; } cost += c.does in COSTS ? COSTS[c.does as keyof typeof COSTS] : 0; }
   const rate = cost ? Math.min(0.5, ENERGIES.blue.fights / cost) : 0, w = slots.weapon!, d = damage * (1 + (w.mirrors ?? 0)) * (1 + 0.25 * (w.finales ?? 0) * (w.grander || 1)) + harm * rate, h = heals + mends * rate, t = takes * (1 + 0.4 * (w.plates ?? 0));
   return role === 'damage' ? d * (t / 100) ** 0.35 : role === 'tank' ? (t / 100) * d ** 0.3 * (w.grudge || 1) ** 0.3 * (1 + h / 10) ** 0.3 : (h + 1) * (t / 100) ** 0.35 * d ** 0.15;
 };

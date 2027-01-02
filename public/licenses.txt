@@ -123,7 +123,7 @@ THE SOFTWARE.
 
 ================ The strings of the Moonwood Harp ================
 
-The harp's three strums are made of recordings of a real harp from
+The harp's four strums are made of recordings of a real harp from
 tonejs-instruments, Copyright Nicholaus Brosowsky
 (https://github.com/nbrosowsky/tonejs-instruments), under the license
 Creative Commons Attribution 3.0 Unported:

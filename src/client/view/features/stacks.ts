@@ -1,5 +1,7 @@
 // What the elements of patches put on enemies: a look on the body that takes more of it with each stack (client/pack/worn.ts), flames that grow as wind stokes them, and what a hit sets off there.
 // The rules are in rules/features/stacks.ts. The effects are those of client/pack/, drawn by elements.ts beside this.
+import { HEAT, VERBS } from '../../../rules/element-verbs';
+import { hueOf, largerAt } from '../../pack/heat';
 import { buildsNow } from '../../builds';
 import * as THREE from 'three';
 import { ELEMENTALS, mixed } from '../../../rules/elementals';
@@ -122,7 +124,7 @@ void main() { float r = length(vAt), t = uTime + vPool.z*7.; vec2 way = vAt/max(
   mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; mesh.renderOrder = order;
   return { mesh, own, uniforms };
 }
-interface Has { element: Element; many: number; most: number; until: number; /** When the last one came. */ came: number }
+interface Has { element: Element; many: number; most: number; until: number; /** How hot it is (rules/element-verbs.ts). */ level: number; /** When the last one came. */ came: number }
 interface On { mark: Mark; has: Has[]; /** Whether it takes more from your hits. */ bonus: boolean; body: ReturnType<typeof middleOf>; /** When its next flames come, and the next wind in them. */ flames: number; gust: number }
 /** How large somebody looks. A stack of mushrooms counts as one, and so do bosses. */
 const LARGE: Partial<Record<SeenImp['kind'], number>> = { totter: 0.6, bellstilt: 0.6, prismhorn: 0.7, oompaw: 0.8, fleecer: 0.8, moletain: 1, barkguard: 1 };
@@ -152,14 +154,14 @@ class StackScene implements Scene {
   }
   welcome() { this.shared = []; this.mine = []; this.under.clear(); this.on.clear(); this.elements.wears.clear(); this.later.length = 0; this.lights = []; this.rests.clear(); }
   private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run: carry(run) }); }
-  private draw(element: Element, ms: number, draw: (fx: Effects) => void) { this.elements.drawn.push({ element, ms, draw }); }
+  private draw(element: Element, ms: number, draw: (fx: Effects) => void, hue = 0) { this.elements.drawn.push({ element, ms, hue, draw }); }
   private body([id, x, z]: Mark) { return middleOf(this.game, this.group, id, x, z) ?? { at: () => ({ x, y: 0.7, z }), front: 0 }; }
   private person(id: number) { let last = { x: 0, y: 0.75, z: 0 }; return () => { const at = this.game.people.get(id)?.shown; if (at) last = { x: at.x, y: 0.75, z: at.z }; return last; }; }
 
   news(message: unknown) {
     const m = message as StacksNews, now = performance.now(); this.now = now;
-    if (m.t === 'on') { this.shared = m.on.map(({ at, has }) => ({ at, bonus: false, has: has.map(([element, many, ms, most]) => ({ element, many, most, until: now + ms })) })); this.shows(now); return; }
-    if (m.t === 'marks') { this.mine = m.on.map(({ at, many, ms, most, bonus }) => ({ at, bonus, has: [{ element: m.of, many, most, until: now + ms }] })); this.shows(now); return; }
+    if (m.t === 'on') { this.shared = m.on.map(({ at, has }) => ({ at, bonus: false, has: has.map(([element, many, ms, most, level = 1]) => ({ element, many, most, level, until: now + ms })) })); this.shows(now); return; }
+    if (m.t === 'marks') { this.mine = m.on.map(({ at, many, ms, most, bonus }) => ({ at, bonus, has: [{ element: m.of, many, most, level: 1, until: now + ms }] })); this.shows(now); return; }
     // The server decides a blow before it lands on this screen.
     this.in(m.t === 'copy' ? 0 : this.fight.untilContact(m.by, now, true), () => this.happens(m));
   }
@@ -216,6 +218,15 @@ class StackScene implements Scene {
         break;
       // Where a clone strikes: a dark cut, bigger with more stacks.
       case 'copy': { const b = this.body(m.at); const size = (0.35 + 0.35 * m.part) * (few ? COPY : 1); this.draw('shadow', 500, fx => fx.open('shadow', b.at, null, size, size, [])); break; }
+      // Air bursts out of them, and whatever it made stronger flares up in its new color.
+      case 'gust': m.at.forEach(({ at, reach, raised }, n) => this.in(Math.min(160, n * 40), () => {
+        const b = this.body(at), { x, z } = b.at(), fire = raised.find(([of]) => of === 'fire');
+        airOf(this.game).burst({ element: 'wind', x, z, from: 0.3, far: reach, at: this.now, ends: this.now + 420, high: 0.6, air: few ? 0.5 : 1, things: few || n ? 0.2 : 0.6 });
+        if (fire && !spares(m.by)) { const big = largerAt(fire[1]); this.draw('fire', 900, fx => { fx.open('fire', b.at, null, 0.6 * big, 0.5 * big, []); if (!few) fx.lift('fire', b.at, 5, 650); fx.flash(x, 0.8, z, 0.35 * big); }, hueOf(fire[1])); }
+      }));
+        break;
+      // It leaps over to those beside them.
+      case 'over': if (m.of === 'fire' || m.of === 'wind') { const from = this.body(m.from), level = this.on.get(m.to[0]?.[0] ?? -1)?.has.find(h => h.element === 'fire')?.level ?? 1; for (const mark of m.to.slice(0, few ? 1 : HEAT.to)) { const to = this.body(mark); this.draw(m.of, 700, fx => fx.leap(m.of, from.at, to.at, { size: 0.7, front: to.front }), m.of === 'fire' ? hueOf(level) : 0); } } break;
       case 'heal': { const from = this.body(m.at), many = this.on.get(m.at[0])?.has.find(h => h.element === 'life')?.many ?? 1; this.draw('life', 900, fx => { for (const id of few ? m.to.filter(id => id === this.game.you || id === m.to[0]) : m.to) { fx.strand('life', from.at, this.person(id), { run: 140, stay: 130, go: 200, size: 0.45 + 0.12 * many, bow: 0.18, many: many > 3 && !few ? 2 : 1 }); fx.lift('life', this.person(id), 1 + Math.round(many / 3), 700); } }); break; }
     }
   }
@@ -226,11 +237,11 @@ class StackScene implements Scene {
   private burn(one: On, now: number, imp?: SeenImp) {
     const fire = one.has.find(h => h.element === 'fire'), wind = one.has.find(h => h.element === 'wind');
     if (onFoes.few || !fire || !one.body || now < one.flames) return;
-    const stoked = wind ? mixed(fire.many, wind.many) : 0, { at, front } = one.body, part = Math.min(1, (fire.many - 1) / 4), size = (FLAMES.one + (FLAMES.five - FLAMES.one) * part) * (1 + (FLAMES.stoked / FLAMES.five - 1) * Math.min(1.4, stoked)), big = bigOf(one.mark[0], imp), many = 1 + Math.round(part * (1 + 2 * big) + 2 * Math.min(1.5, stoked)), aside = 0.1 + front * (0.22 + 0.2 * big);
+    const hot = fire.level - 1, hue = hueOf(fire.level), stoked = VERBS.on ? 0 : wind ? mixed(fire.many, wind.many) : 0, { at, front } = one.body, part = Math.min(1, (fire.many - 1) / 4), size = (FLAMES.one + (FLAMES.five - FLAMES.one) * part) * (1 + (FLAMES.stoked / FLAMES.five - 1) * Math.min(1.4, stoked)) * largerAt(fire.level), big = bigOf(one.mark[0], imp), many = 1 + Math.round(part * (1 + 2 * big) + 2 * Math.min(1.5, stoked) + Math.min(2, hot * 0.5)), aside = 0.1 + front * (0.22 + 0.2 * big);
     one.flames = now + FLAMES.every;
     // Everyone's stacks burn together, so they are yours for a while after your own hit.
     hush(this.muchOn(one.mark[0], now) < 1);
-    this.draw('fire', 700, fx => { for (let i = 0; i < many; i++) { const a = i / many * 6.283 + now / 500, x = many > 1 ? Math.sin(a) * aside : 0, z = many > 1 ? Math.cos(a) * aside : 0; fx.mark('fire', x, 0.25 + 0.45 * big, z, size * (1 + 0.35 * big), FLAMES.lasts, i * 40, () => at()); } if (stoked > 0.5) { const p = at(); fx.spark('fire', p); fx.gleam({ ...p, y: 0.6 }, stoked); } });
+    this.draw('fire', 700, fx => { for (let i = 0; i < many; i++) { const a = i / many * 6.283 + now / 500, x = many > 1 ? Math.sin(a) * aside : 0, z = many > 1 ? Math.cos(a) * aside : 0; fx.mark('fire', x, 0.25 + 0.45 * big, z, size * (1 + 0.35 * big), FLAMES.lasts, i * 40, () => at()); } if (stoked > 0.5 || hot > 1) { const p = at(); fx.spark('fire', p); fx.gleam({ ...p, y: 0.6 }, stoked || Math.min(1.2, 0.25 * hot)); } }, hue);
     if (stoked && now > one.gust) { one.gust = now + FLAMES.gust; const { x, z } = at(); airOf(this.game).burst({ element: 'wind', x, z, from: 0.5 + 0.8 * Math.min(1, stoked), far: 0.2, at: now, ends: now + 300, inward: true, air: 0.35 + 0.6 * Math.min(1, stoked), things: 0.25 }); }
     hush(false);
   }
@@ -263,7 +274,8 @@ class StackScene implements Scene {
         own.has[i]! += (to - own.has[i]!) * ease;
       });
       const [fire, wind] = (['fire', 'wind'] as const).map(e => one?.has.find(h => h.element === e)?.many ?? 0) as [number, number];
-      own.stoked += ((few ? 0 : mixed(fire, wind)) - own.stoked) * ease;
+      const level = one?.has.find(h => h.element === 'fire')?.level ?? 1;
+      own.hue = hueOf(level); own.stoked += ((few ? 0 : VERBS.on ? Math.min(1, (level - 1) * 0.25) : mixed(fire, wind)) - own.stoked) * ease;
       if (!one && !(buildsNow.dark.has(id) && this.fight.imps.has(id)) && own.has.every(n => n < 0.01)) wears.delete(id);
     }
     this.shine(now); this.pool(now, elapsedMs);

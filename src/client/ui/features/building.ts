@@ -17,10 +17,12 @@ import { floorParts, withBelow } from '../../../rules/floor-parts';
 import { angleOf, CURVE, DIAGONAL, endsOf, formOf, isAslant, meets, pathOf, plainOf, STRAIGHT, type Form } from '../../../rules/wall-forms';
 import { wand, type Aim, type Built, type WandTool } from '../../building';
 import { halvesOf, isSlantedHere, middleFor, otherHalf } from '../../long-walls';
+import { NOT_BUILDING } from '../../../rules/features/in-combat';
+import { fightOf } from '../../fight';
 import { firstRoom, roomNow } from '../../first-room';
 import { soundFiles } from '../../sound-files';
 import { whyHere } from '../../old-puzzles';
-import { FLOOR_TURNED, closedGround, ROOF_TURNED, WALL_TURNED, whyRed } from '../why-red';
+import { FLOOR_TURNED, closedGround, ROOF_TURNED, WALL_TURNED, MEANS, whyRed } from '../why-red';
 import './building.css';
 import { formPicture } from './building-pictures';
 import type { StartScreen } from './screen';
@@ -97,13 +99,14 @@ export const building: StartScreen = app => {
   const middleOf = ({ plan, also }: Built): Spot => (also ? { x: (plan.x + also.plan.x) / 2, z: (plan.z + also.plan.z) / 2 } : { x: plan.x, z: plan.z });
   /** What the last press that did nothing says, over the piece that it was for. */
   let said: { at: Spot; high: number; until: number } | null = null;
+  const fighting = () => { const [why, help] = MEANS[NOT_BUILDING]!; return `<b>${why}</b><em>${help}</em>`; };
   /** Two different signs: a pale one for what is missing in the bag, and a red one for a place where it can't stand. */
   const say = (aim: Aim) => {
-    if ('take' in aim) { if (!aim.why) return; const { x, z, kind } = aim.take; says.innerHTML = `<b>Can’t take it back</b>${whyRed(aim.why)}`; says.classList.add('bad'); said = { at: { x, z }, high: (kind === 'floor' ? 0.3 : TALL - 0.25) + (storyOf(aim.take) - story()) * STORY, until: performance.now() + SAYS_MS }; return; }
+    if ('take' in aim) { if (!aim.why) return; const { x, z, kind } = aim.take; says.innerHTML = aim.why === NOT_BUILDING ? fighting() : `<b>Can’t take it back</b>${whyRed(aim.why)}`; says.classList.add('bad'); said = { at: { x, z }, high: (kind === 'floor' ? 0.3 : TALL - 0.25) + (storyOf(aim.take) - story()) * STORY, until: performance.now() + SAYS_MS }; return; }
     if (aim.done || aim.allowed) return;
     const { why, lacks, plan, build } = aim, { x, z } = app.game.position, own = why === SOMEONE_HERE && Math.hypot(plan.x - x, plan.z - z) < 1;
     const head = why ? 'Can’t go here' : 'Not enough materials', lines = [...(why ? [whyRed(own ? 'You’re standing in the way' : whyHere(app.game, why, plan))] : []), ...(lacks ? [`<span>${lacks}</span>`] : [])];
-    says.innerHTML = `<b>${head}</b>${lines.join('')}`;
+    says.innerHTML = why === NOT_BUILDING ? fighting() : `<b>${head}</b>${lines.join('')}`;
     says.classList.toggle('bad', why !== null);
     ring = why === NEAR_PUZZLE ? puzzleAt(plan) : null;
     said = { at: middleOf(aim), high: aim.loose ? 3.2 : build === 'floor' || build === 'stairs' ? 0.3 : TALL + 0.2, until: performance.now() + SAYS_MS };
@@ -274,7 +277,13 @@ export const building: StartScreen = app => {
     return false;
   };
   /** exact: a place in a row, and not one that the mouse is over. */
+  /** In a fight everything stays in hand and shows red, and goes on by itself right after it. */
   const aimAt = (at: Spot, tool = wand.tool, like?: Spot, exact = false): Aim | null => {
+    const aim = aimFree(at, tool, like, exact);
+    if (!aim || !fightOf(app.game).inCombat || ('build' in aim && aim.done)) return aim;
+    return 'take' in aim ? { ...aim, why: NOT_BUILDING } : { ...aim, misfit: false, allowed: false, why: NOT_BUILDING };
+  };
+  const aimFree = (at: Spot, tool: WandTool, like?: Spot, exact = false): Aim | null => {
     const aim = aimFor(at, tool, like, exact);
     // Over a floor that is there already, a bit of open ground close by is meant. A narrow one would be hard to hit otherwise.
     if (tool === 'floor' && !exact && !like && aim && 'build' in aim && aim.done) {

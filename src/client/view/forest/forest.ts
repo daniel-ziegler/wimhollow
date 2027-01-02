@@ -80,7 +80,7 @@ const growFor = (far: number) => GROW_MS.walking + (GROW_MS.close - GROW_MS.walk
 /** This close to the picture, in tiles, a chunk that has begun to grow is finished at once: the backdrop is drawn a little wider than the picture. */
 const EDGE = 3.5;
 /** How long a picture may grow land where you are about to be moved, in milliseconds. */
-const AHEAD_MS = 12;
+const AHEAD_MS = 12, AHEAD_SLOW = 40;
 /** How long a picture may spend on chunks that grow again, in milliseconds. */
 const AGAIN_MS = 3;
 const FALL_SECONDS = 0.9;
@@ -818,7 +818,7 @@ export class ForestView implements LandView {
       if (!now && performance.now() >= grown) break;
       this.work(chunk ?? this.grow(cx, cz), now ? Infinity : grown);
     }
-    const until = performance.now() + AHEAD_MS;
+    const until = performance.now() + Math.max(AHEAD_MS, Math.min(AHEAD_SLOW, look.elapsed * 300)); // like above: few pictures, so more in each
     if (!missing.some(m => m.far <= 0)) for (const { cx, cz } of soon) { this.work(this.chunks.get(this.key(cx, cz)) ?? this.grow(cx, cz), until); if (performance.now() > until) break; }
     if (this.chunks.size > needed.size + 60) for (const [key, chunk] of this.chunks) if (!needed.has(key)) this.drop(chunk);
 

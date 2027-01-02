@@ -8,6 +8,8 @@ import { fitting } from './features/bag';
 import { isEachOwn } from './cave';
 import { isKeyOnOwn, isOnOwn } from './features/guide-steps';
 import { needsPlanter } from './features/farming';
+import { inCombat, NOT_BUILDING } from './features/in-combat';
+import { BUILDS } from './features/placing';
 import { leave } from './features/storage';
 import type { GoneId } from './gone-items';
 import { isHigherThread, savedThreads, threadNote, threadOf, TOP_THREAD, type ThreadId } from './golden-thread';
@@ -375,6 +377,7 @@ export class Adventure {
         if (Math.hypot(x - player.x, z - player.z) > USE_REACH + USE_SLACK) { this.say(player, 'That’s too far away. Walk closer.'); return; }
         if (this.land.bathes(player)) { this.say(player, 'Not while you are in the water.'); return; }
         if (player.story) { this.say(player, 'That only goes on the ground floor. Furniture can stand up here.'); return; }
+        if (BUILDS.has(item) && inCombat(this, player)) { this.say(player, `${NOT_BUILDING}.`); return; }
         if (needsPlanter(item, this.gear) && !this.land.reaches(player, { x, z })) { this.say(player, 'You can’t reach it through a wall.'); return; }
         const users = this.features.filter(f => f.useItem?.[item]);
         for (const feature of users) this.guarded(feature, `useItem ${item}`, () => feature.useItem![item]!(this, player, { x, z }, way));

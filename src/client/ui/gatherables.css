@@ -1,0 +1,18 @@
+/* See gatherables.ts: a card for everything that you can gather or grow, and a shape for what you never had. */
+#hud#hud #bag .professions .gathers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; margin: 0; padding: 0; list-style: none; }
+#hud#hud #bag .professions .gathers li { display: flex; align-items: center; gap: .75rem; min-width: 0; min-height: 4.3rem; box-sizing: border-box; padding: .45rem .7rem .45rem .5rem; border-radius: 1rem; background: var(--l-card, #fff8e6); color: var(--l-card-text, #1d1830); text-shadow: none; }
+#hud#hud #bag .professions .gathers .unknown { background: var(--l-box, rgb(20 60 75 / .5)); color: var(--paper); }
+#hud#hud #bag .professions .gathers .art { flex: none; display: grid; place-items: center; width: 3.3rem; height: 3.3rem; min-height: 0; margin: 0; padding: 0; border: 2px solid transparent; border-radius: .9rem; background: var(--l-art, #efe0ba); box-shadow: none; cursor: default; }
+#hud#hud #bag .professions .gathers .unknown .art { background: none; border: 2px dashed color-mix(in srgb, currentColor 30%, transparent); }
+#hud#hud #bag .professions .gathers :is(.art, .falls > *) img { position: static; display: block; width: 84%; height: 84%; object-fit: contain; }
+#hud#hud #bag .professions .gathers .shape img { filter: var(--l-shape, brightness(0)); opacity: .24; }
+#hud#hud #bag .professions .gathers button:hover { border-color: var(--l-ink, #1d1830); }
+#hud#hud #bag .professions .gathers li > div { flex: 1; min-width: 0; }
+#hud#hud #bag .professions .gathers b { display: block; font: 600 1.02rem/1.15 Fredoka, sans-serif; }
+#hud#hud #bag .professions .gathers small { display: flex; align-items: center; gap: .3rem; margin-top: .15rem; font: 700 .82rem/1.2 Nunito, sans-serif; color: var(--l-card-dim, #7a5130); }
+#hud#hud #bag .professions .gathers .unknown small { color: inherit; opacity: .8; }
+#hud#hud #bag .professions .gathers small :is(img, svg) { position: static; flex: none; display: block; width: 1.05rem; height: 1.05rem; object-fit: contain; }
+#hud#hud #bag .professions .gathers li:not(.unknown) .lacks { color: #a8461f; }
+#hud#hud #bag .professions .gathers .falls { flex: none; display: grid; grid-template-columns: repeat(3, 1.9rem); gap: .2rem; direction: rtl; }
+#hud#hud #bag .professions .gathers .falls > * { display: grid; place-items: center; box-sizing: border-box; width: 1.9rem; height: 1.9rem; min-height: 0; margin: 0; padding: 0; border: 2px solid transparent; border-radius: .55rem; background: var(--l-card-box, #efe0ba); box-shadow: none; cursor: default; }
+@container pane (max-width: 760px) { #hud#hud #bag .professions .gathers { grid-template-columns: minmax(0, 1fr); } }

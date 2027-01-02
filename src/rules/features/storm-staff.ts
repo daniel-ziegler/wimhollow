@@ -43,6 +43,8 @@ function inWay(who: Enemy, from: { x: number; z: number }, to: { x: number; z: n
   const { on, off } = alongLine(who.x - from.x, who.z - from.z, Math.atan2(to.x - from.x, to.z - from.z));
   return on > 0 && on < gap(from, to) && off < ('radius' in who ? who.radius : STORM.body);
 }
+/** What leaves a staff a moment after its owner began to swing it forward. */
+const soon = new WeakMap<Adventure, { player: Player; at: number; run: () => void }[]>();
 const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * twiceOf(piece.twice) * glowOf(adventure, player);
 
 const blast: Ability = {
@@ -51,36 +53,42 @@ const blast: Ability = {
   use(adventure, player, { dir, at }, piece) {
     const since = holdingIn(adventure).get(player), charge = since === undefined ? 0 : chargeOf(adventure.now - since);
     holdingIn(adventure).delete(player);
-    return special(adventure, player, dir, () => {
+    return special(adventure, player, dir, rest => {
+      tellTier(adventure, { t: 'throws', by: player.id, x: round(player.x), z: round(player.z), in: Math.round(rest) });
       const reach = STORM.reach * piece.bigger, sees = (who: { x: number; z: number }) => !covered(adventure, player, who);
       const damage = round((charge ? STORM.damage[0] + (STORM.damage[1] - STORM.damage[0]) * charge : STORM.quick) * might(adventure, player, piece)), stagger = STORM.stagger[0] + (STORM.stagger[1] - STORM.stagger[0]) * charge;
       const way = BOLTS[piece.element ?? 'none'];
-      if (way) { shoot(adventure, player, piece, way, dir, reach, damage, stagger, charge, at && gap(player, at)); return; }
-      const line = STORM.line[0] + (STORM.line[1] - STORM.line[0]) * charge;
-      // Whoever the mouse is on, or else the nearest on the way there, and beyond.
-      const inLine = () => enemiesNear(adventure, player, reach).find(who => { const { on, off } = alongLine(who.x - player.x, who.z - player.z, dir); return on > 0 && off < (at ? line : Math.max(line, on * STORM.wide)) && sees(who); });
-      const meant = at && gap(player, at) <= reach && enemiesNear(adventure, at, STORM.aim).find(sees) || inLine() || null;
-      // Whoever stands in front of that one is hit first.
-      const first = meant && (enemiesNear(adventure, player, reach).find(who => who !== meant && inWay(who, player, meant) && sees(who)) ?? meant), met: Enemy[] = first ? [first] : [], jumps = jumpsOf(charge);
-      while (met.length && met.length <= jumps) {
-        // To the nearest, and rather not back through one that it hit already.
-        const last = met.at(-1)!, all = enemiesNear(adventure, last, STORM.hop).filter(o => !met.includes(o)), next = all.find(o => !met.some(m => m !== last && inWay(m, last, o))) ?? all[0];
-        if (!next) break;
-        met.push(next);
-      }
-      // Into thin air it goes as far as it can.
-      let far = 0.4;
-      if (!first) while (far < reach && !adventure.land.stopsShot(player.x + Math.sin(dir) * (far + 0.1), player.z + Math.cos(dir) * (far + 0.1), 0.06)) far += 0.1;
-      const path = first ? met : [{ x: player.x + Math.sin(dir) * far, z: player.z + Math.cos(dir) * far }];
-      tellTier(adventure, { t: 'bolt', by: player.id, x: round(player.x), z: round(player.z), path: path.map(p => [round(p.x), round(p.z), 'kind' in p ? p.id : 0] as const), hits: !!first, power: round(charge) });
-      met.forEach((who, i) => {
-        const from = met[i - 1] ?? player, way = Math.atan2(who.x - from.x, who.z - from.z), each = round(damage * (i ? STORM.part : 1));
-        wield(adventure, player, who, way, { damage: each, stagger, push: charge * 3, ...(!charge && { still: true }) });
-        for (const heard of STRUCK) heard(adventure, { player, who, damage: each, dir: way, move: i ? 0 : LAST });
-      });
-      // The longer it was charged, the more Charges it leaves. The one of the hit itself comes last, at the end of this step.
-      if (SPIRIT.on) for (let more = Math.floor(charge * SPARKS.more + 1e-6); more > 0; more--) soak(adventure, player, ['lightning'], met.map(who => ({ who, damage: 0 })));
-      for (const heard of SWUNG) heard(adventure, { player, damage, dir, move: SPECIAL });
+      // A ball is told of right away, so that the browser can let it go in the very moment.
+      if (way && !way.pours) { shoot(adventure, player, piece, way, dir, reach, damage, stagger, charge, at && gap(player, at), rest); return; }
+      const goes = () => {
+        if (way) { shoot(adventure, player, piece, way, dir, reach, damage, stagger, charge); return; }
+        const line = STORM.line[0] + (STORM.line[1] - STORM.line[0]) * charge;
+        // Whoever the mouse is on, or else the nearest on the way there, and beyond.
+        const inLine = () => enemiesNear(adventure, player, reach).find(who => { const { on, off } = alongLine(who.x - player.x, who.z - player.z, dir); return on > 0 && off < (at ? line : Math.max(line, on * STORM.wide)) && sees(who); });
+        const meant = at && gap(player, at) <= reach && enemiesNear(adventure, at, STORM.aim).find(sees) || inLine() || null;
+        // Whoever stands in front of that one is hit first.
+        const first = meant && (enemiesNear(adventure, player, reach).find(who => who !== meant && inWay(who, player, meant) && sees(who)) ?? meant), met: Enemy[] = first ? [first] : [], jumps = jumpsOf(charge);
+        while (met.length && met.length <= jumps) {
+          // To the nearest, and rather not back through one that it hit already.
+          const last = met.at(-1)!, all = enemiesNear(adventure, last, STORM.hop).filter(o => !met.includes(o)), next = all.find(o => !met.some(m => m !== last && inWay(m, last, o))) ?? all[0];
+          if (!next) break;
+          met.push(next);
+        }
+        // Into thin air it goes as far as it can.
+        let far = 0.4;
+        if (!first) while (far < reach && !adventure.land.stopsShot(player.x + Math.sin(dir) * (far + 0.1), player.z + Math.cos(dir) * (far + 0.1), 0.06)) far += 0.1;
+        const path = first ? met : [{ x: player.x + Math.sin(dir) * far, z: player.z + Math.cos(dir) * far }];
+        tellTier(adventure, { t: 'bolt', by: player.id, x: round(player.x), z: round(player.z), path: path.map(p => [round(p.x), round(p.z), 'kind' in p ? p.id : 0] as const), hits: !!first, power: round(charge) });
+        met.forEach((who, i) => {
+          const from = met[i - 1] ?? player, way = Math.atan2(who.x - from.x, who.z - from.z), each = round(damage * (i ? STORM.part : 1));
+          wield(adventure, player, who, way, { damage: each, stagger, push: charge * 3, ...(!charge && { still: true }) });
+          for (const heard of STRUCK) heard(adventure, { player, who, damage: each, dir: way, move: i ? 0 : LAST });
+        });
+        // The longer it was charged, the more Charges it leaves. The one of the hit itself comes last, at the end of this step.
+        if (SPIRIT.on) for (let more = Math.floor(charge * SPARKS.more + 1e-6); more > 0; more--) soak(adventure, player, ['lightning'], met.map(who => ({ who, damage: 0 })));
+        for (const heard of SWUNG) heard(adventure, { player, damage, dir, move: SPECIAL });
+      };
+      (soon.get(adventure) ?? soon.set(adventure, []).get(adventure)!).push({ player, at: adventure.now + rest, run: goes });
     });
   },
 };
@@ -95,7 +103,7 @@ SWUNG.push((adventure, { player, move }) => {
 
 export const storm: Feature = {
   gear: true,
-  left(adventure, player) { holdingIn(adventure).delete(player); clearBolts(adventure, player); },
+  left(adventure, player) { holdingIn(adventure).delete(player); clearBolts(adventure, player); soon.set(adventure, (soon.get(adventure) ?? []).filter(s => s.player !== player)); },
   /** They began to hold the button, or gave it up. cut: that ended a swing. Letting go of it is the press itself, see `blast`. */
   ask(adventure, player, { hold, cut }) {
     if (hold === false) letGo(adventure, player);
@@ -105,6 +113,8 @@ export const storm: Feature = {
     tellTier(adventure, { t: 'charge', by: player.id, x: round(player.x), z: round(player.z), on: true });
   },
   step(adventure) {
+    const due = soon.get(adventure);
+    if (due?.length) { soon.set(adventure, due.filter(s => s.at > adventure.now)); for (const { player, at, run } of due) if (at <= adventure.now && !isDown(adventure, player)) run(); }
     stepBolts(adventure);
     for (const player of [...holdingIn(adventure).keys()]) if (isDown(adventure, player) || weaponOf(wornBy(adventure, player)) !== 'storm_staff') letGo(adventure, player);
   },

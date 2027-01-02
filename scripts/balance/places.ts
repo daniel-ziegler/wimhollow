@@ -50,7 +50,7 @@ const PLANS: { readonly [I in GameIsle]: readonly Goal[] } = {
   beds: [{ go: [2, -16] }, { go: [6.4, -6.4] }, { go: [-6, 1] }, { go: [-8.6, 8.4] }, { go: [6, 12.6] }, { go: [-4, 19.6] }, { clear: true }, { open: [2.6, 21.4] }],
   shields: [{ go: [0, -13] }, { clear: true }, { open: [0, 12.8] }],
   well: [{ go: [0, -8] }, { clear: true }, { hold: [0, 0] }, { clear: true }, { open: [0, -2.6] }],
-  brothers: [{ go: [0, -12] }, { clear: true }, { open: [0, 16.4] }],
+  brothers: [{ go: [0, -12] }, { clear: true }, { open: [0, 16.4] }], twins: [{ go: [0, -12] }, { clear: true }, { open: [0, 16.4] }],
   court: [{ go: [0, -13.4] }, { go: [0, -6] }, { go: [0, -1] }, { go: [-14, 3.4] }, { go: [0, 0] }, { go: [14, 3.4] }, { go: [0, 6] }, { go: [0, 15] }, { clear: true }, { open: [2.6, 20] }],
 };
 /** The next step of the shortest way on a grid of half tiles, or null when there is none. */
