@@ -11,7 +11,9 @@ import { chestsBeside, ghostPace } from '../src/rules/features/ghost-cook';
 import { contents, putIn } from '../src/rules/features/storage';
 import { seasonsIn, spiceOn } from '../src/rules/features/seasoned';
 import { givenBack } from '../src/rules/features/given-back';
-import type { Items } from '../src/rules/items';
+import { ITEM_IDS, itemInfo, type Items } from '../src/rules/items';
+import { isPatch } from '../src/rules/patchwork';
+import { roomOf } from '../src/rules/features/bag';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { beside, STATION } from '../src/rules/station';
@@ -44,6 +46,12 @@ it('keeps its step when somebody packs it up and puts it down', () => {
   s.adventure.give(s.ada, { cooking_fire: 1 });
   s.adventure.receive(s.ada, { t: 'useItem', item: 'cooking_fire', ...SPOT } as never);
   expect([s.fire()?.state.step, s.bag()]).toEqual([4, { cooking_fire: 1 }]);
+});
+it('stays where it is while an inventory is full, as people thought that it was gone', () => {
+  const s = at(4, {}), other = ITEM_IDS.filter(id => id !== 'cooking_fire' && !isPatch(id) && itemInfo(id).wear === undefined);
+  for (const id of other) if (roomOf(s.adventure, s.ada, 'cooking_fire') > 0) s.adventure.give(s.ada, { [id]: 1 });
+  s.send('placing', { remove: s.fire().id });
+  expect([s.fire()?.state.step, s.bag().cooking_fire]).toEqual([4, undefined]);
 });
 it('gives everything back for a mix that gives nothing, the spice too, and when the cook leaves', () => {
   const bag = { dewberry: 1, glowcap: 1, starberry: 1, bellsquash: 1 }, s = at(3, bag);
