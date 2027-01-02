@@ -20,7 +20,7 @@ export function nextLine(craft: Craft): string {
   const level = levelAt(craft, learned[craft]), next = FROM[craft][level], at = level + 1;
   if (!next) return 'What your levels give you';
   const pick = pickAt(craft, at);
-  return `Level ${at} in ${Math.ceil(next - learned[craft])} points${pick ? `: ${pick}` : ''}`;
+  return `Level ${at} in ${Math.ceil(next - learned[craft])} XP${pick ? `: ${pick}` : ''}`;
 }
 /** What you picked, by name. */
 export const pickedLines = (craft: Craft): string => KNACK_IDS.filter(id => KNACKS[id].craft === craft && hasKnack(id)).map(id => `<p class="fx"><i class="dot"></i><span>${pickText(id)}</span></p>`).join('');

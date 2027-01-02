@@ -1,0 +1,58 @@
+/* See level-path.ts. Every level is the same round sign on one line. One with something to pick has a second ring. */
+#hud#hud #bag .professions .node { display: grid; place-items: center; flex: none; box-sizing: border-box; width: var(--node); height: var(--node); border: 3px solid var(--l-ink, #1d1830); border-radius: 50%; background: var(--l-card, #fff8e6); color: var(--l-card-text, #1d1830); font: 600 calc(var(--node) * .48)/1 Fredoka, sans-serif; text-shadow: none; }
+#hud#hud #bag .professions .got .node, #hud#hud #bag .professions .node.got { background: var(--l-fill, #ffdf86); color: #fff; }
+
+#hud#hud #bag .professions .level-bar { --node: 3.4rem; position: relative; display: flex; align-items: center; width: 100%; height: auto; min-height: 0; margin: .9rem 0 0; padding: 0; border: 0; background: none; box-shadow: none; cursor: default; }
+#hud#hud #bag .professions .level-bar .node { position: relative; z-index: 1; }
+#hud#hud #bag .professions .level-bar > span { position: relative; flex: 1; height: 1.7rem; margin: 0 -4px; box-sizing: border-box; border: 3px solid var(--l-ink, #1d1830); background: var(--l-fill-under, #573b2c); overflow: hidden; }
+#hud#hud #bag .professions .level-bar.top > span { margin-right: 0; border-radius: 0 1rem 1rem 0; }
+#hud#hud #bag .professions .level-bar u { position: absolute; inset: 0 auto 0 0; background: var(--l-fill, #ffdf86); transition: width .3s; }
+#hud#hud #bag .professions .level-bar em { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--l-ink, #1d1830); font: 800 1rem/1 Nunito, sans-serif; text-shadow: none; }
+#hud#hud #bag .professions .level-bar:hover > span { background: var(--l-button, #e5cea8); }
+#hud#hud #bag .professions .gain { margin: .1rem 0 0; text-align: center; font: 700 .92rem/1.3 Nunito, sans-serif; color: var(--t3); }
+
+#hud#hud #bag .professions .steps { --node: 2.5rem; display: grid; gap: 0; margin: 1rem 0 0; list-style: none; color: var(--paper); text-shadow: none; }
+#hud#hud #bag .professions .steps li { position: relative; display: grid; grid-template-columns: var(--node) minmax(0, 1fr); align-items: center; gap: .9rem; padding: .35rem 0; }
+#hud#hud #bag .professions .steps li::before { content: ""; position: absolute; left: calc(var(--node) / 2 - .2rem); top: 0; bottom: 0; width: .4rem; background: color-mix(in srgb, var(--l-dim, #59b3a4) 45%, transparent); }
+#hud#hud #bag .professions .steps li.got::before { background: var(--l-fill, #ffdf86); }
+#hud#hud #bag .professions .steps li:first-child::before { top: 50%; }
+#hud#hud #bag .professions .steps li:last-child::before { bottom: 50%; }
+#hud#hud #bag .professions .steps .node { position: relative; z-index: 1; }
+#hud#hud #bag .professions .steps .pick-level .node { box-shadow: 0 0 0 2px var(--l-card, #fff8e6), 0 0 0 5px var(--l-fill, #ffdf86); }
+#hud#hud #bag .professions .steps li > div { min-width: 0; padding: .5rem .95rem .55rem; border-radius: 1rem; background: var(--l-box, rgb(20 60 75 / .5)); }
+#hud#hud #bag .professions .steps .next > div { background: var(--l-card, #fff8e6); color: var(--l-card-text, #1d1830); }
+#hud#hud #bag .professions .steps p { font: 600 1.1rem/1.25 Fredoka, sans-serif; }
+#hud#hud #bag .professions .steps p small { display: inline; font: inherit; opacity: .6; }
+#hud#hud #bag .professions .steps li > div > small { display: block; margin-top: .1rem; font: 700 .85rem/1.3 Nunito, sans-serif; opacity: .8; }
+#hud#hud #bag .professions .steps .to-pick { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .45rem; font: 800 .9rem/1.2 Nunito, sans-serif; }
+#hud#hud #bag .professions .steps .to-pick span { margin-right: .2rem; }
+#hud#hud #bag .professions .steps .to-pick button { display: flex; align-items: center; gap: .35rem; min-height: 2.2rem; margin: 0; padding: .1rem .75rem .1rem .35rem; border: 2px solid var(--l-card-rule, #cdb98d); border-radius: 1rem; background: var(--l-card, #fff8e6); color: var(--l-card-text, #1d1830); font: 600 .92rem/1 Fredoka, sans-serif; text-shadow: none; cursor: default; }
+#hud#hud #bag .professions .steps .next .to-pick button { background: var(--l-card-box, #efe0ba); }
+#hud#hud #bag .professions .steps .to-pick button:hover { border-color: var(--l-ink, #1d1830); }
+#hud#hud #bag .professions .steps .to-pick :is(img, i) { position: static; display: block; width: 1.7rem; height: 1.7rem; object-fit: contain; }
+
+.level-dots { display: flex; gap: .28em; margin: .45em 0 .5em; }
+.level-dots i { flex: none; width: .75em; height: .75em; box-sizing: border-box; border: 2px solid #7b573a; border-radius: 50%; background: #fdf6e8; }
+.level-dots .got { background: #d0953f; }
+.level-dots .pick-level { box-shadow: 0 0 0 2px #e6c27d; }
+
+#hud#hud #bag .professions .steps small > span { white-space: nowrap; }
+#hud#hud #bag .professions .steps small > span + span::before { content: "· "; }
+#hud#hud #bag .professions .first-house { margin-top: .8rem; }
+
+/* Three to pick from stand beside each other, with the picture on top. */
+@container pane (min-width: 761px) {
+  #hud#hud #bag .professions .picks > .many:has(> .pick:nth-of-type(3)):not(:has(> .pick:nth-of-type(4))) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #hud#hud #bag .professions .picks > .many:has(> .pick:nth-of-type(3)):not(:has(> .pick:nth-of-type(4))) .pick { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  #hud#hud #bag .professions .picks > .many:has(> .pick:nth-of-type(3)):not(:has(> .pick:nth-of-type(4))) .pick em { grid-column: 1; align-self: end; }
+}
+
+@container pane (max-width: 760px) {
+  #hud#hud #bag .professions .level-bar { --node: 2.9rem; }
+  #hud#hud #bag .professions .steps { --node: 2.2rem; }
+  #hud#hud #bag .professions .steps li { gap: .7rem; }
+  #hud#hud #bag .professions .steps .to-pick span { flex-basis: 100%; }
+  #hud#hud #bag .professions .picks > .many:has(> .pick:nth-of-type(3)):not(:has(> .pick:nth-of-type(4))) { grid-template-columns: minmax(0, 1fr); }
+  #hud#hud #bag .professions .steps small > span { display: block; }
+  #hud#hud #bag .professions .steps small > span + span::before { content: none; }
+}
