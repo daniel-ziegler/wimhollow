@@ -9,7 +9,7 @@ export function paintedBeside(land: LandName, pathed: boolean, squares: readonly
   if (__TRY__ || typeof OffscreenCanvas === 'undefined' || (navigator.hardwareConcurrency ?? 1) < 3) return Promise.resolve(null);
   return new Promise(done => {
     try {
-      const one = new Worker(new URL('./map-worker.ts', import.meta.url), { type: 'module' }), over = (made: Painted | null) => { one.terminate(); done(made); };
+      const one = new Worker(new URL('../../helper.ts', import.meta.url), { type: 'module', name: 'map' }), over = (made: Painted | null) => { one.terminate(); done(made); };
       one.onmessage = ({ data }: MessageEvent<Found | Painted | null>) => { if (data && 'hints' in data) found(data); else over(data); };
       working?.terminate(); working = one;
       one.onerror = () => over(null);
