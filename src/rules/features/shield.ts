@@ -17,10 +17,10 @@ export const lessBy = (armor: number) => armor / (100 + armor);
 /** The right click of a shield: it flies out, turns and comes back. far and wide: in tiles. fast: in tiles a second as it leaves the hand. From there it gets slower all the way to its far end. hangs: how long it hangs in the air there before it comes back, in milliseconds, and drifts: how many tiles it still creeps on meanwhile, slower and slower, so that it never looks stuck. gathers: how quickly it picks up speed again on its way back, in tiles a second for each second, and home: the most it gets to. back: this part of its damage on the way back. near: so close to the hand it is caught.
  * grudge: how many times the Grudge its damage makes, with what the shield has by itself (SHIELDS) and without patches. pulls: it takes everyone along on its way back, up to so many tiles in front of the hand, and 0 for one that doesn't. */
 export interface Throw { far: number; wide: number; fast: number; hangs: number; drifts: number; home: number; gathers: number; back: number; near: number; grudge: number; pulls: number }
-/** Nobody strikes while theirs is away, so what the moment at the far end costs comes back with a stronger way home. */
+/** Nobody strikes while theirs is away, so both ways are quick, and the moment at the far end makes a whole throw only 0.1 seconds longer than one without it was. */
 export const THROWS = {
-  silver_shield: { far: 7.5, wide: 0.95, fast: 34, hangs: 400, drifts: 0.6, home: 36, gathers: 160, back: 0.8, near: 0.55, grudge: 4, pulls: 1.3 },
-  acorn_shield: { far: 4.2, wide: 0.45, fast: 26, hangs: 400, drifts: 0.4, home: 30, gathers: 160, back: 1, near: 0.55, grudge: 4, pulls: 0 },
+  silver_shield: { far: 7.5, wide: 0.95, fast: 48, hangs: 400, drifts: 0.6, home: 40, gathers: 220, back: 0.5, near: 0.55, grudge: 4, pulls: 1.3 },
+  acorn_shield: { far: 4.2, wide: 0.45, fast: 38, hangs: 300, drifts: 0.4, home: 34, gathers: 220, back: 0.5, near: 0.55, grudge: 4, pulls: 0 },
 } satisfies { [I in ItemId]?: Throw };
 export type Thrown = keyof typeof THROWS;
 /** What the throw of a shield makes with patches on it. own: the Grudge of the piece. */
