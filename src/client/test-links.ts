@@ -1,10 +1,11 @@
 // Links that open the game right in the thing to test: ?test=knives. Each is a name for what could also stand in the address.
 // docs/guide/test-links.md says what can be asked for. Add a line here when a link is used more than once.
+import { ALPHA } from '../rules/alpha';
 import { FRESH } from './fresh';
 import { FIRST_BAG, FRESH_CRAFT } from './fresh-craft';
 
 const COMBAT = 'show=feel&foes=cub,imp*3,hive', CRAFT = 'world=yard&show=craft';
-export const TEST_LINKS: Readonly<Record<string, string>> = {
+export const TEST_LINKS: Readonly<Record<string, string>> = ALPHA ? {} : {
   // Everything about combat is on this one page. Its lines, such as ?test=spear, are in fresh.ts.
   ...Object.fromEntries(FRESH.map(({ id, at }) => [id, `${COMBAT}&about=${id}${at ? `&at=${at}` : ''}`])),
   // The new versions of enemies one after the other, and links from when they came in batches.

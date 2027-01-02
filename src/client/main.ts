@@ -94,6 +94,7 @@ import { hasWaystones } from '../rules/waystones';
 import { cairnsEarly } from './view/features/cairns';
 import { landingOn } from '../rules/waterfall';
 import { breath, Loading } from './ui/loading';
+import { fetchFurniture } from './ui/furniture-pictures';
 import { showUpdate } from './ui/updated';
 import { world as opening } from './ui/start-button';
 import { Waking } from './ui/waking';
@@ -582,6 +583,7 @@ function reveal() {
   liftPicture();
   // A page made for trying is one file, without the songs.
   if (!TRY) { music.where = now => (game.me ? bossSong(game.position) ?? regionAt(game.land, game.position.x, game.position.z, now) : now ?? 'start'); music.begin(); }
+  if (!APART) setTimeout(fetchFurniture, 20_000);
   const reset = resetNotice();
   if (reset) hud.notice(reset);
   if (TRY ? query.get('show') === 'updated' : wasUpdated()) showUpdate();

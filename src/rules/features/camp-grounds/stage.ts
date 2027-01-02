@@ -5,7 +5,7 @@ import type { Adventure } from '../../adventure';
 import { campAt, capsOf, localTo, onSite, type CampSite } from '../../camps-land';
 import { nextNight } from '../../daytime';
 import { deckMiddle, GROUNDS, type At, type GameIsle } from '../../isles-land';
-import { shieldSlot, type ItemId, type Items } from '../../items';
+import { type ItemId, type Items } from '../../items';
 import { far } from '../../numbers';
 import type { LandmarkLook, Thing } from '../../things';
 import type { Player } from '../../world';
@@ -17,8 +17,7 @@ import type { Imp } from '../imps';
 import { fullHealth, kindOf, type ImpKind } from '../kinds';
 import { ease, FULL } from '../kinds/dread';
 import { fitTo, fitWithout, peopleIn } from '../kinds/for-few';
-import { wornBy } from '../gear';
-import { isMending } from '../healing';
+import { helpersIn } from '../helpers';
 import { lastsAt } from '../kinds/lasting';
 import { FEW_PEOPLE, type Few } from './few-people';
 import { treasureIn } from './treasures';
@@ -238,9 +237,7 @@ export class Stage {
   /** How many of the two are around: somebody with a shield, and somebody with a weapon that heals friends. Like `people`, it stays so for as long as anybody fights here. */
   private helpers = 2;
   private countHelpers() {
-    let shield = 0, heals = 0;
-    for (const p of this.adventure.players.values()) if (far(p, this.site) < ALONE) { const worn = wornBy(this.adventure, p); if (shieldSlot(worn)) shield = 1; if (worn.weapon && isMending(worn.weapon)) heals = 1; }
-    this.helpers = shield + heals;
+    this.helpers = helpersIn(this.adventure, [...this.adventure.players.values()].filter(p => far(p, this.site) < ALONE));
   }
   /** Who dropped out of the game while they were in this camp, by their key, and when. */
   private readonly away = new Map<string, number>();

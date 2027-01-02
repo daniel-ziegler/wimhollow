@@ -41,8 +41,9 @@ float standsOn(vec2 p) { float disc = onDisc(p); if (disc > 0.) return disc; flo
 /** In thousandths of a tile from 12 below. */
 let high: Uint16Array<ArrayBuffer> | null = null, snow: Uint8Array | null = null, asked: Promise<void> | undefined;
 
+/** Over a megabyte, which would otherwise hold up what the beginning shows. Where somebody begins up there, the loading screen waits for it (`missing` in mountain.ts). */
 async function load() {
-  const { wide, deep } = grid, data = await (await fetch(isClimb() ? climbPicture : picture)).blob(), image = await createImageBitmap(data, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const { wide, deep } = grid, data = await (await fetch(isClimb() ? climbPicture : picture, { priority: 'low' })).blob(), image = await createImageBitmap(data, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const canvas = new OffscreenCanvas(wide, deep * 2), pen = canvas.getContext('2d', { willReadFrequently: true })!, n = wide * deep;
   pen.drawImage(image, 0, 0); image.close();
   const dots = pen.getImageData(0, 0, wide, deep * 2).data, y = new Uint16Array(n), white = new Uint8Array(n);

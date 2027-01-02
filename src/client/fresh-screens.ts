@@ -1,5 +1,6 @@
 // The list for windows and menus (/?test=screens): every window of the interface once, opened in the state that it is about. It works like fresh-rest.ts: the same bar, comments and answers, and `npm run lab:opens -- --parts screens` tries them all.
 // `open=` in the address begins with a window open, and `pick=` chooses a recipe in it (ui/opens-window.ts). Each line says what to look at first, and each stands here as long as somebody could want to look at it.
+import { ALPHA } from '../rules/alpha';
 import type { FreshRest } from './fresh-rest';
 import { asked } from './quiet';
 
@@ -8,7 +9,7 @@ const BAG = 'branch*24,stone*12,reed*12,thistle_tuft*6,glow_gem*8,amber*4,glowca
 const WORN = 'wear=moonsliver,leather_boots,yellow_pendant';
 const screen = (id: string, name: string, opens: string, line: string, about: string, more: Partial<FreshRest> = {}): FreshRest & { opens: string } => ({ id: `screen-${id}`, by: 'Tobias', where: 'lab', task: '6jigW', name, line, about, opens, ...more });
 
-export const FRESH_SCREENS: readonly (FreshRest & { opens: string })[] = asked([
+export const FRESH_SCREENS: readonly (FreshRest & { opens: string })[] = asked(ALPHA ? [] : [
   screen('craft', 'The Craft button sews what you make', `test=screens-craft&${WORN}&bag=branch*60,stone*40,reed*20,pale_silk*12,thistle_tuft*12,glow_gem*12,amber*6&put=workbench&open=use&pick=pail`, 'Turn your sound on and press Craft. Then press it quickly a few times, and once with “All”.', 'Before, the button did nothing at all when you pressed it. Now it goes in under your finger, what the recipe takes hops into it, a needle sews around its edge, and the finished thing pops out on a piece of cloth. Quick presses make it shorter and all of them count. Useful to hear: does the press feel good, is it still nice after the tenth time, and is any sound wrong?', { task: 'XBWkw' }),
   screen('hover', 'Every button answers to the mouse', `test=screens-hover&${WORN}&bag=${BAG}&put=workbench&open=use&pick=pail`, 'Move your mouse over Patchwork and Crafting at the top of the window.', 'The dotted line on the tabs is gone. They only glow and grow very slightly. All other buttons stayed as you liked them. Useful to hear: is the growth right, or still too much or too little?', { round: 2, task: '72oN2' }),
   screen('sizes', 'Every window can be resized', 'stage=last-maps', 'Drag Burlwick’s shop by any edge or corner, and move it by its top. Close it and open it again: it keeps its size.', 'All the other windows do the same: people you talk to, shops, cooking, furniture, the menu. Phones keep their full screens.'),
