@@ -1,4 +1,5 @@
 // What you press to cut wood: a click, a tap or E at a tree in reach, when the light is on the gold.
+import { onForget } from '../../firsts';
 import { axeFor, cuts, nameOf, type Tree } from '../../../rules/chopping';
 import { itemInfo } from '../../../rules/items';
 import { wand } from '../../building';
@@ -22,6 +23,7 @@ export const chopping: StartScreen = app => {
   const { game } = app, trees = choppingOf(game), fight = fightOf(game), panel = new Panel(), canvas = document.getElementById('view')!;
   document.getElementById('hud')!.append(panel.root);
   let good = learned(), told = -Infinity, key = false;
+  onForget(() => { good = 0; });
   const danger = () => { const { x, z } = game.position, angry = fight.nearest(x, z, ANGRY, true); return fight.isDown || angry !== null && !(angry === fight.boss && fight.boss.resting) || fight.nearest(x, z, IN_REACH) !== null; };
   const held = () => { if (performance.now() - told < 6000) return; told = performance.now(); app.say('The brambles hold this tree. Open the way first.'); };
   /** Stands for the button over a tree while the light swings there, because it would hide the light. */

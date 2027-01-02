@@ -32,6 +32,7 @@ import { COOK } from '../view/mushroom-cook';
 import { crows } from '../view/features/crow';
 import { talkIn } from '../folk';
 import type { BossKind } from '../../rules/features/bosses';
+import { MOST_LEVEL } from '../../rules/features/levels';
 import type { Shape } from './line';
 import { hands } from '../hands';
 
@@ -126,6 +127,8 @@ export class Around {
     }
     const { boss } = fight, toad = boss && links.sceneOf(boss.name === 'wartlock' ? 'toad' : 'bosses');
     if (boss && toad && near(boss)) out.push({ key: 'foe boss', side: 'foe', id: 0, boss: true, x: boss.x, z: boss.z, tall: 2.6, wide: Math.max(1, boss.radius), low: 0, shape: { figure: toad.group }, tell: () => ({ name: BOSSES[boss.name], what: 'Boss', text: 'A big fight. Better bring friends.', health: null, item: null, has: null }) });
+    const { roams } = fight, old = roams && links.sceneOf('bosses');
+    if (roams && old && near(roams)) out.push({ key: 'folk brightbeard', side: 'folk', id: 0, x: roams.x, z: roams.z, tall: 2.6, wide: 0.8, low: 0, shape: { figure: old.group }, tell: () => ({ name: 'Brightbeard', what: 'Spirit', text: `Looks for somebody strong enough to fight: level ${MOST_LEVEL}, with the Tollstorm beaten.`, health: null, item: null, has: null }) });
     for (const person of game.people.values()) {
       if (person.id === game.you || !near(person.shown)) continue;
       const { x, z } = person.shown;

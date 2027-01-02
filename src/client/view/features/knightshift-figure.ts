@@ -7,6 +7,7 @@ import { slump, type Crown } from './boss-stunned';
 import { WATCH } from '../../../rules/features/bosses/knightshift';
 import { BOSS } from '../../../rules/features/bosses';
 import { GUARD } from '../../../rules/features/bosses/alike';
+import { ROAMS, type RoamNews } from '../../../rules/features/bosses/roams';
 import { flowing, HairSwing, lookedAt, type Flowing } from '../flowing';
 import { BIG_BOSS, legible } from '../../legible';
 import { gleamsBy, ofLight, ofMan, Rising } from '../spirit-light';
@@ -47,6 +48,8 @@ export class KnightshiftFigure extends BossFigure {
   /** His right and his left side, each with all that turns into light together. */
   private readonly armTurns: Turning[][] = [[], []]; private readonly legTurns: Turning[][] = [[], []];
   private readonly hammer = this.joint(this.chest); private readonly sword = this.joint(this.chest); private readonly spear = this.joint(this.chest); private readonly shield = this.joint(this.chest); private readonly bow = this.joint(this.chest); private readonly strings = [0, 1].map(() => this.joint(this.bow)); private readonly arrow = this.joint(this.bow);
+  /** The finger that he points with, and how long he has done what he does before a fight (bosses/roams.ts). */
+  private readonly finger: Turning; private told: { does: string; age: number } = { does: '', age: 0 };
   private rising: Rising | null = null; private readonly flows = new HairSwing(); private readonly lift = new THREE.Vector3(); private readonly palms = [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 1)];
   /** What hangs on him swings after him: to the side, and back. */
   private readonly grips = [new Steady(), new Steady()];
@@ -66,6 +69,7 @@ export class KnightshiftFigure extends BossFigure {
     this.flesh(this.hips, s.girdle); this.flesh(this.kilt, s.kilt); this.shining(this.tail, s.tail); this.body = turns(this.chest, [s.chest, s.chestLight]); this.shining(this.cracks, s.cracks);
     const skull = this.joint(this.head, [0, 0.14, 0.04]); skull.scale.setScalar(1.06); this.flesh(skull, s.face, false); this.hair = s.hair.map(h => { const f = flowing(h); skull.add(f); return f; });
     this.legs = [0, 1].map(() => limb(this.whole, LEG)); this.feet = [0, 1].map(() => this.joint(this.whole)); this.arms = [0, 1].map(() => limb(this.chest, ARM)); this.fists = [0, 1].map(() => this.joint(this.chest));
+    this.finger = turns(this.fists[0]!, s.finger);
     for (const i of [0, 1]) {
       this.armTurns[i]!.push(turns(this.arms[i]!.a, s.upper), turns(this.arms[i]!.b, s.fore), turns(this.fists[i]!, s.fists[i]!));
       this.legTurns[i]!.push(turns(this.legs[i]!.a, s.thigh), turns(this.legs[i]!.b, s.shin), turns(this.feet[i]!, s.foot));
@@ -141,7 +145,27 @@ export class KnightshiftFigure extends BossFigure {
       const back = 0.86 * over(age, began, at - 0.3) + 0.14 * over(age, at - 0.3, at - 0.08), hips = over(age, at - 0.18, at - 0.03), out = Math.min(1, Math.max(0, (age - at + 0.075) / 0.085)) ** 1.4, rest = over(age, at + 0.3, at + 0.62), pull = back * (1 - out), gone = out * (1 - rest * 0.7), s = Math.sign(from), further = out * over(age, at, at + 0.16) * (1 - rest);
       p = { ...p, high: -0.24 * back * (1 - hips) - 0.12 * hips, ahead: -0.26 * back * (1 - hips) + 0.42 * hips * (1 - rest * 0.7) + 0.12 * further, side: s * 0.14 * pull, lean: 0.06 * pull + 0.32 * gone + 0.06 * further, twist: s * (1.2 * back * (1 - hips * 0.4) * (1 - out) - 0.55 * gone - 0.4 * further), hip: -s * 0.42 * hips * (1 - out), bank: s * 0.12 * pull - s * 0.06 * gone, look: 0, nod: 0, lamp: [0.18 + s * 0.3 * pull - s * 0.2 * further, 0.1 + 0.14 * out, mix(0.2, 0.9, out)], yaw2: from * 1.45 * pull - s * 0.1 * gone - s * 0.5 * further, pitch2: Math.PI / 2 + 0.24 * pull - 0.14 * gone, roll2: 0, hand: [-0.36, 0.05, 0.05 + 0.3 * pull], right: [-0.26, 0, -0.42 + (s < 0 ? 0.84 * hips : 0)], left: [0.26, 0, 0.1 + (s > 0 ? 0.5 * hips : -0.3 * hips)], blown: 0.3 + 1.1 * gone }; quick = 24;
     };
-    if (act === 'rise' || act === 'home') {
+    // Out in the world, and with whoever is too weak for him: he runs up with his fist in the air, points at them, or throws his arms wide for somebody who isn't.
+    const roams = act === 'home' ? more.roams as RoamNews | undefined : undefined; let points = 0;
+    if (!roams) this.told.does = ''; else if (this.told.does !== roams.does || Math.abs(this.told.age - roams.age) > 0.5) this.told = { does: roams.does, age: roams.age }; else this.told.age += seconds;
+    const since = this.told.age, free: Partial<Pose> = { twist: p.twist * 0.4, hand: [-0.4, -0.14, 0.05 + Math.sin(step) * 0.28 * walk], lamp: [0.4, -0.14, 0.05 - Math.sin(step) * 0.28 * walk], bank: Math.sin(step) * 0.05 * walk, right: p.right, left: p.left, both: 0 };
+    if (roams) {
+      const { points: POINTS, leaves: LEAVES } = ROAMS, { does } = roams;
+      if (does === 'runs') p = { ...p, ...free, lean: 0.3, nod: -0.2, hand: [-0.5 + Math.sin(time * 15) * 0.05, 0.9, 0.18 + Math.sin(time * 15) * 0.1], blown: 1.1 };
+      else if (does === 'points') {
+        // His finger comes up from far behind him, and he jabs with it at every other word. Then he waves them off.
+        const back = over(since, 0, 0.16), out = over(since, 0.18, 0.34), ends = over(since, POINTS - 0.75, POINTS - 0.45), jabs = Math.max(0, Math.sin((since - 0.34) * 8.5)) ** 2 * over(since, 0.5, 0.7) * (1 - over(since, 2.1, 2.4)), waves = over(since, 2.5, 2.7) * (1 - ends) * Math.sin(since * 13), shows = out * (1 - over(since, 2.45, 2.65));
+        points = shows;
+        p = { ...p, ...free, high: -0.05 * out * (1 - ends), ahead: -0.1 * back * (1 - out) + (0.12 + 0.07 * jabs) * shows, lean: -0.14 * back * (1 - out) + (0.24 + 0.08 * jabs) * shows - 0.08 * (out - shows), twist: mix(-0.5 * back * (1 - out), 0.3, shows), nod: -0.16 * shows - 0.12 * jabs, look: -0.1 * shows + 0.16 * waves,
+          hand: [mix(mix(-0.5, -0.3, out), -0.44 + 0.2 * waves, out - shows), mix(mix(0.3 * back, 0.72, out), 0.78, out - shows), mix(-0.25 * back, 0.72 + 0.16 * jabs, out) - 0.3 * (out - shows)], lamp: [0.46, -0.2, 0.02], right: [-0.26, 0, -0.2 - 0.06 * out], left: [0.24, 0, 0.2 + 0.16 * shows], blown: 0.25 + 0.5 * out };
+      } else if (does === 'dares') {
+        // At last: arms wide and his head back with laughter, then his finger toward his yard, and he crouches and is gone.
+        const wide = over(since, 0.05, 0.3) * (1 - over(since, 2, 2.35)), laughs = Math.sin(time * 19) * wide, low = over(since, LEAVES - 0.5, LEAVES - 0.1); points = over(since, 2.55, 2.8) * (1 - low);
+        p = { ...p, ...free, high: 0.1 * wide + 0.035 * laughs - 0.36 * low, lean: -0.24 * wide + 0.03 * laughs + 0.14 * points + 0.3 * low, twist: 0.3 * points, nod: -0.34 * wide + 0.04 * laughs - 0.1 * points, look: 0, hand: [mix(mix(-0.4, -0.78, wide), -0.3, points), mix(mix(-0.1, 0.72, wide), 0.7, points), mix(mix(0.05, 0.12, wide), 0.8, points)], lamp: [mix(0.42, 0.78, wide), mix(-0.14, 0.72, wide), 0.1], right: [-0.28, 0, -0.16], left: [0.28, 0, 0.2], blown: 0.3 + 0.9 * wide + 0.8 * low };
+      } else if (does === 'looks') p = { ...p, ...free, look: Math.sin(since * 1.9) * 0.75, nod: -0.06, twist: Math.sin(since * 1.9) * 0.16, lamp: [0.34, -0.16, 0.12] };
+      else p = { ...p, ...free };
+      key = `roams ${does}`; quick = does === 'points' || does === 'dares' ? 26 : 12;
+    } else if (act === 'rise' || act === 'home') {
       // He stands with his head down, looks up, throws his arms wide, and draws his weapon.
       const up = act === 'home' ? 0 : over(age, 0.45, 0.85), wide = act === 'home' ? 0 : over(age, 0.55, 0.9) * (1 - over(age, 1.1, 1.5));
       p = { ...p, nod: 0.6 * (1 - up) - 0.25 * wide, lean: 0.16 * (1 - up) - 0.16 * wide, look: 0, hand: [mix(p.hand[0], -0.78, wide), mix(p.hand[1], 0.6, wide), p.hand[2]], lamp: [mix(p.lamp[0], 0.78, wide), mix(p.lamp[1], 0.6, wide), p.lamp[2]] };
@@ -255,6 +279,7 @@ export class KnightshiftFigure extends BossFigure {
     // ---- What of him is light by now ----
     const says = (all: readonly Turning[], light: boolean, there = true) => { for (const t of all) { t.man.visible = there && !light; t.light.visible = there && light; } };
     says([this.body], looks > 2); this.cracks.visible = looks === 2; this.kilt.visible = looks < 3; this.tail.visible = looks > 2; this.plates[1]!.visible = looks > 2;
+    says([this.finger], false, points > 0.3);
     for (const i of [0, 1]) { says(this.armTurns[i]!, looks > (i ? 1 : 2)); says(this.legTurns[i]!, looks > 1 && i === 1, looks < 3); }
     this.hair.forEach((h, i) => { h.visible = i === looks - 1; });
 
@@ -289,7 +314,7 @@ export class KnightshiftFigure extends BossFigure {
     const elbows = [bend(this.arms[0]!, from(-1), hand, v([-0.8, -0.5, -0.4]), seconds), bend(this.arms[1]!, from(1), left, v([0.8, -0.6, -0.4]), seconds)], upright = UP.clone().applyQuaternion(this.bow.quaternion);
     // Each fist closes around what it holds.
     this.fists.forEach((g, i) => {
-      const at = i ? left : hand, holds = i ? (n(27) > 0.5 ? along : leftHand && shown > 0.3 ? upright : null) : has('bow') ? (drawn > 0.04 ? upright : null) : more.weapon !== 'shield' && shown > 0.3 ? along : null, arm = at.clone().sub(elbows[i]!).normalize(), y = (holds ?? new THREE.Vector3(0, 0.75, 0.65)).clone().normalize(), palm = this.palms[i]!;
+      const at = i ? left : hand, holds = !i && points > 0.05 ? UP : i ? (n(27) > 0.5 ? along : leftHand && shown > 0.3 ? upright : null) : has('bow') ? (drawn > 0.04 ? upright : null) : more.weapon !== 'shield' && shown > 0.3 ? along : null, arm = at.clone().sub(elbows[i]!).normalize(), y = (holds ?? new THREE.Vector3(0, 0.75, 0.65)).clone().normalize(), palm = this.palms[i]!;
       // When his arm points along it, his hand stays as it was.
       const z = arm.addScaledVector(palm, 0.25); z.addScaledVector(y, -z.dot(y)); if (z.lengthSq() < 0.001) z.set(0, 0, 1).addScaledVector(y, -y.z); z.normalize(); palm.copy(z);
       g.position.copy(at); this.grips[i]!.to(g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z)), seconds);
