@@ -63,6 +63,8 @@ import { STEED_PRICE } from '../steed';
 import { nearlyBeaten } from './toad';
 import { traderSpot } from './trader';
 import { wim } from './wim';
+import { hasWaystones, isWaystoneId, stoneFor } from '../waystones';
+import { pass } from './waystones-passed';
 
 type Spot = { x: number; z: number };
 type Win = BossKind | 'wartlock';
@@ -424,6 +426,9 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   const spot = asked ? besideSign(asked) : stage.at?.(adventure);
   if (stage.shrine) { const { x, z } = land.nearestFree(stage.shrine().x, stage.shrine().z); adventure.clearGround(x, z); adventure.add('shrine', x, z, { name: `stage:${id}` }); }
   if (spot) { const free = land.nearestFree(spot.x, spot.z); adventure.clearGround(free.x, free.z); adventure.moveTo(player, free.x, free.z); if (land.map.mountain && mountainOf(land.map).isBeyond(free.x, free.z)) clearMist(adventure); }
+  // Whoever tries a stage falls back to the waystone of its area, as if they had come there on foot.
+  const stone = hasWaystones(land.map) ? stoneFor(land, player)?.state.stone : null;
+  if (isWaystoneId(stone)) pass(adventure, player, stone);
   if (id === 'mount-garden') stageGarden(adventure, player);
   if (id === 'house' || id === 'large-house') stageHouse(adventure, player, id === 'large-house');
   wait(500);

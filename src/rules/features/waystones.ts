@@ -1,4 +1,4 @@
-// The waystones: they stand near each boss and in each area, and whoever falls there wakes up beside them (`wakesAt` in revive.ts). Where they are and what they cost is in rules/waystones.ts.
+// The waystones: they stand near each boss and in each area, and whoever falls there wakes up beside them, if they have run past them before (waystones-passed.ts, `wakesAt` in revive.ts). Where they are and what they cost is in rules/waystones.ts.
 // Someone knows one (`lit`) once they are near it or fight the boss beside it. Ondalo sells each person those that they know, and then a click on it on the map takes them there.
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
@@ -15,14 +15,15 @@ import { besideStone } from './revive';
 import { bring } from './riding';
 import { besideTrader } from './trader';
 import { clearViews, waystoneGround } from './views';
+import { pass, passedBy } from './waystones-passed';
 
-/** To one person: which they know, which they have bought, and whether Ondalo has those on the mountain yet, and whether it told them how its own takes them back. `went`: they have just been taken to one. `stays`: they asked for that and can't go now. */
-export type WaystoneNews = { lit: WaystoneId[]; bought: WaystoneId[]; mountain: boolean; told: boolean } | { stays: true } | Travels;
+/** To one person: which they know, which they have bought, which they have run past, so that they can wake up there, and whether Ondalo has those on the mountain yet, and whether it told them how its own takes them back. `went`: they have just been taken to one. `stays`: they asked for that and can't go now. */
+export type WaystoneNews = { lit: WaystoneId[]; bought: WaystoneId[]; passed: WaystoneId[]; mountain: boolean; told: boolean } | { stays: true } | Travels;
 /** To everyone: who dissolves on the way to one, and who comes together again beside it. */
 export interface Travels { who: number; now: 'leaves' | 'arrives' }
 
-/** In tiles: from how near people know one, how far from a boss people are in its fight, and how far around its place one looks for room. */
-const NEAR = 6, FIGHTS = 20, ROOM = 14;
+/** In tiles: from how near people know one, from how near they have run past it, how far from a boss people are in its fight, and how far around its place one looks for room. */
+const NEAR = 6, PASSES = 9, FIGHTS = 20, ROOM = 14;
 /** One that stands this far from its place, in tiles, is put there again when a world opens, or as close as there is room. */
 const MOVED = 1;
 /** How long they take to dissolve, and to come together again, in milliseconds. They can't walk meanwhile. */
@@ -51,7 +52,7 @@ function mineOf(adventure: Adventure, player: Player): Mine {
 }
 function tell(adventure: Adventure, player: Player) {
   const mine = mineOf(adventure, player);
-  adventure.news('waystones', { lit: [...mine.lit], bought: WAYSTONE_IDS.filter(id => canGo(mine, id)), mountain: worldOf(adventure).mountain, told: adventure.recall(toldOf(adventure.key(player))) === true } satisfies WaystoneNews, player);
+  adventure.news('waystones', { lit: [...mine.lit], bought: WAYSTONE_IDS.filter(id => canGo(mine, id)), passed: [...passedBy(adventure, player)], mountain: worldOf(adventure).mountain, told: adventure.recall(toldOf(adventure.key(player))) === true } satisfies WaystoneNews, player);
 }
 function save(adventure: Adventure, player: Player, id: WaystoneId) {
   const { lit, bought } = mineOf(adventure, player);
@@ -155,9 +156,10 @@ export const waystones: Feature = {
     for (const player of adventure.players.values()) {
       if (isDown(adventure, player)) continue;
       for (const stone of stones) if (far(stone, player) < NEAR && isWaystoneId(stone.state.stone)) light(adventure, player, stone.state.stone);
+      for (const stone of stones) if (far(stone, player) < PASSES && isWaystoneId(stone.state.stone) && pass(adventure, player, stone.state.stone)) tell(adventure, player);
       if (besideTrader(adventure, player)) light(adventure, player, 'beach');
       const boss = minds.find(b => far(b, player) < FIGHTS), stone = boss && stoneFor(adventure.land, boss)?.state.stone;
-      if (isWaystoneId(stone) && light(adventure, player, stone) && !isOnOwn(adventure, player)) adventure.say(player, 'There is a waystone nearby. If you fall, you wake up there.');
+      if (isWaystoneId(stone) && light(adventure, player, stone) && !isOnOwn(adventure, player)) adventure.say(player, passedBy(adventure, player).has(stone) ? 'There is a waystone nearby. If you fall, you wake up there.' : 'There is a waystone nearby. Run past it, and you wake up there if you fall.');
     }
   },
   seen: { waystone: (adventure, player, { state }) => (isWaystoneId(state.stone) && (waystoneOf(state.stone).free || canGo(mineOf(adventure, player), state.stone)) ? { ...state, powered: true } : state) },

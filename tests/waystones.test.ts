@@ -12,6 +12,7 @@ import type { Thing } from '../src/rules/things';
 import { standsWell, WAYSTONE_IDS, WAYSTONES, type WaystoneId } from '../src/rules/waystones';
 import { World } from '../src/rules/world';
 import { openBeachGate } from '../src/rules/features/beach-gate';
+import { pass } from '../src/rules/features/waystones-passed';
 import { waystones } from '../src/rules/features/waystones';
 import { reached } from './all-lands';
 
@@ -56,7 +57,15 @@ it('takes people only to waystones they have bought, and wakes them at the one o
 
   const falls = (x: number, z: number) => { run(9000); adventure.moveTo(you, x, z); drainPlayer(adventure, you, 1000); expect(isDown(adventure, you)).toBe(true); run(3000); };
   const wakes: [WaystoneId, number, number][] = [['hollow', 310, 279], ['storm', -190, -168], ['foot', -168, 7], ['foot', -230, -60], ['giants', 128, 480], ['beach', 38.7, 317.7], ['silk', 160, 118]];
+  // Only where they have run past themselves, and until then at the closest of those. Being powered doesn't count.
+  falls(stone('birches').x + 12, stone('birches').z); expect(near('hollow')).toBe(true);
+  falls(128, 480); expect(near('brook')).toBe(true);
+  for (const [id] of wakes) pass(adventure, you, id);
   for (const [id, x, z] of wakes) { falls(x, z); expect(near(id), id).toBe(true); }
+  run(9000); adventure.moveTo(you, stone('birches').x + 8, stone('birches').z); run(600); falls(stone('birches').x + 12, stone('birches').z); expect(near('birches')).toBe(true);
+  // Whoever played before this was written down keeps those that they had been near.
+  const passed = `waystones-passed:${adventure.key(you)}`; adventure.remember(passed, null);
+  adventure.joined(you); expect(adventure.recall(passed)).toEqual(expect.arrayContaining(['beach', 'hollow', 'birches'])); expect(adventure.recall(passed)).not.toContain('glow');
 
   // Even an enemy right beside the stone leaves whoever wakes there alone, and goes for them anywhere else.
   const sees = () => { const foe = [1, -1].map(n => spawnFoe(adventure, 'whirl', you.x + 3 * n, you.z)).find(f => f)!; run(3000); const { target } = foe; foe.state = 'dead'; return target; };
