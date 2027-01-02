@@ -27,6 +27,7 @@ export class Connection {
   private lastSent = 0;
   private lastCheck = 0;
   private stopped = false;
+  private resting = false;
   private openedAt: number | null = null;
   /** The server took us in. A friends' world that was asleep only starts once it knows who is there. */
   private inside = false;
@@ -66,6 +67,18 @@ export class Connection {
     });
   }
 
+  /** Goes out of the world until `again`, so that nothing happens to you there while you can't see it. Everything is saved, and the others hear that you are coming back. */
+  rest() {
+    if (this.stopped || this.resting) return;
+    this.resting = true;
+    clearTimeout(this.retry);
+    if (this.inside) this.send({ t: 'leave', back: true });
+    const old = this.socket;
+    this.socket = null; this.inside = false;
+    old?.close();
+  }
+  again() { if (!this.resting) return; this.resting = false; if (!this.stopped) this.open(); }
+
   stop() {
     this.stopped = true;
     clearInterval(this.watch);
@@ -78,7 +91,7 @@ export class Connection {
   }
 
   private wake = () => {
-    if (document.hidden || this.stopped) return;
+    if (document.hidden || this.stopped || this.resting) return;
     if (this.socket) this.check();
     else { clearTimeout(this.retry); this.open(); }
   };
@@ -140,7 +153,7 @@ export class Connection {
   private async reopen() {
     if (this.failures >= 3 && !this.friends && this.key === null) {
       const state = await status();
-      if (this.stopped || this.socket) return;
+      if (this.stopped || this.resting || this.socket) return;
       if (state === 'outside' || state === 'not-set-up') { this.end('outside'); return; }
     }
     this.open();

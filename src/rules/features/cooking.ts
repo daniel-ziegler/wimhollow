@@ -37,7 +37,7 @@ export type CookingNews =
   /** To someone who has the recipe book. read: they opened it just now, for the first time or again. */
   | { has: true; read?: 'first' | 'again' }
   /** To each person: what they have learned about cooking. level: the one that they have just reached. */
-  | { learned: number; level?: number }
+  | { learned: number; level?: number; found?: true }
   /** To whoever cooked. dish: null when the mix gave nothing. item: what went into the bag, the best of them, and how many in all. of: how many came out in each version. pair: two of them that do go together. */
   | { done: { fire: number; dish: DishId | null; item: ItemId | null; many: number; of: { readonly [V in Version]?: number }; season: Season | null; /** What came back out of the pot because of the cook's level. */ back: Items; first: boolean; /** What this person got for making it for the first time themselves, or 0. */ xp: number; pair: Plain[] | null } }
   /** To each person: the spices on the dishes in their bag. */
@@ -147,16 +147,17 @@ export function skillOf(adventure: Adventure, player: Named): Skill {
   const note = adventure.recall(skillAt(adventure, player)) as Partial<Skill> | undefined;
   return { learned: Number(note?.learned) || 0, made: (note?.made ?? []).filter(isDishId) };
 }
-export function setSkill(adventure: Adventure, player: Player, to: Skill) {
+/** found: this was their first dish. */
+export function setSkill(adventure: Adventure, player: Player, to: Skill, found = false) {
   const { learned } = skillOf(adventure, player), before = levelAt('cooking', learned), level = levelAt('cooking', to.learned);
   adventure.remember(skillAt(adventure, player), to as unknown as Note);
-  adventure.news('cooking', { learned: to.learned, ...(level > before && { level }) }, player);
+  adventure.news('cooking', { learned: to.learned, ...(level > before && { level }), ...(found && { found }) }, player);
 }
 
 /** This person made this dish, or so many of it at once, and learns from each. first: whether it is new to everyone, and then the book has it from now on. xp: what they got if it is new to them. */
 export function madeDish(adventure: Adventure, player: Player, dish: DishId, times = 1): { first: boolean; xp: number } {
   const { learned, made } = skillOf(adventure, player), own = made.includes(dish);
-  setSkill(adventure, player, { learned: learned + (own ? TEACHES.again : TEACHES.first) + (times - 1) * TEACHES.again, made: own ? made : [...made, dish] });
+  setSkill(adventure, player, { learned: learned + (own ? TEACHES.again : TEACHES.first) + (times - 1) * TEACHES.again, made: own ? made : [...made, dish] }, learned === 0);
   const book = bookOf(adventure), first = !book.made.includes(dish);
   if (first) writeBook(adventure, { ...book, made: [...book.made, dish] });
   return { first, xp: own ? 0 : madeNewDish(adventure, player) };

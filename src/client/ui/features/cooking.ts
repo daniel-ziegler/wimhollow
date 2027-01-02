@@ -8,6 +8,7 @@ import { cookOf, KNACK } from '../../../rules/professions';
 import { clockOf, ghostTime } from '../../ghost-time';
 import { hands } from '../../hands';
 import { hasKnack, learned } from '../../skills';
+import { tellFound } from '../skill-up';
 import { wimText } from '../../wim-lines';
 import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FILLINGS, FLIP, INGREDIENTS, isDishId, isIngredient, isPart, isPlain, isPlatter, isRareIngredient, missingFrom, mixKey, pairOf, plainPart, PLATTERS, POT, VERSION_NAMES, VERSIONS, versionOf, type Book, type DishId, type Part, type Plain } from '../../../rules/dishes';
 import { BASICS, WITH_STEP } from '../../../rules/recipe-book';
@@ -353,7 +354,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
         if (now.read === 'first') for (const id of BASICS) moments.page(id);
         if (now.read) cookbook.show();
       }
-      else if ('learned' in now) { learned.cooking = now.learned; if (now.level) cookbook.rose = now.level; draw(); cookbook.heard(); }
+      else if ('learned' in now) { learned.cooking = now.learned; if (now.level) cookbook.rose = now.level; if (now.found) tellFound('cooking'); draw(); cookbook.heard(); }
       else if ('seasoned' in now) hearSeasoned(game, now.seasoned);
       else if ('done' in now) { if (now.done.fire === at) done(now.done); else if (now.done.item) app.say(`${now.done.many > 1 ? `${now.done.many} × ` : ''}${ITEMS[now.done.item].name} added to your bag. ${roseText()}`.trim()); }
       else if ('grown' in now) {

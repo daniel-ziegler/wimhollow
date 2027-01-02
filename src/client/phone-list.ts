@@ -23,6 +23,7 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
   'ghost-gardener': 'Stand beside the garden and watch: your ghost harvests what is ripe, plants it again and puts it all into the chest.',
   'garden-feel': 'With your sound on, tap Pick over the heartbeets. Then plant seeds, fill your pail at the pond and water them. “Garden sounds” at the left turns them off.',
   'big-harvest': 'Pick the four heartbeets in front of you, the huge one too. Then tap Menus and Professions, and pick any one more for Farming.',
+  'professions-found': 'You are new here: tap Menus, and there are no professions yet. Close it, tap Take at the acorn in front of you, then tap Menus and Professions.',
   'gathering-levels': 'Tap Menus and Professions, and pick one for Gathering at each level and any one more at 16. Then go chop and mine.',
   'hold-to-eat': 'Tap the plain Nutshell Pie in your bar and hold the button over your head until its ring is full. Then eat the tasty one: the card says what it takes the place of.',
   'spirit-salt': 'Walk up to the cooking station and pick three plants. Press + in the row for Spirit salt below them and watch the chances change. Then cook.',
