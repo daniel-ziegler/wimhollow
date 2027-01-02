@@ -15,12 +15,14 @@ const MOST = 32;
 /** How fast each grows and goes, in milliseconds, and how much it jumps when another step comes. */
 const PACE = { grows: 170, goes: 260, jumps: 0.2, settles: 300 };
 
-interface Has { readonly element: Element; readonly many: number; readonly most: number; readonly until: number; readonly level: number; readonly came: number }
+interface Has { readonly element: Element; readonly many: number; readonly most: number; readonly until: number; readonly level: number; readonly came: number; readonly hot?: number | undefined }
 interface Stands { readonly x: number; readonly y: number; readonly z: number; /** In tiles. */ readonly tall: number; readonly wide: number; /** How clear, from 0 to 1. */ readonly much: number }
-interface One { of: number; part: number; there: number; wind: number; beat: number; came: number; seen: boolean; at: Stands }
+interface One { of: number; part: number; there: number; wind: number; /** How many times as large, for a fire that gets hotter. */ size: number; beat: number; came: number; seen: boolean; at: Stands }
 
 /** How far along it is, from 0 to 1. Glow goes on beyond its full stacks, to where it flashes. */
 const partOf = (h: Has) => { const full = Math.min(1, h.many / h.most); return h.element === 'radiance' && FLASH.on ? 0.5 * full + 0.5 * Math.min(1, Math.max(0, h.level - 1) / (FLASH.every - 1)) : h.element === 'shadow' ? full ** 0.6 : full; };
+/** How large and quick a fire is that gets hotter by itself (rules/base-elements.ts), from its first moment to its hottest. */
+const HEATS = { from: 0.5, to: 1.7, quick: 0.8 };
 
 // Each one says where it stands, and then: which kind, how far along, how clear, and a number of its own; and its own clock, how much wind, and how large.
 const HEAD = /* glsl */`attribute vec4 aHow; attribute vec4 aAlso; varying vec4 vHow, vAlso; varying vec2 vAt;`;
@@ -92,8 +94,8 @@ export class ElementBodies {
   tell(id: number, has: Has | undefined, wind: number, at: Stands, elapsedMs: number) {
     const of = has && BODIES.on ? KINDS[has.element] : undefined; let one = this.ones.get(id);
     if (of === undefined) { if (one) { one.at = at; one.seen = true; this.moves(one, 0, one.part, 0, elapsedMs); } return; }
-    if (!one || one.of !== of) this.ones.set(id, one = { of, part: 0, there: 0, wind: 0, beat: 0, came: 0, seen: true, at });
-    one.at = at; one.seen = true; one.came = has!.came; this.moves(one, 1, partOf(has!), wind, elapsedMs);
+    if (!one || one.of !== of) this.ones.set(id, one = { of, part: 0, there: 0, wind: 0, size: has!.hot === undefined ? 1 : HEATS.from, beat: 0, came: 0, seen: true, at });
+    one.at = at; one.seen = true; one.came = has!.came; const { hot } = has!; one.size += ((hot === undefined ? 1 : HEATS.from + (HEATS.to - HEATS.from) * hot) - one.size) * (1 - Math.exp(-Math.min(100, elapsedMs) / PACE.settles)); this.moves(one, 1, partOf(has!), Math.max(wind, (hot ?? 0) * HEATS.quick), elapsedMs);
   }
   private moves(one: One, there: number, part: number, wind: number, elapsedMs: number) {
     const ms = Math.min(100, elapsedMs), to = (from: number, until: number, takes: number) => from + (until - from) * (1 - Math.exp(-ms / takes));
@@ -108,9 +110,9 @@ export class ElementBodies {
       if (!one.seen) this.moves(one, 0, one.part, 0, elapsedMs); one.seen = false;
       if (one.there < 0.02) { this.ones.delete(id); continue; }
       if (n >= MOST) continue;
-      const { at, part, of } = one, jump = 1 + PACE.jumps * Math.max(0, 1 - (now - one.came) / PACE.settles), clear = one.there * at.much, wide = at.wide, high = of === 0 ? at.tall * (0.85 + 0.75 * part) * (0.7 + 0.3 * one.there) * jump * (1 + 0.05 * one.wind) : at.tall * (1.3 + 0.6 * part);
+      const { at, part, of } = one, jump = 1 + PACE.jumps * Math.max(0, 1 - (now - one.came) / PACE.settles), clear = one.there * at.much, wide = at.wide, high = of === 0 ? at.tall * (0.85 + 0.75 * part) * (0.7 + 0.3 * one.there) * jump * one.size * (1 + 0.05 * one.wind) : at.tall * (1.3 + 0.6 * part);
       const set = (to: { mesh: THREE.InstancedMesh; how: THREE.InstancedBufferAttribute; also: THREE.InstancedBufferAttribute }, sx: number, sy: number, y: number) => { to.mesh.setMatrixAt(n, AT.makeScale(sx, sy, sx).setPosition(at.x, at.y + y, at.z)); to.how.setXYZW(n, of, part, clear, id % 13); };
-      set(this.behind, 1, of === 2 ? 0 : high, 0); this.behind.also.setXYZW(n, one.beat, one.wind, of === 0 ? wide * (1.05 + 0.7 * part) : wide * (1.9 + 1.1 * part), wide * (0.5 + 0.12 * Math.min(3, wide)));
+      set(this.behind, 1, of === 2 ? 0 : high, 0); this.behind.also.setXYZW(n, one.beat, one.wind, of === 0 ? wide * (1.05 + 0.7 * part) * (0.4 + 0.6 * one.size) : wide * (1.9 + 1.1 * part), wide * (0.5 + 0.12 * Math.min(3, wide)));
       const reach = wide * (of === 2 ? 1.3 + 0.55 * part : 1.7 + 0.9 * part) * jump; set(this.ground, reach, 1, 0.045); this.ground.also.setXYZW(n, one.beat, one.wind, 0, 0);
       n++;
     }

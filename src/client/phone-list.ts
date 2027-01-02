@@ -5,6 +5,7 @@ import { hands } from './hands';
 import { FIRST } from './one-list';
 
 export const ON_PHONE: Readonly<Record<string, string>> = {
+  'element-bases': 'Hold the big sword button with Fire, then Shadow, then Radiance. The button at the left swaps them and the enemies. Does each feel like its own way to fight?',
   'middle-hearts': 'Land a Finisher and watch the heart beat and the bells ring around you. Then tap Menus and Patchwork, and move both: the more goes off beside them, the more they do. In a corner they hardly help.',
   'strong-edge': 'Tap Menus, then Patchwork, and move a patch into the gold notch of your shield, boots or pendant: it works twice as well there. Then swap your weapon with the button at the left and see where its notch is.',
   'tank-pendants': 'Hit with the big sword button and tap your pendant’s button. Then swap the pendant with the button at the left.',

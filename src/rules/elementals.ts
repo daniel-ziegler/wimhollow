@@ -1,6 +1,7 @@
 // The six elements as they work from patches: what their stacks do while they are on an enemy, and how two elements on one enemy strengthen each other. Only descriptions and numbers.
 // features/stacks.ts has the one set of rules for all of them. Every number here can be changed by a patch, see Bend: how many stacks, how long, what they do, to whom, and how strongly two elements mix.
 // Lightning is the only one that uses its stacks up: at the most there can be, they go off all at once. The others stay, and a cash-out for them is meant to be something that people build on their patchwork, by a Bend that gives them `bursts` too.
+import { baseHold } from './base-elements';
 import { VERBS, VERB_HOLDS } from './element-verbs';
 import { BONUS, stepOf, TAG_IDS, type Element, type Tag, type Tagged } from './patchwork';
 
@@ -89,7 +90,7 @@ export function bent(hold: Hold, more: Numbers, plus: Numbers = {}, much = 1): H
 export interface Rules extends Elemental { /** How strongly it mixes, 1 as usual. */ mixes: number }
 /** An element as somebody's patches make it. */
 export function rulesFor(element: Element, bends: readonly Bend[]): Rules {
-  const plain = ELEMENTALS[element], own = VERBS.on ? { ...plain, hold: VERB_HOLDS[element] ?? plain.hold } : plain, mine = bends.filter(b => !b.on || b.on === element);
+  const plain = ELEMENTALS[element], own = VERBS.on ? { ...plain, hold: baseHold(element, VERB_HOLDS[element] ?? plain.hold) } : plain, mine = bends.filter(b => !b.on || b.on === element);
   const all: Rules = { ...own, mixes: 1 };
   // What replaces comes first, so that everything else works on it.
   for (const b of mine) if (b.hold) all.hold = b.hold;

@@ -15,7 +15,9 @@ import type { Effects } from '../../pack/fx';
 import { tuned } from '../../tune';
 import { airOf } from '../wind/wind';
 import { middleOf } from './cores';
+import { lightUp } from '../body-light';
 import { BODIES, ElementBodies, hasBody } from './element-bodies';
+import { Hoops } from './hoops';
 import { bridgeHigh } from '../decks';
 import { aboveYou } from '../mountain/ground';
 import type { FeatureView, Scene } from './scene';
@@ -129,7 +131,7 @@ void main() { float r = length(vAt), t = uTime + vPool.z*7.; vec2 way = vAt/max(
   mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; mesh.renderOrder = order;
   return { mesh, own, uniforms };
 }
-interface Has { element: Element; many: number; most: number; until: number; /** One more than the gusts in it (rules/element-verbs.ts). */ level: number; /** Until when each of them lasts. */ gusts?: readonly number[]; /** When the last one came. */ came: number }
+interface Has { element: Element; many: number; most: number; until: number; /** One more than the gusts in it (rules/element-verbs.ts). */ level: number; /** Until when each of them lasts. */ gusts?: readonly number[]; /** How hot a fire has become by itself, from 0 to 1. */ hot?: number | undefined; /** When the last one came. */ came: number }
 interface On { mark: Mark; has: Has[]; /** Whether it takes more from your hits. */ bonus: boolean; body: ReturnType<typeof middleOf>; /** When its next flames come, and the next wind in them. */ flames: number; gust: number }
 /** How large somebody looks. A stack of mushrooms counts as one, and so do bosses. */
 const LARGE: Partial<Record<SeenImp['kind'], number>> = { totter: 0.6, bellstilt: 0.6, prismhorn: 0.7, oompaw: 0.8, fleecer: 0.8, moletain: 1, barkguard: 1 };
@@ -142,7 +144,9 @@ class StackScene implements Scene {
   private readonly elements; private readonly fight;
   private readonly on = new Map<number, On>();
   private readonly later: { at: number; run: () => void }[] = [];
-  private readonly circles = circles(); private readonly pools = pools(); private readonly bodies = new ElementBodies();
+  private readonly circles = circles(); private readonly pools = pools(); private readonly bodies = new ElementBodies(); private readonly hoops = new Hoops();
+  /** Until when people are stronger from a ring of light. */
+  private readonly strong = new Map<number, number>();
   /** How much of a pool is under each enemy right now, and how full it is. */
   private readonly under = new Map<number, { there: number; full: number }>();
   /** The last news about what everyone shares, and about what is only yours. */
@@ -155,9 +159,9 @@ class StackScene implements Scene {
     this.elements = elementsOf(game); this.fight = fightOf(game);
     this.elements.stacks = this.on;
     this.elements.shines = (x, z, reach, many) => { this.lights.push({ x, z, reach, at: performance.now(), clear: share(), big: false, seed: (x * 7 + z * 13) % 6, web: Math.random() * 50, many }); };
-    this.group.add(this.pools.mesh, this.circles.mesh, this.bodies.group);
+    this.group.add(this.pools.mesh, this.circles.mesh, this.bodies.group, this.hoops.mesh);
   }
-  welcome() { this.shared = []; this.mine = []; this.under.clear(); this.on.clear(); this.elements.wears.clear(); this.later.length = 0; this.lights = []; this.rests.clear(); this.bodies.clear(); }
+  welcome() { this.shared = []; this.mine = []; this.under.clear(); this.on.clear(); this.elements.wears.clear(); this.later.length = 0; this.lights = []; this.rests.clear(); this.bodies.clear(); this.hoops.clear(); this.strong.clear(); }
   private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run: carry(run) }); }
   private draw(element: Element, ms: number, draw: (fx: Effects) => void, hue = 0) { this.elements.drawn.push({ element, ms, hue, draw }); }
   private body([id, x, z]: Mark) { return middleOf(this.game, this.group, id, x, z) ?? { at: () => ({ x, y: 0.7, z }), front: 0 }; }
@@ -165,7 +169,7 @@ class StackScene implements Scene {
 
   news(message: unknown) {
     const m = message as StacksNews, now = performance.now(); this.now = now;
-    if (m.t === 'on') { this.shared = m.on.map(({ at, has }) => ({ at, bonus: false, has: has.map(([element, many, ms, most, level = 1, gusts = []]) => ({ element, many, most, level, until: now + ms, gusts: gusts.map(g => now + g) })) })); this.shows(now); return; }
+    if (m.t === 'on') { this.shared = m.on.map(({ at, has }) => ({ at, bonus: false, has: has.map(([element, many, ms, most, level = 1, gusts = [], hot]) => ({ element, many, most, level, hot, until: now + ms, gusts: gusts.map(g => now + g) })) })); this.shows(now); return; }
     if (m.t === 'marks') { this.mine = m.on.map(({ at, many, ms, most, bonus, gusts = [] }) => ({ at, bonus, has: [{ element: m.of, many, most, level: 1, until: now + ms, gusts: gusts.map(g => now + g) }] })); this.shows(now); return; }
     // The server decides a blow before it lands on this screen.
     this.in(m.t === 'copy' ? 0 : this.fight.untilContact(m.by, now, true), () => this.happens(m));
@@ -184,6 +188,8 @@ class StackScene implements Scene {
   }
 
   private happens(m: Exclude<StacksNews, { t: 'on' | 'marks' }>) {
+    // Whom a ring of light made stronger counts for everyone who sees them, also where it was a friend's.
+    if (m.t === 'flash' && m.strong) for (const who of m.strong.who) this.strong.set(who, this.now + m.strong.ms);
     // Of what others set off, only health that comes to you shows.
     if (spares(m.by) && !(m.t === 'heal' && m.to.includes(this.game.you))) return;
     const few = onFoes.few;
@@ -233,7 +239,7 @@ class StackScene implements Scene {
       }));
         break;
       // More Glow than fits goes off: the big circle of light, and a flash on the body.
-      case 'flash': m.at.slice(0, few ? 1 : 3).forEach(({ at, reach }, n) => this.in(n * 60, () => {
+      case 'flash': for (const [id] of m.weak?.at ?? []) this.hoops.put(id, this.now, m.weak!.ms); m.at.slice(0, few ? 1 : 3).forEach(({ at, reach }, n) => this.in(n * 60, () => {
         const { x, z } = this.body(at).at();
         this.lights.push({ x, z, reach, at: this.now, big: true, clear: share(), seed: (x * 7 + z * 13) % 6, web: Math.random() * 50, many: FULL });
         this.draw('radiance', 900, fx => { fx.ring('radiance', x, z, 0.4, reach, 420); if (!few) fx.ring('radiance', x, z, 0.2, reach * 0.62, 420); fx.open('radiance', this.body(at).at, null, 1.5, 1.5, []); fx.flash(x, 0.8, z, 1.7, 0.4); if (!few) fx.lift('radiance', this.body(at).at, 9, 750); });
@@ -307,6 +313,8 @@ class StackScene implements Scene {
       this.bodies.tell(id, only, Math.min(1, (level - 1) / 3), { x, y: own.y, z, tall, wide: Math.max(0.5 * size * (1 + 0.35 * own.big), ((one?.body?.front ?? 0) - 0.3) / 1.4, id ? 0 : tall * 0.6), much: own.much }, elapsedMs);
       if (!one && !(buildsNow.dark.has(id) && this.fight.imps.has(id)) && own.has.every(n => n < 0.01)) wears.delete(id);
     }
+    this.hoops.frame(now, id => { const at = id ? this.fight.imps.get(id) : this.fight.boss, one = this.on.get(id); if (!at || (id && this.fight.imps.get(id)?.state === 'dead')) return null; const { x, z } = at, size = id ? kindOf(this.fight.imps.get(id)!).power?.size ?? 1 : 1.9; return { x, y: this.game.land.beyond(x, z) ? aboveYou(x, z) : bridgeHigh(x, z), z, high: Math.max(0.32, (one?.body?.at().y ?? 0.7) * 0.55), wide: Math.max(0.62 * size, (one?.body?.front ?? 0) * 1.2) }; });
+    for (const [who, until] of this.strong) { const left = until - now; lightUp(who).strong = Math.min(1, Math.max(0, left) / 500); if (left <= 0) this.strong.delete(who); }
     this.bodies.frame(now, elapsedMs); this.shine(now); this.pool(now, elapsedMs);
   }
   private hold(one: On, now: number, imp?: SeenImp) {
