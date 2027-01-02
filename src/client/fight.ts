@@ -1,5 +1,6 @@
 // What this browser believes about the fight: imps a moment behind, and your own punches at once.
 // view/features/combat.ts draws it, and ui/features/combat.ts has the hearts and buttons.
+import { hardOf, isAgain, OWN_HIT, type OwnHurt } from './own-hit';
 import type { SceneSound } from './makings/scene-sounds';
 import { REND } from '../rules/features/kinds/thistle-cub';
 import { BACK } from '../rules/features/kinds/thistlurk';
@@ -73,7 +74,7 @@ export const sends = (swing: Pick<Swing, 'weapon' | 'move'> | undefined) => (swi
 /** For the hit of this move, which is counted from 0. */
 const stopOf = (weapon: WeaponName, move: number, beats = false) => { const all = STOP_OWN[weapon] ?? STOP[kinOf(weapon)]; return ((beats ? all.at(-1) : all[move]) ?? 0) * slowdown.now * weightOf(weapon); };
 /** How long the picture holds when you are hurt, and how much longer than an imp the boss holds it. */
-const OUCH = 90, HEAVY = 1.4;
+const OUCH = 90, SCRATCH = 40, HEAVY = 1.4;
 /** When your blow beats the last enemy around, your own screen goes slowly for a moment: for how long, how slowly at first, and how far from you nobody else may be fighting, in tiles. A press ends it at once. */
 const LAST = { long: 460, pace: 0.28, alone: 9 };
 /** How fast you walk during a punch. */
@@ -262,6 +263,8 @@ export class Fight {
   armor = 0;
   /** When each person was last hurt, and which way it pushed them. */
   readonly hurts = new Map<number, { at: number; dir: number }>();
+  /** The last blow on you (own-hit.ts), and when something last took a little of your health without one, which an enemy did. */
+  ownHurt: OwnHurt | null = null; drainedAt = -1e9;
   /** Whether you are in combat: an enemy is after you or a friend close by, or was until a moment ago. Only the server decides it (rules/features/in-combat.ts). */
   inCombat = false;
   /** Until when nothing can hurt you, by this browser's clock. */
@@ -422,7 +425,7 @@ export class Fight {
 
   /** Someone went. Who was down then comes back on their feet, so nothing of that may stay. */
   left(who: number) { for (const kept of [this.down, this.fell, this.woke, this.walked, this.stood]) kept.delete(who); this.falling = this.falling.filter(f => f.who !== who); }
-  welcome() { this.lent = null; this.bites = []; this.falling = []; this.channel = false; this.charging.clear(); this.pouring.clear(); this.away.clear(); this.awaited.clear(); this.flurry = null; this.held = null; this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.fell.clear(); this.woke.clear(); this.flights.clear(); sentOf(this.game).clear(); this.armed.clear(); this.built.clear(); this.inCombat = false; this.held_ = null; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.kept = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; this.harm_ = []; for (const p of this.game.people.values()) p.pose = null; }
+  welcome() { this.lent = null; this.bites = []; this.falling = []; this.channel = false; this.charging.clear(); this.pouring.clear(); this.away.clear(); this.awaited.clear(); this.flurry = null; this.held = null; this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.fell.clear(); this.woke.clear(); this.flights.clear(); sentOf(this.game).clear(); this.armed.clear(); this.built.clear(); this.inCombat = false; this.held_ = null; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.ownHurt = null; this.drainedAt = -1e9; this.offset = null; this.wish = null; this.kept = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; this.harm_ = []; for (const p of this.game.people.values()) p.pose = null; }
 
   /** Friends who lost their last heart. They fall once their walk is shown up to there, or they would slide on while they lie. */
   private falling: { who: number; m: Record<string, unknown>; at: number }[] = [];
@@ -441,7 +444,8 @@ export class Fight {
     const { you } = this.game;
     const who = num(m.bit), health = num(m.health);
     this.hurts.set(who, { at: now, dir: num(m.dir) });
-    if (who === you) { this.health = health; this.safeUntil = now + HERO.safe; if (!this.pairs) this.wish = null; /* The second slash of a pair still comes. */ this.stop = { left: OUCH, imps: [] }; }
+    if (who === you) this.ownHurt = { at: now, dir: num(m.dir), much: health ? hardOf(num(m.did) / Math.max(1, this.most)) : 1, again: isAgain(this.ownHurt ?? undefined, now), around: m.around === true };
+    if (who === you) { this.health = health; this.safeUntil = now + HERO.safe; if (!this.pairs) this.wish = null; /* The second slash of a pair still comes. */ this.stop = { left: OWN_HIT.on ? SCRATCH + OUCH * this.ownHurt!.much : OUCH, imps: [] }; }
     if (!health) { this.down.add(who); this.fell.set(who, now); }
     this.news_.push({ t: health ? 'bit' : 'fell', who, dir: num(m.dir), did: num(m.did) });
   }
@@ -499,7 +503,7 @@ export class Fight {
       if (blow && !isThere(blow)) this.bites.push({ m, blow, most: now + 260 }); else if (this.bites.length) this.bites.push({ m, blow: null, most: 0 }); else this.bitten(m, now);
     } else if ('drained' in m) {
       const who = num(m.drained), health = num(m.health);
-      if (who === you) this.health = health;
+      if (who === you) { this.health = health; if (m.own !== true) this.drainedAt = now; }
       if (!health) { this.down.add(who); this.fell.set(who, now); this.news_.push({ t: 'fell', who, dir: 0 }); }
     } else if ('wakes' in m) {
       const { x, z } = m.wakes as { x: unknown; z: unknown }; this.wakes = { x: num(x), z: num(z) }; this.whys = WHYS.filter(why => Array.isArray(m.whys) && m.whys.includes(why));

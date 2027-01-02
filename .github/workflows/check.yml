@@ -37,7 +37,7 @@ jobs:
   # What people download, draw and get from the server must not grow by a lot without anybody noticing. It counts and never times, so a slow machine changes nothing.
   grown:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -46,6 +46,9 @@ jobs:
       - run: npm install -g playwright@1 && playwright install --with-deps --only-shell chromium
       - run: npm run build
       - run: npm run grown
+      # Every button has to change under the mouse. It is tried also when the step above failed.
+      - run: npm run hovers
+        if: ${{ !cancelled() }}
   # Links to things to test have to open fast, see docs/guide/test-links.md. Not on dev, where it found nothing in its last 210 runs: it has its say when dev goes into prototype.
   load-speed:
     if: github.ref != 'refs/heads/dev'

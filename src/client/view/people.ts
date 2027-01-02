@@ -46,6 +46,7 @@ import type { Clear } from '../keep-clear';
 import { heightAt, isClimb, isUpThere } from './mountain/ground';
 import { addBather, bathAt, clearBathers, type Bath } from './mountain/baths';
 import { AllyBar } from '../ally-bars';
+import { OWN_HIT } from '../own-hit';
 import { hurtSign, shareOf, inFight } from '../others';
 
 export { GRIP, onShield, onWeapon, SIZE } from './held-shapes';
@@ -77,7 +78,7 @@ const along = (way: readonly [number, number, number], out: readonly [number, nu
 };
 const HANGS = along([FIST[0], FIST[1], FIST[2]], [1, 0, 0]);
 /** Over someone who is hurt. */
-const FLASH = 0xfff8e4;
+const FLASH = 0xfff8e4, HURT = new THREE.Color(OWN_HIT.color), RING = new THREE.Color(0xfff3c0);
 /** Where the shield sits: so far down the arm and out from it, how big it is, and the arm in front of the chest while it is raised. `roll` keeps the acorn's tip up, hanging and raised. */
 const SHIELD = { down: 5.6, out: 5, size: 0.86, shoulder: new THREE.Vector3(5.6, 20.5, 4.6), raised: along([-0.9, 0.16, 0.42], [0.1, 0, 1]).multiply(HANGS.clone().invert()), roll: [0.38, Math.PI / 2] } as const;
 /** Turns the shield's face to the outer side of the arm and its tip toward the shoulder. */
@@ -505,6 +506,20 @@ export function onBlade(at: { x: number; z: number; facing?: number }, pose: Pos
   return out;
 }
 
+/** How both feet of someone stand who swings a tool: the one on the other side from it ahead, as far apart as this, in the figure's own units. lifts: how high each comes up as it is set down there. */
+const PLANTED = { wide: 3.6, ahead: 1.8, lifts: 1.2 };
+/** Leaves the feet where they are on the ground while the body turns to `turn` over them. One is set down after the other. */
+function plant({ up, parts }: { up: THREE.Object3D; parts: Record<Part, THREE.Group> }, { turn: points, much, steps, x, z }: NonNullable<Pose['planted']>, turn: number, stands: number) {
+  const off = Math.atan2(Math.sin(points - turn), Math.cos(points - turn)), c = Math.cos(off), s = Math.sin(off);
+  [parts.left, parts.right].forEach((foot, i) => {
+    const k = smooth(clamp(much * 1.6 - (i ? 0 : 0.6))) * stands, side = i ? 1 : -1, fx = side * PLANTED.wide, fz = side * PLANTED.ahead;
+    foot.position.x += (fx * c + fz * s - foot.position.x) * k; foot.position.z += (fz * c - fx * s - foot.position.z) * k; foot.position.y += ((Math.sin(Math.PI * k) + Math.sin(Math.PI * clamp(steps * 2 - (i ? 0 : 1)))) * PLANTED.lifts - foot.position.y) * k;
+    foot.rotation.y += (off - foot.rotation.y) * k; foot.rotation.x *= 1 - k;
+  });
+  const cos = Math.cos(turn), sin = Math.sin(turn);
+  up.position.x += (x * cos - z * sin) / SIZE; up.position.z += (x * sin + z * cos) / SIZE;
+}
+
 const low = new THREE.Vector3();
 /** A pose with its weapon held so high that neither its point nor its other end goes into the ground, however far the body leans. from, to: those two ends, in tiles from the hand. The arm lifts it, so it keeps pointing the same way, and only if that isn't enough does the weapon itself tip up. */
 export function offGround(pose: Pose, from: number, to: number, high = 0.17): Pose {
@@ -856,7 +871,7 @@ export class PeopleView {
       const ahead = way.x * Math.sin(turn) + way.z * Math.cos(turn), side = way.x * Math.cos(turn) - way.z * Math.sin(turn);
       figure.duck += ((this.hollowAt ? ducking(this.hollowAt, x, z) : 0) - figure.duck) * Math.min(1, seconds * 10);
       const faded = person.pose?.gone ?? 0, glow = faded > 0 ? 1 : person.pose?.glow ?? 0, bright = glow || person.flash;
-      figure.flash.uniforms.uFlash!.value = bright; (figure.flash.uniforms.uColor!.value as THREE.Color).set(person.pose?.goneTo ?? (glow ? 0xbfe2ff : FLASH));
+      figure.flash.uniforms.uFlash!.value = bright; (figure.flash.uniforms.uColor!.value as THREE.Color).set(person.pose?.goneTo ?? (glow ? 0xbfe2ff : FLASH)).lerp(HURT, glow ? 0 : person.blush ?? 0);
       for (const over of figure.flashes) over.visible = bright > 0.01;
       figure.flash.uniforms.uGone!.value = faded; (figure.flash.uniforms.uRim!.value as THREE.Color).set(person.pose?.goneTo === undefined ? 0xffffff : 0xa793f5); figure.flash.uniforms.uFoot!.value = figure.group.position.y;
       // While they dissolve, only that light shape of them shows. Layers, because what is visible changes for many other reasons.
@@ -878,6 +893,7 @@ export class PeopleView {
         const steps = figure.held?.string.length ? figure.held.steps : null;
         if (steps) { steps.turn.copy(figure.up.quaternion).invert(); steps.give.set(1, 1, 1).divide(figure.up.scale); steps.high = -figure.up.position.y; }
         gaits.get(person.id)?.put(figure, { seconds, walking: person.walking, stride: figure.stride, ahead, side, calm: 1 - (person.pose?.more?.free.much ?? 0), still: figure.held?.string.length ? drawn : 0, hop: person.pose?.hop ?? 0, arms: drawn <= 0 && !person.pose?.both && !person.hand && !person.off && !person.shield, raised: raisedIn(person.pose), step: drawn <= 0 ? (person.pose?.stride ?? 0) * 4.5 * (1 - figure.sway) : 0 });
+        if (person.pose?.planted) plant(figure, person.pose.planted, turn, 1 - figure.sway);
         if (steps) { steps.turn.multiply(figure.up.quaternion); steps.give.multiply(figure.up.scale); steps.high += figure.up.position.y; }
         if (bath || figure.bath > 0) this.bathe(figure, bath);
         this.overGround(figure, person.pose, drawn, 1 - Math.exp(-seconds * 35));
@@ -918,6 +934,7 @@ export class PeopleView {
       for (const whole of figure.wholes) whole.visible = person.id === you && legible.you;
       if (person.id === you && !this.studio) {
         this.feet.visible = legible.ring && inFight() && faded <= 0 && !(legible.you && (person.pose?.lie ?? 0) > 0.5); this.feet.children[2]!.visible = legible.you; this.feet.position.set(x, ground + 0.05, z);
+        for (const i of [1, 2]) ((this.feet.children[i] as THREE.Mesh).material as THREE.MeshBasicMaterial).color.copy(RING).lerp(HURT, person.ring ?? 0);
       }
       const low = hurtSign.on && !hurtSign.bar && person.id !== you && person.well > 0 && person.well < hurtSign.below + (figure.low ? hurtSign.gone : 0);
       if (low && !figure.low) this.labels.append(figure.low = lowHeart()); else if (!low && figure.low) { figure.low.remove(); figure.low = null; }

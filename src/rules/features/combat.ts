@@ -579,7 +579,8 @@ class Fight {
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
     if (!hero.health && !this.saved(player, hero)) this.falls(player, hero);
     else if (!fedOf(player).steady) adventure.push(player, dir, push);
-    adventure.news('combat', { bit: player.id, health: hero.health, dir: round(dir), did: round(damage) });
+    // What is all around them, such as a cloud, pushes nowhere and names only the way that they look themselves.
+    adventure.news('combat', { bit: player.id, health: hero.health, dir: round(dir), did: round(damage), ...(!push && dir === player.facing && { around: true }) });
     if (adventure.gear) for (const heard of HURT) heard(adventure, player, foe);
   }
 
@@ -609,7 +610,7 @@ class Fight {
     if (!own) threaten(adventure, player);
     hero.health = Math.max(0, hero.health - this.sheltered(player, damage)); hero.healAt = now + HERO.rest;
     if (!hero.health && !this.saved(player, hero)) this.falls(player, hero);
-    adventure.news('combat', { drained: player.id, health: hero.health });
+    adventure.news('combat', { drained: player.id, health: hero.health, ...(own && { own }) });
   }
 
   /** A small hit in passing (nicks.ts). It pushes nobody and stops no swing. Being hurt a moment ago is no help, and it doesn't keep the next blow away either. A dash gets out of it, and armor counts. */

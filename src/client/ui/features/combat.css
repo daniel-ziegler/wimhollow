@@ -59,6 +59,10 @@
 #punch b { position: absolute; bottom: .25rem; width: auto; padding: 0 .5rem; border-radius: 1rem; background: #1d1830; color: #fff8e4; font-size: .7rem; line-height: 1.5; white-space: nowrap; }
 #punch:active { transform: scale(.94); }
 #hurt { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 6rem 1rem #c4524a; }
+/* Redder than your low health, and torn at its edge (own-edge.ts). */
+#own-edge, #own-edge svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+#own-edge .deep { fill: #ff9d6e; }
+#own-edge .bright { fill: #d93a2b; }
 /* Rosier than the red circles where an enemy is about to hit, and only at the edge, so that those stay easy to see. */
 #low-health { --wide: min(8rem, 20vmin); position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 var(--wide) calc(var(--wide) / 5) rgb(217 65 104 / .8), inset 0 0 calc(var(--wide) / 3) rgb(217 65 104 / .8); transition: opacity .4s; }
 .pull label { display: grid; gap: .2rem; padding: .3rem 0; color: var(--ink); font-size: .85rem; }
