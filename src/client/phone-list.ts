@@ -5,6 +5,7 @@ import { hands } from './hands';
 import { FIRST } from './one-list';
 
 export const ON_PHONE: Readonly<Record<string, string>> = {
+  'element-bodies': 'Fight the crowd with the big sword button, then turn to others. Can you tell at a glance who burns the most?',
   'quiet-enemies': 'Watch the group fight, or join in with the big sword button. Can you see each enemy, and what it does next?',
   'busy-fight': 'Fight the crowd with three friends, with the big sword button. Do you always see yourself, and which enemy is about to attack?',
   'pandragon': 'Look at it from all sides: the green spikes grow out of its scales, a mohawk runs from its forehead into them, and it has small tufts on its chest, flanks and tail.',
