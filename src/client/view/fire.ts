@@ -79,15 +79,16 @@ export class Fire extends Flames {
   /**
    * Burning ground. front: how far the fire has got from the middle. strength goes from 1 to 0 as it burns out.
    * spots: where it eats into the ground, and most flames stand there. fresh: 1 just after it came down, when flames cover everything, to 0 once they stand apart.
+   * keeps: who stays in sight in it. The flames right in front of them are only so `low`.
    */
-  ground(x: number, z: number, radius: number, front: number, seconds: number, strength: number, spots: readonly { x: number; z: number }[], fresh: number) {
+  ground(x: number, z: number, radius: number, front: number, seconds: number, strength: number, spots: readonly { x: number; z: number }[], fresh: number, keeps?: { x: number; z: number; low: number } | null) {
     for (let n = some((130 + 230 * fresh) * radius * radius * (0.25 + 0.75 * strength) * seconds); n > 0; n--) {
       const how = Math.random(), a = between(0, 6.283), spot = spots[Math.floor(Math.random() * spots.length)]!, near = how < 0.5 - 0.35 * fresh;
       // Always some along the edge, so you can see where it ends.
       let dx = near ? spot.x + Math.sin(a) * radius * 0.24 * Math.random() : Math.sin(a) * radius * (how > 0.7 ? 0.92 : Math.sqrt(Math.random()) * 0.9), dz = near ? spot.z + Math.cos(a) * radius * 0.24 * Math.random() : Math.cos(a) * radius * (how > 0.7 ? 0.92 : Math.sqrt(Math.random()) * 0.9);
       const l = Math.hypot(dx, dz), most = Math.min(front, radius * 0.93);
       if (l > most) { dx *= most / l; dz *= most / l; }
-      const size = (near ? 1.4 : 1.45 - 0.6 * Math.min(1, l / radius)) * (0.55 + 0.45 * strength);
+      const size = (near ? 1.4 : 1.45 - 0.6 * Math.min(1, l / radius)) * (0.55 + 0.45 * strength) * (keeps && Math.abs(x + dx - keeps.x) < 0.6 && Math.abs(z + dz - keeps.z - 0.5) < 0.75 ? keeps.low : 1);
       this.flame(x + dx, 0.08, z + dz, 0, between(0.4, 1.4), 0, size, 1.15);
     }
     if (Math.random() < 9 * strength * seconds) { const a = between(0, 6.283); this.spark(x + Math.sin(a) * radius * 0.6, 0.3, z + Math.cos(a) * radius * 0.6, between(-1, 1), between(2, 4), between(-1, 1)); }

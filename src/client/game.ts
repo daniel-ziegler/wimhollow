@@ -222,6 +222,8 @@ export class Game {
 
   /** The server says where you were after step `ack`. Start from there and replay the steps it hasn't seen. */
   private correct(x: number, z: number, story: number, ack: number) {
+    const { landed } = this;
+    if (landed) { if (ack > landed.seq) this.landed = null; else if (Math.hypot(x - landed.x, z - landed.z) > 0.05) { landed.late = [x, z, story]; return; } else landed.late = null; }
     this.pending = this.pending.filter(p => p.seq > ack);
     const old = { ...this.body };
     this.body.x = x; this.body.z = z; this.body.story = story;
@@ -238,6 +240,7 @@ export class Game {
   advance(now: number, elapsedMs: number, steer: () => Move | null) {
     const me = this.me;
     if (!me) return;
+    if (this.landed && now > this.landed.until) { const { late, seq } = this.landed; this.landed = null; if (late) this.correct(...late, seq); }
     this.spare = Math.min(this.spare + elapsedMs, STEP_MS * 5);
     while (this.spare >= STEP_MS) {
       this.spare -= STEP_MS;
@@ -293,6 +296,15 @@ export class Game {
   /** You are in something that moves, such as a canoe: you are there, whatever steps you took. Call it for every picture. */
   carry(at: Body) { this.aboard = 2; this.body = { story: 0, ...at }; this.before = { ...this.body }; this.slip = { x: 0, z: 0, vx: 0, vz: 0 }; if (this.me) { this.me.shown = { ...this.body }; this.me.walking = false; } }
 
+  /** Whatever carried you set you down here, and the server hears of it just now. Until it has, it still says where you were on the way, and whoever believed that would be thrown back there and forward again. late: the last of that, in case it was right. */
+  landed: { x: number; z: number; seq: number; until: number; late: readonly [x: number, z: number, story: number] | null } | null = null;
+  /** You are on your own feet again from this picture on. */
+  setDown(x: number, z: number, now: number) {
+    this.aboard = 0; this.body = { ...this.body, x, z }; this.before = { ...this.body }; this.slip = { x: 0, z: 0, vx: 0, vz: 0 }; if (this.me) this.me.shown = { ...this.me.shown, x, z };
+    // The next step begins with the next picture, so that nobody stops in between.
+    this.spare = STEP_MS - 1; this.landed = { x, z, seq: this.seq, until: now + LATE_NEWS, late: null };
+  }
+
   /** You are there from this moment on, and the server hears of it with your steps. Ask the feature that allows it first (`mayJump` in rules/adventure.ts). */
   jump(to: { x: number; z: number; story: number }) {
     const move: Move = { dx: 0, dz: 0, to: [fine(to.x), fine(to.z), to.story] };
@@ -317,6 +329,8 @@ export class Game {
   }
 }
 
+/** For so long after something set you down, what the server says may still be from before, in milliseconds. */
+const LATE_NEWS = 1500;
 /** How firmly you go where the server has you: most of the way in about 2 / SLIPS seconds. */
 const SLIPS = 22;
 /** How long most of a turn takes you, in milliseconds. settling: how much longer at first when you begin or stop looking at the mouse, and lasts: until that is over. */

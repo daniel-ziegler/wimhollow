@@ -1089,6 +1089,8 @@ export const foughtAt = (adventure: Adventure, player: Player): number => fightI
 export const attackOf = (adventure: Adventure, player: Player): number => fightIn(adventure).hero(player).attacks;
 /** A right click begins that isn't a blow by itself, such as a throw. */
 export const beginsAttack = (adventure: Adventure, player: Player) => { fightIn(adventure).hero(player).attacks++; };
+/** The attack they are in, or null. move: -1 for a special. ms: how far it is, at the weapon's usual speed. */
+export const swingOf = (adventure: Adventure, player: Player): { move: number; ms: number } | null => { const { move, free, pace } = fightIn(adventure).hero(player), left = free - adventure.now; return left <= 0 ? null : { move, ms: move < 0 ? 0 : moveIn(weaponOf(wornBy(adventure, player)), move).time - left * pace }; };
 export const freeAt = (adventure: Adventure, player: Player): number => fightIn(adventure).hero(player).free;
 /** Someone falls asleep on the ground, and enemies leave them alone. */
 export const layDown = (adventure: Adventure, player: Player, sleep: number, calm: number) => { fightIn(adventure).layDown(player, sleep, calm); };

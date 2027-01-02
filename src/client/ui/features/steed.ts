@@ -44,7 +44,7 @@ export const steedScreen: StartScreen = app => {
       const now = news as SteedNews;
       if ('riders' in now) { hearRiders(game, now.riders); return; }
       if ('came' in now) { steed.arrive(game, now.came); return; }
-      if ('back' in now) { steed.end(); return; }
+      if ('back' in now) { steed.end(); game.landed = null; return; }
       hearSteed(game, now.own); hearSteedName(game, now.name); mapShop.draw();
       // A tap calls it, so for fingers no tooltip covers the way.
       if (hands.touch) delete round.dataset.tip; else round.dataset.tip = 'spirit_whistle';
@@ -65,9 +65,10 @@ export const steedScreen: StartScreen = app => {
       // While they read a stone, the view is the stone's (ruin.ts, small-ruins.ts). After that it goes back to the mount.
       steed.waits = isReading(); if (steed.waits) { looks = false; ahead = { x: 0, z: 0 }; return; }
       steed.waits = travelsIn(game).has(game.you);
-      if (!rides()) { if (looks) app.look(null); looks = false; ahead = { x: 0, z: 0 }; return; }
+      // As soon as they leap off, it comes back to them.
+      if (!rides() || steed.mode === 'down') { if (looks) app.look(null); looks = false; ahead = { x: 0, z: 0 }; return; }
       // By how it really gets on, so that the view doesn't run off when something is in its way.
-      const k = 1 - Math.exp(-elapsed / 300), over = 1000 / Math.max(elapsed, 4); if (!looks || Math.hypot(steed.x - was.x, steed.z - was.z) > 5) { ahead = { x: 0, z: 0 }; was = { x: steed.x, z: steed.z }; } if (!looks) was = { x: steed.x, z: steed.z }; looks = true;
+      const k = 1 - Math.exp(-elapsed / 300), over = 1000 / Math.max(elapsed, 4); if (!looks || Math.hypot(steed.x - was.x, steed.z - was.z) > 5) { ahead = { x: Math.sin(steed.facing) * steed.speed, z: Math.cos(steed.facing) * steed.speed }; was = { x: steed.x, z: steed.z }; } if (!looks) was = { x: steed.x, z: steed.z }; looks = true;
       ahead.x += ((steed.x - was.x) * over - ahead.x) * k; ahead.z += ((steed.z - was.z) * over - ahead.z) * k; was = { x: steed.x, z: steed.z };
       const late = VIEW.pace / 1000 + AHEAD; app.look({ x: steed.x + ahead.x * late, z: steed.z + ahead.z * late, ...VIEW, wide: innerWidth < 600 ? 8 : VIEW.wide });
     },

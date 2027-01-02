@@ -86,6 +86,10 @@ import type { ItemId } from '../rules/items';
 import { FENCINGS } from './fencing';
 import { ITEM_SHAPES, shapeOfItem } from './view/items';
 import { discEarly, isAncient } from './view/features/ancient';
+import { risesOn } from '../rules/cave';
+import { linedUp } from '../rules/features/grove';
+import { hasWaystones } from '../rules/waystones';
+import { cairnsEarly } from './view/features/cairns';
 import { landingOn } from '../rules/waterfall';
 import { breath, Loading } from './ui/loading';
 import { showUpdate } from './ui/updated';
@@ -335,6 +339,9 @@ const startsHere = (share?: number) => inPieces((function* () {
   while (!view.settles()) yield;
   if (!adventuring) return;
   yield* miningOf(game).readies(things, start, 40);
+  yield* linedUp(map);
+  if (risesOn(map)) yield* cairnsEarly(map);
+  if (hasWaystones(map)) for (const look of ['', 'powered']) { view.things.ready('waystone', look); yield; }
   const boards = new Set(things.filter(t => t.kind === 'garden').map(t => t.state.board));
   for (const { garden } of FENCINGS) if (isAncient(garden) && boards.has(garden.id) && far(garden, start) < 80) yield* discEarly(garden);
   for (const { state: { item } } of things) if (typeof item === 'string' && item in ITEM_SHAPES) { shapeOfItem(item as ItemId); yield; }
