@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { timedNow } from '../keep-clear';
 import { mayFlicker, type DarkWatch } from './dark';
-import { APART as TESTING_ONE, QUICK } from '../address';
+import { APART as TESTING_ONE } from '../address';
 import { lap } from '../laps';
 import { Backdrop } from './backdrop';
 import { Edges } from './edges';
@@ -345,14 +345,14 @@ export class View {
     showMoons(forest.moonsNear(x, z));
   }
 
-  /** The middle of the last picture, and how far from it the ground still showed. Until the first one, everything counts as near. */
+  /** The middle of the last picture, and how far from it the ground still showed. Until the first one nobody knows, so everything counts as near for whoever doesn't say where you are. */
   private readonly seen = { x: 0, z: 0, far: Infinity };
   /** From the middle of the picture to its corners, in tiles on the ground. */
   private get farthest() { return Math.hypot(this.tall * this.width / this.height, this.tall / this.land.lookFrom.y) / 2; }
   /** Whether something this wide around a place shows in this picture, or could within a few steps. */
   near(x: number, z: number, radius: number, me?: { x: number; z: number }) {
-    // Before the first picture everything counts as near, so all of it is made behind the loading screen. That takes seconds.
-    if (QUICK && this.seen.far === Infinity && me) return Math.hypot(me.x - x, me.z - z) < this.farthest + radius + SOON;
+    // Until the first picture there is only the place where you begin. What is further off is made as you come near.
+    if (this.seen.far === Infinity && me) return Math.hypot(me.x - x, me.z - z) < this.farthest + radius + SOON;
     // The picture jumps at once to a place that is far off, so where it goes counts too.
     const { seen } = this, to = this.look ?? me, reach = seen.far + radius + SOON;
     return Math.hypot(seen.x - x, seen.z - z) < reach || (to !== undefined && Math.hypot(to.x - x, to.z - z) < reach);
