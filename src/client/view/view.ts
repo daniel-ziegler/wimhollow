@@ -388,8 +388,10 @@ export class View {
   /** tour: somewhere else to look and how many tiles to show, for the speed test. */
   /** Measures the shapes of all that is there, in small steps. */
   measures() { return measureShapes(this.scene); }
+  /** Looks there from now on, before anybody is in the world. */
+  goesTo({ x, z }: { x: number; z: number }) { this.focus.set(x, 0, z); }
   /** Goes on with the land around where a new world begins, while the first screen covers it, and says whether all of it is there. */
-  settles(): boolean { this.draw(null, performance.now(), 0, { x: this.focus.x, z: this.focus.z, tall: this.tall }); return !this.forest?.missing; }
+  settles(): boolean { this.draw(null, performance.now(), 0, { x: this.focus.x, z: this.focus.z, tall: this.tall }); return !this.forest?.missing && !this.forest?.regrows; }
 
   draw(game: Game | null, now: number, elapsedMs: number, tour: { x: number; z: number; tall: number } | null = null) {
     const me = game?.me;

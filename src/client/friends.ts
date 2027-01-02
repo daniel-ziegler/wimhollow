@@ -48,7 +48,12 @@ const read = (): Friend[] => { const all = kept.read<Friend[]>(LIST); return Arr
 const write = (all: Friend[]) => kept.write(LIST, all);
 function remember(friend: Friend) { write([friend, ...read().filter(f => f.id !== friend.id)]); return friend; }
 
+/** Cloudflare puts a world to sleep again after about 10 seconds without anybody. */
+const AWAKE_MS = 8000;
+let woken = { id: '', at: 0 };
 export const friends = {
+  /** Lets a world that may be asleep get up just before somebody comes in, so that they wait less. */
+  wake(id: string) { const now = performance.now(); if (woken.id === id && now - woken.at < AWAKE_MS) return; woken = { id, at: now }; void ask('state', { id }).catch(() => { /* coming in says what is wrong */ }); },
   /** The one played last comes first. */
   list: () => read().sort((a, b) => b.played - a.played),
   find: (id: string) => read().find(f => f.id === id) ?? null,

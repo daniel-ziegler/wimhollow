@@ -87,6 +87,7 @@ export class Front {
     for (const goes of ['[data-page=join] [type=submit]', '.in', '.return']) waitsForWorld(this.get(goes), this.get(`${goes} span`));
     this.get('fieldset').addEventListener('change', () => this.tell());
     this.get('.on').addEventListener('click', () => { const last = this.last; if (last) this.pick(last); });
+    this.get('.on').addEventListener('pointerenter', () => { const { last } = this; if (last) this.nears(last); });
     this.get('.fresh').addEventListener('click', () => { this.shared = false; this.show('new'); });
     this.get('.with').addEventListener('click', () => this.show('friends'));
     this.get('.open').addEventListener('click', () => { this.shared = true; this.show('new'); });
@@ -120,6 +121,11 @@ export class Front {
     this.get<HTMLInputElement>('input[name=code]').value = code; this.get<HTMLInputElement>('form[data-page=join] input[name=who]').focus();
   }
 
+  /** The buttons work from now on. Whoever was with friends last probably goes back there. */
+  ready() { const { last } = this; if (this.box.dataset.shows === 'home' && last) this.nears(last); }
+  /** The world that Continue goes into. */
+  get lastOne() { return this.last?.id ?? null; }
+  private nears(save: Saved | Friend) { if ('host' in save) friends.wake(save.id); }
   private readonly key = (event: KeyboardEvent) => { event.stopPropagation(); if (event.type === 'keydown' && event.key === 'Escape') this.back(); };
   private get<T extends HTMLElement>(what: string) { return this.box.querySelector<T>(what)!; }
   /** On the card that is open, above its buttons, where the eyes are. Below everything on the pages without one. */
@@ -227,6 +233,7 @@ export class Front {
       row.querySelector('.drop')!.setAttribute('aria-label', `Delete ${friend.title}`);
       waitsForWorld(row.querySelector('.play')!, null);
       row.querySelector('.play')!.addEventListener('click', () => this.pick(friend));
+      row.querySelector('.play')!.addEventListener('pointerenter', () => this.nears(friend));
       row.querySelector('.drop')!.addEventListener('click', () => this.sure(row, friend.host ? `Delete “${friend.title}” for good, for everyone in it?` : `Take “${friend.title}” off this list? You need its code to come back.`, () => this.visits(), async () => {
         if (friend.host) await friends.delete(friend.id); else friends.forget(friend.id);
         this.show('friends');
