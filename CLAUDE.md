@@ -167,7 +167,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Dangerous nights, off for now (`NIGHTS` in `night.ts`), and homes with walls and a light where nobody comes in, only in worlds with gear and areas (`/?test=night`) | `night.ts`, `../homes.ts` | | `night.ts`, for what Wim says |
 | The Snare imp's net, which holds people until they or a friend tear it, only in the combat lab for now | `nets.ts`, `kinds/netter.ts` | `nets.ts`, `net-shapes.ts` | `nets.ts` |
 | Honey that slows people down | `honey.ts` | `honey.ts` | `honey.ts` |
-| Workbench, and crafting patches anywhere, right beside the board | `crafting.ts` | `crafting.ts` | `crafting.ts`, `craft-card.ts` |
+| Workbench, and crafting patches anywhere, in the recipe book | `crafting.ts` | `crafting.ts` | `crafting.ts`, `bag.ts` |
 | Enemies leave whoever is chatting alone (`isSpared`, asked in one place for every kind) | `chatting.ts` | | `chatting.ts`. A new window for talking needs a word there |
 | Building with the wand: walls, floors, doors. A stone wall in hand builds stone walls and gates in the same way | `building.ts` | `building.ts`, `door-swings.ts` for doors that move, shapes of the stone ones and the lantern in `client/view/yard.ts` | `building.ts` |
 | The first room on the first trail, an outline to fill in with the wand (`/?stage=first-room`), and what counts as a room, the only place where storage chests go | `first-room.ts`, `../rooms.ts` | `first-room.ts` | `building.ts`, `client/first-room.ts` |
