@@ -17,6 +17,8 @@ const lifes = () => keeps<(effects: Effects) => void>(carry), draws = () => keep
 export class Elements {
   /** All that everyone's weapon is made of. Nobody without an element is in it. */
   readonly made = new Map<number, readonly Element[]>();
+  /** Every element that anything of yours puts on enemies: your weapon, your boots and the rest of your gear, and your patches. What shows on an enemy goes by these. */
+  yours: readonly PatchElement[] = [];
   /** The first of them, for what can show only one. */
   readonly edges = new Map<number, Element>();
   /** Whose blade is only light. */
@@ -46,7 +48,7 @@ export class Elements {
   turn(who: number, elements: readonly Element[]) { const [first] = elements; if (first) { this.made.set(who, elements); this.edges.set(who, first); } else { this.made.delete(who); this.edges.delete(who); } }
   /** One of all that their weapon is made of, in turns, for hits: what it breaks into shows one and the pieces that fly off the next, so that two of them are both there each time. */
   nth(who: number, n: number): Element | undefined { const all = this.made.get(who); return all?.[n % all.length]; }
-  clear() { this.edges.clear(); this.made.clear(); this.ethereal.clear(); this.ails.clear(); this.wears.clear(); this.cuts = []; this.life = lifes(); this.drawn = draws(); }
+  clear() { this.yours = []; this.edges.clear(); this.made.clear(); this.ethereal.clear(); this.ails.clear(); this.wears.clear(); this.cuts = []; this.life = lifes(); this.drawn = draws(); }
 }
 
 const all = new WeakMap<Game, Elements>();

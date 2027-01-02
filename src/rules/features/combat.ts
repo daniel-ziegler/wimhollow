@@ -100,7 +100,7 @@ export const WEAPONS = {
     { time: 1190, contact: 630, damage: 27, stagger: 28, push: 5, pull: 0.45, reach: 2.3, arc: 2.85, charges: true },
   ], special: { time: 920, contact: 345, damage: 10, stagger: 24, push: 0, pull: 0, reach: 2.6, arc: 1.15, charges: true } },
   /** Its beam is in healing.ts, with the damage of each pulse. The damage here is for the whole beam. */
-  bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.5, moves: [{ time: 1800, contact: 450, damage: 33, stagger: 1, push: 0, pull: 0, charges: true }], special: { time: 460, contact: 40, damage: 10, stagger: 14, push: 6, pull: 0, reach: 3, charges: true } },
+  bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.6, moves: [{ time: 1800, contact: 450, damage: 33, stagger: 1, push: 0, pull: 0, charges: true }], special: { time: 460, contact: 40, damage: 10, stagger: 14, push: 6, pull: 0, reach: 3, charges: true } },
   harvest_sickle: { reach: 1.72, arc: 1.75, most: 8, hearts: 0, from: 4.2, moves: [
     // A slash, two quick ones, and a short breath before two turns, which both hit all around.
     { time: 330, contact: 180, damage: 6, stagger: 5, push: 1.4, pull: 0.12 },
@@ -150,15 +150,15 @@ export const WEAPONS = {
     { time: 430, contact: 150, damage: 10, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 1040, contact: 600, damage: 18, stagger: 10, push: 0, pull: 0, reach: 12.4, charges: true },
   ], special: { time: 700, contact: 260, damage: 8, stagger: 5, push: 0, pull: 0, reach: 9, charges: true } },
-  /** See crossbow.ts. Five quick bolts, then a huge one that kicks its owner back and bursts, and then it has to be wound again, which is most of the last move's time. You walk as fast as ever but for the huge one. The numbers are for each bolt. */
+  /** See crossbow.ts. Five quick bolts, then a huge one that kicks its owner back and bursts, and then it has to be wound again, which is most of the last move's time. You walk as fast as ever but for the huge one. A quick bolt hits only one enemy, so each does a lot: against a single one it beats the Emberwood Greatbow, which is far ahead once several stand in a line. The numbers are for each bolt. */
   emberwood_crossbow: { reach: 8.2, arc: 0, most: 1, hearts: 0, from: 0, moves: [
-    { time: 210, contact: 60, damage: 9, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 210, contact: 60, damage: 9, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 210, contact: 60, damage: 9, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 210, contact: 60, damage: 9, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 330, contact: 60, damage: 9, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 1350, contact: 320, damage: 38, stagger: 26, push: 0, pull: 0, kicks: 1.1, charges: true },
-  ], special: { time: 460, contact: 90, damage: 12, stagger: 6, push: 0, pull: 0, reach: 7, charges: true } },
+    { time: 210, contact: 60, damage: 20, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 210, contact: 60, damage: 20, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 210, contact: 60, damage: 20, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 210, contact: 60, damage: 20, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 330, contact: 60, damage: 20, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 1350, contact: 320, damage: 44, stagger: 26, push: 0, pull: 0, kicks: 1.1, charges: true },
+  ], special: { time: 460, contact: 90, damage: 24, stagger: 6, push: 0, pull: 0, reach: 7, charges: true } },
   /** See greatbow.ts. Three slow arrows, each of them through everybody, all the way to the edge of what anyone sees, and the third with everything they have. An arrow hits harder with everyone it has gone through already. */
   emberwood_greatbow: { reach: 48, arc: 0, most: 1, hearts: 0, from: 0, moves: [
     { time: 660, contact: 350, damage: 25, stagger: 10, push: 0, pull: 0, charges: true },
@@ -166,7 +166,7 @@ export const WEAPONS = {
     { time: 1050, contact: 600, damage: 49, stagger: 30, push: 4, pull: 0, charges: true },
   ], special: { time: 800, contact: 360, damage: 18, stagger: 8, push: 0, pull: 0, charges: true } },
   /** See cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
-  cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.6, loose: true, moves: [
+  cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.75, loose: true, moves: [
     { time: 450, contact: 165, damage: 4.5, stagger: 5, push: 0, pull: 0, charges: true },
     { time: 970, contact: 485, damage: 8.5, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
   ], special: { time: 640, contact: 250, damage: 9, stagger: 14, push: 9, pull: 0, reach: 3.2, charges: true } },
@@ -203,15 +203,14 @@ export const WEAPONS = {
     { time: 620, contact: 270, damage: 11, stagger: 17, push: 1.5, pull: 0.5, reach: 1.45, arc: 1, charges: true },
     { time: 860, contact: 385, damage: 17, stagger: 27, push: 7, pull: 0.95, reach: 1.6, arc: 1, charges: true },
   ], special: { time: 520, contact: 250, damage: 12, stagger: 14, push: 2, pull: 0, reach: 4.2, line: 0.45, charges: true, throws: true } },
-  /** Two quick slashes, a breath, two more, and then three whole turns with the shield held out, which carry you forward and hit all around. They follow each other by themselves, and stop in front of whoever is in the way. How it and the Acorn Shield fly with the right click is THROWS in shield.ts, and the next strike waits until they are caught. */
-  silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, pause: 670, moves: [
-    { time: 240, contact: 138, damage: 7, stagger: 8, push: 1.2, pull: 0.15, leads: true },
-    { time: 670, contact: 127, damage: 7, stagger: 8, push: 1.2, pull: 0.15 },
-    { time: 240, contact: 138, damage: 7, stagger: 8, push: 1.2, pull: 0.15, leads: true },
-    { time: 440, contact: 127, damage: 7, stagger: 8, push: 2, pull: 0.15 },
-    { time: 330, contact: 235, damage: 8, stagger: 7, push: 0.4, pull: 0.9, reach: 1.5, arc: Math.PI, charges: true, leads: true },
-    { time: 210, contact: 105, damage: 8, stagger: 7, push: 0.4, pull: 0.9, reach: 1.5, arc: Math.PI, charges: true, leads: true },
-    { time: 640, contact: 105, damage: 12, stagger: 14, push: 3, pull: 0.9, reach: 1.6, arc: Math.PI, charges: true },
+  /** A thump straight ahead with its whole face, two quick slashes with its rim, and then three whole turns with the shield held out, which carry you forward and hit all around. The slashes follow each other by themselves, and so do the turns, which stop in front of whoever is in the way. How it and the Acorn Shield fly with the right click is THROWS in shield.ts, and the next strike waits until they are caught. */
+  silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, moves: [
+    { time: 430, contact: 220, damage: 10, stagger: 14, push: 0.8, pull: 0.6, reach: 1.6, arc: 1, charges: true },
+    { time: 240, contact: 138, damage: 6, stagger: 7, push: 1.2, pull: 0.15, leads: true },
+    { time: 370, contact: 127, damage: 6, stagger: 7, push: 1.6, pull: 0.15 },
+    { time: 330, contact: 235, damage: 6, stagger: 6, push: 0.4, pull: 0.9, reach: 1.5, arc: Math.PI, charges: true, leads: true },
+    { time: 210, contact: 105, damage: 6, stagger: 6, push: 0.4, pull: 0.9, reach: 1.5, arc: Math.PI, charges: true, leads: true },
+    { time: 520, contact: 105, damage: 8.5, stagger: 12, push: 3, pull: 0.9, reach: 1.6, arc: Math.PI, charges: true },
   ], special: { time: 640, contact: 350, damage: 16, stagger: 20, push: 0, pull: 0, reach: 7.5, line: 0.95, charges: true, throws: true } },
   /** A slash up across, one back down across it, a quick bash through the middle of that cross, and then the whole body turns once with the shield held out, which lets out everything that it has stored (nightglass-shield.ts). The right click sends its ghost ahead, and `then` is the dash to it. */
   nightglass_shield: { reach: 1.5, arc: 1.65, most: 8, hearts: 0, from: 4.2, moves: [
@@ -359,7 +358,7 @@ interface Hero {
 export interface Foe { /** Not an enemy but something in the way, such as a thread: a swing meets it on top of whoever else it hits, and it sets nothing off. */ readonly aside?: true; /** The part of its health that it has left, for a boss. */ readonly left?: number; /** For a boss that holds grudges. */ readonly mind?: Mind; readonly x: number; readonly z: number; /** Which way it looks, for hits from behind. */ readonly facing?: number; readonly radius: number; hit(player: Player, damage: number, dir: number, stagger: number, /** With something thrown. */ far?: boolean): void; /** Harm on top of a blow, which no armor stops. Without it, a weak hit does the same. */ harm?(player: Player, damage: number): void }
 
 /** A blow of someone's weapon that landed. move: which one of its combo, from 0. */
-export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number; /** It came from the other side, see turned.ts. */ turned?: boolean; /** By the tip of a spear. */ tip?: boolean; /** So many milliseconds ago is what the player saw. */ behind?: number; /** It sent out a ring of its own already. */ rang?: true; /** The spot that they pointed at as it began. */ points?: { x: number; z: number }; /** Each of these counts by itself for someone's shadow, which comes from any side for it. */ apart?: true }
+export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number; /** It came from the other side, see turned.ts. */ turned?: boolean; /** By the tip of a spear. */ tip?: boolean; /** So many milliseconds ago is what the player saw. */ behind?: number; /** It sent out a ring of its own already. */ rang?: true; /** For one of several blows of a special: which move of its weapon it really is, as in `moveIn`. */ then?: number; /** The spot that they pointed at as it began. */ points?: { x: number; z: number }; /** Each of these counts by itself for someone's shadow, which comes from any side for it. */ apart?: true }
 /** Called for each of them, after it did its damage, in worlds with gear. Elements and anything else that comes on top of a blow add themselves here. */
 /** Called as a left click begins, before anything of it is worked out. leaves: after how many milliseconds it sends something out, or null for a blade. */
 export const LEFTS: ((adventure: Adventure, player: Player, leaves: number | null) => void)[] = [];
@@ -794,7 +793,7 @@ class Fight {
     const when = Math.min(now, Math.max(now - LATE, seen));
     const calm = isCalm(adventure.gear ? buildOf(adventure, player).slots.weapon : null);
     // The last blow of a special counts as the end of a combo, and those before it as the one before that.
-    const { moves, special, then } = weapon, combo = move.finale ? moves.length - 1 : moves.indexOf(move), swing = { player, behind: now - when, damage: blow.damage, dir, move: combo >= 0 ? combo : moves.length - (move === (then?.at(-1) ?? special) ? 1 : 2), ...(combo >= 0 && this.hero(player).turned && { turned: true }), ...(combo >= 0 && this.hero(player).points && { points: this.hero(player).points! }) };
+    const { moves, special, then } = weapon, combo = move.finale ? moves.length - 1 : moves.indexOf(move), swing = { player, behind: now - when, damage: blow.damage, dir, move: combo >= 0 ? combo : moves.length - (move === (then?.at(-1) ?? special) ? 1 : 2), ...(then?.includes(move) && { then: moves.length + 1 + then.indexOf(move) }), ...(combo >= 0 && this.hero(player).turned && { turned: true }), ...(combo >= 0 && this.hero(player).points && { points: this.hero(player).points! }) };
     const as = combo >= 0 ? 'swing' : 'ability';
     const { began } = this.hero(player), back = move.behind === undefined ? 0 : move.behind + Math.hypot(from.x - began.x, from.z - began.z);
     if (sweep) sweep.swing = swing;

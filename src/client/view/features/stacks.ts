@@ -254,7 +254,7 @@ class StackScene implements Scene {
       own.x = x; own.z = z; own.y = this.game.land.beyond(x, z) ? aboveYou(x, z) : bridgeHigh(x, z);
       const few = onFoes.few, yoursAt = id ? this.fight.imps.get(id)?.yoursAt : this.fight.yoursOnBoss;
       // One element at most, and only once it is full: until then the sign over its head says how much there is.
-      const only = few && one && isMarked(yoursAt, now) ? leading(one.has, this.elements.made.get(this.game.you) ?? [], now, own.only) : undefined; own.only = only?.element;
+      const only = few && one && isMarked(yoursAt, now) ? leading(one.has, this.elements.yours, now, own.only) : undefined; own.only = only?.element;
       ELEMENT_IDS.forEach((e, i) => {
         if (few) { const to = only?.element === e && only.many >= only.most ? WORN.full * Math.min(1, (only.until - now) / BODY.goes) : ELEMENTALS[e].hold.marks && buildsNow.dark.has(id) ? WORN.region : 0; own.has[i]! += (to - own.has[i]!) * ease; return; }
         const marks = !!ELEMENTALS[e].hold.marks, h = marks && !one?.bonus ? undefined : one?.has.find(h => h.element === e), asked = h ? (marks ? WRAP.least + (WRAP.most - WRAP.least) * Math.min(1, h.many / h.most) : Math.min(1.35, h.many / fullOf(e))) * Math.min(1, Math.max(0, h.until - now) / BODY.goes) + BODY.pulse * Math.max(0, 1 - (now - h.came) / BODY.beats) : 0, to = marks && buildsNow.dark.has(id) ? Math.max(REGION, asked) : asked;

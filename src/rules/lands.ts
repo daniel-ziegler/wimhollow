@@ -18,6 +18,7 @@ import { withHollowBeyond } from './hollow-beyond';
 import { FURTHER, withHollowFurther } from './hollow-further';
 import { withWiderHollow } from './hollow-wide';
 import { withGlade } from './mantis-glade';
+import { CUBS, withCountry } from './countries';
 import { isLone } from './lone-worlds';
 import { meadow } from './meadow';
 import { valley, type WorldMap } from './map';
@@ -219,6 +220,8 @@ export const LANDS = {
   /** The same with a few trees and a pond, for ?test=craft. */
   'yard-1': craftYard,
   'rising-1': risingGround,
+  /** The newest land with a people's own country around one camp, on trial. Nobody's save stands on it, so it may change. */
+  'country-1': () => withCountry(withSolidAreas(withWholeBrook(withRounderPonds(withWholeHollow(withBlooms(withWiderField(dividedWhole())))))), CUBS),
   /** Islands with one enemy camp each, for ?test=camps. */
   'isles-1': islesLand,
 } as const satisfies Record<string, () => WorldMap>;
@@ -226,7 +229,7 @@ export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'camped-23', meadow: 'meadow-1', grove: 'grove-1', yard: 'yard-1', rising: 'rising-1', isles: 'isles-1', camped: 'camped-23' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'camped-23', meadow: 'meadow-1', grove: 'grove-1', yard: 'yard-1', rising: 'rising-1', isles: 'isles-1', camped: 'camped-23', country: 'country-1' } as const satisfies Record<string, LandName>;
 /** The lands before those that saves may still stand on. The build makes them ahead too, because a move needs the old land and the new one, and making one of them during the move once took longer than the hosting allows. */
 export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2', 'divided-3', 'divided-5', 'divided-6', 'divided-7', 'divided-8', 'divided-9', 'divided-10', 'divided-11', 'divided-12', 'divided-13', 'camped-2', 'camped-3', 'camped-4', 'camped-5', 'camped-6', 'camped-7', 'camped-8', 'camped-9', 'camped-10', 'camped-11', 'camped-12', 'camped-20', 'camped-21', 'camped-22'];
 /** Where worlds stay that began before the newest land, which only new worlds get (`goesOn` in server/move-land.ts). */
@@ -237,7 +240,7 @@ export const HOME = 'divided' satisfies WorldName;
 /** Worlds with the game's features: bags, Use, crafting and so on. `testing` adds the tools that hand out any item. `gear` is the switch for Alpha 1.0: roles through gear, the patchwork board, levels. Everything new asks for it, as `adventure.gear` or `game.gear`, so the other worlds stay as they are. `intro` is the longer first trail, see INTRO_STEPS in features/guide-steps.ts. */
 /** Never in the alpha, whatever its page asks for. */
 const testing = !ALPHA;
-export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true; intro?: true } } = { prototype: { testing }, hollow: { testing }, gear: { testing, gear: true }, wide: { testing, gear: true, intro: true }, intro: { testing, gear: true, intro: true }, divided: { testing, gear: true, intro: true }, meadow: { testing, gear: true }, grove: { testing, gear: true }, yard: { testing, gear: true }, rising: { testing, gear: true }, isles: { testing, gear: true }, camped: { testing, gear: true, intro: true } };
+export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true; intro?: true } } = { prototype: { testing }, hollow: { testing }, gear: { testing, gear: true }, wide: { testing, gear: true, intro: true }, intro: { testing, gear: true, intro: true }, divided: { testing, gear: true, intro: true }, meadow: { testing, gear: true }, grove: { testing, gear: true }, yard: { testing, gear: true }, rising: { testing, gear: true }, isles: { testing, gear: true }, camped: { testing, gear: true, intro: true }, country: { testing, gear: true, intro: true } };
 export const isWorldName = (value: unknown): value is WorldName => typeof value === 'string' && Object.hasOwn(WORLDS, value);
 /** The same for a world that people can join. The meadow and the yard run in one page only. */
 export const isSharedWorld = (value: unknown): value is WorldName => isWorldName(value) && !isLone(value);
