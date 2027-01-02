@@ -8,6 +8,10 @@ import { FRONT, type Camp, type Stage, type Who } from './stage';
 const ICE = { hits: 5, large: 7, mends: 7000, near: 10, blinds: 2.6 } as const;
 /** For a group all five are of the highest rank and four levels above it, because Tobias found Masters too easy. They hit as hard as that, with this part of the health: good groups of four then win about 6 of 10 (`npm run balance:league`, at level 9). With all of it, or a fifth level, hardly any do. */
 const GROUP = { level: 5, lasts: 0.6, large: 0.7 } as const;
+/** For three. At the strength for four they won 1 of 8 where four won 5 and two meet only Veterans, so the third friend made it harder. */
+const THREE = { level: 3, lasts: 0.5, large: 0.6 } as const;
+/** For three or more of whom nobody has a shield or heals: Masters, as they won 1 of 12 against those above. */
+const FIGHTERS = { level: 1, lasts: 0.7, large: 0.8 } as const;
 /** Who stands in which, and where. The last is the largest. None of them in the middle on the right, where a puzzle comes out of the ground. */
 const FROZEN: readonly { readonly look: LandmarkLook; readonly who: Who; readonly large?: true }[] = [
   { look: 'icemole', who: ['moletain', 'elite', -5, -14] },
@@ -44,7 +48,7 @@ export const frozen: Camp = {
         s.news({ t: 'sound', what: 'shatter' }); s.news({ t: 'burst', x: thing.x, z: thing.z, radius: large ? 3 : 2.2 });
         for (const foe of s.foesHere) if (far(foe, thing) < ICE.near) stun(s.adventure, foe, ICE.blinds);
         // Settled as it comes out, by how many people are there. Elites are as scary as anywhere in camps, except for somebody alone (`eases`), so two people get sturdy Veterans, and one alone weaker Elites.
-        const [kind, tier] = who, [as, lasts, level] = s.here.length > 2 ? ['champion', large ? GROUP.large : GROUP.lasts, GROUP.level] as const : s.alone ? [large ? 'master' : kind === 'barkguard' ? 'veteran' : tier, 0.6, 1] as const : [large ? 'elite' : 'veteran', large ? 1 : 1.8, 1] as const;
+        const [kind, tier] = who, only = s.fightersOnly, group = only ? FIGHTERS : s.here.length > 3 ? GROUP : THREE, [as, lasts, level] = s.here.length > 2 ? [only ? 'master' : 'champion', large ? group.large : group.lasts, group.level] as const : s.alone ? [large ? 'master' : kind === 'barkguard' ? 'veteran' : tier, 0.6, 1] as const : [large ? 'elite' : 'veteran', large ? 0.75 : 1.5, 1] as const;
         s.foe(squad, [kind, as, right, up, lasts, level]); s.send(squad);
         const out = blocks.reduce((sum, b) => sum + b.squad.left, 0);
         if (out > most) { most = out; if (most > 1) { s.extra = most > 2 ? BRAVE[3] : BRAVE[2]; s.says = most === 2 ? 'Two of them at once! The chest will give more.' : most === 3 ? 'Three at once! The chest gives the most now.' : `${most} at once! Hold on.`; return; } }
