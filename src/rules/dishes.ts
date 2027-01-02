@@ -89,7 +89,8 @@ export const DISHES: Readonly<Record<DishId, Dish>> = {
   harvest_moon_crepes: { mix: ['buckwheat', 'buckwheat', 'starlit_fruit'], how: 'pan', special: { bounty: 10 } },
   // With something from an enemy, and two of a plant.
   honey_carrots: { mix: ['grumble_honey', 'unicorn_carrot', 'unicorn_carrot'], how: 'pan', special: { bee: 1 } },
-  picnic_skillet: { mix: ['pilfered_sausage', 'dewberry', 'dewberry'], how: 'pan', special: { lures: 1 }, shares: true },
+  // Whoever draws the enemies lives on the healing of friends in the fight.
+  picnic_skillet: { mix: ['pilfered_sausage', 'dewberry', 'dewberry'], how: 'pan', also: { mends: 0.2 }, special: { lures: 1 }, shares: true },
   whirly_omelet: { mix: ['pilfered_sausage', 'heartbeet', 'heartbeet'], how: 'pan', page: 'seamantis', special: { whirls: 1 } },
   cloud_fondue: { mix: ['grumble_honey', 'heartbeet', 'heartbeet'], how: 'pot', special: { softens: 1 } },
 };
