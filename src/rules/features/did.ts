@@ -7,8 +7,8 @@ import type { Player } from '../world';
 export const madeNote = (adventure: Adventure, player: Player) => `levels:made:${adventure.key(player)}`;
 export const hasMade = (adventure: Adventure, player: Player, recipe: RecipeId): boolean => { const made = adventure.recall(madeNote(adventure, player)); return Array.isArray(made) && (made as unknown[]).includes(recipe); };
 
-/** mined: helped to break a rock. felled: helped to cut down a tree. fought: beat an enemy that drops tufts. chest: put a storage chest into a room of their own. Saved by these names, so never rename one. */
-export type Deed = 'mined' | 'felled' | 'fought' | 'chest';
+/** mined: helped to break a rock. felled: helped to cut down a tree. fought: beat an enemy that drops tufts. 'chest' was one more, for a storage chest in a room of their own. Saved by these names, so never rename one. */
+export type Deed = 'mined' | 'felled' | 'fought';
 const deedNote = (adventure: Adventure, player: Player, deed: Deed) => `guide:${deed}:${adventure.key(player)}`;
 export const did = (adventure: Adventure, player: Player, deed: Deed): boolean => adventure.recall(deedNote(adventure, player, deed)) === true;
 export function hasDone(adventure: Adventure, player: Player, deed: Deed) { if (adventure.intro && !did(adventure, player, deed)) adventure.remember(deedNote(adventure, player, deed), true); }
