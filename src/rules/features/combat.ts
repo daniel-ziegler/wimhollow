@@ -150,15 +150,15 @@ export const WEAPONS = {
     { time: 430, contact: 150, damage: 10, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 1040, contact: 600, damage: 18, stagger: 10, push: 0, pull: 0, reach: 12.4, charges: true },
   ], special: { time: 700, contact: 260, damage: 8, stagger: 5, push: 0, pull: 0, reach: 9, charges: true } },
-  /** See crossbow.ts. Five quick bolts, then a huge one that kicks its owner back and bursts, and then it has to be wound again, which is most of the last move's time. You walk as fast as ever but for the huge one. The numbers are for each bolt. */
+  /** See crossbow.ts. Five quick bolts, then a huge one that kicks its owner back and bursts, and then it has to be wound again, which is most of the last move's time. You walk as fast as ever but for the huge one. A quick bolt hits only one enemy, so each does a lot: against a single one it beats the Emberwood Greatbow, which is far ahead once several stand in a line. The numbers are for each bolt. */
   emberwood_crossbow: { reach: 8.2, arc: 0, most: 1, hearts: 0, from: 0, moves: [
-    { time: 210, contact: 60, damage: 9, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 210, contact: 60, damage: 9, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 210, contact: 60, damage: 9, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 210, contact: 60, damage: 9, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 330, contact: 60, damage: 9, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 1350, contact: 320, damage: 38, stagger: 26, push: 0, pull: 0, kicks: 1.1, charges: true },
-  ], special: { time: 460, contact: 90, damage: 12, stagger: 6, push: 0, pull: 0, reach: 7, charges: true } },
+    { time: 210, contact: 60, damage: 20, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 210, contact: 60, damage: 20, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 210, contact: 60, damage: 20, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 210, contact: 60, damage: 20, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 330, contact: 60, damage: 20, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 1350, contact: 320, damage: 44, stagger: 26, push: 0, pull: 0, kicks: 1.1, charges: true },
+  ], special: { time: 460, contact: 90, damage: 24, stagger: 6, push: 0, pull: 0, reach: 7, charges: true } },
   /** See greatbow.ts. Three slow arrows, each of them through everybody, all the way to the edge of what anyone sees, and the third with everything they have. An arrow hits harder with everyone it has gone through already. */
   emberwood_greatbow: { reach: 48, arc: 0, most: 1, hearts: 0, from: 0, moves: [
     { time: 660, contact: 350, damage: 25, stagger: 10, push: 0, pull: 0, charges: true },
