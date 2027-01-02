@@ -67,6 +67,7 @@ import { changesWell, isSeed, SEED_POCKETS, takesBoth, takesSpace } from '../../
 import { NO_SLOT } from '../../../rules/features/gear';
 import { RELEASES, type Energy } from '../../../rules/spirit';
 import { TANK } from '../../../rules/tank-trial';
+import { NEW } from '../../../rules/new-board';
 import { fightOf } from '../../fight';
 import { inCave } from '../../old-puzzles';
 import { goesOver, needsPlanter } from '../../../rules/features/farming';
@@ -539,10 +540,10 @@ export const bag: StartScreen = app => {
   const dash = dashOf(game);
   let calls = -1, lookedAt = 0, dashCalls = false;
   /** Over the boots until you dash for the first time. One sign at a time beside the bar, so it waits for the wand's. */
-  const dashCalling = () => !TANK.on && !open && !inCanoe() && calls !== WAND && dash.calls && !called.has('dash');
+  const dashCalling = () => !TANK.on && !NEW.on && !open && !inCanoe() && calls !== WAND && dash.calls && !called.has('dash');
   /** Over the pendant, after the dash and the wand. */
   let energyCalls: Energy | null = null;
-  const energyCalling = () => { const energy = !TANK.on && !open && !inCanoe() && calls === -1 && !dashCalling() ? spiritOf(game).calls : null; return energy && !called.has(energy) ? energy : null; };
+  const energyCalling = () => { const energy = !TANK.on && !NEW.on && !open && !inCanoe() && calls === -1 && !dashCalling() ? spiritOf(game).calls : null; return energy && !called.has(energy) ? energy : null; };
   /** Counts how long the sign that shows now was really in sight. After that it never comes back. */
   function countCall(ms: number) {
     if (busy() || gift.item !== null || card.open || document.body.classList.contains('picking') || document.body.classList.contains('boss-rises') || document.getElementById('loading')) return;

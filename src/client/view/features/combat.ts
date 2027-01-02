@@ -1738,6 +1738,23 @@ class CombatScene implements Scene {
         if (away < 6 && moves(h.by)) this.jolt(FACING_DOWN, 0.34 * (1 - away / 6), now);
         break;
       }
+      // The abilities of pendants on trial. Their own shapes are in powers.ts.
+      case 'power': {
+        const mine = h.by === this.game.you, { x, z } = this.game.position, away = Math.hypot(x - h.x, z - h.z);
+        const shakes = (much: number) => { if (away < 7 && moves(h.by)) this.jolt(FACING_DOWN, much * (1 - away / 7), now); };
+        const flat = (much: number) => { for (const imp of this.fight.imps.values()) if (Math.hypot(imp.x - h.x, imp.z - h.z) < h.reach + 0.5) { if (moves(h.by)) this.foes.get(imp.id)?.squeezed(imp, Math.atan2(imp.x - h.x, imp.z - h.z), much, now); this.star(imp.x, 0.62, imp.z, 0.55, now); } };
+        switch (h.does) {
+          case 'rush': case 'giant': bits.throw('dust', 10, h.x, h.z, 0, Math.PI, 3.4, DUST, 0.08, 0.3); this.stir.ring(h.x, h.z, h.does === 'giant' ? 2.6 : 1.9, 1, now + 120); shakes(h.does === 'giant' ? 0.16 : 0.1); break;
+          case 'leap': bits.throw('dust', 9, h.x, h.z, h.dir + Math.PI, 1, 3, DUST); break;
+          case 'pile': flat(0.35); bits.throw('dust', 12, h.x, h.z, 0, Math.PI, 3.2, DUST, 0.08, 0.6); this.stir.ring(h.x, h.z, 2.4, 1.2, now); if (mine) this.fight.halt(60); shakes(0.24); break;
+          case 'slam': flat(0.5); bits.throw('dust', 18, h.x, h.z, 0, Math.PI, 5.2, DUST, 0.08, 0.6); bits.throw('dust', 9, h.x, h.z, 0, Math.PI, 3.6, SOIL, 0.1, 0.4); this.stir.ring(h.x, h.z, h.reach + 1.4, 1.7, now); if (mine) this.fight.halt(85); shakes(0.4); break;
+          case 'huge': flat(0.55); this.star(h.x, 0.8, h.z, 1.7, now); bits.throw('dust', 20, h.x, h.z, 0, Math.PI, 6, DUST, 0.08, 0.7); bits.throw('dust', 9, h.x, h.z, h.dir, 1, 5, SOIL, 0.1, 0.4); this.stir.ring(h.x, h.z, 4.2, 1.9, now); if (mine) this.fight.halt(130); shakes(0.5); break;
+          case 'ambush': this.star(h.x, 0.7, h.z, 1.15, now); bits.throw('petal', 12, h.x, h.z, h.dir, 0.8, 6, [0xe9e3ff, 0x8f7ee0, 0xffffff]); if (mine) this.fight.halt(95); shakes(0.22); break;
+          case 'planted': bits.throw('dust', 9, h.x, h.z, 0, Math.PI, 2.6, DUST); this.stir.ring(h.x, h.z, 2.2, 1, now); shakes(0.16); break;
+          default: break;
+        }
+        break;
+      }
       case 'tip': this.star(h.x - Math.sin(h.dir) * 0.3, 0.7, h.z - Math.cos(h.dir) * 0.3, 0.8, now, true); bits.throw('petal', 5, h.x, h.z, h.dir, 0.5, 5.5, [0xffffff, 0xf7cb52]); if (h.by === this.game.you) this.kicks(h.dir, 0.1, now); break;
       // The ground trembles once more, without another ring.
       // Dust and grass go around with it. The last turn sends the air out all around. Nothing shakes, because it goes on for so long.
@@ -1784,7 +1801,7 @@ class CombatScene implements Scene {
         else if (h.does === 'slams') { if (h.by === this.game.you) { this.jolt(0.733, ownShake(0.16, now), now, 0.16); this.fight.halt(45); } }
         break;
       }
-      case 'cast': case 'healed': case 'swing': case 'echo': case 'struck': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'toot': case 'plug': case 'dizzy': case 'crag': break;
+      case 'reaps': case 'cast': case 'healed': case 'swing': case 'echo': case 'struck': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'toot': case 'plug': case 'dizzy': case 'crag': break;
       case 'snap': case 'crouch': case 'spring': bits.throw('dust', 5, h.x, h.z, 0, Math.PI, 1.8, DUST); break;
       case 'peel': bits.throw('petal', 22, h.x, h.z, 0, Math.PI, 3.2, FIGURES[h.kind].fluff); break;
       case 'blow': case 'topple': bits.throw('dust', 8, h.x, h.z, 0, Math.PI, 2, DUST); break;

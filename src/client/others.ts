@@ -46,7 +46,7 @@ export const crowd = { few: true, small: 4000, big: 1000 };
 /** Always heard: somebody goes down, or gets up. */
 const DOWN: ReadonlySet<string> = new Set(['fell', 'woke', 'flop']);
 /** Worth hearing by themselves. */
-const BIG: ReadonlySet<string> = new Set(['beaten', 'release', 'blast', 'boom', 'toll', 'drum', 'crashed', 'lets-out', 'block', 'chorus']);
+const BIG: ReadonlySet<string> = new Set(['beaten', 'release', 'blast', 'boom', 'toll', 'drum', 'reaps', 'crashed', 'lets-out', 'block', 'chorus', 'power']);
 const BLOWS: ReadonlySet<string> = new Set(['hit', 'thud']);
 /** A blow on a friend that takes this much is a big thing. */
 const HARD = 25;
@@ -132,7 +132,7 @@ export function fades<M extends Material>(paint: M, how: Fades = 'clear'): M {
 /** Whose doing a piece of news is, by the names that the features give it. */
 const OWNERS = ['by', 'who', 'owner', 'block', 'taunt', 'heal', 'beam', 'glow', 'garden', 'flowers', 'caster'] as const;
 /** The features whose news are about what people do. All others are the world's or the enemies'. */
-const PEOPLES: ReadonlySet<string> = new Set(['elements', 'stacks', 'tiers', 'bow', 'fireball', 'offhands', 'greatsword', 'rightClicks', 'moreRightClicks', 'release', 'spirit', 'energy', 'stars', 'bee', 'larder', 'shell', 'shieldThrow', 'healing', 'guard', 'echoes', 'between', 'chains', 'finale', 'buckle', 'food', 'harp']);
+const PEOPLES: ReadonlySet<string> = new Set(['elements', 'stacks', 'tiers', 'bow', 'fireball', 'offhands', 'greatsword', 'rightClicks', 'moreRightClicks', 'release', 'spirit', 'energy', 'stars', 'bee', 'larder', 'shell', 'shieldThrow', 'healing', 'guard', 'echoes', 'between', 'chains', 'finale', 'buckle', 'food', 'harp', 'powers']);
 /** In these, `to` says who gets it, and what you get is never fainter. */
 const GIVES: ReadonlySet<string> = new Set(['elements', 'healing', 'stacks', 'food', 'larder', 'guard', 'bee']);
 /** By feature and id: who let go of something that has news of its own later, such as a fireball that bursts. */

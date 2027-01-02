@@ -1,6 +1,8 @@
 // In worlds with gear: what the off-hand and the pendant do. Right click or the comma key uses the off-hand, and Shift or F the pendant.
 // The slots left of the bar show all four abilities and their waits (ui/slot-waits.ts). Whoever plays with their fingers also gets round buttons,
 // two of them from here. The Fire Pendant's own is the Fireball button, which stands where the pendant's is.
+import { LEAP_STEPS, LEAPING, leapTo, POWERS, RUSHING } from '../../../rules/powers';
+import { powersOf } from '../../powers';
 import { HOP } from '../../../rules/features/crossbow';
 import { ARRIVES, DASHES, GHOST, PASSES, RAMS } from '../../../rules/features/nightglass-shield';
 import { FIGURE, STANDS, SWITCHES } from '../../../rules/features/daggers';
@@ -29,6 +31,7 @@ import { releaseOf } from '../../release';
 import './abilities.css';
 import { CLICKS, rightCosts } from '../../../rules/clicks';
 import { TANK } from '../../../rules/tank-trial';
+import { NEW } from '../../../rules/new-board';
 import { dashesWith, RELEASES, rushWith, SPIRIT } from '../../../rules/spirit';
 import { aimed, clickless, inPuzzle, keyAim, type StartScreen } from './screen';
 import { hands } from '../../hands';
@@ -176,12 +179,31 @@ export const abilities: StartScreen = app => {
     const state = spiritOf(game), kind = energy()!, short = RELEASES[kind].costs - state.left(now);
     return Math.max(waitOf('pendant', now).left, short <= 0 ? 0 : state.gains > 0 ? short / state.gains * 1000 : Infinity);
   };
+  /** The ability begins on this page with the press, and the server hears where it goes. */
+  const goPower = (now: number) => {
+    sent = now;
+    const power = POWERS.now, me = { ...game.position }, facing = Math.round((fight.looks.get(game.you) ?? me.facing) * 1000) / 1000;
+    // Without a mouse a leap goes to whoever is nearest, and lands just before them.
+    const near = () => {
+      const [foe] = [...fight.imps.values(), ...(fight.boss ? [fight.boss] : [])].map(({ x, z }) => ({ x, z, far: Math.hypot(x - me.x, z - me.z) })).filter(({ far }) => far < LEAPING.far + 1.5).sort((a, b) => a.far - b.far), part = foe ? Math.max(0, foe.far - 1) / (foe.far || 1) : 0;
+      return foe ? { x: me.x + (foe.x - me.x) * part, z: me.z + (foe.z - me.z) * part } : null;
+    };
+    const at = power === 'leap' ? keyAim(app) ?? near() : null, to = leapTo(me, at, facing), cut = power !== 'vanish' && power !== 'banner' && fight.interrupt(now), dir = power === 'leap' ? Math.round(to.dir * 1000) / 1000 : facing;
+    if (power === 'leap') { game.stopPull(); game.hurry(); }
+    app.ask('abilities', { press: 'pendant', dir, ...(at && { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }), ...(cut && { cut }) });
+    powersOf(game).foretold(power, now);
+    app.foretell('powers', { t: 'on', by: game.you, power, ms: 0, x: me.x, z: me.z, dir, own: true });
+    if (power === 'leap') game.pullAlong(dir, LEAP_STEPS.map(part => part * to.far), true);
+    if (power === 'rush') { app.foretell('release', { by: game.you, kind: 'yellow', ms: RUSHING.lasts }); fight.hasten(1 + RUSHING.quicker); }
+  };
   /** Shift goes off at once, whatever you are doing. An attack that hasn't landed stops for it and begins again. What you charge and a right click on its way go on, and don't hold it up. It never does the right click: people want to choose that moment themselves. */
   const goShift = (now: number) => {
     const kind = energy()!, { surge, drums } = releaseOf(game);
     shift = 0;
+    // On trial, one strong ability for each pendant (rules/powers.ts).
+    if (POWERS.on) { goPower(now); return; }
     // On trial, a pendant that only plays into the patches.
-    if (TANK.pendants) { sent = now; app.ask('abilities', { press: 'pendant', dir: Math.round((fight.looks.get(game.you) ?? game.position.facing) * 1000) / 1000 }); app.foretell('release', { by: game.you, kind, ms: 900, brief: true }); return; }
+    if (TANK.pendants || NEW.on) { sent = now; app.ask('abilities', { press: 'pendant', dir: Math.round((fight.looks.get(game.you) ?? game.position.facing) * 1000) / 1000 }); app.foretell('release', { by: game.you, kind, ms: 900, brief: true }); return; }
     // One Surge at a time. Whoever presses again sees and hears that it is there, and what takes it.
     if (kind === 'blue' && surge && !drums) { sent = now; app.foretell('release', { by: game.you, kind, ms: RELEASES.blue.lasts, again: true }); app.say('Your Surge is ready. Your next strike uses it.'); return; }
     // The server says why this comes to nothing.
