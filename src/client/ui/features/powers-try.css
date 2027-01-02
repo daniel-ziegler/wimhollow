@@ -13,3 +13,5 @@ body:has(#bag:not([hidden])) #powers-try { visibility: hidden; }
 }
 /* On the page of the maps the goals stand at the right, so it goes to the top in the middle. */
 @media (min-aspect-ratio: 1/1) { #powers-try.beside-maps { top: 0.8rem; right: auto; left: 50%; transform: translateX(-50%); } }
+/* On a narrow screen it stands above the signs that say what to build. */
+@media (max-aspect-ratio: 1/1) { #powers-try.beside-maps:not(.open) { bottom: 15rem; } }
