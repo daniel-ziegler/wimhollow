@@ -24,12 +24,14 @@ export function makeWay(adventure: Adventure, at: Old, players: Iterable<Player>
 }
 /** Nothing low that grows hides the way in. */
 export function clearCave(adventure: Adventure, at: Old) { for (let x = -4.2; x <= 4.2; x += 0.9) for (let z = -4.2; z <= 3.6; z += 0.9) { const spot = fromCave(at, x, z); adventure.clearGround(spot.x, spot.z); } }
+/** Puts someone in front of its door. */
+export function putOut(adventure: Adventure, at: Old, player: Player) { const { x, z } = fromCave(at, 0, MOUTH.z + 1.8); adventure.moveTo(player, x, z); }
 /** Before every puzzle starts over: whoever is in a cave comes out in front of it. */
 export function leaveCaves(adventure: Adventure) {
   for (const at of oldPuzzles(adventure)) for (const player of adventure.players.values()) {
     const thing = thingOfOld(adventure, at);
     if (!thing || !hasCave(puzzleFor(adventure, player, thing)) || Math.hypot(player.x - at.x, player.z - at.z) > CAVE_ROOM || !isInside(at, player)) continue;
-    const { x, z } = fromCave(at, 0, MOUTH.z + 1.8); adventure.moveTo(player, x, z);
+    putOut(adventure, at, player);
   }
 }
 /** Caves were things of their own once, 33 for each. Now the puzzle itself says how far its cave is. */

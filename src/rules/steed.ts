@@ -94,19 +94,19 @@ const nearsWater = (land: Land, x: number, z: number) => land.map.wild !== undef
 /** Over water that nobody stands on, from where someone who gets off leaps to the shore, however far that is. */
 export const overPond = (land: Land, x: number, z: number) => pondAt(land.map, x, z) || onLake(land, x, z);
 /** Whether a person can stand here as they get off it: on the middle of a bridge and on the rim of a cliff too, which count as water for whatever is put down. */
-export const stands = (land: Land, x: number, z: number) => land.isFree(x, z) || (land.canWalk(x, z) && (onBridge(land, x, z) || land.wading(x, z) === 0) && passable(land, x, z));
+export const stands = (land: Land, x: number, z: number, by?: object) => !land.inCaveWall(x, z, by) && (land.isFree(x, z) || (land.canWalk(x, z) && (onBridge(land, x, z) || land.wading(x, z) === 0) && passable(land, x, z, by)));
 /** Whether it can have come from one place to the other in a moment: straight there, or around what is in between, with no more than AROUND tiles of a detour. */
 const AROUND = 1.4, FINE = 0.15;
 /** Whether nothing is in the way straight from one place to the other. */
-export function straight(land: Land, from: { x: number; z: number }, to: { x: number; z: number }) {
+export function straight(land: Land, from: { x: number; z: number }, to: { x: number; z: number }, by?: object) {
   const n = Math.ceil(hypot(to.x - from.x, to.z - from.z) / FINE);
-  for (let i = 1; i < n; i++) if (!passable(land, from.x + (to.x - from.x) * i / n, from.z + (to.z - from.z) * i / n)) return false;
+  for (let i = 1; i < n; i++) if (!passable(land, from.x + (to.x - from.x) * i / n, from.z + (to.z - from.z) * i / n, by)) return false;
   return true;
 }
 /** At how many places at most a rider says with one message that they turned (`by` in features/steed.ts). */
 export const CORNERS = 6;
-export function crosses(land: Land, from: { x: number; z: number }, to: { x: number; z: number }) {
-  if (straight(land, from, to)) return true;
+export function crosses(land: Land, from: { x: number; z: number }, to: { x: number; z: number }, by?: object) {
+  if (straight(land, from, to, by)) return true;
   const far = hypot(to.x - from.x, to.z - from.z);
   // From spot to spot, all of them so close together that no wall fits in between.
   const seen = new Set(['0,0']), open: [number, number][] = [[0, 0]];
@@ -116,7 +116,7 @@ export function crosses(land: Land, from: { x: number; z: number }, to: { x: num
       const p = [a + da, b + db] as [number, number], x = from.x + p[0] * FINE, z = from.z + p[1] * FINE, key = p.join();
       if (seen.has(key)) continue;
       seen.add(key);
-      if (hypot(x - from.x, z - from.z) + hypot(x - to.x, z - to.z) < far + AROUND && passable(land, x, z)) open.push(p);
+      if (hypot(x - from.x, z - from.z) + hypot(x - to.x, z - to.z) < far + AROUND && passable(land, x, z, by)) open.push(p);
     }
   }
   return false;
@@ -127,7 +127,7 @@ export function roomNear(land: Land, at: { x: number; z: number }, stone?: { x: 
   for (let far = 0; far < 7; far += 0.4) for (let i = 0; i < (far ? 16 : 1); i++) { const x = at.x + Math.sin(i * Math.PI / 8) * far, z = at.z + Math.cos(i * Math.PI / 8) * far; if (fits(x, z)) return { x, z }; }
   return at;
 }
-/** Whether it can be here, on top of low stones and in a leap over planters too. */
-export const passable = (land: Land, x: number, z: number) => land.isFree(x, z) || onLake(land, x, z) || ((holds(land, x, z) || nearsWater(land, x, z)) && !land.steep(x, z) && !land.beyond(x, z) && !around(land, x, z).stops);
+/** Whether it can be here, on top of low stones and in a leap over planters too, but never in the wall of a puzzle's cave. by: whose caves count. A browser only knows its own. */
+export const passable = (land: Land, x: number, z: number, by?: object) => !land.inCaveWall(x, z, by) && (land.isFree(x, z) || onLake(land, x, z) || ((holds(land, x, z) || nearsWater(land, x, z)) && !land.steep(x, z) && !land.beyond(x, z) && !around(land, x, z).stops));
 /** Whether it can walk and stand here: not on planters, which it only leaps over. */
-export const treads = (land: Land, x: number, z: number) => land.isFree(x, z) || (passable(land, x, z) && !around(land, x, z).beds.length);
+export const treads = (land: Land, x: number, z: number) => passable(land, x, z) && (land.isFree(x, z) || !around(land, x, z).beds.length);

@@ -37,6 +37,10 @@ const GRAZES = 0.8;
 const TRUNKS: ReadonlySet<SceneryKind> = new Set(['oak', 'pine', 'hollowtree']), LARGE = 0.45;
 /** How wide whoever dashes through trees is for what stops them on the way, and how far past the spot that they aimed at a trunk may take them, in tiles. */
 const SLIM = 0.15, PAST_TRUNK = 1;
+/** So far into a cave's wall counts as leaning on it, because its round spots push people to and fro a little. */
+const TOUCH = 0.1;
+/** The longest step near a cave's wall, in tiles. */
+const LONG = 0.3;
 const isRock = (s: Scenery) => s.kind === 'rock' || s.kind === 'boulder', isSmall = (s: Scenery) => !isRock(s) || (s.shape === undefined && s.radius < LARGE);
 const SHOT_HIGH = 0.8; // ground this high stops a shot
 /** tip: it is the end of a wall. */
@@ -358,6 +362,26 @@ export class Land {
     if (this.beyond(x, z)) return (wades ? this.roomIn(x, z) >= PLAYER_RADIUS / 2 - 0.02 : this.hasRoom(x, z, PLAYER_RADIUS / 2)) && this.clearOf(x, z, PLAYER_RADIUS, true);
     return !this.steep(x, z) && (this.dry(x, z) || (!this.level && this.map.wild !== undefined && tileAt(this.map, x, z) !== undefined && this.wading(x, z) < 1)) && this.clearOf(x, z, PLAYER_RADIUS, true);
   }
+  /** The solid spots of the cave walls around here that hold for this body, or undefined away from any. isFree and canWalk know nothing of them, because everyone has their own. */
+  private wallsNear(x: number, z: number, by?: object): CaveWalls['solids'] | undefined {
+    let found: CaveWalls['solids'] | undefined;
+    for (const c of (by && this.cavesOf.get(by)) ?? this.caves) if (Math.abs(c.x - x) < c.reach && Math.abs(c.z - z) < c.reach) found = found ? [...found, ...c.solids] : c.solids;
+    return found;
+  }
+  /** Whether a cave's wall is in the way of whoever stands here. Ask this besides isFree and canWalk wherever somebody is moved without `walk`. by: whose walls count. */
+  inCaveWall(x: number, z: number, by?: object): boolean {
+    return this.wallsNear(x, z, by)?.some(s => Math.hypot(s.x - x, s.z - z) < s.radius + PLAYER_RADIUS - TOUCH) ?? false;
+  }
+  /** Whether a cave's wall lies anywhere between two places. */
+  caveBetween(from: { x: number; z: number }, to: { x: number; z: number }, by?: object): boolean {
+    const n = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.1);
+    for (let i = 1; i <= n; i++) if (this.inCaveWall(from.x + (to.x - from.x) * i / n, from.z + (to.z - from.z) * i / n, by)) return true;
+    return false;
+  }
+  /** Whether a step there goes deeper into a cave's wall. Whoever is in one already can still come out. */
+  private intoWall(body: Body, x: number, z: number): boolean {
+    return this.wallsNear(x, z, body)?.some(s => { const gap = Math.hypot(s.x - x, s.z - z); return gap < s.radius + PLAYER_RADIUS - TOUCH && gap < Math.hypot(s.x - body.x, s.z - body.z) - 1e-6; }) ?? false;
+  }
   /** Whether a dash that goes through trees gets past here: trees, bushes, small rocks and small things don't stop it. Water, cliffs, large rocks, walls, gates and buildings do. by: whose cave walls count. */
   canPass(x: number, z: number, by?: object) {
     if (this.beyond(x, z)) { if (!this.hasRoom(x, z, 0.05) && (this.inMarket(x, z) || !this.mountain!.atTree(x, z))) return false; }
@@ -495,13 +519,14 @@ export class Land {
   }
 
   /** The nearest place to stand, for joining when something was put where you last stood. */
-  nearestFree(x: number, z: number): { x: number; z: number } {
-    if (this.isFree(x, z)) return { x, z };
+  nearestFree(x: number, z: number, /** Whose cave walls count, if any do. */ by?: object): { x: number; z: number } {
+    const free = (px: number, pz: number) => this.isFree(px, pz) && !(by && this.inCaveWall(px, pz, by));
+    if (free(x, z)) return { x, z };
     const tx = Math.floor(x), tz = Math.floor(z);
     for (let ring = 0; ring < this.map.size; ring++)
       for (let dz = -ring; dz <= ring; dz++) for (let dx = -ring; dx <= ring; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue;
-        if (this.isFree(tx + dx + 0.5, tz + dz + 0.5)) return { x: tx + dx + 0.5, z: tz + dz + 0.5 };
+        if (free(tx + dx + 0.5, tz + dz + 0.5)) return { x: tx + dx + 0.5, z: tz + dz + 0.5 };
       }
     return { ...this.map.spawn };
   }
@@ -570,12 +595,12 @@ export class Land {
   private holdBack(body: Body, tie: { x: number; z: number }, long: number, from: { x: number; z: number }) {
     const dx = body.x - tie.x, dz = body.z - tie.z, away = Math.hypot(dx, dz);
     if (away <= long + 1e-6) return;
-    const x = tie.x + dx / away * long, z = tie.z + dz / away * long, to = this.isFree(x, z) ? { x, z } : from;
+    const x = tie.x + dx / away * long, z = tie.z + dz / away * long, to = this.isFree(x, z) && !this.intoWall(body, x, z) ? { x, z } : from;
     body.x = to.x; body.z = to.z;
   }
 
   /** Moves someone to the edge of any big creature they are in, if there is ground there. Says whether it did. */
-  keepOut(body: { x: number; z: number }): boolean {
+  keepOut(body: { x: number; z: number }, /** Whose cave walls count, if the body is only a copy of them. */ by: object = body): boolean {
     let moved = false;
     for (const s of this.bodies) {
       const dx = body.x - s.x, dz = body.z - s.z, gap = Math.hypot(dx, dz), need = s.radius + PLAYER_RADIUS;
@@ -584,7 +609,7 @@ export class Land {
       // Against a tree or a wall it lets them slip past instead of holding them.
       for (const turn of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) {
         const x = s.x + Math.sin(way + turn) * need, z = s.z + Math.cos(way + turn) * need;
-        if (Math.hypot(x - body.x, z - body.z) < need && this.isFree(x, z)) { body.x = x; body.z = z; moved = true; break; }
+        if (Math.hypot(x - body.x, z - body.z) < need && this.isFree(x, z) && !this.inCaveWall(x, z, by)) { body.x = x; body.z = z; moved = true; break; }
       }
     }
     return moved;
@@ -618,6 +643,13 @@ export class Land {
       return;
     }
     const scale = (WALK_SPEED * STEP_MS) / 1000 / Math.max(1, length) * quick * (1 - WADE_SLOW * this.wading(body.x, body.z)) * (person ? paceAt(this.shoreOfPool(body.x, body.z)) : 1);
+    // Nobody steps over a cave's wall, however fast they are.
+    const long = length * scale;
+    if (long > LONG && this.wallsNear(body.x, body.z, body)) {
+      const pieces = Math.ceil(long / LONG), share = 1 / pieces / Math.max(1, length);
+      for (let i = 0; i < pieces; i++) this.walk(body, { dx: move.dx * share, dz: move.dz * share }, person, quick);
+      return;
+    }
     body.facing = Math.atan2(move.dx, move.dz);
     let x = body.x + move.dx * scale, z = body.z + move.dz * scale;
     // On the rock where newcomers begin, its own circles don't count until they step off.
@@ -643,7 +675,7 @@ export class Land {
     // Slide around round things, more than once so that corners between two of them settle.
     // The ends of walls come later, or you would catch on every joint of a long wall.
     let touched: Circle | undefined, wedged = false;
-    const walls = (this.cavesOf.get(body) ?? this.caves).find(c => Math.abs(c.x - x) < c.reach && Math.abs(c.z - z) < c.reach)?.solids;
+    const walls = this.wallsNear(x, z, body);
     for (let pass = 0; pass < 3; pass++) for (const s of walls ? [...this.solidsNear(x, z), ...walls] : this.solidsNear(x, z)) {
       if (pass === 0 && s.tip) continue;
       const dx = x - s.x, dz = z - s.z, gap = Math.hypot(dx, dz), need = s.radius + PLAYER_RADIUS;
@@ -651,6 +683,8 @@ export class Land {
     }
     // Between two round things, such as two roots, the one would push you back out of the corner and you would walk in again, over and over. Whoever stands in one already is still pushed out.
     wedged &&= !move.pull && this.canWalk(body.x, body.z);
+    // A cave's wall is a row of round spots, and in the dent between two of them the same would happen.
+    const leans = walls !== undefined && touched !== undefined && walls.includes(touched as CaveWalls['solids'][number]) && !this.inCaveWall(body.x, body.z, body);
     const beyond = this.beyond(x, z);
     if (!person && beyond !== this.beyond(body.x, body.z)) return;
     // The mountain's cliffs already keep people off just before the line where the painted land begins. Asked only past that line, they would be moved back over it
@@ -672,7 +706,7 @@ export class Land {
     }
     // Slide along water and the world's edge. A cliff never moves anyone against the way they walk, or they would shake in its corners.
     const goes = (toX: number, toZ: number) => {
-      if (((atCliff || wedged) && (toX - body.x) * move.dx + (toZ - body.z) * move.dz < 1e-6) || !this.canWalk(toX, toZ, wades) || (this.raises > 0 && tooSteep(this, body, toX, toZ))) return false;
+      if (((atCliff || wedged || leans) && (toX - body.x) * move.dx + (toZ - body.z) * move.dz < 1e-6) || !this.canWalk(toX, toZ, wades) || (walls && this.intoWall(body, toX, toZ)) || (this.raises > 0 && tooSteep(this, body, toX, toZ))) return false;
       body.x = toX; body.z = toZ;
       return true;
     };
