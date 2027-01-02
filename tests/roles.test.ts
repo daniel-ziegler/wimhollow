@@ -7,7 +7,7 @@ import { windowsOf, oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/ch
 import { DASH, STEP_MS } from '../src/rules/config';
 import { BLADE_WAYS, ONE_BY_ONE, sweepTime, touches } from '../src/rules/features/blade-way';
 import { boardWith, laidBoard } from '../src/rules/features/build';
-import { chainOf, drainPlayer, harm, healthOf, hurtPlayer, isDown, KILLED, kinOf, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
+import { chainOf, drainPlayer, harm, healthOf, HERO, hurtPlayer, isDown, KILLED, kinOf, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
 import { RIPE } from '../src/rules/crops';
 import { pick } from '../src/rules/features/farming';
 import { fedOf } from '../src/rules/features/fed';
@@ -22,7 +22,7 @@ import { IMP_KIND_IDS, isLarge } from '../src/rules/features/kinds';
 import { rankOf } from '../src/rules/features/kinds/ranks';
 import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rules/features/spear';
 import { isAway } from '../src/rules/features/shield';
-import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
+import { gainXp, levelOf, pocketsOf, xpUpTo, MOST_LEVEL } from '../src/rules/features/levels';
 import { boardOf, lay } from '../src/rules/features/patchwork';
 import { GHOST, isMarked } from '../src/rules/features/nightglass-shield';
 import { sentBy } from '../src/rules/features/sent';
@@ -514,6 +514,10 @@ describe('levels', () => {
     expect(use(second)).toBe(2); gainXp(m.adventure, ada, 1, 'fight');
     expect(use(first)).toBe(2); expect(use(second)).toBe(3);
     expect(m.notes.get('levels:shrines:ada')).toEqual([first!.state.name, second!.state.name]); expect(m.notes.get('levels:xp:ada')).toBe(xpUpTo(3));
+    // Once all are used they work again, so that the highest level needs no more of them.
+    gainXp(m.adventure, ada, xpUpTo(MOST_LEVEL), 'fight');
+    for (let round = 0; round < 3; round++) for (const shrine of shrines) { const was = levelOf(m.adventure, ada), now = use(shrine); if (now < MOST_LEVEL && now > was) expect(use(shrine)).toBe(shrine === shrines.at(-1) ? now + 1 : now); }
+    expect([levelOf(m.adventure, ada), pocketsOf(m.adventure, ada)]).toEqual([MOST_LEVEL, 1 + MOST_LEVEL]);
   });
 });
 
@@ -530,13 +534,14 @@ describe('what puzzles teach', () => {
   it('opens the last two steps of the patches before the last boss, and for whoever has its pendant at any level', () => {
     const m = meadow(LANDS[WORLDS.gear]()), ada = m.join('Ada'), ben = m.join('Ben'), shrines = m.adventure.thingsOf('shrine'), open = (who: typeof ada, id: 'collections' | 'benders') => isStepOpen(m.adventure, who, id);
     const levels = (many: number) => { for (const { id, x, z } of shrines.slice(0, many)) { m.adventure.moveTo(ada, x + 1.5, z); m.ask(ada, 'levels', { shrine: id }); } m.run(1500); };
-    gainXp(m.adventure, ada, xpUpTo(7), 'fight');
+    gainXp(m.adventure, ada, xpUpTo(9), 'fight');
     for (const who of [ada, ben]) { m.adventure.give(who, { needle: 1, blue_pendant: 1, sun_button: 1, candle: 1 }); for (const { id } of PATCH_STEPS.slice(0, 7)) openStep(m.adventure, who, id); lay(m.adventure, who, boardWith([['sun_button', 0, 0, 0], ['candle', 1, 0, 0]])); for (let i = 0; i < 5; i++) foughtWith(m.adventure, who); }
     levels(4); expect([levelOf(m.adventure, ada), open(ada, 'collections')]).toEqual([5, false]);
-    levels(5); expect([levelOf(m.adventure, ada), open(ada, 'collections'), open(ada, 'benders')]).toEqual([6, true, false]);
+    levels(6); expect([levelOf(m.adventure, ada), open(ada, 'collections')]).toEqual([7, false]);
+    levels(7); expect([levelOf(m.adventure, ada), open(ada, 'collections'), open(ada, 'benders')]).toEqual([8, true, false]);
     for (let i = 0; i < 5; i++) foughtWith(m.adventure, ada);
     m.run(1500); expect([open(ada, 'benders'), isPatchTime(m.adventure, ada, 'candle'), isPatchTime(m.adventure, ada, 'bird_bath')]).toEqual([false, true, false]);
-    levels(6); m.run(1500); expect([levelOf(m.adventure, ada), open(ada, 'benders'), isPatchTime(m.adventure, ada, 'bird_bath'), isPatchTime(m.adventure, ada, 'gem_heart')]).toEqual([7, true, true, false]);
+    levels(8); m.run(1500); expect([levelOf(m.adventure, ada), open(ada, 'benders'), isPatchTime(m.adventure, ada, 'bird_bath'), isPatchTime(m.adventure, ada, 'gem_heart')]).toEqual([9, true, true, false]);
     expect(open(ben, 'collections')).toBe(false); m.adventure.give(ben, { yellow_pendant: 1 }); m.run(1500); expect(open(ben, 'collections')).toBe(true);
   });
   it('teaches nothing that needs energy before a boss brought the first pendant and its step has come', () => {
@@ -636,6 +641,14 @@ describe('food', () => {
     drainPlayer(m.adventure, ada, 9999); expect(isDown(m.adventure, ada)).toBe(false);
     m.run(3000); drainPlayer(m.adventure, ada, 9999);
     expect(isDown(m.adventure, ada)).toBe(true);
+  });
+
+  it('falling takes away what someone ate, and brings them back with a fifth of their health', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'bellsquash'), before = healthOf(m.adventure, ada).most;
+    eatNow(m.adventure, ada, 'bellsquash'); m.run(100); expect(Object.keys(fedOf(ada))).not.toEqual([]);
+    drainPlayer(m.adventure, ada, 9999); expect(fedOf(ada)).toEqual({});
+    m.run(HERO.down + 200);
+    expect(healthOf(m.adventure, ada)).toMatchObject({ health: Math.ceil(before * HERO.wakes), most: before });
   });
 
   it('lets the shell and the soft wool take what no shield can stop too, such as a falling rock', () => {

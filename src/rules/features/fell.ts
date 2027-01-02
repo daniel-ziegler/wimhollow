@@ -9,8 +9,8 @@ import type { Imp } from './imps';
 import { COMBAT, foughtSince } from './in-combat';
 import { levelOf } from './levels';
 
-/** hungry: in a fight, and they ate nothing during it. boss, tough, many: what was after them. */
-export const WHYS = ['hungry', 'boss', 'tough', 'many'] as const;
+/** lost: food was still working for them, and is gone now. hungry: in a fight, and they ate nothing during it. boss, tough, many: what was after them. */
+export const WHYS = ['lost', 'hungry', 'boss', 'tough', 'many'] as const;
 export type Why = (typeof WHYS)[number];
 /** So many levels above them is too strong, and so many enemies at once are a lot. */
 const ABOVE = 2, MANY = 4;
@@ -18,6 +18,8 @@ const ABOVE = 2, MANY = 4;
 const meals = new WeakMap<Player, { at: number; until: number }>();
 /** They ate something, or a friend shared it with them. until: when it stops working. */
 export const noteMeal = (adventure: Adventure, player: Player, lasts: number) => { meals.set(player, { at: adventure.now, until: adventure.now + lasts }); };
+/** It works no longer, because they fell. */
+export const forgetMeal = (player: Player) => { meals.delete(player); };
 
 /** What took someone's last heart, for how people play (plays.ts): a kind of enemy, a boss, or `or`. What nobody struck, such as a falling rock, counts as the boss's while one fights beside them. */
 export function whoFelled(player: Player, imps: ReadonlyMap<number, Imp>, foes: Iterable<Foe>, or: string, foe?: number): string {
@@ -30,6 +32,7 @@ export function whoFelled(player: Player, imps: ReadonlyMap<number, Imp>, foes: 
 /** Asked at the very blow, because enemies let go of whoever lies on the ground. */
 export function whyFell(adventure: Adventure, player: Player, imps: Iterable<Imp>, foes: Iterable<Foe>): Why[] {
   const since = foughtSince(adventure, player), meal = meals.get(player), whys: Why[] = [];
+  if (adventure.gear && meal && meal.until > adventure.now) whys.push('lost');
   if (since === null) return whys;
   // What they ate just before counts as long as it works.
   if (adventure.gear && !(meal && (meal.at >= since || meal.until > adventure.now))) whys.push('hungry');

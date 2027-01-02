@@ -35,6 +35,9 @@ export class Helpers {
   /** Set to let them fight every enemy nearby, and not only bosses. It lets whoever joins into the adventure, with their gear. */
   hunts: ((player: Player) => void) | null = null;
 
+  /** They fight beside their leader, whomever that one fights. */
+  close = false;
+
   /** In the camps on islands (isles/): they keep closer, leave sleepers alone and step out of red ground. */
   camps = false;
   private marks: { mark: Mark; seen: number; until: number }[] = [];
@@ -118,7 +121,7 @@ export class Helpers {
   /** The closest enemy that is near the leader too. */
   private nearest(me: Player) {
     const gap = (i: { x: number; z: number }, to: Player) => Math.hypot(i.x - to.x, i.z - to.z);
-    const imp = [...impsIn(this.adventure).values()].filter(i => i.state !== 'dead' && !(this.camps && i.rests) && gap(i, this.leader) < HUNTS_WITHIN).sort((a, b) => gap(a, me) - gap(b, me))[0];
+    const imp = [...impsIn(this.adventure).values()].filter(i => i.state !== 'dead' && !(this.camps && i.rests) && gap(i, this.leader) < HUNTS_WITHIN).sort((a, b) => (this.close ? gap(a, this.leader) - gap(b, this.leader) : gap(a, me) - gap(b, me)))[0];
     return imp ? { x: imp.x, z: imp.z, radius: kindOf(imp).target, near: kindOf(imp).target + 0.5 } : null;
   }
 

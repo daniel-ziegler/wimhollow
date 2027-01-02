@@ -1,7 +1,8 @@
 // The slots for what you wear, beside the pockets of the bag and left of the bar. bag.ts puts them there and hears the presses.
 // What the first boots and the Wartlock's pendant are good for is said by moments.ts.
 import type { GearNews } from '../../../rules/features/gear';
-import { bestTool, energyIn, heldIn, isQuiver, itemInfo, wearOf, ITEMS, lacksQuiver, slotsOf, takesBoth, TOOL_SLOTS, WEAR, WEAR_SLOTS, type Items, type ToolSlot, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
+import { powerSays } from '../../powers';
+import { bestTool, energyIn, heldIn, isQuiver, itemInfo, powerIn, wearOf, ITEMS, lacksQuiver, slotsOf, takesBoth, TOOL_SLOTS, WEAR, WEAR_SLOTS, type Items, type ToolSlot, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
 import type { Game } from '../../game';
 import { SLOT_ICONS } from '../kinds';
 import { onPicks, picksNow, rowsNow } from '../../patch-picks';
@@ -74,7 +75,7 @@ export const bareSlot = (slot: WearSlot) => `<div class="pocket none bare" data-
 export const bareTool = (slot: ToolSlot) => `<div class="pocket none bare" data-tip="no-${slot}" aria-label="${TOOL_NAMES[slot]}: none yet">${TOOL_ICONS[slot]}</div>`;
 
 /** What someone was given to wear, said by moments.ts together with whatever came with it. */
-const saysOf = (item: ItemId, withGear: boolean): string => itemInfo(item).dash ? 'Now you can dash!' : isQuiver(item) ? 'Bows need a quiver in the off-hand now. Here is yours!' : energyIn(item) ? `Spirit energy! ${hands.touch ? 'It powers the round buttons of your weapon and your pendant.' : 'It powers right click and Shift.'}` : item === 'fire_pendant' ? `${hands.touch ? 'The Fireball button' : withGear ? 'Shift' : 'Right click or the comma key'} throws a fireball!` : '';
+const saysOf = (item: ItemId, withGear: boolean): string => itemInfo(item).dash ? 'Now you can dash!' : isQuiver(item) ? 'Bows need a quiver in the off-hand now. Here is yours!' : powerIn(item) ? `${hands.touch ? 'Its round button' : 'Shift'}: ${powerSays(powerIn(item)!)}.` : energyIn(item) ? `Spirit energy! ${hands.touch ? 'It powers the round buttons of your weapon and your pendant.' : 'It powers right click and Shift.'}` : item === 'fire_pendant' ? `${hands.touch ? 'The Fireball button' : withGear ? 'Shift' : 'Right click or the comma key'} throws a fireball!` : '';
 export const gear: StartScreen = ({ game }) => {
   /** The weapon and the offered patches that were last worked out ahead for the patchwork's card. */
   let asked = '';

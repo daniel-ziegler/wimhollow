@@ -25,6 +25,8 @@ export interface Ability {
   wait: number;
   /** How many times as long it waits with what is on the piece, such as an element. */
   slower?(piece: SlotBuild): number;
+  /** It sets off the patches that touch it by itself, at the moment when it lands. */
+  readonly later?: boolean;
   /** Returns false if nothing came of it, and then there is no wait. */
   use(adventure: Adventure, player: Player, aim: Aim, piece: SlotBuild, build: Build): boolean;
   /** What a second press does while something that it sent out is still there (sent.ts). It costs nothing and has no wait. */
@@ -110,7 +112,7 @@ export const abilities: Feature = {
       if (cut === true) interrupt(adventure, player);
       if (now < ready - EARLY || !canSpend(adventure, player, RELEASES[energy].costs)) {
         const until = number(asked.until) ? Math.min(asked.until, now + REMEMBERS) : now + REMEMBERS;
-        if (now < until) { remembered.set(player, { until, ask: { press, dir } }); return; }
+        if (now < until) { remembered.set(player, { until, ask: { press, dir, ...(number(x) && number(z) && { x, z }) } }); return; }
         if (now >= ready - EARLY) spend(adventure, player, RELEASES[energy].costs); else adventure.say(player, notYet(energy, ready - now));
         refuse(adventure, player, energy); return;
       }
@@ -135,6 +137,6 @@ export const abilities: Feature = {
     const every = everyOf(piece, ability);
     all.set(key, Math.max(now, ready) + every);
     adventure.news('abilities', { slot: press, ready: every, every } satisfies AbilityNews as Note, player);
-    used(adventure, player, press);
+    if (!ability.later) used(adventure, player, press);
   },
 };

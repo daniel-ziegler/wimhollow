@@ -1,12 +1,13 @@
 // Whole builds in real fights, by the real rules: enemies walk, attack and get pushed, and the computer player aims a little off, reacts late, misses some attacks coming and rests now and then.
 // It is for comparing builds with each other, not for saying how long a person takes. Used by builds.ts.
+import { POWERS } from '../../src/rules/powers';
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import { rightOf } from '../../src/rules/clicks';
 import { STEP_MS } from '../../src/rules/config';
 import { FEATURES } from '../../src/rules/features';
 import { boardWith, buildOf, type Row } from '../../src/rules/features/build';
 import { calmDown } from '../../src/rules/features/between';
-import { healthOf, impsIn, spawnFoe, WEAPONS, type Weapon, type WeaponName } from '../../src/rules/features/combat';
+import { growHealth, healthOf, impsIn, spawnFoe, WEAPONS, type Weapon, type WeaponName } from '../../src/rules/features/combat';
 import { grudgesOf } from '../../src/rules/features/grudges';
 import { kindOf, type ImpKind } from '../../src/rules/features/kinds';
 import { rankOf, type TierId } from '../../src/rules/features/kinds/ranks';
@@ -25,10 +26,10 @@ const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(
 const random = (seed: number) => { let n = (seed * 48271 + 11) % 2147483647; return () => (n = (n * 48271) % 2147483647) / 2147483647; };
 
 /** right: when they right-click. dash: only out of the way, or also into enemies to strike out of it. charge: hold what can be held until it is full. */
-export interface Habit { right: 'often' | 'surge' | 'never'; dash: 'away' | 'into'; charge: boolean }
-export interface Fight { /** Their step on the ladder by its name, or by its number: 5 is a Champion 1. */ foes: readonly (readonly [ImpKind, TierId | number])[]; /** A friend with a plain sword fights beside them. */ friend?: true; /** So many people with this same build fight together. */ team?: number; /** People with different builds fight together, instead of `team`. */ mixed?: readonly (readonly Row[])[]; /** Enemies last so many times as long, without hitting any harder: a high step of the ladder would knock people out with one blow, and then heal. */ tough?: number }
+export interface Habit { right: 'often' | 'surge' | 'never'; dash: 'away' | 'into'; charge: boolean; /** Who uses the ability of their pendant on trial (rules/powers.ts): the first of them, everyone or nobody. */ powers?: 'first' | 'all' | 'nobody' }
+export interface Fight { /** Nobody's health is kept in the middle: they begin with all of it, and it ends when somebody falls. Give it a large `tough`, and see `dealt`. */ falls?: true; /** So many more hearts of health than somebody new has. */ hearts?: number; /** Their step on the ladder by its name, or by its number: 5 is a Champion 1. */ foes: readonly (readonly [ImpKind, TierId | number])[]; /** A friend with a plain sword fights beside them. */ friend?: true; /** So many people with this same build fight together. */ team?: number; /** People with different builds fight together, instead of `team`. */ mixed?: readonly (readonly Row[])[]; /** Enemies last so many times as long, without hitting any harder: a high step of the ladder would knock people out with one blow, and then heal. */ tough?: number }
 /** seconds: until all enemies are gone. lost: health that was lost and not healed, as a part of all health, so 1 is a whole life. healed: the same for what came back. */
-export interface Outcome { seconds: number; lost: number; healed: number; lowest: number; won: boolean; friend: number; rights: number; shifts: number; /** How often they wanted to right-click and had too little energy, in half seconds. */ short: number; /** How often each patch that acts by itself did. */ acts: Record<string, number>; /** What each of them lost and got back, as parts of their own health. */ each: readonly { lost: number; healed: number }[] }
+export interface Outcome { seconds: number; lost: number; healed: number; lowest: number; won: boolean; friend: number; rights: number; shifts: number; /** How often they wanted to right-click and had too little energy, in half seconds. */ short: number; /** How often each patch that acts by itself did. */ acts: Record<string, number>; /** What each of them lost and got back, as parts of their own health. */ each: readonly { lost: number; healed: number }[]; /** All that the enemies lost. */ dealt: number; /** The part of the time that the first of them attacked faster than usual. */ rushed: number }
 
 const COMES = new Set(['wind', 'pounce', 'slash', 'bounce', 'crouch', 'spring', 'snarl', 'snap', 'slap', 'rush', 'blow', 'peek', 'brace', 'emerge']);
 const FAR_KINDS = new Set<ImpKind>(['netter', 'hive', 'bellstilt']);
@@ -41,7 +42,7 @@ const MOST = 120_000;
 export interface Skill { /** The part of attacks they see coming. */ sees: number; /** How far off they aim, in radians. */ aims: number; /** The part of the time they do nothing. */ rests: number }
 export const PERSON: Skill = { sees: 0.6, aims: 0.12, rests: 0.12 };
 
-export function arena(rows: readonly Row[], { foes, friend, team = 1, mixed, tough = 1 }: Fight, habit: Habit, seed = 1, skill: Skill = PERSON): Outcome {
+export function arena(rows: readonly Row[], { foes, friend, team = 1, mixed, tough = 1, falls, hearts = 0 }: Fight, habit: Habit, seed = 1, skill: Skill = PERSON): Outcome {
   let now = 1e12;
   const luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, world = new World(OPEN as never), { spawn } = OPEN, acts: Record<string, number> = {};
   const ready = new Map<number, Record<string, number>>();
@@ -51,6 +52,7 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, mixed, tou
       if (message.t !== 'news') return;
       if (message.feature === 'abilities') { const { slot, ready: left } = message.news as { slot?: string; ready?: number }; const id = to?.id ?? bots[0]?.p.id; if (slot && id !== undefined) (ready.get(id) ?? ready.set(id, {}).get(id)!)[slot] = now + (left ?? 0); }
       else if (message.feature === 'between') { const n = message.news as { chain?: { item: string }; moment?: { item: string } }, item = n.chain?.item ?? n.moment?.item; if (item) acts[item] = (acts[item] ?? 0) + 1; }
+      else if (message.feature === 'newBoard') for (const at of (message.news as { went: number[] }).went) acts[`went ${at}`] = (acts[`went ${at}`] ?? 0) + 1;
       else if (message.feature === 'stacks') { const { t } = message.news as { t: string }; if (t !== 'on') acts[t] = (acts[t] ?? 0) + 1; }
     },
   } as never, true, true);
@@ -59,7 +61,7 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, mixed, tou
     adventure.joined(p);
     const count: Partial<Record<ItemId, number>> = { needle: 1 };
     for (const [item] of mine) count[item] = (count[item] ?? 0) + 1;
-    adventure.give(p, count); liftPockets(adventure, p, 40); lay(adventure, p, boardWith(mine)); calmDown(p);
+    adventure.give(p, count); liftPockets(adventure, p, 40); lay(adventure, p, boardWith(mine)); calmDown(p); if (hearts) growHealth(adventure, p, hearts);
     adventure.moveTo(p, spawn.x + i * 1.5, spawn.z);
     const weapon = mine[0]![0] as WeaponName;
     return { p, weapon, info: WEAPONS[weapon] as Weapon, habit: i && friend ? { right: 'never', dash: 'away', charge: false } as Habit : habit, seq: 0, had: 0, left: 1, lowest: 1, healed: 0, lost: 0, states: new Map<number, string>(), sees: new Map<number, boolean>(), dash: 0, dashAt: 0, away: 0, off: 0, rests: false, held: 0, rights: 0, shifts: 0, short: 0, side: i % 2 ? 1 : -1, rightAt: 0 };
@@ -67,17 +69,19 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, mixed, tou
   for (let i = 0; i < 24; i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
   // Everyone begins with all the energy that their pendant holds.
   for (const b of bots) refill(adventure, b.p, 1000);
-  const PIN = 0.72;
+  const PIN = falls ? 1 : 0.72;
   for (const b of bots) { const hero = healthOf(adventure, b.p) as { health: number; most: number }; b.had = hero.health = Math.round(hero.most * PIN); }
   foes.forEach(([kind, tier], i) => {
     const far = FAR_KINDS.has(kind), a = 0.6 + i * 2.4 + seed, away = far ? 7 : 4 + (i % 3) * 1.6, foe = spawnFoe(adventure, kind, spawn.x + Math.sin(a) * away, spawn.z + Math.cos(a) * away, null, typeof tier === 'number' ? tier : rankOf(tier));
     if (foe) { foe.hp *= tough; const who = bots[i % bots.length]!.p; foe.hitBy.add(adventure.key(who)); grudgesOf(adventure).add(who, foe.id, 1); }
   });
+  const full = [...impsIn(adventure).values()].reduce((sum, f) => sum + f.hp, 0), usual = buildOf(adventure, bots[0]!.p).slots.weapon?.quicker ?? 1; let rushed = 0, ticks = 0;
   let seconds = MOST / 1000, won = false;
   for (let t = 0, i = 0; t < MOST; t += STEP_MS, i++) {
     now += STEP_MS;
     const left = [...impsIn(adventure).values()].filter(f => f.state !== 'dead');
     if (!left.length) { seconds = t / 1000; won = true; break; }
+    ticks++; if (POWERS.on && (buildOf(adventure, bots[0]!.p).slots.weapon?.quicker ?? 1) > usual * 1.2) rushed++;
     for (const bot of bots) {
       const { p, info, weapon } = bot, build = buildOf(adventure, p), big = build.slots.weapon?.bigger ?? 1, gapTo = (f: { x: number; z: number }) => Math.hypot(f.x - p.x, f.z - p.z), near = left.reduce((a, b) => (gapTo(b) < gapTo(a) ? b : a)), gap = gapTo(near), body = kindOf(near).target, stands = STANDS[weapon], hero = healthOf(adventure, p) as { blow?: unknown; move: number; finale?: number; finales?: number };
       for (const f of left) if (f.state === 'idle') provoke(adventure, p, f);
@@ -103,7 +107,12 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, mixed, tou
       if (go !== null) world.receive(p, ++bot.seq, [{ dx: Math.sin(go), dz: Math.cos(go), ...(dash && { dash }) }], aim); else world.look(p, aim);
       if (bot.rests) continue;
       const reaches = gap < (stands ? info.reach * big : reach + body + 0.5), into = !!dash && !bot.away;
-      if (pendant && !dash) {
+      if (POWERS.on) {
+        const who = bot.habit.powers ?? 'nobody', power = POWERS.now, last = info.moves.length - 1, close = gap < (stands ?? reach + 1);
+        // They press it where it does the most: a giant blow as the last of a combo, and a pull once somebody is out of reach.
+        const wants = power === 'giant' ? close && (last < 1 || hero.move === last - 1 || now - (waits.pendant ?? 0) > 2000) : power === 'leap' ? gap < 6 : power === 'gather' ? left.some(f => gapTo(f) > reach + 0.5 && gapTo(f) < 6.5) || (left.length === 1 && gap < 6.5) : close;
+        if (!dash && !danger && wants && (who === 'all' || (who === 'first' && bot === bots[0])) && (waits.pendant ?? 0) <= now) { FEATURES.abilities.ask!(adventure, p, { press: 'pendant', dir: aim, x: at.x, z: at.z }); if ((ready.get(p.id)?.pendant ?? 0) > now) bot.shifts++; }
+      } else if (pendant && !dash) {
         if ((waits.pendant ?? 0) <= now && bot.habit.right !== 'never' && gap < (stands ?? reach + 1)) { FEATURES.abilities.ask!(adventure, p, { press: 'pendant', dir: aim }); if ((ready.get(p.id)?.pendant ?? 0) > now) bot.shifts++; }
         else if ((pendant === 'yellow_pendant' || pendant === 'white_pendant') && (waits.pendant ?? 0) <= now && gap < reach + 1) { FEATURES.abilities.ask!(adventure, p, { press: 'pendant', dir: aim }); if ((ready.get(p.id)?.pendant ?? 0) > now) bot.shifts++; }
       }
@@ -135,9 +144,10 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, mixed, tou
       const hero = healthOf(adventure, bot.p) as { health: number; most: number }, change = (hero.health - bot.had) / hero.most;
       if (change < 0) bot.lost -= change; else if (change > 0) { const got = Math.min(change, 1 - bot.left); bot.healed += Math.max(0, got); }
       bot.left = Math.min(1, bot.left + change); bot.lowest = Math.min(bot.lowest, bot.left);
-      bot.had = hero.health = Math.round(hero.most * PIN);
+      bot.had = falls ? hero.health : hero.health = Math.round(hero.most * PIN);
     }
+    if (falls && bots.some(b => healthOf(adventure, b.p).health <= 0)) { seconds = t / 1000; break; }
   }
-  const [me, other] = bots;
-  return { seconds, lost: me!.lost, healed: me!.healed, lowest: me!.lowest, won, friend: other?.lost ? other.lost - other.healed : 0, rights: me!.rights, shifts: me!.shifts, short: me!.short, acts, each: bots.map(({ lost, healed }) => ({ lost, healed })) };
+  const [me, other] = bots, dealt = full - [...impsIn(adventure).values()].filter(f => f.state !== 'dead').reduce((sum, f) => sum + f.hp, 0);
+  return { seconds, lost: me!.lost, healed: me!.healed, lowest: me!.lowest, won, friend: other?.lost ? other.lost - other.healed : 0, rights: me!.rights, shifts: me!.shifts, short: me!.short, acts, each: bots.map(({ lost, healed }) => ({ lost, healed })), dealt, rushed: rushed / Math.max(1, ticks) };
 }

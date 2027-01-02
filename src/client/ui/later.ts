@@ -3,7 +3,7 @@
 // Answers to what somebody just did ("There's no room here") and whatever is about the fight itself show at once, as before.
 
 /** A piece of each message that can wait. A new tip that the rules send with `say` gets a line here. tests/later.test.ts looks whether the rules still say them. */
-export const CAN_WAIT = ['There is a waystone nearby.', ' taught you its own trick: ', ' for you: '];
+export const CAN_WAIT = ['There is a waystone nearby.', ' taught you its own trick: ', ' for you: ', 'You beat the Wartlock! '];
 /** In milliseconds: how long it has to be calm first. */
 const CALM = 1500;
 const canWait = (text: string) => CAN_WAIT.some(piece => text.includes(piece));

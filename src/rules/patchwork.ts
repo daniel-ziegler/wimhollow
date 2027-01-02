@@ -184,6 +184,8 @@ const wear = (cells: readonly Cell[], links: number, arrows: readonly Arrow[] = 
 const charm = (cells: readonly Cell[], arrows: readonly Arrow[], change: PieceInfo['change'], more: Partial<PieceInfo> = {}): PieceInfo => ({ cells, arrows, change: change!, charm: true, ...more });
 /** Hearts close together give less, by a quarter for each other one in reach. */
 const heart = (health: number): PieceInfo => ({ cells: one, arrows: [], health, sewn: { spread: health, near: health / 4, least: 5 } });
+/** One that only gives health. */
+const plain = (health: number): PieceInfo => ({ cells: one, arrows: [], health });
 /** One small patch for each element. */
 /** A connector for spirit energy, in any shape. */
 /** Connectors for spirit energy lie on the field like gear, so they take no pocket. */
@@ -288,6 +290,8 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   burdock: charm(one, [], undefined, { clings: 8, most: 1 }),
   red_kerchief: charm(one, [[0, R]], () => ({ dares: 40 }), { most: 1 }),
   cloth_heart: heart(28), quilted_heart: heart(44), gem_heart: heart(64),
+  // On trial (LAB_ONLY in items.ts). What they really do is in new-board.ts.
+  clover_heart: plain(20), firefly_heart: plain(25), dove_heart: plain(25), heavy_heart: plain(65), thorn_heart: plain(55), raven_heart: plain(20), siphon: plain(0),
 };
 /** Which tags a piece has. Weapons and boots have none by themselves: they get those of the pendant and the element patches that are attached to them. */
 export const TAGS: { readonly [I in ItemId]?: readonly Tag[] } = {
@@ -331,7 +335,7 @@ export interface Placed extends Spot { item: ItemId; /** Turned over. */ over?: 
 /** spaces: the pockets, all of which always lie on the board (withAllPockets). All are single ones, also the first two, which are only there from the start. */
 export interface Board { spaces: Cell[]; pieces: Placed[] }
 /** Two from the start, and one for each level after the first. */
-export const MOST_POCKETS = 11;
+export const MOST_POCKETS = 17;
 /** Everyone's first two pockets lie there from the start. They touch the main hand, the off-hand and the boots in their HOMES, so the first patch in one works at once. With spirit energy a pendant takes the place of the off-hand, because patches have to touch it. */
 export const NEW_BOARD: Board = { spaces: [[3, 2], [4, 2]], pieces: [] };
 /** Where something goes when it is put on by itself. */

@@ -1,4 +1,5 @@
 // The moment of your first weapon, which your workbench shows until you have one: a sword, a staff and a shield on a piece of the patchwork, and you above them with a thread to each. The rules are in rules/features/first-role.ts.
+// Once it is made, its first patch is sewn on beside it, in the same window. Whoever made theirs in some other way sees that part by itself.
 // Pressing one puts it in your hands, lights its thread and shows what it takes. The button crafts it right here. It is no class and never says so: all three recipes are yours whatever you take.
 import { ROLE_IDS, ROLES, type Role } from '../../../rules/first-role';
 import type { RoleNews } from '../../../rules/features/first-role';
@@ -11,18 +12,24 @@ import { farToUse } from '../../../rules/things';
 import { choosesRole, hearRoles, rolesNow } from '../../first-role';
 import { fightOf } from '../../fight';
 import { named } from '../../goals';
+import { hands } from '../../hands';
+import { isFor } from '../../keys';
 import { studio, type Posed } from '../../view/studio';
 import { Leaves } from '../leaves';
 import { moments } from '../moments';
 import { picture, pictureUrl } from '../pictures';
 import { soundFiles } from '../../sound-files';
 import { handOver } from './bag';
+import { boardPage } from './patchwork';
+import { patchLines } from '../tip';
 import { RIBBON } from './reward';
 import type { StartScreen } from './screen';
 import './first-role.css';
 
-/** Seconds: how long nothing can be pressed, so that a second press on the workbench doesn't press anything, how long a character takes to turn around once, how long you see what you made, how long the cards take to go, and how long to wait for an answer. */
-const STAYS = 0.3, TURN = 1.5, SHOWS = 1.5, GOES = 0.4, ANSWER = 3;
+/** Seconds: how long nothing can be pressed, so that a second press on the workbench doesn't press anything, how long a character takes to turn around once, how long you see what you made, how long the cards take to go, how long to wait for an answer, how long after your first patch came to begin with it where no window is open, and when to give up on it. */
+const STAYS = 0.3, TURN = 1.5, SHOWS = 1.5, GOES = 0.4, ANSWER = 3, CALM = 1, LATE = 20;
+/** Seconds into it: when the patch lands on its pocket. */
+const LANDS = 0.9;
 /** now: shows the choice at this workbench if you have no weapon yet, and says whether it did. others: opens the workbench's own window instead. Set by crafting.ts and below, which each need the other. */
 export const showsArms: { now(bench: number): boolean; others(bench: number): void } = { now: () => false, others() {} };
 /** How far you look to each side, in radians, which way you stand, and how far to the side, so that what you hold shows. */
@@ -43,6 +50,8 @@ export const firstRole: StartScreen = app => {
   leaves.front.id = 'roles-leaves'; hud.append(all, leaves.front);
   /** The workbench you are at, since when the rules are asked, and since when it is made. */
   let bench: number | null = null, asked: number | null = null, left: number | null = null;
+  /** Whose first patch still has to be shown, for how long it has waited, and since when it shows. */
+  let sewn: Role | null = null, waited = 0, sews: number | null = null, landed = false;
   let picked: Role | null = null, age = 0, spun: Partial<Record<Role, number>> = {}, heard: Record<number, Role> | null = null, friends = '';
   const sounds = (sound: 'pick' | 'wear') => fightOf(game).note({ t: 'scene', sound, by: game.you, ...game.position });
 
@@ -103,7 +112,21 @@ export const firstRole: StartScreen = app => {
     (document.activeElement as HTMLElement | null)?.blur();
     leaves.burst(innerWidth / 2, innerHeight / 2, { count: 60, speed: 900, from: 20, front: 1, unit: Math.min(1, innerWidth / 900 + 0.3), seconds: 2 });
   }
+  /** Your first patch is sewn on beside your weapon, and says what it does. False while the board isn't here yet. */
+  function showSewn(): boolean {
+    const role = sewn!, { item, first, fits } = ROLES[role], board = boardPage()?.first(first);
+    if (!board) return false;
+    sewn = null; landed = false; picked = role; asked = null; bench = null;
+    all.innerHTML = `<div class="dim"></div><div class="middle"><div class="cloth sews"><h2 id="roles-title">${RIBBON}<b>Your first patch!</b></h2><div class="board">${board}</div><div class="says tip-text"><h2>${ITEMS[first].name}</h2><p class="why">${fits.find(f => f.patch === first)?.why ?? ''}</p>${patchLines(first)}</div><p class="later">It touches your ${ITEMS[item].name}, so it works.<br>You find both in your Patchwork${hands.touch ? '' : ' (P)'}.</p><button type="button" class="go">Let’s go!</button></div></div>`;
+    all.classList.remove('going', 'made'); all.hidden = false; age = 0; left = null; sews = 0;
+    hud.classList.add('at-roles'); document.body.classList.add('at-roles');
+    window.dispatchEvent(new Event('blur'));
+    (document.activeElement as HTMLElement | null)?.blur();
+    requestAnimationFrame(() => requestAnimationFrame(() => all.querySelector('.board')?.classList.add('sewn')));
+    return true;
+  }
   function open(at: number) {
+    sews = null;
     bench = at; asked = null;
     all.innerHTML = `<div class="dim"></div><div class="middle"><div class="cloth"><h2 id="roles-title">${RIBBON}<b>Your first weapon!</b></h2><svg class="threads" aria-hidden="true"></svg><div class="you"><i></i><canvas></canvas></div><div class="web" role="radiogroup" aria-labelledby="roles-title">${ORDER.map(button).join('')}</div></div><div class="costs" aria-live="polite"></div><button type="button" class="go" disabled></button><p class="later">You can make the others any time. <button type="button" class="others">See all recipes</button></p></div><button type="button" class="shut" aria-label="Leave the workbench">${CROSS}</button>`;
     picked = null; age = 0; left = null; spun = {}; friends = '';
@@ -112,8 +135,8 @@ export const firstRole: StartScreen = app => {
     window.dispatchEvent(new Event('blur')); // lets go of every key and press
     (document.activeElement as HTMLElement | null)?.blur();
   }
-  function hide() { all.hidden = true; bench = null; hud.classList.remove('at-roles'); document.body.classList.remove('at-roles'); }
-  all.addEventListener('click', e => { const at = e.target as Element, card = at.closest<HTMLElement>('[data-role]'); if (card) pick(card.dataset.role as Role); else if (at.closest('.go')) take(); else if (at.closest('.others')) others(); else if (at.closest('.shut') && left === null) hide(); });
+  function hide() { all.hidden = true; bench = null; sews = null; hud.classList.remove('at-roles'); document.body.classList.remove('at-roles'); }
+  all.addEventListener('click', e => { const at = e.target as Element, card = at.closest<HTMLElement>('[data-role]'); if (card) pick(card.dataset.role as Role); else if (at.closest('.go')) { if (sews === null) take(); else if (age > LANDS) hide(); } else if (at.closest('.others')) others(); else if (at.closest('.shut') && left === null) hide(); });
   function others() { const at = bench; if (at === null || left !== null) return; hide(); showsArms.others(at); }
   // Whoever walked here for another recipe gets that one.
   showsArms.now = at => {
@@ -129,6 +152,7 @@ export const firstRole: StartScreen = app => {
     if (enter && !picked && document.activeElement?.closest('#roles [data-role]')) return; // picks that one
     e.preventDefault();
     if (e.repeat) return;
+    if (sews !== null) { if (age > LANDS && (enter || e.code === 'Escape' || e.code === 'KeyE' || isFor(e.code, 'patchwork'))) hide(); return; }
     if (way) pick(ORDER[picked ? (ORDER.indexOf(picked) + way + count) % count : way > 0 ? 0 : count - 1]!, true);
     else if (digit) pick(ORDER[Number(digit) - 1]!, true);
     else if (enter) { if (document.activeElement?.closest('#roles .others')) others(); else if (document.activeElement?.closest('#roles .shut')) hide(); else take(); }
@@ -140,10 +164,11 @@ export const firstRole: StartScreen = app => {
   all.addEventListener('load', () => sew(), true); void document.fonts?.ready.then(() => sew());
 
   return {
-    welcome() { hide(); heard = null; },
+    welcome() { hide(); heard = null; sewn = null; },
     news(news) {
       hearRoles(game, news as RoleNews);
       if ('made' in (news as RoleNews)) { const role = (news as { made: Role | null }).made; asked = null; if (role) made(role); return; }
+      if ('sewn' in (news as RoleNews)) { sewn = (news as { sewn: Role }).sewn; waited = 0; return; }
       if ('came' in (news as RoleNews)) { const { item, first } = ROLES[(news as { came: Role }).came]; moments.tell({ title: `For your ${ITEMS[item].name}`, rows: [{ picture: picture(first), name: ITEMS[first].name, text: 'A new patch' }] }); }
       if (!('roles' in (news as RoleNews))) return;
       const roles = rolesNow(game);
@@ -151,17 +176,28 @@ export const firstRole: StartScreen = app => {
       if (heard) for (const [id, role] of Object.entries(roles)) { const name = game.people.get(Number(id))?.name, { item } = ROLES[role]; if (Number(id) !== game.you && !heard[Number(id)] && name) moments.tell({ quiet: true, title: `${name} makes ${item === 'acorn_shield' ? 'an' : 'a'} ${ITEMS[item].name}`, rows: [{ picture: picture(item) }] }); }
       heard = { ...roles };
     },
-    changed() { if (!all.hidden && left === null) mark(); },
+    changed() { if (!all.hidden && left === null && sews === null) mark(); },
     still: () => !all.hidden,
     frame(now, elapsed) {
       const seconds = elapsed / 1000;
       leaves.frame(Math.min(0.05, seconds));
-      if (all.hidden) return;
+      if (sewn) waited += Math.min(0.25, seconds);
+      if (all.hidden) {
+        // They made their weapon in some other way, or they come back to a world from before this.
+        if (sewn && waited > CALM && !app.still && game.me && !moments.inTheWay(game, now)) { if (!showSewn() && waited > LATE) sewn = null; }
+        return;
+      }
+      if (sews !== null) {
+        age += Math.min(0.25, seconds);
+        if (!landed && age > LANDS) { landed = true; soundFiles.play('craft'); leaves.burst(innerWidth / 2, innerHeight * 0.4, { count: 30, speed: 600, from: 20, front: 1, unit: Math.min(1, innerWidth / 900 + 0.3), seconds: 1.6 }); }
+        if (moments.inFight(game, now)) hide();
+        return;
+      }
       // Made meanwhile in some other way.
       if (left === null && asked === null && !choosesRole(game)) { hide(); return; }
       age += Math.min(0.25, seconds);
       if (asked !== null && age - asked > ANSWER) asked = null;
-      if (left !== null && age - left > SHOWS) { all.classList.add('going'); if (age - left > SHOWS + GOES) { hide(); return; } }
+      if (left !== null && age - left > SHOWS) { if (sewn && showSewn()) return; all.classList.add('going'); if (age - left > SHOWS + GOES) { hide(); return; } }
       // Nobody is held here while something hits them, nor after the workbench is gone or something carried you off.
       const table = bench === null ? undefined : game.land.things.get(bench);
       if (left === null && (moments.inFight(game, now) || !table || farToUse(table, game.position) > LEAVE_REACH || !game.land.reaches(game.position, table))) { hide(); return; }

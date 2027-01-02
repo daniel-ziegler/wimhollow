@@ -3,7 +3,7 @@ import { FRONT, type Camp, type OnStage, type Squad, type Who } from './stage';
 
 export const supper: Camp = {
   idea: 'Four at the fire, and two more on their way home.',
-  name: 'Supper under the Rock', people: 'One or two', size: 'small', group: 2, level: 5, kind: 'struggle',
+  name: 'Supper under the Rock', people: 'One or two', size: 'small', group: 2, level: 6, kind: 'struggle',
   line: 'Four imps have found a nook under a rock face, out of the wind, and cook there. Two more are out for firewood, and they are never gone for long.',
   gives: { pale_silk: 3 },
   build(s: OnStage) {
@@ -23,7 +23,7 @@ export const supper: Camp = {
 
 export const pier: Camp = {
   idea: 'Get off the boards before the nets fly.',
-  name: 'The Lone Pier', people: 'One or two', size: 'small', group: 2, level: 5, kind: 'struggle',
+  name: 'The Lone Pier', people: 'One or two', size: 'small', group: 2, level: 6, kind: 'struggle',
   line: 'A crew of Snare imps fishes from a pier that they have to themselves. Boards are narrow, so come off them before the nets fly.',
   gives: { blue_silk: 1, pale_silk: 2 },
   build(s: OnStage) {
@@ -45,7 +45,7 @@ const DANCES: readonly { says: string; who: readonly Who[]; alone: readonly Who[
 
 export const ring: Camp = {
   idea: 'Three dances, one after another. Save your strength for the last.',
-  name: 'The Fairy Ring', people: 'One to three', size: 'small', group: 3, level: 7, kind: 'struggle',
+  name: 'The Fairy Ring', people: 'One to three', size: 'small', group: 3, level: 10, kind: 'struggle',
   line: 'Old mushrooms stand in a ring, and three friends turn in it. Whoever steps inside is asked to dance, and there are three dances. Each brings more dancers than the one before.',
   xp: 450,
   gives: { blue_silk: 1 },
@@ -70,7 +70,7 @@ export const ring: Camp = {
 
 export const lair: Camp = {
   idea: 'She calls her cubs when she is hurt. Keep some strength for them.',
-  name: 'The Old Mother’s Rock', people: 'Three or four', size: 'small', group: 3, level: 7, kind: 'hard',
+  name: 'The Old Mother’s Rock', people: 'Three or four', size: 'small', group: 3, level: 10, kind: 'hard',
   line: 'One beast on one rock. She is old, she has seen people before, and in the dry grass below lie two who keep her company. Hurt her, and her grown cubs come out from behind the rock. A small camp, but no easy one.',
   gives: { blue_silk: 2 }, rare: true,
   build(s: OnStage) {

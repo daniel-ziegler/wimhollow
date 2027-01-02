@@ -12,7 +12,7 @@ import { rankOf } from '../../src/rules/features/kinds/ranks';
 import type { Imp } from '../../src/rules/features/imps';
 import { lay, liftPockets } from '../../src/rules/features/patchwork';
 import { givenBy, lessBy } from '../../src/rules/features/shield';
-import type { ItemId } from '../../src/rules/items';
+import { isOnTrial, type ItemId } from '../../src/rules/items';
 import { LANDS } from '../../src/rules/lands';
 import { FIELD, isPatch, PIECES, wornOn, type Board } from '../../src/rules/patchwork';
 import { SPIRIT } from '../../src/rules/spirit';
@@ -80,5 +80,5 @@ export function measure(rows: readonly Row[], { foes = 1, seconds = 40, seed = 1
 }
 /** How much someone can take: health, and what a Bluebell and a shield's armor keep off. */
 export function toughness(rows: readonly Row[]): number { const board = boardWith(rows), worn = wornOn(board), { health, guards } = buildFrom(board, worn), gives = givenBy(worn); return (100 + health + gives.health) / (1 - Math.min(SHELTER.most, guards)) / (1 - lessBy(gives.armor)); }
-export const PATCH_IDS = (Object.keys(PIECES) as ItemId[]).filter(isPatch);
+export const PATCH_IDS = (Object.keys(PIECES) as ItemId[]).filter(id => isPatch(id) && !isOnTrial(id));
 export { FIELD, type Board };

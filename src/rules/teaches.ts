@@ -14,7 +14,7 @@ export const ARMS_DO: { readonly [R in RecipeId]?: string } = { thorn_sword: 'Qu
 /** Patches are of no use without a needle. So someone's first Needle brings them these two, the first step of patch-order.ts. On the longer first trail the Seamantis leaves the patch that goes with someone's weapon instead (`ROLES` in first-role.ts), and both of these wait until it is sewn on (`LEARNS` in features/guide-steps.ts). Puzzles and beaten enemies teach the others from the steps that are open for them. */
 export const WITH_NEEDLE: readonly RecipeId[] = ['ladybird', 'cloth_heart'];
 /** Energy begins with a pendant, and those come from bosses: the blue one from the Wartlock and the yellow one from the Bellwether. The white one comes last, with the first Heart of the mountain, which strong enemies there drop. Whatever is of no use without one (`needsPendant` in patchwork.ts) waits until the group knows either of them. */
-export const PENDANTS: readonly RecipeId[] = ['blue_pendant', 'yellow_pendant', 'white_pendant'];
+export const PENDANTS: readonly RecipeId[] = ['blue_pendant', 'yellow_pendant', 'white_pendant', /* On trial (powers.ts). */ 'rush_pendant', 'gather_pendant', 'banner_pendant', 'giant_pendant', 'leap_pendant', 'vanish_pendant'];
 /** Someone's first pendant brings them these two patches right away, whatever steps of patch-order.ts are open, so that people see what its energy is for. In a playtest nobody knew. Each works alone between any gear and the pendant, and the special part of each is dropped by a boss to everyone: the Ember by the Wartlock, who also guards the pendant, and the Living Thread by the Seamantis before it. */
 export const WITH_PENDANT = ['fireball_patch', 'healing_patch'] as const satisfies readonly RecipeId[];
 /** For planters with a frame, see planters.ts. */
@@ -43,7 +43,7 @@ export const COMES_WITH: { readonly [R in RecipeId]?: readonly RecipeId[] } = { 
 /** Only Ondalo teaches these, for a price (features/trader.ts). */
 export const FROM_TRADER = ['spirit_lamp'] as const satisfies readonly RecipeId[];
 /** Only the puzzle at the end of its map teaches this (weapon-maps.ts), so in a world without maps nothing does. */
-export const FROM_MAPS: readonly RecipeId[] = ['rose_binding', 'ember_clogs', 'emberwood_crossbow', 'emberwood_greatbow'];
+export const FROM_MAPS: readonly RecipeId[] = ['rose_binding', 'ember_clogs', 'emberwood_crossbow', 'emberwood_greatbow', 'rush_pendant', 'gather_pendant', 'banner_pendant', 'giant_pendant', 'leap_pendant', 'vanish_pendant'];
 /** The endgame weapons, which only the late bosses teach, each on someone's first win. No puzzle does. */
 export const FROM_BOSSES: readonly RecipeId[] = ['nightglass_daggers', 'nightglass_halberd', 'moonwood_lantern', 'nightglass_shield'];
 /** These come once the way to the mountain is open: they take something that only the mountain has, and the Clover Boots are too good to have before. */

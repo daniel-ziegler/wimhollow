@@ -9,6 +9,7 @@ import { isPatch, needsPendant, PIECES } from '../patchwork';
 import { hasCook } from '../cook';
 import { isGem } from '../mining';
 import { hasWeaponMaps, MAP_IDS, WEAPON_MAPS, weaponOf } from '../weapon-maps';
+import { isSwapped, SWAPS } from '../powers';
 import { stepOf } from '../station';
 import { THREAD } from '../golden-thread';
 import { AFTER, COMES_WITH, FIRST, FROM_BOSSES, FROM_MAPS, FROM_PARTS, FROM_TRADER, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, manyOf, MOMENTS, PENDANTS, TEACHES, WITH_NEEDLE, WITH_PENDANT } from '../teaches';
@@ -50,7 +51,7 @@ const note = (puzzle: string) => `teaches:${puzzle}`;
 const isTaught = (adventure: Adventure, puzzle: string) => adventure.recall(note(puzzle)) === true;
 /** The same for one person, where puzzles are everyone's own. */
 const ownNote = (key: string, puzzle: string) => `taught:${key}:${puzzle}`;
-const wasTaught = (adventure: Adventure, player: Player, puzzle: string) => (isEachOwn(adventure) ? adventure.recall(ownNote(adventure.key(player), puzzle)) === true : isTaught(adventure, puzzle));
+export const wasTaught = (adventure: Adventure, player: Player, puzzle: string) => (isEachOwn(adventure) ? adventure.recall(ownNote(adventure.key(player), puzzle)) === true : isTaught(adventure, puzzle));
 /** It teaches this person nothing more, or nobody where it is shared. */
 export const markTaught = (adventure: Adventure, player: Player, puzzle: string) => adventure.remember(isEachOwn(adventure) ? ownNote(adventure.key(player), puzzle) : note(puzzle), true);
 /** Every puzzle that this world has. */
@@ -83,7 +84,7 @@ const isForPatch = (id: RecipeId) => isPatch(RECIPES[id].makes);
 /** Whether the group has had what a boss or a rock brings for this patch. Whoever knows what else that part teaches had one, even if it is used up by now. Everyone who sews has beaten the Seamantis. */
 function hadPart(adventure: Adventure, patch: ItemId): boolean {
   const part = PATCH_PARTS[patch];
-  return !part || part === 'living_thread' || (FROM_PARTS[part] ?? []).some(id => adventure.knows(id)) || [...adventure.players.values()].some(p => adventure.bag(p)[part]);
+  return !part || part === 'living_thread' || (FROM_PARTS[part] ?? []).some(id => adventure.knew(id) || (isSwapped(id) && adventure.knows(SWAPS[id]))) || [...adventure.players.values()].some(p => adventure.bag(p)[part]);
 }
 /** Whether anyone in the group has ever had a needle. */
 const SEWS = 'teaches:needle', /** Since patches are everyone's own (`shareOut`). */ EACH = 'teaches:each';
@@ -110,7 +111,7 @@ function startSewing(adventure: Adventure, player: Player) {
  * along: from this level on they bring one now and then while puzzles are left too, because nothing new came for hours to whoever left out a single one.
  * late: from this level on only the strongest are left, so the fewer there are, the longer each takes. They all came within minutes before.
  */
-const TRICKLE = { every: 10, along: { level: 4, every: 20 }, late: { level: 8, over: 300, most: 80 } } as const;
+const TRICKLE = { every: 10, along: { level: 5, every: 20 }, late: { level: 11, over: 300, most: 80 } } as const;
 const beaten = new WeakMap<Player, number>();
 /** How many they have beaten since their last one, written down at every tenth, so that whoever plays in short visits gets there too. */
 const beatenNote = (key: string) => `teaches:beaten:${key}`;
@@ -353,7 +354,10 @@ export const teaching: Feature = {
     for (const player of adventure.players.values()) if (adventure.bag(player).needle && !isOnOwn(adventure, player) && hadPendant(adventure, player)) for (const recipe of WITH_PENDANT) if (!adventure.hasLearned(player, recipe)) adventure.learnFor(player, recipe);
     for (const player of adventure.players.values()) if (!isOnOwn(adventure, player)) for (const [recipe, did] of Object.entries(HAS_DONE) as [RecipeId, typeof hasHarvested][]) if (!adventure.hasLearned(player, recipe) && did(adventure, player)) adventure.learnFor(player, recipe);
     // On the longer trail that waits until its end.
-    if (!isIntro(adventure)) for (const [part, recipe] of PARTS) {
+    if (!isIntro(adventure)) for (const [part, teaches] of PARTS) {
+      // Where today's pendants have become new ones (pendant-swap.ts), maps lead to those, and only land without maps still has them from here.
+      if (isSwapped(teaches) && hasWeaponMaps(adventure.land.map)) continue;
+      const recipe: RecipeId = isSwapped(teaches) ? SWAPS[teaches] : teaches;
       // The cook in the Mushroom Hollow gives everyone their own.
       if (recipe === 'cooking_fire' && hasCook(adventure.land.map)) continue;
       // Weapons are each person's own where puzzles are, so whoever finds the first silver doesn't teach their friends the sword. What the group knew before stays known.

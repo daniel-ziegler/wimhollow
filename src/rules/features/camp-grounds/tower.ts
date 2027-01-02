@@ -3,7 +3,7 @@ import { FRONT, type Camp, type OnStage } from './stage';
 /** No rule of its own: it is hard because of who stands there. Tobias wants no small boss fights in front of the weapon puzzles. */
 export const tower: Camp = {
   idea: 'Totterstacks in every group, and two big ones together at the end.',
-  name: 'The Totterstacks', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'hard',
+  name: 'The Totterstacks', people: 'Three or four', size: 'medium', group: 4, level: 10, kind: 'hard',
   line: 'A clearing full of Totterstacks. Each group has one, and at the end two big ones slam at the same time, with a Snare imp behind them. Mushrooms that you knock off climb back on, so finish them while they are down.',
   gives: { blue_silk: 4 }, rare: true,
   build(s: OnStage) {

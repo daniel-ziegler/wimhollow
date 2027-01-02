@@ -9,7 +9,7 @@ import { STAGES, type Build, type StageId } from './roster';
 import { trial } from './trial';
 
 const { GUARD, RUNS = '10' } = process.env, pool = JSON.parse(readFileSync('scripts/balance/roster-boards.json', 'utf8')) as Build[];
-const stageFor = (level: number): StageId => (level < 4 ? 'first' : level < 6 ? 'energy' : level < 8 ? 'silver' : 'late');
+const stageFor = (level: number): StageId => (level < 5 ? 'first' : level < 8 ? 'energy' : level < 11 ? 'silver' : 'late');
 for (const id of GUARD_IDS.filter((one: MapId) => !GUARD || GUARD.split(',').includes(one))) {
   const { level } = WEAPON_MAPS[id], stage = stageFor(level), { danger } = STAGES[stage], here = pool.filter(b => b.stage === stage && b.kind === 'proto'), of = (role: string) => here.filter(b => b.role === role);
   const foes = GUARDS[id]!.who.map(([kind, tier]) => ({ kind, rank: rankOf(tier), lasts: lastsAt(kind, danger, rankOf(tier), true) }));

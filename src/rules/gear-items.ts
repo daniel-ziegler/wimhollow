@@ -103,6 +103,13 @@ export const GEAR_ITEMS = {
   yellow_pendant: { name: 'Yellow Spirit Pendant', group: 'weapons', wear: 'pendant', energy: 'yellow' },
   blue_pendant: { name: 'Blue Spirit Pendant', group: 'weapons', wear: 'pendant', energy: 'blue' },
   white_pendant: { name: 'White Spirit Pendant', group: 'weapons', wear: 'pendant', energy: 'white' },
+  // On trial (POWERS in powers.ts): each has one strong ability with a cooldown, and the energy is only so that it counts as a pendant that works.
+  rush_pendant: { name: 'Rush Pendant', group: 'weapons', wear: 'pendant', energy: 'blue', power: 'rush' },
+  gather_pendant: { name: 'Gather Pendant', group: 'weapons', wear: 'pendant', energy: 'blue', power: 'gather' },
+  banner_pendant: { name: 'Banner Pendant', group: 'weapons', wear: 'pendant', energy: 'blue', power: 'banner' },
+  giant_pendant: { name: 'Giant Pendant', group: 'weapons', wear: 'pendant', energy: 'blue', power: 'giant' },
+  leap_pendant: { name: 'Leap Pendant', group: 'weapons', wear: 'pendant', energy: 'blue', power: 'leap' },
+  vanish_pendant: { name: 'Vanish Pendant', group: 'weapons', wear: 'pendant', energy: 'blue', power: 'vanish' },
   // What goes on the patchwork board.
   // One small patch for each element, which gives it to whatever touches it.
   fire_patch: { name: 'Lesser Fire Patch', group: 'weapons' }, lightning_patch: { name: 'Lesser Lightning Patch', group: 'weapons' }, life_patch: { name: 'Lesser Life Patch', group: 'weapons' },
@@ -158,6 +165,8 @@ export const GEAR_ITEMS = {
   cloth_heart: { name: 'Cloth Heart', group: 'weapons' },
   quilted_heart: { name: 'Quilted Heart', group: 'weapons' },
   gem_heart: { name: 'Gem Heart', group: 'weapons' },
+  // Only on the board on trial (new-board.ts).
+  clover_heart: { name: 'Clover Heart', group: 'weapons' }, firefly_heart: { name: 'Firefly Heart', group: 'weapons' }, dove_heart: { name: 'Dove Heart', group: 'weapons' }, heavy_heart: { name: 'Heavy Heart', group: 'weapons' }, thorn_heart: { name: 'Thorn Heart', group: 'weapons' }, raven_heart: { name: 'Raven Heart', group: 'weapons' }, siphon: { name: 'Siphon', group: 'weapons' },
   // What opens a boss, and what it drops. Everyone has their own.
   golden_thimble: { name: 'Golden Thimble', group: 'tools', own: true },
   waking_coal: { name: 'Waking Coal', group: 'tools', own: true },
@@ -430,6 +439,12 @@ export const GEAR_RECIPES = {
   yellow_pendant: { makes: 'yellow_pendant', needs: { glow_gem: 4, reed: 2, amber: 2, cloud_wool: 2 } },
   blue_pendant: { makes: 'blue_pendant', needs: { glow_gem: 4, reed: 2, amber: 2, blue_amber: 1 } },
   white_pendant: { makes: 'white_pendant', needs: { glow_gem: 4, reed: 2, moonstone: 2, mountain_heart: 1 } },
+  rush_pendant: { makes: 'rush_pendant', needs: { glow_gem: 4, reed: 2, amber: 2 } },
+  gather_pendant: { makes: 'gather_pendant', needs: { glow_gem: 4, reed: 2, amber: 2 } },
+  banner_pendant: { makes: 'banner_pendant', needs: { glow_gem: 4, reed: 2, amber: 2 } },
+  giant_pendant: { makes: 'giant_pendant', needs: { glow_gem: 4, reed: 2, amber: 4, blue_amber: 1 } },
+  leap_pendant: { makes: 'leap_pendant', needs: { glow_gem: 4, reed: 2, moonstone: 2, cloud_wool: 2 } },
+  vanish_pendant: { makes: 'vanish_pendant', needs: { glow_gem: 4, reed: 2, moonstone: 2, rose_quartz: 2 } },
   silver_shield: { makes: 'silver_shield', needs: { acorn_shield: 1, oak_wood: 2, dawnsilver: 8, iron_nugget: 2, star_iron: 1, whirl_eye: 1 } },
   spirit_salt: { makes: 'spirit_salt', needs: { pale_silk: 1, stone: 1 } },
   heirloom_seed: { makes: 'heirloom_seed', needs: { starlit_fruit: 5 } },

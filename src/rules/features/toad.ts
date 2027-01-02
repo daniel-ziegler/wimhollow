@@ -27,14 +27,15 @@ import { ONLY_NEAR, onlyOf } from './one-attack';
 import { HEALED } from './healing';
 import { sourceOr, type Source } from './sources';
 import { Helpers } from './helpers';
+import { bringsFor, letPick, PICK_SAYS } from './pendant-swap';
 
 /** Everything to tune about the fight, in seconds, tiles and health. A plain heart is 20. Its poses in toad-figure.ts follow the same times. */
 export const TOAD = {
   /** For someone alone. */
   health: 256,
   /** The same in worlds with gear, where people deal more damage, what every blow is multiplied by there while it is stunned, instead of `stunnedArmor`, and its `pace` there, which is full because people come with a healer and better gear. Fights are longer there, so its fire comes less often up close: `most` and `early` as in `casts`. */
-  /** health: what a group's is counted from, see `CROWD`. solo: its health for whoever fights it alone, in any world. It has to be won by people who dodge badly, for Becca. Simulated players who see only 30% of what comes, with what people have by then, won 2 of 24 fights with 400 and half its harm, and now 22 (`npm run balance:solo`). */
-  gear: { health: 850, solo: 250, /** Its harm then. */ soloHarm: 0.25, stunned: 1.25, pace: 1, most: 3, early: 0.35 },
+  /** health: what a group's is counted from, see `CROWD`. solo: its health for whoever fights it alone, in any world. It has to be won by people who dodge badly, for Becca. Simulated players who see only 30% of what comes, with what people have by then, won 2 of 24 fights with 400 and half its harm. With 250 and a quarter of it they won, but in 10 to 30 seconds. With 400 and a sixth it lasts half as long again, and all 48 of them won (`npm run balance:wartlock`). */
+  gear: { health: 850, solo: 400, /** Its harm then. */ soloHarm: 0.17, stunned: 1.25, pace: 1, most: 3, early: 0.35 },
   /** Each further person near adds `more` of that, 0.8 for 80%. That is less than one more person does, so friends always make it faster, as Tobias wants. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds.
    * That is long enough to walk back after being knocked out. `stagger` goes by how many there are too. */
   group: { more: 0.8, gone: 30 },
@@ -725,12 +726,13 @@ const missedNote = (key: string) => `toad:missed:${key}`;
 /** Everyone who had a part in it gets their own prize, and once they have them all, gems. */
 function reward(adventure: Adventure, p: Player) {
   // With gear also their first pendant, which spirit energy begins with. It comes up big by itself (ui/gift.ts), so the message leaves it out.
-  const prize = prizeFor(adventure, p), pendant = adventure.gear && !adventure.bag(p).blue_pendant, again = adventure.gear && !prize && adventure.random() < RARE_ODDS.boss;
-  adventure.give(p, { ...(prize ? { [prize]: 1 } : { glow_gem: TOAD.gems }), ...(pendant && { blue_pendant: 1 }), ...(again && { [TROPHIES.wartlock]: 1 }), ...(adventure.gear && BOSS_SILK) });
+  const prize = prizeFor(adventure, p), { pendant, pick } = adventure.gear ? bringsFor(adventure, p, 'blue_pendant') : { pendant: null, pick: false }, again = adventure.gear && !prize && adventure.random() < RARE_ODDS.boss;
+  adventure.give(p, { ...(prize ? { [prize]: 1 } : { glow_gem: TOAD.gems }), ...(pendant && { [pendant]: 1 }), ...(again && { [TROPHIES.wartlock]: 1 }), ...(adventure.gear && BOSS_SILK) });
   if (adventure.gear) adventure.news('bag', { got: 'violet_silk' }, p);
   if (again) adventure.news('bag', { got: TROPHIES.wartlock }, p);
-  if (prize || pendant) adventure.news('gear', { found: pendant ? 'blue_pendant' : prize! }, p);
-  adventure.say(p, !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? `You beat the Wartlock! ${aboutPart(adventure, p, 'Its', 'ember', 'fireball_patch')}` : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
+  if (prize || pendant) adventure.news('gear', { found: pendant ?? prize! }, p);
+  if (pick) letPick(adventure, p, 'blue_pendant');
+  adventure.say(p, (!prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? `You beat the Wartlock! ${aboutPart(adventure, p, 'Its', 'ember', 'fireball_patch')}` : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.') + (pick ? ` ${PICK_SAYS}` : ''));
   finish(adventure, p);
   gainXp(adventure, p, XP.boss, 'fight');
 }

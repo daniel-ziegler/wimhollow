@@ -185,4 +185,15 @@ it('keeps levels and shares however often the numbers change, also when levels t
       if (level < 9) expect(Math.abs(over / all[i]![level]! - share)).toBeLessThan(0.02);
     }
   }
+  // The same for the levels after 10, from the first numbers that had them.
+  const [first, ...later] = all.slice(NUMBERS.findIndex(n => n.takes.length === 15));
+  for (let level = 10; level <= 15; level++) for (const share of [0, 0.5, 0.99]) {
+    let xp = Math.ceil(upTo(first!, level) + share * (first![level] ?? 0)), then = first!;
+    for (const now of later) {
+      xp = sameShare(xp, then, now); then = now;
+      const over = xp - upTo(now, level);
+      expect(over).toBeGreaterThanOrEqual(0);
+      if (level < 15) expect(Math.abs(over / now[level]! - share)).toBeLessThan(0.02);
+    }
+  }
 });

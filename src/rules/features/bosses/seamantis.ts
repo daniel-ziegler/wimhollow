@@ -8,7 +8,9 @@ import { ROLES } from '../../first-role';
 import { FROM_MANTIS } from '../../teaches';
 import { firstPatchFor } from '../first-role';
 import { hasOwnReached, isIntro, isOnOwn, waitsFor } from '../guide-steps';
+import { WAYS } from '../../patch-ways';
 import { canSew } from '../patchwork';
+import { hasBeatenMantis, isPastMantis } from '../did';
 import { Boss, BOSS, HEAVY, LIGHT, steps } from './boss';
 import { GUARD } from './alike';
 import { MANTIS_SILK } from '../silk';
@@ -74,7 +76,7 @@ export type Big = (typeof BIG)[number] | 'great' | 'dolls' | 'tides' | 'clock';
 export interface Nums { burst: typeof BURST; hem: typeof HEM; weave: typeof WEAVE; dart: typeof DART; /** bounces: how many jumps follow the first one, and one more below half her health. */ pounce: { readonly [key in 'up' | 'lands' | 'next' | 'ends' | 'radius' | 'wider' | 'most' | 'again' | 'bounces']: number } }
 export const USUAL: Nums = { burst: BURST, hem: HEM, weave: WEAVE, dart: DART, pounce: { ...MANTIS.pounce, bounces: 1 } };
 /** The first time, on the longer first trail, her blows are weaker, because people have only their first sword and boots. Her health is the same for everyone, as with every boss: Tobias wants them to be hard for somebody alone. */
-const GENTLE = { hits: 0.55, /** Whoever is beaten and comes back finds her as hurt as she was, but never closer to the end than this. */ keeps: 0.3 } as const;
+const GENTLE = { hits: 0.55 } as const;
 /** What someone hears who gets to her before their friends, this close to her, in tiles. */
 const WAITS = { behind: 'Your friends need to get this far too before you can fight her.', apart: 'She only wakes once you are all here together.' } as const, TELLS = 9;
 /** This close to the middle of a path, in tiles. */
@@ -88,7 +90,6 @@ export const calledBack = new WeakSet<object>();
 export class Seamantis extends Boss {
   readonly kind = 'seamantis'; readonly name: string = 'The Seamantis'; /** Whether this is somebody's first boss. */
   protected gentle = isIntro(this.adventure);
-  protected override get keeps() { return this.gentle ? GENTLE.keeps : null; }
   readonly alone: number = MANTIS.health;
   readonly radius: number = MANTIS.radius; readonly body: number = MANTIS.body;
   /** The numbers of her attacks. The final fight has its own (last.ts). */
@@ -126,7 +127,7 @@ export class Seamantis extends Boss {
   protected override readonly wakesWithin = 4.5;
   /** And she sleeps until everyone who still goes along it has come that far, and is with her.*/
   /** She is only there for whoever hasn't beaten her yet, as Tobias wants it. They see her again when a friend who still has to beat her wakes her. */
-  protected override thereFor(p: Player) { return !canSew(this.adventure, p) || calledBack.has(this.adventure); }
+  protected override thereFor(p: Player) { return !hasBeatenMantis(this.adventure, p) || calledBack.has(this.adventure); }
   protected override canWake(p: Player) { return this.counts(p) && waitsFor(this.adventure, p) === null; }
   /** She is gentle to whoever meets her for the first time, also when the others have beaten her long ago. */
   protected override wakes() { this.others = 0; this.bigs = []; this.gentle = LARGE.first || isIntro(this.adventure) || [...this.adventure.players.values()].some(p => isOnOwn(this.adventure, p) && this.counts(p) && far(p, this) < BOSS.sees); }
@@ -143,14 +144,17 @@ export class Seamantis extends Boss {
   }
   protected readonly gift = { item: 'living_thread', makes: 'healing_patch', whose: 'Her' } as const;
   protected override readonly farewell = MANTIS.farewell;
-  /** Each person's first time brings the Needle that begins their patchwork. */
+  /** Each person's first time lets them pick their next patch themselves (patch-picks.ts), and that is told as her gift. The Needle and the first patch come with the first weapon (first-role.ts), and from her only to whoever has none, as on older land. */
   protected override readonly silk: Items = MANTIS_SILK;
-  protected override gifts(p: Player) { const all = super.gifts(p); if (canSew(this.adventure, p)) return all;
+  protected override gifts(p: Player) { const all = super.gifts(p), { adventure } = this;
+    if (hasBeatenMantis(adventure, p)) return all;
+    if (canSew(adventure, p)) return { items: { ...all.items, ...(isOnOwn(adventure, p) && FROM_MANTIS.gives) }, says: WAYS.has(adventure) ? 'She lets you pick your next patch. Open your Patchwork.' : all.says };
     const items = { ...all.items, needle: 1 };
-    if (!isOnOwn(this.adventure, p)) return { ...all, items };
+    if (!isOnOwn(adventure, p)) return { ...all, items };
     const role = firstPatchFor(this.adventure, p);
     return { items: { ...items, ...FROM_MANTIS.gives, [ROLES[role].first]: 1 }, says: `She left you a ${itemInfo('needle').name} and a patch for your ${itemInfo(ROLES[role].item).name}: ${itemInfo(ROLES[role].first).name}.` };
   }
+  protected override rewarded(p: Player) { isPastMantis(this.adventure, p); }
   protected override more() {
     const { thread } = this;
     return { low: this.bounces, landed: this.landed, side: this.side, cut: this.cutFrom, thread: thread && { a: thread.a.id, b: thread.b?.id ?? 0, button: thread.button && [round(thread.button.x), round(thread.button.z)], left: round((thread.until - this.step) / steps(1)), strands: thread.strands, of: thread.of },

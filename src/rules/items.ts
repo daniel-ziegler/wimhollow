@@ -1,4 +1,5 @@
 // What people can carry, and what they can craft from it. What only worlds with gear have is in gear-items.ts.
+import { isSwapped, POWERS, type Power } from './powers';
 import { GEAR_ITEMS, GEAR_RECIPES } from './gear-items';
 import { isHigherThread, THREAD } from './golden-thread';
 import { isOlder } from './older-gear';
@@ -57,6 +58,8 @@ export interface ItemInfo {
   shield?: true;
   /** For a pendant: the kind of spirit energy it holds. */
   energy?: Energy;
+  /** For a pendant on trial: what Shift does with it (powers.ts). */
+  power?: Power;
   /** For boots: the dash they give. */
   dash?: Dashing;
   /** Everyone has their own, so nobody can put it down. */
@@ -97,10 +100,13 @@ export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const isItemId = (value: unknown): value is ItemId => typeof value === 'string' && Object.hasOwn(ITEMS, value);
 export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
 /** The items of a world. The newer kind of gear leaves out some older ones (older-gear.ts). Of the Golden Threads only the first is here, because the others look the same. */
-export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => !isHigherThread(id) && !isOnTrial(id) && (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
-/** What there is only on the lab's boards (SEWN in features/feel-try.ts): elements that run along with spirit energy. Nobody can make or find them. */
-const LAB_ONLY: ReadonlySet<ItemId> = new Set<ItemId>();
-export const isOnTrial = (id: ItemId) => LAB_ONLY.has(id);
+export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => !isHigherThread(id) && !isOnTrial(id) && !isSwapped(id) && (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
+/** What there is only on the lab's boards (SEWN in features/feel-try.ts): elements that run along with spirit energy. The hearts of the board on trial (new-board.ts) too. Nobody can make or find them. */
+const LAB_ONLY: ReadonlySet<ItemId> = new Set<ItemId>(['clover_heart', 'firefly_heart', 'dove_heart', 'heavy_heart', 'thorn_heart', 'raven_heart', 'siphon']);
+/** The pendants with a power are on trial too, and there where POWERS is on. */
+export const isOnTrial = (id: ItemId) => LAB_ONLY.has(id) || (!POWERS.on && itemInfo(id).power !== undefined);
+/** What Shift does with this pendant where POWERS is on. The older ones have whichever the page for trying says. */
+export const powerIn = (id: ItemId | null | undefined): Power | null => (!POWERS.on || !id || !energyIn(id) ? null : itemInfo(id).power ?? POWERS.now);
 /** What people only need to have, such as the key of a boss: it works from the bag and stays with them. So it never takes a slot of the bar. */
 export const isKeepsake = (id: ItemId) => itemInfo(id).own === true;
 /** Small finds such as branches and seeds, and not a tool, weapon or key. */
@@ -218,4 +224,4 @@ export const isRecipeOnTrial = (id: RecipeId) => isOnTrial(RECIPES[id].makes) ||
 /** The recipes that a world can teach. The higher Golden Threads come by themselves, one level after the other (adventure.ts). */
 export const recipesOf = (gear: boolean) => RECIPE_IDS.filter(id => !isHigherThread(id) && !isRecipeOnTrial(id) && (THREAD.on || id !== 'golden_thread') && (gear ? !isPast(id) : !Object.hasOwn(GEAR_RECIPES, id)));
 /** Whether a recipe belongs to the kind of gear from before. A save may still hold it, but nobody can use it. */
-export const isPast = (id: RecipeId): boolean => SPIRIT.on && isOlder(id);
+export const isPast = (id: RecipeId): boolean => (SPIRIT.on && isOlder(id)) || isSwapped(id);

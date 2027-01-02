@@ -8,6 +8,7 @@ import { knowsCooking } from './cook-stage';
 import type { ImpKind } from './kinds';
 import { isFrom, levelOfChampion, powerOf, tierOf } from './kinds/ranks';
 import { isPatchTime } from './patch-steps';
+import { isOnOwn } from './guide-steps';
 import { hasSewn } from './patchwork';
 import { silkFor } from './silk';
 import { campsGive } from './camp-grounds/treasures';
@@ -32,7 +33,7 @@ const FOR_ROLES: readonly ItemId[] = ['acorn_shield', 'silver_shield', 'nightgla
 
 /** A lucky find that this person doesn't have, or null while there is none for them. */
 export function luckyFind(adventure: Adventure, player: Player): ItemId | null {
-  if (adventure.gear && !hasSewn(adventure, player)) return null;
+  if (adventure.gear && (!hasSewn(adventure, player) || isOnOwn(adventure, player))) return null;
   const bag = adventure.bag(player), left = WAYS.has(adventure) ? [] : LUCKY.items.filter(item => !bag[item] && (!adventure.gear || isPatchTime(adventure, player, item)) && (item !== 'acorn_rattle' || FOR_ROLES.some(role => bag[role])));
   return left[Math.floor(adventure.random() * left.length)] ?? null;
 }

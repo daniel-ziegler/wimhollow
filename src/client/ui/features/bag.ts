@@ -63,10 +63,12 @@ import { SwapRow } from '../swaps';
 import { backIn, bareSlot, bareTool, gearSlots, slotFor, toolSlots, toolSays } from './gear';
 import { dashOf } from '../../dash';
 import { spiritOf } from '../../spirit';
-import { changesWell, isSeed, SEED_POCKETS, takesBoth, takesSpace } from '../../../rules/items';
+import { changesWell, isSeed, powerIn, SEED_POCKETS, takesBoth, takesSpace } from '../../../rules/items';
+import { POWER_INFO } from '../../../rules/powers';
 import { NO_SLOT } from '../../../rules/features/gear';
 import { RELEASES, type Energy } from '../../../rules/spirit';
 import { TANK } from '../../../rules/tank-trial';
+import { NEW } from '../../../rules/new-board';
 import { fightOf } from '../../fight';
 import { inCave } from '../../old-puzzles';
 import { goesOver, needsPlanter } from '../../../rules/features/farming';
@@ -539,10 +541,10 @@ export const bag: StartScreen = app => {
   const dash = dashOf(game);
   let calls = -1, lookedAt = 0, dashCalls = false;
   /** Over the boots until you dash for the first time. One sign at a time beside the bar, so it waits for the wand's. */
-  const dashCalling = () => !TANK.on && !open && !inCanoe() && calls !== WAND && dash.calls && !called.has('dash');
+  const dashCalling = () => !TANK.on && !NEW.on && !open && !inCanoe() && calls !== WAND && dash.calls && !called.has('dash');
   /** Over the pendant, after the dash and the wand. */
   let energyCalls: Energy | null = null;
-  const energyCalling = () => { const energy = !TANK.on && !open && !inCanoe() && calls === -1 && !dashCalling() ? spiritOf(game).calls : null; return energy && !called.has(energy) ? energy : null; };
+  const energyCalling = () => { const energy = !TANK.on && !NEW.on && !open && !inCanoe() && calls === -1 && !dashCalling() ? spiritOf(game).calls : null; return energy && !called.has(energy) ? energy : null; };
   /** Counts how long the sign that shows now was really in sight. After that it never comes back. */
   function countCall(ms: number) {
     if (busy() || gift.item !== null || card.open || document.body.classList.contains('picking') || document.body.classList.contains('boss-rises') || document.getElementById('loading')) return;
@@ -975,7 +977,7 @@ export const bag: StartScreen = app => {
     const round = document.getElementById('pendant');
     if (round) round.dataset.call = energyCalls ? ENERGY_TAPS[energyCalls]() : '';
     if (round) round.dataset.name = energyCalls ? RELEASES[energyCalls].name : '';
-    put(worn, covered ? '' : (game.gear ? toolSlots(game.bag, !open && hand === WAND, calls === WAND ? '<span class="call" style="--at: 14%"><kbd>B</kbd>Build with your wand!</span>' : '') : '') + gearSlots(game.worn, open ? undefined : slot => (swapsFor(slot).length ? 'Press to choose another' : 'Press to open the bag'), game.gear, game.gear, slot => backIn(game, slot), { ...(dashCalls && { boots: DASH_CALL }), ...(energyCalls && { pendant: ENERGY_CALLS[energyCalls] }) }));
+    put(worn, covered ? '' : (game.gear ? toolSlots(game.bag, !open && hand === WAND, calls === WAND ? '<span class="call" style="--at: 14%"><kbd>B</kbd>Build with your wand!</span>' : '') : '') + gearSlots(game.worn, open ? undefined : slot => (swapsFor(slot).length ? 'Press to choose another' : 'Press to open the bag'), game.gear, game.gear, slot => backIn(game, slot), { ...(dashCalls && { boots: DASH_CALL }), ...(energyCalls && { pendant: powerIn(game.worn.pendant) ? energyCall(`<kbd>Shift</kbd> ${POWER_INFO[powerIn(game.worn.pendant)!].name}`) : ENERGY_CALLS[energyCalls] }) }));
     swaps.changed();
     satchel.hidden = small();
     hud.classList.toggle('small-bag', small()); hud.classList.toggle('below-chest', below); hud.classList.toggle('shows-rows', unfolded || below);

@@ -6,7 +6,9 @@ import { FIRST, WITH_NEEDLE } from '../teaches';
 import { isThingKind } from '../things';
 import type { Player } from '../world';
 import { growHealth, heal, healthOf, impsIn, isDown, removeImp, spawnFoe } from './combat';
+import { trickBoard, TRICKS } from '../element-tricks';
 import { areaBoard, CAT_BOARD, HEART_BOARD, IDEA_BOARDS, IDEA_POCKETS, RADIANT_BOARD, TANK, TANK_BOARD } from '../tank-trial';
+import { layoutFor, NEW, NEW_POCKETS } from '../new-board';
 import { bag } from './bag';
 import { boardWith } from './build';
 import { noFirstBench } from './crafting';
@@ -115,7 +117,8 @@ export class Situation {
       const at = (slot: ReturnType<typeof wornIn>) => worn.find(item => wornIn(item) === slot) ?? null;
       liftPockets(adventure, player, TANK.ideas || TANK.areas ? IDEA_POCKETS : 11);
       lay(adventure, player, boardFor({ weapon: at('weapon') ?? 'thorn_sword', offhand: at('offhand'), pendant: at('pendant'), patch: worn.find(isPatch) ?? null } as Choice));
-      if (TANK.on) lay(adventure, player, TANK.ideas ? boardWith(IDEA_BOARDS.pinwheel.begins, IDEA_POCKETS) : TANK.areas ? boardWith(areaBoard('candle', 'begins'), IDEA_POCKETS) : boardWith(TANK.cat ? CAT_BOARD : TANK.hearts ? HEART_BOARD : TANK.radiant ? RADIANT_BOARD : TANK_BOARD));
+      if (TANK.on) lay(adventure, player, TANK.ideas ? boardWith(IDEA_BOARDS.pinwheel.begins, IDEA_POCKETS) : TANK.areas ? boardWith(areaBoard('candle', 'begins'), IDEA_POCKETS) : boardWith(TRICKS.on ? trickBoard(TRICKS.of, 'moonsliver', TRICKS.of === 'radiance') : TANK.cat ? CAT_BOARD : TANK.hearts ? HEART_BOARD : TANK.radiant ? RADIANT_BOARD : TANK_BOARD));
+      if (NEW.on) { liftPockets(adventure, player, NEW_POCKETS); lay(adventure, player, boardWith(layoutFor('damage', 'moonsliver'), NEW_POCKETS)); }
       const on = Object.values(wornBy(adventure, player));
       for (const item of worn) if (wornIn(item) && !on.includes(item)) this.unknown.push(`${item} (not worn)`);
     }

@@ -7,7 +7,7 @@ import { isForRiver, isRiding } from './canoe';
 import { hasWon } from './ending';
 import { farmStep, type FarmStep } from './farm-steps';
 import type { Feature } from './feature';
-import { ownStep, waitsFor, type GuideStep, type Waits } from './guide-steps';
+import { hasOnlyTufts, ownStep, waitsFor, type GuideStep, type Waits } from './guide-steps';
 import { goalsNote, hasGoals } from './has-goals';
 import { isForTrader } from './meet-trader';
 import { lateNews, type LateNews } from './late';
@@ -16,7 +16,7 @@ import { preyFor, type Prey } from './prey';
 import { rareNews, type RareNews } from './rare-hunt';
 import { hasStorm } from './tower';
 
-export type GoalsNews = { /** Whether they have read the tablet. */ read: boolean; /** Whether they have beaten the Wartlock. */ won: boolean; /** Whether they have beaten the Tollstorm. */ storm?: true; /** What waits behind the storm doors, once they are open. */ late?: LateNews; /** The rare enemy to hunt now, for whoever is close to the last level. */ rare?: RareNews; /** The enemy camp to clear next, from level 5 on. */ camp?: CampNews; /** The closest enemies to beat, while XP is missing for the first level. */ prey?: Prey; /** Whether they got a canoe from an old cave and haven't ridden it down the river, or are on their way down for the first time. */ river?: true | 'rides'; /** Whether they are at the end of the river, or were there, and haven't had their first talk with Ondalo. */ trader?: true; /** What they are learning on the first trail, until all of it is done. */ guide?: GuideStep; /** Whom they wait for at the Seamantis. */ waits?: Waits; /** Somebody has put a workbench down, even if it is packed up again. */ bench: boolean; /** The side goals that they dismissed, by their names in client/goals.ts. */ dismissed?: string[]; /** What to try next in farming and cooking, once the first trail is behind them. */ farm?: FarmStep | 'done'; };
+export type GoalsNews = { /** Whether they have read the tablet. */ read: boolean; /** Whether they have beaten the Wartlock. */ won: boolean; /** Whether they have beaten the Tollstorm. */ storm?: true; /** Whether they have a friend's tufts and only have to beat an imp themselves. */ alone?: true; /** What waits behind the storm doors, once they are open. */ late?: LateNews; /** The rare enemy to hunt now, for whoever is close to the last level. */ rare?: RareNews; /** The enemy camp to clear next, from level 5 on. */ camp?: CampNews; /** The closest enemies to beat, while XP is missing for the first level. */ prey?: Prey; /** Whether they got a canoe from an old cave and haven't ridden it down the river, or are on their way down for the first time. */ river?: true | 'rides'; /** Whether they are at the end of the river, or were there, and haven't had their first talk with Ondalo. */ trader?: true; /** What they are learning on the first trail, until all of it is done. */ guide?: GuideStep; /** Whom they wait for at the Seamantis. */ waits?: Waits; /** Somebody has put a workbench down, even if it is packed up again. */ bench: boolean; /** The side goals that they dismissed, by their names in client/goals.ts. */ dismissed?: string[]; /** What to try next in farming and cooking, once the first trail is behind them. */ farm?: FarmStep | 'done'; };
 
 /** Until the rules have said anything. */
 export const NOTHING_TOLD: GoalsNews = { read: false, won: false, bench: false };
@@ -41,7 +41,7 @@ export const goals: Feature = {
     const bench = adventure.recall(BENCH) === true;
     for (const player of adventure.players.values()) {
       const step = ownStep(adventure, player), waits = waitsFor(adventure, player), farm = farmStep(adventure, player), storm = hasStorm(adventure, player), trader = isForTrader(adventure, player), dismissed = dismissedBy(adventure, player), late = storm ? lateNews(adventure, player) : null, rare = storm ? rareNews(adventure, player) : null, camp = campNews(adventure, player), prey = step && step !== 'done' ? null : preyFor(adventure, player);
-      const news: GoalsNews = { read: hasGoals(adventure, player), won: hasWon(adventure, player), ...(storm && { storm }), ...(late && { late }), ...(rare && { rare }), ...(camp && { camp }), ...(prey && { prey }), bench, ...(step && step !== 'done' && { guide: step }), ...(waits && { waits }), ...(farm && { farm }), ...(isForRiver(adventure, player) && { river: isRiding(adventure, player) ? 'rides' as const : true as const }), ...(trader && { trader }), ...(dismissed.length && { dismissed }) }, text = JSON.stringify(news);
+      const news: GoalsNews = { read: hasGoals(adventure, player), won: hasWon(adventure, player), ...(storm && { storm }), ...(late && { late }), ...(rare && { rare }), ...(camp && { camp }), ...(prey && { prey }), bench, ...(step && step !== 'done' && { guide: step }), ...(hasOnlyTufts(adventure, player) && { alone: true as const }), ...(waits && { waits }), ...(farm && { farm }), ...(isForRiver(adventure, player) && { river: isRiding(adventure, player) ? 'rides' as const : true as const }), ...(trader && { trader }), ...(dismissed.length && { dismissed }) }, text = JSON.stringify(news);
       if (heard.get(player) === text) continue;
       heard.set(player, text);
       adventure.news('goals', news as unknown as Note, player);

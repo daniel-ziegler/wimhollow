@@ -37,8 +37,8 @@ export interface Camp {
   readonly people: string;
   /** So many people it is tried with, by the computer (npm run balance:league with AIMED=1). */
   readonly group: 2 | 3 | 4;
-  /** The level that it is meant for: 5 is after the Wartlock with wooden weapons, 7 with silver ones, 10 at the end. */
-  readonly level: 5 | 7 | 9 | 10;
+  /** The level that it is meant for: 6 is after the Wartlock with wooden weapons, 10 with silver ones, 13 and 15 on the way to the end, and 16 is the highest. */
+  readonly level: 6 | 10 | 13 | 15 | 16;
   /** What it is for a good group of that level. struggle: they get through, but have to work for it. hard: they lose now and then. deadly: they mostly lose. */
   readonly kind: 'struggle' | 'hard' | 'deadly';
   /** small: a single group in an enclosure. large: two to four times the usual, with several ways. */
@@ -80,7 +80,7 @@ const TAKES = { strong: 0.12, small: 0.5 } as const;
 const NUMBERS: Readonly<Record<number, string>> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six' };
 const FRIENDS = { more: 0.25, most: 3, rare: 3 } as const;
 /** The XP that everyone there gets for a beaten camp, by its level, on top of what its enemies give. The ways there take long, so without it hunting around home was three times as fast. */
-export const CLEARED = { 5: 150, 7: 350, 9: 480, 10: 550 } as const;
+export const CLEARED = { 6: 150, 10: 350, 13: 480, 15: 550, 16: 550 } as const;
 /** A friend this near counts, in tiles from the middle of a camp, so that nobody waits outside to make it easier. */
 const ALONE = 60;
 /** From this near to one that fights, the others of its squad come along. */

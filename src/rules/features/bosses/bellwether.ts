@@ -7,9 +7,11 @@ import { addFoe, removeFoe, type Foe } from '../combat';
 import { Boss, BOSS, seconds, steps } from './boss';
 import { GUARD } from './alike';
 import { ahead, inLane, reachOf, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
+import { isMending } from '../../items';
 import { far, round } from '../../numbers';
 import { pieceOf } from '../../patchwork';
 import { REMADE } from '../kinds/remade';
+import { wornBy } from '../gear';
 import { boardOf } from '../patchwork';
 
 export const RAM = {
@@ -47,11 +49,9 @@ export const RAM = {
 } as const;
 /** What the Tollstorm has of its own, its new version (see kinds/remade.ts): a thundercloud on burnt branches, with a cracked bell for a face. The rest is as above.
  * `hits` blows while it tolls, and `more` for each further person, silence its bell: it stops, and `shakes` of its stagger bar fills.
- * `solo`: how much more health it has in a world of one's own, where it has the easier fight. `soloHarm`: its blows there do so much of what is written here.
- * `keeps`, for one, two, three, and four or more: people who are beaten and come back find it as hurt as it was, but never closer to the end than this. With 0.15 a healer with a careless layout never got through what was left. `tired`, for as many: from then on its blows do so much of their harm, so that a careless layout gets through within a few more tries, and the first try stays a real fight. So nobody is stuck before the end of the story, whatever they chose (`npm run balance:story`). */
-export const STORM = { hp: 1150, solo: 1.1, soloHarm: 0.5, keeps: [0.05, 0.05, 0.1, 0.1] as readonly number[], tired: [0.45, 0.45, 0.45, 0.6] as readonly number[], heavy: 36, light: 20, charge: 45, hits: 4, more: 2, shakes: 0.3 };
-/** One number for each size of a group from one person on, the last one for larger ones too. */
-export const forSo = (numbers: readonly number[], people: number): number => numbers[Math.min(people, numbers.length) - 1]!;
+ * `solo`: so much of its health it has in a world of one's own, where it has the easier fight. `soloHarm`: its blows there do so much of what is written here.
+ * `mendsHealth`, `mendsHarm`: so much of both for somebody alone with a weapon that heals, which does far less damage than others. */
+export const STORM = { hp: 1150, solo: 0.8, soloHarm: 0.2, mendsHealth: 0.5, mendsHarm: 0.7, heavy: 36, light: 20, charge: 45, hits: 4, more: 2, shakes: 0.3 };
 /** The Tollstorm's harder fight, which it has in every world for several people (worlds.ts): the same attacks, but larger (`size`), some of them faster (`tempo`) and closer together (`pace`), its blows `hurts` times as hard, and the large ones that everyone sees coming `deadly` times on top of that, so that hardly anyone but a tank gets up from one,
  * and a storm after every so many attacks (`every`), which it has to rest from. Below half of its health its blows do `last` of that, so that four average players with the gear of their level win about 1 fight in 3 instead of 1 in 10. `next` is what it does next, for the buttons in the lab. Change it with `useFierce`. */
 export const FIERCE = { on: false, next: null as null | 'squall' | 'gather' | 'chase', size: 1.25, tempo: 0.78, pace: 1.25, every: 4, hurts: 1.35, deadly: 1.5, last: 0.72 };
@@ -62,9 +62,9 @@ export const SQUALL = { starts: 0.9, times: 8, more: 2, every: 0.55, radius: 1.9
 /** After its storm it is empty. It hangs low and draws new lightning from the sky, and every blow does `more` times as much. A last ring of its bell ends that. */
 export const GATHER = { lasts: 4.4, ring: 1, more: 1.25 };
 /** Small bolts between everything else that it does, one after another, each at another person's feet, and every other one where they are running to. `many`: at so many people at once, from three people on. */
-export const FLICK = { every: 1.3, lands: 0.65, radius: 1.25, leads: 0.4, hurts: 9, many: 2 };
-/** The harder fight goes by the patches people have sewn on, so that it is no harder without any. With `full` of them it has `health` more, by the average of everyone there, and hits that person `hurts` harder. Its health goes on like that up to `most` patches, and its hits only up to `worst`, so that its thunder never beats someone with full health at once. A group with patches still wins sooner than one without. */
-export const SEWN = { full: 5, most: 10, worst: 6, health: 0.65, hurts: 0.4 };
+export const FLICK = { every: 1.3, lands: 0.9, radius: 1.25, leads: 0.4, hurts: 7, many: 2 };
+/** The harder fight goes by the patches people have sewn on, so that it is no harder without any. With `full` of them it has `health` more, by the average of everyone there, and hits that person `hurts` harder, which is off: a careless layout brings the patches but not their strength, so strangers were beaten by it again and again. Its health goes on like that up to `most` patches, and its hits only up to `worst`, so that its thunder never beats someone with full health at once. A group with patches still wins sooner than one without. */
+export const SEWN = { full: 5, most: 10, worst: 6, health: 0.4, hurts: 0 };
 export const sewnBy = (adventure: Adventure, p: Player, most: number) => Math.min(most, boardOf(adventure, p).pieces.filter(({ item }) => !pieceOf(item)?.free).length) / SEWN.full;
 type Numbers = Record<string, number>;
 const PLAIN = JSON.parse(JSON.stringify(RAM)) as Record<string, Numbers>;
@@ -153,9 +153,11 @@ export class Bellwether extends Boss {
       lambs: this.lambs.map(l => ({ id: l.id, x: round(l.x), z: round(l.z), facing: round(l.facing), act: l.act, age: round(seconds(l.age)) })),
     };
   }
-  protected override firmFor(here: readonly Player[]) { return FIERCE.on && here.length ? round(1 + SEWN.health * here.reduce((all, p) => all + sewnBy(this.adventure, p, SEWN.most), 0) / here.length) : REMADE.on ? STORM.solo : 1; }
-  protected override hurt(p: Player, damage: number, from: Spot, push: number) { if (this.tired) damage *= forSo(STORM.tired, this.crowd); return super.hurt(p, FIERCE.on ? Math.round(damage * FIERCE.hurts * (this.weak ? FIERCE.last : 1) * (1 + SEWN.hurts * sewnBy(this.adventure, p, SEWN.worst))) : REMADE.on ? Math.round(damage * STORM.soloHarm) : damage, from, push); }
-  protected override get keeps() { return REMADE.on ? forSo(STORM.keeps, this.crowd) : null; }
+  protected override firmFor(here: readonly Player[]) {
+    const mends = REMADE.on && here.length === 1 && isMending(wornBy(this.adventure, here[0]!).weapon) ? STORM.mendsHealth : 1;
+    return round(mends * (FIERCE.on && here.length ? 1 + SEWN.health * here.reduce((all, p) => all + sewnBy(this.adventure, p, SEWN.most), 0) / here.length : REMADE.on ? STORM.solo : 1));
+  }
+  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, FIERCE.on ? Math.round(damage * FIERCE.hurts * (this.weak ? FIERCE.last : 1) * (1 + SEWN.hurts * sewnBy(this.adventure, p, SEWN.worst))) : REMADE.on ? Math.round(damage * STORM.soloHarm * (isMending(wornBy(this.adventure, p).weapon) ? STORM.mendsHarm : 1)) : damage, from, push); }
   protected override get harder() { return FIERCE.on; }
   protected override get hurried() { return FIERCE.next !== null; }
   /** Its armor is off in the pause after its storm too. */

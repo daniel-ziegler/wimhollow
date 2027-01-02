@@ -2,7 +2,7 @@
 // Nothing here names a patch. It all follows from what PIECES, TAGS and KINDS say each one does, so a patch that is added, changed or taken out finds its place by itself.
 import { rightOf, CLICKS } from './clicks';
 import { WEAPONS, isWeapon } from './features/combat';
-import type { ItemId } from './items';
+import { isOnTrial, type ItemId } from './items';
 import { ACTS, isPatch, KIND_IDS, KINDS, PIECES, TAG_IDS, TAGS, type Change, type Kind, type Tag } from './patchwork';
 
 /** The worlds where a patch leads to the next one and enemies teach their own tricks (patch-tricks.ts). On trial, so only pages of the lab are in here. every: a patch for so many enemies there, so that people see several. */
@@ -88,7 +88,7 @@ const isTag = (t: Trait): t is Tag => (TAG_IDS as readonly string[]).includes(t)
 /** What many patches have says little about any two of them, such as Life, and what only a few have says much. 1 for the rarest. */
 const rare = new Map<Trait, number>();
 function rarity(t: Trait): number {
-  if (!rare.size) { const all = (Object.keys(PIECES) as ItemId[]).filter(isPatch).map(factsOf); for (const f of all) for (const k of f.is) rare.set(k, (rare.get(k) ?? 0) + 1); for (const [k, n] of rare) rare.set(k, Math.min(1, Math.sqrt(4 / n))); }
+  if (!rare.size) { const all = (Object.keys(PIECES) as ItemId[]).filter(id => isPatch(id) && !isOnTrial(id)).map(factsOf); for (const f of all) for (const k of f.is) rare.set(k, (rare.get(k) ?? 0) + 1); for (const [k, n] of rare) rare.set(k, Math.min(1, Math.sqrt(4 / n))); }
   return rare.get(t) ?? 1;
 }
 /** How strongly one patch leads to another, and by what. */

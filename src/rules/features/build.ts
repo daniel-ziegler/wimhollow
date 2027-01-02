@@ -11,6 +11,8 @@ import { GIANT, MIRROR } from './way-numbers';
 import { wornBy } from './gear';
 import { threaded, threadedBy } from './golden-thread';
 import { boardOf, lay, liftPockets } from './patchwork';
+import { bendsOf, NEW, readPlaced } from '../new-board';
+import { BLAZE } from '../element-tricks';
 
 export type { Element };
 /** The pendants that are an element. */
@@ -129,8 +131,19 @@ export function boardWith(rows: readonly Row[], pockets = NEW_BOARD.spaces.lengt
 export const laidBoard = (id: BoardId): Board => boardWith(LAID[id].pieces);
 
 const PLAIN = {  efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false } as const;
+/** The same for the board on trial (rules/new-board.ts). What goes off there is in features/new-board.ts, so nothing of it is here. */
+function newBuildFrom({ pieces }: Board, worn: Worn): Build {
+  const read = readPlaced(pieces), { rings, knits, tends, pricks, guards, clings, buckled, moments, daisies, chains, tags } = work({ spaces: [], pieces: [] }), { health } = read;
+  const slot = (id: WearSlot): SlotBuild | null => {
+    const item = worn[id], at = read.gear[id]; if (!item || isQuiver(item)) return null;
+    const has = at !== undefined && read.pieces[at]!.id === item, { quicker, crits, wider } = has ? read.helped[at]! : { quicker: 0, crits: 0, wider: 0 }, elements = has ? read.elements[at]! : [];
+    return { ...PLAIN, item, grudge: ownGrudge(item), elements, element: elements[0] ?? null, stronger: has ? Math.round(read.strength[at]! * 1000) / 1000 : 1, quicker: 1 + quicker + (has ? read.faster[at]! : 0), bigger: 1 + wider, ...(crits && { crits }) };
+  };
+  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, rings, health, knits, tends, pricks, guards, clings, buckled, moments, daisies, chains, tags, bends: bendsOf(read, BLAZE.most) };
+}
 /** What a board comes to with this on. */
 export function buildFrom(board: Board, worn: Worn): Build {
+  if (NEW.on) return newBuildFrom(board, worn);
   const { rings, cores, health, knits, tends, pricks, guards, clings, buckled, moments, daisies, chains, tags, bends } = work(board);
   const slot = (id: WearSlot): SlotBuild | null => {
     const item = worn[id], core = cores[id];
@@ -168,7 +181,7 @@ export const build: Feature = {
       liftPockets(adventure, player, MOST_POCKETS);
       const missing = (['needle', ...Object.keys(PIECES)] as ItemId[]).filter(item => !bag[item]);
       if (missing.length) adventure.give(player, Object.fromEntries(missing.map(item => [item, 1])));
-      adventure.say(player, 'You have every piece, and 11 pockets.');
+      adventure.say(player, `You have every piece, and ${MOST_POCKETS} pockets.`);
       return;
     }
     if (board === null) { liftPockets(adventure, player, null); lay(adventure, player, { ...NEW_BOARD, pieces: boardOf(adventure, player).pieces.filter(p => wornIn(p.item)) }); adventure.say(player, 'Your patchwork is empty again.'); return; }

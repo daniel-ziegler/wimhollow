@@ -46,9 +46,11 @@ import { HEART_KINDS } from '../../rules/features/health';
 import { FEATHER, TOLL } from '../../rules/features/tiers';
 import { fullAt, turnsOf } from '../../rules/features/twirl';
 import { GUARDED, HELPING, targetOf } from '../../rules/helping';
-import { DEEPER, energyIn, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
+import { DEEPER, energyIn, itemInfo, powerIn, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
 import { BETTER as ROCK_FINDS, CLOVER, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
 import { ELEMENTS, isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
+import { POWER_INFO } from '../../rules/powers';
+import { powerSays } from '../powers';
 import { RELEASES, SPIRIT } from '../../rules/spirit';
 import { PENDANTS, TANK } from '../../rules/tank-trial';
 import { HOMEWARD } from '../../rules/features/homeward';
@@ -378,7 +380,8 @@ export function itemEffects(item: ItemId, piece: SlotBuild = plain(item)): Effec
 }
 /** What Shift does with a pendant, and what that costs. Null for any other item. */
 export function shiftOf(item: ItemId, piece: SlotBuild = plain(item)): { name: string; effects: Effect[]; price: Price } | null {
-  const energy = energyIn(item);
+  const energy = energyIn(item), power = powerIn(item);
+  if (power) return { name: POWER_INFO[power].name, effects: [{ does: { k: 'says', text: powerSays(power) } }], price: { energy: 0, wait: POWER_INFO[power].wait } };
   return energy ? { name: RELEASES[energy].name, effects: TANK.pendants ? [{ does: { k: 'says', text: PENDANTS[energy].says } }, { does: { k: 'says', text: 'Sets off the patches that touch this pendant' } }] : releaseEffects(energy, piece.efficacy), price: { energy: RELEASES[energy].costs, wait: RELEASES[energy].wait } } : null;
 }
 

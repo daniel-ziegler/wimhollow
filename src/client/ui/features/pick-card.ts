@@ -9,7 +9,7 @@ import { hearPicks, leftToDo, onPicks, picksNow, rowsNow, takes, towardLevel } f
 import { ROLE_IDS, ROLES } from '../../../rules/first-role';
 import { leanOf } from '../../first-role';
 import { drawnIn } from '../drawn';
-import { patchLines } from '../tip';
+import { patchLines, stayCalm } from '../tip';
 import { picture } from '../pictures';
 import { gainOf } from '../pick-gain';
 import { lessonNow, teacherNews } from '../../patch-teacher';
@@ -20,6 +20,8 @@ import './pick-card.css';
 
 /** In milliseconds: how often it looks whether the way to the next patch has changed, because XP, shrines and pendants come from elsewhere. */
 const LOOKS = 700;
+/** For so long the card of a patch stays away once you pressed it, while the mouse rests there. In milliseconds. */
+const READ = 5000;
 const drawsToo = new Set<() => void>();
 export const patchPicks: StartScreen = ({ game }) => {
   let next = 0;
@@ -87,7 +89,7 @@ export function pickCard(app: App, before: Element) {
       shown.from > level ? `<p class="how">You can pick it from level ${shown.from} on.</p>` : `<button type="button" class="take" data-picks="take">${earned ? 'Get this one' : 'Pick this one'}</button>`];
     // Says what the last one was spent on.
     const last = news.took.at(-1), came = earned && last && game.bag[last] ? `You got your ${ITEMS[last].name}. You have ${earned} more to pick.` : '';
-    return [`<h3 class="${earned ? 'ready' : ''}">${earned ? `Pick ${earned > 1 ? `${earned} patches` : 'a patch'} to get now` : 'Pick your next patch'}</h3>`, `<p class="${came ? 'do' : 'how'}">${came ? came : earned ? 'Every level and every puzzle brings you one.' : 'Your next level or puzzle brings it.'}</p>`,
+    return [`<h3 class="${earned ? 'ready' : ''}">${earned ? `Pick ${earned > 1 ? `${earned} patches` : 'a patch'} to get now` : 'Pick your next patch'}</h3>`, `<p class="${came ? 'do' : 'how'}">${came ? came : earned ? (game.intro && !news.took.length && earned === 1 ? 'A gift from the Seamantis. Every level and every puzzle brings you one more.' : 'Every level and every puzzle brings you one.') : 'Your next level or puzzle brings it.'}</p>`,
       ...rows.map(row => `<div class="sort"><small>${row.name}</small><div>${row.of.map(({ patch, from }) => {
         const { name } = ITEMS[patch], waits = from > level, notes = [waits ? `From level ${from} on.` : '', gain(patch)].filter(Boolean).join(' ');
         return `<button type="button" data-pick="${patch}" data-tip="${patch}" data-note="${notes}" ${waits ? 'class="waits"' : ''} aria-label="${name}. ${notes}" ${patch === (looks ?? pick) ? 'aria-pressed="true"' : ''}>${picture(patch)}${waits ? `<b>Lv ${from}</b>` : ''}</button>`;
@@ -107,7 +109,8 @@ export function pickCard(app: App, before: Element) {
     if (at.dataset.picks === 'chain') { if (chainPractice.start?.() === false) { fightsUntil = performance.now() + 3000; draw(); } return; }
     if (at.dataset.picks === 'off') { putOff = picksNow(game)?.took.length ?? 0; draw(); return; }
     if (at.dataset.picks === 'later') { const links = chained(), last = picksNow(game)?.took.at(-1); if (links.length) for (const id of links) known.add(id); else if (last) known.add(last); draw(); return; }
-    if (at.dataset.pick) looks = at.dataset.pick as ItemId;
+    // They have read its card, which would lie over the button that comes up now.
+    if (at.dataset.pick) { looks = at.dataset.pick as ItemId; stayCalm(READ, event); }
     else if (at.dataset.picks === 'take' && looks) { if (picksNow(game)?.earned) takes(looks); app.ask('patchPicks', { pick: looks }); looks = null; chooses = false; }
     else if (at.dataset.picks === 'change') chooses = true;
     draw();

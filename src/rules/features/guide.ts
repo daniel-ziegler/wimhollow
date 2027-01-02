@@ -1,6 +1,6 @@
 // The first trail, on land that has one (`places.hedge` in rules/wide-map.ts): one thing to learn after the other.
 // One easy fence puzzle close by comes first. With that solved the whole hedge goes. Then gather for a workbench, plant a seed, beat an imp and make the sword. The first three gardens of puzzle-board.ts lie just outside, one after the other.
-// Worlds with `intro` have a longer one, INTRO_STEPS in guide-steps.ts, on land of its own (rules/intro-land.ts), without a hedge. It ends with the Seamantis and the first patch. Nothing there takes amber: people only have stone tools.
+// Worlds with `intro` have a longer one, INTRO_STEPS in guide-steps.ts, on land of its own (rules/intro-land.ts), without a hedge. The first patch comes with the first weapon (first-role.ts), and it ends with the Seamantis. Nothing there takes amber: people only have stone tools.
 // The steps only say what Wim and the goals hint at next. People can do things in any order: `JUMPS` skips what they no longer need, and `keepUp` teaches a recipe as soon as what comes before it is done.
 // The shorter trail the group goes through once, together, and whoever comes later finds everything open.
 // The longer one everyone goes through by themselves, up to the Seamantis, whoever else is there and whenever they come (`ownStep`, `isOnOwn` in guide-steps.ts). She wakes once all of them are ready and with her (`waitsFor`). Then they are part of the group (`joinGroup`), which shares recipes and puzzles from there.
@@ -16,7 +16,7 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { arrivalOn } from '../waterfall';
 import { far } from '../numbers';
-import { did, hasMade } from './did';
+import { did, hasBeatenMantis, hasMade, isPastMantis } from './did';
 import type { Feature } from './feature';
 import { beginHome, homeStep, keepPlace, roomPlaceOf, type HomeStep } from './first-room';
 import { BACK_AFTER_MS, closedWithGear, hides } from './gathering';
@@ -71,8 +71,9 @@ const HAS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure, player: Pla
   sword: (a, p) => hasWeapon(a, p) && FIRST_ARMS.some(arm => hasMade(a, p, arm)),
   imps: (a, p) => ((a.bag(p).thistle_tuft ?? 0) >= TUFTS && did(a, p, 'fought') && hasWeapon(a, p)) || hasMade(a, p, 'leather_boots'),
   boots: (a, p) => hasMade(a, p, 'leather_boots'),
-  mantis: (a, p) => a.bag(p).needle,
-  sew: (a, p) => hasSewn(a, p),
+  mantis: (a, p) => hasBeatenMantis(a, p),
+  // Their first patch is on since they made their weapon, so this only waits for whoever took it off.
+  sew: (a, p) => hasBeatenMantis(a, p) && hasSewn(a, p),
 };
 
 /** On the longer trail: whoever has done the first of these goes on from the second, whatever they left out on the way. The furthest one counts. */
@@ -216,6 +217,7 @@ function joinGroup(adventure: Adventure, player: Player, step: GuideStep) {
   // Where puzzles stay everyone's own, so does what they gave (own-puzzles.ts).
   const shares = !isEachOwn(adventure), own = adventure.recipesOf(player), solved = shares ? bringIn(adventure, player) : [];
   if (shares) for (const recipe of own) adventure.learn(recipe);
+  isPastMantis(adventure, player);
   adventure.remember(ownStepNote(adventure.key(player)), step);
   // Only what comes from the Seamantis gets a card. Whoever comes late would have to look at everything else that the group knows.
   const more = adventure.recipesOf(player).filter(id => !own.includes(id)), hers: readonly RecipeId[] = [...WITH_NEEDLE, ...firstPatches(adventure, player)];

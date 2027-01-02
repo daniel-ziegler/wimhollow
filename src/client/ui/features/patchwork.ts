@@ -86,7 +86,7 @@ interface Group { what: 'group'; cells: Cell[]; at: Cell }
 interface Try { board: Board; /** The squares it would cover. */ cells: Cell[]; ok: boolean; placed: Placed | null; /** Where a group then is. */ group?: Group; /** Its pocket comes along, because there is none. */ carries?: true; /** What made room for it. */ swap?: Swap; /** The same for a group, which moves things aside. */ pushes?: Swap }
 
 /** The page itself, for the bag. Null where there is no gear. */
-export interface BoardPage { readonly element: HTMLElement; show(open: boolean): void; /** You just got your needle: the first time you see the board, it is sewn on. */ begin(): void; /** A small picture of the board as it was before a new level, with the square where the pocket goes that came with it (ui/level-up.ts). Null until the server has said where. */ small(level: number): string | null; key(code: string, again?: boolean): boolean; /** Ctrl or Cmd with this key. */ control(code: string, shift: boolean): boolean; /** Escape in the search: empties it. Returns whether there was anything in it. */ clears(): boolean }
+export interface BoardPage { readonly element: HTMLElement; show(open: boolean): void; /** You just got your needle: the first time you see the board, it is sewn on. */ begin(): void; /** A small picture of the board as it was before a new level, with the square where the pocket goes that came with it (ui/level-up.ts). Null until the server has said where. */ small(level: number): string | null; /** A small picture of the main hand with this patch beside it, for the moment when people get their first one (first-role.ts). Null until the server has said where both lie. */ first(patch: ItemId): string | null; key(code: string, again?: boolean): boolean; /** Ctrl or Cmd with this key. */ control(code: string, shift: boolean): boolean; /** Escape in the search: empties it. Returns whether there was anything in it. */ clears(): boolean }
 let page: BoardPage | null = null;
 export const boardPage = () => page;
 let current: () => Board | null = () => null;
@@ -600,6 +600,14 @@ export const patchwork: StartScreen = app => {
   let came: Cell | null = null, latest: Cell | null = null, heardOf = false;
   const hasPocket = (c: Cell) => pocketsIn(board).has(keyOf(...c));
   /** Cut to what is on it, with a little room around. */
+  function first(patch: ItemId): string | null {
+    const on = board.pieces.find(p => p.item === patch), hand = board.pieces.find(p => wornIn(p.item) === 'weapon');
+    if (!on || !hand) return null;
+    const all = [...board.spaces, ...cellsOf(hand), ...cellsOf(on)], xs = all.map(c => c[0]), ys = all.map(c => c[1]), left = Math.min(...xs), top = Math.min(...ys), wide = Math.max(...xs) - left + 1, tall = Math.max(...ys) - top + 1, m = 34;
+    const x = left * Q - m, y = top * Q - m, w = wide * Q + 2 * m, h = tall * Q + 2 * m, piece = (p: Placed) => `${plainBack(p.item, cellsOf(p))}${art(p)}`;
+    return `<svg viewBox="${x - 6} ${y - 6} ${w + 12} ${h + 12}" aria-hidden="true"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="30" fill="#4b478c" stroke="${INK}" stroke-width="7"/><rect x="${x + 11}" y="${y + 11}" width="${w - 22}" height="${h - 22}" rx="21" fill="none" stroke="#ffdf9a" stroke-width="3.4" stroke-dasharray="10 8" stroke-linecap="round"/>`
+      + `${linen(board.spaces)}${piece(hand)}<g class="comes-on">${piece(on)}</g><path class="lit-edge" pathLength="100" d="${around(cellsOf(on), Q, 0, 14)}"/></svg>`;
+  }
   function small(level: number): string | null {
     const at = came;
     if (!at || !hasPocket(at) || pockets < Math.min(MOST_POCKETS, 1 + level)) return null;
@@ -1317,7 +1325,7 @@ export const patchwork: StartScreen = app => {
   });
 
   page = {
-    element, small,
+    element, small, first,
     show(value) { open = value; if (open) { if (!opens) { opens = true; findFirsts(); } opened = true; how.opens(); if (newPocket.waits) { latest = came && hasPocket(came) ? came : board.spaces.at(-1) ?? null; newPocket.mark(false); } } else { opens = false; latest = null; stop(); search = find.value = ''; role = null; take(null); praise = ''; how.hide(); PINS.changed(); } const sews = open && begins; if (sews) { begins = false; sewnAt = performance.now() + SEWS_MS + 700; } draw(); if (sews) sewOn(field); },
     begin() { begins = true; },
     clears() { const had = !!search; search = find.value = ''; if (had) draw(); return had; },

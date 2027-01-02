@@ -1,5 +1,7 @@
 // A ghost of someone steps out of them and strikes, whenever something of theirs acts for free (rules/features/echoes.ts): their own figure in their own clothes, with the weapon's own swing, made of light.
 // A new weapon, outfit or move needs nothing here. The more there are, the fainter each gets, and beyond COUNT.most a strike joins them as one more cut through the air.
+import { TRICKS } from '../../../rules/element-tricks';
+import { standing as shadows } from '../../tricks';
 import { TANK } from '../../../rules/tank-trial';
 import * as THREE from 'three';
 import type { EchoNews } from '../../../rules/features/echoes';
@@ -153,8 +155,9 @@ function live(game: Game): Scene {
   interface Clone { mesh: Mesh; weapon: WeaponName; /** Which blow this is, and since when. */ blow: string; solo: Solo; /** The pose now, and the one that it goes over from since `at`. */ pose: Pose | null; from: Pose | null; at: number; key: object; struck: boolean; steps: number; bar: HealthBar }
   const loose = new Map<number, Clone>();
   const stand = (now: number, elapsed: number) => {
-    for (const [id, l] of loose) if (!fight.shades.some(s => s.id === id)) { paintOf(l.mesh, NIGHT); l.mesh.used = false; l.mesh.group.visible = false; l.bar.mesh.removeFromParent(); l.bar.dispose(); loose.delete(id); }
-    for (const s of fight.shades) {
+    const shades = TRICKS.on ? [...fight.shades, ...shadows(game, now)] : fight.shades;
+    for (const [id, l] of loose) if (!shades.some(s => s.id === id)) { paintOf(l.mesh, NIGHT); l.mesh.used = false; l.mesh.group.visible = false; l.bar.mesh.removeFromParent(); l.bar.dispose(); loose.delete(id); }
+    for (const s of shades) {
       const owner = game.people.get(s.of); if (!owner) continue;
       const weapon = s.weapon ?? (owner.holds && isWeapon(owner.holds) ? owner.holds : 'fists'), strikes = s.swing >= 0, blow = `${weapon} ${strikes ? s.move : 'rests'}`;
       let l = loose.get(s.id); if (!l) { loose.set(s.id, l = { mesh: meshFor(), weapon, blow: '', solo: soloOf(weapon, 0), pose: null, from: null, at: now, key: {}, struck: true, steps: s.id, bar: new HealthBar() }); group.add(l.bar.mesh); }
@@ -173,8 +176,8 @@ function live(game: Game): Scene {
         if (trail) wind.blade(-4000 - s.id, { ...trail, tint }, now);
         if (!l.struck && s.swing >= lands) { l.struck = true; if (solo.straight && !shoots(weapon)) wind.stab(onBlade({ x: s.x, z: s.z, facing: s.facing }, pose, 0.2, hand).clone(), tip.set(s.x + Math.sin(s.facing) * cloneReach(weapon, s.move), 0.6, s.z + Math.cos(s.facing) * cloneReach(weapon, s.move)).clone(), 0.12, tint, now); }
       }
-      l.bar.show(s.health, s.full, now - s.hurt * 1000, now); l.bar.mesh.visible = gone < 0.5; l.bar.mesh.position.set(s.x, floor + 1.78, s.z); l.bar.mesh.quaternion.copy(FACING);
-      pieces.slice(0, MOST_PARTS).forEach(({ joint }, i) => { const { elements } = joint.matrixWorld, at = i * 16; mesh.places.set(elements, at); mesh.places[at + 12]! += s.x; mesh.places[at + 13]! += high; mesh.places[at + 14]! += s.z; });
+      l.bar.show(s.health, s.full, now - s.hurt * 1000, now); l.bar.mesh.visible = gone < 0.5 && !s.size; l.bar.mesh.position.set(s.x, floor + 1.78, s.z); l.bar.mesh.quaternion.copy(FACING);
+      pieces.slice(0, MOST_PARTS).forEach(({ joint }, i) => { const { elements } = joint.matrixWorld, at = i * 16; mesh.places.set(elements, at); if (s.size) for (let n = at; n < at + 15; n++) mesh.places[n]! *= s.size; mesh.places[at + 12]! += s.x; mesh.places[at + 13]! += high; mesh.places[at + 14]! += s.z; });
       mesh.show(all); mesh.group.visible = true; paintOf(mesh, MIDNIGHT);
       (u.uBody!.value as THREE.Color).copy(MIDNIGHT.body); (u.uLight!.value as THREE.Color).copy(MIDNIGHT.light); (u.uEye!.value as THREE.Vector3).copy(eye);
       u.uShow!.value = 1; u.uSolid!.value = DARK.solid; u.uEdge!.value = DARK.edge; u.uOwn!.value = 0; u.uFlash!.value = flash; u.uNight!.value = 1; u.uWisp!.value = DARK.mist; u.uShimmer!.value = 0; u.uClock!.value = now / 1000 + s.id; u.uFloor!.value = mesh.near.uniforms.uFloor!.value = floor; u.uGone!.value = mesh.near.uniforms.uGone!.value = gone;

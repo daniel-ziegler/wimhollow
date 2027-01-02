@@ -9,7 +9,7 @@ import { linear, NOISE } from './field';
 import { tonesOf } from './heat';
 
 /** What an enemy wears: how far it is taken by each element, in the order of ELEMENT_IDS, from 0 to 1 and a little more with more than five stacks. */
-export interface Wears { has: number[]; /** How much of all this shows, from 0 to 1: less if only others hit it (others.ts). */ much?: number; /** How much wind stokes its fire. */ stoked: number; /** Which color a hot fire has (heat.ts), 0 for the usual one. */ hue?: number; /** The one element that shows on it (on-foes.ts). */ only?: Element | undefined; /** Where it stands and how tall it is, in tiles. */ x: number; y: number; z: number; tall: number; /** 0 for the size of an imp, up to 1 for a giant. */ big: number }
+export interface Wears { has: number[]; /** How much of all this shows, from 0 to 1: less if only others hit it (others.ts). */ much?: number; /** How much wind stokes its fire. */ stoked: number; /** Its fire climbs up it as one calm flame (rules/element-tricks.ts), and with 1 all of it burns. */ calm?: boolean; /** Which color a hot fire has (heat.ts), 0 for the usual one. */ hue?: number; /** The one element that shows on it (on-foes.ts). */ only?: Element | undefined; /** Where it stands and how tall it is, in tiles. */ x: number; y: number; z: number; tall: number; /** 0 for the size of an imp, up to 1 for a giant. */ big: number }
 /** How much less each element takes for every other one that is there too. */
 const SHARES = 0.3;
 /** How much of the body each one takes, for the sliders of ?test=feel. */
@@ -18,7 +18,7 @@ export const SHOWS: Record<Element, number> = { fire: 1, lightning: 1, life: 1, 
 const vertex = (place: string) => /* glsl */`${place}
 out vec3 vAt, vN, vSeen; void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vN = mat3(place)*normal; vSeen = mat3(viewMatrix)*vN; gl_Position = projectionMatrix*viewMatrix*w; }`;
 const FRAGMENT = /* glsl */`precision highp float; in vec3 vAt, vN, vSeen; out vec4 o; ${NOISE}
-uniform float uHas[6], uTime, uSeed, uStoked, uSolid, uHeld, uBig; uniform vec4 uBody; uniform vec2 uTurn; uniform vec3 uTones[18];
+uniform float uHas[6], uTime, uSeed, uStoked, uSolid, uHeld, uBig, uCalm, uWarns; uniform vec4 uBody; uniform vec2 uTurn; uniform vec3 uTones[18];
 float n3(vec3 p) { float z = floor(p.z), f = p.z - z; f = f*f*(3. - 2.*f); return mix(ns(p.xy + z*vec2(17.3, 9.1)), ns(p.xy + (z + 1.)*vec2(17.3, 9.1)), f); }
 vec4 all = vec4(0.);
 void lay(vec3 c, float a) { all = vec4(mix(all.rgb, c, a/max(.001, a + all.a*(1. - a))), a + all.a*(1. - a)); }
@@ -28,7 +28,11 @@ void main() {
   float up = (vAt.y - uBody.w)/uBody.z, around = atan(d.x, d.y)/6.2832; vec3 n = normalize(vN); float lit = dot(n, normalize(vec3(-.45, .8, .4))), edge = 1. - normalize(vSeen).z, s;
   bool day = lit > .3;
   // Shadow: ink that climbs up from the feet in tongues, with a bright rim.
-  s = uHas[4]; if (s > .01) {
+  s = uHas[4]; if (s > .01 && uCalm > .5) {
+    // On trial: it climbs as Fire does, but in sharp claws that hardly move, and what it has is dark with a bright rim.
+    float turn = around*6.2832, claw = 1. - abs(sin(turn*2.5 + .35*sin(uTime*.9))), small = 1. - abs(sin(turn*4.5 - uTime*.25 + 1.)), over = .06 + 1.22*s - up + .26*claw*claw + .035*small;
+    if (over > 0.) { lay(over < .055 ? uTones[14] : over < .13 ? uTones[13] : day ? mix(uTones[12], uTones[13], .42) : uTones[12], over < .13 ? 1. : .9); }
+  } else if (s > .01) {
     float over = .14 + s - up - .5*(n3(vec3(p.x*4.5, p.y*1.6 - uTime*.35, p.z*4.5)) - .35);
     if (over > 0.) { if (edge > .78) over = min(over, .06); float veins = abs(n3(p*4. + vec3(0., -uTime*.3, 0.)) - .5); lay(over < .07 ? uTones[14] : veins < .035 ? uTones[13] : uTones[12], over < .07 ? 1. : .93); }
   }
@@ -40,7 +44,12 @@ void main() {
     if (s > .5) { vec3 c = cell(vec2(around*12., p.y*5.5)); vec2 q = vec2(around*12., p.y*5.5) - c.xy; float r = length(q), leaf = .3 + .09*cos(atan(q.x, q.y)*5.); if (c.z < (s - .45)*.8 && r < leaf) lay(r < .12 ? vec3(1., .82, .3) : vec3(1., .66, .8), 1.); }
   }
   // Fire: flames lick up over it from below and at its edges, over a warm glow, with a few charred spots that glow around their rims. Its own colors and its face stay visible even at the most. The larger it is, the less of it burns, or it would be a lump of lava.
-  s = uHas[0]; if (s > .01) {
+  s = uHas[0]; if (s > .01 && uCalm > .5) {
+    // On trial: one flame that climbs from the feet, as high as it is full. Its edge moves slowly in round tongues, and what is under it stays visible.
+    float turn = around*6.2832, over = .24 + 1.28*s - up + .09*sin(turn*3. + uTime*1.9)*(.5 + .5*sin(turn*2. - uTime*1.3)) + .03*sin(turn*5. - uTime*2.7);
+    // While it is about to hit, only the edge stays, darker, so that its red warning isn't taken for fire.
+    if (over > 0.) lay(over < .08 ? mix(uTones[2], uTones[1], max(uWarns, smoothstep(.45, .15, s))) : over < .26 ? uTones[1] : mix(uTones[1], uTones[0], .6), (over < .08 ? 1. : over < .26 ? .9 : .55 + .25*edge)*(1. - uWarns*(over < .05 ? .3 : 1.)));
+  } else if (s > .01) {
     float hot = clamp(uStoked, 0., 1.), less = 1. - .45*uBig, wide = mix(4.4, 2.9, uBig), rim = smoothstep(.3, 1., edge);
     lay(uTones[1], (.1 + .5*rim)*min(1., s)*(.8 + .2*less));
     // Soot, only a little, and never as dark as a hole.
@@ -75,7 +84,7 @@ const TONES: Record<Element, readonly [string, string, string]> = {
   fire: ['#d8401c', '#ff8a2a', '#ffe07a'], lightning: ['#24407e', '#7fd4ff', '#f4ffff'], life: ['#3f8f43', '#84cf55', '#d3f58c'], wind: ['#5cbdb2', '#bdf0e4', '#f7fffc'], shadow: ['#1a0a2c', '#5b2a8c', '#c46bff'], radiance: ['#f0a02c', '#ffd34f', '#fff8d2'],
 };
 const paint = (parts: boolean) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vertex(parts ? PARTS.place : '#define PLACE modelMatrix'), fragmentShader: FRAGMENT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3, defines: parts ? { ...PARTS.define } : {}, uniforms: {
-  ...(parts && PARTS.uniform()), uHas: { value: ELEMENT_IDS.map(() => 0) }, uTime: { value: 0 }, uSeed: { value: 0 }, uStoked: { value: 0 }, uSolid: { value: 1 }, uHeld: { value: 0 }, uBig: { value: 0 }, uBody: { value: new THREE.Vector4() }, uTurn: { value: new THREE.Vector2(1, 0) }, uTones: { value: ELEMENT_IDS.flatMap(e => TONES[e].map(linear)) } } });
+  ...(parts && PARTS.uniform()), uHas: { value: ELEMENT_IDS.map(() => 0) }, uTime: { value: 0 }, uSeed: { value: 0 }, uStoked: { value: 0 }, uSolid: { value: 1 }, uHeld: { value: 0 }, uCalm: { value: 0 }, uWarns: { value: 0 }, uBig: { value: 0 }, uBody: { value: new THREE.Vector4() }, uTurn: { value: new THREE.Vector2(1, 0) }, uTones: { value: ELEMENT_IDS.flatMap(e => TONES[e].map(linear)) } } });
 /** For the loading screen, so that the first hit is no surprise for the graphics chip. */
 export const samples = () => [true, false].map(parts => new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), paint(parts)));
 
@@ -87,20 +96,20 @@ function dress(own: THREE.ShaderMaterial, wears: Wears | undefined, facing: numb
   ELEMENT_IDS.forEach((e, i) => { (u.uHas!.value as number[])[i] = wears.has[i]! * SHOWS[e] * share; });
   const hot = tonesOf(wears.hue ?? 0) ?? TONES.fire;
   (u.uTones!.value as THREE.Vector3[]).slice(0, 3).forEach((tone, i) => tone.copy(linear(hot[i]!)));
-  u.uSolid!.value = wears.much ?? 1; u.uTime!.value = now / 1000 % 600; u.uSeed!.value = seed; u.uStoked!.value = wears.stoked; u.uBig!.value = wears.big; u.uBody!.value.set(wears.x, wears.z, wears.tall, wears.y); u.uTurn!.value.set(Math.cos(facing), Math.sin(facing));
+  u.uSolid!.value = wears.much ?? 1; u.uTime!.value = now / 1000 % 600; u.uSeed!.value = seed; u.uStoked!.value = wears.stoked; u.uCalm!.value = wears.calm ? 1 : 0; u.uBig!.value = wears.big; u.uBody!.value.set(wears.x, wears.z, wears.tall, wears.y); u.uTurn!.value.set(Math.cos(facing), Math.sin(facing));
   return true;
 }
 
 /** On a small enemy. Its face stays clear, so that everybody sees what it is about to do. */
 export class Worn {
-  private readonly paint = paint(true); private readonly coats: readonly Fused[]; private held = 0; private last = 0;
+  private readonly paint = paint(true); private readonly coats: readonly Fused[]; private held = 0; private warned = 0; private last = 0;
   constructor(figure: THREE.Object3D, bare: readonly THREE.Object3D[] = []) {
     const clear = new Set<THREE.Object3D>(); for (const face of bare) face.traverse(o => clear.add(o));
     this.coats = cover(figure, this.paint, part => !clear.has(part));
     for (const c of this.coats) c.renderOrder = 1.9;
   }
-  /** held: how much wind holds back what it is about to do, from 0 to 1. */
-  frame(wears: Wears | undefined, facing: number, id: number, now: number, held = 0) { this.held += (held - this.held) * Math.min(1, (now - this.last) / 120); this.last = now; this.paint.uniforms.uHeld!.value = this.held; const on = dress(this.paint, wears, facing, id % 7 * 3.1, now); for (const c of this.coats) c.on = on; }
+  /** held: how much wind holds back what it is about to do, from 0 to 1. warns: whether it is about to hit. */
+  frame(wears: Wears | undefined, facing: number, id: number, now: number, held = 0, warns = false) { this.warned += ((warns ? 1 : 0) - this.warned) * Math.min(1, (now - this.last) / (warns ? 60 : 160)); this.paint.uniforms.uWarns!.value = this.warned; this.held += (held - this.held) * Math.min(1, (now - this.last) / 120); this.last = now; this.paint.uniforms.uHeld!.value = this.held; const on = dress(this.paint, wears, facing, id % 7 * 3.1, now); for (const c of this.coats) c.on = on; }
   dispose() { this.paint.dispose(); }
 }
 /** On a boss, whose parts are drawn one by one. */

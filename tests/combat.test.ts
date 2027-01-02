@@ -187,7 +187,7 @@ describe('health', () => {
     m.anger(foe, ada);
     m.run(40_000, () => { if (m.news('woke').length) removeImp(m.adventure, foe); });
     expect(m.news('bit').some(n => n.health === 0)).toBe(true);
-    expect(m.news('woke')).toEqual([{ woke: ada.id, health: HERO.health }]);
+    expect(m.news('woke')).toEqual([{ woke: ada.id, health: HERO.health * HERO.wakes }]);
     expect(Math.hypot(ada.x - MID, ada.z - MID)).toBeLessThan(2);
     expect(m.adventure.bag(ada)).toEqual({ branch: 3 });
   });

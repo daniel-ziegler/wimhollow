@@ -124,6 +124,7 @@ import { DarkWatch } from './view/dark';
 import { finish } from './view/wear';
 import { windowed } from './ui/pane';
 import { SeeThrough, type Still } from './ui/walks';
+import { isVictory } from './ui/victory';
 import { pullsOf } from './pulls';
 
 const REFUSALS: Record<Refusal, string> = {
@@ -791,7 +792,7 @@ function picture() {
   view.objects.preview(preview());
   if (loaded) hover?.point(now);
   adventuring?.frame(now, elapsed, online);
-  if (loaded) later.frame(now, () => moments.inFight(game, now) || document.querySelector(BOSS_BARS) !== null, () => document.getElementById('notice')!.hidden !== false);
+  if (loaded) later.frame(now, () => moments.inFight(game, now) || document.querySelector(BOSS_BARS) !== null, () => document.getElementById('notice')!.hidden !== false && !isVictory());
   if (loaded) hover?.frame(now, elapsed);
   lap('hover');
   if (view.forest) {

@@ -1,5 +1,6 @@
 // How far Wim is with bringing people back, as this browser shows it: how dark your screen is, how many hearts you have again, and whether you can walk yet.
 // view/features/revive.ts draws Wim and whoever it brings back, and ui/features/revive.ts has the dark and what Wim says.
+import type { Why } from '../rules/features/fell';
 import { FALLS, REVIVE } from '../rules/features/revive';
 import { between } from '../rules/numbers';
 import type { Fight } from './fight';
@@ -43,11 +44,12 @@ export function healthShown(fight: Fight, who: number, now: number): number {
 
 /** What Wim said the last times, so that it says something else. */
 const said: string[] = [], KEPT = 4;
-/** What Wim says as you stand again. The hint about food comes first, and then only now and then, like whatever else fits how you fell. */
+/** What Wim says as you stand again. That your food is gone, or the hint about food, comes first, and then only now and then, like whatever else fits how you fell. */
 export function wordsFor(fight: Fight): string {
   const isNew = (row: string) => !said.includes(row), pick = (rows: string[]) => rows[Math.floor(Math.random() * rows.length)];
-  const hungry = fight.whys.includes('hungry') ? wimRows('revive.hungry').filter(isNew) : [], fits = fight.whys.flatMap(why => (why === 'hungry' ? [] : wimRows(`revive.${why}`))).filter(isNew);
-  const any = [...wimRows('revive'), ...wimRows('revive.again')], text = pick(hungry) ?? (Math.random() < 0.6 ? pick(fits) : undefined) ?? pick(any.filter(isNew)) ?? pick(any)!;
+  const eats: Why[] = ['lost', 'hungry'], rowsOf = (whys: readonly Why[]) => whys.flatMap(why => wimRows(`revive.${why}`)).filter(isNew);
+  const food = rowsOf(fight.whys.filter(why => eats.includes(why))), fits = rowsOf(fight.whys.filter(why => !eats.includes(why)));
+  const any = [...wimRows('revive'), ...wimRows('revive.again')], text = pick(food) ?? (Math.random() < 0.6 ? pick(fits) : undefined) ?? pick(any.filter(isNew)) ?? pick(any)!;
   said.push(text); if (said.length > KEPT) said.shift();
   return text;
 }

@@ -76,7 +76,6 @@ export class LastSeamantis extends Seamantis {
   protected override get nums() { return LAST_NUMS; }
   protected override readonly large: readonly Big[] = ['great', 'tides', 'burst', 'clock', 'dolls'];
   protected override get shadeOf() { return shadesNow(); }
-  protected override get keeps() { return null; }
   protected override get longer() { return LAST.wider; }
   protected override readonly key = null;
   protected override readonly late = 'midnight';

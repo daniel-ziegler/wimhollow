@@ -22,7 +22,7 @@ const all = [
   ...on('rest', FRESH_REST, covers(FRESH_REST)), ...on('craft', craft, new Set([...covers(FRESH_REST), ...covers(craft)])), ...on('screens', FRESH_SCREENS, covers(FRESH_SCREENS)), ...on('tonight', FRESH_TONIGHT, new Set()),
 ];
 /** What matters most right now, in this order. It comes before everything else and is the number in the bar, so keep it to about eight. All others stand folded under “More, when you have time”. */
-export const FIRST: readonly string[] = ['three-builds', 'quiet-enemies', 'daggers', 'knightshift', 'pandragon', 'damage-sources', 'greatbow', 'crossbow', 'elements-run'];
+export const FIRST: readonly string[] = ['new-board', 'shadow-burst', 'light-shared', 'fire-ten', 'new-hearts', 'quiet-enemies', 'daggers', 'knightshift'];
 export const isFirst = (f: { readonly id: string }) => FIRST.includes(f.id);
 /** In the order of "Next". Of two lines with one id only the newer one is here, or else the first. */
 const once = all.filter((f, i) => !all.some((o, j) => o.id === f.id && ((o.round ?? 0) > (f.round ?? 0) || ((o.round ?? 0) === (f.round ?? 0) && j < i))));
