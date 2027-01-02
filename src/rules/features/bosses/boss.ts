@@ -19,6 +19,8 @@ import { ahead, isIn, turnTo, wayTo, type Mark, type Rock, type Spot } from './m
 import { far, round } from '../../numbers';
 import { sourceOr, type Source } from '../sources';
 import { Helpers } from '../helpers';
+import { bringsFor, letPick, PICK_SAYS } from '../pendant-swap';
+import type { Swapped } from '../../powers';
 
 export type BossKind = 'seamantis' | 'bellwether' | 'knightshift' | 'snufferer';
 /** Whose ground it is on, for `setBodies`. */
@@ -125,7 +127,7 @@ export abstract class Boss {
   protected abstract readonly key: ItemId | null;
   protected abstract lockedFor(p: Player): string;
   /** What it drops for everyone who took part, and what that is made into. Without one it gives only gem fruit. */
-  protected abstract readonly gift: { readonly item: ItemId; readonly makes: ItemId & RecipeId; readonly whose: 'Its' | 'Her'; /** Also this, for everyone who has none yet. */ readonly pendant?: ItemId } | null;
+  protected abstract readonly gift: { readonly item: ItemId; readonly makes: ItemId & RecipeId; readonly whose: 'Its' | 'Her'; /** Also this, for everyone who has none yet. */ readonly pendant?: Swapped } | null;
   /** Picks what to do next with someone this far away: each as likely as its number. */
   protected abstract choices(away: number): Record<string, number>;
   /** One step of an attack. */
@@ -299,7 +301,7 @@ export abstract class Boss {
   protected giftsOf(p: Player): { items: Items; says: string } {
     if (this.late) { const { items, first } = lateGifts(this.adventure, p, this.late), names = (Object.entries(items) as [ItemId, number][]).map(([item, many]) => (many > 1 ? `${many} × ${ITEMS[item].name}` : ITEMS[item].name)); return { items: { ...items, glow_gem: BOSS.gems }, says: `${first ? 'For the first time you get' : 'You got'} ${names.slice(0, -1).join(', ')} and ${names.at(-1)}.` }; }
     if (!this.gift) return { items: { glow_gem: BOSS.gems }, says: `You got ${BOSS.gems} × ${ITEMS.glow_gem.name}.` };
-    const { item, makes, whose, pendant } = this.gift, bag = this.adventure.bag(p), lacks = pendant && !bag[pendant] ? pendant : null, more = { ...(lacks && { [lacks]: 1 }), ...this.silk }, rare = TROPHIES[this.kind as keyof typeof TROPHIES], trophy = this.adventure.random() < RARE_ODDS.boss, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : '';
+    const { item, makes, whose, pendant } = this.gift, bag = this.adventure.bag(p), { pendant: lacks, pick } = pendant ? bringsFor(this.adventure, p, pendant) : { pendant: null, pick: false }, more = { ...(lacks && { [lacks]: 1 }), ...this.silk }, rare = TROPHIES[this.kind as keyof typeof TROPHIES], trophy = this.adventure.random() < RARE_ODDS.boss, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : pick ? `${PICK_SAYS} ` : '';
     return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems, ...(trophy && { [rare]: 1 }) }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}${trophy ? ` and a ${ITEMS[rare].name}` : ''}.` } : { items: { ...more, [item]: 1 }, says: hangs + aboutPart(this.adventure, p, whose, item, makes) };
   }
   private partOf(p: Player) { let part = this.parts.get(p); if (!part) this.parts.set(p, part = this.gifts(p)); return part; }
@@ -313,6 +315,7 @@ export abstract class Boss {
     if (adventure.recall(note)) adventure.remember(note, null);
     if (this.late) wonLate(adventure, p, this.late);
     adventure.give(p, items); this.rewarded(p);
+    if (this.gift?.pendant && bringsFor(adventure, p, this.gift.pendant).pick) letPick(adventure, p, this.gift.pendant);
     for (const item of Object.keys(items) as ItemId[]) if (item !== 'glow_gem') adventure.news('bag', { got: item }, p);
     const words = `You beat ${this.name.replace('The', 'the')}! ${says}`;
     if (this.farewell.gives || (!this.speaks && missed)) this.words.set(p, words); else if (this.speaks) adventure.say(p, words);
