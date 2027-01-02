@@ -29,6 +29,8 @@
   /* Above the signs that stand over the tools. The one about dashing or the pendant isn't shown with fingers. */
   #hud:has(.unfold):has(:is(#hotbar, #worn, #tracks) .call:not(.dash-call)):not(.unfolds) #gathered, :root:not(.by-touch) #hud:has(.unfold):has(#worn .dash-call):not(.unfolds) #gathered { margin-bottom: 7.4rem; }
   .by-touch #hud:has(.unfold) #gathered { padding: 0 84px 0 10px; }
+  /* One that says what it is for takes two lines instead of reaching behind that button. */
+  .by-touch #hud:has(.unfold) #gathered > p:not(.find) { box-sizing: border-box; max-width: 100%; } .by-touch #hud:has(.unfold) #gathered > p:not(.find) small { white-space: normal; border-radius: .7rem; }
   /* With the sign beside the pendant's button as well, above both. Without signs over the tools there is room below that one, and higher up a card would cover you. */
   .by-touch #hud:has(.unfold):has(#pendant:not([data-call=""])[data-call]):has(:is(#hotbar, #worn, #tracks) .call:not(.dash-call)):not(.unfolds) #gathered { margin-bottom: calc(7.4rem + 84px); }
   /* Beside the small tools at the left, not behind them. */
