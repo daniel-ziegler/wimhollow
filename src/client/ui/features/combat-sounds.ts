@@ -427,7 +427,7 @@ export class FightSounds {
       // One deep rush of air for each turn, which runs into the next, higher and shorter the faster it goes. At the end the air goes out of it, and the silver rings softly.
       case 'turn': {
         if (h.n >= h.of) { hiss(t, 0.5, 620 * p, 130, 0.3, 0.03); tone(t, 0.45, 1175, 1165, 0.07, 'triangle'); break; }
-        const long = (fullAt(h.n + 1, h.of) - (h.n ? fullAt(h.n, h.of) : 0)) / 1000, fast = (0.4 / long) ** 0.5;
+        const long = (fullAt(h.n + 1, h.of) - fullAt(h.n, h.of)) / 1000, fast = (0.4 / long) ** 0.5;
         hiss(t, long * 1.25, 330 * fast * p, 1600 * fast * p, Math.min(0.62, 0.46 * fast), long * 0.55); tone(t, long, 82 * fast * p, 145 * fast * p, 0.24, 'triangle'); break;
       }
       // It hums as it spins, turns with a higher note, and rings as the hand stops it.
