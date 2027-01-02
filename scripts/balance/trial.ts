@@ -127,8 +127,8 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
       else if (at && 'open' in at) { const spot = onIsle(isle, at.open), chest = adventure.thingsOf('camp_chest').find(c => Math.hypot(c.x - spot.x, c.z - spot.z) < 0.3); if (!chest || chest.state.open) next(); else { guide.leads = { x: chest.x, z: chest.z, near: 1.4 }; if (gap(chest) < 1.9 && t % 500 === 0) receive.call(adventure, leader, { t: 'use', id: chest.id }); } }
       else { const here = [...stage.foesHere].sort((a, b) => gap(a) - gap(b)), foe = here[0]; if (here.length !== lefts) { lefts = here.length; since = now; } if (at && !here.length && now - since > 3000) next(); guide.leads = foe ? { x: foe.x, z: foe.z, near: 1.3 } : null; if (foe?.rests && gap(foe) < 2.6) strikes(foe); }
     }
-    // An enemy that lost them went home, so whoever leads goes there, and right up to it if nobody fights them any more.
-    if (!isle) { const foe = foes.reduce((a, b) => (gap(b) < gap(a) ? b : a)); guide.leads = !foes.some(f => f.target !== null) ? { x: foe.x, z: foe.z, near: 1.3 } : gap(foe) > 6 ? { x: foe.x, z: foe.z, near: 3 } : null; }
+    // An enemy that lost them went home, so whoever leads goes there, right up to it if nobody fights them any more, and strikes first, because one that gave up may ignore whoever stands beside it.
+    if (!isle) { const foe = foes.reduce((a, b) => (gap(b) < gap(a) ? b : a)); guide.leads = !foes.some(f => f.target !== null) ? { x: foe.x, z: foe.z, near: 1.3 } : gap(foe) > 6 ? { x: foe.x, z: foe.z, near: 3 } : null; if (!foes.some(f => f.target !== null) && gap(foe) < 2.2 && !isDown(adventure, leader)) strikes(foe); }
     players.forEach((p, i) => { if (back[i]! > now) adventure.moveTo(p, far.x + (i % 2), far.z); else if (back[i]) { back[i] = 0; party!.gone.delete(p); if (i === lead) { via = 0; viaSince = now; } } });
     if (back.some(Boolean)) since = now;
     party.step(); world.step(STEP_MS); adventure.step();

@@ -69,9 +69,9 @@ export function comesBack(adventure: Adventure, name: string, home: Spot, back: 
   return true;
 }
 
-/** So much of their usual harm the harder Wartlock and Tollstorm do to one (only the Tollstorm, as the Wartlock has a fight of its own for one), two, three, and four or more people: with neither somebody who has a shield nor somebody who has a weapon that heals friends, with one of the two, and with both. Without it well played groups of two or three never won, whoever was in them, and four only with both, and somebody alone in a world for friends was down within seconds. With it three or four win about half to three quarters of their fights (`FIERCE=1 LOSE=1 GEAR=first WHO=goodfighters3,threet,threeh,three ONLY=toad npm run balance:allies`). */
+/** So much of their usual harm the harder Wartlock and Tollstorm do to one (only the Tollstorm, as the Wartlock has a fight of its own for one), two, three, and four or more people: with neither somebody who has a shield nor somebody who has a weapon that heals friends, with one of the two, and with both. Without it well played groups of two or three never won, whoever was in them, and four only with both, and somebody alone in a world for friends was down within seconds. Two and three are easier at the Tollstorm than it takes for good players, because strangers come with few patches and careless layouts (`npm run balance:story`). With it three or four win about half to three quarters of their fights (`FIERCE=1 LOSE=1 GEAR=first WHO=goodfighters3,threet,threeh,three ONLY=toad npm run balance:allies`). */
 export type Lacks = { readonly [crowd: number]: readonly [neither: number, one: number, both: number] };
-const LACKS: Lacks = { 1: [0.2, 0.15, 0.15], 2: [0.33, 0.38, 0.5], 3: [0.48, 0.62, 0.82], 4: [0.6, 0.7, 1] };
+const LACKS: Lacks = { 1: [0.2, 0.15, 0.15], 2: [0.22, 0.25, 0.33], 3: [0.38, 0.48, 0.65], 4: [0.6, 0.7, 1] };
 /** See LACKS. helpers: as `Helpers` counts them, or -1 before anybody looked. */
 export const lacking = (crowd: number, helpers: number, lacks = LACKS): number => (helpers < 0 ? 1 : lacks[Math.min(4, crowd)]?.[helpers] ?? 1);
 
