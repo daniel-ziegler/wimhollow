@@ -114,6 +114,7 @@ import { boardWords, soundBoard } from './sound-board';
 import { newSounds } from '../../makings/new-sounds';
 import { weaving } from './woven';
 import { TURNED } from '../../../rules/features/turned';
+import { hang, HANG_WAYS, hangsSo } from './hang-try';
 import { MEETS } from '../../blow-sync';
 import { OWN_HIT } from '../../own-hit';
 import { canBeRose } from '../../../rules/features/rose';
@@ -312,6 +313,7 @@ export function feelPage(app: App) {
     // "Next" can be pressed over the open menu and in a pause. In a world that stands still, nobody new would come.
     if (menu.open) menu.show(false); pace.goOn();
     asNow(); SPOTS.on = loopsIn(f); PLACES.on = placesIn(f); newSounds.on = !!f.sounds; TURNED.on = GAME.turned; MEETS.on = !!f.met || GAME.met; hears(f); aggro.ends(); SHOWN.on = true; OWN_HIT.on = true;
+    if (about?.id === 'shield-hang') { hang('short'); knobs.again(); }
     const mixed = about?.mix; about = null; bare.clear(); app.ask('rose', { item: to.weapon, on: !!f.rose }); wear(to); about = f; around(f);
     if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
     const party = partyFor(f);
@@ -582,6 +584,7 @@ export function feelPage(app: App) {
     row('How it shows', ...([[true, 'New'], [false, 'As before']] as const).map(([on, name]) => pressed(button(name, () => { OWN_HIT.on = on; mark(); remember(); }), () => OWN_HIT.on === on))).part,
     row('Hit me, from any side', button('A scratch', () => hitMe(0.05)), button('A blow', () => hitMe(0.15)), button('A hard one', () => hitMe(0.35)), button('Poison', () => { for (let i = 0; i < 5; i++) setTimeout(() => hitMe(0.03, true), i * 700); })).part) }); marks.push(() => hideSection('own-hit', opened()?.id !== 'own-hit' && OWN_HIT.on));
   section({ id: 'turned', name: 'Where a combo begins', side: 'left', after: 'todo', element: inside(row('When you repeat it', ...([[true, 'Where the weapon is'], [false, 'As before']] as const).map(([on, name]) => pressed(button(name, () => { TURNED.on = on; mark(); remember(); }), () => TURNED.on === on))).part) }); marks.push(() => hideSection('turned', !opened()?.over && TURNED.on === GAME.turned));
+  section({ id: 'hang', name: 'The thrown shield', side: 'left', after: 'todo', element: inside(row('At its far end it stays', ...HANG_WAYS.map(([way, name]) => pressed(button(name, () => { hang(way); knobs.again(); mark(); remember(); }), () => hangsSo(way)))).part) }); marks.push(() => hideSection('hang', opened()?.id !== 'shield-hang'));
   section({ id: 'new-sounds', name: 'New fight sounds', side: 'left', after: 'todo', element: inside(row('What you hear', ...([[true, 'The new sounds'], [false, 'Today’s sounds']] as const).map(([on, name]) => pressed(button(name, () => { newSounds.on = on; mark(); remember(); }), () => newSounds.on === on))).part, oneOrAll) }); marks.push(() => { oneOrAll.hidden = !opened()?.hears; hideSection('new-sounds', !opened()?.sounds && !newSounds.on); });
   section({ id: 'busy', name: 'Busy fights', side: 'left', after: 'todo', element: othersTry({ mark, pressed }, () => remember()) }); marks.push(() => hideSection('busy', opened()?.id !== 'busy-fight' && opened()?.id !== 'your-group' && opened()?.id !== 'quiet-enemies' && !othersText() && !legibleText()));
   section({ id: 'spots', name: 'Where patches connect', side: 'left', after: 'todo', element: spotsTry(app, { mark, pressed }, () => remember()) }); marks.push(() => hideSection('spots', opened()?.id !== 'spots' && SPOTS.on === 'off'));
