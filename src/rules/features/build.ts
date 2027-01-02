@@ -2,7 +2,7 @@
 import type { Adventure } from '../adventure';
 import { isQuiver, type ItemId, type WearSlot, type Worn } from '../items';
 import { ownGrudge } from './shield';
-import { cellsOf, inField, keyOf, MOST_POCKETS, NEW_BOARD, pieceOf, PIECES, work, wornIn, type Board, type Cell, type Daisy, type Element, type Link, type Moment, type Placed, type Tag, type Tagged } from '../patchwork';
+import { cellsOf, inField, keyOf, MOST_POCKETS, NEW_BOARD, pieceOf, PIECES, work, wornIn, type Board, type Cell, type Daisy, type Element, type Link, type Moment, type Near, type Placed, type Tag, type Tagged } from '../patchwork';
 import { tagBends, type Bend } from '../elementals';
 import type { Player } from '../world';
 import type { Feature } from './feature';
@@ -66,6 +66,8 @@ export interface Build {
   readonly health: number;
   /** What their Cloth Hearts heal in a fight, a second, see CLOTH in patch-places.ts. */
   readonly knits: number;
+  /** What their patches give them and everyone near, see near.ts. */
+  readonly near: Near;
   /** What part less damage this person takes, from their Bluebells. See SHELTER in combat.ts. */
   readonly guards: number;
   /** So much armor for each enemy close by, from their Burdocks, see features/tough.ts. */
@@ -125,7 +127,7 @@ export const laidBoard = (id: BoardId): Board => boardWith(LAID[id].pieces);
 const PLAIN = {  efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false } as const;
 /** What a board comes to with this on. */
 export function buildFrom(board: Board, worn: Worn): Build {
-  const { cores, health, knits, pricks, guards, clings, buckled, moments, daisies, chains, tags, bends } = work(board);
+  const { cores, health, knits, near, pricks, guards, clings, buckled, moments, daisies, chains, tags, bends } = work(board);
   const slot = (id: WearSlot): SlotBuild | null => {
     const item = worn[id], core = cores[id];
     // A quiver does nothing by itself, so there is nothing to build up.
@@ -134,7 +136,7 @@ export function buildFrom(board: Board, worn: Worn): Build {
     const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes, finales, grander, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, cools, ticks, plates, dares, simmers } = core;
     return { item, elements: core.elements, element: core.elements[0] ?? null, ...(core.embers && { embers: core.embers }), ...(core.might && core.might !== 1 && { might: core.might }), ...(core.level && { level: core.level }), efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: Math.round((core.grudge + ownGrudge(item) - 1) * 1000) / 1000, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(plates && { plates }), ...(dares && { dares }), ...(bleeds && { bleeds }), ...(cools && { cools }), ...(ticks && { ticks }), ...(simmers && { simmers }) };
   };
-  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, knits, pricks, guards, clings, buckled, moments, daisies, chains, tags, bends: [...bends, ...tagBends(tags)] };
+  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, knits, near, pricks, guards, clings, buckled, moments, daisies, chains, tags, bends: [...bends, ...tagBends(tags)] };
 }
 /** Whose Life Pendant is melded into their main hand, to try that. */
 const melded = new WeakSet<Player>();

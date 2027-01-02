@@ -26,6 +26,7 @@ import { intoOf, twiceOf } from './way-numbers';
 import { wornBy } from './gear';
 import { threadedBy } from './golden-thread';
 import { glowOf } from './glow';
+import { givenNear } from './near';
 import { GRUDGE, grudgesOf, type Mind } from './grudges';
 import { isIntro, isOnOwn, ownStep } from './guide-steps';
 import { gainXp, XP } from './levels';
@@ -543,7 +544,7 @@ class Fight {
     if (next && now >= next.at && !hero.blow) { hero.flurry.shift(); this.stab(player, next); }
     for (const bite of hero.bites) if (--bite.steps <= 0) this.bite(player, hero, bite);
     hero.bites = hero.bites.filter(b => b.steps > 0);
-    const fights = inCombat(adventure, player), knits = adventure.gear && fights && !hero.downUntil && hero.health < hero.most ? buildOf(adventure, player).knits : 0;
+    const fights = inCombat(adventure, player), knits = adventure.gear && fights && !hero.downUntil && hero.health < hero.most ? buildOf(adventure, player).knits + givenNear(adventure, player, 'heals') : 0;
     if (!knits) hero.knitAt = now + HERO.heal;
     else if (now >= hero.knitAt) { hero.health = Math.min(hero.most, hero.health + knits); hero.knitAt = now + HERO.heal; this.tell(player); }
     if (hero.health >= hero.most || (adventure.gear && (now < hero.healAt || fights))) hero.mendAt = now + HERO.mend;
@@ -602,7 +603,7 @@ class Fight {
   private sheltered(player: Player, damage: number): number {
     const { adventure } = this;
     if (!adventure.gear) return damage;
-    const { guards } = buildOf(adventure, player), guarded = guardedBy(adventure, player);
+    const guards = buildOf(adventure, player).guards + givenNear(adventure, player, 'guards'), guarded = guardedBy(adventure, player);
     return guards || guarded ? round(damage * (1 - Math.min(SHELTER.most, guards)) * (1 - guarded)) : damage;
   }
 

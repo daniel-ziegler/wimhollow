@@ -363,3 +363,7 @@ With the newer gear (`SPIRIT.on`), every hit puts a stack of each of its element
 - `/?stage=shrine` begins at the first choice, `/?stage=after-wartlock` at chains, and `/?stage=mender&ways` beside her.
 
 **How strong a patchwork is** (`client/ui/strength.ts`, `features/strength-card.ts`) stands over its sums: damage a second, toughness, healing. While a piece is moved it shows what that gains or loses. They are estimates for a plain fight. `npm run balance:strength` compares them with simulated fights, so run it after a change to what patches do.
+
+## The three paths, on trial
+
+In the lab, `/?test=rest&item=ladder-supporter` (also `ladder-fighter`, `ladder-protector`) plays the first ten levels with only three cards at each: the next step for supporter, damage and tank. Which patches, in which order, is `LADDERS` in `rules/patch-ladders.ts`. The page itself is `features/ladders.ts` in the rules and in `client/ui`. None of them is an element. There, Honey Drop, Garden Gnome, Candle and Bird Bath help friends within 6 tiles (`near` in `rules/patchwork.ts`, `features/near.ts`). Nothing of it is in the normal game.

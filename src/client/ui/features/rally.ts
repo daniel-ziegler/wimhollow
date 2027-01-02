@@ -7,6 +7,11 @@ import { soundVolume } from '../../volume';
 import type { StartScreen } from './screen';
 import './rally.css';
 
+/** So many milliseconds after a friend set off, the next one still belongs to the same message. */
+const TOGETHER = 8000;
+/** Who is coming, in one message: each new one replaced the last, so of seven friends people read only one name. */
+export const coming = (names: readonly string[]) => names.length > 2 ? `${names.length} friends are on the way to you.` : `${names.join(' and ')} ${names.length > 1 ? 'are' : 'is'} on the way to you.`;
+
 /** Two deep notes, the second one higher and longer. */
 function blow(loud: number) {
   if (typeof AudioContext === 'undefined') return;
@@ -31,7 +36,7 @@ export const rally: StartScreen = app => {
   go.type = no.type = 'button'; go.className = 'go'; go.textContent = 'Go there'; no.textContent = 'Not now';
   row.append(go, no); card.append(said, row, left);
   document.getElementById('hud')!.append(card);
-  let call: Call | null = null, until = 0, sounded = -Infinity;
+  let call: Call | null = null, until = 0, sounded = -Infinity, came: string[] = [], cameAt = -Infinity;
   const hide = () => { call = null; card.hidden = true; };
   go.addEventListener('click', () => { if (call) app.ask('rally', { come: call.camp }); go.blur(); });
   no.addEventListener('click', () => { hide(); no.blur(); });
@@ -50,7 +55,7 @@ export const rally: StartScreen = app => {
         blow(0.3 / (1 + (away / 14) ** 2)); sounded = performance.now();
         return;
       }
-      if ('came' in heard) { app.say(`${heard.came} is on the way to you.`); return; }
+      if ('came' in heard) { const at = performance.now(); if (at > cameAt + TOGETHER) came = []; cameAt = at; came.push(heard.came); app.say(coming(came)); return; }
       const { who, by, name, camp, ms } = heard.call;
       RALLIES.hear(camp, by, ms);
       // Whoever stands nearby has just heard the horn itself.

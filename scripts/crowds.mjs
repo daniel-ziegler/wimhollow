@@ -32,6 +32,10 @@ FIGHTS.beams = `${SIX}&feel=bloom_staff,-,blue_pendant,leather_boots&fight=whirl
 /** Each boss on the way with six people in gear of that time who do all sorts of things at once: a shield that flies, staffs, a harp, a bow, and boots with an element on you. And a camp with Bellstilts among the others. */
 const SORTS = '&others=acorn_shield,bloom_staff.life,willow_bow.fire,moonwood_lantern,thorn_sword.lightning', WEARS = 'feel=thorn_sword,-,blue_pendant,leather_boots,radiance.boots';
 for (const [name, fight] of [['first1', 'seamantis'], ['first2', 'wartlock'], ['first3', 'bellwether'], ['stilts', 'bellstilt*2,whirl*2,imp*5,totter*2']]) FIGHTS[name] = `${SIX}&${WEARS}&fight=${fight}${SORTS}`;
+/** The late bosses with six people in the best gear, all doing different things. */
+const STRONG = 'nightglass_shield,moonwood_lantern,emberwood_greatbow,cloud_staff,nightglass_halberd';
+for (const [name, boss] of [['late1', 'snufferer'], ['late2', 'knightshift']]) FIGHTS[name] = `test=feel&own&time=day&feel=${BEST.sword}&fight=${boss}&party=damage.6.good.best&others=${STRONG}`;
+FIGHTS.late3 = `test=mantis-last&own&time=night&party=damage.6.good.best&others=${STRONG}`;
 /** Those that only stand in the world itself, which takes longer to open. */
 for (const at of ['barracks', 'larder', 'frozen', 'band', 'flock', 'pass', 'quarry']) FIGHTS[at] = `stage=camp-${at}&party=damage.4.good.best&time=day`;
 /** The bosses where they live, so that their prizes come out too. With "--ends" each blow after the first picture nearly beats them, so they go through their stages and fall. */
