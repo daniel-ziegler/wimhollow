@@ -33,6 +33,6 @@ const sideOf = (p: P) => (x: number, y: number, way: number): Side => {
 const cloth = (p: P): Laced => (p.gear ? { gear: SLOT_COLORS.weapon } : p.element);
 const free: Cell[] = Array.from({ length: 49 }, (_, i) => [i % 7, Math.floor(i / 7)]);
 document.querySelector('#o')!.innerHTML = `<svg width="${7.5 * size}" height="${7.5 * size}" viewBox="-16 -16 ${7.5 * 64} ${7.5 * 64}"><defs>${CUT}</defs>${GROUND}${linen(free)}
-${all.map(p => (p.gear ? back(p.item as never, cellsOf(p)) : patchCloth(cellsOf(p), p.element, sideOf(p)))).join('')}
+${all.map(p => (p.gear ? back(p.item as never, cellsOf(p)) : patchCloth(cellsOf(p), p.element ? [p.element] : [], sideOf(p)))).join('')}
 ${joined.map(([x, y, way]) => `<g transform="translate(${(x + (way === 1 ? 1 : 0.5)) * 64} ${(y + (way === 2 ? 1 : 0.5)) * 64}) rotate(${way === 2 ? 90 : 0})">${laced(cloth(at(x, y)!), cloth(at(x + DIRS[way]![0], y + DIRS[way]![1])!))}</g>`).join('')}
 ${all.map(p => { const cells = cellsOf(p), [x, y] = p.shape === 'one' ? cells[0]! : p.shape === 'two' ? [p.x + 0.5, p.y] : p.shape === 'tall' ? [p.x, p.y + 0.5] : p.shape === 'square' ? [p.x + 0.5, p.y + 0.5] : p.shape === 'tee' ? [p.x + 1, p.y] : [p.x, p.y + 1]; return `<image href="${pic(p.item)}" x="${x * 64 + 14.5}" y="${y * 64 + 14.5}" width="35" height="35" ${p.element ? 'filter="url(#patch-cut)"' : ''}/>`; }).join('')}</svg>`;
