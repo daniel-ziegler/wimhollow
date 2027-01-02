@@ -18,6 +18,7 @@ import { fightOf } from '../fight';
 import type { Game } from '../game';
 import { pettingIn } from '../petting';
 import { shortOf } from '../ui/item-effects';
+import { giftOn, giftWords } from '../ui/features/gift-signs';
 import type { Adventuring } from '../adventuring';
 import { FIGURES } from '../view/features/figures';
 import type { View } from '../view/view';
@@ -134,8 +135,8 @@ export class Around {
       if (person.id === game.you || !near(person.shown)) continue;
       const { x, z } = person.shown;
       out.push({ key: `friend ${person.id}`, side: 'friend', id: person.id, x, z, tall: 1.35, wide: 0.36, low: 0, shape: figured(view.figureOf(person.id)), tell: () => {
-        const holds = person.holds ?? person.hand, hurt = person.well < 0.999, down = fight.down.has(person.id);
-        return { name: person.name, what: 'Friend', text: down ? 'Knocked out. They get up again soon.' : person.well < 0.4 ? 'Badly hurt, and could use some healing.' : hurt ? 'A little hurt.' : 'In good health.', health: person.well, item: null, has: holds || null };
+        const holds = person.holds ?? person.hand, hurt = person.well < 0.999, down = fight.down.has(person.id), gift = down ? null : giftOn(game, person.id);
+        return { name: person.name, what: 'Friend', text: down ? 'Knocked out. They get up again soon.' : person.well < 0.4 && !gift ? 'Badly hurt, and could use some healing.' : hurt && !gift ? 'A little hurt.' : gift ? `${giftWords(gift).join(', ')}.` : 'In good health.', health: person.well, item: null, has: holds || null };
       } });
     }
     const mine = companionOf(game), wim = mine.here ? mine.at : null;
