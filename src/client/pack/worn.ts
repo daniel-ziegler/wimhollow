@@ -28,7 +28,11 @@ void main() {
   float up = (vAt.y - uBody.w)/uBody.z, around = atan(d.x, d.y)/6.2832; vec3 n = normalize(vN); float lit = dot(n, normalize(vec3(-.45, .8, .4))), edge = 1. - normalize(vSeen).z, s;
   bool day = lit > .3;
   // Shadow: ink that climbs up from the feet in tongues, with a bright rim.
-  s = uHas[4]; if (s > .01) {
+  s = uHas[4]; if (s > .01 && uCalm > .5) {
+    // On trial: it climbs as Fire does, but in sharp claws that hardly move, and what it has is dark with a bright rim.
+    float turn = around*6.2832, claw = 1. - abs(sin(turn*2.5 + .35*sin(uTime*.9))), small = 1. - abs(sin(turn*4.5 - uTime*.25 + 1.)), over = .06 + 1.22*s - up + .26*claw*claw + .035*small;
+    if (over > 0.) { lay(over < .055 ? uTones[14] : over < .13 ? uTones[13] : day ? mix(uTones[12], uTones[13], .42) : uTones[12], over < .13 ? 1. : .9); }
+  } else if (s > .01) {
     float over = .14 + s - up - .5*(n3(vec3(p.x*4.5, p.y*1.6 - uTime*.35, p.z*4.5)) - .35);
     if (over > 0.) { if (edge > .78) over = min(over, .06); float veins = abs(n3(p*4. + vec3(0., -uTime*.3, 0.)) - .5); lay(over < .07 ? uTones[14] : veins < .035 ? uTones[13] : uTones[12], over < .07 ? 1. : .93); }
   }
