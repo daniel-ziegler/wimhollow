@@ -8,7 +8,7 @@ import { GRANDS } from './areas-map';
 import { chance, CHUNK, noise, type Wild } from './forest';
 import type { Scenery, Solid, WorldMap } from './map';
 import { nowAt } from './moved';
-import { smallRuinsOn } from './small-ruins';
+import { ruinsAsPicked } from './small-ruins';
 import { disc, GREATS, WIDEST } from './solid-rocks';
 import { WAYSTONES } from './waystones';
 
@@ -35,7 +35,7 @@ export function withBlooms(land: WorldMap): WorldMap {
     for (const s of land.solids ?? []) if (s.of === undefined || !gone.has(s.of)) note(s.x, s.z, s.radius);
     const near = (x: number, z: number, room: number) => { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) for (const s of squares.get(keyOf(x + a * EACH, z + b * EACH)) ?? []) if (length(s.x - x, s.z - z) < s.r + room) return true; return false; };
     // What must stay in full view: how wide and deep it is.
-    const stone = nowAt(land, WAYSTONES.flowers), views = [{ ...stone, wide: 1, deep: 2.2, keep: WAKING }, ...smallRuinsOn(land).map(({ x, z, wide, deep }) => ({ x, z, wide, deep, keep: 1 + Math.max(wide, deep) }))];
+    const stone = nowAt(land, WAYSTONES.flowers), views = [{ ...stone, wide: 1, deep: 2.2, keep: WAKING }, ...ruinsAsPicked(land).map(({ x, z, wide, deep }) => ({ x, z, wide, deep, keep: 1 + Math.max(wide, deep) }))];
     const hides = (x: number, z: number, room: number, high: number) => views.some(v => { const dx = x - v.x, dz = z - v.z, down = dx * SIN + dz * COS, across = Math.abs(dx * COS - dz * SIN); return length(dx, dz) < v.keep + room || (down > 0 && down < v.deep + high * 1.19 && across < v.wide + room); });
     const fits = (x: number, z: number, look: number, size: number) => {
       const { room, tall: high } = GRANDS[look]!, solid = circlesOf(look);

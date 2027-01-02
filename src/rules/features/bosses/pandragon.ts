@@ -13,7 +13,7 @@ import { moveBy } from '../crag-moves';
 import { onlyOf } from '../one-attack';
 import { goOn, GUARD, healthFor } from './alike';
 import { BOSS, Boss, seconds, steps } from './boss';
-import { ahead, wayTo, type Mark, type Rock, type Spot } from './marks';
+import { ahead, isIn, wayTo, type Mark, type Rock, type Spot } from './marks';
 
 const TAU = Math.PI * 2;
 /** Everything to tune about its fight, in seconds and tiles. What has three numbers is for its three stages. */
@@ -34,18 +34,20 @@ export const PANDA = {
   rears: { turns: 0.9, lasts: 2.4 },
 
   /** On four paws: one paw, the other, and then its tail whips around behind it, for whoever thought that it is safe there. */
-  bats: { lands: [0.75, 1.35, 2.55], steps: [1.3, 1.3, 0], radius: [5.2, 5.2, 8], arc: [1, 1, 1.15], hurts: [40, 40, 58], ends: 0.65 },
+  bats: { lands: [0.75, 1.35, 3], steps: [1.3, 1.3, 0], radius: [5.2, 5.2, 8.5], arc: [1, 1, 1.1], hurts: [40, 40, 62], ends: 0.85 },
   /** Low in front and its bottom in the air, it wiggles like a cat, and then it pounces on whoever it is after. */
   wiggles: { aims: 1.05, flies: 0.42, most: 7, radius: 3, hurts: 60, ends: 0.75 },
   /** On its hind legs: it claps its paws together, bumps everybody away with its belly, and comes down with both paws, far out in front. */
-  swipes: { lands: [0.85, 1.75, 3.15], steps: [1.2, 2, 1.6], radius: [5.8, 4.9, 8.6], arc: [0.75, 1.3, 0.42], hurts: [44, 44, 76], push: [0.4, 2.2, 2], ends: 0.9 },
-  /** In the air: it blows three quick puffs of wind and leaves, through everybody in the way, and then its tail comes all the way around. */
-  lunges: { lands: [0.7, 1.15, 1.6, 2.9], long: 9.5, wide: 0.85, spin: 6, hurts: [34, 34, 34, 54], ends: 0.7 },
-  /** For how long before each of these it no longer turns. */
-  still: 0.12,
+  swipes: { lands: [0.85, 1.75, 3.15], steps: [1.2, 2, 1.6], radius: [5.8, 4.9, 8.6], arc: [0.75, 1.1, 0.42], hurts: [44, 44, 76], push: [0.4, 2.2, 2], ends: 0.9 },
+  /** In the air: it blows three quick puffs of wind and leaves, through everybody in the way, and then its tail whips around behind it. */
+  lunges: { lands: [0.7, 1.15, 1.6, 3.2], long: 9.5, wide: 0.85, radius: 9, arc: 1.1, hurts: [34, 34, 34, 62], ends: 0.85 },
+  /** Its tail goes straight up, and then flat down on the ground behind it, which blasts the air out far behind. */
+  slaps: { lands: 1.5, radius: 11.5, arc: 0.36, hurts: 66, push: 3.4, ends: 0.9 },
+  /** For how long before each of these it no longer turns, so that whoever walks gets out of it. */
+  still: 0.3,
 
-  /** It curls up and rolls over somebody. */
-  rolls: { aims: 1, runs: 0.6, every: 1.95, times: 2, long: 13, wide: 1.65, hurts: 44, push: 2.4, ends: 0.8 },
+  /** It curls up, rocks back, and rolls over somebody. long: exactly one turn of its curled body, so that it never skids. parts: in how many pieces that hurts, each as it gets there. */
+  rolls: { aims: 1.15, runs: 1.15, every: 2.75, times: 2, long: 15.14, wide: 1.65, hurts: 44, push: 2.4, ends: 0.95, parts: 4 },
   /** It jumps with its arms spread and comes down on its belly, and the ground around it bursts into growth: in under it is bad, and so is right beside it. */
   flops: { crouch: 0.6, flies: 0.95, every: 2.75, times: 2, radius: 4.6, hurts: 54, push: 1.8, grows: { after: 0.95, radius: 9, hurts: 34 }, ends: 0.8 },
   /** It dives across the ground at one after another, and where it lands thorns shoot up around it. */
@@ -73,10 +75,12 @@ export const NAP = { from: 1 };
 /** Which big attacks each stage has, in turn. */
 export const BIGS = [['blows', 'sprouts'], ['stomps', 'blows'], ['blooms', 'stomps', 'sprouts']] as const;
 /** What it does to whoever it is after in each stage, in turn. */
-export const HITS = [['bats', 'wiggles'], ['swipes'], ['lunges']] as const, LEAPS = ['rolls', 'flops', 'dives'] as const;
+export const HITS = [['bats', 'wiggles', 'slaps'], ['swipes', 'slaps'], ['lunges', 'slaps']] as const, LEAPS = ['rolls', 'flops', 'dives'] as const;
 const REACH = [4.2, 4.4, 6.5];
 /** The first stage in which it does something. */
 const STAGE_OF: Readonly<Record<string, number>> = { swipes: 2, flops: 2, stomps: 2, hungry: 2, lunges: 3, dives: 3, blooms: 3 };
+/** How far a roll is, by how much of its time is over, and the other way around. */
+const eased = (t: number) => t * t * (3 - 2 * t), whenAt = (gone: number) => 0.5 - Math.sin(Math.asin(1 - 2 * gone) / 3);
 const everyHit: ReadonlySet<string> = new Set(HITS.flat());
 const everyBig: ReadonlySet<string> = new Set(BIGS.flat());
 
@@ -153,6 +157,7 @@ export class Pandragon extends Boss {
     if (everyHit.has(act)) this.hits++;
     if (act === 'bats' || act === 'swipes') this.bat(act, 0);
     if (act === 'lunges') this.lunge(0);
+    if (act === 'slaps') { const { lands, radius, arc, hurts, push } = PANDA.slaps; this.warn({ shape: 'wedge', x: 0, z: 0, way: Math.PI, radius, arc }, lands, m => { this.hurtIn(m, hurts, push); this.did('slap', this, 'way' in m ? m.way : this.facing); }, { turns: true, swing: true, shows: false }); }
     if (act === 'blooms') this.flowers = [];
     if (act !== 'hungry') this.dismiss();
   }
@@ -181,17 +186,23 @@ export class Pandragon extends Boss {
     }, { turns: true, swing: true, shows: false });
   }
   private lunge(n: number) {
-    const { lands, long, wide, spin, hurts } = PANDA.lunges, last = n === 3;
-    this.warn(last ? { shape: 'spot', x: round(this.x), z: round(this.z), radius: spin } : { shape: 'lane', x: 0, z: 0, way: 0, long, wide }, lands[n]! - (lands[n - 1] ?? 0), m => {
-      this.hurtIn(m, hurts[n]!, last ? 2 : 0.4); this.did(last ? 'spins' : 'lunge', this, this.facing);
+    const { lands, long, wide, radius, arc, hurts } = PANDA.lunges, last = n === 3;
+    this.warn(last ? { shape: 'wedge', x: 0, z: 0, way: Math.PI, radius, arc } : { shape: 'lane', x: 0, z: 0, way: 0, long, wide }, lands[n]! - (lands[n - 1] ?? 0), m => {
+      this.hurtIn(m, hurts[n]!, last ? 2 : 0.4); this.did(last ? 'tail' : 'lunge', this, last && 'way' in m ? m.way : this.facing);
       if (!last) this.lunge(n + 1);
-    }, { turns: !last, swing: !last, shows: false });
+    }, { turns: true, swing: true, shows: false });
   }
-  /** Straight at somebody: shows for `aims`, and then it is through. */
-  private straight(n: number, { aims, runs, every, long, wide, hurts, push }: { aims: number; runs: number; every: number; long: number; wide: number; hurts: number; push: number }, did: string) {
+  /** Something this heavy gets going slowly and stops slowly. Its dives and jumps are as fast all the way. */
+  protected override glide(t: number) { return this.act === 'rolls' ? eased(t) : t; }
+  /** Straight at somebody: shows for `aims`, and then it is through. parts: how many pieces of the way hurt one after the other, as it gets to them. */
+  private straight(n: number, { aims, runs, every, long, wide, hurts, push, parts = 1 }: { aims: number; runs: number; every: number; long: number; wide: number; hurts: number; push: number; parts?: number }, did: string) {
     if (this.begun === n && this.at(n * every + 0.05)) {
       this.begun++; this.pick(); if (this.target) this.facing = wayTo(this, this.target);
-      this.warn({ shape: 'lane', x: round(this.x), z: round(this.z), way: round(this.facing), long, wide }, aims + runs * 0.45 - 0.05, m => this.hurtIn(m, hurts, push), { shows: false });
+      const way = round(this.facing), met = new Set<number>();
+      for (let i = 0; i < parts; i++) {
+        const from = ahead(this, way, long * i / parts);
+        this.warn({ shape: 'lane', x: round(from.x), z: round(from.z), way, long: long / parts, wide }, aims + runs * (parts > 1 ? whenAt((i + 0.35) / parts) : 0.45) - 0.05, m => { for (const p of this.people) if (!met.has(p.id) && isIn(m, p)) { met.add(p.id); this.hurt(p, hurts, this, push); } }, { shows: false });
+      }
     }
     if (this.at(n * every + aims)) { this.did(did, this, this.facing); this.fly(ahead(this, this.facing, long - 1), runs, long - 1); }
   }
@@ -270,6 +281,8 @@ export class Pandragon extends Boss {
         if (now >= (act === 'lunges' ? lunges : act === 'bats' ? bats : swipes).lands.at(-1)! + ends) this.done();
         break;
       }
+      // It looks at whoever it is after until its tail is up, and then it holds still.
+      case 'slaps': if (now < 0.7) this.look(0.12); if (now >= PANDA.slaps.lands + PANDA.slaps.ends) this.done(); break;
       case 'wiggles': {
         const { aims, flies, most, radius, hurts, ends } = PANDA.wiggles;
         if (now < aims - still) this.look(0.2);

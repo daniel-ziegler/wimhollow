@@ -15,6 +15,8 @@ import { feelAgain } from './food';
 import { ate } from './healing';
 import { chosenHome } from './homeward';
 import { inCombat } from './in-combat';
+import { hasSpirit } from '../stump-spirit';
+import { builtHome, hasBuiltHome } from './stump-spirit-stage';
 
 /** To each person, whenever something of it changed. */
 export interface HouseNews {
@@ -31,6 +33,8 @@ export interface HouseNews {
   rest: number | null;
   /** What works for them right now. */
   on: { ids: ComfortId[]; left: number; lasts: number } | null;
+  /** They have built a home once, so the old spirit sells them the Homeward Button. */
+  built?: true;
   /** Their house has just reached this level. */
   rose?: number;
 }
@@ -66,6 +70,11 @@ function buildingsOf(adventure: Adventure): House[] {
   return all;
 }
 
+/** Whether someone has helped to build a room with a floor, walls and a door, with or without a roof. Pieces from before January 2027 don't say whose they are, so those count for everyone. */
+function hasBuilt(adventure: Adventure, player: Player): boolean {
+  const all = buildingsOf(adventure), key = adventure.key(player);
+  return all.length > 0 && [...adventure.things.values()].some(t => thingInfo(t.kind).grid && (!t.state.by || t.state.by === key) && all.some(h => isBy(h, t, 0.6)));
+}
 /** The house that someone lives in, or null. */
 export function houseOf(adventure: Adventure, player: Player): House | null {
   const houses = buildingsOf(adventure).filter(h => !h.lacks), chosen = chosenHome(adventure, player), { mine } = nowOf(adventure, player);
@@ -94,7 +103,7 @@ function tell(adventure: Adventure, player: Player, now: Now, house: House | nul
   const { mine, inside, ready, rested } = now, fights = inCombat(adventure, player), level = house ? houseLevelAt(house.points) : 0;
   const news: HouseNews = {
     house: house && { level, points: house.points, gives: { ...house.gives }, many: { ...house.many }, x: house.at.x, z: house.at.z },
-    by: now.by, inside, lacks: now.lacks, tiles: now.tiles, ...(now.bare && { bare: now.bare }), picks: [...mine.picks],
+    by: now.by, inside, lacks: now.lacks, tiles: now.tiles, ...(now.bare && { bare: now.bare }), ...(hasBuiltHome(adventure, player) && { built: true as const }), picks: [...mine.picks],
     rest: !inside || !usable(mine, level).length ? null : ready ? 0 : fights ? null : AWAY.rests - rested,
     on: mine.on.length ? { ids: [...mine.on], left: mine.until - adventure.now, lasts: mine.lasts } : null,
   };
@@ -106,6 +115,7 @@ function tell(adventure: Adventure, player: Player, now: Now, house: House | nul
 }
 
 function look(adventure: Adventure, player: Player, passed: number) {
+  if (hasSpirit(adventure.land.map) && !hasBuiltHome(adventure, player) && hasBuilt(adventure, player)) builtHome(adventure, player);
   const now = nowOf(adventure, player), { mine } = now, at = { x: player.x, z: player.z }, all = buildingsOf(adventure), here = all.find(h => isIn(h, at));
   // Whoever goes into a house while the place they chose has none lives there from now on. For someone without any it is enough to stand beside one, as whoever has just finished its roof does.
   const moves = here && !here.lacks ? here : !mine.at || !all.some(h => !h.lacks && isIn(h, mine.at!)) ? all.find(h => !h.lacks && isBy(h, at, BESIDE)) : undefined;

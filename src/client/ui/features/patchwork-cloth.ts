@@ -163,6 +163,11 @@ export function back(item: ItemId, cells: readonly Cell[], helps: Helps = null):
   if (type === 'spell') return `${lie(edge, NIGHT.cloth, dark(NIGHT.cloth, 0.6))}${thread(around(cells, Q, 10, 11, 'cut'), helps ? light(colorOf(helps), 0.45) : NIGHT.edge, 2, '6 5.5')}${trim}`;
   return `${lie(edge, clothFor(helps), LINE)}${thread(around(cells, Q, 11, 9, type === 'chain' ? 'cut' : 'round'), threadOf(helps), 2.2, '6 5.5')}${trim}`;
 }
+/** Where a patch does harm to what it touches: no thread, but a ragged red tear with a minus on it. Drawn as `seam` is. */
+export function torn(): string {
+  const edge = (way: number) => [-27, -18, -9, 0, 9, 18, 27].map((y, i) => `${way * (i % 2 ? 9 : 3.5)} ${y}`), d = `M${edge(-1).join('L')}L${edge(1).reverse().join('L')}Z`;
+  return `<path d="${d}" fill="#d5281f" stroke="${INK}" stroke-width="${FINE}" stroke-linejoin="round"/><circle r="12.5" fill="#d5281f" stroke="${INK}" stroke-width="${FINE}"/><circle r="10" fill="none" stroke="#ffb3a8" stroke-width="1.6"/><path d="M-5.5 0H5.5" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/>`;
+}
 /** Where a patch is attached, its cloth and that of the piece beside it become one. Drawn around the middle of the seam, from left to right. from, to: the slot of each, if it is gear. */
 export function seam(helps: Helps, from: WearSlot | null, to: WearSlot | null): string {
   const far = 8.5, wide = 27, neck = 23, cloth = clothFor(helps), gear = to ?? from;

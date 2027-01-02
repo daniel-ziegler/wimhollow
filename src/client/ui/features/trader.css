@@ -108,6 +108,23 @@
 #wares .pack.small { opacity: .55; }
 /* As large next to each other as they are. */
 #wares .pack:nth-child(1) .art img { width: 62%; height: 62%; } #wares .pack:nth-child(2) .art img { width: 76%; height: 76%; } #wares .pack:nth-child(3) .art img { width: 92%; height: 92%; margin-top: .2rem; }
+
+/* The Spirit Mount fills its picture. */
+#wares .mount .art { overflow: hidden; } #wares .mount .art img { width: 100%; height: 100%; margin: 0; object-fit: cover; }
+/* On a phone on its side they get the whole width, each with its picture beside its name, so that all three show with their prices and buttons. */
+@media (max-height: 559px) and (min-width: 640px) {
+  #wares article.packs { grid-column: 1 / -1; } #wares .all { grid-auto-flow: dense; }
+  #wares article.packs { padding: .4rem .5rem; } #wares .packs > h3 { display: none; } #wares .three { margin-top: 0; }
+  #wares .pack { display: grid; grid-template-columns: 3.2rem 1fr; gap: .15rem .4rem; align-content: start; padding: .3rem .4rem .4rem; }
+  #wares .pack .art { width: 3.2rem; grid-row: 1 / 3; } #wares .pack h4 { align-self: end; }
+  #wares .pack .slots { justify-self: center; align-self: start; }
+  #wares .pack .needs { grid-column: 1 / -1; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: .1rem .2rem; } #wares .pack .needs span { font-size: .92rem; } #wares .pack .needs img { width: 1.4rem; height: 1.4rem; }
+  #wares .pack button { grid-column: 1 / -1; align-self: end; min-height: 2.4rem; }
+  #wares .pack { grid-template-rows: auto auto 1fr auto; }
+  /* No room of its own, so that the strip behind the tabs covers what scrolls below the name too. */
+  #wares .in > h2 { position: sticky; top: 0; z-index: 3; width: 0; margin-left: 0; white-space: nowrap; text-indent: .6rem; pointer-events: none; }
+}
+#wares .pack .slots { white-space: nowrap; }
 /* Treasures of the camps: which one you want, and below it the three ways to pay. */
 #wares article.swaps { display: block; }
 #wares .swaps .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .6rem 0; }

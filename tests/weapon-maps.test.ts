@@ -15,6 +15,8 @@ import { steed } from '../src/rules/features/steed';
 import { stumpSpirit } from '../src/rules/features/stump-spirit';
 import { rose, rosesOf } from '../src/rules/features/rose';
 import { STEED_PRICE } from '../src/rules/steed';
+import { placeForRoom, piecesOf } from '../src/rules/features/first-room';
+import { trader, traderSpot, WARES } from '../src/rules/features/trader';
 import { SPIRIT_AT } from '../src/rules/stump-spirit';
 import { changePuzzle } from '../src/rules/features/own-puzzles';
 import { markTaught, teachOwn, trickle } from '../src/rules/features/teaching';
@@ -113,7 +115,7 @@ it('leads to a puzzle for each weapon, and sells the way there only to whoever m
   expect(patches()).toBe(before);
 });
 
-it('sells the Spirit Mount once, only to whoever brought the soup, and lets nobody ride where it can’t go', () => {
+it('sells the Homeward Button once, only to whoever brought the soup and has built a home, and the Spirit Mount at Ondalo’s, and lets nobody ride where it can’t go', () => {
   let now = 1e12;
   const skip = () => {}, world = new World(LANDS[WORLDS.divided]()), notes = new Map<string, Note>();
   const adventure = new Adventure(world, structuredClone(NEW_ADVENTURE), {
@@ -128,7 +130,16 @@ it('sells the Spirit Mount once, only to whoever brought the soup, and lets nobo
   stumpSpirit.ask!(adventure, you, { gives: true }); buy(); expect(gems()).toBe(had);
   adventure.moveTo(you, SPIRIT_AT.x + 2, SPIRIT_AT.z + 1.6); stumpSpirit.ask!(adventure, you, { gives: true });
   stumpSpirit.ask!(adventure, you, { told: true }); expect([...notes].find(([key]) => key.startsWith('waystones:'))?.[1]).toMatchObject({ bought: ['birches'] });
-  buy(); buy(); expect(gems()).toBe(had - STEED_PRICE.glow_gem);
+  const button = () => { trader.ask!(adventure, you, { trade: 'homeward_button', has: 0 }); };
+  button(); buy(); expect(gems()).toBe(had);
+  // A room with a floor, walls and a door, far away from here.
+  const place = placeForRoom(adventure.land, { x: you.x + 12, z: you.z + 12 })!;
+  for (const { kind, x, z, turn } of piecesOf(place).slice(0, -1)) adventure.add(kind, x, z, { turn, by: adventure.key(you) });
+  run(2500); button(); expect(gems()).toBe(had);
+  const last = piecesOf(place).at(-1)!; adventure.add(last.kind, last.x, last.z, { turn: last.turn, by: adventure.key(you) });
+  run(2500); button(); button(); expect(gems()).toBe(had - WARES.homeward_button[0].glow_gem); expect(adventure.bag(you).homeward_button).toBe(1);
+  const beach = traderSpot(adventure.land.map)!; adventure.moveTo(you, beach.x + 2, beach.z); buy(); expect(adventure.bag(you).spirit_whistle).toBeUndefined();
+  adventure.remember(`canoe:rode:${adventure.key(you)}`, true); buy(); buy(); expect(gems()).toBe(had - WARES.homeward_button[0].glow_gem - STEED_PRICE.glow_gem);
   adventure.moveTo(you, begins.x, begins.z);
   rides(begins.x + 2.4, begins.z); run(500); expect(you.x).toBeCloseTo(begins.x + 2.4, 1);
   // Far ahead, and into the stump.

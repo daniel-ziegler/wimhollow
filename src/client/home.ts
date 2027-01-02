@@ -1,4 +1,4 @@
-// Where your home is for the Homeward Button, and choosing it on the big map. ui/features/map.ts shows the map and hears the taps, ui/features/homeward.ts asks the rules, and Ondalo's wares begin it.
+// Where your home is for the Homeward Button, and choosing it on the big map. ui/features/map.ts shows the map and hears the taps, ui/features/homeward.ts asks the rules, and the shop that sells the button begins it.
 import type { Spot } from '../rules/spots';
 
 /** first: for nothing. moves: you have one and pay for another. button: you pressed the Homeward Button and have none yet, so you can also go where it takes you without one. */
@@ -6,6 +6,8 @@ export type Why = 'first' | 'moves' | 'button';
 export const HOME = {
   /** Where it is, or null before you have chosen it. */
   at: null as Spot | null,
+  /** You have built a home once, so the old spirit sells you the button. Set by ui/features/houses.ts. */
+  built: false,
   /** While you choose: why, and the place that the rules found good, which waits for your yes. */
   picking: null as { why: Why; at: Spot | null } | null,
   /** You are on your way there, so nothing is offered to you. */
@@ -22,6 +24,6 @@ export const HOME = {
   shines: (): void => {},
   /** Opens or closes the big map. at: a place to point at, with its name and a line from you to it. Set by ui/features/map.ts. */
   map: (_: boolean): void => {},
-  /** Ondalo's wares draw themselves again, and go on once you are done. Set by ui/features/trader.ts. */
-  heard: (): void => {}, ended: (): void => {},
+  /** The shops that sell the button draw themselves again, and go on once you are done. ui/features/trader.ts and weapon-maps.ts add theirs. */
+  heard: [] as (() => void)[], ended: [] as (() => void)[],
 };

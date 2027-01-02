@@ -26,7 +26,7 @@ const LOOKS = {
 const LIGHT = tuned('silver_shield', 'The shield of light around it', { size: 1.05, strong: 0.9, grows: 170 }, { size: ['Size, next to how wide it hits', 0.4, 2], strong: ['How strong it is', 0, 1], grows: ['How long it takes to grow, ms', 0, 600] });
 for (const item of ['acorn_shield', 'silver_shield'] as const) {
   knobsFor(item, 'The throw (right click)', THROWS[item], { far: ['How far it flies, tiles', 2, 12], fast: ['Speed as it leaves the hand', 10, 60], slows: ['How gradually it slows down (2: it turns at once)', 1.5, 6], gathers: ['How soon it is fast on the way back', 20, 300], home: ['Highest speed on the way back', 5, 60], back: ['Damage on the way back', 0, 1.5], wide: ['How wide it hits, tiles', 0.2, 2], grudge: ['Grudge, times its damage', 1, 12], pulls: ['Pulls enemies this close to you, tiles (0: not at all)', 0, 4] });
-  knobsFor(item, 'What it gives', SHIELDS[item], { health: ['Health', 0, 300], armor: ['Armor', 0, 100], grudge: ['Grudge', 0, 2] });
+  knobsFor(item, 'What it gives', SHIELDS[item], { health: ['Health', 0, 300], armor: ['Toughness, in points', 0, 100], grudge: ['Grudge', 0, 2] });
 }
 /** So far from whoever throws it the hand lets go and catches, in tiles. */
 const HAND = 0.55;

@@ -7,8 +7,8 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { open } from './look.mjs';
 
-/** The most time a test link may take, as a share of the game's own, and the most kilobytes of pictures it may load. In December 2026 it was about 0.13 and 310. */
-const MOST = { share: 0.25, pictures: 450 };
+/** The most time a test link may take, as a share of the game's own, and the most kilobytes of pictures it may load. In December 2026 it was about 0.13 and 310. In January 2027 the whole game came to open in about 14.5 s instead of 19 while the link stayed at 3.7 s, so the same link became a larger share (0.26). */
+const MOST = { share: 0.3, pictures: 450 };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));

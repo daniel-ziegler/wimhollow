@@ -3,7 +3,8 @@ name: Check
 # Before a merge into dev only quick.yml runs (docs/guide/dev-branch.md).
 on:
   push:
-    branches: [main, prototype, dev]
+    # claude/candidate-*: one fixed state of dev that is tested to the end before it goes into prototype (docs/guide/dev-branch.md).
+    branches: [main, prototype, dev, 'claude/candidate-*']
 permissions:
   contents: read
 # After a merge to main or prototype every run goes to its end.

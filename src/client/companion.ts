@@ -97,7 +97,7 @@ const PACE = {
   trees: 6,
   /** After its last words as you wake up began, it leaves you alone for so long before it speaks of the first goal, in milliseconds. Becca asked for 15 to 20 seconds. */
   settles: 17_000,
-  /** The same after a tree of yours is down, before it speaks of the old ruins and sets off. Becca asked for at least 10 seconds. */
+  /** The same after a tree of yours is down, before it speaks of what comes next. Becca asked for at least 10 seconds. */
   /** How far to the left of you it waits at the stacked stones, in tiles. */ bySign: 1.3,
   chopped: 10_000,
   /** So long after you took the light it says that the mountain mist is in the north, in milliseconds, unless you are this close to it, in tiles. Becca asked for two minutes. */
@@ -190,12 +190,13 @@ export class Companion {
   hello() { this.hails = performance.now() - this.hailed > GREETS_AGAIN; }
   /** You have just woken up: its first words to you, one row after the other. */
   wakes(rows: readonly string[]) { this.remarks({ text: rows.join(' '), needs: [] }); this.beats = rows.flatMap(beatsOf); this.settling = PACE.settles; this.hello(); }
-  /** Call while a tree of yours comes down. On the first trail it leaves you some time then to look at what you got, before it leads you to the ruins. */
-  fells() { if ((this.step === 'wood' || this.step === 'tablet') && !this.told.has('new.tablet')) this.settling = Math.max(this.settling, PACE.chopped); }
+  /** Call while a tree of yours comes down. On the first trail it leaves you some time then to look at what you got, before it speaks of the pickaxe. */
+  fells() { if (this.felled || (this.step !== 'wood' && this.step !== 'pick')) return; this.felled = true; this.settling = Math.max(this.settling, PACE.chopped); }
+  private felled = false;
   /** You have only just woken up, or cut down your first tree, so what comes next can wait. */
   get settles() { return this.settling > 0; }
   /** You have only just cut down your first tree: it keeps its words for later, but the goal can show already. */
-  get letsLook() { return this.settling > 0 && this.step === 'tablet'; }
+  get letsLook() { return this.settling > 0 && this.step === 'pick'; }
   /** What the rules answered. again: you didn't ask again, but what you have changed while it talked. Then it goes on with the same words instead of starting over. */
   hears(says: WimSays, again: boolean) {
     // What it says before the next step comes only once.
