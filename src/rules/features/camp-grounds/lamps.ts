@@ -19,7 +19,7 @@ const SEAT = [0, 0.6] as const;
 
 export const lamps: Camp = {
   idea: 'Three glowing stones hold their leader up. Your way there leads past them, so break them.',
-  name: 'Three Glowing Stones', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'hard',
+  name: 'Three Glowing Stones', people: 'Three or four', size: 'medium', group: 4, level: 10, kind: 'hard',
   line: 'Three streams of light hold up the leader on the hill. Red makes fire fall on you, gold puts a shell around it that stops more than half of every blow, and green heals it again and again. A wall keeps you from walking up to it, so go around over the stairs at the left or at the right. Each way leads past a glowing stone. Hit it until it breaks. While enemies fight close to it, they hold it together and a blow counts only a quarter, so beat its guards first, one group at a time.',
   gives: { violet_silk: 1 }, rare: true,
   build(s: OnStage) {

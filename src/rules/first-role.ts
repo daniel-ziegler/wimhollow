@@ -28,8 +28,8 @@ export const ROLES: { readonly [R in Role]: RoleInfo } = {
     fits: [{ patch: 'healing_patch', why: 'Your Finisher heals whoever is hurt most.' }, { patch: 'quick_feather', why: 'You heal and hit faster.' }, { patch: 'puffcap', why: 'You reach friends further away.' }],
   },
   fighter: {
-    item: 'thorn_sword', first: 'quick_feather',
-    fits: [{ patch: 'quick_feather', why: 'You hit faster.' }, { patch: 'ladybird', why: 'You hit harder.' }, { patch: 'lucky_penny', why: 'Some of your hits are Critical Hits.' }, { patch: 'stag_beetle', why: 'You finish off weak enemies.' }, { patch: 'grumpy_stone', why: 'You hit slower, but much harder.' }],
+    item: 'thorn_sword', first: 'ladybird',
+    fits: [{ patch: 'ladybird', why: 'You hit harder.' }, { patch: 'quick_feather', why: 'You hit faster.' }, { patch: 'lucky_penny', why: 'Some of your hits are Critical Hits.' }, { patch: 'stag_beetle', why: 'You finish off weak enemies.' }, { patch: 'grumpy_stone', why: 'You hit slower, but much harder.' }],
   },
 };
 /** Whose first weapon this is. */

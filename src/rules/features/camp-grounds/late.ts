@@ -51,7 +51,7 @@ type For = readonly [people: number, who: Who];
 const crowd = (s: Stage, who: readonly Who[], more: readonly For[]): Who[] => [...who, ...more.flatMap(([people, one]) => s.adventure.players.size >= people ? [one] : [])];
 export const barracks: Camp = {
   idea: 'Two posts with a drum each. Silence it, or the whole barracks wakes.',
-  name: 'Brightbeard’s Barracks', people: 'Four', size: 'large', group: 4, level: 10, kind: 'deadly',
+  name: 'Brightbeard’s Barracks', people: 'Four', size: 'large', group: 4, level: 16, kind: 'deadly',
   line: 'The watch of the old city never went home. A post on each side of the yard has a drum: once a fight there has begun, break it soon, or everybody who sleeps in the barracks comes out. When nobody is left, the gate opens to the one who still walks his rounds.',
   gives: { violet_silk: 1, blue_silk: 2 }, rare: true,
   build(s: Stage) {
@@ -91,7 +91,7 @@ export const barracks: Camp = {
 const HOARD = { hits: 5, near: 9, busy: 2.6 } as const;
 export const larder: Camp = {
   idea: 'Three heaps of food. Knocking one over heals you and keeps whoever guards it busy, once.',
-  name: 'The Pandragon’s Pantry', people: 'Four', size: 'large', group: 4, level: 10, kind: 'deadly',
+  name: 'The Pandragon’s Pantry', people: 'Four', size: 'large', group: 4, level: 16, kind: 'deadly',
   line: 'Something enormous naps down here, and everybody brings it food so that it goes on napping. Each hollow has a heap of it: hit the heap until it falls over, and everyone near gets a bite and is healed, while the enemies dive after the snacks. That works only once, so wait for the right moment. When nobody is left, the way opens to whoever all of this is for.',
   gives: { violet_silk: 1, blue_silk: 2 }, rare: true,
   build(s: Stage) {

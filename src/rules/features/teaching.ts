@@ -50,7 +50,7 @@ const note = (puzzle: string) => `teaches:${puzzle}`;
 const isTaught = (adventure: Adventure, puzzle: string) => adventure.recall(note(puzzle)) === true;
 /** The same for one person, where puzzles are everyone's own. */
 const ownNote = (key: string, puzzle: string) => `taught:${key}:${puzzle}`;
-const wasTaught = (adventure: Adventure, player: Player, puzzle: string) => (isEachOwn(adventure) ? adventure.recall(ownNote(adventure.key(player), puzzle)) === true : isTaught(adventure, puzzle));
+export const wasTaught = (adventure: Adventure, player: Player, puzzle: string) => (isEachOwn(adventure) ? adventure.recall(ownNote(adventure.key(player), puzzle)) === true : isTaught(adventure, puzzle));
 /** It teaches this person nothing more, or nobody where it is shared. */
 export const markTaught = (adventure: Adventure, player: Player, puzzle: string) => adventure.remember(isEachOwn(adventure) ? ownNote(adventure.key(player), puzzle) : note(puzzle), true);
 /** Every puzzle that this world has. */
@@ -110,7 +110,7 @@ function startSewing(adventure: Adventure, player: Player) {
  * along: from this level on they bring one now and then while puzzles are left too, because nothing new came for hours to whoever left out a single one.
  * late: from this level on only the strongest are left, so the fewer there are, the longer each takes. They all came within minutes before.
  */
-const TRICKLE = { every: 10, along: { level: 4, every: 20 }, late: { level: 8, over: 300, most: 80 } } as const;
+const TRICKLE = { every: 10, along: { level: 5, every: 20 }, late: { level: 11, over: 300, most: 80 } } as const;
 const beaten = new WeakMap<Player, number>();
 /** How many they have beaten since their last one, written down at every tenth, so that whoever plays in short visits gets there too. */
 const beatenNote = (key: string) => `teaches:beaten:${key}`;

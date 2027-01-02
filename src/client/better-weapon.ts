@@ -1,4 +1,4 @@
-// One goal that leads to a better weapon, from around level 5 and once the old spirit on its stump is known: someone playing alone kept the Wooden Sword until level 6, because nothing said that there are others.
+// One goal that leads to a better weapon, from around level 6 and once the old spirit on its stump is known: someone playing alone kept the Wooden Sword until level 6, because nothing said that there are others.
 // It only shows the way. What a map costs and what opens it stands in rules/weapon-maps.ts, and nothing waits for it.
 import { AREAS } from '../rules/areas-map';
 import { CLIMB_AREAS } from '../rules/climb';
@@ -17,7 +17,7 @@ import { mistOf } from './mist';
 import { spiritIn, spiritStageOf } from './stump-spirit';
 import { placeName, stepOf } from './weapon-maps';
 
-const FROM = 5;
+const FROM = 6;
 /** What suits how someone fights, one step after the other: the wooden ones, which someone alone can finish before the mountain, and then the silver ones. Before the mist is gone nobody has the iron nugget of the Silver Sword, because only the Grumpeaks up there drop it. */
 const STEPS: { readonly [R in Role]: readonly (readonly RecipeId[])[] } = {
   fighter: [['greatsword', 'willow_bow'], ['moonsliver', 'edelweiss_spear', 'storm_staff', 'frostfang', 'ramhorn_bow']],

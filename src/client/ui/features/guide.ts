@@ -34,6 +34,8 @@ const MOMENTS: readonly Moment[] = [
   // Her light is awake, and night falls around it.
   { steps: ['sew'], near: 18, at: mantis, wide: 27, deep: 18, between: true, lasts: 5200, pace: 1100 },
 ];
+/** Milliseconds: how long it stays her night after the Seamantis. The step after her is over at once for whoever has a patch on, which is nearly everyone since it comes with the first weapon. */
+const HER_NIGHT = 45_000;
 /** No view opens with an angry enemy this close. */
 const ANGRY = 9;
 /** You see this much of a view's width to either side before it lets go of a place that you walk away from. */
@@ -41,28 +43,29 @@ const LEAVES = 0.4;
 
 export const guide: StartScreen = app => {
   const { game } = app, fight = fightOf(game), light = new StoryLight(), seen = new Set<Moment>();
-  let step: GuideStep | null = null, mine: Look | null = null, over = 0, until = 0;
+  let step: GuideStep | null = null, mine: Look | null = null, over = 0, until = 0, night = -Infinity;
   const end = () => { if (mine && app.looking === mine) app.look(null); mine = null; };
   return {
     welcome() { end(); firstRoom.outline = firstRoom.home = null; },
     news(news) {
       const { outline = null, home = null } = news as GuideNews, was = step;
       ({ step } = news as GuideNews); Object.assign(firstRoom, { outline, home });
+      if (step === 'done' && (was === 'mantis' || was === 'sew')) night = performance.now();
       if (game.intro && step && step !== was) companionOf(game).begins(step);
     },
     frame(now, elapsedMs) {
       if (!game.intro) return;
-      const me = game.position;
-      light.frame(step, elapsedMs);
+      const me = game.position, part = step === 'done' && performance.now() - night < HER_NIGHT ? 'sew' : step;
+      light.frame(part, elapsedMs);
       if (mine) {
         // Something else, such as a puzzle, may have taken the view.
         if (app.looking !== mine || now > over || fight.isDown || Math.hypot(me.x - mine.x, me.z - mine.z) > mine.wide * LEAVES) end();
         return;
       }
-      if (step === null || now < until || app.looking !== null || fight.isDown || document.body.classList.contains('picking') || game.me === undefined) return;
+      if (part === null || now < until || app.looking !== null || fight.isDown || document.body.classList.contains('picking') || game.me === undefined) return;
       until = now + 200;
       for (const moment of MOMENTS) {
-        if (seen.has(moment) || !moment.steps.includes(step)) continue;
+        if (seen.has(moment) || !moment.steps.includes(part)) continue;
         const at = moment.at(app);
         if (!at || Math.hypot(at.x - me.x, at.z - me.z) > moment.near || fight.nearest(me.x, me.z, ANGRY, true) !== null) continue;
         seen.add(moment);

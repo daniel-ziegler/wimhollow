@@ -13,7 +13,7 @@ import { STRONGHOLD } from '../../src/rules/features/hunts';
 import type { ImpKind } from '../../src/rules/features/kinds';
 import { lastsAt } from '../../src/rules/features/kinds/lasting';
 import { levelOfChampion, powerOf, tierOf } from '../../src/rules/features/kinds/ranks';
-import { lift, XP, xpUpTo } from '../../src/rules/features/levels';
+import { lift, MOST_LEVEL, XP, xpUpTo } from '../../src/rules/features/levels';
 import { silkFor } from '../../src/rules/features/silk';
 import { trickle } from '../../src/rules/features/teaching';
 import { dangerOf, stormXp } from '../../src/rules/features/tier-spread';
@@ -52,9 +52,9 @@ const people = ROLES.map((role, i) => {
   for (const id of recipesOf(true)) if (isPatch(RECIPES[id].makes) && luck() < 0.5) adventure.learnFor(p, id);
   return { p, role, silk: 0, threads: 0, has: new Set<ItemId>(patches(7, role)), xp: xpUpTo(7) };
 });
-let t = 0, level = 7, kit: 7 | 10 | 'best' = 7, beaten = 0;
+let t = 0, level = 9, kit: 7 | 10 | 'best' = 7, beaten = 0;
 const say = (text: string) => console.log(`${String(Math.floor(t / 3600)).padStart(2)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}  ${text}`);
-const earn = (xp: number) => { for (const one of people) one.xp += xp; while (level < 10 && people[0]!.xp >= xpUpTo(level + 1)) { level++; for (const { p } of people) lift(adventure, p, level); say(`level ${level}`); } };
+const earn = (xp: number) => { for (const one of people) one.xp += xp; while (level < MOST_LEVEL && people[0]!.xp >= xpUpTo(level + 1)) { level++; for (const { p } of people) lift(adventure, p, level); say(`level ${level}`); } };
 /** Everyone sews what their next board needs, the cheapest first, as far as they know it and have the silk. */
 function sew() {
   const aims = (one: (typeof people)[number]) => (kit === 7 ? patches(10, one.role) : BEST[one.role]);
@@ -66,14 +66,14 @@ function sew() {
   // Then Golden Threads, which each fight counts as many of as the one with the fewest has.
   if (kit === 'best' && THREAD.on) for (const one of people) if (!aims(one).some(i => !one.has.has(i))) for (let next = costs(threadOf(one.threads + 1)); one.threads < TOP_THREAD && one.silk >= next; next = costs(threadOf(one.threads + 1))) { one.silk -= next; one.threads++; }
   const done = people.filter(one => aims(one).filter(i => !one.has.has(i)).length <= 1).length;
-  if (kit !== 'best' && level >= 10 && done >= 3) { kit = kit === 7 ? 10 : 'best'; say(`the group's boards are ${kit === 'best' ? 'the best there are' : 'good ones of level 10'}`); sew(); }
+  if (kit !== 'best' && level >= 14 && done >= 3) { kit = kit === 7 ? 10 : 'best'; say(`the group's boards are ${kit === 'best' ? 'the best there are' : 'good ones of level 10'}`); sew(); }
 }
 const dens = densOf(adventure).finish(), inner = dens as unknown as { size(den: Den): number; fromStart(den: Den): number };
 interface Home { den: Den; foes: { kind: ImpKind; rank: number; lasts: number }[]; xp: number; strong: boolean }
 const homes: Home[] = dens.all.map(den => {
   const strong = dens.strong(den), foes = dens.ranksOf(den, inner.size(den), true).map((rank, i) => { const kind = strong?.[i]?.[0] ?? den.crew?.[i % den.crew.length] ?? den.kind; return { kind, rank, lasts: lastsAt(kind, dangerOf(adventure, den, inner.fromStart(den)), rank, !!strong) }; });
   return { den, foes, strong: !!strong, xp: foes.reduce((n, f) => n + Math.round((f.kind === 'bellstilt' ? XP.bellstilt : XP.enemy) * powerOf(f.kind, f.rank).worth * stormXp(adventure, den)), 0) };
-}).filter(h => (levelThere(adventure.land, h.den.x, h.den.z) ?? 1) >= 4);
+}).filter(h => (levelThere(adventure.land, h.den.x, h.den.z) ?? 1) >= 5);
 const known = new Map<string, { seconds: number; hurt: number }>(), due = new Map<Den, number>();
 const fought = (h: Home) => {
   const gear = kit === 7 ? 'level 7' : 'level 10', key = gear + h.foes.map(f => f.kind + f.rank + ':' + f.lasts.toFixed(1)).sort().join(' '); let had = known.get(key);
@@ -81,7 +81,7 @@ const fought = (h: Home) => {
   return had;
 };
 let at: { x: number; z: number } = homes[0]!.den, health = 1, camped = -1, hunted = 0;
-function camps() { const night = Math.floor(t / NIGHT); if (night === camped) return; camped = night; t += CAMPS.count * CAMPS.seconds; earn(CAMPS.count * (level >= 9 ? CAMPS.late : CAMPS.xp)); }
+function camps() { const night = Math.floor(t / NIGHT); if (night === camped) return; camped = night; t += CAMPS.count * CAMPS.seconds; earn(CAMPS.count * (level >= 12 ? CAMPS.late : CAMPS.xp)); }
 function hunt(until: () => boolean, most: number) {
   const end = t + most;
   while (t < end && !until()) {
@@ -113,7 +113,7 @@ function attempt(boss: 'knightshift' | 'snufferer' | 'midnight'): { won: boolean
   if (seconds === undefined) throw new Error(said);
   return { won: won === '1', seconds: Number(seconds) };
 }
-say(`${WHO} players after the Tollstorm, level 7. A board of level 10 costs ${ROLES.map(r => `${patches(10, r).filter(i => !patches(7, r).includes(i)).reduce((n, i) => n + costs(i), 0)}`).join(', ')} Pale silk, the best one ${ROLES.map(r => BEST[r].reduce((n, i) => n + costs(i), 0)).join(', ')} more`);
+say(`${WHO} players after the Tollstorm, level 9. A board of level 10 costs ${ROLES.map(r => `${patches(10, r).filter(i => !patches(7, r).includes(i)).reduce((n, i) => n + costs(i), 0)}`).join(', ')} Pale silk, the best one ${ROLES.map(r => BEST[r].reduce((n, i) => n + costs(i), 0)).join(', ')} more`);
 hunt(() => level >= Number(FIRST), 40 * 3600);
 const report: string[] = [];
 for (const boss of ['knightshift', 'snufferer', 'midnight'] as const) {

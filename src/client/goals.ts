@@ -526,10 +526,12 @@ const STILL: { readonly [S in GuideStep]?: string } = { puzzle: 'solve the first
 const waitingFor = ({ why, who }: NonNullable<GoalsNews['waits']>): string => { const still = who && STILL[who.step]; return still ? `Wait for ${who.name}, who still has to ${still}` : WAITING[why]; };
 /** What each game was told last, for the map. */
 const TOLD = new WeakMap<Game, GoalsNews>();
+/** Whether you have beaten her. Your Needle comes before that on the longer first trail, where the rules say when you are past her. */
+const hasBeatenMantis = (game: Game) => canSew(game) && !isOnOwn(game);
 /** Whether the Seamantis still waits for you in her glade: until you have beaten her, and once more as the Midnight Seamantis after both bosses behind the storm doors. */
 export function mantisWaits(game: Game): boolean {
   const beaten = TOLD.get(game)?.late?.beaten ?? [];
-  return !canSew(game) || (beaten.includes('knightshift') && beaten.includes('snufferer') && !beaten.includes('midnight'));
+  return !hasBeatenMantis(game) || (beaten.includes('knightshift') && beaten.includes('snufferer') && !beaten.includes('midnight'));
 }
 /** Whether you have beaten the Wartlock. */
 export const hasWonHere = (game: Game) => TOLD.get(game)?.won === true;
@@ -665,7 +667,7 @@ export function nextFor(game: Game, now: Stop | null): Next {
 function ownStep(game: Game, group: GuideStep): GuideStep {
   const { bag } = game, steps: readonly GuideStep[] = INTRO_STEPS, at = steps.indexOf(group), wears = (slot: 'weapon' | 'boots') => listItems(bag).some(([item]) => wearOf(item) === slot);
   if (at <= steps.indexOf('sword')) return group;
-  if (at >= steps.indexOf('mantis') && canSew(game)) return hasSewn(game) ? 'done' : 'sew';
+  if (at >= steps.indexOf('mantis') && hasBeatenMantis(game)) return hasSewn(game) ? 'done' : 'sew';
   if (!wears('weapon')) return 'sword';
   if (at < steps.indexOf('mantis')) return group;
   return wears('boots') ? 'mantis' : (bag.thistle_tuft ?? 0) < TUFTS ? 'imps' : 'boots';
@@ -677,7 +679,7 @@ export function isFree(game: Game): boolean {
   const told = TOLD.get(game);
   if (!told || !game.gear) return false;
   if (isFarther(game, told)) return true;
-  if (!canSew(game)) return false;
+  if (!hasBeatenMantis(game)) return false;
   return !game.intro || ['sew', 'done'].includes(ownStep(game, told.guide ?? 'done'));
 }
 /** Whether you still go along the longer first trail by yourself, as the rules see it (`isOnOwn` in rules/features/guide-steps.ts): your puzzles, recipes and rewards are your own. */
@@ -872,7 +874,7 @@ function usualGoals(game: Game, told: GoalsNews): Goal[] {
         return bench ? [{ x: bench.x, z: bench.z, wide: 1.8, deep: 1, tall: 1.1, count: 4, front: 0.8 }] : [];
       },
     },
-    ...boss('seamantis', 'Defeat the silky one', 'golden_thimble', canSew(game)),
+    ...boss('seamantis', 'Defeat the silky one', 'golden_thimble', hasBeatenMantis(game)),
     ...(game.gear && canSew(game) ? [{ text: 'Sew a patch into your patchwork', names: { patchwork: 'patchwork' } as const, about: 'now.sew' as const, done: hasSewn(game), places: () => [] }] : []),
     ...energyGoal(game),
     {

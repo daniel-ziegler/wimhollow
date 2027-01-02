@@ -43,7 +43,7 @@ export const COMES_WITH: { readonly [R in RecipeId]?: readonly RecipeId[] } = { 
 /** Only Ondalo teaches these, for a price (features/trader.ts). */
 export const FROM_TRADER = ['spirit_lamp'] as const satisfies readonly RecipeId[];
 /** Only the puzzle at the end of its map teaches this (weapon-maps.ts), so in a world without maps nothing does. */
-export const FROM_MAPS: readonly RecipeId[] = ['rose_binding', 'ember_clogs', 'emberwood_crossbow', 'emberwood_greatbow'];
+export const FROM_MAPS: readonly RecipeId[] = ['rose_binding', 'ember_clogs', 'emberwood_crossbow', 'emberwood_greatbow', 'rush_pendant', 'gather_pendant', 'banner_pendant', 'giant_pendant', 'leap_pendant', 'vanish_pendant'];
 /** The endgame weapons, which only the late bosses teach, each on someone's first win. No puzzle does. */
 export const FROM_BOSSES: readonly RecipeId[] = ['nightglass_daggers', 'nightglass_halberd', 'moonwood_lantern', 'nightglass_shield'];
 /** These come once the way to the mountain is open: they take something that only the mountain has, and the Clover Boots are too good to have before. */

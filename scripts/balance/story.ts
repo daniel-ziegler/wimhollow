@@ -40,9 +40,9 @@ const EARLY = [['acorn_shield', 'thorn_sword'], ['bloom_staff', 'thorn_sword'], 
 const LAST = [['silver_shield', 'moonsliver'], ['cloud_staff', 'moonsliver'], ['silver_shield', 'cloud_staff'], ['moonsliver', 'bellringer'], ['acorn_shield', 'bloom_staff']] as const;
 const STEPS: { readonly [id: string]: Step } = {
   imps: { kit: 0, weapons: WOOD, pairs: EARLY }, seamantis: { kit: 1, weapons: WOOD, boss: 'seamantis', pairs: EARLY },
-  level2: { kit: 2, weapons: WOOD, areas: [1, 2.5], days: 1, bosses: ['seamantis:back'], pairs: EARLY }, level4: { kit: 4, weapons: [...WOOD, ...MAPS], areas: [2.5, 4], days: 4, bosses: ['seamantis:back'], pairs: THEN },
-  wartlock: { kit: 4, weapons: [...WOOD, ...MAPS], boss: 'wartlock', pairs: THEN }, level5: { kit: 5, weapons: [...WOOD, ...MAPS], areas: [4, 5.5], days: 6, bosses: ['seamantis:back'], pairs: THEN },
-  level7: { kit: 7, weapons: [...WOOD, ...MAPS, ...SILVER], areas: [5.5, 7], days: 10, bosses: ['seamantis:back'], pairs: LAST }, tollstorm: { kit: 7, weapons: [...WOOD, ...MAPS, ...SILVER], boss: 'bellwether', pairs: LAST },
+  level2: { kit: 2, weapons: WOOD, areas: [1, 2.5], days: 1, bosses: ['seamantis:back'], pairs: EARLY }, level4: { kit: 4, weapons: [...WOOD, ...MAPS], areas: [2.5, 5], days: 4, bosses: ['seamantis:back'], pairs: THEN },
+  wartlock: { kit: 4, weapons: [...WOOD, ...MAPS], boss: 'wartlock', pairs: THEN }, level5: { kit: 5, weapons: [...WOOD, ...MAPS], areas: [5, 7], days: 6, bosses: ['seamantis:back'], pairs: THEN },
+  level7: { kit: 7, weapons: [...WOOD, ...MAPS, ...SILVER], areas: [7, 10], days: 10, bosses: ['seamantis:back'], pairs: LAST }, tollstorm: { kit: 7, weapons: [...WOOD, ...MAPS, ...SILVER], boss: 'bellwether', pairs: LAST },
 };
 /** What people can have taught a patch with by then. */
 const until = (level: number): StepId => (level < 2 ? 'first' : level < 3 ? 'tricks' : level < 5 ? 'price' : level < 6 ? 'neighbours' : level < 7 ? 'collections' : 'benders'), HAS = (level: number): readonly string[] => (level < 5 ? ['living_thread'] : ['living_thread', 'ember']);

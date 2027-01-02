@@ -40,7 +40,7 @@ export const BIOMES: readonly Biome[] = [
   { id: 'hollow', has: land => land.map.wild?.hollow !== undefined, across: true, holds: ({ map }, { x, z }) => map.wild!.hollow!(x, z) >= 1 },
   // On the larger mountain at its foot, beside the lake and at the springs. On the older one two on the plateau, to both sides of the open ground in its middle, and one on the level below, which people come through on their way up.
   { id: 'mountain', has: land => land.map.mountain !== undefined, holds: (land, { x, z }) => land.beyond(x, z), at: ({ map }) => (map.mountain === 'climb' ? CLIMB_SHRINES : [fromMountain(0, 4), fromMountain(-9, -13), fromMountain(13.5, -12.5)]) },
-  // Spare ones, so that nobody has to find every shrine for the highest level, which stays 10. Becca asked for them, most of them early: one on the start plateau, one in the near woods on the way to the market, one in those on the other side, one in the easiest part of the Hollow.
+  // Spare ones. Each shrine works again once someone has used all of them (rules/shrine-turns.ts). Becca asked for them, most of them early: one on the start plateau, one in the near woods on the way to the market, one in those on the other side, one in the easiest part of the Hollow.
   { id: 'spare', has: land => land.map.wild?.start !== undefined, across: true, holds: (land, { x, z }) => !land.beyond(x, z) && land.map.wild!.path(x, z) < IN_SIGHT, parts: [(land, { x, z }) => land.map.wild!.start!(x, z), inWoods(-180, -60, 65), inWoods(0, -75, 75), (land, { x, z }) => hardGround(land, x, z) === 'hollow'] },
 ];
 

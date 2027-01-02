@@ -11,7 +11,7 @@ import { sentOf } from '../../sent';
 import { KNIVES } from '../../../rules/features/offhands';
 import { knivesLeft } from '../../view/features/offhands';
 import { notYet, REMEMBERS, type AbilityNews, type PressSlot } from '../../../rules/features/abilities';
-import { energyIn, heldIn, isQuiver, ITEMS, takesBoth, WEAR, type ItemId } from '../../../rules/items';
+import { energyIn, heldIn, isQuiver, ITEMS, powerIn, takesBoth, WEAR, type ItemId } from '../../../rules/items';
 import { FIREBALL } from '../../../rules/features/fireball';
 import { WEAPONS } from '../../../rules/features/combat';
 import { RUSH, stabsAfter, stabsOf } from '../../../rules/features/spear';
@@ -182,7 +182,7 @@ export const abilities: StartScreen = app => {
   /** The ability begins on this page with the press, and the server hears where it goes. */
   const goPower = (now: number) => {
     sent = now;
-    const power = POWERS.now, me = { ...game.position }, facing = Math.round((fight.looks.get(game.you) ?? me.facing) * 1000) / 1000;
+    const power = powerIn(game.worn.pendant) ?? POWERS.now, me = { ...game.position }, facing = Math.round((fight.looks.get(game.you) ?? me.facing) * 1000) / 1000;
     // Without a mouse a leap goes to whoever is nearest, and lands just before them.
     const near = () => {
       const [foe] = [...fight.imps.values(), ...(fight.boss ? [fight.boss] : [])].map(({ x, z }) => ({ x, z, far: Math.hypot(x - me.x, z - me.z) })).filter(({ far }) => far < LEAPING.far + 1.5).sort((a, b) => a.far - b.far), part = foe ? Math.max(0, foe.far - 1) / (foe.far || 1) : 0;
