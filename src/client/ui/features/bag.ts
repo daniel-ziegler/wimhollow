@@ -23,7 +23,8 @@ import { OUTFIT_HEALTH, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown, canStore, chestsBy, contents, matching as matchingIn, stockOf } from '../../../rules/features/storage';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
 import { farToUse } from '../../../rules/things';
-import { soundFiles } from '../../sound-files';
+import { craftSounds } from '../../craft-sounds';
+import { CraftShow } from '../craft-show';
 import { givesFor, roomFor, GROUPS, holds, isItemId, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, stackOf, recipesOf, bestTool, carriedOf, inUse, slotsIn, TOOL_SLOTS, toolSlotOf, heldIn, WEAR_SLOTS, type Group, type ItemId, type Items, type RecipeId, type WearSlot, type Worn, type ToolSlot } from '../../../rules/items';
 import { Gift } from '../gift';
 import { cookbook, cookingPage, knowsDish, sortClick } from '../cooking-page';
@@ -31,9 +32,10 @@ import { cookingCard, isAboutDish, isDishSort, topCooking, type DishSort } from 
 import { menus } from '../menus-on';
 import './menus.css';
 import './at-bench.css';
-import { BUILDING, homeWaits } from '../home-building';
-import { firstCraft, professionsPage, type Trade } from '../professions-page';
-import { stacksGrow, waiting as picksOf } from '../../skills';
+import { BUILDING } from '../home-building';
+import { firstTrade, shownTrades, showsWhole, trades, tradesWait, type Trade } from '../../trades';
+import { professionsPage } from '../professions-page';
+import { stacksGrow } from '../../skills';
 import { isComfort } from '../../../rules/house-levels';
 import { CRAFT_IDS, isCraft, isKnack } from '../../../rules/professions';
 import { HOME } from '../../home';
@@ -464,6 +466,8 @@ export const bag: StartScreen = app => {
 
   // ---- drawing ----
   const drawn = new Map<HTMLElement, string>();
+  /** The button that crafts, while it is held down. If its card was drawn again meanwhile, browsers forget the click. */
+  let craftHeld: { button: HTMLElement; pointer: number; redrawn: boolean } | null = null, clickedFor = false;
   let drawnPage = '';
   /** How far the window was scrolled when it was closed, while it opens again. Asking the page itself would lay out all that was in it, only to replace it. */
   let wasAt: { pockets: number; tells: number } | null = null, closedAt = { pockets: 0, tells: 0 };
@@ -478,7 +482,17 @@ export const bag: StartScreen = app => {
     // The patchwork has more than a thousand pieces. Taken out first, they aren't styled once more only to go.
     const board = boardPage()?.element;
     if (board && where.contains(board)) board.remove();
+    // The button that crafts stays the same one, so that a press or its movement goes on while its card is drawn again.
+    const crafts = where === itemsPane.body ? where.querySelector<HTMLElement>('[data-craftnow]') : null;
     where.innerHTML = html;
+    if (crafts) { 
+      const now = where.querySelector<HTMLElement>('[data-craftnow]');
+      if (now && now.dataset.craftnow === crafts.dataset.craftnow) {
+        for (const name of ['disabled', 'aria-label']) { const is = now.getAttribute(name); if (is === null) crafts.removeAttribute(name); else crafts.setAttribute(name, is); }
+        crafts.replaceChildren(...now.childNodes); now.replaceWith(crafts);
+        if (craftHeld) craftHeld.redrawn = true;
+      }
+    }
     const again = at ? where.querySelector<HTMLElement>(`[data-at="${at}"]`) : null;
     again?.focus({ preventScroll: true });
     if (again instanceof HTMLInputElement) again.setSelectionRange(again.value.length, again.value.length);
@@ -572,12 +586,13 @@ export const bag: StartScreen = app => {
   /** The other menus, with their keys, each in the place that the arrangement gives it. */
   const ARROW = (down: boolean) => `<svg viewBox="0 0 24 14" aria-hidden="true"><path d="${down ? 'm4 3 8 8 8-8' : 'm4 11 8-8 8 8'}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const nameOf = (id: MenuId) => ({ board: 'Patchwork', recipes: 'Crafting', cooking: 'Cooking', professions: 'Professions' })[id];
-  const waitsIn = (id: MenuId) => (id === 'board' ? (canSew(game) ? newPatches.size : 0) : id === 'recipes' ? fresh().length : id === 'professions' ? CRAFT_IDS.filter(craft => picksOf(craft).length).length + Number(homeWaits() > 0) : 0);
-  const has = (id: MenuId) => (id === 'board' ? boardPage() !== null : id === 'cooking' ? cookbook.has : true);
+  const waitsIn = (id: MenuId) => (id === 'board' ? (canSew(game) ? newPatches.size : 0) : id === 'recipes' ? fresh().length : id === 'professions' ? tradesWait() : 0);
+  const has = (id: MenuId) => (id === 'board' ? boardPage() !== null : id === 'cooking' ? cookbook.has : id === 'professions' ? shownTrades(game.bag).length > 0 : true);
   const onPage = (id: MenuId) => open && !chest() && page === id;
   const allMenus = () => (Object.keys(MENU_KEYS) as MenuId[]).filter(has);
   /** The one button for all of them. */
   const menuButton = () => { const all = allMenus(), n = all.reduce((sum, id) => sum + waitsIn(id), 0), on = open && !chest(), names = all.map(nameOf).join(', '); return `<button type="button" class="menu" data-at="menus" data-menus aria-pressed="${on}" aria-label="${names}${n ? `, ${n} new` : ''}" title="${names}">${BOOK()}<span>Menus</span><kbd>P</kbd>${n ? sign(n) : ''}</button>`; };
+  const openTrade = (to: Trade) => { trade = to; if (to !== BUILDING) trades.fresh.delete(to); };
   /** Opens one of the menus, or closes it if it is the one that is open. */
   function openMenu(id: MenuId) {
     if (id === 'board' && !has(id)) id = 'recipes';
@@ -586,7 +601,7 @@ export const bag: StartScreen = app => {
     leaveBench();
     if (chest()) show(false);
     carry.let(); shown = dish = find = null; trail = []; note = '';
-    if (id === 'professions') trade = firstCraft();
+    if (id === 'professions') openTrade(firstTrade(game.bag));
     // The page comes first, so that the bag doesn't draw the one it showed last before this one.
     page = id; if (open) draw(); else show(true, true);
   }
@@ -780,9 +795,16 @@ export const bag: StartScreen = app => {
     return `<button type="button" class="craft" data-at="craft" data-craftnow="${id}" ${most ? '' : 'disabled aria-label="Craft. Something is missing"'}>${picture('workbench')}<span>Craft${most && n > 1 ? ` ${n}` : ''}</span></button>${now ? `<button type="button" class="use-now" data-at="use-now" data-usenow="${makes}">${now} it now</button>` : ''}`;
   }
   const howMany = (most: number) => `<div class="how-many"><button type="button" data-at="less" data-times="${times - 1}" aria-label="One less" ${times <= 1 ? 'disabled' : ''}>−</button><b>${times}</b><button type="button" data-at="more" data-times="${times + 1}" aria-label="One more" ${times >= most ? 'disabled' : ''}>+</button><button type="button" class="most" data-at="most" data-times="${most}" ${times >= most ? 'disabled' : ''}>All ${most}</button></div>`;
-  function craftHere(id: RecipeId, many: number) {
-    if (benchAt === null || performance.now() < crafting) return;
+  const craftShow = new CraftShow(hud);
+  /** Pressed again before the answer to the last one came: it goes as soon as that is there, so that quick presses all count. */
+  let nextCraft: { id: RecipeId; many: number; part: boolean } | null = null;
+  const craftButton = (id: RecipeId, part: boolean) => main.querySelector<HTMLElement>(part ? `.makes [data-quick="${id}"]` : `.makes [data-craftnow="${id}"]`);
+  function craftHere(id: RecipeId, many: number, part = false) {
+    if (benchAt === null) return;
+    if (performance.now() < crafting) { nextCraft = { id, many, part }; return; }
     crafting = performance.now() + ANSWER_MS; toPlace = null;
+    const button = craftButton(id, part), rows = part ? [] : [...main.querySelectorAll('.makes .takes li')], needs = listItems(RECIPES[id].needs);
+    if (button) craftShow.begin(button, needs.flatMap(([, n], i) => { const at = rows[i]?.querySelector(':is(img, .no-picture)'); return at ? [{ picture: at, many: n * many }] : []; }));
     app.ask('crafting', { make: id, count: many });
   }
   /** Walks to the nearest workbench, which opens with this recipe. Without one it is gray and says so. It isn't `disabled`, because a finger can only ask by pressing it. */
@@ -942,7 +964,7 @@ export const bag: StartScreen = app => {
     if ((own || page === 'board') && newPatches.size) { newPatches.clear(); kept.write('new-patches', []); draw(); return; }
     const waits = +newPocket.waits + newPatches.size;
     const joined = menus.joined, tab = small() ? page : joined ? page === 'cooking' ? 'recipes' : page === 'outfits' ? 'items' : page : page, choices = waitsIn('professions');
-    const pages = at ? ['items'] as const : small() ? [...allMenus(), ...(page === 'outfits' ? ['outfits'] as const : [])] : (['items', 'board', 'recipes', 'cooking', 'outfits', 'professions'] as const).filter(id => (id !== 'board' || (board && !own)) && (id !== 'cooking' || (cookbook.has && !joined)) && (id !== 'outfits' || !joined) && (id !== 'professions' || joined)), names = { professions: `Professions${choices ? sign(choices) : ''}`, items: 'Inventory', board: `Patchwork<kbd aria-hidden="true">P</kbd>${waits ? sign(waits) : ''}`, recipes: `Recipes${isNew ? sign(isNew) : ''}`, cooking: 'Cooking', outfits: 'Outfits' }, keyed = (id: keyof typeof names) => (small() && (id === 'recipes' || id === 'cooking' || id === 'professions') ? `${id === 'recipes' ? nameOf(id) + (isNew ? sign(isNew) : '') : names[id]}<kbd aria-hidden="true">${MENU_KEYS[id]}</kbd>` : names[id]);
+    const pages = at ? ['items'] as const : small() ? [...allMenus(), ...(page === 'outfits' ? ['outfits'] as const : [])] : (['items', 'board', 'recipes', 'cooking', 'outfits', 'professions'] as const).filter(id => (id !== 'board' || (board && !own)) && (id !== 'cooking' || (cookbook.has && !joined)) && (id !== 'outfits' || !joined) && (id !== 'professions' || (joined && has(id)))), names = { professions: `Professions${choices ? sign(choices) : ''}`, items: 'Inventory', board: `Patchwork<kbd aria-hidden="true">P</kbd>${waits ? sign(waits) : ''}`, recipes: `Recipes${isNew ? sign(isNew) : ''}`, cooking: 'Cooking', outfits: 'Outfits' }, keyed = (id: keyof typeof names) => (small() && (id === 'recipes' || id === 'cooking' || id === 'professions') ? `${id === 'recipes' ? nameOf(id) + (isNew ? sign(isNew) : '') : names[id]}<kbd aria-hidden="true">${MENU_KEYS[id]}</kbd>` : names[id]);
     const button = (what: string, label: string, icon: string) => `<button type="button" class="${what}" data-at="${what}" data-${what} aria-label="${label}" title="${label}">${icon}</button>`;
     put(itemsPane.body, `<div class="tabs ${pages.length > 3 ? 'four' : ''} ${pages.length > 4 ? 'five' : ''}" role="tablist">${pages.map(id => `<button type="button" role="tab" data-at="page-${id}" data-page="${id}" aria-selected="${tab === id}">${keyed(id)}</button>`).join('')}</div>
       ${board && two && !own && !at && !small() ? button('pull', 'Open the patchwork in a window of its own', `${OUT}<span>Patchwork beside this</span>`) : ''}${button('shut', at ? 'Close the chest and the bag' : 'Close the bag', CROSS)}
@@ -998,7 +1020,7 @@ export const bag: StartScreen = app => {
   /** straight: right to the page it is on, also when there is something new on another one. */
   function show(value: boolean, straight = false) {
     if (open === value) return;
-    if (!value) { benchAt = null; times = 1; toPlace = null; crafting = 0; }
+    if (!value) { craftShow.clear(); nextCraft = null; benchAt = null; times = 1; toPlace = null; crafting = 0; }
     const isNew = fresh();
     if (!value && looked && isNew.length) markOld(isNew);
     looked = false; places = null; arriving = value && !straight && isNew.length > 0 && !chest();
@@ -1265,7 +1287,7 @@ export const bag: StartScreen = app => {
     if (open && benchAt === id) { show(false); return true; }
     if (open) show(false);
     const { wants } = handOver, now = wants && performance.now() < wants.until && game.recipes.has(wants.recipe) ? wants.recipe : null;
-    handOver.wants = null; benchAt = id; page = 'recipes';
+    handOver.wants = null; benchAt = id; craftSounds.wake(); page = 'recipes';
     show(true, true); bagShut = false; page = 'recipes'; seek = ''; trail = []; shown = now; dish = null; times = 1; looked = true; draw();
     if (now) main.querySelector(`[data-recipe="${now}"]`)?.scrollIntoView({ block: 'center' });
     return true;
@@ -1273,13 +1295,14 @@ export const bag: StartScreen = app => {
   handOver.crafted = (done, many) => {
     if (benchAt === null) return false;
     crafting = 0;
-    if (!done) { draw(); return true; }
-    soundFiles.play('craft');
+    if (!done) { nextCraft = null; draw(); return true; }
     const { makes } = RECIPES[done], other = shown !== null && done !== shown;
     const from = main.querySelector(other ? `.makes [data-jump="${done}"] > :is(img, .no-picture)` : '.makes header > :is(img, .no-picture)')?.getBoundingClientRect();
     if (!other) { times = 1; toPlace = itemInfo(makes).use && !isPatch(makes) ? makes : null; }
     draw();
-    if (from && many) handOver.made(makes, from);
+    craftShow.done(picture(makes), many * givesFor(done), from, many ? at => handOver.made(makes, at) : null);
+    const again = nextCraft; nextCraft = null;
+    if (again && craftButton(again.id, again.part)?.matches(':not(:disabled, [aria-disabled="true"])')) craftHere(again.id, again.many, again.part);
     return true;
   };
   handOver.showDish = id => {
@@ -1309,6 +1332,18 @@ export const bag: StartScreen = app => {
     itemsPane.place({ x: start, y: top, w: left, h: tall }, true); boardPane.place({ x: start + left + 10, y: top, w: wide, h: tall }, true);
   }
   // Pull the tab Patchwork out of the large bag's window, and it becomes one. With the small inventory every tab moves the window.
+  // The button that crafts answers as it goes in, and every press counts, however quickly they come.
+  main.addEventListener('pointerdown', e => {
+    clickedFor = false; craftHeld = null;
+    const button = (e.target as Element).closest<HTMLElement>('[data-craftnow]:not(:disabled), .makes [data-quick]');
+    if (e.button === 0 && button) { craftHeld = { button, pointer: e.pointerId, redrawn: false }; craftSounds.play('press', false); }
+  });
+  addEventListener('pointerup', e => {
+    const held = craftHeld; if (held?.pointer !== e.pointerId) return;
+    craftHeld = null;
+    if (held.redrawn && held.button.contains(document.elementFromPoint(e.clientX, e.clientY))) { held.button.click(); clickedFor = true; }
+  });
+  main.addEventListener('click', e => { if (clickedFor && e.isTrusted && (e.target as Element).closest('[data-craftnow]')) { clickedFor = false; e.stopImmediatePropagation(); } }, true);
   let pulled: { id: number; x: number; y: number } | null = null;
   main.addEventListener('pointerdown', e => { if (e.button === 0 && windowed() && roomForTwo() && !apart && !small() && (e.target as Element).closest('[data-page="board"]')) pulled = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
   addEventListener('pointermove', e => {
@@ -1357,8 +1392,9 @@ export const bag: StartScreen = app => {
     if (data.outfit !== undefined) { const next = game.outfits.find(id => id === data.outfit) ?? null; if (next !== seen) seenFor = 0; seen = next; }
     else if (data.unclad !== undefined) { app.ask('outfits', { wear: null }); seenFor = 0; }
     else if (data.puton !== undefined) { app.ask('outfits', { wear: seen }); seenFor = 0; }
-    else if (data.page) { carry.let(); if (data.page === 'outfits') { seen = clad(); seenFor = 0; } if (data.page === 'professions') trade = firstCraft(); page = data.page === 'recipes' || data.page === 'cooking' || data.page === 'outfits' || data.page === 'board' || data.page === 'professions' ? data.page : 'items'; shown = dish = find = null; trail = []; }
-    else if (isCraft(data.profession) || data.profession === BUILDING) { trade = data.profession; find = null; draw(); main.querySelector('.craft')?.scrollTo(0, 0); return; }
+    else if (data.page) { carry.let(); if (data.page === 'outfits') { seen = clad(); seenFor = 0; } if (data.page === 'professions') openTrade(firstTrade(game.bag)); page = data.page === 'recipes' || data.page === 'cooking' || data.page === 'outfits' || data.page === 'board' || data.page === 'professions' ? data.page : 'items'; shown = dish = find = null; trail = []; }
+    else if ('levels' in data) { trades.whole = !showsWhole(); find = null; draw(); main.querySelector('.craft')?.scrollTo(0, 0); return; }
+    else if (isCraft(data.profession) || data.profession === BUILDING) { openTrade(data.profession); find = null; draw(); main.querySelector('.craft')?.scrollTo(0, 0); return; }
     else if (isComfort(data.comfort)) { app.ask('houses', { pick: data.comfort }); return; }
     else if (isKnack(data.knack)) { app.ask('knacks', { pick: data.knack, ...('free' in data && { free: true }) }); return; }
     else if (isItemId(data.find)) find = data.find === find ? null : data.find;
@@ -1369,7 +1405,7 @@ export const bag: StartScreen = app => {
     else if (data.group) { group = isTab(data.group) && data.group !== group ? data.group : null; stays = false; draw(); main.querySelector('.pockets')?.scrollTo(0, 0); return; }
     else if (isRecipeId(data.make)) { app.ask('crafting', { make: data.make, count: 1 }); return; }
     else if (isRecipeId(data.choose)) { choose(data.choose); return; }
-    else if (isRecipeId(data.quick)) { if ((e as MouseEvent).detail < 2) craftHere(data.quick, Number(data.times)); return; }
+    else if (isRecipeId(data.quick)) { if ((e as MouseEvent).detail < 2) craftHere(data.quick, Number(data.times), true); return; }
     else if (isRecipeId(data.craftnow)) { if ((e as MouseEvent).detail < 2 || times < 2) { shown = data.craftnow; craftHere(data.craftnow, times); } return; }
     else if (isItemId(data.usenow)) { const item = data.usenow; show(false); handOver.takeUp(item); return; }
     else if (data.times !== undefined) { times = Number(data.times); shown ??= glimpse(); draw(); return; }

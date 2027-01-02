@@ -11,6 +11,7 @@ import { music } from '../music';
 import { halt } from '../pace';
 import { note as sing, wake } from '../view/slicing/sounds';
 import { musicVolume, soundVolume, USUAL } from '../volume';
+import { guidePage, type Guide } from './chip-tip';
 import type { FriendsMenu } from './friends-menu';
 import './menu.css';
 
@@ -167,6 +168,17 @@ export class Menu {
     title.after(row, page.box, back);
   }
 
+  /** A row with how to let the game use a better graphics chip, only where that may be possible. Returns what opens the guide right away. */
+  addChip(guide: Guide): () => void {
+    const { card } = this, page = guidePage(guide), back = Object.assign(document.createElement('button'), { type: 'button', className: 'back from-chip', textContent: 'Back' });
+    const open = () => { card.classList.add('with-chip'); card.scrollTop = 0; };
+    back.addEventListener('click', () => card.classList.remove('with-chip'));
+    const row = this.row(card, guide.title, [['How', open, null, `${guide.title}: show how`]]).parentElement!;
+    (card.querySelector('.row[aria-label="Picture"]') ?? card.querySelector('h2')!).after(row);
+    card.querySelector('h2')!.after(page, back);
+    return () => { this.show(true); open(); };
+  }
+
   /** The row for how hard fights are, once there is a world of one's own. */
   addCombat(world: { difficulty: Difficulty }) {
     const row = this.row(this.card, 'Combat', ([['Easy', 'easy'], ['Normal', 'normal'], ['Hard', 'hard']] as const).map(([text, id]) => [text, () => { world.difficulty = id; }, () => world.difficulty === id])).parentElement!;
@@ -179,7 +191,7 @@ export class Menu {
     this.box.hidden = !open;
     document.body.classList.toggle('in-menu', open);
     if (this.ways.pauses) halt(open, this.box);
-    this.card.classList.remove('lists', 'with-friends');
+    this.card.classList.remove('lists', 'with-friends', 'with-chip');
     if (open) { this.rested(); this.draw(); }
   }
   /** A window such as the bag opened or closed. Only an interface above 100% has to know. */

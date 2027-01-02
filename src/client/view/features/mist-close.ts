@@ -1,6 +1,7 @@
 // What closes around you once you are deep in the mist. It has a canvas of its own in front of the hearts, buttons and names,
 // so that the billows roll over those too, from the edges of the screen to the middle, until all is white.
 import * as THREE from 'three';
+import { STRONG } from '../../speed';
 import { COLORS } from '../palette';
 import { SKY } from '../sky';
 
@@ -34,7 +35,7 @@ export class ClosingMist {
   private readonly at: Record<'uTime' | 'uPale' | 'uTint' | 'uCover' | 'uWide', WebGLUniformLocation | null> | null = null;
 
   constructor() {
-    const { canvas } = this, gl = this.gl = canvas.getContext('webgl2', { depth: false, antialias: false });
+    const { canvas } = this, gl = this.gl = canvas.getContext('webgl2', { depth: false, antialias: false, ...STRONG });
     canvas.id = 'closing-mist'; canvas.hidden = true;
     canvas.style.cssText = 'position: fixed; inset: 0; z-index: 9; width: 100%; height: 100%; pointer-events: none;';
     document.body.append(canvas);

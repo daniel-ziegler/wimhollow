@@ -15,6 +15,8 @@ const TAKES = 90, FEWEST_SHARES = 4, MOST_SHARES = 6;
 const SPARE = 1.4;
 /** The same where pictures are slow, and people walk further before the next one is done. With too little, all of it had to be drawn at once in every second or third picture. */
 const SPARE_SLOW = 3.2;
+/** The same in a closer view of one place, such as a puzzle, where the camera stands still and each tile has many more points. */
+const SPARE_STILL = 0.6;
 /** Points: its picture's size goes up and down by this much at a time. */
 const STEP = 128;
 /** Pictures count as slow from so many milliseconds on, and until they are this quick again. */
@@ -50,6 +52,8 @@ export class Backdrop {
   private pace = 16;
   /** How many tiles past the edge the next one shows. */
   spare = SPARE;
+  /** Whether the camera looks at one place and doesn't follow anybody. */
+  still = false;
   private readonly was = new THREE.Color();
   private readonly stage = new THREE.Scene();
   private readonly sight = new THREE.OrthographicCamera();
@@ -206,12 +210,13 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; ivec2 n = ivec2(at), by =
     return shows(x, left, right) * shows(y, bottom, top);
   }
   private begin(camera: THREE.OrthographicCamera, { trees, plants, ground, arranged, holes }: Behind, seconds: number, wide: number, high: number, tall: number, parts: number) {
-    const { next } = this, points = high / tall * this.fine, spare = Math.ceil(this.spare * points) + 1, least = Math.ceil(wide * this.fine) + spare * 2, lowest = Math.ceil(high * this.fine) + spare * 2;
-    // A camera that comes closer needs another size for every picture. New ones each time, of some 40 MB, came faster than graphics chips let go of the old, and some lost the picture. So they come in large steps, and one that is a little too large stays.
-    const { target } = next, suits = (has: number, needs: number) => has >= needs && has < needs + STEP * 2;
-    if (!suits(target.width, least) || !suits(target.height, lowest)) target.setSize(Math.ceil(least / STEP) * STEP, Math.ceil(lowest / STEP) * STEP);
-    const { width: w, height: h } = target;
-    Object.assign(next, { tall, near: camera.near, wide, high, fine: this.fine, spare: this.spare }); next.at.copy(camera.position); copyHoles(next.holes, holes); keepLights(next.lights); next.seconds = seconds;
+    const { next } = this, { target } = next, points = high / tall * this.fine, most = this.still ? SPARE_STILL : this.spare, needs = [wide, high].map(n => Math.ceil(n * this.fine) + (Math.ceil(most * points) + 1) * 2) as [number, number];
+    // A camera that comes closer needs another size for every picture. New ones each time, of some 40 MB, came faster than graphics chips let go of the old, and some lost the picture. So it keeps its size on the way, where the next picture is drawn whole anyway and needs hardly anything past its edge, and gets the right one once the camera rests. That comes in steps too, and one that is a little too large stays.
+    const room = Math.min(target.width - wide * this.fine, target.height - high * this.fine) / 2 - 2, onItsWay = this.shown.tall !== tall && this.fits(this.shown, wide, high) && this.fits(next, wide, high) && room > 0;
+    const suits = (has: number, need: number) => has >= need && has < need + STEP * 2;
+    if (!onItsWay && !(suits(target.width, needs[0]) && suits(target.height, needs[1]))) target.setSize(...needs.map(n => Math.ceil(n / STEP) * STEP) as [number, number]);
+    const { width: w, height: h } = target, spare = onItsWay ? Math.min(most, room / points) : most;
+    Object.assign(next, { tall, near: camera.near, wide, high, fine: this.fine, spare }); next.at.copy(camera.position); copyHoles(next.holes, holes); keepLights(next.lights); next.seconds = seconds;
     // Its points always lie on the same places of the land, or edges would shiver with each new one while you walk.
     for (const way of [this.right, this.up]) { const at = next.at.dot(way) * points; next.at.addScaledVector(way, (Math.round(at) - at) / points); }
     next.camera.copy(camera, false); next.camera.position.copy(next.at); next.camera.updateMatrixWorld();

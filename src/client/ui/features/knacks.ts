@@ -4,6 +4,7 @@ import type { SkillNews } from '../../../rules/features/skills';
 import { bigsOf, CRAFTS, freeOf, FROM, isCraft, isFreeAt, isKnack, KNACKS, knacksAt, levelAt, NO_FLOW, pickedAt, picksOf, SWAP, titleOf, rankOf, type Craft, type KnackId } from '../../../rules/professions';
 import { choppingOf } from '../../chopping/chopping';
 import { learned, picked, setFlow, stacksGrow, waiting } from '../../skills';
+import { trades } from '../../trades';
 import { cookbook } from '../cooking-page';
 import { picture } from '../pictures';
 import { sizable } from '../sizable';
@@ -66,14 +67,14 @@ export const knacks: StartScreen = app => {
   /** The bag knows how large its stacks are, which nothing sends along with it. */
   const grow = () => { game.grows = stacksGrow(); };
   return {
-    welcome() { picked.clear(); game.fleet = 1; setFlow(NO_FLOW); show(null); signs.draw(); grow(); },
+    welcome() { picked.clear(); trades.fresh.clear(); game.fleet = 1; setFlow(NO_FLOW); show(null); signs.draw(); grow(); },
     news(news) {
       const now = news as SkillNews | KnackNews | PaceNews | FlowNews | WaveNews;
       if ('pace' in now) game.fleet = now.pace;
       else if ('wave' in now) choppingOf(game).quake(now.wave);
       else if ('flow' in now) { setFlow(now.flow); signs.draw(); }
       else if ('learned' in now) { hearSkill(now); grow(); draw(); signs.draw(); }
-      else { picked.clear(); for (const id of now.picked) if (isKnack(id)) picked.add(id); grow(); draw(); signs.draw(); cookbook.heard(); }
+      else { if (now.all !== undefined) trades.all = now.all; picked.clear(); for (const id of now.picked) if (isKnack(id)) picked.add(id); grow(); draw(); signs.draw(); cookbook.heard(); }
     },
   };
 };
