@@ -46,6 +46,11 @@
 #hud#hud #worn .kit .slot:is(.on, .calls) { background: var(--stitch); }
 #worn .kit .on > kbd { background: var(--button); }
 :where(.by-touch) { #worn .kit .slot > kbd { display: none; } }
+/* For a finger each tool reaches over the block's edge on its side. */
+.by-touch #worn .kit .slot::before { --out: calc(-26 * var(--p)); --in: calc(-6 * var(--p)); content: ""; position: absolute; inset: var(--out) var(--in) var(--in) var(--out); }
+.by-touch #worn .kit [data-tool=wand]::before { inset: var(--out) var(--out) var(--in) var(--in); }
+.by-touch #worn .kit [data-tool=pickaxe]::before { inset: var(--in) var(--in) var(--out) var(--out); }
+.by-touch #worn .kit [data-tool=pail]::before { inset: var(--in) var(--out) var(--out) var(--in); }
 
 /* What was in an empty slot, which a right click brings back. */
 #hud #worn .gear .slot.was { opacity: .8; }

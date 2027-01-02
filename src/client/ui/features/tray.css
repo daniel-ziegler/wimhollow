@@ -102,6 +102,7 @@ body.tray :is(#hotbar, #worn, #satchel, #homeward, #tools, #hint, #punch, #dash,
   #tray .forms { left: 0; right: 0; max-width: none; max-height: 48dvh; padding: .4rem; gap: .3rem; justify-content: center; z-index: 2; } #tray .forms button:not(.shut) { width: 5.6rem; height: 3.3rem; font-size: .7rem; }
 }
 @media (max-width: 760px) { #tray .tabs { grid-template-columns: repeat(7, 1fr); } #tray .tabs button { height: 2.65rem; } #tray .tabs :is(svg, img) { height: 1.25rem; } #tray .round { align-self: stretch; height: auto; } }
+@media (max-width: 480px) { #tray .tabs { gap: .15rem; } #tray .tabs button { font-size: .6rem; } }
 
 /* What a part of the tray does, over it. */
 #tray-tip { position: absolute; z-index: 6; left: 0; top: 0; box-sizing: border-box; width: max-content; max-width: min(17rem, calc(100vw - 1rem)); padding: .45rem .75rem .55rem; border: 2.5px solid #5a3823; border-radius: .9rem; background: #fffaf0; box-shadow: 0 3px 8px rgb(60 35 10 / .35); color: #432e22; font: 500 .85rem/1.3 Fredoka, sans-serif; pointer-events: none; }
