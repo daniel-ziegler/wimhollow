@@ -21,7 +21,7 @@ export const POWER_INFO: Readonly<Record<Power, { readonly name: string; readonl
   gather: { name: 'Gather', says: 'Pulls every enemy around you into one pile at your feet, dazed for a moment', wait: 10_000, level: 3 },
   leap: { name: 'Leap', says: 'You jump to where you point and slam down. If that beats an enemy, half the cooldown comes back', touch: 'You jump at the nearest enemy and slam down. If that beats one, half the cooldown comes back', wait: 8000, level: 9 },
   giant: { name: 'Giant', says: 'Your next attack or right click is twice as large and has the force of a whole combo on top', wait: 10_000, level: 6 },
-  vanish: { name: 'Vanish', says: 'Enemies lose you. Your first attack ends it, and is a Finisher that hits three times as hard', wait: 20_000, level: 12 },
+  vanish: { name: 'Vanish', says: 'Enemies lose you. Your first attack ends it, and is a Finisher that hits three times as hard', wait: 14_000, level: 12 },
   banner: { name: 'Rallying Banner', says: 'Everyone around it hits harder and is hurt less', wait: 45_000, level: 3 },
 };
 export const POWER_IDS = Object.keys(POWER_INFO) as Power[];
