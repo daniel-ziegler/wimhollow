@@ -16,6 +16,7 @@ import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fres
 import { FROM_MANTIS } from '../../../rules/teaches';
 import { gardenSounds } from '../../garden-sounds';
 import { pullsOf } from '../../pulls';
+import { TIGHT } from '../../../rules/mining';
 import { newPocket } from '../../new-pocket';
 import { askAbout, onAnswered } from '../answered';
 import { findTry } from '../find-rank';
@@ -153,7 +154,9 @@ export function craftPage(app: App) {
   const sends = handOver({ linkOf, moved: movedKnobs, words: movedWords, changed: () => remember() });
 
   section({ id: 'sounds', name: GARDEN_SOUNDS, side: 'left', element: inside(row('Harvesting, sowing and watering', ...([[true, 'Sound on'], [false, 'Sound off, as in the game']] as const).map(([on, name]) => pressed(button(name, () => { gardenSounds.on = on; mark(); }), () => gardenSounds.on === on))).part) });
-  const quiet = () => { hideSection('sounds', !about?.sounds); };
+  // Mining as it was and as it is. The page runs the rules too, so both change at once.
+  section({ id: 'mining', name: 'Mining', side: 'left', element: inside(row('How close a blow has to be', ...([[false, 'Easier, as it is now'], [true, 'As before']] as const).map(([on, name]) => pressed(button(name, () => { TIGHT.on = on; mark(); }), () => TIGHT.on === on))).part, inside(button('Rocks grow back now', () => asks({ back: true })))) });
+  const quiet = () => { hideSection('sounds', !about?.sounds); const mines = about?.id === 'easier-mining'; hideSection('mining', !mines); if (!mines) TIGHT.on = false; };
   marks.push(quiet); gardenSounds.on = !!about?.sounds;
   section({ id: 'place', name: 'Time and finds', side: 'left', element: place });
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, knobs.element) });
