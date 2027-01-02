@@ -71,3 +71,5 @@
   #house [data-pick] { min-height: 3.4rem; padding: .4rem .6rem; }
 }
 @media (prefers-reduced-motion: reduce) { #house-sign small.pick { animation: none; } }
+#house-sign small.taken { display: flex; align-items: center; gap: .2rem; color: #c4ec8c; }
+#house-sign small.taken em { width: 1.15rem; }

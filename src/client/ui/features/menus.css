@@ -143,3 +143,6 @@ html[data-look] #hud#hud#hud.one-bar #worn .gear .slot:not([data-rare]), html[da
 @media (max-width: 640px) { #hud#hud.small-bag #notice { top: max(12.8rem, var(--under, 0px)); margin-top: 0; box-sizing: border-box; font-size: .92rem; } }
 /* In a fight the goals above it are almost clear, so it goes up over them, or it would lie on you and the enemies. A boss's health bar ends just above it. */
 @media (max-width: 640px) { #hud#hud.small-bag:has(#goals.clear, #boss-bar:not([hidden])) #notice { top: 10.8rem; margin-top: .6rem; } }
+/* On a short upright phone, and under the bar of the pages for trying things, a long line would lie over the thumb's buttons at the right. So it ends beside them. */
+@media (max-width: 640px) and (min-height: 501px) and (max-height: 760px) { .by-touch #hud#hud.small-bag #notice { left: .8rem; max-width: calc(100vw - 7.6rem); transform: none; font-size: .86rem; } }
+@media (max-width: 640px) and (min-height: 501px) { .by-touch :is(.trying-feel, .trying-rest) #hud#hud#hud.small-bag #notice { left: .8rem; max-width: calc(100vw - 7.6rem); transform: none; font-size: .86rem; } }
