@@ -62,6 +62,8 @@ const AGAIN = TRY.includes('show=goals');
 
 /** A phone held sideways, and how many goals have room there above the round buttons. */
 const LOW = matchMedia('(max-height: 500px)'), LOW_ROWS = 2, NARROW = matchMedia('(max-width: 660px)'), SMALL = matchMedia('(max-width: 660px) and (max-height: 700px)');
+/** So long a finger rests on the list before it walks instead, in milliseconds. */
+const WALKS_MS = 260;
 export const goals: StartScreen = app => {
   const { game } = app;
   const box = document.createElement('section');
@@ -70,6 +72,20 @@ export const goals: StartScreen = app => {
   document.getElementById('tracks')!.prepend(box);
   /** Folded, only its heading is left, on this browser until someone opens it again. `seen` are the goals that were in it when it last was open: another one gets a mark on the heading. */
   let folded = kept.read<boolean>('goals-folded') === true, seen = kept.read<string[]>('goals-seen') ?? [];
+  // On a phone the list lies where people hold a finger to walk up and to the right. Whoever holds it there walks, and only a tap that began on the list is for it.
+  let holds = 0, walked = false;
+  const letGo = () => { clearTimeout(holds); holds = 0; };
+  window.addEventListener('pointerdown', e => {
+    if (!e.isTrusted) return;
+    letGo(); walked = !box.contains(e.target as Node);
+    if (walked || e.pointerType === 'mouse' || !e.isPrimary) return;
+    const { pointerId, clientX, clientY } = e, view = document.getElementById('view')!;
+    holds = window.setTimeout(() => { holds = 0; if (app.still) return; walked = true; view.dispatchEvent(new PointerEvent('pointerdown', { pointerId, clientX, clientY, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1, bubbles: true })); }, WALKS_MS);
+  }, true);
+  // A finger that moves scrolls the list, and that takes the pointer away by itself.
+  for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, letGo);
+  // Letting go over the list is a click on it for the browser, also where the finger went down while the list let it through.
+  box.addEventListener('click', e => { if (walked && (e as PointerEvent).pointerType === 'touch') { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   box.addEventListener('click', e => {
     const pressed = (e.target as Element).closest<HTMLElement>('button, a'), { recipe, dish, tip, board } = pressed?.dataset ?? {};
     if (!pressed) { const row = rows.find(row => row.li === (e.target as Element).closest('li')); if (row) { if (e.detail !== 0) row.li.blur(); lead(row); } return; }
