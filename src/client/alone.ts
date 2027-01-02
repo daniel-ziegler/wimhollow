@@ -74,7 +74,7 @@ import { usePowers } from '../rules/features/powers';
 import { POWERS } from '../rules/powers';
 import { usePendants } from '../rules/features/tank-pendants';
 import { RADIANT_BOARD, TANK, useAreas, useBuilds, useCat, WHOLE_BOARDS, useEdge, useHearts, useIdeas, useRadiant, useTank } from '../rules/tank-trial';
-import { NEW } from '../rules/new-board';
+import { MORE, NEW } from '../rules/new-board';
 import { startNewBoard } from '../rules/features/new-board';
 import { isPlacesOn } from '../rules/patch-places';
 import { isSpotsOn } from '../rules/patch-spots';
@@ -116,7 +116,7 @@ if (TEST !== null && query.has('moments')) GEAR_LOOK.on = true;
 if (TEST !== null && query.has('tank')) { useTank(); if (query.get('tank') === 'radiant') useRadiant(); if (query.get('tank') === 'cat') useCat(); if (query.get('tank') === 'pendants') usePendants(); if (query.get('tank') === 'tricks') useTricks(query.get('trick')); if (query.get('tank') === 'edge') useEdge(); if (query.get('tank') === 'hearts') useHearts(); if (query.get('tank') === 'ideas') useIdeas(); if (query.get('tank') === 'areas' || query.get('tank') === 'builds') { useCat(); useAreas(); } if (query.get('tank') === 'builds') useBuilds(); }
 if (LADDERS || TEST !== null && query.has('touch')) useTouch();
 /** The patchwork with few rules, on trial (rules/new-board.ts). */
-if (TEST !== null && query.has('newboard')) startNewBoard(query.get('newboard') === 'hearts');
+if (TEST !== null && query.has('newboard')) startNewBoard(MORE.find(m => m === query.get('newboard')));
 /** One strong ability for each pendant, on trial (rules/powers.ts). After the new patchwork, whose Shift it replaces. */
 if (query.get('powers') === 'swap' || (TEST !== null && query.has('powers'))) usePowers(query.get('powers') === 'swap');
 const HUNT = TRY.includes('show=hunt'), FROM = HUNT ? HUNT_STAGE : TRY.includes('show=maps') ? 'shrine' : isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;

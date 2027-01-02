@@ -166,7 +166,7 @@ export const GEAR_ITEMS = {
   quilted_heart: { name: 'Quilted Heart', group: 'weapons' },
   gem_heart: { name: 'Gem Heart', group: 'weapons' },
   // Only on the board on trial (new-board.ts).
-  clover_heart: { name: 'Clover Heart', group: 'weapons' }, firefly_heart: { name: 'Firefly Heart', group: 'weapons' }, dove_heart: { name: 'Dove Heart', group: 'weapons' }, heavy_heart: { name: 'Heavy Heart', group: 'weapons' }, thorn_heart: { name: 'Thorn Heart', group: 'weapons' }, raven_heart: { name: 'Raven Heart', group: 'weapons' },
+  clover_heart: { name: 'Clover Heart', group: 'weapons' }, firefly_heart: { name: 'Firefly Heart', group: 'weapons' }, dove_heart: { name: 'Dove Heart', group: 'weapons' }, heavy_heart: { name: 'Heavy Heart', group: 'weapons' }, thorn_heart: { name: 'Thorn Heart', group: 'weapons' }, raven_heart: { name: 'Raven Heart', group: 'weapons' }, siphon: { name: 'Siphon', group: 'weapons' },
   // What opens a boss, and what it drops. Everyone has their own.
   golden_thimble: { name: 'Golden Thimble', group: 'tools', own: true },
   waking_coal: { name: 'Waking Coal', group: 'tools', own: true },

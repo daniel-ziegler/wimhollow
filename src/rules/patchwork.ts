@@ -291,7 +291,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   red_kerchief: charm(one, [[0, R]], () => ({ dares: 40 }), { most: 1 }),
   cloth_heart: heart(28), quilted_heart: heart(44), gem_heart: heart(64),
   // On trial (LAB_ONLY in items.ts). What they really do is in new-board.ts.
-  clover_heart: plain(20), firefly_heart: plain(25), dove_heart: plain(25), heavy_heart: plain(65), thorn_heart: plain(55), raven_heart: plain(20),
+  clover_heart: plain(20), firefly_heart: plain(25), dove_heart: plain(25), heavy_heart: plain(65), thorn_heart: plain(55), raven_heart: plain(20), siphon: plain(0),
 };
 /** Which tags a piece has. Weapons and boots have none by themselves: they get those of the pendant and the element patches that are attached to them. */
 export const TAGS: { readonly [I in ItemId]?: readonly Tag[] } = {

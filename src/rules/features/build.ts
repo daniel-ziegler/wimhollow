@@ -137,7 +137,7 @@ function newBuildFrom({ pieces }: Board, worn: Worn): Build {
   const slot = (id: WearSlot): SlotBuild | null => {
     const item = worn[id], at = read.gear[id]; if (!item || isQuiver(item)) return null;
     const has = at !== undefined && read.pieces[at]!.id === item, { quicker, crits, wider } = has ? read.helped[at]! : { quicker: 0, crits: 0, wider: 0 }, elements = has ? read.elements[at]! : [];
-    return { ...PLAIN, item, grudge: ownGrudge(item), elements, element: elements[0] ?? null, stronger: has ? Math.round(read.strength[at]! * 1000) / 1000 : 1, quicker: 1 + quicker, bigger: 1 + wider, ...(crits && { crits }) };
+    return { ...PLAIN, item, grudge: ownGrudge(item), elements, element: elements[0] ?? null, stronger: has ? Math.round(read.strength[at]! * 1000) / 1000 : 1, quicker: 1 + quicker + (has ? read.faster[at]! : 0), bigger: 1 + wider, ...(crits && { crits }) };
   };
   return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, rings, health, knits, tends, pricks, guards, clings, buckled, moments, daisies, chains, tags, bends: bendsOf(read, BLAZE.most) };
 }

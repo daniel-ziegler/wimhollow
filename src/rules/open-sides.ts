@@ -37,6 +37,8 @@ export const MORE = {
   crow_feather: { name: 'Crow Feather', cells: one, sides: ALL, says: {} },
   shadow_patch: { name: 'Lesser Shadow Patch', cells: one, sides: ALL, says: {} },
   radiance_patch: { name: 'Lesser Radiance Patch', cells: one, sides: ALL, says: {} },
+  siphon: { name: 'Siphon', cells: one, sides: THROUGH, says: {} },
+  twin_cherry: { name: 'Twin Cherry', cells: long, sides: THROUGH, says: {} },
   bird_bath: { name: 'Bird Bath', cells: one, sides: ALL, says: {} },
   star_lantern: { name: 'Star Lantern', cells: one, sides: ALL, says: {} },
   clover_heart: { name: 'Clover Heart', cells: one, sides: ALL, says: {} },

@@ -1,11 +1,12 @@
 // The page for the patchwork with few rules (/?test=rest&item=new-board, rules/new-board.ts): the board beside the fight, or over it on a phone, with all patches to drag and turn. Every change counts at once, also in the middle of a fight, and patches light up on the board as they go off.
 // Their cloth and the laces between them are in ui/patch-fabric.ts, and the pictures on it in ui/open-sides-art.ts.
-// `&newboard=hearts` is the same board with all kinds of hearts on the table (/?test=rest&item=new-hearts).
+// `&newboard=hearts` and `&newboard=prices` are the same board with every patch there is. They lie on the table in groups, and those pages begin with the hearts and with the patches that have a price (/?test=rest&item=new-hearts, new-prices).
 import { boardWith, type Row } from '../../../rules/features/build';
 import type { NewBoardNews } from '../../../rules/features/new-board';
-import { layoutFor, lyingOf, NEW, NEW_POCKETS, patchOf, placedOf, readBoard, supply, type Arm, type Role } from '../../../rules/new-board';
+import { layoutFor, lyingOf, NEW, NEW_POCKETS, patchOf, placedOf, readBoard, supply, type Arm, type PatchInfo, type Role } from '../../../rules/new-board';
 import { infoOf, sideOf, squaresOf, touches, turnedOnce, type Lying } from '../../../rules/open-sides';
 import { FIELD, pack, WAYS, type Cell, type Element } from '../../../rules/patchwork';
+import { POWERS } from '../../../rules/powers';
 import { hands } from '../../hands';
 import { isFor } from '../../keys';
 import { WOVEN } from '../../address';
@@ -17,16 +18,20 @@ import type { StartScreen } from './screen';
 import './new-board-try.css';
 
 /** above: how far above a finger a patch hangs, in squares. OFF: squares of the table have whole numbers too, far from those of the board. */
-const ABOVE = 0.95, DRAGS = { mouse: 4, touch: 8 }, OFF = 100, TABLE = { x: 0, y: FIELD + 0.3, w: FIELD, h: NEW.hearts ? 3 : 2 };
+const ABOVE = 0.95, DRAGS = { mouse: 4, touch: 8 }, OFF = 100, TABLE = { x: 0, y: FIELD + 0.3, w: FIELD, h: NEW.more ? 3 : 2 };
+/** With every patch there is, the table shows one of these at a time. Each has squares of its own there, GAP further down than the last. */
+const GROUPS: readonly (readonly [string, (info: PatchInfo) => boolean])[] = NEW.more ? [['Elements', i => !!i.gives], ['Triggers', i => !!i.does || !!i.repeats], ['Help', () => true], ['Hearts', i => !!i.health], ['Trades', i => !!i.price]] : [['All', () => true]], GAP = 10;
+const groupOf = (id: Lying['id']) => { const info = patchOf(id)!, at = GROUPS.findIndex(([name, has]) => name !== 'Help' && has(info)); return at < 0 ? GROUPS.findIndex(([name]) => name === 'Help') : at; };
+let tab = Math.max(0, GROUPS.findIndex(([name]) => name === (NEW.more === 'prices' ? 'Trades' : 'Hearts')));
 const ARMS = [['Sword', 'moonsliver'], ['Staff', 'cloud_staff'], ['Shield', 'silver_shield']] as const, ROLES = [['Damage', 'damage'], ['Tank', 'tank'], ['Support', 'support']] as const;
 /** Names as in the address, see crowdOf in rules/features/feel-try.ts. */
 const FOES = [['One', 'cub.elite'], ['Group', 'imp.veteran*6']] as const;
 interface Hand { readonly from: number; piece: Lying; readonly square: number; readonly pointer: number; readonly touch: boolean; x: number; y: number; readonly x0: number; readonly y0: number; readonly slip: readonly [number, number]; moved: boolean }
 
-const onBoard = ([x, y]: Cell) => x >= 0 && y >= 0 && x < FIELD && y < FIELD, onTable = ([x, y]: Cell) => x >= OFF && y >= 0 && x < OFF + TABLE.w && y < TABLE.h, isOff = (p: Lying) => p.x >= OFF / 2;
-const drawnAt = ([x, y]: Cell): Cell => (x >= OFF / 2 ? [x - OFF + TABLE.x, y + TABLE.y] : [x, y]), squareAt = (x: number, y: number): Cell => (y >= TABLE.y - 0.1 ? [Math.floor(x - TABLE.x) + OFF, Math.floor(y - TABLE.y)] : [Math.floor(x), Math.floor(y)]);
+const onBoard = ([x, y]: Cell) => x >= 0 && y >= 0 && x < FIELD && y < FIELD, onTable = ([x, y]: Cell) => x >= OFF && y >= 0 && x < OFF + TABLE.w && y % GAP < TABLE.h && y < GAP * GROUPS.length, isOff = (p: Lying) => p.x >= OFF / 2;
+const drawnAt = ([x, y]: Cell): Cell => (x >= OFF / 2 ? [x - OFF + TABLE.x, y - tab * GAP + TABLE.y] : [x, y]), squareAt = (x: number, y: number): Cell => (y >= TABLE.y - 0.1 ? [Math.floor(x - TABLE.x) + OFF, Math.floor(y - TABLE.y) + tab * GAP] : [Math.floor(x), Math.floor(y)]);
 const fits = (p: Lying, others: readonly Lying[]) => { const mine = squaresOf(p), taken = new Set(others.flatMap(squaresOf).map(String)); return (mine.every(onBoard) || !infoOf(p.id).gear && mine.every(onTable)) && !mine.some(c => taken.has(String(c))); };
-const onto = (p: Lying, others: readonly Lying[]): Lying | null => { for (let y = 0; y < TABLE.h; y++) for (let x = 0; x < TABLE.w; x++) { const there = { ...p, x: OFF + x, y }; if (fits(there, others)) return there; } return null; };
+const onto = (p: Lying, others: readonly Lying[]): Lying | null => { for (let y = 0; y < TABLE.h; y++) for (let x = 0; x < TABLE.w; x++) { const there = { ...p, x: OFF + x, y: groupOf(p.id) * GAP + y }; if (fits(there, others)) return there; } return null; };
 /** A layout, and every other patch on the table. */
 function laid(role: Role, arm: Arm): Lying[] {
   const all = layoutFor(role, arm).flatMap(([item, x, y, turn]) => lyingOf({ item, x, y, turn }) ?? []), left = [...supply()] as string[];
@@ -38,11 +43,11 @@ function laid(role: Role, arm: Arm): Lying[] {
 export const newBoardTry: StartScreen = app => {
   if (!NEW.on) return {};
   const hud = document.getElementById('hud')!, box = document.createElement('section'), knob = document.createElement('button');
-  let arm: Arm = 'moonsliver', role: Role | null = 'damage', foes = 0, friend = false, met = false, open = !hands.touch, pieces = laid('damage', arm), hand: Hand | null = null, chosen: number | null = null, shakes: number | null = null, before = new Set<string>(), sent = '';
+  let arm: Arm = 'moonsliver', role: Role | null = 'damage', foes = 0, friend = false, met = false, power = POWERS.now, open = !hands.touch, pieces = laid('damage', arm), hand: Hand | null = null, chosen: number | null = null, shakes: number | null = null, before = new Set<string>(), sent = '';
   knob.id = 'new-board-open'; knob.type = 'button';
   box.id = 'new-board'; box.setAttribute('aria-label', 'Patchwork');
-  box.innerHTML = '<div class="picks"></div><p class="says" role="status"><b></b><span></span></p><div class="room"><svg preserveAspectRatio="xMidYMin meet"></svg></div>';
-  const svg = box.querySelector('svg')!, says = box.querySelector<HTMLElement>('.says span')!, title = box.querySelector<HTMLElement>('.says b')!, picks = box.querySelector<HTMLElement>('.picks')!, m = 0.14;
+  box.innerHTML = '<div class="picks"></div><p class="says" role="status"><b></b><span></span></p><div class="room"><svg preserveAspectRatio="xMidYMin meet"></svg></div><div class="tabs" role="group" aria-label="Patches"></div>';
+  const svg = box.querySelector('svg')!, says = box.querySelector<HTMLElement>('.says span')!, title = box.querySelector<HTMLElement>('.says b')!, picks = box.querySelector<HTMLElement>('.picks')!, tabs = box.querySelector<HTMLElement>('.tabs')!, m = 0.14;
   svg.setAttribute('viewBox', `${-m * Q} ${-m * Q} ${(FIELD + 2 * m) * Q} ${(TABLE.y + TABLE.h + 2 * m) * Q}`);
 
   const rows = (): Row[] => pieces.filter(p => !isOff(p)).map(placedOf).map(({ item, x, y, turn }) => [item, x, y, turn]);
@@ -52,12 +57,15 @@ export const newBoardTry: StartScreen = app => {
   function choose() {
     const group = (name: string, all: readonly (readonly [string, boolean, string])[]) => `<div role="group" aria-label="${name}">${all.map(([text, on, does]) => `<button type="button" aria-pressed="${on}" data-do="${does}">${text}</button>`).join('')}</div>`;
     picks.innerHTML = `<div class="line">${group('Weapon', ARMS.map(([text, a]) => [text, a === arm, `arm:${a}`]))}${group('Friend', [['Friend', friend, 'friend:x']])}</div><div class="line">${group('Layout', ROLES.map(([text, r]) => [text, r === role, `role:${r}`]))}${group('Enemies', FOES.map(([text], i) => [text, i === foes, `foes:${i}`]))}</div>`;
+    tabs.innerHTML = GROUPS.length > 1 ? GROUPS.map(([name], i) => `<button type="button" aria-pressed="${i === tab}" data-tab="${i}">${name}</button>`).join('') : '';
     knob.textContent = open ? 'Close' : 'Patchwork'; knob.setAttribute('aria-expanded', String(open)); box.hidden = !open; document.body.classList.toggle('new-board-open', open);
   }
 
   /** All pieces with this one there. What lies in its way swaps places with it, or goes to the table. null: no room. */
   function put(p: Lying, from: number): Lying[] | null {
     if (!fits(p, [])) return null;
+    // Back on the table it goes to its own group, whichever one is shown.
+    if (isOff(p) && groupOf(p.id) !== tab) { const home = onto(p, pieces.filter((_, i) => i !== from)); return home && pieces.map((o, i) => (i === from ? home : o)); }
     const all = [...pieces]; all[from] = p;
     const mine = new Set(squaresOf(p).map(String)), rest = all.map((o, i) => ({ o, i })).filter(({ i }) => i !== from), inWay = rest.filter(({ o }) => squaresOf(o).some(c => mine.has(String(c)))), still = rest.filter(r => !inWay.includes(r)).map(r => r.o);
     for (const { o, i } of inWay) {
@@ -89,7 +97,7 @@ export const newBoardTry: StartScreen = app => {
     if (!open) return;
     const over = hand?.moved ? target(hand) : null, all = over ?? pieces, now = read(all), seams = touches(all).filter(t => t.sewn && !isOff(all[t.from]!)), key = (t: (typeof seams)[number]) => `${t.from} ${t.to} ${t.x} ${t.y} ${t.way}`;
     const sewnAt = (i: number) => new Set(seams.flatMap(t => { const [dx, dy] = WAYS[t.way]!; return t.from === i ? [`${t.x} ${t.y} ${t.way}`] : t.to === i ? [`${t.x + dx} ${t.y + dy} ${(t.way + 2) % 4}`] : []; }));
-    const arts = all.map((p, i) => ({ p, i })).filter(({ i }) => !hand?.moved || over || i !== hand.from).map(({ p, i }) => ({ p, i, ...art(moved(p), sewnAt(i), now.elements[i]!) })), one = ({ i }: (typeof arts)[number], drawn: string) => `<g class="piece ${shakes === i ? 'shakes' : ''}" data-at="${i}">${drawn}</g>`;
+    const arts = all.map((p, i) => ({ p, i })).filter(({ p }) => !isOff(p) || Math.floor(p.y / GAP) === tab).filter(({ i }) => !hand?.moved || over || i !== hand.from).map(({ p, i }) => ({ p, i, ...art(moved(p), sewnAt(i), now.elements[i]!) })), one = ({ i }: (typeof arts)[number], drawn: string) => `<g class="piece ${shakes === i ? 'shakes' : ''}" data-at="${i}">${drawn}</g>`;
     const tray = `<rect x="${TABLE.x * Q}" y="${TABLE.y * Q}" width="${TABLE.w * Q}" height="${TABLE.h * Q}" rx="16" fill="#cdb894" fill-opacity=".55" stroke="#a78d64" stroke-width="2.4"/>`, reaches = (s: (typeof seams)[number]) => [sideOf(all[s.from]!, s.way), sideOf(all[s.to]!, (s.way + 2) % 4)].some(side => side !== 'open');
     const clothAt = (i: number): Laced => (infoOf(all[i]!.id).gear ? { gear: colorOf(all[i]!.id, now.elements[i]) } : now.elements[i]![0] ?? null);
     const sews = (s: (typeof seams)[number]) => (WOVEN ? `<g transform="translate(${(s.x + 0.5 + WAYS[s.way]![0] / 2) * Q} ${(s.y + 0.5 + WAYS[s.way]![1] / 2) * Q}) rotate(${s.way * 90})"><g class="stitch">${laced(clothAt(s.from), clothAt(s.to))}</g></g>` : seam(s.x, s.y, s.way, reaches(s)));
@@ -148,9 +156,11 @@ export const newBoardTry: StartScreen = app => {
     else { if (does === 'arm') arm = what as Arm; role = does === 'role' ? what as Role : role ?? 'damage'; pieces = laid(role, arm); chosen = null; send(); }
     meet(); choose(); draw(); (document.activeElement as HTMLElement | null)?.blur();
   });
+  tabs.addEventListener('click', e => { const to = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]')?.dataset.tab; if (!to) return; tab = Number(to); if (chosen !== null && isOff(pieces[chosen]!)) chosen = null; choose(); draw(); (document.activeElement as HTMLElement | null)?.blur(); });
   hud.append(box, knob); choose(); draw();
   return {
-    frame() { if (!met) { met = true; send(); } },
+    // What patches at the pendant do depends on its ability, where the page has several to pick.
+    frame() { if (!met) { met = true; send(); } if (power !== POWERS.now) { power = POWERS.now; if (chosen !== null && !hand) draw(); } },
     news(news) {
       if (!open) return;
       // The rules number what is on the board, in the order in which it was sent.

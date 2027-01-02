@@ -59,7 +59,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   wind_chime: () => more.elementPatch('chime'), black_cat: () => more.elementPatch('cat'), star_lantern: () => more.elementPatch('lantern'),
   candle: more.candle, storm_kite: more.stormKite, seedling: more.seedling,
   cloth_heart: charms.clothHeart, quilted_heart: charms.quiltedHeart, gem_heart: charms.gemHeart,
-  clover_heart: charms.clothHeart, firefly_heart: charms.clothHeart, dove_heart: charms.clothHeart, heavy_heart: charms.clothHeart, thorn_heart: charms.clothHeart, raven_heart: charms.clothHeart,
+  clover_heart: charms.clothHeart, firefly_heart: charms.clothHeart, dove_heart: charms.clothHeart, heavy_heart: charms.clothHeart, thorn_heart: charms.clothHeart, raven_heart: charms.clothHeart, siphon: charms.clothHeart,
   golden_thimble: materials.goldenThimble, waking_coal: materials.wakingCoal, sky_bell: materials.skyBell, living_thread: materials.livingThread, ember: materials.ember, storm_pearl: materials.stormPearl, needle: materials.needle,
   spirit_lamp: () => { const { solid, glow } = spiritLampShape(); return { solid: solid.scale(0.3, 0.3, 0.3), glow: glow.scale(0.3, 0.3, 0.3) }; },
   stone_wall: () => ({ solid: stoneWall(0).scale(0.6, 0.6, 0.6) }), lantern: () => { const { solid, glow } = logLantern(); return { solid: solid.scale(0.42, 0.42, 0.42), glow: glow.scale(0.42, 0.42, 0.42) }; },
