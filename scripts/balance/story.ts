@@ -1,6 +1,6 @@
 // "npm run balance:story": the way through the alpha, from the first imps over the Seamantis and the Wartlock to the Tollstorm, for each role and weapon that people can have by then, alone in a world of their own and as two in a world for friends.
 // Each has only patches that were on offer by then, once laid well (searched for, as in roster-make.ts) and once carelessly: any of them, anywhere. So a row that is far off the others is a choice that makes the story a wall or a walkover.
-// STEP=imps,seamantis,level2,level4,wartlock,level5,level7,tollstorm looks at some steps, WHO=alone or WHO=two, WEAPON=bloom_staff at some weapons, RUNS says how many fights, SAY=1 how much of the boss was left and what hurt them most, SKILL=average|good how well they play in homes, SEES=0.5 how much of a boss's attacks they see. GROUP=silver_shield+cloud_staff+moonsliver looks at other groups, with WHO=two. PART=0/4 does every fourth row, so that four can run at once.
+// STEP=imps,seamantis,level2,level4,wartlock,level5,level7,tollstorm looks at some steps, WHO=alone or WHO=two, WEAPON=bloom_staff at some weapons, RUNS says how many fights, SAY=1 how much of the boss was left and what hurt them most, SKILL=average|good how well they play in homes, SEES=0.5 how much of a boss's attacks they see. GROUP=silver_shield+cloud_staff+moonsliver looks at other groups, with WHO=two. SHARED=1 puts somebody alone into the harder fight of a world for friends. PART=0/4 does every fourth row, so that four can run at once.
 // Bosses: how many tries it takes, since people come back. Homes: won, seconds for a fight, health lost for each fight, and XP a minute with the rest in between and a way of 6 seconds to the next home. Computer players stand still less than people do, so compare the rows with each other.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -51,13 +51,13 @@ const many = (n: number, foe: Fight['foes'][number]) => Array.from({ length: n }
 const known = join(tmpdir(), `story-boards-${process.env.TRIES ?? 60}.json`), boards: Record<string, Row[]> = existsSync(known) ? JSON.parse(readFileSync(known, 'utf8')) : {};
 const LEAGUE = JSON.parse(readFileSync('scripts/balance/roster-boards.json', 'utf8')) as { stage: string; kind: string; rows: Row[] }[], STAGE = { 4: 'first', 5: 'energy', 7: 'silver' } as Record<number, string>;
 /** The boards of somebody with this weapon at this level: those of the league (roster.ts) where it has some, which took far longer to find, and at level 7 those of level 5 for whoever still has a wooden weapon. careless: a different one each time. */
-function rowsFor(weapon: ItemId, kit: number, careless: number | null, n = 0, fair = 0): readonly Row[] {
+function rowsFor(weapon: ItemId, kit: number, careless: number | null, n = 0, fair = 0, alone = false): readonly Row[] {
   if (!kit) return [[weapon, 2, 1, 0]];
   if (kit === 1) return [[weapon, 2, 1, 0], ['leather_boots', 5, 2, 0]];
   const league = (stage: string) => LEAGUE.filter(b => b.stage === stage && b.kind === 'proto' && b.rows[0]![0] === weapon).map(b => b.rows), made = league(STAGE[kit] ?? '');
   if (careless === null && (made.length || kit === 7)) { const all = made.length ? made : league('energy'); if (all.length) return all[n % all.length]!; }
-  const key = `${kit} ${weapon} ${careless ?? 'good'}${fair || ''}`; if (boards[key]) return boards[key]!;
-  const role = roleOf(weapon), friend = role !== 'damage' && { friend: true as const }, tier = kit < 5 ? 'grunt' as const : 'veteran' as const, tough = kit / 4;
+  const key = `${alone ? 'alone ' : ''}${kit} ${weapon} ${careless ?? 'good'}${fair || ''}`; if (boards[key]) return boards[key]!;
+  const role: Role = alone ? 'damage' : roleOf(weapon), friend = role !== 'damage' && { friend: true as const }, tier = kit < 5 ? 'grunt' as const : 'veteran' as const, tough = kit / 4;
   const find = searcher(kit, role, (careless ?? 0) + 1, new Set(), { pockets: pocketsAt(kit), patches: offered(kit), weapons: [weapon], pendant: kit < 5 ? '' : 'blue_pendant', boots: 'leather_boots' }, [{ foes: [...many(3, ['imp', tier]), ...many(2, ['cub', tier])], tough }, { foes: [['cub', 'elite']], tough, ...friend }]);
   let { rows } = find.start(weapon);
   if (careless === null) { const from = [1, 2].map(() => find.climb(find.start(weapon), Number(TRIES))).sort((a, b) => b.power - a.power)[0]!; rows = from.made.rows; } else if (fair) rows = find.climb(find.start(weapon), fair).made.rows; else for (let i = 0; i < 12; i++) rows = find.put(rows, find.pick(find.pool), true) ?? rows;
@@ -94,9 +94,9 @@ for (const [id, step] of Object.entries(STEPS)) {
   const groups = [...(WHO === 'two' ? [] : step.weapons.map(w => [w])), ...(WHO === 'alone' ? [] : process.env.GROUP ? process.env.GROUP.split(',').map(g => g.split('+') as ItemId[]) : step.pairs.map(p => [...p]))].filter(g => !WEAPON || g.some(w => WEAPON.split(',').includes(w))), homes = step.boss ? [] : homesOf(step);
   for (const group of groups) for (const how of step.kit < 2 ? ['plain'] : (process.env.HOW ?? 'good,fair,careless').split(',')) {
     if (row++ % parts !== part) continue;
-    const wears = (n: number) => group.map((w, i) => rowsFor(w, step.kit, how === 'good' || how === 'plain' ? null : n * 2 + i, n, how === 'fair' ? FAIR : 0)), name = `${id.padEnd(9)} ${group.join(' + ').padEnd(29)} ${how.padEnd(8)}`;
+    const wears = (n: number) => group.map((w, i) => rowsFor(w, step.kit, how === 'good' || how === 'plain' ? null : n * 2 + i, n, how === 'fair' ? FAIR : 0, group.length === 1)), name = `${id.padEnd(9)} ${group.join(' + ').padEnd(29)} ${how.padEnd(8)}`;
     if (step.boss) {
-      bossesFor(group.length === 1);
+      bossesFor(group.length === 1 && !process.env.SHARED);
       // Every try begins anew, with the boss at full health. Nobody goes on after MANY tries.
       const runs = Array.from({ length: Number(RUNS) }, (_, n) => {
         let tries = 0, seconds = 0; const blame: Record<string, number> = {}; let left = 0;
