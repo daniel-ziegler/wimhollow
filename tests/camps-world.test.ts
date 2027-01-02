@@ -11,6 +11,9 @@ import { hasBeaten, type LateKind } from '../src/rules/features/late';
 import { FALLS, wakesAt } from '../src/rules/features/revive';
 import { openTrail } from '../src/rules/features/guide';
 import { CAMPS, stagesOf } from '../src/rules/features/camp-grounds';
+import { oldPuzzles } from '../src/rules/features/cave-doors';
+import { DENS } from '../src/rules/features/dens';
+import { kindOf } from '../src/rules/features/kinds';
 import { CALLS } from '../src/rules/features/rally';
 import { far } from '../src/rules/numbers';
 import { GROUNDS } from '../src/rules/isles-land';
@@ -57,6 +60,19 @@ it('wakes whoever falls in a camp at its way in, where nobody is close, with a w
   // The whole way there: she falls, and a moment later she stands at the way in.
   go(adventure, ann, 'harbour', [0, 0]); hurtPlayer(adventure, ann, 9999, 0); w.run(FALLS + 500);
   expect(far(ann, onSite(CAMP_SITES.find(s => s.id === 'harbour')!, GROUNDS.harbour.begins))).toBeLessThan(5);
+}, 120_000);
+
+it('no home and no camp is where somebody at a puzzle would be noticed', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), all = oldPuzzles(adventure);
+  openTrail(adventure, 'done');
+  // From the edge of a puzzle. People stand up to 4.6 from it, at its sign.
+  const off = (at: { x: number; z: number }) => Math.min(...all.map(o => far(o, at) - Math.max(o.wide, o.deep) / 2));
+  for (const home of densOf(adventure).finish().all) expect(off(home), `${home.kind} at ${home.x}, ${home.z}`).toBeGreaterThan(home.start ? 9.9 : home.post ? 17 : DENS.puzzle - 0.1);
+  for (const site of CAMP_SITES) {
+    go(adventure, ann, site.id, GROUNDS[site.id].begins); w.run(200);
+    for (const foe of stagesOf(adventure).get(site.id)!.foesHere) expect(off(foe.home), `${foe.kind} in ${site.id}`).toBeGreaterThan(4.6 + Math.max(6.5, kindOf(foe).sight) + 2);
+    adventure.moveTo(ann, FAR.x, FAR.z); w.run(200);
+  }
 }, 120_000);
 
 it('runs a camp for several people, keeps what is beaten until night, and never doubles what stands there', () => {
