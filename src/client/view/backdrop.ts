@@ -64,12 +64,12 @@ export class Backdrop {
     const vectors = () => Array.from({ length: MOST_MOVED }, () => new THREE.Vector4()), none = this.shown.lights.lamps;
     this.stage.matrixWorldAutoUpdate = false; // and no background, for which Three.js would wipe away the earlier shares
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      glslVersion: THREE.GLSL3, uniforms: { uColor: { value: null }, uDepth: { value: null }, uFrom: { value: new THREE.Vector2() }, uCloser: { value: 0 }, uFine: { value: 1 },
+      glslVersion: THREE.GLSL3, uniforms: { uColor: { value: null }, uDepth: { value: null }, uFrom: { value: new THREE.Vector2() }, uCloser: { value: 0 }, uFine: { value: 1 }, uSlope: { value: 0 },
         uTint: SKY.uTint, uTop: SKY.uTop, uDark: SKY.uDark, uLamps: { value: none }, uLampColors: { value: none }, uLampCount: { value: 0 },
         uGone: { value: vectors() }, uGoneColors: { value: vectors() }, uCame: { value: vectors() }, uCameColors: { value: vectors() }, uMoved: { value: new THREE.Vector2() },
         uCorner: { value: new THREE.Vector3() }, uRight: { value: this.right }, uUp: { value: this.up }, uAway: { value: this.away }, uPoint: { value: 0 }, uDeep: { value: 0 } }, depthFunc: THREE.AlwaysDepth,
       vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }',
-      fragmentShader: `precision highp float; precision highp sampler2D; uniform sampler2D uColor, uDepth; uniform vec2 uFrom; uniform float uCloser, uFine; out vec4 o;
+      fragmentShader: `precision highp float; precision highp sampler2D; uniform sampler2D uColor, uDepth; uniform vec2 uFrom; uniform float uCloser, uFine, uSlope; out vec4 o;
 uniform vec4 uLamps[${MOST_LAMPS}], uLampColors[${MOST_LAMPS}], uGone[${MOST_MOVED}], uGoneColors[${MOST_MOVED}], uCame[${MOST_MOVED}], uCameColors[${MOST_MOVED}];
 uniform vec3 uTint, uTop, uCorner, uRight, uUp, uAway; uniform vec2 uMoved; uniform float uDark, uPoint, uDeep; uniform int uLampCount;
 ${FADES_GLSL}vec3 from(vec4 lamp, vec4 color, vec3 p) { vec3 d = (p - lamp.xyz)*vec3(1., .75, 1.); float f = 1. - dot(d, d)/(lamp.w*lamp.w); return f > 0. ? color.rgb*fades(f, color.w) : vec3(0.); }
@@ -86,7 +86,8 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; ivec2 n = ivec2(at), by =
   // Past the edge of the land nothing is drawn. A point right at it must not mix with that, or a dark line shows where a river meets the sea.
   if (d < 1. && max(texelFetch(uDepth, n + ivec2(by.x, 0), 0).r, max(texelFetch(uDepth, n + ivec2(0, by.y), 0).r, texelFetch(uDepth, n + by, 0).r)) >= 1.) c = texelFetch(uColor, n, 0).rgb;
   if (uMoved.x + uMoved.y > 0. && d < 1.) c = moved(c, uCorner + uRight*(gl_FragCoord.x*uPoint) + uUp*(gl_FragCoord.y*uPoint) + uAway*((d + uCloser)*uDeep));
-  o = vec4(c, 1.); gl_FragDepth = d >= 1. ? 1. : d + uCloser; }`,
+  // Its depth is that of the middle of its point, and this one lies up to half a point beside it. On the ground that is further away or closer, which was more than what lies just on the ground is above it: the ground came through rock steps in thin stripes.
+  o = vec4(c, 1.); gl_FragDepth = d >= 1. ? 1. : d + uCloser + (fract(at.y) - .5)*uSlope; }`,
     }));
     const trees = new THREE.Mesh(this.mesh.geometry, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.mesh.material.uniforms, vertexShader: this.mesh.material.vertexShader, colorWrite: false, depthWrite: false, depthTest: false, ...marks(TREE),
       fragmentShader: 'precision highp float; uniform sampler2D uColor; uniform vec2 uFrom; uniform float uFine; out vec4 o; void main() { if (texelFetch(uColor, ivec2(gl_FragCoord.xy*uFine + uFrom), 0).a > .75) discard; o = vec4(1.); }' }));
@@ -162,6 +163,7 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; ivec2 n = ivec2(at), by =
       target.scissorTest = false;
     }
     u.uColor!.value = this.shown.target.texture; u.uDepth!.value = this.shown.target.depthTexture; (u.uFrom!.value as THREE.Vector2).set(at.x, at.y); u.uCloser!.value = at.closer; u.uFine!.value = at.fine;
+    u.uSlope!.value = tall / (high * at.fine) * this.up.y / -this.away.y / (camera.far - camera.near);
     this.follow(camera, tall / high, wide, high);
     land.left(this.shown.holes);
   }
