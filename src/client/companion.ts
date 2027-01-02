@@ -120,6 +120,8 @@ const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 /** What it says before the next step when you ask, which comes once. */
 const ONCE: ReadonlySet<WimLineId> = new Set(['shrine', 'shrine.map', 'shrine.look']);
 
+/** Goals of the story with no fight at the end, see client/goals.ts. And how near its way you are when it counts as leading you, in tiles. */
+const PEACEFUL: ReadonlySet<string> = new Set(['river', 'trader', 'soup', 'soup-pot', 'soup-friend']), ON_ITS_WAY = 10;
 export class Companion {
   /** Where it is, and how high. */
   readonly at = { x: 0, y: 1.2, z: 0 };
@@ -345,13 +347,19 @@ export class Companion {
     if (quiet || !this.here || (this.words && !this.brief)) return;
     const first = !this.met.has(entered.place);
     this.met.add(entered.place); this.entered = null;
-    if (this.sends(entered.place)) return;
+    if (this.sends(entered.place, me)) return;
     let line: WimLineId = HARD[entered.place].line;
     if (!first) do line = AT_STONES[this.stones++ % AT_STONES.length]!; while (line === this.warnedWith);
     this.warnedWith = line; this.murmur(wimText(line)); this.urgent = true;
   }
-  /** It leads you in there itself, to the Mender, so it doesn't warn you of that place. */
-  private sends(place: HardId) { const { stage } = menderOf(this.game); return HARD[place].line === 'warn.glow' && (stage === 'sent' || stage === 'asked'); }
+  /** It leads you in there itself, to the Mender or along its way to somewhere peaceful, so it doesn't warn you of that place. Where a fight waits at the end it still does. */
+  private sends(place: HardId, me: Spot) {
+    const { stage } = menderOf(this.game);
+    if (HARD[place].line === 'warn.glow' && (stage === 'sent' || stage === 'asked')) return true;
+    if (!this.leading || !(this.toMarket || PEACEFUL.has(this.next.id ?? ''))) return false;
+    const { land } = this.game, { to, stop } = this.next, isIn = (s: Spot) => hardAt(land, s.x, s.z) === place || hardGround(land, s.x, s.z) === place, end = to ?? stop;
+    return (end !== null && isIn(end)) || (this.route?.steps.some(s => apart(s, me) < ON_ITS_WAY && isIn(s)) ?? false);
+  }
   private urgent = false;
   /** It is warning you at the old stones right now. That shows beside a small card too, because it would come too late after it. */
   get isWarning() { return this.words !== null && this.urgent; }
@@ -366,7 +374,7 @@ export class Companion {
     const { level } = standingOf(game), here = hardAt(game.land, me.x, me.z), speed = Math.hypot(this.pace.x, this.pace.z);
     for (const far of PACE.warns) {
       const x = me.x + this.pace.x / speed * far, z = me.z + this.pace.z / speed * far, place = hardAt(game.land, x, z);
-      const line: WimLineId | null = game.land.map.mountain && mountainOf(game.land.map).veilAt(x, z) > 0 && !mistOf(game).light.has(game.you) && mistOf(game).clearedAt === null && !game.land.beyond(me.x, me.z) ? 'warn.mist' : place && place !== here && !this.free && !this.sends(place) && ((HARD[place] as HardPlace).level ?? 0) > level ? HARD[place].line : null;
+      const line: WimLineId | null = game.land.map.mountain && mountainOf(game.land.map).veilAt(x, z) > 0 && !mistOf(game).light.has(game.you) && mistOf(game).clearedAt === null && !game.land.beyond(me.x, me.z) ? 'warn.mist' : place && place !== here && !this.free && !this.sends(place, me) && ((HARD[place] as HardPlace).level ?? 0) > level ? HARD[place].line : null;
       if (!line || warned.has(line)) continue;
       warned.add(line); this.murmur(wimText(line));
       return line;

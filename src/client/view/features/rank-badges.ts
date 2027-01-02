@@ -85,6 +85,8 @@ export function signOf(rank: number): readonly Piece[] {
   const tier = tierOf(rank);
   return tier === 'grunt' ? [] : tier === 'champion' ? [...SIGNS.champion, ...crownOf(looksOf(levelOfChampion(rank)))] : SIGNS[tier];
 }
+/** The same sign as flat shapes with their colors, from back to front, for a picture of it on something in the world. */
+export const flatsOf = (rank: number): { shape: THREE.BufferGeometry; color: number }[] => signOf(rank).flatMap(piece => [...(piece.bare ? [] : lined(piece).map(shape => ({ shape, color: INK as number }))), { shape: filled(piece), color: piece.color }]);
 const known = new Map<string, THREE.BufferGeometry>();
 /** Null for a Grunt. */
 export function badgeOf(rank: number): THREE.BufferGeometry | null {

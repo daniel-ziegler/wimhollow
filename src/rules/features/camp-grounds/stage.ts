@@ -54,8 +54,6 @@ export interface Camp {
   readonly bonus?: string;
   build(stage: OnStage): void;
 }
-/** How hard it is, from 1 to 5 stars, which hang on its horn so that people know before they go in. By the level it is meant for, and one less for the small ones that one or two people can take. */
-export const starsOf = ({ level, kind, size }: Pick<Camp, 'level' | 'kind' | 'size'>): number => (level === 5 ? 1 : level === 7 ? 2 : level === 9 ? 4 : 5) + Number(level < 9 && !(size === 'small' && kind === 'struggle'));
 /** What is over in a camp until the next night: its squads by the order they were built in, the chests that gave something, and whether all of it is. */
 export interface Beaten { readonly until: number; readonly squads: readonly number[]; readonly chests: readonly number[]; readonly done: boolean }
 export const noteOf = (id: GameIsle) => `camp:${id}`;

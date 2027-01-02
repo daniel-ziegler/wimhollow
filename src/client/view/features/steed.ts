@@ -25,7 +25,7 @@ const id = (name: string) => BONES.findIndex(b => b[0] === name), N = BONES.leng
 const SEAT = new V3(0, 1.235, -0.14), SIT = 0.235, UNIT = 0.03;
 
 /** How high someone leaps onto it and off it, in tiles, on top of the way between the ground and the seat. */
-const LEAPS_UP = 0.72, LEAPS_OFF = 0.5;
+const LEAPS_UP = 0.72, LEAPS_OFF = 0.66;
 /** How long someone falls whose mount is suddenly gone, in seconds. */
 const FALLS = 0.3;
 /** Drops of a pond. */
@@ -157,7 +157,7 @@ function build(game: Game, BODY: Body, walkers: readonly Walker[], steed: Steed,
 
   /** Whoever rides: they follow the back of the animal a moment late, lean into its turns and give with every stride. */
   const bounce = new Spring(0, 24, 0.5), nods = new Spring(0, 13, 0.55), sways = new Spring(0, 10, 0.6); let seatWas = 1.2, seatFast = 0;
-  const hand = [new V3(), new V3()], leaps = 1; let rises = false, seated = false;
+  const hand = [new V3(), new V3()]; let rises = false, seated = false;
   function ride(dt: number) {
     const me = who(); if (!me) return;
     // Called in the middle of a blow, it lifts them as they stand there, and turns them from that and not from the way they walked.
@@ -176,7 +176,7 @@ function build(game: Game, BODY: Body, walkers: readonly Walker[], steed: Steed,
     // As the back comes up it presses them together, and as it drops they are light for a moment.
     bounce.go(-push * 0.0021, dt); nods.go(r * (0.17 + 0.1 * cos(TAU * (p - 0.5))) + w * (0.02 + 0.03 * cos(TAU * 2 * (p - 0.35))) - steed.dip.x * 0.8 + nose * 0.75 + air * 0.08, dt); sways.go(-bank * 0.9 + w * 0.05 * cos(TAU * (p - 0.1)), dt);
     const up = max(-0.03, bounce.x * 0.8), give = clamp(-bounce.x * 1.1, -0.07, 0.1);
-    let sits = 1, x = seat.x, y = low + up, z = seat.z, facing = steed.facing, lean = nods.x, arms = 0.62 - r * 0.05 + 0.06 * r * cos(TAU * (p - 0.6)), out = 0.22 + 0.1 * r * cos(TAU * (p - 0.55)), drop = 0, squash = 0, tips = 0, swings = 0, tucks = 0, spins = 0;
+    let sits = 1, x = seat.x, y = low + up, z = seat.z, facing = steed.facing, lean = nods.x, arms = 0.62 - r * 0.05 + 0.06 * r * cos(TAU * (p - 0.6)), out = 0.22 + 0.1 * r * cos(TAU * (p - 0.55)), drop = 0, squash = 0, tips = 0, swings = 0, leg = 1;
     const turned = (from: number, to: number, k: number) => from + Math.atan2(sin(to - from), cos(to - from)) * k, { from, launch } = steed, ground = mode === 'down' ? footingAt(game.land.map, launch.x, launch.z) : steed.ground;
     if (mode === 'up') {
       // They leap as it comes in under them, high over its back with one leg swung wide, and land in the seat. They go to where the seat will be, and not to where it is on its run.
@@ -186,19 +186,20 @@ function build(game: Game, BODY: Body, walkers: readonly Walker[], steed: Steed,
       if (u >= 1 && !seated) { steed.dip.v = -1.25; bounce.v += 1.6; } seated = u >= 1;
       if (t <= dt * 1.5) { bounce.x = bounce.v = nods.x = nods.v = sways.x = sways.v = 0; seatFast = 0; }
     } else if (mode === 'down') {
-      // For a moment they keep going as they rode, a little up, and then down onto their feet.
-      const u = clamp(t / steed.drops), k = 1.34 * u - 0.34 * u * u; x = mix(from.x, launch.x, k); z = mix(from.z, launch.z, k); const air = sin(PI * u); y = mix(from.y, ground, u) + 4 * (LEAPS_OFF + (steed.drops - RIDE.drops) * 1.6) * u * (1 - u); facing = turned(steed.facing, from.facing, ease(u * 2.5));
-      // It pushes them off, they swing a leg over and spread their arms, and come down ready to run.
+      // The same leap as onto it, the other way around: they press into the seat, leap up and off with one leg swung wide over its back, and come down on their feet, looking where they rode.
+      const u = clamp(t / steed.drops), k = 1.34 * u - 0.34 * u * u; x = mix(from.x, launch.x, k); z = mix(from.z, launch.z, k); const air = sin(PI * u), off = (u < 0.16 ? u * u / 0.32 : u - 0.08) / 0.92, high = LEAPS_OFF + (steed.drops - RIDE.drops) * 1.6; y = mix(from.y, ground, off) + 4 * high * off * (1 - off); facing = turned(steed.facing, from.facing, ease(u * 2.5));
+      // The leg on the far side goes over. Their arms fly up, and they are ready to run as they land.
+      leg = (launch.x - from.x) * cos(steed.facing) - (launch.z - from.z) * sin(steed.facing) > 0 ? -1 : 1;
       if (t <= dt * 1.5) steed.dip.v = -1.5;
-      sits = 1 - ease(u * 2.2); lean = mix(lean, 0.06, ease(u * 1.4)) + 0.2 * sin(TAU * u) * (1 - u); arms = mix(arms, 0.5, ease(u * 3)) * (1 - ease(u * 2 - 1)) + 0.5 * air; out = mix(out, 0, ease(u * 2 - 1)) + 1.1 * air; squash = -0.06 * air; tucks = air; spins = TAU * ease(u * 1.06) * leaps;
+      sits = 1 - ease(u * 1.5); lean = mix(lean, 0.06, ease(u * 2)) + 0.3 * sin(TAU * min(u, 0.5)) - 0.12 * air; arms = mix(arms, 0, ease(u * 2)) + 1.9 * air; out = mix(out, 0, ease(u * 2)) + 0.9 * air; squash = 0.09 * (1 - ease(u / 0.14)) * ease(u / 0.05) - 0.07 * air; tips = -0.3 * air * leg; swings = sin(PI * clamp((u - 0.08) / 0.8));
       if (u >= 1) { const b = sin(PI * Math.pow(clamp((t - steed.drops) / RIDE.lands), 0.7)); y = ground; drop = 3.4 * b; squash = 0.07 * b; lean = 0.06 + 0.1 * b; out = 0; }
     }
     if (mode !== 'up') seated = false;
     const on = mode === 'on', side = sways.x * sits + tips; steed.rider.x = x; steed.rider.y = y; steed.rider.z = z; steed.rider.facing = facing;
     if (on) steed.from.y = y;
     if (steed === mine) game.carry({ x, z, facing }); me.walking = false; me.drawn = 0; me.empty = true;
-    const foot = (s: number) => [s * 4.6 * sits + (s > 0 ? 6 * swings * (1 - sits) : 0), 5.4 * sits + (s > 0 ? 6 : 2.5) * swings * (1 - sits) + (s > 0 ? 3.5 : 5) * tucks * (1 - sits), (8 + 1.4 * r * cos(TAU * (p - 0.5))) * sits + s * -2.5 * tucks * (1 - sits), s * 0.3 * sits] as const;
-    me.pose = { ...(trip ? { gone: trip.gone } : {}), afloat: true, lift: y, drop, turn: facing + spins, lean, bend: 0.07 * r * sits, twist: (0.04 * w * cos(TAU * p) + clamp(steed.turns, -2, 2) * 0.05) * sits, arms: [{ up: arms, out }, { up: arms, out }],
+    const foot = (s: number) => [s * 4.6 * sits + (s === leg ? s * 6 * swings * (1 - sits) : 0), 5.4 * sits + (s === leg ? 6 : 2.5) * swings * (1 - sits), (8 + 1.4 * r * cos(TAU * (p - 0.5))) * sits, s * 0.3 * sits] as const;
+    me.pose = { ...(trip ? { gone: trip.gone } : {}), afloat: true, lift: y, drop, turn: facing, lean, bend: 0.07 * r * sits, twist: (0.04 * w * cos(TAU * p) + clamp(steed.turns, -2, 2) * 0.05) * sits, arms: [{ up: arms, out }, { up: arms, out }],
       more: { side, x: 0, z: 0, give: give * sits + squash, head: [clamp(steed.turns, -3, 3) * 0.09 * sits, -lean * 0.7, -side * 0.6], free: { yaw: 0, elev: 0, far: 1, much: 0 }, feet: [foot(-1), foot(1)] } };
     holds += ((on || (mode === 'up' && t > COMES.seated * 0.8) ? 1 : 0) - holds) * (1 - exp(-dt * 16)); holds = max(holds, 1e-3);
     const c = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean, facing, side, 'YXZ')).setPosition(x, y, z);

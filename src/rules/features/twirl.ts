@@ -1,5 +1,5 @@
 // The Silver Greatsword takes both hands, so the right mouse button belongs to it too: whoever holds it spins around and around with it, while they walk on, and cuts everyone around them once in every turn.
-// It always takes the same time. The quicker the weapon, the more turns fit into it. It is of the second tier, see tiers.ts, and how hard and how far a turn cuts is its `special` in WEAPONS in combat.ts.
+// It begins slow and heavy, gains speed with every turn and runs out at the end. It always takes the same time. The quicker the weapon, the more turns fit into it. It is of the second tier, see tiers.ts, and how hard and how far a turn cuts is its `special` in WEAPONS in combat.ts.
 import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';
 import { clamp, round } from '../numbers';
@@ -10,11 +10,9 @@ import type { Feature } from './feature';
 import { wornBy } from './gear';
 import type { Imp } from './imps';
 
-/** wait: the cooldown, and ends: how long it takes to come to rest after the last turn, both in milliseconds. turns: how many there are without anything that makes the weapon quicker. walks: how fast they walk meanwhile. flings: how hard the last turn pushes everyone away. The sliders of ?test=feel change these. */
-export const SPIN = { wait: 8000, ends: 380, turns: 5, walks: 0.9, flings: 5 };
+/** wait: the cooldown, in milliseconds. turns: how many there are without anything that makes the weapon quicker. walks: how fast they walk meanwhile. flings: how hard the last turn pushes everyone away. runs: how much further the blade runs out after the last full turn, in radians. The sliders of ?test=feel change these. */
+export const SPIN = { wait: 8000, turns: 5, walks: 0.9, flings: 5, runs: 1.1 };
 const TURN = Math.PI * 2, blow = (): Weapon['moves'][number] => WEAPONS.frostfang.special, LAST = WEAPONS.frostfang.moves.length - 1;
-/** Between which moments of the special they turn. */
-export const spinning = () => { const { contact, time } = blow(); return { from: contact, for: time - contact - SPIN.ends }; };
 /** How many whole turns there are, and which part of its damage each cut does. Half a turn too few or too many goes into the damage, so nothing that makes the weapon quicker is ever lost. */
 export function turnsOf(quick: number): { many: number; each: number } {
   const all = SPIN.turns * quick, many = Math.max(1, Math.round(all));
@@ -22,13 +20,29 @@ export function turnsOf(quick: number): { many: number; each: number } {
 }
 /** Which way the blade points as the first turn begins, from the way they looked: drawn back beside them. */
 export const DRAWN = -2;
-/** So much of the time it takes to get up to speed. */
-const SETS_OFF = 0.1;
-/** Which way the blade points so many milliseconds into the special, counted on over all turns. It sets off softly and then goes evenly until the last turn is full. */
-export function bladeWay(ms: number, many: number): number {
-  const { from, for: long } = spinning(), t = clamp((ms - from) / long);
-  return DRAWN + TURN * many * (t < SETS_OFF ? t * t / (2 * SETS_OFF) : t - SETS_OFF / 2) / (1 - SETS_OFF / 2);
+/** The heavy blade gains speed evenly until the last turn begins, which is its fastest moment. From there nobody drives it any more, and it gets slower and slower until it lies still, a little past the last full turn. All of it takes the same time, however many turns there are.
+ * gains, runs: how far it goes in each of the two parts, in radians. up, down: how long they take. most: its highest speed, in radians for each millisecond. */
+function paceOf(many: number) {
+  const { contact, time } = blow(), last = TURN * Math.min(1, many / 2), gains = TURN * many - last, runs = last + SPIN.runs, most = (2 * gains + 3 * runs) / (time - contact);
+  return { from: contact, gains, runs, most, up: 2 * gains / most, down: 3 * runs / most };
 }
+/** Which way the blade points so many milliseconds into the special, counted on over all turns. */
+export function bladeWay(ms: number, many: number): number {
+  const { from, gains, runs, most, up, down } = paceOf(many), t = Math.max(0, ms - from);
+  return DRAWN + (t < up ? most * t * t / (2 * up) : gains + runs * (1 - (1 - clamp((t - up) / down)) ** 3));
+}
+/** How fast it is then, from 0 to 1 for its fastest moment, and how much of its running out is over. */
+export function bladeSpeed(ms: number, many: number): { speed: number; out: number } {
+  const { from, up, down } = paceOf(many), t = Math.max(0, ms - from), out = clamp((t - up) / down);
+  return { speed: t < up ? t / up : (1 - out) ** 2, out };
+}
+/** When so many turns are full, in milliseconds into the special. */
+export function fullAt(turns: number, many: number): number {
+  const { from, gains, runs, most, up, down } = paceOf(many), way = TURN * Math.max(0, turns);
+  return from + (way <= gains ? Math.sqrt(2 * up * way / most) : up + down * (1 - Math.cbrt(1 - (way - gains) / runs)));
+}
+/** From when until when it cuts: until the last turn is full. */
+export const spinning = (many: number = SPIN.turns) => { const { contact } = blow(); return { from: contact, for: fullAt(many, many) - contact }; };
 /** Whether the blade came past this way between two moments. */
 export const passes = (way: number, was: number, is: number) => Math.floor((is - way) / TURN) > Math.floor((was - way) / TURN);
 
@@ -61,7 +75,7 @@ export const twirling: Feature = {
       const over = () => { spinsIn(adventure).delete(player); };
       // A dash is the way out of it.
       if (isDown(adventure, player) || player.dashes !== spin.dashes || weaponOf(wornBy(adventure, player)) !== 'frostfang') { over(); continue; }
-      const { was, many, each, dir, met, last } = spin, { damage, stagger, push, reach = 0 } = blow(), is = bladeWay(adventure.now - spin.at, many), end = DRAWN + TURN * many;
+      const { was, many, each, dir, met, last } = spin, { damage, stagger, push, reach = 0 } = blow(), end = DRAWN + TURN * many, is = Math.min(end, bladeWay(adventure.now - spin.at, many));
       const turnOf = (way: number) => Math.floor((way - DRAWN) / TURN + 1e-6), nth = turnOf(was), closing = nth === many - 1, { most } = WEAPONS.frostfang;
       for (const struck of cleave(adventure, player, reach, (who, way) => {
         // Whoever goes around with the blade isn't cut twice in one turn.

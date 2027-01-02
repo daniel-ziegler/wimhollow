@@ -117,7 +117,7 @@ function kilt() {
 /** How far the head of the hammer is from his hand, and how high its middle is when it lies on the ground. */
 export const HAMMER = 1.95, LIES = 0.68;
 /** How much larger the bow is than its shape, and where its ends are, from his hand: up and down, and toward him. */
-export const HUGE = 1.3, BOW = 1.42, BENT = 0.4;
+export const HUGE = 1.18, BOW = 1.42, BENT = 0.24;
 /** A blade that stands on 0, along +y, with its flat sides to the front and the back. */
 function blade(long: number, wide: number, bend: number, color: number, thick = 0.035, tip = 0.86) {
   const at: number[] = [], index: number[] = [], rows = 26;
@@ -159,7 +159,7 @@ const raySpear = () => { const h = 1.35, G = [bar([0, -1.35, 0], [0, h, 0], 0.04
   return join(G); };
 /** His bow, taller than he is, whose arms are wings. Its string lies toward -x. */
 const rayBow = () => { const G: Shape[] = [knot(0.24), knot(-0.24), bar([0, -0.22, 0], [0, 0.22, 0], 0.05, 0.05, DEEP, 12), wound(-0.2, 0.2, 0.05, 4)], tip = [-BENT, BOW] as const;
-  for (const q of [-1, 1]) { const arm = [[0, 0.2], [0.1, 0.45], [0.08, 0.78], [-0.12, 1.12], [-0.34, 1.3], tip, [-0.32, 1.56], [-0.2, 1.52]].map(([x = 0, y = 0]) => [x, q * y, 0]); G.push(tube(arm, t => 0.095 * (1 - t) ** 0.5 + 0.026, RAY, 44, 14), bare(tube(arm.slice(0, 5).map(([x = 0, y = 0]) => [x, y, 0.05]), t => 0.045 * (1 - t) + 0.01, RAY2, 30, 8)));
+  for (const q of [-1, 1]) { const arm = [[0, 0.2], [0.1, 0.45], [0.1, 0.78], [-0.02, 1.12], [-0.17, 1.3], tip, [-0.17, 1.56], [-0.06, 1.53]].map(([x = 0, y = 0]) => [x, q * y, 0]); G.push(tube(arm, t => 0.095 * (1 - t) ** 0.5 + 0.026, RAY, 44, 14), bare(tube(arm.slice(0, 5).map(([x = 0, y = 0]) => [x, y, 0.05]), t => 0.045 * (1 - t) + 0.01, RAY2, 30, 8)));
     for (let i = 0; i < 6; i++) { const k = i / 5, y = 0.36 + k * 0.72, x = 0.1 - 0.12 * k * k, l = 0.72 - 0.26 * k, a = 0.25 + k * 0.85, c = Math.cos(a), n = Math.sin(a), z = (i % 2 ? -1 : 1) * 0.012;
       G.push(tube([[x - 0.02, q * y, z], [x + c * l * 0.45, q * (y + n * l * 0.4), z], [x + c * l * 0.85, q * (y + n * l * 0.95), z], [x + c * l, q * (y + n * l * 1.3), z]], t => 0.085 * Math.sin(Math.PI * Math.min(1, 0.3 + t * 0.7)) ** 0.8 + 0.004, i % 2 ? RAY3 : RAY, 22, 12)); } }
   G.push(...twice(() => relief(0.16, 12, 0.035).map(o => put(o, [0.09, 0, 0.05]))));

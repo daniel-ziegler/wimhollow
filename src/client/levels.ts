@@ -31,8 +31,9 @@ export function shrineFor(game: Game): Thing | 'unseen' | null {
   return best;
 }
 /** While you can level up: the closest shrine on this side of the bridge that you haven't used, seen or not. */
-export function openShrine(game: Game): Thing | null {
-  if (!standingOf(game).ready) return null;
+export const openShrine = (game: Game): Thing | null => (standingOf(game).ready ? nextShrine(game) : null);
+/** The same one, also before you have the XP for it. */
+export function nextShrine(game: Game): Thing | null {
   const { land, position } = game, side = land.beyond(position.x, position.z);
   let best: Thing | null = null, least = Infinity;
   for (const thing of land.things.values()) {

@@ -40,8 +40,8 @@ const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M1
 const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22.5C7 16.5 4.5 13 4.5 9.3a7.5 7.5 0 0 1 15 0c0 3.7-2.5 7.2-7.5 13.2Z"/><circle cx="12" cy="9.3" r="2.7"/></svg>';
 /** For the story, so that it stands out without its color too. */
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 1.8 3.1 6.7 7.3.9-5.4 5 1.4 7.2L12 18l-6.4 3.6L7 14.4l-5.4-5 7.3-.9Z"/></svg>';
-/** How many goals beside the story show at once, and how long a dismissed one can be taken back, in milliseconds. */
-const SIDES = 2, UNDO = 7000;
+/** How many goals show at once, the story among them and always one beside it, and how long a dismissed one can be taken back, in milliseconds. */
+const SHOWN = 2, UNDO = 7000;
 /** The world that this page plays in. Whoever follows no goal in one still does in the others. One that starts over with the page is only remembered in this tab. */
 const HERE = query.has('alone') ? location.search : `${WORLD} ${SOLO ?? FRIENDS ?? ''}`, NONE = query.has('alone') ? keptHere : kept;
 const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4.5 4.5 8.5-10"/></svg>';
@@ -314,10 +314,10 @@ export const goals: StartScreen = app => {
       let space = Math.max(0, (pushed ? 1 : LOW_ROWS) - rows.filter(kept_).length);
       for (const row of rows) if (!kept_(row) && space-- <= 0) below.add(row);
     }
-    // Elsewhere all of the story shows, and only the first few of the others.
+    // Elsewhere all of the story shows, and only the first few of the others: a patch that waits to be picked, then what the game wants to show you, such as the cook, and then the rest.
     else if (WAY !== 'pins' && game.intro) {
-      const sides = rows.filter(row => !isStory(row.goal) && row.lit === null && row.done === null);
-      let space = SIDES - sides.filter(row => row.name === lit).length;
+      const rank = ({ goal }: Row) => (goal.id === 'pick' ? 2 : goal.story ? 1 : 0), sides = rows.filter(row => !isStory(row.goal) && row.lit === null && row.done === null).toSorted((a, b) => rank(b) - rank(a));
+      let space = Math.max(1, SHOWN - rows.filter(row => isStory(row.goal) && row.done === null).length) - sides.filter(row => row.name === lit).length;
       for (const row of sides) if (row.name !== lit && space-- <= 0) below.add(row);
     }
     // In a fight one is enough there: the boss they're fighting, or else the story. What was just reached or is new still shows.

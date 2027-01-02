@@ -17,6 +17,7 @@ import { side, type StartScreen } from './screen';
 import './isles.css';
 import { sliderLine } from './feel-knobs';
 import { othersSlider, restSlider } from './others-try';
+import { hardMarks } from '../hard-marks';
 import { numbersTry } from './source-try';
 
 const HERE = TRY.includes('show=camps'), ENTRY = 'camp-', TICK_MS = 100;
@@ -51,7 +52,8 @@ export const isles: StartScreen = app => {
   const tell = () => {
     const camp = CAMPS[now], gets = [...(Object.entries(camp.gives) as [ItemId, number][]).map(([item, n]) => `${n} × ${ITEMS[item].name}`), ...(camp.rare && !camp.bonus?.includes('rare find') ? ['a rare find'] : [])].join(', ');
     name.textContent = `${IN_ORDER.indexOf(now) + 1}. ${camp.name} (${camp.size})`; line.textContent = camp.line;
-    kind.replaceChildren(make('b', '', `${IN_ORDER.indexOf(now) + 1}. ${camp.name}`), document.createElement('br'), camp.idea, document.createElement('br'), `${KINDS[camp.kind]} Everyone wears gear for level ${camp.level}.`);
+    const hard = make('div'); hard.innerHTML = hardMarks(now);
+    kind.replaceChildren(make('b', '', `${IN_ORDER.indexOf(now) + 1}. ${camp.name}`), hard, camp.idea, document.createElement('br'), `${KINDS[camp.kind]} Everyone wears gear for level ${camp.level}.`);
     facts.replaceChildren(make('b', '', 'For '), `${camp.people[0]!.toLowerCase()}${camp.people.slice(1)}`, document.createElement('br'), make('b', '', 'Everyone gets '), gets || 'what they dare to go for', ...(camp.bonus ? [document.createElement('br'), camp.bonus] : []));
     for (const [id, b] of picks) b.setAttribute('aria-pressed', String(id === now));
   };
