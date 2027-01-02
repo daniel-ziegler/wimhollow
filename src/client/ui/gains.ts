@@ -1,5 +1,6 @@
 // Everything that a patchwork gives right now, for whoever shows it: each piece of gear with its numbers, what adds up, the chains and the tags.
 // Every `from` is a place in board.pieces, so that a page can light up where something comes from.
+import { TOUCH } from '../../rules/patch-touch';
 import { tagsShown } from '../tags-shown';
 import { buildFrom } from '../../rules/features/build';
 import { TWICE } from '../../rules/features/way-numbers';
@@ -108,6 +109,6 @@ export function gainsOf(board: Board): Gains {
     draws: does.flows.flatMap(f => (f.draws ? [{ from: f.to, name: nameOf(f.to), costs: f.draws }] : [])),
     stats,
     chains: chainsOn(board, does),
-    tags: TAG_IDS.filter(tag => tagsShown() && tags[tag].count).map(tag => { const { count, from, much } = tags[tag]; return { tag, name: TAG_NAMES[tag], count, next: TAG_STEPS.find(s => s > count) ?? null, from: [...from], steps: TAG_STEPS.map(at => ({ at, on: count >= at, text: bonusText(tag, at, much), lines: bonusLines(tag, at, much) })) }; }),
+    tags: TAG_IDS.filter(tag => !TOUCH.on && tagsShown() && tags[tag].count).map(tag => { const { count, from, much } = tags[tag]; return { tag, name: TAG_NAMES[tag], count, next: TAG_STEPS.find(s => s > count) ?? null, from: [...from], steps: TAG_STEPS.map(at => ({ at, on: count >= at, text: bonusText(tag, at, much), lines: bonusLines(tag, at, much) })) }; }),
   };
 }

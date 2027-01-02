@@ -364,6 +364,16 @@ With the newer gear (`SPIRIT.on`), every hit puts a stack of each of its element
 
 **How strong a patchwork is** (`client/ui/strength.ts`, `features/strength-card.ts`) stands over its sums: damage a second, toughness, healing. While a piece is moved it shows what that gains or loses. They are estimates for a plain fight. `npm run balance:strength` compares them with simulated fights, so run it after a change to what patches do.
 
+## Patches help everything they touch, on trial
+
+`/?test=rest&item=touch-board` in the lab (`&touch` on any page of `/?test=`) has one rule in place of arrows, backs, likes, turning and the limit for each weapon. Nothing of it is in the game itself.
+
+- **What each patch gives** each kind of gear is `GIFTS` in `rules/patch-touch.ts`, with its few words. `useTouch` puts that into `PIECES`, and `work` in `rules/patchwork.ts` does the rest under `TOUCH.on`. Gifts for boots and pendants are often a moment: the next combo after a dash or after Shift.
+- **Chains** go off by all gear that they touch and set off other patches of a chain beside them, each once. They cost no energy, only what people press themselves does.
+- **Hot Coal** gives all gear around it a lot and stops patches that touch it, for builds with few patches. **Hearts** of all kinds count for each other.
+- **The Healing Wisp** (`features/healing-wisp.ts`) takes the place of the Healing Light there. `useWisp()` turns it on without the rest.
+- **The Damage number** (`played` in `client/ui/strength.ts`) counts dashes, Shift and chains there. `CHECK=1 npm run balance:touch` compares it with fights, `AUDIT=1` says what each patch is worth with one, two or three pieces of gear, and `CLIMB=1` searches the best boards and how many different ones are about as good.
+
 ## The three paths, on trial
 
 In the lab, `/?test=rest&item=ladder-supporter` (also `ladder-fighter`, `ladder-protector`) plays the first ten levels with only three cards at each: the next step for supporter, damage and tank. Which patches, in which order, is `LADDERS` in `rules/patch-ladders.ts`. The page itself is `features/ladders.ts` in the rules and in `client/ui`. None of them is an element. There, Honey Drop, Garden Gnome, Candle and Bird Bath help friends within 6 tiles (`near` in `rules/patchwork.ts`, `features/near.ts`). Nothing of it is in the normal game.
