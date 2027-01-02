@@ -125,6 +125,11 @@
 /* The patches, with Undo and Redo above them in every layout. */
 .patchwork .pieces { grid-area: tray; display: flex; flex-direction: column; gap: .3rem; }
 .patchwork .tray { flex: 1; min-width: 0; min-height: 0; overflow: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); grid-auto-rows: max-content; align-content: start; gap: .55rem; padding: .3rem; }
+/* Beside the board, the cards over the patches can be taller than the window. Then all of it scrolls, and the patches keep some room. */
+@container pane (min-aspect-ratio: 6/5) {
+  .patchwork .pieces { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; }
+  .patchwork .tray { min-height: min(11rem, 50cqh); }
+}
 .patchwork .tray > p { grid-column: 1 / -1; color: var(--t3); }
 .patchwork .tray > .extra { order: -1; margin: 0 0 .2rem; font-size: .85rem; line-height: 1.3; }
 #hud #bag .patchwork .tray button { position: relative; display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .4rem .2rem .45rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--scrap); color: var(--paper); font: 800 .8rem/1.1 Nunito, ui-rounded, system-ui, sans-serif; cursor: grab; touch-action: pan-y; }
