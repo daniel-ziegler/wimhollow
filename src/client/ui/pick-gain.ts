@@ -24,7 +24,7 @@ function* gaining(weapon: ItemId, patch: ItemId): Generator<void, string> {
     yield;
   }
   const more = Math.round((best.damage / plain.damage - 1) * 100), takes = Math.round(best.takes - plain.takes), heals = Math.round((best.heals - plain.heals) * 10) / 10;
-  const text = more > 0 ? `+${more}% damage with your ${ITEMS[weapon].name}` : heals > 0 ? `+${heals} healing a second with your ${ITEMS[weapon].name}` : takes > 0 ? `+${takes} toughness` : '';
+  const text = more > 0 ? `+${more}% damage with your ${ITEMS[weapon].name}` : heals > 0 ? `+${heals} healing a second with your ${ITEMS[weapon].name}` : takes > 0 ? `you can take ${takes} more damage` : '';
   known.set(idOf(weapon, patch), text);
   return text;
 }

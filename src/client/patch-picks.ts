@@ -35,7 +35,7 @@ export function leftToDo(game: Game): string {
 }
 export function pickGoals(game: Game): Goal[] {
   const news = all.get(game);
-  if (!news || news.waits) return [];
+  if (!news) return [];
   const { pick, earned } = news, { have, needs, ready, top } = towardLevel(game);
   if (pick) return [{ text: `${top ? 'Solve' : 'Level up or solve'} a puzzle for your ${ITEMS[pick].name}`, names: { [ITEMS[pick].name]: pick }, ...(!ready && !top && { count: `${have}/${needs}` }), done: false, id: `pick-${pick}`, aside: true, reached: () => all.get(game)?.took.includes(pick) === true, places: () => [] }];
   if (!canPick(game)) return [];
