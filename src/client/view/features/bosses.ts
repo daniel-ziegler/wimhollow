@@ -993,9 +993,10 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         const share = 1 - Math.exp(-seconds * (last ? 16 : 12)), more = Math.min(0.3, (now - heard) / 1000) * quicker; s.x += (shade.x - s.x) * share; s.z += (shade.z - s.z) * share; s.facing += nearest(shade.facing - s.facing) * share;
         s.age = shade.age + more; s.swing = shade.swing < 0 ? -1 : shade.swing + more; s.hurt += seconds;
         s.health = shade.health; s.full = shade.full; s.weapon = shade.weapon; s.move = shade.move; s.dash = shade.dash; s.speed += (far(s, was) / Math.max(0.001, seconds) - s.speed) * (1 - Math.exp(-seconds * 12));
+        // In the last fight a clone has a red edge and no ring: at night the ring was brighter than the one at your own feet, so people took the clone for themselves.
+        if (last) continue;
         const rise = Math.min(1, s.age / 0.5);
         feet.push(matrix(s.x, 0.07, s.z, 0, rise * (1 + 0.06 * Math.sin(now * 0.006))));
-        if (last) continue;
         // It gets up from the ground, and winds up before it strikes.
         const wind = s.swing < 0 ? 0 : s.swing < lands ? -Math.min(1, s.swing / (lands * 0.8)) * 0.75 : Math.max(0, 1 - (s.swing - lands) / 0.3) * 0.95, squash = Math.max(0, 1 - s.hurt / 0.2) * 0.18;
         stood.push(matrix(s.x, Math.sin(now * 0.004) * 0.03, s.z, s.facing + wind, [1.12 + squash, Math.max(0.03, rise) * 1.12 * (1 - squash), 1.12 + squash], s.swing >= 0 && s.swing < lands ? -0.12 * Math.min(1, s.swing / lands) : 0));
