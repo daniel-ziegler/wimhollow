@@ -6,6 +6,7 @@ import { ADVENTURES, LANDS, WORLDS, type LandName, type WorldName } from '../rul
 import type { WorldMap } from '../rules/map';
 import { isThingKind, type Thing } from '../rules/things';
 import type { AdventureSave } from './adventure-save';
+import { keepBegun } from './begun';
 import { Room, type Kept } from './room';
 import type { Database } from './save';
 import type { WildSave } from './wild-save';
@@ -34,9 +35,24 @@ export function makeNewWorld(name: WorldName, map: WorldMap = LANDS[WORLDS[name]
 /** Whether nothing was ever saved here. */
 export const isNew = (db: Database) => db.run("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('wild_land', 'adventure_things', 'players')").length === 0;
 
+const fits = (made: NewWorld, name: WorldName) => { if (made.land !== WORLDS[name] || made.testing !== ADVENTURES[name]?.testing || made.things.some(t => !isThingKind(t.kind))) throw new Error('This file is of another world'); };
+/** Whether new worlds on the server keep it together in a few rows. Off until a version that reads them (begun.ts) is online everywhere: code from before would find such a world half empty, so only then can a later version be taken back safely. */
+export const TOGETHER_IN_ROWS = false;
+/** The same as beginWith in about ten rows instead of 9,000. */
+export function beginTogether(made: NewWorld, name: WorldName, db: Database, wild: WildSave, adventure: AdventureSave) {
+  fits(made, name);
+  const { felled, cleared, things, notes, recipes } = made;
+  let kept = false;
+  db.together(() => {
+    kept = keepBegun(db, { felled, cleared, things, notes });
+    if (kept) for (const recipe of recipes) adventure.recipe(recipe as Parameters<AdventureSave['recipe']>[0]);
+  });
+  if (!kept) { beginWith(made, name, db, wild, adventure); return; }
+  wild.begins(); adventure.begins();
+}
 /** Writes it into a save that has nothing yet. The world then starts from there like one that slept. */
 export function beginWith(made: NewWorld, name: WorldName, db: Pick<Database, 'together'>, wild: Kept<WildSave>, adventure: Kept<AdventureSave>) {
-  if (made.land !== WORLDS[name] || made.testing !== ADVENTURES[name]?.testing || made.things.some(t => !isThingKind(t.kind))) throw new Error('This file is of another world');
+  fits(made, name);
   db.together(() => {
     for (const id of made.felled) wild.fell(id);
     wild.clear(made.cleared);

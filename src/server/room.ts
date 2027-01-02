@@ -18,8 +18,8 @@ import type { Together } from '../client/allies/together';
 import type { WildSave } from './wild-save';
 import { fine } from '../rules/numbers';
 
-/** What a save can do, whoever keeps it: a database here, the browser for a world of one's own (client/solo/keep.ts). */
-export type Kept<T> = { [K in keyof T]: T[K] };
+/** What a save can do, whoever keeps it: a database here, the browser for a world of one's own (client/solo/keep.ts). `begins` is only for the database (begun.ts). */
+export type Kept<T> = { [K in keyof T as K extends 'begins' ? never : K]: T[K] };
 
 export interface Connection {
   send(text: string): void;
