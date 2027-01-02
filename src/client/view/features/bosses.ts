@@ -615,7 +615,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           break;
         }
         case 'gone': if (news && news.act !== 'beaten' && news.act !== 'home') burst('dust', news.x, 0.5, news.z, 26, 3, 2); clear(); break;
-        case 'mark': marks.add(m.id, m.mark, m.lands, m.turns, m.look, slices % 2 ? -1 : 1); break;
+        case 'mark': marks.add(m.id, m.mark, m.lands, m.turns, m.look, slices % 2 ? -1 : 1, kind === 'knightshift' ? 'radiance' : null); break;
         case 'off': marks.off(m.ids); break;
         // It shows when the fist or blade gets there, which is a moment after the server decided.
         case 'hit': blows.push({ m, at: performance.now() + fight.untilContact(m.by, performance.now()) }); break;
@@ -855,7 +855,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
 
       const blades: THREE.Matrix4[] = [];
       // An arrow comes down out of the sky, sticks, and fades.
-      const coming = (kind === 'knightshift' && news?.act === 'rains' ? [...marks.lands.values()] : []).filter(l => l.off < 0 && l.lands - l.age < 0.2).map(l => ({ x: l.mesh.position.x, z: l.mesh.position.z, y: (l.lands - l.age) / 0.2 * 9, size: 1 }));
+      const coming = (kind === 'knightshift' && news?.act === 'rains' ? [...marks.powers.all.values()] : []).filter(l => l.off < 0 && l.lands - l.age < 0.2).map(l => ({ x: l.group.position.x, z: l.group.position.z, y: (l.lands - l.age) / 0.2 * 9, size: 1 }));
       for (let i = falling.length - 1; i >= 0; i--) if ((falling[i]!.age += seconds) > 0.6) falling.splice(i, 1);
       for (const b of [...coming, ...falling.map(f => ({ x: f.x, z: f.z, y: 0, size: 1 - over(f.age, 0.3, 0.6) }))]) blades.push(matrix(b.x, b.y, b.z, 0.8, [1.5 * b.size, 1.5, 1.5 * b.size]));
       place('fallen', fallenShape, blades, true);
