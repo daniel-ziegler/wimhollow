@@ -12,4 +12,4 @@ body:has(#bag:not([hidden])) #powers-try { visibility: hidden; }
   #powers-try.open { z-index: 30; left: .5rem; right: .5rem; bottom: 9.5rem; max-width: none; padding: .7rem; border-radius: 1rem; background: #1d1830f0; } #powers-try.open b { min-width: 100%; } #powers-try.open button { min-height: 2.5rem; }
 }
 /* On the page of the maps the goals stand at the right, so it goes to the top in the middle. */
-:where(:root:not(.by-touch)) #powers-try.beside-maps { top: 0.8rem; right: auto; left: 50%; transform: translateX(-50%); }
+@media (min-aspect-ratio: 1/1) { #powers-try.beside-maps { top: 0.8rem; right: auto; left: 50%; transform: translateX(-50%); } }
