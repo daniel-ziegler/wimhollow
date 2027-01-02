@@ -42,7 +42,7 @@ import { alongThrow, endOf } from '../rules/features/kinds/thrown';
 import { wideAt } from '../rules/features/cloud-staff';
 import { meansFull, snapsTo, STAFF } from '../rules/features/healing';
 import { elementsOf } from './elements';
-import { ringComes } from './pack/flying-slash';
+import { ringComes } from './pack/ring-comes';
 import type { Element } from './pack/look';
 import { Behind } from './behind';
 import { blowOn, isThere, leadOf, showsAt } from './blow-sync';
