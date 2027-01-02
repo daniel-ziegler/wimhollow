@@ -51,7 +51,7 @@ import { GROUNDS, isIsle, onIsle, type IsleId } from '../rules/isles-land';
 import { tryNight } from '../rules/features/night-try';
 import { tryRaid } from '../rules/features/raid-try';
 import { beginStage, fallsAt, FIRST_STAGE, isStage } from '../rules/features/stages';
-import { Situation } from '../rules/features/situation';
+import { Situation, trainAs } from '../rules/features/situation';
 import { giveLight } from '../rules/features/mist';
 import { giveMoonPiece } from '../rules/features/market';
 import { DOOR, fromMarket } from './market-place';
@@ -67,7 +67,7 @@ import type { WorldMap } from '../rules/map';
 import type { NewWorld } from '../server/new-world';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { replace, respot } from '../rules/features/patchwork';
-import { useLadders } from '../rules/patch-ladders';
+import { useTouch } from '../rules/patch-touch';
 import { isPlacesOn } from '../rules/patch-places';
 import { isSpotsOn } from '../rules/patch-spots';
 import { askedOf, beLevel, fightBetween, isWay, keepTryingBetween, layWay, prepareBetween } from '../rules/features/between-try';
@@ -101,7 +101,8 @@ const NIGHT = TRY.includes('show=night');
 /** Which stage of the game it begins at, for ?stages. null: the game as it is. */
 /** The three paths through the first patches, on trial (rules/patch-ladders.ts). */
 const LADDERS = TEST !== null && query.has('ladders');
-if (LADDERS) useLadders();
+/** Patches help everything they touch, on trial (rules/patch-touch.ts). */
+if (LADDERS || TEST !== null && query.has('touch')) useTouch();
 const HUNT = TRY.includes('show=hunt'), FROM = HUNT ? HUNT_STAGE : TRY.includes('show=maps') ? 'shrine' : isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
 /** The camps on islands of their own, and the one that it begins at. */
 const CAMPS = TRY.includes('show=camps'), FIRST_CAMP = [/isle=(\w+)/.exec(TRY)?.[1]].find(isIsle) ?? IN_ORDER[0]!;
@@ -194,6 +195,7 @@ export class Alone {
       this.behind = 3000;
       beginStage(adventure, this.you, FROM, ms => { for (let t = 0; t < ms; t += STEP_MS) { this.behind = Math.max(0, this.behind - STEP_MS); this.world.step(STEP_MS); adventure.step(); } }, PUZZLE);
       if (at) adventure.moveTo(this.you, at.x, at.z);
+      trainAs(adventure, this.you, query);
       // With friends from the computer everyone has the gear of the lab in place of what the stage gave them (ui/features/stage-allies.ts). It is all there before the page shows, and nothing of it is announced.
       const group = STAGE === null ? null : groupOf(query.get('party'));
       if (group) {

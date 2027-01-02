@@ -101,17 +101,21 @@ const ASIDE = [0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI];
 /** A little less than the reach, so that you can still take a step before the server hears of it. */
 const REACH = USE_REACH - 0.05;
 
+/** A canoe lies well out on the water, so the river can be within reach and its place not. The server refuses it from so far, and nobody could get in from there. */
+const TO_BOAT = USE_REACH + 0.5;
+const canoeWords = ({ land }: Game, me: Spot, pointed: Spot) => (!canoeSpot(land, pointed.x, pointed.z) ? 'It only goes on the river' : land.map.wild!.shore(me.x, me.z) < 0.9 ? 'Too far out here. Try further along the bank' : 'Walk closer to the water');
+
 /** Toward a point on the ground, but never further than you reach. */
 export function ghostAt(game: Game, item: ItemId, { x, z }: Spot): Ghost {
   const me = at(game), far = Math.hypot(x - me.x, z - me.z), k = far > REACH ? REACH / far : 1, to = { x: me.x + (x - me.x) * k, z: me.z + (z - me.z) * k };
   const turned = canRotate(item) && { way: isRow(item) ? rowAngle(rowWays(me, to, wayOf(item))[0]!) : wayOf(item) * Math.PI / 4 };
   if (game.position.story) return { item, ...to, ...turned, allowed: false, wish: to, why: 'it needs the ground' };
-  const { ghost } = placing, last = ghost?.item === item && ghost.allowed && Math.hypot(ghost.x - me.x, ghost.z - me.z) < USE_REACH + 0.3 ? ghost : null, goes = PLACES[item]?.(game, to.x, to.z, last);
+  const { ghost } = placing, last = ghost?.item === item && ghost.allowed && Math.hypot(ghost.x - me.x, ghost.z - me.z) < USE_REACH + 0.3 ? ghost : null, place = PLACES[item]?.(game, to.x, to.z, last), goes = item === 'canoe' && place && Math.hypot(place.x - me.x, place.z - me.z) > TO_BOAT ? null : place;
   // Nobody plants through a wall.
   const shut = goes && needsPlanter(item, game.gear) && !game.land.reaches(game.position, goes), spot = shut ? null : goes;
   const planter = shut ? 'a wall is in between' : !spot && needsPlanter(item, game.gear) ? whyNotHere(game.land, to.x, to.z, item) : null;
   const lacks = !spot && item === 'storage_chest' ? lacksForRoom(game.land, placeFor('storage_chest', to.x, to.z)) : null;
-  return { item, ...turned, ...(spot ?? to), allowed: Boolean(spot), ...(lacks && { says: onlyInRooms(lacks) }), wish: to, ...(spot && item === 'cooking_fire' && { grows: hasRoom(game.land, spot, STATION.length) }), ...(planter && { why: planter }), ...(!spot && STANDS.includes(item) && { why: whyNotStand(game.land, peopleIn(game), to.x, to.z, item === 'cooking_fire' || item === 'lantern' || item === 'spirit_lamp' ? item : 'workbench') }) };
+  return { item, ...turned, ...(spot ?? to), allowed: Boolean(spot), ...(lacks && { says: onlyInRooms(lacks) }), ...(!spot && item === 'canoe' && { says: canoeWords(game, me, { x, z }) }), wish: to, ...(spot && item === 'cooking_fire' && { grows: hasRoom(game.land, spot, STATION.length) }), ...(planter && { why: planter }), ...(!spot && STANDS.includes(item) && { why: whyNotStand(game.land, peopleIn(game), to.x, to.z, item === 'cooking_fire' || item === 'lantern' || item === 'spirit_lamp' ? item : 'workbench') }) };
 }
 /** In front of you, or beside you when there is no room. */
 export function ghostAhead(game: Game, item: ItemId): Ghost {

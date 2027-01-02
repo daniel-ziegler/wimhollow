@@ -96,6 +96,8 @@ export interface Screen {
   offer?(): Offer | null;
   /** Return true to keep the person from walking, such as while they are knocked out. A window that they can walk with says 'roams' or 'near', see ui/walks.ts. */
   still?(): Still;
+  /** How many tiles you are from the place of its open window, for 'near'. The window fades with it while you walk. */
+  strays?(): number | null;
   /** How fast you may walk right now, from 0 to 1. Leave it out for full speed. */
   pace?(): number;
   /** Runs for every step you take or could take, unless something keeps you still. Return the step to take instead, or the same one. */

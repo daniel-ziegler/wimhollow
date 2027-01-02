@@ -18,7 +18,7 @@ import { thinkWith } from './claude';
 import { FriendsSave, fingerprint, randomBytes } from './friends-save';
 import { Health, HEALTH_PATH } from './health';
 import type { Env } from './index';
-import { landFile, readLand } from './land-file';
+import { landFile, LandFile, readLand } from './land-file';
 import { goesOn, moveLand } from './move-land';
 import { beginWith, isNew, newWorldFile, type NewWorld } from './new-world';
 import { Beat } from './beat';
@@ -100,7 +100,9 @@ export class WorldHost extends DurableObject<Env> {
   private async fetchLands(name: WorldName) {
     const saved = this.db.run("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'wild_land'").length ? this.db.run('SELECT name FROM wild_land')[0]?.name : undefined;
     const begins = ADVENTURES[name] && isNew(this.db) ? this.fetchNew(name) : undefined;
-    await Promise.all([begins, ...[...new Set(isLandName(saved) ? [goesOn(saved, WORLDS[name]), saved] : [WORLDS[name]])].map(land => this.fetchLand(land))]);
+    // One after the other, because two lands on their way at once take more memory than there is.
+    for (const land of new Set(isLandName(saved) ? [goesOn(saved, WORLDS[name]), saved] : [WORLDS[name]])) await this.fetchLand(land);
+    await begins;
   }
   /** What the build made ahead for a new world (new-world.ts). Without it the world works it out by itself, which takes several seconds. */
   private async fetchNew(name: WorldName) {
@@ -122,11 +124,12 @@ export class WorldHost extends DurableObject<Env> {
       if (file.status === 404) { await file.body?.cancel(); return; }
       if (!file.ok || !file.body) throw new Error(`Status ${file.status}`);
       this.health.took('landAnswered', Date.now() - from);
-      const bytes = await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      const coming = new LandFile();
+      for await (const piece of file.body.pipeThrough(new DecompressionStream('gzip'))) coming.take(piece as Uint8Array);
       const unpacked = Date.now();
       this.health.took('landUnpacked', unpacked - from);
       // Another world may have been quicker.
-      const land = sharedLands.get(name) ?? readLand(name, new Uint8Array(bytes));
+      const land = sharedLands.get(name) ?? readLand(name, coming);
       if (name === WORLDS[HOME]) sharedLands.set(name, land);
       this.lands.set(name, land);
       await clockGoesOn();

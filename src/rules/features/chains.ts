@@ -1,6 +1,7 @@
 // Chains of patches: something in a fight sets off a patch, and that one sets off the next, one after another along the arrows. Only in worlds with gear.
 // What starts a chain and what each patch in it does are parts that combine freely (ChainPart in patchwork.ts). Which patch points at which is in `chains` of work(), and this file runs them.
 // Nothing goes on forever: one chain reaches each patch once, each that does something costs energy, and nothing here counts as using a piece or as a blow of a main hand.
+import { TOUCH, WISP } from '../patch-touch';
 import type { Adventure, Note } from '../adventure';
 import { STEP_MS, WALK_SPEED } from '../config';
 import { lacksQuiver, type ItemId, type WearSlot } from '../items';
@@ -109,7 +110,8 @@ function go(adventure: Adventure, { player, id, boost, met, links, back, left, b
   const { item, does, much, next, fronts } = link, power = (much + boost) * levelPower(link.might);
   // Too little spirit energy, and the chain ends here.
   if (does === 'casts' && !canCast(adventure, player, link.spell!, enemiesNear(adventure, player, CHAIN.sees).length > 0)) return;
-  const costs = does === 'uses' || does === 'bursts' || does === 'echoes' || does === 'casts';
+  // On trial, only what people press themselves costs energy.
+  const costs = !TOUCH.on && !(WISP.on && link.spell === 'heals') && (does === 'uses' || does === 'bursts' || does === 'echoes' || does === 'casts');
   if (costs && !spend(adventure, player, COSTS[does], true)) return;
   acted(adventure, player, id);
   if (does === 'stores') {
@@ -135,7 +137,9 @@ function go(adventure: Adventure, { player, id, boost, met, links, back, left, b
 function begin(adventure: Adventure, player: Player, which: (link: Link) => boolean, back: WearSlot | null = null, left?: { x: number; z: number }, blow: number | null = null) {
   const { chains } = buildOf(adventure, player);
   if (!chains.length || isDown(adventure, player)) return;
-  for (const link of chains) if (which(link)) worldOf(adventure).sparks.push({ at: adventure.now, player, id: link.from, boost: 0, met: new Set(), links: chains, back, left, blow });
+  // On trial, all that gear sets off is one chain: each patch goes off once, also where two touch the gear and each other.
+  const all = new Set<number>();
+  for (const link of chains) if (which(link)) worldOf(adventure).sparks.push({ at: adventure.now, player, id: link.from, boost: 0, met: TOUCH.on ? all : new Set(), links: chains, back, left, blow });
 }
 
 USED.push((adventure, player, slot, left) => { begin(adventure, player, l => l.back === slot, slot, left); });

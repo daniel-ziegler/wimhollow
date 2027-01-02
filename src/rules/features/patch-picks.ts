@@ -57,19 +57,16 @@ export function earned(adventure: Adventure, player: Player): boolean {
   tell(adventure, player);
   return came;
 }
-/** Whether `bringFor` would bring someone this basic patch now. */
-export function canBring(adventure: Adventure, player: Player, patch: ItemId): boolean {
-  const mine = WAYS.has(adventure) ? mineOf(adventure, player) : null, wants = pickOf(patch);
-  return !!mine && !!wants && levelOf(adventure, player) >= wants.from && !hasIt(adventure, player, mine, patch);
-}
-/** Brings someone a patch along with something else that they chose. It takes the place of one that they have earned, if there is one. */
+/** Whether somebody gets patches this way at all. */
+export const bringsPatches = (adventure: Adventure, player: Player): boolean => WAYS.has(adventure) && mineOf(adventure, player) !== null;
+/** Brings someone a patch along with something else that they chose, also one that nobody picks here, or one more of what they have. It takes the place of one that they have earned, if there is one. What they were working toward stays. */
 export function bringFor(adventure: Adventure, player: Player, patch: ItemId) {
-  const mine = canBring(adventure, player, patch) ? mineOf(adventure, player) : null;
+  const mine = WAYS.has(adventure) ? mineOf(adventure, player) : null;
   if (!mine) return;
-  const { pick } = mine;
-  mine.pick = patch; mine.earned = Math.max(1, mine.earned); bring(adventure, player, mine);
-  // What they were working toward stays.
-  if (pick && pick !== patch) { mine.pick = pick; keep(adventure, player, mine); }
+  mine.earned = Math.max(0, mine.earned - 1); mine.took.push(patch); if (mine.pick === patch) mine.pick = null;
+  keep(adventure, player, mine);
+  adventure.give(player, { [patch]: 1 }); adventure.news('bag', { got: patch }, player);
+  if (isRecipeId(patch)) adventure.learnFor(player, patch);
   tell(adventure, player);
 }
 function tell(adventure: Adventure, player: Player) {

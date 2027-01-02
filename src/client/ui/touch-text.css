@@ -1,0 +1,8 @@
+/* One line for each kind of gear (touch-text.ts). Pale: it isn't touched here. */
+#hud :is(.touches, .touches-all), #tip :is(.touches, .touches-all) { margin: .12rem 0; }
+.touches b { color: #2f6b3c; }
+.touches.costs, .touches.costs b { color: #a81d17; }
+.touches.waits { opacity: .5; }
+.touches.waits b { color: inherit; }
+.patchwork .now > .touches b { color: #b9efc0; }
+.patchwork .now > .touches.costs, .patchwork .now > .touches.costs b { color: #ffb3a8; }
