@@ -2,10 +2,12 @@
 import { PLAYS_FORGET_PATH } from '../rules/plays';
 import { kept } from './ui/pane';
 
-const KEY = 'plays', LEFT = 'plays-forget';
+/** AGREED: which wording of the text they said yes to. The second, of 2 January 2027, also has where XP comes from, what they lose to and whether friends are near. */
+const KEY = 'plays', LEFT = 'plays-forget', AGREED = 'plays-agreed', NEWEST = 2;
 const read = () => { const who = kept.read<string>(KEY); return typeof who === 'string' ? who : null; };
 export const newNumber = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
-let who = read(), forgetting = false;
+const readAll = () => Number(kept.read<number>(AGREED) ?? 0) >= NEWEST;
+let who = read(), all = readAll(), forgetting = false;
 
 export const consent = {
   /** The random number that everything goes under, or null without a yes. */
@@ -18,11 +20,15 @@ export const consent = {
     if (who) kept.write(LEFT, [...left(), who]);
     who = yes ? newNumber() : null;
     kept.write(KEY, who);
+    consent.all = yes;
     const through = consent.changed?.() ?? Promise.resolve();
     if (!yes) void through.then(forget);
   },
+  /** Whether their yes covers the newest wording. Whoever said it earlier is asked again (ui/agree-more.ts), and until then only what they agreed to is written down. */
+  get all() { return who !== null && all; },
+  set all(yes: boolean) { all = yes; kept.write(AGREED, yes ? NEWEST : 0); },
 };
-const left = () => { const all = kept.read<string[]>(LEFT); return Array.isArray(all) ? all : []; };
+const left = () => { const gone = kept.read<string[]>(LEFT); return Array.isArray(gone) ? gone : []; };
 /** Asks the server to delete what was sent. Without a connection it asks again the next time the game opens. */
 export async function forget() {
   if (forgetting) return;
@@ -36,4 +42,4 @@ export async function forget() {
   } catch { /* offline */ } finally { forgetting = false; }
 }
 // The answer counts for every tab of this browser at once.
-window.addEventListener('storage', event => { if (event.key === `wimhollow-${KEY}` || event.key === null) { who = read(); void consent.changed?.(); } });
+window.addEventListener('storage', event => { if (event.key === `wimhollow-${KEY}` || event.key === null) { who = read(); void consent.changed?.(); } if (event.key === `wimhollow-${AGREED}` || event.key === null) all = readAll(); });

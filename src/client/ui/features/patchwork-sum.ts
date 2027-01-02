@@ -2,6 +2,8 @@
 // numbers without a piece, what patches change about elements, the elements with their steps, and what the fight sets off. Each thing stands in one of the two. An element without a bonus yet stands last.
 // They get the board as it is and as it would be, so while a patch is moved, everything that changes is marked and numbers show what they were.
 // data-from and data-to are places in board.pieces: patchwork.ts lights up those when someone points at a line.
+import { TOUCH } from '../../../rules/patch-touch';
+import { momentsAt } from '../touch-text';
 import { spotsIn } from '../../../rules/patch-spots';
 import { ITEMS, type ItemId, type WearSlot } from '../../../rules/items';
 import { rightOf } from '../../../rules/clicks';
@@ -100,8 +102,8 @@ export function sumCards(before: Gains, after: Gains, board: Board, does: Workin
     const shown = results.map(f => factText(f, was?.facts.find(b => b.sort === f.sort), moving && !!was, partsOf(after.stats.filter(s => s.to === slot && RESULTS[f.sort]!.includes(s.sort)).flatMap(s => s.parts), from)));
     const more = statsFor(slot, from).filter(({ stat }) => !inThem.has(stat.sort)).map(s => s.html);
     const draws = slot === 'pendant' && after.draws.length ? `<p class="draws"><span>${STATS.energy} per use</span>${after.draws.map(d => `<span class="gain" data-from="${d.from}"><i>${picture(board.pieces[d.from]!.item, false, true)}</i><b>${d.costs}</b></span>`).join('')}</p>` : '';
-    return `<div class="worn" style="--slot:${SLOT_COLORS[slot]}" data-to="${from}" data-from="${fromOf(core?.added.map(a => a.from) ?? [])}"><i>${picture(item, false, true)}</i><div><h3>${ITEMS[item].name}${core && !spotsIn(item) ? `<small>${core.used}/${core.links} patches</small>` : ''}</h3>
-      <p>${shift ? '' : `<span>${abilityOf(item)}</span>`}${shown.join('')}${more.join('')}</p>${price ? buttonText(shift ? abilityOf(item) : WHENS.right, price, moving && was ? priceOf(was.core) : null, partsOf(waits, from)) : ''}${draws}${addsText(lines, from)}${after.chains.filter(c => c.by === slot).map(chainText).join('')}</div></div>`;
+    return `<div class="worn" style="--slot:${SLOT_COLORS[slot]}" data-to="${from}" data-from="${fromOf(core?.added.map(a => a.from) ?? [])}"><i>${picture(item, false, true)}</i><div><h3>${ITEMS[item].name}${core && !spotsIn(item) && !TOUCH.on ? `<small>${core.used}/${core.links} patches</small>` : ''}</h3>
+      <p>${shift ? '' : `<span>${abilityOf(item)}</span>`}${shown.join('')}${more.join('')}</p>${price ? buttonText(shift ? abilityOf(item) : WHENS.right, price, moving && was ? priceOf(was.core) : null, partsOf(waits, from)) : ''}${draws}${from === null ? '' : momentsAt(board, from, does)}${addsText(lines, from)}${after.chains.filter(c => c.by === slot).map(chainText).join('')}</div></div>`;
   }).join('');
 
   // For everything: what is no piece's own, the elements, and what the fight sets off.

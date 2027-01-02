@@ -3,7 +3,8 @@
 // The figure still moves and hides its own parts as before. They stay in the scene, and only say where they are. Those that never move by themselves leave it.
 import * as THREE from 'three';
 import { finished } from './ahead';
-import { fill, MOST_PARTS, paintForParts, shadow } from './ink';
+import { bridgeHigh } from './decks';
+import { fill, MOST_PARTS, paintForParts, shadow, shadowOnBridge } from './ink';
 import { keepSmall, madeLater } from './kept';
 import { simpler } from './simpler';
 
@@ -214,6 +215,12 @@ export class Fused extends THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial
       if (this.any) this.geometry = shapeOf(this.whole, shows);
     }
     this.visible = this.on && this.any;
+    // The floor of a bridge is marked like the soil around trunks, which the usual shadow leaves out. What goes by far below, such as a canoe, isn't on it.
+    const falls = paintForParts(shadow), onBridge = paintForParts(shadowOnBridge);
+    if (this.visible && (this.material === falls || this.material === onBridge)) {
+      const at = this.matrixWorld.elements, high = bridgeHigh(at[12]!, at[14]!);
+      this.material = (high > 0.02 && at[13]! > high / 2 ? onBridge : falls)!;
+    }
   }
   override onBeforeRender = () => { this.material.uniforms.uParts!.value = this.places.all; this.material.uniformsNeedUpdate = true; };
 }

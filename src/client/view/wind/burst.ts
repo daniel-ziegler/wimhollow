@@ -11,7 +11,7 @@ import type { RibbonPoint, RingOf } from './wind';
 
 /** A burst from here. element: what goes along in it, such as leaves or ice. body: who does it, whose color the air takes and some of whose wool or petals fly along. Either or both. It has gone `far` tiles at the moment `ends`, and what it carries sails on. dir and half: which way it goes and how far to each side of that, in radians, and all around if left out.
  * by: whoever does it, if the air stays around them while they move. inward: a breath instead, from `far` to `from`. air and things: how much air there is to see and how much it carries, 1 for most, and 0 for none. high: how high it begins. tint: the color of its air, if that isn't the element's. One that goes all around already has a ring at its front, so draw no others: two or three inside each other look like a target. */
-export interface BurstOf { element?: Element; body?: Foe; x: number; z: number; far: number; at: number; ends: number; from?: number; dir?: number; half?: number; by?: { x: number; z: number }; inward?: true; air?: number; things?: number; high?: number; tint?: Tint }
+export interface BurstOf { /** Carried in place of what the body and the element are made of. */ colors?: readonly number[]; element?: Element; body?: Foe; x: number; z: number; far: number; at: number; ends: number; from?: number; dir?: number; half?: number; by?: { x: number; z: number }; inward?: true; air?: number; things?: number; high?: number; tint?: Tint }
 
 /** All numbers of a burst that aren't the element's. Lengths are in tiles. */
 const BURST = {
@@ -37,8 +37,8 @@ export const tinted = (air: readonly [light: number, shade: number]): Tint => { 
 const airOf = ({ element, body }: BurstOf): Tint => { if (body) return tintOfBody(body, element); if (!element || element === 'wind') return tinted(CLEAR); const { wears, air } = POWERS[element]; return tinted(wears?.wisps?.air ?? air ?? CLEAR); };
 interface Load { things: readonly Light[]; many: number; drift: readonly [x: number, y: number, z: number]; sinks: number }
 const EARTH: Load = { things: [], many: 1, drift: [0.2, 0, 0.1], sinks: 1.2 };
-function loadOf({ element, body }: BurstOf): Load {
-  const own = element ? POWERS[element].wears ?? EARTH : EARTH; if (!body) return own;
+function loadOf({ element, body, colors }: BurstOf): Load {
+  const own = element ? POWERS[element].wears ?? EARTH : EARTH; if (colors) return { ...own, things: [{ part: 1, size: 0.1, shape: [0.8, 1], colors }] }; if (!body) return own;
   return { ...own, things: [...own.things, { part: 4, size: 0.1, shape: [0.8, 1], colors: BODIES[body].colors }] };
 }
 

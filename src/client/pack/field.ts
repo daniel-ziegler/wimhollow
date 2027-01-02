@@ -7,7 +7,7 @@ import { ALL, LOOK, type Stuff } from './look';
 import { fewer, small } from '../others';
 
 const MOST = 2600, LIGHTS = 10;
-export const KINDS: Stuff[] = [...ALL, 'shield'];
+export const KINDS: Stuff[] = [...ALL, 'shield', 'pollen'];
 interface Motion { rate: number; life: readonly [number, number]; size: readonly [number, number]; heat: number; rise: number; swirl: number; core: number; /** How fast the noise in it moves. */ pace: number; ember: number }
 /** How puffs of each element behave. The first line is LOOK in view/fire.ts. */
 const MOTION: Record<Stuff, Motion> = {
@@ -19,6 +19,7 @@ const MOTION: Record<Stuff, Motion> = {
   radiance: { rate: 150, life: [0.3, 0.7], size: [0.16, 0.27], heat: 0.34, rise: 4.5, swirl: 1.2, core: 0.3, pace: 0.6, ember: 2.5 },
   life: { rate: 120, life: [0.35, 0.8], size: [0.14, 0.24], heat: 0.34, rise: 3, swirl: 2.4, core: 0.28, pace: 0.6, ember: 2 },
   shield: { rate: 120, life: [0.2, 0.5], size: [0.14, 0.24], heat: 0.34, rise: 2, swirl: 1.5, core: 0.28, pace: 0.8, ember: -5 },
+  pollen: { rate: 120, life: [0.3, 0.65], size: [0.18, 0.3], heat: 0.36, rise: 3.4, swirl: 4.2, core: 0.28, pace: 0.8, ember: -1 },
 };
 
 export const NOISE = /* glsl */`${COMMON}

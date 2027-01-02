@@ -44,10 +44,19 @@ export const priceOf = (ware: Ware, bag: Readonly<Items>): Items | null => (WARE
 const NEAR = 6;
 /** Where it stands, measured from where people step out of a canoe: to their left on the screen, clear of the canoes that lie there. */
 const ASIDE = { x: -3.1, z: 3 } as const;
+/** How far from the sea it stands at least, in tiles, so that no wave runs over its feet. */
+const DRY = 2.2;
 /** Null on lands whose river doesn't end at a beach. */
 export function traderSpot({ wild }: Pick<WorldMap, 'wild'>): Spot | null {
-  const out = wild?.river?.ride?.out;
-  return out ? { x: out[0] + ASIDE.x, z: out[1] + ASIDE.z } : null;
+  const out = wild?.river?.ride?.out, sea = wild?.coast;
+  if (!out) return null;
+  const at = { x: out[0] + ASIDE.x, z: out[1] + ASIDE.z };
+  // The sand isn't as wide on every land: where the sea reaches that place, it stands further up the beach.
+  for (let i = 0; sea && i < 24 && sea.land(at.x, at.z) < DRY; i++) {
+    const dx = sea.land(at.x + 0.5, at.z) - sea.land(at.x - 0.5, at.z), dz = sea.land(at.x, at.z + 0.5) - sea.land(at.x, at.z - 0.5), steep = Math.hypot(dx, dz) || 1;
+    at.x += dx / steep * 0.25; at.z += dz / steep * 0.25;
+  }
+  return at;
 }
 
 /** Whether this person is close enough to trade, and Ondalo talks to them yet. */

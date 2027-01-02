@@ -17,6 +17,7 @@ import { SKY } from '../../view/sky';
 import { inCave } from '../../old-puzzles';
 import { showing } from '../showing';
 import { isVictory } from '../victory';
+import { hands } from '../../hands';
 import type { App, StartScreen } from './screen';
 import { fillBubble, overWim } from './wim-bubble';
 
@@ -121,6 +122,8 @@ export const wim: StartScreen = (app: App) => {
       const words = isQuiet() || !mine.here || document.querySelector('#going-home:not([hidden])') ? null : mine.line, key = words ? JSON.stringify(words) : null;
       if (key !== shown) { shown = key; if (words) fillBubble(bubble, words); else app.pin(bubble, null); }
       bubble.classList.toggle('fades', mine.fades);
+      // While something is being placed, a click through the bubble places it there.
+      bubble.style.pointerEvents = app.aimed && !hands.touch ? 'none' : '';
       if (words) overWim(app, bubble, { x: mine.at.x + mine.drift.x, y: mine.at.y + OVER, z: mine.at.z + mine.drift.z }, keepClear(game));
     },
     offer: () => (canTalk() ? { word: 'Talk', name: 'Wim', far: LAST, through: true, at: { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, use: talk, ...(mine.words && { sign: bubble }) } : null),

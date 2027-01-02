@@ -1,4 +1,5 @@
 // The Seamantis: an orchid mantis who sews. Petals for a skirt, a pincushion for a hat, and one big pair of scissors for both arms. In tiles, looking along +z.
+import { WINE } from './midnight';
 import * as THREE from 'three';
 import { slump, type Crown } from './boss-stunned';
 import type { BladeEnd } from './blade-trail';
@@ -98,12 +99,12 @@ const LEGS = ([[-1, 0.24], [1, 0.24], [-1, -0.3], [1, -0.3]] as const).map(([s, 
 let shapes: { [K in 'skirt' | 'torso' | 'head' | 'collar' | 'tapeA' | 'tapeB' | 'thigh' | 'shin' | 'upper' | 'fore' | 'left' | 'right' | 'wing' | 'hindwing']: THREE.BufferGeometry } | null = null;
 const make = () => shapes ??= { skirt: skirt(), torso: torso(), head: head(), collar: collar(), tapeA: tape(0.95), tapeB: tape(0.62), thigh: thigh(), shin: shin(), upper: upper(), fore: fore(), left: half(-1), right: half(1), wing: wing(3.1, 0.85, PINK, CREAM), hindwing: wing(2.3, 0.75, DEEP, PALE) };
 
-/** How she can look. `last`: as the final boss, in the colors of Shadow, black over violet to light pink, larger and with much larger scissors. `shadow`: her own shadow, cut loose, in the colors of the shadows that she cuts from people. */
+/** How she can look. `last`: as the final boss, in her own kind of Shadow (midnight.ts), black over wine to rose, larger and with much larger scissors. `shadow`: her own shadow, cut loose, in the colors of the shadows that she cuts from people. */
 export type MantisLook = 'usual' | 'last' | 'shadow';
 /** What each color of hers turns into. The pins, the thread and her eyes stay as they are. */
 const DYES: Record<Exclude<MantisLook, 'usual'>, ReadonlyMap<number, number>> = {
-  last: new Map([[CREAM, 0xe9dcf7], [SHADED, 0x7a2bb4], [PALE, 0x5b2a8c], [PINK, 0x321650], [DEEP, 0x1f0f38], [STEEL, 0x4b3a78], [STEEL_DARK, 0x281b48], [TAPE, 0xc46bff], [0x9a6b2e, 0x3c1762], [corals[2], 0x1f0f38], [0xfff3e2, 0xc46bff], [golds[1], 0xd78fee], [golds[2], 0xd78fee], [0xb32a35, 0x7a2bb4]]),
-  shadow: new Map([[CREAM, 0x6c4fb0], [SHADED, 0x6c4fb0], [PALE, 0x7d5fc2], [PINK, 0x5b419b], [DEEP, 0x4a3585], [STEEL, 0xd9c4ff], [STEEL_DARK, 0xb79bf0], [TAPE, 0xd9c4ff], [0x9a6b2e, 0xb79bf0], [corals[2], 0x4a3585], [0xfff3e2, 0xd9c4ff], [golds[1], 0xb79bf0], [golds[2], 0xb79bf0], [THREAD, 0xb79bf0], [0xb32a35, 0x6c4fb0], [woods[1], 0x4a3585], [woods[3], 0x5b419b], [MARK, 0xffffff]]),
+  last: new Map([[CREAM, WINE.pale], [SHADED, WINE.main], [PALE, 0x84203f], [PINK, WINE.deep], [DEEP, WINE.night], [STEEL, 0x6a2c42], [STEEL_DARK, 0x3a1526], [TAPE, WINE.rose], [0x9a6b2e, WINE.deep], [corals[2], WINE.night], [0xfff3e2, WINE.rose], [golds[1], WINE.rose], [golds[2], WINE.rose], [0xb32a35, WINE.light]]),
+  shadow: new Map([[CREAM, WINE.main], [SHADED, WINE.main], [PALE, 0xb03450], [PINK, 0x84203f], [DEEP, WINE.dark], [STEEL, WINE.pale], [STEEL_DARK, WINE.rose], [TAPE, WINE.pale], [0x9a6b2e, WINE.rose], [corals[2], WINE.dark], [0xfff3e2, WINE.pale], [golds[1], WINE.rose], [golds[2], WINE.rose], [THREAD, WINE.rose], [0xb32a35, WINE.main], [woods[1], WINE.dark], [woods[3], 0x84203f], [MARK, 0xffffff]]),
 };
 /** How much larger than usual, and how much larger still her scissors are. */
 const GROWN: Record<MantisLook, readonly [number, number]> = { usual: [1, 1], last: [1.3, 1.3], shadow: [1.3, 1.3] };
