@@ -17,6 +17,7 @@ import { SHUT } from '../../rules/features/kinds/thistlurk';
 import { isNetted } from '../../rules/features/nets';
 import { isAway, isThrown, THROWS, type Thrown } from '../../rules/features/shield';
 import { GHOST } from '../../rules/features/nightglass-shield';
+import { PACES, paceNow } from '../../rules/features/paces';
 import { isThere, sentBy, whereIs } from '../../rules/features/sent';
 import { canSpend } from '../../rules/features/spirit';
 import { SUPPORTERS } from '../../rules/features/tending';
@@ -89,6 +90,8 @@ const wants = (gap: number) => (Math.min(12, gap) + Math.max(0, gap - 12) * 0.4)
 export class Ally {
   private seq = 0;
   private readonly sees = new Map<string, { at: number; edge: number }>();
+  /** How fast they walk just now, 1 for as fast as ever: less while they attack, as for people. */
+  private pace = 1;
   private dash = 0; private dashWay = 0; private flitsAt = 0;
   private aims: Foe | null = null; private aimsAt = 0;
   private heals: Player | null = null; private healsAt = 0;
@@ -123,6 +126,7 @@ export class Ally {
       this.dash = this.dash < DASH.steps.length ? this.dash + 1 : 0;
       return;
     }
+    this.pace = this.held ? PACES.charging : paceNow(adventure, me);
     const weapon = weaponOf(wornBy(adventure, me)), coming = this.noticed(scene), target = this.pickTarget(scene, fighting), leash = this.leashed(scene), goal = leash ?? this.goalFor(scene, target, weapon);
     // Out of a tentacle with a dash, once that carries them far enough or the Huffball can't follow.
     if (leash && me.charge >= 1 && !isNetted(adventure, me) && this.mayTear(scene)) { this.dash = 1; this.dashWay = wayFrom(me, leash); return this.step(scene); }
@@ -136,7 +140,9 @@ export class Ally {
     const look = this.facing(target, weapon);
     if (way !== null) way += now < this.asideUntil ? this.aside : 0;
     this.minds(scene, way !== null && !isNetted(adventure, me));
-    if (way !== null) world.receive(me, ++this.seq, [{ dx: Math.sin(way), dz: Math.cos(way) }], look ?? way); else if (look !== null) world.look(me, look);
+    if (way !== null) world.receive(me, ++this.seq, [{ dx: Math.sin(way) * this.pace, dz: Math.cos(way) * this.pace }], look ?? way); else if (look !== null) world.look(me, look);
+    // Whoever walks out of the way of something lets go of the button, because an attack would slow them down.
+    if (way !== null && plain.stays > 0 && !isNetted(adventure, me)) { if (this.role === 'healer' && weapon === 'bloom_staff' && this.on) { this.on = 0; FEATURES.healing.ask!(adventure, me, { stop: true }); } return; }
     this.act(scene, target, weapon, plain.hurts > 0);
   }
 
@@ -177,8 +183,8 @@ export class Ally {
   }
 
   /** The best way to go, or null to stand still. hurts: how much of what they saw would hit them all the same. dashes: with a dash in front. */
-  private choose(scene: Scene, goal: Spot, coming: readonly (Threat & { edge: number })[], fighting: readonly Foe[], dashes: boolean): { way: number | null; hurts: number } {
-    const { adventure: { land }, now, up, heard } = scene, me = this.player, ranged = this.role !== 'tank' && WEAPONS[weaponOf(wornBy(scene.adventure, me))].reach > 4, pace = SPEED * me.stride * 0.95;
+  private choose(scene: Scene, goal: Spot, coming: readonly (Threat & { edge: number })[], fighting: readonly Foe[], dashes: boolean): { way: number | null; hurts: number; stays: number } {
+    const { adventure: { land }, now, up, heard } = scene, me = this.player, ranged = this.role !== 'tank' && WEAPONS[weaponOf(wornBy(scene.adventure, me))].reach > 4, pace = SPEED * me.stride * 0.95 * this.pace;
     // Only what is near in place and time counts, so that they go on until they have to move.
     const { early } = this.play, near = coming.filter(t => { const out = outside(t, me); return out < 7.5 && (t.lands - now < 260 + early + Math.max(0, -out) / SPEED || t.mark.shape === 'ring'); });
     const rings = heard.rings, lob = toadOf(scene.adventure)?.lob ?? null;
@@ -207,7 +213,7 @@ export class Ally {
     let best = dashes ? { way: null as number | null, hurts: Infinity, cost: Infinity } : { way: null as number | null, ...rate(0, 0) };
     // Not for a hand's breadth, or they would never stand still.
     if (!dashes) best.cost -= goal === me ? 0.3 : 0.05;
-    const toGoal = wayFrom(me, goal);
+    const stays = best.hurts, toGoal = wayFrom(me, goal);
     for (let i = 0; i < WAYS; i++) {
       const way = toGoal + i / WAYS * Math.PI * 2;
       let walked = 0;
@@ -222,7 +228,7 @@ export class Ally {
         if (!near.length && !dashes && long > 1) break;
       }
     }
-    return best;
+    return { ...best, stays };
   }
 
   private pickTarget(scene: Scene, fighting: readonly Foe[]): Foe | null {

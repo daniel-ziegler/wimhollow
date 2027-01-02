@@ -174,12 +174,12 @@ function build(game: Game, BODY: Body, walkers: readonly Walker[], steed: Steed,
       sits = 1 - ease(u * 1.5); lean = mix(lean, 0.06, ease(u * 1.4)); arms *= 1 - ease(u * 1.6); out = mix(out, 0, ease(u * 2 - 1)) + 0.5 * sin(PI * u);
       if (u >= 1) { const b = sin(PI * Math.pow(clamp((t - steed.drops) / RIDE.lands), 0.7)); y = ground; drop = 3.4 * b; squash = 0.07 * b; lean = 0.06 + 0.1 * b; out = 0; }
     }
-    const on = mode === 'on', side = on ? sways.x : bank * sits; steed.rider.x = x; steed.rider.y = y; steed.rider.z = z; steed.rider.facing = facing;
+    const on = mode === 'on', side = sways.x * sits; steed.rider.x = x; steed.rider.y = y; steed.rider.z = z; steed.rider.facing = facing;
     if (on) steed.from.y = y;
     if (steed === mine) game.carry({ x, z, facing }); me.walking = false; me.drawn = 0; me.empty = true;
     const foot = (s: number) => [s * 4.6 * sits, 5.4 * sits, (8 + 1.4 * r * cos(TAU * (p - 0.5))) * sits, s * 0.3 * sits] as const;
-    me.pose = { ...(trip ? { gone: trip.gone } : {}), afloat: true, lift: y, drop, turn: facing, lean, bend: 0.07 * r * sits, twist: on ? 0.04 * w * cos(TAU * p) + clamp(steed.turns, -2, 2) * 0.05 : 0, arms: [{ up: arms, out }, { up: arms, out }],
-      more: { side, x: 0, z: 0, give: give * (on ? 1 : 0) + squash, head: [on ? clamp(steed.turns, -3, 3) * 0.09 : 0, -lean * 0.7, -side * 0.6], free: { yaw: 0, elev: 0, far: 1, much: 0 }, feet: [foot(-1), foot(1)] } };
+    me.pose = { ...(trip ? { gone: trip.gone } : {}), afloat: true, lift: y, drop, turn: facing, lean, bend: 0.07 * r * sits, twist: (0.04 * w * cos(TAU * p) + clamp(steed.turns, -2, 2) * 0.05) * sits, arms: [{ up: arms, out }, { up: arms, out }],
+      more: { side, x: 0, z: 0, give: give * sits + squash, head: [clamp(steed.turns, -3, 3) * 0.09 * sits, -lean * 0.7, -side * 0.6], free: { yaw: 0, elev: 0, far: 1, much: 0 }, feet: [foot(-1), foot(1)] } };
     holds += ((on || (mode === 'up' && t > RIDE.rises * 0.4) ? 1 : 0) - holds) * (1 - exp(-dt * 16)); holds = max(holds, 1e-3);
     const c = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean, facing, side, 'YXZ')).setPosition(x, y, z);
     hand.forEach((h, i) => { const a = -(1.75 - out * 0.25) * arms, Y = -9 * (1 + out * 0.4), Z = 3.4; h.set((i ? 1 : -1) * 5.4 * UNIT, (21 + Y * cos(a) - Z * sin(a)) * UNIT, (0.8 + Y * sin(a) + Z * cos(a)) * UNIT).applyMatrix4(c); });
