@@ -1,6 +1,7 @@
 // The patchwork board: how its pieces look, where they may lie, and what they do for each other. It is a page of the bag in worlds with gear.
 // Nothing here changes anything, so the browser and the server always agree. features/patchwork.ts keeps everyone's board, and features/build.ts
 // turns what lies on it into numbers for the fight.
+import { VERBS } from './element-verbs';
 import { imbued as imbuedBy, STRENGTHENED, type Bend } from './elementals';
 import { COSTS, SPIRIT } from './spirit';
 import { rightWait } from './clicks';
@@ -553,13 +554,13 @@ export function work(board: Board, wired = false): Working {
   if (wired) return workOut(board, true);
   const known = worked.get(board);
   // While a board is being put together, pieces are still added to it.
-  if (known && known.pieces === board.pieces.length && known.spaces === board.spaces.length && known.spots === SPOTS.on && known.places === PLACES.on) return known.is;
+  if (known && known.pieces === board.pieces.length && known.spaces === board.spaces.length && known.spots === SPOTS.on && known.places === PLACES.on && known.verbs === VERBS.on) return known.is;
   const is = workOut(board, false);
-  worked.set(board, { pieces: board.pieces.length, spaces: board.spaces.length, spots: SPOTS.on, places: PLACES.on, is });
+  worked.set(board, { pieces: board.pieces.length, spaces: board.spaces.length, spots: SPOTS.on, places: PLACES.on, verbs: VERBS.on, is });
   return is;
 }
 /** What was worked out already. One step of a dragged patch asks this about the same few boards a dozen times. */
-const worked = new WeakMap<Board, { pieces: number; spaces: number; spots: SpotsOn; places: PlacesOn; is: Working }>();
+const worked = new WeakMap<Board, { pieces: number; spaces: number; spots: SpotsOn; places: PlacesOn; verbs: boolean; is: Working }>();
 function workOut(board: Board, wired: boolean): Working {
   const first = workWith(board, new Set(), wired), idle = new Set(board.pieces.flatMap((_, id) => (idles(board, id, first) ? [id] : [])));
   return idle.size ? workWith(board, idle, wired) : first;
@@ -757,7 +758,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     // Healing has no use for anything but Life.
     const sums = [...new Set(from.map(g => g.element))].filter(e => spell !== 'heals' || e === 'life').map(element => ({ element, much: from.reduce((n, g) => n + (g.element === element ? g.much : 0), 0), own: had.includes(element) }));
     sums.sort((a, b) => Number(b.own) - Number(a.own) || b.much - a.much);
-    let room = SPIRIT.on ? (infos[to]!.takes ?? ELEMENTS.each) - had.length : Infinity, level = 0;
+    let room = SPIRIT.on ? (infos[to]!.takes ?? (VERBS.on && core ? VERBS.each : ELEMENTS.each)) - had.length : Infinity, level = 0;
     const takes = sums.filter(({ own }) => own || room-- > 0);
     for (const { element, much, own } of takes) {
       const now = Math.min(ELEMENTS.most, much + (own ? 1 : 0)), by = from.filter(g => g.element === element);

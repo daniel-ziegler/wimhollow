@@ -41,6 +41,8 @@ export const LANDMARK_RADIUS = {
   stormpillar: 0.85, stormdoor: 0.6, stormdooropen: 0,
   /** What shows that thistle cubs live around here, see countries.ts. */
   clawtree: 0.45, burrow: 1.05, pawprints: 0,
+  /** And the signs of every other people. */
+  honeystump: 0.5, netline: 0.2, capcurl: 0, barkshield: 0.35, bootprints: 0, paving: 0, bamboo: 0.5, bamboobits: 0, woolpost: 0.25, molehill: 0.6,
   /** The Frozen Five in their blocks of ice, see features/camp-grounds/frozen.ts. */
   icewolf: 0.95, icemole: 0.95, icehorn: 0.95, icebark: 1, icelarge: 1.2, icebroken: 0,
   /** The winch of the Sunken Chest: a ring of rope on the ground, and the pool that the chest comes up from, in four steps. */

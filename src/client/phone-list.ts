@@ -10,7 +10,6 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
   'pandragon': 'Look at it from all sides: the green spikes grow out of its scales, a mohawk runs from its forehead into them, and it has small tufts on its chest, flanks and tail.',
   'knightshift': 'Watch how he draws back and swings, how his weapons glow only while they are fast, and how his hair and beard flow. The tabs at the left choose his weapon and stage.',
   'damage-sources': 'Fight with the big shield button. Do you notice all your damage now? Tap the camp’s name at the left for “As before”, to compare.',
-  'spots': 'Tap Menus and drag a Mosquito to the notch at the end of your sword. See how it plugs in, and whether the small flames and leaves read well.',
   'bolt-elements': 'Press the round button with your weapon near the enemies, or hold it for 3 seconds. Then pick Shadow and Wind in the tabs at the left.',
   'three-backpacks': 'Walk to Ondalo, tap the button over him and look at the three backpacks at the top.',
   'name-tags': 'Walk around your friends and read their names, then fight with the big sword button. Then tap the round menu button at the top left and turn off “Names over friends”.',
@@ -32,7 +31,7 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
 };
 
 /** What matters most on a phone, beside what does everywhere (`FIRST`). */
-const FIRST_HERE: readonly string[] = ['spots', 'last-maps', 'screen-inventory'];
+const FIRST_HERE: readonly string[] = ['last-maps', 'screen-inventory'];
 
 export type Kind = 'mobile' | 'desktop';
 const KEEPS = 'wimhollow-list-for';

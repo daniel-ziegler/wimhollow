@@ -6,6 +6,7 @@
 import { listsKnown } from './ahead';
 import type { Coast } from './coast';
 import type { River } from './brook';
+import type { People } from './countries';
 import type { Deck } from './decks';
 import type { Drop } from './divided-land';
 import { seeded, type Scenery, type Tile, type WorldMap } from './map';
@@ -47,8 +48,10 @@ export interface Wild {
   area?(x: number, z: number): number;
   /** The area that the ground looks like, for drawing only: the lab's islands lie in none. */
   homes?(x: number, z: number): number;
-  /** How much of a people's own country this is, from 0 to 1, see countries.ts. */
+  /** How much of a people's homeland this is, from 0 to 1, see countries.ts. */
   country?(x: number, z: number): number;
+  /** Whose it is there, or the closest one. */
+  people?(x: number, z: number): People | null;
   /** Tiles from here to the edge of that area. */
   deep?(x: number, z: number): number;
   /** Bridges and stones that people walk on over water. */

@@ -98,6 +98,11 @@ export const isThrows = (id: string | null | undefined): id is ThrowsId => !!id 
 /** Whole boards to try with one click, for patches that work in ways the four places between gear can't show. The gear is part of them. */
 const SEWN = {
   ...THROWS,
+  /** One and the same tank's board with other elements in it (/?test=element-verbs). */
+  verbs_both: { name: 'Your tank with both', pieces: [['acorn_shield', 3, 2, 3], ['leather_boots', 5, 3, 3], ['blue_pendant', 4, 1, 0], ['grasshopper', 2, 2, 0], ['turtle', 3, 4, 3], ['firecracker', 4, 2, 0], ['echo_shell', 5, 2, 3], ['wind_patch', 4, 3, 0], ['fire_patch', 2, 3, 0], ['bluebell', 0, 0, 0], ['cloth_heart', 1, 0, 0]] },
+  verbs_fire: { name: 'Only Fire', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_fire', 4, 2, 0]] },
+  verbs_wind: { name: 'Only Wind', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_wind', 1, 2, 0]] },
+  verbs_sword: { name: 'A sword with both', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['greater_wind', 1, 2, 0], ['greater_fire', 4, 2, 0]] },
   suns: { name: 'Suns on patches', pieces: [['moonsliver', 4, 4, 2], ['yellow_pendant', 4, 3, 0], ['leather_boots', 2, 0, 2], ['fire_patch', 5, 6, 2], ['ladybird', 5, 5, 2], ['sun_button', 5, 4, 1], ['mosquito', 3, 4, 0], ['sun_button', 5, 3, 1], ['sunflower', 6, 5, 1]] },
   /** For the places on weapons where patches connect (/?test=spots): two patches are on the sword, and its third place waits for one. */
   loops: { name: 'Places for patches', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 0, 0, 0], ['leather_boots', 5, 0, 0], ['ladybird', 2, 4, 0], ['mosquito', 4, 4, 2], ['fire_patch', 4, 2, 0]], room: [[2, 2], [2, 3], [4, 3], [3, 5], [3, 1]] },
@@ -248,6 +253,8 @@ export const POT_BOARDS = ['pot_sword', 'pot_staff', 'pot_boots', 'pot_none'] as
 export const RUN_BOARDS = ['runs_all', 'runs_two', 'runs_little', 'runs_rush', 'runs_none'] as const satisfies readonly (keyof typeof SEWN)[];
 /** What only these boards bring, since no other page has patches on trial. */
 const RUN_PATCHES: Items = { fire_patch: 2, greater_fire: 1, wind_patch: 2, greater_wind: 1, spirit_bolt: 2, firecracker: 2 };
+/** Those for elements that work on each other. */
+export const VERB_BOARDS = ['verbs_sword', 'verbs_fire', 'verbs_wind', 'verbs_both'] as const satisfies readonly (keyof typeof SEWN)[];
 /** Those for where patches lie. */
 export const PLACE_BOARDS = ['likes_first', 'likes_hearts', 'likes_fights', 'likes_helps', 'likes_damage', 'likes_tank'] as const satisfies readonly (keyof typeof SEWN)[];
 /** Those for the Daisy Chain. */

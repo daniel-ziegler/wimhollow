@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { BOX_VERTEX, type FlameBox } from '../view/flame-box';
 import { ADDS, ANY_HEAT, between, Flames, lightFrom, MOST_LIGHT, NOISE as COMMON, SCREEN, some, type At, type NewPuff } from '../view/flames';
-import { ALL, LOOK, type Stuff } from './look';
+import { ALL, LOOK, type Paint, type Stuff } from './look';
 import { fewer, small } from '../others';
 
 const MOST = 2600, LIGHTS = 10;
@@ -77,6 +77,8 @@ const plain = (c: string) => new THREE.Vector3(...[1, 3, 5].map(i => parseInt(c.
 export class Field extends Flames {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   element: Stuff = 'fire';
+  /** Other colors than its element has (heat.ts). */
+  tint: Paint | null = null;
   private low = false;
   private beat = 0; private even = 0;
   /** From 0, as restless as it can be, to 1, as even as it can be. */
@@ -106,7 +108,7 @@ export class Field extends Flames {
   }
   protected get fuel() { return this.motion; }
   private get motion() { return MOTION[this.element]; }
-  private get look() { return LOOK[this.element]; }
+  private get look() { return this.tint ?? LOOK[this.element]; }
   clear() { this.puffs = []; this.wraps = []; this.flashes = []; this.lights = []; this.shown = []; this.cores = []; this.time = this.beat = this.even = 0; this.shape.instanceCount = 0; }
 
   /** A small spark that comes off something, and falls or floats away. */

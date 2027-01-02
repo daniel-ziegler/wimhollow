@@ -3,3 +3,5 @@
 .stack-marks span { position: absolute; left: 0; top: 0; }
 .stack-marks b { position: absolute; width: 1em; height: 1em; margin: -.5em; }
 .stack-marks svg { display: block; width: 100%; height: 100%; }
+/* How hot a fire is, beside its flame. */
+.stack-marks i { position: absolute; right: -.12em; bottom: -.14em; font: 600 .62em/1 Fredoka, sans-serif; color: #fff; -webkit-text-stroke: .28em #1d1830; paint-order: stroke fill; }

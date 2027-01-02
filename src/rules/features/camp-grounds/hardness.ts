@@ -17,6 +17,6 @@ export const HARDNESS: { readonly [I in GameIsle]: Hardness } = {
   beds: of(6, 'elite'), shields: of(6, 'master'),
   well: of(7, 'master'),
   court: of(8, 'master'), town: of(8, 'champion'), barracks: of(8, 'champion'),
-  puffball: of(9, 'champion'), larder: of(9, 'elite'), brothers: of(9, 'champion'),
+  puffball: of(9, 'champion'), larder: of(9, 'elite'), brothers: of(9, 'champion'), twins: of(9, 'champion'),
   frozen: of(10, 'champion', 5),
 };

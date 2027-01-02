@@ -24,6 +24,8 @@ export const PANDA = {
   walks: { speed: [2.9, 2.6, 3.4], far: 8, hurries: 5.2, rests: 0.35 },
   /** From the end of one big attack to the next, and from one sudden move to the next. In between it hits whoever it is after. first: how long after a stage began. */
   big: { first: 5.5, every: [9, 8.5, 8] }, moves: { first: 3, every: [9, 8.5, 7.5] },
+  /** So many blows at whoever it is after come first after each big attack and after each sudden move, because they are what teaches people to stand beside it. waits: unless it can't reach anybody for so long. */
+  between: { big: 2, move: 1, waits: 3 },
   /** How much more its hits at whoever it is after hurt than their numbers say. The tank and the healer have to hold that out. */
   firm: 1.5,
   /** How much harder each stage hits, and how much harder it hits two, three, and four or more people. */
@@ -104,7 +106,7 @@ export class Pandragon extends Boss {
   /** How many blows of this attack have begun, which way the first goes, and which way around. */
   private begun = 0; private way = 0; private side = 1;
   /** When the next big attack, move and meal come, and how many big ones it did in this stage. */
-  private bigAt = 0; private moveAt = 0; private mealAt = Infinity; private bigs = 0; private hits = 0;
+  private bigAt = 0; private moveAt = 0; private mealAt = Infinity; private bigs = 0; private hits = 0; /** How many blows are still to come before anything bigger. */ private owes = 0; /** A sudden move comes before the next big attack, so that neither crowds out the other. */ private leapsNext = true;
   /** The places that stay calm in its storm. */
   private flowers: Spot[] = [];
   private lands: Spot = { x: 0, z: 0 };
@@ -131,7 +133,7 @@ export class Pandragon extends Boss {
   private starts = 1;
   /** The stage has begun: when its first attacks come. */
   private plans() {
-    this.bigs = 0; this.bigAt = this.step + steps(PANDA.big.first); this.moveAt = this.step + steps(PANDA.moves.first);
+    this.bigs = 0; this.owes = 0; this.leapsNext = true; this.bigAt = this.step + steps(PANDA.big.first); this.moveAt = this.step + steps(PANDA.moves.first);
     this.mealAt = this.stage > 1 ? this.step + steps(this.stage === 2 ? PANDA.hungry.first : PANDA.hungry.every[2] / 2) : Infinity;
   }
   override dazes() { this.stage = 3; return super.dazes(); }
@@ -151,10 +153,10 @@ export class Pandragon extends Boss {
     // Everybody else has to begin with its first stage.
     if (act === 'home') { this.stage = 1; this.flowers = []; }
     if (act === 'rise' && this.starts < 1) { this.health = round(this.full * this.starts); this.starts = 1; }
-    if (everyBig.has(act)) { this.bigs++; this.bigAt = Infinity; this.side = this.adventure.random() < 0.5 ? -1 : 1; }
-    if ((LEAPS as readonly string[]).includes(act)) this.moveAt = this.step + steps(this.of(PANDA.moves.every));
+    if (everyBig.has(act)) { this.bigs++; this.owes = PANDA.between.big; this.leapsNext = true; this.bigAt = Infinity; this.side = this.adventure.random() < 0.5 ? -1 : 1; }
+    if ((LEAPS as readonly string[]).includes(act)) { this.owes = PANDA.between.move; this.leapsNext = false; this.moveAt = this.step + steps(this.of(PANDA.moves.every)); }
     if (act === 'hungry') { this.mealAt = Infinity; this.eaten = 0; }
-    if (everyHit.has(act)) this.hits++;
+    if (everyHit.has(act)) { this.hits++; this.owes--; }
     if (act === 'bats' || act === 'swipes') this.bat(act, 0);
     if (act === 'lunges') this.lunge(0);
     if (act === 'slaps') { const { lands, radius, arc, hurts, push } = PANDA.slaps; this.warn({ shape: 'wedge', x: 0, z: 0, way: Math.PI, radius, arc }, lands, m => { this.hurtIn(m, hurts, push); this.did('slap', this, 'way' in m ? m.way : this.facing); }, { turns: true, swing: true, shows: false }); }
@@ -169,8 +171,9 @@ export class Pandragon extends Boss {
     this.target = who; this.look(0.13);
     if (now < walks.rests) return;
     if (this.step >= this.mealAt) { this.begin('hungry'); return; }
-    if (this.step >= this.bigAt) { const all: readonly string[] = BIGS[this.stage - 1]!; this.begin(all[this.bigs % all.length]!); return; }
-    if (this.step >= this.moveAt) { this.begin(this.of(LEAPS)); return; }
+    const free = this.owes <= 0 || now > steps(PANDA.between.waits);
+    if (free && this.step >= this.bigAt && !(this.leapsNext && this.step >= this.moveAt)) { const all: readonly string[] = BIGS[this.stage - 1]!; this.begin(all[this.bigs % all.length]!); return; }
+    if (free && this.step >= this.moveAt) { this.begin(this.of(LEAPS)); return; }
     const away = far(this, who), all: readonly string[] = this.of<readonly string[]>(HITS), next = all[this.hits % all.length]!;
     // It pounces from further away than it hits.
     if (away < (next === 'wiggles' ? PANDA.wiggles.most : this.of(REACH))) { this.begin(next); return; }

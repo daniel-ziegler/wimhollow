@@ -89,7 +89,7 @@ export const START = AS_ALPHA && !ALPHA ? `/?alpha${SKIPS ? '&skip' : ''}` : '/'
 export const MAIN_MENU = ALPHA ? '/' : '/?alpha';
 function whole(): URLSearchParams {
   // The real game in every other way, but always in this page only.
-  if (STAGE !== null) { const all = new URLSearchParams(given); all.set('world', STAGE.startsWith('camp-') ? 'camped' : STAGE.startsWith('country-') ? 'country' : HOME); all.set('alone', ''); return all; }
+  if (STAGE !== null) { const all = new URLSearchParams(given); all.set('world', STAGE.startsWith('camp-') ? 'camped' : HOME); all.set('alone', ''); return all; }
   if (CHECKS_SPEED) return new URLSearchParams({ world: given.get('world') ?? HOME, time: 'day', alone: '', speedtest: given.get('speedtest') ?? '' });
   if (TEST === null) return given;
   // Whatever the address says itself goes before what the link stands for.

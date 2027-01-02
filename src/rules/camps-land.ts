@@ -45,13 +45,13 @@ export interface CampSite {
   readonly straight?: true;
   /** Smaller boulders lie in front of those of its ring, so that it looks like rocks that tumbled down and not like a fence. */
   readonly rough?: true;
-  /** Narrow trails around it, each from one spot of the land to the next (countries.ts). */
-  readonly trails?: readonly (readonly Point[])[];
+  /** What stands around it lies beside the ways that pass by, and not on them. */
+  readonly aside?: true;
   /** So far from its middle its ways go, in tiles, if that is further than REACH. */
   readonly reach?: number;
 }
-/** Each lies up the screen from a way, so that people see into it as they come. */
-export const CAMP_SITES: readonly CampSite[] = [
+/** Those on 'camped-23' and before, spread evenly over the land. Each lies up the screen from a way, so that people see into it as they come. Never change one: a camp that goes elsewhere gets a list and a land of its own, as below. */
+export const CAMPS_EVENLY: readonly CampSite[] = [
   { id: 'quiet', x: 508, z: 110, horn: [1.2, -28], joins: [[526.7, 130.8], [527.8, 135], [529.4, 137.8]], ring: 'rocks' },
   { id: 'harbour', x: 236, z: 564, horn: [-1.6, -27], joins: [[248.3, 585.2], [250.6, 588.4], [252, 590.5]], lake: 7.5 },
   { id: 'terraces', x: 635, z: 283, horn: [5.6, -28], joins: [[656.6, 302.5], [660, 306]] },
@@ -85,10 +85,24 @@ export const CAMP_SITES: readonly CampSite[] = [
   { id: 'quarry', x: 52, z: -284, horn: [-20, -8], joins: [[40.5, -267]], asIs: true },
   { id: 'lamps', x: 642, z: 668, horn: [3.4, -27.6], joins: [[660, 688], [666, 687], [671, 680], [672, 666], [668, 654], [663, 644.6]], ring: 'caps', rocks: [[-8.6, -6.3, 2.5], [8.6, -6.3, 2.5]], asDrawn: true, tight: true, allAround: true },
 ];
+/** The small ones became loose groups without a horn (LOOSE in countries.ts), and the Two Brothers live with the other Grumpeaks on the mountain, as `twins`. */
+const GONE: ReadonlySet<GameIsle> = new Set(['supper', 'pier', 'ring', 'lair', 'brothers']);
+/** Whose boulders run out into the forest in smaller ones. Not those with a door, which would get gaps beside it. */
+const ROUGH: ReadonlySet<GameIsle> = new Set(['den', 'shields', 'puffball', 'drill', 'town']);
+/** More boulders around the Bramble Den, smaller the further out, so that its rocks run out into the forest. */
+const DEN_ROCKS: NonNullable<CampSite['rocks']> = [[-17.5, -17, 2.2], [-20.5, -13, 1.6], [-21, -19.5, 1.2], [-25, -16, 0.9], [17.5, -18, 2.1], [20.6, -14.5, 1.5], [22, -20, 1.1], [15, -23.5, 1.2], [25.5, -17, 0.8], [-13, -24, 1.5], [-16.5, -27, 0.9], [20.5, 2, 1.8], [23.5, -2, 1.1], [-22, 3, 1.7], [-25.5, 0, 1]];
+/** Where the camps are now, most of them in the homeland of whoever lives there (countries.ts). */
+export const CAMP_SITES: readonly CampSite[] = [
+  ...CAMPS_EVENLY.filter(site => !GONE.has(site.id)).map((site): CampSite => ({
+    ...site, aside: true, ...(ROUGH.has(site.id) && { rough: true }),
+    ...(site.id === 'den' && { rocks: DEN_ROCKS }),
+  })),
+  { id: 'twins', x: 9, z: -259, horn: [9.4, -17.6], joins: [[27, -250]], asIs: true },
+];
 /** In front of the puzzles that teach weapons. */
 const AT_PUZZLES: ReadonlySet<GameIsle> = new Set(['puffball', 'tower', 'drill', 'band', 'flock', 'pass', 'quarry', 'lamps']);
 /** Those on 'camped-23', where the Too-Quiet Camp stood right below Burlwick's stump, where Becca doesn't want it. Never change it: a camp that goes elsewhere gets a list and a land of its own. */
-export const CAMPS_BY_BURLWICK: readonly CampSite[] = CAMP_SITES.map((site): CampSite => (site.id === 'quiet' ? { ...site, x: 482, z: 110, joins: [[500.7, 130.8], [500.4, 135], [498.4, 138]] } : site));
+export const CAMPS_BY_BURLWICK: readonly CampSite[] = CAMPS_EVENLY.map((site): CampSite => (site.id === 'quiet' ? { ...site, x: 482, z: 110, joins: [[500.7, 130.8], [500.4, 135], [498.4, 138]] } : site));
 /** Those on 'camped-22', where the horn of the Frozen Five stood with one foot on the stairs. */
 export const CAMPS_HORN_ON_STAIRS: readonly CampSite[] = CAMPS_BY_BURLWICK.map((site): CampSite => (site.id === 'frozen' ? { ...site, horn: [19.4, -19] } : site));
 /** Those on 'camped-12' and 'camped-21', with straight ways in, and two horns that touched what stands beside them. */
@@ -173,7 +187,7 @@ function outline(counts: (r: number, u: number) => boolean, from: At): At[] {
 interface Laid { readonly site: CampSite; readonly drops: readonly Drop[]; readonly faces: readonly Solid[]; readonly scenery: readonly Scenery[]; readonly caps: readonly At[]; readonly decks: readonly Deck[] }
 type Line = readonly [a: number, b: number, c: number, d: number];
 /** What is bare earth: its paths, the way to it, and the places beside them. */
-interface Worn { readonly paths: readonly Line[]; readonly joins: readonly Line[]; readonly trails: readonly Line[]; readonly dust: readonly Strip[] }
+interface Worn { readonly paths: readonly Line[]; readonly joins: readonly Line[]; readonly dust: readonly Strip[] }
 const linesOf = (points: readonly (readonly [number, number])[]): Line[] => points.slice(1).map((p, i) => [...points[i]!, ...p]);
 /** How a way in swings to the left and back, away from the horn on its right: how far along, and how many tiles. */
 const SWING: readonly At[] = [[0.14, -0.9], [0.28, -1.7], [0.42, -2], [0.56, -1.5], [0.7, -0.5], [0.84, 0.3]];
@@ -184,16 +198,15 @@ function bent(path: readonly At[]): readonly At[] {
   const far = Math.min(long, 18), much = Math.min(1, far / 14), x = (c - a) / long, y = (d - b) / long;
   return [path[0]!, ...SWING.map(([along, aside]): At => [a + x * far * along + y * aside * much, b + y * far * along - x * aside * much]), ...(far < long ? [[a + x * far, b + y * far] as const] : []), ...path.slice(1)];
 }
-const wornOf = (site: CampSite): Worn => { const { paths, dust = [] } = GROUNDS[site.id]; return { paths: paths.flatMap((path, i) => linesOf(i || site.straight ? path : bent(path))), joins: linesOf(site.joins), trails: (site.trails ?? []).flatMap(linesOf), dust }; };
+const wornOf = (site: CampSite): Worn => { const { paths, dust = [] } = GROUNDS[site.id]; return { paths: paths.flatMap((path, i) => linesOf(i || site.straight ? path : bent(path))), joins: linesOf(site.joins), dust }; };
 /** Further from it than this, nothing is worn. */
-const WORN_TO = 12, /** So much further away a narrow trail counts as, so that less of it is bare. */ NARROWER = 0.55;
-function wornBy(site: CampSite, { paths, joins, trails, dust }: Worn, x: number, z: number) {
+const WORN_TO = 12;
+function wornBy(site: CampSite, { paths, joins, dust }: Worn, x: number, z: number) {
   const [r, u] = localTo(site, x, z), reach = site.reach ?? REACH;
   if (r > reach || r < -reach || u > reach || u < -reach) return 99;
   let far = Math.min(99, 0.9 - inside(dust, r, u));
   for (const [a, b, c, d] of paths) far = Math.min(far, away(r, u, a, b, c, d));
   for (const [a, b, c, d] of joins) far = Math.min(far, away(x, z, a, b, c, d));
-  for (const [a, b, c, d] of trails) far = Math.min(far, away(x, z, a, b, c, d) + NARROWER);
   if (far > WORN_TO) return 99;
   const rough = (noise(x * 0.7, z * 0.7, 613) - 0.5) * 0.8;
   // In wider and narrower stretches, so that the two edges never run side by side.
@@ -212,8 +225,8 @@ function squareOf(sites: readonly CampSite[], x: number, z: number): Square {
     const [r, u] = localTo(site, x, z), { ground, ponds } = GROUNDS[site.id], all = wornOf(site), close = WORN_TO + CORNER;
     // One without any water only matters on its own ground, which it keeps dry.
     if (ponds?.length || site.bay || site.lake || inside(ground, r, u) > 0.6 - CORNER) wet.push(site);
-    const here = { site, paths: all.paths.filter(l => away(r, u, ...l) < close), joins: all.joins.filter(l => away(x, z, ...l) < close), trails: all.trails.filter(l => away(x, z, ...l) < close), dust: all.dust.filter(s => 0.9 - inside([s], r, u) < close) };
-    if (here.paths.length || here.joins.length || here.trails.length || here.dust.length) worn.push(here);
+    const here = { site, paths: all.paths.filter(l => away(r, u, ...l) < close), joins: all.joins.filter(l => away(x, z, ...l) < close), dust: all.dust.filter(s => 0.9 - inside([s], r, u) < close) };
+    if (here.paths.length || here.joins.length || here.dust.length) worn.push(here);
   }
   return { wet, worn };
 }
@@ -304,10 +317,10 @@ function lay(site: CampSite, n: number, path?: PathFar): Laid {
 }
 
 /** Where the large mushrooms of its ring stand. */
-export const capsOf = (site: CampSite) => (site.ring === 'caps' ? lay(site, CAMP_SITES.indexOf(site)).caps.map(([r, u], n): At => (site.capsIn?.includes(n) ? [r - 1.3, u] : [r, u])) : []);
+export const capsOf = (site: CampSite) => (site.ring === 'caps' ? lay(site, Math.max(0, CAMP_SITES.indexOf(site))).caps.map(([r, u], n): At => (site.capsIn?.includes(n) ? [r - 1.3, u] : [r, u])) : []);
 
 /** With `free`, the boulders of a camp stand beside the paths that pass by it, and not on them. */
-export function withCamps(land: WorldMap, sites: readonly CampSite[] = CAMP_SITES, free = false): WorldMap {
+export function withCamps(land: WorldMap, sites: readonly CampSite[] = CAMPS_EVENLY, free = false): WorldMap {
   const old = land.wild!, { size } = land, all = sites.map((site, n) => lay(site, n, free ? old.path : undefined)).filter(one => !one.site.asIs);
   /** The camps whose ground, or what they change around it, may reach here. Two can lie close together. */
   const near = (x: number, z: number) => { let found: Laid[] | null = null; for (const one of all) { const { site } = one, wide = SPAN[site.id] ?? 66; if (x > site.x - wide && x < site.x + wide && z > site.z - wide && z < site.z + wide) (found ??= []).push(one); } return found; };
@@ -351,7 +364,7 @@ export function withCamps(land: WorldMap, sites: readonly CampSite[] = CAMP_SITE
     for (let i = 0; i < 8 && old.path(x, z) < s.size * 0.55 + 1.5; i++) { const a = old.path(x + 0.5, z) - old.path(x - 0.5, z), b = old.path(x, z + 0.5) - old.path(x, z - 0.5), long = length(a, b) || 1; x += a / long * 0.5; z += b / long * 0.5; }
     return { ...s, x, z };
   };
-  const known = new Map<number, Scenery[]>(), found = all.flatMap(one => (one.site.rough ? one.scenery.map(offWay) : one.scenery)), gone = new Set<number>();
+  const known = new Map<number, Scenery[]>(), found = all.flatMap(one => (one.site.aside ? one.scenery.map(offWay) : one.scenery)), gone = new Set<number>();
   const scenery = listsKnown() ? [] : land.scenery.filter(s => stays(s) || (gone.add(s.id), false)).concat(found);
   const wild: Wild = {
     ...old, shore, path: (x, z) => Math.min(old.path(x, z), way(x, z)), earthen: (x, z) => Math.min((old.earthen ?? old.path)(x, z), way(x, z)),
