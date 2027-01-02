@@ -20,7 +20,7 @@ import { dropsFor, RARE_DROPS } from './drops';
 import { fedOf, hasSpice, restOf } from './fed';
 import { SPICE } from '../spices';
 import type { Feature } from './feature';
-import { whyFell, type Why } from './fell';
+import { whoFelled, whyFell, type Why } from './fell';
 import { FINALE, finalePower, finaleReach, nextFinale, whirlOf, whirls, WINDS } from './finale';
 import { intoOf, twiceOf } from './way-numbers';
 import { wornBy } from './gear';
@@ -100,7 +100,7 @@ export const WEAPONS = {
     { time: 1190, contact: 630, damage: 27, stagger: 28, push: 5, pull: 0.45, reach: 2.3, arc: 2.85, charges: true },
   ], special: { time: 920, contact: 345, damage: 10, stagger: 24, push: 0, pull: 0, reach: 2.6, arc: 1.15, charges: true } },
   /** Its beam is in healing.ts, with the damage of each pulse. The damage here is for the whole beam. */
-  bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.5, moves: [{ time: 1800, contact: 450, damage: 33, stagger: 1, push: 0, pull: 0, charges: true }], special: { time: 460, contact: 40, damage: 10, stagger: 14, push: 6, pull: 0, reach: 3, charges: true } },
+  bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.6, moves: [{ time: 1800, contact: 450, damage: 33, stagger: 1, push: 0, pull: 0, charges: true }], special: { time: 460, contact: 40, damage: 10, stagger: 14, push: 6, pull: 0, reach: 3, charges: true } },
   harvest_sickle: { reach: 1.72, arc: 1.75, most: 8, hearts: 0, from: 4.2, moves: [
     // A slash, two quick ones, and a short breath before two turns, which both hit all around.
     { time: 330, contact: 180, damage: 6, stagger: 5, push: 1.4, pull: 0.12 },
@@ -166,7 +166,7 @@ export const WEAPONS = {
     { time: 1050, contact: 600, damage: 49, stagger: 30, push: 4, pull: 0, charges: true },
   ], special: { time: 800, contact: 360, damage: 18, stagger: 8, push: 0, pull: 0, charges: true } },
   /** See cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
-  cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.6, loose: true, moves: [
+  cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.75, loose: true, moves: [
     { time: 450, contact: 165, damage: 4.5, stagger: 5, push: 0, pull: 0, charges: true },
     { time: 970, contact: 485, damage: 8.5, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
   ], special: { time: 640, contact: 250, damage: 9, stagger: 14, push: 9, pull: 0, reach: 3.2, charges: true } },
@@ -581,14 +581,15 @@ class Fight {
     if (adventure.gear) damage = round(damage * (1 + buildOf(adventure, player).pricks) * (1 - lessBy(armorOf(adventure, player))));
     if (adventure.gear) for (const less of HURTS) damage = less(adventure, player, damage);
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
-    if (!hero.health && !this.saved(player, hero)) this.falls(player, hero);
-    else if (!fedOf(player).steady) adventure.push(player, dir, push);
+    const by = !hero.health && !this.saved(player, hero) ? this.falls(player, hero, 'other', foe) : null;
+    if (by === null && !fedOf(player).steady) adventure.push(player, dir, push);
     // What is all around them, such as a cloud, pushes nowhere and names only the way that they look themselves.
-    adventure.news('combat', { bit: player.id, health: hero.health, dir: round(dir), did: round(damage), ...(!push && dir === player.facing && { around: true }) });
+    adventure.news('combat', { bit: player.id, health: hero.health, dir: round(dir), did: round(damage), ...(!push && dir === player.facing && { around: true }), ...(by !== null && { felledBy: by }) });
     if (adventure.gear) for (const heard of HURT) heard(adventure, player, foe);
   }
 
-  private falls(player: Player, hero: Hero) { hero.downUntil = this.adventure.now + HERO.down; hero.whys = whyFell(this.adventure, player, this.imps.all.values(), this.foes); }
+  /** Returns who did it. or: what to call it if nobody struck them. */
+  private falls(player: Player, hero: Hero, or: string, foe?: number): string { hero.downUntil = this.adventure.now + HERO.down; hero.whys = whyFell(this.adventure, player, this.imps.all.values(), this.foes); return whoFelled(player, this.imps.all, this.foes, or, foe); }
 
   /** Whether something keeps them on their feet. Nothing hurts them for a moment then. */
   private saved(player: Player, hero: Hero): boolean {
@@ -608,24 +609,24 @@ class Fight {
   }
 
   /** Takes health without a blow, like poison: it pushes nobody, stops no swing, and being hurt a moment ago is no help. own: they pay with it themselves, so no enemy did it. */
-  drain(player: Player, damage: number, own = false) {
+  drain(player: Player, damage: number, own = false, foe?: number) {
     const { adventure } = this, { now } = adventure, hero = this.hero(player);
     if (hero.downUntil || (!own && isSolving(adventure, player, hero.fought))) return;
     if (!own) threaten(adventure, player);
     hero.health = Math.max(0, hero.health - this.sheltered(player, damage)); hero.healAt = now + HERO.rest;
-    if (!hero.health && !this.saved(player, hero)) this.falls(player, hero);
-    adventure.news('combat', { drained: player.id, health: hero.health, ...(own && { own }) });
+    const by = !hero.health && !this.saved(player, hero) ? this.falls(player, hero, own ? 'own' : 'poison', foe) : null;
+    adventure.news('combat', { drained: player.id, health: hero.health, ...(own && { own }), ...(by !== null && { felledBy: by }) });
   }
 
   /** A small hit in passing (nicks.ts). It pushes nobody and stops no swing. Being hurt a moment ago is no help, and it doesn't keep the next blow away either. A dash gets out of it, and armor counts. */
-  nick(player: Player, damage: number): boolean {
+  nick(player: Player, damage: number, foe?: number): boolean {
     const { adventure } = this, { now } = adventure, hero = this.hero(player);
     if (!this.canFight(player) || player.dodge || hero.waits || isSolving(adventure, player, hero.fought)) return false;
     damage = this.sheltered(player, harmIn(adventure, damage));
     if (adventure.gear) damage = round(damage * (1 - lessBy(armorOf(adventure, player))));
     hero.health = Math.max(0, hero.health - damage); hero.healAt = now + HERO.rest;
-    if (!hero.health && !this.saved(player, hero)) this.falls(player, hero);
-    adventure.news('combat', { drained: player.id, health: hero.health });
+    const by = !hero.health && !this.saved(player, hero) ? this.falls(player, hero, 'other', foe) : null;
+    adventure.news('combat', { drained: player.id, health: hero.health, ...(by !== null && { felledBy: by }) });
     return true;
   }
 
@@ -1066,9 +1067,9 @@ export const removeImp = (adventure: Adventure, imp: Imp) => { fightIn(adventure
 /** Takes health from someone and pushes them `push` tiles towards `dir`. Returns false if they are safe just now. foe: the enemy's number, if a shield can stop it. */
 export const hurtPlayer = (adventure: Adventure, player: Player, damage: number, dir: number, push: number = HERO.knock, foe?: number) => fightIn(adventure).hurt(player, damage, dir, push, foe);
 /** Takes health bit by bit, like poison. */
-export const drainPlayer = (adventure: Adventure, player: Player, damage: number, own = false) => { fightIn(adventure).drain(player, damage, own); };
+export const drainPlayer = (adventure: Adventure, player: Player, damage: number, own = false, foe?: number) => { fightIn(adventure).drain(player, damage, own, foe); };
 /** A small hit in passing, see nicks.ts. Returns whether it reached them. */
-export const nickPlayer = (adventure: Adventure, player: Player, damage: number): boolean => fightIn(adventure).nick(player, damage);
+export const nickPlayer = (adventure: Adventure, player: Player, damage: number, foe?: number): boolean => fightIn(adventure).nick(player, damage, foe);
 /** Reaches someone without hurting them, unless they dash or hold a shield up toward it. then: what it does to them. */
 export const touchPlayer = (adventure: Adventure, player: Player, dir: number, foe: number, then: () => void) => { fightIn(adventure).touch(player, dir, foe, then); };
 /** Not while someone is knocked out, or has only just woken up. */

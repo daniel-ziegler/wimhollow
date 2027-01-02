@@ -111,7 +111,7 @@ export const tendrils: Feature = {
       c.beat = now + TENDRIL.beat;
       if (c.sips < WEAK.from) { c.sips++; drag(adventure, who); }
       by.memory.sips = Math.min(WEAK.most, (by.memory.sips ?? 0) + 1);
-      drainPlayer(adventure, who, TENDRIL.drains);
+      drainPlayer(adventure, who, TENDRIL.drains, false, by.id);
       if (mend(adventure, by, WEAK.mends)) showMended(adventure, [by]);
       say(adventure, c, { sip: true });
     }

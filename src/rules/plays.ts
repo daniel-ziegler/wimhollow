@@ -14,8 +14,9 @@ export const PLAYS_KEPT = 40_000, PLAYS_A_DAY = 10_000;
 export const SPOT = 16;
 
 /** What can happen, each with what it was about: a kind of enemy, a recipe, a puzzle, or the words of a goal, which are the game's own.
- * level: which one they came to. got: an item that the game showed them as new. wants, took: the patch they picked to get next, and one that came like that. board: opened the patchwork. sewing: seconds that it was open. sewn: put this patch on it. moved: changed anything about the patches on it. chain: this patch was set off by another. */
-export const DEEDS = ['goal', 'beat', 'boss', 'lost', 'puzzle', 'built', 'made', 'level', 'got', 'wants', 'took', 'board', 'sewing', 'sewn', 'moved', 'chain'] as const;
+ * level: which one they came to. got: an item that the game showed them as new. wants, took: the patch they picked to get next, and one that came like that. board: opened the patchwork. sewing: seconds that it was open. sewn: put this patch on it. moved: changed anything about the patches on it. chain: this patch was set off by another.
+ * lost: what took their last heart, a kind of enemy, a boss, `poison`, `own` or `other`. xp: points of it, by what they were for, and whether a friend was near, such as "fight together" or "puzzle alone". near: seconds with a friend near. These, and what someone lost to, only from whoever agreed to the newest wording (`consent.all`). */
+export const DEEDS = ['goal', 'beat', 'boss', 'lost', 'puzzle', 'built', 'made', 'level', 'got', 'wants', 'took', 'board', 'sewing', 'sewn', 'moved', 'chain', 'xp', 'near'] as const;
 /** So many of `when` in one message. */
 export const MOST_WHEN = 40;
 /** What someone did with their patchwork, in the order in which it happened (client/board-watch.ts). Pieces and boards are as pack() in patchwork.ts gives them: [item, x, y, turn].

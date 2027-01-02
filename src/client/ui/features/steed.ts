@@ -60,7 +60,7 @@ export const steedScreen: StartScreen = app => {
     second: rides, key(code) { if (isFor(code, 'mount') && ownsSteed(game) && !TRIES) { act(); return true; } return rides() && (code === 'Space' || code.startsWith('Shift')); },
     frame(_now, elapsed) {
       const says = rides() ? 'Get off' : 'Summon'; if (word.textContent !== says) { word.textContent = says; off.ariaLabel = rides() ? 'Get off the Spirit Mount' : 'Summon the Spirit Mount'; }
-      if (fight.isDown && rides()) steed.end();
+      if (fight.isDown && rides()) { steed.end(); game.throwOff(performance.now()); }
       round.hidden = TRIES || !ownsSteed(game); round.classList.toggle('rides', rides()); round.classList.toggle('rests', !rides() && fights());
       off.hidden = !TRIES || !steed.placed || steed.mode === 'down' || steed.leaving;
       if (TRIES && !hinted && steed.placed && !document.getElementById('loading')) { hinted = true; app.say(hands.touch ? 'Tap “Summon” to call your Spirit Mount, standing or walking.' : 'Press E to call your Spirit Mount, standing or walking.'); }
