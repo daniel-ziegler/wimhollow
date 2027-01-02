@@ -40,7 +40,7 @@ const CHEVRON = '<svg class="turns" viewBox="0 0 24 24" fill="none" stroke="curr
 /** Puts the card above the list of pieces. now: the board, and whether a fight keeps it shut. */
 export function craftCard(app: App, before: Element, now: () => { fights: boolean; board: Board }) {
   const { game } = app, card = document.createElement('div');
-  card.className = 'picks sews'; card.hidden = true; card.setAttribute('role', 'group'); card.setAttribute('aria-label', 'Craft a patch');
+  card.className = 'picks crafts-patch'; card.hidden = true; card.setAttribute('role', 'group'); card.setAttribute('aria-label', 'Craft a patch');
   before.before(card);
   let open = false, chosen: RecipeId | null = null;
   /** Every patch that they know and have room for, in the order of the recipe book. */
