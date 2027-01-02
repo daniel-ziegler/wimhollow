@@ -87,19 +87,43 @@ export function trunksOver(scenery: readonly Scenery[], felled: Land['felled'], 
   });
 }
 type Puzzle = ReturnType<typeof puzzleGround>[number];
+/** A land's scenery in squares, in its own order within each, so that looking around a puzzle doesn't go through a whole land. */
+const SQUARE = 32, squares = new WeakMap<readonly Scenery[], Map<number, number[]>>();
+/** All that isn't `isFar` from it, in the order of the land. */
+function around(scenery: readonly Scenery[], puzzle: Puzzle): Scenery[] {
+  const at = (x: number, z: number) => Math.floor(z / SQUARE) * 4096 + Math.floor(x / SQUARE), found: number[] = [], { x, z } = puzzle.middle;
+  let all = squares.get(scenery);
+  if (!all) { squares.set(scenery, all = new Map()); for (const [i, s] of scenery.entries()) { const key = at(s.x, s.z), there = all.get(key); if (there) there.push(i); else all.set(key, [i]); } }
+  for (let b = -MOST; b < MOST + SQUARE; b += SQUARE) for (let a = -MOST; a < MOST + SQUARE; a += SQUARE) for (const i of all.get(at(x + Math.min(a, MOST), z + Math.min(b, MOST))) ?? []) if (!isFar(puzzle, scenery[i]!)) found.push(i);
+  return [...new Set(found)].sort((a, b) => a - b).map(i => scenery[i]!);
+}
 const isFar = ({ middle }: Puzzle, s: Spot) => Math.abs(s.x - middle.x) > MOST || Math.abs(s.z - middle.z) > MOST;
 /** Trees of a hedge stay, because without them there would be a gap in it. */
 const inHedge = (adventure: Adventure, s: Spot) => adventure.thingsOf('bramble').some(b => Math.hypot(b.x - s.x, b.z - s.z) < IN_HEDGE);
-function isInFront({ spots }: Puzzle, s: Scenery): boolean { const cover = coverOf(s); return cover !== undefined && spots.some(spot => covers(cover, s.size, s, spot)); }
-const isInside = ({ spots }: Puzzle, s: Scenery, apart = APART) => { const room = (s.kind === 'grand' ? (GRANDS[s.look ?? -1]?.foot ?? 0) * s.size : s.radius) + apart; return spots.some(spot => Math.hypot(spot.x - s.x, spot.z - s.z) < room); };
+/** From where to where its spots reach on the screen, so that most trees beside or below it are out with one look. */
+const frames = new WeakMap<readonly Spot[], { left: number; right: number; top: number; low: number }>();
+function frameOf(spots: readonly Spot[]) {
+  let frame = frames.get(spots);
+  if (!frame) { frame = { left: Infinity, right: -Infinity, top: Infinity, low: -Infinity }; for (const spot of spots) { const { across, down } = fromMiddle(spot, 0, 0); frame.left = Math.min(frame.left, across); frame.right = Math.max(frame.right, across); frame.top = Math.min(frame.top, down); frame.low = Math.max(frame.low, down); } frames.set(spots, frame); }
+  return frame;
+}
+function mayCover({ from, to, wide }: Cover, size: number, foot: Spot, spots: readonly Spot[]) {
+  const { left, right, top, low } = frameOf(spots), { across, down } = fromMiddle(foot, 0, 0), room = wide * size + 0.01;
+  return low - down > from * size - 0.01 && top - down < to * size + 0.01 && left - across < room && right - across > -room;
+}
+function isInFront({ spots }: Puzzle, s: Scenery): boolean { const cover = coverOf(s); return cover !== undefined && mayCover(cover, s.size, s, spots) && spots.some(spot => covers(cover, s.size, s, spot)); }
+/** How far its farthest spot is from its middle. Most trees are farther away than that, and then nobody has to ask each of a few hundred spots. */
+const reaches = new WeakMap<readonly Spot[], number>();
+function reachOf(middle: Spot, spots: readonly Spot[]) { let reach = reaches.get(spots); if (reach === undefined) reaches.set(spots, reach = Math.max(0, ...spots.map(spot => Math.hypot(spot.x - middle.x, spot.z - middle.z)))); return reach; }
+const isInside = ({ middle, spots }: Puzzle, s: Scenery, apart = APART) => { const room = (s.kind === 'grand' ? (GRANDS[s.look ?? -1]?.foot ?? 0) * s.size : s.radius) + apart; return Math.hypot(middle.x - s.x, middle.z - s.z) < reachOf(middle, spots) + room + 0.01 && spots.some(spot => Math.hypot(spot.x - s.x, spot.z - s.z) < room); };
 /** The Mender and her lost yarn. */
 export const menderGround = (adventure: Adventure): Puzzle[] => (!hasMender(adventure.land.map) ? [] : [{ ...MENDER_AT, wide: 1.9, tall: 3 }, ...YARN_AT.map(at => ({ ...at, wide: 0.5, tall: 0.8 }))].map(({ x, z, wide, tall }) => ({ middle: { x, z }, spots: [-1, -0.5, 0, 0.5, 1].flatMap(a => [0, 0.25, 0.5, 0.75, 1].map(high => beside({ x, z }, a * wide, -high * tall * BEHIND))) })));
 /** Everything that still stands in front of a puzzle, except for trees of a hedge. */
-export const inFrontOf = (adventure: Adventure, puzzle: Puzzle): Scenery[] => adventure.land.map.scenery.filter(s => !isFar(puzzle, s) && !adventure.land.felled.has(s.id) && isInFront(puzzle, s) && !inHedge(adventure, s));
+export const inFrontOf = (adventure: Adventure, puzzle: Puzzle): Scenery[] => around(adventure.land.map.scenery, puzzle).filter(s => !adventure.land.felled.has(s.id) && isInFront(puzzle, s) && !inHedge(adventure, s));
 /** Everything that grows or lies in a puzzle or right beside it, also what was felled and may have left a stump. Not the trees of a hedge. */
-export const insideOf = (adventure: Adventure, puzzle: Puzzle, apart = APART): Scenery[] => adventure.land.map.scenery.filter(s => !isFar(puzzle, s) && isInside(puzzle, s, apart) && !inHedge(adventure, s));
+export const insideOf = (adventure: Adventure, puzzle: Puzzle, apart = APART): Scenery[] => around(adventure.land.map.scenery, puzzle).filter(s => isInside(puzzle, s, apart) && !inHedge(adventure, s));
 /** All that stood in front of the Mender or her yarn, or where they are, also once it was felled. */
-export const beforeMender = (adventure: Adventure): Scenery[] => menderGround(adventure).flatMap(one => adventure.land.map.scenery.filter(s => !isFar(one, s) && (isInFront(one, s) || isInside(one, s, 0.2))));
+export const beforeMender = (adventure: Adventure): Scenery[] => menderGround(adventure).flatMap(one => around(adventure.land.map.scenery, one).filter(s => (isInFront(one, s) || isInside(one, s, 0.2))));
 /** Of a boulder only what reaches well over the board counts: most of them close the ring around a camp. */
 const BOULDER: Cover = { from: 0, to: 0.65, wide: 0.35 };
 const hidesHorn = (horn: Puzzle, s: Scenery) => !isFar(horn, s) && (isInFront(horn, s) || (s.kind === 'rock' && horn.spots.some(spot => covers(BOULDER, s.size, s, spot))));
@@ -108,7 +132,7 @@ export function clearHorns(adventure: Adventure) {
   for (const horn of hornGround(adventure)) {
     const { x, z } = horn.middle;
     if (adventure.land.beyond(x, z)) continue;
-    for (const s of adventure.land.map.scenery) if (s.kind !== 'grand' && hidesHorn(horn, s)) adventure.fell(s.id);
+    for (const s of around(adventure.land.map.scenery, horn)) if (s.kind !== 'grand' && hidesHorn(horn, s)) adventure.fell(s.id);
     // Ferns and tall flowers.
     for (const a of [-1.5, 0, 1.5]) for (const down of [0.5, 1.8]) { const spot = beside({ x, z }, a, down); adventure.clearGround(spot.x, spot.z); }
   }
