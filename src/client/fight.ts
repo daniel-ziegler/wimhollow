@@ -349,7 +349,7 @@ export class Fight {
 
   /** What else can be hit and has no health of its own: where the thread of the Seamantis can be broken. Its drawing keeps this up to date. */
   /** Hostile clones of people that echoes.ts draws, in the last fight. swing: seconds since this blow of its combo began, or -1. runs, dashes: whether it does now. */
-  shades: { id: number; of: number; x: number; z: number; facing: number; age: number; swing: number; hurt: number; health: number; full: number; weapon: WeaponName | null; move: number; runs: boolean; dashes: boolean }[] = [];
+  shades: { id: number; of: number; x: number; z: number; facing: number; age: number; swing: number; hurt: number; health: number; full: number; weapon: WeaponName | null; move: number; runs: boolean; dashes: boolean; /** Only on trial (tricks.ts): so many times as large, and without a health bar. */ size?: number }[] = [];
   readonly knots: { x: number; z: number; radius: number }[] = [];
   /** When you hit it last. */
   yoursOnBoss = -1e9;
