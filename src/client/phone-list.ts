@@ -13,6 +13,7 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
   'spots': 'Tap Menus and drag a Mosquito to the notch at the end of your sword. See how it plugs in, and whether the small flames and leaves read well.',
   'bolt-elements': 'Press the round button with your weapon near the enemies, or hold it for 3 seconds. Then pick Shadow and Wind in the tabs at the left.',
   'three-backpacks': 'Walk to Ondalo, tap the button over him and look at the three backpacks at the top.',
+  'name-tags': 'Walk around your friends and read their names, then fight with the big sword button. Then tap the round menu button at the top left and turn off “Names over friends”.',
   'screen-craft': 'Turn your sound on and tap Craft. Then tap it quickly a few times, and once with “All”.',
   'cave': 'Tap the button over the sign and watch the puzzle come up. Then tap “Solve it for me” and watch it sink, and the cave come up in its place.',
   'pull-plants': 'Walk to the glowcaps at the lower left, tap the button over them and keep a finger on the ground to walk: you stay until they plop out, and then go. Then tap the ring in the middle of a pull, and it stops.',
