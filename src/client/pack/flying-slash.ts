@@ -6,7 +6,7 @@ import { RING_GOES } from './ring-comes';
 import { tuned } from '../tune';
 import type { FlameBox } from '../view/flame-box';
 import { legible, YOU } from '../legible';
-import { fades, fewer, inFight, share } from '../others';
+import { fades, fewer, hush, inFight, isQuiet, others, share, small } from '../others';
 import { aboveYou } from '../view/mountain/ground';
 import type { FlyingRow } from '../view/wind/wind';
 import type { Element } from './look';
@@ -85,11 +85,11 @@ interface Slash { e: Element; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Shade
 /** Where the front of a slash was at one moment: from and to along it, and COLS places evenly between them. */
 interface Moment { ms: number; came: number; from: number; to: number; at: Float32Array }
 /** What burns behind a slash. It goes on when the slash is gone. */
-interface Wake { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; moments: Moment[] }
+interface Wake { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; moments: Moment[]; /** Somebody else's. */ readonly quiet: boolean }
 /** What comes off the slash somewhere: at is the place, from which it falls or stays. */
 export type Leaves = (e: Element, at: THREE.Vector3, dir: number) => void;
 /** A ring of an element that runs out over the ground from someone's feet, once. It is the same slash, bent all the way around, so it has the same fire, bolts and leaves. */
-interface Ring { es: readonly Element[]; x: number; z: number; far: number; at: number; turn: number; grown: number }
+interface Ring { es: readonly Element[]; x: number; z: number; far: number; at: number; turn: number; grown: number; readonly quiet: boolean }
 export const RINGS = tuned('leather_boots', 'The ring where a dash ends', { runs: RING_GOES.runs, goes: 240, wide: 0.62, loses: 2 }, {
   runs: ['How long the ring is on its way, ms', 100, 900], goes: ['How long it takes to go out, ms', 50, 900], wide: ['How wide it is, in tiles', 0.2, 1.5], loses: ['How much it leaves on its way', 0, 6],
 }, () => { RING_GOES.runs = RINGS.runs; });
@@ -138,7 +138,7 @@ export class FlyingSlashes {
   private drop(key: object) { const s = this.all.get(key)!; s.mesh.removeFromParent(); s.mesh.geometry.dispose(); s.mesh.material.dispose(); this.all.delete(key); }
 
   /** Sends out a ring that ends `far` tiles from here. Of several elements each has a ring of its own, one right behind the other. */
-  ring(es: readonly Element[], x: number, z: number, far: number, at: number) { this.rings.push({ es, x, z, far, at, turn: Math.random() * 6.283, grown: 0 }); }
+  ring(es: readonly Element[], x: number, z: number, far: number, at: number) { this.rings.push({ es, x, z, far, at, turn: Math.random() * 6.283, grown: 0, quiet: isQuiet() }); }
   private round(r: Ring, now: number): boolean {
     let goes = false;
     r.es.forEach((e, nth) => {
@@ -177,7 +177,7 @@ export class FlyingSlashes {
     }
     place.needsUpdate = to.needsUpdate = true; mesh.geometry.setDrawRange(0, (n - 1) * (ACROSS - 1) * 6); mesh.visible = s.shown = true;
     this.tune(mesh.material, e, now, 1 - over); u.uFrom!.value = rows[0]!.gone; u.uTo!.value = rows.at(-1)!.gone;
-    if (burns) { u.uCame!.value = came; u.uSolid!.value = 1; u.uAcross!.value = FLOWN.across; u.uInner!.value = FLOWN.inner; this.passes(key, rows, came, now); } else { u.uCame!.value = came; u.uWide!.value = broadest; u.uSolid!.value = Math.min(1, u.uSolid!.value * FLOWN.others * Math.min(1, 2 * (1 - over))); }
+    if (burns) { u.uCame!.value = came; u.uSolid!.value = share(); u.uAcross!.value = FLOWN.across; u.uInner!.value = FLOWN.inner; this.passes(key, rows, came, now); } else { u.uCame!.value = came; u.uWide!.value = broadest; u.uSolid!.value = Math.min(1, u.uSolid!.value * FLOWN.others * Math.min(1, 2 * (1 - over))); }
     if (this.kindles && over < 0.8) for (let i = 0; i < n; i += 3) { const { edge } = rows[Math.round(i * (rows.length - 1) / (n - 1))]!; this.kindles([e, ...also], edge.x, edge.z, 0.75); }
     // What it loses comes from anywhere along it but its very ends.
     const each = EACH[e] / Math.max(0.01, (dir === null ? RINGS.loses : FLOWN.drips) * loses);
@@ -190,7 +190,7 @@ export class FlyingSlashes {
   }
   /** Remembers where the front is. */
   private passes(key: object, rows: readonly FlyingRow[], came: number, now: number) {
-    let wake = this.wakes.get(key); if (!wake) { const mesh = new THREE.Mesh(sheet(), fades(this.burnt.clone(), 'whole')); mesh.frustumCulled = false; mesh.renderOrder = 8; this.fire.scene.add(mesh); this.wakes.set(key, wake = { mesh, moments: [] }); }
+    let wake = this.wakes.get(key); if (!wake) { const mesh = new THREE.Mesh(sheet(), fades(this.burnt.clone(), 'whole')); mesh.frustumCulled = false; mesh.renderOrder = 8; this.fire.scene.add(mesh); this.wakes.set(key, wake = { mesh, moments: [], quiet: isQuiet() }); }
     const last = wake.moments.at(-1); if (last && now <= last.ms) return;
     const from = rows[0]!.gone, to = rows.at(-1)!.gone, m: Moment = { ms: now, came, from, to, at: new Float32Array(COLS * 3) }; let k = 0;
     for (let i = 0; i < COLS; i++) {
@@ -200,7 +200,7 @@ export class FlyingSlashes {
     wake.moments.push(m);
   }
   /** Lays the fire over the last part of the way of a front. Returns whether any still burns. */
-  private burns({ mesh, moments }: Wake, now: number): boolean {
+  private burns({ mesh, moments, quiet }: Wake, now: number): boolean {
     const lasts = Math.max(1, FLOWN.wake); while (moments.length > 1 && moments[1]!.ms < now - lasts) moments.shift();
     const newest = moments.at(-1)!; if (newest.ms < now - lasts) return false;
     const place = mesh.geometry.getAttribute('position') as THREE.BufferAttribute, to = mesh.geometry.getAttribute('aWay') as THREE.BufferAttribute, oldest = Math.max(moments[0]!.ms, now - lasts), of = (m: Moment, s: number, out: THREE.Vector3) => {
@@ -215,7 +215,7 @@ export class FlyingSlashes {
         const s = mix(newest.from, newest.to, i / (COLS - 1)), n = j * COLS + i; of(p, s, at).lerp(of(q, s, side), u); place.setXYZ(n, at.x, Math.max(aboveYou(at.x, at.z) + 0.03, at.y) + 0.4 * old ** 1.4, at.z); to.setXYZ(n, s, came, old);
       }
     }
-    place.needsUpdate = to.needsUpdate = true; const u = mesh.material.uniforms; this.tune(mesh.material, 'fire', now, 1); u.uFrom!.value = newest.from; u.uTo!.value = newest.to; u.uSolid!.value = 1; u.uCame!.value = newest.came; u.uAcross!.value = FLOWN.across; u.uInner!.value = FLOWN.inner;
+    place.needsUpdate = to.needsUpdate = true; const u = mesh.material.uniforms; this.tune(mesh.material, 'fire', now, 1); u.uFrom!.value = newest.from; u.uTo!.value = newest.to; u.uSolid!.value = quiet ? others.strength : 1; u.uCame!.value = newest.came; u.uAcross!.value = FLOWN.across; u.uInner!.value = FLOWN.inner;
     return true;
   }
   private sparks({ x, y, z }: THREE.Vector3, dir: number) {
@@ -227,11 +227,11 @@ export class FlyingSlashes {
   private drips({ x, y, z }: THREE.Vector3, dir: number) {
     if (this.drops.length >= DROPS) this.drops.shift();
     const long = ++this.left % STAYS === 0, on = 1 + 2.5 * Math.random(), off = (Math.random() - 0.5) * 1.2, size = long ? 0.23 + 0.05 * Math.random() : 0.11 + 0.12 * Math.random();
-    this.drops.push({ e: 'fire', x, y, z, vx: Math.sin(dir) * on + Math.cos(dir) * off, vy: 0.5 * Math.random(), vz: Math.cos(dir) * on - Math.sin(dir) * off, size, seed: Math.random() * 90, lies: -1, lasts: (long ? FLOWN.stays * (0.75 + 0.5 * Math.random()) : FLOWN.burns * (0.55 + 0.9 * Math.random())) / 1000 });
+    this.drops.push({ e: 'fire', x, y, z, vx: Math.sin(dir) * on + Math.cos(dir) * off, vy: 0.5 * Math.random(), vz: Math.cos(dir) * on - Math.sin(dir) * off, size: size * small(), seed: Math.random() * 90, lies: -1, lasts: (long ? FLOWN.stays * (0.75 + 0.5 * Math.random()) : FLOWN.burns * (0.55 + 0.9 * Math.random())) / 1000 });
   }
   /** Once in each picture. */
   frame(now: number, seconds: number) {
-    this.rings = this.rings.filter(r => this.round(r, now));
+    this.rings = this.rings.filter(r => { hush(r.quiet); const goes = this.round(r, now); hush(false); return goes; });
     for (const [key, s] of [...this.all]) if (s.shown) s.shown = false; else this.drop(key);
     for (const [key, wake] of [...this.wakes]) if (!this.burns(wake, now)) { wake.mesh.removeFromParent(); wake.mesh.geometry.dispose(); wake.mesh.material.dispose(); this.wakes.delete(key); }
     const { fire } = this;
