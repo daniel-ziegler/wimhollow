@@ -21,7 +21,7 @@ import type { Game } from './game';
 import type { Target } from './hover/info';
 import { lap } from './laps';
 import { actor, others, ownerOf, settle } from './others';
-import { ghostAt, placing } from './placing';
+import { ghostAt, placing, wayOf } from './placing';
 import { pullsOf } from './pulls';
 import { FEATURE_SCREENS } from './ui/features';
 import { overHeads } from './ui/over-heads';
@@ -135,7 +135,7 @@ export class Adventuring implements App {
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
   say(text: string) { this.links.say(text); }
   unsay(text: string) { this.links.unsay(text); }
-  useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.untell(); this.links.send({ t: 'useItem', item, x, z }); }
+  useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.untell(); this.links.send({ t: 'useItem', item, x, z, ...(wayOf(item) && { way: wayOf(item) }) }); }
   /** What was said about where to put the thing in hand, and takes that away once it is put there or put back. */
   private told = '';
   private untell() { if (this.told) this.unsay(this.told); this.told = ''; }

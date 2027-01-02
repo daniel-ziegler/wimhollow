@@ -23,7 +23,7 @@ import { isIntro } from './guide-steps';
 import type { Feature } from './feature';
 import { branchSpots, inHollow, mossSpots, mountainSpots, reedSpots, stoneSpots, type Spot } from './gathering-spots';
 import { SPREAD } from './area-mix';
-import { CALM, calmDown, clearExtraStones, hasStonesEnough, isCalmed, layAtPonds, layForGroup, mayReturn, POND_BACK_MS, returnsAt, tookExtra } from './gathering-more';
+import { CALM, calmDown, clearExtra, hasStonesEnough, isCalmed, layAtPonds, layForGroup, mayReturn, POND_BACK_MS, returnsAt, tookExtra } from './gathering-more';
 import { isOut, WIDE_LYING } from './gathering-wide';
 import { bramblesOn, toGrove, trailFrom } from './grove';
 import { GARDENS, reachOf, type Garden } from './puzzle-board';
@@ -218,7 +218,7 @@ function* lay(adventure: Adventure): Generator<void, void> {
   if (!adventure.recall('gathering:ponds')) { layAtPonds(adventure, closedWithGear(adventure), (x, z) => hidden(adventure.land, x, z)); adventure.remember('gathering:ponds', true); }
 }
 export const gathering: Feature = {
-  open(adventure) { clearExtraStones(adventure, Infinity); laying.delete(adventure); for (const work = lay(adventure); !work.next().done;); calmDown(adventure); },
+  open(adventure) { clearExtra(adventure, Infinity); laying.delete(adventure); for (const work = lay(adventure); !work.next().done;); calmDown(adventure); },
   step(adventure) {
     if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); laying.set(adventure, lay(adventure)); }
     const more = laying.get(adventure);

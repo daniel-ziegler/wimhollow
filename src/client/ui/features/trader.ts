@@ -8,10 +8,10 @@ import { isLarger, LESSON_IDS, LESSONS, PACK_PRICES, priceOf, WARES, type Lesson
 import { fightOf } from '../../fight';
 import { STALL, STALL_IDS, type StallPatch } from '../../../rules/builds';
 import { buildsNow } from '../../builds';
-import { hasMoonPiece, moonDoor } from '../../market';
+import { hasMoonPiece, isMarketEarly, moonDoor } from '../../market';
 import { hands } from '../../hands';
 import { HOME } from '../../home';
-import { traderIn } from '../../trader';
+import { isTraderShut, traderIn } from '../../trader';
 import { hasWaystones, priceOf as stonePrice, WAYSTONE_IDS, waystoneOf, type WaystoneId } from '../../../rules/waystones';
 import { WAYSTONES_HEARD, waystonesOf } from '../../waystones';
 import { PACK_IDS } from '../../../rules/furniture';
@@ -100,7 +100,8 @@ export const trader: StartScreen = app => {
   sizable(wares, { name: 'wares', least: { w: 24, h: 20 } });
 
   const away = () => { const at = traderIn(game); return at ? Math.hypot(at.x - game.position.x, at.z - game.position.z) : Infinity; };
-  const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
+  /** Also while it doesn't talk to you yet: then there is no button, and a click does what it does anywhere. */
+  const isBusy = () => isTraderShut(game) || fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
   /** Whoever has met it before hears only the last line. */
   const isNew = () => met === -Infinity && !(moonDoor(game) && hasMoonPiece(game));
   const say = (at: number) => {
@@ -112,7 +113,7 @@ export const trader: StartScreen = app => {
   const goOn = () => { if (line < lines.length - 1) say(line + 1); else show(); };
   /** You are done with its wares. */
   function leave() {
-    const gift = open && moonDoor(game) !== null && !hasMoonPiece(game) && gives === null && !fight.isDown;
+    const gift = open && moonDoor(game) !== null && !hasMoonPiece(game) && !isMarketEarly(game) && gives === null && !fight.isDown;
     close();
     if (gift) { gives = performance.now() + PAUSE_MS; given = false; bubble.innerHTML = `<h3>Ondalo</h3><p>${GIFT}</p>`; }
   }
@@ -246,7 +247,7 @@ export const trader: StartScreen = app => {
       }
       if (open && page === 'asks' && wishesNow().length !== shows) { shows = wishesNow().length; draw(); }
       // ?open=shop begins with its wares (client/fresh-screens.ts).
-      if (asksShop && at && !document.getElementById('loading')) { asksShop = false; if (away() <= REACH) show(); }
+      if (asksShop && at && !document.getElementById('loading')) { asksShop = false; if (away() <= REACH && !isTraderShut(game)) show(); }
       if (since === null && !open) return;
       if (!at || away() > LEAVES || fight.isDown) { leave(); return; }
       if (since !== null && !open && now - since > speaksFor(lines[line]!)) goOn();

@@ -19,7 +19,7 @@ const ACTS = {
   waits: async ({ tick }) => { await tick(9000); },
   walks: async ({ page, tick }) => { for (const keys of ['d', 'ds', 's', 'sa', 'a', 'aw', 'w', 'wd']) { for (const k of keys) await page.keyboard.down(k); await tick(650); for (const k of keys) await page.keyboard.up(k); } await tick(600); },
   // On the Spirit Mount, where somebody has it, such as `--links stage=mount-path --acts rides`.
-  rides: async ({ page, tick }) => { await page.keyboard.press('v'); await tick(6000); for (const keys of ['d', 's', 'sa', 'w', 'wd']) { for (const k of keys) await page.keyboard.down(k); await tick(900); if (keys === 's') { await page.keyboard.press('Space'); await tick(900); } for (const k of keys) await page.keyboard.up(k); await tick(300); } await page.keyboard.press('v'); await tick(2500); },
+  rides: async ({ page, tick }) => { await page.keyboard.press('r'); await tick(6000); for (const keys of ['d', 's', 'sa', 'w', 'wd']) { for (const k of keys) await page.keyboard.down(k); await tick(900); if (keys === 's') { await page.keyboard.press('Space'); await tick(900); } for (const k of keys) await page.keyboard.up(k); await tick(300); } await page.keyboard.press('r'); await tick(2500); },
   hits: async ({ page, tick }) => { for (let i = 0; i < 24; i++) { const foe = await page.evaluate(() => window.feelWatch?.foe() ?? null); if (foe) await page.mouse.move(foe.x, foe.y); await page.mouse.down(); await tick(430); await page.mouse.up(); } await tick(1200); },
 };
 /** A boss stunned or beaten in the middle of whatever it does, each time a little further into it. The world goes on as before, and only the page believes it: what it is told of the boss says so for a while. */

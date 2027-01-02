@@ -2,7 +2,7 @@
 // Any form of wall, floor and door counts, and stone walls with a gate too. The first room that people are guided to is in features/first-room.ts.
 import { Cuts, enclosed, type Enclosed } from './enclosed';
 import type { Land } from './land';
-import { floorAt, stairsAt, turnedOver, type Spot } from './spots';
+import { floorAt, pieceAt, stairsAt, turnedOver, type Spot } from './spots';
 import { thingInfo, type Thing } from './things';
 import { formOf } from './wall-forms';
 import { storyOf } from './flights';
@@ -45,6 +45,15 @@ export function roomAt(land: Land, at: Spot): Lacks | Enclosed {
     if (isDoor(wall.startsWith('#') ? land.things.get(Number(wall.slice(1))) : edge(x, z))) return around;
   }
   return 'door';
+}
+
+/** Everything that makes the room around a spot: its floors, walls and doors. Empty if it is none. */
+export function piecesAround(land: Land, at: Spot): Thing[] {
+  const room = roomAt(land, at), pieces = new Set<Thing | undefined>();
+  if (typeof room === 'string') return [];
+  for (const part of room.parts) { const [x, z] = part.split(',').map(word => parseInt(word, 10)) as [number, number]; for (const floor of turnedOver(land, x, z)) pieces.add(floor); pieces.add(floorAt(land, { x: x + 0.5, z: z + 0.5 })); }
+  for (const wall of room.walls) { const [x, z] = wall.split(',').map(Number) as [number, number]; pieces.add(wall.startsWith('#') ? land.things.get(Number(wall.slice(1))) : pieceAt(land, 'edge', { x, z })); }
+  return [...pieces].filter(piece => piece !== undefined);
 }
 
 /** What people read when they try a chest somewhere else, and what is missing where they have begun to build. */
