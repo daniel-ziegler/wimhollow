@@ -37,8 +37,8 @@ export interface WorldMap {
   beachGate?: true;
   /** Enemy camps with land of their own, see camps-land.ts. */
   camps?: readonly CampSite[];
-  /** The land around one of them that belongs to who lives there, on trial, see countries.ts. */
-  country?: Country;
+  /** The homelands of those who live there, see countries.ts. */
+  countries?: readonly Country[];
   /** On land where a part of an older one lies elsewhere now, see wider-field.ts and moved.ts. */
   moved?: Moves;
   /** The open ground where the Seamantis hangs in her silk, on land that has a place for her. No enemy lives there and nothing can be built. See features/bosses/. */

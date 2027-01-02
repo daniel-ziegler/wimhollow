@@ -88,18 +88,19 @@ export const well: Camp = {
 
 /** One that fell comes back after this long, in milliseconds, with that part of its health, unless the other one has fallen too. */
 const TURNS_BACK = 12_000, BACK_WITH = 0.6;
-// The two are Grumpeaks from the mountain, as an exception: a camp's enemies come from its own area (docs/guide/land.md), and so do all their helpers here.
-export const brothers: Camp = {
+/** Who helps them, where: in the valley, where the two Grumpeaks were guests, and on the mountain, where they live now (countries.ts). Otherwise it is the same fight. */
+const HELP = { valley: { first: 'totter', elite: 'totter', last: 'whirl' }, mountain: { first: 'fleecer', elite: 'fleecer', last: 'oompaw' } } as const;
+const twoBrothers = (help: (typeof HELP)[keyof typeof HELP], up = false): Camp => ({
   idea: 'Both have to fall together. Split up, or bring both low first.',
   name: 'The Two Brothers', people: 'Four', size: 'medium', group: 4, level: 10, kind: 'hard',
-  line: 'Two old Grumpeaks, each on a rock of his own, and neither goes without the other. When one falls, a circle fills around him, and once it is full he gets up again, unless his brother has fallen too by then. Split up and beat both at the same time, or bring both low before you finish the first. A bridge joins the rocks for whoever is needed on the other side.',
+  line: `Two old Grumpeaks, each on ${up ? 'his own side of the ledge' : 'a rock of his own'}, and neither goes without the other. When one falls, a circle fills around him, and once it is full he gets up again, unless his brother has fallen too by then. Split up and beat both at the same time, or bring both low before you finish the first.${up ? '' : ' A bridge joins the rocks for whoever is needed on the other side.'}`,
   gives: { violet_silk: 1 }, rare: true,
   build(s: OnStage) {
-    for (const [r, u] of [[-3.8, -14], [4, -13.6], [-16.6, 0.6], [17, 0], [-9.8, 11.4], [10.2, 11]] as const) s.put('drygrass', r, u, r);
-    s.put('deadwood', -4.8, -7.4, FRONT + 0.3); s.put('totem', -5, -1.8, FRONT); s.put('totem', 5.2, -2, FRONT);
-    s.squad([['totter', 'veteran', -1.6, -9.6], ['imp', 'veteran', 2.4, -8.8]], { near: 6 });
+    if (!up) for (const [r, u] of [[-3.8, -14], [4, -13.6], [-16.6, 0.6], [17, 0], [-9.8, 11.4], [10.2, 11]] as const) s.put('drygrass', r, u, r);
+    if (!up) s.put('deadwood', -4.8, -7.4, FRONT + 0.3); s.put('totem', -5, -1.8, FRONT); s.put('totem', 5.2, -2, FRONT);
+    s.squad([[help.first, 'veteran', -1.6, -9.6], ['imp', 'veteran', 2.4, -8.8]], { near: 6 });
     const homes: [number, number][] = [[-14, 6], [14, 5.6]];
-    const both = homes.map((at, i) => s.squad([['moletain', 'champion', ...at, 0.42], ...(i ? [['totter', 'elite', 16.6, 7.8], ['imp', 'elite', 12.4, 8.6], ['whirl', 'veteran', 17, 4]] : [['totter', 'elite', -16.4, 7.6], ['imp', 'elite', -12.2, 8.8], ['netter', 'veteran', -17, 4]]) as Who[]], { near: 7 }));
+    const both = homes.map((at, i) => s.squad([['moletain', 'champion', ...at, 0.42], ...(i ? [[help.elite, 'elite', 16.6, 7.8], ['imp', 'elite', 12.4, 8.6], [help.last, 'veteran', 17, 4]] : [[help.elite, 'elite', -16.4, 7.6], ['imp', 'elite', -12.2, 8.8], ['netter', 'veteran', -17, 4]]) as Who[]], { near: 7 }));
     const now: (Imp | undefined)[] = both.map(q => q.foes[0]), back = [0, 0], fell: { x: number; z: number }[] = [];
     s.says = 'Neither goes without the other. Bring both down at the same time.';
     let over = false, called = false;
@@ -116,7 +117,7 @@ export const brothers: Camp = {
           s.news({ t: 'mark', mark: { shape: 'spot', ...fell[i]!, radius: 1.9 }, ms: TURNS_BACK * s.slower });
           s.send(both[1 - i]!);
           // The first time, the one who still stands calls others to keep people away from him.
-          if (!called) { called = true; const [r, u] = homes[1 - i]!; s.come([['totter', 'elite', r * 0.62, u - 6.4], ['imp', 'elite', r * 0.8, u + 5]], 'One is down, and his brother calls for help! Get him before the circle is full.'); }
+          if (!called) { called = true; const [r, u] = homes[1 - i]!; s.come([[help.elite, 'elite', r * 0.62, u - 6.4], ['imp', 'elite', r * 0.8, u + 5]], 'One is down, and his brother calls for help! Get him before the circle is full.'); }
         }
         if (s.now < back[i]!) return;
         back[i] = 0; now[i] = s.again(both[i]!, 'moletain', 'champion', fell[i]!, 0.42 * BACK_WITH) ?? f;
@@ -124,7 +125,8 @@ export const brothers: Camp = {
       });
     });
   },
-};
+});
+export const brothers = twoBrothers(HELP.valley), twins = twoBrothers(HELP.mountain, true);
 
 /** What falls in a bed grows back after this long, in milliseconds, with that part of its health, as long as the bed is watered. */
 const REGROWS = 11_000, GROWN = 0.6;

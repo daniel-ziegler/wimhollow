@@ -14,6 +14,7 @@ import { CAIRNS_REACH } from './cairns';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { keepOut } from './gathering';
+import { inCombat } from './in-combat';
 import { besideTrader } from './trader';
 
 /** What one person has: their packs, and how many of each piece they have put away. */
@@ -110,6 +111,7 @@ export const furnishing: Feature = {
   ask(adventure, player, ask) {
     if (isDown(adventure, player)) return;
     if (isPack(ask.buy)) { buy(adventure, player, ask.buy); return; }
+    if (inCombat(adventure, player)) return;
     if (isPieceId(ask.put)) { const at = placeIn(ask.put, ask); if (at && near(player, at)) put(adventure, player, at); return; }
     const id = ask.move ?? ask.away, thing = typeof id === 'number' ? adventure.things.get(id) : undefined, was = thing?.kind === 'furniture' ? standsOf(thing) : null;
     if (!thing || !was) return;

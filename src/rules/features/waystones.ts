@@ -19,7 +19,7 @@ import { pass, passedBy } from './waystones-passed';
 /** To one person: which they know, which they have bought, which they have run past, so that they can wake up there, and whether Ondalo has those on the mountain yet, and whether it told them how its own takes them back. `went`: they have just been taken to one. `stays`: they asked for that and can't go now. */
 export type WaystoneNews = { lit: WaystoneId[]; bought: WaystoneId[]; passed: WaystoneId[]; mountain: boolean; told: boolean } | { stays: true } | Travels;
 /** To everyone: who dissolves on the way to one, and who comes together again beside it. */
-export interface Travels { who: number; now: 'leaves' | 'arrives' }
+export interface Travels { who: number; now: 'leaves' | 'arrives'; /** About where they will stand, as they leave. */ to?: Spot }
 
 /** In tiles: from how near people know one, from how near they have run past it, how far from a boss people are in its fight, and how far around its place one looks for room. */
 const NEAR = 6, PASSES = 9, FIGHTS = 20, ROOM = 14;
@@ -112,7 +112,8 @@ export function takeTo(adventure: Adventure, player: Player, to: WaystoneId | Sp
   }
   going.set(player, { to, at: adventure.now + DISSOLVES });
   keepSafe(adventure, player, DISSOLVES + ARRIVES);
-  adventure.news('waystones', { who: player.id, now: 'leaves' } satisfies WaystoneNews);
+  const goal = typeof to === 'string' ? placeOf(adventure, to) : to;
+  adventure.news('waystones', { who: player.id, now: 'leaves', ...(goal && { to: { x: goal.x, z: goal.z } }) } satisfies WaystoneNews);
   return true;
 }
 function arrive(adventure: Adventure, player: Player, to: WaystoneId | Spot) {
