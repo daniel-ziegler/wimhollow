@@ -7,9 +7,11 @@ import { addFoe, removeFoe, type Foe } from '../combat';
 import { Boss, BOSS, seconds, steps } from './boss';
 import { GUARD } from './alike';
 import { ahead, inLane, reachOf, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
+import { isMending } from '../../items';
 import { far, round } from '../../numbers';
 import { pieceOf } from '../../patchwork';
 import { REMADE } from '../kinds/remade';
+import { wornBy } from '../gear';
 import { boardOf } from '../patchwork';
 
 export const RAM = {
@@ -47,8 +49,9 @@ export const RAM = {
 } as const;
 /** What the Tollstorm has of its own, its new version (see kinds/remade.ts): a thundercloud on burnt branches, with a cracked bell for a face. The rest is as above.
  * `hits` blows while it tolls, and `more` for each further person, silence its bell: it stops, and `shakes` of its stagger bar fills.
- * `solo`: so much of its health it has in a world of one's own, where it has the easier fight. `soloHarm`: its blows there do so much of what is written here. */
-export const STORM = { hp: 1150, solo: 0.8, soloHarm: 0.2, heavy: 36, light: 20, charge: 45, hits: 4, more: 2, shakes: 0.3 };
+ * `solo`: so much of its health it has in a world of one's own, where it has the easier fight. `soloHarm`: its blows there do so much of what is written here.
+ * `mendsHealth`, `mendsHarm`: so much of both for somebody alone with a weapon that heals, which does far less damage than others. */
+export const STORM = { hp: 1150, solo: 0.8, soloHarm: 0.2, mendsHealth: 0.5, mendsHarm: 0.7, heavy: 36, light: 20, charge: 45, hits: 4, more: 2, shakes: 0.3 };
 /** The Tollstorm's harder fight, which it has in every world for several people (worlds.ts): the same attacks, but larger (`size`), some of them faster (`tempo`) and closer together (`pace`), its blows `hurts` times as hard, and the large ones that everyone sees coming `deadly` times on top of that, so that hardly anyone but a tank gets up from one,
  * and a storm after every so many attacks (`every`), which it has to rest from. Below half of its health its blows do `last` of that, so that four average players with the gear of their level win about 1 fight in 3 instead of 1 in 10. `next` is what it does next, for the buttons in the lab. Change it with `useFierce`. */
 export const FIERCE = { on: false, next: null as null | 'squall' | 'gather' | 'chase', size: 1.25, tempo: 0.78, pace: 1.25, every: 4, hurts: 1.35, deadly: 1.5, last: 0.72 };
@@ -150,8 +153,11 @@ export class Bellwether extends Boss {
       lambs: this.lambs.map(l => ({ id: l.id, x: round(l.x), z: round(l.z), facing: round(l.facing), act: l.act, age: round(seconds(l.age)) })),
     };
   }
-  protected override firmFor(here: readonly Player[]) { return FIERCE.on && here.length ? round(1 + SEWN.health * here.reduce((all, p) => all + sewnBy(this.adventure, p, SEWN.most), 0) / here.length) : REMADE.on ? STORM.solo : 1; }
-  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, FIERCE.on ? Math.round(damage * FIERCE.hurts * (this.weak ? FIERCE.last : 1) * (1 + SEWN.hurts * sewnBy(this.adventure, p, SEWN.worst))) : REMADE.on ? Math.round(damage * STORM.soloHarm) : damage, from, push); }
+  protected override firmFor(here: readonly Player[]) {
+    const mends = REMADE.on && here.length === 1 && isMending(wornBy(this.adventure, here[0]!).weapon) ? STORM.mendsHealth : 1;
+    return round(mends * (FIERCE.on && here.length ? 1 + SEWN.health * here.reduce((all, p) => all + sewnBy(this.adventure, p, SEWN.most), 0) / here.length : REMADE.on ? STORM.solo : 1));
+  }
+  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, FIERCE.on ? Math.round(damage * FIERCE.hurts * (this.weak ? FIERCE.last : 1) * (1 + SEWN.hurts * sewnBy(this.adventure, p, SEWN.worst))) : REMADE.on ? Math.round(damage * STORM.soloHarm * (isMending(wornBy(this.adventure, p).weapon) ? STORM.mendsHarm : 1)) : damage, from, push); }
   protected override get harder() { return FIERCE.on; }
   protected override get hurried() { return FIERCE.next !== null; }
   /** Its armor is off in the pause after its storm too. */
