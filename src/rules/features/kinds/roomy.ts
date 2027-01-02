@@ -29,7 +29,7 @@ function* standingNear(land: Land, x: number, z: number, far: number): Generator
     // The mountain has no tiles. roomAt() asks how much room there is.
     if (tile === 'water' || land.byBridge(tx + 0.5, tz + 0.5) === 'river' || (tile === undefined && !land.beyond(tx + 0.5, tz + 0.5))) { yield { x: Math.max(tx, Math.min(tx + 1, x)), z: Math.max(tz, Math.min(tz + 1, z)), radius: 0 }; continue; }
     // Its sides leave too little room for them, so they stay off bridges.
-    for (const rail of land.railsOn(tx, tz)) yield { ...nearestOnRail(rail, x, z), radius: 0.24 };
+    for (const rail of land.railsOn(tx, tz)) yield nearestOnRail(rail, x, z);
     for (const s of land.standing(tx, tz)) yield { x: s.x, z: s.z, radius: Math.max(s.radius, DRAWN[s.kind] * s.size) };
     const object = land.objectAt(tx, tz);
     if (object) yield { x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius };

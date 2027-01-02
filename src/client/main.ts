@@ -1,3 +1,4 @@
+import { AtTip } from './at-tip';
 import './old-link';
 import './no-lab';
 import { bossesFor } from '../rules/features/bosses/worlds';
@@ -202,6 +203,8 @@ const spare = ADVENTURES[world] ? [...CREATURES, ...(APART ? [] : BOSSES)] : [];
 await meanwhile(ahead, spare);
 const { name: landName, map: landMade, begins } = await ahead;
 const game = new Game(landName, message => connection?.send(message) ?? false, ADVENTURES[world]?.gear, ADVENTURES[world]?.intro, landMade);
+/** What a dash sets off waits for its tip. */
+const atTip = new AtTip(game);
 if (stamps) await meanwhile(stamps, spare);
 await stamps;
 if (game.intro) ringed.around = game.land.map.mantis ?? null;
@@ -444,7 +447,8 @@ function connectTogether(name: string) {
   }, () => null, null, roomKey()));
 }
 
-function receive(sent: ServerMessage) { startLap(); take(sent); lap(`message ${sent.t === 'news' ? sent.feature : sent.t}`); }
+function receive(sent: ServerMessage) { if (!atTip.keeps(sent, performance.now())) hear(sent); }
+function hear(sent: ServerMessage) { startLap(); take(sent); lap(`message ${sent.t === 'news' ? sent.feature : sent.t}`); }
 function take(sent: ServerMessage) {
   const message = understood(sent);
   if (!message) return;
@@ -689,6 +693,7 @@ function picture() {
   last = now; nextPicture();
   // Before you are in, the loading screen covers everything.
   if (!loaded && !game.me) return;
+  for (const message of atTip.due(now)) hear(message);
   if (!lost.shown) lost.drew(elapsed);
   meter.begin(elapsed);
   // You look at the mouse, whichever way you walk. When it rests, and without one, as on a phone, you look where you walk.

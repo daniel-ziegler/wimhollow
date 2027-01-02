@@ -1,4 +1,5 @@
 // A world that runs in this page only: no server, no family code, nothing saved but your look. For trying things quickly.
+import { TIP } from '../rules/features/boots';
 import { CHECKS_SPEED, PUZZLE, query, STAGE, TEST, TRY } from './address';
 import { BEGINS } from './intro';
 import { drainPlayer, growHealth } from '../rules/features/combat';
@@ -128,6 +129,8 @@ export class Alone {
 
   /** map: the land, which the page has already made. Making it takes long, and nobody changes it: what people fell and clear is kept elsewhere. */
   constructor(private readonly name: WorldName, private readonly map: WorldMap, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }, /** What a new world begins with, if the build worked it out. */ private readonly begins: NewWorld | null = null) {
+    // The rules run in this page, so what they say is here at once.
+    if (!LAG) TIP.ahead = 1;
     if (LAG) {
       const { tell: at } = this, go = this.send.bind(this);
       this.tell = message => { window.setTimeout(() => at(message), LAG / 2); };

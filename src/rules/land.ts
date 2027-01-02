@@ -53,6 +53,8 @@ const bitAt = (tx: number, tz: number) => (tz % CHUNK) * CHUNK + (tx % CHUNK);
  * The server and the browser each keep one and run the same walk(), so the browser can move you at once
  * and the server still has the final say.
  */
+/** Cosine and sine of 10 to 80 degrees, for `slides`. */
+const TURNED = [[0.985, 0.174], [0.94, 0.342], [0.866, 0.5], [0.766, 0.643], [0.643, 0.766], [0.5, 0.866], [0.342, 0.94], [0.174, 0.985]] as const;
 export class Land {
   readonly objects = new Map<number, PlacedObject>();
   private readonly byTile = new Map<number, PlacedObject>();
@@ -276,7 +278,7 @@ export class Land {
       for (const solid of this.solidsByTile.get(this.key(tx, tz)) ?? []) {
         if (solid.of !== undefined && this.felled.has(solid.of)) continue;
         if (!solid.rail) yield solid;
-        else if (!rails.includes(solid.rail)) { rails.push(solid.rail); yield { ...nearestOnRail(solid.rail, x, z), radius: solid.radius }; }
+        else if (!rails.includes(solid.rail)) { rails.push(solid.rail); yield nearestOnRail(solid.rail, x, z); }
       }
       const object = this.objectAt(tx, tz);
       if (object) yield { x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius };
@@ -358,7 +360,7 @@ export class Land {
       if (!this.known(tx, tz)) continue;
       const key = this.key(tx, tz), scenery = this.sceneryByTile.get(key), solids = this.solidsByTile.get(key), object = this.byTile.get(key), things = this.thingsByTile.get(key);
       if (scenery) for (const s of scenery) if (hits(s) && !this.felled.has(s.id)) return false;
-      if (solids) for (const s of solids) if (hits(s.rail ? { ...nearestOnRail(s.rail, x, z), radius: s.radius } : s) && (s.of === undefined || !this.felled.has(s.of))) return false;
+      if (solids) for (const s of solids) if (hits(s.rail ? nearestOnRail(s.rail, x, z) : s) && (s.of === undefined || !this.felled.has(s.of))) return false;
       if (object && hits({ x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius })) return false;
       if (things) for (const thing of things) {
         const wide = solidRadius(thing);
@@ -547,6 +549,16 @@ export class Land {
     return moved;
   }
 
+  /**
+   * Along the edge of water, a bank or whatever else holds someone up, by turning the step away from it as little as it takes. Only along x or z, as it was once, people
+   * caught on every round edge that lay at a slant to both, such as a pond's. It always gets them further the way they walk, so nobody can shake to and fro.
+   */
+  private slides(body: Body, move: Move, scale: number, goes: (x: number, z: number) => boolean) {
+    const much = Math.min(scale, 0.25 / Math.hypot(move.dx, move.dz)), dx = move.dx * much, dz = move.dz * much;
+    for (const [cos, sin] of TURNED) for (const side of [1, -1]) if (goes(body.x + (dx * cos - side * dz * sin) * cos, body.z + (dz * cos + side * dx * sin) * cos)) return true;
+    return false;
+  }
+
   /** One step of walking. Changes the body. person: enemies and animals stay on their side of the bridge to the mountain. quick: so many times as fast, or in a dash as far. */
   walk(body: Body, move: Move, person = false, quick = 1) {
     if ((body.story ?? 0) !== this.level) { this.on(body.story).walk(body, move, person, quick); return; }
@@ -623,7 +635,7 @@ export class Land {
       body.x = toX; body.z = toZ;
       return true;
     };
-    if (!goes(x, z) && !goes(x, body.z)) goes(body.x, z);
+    if (!goes(x, z) && !(person && !atCliff && this.slides(body, move, scale, goes)) && !goes(x, body.z)) goes(body.x, z);
     if (body.story !== undefined && this.flights.size) body.story = storyHere(this.flights, body, body.story);
   }
 }
