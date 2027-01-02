@@ -1,6 +1,10 @@
 // What people find with their first level: two new things to craft beside the sword they have, and a first patch that goes with each. Only data, the moment itself is in features/first-role.ts.
 // It is no class, and nobody is told its name: everyone learns both recipes whatever they try first, every patch works with all three, and what the Patchwork suggests later goes by what they wear.
 import { itemInfo, type ItemId, type RecipeId, type Worn } from './items';
+import { useWisp } from './patch-touch';
+
+// The first patch of the staff. As the older Healing Light it needs energy, which nobody has before their first pendant. The server and every browser read this file, so both agree on it.
+useWisp();
 
 export const ROLE_IDS = ['protector', 'supporter', 'fighter'] as const;
 export type Role = (typeof ROLE_IDS)[number];
