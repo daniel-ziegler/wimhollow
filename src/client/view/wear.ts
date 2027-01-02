@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { OutfitId } from '../../rules/features/outfits';
 import { closedEyes, type Outfit } from './explorer';
 import type { HoodId } from './hoods';
+import { later } from './later';
 import { DESIGNS, PLAIN_FACE, type Shapes } from './outfits/designs';
 import { shading } from './outfits/shade';
 
@@ -23,10 +24,14 @@ function work(id: OutfitId, ms = Infinity): Shapes | null {
   do { const { done, value } = job.next(); if (done) { made.set(id, value); making.delete(id); return value; } } while (performance.now() < until);
   return null;
 }
-/** Whether an outfit can be shown without a pause. If not, it is worked out bit by bit from now on, one after the other. */
+const asked = new Set<OutfitId>();
+/** Whether an outfit can be shown without a pause. If not, a worker makes it from now on, or else the page bit by bit, one after the other. */
 export function isReady(id: OutfitId): boolean {
   if (made.has(id)) return true;
-  if (!queue.includes(id) && queue.push(id) === 1) setTimeout(goOn, RESTS);
+  if (!asked.has(id)) {
+    asked.add(id);
+    later<Shapes>({ outfit: id }, shapes => { if (made.has(id)) return; if (shapes) made.set(id, shapes); else if (queue.push(id) === 1) setTimeout(goOn, RESTS); });
+  }
   return false;
 }
 /** Makes it ready at once. */

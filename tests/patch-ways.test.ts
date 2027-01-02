@@ -1,7 +1,6 @@
 // Patches with one clear way each: every one has exactly one, so none is out of reach, and the teacher sews nothing for free, from afar or before its time.
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
-import { firstRole } from '../src/rules/features/first-role';
 import { lift } from '../src/rules/features/levels';
 import { patchPicks } from '../src/rules/features/patch-picks';
 import { hasMet, patchTeacher, standsWith, trickFrom, wonWith } from '../src/rules/features/patch-teacher';
@@ -36,16 +35,11 @@ it('brings the basic patches that people pick by puzzles and levels, each once, 
   adventure.joined(you); run(2000);
   let known = new Set<RecipeId>();
   const fresh = () => { const has = Object.keys(RECIPES).filter(isRecipeId).filter(id => isPatch(RECIPES[id].makes) && adventure.hasLearned(you, id)), out = has.filter(id => !known.has(id)).sort(); known = new Set(has); return out; };
-  expect(fresh()).toEqual(['cloth_heart', 'ladybird']);
+  expect(fresh()).toEqual(['cloth_heart', 'ladybird', 'quick_feather']);
   const pick = (patch: ItemId) => patchPicks.ask!(adventure, you, { pick: patch }), owns = (patch: ItemId) => adventure.bag(you)[patch] ?? 0;
-  // What they try first comes before any pick, with the first level. It brings its patch once, however often they choose.
-  pick('quick_feather'); run(600); expect(fresh()).toEqual([]);
-  lift(adventure, you, 2); run(600); pick('quick_feather'); expect(fresh()).toEqual([]);
-  firstRole.ask!(adventure, you, { choose: 'nobody' }); expect(fresh()).toEqual([]);
-  for (const choose of ['supporter', 'protector', 'supporter']) firstRole.ask!(adventure, you, { choose });
-  expect([fresh(), owns('healing_patch'), owns('bluebell')]).toEqual([['healing_patch'], 1, 0]);
-  // It took the place of one of two, so one is left to have at once.
-  pick('quick_feather'); expect([fresh(), owns('quick_feather')]).toEqual([['quick_feather'], 1]);
+  // One waits from the start, and their first level brings another.
+  pick('lightning_patch'); expect([fresh(), owns('lightning_patch')]).toEqual([['lightning_patch'], 1]);
+  lift(adventure, you, 2); run(600); pick('stag_beetle'); expect([fresh(), owns('stag_beetle')]).toEqual([['stag_beetle'], 1]);
   // After that, what they picked comes with the next puzzle, and solving the same one again brings nothing.
   pick('lucky_penny'); run(600); expect(fresh()).toEqual([]);
   teachOwn(adventure, you, 'garden17'); expect([fresh(), owns('lucky_penny')]).toEqual([['lucky_penny'], 1]);
@@ -59,7 +53,7 @@ it('brings the basic patches that people pick by puzzles and levels, each once, 
   lift(adventure, you, 6); run(600); expect(fresh()).toEqual(['turtle']);
   pick('acorn_rattle'); pick('wind_patch'); expect([fresh(), owns('acorn_rattle')]).toEqual([['wind_patch'], 1]);
   pick('puffcap'); run(3000); expect(fresh()).toEqual([]);
-  adventure.give(you, { blue_pendant: 1 }); run(2200); expect(fresh()).toEqual(WITH_PENDANT.filter(id => id !== 'healing_patch'));
+  adventure.give(you, { blue_pendant: 1 }); run(2200); expect(fresh()).toEqual([...WITH_PENDANT]);
 
   const ask = (what: { talk?: true; sew?: string; learnt?: string }) => patchTeacher.ask!(adventure, you, what), many = (id: RecipeId) => adventure.bag(you)[RECIPES[id].makes] ?? 0;
   adventure.give(you, { ...RECIPES.spirit_bolt.needs });

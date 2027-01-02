@@ -8,7 +8,7 @@ export const town: Camp = {
   idea: 'A whole town. Choose your way, rest at the fires, and keep something for the chief.',
   name: 'Kettle Cliff, the town of the imps', people: 'Three or four', size: 'large', group: 4, level: 10, kind: 'deadly',
   line: 'A whole town on a cliff. The front stairs lead to the market, and the jetty at the right goes over the bay to the net lofts. Between them burns a quiet fire where you can rest. Above the market lies the lane where they sleep, and above the lofts the yard with their drums: once the drums call, break them before the lane wakes. Then a gate opens straight back down to the fire, and only the great stairs are left.',
-  gives: { violet_silk: 1, blue_silk: 4, golden_acorn: 2, gem_seed: 2 }, rare: true, bonus: 'The market and the net lofts have a chest each',
+  gives: { violet_silk: 1, blue_silk: 4 }, rare: true, bonus: 'The market and the net lofts have a chest each',
   build(s: OnStage) {
     // ---- the foot of the cliff, with both ways in sight ----
     s.put('totem', -23.8, -39.4, FRONT); s.put('totem', -16.2, -39.4, FRONT); for (const r of [-26.4, -13.8]) s.put('cliffcloth', r, r < -20 ? -38 : -37.4, FRONT); s.put('netrack', -13.4, -48.6, FRONT); s.put('boat', -8.6, -50.4, FRONT + 0.3); s.put('pierlamp', -11.4, -43.2, FRONT); s.put('crates', -25, -46.4, FRONT);
@@ -18,13 +18,13 @@ export const town: Camp = {
     // ---- the market ----
     s.put('fishstall', -30.6, -20.6, FRONT - 0.2); s.put('fishstall', -25, -16.6, FRONT); s.put('cookpot', -19, -18.4, FRONT); s.put('crates', -32.4, -24.4, FRONT); s.put('crates', -28, -28, FRONT + 0.4); s.put('fishbarrel', -27.6, -17.6, FRONT); s.put('hutpatched', -33.4, -16.6, FRONT - 0.2); s.put('bunting', -22.6, -27.6, FRONT); s.put('bunting', -29, -22.8, FRONT + 0.2); s.put('logseat', -18.6, -21, FRONT);
     const market = s.squad([['imp', 'elite', -26, -22.6], ['imp', 'veteran', -21.4, -22], ['imp', 'scrapper', -28.4, -23.8], ['netter', 'veteran', -23.6, -19.4]], { near: 6 });
-    s.chest(-30, -18, { near: 8, gives: { blue_silk: 1, golden_acorn: 1 } });
+    s.chest(-30, -18, { near: 8, gives: { blue_silk: 1 } });
     // ---- the jetty and the net lofts ----
     s.put('fishbarrel', 19, -37.2, FRONT); s.put('fishstall', 15.6, -29.4, FRONT); s.put('pierlamp', 6, -43.6, FRONT); s.put('pierlamp', 19.4, -30.6, FRONT); s.put('boat', 22, -33.2, FRONT + 0.9); s.put('crates', 18.8, -32.2, FRONT);
     const jetty = s.squad([['netter', 'veteran', 15.4, -32.6], ['imp', 'scrapper', 13, -34.6], ['imp', 'scrapper', 17, -35.2]], { near: 6 });
     s.put('netrack', 31, -16, FRONT); s.put('netrack', 26.6, -14.4, FRONT + 0.1); s.put('netrack', 18.6, -26, FRONT); s.put('smokehut', 21, -14, FRONT); s.put('fishstall', 29.4, -11.4, FRONT); s.put('crates', 20.4, -10.6, FRONT); s.put('hut', 32.6, -25, FRONT + 0.2); s.put('fishbarrel', 29, -26, FRONT); s.put('logseat', 28.8, -22.6, FRONT); s.put('bunting', 30.6, -28.4, FRONT);
     const lofts = s.squad([['netter', 'veteran', 27.6, -19.6], ['imp', 'elite', 24, -22], ['netter', 'scrapper', 21, -18.6]], { near: 6.5 });
-    s.chest(31.6, -19.4, { near: 8, gives: { blue_silk: 1, golden_acorn: 1 } });
+    s.chest(31.6, -19.4, { near: 8, gives: { blue_silk: 1 } });
     // ---- the quiet square between them ----
     s.palisade([-10, -12.8], [-10, -10.4]); s.palisade([-10, -6.4], [-10, -0.8]); s.palisade([10, -12.8], [10, -10.4]); s.palisade([10, -6.4], [10, -0.8]);
     s.put('logseat', -2.6, -8, FRONT + 1); s.put('logseat', 2.6, -8, FRONT + 1); s.put('hutthistle', -5.8, -2.2, FRONT - 0.2); s.put('laundry', 3.4, 1.2, FRONT); s.put('bunting', 0, -13, FRONT); s.put('crates', 7, -13.8, FRONT); s.put('bedroll', 5.4, -5.4, FRONT + 0.1); s.put('bedroll', -5.2, -5.6, FRONT - 0.1); s.put('hut', 7, 0.4, FRONT + 0.2); s.put('fishbarrel', 2.8, -11.2, FRONT); s.put('netrack', -6.4, -12.6, FRONT); s.put('boat', -2, -15.4, FRONT);
