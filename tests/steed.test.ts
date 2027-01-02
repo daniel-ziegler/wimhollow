@@ -64,12 +64,16 @@ it.each([
 
 it('takes nobody through what stands in the way, whatever corners they say they turned at', () => {
   /* Beside an oak. */ const at = { x: 174.12, z: 502.79 }, skip = () => {}, near = Array.from({ length: 3600 }, (_, i) => ({ x: at.x + (i % 60) / 10 - 3, z: at.z + Math.floor(i / 60) / 10 - 3 }));
-  for (const wrong of ['x', [[1]], [[NaN, 0]], Array(99).fill([at.x, at.z]), 'blocked', null]) {
-    let now = 1e6, backs = 0; const world = new World(map), you = world.join('Ada', 0, { ...at, facing: 0 });
-    const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: () => 0.5, cleared: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip }, tell: (m: ServerMessage) => { if (m.t === 'news' && m.feature === 'steed' && 'back' in (m.news as object)) backs++; } }, true, true, true);
+  // One world for all of them: getting its land ready takes several seconds.
+  let now = 1e6, backs = 0; const world = new World(map);
+  const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: () => 0.5, cleared: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip }, tell: (m: ServerMessage) => { if (m.t === 'news' && m.feature === 'steed' && 'back' in (m.news as object)) backs++; } }, true, true, true);
+  for (const [i, wrong] of ['x', [[1]], [[NaN, 0]], Array(99).fill([at.x, at.z]), 'blocked', null].entries()) {
+    backs = 0; const you = world.join(`Ada ${i}`, 0, { ...at, facing: 0 });
     giveSteed(adventure, you); const says = (ask: Record<string, unknown>) => adventure.receive(you, { t: 'ask', feature: 'steed', ask });
     const blocked = near.find(p => !passable(world.land, p.x, p.z))!; expect(blocked).toBeDefined();
     says({ ...at, way: 0 }); now += 200; says({ ...at, way: 0, by: [[at.x, at.z]] }); expect(backs).toBe(0);
+    // Nobody dashes on it either, whatever their browser says.
+    you.boots = { charges: 1, recharge: 1000 }; world.receive(you, you.received + 1, [{ dx: 0, dz: 1, dash: 1 }]); expect(world.dashComes(you)).toBe(false);
     now += 200; says({ ...at, way: 0, by: wrong === 'blocked' ? [[blocked.x, blocked.z]] : wrong }); expect(backs).toBe(1);
   }
 });

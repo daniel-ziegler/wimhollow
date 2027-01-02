@@ -161,7 +161,7 @@ export class Effects {
   /** One small spark that drifts up from here. */
   glint({ x, y, z }: End) { const a = Math.random() * 6.283; this.field.ember({ x, y, z }, Math.sin(a) * 0.25, 0.5 + Math.random() * 0.5, Math.cos(a) * 0.25, 0.55); }
   /** Only the flying pieces. */
-  shatter(x: number, z: number, dir: number, size = 1.6) { this.slivers.burst(x, 0.6, z, dir, size, few(this.element === 'shield' || this.element === 'pollen' ? null : this.element, 16)); }
+  shatter(x: number, z: number, dir: number, size = 1.6) { this.slivers.burst(x, 0.6, z, dir, size, few(this.element === 'shield' ? null : this.element, 16)); }
   /** Light for this one frame. */
   gleam(at: { x: number; y: number; z: number }, power: number) { this.field.glow(at, power); }
   flash(x: number, y: number, z: number, power: number, life = 0.3) { this.field.flash({ x, y, z }, power, life); }
@@ -249,15 +249,15 @@ export class Effects {
     this.passes(e, q => ({ x: x + way.x * far * q, z: z + way.z * far * q }), life, 0.3 + 0.35 * size, 0.6);
     this.add(life, (q, age, seconds) => { const at = { x: x + way.x * far * q, y: 0.72, z: z + way.z * far * q }; show(at, way, age); this.field.glow(at, 0.7 * size); if (age > 80) this.shed(e, at.x - way.x * 0.7, at.y, at.z - way.z * 0.7, dir, far / life * 1000, seconds); }, this.drop(s));
   }
-  /** A ball that somebody else flies. `now`: where it is, which way it goes and how big it is, or null once it is over. */
+  /** What goes along with a ball (orb.ts) that somebody else draws and flies: its light on the ground, the grass that it passes, and a few pieces that come off. `now`: where it is, which way it goes and how big it is, or null once it is over. */
   flies(e: Element, now: () => { at: End; dir: number; by: number } | null, size: number, speed: number, life: number) {
-    const { s, show } = this.comet(e, size); let was: Spot | null = null;
+    let was: Spot | null = null;
     this.add(life, (_, age, seconds) => {
-      const o = now(); s.mesh.visible = !!o; if (!o) return;
+      const o = now(); if (!o) return;
       const { at, dir, by } = o, way = { x: Math.sin(dir), y: 0, z: Math.cos(dir) };
-      show(at, way, age, by); this.field.glow(at, 0.6 * size * by); if (was) this.land?.pass(e, was, at, 0.3 + 0.3 * size, 0.7); was = { x: at.x, z: at.z };
+      this.field.glow(at, 0.6 * size * by); if (was) this.land?.pass(e, was, at, 0.3 + 0.3 * size, 0.7); was = { x: at.x, z: at.z };
       if (age > 60) this.shed(e, at.x - way.x * 0.6, at.y, at.z - way.z * 0.6, dir, speed, seconds);
-    }, this.drop(s));
+    });
   }
   /** A ball that grows in somebody's hand, leaves it after `charge` and flies to `to`. If it hits someone there, the same ball is pressed flat against them, and opens. */
   thrown(e: Element, hand: () => End, charge: number, to: () => End, life: number, size: number, hits: boolean) {
@@ -303,15 +303,6 @@ export class Effects {
     });
     for (let i = Math.round(5 * l.embers); i > 0; i--) this.spark(e, at);
     if (is(e, 0)) this.soot(e, x + on.x * 0.3, z + on.z * 0.3, 0.62 * size, 1700, 90);
-  }
-  /** A puff of pollen that bursts out of something: one thick body that rolls outward close to the ground, slows down and comes apart. */
-  puff(where: () => End, size: number, r: number) {
-    const last = 90, at = where(); this.field.flash(at, 0.9 * size, 0.3); this.rolls('pollen', at.x, at.z, 0.1, r * 1.3, 260);
-    this.add(last, (_, _age, seconds) => {
-      const { x, y, z } = where(), n = 72 * 1000 / last * size * LOOK.pollen.amount * seconds;
-      for (let i = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); i > 0; i--) { const a = Math.random() * 6.283, h = Math.random(), v = r * (0.9 + 2.5 * Math.random()); this.field.jet({ x: x + Math.sin(a) * 0.2, y: y + (h - 0.5) * 0.3, z: z + Math.cos(a) * 0.2 }, Math.sin(a) * v, h * 1.5 - 0.3, Math.cos(a) * v, 1.05 + 0.5 * Math.random(), 0.9); }
-      this.field.glow(at, size);
-    });
   }
   /** Burnt ground, without flames of its own. */
   private soot(e: Element, x: number, z: number, r: number, life: number, wait: number) {

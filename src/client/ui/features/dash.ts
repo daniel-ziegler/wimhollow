@@ -3,6 +3,7 @@ import type { Dashing, ItemId } from '../../../rules/items';
 import { dashOf } from '../../dash';
 import { releaseOf } from '../../release';
 import { fightOf } from '../../fight';
+import { steed } from '../../steed/ride';
 import { picture } from '../pictures';
 import { SIGNS } from '../slot-waits';
 import './dash.css';
@@ -11,7 +12,8 @@ import type { StartScreen } from './screen';
 export const dash: StartScreen = app => {
   const mine = dashOf(app.game), fight = fightOf(app.game), button = document.createElement('button');
   button.id = 'dash'; button.type = 'button'; button.innerHTML = `<i class="worn"></i>${SIGNS}<kbd>Space</kbd>`; button.ariaLabel = 'Dash'; button.hidden = true;
-  const want = () => mine.want(performance.now());
+  // Nobody dashes on the Spirit Mount. Pressed just before they are down again, it begins as they land.
+  const sits = () => steed.rides && steed.mode !== 'down', want = () => { if (!sits()) mine.want(performance.now()); };
   button.addEventListener('pointerdown', e => { e.preventDefault(); want(); });
   button.addEventListener('click', e => { if (e.detail === 0) want(); button.blur(); });
   document.getElementById('hud')!.append(button);
@@ -22,6 +24,8 @@ export const dash: StartScreen = app => {
     key(code) { if (code !== 'Space') return false; want(); return true; },
     steer(move) {
       const now = performance.now(), { you, position } = app.game;
+      if (sits()) mine.rest();
+      if (steed.rides) return move;
       if (!app.game.land.bathes(position as { x: number; z: number }) && mine.start(now, move, fight.looks.get(you) ?? position.facing)) { if (mine.boots?.runs) fight.ran(you); else fight.dashed(you, now, mine.flew); }
       return mine.active ? mine.step() : mine.running(now, move);
     },
@@ -36,6 +40,7 @@ export const dash: StartScreen = app => {
     },
     frame(now, elapsedMs) {
       const { boots } = mine, { runs } = app.game.land;
+      steed.hurries = mine.wanted(now);
       // How much faster a run is, on this side too.
       if (boots?.runs) runs.set(app.game.position, boots.runs); else runs.clear();
       if (button.hidden === (boots !== null)) button.hidden = boots === null;
