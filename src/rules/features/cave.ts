@@ -1,11 +1,11 @@
 // The small caves that come up where solved puzzles were, see rules/cave.ts. Every person has their own, as they have the puzzles (own-puzzles.ts), and nobody else sees it. Once they have opened the crystal inside and stepped out, its door shuts behind them and it goes back into the ground for good.
 import type { Adventure } from '../adventure';
-import { CAVE, caveIn, CAVE_ROOM, gotNote, hasCave, isAt, isInside, isOut, isUp, keepWalls, MACHINE, TIMES, type Old } from '../cave';
+import { CAVE, caveIn, CAVE_ROOM, goesThroughWall, gotNote, hasCave, isAt, isInside, isInWall, isOut, isUp, keepWalls, MACHINE, TIMES, type Old } from '../cave';
 import { listItems, type ItemId } from '../items';
 import type { Thing, ThingState } from '../things';
 import type { Player } from '../world';
 import { slabsUp } from './cairns';
-import { clearCave, makeWay, oldPuzzles, thingOfOld } from './cave-doors';
+import { clearCave, makeWay, oldPuzzles, putOut, thingOfOld } from './cave-doors';
 import { isDown } from './combat';
 import { hasWon, isPathOpen } from './ending';
 import type { Feature } from './feature';
@@ -77,6 +77,23 @@ function step(adventure: Adventure, at: Old, own: Mine) {
   if (waited(adventure, key, 'sleep', TIMES.leaves)) own.change({ up: false });
 }
 
+/** Where everyone was a step ago, and which caves stood there for them. */
+const before = new WeakMap<Player, { x: number; z: number; caves: ReadonlySet<Old> }>();
+/** Farther in one step is a way home or the like, which may begin in a cave. Nobody gets into one by less than the second but on foot. */
+const TAKEN = { out: 6, in: 1.5 };
+/** The door is the only way in and out. The walls see to that (Land.walk), and whoever still got through one, or into it, stands in front of the door again. Their puzzle stays as it is. */
+function keepToDoor(adventure: Adventure, player: Player, all: readonly { at: Old; state: ThingState }[]) {
+  const was = before.get(player), caves = new Set<Old>();
+  for (const { at, state } of all) {
+    if (!hasCave(state)) continue;
+    caves.add(at);
+    if (Math.hypot(player.x - at.x, player.z - at.z) > TAKEN.out) continue;
+    const shut = caveIn(state) === CAVE.shut || caveIn(state) === CAVE.goes, inside = isInside(at, player), far = was ? Math.hypot(player.x - was.x, player.z - was.z) : 0;
+    if ((shut && inside && !isOut(at, player)) || isInWall(at, shut, player) || (was?.caves.has(at) && far < (inside ? TAKEN.in : TAKEN.out) && goesThroughWall(at, was, player))) putOut(adventure, at, player);
+  }
+  before.set(player, { x: player.x, z: player.z, caves });
+}
+
 export const cave: Feature = {
   gear: true,
   open(adventure) { const keys = shareOut(adventure); if (keys.length) sharedTeaching(adventure, keys); },
@@ -96,11 +113,12 @@ export const cave: Feature = {
       for (const { at, thing } of all) if (!at.cave.after || !thing.state.waits) step(adventure, at, mine(adventure, at, thing, player));
       const now = all.map(({ at, thing }) => ({ at, state: puzzleFor(adventure, player, thing) }));
       keepWalls(adventure.land, player, now, slabsUp(now));
+      keepToDoor(adventure, player, now);
       for (const one of now) if (hasCave(one.state) && !there.some(t => t.at === one.at)) there.push(one);
     }
     keepWalls(adventure.land, null, there);
   },
-  left(adventure, player) { keepWalls(adventure.land, player, []); adventure.land.cavesOf.delete(player); },
+  left(adventure, player) { before.delete(player); keepWalls(adventure.land, player, []); adventure.land.cavesOf.delete(player); },
   /** { read }: they open the crystal of the cave that they are in. */
   ask(adventure, player, { read }) {
     if (read !== true || isDown(adventure, player)) return;
