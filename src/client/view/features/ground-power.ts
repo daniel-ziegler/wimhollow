@@ -14,6 +14,7 @@ const PAINTS: Readonly<Record<Power, Record<'deep' | 'warm' | 'line' | 'hot' | '
 const SHAPES = ['lane', 'wedge', 'round'] as const;
 const FRAGMENT = /* glsl */`varying vec2 vP, vW; uniform float uShare, uShow, uAge, uLong, uWide, uR, uArc, uHole, uN, uCount, uTurn; uniform vec3 uDeep, uWarm, uLine, uHot, uRim, uInk;
 float h1(float n) { return fract(sin(n*91.7)*43758.5); }
+float lean(float id, float n) { return id + .75*(h1(mod(id, n) + uN + 5.) - .5); }
 float jag(float at, float n) { return .15*sin(at*1.9 + n*4.1) + .07*sin(at*4.7 + n*9.3) + .03*sin(at*11. + n*2.); }
 void main() {
 #if SHAPE == 0
@@ -25,16 +26,16 @@ void main() {
   float l = length(vP), off = abs(atan(vP.x, vP.y)) - uArc, d = max(l - uR, l*sin(min(off, 1.57))), way = l, far = uR;
   // Cracks that run out from the middle, and each opens into two on its way.
   float n = uCount, pace = uTurn/n, turn = atan(vP.x, vP.y), id = floor(turn/pace + .5), me = mod(id, n) + uN, part = l/uR, near = min(1., l*.8);
-  float branch = pace*.5*smoothstep(.3, .8, part)*(h1(me) > .5 ? 1. : -1.), thin = 1. - .45*part;
-  float border = min(abs((turn - id*pace)*l - jag(l, me)*near), part > .3 ? abs((turn - id*pace - branch)*l - jag(l, me + 3.)*near) : 9.), k = id;
-  float other = id - (h1(me) > .5 ? -1. : 1.), om = mod(other, n) + uN; border = min(border, part > .3 ? abs((turn - other*pace - pace*.5*smoothstep(.3, .8, part)*(h1(om) > .5 ? 1. : -1.))*l - jag(l, om + 3.)*near) : 9.);
+  float branch = pace*.5*smoothstep(.3, .8, part)*(h1(me) > .5 ? 1. : -1.), thin = (1. - .45*part)*(1. - smoothstep(.0, .22, part - .62 - .36*h1(me + 8.)));
+  float border = min(abs((turn - lean(id, n)*pace)*l - jag(l, me)*near), part > .3 ? abs((turn - lean(id, n)*pace - branch)*l - jag(l, me + 3.)*near) : 9.), k = id;
+  float other = id - (h1(me) > .5 ? -1. : 1.), om = mod(other, n) + uN; border = min(border, part > .3 ? abs((turn - lean(other, n)*pace - pace*.5*smoothstep(.3, .8, part)*(h1(om) > .5 ? 1. : -1.))*l - jag(l, om + 3.)*near) : 9.);
 #else
   float l = length(vP), d = max(l - uR, uHole - l), way = uHole > 0. ? l - uHole : l, far = uR - uHole;
   // Cracks that run out from the middle, and each opens into two on its way.
   float n = uCount, pace = uTurn/n, turn = atan(vP.x, vP.y), id = floor(turn/pace + .5), me = mod(id, n) + uN, part = l/uR, near = min(1., l*.8);
-  float branch = pace*.5*smoothstep(.3, .8, part)*(h1(me) > .5 ? 1. : -1.), thin = 1. - .45*part;
-  float border = min(abs((turn - id*pace)*l - jag(l, me)*near), part > .3 ? abs((turn - id*pace - branch)*l - jag(l, me + 3.)*near) : 9.), k = id;
-  float other = id - (h1(me) > .5 ? -1. : 1.), om = mod(other, n) + uN; border = min(border, part > .3 ? abs((turn - other*pace - pace*.5*smoothstep(.3, .8, part)*(h1(om) > .5 ? 1. : -1.))*l - jag(l, om + 3.)*near) : 9.);
+  float branch = pace*.5*smoothstep(.3, .8, part)*(h1(me) > .5 ? 1. : -1.), thin = (1. - .45*part)*(1. - smoothstep(.0, .22, part - .62 - .36*h1(me + 8.)));
+  float border = min(abs((turn - lean(id, n)*pace)*l - jag(l, me)*near), part > .3 ? abs((turn - lean(id, n)*pace - branch)*l - jag(l, me + 3.)*near) : 9.), k = id;
+  float other = id - (h1(me) > .5 ? -1. : 1.), om = mod(other, n) + uN; border = min(border, part > .3 ? abs((turn - lean(other, n)*pace - pace*.5*smoothstep(.3, .8, part)*(h1(om) > .5 ? 1. : -1.))*l - jag(l, om + 3.)*near) : 9.);
 #endif
   float px = max(fwidth(vP.x), fwidth(vP.y))*1.2, inside = 1. - smoothstep(-px, 0., d); if (inside <= 0.) discard;
   float s = uShare, hot = smoothstep(.72, 1., s);
@@ -42,7 +43,7 @@ void main() {
   float open = smoothstep(0., 1.2, far*s*3.2 + .6 - way);
   // Light runs along them, outward.
   float beat = pow(.5 + .5*sin(way*1.3 - uAge*9. + k*2.), 3.);
-  float wide = open*thin*(mix(.035, .2, s*s) + .05*beat*s), crack = 1. - smoothstep(wide, wide + px + .015, border), halo = open*exp(-border*mix(3.4, 1.15, s))*(.3 + .7*s);
+  float wide = open*thin*(mix(.035, .2, s*s) + .05*beat*s), crack = 1. - smoothstep(wide, wide + px + .015, border), halo = open*(.35 + .65*thin)*exp(-border*mix(3.4, 1.15, s))*(.3 + .7*s);
   vec3 c = mix(uDeep, uWarm, clamp(halo + .55*s*s + .22*beat*s, 0., 1.)); float a = mix(.24, .62, s);
   c = mix(c, mix(uLine, uHot, s), crack); a = max(a, crack*.96);
   // Along the edge it glows inward.
@@ -91,7 +92,7 @@ export class GroundPower {
     const ground = new THREE.ShaderMaterial({
       transparent: true, ...ON_GROUND, defines: { SHAPE: SHAPES.indexOf(shape) }, fragmentShader: FRAGMENT,
       vertexShader: 'varying vec2 vP, vW; uniform float uShift; void main() { vec4 w = modelMatrix*vec4(position, 1.); vW = w.xz; vP = position.xz*vec2(length(modelMatrix[0].xyz), length(modelMatrix[2].xyz)) + vec2(0., uShift); gl_Position = projectionMatrix*viewMatrix*w; }',
-      uniforms: { ...clock, ...colors, uShift: { value: long / 2 }, uLong: { value: long }, uWide: { value: mark.shape === 'lane' ? mark.wide : 0 }, uR: { value: radius }, uN: { value: id * 1.7 % 37 }, uCount: { value: mark.shape === 'wedge' ? Math.max(1, Math.round(mark.arc * 2 * radius / 4.2)) : Math.max(5, Math.round(radius * 1.15)) }, uTurn: { value: mark.shape === 'wedge' ? mark.arc * 2 : Math.PI * 2 }, uArc: { value: mark.shape === 'wedge' ? mark.arc : 0 }, uHole: { value: mark.shape === 'ring' ? mark.safe?.[0]?.radius ?? 0 : 0 } },
+      uniforms: { ...clock, ...colors, uShift: { value: long / 2 }, uLong: { value: long }, uWide: { value: mark.shape === 'lane' ? mark.wide : 0 }, uR: { value: radius }, uN: { value: id * 1.7 % 37 }, uCount: { value: mark.shape === 'wedge' ? Math.max(1, Math.round(mark.arc * 2 * radius / 4.2)) : Math.max(4, Math.round(radius * 1.15)) }, uTurn: { value: mark.shape === 'wedge' ? mark.arc * 2 : Math.PI * 2 }, uArc: { value: mark.shape === 'wedge' ? mark.arc : 0 }, uHole: { value: mark.shape === 'ring' ? mark.safe?.[0]?.radius ?? 0 : 0 } },
     });
     const flat = new THREE.Mesh(PLANE, ground); flat.renderOrder = -4; flat.frustumCulled = false;
     if (mark.shape === 'lane') { flat.scale.set(mark.wide + 0.1, 1, long / 2 + 0.1); flat.position.z = long / 2; } else flat.scale.set(radius + 0.1, 1, radius + 0.1);
