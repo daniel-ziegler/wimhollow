@@ -47,8 +47,8 @@ export const CHOSEN = chose ? rest?.id ?? '' : '';
 export const IN_COMBAT = about?.page === 'camp';
 /** Whether it is one of those that say all in the bar's one line: a window, or a line for one morning. */
 export const IN_SHORT = about?.page === 'screens' || about?.page === 'tonight' ? about.page : null;
-/** Whether it is about a window, so that the bar stays while that is open. */
-export const ON_WINDOW = !!rest && FRESH_SCREENS.some(f => f.id === rest.id);
+/** Whether it is about a window, or begins with one open, so that the bar stays while that is open. */
+export const ON_WINDOW = !!rest && (FRESH_SCREENS.some(f => f.id === rest.id) || rest.opens.includes('&open='));
 const said = rest ? new URLSearchParams([...new URLSearchParams(rest.opens), ...[...typed].filter(([key]) => key !== 'test' && key !== 'item')]) : typed;
 /** Whether this page is the alpha, or shows what it is like: ?alpha at any address of the game. */
 export const AS_ALPHA = ALPHA || (!__TRY__ && said.has('alpha'));

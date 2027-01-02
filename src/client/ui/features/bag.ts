@@ -539,7 +539,7 @@ export const bag: StartScreen = app => {
   const dash = dashOf(game);
   let calls = -1, lookedAt = 0, dashCalls = false;
   /** Over the boots until you dash for the first time. One sign at a time beside the bar, so it waits for the wand's. */
-  const dashCalling = () => !open && !inCanoe() && calls !== WAND && dash.calls && !called.has('dash');
+  const dashCalling = () => !TANK.on && !open && !inCanoe() && calls !== WAND && dash.calls && !called.has('dash');
   /** Over the pendant, after the dash and the wand. */
   let energyCalls: Energy | null = null;
   const energyCalling = () => { const energy = !TANK.on && !open && !inCanoe() && calls === -1 && !dashCalling() ? spiritOf(game).calls : null; return energy && !called.has(energy) ? energy : null; };
