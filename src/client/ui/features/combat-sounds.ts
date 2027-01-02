@@ -447,6 +447,8 @@ export class FightSounds {
         if (h.weapon === 'storm_staff' && !shocks(h.by)) { tone(t, 0.24, 1320 * p, 1300 * p, 0.15, 'triangle'); tone(t, 0.16, 1980 * p, 1960 * p, 0.08); tone(t, 0.24, 110, 38, 0.6); }
         else if (h.weapon === 'storm_staff') { hiss(t, 0.05, 7000 * p, 2200, 0.7, 0.001); tone(t, 0.09, 1500 * p, 240, 0.16, 'sawtooth'); tone(t, 0.24, 110, 38, 0.6); }
         tone(t, 0.2, 200 * p, 46, 1.5); tone(t, 0.07, 560 * p, 170, 0.6, 'triangle'); hiss(t, 0.09, 2600, 600, 1.2, 0.002); hiss(t, 0.03, 5200, 3000, 0.5, 0.001); break;
+      // The ring of boots hits: a short low thump, once however many it meets, and below the blows of a weapon.
+      case 'kick': if (h.first) { tone(t, 0.16, 165 * p, 46, 0.95); tone(t, 0.06, 420 * p, 150, 0.3, 'triangle'); hiss(t, 0.08, 1900, 420, 0.65, 0.002); } break;
       // A deep, soft thump, and a small one for each leg.
       case 'drop': if (h.weight === 1) { tone(t, 0.42, 95, 32, 1.1); hiss(t, 0.22, 520, 120, 0.5, 0.004); } else { tone(t, 0.1, 190 * p, 80, 0.35); hiss(t, 0.05, 800, 300, 0.15, 0.003); } break;
       // Knuckles on a shell: short and dull, with nothing after it.
