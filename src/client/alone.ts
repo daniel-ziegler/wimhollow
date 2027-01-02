@@ -190,8 +190,8 @@ export class Alone {
     this.helpers = this.adventure && new Helpers(this.world, this.adventure, this.you, tell);
     if (HUNT && this.helpers && this.adventure) { const { adventure } = this; this.helpers.hunts = friend => readyFriend(adventure, this.you, friend); }
     if (CAMPS && this.helpers && this.adventure) { const { adventure } = this; this.helpers.camps = true; this.helpers.hunts = friend => { adventure.joined(friend); dressForCamps(adventure, friend, this.helpers!.count); }; }
-    // What to try stands at the upper left of a lab page, so there they come from below too.
-    COMES.below = query.has('tank') || (hands.touch && innerWidth < innerHeight);
+    // On a phone the top of the screen is covered, so they come from below. Where a page's text and buttons hang down from the top they come from the right: below you, their health and the damage numbers would hide you and your swing.
+    COMES.from = hands.touch && innerWidth < innerHeight ? 0.785 : query.has('tank') ? 2.356 : -2.356;
     this.situation = TEST !== null && this.adventure ? new Situation(this.adventure, this.you, query, isLone(name)) : null;
     this.situation?.prepare();
     if (LADDERS && this.adventure && this.helpers) { const { adventure } = this; prepareLadders(adventure, ladderOf(query.get('ladders'))); this.helpers.hunts = friend => dressFriend(adventure, friend); }

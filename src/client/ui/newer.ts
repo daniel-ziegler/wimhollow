@@ -98,10 +98,10 @@ export class Newer {
       if (REST !== null) this.address(REST);
       onOpened(() => { const entry = openEntry(), f = entry && LIST.find(l => l.id === entry.id); if (f && f.id !== this.page) { this.page = f.id; this.take(f); if (REST !== null) this.address(f.id); } this.show(); });
       this.show();
-      // In a camp the first blow folds the text, which would lie over the fight. The next camp shows its own.
+      // The first blow folds the text, which would lie over the fight. The next one shows its own.
       // On the shorter lists the text lies over the open window, or over the fight, until somebody uses that.
-      if (PAGE === 'screens' || PAGE === 'tonight') window.addEventListener('pointerdown', e => { if (this.told && e.target instanceof Element && (this.about.contains(e.target) || !e.target.closest('#newer'))) { this.told = false; this.show(); } }, true);
-      if (IN_COMBAT) window.addEventListener('pointerdown', e => { if (this.told && e.target instanceof HTMLCanvasElement) { this.told = false; this.show(); } });
+      if (PAGE === 'screens' || PAGE === 'tonight' || ON_WINDOW) window.addEventListener('pointerdown', e => { if (this.told && e.target instanceof Element && (this.about.contains(e.target) || !e.target.closest('#newer'))) { this.told = false; this.show(); } }, true);
+      if (IN_COMBAT || REST !== null) window.addEventListener('pointerdown', e => { if (this.told && e.target instanceof HTMLCanvasElement) { this.told = false; this.show(); } });
       window.addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat && REST !== null && this.told && this.now?.folds && !(e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable]'))) { this.told = false; this.show(); } });
       window.addEventListener('keydown', e => { if (e.code === HIDES && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLElement && e.target.matches('input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable]'))) this.hide(!document.body.classList.contains('only-play')); });
     } else bar.hidden = true;
