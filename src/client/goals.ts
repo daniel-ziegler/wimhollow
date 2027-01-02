@@ -69,6 +69,7 @@ import { STEED_PRICE } from '../rules/steed';
 import { SPIRIT_NAME } from '../rules/stump-spirit';
 import { INTRO_SPOTS } from '../rules/intro-land';
 import { canSew, hasPocketFor, hasSewn } from './sewing';
+import { sewnAnywhere } from '../rules/features/crafting';
 import { spiritOf } from './spirit';
 
 /** Somewhere that sparkles: its middle, how far the sparkles reach across and down the screen and up, in tiles, and how many show at once. */
@@ -156,18 +157,20 @@ const HEARTS = ['cloth_heart', 'quilted_heart', 'gem_heart'] as const satisfies 
 /** The recipes that everyone has with their Needle. */
 const EASY = ['cloth_heart', 'ladybird'] as const satisfies readonly RecipeId[];
 /** Crafting this, in as few words as that takes. Its name opens the recipe book there, which says what it needs, and the places are where the next of that comes from. */
-function craftGoal(game: Game, recipe: RecipeId, another = false): Pick<Goal, 'text' | 'short' | 'crafts' | 'places'> {
+function craftGoal(game: Game, recipe: RecipeId, another = false): Pick<Goal, 'text' | 'short' | 'crafts' | 'places' | 'names'> {
   const { bag, position, land: { map } } = game, missing = listItems(RECIPES[recipe].needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item]) => item), far = (t: { x: number; z: number }) => Math.hypot(t.x - position.x, t.z - position.z);
   const near = (kind: string, is: (thing: Thing) => boolean = () => true) => (): Place[] => { const t = [...game.land.things.values()].filter(t => t.kind === kind && is(t)).sort((a, b) => far(a) - far(b))[0]; return t ? [{ x: t.x, z: t.z, wide: 1.6, ...STARS }] : []; };
   const item = missing.find(item => item === 'thistle_tuft') ?? missing.find(item => item !== 'branch') ?? missing[0], { name } = itemInfo(RECIPES[recipe].makes);
   // The two homes of imps that are the closest: one of them is right beside where most people have their workbench.
   const homes = (map.places ? [map.places.firstImps, ...map.places.startImps ?? []] : []).toSorted(([ax, az], [bx, bz]) => far({ x: ax, z: az }) - far({ x: bx, z: bz })).slice(0, 2);
   const places = item === 'glow_gem' ? near('planter', t => cropOf(t) === 'gem') : item === 'branch' ? () => [] : item === 'thistle_tuft' || item === 'pale_silk' ? (): Place[] => homes.map(([x, z]) => ({ x, z, wide: 6, deep: 4, tall: 0.8, count: 12 })) : near('workbench');
+  // Patches are crafted anywhere (rules/features/crafting.ts).
+  const sewn = sewnAnywhere(game.gear, recipe, canSew(game));
   // What the places are about, or people stand among imps and wonder what for.
   const text = `Craft ${another ? 'another' : /^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
   // All of it at once: with one thing at a time, people brought that one and were sent off again for the next.
   const lacks = [...new Set([item, ...missing])].flatMap(item => { const more = item ? (RECIPES[recipe].needs as Items)[item]! - (bag[item] ?? 0) : 0; return item && NAMES[item] ? [`${more}${bag[item] ? ' more' : ''} ${wordFor(item, more)}`] : []; });
-  return { ...(item && lacks.length === missing.length ? { short: text, text: `${text}: ${listed(lacks)}` } : item ? { text } : { short: text, text: `${text} at a workbench` }), crafts: [recipe], places };
+  return { ...(item && lacks.length === missing.length ? { short: text, text: `${text}: ${listed(lacks)}` } : item ? { text } : { short: text, text: `${text} ${sewn ? 'in your Patchwork' : 'at a workbench'}` }), ...(sewn && !item && { names: { Patchwork: 'patchwork' as const } }), crafts: [recipe], places: sewn && !item ? () => [] : places };
 }
 /** Its key is in there, because people looked for it in the inventory. */
 const sewOn = (what: string) => `Open your Patchwork${hands.touch ? '' : ' (P)'} and sew your ${what} on`;

@@ -83,6 +83,7 @@ export const WIM_LINES = {
   'make.gather': { part: ANY, when: 'You ask Wim, and still need things to make something. Pictures of them show below', in: ALL, text: 'For the {thing}, I think we need these:', fills: THING },
   'make.bench': { part: ANY, when: 'You ask Wim, and have everything to make it at a workbench', in: ALL, text: 'You have it all! Go on, make the {thing} at a workbench. Can I watch?', fills: THING },
   'make.hand': { part: ANY, when: 'You ask Wim, and have everything to make it without a workbench', in: GEAR, text: 'You have it all! Look for the {thing} under Recipes in your bag.', fills: THING },
+  'make.patch': { part: ANY, when: 'You ask Wim, and have everything to craft a patch, which you do in your Patchwork', in: GEAR, text: 'You have it all! Open your Patchwork and craft the {thing}. Can I watch?', fills: THING },
   putBench: { part: ANY, when: 'You ask Wim with a workbench in your bag', in: ALL, text: 'Are you carrying a whole workbench? Put it down somewhere nice.' },
 
   'warn.woods': stones('the woods past the bridges, on land where a river runs around the start', 'I wouldn’t cross yet. It might not be safe over there.'),

@@ -1,7 +1,7 @@
 // Wim, the light blue spirit, a small spark that is beside each person from the beginning, on every land with a ruin. All that is saved for each person is whether it has told them that they can go on without it, after the Seamantis, which animals of the puzzles it has pointed out, whether they have heard it in their first rain and about the first rare tree that got away, and whether it has told them where the mountain mist is.
 // Talk to it, and it says the first step that you haven't done yet. On the longer first trail it says a short thing by itself when you come close (client/companion.ts). That file moves it, and client/ui/features/companion.ts shows what it says.
 import { lookInside } from '../cave';
-import { byHand } from './crafting';
+import { byHand, sewnAnywhere } from './crafting';
 import type { Adventure, Note } from '../adventure';
 import { holds, itemInfo, listItems, RECIPES, type ItemId, type RecipeId } from '../items';
 import { isPatch } from '../patchwork';
@@ -42,6 +42,7 @@ const before = (ids: readonly WimLineId[], next: WimSays): WimSays => ({ ...next
 function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
   const bag = adventure.bag(player), { needs, makes } = RECIPES[recipe], { name } = itemInfo(makes);
   if (byHand(adventure.gear, recipe) && holds(bag, needs)) return says('make.hand', { thing: name });
+  if (holds(bag, needs) && sewnAnywhere(adventure.gear, recipe, (bag.needle ?? 0) > 0)) return says('make.patch', { thing: name });
   if (holds(bag, needs)) return says('make.bench', { thing: name });
   return says('make.gather', { thing: name }, listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item, of]) => { const hint = hintFor(adventure, item); return { item, have: bag[item] ?? 0, of, how: hint ? wimLine(hint).text : '', ...(hint && { hint }) }; }));
 }

@@ -46,6 +46,7 @@ import { ordersOf } from './patchwork-order';
 import { FIND, found } from './patchwork-find';
 import { leadCard } from './lead-card';
 import { pickCard } from './pick-card';
+import { craftCard, held as inHands } from './craft-card';
 import { strengthCard } from './strength-card';
 import { inGroups, MANY, ROLE_ROW, type Role } from '../patch-groups';
 import { BORDERS, widthsOf } from './patchwork-widths';
@@ -305,6 +306,16 @@ export const patchwork: StartScreen = app => {
   const tray = part('.tray'), svg = element.querySelector<SVGSVGElement>('.cloths')!, glows = element.querySelector<SVGSVGElement>('.auras')!, now = part('.now'), sum = part('.sum'), does = part('.does');
   leadCard(element.querySelector('.roles') ?? tray);
   const drawPicks = pickCard(app, element.querySelector('.roles') ?? tray);
+  const drawCraft = craftCard(app, element.querySelector('.roles') ?? tray, () => ({ fights, board }));
+  /** A patch that was just crafted, until the bag has it. Then it is in hand. */
+  let crafted: ItemId | null = null;
+  inHands.take = item => { crafted = item; holdsIt(); };
+  function holdsIt() {
+    if (!crafted || !open || fights || !spare().some(s => s.item === crafted)) return;
+    const item = crafted; crafted = null;
+    take({ what: 'piece', item, from: -1, over: overs.has(item) }); draw();
+    tray.querySelector(`[data-spare="${item}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
   const ghost = document.createElement('div');
   ghost.id = 'piece'; ghost.hidden = true;
   document.getElementById('hud')!.append(ghost);
@@ -828,7 +839,7 @@ export const patchwork: StartScreen = app => {
     showWay(svg, makesRoom);
     made = makesRoom;
     if (lights_ !== drawnLights) glows.innerHTML = drawnLights = lights_;
-    if (!moving) drawPicks();
+    if (!moving) { drawPicks(); drawCraft(); }
     greet(); element.classList.toggle('fights', fights); element.classList.toggle('moving', moving);
 
     const before = sumOf(board), after = sumOf(shown), all = attachedOn(shown, does_);
@@ -859,7 +870,7 @@ export const patchwork: StartScreen = app => {
       : lesson?.move ? `<b>Drag your pendant beside ${!lesson.move.free ? 'your patches' : empties > 1 ? 'an empty pocket' : 'the empty pocket'}.</b><br>It powers patches that touch it.`
       : latest ? '<b>This pocket is new.</b> Put one more patch in it.'
       : loose.length ? loose[0]!
-      : lesson ? `<b>Your pendant powers patches that touch it.</b><br>Craft a ${WITH_PENDANT.map(id => ITEMS[id].name).join(' or a ')} at a workbench.`
+      : lesson ? `<b>Your pendant powers patches that touch it.</b><br>Craft a ${WITH_PENDANT.map(id => ITEMS[id].name).join(' or a ')}.`
       : '';
     said = line; tell();
     does.hidden = !h || moving || fights;
@@ -1308,7 +1319,7 @@ export const patchwork: StartScreen = app => {
       const { bag, worn } = game;
       if (seen.bag === bag && seen.worn === worn) return;
       seen = { bag, worn };
-      good = lately = null; if (held?.what === 'piece' && held.from < 0 && !game.bag[held.item]) take(null); draw();
+      good = lately = null; if (held?.what === 'piece' && held.from < 0 && !game.bag[held.item]) take(null); draw(); holdsIt();
     },
     news(news) {
       const m = news as PatchworkNews;
