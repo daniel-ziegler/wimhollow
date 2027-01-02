@@ -51,7 +51,7 @@ import { ordersOf } from './patchwork-order';
 import { FIND, found } from './patchwork-find';
 import { leadCard } from './lead-card';
 import { pickCard } from './pick-card';
-import { strengthCard } from './strength-card';
+import { strengthCard, strengthSaid } from './strength-card';
 import { inGroups, MANY, ROLE_ROW, type Role } from '../patch-groups';
 import { BORDERS, widthsOf } from './patchwork-widths';
 import { appears, auras, back, bridge, connector, edgeLit, LAYERS, GROUND, halo, LINE, linen, MOTES, picks, seam, torn, veil, type Helps } from './patchwork-cloth';
@@ -314,11 +314,11 @@ export const patchwork: StartScreen = app => {
   const element = document.createElement('div');
   element.className = 'patchwork';
   element.innerHTML = `<div class="pieces"><div class="steps-back"><button type="button" data-back="undo" aria-label="Undo" title="Undo (Ctrl+Z)">${CURL}</button><button type="button" data-back="redo" aria-label="Redo" title="Redo (Ctrl+Y)">${CURL}</button></div>${FIND}${ROLE_ROW}<div class="tray" role="group" aria-label="Pieces in your bag"></div></div>
-    <div class="field"><div class="magic" aria-hidden="true"><svg viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}">${GROUND}</svg>${MOTES}</div><div class="auras" aria-hidden="true"><svg viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}"></svg></div><svg class="cloths" viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}" role="group" aria-label="Your patchwork"></svg><div class="frame" hidden></div></div>
+    <div class="field"><div class="magic" aria-hidden="true"><svg viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}">${GROUND}</svg>${MOTES}</div><div class="auras" aria-hidden="true"><svg viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}"></svg></div><svg class="cloths" viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}" role="group" aria-label="Your patchwork"></svg><div class="frame" hidden></div><p class="foot" role="status" hidden></p></div>
     <div class="told"><div class="now" role="status"></div><div class="does"><button type="button" data-does="turn">Turn</button><button type="button" data-does="over">Turn over</button><button type="button" data-does="off">Take off</button></div></div>
     <div class="sum"></div>${BORDERS}`;
   const part = <E extends Element>(selector: string) => element.querySelector<E & HTMLElement>(selector)!;
-  const tray = part('.tray'), svg = element.querySelector<SVGSVGElement>('.cloths')!, glows = element.querySelector<SVGSVGElement>('.auras svg')!, now = part('.now'), sum = part('.sum'), does = part('.does');
+  const tray = part('.tray'), svg = element.querySelector<SVGSVGElement>('.cloths')!, glows = element.querySelector<SVGSVGElement>('.auras svg')!, now = part('.now'), foot = part('.foot'), sum = part('.sum'), does = part('.does');
   leadCard(element.querySelector('.roles') ?? tray);
   const drawPicks = pickCard(app, element.querySelector('.roles') ?? tray);
   const ghost = document.createElement('div');
@@ -882,7 +882,12 @@ export const patchwork: StartScreen = app => {
       : loose.length ? loose[0]!
       : lesson ? `<b>Your pendant powers patches that touch it.</b><br>Craft a ${WITH_PENDANT.map(id => ITEMS[id].name).join(' or a ')}.`
       : '';
-    said = line; tell();
+    // Why a patch does nothing stands on the field itself, where people look. Fingers have the numbers below the edge of the screen while they drag, so what letting go would gain or lose stands there too.
+    const dull = !moving && loose.length > 0 && (line === loose[0] || touch && !fights && !sorry), vain = moving && touch && inHand >= 0 ? whyNot(shown, inHand, does_) : null;
+    const atFoot = dull ? loose[0]! : vain ? vain : moving && touch && preview?.ok && !fights ? strengthSaid(board, shown) : '';
+    if (foot.innerHTML !== atFoot) foot.innerHTML = atFoot;
+    foot.hidden = !atFoot;
+    said = dull && line === loose[0] ? '' : line; tell();
     does.hidden = !h || moving || fights;
     const show = (what: string, on: boolean) => { does.querySelector<HTMLElement>(`[data-does="${what}"]`)!.hidden = !on; };
     show('turn', !!h && (h.what === 'group' || (h.what === 'piece' && h.from >= 0))); show('over', h?.what === 'piece' && !!pieceOf(h.item)!.over); show('off', h?.what === 'group' ? board.pieces.some(p => inGroup(h.cells, p)) : h?.what === 'piece' && h.from >= 0); show('drop', h?.what === 'piece' && isPatch(h.item));
