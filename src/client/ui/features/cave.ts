@@ -4,7 +4,6 @@ import { slabsUp } from '../../../rules/features/cairns';
 import type { ThingState } from '../../../rules/things';
 import { fightOf } from '../../fight';
 import { oldOn, oldStates } from '../../old-puzzles';
-import { kept } from '../pane';
 import './cave.css';
 import { groundSounds } from './ground-sounds';
 import type { App, Offer, StartScreen } from './screen';
@@ -13,8 +12,8 @@ import type { App, Offer, StartScreen } from './screen';
 const RISES = { from: 0, to: 4600 }, SINKS = { from: 0, to: 7800 }, STAYS = { from: 1200, to: 4700 }, DOOR = { from: 0, to: 2600 }, WHIRLS = { from: 0, to: TIMES.whirls + 900 };
 /** Whoever is farther away isn't shown either. */
 const NEAR = 18;
-/** Whether this person has walked into one of these caves before, in this browser. Until then a sign over the open door says that people can, because newcomers took the dark doorway for a shut one. */
-const WENT_IN = 'cave-entered', DOOR_TOP = 2.5;
+/** How high the sign hangs over the open door. */
+const DOOR_TOP = 2.5;
 
 function one(app: App, at: Old) {
   const { game } = app, sounds = groundSounds();
@@ -43,20 +42,18 @@ function one(app: App, at: Old) {
 };
 export const cave: StartScreen = app => {
   /** Made once the land is there. */
-  let caves: (ReturnType<typeof one> & { at: Old })[] = [], of: unknown = null, looking = false, went = kept.read(WENT_IN) === true;
+  let caves: (ReturnType<typeof one> & { at: Old })[] = [], of: unknown = null, looking = false;
   const sign = document.createElement('button'); sign.type = 'button';
   sign.id = 'cave-sign'; sign.className = 'over'; sign.textContent = 'Go in'; sign.hidden = true;
   document.getElementById('hud')!.prepend(sign);
   let asks: Old | null = null;
   // It looks like a button, so that a finger or a click on it walks in, up to the crystal.
   sign.addEventListener('click', () => { if (asks) app.walkTo(fromCave(asks, 0, MOUTH.z + 1.2), fromCave(asks, 0, 1.35)); sign.blur(); });
-  /** Over the open door of a cave whose crystal still waits, until you have been in one. */
+  /** Over the open door of every cave whose crystal still waits: newcomers took the dark doorway for a shut one, and somebody who knew caves thought that a puzzle had given nothing. */
   function invite(states: ReadonlyMap<string, ThingState>) {
-    if (went) return;
     const me = app.game.position, open = caves.find(({ at }) => caveIn(states.get(at.id)) === CAVE.open && Math.hypot(at.x - me.x, at.z - me.z) < NEAR);
-    if (open && isInside(open.at, me)) { went = true; kept.write(WENT_IN, true); }
     asks = open?.at ?? null;
-    app.pin(sign, open && !went && !fightOf(app.game).inCombat ? { ...fromCave(open.at, 0, MOUTH.z), y: DOOR_TOP } : null);
+    app.pin(sign, open && !isInside(open.at, me) && !fightOf(app.game).inCombat ? { ...fromCave(open.at, 0, MOUTH.z), y: DOOR_TOP } : null);
   }
   const all = () => { const { map } = app.game.land; if (of !== map) { of = map; caves = oldOn(map).map(at => ({ at, ...one(app, at) })); } return caves; };
   return {

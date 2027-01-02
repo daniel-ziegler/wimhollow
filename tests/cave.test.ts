@@ -200,6 +200,12 @@ it('after the Seamantis everyone still earns their own rewards', () => {
   const canoe = plans(s, AFTER.board);
   solve(s, AFTER.board); wait(TIMES.stays + TIMES.sinks + TIMES.rises + 900); readIn(s, canoe.old); wait(TIMES.whirls + 500);
   expect([you, bo].map(p => [adventure.bag(p).canoe ?? 0, adventure.hasLearned(p, 'canoe')])).toEqual([[1, true], [0, false]]);
+  // Bo hasn't beaten the Wartlock, so no canoe comes. Knowing every recipe already, they still don't find an empty cave.
+  for (const recipe of recipesOf(true) as RecipeId[]) { adventure.learn(recipe); adventure.learnFor(bo, recipe); }
+  const held = (p: typeof bo) => Object.values(adventure.bag(p)).reduce<number>((sum, n) => sum + (n ?? 0), 0);
+  solve(s, AFTER.board, bo); wait(TIMES.stays + TIMES.sinks + TIMES.rises + 900);
+  const carried = held(bo); readIn(s, canoe.old, bo); wait(TIMES.whirls + 500);
+  expect([adventure.bag(bo).canoe ?? 0, held(bo) > carried]).toEqual([0, true]);
   // Enemies stay out of a cave that anyone has.
   expect(land.caves.some(c => c.x === canoe.old.x)).toBe(true);
 }, 60_000);

@@ -33,25 +33,28 @@ function mineOf(adventure: Adventure, player: Player): Mine | null {
 }
 const keep = (adventure: Adventure, player: Player, mine: Mine) => adventure.remember(note(adventure.key(player)), { ...mine } as unknown as Note);
 const hasIt = (adventure: Adventure, player: Player, mine: PicksNews, patch: ItemId) => mine.took.includes(patch) || !!adventure.bag(player)[patch] || (isRecipeId(patch) && adventure.hasLearned(player, patch));
-/** What they have picked comes as soon as they have earned one. */
-function bring(adventure: Adventure, player: Player, mine: Mine) {
+/** What they have picked comes as soon as they have earned one. Returns whether it did. */
+function bring(adventure: Adventure, player: Player, mine: Mine): boolean {
   const { pick } = mine;
-  if (!pick || mine.earned < 1) return;
+  if (!pick || mine.earned < 1) return false;
   const isNew = !hasIt(adventure, player, mine, pick);
   mine.pick = null;
   // A friend gave them one or taught them it meanwhile, so they can pick another.
   if (isNew) { mine.earned--; mine.took.push(pick); }
   keep(adventure, player, mine);
-  if (!isNew) return;
+  if (!isNew) return false;
   adventure.give(player, { [pick]: 1 }); adventure.news('bag', { got: pick }, player);
   if (isRecipeId(pick)) adventure.learnFor(player, pick);
+  return true;
 }
-/** Call this when someone solved a puzzle that is their own. Returns whether it brought them something. */
+/** Call this when someone solved a puzzle that is their own. Returns whether a patch came right away. One that waits until they pick is nothing that they see in the cave, so it doesn't count. */
 export function earned(adventure: Adventure, player: Player): boolean {
   const mine = mineOf(adventure, player);
   if (!mine || PICKED.filter(p => !hasIt(adventure, player, mine, p.patch)).length <= mine.earned) return false;
-  mine.earned++; keep(adventure, player, mine); bring(adventure, player, mine); tell(adventure, player);
-  return true;
+  mine.earned++; keep(adventure, player, mine);
+  const came = bring(adventure, player, mine);
+  tell(adventure, player);
+  return came;
 }
 function tell(adventure: Adventure, player: Player) {
   const mine = mineOf(adventure, player);
