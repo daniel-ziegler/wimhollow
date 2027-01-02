@@ -9,6 +9,7 @@ import { steal } from './elements';
 import type { Feature } from './feature';
 import type { Imp } from './imps';
 import { fullHealth, kindOf } from './kinds';
+import { givenNear } from './near';
 
 /** crit: how much more a critical hit does, 1 is twice as much. low: below this part of its health an enemy is almost beaten. most: no chance gets higher. */
 export const KEEN = { crit: 1, low: 0.35, most: 0.75 } as const;
@@ -19,7 +20,7 @@ const blowsIn = (adventure: Adventure) => blows.get(adventure) ?? blows.set(adve
 const leftOf = (adventure: Adventure, who: Imp | Foe) => ('kind' in who ? who.hp / fullHealth(kindOf(who), who, adventure.gear) : who.left ?? 1);
 
 STRUCK.push((adventure, struck) => {
-  const { steals, crits, finishes } = buildOf(adventure, struck.player).slots.weapon ?? {};
+  const { crits, finishes, steals = givenNear(adventure, struck.player, 'steals') } = buildOf(adventure, struck.player).slots.weapon ?? {};
   if (!steals && !crits && !finishes) return;
   const all = blowsIn(adventure), mine = all.get(struck.player);
   if (mine) mine.push(struck); else all.set(struck.player, [struck]);
@@ -31,7 +32,7 @@ export const keen: Feature = {
   step(adventure) {
     const all = blowsIn(adventure);
     for (const [player, hit] of all) {
-      const { steals = 0, crits = 0, finishes = 0 } = buildOf(adventure, player).slots.weapon ?? {}, crit = crits > 0 && adventure.random() < Math.min(KEEN.most, crits);
+      const { steals: own = 0, crits = 0, finishes = 0 } = buildOf(adventure, player).slots.weapon ?? {}, steals = own + givenNear(adventure, player, 'steals'), crit = crits > 0 && adventure.random() < Math.min(KEEN.most, crits);
       let finished = false;
       for (const { who, damage } of hit) {
         const low = finishes > 0 && leftOf(adventure, who) < KEEN.low, more = (crit ? KEEN.crit : 0) + (low ? finishes : 0);
