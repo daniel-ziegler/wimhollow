@@ -1,7 +1,7 @@
-// What a patch likes (rules/patch-places.ts), as a small badge on the patch and in words for its tooltip. Only for the trial at /?test=likes.
+// What a patch likes (rules/patch-places.ts), as a small badge on the patch and in words for its tooltip.
 import { ITEMS, type ItemId } from '../../rules/items';
 import { CLOTH, LIKED, LIKES, PLACES, type Like } from '../../rules/patch-places';
-import { isMet, type Board, type Liking, type Working } from '../../rules/patchwork';
+import { isMet, mostOf, pieceOf, type Board, type Liking, type Working } from '../../rules/patchwork';
 import { row } from './rows';
 import { symbolAt } from './stack-symbols';
 
@@ -36,10 +36,20 @@ export const likeLine = (item: ItemId): string => {
   if (like === 'cloth') return row('gains', 'Sewn together', CLOTHS()) + row('gains', `${CLOTH.from} or more together`, `in a fight, each also heals ${CLOTH.heals} a second`);
   return like ? row('gains', `Likes ${NAMES[like]}`, `${Math.round(LIKED.adds * 100)}% stronger while they touch`) : '';
 };
+/** What one more Cloth Heart would give, sewn to this one, or to the most that hang together. */
+export function nextHeart({ pieces }: Board, does: Working, id: number | null = null): string {
+  const groups = [...does.likes.values()].flatMap(l => (l.all ? [l.all] : [])), all = (id === null ? null : does.likes.get(id)?.all) ?? groups.reduce<readonly number[]>((a, b) => (b.length > a.length ? b : a), []), most = mostOf('cloth_heart');
+  if (!all.length) return '';
+  if (pieces.filter(p => p.item === 'cloth_heart').length >= most) return row('gains', 'All together', `${most} is the most that fit`);
+  const own = pieceOf('cloth_heart')!.sewn!, more = ('spread' in own ? own.spread : 0) + CLOTH.each * all.length + all.reduce((n, o) => n + CLOTH.each * (does.much.get(o) ?? 1), 0), many = all.length + 1;
+  return row('gains', id === null ? `Sewn to your ${all.length === 1 ? 'Cloth Heart' : all.length}` : 'One more beside it', `+${Math.round(more)} health${many === CLOTH.from ? `, and in a fight they heal ${many * CLOTH.heals} a second` : ''}`);
+}
 /** For one on the patchwork. */
-export function likeHere({ pieces }: Board, id: number, does: Working): string {
+export function likeHere(board: Board, id: number, does: Working): string {
+  const { pieces } = board;
   const is = does.likes.get(id);
   if (!is) return '';
-  if (is.like === 'cloth') return row('gains', 'You', `+${does.healths.get(id) ?? 0} health`) + (is.health ? row('gains', `${is.many} sewn together`, `+${is.health} of it`) : row('gains', 'Sewn to another Cloth Heart', CLOTHS())) + (is.many! >= CLOTH.from ? row('gains', 'In a fight', `heals ${CLOTH.heals} a second`) : row('gains', `${CLOTH.from} or more together`, `in a fight, each also heals ${CLOTH.heals} a second`));
+  // The short tooltip has only the first two lines, so what one more adds comes second.
+  if (is.like === 'cloth') return row('gains', 'You', `+${does.healths.get(id) ?? 0} health`) + nextHeart(board, does, id) + (is.health ? row('gains', `${is.all!.length} sewn together`, `+${is.health} of it`) : row('gains', 'Sewn to another Cloth Heart', CLOTHS())) + (is.all!.length >= CLOTH.from ? row('gains', 'In a fight', `heals ${CLOTH.heals} a second`) : row('gains', `${CLOTH.from} or more together`, `in a fight, each also heals ${CLOTH.heals} a second`));
   return is.adds ? row('gains', `Touches ${is.by.map(o => ITEMS[pieces[o]!.item].name).join(' and ')}`, `${Math.round(is.adds * 100)}% stronger`) : likeLine(pieces[id]!.item);
 }
