@@ -17,7 +17,7 @@ import { den } from './den';
 import { drill } from './drill';
 import { frozen } from './frozen';
 import { harbour } from './harbour';
-import { beds, brothers, shields, well } from './ideas';
+import { beds, brothers, shields, twins, well } from './ideas';
 import { barracks, larder } from './late';
 import { lamps } from './lamps';
 import { band, flock, pass, quarry } from './peaks';
@@ -30,7 +30,7 @@ import { tower } from './tower';
 import { town } from './town';
 import { watch } from './watch';
 
-export const CAMPS: { readonly [I in GameIsle]: Camp } = { watch, lamps, quiet, harbour, terraces, den, court, supper, pier, ring, lair, town, shields, well, brothers, beds, puffball, tower, drill, barracks, larder, frozen, band, flock, pass, quarry };
+export const CAMPS: { readonly [I in GameIsle]: Camp } = { watch, lamps, quiet, harbour, terraces, den, court, supper, pier, ring, lair, town, shields, well, brothers, beds, puffball, tower, drill, barracks, larder, frozen, band, flock, pass, quarry, twins };
 /** The camp that a thing belongs to, by its `camp`. */
 export const campOf = (id: unknown): GameIsle | null => (typeof id === 'string' && Object.hasOwn(CAMPS, id) ? id as GameIsle : null);
 /** A camp is made ready when somebody comes this near to its middle, and taken down once everyone is this far away. Both are beyond what people see. */
