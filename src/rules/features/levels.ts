@@ -48,7 +48,7 @@ const AT_PUZZLE = 9;
 const REACH = 3.4;
 
 /** To one person: how it stands with them. gain: what they just got. */
-export interface LevelNews { xp: number; /** The names of the shrines they have used. */ used: string[]; gain?: number; /** On the longer first trail: it adds up unseen until the end of that. */ later?: true }
+export interface LevelNews { xp: number; /** The names of the shrines they have used. */ used: string[]; gain?: number; /** What the gain is for. */ why?: XpFor; /** On the longer first trail: it adds up unseen until the end of that. */ later?: true }
 /** To everyone: someone went up a level at a shrine. */
 export interface LevelUpNews { up: number; level: number; shrine: number }
 
@@ -95,7 +95,7 @@ const levelWith = (used: readonly string[]) => Math.min(MOST_LEVEL, 1 + used.len
 /** Levels come once the longer first trail is over, for the world and for them. */
 const isLater = (adventure: Adventure, player: Player) => isIntro(adventure) || isOnOwn(adventure, player);
 const waited = new WeakSet<Player>();
-const tell = (adventure: Adventure, player: Player, { xp, used }: Mine, gain?: number) => adventure.news('levels', { xp, used: [...used], ...(gain && { gain }), ...(isLater(adventure, player) && { later: true as const }) } satisfies LevelNews, player);
+const tell = (adventure: Adventure, player: Player, { xp, used }: Mine, gain?: number, why?: XpFor) => adventure.news('levels', { xp, used: [...used], ...(gain && { gain }), ...(why && { why }), ...(isLater(adventure, player) && { later: true as const }) } satisfies LevelNews, player);
 
 export const levelOf = (adventure: Adventure, player: Player): number => levelWith(mineOf(adventure, adventure.key(player)).used);
 /** Whether they have come to the highest level at shrines, and not by a page made for trying. */
@@ -118,13 +118,13 @@ export function canLevelUp(adventure: Adventure, player: Player): boolean {
 /** Whether someone has leveled up at this shrine. */
 export const hasUsed = (adventure: Adventure, player: Player, shrine: Thing): boolean => mineOf(adventure, adventure.key(player)).used.includes(nameOf(shrine));
 /** Call this wherever someone earns XP. Without gear it does nothing, and on the longer first trail neither: that brought enough for three levels at once, so the first one meant nothing. */
-export function gainXp(adventure: Adventure, player: Player, amount: number, _why: XpFor): void {
+export function gainXp(adventure: Adventure, player: Player, amount: number, why: XpFor): void {
   if (!adventure.gear || !(amount > 0) || isLater(adventure, player)) return;
   const mine = mineOf(adventure, adventure.key(player));
   mine.xp += amount;
   // What comes only now and then is written down at once, or a restart of the world within the next seconds would take it back.
   if (amount >= XP.solved) save(adventure, adventure.key(player), mine);
-  tell(adventure, player, mine, amount);
+  tell(adventure, player, mine, amount, why);
 }
 /** Someone made something. The first of each kind gives XP. */
 export function madeFirst(adventure: Adventure, player: Player, recipe: RecipeId): void {
