@@ -55,6 +55,7 @@ import { looksNow, overlay, picture, SATCHEL, showKinds } from '../pictures';
 import { moments } from '../moments';
 import { WHAT_NOW } from '../what-now';
 import { shownByRole } from '../../first-role';
+import { shownByPick } from '../../patch-picks';
 import { isAlone, RecipeCard, sign, spray, type Unlocked } from '../recipe-card';
 import { isArriving } from '../../arriving';
 import { carrying } from './carry';
@@ -390,7 +391,7 @@ export const bag: StartScreen = app => {
   const isPlain = (n: News) => game.gear && n.item !== undefined && n.now === undefined && itemInfo(n.item).group === 'materials' && !WHAT_NOW[n.item];
   /** Whatever you unlock comes up big, wherever it came from. Recipes and pages that friends unlocked are only one quiet line, which stays out of the way. Anything else you were given is a small moment. */
   function sayAll() {
-    const all = news.splice(0).filter(n => !(n.recipe && n.mine && shownByRole(game, n.recipe))), others = all.filter(n => !n.mine), small: News[] = [];
+    const all = news.splice(0).filter(n => !(n.mine && ((n.recipe && shownByRole(game, n.recipe)) || shownByPick(n.recipe ? RECIPES[n.recipe].makes : n.item)))), others = all.filter(n => !n.mine), small: News[] = [];
     const itemOf = (n: News): ItemId => n.item ?? n.page ?? RECIPES[n.recipe!].makes;
     for (const n of all) if (n.mine) { if (n.recipe) cards.push({ recipe: n.recipe }); else if (n.page) cards.push({ page: n.page }); else if (n.by !== undefined || isUnlock(n)) gifts.push(n.item!); else if (isCalled(n) || isFind(n) || isPlain(n)) landed = n.item!; else small.push(n); }
     const tell = (some: News[], title: string, text?: string, begins?: () => void) => {
