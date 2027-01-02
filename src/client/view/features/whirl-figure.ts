@@ -80,6 +80,7 @@ export class WhirlFigure {
   private readonly flash = flashOf();
   private readonly faces; private readonly arms; private readonly rims;
   private hop = 0; private turned = 0; private whir = 0; /** How fast it goes round, from 0 to 1. It follows how fast it moves, because a run begins slowly (WHIRL_RISE). */ private pace = 0; private blades = 0; private grown = 1;
+  /** Which way it leans as it spins, and how far it still has to turn to the front as it runs down. */ private readonly tips = { x: 0, z: 0 }; private went = false; private runsDown = 0;
 
   constructor() {
     const s = made ??= shapes();
@@ -114,6 +115,8 @@ export class WhirlFigure {
     // A short hop back doesn't stop it from turning.
     this.pace += (pace - this.pace) * Math.min(1, seconds * (!spins || state === 'slash' ? 20 : pace > this.pace ? 8 : 1.5));
     let y = jump * (0.03 + 0.15 * walk), tall = 1 - (1 - jump) * 0.09 * (0.3 + walk), pitch = UP + 0.12 * walk, roll = Math.sin(time * 2.3) * 0.09, arms = 0.15 + 0.5 * jump * walk, size = 1, extra = 0, whir = 0, blades = 0;
+    // It goes on round the same way as it gets tired, one turn or nearly two, until it looks ahead again.
+    if (this.went && !spins) this.runsDown = TAU * 2 - (((this.turned - top.facing) % TAU) + TAU) % TAU;
     switch (state) {
       // It winds itself up the wrong way, low on its point, and then it goes.
       case 'wind': { const q = clamp(t / WHIRLIGILL.wind), e = out3(Math.min(1, q * 1.4)); y = 0; tall = 1 - 0.16 * e; extra = -2.3 * e; blades = 0.7 * q; roll = Math.sin(now * 0.07) * 0.05 * q; pitch = UP; arms = 1.1 * e; break; }
@@ -121,7 +124,7 @@ export class WhirlFigure {
       case 'tired': {
         // Slower and slower in wide circles, and then it finds its balance again.
         const q = clamp(t / WHIRLIGILL.tired), wide = 0.42 * (1 - smooth(clamp((q - 0.6) / 0.4))); y = 0; whir = 0;
-        pitch = UP * (1 - wide) + Math.sin(time * 7) * wide; roll = Math.cos(time * 7) * wide; extra = (1 - q) ** 2 * 7; arms = 0.9 * (1 - q); break;
+        pitch = UP * (1 - wide) + Math.sin(time * 7) * wide; roll = Math.cos(time * 7) * wide; extra = -((1 - q) ** 2) * this.runsDown; arms = 0.9 * (1 - q); break;
       }
       case 'hurt': { const e = reacts.bend * (1 - smooth(clamp(t / WHIRLIGILL.hurt))); pitch = UP - 0.5 * e; roll = Math.sin(t / 40) * 0.2 * e; arms = 1.2 * e; break; }
       case 'dead': { const q = clamp(t / 280); y = Math.sin(q * Math.PI) * 0.5 * reacts.fling; pitch = UP - 1.2 * q; extra = q * 9 * reacts.fling; size = 1 - q * 0.3; arms = 1.3; break; }
@@ -131,7 +134,9 @@ export class WhirlFigure {
     this.blades += (blades - this.blades) * Math.min(1, seconds * 10);
     const shape = Math.round(this.blades * (OPEN.length - 1));
     this.rims.forEach((r, i) => { r.visible = i === shape; });
-    if (spins) this.turned += TURNS * (0.35 + 0.65 * this.pace) * seconds; else this.turned = state === 'wind' ? extra : 0; // It goes on from how far it wound itself up.
+    // It goes on from how far it wound itself up. Which way it goes changes at once as it hops back, and its face doesn't turn with that.
+    if (spins) this.turned = (this.went ? this.turned : top.facing + this.turned) + TURNS * (0.35 + 0.65 * this.pace) * seconds; else this.turned = state === 'wind' ? extra : 0;
+    this.went = spins;
     const squash = springOf(top, sinceHit, 0.24);
     tall *= 1 + squash;
     const wide = 1 / Math.sqrt(tall);
@@ -141,8 +146,10 @@ export class WhirlFigure {
     this.grown += ((spins ? 1 + SIGNS.whirl.wider * top.form : 1) - this.grown) * Math.min(1, seconds * 9);
     this.lean.position.y = y; this.lean.scale.set(SIZE * wide * this.grown, SIZE * tall * (0.5 + 0.5 * this.grown), SIZE * wide * this.grown);
     // A top leans into the way it goes.
-    if (spins) this.lean.rotation.set(Math.cos(top.facing) * 0.26, 0, -Math.sin(top.facing) * 0.26); else this.lean.rotation.set(pitch, 0, roll);
-    this.body.rotation.y = spins ? top.facing + this.turned : extra;
+    const tip = spins ? 0.26 * (0.3 + 0.7 * this.pace) : 0, soon = 1 - Math.exp(-seconds * 11);
+    this.tips.x += (Math.cos(top.facing) * tip - this.tips.x) * soon; this.tips.z += (-Math.sin(top.facing) * tip - this.tips.z) * soon;
+    if (spins) this.lean.rotation.set(this.tips.x, 0, this.tips.z); else this.lean.rotation.set(pitch, 0, roll);
+    this.body.rotation.y = spins ? this.turned : extra;
     this.arms.forEach((arm, i) => { arm.rotation.z = (i ? 1 : -1) * arms * 0.75; });
     this.streaks.visible = this.whir > 0.05; this.streaks.rotation.y = this.turned * 1.35; this.streaks.scale.setScalar(0.6 + 0.4 * this.whir);
     const dizzy = state === 'hurt' || state === 'dead' || state === 'slash' || (state === 'tired' && t < WHIRLIGILL.tired * 0.85) || sinceHit < 0.2 || !!top.wince, angry = !dizzy && (state === 'wind' || state === 'rush');

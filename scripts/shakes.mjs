@@ -42,7 +42,7 @@ const at = p => ({ x: p.x ?? p[0], y: p.y ?? p[1] });
 /** Swings, lets something happen in the middle of it, and waits until all of it is over. */
 async function into(it, what, rests = 1100) { for (let i = 0; i < 9; i++) { await it.page.mouse.down(); await it.tick(40 + i * 65 + (i % 3) * 420); await it.page.mouse.up(); await what(it, i); await it.tick(rests); } }
 /** Draws them hurt from one side, as if an enemy had hit. */
-const hurt = (page, i) => page.evaluate(i => { const { fight } = window.feelWatch; fight.hurts.set(fight.game.you, { at: performance.now(), dir: i * 1.3 }); }, i);
+const hurt = (page, i) => page.evaluate(i => { const { fight } = window.feelWatch, at = performance.now(); fight.hurts.set(fight.game.you, { at, dir: i * 1.3 }); fight.ownHurt = { at, dir: i * 1.3, much: 1, again: false, around: false }; }, i);
 /** Changes to another weapon, or back to the one that is tried. */
 const wears = (page, back) => page.evaluate(back => { const was = window.__weapon ??= window.feelWatch.fight.weapon, item = back ? was : was === 'moonsliver' ? 'willow_bow' : 'moonsliver'; dispatchEvent(new CustomEvent('quick-gear', { detail: { item }, cancelable: true })); }, back);
 /** What breaks something else off takes long, so only when it is asked for. */
@@ -75,6 +75,8 @@ const ACTS = {
   'pendant in a swing': async it => { await into(it, async ({ page }) => { await page.keyboard.press('Shift'); }, 1500); },
   'another weapon in a swing': async it => { await into(it, async ({ page, tick }, i) => { await wears(page, i % 2); await tick(500); }, 900); },
   'another weapon in a right click': async ({ page, tick }) => { for (let i = 0; i < 6; i++) { await page.mouse.down({ button: 'right' }); await tick(60 + i * 90); await page.mouse.up({ button: 'right' }); await wears(page, i % 2); await tick(1800); } },
+  'hurt twice': async ({ page, tick }) => { for (let i = 0; i < 8; i++) { await hurt(page, i); await tick(60 + i * 45); await hurt(page, i + 1); await tick(900); } },
+  'swings while walking all ways': async ({ page, tick }) => { await page.mouse.down(); for (const key of ['d', 's', 'a', 'w']) { await page.keyboard.down(key); await tick(1100); await page.keyboard.up(key); } await page.mouse.up(); await tick(700); },
   'hurt in a swing': async it => { await into(it, ({ page }, i) => hurt(page, i)); },
   'hurt in a right click': async ({ page, tick }) => { for (let i = 0; i < 8; i++) { await page.mouse.down({ button: 'right' }); await tick(40 + i * 75); await page.mouse.up({ button: 'right' }); await hurt(page, i); await tick(1900); } },
   'hurt in a dash': async ({ page, tick }) => { for (let i = 0; i < 6; i++) { const key = i % 2 ? 'a' : 'd'; await page.keyboard.down(key); await tick(100); await page.keyboard.press('Space'); await tick(30 + i * 50); await hurt(page, i); await tick(400); await page.keyboard.up(key); await tick(900); } },
