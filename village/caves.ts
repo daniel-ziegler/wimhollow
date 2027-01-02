@@ -132,4 +132,62 @@ function guardian(A) { const C = new Cave(A, 47), { S } = C, G = [0, -5.1], SKIN
   C.shaft(0, -3.2, 2.5, 2.0, 1.9, .45); C.light(0, -3.2, 6.6, 5.5, [.5, .6, .55]); C.light(-3.2, 1.6, 1.2, 5, [.14, .36, .5]); C.light(3.4, 1.4, 1.2, 5, [.14, .36, .5]);
   C.wim(2.5, -1.6, 2.5, 3); C.mist([[0, -2.4, 2.7, 4], [0, -1.2, 1.3, 3.6, 1], [-2.6, .8, 0, 5], [2.8, 1, 0, 5, 1], [0, 2.6, 0, 6]]);
   return C.done({ tall: 13, u: -4.7, air: air(34, 8, 5, 6, S.rnd.bind(S)) }); }
-export const CAVES = { roots, vault, crystal, guardian };
+
+/** 1, second round. The device stands on the left, the great roots come down along the walls, and the middle is open. */
+function rootsb(A) { const C = new Cave(A, 11), { S } = C; C.near = .74; const B = [-3.1, -.5], T = .3, w = (...p) => p;
+  const POND = [4.9, 3.0], pond = (r, u) => 1.0 - hypot((r - POND[0]) / 2.1, (u - POND[1]) / 1.5) + (noise(r * .8 + 20, u * .8 + 20, 4) - .5) * .35;
+  const R = a => 8.9 - 1.9 * cos(a) * cos(a) + 1.1 * (noise(cos(a) * 1.6 + 20, sin(a) * 1.6 + 20, 9) - .5) * 2;
+  C.ground((r, u) => .14 * (noise(r * .5 + 40, u * .5 + 40, 3) - .5) * smooth(hypot(r - B[0], u - B[1]), 2.4, 3.6) + .2 * smooth(hypot(r - B[0], u - B[1]), 3.4, 2.6) - .9 * smooth(pond(r, u), -.12, .5), -13, 13, -9.5, 10, ROCK, .2, (r, u) => u < -2.5 && hypot(r, u) > R(atan2(r, u)) + .9);
+  C.wall(R, a => abs(turn(a)) < 1.25 ? -.5 : 6.8 * smooth(abs(turn(a)), 1.25, 1.95) + .1, {});
+  // the puzzle and the door behind it, at the top of the room
+  const door = PI - .1, d = R(door) - .2; C.door(sin(door) * (d - 1.0), cos(door) * (d - 1.0), door + PI, { miss: [2] }); C.sign(.75, -4.0, -.05); C.rubble(-1.3, -5.6, 5, .6, .5);
+
+  // ---- the device ----
+  const tube = (pts, r = .08, o) => C.metal(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V3(...p))), pts.length * 8, r, 8), 0, 0, 0, o);
+  C.put(...B, T, () => {
+    // two steps of old stone, with a line of light set into the upper one
+    for (const [rad, y, n] of [[2.75, .0, 18], [2.15, .24, 14]]) for (let i = 0; i < n; i++) { if ((i * 5 + n) % 13 === 0) continue; const a = (i + .5) / n * TAU; S.box(sin(a) * (rad - .32), y + .1, cos(a) * (rad - .32), TAU * rad / n * .97, .3, .78, i % 3 ? OLDST : PALE, { ry: a + S.r(-.03, .03), rx: S.r(-.03, .03) }); }
+    S.shape(new THREE.CylinderGeometry(1.95, 1.95, .3, 40), OLDST[1], 0, .2, 0, { line: 0 });
+    for (const [a0, a1] of [[-.9, .5], [.8, 1.9], [2.3, 3.6], [4.0, 5.1]]) for (const [r0, r1, c, y] of [[1.66, 1.86, 0x3a3450, .5], [1.7, 1.8, 0x7fdcf6, .505]]) S.shape(new THREE.RingGeometry(r0, r1, 26, 1, a0 - E, a1 - a0).rotateX(-E), c, 0, y - .135, 0, { glow: c === 0x3a3450 ? 3 : 1, line: 0 });
+    // the back of the machine: a tall worn slab with a crystal heart between two bronze rails
+    S.in(0, -1.45, 0, .3, () => { const s = new THREE.Shape(); s.moveTo(-1.0, 0); s.lineTo(1.0, 0); s.lineTo(1.16, 1.9); s.lineTo(.94, 3.2); s.lineTo(.5, 3.75); s.lineTo(.1, 3.55); s.lineTo(-.4, 3.95); s.lineTo(-.96, 3.3); s.lineTo(-1.12, 1.5); s.closePath(); S.shape(new THREE.ExtrudeGeometry(s, { depth: .42, bevelEnabled: true, bevelSize: .06, bevelThickness: .06, bevelSegments: 1 }), OLDST[2], 0, 0, -.35, { line: 1.1 });
+      const q = new THREE.Shape([[-.36, .9], [.36, .9], [.42, 2.4], [.2, 3.1], [-.2, 3.1], [-.42, 2.4]].map(p => new THREE.Vector2(...p))); S.shape(new THREE.ShapeGeometry(q), 0x2b2644, 0, 0, .14, { glow: 3, line: 0 }); C.gem(0, 2.1, .2, .29, 1.6, {});
+      for (const x of [-1, 1]) { tube([[x * .56, .7, .17], [x * .62, 2.1, .2], [x * .42, 3.15, .17]], .06); for (const y of [1.3, 1.65, 2.0, 2.35]) S.box(x * .84, y, .15, .22, .09, .04, y === 1.65 && x > 0 || y === 2.35 && x < 0 ? 0x4b4a6a : 0x8fe2f6, { glow: y === 1.65 && x > 0 || y === 2.35 && x < 0 ? 3 : 1, line: .5, j: 0 }); } });
+    // ribs that closed around the sleeper, now swung open. One has broken off
+    for (const [x, k] of [[-1, 0], [-1, 1], [1, 0], [1, 1]]) { const z = -.75 + k * 1.0, cut = x > 0 && k === 1; const p = [[x * 1.5, .35, z], [x * 2.0, 1.0, z - .05], [x * 2.1, 1.8, z - .12], [x * 1.75, 2.5, z - .2]]; tube(cut ? p.slice(0, 3) : p, .095); S.box(x * 1.55, .42, z, .42, .4, .42, OLDST, { ry: .1 }); C.metal(new THREE.SphereGeometry(.15, 12, 8), x * 2.0, 1.0, z - .05); if (!cut) C.gem(x * 1.68, 2.56, z - .22, .11, .42, { rz: x * .5 }); }
+    // the ring overhead, on an arm, with the lamp that kept the cold in
+    tube([[.0, 3.7, -1.55], [.1, 4.55, -1.3], [.1, 4.8, -.7], [0, 4.65, -.05]], .1); C.hoop(.95, .075, 0, 4.2, 0, .12, 0, .05, 5.3, 1.9); C.hoop(.5, .06, 0, 4.4, 0, .12, 0, .05); for (const a of [.4, 2.5, 4.6]) tube([[sin(a) * .5, 4.4, cos(a) * .5], [sin(a) * .95, 4.22, cos(a) * .95]], .04); C.gem(0, 4.1, 0, .2, .85, {});
+    // cells of spirit light in cages, with pipes to the bed
+    for (const [x, z, h, lit] of [[-2.25, 1.0, 1.25, 1], [2.3, -1.15, 1.5, 1], [-2.35, -1.45, 1.0, 0]]) S.in(x, z, .3, 0, () => { S.shape(new THREE.CylinderGeometry(.46, .54, .3, 10), OLDST[0], 0, .15, 0, { line: 1 }); C.metal(new THREE.CylinderGeometry(.38, .42, .14, 16), 0, .36, 0); C.gem(0, .42 + h / 2, 0, .24, h * .92, { lit: !!lit, tint: x > 0 ? 1 : 0 }); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .4; if (!lit && i === 0) continue; C.metal(new THREE.CylinderGeometry(.035, .035, h, 6), sin(a) * .33, .42 + h / 2, cos(a) * .33); } C.metal(new THREE.CylinderGeometry(.24, .4, .2, 16), 0, .5 + h, 0, lit ? {} : { rz: .2 }); });
+    tube([[-2.0, .45, 1.0], [-1.7, .75, 1.15], [-1.35, .7, .8], [-1.1, .68, .45]], .075); tube([[2.15, 1.9, -1.15], [1.9, 2.3, -1.35], [1.45, 2.1, -1.4], [1.05, 1.7, -1.4]], .075); tube([[2.1, .5, -.95], [1.75, .62, -.7], [1.35, .7, -.4]], .065); tube([[-2.1, .6, -1.5], [-1.6, 1.1, -1.55], [-1.05, 1.2, -1.45]], .07);
+    // wheels that opened it
+    C.cog(-1.28, 1.95, -1.12, .5, 11, .13, { rx: E, miss: [4] }); C.cog(-1.62, 2.72, -1.2, .33, 9, .12, { rx: E });
+  });
+  const y = .42; C.cradle(...B, T, { l: 1.35, w: .85, y }); C.rime(...B, y, 1.35, .85); C.person(B[0] + .05, B[1] + .1, .92, { turn: .35 });
+  C.lid(B[0] - .28, B[1] - .78, T, 1.5, { l: 1.3, w: .82, rx: -1.15, hole: (a, yy) => abs(turn(a - .5)) < .75 && yy < .85 });
+  C.shards(B[0] + 1.6, B[1] + 2.5, 5, .7, .45);
+  // the small desk that Wim has touched by accident
+  const K = [-.75, 1.5]; C.put(...K, -.35, () => { S.shape(new THREE.CylinderGeometry(.3, .42, .85, 8), OLDST[0], 0, .42, 0, { line: 1 }); C.metal(new THREE.TorusGeometry(.36, .05, 8, 24).rotateX(E), 0, .74, 0); S.in(0, 0, 0, .95, () => S.tip(0, 0, 0, 0, .45, () => { S.box(0, 0, 0, .95, .16, .72, DEEP); C.metal(new THREE.TorusGeometry(.24, .035, 8, 30).rotateX(E), -.1, .1, 0); for (const [q, c] of [[.2, 0x3f9fd0], [.12, 0xc4f6ff]]) S.shape(new THREE.CircleGeometry(q, 24).rotateX(-E), c, -.1, .1 + (.2 - q) * .1, 0, { glow: 1, line: 0 }); for (const z of [-.18, .04, .24]) S.box(.33, .1, z, .16, .05, .1, z < 0 ? 0x8f86c8 : 0x8fe2f6, { glow: 1, line: .5, j: 0 }); })); });
+  C.light(K[0], K[1], 1.3, 2.2, [.3, .62, .9], 1.4); C.wim(K[0] + .25, K[1] - .15, 2.15, 2.9);
+  C.put(...K, -.35, () => C.gem(-.1, 1.5, .1, .1, .42, {})); C.channel([[-1.0, -1.9], [-.5, -2.9], [.1, -3.5], [.5, -3.8]], { breaks: [[.45, .62]] }); C.channel([[-3.9, 2.1], [-4.1, 3.2], [-3.5, 4.4], [-3.8, 6.5]], { breaks: [[.25, .38], [.6, 1]] });
+  C.light(B[0] + .2, B[1] - .4, 3.2, 4.8, [.28, .6, .9], 2.6);
+
+  // ---- the great roots: down along the walls, then out over the floor ----
+  C.root(w([-7.94, 8, -4.25], [-7.83, 5.4, -3.87], [-7.62, 3, -3.49], [-7.76, 1.3, -2.62], [-7.6, 0.5, -1.0], [-7.2, 0.25, 1.0], [-6.2, 0.2, 2.7], [-4.6, 0.15, 3.5], [-2.6, 0.1, 3.4], [-0.6, 0.05, 2.9], [1.0, -0.05, 3.1]), .74, 0.054);
+  C.root(w([-5.79, 8, -6.35], [-5.68, 5.6, -5.96], [-5.76, 3.2, -5.48], [-6.23, 1.5, -4.98], [-6.9, 0.5, -4.0], [-7.6, 0.1, -3.0]), .56, 0.2);
+  C.root(w([-3.85, 8, -7.24], [-3.83, 5.4, -6.75], [-3.63, 3.2, -6.35], [-3.43, 1.5, -6.0], [-2.9, 0.5, -5.4], [-2.2, 0.2, -4.3], [-1.3, 0.2, -3.0], [-0.6, 0.12, -2.0], [0.7, 0.08, -1.2], [2.0, -0.06, -1.1]), .5, 0.045);
+  C.root(w([3.29, 8, -7.22], [3.37, 5.4, -6.83], [3.17, 3.1, -6.43], [3.33, 1.5, -6.09], [3.4, 0.5, -5.2], [3.0, 0.25, -3.8], [3.2, 0.2, -2.5], [2.6, 0.15, -1.2], [1.5, 0.1, -0.2], [0.9, -0.06, 0.5]), .54, 0.045);
+  C.root(w([5.79, 8, -6.15], [5.87, 5.4, -5.77], [5.75, 3.1, -5.39], [5.93, 1.5, -4.88], [5.8, 0.6, -3.8], [5.9, 0.3, -2.4], [5.3, 0.2, -1.0], [4.1, 0.15, 0.0], [2.9, 0.1, 1.0], [2.5, -0.06, 2.1]), .6, 0.05);
+  C.root(w([7.94, 8, -4.25], [8.02, 5.4, -3.87], [7.81, 3.0, -3.31], [7.86, 1.3, -2.33], [7.6, 0.5, -0.8], [7.5, 0.25, 0.9], [8.0, 0, 2.4]), .7, 0.2);
+  C.root(w([7.6, 0.5, -1.0], [6.9, 0.4, -0.2], [6.0, 0.25, 0.5], [4.9, 0.12, 0.8], [4.2, -0.06, 1.5]), .26, 0.036); C.root(w([-7.3, 0.4, 0.5], [-6.6, 0.35, 0.9], [-5.9, 0.4, 1.1], [-5.4, 0.55, 0.9], [-5.0, 0.5, 0.3]), .22, 0.032); C.root(w([-6.3, 1.3, -4.85], [-5.8, 0.8, -4.0], [-5.1, 0.7, -3.1], [-4.56, 0.9, -2.48], [-3.98, 1.3, -2.18]), .2, 0.027);
+  for (const [r, u, l] of [[-2.3, -7.6, 1.7], [-5.3, -6.9, 2.2], [1.9, -7.7, 1.5], [4.9, -7.1, 2.0], [-7.4, -5.6, 2.3], [7.4, -5.5, 1.9]]) C.root([[r, 7.6, u], [r + .15, 7.4 - l * .55, u + .25], [r - .1, 7.2 - l, u + .3], [r + .1, 6.9 - l * 1.25, u + .45]], .13, .03);
+
+  C.water(1.5, 9.5, .5, 6, -.3, (r, u) => pond(r, u) * 1.9 - .18); C.light(...POND, .6, 2.6, [.16, .5, .62]);
+  C.put(3.0, 3.6, .3, () => C.cog(0, .12, 0, .8, 12, .2, { rx: .25, rz: .2, miss: [3, 4, 9] })); C.put(5.0, -3.7, 0, () => C.cog(0, .5, 0, .62, 10, .17, { rx: 1.1, ry: -.4, miss: [1] }));
+  C.shaft(1.9, -.3, .2, 1.7, 1.7, .5); C.light(1.5, .2, 2.6, 5.5, [.4, .38, .3]);
+  for (const [r, u, n, s, t] of [[-5.3, -4.6, 4, .7, 0], [-7.0, 3.9, 4, .65, 1], [6.9, .9, 4, .7, 0], [1.1, 5.0, 3, .55, 1], [7.6, 3.9, 3, .55, 1], [3.0, -5.7, 3, .55, 0], [-1.7, 4.9, 3, .5, 0]]) C.mushrooms(r, u, n, s, t);
+  for (const [r, u, s] of [[-8.7, 2.3, .9], [-7.9, 5, .8], [-3.3, 5.6, .5], [7.9, 2.4, .9], [7.0, 5.0, .8], [3.0, 5.6, .55], [-9.6, .6, .9], [8.9, .6, 1]]) C.rock(r, u, s);
+  for (const [r, u, k] of [[-2.9, -5.2, .8], [6.6, -2.6, .9], [-6.3, 4.6, .9], [6.3, 4.6, .9], [2.3, 2.9, .6], [-.6, 4.5, .6], [4.4, -4.9, .8], [-8.2, .4, .8], [-4.9, 3.9, .6], [3.9, -.6, .55]]) C.fern(r, u, k);
+  C.mist([[B[0], B[1] + 1.6, .6, 4.4], [-1.4, 1.2, .3, 3.6, 1], [B[0] - 1.2, 1.4, .4, 3.8, 1], [1.4, .6, .2, 4.6], [4, 2.4, .2, 4], [B[0], B[1], 1.5, 3, 0, 1.2]]);
+  return C.done({ tall: 10.9, u: -2.9, air: air(34, 7, 5, 4, S.rnd.bind(S)) }); }
+export const CAVES = { rootsb, roots, vault, crystal, guardian };
