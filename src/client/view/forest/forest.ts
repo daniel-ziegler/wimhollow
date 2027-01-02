@@ -74,13 +74,15 @@ import { STYLE, usualSettings, type ForestSettings } from './style';
 const dotsOn = (size: number) => (size > 600 ? 3 : 4);
 const SPARE = 1; // chunks kept ready just off the screen
 /** How long a picture may spend on chunks just off its edge, in milliseconds: as you walk, and behind the loading screen. */
-const GROW_MS = { walking: 3, close: 8, /** Each picture behind the loading screen costs as much again, so there are few of them. */ hurried: 200, /** And while light covers the screen for a moment. */ veiled: 60 };
+const GROW_MS = { walking: 3, close: 8, /** For what comes only where you are heading. */ coming: 3, /** However much the shore beside it took. */ least: 1.5, /** Each picture behind the loading screen costs as much again, so there are few of them. */ hurried: 200, /** And while light covers the screen for a moment. */ veiled: 60 };
 /** The longer the closer the next one comes. Once it can be seen all of it has to be made at once, which stops the picture. */
 const growFor = (far: number) => GROW_MS.walking + (GROW_MS.close - GROW_MS.walking) * Math.min(1, Math.max(0, (SPARE * CHUNK - far) / (SPARE * CHUNK - EDGE)));
 /** This close to the picture, in tiles, a chunk that has begun to grow is finished at once: the backdrop is drawn a little wider than the picture. */
 const EDGE = 3.5;
 /** How long a picture may grow land where you are about to be moved, in milliseconds. */
 const AHEAD_MS = 12, AHEAD_SLOW = 40;
+/** How far ahead of somebody who walks or rides land begins to grow, in seconds. */
+const HEADS = 1.2;
 /** How long a picture may spend on chunks that grow again, in milliseconds. */
 const AGAIN_MS = 3;
 const FALL_SECONDS = 0.9;
@@ -688,8 +690,10 @@ export class ForestView implements LandView {
     chunk.placed = JSON.stringify(placed);
     for (let b = chunk.cz - 1; b <= chunk.cz + 1; b++) for (let a = chunk.cx - 1; a <= chunk.cx + 1; a++)
       for (const s of this.wild.scenery(a, b)) if (isTree(s) || s.kind === 'grand' || this.isStanding(a, b, s)) (this.isBare(a, b, s) ? gone : solids).push(...(s.kind === 'oak' ? soilCovers(s, stanceOf(s)) : solidsUnder(s)));
+    yield;
     chunk.bed = yield* growBed(this.wild, chunk.cx, chunk.cz, this.bareness(chunk.cx, chunk.cz, chunk.cleared), solids, Math.round(this.settings.plants), gone);
     this.waterfall?.dress(chunk.bed, chunk.cx, chunk.cz);
+    yield;
     const old = chunk.plants.geometry, shape = new THREE.InstancedBufferGeometry();
     shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position'));
     shape.setAttribute('aPlant', new THREE.InstancedBufferAttribute(new Uint16Array(chunk.bed.data.length), NUMBERS));
@@ -809,20 +813,24 @@ export class ForestView implements LandView {
     if (this.drafts.length) { for (const d of this.drafts) d.age += look.elapsed; while (this.drafts[0] && this.drafts[0].age > 1.1) this.drafts.shift(); }
     this.fireflies.frame(look, [...this.chunks.values()].flatMap(c => c.lamp ?? []));
     this.flapkins.frame(look, this.chunks.values());
+    const began = performance.now();
     this.regrow();
     if (this.ahead) this.lately = { at: this.ahead, left: 2 }; else if (this.lately && (this.lately.left -= look.elapsed) <= 0) this.lately = null;
-    const needed = new Set<number>(), missing = this.missingIn(look, needed), soon = this.lately ? this.missingIn({ ...look, focus: this.lately.at }, needed) : [];
+    const needed = new Set<number>(), missing = this.missingIn(look, needed), soon = this.lately ? this.missingIn({ ...look, focus: this.lately.at }, needed) : [], next = this.lately ? null : this.heading(look), coming = next ? this.missingIn({ ...look, focus: next }, needed) : [];
     this.mountain?.frame(look, this.hurried);
     this.shore?.frame(look, this.hurried); this.drops?.frame(look, this.hurried); this.market?.frame(look, this.hurried);
     this.missing = missing.length + this.due.size + (this.mountain?.missing ?? 0) + (this.market?.missing ?? 0) + (this.shore?.missing ?? 0) + (this.drops?.missing ?? 0);
     this.lacking = missing.some(m => m.far <= 0);
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
-    const grown = performance.now() + (this.hurried ? shareMs(GROW_MS.hurried) : this.veiled ? GROW_MS.veiled : Math.max(growFor(missing[0]?.far ?? 0), Math.min(8, look.elapsed * 250))); // a slow computer has fewer pictures for it
+    // Shores and what grows again have had their part of this picture already, and all of them together used to make one that stood out.
+    const share = missing.length ? Math.max(growFor(missing[0]!.far), Math.min(8, look.elapsed * 250)) : GROW_MS.coming; // a slow computer has fewer pictures for it
+    const grown = this.hurried ? performance.now() + shareMs(GROW_MS.hurried) : this.veiled ? performance.now() + GROW_MS.veiled : Math.max(performance.now() + GROW_MS.least, began + share);
     for (const { cx, cz, far, chunk } of missing) {
       const now = (far <= 0 || (far <= EDGE && chunk !== undefined)) && !(this.hurried && shareMs(Infinity) < Infinity);
       if (!now && performance.now() >= grown) break;
       this.work(chunk ?? this.grow(cx, cz), now ? Infinity : grown);
     }
+    if (!this.hurried) for (const { cx, cz, far } of coming) { if (performance.now() >= grown) break; if (far < SPARE * CHUNK) this.work(this.chunks.get(this.key(cx, cz)) ?? this.grow(cx, cz), grown); }
     const until = performance.now() + (this.veiled ? GROW_MS.veiled : Math.max(AHEAD_MS, Math.min(AHEAD_SLOW, look.elapsed * 300))); // like above: few pictures, so more in each
     if (!missing.some(m => m.far <= 0)) for (const { cx, cz } of soon) { this.work(this.chunks.get(this.key(cx, cz)) ?? this.grow(cx, cz), until); if (performance.now() > until) break; }
     if (this.chunks.size > needed.size + 60) for (const [key, chunk] of this.chunks) if (!needed.has(key)) this.drop(chunk);
@@ -898,6 +906,14 @@ export class ForestView implements LandView {
     }
   }
 
+  /** Where somebody who walks or rides is in a moment. Land grows there bit by bit, and not all at once when a whole row of it comes near the screen. */
+  private heading({ focus: { x, z }, elapsed }: Look): { x: number; z: number } | null {
+    const { pace } = this, dx = x - pace.x, dz = z - pace.z, near = Math.hypot(dx, dz) < 3; pace.x = x; pace.z = z;
+    if (!near || elapsed <= 0) { pace.vx = pace.vz = 0; return null; }
+    const part = 1 - Math.exp(-elapsed / 0.25); pace.vx += (dx / elapsed - pace.vx) * part; pace.vz += (dz / elapsed - pace.vz) * part;
+    return Math.hypot(pace.vx, pace.vz) > 2.5 ? { x: x + pace.vx * HEADS, z: z + pace.vz * HEADS } : null;
+  }
+  private readonly pace = { x: 0, z: 0, vx: 0, vz: 0 };
   /** The pieces of land to grow for this picture, those you would see first. needed: gets all that it shows, also what is there already. */
   private missingIn(look: Look, needed: Set<number>) {
     const { x, z } = look.focus, missing: { cx: number; cz: number; far: number; chunk: Chunk | undefined }[] = [];

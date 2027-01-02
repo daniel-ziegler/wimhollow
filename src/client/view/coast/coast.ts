@@ -97,6 +97,7 @@ export class CoastView {
     // Rock stands wherever the land is high above the sea. It goes on into the Hollow and draws back there, until the columns hide it.
     let run: { rim: (typeof rims)[number]; full: number }[] = [];
     const stands = rims.map(({ x, z }) => level(x, z) < SEA.beach - 0.06 && (coast.clouds || coast.misty(x, z) < LOST)), deep = rims.map(({ s }) => this.within(s)), violet = deep.map(d => d > 0);
+    yield;
     const flush = function* () { if (run.length > 3) { const behind = run.every(({ rim }) => rim.nx * 0.669 + rim.nz * 0.743 < -0.3); yield* face(run.map(r => r.rim), level, into, { out: 1.1, lean: 1.1, seed: 6, behind, full: run.map(r => r.full) }); } run = []; };
     for (let i = 0; i < rims.length; i++) {
       if (stands[i] && deep[i]! < MIXED) run.push({ rim: rims[i]!, full: Math.min(1, Math.max(0, 1 - (deep[i]! + 1.5) / MIXED), (SEA.beach - level(rims[i]!.x, rims[i]!.z)) / 0.6 + 0.3) }); else yield* flush();
@@ -123,7 +124,7 @@ export class CoastView {
       if (chance(n * 37, k * 11, 947) < 0.7) yield* boulder(at.x + Math.cos(beside) * wide * 1.35, at.z + Math.sin(beside) * wide * 1.35, wide * (0.3 + 0.25 * chance(n * 37, k * 11, 948)), n * 31 + k * 7 + 3, level, into);
     }
     yield;
-    piece.wet = into.wet; piece.bank = this.banks(rims);
+    piece.bank = this.banks(rims); yield; piece.wet = into.wet;
     if (!into.empty) { piece.mesh = new THREE.Mesh(into.done(), this.paint.cliffs); piece.mesh.matrixAutoUpdate = false; this.group.add(piece.mesh); }
   }
 
@@ -154,6 +155,7 @@ export class CoastView {
       const x = west + a * step, z = north + b * step, y = level(x, z);
       let hollow = 0, all = 0; for (const c of this.kinds) { const far = 1 / ((c.x - x) ** 2 + (c.z - z) ** 2 + 6) ** 2; all += far; hollow += far * c.violet; } hollow /= all;
       at.push(x, y, z); sea.push((y - SEA.low) / (SEA.beach - SEA.low), hollow); run.push(...flowAt(this.wild, x + this.up.x * y * LEVEL, z + this.up.z * y * LEVEL));
+      if (a === CORNERS) yield;
     }
     for (let b = 0; b < CORNERS; b++) for (let a = 0; a < CORNERS; a++) {
       const n = b * (CORNERS + 1) + a, x = west + (a + 0.5) * step, z = north + (b + 0.5) * step;
@@ -176,8 +178,8 @@ export class CoastView {
     }
     yield;
     const look = (n: number, a: number, b: number, from: number) => { const x = nearX[from]!; if (x > 1e5) return; const d = Math.hypot((a + 0.5) / k + west - x, (b + 0.5) / k + north - nearZ[from]!); if (d < far[n]!) { far[n] = d; nearX[n] = x; nearZ[n] = nearZ[from]!; } };
-    for (let b = 0; b < N; b++) { for (let a = 0; a < N; a++) { const n = b * N + a; if (a) look(n, a, b, n - 1); if (b) { look(n, a, b, n - N); if (a) look(n, a, b, n - N - 1); if (a < N - 1) look(n, a, b, n - N + 1); } } if (b % 48 === 47) yield; }
-    for (let b = N - 1; b >= 0; b--) { for (let a = N - 1; a >= 0; a--) { const n = b * N + a; if (a < N - 1) look(n, a, b, n + 1); if (b < N - 1) { look(n, a, b, n + N); if (a < N - 1) look(n, a, b, n + N + 1); if (a) look(n, a, b, n + N - 1); } } if (b % 48 === 0) yield; }
+    for (let b = 0; b < N; b++) { for (let a = 0; a < N; a++) { const n = b * N + a; if (a) look(n, a, b, n - 1); if (b) { look(n, a, b, n - N); if (a) look(n, a, b, n - N - 1); if (a < N - 1) look(n, a, b, n - N + 1); } } if (b % 12 === 11) yield; }
+    for (let b = N - 1; b >= 0; b--) { for (let a = N - 1; a >= 0; a--) { const n = b * N + a; if (a < N - 1) look(n, a, b, n + 1); if (b < N - 1) { look(n, a, b, n + N); if (a < N - 1) look(n, a, b, n + N + 1); if (a) look(n, a, b, n + N - 1); } } if (b % 12 === 0) yield; }
     const contact = new THREE.DataTexture(Uint8Array.from(far, d => Math.min(255, d * 63.75)), N, N, THREE.RedFormat);
     contact.minFilter = contact.magFilter = THREE.LinearFilter; contact.needsUpdate = true;
     const g = new THREE.BufferGeometry();

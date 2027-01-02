@@ -57,17 +57,31 @@ export function around(land: Land, x: number, z: number, reach = 0.3) {
 }
 /** The ponds of a map, which it runs over: water with land all around it. The sea and rivers go on to the edge of the map, or a river's course runs through them, and the deep river around the start is a part of the sea, also where bridges cut it into pieces. However large a lake is, it counts (Becca, 31 December 2026). */
 const ponds = new WeakMap<object, Uint8Array>();
-function pondsOf(map: Land['map']) {
-  let all = ponds.get(map); if (all) return all;
-  const { size, tiles, wild } = map, seen = new Uint8Array(size * size), rivers = [...(wild?.river ? [wild.river] : []), ...(wild?.also ?? [])]; all = new Uint8Array(size * size); ponds.set(map, all);
+/** In small parts, for the browser, where all at once would stop a picture (`learnPonds`). */
+function* findPonds(map: Land['map']): Generator<void, Uint8Array> {
+  const { size, tiles, wild } = map, seen = new Uint8Array(size * size), rivers = [...(wild?.river ? [wild.river] : []), ...(wild?.also ?? [])], all = new Uint8Array(size * size);
   for (let i = 0; i < seen.length; i++) if (tiles[i] === 'water' && !seen[i]) {
     const pond = [i]; let shut = true; seen[i] = 1;
-    for (let n = 0; n < pond.length; n++) { const x = pond[n]! % size, z = (pond[n]! - x) / size; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const tx = x + dx, tz = z + dz, k = tz * size + tx; if (tx < 0 || tz < 0 || tx >= size || tz >= size) shut = false; else if (tiles[k] === 'water' && !seen[k]) { seen[k] = 1; pond.push(k); } } }
-    if (!shut || pond.some(k => (wild?.coast?.wading(k % size + 0.5, Math.floor(k / size) + 0.5) ?? 0) >= 1) || pond.some(k => rivers.some(r => r.course.some(p => hypot(p[0] - k % size - 0.5, p[1] - Math.floor(k / size) - 0.5) < r.aside)))) continue;
+    const go = (k: number) => { if (tiles[k] === 'water' && !seen[k]) { seen[k] = 1; pond.push(k); } };
+    for (let n = 0; n < pond.length; n++) { if (n % 8192 === 8191) yield; const k = pond[n]!, x = k % size; if (x === 0 || x === size - 1 || k < size || k >= size * (size - 1)) shut = false; if (x < size - 1) go(k + 1); if (x > 0) go(k - 1); if (k < size * (size - 1)) go(k + size); if (k >= size) go(k - size); }
+    if (!shut) continue;
+    // Only what of a river's course comes near this pond. Each tile of water against the whole course stopped the first ride for a quarter of a second.
+    let left = size, right = 0, top = size, low = 0; for (const k of pond) { const x = k % size, z = (k - x) / size; if (x < left) left = x; if (x > right) right = x; if (z < top) top = z; if (z > low) low = z; }
+    const near = rivers.map(r => ({ aside: r.aside, course: r.course.filter(p => p[0] > left - r.aside && p[0] < right + 1 + r.aside && p[1] > top - r.aside && p[1] < low + 1 + r.aside) })).filter(r => r.course.length);
+    if (near.length && pond.some(k => near.some(r => r.course.some(p => hypot(p[0] - k % size - 0.5, p[1] - Math.floor(k / size) - 0.5) < r.aside)))) continue;
+    if (pond.some(k => (wild?.coast?.wading(k % size + 0.5, Math.floor(k / size) + 0.5) ?? 0) >= 1)) continue;
     for (const k of pond) all[k] = 1;
+    yield;
   }
   return all;
 }
+function pondsOf(map: Land['map']) {
+  let all = ponds.get(map); if (all) return all;
+  const work = findPonds(map); for (;;) { const part = work.next(); if (part.done) { all = part.value; break; } }
+  ponds.set(map, all); return all;
+}
+/** Works the ponds out before the first ride asks for them. */
+export function* learnPonds(map: Land['map']): Generator<void> { if (!ponds.has(map)) { const all = yield* findPonds(map); ponds.set(map, all); } }
 /** The Frozen Lake on the mountain, which nobody can walk into: all that is closed around its middle, in the mountain's own tiles, up to the frozen falls. Of the old bridge only the piers stop it, at PIERS. */
 const LAKE = { u: -14.2, v: -163.9, back: -182, each: 0.5, wide: 150, deep: 100 }, PIERS = [[-24, 9], [-14, 7], [-4, 6], [6, 5], [17, 5], [28, 3]] as const;
 let lake: Uint8Array | null = null;

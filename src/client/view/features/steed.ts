@@ -1,8 +1,9 @@
 // Draws the Spirit Mount: a skin that its bones move, a coat of still light, and mist that keeps coming off it and dissolves in the air. It also holds whoever rides it. Its shape is fetched for whoever has bought it, or once it stands beside the old spirit that sells it.
 import * as THREE from 'three';
 import { known } from '../settle';
+import { gently } from '../ahead';
 import type { Game, Person } from '../../game';
-import { overPond } from '../../../rules/steed';
+import { learnPonds, overPond } from '../../../rules/steed';
 import { hands } from '../../hands';
 import bodyUrl from '../../steed/body.json?url';
 import { BONES } from '../../steed/bones';
@@ -279,6 +280,7 @@ function live(game: Game): Scene {
       const answer = await fetch(bodyUrl);
       if (!answer.ok) throw new Error(String(answer.status));
       body = await answer.json() as Body;
+      const { map } = game.land; gently(learnPonds(map), () => {}, () => game.land.map !== map);
     } catch { setTimeout(() => { asked = false; }, 5000); }
   }
   function make(steed: Steed, who: () => Person | null) {
