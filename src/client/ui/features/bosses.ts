@@ -66,7 +66,9 @@ export const bosses: StartScreen = app => {
   /** Whose health the bar shows. */
   let shown: BossKind | null = null, rising = false, named = 0, before = 0, calming = false, since = 0, /** When you were last anywhere near it. */ close = 0;
   const hide = (kind: BossKind) => { if (shown !== kind) return; shown = null; bar.hidden = true; storm.classList.remove('on'); if (kind === 'snufferer') app.room(null); calm(); };
-  const calm = () => { if (rising) app.look(null); rising = false; title.hidden = true; clearTimeout(named); };
+  /** While a boss comes and the picture shows it, the signs over your buttons would stand on it or on you (bosses.css). */
+  const rises = (now: boolean) => { rising = now; document.body.classList.toggle('boss-rises', now); };
+  const calm = () => { if (rising) app.look(null); rises(false); title.hidden = true; clearTimeout(named); };
 
   // Who is tied can only go so far from the other end, here as on the server.
   const tied = (tie: Tie | null | undefined, ring: { x: number; z: number; r: number; who: number[] } | null | undefined) => {
@@ -127,11 +129,11 @@ export const bosses: StartScreen = app => {
         if (!near) { hide(kind); return; }
         shown = kind;
         if (m.act === 'rise' && !rising && m.age < 1) {
-          rising = true; since = 0;
+          rises(true); since = 0;
           title.querySelector('strong')!.textContent = nameOf(kind, m.more.last === true);
           app.look({ x: m.x - 0.6, z: m.z - 0.6, ...(kind === 'snufferer' ? { x: m.x - 0.6, z: m.z - 0.6, wide: 19, deep: 19 } : { wide: 11, deep: 9 }) });
           named = window.setTimeout(() => { title.hidden = false; named = window.setTimeout(() => { title.hidden = true; }, 2000); }, 500);
-        } else if (rising && m.act !== 'rise') { rising = false; app.look(null); }
+        } else if (rising && m.act !== 'rise') { rises(false); app.look(null); }
         if (kind === 'knightshift') {
           const { back } = WATCH, stage = Number(m.more.stage), text = m.act === 'rise' && m.age > 0.6 ? KNIGHT.meets : m.act === 'kneels' && m.age > back.lies ? KNIGHT.again[stage - 1] : m.act === 'beaten' && m.age > 1 ? KNIGHT.ends : undefined;
           if (text && speaks?.text !== text) speaks = { x: m.x, z: m.z, text, until: performance.now() + 3400 };

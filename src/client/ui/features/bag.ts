@@ -545,7 +545,7 @@ export const bag: StartScreen = app => {
   const energyCalling = () => { const energy = !TANK.on && !open && !inCanoe() && calls === -1 && !dashCalling() ? spiritOf(game).calls : null; return energy && !called.has(energy) ? energy : null; };
   /** Counts how long the sign that shows now was really in sight. After that it never comes back. */
   function countCall(ms: number) {
-    if (busy() || gift.item !== null || card.open || document.body.classList.contains('picking') || document.getElementById('loading')) return;
+    if (busy() || gift.item !== null || card.open || document.body.classList.contains('picking') || document.body.classList.contains('boss-rises') || document.getElementById('loading')) return;
     const item = calls === -1 || (dashCalls && calls !== WAND) ? null : inSlot(calls), all = [item && callOf(item), dashCalls && 'dash', energyCalls].filter(name => typeof name === 'string');
     for (const name of all) {
       const seen = (callSeen.get(name) ?? 0) + Math.min(ms, 100);
