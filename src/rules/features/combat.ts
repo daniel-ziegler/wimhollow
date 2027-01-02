@@ -203,22 +203,22 @@ export const WEAPONS = {
     { time: 620, contact: 270, damage: 11, stagger: 17, push: 1.5, pull: 0.5, reach: 1.45, arc: 1, charges: true },
     { time: 860, contact: 385, damage: 17, stagger: 27, push: 7, pull: 0.95, reach: 1.6, arc: 1, charges: true },
   ], special: { time: 520, contact: 250, damage: 12, stagger: 14, push: 2, pull: 0, reach: 4.2, line: 0.45, charges: true, throws: true } },
-  /** Two quick slashes, a breath, two more, and then three whole turns with the shield held out, which carry you forward and hit all around. They follow each other by themselves, and stop in front of whoever is in the way. How it and the Acorn Shield fly with the right click is THROWS in shield.ts, and the next strike waits until they are caught. */
-  silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, pause: 670, moves: [
-    { time: 240, contact: 138, damage: 7, stagger: 8, push: 1.2, pull: 0.15, leads: true },
-    { time: 670, contact: 127, damage: 7, stagger: 8, push: 1.2, pull: 0.15 },
-    { time: 240, contact: 138, damage: 7, stagger: 8, push: 1.2, pull: 0.15, leads: true },
-    { time: 440, contact: 127, damage: 7, stagger: 8, push: 2, pull: 0.15 },
-    { time: 330, contact: 235, damage: 8, stagger: 7, push: 0.4, pull: 0.9, reach: 1.5, arc: Math.PI, charges: true, leads: true },
-    { time: 210, contact: 105, damage: 8, stagger: 7, push: 0.4, pull: 0.9, reach: 1.5, arc: Math.PI, charges: true, leads: true },
-    { time: 640, contact: 105, damage: 12, stagger: 14, push: 3, pull: 0.9, reach: 1.6, arc: Math.PI, charges: true },
+  /** A thump straight ahead with its whole face, two quick slashes with its rim, and then three whole turns with the shield held out, which carry you forward and hit all around. The slashes follow each other by themselves, and so do the turns, which stop in front of whoever is in the way. How it and the Acorn Shield fly with the right click is THROWS in shield.ts, and the next strike waits until they are caught. */
+  silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, moves: [
+    { time: 430, contact: 220, damage: 10, stagger: 14, push: 0.8, pull: 0.6, reach: 1.6, arc: 1, charges: true },
+    { time: 240, contact: 138, damage: 6, stagger: 7, push: 1.2, pull: 0.15, leads: true },
+    { time: 370, contact: 127, damage: 6, stagger: 7, push: 1.6, pull: 0.15 },
+    { time: 330, contact: 235, damage: 6, stagger: 6, push: 0.4, pull: 0.9, reach: 1.5, arc: Math.PI, charges: true, leads: true },
+    { time: 210, contact: 105, damage: 6, stagger: 6, push: 0.4, pull: 0.9, reach: 1.5, arc: Math.PI, charges: true, leads: true },
+    { time: 520, contact: 105, damage: 8.5, stagger: 12, push: 3, pull: 0.9, reach: 1.6, arc: Math.PI, charges: true },
   ], special: { time: 640, contact: 350, damage: 16, stagger: 20, push: 0, pull: 0, reach: 7.5, line: 0.95, charges: true, throws: true } },
-  /** A slash up across, one back down across it, a quick bash through the middle of that cross, and then the whole body turns once with the shield held out, which lets out everything that it has stored (nightglass-shield.ts). The right click sends its ghost ahead, and `then` is the dash to it. */
+  /** A slash up across, one back down across it, a quick bash through the middle of that cross, and then the whole body turns with the shield held out, which hits everyone around and charges it. That goes right on into one huge bash, which carries them to whoever they go for and lets out everything that it has stored (nightglass-shield.ts). The right click sends its ghost ahead, and `then` is the dash to it. */
   nightglass_shield: { reach: 1.5, arc: 1.65, most: 8, hearts: 0, from: 4.2, moves: [
     { time: 400, contact: 190, damage: 9, stagger: 14, push: 1.2, pull: 0.2, charges: true },
     { time: 420, contact: 180, damage: 9, stagger: 14, push: 1.2, pull: 0.2, charges: true },
     { time: 350, contact: 220, damage: 11, stagger: 18, push: 1, pull: 0.85, reach: 1.7, arc: 1, charges: true },
-    { time: 780, contact: 370, damage: 14, stagger: 28, push: 3, pull: 0.45, reach: 2, arc: Math.PI, charges: true },
+    { time: 390, contact: 220, damage: 5, stagger: 10, push: 0.3, pull: 0.4, reach: 2, arc: Math.PI, charges: true, leads: true },
+    { time: 820, contact: 240, damage: 20, stagger: 34, push: 7, pull: 1.5, seeks: 1.4, reach: 2.2, arc: 1.2, charges: true },
   ], special: { time: 340, contact: 130, damage: 6, stagger: 8, push: 0, pull: 0, reach: 9, line: 0.6, charges: true, afar: true }, then: [
     // It hits whoever they pass on the way, at that moment (`RAMS` in nightglass-shield.ts), and nobody by itself.
     { time: 420, contact: 90, damage: 7, stagger: 10, push: 1.5, pull: 0, steps: true, charges: true, afar: true },

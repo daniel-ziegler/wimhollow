@@ -1,7 +1,8 @@
 // The Pandragon: half dragon, half red panda, as big as a house, and very cross that somebody woke it. Everything it does makes things grow.
 // It took the place of the Snufferer, whose id it keeps, because worlds have saved that: `snufferer` in the code is the Pandragon.
 // One health bar. 1: just woken, on four paws. 2, from two thirds of its health: up on its hind legs, both arms raised, to look big. 3, from one third: in bloom, and in the air.
-// Its front is for the tank, its tail for whoever stands behind it, and its sides are safe. Each stage has big attacks on everybody that always go the same way, which people learn.
+// Its front is for the tank, its tail for whoever stands behind it, and its sides are safe. What it does to whoever it is after shows no mark on the ground: its body says it. Only what comes
+// for everybody has one. Each stage has big attacks on everybody that always go the same way, which people learn.
 // From the second stage on it gets hungry now and then: small red pandas run to it with snacks, and each that gets there makes it a good deal healthier. If none does, it sulks, and everybody can hit it.
 // It waits behind the storm doors in the far south (features/late.ts), and in the combat lab (/?test=pandragon).
 import { earlyHarm, LATE_XP, warnEarly } from '../late';
@@ -34,8 +35,10 @@ export const PANDA = {
 
   /** On four paws: one paw, the other, and then its tail whips around behind it, for whoever thought that it is safe there. */
   bats: { lands: [0.75, 1.35, 2.55], steps: [1.3, 1.3, 0], radius: [5.2, 5.2, 8], arc: [1, 1, 1.15], hurts: [40, 40, 58], ends: 0.65 },
-  /** On its hind legs: one paw from high up, the other, and then both together, far out in front. */
-  swipes: { lands: [0.85, 1.55, 3], steps: [1.4, 1.4, 1.6], radius: [5.6, 5.6, 8.6], arc: [1.15, 1.15, 0.42], hurts: [44, 44, 76], ends: 0.9 },
+  /** Low in front and its bottom in the air, it wiggles like a cat, and then it pounces on whoever it is after. */
+  wiggles: { aims: 1.05, flies: 0.42, most: 7, radius: 3, hurts: 60, ends: 0.75 },
+  /** On its hind legs: it claps its paws together, bumps everybody away with its belly, and comes down with both paws, far out in front. */
+  swipes: { lands: [0.85, 1.75, 3.15], steps: [1.2, 2, 1.6], radius: [5.8, 4.9, 8.6], arc: [0.75, 1.3, 0.42], hurts: [44, 44, 76], push: [0.4, 2.2, 2], ends: 0.9 },
   /** In the air: it blows three quick puffs of wind and leaves, through everybody in the way, and then its tail comes all the way around. */
   lunges: { lands: [0.7, 1.15, 1.6, 2.9], long: 9.5, wide: 0.85, spin: 6, hurts: [34, 34, 34, 54], ends: 0.7 },
   /** For how long before each of these it no longer turns. */
@@ -69,10 +72,12 @@ export const PANDA = {
 export const NAP = { from: 1 };
 /** Which big attacks each stage has, in turn. */
 export const BIGS = [['blows', 'sprouts'], ['stomps', 'blows'], ['blooms', 'stomps', 'sprouts']] as const;
-export const HITS = ['bats', 'swipes', 'lunges'] as const, LEAPS = ['rolls', 'flops', 'dives'] as const;
+/** What it does to whoever it is after in each stage, in turn. */
+export const HITS = [['bats', 'wiggles'], ['swipes'], ['lunges']] as const, LEAPS = ['rolls', 'flops', 'dives'] as const;
 const REACH = [4.2, 4.4, 6.5];
 /** The first stage in which it does something. */
 const STAGE_OF: Readonly<Record<string, number>> = { swipes: 2, flops: 2, stomps: 2, hungry: 2, lunges: 3, dives: 3, blooms: 3 };
+const everyHit: ReadonlySet<string> = new Set(HITS.flat());
 const everyBig: ReadonlySet<string> = new Set(BIGS.flat());
 
 export interface Snacker extends Spot { id: number; facing: number; health: number; age: number; foe: Foe }
@@ -95,7 +100,7 @@ export class Pandragon extends Boss {
   /** How many blows of this attack have begun, which way the first goes, and which way around. */
   private begun = 0; private way = 0; private side = 1;
   /** When the next big attack, move and meal come, and how many big ones it did in this stage. */
-  private bigAt = 0; private moveAt = 0; private mealAt = Infinity; private bigs = 0;
+  private bigAt = 0; private moveAt = 0; private mealAt = Infinity; private bigs = 0; private hits = 0;
   /** Where the flowers are that keep people safe. */
   private flowers: Spot[] = [];
   private lands: Spot = { x: 0, z: 0 };
@@ -127,7 +132,7 @@ export class Pandragon extends Boss {
   }
   override dazes() { this.stage = 3; return super.dazes(); }
   protected override hurt(p: Player, damage: number, from: Spot, push: number) {
-    const firm = (HITS as readonly string[]).includes(this.act) ? PANDA.firm : 1;
+    const firm = everyHit.has(this.act) ? PANDA.firm : 1;
     return super.hurt(p, Math.round(damage * firm * earlyHarm(this.adventure, p) * this.of(PANDA.harder) * PANDA.group[Math.min(4, Math.max(1, this.crowd)) - 1]!), from, push);
   }
 
@@ -145,6 +150,7 @@ export class Pandragon extends Boss {
     if (everyBig.has(act)) { this.bigs++; this.bigAt = Infinity; this.side = this.adventure.random() < 0.5 ? -1 : 1; }
     if ((LEAPS as readonly string[]).includes(act)) this.moveAt = this.step + steps(this.of(PANDA.moves.every));
     if (act === 'hungry') { this.mealAt = Infinity; this.eaten = 0; }
+    if (everyHit.has(act)) this.hits++;
     if (act === 'bats' || act === 'swipes') this.bat(act, 0);
     if (act === 'lunges') this.lunge(0);
     if (act === 'blooms') this.flowers = [];
@@ -160,8 +166,9 @@ export class Pandragon extends Boss {
     if (this.step >= this.mealAt) { this.begin('hungry'); return; }
     if (this.step >= this.bigAt) { const all: readonly string[] = BIGS[this.stage - 1]!; this.begin(all[this.bigs % all.length]!); return; }
     if (this.step >= this.moveAt) { this.begin(this.of(LEAPS)); return; }
-    const away = far(this, who);
-    if (away < this.of(REACH)) { this.begin(this.of(HITS)); return; }
+    const away = far(this, who), all: readonly string[] = this.of<readonly string[]>(HITS), next = all[this.hits % all.length]!;
+    // It pounces from further away than it hits.
+    if (away < (next === 'wiggles' ? PANDA.wiggles.most : this.of(REACH))) { this.begin(next); return; }
     this.go(this.toward(who), away > walks.far ? walks.hurries : this.of(walks.speed));
   }
   /** Steps along with a blow, and never through anybody. */
@@ -169,22 +176,22 @@ export class Pandragon extends Boss {
   private bat(act: 'bats' | 'swipes', n: number) {
     const { lands, radius, arc, hurts } = PANDA[act], tail = act === 'bats' && n === 2;
     this.warn({ shape: 'wedge', x: 0, z: 0, way: tail ? Math.PI : 0, radius: radius[n]!, arc: arc[n]! }, lands[n]! - (lands[n - 1] ?? 0), m => {
-      this.hurtIn(m, hurts[n]!, n === 2 ? 2 : 0.4); this.did(tail ? 'tail' : `${act}${n}`, this, 'way' in m ? m.way : this.facing);
+      this.hurtIn(m, hurts[n]!, act === 'swipes' ? PANDA.swipes.push[n]! : n === 2 ? 2 : 0.4); this.did(tail ? 'tail' : `${act}${n}`, this, 'way' in m ? m.way : this.facing);
       if (n < 2) this.bat(act, n + 1);
-    }, { turns: true, swing: true });
+    }, { turns: true, swing: true, shows: false });
   }
   private lunge(n: number) {
     const { lands, long, wide, spin, hurts } = PANDA.lunges, last = n === 3;
     this.warn(last ? { shape: 'spot', x: round(this.x), z: round(this.z), radius: spin } : { shape: 'lane', x: 0, z: 0, way: 0, long, wide }, lands[n]! - (lands[n - 1] ?? 0), m => {
       this.hurtIn(m, hurts[n]!, last ? 2 : 0.4); this.did(last ? 'spins' : 'lunge', this, this.facing);
       if (!last) this.lunge(n + 1);
-    }, { turns: !last, swing: !last, look: last ? '' : 'slash' });
+    }, { turns: !last, swing: !last, shows: false });
   }
   /** Straight at somebody: shows for `aims`, and then it is through. */
   private straight(n: number, { aims, runs, every, long, wide, hurts, push }: { aims: number; runs: number; every: number; long: number; wide: number; hurts: number; push: number }, did: string) {
     if (this.begun === n && this.at(n * every + 0.05)) {
       this.begun++; this.pick(); if (this.target) this.facing = wayTo(this, this.target);
-      this.warn({ shape: 'lane', x: round(this.x), z: round(this.z), way: round(this.facing), long, wide }, aims + runs * 0.45 - 0.05, m => this.hurtIn(m, hurts, push), { look: 'slash' });
+      this.warn({ shape: 'lane', x: round(this.x), z: round(this.z), way: round(this.facing), long, wide }, aims + runs * 0.45 - 0.05, m => this.hurtIn(m, hurts, push), { shows: false });
     }
     if (this.at(n * every + aims)) { this.did(did, this, this.facing); this.fly(ahead(this, this.facing, long - 1), runs, long - 1); }
   }
@@ -261,6 +268,17 @@ export class Pandragon extends Boss {
         // Its tail goes where its back is, and that stays where it was.
         if (next >= 0 && !last) { if (left > still) this.look(0.2); if (act !== 'lunges') this.stepIn(left, (act === 'bats' ? bats : swipes).steps[next]!); }
         if (now >= (act === 'lunges' ? lunges : act === 'bats' ? bats : swipes).lands.at(-1)! + ends) this.done();
+        break;
+      }
+      case 'wiggles': {
+        const { aims, flies, most, radius, hurts, ends } = PANDA.wiggles;
+        if (now < aims - still) this.look(0.2);
+        if (this.at(aims)) {
+          // Its paws come down where somebody stood, and it a little before that.
+          const gap = this.target ? Math.min(most, far(this, this.target)) : 3, to = this.fly(ahead(this, this.facing, Math.max(0, gap - 1.7)), flies, most), at = ahead(to, this.facing, 1.7);
+          this.did('springs'); this.warn({ shape: 'spot', x: round(at.x), z: round(at.z), radius }, flies, m => { this.hurtIn(m, hurts, 0.8); this.did('pounced', m, this.facing); }, { swing: true, shows: false });
+        }
+        if (now >= aims + flies + ends) this.done();
         break;
       }
       case 'rolls': case 'dives': {

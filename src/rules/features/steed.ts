@@ -4,7 +4,7 @@ import type { Adventure } from '../adventure';
 import { STEP_MS } from '../config';
 import { far, round } from '../numbers';
 import { cleanName } from '../names';
-import { crosses, overPond, passable, stands, STEED_FAST, STEED_PRICE } from '../steed';
+import { CORNERS, crosses, overPond, passable, stands, STEED_FAST, STEED_PRICE } from '../steed';
 import { mountFrom } from '../professions';
 import type { Player } from '../world';
 import { isDown } from './combat';
@@ -43,6 +43,23 @@ export function giveSteed(adventure: Adventure, player: Player, bought = false) 
 /** Any place at all: the mountain lies beyond the top and left edge of the map, below 0. Whether someone can be there is for `passable`. */
 const isPlace = (x: unknown, z: unknown): x is number => typeof x === 'number' && typeof z === 'number' && Number.isFinite(x) && Number.isFinite(z);
 
+/** The way that they came since the last message: by the places where something was in between, so that a narrow gap counts that `crosses` would miss. Anything else sent there is no way at all. */
+function cornersOf(by: unknown) {
+  if (by === undefined) return [];
+  if (!Array.isArray(by) || by.length > CORNERS) return null;
+  const all: { x: number; z: number }[] = [];
+  for (const at of by) { if (!Array.isArray(at) || !isPlace(at[0], at[1])) return null; all.push({ x: at[0], z: at[1] as number }); }
+  return all;
+}
+/** Whether they can have ridden there, and no farther than `most`. */
+function came(land: Adventure['land'], from: { x: number; z: number }, by: unknown, to: { x: number; z: number }, most: number) {
+  const corners = cornersOf(by); if (!corners) return false;
+  const all = [...corners, to]; let was = from, long = 0;
+  for (const at of all) { long += far(was, at); was = at; }
+  was = from;
+  return long <= most && all.every(at => { const goes = passable(land, at.x, at.z) && crosses(land, was, at); was = at; return goes; });
+}
+
 /** On foot from here on. A bridge and the rim of a cliff are no places to put something, so `moveTo` would take them away from there. */
 const getOff = (adventure: Adventure, player: Player, x: number, z: number) => { rides.delete(player); if (stands(adventure.land, x, z)) adventure.carry(player, x, z, player.facing); else adventure.moveTo(player, x, z); };
 
@@ -73,8 +90,8 @@ export const steed: Feature = {
     const riders = ridersOf(adventure), now = riders.join();
     if (now !== (told.get(adventure) ?? '')) { told.set(adventure, now); adventure.news('steed', { riders } satisfies SteedNews); }
   },
-  /** { buy }: at the stump. { name }: what they call theirs from now on. { x, z, way }: they ride and are there. lands: they leap down to there, which takes them so many seconds. off: they get off there. */
-  ask(adventure, player, { buy, name, x, z, way, off, lands }) {
+  /** { buy }: at the stump. { name }: what they call theirs from now on. { x, z, way }: they ride and are there. by: the corners that they went around on the way, as [x, z]. lands: they leap down to there, which takes them so many seconds. off: they get off there. */
+  ask(adventure, player, { buy, name, x, z, way, off, lands, by }) {
     const { land } = adventure;
     if (buy === true) {
       if (!ownsSteed(adventure, player) && !isDown(adventure, player) && besideSpirit(adventure, player) && adventure.take(player, STEED_PRICE)) giveSteed(adventure, player, true);
@@ -92,7 +109,7 @@ export const steed: Feature = {
     if (ride?.late && adventure.now < ride.late && far(ride, to) > most) return;
     // It comes up beside whoever stands right at a wall or a tree, but not behind that.
     // No jumping ahead, no place where it couldn't stand, and through no wall.
-    if (far(from, to) > most || !passable(land, to.x, to.z) || !(ride ? crosses(land, from, to) : land.reaches(from, to))) {
+    if (far(from, to) > most || !passable(land, to.x, to.z) || !(ride ? came(land, from, by, to, most) : land.reaches(from, to))) {
       // Their browser moved them by itself, so it has to hear where they are. Otherwise they would jump there only at their next step.
       if (ride) getOff(adventure, player, player.x, player.z); else adventure.carry(player, player.x, player.z, player.facing);
       adventure.news('steed', { back: true } satisfies SteedNews, player);
