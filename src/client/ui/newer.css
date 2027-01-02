@@ -77,7 +77,7 @@ body { --down: max(0px, var(--newer, 0px) - 2.75rem); }
   .to-try-open :is(#side, .feel-strip, #write-note) { display: none; }
   #newer .list { --wide: min(24rem, calc(100vw - 1.6rem)); top: calc(max(.5rem, env(safe-area-inset-top)) + var(--newer, 0px) + .4rem); max-height: none; bottom: 11.5rem; z-index: 12; }
 }
-@media (max-width: 1350px) { #newer .hide span { display: none; } #newer .hide kbd { margin: 0; } }
+@media (max-width: 1350px) { #newer .hide span { display: none; } #newer .hide kbd { margin: 0; } #newer .bar > p:not(.says, .newly) { flex-basis: 8rem; } }
 :where(.by-touch) { #newer .hide { display: none; } }
 /* A phone on its side: the fight's strip stands at the top there, so below the bar. */
 @media (max-height: 500px) { #newer .list { bottom: 7rem; } .trying-feel .feel-strip { top: calc(var(--newer, 0px) + 1rem); left: calc(50% - .1rem); } }
