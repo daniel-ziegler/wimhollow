@@ -64,7 +64,8 @@ import { ADVENTURES, WORLDS, type WorldName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
 import type { NewWorld } from '../server/new-world';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
-import { respot } from '../rules/features/patchwork';
+import { replace, respot } from '../rules/features/patchwork';
+import { isPlacesOn } from '../rules/patch-places';
 import { isSpotsOn } from '../rules/patch-spots';
 import { askedOf, beLevel, fightBetween, isWay, keepTryingBetween, layWay, prepareBetween } from '../rules/features/between-try';
 import { endToad, hitToad, nearlyBeaten, toadOf, wakeToad } from '../rules/features/toad';
@@ -405,6 +406,7 @@ export class Alone {
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && 'between' in m.ask) { const asked = askedOf(m.ask.between); if (this.adventure && this.helpers && asked) { this.helpers.set(asked.tank && asked.fight ? 1 : 0); fightBetween(this.adventure, you, asked); } }
         else if (CHECKS_SPEED && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.fighters === 'number') this.fighters(m.ask.fighters);
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = m.ask.fights !== true; this.helpers.runs = m.ask.runs === true; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && isPlacesOn(m.ask.places)) { if (this.adventure) replace(this.adventure, you, m.ask.places); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && isSpotsOn(m.ask.spots)) { if (this.adventure) respot(this.adventure, you, m.ask.spots); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'feel' in m.ask) { const feel = feelOf(m.ask.feel); if (this.adventure && feel) wearFeel(this.adventure, you, feel, Array.isArray(m.ask.bare) ? m.ask.bare.filter(isWearSlot) : []); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only, crowd.half); }
