@@ -18,6 +18,8 @@ import './first-role.css';
 const STAYS = 0.9, TURN = 1.5, GOES = 0.4;
 /** How far they look to each side, in radians, and which way they stand, so that what they hold shows. */
 const LOOKS = 0.16, STANDS: Record<Role, number> = { protector: 0.6, supporter: -0.75, fighter: 0.3 }, ASIDE: Record<Role, number> = { protector: 0, supporter: 0.4, fighter: 0 };
+/** How many tiles of height each picture shows: a staff needs more. */
+const TALL: Record<Role, number> = { protector: 1.92, supporter: 2.15, fighter: 1.92 };
 const GLOW: Record<Role, string> = { protector: '#e9b872', supporter: '#a9d77c', fighter: '#f0a08c' };
 const posed = (role: Role): Posed => `as-${role}`;
 
@@ -117,7 +119,7 @@ export const firstRole: StartScreen = app => {
         const t = Math.min(1, (age - (spun[role] ?? -9)) / TURN), round = t < 1 ? t * t * (3 - 2 * t) * Math.PI * 2 : 0;
         return [posed(role), { turn: STANDS[role] + Math.sin(age * 0.7 + i * 1.4) * LOOKS + round, holds: itemOf(role), aside: ASIDE[role] }];
       })), seconds);
-      for (const role of ROLE_IDS) s.draw(posed(role), all.querySelector(`[data-role=${role}] canvas`)!);
+      for (const role of ROLE_IDS) { const canvas = all.querySelector<HTMLCanvasElement>(`[data-role=${role}] canvas`)!; s.draw(posed(role), canvas, canvas.clientWidth, canvas.clientHeight, TALL[role]); }
     },
   };
 };
