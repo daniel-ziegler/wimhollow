@@ -219,8 +219,8 @@ it.each([['divided-13', 'divided-16'], ['camped-10', 'camped-35']] as const)('a 
   expect(fresh.filter(({ x, z }, i) => { const t = things.find(t => t.id === 90_001 + i); return t?.x !== x || t.z !== z || !land.isFree(x, z); })).toEqual([]);
 }, 120_000);
 it('takes a camp along that stands elsewhere now, and leaves what people built where it goes and where it was', () => {
-  expect(goesOn('camped-20', WORLDS.divided)).toBe(WORLDS.divided);
-  const old = LANDS['camped-20'](), was = old.camps!.find(s => s.id === 'quiet')!, is = CAMP_SITES.find(s => s.id === 'quiet')!, first = { wild: new WildSave(db, 'camped-20'), save: new Save(db), adventure: new AdventureSave(db) };
+  for (const from of ['camped-10', 'camped-12', 'camped-20', 'camped-23', 'camped-32', 'camped-34'] as const) expect(goesOn(from, WORLDS.divided)).toBe(WORLDS.divided);
+  const old = LANDS['camped-34'](), was = old.camps!.find(s => s.id === 'quiet')!, is = CAMP_SITES.find(s => s.id === 'quiet')!, first = { wild: new WildSave(db, 'camped-34'), save: new Save(db), adventure: new AdventureSave(db) };
   const begun = new Room(old, first.save, () => now, first.wild, { save: first.adventure, testing: true, gear: true, intro: true, random: () => 0.5 }), ofCamp = (things: readonly Thing[], id: string) => things.filter(t => t.state.camp === id);
   expect(begun).toBeDefined();
   const before = first.adventure.load().things, stood = ofCamp(before, 'quiet');
@@ -240,7 +240,7 @@ it('takes a camp along that stands elsewhere now, and leaves what people built w
   // The other camps stay as they were.
   expect(ofCamp(after, 'beds')).toEqual(ofCamp(before, 'beds'));
 }, 120_000);
-it.each([['divided-14', 'divided-16'], ['camped-20', 'camped-35']] as const)('a base on %s where the Boulder Brook now comes in from the sea goes beside it in one piece', (from, to) => {
+it.each([['divided-14', 'divided-16'], ['camped-20', 'camped-35'], ['camped-34', 'camped-35']] as const)('a base on %s where the Boulder Brook now comes in from the sea goes beside it in one piece', (from, to) => {
   new WildSave(db, from); new Save(db); const before = new AdventureSave(db), put = (id: number, kind: ThingKind, x: number, z: number, state: ThingState = {}) => before.thing({ id, kind, x, z, state });
   put(90_001, 'floor', 337.5, 672.5); put(90_002, 'wall', 337, 672.5, { turn: 1 }); put(90_003, 'storage_chest', 338.5, 673.5); put(90_004, 'floor', 480.5, 90.5);
   const next = start(goesOn(from, WORLDS.divided)), { things } = next.adventure.load(), at = (id: number) => things.find(t => t.id === id)!, map = LANDS[to](), by = { x: at(90_001).x - 337.5, z: at(90_001).z - 672.5 };

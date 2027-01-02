@@ -1,5 +1,5 @@
 // The grumpy old spirit on its stump. The mushroom cook, an old friend, sends people there with a bowl of soup once they have solved its riddle. They wake it, it is angry, it drinks, and then it shows them what it sells:
-// the Spirit Mount (steed.ts) and the maps that lead to weapons (weapon-maps.ts). Becca asked for all of that. Everyone does it themselves, like the cook's riddle.
+// the Homeward Button (trader.ts) for whoever has built a home, and the maps that lead to weapons (weapon-maps.ts). Becca asked for all of that. Everyone does it themselves, like the cook's riddle.
 // The soup is no item, so nobody can eat or lose it on the way.
 import { stand } from './cook';
 import { isDown } from './combat';

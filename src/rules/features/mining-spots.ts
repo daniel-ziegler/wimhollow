@@ -65,7 +65,7 @@ export function rockSpots(land: Land, closed: Parameters<typeof open>[1], hides:
     return all;
   });
   const [rose, night] = (['rose_quartz', 'nightglass'] as const).map((ore, i) => { const all = share(land, dusky, DEEP[ore], 841 + i, clear, 60); taken.push(...all); return all; });
-  const early = wild ? share(land, [...spots, ...dusky].filter(s => wild.path(s.x, s.z) < BY_PATH), EARLY_SILVER, 851, clear, 60) : [];
+  const early = wild ? share(land, [...spots, ...dusky].filter(s => wild.path(s.x, s.z) < BY_PATH), EARLY_SILVER, 851, clear, 60).map(s => asideOf(land, s, ROCK_WIDE)) : [];
   const silver = (land.map.mountain === 'climb' ? climbSpots('dawnsilver').map(s => asideOf(land, s, ROCK_WIDE)) : land.map.mountain ? SILVER.map(([u, v]) => fromMountain(u, v)) : []).filter(s => roomAround(land, s) && !closed.some(c => far(c, s) < c.radius + 1));
   return { stone: found[0]!, amber: found[1]!, dawnsilver: [...silver, ...early], rose_quartz: rose!, nightglass: night!, early };
 }

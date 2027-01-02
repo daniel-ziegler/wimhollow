@@ -211,7 +211,7 @@ const WILD_IN: Record<WildKind, 'forest' | 'hollow' | 'mountain'> = {
 /** What lies on the ground, as in LYING in rules/features/gathering.ts, and what only comes once. */
 const LIES: { readonly [I in ItemId]?: Source } = {
   gem_seed: { from: 'forest' }, branch: { from: 'forest' }, stone: { from: 'water' }, glowcap: { from: 'hollow' }, golden_acorn: { from: 'forest', rarity: 'rare' }, reed: { from: 'water' }, brook_flax: { from: 'brook' }, moon_moss: { from: 'hollow' }, edelweiss: { from: 'mountain' }, cloud_wool: { from: 'mountain' },
-  starlit_fruit: { from: 'planters', rarity: 'rare' }, heirloom_seed: { from: 'planters', rarity: 'epic' }, recipe_book: { from: 'cook' }, homeward_button: { from: 'trader' }, spirit_whistle: { from: 'stump' }, deeper_backpack: { from: 'trader' }, flax_backpack: { from: 'trader' }, amber_backpack: { from: 'trader', rarity: 'rare' }, golden_backpack: { from: 'trader', rarity: 'epic' }, moon_piece: { from: 'trader' },
+  starlit_fruit: { from: 'planters', rarity: 'rare' }, heirloom_seed: { from: 'planters', rarity: 'epic' }, recipe_book: { from: 'cook' }, homeward_button: { from: 'stump' }, spirit_whistle: { from: 'trader' }, deeper_backpack: { from: 'trader' }, flax_backpack: { from: 'trader' }, amber_backpack: { from: 'trader', rarity: 'rare' }, golden_backpack: { from: 'trader', rarity: 'epic' }, moon_piece: { from: 'trader' },
 };
 type Boss = GiantId;
 const bossName = (boss: Boss) => GIANT_NAMES[boss].replace(/^The /, 'the ');

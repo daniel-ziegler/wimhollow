@@ -8,6 +8,7 @@ import { hands } from '../../hands';
 import { moments } from '../moments';
 import { picture } from '../pictures';
 import { WHOLE } from './map-whole';
+import { hasSpirit, SPIRIT_NAME } from '../../../rules/stump-spirit';
 import type { StartScreen } from './screen';
 import './homeward.css';
 
@@ -34,12 +35,12 @@ export const homeward: StartScreen = app => {
     const { picking } = HOME, press = hands.touch ? 'Tap' : 'Click';
     if (!picking) return;
     const { why, at } = picking, price = why === 'moves' ? `<span class="price">${listItems(MOVES).map(([item, many]) => `<i title="${itemInfo(item).name}">${picture(item, false, true)}${many}</i>`).join('')}</span>` : '';
-    card.innerHTML = at ? `<div><h3>Make this your home?</h3><p>${why === 'moves' ? 'Ondalo wants this for it:' : 'You choose once. Moving it later costs something.'}</p></div>${price}<button type="button" data-yes>Yes</button>`
+    card.innerHTML = at ? `<div><h3>Make this your home?</h3><p>${why === 'moves' ? `${hasSpirit(game.land.map) ? SPIRIT_NAME : 'Ondalo'} wants this for it:` : 'You choose once. Moving it later costs something.'}</p></div>${price}<button type="button" data-yes>Yes</button>`
       : `<div><h3>Choose your home</h3><p class="${no ? 'no' : ''}">${no ? `${UNFIT[no]} Try another place.` : `${press} where the Homeward Button should take you.`}</p></div>${why === 'button' ? '<button type="button" data-falls>Not now, go to the waterfall</button>' : ''}`;
   }
   HOME.begin = (why: Why) => { HOME.picking = { why, at: null }; document.body.classList.add('picking-home'); say(); HOME.map(true); document.getElementById('map')?.append(card); };
   HOME.tries = at => { app.ask('homeward', { tries: { x: at.x, z: at.z }, all: WHOLE }); };
-  HOME.over = () => { if (!HOME.picking) return; const { why } = HOME.picking; HOME.picking = null; document.body.classList.remove('picking-home'); card.remove(); if (HOME.isNew || (why !== 'moves' && HOME.at)) moments.got('homeward_button', hands.touch ? 'Tap it to go home' : 'Press H to go home'); HOME.isNew = false; HOME.ended(); };
+  HOME.over = () => { if (!HOME.picking) return; const { why } = HOME.picking; HOME.picking = null; document.body.classList.remove('picking-home'); card.remove(); if (HOME.isNew || (why !== 'moves' && HOME.at)) moments.got('homeward_button', hands.touch ? 'Tap it to go home' : 'Press H to go home'); HOME.isNew = false; for (const end of HOME.ended) end(); };
   HOME.shines = () => { button.classList.remove('landed'); void button.offsetWidth; button.classList.add('landed'); };
   button.addEventListener('animationend', e => { if (e.target === button) button.classList.remove('landed'); });
   card.addEventListener('click', e => {
@@ -65,7 +66,7 @@ export const homeward: StartScreen = app => {
     changed: show,
     news(news) {
       const { who, goes, stopped, home, fight: now, place, new: chosen, tried } = news as HomewardNews;
-      if (place !== undefined) { HOME.at = place; HOME.heard(); }
+      if (place !== undefined) { HOME.at = place; for (const hear of HOME.heard) hear(); }
       if (chosen && HOME.picking) { const { why } = HOME.picking; HOME.map(false); app.say(why === 'moves' ? 'Your home has moved.' : 'This is your home now.'); if (why === 'moves') HOME.shines(); }
       if (tried && HOME.picking) { HOME.picking.at = typeof tried === 'string' ? null : tried; say(typeof tried === 'string' ? tried : undefined); }
       if (place !== undefined && now === undefined || tried) return;

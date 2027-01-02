@@ -30,8 +30,8 @@ export const SMALL_RUINS: readonly SmallRuin[] = [
 ];
 
 const NONE: readonly SmallRuin[] = [];
-/** How far three of them went since they were picked, in tiles: they stood on a path or right at its edge. */
-const ASIDE: { readonly [id: string]: readonly [x: number, z: number] } = { shelves: [1.5, -11], giants: [8.5, 1], hollow: [5, 3.5] };
+/** How far four of them went since they were picked, in tiles: they stood on a path or right at its edge. */
+const ASIDE: { readonly [id: string]: readonly [x: number, z: number] } = { shelves: [1.5, -11], giants: [8.5, 1], hollow: [5, 3.5], firs: [-3.7, 3.3] };
 /** Where they were picked, for `divided-7`. Only for making land: what grows there left room around these places, so it must not change. Everybody else asks `smallRuinsOn`. */
 export const ruinsAsPicked = (map: WorldMap): readonly SmallRuin[] => (map.divided && map.beachGate && map.mountain === 'climb' ? map.moved ? SMALL_RUINS.map(r => nowAt(map, r)) : SMALL_RUINS : NONE);
 /** The small ruins of a land, where they stand. */

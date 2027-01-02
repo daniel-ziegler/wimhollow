@@ -234,15 +234,15 @@ type PathFar = (x: number, z: number) => number;
 /** So much of a path stays free to each side of its middle, and so far something goes for it at most. */
 const PATH_FREE = 1, ASIDE = 3.5;
 /** So much room stays around whoever blows the great horn. */
-const BLOWS = 1.5;
+const BLOWS = 1;
 /** So much further it goes to stay on the camp's side of the path. */
 const INWARD = 1.5;
 const WAYS_ASIDE: readonly Point[] = [[1, 0], [0.924, 0.383], [0.707, 0.707], [0.383, 0.924], [0, 1], [-0.383, 0.924], [-0.707, 0.707], [-0.924, 0.383], [-1, 0], [-0.924, -0.383], [-0.707, -0.707], [-0.383, -0.924], [0, -1], [0.383, -0.924], [0.707, -0.707], [0.924, -0.383]];
 /** The same just beside a path that it would stand on: as close as it can, and inside of the camp if it can. */
-function besidePath(site: CampSite, s: Scenery, path: PathFar): Scenery {
+function besidePath(site: CampSite, s: Scenery, path: PathFar, room = BLOWS): Scenery {
   const around = (at: Scenery) => (at.shape === undefined ? [{ x: at.x, z: at.z, radius: at.radius }] : greatSolids(at, at.shape));
   const horn = onSite(site, site.horn), blower = { x: horn.x + 0.67, z: horn.z + 0.74 };
-  const free = (at: Scenery) => around(at).every(({ x, z, radius }) => length(x - blower.x, z - blower.z) - radius >= BLOWS && path(x, z) - radius >= PATH_FREE && nearWay(site, localTo(site, x, z)) - radius >= PATH_FREE);
+  const free = (at: Scenery) => around(at).every(({ x, z, radius }) => length(x - blower.x, z - blower.z) - radius >= room && path(x, z) - radius >= PATH_FREE && nearWay(site, localTo(site, x, z)) - radius >= PATH_FREE);
   // Only what is too close to a path that passes by, not what was put close to the camp's own way.
   if (around(s).every(({ x, z, radius }) => path(x, z) - radius >= PATH_FREE)) return s;
   const was = inCamp(site, s.x, s.z);
@@ -254,7 +254,8 @@ function besidePath(site: CampSite, s: Scenery, path: PathFar): Scenery {
     if (inCamp(site, best.x, best.z) >= was) return best;
     if (!outside) { outside = best; upTo = Math.min(ASIDE, far + INWARD); }
   }
-  return outside ?? s;
+  // A path counts for more than the room around the horn.
+  return outside ?? (room ? besidePath(site, s, path, 0) : s);
 }
 function lay(site: CampSite, n: number, path?: PathFar): Laid {
   const { ground, rims = [], highs, stands, greats = [], boards = [], begins, rocky } = GROUNDS[site.id], drops: Drop[] = [], faces: Solid[] = [];
