@@ -1,6 +1,7 @@
 // "New recipe!" came up over the cooking station and couldn't be clicked away, because the open window had switched it off with everything else.
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { listed } from '../src/client/ui/states';
 import { switchOff } from '../src/client/ui/over-windows';
 
 const element = (id: string) => ({ id, inert: false }) as unknown as HTMLElement;
@@ -30,4 +31,8 @@ it('hides nothing because of what is left in a closed window', () => {
     }
   }
   expect(wrong).toEqual([]);
+});
+// A list such as `:has(#goals.clear, #boss-bar:not([hidden]))` was looked up as one id, so the rule never came true in the built page, and messages lay over the fight with a boss.
+it('takes the lists in :has apart, but not those in brackets', () => {
+  expect(listed('#goals.clear, #boss-bar:not([hidden], .off)')).toEqual(['#goals.clear', '#boss-bar:not([hidden], .off)']);
 });

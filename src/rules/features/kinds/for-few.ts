@@ -10,10 +10,13 @@ import { REMADE } from './remade';
 /** health, harm: so much of both is left. most: how many of them attack the same person at once. */
 export interface Fit { readonly health: number; readonly harm: number; readonly most: number }
 /** home: camps and packs all over the land. strong: strongholds and those who guard a puzzle, which stay clearly harder. small: camps with ground of their own that are for one or two, or one to three, or go easy on somebody alone by themselves. camp: for two or more. large: for three or four. fewer: the same, but fewer come for one or two already (`cameFor`), which was tuned for two, so only somebody alone gets more. */
-export type Place = 'home' | 'strong' | 'small' | 'camp' | 'large' | 'fewer';
+export type Place = 'home' | 'strong' | 'hollow' | 'strongHollow' | 'small' | 'camp' | 'large' | 'fewer';
 export const FITS: { readonly [P in Place]: { 1: Fit; 2?: Fit } } = {
   home: { 1: { health: 0.8, harm: 0.75, most: 1 } },
   strong: { 1: { health: 0.45, harm: 0.45, most: 1 }, 2: { health: 0.7, harm: 0.65, most: 2 } },
+  /** The same two in the Mushroom Hollow, where people come for the Wartlock with their first weapons. */
+  hollow: { 1: { health: 0.6, harm: 0.4, most: 1 }, 2: { health: 0.8, harm: 0.6, most: 2 } },
+  strongHollow: { 1: { health: 0.25, harm: 0.25, most: 1 }, 2: { health: 0.42, harm: 0.4, most: 2 } },
   small: { 1: { health: 0.85, harm: 0.75, most: 1 } },
   camp: { 1: { health: 0.55, harm: 0.55, most: 1 }, 2: { health: 0.85, harm: 0.75, most: 2 } },
   large: { 1: { health: 0.42, harm: 0.42, most: 1 }, 2: { health: 0.65, harm: 0.6, most: 2 } },
@@ -25,6 +28,8 @@ const WITHOUT: { readonly [who in 'none' | 'one' | 'both']: { readonly 3: Fit; r
   one: { 3: { health: 0.9, harm: 0.8, most: 2 }, 4: { health: 1, harm: 0.85, most: 2 } },
   both: { 3: { health: 0.8, harm: 0.85, most: 2 } },
 };
+/** A stronghold in the Mushroom Hollow for three or more. Four people lost nearly every fight there with their first weapons. */
+export const HOLLOW_GROUP: Fit = { health: 0.7, harm: 0.6, most: 2 };
 /** helpers: whether somebody with a shield is there, and somebody with a weapon that heals friends, 0 to 2. */
 export const fitWithout = (people: number, helpers: number): Fit | undefined => WITHOUT[helpers > 1 ? 'both' : helpers ? 'one' : 'none'][people > 3 ? 4 : 3];
 /** At most so many live in a usual home for somebody alone, and in a stronghold for one and for two: the first ones of it, so its leader is always there. */

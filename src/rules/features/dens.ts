@@ -21,12 +21,13 @@ import { roomAt } from './kinds/roomy';
 import { manyIn } from './difficulty';
 import { eased } from './kinds/harder';
 import { LASTING, lastsAt } from './kinds/lasting';
-import { fitTo, MOST_FOR, peopleIn } from './kinds/for-few';
+import { fitTo, HOLLOW_GROUP, MOST_FOR, peopleIn } from './kinds/for-few';
 import { CAMPS, campSize, crewFor, evenOut } from './camps';
 import { BIG_ROOM, bigOf, homesUp, HUNT_BACK, HUNTS, strongholdAt, type Big, type Hunt } from './hunts';
 import { isOnHerWay } from '../mender';
 import { BEATEN_RARE, QUESTS, RARE, RARE_KINDS, RARES, tierAt, turnOf, type RareKind } from './rares';
 import { mistAt } from './mist';
+import { levelThere } from '../hard-places';
 import { LIVES, peakAt, PEAKS, placeOf } from './area-mix';
 import { dangerOf, ranksFor } from './tier-spread';
 import { nextNight } from '../daytime';
@@ -462,9 +463,11 @@ export class Dens {
   /** Someone of this home comes, as strong as is right for how many people are in the world now. */
   private lives(den: Den, at: Spot, kind: ImpKind, rolled = 0): Imp | null {
     const imp = this.born(den, at, kind, rolled);
-    if (imp && this.fits(den)) fitTo(imp, this.strong(den) ? 'strong' : 'home', peopleIn(this.adventure));
+    if (imp && this.fits(den)) { const strong = this.strong(den), early = this.isEarly(den); fitTo(imp, early ? (strong ? 'strongHollow' : 'hollow') : strong ? 'strong' : 'home', peopleIn(this.adventure), true, early && strong ? HOLLOW_GROUP : undefined); }
     return imp;
   }
+  /** Whether people come to it before the Wartlock, with their first weapons: the Mushroom Hollow on land where areas have levels. */
+  private isEarly(den: Den): boolean { return den.inHollow && (levelThere(this.adventure.land, den.x, den.z) ?? Infinity) <= 3; }
   /** Whether it is easier for somebody alone. Not the first imps and those near the start, which are easy enough, and not the rare ones, which live alone. */
   private fits(den: Den): boolean { return this.adventure.gear && den !== this.first && !den.start && !den.rare && !isIntro(this.adventure); }
   /** Someone of this home comes, who lasts as long as they do there. The very first imps and those near the start never last longer, and the ones in the two homes near the start also don't have what harder.ts adds, so that thistle tufts are quick to get. */
