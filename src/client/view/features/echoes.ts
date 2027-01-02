@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { EchoNews } from '../../../rules/features/echoes';
 import { ECHO } from '../../../rules/features/echoes';
 import { CLONE, cloneBlow, cloneReach, shoots } from '../../../rules/features/bosses/clones';
-import { isWeapon, kinOf, WEAPONS, type WeaponName } from '../../../rules/features/combat';
+import { isWeapon, kinOf, moveIn, WEAPONS, type WeaponName } from '../../../rules/features/combat';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import { kindOf } from '../../../rules/features/kinds';
 import { fightOf } from '../../fight';
@@ -192,12 +192,12 @@ function live(game: Game): Scene {
       let f = figures.get(who); if (!f) figures.set(who, f = { mesh: meshFor(), idle: soloOf(weapon, 0), swing: null, next: null, solo: null, way: sent.dir, faces: sent.dir, pose: null, from: null, at: now, eases: false, struck: true, trail: [{}, {}] });
       const { mesh } = f, { x, z } = whereIs(sent, now), big = fight.bigOf(who), theirs = fight.swings.get(who);
       // It does what they did a moment ago, so the next of their swings waits until then.
-      if (theirs && theirs.weapon === weapon && theirs.move < length && theirs !== f.swing) f.next = theirs;
+      if (theirs && theirs.weapon === weapon && theirs.move !== length && theirs !== f.swing) f.next = theirs;
       const starts = f.next && now - COPIES.late >= f.next.at, over = f.swing && !fight.busy(who, now) && msOf(f.swing, now - COPIES.late) > DANCE.rests[f.swing.move]! + 60;
       if (starts) {
         const goesOn = f.swing && f.next!.move === f.swing.move + 1; f.swing = f.next; f.next = null; f.solo = soloOf(weapon, f.swing!.move); f.struck = false; f.trail = [{}, {}];
         if (!goesOn) { f.from = f.pose; f.at = now; }
-        const near = facesFrom({ x, z }, ((WEAPONS[weapon].moves[f.swing!.move] as { reach?: number }).reach ?? reach) * big, [...fight.imps.values()].filter(i => i.state !== 'dead'), i => kindOf(i).target), { boss } = fight, foe = near ?? (boss && Math.hypot(boss.x - x, boss.z - z) - boss.radius < reach * big + COPIES.sees ? boss : null);
+        const near = facesFrom({ x, z }, (moveIn(weapon, f.swing!.move).reach ?? reach) * big, [...fight.imps.values()].filter(i => i.state !== 'dead'), i => kindOf(i).target), { boss } = fight, foe = near ?? (boss && Math.hypot(boss.x - x, boss.z - z) - boss.radius < reach * big + COPIES.sees ? boss : null);
         f.faces = wayFrom({ x, z }, f.swing!.points, foe, f.swing!.dir);
       } else if (over) { f.swing = null; f.solo = null; f.from = f.pose; f.at = now; }
       // It comes on guard. Once it is there it stands at ease until it strikes, and again after that.

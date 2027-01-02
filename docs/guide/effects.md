@@ -114,7 +114,7 @@ Almost nothing. With four people and their elements, enemies were covered in eff
 | Pieces that fly off | Only from your own blows, and half as many |
 | Health, warnings of attacks, who it is after, your own mark, the healer's signs | Stay |
 | A stun | One sign for all of them, the small stars. Lightning had its own before |
-| Signs of elements over the head | One at most: the fullest element that your own weapon is made of, for three seconds after your hit |
+| Signs of elements over the head | One at most: the fullest element that anything of yours puts there (weapon, boots, a patch), for three seconds after your hit |
 | Elements on the body | Only that same one, only once it is full, and half as much |
 | The burst of full Lightning, the light of Radiance, a Finisher that uses stacks, the shadow's blow, and a clone's at a third of its size | Only your own, and smaller. Radiance lights up around one enemy of a crowd |
 | Health that an element gives back | One strand, and from friends only if it comes to you |

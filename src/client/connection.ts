@@ -114,16 +114,21 @@ export class Connection {
     this.lastHeard = performance.now(); this.openedAt = null; this.inside = false;
     const at = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`, socket = this.key !== null ? new WebSocket(`${at}/api/together`, [KNOCKS, this.key]) : new WebSocket(`${at}/api/world?${this.friends ? `friends=${this.friends.id}` : `name=${this.world}`}`);
     this.socket = socket;
-    socket.onopen = () => { this.lastHeard = this.openedAt = performance.now(); const at = this.at(); const hello: ClientMessage = { t: 'hello', name: this.name, ...(at && { at: { x: at.x, z: at.z } }) };
+    socket.onopen = () => { this.lastHeard = this.openedAt = performance.now(); const at = this.at(); const hello = { t: 'hello', name: this.name, ...(at && { at: { x: at.x, z: at.z } }), packs: 1 } as Extract<ClientMessage, { t: 'hello' }>;
       // In what is said and not in the address, because addresses are written down in many places.
       this.send(this.friends ? { ...hello, secret: this.friends.secret } as ClientMessage : hello); };
     socket.onmessage = event => {
       if (this.socket !== socket) return;
       this.lastHeard = performance.now();
-      const message = JSON.parse(event.data) as ServerMessage;
-      if (message.t === 'safe') { this.safe?.(); return; }
-      if (message.t === 'welcome') { this.inside = true; this.failures = 0; this.drops.back(); }
-      this.events.message(message);
+      const said = JSON.parse(event.data) as ServerMessage | ServerMessage[];
+      // What the world said at one moment comes together (server/packs.ts).
+      for (const message of Array.isArray(said) ? said : [said]) {
+        if (this.socket !== socket) return;
+        if (message.t === 'safe') { this.safe?.(); continue; }
+        if (message.t === 'welcome') { this.inside = true; this.failures = 0; this.drops.back(); }
+        // One that fails doesn't take those after it along.
+        try { this.events.message(message); } catch (error) { reportError(error); }
+      }
     };
     socket.onclose = event => {
       if (this.socket !== socket) return;
