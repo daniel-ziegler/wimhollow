@@ -61,12 +61,15 @@ const SAME = /* glsl */`uniform float uGone, uFloor; float grain(vec3 p) { vec3 
 #define H(a) fract(sin(dot(i + a, vec3(127.1, 311.7, 74.7)))*43758.5453)
   return mix(mix(mix(H(vec3(0,0,0)), H(vec3(1,0,0)), f.x), mix(H(vec3(0,1,0)), H(vec3(1,1,0)), f.x), f.y), mix(mix(H(vec3(0,0,1)), H(vec3(1,0,1)), f.x), mix(H(vec3(0,1,1)), H(vec3(1,1,1)), f.x), f.y), f.z); }
 // It dissolves from its feet up, in soft flakes.
-float left(vec3 at) { return grain(at*vec3(9., 6., 9.))*.55 + clamp((at.y - uFloor)/1.5, 0., 1.)*.45 + .02 - uGone*1.05; }`;
+float atLeast(vec3 at) { return clamp((at.y - uFloor)/1.5, 0., 1.)*.45 + .02 - uGone*1.05; }
+// The flakes are only worked out where they can matter: not before it dissolves, and not where nothing of it can be gone yet.
+float left(vec3 at) { return uGone < .001 ? 1. : grain(at*vec3(9., 6., 9.))*.55 + atLeast(at); }
+bool isGone(vec3 at) { return atLeast(at) < 0. && left(at) < 0.; }`;
 const VERTEX = /* glsl */`in vec3 color; out vec3 vColor, vNormal, vAt; void main() { mat4 place = PLACE; vColor = color; vNormal = mat3(place)*normal; vec4 w = place*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
 /** Never over a person, so whoever it belongs to is always the clearest one. */
 const BEHIND = { transparent: true, stencilWrite: true, stencilRef: PERSON, stencilFuncMask: PERSON, stencilWriteMask: 0, stencilFunc: THREE.NotEqualStencilFunc, defines: { PARTS: MOST_PARTS } } as const;
 /** First only how near each one is, and then the light of the nearest. So neither their own arms nor other ghosts shine through, and many never add up to white. */
-const near = () => custom(VERTEX, /* glsl */`in vec3 vAt; ${SAME} void main() { if (left(vAt) < 0.) discard; o = vec4(0.); }`, { uParts: { value: null }, uGone: { value: 0 }, uFloor: { value: 0 } }, { ...BEHIND, colorWrite: false, depthWrite: true });
+const near = () => custom(VERTEX, /* glsl */`in vec3 vAt; ${SAME} void main() { if (isGone(vAt)) discard; o = vec4(0.); }`, { uParts: { value: null }, uGone: { value: 0 }, uFloor: { value: 0 } }, { ...BEHIND, colorWrite: false, depthWrite: true });
 const light = () => custom(VERTEX, /* glsl */`in vec3 vColor, vNormal, vAt; uniform vec3 uBody, uMiddle, uLight, uEye; uniform float uNight, uShow, uSolid, uEdge, uOwn, uFlash, uWisp, uShimmer, uClock; ${SAME}
 void main() { float rest = left(vAt); if (rest < 0.) discard; vec3 n = normalize(vNormal); float turned = 1. - abs(dot(n, uEye)), edge = smoothstep(.55, .85, turned), lit = smoothstep(-.03, .08, dot(n, uToSun));
   float tone = dot(vColor, vec3(.3, .55, .15)); vec3 c = mix(uBody*mix(.78, 1.08, lit)*mix(.86, 1.15, smoothstep(.05, .6, tone)), mix(vColor, uBody, .25)*mix(.75, 1.1, lit), uOwn);
@@ -74,7 +77,7 @@ void main() { float rest = left(vAt); if (rest < 0.) discard; vec3 n = normalize
   // A shadow goes from black over violet to pink, by how far the shape turns away, and tongues of it rise along the edge.
   if (uNight > 0.) { float tongues = grain(vec3(vAt.x*5., vAt.y*3.2 - uClock*1.5, vAt.z*5.)), out_ = turned + (tongues - .5)*.42; vec3 dark = mix(uBody*mix(.75, 1.2, lit), uMiddle, smoothstep(.45, .85, out_)*uEdge); c = mix(mix(dark, uLight, max(smoothstep(.82, 1.08, out_)*uEdge*.85, flakes*.7)), uLight, uFlash); edge = flakes; }
   // Soft light drifts up through it, and toward its feet it is only mist.
-  float high = vAt.y - uFloor, drift = smoothstep(.45, .8, grain(vec3(vAt.x*3., high*2.2 - uClock*1.6, vAt.z*3.))); c = mix(c, uLight, drift*uShimmer);
+  float high = vAt.y - uFloor, drift = uShimmer > 0. ? smoothstep(.45, .8, grain(vec3(vAt.x*3., high*2.2 - uClock*1.6, vAt.z*3.))) : 0.; c = mix(c, uLight, drift*uShimmer);
   o = vec4(screen(c), uShow*mix(1., smoothstep(-.1, .75, high), uWisp)*max(mix(uSolid, 1., max(edge*.9, drift*uShimmer*.5)), uFlash*.8)); }`,
   { uParts: { value: null }, uGone: { value: 0 }, uFloor: { value: 0 }, uWisp: { value: 0 }, uShimmer: { value: 0 }, uClock: { value: 0 }, uShow: { value: 0 }, uFlash: { value: 0 }, uSolid: { value: 0 }, uEdge: { value: 0 }, uOwn: { value: 0 }, uNight: { value: 0 }, uMiddle: { value: NIGHT.middle }, uBody: { value: new THREE.Color() }, uLight: { value: new THREE.Color() }, uEye: { value: new THREE.Vector3(0, 0, 1) } }, { ...BEHIND, depthWrite: false, depthFunc: THREE.LessEqualDepth });
 
@@ -82,7 +85,7 @@ void main() { float rest = left(vAt); if (rest < 0.) discard; vec3 n = normalize
 const fray = (far: number, color: THREE.Color, thick: number) => custom(/* glsl */`in vec3 color; out vec3 vAt; out float vOut; uniform float uWisps, uClock; ${SAME}
 void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); vec3 n = normalize(mat3(place)*normal); float tongue = grain(vec3(w.x*5., w.y*3. - uClock*1.6, w.z*5.)); vOut = tongue; w.xyz += (n*(.1 + 1.3*tongue*tongue) + vec3(0., 2.2*tongue*tongue*tongue, 0.))*uWisps*${far.toFixed(3)}; vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
 /* glsl */`in vec3 vAt; in float vOut; uniform vec3 uBody; uniform float uShow, uClock; ${SAME}
-void main() { if (left(vAt) < 0.) discard; float holes = grain(vec3(vAt.x*8., vAt.y*5. - uClock*2.2, vAt.z*8.)); float a = smoothstep(.28, .62, holes*.75 + vOut*.45)*${thick.toFixed(2)}*uShow; if (a < .01) discard; o = vec4(screen(uBody), a); }`,
+void main() { if (isGone(vAt)) discard; float holes = grain(vec3(vAt.x*8., vAt.y*5. - uClock*2.2, vAt.z*8.)); float a = smoothstep(.28, .62, holes*.75 + vOut*.45)*${thick.toFixed(2)}*uShow; if (a < .01) discard; o = vec4(screen(uBody), a); }`,
   { uParts: { value: null }, uGone: { value: 0 }, uFloor: { value: 0 }, uClock: { value: 0 }, uWisps: { value: 0 }, uShow: { value: 0 }, uBody: { value: color } }, { ...BEHIND, side: THREE.BackSide, depthWrite: false });
 
 /** The light around one, on a sheet that faces the camera: softer the further it is from the body or the blade. Ends are given along the sheet. */
