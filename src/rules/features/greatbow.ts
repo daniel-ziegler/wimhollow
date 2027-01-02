@@ -1,4 +1,4 @@
-// The Emberwood Greatbow, for lining enemies up: every arrow goes through everybody, as far as anyone sees, and hits harder with each one it has gone through. Trees and rocks don't stop it, only walls, shut doors and cliffs.
+// The Emberwood Greatbow, for lining enemies up: every arrow goes through everybody, to just before the edge of the picture, and hits harder with each one it has gone through. Trees and rocks don't stop it, only walls, shut doors and cliffs.
 // Its right click looses a straight arrow, and a moment later roots shoot up along its way, drag everyone beside it onto that line, and hold their feet for a second, for the arrows after it. Large ones stay where they are and are held there, and bosses are only hurt.
 // Its arrows are in bow.ts, and what each of its shots does is in WEAPONS (combat.ts).
 import type { Adventure, Note } from '../adventure';
@@ -26,7 +26,7 @@ const draws: Ability = {
   use(adventure, player, { dir }, piece) {
     const { damage, stagger } = WEAPONS.emberwood_greatbow.special, { reach, moves: { length } } = WEAPONS.emberwood_greatbow;
     if (!special(adventure, player, dir, () => {
-      const way = aimedBy(adventure, player) ?? dir, [arrow] = loose(adventure, player, [way], { damage: damage * might(adventure, player, piece), again: 1, reach, move: length - 1, kind: 'ray', element: piece.element, through: 99, heavy: true, stagger, right: true, great: true });
+      const way = aimedBy(adventure, player) ?? dir, [arrow] = loose(adventure, player, [way], { damage: damage * might(adventure, player, piece), again: 1, reach: reach * piece.bigger, move: length - 1, kind: 'ray', element: piece.element, through: 99, heavy: true, stagger, right: true, great: true });
       const from = { x: arrow!.x, z: arrow!.z, dir: way, far: arrow!.left }, wide = ROOTS.wide * piece.bigger;
       states.set(adventure, [...states.get(adventure) ?? [], { arrow: arrow!, from, wide, at: adventure.now + ROOTS.after, has: null }]);
       tell(adventure, { t: 'way', id: arrow!.id, by: player.id, x: round(from.x), z: round(from.z), dir: round(way), far: round(from.far), wide: round(wide), comes: ROOTS.after });

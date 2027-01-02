@@ -17,9 +17,9 @@ import { looseAt } from './bow-pose';
 import type { FeatureView, Scene } from './scene';
 
 /** The way ahead is so long at most, in tiles. faint and clear: how much of it shows at first, and as the arrow leaves. from: when it begins, as a part of the draw. goes: how long it takes to be gone once the arrow is off, in milliseconds. */
-const AIM = { shows: 17, wide: 0.42, faint: 0.12, clear: 0.42, from: 0.3, goes: 110 }, DOWN = new THREE.Vector3(0, -1, 0), SIDE = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.733);
+const AIM = { wide: 0.42, faint: 0.12, clear: 0.42, from: 0.3, goes: 110 }, DOWN = new THREE.Vector3(0, -1, 0), SIDE = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.733);
 /** The line of the right click. goes: how long it takes to fade, in milliseconds. */
-const WAY = { most: 20, high: 0.06, wide: 0.85, goes: 420 };
+const WAY = { high: 0.06, wide: 0.85, goes: 420 };
 /** The curtain of light that leaps up from that line as everyone comes onto it. high: in tiles. leaps: how long it takes up, and falls: how fast it sinks again, in milliseconds. stays: how much of it stands while the line holds somebody. */
 const VEIL = { high: 3.1, leaps: 110, falls: 380, stays: 0.3 };
 /** The two curtains that close in on that line. high: in tiles, and low: how much of that they have as they set off. */
@@ -73,7 +73,7 @@ function live(game: Game): Scene {
     const tip = draws ? greatTip(game, from) : null;
     if (swing && tip) {
       near = clamp((ms / goes - AIM.from) / (1 - AIM.from)); shown = mix(AIM.faint * Math.min(1, near * 5), AIM.clear, near ** 2.2);
-      const { x, z } = game.position, sin = Math.sin(swing.dir), cos = Math.cos(swing.dir), reach = Math.min(AIM.shows, WEAPONS.emberwood_greatbow.reach * fight.bigOf(game.you));
+      const { x, z } = game.position, sin = Math.sin(swing.dir), cos = Math.cos(swing.dir), reach = WEAPONS.emberwood_greatbow.reach * fight.bigOf(game.you);
       let far = 0; while (far < reach && !game.land.stopsShot(x + sin * (far + 0.2), z + cos * (far + 0.2), 0.06, true)) far += 0.2;
       on(x, z, sin, cos, far, GREAT_HIGH, to);
     } else shown = Math.max(0, shown - (now - last) / AIM.goes * AIM.clear);
@@ -86,7 +86,7 @@ function live(game: Game): Scene {
       const m = news as GreatbowNews, now = performance.now();
       if (m.t === 'way') {
         const pair = idle.pop() ?? { line: new Ether('line', 1), drawn: new Ether('drawn', 2), veil: new Ether('veil', 8), sides: [new Ether('veil', 8), new Ether('veil', 8)] as const }; group.add(pair.line.mesh, pair.drawn.mesh, pair.veil.mesh, ...pair.sides.map(s => s.mesh));
-        ways.push({ id: m.id, by: m.by, x: m.x, z: m.z, sin: Math.sin(m.dir), cos: Math.cos(m.dir), far: Math.min(m.far, WAY.most), wide: m.wide, at: now, comes: m.comes, grabbed: false, until: now + m.comes + 200, line: pair.line, drawn: pair.drawn, veil: pair.veil, sides: pair.sides, many: 0, slammed: false });
+        ways.push({ id: m.id, by: m.by, x: m.x, z: m.z, sin: Math.sin(m.dir), cos: Math.cos(m.dir), far: m.far, wide: m.wide, at: now, comes: m.comes, grabbed: false, until: now + m.comes + 200, line: pair.line, drawn: pair.drawn, veil: pair.veil, sides: pair.sides, many: 0, slammed: false });
         return;
       }
       const w = ways.find(o => o.id === m.id); if (!w) return;

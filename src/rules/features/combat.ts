@@ -158,8 +158,9 @@ export const WEAPONS = {
     { time: 330, contact: 60, damage: 20, stagger: 3, push: 0, pull: 0, charges: true },
     { time: 1350, contact: 320, damage: 44, stagger: 26, push: 0, pull: 0, kicks: 1.1, charges: true },
   ], special: { time: 460, contact: 90, damage: 24, stagger: 6, push: 0, pull: 0, reach: 7, charges: true } },
-  /** See greatbow.ts. Three slow arrows, each of them through everybody, all the way to the edge of what anyone sees, and the third with everything they have. An arrow hits harder with everyone it has gone through already. */
-  emberwood_greatbow: { reach: 48, arc: 0, most: 1, hearts: 0, from: 0, moves: [
+  /** See greatbow.ts. Three slow arrows, each of them through everybody, to just before the edge of the picture, and the third with everything they have. An arrow hits harder with everyone it has gone through already. */
+  // At the usual zoom (16 tiles tall, view.ts) a wide screen shows 14.2 tiles of ground to each side of you and 14.3 up and down, and an arrow starts about one tile ahead of you, so it ends just before the edge. Patches make it longer without an end.
+  emberwood_greatbow: { reach: 12, arc: 0, most: 1, hearts: 0, from: 0, moves: [
     { time: 660, contact: 350, damage: 25, stagger: 10, push: 0, pull: 0, charges: true },
     { time: 660, contact: 350, damage: 25, stagger: 10, push: 0, pull: 0, charges: true },
     { time: 1050, contact: 600, damage: 49, stagger: 30, push: 4, pull: 0, charges: true },
