@@ -16,6 +16,6 @@ it('keeps tips until a fight is over, and shows one again that the fight cut sho
   run(9000, 11_000, false); expect(shows).toBe(TIP);
 });
 it('knows the words that the rules say', () => {
-  const folder = 'src/rules/features', said = readdirSync(folder).filter(f => f.endsWith('.ts')).flatMap(f => readFileSync(`${folder}/${f}`, 'utf8').split('\n').filter(line => line.includes('.say(')));
+  const folder = 'src/rules/features', said = readdirSync(folder).filter(f => f.endsWith('.ts')).flatMap(f => readFileSync(`${folder}/${f}`, 'utf8').split('\n').filter(line => line.includes('.say(') || line.includes('text: `')));
   for (const piece of CAN_WAIT) expect(said.some(line => line.includes(piece)), piece).toBe(true);
 });
