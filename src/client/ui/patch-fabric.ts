@@ -1,8 +1,8 @@
 // What a patch is made of: its cloth says its element, by color and by how it is woven, so that nobody has to tell colors apart. Its edges say where it connects: loose threads on a side that is open, a thick folded hem on one that is closed. Two patches that connect are laced together.
 // How the board calls this:
-//   patchCloth(cellsOf(piece), element, (x, y, way) => 'open' | 'closed' | 'sewn')   in place of `back(...)`, without the picture
+//   patchCloth(cellsOf(piece), elements, (x, y, way) => 'open' | 'closed' | 'sewn')   in place of `back(...)`, without the picture
 //   laced(from, to)                                                                in place of `seam(...)`, in the same place and turn
-// Nothing in the game uses it yet. Whoever does asks WOVEN in address.ts first: it is off, and `?cloth` in the address turns it on for one page.
+// The new board uses it (features/new-board-try.ts, by way of woven-piece.ts). `?cloth=before` in the address shows the rough cloth there (WOVEN in address.ts).
 // All that is a matter of taste is in FABRICS, ENDS, FRINGE, HEM and LACE.
 import type { Cell, Element } from '../../rules/patchwork';
 import { clothFor, dark, lie, light, LINE, thread, tiled } from './features/patchwork-cloth';
@@ -89,9 +89,14 @@ function edgeOf(ring: readonly Edge[]): string {
 }
 /** A name that is the same for the same edge, so that a board drawn again gives the same text. */
 const nameOf = (edge: string) => { let h = 0; for (let i = 0; i < edge.length; i++) h = (h * 31 + edge.charCodeAt(i)) | 0; return `patch-cloth-${(h >>> 0).toString(36)}`; };
-/** The cloth of a patch on these squares, without its picture. */
-export function patchCloth(cells: readonly Cell[], element: Element | null, sideOf: SideOf): string {
-  const f = fabricOf(element), rings = edgesOf(cells, sideOf), edge = rings.map(edgeOf).join(''), edges = rings.flat(), deep = ENDS.closed + HEM.deep, clip = nameOf(edge);
+/** The lower right half in the cloth of a second element, sewn on along the slant. */
+function halfOf(cells: readonly Cell[], edge: string, clip: string, element: Element): string {
+  const xs = cells.map(c => c[0]), ys = cells.map(c => c[1]), x0 = Math.min(...xs) * Q, y0 = Math.min(...ys) * Q, x1 = (Math.max(...xs) + 1) * Q, y1 = (Math.max(...ys) + 1) * Q;
+  return `<clipPath id="${clip}-half"><path d="${edge}"/></clipPath><g clip-path="url(#${clip}-half)"><path d="M${x1} ${y0}V${y1}H${x0}Z" fill="${clothOf(element)}"/><path d="M${x1} ${y0}L${x0} ${y1}" stroke="${LINE}" stroke-width="2.2"/></g><path d="${edge}" fill="none" stroke="${LINE}" stroke-width="2.6"/>`;
+}
+/** The cloth of a patch on these squares, without its picture. With two elements, each has one half, from corner to corner. */
+export function patchCloth(cells: readonly Cell[], elements: readonly Element[], sideOf: SideOf): string {
+  const [element = null, second] = elements, f = fabricOf(element), other = second ? fabricOf(second) : f, rings = edgesOf(cells, sideOf), edge = rings.map(edgeOf).join(''), edges = rings.flat(), deep = ENDS.closed + HEM.deep, clip = nameOf(edge);
   // All of one color is one path, because every element more makes dragging slower.
   const loose: [string, string] = ['', ''];
   let hem = '', inner = '', shine = '', stitches = '';
@@ -112,10 +117,10 @@ export function patchCloth(cells: readonly Cell[], element: Element | null, side
       for (let n = 0; n < many; n++) { const x = from + (n + 0.5) * one - 0.9; stitches += `M${at(e, x, deep + 2.4)}L${at(e, x + 1.8, deep - 2.6)}`; }
     }
   }
-  const yarns = loose[0] && `<g fill="none" stroke-linecap="round"><path d="${loose.join('')}" stroke="${LINE}" stroke-width="${FRINGE.line}"/>${loose.map((d, i) => `<path d="${d}" stroke="${f.yarn[i]}" stroke-width="${FRINGE.wide}"/>`).join('')}</g>`;
+  const yarns = loose[0] && `<g fill="none" stroke-linecap="round"><path d="${loose.join('')}" stroke="${LINE}" stroke-width="${FRINGE.line}"/>${loose.map((d, i) => `<path d="${d}" stroke="${(i ? other : f).yarn[second ? 0 : i]}" stroke-width="${FRINGE.wide}"/>`).join('')}</g>`;
   const hems = hem && `<clipPath id="${clip}"><path d="${edge}"/></clipPath><g clip-path="url(#${clip})" fill="none"><path d="${hem}" fill="${f.hem}"/><path d="${inner}" stroke="${dark(f.hem, 0.45)}" stroke-width="1.8"/><path d="${shine}" stroke="${light(f.hem, 0.35)}" stroke-width="1.4"/></g><path d="${edge}" fill="none" stroke="${LINE}" stroke-width="2.6"/>${thread(stitches, f.stitch, 1.9)}`;
   // The threads lie below the cloth, so that they come out of it.
-  return `${yarns}${lie(edge, clothOf(element), LINE)}${hems}`;
+  return `${yarns}${lie(edge, clothOf(element), LINE)}${second ? halfOf(cells, edge, clip, second) : ''}${hems}`;
 }
 
 /** What is laced: the cloth of an element, plain cloth (null), or gear, by its color. */
