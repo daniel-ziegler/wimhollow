@@ -44,7 +44,7 @@ export const cave: StartScreen = app => {
   /** Made once the land is there. */
   let caves: (ReturnType<typeof one> & { at: Old })[] = [], of: unknown = null, looking = false;
   const sign = document.createElement('button'); sign.type = 'button';
-  sign.id = 'cave-sign'; sign.className = 'over'; sign.textContent = 'Go in'; sign.hidden = true;
+  sign.id = 'cave-sign'; sign.className = 'over'; sign.textContent = 'Walk in'; sign.hidden = true;
   document.getElementById('hud')!.prepend(sign);
   let asks: Old | null = null;
   // It looks like a button, so that a finger or a click on it walks in, up to the crystal.
