@@ -21,10 +21,9 @@
 #hud#hud #bag .professions .steps .pick-level .node { box-shadow: 0 0 0 2px var(--l-card, #fff8e6), 0 0 0 5px var(--l-fill, #ffdf86); }
 #hud#hud #bag .professions .steps li > div { min-width: 0; padding: .5rem .95rem .55rem; border-radius: 1rem; background: var(--l-box, rgb(20 60 75 / .5)); }
 #hud#hud #bag .professions .steps .next > div { background: var(--l-card, #fff8e6); color: var(--l-card-text, #1d1830); }
-#hud#hud #bag .professions .steps p { font: 600 1.1rem/1.25 Fredoka, sans-serif; }
-#hud#hud #bag .professions .steps p small { display: inline; font: inherit; opacity: .6; }
-#hud#hud #bag .professions .steps li > div > small { display: block; margin-top: .1rem; font: 700 .85rem/1.3 Nunito, sans-serif; opacity: .8; }
-#hud#hud #bag .professions .steps .to-pick { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .45rem; font: 800 .9rem/1.2 Nunito, sans-serif; }
+#hud#hud #bag .professions .steps p { font: 700 .98rem/1.4 Nunito, sans-serif; }
+#hud#hud #bag .professions .steps .to-pick { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .45rem; font: 600 1.05rem/1.2 Fredoka, sans-serif; }
+#hud#hud #bag .professions .steps .to-pick:first-child { margin-top: 0; }
 #hud#hud #bag .professions .steps .to-pick span { margin-right: .2rem; }
 #hud#hud #bag .professions .steps .to-pick button { display: flex; align-items: center; gap: .35rem; min-height: 2.2rem; margin: 0; padding: .1rem .75rem .1rem .35rem; border: 2px solid var(--l-card-rule, #cdb98d); border-radius: 1rem; background: var(--l-card, #fff8e6); color: var(--l-card-text, #1d1830); font: 600 .92rem/1 Fredoka, sans-serif; text-shadow: none; cursor: default; }
 #hud#hud #bag .professions .steps .next .to-pick button { background: var(--l-card-box, #efe0ba); }
@@ -36,8 +35,11 @@
 .level-dots .got { background: #d0953f; }
 .level-dots .pick-level { box-shadow: 0 0 0 2px #e6c27d; }
 
-#hud#hud #bag .professions .steps small > span { white-space: nowrap; }
-#hud#hud #bag .professions .steps small > span + span::before { content: "· "; }
+#hud#hud #bag .professions .steps p > span { white-space: nowrap; }
+#hud#hud #bag .professions .steps p > span:not(:last-child)::after { content: " ·"; opacity: .6; }
+/* The path goes on, dotted, to what shows later. */
+#hud#hud #bag .professions .steps .more::before { bottom: 50%; background: radial-gradient(circle, var(--l-dim, #59b3a4) 45%, transparent 50%) center top / .4rem .7rem repeat-y; opacity: .7; }
+#hud#hud #bag .professions .steps .more p { padding: .4rem 0 .4rem .95rem; color: var(--t3); }
 #hud#hud #bag .professions .first-house { margin-top: .8rem; }
 
 /* Three to pick from stand beside each other, with the picture on top. */
@@ -53,6 +55,6 @@
   #hud#hud #bag .professions .steps li { gap: .7rem; }
   #hud#hud #bag .professions .steps .to-pick span { flex-basis: 100%; }
   #hud#hud #bag .professions .picks > .many:has(> .pick:nth-of-type(3)):not(:has(> .pick:nth-of-type(4))) { grid-template-columns: minmax(0, 1fr); }
-  #hud#hud #bag .professions .steps small > span { display: block; }
-  #hud#hud #bag .professions .steps small > span + span::before { content: none; }
+  #hud#hud #bag .professions .steps p > span { display: block; white-space: normal; }
+  #hud#hud #bag .professions .steps p > span:not(:last-child)::after { content: none; }
 }

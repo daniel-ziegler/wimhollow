@@ -276,7 +276,7 @@ export const bag: StartScreen = app => {
   let unfolded = false, bold = false;
   /** The section above the slots that shows all it has. */
   let spread: Section | null = null;
-  let wide = false, open = false, page: 'items' | 'board' | 'recipes' | 'cooking' | 'outfits' | 'professions' = 'items', trade: Trade = CRAFT_IDS[0]!, find: ItemId | null = null, recipesBy: RecipeSort = 'kind', dishesBy: DishSort = 'known', dish: DishId | 'how' | null = null, group: Kind | null = null, shown: RecipeId | null = null, note = '';
+  let wide = false, open = false, page: 'items' | 'board' | 'recipes' | 'cooking' | 'outfits' | 'professions' = 'items', trade: Trade = CRAFT_IDS[0]!, recipesBy: RecipeSort = 'kind', dishesBy: DishSort = 'known', dish: DishId | 'how' | null = null, group: Kind | null = null, shown: RecipeId | null = null, note = '';
   /** Whether the patchwork has a window of its own. */
   let apart = kept.read<boolean>('board-apart') === true;
   /** The bag's own window was closed, while the patchwork beside it stays open. */
@@ -613,7 +613,7 @@ export const bag: StartScreen = app => {
     if (!has(id) || busy() && !open) return;
     leaveBench();
     if (chest()) show(false);
-    carry.let(); shown = dish = find = null; trail = []; note = '';
+    carry.let(); shown = dish = null; trail = []; note = '';
     if (id === 'professions') openTrade(firstTrade(game.bag));
     // The page comes first, so that the bag doesn't draw the one it showed last before this one.
     page = id; if (open) draw(); else show(true, true);
@@ -1002,7 +1002,7 @@ export const bag: StartScreen = app => {
     const button = (what: string, label: string, icon: string) => `<button type="button" class="${what}" data-at="${what}" data-${what} aria-label="${label}" title="${label}">${icon}</button>`;
     put(itemsPane.body, `<div class="tabs ${pages.length > 3 ? 'four' : ''} ${pages.length > 4 ? 'five' : ''}" role="tablist">${pages.map(id => `<button type="button" role="tab" data-at="page-${id}" data-page="${id}" aria-selected="${tab === id}">${keyed(id)}</button>`).join('')}</div>
       ${board && two && !own && !at && !small() ? button('pull', 'Open the patchwork in a window of its own', `${OUT}<span>Patchwork beside this</span>`) : ''}${button('shut', at ? 'Close the chest and the bag' : 'Close the bag', CROSS)}
-      <div class="lining ${page === 'board' ? 'has-board' : ''}">${page === 'board' || ((windows || small()) && page !== 'items') || (page === 'items' && gearTop.on && game.gear) ? '' : slots()}<div class="page">${page === 'items' ? items(carry) : page === 'board' ? '' : page === 'recipes' ? recipes() : page === 'cooking' ? onTop() ? topCooking(game.bag, dish, dishTab, seekDish, { all: ALL, tick: TICK }, dishCard(), bookSwitch(), menus.aside ? null : { by: dishesBy, row: sortRow(DISH_SORTS, dishesBy) }) : cookingPage(game.bag, dish, CROSS, TICK) : page === 'professions' ? professionsPage(trade, find, game.bag, game.recipes, game.gear, CROSS) : outfits()}<p class="hint" role="status">${page === 'items' ? itemsHint(carry) : hint()}</p></div></div>`);
+      <div class="lining ${page === 'board' ? 'has-board' : ''}">${page === 'board' || ((windows || small()) && page !== 'items') || (page === 'items' && gearTop.on && game.gear) ? '' : slots()}<div class="page">${page === 'items' ? items(carry) : page === 'board' ? '' : page === 'recipes' ? recipes() : page === 'cooking' ? onTop() ? topCooking(game.bag, dish, dishTab, seekDish, { all: ALL, tick: TICK }, dishCard(), bookSwitch(), menus.aside ? null : { by: dishesBy, row: sortRow(DISH_SORTS, dishesBy) }) : cookingPage(game.bag, dish, CROSS, TICK) : page === 'professions' ? professionsPage(trade, game.bag, everHad, game.land) : outfits()}<p class="hint" role="status">${page === 'items' ? itemsHint(carry) : hint()}</p></div></div>`);
     if (page === 'items') fillCard(); else if (page === 'recipes' && onTop()) fillRecipe(); else if (page === 'cooking' && onTop()) fillDish();
     if (!at || below) besideChest.hidden = true;
     crate.hidden = !at; pack.classList.toggle('with-chest', !!at);
@@ -1426,15 +1426,12 @@ export const bag: StartScreen = app => {
     if (at && (data.match !== undefined || data.all !== undefined)) { const stay = data.match === undefined ? null : staying(at, mine(), bar); if (stay) chestWindow.notes(stay); for (const [item, n] of listItems(data.all === undefined ? matchingIn(at, mine(), bar) : contents(at))) carry.expects(data.all === undefined ? 'chest' : 'mine', item, n); app.ask('storage', { chest: at.id, ...(data.all === undefined ? { match: true } : { all: true }) }); draw(); return; }
     if (data.outfit !== undefined) { const next = game.outfits.find(id => id === data.outfit) ?? null; if (next !== seen) seenFor = 0; seen = next; if (onTop() && next !== clad()) app.ask('outfits', { wear: next }); }
     else if (data.puton !== undefined) { app.ask('outfits', { wear: seen }); seenFor = 0; }
-    else if (data.page) { carry.let(); if (data.page === 'outfits') { seen = clad(); seenFor = 0; } if (data.page === 'professions') openTrade(firstTrade(game.bag)); page = data.page === 'recipes' || data.page === 'cooking' || data.page === 'outfits' || data.page === 'board' || data.page === 'professions' ? data.page : 'items'; shown = dish = find = null; trail = []; }
-    else if (isPart(data.part)) { trades.open.set(data.part, !isOpen(data.part)); if (data.part === 'finds') find = null; draw(); return; }
-    else if (isCraft(data.profession) || data.profession === BUILDING) { openTrade(data.profession); find = null; draw(); main.querySelector('.craft')?.scrollTo(0, 0); return; }
+    else if (data.page) { carry.let(); if (data.page === 'outfits') { seen = clad(); seenFor = 0; } if (data.page === 'professions') openTrade(firstTrade(game.bag)); page = data.page === 'recipes' || data.page === 'cooking' || data.page === 'outfits' || data.page === 'board' || data.page === 'professions' ? data.page : 'items'; shown = dish = null; trail = []; }
+    else if (isPart(data.part)) { trades.open.set(data.part, !isOpen(data.part)); draw(); return; }
+    else if (isCraft(data.profession) || data.profession === BUILDING) { openTrade(data.profession); draw(); main.querySelector('.craft')?.scrollTo(0, 0); return; }
     else if (isComfort(data.comfort)) { app.ask('houses', { pick: data.comfort }); return; }
     else if (isKnack(data.knack)) { app.ask('knacks', { pick: data.knack, ...('free' in data && { free: true }) }); return; }
-    else if (isItemId(data.find)) find = data.find === find ? null : data.find;
-    else if (data.unfind !== undefined) find = null;
-    else if (isDishId(data.todish)) { page = 'cooking'; dish = data.todish; find = null; }
-    else if (isRecipeId(data.torecipe)) { page = 'recipes'; find = null; trail = []; seek = patchSeek = ''; pick(data.torecipe); return; }
+    else if (isDishId(data.todish)) { page = 'cooking'; dish = data.todish; }
     else if (data.order) { if (page === 'cooking' && isDishSort(data.order)) dishesBy = data.order; else if (isRecipeSort(data.order)) { recipesBy = data.order; if (places) places.can = null; } draw(); main.querySelector('.pockets')?.scrollTo(0, 0); return; }
     else if (data.group) { group = isTab(data.group) && data.group !== group ? data.group : null; stays = false; draw(); main.querySelector('.pockets')?.scrollTo(0, 0); return; }
     else if (isRecipeId(data.make)) { app.ask('crafting', { make: data.make, count: 1 }); return; }
