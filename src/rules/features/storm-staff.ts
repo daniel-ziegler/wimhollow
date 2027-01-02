@@ -1,4 +1,4 @@
-// The Silver Staff is a battle staff for both hands. It is swung and twirled, and the right mouse button shoots a magic bolt from its back end.
+// The Silver Staff is a battle staff for both hands. It is swung and twirled, and the right mouse button hurls a magic bolt from its crystal.
 // The longer the button is held, the stronger the bolt. What it does besides that depends on the element on the staff, see BOLTS in magic-bolt.ts. It takes two elements by itself (`takes` in patchwork.ts): the one that was laid first makes the bolt what it is, and all others come along with its hits. With lightning it is there at once, jumps on from enemy to enemy and leaves Charges on them, which is here.
 // It is of the second tier, see tiers.ts. Its blows are in WEAPONS in combat.ts. Like every weapon it has no element of its own. It was the Silver Storm Staff once, so it is still `storm_staff` in saves and in the code.
 import type { Adventure } from '../adventure';

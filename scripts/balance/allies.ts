@@ -73,6 +73,7 @@ const GROUPS: { readonly [name: string]: { places: readonly Place[]; skill: Skil
   good: { places: [sword, tank, healer, archer], skill: 'good' }, average: { places: [sword, tank, healer, archer], skill: 'average' },
   three: { places: [sword, tank, healer], skill: 'good' }, threeaverage: { places: [sword, tank, healer], skill: 'average' }, pair: { places: [sword, sword], skill: 'good' },
   nohealer: { places: [sword, tank, sword, archer], skill: 'good' }, notank: { places: [sword, sword, healer, archer], skill: 'good' },
+  six: { places: [sword, ...placesFor({ ...FIRST_GROUP, size: 6 })], skill: 'good' },
   eight: { places: [sword, ...placesFor({ ...FIRST_GROUP, size: 8 })], skill: 'good' }, fourteen: { places: [sword, ...placesFor({ ...FIRST_GROUP, size: 14 })], skill: 'good' }, fourteenaverage: { places: [sword, ...placesFor({ ...FIRST_GROUP, size: 14 })], skill: 'average' },
   one: { places: [tank], skill: 'good' }, onesword: { places: [sword], skill: 'good' }, oneaverage: { places: [tank], skill: 'average' }, two: { places: [sword, healer], skill: 'good' }, tankheal: { places: [tank, healer], skill: 'good' }, tanksword: { places: [tank, sword], skill: 'good' }, twoaverage: { places: [sword, healer], skill: 'average' }, three: { places: [sword, tank, healer], skill: 'good' }, swords: { places: [sword, sword], skill: 'good' },
 };
@@ -152,9 +153,10 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
     if (big) { const { act } = big, kind = act === 'chase' || act === 'swing' ? 'chase' : ['wait', 'walk', 'rise', 'home', 'shell'].includes(act) ? 'rests' : ['stunned', 'dizzy', 'stuck', 'jammed', 'gather'].includes(act) ? 'open' : ['butt', 'slash', 'double', 'dash', 'swat'].includes(act) ? 'close' : 'large'; does[kind] = (does[kind] ?? 0) + 1; if (kind === 'large' && act !== was_) large++; was_ = act; }
     // Whoever fell wakes at a waystone, and has to walk back before they are there again.
     if (boss) for (const [i, p] of players.entries()) {
-      if (isDown(adventure, p)) { fell[i] = true; continue; }
+      // Nobody follows whoever is on the way back, or the others would leave the fight for them.
+      if (isDown(adventure, p)) { fell[i] = true; party.gone.add(p); continue; }
       if (fell[i]) { fell[i] = false; back[i] = now + BACK[boss] / 4.4 * 1000; }
-      if (back[i]! > now) adventure.moveTo(p, FAR.x + i, FAR.z); else if (back[i]) { back[i] = 0; adventure.moveTo(p, big!.x + 5, big!.z + 5); }
+      if (back[i]! > now) adventure.moveTo(p, FAR.x + i, FAR.z); else if (back[i]) { back[i] = 0; party.gone.delete(p); adventure.moveTo(p, big!.x + 5, big!.z + 5); }
     }
     if (players.every((p, i) => isDown(adventure, p) || back[i]! > now)) { wiped = true; if (process.env.LOSE) { seconds = t / 1000; break; } }
     // Whoever comes back while the last one falls finds it whole again, at its first stage. That is the next try, and not this one.
