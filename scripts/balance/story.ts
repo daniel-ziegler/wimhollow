@@ -17,7 +17,7 @@ import { powerOf } from '../../src/rules/features/kinds/ranks';
 import { XP } from '../../src/rules/features/levels';
 import { dangerOf } from '../../src/rules/features/tier-spread';
 import { levelThere } from '../../src/rules/hard-places';
-import { STORM } from '../../src/rules/features/bosses/bellwether';
+import { forSo, STORM } from '../../src/rules/features/bosses/bellwether';
 import { TOAD } from '../../src/rules/features/toad';
 import type { ItemId } from '../../src/rules/items';
 import { LANDS, WORLDS } from '../../src/rules/lands';
@@ -91,7 +91,7 @@ for (const [id, step] of Object.entries(STEPS)) {
     if (step.boss) {
       bossesFor(group.length === 1);
       // Whoever falls comes back, and finds the Seamantis at a first meeting and the Tollstorm as hurt as they left it. Nobody goes on after MANY tries.
-      const keeps = { seamantis: 0.3, bellwether: STORM.keeps[group.length - 1] ?? 1, wartlock: 1 }[step.boss];
+      const keeps = { seamantis: 0.3, bellwether: forSo(STORM.keeps, group.length), wartlock: 1 }[step.boss];
       const runs = Array.from({ length: Number(RUNS) }, (_, n) => {
         let starts = 1, tries = 0, seconds = 0;
         for (;;) { const r = fight(wears(n) as never, { boss: step.boss!, seed: n * 20 + tries + 1, skill: Number(SEES), walks: 25, rights: true, first: step.boss === 'seamantis', starts }); tries++; seconds += r.seconds; starts = keeps < 1 ? Math.max(keeps, Math.min(starts, r.left)) : 1; if (r.won || tries >= MANY) return { won: r.won, tries, seconds, last: r.seconds, hurt: mean(r.taken) }; }
