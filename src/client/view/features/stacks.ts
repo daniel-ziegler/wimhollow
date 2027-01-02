@@ -111,6 +111,9 @@ export const POOL = tuned('shadow_patch', 'Dark pool under whoever takes more', 
 const HOLDS = { every: 380, lasts: 420, from: 0.45, far: 1.15, boss: 2.1, seldom: 1000, air: 0.9, things: 0.35 };
 /** How far shadow takes the body of whoever takes more. Nobody else wears any: their stacks only show in the symbol over their head. */
 const WRAP = tuned('shadow_patch', 'Shadow on whoever takes more', { least: 0.4, most: 1.2 }, { least: ['How far it takes the body with few stacks', 0, 1.35], most: ['How far when full', 0, 1.35] });
+/** On trial (rules/element-tricks.ts): how far Shadow has climbed up an enemy with so many stacks. It has no most, and a fast weapon holds it at 4 to 8, so the first ones count the most: they have to be told apart. beat: how far it jumps with each new one. */
+const CLIMBS = { one: 0.14, full: 20, beat: 0.1 } as const;
+const climbs = (many: number) => CLIMBS.one + (1 - CLIMBS.one) * Math.min(1, Math.max(0, many - 1) / (CLIMBS.full - 1)) ** 0.62;
 /** The same for an enemy in a region of shadow, before anybody hits it. */
 const REGION = 0.85;
 /** How far each takes the body itself when there is something around it too (element-bodies.ts). Shadow climbs, the others only tint it. Less on large ones, which would be nothing but patterns otherwise. */
@@ -303,7 +306,7 @@ class StackScene implements Scene {
     for (const id of buildsNow.dark) { const imp = this.fight.imps.get(id); if (imp && !wears.has(id)) wears.set(id, { has: ELEMENT_IDS.map(() => 0), stoked: 0, x: 0, y: 0, z: 0, big: 0, tall: Math.min(1.7, Math.max(0.75, BODY.tall * (kindOf(imp).power?.size ?? 1))) }); }
     for (const [id, own] of wears) {
       const one = this.on.get(id), { x, z } = (id ? this.fight.imps.get(id) : this.fight.boss) ?? own, ease = 1 - Math.exp(-Math.min(100, elapsedMs) / BODY.comes);
-      own.much = (own.much ?? 0) + (this.muchOn(id, now) - (own.much ?? 0)) * ease;
+      own.much = (own.much ?? 0) + ((isBase() && one?.has.some(h => h.element === 'shadow' && h.until > now && h.many > 0) ? 1 : this.muchOn(id, now)) - (own.much ?? 0)) * ease;
       own.x = x; own.z = z; own.y = this.game.land.beyond(x, z) ? aboveYou(x, z) : bridgeHigh(x, z);
       const imp = this.fight.imps.get(id), size = id ? (imp && kindOf(imp).power?.size) ?? 1 : 1.9;
       const few = onFoes.few, yoursAt = id ? this.fight.imps.get(id)?.yoursAt : this.fight.yoursOnBoss;
@@ -314,6 +317,7 @@ class StackScene implements Scene {
       // On trial (rules/element-tricks.ts): how much Fire and Glow there is shows on the body itself, and for as long as it lasts.
       const base = isBase(), worn = (e: Element) => { const h = one?.has.find(h => h.element === e); return h ? Math.min(1, h.many / h.most) * Math.min(1, Math.max(0, h.until - now) / BODY.goes) : 0; }; own.calm = base;
       ELEMENT_IDS.forEach((e, i) => {
+        if (few && base && e === 'shadow') { const h = one?.has.find(h => h.element === e), to = h && h.until > now ? climbs(h.many) + CLIMBS.beat * Math.max(0, 1 - (now - h.came) / BODY.beats) : 0; own.has[i]! += (to - own.has[i]!) * ease; return; }
         if (few && base && (e === 'fire' || e === 'radiance')) { own.has[i]! += (worn(e) * (e === 'fire' ? 1 : GLOWS) - own.has[i]!) * ease; return; }
         if (few) { const to = BODIES.on && only?.element === e && hasBody(e) ? WEARS[e]! / Math.max(1, size) * (0.35 + 0.65 * only.many / only.most) * Math.min(1, (only.until - now) / BODY.goes) : only?.element === e && only.many >= only.most ? WORN.full * Math.min(1, (only.until - now) / BODY.goes) : ELEMENTALS[e].hold.marks && buildsNow.dark.has(id) ? WORN.region : 0; own.has[i]! += (to - own.has[i]!) * ease; return; }
         const marks = !!ELEMENTALS[e].hold.marks, h = marks && !one?.bonus ? undefined : one?.has.find(h => h.element === e), asked = h ? (marks ? WRAP.least + (WRAP.most - WRAP.least) * Math.min(1, h.many / h.most) : Math.min(1.35, h.many / fullOf(e))) * Math.min(1, Math.max(0, h.until - now) / BODY.goes) + BODY.pulse * Math.max(0, 1 - (now - h.came) / BODY.beats) : 0, to = marks && buildsNow.dark.has(id) ? Math.max(REGION, asked) : asked;
