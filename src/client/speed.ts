@@ -36,16 +36,21 @@ export type ChipKind = 'software' | 'built-in' | 'other';
 /** What kind of graphics chip a name means. 'other' is a separate one, a phone's, or one we can't tell. */
 export function chipKind(name: string): ChipKind {
   if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name)) return 'software';
-  // Intel's separate cards have a letter and a number, like "Arc A770". AMD's built-in ones have no "RX" or "Pro".
-  if (/intel/i.test(name) && !/arc(\(tm\))? (pro )?[ab]\d/i.test(name)) return 'built-in';
+  // Intel's separate cards have a letter and a number, like "Arc A770", but B370 and B390 are built in. AMD's built-in ones have no "RX" or "Pro".
+  if (/intel/i.test(name) && !/arc(\(tm\))? (pro )?(?!b3[79]0)[ab]\d/i.test(name)) return 'built-in';
+  // Firefox only names an old chip that is alike. This one stands for every Radeon without a number, which are the built-in ones. "Radeon R9 200 Series" can be either.
+  if (/radeon hd 3200 graphics/i.test(name)) return 'built-in';
+  if (/radeon ?(\(tm\))? (r[2-7]|rx vega ([2-9]|1[01])) graphics/i.test(name)) return 'built-in';
   if (/radeon(\(tm\))? (vega \d+ |\d{3}m )?graphics|radeon(\(tm\))? \d{3}m\b/i.test(name) && !/\b(rx|pro)\b/i.test(name)) return 'built-in';
   return 'other';
 }
 export const CHIP_WARNING: Record<ChipKind, string> = {
   software: 'The browser draws without any graphics chip, which is very slow. In Chrome, turn on graphics acceleration at chrome://settings/system and restart it.',
-  'built-in': 'This is the chip built into the processor. If this computer has a separate one too, the browser isn’t using it. In Chrome on Windows, enable chrome://flags/#force-high-performance-gpu and restart it.',
+  'built-in': 'This is the chip built into the processor. If this computer has a separate one too, the browser isn’t using it. On Windows: Settings, System, Display, Graphics, choose the browser, High performance, then restart the browser.',
   other: '',
 };
+/** Every canvas in 3D asks for the strong chip, also small ones: on a Mac with two, one that doesn't may bring in the weak one. Chrome, Edge and Firefox don't listen to it on Windows (ui/chip-tip.ts). */
+export const STRONG: WebGLContextAttributes = { powerPreference: 'high-performance' };
 export function chipName(gl: WebGL2RenderingContext): string {
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));

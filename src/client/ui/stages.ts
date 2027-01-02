@@ -1,5 +1,5 @@
 // The menu of stages: every stage of the game, to begin at any of them. The list is in rules/features/stages.ts.
-// It is in every world of the prototype. A press leaves that world as it is and opens the stage for one person alone (?stage=canoe).
+// It is in the stages and wherever the team looks things over (client/played.ts). A press leaves that world as it is and opens the stage for one person alone (?stage=canoe).
 import { FIRST_STAGE, isStage, STAGES, stagesOn } from '../../rules/features/stages';
 import type { WorldMap } from '../../rules/map';
 import { query, STAGE } from '../address';

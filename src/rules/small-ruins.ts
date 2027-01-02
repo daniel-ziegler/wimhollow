@@ -1,4 +1,4 @@
-// One small ruin in every area of the divided land, with a stone that somebody wrote on after the city sent its Spirit Tech away. Nothing they say is something to do: that is Wim's part.
+// One small ruin in every area of the divided land, and a second one in the Mushroom Hollow that hints at the Mender (mender.ts), with a stone that somebody wrote on after the city sent its Spirit Tech away. Nothing they say is something to do: that is Wim's part.
 // What stops people there (small-ruins-solid.json) and how they look (client/view/small-ruins/) is painted and measured ahead by scripts/small-ruins/. They are part of the walking and not of the map, so the land keeps its name, and nothing of them is saved.
 import type { Solid, WorldMap } from './map';
 import { nowAt } from './moved';
@@ -10,6 +10,7 @@ const at = (id: string, name: string, x: number, z: number, text: string, wide =
 export const SMALL_RUINS: readonly SmallRuin[] = [
   at('woods', 'The Shared Well', 137, 194.5, 'This well is for everyone. It used to fill itself. Now we fill it together, one bucket each. Please bring back the bucket.'),
   at('hollow', 'The Empty Stand', 329, 245, 'Spirit Tech lit the big houses first. So we took this lamp down. Now every street is equally dark. By order of all of us.'),
+  at('spool', 'The Empty Spool', 302, 263, 'Torn sleeve? We do not go to the Mender any more. Everyone sews for themselves now. Badly. If you hear humming, far in the south, you did not hear it from us.', 2.2, 2),
   at('shore', 'The Old Quay', 16, 183.5, 'Forty fish today. The Spirit Tech net used to bring four hundred. But we pulled these in by hand, and everyone got the same. Half a fish.'),
   at('birches', 'The Little School', 647, 198, 'Write it ten times: Spirit Tech divides us. Spirit Tech divides us. Spirit Tech div... My hands are cold. Can we go home?', 2.8, 2.8),
   at('giants', "The Keeper's Tower", 118.6, 483, 'They let me keep the stairs, but not the light. Frost on the third step this morning. It is midsummer.', 2.8, 2.8),

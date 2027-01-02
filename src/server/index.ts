@@ -2,6 +2,7 @@
 import { codeIsSet, codeMatches, hasNotePass, hasPass, isAging, makeNotePass, makePassCookie, readsNotes, readsSpeeds, isKey } from './door';
 import { ALPHA } from '../rules/alpha';
 import { ATTEMPTS_PATH } from '../rules/attempts';
+import { BOARDS_PATH } from './boards';
 import { TEAM_PRINT, FRIENDS_ASKS, FRIENDS_PATH, isWorldId, newWorldId, readCode as inviteCode, type FriendsAsk } from '../rules/friends';
 import { HOME, isSharedWorld } from '../rules/lands';
 import { BUSY_PATH, KEY_PRINT, KNOCKS, TOGETHER } from '../rules/together';
@@ -125,6 +126,13 @@ export default {
       if (!(await inside())) return answer(401, { state: 'outside' });
       const name = url.searchParams.get('name') ?? HOME;
       return isSharedWorld(name) ? env.WORLD.getByName(name).fetch(request) : answer(404, { state: 'not-found' });
+    }
+
+    // Everyone's patchwork as it is saved, by numbers in place of names, read by the same people as what those who agreed send (docs/plays.md).
+    if (url.pathname === BOARDS_PATH && request.method === 'GET') {
+      if (!(await inside()) && !(await readsNotes(request.headers.get('Authorization')))) return answer(401, { state: 'outside' });
+      const name = url.searchParams.get('name') ?? HOME, back = Number(url.searchParams.get('back') ?? 0);
+      return isSharedWorld(name) && Number.isSafeInteger(back) && back >= 0 ? env.WORLD.getByName(name).fetch(request) : answer(404, { state: 'not-found' });
     }
 
     if (!ALPHA && url.pathname.startsWith(`${PLAYTEST_PATH}/`)) return playtest(request, env, url, await inside());
