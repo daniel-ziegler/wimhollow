@@ -12,10 +12,9 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
   'damage-sources': 'Fight with the big sword button. Do the numbers feel right now? Tap the camp’s name at the left for “As before”, to compare.',
   'spots': 'Tap Menus and drag a Mosquito to the notch at the end of your sword. See how it plugs in, and whether the small flames and leaves read well.',
   'bolt-elements': 'Press the round button with your weapon near the enemies, or hold it for 3 seconds. Then pick Shadow and Wind in the tabs at the left.',
-  'three-backpacks': 'Walk to Ondalo, tap the button over him and look at the three backpacks at the top. Pick the one that you want to go for.',
+  'three-backpacks': 'Walk to Ondalo, tap the button over him and look at the three backpacks at the top.',
   'screen-craft': 'Turn your sound on and tap Craft. Then tap it quickly a few times, and once with “All”.',
   'cave': 'Tap the button over the sign and watch the puzzle come up. Then tap “Solve it for me” and watch it sink, and the cave come up in its place.',
-  'glow-trail': 'Just start walking, and see whether you notice what to do. Then follow the floating glow cap.',
   'pull-plants': 'Walk to the glowcaps at the lower left, tap the button over them and keep a finger on the ground to walk: you stay until they plop out, and then go. Then tap the ring in the middle of a pull, and it stops.',
   'last-maps': 'Scroll through his list with your finger, and buy the map to the Nightglass Halberd.',
   'too-hard': 'You have only stone tools. Hit a purple tree and a silver rock: they bounce off, and you read what you need.',
@@ -32,7 +31,7 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
 };
 
 /** What matters most on a phone, beside what does everywhere (`FIRST`). */
-const FIRST_HERE: readonly string[] = ['spots', 'three-backpacks', 'last-maps', 'screen-inventory'];
+const FIRST_HERE: readonly string[] = ['spots', 'last-maps', 'screen-inventory'];
 
 export type Kind = 'mobile' | 'desktop';
 const KEEPS = 'wimhollow-list-for';
