@@ -23,7 +23,8 @@ import { OUTFIT_HEALTH, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown, canStore, chestsBy, contents, matching as matchingIn, stockOf } from '../../../rules/features/storage';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
 import { farToUse } from '../../../rules/things';
-import { soundFiles } from '../../sound-files';
+import { craftSounds } from '../../craft-sounds';
+import { CraftShow } from '../craft-show';
 import { givesFor, roomFor, GROUPS, holds, isItemId, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, stackOf, recipesOf, bestTool, carriedOf, inUse, slotsIn, TOOL_SLOTS, toolSlotOf, heldIn, WEAR_SLOTS, type Group, type ItemId, type Items, type RecipeId, type WearSlot, type Worn, type ToolSlot } from '../../../rules/items';
 import { Gift } from '../gift';
 import { cookbook, cookingPage, knowsDish, sortClick } from '../cooking-page';
@@ -457,6 +458,8 @@ export const bag: StartScreen = app => {
 
   // ---- drawing ----
   const drawn = new Map<HTMLElement, string>();
+  /** The button that crafts, while it is held down. If its card was drawn again meanwhile, browsers forget the click. */
+  let craftHeld: { button: HTMLElement; pointer: number; redrawn: boolean } | null = null, clickedFor = false;
   let drawnPage = '';
   /** How far the window was scrolled when it was closed, while it opens again. Asking the page itself would lay out all that was in it, only to replace it. */
   let wasAt: { pockets: number; tells: number } | null = null, closedAt = { pockets: 0, tells: 0 };
@@ -471,7 +474,17 @@ export const bag: StartScreen = app => {
     // The patchwork has more than a thousand pieces. Taken out first, they aren't styled once more only to go.
     const board = boardPage()?.element;
     if (board && where.contains(board)) board.remove();
+    // The button that crafts stays the same one, so that a press or its movement goes on while its card is drawn again.
+    const crafts = where === itemsPane.body ? where.querySelector<HTMLElement>('[data-craftnow]') : null;
     where.innerHTML = html;
+    if (crafts) { 
+      const now = where.querySelector<HTMLElement>('[data-craftnow]');
+      if (now && now.dataset.craftnow === crafts.dataset.craftnow) {
+        for (const name of ['disabled', 'aria-label']) { const is = now.getAttribute(name); if (is === null) crafts.removeAttribute(name); else crafts.setAttribute(name, is); }
+        crafts.replaceChildren(...now.childNodes); now.replaceWith(crafts);
+        if (craftHeld) craftHeld.redrawn = true;
+      }
+    }
     const again = at ? where.querySelector<HTMLElement>(`[data-at="${at}"]`) : null;
     again?.focus({ preventScroll: true });
     if (again instanceof HTMLInputElement) again.setSelectionRange(again.value.length, again.value.length);
@@ -772,9 +785,16 @@ export const bag: StartScreen = app => {
     return `<button type="button" class="craft" data-at="craft" data-craftnow="${id}" ${most ? '' : 'disabled aria-label="Craft. Something is missing"'}>${picture('workbench')}<span>Craft${most && n > 1 ? ` ${n}` : ''}</span></button>${now ? `<button type="button" class="use-now" data-at="use-now" data-usenow="${makes}">${now} it now</button>` : ''}`;
   }
   const howMany = (most: number) => `<div class="how-many"><button type="button" data-at="less" data-times="${times - 1}" aria-label="One less" ${times <= 1 ? 'disabled' : ''}>−</button><b>${times}</b><button type="button" data-at="more" data-times="${times + 1}" aria-label="One more" ${times >= most ? 'disabled' : ''}>+</button><button type="button" class="most" data-at="most" data-times="${most}" ${times >= most ? 'disabled' : ''}>All ${most}</button></div>`;
-  function craftHere(id: RecipeId, many: number) {
-    if (benchAt === null || performance.now() < crafting) return;
+  const craftShow = new CraftShow(hud);
+  /** Pressed again before the answer to the last one came: it goes as soon as that is there, so that quick presses all count. */
+  let nextCraft: { id: RecipeId; many: number; part: boolean } | null = null;
+  const craftButton = (id: RecipeId, part: boolean) => main.querySelector<HTMLElement>(part ? `.makes [data-quick="${id}"]` : `.makes [data-craftnow="${id}"]`);
+  function craftHere(id: RecipeId, many: number, part = false) {
+    if (benchAt === null) return;
+    if (performance.now() < crafting) { nextCraft = { id, many, part }; return; }
     crafting = performance.now() + ANSWER_MS; toPlace = null;
+    const button = craftButton(id, part), rows = part ? [] : [...main.querySelectorAll('.makes .takes li')], needs = listItems(RECIPES[id].needs);
+    if (button) craftShow.begin(button, needs.flatMap(([, n], i) => { const at = rows[i]?.querySelector(':is(img, .no-picture)'); return at ? [{ picture: at, many: n * many }] : []; }));
     app.ask('crafting', { make: id, count: many });
   }
   /** Walks to the nearest workbench, which opens with this recipe. Without one it is gray and says so. It isn't `disabled`, because a finger can only ask by pressing it. */
@@ -990,7 +1010,7 @@ export const bag: StartScreen = app => {
   /** straight: right to the page it is on, also when there is something new on another one. */
   function show(value: boolean, straight = false) {
     if (open === value) return;
-    if (!value) { benchAt = null; times = 1; toPlace = null; crafting = 0; }
+    if (!value) { craftShow.clear(); nextCraft = null; benchAt = null; times = 1; toPlace = null; crafting = 0; }
     const isNew = fresh();
     if (!value && looked && isNew.length) markOld(isNew);
     looked = false; places = null; arriving = value && !straight && isNew.length > 0 && !chest();
@@ -1232,7 +1252,7 @@ export const bag: StartScreen = app => {
     if (open && benchAt === id) { show(false); return true; }
     if (open) show(false);
     const { wants } = handOver, now = wants && performance.now() < wants.until && game.recipes.has(wants.recipe) ? wants.recipe : null;
-    handOver.wants = null; benchAt = id; page = 'recipes';
+    handOver.wants = null; benchAt = id; craftSounds.wake(); page = 'recipes';
     show(true, true); bagShut = false; page = 'recipes'; seek = ''; trail = []; shown = now; dish = null; times = 1; looked = true; draw();
     if (now) main.querySelector(`[data-recipe="${now}"]`)?.scrollIntoView({ block: 'center' });
     return true;
@@ -1240,13 +1260,14 @@ export const bag: StartScreen = app => {
   handOver.crafted = (done, many) => {
     if (benchAt === null) return false;
     crafting = 0;
-    if (!done) { draw(); return true; }
-    soundFiles.play('craft');
+    if (!done) { nextCraft = null; draw(); return true; }
     const { makes } = RECIPES[done], other = shown !== null && done !== shown;
     const from = main.querySelector(other ? `.makes [data-jump="${done}"] > :is(img, .no-picture)` : '.makes header > :is(img, .no-picture)')?.getBoundingClientRect();
     if (!other) { times = 1; toPlace = itemInfo(makes).use && !isPatch(makes) ? makes : null; }
     draw();
-    if (from && many) handOver.made(makes, from);
+    craftShow.done(picture(makes), many * givesFor(done), from, many ? at => handOver.made(makes, at) : null);
+    const again = nextCraft; nextCraft = null;
+    if (again && craftButton(again.id, again.part)?.matches(':not(:disabled, [aria-disabled="true"])')) craftHere(again.id, again.many, again.part);
     return true;
   };
   handOver.showDish = id => {
@@ -1276,6 +1297,18 @@ export const bag: StartScreen = app => {
     itemsPane.place({ x: start, y: top, w: left, h: tall }, true); boardPane.place({ x: start + left + 10, y: top, w: wide, h: tall }, true);
   }
   // Pull the tab Patchwork out of the large bag's window, and it becomes one. With the small inventory every tab moves the window.
+  // The button that crafts answers as it goes in, and every press counts, however quickly they come.
+  main.addEventListener('pointerdown', e => {
+    clickedFor = false; craftHeld = null;
+    const button = (e.target as Element).closest<HTMLElement>('[data-craftnow]:not(:disabled), .makes [data-quick]');
+    if (e.button === 0 && button) { craftHeld = { button, pointer: e.pointerId, redrawn: false }; craftSounds.play('press', false); }
+  });
+  addEventListener('pointerup', e => {
+    const held = craftHeld; if (held?.pointer !== e.pointerId) return;
+    craftHeld = null;
+    if (held.redrawn && held.button.contains(document.elementFromPoint(e.clientX, e.clientY))) { held.button.click(); clickedFor = true; }
+  });
+  main.addEventListener('click', e => { if (clickedFor && e.isTrusted && (e.target as Element).closest('[data-craftnow]')) { clickedFor = false; e.stopImmediatePropagation(); } }, true);
   let pulled: { id: number; x: number; y: number } | null = null;
   main.addEventListener('pointerdown', e => { if (e.button === 0 && windowed() && roomForTwo() && !apart && !small() && (e.target as Element).closest('[data-page="board"]')) pulled = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
   addEventListener('pointermove', e => {
@@ -1336,7 +1369,7 @@ export const bag: StartScreen = app => {
     else if (data.group) { group = isTab(data.group) && data.group !== group ? data.group : null; stays = false; draw(); main.querySelector('.pockets')?.scrollTo(0, 0); return; }
     else if (isRecipeId(data.make)) { app.ask('crafting', { make: data.make, count: 1 }); return; }
     else if (isRecipeId(data.choose)) { choose(data.choose); return; }
-    else if (isRecipeId(data.quick)) { if ((e as MouseEvent).detail < 2) craftHere(data.quick, Number(data.times)); return; }
+    else if (isRecipeId(data.quick)) { if ((e as MouseEvent).detail < 2) craftHere(data.quick, Number(data.times), true); return; }
     else if (isRecipeId(data.craftnow)) { if ((e as MouseEvent).detail < 2 || times < 2) { shown = data.craftnow; craftHere(data.craftnow, times); } return; }
     else if (isItemId(data.usenow)) { const item = data.usenow; show(false); handOver.takeUp(item); return; }
     else if (data.times !== undefined) { times = Number(data.times); shown ??= glimpse(); draw(); return; }
