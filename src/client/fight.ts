@@ -81,7 +81,7 @@ export interface Rams { readonly wide: number; readonly ahead: number; readonly 
 /** How long the picture holds when you are hurt, and how much longer than an imp the boss holds it. */
 const OUCH = 90, SCRATCH = 40, HEAVY = 1.4;
 /** When your blow beats the last enemy around, your own screen goes slowly for a moment: for how long, how slowly at first, and how far from you nobody else may be fighting, in tiles. A press ends it at once. */
-const LAST = { long: 460, pace: 0.28, alone: 9 };
+const LAST = { long: 460, pace: 0.28, alone: 9, /** After the last blow on a boss, where a press doesn't end it: nobody is left to hit. */ boss: 720, /** So long after it all still goes at full speed, so that what flies off is out in the air before it hangs there. */ bursts: 130 };
 /** A button that was down for less than this was clicked and not held, and whoever clicks may click again within this. In milliseconds. */
 const CLICK = 300;
 /** A shot that takes at least so long goes on following the mouse, and the server hears of it this long before the arrow leaves. In milliseconds. */
@@ -425,7 +425,10 @@ export class Fight {
   /** Whether the picture of the fight holds still just now, because of a blow. */
   get frozen() { return this.stop !== null; }
   /** How fast the picture of the fight goes: 1, or less for a moment when the last enemy is beaten. */
-  get tempo() { return this.slowed > 0 && !this.stop ? 1 - (1 - LAST.pace) * Math.min(1, this.slowed / 220) : 1; }
+  get tempo() { return this.slowed > 0 && !this.stop && !(this.grand && LAST.boss - this.slowed < LAST.bursts) ? 1 - (1 - LAST.pace) * Math.min(1, this.slowed / 220) : 1; }
+  private grand = false;
+  /** A boss near you got its last blow, from anyone. */
+  finishes() { this.slowed = LAST.boss; this.grand = true; }
   /** Enemies whom something is on its way to, that the rules let hit already (view/touch.ts). */
   readonly awaited_ = new Set<number>();
   /** What is heard just now belongs to a hit that shows in this very picture. */
@@ -667,6 +670,7 @@ export class Fight {
       for (const imp of this.imps.values()) if (!imp.hp) imp.hitAt += lost;
       this.lag += lost;
       this.slowed = this.hunted(this.game.you, this.game.position.x, this.game.position.z) ? 0 : this.slowed - elapsedMs;
+      if (this.slowed <= 0) this.grand = false;
     } else this.lag = Math.max(0, this.lag - elapsedMs * 0.6);
     const at = this.serverNow - BEHIND - this.behind.extra - this.lag;
     for (const imp of this.imps.values()) this.show(imp, at, elapsedMs);
@@ -1202,7 +1206,7 @@ export class Fight {
     if (held && this.wish !== null) return;
     // The second slash of a pair comes anyway, and a press before it counts as that one.
     if (this.pairs && this.wish !== null) { if (!held) this.pressedAt = now; return; }
-    this.wish = now; this.wishes = held; this.pairs = false; this.slowed = 0;
+    this.wish = now; this.wishes = held; this.pairs = false; if (!this.grand) this.slowed = 0;
     if (!held) { this.pressedAt = now; this.dropCharge?.(); }
   }
 

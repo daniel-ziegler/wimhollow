@@ -10,6 +10,7 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
   'strong-edge': 'Tap Menus, then Patchwork, and move a patch into the gold notch of your shield, boots or pendant: it works twice as well there. Then swap your weapon with the button at the left and see where its notch is.',
   'tank-pendants': 'Hit with the big sword button and tap your pendant’s button. Then swap the pendant with the button at the left.',
   'cat-crits': 'Hold the big sword button. A golden star is a critical hit: it sets off your Seed Pod, and that your Echo Shell. Then tap Menus, then Patchwork, tap the Black Cat, and pack more Shadow around it.',
+  'last-blow': 'Hit the dazed Tollstorm once with the big sword button. Does it feel like you just beat a boss?',
   'shadow-slash': 'Hold the big sword button and watch the arc behind your blade.',
   'torn-air': 'Dash with the boots button, then hit with the big sword button. Watch the air behind you and the light that goes into your sword.',
   'element-bodies': 'Fight the crowd with the big sword button, then turn to others. Can you tell at a glance who burns the most?',

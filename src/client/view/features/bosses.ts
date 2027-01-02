@@ -27,6 +27,7 @@ import { bare, part, join, put } from '../shapes';
 import { breath, BlownLeaves, inhale, BREATH_LASTS, type BreathOf } from '../wind/breath';
 import { tintOfBody } from '../wind/looks';
 import { airOf } from '../wind/wind';
+import { lastBlow, lingers } from './last-blow';
 import { APART, BellwetherFigure, boulderShape, chunk, lambShape } from './bellwether-figure';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import { stormlingShape, TollstormFigure } from './tollstorm-figure';
@@ -342,9 +343,17 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     dazed.clear(); storm?.clear(); armsOn = false; lambs.clear(); snackers.clear(); falls.length = breaths.length = blown.mesh.count = 0; signs.clear(); falling.length = arrows.length = 0; shadow.visible = false;
     nudge.x = nudge.z = 0; thump = 9; line.visible = edge.visible = false;
   };
+  /** Where the last blow went, and whether that was the very last. */
+  let went = 0, wasLast = false;
+  const fells = () => {
+    shake(0.3); shove = { x: Math.sin(went), z: Math.cos(went), size: 0.75 };
+    const sheds = { seamantis: isLast() ? 'gloom' : 'petal', bellwether: 'wool', knightshift: 'dust', snufferer: 'dust' } as const;
+    lastBlow(fight, air.bits, sheds[kind], at.x, at.z, SIZE[kind].high, went, calm.matches);
+  };
   const blow = (m: Hit) => {
     if (!news) return;
     const { out, high } = SIZE[kind], heavy = m.big || fight.isHeavy(m.by), who = personAt(m.by) ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - at.x, who.z - at.z), x = at.x + Math.sin(way) * out, z = at.z + Math.cos(way) * out, mine = m.by === game.you, own = moves(m.by) && !m.extra;
+    went = way + Math.PI;
     fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy, m.extra);
     fight.harm('boss', m.by, m.did ?? 0, at, m.far, m.extra === true, m.from ?? 'swing');
     if (!open) { silk?.hurt(0.8, 0, own); if (own) shove = { x: -Math.sin(way), z: -Math.cos(way), size: silk ? 0 : 0.12 }; burst(silk ? 'silk' : 'dust', x, high, z, 3, 1.6, 0.7); fight.note({ t: 'boss', sound: 'soft', x, z }); return; }
@@ -633,7 +642,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         case 'hit': blows.push({ m, at: performance.now() + fight.untilContact(m.by, performance.now()) }); break;
         case 'did': actor(m.by); did(m); actor(null); break;
         case 'gives': if (figure instanceof SeamantisFigure) { for (const { who, items } of m.to) items.forEach((item, i) => parcels.push({ who, item, age: 0, from: (figure as SeamantisFigure).tip(new THREE.Vector3()).sub(group.position), aside: i - (items.length - 1) / 2 })); fight.note({ t: 'boss', sound: 'thread', x: at.x, z: at.z }); } break;
-        case 'beaten': fell = false; said = 0; sewnTo = null; for (const b of boulders.values()) if (b.broke < 0) b.broke = 0; break;
+        case 'beaten': fell = false; said = 0; wasLast = true; sewnTo = null; for (const b of boulders.values()) if (b.broke < 0) b.broke = 0; break;
       }
     },
     frame(now, elapsed) {
@@ -657,7 +666,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         // Some live faster than everybody else at times, and their moves go by as much faster.
         const quick = Number(news.more.haste ?? 1), told = news.age + Math.min(0.3, (now - heard) / 1000) * quick, key = `${act} ${news.more.again === true}`, still = fight.frozen; if (!still) clock += seconds * quick;
         if (key !== clocked || Math.abs(told - clock) > 0.3) { clocked = key; clock = told; } else if (!still) clock += (told - clock) * Math.min(1, seconds * 7);
-        const age = clock;
+        const age = act === 'beaten' ? lingers(clock) : clock;
         at.x += (goal.x - at.x) * share; at.z += (goal.z - at.z) * share;
         // Beaten, it turns to the camera, so that its face shows as it goes down.
         const facing = act === 'beaten' ? 0.75 : goal.facing;
@@ -691,6 +700,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         fight.boss = act === 'beaten' || roams?.out ? null : { name: kind, x: at.x, z: at.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH, snufferer: PANDA }[kind].radius, resting: act === 'home', act };
         if (kind === 'knightshift') brightbeardAt.at = fight.boss;
         while (blows[0] && blows[0].at <= now) { const { m } = blows.shift()!; actor(m.by); blow(m); actor(null); }
+        if (wasLast && !blows.length) { wasLast = false; if (act === 'beaten' && clock < 0.6) fells(); }
         if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);
         const trembles = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;
         const air = news.more.air as [number, number] | null | undefined, t = air ? Math.min(1, Math.max(0, (age - air[0]) / (air[1] - air[0]))) : 0;
