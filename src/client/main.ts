@@ -1,7 +1,7 @@
 import './old-link';
 import './no-lab';
 import { bossesFor } from '../rules/features/bosses/worlds';
-import { isHalted } from './pace';
+import { halt, isHalted } from './pace';
 import { opensMenu } from './escapes';
 import { drawCursors } from './cursor';
 import './ui/unchanged';
@@ -66,12 +66,12 @@ import { SpeedCheck } from './ui/speed-check';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
 import { Meter } from './speed';
-import { Behind, Quality } from './quality';
+import { Behind, drawsSimply, Quality } from './quality';
 import { Freezes } from './freezes';
 import { SpeedWatch } from './speed-watch';
 import { PlayWatch } from './play-watch';
 import { consent } from './consent';
-import { lap, nextPicture, startLap } from './laps';
+import { before, lap, nextPicture, startLap } from './laps';
 import { VERSION, fetchPage, leaveForUpdate, liftPicture, reloadAndReturn, reloadBehindPicture, wasUpdated, zoomBefore } from './still';
 import { pieceMs } from './calm';
 import { breath, Loading } from './ui/loading';
@@ -134,6 +134,8 @@ const notes = new Notes(() => noted);
 // Inside another page, such as an artifact, keys only arrive while this one has the focus. The puzzles and the wand stop the presses that would
 // bring it back by themselves, so every press asks for it. First of all listeners, before any of those stops the press.
 window.addEventListener('pointerdown', () => window.focus(), true);
+/** The line to a world on the server, which you go out of while the browser can't draw it. */
+let resting: Connection | null = null;
 let connection: { send(message: ClientMessage): boolean } | null = null, online = false;
 const mouse = new Mouse();
 /** Short breaks, as after an update, are only mentioned when they last longer than this. */
@@ -216,7 +218,7 @@ hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 keepStates();
 if (WATCHES_DARK) view.dark = new DarkWatch(view.renderer.getContext() as WebGL2RenderingContext);
-const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, () => ({ points: Math.max(1, innerWidth * innerHeight), ratio: devicePixelRatio }), level => view.fit(level), text => hud.notice(text));
+const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, () => ({ points: Math.max(1, innerWidth * innerHeight), ratio: devicePixelRatio }), level => view.fit(level), text => hud.notice(text), () => view.renderer.info.memory.textures + view.renderer.info.memory.geometries);
 menu.ways.quality = quality;
 menu.ways.pauses = (alone || solo) && !TOGETHER;
 /** Saves the world that this page is in and goes out of it. Says why if that didn't work. */
@@ -273,10 +275,11 @@ await wake();
 await loading.step('Lighting the fireflies…', 0.92, 2);
 // Browsers build that beside the page, which has time for the bosses then.
 const lit = view.ready(10_000);
-await meanwhile(lit, spare);
+await meanwhile(lit, drawsSimply() ? [] : spare);
 await lit;
-await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 + 0.07 * done, 0.1), 15_000);
-await hover?.warm(adventuring!.creatures, 5_000);
+const simply = drawsSimply();
+if (!simply) await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 + 0.07 * done, 0.1), 15_000);
+if (!simply) await hover?.warm(adventuring!.creatures, 5_000);
 if (adventuring) adventuring.creatures.length = 0;
 if (view.forest) view.forest.hurried = true;
 view.blind = prepared = true;
@@ -369,14 +372,14 @@ function connect(name: string, friend?: Friend) {
       hud.show(false); if (!loaded) loading.rest(); void door?.open(ENDINGS[why]);
     },
   }, () => (game.me ? game.position : null), friend && { id: friend.id, secret: friends.secret() });
-  connection = heard(line);
+  connection = heard(line); resting = line;
   saveAndGo = async () => (await line.leave() ? null : 'The world can’t be reached right now, so the game can’t save where you are standing. All that you found and built is safe.');
 }
 
 /** The room for fighting the camps together. The server is the only one that keeps it. */
 function connectTogether(name: string) {
   bossesFor(false);
-  connection = heard(new Connection(world, name, {
+  connection = heard(resting = new Connection(world, name, {
     message: message => { receive(message); if (message.t === 'welcome' && mine.who) connection?.send({ t: 'ask', feature: 'testing', ask: { build: mine.who.build } }); },
     waiting: () => { online = false; hud.notice('Lost the connection. Trying again…', true); },
     ended: why => {
@@ -390,6 +393,7 @@ function receive(sent: ServerMessage) { startLap(); take(sent); lap(`message ${s
 function take(sent: ServerMessage) {
   const message = understood(sent);
   if (!message) return;
+  const goes = message.t === 'left' && message.away ? game.people.get(message.id)?.name : undefined;
   // Before anything else, so that a page which fails at something newer still changes to the new version.
   if (message.t === 'welcome' && !alone && !solo) void reloadIfUpdated();
   // After an update the world can stand on land that this page is too old to know. Nothing works until the new page is here.
@@ -413,7 +417,7 @@ function take(sent: ServerMessage) {
     // Those worn as you arrive are worked out before the first picture, when a pause doesn't show.
     case 'news': if (message.feature === 'outfits' && !loaded) for (const [, outfit] of (message.news as unknown as OutfitNews).wears) if (outfit) finish(outfit);
       if (message.feature === 'look' && picksLook) meetLook(message.news as unknown as LookNews); break;
-    case 'left': fightOf(game).left(message.id); break;
+    case 'left': fightOf(game).left(message.id); if (goes) hud.notice(`${goes} is away for a moment`); break;
     case 'safe': case 'tick': case 'bag': case 'learned': break;
   }
 }
@@ -594,8 +598,18 @@ const chip = device(view);
 lost.tell = () => {
   const { info } = view.renderer, { x, z } = game.position;
   return [`World ${world}, at ${x.toFixed(0)}, ${z.toFixed(0)}, ${loaded ? 'playing' : 'loading'}, ${game.people.size} people`,
+    `Longest parts of the last picture: ${before.map(([part, ms]) => `${part} ${ms} ms`).join(', ') || 'none over 2 ms'}`,
+    `New paints lately: ${view.shaders.lately.map(({ at, paint }) => `${paint} ${((performance.now() - at) / 1000).toFixed(1)} s before`).join(', ') || 'none'}`,
     `Drawn: ${info.render.calls} calls, ${info.render.triangles} triangles, ${info.memory.geometries} shapes, ${info.memory.textures} pictures, ${info.programs?.length ?? 0} shaders`, ...chip];
 };
+let stood = false;
+lost.went = () => {
+  quality.again();
+  // A server's world goes on, so you go out of it. One's own stands still.
+  if (resting) { online = false; calm(); resting.rest(); }
+  else if (loaded && !isHalted()) { stood = true; halt(true, document.body); }
+};
+lost.back = () => { if (stood) { stood = false; halt(false, document.body); } resting?.again(); };
 const speed = new SpeedPanel(view, game, meter, query.has('stats'));
 const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone || solo) : null;
 const speedCheck = CHECKS_SPEED && adventuring ? new SpeedCheck(view, adventuring, meter, quality) : null;
