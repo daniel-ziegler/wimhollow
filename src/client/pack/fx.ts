@@ -161,7 +161,7 @@ export class Effects {
   /** One small spark that drifts up from here. */
   glint({ x, y, z }: End) { const a = Math.random() * 6.283; this.field.ember({ x, y, z }, Math.sin(a) * 0.25, 0.5 + Math.random() * 0.5, Math.cos(a) * 0.25, 0.55); }
   /** Only the flying pieces. */
-  shatter(x: number, z: number, dir: number, size = 1.6) { this.slivers.burst(x, 0.6, z, dir, size, few(this.element === 'shield' || this.element === 'pollen' ? null : this.element, 16)); }
+  shatter(x: number, z: number, dir: number, size = 1.6) { this.slivers.burst(x, 0.6, z, dir, size, few(this.element === 'shield' ? null : this.element, 16)); }
   /** Light for this one frame. */
   gleam(at: { x: number; y: number; z: number }, power: number) { this.field.glow(at, power); }
   flash(x: number, y: number, z: number, power: number, life = 0.3) { this.field.flash({ x, y, z }, power, life); }
@@ -303,15 +303,6 @@ export class Effects {
     });
     for (let i = Math.round(5 * l.embers); i > 0; i--) this.spark(e, at);
     if (is(e, 0)) this.soot(e, x + on.x * 0.3, z + on.z * 0.3, 0.62 * size, 1700, 90);
-  }
-  /** A puff of pollen that bursts out of something: one thick body that rolls outward close to the ground, slows down and comes apart. */
-  puff(where: () => End, size: number, r: number) {
-    const last = 90, at = where(); this.field.flash(at, 0.9 * size, 0.3); this.rolls('pollen', at.x, at.z, 0.1, r * 1.3, 260);
-    this.add(last, (_, _age, seconds) => {
-      const { x, y, z } = where(), n = 72 * 1000 / last * size * LOOK.pollen.amount * seconds;
-      for (let i = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); i > 0; i--) { const a = Math.random() * 6.283, h = Math.random(), v = r * (0.9 + 2.5 * Math.random()); this.field.jet({ x: x + Math.sin(a) * 0.2, y: y + (h - 0.5) * 0.3, z: z + Math.cos(a) * 0.2 }, Math.sin(a) * v, h * 1.5 - 0.3, Math.cos(a) * v, 1.05 + 0.5 * Math.random(), 0.9); }
-      this.field.glow(at, size);
-    });
   }
   /** Burnt ground, without flames of its own. */
   private soot(e: Element, x: number, z: number, r: number, life: number, wait: number) {

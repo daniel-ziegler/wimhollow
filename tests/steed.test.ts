@@ -10,15 +10,15 @@ import { keepPicked, setLearned } from '../src/rules/features/skills';
 import { giveSteed } from '../src/rules/features/steed';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
-import { stands, STEED_FAST, treads } from '../src/rules/steed';
+import { passable, stands, STEED_FAST, treads } from '../src/rules/steed';
 import { FROM } from '../src/rules/professions';
 import { World } from '../src/rules/world';
 
 const map = LANDS[WORLDS.divided]();
 
 it.each([
-  ['the Hot Springs on the mountain', 117, -214.6], ['the Giant Trees', 118, 514], ['a ruin with a pond', 132, 210], ['a farm full of planters', 118, 514, true], ['the Giant Trees with Light feet', 118, 514, false, true],
-] as [string, number, number, boolean?, boolean?][])('riding and getting off at %s leaves you there', (_, x, z, farm, light) => {
+  ['the Hot Springs on the mountain', 117, -214.6], ['the Giant Trees', 118, 514], ['a ruin with a pond', 132, 210], ['a farm and over the edge of a stone', 118, 514, true, false, 3.3], ['a farm and through a gap between two bushes', 118, 514, true, false, 2.7], ['the Giant Trees with Light feet', 118, 514, false, true],
+] as [string, number, number, boolean?, boolean?, /** Which way the first ride goes. */ number?][])('riding and getting off at %s leaves you there', (_, x, z, farm, light, first = 0) => {
   let now = 1e6; const clock = vi.spyOn(performance, 'now').mockImplementation(() => now), skip = () => {};
   const world = new World(map), you = world.join('Ada', 0, { x, z, facing: 0 }), steed = new Steed(); let backs = 0, here = false, leapt = 0, seen = 0; let passed = 0; const other = new Steed(), shown = { x, z, facing: 0 };
   const game = new Game(WORLDS.divided, m => { if (m.t === 'walk') world.receive(you, m.seq, m.moves, m.face); return true; }, true, true, map);
@@ -45,7 +45,7 @@ it.each([
   if (light) { setLearned(adventure, you, 'gathering', FROM.gathering.at(-1)!); keepPicked(adventure, you, ['light_feet']); learned.gathering = FROM.gathering.at(-1)!; picked.add('light_feet'); }
   let rode = 0, top = 0;
   for (let i = 0; i < (farm ? 40 : 12); i++) {
-    const a = i * 2.4, way = { dx: Math.sin(a), dz: Math.cos(a) }, from = { ...game.position };
+    const a = i * 2.4 + first, way = { dx: Math.sin(a), dz: Math.cos(a) }, from = { ...game.position };
     steed.call(game); go(1500 + i * 90, way); top = Math.max(top, steed.speed); steed.getOff(); go(1600, null);
     const at = { ...game.position }; rode += Math.hypot(at.x - from.x, at.z - from.z);
     expect(steed.mode).toBe('free'); if (farm) expect(stands(game.land, at.x, at.z)).toBe(true);
@@ -54,10 +54,24 @@ it.each([
   }
   expect(rode).toBeGreaterThan(100); expect(backs).toBe(0);
   if (light) { expect(top).toBeGreaterThan(STEED_FAST * 1.05); picked.clear(); learned.gathering = 0; }
-  if (farm) { expect(leapt).toBeGreaterThan(100); /* One route gives 0.56 to 0.88, depending only on where its rides begin, and about 0.8 over many. */ expect(seen / passed).toBeGreaterThan(0.5); }
+  if (farm) { expect(leapt).toBeGreaterThan(100); /* One route gives 0.45 to 0.88, depending only on where its rides begin, and about 0.8 over many. */ expect(seen / passed).toBeGreaterThan(0.5); }
   // The way home and the doors of the caves put a rider somewhere else, on foot, and nothing brings them back to where they rode.
   steed.call(game); go(1500, { dx: 1, dz: 0 }); adventure.moveTo(you, x + 40, z + 40); const there = { x: you.x, z: you.z }; go(800, null);
   for (const at of [you, game.position]) expect(Math.hypot(at.x - there.x, at.z - there.z)).toBeLessThan(0.1);
   expect(steed.mode).toBe('free');
   clock.mockRestore();
 }, 60_000);
+
+it('takes nobody through what stands in the way, whatever corners they say they turned at', () => {
+  /* Beside an oak. */ const at = { x: 174.12, z: 502.79 }, skip = () => {}, near = Array.from({ length: 3600 }, (_, i) => ({ x: at.x + (i % 60) / 10 - 3, z: at.z + Math.floor(i / 60) / 10 - 3 }));
+  // One world for all of them: getting its land ready takes several seconds.
+  let now = 1e6, backs = 0; const world = new World(map);
+  const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: () => 0.5, cleared: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip }, tell: (m: ServerMessage) => { if (m.t === 'news' && m.feature === 'steed' && 'back' in (m.news as object)) backs++; } }, true, true, true);
+  for (const [i, wrong] of ['x', [[1]], [[NaN, 0]], Array(99).fill([at.x, at.z]), 'blocked', null].entries()) {
+    backs = 0; const you = world.join(`Ada ${i}`, 0, { ...at, facing: 0 });
+    giveSteed(adventure, you); const says = (ask: Record<string, unknown>) => adventure.receive(you, { t: 'ask', feature: 'steed', ask });
+    const blocked = near.find(p => !passable(world.land, p.x, p.z))!; expect(blocked).toBeDefined();
+    says({ ...at, way: 0 }); now += 200; says({ ...at, way: 0, by: [[at.x, at.z]] }); expect(backs).toBe(0);
+    now += 200; says({ ...at, way: 0, by: wrong === 'blocked' ? [[blocked.x, blocked.z]] : wrong }); expect(backs).toBe(1);
+  }
+});

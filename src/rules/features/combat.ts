@@ -26,7 +26,6 @@ import { intoOf, twiceOf } from './way-numbers';
 import { wornBy } from './gear';
 import { threadedBy } from './golden-thread';
 import { glowOf } from './glow';
-import { givenNear } from './near';
 import { GRUDGE, grudgesOf, type Mind } from './grudges';
 import { isIntro, isOnOwn, ownStep } from './guide-steps';
 import { gainXp, XP } from './levels';
@@ -212,12 +211,13 @@ export const WEAPONS = {
     { time: 210, contact: 105, damage: 6, stagger: 6, push: 0.4, pull: 0.9, reach: 1.5, arc: Math.PI, charges: true, leads: true },
     { time: 520, contact: 105, damage: 8.5, stagger: 12, push: 3, pull: 0.9, reach: 1.6, arc: Math.PI, charges: true },
   ], special: { time: 640, contact: 350, damage: 16, stagger: 20, push: 0, pull: 0, reach: 7.5, line: 0.95, charges: true, throws: true } },
-  /** A slash up across, one back down across it, a quick bash through the middle of that cross, and then the whole body turns once with the shield held out, which lets out everything that it has stored (nightglass-shield.ts). The right click sends its ghost ahead, and `then` is the dash to it. */
+  /** A slash up across, one back down across it, a quick bash through the middle of that cross, and then the whole body turns with the shield held out, which hits everyone around and charges it. That goes right on into one huge bash, which carries them to whoever they go for and lets out everything that it has stored (nightglass-shield.ts). The right click sends its ghost ahead, and `then` is the dash to it. */
   nightglass_shield: { reach: 1.5, arc: 1.65, most: 8, hearts: 0, from: 4.2, moves: [
     { time: 400, contact: 190, damage: 9, stagger: 14, push: 1.2, pull: 0.2, charges: true },
     { time: 420, contact: 180, damage: 9, stagger: 14, push: 1.2, pull: 0.2, charges: true },
     { time: 350, contact: 220, damage: 11, stagger: 18, push: 1, pull: 0.85, reach: 1.7, arc: 1, charges: true },
-    { time: 780, contact: 370, damage: 14, stagger: 28, push: 3, pull: 0.45, reach: 2, arc: Math.PI, charges: true },
+    { time: 390, contact: 220, damage: 5, stagger: 10, push: 0.3, pull: 0.4, reach: 2, arc: Math.PI, charges: true, leads: true },
+    { time: 820, contact: 240, damage: 20, stagger: 34, push: 7, pull: 1.5, seeks: 1.4, reach: 2.2, arc: 1.2, charges: true },
   ], special: { time: 340, contact: 130, damage: 6, stagger: 8, push: 0, pull: 0, reach: 9, line: 0.6, charges: true, afar: true }, then: [
     // It hits whoever they pass on the way, at that moment (`RAMS` in nightglass-shield.ts), and nobody by itself.
     { time: 420, contact: 90, damage: 7, stagger: 10, push: 1.5, pull: 0, steps: true, charges: true, afar: true },
@@ -543,7 +543,7 @@ class Fight {
     if (next && now >= next.at && !hero.blow) { hero.flurry.shift(); this.stab(player, next); }
     for (const bite of hero.bites) if (--bite.steps <= 0) this.bite(player, hero, bite);
     hero.bites = hero.bites.filter(b => b.steps > 0);
-    const fights = inCombat(adventure, player), knits = adventure.gear && fights && !hero.downUntil && hero.health < hero.most ? buildOf(adventure, player).knits + givenNear(adventure, player, 'heals') : 0;
+    const fights = inCombat(adventure, player), knits = adventure.gear && fights && !hero.downUntil && hero.health < hero.most ? buildOf(adventure, player).knits : 0;
     if (!knits) hero.knitAt = now + HERO.heal;
     else if (now >= hero.knitAt) { hero.health = Math.min(hero.most, hero.health + knits); hero.knitAt = now + HERO.heal; this.tell(player); }
     if (hero.health >= hero.most || (adventure.gear && (now < hero.healAt || fights))) hero.mendAt = now + HERO.mend;
@@ -603,7 +603,7 @@ class Fight {
   private sheltered(player: Player, damage: number): number {
     const { adventure } = this;
     if (!adventure.gear) return damage;
-    const guards = buildOf(adventure, player).guards + givenNear(adventure, player, 'guards'), guarded = guardedBy(adventure, player);
+    const guards = buildOf(adventure, player).guards, guarded = guardedBy(adventure, player);
     return guards || guarded ? round(damage * (1 - Math.min(SHELTER.most, guards)) * (1 - guarded)) : damage;
   }
 

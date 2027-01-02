@@ -579,6 +579,11 @@ const RAMMING: readonly [Cut, Cut] = [
   { ...SHOVES[0], body: [SHOVES[0].body[0], [0.95, 0.52, 4.8, 3.2, 0, 0, 0.1, -1.1], [1.5, 0.1, 3.4, 1, 0, 0, 0.5, -0.6]], blade: [SHOVES[0].blade[0], facing(0, [0.05, 0.04], 1.95, 0.14), facing(1.5, [1.55, 0.2], 1.15, 0.2)], from: 164, for: 56, stays: 20, rest: 370, holds: 60, oomph: 2.1 },
   { ...SHOVES[1], body: [SHOVES[1].body[0], [-0.85, 0.52, 4.8, -3.2, 0, 0, 0.9, 0.5], [-1.5, 0.1, 3.4, -1, 0, 0, 0.9, 0.4]], blade: [SHOVES[1].blade[0], facing(0, [-0.05, 0.04], 1.95, 0.14), facing(-1.5, [-1.75, 0.2], 1.15, 0.2)], from: 164, for: 56, stays: 20, rest: 370, holds: 60, oomph: 2.1 },
 ];
+/** The huge bash at the end of it, from each side. The turn runs out into it: they sink behind the shield with everything drawn back, and then all of it goes ahead at once and stays there for a moment. */
+const CRASHING: readonly [Cut, Cut] = [
+  { ...BASHES, body: [[-1.75, -0.18, 4, -3.6, 0, 0, 1, 0.45, -0.1], [1.05, 0.6, 6.2, 5, 0, 0, 0, -1.2, 0.2], [0.5, 0.3, 4.4, 2.2, 0, 0, 0.3, -0.7, 0.1]], blade: [facing(-1, [-2.2, 0.75], 1.2, -0.1), facing(0, [0.05, 0.3], 2.15, 0.16), facing(0.25, [0.3, -0.05], 1.5, 0.1)], from: 186, for: 54, stays: 150, rest: 790, holds: 90, oomph: 3.2 },
+  { ...BASHES, body: [[1.7, -0.16, 4, 3.4, 0, 0, 0.5, 0.25, -0.1], [-0.95, 0.6, 6.2, -5, 0, 0, 1, 0.6, 0.2], [-0.5, 0.3, 4.4, -2.2, 0, 0, 0.8, 0.3, 0.1]], blade: [facing(1.15, [1.7, 0.7], 1.05, -0.1), facing(0, [-0.05, 0.3], 2.15, 0.16), facing(-0.3, [-0.5, -0.05], 1.4, 0.1)], from: 186, for: 54, stays: 150, rest: 790, holds: 90, oomph: 3.2 },
+];
 /** The thump of the Silver Shield, from each side: straight in with all of its face, and back out to the same side, where the first slash begins. */
 const THUMPS: readonly [Cut, Cut] = [
   { ...SHOVES[0], body: [SHOVES[0].body[0], [0.95, 0.5, 4.6, 3, 0, 0, 0.1, -1.1], [-0.9, 0.08, 3, -0.8, 0, 0, 0.8, 0.1]], blade: [SHOVES[0].blade[0], facing(0, [0.05, 0.04], 1.95, 0.14), facing(-0.9, [-1.5, -0.1], 1.1, 0)], from: 164, for: 56, stays: 45, rest: 390, holds: 60, oomph: 2 },
@@ -680,13 +685,14 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   silver_shield: [
     THUMPS[0], PAIR[0], { ...PAIR[1], rest: 320 }, WHIRLED[0], WHIRLED[1], { ...WHIRLED[2], rest: 450 }, HURL,
   ],
-  // A slash up from the right, a slash up from the left across it, a quick bash through the middle of that cross, and then the whole body whirls around once with the shield held out. Its ghosts stay behind on all of these ways (nightglass-shield.ts).
+  // A slash up from the right, a slash up from the left across it, a quick bash through the middle of that cross, then the whole body whirls around with the shield held out, and right on into one huge bash. Its ghosts stay behind on all of these ways (nightglass-shield.ts).
   nightglass_shield: [
     { body: [[-1.3, 0.12, 4.2, -1.1, 0, 0, 0.8, 0.1], [0.9, 0.02, 1.4, 1.3, 0, 0, 0.3, -0.6], [1.05, 0, 1.6, 1.2, 0, 0, 0.3, -0.6]], blade: [plate(-2.2, -0.42, 1.05), plate(1.75, 0.5, 1.45, [1.35, 0.4]), plate(2.1, 0.42, 1.25, [1.5, 0.3])], from: 130, for: 96, rest: 330, holds: 60, oomph: 1.25 },
     { body: [[1.25, 0.12, 4.2, 1.1, 0, 0, 0.4, -0.5], [-0.8, 0.02, 1.4, -1.2, 0, 0, 0.7, 0.2], [-1, 0, 1.6, -1.2, 0, 0, 0.7, 0.2]], blade: [plate(2.15, -0.4, 1.05, [1.5, -0.45]), plate(-1.85, 0.5, 1.45), plate(-2.15, 0.4, 1.2)], from: 130, for: 96, rest: 340, holds: 60, oomph: 1.25 },
     RAMMING[0],
-    // It goes on from where the bash has carried them, the same way around, and runs out to the side where the next round begins.
-    { body: [[1.75, 0.04, 5, 0.6, 0, 0, 0.6, -0.4], [0.4, 0.18, 2.2, 1.2, 0, 0, 0.9, 0.5], [1.25, 0.24, 4, 1.4, 0, 0, 0.5, -0.5]], blade: [plate(1.85, 0.12, 1.15, [1.6, 0.15]), plate(0.45, 0.06, 1.7), plate(1.7, 0.02, 1.35, [1.45, 0])], spin: Math.PI * 2, leaps: { high: 5.5, from: 120, to: 390 }, pace: [0.7, 0.7], from: 70, for: 310, stays: 20, rest: 700, holds: 50, oomph: 2.5 },
+    // It goes on from where the bash has carried them, the same way around, and a little more than once, so that it ends drawn back for the last bash.
+    { body: [[1.75, 0.04, 5, 0.6, 0, 0, 0.6, -0.4], [-1.3, -0.05, 3, -2, 0, 0, 0.9, 0.5], [-1.6, -0.16, 3.8, -3, 0, 0, 1, 0.45]], blade: [plate(1.85, 0.12, 1.15, [1.6, 0.15]), plate(-1.75, 0.16, 1.65), plate(-2.2, 0.45, 1.2)], spin: Math.PI * 4, leaps: { high: 4.5, from: 70, to: 330 }, pace: [0.8, 0.9], from: 30, for: 345, stays: 0, rest: 620, holds: 50, oomph: 1.5 },
+    CRASHING[0],
     // The right click: a throw from the hip, in which only its ghost lets go.
     { ...HURL, body: [[-1.4, 0, 3.4, -1.2, 0, 0, 0.9, 0.3], HURL.body[1], HURL.body[2]], from: 54, for: 76, rest: 340, holds: 60, oomph: 1.3 },
     // The dash to it, behind the shield all the way.
@@ -800,7 +806,7 @@ const OTHERS: { readonly [W in WeaponName]?: (cuts: readonly Cut[]) => readonly 
   frostfang: ([a, b, c, ...rest]) => [mirrorCut(a!), mirrorCut(b!), mirrorCut(c!), ...rest],
   bellringer: ([a, b, ...rest]) => [asCut(a!, b!), asCut(b!, a!), ...rest],
   silver_shield: ([thump, a, b, first, second, third, ...rest]) => [asCut(thump!, THUMPS[1]), asCut(a!, b!), asCut(b!, a!), spinsBack(first!, b!.blade[0]), spinsAgain(second!), spinsAgain(third!), ...rest],
-  nightglass_shield: ([a, b, bash, spin, ...rest]) => [asCut(a!, b!), asCut(b!, a!), asCut(bash!, RAMMING[1]), (({ blade, ...cut }) => ({ ...cut, blade: [blade[0], blade[1], plate(-1.7, 0.02, 1.35)] }))(spinsBack(spin!, plate(-1.9, 0.12, 1.1))) satisfies Cut, ...rest],
+  nightglass_shield: ([a, b, bash, spin, crash, ...rest]) => [asCut(a!, b!), asCut(b!, a!), asCut(bash!, RAMMING[1]), spinsBack(spin!, plate(-1.9, 0.12, 1.1)), asCut(crash!, CRASHING[1]), ...rest],
 };
 /** Whose round ends on the side across from where it began, so that the next one comes back from there. */
 const CROSSES: ReadonlySet<WeaponName> = new Set(['greatsword', 'silver_shield', 'nightglass_shield']);
@@ -1299,7 +1305,7 @@ class CombatScene implements Scene {
     this.group.add(this.wind.group, this.wave.mesh, this.bits.mesh, this.stir.splashes.mesh, this.sparks.mesh, this.gashes.group, this.cuts.mesh, this.marks.mesh, ...this.stars.map(s => s.mesh));
   }
   first() { const lane = new Lane('imp').mesh; lane.visible = true; return [lane, new Marks('imp', 1).group, new Streak().mesh, new Slash().mesh, new Cuts().mesh, this.stir.splashes.sample(), ...this.wind.first()]; }
-  onLand(land: ForestView) { this.stir.land = land; this.group.add(land.clippings.mesh); under.at = (x, z) => land.groundAt(x, z); under.mow = (...a) => land.mow(...a); }
+  onLand(land: ForestView) { this.stir.land = land; this.group.add(land.clippings.mesh); under.at = (x, z) => land.groundAt(x, z); under.mow = (...a) => land.mow(...a); under.bursts = (...a) => land.bursts(...a, this.bits); }
   welcome() { this.fight.welcome(); this.wind.clear(); }
   get walkers() {
     return [...this.fight.imps.values()].filter(imp => imp.state !== 'dead').flatMap(imp => this.foes.get(imp.id)?.steps ?? [{ x: imp.x, z: imp.z, r: FIGURES[imp.kind].wide }]);
@@ -1740,6 +1746,8 @@ class CombatScene implements Scene {
         else if (h.does === 'fan' || h.does === 'ray') {
           bits.throw('dust', 7, h.x, h.z, back, 0.8, 2.2, DUST);
           this.stir.loosed(h, h.dir, 1.6);
+          // The greatbow kicks back.
+          if (h.by === this.game.you && this.fight.weaponOf(h.by) === 'emberwood_greatbow') this.kicks(back, this.fight.swings.get(h.by)?.move === 2 ? 0.14 : 0.09, now);
         } else if (h.does === 'quick' || h.does === 'twin') this.stir.loosed(h, h.dir, 1);
         break;
       }

@@ -1,5 +1,7 @@
 // The spells that patches cast by themselves once something sets them off (chains.ts): what pendants and off-hands did before there was spirit energy.
 // Each has a line here, and its patch in PIECES (patchwork.ts) says which one it casts.
+import { WISP } from '../patch-touch';
+import { sendWisp } from './healing-wisp';
 import type { Adventure } from '../adventure';
 import type { Element, Spell } from '../patchwork';
 import type { Player } from '../world';
@@ -29,7 +31,7 @@ export const SPELLS: { readonly [S in Spell]: (adventure: Adventure, player: Pla
   },
   fireball: (adventure, player, _, power, own, blow, might) => { const { way, to } = flungAt(adventure, player, blow, FIREBALL.speed); send(adventure, player, way, 1, power, own, to, might); },
   bolt: (adventure, player, dir, power, own, _, might) => { cast(adventure, player, dir, power, 1, own, might); },
-  heals: (adventure, player, _, power) => { const to = hurtNear(adventure, player); if (to) mend(adventure, player, to, power); },
+  heals: (adventure, player, _, power) => { const to = hurtNear(adventure, player); if (to && WISP.on) sendWisp(adventure, player, to, power); else if (to) mend(adventure, player, to, power); },
   whirlwind: (adventure, player, _, power, own, __, might) => { callElement(adventure, player, 'whirlwind', power, own, might); },
   claw: (adventure, player, _, power, own, __, might) => { callElement(adventure, player, 'claw', power, own, might); },
   sunbeam: (adventure, player, _, power, own, __, might) => { callElement(adventure, player, 'sunbeam', power, own, might); },
