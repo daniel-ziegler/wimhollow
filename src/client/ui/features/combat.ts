@@ -1,6 +1,6 @@
 // Hearts, the Punch button and the sounds of a fight.
 import { OWN_HIT } from '../../own-hit';
-import { OwnEdge } from './own-edge';
+import { OwnEdge, OwnTint } from './own-edge';
 import { snowfall } from '../../view/mountain/ground';
 import { bossAggro } from './aggro-boss';
 import { elementsOf } from '../../elements';
@@ -63,7 +63,7 @@ export const combat: StartScreen = app => {
     allyBars.meant = allyBars.heals && onto !== null && onto !== game.you ? onto : null;
   };
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
-  const damage = new DamageNumbers(app), stacks = new StackMarks(app), eyes = bossAggro(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), armor = armorSign(hearts.element), low = new LowHealth(sounds), hurt = make('hurt'), edge = new OwnEdge(), punch = make('punch', 'button') as HTMLButtonElement;
+  const damage = new DamageNumbers(app), stacks = new StackMarks(app), eyes = bossAggro(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), armor = armorSign(hearts.element), low = new LowHealth(sounds), hurt = make('hurt'), edge = new OwnEdge(), tint = new OwnTint(), punch = make('punch', 'button') as HTMLButtonElement;
   punch.type = 'button'; let armed: string | null = null;
   const atHand = () => AT_HAND.get(app.game)?.() ?? null;
   // With gear, slot-waits.css shows it to whoever plays with their fingers.
@@ -108,7 +108,7 @@ export const combat: StartScreen = app => {
     const onto = fight.channel ? fight.turnBeam(mends() && app.pointedAt !== app.game.you ? app.pointedAt : null, aim(), elementsOf(app.game).edges.get(app.game.you) === 'life') : null; if (onto) app.ask('healing', onto);
   };
   menu.ways.sound = sounds;
-  hud.prepend(low.element, hurt, edge.element); hud.append(hearts.element, punch); if (DEV) side().append(...pullSliders(fight));
+  hud.prepend(tint.element, low.element, hurt, edge.element); hud.append(hearts.element, punch); if (DEV) side().append(...pullSliders(fight));
 
   ahead(() => sounds.prepare());
   soundFiles.begin(); shore.begin();
@@ -125,7 +125,7 @@ export const combat: StartScreen = app => {
 
   let last = 0, dripped = -1e9;
   return {
-    welcome() { edge.clear(); dripped = -1e9; later.welcome(); damage.clear(); stacks.clear(); trying?.welcome(); },
+    welcome() { edge.clear(); tint.clear(); dripped = -1e9; later.welcome(); damage.clear(); stacks.clear(); trying?.welcome(); },
     still: () => fight.lies,
     pace: () => fight.pace,
     key(code) {
@@ -180,11 +180,11 @@ export const combat: StartScreen = app => {
           continue;
         }
         sounds.play(h, app.game);
-        if (OWN_HIT.on && (h.t === 'bit' || h.t === 'fell') && h.who === app.game.you && fight.ownHurt && h.did) edge.struck(fight.ownHurt, now);
+        if (OWN_HIT.on && (h.t === 'bit' || h.t === 'fell') && h.who === app.game.you && fight.ownHurt && h.did) { edge.struck(fight.ownHurt, now); tint.struck(fight.ownHurt.share, now); }
         if (!OWN_HIT.on && h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 1 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }], 600);
       }
       if (fight.drainedAt > dripped) { dripped = fight.drainedAt; edge.drips(now); }
-      edge.frame(now, Math.min(100, now - last));
+      edge.frame(now, Math.min(100, now - last)); tint.frame(now);
       if (chimes && revivedFor(fight, app.game.you, now) > REVIVE.rise) { chimes = false; sounds.play({ t: 'woke', who: app.game.you }, app.game); }
       sounds.rain(SKY.uRain.value * (1 - snowfall.much) * (inCave(app.game) ? 0.3 : isDry(app.game.position.x, app.game.position.z) ? 0.5 : 1)); soundFiles.around(app.game, now); shore.frame(app.game, now);
       damage.frame(now); stacks.frame(now); eyes();

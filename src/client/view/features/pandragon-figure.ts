@@ -10,6 +10,7 @@ import type { Core } from './cores';
 import { fuse } from '../fused';
 import { join, put } from '../shapes';
 import { Heavy, Paws, Trail, type Stand } from './pandragon-life';
+import { TailPower } from './tail-power';
 import { bodyShapes, CHEEK_AT, cheekShapes, EAR_AT, earShapes, eyeShapes, flower, headParts, LIMB, LONG, muzzle, MUZZLE_AT, paw, REACH, ROSE, ROSE_PALE, shin, thickAt, thigh, wing, wreath } from './pandragon-shapes';
 
 /** So many spots from the front are its back, and the others its tail. */
@@ -55,6 +56,21 @@ const POSES = {
   blooms: pose({ spine: [[0, 6.4, 0.4], [0, 5.7, -0.5], [0.5, 5, -1.1], [1.3, 4.4, -0.7], [1.4, 3.9, 0.4], [0.5, 3.4, 1.3], [-0.8, 3, 1.1], [-1.5, 2.6, 0], [-1, 2.2, -1.3], [0.4, 1.9, -1.8], [1.7, 1.7, -1.1], [2.1, 1.5, 0.3], [1.5, 1.2, 1.6], [0.2, 1, 2.2]], head: [0, 0.7, 0.75, -0.2, 0, 0], paws: [...both(2.4, 6.6, 1.1, -1.4), ...both(1.6, 3.2, 1.6, -0.6)], wing: 1 }),
 };
 const mixed = (a: Pose, b: Pose, t: number): number[] => a.map((v, i) => lerp(v, b[i]!, t));
+/** Which way each piece of its back runs as seen from the side, counted on so that a whole coil is more than a turn, and how long each is. */
+const sided = (p: Pose) => { let was = Math.PI; return Array.from({ length: POINTS - 1 }, (_, i) => { const y = p[i * 3 + 4]! - p[i * 3 + 1]!, z = p[i * 3 + 5]! - p[i * 3 + 2]!, a = Math.atan2(y, z), d = Math.atan2(Math.sin(a - was), Math.cos(a - was)); was += d; return [was, Math.hypot(y, z)] as const; }); };
+const SIDED = { prowls: sided(POSES.prowls), ball: sided(POSES.ball) };
+/** From walking to a ball and back. Its back rolls up piece by piece, as a real one does: straight from pose to pose each spot would go right through its belly. rolled: how far that is, from 0 to 1, at each part of it, 0 its neck and 1 the tip of its tail. */
+function rolledUp(rolled: (part: number) => number): number[] {
+  const a = POSES.prowls, b = POSES.ball, to = mixed(a, b, rolled(0.1)), hips = 5, held = [1, 2].map(n => lerp(a[hips * 3 + n]!, b[hips * 3 + n]!, rolled(hips / 17)));
+  for (let i = 0; i < POINTS; i++) {
+    const k = rolled(i / (POINTS - 1)); to[i * 3] = lerp(a[i * 3]!, b[i * 3]!, k); if (!i) continue;
+    const [from, far] = SIDED.prowls[i - 1]!, [goal, near] = SIDED.ball[i - 1]!, way = lerp(from, goal, k), long = lerp(far, near, k);
+    to[i * 3 + 1] = to[i * 3 - 2]! + Math.sin(way) * long; to[i * 3 + 2] = to[i * 3 - 1]! + Math.cos(way) * long;
+  }
+  const up = held[0]! - to[hips * 3 + 1]!, ahead = held[1]! - to[hips * 3 + 2]!; for (let i = 0; i < POINTS; i++) { to[i * 3 + 1] = Math.max(0.85, to[i * 3 + 1]! + up); to[i * 3 + 2]! += ahead; }
+  for (let i = 0; i < 16; i++) to[PAWS + i] = lerp(a[PAWS + i]!, b[PAWS + i]!, rolled(i < 8 ? 0.15 : 0.4));
+  return to;
+}
 /** Where along its back the big flowers of the last stage open, left and right of its spikes in turn. */
 const BLOOMS = [0.22, 0.25, 0.345, 0.375, 0.47, 0.5];
 /** From where on its body its legs grow: the front ones and the back ones. */
@@ -68,6 +84,8 @@ export class PandragonFigure extends BossFigure {
   private readonly legs = [0, 1, 2, 3].map(() => ({ upper: this.joint(this.inside), lower: this.joint(this.inside), paw: this.joint(this.inside) }));
   private readonly wings = [0, 1].map(() => this.joint(this.inside)); private readonly flowers: THREE.Object3D[];
   private readonly chest = this.joint(this.inside);
+  /** The light in its tail. */
+  private power: TailPower | null = null; private readonly along: Float32Array; private full = 0; private strong = 0;
   /** The body: the corners as if it were straight, and the shape that is bent. */
   private readonly body: THREE.BufferGeometry; /** s: how far along it each corner is. bone, part: between which two spots of the curve, and how near to the second. round: how much its belly's roundness moves it. */
   private readonly rest: { at: Float32Array; normal: Float32Array; out: Float32Array; bone: Uint16Array; part: Float64Array; round: Float64Array };
@@ -86,7 +104,7 @@ export class PandragonFigure extends BossFigure {
     this.body = join(bodyShapes()); this.body.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 4, 0), 16);
     const copy = (name: string) => Float32Array.from(this.body.getAttribute(name).array), at = copy('position'), s = new Float32Array(at.length / 3);
     for (let i = 0; i < s.length; i++) { s[i] = Math.min(1, Math.max(0, at[i * 3 + 2]! / LONG)); at[i * 3 + 2]! -= s[i]! * LONG; }
-    this.rest = { at, normal: copy('normal'), out: copy('aOut'), bone: Uint16Array.from(s, v => Math.min(STEPS - 2, Math.floor(v * (STEPS - 1)))), part: Float64Array.from(s, v => v * (STEPS - 1) - Math.min(STEPS - 2, Math.floor(v * (STEPS - 1)))), round: Float64Array.from(s, v => Math.exp(-(((v - 0.2) / 0.15) ** 2))) };
+    this.along = s; this.rest = { at, normal: copy('normal'), out: copy('aOut'), bone: Uint16Array.from(s, v => Math.min(STEPS - 2, Math.floor(v * (STEPS - 1)))), part: Float64Array.from(s, v => v * (STEPS - 1) - Math.min(STEPS - 2, Math.floor(v * (STEPS - 1)))), round: Float64Array.from(s, v => Math.exp(-(((v - 0.2) / 0.15) ** 2))) };
     for (const name of ['position', 'normal', 'aOut']) (this.body.getAttribute(name) as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage);
     this.add(this.inside, this.body);
     const big = this.joint(this.head), [skull, mane] = headParts(); big.scale.setScalar(1.24);
@@ -107,7 +125,7 @@ export class PandragonFigure extends BossFigure {
   get core(): Core { return { on: this.chest, at: [0, 0, 0], wide: 0.95 }; }
   get crown(): Crown { return { on: this.head, at: [0, 0.3, 0.3], up: 2.1, wide: 1.25 }; }
   /** Its body changes its shape all the time, so that is drawn by itself. */
-  override fuse() { fuse(this.group, [this.body]); return this; }
+  override fuse() { fuse(this.group, [this.body]); this.power = new TailPower(this.inside, this.body, this.along); return this; }
   /** How many of these points it hides from the camera, all in the world. from: the way to the camera, 1 long. */
   hides(points: readonly THREE.Vector3[], from: THREE.Vector3): number {
     const balls = this.spots.filter((_, i) => i % 3 === 0).map((f, i) => ({ at: this.inside.localToWorld(f.p.clone()), r: thickAt(i * 3 / (STEPS - 1)) * 1.1 }));
@@ -158,7 +176,7 @@ export class PandragonFigure extends BossFigure {
   /** What its weight makes of a pose: paws that stand where they are until they take a step, a back and a head that come a little late and swing past, a tail that trails, and a body that gives when it lands. */
   private weighs(now: number[], act: string, seconds: number, spins: boolean, /** How closely its tail goes along. */ stiff: number) {
     const { group, whole } = this, turned = group.rotation.y, at: Stand = { x: group.position.x + Math.cos(turned) * whole.position.x + Math.sin(turned) * whole.position.z, y: whole.position.y, z: group.position.z - Math.sin(turned) * whole.position.x + Math.cos(turned) * whole.position.z, way: turned + this.yaw };
-    const high = group.position.y + whole.position.y, flying = this.high > 0.02 || this.stage === 3 && act !== 'rears' && act !== 'rise' || act === 'rolls' || (act === 'flops' || act === 'wiggles') && high > 0.3;
+    const high = group.position.y + whole.position.y, flying = this.high > 0.02 || this.stage === 3 && act !== 'rears' && act !== 'rise' || act === 'rolls' && spins || (act === 'flops' || act === 'wiggles') && high > 0.3;
     // Its paws.
     const spots = [0, 1, 2, 3].map(i => [now[PAWS + i * 4]!, now[PAWS + i * 4 + 2]!] as const), stands = [0, 1, 2, 3].map(i => !flying && whole.position.y < 0.25 && now[PAWS + i * 4 + 1]! < 1.05);
     for (const i of [0, 1]) { const y = now[PAWS + i * 4 + 1]! + whole.position.y, fast = seconds > 0 ? (this.heldUp[i]! - y) / seconds : 0; if (stands[i] && y < 1.1 && fast > 3) this.press.speed += Math.min(6, fast * 0.4); this.heldUp[i] = y; }
@@ -197,7 +215,7 @@ export class PandragonFigure extends BossFigure {
     // The stage counts from the moment at which it rears up, but it looks so only once it is up.
     const stage = this.stage, was = act === 'rears' && age < PANDA.rears.turns ? stage - 1 : stage, base = [POSES.prowls, POSES.stands, POSES.flies][stage - 1]!;
     const breath = Math.sin(time * 2.1), blown = (t: number, wide: number) => Math.exp(-(((age - t) / wide) ** 2));
-    let to: number[], quick = 9, mouth = 0, cheeks = 0, mood: 'open' | 'cross' | 'sleepy' | 'shut' = 'cross', turn = 0, /** How much its tail cracks like a whip, which its pose draws by itself. */ cracks = 0, lift = 0, on = 0, tilt = 0, /** How much it is pressed flat. */ flat = 0, shakes = 0, spins = false, sways = 1, /** How far its wings are folded away, where they would go through its head. */ folds = 0;
+    let to: number[], quick = 9, mouth = 0, cheeks = 0, mood: 'open' | 'cross' | 'sleepy' | 'shut' = 'cross', turn = 0, /** How much its tail cracks like a whip, which its pose draws by itself. */ cracks = 0, lift = 0, on = 0, tilt = 0, /** How much it is pressed flat. */ flat = 0, shakes = 0, spins = false, sways = 1, /** How far its wings are folded away, where they would go through its head. */ folds = 0, /** How much power is in its tail, and how bright that is. */ charge = 0, glows = 0;
     const paw = (i: number, x: number, y: number, z: number, tip = 0) => { const at = PAWS + i * 4; to[at]! += x; to[at + 1]! += y; to[at + 2]! += z; to[at + 3]! += tip; };
     const nod = (by: number, side = 0) => { to[HEAD + 3]! += by; to[HEAD + 4]! += side; };
     /** Leans the front of its body, the neck most. */
@@ -216,12 +234,16 @@ export class PandragonFigure extends BossFigure {
     const towards = (wanted: number, high: number, long: number, most = 1.1) => Math.max(-most, Math.min(most, Math.asin(Math.max(-1, Math.min(1, (wanted - high) / long)))));
     /** Its tail, always from the same side: it crouches, turns its whole body away, and holds its tail high up on that side, trembling. Then the tail drops, its hips go first, and the tail sweeps after them, flat over the ground and far past. */
     const whip = (at: number, from: number) => {
-      const winds = over(age, from, at - 0.75), back = 1 - over(age, at + 0.42, at + 0.85), shows = winds * back; if (!shows) return;
-      const drops = over(age, at - 0.42, at - 0.18), hips = over(age, at - 0.3, at - 0.01), past = over(age, at + 0.05, at + 0.3);
-      turn += shows * lerp(0.95, -0.95, hips); nod(0.12 * shows, shows * lerp(0.75, -0.4, hips)); lean(shows * lerp(-0.5, 0.7, hips), -0.75 * shows - 0.25 * shows * drops * (1 - past), 0.3 * shows); shakes = Math.max(shakes, 0.035 * winds * (1 - drops)); mood = age < at - 0.3 ? 'open' : 'cross'; cheeks = Math.max(cheeks, 0.7 * winds * (1 - drops));
+      const winds = over(age, from, from + 0.6), back = 1 - over(age, at + 0.42, at + 0.85), shows = winds * back; if (!shows) return;
+      // Once it is wound up it goes on, further and further, like a bow that is drawn.
+      const pull = over(age, from + 0.3, at - 0.36), drops = over(age, at - 0.42, at - 0.18), hips = over(age, at - 0.3, at - 0.01), past = over(age, at + 0.05, at + 0.3);
+      turn += shows * lerp(0.9 + 0.4 * pull, -0.95, hips); nod((0.12 + 0.1 * pull * (1 - hips)) * shows, shows * lerp(0.6 + 0.2 * pull, -0.4, hips)); lean(shows * lerp(-0.5 - 0.5 * pull, 0.7, hips), (-0.75 - 0.3 * pull * (1 - hips)) * shows - 0.25 * shows * drops * (1 - past), (0.3 - 0.5 * pull * (1 - hips)) * shows); shakes = Math.max(shakes, (0.02 + 0.03 * pull) * winds * (1 - drops)); mood = age < at - 0.3 ? 'open' : 'cross'; cheeks = Math.max(cheeks, (0.4 + 0.5 * pull) * winds * (1 - drops));
+      // Its whole body bends away from the tail, and the other way as it lets go.
+      for (let i = 1; i < 12; i++) to[i * 3]! += Math.sin(i / 12 * Math.PI) * shows * lerp(0.5 + 0.9 * pull, -0.75 * (1 - past), hips);
+      charge = Math.max(charge, over(age, from + 0.1, at - 0.4)); glows = Math.max(glows, winds * (1 - over(age, at, at + 0.28)));
       tails(shows, (k, high, long) => {
-        const q = over(age, at - 0.25 + 0.11 * k, at + 0.05 + 0.13 * k), side = lerp(0.75 + 0.35 * k, -0.9 - 0.8 * k, q);
-        return [side, towards(lerp(lerp(3.2 + 5.2 * k, 0.75 + 0.15 * k, drops), 1 + 2.6 * k, past * 0.8), high, long)];
+        const q = over(age, at - 0.25 + 0.11 * k, at + 0.05 + 0.13 * k), side = lerp(0.75 + 0.35 * k + pull * (0.15 + 1.25 * k), -0.9 - 0.8 * k, q);
+        return [side, towards(lerp(lerp(3.2 + (5.2 - 1.6 * pull) * k, 0.75 + 0.15 * k, drops), 1 + 2.6 * k, past * 0.8), high, long)];
       });
     };
     switch (act) {
@@ -261,10 +283,10 @@ export class PandragonFigure extends BossFigure {
       }
       case 'slaps': {
         // Its tail goes straight up and over its back, and holds there. Then its bottom hops, and the tail comes down flat, its tip last.
-        const { lands: at, ends } = PANDA.slaps, up = over(age, 0.1, at - 0.5), back = 1 - over(age, at + 0.45, at + ends), shows = up * back, hop = over(age, at - 0.36, at - 0.18) * (1 - over(age, at - 0.12, at)), hit = over(age, at - 0.1, at);
-        to = mixed(base, POSES.prowls, over(age, 0, 0.35) * back); quick = 26; mood = age < at - 0.25 ? 'open' : 'cross'; cheeks = up * (1 - hit); shakes = 0.035 * over(age, 0.5, at - 0.5) * (1 - hop) * (1 - hit);
-        lean(0, -1.1 * shows * (1 - hit) + 0.5 * hit * back, 0.5 * shows); nod(-0.1 * shows, 0.55 * up * (1 - hit)); for (let i = 4; i < 9; i++) to[i * 3 + 1]! += (0.95 * up * (1 - hit) + 0.5 * hop - 0.35 * hit * back) * (i - 3) / 5; lift = 0.5 * hop;
-        tails(shows, (k, high, long) => { const q = over(age, at - 0.17 + 0.09 * k, at - 0.02 + 0.05 * k), bounce = 0.5 * k * blown(at + 0.17, 0.08); return [0, lerp(1.35 + 0.55 * k, towards(0.8, high, long, 1.35) + bounce, q)]; });
+        const { lands: at, ends } = PANDA.slaps, up = over(age, 0.1, at - 0.5), back = 1 - over(age, at + 0.45, at + ends), shows = up * back, hop = over(age, at - 0.36, at - 0.18) * (1 - over(age, at - 0.12, at)), hit = over(age, at - 0.1, at), pull = over(age, 0.35, at - 0.36);
+        charge = over(age, 0.1, at - 0.4); glows = over(age, 0.05, 0.4) * (1 - over(age, at + 0.05, at + 0.35)); to = mixed(base, POSES.prowls, over(age, 0, 0.35) * back); quick = 26; mood = age < at - 0.25 ? 'open' : 'cross'; cheeks = up * (1 - hit); shakes = 0.035 * over(age, 0.5, at - 0.5) * (1 - hop) * (1 - hit);
+        lean(0, (-1.1 - 0.25 * pull) * shows * (1 - hit) + 0.5 * hit * back, 0.5 * shows); nod(-0.1 * shows, 0.55 * up * (1 - hit)); for (let i = 4; i < 9; i++) to[i * 3 + 1]! += ((0.95 + 0.22 * pull) * up * (1 - hit) + 0.5 * hop - 0.35 * hit * back) * (i - 3) / 5; lift = 0.5 * hop;
+        tails(shows, (k, high, long) => { const q = over(age, at - 0.17 + 0.09 * k, at - 0.02 + 0.05 * k), bounce = 0.5 * k * blown(at + 0.17, 0.08); return [0, lerp(1.3 + 0.55 * k + pull * (0.1 + 0.95 * k), towards(0.8, high, long, 1.35) + bounce, q)]; });
         break;
       }
       case 'wiggles': {
@@ -278,11 +300,17 @@ export class PandragonFigure extends BossFigure {
       }
       case 'rolls': {
         const { aims, runs, every, times, ends } = PANDA.rolls, last = (times - 1) * every + aims + runs, n = Math.min(times - 1, Math.floor(age / every)), t = age - n * every, stops = aims + runs;
-        to = mixed(POSES.prowls, POSES.ball, over(age, 0, 0.4) * (1 - over(age, last + 0.5, last + ends - 0.05))); quick = 18; mood = 'shut'; spins = age > 0.3 && age < last + 0.55; sways = 0;
+        // It draws back, tucks its head in with a hop, and its back and tail roll up after it. Out of the last one it unrolls while it still turns: its head comes up first, its front paws catch it, and its tail swings out last.
+        const stopped = age - last, draws = over(age, 0, 0.2) * (1 - over(age, 0.24, 0.44)), lands = over(stopped, 0, 0.13) * (1 - over(stopped, 0.2, 0.55)), final = n === times - 1;
+        to = rolledUp(k => stopped > -0.3 ? 1 - over(stopped, -0.24 + 0.3 * k, 0.12 + 0.45 * k) : over(age, 0.18 + 0.16 * k, 0.5 + 0.36 * k)); quick = 18; mood = age > 0.2 && stopped < 0.1 ? 'shut' : 'open'; spins = age > 0.44 && stopped < 0.12; sways = 0;
+        lean(0, 0.9 * draws - 0.85 * lands, -0.75 * draws + 0.55 * lands); nod(-0.25 * draws + 0.2 * lands); to[WING]! += 0.6 * draws + 0.65 * over(stopped, 0.05, 0.25) * (1 - over(stopped, 0.4, 0.8));
+        // It shakes its dizzy head.
+        nod(0, 0.3 * Math.sin((stopped - 0.4) * 21) * over(stopped, 0.38, 0.48) * (1 - over(stopped, 0.66, ends)));
         // It rocks back, hangs there for a moment, and lets go. At the other end it rocks once more, because something this heavy doesn't just stop. It only ever turns as far as it goes, see below.
-        on = -1.5 * over(t, 0.35, aims - 0.25) * (1 - over(t, aims - 0.1, aims + 0.3)) + 0.75 * over(t, stops - 0.16, stops + 0.1) * (1 - over(t, stops + 0.1, stops + 0.42)); shakes = 0.03 * over(t, aims - 0.4, aims - 0.2) * (1 - over(t, aims - 0.1, aims));
+        on = -1.5 * over(t, 0.5, aims - 0.2) * (1 - over(t, aims - 0.08, aims + 0.3)) + (final ? 0 : 0.75 * over(t, stops - 0.16, stops + 0.1) * (1 - over(t, stops + 0.1, stops + 0.42))); shakes = 0.03 * over(t, aims - 0.35, aims - 0.15) * (1 - over(t, aims - 0.08, aims));
         // Before the second one it hops around to somebody else.
-        if (n) lift = 0.9 * Math.sin(Math.PI * Math.min(1, t / 0.34)); flat = 0.05 * over(t, aims, aims + 0.2) * (1 - over(t, stops, stops + 0.3)) + 0.1 * blown(stops + 0.02, 0.09) + (n ? 0.13 * blown(0.4, 0.07) : 0) + 0.06 * over(t, 0.35, aims - 0.25) * (1 - over(t, aims, aims + 0.1));
+        lift = n ? 0.9 * Math.sin(Math.PI * Math.min(1, t / 0.34)) : 0.6 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.26) / 0.32)));
+        flat = 0.05 * over(t, aims, aims + 0.2) * (1 - over(t, stops - 0.2, stops)) + (final ? 0 : 0.1 * blown(stops + 0.02, 0.09)) + 0.13 * blown(n ? 0.4 : 0.64, 0.07) * (t < aims ? 1 : 0) + 0.06 * over(t, 0.5, aims - 0.2) * (1 - over(t, aims, aims + 0.1));
         break;
       }
       case 'flops': {
@@ -387,6 +415,9 @@ export class PandragonFigure extends BossFigure {
     // After that it goes on to the nearest whole turn, so that it ends upright.
     if (!spins && this.spun) { const whole = Math.round(this.spun / TAU) * TAU; this.spun += (whole - this.spun) * Math.min(1, seconds * 12); if (Math.abs(whole - this.spun) < 0.02) this.spun = 0; }
     this.wheel.rotation.x = this.spun + tilt;
+    // Cut off in the middle, by a stun or so, the light goes out quickly and doesn't just vanish.
+    this.strong += (glows - this.strong) * (1 - Math.exp(-seconds * (glows > this.strong ? 30 : 12))); if (glows > 0.01) this.full = charge;
+    this.power?.frame(this.full, this.strong, charge < 0.97, this.spots, seconds);
     this.calm(act === 'home' || act === 'beaten');
   }
 }
