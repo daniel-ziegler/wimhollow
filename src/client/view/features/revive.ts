@@ -8,7 +8,7 @@ import type { Game, Person } from '../../game';
 import { falls, getsUp, GETS_UP, LANDS, LETS_GO, type Fall } from '../moves/knockout';
 import { drop, hasSlipped, slip, slips, takesBack } from '../moves/slips';
 import { carriedOn, wielded } from '../people';
-import { isLying, revivedFor } from '../../revive';
+import { isLying, looksFrom, revivedFor } from '../../revive';
 import { RIGHT, UP } from '../ruin/picture';
 import type { Lamp } from '../sky';
 import { WimBody } from '../wim-body';
@@ -122,9 +122,9 @@ function live(game: Game): Scene {
     if (ms > GETS_UP && !hasSlipped(id) || ms > 2000) { forget(id); return; }
     takesBack(id, at); slips(id, shown, now);
     // Whatever they do next goes first.
-    if (ms <= GETS_UP && !fight.busy(id, now) && !(person.walking && ms > 560)) { person.pose = getsUp(ms, out.pose, shown.facing); person.drawn = 0; }
+    if (ms <= GETS_UP && !fight.busy(id, now) && !(person.walking && ms > 560)) { person.pose = getsUp(ms, out.pose, shown.facing); person.drawn = 0; looksFrom.set(id, person.pose.turn ?? shown.facing); }
   };
-  const group = new THREE.Group(), fight = fightOf(game), spare: Light[] = [new Light()], lights = new Map<number, { light: Light; at: { x: number; z: number } }>(), lamps: Lamp[] = [];
+  const group = new THREE.Group(), fight = fightOf(game), spare: Light[] = [new Light()], lights = new Map<number, { light: Light; at: { x: number; z: number }; left: boolean }>(), lamps: Lamp[] = [];
   group.add(spare[0]!.group); spare[0]!.group.visible = false;
   const done = (id: number) => { const { light } = lights.get(id)!; light.group.visible = false; spare.push(light); lights.delete(id); WIM_AT.delete(id); };
   return {
@@ -140,11 +140,13 @@ function live(game: Game): Scene {
         if (s > REVIVE.gone) standsUp(person, now); else if (outs.has(id)) forget(id);
         if (s > REVIVE.gone) continue;
         let own = lights.get(id);
-        if (!own) { const light = spare.pop() ?? new Light(); light.begin(); light.group.visible = true; group.add(light.group); lights.set(id, own = { light, at: { x: 0, z: 0 } }); }
+        if (!own) { const light = spare.pop() ?? new Light(); light.begin(); light.group.visible = true; group.add(light.group); lights.set(id, own = { light, at: { x: 0, z: 0 }, left: false }); }
         // Wim stays where they lay, also when they walk away.
         const lies = isLying(fight, person, now, id === game.you);
         if (lies) { own.at.x = person.shown.x; own.at.z = person.shown.z; person.drawn = 0; }
-        if (lies || (s >= REVIVE.land && s < REVIVE.back + 0.3 && !person.walking && !fight.busy(id, now))) rises(person, s);
+        // Whoever has walked or struck since is done with looking at Wim, or they would turn back to it in one picture as the blow ends.
+        if (lies) own.left = false; else if (person.walking || fight.busy(id, now)) own.left = true;
+        if (lies || (s >= REVIVE.land && s < REVIVE.back + 0.3 && !own.left)) { rises(person, s); looksFrom.set(id, person.pose?.turn ?? person.shown.facing); }
         WIM_AT.set(id, own.light.frame(own.at, s, now, lies ? person.pose?.lift ?? 0 : 0));
         lamps.push(own.light.lamp);
       }
