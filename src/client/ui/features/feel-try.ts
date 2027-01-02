@@ -84,8 +84,11 @@ import { aggroTry } from './aggro-try';
 import { others } from '../../others';
 import { legibleText } from '../../legible';
 import { othersText, othersTry } from './others-try';
-import { VERBS } from '../../../rules/element-verbs';
+import { FLASH, VERBS } from '../../../rules/element-verbs';
 import { verbsTry } from './verbs-try';
+import { bodiesTry } from './bodies-try';
+import { TANK } from '../../../rules/tank-trial';
+import { BODIES } from '../../view/features/element-bodies';
 import { placesText, placesTry, placesWords } from './places-try';
 import { isPlacesOn, PLACES } from '../../../rules/patch-places';
 import { joinsFrom, spotsText, spotsTry, spotsWords } from './spots-try';
@@ -197,7 +200,7 @@ export function feelPage(app: App) {
   readRemade(froze ? null : (query.get('versions') ?? query.get('new')), true);
   if (query.has('slow') && !froze) slowdown.now = Math.min(2, Math.max(0, Number(query.get('slow')) || 0));
   const loopsIn = (f: Fresh | null): SpotsOn => (f?.id === 'spots' ? 'weapon' : 'off'), loops = query.get('loops'); SPOTS.on = isSpotsOn(loops) ? loops : loopsIn(about); joinsFrom(query);
-  const places = query.get('places'), basicsIn = (f: Fresh | null) => { PLACES.basics = f?.id === 'likes'; VERBS.on = f?.id === 'element-verbs'; }; if (isPlacesOn(places)) PLACES.on = places; basicsIn(about);
+  const places = query.get('places'), basicsIn = (f: Fresh | null) => { PLACES.basics = f?.id === 'likes'; BODIES.on = f?.id === 'element-bodies' || query.get('bodies') === 'on'; VERBS.on = f?.id === 'element-verbs' || BODIES.on; FLASH.on = BODIES.on || TANK.radiant; }; if (isPlacesOn(places)) PLACES.on = places; basicsIn(about);
   { const stops = query.get('stops'); if (isStrength(stops)) hitStop.strength = stops; }
   // How it was before, only by its link.
   WHIP.on = query.get('whip') !== 'off'; GAITS.on = query.get('walk') !== 'today'; PIVOT.on = query.get('pivot') !== 'today';
@@ -589,6 +592,7 @@ export function feelPage(app: App) {
   section({ id: 'busy', name: 'Busy fights', side: 'left', after: 'todo', element: othersTry({ mark, pressed }, () => remember()) }); marks.push(() => hideSection('busy', opened()?.id !== 'busy-fight' && opened()?.id !== 'your-group' && opened()?.id !== 'quiet-enemies' && !othersText() && !legibleText()));
   section({ id: 'spots', name: 'Where patches connect', side: 'left', after: 'todo', element: spotsTry(app, { mark, pressed }, () => remember()) }); marks.push(() => hideSection('spots', opened()?.id !== 'spots' && SPOTS.on === 'off'));
   section({ id: 'element-verbs', name: 'Fire and Wind', side: 'left', after: 'todo', element: verbsTry({ mark, pressed }, { foes: () => crowdText(crowd), meets: foes => { meet(crowdOf(foes)!); remember(); }, again: () => { const was = about; wear(feel); about = was; } }, boards('You wear', VERB_BOARDS)) }); marks.push(() => hideSection('element-verbs', opened()?.id !== 'element-verbs'));
+  section({ id: 'element-bodies', name: 'Elements on enemies', side: 'left', after: 'todo', element: bodiesTry({ mark, pressed }, { wears: gear => textOf(readFeel(gear)!) === textOf(feel), wear: gear => { const was = about; wear(readFeel(gear)!); about = was; mark(); } }) }); marks.push(() => hideSection('element-bodies', opened()?.id !== 'element-bodies'));
   section({ id: 'places', name: 'Where patches lie', side: 'left', after: 'todo', element: placesTry(app, { marks, mark, pressed }, () => remember(), boards('Patchworks', PLACE_BOARDS)) }); marks.push(() => hideSection('places', opened()?.id !== 'likes' && PLACES.on === 'likes'));
   section({ id: 'hit-stop', name: 'Hit stop', side: 'left', after: 'todo', element: hitStopTry({ mark, pressed }, { weapon: () => (bare.has('weapon') ? 'fists' : feel.weapon) as ItemId, wears: weapon => { bare.delete('weapon'); wear({ ...wish, weapon }); }, foes: () => crowdText(crowd), meets: foes => { meet(crowdOf(foes)!); remember(); }, changed: remember }) }); marks.push(() => hideSection('hit-stop', opened()?.id !== 'hit-stop' && !hitStopText()));
   section({ id: 'aggro', name: 'Who has aggro', side: 'left', after: 'todo', element: aggro.element }); marks.push(() => hideSection('aggro', opened()?.id !== 'aggro'));
