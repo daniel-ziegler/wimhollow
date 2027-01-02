@@ -109,6 +109,7 @@ export const WIM_LINES = {
   'now.xp': now('to earn XP for the first level', 'You’re starting to glow a little. Do a few more things.'),
   'now.shrine': now('to level up at a shrine', 'You’re brighter than before. A shrine would like that.'),
   'now.roles': now('to make a shield or a staff', 'A shield or a staff? I’d pick one. You have the hands.'),
+  'now.role-on': now('to put the new shield or staff on', 'It won’t do much in your bag. Put it on your Patchwork.'),
   'now.stones': now('the stacked stones', 'Somebody stacked stones in the Mushroom Hollow. They never finished. Rude.'),
   'now.soup': now('to follow the smell of soup', 'Sniff, sniff. This way, this way.'),
   'now.pot': now('the mushroom cook’s riddle', 'Three things go in. I would eat all of them.'),

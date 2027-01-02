@@ -54,15 +54,15 @@ export class Studio {
     this.view.update(this.people, 0, seconds, this.camera, 1, 1);
   }
   /** The same for you as you are, each time with other things in hand. */
-  arm({ look, outfit }: Model, wears: Clothes, all: ReadonlyMap<Posed, { turn: number; holds: ItemId | null; shield: number | null }>, seconds: number) {
+  arm({ look, outfit }: Model, wears: Clothes, all: ReadonlyMap<Posed, { turn: number; holds: ItemId | null; /** How far to the right in the picture, in tiles, so that something long fits. */ aside: number }>, seconds: number) {
     if (wears) finish(wears);
-    for (const [name, { turn, holds, shield }] of all) {
+    for (const [name, { turn, holds, aside }] of all) {
       let id = this.ids.get(name);
       if (!id) this.ids.set(name, id = this.ids.size + 1);
       let person = this.people.get(id);
       if (!person) this.people.set(id, person = { id, name: '', look, wears, samples: [], shown: { x: id * APART, z: 0, facing: 0 }, walking: false, pose: null, hand: null, holds, drawn: 1, flash: 0, aims: false, shield: null, off: null, quiver: null, well: 1 });
       if (outfit) person.outfit = outfit; else delete person.outfit;
-      Object.assign(person, { look, wears, holds, name: outfit ? '' : `cloak ${look}`, shield: shield === null ? null : { up: shield, hit: 0 }, shown: { x: id * APART, z: 0, facing: AHEAD + turn } });
+      Object.assign(person, { look, wears, holds, name: outfit ? '' : `cloak ${look}`, shown: { x: id * APART + aside * Math.SQRT1_2, z: -aside * Math.SQRT1_2, facing: AHEAD + turn } });
     }
     this.view.update(this.people, 0, seconds, this.camera, 1, 1);
   }
