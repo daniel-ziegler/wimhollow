@@ -19,6 +19,8 @@ export const ROAMS = {
   walks: 2.1, runs: 7,
   /** From how near he notices somebody, how close he comes, and how long he tries. */
   sees: 13, stops: 2.3, tries: 6,
+  /** How much room he leaves people when he walks past them. */
+  room: 1.9,
   /** How long he points, and how long he stands with his arms wide before he is off. leaves: when he begins to turn into light. */
   points: 3.8, dares: 5.2, leaves: 4.5,
   /** Everybody this near heard it, and for so many minutes he lets them be. */
@@ -164,9 +166,18 @@ export class Roaming {
   private go(to: Spot, speed: number) {
     const { body, adventure: { land } } = this;
     this.via = viaTo(land, body, to, this.via, this.step);
-    const way = wayTo(body, this.via);
+    const way = this.does === 'runs' ? wayTo(body, this.via) : this.past(wayTo(body, this.via));
     body.facing = turned(body.facing, way, 0.3);
     goOn(land, body, way, speed, 0.4, null, 0, true);
+  }
+
+  /** The same way, but around whoever stands in it. Nobody can bump into him, so he would walk right through them. */
+  private past(way: number): number {
+    const { body, adventure: { land } } = this, who = this.people(body, ROAMS.room).sort((p, q) => far(p, body) - far(q, body))[0];
+    if (!who) return way;
+    const to = wayTo(body, who), off = Math.atan2(Math.sin(way - to), Math.cos(way - to)), side = off < 0 ? -1 : 1;
+    if (Math.abs(off) >= Math.PI / 2) return way;
+    return [side, -side].map(s => to + s * Math.PI * 0.55).find(w => { const at = ahead(body, w, 0.8); return land.isFree(at.x, at.z, 0.4); }) ?? way;
   }
 
   // ---- What he says ----
