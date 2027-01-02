@@ -24,11 +24,11 @@ export type Way = keyof typeof WAYS;
 /** How your own numbers show when you hit many enemies at once, in the version with places and paths. */
 export const BUSY = { all: 'As with one enemy', quiet: 'Quieter' } as const;
 export type Busy = keyof typeof BUSY;
-/** How the numbers of one fight go together, in the version with places and paths. The number of a blow comes out of the point that was hit, lands halfway between the wound and the head and goes on up a little, newer ones in front.
- * All kinds are about equally easy to notice: how large a number is goes by how much it is next to your usual blow and not by its kind, and older ones stay readable. Every number is near the middle of its enemy and they may overlap a little. `high`: all of them appear a little higher (`LIFT`). `close`: without that. */
-export const BIRTHS = { high: 'New', close: 'As before' } as const;
+/** How the numbers of one fight go together, in the version with places and paths. The number of a blow comes out of the point that was hit, lands halfway between the wound and the head and goes on up a little.
+ * All kinds are about equally easy to notice: how large a number is goes by how much it is next to your usual blow and not by its kind, and older ones stay readable. Every number is near the middle of its enemy and they may overlap a little. All of them appear a little higher than that (`LIFT`). `front`: the more a number is, the further in front, and all are a little smaller (`SCALE`). `high`: the newest is in front, and they are larger. */
+export const BIRTHS = { front: 'New', high: 'As before' } as const;
 export type Birth = keyof typeof BIRTHS;
-export const SOURCES: { way: Way; busy: Busy; birth: Birth } = { way: 'joined', busy: 'all', birth: 'high' };
+export const SOURCES: { way: Way; busy: Busy; birth: Birth } = { way: 'joined', busy: 'all', birth: 'front' };
 
 /** size: 1 is a letter of 1.05rem where a tile is `NEAR` points wide. On a larger screen the numbers grow with the enemies. */
 const STYLE: Readonly<Record<Source, { color: string; size: number }>> = {
@@ -62,7 +62,9 @@ const OLDER = { size: 0.95, seen: 0.9, most: 3, takes: 120 } as const;
 /** In the even version: how much of its way out to the side a number of an element or a patch still goes, how much of the wound's distance from the middle a blow keeps, and how much of a number others may cover before it looks for room. */
 const CLOSE = { out: 0.42, wound: 0.15, covers: 0.3 } as const;
 /** So much higher than in the middle of its enemy every number appears, whatever it is from, in tiles of height. */
-const LIFT: Readonly<Record<Birth, number>> = { high: 0.4, close: 0 };
+const LIFT = 0.4;
+/** In the even version: how large all numbers are. */
+const SCALE: Readonly<Record<Birth, number>> = { front: 0.9, high: 1 };
 /** In the even version. size: of a number as large as your usual blow. Another is `by` the power of how many times as much it is, within `least` and `most`, so that a tick can still be read and a critical hit doesn't cover the rest. golden: so much larger on top is a strong blow. At first, `usual` is a usual blow. How long a blow, a strong one and anything else stays, in milliseconds. */
 const EVEN = { size: 1.85, by: 0.32, least: 0.74, most: 1.2, golden: 1.04, usual: 9, blows: 800, heavy: 900, others: 800 } as const;
 /** In the even version: what burns or bites somebody again and again adds up in one number for each element, as long as the last bite came within `within` and the first within `most` milliseconds. Its letters say which element it is, so this hides nothing, and many bites of 0.3 no longer look like as many of 1. It jumps a little with each, `jumps` times as large. */
@@ -196,6 +198,7 @@ export class SourceNumbers {
     n.much += h.much; n.summed.at = now; n.stays = Math.max(n.stays, now - n.began + SUMS.stays);
     const text = String(whole(n.much)), k = this.near(n.at), px = this.sized(n.much, false) * this.grown(h) * k; n.k = k;
     if (text !== n.text || Math.abs(px - n.px) > 0.5) this.letter(n, text, px, now);
+    this.stack(n);
     return true;
   }
   /** Draws it with these letters, as large as this. */
@@ -207,7 +210,7 @@ export class SourceNumbers {
   /** In the even version: the size of its letters in points, where a tile is `NEAR` points wide. */
   private sized(much: number, strong: boolean) {
     const last = [...this.usual].sort((a, b) => a - b), usual = last.length < USUAL.least ? EVEN.usual : last[last.length >> 1]!;
-    return 16.8 * SMALLER * EVEN.size * Math.max(EVEN.least, Math.min(EVEN.most, (much / Math.max(1, usual)) ** EVEN.by)) * (strong ? EVEN.golden : 1);
+    return 16.8 * SMALLER * EVEN.size * SCALE[SOURCES.birth] * Math.max(EVEN.least, Math.min(EVEN.most, (much / Math.max(1, usual)) ** EVEN.by)) * (strong ? EVEN.golden : 1);
   }
   /** How much larger your shadow's numbers are with the stacks that are on your target. */
   private grown({ from }: Harm) { return shades(from) ? SHADES.least + (SHADES.most - SHADES.least) * Math.min(1, (myShadow(this.app.game)?.many ?? 0) / SHADES.full) ** 0.7 : 1; }
@@ -243,15 +246,19 @@ export class SourceNumbers {
     n.path.rises *= k;
     n.at.y = this.height(h.who) * n.part + n.over;
     this.follow(n); this.settle(n, now); if (this.rising(n) && !was) this.makeWay(n, now); this.move(n, now);
-    // The newest is in front of the others, but all of them stay behind what else is over heads.
-    const front = this.all.at(-1)?.pin;
-    if (front) front.after(pin); else overHeads().prepend(pin);
-    app.pin(pin, n.at); this.all.push(n);
+    this.stack(n); app.pin(pin, n.at); this.all.push(n);
     if (this.all.length > MOST) {
       const gone = this.all.find(o => o.from !== 'swing' && o.from !== 'ability') ?? this.all[0]!;
       if (gone !== n) this.away(gone);
     }
     return n;
+  }
+  /** Puts it behind every number that is more, and in front of the rest, so that a burn never hides a big hit. All of them stay behind what else is over heads. */
+  private stack(n: Live) {
+    const bySize = this.even && SOURCES.birth === 'front', others = new Map(this.all.filter(o => o !== n).map(o => [o.pin as Element, o.much]));
+    let behind: Element | null = null;
+    for (const pin of overHeads().children) { const much = others.get(pin); if (much !== undefined && (!bySize || much <= n.much)) behind = pin; }
+    if (behind) { if (behind.nextElementSibling !== n.pin) behind.after(n.pin); } else if (overHeads().firstElementChild !== n.pin) overHeads().prepend(n.pin);
   }
   /** Whether a blow of yours stands out from your last ones. */
   private stands(much: number) {
@@ -322,7 +329,7 @@ export class SourceNumbers {
    * A blow begins where it landed, on the side of whoever struck, and jumps up. A burn climbs out of the flames, shadow comes up from the ground, a bolt drops from above, and what a patch does hops in from the side. */
   private joined(n: Live, h: Harm): Path {
     const tile = this.tile(n.at), tall = this.height(h.who), wide = (h.who === 'boss' ? 1.3 : 0.3 + 0.14 * tall) * tile, out = (wide + n.w / 2) * CLOSE.out, up = Math.abs(this.app.onScreen({ ...n.at, y: tall }).y - this.app.onScreen({ ...n.at, y: 0 }).y);
-    const at = (part: number, over = 0) => { n.part = part; n.over = over + LIFT[SOURCES.birth]; };
+    const at = (part: number, over = 0) => { n.part = part; n.over = over + LIFT; };
     switch (n.from) {
       case 'swing': case 'ability': at(1, OVER); return this.thrown(n, h);
       case 'fire': at(0.55); return { x0: out * 0.55, y0: up * 0.25, x: out, y: 0, rises: 34, waits: 15 };
