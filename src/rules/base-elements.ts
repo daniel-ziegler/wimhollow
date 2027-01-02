@@ -17,7 +17,7 @@ export const EMBER = { from: 0.2, to: 2, over: 25_000 };
 export const warmth = (burned: number) => Math.min(1, Math.max(0, burned / EMBER.over));
 export const heatAfter = (burned: number) => EMBER.from + (EMBER.to - EMBER.from) * warmth(burned);
 /** blows, least: as in FLASH. part: what each Glow does to everyone near with each hit. weaker: so much less harm from whoever a ring hits. stronger: so much more damage for whoever made it, and for friends within `near` of it. Times in milliseconds. A new ring only renews them. */
-export const LIGHT = { blows: 0.15, least: 4, part: 0.01, weaker: 0.4, weakFor: 5000, stronger: 0.25, strongFor: 5000, near: 5 };
+export const LIGHT = { blows: 0.15, least: 4, part: 0.01, weaker: 0.4, weakFor: 5000, stronger: 0.4, strongFor: 5000, near: 5 };
 /** Really different versions of each, to choose between on that page. features/base-ways.ts does what is more than numbers.
  * fire: it grows hotter by itself, or your Finisher lights the ground and everyone who stands there burns hotter the more you feed it, or your Finisher makes the fire on its target hotter and throws it on everyone near.
  * shadow: your clone only copies you, or it also repeats your last Finisher when you dash through its target, or it strikes along with a Finisher from the open side of its target.

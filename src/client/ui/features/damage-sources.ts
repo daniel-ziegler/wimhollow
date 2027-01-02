@@ -5,6 +5,7 @@
 // The others are there to compare in /?test=feel&source=both: a small sign beside the number, only the way it moves, and only a fixed place.
 import { overHeads } from '../over-heads';
 import { whole } from '../../../rules/numbers';
+import { VERBS } from '../../../rules/element-verbs';
 import type { Source } from '../../../rules/features/sources';
 import { elementsOf } from '../../elements';
 import { fightOf, type Harm } from '../../fight';
@@ -121,14 +122,23 @@ const thereOn = (path: Path) => (path.waits ?? 0) + (path.thrown ? path.takes ??
 interface Live { /** When its first and its last bite came, where bites add up. */ summed?: { from: number; at: number }; /** So many newer numbers of your blows came on the same enemy, and when the last did. */ older: number; aged: number; who: Harm['who']; from: Source; pin: HTMLElement; word: HTMLElement; at: Pin; /** Which part of its enemy's height it is at, and so much above. */ part: number; over: number; path: Path; began: number; w: number; h: number; follows: boolean; stays: number; strong: boolean; /** How much smaller and shorter it is in a crowd. */ less: { size: number; stays: number } | null; /** The size of its letters, in points. */ px: number; much: number; extra: boolean; /** Not said by the server yet. */ guess: boolean; text: string; /** How large the picture was when its size was set (`near`), because the camera may come closer while it is there. */ k: number; /** Its letters, where they are drawn, and which of their pictures shows. */ drawn?: Drawn; face?: HTMLCanvasElement; shows?: string; moves?: Animation; /** So long before its end it begins to go. */ fades: number }
 
 /** With Radiance everybody whom a blow hits shines on all the others, so each of three enemies took two bites at once, and six small numbers stood over them. What comes from it in the same picture is one number for each enemy. */
-function together(harmed: readonly Harm[]): readonly Harm[] {
+function together(harmed: readonly Harm[], you: Harm['by']): readonly Harm[] {
   const shone = new Map<string, Harm>(), all: Harm[] = [];
   for (const h of harmed) {
     const key = h.from === 'radiance' && !h.guess ? `${h.by} ${h.who}` : null, had = key === null ? undefined : shone.get(key);
     if (had) { had.much += h.much; continue; }
     const one = key === null ? h : { ...h }; all.push(one); if (key !== null) shone.set(key, one);
   }
-  return all;
+  return VERBS.on ? oneRing(all, [...shone.values()], you) : all;
+}
+/** From so many enemies on, in the lab, what one picture of light did is one number for all of them, or a crowd disappears behind fives. It stays over the same enemy as long as the light reaches that one. */
+const RING = 3; let over: Harm['who'] | null = null;
+function oneRing(all: readonly Harm[], shone: readonly Harm[], you: Harm['by']) {
+  const mine = shone.filter(h => h.by === you);
+  if (mine.length < RING) return all;
+  const first = mine.find(h => h.who === over) ?? mine[0]!; over = first.who;
+  first.much = mine.reduce((sum, h) => sum + h.much, 0);
+  return all.filter(h => h === first || !mine.includes(h));
 }
 
 export class SourceNumbers {
@@ -152,7 +162,7 @@ export class SourceNumbers {
       if (n.drawn) { this.paint(n, now); this.pose(n, now); }
     }
     this.look(harmed, now);
-    for (const h of together(harmed)) {
+    for (const h of together(harmed, this.app.game.you)) {
       if (h.by === this.app.game.you && !this.settles(h, now) && !this.sums(h, now)) this.add(h, now);
     }
   }
