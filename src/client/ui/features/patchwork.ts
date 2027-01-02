@@ -50,8 +50,6 @@ import { leadCard } from './lead-card';
 import { pickCard } from './pick-card';
 import { strengthCard } from './strength-card';
 import { inGroups, MANY, ROLE_ROW, type Role } from '../patch-groups';
-import { ROLES } from '../../../rules/first-role';
-import { hasBegun, roleOf } from '../../first-role';
 import { BORDERS, widthsOf } from './patchwork-widths';
 import { appears, auras, back, bridge, connector, edgeLit, LAYERS, GROUND, halo, LINE, linen, MOTES, picks, seam, torn, veil, type Helps } from './patchwork-cloth';
 import { allOf, clothAt, clothsOf, clusterAt, framed, handleOf, inGroup, joined, placeGroup, toggled } from './patchwork-group';
@@ -921,7 +919,7 @@ export const patchwork: StartScreen = app => {
   }
   /** Gear that stands first in the list while the window is open: what is new, and what begins the way of fighting that you picked. Otherwise it would be at the very end, below all patches. */
   let firsts = new Set<ItemId>(), opens = false;
-  const findFirsts = () => { const role = roleOf(game), begins = role && !hasBegun(game) ? ROLES[role].item : null; firsts = new Set(spare().flatMap(({ item }) => (wornIn(item) && (item === begins || newItems.has(item)) ? [item] : []))); };
+  const findFirsts = () => { firsts = new Set(spare().flatMap(({ item }) => (wornIn(item) && newItems.has(item) ? [item] : []))); };
   /** The board is still being sewn on, until then. */
   let sewnAt = 0;
   function showHow(first: NonNullable<ReturnType<typeof firstPatch>>) {

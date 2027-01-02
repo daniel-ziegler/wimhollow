@@ -11,18 +11,18 @@ import { rightWait } from '../clicks';
 import { GIVES, SPIRIT } from '../spirit';
 import type { ChainNews } from './chains';
 import { ACTED, acted, buildOf, FOR_NOW, USED, used, type Build } from './build';
-import { attackOf, isDown, STRUCK, SWUNG, WEAPONS, weaponOf } from './combat';
+import { attackOf, isDown, STRUCK, SWUNG, WEAPONS, weaponOf, type WeaponName } from './combat';
 import type { Feature } from './feature';
 import { FIREBALL, fireballSooner } from './fireball';
 import { wornBy } from './gear';
-import { balm, CAST, isLast } from './healing';
+import { balm, CAST, HEALED, isLast, STAFF } from './healing';
 import { spareKnife } from './offhands';
 
 /** Milliseconds, and tiles for nothing: a patch that strengthens or heals sets that off this often at most, how much sooner a Queen Bee makes something, and how long the strength of a spell lasts after it is thrown, so that it is there when it lands. */
 export const MOMENT = { every: 4000, sooner: 1000, stronger: 1.6, lasts: 1200 } as const;
 /** moment: what was just set off. lit: which slots have something waiting for their next use. */
 export type BetweenNews = { moment: { back: WearSlot; front: WearSlot; item: ItemId } } | { lit: WearSlot[] };
-interface Waits { /** Whose next use is stronger. blows: how many are left of a combo. until: when it ends, once used. */ stronger: Map<WearSlot, { blows: number; until: number; much: number }>; /** How much, with the patch's Efficacy. */ mends: Map<WearSlot, number>; again: Map<string, number>; /** The last attack that the Cuckoo Clock counted: one is one, however many it hits. */ ticked: number; told: string }
+interface Waits { /** Whose next use is stronger. blows: how many hits are left, see lentHits. hit: the last one that counted. until: when it ends, once used. */ stronger: Map<WearSlot, { blows: number; hit: string; until: number; much: number }>; /** How much, with the patch's Efficacy. */ mends: Map<WearSlot, number>; again: Map<string, number>; /** The last attack that the Cuckoo Clock counted: one is one, however many it hits. */ ticked: number; told: string }
 const all = new WeakMap<Player, Waits>();
 const of = (player: Player): Waits => all.get(player) ?? all.set(player, { stronger: new Map(), mends: new Map(), again: new Map(), ticked: -1, told: '' }).get(player)!;
 const tell = (adventure: Adventure, player: Player, news: BetweenNews) => adventure.news('between', news as unknown as Note, player);
@@ -36,11 +36,27 @@ function dashSooner(adventure: Adventure, player: Player, ms: number) {
   player.charge = Math.min(boots.charges, player.charge + ms / boots.recharge);
   adventure.news('dash', { sooner: ms }, player);
 }
+/** How many hits a patch makes stronger. Tobias wants a fixed number and no combo, so that nobody has to begin one in time. A fast weapon has more of them than a slow one: about `LENT` milliseconds of hits, which are 3 for a sword. */
+const LENT = 1600, PULSING: ReadonlySet<ItemId> = new Set(['bloom_staff', 'cloud_staff', 'moonwood_lantern']);
+export function lentHits(item: ItemId): number {
+  const moves = WEAPONS[item as WeaponName]?.moves ?? WEAPONS.fists.moves, many = item === 'bloom_staff' ? STAFF.pulses.length : moves.length;
+  return Math.max(1, Math.round(LENT * many / moves.reduce((ms, m) => ms + m.time, 0)));
+}
+/** One of them landed. A swing that hits several counts once, and one that hits nobody not at all. */
+function landed(adventure: Adventure, player: Player, pulse: number) {
+  const lit = of(player).stronger.get('weapon'), { item } = buildOf(adventure, player).slots.weapon ?? {};
+  if (!lit || !item) return;
+  const hit = `${attackOf(adventure, player)} ${PULSING.has(item) ? pulse : ''}`;
+  if (hit === lit.hit) return;
+  lit.hit = hit;
+  // It ends with this step, so that everybody whom the same swing hits gets as much.
+  if (--lit.blows <= 0) lit.until = adventure.now;
+}
 function setOff(adventure: Adventure, player: Player, { gives, front, much }: Moment) {
   const mine = of(player), build = buildOf(adventure, player), piece = build.slots[front];
   if (!piece) return;
   if (gives === 'mends') { mine.mends.set(front, Math.max(much, mine.mends.get(front) ?? 0)); return; }
-  if (gives === 'stronger') { mine.stronger.set(front, { much: Math.max(much, mine.stronger.get(front)?.much ?? 0), blows: front === 'weapon' ? WEAPONS[weaponOf(wornBy(adventure, player))].moves.length : 0, until: Infinity }); return; }
+  if (gives === 'stronger') { mine.stronger.set(front, { much: Math.max(much, mine.stronger.get(front)?.much ?? 0), blows: front === 'weapon' ? lentHits(piece.item) : 0, hit: '', until: Infinity }); return; }
   if (piece.item === 'silver_knives') { spareKnife(adventure, player); return; }
   if (SPIRIT.on && front === 'pendant') { refill(adventure, player, GIVES.bee * much); return; }
   const ms = MOMENT.sooner * much;
@@ -110,7 +126,8 @@ USED.push((adventure, player, slot) => {
     acted(adventure, player, moment.from);
   }
 });
-STRUCK.push((adventure, { player }) => { mendWith(adventure, player, 'weapon'); });
+STRUCK.push((adventure, { player, move }) => { mendWith(adventure, player, 'weapon'); landed(adventure, player, move); });
+HEALED.push((adventure, { player, much, pulse }) => { if (much) landed(adventure, player, pulse); });
 /** The Cuckoo Clock: a Finisher that hits makes the dash and the right click ready sooner. */
 STRUCK.push((adventure, { player, move }) => {
   const { weapon } = buildOf(adventure, player).slots, mine = of(player), attack = attackOf(adventure, player);
@@ -122,12 +139,9 @@ STRUCK.push((adventure, { player, move }) => {
   acted(adventure, player, 'cuckoo_clock');
 });
 SWUNG.push((adventure, { player, move }) => {
-  const { stronger } = of(player), lit = stronger.get('weapon');
-  if (lit && --lit.blows <= 0) stronger.delete('weapon');
   if (move === WEAPONS[weaponOf(wornBy(adventure, player))].moves.length - 1) used(adventure, player, 'weapon');
 });
 CAST.push((adventure, player) => {
-  of(player).stronger.delete('weapon');
   used(adventure, player, 'weapon');
 });
 

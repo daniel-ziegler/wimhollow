@@ -12,7 +12,7 @@ export const CAMPS = {
   beside: 2, calls: 9,
 };
 /** Small areas that keep to their own kind, as their names say (REGIONS in wide-map.ts). */
-const PACKS: readonly string[] = ['down', 'down2', 'spin', 'caps', 'bramble'];
+const PACKS: readonly string[] = ['down', 'down2', 'spin', 'caps'];
 
 /** Who joins whom, in the order they come, the leader first. A smaller camp has only the first of them. */
 type Crews = readonly (readonly ImpKind[])[];

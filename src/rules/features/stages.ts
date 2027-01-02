@@ -39,6 +39,7 @@ import type { BiomeId } from '../weapon-maps';
 import { hasBeen } from './weapon-maps';
 import { benchSpot, noFirstBench } from './crafting';
 import { finish } from './ending';
+import { firstPatchFor } from './first-role';
 import { wearAll } from './gear';
 import { giveGoals } from './goals';
 import { openTrail } from './guide';
@@ -173,10 +174,10 @@ export const STAGES: readonly Stage[] = [
   { id: 'sword', name: 'Your first weapon', about: 'Craft a sword, a staff or a shield at your camp', step: 'sword', at: atCamp, solves: ['glen'], bag: { birch_wood: 3, branch: 8, stone: 6, glow_gem: 3, thistle_tuft: 1 } },
   { id: 'imps', name: 'First imps', about: 'Your first fight, for the boots', step: 'imps', at: () => ({ x: 112, z: 43.5 }), gets: { thorn_sword: 1 }, wears: { weapon: 'thorn_sword' }, bag: { birch_wood: 3, branch: 8, stone: 6, reed: 2 } },
   { id: 'seamantis', name: 'The Seamantis', about: 'The first boss', step: 'mantis', at: () => ({ x: 154, z: 108 }), gets: { leather_boots: 1, golden_thimble: 1 }, wears: { boots: 'leather_boots' }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 2 } },
-  { id: 'first-patch', name: 'Your first patch', about: 'Right after the Seamantis', step: 'sew', at: a => below(mantis(a), 4), beats: 'seamantis', just: true, gets: { needle: 1, living_thread: 1, ladybird: 1 }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 3, amber: 2 } },
+  { id: 'first-patch', name: 'Your first patch', about: 'Right after the Seamantis', step: 'sew', at: a => below(mantis(a), 4), beats: 'seamantis', just: true, gets: { needle: 1, living_thread: 1, quick_feather: 1 }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 3, amber: 2 } },
 
-  { id: 'onward', part: 'The wide forest', name: 'After the first trail', about: 'What to do next: a Cloth Heart, another patch and your first level', step: 'done', homeless: true, at: a => below(mantis(a), 4), beats: 'seamantis', just: true, level: 1, xp: 0, sewn: { pockets: [], patches: [['ladybird', 3, 2, 0]] }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 1, glow_gem: 2, amber: 2, pale_silk: 1 } },
-  { id: 'first-room', name: 'Your first room', about: 'Fill in the outline with your wand', at: atCamp, homeless: true, gets: { builders_wand: 1 }, level: 1, xp: 0, sewn: { pockets: [], patches: [['ladybird', 3, 2, 0]] }, bag: { birch_wood: 3, branch: 27, stone: 6, glow_gem: 3, reed: 2, thistle_tuft: 1 } },
+  { id: 'onward', part: 'The wide forest', name: 'After the first trail', about: 'What to do next: a Cloth Heart, another patch and your first level', step: 'done', homeless: true, at: a => below(mantis(a), 4), beats: 'seamantis', just: true, level: 1, xp: 0, sewn: { pockets: [], patches: [['quick_feather', 3, 2, 2]] }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 1, glow_gem: 2, amber: 2, pale_silk: 1 } },
+  { id: 'first-room', name: 'Your first room', about: 'Fill in the outline with your wand', at: atCamp, homeless: true, gets: { builders_wand: 1 }, level: 1, xp: 0, sewn: { pockets: [], patches: [['quick_feather', 3, 2, 2]] }, bag: { birch_wood: 3, branch: 27, stone: 6, glow_gem: 3, reed: 2, thistle_tuft: 1 } },
   { id: 'shrine', name: 'First shrine', about: 'Level up for the first time, and choose what to try', gets: { cloth_heart: 1, ladybird: 2 }, at: () => below(CAMP, 5.6, 5), shrine: () => below(CAMP, 4, 5), level: 1, xp: 70, sewn: { pockets: [], patches: [['ladybird', 3, 2, 0], ['cloth_heart', 4, 2, 0]] }, bag: { birch_wood: 6, branch: 14, stone: 10, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3 } },
   { id: 'cave', name: 'The cave of the old spirits', about: 'Wake the puzzle at its sign and finish the fence', at: atSign('even-2'), nearly: 'even-2', learns: ['pick_amber', 'axe_amber'] },
   { id: 'stone-hints', name: 'The crow at the stacked stones', about: 'Ask it for hints, also after a wrong move', at: a => below(cairnsIn(a.things.values(), 'cairns6')!, 3.4), stones: 'cairns6', bag: { golden_acorn: 6 } },
@@ -221,16 +222,12 @@ export const STAGES: readonly Stage[] = [
   { id: 'camp-harbour', name: 'The Netmakers’ Harbour', about: 'Imps on piers in a lake of their own', camp: 'harbour', at: atCampOf('harbour') },
   { id: 'camp-terraces', name: 'The Honey Terraces', about: 'Up the hives’ hill to the honey tree', camp: 'terraces', at: atCampOf('terraces') },
   { id: 'camp-court', name: 'The Mushroom Court', about: 'A feast with a dance. Meant for three or four', camp: 'court', at: atCampOf('court') },
-  { id: 'camp-supper', name: 'Supper under the Rock', about: 'A few imps who cook under a rock. For one or two', camp: 'supper', at: atCampOf('supper') },
-  { id: 'camp-pier', name: 'The Lone Pier', about: 'Snare imps who fish from a pier. For one or two', camp: 'pier', at: atCampOf('pier') },
-  { id: 'camp-ring', name: 'The Fairy Ring', about: 'A dance between old mushrooms. For two or three', camp: 'ring', at: atCampOf('ring') },
-  { id: 'camp-lair', name: 'The Old Mother’s Rock', about: 'One old beast on her rock, and those who keep her company', camp: 'lair', at: atCampOf('lair') },
   { id: 'camp-watch', name: 'The Sleeping Watch', about: 'An imp village on a cliff, and most of it sleeps', camp: 'watch', at: atCampOf('watch') },
   { id: 'camp-den', name: 'The Bramble Den', about: 'A family of thistle cubs between the rocks', camp: 'den', at: atCampOf('den') },
   { id: 'camp-beds', name: 'The Watered Garden', about: 'Flowers that grow back until the one with the water is gone. For three or four', camp: 'beds', at: atCampOf('beds') },
   { id: 'camp-shields', name: 'The Shield Wall', about: 'One holds the shields in front, the others go around. For three or four', camp: 'shields', at: atCampOf('shields') },
   { id: 'camp-well', name: 'The Sunken Chest', about: 'Wind it up while they come over the bridges. For three or four', camp: 'well', at: atCampOf('well') },
-  { id: 'camp-brothers', name: 'The Two Brothers', about: 'Both have to fall together. For four', camp: 'brothers', at: atCampOf('brothers') },
+  { id: 'camp-twins', name: 'The Two Brothers', about: 'Both have to fall together. For four', camp: 'twins', at: atCampOf('twins'), level: 9 },
   { id: 'camp-frozen', name: 'The Frozen Five', about: 'Five fierce ones in ice on the mountain, and you choose whom to free. For four, or one with patience', camp: 'frozen', at: atCampOf('frozen'), level: 9 },
   { id: 'camp-puffball', name: 'The Rolling Puffball', about: 'Push it up to the gate while they come. For three or four, before the Silver Shield', camp: 'puffball', at: atCampOf('puffball'), level: 7 },
   { id: 'camp-tower', name: 'The Totterstacks', about: 'Towers of mushrooms in every group. For three or four, before the Storm Staff', camp: 'tower', at: atCampOf('tower'), level: 7 },
@@ -241,7 +238,17 @@ export const STAGES: readonly Stage[] = [
   { id: 'camp-pass', name: 'The Narrow Pass', about: 'Three groups on the only way up. For three or four, before the Edelweiss Spear', camp: 'pass', at: atCampOf('pass'), level: 7 },
   { id: 'camp-quarry', name: 'The Grumbling Quarry', about: 'Two strong Grumpeaks at the same time. For four, before the Rose Quartz Binding', camp: 'quarry', at: atCampOf('quarry'), level: 9 },
   { id: 'camp-town', name: 'Kettle Cliff', about: 'The town of the imps. The largest camp, for three or four', camp: 'town', at: atCampOf('town') },
-  { id: 'country-den', part: 'On trial', name: 'The Bramble Country', about: 'Thistle cubs live all around the Bramble Den. Follow the path up and see when you notice', camp: 'den', at: () => ({ x: 108, z: 481 }) },
+  { id: 'home-cubs', part: 'Homelands', name: 'The Bramble Country', about: 'Follow the path up and see when you notice', at: () => ({ x: 108, z: 470 }) },
+  { id: 'home-bees', name: 'The Honey Meadows', about: 'Hives, honey and flowers all along the path', at: () => ({ x: 405, z: 200 }), level: 6 },
+  { id: 'home-nets', name: 'The Netmakers’ Shore', about: 'Nets and floats between the reeds', at: () => ({ x: 295, z: 560 }), level: 5 },
+  { id: 'home-dancers', name: 'The Dancing Caps', about: 'Curls of small mushrooms, and rings where they dance', at: () => ({ x: 435, z: 564 }), level: 6 },
+  { id: 'home-shields', name: 'The Shield Hills', about: 'Each bark shield marks a border', at: () => ({ x: 628, z: 408 }), level: 6 },
+  { id: 'home-imps', name: 'Kettle Country', about: 'Flags, drums and boot prints, as far as Kettle Cliff', at: () => ({ x: 503, z: 684 }), level: 6 },
+  { id: 'home-watch', name: 'The Old Watch', about: 'Old paving, and guards around their fires', at: () => ({ x: 179, z: 604 }), level: 7 },
+  { id: 'home-pandas', name: 'The Bamboo Country', about: 'Bamboo everywhere, and a lot of it chewed', at: () => ({ x: 643, z: 638 }), level: 8 },
+  { id: 'home-band', name: 'The Echo Slopes', about: 'The Blarebells on the slopes by the first bridge', at: () => ({ x: -30, z: -70 }), level: 7 },
+  { id: 'home-flock', name: 'The Woolly Heights', about: 'Wool on every post', at: () => ({ x: -262, z: 8 }), level: 7 },
+  { id: 'home-moles', name: 'Grumpeak Ridge', about: 'Heaps of stones, the Grumbling Quarry and the Two Brothers', at: () => ({ x: 28, z: -272 }), level: 8 },
   { id: 'rare-barkguard', part: 'Rare enemies', name: 'The Barkguard', about: 'Its shield takes nearly everything from the front', rare: 'barkguard', at: atRare('barkguard') },
   { id: 'rare-huffball', name: 'The Huffball', about: 'Dash as its tentacles arrive, or it drinks from you', rare: 'huffball', at: atRare('huffball') },
 
@@ -254,7 +261,7 @@ export const STAGES: readonly Stage[] = [
   },
   { id: 'trader', name: 'The trader', about: 'Ondalo on the beach, with enough to trade', at: a => { const spot = traderSpot(a.land.map)!; return { x: spot.x + 1.7, z: spot.z - 1.1 }; },
     // Enough for everything that it has, all three backpacks too.
-    bag: { birch_wood: 10, branch: 60, stone: 14, reed: 30, thistle_tuft: 8, glow_gem: 28, amber: 5, glowcap: 8, beeswax: 12, bell_petal: 6 } },
+    bag: { birch_wood: 10, branch: 60, stone: 14, reed: 30, thistle_tuft: 8, glow_gem: 28, amber: 5, glowcap: 8, beeswax: 12, bell_petal: 6, golden_mane: 5 } },
   { id: 'spirit-mount', name: 'Buying the Spirit Mount', about: 'Ondalo sells it: buy it, get the whistle and name it', at: a => { const spot = traderSpot(a.land.map)!; return { x: spot.x + 1.7, z: spot.z - 1.1 }; }, cooks: true, bag: FOR_MOUNT },
 
   {
@@ -284,7 +291,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'later', part: 'After the story', name: 'After the end', about: 'The goals for whoever plays on. The Tollstorm is away for five minutes', at: a => below(ram(a), 18), beats: 'bellwether', just: true, market: 'seen', mended: true, level: 8, xp: 900, learns: ['gem_heart'], bag: { violet_silk: 5 } },
   { id: 'high-mountain', name: 'The high mountain, after the storm', about: 'Harder enemies there, for levels 8 to 10. Best with friends', at: () => fromMountain(162.2, -147.4) },
   { id: 'golden-tree', name: 'A Golden Tree', about: 'Hold it back with perfect blows, before its spirit gets away', at: a => { const tree = [...a.thingsOf('rare_tree')].filter(t => t.state.wood === 'golden').at(-1); return tree ? below(tree, 0.5, -1.9) : CAMP; }, bag: { axe_silver: 1 } },
-  { id: 'last-maps', name: 'Burlwick’s last maps', about: 'He sells the way to the last weapons, also to those that the late bosses teach', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), maps: ['flowers', 'glow', 'crystal', 'puffs', 'westdoor', 'southdoor'], level: 10, xp: 0, bag: { reed: 25, bilberry: 5, bellsquash: 2, bell_petal: 5, edelweiss: 3, acorn_squash: 4, pale_silk: 2, ember_wood: 3, ember_feather: 1, red_resin: 2, soft_fur: 2 } },
+  { id: 'last-maps', name: 'Burlwick’s last maps', about: 'He sells the way to the last weapons, also to those that the late bosses teach', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), maps: ['flowers', 'glow', 'crystal', 'puffs', 'westdoor', 'southdoor'], level: 10, xp: 0, bag: { reed: 25, golden_mane: 3, whirl_eye: 5, mountain_heart: 3, bellsquash: 2, ember_wood: 3, ember_feather: 1, red_resin: 2, soft_fur: 2 } },
   { id: 'top-level', name: 'The highest level', about: 'Level up at the shrine beside you, and every outfit is yours', at: () => below(CAMP, 5.6, 5), shrine: () => below(CAMP, 4, 5), level: 9, xp: 5750 },
   { id: 'golden-thread', name: 'The Golden Thread', about: 'What golden silk is for at the highest level: a little stronger for good, level after level', at: a => below(ram(a), 18), beats: 'bellwether', just: true, market: 'seen', mended: true, level: 10, xp: 0, learns: ['golden_thread', 'gem_heart'], bag: { golden_thread: 1, golden_thread_2: 1, golden_silk: 30, gem_heart: 1 } },
   { id: 'brightbeard-ready', name: 'Brightbeard dares you', about: 'You are level 10 now, and the Tollstorm is beaten. Stand still until he finds you', at: () => ({ x: 102, z: 450 }), roams: true, level: 10, xp: 0, late: 'open' },
@@ -356,7 +363,8 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   if (at(all.step) > at('wood')) giveGoals(adventure, player);
 
   // The start calms down once the Seamantis was beaten (gathering-more.ts).
-  if (won('seamantis')) adventure.remember(backAt('seamantis'), 0);
+  // She left them the patch for their weapon, and its recipe comes as they start to sew.
+  if (won('seamantis')) { adventure.remember(backAt('seamantis'), 0); firstPatchFor(adventure, player); }
   // Whoever is just beaten is back after a few minutes, as in the game. The rules would put them there at their first step.
   if (stage.just) adventure.remember(backAt(stage.beats as BossKind), adventure.now + 5 * 60_000);
   // The rules have to see the first trail before it ends, or they put up no shrines.

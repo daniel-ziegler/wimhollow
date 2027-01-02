@@ -25,8 +25,8 @@ export const stabsOf = (many: number): readonly number[] => [FIRST, FIRST + 1].s
 export const LUNGE = { one: 3, two: 4.8, three: 6.5, speed: 45, homes: 0.3, stops: 1.5, gap: 170, second: 1, last: 1.5, near: 0.7 };
 export const lungeOf = (stabs: number) => (stabs === 1 ? LUNGE.one : stabs === 2 ? LUNGE.two : LUNGE.three);
 /** How far each step of it goes. All are as long, so that it hits at full speed. */
-export function lungeSteps(far: number): number[] {
-  const many = far < 0.05 ? 0 : Math.ceil(far / Math.min(PULL.step, LUNGE.speed * STEP_MS / 1000) - 0.01);
+export function lungeSteps(far: number, /** Tiles a second. */ speed = LUNGE.speed): number[] {
+  const many = far < 0.05 ? 0 : Math.ceil(far / Math.min(PULL.step, speed * STEP_MS / 1000) - 0.01);
   return Array.from({ length: many }, () => far / many);
 }
 /** For how many milliseconds the point is held out before the first stab lands, so that it lands as the dash ends. */

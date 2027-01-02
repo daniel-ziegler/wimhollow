@@ -4,7 +4,7 @@ export const den: Camp = {
   idea: 'Choose a side. Whoever you pass by comes when their mother calls.',
   name: 'The Bramble Den', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'hard',
   line: 'A family of thistle cubs lives between these rocks. The small ones play at the waterhole. From there one way goes up to the ledge at the left, where the others lie in the sun, and one through the dry grass at the right, where not every thistle is one. Both end below the cave, and their mother is at home. When she is hurt she calls the family, so whoever you left behind you comes too, and her strongest with them. Beat them group by group, and hardly anybody is left to call.',
-  gives: { blue_silk: 3, golden_acorn: 1, gem_seed: 2, moon_moss: 2 },
+  gives: { blue_silk: 3 },
   build(s: OnStage) {
     // The waterhole, where the small ones play.
     s.put('deadwood', 7.2, -12.8, FRONT - 0.2); for (const [r, u] of [[-3.8, -8], [3.4, -9.6], [-7.6, -7.6], [8.6, -9.4], [-8.4, -13]] as const) s.put('drygrass', r, u, r);

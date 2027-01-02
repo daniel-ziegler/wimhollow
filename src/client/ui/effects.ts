@@ -4,7 +4,7 @@ import { WISP } from '../../rules/patch-touch';
 import { ELEMENTALS, rulesFor, STRENGTHENED, type Bend, type Hold } from '../../rules/elementals';
 import { RUN, STEP_MS } from '../../rules/config';
 import { SIMMER } from '../../rules/features/simmer';
-import { MOMENT } from '../../rules/features/between';
+import { lentHits, MOMENT } from '../../rules/features/between';
 import { SHELTER } from '../../rules/features/combat';
 import { PLAIN } from '../../rules/features/casts';
 import { CALLS, LIFE, LIGHTNING, THROW } from '../../rules/features/elements';
@@ -45,11 +45,13 @@ export function tagEffects(tag: Tag, step: (typeof TAG_STEPS)[number], much = 1)
 
 // ---- what stacks do on an enemy ----
 
-function holdEffects({ burns, slows, bursts, heals, shines, marks, flares }: Hold, most: number): Effect[] {
+function holdEffects({ burns, slows, bursts, heals, shines, marks, flares, bares, gusts }: Hold, most: number): Effect[] {
   return [
     ...(burns ? [{ does: { k: 'damage', much: burns.rate }, per: ['second', 'stack'] } satisfies Effect] : []),
     ...(flares ? [{ when: 'finisher', does: { k: 'flares', state: 'fire', part: flares.part } } satisfies Effect] : []),
     ...(slows ? [{ does: { k: 'slow', part: slows.part }, to: 'enemy', per: 'stack' } satisfies Effect, { does: { k: 'mixes' } } satisfies Effect] : []),
+    ...(bares ? [{ does: { k: 'bared', part: bares.part } } satisfies Effect] : []),
+    ...(gusts ? [{ when: { stacks: most }, does: { k: 'raises' } }, { when: { stacks: most }, does: { k: 'damage', part: gusts.blows, of: 'stacked' }, to: 'all', within: gusts.reach }, { when: { stacks: most }, does: { k: 'uses_up' } }] satisfies Effect[] : []),
     ...(bursts ? [{ when: { stacks: most }, does: { k: 'damage', part: bursts.part * most, of: 'stacked' } }, { when: { stacks: most }, does: { k: 'stun' }, to: 'enemy', lasts: bursts.stuns }, { when: { stacks: most }, does: { k: 'uses_up' } }] satisfies Effect[] : []),
     ...(heals ? [{ when: 'hit', does: { k: 'heal', part: heals.part }, per: 'stack' } satisfies Effect, ...(heals.friends ? [{ when: 'hit', does: { k: 'heal', part: heals.part * heals.friends }, to: 'friends', within: heals.reach, per: 'stack' } satisfies Effect] : [])] : []),
     ...(shines ? [{ when: 'hit', does: { k: 'damage', part: shines.part, of: 'hit' }, to: 'all', within: shines.reach, per: 'stack' } satisfies Effect] : []),
@@ -138,9 +140,9 @@ const PAYS: Effect = { at: 'back', does: { k: 'by', of: [['weapon', priceEffect(
 const bySpecial = (e: Effect): Effect => (e.does.k === 'sooner' && e.what === 'any' ? e : e.when === 'trigger' || typeof e.when === 'object' && 'nth' in e.when && e.when.of ? { ...e, special: true } : e);
 
 /** What a triggered patch gives the piece in front of it. much: with its Efficacy. */
-export function momentDoes(gives: 'stronger' | 'sooner' | 'mends', slot: WearSlot, much = 1): Pick<Effect, 'does' | 'to' | 'within' | 'next'> {
+export function momentDoes(gives: 'stronger' | 'sooner' | 'mends', slot: WearSlot, much = 1, item: ItemId = 'thorn_sword'): Pick<Effect, 'does' | 'to' | 'within' | 'next'> {
   if (gives === 'mends') return { does: { k: 'heal', much: BALM.heals * much }, to: 'group', within: BALM.reach, next: slot === 'weapon' ? 'hit' : 'use' };
-  if (gives === 'stronger') return { does: stat('both', (MOMENT.stronger - 1) * much), next: slot === 'weapon' ? 'combo' : 'use' };
+  if (gives === 'stronger') return { does: stat('both', (MOMENT.stronger - 1) * much), next: slot === 'weapon' ? lentHits(item) : 'use' };
   return { does: slot === 'pendant' && SPIRIT.on ? { k: 'gain', much: GIVES.bee * much } : { k: 'sooner', ms: MOMENT.sooner * much, ...(slot === 'boots' && { of: 'dash' as const }) } };
 }
 const casts = (item: ItemId, much: number, power: number, many?: number): Effect => ({ does: { k: 'spell', item, ...(many && { many }), does: { k: 'damage', much: much * power } }, to: 'nearest' });
@@ -274,7 +276,7 @@ export function givesTo({ does, much = 1 }: Pick<Added, 'does' | 'much'>, piece:
   if (sewn && 'hurries' in sewn && slot) return { does: { k: 'sooner', ms: DAISY.sooner * much, of: slot === 'boots' ? 'dash' : slot === 'pendant' ? 'shift' : 'right' } };
   if (!sewn || !('moment' in sewn) || !slot) return null;
   if (sewn.moment === 'sooner' && slot === 'weapon') return { does: { k: 'sooner', ms: MOMENT.sooner * much, of: 'right' } };
-  const gives = momentDoes(sewn.moment, slot, much);
+  const gives = momentDoes(sewn.moment, slot, much, piece.item);
   return gives.does.k === 'stat' ? { ...gives, does: { ...gives.does, stat: bothOf(piece) } } : gives;
 }
 /** All that one patch does to one piece. */

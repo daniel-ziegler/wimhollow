@@ -9,7 +9,7 @@ import { Shell, Sign } from './guard';
 import { Block, Crystal } from './ice';
 import { Grass } from './grass';
 import { MoonBeam, type Shine } from './moon';
-import { ALL, few, hex, LIFE, LOOK, LOOSE, type Element, type Stuff } from './look';
+import { ALL, few, hex, LIFE, LOOK, LOOSE, type Element, type Paint, type Stuff } from './look';
 import type { Ripples } from './ripples';
 import { Skin } from './skins';
 import { Many } from './many';
@@ -95,6 +95,8 @@ export class Effects {
   constructor() { this.group.add(this.field.mesh, this.slivers.mesh, this.grass.group, this.many.group); }
   /** What the living fire is made of now. */
   get element() { return this.field.element; } set element(e: Stuff) { this.field.element = e; }
+  /** Other colors for its flames. */
+  set paint(to: Paint | null) { this.field.tint = to; }
   /** Everything that `e` is drawn with, to make it ready before it is first seen. */
   static all(e: Stuff) {
     const kind = LOOK[e].kind, group = new THREE.Group(), skins = aside(() => [...(['band', 'ball', 'mark', 'pool', 'beam'] as const).map(s => new Skin(s, e, 0, 0)), ...(is(e as Element, ...LIFE) ? [new Skin('mark', e, 0, 0, { kind: flower(e as Element) })] : []), new Skin('pool', null, 0, 0), new Skin('band', null, 0, 0)]);
@@ -304,6 +306,12 @@ export class Effects {
     for (let i = Math.round(5 * l.embers); i > 0; i--) this.spark(e, at);
     if (is(e, 0)) this.soot(e, x + on.x * 0.3, z + on.z * 0.3, 0.62 * size, 1700, 90);
   }
+  /** One small bang of many: a flash, a short tongue of flame and a few embers. All of it is as small as the bang, and the ground stays as it is. */
+  snap(e: Element, at: End, size: number) {
+    this.field.flash(at, 1.5 * size, 0.24);
+    for (let i = few(e, 16); i > 0; i--) { const a = Math.random() * 6.283, v = 1.1 * size * Math.random(); this.field.jet({ x: at.x + Math.sin(a) * 0.1, y: at.y, z: at.z + Math.cos(a) * 0.1 }, Math.sin(a) * v, 0.6 + 2.4 * Math.random(), Math.cos(a) * v, 0.85 + 0.55 * size, 0.7); }
+    for (let i = 2; i > 0; i--) this.spark(e, at);
+  }
   /** Burnt ground, without flames of its own. */
   private soot(e: Element, x: number, z: number, r: number, life: number, wait: number) {
     const l = LOOK[e]; r *= l.pool; life *= l.last; const s = this.skin('pool', e, 1, { opacity: 0.4, colors: [l.ground, l.ground, l.ground, l.ground] }); s.box(-r, r, -r, r);
@@ -505,7 +513,7 @@ export class Effects {
       if (q > 0.8) return;
       dir = toward();
       const { x, z, y = 0.6 } = at(), n = (e ? puff * LOOK[e].amount : 90) * seconds, speed = r * 3.7;
-      for (let i = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); i > 0; i--) { const a = dir + (Math.random() + Math.random() - 1) * half * 1.15, v = speed * (0.55 + 0.5 * Math.random()); if (e) this.field.jet({ x: x + Math.sin(dir) * 0.4, y, z: z + Math.cos(dir) * 0.4 }, Math.sin(a) * v, -0.9, Math.cos(a) * v, 1.25 * (1 + 0.45 * wide) * (0.75 + 0.5 * Math.random()), 1.15); }
+      for (let i = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); i > 0; i--) { const a = dir + (Math.random() + Math.random() - 1) * half * 1.15, v = speed * (0.55 + 0.5 * Math.random()); if (e) this.field.jet({ x: x + Math.sin(dir) * 0.4, y, z: z + Math.cos(dir) * 0.4 }, Math.sin(a) * v, -0.9, Math.cos(a) * v, 1.25 * small() * (1 + 0.45 * wide) * (0.75 + 0.5 * Math.random()), 1.15); }
       if (e) { for (const f of [0.2, 0.5, 0.8]) this.field.glow({ x: x + Math.sin(dir) * r * f, y: 0.5, z: z + Math.cos(dir) * r * f }, 0.8); this.shed(e, x + Math.sin(dir), 0.6, z + Math.cos(dir), dir, speed * 1.6, seconds * 3); }
     });
     if (!e) this.slash('wind', at().x, at().z, dir, 0.6, r * 0.8, life * 0.5);

@@ -7,10 +7,20 @@
 #songs .strong svg { animation: song-beats .4s ease-in-out infinite alternate; }
 #songs .ends { opacity: .6; }
 .right-click .right-art, .ability .right-art { overflow: visible; }
+/* The four songs over the right click, in the order in which a press goes through them. The one you play is lit and larger. */
+#worn .right, #offhand { position: relative; }
+.song-row { position: absolute; z-index: 3; left: 50%; bottom: calc(100% + .75rem); display: flex; align-items: center; gap: .18rem; transform: translateX(-50%); pointer-events: none; }
+.song-row span { display: block; flex: none; width: 1.5rem; height: 1.5rem; opacity: .65; transition: width .12s, height .12s; }
+.song-row span.is { width: 2.4rem; height: 2.4rem; opacity: 1; filter: drop-shadow(0 0 .3rem #fff8e4); }
+.song-row svg { display: block; width: 100%; height: 100%; }
+.song-row circle.left { fill: none; stroke: var(--song); stroke-width: 6; }
+.right-art.pops { animation: song-pops .34s cubic-bezier(.2, 1.5, .4, 1); }
+.song-notes { position: absolute; z-index: 4; inset: 0; pointer-events: none; }
+.song-notes svg { position: absolute; left: 50%; top: 50%; width: 46%; margin: -23%; overflow: visible; opacity: 0; filter: drop-shadow(0 0 3px var(--song)) drop-shadow(0 0 7px var(--song)); animation: song-flies .6s ease-out var(--late) both; }
 /* How much of a song is left: a ring that runs out, around your own signs and around the small ones over friends. */
 #songs circle:is(.left, .back), .ally-bar .songs circle.left { fill: none; stroke: #1d1830; stroke-width: 7; }
 #songs circle.left { stroke: var(--song); stroke-width: 4; stroke-linecap: round; stroke-dasharray: var(--left, 1) 2; }
-/* Over a friend, while you play the harp: three places, always in the same order. An empty one is a song that they don't hear now. */
+/* Over a friend, while you play the harp: four places, always in the same order. An empty one is a song that they don't hear now. */
 .ally-bar .songs { display: none; justify-content: center; gap: .16rem; margin-bottom: .2rem; text-decoration: none; }
 .ally-bar.sings { opacity: 1 !important; transition: none !important; }
 .ally-bar.sings .songs { display: flex; }
@@ -23,7 +33,9 @@
 .ally-bar .songs circle.left { stroke: var(--song); stroke-width: 7; stroke-dasharray: var(--left, 1) 2; }
 .ally-bar .songs .strong svg { scale: 1.22; }
 .ally-bar .songs .ends svg { opacity: .65; }
+@keyframes song-pops { from { transform: scale(.45) rotate(-16deg); } 45% { transform: scale(1.5); } }
+@keyframes song-flies { from { transform: scale(.4); opacity: 1; } 55% { opacity: 1; } to { transform: translate(calc(var(--side) * 120%), calc(-150% + max(var(--side), -1 * var(--side)) * 55%)) rotate(calc(var(--side) * 22deg)) scale(1); opacity: 0; } }
 @keyframes song-comes { from { transform: scale(.3); opacity: 0; } }
 @keyframes song-beats { to { transform: scale(1.14); } }
 @media (max-width: 740px), (max-height: 500px) { #songs > span { width: 2.5rem; height: 2.5rem; } }
-@media (prefers-reduced-motion: reduce) { #songs > span, #songs .strong svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #songs > span, #songs .strong svg, .right-art.pops { animation: none; } .song-notes { display: none; } }

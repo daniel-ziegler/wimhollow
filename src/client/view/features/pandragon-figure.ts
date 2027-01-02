@@ -40,6 +40,8 @@ const POSES = {
   looms: pose({ spine: [[0, 6.1, 0.1], [0, 5.1, -0.1], [0, 3.8, -0.05], [0, 2.5, -0.05], [0.1, 1.6, -0.9], [-0.9, 1.2, -2.3], [-2.8, 1.1, -2.9], [-4.2, 1.1, -1.7], [-4.4, 1.1, 0], [-4.2, 1.4, 1.5], [-4.6, 2.2, 2.6]], head: [0, 1.05, 0.3, -0.12, 0, 0], paws: [...both(2.9, 7.9, 0.9, -1.5), ...both(1.5, 0.8, 1.2, 0)], puff: 0.62, wing: 1 }),
   slams: pose({ spine: [[0, 3.6, 2.6], [0, 3.4, 1.4], [0, 3, 0.3], [0, 2.3, -0.6], [0, 1.7, -1.6], [-0.6, 1.4, -2.9], [-2, 1.6, -3.9], [-3.6, 2.3, -4], [-4.6, 3.3, -3], [-4.9, 4.2, -1.8], [-4.8, 4.8, -0.6]], head: [0, 0.45, 1, 0.2, 0, 0], paws: [...both(1.6, 0.75, 3.7, 0.1), ...both(1.6, 0.8, 0.2, 0)], puff: 0.45, wing: 1 }),
   // Its tail lies on the same side as when it stands, or it would sweep through its feet on the way.
+  /** All four paws planted wide, its chest up: how it blows. */
+  braces: pose({ spine: [[0, 3.5, 1.7], [0, 2.95, 1.25], [0, 2.45, 0.4], [0, 2.2, -0.7], [0, 1.95, -1.8], [0.1, 1.9, -2.9], [0.5, 2.5, -4.1], [1, 3.6, -4.9], [1.1, 4.9, -5], [0.7, 6.1, -4.5], [0.2, 6.8, -3.5], [-0.1, 6.8, -2.4]], head: [0, 0.75, 0.8, -0.1, 0, 0], paws: [...both(1.45, 0.78, 2.2, 0), ...both(1.45, 0.78, -1.5, 0)], puff: 0.3 }),
   sits: pose({ spine: [[0, 4.6, 0.5], [0, 3.8, 0.2], [0, 2.8, 0], [0, 1.8, -0.2], [-0.2, 1.3, -1.2], [-1.4, 1.15, -2.3], [-3, 1.1, -2], [-3.9, 1.1, -0.7], [-3.8, 1.1, 0.8], [-2.9, 1.1, 2.1], [-2.2, 1.5, 3]], head: [0, 1.05, 0.55, -0.25, 0, 0], paws: [...both(1.0, 2.5, 1.7, -0.9), ...both(1.7, 0.95, 1.9, -1.2)], puff: 0.75 }),
   sulks: pose({ spine: [[0, 1.25, 2.6], [0, 1.15, 1.5], [0, 1.15, 0.2], [0, 1.2, -1.2], [0.2, 1.15, -2.4], [1.2, 1, -3.5], [2.8, 0.95, -3.7], [4, 0.95, -2.7], [4.3, 0.95, -1.2], [3.9, 0.95, 0.2], [3.2, 0.95, 1]], head: [0, 0.2, 1, 0.22, 0, 0.16], paws: [...both(2.2, 0.7, 2.9, 0), ...both(2, 0.7, -2.5, 0)], puff: 0.2, wing: 0 }),
   leaps: pose({ spine: [[0, 2.6, 2.6], [0, 2.1, 1.6], [0, 1.9, 0.3], [0, 2, -1.1], [0, 2.4, -2.3], [0, 2.9, -3.5], [0.4, 3.7, -4.6], [0.9, 4.8, -5.3], [0.9, 6, -5.5], [0.4, 7, -5], [0, 7.5, -4]], head: [0, 0.5, 0.95, 0.35, 0, 0], paws: [...both(3, 2.5, 2.3, -0.5), ...both(2.7, 2.3, -2.6, -0.4)], puff: 0.5, wing: 1 }),
@@ -150,7 +152,7 @@ export class PandragonFigure extends BossFigure {
   /** wide: how far its small round mouth opens. puffed: how full its cheeks are of air, both from 0 to 1. */
   private opens(wide: number, puffed: number, seconds: number) {
     const k = this.gape += (wide - this.gape) * (1 - Math.exp(-seconds * 26)), c = this.puffed += (puffed - this.puffed) * (1 - Math.exp(-seconds * (puffed > this.puffed ? 13 : 24))), { all, smile, round } = this.muzzle;
-    smile.visible = k < 0.12; round.visible = !smile.visible; round.scale.set(0.35 + 0.95 * k, 0.35 + 0.95 * k, 1); all.scale.set(1 - 0.1 * k, 1, 1 + 0.22 * k);
+    smile.visible = k < 0.12; round.visible = !smile.visible; round.scale.set(0.35 + 0.95 * k, 0.35 + 0.95 * k, 1); all.scale.set(1 - 0.12 * k, 1, 1 + 0.34 * k);
     this.cheeks.forEach((j, i) => { const s = i ? 1 : -1; j.scale.set(1 + 0.55 * c, 1 + 0.36 * c, 1 + 0.34 * c); j.position.set(s * (CHEEK_AT[0] + 0.1 * c), CHEEK_AT[1] - 0.14 * c, CHEEK_AT[2] + 0.06 * c); });
   }
   /** What its weight makes of a pose: paws that stand where they are until they take a step, a back and a head that come a little late and swing past, a tail that trails, and a body that gives when it lands. */
@@ -300,12 +302,13 @@ export class PandragonFigure extends BossFigure {
       }
       case 'blows': {
         const { breaths, first, every, around } = PANDA.blows, ways = around[stage - 1]!, [from, side] = (more.turn ?? [0, 1]) as [number, number], n = Math.min(ways.length - 1, Math.max(0, Math.ceil((age - first - 0.12) / every))), at = first + n * every;
-        to = mixed(base, POSES.sits, stage === 3 ? 0 : 0.55); quick = 24; mood = 'open';
-        for (const t of breaths) { const k = over(age, t - 0.35, t + 0.2); lean(0, 0.25 * k, -0.35 * k); to[PUFF]! += 0.22 * k; nod(-0.1 * k); }
+        to = mixed(base, POSES.braces, over(age, 0, 0.55)); quick = 24; mood = 'open';
         // It turns to the next way before it blows there. Its own way comes late over the line, so this counts from where it looks here.
         if (age > 1.15) { const want = from + side * ways[n]! * TAU / 3 - this.group.rotation.y, gap = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)); turn = this.yaw + gap * Math.min(1, seconds * 11); }
-        const out = blown(at, 0.09) + (n ? blown(at - every, 0.12) : 0), holds = over(age, at - 0.45, at - 0.1) * (1 - over(age, at - 0.06, at)); lean(0, 0.5 * holds - 1.4 * out, -0.8 * holds + 1.9 * out); nod(-0.08 * holds + 0.42 * out); to[PUFF]! += 0.15 * holds - 0.2 * out;
-        cheeks = Math.max(0.35 * over(age, breaths[0]!, breaths[1]! + 0.3) * (1 - over(age, first - 0.5, first - 0.4)), holds); for (const t of breaths) mouth = Math.max(mouth, 0.6 * over(age, t - 0.2, t) * (1 - over(age, t + 0.25, t + 0.4))); mouth = Math.max(mouth, Math.min(1, out * 1.6) * (1 - holds)); if (holds > 0.2 || out > 0.1) mood = 'shut'; sways = 0.4; break;
+        // It sucks in air until just before it blows, and its cheeks grow all the while. Then it holds them for a blink, and all of it bursts out forward.
+        const began = n ? at - every + 0.24 : breaths[0]! - 0.1, sucks = over(age, began, at - 0.1) * (1 - over(age, at - 0.03, at + 0.07)), shut = over(age, at - 0.2, at - 0.11), out = blown(at, 0.1) + (n ? blown(at - every, 0.14) : 0);
+        lean(0, 0.4 * sucks - 0.45 * out, -0.95 * sucks + 1.5 * out); nod(-0.16 * sucks + 0.4 * out); to[PUFF]! += 0.34 * sucks - 0.16 * out;
+        cheeks = sucks > 0.01 ? 0.16 + 1.14 * sucks : 0; const drinks = over(age, began, began + 0.15) * (1 - shut); mouth = Math.max(0.42 * drinks + 0.05 * Math.sin(time * 30) * drinks, Math.min(1, out * 1.5)); if (shut > 0.3 || out > 0.1) mood = 'shut'; sways = 0.3; break;
       }
       case 'sprouts': {
         // It drums on the ground with its front paws.

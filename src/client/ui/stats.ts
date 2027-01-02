@@ -95,6 +95,7 @@ export function stripOf(piece: SlotBuild): string {
 // ---- what this person has ----
 let who: () => Game | null = () => null;
 export const statsFor = (person: typeof who) => { who = person; };
+export const weaponNow = (): ItemId | null => who()?.worn.weapon ?? null;
 let made: () => Build | null = () => null;
 /** What the board makes of what this person wears. */
 export const statsWith = (build: typeof made) => { made = build; };
@@ -146,7 +147,7 @@ export function thanOf(item: ItemId): string {
 /** What a find is good for first, in a few words: what to do with it, or the simplest thing that you know how to make from it. finds: also says so when nothing is known yet. */
 export function firstUseOf(item: ItemId, finds = false): string {
   if (WHAT_NOW[item]) return WHAT_NOW[item];
-  const uses = RECIPE_IDS.filter(id => !isPast(id) && RECIPES[id].makes !== item && listItems(RECIPES[id].needs).some(([need]) => need === item)), takes = (id: RecipeId) => listItems(RECIPES[id].needs).reduce((sum, [, many]) => sum + many, 0);
+  const uses = RECIPE_IDS.filter(id => !isPast(id) && RECIPES[id].makes !== item && id !== 'pale_silk' && listItems(RECIPES[id].needs).some(([need]) => need === item)), takes = (id: RecipeId) => listItems(RECIPES[id].needs).reduce((sum, [, many]) => sum + many, 0);
   const [first] = uses.filter(id => who()?.recipes.has(id)).sort((a, b) => takes(a) - takes(b));
   return first ? `For: ${ITEMS[RECIPES[first].makes].name}` : finds && uses.length ? 'Keep it for a later recipe' : '';
 }

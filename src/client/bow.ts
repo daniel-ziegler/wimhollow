@@ -16,7 +16,7 @@ export interface SeenArrow {
   /** How many more enemies it goes through, and whom it went through already, as this browser sees it. */
   through: number; past: Set<number>;
   /** How long it stays once it came down, when it did, or 0, and when it is gone. */
-  /** One of the Emberwood Greatbow. */ great: boolean; lies: number; down: number; until: number;
+  /** One of the Emberwood Greatbow. */ great: boolean; /** Of its right click, which looks stronger. */ right?: boolean; lies: number; down: number; until: number;
   /** It is on its way into an enemy: whom, how far that is along its way, since when, and whether the server says so too. */
   meets: { who: number | null; far: number; at: number; sure: boolean } | null;
   /** The enemy it is stuck in, or null for one that stands still, and where in it: how it goes along with the body, and where its tip was in the last picture and which way it pointed. */

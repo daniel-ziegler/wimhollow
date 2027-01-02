@@ -8,6 +8,7 @@ import { PLAYER_RADIUS } from './config';
 import type { Wild } from './forest';
 import type { Scenery, WorldMap } from './map';
 import climb from './climb-room.json';
+import climbTrees from './climb-trees.json';
 import grid from './mountain-room.json';
 
 /** Right and down on the screen, along the ground. */
@@ -32,6 +33,9 @@ interface Shape {
   readonly before: { readonly u: number; readonly v: number };
 }
 
+/** The widest trunk up there and the room that the map keeps around it, in tiles. */
+const TRUNK = 0.75;
+const tileOf = (i: number, j: number) => j * 4096 + i;
 /** One mountain: where it begins, and where people can walk on it. */
 export class Mountains {
   private readonly levels: Uint8Array;
@@ -39,7 +43,10 @@ export class Mountains {
   private readonly most: number;
   /** In front of the mist over the way there, where people wake up who lost themselves in it. */
   readonly beforeVeil: { x: number; z: number };
-  constructor(private readonly grid: Grid, private readonly shape: Shape) {
+  /** Its trees, by tile. */
+  private readonly trees = new Map<number, (readonly [u: number, v: number])[]>();
+  constructor(private readonly grid: Grid, private readonly shape: Shape, trees: readonly (readonly number[])[] = []) {
+    for (const [u, v] of trees) { const key = tileOf(Math.floor(u!), Math.floor(v!)), there = this.trees.get(key); if (there) there.push([u!, v!]); else this.trees.set(key, [[u!, v!]]); }
     const { wide, deep, step, room } = grid; this.levels = new Uint8Array(wide * deep); this.most = 15 * step;
     let k = 0;
     for (const [, level, many] of room.matchAll(/([a-z])(\d*)/g)) { const n = many ? Number(many) : 1; this.levels.fill(level!.charCodeAt(0) - 97, k, k + n); k += n; }
@@ -59,6 +66,12 @@ export class Mountains {
   /** Tiles from a place on the mountain to the nearest cliff, tree or stone there, at most about 0.9. 0 is inside one, or in the clouds. */
   roomAt(x: number, z: number) { const { u, v } = onMountain(x, z); return this.roomIn(u, v); }
   hasRoom(x: number, z: number, radius: number) { return this.roomAt(x, z) >= Math.min(this.most, radius) - 0.02; }
+  /** Whether what keeps people off here is the trunk of a tree. */
+  atTree(x: number, z: number) {
+    const { u, v } = onMountain(x, z), a = Math.floor(u), b = Math.floor(v);
+    for (let j = b - 1; j <= b + 1; j++) for (let i = a - 1; i <= a + 1; i++) for (const [tu, tv] of this.trees.get(tileOf(i, j)) ?? []) if ((tu - u) * (tu - u) + (tv - v) * (tv - v) < TRUNK * TRUNK) return true;
+    return false;
+  }
   /** Moves a spot out of whatever it is too close to, so that people slide along it. */
   /** room: in place of `roomIn`, for whoever may go where it says there is none (pools.ts). */
   keepClear(at: { x: number; z: number }, room = (u: number, v: number) => this.roomIn(u, v)) {
@@ -103,7 +116,7 @@ const CLIMB = new Mountains(climb, {
   clearing: () => 1,
   veil: (u, v) => Math.max(-4, Math.min((CLIMB_VEIL.from - v) / CLIMB_VEIL.thickens, (v - CLIMB_VEIL.to) / 1.5, (7 - besideBridge(u, v)) / 2)),
   before: { u: CLIMB_BRIDGE.foot.u + 0.5, v: CLIMB_BRIDGE.foot.v + 4 },
-});
+}, climbTrees);
 /** The mountain of a land that has one. */
 export const mountainOf = ({ mountain }: Pick<WorldMap, 'mountain'>) => (mountain === 'climb' ? CLIMB : ISLANDS);
 

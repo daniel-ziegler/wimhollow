@@ -43,7 +43,7 @@ export interface Player extends Body {
   /** How far attacks have pulled them so far, along x and z, all added up. */
   pulled: [number, number];
   /** How far a lunge may still take them, in tiles, on top of that, and for how many more steps. later: how much of it is for after the first blow. */
-  lunge: { left: number; steps: number; later: number };
+  lunge: { left: number; steps: number; later: number; /** It goes through trees. */ through?: boolean };
   /** A feature lets them be there at once, as soon as their browser says that they are. until: this tick. done: hears where they were. */
   jump?: { x: number; z: number; story: number; until: number; done: (from: { x: number; z: number; story: number }) => void } | null;
   /** The longest step they may take, 1 for a whole one. Their browser slows down by itself, so this only holds back one that doesn't. */
@@ -198,7 +198,7 @@ export class World {
   /** The step itself, or a plain one where it asks for a dash that isn't ready. */
   private allowed(player: Player, asked: Move): Move {
     if (asked.to) return { dx: 0, dz: 0 };
-    const { pull, run, ...move } = asked, { dash = 0, dx, dz } = move, starts = dash === 1 && !player.boots?.runs && this.canDash(player);
+    const { pull, run, through, ...move } = asked, { dash = 0, dx, dz } = move, starts = dash === 1 && !player.boots?.runs && this.canDash(player);
     if (starts) { player.charge--; player.dodge = DASH.dodge; player.dashes++; }
     if (starts || (dash > 1 && dash === player.dash + 1)) { player.dash = dash; player.dashWay = move; return move; }
     player.dash = 0;
@@ -209,7 +209,7 @@ export class World {
     const lent = Math.min(far, player.lunge.left);
     player.lunge.left -= lent; player.pull -= far - lent;
     player.pulled = [player.pulled[0] + pull[0], player.pulled[1] + pull[1]];
-    return { dx, dz, ...runs, pull };
+    return { dx, dz, ...runs, pull, ...(through && lent > 0 && player.lunge.through && { through }) };
   }
 
   /** Moves time on by one step. elapsedMs is the real time since the last one. Returns who moved. */

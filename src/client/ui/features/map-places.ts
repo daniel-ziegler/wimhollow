@@ -1,5 +1,6 @@
 // The places that the map marks once you have seen them, each with an icon and a short name: bosses, puzzles and big landmarks. map.ts leaves out the others.
 // To put your own there, add a function to PLACES. The map draws the icon, and shows the name when someone points at it or taps it.
+import { planOf } from '../../../rules/countries';
 import { menderOf } from '../../mender';
 import { MENDER_NAME } from '../../../rules/mender';
 import { lateHome } from '../../../rules/features/late';
@@ -140,7 +141,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   // Enemy camps with land of their own, and whoever calls people to one.
   ({ gear, land: { map: { camps } } }) => (gear && camps ? camps.map((site): MapPlace => {
     const { name, people } = CAMPS[site.id], by = RALLIES.of(site.id);
-    return { x: site.x, z: site.z, icon: CAMP_ICONS[site.id] ?? 'camp', name, camp: site.id, line: by ? `${by} calls everyone here.` : `For ${people.toLowerCase()}. With each friend, everyone gets more.`, ...(by && { wanted: true, unseen: true as const }) };
+    return { x: site.x, z: site.z, icon: CAMP_ICONS[site.id] ?? 'camp', name, camp: site.id, line: by ? `${by} calls everyone here.` : `For ${people.toLowerCase()}. With each friend, everyone gets more silk.`, ...(by && { wanted: true, unseen: true as const }) };
   }) : []),
   // The areas of the wide land.
   game => {
@@ -149,6 +150,8 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
     const { homes } = farmMarks(game);
     return places.regions.map(region => { const { kind, x, z, name, line } = region; return { x, z, icon: REGION_ICONS[kind] ?? 'camp', name, line, ...(homes.includes(region) && { wanted: true, unseen: true as const }) }; });
   },
+  // The homelands, each at one of its homes, because its camps have signs of their own.
+  ({ gear, land: { map: { countries } } }) => (gear && countries ? countries.flatMap((country): MapPlace[] => { const home = planOf(country).homes[0]; return home ? [{ x: home[0], z: home[1], icon: REGION_ICONS[country.kind] ?? 'camp', name: country.name, line: country.line }] : []; }) : []),
   ({ land: { map: { wild } } }) => (wild?.hollowAt ? [{ x: wild.hollowAt.x, z: wild.hollowAt.z, icon: 'mushroom', name: 'Mushroom Hollow' }] : []),
   ({ gear, land: { map } }) => (FOLK.on && gear && map.wild?.falls ? [{ ...folkPlaces(map).homes.moth, icon: 'moth', name: 'Moth', line: 'You can talk to her.' }, { ...folkPlaces(map).homes.heron, icon: 'heron', name: 'Heron', line: 'You can talk to him.' }] : []),
   ({ land }) => { const ruin = ruinOf(land.ofKind('ruin')); return ruin ? [{ x: ruin.x, z: ruin.z, icon: 'ruin', name: 'Old ruin' }] : []; },

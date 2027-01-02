@@ -45,7 +45,7 @@ const feels = (item: Bow, { over, beside, pull = 1.6, tremble = 0.005, ...own }:
 const slung = (item: Bow) => tuned(item, 'On the back', { out: 70, stays: 1750, away: 460 }, { out: ['Time to bring it to the front, ms', 30, 90], stays: ['How long it stays ready after a shot, ms', 200, 5000], away: ['Time to put it on the back, ms', 100, 1200] });
 const SLUNG = { willow_bow: slung('willow_bow'), ramhorn_bow: slung('ramhorn_bow'), emberwood_greatbow: slung('emberwood_greatbow') };
 export const slungOf = (weapon: WeaponName) => (weapon === 'emberwood_crossbow' || !Object.hasOwn(SLUNG, weapon) ? null : SLUNG[bowOf(weapon)]);
-const FEELS = { willow_bow: feels('willow_bow', { pop: 0.2, settle: 75, over: -0.08, beside: 0.6, shake: 0, hum: 0 }), ramhorn_bow: feels('ramhorn_bow', { pop: 0.22, settle: 85, over: -0.11, beside: 0.7, shake: 0, hum: 0 }), emberwood_greatbow: feels('emberwood_greatbow', { pop: 0.32, settle: 110, over: -0.11, beside: 0.7, shake: 0.14, hum: 0.6, pull: 1.72, tremble: 0.011 }) };
+const FEELS = { willow_bow: feels('willow_bow', { pop: 0.2, settle: 75, over: -0.08, beside: 0.6, shake: 0, hum: 0 }), ramhorn_bow: feels('ramhorn_bow', { pop: 0.22, settle: 85, over: -0.11, beside: 0.7, shake: 0, hum: 0 }), emberwood_greatbow: feels('emberwood_greatbow', { pop: 0.32, settle: 110, over: -0.11, beside: 0.7, shake: 0.11, hum: 0.48, pull: 1.72, tremble: 0.011 }) };
 const feelOf = (weapon: WeaponName) => FEELS[bowOf(weapon)];
 /** How far a bow is turned around the line of the arrow, in radians. At 0 it stands upright. */
 export const leansOf = (weapon: WeaponName) => feelOf(weapon).draw.over;
@@ -87,7 +87,7 @@ export function pullOf(weapon: WeaponName, move: number, ms: number, from = 0): 
   const goes = looseAt(weapon, move), { draw, release } = feelOf(weapon);
   if (ms < goes) return goes > 300 ? mix(from, draw.pull, smooth(clamp((ms / goes - 0.08) / (BACK.long - 0.08)))) + draw.creep * strained(goes, ms) : mix(from, draw.pull + draw.creep, smooth(clamp(ms / (goes * BACK.quick))));
   const since = ms - goes, left = moveIn(weapon, move).time - goes;
-  return -release.snap * Math.exp(-since / 45) * Math.cos(since / 30) + release.hum * quiver(since, 46, 130) + HALFWAY * smooth(clamp((since / left - RETURNS) / (1 - RETURNS)));
+  return -release.snap * Math.exp(-since / 45) * Math.cos(since / 30) + release.hum * quiver(since, 46, 85) + HALFWAY * smooth(clamp((since / left - RETURNS) / (1 - RETURNS)));
 }
 /** Where the hand is after it let go, in tiles behind, above and beside the grip. It shoots on straight back past the cheek, comes to rest behind the neck, where the hood hides it from in front, and goes over the shoulder to the string again with the next arrow. */
 function flung(since: number, left: number, from: number, far: number): readonly [number, number, number] {
@@ -116,7 +116,7 @@ export function drawing(weapon: WeaponName, move: number, ms: number, from: Stan
   // The bow tips forward under the hand, which goes on straight back all the same.
   const [behind, above, beside] = flung(since, time - goes, held, release.hand * hard), tips = release.tilt * kick, hand = [behind * Math.cos(tips) + above * Math.sin(tips), above * Math.cos(tips) - behind * Math.sin(tips), beside] as const;
   const size = { stretch: draw.stretch * much, head: draw.head * much }, more = sprung(grown(0, 1, strained(goes, goes), 0, size), since, time - goes, last ? 1.3 : 0.9, size);
-  const shakes = release.shake * (move === 2 ? 1.25 : 1) * quiver(since, 54, 120);
+  const shakes = release.shake * (move === 2 ? 1.25 : 1) * quiver(since, 54, 78);
   return { stance, more, blade: { ...blade, pull, fingers: 1, hand, elbow: [0, mix(draw.high, 0.35, back), BEHIND * draw.stretch * mix(last ? 1.5 : 1, 0, back)], kicks: tips + shakes, wrist: blade.wrist - tips - shakes, roll: blade.roll + shakes * 0.6, far: blade.far + release.pop * kick, glow: 0.8 * Math.exp(-since / 60) * (last ? 1 : 0.35) } };
 }
 

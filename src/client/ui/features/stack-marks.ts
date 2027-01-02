@@ -9,6 +9,7 @@ import { overStars } from '../../view/features/rank-stars';
 import { rankWays } from '../../view/features/rank-ways';
 import { clamp } from '../../../rules/numbers';
 import { ELEMENT_IDS, type Element } from '../../../rules/patchwork';
+import { hueOf, signOf } from '../../pack/heat';
 import { elementsOf } from '../../elements';
 import { fightOf, type SeenImp } from '../../fight';
 import { tuned } from '../../tune';
@@ -38,7 +39,7 @@ const BAR = 0.025, UPRIGHT = Math.cos(40 * Math.PI / 180);
 
 const ORDER: readonly Element[] = ELEMENT_IDS;
 
-interface Mark { box: HTMLElement; many: number; most: number }
+interface Mark { box: HTMLElement; many: number; most: number; level: number }
 interface Row { pin: HTMLElement; at: Pin; /** How much room they make right now, in tiles. */ room: number; marks: Map<Element, Mark> }
 
 export class StackMarks {
@@ -66,9 +67,9 @@ export class StackMarks {
       // Always in the same order, so that nothing changes places.
       all.sort((a, b) => ORDER.indexOf(a.element) - ORDER.indexOf(b.element));
       for (const e of row.marks.keys()) if (!all.some(h => h.element === e)) { row.marks.get(e)!.box.remove(); row.marks.delete(e); }
-      all.forEach(({ element, many, most, until }, i) => {
+      all.forEach(({ element, many, most, until, level }, i) => {
         const mark = row.marks.get(element) ?? this.mark(row, element);
-        if (mark.many !== many || mark.most !== most) this.write(mark, element, many, most);
+        if (mark.many !== many || mark.most !== most || mark.level !== level) this.write(mark, element, many, most, level);
         mark.box.style.translate = `${((i - (all.length - 1) / 2) * high * 0.9).toFixed(1)}px ${(-up).toFixed(1)}px`; mark.box.style.opacity = (MARKS.opacity * clamp((until - now) / FADES)).toFixed(3);
       });
     }
@@ -76,7 +77,7 @@ export class StackMarks {
     this.last = now;
   }
   /** One for each enemy at most, and only where you fight yourself. */
-  private shown(id: number, has: ReadonlyArray<{ readonly element: Element; readonly many: number; readonly most: number; readonly until: number }>, now: number) {
+  private shown(id: number, has: ReadonlyArray<{ readonly element: Element; readonly many: number; readonly most: number; readonly until: number; readonly level: number }>, now: number) {
     if (!onFoes.few) return has.filter(h => h.many > 0 && h.until > now);
     if (!isMarked(id ? this.fight.imps.get(id)?.yoursAt : this.fight.yoursOnBoss, now)) return [];
     const [was] = this.rows.get(id)?.marks.keys() ?? [], one = leading(has, this.elements.yours, now, was); return one ? [one] : [];
@@ -96,14 +97,14 @@ export class StackMarks {
     return row;
   }
   private mark(row: Row, element: Element): Mark {
-    const box = document.createElement('span'), mark = { box, many: 0, most: 0 };
+    const box = document.createElement('span'), mark = { box, many: 0, most: 0, level: 1 };
     box.append(document.createElement('b')); row.pin.append(box); row.marks.set(element, mark);
     return mark;
   }
-  private write(mark: Mark, element: Element, many: number, most: number) {
-    const face = mark.box.firstElementChild as HTMLElement, more = many > mark.many;
-    const [light, color] = TINTS[element]!;
-    mark.many = many; mark.most = most; face.innerHTML = stackSymbol(element, many, most, color, light);
-    if (more && !this.calm.matches) face.animate([{ transform: `scale(${many >= most ? 1.35 : 1.12})` }, { transform: 'scale(1)' }], { duration: many >= most ? 260 : 180, easing: 'ease-out' });
+  private write(mark: Mark, element: Element, many: number, most: number, level: number) {
+    const face = mark.box.firstElementChild as HTMLElement, hotter = level > mark.level, more = many > mark.many || hotter;
+    const [light, color] = (element === 'fire' && signOf(hueOf(level))) || TINTS[element]!;
+    mark.many = many; mark.most = most; mark.level = level; face.innerHTML = stackSymbol(element, many, most, color, light) + (level > 1 ? `<i>${level}</i>` : '');
+    if (more && !this.calm.matches) face.animate([{ transform: `scale(${hotter ? 1.9 : many >= most ? 1.35 : 1.12})` }, { transform: 'scale(1)' }], { duration: hotter ? 380 : many >= most ? 260 : 180, easing: 'ease-out' });
   }
 }

@@ -14,6 +14,7 @@ import { looseOnly, mixOf } from '../../makings/mix';
 import { ARC } from '../../pack/arc';
 import { dragging } from './stir';
 import type { Element, Stuff } from '../../pack/look';
+import { paintOf } from '../../pack/heat';
 import { LOOK } from '../../pack/look';
 import { burningArrows } from '../../pack/arrow-fire';
 import type { FlameBox } from '../flame-box';
@@ -72,6 +73,8 @@ class ElementScene implements Scene {
   readonly early = true;
   private readonly fight; private readonly elements; private readonly casts;
   private readonly fx = new Map<Stuff, { effects: Effects; until: number }>();
+  /** The same for fires of other colors (pack/heat.ts). */
+  private readonly hot = new Map<number, { effects: Effects; until: number }>();
   /** By person, and then by each element that their blade is made of. */
   private readonly blades = new Map<number, { /** From 0, a blade at rest, to 1, a blade that strikes. */ roused: number; parts: Map<Element, Part>; /** Only with a weapon whose power sits in a stone. */ stone?: Stone }>();
   /** All weapons that burn are one fire. */
@@ -119,8 +122,13 @@ class ElementScene implements Scene {
   private drop(id: number) { const b = this.blades.get(id); for (const p of b?.parts.values() ?? []) { this.group.remove(p.trails.group, p.coat.group); p.coat.end(); if (p.air) { this.group.remove(p.air.group); p.air.dispose(); } } if (b?.stone) { this.group.remove(b.stone.group); b.stone.dispose(); } this.blades.delete(id); }
 
   /** The effects of an element, which are drawn for as long as this needs. */
-  private use(e: Stuff, ms: number): Effects {
+  private use(e: Stuff, ms: number, hue = 0): Effects {
     if (this.warm) { this.warm = false; for (const { effects } of this.fx.values()) { effects.clear(); effects.land = this.ripples; } }
+    if (hue) {
+      let hot = this.hot.get(hue);
+      if (!hot) { const effects = new Effects(); effects.element = 'fire'; effects.paint = paintOf(hue); effects.land = this.ripples; this.hot.set(hue, hot = { effects, until: 0 }); this.group.add(effects.group); }
+      hot.until = Math.max(hot.until, this.now + ms + LINGER); hot.effects.facing.copy(FACING); return hot.effects;
+    }
     let f = this.fx.get(e);
     // Only for trying what no pendant gives yet (client/makings/). It isn't made ready ahead of time.
     if (!f) { const effects = new Effects(); effects.element = e; effects.land = this.ripples; this.fx.set(e, f = { effects, until: 0 }); this.group.add(effects.group); }
@@ -275,10 +283,10 @@ class ElementScene implements Scene {
     }
     actor(null);
     for (const draw of elements.life.splice(0)) draw(this.use('life', 0));
-    for (const { element, ms, draw } of elements.drawn.splice(0)) draw(this.use(element, ms));
+    for (const { element, ms, hue, draw } of elements.drawn.splice(0)) draw(this.use(element, ms, hue));
     this.dizzy(now); this.people(now, ms); this.calls(now);
     if (!this.warm) this.ripples.frame(ms / 1000);
-    for (const [, f] of this.fx) {
+    for (const [, f] of [...this.fx, ...this.hot]) {
       const on = this.warm || now < f.until || f.effects.busy > 0;
       f.effects.group.visible = on;
       if (on && !this.warm) { f.effects.facing.copy(FACING); f.effects.frame(ms); }

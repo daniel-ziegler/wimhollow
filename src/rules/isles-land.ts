@@ -59,7 +59,7 @@ interface Ground {
 export const ISLE_IDS = ['watch', 'lamps', 'quiet', 'harbour', 'terraces', 'den', 'court', 'supper', 'pier', 'ring', 'lair', 'town', 'shields', 'well', 'brothers', 'beds', 'puffball', 'tower', 'drill'] as const;
 export type IsleId = (typeof ISLE_IDS)[number];
 /** Those that the land of the game may have. */
-export type GameIsle = IsleId | 'barracks' | 'larder' | 'frozen' | 'band' | 'flock' | 'pass' | 'quarry';
+export type GameIsle = IsleId | 'barracks' | 'larder' | 'frozen' | 'band' | 'flock' | 'pass' | 'quarry' | 'twins';
 export const isIsle = (value: unknown): value is IsleId => ISLE_IDS.some(id => id === value);
 
 export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
@@ -271,10 +271,11 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
   },
   // A terrace high up on the mountain, whose ground and cliffs are painted, so this only says where the camp is.
   // On the mountain as it is, in front of the puzzles of four weapons. Only how far each reaches.
-  band: { begins: [2, -14], ground: [[2, -14, 1, -8, 4.5], [0, -3, 0, -2, 8], [-3, 6, -3, 7, 7]], paths: [], stands: [] },
+  band: { begins: [1.5, -16], ground: [[2, -14, 1, -8, 4.5], [0, -3, 0, -2, 8], [-3, 6, -3, 7, 7]], paths: [], stands: [] },
   flock: { begins: [19, -17], ground: [[19, -17, 17, -16, 5], [8, -16, 9, -15, 7], [-7, 5, -5, 5, 8]], paths: [], stands: [] },
   pass: { begins: [-26, -2], ground: [[-26, -2, -20, -1, 5], [-8, 1, -4, 1, 9], [12, 2, 16, 2, 6], [16, 3, 26, 10, 4], [31, 13, 32, 14, 5]], paths: [], stands: [] },
   quarry: { begins: [-20, -5], ground: [[-20, -5, -17, -4, 5], [-9, -2, -8, -2, 8], [3, 6, 4, 6, 9]], paths: [], stands: [] },
+  twins: { begins: [4, -18], ground: [[3, -18, 1, -12, 5.4], [0, -8, 0, -6, 8], [-14, 5, -14, 6.4, 7.5], [14, 5, 14, 6, 7.5], [-6, 5, 6, 5, 6], [0, 14, 0, 16, 5.4]], paths: [], stands: [] },
   frozen: { begins: [16, -19.4], ground: [[-9, 9, 9, 7, 7.5], [-9, -13, 9, -13, 7], [-9, -2, 9, -2, 8.5], [12, -15, 16, -19, 4]], paths: [], stands: [] },
 };
 

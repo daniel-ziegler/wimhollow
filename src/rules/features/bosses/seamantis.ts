@@ -4,7 +4,9 @@ import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';
 import { addFoe, freeAt, hurtPlayer, isDown, removeFoe, type Foe, type WeaponName } from '../combat';
 import { itemInfo, type ItemId, type Items } from '../../items';
+import { ROLES } from '../../first-role';
 import { FROM_MANTIS } from '../../teaches';
+import { firstPatchFor } from '../first-role';
 import { hasOwnReached, isIntro, isOnOwn, waitsFor } from '../guide-steps';
 import { canSew } from '../patchwork';
 import { Boss, BOSS, HEAVY, LIGHT, steps } from './boss';
@@ -145,7 +147,9 @@ export class Seamantis extends Boss {
   protected override readonly silk: Items = MANTIS_SILK;
   protected override gifts(p: Player) { const all = super.gifts(p); if (canSew(this.adventure, p)) return all;
     const items = { ...all.items, needle: 1 };
-    return isOnOwn(this.adventure, p) ? { items: { ...items, ...FROM_MANTIS.gives }, says: `She left you a ${itemInfo('needle').name} and your first patch: a ${itemInfo('ladybird').name}.` } : { ...all, items };
+    if (!isOnOwn(this.adventure, p)) return { ...all, items };
+    const role = firstPatchFor(this.adventure, p);
+    return { items: { ...items, ...FROM_MANTIS.gives, [ROLES[role].first]: 1 }, says: `She left you a ${itemInfo('needle').name} and a patch for your ${itemInfo(ROLES[role].item).name}: ${itemInfo(ROLES[role].first).name}.` };
   }
   protected override more() {
     const { thread } = this;
