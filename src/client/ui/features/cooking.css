@@ -337,6 +337,8 @@
 /* ---- what the dish in the pot could become: what the spices do under them, and your chances under the button ---- */
 #cook .outcome { box-sizing: border-box; display: flex; align-items: flex-start; justify-content: center; gap: .3rem 1.6rem; width: 100%; padding: 0 1rem; color: var(--paper); font: 700 max(calc(20 * var(--p)), .84rem)/1.25 Nunito, ui-rounded, system-ui, sans-serif; }
 #cook .outcome:empty { display: none; }
+/* Its line is free from the start, so that the button doesn't move away as the last ingredient goes in. */
+@media (min-height: 521px) { #cook .outcome, #cook .outcome:empty { display: flex; min-height: 2.1rem; } }
 #hud #cook .adds { display: grid; gap: .15rem; margin: 0; padding: 0; list-style: none; }
 #hud #cook .adds:empty { display: none; }
 #hud #cook .adds li { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr); gap: .4rem; align-items: start; min-height: 0; font: inherit; text-align: left; }

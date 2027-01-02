@@ -3,6 +3,7 @@ import type { Adventure } from '../adventure';
 import { far } from '../numbers';
 import type { Player } from '../world';
 import type { Foe } from './combat';
+import { BOSS_IDS } from './grudges';
 import { levelOfFoe } from './tier-spread';
 import type { Imp } from './imps';
 import { COMBAT, foughtSince } from './in-combat';
@@ -17,6 +18,14 @@ const ABOVE = 2, MANY = 4;
 const meals = new WeakMap<Player, { at: number; until: number }>();
 /** They ate something, or a friend shared it with them. until: when it stops working. */
 export const noteMeal = (adventure: Adventure, player: Player, lasts: number) => { meals.set(player, { at: adventure.now, until: adventure.now + lasts }); };
+
+/** What took someone's last heart, for how people play (plays.ts): a kind of enemy, a boss, or `or`. What nobody struck, such as a falling rock, counts as the boss's while one fights beside them. */
+export function whoFelled(player: Player, imps: ReadonlyMap<number, Imp>, foes: Iterable<Foe>, or: string, foe?: number): string {
+  const imp = foe === undefined ? undefined : imps.get(foe);
+  if (imp) return imp.kind;
+  const boss = [...foes].find(({ mind, x, z }) => mind && (mind.id === foe || (foe === undefined && or === 'other' && mind.fights && far({ x, z }, player) < COMBAT.boss)))?.mind;
+  return Object.entries(BOSS_IDS).find(([, id]) => id === (boss?.id ?? foe))?.[0] ?? or;
+}
 
 /** Asked at the very blow, because enemies let go of whoever lies on the ground. */
 export function whyFell(adventure: Adventure, player: Player, imps: Iterable<Imp>, foes: Iterable<Foe>): Why[] {

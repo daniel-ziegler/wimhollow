@@ -4,6 +4,7 @@ import { liftPicture } from '../still';
 import { enter, status, trouble, type DoorState } from '../connection';
 import { noAnswer } from '../drops';
 import { consent } from '../consent';
+import { agreeMore } from './agree-more';
 import { RECORDED } from './small-print';
 import { waitsForWorld } from './start-button';
 
@@ -44,6 +45,7 @@ export class Door {
 
   /** The tick for being recorded (docs/plays.md), where that runs. */
   private readonly agrees: HTMLInputElement | null;
+  private readonly more = agreeMore('agrees-more');
 
   /** records: whether it asks if their play may be recorded. */
   constructor(private readonly go: (name: string) => void, records: boolean) {
@@ -60,7 +62,7 @@ export class Door {
     const row = document.createElement('div');
     row.className = 'agree';
     row.innerHTML = `<input type="checkbox" id="agrees"><span><label for="agrees">I consent to my play session being recorded</label> <button type="button" aria-expanded="false" aria-controls="agrees-to">Privacy</button></span><div id="agrees-to" hidden>${RECORDED}</div>`;
-    this.button.before(row);
+    this.button.before(row, this.more.row);
     const tick = row.querySelector('input')!, more = row.querySelector('button')!, text = row.querySelector('div')!;
     tick.checked = consent.on;
     more.addEventListener('click', () => { text.hidden = !text.hidden; more.setAttribute('aria-expanded', String(!text.hidden)); });
@@ -76,7 +78,7 @@ export class Door {
   async open(note = '') {
     get('door').hidden = false; document.body.classList.add('bar-in-button');
     // The menu may have changed it since.
-    if (this.agrees) this.agrees.checked = consent.on;
+    if (this.agrees) { this.agrees.checked = consent.on; this.more.tell(); }
     this.say(note);
     this.ask(true);
     let state = await this.patiently(status, 'The world is restarting. One moment…');

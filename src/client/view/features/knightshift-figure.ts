@@ -7,10 +7,10 @@ import { slump, type Crown } from './boss-stunned';
 import { WATCH } from '../../../rules/features/bosses/knightshift';
 import { BOSS } from '../../../rules/features/bosses';
 import { GUARD } from '../../../rules/features/bosses/alike';
-import { ROAMS, type RoamNews } from '../../../rules/features/bosses/roams';
+import { isLight, ROAMS, type RoamNews } from '../../../rules/features/bosses/roams';
 import { flowing, HairSwing, lookedAt, type Flowing } from '../flowing';
 import { BIG_BOSS, legible } from '../../legible';
-import { gleamsBy, ofLight, ofMan, Rising } from '../spirit-light';
+import { chargesBy, gleamsBy, ofLight, ofMan, Rising } from '../spirit-light';
 import type { Core } from './cores';
 import { ARM, BENT, BOW, HAMMER, HUGE, LEG, LIES, shapesOfHim, TAIL } from './brightbeard-shapes';
 import { heaves, slices, stabs, sweeps, type Swing } from './brightbeard-swings';
@@ -49,11 +49,11 @@ export class KnightshiftFigure extends BossFigure {
   private readonly armTurns: Turning[][] = [[], []]; private readonly legTurns: Turning[][] = [[], []];
   private readonly hammer = this.joint(this.chest); private readonly sword = this.joint(this.chest); private readonly spear = this.joint(this.chest); private readonly shield = this.joint(this.chest); private readonly bow = this.joint(this.chest); private readonly strings = [0, 1].map(() => this.joint(this.bow)); private readonly arrow = this.joint(this.bow);
   /** The finger that he points with, and how long he has done what he does before a fight (bosses/roams.ts). */
-  private readonly finger: Turning; private told: { does: string; age: number } = { does: '', age: 0 };
+  private readonly finger: Turning; private told: { does: string; age: number } = { does: '', age: 0 }; /** How much of the light of a dash is still around him. */ private lit = 0;
   private rising: Rising | null = null; private readonly flows = new HairSwing(); private readonly lift = new THREE.Vector3(); private readonly palms = [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 1)];
   /** What hangs on him swings after him: to the side, and back. */
   private readonly grips = [new Steady(), new Steady()];
-  private readonly sway = new Springy(0, 60, 5); private readonly trail = new Springy(0, 60, 11); /** 1 while he fights, for how much of his light shows. */ private readonly fainter = new Springy(0, 30, 11);
+  private readonly sway = new Springy(0, 60, 5); private readonly trail = new Springy(0, 60, 11); /** 1 while he fights, for how much of his light shows. */ private readonly fainter = new Springy(0, 30, 11); /** The light that he gathers for a blow. */ private readonly charge = new Springy(0, 420, 40);
   private wind = 0;
   private aimed: P = [0, 2.35, 0]; private wielded = { key: '', over: false, yaw: 0, pitch: 0, roll: 0 };
   /** Where the head of his hammer is, and how much it lies on the ground, from 0 to 1. */
@@ -88,12 +88,16 @@ export class KnightshiftFigure extends BossFigure {
   stroke: string | null = null;
   private readonly tip = new THREE.Vector3(); private readonly inner = new THREE.Vector3(); private readonly tipAt = new THREE.Vector3(); private strokes = 0;
   protected move(act: string, age: number, seconds: number, more: Record<string, unknown>) {
-    const { back: BACK, pounds: POUNDS, bounds: BOUNDS, quakes: QUAKES, shots: SHOTS, vaults: VAULTS, rains: RAINS, draws: DRAWS, dashes: DASHES, clock: CLOCK, thrusts: THRUSTS, leaps: LEAPS, rows: ROWS, bashes: BASHES, charges: CHARGES, closes: CLOSES } = WATCH, told = Number(more.stage ?? 1), changing = act === 'rises' ? age - BACK.turns : 9, ended = act === 'beaten' && age > ENDS.turns, looks = ended ? 1 : Math.max(1, Math.min(3, changing < 0 ? told - 1 : told)), begun = Number(more.begun ?? 0);
+    const roams = act === 'home' ? more.roams as RoamNews | undefined : undefined;
+    if (!roams) this.told.does = ''; else if (this.told.does !== roams.does || Math.abs(this.told.age - roams.age) > 0.5) this.told = { does: roams.does, age: roams.age }; else this.told.age += seconds;
+    /** Whether he is all light, in the shape of his body, as he dashes up to somebody and away. */
+    const since = this.told.age, light = roams !== undefined && isLight({ ...roams, age: since }); this.lit += ((light ? 1 : 0) - this.lit) * (1 - Math.exp(-seconds * (light ? 24 : 6)));
+    const { back: BACK, pounces: POUNCES, pounds: POUNDS, bounds: BOUNDS, quakes: QUAKES, shots: SHOTS, vaults: VAULTS, rains: RAINS, draws: DRAWS, dashes: DASHES, clock: CLOCK, thrusts: THRUSTS, leaps: LEAPS, rows: ROWS, bashes: BASHES, charges: CHARGES, closes: CLOSES } = WATCH, told = Number(more.stage ?? 1), changing = act === 'rises' ? age - BACK.turns : 9, ended = act === 'beaten' && age > ENDS.turns, looks = ended ? 1 : light ? 3 : Math.max(1, Math.min(3, changing < 0 ? told - 1 : told)), begun = Number(more.begun ?? 0);
     const { time, going, jolt } = this, breath = Math.sin(time * 1.5), step = this.stride * 0.95, walk = going, archer = more.weapon === 'bow', guards = more.weapon === 'shield', leftHand = archer || guards;
     /** How far his whole body has turned around, feet and all. */
     let spun = 0;
     /** How much of his weapon is there, and of the arrow on the string. */
-    const shown = act === 'home' ? 0 : act === 'rise' ? over(age, 1, 1.45) : act === 'draws' ? over(age, 0.32, 0.72) : act === 'kneels' ? 1 - over(age, 0.5, 1) : act === 'rises' ? over(age, BACK.turns, BACK.turns + 0.4) : act === 'beaten' ? 1 - over(age, 0.4, 1) : 1;
+    const shown = roams ? { spots: over(since, 0.08, 0.36), dashes: 1, looms: 1, peers: 1, points: 1 - over(since, 0, 0.25), dares: 1 - over(since, 0, 0.25) }[roams.does as string] ?? 0 : act === 'home' ? 0 : act === 'rise' ? over(age, 1, 1.45) : act === 'draws' ? over(age, 0.32, 0.72) : act === 'kneels' ? 1 - over(age, 0.5, 1) : act === 'rises' ? over(age, BACK.turns, BACK.turns + 0.4) : act === 'beaten' ? 1 - over(age, 0.4, 1) : 1;
     let nocked = 0, loaded = 0;
     // At rest the hammer lies on his shoulder, or the bow hangs from his left hand.
     let p: Pose = { high: 0.02 + breath * 0.012, ahead: 0, side: 0, lean: 0.05 + breath * 0.012, twist: archer ? -0.25 : -0.12, hip: 0, bank: 0, nod: 0.02, look: 0.12, hand: archer ? [-0.4, -0.12 + breath * 0.01, 0.12] : [-0.3, 0.3 + breath * 0.012, 0.36], yaw: -0.12, pitch: 2.35, roll: Math.PI / 2, lamp: archer ? [0.52, 0.02 - breath * 0.01, 0.3] : [0.4, -0.12, 0.2], yaw2: 0.35, pitch2: 1.25, roll2: 0.2, right: [-0.24, 0, -0.16], left: [0.22, 0, 0.18], blown: 0.25, both: 0, drawn: 0, ground: 0 }, key = 'rest', quick = 9;
@@ -110,6 +114,15 @@ export class KnightshiftFigure extends BossFigure {
       p = { ...p, high: p.high - 0.05 * walk + Math.abs(Math.cos(step)) * 0.05 * walk, lean: p.lean + 0.14 * walk, twist: p.twist * still + Math.sin(step) * -0.15 * walk, bank: Math.sin(step) * 0.05 * walk, look: p.look * still + Math.sin(step) * 0.15 * walk, pitch: p.pitch + Math.sin(step * 2) * 0.05 * walk, lamp: leftHand ? p.lamp : [0.4, -0.12, 0.05 - Math.sin(step) * 0.28 * walk], right: [mix(-0.24, -0.13, walk), r[1], mix(-0.16, 0, walk) + r[2]], left: [mix(0.22, 0.13, walk), l[1], mix(0.18, 0, walk) + l[2]], blown: 0.25 + 0.5 * walk };
       // One heave for every step, bent far forward.
       if (hammers) { const tug = Math.max(0, Math.sin(step * 2)); p = { ...p, ...carries, lean: 0.12 + (0.16 + 0.1 * tug) * walk, ahead: 0.07 * tug * walk, twist: -0.2 + Math.sin(step) * -0.12 * walk, bank: 0.05 + 0.07 * tug * walk, high: p.high - (0.05 + 0.06 * tug) * walk, hand: [-0.46, 0.14 - 0.07 * tug * walk, 0.34], pitch: 0.5 - 0.14 * tug * walk, nod: -0.08 * walk }; }
+    }
+    // He runs: bent far forward, his knees high, and his weapon trails behind him. Out in the world he dashes as light instead.
+    const runs = roams ? 0 : Math.min(1, Math.max(0, (this.pace - 3.3) / 1.4));
+    if (runs > 0.01) {
+      const leg = (at: number): P => [0, Math.max(0, Math.cos(at)) * 0.5, Math.sin(at) * 0.92 - 0.12], r = leg(step), l = leg(step + Math.PI), to = (a: P, b: P): P => [mix(a[0], b[0], runs), mix(a[1], b[1], runs), mix(a[2], b[2], runs)], pumps = Math.sin(step);
+      p = { ...p, high: mix(p.high, -0.2 + Math.abs(Math.sin(step)) * 0.16, runs), ahead: mix(p.ahead, 0.16, runs), lean: mix(p.lean, 0.5, runs), nod: mix(p.nod, -0.1, runs), look: p.look * (1 - runs), twist: mix(p.twist, -0.25 - pumps * 0.3, runs), hip: mix(p.hip, pumps * 0.3, runs), bank: mix(p.bank, pumps * 0.07, runs), right: to(p.right, [-0.14, r[1], r[2]]), left: to(p.left, [0.14, l[1], l[2]]), blown: mix(p.blown, 1.25, runs) };
+      if (!leftHand) p.lamp = hammers ? p.lamp : to(p.lamp, [0.42, 0.06 + 0.12 * Math.abs(pumps), 0.08 + 0.42 * pumps]);
+      if (more.weapon === 'sword' || more.weapon === 'spear') p = { ...p, hand: to(p.hand, [-0.58, -0.02, -0.14]), yaw: mix(p.yaw, -2.1, runs), pitch: mix(Math.min(p.pitch, Math.PI - p.pitch), 0.3, runs), roll: 0 };
+      else if (archer) p.hand = to(p.hand, [-0.42, 0.06 + 0.12 * Math.abs(pumps), 0.08 - 0.42 * pumps]);
     }
     /** What the keys in brightbeard-swings.ts say of his body and his feet. */
     const body = (of: Swing) => { const at = (part: Parameters<Swing>[0]) => of(part, age); p = { ...p, high: at('high'), ahead: at('ahead'), side: at('side'), lean: at('lean'), twist: at('twist'), hip: at('hip'), bank: at('bank'), look: 0, nod: at('nod'), right: [-0.28, at('ry'), at('rz')], left: [0.28, at('ly'), at('lz')], blown: at('blown') }; p.side += Math.sin(time * 46) * 0.012 * at('strains'); loaded = at('loads'); return at; };
@@ -142,15 +155,27 @@ export class KnightshiftFigure extends BossFigure {
     const shove = (from: number, began: number, at: number) => {
       // Deep down behind it, and then his legs, his hips and his shoulder go into it, one after the other. He stays leaning into it for a moment.
       const back = 0.9 * over(age, began, began + 0.17) + 0.1 * over(age, began + 0.17, at - 0.08), hips = over(age, at - 0.18, at - 0.03), out = Math.min(1, Math.max(0, (age - at + 0.075) / 0.085)) ** 1.4, rest = over(age, at + 0.3, at + 0.62), pull = back * (1 - out), glint = over(age, began, began + 0.17) * (1 - out) * (0.4 + 0.6 * Math.exp(-Math.max(0, age - began - 0.17) * 14) + 0.4 * over(age, began + 0.25, at - 0.08)), gone = out * (1 - rest * 0.7), s = Math.sign(from), further = out * over(age, at, at + 0.16) * (1 - rest);
-      p = { ...p, high: -0.24 * back * (1 - hips) - 0.12 * hips, ahead: -0.26 * back * (1 - hips) + 0.42 * hips * (1 - rest * 0.7) + 0.12 * further, side: s * 0.14 * pull, lean: 0.06 * pull + 0.32 * gone + 0.06 * further, twist: s * (1.2 * back * (1 - hips * 0.4) * (1 - out) - 0.55 * gone - 0.4 * further), hip: -s * 0.42 * hips * (1 - out), bank: s * 0.12 * pull - s * 0.06 * gone, look: 0, nod: 0, lamp: [0.18 + s * 0.3 * pull - s * 0.2 * further, 0.1 + 0.14 * out, mix(0.2, 0.9, out)], yaw2: from * 1.45 * pull - s * 0.1 * gone - s * 0.5 * further, pitch2: Math.PI / 2 + 0.24 * pull - 0.14 * gone, roll2: 0, hand: [-0.36, 0.05, 0.05 + 0.3 * pull], right: [-0.26, 0, -0.42 + (s < 0 ? 0.84 * hips : 0)], left: [0.26, 0, 0.1 + (s > 0 ? 0.5 * hips : -0.3 * hips)], blown: 0.3 + 1.1 * gone }; p.side += Math.sin(time * 46) * 0.012 * pull; loaded = glint; quick = 30;
+      p = { ...p, high: -0.42 * back * (1 - hips) - 0.28 * hips, ahead: -0.44 * back * (1 - hips) + 0.5 * hips * (1 - rest * 0.7) + 0.12 * further, side: s * 0.14 * pull, lean: 0.06 * pull + 0.32 * gone + 0.06 * further, twist: s * (1.45 * back * (1 - hips * 0.4) * (1 - out) - 0.55 * gone - 0.4 * further), hip: -s * 0.42 * hips * (1 - out), bank: s * 0.12 * pull - s * 0.06 * gone, look: 0, nod: 0, lamp: [0.18 + s * 0.3 * pull - s * 0.2 * further, 0.1 + 0.14 * out, mix(0.2, 0.9, out)], yaw2: from * 1.45 * pull - s * 0.1 * gone - s * 0.5 * further, pitch2: Math.PI / 2 + 0.24 * pull - 0.14 * gone, roll2: 0, hand: [-0.36, 0.05, 0.05 + 0.3 * pull], right: [-0.28, 0, (s < 0 ? -0.7 + 1.3 * hips : 0.3 - 0.9 * hips)], left: [0.28, 0, (s > 0 ? -0.7 + 1.3 * hips : 0.3 - 0.9 * hips)], blown: 0.3 + 1.1 * gone }; p.side += Math.sin(time * 46) * 0.012 * pull; loaded = glint; quick = 30;
     };
     // Out in the world, and with whoever is too weak for him: he runs up with his fist in the air, points at them, or throws his arms wide for somebody who isn't.
-    const roams = act === 'home' ? more.roams as RoamNews | undefined : undefined; let points = 0;
-    if (!roams) this.told.does = ''; else if (this.told.does !== roams.does || Math.abs(this.told.age - roams.age) > 0.5) this.told = { does: roams.does, age: roams.age }; else this.told.age += seconds;
-    const since = this.told.age, free: Partial<Pose> = { twist: p.twist * 0.4, hand: [-0.4, -0.14, 0.05 + Math.sin(step) * 0.28 * walk], lamp: [0.4, -0.14, 0.05 - Math.sin(step) * 0.28 * walk], bank: Math.sin(step) * 0.05 * walk, right: p.right, left: p.left, both: 0 };
+    let points = 0;
+    const free: Partial<Pose> = { twist: p.twist * 0.4, hand: [-0.4, -0.14, 0.05 + Math.sin(step) * 0.28 * walk], lamp: [0.4, -0.14, 0.05 - Math.sin(step) * 0.28 * walk], bank: Math.sin(step) * 0.05 * walk, right: p.right, left: p.left, both: 0 };
     if (roams) {
-      const { points: POINTS, leaves: LEAVES } = ROAMS, { does } = roams;
-      if (does === 'runs') p = { ...p, ...free, lean: 0.3, nod: -0.2, hand: [-0.5 + Math.sin(time * 15) * 0.05, 0.9, 0.18 + Math.sin(time * 15) * 0.1], blown: 1.1 };
+      const { points: POINTS, spots: SPOTS, crouches: LOW } = ROAMS, { does } = roams, both = { both: 1, roll: 0 };
+      // His sword far back over his shoulder, out beside him, and then up over whoever he is about to strike.
+      const coiled: Partial<Pose> = { ...both, twist: -0.85, hip: 0.2, hand: [-0.5, 0.3, -0.05], yaw: -1.7, pitch: 0.35, right: [-0.28, 0, -0.5], left: [0.26, 0, 0.46] };
+      if (does === 'spots') { const low = over(since, 0.1, SPOTS * 0.7); p = { ...p, ...coiled, high: -0.3 * low, lean: 0.3 * low, ahead: -0.16 * low, look: 0, nod: -0.16, blown: 0.3 + 0.5 * low }; loaded = low * 0.7; }
+      // Stretched out along his way, his legs behind him.
+      else if (does === 'dashes') p = { ...p, ...coiled, high: -0.16, lean: 0.78, ahead: 0.3, look: 0, nod: -0.5, right: [-0.2, 0.3, -0.85], left: [0.2, 0.16, 0.3], blown: 1.9 };
+      else if (does === 'looms') { const up = over(since, 0, 0.12), shakes = Math.sin(time * 46) * 0.014 * up; p = { ...p, ...coiled, high: 0.06 * up, lean: -0.12, ahead: -0.06, side: shakes, look: 0, nod: 0.1, twist: -0.7, hand: [-0.34, 0.86, 0.02], yaw: -1.5, pitch: 1, blown: 0.7 * (1 - up) + 0.3 }; loaded = up * (0.7 + 0.5 * Math.exp(-since * 9)); }
+      else if (does === 'peers') {
+        // The sword sinks while his face comes closer and closer, to one side and to the other.
+        const near = over(since, 0.1, 0.5), tilts = Math.sin((since - 0.3) * 5.2) * near;
+        p = { ...p, ...both, high: -0.34 * near, lean: 0.62 * near, ahead: 0.3 * near, side: 0.07 * tilts, bank: 0.1 * tilts, twist: -0.25 * near, look: 0.22 * tilts, nod: -0.34 * near, hand: [mix(-0.34, -0.5, near), mix(0.86, 0.1, near), mix(0.02, -0.02, near)], yaw: -1.5, pitch: mix(1, 0.1, near), right: [-0.3, 0, -0.34], left: [0.28, 0, 0.3], blown: 0.25, both: 1 - near, lamp: [0.42, -0.06, 0.1] }; loaded = 0.5 * (1 - near);
+      }
+      // Off he goes, with a hand that waves them away behind him.
+      else if (does === 'strides') { const waves = over(since, 0.15, 0.4) * (1 - over(since, 1.1, 1.4)); p = { ...p, ...free, nod: 0.16, look: 0.14 * Math.sin(since * 7) * waves, hand: [mix(-0.4, -0.72, waves) + 0.1 * Math.sin(since * 15) * waves, mix(-0.14, 0.5, waves), 0.05] }; }
+      else if (does === 'flies') { const low = 1 - over(since, LOW - 0.03, LOW + 0.05), go = 1 - low; p = { ...p, ...free, high: mix(-0.42, -0.12, go), lean: mix(0.42, 0.85, go), ahead: mix(-0.18, 0.3, go), look: 0, nod: -0.5 * go, twist: 0, hand: [-0.5, -0.1, mix(-0.3, -0.55, go)], lamp: [0.5, -0.1, mix(-0.3, -0.55, go)], right: [-0.2, 0.34 * go, mix(-0.42, -0.9, go)], left: [0.2, 0.22 * go, mix(0.36, -0.5, go)], blown: 0.3 + 1.7 * go }; }
       else if (does === 'points') {
         // His finger comes up from far behind him, and he jabs with it at every other word. Then he waves them off.
         const back = over(since, 0, 0.16), out = over(since, 0.18, 0.34), ends = over(since, POINTS - 0.75, POINTS - 0.45), jabs = Math.max(0, Math.sin((since - 0.34) * 8.5)) ** 2 * over(since, 0.5, 0.7) * (1 - over(since, 2.1, 2.4)), waves = over(since, 2.5, 2.7) * (1 - ends) * Math.sin(since * 13), shows = out * (1 - over(since, 2.45, 2.65));
@@ -158,12 +183,12 @@ export class KnightshiftFigure extends BossFigure {
         p = { ...p, ...free, high: -0.05 * out * (1 - ends), ahead: -0.1 * back * (1 - out) + (0.12 + 0.07 * jabs) * shows, lean: -0.14 * back * (1 - out) + (0.24 + 0.08 * jabs) * shows - 0.08 * (out - shows), twist: mix(-0.5 * back * (1 - out), 0.3, shows), nod: -0.16 * shows - 0.12 * jabs, look: -0.1 * shows + 0.16 * waves,
           hand: [mix(mix(-0.5, -0.3, out), -0.44 + 0.2 * waves, out - shows), mix(mix(0.3 * back, 0.72, out), 0.78, out - shows), mix(-0.25 * back, 0.72 + 0.16 * jabs, out) - 0.3 * (out - shows)], lamp: [0.46, -0.2, 0.02], right: [-0.26, 0, -0.2 - 0.06 * out], left: [0.24, 0, 0.2 + 0.16 * shows], blown: 0.25 + 0.5 * out };
       } else if (does === 'dares') {
-        // At last: arms wide and his head back with laughter, then his finger toward his yard, and he crouches and is gone.
-        const wide = over(since, 0.05, 0.3) * (1 - over(since, 2, 2.35)), laughs = Math.sin(time * 19) * wide, low = over(since, LEAVES - 0.5, LEAVES - 0.1); points = over(since, 2.55, 2.8) * (1 - low);
-        p = { ...p, ...free, high: 0.1 * wide + 0.035 * laughs - 0.36 * low, lean: -0.24 * wide + 0.03 * laughs + 0.14 * points + 0.3 * low, twist: 0.3 * points, nod: -0.34 * wide + 0.04 * laughs - 0.1 * points, look: 0, hand: [mix(mix(-0.4, -0.78, wide), -0.3, points), mix(mix(-0.1, 0.72, wide), 0.7, points), mix(mix(0.05, 0.12, wide), 0.8, points)], lamp: [mix(0.42, 0.78, wide), mix(-0.14, 0.72, wide), 0.1], right: [-0.28, 0, -0.16], left: [0.28, 0, 0.2], blown: 0.3 + 0.9 * wide + 0.8 * low };
+        // At last: arms wide and his head back with laughter, and then his finger toward his yard.
+        const wide = over(since, 0.05, 0.3) * (1 - over(since, 2, 2.35)), laughs = Math.sin(time * 19) * wide; points = over(since, 2.55, 2.8);
+        p = { ...p, ...free, high: 0.1 * wide + 0.035 * laughs, lean: -0.24 * wide + 0.03 * laughs + 0.14 * points, twist: 0.3 * points, nod: -0.34 * wide + 0.04 * laughs - 0.1 * points, look: 0, hand: [mix(mix(-0.4, -0.78, wide), -0.3, points), mix(mix(-0.1, 0.72, wide), 0.7, points), mix(mix(0.05, 0.12, wide), 0.8, points)], lamp: [mix(0.42, 0.78, wide), mix(-0.14, 0.72, wide), 0.1], right: [-0.28, 0, -0.16], left: [0.28, 0, 0.2], blown: 0.3 + 0.9 * wide };
       } else if (does === 'looks') p = { ...p, ...free, look: Math.sin(since * 1.9) * 0.75, nod: -0.06, twist: Math.sin(since * 1.9) * 0.16, lamp: [0.34, -0.16, 0.12] };
       else p = { ...p, ...free };
-      key = `roams ${does}`; quick = does === 'points' || does === 'dares' ? 26 : 12;
+      key = `roams ${does}`; quick = does === 'walks' || does === 'looks' || does === 'strides' ? 12 : 26;
     } else if (act === 'rise' || act === 'home') {
       // He stands with his head down, looks up, throws his arms wide, and draws his weapon.
       const up = act === 'home' ? 0 : over(age, 0.45, 0.85), wide = act === 'home' ? 0 : over(age, 0.55, 0.9) * (1 - over(age, 1.1, 1.5));
@@ -181,7 +206,7 @@ export class KnightshiftFigure extends BossFigure {
       const { aims, runs, every } = DASHES, from = Math.max(0, begun - 1) * every, back = over(age, from, from + 0.17), go = over(age, from + aims - 0.04, from + aims + 0.08), rest = over(age, from + aims + runs + 0.08, from + aims + runs + 0.3), low = back * (1 - rest);
       // Coiled up behind his own shoulder. His hips go before the sword does, and he slides on over his front foot at the end.
       const hips = over(age, from + aims - 0.18, from + aims) * (1 - go), stops = over(age, from + aims + runs - 0.04, from + aims + runs + 0.1) * (1 - over(age, from + aims + runs + 0.14, from + aims + runs + 0.4)), shiver = Math.sin(time * 42) * 0.012 * back * (1 - go);
-      p = { ...p, high: -0.42 * low, ahead: -0.26 * back * (1 - go) + 0.2 * go * (1 - rest) + 0.16 * stops, side: shiver, lean: 0.16 * low + 0.42 * go * (1 - rest) + 0.1 * stops, twist: mix(-1.15 * back, 0.62, go) + 0.14 * stops, hip: 0.5 * hips, look: 0, nod: 0, hand: [mix(-0.46, -0.1, go), mix(0.24, 0.14, go), mix(-0.3, 0.8, go)], yaw: mix(0.35 * back, 0, go), pitch: mix(0.12 * back, 0.02, go), roll: Math.PI / 2, both: 1, right: [-0.24, 0, -0.62 - 0.15 * go], left: [0.24, 0, 0.46 + 0.22 * go], blown: 0.3 + 1.6 * go * (1 - rest) }; loaded = back * (1 - go) * (0.4 + 0.6 * Math.exp(-Math.max(0, age - from - 0.17) * 14) + 0.4 * over(age, from + 0.3, from + aims - 0.1)); key = 'dashes'; quick = 30;
+      p = { ...p, high: -0.52 * low, ahead: -0.42 * back * (1 - go) + 0.2 * go * (1 - rest) + 0.16 * stops, side: shiver, lean: 0.16 * low + 0.42 * go * (1 - rest) + 0.1 * stops, twist: mix(-1.4 * back, 0.62, go) + 0.14 * stops, hip: 0.5 * hips, look: 0, nod: 0, hand: [mix(-0.46, -0.1, go), mix(0.24, 0.14, go), mix(-0.3, 0.8, go)], yaw: mix(0.35 * back, 0, go), pitch: mix(0.12 * back, 0.02, go), roll: Math.PI / 2, both: 1, right: [-0.24, 0, -0.84 - 0.1 * go], left: [0.24, 0, 0.46 + 0.22 * go], blown: 0.3 + 1.6 * go * (1 - rest) }; loaded = back * (1 - go) * (0.4 + 0.6 * Math.exp(-Math.max(0, age - from - 0.17) * 14) + 0.4 * over(age, from + 0.3, from + aims - 0.1)); key = 'dashes'; quick = 30;
     } else if (act === 'clock') {
       // First his sword points up. Then he and it are the hand of the clock, and go on from one hour to the next.
       const { blades, first, turns } = CLOCK, every = CLOCK.every[told - 1]!, strikes = blades * CLOCK.rounds[told - 1]!, [way = 0, side = 1] = (more.hand ?? []) as number[], lands = (n: number) => first + n * every + (n < blades ? 0 : turns), hourOf = (n: number) => (n < blades ? n : 2 * blades - 1 - n);
@@ -189,13 +214,13 @@ export class KnightshiftFigure extends BossFigure {
       const gap = n < 0 || n + 1 >= strikes ? 0 : lands(n + 1) - lands(n) - 0.15, lifts = gap > 0 ? Math.sin(Math.PI * Math.min(1, Math.max(0, (age - lands(n) - 0.05) / gap)) ** 1.4) : 0, down = over(age, first - 0.16, first - 0.01), at = n < 0 ? 0 : mix(hourOf(Math.max(0, n - 1)), hourOf(n), over(age, lands(n) - 0.1, lands(n) + 0.03)), ends = over(age, lands(strikes - 1) + 0.25, lands(strikes - 1) + CLOCK.ends), turned = way + side * at * TAU / blades;
       // The short way back at the end.
       spun = mix(over(age, 0, 0.4) * way, turned, down) * (1 - ends) + ends * Math.round(turned / TAU) * TAU;
-      p = { ...p, high: 0.08 * (1 - down) - 0.16 * down, lean: -0.24 * (1 - down) + (0.32 - 0.2 * lifts) * down, twist: 0, look: 0, nod: -0.2 * (1 - down), hand: [-0.08, mix(0.95, 0.24 + 0.22 * lifts, down), mix(0.08, 0.72 - 0.1 * lifts, down)], yaw: 0, pitch: mix(1.75, 0.02 + 0.5 * lifts, down), roll: 0, both: 1, right: [-0.28, 0, -0.3], left: [0.26, 0, 0.34], blown: 0.3 + 0.7 * down }; if (ends > 0.5) { p = { ...p, pitch: 1.6, high: 0 }; } key = ends > 0.5 ? 'clock ends' : 'clock'; quick = ends > 0.5 ? 12 : 24;
+      p = { ...p, high: 0.08 * (1 - down) - 0.16 * down, lean: -0.24 * (1 - down) + (0.32 - 0.2 * lifts) * down, twist: 0, look: 0, nod: -0.2 * (1 - down), hand: [-0.08, mix(0.95, 0.24 + 0.22 * lifts, down), mix(0.08, 0.72 - 0.1 * lifts, down)], yaw: 0, pitch: mix(1.75, 0.02 + 0.5 * lifts, down), roll: 0, both: 1, right: [-0.28, 0, -0.3], left: [0.26, 0, 0.34], blown: 0.3 + 0.7 * down }; loaded = over(age, 0.1, first * 0.8) * (1 - down); if (ends > 0.5) { p = { ...p, pitch: 1.6, high: 0 }; } key = ends > 0.5 ? 'clock ends' : 'clock'; quick = ends > 0.5 ? 12 : 24;
     } else if (act === 'thrusts') {
       if (age < THRUSTS.lands[2] + 0.3) { thrust(); key = 'thrusts'; } else { swings(sweeps); key = 'sweeps'; quick = 22; }
     } else if (act === 'leaps') {
       // Up, and down behind the point of his spear, which stays in the ground until it breaks.
       const { crouch, flies, every, shows } = LEAPS, from = Math.max(0, begun - 1) * every, down = from + crouch + flies, up = over(age, from + crouch * 0.5, from + crouch + 0.2), falls = over(age, down - 0.16, down + 0.02), rest = over(age, down + shows, down + shows + 0.35);
-      p = { ...p, high: -0.42 * falls * (1 - rest), ahead: 0, lean: -0.36 * up * (1 - falls) + 0.6 * falls * (1 - rest), twist: 0, look: 0, nod: 0.3 * up - 0.3 * falls, hand: [-0.08, mix(mix(0.12, 1.08, up), 0.4, falls), mix(0.3 - 0.2 * up, 0.52, falls)], yaw: 0, pitch: mix(1.42, -1.2, up) + rest * 2.6, roll: 0, both: up * (1 - rest), blown: 0.3 + falls * (1 - rest) }; jumps(from, crouch, flies); key = 'leaps'; quick = 30;
+      p = { ...p, high: -0.42 * falls * (1 - rest), ahead: 0, lean: -0.36 * up * (1 - falls) + 0.6 * falls * (1 - rest), twist: 0, look: 0, nod: 0.3 * up - 0.3 * falls, hand: [-0.08, mix(mix(0.12, 1.08, up), 0.4, falls), mix(0.3 - 0.2 * up, 0.52, falls)], yaw: 0, pitch: mix(1.42, -1.2, up) + rest * 2.6, roll: 0, both: up * (1 - rest), blown: 0.3 + falls * (1 - rest) }; loaded = up * (1 - falls) * 0.9; jumps(from, crouch, flies); key = 'leaps'; quick = 30;
     } else if (act === 'rows') {
       // He holds it up to the sky, and with every row of spears he brings it down like a conductor.
       const { first, every } = ROWS, n = Math.max(0, begun - 1), at = first + n * every, up = over(age, n ? at - every + 0.3 : 0.06, n ? at - every + 0.5 : 0.28), cuts = over(age, at - 0.1, at + 0.03), s = n % 2 ? 1 : -1, /** He stays down after the last row for a moment. */ stays = n ? 1 - over(age, at - every + 0.28, at - every + 0.44) : 0, cut = Math.max(cuts, stays), high = up * (1 - cut);
@@ -211,11 +236,11 @@ export class KnightshiftFigure extends BossFigure {
       }
     } else if (act === 'charges') {
       const { aims, runs, every } = CHARGES, from = Math.max(0, begun - 1) * every, back = over(age, from, from + 0.18), go = over(age, from + aims - 0.05, from + aims + 0.1), rest = over(age, from + aims + runs + 0.05, from + aims + runs + 0.4), low = back * (1 - rest), paw = Math.max(0, Math.sin(age * 11)) * back * (1 - go), run = age * 22;
-      p = { ...p, high: -0.36 * low, ahead: -0.28 * back * (1 - go) + 0.28 * go * (1 - rest), lean: 0.26 * low + 0.42 * go * (1 - rest), twist: 0.25 * low, look: 0, nod: -0.1, lamp: [0.16, 0.06, 0.66], yaw2: 0, pitch2: Math.PI / 2 + 0.12, roll2: 0, hand: [-0.4, 0, -0.2], right: go > 0.5 && rest < 0.1 ? [-0.15, Math.max(0, Math.cos(run)) * 0.2, Math.sin(run) * 0.6] : [-0.24, 0.1 * paw, -0.4 + 0.2 * paw], left: go > 0.5 && rest < 0.1 ? [0.15, Math.max(0, -Math.cos(run)) * 0.2, -Math.sin(run) * 0.6] : [0.24, 0, 0.36], blown: 0.3 + 1.4 * go * (1 - rest) }; key = 'charges'; quick = 30;
+      p = { ...p, high: -0.48 * low, ahead: -0.4 * back * (1 - go) + 0.28 * go * (1 - rest), lean: 0.26 * low + 0.42 * go * (1 - rest), twist: 0.25 * low, look: 0, nod: -0.1, lamp: [0.16, 0.06, 0.66], yaw2: 0, pitch2: Math.PI / 2 + 0.12, roll2: 0, hand: [-0.4, 0, -0.2], right: go > 0.5 && rest < 0.1 ? [-0.15, Math.max(0, Math.cos(run)) * 0.4, Math.sin(run) * 0.85] : [-0.24, 0.1 * paw, -0.4 + 0.2 * paw], left: go > 0.5 && rest < 0.1 ? [0.15, Math.max(0, -Math.cos(run)) * 0.4, -Math.sin(run) * 0.85] : [0.24, 0, 0.36], blown: 0.3 + 1.4 * go * (1 - rest) }; loaded = back * (1 - go) * (0.4 + 0.6 * over(age, from + 0.2, from + aims - 0.1)); key = 'charges'; quick = 30;
     } else if (act === 'closes') {
       // The shield over his head is a roof for whoever comes under it. When he pulls it in and bends down, get away from him.
       const { first, every } = CLOSES, all = CLOSES.turns[told - 1]!, n = Math.max(0, begun - 1), at = first + n * every, from = n ? at - every + 0.15 : 0.05, t = over(age, from, from + 0.2), hit = over(age, at - 0.07, at + 0.05) * (1 - over(age, at + 0.15, at + 0.5)), roof = all[n] ? t : 1 - t, crouch = all[n] ? 0 : t, shiver = Math.sin(time * 40) * 0.012 * t;
-      p = { ...p, high: 0.02 * roof - 0.42 * crouch + 0.3 * hit * crouch, ahead: 0, lean: 0.4 * crouch * (1 - hit), twist: 0, look: 0, nod: -0.3 * roof, lamp: [0.1 + shiver, mix(0.02, 0.98 + 0.06 * hit, roof), mix(0.44 + 0.3 * hit * crouch, 0.12, roof)], yaw2: 0, pitch2: mix(Math.PI / 2, Math.PI, roof), roll2: 0, hand: [mix(-0.2, -0.14, roof), mix(0, 0.86, roof), mix(0.4, 0.2, roof)], right: [-0.3, 0, -0.18], left: [0.3, 0, 0.18], blown: 0.3 + 0.8 * hit }; key = `closes ${n}`; quick = 24;
+      p = { ...p, high: 0.02 * roof - 0.42 * crouch + 0.3 * hit * crouch, ahead: 0, lean: 0.4 * crouch * (1 - hit), twist: 0, look: 0, nod: -0.3 * roof, lamp: [0.1 + shiver, mix(0.02, 0.98 + 0.06 * hit, roof), mix(0.44 + 0.3 * hit * crouch, 0.12, roof)], yaw2: 0, pitch2: mix(Math.PI / 2, Math.PI, roof), roll2: 0, hand: [mix(-0.2, -0.14, roof), mix(0, 0.86, roof), mix(0.4, 0.2, roof)], right: [-0.3, 0, -0.18], left: [0.3, 0, 0.18], blown: 0.3 + 0.8 * hit }; loaded = Math.max(crouch, roof * 0.5) * t * (1 - over(age, at - 0.08, at)); key = `closes ${n}`; quick = 24;
     } else if (act === 'pounds') {
       const [, b, c] = POUNDS.lands;
       if (age < b + 0.45) { swings(heaves); key = 'heaves'; } else { smash(b + 0.45, b + 1.15, c, POUNDS.ends); key = 'smash'; }
@@ -230,6 +255,12 @@ export class KnightshiftFigure extends BossFigure {
     } else if (act === 'shots') {
       const n = SHOTS.lands.findIndex(t => age < t + 0.12), i = n < 0 ? SHOTS.lands.length - 1 : n;
       aim(i ? SHOTS.lands[i - 1]! + 0.12 : 0.06, SHOTS.lands[i]!, 0, i === SHOTS.lands.length - 1 ? 1.7 : 1); key = `shot ${i}`;
+    } else if (act === 'pounces') {
+      // Deep into his knees, then up with one knee high and his weapon drawn back over his shoulder, and down into a crouch.
+      const { crouch, flies, ends } = POUNCES, low = over(age, 0, crouch * 0.7) * (1 - over(age, crouch - 0.04, crouch + 0.06)), air = over(age, crouch - 0.03, crouch + 0.1) * (1 - over(age, crouch + flies - 0.1, crouch + flies)), down = over(age, crouch + flies - 0.04, crouch + flies + 0.03) * (1 - 0.5 * over(age, crouch + flies + 0.05, crouch + flies + ends)), back = Math.max(low * 0.7, air, down);
+      p = { ...p, high: -0.5 * low + 0.12 * air - 0.46 * down, ahead: -0.16 * low + 0.2 * air + 0.12 * down, lean: 0.4 * low + 0.1 * air + 0.38 * down, twist: -0.9 * back, hip: -0.15 * back, bank: 0.12 * air, look: 0, nod: -0.1 * air, right: [-0.28, 0.35 * air, -0.5 * low - 0.75 * air - 0.6 * down], left: [0.28, 0.8 * air, 0.3 * low + 0.4 * air + 0.5 * down], blown: 0.3 + 1.2 * air };
+      if (guards) p.lamp = [0.3, 0.2 + 0.25 * air, 0.5]; else if (hammers) p = { ...p, pitch: 0.5 + 0.2 * air }; else if (!archer) p = { ...p, hand: [-0.5, 0.2 + 0.3 * air, -0.1], yaw: -1.3, pitch: 0.35 + 0.2 * air, roll: 0, lamp: [0.5, 0.25 * air, 0.35] };
+      key = 'pounces'; quick = 32;
     } else if (act === 'hops') {
       const { crouch, flies } = WATCH.hops; jumps(0, crouch, flies); p = { ...p, twist: -0.7, lamp: [0.5, 0.35, 0.45], yaw2: 0.7, pitch2: Math.PI / 2, roll2: 0 }; key = 'hops'; quick = 34;
     } else if (act === 'vaults') {
@@ -264,7 +295,7 @@ export class KnightshiftFigure extends BossFigure {
     const q = p, all = this.joined.to(key, [q.high, q.ahead, q.side, q.lean, q.twist, q.bank, q.nod, q.look, ...q.hand, q.yaw, q.pitch, q.roll, ...q.lamp, ...q.right, ...q.left, q.blown, q.yaw2, q.pitch2, q.roll2, q.both, q.drawn, q.ground, q.hip], seconds, quick), n = (i: number) => all[i]!;
     this.aimed = [n(11), n(12), n(13)];
     const reels = jolt;
-    const glows = GLOWS[looks - 1]!, before = GLOWS[Math.max(0, looks - 2)]!, turned = act === 'rises' && changing > 0 ? over(changing, 0, 0.5) : 1, floats = ended ? 0 : act === 'stunned' ? glows.floats * (1 - slump(age, GUARD.stunned).down) : act === 'beaten' ? glows.floats * (1 - over(age, 0.3, ENDS.turns)) : mix(before.floats, glows.floats, turned);
+    const glows = GLOWS[looks - 1]!, before = GLOWS[Math.max(0, looks - 2)]!, turned = act === 'rises' && changing > 0 ? over(changing, 0, 0.5) : 1, floats = ended ? 0 : roams ? 0.34 * this.lit : act === 'stunned' ? glows.floats * (1 - slump(age, GUARD.stunned).down) : act === 'beaten' ? glows.floats * (1 - over(age, 0.3, ENDS.turns)) : mix(before.floats, glows.floats, turned);
     this.hips.position.set(n(2), HIPS + n(0) + floats * (1 + Math.sin(time * 2.1) * 0.08), n(1)); this.hips.rotation.set(n(3) * 0.35, n(4) * 0.45 + n(30), n(5));
     this.chest.rotation.set(n(3) * 0.65 - reels * 0.12, n(4) * 0.55 - n(30), n(5) * 0.5);
     this.head.rotation.set(n(6) - n(3) * 0.55 + reels * 0.1, n(7) - n(4) * 0.55, 0);
@@ -330,16 +361,16 @@ export class KnightshiftFigure extends BossFigure {
     this.arrow.position.copy(nock); this.arrow.visible = nocked > 0.02; this.arrow.scale.setScalar(Math.max(0.02, nocked)); if (nocked > 0.9) { this.arrow.updateWorldMatrix(true, false); this.arrowAt.setFromMatrixPosition(this.arrow.matrixWorld); this.arrowSize = new THREE.Vector3().setFromMatrixScale(this.arrow.matrixWorld).x; }
 
     // ---- The light around him ----
-    const flare = act === 'rises' && changing > 0 ? Math.exp(-changing * 2.6) : ended ? Math.exp(-(age - ENDS.turns) * 3.5) : 0, at = this.group.position;
+    const flare = roams ? this.lit : act === 'rises' && changing > 0 ? Math.exp(-changing * 2.6) : ended ? Math.exp(-(age - ENDS.turns) * 3.5) : 0, at = this.group.position;
 const chest = this.chest.localToWorld(new THREE.Vector3(0, 0.15, 0)), low = this.hips.getWorldPosition(new THREE.Vector3()).y - 0.1; this.group.updateMatrixWorld(true);
     // While he fights, less of his light stands in front of the people around him. When he rises or is beaten he has all of it.
     const fights = legible.big && !['home', 'rise', 'rises', 'beaten', 'kneels'].includes(act), faint = 1 - this.fainter.to(fights ? 1 : 0, seconds), part = (left: number) => left + (1 - left) * faint;
     // In a big blow the wind takes his hair up and back.
     this.lift.set(0, 0.42, -0.2).multiplyScalar(Math.max(0, n(23) - 0.35)).applyQuaternion(this.group.quaternion);
-    this.flows.frame(this.hair[0]!, { x: chest.x, z: chest.z, low, high: chest.y + 0.45, wide: 0.42 }, this.lift, this.white, seconds); gleamsBy(mix(before.gleam, glows.gleam, turned) * part(BIG_BOSS.gleam) + flare * 0.9);
+    this.flows.frame(this.hair[0]!, { x: chest.x, z: chest.z, low, high: chest.y + 0.45, wide: 0.42 }, this.lift, this.white, seconds); const charge = this.charge.to(Math.max(0, Math.min(1, loaded)), seconds); chargesBy(charge * 0.8); gleamsBy(mix(before.gleam, glows.gleam, turned) * part(BIG_BOSS.gleam) + flare * 0.9 + charge * 0.55);
     this.hair[looks - 1]!.turnTo(lookedAt);
     const middle = this.chest.localToWorld(new THREE.Vector3(0, 0.2, 0)), tip = this.chest.localToWorld((leftHand ? left : hand.clone().addScaledVector(along, HAMMER)).clone()); middle.lerp(tip, 0.3 * shown);
-    this.rising?.frame(Math.min(1, mix(before.strong, glows.strong, turned) * (act === 'beaten' ? 1 - 0.45 * over(age, 1, 2) : 1) * part(BIG_BOSS.aura) + flare * 0.5), mix(before.reach, glows.reach, turned) * part(0.5 + BIG_BOSS.aura / 2) + flare * 0.4, middle, at.y);
+    this.rising?.frame(Math.min(1, mix(before.strong, glows.strong, turned) * (act === 'beaten' ? 1 - 0.45 * over(age, 1, 2) : 1) * part(BIG_BOSS.aura) + flare * 0.5 + charge * 0.5), mix(before.reach, glows.reach, turned) * part(0.5 + BIG_BOSS.aura / 2) + flare * 0.4 + charge * 0.3, middle, at.y);
     // In the end he goes, in his own light.
     const gone = act === 'beaten' ? 1 - over(age, BOSS.beaten - 0.45, BOSS.beaten - 0.05) : 1; this.whole.scale.set(Math.max(0.01, gone), 1 + (1 - gone) * 0.9, Math.max(0.01, gone)); this.whole.visible = gone > 0.01;
   }

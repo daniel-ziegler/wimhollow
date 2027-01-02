@@ -79,7 +79,7 @@ export class StackMarks {
   private shown(id: number, has: ReadonlyArray<{ readonly element: Element; readonly many: number; readonly most: number; readonly until: number }>, now: number) {
     if (!onFoes.few) return has.filter(h => h.many > 0 && h.until > now);
     if (!isMarked(id ? this.fight.imps.get(id)?.yoursAt : this.fight.yoursOnBoss, now)) return [];
-    const [was] = this.rows.get(id)?.marks.keys() ?? [], one = leading(has, this.elements.made.get(this.app.game.you) ?? [], now, was); return one ? [one] : [];
+    const [was] = this.rows.get(id)?.marks.keys() ?? [], one = leading(has, this.elements.yours, now, was); return one ? [one] : [];
   }
   /** Where the health bar of this enemy is, whether it shows or not, and how much room is taken above it. */
   private over(id: number): { x: number; y: number; z: number; room: number; frame: number } | null {

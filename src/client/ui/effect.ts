@@ -168,7 +168,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'pull': return `pulls ${who} together in front of you`;
     case 'mark': return `marks ${who}`;
     case 'figure': return `sends out a figure of you that copies your attacks with ${pct(does.part)} damage`;
-    case 'switches': return 'switches places with it';
+    case 'switches': return 'switches places with it, both with a double spin';
     case 'move': return does.after ? 'dashes to it, also while it still flies' : does.back ? `moves you ${tiles(round(does.far))} back` : does.behind ? `moves you behind the enemy you aim at, up to ${tiles(round(does.far))} away. Nothing can hurt you on the way` : `moves you up to ${tiles(round(does.far))} ahead`;
     case 'triggers': return `triggers ${does.at === 'each' ? 'each' : 'the'} patch it points at`;
     case 'uses': return 'also triggers every patch that this gear triggers';

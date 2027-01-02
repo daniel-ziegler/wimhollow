@@ -49,6 +49,8 @@ export class Dash {
   endFlit() { this.flies = 0; }
   welcome() { this.endFlit(); this.charge = Infinity; this.given = null; this.known = null; this.next = this.runs = 0; this.wish = -1e9; this.tips = []; }
   want(now: number) { this.wish = now; }
+  /** No dash and no run from here on, such as on the Spirit Mount. */
+  rest() { this.next = this.runs = 0; this.fresh = false; this.wish = -1e9; }
   frame(elapsedMs: number, now = performance.now()) { if (this.flies && now > this.flits) this.endFlit(); const { boots } = this; if (boots) this.charge = Math.min(boots.charges, this.charge + elapsedMs / boots.recharge); }
 
   /** Starts the dash you asked for, if you can, or the run in its place. Without a move it goes where you face. */

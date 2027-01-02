@@ -1,5 +1,6 @@
 // What everything in the game does, as data for effect.ts, which turns it into lines. Nothing here is written for one item: it is read from the rules, so a new patch or a changed number has its tooltip by itself.
 // There are no texts here, only ids and numbers from the rules. tests/effects.test.ts checks that, and compares the numbers with a fight.
+import { WISP } from '../../rules/patch-touch';
 import { ELEMENTALS, rulesFor, STRENGTHENED, type Bend, type Hold } from '../../rules/elementals';
 import { RUN, STEP_MS } from '../../rules/config';
 import { SIMMER } from '../../rules/features/simmer';
@@ -16,7 +17,6 @@ import { FAN, KNIVES } from '../../rules/features/offhands';
 import { BORROW } from '../../rules/features/buckle';
 import type { Build, SlotBuild } from '../../rules/features/build';
 import { RING, ringOf } from '../../rules/features/boots';
-import { NEAR } from '../../rules/patch-ladders';
 import { PLACES } from '../../rules/patch-places';
 import { energyIn, wearOf, type ItemId, type WearSlot } from '../../rules/items';
 import { BONUS, CHAIN, DAISY, ELEMENT_IDS, elementOf, KIND_IDS, kindles, pieceOf, PRICE, isElemental, type TAG_STEPS, TAG_IDS, TICK, type Added, type Around, type Change, type Element, type Kind, type Link, type PieceInfo, type Tag, type Zone } from '../../rules/patchwork';
@@ -113,7 +113,7 @@ export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlo
   if (mirrors) add({ k: 'ghost', part: mirrors });
   if (brims) add(stat('both', brims), { if: { energy: ENERGY_PATCHES.plenty } });
   if (drinks) add({ k: 'gain', much: drinks }, { when: 'dash_hit' });
-  if (plates) add({ k: 'plate', part: Math.min(TOUGH.plates.least, plates), most: TOUGH.plates.most }, { when: 'finisher', rests: TOUGH.plates.rests });
+  if (plates) add({ k: 'plate', part: Math.min(TOUGH.plates.least, plates), most: TOUGH.plates.most }, { when: 'finisher' });
   if (dares) { add({ k: 'taunt' }, { when: 'dash_hit', to: 'enemy', lasts: TOUGH.dares.taunts }); add({ k: 'grudge', much: TOUGH.dares.grudge }, { when: 'dash_hit' }); add(stat('armor', dares, true), { when: 'dash_hit', lasts: TOUGH.dares.lasts }); }
   if (bleeds) add({ k: 'pays', health: ENERGY_PATCHES.health, least: ENERGY_PATCHES.spares });
   if (hastens) add(stat(slot ? HASTENED[slot] : 'press', -hastens));
@@ -158,7 +158,7 @@ export function chainEffects({ does, spell, elements = [], might }: NonNullable<
       case 'spirit': return [casts('spirit_bolt', THROW.damage * (elements.length ? 1 : PLAIN), power), ...stacks];
       case 'fireball': return [casts('fireball_patch', THROW.damage, power), { does: { k: 'splash', much: THROW.near * power, within: THROW.blast, state: 'fire', many: round(might ?? 1) } }];
       case 'bolt': return [casts('bolt_patch', THROW.damage, power), { does: { k: 'splash', much: THROW.near * power, more: LIGHTNING.jumps, within: LIGHTNING.reach } }];
-      case 'heals': return [{ does: { k: 'spell', item: 'healing_patch', does: { k: 'heal', much: LIFE.heals * power } }, to: 'needy' }, { does: { k: 'heal', much: LIFE.health }, to: 'same', over: LIFE.health * LIFE.every }];
+      case 'heals': if (WISP.on) return [{ does: { k: 'heal', much: round(WISP.heals * WISP.times * power) }, to: 'needy', over: WISP.times * WISP.every }]; return [{ does: { k: 'spell', item: 'healing_patch', does: { k: 'heal', much: LIFE.heals * power } }, to: 'needy' }, { does: { k: 'heal', much: LIFE.health }, to: 'same', over: LIFE.health * LIFE.every }];
       case 'whirlwind': case 'sunbeam': { const { damage, near, reach, element } = CALLS[spell]; return [casts(`${spell}_patch`, damage, power), { does: { k: 'splash', much: near * power, within: reach, state: element, many: round(might ?? 1) } }]; }
       case 'claw': return [casts('claw_patch', CALLS.claw.damage, power), { does: { k: 'stack', state: 'shadow', many: round((ELEMENTALS.shadow.hold.marks?.each ?? 1) * (might ?? 1)) } }];
       case 'knives': return [casts('knife_patch', KNIVES.damage, power, FAN.many), ...stacks];
@@ -171,7 +171,7 @@ export function chainEffects({ does, spell, elements = [], might }: NonNullable<
 export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[] {
   const info = pieceOf(item);
   if (!info) return [];
-  const { arrows, change, turns, greater, rooms, passes, joins, copies, conducts, sewn, chain, health, grows, counts, guards, near, clings, bends, over, needs, shades, raises, mixes } = info, all: Effect[] = [], at: At = arrows.length > 1 ? 'either' : 'front';
+  const { arrows, change, turns, greater, rooms, passes, joins, copies, conducts, sewn, chain, health, grows, counts, guards, clings, bends, over, needs, shades, raises, mixes } = info, all: Effect[] = [], at: At = arrows.length > 1 ? 'either' : 'front';
   const probe = (more: Partial<Around> = {}) => probed(change!, more);
   if (turns && isElemental(item)) all.push(...(greater ? ['greater', 'hotter', 'chain'] as const : ['touch'] as const).map((says): Effect => ({ does: { k: 'spreads', into: turns, says } })), ...stateEffects(turns, mine));
   else if (turns) all.push({ at, what: 'any', does: { k: 'turns', into: turns } }, ...stateEffects(turns, mine));
@@ -212,13 +212,6 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
   if (needs) all.push({ does: { k: 'only', with: needs }, bad: true });
   if (grows) all.push({ does: stat('health', grows.health, true), per: isKind(counts!.of) ? { kind: counts!.of } : { tag: counts!.of }, where: placeIn(counts!.zone) });
   if (guards) all.push({ does: stat('taken', -guards), capped: SHELTER.most });
-  if (near) {
-    const on = { to: 'group', within: NEAR.tiles } as const;
-    if (near.heals) all.push({ when: 'fight', every: 1000, does: { k: 'heal', much: near.heals }, ...on });
-    if (near.guards) all.push({ does: stat('taken', -near.guards), ...on });
-    if (near.stronger) all.push({ does: stat('damage', near.stronger), ...on });
-    if (near.steals) all.push({ does: stat('steal', near.steals), ...on });
-  }
   if (clings) all.push({ does: { k: 'crowd', armor: clings, within: TOUGH.burrs.reach, most: TOUGH.burrs.most } });
   if (chain) {
     const starts = chain.starts === 'hits' ? { nth: CHAIN.hits } : chain.starts === 'kills' ? 'kill' as const : 'hurt' as const, does = chain.does, each = does === 'passes' ? 'each' as const : 'front' as const;

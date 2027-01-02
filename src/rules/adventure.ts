@@ -10,7 +10,6 @@ import { isKeyOnOwn, isOnOwn } from './features/guide-steps';
 import { needsPlanter } from './features/farming';
 import { leave } from './features/storage';
 import type { GoneId } from './gone-items';
-import { hasPacks } from './packs-trial';
 import { isHigherThread, savedThreads, threadNote, threadOf, TOP_THREAD, type ThreadId } from './golden-thread';
 import { grownBag, growsIn, holds, isRecipeId, isRecipeOnTrial, listItems, isPast, RECIPES, type ItemId, type Items, type RecipeId } from './items';
 import { RESTING, WAYS } from './patch-ways';
@@ -179,7 +178,7 @@ export class Adventure {
   /** For a message to this person about something that these found: whose find it was, or nothing if it is their own or nobody's. */
   finderFor(player: Player, by: readonly Player[]): { by?: number } { return by.length && !by.includes(player) ? { by: by[0]!.id } : {}; }
   /** Some recipes are only there where gathering is on trial. */
-  private has(recipe: RecipeId): boolean { return (!isRecipeOnTrial(recipe) || hasPacks(this)) && !(WAYS.has(this) && RESTING.has(recipe)); }
+  private has(recipe: RecipeId): boolean { return !isRecipeOnTrial(recipe) && !(WAYS.has(this) && RESTING.has(recipe)); }
   private hasNew(recipe: RecipeId): boolean {
     if (this.recipes.has(recipe)) return false;
     this.recipes.add(recipe);

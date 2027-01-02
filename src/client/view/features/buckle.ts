@@ -7,7 +7,7 @@ import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import type { FeatureView, Scene } from './scene';
 import { tuned } from '../../tune';
-import { PIECES } from '../../makings/matter';
+import { under as ground } from './bits';
 import { gale, galeLasts, type GaleOf } from '../wind/gale';
 import { airOf } from '../wind/wind';
 import { actor, hush, isQuiet } from '../../others';
@@ -19,10 +19,8 @@ const BURST = { ends: 260, size: 1.15 };
 const BANGS = { many: 4.2, over: 230, size: 0.45, wide: 0.55 };
 /** Nearly all around. A burst that is quite round would get a ring of wind as its front (view/wind/burst.ts). */
 const OPEN = Math.PI * 0.99;
-/** The Seed Pod without an element: its husk bursts, seeds fly out of it, and a soft green puff goes along. Of each: how many in the first bang and in each small one after it, how fast in tiles a second for each tile it reaches, how large next to pieces from a blow, and its colors. */
-const POD = {
-  husk: { sort: 'chip', many: [14, 1], fast: 2.6, size: 2.4, colors: [0x94c26c, 0x6fa04e, 0xb7d389] }, seed: { sort: 'spore', many: [20, 3], fast: 3.1, size: 2, colors: [0xfff3cf, 0xffe6a3, 0xd9a866] }, puff: { sort: 'dust', many: [18, 4], fast: 1.7, size: 2.3, colors: [0xf3f8dc, 0xdcebb8] },
-} as const;
+/** The Seed Pod without an element: leaves fly out of it, like those that a blade cuts off (view/forest/clippings.ts), and a little of the ground comes along. Of the first bang and of each small one after it: how many leaves, how much of the ground, and how fast next to how far it reaches. */
+const POD = { leaves: [18, 2], ground: [9, 2], fast: 3, colors: [0x6fae4a, 0x8cc25a, 0xb9d070, 0x4f9a52] } as const;
 const POD_AIR = [new THREE.Color(0xfbffe9), new THREE.Color(0xb9d98a)] as const;
 /** Around and outward in turn, so that no two bangs in a row are close together. */
 const TURN = 2.39996;
@@ -49,7 +47,7 @@ function live(game: Game): Scene {
     return true;
   };
   /** n: 0 for the first bang of a Seed Pod without an element, and 1 for a small one. */
-  const pod = (n: 0 | 1, x: number, z: number, reach: number) => { for (const { sort, many, fast, size, colors } of Object.values(POD)) { const own = PIECES[sort]; air.bits?.fling({ ...own, size: [own.size[0] * size, own.size[1] * size] }, many[n], x, z, 0, Math.PI, fast * reach, colors, n ? 0.25 : 0.5, 0.2); } };
+  const pod = (n: 0 | 1, x: number, z: number, reach: number) => ground.bursts?.(x, z, POD.leaves[n], POD.colors, POD.ground[n], POD.fast * reach, n ? 0.25 : 0.4);
   /** Where this person is drawn, now and later, so that a burst stays underneath whoever walks on. */
   const under = (who: number, x: number, z: number): At => { let last: At = { x, z }; const now = () => (last = game.people.get(who)?.shown ?? last); return { get x() { return now().x; }, get z() { return now().z; } }; };
   const begin = (all: readonly BuckleNews[], now: number) => {
@@ -84,7 +82,7 @@ function live(game: Game): Scene {
       while (fresh.length) { const [first] = fresh as [BuckleNews], same = (m: BuckleNews) => m.by === first.by && m.x === first.x && m.z === first.z && m.pops === first.pops; actor(first.by); begin(fresh.filter(same), now); actor(null); fresh = fresh.filter(m => !same(m)); }
       gales = gales.filter(g => now - g.at < galeLasts(GALE)); for (const g of gales) { hush(g.quiet); gale(air, g, GALE, now); } hush(false);
       if (!bangs.length) return;
-      for (const { of, x: dx, z: dz, element, quiet } of bangs.filter(b => b.at <= now)) { const x = of.x + dx, z = of.z + dz; hush(quiet); if (!element) { pod(1, x, z, 1); } else if (!alive(element, of, dx, dz, BANGS.size, BANGS.wide)) air.burst({ element, x, z, from: 0.1, far: BANGS.wide, at: now, ends: now + 150, air: 0.8, things: 0.8, half: OPEN }); }
+      for (const { of, x: dx, z: dz, element, quiet } of bangs.filter(b => b.at <= now)) { const x = of.x + dx, z = of.z + dz; hush(quiet); if (!element) { pod(1, x, z, BANGS.wide); } else if (!alive(element, of, dx, dz, BANGS.size, BANGS.wide)) air.burst({ element, x, z, from: 0.1, far: BANGS.wide, at: now, ends: now + 150, air: 0.8, things: 0.8, half: OPEN }); }
       hush(false);
       bangs = bangs.filter(b => b.at > now);
     },

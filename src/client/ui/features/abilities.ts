@@ -31,6 +31,7 @@ import { CLICKS, rightCosts } from '../../../rules/clicks';
 import { dashesWith, RELEASES, rushWith, SPIRIT } from '../../../rules/spirit';
 import { aimed, clickless, inPuzzle, keyAim, type StartScreen } from './screen';
 import { hands } from '../../hands';
+import { SONG } from '../../../rules/songs';
 import { nextSong, playsNow } from '../../songs';
 
 export const isPendantKey = (code: string) => code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyF';
@@ -70,11 +71,16 @@ export const abilities: StartScreen = app => {
   for (const [id, { right }] of Object.entries(CLICKS)) if (right) MORE_TIPS.set(`right-${id}`, () => locked() ? `<div class="tip-text"><h2>Locked</h2>${effectLines([{ does: { k: 'use', use: 'pendant' } }])}</div>` : `<div class="tip-text"><h2>${ITEMS[id as ItemId].name}</h2>${rightPart(id as ItemId, 'all')}</div>`);
   const signs = new SlotWaits(hud), fire = fireballsOf(game), dash = dashOf(game);
 
-  /** With the Moonwood Harp the right click goes on to the next song, at once and in the middle of anything. Only after Shift is it an ability like any other. */
+  /** With the Moonwood Harp the right click goes on to the next song, in the middle of anything, but only once a second. Only after Shift is it an ability like any other. */
   const tunes = () => heldIn(game.worn, 'offhand') === 'moonwood_lantern' && !playsNow(game).ready;
-  /** When the strong song was last pressed. A second click in the same breath doesn't change the song under it. */
-  let sung = -Infinity;
-  const tune = (now: number) => { if (now - sung < HOLD * 2) return; const song = nextSong(playsNow(game).song); app.ask('harp', { song }); app.foretell('harp', { t: 'plays', who: game.you, song, ready: false }); };
+  /** When the strong song was last pressed, which the song has to wait for too. later: until when a press that came a little too early still counts. */
+  let sung = -Infinity, later = 0;
+  const tune = (now: number, again = false) => {
+    const left = Math.max(waitOf('offhand', now).left, sung + SONG.changes - now);
+    if (left > 0) { if (again) return; if (left <= REMEMBERS) later = now + left + 50; else { signs.refuse('right'); signs.refuse(slots.offhand.button); } return; }
+    later = 0; waits.set('offhand', { until: now + SONG.changes, every: SONG.changes });
+    const song = nextSong(playsNow(game).song); app.ask('harp', { song }); app.foretell('harp', { t: 'plays', who: game.you, song, ready: false });
+  };
   /** What is held to charge it, and the feature that hears of it. */
   const CHARGED: { readonly [I in ItemId]?: 'storm' | 'spear' | 'rightClicks' } = { storm_staff: 'storm', edelweiss_spear: 'spear', bellringer: 'rightClicks' };
   /** since: when they began to charge it, if they did. */
@@ -108,7 +114,7 @@ export const abilities: StartScreen = app => {
   const follow = (now: number) => {
     const one = ghostOut(); if (!one || now - one.off < LEAVES) return false;
     const { dashes, rams } = SENDS[one.item]!, { x, z } = whereIs(one, now), { position: me } = game;
-    if (dashes === undefined) return fight.switches(now, to => { app.ask('abilities', { press: 'offhand', dir: 0, x: Math.round(to.x * 1000) / 1000, z: Math.round(to.z * 1000) / 1000, again: true }); });
+    if (dashes === undefined) { const dir = Math.round((game.face ?? me.facing) * 1000) / 1000; return fight.switches(now, dir, to => { app.ask('abilities', { press: 'offhand', dir, x: Math.round(to.x * 1000) / 1000, z: Math.round(to.z * 1000) / 1000, again: true }); }); }
     if (!fight.dashAt(now, { x, z }, dashes, rams)) return false;
     sentOf(game).delete(game.you); fight.note({ t: 'comes', by: game.you, x, z, dir: Math.atan2(x - me.x, z - me.z), n: 0 });
     app.ask('abilities', { press: 'offhand', dir: Math.round(Math.atan2(x - me.x, z - me.z) * 1000) / 1000, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, again: true });
@@ -203,21 +209,23 @@ export const abilities: StartScreen = app => {
   };
   /** Uses it, or begins to charge it. */
   const use = (slot: PressSlot, to: { x: number; z: number } | null, button: string) => {
-    if (slot === 'offhand' && ghostOut()) { const now = performance.now(); right = null; if (!unable() && !follow(now)) follows = now + REMEMBERS; return; }
+    if (slot === 'offhand' && ghostOut()) { const now = performance.now(); right = null; if (SENDS[ghostOut()!.item]!.dashes === undefined && fight.tooSoon(now)) return; if (!unable() && !follow(now)) follows = now + REMEMBERS; return; }
     if (slot === 'offhand' && !unable() && !may()) return;
     if (slot === 'offhand' && tunes()) { if (!unable()) tune(performance.now()); return; }
     if (slot === 'pendant' && energy()) { pressShift(); return; }
     if (slot !== 'offhand') { press(slot, to); return; }
     const now = performance.now(), { left } = waitOf('offhand', now);
     begin(button); right = null;
-    if (left > REMEMBERS) { signs.refuse('right'); signs.refuse(slots.offhand.button); }
+    // After Shift the harp's strong song never gets lost to the wait of the last change of song.
+    const keeps = heldIn(game.worn, 'offhand') === 'moonwood_lantern' ? SONG.changes : REMEMBERS;
+    if (left > keeps) { signs.refuse('right'); signs.refuse(slots.offhand.button); }
     // In a dash, in another right click and just before it is ready, it waits a moment.
-    if (!charges() && !press(slot, to) && left <= REMEMBERS && !unable()) right = { until: now + REMEMBERS, button };
+    if (!charges() && !press(slot, to) && left <= keeps && !unable()) right = { until: now + Math.max(REMEMBERS, left + 100), button };
   };
   const has = (slot: PressSlot) => slots[slot].item !== null;
 
   return {
-    welcome() { waits.clear(); shift = 0; right = null; sent = -Infinity; holding.down = null; holding.off = 0; holding.fresh = false; },
+    welcome() { waits.clear(); later = 0; shift = 0; right = null; sent = -Infinity; holding.down = null; holding.off = 0; holding.fresh = false; },
     changed() {
       for (const [slot, s] of Object.entries(slots) as [PressSlot, typeof slots.offhand][]) {
         // With the newer kind of gear a main hand is a second button only once it has a right click.
@@ -242,6 +250,7 @@ export const abilities: StartScreen = app => {
     second(x, z) { if (!has('offhand')) return false; use('offhand', aimed(app, { x, z }), 'mouse'); return true; },
     frame(now) {
       if (follows && (now > follows || unable() || !ghostOut() || follow(now))) follows = 0;
+      if (later) { if (now > later || !tunes() || unable()) later = 0; else tune(now, true); }
       if (shift) { if (!energy() || fight.isDown) shift = 0; else if (shiftIn(now) <= 0) goShift(now); else if (now > shift) refuseShift(now); }
       if (right) {
         const { until, button } = right;

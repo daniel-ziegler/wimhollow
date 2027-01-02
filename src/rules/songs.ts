@@ -8,8 +8,8 @@ export const SONGS: readonly Song[] = [
   { id: 'dance', name: 'Dancing Song', much: 0.1, strong: 0.3, foes: 0.1, foesStrong: 0.3 },
   { id: 'guard', name: 'Guarding Song', much: 0.15, strong: 0.35, foes: 0.08, foesStrong: 0.2 },
 ];
-/** lasts: for how long somebody feels a song after a note came to them, in milliseconds. chorus: what the right click after Shift does: for how long it is strong, for everyone how near, in tiles, and what it heals. */
-export const SONG = { lasts: 5000, chorus: { lasts: 4000, reach: 8, heals: 12 } } as const;
+/** changes: how long the right click waits after it went on to another song, in milliseconds. lasts: for how long somebody feels a song after a note came to them, in milliseconds. chorus: what the right click after Shift does: for how long it is strong, for everyone how near, in tiles, and what it heals. */
+export const SONG = { changes: 1000, lasts: 5000, chorus: { lasts: 4000, reach: 8, heals: 12 } } as const;
 export const isSong = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < SONGS.length;
 /** What somebody feels of one song: until when, and until when it is strong. */
 export interface Felt { until: number; strong: number }

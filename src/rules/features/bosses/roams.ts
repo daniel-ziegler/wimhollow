@@ -1,6 +1,6 @@
-// Brightbeard out in the world, for everyone who meets him long before they can fight him. Tobias asked for it: he wanders the Giant Trees, runs up to people, points at them and tells them that they are too weak.
+// Brightbeard out in the world, for everyone who meets him long before they can fight him. Tobias asked for it: he wanders the Giant Trees. Once he sees somebody he draws a weapon, dashes up to them as a body of light and is about to strike. Then he has a closer look, tells them that they are too weak, walks off a few steps and dashes away.
 // It is the same Brightbeard as in his yard behind the barracks (knightshift.ts), before a fight. Out here nothing hurts him, he hurts nobody, and nobody can bump into him.
-// To whoever is ready he says so too, and then he is off to his yard, where there is room for his weapons.
+// To whoever is ready he says so too, and then he dashes off to his yard, where there is room for his weapons.
 import type { Adventure } from '../../adventure';
 import { far, round } from '../../numbers';
 import type { Player } from '../../world';
@@ -16,13 +16,13 @@ import { ahead, wayTo, type Spot } from './marks';
 
 /** In seconds and tiles. */
 export const ROAMS = {
-  walks: 2.1, runs: 7,
-  /** From how near he notices somebody, how close he comes, and how long he tries. */
-  sees: 13, stops: 2.3, tries: 6,
+  walks: 2.1, /** As light, and to stay with somebody who walks on while he looks at them. */ dashes: 25, keeps: 7,
+  /** From how near he notices somebody (a little beyond the screen, so that his round doesn't pass anybody by), how close he comes, and how long he tries. */
+  sees: 20, stops: 2.3, tries: 6,
   /** How much room he leaves people when he walks past them. */
   room: 1.9,
-  /** How long he points, and how long he stands with his arms wide before he is off. leaves: when he begins to turn into light. */
-  points: 3.8, dares: 5.2, leaves: 4.5,
+  /** One after the other: he sees somebody and draws his sword, dashes up, holds it over them, lowers it and looks closer, points or throws his arms wide, walks off, and crouches before he dashes away. */
+  spots: 0.55, looms: 0.6, peers: 1.15, points: 3.8, dares: 4.4, strides: 1.7, crouches: 0.3,
   /** Everybody this near heard it, and for so many minutes he lets them be. */
   hears: 9, again: 6, againReady: 12,
   /** He stands and looks about at every third place. */
@@ -31,6 +31,8 @@ export const ROAMS = {
   seen: 46,
   /** He turns up no nearer to anybody than this. */
   hides: 21,
+  /** As light he goes at least this far, if his round has such a place. */
+  flies: 60,
   /** After so many seconds without anybody near he goes to another part of the woods, where somebody is. */
   turnsUp: 25,
   /** In his yard he waits while anybody is this near, and for so many minutes after he dared somebody. */
@@ -59,9 +61,13 @@ export function groupOf(adventure: Adventure, p: Player): Group {
   return level >= MOST_LEVEL ? (storm ? 'ready' : 'storm') : storm ? 'young' : level >= 7 ? 'soon' : 'weak';
 }
 
-type Does = 'walks' | 'looks' | 'runs' | 'points' | 'dares';
+type Does = 'walks' | 'looks' | 'spots' | 'dashes' | 'looms' | 'peers' | 'points' | 'dares' | 'strides' | 'flies';
+/** What he says while he looks closer. */
+const HMM = 'Hmmm…?';
 /** What the browsers hear. age: for how long he has done it. says: which line, while he says one. */
 export interface RoamNews { does: Does; age: number; says?: string; /** He isn't in his yard. */ out: boolean }
+/** Whether he is a body of light right now, which goes straight through the woods. */
+export const isLight = ({ does, age }: RoamNews) => does === 'dashes' || (does === 'flies' && age >= ROAMS.crouches);
 
 /** He himself, as far as this needs to know him. */
 interface Body { x: number; z: number; facing: number }
@@ -71,6 +77,8 @@ export class Roaming {
   out = false;
   private does: Does = 'walks'; private age = 0; private step = 0; private next = 0; private via: Via | null = null;
   private who: Player | null = null; private says = ''; private stuck = 0; private unseen: number = ROAMS.turnsUp; private waits = 0;
+  /** Where he dashes off to, and whether that is his yard. */
+  private off: Spot | null = null; private offHome = false;
   /** Until when he lets somebody be, and how often he met them, by name. */
   private readonly lets = new Map<string, number>(); private readonly met = new Map<string, number>();
   private readonly round: readonly Spot[];
@@ -82,7 +90,7 @@ export class Roaming {
   }
 
   get news(): RoamNews | null { return this.out || this.does === 'points' ? { does: this.does, age: round(this.age / steps(1)), out: this.out, ...(this.says && { says: this.says }) } : null; }
-  private begin(does: Does) { this.does = does; this.age = 0; if (does !== 'points' && does !== 'dares') this.says = ''; }
+  private begin(does: Does) { this.does = does; this.age = 0; this.says = does === 'peers' ? HMM : ''; }
   private people(at: Spot, within: number) { return [...this.adventure.players.values()].filter(p => far(p, at) < within); }
   private isFree(p: Player) { const { adventure } = this; return !p.story && !inCombat(adventure, p) && !isChatting(adventure, p) && !isSolving(adventure, p, 0); }
 
@@ -124,21 +132,24 @@ export class Roaming {
   // ---- Out in the world ----
   private wander(people: readonly Player[]) {
     const { body, adventure } = this, now = this.age / steps(1);
-    if (this.does === 'dares') {
-      if (now < 2.4) this.look(this.who); else body.facing = turned(body.facing, wayTo(body, this.home), 0.2);
-      if (now >= ROAMS.dares) this.return(ROAMS.waits * 60);
-      return;
+    switch (this.does) {
+      case 'spots': this.look(this.who); if (now >= ROAMS.spots) this.begin('dashes'); return;
+      case 'dashes': this.dash(people, now); return;
+      case 'looms': this.keep(); if (now >= ROAMS.looms) this.begin('peers'); return;
+      case 'peers': this.keep(); if (now >= ROAMS.peers) { if (this.who && people.includes(this.who) && far(this.who, body) < ROAMS.sees) this.tells(this.who); else this.begin('walks'); } return;
+      case 'points': this.look(this.who); if (now >= ROAMS.points) this.turnsAway(false); return;
+      case 'dares': if (now < 2.4) this.look(this.who); else body.facing = turned(body.facing, wayTo(body, this.home), 0.2); if (now >= ROAMS.dares) { this.turnsAway(true); this.begin('flies'); } return;
+      case 'strides': { const at = { x: body.x, z: body.z }; this.go(this.off!, ROAMS.walks); if (now >= ROAMS.strides || (now > 0.5 && far(at, body) < 0.01)) this.begin('flies'); return; }
+      case 'flies': this.fly(now); return;
     }
     // Somebody came all the way to his yard.
     if (this.step % 20 === 0 && lateOpen(adventure) && this.people(this.home, ROAMS.yard).length && !this.people(body, ROAMS.seen).length) { this.return(0); return; }
-    if (this.does === 'points') { this.look(this.who); if (now >= ROAMS.points) this.begin('walks'); return; }
-    if (this.does === 'runs') { this.run(people, now); return; }
     if (this.step % 5 === 0) {
       const due = people.filter(p => far(p, body) < ROAMS.sees && this.isFree(p) && this.isDue(p)).sort((p, q) => Number(isReadyFor(adventure, q)) - Number(isReadyFor(adventure, p)) || far(p, body) - far(q, body));
-      if (due[0]) { this.who = due[0]; this.via = null; this.begin('runs'); return; }
+      if (due[0]) { this.who = due[0]; this.via = null; this.begin('spots'); return; }
     }
     // Nobody has seen him for a while, and somebody is in these woods: he turns up on their way instead of far off behind the trees.
-    if (this.step % 20 === 0) { this.unseen = this.people(body, ROAMS.seen * 0.75).length ? 0 : this.unseen + 1; if (this.unseen > ROAMS.turnsUp && this.leave(true)) this.unseen = 0; }
+    if (this.step % 20 === 0) { this.unseen = this.people(body, ROAMS.hides).length ? 0 : this.unseen + 1; if (this.unseen > ROAMS.turnsUp && this.leave(true)) this.unseen = 0; }
     if (this.does === 'looks') { if (now >= ROAMS.looks) this.begin('walks'); return; }
     this.walk();
   }
@@ -151,12 +162,36 @@ export class Roaming {
     this.go(to, ROAMS.walks);
     if (++this.stuck > steps(40)) { this.stuck = 0; this.next = (this.next + 1) % this.round.length; }
   }
-  private run(people: readonly Player[], now: number) {
+  /** As light to whoever he saw, around what stands in the way. */
+  private dash(people: readonly Player[], now: number) {
     const { who, body } = this;
     if (!who || !people.includes(who) || !this.isFree(who) || now > ROAMS.tries || far(who, body) > ROAMS.sees * 2) { if (who) this.lets.set(this.adventure.key(who), this.adventure.now + 45_000); this.who = null; this.begin('walks'); return; }
     const to = this.before(who);
-    if (far(to, body) > 0.5) { this.go(to, ROAMS.runs); return; }
-    this.tells(who);
+    if (far(to, body) > 0.5) { this.go(to, Math.min(ROAMS.dashes, far(to, body) * steps(1))); return; }
+    body.facing = wayTo(body, who); this.begin('looms');
+  }
+  /** Stays in front of somebody who walks on. */
+  private keep() {
+    const { who, body } = this;
+    if (who && far(who, body) > ROAMS.stops + 0.7 && far(who, body) < ROAMS.sees) this.go(this.before(who), ROAMS.keeps);
+    this.look(who);
+  }
+  /** Where he dashes off to: his yard, or some part of his round that nobody can see, and rather not past whoever he spoke to. */
+  private turnsAway(home: boolean) {
+    const { body, round, who } = this, all = [...this.adventure.players.values()], from = who ? wayTo(who, body) : body.facing;
+    const costs = (at: Spot) => far(at, body) + (far(at, body) < ROAMS.flies ? 200 : 0) + 40 * (1 - Math.cos(wayTo(body, at) - from)), hidden = round.map((at, i) => ({ at, i })).filter(({ at }) => far(at, body) > ROAMS.hides && all.every(p => far(p, at) > ROAMS.hides)).sort((a, b) => costs(a.at) - costs(b.at))[0];
+    this.offHome = home; this.via = null;
+    if (home) this.off = ahead(body, wayTo(body, this.home), ROAMS.seen);
+    else if (hidden) { this.off = hidden.at; this.next = (hidden.i + 1) % round.length; } else { this.begin('walks'); return; }
+    this.begin('strides');
+  }
+  /** He is light, so nothing stands in his way. */
+  private fly(now: number) {
+    const { body } = this, to = this.off!, way = wayTo(body, to), gap = far(body, to);
+    if (now < ROAMS.crouches) { body.facing = turned(body.facing, way, 0.4); return; }
+    const long = Math.min(gap, ROAMS.dashes / steps(1)); body.facing = way; body.x += Math.sin(way) * long; body.z += Math.cos(way) * long;
+    if (gap - long > 0.1) return;
+    this.who = null; if (this.offHome) this.return(ROAMS.waits * 60); else this.begin('walks');
   }
   /** Where he stands to talk to somebody: beside them on the screen and a little above, if there is room, so that his face and his finger show. */
   private before(who: Player): Spot {
@@ -166,8 +201,8 @@ export class Roaming {
   private go(to: Spot, speed: number) {
     const { body, adventure: { land } } = this;
     this.via = viaTo(land, body, to, this.via, this.step);
-    const way = this.does === 'runs' ? wayTo(body, this.via) : this.past(wayTo(body, this.via));
-    body.facing = turned(body.facing, way, 0.3);
+    const light = this.does === 'dashes', way = light ? wayTo(body, this.via) : this.past(wayTo(body, this.via));
+    body.facing = light ? way : turned(body.facing, way, 0.3);
     goOn(land, body, way, speed, 0.4, null, 0, true);
   }
 

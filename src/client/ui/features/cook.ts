@@ -29,6 +29,8 @@ const THANKS = ['Mmm! There it is. You listen well.', 'Take my little fire, and 
 /** What it says of the soup that they have from it now, right after its thanks. Becca's idea: the two are old friends. Whoever runs off has the soup all the same (`giveSoup` in the rules), and the card of its gifts and the goal say what it is for. */
 const FAVOR = ['Oh, one more thing! I have an old friend, Burlwick. He sleeps all day.', 'Follow the yellow leaves and you’ll find him. Take him this soup, while it’s warm.', 'And mind his temper.'];
 /** In tiles: how close you can talk to it, how far you can go until it stops, and from where Wim sees the pot. */
+/** How much farther away it counts for E once it has nothing new to say, in tiles. */
+const STEPS_BACK = 2.5;
 const REACH = 3.4, LEAVES = 5.5, SEES = 9;
 /** With an angry enemy this close, a click fights. */
 const ANGRY = 5;
@@ -127,7 +129,8 @@ export const cook: StartScreen = app => {
     offer() {
       const at = cookIn(game), far = away();
       if (!at || far > REACH || isBusy()) return null;
-      return { word: open ? 'Close' : 'Talk', name: 'Mushroom cook', far, at: { x: at.x, y: COOK.tall + 0.4, z: at.z }, use: talk, ...(lines.length || open ? { sign: open ? panel : bubble } : {}) };
+      // Once it has given its fire away, whatever stands beside it comes first, such as that fire.
+      return { word: open ? 'Close' : 'Talk', name: 'Mushroom cook', far: !open && cookStageOf(game) === 'done' ? far + STEPS_BACK : far, at: { x: at.x, y: COOK.tall + 0.4, z: at.z }, use: talk, ...(lines.length || open ? { sign: open ? panel : bubble } : {}) };
     },
     press: click,
     tap: click,
