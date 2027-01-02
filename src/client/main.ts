@@ -8,7 +8,7 @@ import './ui/unchanged';
 import './ui/sideways';
 import { keepStates } from './ui/states';
 import { opensWindow } from './ui/opens-window';
-import { REST, APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, MAIN_MENU, OURS, WATCHES_DARK, query, SOLO, STAGE, START, TRY, WORLD } from './address';
+import { REST, APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, MAIN_MENU, OURS, WATCHES_DARK, query, SOLO, STAGE, START, TRIES_CHIP, TRY, WORLD } from './address';
 import { JUMPS } from './played';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
@@ -66,7 +66,7 @@ import { CHECKS_SPEED, SPEED_PAGE, TEAMS_SPEED } from './address';
 import { SpeedCheck } from './ui/speed-check';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
-import { Meter } from './speed';
+import { chipName, Meter } from './speed';
 import { Behind, drawsSimply, Quality } from './quality';
 import { Freezes } from './freezes';
 import { SpeedWatch } from './speed-watch';
@@ -80,6 +80,7 @@ import { showUpdate } from './ui/updated';
 import { world as opening } from './ui/start-button';
 import { Waking } from './ui/waking';
 import { canDraw, Lost } from './ui/lost';
+import { ChipTip, guideFor, isCharging } from './ui/chip-tip';
 import { hurry, meanwhile } from './view/ahead';
 import { BOSSES } from './view/features/bosses';
 import { CREATURES } from './view/features/figures';
@@ -235,6 +236,13 @@ menu.begin(on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
   // Alone there is no door to walk back in through.
   if (alone || solo) location.reload(); else reloading = true;
+});
+/** Where the computer may have a better graphics chip than the one in use, the menu says how to change over, and a small card does so once. Not for a program. */
+let chipTip: ChipTip | null = null;
+if (TRIES_CHIP !== null || !navigator.webdriver) void isCharging().then(charging => {
+  const guide = guideFor(TRIES_CHIP === null ? { chip: chipName(view.renderer.getContext() as WebGL2RenderingContext), agent: navigator.userAgent, charging }
+    : { chip: TRIES_CHIP === 'software' ? 'SwiftShader' : 'Intel(R) UHD Graphics', agent: 'Windows NT 10.0 Chrome/140', charging: null });
+  if (guide) chipTip = new ChipTip(guide, menu.addChip(guide));
 });
 if (takesReports()) offerReport(alone || solo, () => ({ x: game.position.x, z: game.position.z, world }), text => hud.notice(text));
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
@@ -682,4 +690,5 @@ function picture() {
   watch?.frame(elapsed, performance.now() - now, counts);
   plays?.frame(elapsed, online && loaded && !isHalted(), counts);
   quality.frame(elapsed, counts && !tour, performance.now() - now);
+  chipTip?.frame(elapsed, counts && !tour && (adventuring?.peaceful ?? true), quality.lowered || TRIES_CHIP !== null);
 }

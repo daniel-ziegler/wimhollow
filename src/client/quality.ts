@@ -1,5 +1,5 @@
 // How finely the picture is drawn. On its own the game begins with the finest, and draws fewer points as soon as pictures stay slow here, step by step until they are smooth, and then fewer plants. That is mostly a weak graphics chip, or a screen with very many points.
-import { chipKind, chipName } from './speed';
+import { chipName } from './speed';
 import { TRY } from './address';
 import { kept } from './ui/pane';
 
@@ -150,8 +150,17 @@ export const drawsSimply = () => careful() > 0;
 export function drawSimpler() { kept.write(CAREFUL, Math.min(2, careful() + 1)); kept.write(PICKED, 'low'); kept.write(TELLS, true); }
 const PLAINER = 'Your graphics stopped for a moment, so the picture is simpler now. You can change that in the menu, under Picture.';
 
-const PICKED = 'quality', FITS = 'quality-points', TOLD = 'no-chip-told';
-const NO_CHIP = 'This browser draws without your graphics chip, so the game is slow. Look for “graphics acceleration” in the browser’s settings, turn it on, and restart the browser.';
+const PICKED = 'quality', FITS = 'quality-points', CHIP = 'quality-chip';
+/** What fitted the weak chip, or made it give up, says nothing about the strong one. So whoever changed over begins anew. Call it before anything asks how to draw. */
+export function onChip(gl: WebGL2RenderingContext) {
+  const chip = chipName(gl), had = kept.read<string>(CHIP);
+  if (had === chip) return;
+  kept.write(CHIP, chip);
+  if (had === null) return;
+  // 'low' is the person's own pick, unless the game chose it after a loss.
+  if (careful()) { kept.write(PICKED, 'auto'); kept.write(CAREFUL, 0); kept.write(TELLS, false); }
+  kept.write(FITS, 0);
+}
 const isPick = (v: unknown): v is Pick => v === 'auto' || v === 'low' || v === 'normal';
 
 /** The window: its points as pages count them, and how many real ones each has across. */
@@ -162,15 +171,14 @@ export class Quality {
   private levels: Level[] = [FINEST]; private size: Size = { points: 0, ratio: 0 };
   /** The level that is shown, on its way to the one that fits, and how long it has been. */
   private shown = 0; private since = 0;
-  /** How long people have to play before they hear that there is no graphics chip, or null if they needn't. */
-  private tells: number | null;
   /** show: draws like this from now on. say: tells people something for a moment. */
   constructor(private readonly gl: WebGL2RenderingContext, private readonly window: () => Size, private readonly show: (level: Level) => void, private readonly say: (text: string) => void, /** How many pictures and shapes the chip has. */ private readonly holds: () => number = () => 0) {
-    this.tells = chipKind(chipName(gl)) === 'software' && !navigator.webdriver && !kept.read(TOLD) ? 8000 : null;
     this.begin();
   }
   /** How sharp the picture is right now, of 100, across and down. */
   get sharp(): number { const { points, ratio } = this.size, all = points * Math.min(ratio, FINEST.ratio) ** 2; return Math.round(100 * Math.sqrt(Math.min(1, this.levels[this.shown]!.points / all))); }
+  /** Whether it draws less than the finest here, because that was too slow or the person wanted it. */
+  get lowered(): boolean { return this.shown > 0; }
   get pick(): Pick { const picked = kept.read<unknown>(PICKED); return isPick(picked) ? picked : 'auto'; }
   set pick(to: Pick) { kept.write(PICKED, to); kept.write(CAREFUL, 0); kept.write(TELLS, false); if (to === 'auto') kept.write(FITS, 0); this.begin(); }
 
@@ -208,7 +216,6 @@ export class Quality {
   private turn(to: number) { this.shown = to; this.since = 0; this.show(this.levels[to]!); }
   /** Call for every picture. counts: whether it showed the world to someone playing. code: how long the game's own code took for it. */
   frame(gap: number, counts: boolean, code: number) {
-    if (this.tells !== null && counts && (this.tells -= gap) <= 0) { this.tells = null; kept.write(TOLD, true); this.say(NO_CHIP); }
     const size = this.window();
     if (size.points !== this.size.points || size.ratio !== this.size.ratio) this.begin();
     this.strains(gap, counts, code);

@@ -5,6 +5,7 @@ import './lost.css';
 import { lastDrops } from '../drops';
 import { lastFreezes } from '../freezes';
 import { liftPicture, reloadAndReturn } from '../still';
+import { STRONG } from '../speed';
 import { lastDark } from '../view/dark';
 import { drawSimpler } from '../quality';
 import { copyButton } from './speed';
@@ -35,7 +36,7 @@ export const onPictureBack = (call: () => void) => window.addEventListener(BACK,
 
 /** Whether the browser gives a page 3D right now. */
 export function canDraw() {
-  const gl = document.createElement('canvas').getContext('webgl2');
+  const gl = document.createElement('canvas').getContext('webgl2', STRONG);
   gl?.getExtension('WEBGL_lose_context')?.loseContext(); // Browsers only allow a few at once.
   return gl !== null;
 }

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { OutfitId } from '../../rules/features/outfits';
 import type { Person } from '../game';
+import { STRONG } from '../speed';
 import { INK_VALUES } from './ink';
 import { PeopleView } from './people';
 import { LIGHT } from './palette';
@@ -64,7 +65,7 @@ export class Studio {
   private take(wears: Clothes, onto: HTMLCanvasElement, w: number, h: number, tall: number, middle: number, from: THREE.Vector3) {
     const id = this.ids.get(wears), dpr = Math.min(2, devicePixelRatio), W = Math.round(w * dpr), H = Math.round(h * dpr);
     if (!id || !W || !H) return;
-    const { camera } = this, r = this.renderer ??= new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const { camera } = this, r = this.renderer ??= new THREE.WebGLRenderer({ antialias: true, alpha: true, ...STRONG });
     const size = r.getSize(new THREE.Vector2());
     if (size.x < W || size.y < H) r.setSize(Math.max(size.x, W), Math.max(size.y, H), false);
     const all = r.getSize(size);

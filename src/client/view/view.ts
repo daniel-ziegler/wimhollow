@@ -13,7 +13,7 @@ import { isPerched, landingOn, perchHigh, revivedOn } from '../../rules/waterfal
 import { companionOf } from '../companion';
 import { fightOf } from '../fight';
 import type { Game, Person } from '../game';
-import { drawsSimply, FINEST, type Level } from '../quality';
+import { drawsSimply, FINEST, onChip, type Level } from '../quality';
 import { bigRootHigh } from './areas/heaps';
 import { footingAt } from './forest/soil';
 import { youAre } from './decks';
@@ -34,6 +34,7 @@ import { standOn } from './decks';
 import { ThingsView } from './things';
 import { landingsOf } from './landing';
 import { rattleOf } from './rattle';
+import { STRONG } from '../speed';
 import { kept } from '../ui/pane';
 
 /** This close, an enemy opens what hides it from you, in tiles. */
@@ -112,7 +113,8 @@ export class View {
   private height = 1;
 
   constructor(private readonly canvas: HTMLCanvasElement, labels: HTMLElement, land: Land) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, ...STRONG });
+    onChip(this.renderer.getContext() as WebGL2RenderingContext);
     this.shaders = new Shaders(this.renderer);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;

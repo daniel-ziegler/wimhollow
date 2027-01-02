@@ -103,6 +103,8 @@ export const query = whole();
 /** The sound lab (client/ui/sounds/): every sound of a fight one by one. It has a panel of its own in place of what the feel lab shows. */
 export const SOUND_LAB = TEST === 'sound';
 const asked = query.get('world');
+/** Pretends that the game runs on such a chip, 'built-in' or 'software', to see what people are told then: ?alone&chip=built-in. */
+export const TRIES_CHIP = AS_ALPHA ? null : query.get('chip');
 /** The world that this page opens. */
 export const WORLD: WorldName = KEEPS ? HOME : isWorldName(asked) && (isSharedWorld(asked) || query.has('alone')) ? asked : __TRY__ ? 'prototype' : HOME;
 const shows = query.get('show');
