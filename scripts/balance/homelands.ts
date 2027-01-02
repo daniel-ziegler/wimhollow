@@ -1,5 +1,5 @@
 // "npm run balance:homelands": groups that the computer plays like people against the homes of each people's homeland (rules/countries.ts), where they stand in the world that everyone plays in, with the trees, ways and neighbours around them.
-// PEOPLE=1,2,4b,4 as in balance:open, ONLY=cubs,bees some homelands, RUNS fights for each home. STORM=1 is after the Tollstorm, when the high mountain is harder. AT=5|7|10 are the boards, and AT=3 is what people have soon after the Wartlock. Without it each home gets what is right for its level. SKILL=good plays them better. BIG=1 plays only the strongholds, ONLY=rest the other homes of the mountain. LIST=1 only says where they are.
+// PEOPLE=1,2,4b,4 as in balance:open, ONLY=cubs,bees some homelands, RUNS fights for each home. STORM=1 is after the Tollstorm, when the high mountain is harder. AT=5|7|10 are the boards, and AT=3 is what people have soon after the Wartlock. Without it each home gets what is right for its level. SKILL=good plays them better. BIG=1 plays only the strongholds, ONLY=rest the other homes of the mountain, ONLY=woods,hollow those before the Wartlock. LIST=1 only says where they are.
 import './trial';
 import { BOARDS_OF, ROLE_OF } from '../../src/client/allies/builds';
 import { Party } from '../../src/client/allies/party';
@@ -89,9 +89,13 @@ const world = (people: string, at: number) => {
 const worlds = new Map<string, ReturnType<typeof world>>(), worldOf = (people: string, at: number) => { const key = `${people} ${at}`; let had = worlds.get(key); if (!had) worlds.set(key, had = world(people, at)); return had; };
 /** All homes of the mountain that no homeland has, to compare with. */
 const REST = { id: 'rest', up: true as const, camps: [] as readonly never[] };
-for (const country of [...COUNTRIES, REST]) {
+/** The homes that people meet before the Wartlock: ONLY=woods or hollow. */
+const EARLY_HOMES = ['woods', 'hollow'].map(id => ({ id, up: false as const, camps: [] as readonly never[] }));
+for (const country of [...COUNTRIES, REST, ...EARLY_HOMES]) {
+  const early = EARLY_HOMES.some(e => e === country);
+  if (early && !ONLY) continue;
   if (ONLY && !ONLY.split(',').includes(country.id)) continue;
-  const some = worldOf(PEOPLE.split(',')[0]!, GIVEN || 5), homes = densOf(some.adventure).all.filter(d => !d.rare && !d.post && ('ground' in country ? insideOf(country, d.x, d.z) > 0 && (country.up || d.folk === country) : d.onMountain && !COUNTRIES.some(c => insideOf(c, d.x, d.z) > 0))), sums = new Map<string, { won: number; of: number; lost: number[]; seconds: number[] }>();
+  const some = worldOf(PEOPLE.split(',')[0]!, GIVEN || 5), homes = densOf(some.adventure).all.filter(d => !d.rare && !d.post && ('ground' in country ? insideOf(country, d.x, d.z) > 0 && (country.up || d.folk === country) : early ? !d.onMountain && level(d) === (country.id === 'woods' ? 2.5 : 3) && !d.folk : d.onMountain && !COUNTRIES.some(c => insideOf(c, d.x, d.z) > 0))), sums = new Map<string, { won: number; of: number; lost: number[]; seconds: number[] }>();
   console.log(`${country.id}: big camps ${country.camps.map(id => `${id} ${CAMPS[id].level}`).join(', ')}`);
   for (const den of homes) {
     if (process.env.BIG && !den.big) continue;
