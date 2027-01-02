@@ -97,7 +97,7 @@ const twoBrothers = (help: (typeof HELP)[keyof typeof HELP], up = false): Camp =
   gives: { violet_silk: 1 }, rare: true,
   build(s: OnStage) {
     if (!up) for (const [r, u] of [[-3.8, -14], [4, -13.6], [-16.6, 0.6], [17, 0], [-9.8, 11.4], [10.2, 11]] as const) s.put('drygrass', r, u, r);
-    if (!up) s.put('deadwood', -4.8, -7.4, FRONT + 0.3); s.put('totem', -5, -1.8, FRONT); s.put('totem', 5.2, -2, FRONT);
+    if (!up) s.put('deadwood', -4.8, -7.4, FRONT + 0.3); s.put('totem', -5, -1.8, FRONT); s.put('totem', 5.2, up ? 0.4 : -2, FRONT);
     s.squad([[help.first, 'veteran', -1.6, -9.6], ['imp', 'veteran', 2.4, -8.8]], { near: 6 });
     const homes: [number, number][] = [[-14, 6], [14, 5.6]];
     const both = homes.map((at, i) => s.squad([['moletain', 'champion', ...at, 0.42], ...(i ? [[help.elite, 'elite', 16.6, 7.8], ['imp', 'elite', 12.4, 8.6], [help.last, 'veteran', 17, 4]] : [[help.elite, 'elite', -16.4, 7.6], ['imp', 'elite', -12.2, 8.8], ['netter', 'veteran', -17, 4]]) as Who[]], { near: 7 }));
