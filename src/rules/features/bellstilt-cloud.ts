@@ -26,13 +26,13 @@ export const BELLSTILT = {
   tired: 800, away: 3.6,
   cloud: {
     /** The Bellstilt swells up this long before the poison is there, and only `rushed` for someone closer than `near`. */
-    warns: 1150, rushed: 700, near: 1.5,
+    warns: 1750, rushed: 1250, near: 1.5,
     /** A blow stops it only in this share of the warning, at its start. */
-    stops: 0.2,
+    stops: 0.14,
     /** It opens `small`, and rolls out fast. After one second it has spread `spreads` further, and it goes on, slower and slower (`eases`), until it is gone. */
-    small: 1.5, spreads: 1.9, eases: 0.45, lasts: 7000,
+    small: 1.3, spreads: 1.65, eases: 0.45, lasts: 7000,
     /** Whoever is in it loses half a heart, again and again. Two clouds at once hurt no more than one. */
-    damage: 10, every: 800,
+    damage: 8, every: 800,
   },
   petal: {
     /** One every so often at whoever it goes for, from up to `range` away. The first comes `first` after it notices them. */
@@ -45,7 +45,7 @@ export const BELLSTILT = {
     from: 1.25,
   },
   /** What a petal does: `damage` in all, in `times` parts, `every` so often. Another petal starts it again and adds nothing on top. */
-  poison: { damage: 30, times: 6, every: 1000 },
+  poison: { damage: 24, times: 6, every: 1000 },
 } as const;
 
 /** What the browser hears about clouds. `opens` and `ends` are milliseconds from now, and `opens` is below 0 once it is open. */

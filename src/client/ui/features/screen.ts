@@ -9,6 +9,7 @@ import type { Look, Pin } from '../../view/view';
 import { startsInDev } from '../dev-mode';
 import type { ToBench, WayToBench } from '../../to-bench';
 import type { Use } from '../use';
+import type { Still } from '../walks';
 
 /** What a feature's screens can see and do. */
 export interface App {
@@ -56,7 +57,7 @@ export interface App {
   readonly looking: Look | null;
   /** Keeps an element of yours over a point of the world, y tiles above the ground, and hides it when that is off the screen. null hides it. Its place is set with `transform`, so put it at 0, 0. */
   pin(element: HTMLElement, at: Pin | null): void;
-  /** Whether something keeps you from walking: you sleep or lie on the ground, or a window is open. */
+  /** Whether you sleep or lie on the ground, or a window is open. With some windows open you can walk all the same. */
   readonly still: boolean;
   /** What E would do right now: a thing, an offer, or nothing. */
   readonly using: Thing | Offer | null;
@@ -93,8 +94,8 @@ export interface Screen {
   uses?(thing: Thing): boolean;
   /** What E would do here right now. The closest offer or thing wins. */
   offer?(): Offer | null;
-  /** Return true to keep the person from walking, such as while they are knocked out. */
-  still?(): boolean;
+  /** Return true to keep the person from walking, such as while they are knocked out. A window that they can walk with says 'roams' or 'near', see ui/walks.ts. */
+  still?(): Still;
   /** How fast you may walk right now, from 0 to 1. Leave it out for full speed. */
   pace?(): number;
   /** Runs for every step you take or could take, unless something keeps you still. Return the step to take instead, or the same one. */

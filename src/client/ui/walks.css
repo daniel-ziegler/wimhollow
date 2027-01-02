@@ -1,0 +1,4 @@
+/* While you walk, a window that lies over you lets you see where you go (walks.ts). */
+#bag > :is(.pane, .behind), #bench, #cook, #cookbook, #grow { transition: opacity .16s ease-out; }
+#hud.sees-through :is(#bag > .pane, #bench, #cook, #cookbook, #grow) { opacity: .28; }
+#hud.sees-through #bag > .behind { opacity: 0; }
