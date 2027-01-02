@@ -15,6 +15,7 @@ import { isSpared } from './chatting';
 import { isSolving } from './solving';
 import { COMBAT, endCombat, inCombat, tellCombat, threaten, watch } from './in-combat';
 import { harmIn } from './difficulty';
+import { hasDone } from './did';
 import { dropsFor, RARE_DROPS } from './drops';
 import { fedOf, hasSpice, restOf } from './fed';
 import { SPICE } from '../spices';
@@ -978,6 +979,7 @@ class Fight {
     // One in parts gives its XP with its last part.
     if (!this.imps.kin(imp).length) gainXp(this.adventure, player, Math.round((imp.kind === 'bellstilt' ? XP.bellstilt : XP.enemy) * worth * stormXp(this.adventure, imp.home)), 'fight');
     if (!kindOf(imp).tufts) return;
+    hasDone(this.adventure, player, 'fought');
     const { adventure } = this, note = `combat:dry:${adventure.key(player)}`, dry = Number(adventure.recall(note) ?? 0) + 1;
     const lucky = (imp.kind === 'imp' && adventure.land.map.places !== undefined) || dry >= TUFT.certain || adventure.random() < TUFT.chance;
     adventure.remember(note, lucky || finds ? 0 : dry);

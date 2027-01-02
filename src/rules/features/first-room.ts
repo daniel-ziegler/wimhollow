@@ -1,13 +1,15 @@
 // The first room that people are guided to build on the longer first trail: a floor of 3 by 3 tiles with walls around it and one door, for their storage chest.
-// Everyone has a place of their own in a clearing near their workbench, which the browser draws as an outline (client/view/features/first-room.ts). Any other room is as good.
+// Everyone has a place of their own in a clearing near their workbench, which the browser draws as an outline (client/view/features/first-room.ts). Any other room is as good, if they put up most of it themselves: everyone builds one of their own, because Becca wants nobody to get past that with a friend's.
 import type { Adventure } from '../adventure';
 import { campAt } from '../camps-land';
 import type { Land } from '../land';
 import { pieceAt, type Spot } from '../spots';
-import { lacksForRoom } from '../rooms';
+import { lacksForRoom, piecesAround, roomAt } from '../rooms';
 import { thingInfo, type Thing } from '../things';
 import type { Player } from '../world';
 import { planFor } from './building-plan';
+import { hasDone } from './did';
+import { isKeyOnOwn, isOnOwn, ownStep } from './guide-steps';
 import { behindGrand, hidden } from './gathering';
 
 export const ROOM_SIZE = 3;
@@ -94,31 +96,57 @@ const placeNote = (key: string) => `guide:room:${key}`, builtNote = (key: string
 const read = (saved: unknown): Spot | null => { const [x, z] = typeof saved === 'string' ? saved.split(',').map(Number) : []; return Number.isFinite(x) && Number.isFinite(z) ? { x: x!, z: z! } : null; };
 /** The outline that someone gets, by its lowest corner. */
 export const roomPlaceOf = (adventure: Adventure, player: Player) => read(adventure.recall(placeNote(adventure.key(player))));
-/** The middle of a room that this person has, or null: one that they put a piece of, or the one in their outline, also if a friend helped. */
-export function roomOf(adventure: Adventure, player: Player): Spot | null {
-  const { land } = adventure, own = read(adventure.recall(builtNote(adventure.key(player)))), place = roomPlaceOf(adventure, player), mid = place && middleOf(place);
-  return own && lacksForRoom(land, own) === null ? own : mid && lacksForRoom(land, mid) === null ? mid : null;
+/** Whether someone put up more than half of these pieces. Who did is saved with each since January 2027. Older ones in someone's own outline count as theirs. */
+function isMostlyBy(adventure: Adventure, key: string, pieces: readonly Thing[]): boolean {
+  const place = read(adventure.recall(placeNote(key))), isIn = (t: Thing) => place !== null && t.x >= place.x && t.x <= place.x + ROOM_SIZE && t.z >= place.z && t.z <= place.z + ROOM_SIZE;
+  return pieces.filter(t => t.state.by === key || (!t.state.by && isIn(t))).length * 2 > pieces.length;
 }
-/** Someone put up a piece on the ground: whether that made a room, on either side of it. */
-export function hasMadeRoom(adventure: Adventure, player: Player, piece: Thing) {
+/** The middle of a room that this person has built, or null. Friends may help, as long as most of it is theirs. */
+export function roomOf(adventure: Adventure, player: Player): Spot | null {
+  const { land } = adventure, key = adventure.key(player), own = read(adventure.recall(builtNote(key))), place = roomPlaceOf(adventure, player), mid = place && middleOf(place);
+  return own && lacksForRoom(land, own) === null ? own : mid && isMostlyBy(adventure, key, piecesAround(land, mid)) ? mid : null;
+}
+/** Someone put up a piece on the ground: whether that made a room, on either side of it. It is then the room of whoever put up most of it, whoever came last. */
+export function hasMadeRoom(adventure: Adventure, piece: Thing) {
   if (!['floor', 'edge'].includes(thingInfo(piece.kind).grid ?? '')) return;
+  const seen = new Set<Thing>();
   for (const [dx, dz] of [[0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]] as const) {
-    const at = { x: piece.x + dx, z: piece.z + dz };
-    if (lacksForRoom(adventure.land, at) === null) { adventure.remember(builtNote(adventure.key(player)), `${at.x},${at.z}`); return; }
+    const at = { x: piece.x + dx, z: piece.z + dz }, pieces = piecesAround(adventure.land, at), floor = pieces[0];
+    if (!floor || seen.has(floor)) continue;
+    for (const one of pieces) if (thingInfo(one.kind).grid === 'floor') seen.add(one);
+    const owner = [...new Set([...pieces.map(t => String(t.state.by ?? '')), String(piece.state.by ?? '')])].find(key => key && isMostlyBy(adventure, key, pieces));
+    if (owner && isKeyOnOwn(adventure, owner)) adventure.remember(builtNote(owner), `${at.x},${at.z}`);
+    // Whoever only helped hears why their goal stays.
+    for (const p of adventure.players.values()) { const key = adventure.key(p); if (key !== owner && ownStep(adventure, p) === 'build' && pieces.some(t => t.state.by === key)) adventure.say(p, 'Friends built most of this room. Build one of your own, too.'); }
   }
+}
+/** Someone put a storage chest down here. Only one in a room of their own brings them further. */
+export function hasPutChest(adventure: Adventure, player: Player, at: Spot) {
+  if (!isOnOwn(adventure, player)) return;
+  const own = roomOf(adventure, player), room = own && roomAt(adventure.land, own), there = roomAt(adventure.land, at);
+  if (room && typeof room !== 'string' && typeof there !== 'string' && [...there.parts].some(part => room.parts.has(part))) hasDone(adventure, player, 'chest');
+  else if (ownStep(adventure, player) === 'chest') adventure.say(player, 'This is a friend’s room. Put a chest in your own, too.');
+}
+/** Whether an outline has become somebody else's ground: friends have built there and its owner hasn't, or friends have put up so much that it can't be mostly theirs any more. */
+function isTakenOver(land: Land, place: Spot, key: string): boolean {
+  const all = piecesOf(place), by = all.flatMap(p => { const t = pieceAt(land, p.kind === 'floor' ? 'floor' : 'edge', p); return t ? [t.state.by || key] : []; }), others = by.filter(b => b !== key).length;
+  return others > 0 && (others === by.length || others * 2 > all.length);
 }
 const triedAt = new WeakMap<Player, number>(), AGAIN_MS = 3000;
 /** Whether a piece still fits. Things that someone dropped there are soon picked up, so the outline waits for that. */
 const stillFits = (land: Land, p: RoomPiece) => planFor(land, [], p.kind, p.x, p.z, 0, p.turn) !== null || [...land.ofKind('loot')].some(t => Math.hypot(t.x - p.x, t.z - p.z) < 1);
-/** Finds a place for someone's outline, and another one while nothing of it stands and something came in its way, or the workbench is far from it. */
+/** Finds a place for someone's outline, and another one while nothing of it stands and something came in its way, or the workbench is far from it, or once friends have built there. */
 export function keepPlace(adventure: Adventure, player: Player) {
   const { land, now } = adventure, key = adventure.key(player);
   if (now - (triedAt.get(player) ?? -Infinity) < AGAIN_MS) return;
   triedAt.set(player, now);
   const place = roomPlaceOf(adventure, player), far = (t: Spot) => Math.hypot(t.x - player.x, t.z - player.z), benches = [...adventure.thingsOf('workbench')].filter(t => far(t) < 40).sort((a, b) => far(a) - far(b)), bench = benches[0];
   const isNear = (at: Spot) => { const mid = middleOf(at); return !bench || benches.some(t => Math.hypot(t.x - mid.x, t.z - mid.z) < REACH); };
-  if (place && (soFar(land, place).left.length < piecesOf(place).length || (isNear(place) && piecesOf(place).every(p => stillFits(land, p))))) return;
+  const isLost = place !== null && isTakenOver(land, place, key);
+  if (place && !isLost && (soFar(land, place).left.length < piecesOf(place).length || (isNear(place) && piecesOf(place).every(p => stillFits(land, p))))) return;
   const taken = adventure.known.flatMap(other => { const at = other === key ? null : read(adventure.recall(placeNote(other))); return at ? [at] : []; });
   const next = placeForRoom(land, bench ?? player, taken);
   if (next) adventure.remember(placeNote(key), `${next.x},${next.z}`);
+  // With no room left around here there is none, and any other place will do.
+  else if (isLost) adventure.remember(placeNote(key), '');
 }

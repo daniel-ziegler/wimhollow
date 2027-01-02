@@ -14,7 +14,7 @@ import { underMoon } from './fed';
 import { armsOf, eyeOf, found, haulOf, isBetter, luckOf, manyOfFind, struck, wideOf } from './found';
 import { closedWithGear, hides } from './gathering';
 import { wornBy } from './gear';
-import { hasMined } from './guide';
+import { hasDone } from './did';
 import { gainXp, XP } from './levels';
 import { besideRoots, inRoots, rockSpots } from './mining-spots';
 import { builtOn, HOME } from './rare-trees';
@@ -94,7 +94,7 @@ function chip(adventure: Adventure, player: Player, thing: Thing, ore: Ore, pick
   tell(adventure, { broke: thing.id, by: player.id, helped: got.map(g => [g.who.id, g.whole, g.items] as [number, boolean, Items]), finds: got.flatMap(g => (g.find ? [[g.who.id, g.find] as [number, Rarity]] : [])) });
   for (const g of got) for (const heard of BROKE) heard(adventure, g.who, ore, g.items);
   adventure.change(thing, { gone: true, until: now + ORES[ore].back });
-  for (const { who, items, whole } of got) { hasMined(adventure, who); if (items.amber) adventure.remember(amberNote(adventure, who), true); adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); found(adventure, who, ore, ROCK_TEACHES[ore] + (whole ? WELL_TEACHES : 0)); }
+  for (const { who, items, whole } of got) { hasDone(adventure, who, 'mined'); if (items.amber) adventure.remember(amberNote(adventure, who), true); adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); found(adventure, who, ore, ROCK_TEACHES[ore] + (whole ? WELL_TEACHES : 0)); }
 }
 /** Hears whoever gets something from one that is gone, before they have it. */
 export const BROKE: ((adventure: Adventure, player: Player, ore: Ore, items: Readonly<Items>) => void)[] = [];

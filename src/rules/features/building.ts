@@ -3,7 +3,6 @@ import type { Adventure } from '../adventure';
 import { USE_SLACK } from '../config';
 import { hasPlaced } from './bag';
 import { hasMadeRoom } from './first-room';
-import { isOnOwn } from './guide-steps';
 import { pairsOf } from '../double-doors';
 import { straighten } from '../floor-lines';
 import { storyOf, TOP_STORY } from '../flights';
@@ -82,12 +81,12 @@ export const building: Feature = {
       if (old) adventure.remove(old);
       // A floor or stairs over a room take the place of its roof.
       if (build === 'floor' || build === 'stairs') for (const roof of roofsFor(land, { kind: build, x: plan.x, z: plan.z, state: { turn: plan.turn ?? 0, form: plan.form ?? STRAIGHT } })) { adventure.remove(roof); adventure.give(player, costOf('roof', formOf(roof.state), finishOf(roof.state))); }
-      const made = adventure.add(build, plan.x, plan.z, { ...(story && { story }), ...(build === 'stairs' && { tall: true }), ...(finish.style && { style: finish.style }), ...(finish.pane && { pane: true, ...(finish.frame !== undefined && finish.frame !== finish.style && { frame: finish.frame }) }), ...(finish.up && { up: true }), ...(finish.gable && { gable: true }), ...(finish.cut && { cut: finish.cut }), ...(plan.turn === undefined ? {} : { turn: plan.turn, ...(plan.form && { form: plan.form }), ...(build === 'stone_wall' && { shape: Math.floor(adventure.random() * STONE_SHAPES) }) }) });
+      const made = adventure.add(build, plan.x, plan.z, { ...(story && { story }), ...(adventure.intro && !story && { by: String(old?.state.by || adventure.key(player)) }), ...(build === 'stairs' && { tall: true }), ...(finish.style && { style: finish.style }), ...(finish.pane && { pane: true, ...(finish.frame !== undefined && finish.frame !== finish.style && { frame: finish.frame }) }), ...(finish.up && { up: true }), ...(finish.gable && { gable: true }), ...(finish.cut && { cut: finish.cut }), ...(plan.turn === undefined ? {} : { turn: plan.turn, ...(plan.form && { form: plan.form }), ...(build === 'stone_wall' && { shape: Math.floor(adventure.random() * STONE_SHAPES) }) }) });
       // The second half of a double door joins the first as that is.
       if (build === 'door') { const [, other] = bothOf(adventure, made); if (other?.state.open) adventure.change(made, { open: true }); }
       adventure.give(player, gives);
       hasPlaced(adventure, player, isStone(build) ? 'stone_wall' : 'builders_wand');
-      if (!story && isOnOwn(adventure, player)) hasMadeRoom(adventure, player, made);
+      if (!story && adventure.intro) hasMadeRoom(adventure, made);
       // It becomes one with the floors that it touches.
       if (made.kind === 'floor' && formOf(made.state)) straighten(adventure);
       tell(adventure, { x: plan.x, z: plan.z, gone: false, ...(story && { story }) });
