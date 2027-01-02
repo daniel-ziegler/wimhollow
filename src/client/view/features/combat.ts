@@ -2,6 +2,7 @@
 import { litBy, OWN_HIT, ringBy } from '../../own-hit';
 import { snapOf } from './snaps';
 import { AT_PERSON } from '../../../rules/features/kinds/drizzlepot';
+import { WHIRL_RISE } from '../../../rules/features/kinds/whirl';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { aiming, CROSSBOW_READY } from './crossbow-pose';
@@ -141,7 +142,11 @@ const BANGS = { ready: bang(YELLOW), now: bang(HEART), clear: bang(HEART, CREAM)
 BANG.vertexColors = true;
 /** Attacks of the mountain's enemies that are on their way. */
 const COMING: ReadonlySet<SeenImp['state']> = new Set(['snarl', 'brace', 'crouch']);
+/** A Whirligill spins for about five seconds in a row, and in a pack a "!" stood over every one of them all that time, so it said nothing. Now it has one until it is at full speed, and after that only while it is close to you: closer than `comes` tiles, until it is farther than `leaves`. */
+const SPINS = { comes: 3.2, leaves: 4.2 };
 class Marks {
+  /** You are close to it. */
+  near = false;
   readonly group = new THREE.Group();
   private readonly bang = new THREE.Mesh(BANGS.now, BANG);
   private readonly health; private readonly bar;
@@ -160,7 +165,7 @@ class Marks {
     this.group.add(this.bang);
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || imp.kind === 'thistlurk'), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || (imp.state === 'swell' && (imp.kind !== 'drizzlepot' || imp.form === AT_PERSON)) || COMING.has(imp.state));
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || imp.kind === 'thistlurk'), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), spins = legible.bars && imp.kind === 'whirl' && imp.state === 'rush' && imp.t > WHIRL_RISE.over && !this.near, coming = !angry && !spins && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || (imp.state === 'swell' && (imp.kind !== 'drizzlepot' || imp.form === AT_PERSON)) || COMING.has(imp.state));
     const tall = barHeight(imp), hp = fullHealth(kindOf(imp), imp, !!imp.gear);
     this.health.show(imp.hp, hp, imp.hitAt, now);
     this.bar.visible = imp.barred = !FIGURES[imp.kind].frail?.(imp) && (imp.fought || imp.hp < hp || now - imp.hitAt < SHOWS || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad)));
@@ -223,6 +228,8 @@ class Foe {
   /** How a look of hits presses it together: which way, how far, and since when. */
   private readonly squeeze = { way: 0, much: 0, at: -1e9 };
   readonly shows = waysText();
+  /** How far you are from it, for its "!". */
+  comesNear(far: number) { this.marks.near = far < (this.marks.near ? SPINS.leaves : SPINS.comes); }
   /** The last blow that moved it. Those that come right after it only make it white. */
   private movedAt = -1e9; private litAt = -1e9; private hitAt = -1e9; private feltAt = -1e9; private litBy: number | undefined;
   /** What it did in the last picture, since when it has been hurt, and whether that broke off an attack, which everybody has to see. */
@@ -1319,7 +1326,7 @@ class CombatScene implements Scene {
       if (foe && imp.rank && foe.shows !== waysText()) { this.group.remove(foe.group); foe.dispose(); foe = undefined; }
       if (!foe && !this.foes.has(imp.id)) continue;
       if (!foe) { this.foes.set(imp.id, foe = new Foe(imp, this.game)); this.group.add(foe.group); }
-      foe.frame(imp, now, seconds);
+      foe.comesNear(far(imp)); foe.frame(imp, now, seconds);
       if (imp.state === 'dead' && near(imp.x, imp.z, 2)) this.falls(imp, foe, now);
     }
     this.stir.still(); this.people(now, seconds, near); actor(null);

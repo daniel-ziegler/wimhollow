@@ -43,7 +43,7 @@ function stamp(pen: CanvasRenderingContext2D, song: number, x: number, y: number
 const noteMap = (song: number) => canvasOf(192, 192, pen => stamp(pen, song, 48, 48, 96));
 /** What the song does to whoever it comes to, see `sign` and `broken` in client/songs.ts. */
 const worksMap = (song: number, broken: boolean) => canvasOf(192, 192, pen => stamp(pen, song, 48, 48, 96, broken ? 'broken' : 'sign'));
-/** What the song does and what it is called, over whoever changes to it. */
+/** What the song does and what it is called, over you as you change to it. Over a friend it shows without the name: with two or three harps those words lay over the fight all the time. */
 const signMap = (song: number) => canvasOf(420, 210, pen => {
   stamp(pen, song, 150, 6, 116, 'sign'); pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.lineJoin = 'round'; pen.font = `700 48px Fredoka, ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
   pen.shadowColor = SONG_LOOKS[song]!.deep; pen.shadowBlur = 16; pen.lineWidth = 5; pen.strokeStyle = SONG_LOOKS[song]!.deep; for (let i = 0; i < 3; i++) pen.strokeText(SONGS[song]!.name, 210, 168); pen.shadowBlur = 0; pen.fillStyle = '#fff'; pen.fillText(SONGS[song]!.name, 210, 168);
@@ -88,7 +88,7 @@ function live(game: Game): Scene {
   /** The light around each harp that somebody holds, in the color of their song. */
   const halos = new Map<number, THREE.Sprite>();
   let halo: THREE.Texture | null = null;
-  let signs: { sprite: THREE.Sprite; at: number; who: number }[] = [], swirls: Swirl[] = [], chips: Chip[] = [], works: Works[] = [];
+  let signs: { sprite: THREE.Sprite; at: number; who: number; named: boolean }[] = [], swirls: Swirl[] = [], chips: Chip[] = [], works: Works[] = [];
   /** What each played last. */
   const last = new Map<number, number>();
   const spriteOf = (map: THREE.Texture, order: number) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })); s.renderOrder = order; group.add(s); return s; };
@@ -154,7 +154,7 @@ function live(game: Game): Scene {
         const had = last.get(m.who), at = game.people.get(m.who)?.shown; last.set(m.who, m.song);
         if ((had ?? 0) === m.song || (had === undefined && m.who !== game.you) || !at) return;
         for (const s of signs) if (s.who === m.who) s.at = -Infinity;
-        const sprite = spriteOf(names[m.song] ??= signMap(m.song), 40); sprite.material.depthTest = false; signs.push({ sprite, at: now, who: m.who });
+        const named = m.who === game.you || !legible.you, sprite = named ? spriteOf(names[m.song] ??= signMap(m.song), 40) : spriteOf(worksOf(m.song, false), 40); sprite.material.depthTest = false; signs.push({ sprite, at: now, who: m.who, named });
         swirl(m.song, at.x, at.z, 1.7, 560, 0, m.who);
         fight.note({ t: 'song', by: m.who, x: at.x, z: at.z, song: m.song, n: 0 });
       } else if (m.t === 'chorus') {
@@ -228,7 +228,7 @@ function live(game: Game): Scene {
       signs = signs.filter(s => {
         const ms = now - s.at, at = game.people.get(s.who)?.shown; if (ms > 1300 || !at) { away(s.sprite); return false; }
         const pops = clamp(ms / 120), size = (s.who === game.you ? 1.3 : 0.95) * (0.5 + 0.5 * pops + 0.3 * Math.sin(Math.PI * clamp(ms / 240)));
-        s.sprite.position.set(at.x, 3 + 0.25 * smooth(clamp(ms / 1300)), at.z); s.sprite.scale.set(size * 2, size, 1); s.sprite.material.opacity = 1 - clamp((ms - 950) / 350); return true;
+        s.sprite.position.set(at.x, 3 + 0.25 * smooth(clamp(ms / 1300)), at.z); s.sprite.scale.set(size * (s.named ? 2 : 1), size, 1); s.sprite.material.opacity = 1 - clamp((ms - 950) / 350); return true;
       });
     },
   };
