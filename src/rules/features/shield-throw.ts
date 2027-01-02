@@ -11,6 +11,7 @@ import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { DRAG, type Imp } from './imps';
 import { comesAlong, isLarge, kindOf, LARGE } from './kinds';
+import { shieldsBy } from './helping';
 import { homeWay, isThrown, outTime, outWay, setAway, throwGrudge, THROWS, type Thrown } from './shield';
 
 interface Spot { x: number; z: number }
@@ -22,7 +23,7 @@ export function throwsTo(land: { stopsShot(x: number, z: number, radius: number)
 }
 
 /** off: when it left the hand. met: whom it has hit on this way, out or back. struck: it has hit somebody, and the first of them counts as the end of a combo. grudge: how many times its damage counts as Grudge. */
-interface Flight { item: Thrown; from: Spot; at: Spot; dir: number; far: number; wide: number; off: number; back: boolean; /** How far it has come back so far. */ gone: number; met: Set<Imp | Foe>; struck: boolean; blow: Blow; grudge: number }
+interface Flight { item: Thrown; from: Spot; at: Spot; dir: number; far: number; wide: number; off: number; back: boolean; /** How far it has come back so far. */ gone: number; met: Set<Imp | Foe>; /** Friends it has protected. */ had: Set<Player>; struck: boolean; blow: Blow; grudge: number }
 const flights = new WeakMap<Adventure, Map<Player, Flight>>();
 const flightsIn = (adventure: Adventure) => flights.get(adventure) ?? flights.set(adventure, new Map()).get(adventure)!;
 const lastOf = (item: Thrown) => WEAPONS[item].moves.length - 1;
@@ -36,7 +37,7 @@ const throwIt: Ability = {
     const own = THROWS[item], blow = WEAPONS[item].special;
     return special(adventure, player, dir, () => {
       const from = { x: player.x, z: player.z };
-      flightsIn(adventure).set(player, { item, from, at: { ...from }, dir, far: throwsTo(adventure.land, from, dir, own.far * piece.bigger), wide: own.wide * piece.bigger, off: adventure.now, back: false, gone: 0, met: new Set(), struck: false, blow: { ...blow, damage: blow.damage * power }, grudge: throwGrudge(item, piece.grudge) });
+      flightsIn(adventure).set(player, { item, from, at: { ...from }, dir, far: throwsTo(adventure.land, from, dir, own.far * piece.bigger), wide: own.wide * piece.bigger, off: adventure.now, back: false, gone: 0, met: new Set(), had: new Set(), struck: false, blow: { ...blow, damage: blow.damage * power }, grudge: throwGrudge(item, piece.grudge) });
       setAway(adventure, player, true);
     });
   },
@@ -46,6 +47,7 @@ Object.assign(ABILITIES as { [I in ItemId]?: Ability }, { acorn_shield: throwIt,
 /** Hits whoever stands along this piece of its way. */
 function meets(adventure: Adventure, player: Player, flight: Flight, to: Spot) {
   const { item, at, met, blow, back } = flight, own = THROWS[item], dx = to.x - at.x, dz = to.z - at.z, long = Math.hypot(dx, dz), dir = long > 0.01 ? Math.atan2(dx, dz) : flight.dir;
+  shieldsBy(adventure, player, at, to, flight.had);
   for (const who of enemiesNear(adventure, at, long + flight.wide + 2)) {
     if (met.has(who) || ('kind' in who ? !impsIn(adventure).has(who.id) : !foesIn(adventure).has(who))) continue;
     const t = long > 0.01 ? Math.max(0, Math.min(1, ((who.x - at.x) * dx + (who.z - at.z) * dz) / long ** 2)) : 0, wide = 'kind' in who ? kindOf(who).target : who.radius;

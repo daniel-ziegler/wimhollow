@@ -80,7 +80,7 @@ Tobias asked for this: the most useful thing first, and every fact once, where i
 | --- | --- |
 | On Hit | Every attack (left click, the Finisher too) and the Ability of the weapon (right click), for each enemy they hit. A dash and Shift don't count, also when they deal damage |
 | Weapon Hit | For what counts: every 4th Weapon Hit. A hit of the weapon on any enemy, and one swing counts once. A number that counts always says what it counts |
-| Finisher | The last hit of a Combo |
+| Finisher | The last, big hit of a weapon, before it begins again |
 | Ability | Everything but the left click: Right Click (weapon), Dash (boots) or Shift (pendant). It triggers a patch from behind, where its green arrow is. The Finisher does that too, although it is an attack. In the list one small line below the patch names all four (`abilityLine` in `brief.ts`). Something that is only about some of these names them instead |
 | On Trigger | The gear behind the patch used its Ability or a Finisher, or another patch triggered it. The patch itself says "Ability" instead |
 | Hit 1, 2 | Only these hits of the Combo |

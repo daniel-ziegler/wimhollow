@@ -514,7 +514,7 @@ function helps({ item, element }: Core, { efficacy = 0, stronger = 0, quicker = 
   // The Speed of a Rain Barrel is that of the energy in it, so it does nothing for anything else.
   if (holds || drums || bleeds) return false;
   if (drinks) return SPIRIT.on && wearOf(item) === 'boots';
-  if (dares) return wearOf(item) === 'boots';
+  if (dares) return TOUCH.on ? wearOf(item) !== null : wearOf(item) === 'boots';
   if (brims) return SPIRIT.on && wearOf(item) === 'weapon';
   if (hastens) return wearOf(item) !== 'weapon' || rightWait(item) > 0;
   if (steals || crits || finishes || finales || opens || mirrors || giant || ticks || plates) return wearOf(item) === 'weapon';

@@ -95,6 +95,7 @@ export function stripOf(piece: SlotBuild): string {
 // ---- what this person has ----
 let who: () => Game | null = () => null;
 export const statsFor = (person: typeof who) => { who = person; };
+export const weaponNow = (): ItemId | null => who()?.worn.weapon ?? null;
 let made: () => Build | null = () => null;
 /** What the board makes of what this person wears. */
 export const statsWith = (build: typeof made) => { made = build; };

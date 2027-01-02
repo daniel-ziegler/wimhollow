@@ -12,6 +12,7 @@ import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { grudgesOf } from './grudges';
+import { shieldsBy } from './helping';
 import type { Imp } from './imps';
 import { kindOf } from './kinds';
 import { cameBy, dashTo, fades, isThere, send, sentBy, sentTo, whereIs, type Sending, type Spot } from './sent';
@@ -43,7 +44,7 @@ const tell = (adventure: Adventure, news: NightglassNews, to?: Player) => advent
 
 interface Has { many: number; /** When the last one came. */ came: number }
 /** What the ghost of somebody does on this flight. met: whom it has hit. on: how far it had come in the last step. */
-interface Pass { met: Set<Imp | Foe>; on: number; damage: number; grudge: number; wide: number }
+interface Pass { met: Set<Imp | Foe>; /** Friends it has protected. */ had: Set<Player>; on: number; damage: number; grudge: number; wide: number }
 /** Somebody in the dash: from where, which way and how far. */
 interface Ram { /** How far they had come in the last step. */ came: number; met: Set<Imp | Foe>; from: Spot; dir: number; far: number; until: number }
 interface State { rams: Map<Player, Ram>; cracks: Map<Player, Has>; passes: Map<Player, Pass>; /** Whom somebody has marked, and until when. */ marks: Map<Player, Map<Imp | Foe, number>>; /** Who is in the dash, which isn't the last blow of a combo, until when. */ dashes: Map<Player, number> }
@@ -107,7 +108,7 @@ const sends: Ability = {
     return special(adventure, player, dir, () => {
       const sent = sentTo(adventure.land, 'nightglass_shield', GHOST, player, to, adventure.now, dir, piece.bigger), own = WEAPONS.nightglass_shield.special.damage * power;
       send(adventure, player, sent);
-      stateOf(adventure).passes.set(player, { met: new Set(), on: 0, damage: own, grudge: PASSES.grudge + piece.grudge - ownGrudge('nightglass_shield'), wide: PASSES.wide * piece.bigger });
+      stateOf(adventure).passes.set(player, { met: new Set(), had: new Set(), on: 0, damage: own, grudge: PASSES.grudge + piece.grudge - ownGrudge('nightglass_shield'), wide: PASSES.wide * piece.bigger });
       tell(adventure, { t: 'sends', by: player.id, x: round(sent.from.x), z: round(sent.from.z), dir: round(sent.dir), far: round(sent.far) });
       for (const heard of SWUNG) heard(adventure, { player, damage: round(own * might(adventure, player, piece)), dir: sent.dir, move: LAST, rang: true });
     });
@@ -150,6 +151,7 @@ function passesBy(adventure: Adventure, player: Player) {
   if (!pass || !sent) return;
   const { met, on, wide } = pass, now = cameBy(sent, adventure.now), { special: { stagger, push } } = WEAPONS.nightglass_shield;
   if (now <= on && now > 0 && isThere(sent, adventure.now)) return;
+  shieldsBy(adventure, player, { x: sent.from.x + Math.sin(sent.dir) * on, z: sent.from.z + Math.cos(sent.dir) * on }, whereIs(sent, adventure.now), pass.had);
   for (const who of enemiesNear(adventure, whereIs(sent, adventure.now), now - on + wide + 3)) {
     const { on: ahead, off } = alongLine(who.x - sent.from.x, who.z - sent.from.z, sent.dir), body = 'kind' in who ? kindOf(who).target : who.radius;
     if (met.has(who) || !alive(adventure, who) || off > wide + body || ahead < on - body || ahead > now + body) continue;
