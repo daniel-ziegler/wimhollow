@@ -64,6 +64,8 @@ import { hasMender, FAVOR, MENDER_NAME, YARN_AT } from '../rules/mender';
 import { spiritIn, spiritStageOf } from './stump-spirit';
 import { ownsSteed } from './steed/ride';
 import { STEED_PRICE } from '../rules/steed';
+import { WARES } from '../rules/features/trader';
+import { HOME } from './home';
 import { SPIRIT_NAME } from '../rules/stump-spirit';
 import { INTRO_SPOTS } from '../rules/intro-land';
 import { canSew, hasPocketFor, hasSewn } from './sewing';
@@ -211,16 +213,23 @@ function friendGoal(game: Game): Goal[] {
     hover() { if (isNear()) return null; const leaf = [...game.land.ofKind('leaf_patch')].sort((a, b) => far(a) - far(b))[0]; return leaf && far(leaf) > LEAVES_LOST ? { x: leaf.x, z: leaf.z } : null; },
   }];
 }
-/** What the old spirit wants for the Spirit Mount, from when it has shown it until you have one. Its price takes a while to gather, and with its shop closed nothing said what was still missing. */
+/** What the old spirit asks for: a home of your own, and then its price for the Homeward Button. */
+function homeGoal(game: Game, at: { x: number; z: number }): Goal[] {
+  if (game.bag.homeward_button) return [];
+  const has = () => Boolean(game.bag.homeward_button), lacks = listItems(WARES.homeward_button[0]).flatMap(([item, of]) => { const more = of - (game.bag[item] ?? 0); return more > 0 ? [[item, more] as const] : []; });
+  if (!HOME.built) return [{ text: 'Build a home with a floor, walls and a door', done: false, id: 'home', aside: true, reached: () => HOME.built, places: () => [] }];
+  return [{ short: 'Buy the Homeward Button', ...(lacks.length ? { text: 'Gather for the Homeward Button', still: lacks } : { text: `Buy the Homeward Button from ${SPIRIT_NAME}` }), done: false, id: 'home-button', aside: true, reached: has, places: () => (lacks.length ? [] : [{ x: at.x, z: at.z, wide: 4.2, deep: 2.8, tall: 2.4, count: 7, front: 2 }]) }];
+}
+/** What Ondalo wants for the Spirit Mount, from when you have met it until you have one. Its price takes a while to gather, and with its shop closed nothing said what was still missing. */
 function mountGoal(game: Game, at: { x: number; z: number }): Goal[] {
-  if (ownsSteed(game)) return [];
+  if (ownsSteed(game) || !hasMoonPiece(game)) return [];
   const lacks = listItems(STEED_PRICE).flatMap(([item, of]) => { const has = game.bag[item] ?? 0; return has < of ? [[item, of - has] as const] : []; });
-  return [{ short: 'Buy the Spirit Mount', ...(lacks.length ? { text: 'Gather for the Spirit Mount', still: lacks } : { text: `Buy the Spirit Mount from ${SPIRIT_NAME}` }), done: false, id: 'mount', aside: true, reached: () => ownsSteed(game), places: () => (lacks.length ? [] : [{ x: at.x, z: at.z, wide: 4.2, deep: 2.8, tall: 2.4, count: 7, front: 2 }]) }];
+  return [{ short: 'Buy the Spirit Mount', ...(lacks.length ? { text: 'Gather for the Spirit Mount', still: lacks } : { text: 'Buy the Spirit Mount from Ondalo' }), done: false, id: 'mount', aside: true, reached: () => ownsSteed(game), places: () => (lacks.length ? [] : [{ x: at.x, z: at.z, wide: 2.8, deep: 1.6, tall: 2.4, count: 7, front: 1 }]) }];
 }
 /** The cook in the Mushroom Hollow: first the smell of its soup, and then its riddle. */
 function soupGoal(game: Game, told: GoalsNews): Goal[] {
   const at = cookIn(game), stage = cookStageOf(game), places = (): Place[] => (at ? [{ x: at.x, z: at.z, wide: 3.2, deep: 2.2, tall: 1.8, count: 7, front: 2 }] : []);
-  if (stage === 'done') { const spirit = spiritIn(game); return spirit && spiritStageOf(game) === 'done' ? mountGoal(game, spirit) : []; }
+  if (stage === 'done') { const spirit = spiritIn(game), trader = traderIn(game); return spirit && spiritStageOf(game) === 'done' ? [...homeGoal(game, spirit), ...(trader ? mountGoal(game, trader) : [])] : []; }
   if (!at) return [];
   if (stage === 'met') return [{ text: 'Put the right ingredients in the pot', done: false, id: 'soup-pot', story: true, quest: false, reached: () => cookStageOf(game) === 'done', about: 'now.pot', places }];
   return smellsSoup(game, told.won) ? [{ text: 'Follow the smell of soup', done: false, id: 'soup', story: true, quest: false, reached: () => cookStageOf(game) !== null, about: 'now.soup', leads: 'new.soup', places }] : [];

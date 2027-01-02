@@ -1,4 +1,5 @@
-// Ondalo, the trader on the beach where the river ends. It gives useful things for what people find: the Homeward Button once to each person, and the Deeper Backpack three times.
+// Ondalo, the trader on the beach where the river ends. It gives useful things for what people find: the Spirit Mount (steed.ts) and the Deeper Backpack.
+// The Homeward Button is the old spirit's on land that has it (stump-spirit.ts), for whoever has built a home, and Ondalo's only on older land. Becca swapped the two, because a home comes early and the mount later.
 // The Deeper Backpack does its work by being in the bag (spacesIn in items.ts). What the Homeward Button does is in homeward.ts.
 import type { Adventure } from '../adventure';
 import { HAS_STALL, isStallPatch, STALL, type StallPatch } from '../builds';
@@ -11,6 +12,8 @@ import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { isTraderOpen } from './meet-trader';
+import { hasSpirit } from '../stump-spirit';
+import { besideSpirit, hasBuiltHome } from './stump-spirit-stage';
 
 /** What it has, and what it wants for the first of each, the second and so on. Nobody gets more of one than it has prices.
  * It rubs beeswax into its pack against the rain, and bell petals look like the flower that it woke up in. Those come from Bellstilts, so they are only in the later prices. */
@@ -55,11 +58,14 @@ export function besideTrader(adventure: Adventure, player: Player): boolean {
   const [stands] = adventure.thingsOf('trader');
   return stands !== undefined && Math.hypot(stands.x - player.x, stands.z - player.z) <= NEAR && isTraderOpen(adventure, player);
 }
+/** Whether they are with whoever sells the Homeward Button and moves homes. */
+export const besideHomeSeller = (adventure: Adventure, player: Player) => (hasSpirit(adventure.land.map) ? besideSpirit : besideTrader)(adventure, player);
 /** `has`: how many of it they had when they asked, so that asking twice never pays twice. */
 function trade(adventure: Adventure, player: Player, ware: Ware, has: unknown) {
   if (ware === 'deeper_backpack' && hasPacks(adventure)) return;
   const bag = adventure.bag(player), price = priceOf(ware, bag);
-  if (!price || !besideTrader(adventure, player) || (has ?? 0) !== (bag[ware] ?? 0)) return;
+  const beside = ware === 'homeward_button' ? besideHomeSeller(adventure, player) && (!hasSpirit(adventure.land.map) || hasBuiltHome(adventure, player)) : besideTrader(adventure, player);
+  if (!price || !beside || (has ?? 0) !== (bag[ware] ?? 0)) return;
   if (adventure.take(player, price)) adventure.give(player, { [ware]: 1 });
 }
 /** The new backpack takes the place of a smaller one. */
