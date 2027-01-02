@@ -16,7 +16,7 @@ import type { Game, Person } from '../game';
 import { drawsSimply, FINEST, onChip, type Level } from '../quality';
 import { bigRootHigh } from './areas/heaps';
 import { footingAt } from './forest/soil';
-import { youAre } from './decks';
+import { bridgeHigh, youAre } from './decks';
 import { hasGround, heightAt, yours } from './mountain/ground';
 import { renewComing, sendComing } from './decoded';
 import { ForestView } from './forest/forest';
@@ -336,7 +336,8 @@ export class View {
     const lit: { lamp: Lamp; away: number }[] = [];
     for (const all of [forest.lamps(), this.objects.lamps, this.things.lamps, this.lamps]) for (const lamp of all) { const away = far(lamp); if (away < reach) lit.push({ lamp, away }); }
     const lamps = lit.sort((a, b) => a.away - b.away).map(({ lamp }) => forest.inWind(lamp));
-    lightLamps([...people.map(p => ({ x: p.x, y: 0.5 + heightAt(p.x, p.z, p.story ?? 0), z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
+    // On a bridge it lights the floor there, and hardly the cliff and the water far below.
+    lightLamps([...people.map(p => { const up = bridgeHigh(p.x, p.z); return { x: p.x, y: 0.5 + heightAt(p.x, p.z, p.story ?? 0) + up, z: p.z, wide: 2.6 - 0.45 * up, color: LAMPLIGHT.person }; }).filter(l => far(l) < reach), ...lamps]);
     showMoons(forest.moonsNear(x, z));
   }
 
