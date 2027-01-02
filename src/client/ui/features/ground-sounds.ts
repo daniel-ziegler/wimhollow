@@ -38,6 +38,8 @@ export function groundSounds() {
   let was: { up: boolean; cave: boolean; open: boolean } | null = null;
   return {
     welcome() { was = null; },
+    /** A heavy stone door goes down. */
+    thud() { play('down', 1); },
     /** Call for every picture. far: from you, in tiles. */
     frame(state: ThingState | undefined, far: number) {
       if (far < FAR) fetches();

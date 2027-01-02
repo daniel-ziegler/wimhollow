@@ -631,7 +631,7 @@ export class Land {
     }
     // Slide along water and the world's edge. A cliff never moves anyone against the way they walk, or they would shake in its corners.
     const goes = (toX: number, toZ: number) => {
-      if (((atCliff || wedged) && (toX - body.x) * move.dx + (toZ - body.z) * move.dz < 1e-6) || !this.canWalk(toX, toZ, wades) || (this.raises > 0 && tooSteep(this, body, toX, toZ))) return false;
+      if (((atCliff || wedged) && (toX - body.x) * move.dx + (toZ - body.z) * move.dz < 1e-6) || !this.canWalk(toX, toZ, wades) || (this.raises > 0 && tooSteep(this, body, toX, toZ)) || (this.map.wake && walls?.some(s => Math.hypot(toX - s.x, toZ - s.z) < Math.min(s.radius + PLAYER_RADIUS - 0.02, Math.hypot(body.x - s.x, body.z - s.z))))) return false;
       body.x = toX; body.z = toZ;
       return true;
     };

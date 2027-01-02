@@ -429,7 +429,7 @@ export class Companion {
   /** Call for each picture. asleep: you haven't woken up yet. quiet: something covers the screen that has to be read or solved first. */
   frame(now: number, elapsedMs: number, asleep: boolean, quiet: boolean) {
     const { game } = this, me = game.me?.shown, ms = Math.min(elapsedMs, 100), dt = ms / 1000;
-    if (!me || asleep || !hasWim(game.land.ofKind('ruin'))) { this.clear = 0; this.words = this.swings = null; this.swingsOn(0, true); return; }
+    if (!me || asleep || !(hasWim(game.land.ofKind('ruin')) || game.land.map.wake)) { this.clear = 0; this.words = this.swings = null; this.swingsOn(0, true); return; }
     const fight = fightOf(game), boss = fight.boss !== null && !fight.boss.resting, hides = boss || fight.isDown || revivedFor(fight, game.you, now) < REVIVE.gone;
     if (this.clear === 0 && !hides) this.place(this.beside(me));
     this.clear = Math.max(0, Math.min(1, this.clear + (hides ? -dt * 3 : dt * 1.2)));

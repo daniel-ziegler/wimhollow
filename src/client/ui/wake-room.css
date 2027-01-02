@@ -1,0 +1,14 @@
+#wake-room { position: fixed; inset: 0; z-index: 60; pointer-events: none; background: rgb(10 8 18 / var(--black, 1)); transition: opacity .8s; }
+#wake-room.over { opacity: 0; }
+#wake-room p { position: absolute; left: 50%; bottom: 16%; transform: translateX(-50%); margin: 0; width: max-content; max-width: 86vw; text-align: center; font-size: clamp(20px, 2.4vw, 30px); font-weight: 600; color: #e9fbff; text-shadow: 0 0 14px rgb(90 190 255 / .8), 0 2px 6px rgb(10 8 30 / .9); opacity: 0; transition: opacity .4s; }
+#wake-room p.shown { opacity: 1; }
+#wake-room button { position: absolute; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); pointer-events: auto; }
+#wake-room button, #wake-room-end button { font: inherit; font-weight: 600; padding: 8px 16px; border: 0; border-radius: 999px; background: rgb(226 240 255 / .9); color: #2b2747; cursor: pointer; }
+#wake-room button:hover, #wake-room-end button:hover { background: #fff; }
+#wake-room-end { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 40; box-sizing: border-box; width: min(360px, 88vw); padding: 20px 22px; border-radius: 18px; text-align: center; background: rgb(38 33 66 / .94); color: #eef4ff; pointer-events: auto; }
+#wake-room-end[hidden] { display: none; }
+#wake-room-end h2 { margin: 0 0 6px; font-size: 20px; } #wake-room-end p { margin: 0 0 14px; line-height: 1.4; }
+#wake-room-end button.stays { margin-left: 8px; background: rgb(226 240 255 / .25); color: #eef4ff; }
+#hud { transition: opacity .8s; } .asleep-in-room #hud { opacity: 0; pointer-events: none; }
+/* The small map only knows land under the open sky. */
+.in-wake-room #map { display: none !important; }

@@ -4,6 +4,8 @@ import { slabsUp } from '../../../rules/features/cairns';
 import type { ThingState } from '../../../rules/things';
 import { fightOf } from '../../fight';
 import { oldOn, oldStates } from '../../old-puzzles';
+import { WORLD } from '../../address';
+import { wakeScreen } from '../wake-room';
 import './cave.css';
 import { groundSounds } from './ground-sounds';
 import type { App, Offer, StartScreen } from './screen';
@@ -41,6 +43,7 @@ function one(app: App, at: Old) {
   };
 };
 export const cave: StartScreen = app => {
+  if (WORLD === 'wakeroom') return wakeScreen(app);
   /** Made once the land is there. */
   let caves: (ReturnType<typeof one> & { at: Old })[] = [], of: unknown = null, looking = false;
   const sign = document.createElement('button'); sign.type = 'button';

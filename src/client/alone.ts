@@ -27,6 +27,7 @@ import { tryCrops, tryFarm } from '../rules/features/farm-try';
 import { setOff, setsOff } from '../rules/features/sources-try';
 import { isStage as isAggro, stageAggro } from '../rules/features/aggro-try';
 import { askYard, keepYard, prepareYard, type YardAsk } from '../rules/features/yard-try';
+import { prepareWake } from '../rules/features/wake-try';
 import { forgetForRising, isRising, keepRising, tryRising } from '../rules/features/rising-try';
 import { tryRain } from '../rules/features/rain-try';
 import { tryChopping } from '../rules/features/chopping-try';
@@ -208,6 +209,7 @@ export class Alone {
     if (__TRY__) Object.assign(globalThis, { whereAmI: () => ({ x: this.you.x, z: this.you.z }), goTo: (x: number, z: number) => this.adventure?.moveTo(this.you, x, z), thingsOf: (kind: ThingKind) => structuredClone(this.adventure?.thingsOf(kind)), giveMe: (items: Items) => this.adventure?.give(this.you, items) }); // for trying it from a script
     const { id, look, x, z, facing } = this.you;
     if (this.adventure && TRY.includes('show=rising')) forgetForRising(this.adventure);
+    if (this.adventure && TRY.includes('show=wake-room')) prepareWake(this.adventure, this.you);
     if (this.adventure && (query.has('builds') || query.has('stall') || query.has('choice'))) forgetBuilds(this.adventure, this.you, query.has('choice') || query.has('stall'));
     if (this.adventure && query.get('ways') === 'teacher') prepareWays(this.adventure, this.you);
     if (this.adventure && query.has('leads')) prepareLeads(this.adventure, this.you);

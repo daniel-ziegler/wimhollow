@@ -2,6 +2,7 @@
 import { discAt } from '../discs';
 import { GATE, onMountain } from '../../../rules/mountain';
 import { bigRootHigh, heapHigh } from '../areas/heaps';
+import { roomHigh } from '../../../rules/wake-room';
 import { marketOf } from '../../market-place';
 import { heightAt, isUpThere } from '../mountain/ground';
 import * as THREE from 'three';
@@ -101,6 +102,7 @@ const STEP_ON = 0.35; // so far beside a bridge someone begins to step up onto i
 export function footingAt(map: WorldMap, x: number, z: number, story?: number) {
   const disc = discAt(x, z);
   if (disc > 0) return disc;
+  if (map.wake) return roomHigh({ x, z });
   if (builtAt(x, z, story) > 0) return heightAt(x, z, story);
   if (map.mountain && (map.mountain === 'climb' ? isUpThere(x, z) : onMountain(x, z).v < GATE.v + 2) || map.market && marketOf(map.market).has(x, z)) return heightAt(x, z);
   const perch = perchHigh(map, x, z);

@@ -1,9 +1,10 @@
 // The small caves that come up where solved puzzles were, see rules/cave.ts. Every person has their own, as they have the puzzles (own-puzzles.ts), and nobody else sees it. Once they have opened the crystal inside and stepped out, its door shuts behind them and it goes back into the ground for good.
 import type { Adventure } from '../adventure';
-import { CAVE, caveIn, CAVE_ROOM, gotNote, hasCave, isAt, isInside, isOut, isUp, keepWalls, MACHINE, TIMES, type Old } from '../cave';
+import { CAVE, caveIn, CAVE_ROOM, gotNote, hasCave, isAt, isGiven, isInside, isOut, isUp, keepWalls, MACHINE, TIMES, type Old } from '../cave';
 import { listItems, type ItemId } from '../items';
 import type { Thing, ThingState } from '../things';
 import type { Player } from '../world';
+import { BOARD, farFromNiche, NICHE_REACH, ROOM_TIMES, sideDoor, TEACHES } from '../wake-room';
 import { slabsUp } from './cairns';
 import { clearCave, makeWay, oldPuzzles, thingOfOld } from './cave-doors';
 import { isDown } from './combat';
@@ -13,6 +14,16 @@ import { allDone, changePuzzle, puzzleFor, shareOut } from './own-puzzles';
 import { clearFinds, isBuiltOn, isCairnPlace, puzzlesAt } from './puzzle-places';
 import { findInstead } from './puzzle-finds';
 import { sharedTeaching, teachOwn } from './teaching';
+
+/** The room that people might wake up in has a little door behind its puzzle in place of a cave, and everything it gives comes out of that (rules/wake-room.ts). Then the door to the next room opens for them. */
+const isRoom = (adventure: Adventure) => adventure.land.map.wake === true;
+function giveFromDoor(adventure: Adventure, { me, change }: Mine) {
+  change({ cave: CAVE.given });
+  adventure.news('bag', { solved: me.id }, me);
+  for (const recipe of TEACHES) adventure.learnFor(me, recipe);
+  adventure.give(me, { workbench: 1 });
+  adventure.news('bag', { got: 'workbench' }, me);
+}
 
 type Waits = 'sink' | 'rise' | 'open' | 'sleep' | 'give' | 'leave';
 /** Since when the world waits for what comes next at each puzzle: for it to go back to sleep because its person left, to sink for good, for the cave to come up, its door to open, or for it to go again. Starts over with the world, which only makes it take a little longer. */
@@ -52,6 +63,12 @@ function give(adventure: Adventure, { id, cave, stones }: Old, { me, change }: M
 }
 function step(adventure: Adventure, at: Old, own: Mine) {
   const { key, me, state } = own, cave = caveIn(state);
+  if (isRoom(adventure) && (cave || state.gone)) {
+    if (cave === CAVE.none && waited(adventure, key, 'rise', TIMES.sinks)) own.change({ cave: CAVE.shut });
+    if (cave === CAVE.shut && waited(adventure, key, 'open', ROOM_TIMES.opens)) own.change({ cave: CAVE.open });
+    if (cave === CAVE.whirls && waited(adventure, key, 'give', ROOM_TIMES.whirls)) giveFromDoor(adventure, own);
+    return;
+  }
   if (cave >= CAVE.given) {
     for (const recipe of at.cave.learns ?? []) if (!adventure.hasLearned(me, recipe)) adventure.learnFor(me, recipe);
     handOut(adventure, me, at);
@@ -95,6 +112,7 @@ export const cave: Feature = {
     for (const player of adventure.players.values()) {
       for (const { at, thing } of all) if (!at.cave.after || !thing.state.waits) step(adventure, at, mine(adventure, at, thing, player));
       const now = all.map(({ at, thing }) => ({ at, state: puzzleFor(adventure, player, thing) }));
+      if (isRoom(adventure)) { keepWalls(adventure.land, player, [], now.some(n => isGiven(n.state)) ? [] : [sideDoor()]); continue; }
       keepWalls(adventure.land, player, now, slabsUp(now));
       for (const one of now) if (hasCave(one.state) && !there.some(t => t.at === one.at)) there.push(one);
     }
@@ -104,6 +122,11 @@ export const cave: Feature = {
   /** { read }: they open the crystal of the cave that they are in. */
   ask(adventure, player, { read }) {
     if (read !== true || isDown(adventure, player)) return;
+    if (isRoom(adventure)) {
+      const at = oldPuzzles(adventure).find(o => o.id === BOARD), thing = at && thingOfOld(adventure, at), own = thing && mine(adventure, at, thing, player);
+      if (own && caveIn(own.state) === CAVE.open && farFromNiche(player) < NICHE_REACH + 0.6) own.change({ cave: CAVE.whirls, by: player.id });
+      return;
+    }
     const at = oldPuzzles(adventure).find(g => isInside(g, player)), thing = at && thingOfOld(adventure, at);
     if (!at || !thing || Math.hypot(player.x - at.x, player.z - at.z) > MACHINE.reach + 1) return;
     const own = mine(adventure, at, thing, player);
