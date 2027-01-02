@@ -1,5 +1,5 @@
 // The maps that lead to weapons: which puzzle or late boss teaches which one, where that is, and what its map costs. features/weapon-maps.ts sells them and features/teaching.ts teaches by this list.
-// Only on the divided land, where every puzzle is each person's own. One material goes into all maps, with one find of the area that the weapon itself doesn't need.
+// Only on the divided land, where every puzzle is each person's own. One material goes into all maps, with one find of the area that the weapon itself doesn't need. From level 7 on that is the treasure of its land, which the big camps give (features/camp-grounds/treasures.ts).
 import type { AreaId } from './areas-map';
 import { entranceOf, type CampSite } from './camps-land';
 import { climbAt, type ClimbId } from './climb';
@@ -60,25 +60,25 @@ const MAPS = {
   // The last of the three piles there.
   silver_shield: at(5, 'puffs', 'cairns5:2', { bilberry: 2 }),
   // The second pile there. Its level is that of rose quartz and not of the area.
-  emberwood_crossbow: at(8, 'puffs', 'cairns5:1', { bilberry: 3 }),
+  emberwood_crossbow: at(8, 'puffs', 'cairns5:1', { whirl_eye: 1 }),
   frostfang: at(5, 'foot', 'garden20', { edelweiss: 2 }),
   ramhorn_bow: at(5, 'larch', 'garden10', { cloudberry: 3 }),
   cloud_staff: at(6, 'firs', 'garden21', { horn_chip: 1 }),
   edelweiss_spear: at(6, 'lake', 'garden14', { cloud_wool: 2 }),
-  bellringer: at(7, 'peaks', 'garden12', { cloud_wool: 2 }),
+  bellringer: at(7, 'peaks', 'garden12', { mountain_heart: 1 }),
   // What ember wood is for, besides the last pickaxe. Its level is that of the wood and not of the area: nobody has an axe for it much earlier.
-  ember_clogs: at(8, 'glow', 'cairns3:2', { bell_petal: 2 }),
+  ember_clogs: at(8, 'glow', 'cairns3:2', { whirl_eye: 1 }),
   // The last pile at the same place, with the same wood. It is the one endgame weapon that no boss teaches, so that everyone has something to go to the late bosses with.
-  emberwood_greatbow: at(9, 'glow', 'cairns3:3', { bell_petal: 3 }),
+  emberwood_greatbow: at(9, 'glow', 'cairns3:3', { whirl_eye: 1 }),
   // What rose quartz and golden wood are for. It comes before the late bosses.
-  rose_binding: at(9, 'crystal', 'cairns4:0', { edelweiss: 3 }),
+  rose_binding: at(9, 'crystal', 'cairns4:0', { mountain_heart: 1 }),
   // The late bosses teach these. Two from the same boss come with one map.
-  nightglass_halberd: beats('knightshift', ['westdoor'], { acorn_squash: 4 }),
+  nightglass_halberd: beats('knightshift', ['westdoor'], { golden_mane: 1 }),
   // The Moonwood Harp.
-  moonwood_lantern: beats('snufferer', ['southdoor'], { heartbeet: 3 }),
+  moonwood_lantern: beats('snufferer', ['southdoor'], { whirl_eye: 1 }),
   // She wakes once both bosses behind the doors are beaten.
-  nightglass_daggers: beats('midnight', ['westdoor', 'southdoor'], { pale_silk: 2 }),
-  nightglass_shield: beats('midnight', ['westdoor', 'southdoor'], { pale_silk: 2 }),
+  nightglass_daggers: beats('midnight', ['westdoor', 'southdoor'], { golden_mane: 1, whirl_eye: 1, mountain_heart: 1 }),
+  nightglass_shield: beats('midnight', ['westdoor', 'southdoor'], { golden_mane: 1, whirl_eye: 1, mountain_heart: 1 }),
 } as const satisfies { readonly [R in RecipeId]?: WeaponMap };
 export type MapId = keyof typeof MAPS;
 export const WEAPON_MAPS: { readonly [M in MapId]: WeaponMap } = MAPS;

@@ -581,8 +581,8 @@ const RAMMING: readonly [Cut, Cut] = [
 ];
 /** The huge bash at the end of it, from each side. The turn runs out into it: they sink behind the shield with everything drawn back, and then all of it goes ahead at once and stays there for a moment. */
 const CRASHING: readonly [Cut, Cut] = [
-  { ...BASHES, body: [[-1.75, -0.18, 4, -3.6, 0, 0, 1, 0.45, -0.1], [1.05, 0.6, 6.2, 5, 0, 0, 0, -1.2, 0.2], [0.5, 0.3, 4.4, 2.2, 0, 0, 0.3, -0.7, 0.1]], blade: [facing(-1, [-2.2, 0.75], 1.2, -0.1), facing(0, [0.05, 0.3], 2.15, 0.16), facing(0.25, [0.3, -0.05], 1.5, 0.1)], from: 186, for: 54, stays: 150, rest: 790, holds: 90, oomph: 3.2 },
-  { ...BASHES, body: [[1.7, -0.16, 4, 3.4, 0, 0, 0.5, 0.25, -0.1], [-0.95, 0.6, 6.2, -5, 0, 0, 1, 0.6, 0.2], [-0.5, 0.3, 4.4, -2.2, 0, 0, 0.8, 0.3, 0.1]], blade: [facing(1.15, [1.7, 0.7], 1.05, -0.1), facing(0, [-0.05, 0.3], 2.15, 0.16), facing(-0.3, [-0.5, -0.05], 1.4, 0.1)], from: 186, for: 54, stays: 150, rest: 790, holds: 90, oomph: 3.2 },
+  { ...BASHES, body: [[-1.7, 0.08, 5.6, -1.3, 0, 0, 1, 0.45, 0], [1.05, 0.6, 6.2, 5, 0, 0, 0, -1.2, 0.2], [0.5, 0.3, 4.4, 2.2, 0, 0, 0.3, -0.7, 0.1]], blade: [facing(-1, [-2, 0.35], 1.3, -0.1), facing(0, [0.05, 0.3], 2.15, 0.16), facing(0.25, [0.3, -0.05], 1.5, 0.1)], from: 186, for: 54, stays: 150, rest: 790, holds: 90, oomph: 3.2 },
+  { ...BASHES, body: [[1.7, 0.08, 5.6, 1.3, 0, 0, 0.5, 0.25, 0], [-0.95, 0.6, 6.2, -5, 0, 0, 1, 0.6, 0.2], [-0.5, 0.3, 4.4, -2.2, 0, 0, 0.8, 0.3, 0.1]], blade: [facing(1.15, [1.7, 0.7], 1.05, -0.1), facing(0, [-0.05, 0.3], 2.15, 0.16), facing(-0.3, [-0.5, -0.05], 1.4, 0.1)], from: 186, for: 54, stays: 150, rest: 790, holds: 90, oomph: 3.2 },
 ];
 /** The thump of the Silver Shield, from each side: straight in with all of its face, and back out to the same side, where the first slash begins. */
 const THUMPS: readonly [Cut, Cut] = [
@@ -690,8 +690,9 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { body: [[-1.3, 0.12, 4.2, -1.1, 0, 0, 0.8, 0.1], [0.9, 0.02, 1.4, 1.3, 0, 0, 0.3, -0.6], [1.05, 0, 1.6, 1.2, 0, 0, 0.3, -0.6]], blade: [plate(-2.2, -0.42, 1.05), plate(1.75, 0.5, 1.45, [1.35, 0.4]), plate(2.1, 0.42, 1.25, [1.5, 0.3])], from: 130, for: 96, rest: 330, holds: 60, oomph: 1.25 },
     { body: [[1.25, 0.12, 4.2, 1.1, 0, 0, 0.4, -0.5], [-0.8, 0.02, 1.4, -1.2, 0, 0, 0.7, 0.2], [-1, 0, 1.6, -1.2, 0, 0, 0.7, 0.2]], blade: [plate(2.15, -0.4, 1.05, [1.5, -0.45]), plate(-1.85, 0.5, 1.45), plate(-2.15, 0.4, 1.2)], from: 130, for: 96, rest: 340, holds: 60, oomph: 1.25 },
     RAMMING[0],
-    // It goes on from where the bash has carried them, the same way around, and a little more than once, so that it ends drawn back for the last bash.
-    { body: [[1.75, 0.04, 5, 0.6, 0, 0, 0.6, -0.4], [-1.3, -0.05, 3, -2, 0, 0, 0.9, 0.5], [-1.6, -0.16, 3.8, -3, 0, 0, 1, 0.45]], blade: [plate(1.85, 0.12, 1.15, [1.6, 0.15]), plate(-1.75, 0.16, 1.65), plate(-2.2, 0.45, 1.2)], spin: Math.PI * 4, leaps: { high: 4.5, from: 70, to: 330 }, pace: [0.8, 0.9], from: 30, for: 345, stays: 0, rest: 620, holds: 50, oomph: 1.5 },
+    // It goes on from where the bash has carried them, the same way around, and a little more than once, so that it ends drawn back for the last bash. It slows down on the way there and never turns around: Tobias saw every step back between the two.
+    // `npm run arcs` says nothing about that. The angle of the shield in `comboOf` may only grow (or shrink, from the other side) until the bash lands.
+    { body: [[1.75, 0.04, 5, 0.6, 0, 0, 0.6, -0.4], [-1.75, 0.02, 3.4, -1, 0, 0, 1, 0.45], [-1.75, 0.05, 4, -1.1, 0, 0, 1, 0.45]], blade: [plate(1.85, 0.12, 1.15, [1.6, 0.15]), plate(-2.95, 0.16, 1.6), plate(-2.7, 0.3, 1.45)], spin: Math.PI * 4, leaps: { high: 4.5, from: 70, to: 330 }, pace: [0.9, 0.3], from: 30, for: 345, stays: 0, rest: 620, holds: 50, oomph: 1.5 },
     CRASHING[0],
     // The right click: a throw from the hip, in which only its ghost lets go.
     { ...HURL, body: [[-1.4, 0, 3.4, -1.2, 0, 0, 0.9, 0.3], HURL.body[1], HURL.body[2]], from: 54, for: 76, rest: 340, holds: 60, oomph: 1.3 },
@@ -1758,6 +1759,8 @@ class CombatScene implements Scene {
           // The greatbow kicks back.
           if (h.by === this.game.you && this.fight.weaponOf(h.by) === 'emberwood_greatbow') this.kicks(back, this.fight.swings.get(h.by)?.move === 2 ? 0.14 : 0.09, now);
         } else if (h.does === 'quick' || h.does === 'twin') this.stir.loosed(h, h.dir, 1);
+        // Everyone comes onto the line of its right click.
+        else if (h.does === 'roots' && h.n && h.by === this.game.you) this.kicks(0.733, 0.08, now);
         break;
       }
       case 'cast': case 'healed': case 'swing': case 'echo': case 'struck': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'toot': case 'plug': case 'dizzy': case 'crag': break;

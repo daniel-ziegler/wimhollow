@@ -26,13 +26,18 @@ const toLine = (line: readonly Point[], x: number, z: number) => {
 
 /** The bends at both ends of every bridge that a dirt path leads to. */
 export const bridgeWays = (wild: Wild): Way[] => finished(waysSlowly(wild));
-/** The same in small parts, one for each end of a bridge. */
-export function* waysSlowly(wild: Wild): Generator<void, Way[]> {
+/** What was found at each end of each bridge, in the order of the bridges, and where the land's paths have changed since. Ends that aren't near a change stay as they were. */
+export interface Known { readonly ends: readonly (Way | null)[]; readonly near: (x: number, z: number) => boolean }
+/** How near to the end of a bridge a new path has to come to change anything there: nothing below looks further than its bend and 2 tiles, or minds a path that is 10 tiles from there. */
+export const MINDS = MEANT + BEND + 2 + 10;
+/** The same in small parts, one for each end of a bridge. ends: gets what is found at each of them. */
+export function* waysSlowly(wild: Wild, had?: Known, ends: (Way | null)[] = []): Generator<void, Way[]> {
   const dirt = wild.earthen ?? wild.path, ways: Way[] = [], dry = (x: number, z: number) => wild.shore(x, z) > 0.2 && (wild.coast?.land(x, z) ?? 9) > 0.2;
   for (const deck of wild.decks ?? []) for (const side of [-1, 1]) {
     if (!deck.long) continue;
+    const ox = deck.cos * side, oz = -deck.sin * side, x = deck.x + ox * deck.long, z = deck.z + oz * deck.long, end = ends.push(null) - 1;
+    if (had && !had.near(x, z)) { const same = had.ends[end] ?? null; ends[end] = same; if (same) ways.push(same); continue; }
     yield;
-    const ox = deck.cos * side, oz = -deck.sin * side, x = deck.x + ox * deck.long, z = deck.z + oz * deck.long;
     /** On this bank, and not on the far one. */
     const here = (a: number, b: number) => (a - deck.x) * ox + (b - deck.z) * oz > 1.5 && dry(a, b);
     let off = 99;
@@ -61,7 +66,7 @@ export function* waysSlowly(wild: Wild): Generator<void, Way[]> {
       ahead.push((px - x) * ox + (pz - z) * oz > 0);
     }
     if (ahead.includes(true)) for (let i = lines.length - 1; i >= 0; i--) if (!ahead[i]) lines.splice(i, 1);
-    if (lines.length) ways.push({ x, z, reach, lines });
+    if (lines.length) ways.push(ends[end] = { x, z, reach, lines });
   }
   return ways;
 }
