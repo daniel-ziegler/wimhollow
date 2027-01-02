@@ -1,23 +1,30 @@
-// The moment of your first weapon: a sword, a staff and a shield on a piece of the patchwork, and you above them with a thread to each. The rules are in rules/features/first-role.ts.
-// Pressing one puts it in your hands and lights its thread. It is no class and never says so: all three recipes are yours whatever you take, and your goal leads to the one you took.
-// It stands in for the card of the three recipes.
+// The moment of your first weapon, which your workbench shows until you have one: a sword, a staff and a shield on a piece of the patchwork, and you above them with a thread to each. The rules are in rules/features/first-role.ts.
+// Pressing one puts it in your hands, lights its thread and shows what it takes. The button crafts it right here. It is no class and never says so: all three recipes are yours whatever you take.
 import { ROLE_IDS, ROLES, type Role } from '../../../rules/first-role';
 import type { RoleNews } from '../../../rules/features/first-role';
-import { ITEMS } from '../../../rules/items';
+import { LEAVE_REACH } from '../../../rules/config';
+import { enoughFor } from '../../../rules/features/crafting';
+import { chestsBy, stockOf } from '../../../rules/features/storage';
+import { ITEMS, listItems, RECIPES, type Items } from '../../../rules/items';
 import { ARMS_DO } from '../../../rules/teaches';
-import { choosesRole, hearRoles, roleOf, rolesNow } from '../../first-role';
+import { farToUse } from '../../../rules/things';
+import { choosesRole, hearRoles, rolesNow } from '../../first-role';
 import { fightOf } from '../../fight';
-import { newPocket } from '../../new-pocket';
+import { named } from '../../goals';
 import { studio, type Posed } from '../../view/studio';
 import { Leaves } from '../leaves';
 import { moments } from '../moments';
 import { picture, pictureUrl } from '../pictures';
+import { soundFiles } from '../../sound-files';
+import { handOver } from './bag';
 import { RIBBON } from './reward';
 import type { StartScreen } from './screen';
 import './first-role.css';
 
-/** Seconds: how long nothing can be pressed, so that a last blow doesn't press anything, how long a character takes to turn around once, and how long the cards take to go. */
-const STAYS = 0.9, TURN = 1.5, GOES = 0.4;
+/** Seconds: how long nothing can be pressed, so that a second press on the workbench doesn't press anything, how long a character takes to turn around once, how long you see what you made, how long the cards take to go, and how long to wait for an answer. */
+const STAYS = 0.3, TURN = 1.5, SHOWS = 1.5, GOES = 0.4, ANSWER = 3;
+/** now: shows the choice at this workbench if you have no weapon yet, and says whether it did. others: opens the workbench's own window instead. Set by crafting.ts and below, which each need the other. */
+export const showsArms: { now(bench: number): boolean; others(bench: number): void } = { now: () => false, others() {} };
 /** How far you look to each side, in radians, which way you stand, and how far to the side, so that what you hold shows. */
 const LOOKS = 0.16, STANDS: Record<Role, number> = { protector: 0.6, supporter: -0.75, fighter: 0.3 }, ASIDE: Record<Role, number> = { protector: 0, supporter: 0.4, fighter: 0 };
 /** How many tiles of height the picture shows: a staff needs more, and you shouldn't change your size. */
@@ -26,6 +33,7 @@ const TALL = 2.15;
 const ORDER: readonly Role[] = ['fighter', 'supporter', 'protector'];
 /** The thread to each, and how far a thread stays away from what it joins, in pixels. */
 const THREAD: Record<Role, string> = { fighter: '#f08a74', supporter: '#a9d77c', protector: '#a9a4f7' }, APART = 7;
+const CROSS = '<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"><path d="m9 9 30 30M39 9 9 39"/></svg>';
 const posed = (role: Role | null): Posed => `as-${role ?? 'nobody'}`;
 
 export const firstRole: StartScreen = app => {
@@ -33,7 +41,9 @@ export const firstRole: StartScreen = app => {
   all.id = 'roles'; all.hidden = true;
   all.setAttribute('role', 'dialog'); all.setAttribute('aria-modal', 'true'); all.setAttribute('aria-labelledby', 'roles-title');
   leaves.front.id = 'roles-leaves'; hud.append(all, leaves.front);
-  let picked: Role | null = null, age = 0, left: number | null = null, spun: Partial<Record<Role, number>> = {}, heard: Record<number, Role> | null = null, friends = '';
+  /** The workbench you are at, since when the rules are asked, and since when it is made. */
+  let bench: number | null = null, asked: number | null = null, left: number | null = null;
+  let picked: Role | null = null, age = 0, spun: Partial<Record<Role, number>> = {}, heard: Record<number, Role> | null = null, friends = '';
   const sounds = (sound: 'pick' | 'wear') => fightOf(game).note({ t: 'scene', sound, by: game.you, ...game.position });
 
   const button = (role: Role) => { const { item } = ROLES[role];
@@ -65,34 +75,52 @@ export const firstRole: StartScreen = app => {
   function mark() {
     for (const card of all.querySelectorAll<HTMLElement>('[data-role]')) card.setAttribute('aria-checked', String(card.dataset.role === picked));
     all.dataset.tries = picked ?? '';
-    const go = all.querySelector<HTMLButtonElement>('.go')!;
-    go.disabled = !picked; go.textContent = picked ? `Make the ${ITEMS[ROLES[picked].item].name}` : 'Press one to try it';
+    const go = all.querySelector<HTMLButtonElement>('.go')!, costs = all.querySelector<HTMLElement>('.costs')!, item = picked && ROLES[picked].item, have = stock(), needs = item ? listItems(RECIPES[item].needs) : [], short = needs.filter(([id, of]) => (have[id] ?? 0) < of);
+    costs.innerHTML = needs.map(([id, of]) => `<span class="${(have[id] ?? 0) < of ? 'lacks' : ''}">${picture(id)}<b>${Math.min(have[id] ?? 0, of)}/${of}</b><em>${ITEMS[id].name}</em></span>`).join('');
+    go.disabled = !item || short.length > 0 || left !== null;
+    go.textContent = !item ? 'Press one to try it' : left !== null ? `${ITEMS[item].name} crafted!` : short.length ? `You need ${short.map(([id, of]) => named(id, of - (have[id] ?? 0)).replace(' ', ' more ')).join(' and ')}` : `Craft the ${ITEMS[item].name}`;
     sew();
   }
+  /** What a craft here can use: your bag and the chests by the workbench. */
+  function stock(): Readonly<Items> { const table = bench === null ? undefined : game.land.things.get(bench); return table ? stockOf(game.bag, chestsBy(game.land, table)) : game.bag; }
   function pick(role: Role, focus = false) {
-    if (left !== null || age < STAYS) return;
+    if (left !== null || asked !== null || age < STAYS) return;
     if (picked !== role) { spun[role] = age; sounds('pick'); }
     picked = role; mark();
     if (focus) all.querySelector<HTMLElement>(`[data-role=${role}]`)!.focus({ preventScroll: true });
   }
   function take() {
-    if (!picked || left !== null || age < STAYS) return;
-    left = age; sounds('wear');
-    all.classList.add('going');
+    if (!picked || left !== null || asked !== null || age < STAYS || !enoughFor(stock(), ROLES[picked].item)) return;
+    asked = age;
     app.ask('firstRole', { choose: picked });
+  }
+  /** It is yours. You see yourself with it for a moment. */
+  function made(role: Role) {
+    if (all.hidden) return;
+    picked = role; asked = null; left = age; spun[role] = age;
+    soundFiles.play('craft'); sounds('wear');
+    all.classList.add('made'); mark();
     (document.activeElement as HTMLElement | null)?.blur();
     leaves.burst(innerWidth / 2, innerHeight / 2, { count: 60, speed: 900, from: 20, front: 1, unit: Math.min(1, innerWidth / 900 + 0.3), seconds: 2 });
   }
-  function open() {
-    all.innerHTML = `<div class="dim"></div><div class="middle"><div class="cloth"><h2 id="roles-title">${RIBBON}<b>Your first weapon!</b></h2><svg class="threads" aria-hidden="true"></svg><div class="you"><i></i><canvas></canvas></div><div class="web" role="radiogroup" aria-labelledby="roles-title">${ORDER.map(button).join('')}</div></div><button type="button" class="go" disabled></button><p class="later">You can make the others any time.</p></div>`;
+  function open(at: number) {
+    bench = at; asked = null;
+    all.innerHTML = `<div class="dim"></div><div class="middle"><div class="cloth"><h2 id="roles-title">${RIBBON}<b>Your first weapon!</b></h2><svg class="threads" aria-hidden="true"></svg><div class="you"><i></i><canvas></canvas></div><div class="web" role="radiogroup" aria-labelledby="roles-title">${ORDER.map(button).join('')}</div></div><div class="costs" aria-live="polite"></div><button type="button" class="go" disabled></button><p class="later">You can make the others any time. <button type="button" class="others">See all recipes</button></p></div><button type="button" class="shut" aria-label="Leave the workbench">${CROSS}</button>`;
     picked = null; age = 0; left = null; spun = {}; friends = '';
-    all.classList.remove('going'); all.hidden = false; showFriends(); mark();
+    all.classList.remove('going', 'made'); all.hidden = false; showFriends(); mark();
     hud.classList.add('at-roles'); document.body.classList.add('at-roles');
     window.dispatchEvent(new Event('blur')); // lets go of every key and press
     (document.activeElement as HTMLElement | null)?.blur();
   }
-  function hide() { all.hidden = true; hud.classList.remove('at-roles'); document.body.classList.remove('at-roles'); }
-  all.addEventListener('click', e => { const at = e.target as Element, card = at.closest<HTMLElement>('[data-role]'); if (card) pick(card.dataset.role as Role); else if (at.closest('.go')) take(); });
+  function hide() { all.hidden = true; bench = null; hud.classList.remove('at-roles'); document.body.classList.remove('at-roles'); }
+  all.addEventListener('click', e => { const at = e.target as Element, card = at.closest<HTMLElement>('[data-role]'); if (card) pick(card.dataset.role as Role); else if (at.closest('.go')) take(); else if (at.closest('.others')) others(); else if (at.closest('.shut') && left === null) hide(); });
+  function others() { const at = bench; if (at === null || left !== null) return; hide(); showsArms.others(at); }
+  // Whoever walked here for another recipe gets that one.
+  showsArms.now = at => {
+    const { wants } = handOver;
+    if (!choosesRole(game) || !game.me || (wants && performance.now() < wants.until && !ROLE_IDS.some(id => ROLES[id].item === wants.recipe))) return false;
+    open(at); return true;
+  };
   // No key reaches the world behind it.
   addEventListener('keydown', e => {
     if (all.hidden || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab') return;
@@ -103,19 +131,19 @@ export const firstRole: StartScreen = app => {
     if (e.repeat) return;
     if (way) pick(ORDER[picked ? (ORDER.indexOf(picked) + way + count) % count : way > 0 ? 0 : count - 1]!, true);
     else if (digit) pick(ORDER[Number(digit) - 1]!, true);
-    else if (enter) take();
+    else if (enter) { if (document.activeElement?.closest('#roles .others')) others(); else if (document.activeElement?.closest('#roles .shut')) hide(); else take(); }
+    else if ((e.code === 'Escape' || e.code === 'KeyE') && left === null) hide();
   }, true);
 
   // The threads are drawn in pixels, and pictures and fonts come a moment later.
   new ResizeObserver(() => { if (!all.hidden) sew(); }).observe(all);
   all.addEventListener('load', () => sew(), true); void document.fonts?.ready.then(() => sew());
 
-  /** Whether something else fills the screen, or a fight or the pocket of the new level comes first. */
-  const busy = (now: number) => now < newPocket.busyUntil || moments.inTheWay(game, now) || document.body.matches('.at-garden, .picking, .in-new-outfit') || document.getElementById('loading') !== null || document.querySelector('#bag:not([hidden]), #bench:not([hidden]), #unlocked:not([hidden]), #reward:not([hidden])') !== null;
   return {
     welcome() { hide(); heard = null; },
     news(news) {
       hearRoles(game, news as RoleNews);
+      if ('made' in (news as RoleNews)) { const role = (news as { made: Role | null }).made; asked = null; if (role) made(role); return; }
       if ('came' in (news as RoleNews)) { const { item, first } = ROLES[(news as { came: Role }).came]; moments.tell({ title: `For your ${ITEMS[item].name}`, rows: [{ picture: picture(first), name: ITEMS[first].name, text: 'A new patch' }] }); }
       if (!('roles' in (news as RoleNews))) return;
       const roles = rolesNow(game);
@@ -123,17 +151,20 @@ export const firstRole: StartScreen = app => {
       if (heard) for (const [id, role] of Object.entries(roles)) { const name = game.people.get(Number(id))?.name, { item } = ROLES[role]; if (Number(id) !== game.you && !heard[Number(id)] && name) moments.tell({ quiet: true, title: `${name} makes ${item === 'acorn_shield' ? 'an' : 'a'} ${ITEMS[item].name}`, rows: [{ picture: picture(item) }] }); }
       heard = { ...roles };
     },
+    changed() { if (!all.hidden && left === null) mark(); },
     still: () => !all.hidden,
     frame(now, elapsed) {
       const seconds = elapsed / 1000;
       leaves.frame(Math.min(0.05, seconds));
-      if (all.hidden) { if (choosesRole(game) && game.me && !busy(now)) open(); return; }
-      // Made meanwhile in some other way, as by a stage.
-      if (left === null && !choosesRole(game)) { hide(); return; }
+      if (all.hidden) return;
+      // Made meanwhile in some other way.
+      if (left === null && asked === null && !choosesRole(game)) { hide(); return; }
       age += Math.min(0.25, seconds);
-      if (left !== null) { if (age - left > GOES && (roleOf(game) || age - left > 3)) hide(); return; }
-      // Nobody is held here while something hits them. It comes again after the fight.
-      if (moments.inFight(game, now)) { hide(); return; }
+      if (asked !== null && age - asked > ANSWER) asked = null;
+      if (left !== null && age - left > SHOWS) { all.classList.add('going'); if (age - left > SHOWS + GOES) { hide(); return; } }
+      // Nobody is held here while something hits them, nor after the workbench is gone or something carried you off.
+      const table = bench === null ? undefined : game.land.things.get(bench);
+      if (left === null && (moments.inFight(game, now) || !table || farToUse(table, game.position) > LEAVE_REACH || !game.land.reaches(game.position, table))) { hide(); return; }
       showFriends();
       const { me } = game, s = studio();
       if (!me) return;

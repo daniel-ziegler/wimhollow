@@ -15,7 +15,7 @@ import { crack } from '../gear/nightglass-shield';
 import { carriedOn, onShield } from '../people';
 import { tintOf } from '../wind/looks';
 import { airOf, type RibbonPoint } from '../wind/wind';
-import { ghosts } from './nightglass-ghosts';
+import { chargeOf, ghosts } from './nightglass-ghosts';
 import type { FeatureView, Scene } from './scene';
 
 const LOOKS = tuned('nightglass_shield', 'Light in the cracks', { strong: 0.62, wide: 2.6, flash: 260, beams: 1.5 }, { strong: ['Light around them', 0, 1], wide: ['Width of that light', 1, 5], flash: ['How long a new one flares, ms', 60, 800], beams: ['Height of the burst, tiles', 0.3, 3] });
@@ -100,19 +100,22 @@ function live(game: Game): Scene {
         }
         hush(false);
       }
+      for (const [who, swing] of fight.swings) if (chargeOf(swing, msOf(swing, now)) > 0 && fight.busy(who, now)) wornBy(who);
       for (const [who, w] of [...worn]) {
         const person = game.people.get(who); if (!person) { gone(who); continue; }
-        const out = clamp((now - w.outAt) / 200), left = out < 1 ? w.had : 0;
-        w.group.visible = person.holds === 'nightglass_shield' && carriedOn.has(who) && (w.many > 0 || left > 0);
+        const out = clamp((now - w.outAt) / 200), left = out < 1 ? w.had : 0, swing = fight.swings.get(who), charge = swing && fight.busy(who, now) && !fight.down.has(who) ? chargeOf(swing, msOf(swing, now)) : 0;
+        // While they wind up for the huge bash, one crack after the other fills with light, and all of them blaze before it sets off.
+        const filled = charge * 1.25 * CRACKS.most;
+        w.group.visible = person.holds === 'nightglass_shield' && carriedOn.has(who) && (w.many > 0 || left > 0 || charge > 0);
         if (!w.group.visible) continue;
         hush(who !== game.you);
         const full = w.many === CRACKS.most, beats = full ? 0.8 + 0.2 * Math.sin(now / 75) : 0.92 + 0.08 * Math.sin(now / 260);
         for (let i = 0; i < CRACKS.most; i++) {
-          const is = i < w.many, was = !is && i < left, flares = is ? 1 - smooth(clamp((now - (w.came[i] ?? -1e9)) / LOOKS.flash)) : 0;
+          const fills = clamp(filled - i), is = i < w.many || fills > 0, was = !is && i < left, flares = is ? 1 - smooth(clamp((now - (w.came[i] ?? -1e9)) / LOOKS.flash)) : 0;
           w.cores[i]!.visible = w.glows[i]!.visible = is || was;
-          w.cores[i]!.material.opacity = was ? 1 - out : 1;
-          w.glows[i]!.material.opacity = Math.min(1, (was ? 1 - out : LOOKS.strong * beats * (full ? 1.25 : 1) + flares)) * Math.max(0.5, share());
-          w.glows[i]!.material.color.setHex(INSIDE[1]).lerp(WHITE, flares * 0.8);
+          w.cores[i]!.material.opacity = was ? 1 - out : i < w.many ? 1 : fills;
+          w.glows[i]!.material.opacity = Math.min(1, (was ? 1 - out : LOOKS.strong * beats * (full ? 1.25 : 1) * (i < w.many ? 1 : fills) + flares + 0.6 * fills * charge)) * Math.max(0.5, share());
+          w.glows[i]!.material.color.setHex(INSIDE[1]).lerp(WHITE, Math.max(flares * 0.8, 0.85 * fills * charge));
         }
       }
       hush(false);

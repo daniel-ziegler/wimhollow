@@ -32,7 +32,8 @@ export const BOSS_SOUNDS: Readonly<Record<string, (tools: Tools) => void>> = {
   blows: ({ t, p, tone, hiss }) => { hiss(t, 0.5, 700 * p, 2100 * p, 0.95, 0.03); hiss(t + 0.12, 0.6, 1500, 260, 0.55, 0.1); tone(t, 0.45, 105, 40, 0.8); },
   puffs: ({ t, p, tone, hiss }) => { hiss(t, 0.24, 800 * p, 2300 * p, 0.75, 0.015); tone(t, 0.18, 150, 60, 0.5); },
   grows: ({ t, p, tone, hiss }) => { for (let i = 0; i < 4; i++) { hiss(t + i * 0.035, 0.07, (900 + i * 260) * p, 2600, 0.42, 0.004); tone(t + i * 0.035, 0.09, (170 + i * 50) * p, 300 + i * 70, 0.24, 'triangle'); } tone(t, 0.18, 120, 60, 0.6); },
-  splat: ({ t, p, tone, hiss }) => { tone(t, 0.14, 210 * p, 62, 0.7); hiss(t, 0.16, 1300 * p, 320, 0.6, 0.004); tone(t + 0.05, 0.1, 520 * p, 190, 0.16, 'triangle'); },
+  // A star of wind bursts: a soft thud, a rush of air and two glassy notes.
+  splat: ({ t, p, tone, hiss }) => { tone(t, 0.16, 170 * p, 62, 0.5); hiss(t, 0.32, 900 * p, 3200, 0.5, 0.01); tone(t + 0.02, 0.34, 1180 * p, 1170 * p, 0.12); tone(t + 0.07, 0.42, 1770 * p, 1760 * p, 0.08); },
   opens: ({ t, tone, hiss }) => { hiss(t, 0.5, 700, 2200, 0.25, 0.2); [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.06, 0.34, f, f, 0.15, 'triangle')); },
   roar: ({ t, tone, hiss }) => { for (let i = 0; i < 11; i++) tone(t + i * 0.08, 0.12, 190 + 50 * Math.sin(i * 0.5) - (i % 2) * 22, 150, 0.42, 'sawtooth'); hiss(t, 1, 420, 1100, 0.7, 0.18); tone(t, 0.9, 74, 44, 0.8); },
   squeaks: ({ t, p, tone }) => [880, 1175, 990].forEach((f, i) => tone(t + i * 0.09, 0.08, f * p, f * 1.18 * p, 0.15, 'triangle')),

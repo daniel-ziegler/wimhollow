@@ -57,8 +57,8 @@ export const PANDA = {
 
   /** It breathes in twice, which drags everybody closer, and its cheeks get round. Then it blows wind full of leaves, each time a third of the way further around: whoever steps to where it has just blown is safe. In later stages it goes back the way it came.
    * around: how many thirds from the first way each one goes. */
-  blows: { breaths: [0.8, 1.45], drags: 1.4, reach: 13, first: 2.7, every: 1.05, around: [[0, 1, 2], [0, 1, 2, 1, 0], [0, 1, 2, 1, 0]], radius: 13.5, arc: 0.98, hurts: 60, push: 2.4, ends: 1.1 },
-  /** It drums, and ripe fruit falls on everybody, again and again: keep walking, and not into your friends. */
+  blows: { breaths: [0.8, 1.45], drags: 1, reach: 13, first: 3.4, every: 1.5, around: [[0, 1, 2], [0, 1, 2, 1, 0], [0, 1, 2, 1, 0]], radius: 13.5, arc: 0.98, hurts: 60, push: 2.4, ends: 1.1 },
+  /** It drums, and stars of wind fall on everybody, again and again: keep walking, and not into your friends. */
   sprouts: { first: 1.7, every: 0.45, shows: 0.95, times: [9, 11, 15], radius: 1.7, hurts: 27, ends: 0.8 },
   /** Both arms up, and down: the turf leaps in rings around it, always in the same order. ring: how far out each reaches. order: which ring comes when. */
   stomps: { first: 2.1, every: 1.05, rings: [4.8, 8.8, 13.5], order: [[0, 1, 2], [0, 1, 2, 1, 0], [1, 0, 2, 1, 0, 2]], hurts: 46, ends: 0.9 },
@@ -219,7 +219,7 @@ export class Pandragon extends Boss {
     const { shows, radius, hurts } = PANDA.sprouts, spots: Spot[] = [];
     // Two that lie in each other would only hurt twice.
     for (const p of this.people) if (far(p, this) < 18 && !spots.some(s => far(s, p) < radius * 0.8)) spots.push({ x: p.x, z: p.z });
-    for (const s of spots) this.warn({ shape: 'spot', x: round(s.x), z: round(s.z), radius }, shows, m => { this.hurtIn(m, hurts, 0.3, m); this.did('sprout', m); }, { look: 'fruit' });
+    for (const s of spots) this.warn({ shape: 'spot', x: round(s.x), z: round(s.z), radius }, shows, m => { this.hurtIn(m, hurts, 0.3, m); this.did('sprout', m); }, { look: 'star' });
   }
   private ring(which: number, shows: number) {
     const { rings, hurts } = PANDA.stomps, at = { x: round(this.x), z: round(this.z) }, inner = rings[which - 1] ?? 0, radius = rings[which]!;

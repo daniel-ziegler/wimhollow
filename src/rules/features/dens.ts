@@ -40,6 +40,8 @@ import { POST, postsOf, type Post } from './map-guards';
 interface Spot { x: number; z: number }
 /** The way from Ondalo's gate to the moon door, where the story leads people soon after the Wartlock, also someone alone who is still level 2. The ground there is meant for level 4, and an Elite beside it beats them in seconds. */
 const TO_MARKET: readonly Spot[] = [{ x: 18, z: 260 }, { x: 37, z: 278 }, { x: 37, z: 327 }, { x: 47, z: 350 }];
+/** From Ondalo's gate to the shrine beyond Thistle Down, straight over the grass and by the path. People come there alone at about level 5. */
+const TO_SHRINE: readonly (readonly Spot[])[] = [[{ x: 34, z: 219 }, { x: 84, z: 221 }, { x: 102, z: 221 }, { x: 117, z: 228 }], [{ x: 88, z: 256 }, { x: 101, z: 241 }, { x: 105, z: 229 }, { x: 117, z: 220 }]];
 /** The way that Wim shows up the mountain, from the first bridge to the second. Everybody comes through there, also alone and at level 6. */
 const UP_MOUNTAIN: readonly Spot[] = [{ x: -31.6, z: -15.5 }, { x: -24.4, z: -24.9 }, { x: -3.5, z: -46.6 }, { x: 1.5, z: -53 }, { x: 1.4, z: -64.3 }];
 /** How far a spot is from such a way. */
@@ -63,6 +65,8 @@ export const DENS = {
   river: 20,
   /** Nor do Elites and rare enemies live this close to the way from Ondalo's gate to the moon door (`TO_MARKET`). */
   market: 16,
+  /** Nor does anyone live this close to the ways to the shrine beyond Thistle Down (`TO_SHRINE`), and strongholds stay further off. Only on land with homelands. */
+  shrine: 11, strongShrine: 17,
   /** Nor does anyone live this close to the way up the mountain (`UP_MOUNTAIN`). */
   story: 12,
   /** Only where there is less mist than this. */
@@ -185,7 +189,9 @@ export class Dens {
   private readonly trees = new Map<string, Spot[]>();
 
   /** Whether it is too close to those who guard a puzzle. */
-  private byPost(at: Spot) { return this.all.some(d => d.post && far(d, at) < POST.room); }
+  private byPost(at: Spot) { return this.posts.some(d => far(d, at) < POST.room); }
+  /** Those of `all` who guard a puzzle. Tens of thousands of spots are compared with them. */
+  private readonly posts: Den[] = [];
 
   /** What is left to plan. A world that starts does it over a hundred steps or so, because at once it would stand still for seconds online. */
   private planning: Generator<void> | null;
@@ -254,7 +260,7 @@ export class Dens {
     if (!guards && this.byPuzzle(at, mild ? DENS.mildPuzzle : DENS.puzzle, gardens)) return false;
     if (!onTrail && hedged && toGrove(this.adventure.land.map, at) < DENS.grove) return false;
     // Who guards a puzzle stays there, also beside that way.
-    if (!onTrail && !guards && isOnHerWay(this.adventure.land.map, at)) return false;
+    if (!onTrail && !guards && (isOnHerWay(this.adventure.land.map, at) || this.toShrine(at) < DENS.shrine)) return false;
     return gardenAt(gardens, at) === null && !near.some(t => (t.kind === 'ruin' && far(t, at) < DENS.ruin) || (t.kind === 'leaf_patch' && far(t, at) < DENS.leaves) || (BUILT.includes(t.kind) && !(onTrail && (this.adventure.intro || WILD.includes(t.kind))) && far(t, at) < (t.kind === 'waystone' ? DENS.waystone : t.kind === 'mushroom_cook' || t.kind === 'mender' ? DENS.cook : DENS.built)));
   }
   /** What `isLonely` looks at. Collected once for all the darts, because a world has thousands of things. */
@@ -277,7 +283,7 @@ export class Dens {
     const made = this.made();
     const { places } = map, apart = places ? WIDE.apart : DENS.apart, apartInHollow = places ? WIDE.inHollow : DENS.inHollow;
     if (places) { this.planAreas(places.regions); yield; this.planCountries(); yield; }
-    const offAreas = (at: Spot) => !this.byPost(at) && !map.countries?.some(c => insideOf(c, at.x, at.z) > -COUNTRY.off || LOOSE.some(l => far(l, at) < COUNTRY.loose)) && !places?.regions.some(r => { const dx = r.x - at.x, dz = r.z - at.z, off = r.radius + WIDE.off; return dx * dx + dz * dz < off * off; }) && !(this.first && far(this.first, at) < WIDE.around) && !places?.startImps?.some(([x, z]) => far({ x, z }, at) < START.around);
+    const offAreas = (at: Spot) => !map.countries?.some(c => insideOf(c, at.x, at.z) > -COUNTRY.off) && !(map.countries && LOOSE.some(l => far(l, at) < COUNTRY.loose)) && !this.byPost(at) && !places?.regions.some(r => { const dx = r.x - at.x, dz = r.z - at.z, off = r.radius + WIDE.off; return dx * dx + dz * dz < off * off; }) && !(this.first && far(this.first, at) < WIDE.around) && !places?.startImps?.some(([x, z]) => far({ x, z }, at) < START.around);
     const middle = map.wild?.hollowAt, widest = Math.max(...IMP_KIND_IDS.map(kind => kindOf({ kind }).room ?? 0));
     // Most darts end here, tens of thousands of them, so this only looks at the homes around, and does without Math.hypot, which is slow.
     const wide = Math.max(apart, apartInHollow), row = Math.ceil(map.size / wide) + 4, homes = new Map<number, typeof spots>(), cell = (at: Spot) => (Math.floor(at.z / wide) + 2) * row + Math.floor(at.x / wide) + 2;
@@ -328,7 +334,8 @@ export class Dens {
   private *planPosts(): Generator<void> {
     const { land } = this.adventure, made = this.made(), isUp = (at: Spot) => !!climbAt(land.map, at.x, at.z), hollowAt = (at: Spot) => (land.map.wild?.hollow?.(at.x, at.z) ?? 0) >= 1;
     const posts = yield* postsOf(this.adventure, at => (isUp(at) ? this.isGoodUp(at, true) : this.isGood(at, hollowAt(at)) && roomAt(land, at.x, at.z) >= 1.2) && this.isLonely(at, false, made, true));
-    for (const post of posts) this.all.push({ x: post.x, z: post.z, kind: post.guard.who[0]![0], inHollow: !isUp(post) && hollowAt(post), ...(isUp(post) && { onMountain: true as const }), post, stays: true, left: 0, due: 0, used: false });
+    for (const post of posts) this.posts.push({ x: post.x, z: post.z, kind: post.guard.who[0]![0], inHollow: !isUp(post) && hollowAt(post), ...(isUp(post) && { onMountain: true as const }), post, stays: true, left: 0, due: 0, used: false });
+    this.all.push(...this.posts);
   }
   /** One home for each rare enemy in each of its areas, between the others, and away from camps, bosses and whatever people come there for. */
   private *planRares(): Generator<void> {
@@ -370,7 +377,7 @@ export class Dens {
         if (here.some(o => far(o, at) < region.apart) || this.byPost(at) || !this.isGood(at, inHollow) || !this.isLonely(at, false, made) || (room && roomAt(land, at.x, at.z) < room)) continue;
         here.push(at);
       }
-      const big = bigOf(here, region, hunt?.big?.homes ?? 0);
+      const big = bigOf(here.filter(at => this.toShrine(at) >= DENS.strongShrine), region, hunt?.big?.homes ?? 0);
       for (const at of here) if (big.has(at) || ![...big].some(o => far(o, at) < BIG_ROOM)) this.all.push({ ...at, kind: region.kind, inHollow, region, ...(village && { stays: true as const }), group: hunt?.group ?? region.group, ...(hunt && { hunt }), ...(big.has(at) && { big: hunt!.big! }), ...rest });
     }
   }
@@ -455,6 +462,8 @@ export class Dens {
     const strong = this.strong(den) !== null;
     return this.imps.spawn(at.x, at.z, null, kind, rank, lastsAt(kind, dangerOf(this.adventure, den, this.fromStart(den)), rank, strong, isMildAt(this.adventure.land.map, kind, rank, at)));
   }
+  /** How far it is from the ways to the shrine beyond Thistle Down. */
+  private toShrine(at: Spot): number { return this.adventure.land.map.countries ? Math.min(...TO_SHRINE.map(way => offWay(way, at))) : Infinity; }
   /** Whether it is beside the way to the moon door. */
   private toMarket(at: Spot): boolean {
     const { beachGate, moved } = this.adventure.land.map;

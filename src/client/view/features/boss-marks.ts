@@ -31,7 +31,7 @@ export class Marks {
   constructor(private readonly sweep = 0.5, private readonly calm: () => boolean = () => false) { this.group.add(this.volts.group, this.powers.group); }
 
   add(id: number, mark: Mark, lands: number, turns: boolean, look: string, side: 1 | -1 = 1, power: Power | null = null) {
-    if (power) { this.powers.add(id, mark, lands, power); return; }
+    if (power) { this.powers.add(id, mark, lands, power, turns); return; }
     // A ring that is safe in its middle: Brightbeard's shield.
     if (mark.shape === 'ring' && look === 'hole') {
       const mesh = landMark('outer', mark.x, mark.z, mark.radius, { from: mark.safe?.[0]?.radius ?? 0, deep: 2.5 });
@@ -61,7 +61,7 @@ export class Marks {
 
   /** boss: where it is drawn, for the marks that turn with it. */
   frame(seconds: number, boss: { x: number; z: number; facing: number } | null) {
-    this.volts.frame(seconds, this.sweep); this.powers.frame(seconds);
+    this.volts.frame(seconds, this.sweep); this.powers.frame(seconds, boss);
     for (const [id, s] of this.storms) {
       s.age += seconds; if (s.off >= 0) s.off += seconds; else if (s.age >= s.lands) s.off = 0;
       if (s.off > FADES) this.calmDown(id); else s.bolts.frame(seconds, Math.min(1, s.age / s.lands), s.off < 0);
