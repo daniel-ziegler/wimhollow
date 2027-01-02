@@ -17,11 +17,16 @@ const FACING = Math.atan2(0.6691, 0.7431), FEET = FACING + TURNED, FORWARD = 0.4
 /** The middle of her shell's coil, which glows a little, from her place. */
 const COIL = { x: ON.x - 1.15 * Math.cos(FEET) - 0.67 * Math.sin(FEET), z: ON.z + 1.15 * Math.sin(FEET) - 0.67 * Math.cos(FEET) };
 
+/** How large her lost yarn is. Taking one: how long its hop to you takes, in milliseconds, and from how far away it still hops, in tiles. */
+const YARN = 1.25, HOP_MS = 420, NEAR_YOU = 7;
+
 class MenderScene implements Scene {
   readonly group = new THREE.Group();
   readonly grounded = true;
   lamps: readonly Lamp[] = [];
   private readonly her = new Mender(); private statue: THREE.Group | null = null; private readonly yarn: (THREE.Group | null)[] = YARN_AT.map(() => null);
+  /** Since when each strand is on its way to you. */
+  private readonly hops: (number | null)[] = YARN_AT.map(() => null);
   private readonly lights: RollingLights;
   constructor(private readonly game: Game) {
     const { group } = this.her; group.rotation.y = FEET; group.scale.setScalar(SIZE); group.visible = false; this.lights = new RollingLights(game);
@@ -46,9 +51,19 @@ class MenderScene implements Scene {
     const left = yarnLeft(game);
     YARN_AT.forEach((place, i) => {
       const lies = left.some(y => y.i === i) && far(place) < COMES;
-      if (lies && !this.yarn[i]) { const one = this.yarn[i] = pieceOf('yarn', 'yarn'); if (one) { one.rotation.y = FACING + i * 2.1; one.scale.setScalar(1.25); this.group.add(one); } }
+      if (lies && !this.yarn[i]) { const one = this.yarn[i] = pieceOf('yarn', 'yarn'); if (one) { one.rotation.y = FACING + i * 2.1; one.scale.setScalar(YARN); this.group.add(one); } }
       const one = this.yarn[i];
-      if (one) { one.visible = lies && sees(place); if (one.visible) stand(one, place.x, place.z); }
+      if (!one) return;
+      // Taken, it hops to you like everything else that people pick up.
+      if (one.visible && !lies && !this.hops[i] && far(place) < NEAR_YOU) this.hops[i] = now;
+      const s = this.hops[i] ? (now - this.hops[i]!) / HOP_MS : 1;
+      if (s < 1) {
+        const from = footingAt(game.land.map, place.x, place.z), to = footingAt(game.land.map, me.x, me.z), k = s * s;
+        one.position.set(place.x + (me.x - place.x) * k, from + (to - from) * k + Math.sin(s * Math.PI * 0.75) * 0.95, place.z + (me.z - place.z) * k);
+        one.rotation.y = FACING + i * 2.1 + s * 5; one.scale.setScalar(YARN * (1 - k * 0.7)); one.visible = true;
+        return;
+      }
+      one.visible = lies && sees(place); if (one.visible) stand(one, place.x, place.z);
     });
   }
 }

@@ -10,6 +10,7 @@ import { favorOf, hearMender, menderIn, menderOf, seeksStatue, setTalking, statu
 import { teacherNews } from '../../patch-teacher';
 import { aboveYou } from '../../view/mountain/ground';
 import { MENDER } from '../../view/mender';
+import { moments } from '../moments';
 import { wimText } from '../../wim-lines';
 import { isCovered } from './companion';
 import type { StartScreen } from './screen';
@@ -112,8 +113,10 @@ export const mender: StartScreen = app => {
   return {
     welcome() { leave(); hearMender(game, null); heard = false; if (waiting) { waiting = false; wim.awaits = null; } },
     news(news) {
-      const told = news as MenderNews, { stage: before, met } = menderOf(game), stone = !met && told.met ? [stoneLine(hands.touch)] : [];
+      const told = news as MenderNews, { stage: before, met, yarn: had } = menderOf(game), stone = !met && told.met ? [stoneLine(hands.touch)] : [];
       hearMender(game, told);
+      const { stage, yarn } = menderOf(game);
+      if (before === 'asked' && stage === 'asked' && yarn.length > had.length) moments.tell({ quiet: true, title: `Lost yarn: ${yarn.length} of ${YARN_AT.length}` });
       if (!told.now || before !== 'sent') return;
       if (told.stage === 'asked') { lines = [...ASKS, ...(game.people.size ? [TOGETHER] : []), ...stone].map(says => ({ says })); const opens = lessons(); if (opens) lines.at(-1)!.then = opens; begin(); }
       if (told.stage === 'done') { const opens = lessons(); lines = [PASSED, ...stone].map(says => ({ says })); if (opens) lines.at(-1)!.then = opens; begin(); }
