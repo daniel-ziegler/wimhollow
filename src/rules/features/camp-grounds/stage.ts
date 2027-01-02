@@ -16,6 +16,7 @@ import { luckyFind } from '../drops';
 import type { Imp } from '../imps';
 import { fullHealth, kindOf, type ImpKind } from '../kinds';
 import { ease, FULL } from '../kinds/dread';
+import { fitTo, peopleIn } from '../kinds/for-few';
 import { lastsAt } from '../kinds/lasting';
 import { gainXp } from '../levels';
 import { rankOf, TIER_IDS, type TierId } from '../kinds/ranks';
@@ -52,9 +53,16 @@ export interface Camp {
   readonly bonus?: string;
   build(stage: OnStage): void;
 }
+/** How hard it is, from 1 to 5 stars, which hang on its horn so that people know before they go in. By the level it is meant for, and one less for the small ones that one or two people can take. */
+export const starsOf = ({ level, kind, size }: Pick<Camp, 'level' | 'kind' | 'size'>): number => (level === 5 ? 1 : level === 7 ? 2 : level === 9 ? 4 : 5) + Number(level < 9 && !(size === 'small' && kind === 'struggle'));
 /** What is over in a camp until the next night: its squads by the order they were built in, the chests that gave something, and whether all of it is. */
 export interface Beaten { readonly until: number; readonly squads: readonly number[]; readonly chests: readonly number[]; readonly done: boolean }
 export const noteOf = (id: GameIsle) => `camp:${id}`;
+/** What a camp gave while someone had lost their connection in the middle of it. They get it once they are back. */
+export interface Missed { readonly items: Items; readonly xp: number; /** With a find that they don't have yet. */ readonly rare: boolean }
+export const missedNote = (key: string) => `camp-missed:${key}`;
+/** Whoever drops out of a camp still counts as there for so long, in milliseconds. */
+const AWAY = 3 * 60_000;
 /** News that holds until the next of its kind. Whoever comes later hears the last one. */
 const LASTS: ReadonlySet<IsleNews['t']> = new Set<IsleNews['t']>(['state', 'asleep', 'links', 'lamps', 'way', 'ball']);
 /** News reaches whoever is this near, in tiles. */
@@ -79,7 +87,7 @@ export function keepsOut(adventure: Adventure, ball: { x: number; z: number; rad
   const { land } = adventure;
   land.setBodies(BALL, ball ? [ball] : []);
   if (!ball) return;
-  for (const p of adventure.players.values()) { if (far(p, ball) > ball.radius + 1) continue; const at = { x: p.x, z: p.z }; if (land.keepOut(at)) adventure.moveTo(p, at.x, at.z); }
+  adventure.keepAllOut(p => far(p, ball) <= ball.radius + 1);
   for (const o of foes) {
     const gap = far(o, ball) || 0.01, need = ball.radius + kindOf(o).radius;
     if (gap >= need) continue;
@@ -128,11 +136,13 @@ export type HoardLook = 'hoardred' | 'hoardgold' | 'hoardgreen';
 
 /** The turn of a thing whose front looks at the camera, in quarter turns. */
 export const FRONT = 0.467;
+/** From this far out on the water a boat floats, and isn't pulled up onto logs. */
+const AFLOAT = -0.6;
 /** How far the stairs of a high step reach down from its rim, as they are drawn in client/view/features/isle-shapes.ts. */
 const HIGH_STAIRS = 4.5;
 
 /** What a camp's file may use of its stage. The lab has a stage of its own for the same camps (isles/stage.ts), each on a small island. */
-export type OnStage = Omit<Stage, 'site' | 'over' | 'openedOne'>;
+export type OnStage = Omit<Stage, 'site' | 'over' | 'openedOne' | 'left' | 'back'>;
 export class Stage {
   private readonly targets = new Map<number, Foe>();
   private readonly squads: Squad[] = [];
@@ -155,6 +165,7 @@ export class Stage {
   private readonly beaten: { until: number; squads: Set<number>; chests: Set<number> };
   /** bare: only what stands there, for a new world. */
   constructor(readonly adventure: Adventure, readonly site: CampSite, readonly camp: Camp, private readonly bare = false) {
+    this.people = peopleIn(adventure);
     const id = this.id = site.id, kept = adventure.recall(noteOf(id)) as Beaten | undefined, valid = kept && adventure.moment < kept.until ? kept : null;
     this.beaten = { until: valid?.until ?? nextNight(adventure.moment), squads: new Set(valid?.squads), chests: new Set(valid?.chests) };
     this.done = valid?.done ?? false;
@@ -172,7 +183,7 @@ export class Stage {
     } });
     if (GROUNDS[id].boards) this.stand('boards', this.at(...deckMiddle(id)), 0, { deck: id, ...(meets && { meets }) });
     GROUNDS[id].stands.forEach(([r, u, kind, size = 1], n) => { if (kind === 'mushroom') this.put(size < 1 ? 'smallcaps' : n % 2 ? 'bigcap' : 'bigcapred', r, u, FRONT + n * 0.13); });
-    capsOf(site).forEach(([r, u], n) => this.put(n % 3 === 1 ? 'bigcapred' : 'bigcap', Math.round(r * 10) / 10, Math.round(u * 10) / 10, FRONT + n * 0.13));
+    capsOf(site).forEach(([r, u], n) => this.put(n % 3 === 1 ? 'ringcapred' : 'ringcap', Math.round(r * 10) / 10, Math.round(u * 10) / 10, FRONT + n * 0.13));
     this.put('callhorn', ...site.horn, FRONT);
     camp.build(this);
     this.stands = true;
@@ -218,6 +229,18 @@ export class Stage {
   /** Whether only one person is around, also a little outside of the camp. Then a small camp may go easier on them. */
   get alone() { return this.around < 2; }
   private get around(): number { return [...this.adventure.players.values()].filter(p => far(p, this.site) < ALONE).length; }
+  /** Who dropped out of the game while they were in this camp, by their key, and when. */
+  private readonly away = new Map<string, number>();
+  left(player: Player) { if (!this.done && this.holds(player)) this.away.set(this.adventure.key(player), this.now); }
+  back(player: Player) { this.away.delete(this.adventure.key(player)); }
+  private get missing(): string[] { return [...this.away].filter(([, at]) => this.now - at < AWAY).map(([key]) => key); }
+  private owe(items: Items, xp: number, rare: boolean) {
+    for (const key of this.missing) {
+      const old = this.adventure.recall(missedNote(key)) as Missed | undefined, all: Items = { ...old?.items };
+      for (const [item, many] of Object.entries(items) as [ItemId, number][]) all[item] = (all[item] ?? 0) + many;
+      this.adventure.remember(missedNote(key), { items: all, xp: (old?.xp ?? 0) + xp, rare: rare || !!old?.rare });
+    }
+  }
   /** Those who can fight. */
   get able(): Player[] { return this.here.filter(p => !isDown(this.adventure, p)); }
   nearest(to: Spot, within = Infinity): Player | null { return this.able.filter(p => far(p, to) < within).sort((a, b) => far(a, to) - far(b, to))[0] ?? null; }
@@ -226,6 +249,7 @@ export class Stage {
 
   put(look: LandmarkLook, right: number, up: number, turn = 0): Thing { return this.stand(look, this.at(right, up), turn); }
   private stand(look: LandmarkLook, { x, z }: Spot, turn = 0, more: { deck?: GameIsle; meets?: string; dock?: number } = {}): Thing {
+    if (look === 'boat' && (this.adventure.land.map.wild?.shore(x, z) ?? 0) < AFLOAT) look = 'boatafloat';
     const thing = this.found('landmark', x, z, { look, turn, camp: this.id, ...more });
     if (!this.building) this.passing.push(thing);
     return thing;
@@ -286,13 +310,21 @@ export class Stage {
     }
     return null;
   }
-  /** For how many people its Elites are made easier now, FULL for not at all (`ease`). In a camp that is meant for one or two people, also if more can come, that goes for up to four, so that a friend never makes it harder. Whoever comes alone to one for two gets what two would. */
+  /** For how many people its Elites are made easier now, FULL for not at all (`ease`). In a camp that is meant for one or two people, also if more can come, that goes for up to four, so that a friend never makes it harder. With fewer people in the world than it is meant for, its Elites are as for those who are there. */
   private get few(): number {
     const { eases, people } = this.camp, says = people.toLowerCase(), fewest = says.startsWith('one') ? 1 : says.startsWith('two') ? 2 : FULL;
-    return eases ? this.alone ? 1 : FULL : Math.max(fewest, Math.min(4, this.around));
+    if (eases) return this.alone ? 1 : FULL;
+    if (this.people < Math.min(3, fewest)) return this.people;
+    return Math.max(fewest, Math.min(4, this.around));
   }
   /** That is settled before the first blow and stays so, also when a friend comes later. */
-  private suit(imp: Imp) { if (ease(imp, this.few)) imp.hp = fullHealth(kindOf(imp), imp, true); }
+  private suit(imp: Imp) {
+    if (ease(imp, this.few)) imp.hp = fullHealth(kindOf(imp), imp, true);
+    const says = this.camp.people.toLowerCase();
+    fitTo(imp, this.camp.eases || says.startsWith('one') ? 'small' : says.startsWith('two') ? 'camp' : this.camp.fewer ? 'fewer' : 'large', this.people);
+  }
+  /** How many people it is made for now (kinds/for-few.ts). It stays so for as long as anybody fights here, also for those who come later. */
+  private people: number;
   /** One that fell gets up again there and goes for the closest person. lasts: with that part of its health. It gives nothing more. */
   again(squad: Squad, kind: ImpKind, tier: TierId, at: Spot, lasts: number): Imp | null {
     if (this.bare || this.done) return null;
@@ -383,7 +415,8 @@ export class Stage {
   readonly chests = new Map<number, { gives: Items | undefined; shut: (() => string | null) | undefined; opened: (() => void) | undefined }>();
   /** A chest is open now. What it gave, it gives once a night. */
   openedOne(id: number) { const nth = [...this.chests.keys()].indexOf(id), chest = this.chests.get(id)!; if (chest.gives) { this.give(chest.gives); chest.gives = undefined; this.beaten.chests.add(nth); this.remember(); } chest.opened?.(); }
-  give(items: Items, rare = false) {
+  give(items: Items, rare = false, xp = 0) {
+    this.owe(items, xp, rare);
     for (const p of this.here) {
       const find = rare ? luckyFind(this.adventure, p) : null, all = { ...items, ...(find && { [find]: 1 }) };
       this.adventure.give(p, all);
@@ -396,13 +429,14 @@ export class Stage {
   finish(says = 'Camp cleared. It is full again tomorrow night.') {
     if (this.done) return;
     this.done = true; this.says = says; this.remember();
-    const people = this.here.length, share = 1 + FRIENDS.more * Math.min(FRIENDS.most, Math.max(0, people - 1));
+    const people = this.here.length + this.missing.length, share = 1 + FRIENDS.more * Math.min(FRIENDS.most, Math.max(0, people - 1));
     const all: Partial<Record<ItemId, number>> = Object.fromEntries(Object.entries(this.camp.gives).map(([item, many]) => [item, Math.ceil(many * share)]));
     if (people > 1) this.says = `Cleared by ${NUMBERS[people] ?? 'many'} of you, so everyone gets more. It is full again tomorrow night.`;
     if (this.leads) this.says += ` ${this.leads}`;
     for (const [item, many] of Object.entries(this.extra) as [ItemId, number][]) all[item] = (all[item] ?? 0) + many;
-    this.give(all, this.camp.rare ?? people >= FRIENDS.rare);
-    for (const p of this.here) gainXp(this.adventure, p, this.camp.xp ?? CLEARED[this.camp.level], 'fight');
+    const xp = this.camp.xp ?? CLEARED[this.camp.level];
+    this.give(all, this.camp.rare ?? people >= FRIENDS.rare, xp);
+    for (const p of this.here) gainXp(this.adventure, p, xp, 'fight');
   }
 
   /** Whether the chest that ends the camp can be opened, whether it couldn't at some time, and when that was. */
@@ -427,12 +461,14 @@ export class Stage {
     this.read.set(player.id, this.says); this.adventure.say(player, says);
   }
   /** Whoever comes alone to a camp for several people reads so first, since a single Elite there can knock them out in seconds. */
-  private get warning(): string { const people = this.camp.people.split(',')[0]!.toLowerCase(); return this.here.length > 1 || this.camp.people.toLowerCase().includes('one') ? '' : ` This camp is meant for ${people} people.`; }
+  private get warning(): string { const people = this.camp.people.split(',')[0]!.toLowerCase(); if (this.here.length > 1 || this.camp.people.toLowerCase().includes('one')) return ''; return this.people === 1 ? ' Alone this is a hard fight, so come well prepared.' : ` This camp is meant for ${people} people.`; }
 
   step() {
     const { adventure } = this;
     this.renew(); this.greet();
     for (const p of this.here) if (!this.read.has(p.id)) this.hear(p);
+    const people = peopleIn(adventure);
+    if (people !== this.people && !this.foesHere.some(imp => imp.target !== null)) this.people = people;
     for (const imp of this.foesHere) if (imp.target === null && imp.hp === fullHealth(kindOf(imp), imp, true)) this.suit(imp);
     if (this.done) { this.tell(); return; }
     this.squads.slice(0, this.first).forEach((squad, n) => { if (squad.foes.length && !squad.left && !this.noted.has(n)) { this.noted.add(n); this.beaten.squads.add(n); this.remember(); } });

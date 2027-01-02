@@ -73,6 +73,7 @@ const GROUPS: { readonly [name: string]: { places: readonly Place[]; skill: Skil
   good: { places: [sword, tank, healer, archer], skill: 'good' }, average: { places: [sword, tank, healer, archer], skill: 'average' },
   three: { places: [sword, tank, healer], skill: 'good' }, threeaverage: { places: [sword, tank, healer], skill: 'average' }, pair: { places: [sword, sword], skill: 'good' },
   nohealer: { places: [sword, tank, sword, archer], skill: 'good' }, notank: { places: [sword, sword, healer, archer], skill: 'good' },
+  eight: { places: [sword, ...placesFor({ ...FIRST_GROUP, size: 8 })], skill: 'good' }, fourteen: { places: [sword, ...placesFor({ ...FIRST_GROUP, size: 14 })], skill: 'good' }, fourteenaverage: { places: [sword, ...placesFor({ ...FIRST_GROUP, size: 14 })], skill: 'average' },
   one: { places: [tank], skill: 'good' }, onesword: { places: [sword], skill: 'good' }, oneaverage: { places: [tank], skill: 'average' }, two: { places: [sword, healer], skill: 'good' }, tankheal: { places: [tank, healer], skill: 'good' }, tanksword: { places: [tank, sword], skill: 'good' }, twoaverage: { places: [sword, healer], skill: 'average' }, three: { places: [sword, tank, healer], skill: 'good' }, swords: { places: [sword, sword], skill: 'good' },
 };
 type Foes = readonly (readonly [ImpKind, number])[];

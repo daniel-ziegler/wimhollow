@@ -5,9 +5,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { doorwayClear, planFor } from '../src/rules/features/building-plan';
 import { isOn, offFlight, onFlight, sizeOf } from '../src/rules/flights';
-import { floorParts, withBelow } from '../src/rules/floor-parts';
+import { floorParts, shownOf, withBelow } from '../src/rules/floor-parts';
+import { lineOf, straighten } from '../src/rules/floor-lines';
 import { Land } from '../src/rules/land';
-import { placeOf } from '../src/rules/spots';
+import { floorAt, placeOf } from '../src/rules/spots';
+import { formOf, isAcross } from '../src/rules/wall-forms';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
 import type { Thing, ThingKind } from '../src/rules/things';
@@ -135,6 +137,19 @@ describe('raised floors, windows and styles', () => {
     expect(goes(21.5, 21.5, 0, 1).z).toBeGreaterThan(24.5);
     expect(goes(21.5, 21.5, 1, 0).x).toBeLessThan(23.1);
   });
+  it('swap a whole roof at once, whichever way it is turned in hand, and give back all that it was made of', () => {
+    const ann = join('Ann', 9), { x, z } = ann.me, at = { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }, roofs = () => [...room['world'].land.ofKind('roof')];
+    for (let i = 0; i < 20; i++) ann.say({ t: 'ask', feature: 'testing', ask: { give: 'stone' } });
+    const before = ann.bag();
+    for (const dx of [0, 1, 2]) ann.ask({ build: 'roof', x: at.x + dx, z: at.z, style: 'oak' });
+    ann.ask({ build: 'roof', x: at.x, z: at.z, style: 'oak', cut: 'chimney', on: 0 });
+    expect(roofs()).toHaveLength(3);
+    ann.ask({ build: 'roof', over: roofs()[2]!.id, style: 'clay', turn: 1 });
+    expect(roofs().map(t => `${t.state.style} ${t.state.turn} ${t.state.cut ?? ''}`).sort()).toEqual(['clay 0 ', 'clay 0 ', 'clay 0 chimney']);
+    for (let i = 0; i < 4; i++) for (const t of roofs()) ann.ask({ take: t.id });
+    expect(roofs()).toHaveLength(0);
+    expect(ann.bag()).toEqual(before);
+  });
   it('give back exactly what they took, also in place of another piece', () => {
     const ada = join('Ada', 5), [spot] = freeTiles(ada);
     ada.ask({ build: 'wall', ...spot!.edge, style: 'leaf' });
@@ -180,6 +195,27 @@ describe('an upper story', () => {
     // An enemy has no story, and stays below.
     const imp = { ...at(-1.5), facing: 0 }; for (let i = 0; i < 60; i++) land.walk(imp, { dx: at(1).x - at(0).x, dz: at(1).z - at(0).z }); expect('story' in imp).toBe(false);
   });
+  it.each([0, 1, 2, 3].flatMap(turn => [[turn, 0], [turn, 1]] as const))('goes on all around slanting stairs, also where they lie half a tile off from its floor, turn %i, line %i', (turn, line) => {
+    const land = field(), stairs: Thing = { id: 1, kind: 'stairs', x: 20.5, z: 20.5, state: { turn, form: 1, tall: true } }, { long, wide } = sizeOf(stairs), at = (u: number, v = 0) => offFlight(stairs, u, v), up = land.on(1);
+    let id = 2;
+    land.putThing(stairs);
+    const tiles = [...Array(13 * 13).keys()].map(i => ({ x: 14 + (i % 13), z: 14 + Math.floor(i / 13) })).filter(({ x, z }) => (x + z) % 2 === line);
+    for (const { x, z } of tiles) land.putThing({ id: id++, kind: 'floor', x, z, state: { form: 1 } });
+    // As people lay them: one after another, wherever there is room.
+    for (let more = true; more;) { more = false; for (const { x, z } of tiles) if (planFor(up, [], 'floor', x, z, 1)) { land.putThing({ id: id++, kind: 'floor', x, z, state: { form: 1, story: 1 } }); more = true; } }
+    const half = wide / 2;
+    for (const [u, v] of [[long + 0.4, 0], [long + 0.4, half], [long - 0.4, half + 0.4], [long - 0.4, -half - 0.4], [1, half + 0.4], [1, -half - 0.4], [-0.5, 0]] as const) expect(up.canWalk(at(u, v).x, at(u, v).z), `${u}, ${v}`).toBe(true);
+    const goes = (body: { x: number; z: number; facing: number; story: number }, to: { x: number; z: number }) => { for (let i = 0; i < 90 && Math.hypot(to.x - body.x, to.z - body.z) > 0.1; i++) { const far = Math.hypot(to.x - body.x, to.z - body.z); land.stride(body, { dx: (to.x - body.x) / far, dz: (to.z - body.z) / far }); } return body; };
+    // Up, off the landing to either side, all the way around the opening, and nobody falls in.
+    for (const side of [1, -1]) {
+      const body = { ...at(-1), facing: 0, story: 0 };
+      for (const [u, v] of [[long - 0.4, 0], [long - 0.4, side * (half + 0.5)], [-0.6, side * (half + 0.5)], [-0.6, 0]] as const) { goes(body, at(u, v)); expect(body.story).toBe(1); expect(Math.hypot(body.x - at(u, v).x, body.z - at(u, v).z), `${u}, ${v}`).toBeLessThan(0.15); }
+      goes(body, at(1.5)); expect(body.story).toBe(1); expect(isOn(stairs, body)).toBe(false);
+    }
+    // What lies over the steps isn't drawn: two whole tiles of it, in quarters or as tiles that are left out.
+    const shown = shownOf(withBelow(land.things.values())), over = [...up.ofKind('floor')].filter(t => t.state.story === 1), gone = over.reduce((n, t) => n + [...(shown.get(t.id) ?? '')].filter(d => d === '0').length, 0);
+    expect(gone).toBe(over.some(t => shown.has(t.id)) ? 16 : 0);
+  });
   it('has floors to the edge of the house below and never past it, whatever stands on them', () => {
     // A room of 4 by 4 with a slanting corner, open at one side, and a slanting wall in the middle of the story above.
     const things: Thing[] = [], add = (kind: ThingKind, x: number, z: number, state: Thing['state'] = {}) => { const t = { id: things.length + 1, kind, x, z, state }; things.push(t); return t; };
@@ -191,6 +227,37 @@ describe('an upper story', () => {
     for (const [x, z] of [[24.5, 21.5], [19.5, 21.5], [21.5, 19.5]] as const) expect(planFor(land.on(1), [], 'floor', x, z), `${x}, ${z}`).toBeNull();
     expect(planFor(land.on(1), [], 'floor', 21.5, 21.5, 0, 0, { style: 'oak', pane: false, up: false, gable: false, cut: '' })).not.toBeNull();
     expect([land.on(1).canWalk(23.3, 23.3), land.on(1).canWalk(23.8, 23.8), land.on(1).canWalk(21.1, 22.8)]).toEqual([true, false, true]);
+  });
+  it('ends at round walls below, also where a whole tile lies across one', () => {
+    // A turned house whose four corners are small curves of 45 degrees, with straight floors on three stories. Without its first wall it isn't closed yet.
+    const walls = [[3.5, -2.5, 4, 2], [0.5, 0.5, 4, 3], [1.5, -0.5, 1, 0], [2.5, -1.5, 1, 0], [4.5, -1.5, 1, 1], [5.5, -0.5, 1, 1], [6.5, 0.5, 4, 1], [5.5, 1.5, 1, 0], [4.5, 2.5, 1, 0], [3.5, 3.5, 4, 0], [2.5, 2.5, 1, 1], [1.5, 1.5, 1, 1]] as const;
+    for (const open of [0, 1]) {
+      const things: Thing[] = [], add = (kind: ThingKind, x: number, z: number, state: Thing['state']) => things.push({ id: things.length + 1, kind, x: x + 20, z: z + 20, state });
+      for (const story of [0, 1, 2]) {
+        if (story < 2) for (const [x, z, form, turn] of walls.slice(open)) add('wall', x, z, { form, turn, ...(story && { story }) });
+        for (let x = 0.5; x < 7; x++) for (let z = -2.5; z < 4; z++) if (Math.abs(x - 3.5) + Math.abs(z - 0.5) < 3.1) add('floor', x, z, story ? { story } : {});
+      }
+      const parts = floorParts(withBelow(things)).filter(p => p.wall.state.story || !open);
+      expect(parts).toHaveLength((12 - open) * (open ? 2 : 3));
+      // Each fills the side where the middle of the house is.
+      for (const { wall, across, x, z } of parts) expect(across, `${x}, ${z}`).toBe(formOf(wall.state) === 1 && isAcross(wall, { x: 23.5, z: 20.5 }));
+    }
+  });
+  it('lays turned floors that are half a tile off in line, so that all stays covered and nobody gains by it', () => {
+    join('Ada', 5);
+    const adventure = room['adventure']!, me = [...adventure.players.values()][0]!, { land } = adventure, state = { form: 1, turn: 0 };
+    // Two by two in one line, and two in the other that lie over their edge.
+    const around = [...Array(900).keys()].map(i => ({ x: Math.round(me.x) + (i % 30) - 15, z: Math.round(me.z) + Math.floor(i / 30) - 15 })), cells = [[0, 0], [1, 1], [1, -1], [2, 0], [3, 0], [4, 1]] as const;
+    const at = around.find(({ x, z }) => [-1, 0, 1, 2, 3, 4, 5].every(dx => [-2, -1, 0, 1, 2].every(dz => planFor(land, [], 'floor', x + dx, z + dz, 1))))!;
+    for (const [x, z] of cells) adventure.add('floor', at.x + x, at.z + z, state);
+    const spots = [...Array(400).keys()].map(i => ({ x: at.x - 2 + (i % 20) * 0.4 + 0.01, z: at.z - 3 + Math.floor(i / 20) * 0.3 + 0.02 })).filter(p => floorAt(land, p));
+    straighten(adventure);
+    const floors = adventure.thingsOf('floor');
+    expect(new Set(floors.map(lineOf)).size).toBe(1);
+    expect(spots.filter(p => !floorAt(land, p))).toEqual([]);
+    expect(floors.filter(f => !f.state.spare).length).toBeLessThanOrEqual(cells.length);
+    const ids = floors.map(f => f.id); straighten(adventure);
+    expect(adventure.thingsOf('floor').map(f => f.id)).toEqual(ids);
   });
   it('is built by whoever stands on it, and stays while someone is up there', () => {
     const ada = join('Ada', 12), adventure = room['adventure']!, player = [...adventure.players.values()][0]!;

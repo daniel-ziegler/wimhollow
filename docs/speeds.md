@@ -29,6 +29,10 @@ Pictures larger than about 1000 points across hold up the game when they are sen
 
 The report of F2 also says how long each part of opening the page took on that device, as in "Waking the creatures 1.8 s" (`openedIn` in `client/ui/loading.ts`). A cloud session has no graphics chip, so only a real device can say which part is slow.
 
+**The team's own pages send theirs too**, also those that play in the browser alone (`/?test=…`, `/?stage=…`, `/?alone`), where `team` stands in place of a name and the page in place of the world. `dev` has no family code, so its server takes reports from its own pages only, and only a key reads them: `SPEEDS_AT` is then the address of `dev`. Test pages at the prototype's address send theirs to the prototype. A browser that a script drives sends nothing, and neither do the alpha and the live game's test pages.
+
+The first report of each page has `opened`: how long each part of opening it took there.
+
 Each address has its own: the prototype's say nothing about the live game. Never commit them, because this repository is public, and they have people's names in them.
 
 ## Fetching them with a key
@@ -44,7 +48,7 @@ To end a key, take its fingerprint out again.
 
 ## One computer: `/?speedtest`
 
-Send this link to anyone whose computer should be tried. It says WELL, PLAYABLE or TOO SLOW (`verdictOf` in `client/ui/speed-check.ts`), from the slowest place and from how many pictures a minute took over 100 ms. It plays as the game really runs there: the picture quality goes down by itself, and `picture 3 of 4` says how far. The seconds until it was ready include the download. The first picture at each place doesn't count, because it jumps there and all land grows at once. Nothing is sent: people copy the result and pass it on.
+Send this link to anyone whose computer should be tried. It says WELL, PLAYABLE or TOO SLOW (`verdictOf` in `client/ui/speed-check.ts`), from the slowest place and from how many pictures a minute took over 100 ms. It plays as the game really runs there: the picture quality goes down by itself, and `picture 76% sharp` says how far. The seconds until it was ready include the download. The first picture at each place doesn't count, because it jumps there and all land grows at once. Nothing is sent: people copy the result and pass it on.
 
 It ends with two fights, first alone and then with three friends, which is as many as the alpha has in one world. Everyone wears a full patchwork, each another one. `/?speedtest=friends` has only those two and takes less than a minute after loading. The friends are played by the rules in the same page, so it costs a little more there than with real friends, whose rules run on the server.
 
@@ -53,6 +57,12 @@ To find out *why* a place is slow, use the other test, `/?alone&dev&speed-test`.
 ## Friends on an uneven connection
 
 `client/behind.ts` shows friends and enemies a little later where news comes unevenly, up to 0.25 and 0.12 seconds more than usual, and goes back by itself. In a simulated busy wifi friends stood still in 13% of all pictures before and in 1% with it, and in a slow one far away in 23% and 3%. To try it with other delays, change those in `tests/lag.test.ts`.
+
+## Noticing what grows: `npm run grown`
+
+GitHub runs it after each merge, also on `dev`. It counts what people download, what is drawn in a large house, at the mushroom cook and in the Pandragon's Pantry, how many functions the game calls for each picture in those three places, and how much each of eight people gets and sends. It times nothing, so a slow computer changes nothing, and it fails only when something is half as much again as it was. It then says what grew and by how much. If that is worth it, write the new number into `WAS` in `scripts/grown.mjs`. Here it needs `npm run build` first, and about three minutes.
+
+Long stops: in a cloud browser, gaps between pictures and `longtask` entries both blame whatever runs in the background there. Time the page's own callbacks instead.
 
 ## Finding what holds a picture up: `npm run hitches`
 
@@ -63,11 +73,20 @@ npx vite build --minify false --outDir /tmp/readable --emptyOutDir
 npm run hitches -- --dir /tmp/readable forest windows
 ```
 
-`PLAYS` in `scripts/hitches.mjs` has all names. `--slow 4` slows the processor down to a quarter, `--show 8` lists more pictures, `--more '&explore'` adds to the address, and `--gpu` draws for real, on a computer with a graphics card. A browser without a screen stops at 60 pictures a second. `--free` takes that limit away, and `--whole` lists what a usual picture costs, by function. `still` is an almost empty meadow, for what the computer reaches at most. Without it nothing is drawn, so the numbers say nothing about the chip. Run at most two at once on four processors, and compare only runs made in the same way.
+`PLAYS` in `scripts/hitches.mjs` has all names. `--slow 4` slows the processor down to a quarter, `--show 8` lists more pictures, `--more '&explore'` adds to the address, and `--gpu` draws for real, on a computer with a graphics card. A browser without a screen stops at 60 pictures a second. `--free` takes that limit away, and `--whole` lists what a usual picture costs, by function. `--lines` lists the single lines of code that took the most. `still` is an almost empty meadow, for what the computer reaches at most. Without it nothing is drawn, so the numbers say nothing about the chip. Run at most two at once on four processors, and compare only runs made in the same way.
 
 ## How it works
 
 - `client/speed-watch.ts` counts pictures by how long they took, in all and for each square of 16 tiles, and keeps the 6 slowest of each minute. Counting takes far less than a tenth of a millisecond a picture. The graphics chip is timed for one second in fifteen, where the browser allows it. After any error it stops until the page is loaded again.
-- Loading, a hidden page, an open bag, the screen for your look and breaks over 10 seconds don't count. `/?alone` and pages made for trying send nothing.
+- Loading, a hidden page, an open bag, the screen for your look and breaks over 10 seconds don't count. Pages made with `npm run try` send nothing.
 - A picture's time is only known when the next one begins, so its place, code time and everything else are remembered from the picture before.
 - `SpeedHost` keeps the reports in a Durable Object of its own (`server/speed-save.ts`), away from every world, so a reset doesn't touch them. Above 8 million letters, well over a hundred hours of play, the oldest go.
+
+## Which graphics chip the game gets
+
+Every canvas in 3D asks for the strong chip (`STRONG` in `client/speed.ts`). Give it to any new one too. What browsers make of it, looked up on 2 January 2027:
+
+- **Macs with two chips:** Chrome changes over by itself, and treats a canvas that doesn't ask as one for the weak chip. Changing over can take the picture away for a moment.
+- **Windows:** Chrome, Edge and Firefox ignore it and take the chip that Windows gives the browser, which on a laptop is mostly the weak one. Only the person can change that, in Windows' graphics settings.
+
+So `client/ui/chip-tip.ts` shows people on Windows a card once, when the game runs on a built-in chip and had to draw less sharply or lost its picture, and anyone whose browser draws without a chip. The menu keeps the guide. `/?alone&chip=built-in` and `&chip=software` show both. Firefox only names an old chip that is alike: "Radeon R9 200 Series" can be a built-in or a separate one, so nobody is told anything there.

@@ -4,7 +4,7 @@
 import { Cuts, enclosed } from './enclosed';
 import { thingInfo, type Thing } from './things';
 import { lifts } from './house';
-import { storyOf } from './flights';
+import { isFlight, isOn, storyOf } from './flights';
 import { isTurned } from './spots';
 import { CURVE, DIAGONAL, formOf, isAcross, isAslant, isLarge, pathOf, tilesThrough, type Form } from './wall-forms';
 
@@ -48,14 +48,20 @@ const quartersOf = (floor: Thing) => cornersOf(floor).flatMap(({ x, z }, i) => E
 /** A room bigger than this many tiles counts as open ground. */
 const LARGEST = 900;
 /**
- * The turned floors that don't show as a whole, with a digit for each of their eighths. Two things take some away:
- * - Another turned floor that was there before and reaches under it.
- * - Walls through its middle. Then only those sides show that are in a room or go on in a whole floor, so none sticks out behind a wall, whichever came first.
+ * The turned floors that don't show as a whole, with a digit for each of their eighths: 1 where it shows. Three things take some away:
+ * - Another turned floor that was there before and reaches under it: 2.
+ * - Stairs that come up through it: 0.
+ * - Walls through its middle: 0. Then only those sides show that are in a room or go on in a whole floor, so none sticks out behind a wall, whichever came first.
  */
 export function shownOf(things: Iterable<Thing>): Map<number, string> {
   const stories: Thing[][] = [[]], found = new Map<number, string>();
-  for (const t of things) (stories[storyOf(t)] ??= []).push(t);
+  const flights: Thing[] = [];
+  for (const t of things) { (stories[storyOf(t)] ??= []).push(t); if (isFlight(t)) flights.push(t); }
   for (const story of stories) if (story) shownOn(story, found);
+  for (const stairs of flights) for (const f of stories[storyOf(stairs) + 1] ?? []) if (f.kind === 'floor' && isTurned(f) && Math.hypot(f.x - stairs.x, f.z - stairs.z) < 4) {
+    const was = found.get(f.id) ?? WHOLE, digits = quartersOf(f).map(({ x, z, side }, i) => { const [dx, dz] = SIDES[side]!; return isOn(stairs, { x: x + 0.5 + dx / 3, z: z + 0.5 + dz / 3 }) ? '0' : was[i]!; }).join('');
+    if (digits !== was) found.set(f.id, digits);
+  }
   return found;
 }
 function shownOn(things: readonly Thing[], found: Map<number, string>) {
@@ -104,7 +110,7 @@ function shownOn(things: readonly Thing[], found: Map<number, string>) {
     const all = quartersOf(f), groupsOf = isParted.has(f) ? all.map(q => (curved.has(name(q.x, q.z)) ? null : groupOf(q))) : null;
     const any = groupsOf?.some(g => g?.stays), most = groupsOf ? Math.max(...groupsOf.map(g => g?.size ?? 0)) : 0;
     // Walls that close in nothing yet: the side with more floor stays.
-    const digits = all.map((q, i) => { const group = groupsOf?.[i]; return owner.get(q.key) === f && (!group || (any ? group.stays : group.size === most)) ? 1 : 0; }).join('');
+    const digits = all.map((q, i) => { const group = groupsOf?.[i]; return group && !(any ? group.stays : group.size === most) ? 0 : owner.get(q.key) === f ? 1 : 2; }).join('');
     if (digits !== WHOLE) found.set(f.id, digits);
   }
 }
@@ -113,7 +119,35 @@ function shownOn(things: readonly Thing[], found: Map<number, string>) {
 export function floorParts(things: Iterable<Thing>): FloorPart[] {
   const stories: Thing[][] = [[]];
   for (const t of things) (stories[storyOf(t)] ??= []).push(t);
-  return stories.flatMap(partsOn);
+  return stories.flatMap((story, level) => inRooms(story, partsOn(story), !level));
+}
+/** Of those parts, the ones in rooms: where only one side of a wall is closed in, nothing shows on the other, whatever lies in that tile. On the ground it shows if a floor goes on there, such as a terrace. Upstairs `things` has the walls below, see withBelow(). */
+function inRooms(things: readonly Thing[], parts: FloorPart[], ground: boolean): FloorPart[] {
+  if (!parts.length) return parts;
+  const walls = things.filter(t => thingInfo(t.kind).grid === 'edge'), cuts = new Cuts(walls.filter(t => formOf(t.state))), edges = new Set(walls.filter(t => !formOf(t.state)).map(t => name(t.x, t.z))), known = new Map<string, boolean>();
+  const isIn = ({ x, z, wall }: FloorPart, across: boolean): boolean => {
+    const key = `${x},${z}${across ? '+' : '-'}`, there = known.get(key);
+    if (there !== undefined) return there;
+    // A spot of that side, just inside the edge of the tile.
+    const at = WAYS.flatMap(([dx, dz]) => ALONG.map(s => (dx ? { x: x + 0.5 + dx * 0.49, z: z + s } : { x: x + s, z: z + 0.5 + dz * 0.49 }))).find(spot => isAcross(wall, spot) === across), room = at ? enclosed(at, cuts, LARGEST, (ex, ez) => edges.has(name(ex, ez)), () => true) : null;
+    known.set(key, room !== null);
+    for (const part of room?.parts ?? []) known.set(part, true);
+    return room !== null;
+  };
+  const floors = new Set(things.filter(t => t.kind === 'floor' && !isTurned(t)).map(t => name(Math.floor(t.x), Math.floor(t.z))));
+  const goesOn = ({ x, z, wall, across }: FloorPart) => WAYS.some(([dx, dz]) => floors.has(name(x + dx, z + dz)) && !cuts.on(x + dx, z + dz) && !edges.has(name(x + 0.5 + dx / 2, z + 0.5 + dz / 2)) && ALONG.some(s => isAcross(wall, dx ? { x: x + 0.5 + dx / 2, z: z + s } : { x: x + s, z: z + 0.5 + dz / 2 }) === across));
+  const shown = (part: FloorPart) => {
+    const other = { ...part, across: !part.across };
+    if (isIn(part, part.across)) return true;
+    if (isIn(part, other.across)) return ground && goesOn(part);
+    // Walls that close in nothing yet: upstairs the side with more floor stays.
+    return ground || goesOn(part) || !goesOn(other);
+  };
+  const shows = new Map<string, FloorPart>(), add = (part: FloorPart) => { const key = `${part.x},${part.z},${part.across}`; if (!shows.has(key)) shows.set(key, part); }, outside: FloorPart[] = [];
+  for (const part of parts) if (shown(part)) add(part); else outside.push(part);
+  // A floor of that tile itself fills the side that is in the room instead.
+  for (const part of outside) if (part.from && !isTurned(part.from) && Math.floor(part.from.x) === part.x && Math.floor(part.from.z) === part.z) add({ ...part, across: !part.across });
+  return [...shows.values()];
 }
 function partsOn(things: readonly Thing[]): FloorPart[] {
   const floors = new Map<string, Thing>(), edges = new Set<string>(), bent: Thing[] = [], turned: Thing[] = [];

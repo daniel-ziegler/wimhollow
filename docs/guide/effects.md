@@ -94,7 +94,15 @@ What other people do shows at `others.strength` of what you do: 0.3 while you ar
 
 **Shaking** (`client/shaking.ts`): friends' blows never shake the picture. What a boss does shakes it in full from 0.3 on and far less below, and a small shake never cuts off a bigger one. Your own blows shake it less when they come one after another, and a heavy one stands out again. `&shake=before` shows it as it was.
 
-**Big bosses** (`BIG_BOSS` in `client/legible.ts`, `&big=before` for how it was): a boss fills so much of the screen that your own hits must not keep it white either, or nobody sees its next move. Your outline shows through it, and the pulses of a friend's healing beam cover you less than they would cover others. The Pandragon is so tall that it hides you all the time, so it opens softly around you while you are behind it, and the rest of it stays solid (`fading` in `view/fused.ts`). All of it see-through looked like a ghost.
+**Big bosses** (`BIG_BOSS` in `client/legible.ts`, `&big=before` for how it was): a boss fills so much of the screen that your own hits must not keep it white either, or nobody sees its next move. So the white flash of your hits is nearly as bright as before but gone after about half the time (`snap`). A paler flash of full length cost the punch: in a blind comparison the hits felt weaker. Single numbers can be compared with `&bigs=first.0.6,snap.1`. Your outline shows through it, and the pulses of a friend's healing beam cover you less than they would cover others. The Pandragon is so tall that it hides you all the time, so it opens softly around you while you are behind it, and the rest of it stays solid (`fading` in `view/fused.ts`, which also gets the paint of the flash, or the see-through body is drawn over it). All of it see-through looked like a ghost.
+
+**You in a heap** (`YOU` in `client/legible.ts`, `&you=before`): your outline and the ring at your feet show through every creature and person in front of you. `inkShape` marks your whole shape in the stencil (`SHAPE`), so the line stays off yourself. What heals you is light in the same place as you, so a friend's beam ends before your body and leaves little light around it, and so does the light of Life on your own weapon. Put nothing bright and wide on a person who is being healed in a fight. The harp's notes in front of you are faint in a fight for the same reason (`YOU.notes`), and those behind you are as bright as ever. While you fight behind a camp's gate, its beam and sign open (`GATE` in `view/through-walls.ts`), because they hung in front of the enemies there. The light around Brightbeard and on his skin is weaker while he fights (`aura` and `gleam` in `BIG_BOSS`), and on a narrow screen the list of goals is nearly see-through in a fight.
+- **You behind Brightbeard:** his hair of light has no depth, so your usual line didn't show through it. `overs` in `client/view/people.ts` draws a dark one over him while you are behind him. Paint for joined figures is a copy, so whatever is set on the paint later has to be set on the copy too.
+- **Flames on the ground you stand in:** the Wartlock's burning ground is as tall as you and hid you just when it hurt. `YOU.flames` is how high its flames still are right in front of you (`keeps` in `client/view/fire.ts`).
+- **Healing that does nothing shows no number**, also when a friend heals you at full health.
+- **Light around flames near a boss:** several people's flames added up to a white sheet over him. `BIG_BOSS.shine` in `client/legible.ts` is the most that light may add up to while a boss fights. The flames themselves stay as bright.
+
+**Bars in a crowd** (`BARS`, `&bars=before`): from six health bars on, an enemy that nobody has hurt shows none, only the sign that it is after you, and the red glow around the others is fainter. The red “!” has a pale edge, because it stands among red bars.
 
 ## What shows on an enemy
 
@@ -106,7 +114,7 @@ Almost nothing. With four people and their elements, enemies were covered in eff
 | Pieces that fly off | Only from your own blows, and half as many |
 | Health, warnings of attacks, who it is after, your own mark, the healer's signs | Stay |
 | A stun | One sign for all of them, the small stars. Lightning had its own before |
-| Signs of elements over the head | One at most: the fullest element that your own weapon is made of, for three seconds after your hit |
+| Signs of elements over the head | One at most: the fullest element that anything of yours puts there (weapon, boots, a patch), for three seconds after your hit |
 | Elements on the body | Only that same one, only once it is full, and half as much |
 | The burst of full Lightning, the light of Radiance, a Finisher that uses stacks, the shadow's blow, and a clone's at a third of its size | Only your own, and smaller. Radiance lights up around one enemy of a crowd |
 | Health that an element gives back | One strand, and from friends only if it comes to you |
@@ -115,3 +123,7 @@ Almost nothing. With four people and their elements, enemies were covered in eff
 **A stunned boss** shows it with its whole body, in `view/features/boss-stunned.ts`, the same for all of them. `slump(age, lasts)` says how far it sags, how it breathes and when it gets up, and each figure puts that into its own pose (`act === 'stunned'`). The only thing drawn on top is `DazedStars`, four little stars that go around over its head: Tobias didn't like particles coming off the boss. A new boss needs that pose and a `crown` in its figure, which says where its head is and how wide the circle goes. `/?test=boss-stunned` shows them all.
 
 Plants still catch the light of a burning enemy beside them, because that happens in the world and not on the enemy.
+- **With many healers** whoever they help must still be seen: what friends give within 0.45 seconds adds up in one green number, a friend's change of song shows its sign without the name, and from four friends on only those who are hurt have a health bar. `npm run crowds -- beams` films it.
+- **A "!" that stays on says nothing.** A Whirligill has one until it is at full speed, and after that only while it is close to you (`SPINS` in `client/view/features/combat.ts`).
+- **Only you have a bright ring at your feet in a fight.** The clones of the Midnight Seamantis had one too, and people took them for themselves at night. They have their red edge instead.
+- **What several friends do at once is one message.** A short message replaces the last one, so of seven friends who follow a horn only one name was ever read (`coming` in `client/ui/features/rally.ts`).

@@ -18,7 +18,7 @@ import { BURST, DART, HEM, LARGE, MANTIS, Seamantis, USUAL, WEAVE, type Big, typ
 
 /** health: alone, for the whole fight. hastes: how much faster than usual she lives in each stage. hurts: how many times as much her blows cost. wider: how much further her sweeps reach.
  * on: only in the combat lab for now. from: the stage that the next fight begins with, for the buttons there. */
-export const LAST = { on: false, from: 1, health: 16000, /** How much she takes until she is stunned, for each person. */ stagger: 300, /** What fills a part of her stun bar, however long it is, fills only so much of that: lightning alone kept her stunned a third of the fight, because her stuns last longer than those of the other late bosses. */ sparks: 0.5, hastes: [1.2, 1.3, 1.4], hurts: 4.3, /** How much of that in each stage: people who dodge less well get further into the fight, and the end stays dangerous. */ harder: [0.75, 0.8, 1.05], /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.27, two: 0.28, three: 0.73, /** Two of whom one has a shield: if the other one heals, and if not. */ both: 0.8, held: 0.32, /** The same for her health. */ thin: { alone: 1.1, two: 1.2, three: 1.6 }, wider: 1.15, size: 1.25, /** In stage 3 she runs after people and swings, with nothing on the ground, after every so many attacks and for so many seconds. */ between: 2, runs: 1.6 };
+export const LAST = { on: false, from: 1, health: 16000, /** How much she takes until she is stunned, for each person. */ stagger: 300, /** What fills a part of her stun bar, however long it is, fills only so much of that: lightning alone kept her stunned a third of the fight, because her stuns last longer than those of the other late bosses. */ sparks: 0.5, hastes: [1.2, 1.3, 1.4], /** What her swing does, before `hurts`. */ swings: 32, hurts: 4.3, /** How much of that in each stage: people who dodge less well get further into the fight, and the end stays dangerous. */ harder: [0.75, 0.8, 1.05], /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.27, two: 0.28, three: 0.73, /** Two of whom one has a shield: if the other one heals, and if not. */ both: 0.8, held: 0.32, /** The same for her health. */ thin: { alone: 1.1, two: 1.2, three: 1.6 }, wider: 1.15, size: 1.25, /** In stage 3 she runs after people and swings, with nothing on the ground, after every so many attacks and for so many seconds. */ between: 2, runs: 1.6 };
 /** Below these parts of her health the second and the third stage begin. A stage never ends by her getting health back. */
 export const STAGES = [1, 2 / 3, 1 / 3] as const;
 /** What shows that a stage begins: she draws all shadow to her, and at `bursts` it breaks out of her. Nothing hurts her meanwhile, and she hurts nobody. In seconds. */
@@ -84,6 +84,8 @@ export class LastSeamantis extends Seamantis {
   /** Whoever hasn't had their own fight with the Seamantis yet isn't part of this one. */
   protected override counts(p: Player) { return !isOnOwn(this.adventure, p); }
   protected override canWake(p: Player) { return this.counts(p); }
+  /** Tonight she is there for everyone. */
+  protected override thereFor() { return true; }
   protected override gifts(p: Player) { return this.giftsOf(p); }
   stage = 1;
   /** Whether her shadow repeats what she does now, and the spot around which it stands across from her then, if it does. */
@@ -119,6 +121,8 @@ export class LastSeamantis extends Seamantis {
   private few({ alone, two, three }: { alone: number; two: number; three: number }) { return this.crowd >= 4 ? 1 : this.crowd === 3 ? three : this.crowd === 2 ? two : alone; }
   override get full() { return Math.round(super.full * this.few(LAST.thin)); }
   protected override get chases() { return super.chases && this.stage < 3; }
+  /** The usual Seamantis swings more softly, because she is the first boss. */
+  override get swingHurts() { return LAST.swings; }
   protected override done(spent?: number) { if (spent !== 0 && this.runs()) return; super.done(spent); if (this.stage === 3) this.rest *= 0.25; }
   protected override rested() { if (this.runs()) return; super.rested(); if (this.stage === 3) this.rest = steps(0.1); }
   /** In stage 3 there is no long chase, only a few swings between some of her attacks. */

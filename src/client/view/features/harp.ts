@@ -2,6 +2,7 @@
 // Each song has its own note and color (client/songs.ts), so everybody sees which one is played. An element in the harp colors the tail. The rules are in rules/features/harp.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
+import { WEAPONS } from '../../../rules/features/combat';
 import type { HarpNews } from '../../../rules/features/harp';
 import { clamp, smooth } from '../../../rules/numbers';
 import { SONG, SONGS } from '../../../rules/songs';
@@ -9,7 +10,8 @@ import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { fourOf } from '../../makings/mix';
 import { DREAM_TIME } from '../ink';
-import { hush, share } from '../../others';
+import { hush, inFight, share } from '../../others';
+import { legible, YOU } from '../../legible';
 import { Ribbon } from '../../pack/vine';
 import { feelsNow, playsNow, SONG_LOOKS, whoFeels } from '../../songs';
 import { tuned } from '../../tune';
@@ -17,6 +19,7 @@ import { onBlade } from '../people';
 import type { FeatureView, Scene } from './scene';
 
 const LOOKS = tuned('moonwood_lantern', 'Notes that bounce', { size: 0.86, tail: 260, wide: 0.075, high: 0.42, bends: 0.16, around: 0.36, chips: 2, halo: 1.5 }, { size: ['Size of a note, tiles', 0.1, 1.5], tail: ['How long its tail is, ms', 40, 500], wide: ['Width of its tail', 0.02, 0.4], high: ['How high it bounces between two', 0, 2.5], bends: ['How far it swings to the side', 0, 1.5], around: ['Notes around whoever feels a song', 0, 0.8], chips: ['Small notes that hop off where one bounces', 0, 8], halo: ['Light around the harp in a hand', 0, 3] });
+const WALKS = tuned('moonwood_lantern', 'Walking', { walks: WEAPONS.moonwood_lantern.walks }, { walks: ['Walking speed while you play', 0, 1] }, () => { Object.assign(WEAPONS.moonwood_lantern, { walks: WALKS.walks }); });
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 type Three = readonly [string, string, string];
 const tailOf = (song: number, e: Element | null): Three => { if (!e) { const { color, pale } = SONG_LOOKS[song]!; return [color, pale, '#ffffff']; } const [deep, middle, , core] = fourOf(e); return [hex(deep), hex(middle), hex(core)]; };
@@ -40,7 +43,7 @@ function stamp(pen: CanvasRenderingContext2D, song: number, x: number, y: number
 const noteMap = (song: number) => canvasOf(192, 192, pen => stamp(pen, song, 48, 48, 96));
 /** What the song does to whoever it comes to, see `sign` and `broken` in client/songs.ts. */
 const worksMap = (song: number, broken: boolean) => canvasOf(192, 192, pen => stamp(pen, song, 48, 48, 96, broken ? 'broken' : 'sign'));
-/** What the song does and what it is called, over whoever changes to it. */
+/** What the song does and what it is called, over you as you change to it. Over a friend it shows without the name: with two or three harps those words lay over the fight all the time. */
 const signMap = (song: number) => canvasOf(420, 210, pen => {
   stamp(pen, song, 150, 6, 116, 'sign'); pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.lineJoin = 'round'; pen.font = `700 48px Fredoka, ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
   pen.shadowColor = SONG_LOOKS[song]!.deep; pen.shadowBlur = 16; pen.lineWidth = 5; pen.strokeStyle = SONG_LOOKS[song]!.deep; for (let i = 0; i < 3; i++) pen.strokeText(SONGS[song]!.name, 210, 168); pen.shadowBlur = 0; pen.fillStyle = '#fff'; pen.fillText(SONGS[song]!.name, 210, 168);
@@ -85,7 +88,7 @@ function live(game: Game): Scene {
   /** The light around each harp that somebody holds, in the color of their song. */
   const halos = new Map<number, THREE.Sprite>();
   let halo: THREE.Texture | null = null;
-  let signs: { sprite: THREE.Sprite; at: number; who: number }[] = [], swirls: Swirl[] = [], chips: Chip[] = [], works: Works[] = [];
+  let signs: { sprite: THREE.Sprite; at: number; who: number; named: boolean }[] = [], swirls: Swirl[] = [], chips: Chip[] = [], works: Works[] = [];
   /** What each played last. */
   const last = new Map<number, number>();
   const spriteOf = (map: THREE.Texture, order: number) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })); s.renderOrder = order; group.add(s); return s; };
@@ -151,7 +154,7 @@ function live(game: Game): Scene {
         const had = last.get(m.who), at = game.people.get(m.who)?.shown; last.set(m.who, m.song);
         if ((had ?? 0) === m.song || (had === undefined && m.who !== game.you) || !at) return;
         for (const s of signs) if (s.who === m.who) s.at = -Infinity;
-        const sprite = spriteOf(names[m.song] ??= signMap(m.song), 40); sprite.material.depthTest = false; signs.push({ sprite, at: now, who: m.who });
+        const named = m.who === game.you || !legible.you, sprite = named ? spriteOf(names[m.song] ??= signMap(m.song), 40) : spriteOf(worksOf(m.song, false), 40); sprite.material.depthTest = false; signs.push({ sprite, at: now, who: m.who, named });
         swirl(m.song, at.x, at.z, 1.7, 560, 0, m.who);
         fight.note({ t: 'song', by: m.who, x: at.x, z: at.z, song: m.song, n: 0 });
       } else if (m.t === 'chorus') {
@@ -160,6 +163,8 @@ function live(game: Game): Scene {
       }
     },
     frame(now) {
+      // In a fight notes don't cover you: those in front of you are faint, and a friend's gets so as it comes to you.
+      const clear = legible.you && inFight();
       DREAM_TIME.value = now / 1000 % 1000;
       for (const [who, s] of [...halos]) if (game.people.get(who)?.holds !== 'moonwood_lantern') { away(s); halos.delete(who); }
       for (const p of game.people.values()) {
@@ -176,7 +181,7 @@ function live(game: Game): Scene {
         const p = place(f, now); f.was.push({ at: now, p }); while (f.was.length > 2 && now - f.was[1]!.at > LOOKS.tail) f.was.shift();
         const { was } = f, end = was.length - 1, tall = bounce(f, now), size = ROOM * LOOKS.size * f.sizes * (1 - gone) * (1 + 0.06 * Math.sin(now / 45 + id));
         if (end > 0) f.ribbon.show(t => { const k = t * end, i = Math.min(end - 1, Math.floor(k)); return was[i]!.p.clone().lerp(was[i + 1]!.p, k - i); }, 0, 1, t => LOOKS.wide * f.sizes * t ** 0.8 * (1 - gone), EYE); else f.ribbon.mesh.visible = false;
-        f.sprite.position.copy(p); f.sprite.scale.set(size * (2 - tall), size * tall, 1); f.sprite.material.rotation = f.side * 0.28 * Math.cos(Math.PI * clamp((now - f.at) / f.ms)); f.sprite.material.opacity = share();
+        f.sprite.position.copy(p); f.sprite.scale.set(size * (2 - tall), size * tall, 1); f.sprite.material.rotation = f.side * 0.28 * Math.cos(Math.PI * clamp((now - f.at) / f.ms)); f.sprite.material.opacity = share() * (clear && f.who === game.you && f.by !== game.you ? 1 - (1 - YOU.notes) * smooth(clamp((now - f.at) / f.ms * 2 - 1)) : 1);
       }
       chips = chips.filter(c => {
         const t = (now - c.at) / 1000, q = t / 0.42; if (q >= 1) { away(c.sprite); return false; }
@@ -203,7 +208,7 @@ function live(game: Game): Scene {
         for (const [k, { song, strong, left }] of felt.entries()) for (let i = 0, many = strong ? 5 : 2; i < many; i++) {
           const s = small[used] ??= spriteOf(mapOf(song), 9), way = now / (strong ? 420 : 900) + (i / many + k / felt.length / many) * TAU, beat = Math.abs(Math.sin(now / (strong ? 150 : 260) + i * 1.7));
           used++; s.visible = true; if (s.material.map !== mapOf(song)) s.material.map = mapOf(song);
-          s.position.set(at.x + Math.sin(way) * 0.62, 0.5 + 0.1 * beat, at.z + Math.cos(way) * 0.62); s.scale.setScalar(ROOM * LOOKS.around * (strong ? 1.45 : 1)); s.material.opacity = share() * clamp(left / 500) * (strong ? 1 : 0.62 + 0.28 * Math.sin(now / 380 + i * 3 + k));
+          s.position.set(at.x + Math.sin(way) * 0.62, 0.5 + 0.1 * beat, at.z + Math.cos(way) * 0.62); s.scale.setScalar(ROOM * LOOKS.around * (strong ? 1.45 : 1)); s.material.opacity = share() * (clear && who === game.you ? 1 - (1 - YOU.notes) * smooth(clamp(0.5 - (Math.sin(way) * EYE.x + Math.cos(way) * EYE.z) * 1.4)) : 1) * clamp(left / 500) * (strong ? 1 : 0.62 + 0.28 * Math.sin(now / 380 + i * 3 + k));
         }
       }
       hush(false);
@@ -223,7 +228,7 @@ function live(game: Game): Scene {
       signs = signs.filter(s => {
         const ms = now - s.at, at = game.people.get(s.who)?.shown; if (ms > 1300 || !at) { away(s.sprite); return false; }
         const pops = clamp(ms / 120), size = (s.who === game.you ? 1.3 : 0.95) * (0.5 + 0.5 * pops + 0.3 * Math.sin(Math.PI * clamp(ms / 240)));
-        s.sprite.position.set(at.x, 3 + 0.25 * smooth(clamp(ms / 1300)), at.z); s.sprite.scale.set(size * 2, size, 1); s.sprite.material.opacity = 1 - clamp((ms - 950) / 350); return true;
+        s.sprite.position.set(at.x, 3 + 0.25 * smooth(clamp(ms / 1300)), at.z); s.sprite.scale.set(size * (s.named ? 2 : 1), size, 1); s.sprite.material.opacity = 1 - clamp((ms - 950) / 350); return true;
       });
     },
   };

@@ -54,7 +54,7 @@ const spring = (ms: number, settle: number) => 1.5 * (1 - Math.exp(-ms / 18)) * 
 /** Everything about a draw sets off softly and arrives softly. */
 const smooth = (t: number) => t * t * (3 - 2 * t), mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** From one stance to another. Not all of them say how far the body bends, and then it is straight. */
-export const each = (a: Stance, b: Stance, t: number) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => mix(a[i] ?? 0, b[i] ?? 0, t)) as Stance;
+export const each = (a: Stance, b: Stance, t: number) => { const out: number[] = []; for (let i = 0, count = Math.max(a.length, b.length); i < count; i++) out.push(mix(a[i] ?? 0, b[i] ?? 0, t)); return out as unknown as Stance; };
 const blend = (a: Blade, b: Blade, t: number): Blade => ({ hands: { yaw: mix(a.hands?.yaw ?? a.yaw, b.hands?.yaw ?? b.yaw, t), elev: mix(a.hands?.elev ?? a.elev, b.hands?.elev ?? b.elev, t) }, yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), wrist: mix(a.wrist, b.wrist, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t), loose: mix(a.loose ?? 0, b.loose ?? 0, t), straight: mix(a.straight ?? 0, b.straight ?? 0, t), pull: mix(a.pull ?? 0, b.pull ?? 0, t), elbow: [mix(a.elbow?.[0] ?? 0, b.elbow?.[0] ?? 0, t), mix(a.elbow?.[1] ?? 0.35, b.elbow?.[1] ?? 0.35, t), mix(a.elbow?.[2] ?? 0, b.elbow?.[2] ?? 0, t)], fingers: mix(a.fingers ?? 0, b.fingers ?? 0, t) });
 
 /** The body and the head around a shot, on top of the stance. The feet stay where they are. */

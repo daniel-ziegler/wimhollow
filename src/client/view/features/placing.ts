@@ -54,12 +54,21 @@ function laterGround(): THREE.BufferGeometry {
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(corners, 3)).rotateY(TURN);
 }
 
+/** The ring around what is being put down: strokes of a brush that are thin at both ends, not one even band. It is one tile wide each way, and lies flat. */
+const STROKES = 9, SLICES = 10;
+function brushed(): THREE.BufferGeometry {
+  const corners: number[] = [], each = Math.PI * 2 / STROKES;
+  const at = (i: number, k: number, side: number) => { const t = k / SLICES, a = (i + t * 0.8) * each, r = 0.95 + side * 0.058 * Math.sin(Math.PI * t) ** 0.6; corners.push(Math.cos(a) * r, 0, -Math.sin(a) * r); };
+  for (let i = 0; i < STROKES; i++) for (let k = 0; k < SLICES; k++) { at(i, k, -1); at(i, k, 1); at(i, k + 1, 1); at(i, k, -1); at(i, k + 1, 1); at(i, k + 1, -1); }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
+}
+
 function live(_game: Game): Scene {
   const group = new THREE.Group(), made = new Map<ItemId, THREE.BufferGeometry>();
   // First only how near it is, so that you don't see its own back through its front.
   const near = new THREE.MeshBasicMaterial({ colorWrite: false }), paint = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthFunc: THREE.LessEqualDepth });
   const none = new THREE.BufferGeometry(), first = new THREE.Mesh(none, near), ghost = new THREE.Mesh(none, paint), veiled = inkGhost(COLORS.golds[2], {}), behind = new THREE.Mesh(none, veiled);
-  const mark = new THREE.MeshBasicMaterial({ transparent: true, ...ON_GROUND }), ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), mark);
+  const mark = new THREE.MeshBasicMaterial({ transparent: true, ...ON_GROUND }), ring = new THREE.Mesh(brushed(), mark);
   const plan = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, forceSinglePass: true, ...ON_GROUND }), later = new THREE.Mesh(laterGround(), plan); later.renderOrder = 1.9; later.visible = false; group.add(later);
   behind.renderOrder = 2; first.renderOrder = 3; ghost.renderOrder = 3.1; ring.renderOrder = 1.9;
   group.add(ring, behind, first, ghost); group.visible = false;
@@ -84,6 +93,8 @@ function live(_game: Game): Scene {
       const beat = Math.sin(now / 260);
       red += ((at.allowed ? 0 : 1) - red) * (1 - Math.exp(-elapsed / TURNS_RED));
       ring.scale.setScalar((RING[at.item] ?? 0.62) * (1 + beat * 0.05));
+      // It turns slowly while the thing may stand there, and stops where it may not.
+      ring.rotation.y += elapsed * 0.0004 * (1 - red);
       paint.color.lerpColors(white, refused, red); paint.opacity = 0.76 - red * 0.21 + beat * 0.08;
       mark.color.lerpColors(light, refused, red); mark.opacity = 0.85;
       // Where a full kitchen will need room, red while something is in its way. The fire may still go there.

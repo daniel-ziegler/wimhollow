@@ -6,13 +6,13 @@ import { TIER_IDS, tierOf } from './kinds/ranks';
 export const CAMPS = {
   /** How often a home is a camp, and how far from the start the first ones are, in tiles. */
   share: 0.68, from: 60,
-  /** How many live in one: `few` or one more, and another where danger is above `hard` (tier-spread.ts). Never more than `most`. How many people play makes no difference. */
+  /** How many live in one: `few` or one more, and another where danger is above `hard` (tier-spread.ts). Never more than `most`. Somebody alone meets fewer and weaker ones (kinds/for-few.ts), and more people than two make no difference. */
   few: 2, hard: 0.4, most: 5,
   /** How far they stand from the middle, in tiles, and how near the others have to be to come along when one of them goes for somebody. */
   beside: 2, calls: 9,
 };
 /** Small areas that keep to their own kind, as their names say (REGIONS in wide-map.ts). */
-const PACKS: readonly string[] = ['down', 'down2', 'spin', 'caps'];
+const PACKS: readonly string[] = ['down', 'down2', 'spin', 'caps', 'bramble'];
 
 /** Who joins whom, in the order they come, the leader first. A smaller camp has only the first of them. */
 type Crews = readonly (readonly ImpKind[])[];

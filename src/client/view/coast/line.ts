@@ -16,24 +16,29 @@ export interface Rim { /** How far around the island it is, in tiles. */ readonl
 interface Round { /** Its first point, its first piece, and how many of each it has. */ readonly from: number; readonly first: number; readonly count: number; readonly pieces: number; /** Makes the pieces fit exactly once around: tiles of `s` from one point to the next. */ readonly each: number }
 
 export class CoastLine {
-  readonly pieces: number;
+  pieces = 0;
   /** Points along the lines, x and z in turn. */
   private readonly points: number[] = [];
   private readonly rounds: Round[] = [];
   private readonly cells = new Map<string, number[]>();
 
-  constructor(private readonly coast: Coast, size: number) {
+  /** In small parts. */
+  static* slowly(coast: Coast, size: number): Generator<void, CoastLine> { const line = new CoastLine(coast); yield* line.goRound(size); return line; }
+  private constructor(private readonly coast: Coast) {}
+  private* goRound(size: number): Generator<void> {
+    const { coast } = this;
     // In from the right until there is land, and then along its edge until the way comes round.
     let x = size + 70;
     while (x > 0 && coast.land(x, size / 2) < 0) x -= STEP;
-    this.follow(x, size / 2);
+    yield* this.follow(x, size / 2);
     // Where an arm of the sea cuts through the land, the other part has a line of its own: every edge that no line runs along yet.
     if (coast.parted) for (let z = 4; z < size; z += 8) for (let x = -56; x < size + 60; x += 8) {
+      if (x === -56) yield;
       const a = coast.land(x, z), b = coast.land(x + 8, z);
       if (a > 0 === b > 0 || (!coast.clouds && Math.max(coast.misty(x, z), coast.misty(x + 8, z)) > LOST)) continue;
       let low = x, high = x + 8;
       for (let k = 0; k < 6; k++) { const mid = (low + high) / 2; if (coast.land(mid, z) > 0 === a > 0) low = mid; else high = mid; }
-      if (this.off(low, z) > 4) this.follow(low, z);
+      if (this.off(low, z) > 4) yield* this.follow(low, z);
     }
     const last = this.rounds.at(-1)!;
     this.pieces = last.first + last.pieces;
@@ -45,13 +50,14 @@ export class CoastLine {
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) for (const i of this.cells.get(`${cx + a} ${cz + b}`) ?? []) least = Math.min(least, Math.hypot(this.points[i * 2]! - x, this.points[i * 2 + 1]! - z));
     return least;
   }
-  private follow(x: number, z: number) {
+  private* follow(x: number, z: number): Generator<void> {
     const { coast, points } = this, from = points.length / 2;
     const slope = (x: number, z: number) => { const gx = coast.land(x + 0.2, z) - coast.land(x - 0.2, z), gz = coast.land(x, z + 0.2) - coast.land(x, z - 0.2), long = Math.hypot(gx, gz) || 1; return { gx: gx / long, gz: gz / long, steep: long / 0.4 }; };
     const set = () => { for (let k = 0; k < 3; k++) { const { gx, gz, steep } = slope(x, z), off = Math.max(-1, Math.min(1, coast.land(x, z) / Math.max(0.4, steep))); x -= gx * off; z -= gz * off; } };
     set(); points.push(x, z);
     const beginX = x, beginZ = z;
     for (let i = 0; i < 40_000; i++) {
+      if (i % 100 === 99) yield;
       const { gx, gz } = slope(x, z);
       x += gz * STEP; z -= gx * STEP; set();
       if (i > 60 && Math.hypot(x - beginX, z - beginZ) < STEP * 0.8) break;
@@ -109,7 +115,7 @@ export class CoastLine {
 }
 
 /** For shaders, one point for each tile: how far inside the land it is (red, from -10 to 6 tiles), how low the sea lies (green, from 0 for SEA.low to 1 for the ground) and how much mist there is instead of it (blue). The mountain counts as land. */
-export function seaMap(wild: Wild, coast: Coast, tiles: number, start: number): THREE.DataTexture {
+export function seaDots(wild: Wild, coast: Coast, tiles: number, start: number): Uint8Array {
   const data = new Uint8Array(tiles * tiles * 4).fill(255);
   for (let i = 0; i < tiles * tiles; i++) {
     const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5, land = coast.land(x, z);
@@ -117,6 +123,9 @@ export function seaMap(wild: Wild, coast: Coast, tiles: number, start: number): 
     if (land > 6 || wild.beyond?.(x, z)) continue;
     data[i * 4] = Math.max(0, (land + 10) * 255 / 16); data[i * 4 + 1] = (1 - coast.level(x, z) / SEA.low) * 255; data[i * 4 + 2] = Math.min(1, Math.max(0, coast.misty(x, z))) * 255;
   }
+  return data;
+}
+export function seaMap(data: Uint8Array, tiles: number): THREE.DataTexture {
   const map = new THREE.DataTexture(data, tiles, tiles, THREE.RGBAFormat);
   map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
   return map;

@@ -1,6 +1,7 @@
 // The fence puzzles beside the road, and the chest that the last one opens.
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { Fencing } from '../src/client/fencing';
 import { STEP_MS } from '../src/rules/config';
 import { allFences, fenceText, GARDENS, isFence, isFinished, nextCorners, raids, reachOf, GLEN, toLand, type Garden } from '../src/rules/features/puzzle-board';
 import { bramblesOn, toGrove } from '../src/rules/features/grove';
@@ -110,6 +111,21 @@ describe('playing them together', () => {
     ada.hangUp(); ben.hangUp(); start();
     expect(garden(join('Cy')).state.fence).toBe(fenceText(good[0]!.slice(0, 3)));
   });
+  it('starts over and gives a hint in one step, and takes an acorn only for a hint', () => {
+    const ada = join('Ada'), ben = join('Ben'), state = () => ada.last('thing')!.thing.state, hint = (who: typeof ada, clues: unknown) => who.say({ t: 'ask', feature: 'crow', ask: { garden: 'glen', clues, again: true } });
+    const acorns = (who: typeof ada) => who.last('bag')?.bag.golden_acorn ?? 0;
+    ada.draw(bad.slice(0, 3)); hint(ada, state().clues);
+    const first = state().clues;
+    expect(state().fence).toBe(String(GLEN.start)); expect(first).toBeTruthy();
+    // The second costs one, and without it nothing is wiped.
+    ada.draw(bad.slice(0, 3)); hint(ada, first);
+    expect(state()).toMatchObject({ fence: fenceText(bad.slice(0, 3)), clues: first });
+    for (let i = 0; i < 3; i++) ada.say({ t: 'ask', feature: 'testing', ask: { give: 'golden_acorn' } });
+    const had = acorns(ada);
+    hint(ada, first); hint(ada, first); hint(ben, first); // pressed twice, and a friend at the same time
+    expect(had - acorns(ada)).toBe(1); expect(state().fence).toBe(String(GLEN.start));
+    expect(String(state().clues).split(',')).toHaveLength(2);
+  });
   it('lets the mice through a wrong fence, pulls it back by one stretch for everyone, and keeps the chest shut', () => {
     const ada = join('Ada'), ben = join('Ben');
     ada.draw(bad);
@@ -124,6 +140,14 @@ describe('playing them together', () => {
     expect(ben.last('learned')).toBeUndefined();
     ada.draw(bad); // the same again still shows why
     expect(ben.heard.filter(m => m.t === 'news' && JSON.stringify(m.news).includes('raid')).length).toBe(2);
+  });
+  it('goes on when a friend draws the fence while the hand still shows how', () => {
+    for (const garden of GARDENS) {
+      const fencing = new Fencing(garden), fence = [...allFences(garden.board)].find(f => f.length > 3)!; fencing.open = true;
+      const shows = () => { fencing.show(1000, fence[1]); fencing.show(3500, fence[1]); expect(fencing.shown!.share).toBeGreaterThan(0); expect(fencing.flag).not.toBeNull(); };
+      shows(); fencing.watch(fence.slice(0, 4), 2); expect(fencing.flag).not.toBeNull();
+      fencing.forget(); shows(); fencing.sync({ fence: fenceText(fence.slice(0, 4)) }); expect(fencing.flag).not.toBeNull();
+    }
   });
   it('opens the chest and teaches everyone the recipe once, for good', () => {
     const ada = join('Ada'), ben = join('Ben');

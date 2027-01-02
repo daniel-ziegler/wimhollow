@@ -1,9 +1,13 @@
 // Hearts, the Punch button and the sounds of a fight.
+import { OWN_HIT } from '../../own-hit';
+import { OwnEdge } from './own-edge';
+import { snowfall } from '../../view/mountain/ground';
 import { bossAggro } from './aggro-boss';
 import { elementsOf } from '../../elements';
 import { WEAPONS } from '../../../rules/features/combat';
 import { kinOf } from '../../../rules/features/combat';
 import { isQuiver, listItems } from '../../../rules/items';
+import { isDry } from '../../view/shelter';
 import { SKY } from '../../view/sky';
 import { inCave } from '../../old-puzzles';
 import { fightOf } from '../../fight';
@@ -16,6 +20,7 @@ import { FIST } from './gear';
 import './combat.css';
 import { TRY } from '../../address';
 import { ahead } from '../../view/ahead';
+import { shore } from '../../shore';
 import { soundFiles } from '../../sound-files';
 import { FightSounds } from './combat-sounds';
 import { menu } from '../menu';
@@ -29,6 +34,8 @@ import { GUARDED, HELPING } from '../../../rules/helping';
 import { knobsFor } from '../../tune';
 import { pullSliders } from './pull-sliders';
 import { aimed, clickless, DEV, keyAim, side, type StartScreen } from './screen';
+import { AT_HAND, BITES } from '../../fed';
+import { ITEMS } from '../../../rules/items';
 import { hands } from '../../hands';
 import { glowCursor } from '../../cursor';
 
@@ -56,12 +63,13 @@ export const combat: StartScreen = app => {
     allyBars.meant = allyBars.heals && onto !== null && onto !== game.you ? onto : null;
   };
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
-  const damage = new DamageNumbers(app), stacks = new StackMarks(app), eyes = bossAggro(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), armor = armorSign(hearts.element), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
+  const damage = new DamageNumbers(app), stacks = new StackMarks(app), eyes = bossAggro(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), armor = armorSign(hearts.element), low = new LowHealth(sounds), hurt = make('hurt'), edge = new OwnEdge(), punch = make('punch', 'button') as HTMLButtonElement;
   punch.type = 'button'; let armed: string | null = null;
+  const atHand = () => AT_HAND.get(app.game)?.() ?? null;
   // With gear, slot-waits.css shows it to whoever plays with their fingers.
   hands.follow(() => { punch.hidden = !app.game.gear && !hands.touch; });
   // On press and not on release, so that it feels quick. Only a keyboard's click has no pointer.
-  punch.addEventListener('pointerdown', e => { e.preventDefault(); finger = e.pointerId; press('button', null); });
+  punch.addEventListener('pointerdown', e => { e.preventDefault(); const food = atHand(); if (food) { BITES.get(app.game)?.(food); return; } finger = e.pointerId; press('button', null); });
   punch.addEventListener('click', e => { if (e.detail === 0) { press('button', null); held.clear(); } punch.blur(); });
   for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, e => { if (e.pointerId === finger) held.delete('button'); if (e.pointerType === 'mouse') held.delete('mouse'); });
   // While the right button is still down, the left one coming up is no pointerup.
@@ -100,10 +108,10 @@ export const combat: StartScreen = app => {
     const onto = fight.channel ? fight.turnBeam(mends() && app.pointedAt !== app.game.you ? app.pointedAt : null, aim(), elementsOf(app.game).edges.get(app.game.you) === 'life') : null; if (onto) app.ask('healing', onto);
   };
   menu.ways.sound = sounds;
-  hud.prepend(low.element, hurt); hud.append(hearts.element, punch); if (DEV) side().append(...pullSliders(fight));
+  hud.prepend(low.element, hurt, edge.element); hud.append(hearts.element, punch); if (DEV) side().append(...pullSliders(fight));
 
   ahead(() => sounds.prepare());
-  soundFiles.begin();
+  soundFiles.begin(); shore.begin();
   // The browser prepares the round shade over a slot that waits, and a wide soft glow, only when it first paints one, which can stop the picture for up to 0.3 seconds.
   // So it paints them now, in colors far too faint to see. A faint `opacity` would not do, because then it paints nothing.
   ahead(() => {
@@ -115,9 +123,9 @@ export const combat: StartScreen = app => {
   // Someone who is hurt before their first punch hears it too.
   for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => sounds.wake(), { once: true });
 
-  let last = 0;
+  let last = 0, dripped = -1e9;
   return {
-    welcome() { later.welcome(); damage.clear(); stacks.clear(); trying?.welcome(); },
+    welcome() { edge.clear(); dripped = -1e9; later.welcome(); damage.clear(); stacks.clear(); trying?.welcome(); },
     still: () => fight.isDown,
     pace: () => fight.pace,
     key(code) {
@@ -159,9 +167,9 @@ export const combat: StartScreen = app => {
       const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);
       go(now, aim());
       glowCursor( fight.busy(app.game.you, now) || fight.charging.has(app.game.you) || !!fight.channel, now);
-      const word = fight.weapon === 'fists' ? 'Punch' : kinOf(fight.weapon) === 'bloom_staff' ? elementsOf(app.game).edges.get(app.game.you) === 'life' ? 'Heal' : 'Shoot' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
+      const food = atHand(), shows = food ?? fight.weapon, word = food ? `Hold to eat: ${ITEMS[food].name}` : fight.weapon === 'fists' ? 'Punch' : kinOf(fight.weapon) === 'bloom_staff' ? elementsOf(app.game).edges.get(app.game.you) === 'life' ? 'Heal' : 'Shoot' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
       // What you strike with, in the same style as the buttons beside it. The word is for whoever has the page read out.
-      if (fight.weapon !== armed) { armed = fight.weapon; punch.innerHTML = fight.weapon === 'fists' ? FIST : picture(fight.weapon, false, true); }
+      if (shows !== armed) { armed = shows; punch.innerHTML = shows === 'fists' ? FIST : `${picture(shows, false, true)}${food ? '<b>Hold: Eat</b>' : ''}`; }
       if (punch.ariaLabel !== word) punch.ariaLabel = word;
       for (const h of fight.happened) {
         // You hear yourself wake up only once Wim's light lifts you.
@@ -172,10 +180,13 @@ export const combat: StartScreen = app => {
           continue;
         }
         sounds.play(h, app.game);
-        if (h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 1 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }], 600);
+        if (OWN_HIT.on && (h.t === 'bit' || h.t === 'fell') && h.who === app.game.you && fight.ownHurt && h.did) edge.struck(fight.ownHurt, now);
+        if (!OWN_HIT.on && h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 1 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }], 600);
       }
+      if (fight.drainedAt > dripped) { dripped = fight.drainedAt; edge.drips(now); }
+      edge.frame(now, Math.min(100, now - last));
       if (chimes && revivedFor(fight, app.game.you, now) > REVIVE.rise) { chimes = false; sounds.play({ t: 'woke', who: app.game.you }, app.game); }
-      sounds.rain(SKY.uRain.value * (inCave(app.game) ? 0.3 : 1)); soundFiles.around(app.game, now);
+      sounds.rain(SKY.uRain.value * (1 - snowfall.much) * (inCave(app.game) ? 0.3 : isDry(app.game.position.x, app.game.position.z) ? 0.5 : 1)); soundFiles.around(app.game, now); shore.frame(app.game, now);
       damage.frame(now); stacks.frame(now); eyes();
       trying?.frame();
       const played = pretend.share === null ? null : Math.max(1, Math.floor(fight.most * pretend.share + 1e-6)), health = played ?? healthShown(fight, app.game.you, now);

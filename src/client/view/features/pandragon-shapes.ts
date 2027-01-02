@@ -32,6 +32,34 @@ export function sheet(at: P, way: P, face: P, long: number, wide: number, color:
   const w = V(...way).normalize(), s = V(...face).cross(w).normalize(), f = w.clone().cross(s).normalize();
   return cloth((u, v) => { const x = (u - 0.5) * 2, half = wide * Math.sin(Math.PI * Math.min(1, v ** (1 / tip) * 0.97 + 0.03)) ** 0.75; return V(...at).addScaledVector(w, v * long).addScaledVector(s, x * half).addScaledVector(f, -bend * long * v * v + cup * wide * x * x); }, color, rows, cols, thick);
 }
+/** Colors a shape anew by how far along `way` from `at` each spot of it is, `long` being 1. */
+function shade(g: Shape, at: P, way: P, long: number, stops: readonly (readonly [number, number])[]): Shape {
+  const p = g.getAttribute('position'), c = g.getAttribute('color'), w = V(...way).normalize(), q = new THREE.Vector3(), tones = stops.map(([t, k]) => [t, new THREE.Color(k)] as const), mix = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const t = Math.min(1, Math.max(0, q.fromBufferAttribute(p, i).sub(V(...at)).dot(w) / long)), k = Math.max(1, tones.findIndex(s => s[0] >= t)), a = tones[k - 1]!, b = tones[k]!;
+    mix.copy(a[1]).lerp(b[1], Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])))); c.setXYZ(i, mix.r, mix.g, mix.b);
+  }
+  return g;
+}
+/** A thick lock or spike that swells above its foot and bends back at its tip. `deep` is how far it reaches along the line of its row, `wide` across. */
+function spike(at: P, way: P, back: P, long: number, wide: number, deep: number, stops: readonly (readonly [number, number])[], bend = 0.32): Shape {
+  const w = V(...way).normalize(), b = V(...back).addScaledVector(w, -V(...back).dot(w)).normalize(), s = w.clone().cross(b), ROWS = 7, SIDES = 8, at3 = V(...at), spots: number[] = [], index: number[] = [];
+  for (let i = 0; i <= ROWS; i++) {
+    const t = i / ROWS, r = (1 - t) ** 0.72 * (1 + 0.34 * Math.sin(Math.PI * Math.min(1, t * 1.5))) * (1 + 0.5 * Math.max(0, 1 - t * 5) ** 2) + 0.015, m = at3.clone().addScaledVector(w, t * long).addScaledVector(b, bend * long * t * t);
+    for (let j = 0; j < SIDES; j++) { const a = j / SIDES * TAU; spots.push(...m.clone().addScaledVector(s, Math.sin(a) * r * wide).addScaledVector(b, Math.cos(a) * r * deep).toArray()); }
+  }
+  for (let i = 0; i < ROWS; i++) for (let j = 0; j < SIDES; j++) { const a = i * SIDES + j, c = i * SIDES + (j + 1) % SIDES; index.push(a, a + SIDES, c, c, a + SIDES, c + SIDES); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3)); g.setIndex(index);
+  return shade(line(part(g, FUR)), at, way, long, stops);
+}
+/** A few small locks side by side, pointed like scales, that stand off its fur. `along` is where they point, `out` away from the body. */
+function tuft(at: P, along: P, out: P, size: number, root: number, end: number, n = 3): Shape[] {
+  const w = V(...along).normalize(), o = V(...out).normalize(), s = o.clone().cross(w);
+  return Array.from({ length: n }, (_, i) => {
+    const q = n < 2 ? 0 : i / (n - 1) * 2 - 1, far = size * (1 - 0.28 * Math.abs(q)), foot = V(...at).addScaledVector(s, q * size * 0.42).addScaledVector(w, -Math.abs(q) * size * 0.12).toArray() as P, way = w.clone().addScaledVector(s, q * 0.5).addScaledVector(o, 0.34).toArray() as P;
+    return shade(sheet(foot, way, o.toArray() as P, far, size * 0.34, root, { bend: 0.22, cup: 0.18, tip: 0.85, rows: 5, cols: 2, thick: 0.06 }), foot, way, far, [[0, root], [0.35, root], [1, end]]);
+  });
+}
 /** Turns +y to `way` and moves it. */
 const aim = (g: Shape, at: P, way: P) => { g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), V(...way).normalize())); return g.translate(...at); };
 export function flower(at: P, face: P, r: number, color: number, two?: number, n = 6): Shape[] {
@@ -62,7 +90,9 @@ export const cheekShapes = (s: number): Shape[] => [
   bare(even(tube([[s * 0.84, -0.34, 1.07], [s * 1.02, -0.56, 1.1], [s * 1.1, -0.8, 0.98]], t => 0.15 * Math.sin(Math.PI * (0.25 + 0.6 * t)), FUR_DARK, 10, 8), 0.85)),
 ].map(g => put(g, [-s * CHEEK_AT[0], -CHEEK_AT[1], -CHEEK_AT[2]]));
 /** The head without its eyes and mouth. leaves: the mane, which small pandas don't have. The big one's cheeks (`cheekShapes`) and muzzle (`muzzle`) move, so those are apart. */
-export function headShapes(leaves = true): Shape[] {
+/** The big one's head, and apart from it its leaves and its mohawk, which come along a little late. */
+export const headParts = (): [Shape[], Shape[]] => { const mane: Shape[] = []; return [headShapes(true, mane), mane]; };
+export function headShapes(leaves = true, mane?: Shape[]): Shape[] {
   const S: Shape[] = [even(blob([0, 0, 0], EGG.size as P, FUR), 0.6)];
   for (const s of [-1, 1]) {
     if (!leaves) S.push(...cheekShapes(s).map(g => put(g, [s * CHEEK_AT[0], CHEEK_AT[1], CHEEK_AT[2]])));
@@ -70,8 +100,20 @@ export function headShapes(leaves = true): Shape[] {
   }
   if (!leaves) S.push(even(blob([0, -0.52, 1.02], [0.5, 0.36, 0.38], CREAM), 0.7), even(blob([0, -0.36, 1.36], [0.135, 0.09, 0.08], SOCK), 0.5));
   if (leaves) {
-    for (const [n, r, z, l, c, off] of [[14, 1, -0.5, 0.95, LEAF, 0], [13, 0.94, -0.74, 1.2, LEAF_PALE, 0.5]] as const) for (let i = 0; i < n; i++) { const a = (i + off) / n * TAU; S.push(sheet([Math.sin(a) * r * 1.15, Math.cos(a) * r - 0.1, z], [Math.sin(a), Math.cos(a), -0.45], [0, 0, 1], l, 0.3, c, { bend: 0.1 })); }
-    S.push(sheet([0, 1.22, 0.2], [-0.5, 1, 0.1], [0, 0.3, 1], 0.55, 0.17, LEAF_PALE), sheet([0, 1.22, 0.2], [0.6, 1, 0.1], [0, 0.3, 1], 0.45, 0.15, LEAF));
+    const M = mane ?? S;
+    for (const [n, r, z, l, c, off] of [[14, 1, -0.5, 0.95, LEAF, 0], [13, 0.94, -0.74, 1.2, LEAF_PALE, 0.5]] as const) for (let i = 0; i < n; i++) { const a = (i + off) / n * TAU; if (Math.cos(a) > 0.93) continue; M.push(sheet([Math.sin(a) * r * 1.15, Math.cos(a) * r - 0.1, z], [Math.sin(a), Math.cos(a), -0.45], [0, 0, 1], l, 0.3, c, { bend: 0.1 })); }
+    // A mohawk of soft locks, pointed like scales, from its forehead over the top to its neck. Towards the back it gets greener, where the spikes take over.
+    const ROWS = 9;
+    for (let i = 0; i < ROWS; i++) {
+      const tone = (q: number, from: number, to: number) => new THREE.Color(from).lerp(new THREE.Color(to), over(q, 0.45, 0.95)).getHex();
+      // One lock in the middle, and between two of those one on each side.
+      for (const [x, lean, share, later] of [[0, 0, 1, 0], [-0.19, -0.42, 0.78, 0.5], [0.19, 0.42, 0.78, 0.5]] as const) {
+        const q = (i + later) / (ROWS - 1); if (q > 1) continue;
+        const a = lerp(0.52, -1.3, q), c = Math.cos(a), d = Math.sin(a), l = (0.6 + 0.5 * Math.sin(Math.PI * (0.1 + 0.7 * q))) * share, foot: P = [x, c * 1.24 - Math.abs(x) * 0.12, d * 1.17], up: P = [lean, c + 0.25, d * 0.75 - 0.45];
+        const stops = [[0, FUR], [0.3, tone(q, FUR_DARK, 0xa8642c)], [0.62, tone(q, FUR_PALE, LEAF)], [1, tone(q, 0xffc685, LEAF_PALE)]] as const;
+        M.push(even(shade(sheet(foot, up, [0, 0.45, 1], l, 0.27 * (0.6 + share * 0.4), FUR, { bend: 0.34, cup: 0.22, tip: 1.05, rows: 6, cols: 4, thick: 0.09 }), foot, up, l, stops), 0.55));
+      }
+    }
   }
   return S;
 }
@@ -98,7 +140,7 @@ export const muzzle = () => ({
   round: join([bare(even(part(put(new THREE.TorusGeometry(0.13, 0.026, 8, 20), [0, 0, 0.02]), MARK), 0.7)), bare(even(blob([0, 0, 0], [0.13, 0.13, 0.035], 0x6d2a3d), 0.9)), bare(even(blob([0, -0.06, 0.02], [0.075, 0.05, 0.03], ROSE), 0.8))]),
 });
 /** The wreath that opens on its head in the last stage. */
-export const wreath = (): Shape[] => ([[-0.62, 1.12, 0.36, ROSE_PALE], [-0.2, 1.3, 0.44, ROSE], [0.26, 1.3, 0.38, 0xffffff], [0.66, 1.1, 0.4, ROSE_PALE]] as const).flatMap(([x, y, k, c]) => flower([x, y, 0.38], [x * 0.5, 0.75, 0.8], k, c));
+export const wreath = (): Shape[] => ([[-0.88, 0.98, 0.34, ROSE_PALE], [-0.5, 1.2, 0.4, ROSE], [0.52, 1.2, 0.36, 0xffffff], [0.9, 0.97, 0.36, ROSE_PALE]] as const).flatMap(([x, y, k, c]) => flower([x, y, 0.38], [x * 0.5, 0.75, 0.8], k, c));
 
 // ---- Its body ----
 /** How long it is, from the neck to the tip of the tail, and the share of that at which the tail begins. */
@@ -106,6 +148,11 @@ export const LONG = 15.4, TAIL = 0.54;
 const bump = (t: number, a: number, w: number) => Math.exp(-(((t - a) / w) ** 2));
 /** How thick it is there. */
 export const thickAt = (t: number) => 1.08 * (t < TAIL ? 0.88 + 0.2 * bump(t, 0.3, 0.2) - 0.2 * bump(t, TAIL, 0.07) : 0.68 + 0.3 * bump(t, TAIL + (1 - TAIL) * 0.55, 0.16) - 0.62 * Math.max(0, (t - 0.9) / 0.1) ** 1.6);
+/** The spikes on its back: where each one is, and how big. They are largest between its shoulders. */
+const SPIKES = 13, SPIKE = [[0, SCALE], [0.14, 0xa8522c], [0.34, 0x9c8a38], [0.56, LEAF], [1, LEAF_PALE]] as const;
+const spikeAt = (i: number) => ({ t: 0.045 + i / SPIKES * 0.53, size: 1.12 - 0.5 * (i / SPIKES) ** 1.3 });
+/** Where it has tufts: how far along, how far down from its back, how big, and the colors of root and tip. */
+const TUFTS = [[0.13, 1.25, 0.78, FUR, FUR_PALE, 3], [0.26, 1.5, 0.66, FUR, FUR_PALE, 3], [0.4, 1.3, 0.78, FUR, FUR_PALE, 3], [0.025, Math.PI, 0.7, CREAM, 0xffffff, 5]] as const;
 /** The whole body as if it were straight: from 0 along +z, its back up. The figure bends it. */
 export function bodyShapes(): Shape[] {
   const S: Shape[] = [], RINGS = 8;
@@ -121,8 +168,22 @@ export function bodyShapes(): Shape[] {
     // They get smaller and closer to the fur towards the sides.
     S.push(fine(part(put(new THREE.SphereGeometry(1, 9, 3, 0, TAU, 0, Math.PI / 2), [Math.sin(way) * r * 0.985, Math.cos(way) * r * 0.985, t * LONG + 0.05], [-0.16, 0, -way], [size * 0.78, 0.1 * (1 - out * 0.45), size * 1.15]), new THREE.Color(SCALE).lerp(new THREE.Color(FUR), out * 0.75 + (i % 2) * 0.1).getHex()), 0.5));
   }
-  // Leaves along its back.
-  for (let i = 0; i < 15; i++) { const t = 0.05 + i / 15 * 0.56; S.push(sheet([0, thickAt(t) * 0.96, t * LONG], [0, 1, 0.55], [1, 0, 0], 0.85 - i * 0.015, 0.26, i % 2 ? LEAF_PALE : LEAF, { bend: 0.12 })); }
+  // Spikes along its back that grow out of the scales: those close to a foot stand up against it, and the spike has their color down there.
+  for (let i = 0; i < SPIKES; i++) {
+    const { t, size } = spikeAt(i), y = thickAt(t) * 0.97, z = t * LONG, wide = 0.18 * size, deep = 0.27 * size;
+    S.push(spike([0, y - 0.06, z], [0, 1, 0.3], [0, 0, 1], 0.86 * size, wide, deep, SPIKE));
+    // Two rows of round scales that lean on its foot, as if its back rose there, the upper ones over the lower.
+    for (const [n, off, far, high, lean] of [[8, 0, 1.95, 0.05, 0.75], [6, 0.5, 1.3, 0.17, 1.15]] as const) for (let j = 0; j < n; j++) {
+      const a = (j + off) / n * TAU, x = Math.sin(a) * wide * far * 1.25, e = Math.cos(a) * deep * far, o = V(Math.sin(a) * Math.sin(lean), Math.cos(lean), Math.cos(a) * Math.sin(lean)), k = 0.17 * size * (far > 1.5 ? 1.1 : 0.95);
+      const g = put(new THREE.SphereGeometry(1, 7, 2, 0, TAU, 0, Math.PI / 2), [0, 0, 0], [0, 0, 0], [k, k * 0.42, k * 1.25]).rotateY(a + Math.PI);
+      S.push(fine(part(aim(g, [x, Math.sqrt(Math.max(0.1, y * y - x * x)) + high * size, z + e], o.toArray() as P), new THREE.Color(SCALE).lerp(new THREE.Color(far > 1.5 ? FUR : 0x9a7a35), far > 1.5 ? 0.12 : 0.3).getHex()), 0.5));
+    }
+  }
+  // Tufts here and there: on its shoulders, flanks and hips, a soft one on its chest, and some on its tail that reach over the next ring.
+  const ringed = (i: number) => lerp(TAIL, 1, (i + 1) / RINGS) - 0.008;
+  for (const [t, way, size, root, end, n] of [...TUFTS, [ringed(1), 0.5, 0.5, BAND, CREAM, 3], [ringed(2), 1.5, 0.5, FUR_DARK, FUR, 3], [ringed(4), 0.9, 0.5, FUR_DARK, FUR, 3], [ringed(5), 2, 0.5, BAND, CREAM, 3], [ringed(6), 0, 0.5, FUR_DARK, FUR, 3]] as const) for (const s of way === 0 || way === Math.PI ? [1] : [-1, 1]) {
+    const r = thickAt(t) + (t > TAIL ? 0.06 : -0.02), o: P = [Math.sin(way) * s, Math.cos(way), 0]; S.push(...tuft([o[0] * r, o[1] * r, t * LONG], [0, way === Math.PI ? 0 : t < TAIL ? -0.9 : -0.25, 1], o, size, root, end, n));
+  }
   return S;
 }
 /** How long each half of a leg is. They are short, and a leg never gets longer than `REACH`, however far it stretches. */

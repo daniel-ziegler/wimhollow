@@ -5,10 +5,10 @@ import type { Player } from '../world';
 import { fromHome } from './fed';
 import type { Feature } from './feature';
 import { flowOf, growsOf, paceOf } from './found';
-import { keepPicked, learnedOf, pickedBy, tellLearned } from './skills';
+import { keepPicked, learnedOf, pickedBy, showsAll, tellLearned } from './skills';
 
-/** To each person: all that they have picked. */
-export interface KnackNews { picked: KnackId[] }
+/** To each person: all that they have picked. all: they see every profession, also those that they never tried (showsAll in skills.ts). Only when they come in. */
+export interface KnackNews { picked: KnackId[]; all?: boolean }
 /** To each person: how fast they walk from now on. Their browser walks with it too, or it would be put right again and again. */
 export interface PaceNews { pace: number }
 /** To each person: what they are in the middle of. */
@@ -25,7 +25,7 @@ export const knacks: Feature = {
   joined(adventure, player) {
     told.delete(player); player.quick = quickOf(adventure, player); adventure.grow(player, growsOf(adventure, player));
     adventure.news('knacks', { pace: player.quick }, player);
-    tell(adventure, player);
+    adventure.news('knacks', { picked: pickedBy(adventure, player), all: showsAll(adventure, player) }, player);
     for (const craft of CRAFT_IDS) if (craft !== 'cooking') tellLearned(adventure, player, craft);
   },
   step(adventure) {

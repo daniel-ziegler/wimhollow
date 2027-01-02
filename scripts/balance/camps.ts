@@ -6,6 +6,7 @@ import { campSize, evenOut } from '../../src/rules/features/camps';
 import { densOf } from '../../src/rules/features/combat';
 import type { Den } from '../../src/rules/features/dens';
 import { isWildMild } from '../../src/rules/features/kinds/dread';
+import { MOST_FOR } from '../../src/rules/features/kinds/for-few';
 import { lastsAt } from '../../src/rules/features/kinds/lasting';
 import { rankText } from '../../src/rules/features/kinds/ranks';
 import { dangerAt, ranksAt } from '../../src/rules/features/tier-spread';
@@ -30,8 +31,8 @@ function homesOf(seed: number): Home[] {
 const told = new Map<string, Result[]>(), homes = homesOf(1), listed: { line: string; hurt: number; seconds: number }[] = [];
 if (!only) for (const zone of ['near', 'further', 'far', 'hollow', 'mountain']) { const here = homes.filter(h => h.zone === zone); console.log(`${zone.padEnd(9)} ${here.length} homes, ${here.filter(h => h.den.crew).length} of them camps`); }
 for (const home of homes) if (!only || home.zone === only) for (const [gear, { pieces, late }] of Object.entries(GEAR)) for (const people of [1, 2]) for (let n = 0; n < Number(times); n++) {
-  const luck = random(Math.round(home.way * 97) + n * 31 + people), { den } = home, danger = dangerAt(home.way, late), many = home.size(danger, luck);
-  const rolled = ranksAt(danger, many, luck), ranks = den.crew ? evenOut(den.crew[0]!, rolled, !!den.group) : rolled, foes = ranks.map((rank, i) => ({ kind: den.crew?.[i % den.crew.length] ?? den.kind, rank })).map(f => ({ ...f, lasts: lastsAt(f.kind, danger, f.rank, false, isWildMild(f.kind, f.rank)) })), result = fight(foes, people, pieces, n + 1, Number(skill));
+  const luck = random(Math.round(home.way * 97) + n * 31 + people), { den } = home, danger = dangerAt(home.way, late), most = home.size(danger, luck), many = people === 1 ? Math.min(MOST_FOR.home, most) : most;
+  const rolled = ranksAt(danger, many, luck), ranks = den.crew && people > 1 ? evenOut(den.crew[0]!, rolled, !!den.group) : rolled, foes = ranks.map((rank, i) => ({ kind: den.crew?.[i % den.crew.length] ?? den.kind, rank })).map(f => ({ ...f, lasts: lastsAt(f.kind, danger, f.rank, false, isWildMild(f.kind, f.rank)) })), result = fight(foes, people, pieces, n + 1, Number(skill), 'home');
   const key = `${home.zone.padEnd(9)} ${gear.padEnd(8)} ${people}p ${den.crew ? 'camp' : 'pack'}`;
   told.set(key, [...(told.get(key) ?? []), result]);
   listed.push({ line: `${key} ${foes.map(f => f.kind + (f.rank ? `.${rankText(f.rank)}` : '')).join(',')}`, hurt: result.hurt, seconds: result.seconds });

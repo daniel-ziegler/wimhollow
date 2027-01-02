@@ -1,4 +1,5 @@
 // What grows on the ground of each area, and how its grass and light differ from the rest of its biome. Only for looks, so it can be changed at any time.
+import { finished } from '../ahead';
 import * as THREE from 'three';
 import { AREAS, type AreaId } from '../../../rules/areas-map';
 import { chance, noise, type Wild } from '../../../rules/forest';
@@ -49,11 +50,20 @@ const GROWS: Record<AreaId, (x: number, z: number, roll: number, shore: number) 
   shelves: (x, z, roll) => { const m = patch(x, z, 2.4, 19); return patch(x, z, 2.8, 5) > 0.62 && roll < 0.4 ? ['duskfern', 0] : m > 0.7 && roll < 0.4 ? ['dusktuft', 0] : m < 0.22 && roll < 0.4 ? ['spire', 1] : null; },
   puffs: (x, z, roll) => { const m = patch(x, z, 2.4, 19); return patch(x, z, 3, 5) > 0.66 && roll < 0.42 ? ['dusktuft', 0] : m > 0.7 && roll < 0.4 ? ['spire', 0] : m < 0.3 && roll < 0.3 ? ['snowbell', 1] : null; },
 };
+/** Golden bracken in wide drifts, with open grass between them and hardly any flowers. */
+function amongCubs(x: number, z: number, roll: number): Plant | null {
+  const gold = patch(x, z, 4.2, 71);
+  if (gold > 0.5) return roll < 0.3 || roll > 0.9 ? ['bracken', 0] : null;
+  return gold < 0.3 && roll < 0.2 ? ['fern', 0] : roll > 0.992 ? ['poppy', 0] : null;
+}
 /** The plant of an area at a spot, null for grass, or undefined outside all areas. */
 export function floraAt(wild: Wild, x: number, z: number, roll: number, shore: number): Plant | null | undefined {
   const n = wild.area?.(x, z) ?? -1;
   // Toward its edge an area gives way, one plant after another.
   if (n < 0 || wild.deep!(x, z) < 3.5 * chance(Math.floor(x * 1.7), Math.floor(z * 1.7), 811)) return undefined;
+  // Where thistle cubs live, their own plants take the place of most others, one after another toward its edge.
+  const own = wild.country?.(x, z) ?? 0;
+  if (own > 0 && chance(Math.floor(x * 1.3), Math.floor(z * 1.3), 813) < own) return amongCubs(x, z, roll);
   return GROWS[AREAS[n]!.id](x, z, roll, shore);
 }
 
@@ -61,27 +71,38 @@ const PLACE = Object.fromEntries(AREAS.map((a, i) => [a.id, i])) as Record<AreaI
 /** How much of an area is at a spot, from 0 to 1. */
 export const shareOf = (wild: Wild | undefined, id: AreaId, x: number, z: number) => (wild?.area?.(x, z) === PLACE[id] ? Math.min(1, wild.deep!(x, z) / 7) : 0);
 
-/** Where the sun gets through between the giant trees, from 0 to 1. */
-export const sunSpot = (x: number, z: number) => Math.min(1, Math.max(0, (noise(x * 0.24 + 7, z * 0.24 + 3, 821) + (noise(x * 0.9, z * 0.9, 822) - 0.5) * 0.16 - 0.66) * 14 + 0.5));
+/** The higher, the less sun gets through. */
+const SUNNY = 0.595;
+/** Where the sun gets through between the giant trees, from 0 to 1. Noise alone makes crosses and bars along the tiles, so two turned ones are mixed, and bent. */
+export const sunSpot = (x: number, z: number) => {
+  const a = x + (noise(x * 0.35, z * 0.35, 823) - 0.5) * 3, b = z + (noise(x * 0.35, z * 0.35, 824) - 0.5) * 3;
+  const mixed = (noise(a * 0.2 + b * 0.13 + 7, b * 0.2 - a * 0.13 + 3, 821) + noise(a * 0.1 - b * 0.24 + 40, b * 0.1 + a * 0.24 + 40, 825)) / 2;
+  return Math.min(1, Math.max(0, (mixed + (noise(x * 0.9, z * 0.9, 822) - 0.5) * 0.08 - SUNNY) * 18 + 0.5));
+};
 /** How much sun reaches the ground: 1 everywhere but under the giant trees. */
 export const sunUnder = (wild: Wild, x: number, z: number) => { const k = shareOf(wild, 'giants', x, z); return k <= 0 ? 1 : 1 - Math.min(1, k * 1.6) * (1 - sunSpot(x, z)); };
 
 const GRASS: { readonly [A in AreaId]?: readonly number[] } = {
   giants: [0x4f9455, 0x66a555, 0x3f8453, 0x2f7050], caps: [0x8465aa, 0xa07fbe, 0x70529a, 0x5c4488], glow: [0x6460b4, 0x7a7ac6, 0x5550a2, 0x474492], shelves: [0x8468a6, 0xa184b8, 0x715696, 0x614886], puffs: [0x8965be, 0xa47fd1, 0x7452ab, 0x5e4198],
 };
+/** What the grass is multiplied by in the cubs' country: dry and golden. */
+const DRY = [1.8, 1.24, 0.8];
 const TILES = 2; // for each point of the picture
 /** What the color of the grass is multiplied by everywhere. A half of what a point can hold is no change. */
-export function grassTints(wild: Wild, start: number, tiles: number, lighter: (x: number, z: number) => number = () => 1): THREE.DataTexture {
+export const grassTints = (...of: Parameters<typeof tintsSlowly>): THREE.DataTexture => finished(tintsSlowly(...of));
+/** The same in small parts, a few rows each. */
+export function* tintsSlowly(wild: Wild, start: number, tiles: number, lighter: (x: number, z: number) => number = () => 1): Generator<void, THREE.DataTexture> {
   const side = Math.ceil(tiles / TILES), data = new Uint8Array(side * side * 4).map((_, i) => (i % 4 === 3 ? 0 : 128)), light = (hex: number) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
   const by = AREAS.map(({ id, hollow }) => { const own = GRASS[id], usual = hollow ? STYLE.hollow.grass : STYLE.grass; return own && [0, 1, 2].map(i => own.reduce((sum, c, k) => sum + light(c)[i]! / light(usual[k]!)[i]!, 0) / own.length); });
   if (wild.area) for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
-    const x = start + (i + 0.5) * TILES, z = start + (j + 0.5) * TILES, tint = by[wild.area(x, z)], light = lighter(x, z);
-    if (!tint && light === 1) continue;
+    if (!i && j % 8 === 0) yield;
+    const x = start + (i + 0.5) * TILES, z = start + (j + 0.5) * TILES, tint = by[wild.area(x, z)], light = lighter(x, z), dry = wild.country?.(x, z) ?? 0;
+    if (!tint && light === 1 && !dry) continue;
     const k = tint ? Math.min(1, wild.deep!(x, z) / 5) : 0;
-    for (let c = 0; c < 3; c++) data[(j * side + i) * 4 + c] = Math.min(255, Math.round(128 * light * (1 + ((tint?.[c] ?? 1) - 1) * k)));
+    for (let c = 0; c < 3; c++) data[(j * side + i) * 4 + c] = Math.min(255, Math.round(128 * light * (1 + ((tint?.[c] ?? 1) - 1) * k) * (1 + (DRY[c]! - 1) * dry)));
   }
   // The sand of the beaches, for `sandy` in paint.ts.
-  if (wild.coast) for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) data[(j * side + i) * 4 + 3] = Math.min(255, Math.max(0, (wild.coast.sand(start + (i + 0.5) * TILES, start + (j + 0.5) * TILES) + 4) * 32));
+  if (wild.coast) for (let j = 0; j < side; j++) { if (j % 8 === 0) yield; for (let i = 0; i < side; i++) data[(j * side + i) * 4 + 3] = Math.min(255, Math.max(0, (wild.coast.sand(start + (i + 0.5) * TILES, start + (j + 0.5) * TILES) + 4) * 32)); }
   const map = new THREE.DataTexture(data, side, side, THREE.RGBAFormat);
   map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
   return map;

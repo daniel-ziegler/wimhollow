@@ -28,16 +28,20 @@
 
 /* The big one: in the middle, above the bar, over everything else. */
 #side #map.big { position: fixed; z-index: 2; left: 50%; top: calc(50% - 1.5rem); translate: -50% -50%; width: min(100vw - 2.5rem, 60rem, 145dvh - 16rem); height: min(100dvh - 11rem, 44rem, 125vw); border-radius: 2.4rem; }
-#side #map.big canvas { border-radius: 1.9rem; }
-#map.big .zooms { left: .7rem; top: .7rem; translate: none; }
+/* A strip along its top says how much you have explored and has the button that closes it, so that neither lies on the land. The map and its icons have the rest. */
+#side #map.big { --strip: 2.5rem; }
+#side #map.big canvas { top: var(--strip); height: calc(100% - var(--strip) - 2.5px); border-radius: 0 0 1.9rem 1.9rem; }
+#map.big #map-names { top: calc(50% + (var(--strip) - 2.5px) / 2); }
+#map.big .zooms { left: .7rem; top: calc(var(--strip) + .6rem); translate: none; }
 #side #map.big .zooms button { width: 2.5rem; height: 2.5rem; font-size: 1.6rem; }
 #side #map.big .zooms button::after { width: 2.9rem; height: 2.9rem; }
 #map.big kbd { right: .5rem; bottom: .5rem; }
 @media (max-height: 500px) { #side #map.big { top: 50%; width: min(100vw - 2.5rem, 150dvh); height: calc(100dvh - 2.5rem); } }
 #side #map .shut { display: none; }
-#side #map.big .shut { position: absolute; z-index: 2; right: .7rem; top: .7rem; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; min-height: 0; padding: 0; border: 2px solid var(--ink); border-radius: 50%; background: #ead3ab; box-shadow: 0 2px 0 rgb(29 24 48 / .42); }
+#side #map.big .shut { position: absolute; z-index: 3; right: 1rem; top: calc((var(--strip) - 1.9rem) / 2); display: grid; place-items: center; width: 1.9rem; height: 1.9rem; min-height: 0; padding: 0; border: 2px solid var(--ink); border-radius: 50%; background: #fbf3dc; }
+#side #map.big .shut::after { content: ""; position: absolute; width: 2.9rem; height: 2.9rem; }
 #side #map.big .shut:hover { background: #f5e3c3; }
-#side #map.big .shut svg { width: 1.4rem; fill: none; stroke: var(--ink); stroke-width: 3.2; stroke-linecap: round; }
+#side #map.big .shut svg { width: 1.15rem; fill: none; stroke: var(--ink); stroke-width: 3.2; stroke-linecap: round; }
 #map-beside { position: fixed; z-index: 1; inset: 0; background: rgb(29 24 48 / .28); pointer-events: auto; }
 #map-beside[hidden] { display: none; }
 /* As a window (pane.ts): it can be larger, and is pulled by its edges and corners. */
@@ -57,7 +61,7 @@
 #map.big.windowed kbd { right: 2.3rem; }
 /* How much of the land you have explored. */
 #map .share { display: none; }
-#map.big .share:not([hidden]) { position: absolute; z-index: 2; left: 50%; top: .7rem; translate: -50% 0; display: block; padding: .3rem 1rem .35rem; border: 2px solid var(--ink); border-radius: 1.3rem; background: #ead3ab; box-shadow: 0 2px 0 rgb(29 24 48 / .42); color: var(--ink); font: 600 1.05rem/1.3 Fredoka, sans-serif; white-space: nowrap; cursor: default; }
+#map.big .share { position: absolute; z-index: 2; inset: 2.5px 2.5px auto; box-sizing: border-box; height: calc(var(--strip) - 2.5px); display: block; padding: 0 3.4rem; border-bottom: 2.5px solid var(--ink); border-radius: calc(2.4rem - 9px) calc(2.4rem - 9px) 0 0; background: #ead3ab; color: var(--ink); text-align: center; font: 600 1rem/calc(var(--strip) - 5px) Fredoka, sans-serif; white-space: nowrap; cursor: default; }
 #map.big.windowed .share { cursor: grab; }
 .grabs #map.big.windowed .share { cursor: grabbing; }
 #map .share b { font-weight: 700; font-variant-numeric: tabular-nums; }

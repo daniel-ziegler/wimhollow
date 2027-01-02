@@ -2,11 +2,14 @@
 // The light around him is the one of an empowered player (aura.ts), worked out in the same way from how far each point is from him, but for somebody large, and stronger in each stage.
 import * as THREE from 'three';
 import { heldOnly, uLow } from './flowing';
-import { custom, paintForParts, PERSON } from './ink';
+import { custom, MAN, paintForParts, PERSON } from './ink';
 import { drawsWithin } from './shaders';
 
 const uT = { value: 0 }, uLook = { value: new THREE.Vector3(0, 0, 1) }, /** How strongly what is still a man gleams. */ uHow = { value: 0.4 };
 export const gleamsBy = (how: number) => { uHow.value = how; };
+/** How much light he has gathered for a blow, from 0 to 1: all that is light on him and in his hands gets hotter. */
+export const chargesBy = (how: number) => { uCharge.value = how; };
+const uCharge = { value: 0 };
 const VERTEX = 'in vec3 color; out vec3 vColor, vN, vAt; void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vN = normalize(mat3(place)*normal); vColor = color; gl_Position = projectionMatrix*viewMatrix*w; }';
 const FLAT = 'void main() { gl_Position = projectionMatrix*viewMatrix*(PLACE*vec4(position, 1.)); }';
 const PUFFS = /* glsl */`float cutAt(vec2 p) { p = fract(p*vec2(.1031, .1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.x*7.); }
@@ -14,18 +17,19 @@ float puffs(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); retu
 /** Only how deep it is, so that of what is clear one sees the nearest side and not everything inside. */
 const DEPTH = custom(FLAT, 'void main() { o = vec4(0.); }', {}, { colorWrite: false, transparent: true, side: THREE.DoubleSide });
 /** Marks where his body is, so that the light around him stays behind it. */
-const MAN = 64, MARKS = custom(FLAT, 'void main() { o = vec4(0.); }', {}, { colorWrite: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, stencilWrite: true, stencilWriteMask: MAN, stencilRef: MAN, stencilZPass: THREE.ReplaceStencilOp });
+const MARKS = custom(FLAT, 'void main() { o = vec4(0.); }', {}, { colorWrite: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, stencilWrite: true, stencilWriteMask: MAN, stencilRef: MAN, stencilZPass: THREE.ReplaceStencilOp });
 /** For the picture of his outline alone, which nobody sees: on a layer of its own. */
 const LAYER = 5, OUTLINE = custom(VERTEX, 'in vec3 vAt; uniform float uLow; void main() { if (vAt.y < uLow) discard; o = vec4(1.); }', { uLow }, { side: THREE.DoubleSide });
 /** The colors of his hair where it is light: nearly white inside, warm at the edges, and always moving. */
-const LIGHT = custom(VERTEX, /* glsl */`in vec3 vColor, vN, vAt; uniform float uT; uniform vec3 uLook; ${PUFFS}
+const LIGHT = custom(VERTEX, /* glsl */`in vec3 vColor, vN, vAt; uniform float uT, uCharge; uniform vec3 uLook; ${PUFFS}
 void main() {
   float ahead = abs(dot(normalize(vN), uLook)), day = smoothstep(-.5, .8, dot(normalize(vN), uToSun)), pale = smoothstep(.12, .62, vColor.g) + .8*smoothstep(.2, .6, vColor.b);
   vec3 at = mod(vAt, 64.); vec2 q = vec2(at.x - at.z, at.y*1.3 - uT*.55); float n = puffs(q*2.3)*.65 + puffs(q*5.1 + 3.)*.35, flow = smoothstep(.3, .75, n);
   vec3 tone = mix(vec3(.96, .29, .01), vec3(1., .47, .04), smoothstep(0., .5, pale)); tone = mix(tone, vec3(1., .82, .38), smoothstep(.5, 1., pale)); tone = mix(tone, vec3(1., .95, .74), smoothstep(1., 1.7, pale));
   tone = mix(tone, vec3(1., .93, .64), (flow*.5 + .2*day)*mix(.45, 1., smoothstep(.3, 1., pale))); tone = mix(tone, vec3(1., .68, .16), (1. - smoothstep(.0, .5, ahead))*.6);
   float a = mix(.66, .95, smoothstep(.0, .5, ahead)) - .24*(1. - flow)*smoothstep(.4, 1., pale);
-  o = vec4(screen(tone), a); }`, { uT, uLook }, { transparent: true, depthWrite: false, depthFunc: THREE.LessEqualDepth, side: THREE.DoubleSide });
+  tone = min(vec3(1.), tone + uCharge*vec3(.04, .17, .04)); a = mix(a, 1., uCharge*.7);
+  o = vec4(screen(tone), a); }`, { uT, uLook, uCharge }, { transparent: true, depthWrite: false, depthFunc: THREE.LessEqualDepth, side: THREE.DoubleSide });
 const GLEAM = custom(VERTEX, /* glsl */`in vec3 vColor, vN, vAt; uniform float uT, uHow; uniform vec3 uLook; ${PUFFS}
 void main() {
   vec3 at = mod(vAt, 64.); float rim = pow(1. - abs(dot(normalize(vN), uLook)), 1.6), n = puffs(vec2((at.x - at.z)*2.6, at.y*2.2 - uT*1.1));

@@ -1,5 +1,7 @@
 // What people can point at with the mouse, where it is, and what the card at the top says about it.
 // To add something new, give it a line in FOES or THINGS_SAY, or a target of its own in `targets`.
+import { campOf } from '../../rules/features/camp-grounds';
+import { starsOf } from '../../rules/features/camp-grounds/stage';
 import { REMADE } from '../../rules/features/kinds/remade';
 import { trickOf } from '../leads';
 import { trickNow } from '../patch-teacher';
@@ -21,14 +23,18 @@ import { FIGURES } from '../view/features/figures';
 import type { View } from '../view/view';
 import { companionOf } from '../companion';
 import { ONDALO } from '../view/ondalo';
-import { traderIn } from '../trader';
+import { isTraderShut, traderIn } from '../trader';
 import { cookIn } from '../cook';
+import { figureOfMender, menderIn, menderOf } from '../mender';
+import { MENDER_NAME } from '../../rules/mender';
+import { MENDER } from '../view/mender';
 import { spiritIn, stageName } from '../stump-spirit';
 import { SPIRIT } from '../view/stump-spirit';
 import { COOK } from '../view/mushroom-cook';
 import { crows } from '../view/features/crow';
 import { talkIn } from '../folk';
 import type { BossKind } from '../../rules/features/bosses';
+import { MOST_LEVEL } from '../../rules/features/levels';
 import type { Shape } from './line';
 import { hands } from '../hands';
 
@@ -74,8 +80,8 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   canoe: { tall: 0.5, wide: 0.8, text: 'Made for the river.' },
   rain_chain: { tall: 2.4, wide: 1, text: 'It sings softly when it rains.' },
   planter: { tall: 0.6, wide: 0.45, text: 'For growing things.' },
-  mapmaker: { tall: 1.7, wide: 0.75, text: 'Maps to the puzzles that teach weapons. Click to look.' },
-  patch_board: { tall: 1.7, wide: 0.75, text: 'Stands in for the spirit who teaches patches. Click to look.' },
+  mapmaker: { tall: 1.7, wide: 0.75, get text() { return `Maps to the puzzles that teach weapons. ${hands.touch ? 'Tap' : 'Click'} to look.`; } },
+  patch_board: { tall: 1.7, wide: 0.75, get text() { return `Stands in for the spirit who teaches patches. ${hands.touch ? 'Tap' : 'Click'} to look.`; } },
   waystone: { tall: 1.7, wide: 0.6, text: 'If you fall nearby, you wake up here.' },
   shrine: { tall: 1.6, wide: 0.6, text: 'You level up here.' }, wild_dewberry: { tall: 1, wide: 0.5, text: 'Sweet and full of dew.', what: 'Plant' }, wild_bellsquash: { tall: 1.45, wide: 0.45, text: 'A fat squash.', what: 'Plant' },
   wild_moonmorel: { tall: 0.95, wide: 0.5, text: 'Each has a pale star where its flower was.', what: 'Plant' }, wild_cloudberry: { tall: 1.25, wide: 0.45, text: 'Berries as soft as clouds.', what: 'Plant' },
@@ -123,6 +129,8 @@ export class Around {
     }
     const { boss } = fight, toad = boss && links.sceneOf(boss.name === 'wartlock' ? 'toad' : 'bosses');
     if (boss && toad && near(boss)) out.push({ key: 'foe boss', side: 'foe', id: 0, boss: true, x: boss.x, z: boss.z, tall: 2.6, wide: Math.max(1, boss.radius), low: 0, shape: { figure: toad.group }, tell: () => ({ name: BOSSES[boss.name], what: 'Boss', text: 'A big fight. Better bring friends.', health: null, item: null, has: null }) });
+    const { roams } = fight, old = roams && links.sceneOf('bosses');
+    if (roams && old && near(roams)) out.push({ key: 'folk brightbeard', side: 'folk', id: 0, x: roams.x, z: roams.z, tall: 2.6, wide: 0.8, low: 0, shape: { figure: old.group }, tell: () => ({ name: 'Brightbeard', what: 'Spirit', text: `Looks for somebody strong enough to fight: level ${MOST_LEVEL}, with the Tollstorm beaten.`, health: null, item: null, has: null }) });
     for (const person of game.people.values()) {
       if (person.id === game.you || !near(person.shown)) continue;
       const { x, z } = person.shown;
@@ -132,15 +140,17 @@ export class Around {
       } });
     }
     const mine = companionOf(game), wim = mine.here ? mine.at : null;
-    if (wim && near(wim)) out.push({ key: 'folk wim', side: 'folk', id: 0, x: wim.x, z: wim.z, tall: 1.5, wide: 0.35, low: 0.8, shape: this.soft(), tell: () => ({ name: 'Wim', what: 'Spirit', text: `Goes where you go, mostly.${mine.keepsQuiet ? '' : ' Click to talk.'}`, health: null, item: null, has: null }) });
+    if (wim && near(wim)) out.push({ key: 'folk wim', side: 'folk', id: 0, x: wim.x, z: wim.z, tall: 1.5, wide: 0.35, low: 0.8, shape: this.soft(), tell: () => ({ name: 'Wim', what: 'Spirit', text: `Goes where you go, mostly.${mine.keepsQuiet ? '' : ` ${hands.touch ? 'Tap' : 'Click'} to talk.`}`, health: null, item: null, has: null }) });
     for (const hog of pettingIn(game).hogs.values()) if (near(hog)) out.push({ key: `folk hog ${hog.id}`, side: 'folk', id: hog.id, x: hog.x, z: hog.z, tall: 0.62, wide: 0.42, low: 0, shape: figured(hog.figure), tell: () => ({ name: 'Thistlehog', what: 'Animal', text: game.gear ? 'Friendly. Likes to be petted, and loves unicorn carrots.' : 'Friendly, and likes to be petted.', health: null, item: null, has: null }) });
     const talk = talkIn(game);
     if (talk.figures) for (const [who, name, text] of [['moth', 'Moth', 'Lives by the pond. You can talk to her.'], ['heron', 'Heron', 'Lives by the pond. You can talk to him.']] as const) if (near(talk.at[who])) out.push({ key: `folk ${who}`, side: 'folk', id: 0, x: talk.at[who].x, z: talk.at[who].z, tall: who === 'moth' ? 1.25 : 1.35, wide: 0.4, low: who === 'moth' ? 0.5 : 0, shape: { figure: talk.figures[who] }, tell: () => ({ name, what: '', text, health: null, item: null, has: null }) });
     if (talk.sister && near(talk.sister)) { const { x, z, figure } = talk.sister; out.push({ key: 'folk sister', side: 'folk', id: 0, x, z, tall: 1.2, wide: 0.45, low: 0.45, shape: { figure }, tell: () => ({ name: 'The moth’s sister', what: 'Moth', text: talk.stage === 'home' ? 'Home again.' : 'Follows any light that is close.', health: null, item: null, has: null }) }); }
     const trades = traderIn(game), cooks = cookIn(game), sleeps = spiritIn(game);
     if (sleeps?.figure?.visible && near(sleeps)) out.push({ key: 'folk stump', side: 'folk', id: 0, x: sleeps.x, z: sleeps.z, tall: SPIRIT.tall, wide: SPIRIT.wide * 0.8, low: 0, shape: figured(sleeps.figure), tell: () => ({ name: stageName(game), what: 'Spirit', text: 'Older than its stump, and not a morning person.', health: null, item: null, has: null }) });
-    if (cooks?.figure && near(cooks)) out.push({ key: 'folk cook', side: 'folk', id: 0, x: cooks.x, z: cooks.z, tall: COOK.tall, wide: COOK.wide, low: 0, shape: figured(cooks.figure), tell: () => ({ name: 'Mushroom cook', what: 'Cook', text: 'Wears the lid of its own pot. Click to talk.', health: null, item: null, has: null }) });
-    if (trades?.figure && near(trades)) out.push({ key: 'folk trader', side: 'folk', id: 0, x: trades.x, z: trades.z, tall: ONDALO.tall, wide: ONDALO.wide, low: 0, shape: figured(trades.figure), tell: () => ({ name: 'Ondalo', what: 'Trader', text: 'Carries a little of everything. Click to trade.', health: null, item: null, has: null }) });
+    const mends = menderIn(game);
+    if (mends && near(mends)) out.push({ key: 'folk mender', side: 'folk', id: 0, x: mends.x, z: mends.z, tall: MENDER.tall, wide: MENDER.wide * 0.8, low: 0, shape: figured(figureOfMender(game)), tell: () => ({ name: menderOf(game).met ? MENDER_NAME : 'Old mender', what: 'Spirit', text: `Hums while she sews. ${hands.touch ? 'Tap' : 'Click'} to talk.`, health: null, item: null, has: null }) });
+    if (cooks?.figure && near(cooks)) out.push({ key: 'folk cook', side: 'folk', id: 0, x: cooks.x, z: cooks.z, tall: COOK.tall, wide: COOK.wide, low: 0, shape: figured(cooks.figure), tell: () => ({ name: 'Mushroom cook', what: 'Cook', text: `Wears the lid of its own pot. ${hands.touch ? 'Tap' : 'Click'} to talk.`, health: null, item: null, has: null }) });
+    if (trades?.figure && near(trades)) out.push({ key: 'folk trader', side: 'folk', id: 0, x: trades.x, z: trades.z, tall: ONDALO.tall, wide: ONDALO.wide, low: 0, shape: figured(trades.figure), tell: () => ({ name: 'Ondalo', what: 'Trader', text: isTraderShut(game) ? 'Too busy with that big bag to talk. Come back once you have a canoe.' : `Carries a little of everything. ${hands.touch ? 'Tap' : 'Click'} to trade.`, health: null, item: null, has: null }) });
     for (const [id, crow] of crows) if (near(crow)) out.push({ key: `folk crow ${id}`, side: 'folk', id: 0, x: crow.x, z: crow.z, tall: 1.3, wide: 0.35, low: 0.6, shape: { figure: crow.figure }, tell: () => ({ name: 'Crow', what: '', text: 'It has its eye on your bag.', health: null, item: null, has: null }) });
     for (const thing of game.land.things.values()) {
       const { kind, id, x, z, state } = thing;
@@ -149,6 +159,12 @@ export class Around {
         const item = state.item;
         if (!isItemId(item)) continue;
         out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: 0.35, wide: 0.3, low: 0, shape: { thing: id }, tell: () => ({ name: itemInfo(item).name, what: Number(state.count) > 1 ? `× ${state.count}` : '', text: ITEMS_SAY[item] ?? shortOf(item), health: null, item, has: null }) });
+        continue;
+      }
+      const camp = kind === 'landmark' && state.look === 'callhorn' ? campOf(state.camp) : null;
+      if (camp) {
+        const stars = starsOf(camp);
+        out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: 2.3, wide: 1, low: 0, shape: { thing: id }, tell: () => ({ name: camp.name, what: stars === 1 ? '1 star of 5' : `${stars} stars of 5`, text: `For ${camp.people.charAt(0).toLowerCase()}${camp.people.slice(1)}. Blow the horn to call your friends.`, health: null, item: null, has: null }) });
         continue;
       }
       const say = THINGS_SAY[kind];

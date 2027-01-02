@@ -5,7 +5,7 @@ import type { Thing } from '../../../rules/things';
 import { query } from '../../address';
 import { fightOf } from '../../fight';
 import { hearWaystones, TRAVEL, travelsIn, waystonesOf } from '../../waystones';
-import { WHOLE } from './map-whole';
+import { WHOLE } from '../../played';
 import type { StartScreen } from './screen';
 import './waystones.css';
 
@@ -16,7 +16,7 @@ const SHUTS_MS = 260, DRAWS_MS = 250, OPENS_MS = 2500;
 const BESIDE = 2.4, SEEN = 14, ANGRY = 5;
 /** The way to the camera along the ground. A click on a stone lands on the ground behind it, up to so far away, and so far to each side. */
 const DOWN = { x: 0.6691, z: 0.7431 }, BEHIND = 2.2, ASIDE = 0.8;
-/** On the prototype and test copies everyone can go to every waystone from the start, but never on the live game or in the alpha. `?unpowered` in the address leaves them as players have them, and so does a map that hides what nobody has seen (map-whole.ts), because it would mark all of them there. */
+/** Wherever the map shows all of the land (client/played.ts), everyone can go to every waystone from the start, but never in a world that people play in. `?unpowered` in the address leaves them as players have them, and so does a map that hides what nobody has seen because it would mark all of them there. */
 const ALL = WHOLE && !query.has('unpowered');
 const UNPOWERED = 'This isn’t fully powered yet. Ondalo may be able to help.';
 
@@ -61,10 +61,18 @@ export const waystones: StartScreen = app => {
       if ('lit' in heard) { hearWaystones(game, heard); if (!asked) { asked = true; setTimeout(() => app.ask('waystones', { all: true })); } return; }
       if (!('who' in heard)) return;
       const you = heard.who === game.you, arrives = heard.now === 'arrives';
-      // Whoever arrives waits until the screen is open again.
-      travels.set(heard.who, { arrives, at: now + (arrives && you ? DRAWS_MS : 0) });
+      // You wait until the screen is open again.
+      // A friend is hidden until they are shown in their new place, which takes longer on a bad connection than the first third of this.
+      const way = { arrives, at: arrives && you ? Infinity : arrives ? now + Math.max(0, game.showsLate - RETURNS * 0.25) : now };
+      travels.set(heard.who, way);
       if (!you) return;
-      if (arrives) setTimeout(opens, DRAWS_MS); else { shuts = window.setTimeout(shut, DISSOLVES - SHUTS_MS); gone = window.setTimeout(opens, OPENS_MS); }
+      // Drawing a new place for the first time can take a slow computer a second. So it opens only once you are drawn there, or the old place would show once more.
+      const from = game.me && { ...game.me.shown }, began = now;
+      const after = (pictures: number) => {
+        const moved = !from || !game.me || Math.hypot(game.me.shown.x - from.x, game.me.shown.z - from.z) > 2 || performance.now() - began > 800;
+        if (pictures) requestAnimationFrame(() => after(moved ? pictures - 1 : pictures)); else setTimeout(() => { way.at = performance.now(); opens(); }, DRAWS_MS);
+      };
+      if (arrives) after(3); else { shuts = window.setTimeout(shut, DISSOLVES - SHUTS_MS); gone = window.setTimeout(opens, OPENS_MS); }
     },
     still() { const way = travels.get(game.you); return !!way && performance.now() - way.at < (way.arrives ? RETURNS * 0.7 : OPENS_MS); },
   };

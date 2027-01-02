@@ -1,5 +1,7 @@
 // The one tooltip for items. Anything on the screen with data-tip="<item id>" gets it: point at it, move there with the Tab key, or tap it on a phone.
 // Nobody writes what it says: effects.ts and item-effects.ts have it as data from the rules, and effect.ts turns that into lines. See docs/guide/texts.md.
+import { touchLines } from './touch-text';
+import { likeLine } from './like-text';
 import { hands } from '../hands';
 import type { Cell } from '../../rules/patchwork';
 import { picks } from './features/patchwork-cloth';
@@ -21,7 +23,7 @@ import { rightKnown } from './right-known';
 import { picture } from './pictures';
 import { pieceNow, sews, statTable, stripOf, thanOf, usesOf } from './stats';
 import { explains, learned, onExplain, WORDS, withWords, wordsIn, wordText, type WordId } from './words';
-import { briefCard, briefOf, isWhole, moreLine, onWhole } from './brief';
+import { abilityLine, briefCard, briefOf, isWhole, moreLine, onWhole } from './brief';
 import { rareMark, rareWords } from './rare-look';
 import './tip.css';
 
@@ -36,7 +38,7 @@ export function kindLine(item: ItemId): string {
 /** The same for a card: how rare it is stands on a label in its color (rare-look.ts). */
 export const kindHtml = (item: ItemId): string => { const word = rareWords(item); return word ? `<span class="rare-word"${rareMark(item)}>${mark(item)}${word}</span>` : kindLine(item); };
 /** Everything that a patch does, wherever it lies, and what it costs each time. */
-export const patchLines = (item: ItemId): string => { const energy = SPIRIT.on && drawOf(item); return `${energy ? priceLine({ energy, each: 'trigger' }) : ''}${effectLines(patchEffects(item, RATE.bends()), { arrows: true })}`; };
+export const patchLines = (item: ItemId): string => { const touching = touchLines(item); if (touching) return touching; const energy = SPIRIT.on && drawOf(item); return `${energy ? priceLine({ energy, each: 'trigger' }) : ''}${effectLines(patchEffects(item, RATE.bends()), { arrows: true })}${abilityLine(item)}${likeLine(item)}`; };
 /** A part of a tooltip with a heading of its own, such as the right click. */
 const part = (name: string, effects: readonly Effect[], price: Price) => (effects.length ? buttonPart(name, effects, price) : '');
 /** The right click of a main hand. elements: what each element would do to it too. */
@@ -55,9 +57,9 @@ const ownsOf = (all: readonly Effect[], elements: readonly string[] = [], which 
 /** A weapon, in the order of docs/guide/texts.md: what it always gives, then each click with all that is about it. always, click: the numbers of the two. more: what patches do to it. */
 export function weaponText(item: ItemId, piece: SlotBuild, always: string, click: string, more = ''): string {
   const all = ownsOf(itemEffects(item, piece), piece.elements), gives = all.filter(isAlways), garden = besidesOf(item);
-  return `${always}${effectLines(gives)}${buttonPart(LEFT, all.filter(e => !isAlways(e)), {}, `${stripOf(piece)}${click}`)}${more}${partsOf(item)}${garden.length ? `<h3 class="part">${WHENS.harvest}</h3>${effectLines(garden.map(({ when: _, ...e }) => e))}` : ''}`;
+  return `${always}${effectLines(gives)}${buttonPart(LEFT(), all.filter(e => !isAlways(e)), {}, `${stripOf(piece)}${click}`)}${more}${partsOf(item)}${garden.length ? `<h3 class="part">${WHENS.harvest}</h3>${effectLines(garden.map(({ when: _, ...e }) => e))}` : ''}`;
 }
-const LEFT = 'Left Click', isAlways = ({ does }: Effect) => does.k === 'elements' || does.k === 'stat' && does.stat === 'imbued';
+const LEFT = () => hands.touch ? 'Attack' : 'Left Click', isAlways = ({ does }: Effect) => does.k === 'elements' || does.k === 'stat' && does.stat === 'imbued';
 /** Whether a second one is of no use, because only one fits on the patchwork. */
 export const onlyOne = (item: ItemId) => isPatch(item) && mostOf(item) === 1;
 /** Everything about an item below its name: what kind it is, what it is for, its numbers next to what you wear, and what people make from it. kind: false where that stands somewhere else already. */
@@ -150,6 +152,9 @@ export class Tip {
   /** What somebody clicked, see PINS. It stays, whatever the mouse is on. */
   private pin: HTMLElement | null = null;
 
+  /** What the finger went down on. What only slides under it afterwards gets no card. */
+  private pressed: string | undefined;
+
   /** What can be done with something, for a button at the end of its tooltip. */
   deedOf: (on: HTMLElement) => Deed | null = () => null;
   /** What needs none, because the page itself says all of it. */
@@ -173,14 +178,17 @@ export class Tip {
       if ((e.target as Element).closest('#tip .tip-do')) { this.act(); return; }
       if (this.card.contains(e.target as Node)) { if (this.pin) return; clearTimeout(this.timer); this.timer = 0; this.card.classList.remove('fades'); this.tapped = !this.tapped; this.tappedWord = this.tapped ? wordAt(e.target) : null; this.fill(); return; }
       // Not for what a press only brought up under the finger, and not over the buttons of a page for trying things.
-      if ((e as PointerEvent).pointerType === 'mouse' || !(e.target as Element).closest('[data-tip]') || (e.target as Element).closest('.feel-side')) return; const { x, y } = e as PointerEvent; setTimeout(() => this.over(document.elementFromPoint(x, y)));
+      const about = this.pressed;
+      if ((e as PointerEvent).pointerType === 'mouse' || about === undefined || (e.target as Element).closest('.feel-side')) return;
+      const { x, y } = e as PointerEvent;
+      setTimeout(() => { const on = document.elementFromPoint(x, y); if (on?.closest<HTMLElement>('[data-tip]')?.dataset.tip === about) this.over(on); });
     });
     // Where even that isn't enough room, the wheel scrolls it while Ctrl is held.
     addEventListener('wheel', e => { if (this.on && explains() && this.card.classList.contains('long')) { e.preventDefault(); e.stopPropagation(); this.card.scrollTop += e.deltaY; } }, { passive: false, capture: true });
     onWhole(() => { if (this.on) { clearTimeout(this.timer); this.timer = 0; this.card.classList.remove('fades'); this.fill(); } });
     onExplain(() => { if (this.stays && !explains()) { this.stays = false; this.settle(); return; } if (this.on) { this.card.classList.remove('fades'); this.fill(); } });
     // Away while something is dragged, and when what it is about has gone.
-    addEventListener('pointerdown', e => { if (!this.card.contains(e.target as Node) && !(this.pin && isAside(e.target))) { this.pin = null; this.show(null); } }, true);
+    addEventListener('pointerdown', e => { this.pressed = (e.target as Element).closest?.<HTMLElement>('[data-tip]')?.dataset.tip; if (!this.card.contains(e.target as Node) && !(this.pin && isAside(e.target))) { this.pin = null; this.show(null); } }, true);
     document.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !this.pin) this.show(null); }); // A finger leaves after each tap.
     // The menu that Escape opens would lie below it.
     addEventListener('keydown', e => { if (e.key === 'Escape' && !this.pin) this.show(null); });
@@ -283,7 +291,7 @@ export class Tip {
     this.on = on; this.tapped = false; this.tappedWord = null; this.word = null; this.panel = on?.closest('[id]') ?? null;
     this.fill();
   }
-  /** On the patchwork no tooltip ever lies on something that is sewn on: it stands in place of the gains beside the board. A thread leads to it from what it is about. Returns whether this is there. */
+  /** On the patchwork no tooltip ever lies on something that is sewn on: it stands in place of the gains beside the board, and leaves the numbers at their top free (strength-card.ts) where it can. A thread leads to it from what it is about. Returns whether this is there. */
   private docks(on: HTMLElement): boolean {
     const { card } = this, page = coarse() ? null : on.closest('.patchwork'), gains = page?.querySelector('.sum'), board = page?.querySelector('.field')?.getBoundingClientRect();
     card.classList.remove('tight', 'docked', 'long', 'in-place'); card.style.width = card.style.maxWidth = card.style.maxHeight = '';
@@ -298,13 +306,22 @@ export class Tip {
     // In a narrow window the gains are further down, maybe out of sight. There it stands right below the board, or below the list for what is in that.
     const begins = beside ? place.top : Math.min(place.top, (on.closest('.tray') ?? page.querySelector('.told') ?? gains).getBoundingClientRect().bottom + 4);
     // It grows downward from where it always begins, and moves up only if even smaller words don't fit there.
-    const { tall } = (!inGains && this.sizes(wide, innerHeight - 8 - Math.max(first, begins), true)) || this.sizes(wide, innerHeight - 8 - first)!;
-    const top = !inGains ? begins : around.bottom + GAP + tall <= innerHeight - 8 || around.top - GAP - tall < first ? around.bottom + GAP : around.top - GAP - tall;
+    const free = beside && !inGains ? this.belowNumbers(page, place, wide) : null;
+    page.classList.toggle('counts', free !== null);
+    const { tall } = free ?? ((!inGains && this.sizes(wide, innerHeight - 8 - Math.max(first, begins), true)) || this.sizes(wide, innerHeight - 8 - first)!);
+    const top = free ? free.top : !inGains ? begins : around.bottom + GAP + tall <= innerHeight - 8 || around.top - GAP - tall < first ? around.bottom + GAP : around.top - GAP - tall;
     // Below the board it goes along sideways, so that it stands under what it is about.
     const under = beside || inGains ? place.left : Math.max(place.left, Math.min(around.left + around.width / 2 - wide / 2, place.right - wide));
     card.style.left = `${under}px`; card.style.top = `${Math.max(first, Math.min(top, innerHeight - 8 - tall))}px`;
     if (!inGains) this.ties(on, page);
     return true;
+  }
+  /** Right below the numbers at the top of the gains, so that they stay in sight. Null where there is no room for it, as in a small window with the list above them. */
+  private belowNumbers(page: Element, place: DOMRect, wide: number): { tall: number; top: number } | null {
+    const numbers = page.querySelector('.sum .strength')?.getBoundingClientRect();
+    if (!numbers || numbers.bottom <= place.top) return null;
+    const top = numbers.bottom + GAP / 2, fits = this.sizes(wide, innerHeight - 8 - top, true);
+    return fits && { tall: fits.tall, top };
   }
   /** The bag has such a place too, beside its pockets, for all that can be moved while it is open: no pocket is ever covered. */
   private docksInBag(on: HTMLElement): boolean {
@@ -330,7 +347,7 @@ export class Tip {
   /** The page whose gains make way for it. */
   private told: Element | null = null;
   private asks(on: Element | null) { this.lit?.classList.remove('asked'); this.lit?.closest('.cloths')?.classList.remove('tells-one'); on?.classList.add('asked'); on?.closest('.cloths')?.classList.add('tells-one'); this.lit = on; }
-  private tells(page: Element | null) { if (this.told !== page) this.told?.classList.remove('tells'); page?.classList.add('tells'); this.told = page; if (!page) { this.asks(null); this.thread.remove(); this.ring.remove(); } }
+  private tells(page: Element | null) { if (this.told !== page) this.told?.classList.remove('tells', 'counts'); page?.classList.add('tells'); this.told = page; if (!page) { this.asks(null); this.thread.remove(); this.ring.remove(); } }
   /** Makes it this wide and no higher than `room`: smaller first, and at last it scrolls. What words mean stands below the text, in the same card, and there is always room for the longest of them, so that the text stays where it is while someone points at one.
    * tall: its height, with that room. all: how high it is with every word explained. */
   private sizes(wide: number, room: number): { tall: number; all: number };
@@ -376,6 +393,9 @@ export class Tip {
     const from = beside ? { x: list ? Math.min(own.right, list.right) : own.right, y: along(s => s.right > own.right - 2, 'top', 'bottom') } : { x: along(s => s.bottom > own.bottom - 2, 'left', 'right'), y: list ? Math.min(own.bottom, list.bottom) : own.bottom };
     // What is half scrolled away has its thread where it still shows.
     if (list) { if (beside) from.y = within(from.y, list.top + 6, list.bottom - 6); else from.x = within(from.x, list.left + 6, list.right - 6); }
+    // A small cross on a connection that does nothing stays free.
+    const svg = (on as Partial<SVGElement>).ownerSVGElement, duds = svg ? [...svg.querySelectorAll<SVGGElement>(`.dud[data-dud="${on.dataset.piece}"]`)] : [], square = field.getBoundingClientRect().width / (FIELD * SQUARE + 12) * SQUARE;
+    if (duds.some(d => { const r = d.lastElementChild!.getBoundingClientRect(); return Math.hypot(mid(r.left, r.right) - from.x, mid(r.top, r.bottom) - from.y) < square * 0.3; })) { if (beside) from.y += square * 0.3; else from.x += square * 0.3; }
     const to = beside ? { x: card.left, y: within(from.y, card.top + 26, card.bottom - 26) } : { x: within(from.x, card.left + 26, card.right - 26), y: card.top };
     // Its color begins in the middle of the ring around what it is about, and its dark edge outside of that, so that both are one line. In a list the ring is an outline in pixels, on the board it is a drawing (patchwork.css, picks).
     const one = field.getBoundingClientRect().width / (FIELD * SQUARE + 12), [color, dark] = list ? this.pin ? [2, 5] : [1, 3] : this.pin ? [6 * one, 8.5 * one] : [-3 * one, 0.5 * one];
@@ -384,13 +404,15 @@ export class Tip {
     this.thread.setAttribute('class', `thread${this.pin ? ' stays' : ''}`); this.thread.setAttribute('aria-hidden', 'true');
     this.thread.innerHTML = `<path class="under" d="M${curve}"/><path class="front" d="M${at(begins + color, a)}L${curve}"/>`;
     if (this.thread.parentElement !== field) field.querySelector('.cloths')!.after(this.thread);
-    const edge = on.querySelector('.halo path')?.getAttribute('d'), svg = (on as Partial<SVGElement>).ownerSVGElement;
+    const edge = on.querySelector('.halo path')?.getAttribute('d');
     if (!edge || !svg) { this.ring.remove(); return; }
     this.ring.setAttribute('class', `ring${this.pin ? ' stays' : ''}`); this.ring.setAttribute('aria-hidden', 'true'); this.ring.setAttribute('viewBox', svg.getAttribute('viewBox')!);
     // After a click it is picked, and looks like everything that is.
     const cells = this.pin ? on.dataset.cells?.split(' ').map(c => c.split(',').map(Number) as unknown as Cell) : undefined;
     const html = cells ? picks(cells) : ['glow', 'under', 'front'].map(what => `<path class="${what}" d="${edge}"/>`).join('');
-    if (this.ringed !== html) this.ring.innerHTML = this.ringed = html;
+    // It would lie below the ring, so it is drawn once more above it.
+    const all = html + duds.map(d => d.outerHTML).join('');
+    if (this.ringed !== all) this.ring.innerHTML = this.ringed = all;
     if (this.ring.parentElement !== field) field.append(this.ring);
   }
   /** The words that it can explain. */
@@ -422,6 +444,9 @@ export class Tip {
     if (inBag && isItemId(item!)) this.card.querySelector('.tip-text > h2')?.insertAdjacentHTML('afterbegin', picture(item));
     // Not in a short look, where a word would catch a blow.
     this.card.classList.toggle('points', !this.timer && !coarse() && this.card.querySelector('u[data-tip]') !== null);
+    // The short card of food says what it does, but a goal sends people out to find it.
+    const sources = short && on.dataset.sends !== undefined && isItemId(item!) ? itemEffects(item).filter(e => e.does.k === 'source').slice(0, 2) : [];
+    if (sources.length && !text.includes('Source:')) this.card.querySelector('.tip-text')?.insertAdjacentHTML('beforeend', effectLines(sources));
     // What only holds for this one, such as how many of a patch are free.
     if (on.dataset.note) this.card.querySelector('.tip-text')?.insertAdjacentHTML('beforeend', `<p class="only">${on.dataset.note}</p>`);
     // A word in a number of the patchwork also says what that number comes from.
@@ -436,7 +461,8 @@ export class Tip {
     const at = on.getBoundingClientRect(), { offsetWidth: wide, offsetHeight: tall } = this.card, keep = (value: number, most: number) => Math.max(8, Math.min(value, most - 8));
     // Beside it. Below your armor, so that health and energy stay free. Above it in the bar, where it would cover the other slots, where the screen is narrow, so that a finger doesn't cover it, and above something long.
     // On the pages for trying things it goes beside the whole side, so that the other pictures there stay free.
-    const side = coarse() ? null : on.closest('.feel-side')?.getBoundingClientRect();
+    // On a phone held sideways, what a goal names opens beside the goals, so that they and the round buttons stay free.
+    const side = (coarse() ? innerHeight <= 500 ? on.closest('#goals') : null : on.closest('.feel-side'))?.getBoundingClientRect();
     if (side) { this.card.style.left = `${side.left - GAP - wide > 8 ? side.left - GAP - wide : keep(side.right + GAP, innerWidth - wide)}px`; this.card.style.top = `${keep(at.top, innerHeight - tall)}px`; return; }
     // Over the row to choose other gear from (swaps.ts), or beside that where the screen is low, so that none of it is covered.
     const row = on.closest('#worn, #swaps') ? document.querySelector('#swaps:not([hidden])')?.getBoundingClientRect() : on.closest('#hotbar') && document.querySelector('#hotbar .unfolded')?.getBoundingClientRect();
@@ -447,6 +473,9 @@ export class Tip {
       this.card.style.top = `${above ? row.top - GAP - tall : keep(row.bottom - tall, innerHeight - tall)}px`;
       return;
     }
+    // On a phone held sideways a card above the bar would lie over you, and over what you are about to put down. So it goes to the left edge.
+    const bar = coarse() && innerHeight <= 500 && on.closest('#hotbar')?.getBoundingClientRect();
+    if (bar) { this.card.style.left = '8px'; this.card.style.top = `${keep(bar.top - GAP - tall, innerHeight - tall)}px`; return; }
     const left = at.left - GAP - wide > 8, right = at.right + GAP + wide < innerWidth - 8, beside = !coarse() && !on.closest('#hotbar, #worn, #patch-plan, #hearts .armor') && at.width < WIDE && (right || left);
     this.card.style.left = `${beside ? (right ? at.right + GAP : at.left - GAP - wide) : keep(at.left + at.width / 2 - wide / 2, innerWidth - wide)}px`;
     this.card.style.top = `${beside ? keep(at.top, innerHeight - tall) : at.top - GAP - tall > 8 ? at.top - GAP - tall : keep(at.bottom + GAP, innerHeight - tall)}px`;

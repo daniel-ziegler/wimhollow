@@ -282,7 +282,10 @@ it('the ghost of a bow hits no more enemies than its arrow could, and the ghost 
 
 it('switching gear keeps the patchwork, and going back to the old gear brings it back exactly', () => {
   const valley = LANDS['valley-1'](), land = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
+  const had = SPIRIT.on;
   for (const id of SEWN_IDS) {
+    // Before spirit energy the Acorn Shield was an off-hand, and a board with it had no weapon to change.
+    SPIRIT.on = had || !wornOn(sewnBoard(id)).weapon;
     const world = new World(land), adventure = new Adventure(world, NEW_ADVENTURE, { now: () => 1e12, random: () => 0.5, cleared() {}, keep: { thing() {}, thingGone() {}, bag() {}, recipe() {}, note() {} }, tell() {} }, true, true);
     const you = world.join('Ada', 0, { x: 87.5, z: 93.5, facing: 0 });
     prepareBetween(adventure, you); adventure.joined(you); liftPockets(adventure, you, 30);
@@ -302,6 +305,7 @@ it('switching gear keeps the patchwork, and going back to the old gear brings it
     wearAll(adventure, you, worn);
     expect(pack(boardOf(adventure, you)), id).toEqual(pack(first));
   }
+  SPIRIT.on = had;
 });
 
 it('the ghost of a bow hits no more enemies than its arrow could', () => {

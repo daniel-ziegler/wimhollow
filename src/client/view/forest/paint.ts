@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { BANK_GLSL } from '../coast/bank';
 import { CHUNK } from '../../../rules/forest';
 import { CUT } from './trunks';
-import { ACROSS, DOWN, drawBlades, drawStamps, STAMPS, type Stamp } from './stamps';
+import { sheets } from './stamp-maker';
+import { ACROSS, DOWN, STAMPS, type Sheet, type Stamp } from './stamps';
 import { clouds, EARTH } from './earth';
 import { HEAP, INK_VALUES, LINE_GLSL, marks, TREE } from '../ink';
 import { GRAIN_GLSL, MOST_MOONS, MOST_PUDDLES, SKY, SKY_GLSL } from '../sky';
@@ -20,13 +21,13 @@ import { noHoles } from '../backdrop';
 import { KINDLED_GLSL, KINDLE_GLSL, kindles, RISEN_GLSL, SHINING_GLSL } from './kindle';
 import { BEND_UNIT, type Tread } from './tread';
 import { HILL, HIGH_GLSL, SLOPE } from '../waterfall/bank';
-import { FOAM, MOUTH, OPEN_SEA, RUNS, ROCK_FRAGMENT, ROCK_VERTEX, SAND, SEA_FRAGMENT, SEA_VERTEX } from '../coast/paint';
+import { FOAM, MOUTH, OPEN_SEA, RUNS, ROCK_FRAGMENT, ROCK_VERTEX, SAND, SEA_FRAGMENT, SEA_VERTEX, WASH_FRAGMENT, WASH_VERTEX } from '../coast/paint';
 
 const vec = (color: number) => new THREE.Color(color);
 const cellOf = (name: Stamp) => { const i = STAMPS.indexOf(name); return new THREE.Vector2(i % ACROSS, Math.floor(i / ACROSS)); };
 const triple = (a: readonly number[]) => new THREE.Vector3(...(a as [number, number, number]));
 
-function sheet(canvas: HTMLCanvasElement) {
+function sheet(canvas: Sheet) {
   const t = new THREE.CanvasTexture(canvas);
   t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 1; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
   return t;
@@ -65,11 +66,11 @@ uniform vec4 uPuddles[${MOST_PUDDLES}]; uniform float uWet;
 /** Tiles to the edge of the nearest puddle, above 0 in it. view/puddles.ts has the same sum. */
 float puddle(vec2 p) { float most = -9.; if (uWet <= 0.) return most; float full = smoothstep(0., .8, uWet);
   for (int i = 0; i < ${MOST_PUDDLES}; i++) { vec4 u = uPuddles[i]; if (u.z <= 0.) break; vec2 d = p - u.xy; float l = dot(d, d); if (l > 6.) continue; float a = atan(d.y, d.x) + u.w*6.283;
-    most = max(most, u.z*full*(1. + .16*sin(a*2.) + .1*sin(a*3. + u.w*17.) + .05*sin(a*5. + u.w*31.)) - sqrt(l)); }
+    most = max(most, u.z*full*(1. + .2*sin(a*2.) + .06*sin(a*3. + u.w*17.) + .02*sin(a*5. + u.w*31.)) - sqrt(l)); }
   return most; }
 /** The sun on the ground, with the uneven edge that the ground's own shade has. */
 float sunny(vec2 p, float early) { return sunOn((p - uMapBox.xy)*uMapBox.zw, early, (ns(p*5.) - .5)*.18, .4, .46); }`;
-const VIEW = /* glsl */`uniform vec3 uRight, uUp, uAway, uMe; uniform float uTime;
+const VIEW = /* glsl */`uniform vec3 uRight, uUp, uAway, uMe; uniform float uTime, uTide;
 const vec2 WIND = vec2(.86, -.51);
 float gust(vec2 p) { return smoothstep(.38, .82, ns(vec2(dot(p, WIND)*.17 - uTime*.55, dot(p, vec2(-WIND.y, WIND.x))*.1))); }`;
 /** Where the leaves of a rare tree begin, and how far up from there the last of them begin to go. */
@@ -100,11 +101,13 @@ const HEART = 0.6;
 
 /** place says where the Mushroom Hollow is, and where the path of stones runs, each from 0 to 1, and how far the dirt paths are. It covers the same ground as the map. */
 export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread, mapBox: THREE.Vector4, tints: THREE.Texture, bank: { map: THREE.Texture; box: THREE.Vector4 }, axes: { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }, /** The only drawings of plants that this land needs. */ only?: ReadonlySet<Stamp>) {
-  const kinds = PLANTS.map(k => STYLE.plants[k]), w = STYLE.water, h = STYLE.hollow;
+  const [stamps, blades] = sheets(only), kinds = PLANTS.map(k => STYLE.plants[k]), w = STYLE.water, h = STYLE.hollow;
   const u = {
     ...SKY,
     uMap: { value: map }, uPlace: { value: place }, uTints: { value: tints }, uBank: { value: bank.map }, uBankBox: { value: bank.box }, uMapBox: { value: mapBox }, uShade: { value: triple(STYLE.shade) },
     uRight: { value: axes.right }, uUp: { value: axes.up }, uAway: { value: axes.away }, uTime: { value: 0 },
+    /** How many waves have come up the beaches, see coast/waves.ts. */
+    uTide: { value: 0 },
     /** Where you stand, and how wide the treetops are open around you now. */
     uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 }, uWim: { value: new THREE.Vector4() }, uLeafSize: { value: 1 },
     /** Everyone nearby. Each has a small shadow. */
@@ -120,8 +123,8 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
     uRipples: { value: Array.from({ length: MOST_RIPPLES }, () => new THREE.Vector4(0, 0, -1, 1)) },
     ...rockPictures(only !== undefined), ...slabPictures(only !== undefined),
     uPick: { value: new THREE.Vector2(1e6, 1e6) },
-    uStamps: { value: sheet(drawStamps(only)) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uTreeLine: { value: triple(STYLE.treeLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
-    uBlades: { value: sheet(drawBlades()) },
+    uStamps: { value: sheet(stamps!) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uTreeLine: { value: triple(STYLE.treeLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
+    uBlades: { value: sheet(blades!) },
     uHigh: { value: null as THREE.Texture | null }, uHighFrom: { value: new THREE.Vector2() },
     uTrunk: { value: STYLE.trunk.map(vec) }, uDusk: { value: STYLE.hollow.trunk.map(vec) }, uBark: { value: STYLE.barkTints.map(triple) },
     uGrass: { value: [...STYLE.grass, ...h.grass].map(vec) }, uGround: { value: [STYLE.earth[0], STYLE.earth[1], STYLE.cleared, STYLE.bank, STYLE.earth[2], STYLE.earth[5], STYLE.earth[2], h.cleared, h.bank].map(vec) }, uEarth: { value: [...STYLE.earth, ...h.earth].map(vec) }, uClouds: { value: clouds() },
@@ -258,16 +261,18 @@ ${SAND}
 #ifdef HILL
         c = banked(c, p, vAt.y, stroke);
 #endif
-        if (sandy(p) > -2.) { float rag = sandy(p) + stroke*.35 + (ns(p*1.9) - .5)*.8; c = mix(c, sand(p, min(edge, shore*1.3 + edge*.4)), smoothstep(-.04, .04, rag)); }
-        // Rain makes earth darker and richer, and grass a little. Puddles are shallow water with the gray sky in it: the ground gets darker toward them, grass reaches into their edge, and then come a pale line and two flat tones.
+        if (sandy(p) > -2.) { float rag = sandy(p) + stroke*.35 + (ns(p*1.9) - .5)*.8 + (ns(p*.55 + 9.) - .5)*2.2 + (ns(vec2(q.x*7., q.y*1.6)) - .5)*.7; c = mix(c, sand(p, min(edge, shore*1.3 + edge*.4)), smoothstep(-.04, .04, rag)); }
+        // Rain makes earth darker and richer, and grass a little. A puddle is shallow: the wet ground shows through it, most of all along its edge, and the gray sky lies on its middle. Grass reaches into its edge, and a pale glint only catches it here and there.
         if (uWet > 0.) { c = mix(c, c*mix(vec3(.93, .96, .97), vec3(.66, .62, .66), dirt.a), uWet);
-          float pool = puddle(p) + (ns(p*3.1) - .5)*.07 + (stroke*.26 + (ns(vec2(q.x*9., q.y*2.)) - .5)*.16)*(1. - dirt.a); if (pool > -.2) { vec2 v = vec2(q.x, q.y*1.55); float gleam = ns(v*vec2(1.3, 6.) + vec2(uTime*.1, uTime*.06));
-            c *= mix(vec3(1.), dusk ? vec3(.74, .74, .8) : vec3(.6, .64, .6), smoothstep(-.2, -.02, pool));
-            vec3 w = mix(mix(uWater[dusk ? 5 : 0], vec3(.36, .52, .6), .45), mix(uWater[dusk ? 6 : 1], vec3(.2, .36, .46), .4), smoothstep(.13, .17, pool + (ns(p*1.7) - .5)*.12)); w = mix(w, vec3(.62, .77, .82), smoothstep(.66, .7, gleam)*.55); w = shining(w, p);
-            c = mix(c, mix(w, uWater[dusk ? 9 : 4], smoothstep(.022, .008, abs(pool - .035))*mix(.45, .75, dirt.a)), smoothstep(-.005, .008, pool)); } }
+          float pool = puddle(p) + (ns(p*3.1) - .5)*.07 + (stroke*.26 + (ns(vec2(q.x*9., q.y*2.)) - .5)*.16)*(1. - dirt.a); if (pool > -.2) { float bend = ns(p*1.7), patchy = ns(p*2.3 + 31.); vec2 v = vec2(q.x, q.y*1.55 + (bend - .5)*.35);
+            float gleam = ns(v*vec2(1.3, 4.5) + vec2(uTime*.1, uTime*.06)), lap = pool + (bend - .5)*.2, mid = smoothstep(.1, .13, lap), deep = smoothstep(.27, .3, lap);
+            c *= mix(vec3(1.), vec3(.8, .8, .84), smoothstep(-.14, -.1, pool + (patchy - .5)*.16)); vec3 bed = c*vec3(.72, .76, .84);
+            vec3 w = mix(mix(uWater[dusk ? 5 : 0], vec3(.44, .55, .66), .7), mix(uWater[dusk ? 6 : 1], vec3(.3, .42, .55), .65), deep); w = mix(w, vec3(.62, .77, .82), smoothstep(.62, .68, gleam)*smoothstep(.06, .2, pool)*.4); w = shining(w, p);
+            w = mix(bed, w, .24 + .2*mid + .18*deep); w = mix(w, uWater[dusk ? 9 : 4], smoothstep(.018, .006, abs(pool - .03))*smoothstep(.5, .62, patchy)*.5);
+            c = mix(c, w, smoothstep(-.005, .008, pool)); } }
         c = lit(c, s);
-        // The path's stones have their light painted on, as the big rocks do. In the Hollow they are pale moonstone, which Becca chose, so that the path stands out from the purple. Each stone changes as a whole.
-        if (stony(p) > .02) { vec4 stone = slab(p); if (hollow(slabMiddle) > .5) stone.rgb = dot(stone.rgb, vec3(.3, .6, .1))*(stone.g > stone.r*1.08 ? vec3(.4, 1.2, 1.05) : vec3(1.3, 1.21, 1.5)); c = c*(1. - stone.a) + stone.rgb*mix(min(uShade/uSun, 1.), vec3(1.), s); }
+        // The path's stones have their light painted on, as the big rocks do. Under the orange sun of the evening their shade would be a bright blue, so most of that color fades. In the Hollow they are pale moonstone, which Becca chose, so that the path stands out from the purple. Each stone changes as a whole.
+        if (stony(p) > .02) { vec4 stone = slab(p); if (hollow(slabMiddle) > .5) stone.rgb = dot(stone.rgb, vec3(.3, .6, .1))*(stone.g > stone.r*1.08 ? vec3(.4, 1.2, 1.05) : vec3(1.3, 1.21, 1.5)); vec3 shade = min(uShade/uSun, 1.); shade = mix(shade, vec3(dot(shade, vec3(.3, .6, .1))), smoothstep(0., .5, uDark)*.75); c = c*(1. - stone.a) + stone.rgb*mix(shade, vec3(1.), s); }
         o = shown(inMist(inLight(c, k), mist)); }`, false, { ...UNMARKED, ...extra });
   const plants = (extra?: THREE.ShaderMaterialParameters) => make(/* glsl */`
       const int SHORE = ${PLANTS.indexOf('boulder')}; const float SHORES = ${SHORE.length}.; in vec4 aPlant; uniform vec3 uLeaf[${PLANTS.length}], uPetal[${PLANTS.length * 3}]; uniform vec2 uSize[${PLANTS.length}], uCell[${PLANTS.length}], uFootCell[3]; uniform sampler2D uTread; ${KINDLED_GLSL}${RISEN_GLSL} flat out vec4 vKindle; uniform vec3 uBeds[${MOST_BEDS}], uFoot[${PLANTS.length}];
@@ -337,11 +342,14 @@ ${HIGH_GLSL}${SLOPE}
           }
         }
         float a = max(c.a, foot.a); if (a < .15) discard;
+        // The blue of a shade turns cream and yellow petals gray, as if they were dead. They keep their warmth there.
+        float pale = petal*(1. - vSun)*smoothstep(.3, .6, 1. - c.b/max(c.r, .01))*smoothstep(.45, .75, c.g/max(c.r, .01)); c.rgb *= mix(vec3(1.), vec3(1.75, 1.3, .86), pale);
         vec3 plant = mix(inLight(lit(c.rgb, vSun), vLight), c.rgb*1.15, petal*vShine);
         // What grows around it is lit as the ground there is, so that nothing shows where one ends and the other begins.
         if (foot.a > .15) { vec3 on = vec3(vGround.x, 0., vGround.y); plant = mix(plant, inLight(lit(foot.rgb, sunny(vGround, g.r)), lightOn(on) + shoreGlow(lively(vGround), g.a*8. - 4.)), c.a > .15 ? foot.a : 1.); }
-        if (vTuft > -.5) plant = kindled(plant, c.rgb, vKindle, vCard.y, ns(vCard*vec2(7., 5.) + vGround*3. + vec2(0., -uTime*1.5)));
-        o = shown(inMist(plant, vMist)); }`, true, extra);
+        if (vTuft > -.5 && isKindled(vKindle)) plant = kindled(plant, c.rgb, vKindle, vCard.y, ns(vCard*vec2(7., 5.) + vGround*3. + vec2(0., -uTime*1.5)));
+        // The mist of dawn lies low: it covers the foot of a plant and thins out softly, so the tip stands clear of it. Short grass stays in it.
+        o = shown(inMist(plant, vMist*(1. - .88*smoothstep(.14, .62, vFoot.z)))); }`, true, extra);
 
   const around = () => ({ ...u, uHole: { value: noHoles() } });
   const trees = (extra?: THREE.ShaderMaterialParameters) => make(/* glsl */`
@@ -436,6 +444,8 @@ ${HIGH_GLSL}${SLOPE}
 
     /** For the cliffs, columns and boulders of the shore, see coast/. */
     cliffs: make(ROCK_VERTEX, ROCK_FRAGMENT, false, { ...marks(TREE), stencilRef: 0 }),
+    /** For the waves on a beach's sand, which lie on the ground. */
+    wash: make(WASH_VERTEX, WASH_FRAGMENT, false, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     /** For one square of the sea. `contact` says how far every spot of it is from the nearest rock. */
     sea(contact: THREE.Texture, box: THREE.Vector3) { const paint = make(SEA_VERTEX, SEA_FRAGMENT, false); paint.uniforms = { ...u, uContact: { value: contact }, uSquare: { value: box } }; return paint; },
 

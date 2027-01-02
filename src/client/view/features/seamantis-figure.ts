@@ -1,4 +1,5 @@
 // The Seamantis: an orchid mantis who sews. Petals for a skirt, a pincushion for a hat, and one big pair of scissors for both arms. In tiles, looking along +z.
+import { WINE } from './midnight';
 import * as THREE from 'three';
 import { slump, type Crown } from './boss-stunned';
 import type { BladeEnd } from './blade-trail';
@@ -11,6 +12,7 @@ import { even, eye, MARK, spot } from '../face';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
 import { petal as leafOf } from '../soft';
+import { bend, type Limb } from '../limb';
 import { bar, blob, BossFigure, over, Springy, stroke, tube, v, type P } from './boss-figure';
 
 const { golds, corals, woods } = COLORS;
@@ -90,20 +92,19 @@ function half(s: number) {
 
 /** How much bigger she is than the shapes above. */
 const SCALE = 1.2;
-const UP = new THREE.Vector3(0, 1, 0), WAIST: P = [0, 1.3, 0];
-interface Limb { a: THREE.Group; b: THREE.Group; long: [number, number] }
+const WAIST: P = [0, 1.3, 0];
 /** Where the legs begin, and where their feet stand. */
 const LEGS = ([[-1, 0.24], [1, 0.24], [-1, -0.3], [1, -0.3]] as const).map(([s, z]) => ({ s, hip: [s * 0.2, 0.02, z] as P, foot: [s * (z > 0 ? 0.98 : 1.05), 0, z > 0 ? 1 : -1.05] as P }));
 
 let shapes: { [K in 'skirt' | 'torso' | 'head' | 'collar' | 'tapeA' | 'tapeB' | 'thigh' | 'shin' | 'upper' | 'fore' | 'left' | 'right' | 'wing' | 'hindwing']: THREE.BufferGeometry } | null = null;
 const make = () => shapes ??= { skirt: skirt(), torso: torso(), head: head(), collar: collar(), tapeA: tape(0.95), tapeB: tape(0.62), thigh: thigh(), shin: shin(), upper: upper(), fore: fore(), left: half(-1), right: half(1), wing: wing(3.1, 0.85, PINK, CREAM), hindwing: wing(2.3, 0.75, DEEP, PALE) };
 
-/** How she can look. `last`: as the final boss, in the colors of Shadow, black over violet to light pink, larger and with much larger scissors. `shadow`: her own shadow, cut loose, in the colors of the shadows that she cuts from people. */
+/** How she can look. `last`: as the final boss, in her own kind of Shadow (midnight.ts), black over wine to rose, larger and with much larger scissors. `shadow`: her own shadow, cut loose, in the colors of the shadows that she cuts from people. */
 export type MantisLook = 'usual' | 'last' | 'shadow';
 /** What each color of hers turns into. The pins, the thread and her eyes stay as they are. */
 const DYES: Record<Exclude<MantisLook, 'usual'>, ReadonlyMap<number, number>> = {
-  last: new Map([[CREAM, 0xe9dcf7], [SHADED, 0x7a2bb4], [PALE, 0x5b2a8c], [PINK, 0x321650], [DEEP, 0x1f0f38], [STEEL, 0x4b3a78], [STEEL_DARK, 0x281b48], [TAPE, 0xc46bff], [0x9a6b2e, 0x3c1762], [corals[2], 0x1f0f38], [0xfff3e2, 0xc46bff], [golds[1], 0xd78fee], [golds[2], 0xd78fee], [0xb32a35, 0x7a2bb4]]),
-  shadow: new Map([[CREAM, 0x6c4fb0], [SHADED, 0x6c4fb0], [PALE, 0x7d5fc2], [PINK, 0x5b419b], [DEEP, 0x4a3585], [STEEL, 0xd9c4ff], [STEEL_DARK, 0xb79bf0], [TAPE, 0xd9c4ff], [0x9a6b2e, 0xb79bf0], [corals[2], 0x4a3585], [0xfff3e2, 0xd9c4ff], [golds[1], 0xb79bf0], [golds[2], 0xb79bf0], [THREAD, 0xb79bf0], [0xb32a35, 0x6c4fb0], [woods[1], 0x4a3585], [woods[3], 0x5b419b], [MARK, 0xffffff]]),
+  last: new Map([[CREAM, WINE.pale], [SHADED, WINE.main], [PALE, 0x84203f], [PINK, WINE.deep], [DEEP, WINE.night], [STEEL, 0x6a2c42], [STEEL_DARK, 0x3a1526], [TAPE, WINE.rose], [0x9a6b2e, WINE.deep], [corals[2], WINE.night], [0xfff3e2, WINE.rose], [golds[1], WINE.rose], [golds[2], WINE.rose], [0xb32a35, WINE.light]]),
+  shadow: new Map([[CREAM, WINE.main], [SHADED, WINE.main], [PALE, 0xb03450], [PINK, 0x84203f], [DEEP, WINE.dark], [STEEL, WINE.pale], [STEEL_DARK, WINE.rose], [TAPE, WINE.pale], [0x9a6b2e, WINE.rose], [corals[2], WINE.dark], [0xfff3e2, WINE.pale], [golds[1], WINE.rose], [golds[2], WINE.rose], [THREAD, WINE.rose], [0xb32a35, WINE.main], [woods[1], WINE.dark], [woods[3], 0x84203f], [MARK, 0xffffff]]),
 };
 /** How much larger than usual, and how much larger still her scissors are. */
 const GROWN: Record<MantisLook, readonly [number, number]> = { usual: [1, 1], last: [1.3, 1.3], shadow: [1.3, 1.3] };
@@ -143,13 +144,6 @@ export class SeamantisFigure extends BossFigure {
     this.legs = LEGS.map(() => limb(s.thigh, s.shin, [0.85, 1.6])); this.arms = [0, 1].map(() => limb(s.upper, s.fore, [0.72, 0.78]));
     for (const s_ of [-1, 1]) for (const hind of [true, false]) { const g = this.joint(this.chest, [s_ * 0.1, hind ? 0.6 : 0.85, -0.12]); this.add(g, hind ? s.hindwing : s.wing); g.visible = false; this.wings.push({ group: g, s: s_, hind }); }
     this.halves = [s.left, s.right].map(shape => { const h = this.joint(this.scissors); this.add(h, shape); return h; });
-  }
-  /** Bends a limb from `from` to `to`, with its middle out toward `pole`. */
-  private bend({ a, b, long: [p, q] }: Limb, from: THREE.Vector3, to: THREE.Vector3, pole: THREE.Vector3) {
-    const way = to.clone().sub(from), d = Math.min(p + q - 0.01, way.length()), along = (p * p - q * q + d * d) / (2 * d), out = Math.sqrt(Math.max(0.0001, p * p - along * along));
-    way.normalize();
-    const side = pole.clone().addScaledVector(way, -pole.dot(way)).normalize(), knee = from.clone().addScaledVector(way, along).addScaledVector(side, out);
-    for (const [g, s, e] of [[a, from, knee], [b, knee, to]] as const) { const w = e.clone().sub(s), l = w.length(); g.position.copy(s); g.quaternion.setFromUnitVectors(UP, w.divideScalar(l)); g.scale.set(1, l, 1); }
   }
   /** The tips of the blades and the pivot, in the world, for what flies off them. */
   tip(out: THREE.Vector3) { return this.scissors.localToWorld(out.set(0, 0, 1.6)); }
@@ -325,7 +319,8 @@ export class SeamantisFigure extends BossFigure {
     this.body.position.set(WAIST[0] + bodyX, WAIST[1] + y - jolt * 0.05, WAIST[2] + bodyZ); this.chest.rotation.set(lean - jolt * 0.12, twist, 0, 'YXZ');
     this.skirt.rotation.set(Math.sin(time * 1.6) * 0.03 - low * 0.12 + jolt * 0.06 + late * 0.8 + going * 0.1, -twist * 0.35 + Math.sin(stride) * 0.05 * going, 0); this.skirt.scale.set(spread, 1 + jolt * 0.04, 1 + (spread - 1) * 0.4);
     this.head.rotation.set(headX, headY - twist * 0.6, headZ, 'YXZ');
-    this.tapes.forEach((t, i) => { t.rotation.set(0.75 + i * -0.35 + Math.sin(time * 2.1 + i) * 0.09 + going * 0.35 + this.high * 0.8 - late * 1.4, i ? -0.5 : 0.7, Math.sin(time * 1.7 + i * 2) * 0.1); });
+    // They hang down her back also while she leans forward, instead of standing off it.
+    this.tapes.forEach((t, i) => { t.rotation.set(0.75 + i * -0.35 + Math.sin(time * 2.1 + i) * 0.09 + going * 0.1 + this.high * 0.8 - late * 1.4 - Math.max(0, lean) * 0.7, i ? -0.5 : 0.7, Math.sin(time * 1.7 + i * 2) * 0.1); });
     this.place.lerp(new THREE.Vector3(px, py + (y < 0 ? y * 0.5 : y * 0.7), pz), soft); this.turn.lerp(new THREE.Vector3(rx, ry, rz), soft); this.open += (open - this.open) * Math.min(1, soft * 1.5);
     this.scissors.position.copy(this.place); this.scissors.rotation.set(this.turn.x, this.turn.y, this.turn.z + shake * Math.sin(time * 40) * 0.05, 'YXZ');
     this.halves[0]!.rotation.y = this.open / 2; this.halves[1]!.rotation.y = -this.open / 2;
@@ -334,11 +329,11 @@ export class SeamantisFigure extends BossFigure {
     this.arms.forEach((arm, i) => {
       const s = i ? 1 : -1, from = new THREE.Vector3(s * 0.25, 1.03, 0.22).applyMatrix4(this.chest.matrixWorld).applyMatrix4(inside), hand = new THREE.Vector3(s * RING.x, 0, RING.z - 0.12).applyMatrix4(this.halves[i]!.matrixWorld).applyMatrix4(inside);
       const [p, q] = arm.long, far = 1 + this.arming * Math.max(0, Math.min(0.4, from.distanceTo(hand) / (p + q - 0.02) - 1));
-      this.bend(far > 1 ? { ...arm, long: [p * far, q * far] } : arm, from, hand, new THREE.Vector3(s * 1, 0.15, -0.2));
+      bend(far > 1 ? { ...arm, long: [p * far, q * far] } : arm, from, hand, new THREE.Vector3(s * 1, 0.15, -0.2), seconds);
     });
     this.legs.forEach((leg, i) => {
       const { s, hip, foot } = LEGS[i]!, phase = stride + (i === 0 || i === 3 ? 0 : Math.PI), step = Math.sin(phase) * 0.42 * going, lift = Math.max(0, Math.cos(phase)) * 0.4 * going + raised[i]! + tuck * 0.75;
-      this.bend(leg, v(hip).add(this.body.position), new THREE.Vector3(foot[0] * (1 + low * 0.35 - tuck * 0.45), lift, (foot[2] + step) * (1 - tuck * 0.3)), new THREE.Vector3(s * 0.75, 1, Math.sign(foot[2]) * 0.35));
+      bend(leg, v(hip).add(this.body.position), new THREE.Vector3(foot[0] * (1 + low * 0.35 - tuck * 0.45), lift, (foot[2] + step) * (1 - tuck * 0.3)), new THREE.Vector3(s * 0.75, 1, Math.sign(foot[2]) * 0.35), seconds);
     });
   }
 }

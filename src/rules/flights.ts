@@ -6,7 +6,7 @@ import { formOf } from './wall-forms';
 interface Spot { x: number; z: number }
 type Flight = Pick<Thing, 'x' | 'z' | 'state'>;
 /** How high one story is, in tiles: a wall, and the floor over it. */
-export const STORY = 1.8;
+export const STORY = 2.24;
 /** The highest story there can be, from 0 on the ground. */
 export const TOP_STORY = 3;
 /** How thick the sides of the stairs are, which nobody walks through. */
@@ -43,9 +43,10 @@ export function exitsOf(stairs: Flight, far: number): Spot[] {
   const { long, wide } = sizeOf(stairs);
   return [offFlight(stairs, long + far, 0), ...[-1, 1].map(s => offFlight(stairs, long - LANDING / 2, s * (wide / 2 + far)))];
 }
-/** The nearest point of what stops people: both sides, and the upper end for whoever is below. With `open` in the state, for whoever is upstairs, the landing has neither. */
+/** The nearest point of what stops people: both sides, and the upper end for whoever is below. With `open` in the state, for whoever is upstairs, the landing has neither, and the lower end stops them, so that nobody walks into the opening. */
 export function nearestOnFlight(stairs: Flight, to: Spot): Spot {
   const { u, v } = onFlight(stairs, to), { long, wide } = sizeOf(stairs), half = wide / 2, on = Math.max(0, Math.min(stairs.state.open === true ? long - LANDING : long, u)), side = v < 0 ? -half : half, across = Math.max(-half, Math.min(half, v));
+  if (stairs.state.open === true && Math.hypot(u, v - across) < Math.hypot(u - on, v - side)) return offFlight(stairs, 0, across);
   return stairs.state.open !== true && Math.hypot(u - long, v - across) < Math.hypot(u - on, v - side) ? offFlight(stairs, long, across) : offFlight(stairs, on, side);
 }
 /** The story of someone here who was on `story`. */

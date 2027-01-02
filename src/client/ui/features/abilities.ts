@@ -108,7 +108,7 @@ export const abilities: StartScreen = app => {
   const follow = (now: number) => {
     const one = ghostOut(); if (!one || now - one.off < LEAVES) return false;
     const { dashes, rams } = SENDS[one.item]!, { x, z } = whereIs(one, now), { position: me } = game;
-    if (dashes === undefined) return fight.switches(now, to => { app.ask('abilities', { press: 'offhand', dir: 0, x: Math.round(to.x * 1000) / 1000, z: Math.round(to.z * 1000) / 1000, again: true }); });
+    if (dashes === undefined) { const dir = Math.round((game.face ?? me.facing) * 1000) / 1000; return fight.switches(now, dir, to => { app.ask('abilities', { press: 'offhand', dir, x: Math.round(to.x * 1000) / 1000, z: Math.round(to.z * 1000) / 1000, again: true }); }); }
     if (!fight.dashAt(now, { x, z }, dashes, rams)) return false;
     sentOf(game).delete(game.you); fight.note({ t: 'comes', by: game.you, x, z, dir: Math.atan2(x - me.x, z - me.z), n: 0 });
     app.ask('abilities', { press: 'offhand', dir: Math.round(Math.atan2(x - me.x, z - me.z) * 1000) / 1000, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, again: true });
@@ -203,7 +203,7 @@ export const abilities: StartScreen = app => {
   };
   /** Uses it, or begins to charge it. */
   const use = (slot: PressSlot, to: { x: number; z: number } | null, button: string) => {
-    if (slot === 'offhand' && ghostOut()) { const now = performance.now(); right = null; if (!unable() && !follow(now)) follows = now + REMEMBERS; return; }
+    if (slot === 'offhand' && ghostOut()) { const now = performance.now(); right = null; if (SENDS[ghostOut()!.item]!.dashes === undefined && fight.tooSoon(now)) return; if (!unable() && !follow(now)) follows = now + REMEMBERS; return; }
     if (slot === 'offhand' && !unable() && !may()) return;
     if (slot === 'offhand' && tunes()) { if (!unable()) tune(performance.now()); return; }
     if (slot === 'pendant' && energy()) { pressShift(); return; }

@@ -11,6 +11,7 @@ import { isDown } from './combat';
 import { cookStage, lookBack, setCookStage, type CookStage } from './cook-stage';
 import { bookOf, findKeptPages, giveBook, hasBook } from './cooking';
 import type { Feature } from './feature';
+import { giveSoup } from './stump-spirit-stage';
 import { plantNear } from './wild-crops';
 
 /** now: it has just come to that. wrong: what they put in wasn't it. */
@@ -59,7 +60,8 @@ export const cook: Feature = {
     if (!hasCook(adventure.land.map)) return;
     // They could cook before there was a cook.
     if (hasBook(adventure, player) && adventure.hasLearned(player, 'cooking_fire') && cookStage(adventure, player) !== 'done') setCookStage(adventure, player, 'done');
-    if (cookStage(adventure, player) === 'done') giveSeeds(adventure, player);
+    // Also the soup, for whoever solved the riddle while the cook still gave it only to those who heard him out.
+    if (cookStage(adventure, player) === 'done') { giveSeeds(adventure, player); giveSoup(adventure, player); }
     adventure.news('cook', { stage: cookStage(adventure, player) } satisfies CookNews, player);
   },
   /** { hear: true }: its riddle. { mix }: four things out of its larder, in order. */
@@ -73,6 +75,7 @@ export const cook: Feature = {
       if (breaks(mix) >= 0) { adventure.news('cook', { wrong: true } satisfies CookNews, player); return; }
       adventure.news('cook', { stage: 'done', now: true } satisfies CookNews, player);
       thank(adventure, player);
+      giveSoup(adventure, player);
     }
   },
 };

@@ -28,13 +28,13 @@ const pct = (part: number) => `<span class="num">${Math.round(part * 100)}%</spa
 const GRUDGES: Effect[] = [{ when: 'hit', does: { k: 'grudge', much: GRUDGE.damage, per: 'damage' } }, { when: 'heal', does: { k: 'grudge', much: GRUDGE.heal, per: 'health' } }];
 export const WORDS = {
   // What sets something off. Each of these words stands in WHENS in effect.ts too.
-  on_hit: { name: 'On Hit', find: 'on hit', means: rule('By attacks (left click) and by the Ability of your weapon (Right Click), for each enemy they hit.') },
+  on_hit: { name: 'On Hit', find: 'on hit', get means() { return rule(hands.touch ? 'By attacks and by the Ability of your weapon, for each enemy they hit.' : 'By attacks (left click) and by the Right Click of your weapon, for each enemy they hit.'); } },
   // What counts as one is in features/chains.ts, tags.ts and larder.ts, which all count the same way.
-  weapon_hit: { name: 'Weapon Hit', find: 'weapon hits?', capital: true, means: rule('An attack or a Right Click that hits any enemy.', `Counts as ${num(1)}, however many enemies it hits at once.`, 'Ghosts, Burn and other gear don’t count.') },
+  weapon_hit: { name: 'Weapon Hit', find: 'weapon hits?', capital: true, get means() { return rule(`An attack or a ${WHENS.right} that hits any enemy.`, `Counts as ${num(1)}, however many enemies it hits at once.`, 'Ghosts, Burn and other gear don’t count.'); } },
   finisher: { name: 'Finisher', find: 'finishers?', means: rule('The last hit of a Combo.') },
   // Tobias calls the left click an attack, whose blows are hits, and everything else an ability. This is what sets off a patch at its green arrow, and nothing else, so it names the Finisher too, which does that although it is an attack. Whatever is only a part of this, such as the cooldown of the right click, says so itself.
-  special: { name: 'Ability', find: 'abilit(?:y|ies)', capital: true, means: rule(`Weapon: ${WHENS.right}`, 'Boots: Dash', 'Pendant: Shift', `Patches also count a ${WHENS.finisher} as one.`) },
-  trigger: { name: 'On Trigger', find: 'on trigger|triggers?', means: rule('By the Ability of the gear behind the patch, or by a patch that points at it.') },
+  special: { name: 'Ability', find: 'abilit(?:y|ies)', capital: true, get means() { return rule('What you do with the gear behind the patch:', `Weapon: ${hands.touch ? 'its second round button' : WHENS.right}, or a ${WHENS.finisher}`, 'Boots: Dash', 'Pendant: Shift'); } },
+  trigger: { name: 'On Trigger', find: 'on trigger|triggers?', means: rule('By the gear behind the patch: a dash, Shift, or a weapon’s Right Click or Finisher.', 'Or by a patch that points at it.') },
   combo: { name: 'Combo', find: 'combos?', means: rule('All hits of a weapon in a row, while you hold the button.') },
   fight: { name: 'In Combat', find: 'in combat', means: rule('While an enemy is after you or a friend close by.', `Lasts ${time(COMBAT.lasts)} longer.`) },
   // What is on an enemy.

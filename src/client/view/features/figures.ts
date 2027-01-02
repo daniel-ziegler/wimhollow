@@ -10,7 +10,8 @@ import { windOf } from '../../../rules/features/imps';
 import { clamp } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import type { Walker } from '../land';
-import { fuse, fuseSlowly } from '../fused';
+import { inParts, type InParts } from '../ahead';
+import { fuseSlowly } from '../fused';
 import { BellstiltFigure } from './bellstilt-figure';
 import type { Core } from './cores';
 import { growAhead, type Spots } from './rank-looks';
@@ -32,7 +33,7 @@ import { OompawFigure } from './oompaw-figure';
 import type { StripLook } from './strip';
 import { DrizzlepotFigure } from './supporter-figures';
 import { slamStrip, tallOfTotter, TotterFigure } from './totter';
-import { ToadFigure } from './toad-figure';
+import { ToadFigure, toadSlowly } from './toad-figure';
 import { ThistlurkFigure, whirlStrip } from './thistlurk-figure';
 import { WhirlFigure } from './whirl-figure';
 import { WoolgatherFigure } from './woolgather-figure';
@@ -84,12 +85,11 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
 
 /** Whether this enemy can come up at all. A test link names those that do, unless it shows a page where people choose them. */
 const comes = (kind: string) => !APART || (APART && query.has('show') && query.get('show') !== 'craft') || (query.get('foes') ?? '').split(',').some(part => part.split(/[*.]/)[0]!.trim() === kind);
-const COMING = Object.entries(FIGURES).filter(([kind]) => comes(kind)) as [ImpKind, (typeof FIGURES)[ImpKind]][];
+export const COMING = (Object.keys(FIGURES) as ImpKind[]).filter(comes);
 /** One of a kind with all that its steps grow. */
-function* grown(kind: ImpKind): Generator<void, Figure> { const figure = FIGURES[kind].make(); yield; yield* growAhead(kind, figure.spots); yield* fuseSlowly(figure.group); return figure; }
-/** What the steps grow is a third of the creatures' work, so nobody waits for it behind the loading screen: it is made in small parts while people play, and `ready` gets one of each kind. Whoever comes up before that gets theirs as they come. */
-export function* grownLater(ready: (group: THREE.Group) => void): Generator<void> { for (const [kind] of COMING) ready((yield* grown(kind)).group); }
-/** One of each creature, to make its shapes before anyone meets it. */
-export const CREATURES: readonly (() => { readonly group: THREE.Group })[] = [
-  ...COMING.map(([, f]) => () => { const figure = f.make(); fuse(figure.group); return figure; }),
-  ...(APART ? [] : [() => new HogFigure(0)]), ...(comes('wartlock') ? [() => new ToadFigure()] : [])];
+export function* grown(kind: ImpKind): Generator<void, Figure> { const figure = FIGURES[kind].make(); yield; yield* growAhead(kind, figure.spots); yield* fuseSlowly(figure.group); return figure; }
+/** One of each creature, to make its shapes before anyone meets it. Asked again, each gives the same one, so the page can begin with them while it waits for the land. */
+export const CREATURES: readonly InParts<{ readonly group: THREE.Group }>[] = [
+  ...COMING.map(kind => inParts(function* () { const figure = FIGURES[kind].make(); yield; yield* fuseSlowly(figure.group); return figure; })),
+  ...(APART ? [] : [inParts<{ readonly group: THREE.Group }>(function* () { return new HogFigure(0); })]),
+  ...(comes('wartlock') ? [inParts<{ readonly group: THREE.Group }>(function* () { yield* toadSlowly(); yield; return new ToadFigure(); })] : [])];

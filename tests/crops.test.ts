@@ -104,7 +104,10 @@ describe('crops', () => {
       Object.assign(ada, { x: Math.floor(X) + 10.5, z: Math.floor(Z) + 0.5 });
       const x = ada.x + dx, z = ada.z + dz;
       const put = (what: ItemId) => adventure.receive(ada, { t: 'useItem', item: what, x, z }), stand = () => [...adventure.thingsOf('planter')];
-      put(item);
+      // Only how they rotated it says which way it lies, wherever they stand.
+      const way = dz ? 2 : 0;
+      adventure.receive(ada, { t: 'useItem', item, x, z, way });
+      expect(new Set(stand().map(t => (way ? t.x : t.z))).size).toBe(1);
       expect(new Set(stand().map(t => `${t.x},${t.z}`)).size).toBe(squares);
       put('forest_frame'); put('forest_arch'); put('sun_catcher');
       const id = stand().find(t => t.x === x && t.z === z)!.id, hang = (side: string, trinket?: string) => adventure.receive(ada, { t: 'ask', feature: 'farming', ask: { hang: id, side, ...(trinket && { trinket }) } } as never);

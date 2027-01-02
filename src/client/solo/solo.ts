@@ -1,5 +1,6 @@
 // A world of one's own: the same Room that the server runs, in this page, with one person in it. What changes in it is kept in this browser
 // within a second (keep.ts, worlds.ts), so closing the page needs no goodbye. On the outside it is like Connection.
+import { TIP } from '../../rules/features/boots';
 import { START } from '../address';
 import { forgetFirsts } from '../firsts';
 import { STEP_MS } from '../../rules/config';
@@ -99,7 +100,8 @@ export class Solo {
     const map = moveLand(db, goesOn(wild.land, landName), wild, save, adventure, landOf) ?? landOf(wild.land);
     // Working out where everything lies takes seconds, so a new world begins with what the build made. Without it, or if it is of no use, the rules do it.
     if (isNew && begins) try { beginWith(begins, HOME, db, wild, adventure); } catch (error) { console.warn('What was made ahead was no use, so it is made here', error); }
-    const extra = { ...ADVENTURES[HOME]!, save: adventure, random: Math.random, solo: true, moment: clock, watch: () => performance.now(), failed: (what: string, error: unknown) => console.error(`Error in ${what}`, error), startOver: () => void this.startOver(), bringBack: () => { void this.bringBack(); return null; } };
+    const extra = { ...ADVENTURES[HOME]!, save: adventure, random: Math.random, solo: true, moment: clock, watch: () => performance.now(), failed: (what: string, error: unknown) => console.error(`Error in ${what}`, error), startOver: () => void this.startOver(), bringBack: () => void this.bringBack() };
+    TIP.ahead = 1; // what the rules say is here at once
     this.room = new Room(map, save, () => Date.now(), wild, extra);
     this.enter();
     this.last = performance.now();

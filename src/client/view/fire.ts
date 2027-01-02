@@ -5,7 +5,7 @@
 // Every picture: say what burns (`hold`, `ground`), then call `update`. `burst` and `wrap` are called once and burn out by themselves.
 import * as THREE from 'three';
 import { BOX_VERTEX, type FlameBox } from './flame-box';
-import { ADDS, ANY_HEAT, between, Flames, lightFrom, NOISE, SCREEN, some, type At, type NewPuff } from './flames';
+import { ADDS, ANY_HEAT, between, Flames, lightFrom, MOST_LIGHT, NOISE, SCREEN, some, type At, type NewPuff } from './flames';
 import { fewer, small } from '../others';
 
 const MOST = 2000, LIGHTS = 8, WARM = 1;
@@ -17,7 +17,7 @@ void main() { vAt = position.xy*2.; vHeat = aHeat; float l = length(aLong); vec2
   vFar = -(viewMatrix*vec4(aPuff.xyz, 1.)).z - uMiddle; gl_Position = projectionMatrix*viewMatrix*vec4(aPuff.xyz + uRight*o.x + uUp*o.y, 1.); }`;
 const PUFF_FRAGMENT = /* glsl */`in vec2 vAt, vHeat; in float vFar; uniform float uTime; out vec4 o; ${NOISE}
 void main() { float f = 1. - length(vAt); if (f <= 0.) discard; float n = ns(vAt*2.1 + vHeat.y*41. - vec2(0., uTime*5.)), h = vHeat.x*smoothstep(0., .95, f + (n - .5)*.75)*smoothstep(0., .3, f); o = vec4(h, h*vFar, 0., 0.); }`;
-const FLAME_FRAGMENT = /* glsl */`in vec2 vUv; out vec4 o; uniform sampler2D uHeat; uniform vec2 uSize, uPan, uDepth; uniform float uTime, uTear, uBands; uniform vec4 uLights[${LIGHTS}]; ${NOISE}
+const FLAME_FRAGMENT = /* glsl */`in vec2 vUv; out vec4 o; uniform sampler2D uHeat; uniform vec2 uSize, uPan, uDepth; uniform float uTime, uTear, uBands, uMost; uniform vec4 uLights[${LIGHTS}]; ${NOISE}
 vec3 smoothFlame(float x) { vec3 c = mix(vec3(.28, .012, .004), vec3(.95, .085, .008), smoothstep(.06, .3, x)); c = mix(c, vec3(1., .30, .012), smoothstep(.26, .52, x)); c = mix(c, vec3(1., .66, .10), smoothstep(.5, .85, x)); return mix(c, vec3(1., .97, .74), smoothstep(.85, 1.45, x)); }
 vec3 flatFlame(float x) { const float e = .025; vec3 c = vec3(.80, .065, .02); c = mix(c, vec3(1., .24, .016), smoothstep(.36 - e, .36 + e, x)); c = mix(c, vec3(1., .58, .06), smoothstep(.62 - e, .62 + e, x)); return mix(c, vec3(1., .93, .55), smoothstep(.98 - e, .98 + e, x)); }
 ${SCREEN}
@@ -45,7 +45,7 @@ export class Fire extends Flames {
     super(MOST, PUFF_VERTEX, PUFF_FRAGMENT);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       ...ADDS, depthTest: true, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: BOX_VERTEX, fragmentShader: `precision highp float; ${FLAME_FRAGMENT}`,
-      uniforms: { uBox: { value: this.lit }, uHeat: { value: null }, uSize: { value: new THREE.Vector2() }, uPan: { value: new THREE.Vector2() }, uDepth: { value: new THREE.Vector2() }, uTime: { value: 0 }, uTear: { value: LOOK.tear }, uBands: { value: LOOK.bands }, uLights: { value: Array.from({ length: LIGHTS }, () => new THREE.Vector4()) } },
+      uniforms: { uBox: { value: this.lit }, uHeat: { value: null }, uSize: { value: new THREE.Vector2() }, uPan: { value: new THREE.Vector2() }, uDepth: { value: new THREE.Vector2() }, uMost: MOST_LIGHT, uTime: { value: 0 }, uTear: { value: LOOK.tear }, uBands: { value: LOOK.bands }, uLights: { value: Array.from({ length: LIGHTS }, () => new THREE.Vector4()) } },
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 10; this.mesh.visible = false;
     this.needsHeat(this.mesh);
@@ -79,15 +79,16 @@ export class Fire extends Flames {
   /**
    * Burning ground. front: how far the fire has got from the middle. strength goes from 1 to 0 as it burns out.
    * spots: where it eats into the ground, and most flames stand there. fresh: 1 just after it came down, when flames cover everything, to 0 once they stand apart.
+   * keeps: who stays in sight in it. The flames right in front of them are only so `low`.
    */
-  ground(x: number, z: number, radius: number, front: number, seconds: number, strength: number, spots: readonly { x: number; z: number }[], fresh: number) {
+  ground(x: number, z: number, radius: number, front: number, seconds: number, strength: number, spots: readonly { x: number; z: number }[], fresh: number, keeps?: { x: number; z: number; low: number } | null) {
     for (let n = some((130 + 230 * fresh) * radius * radius * (0.25 + 0.75 * strength) * seconds); n > 0; n--) {
       const how = Math.random(), a = between(0, 6.283), spot = spots[Math.floor(Math.random() * spots.length)]!, near = how < 0.5 - 0.35 * fresh;
       // Always some along the edge, so you can see where it ends.
       let dx = near ? spot.x + Math.sin(a) * radius * 0.24 * Math.random() : Math.sin(a) * radius * (how > 0.7 ? 0.92 : Math.sqrt(Math.random()) * 0.9), dz = near ? spot.z + Math.cos(a) * radius * 0.24 * Math.random() : Math.cos(a) * radius * (how > 0.7 ? 0.92 : Math.sqrt(Math.random()) * 0.9);
       const l = Math.hypot(dx, dz), most = Math.min(front, radius * 0.93);
       if (l > most) { dx *= most / l; dz *= most / l; }
-      const size = (near ? 1.4 : 1.45 - 0.6 * Math.min(1, l / radius)) * (0.55 + 0.45 * strength);
+      const size = (near ? 1.4 : 1.45 - 0.6 * Math.min(1, l / radius)) * (0.55 + 0.45 * strength) * (keeps && Math.abs(x + dx - keeps.x) < 0.6 && Math.abs(z + dz - keeps.z - 0.5) < 0.75 ? keeps.low : 1);
       this.flame(x + dx, 0.08, z + dz, 0, between(0.4, 1.4), 0, size, 1.15);
     }
     if (Math.random() < 9 * strength * seconds) { const a = between(0, 6.283); this.spark(x + Math.sin(a) * radius * 0.6, 0.3, z + Math.cos(a) * radius * 0.6, between(-1, 1), between(2, 4), between(-1, 1)); }

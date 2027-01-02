@@ -1,5 +1,7 @@
 // The short version of a tooltip: what you understand at a glance. Holding Control shows everything (tipBody in tip.ts), and letting go the short one again.
 // Nothing here is written for an item either. It picks from the same data as the whole tooltip: which of its numbers and effects come first. docs/guide/texts.md says what each kind of item shows.
+import { TOUCH } from '../../rules/patch-touch';
+import { likeLine, likeOf } from './like-text';
 import { hands } from '../hands';
 import { WEAPONS, isWeapon } from '../../rules/features/combat';
 import { isEdible } from '../../rules/food';
@@ -62,6 +64,8 @@ function gear(item: ItemId): string {
   const shift = SPIRIT.on ? shiftOf(item, piece) : null;
   return `${table}${shift ? line(`Shift: ${shift.name}`, gistOf(shift.effects)) : ''}${firsts(itemEffects(item, piece).filter(e => e.does.k !== 'move'), 1)}`;
 }
+/** What "Ability" stands for, in one line below a patch that isn't connected yet. To point at the word people first have to keep the tooltip open. Control explains it as it does all words. */
+export const abilityLine = (item: ItemId): string => (!explains() && patchEffects(item).some(e => e.special) ? `<p class="none">Ability means ${hands.touch ? 'weapon button' : WHENS.right}, ${WHENS.finisher}, dash or ${hands.touch ? 'pendant button' : 'Shift'}</p>` : '');
 /** What only says how a patch is set off. What comes of it stands beside it. */
 const HOWS: readonly string[] = ['sets', 'heard'];
 function patch(item: ItemId): string {
@@ -69,7 +73,7 @@ function patch(item: ItemId): string {
   // Its name says which element it gives. What a stack of that does is what people want to know.
   if (elementOf(item)) return `${price}${firsts(all, pieceOf(item)!.greater ? 3 : 2)}`;
   const kind = all.filter(e => toneOf(e) !== 'pays'), first = kind[0], good = first && HOWS.includes(first.does.k) ? kind.slice(0, 2) : kind.slice(0, 1), bad = all.find(e => toneOf(e) === 'pays');
-  return `${price}${firsts(good, 2, true)}${bad ? bad.does.k === 'by' ? '<p class="fx pays"><i class="pays"></i><span>Weakens the gear there</span></p>' : firsts([bad], 1, true) : ''}`;
+  return `${price}${firsts(good, 2, true)}${bad ? bad.does.k === 'by' ? '<p class="fx pays"><i class="pays"></i><span>Weakens the gear there</span></p>' : firsts([bad], 1, true) : ''}${abilityLine(item)}${likeOf(item) === 'cloth' ? '' : likeLine(item)}`;
 }
 /** Uses that only say where something goes. */
 const PLACES: readonly string[] = ['framed', 'sharpens', 'fills', 'grows', 'atop'];
@@ -84,16 +88,20 @@ function other(item: ItemId): string {
 const lengthOf = (html: string) => plainOf(html).replace(/\s+/g, ' ').trim().length;
 /** The short version of what stands below the name and the kind. Null where the whole one is short already. */
 export function briefOf(item: ItemId, all: string): string | null {
-  if (isPatch(item) && !sews()) return null;
+  if (isPatch(item) && (!sews() || TOUCH.on)) return null;
   const short = wearOf(item) ? gear(item) : isPatch(item) ? patch(item) : other(item), long = lengthOf(all);
   return !short || long < 120 || lengthOf(short) > long * 0.6 ? null : short;
 }
-/** The same for a patch where it lies on the board, whose card says what it does right there: why it doesn't work, and its first lines. */
+/** The same for a patch where it lies on the board, whose card says what it does right there: why it or a part of it doesn't work, and its first lines. */
 export function briefCard(html: string): string | null {
   const page = document.createElement('div');
   page.innerHTML = html;
-  const text = page.querySelector('.tip-text'), rows = text ? [...text.children].filter(e => !e.matches('h2, .kind, .why, .price')) : [];
-  if (!text || rows.length < 4) return null;
+  const text = page.querySelector('.tip-text'), rows = text ? [...text.children].filter(e => !e.matches('h2, .kind, .why, .part, .price')) : [];
+  if (!text) return null;
+  // Of a chain the first line says where it goes. All that comes of it is only there at once if it is short.
+  const long = rows.filter(e => e.matches('.steps') && (e.textContent ?? '').length > 90);
+  for (const e of long) { e.remove(); rows.splice(rows.indexOf(e), 1); }
+  if (rows.length < 4) return long.length ? page.innerHTML : null;
   // An element patch works for everything around it, and a spell can have an element of its own there, so they have a line more.
   for (const row of rows.slice(/^(Element|Spell|Chain)/.test(text.querySelector('.kind')?.textContent ?? '') ? 3 : 2)) row.remove();
   return page.innerHTML;

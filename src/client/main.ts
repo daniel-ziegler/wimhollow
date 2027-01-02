@@ -1,18 +1,21 @@
+import { AtTip } from './at-tip';
 import './old-link';
 import './no-lab';
 import { bossesFor } from '../rules/features/bosses/worlds';
-import { isHalted } from './pace';
+import { halt, isHalted } from './pace';
 import { opensMenu } from './escapes';
 import { drawCursors } from './cursor';
 import './ui/unchanged';
 import './ui/sideways';
 import { keepStates } from './ui/states';
 import { opensWindow } from './ui/opens-window';
-import { REST, APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, MAIN_MENU, OURS, WATCHES_DARK, query, SOLO, STAGE, START, TRY, WORLD } from './address';
+import { REST, APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, MAIN_MENU, OURS, WATCHES_DARK, query, SOLO, STAGE, START, TRIES_CHIP, TRY, WORLD } from './address';
+import { JUMPS } from './played';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
-import { REACH } from '../rules/config';
+import { PLAYER_RADIUS, REACH } from '../rules/config';
+import { wayAround } from '../rules/features/way';
 import { middleOf, PHASES } from '../rules/daytime';
 import { Alone, keepOwnLook, PLAIN } from './alone';
 import { Solo } from './solo/solo';
@@ -28,50 +31,78 @@ import { friends, remembers, type Friend } from './friends';
 import { cover } from './solo/words';
 import { FriendsMenu } from './ui/friends-menu';
 import { Game } from './game';
+import { withOneListOfGoals } from './goals';
 import { fightOf } from './fight';
 import { understood } from './newer';
 import { Input } from './input';
 import { Adventuring } from './adventuring';
+import { ownHitOf } from './own-hit';
 import { legibleOf } from './legible';
 import { onFoesOf } from './on-foes';
 import { askedOf } from './others';
 import { Door } from './ui/door';
 import { DEV } from './ui/features/screen';
-import { Hud } from './ui/hud';
+import { Hud, staysFor } from './ui/hud';
+import { Later } from './ui/later';
+import { moments } from './ui/moments';
 import { menu } from './ui/menu';
 import { bossSong } from './boss-music';
 import { music, regionAt } from './music';
 import { Mouse } from './mouse';
 import { askWimLines } from './wim-lines';
+import { HOME } from './home';
+import { isFor } from './keys';
+import { hands } from './hands';
 import { Hover } from './hover/hover';
 import { Recorder } from './playtest/recorder';
 import type { LookNews } from '../rules/features/look';
 import { hasWim } from '../rules/features/wim';
 import type { OutfitNews } from '../rules/features/outfits';
+import { RIDE, steed } from './steed/ride';
+import { solidRadius } from '../rules/things';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { isWaiting, standStill, whileWaiting } from './waiting';
-import { madeAhead, playedOn } from './land-ahead';
+import { madeAhead, playedOn, wasIn } from './land-ahead';
 import { Lab } from './ui/lab';
 import { Notes, type Around } from './ui/notes';
 import { device, SpeedPanel } from './ui/speed';
-import { CHECKS_SPEED } from './address';
+import { CHECKS_SPEED, SPEED_PAGE, TEAMS_SPEED } from './address';
 import { SpeedCheck } from './ui/speed-check';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
-import { Meter } from './speed';
-import { Behind, Quality } from './quality';
+import { chipName, Meter } from './speed';
+import { Behind, drawsSimply, Quality } from './quality';
 import { Freezes } from './freezes';
 import { SpeedWatch } from './speed-watch';
 import { PlayWatch } from './play-watch';
 import { consent } from './consent';
-import { lap, nextPicture, startLap } from './laps';
+import { before, lap, nextPicture, startLap } from './laps';
 import { VERSION, fetchPage, leaveForUpdate, liftPicture, reloadAndReturn, reloadBehindPicture, wasUpdated, zoomBefore } from './still';
-import { Loading } from './ui/loading';
+import { pieceMs } from './calm';
+import { miningOf } from './mining/mining';
+import { Land } from '../rules/land';
+import { far } from '../rules/numbers';
+import type { ItemId } from '../rules/items';
+import { FENCINGS } from './fencing';
+import { ITEM_SHAPES, shapeOfItem } from './view/items';
+import { discEarly, isAncient } from './view/features/ancient';
+import { risesOn } from '../rules/cave';
+import { linedUp } from '../rules/features/grove';
+import { hasWaystones } from '../rules/waystones';
+import { cairnsEarly } from './view/features/cairns';
+import { landingOn } from '../rules/waterfall';
+import { breath, Loading } from './ui/loading';
 import { showUpdate } from './ui/updated';
+import { world as opening } from './ui/start-button';
 import { Waking } from './ui/waking';
 import { canDraw, Lost } from './ui/lost';
-import { hurry } from './view/ahead';
+import { ChipTip, guideFor, isCharging } from './ui/chip-tip';
+import { hurry, meanwhile } from './view/ahead';
+import { BOSSES } from './view/features/bosses';
+import { CREATURES } from './view/features/figures';
+import { stampsAhead } from './view/forest/stamp-maker';
 import { awaitingPictures, fetchPictures } from './view/pictures';
+import { beforeForest } from './view/forest/forest';
 import type { ForestSettings } from './view/forest/style';
 import { ringed } from './view/forest/plants';
 import { keepTime, startTime } from './view/sky';
@@ -79,10 +110,14 @@ import { offerReport, takesReports } from './ui/report';
 import { goToMenu } from './ui/go-to';
 import { stagesMenu } from './ui/stages';
 import { BEGINS, WAKES } from './intro';
+import { isLone } from '../rules/lone-worlds';
+import { growTrees } from './view/crop-maker';
 import { View } from './view/view';
 import { DarkWatch } from './view/dark';
 import { finish } from './view/wear';
 import { windowed } from './ui/pane';
+import { SeeThrough, type Still } from './ui/walks';
+import { pullsOf } from './pulls';
 
 const REFUSALS: Record<Refusal, string> = {
   far: 'That’s too far away. Walk closer.', taken: 'Something is already there.', water: 'You can’t put that there.',
@@ -96,7 +131,7 @@ const ENDINGS: Record<Exclude<Ending, 'fresh' | 'gone' | 'removed'>, string> = {
 };
 
 // The world everyone plays in, unless the address asks for another: ?world=forest. Pages made for trying begin in the smaller one, which most of them were made for. With ?alone it needs no server or code.
-askedOf(query); legibleOf(query); onFoesOf(query);
+askedOf(query); legibleOf(query); ownHitOf(query); onFoesOf(query);
 const world = WORLD, alone = world !== 'main' && query.has('alone');
 /** A world of one's own that this browser keeps (solo/). It runs in this page too, but it is a real one: it begins as the game does, and everything in it is saved. */
 let solo = KEEPS && FRIENDS === null;
@@ -108,7 +143,7 @@ const time = DEV || TRY || alone ? query.get('time') : null, phase = PHASES.find
 if (phase) keepTime(middleOf(phase)); else if (time && Number.isFinite(Number(time))) keepTime(Number(time) * 1000);
 // Whoever tries something begins by day. The beginning of the game has its own dawn.
 if (time === null && alone && !TRY && !BEGINS) startTime(middleOf('day'));
-if (TRY && Number(query.get('from'))) startTime(Number(query.get('from')) * 1000);
+if ((TRY || DEV) && Number(query.get('from'))) startTime(Number(query.get('from')) * 1000);
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 // Without its own pictures the browser shows its usual ones.
@@ -119,6 +154,8 @@ const notes = new Notes(() => noted);
 // Inside another page, such as an artifact, keys only arrive while this one has the focus. The puzzles and the wand stop the presses that would
 // bring it back by themselves, so every press asks for it. First of all listeners, before any of those stops the press.
 window.addEventListener('pointerdown', () => window.focus(), true);
+/** The line to a world on the server, which you go out of while the browser can't draw it. */
+let resting: Connection | null = null;
 let connection: { send(message: ClientMessage): boolean } | null = null, online = false;
 const mouse = new Mouse();
 /** Short breaks, as after an update, are only mentioned when they last longer than this. */
@@ -134,7 +171,9 @@ let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: 
 // full), then the screen for your look if you have none yet, then the world. Whatever takes long is made behind the loading screen, in steps, so that nothing stutters once it is gone.
 const loading = new Loading();
 fetchPictures();
-const ahead = madeAhead(world, alone || KEEPS, !alone);
+const ahead = madeAhead(world, alone || KEEPS, !alone), stamps = world === 'main' || isLone(world) ? null : stampsAhead();
+/** Worlds of the lab have hardly any trees. */
+const trees = world === 'main' || isLone(world) ? null : growTrees();
 if (OURS && !TRY) void askWimLines();
 // Whoever comes back from the page /wim hears the new words right away.
 if (OURS && !TRY) { window.addEventListener('focus', () => void askWimLines()); document.addEventListener('visibilitychange', () => { if (!document.hidden) void askWimLines(); }); }
@@ -142,9 +181,11 @@ try { sessionStorage.removeItem('loaded-anew'); } catch { /* private browsing */
 /** Whether everything that doesn't depend on who comes in is made, whether the loading screen is gone, and who wants in meanwhile. */
 let prepared = false, loaded = false, waiting: string | null = null;
 /** If a step fails, the page says so. When it could go on after all, the next step's words take the place of these. */
-const failed = () => { if (!prepared) loading.say('Something went wrong while loading. Try loading the page again.'); };
+const failed = () => { if (!prepared) opening.failed(); if (!prepared) loading.say('Something went wrong while loading. Try loading the page again.'); };
 window.addEventListener('error', failed); window.addEventListener('unhandledrejection', failed);
-const door = alone || KEEPS ? null : new Door(name => { loading.say('Walking in…'); if (prepared) connect(name); else waiting = name; });
+const door = alone || KEEPS ? null : new Door(name => { loading.say('Walking in…'); if (prepared) connect(name); else waiting = name; }, OURS);
+/** Whether play is recorded here for whoever ticked the box for it (docs/plays.md): in the alpha, and in the team's shared worlds. */
+const RECORDS = AS_ALPHA || (door !== null && OURS);
 void door?.open();
 /** On the page for fighting the camps together: who somebody is there, asked while the rest loads. */
 const comes = TOGETHER ? askWho() : null;
@@ -163,11 +204,18 @@ if (FRIENDS !== null && chosen === null) location.replace(START);
 const hot = window.claude?.hot, keptBefore = new Promise<unknown>(done => { if (alone && hot?.ready) hot.ready(done); else done(null); });
 
 await loading.step('Growing the forest…', 0.3, 1);
+const spare = ADVENTURES[world] ? [...CREATURES, ...(APART ? [] : BOSSES)] : [];
+await meanwhile(ahead, spare);
 const { name: landName, map: landMade, begins } = await ahead;
 const game = new Game(landName, message => connection?.send(message) ?? false, ADVENTURES[world]?.gear, ADVENTURES[world]?.intro, landMade);
+/** What a dash sets off waits for its tip. */
+const atTip = new AtTip(game);
+if (stamps) await meanwhile(stamps, spare);
+await stamps;
 if (game.intro) ringed.around = game.land.map.mantis ?? null;
 await loading.step('Growing the forest…', 0.55, 1.5);
 const lost = new Lost(canvas, alone);
+for (let from = performance.now(), parts = beforeForest(game.land.map); !parts.next().done;) if (performance.now() - from > pieceMs()) { await breath(); from = performance.now(); }
 const view = await (async () => {
   try { return new View(canvas, document.getElementById('labels')!, game.land); } catch (error) {
     if (canDraw()) throw error;
@@ -178,6 +226,9 @@ const view = await (async () => {
 })();
 await loading.step('Waking the creatures…', 0.65, 0.8);
 let hover: Hover | null = null;
+/** While the health of a boss stands at the top, its fight goes on, also for a moment in which it is after nobody. */
+const BOSS_BARS = '#toad-bar:not([hidden]), #boss-bar:not([hidden])';
+const later = new Later(text => hud.notice(text), text => hud.unsay(text), staysFor);
 const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   send: message => { if (online) connection?.send(message); },
   say: text => hud.notice(text),
@@ -189,11 +240,12 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   under: finger => hover?.under(finger) ?? null,
   restMouse: () => mouse.rest(),
 }) : null;
+if (adventuring) for (let from = performance.now(), parts = adventuring.begin(); !parts.next().done;) if (performance.now() - from > pieceMs()) { await breath(); from = performance.now(); }
 hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 keepStates();
 if (WATCHES_DARK) view.dark = new DarkWatch(view.renderer.getContext() as WebGL2RenderingContext);
-const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, level => view.fit(level), text => hud.notice(text));
+const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, () => ({ points: Math.max(1, innerWidth * innerHeight), ratio: devicePixelRatio }), level => view.fit(level), text => hud.notice(text), () => view.renderer.info.memory.textures + view.renderer.info.memory.geometries);
 menu.ways.quality = quality;
 menu.ways.pauses = (alone || solo) && !TOGETHER;
 /** Saves the world that this page is in and goes out of it. Says why if that didn't work. */
@@ -202,11 +254,18 @@ if (KEEPS) menu.ways.leaves = { label: 'Save and exit to main menu', save: () =>
 // The world that everyone shares isn't in the main menu. It has a first screen of its own, which asks for the name.
 else if (!alone) menu.ways.leaves = { label: 'Save and exit', save: () => saveAndGo(), go: () => location.reload() };
 else if (!__TRY__) menu.ways.leaves = { label: 'Exit to main menu', note: 'Nothing on this page is saved. It is only for trying things.', save: null, go: () => location.assign(MAIN_MENU) };
-if (AS_ALPHA) menu.ways.records = consent;
+if (RECORDS) menu.ways.records = consent;
 menu.begin(on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
   // Alone there is no door to walk back in through.
   if (alone || solo) location.reload(); else reloading = true;
+});
+/** Where the computer may have a better graphics chip than the one in use, the menu says how to change over, and a small card does so once. Not for a program. */
+let chipTip: ChipTip | null = null;
+if (TRIES_CHIP !== null || !navigator.webdriver) void isCharging().then(charging => {
+  const guide = guideFor(TRIES_CHIP === null ? { chip: chipName(view.renderer.getContext() as WebGL2RenderingContext), agent: navigator.userAgent, charging }
+    : { chip: TRIES_CHIP === 'software' ? 'SwiftShader' : 'Intel(R) UHD Graphics', agent: 'Windows NT 10.0 Chrome/140', charging: null });
+  if (guide) chipTip = new ChipTip(guide, menu.addChip(guide));
 });
 if (takesReports()) offerReport(alone || solo, () => ({ x: game.position.x, z: game.position.z, world }), text => hud.notice(text));
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
@@ -229,27 +288,67 @@ const recorder = new Recorder({
   using: () => usingNow(),
 });
 const usingNow = () => { const target = adventuring?.using; if (!target) return null; const { word, name } = 'word' in target ? target : useOf(target); return `${word}: ${name}`; };
-// In every world of the prototype, but not on the live game or a page for trying one thing.
-if (REST === null && (STAGE !== null || (!TRY && OURS))) stagesMenu(STAGE === null ? null : game.land.map);
-if (adventuring && OURS && REST === null && (STAGE !== null || !TRY)) goToMenu(game, go => connection?.send({ t: 'ask', feature: 'testing', ask: { go } }));
+// Where the team looks things over, but not in a world that people play in, unless they ask for it, and not on a page for trying one thing.
+if (REST === null && (STAGE !== null || (!TRY && JUMPS))) stagesMenu(STAGE === null ? null : game.land.map);
+if (adventuring && JUMPS && REST === null && (STAGE !== null || !TRY)) goToMenu(game, go => connection?.send({ t: 'ask', feature: 'testing', ask: { go } }));
 if (adventuring) {
   noted = { game, view, world, alone: alone || solo, using: usingNow, say: text => hud.notice(text), pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null), ready: () => loaded && !lost.shown && !colors?.isOpen && game.me !== undefined };
   if (!TOGETHER) notes.offer();
 }
 opensWindow();
-/** In the alpha, and only for whoever ticked the box for it. */
-const plays = AS_ALPHA ? new PlayWatch(game, view.renderer.getContext() as WebGL2RenderingContext) : null;
+/** Only for whoever ticked the box for it. */
+const plays = RECORDS ? new PlayWatch(game, view.renderer.getContext() as WebGL2RenderingContext) : null;
 /** Everything that goes to the rules passes the recorder. */
-const heard = (to: { send(message: ClientMessage): boolean }) => ({ send(message: ClientMessage) { recorder.say(message); return to.send(message); } });
+const heard = (to: { send(message: ClientMessage): boolean }) => ({ send(message: ClientMessage) { recorder.say(message); plays?.says(message); return to.send(message); } });
 
-for (let done = 0; done < 1;) { done = hurry(100); await loading.step('Waking the creatures…', 0.65 + 0.2 * done); }
-await loading.step('Lighting the fireflies…', 0.92, 2);
-await view.ready(10_000);
-await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 + 0.07 * done, 0.1), 15_000);
-await hover?.warm(adventuring!.creatures, 5_000);
+const wake = async () => { for (let done = 0; done < 1;) { done = hurry(pieceMs()); await loading.step('Waking the creatures…', 0.65 + 0.2 * done); } };
+await wake();
+await trees; view.forest?.standTrees();
+// What a forest without a worker still has to do itself.
+await wake();
+await loading.step('Lighting the fireflies…', 0.9, 2);
+// Browsers build that beside the page, which has time for the bosses then.
+const lit = view.ready(10_000);
+await meanwhile(lit, drawsSimply() ? [] : spare);
+await lit;
+const simply = drawsSimply();
+if (!simply) await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.9 + 0.04 * done, 0.1), 15_000);
+if (!simply) await hover?.warm(adventuring!.creatures, 5_000);
 if (adventuring) adventuring.creatures.length = 0;
 if (view.forest) view.forest.hurried = true;
-view.blind = prepared = true;
+view.blind = true;
+/** Does all of it in short pieces, for as long as nobody is in the world yet. */
+const inPieces = async (work: Generator<unknown>, share?: number) => {
+  let from = performance.now();
+  for (;;) {
+    if (game.me) return;
+    try { if (work.next().done) return; } catch (error) { reportError(error); return; }
+    if (performance.now() - from < pieceMs()) continue;
+    if (share) await loading.step('Setting out the world…', share); else { await breath(); await calm(); }
+    from = performance.now();
+  }
+};
+/** What the world shows in its first moment, which used to be made after Start. */
+await inPieces((function* () { for (const job of simply ? [] : spare) { job(); yield; } })(), 0.96);
+if (begins && adventuring) await inPieces(view.things.readies(begins.things), 0.97);
+/** The land, the rocks and the first puzzle where new worlds begin. Somebody who was here before probably goes on elsewhere. */
+const startsHere = (share?: number) => inPieces((function* () {
+  const { map } = game.land, start = landingOn(map), things = begins?.things ?? [];
+  // As the new world will tell of it, or what grows here would have to make room once more.
+  if (begins) { const land = new Land(map, [], begins); for (const thing of things) land.putThing(thing); view.forest?.reset(land); yield; }
+  while (!view.settles()) yield;
+  if (!adventuring) return;
+  yield* miningOf(game).readies(things, start, 40);
+  yield* linedUp(map);
+  if (risesOn(map)) yield* cairnsEarly(map);
+  if (hasWaystones(map)) for (const look of ['', 'powered']) { view.things.ready('waystone', look); yield; }
+  const boards = new Set(things.filter(t => t.kind === 'garden').map(t => t.state.board));
+  for (const { garden } of FENCINGS) if (isAncient(garden) && boards.has(garden.id) && far(garden, start) < 80) yield* discEarly(garden);
+  for (const { state: { item } } of things) if (typeof item === 'string' && item in ITEM_SHAPES) { shapeOfItem(item as ItemId); yield; }
+})(), share);
+const isNewHere = !alone && !wasIn(world);
+if (isNewHere) await startsHere(0.99);
+prepared = true;
 
 document.body.classList.toggle('testing-one', APART);
 if (comes) { hud.show(true); void comes.then(who => { loading.say('Walking in…'); connectTogether(who.name); }); }
@@ -271,12 +370,12 @@ else if (alone) {
   void keptBefore.then(start);
 } else if (KEEPS) {
   const zoom = zoomBefore();
-  if (zoom) view.zoom(zoom / view.zoomed);
-  if (FRONT) loading.rest();
+  if (zoom) view.zoomTo(zoom);
+  if (FRONT) { loading.rest(); if (!isNewHere) void startsHere(); }
   void Promise.resolve(chosen).then(world => { if (typeof world === 'object' && world) visit(world); else if (FRIENDS === null) openSolo(world ?? ''); });
 } else {
   const zoom = zoomBefore();
-  if (zoom) view.zoom(zoom / view.zoomed);
+  if (zoom) view.zoomTo(zoom);
   loading.fill(1);
   if (waiting !== null) connect(waiting); else loading.rest();
   door?.ready();
@@ -339,14 +438,14 @@ function connect(name: string, friend?: Friend) {
       hud.show(false); if (!loaded) loading.rest(); void door?.open(ENDINGS[why]);
     },
   }, () => (game.me ? game.position : null), friend && { id: friend.id, secret: friends.secret() });
-  connection = heard(line);
+  connection = heard(line); resting = line;
   saveAndGo = async () => (await line.leave() ? null : 'The world can’t be reached right now, so the game can’t save where you are standing. All that you found and built is safe.');
 }
 
 /** The room for fighting the camps together. The server is the only one that keeps it. */
 function connectTogether(name: string) {
   bossesFor(false);
-  connection = heard(new Connection(world, name, {
+  connection = heard(resting = new Connection(world, name, {
     message: message => { receive(message); if (message.t === 'welcome' && mine.who) connection?.send({ t: 'ask', feature: 'testing', ask: { build: mine.who.build } }); },
     waiting: () => { online = false; hud.notice('Lost the connection. Trying again…', true); },
     ended: why => {
@@ -356,10 +455,12 @@ function connectTogether(name: string) {
   }, () => null, null, roomKey()));
 }
 
-function receive(sent: ServerMessage) { startLap(); take(sent); lap(`message ${sent.t === 'news' ? sent.feature : sent.t}`); }
+function receive(sent: ServerMessage) { if (!atTip.keeps(sent, performance.now())) hear(sent); }
+function hear(sent: ServerMessage) { startLap(); take(sent); lap(`message ${sent.t === 'news' ? sent.feature : sent.t}`); }
 function take(sent: ServerMessage) {
   const message = understood(sent);
   if (!message) return;
+  const goes = message.t === 'left' && message.away ? game.people.get(message.id)?.name : undefined;
   // Before anything else, so that a page which fails at something newer still changes to the new version.
   if (message.t === 'welcome' && !alone && !solo) void reloadIfUpdated();
   // After an update the world can stand on land that this page is too old to know. Nothing works until the new page is here.
@@ -378,12 +479,12 @@ function take(sent: ServerMessage) {
     case 'grown': view.forest?.grown(message.ids); break;
     case 'cleared': view.forest?.cleared(message.chunks); break;
     case 'refused': hud.notice(REFUSALS[message.why]); break;
-    case 'say': hud.notice(message.text); break;
+    case 'say': if (!later.keep(message.text)) hud.notice(message.text); break;
     case 'thing': case 'thingGone': view.forest?.furnished(); break;
     // Those worn as you arrive are worked out before the first picture, when a pause doesn't show.
     case 'news': if (message.feature === 'outfits' && !loaded) for (const [, outfit] of (message.news as unknown as OutfitNews).wears) if (outfit) finish(outfit);
       if (message.feature === 'look' && picksLook) meetLook(message.news as unknown as LookNews); break;
-    case 'left': fightOf(game).left(message.id); break;
+    case 'left': fightOf(game).left(message.id); if (goes) hud.notice(`${goes} is away for a moment`); break;
     case 'safe': case 'tick': case 'bag': case 'learned': break;
   }
 }
@@ -392,10 +493,8 @@ function meetLook({ looks, choose }: LookNews) {
   const own = looks.find(([id]) => id === game.me?.id)?.[1];
   if (own && !alone && !solo) keepOwnLook(own);
   if (!BEGINS) { if (choose) connection?.send({ t: 'ask', feature: 'look', ask: { picks: PLAIN } }); else if (DEV) pickLook(); return; }
-  if (choose || ((WAKES || (!KEEPS && callsAgain())) && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook();
+  if (choose || (WAKES && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook();
 }
-/** The longer first trail begins with Wim's call, also for people who have a look from another world, until someone has solved a puzzle. */
-const callsAgain = () => { const things = [...game.land.things.values()]; return game.intro && hasWim(things) && !things.some(t => t.kind === 'garden' && t.state.solved === true); };
 /** How the game begins for someone without a look: Wim calls them first, on land where it lives, and then they pick one. */
 function begin() {
   if (colors?.isOpen) return; // it began before the connection was lost
@@ -486,10 +585,25 @@ function reveal() {
   if (TRY ? query.get('show') === 'updated' : wasUpdated()) showUpdate();
 }
 
+/** Minus and plus show more or less of the world. With the map open they are for that (ui/features/map.ts). */
+const ZOOMS: Record<string, number> = { Minus: 1.15, NumpadSubtract: 1.15, Equal: 1 / 1.15, NumpadAdd: 1 / 1.15 };
+/** The ground under the finger lies behind anything tall, such as a shrine. So a tap on one walks up to it, on the side where you are. */
+function toTapped(): boolean {
+  const on = hands.touch ? hover?.under(true) : null, thing = on?.key.startsWith('thing ') ? game.land.things.get(on.id) : undefined;
+  if (!thing || !adventuring || solidRadius(thing) <= 0) return false;
+  const { x, z } = game.position, far = Math.hypot(x - thing.x, z - thing.z) || 1, out = Math.max(0.8, solidRadius(thing) + PLAYER_RADIUS + 0.05);
+  if (far > out + 0.2) adventuring.walkTo({ x: thing.x + (x - thing.x) / far * out, z: thing.z + (z - thing.z) / far * out });
+  return true;
+}
+
 const input = new Input({
   canvas,
   ground: (x, y) => view.ground(x, y),
   axes: () => view.axes,
+  waits: () => pullsOf(game).mine !== null,
+  // Into the middle of a pond or a rock there is none, and then people stop at its edge.
+  around(from, to) { const at = wayAround(game.land, from, to, 14); return at.short && at.left! > 1.2 ? null : at; },
+  rides: () => steed.rides ? { x: steed.x, z: steed.z, stops: steed.speed ** 2 / (2 * RIDE.slows) } : null,
   zoom: factor => view.zoom(factor),
   turn(way) {
     // A world without a bar has nothing else for the wheel.
@@ -499,7 +613,10 @@ const input = new Input({
   hover: (x, z) => { pointedAt = { x, z }; pointed = { x: Math.floor(x), z: Math.floor(z) }; },
   key(code) {
     if (code === 'Escape' && menu.open) { menu.show(false); return; }
+    // While you choose your home nothing but the map shows, so no key opens anything else.
+    if (HOME.picking && !isFor(code, 'map') && !['Escape', 'Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract'].includes(code)) return;
     if (!online || !loaded || lost.shown || colors?.isOpen || adventuring?.key(code)) return;
+    if (ZOOMS[code] && !menu.open) { view.zoom(ZOOMS[code]); return; }
     // Escape closes whatever is open first, and only then opens the menu.
     if (code === 'Escape' && !hud.tool) { if (!notes.escape() && opensMenu()) menu.show(true); } else hud.key(code);
   },
@@ -510,7 +627,7 @@ const input = new Input({
   second(x, z) { if (online) adventuring?.second(x, z); },
   tap(x, z) {
     if (!online) return false;
-    if (!hud.tool) return adventuring?.tap(x, z) ?? false;
+    if (!hud.tool) return (adventuring?.tap(x, z) ?? false) || toTapped();
     const tx = Math.floor(x), tz = Math.floor(z), there = game.land.objectAt(tx, tz);
     if (hud.tool === 'chop') {
       const from = game.position, tree = view.forest?.pick({ x, z });
@@ -547,22 +664,33 @@ const chip = device(view);
 lost.tell = () => {
   const { info } = view.renderer, { x, z } = game.position;
   return [`World ${world}, at ${x.toFixed(0)}, ${z.toFixed(0)}, ${loaded ? 'playing' : 'loading'}, ${game.people.size} people`,
+    `Longest parts of the last picture: ${before.map(([part, ms]) => `${part} ${ms} ms`).join(', ') || 'none over 2 ms'}`,
+    `New paints lately: ${view.shaders.lately.map(({ at, paint }) => `${paint} ${((performance.now() - at) / 1000).toFixed(1)} s before`).join(', ') || 'none'}`,
     `Drawn: ${info.render.calls} calls, ${info.render.triangles} triangles, ${info.memory.geometries} shapes, ${info.memory.textures} pictures, ${info.programs?.length ?? 0} shaders`, ...chip];
 };
+let stood = false;
+lost.went = () => {
+  quality.again();
+  // A server's world goes on, so you go out of it. One's own stands still.
+  if (resting) { online = false; calm(); resting.rest(); }
+  else if (loaded && !isHalted()) { stood = true; halt(true, document.body); }
+};
+lost.back = () => { if (stood) { stood = false; halt(false, document.body); } resting?.again(); };
 const speed = new SpeedPanel(view, game, meter, query.has('stats'));
 const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone || solo) : null;
 const speedCheck = CHECKS_SPEED && adventuring ? new SpeedCheck(view, adventuring, meter, quality) : null;
-/** Tells the server how smoothly the shared worlds run here. */
-const watch = alone || KEEPS || __TRY__ ? null : new SpeedWatch(view, game, meter, world);
+/** Tells the server how smoothly the shared worlds run here, and the team's own pages. */
+const watch = alone || KEEPS || __TRY__ ? (TEAMS_SPEED ? new SpeedWatch(view, game, meter, SPEED_PAGE, 'team') : null) : new SpeedWatch(view, game, meter, world);
 const freezes = new Freezes(world);
 let last = performance.now();
 /** What lies over the world while it is open. On a phone it fills the screen, so the world isn't drawn. Behind windows every picture is, also while something is dragged: drawn less often, the world jerked. Where that is too slow, it gets less sharp instead (`Behind`). */
 const behind = new Behind(share => view.soften(share));
-let overBefore = false, keptKeys = false;
+let overBefore = false, keptKeys = false, footing: Still = false, walks = false;
+const seeThrough = new SeeThrough(document.getElementById('hud')!);
 const covers = ['bag', 'bench'].map(id => document.getElementById(id));
 
 view.renderer.setAnimationLoop(() => {
-  try { picture(); } catch (error) {
+  try { withOneListOfGoals(picture); } catch (error) {
     // An old page can fail at what a newer server sends. It must still get to the new version.
     if (reloading) { reloading = false; reloadAndReturn(); }
     throw error;
@@ -574,10 +702,12 @@ function picture() {
   last = now; nextPicture();
   // Before you are in, the loading screen covers everything.
   if (!loaded && !game.me) return;
+  for (const message of atTip.due(now)) hear(message);
   if (!lost.shown) lost.drew(elapsed);
   meter.begin(elapsed);
   // You look at the mouse, whichever way you walk. When it rests, and without one, as on a phone, you look where you walk.
-  if (!online || !mouse.at || !mouse.follows(now)) game.face = null;
+  // With a window open the mouse is for that.
+  if (!online || !mouse.at || !mouse.follows(now) || (walks && adventuring?.still)) game.face = null;
   else if (!adventuring?.still) {
     const to = view.ground(mouse.at.x, mouse.at.y), { shown } = game.me ?? { shown: game.position }, dx = to.x - shown.x, dz = to.z - shown.z;
     if (Math.hypot(dx, dz) > 0.3) game.face = Math.atan2(dx, dz);
@@ -585,14 +715,22 @@ function picture() {
   if (loaded) waking?.frame(elapsed);
   colors?.frame(elapsed);
   if (game.me) game.me.picking = colors?.isOpen ?? false;
+  const stands = adventuring?.footing ?? false;
+  if (stands !== footing) { if (stands === 'near') input.rest(); else if (footing === 'near') input.again(); footing = stands; }
+  let steps = 0, moves = 0;
   game.advance(now, elapsed, () => {
-    const move = online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.still ? adventuring?.errand.active ? adventuring.errand.step() : speedCheck?.walks ?? input.direction(game.position) : null;
+    const move = online && loaded && !lost.shown && !colors?.isOpen && adventuring?.footing !== true ? adventuring?.errand.active ? pullsOf(game).mine ? null : adventuring.errand.step() : speedCheck?.walks ?? input.direction(game.position) : null;
+    steps++; if (move) moves++;
     return adventuring ? adventuring.pace(move) : move;
   });
+  // Not every picture has a step.
+  if (steps) walks = moves > 0;
+  seeThrough.frame(now, walks && !!footing && !!game.me, () => adventuring?.strays ?? null, () => { const { x, z } = game.me!.shown; return view.onScreen({ x, y: 0.7, z }); });
   speedCheck?.frame(now, online && loaded);
   view.objects.preview(preview());
   if (loaded) hover?.point(now);
   adventuring?.frame(now, elapsed, online);
+  if (loaded) later.frame(now, () => moments.inFight(game, now) || document.querySelector(BOSS_BARS) !== null, () => document.getElementById('notice')!.hidden !== false);
   if (loaded) hover?.frame(now, elapsed);
   lap('hover');
   if (view.forest) {
@@ -619,5 +757,6 @@ function picture() {
   const counts = online && loaded && !lost.shown && !over && !colors?.isOpen && !isHalted();
   watch?.frame(elapsed, performance.now() - now, counts);
   plays?.frame(elapsed, online && loaded && !isHalted(), counts);
-  quality.frame(elapsed, counts && !tour);
+  quality.frame(elapsed, counts && !tour, performance.now() - now);
+  chipTip?.frame(elapsed, counts && !tour && (adventuring?.peaceful ?? true), quality.lowered || TRIES_CHIP !== null);
 }

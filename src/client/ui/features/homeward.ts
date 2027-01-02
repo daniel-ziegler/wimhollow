@@ -7,7 +7,7 @@ import { fightOf } from '../../fight';
 import { hands } from '../../hands';
 import { moments } from '../moments';
 import { picture } from '../pictures';
-import { WHOLE } from './map-whole';
+import { WHOLE } from '../../played';
 import type { StartScreen } from './screen';
 import './homeward.css';
 
@@ -52,8 +52,8 @@ export const homeward: StartScreen = app => {
 
   const has = () => !!game.bag.homeward_button;
   function press() { if (since === null && !HOME.at && !HOME.picking && !fighting && !fight.isDown) { HOME.begin('button'); return; } app.ask('homeward', { go: since === null }); }
-  function begin() { since = performance.now(); bar.hidden = false; }
-  function end() { since = null; bar.hidden = true; app.pin(bar, null); button.style.removeProperty('--gone'); button.classList.remove('goes'); }
+  function begin() { HOME.going = true; since = performance.now(); bar.hidden = false; }
+  function end() { HOME.going = false; since = null; bar.hidden = true; app.pin(bar, null); button.style.removeProperty('--gone'); button.classList.remove('goes'); }
   function opens() { shut = null; blink.classList.remove('shuts'); }
   // A tap goes home, so for fingers no tooltip covers the way.
   function show() { button.hidden = !has(); if (hands.touch) delete button.dataset.tip; else button.dataset.tip = 'homeward_button'; button.classList.toggle('rests', fighting || fight.isDown); }

@@ -23,6 +23,10 @@ const RAISES = 260, BITE = 420;
 /** Where in each bite the crumbs fall, as a share of it, and where the mouth is: ahead of the feet and up, in tiles. */
 const CRUMBS = { at: 0.25, many: 5, ahead: 0.24, high: 0.8 };
 const CRUMB = { ...PIECES.chip, size: [0.024, 0.04], shape: [1, 0.8, 1.2], up: [0.7, 1.5] } satisfies Piece;
+/** How much is left of it after the last bite, as a share of its size, and how long the next one takes to come out, in milliseconds. */
+const LEAVES = 0.45, NEXT = 180;
+/** How far the hand is up, from 0 to 1, so many milliseconds after it began. */
+const raised = (ms: number) => clamp(Math.min(ms, EATS.takes - ms) / RAISES);
 const crumbs = new Map<FoodId, readonly number[]>();
 /** A few colors of the food itself, from all over it. */
 function crumbsOf(food: FoodId): readonly number[] {
@@ -37,7 +41,7 @@ function crumbsOf(food: FoodId): readonly number[] {
 const MOON = { fight: 0.35, wide: 3.4 };
 
 function live(game: Game): Scene {
-  const eating = new Map<number, { food: FoodId; at: number; bitten: number }>(), bits = new Bits(), fight = fightOf(game), group = new THREE.Group(), lamps: Lamp[] = [];
+  const eating = new Map<number, { food: FoodId; at: number; began: number; bitten: number; left: number; eaten: boolean }>(), bits = new Bits(), fight = fightOf(game), group = new THREE.Group(), lamps: Lamp[] = [];
   const shimmer = new Shimmer(), guide = new Guide(() => LED.add(game));
   const moons = new Map<number, HarvestMoon>(), dropMoon = (id: number) => { const moon = moons.get(id); if (moon) { group.remove(moon.mesh); moon.dispose(); moons.delete(id); } }; let calm = 1;
   group.add(...shimmer.meshes, guide.mesh, bits.mesh);
@@ -54,13 +58,13 @@ function live(game: Game): Scene {
   return {
     group, lamps, grounded: true, early: true,
     first() { return [new HarvestMoon().mesh]; },
-    welcome() { eating.clear(); [...moons.keys()].forEach(dropMoon); guide.forget(); },
+    welcome() { for (const who of eating.keys()) { const p = game.people.get(who); if (p) p.left = 1; } eating.clear(); [...moons.keys()].forEach(dropMoon); guide.forget(); },
     news(news) {
       const { who, now: food, bites, stops, saved } = news as FoodNews, life = elementsOf(game).life;
       if (saved) life.push(fx => fx.lift('life', () => { const p = game.people.get(who)?.shown ?? { x: 0, z: 0 }; return { x: p.x, z: p.z }; }, 14, 1400));
-      if (bites) eating.set(who, { food: bites, at: performance.now(), bitten: 0 });
-      // The hand goes down again.
-      if (stops || food) { const on = eating.get(who); if (on && performance.now() - on.at < RAISES) { eating.delete(who); const person = game.people.get(who); if (person) person.shows = null; } else if (on) on.at = Math.min(on.at, performance.now() - EATS.takes + RAISES); }
+      if (bites) { const now = performance.now(); eating.set(who, { food: bites, at: now - RAISES * raised(now - (eating.get(who)?.at ?? now)), began: now, bitten: 0, left: eating.get(who)?.left ?? 1, eaten: false }); }
+      // The hand goes down again, from as high as it is.
+      if (stops || food) { const on = eating.get(who), now = performance.now(); if (on) { on.eaten = !!food; on.at = Math.min(on.at, now - EATS.takes + RAISES * raised(now - on.at)); } }
       if (!food) return;
       let last = { x: 0, z: 0 };
       const at = () => { const p = game.people.get(who)?.shown; if (p) last = { x: p.x, z: p.z }; return last; };
@@ -73,14 +77,19 @@ function live(game: Game): Scene {
       moonsUp(now, Math.min(100, elapsed));
       bits.frame(Math.min(elapsed, 100) / 1000);
       for (const [who, on] of eating) {
-        const { food, at } = on;
+        const { food, at, began } = on;
         const person = game.people.get(who), ms = now - at;
-        if (!person || ms > EATS.takes) { eating.delete(who); if (person) person.shows = null; continue; }
+        if (!person || ms > EATS.takes + NEXT) { eating.delete(who); if (person) { person.shows = null; person.left = 1; } continue; }
+        // Each bite takes a little of it. Once it is eaten the rest goes as the hand comes down, and then the next one is in it.
+        const over = ms > EATS.takes, aims = over ? (ms - EATS.takes) / NEXT : on.eaten ? (1 - raised(ms)) < 0.5 ? LEAVES : 0 : 1 - (1 - LEAVES) * Math.min(1, on.bitten * BITE / (EATS.takes - 2 * RAISES));
+        on.left += (aims - on.left) * (1 - Math.exp(-Math.min(elapsed, 100) / (over ? 30 : 55)));
+        person.left = on.left;
+        if (over) { person.shows = null; continue; }
         person.shows = food;
         if (fight.busy(who, now)) continue;
-        const k = clamp(Math.min(ms, EATS.takes - ms) / RAISES), was = person.pose, bite = Math.max(0, Math.sin(ms / BITE * Math.PI * 2)) * k;
+        const k = raised(ms), chewed = now - began, was = person.pose, bite = Math.max(0, Math.sin(chewed / BITE * Math.PI * 2)) * k;
         person.pose = { ...was, lean: (was?.lean ?? 0) + 0.05 * bite, bend: (was?.bend ?? 0) + 0.16 * bite, arms: [was?.arms?.[0] ?? { up: 0, out: 0 }, { up: 1.1 * k + 0.1 * bite, out: 0 }] };
-        const nth = Math.floor(ms / BITE - CRUMBS.at) + 1;
+        const nth = Math.floor(chewed / BITE - CRUMBS.at) + 1;
         if (nth <= on.bitten || k < 1) continue;
         on.bitten = nth;
         const { x, z, facing } = person.shown;

@@ -15,7 +15,7 @@ const TAIL: Kind = {
 const ROWS = 30, ACROSS = 7;
 const VERTEX = /* glsl */`in vec4 aHow; out vec4 vHow; out vec3 vNormalW, vEye; void main(){ vHow=aHow; vNormalW=normal; vEye=normalize(mat3(viewMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
 /** vHow: how far along, how far to the side from -1 to 1, half its width there, and which feather. */
-const LOOK = (noise: string) => /* glsl */`precision highp float; uniform float uT, uDark, uHere; uniform vec3 uToSun; in vec4 vHow; in vec3 vNormalW, vEye; out vec4 o; ${noise}
+const LOOK = (noise: string) => /* glsl */`precision highp float; uniform float uT, uDark, uHere, uFront; uniform vec3 uToSun; in vec4 vHow; in vec3 vNormalW, vEye; out vec4 o; ${noise}
 void main(){ float u=vHow.x,v=vHow.y,w=vHow.z,e=abs(v),n=ns(vec3(u*7.,v*1.3+vHow.w*5.,2.)),a=1.; vec3 N=normalize(vNormalW); if(vEye.z<0.) N=-N; float s=dot(N,uToSun);
   vec3 A=mix(vec3(.84,.95,1.),vec3(.93,.9,1.),u),B=mix(vec3(.36,.64,.94),vec3(.58,.52,.94),u); vec3 k=mix(B,A,.3+.4*smoothstep(-.3,.6,s)+(n-.5)*.22);
   float d=length(vec2((u-.81)/.125,v*w/.15));
@@ -23,7 +23,7 @@ void main(){ float u=vHow.x,v=vHow.y,w=vHow.z,e=abs(v),n=ns(vec3(u*7.,v*1.3+vHow
   k=mix(k,A,(1.-smoothstep(.05,.2,e*w/.09))*.55*smoothstep(1.3,1.6,d)); k=mix(k,B*vec3(.72,.72,.88),smoothstep(.8,.97,e)*.45);
   // Its barbs come apart along the stem, softly.
   float loose=smoothstep(.66,.5,u)*smoothstep(.16,.34,u),c=.5+.5*sin(u*95.-e*4.5); a*=1.-loose*smoothstep(.3,.75,e)*smoothstep(.35,.7,c); a*=.95;
-  a*=smoothstep(1.,.93,e)*smoothstep(0.,.05,u)*smoothstep(n*.55+u*.3,n*.55+u*.3+.25,uHere*1.15); k*=mix(vec3(1.),vec3(.74,.8,.98),uDark*.6); if(a<.02) discard; o=vec4(k*a,a); }`;
+  a*=smoothstep(1.,.93,e)*smoothstep(0.,.05,u)*smoothstep(n*.55+u*.3,n*.55+u*.3+.25,/* At a run it comes last and goes first. */ mix(uHere,smoothstep(.3,1.,uHere),uFront)*1.15); k*=mix(vec3(1.),vec3(.74,.8,.98),uDark*.6); if(a<.02) discard; o=vec4(k*a,a); }`;
 const SHADOW = /* glsl */`uniform vec3 uToSun; uniform float uLow; void main(){ vec3 w=position; w.xz-=uToSun.xz/uToSun.y*max(w.y-uLow,0.); w.y=uLow+.012; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); gl_Position.z+=projectionMatrix[2][2]*.45; }`;
 
 type Uniforms = Record<string, THREE.IUniform>;

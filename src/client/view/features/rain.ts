@@ -2,12 +2,14 @@
 import * as THREE from 'three';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
+import { floorAt } from '../../../rules/spots';
 import { inCave } from '../../old-puzzles';
 import { SEEN_GLSL } from '../coast/line';
 import { Batch, custom, ON_GROUND } from '../ink';
-import { heightAt, HEIGHTS_GLSL } from '../mountain/ground';
+import { heightAt, HEIGHTS_GLSL, onSnow, snowfall, snowyAround } from '../mountain/ground';
 import { pools, Puddles, type Puddle } from '../puddles';
 import { bare, part } from '../shapes';
+import { DRY_GLSL, isDry, SHELTER, shelter } from '../shelter';
 import { PICTURE, SKY } from '../sky';
 import type { FeatureView, Scene } from './scene';
 
@@ -21,6 +23,8 @@ const STEP = { ground: 0.5, puddle: 0.42 }, FAST = 7;
 const HOP = { takes: 620, high: 8.5, up: 0.24, down: 0.72 };
 /** How long the rain takes to go as you walk into a cave, in seconds. */
 const FADES = 0.35;
+/** Where about half of the ground around you is white, rain comes down as snow. from, to: how much of it has to be. turns: how long it takes to change as you walk there, in seconds. */
+const SNOWS = { from: 0.4, to: 0.6, turns: 2.5 };
 /** Someone hops into a puddle once, and again only after so long out of any, in milliseconds. So walking along its edge is no row of hops. */
 const DRY_FOR = 900;
 /** A step on wet ground: how far ahead of the middle and to the side the foot comes down, in tiles, how wide its ring gets, how much bigger its drops are than others, and how much of the walking speed they take along. */
@@ -45,36 +49,39 @@ vec2 around(vec2 own, vec2 middle, vec2 wide) { return middle + (fract(own - mid
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), puddles = new Puddles(() => game.land), feet = new Map<number, Feet>();
-  const uniforms = { ...PICTURE, uRain: { value: 0 }, uSeconds: { value: 0 }, uPale: { value: new THREE.Color(PALE) } };
+  const uniforms = { ...PICTURE, ...SHELTER, uRain: { value: 0 }, uSeconds: { value: 0 }, uPale: { value: new THREE.Color(PALE) } };
   // Thin lines across the whole picture, all slanted one way. Two sorts: long ones close by, and short faint ones further off.
-  const streaks = new THREE.Mesh(cards(STREAKS.most), custom(/* glsl */`${SHARED} out vec2 vAt; flat out float vStrong;
+  const streaks = new THREE.Mesh(cards(STREAKS.most), custom(/* glsl */`${SHARED} out vec2 vAt; out vec3 vPlace; flat out float vStrong;
 void main() { float close = step(.62, aOwn.z), fast = mix(15., 21., close)*(.92 + .16*aOwn.w); vec2 wide = uWide + 3., middle = vec2(dot(uAt, uAcross), dot(uAt, uUpward));
   float fell = uSeconds*fast; vec2 p = around(vec2(aOwn.x - fell*.17/wide.x, aOwn.y - fell/wide.y), middle, wide), size = mix(vec2(.02, .5), vec2(.03, .95), close)*(uWide.y/16.*.5 + .5); size.y *= .75 + .5*aOwn.w;
   vStrong = mix(.3, .5, close)*smoothstep(aOwn.w*.8, aOwn.w*.8 + .2, uRain); vAt = position.xy; vec2 way = normalize(vec2(.17, 1.)), d = position.x*size.x*vec2(way.y, -way.x) + position.y*size.y*way;
-  vec3 w = uAcross*(p.x + d.x) + uUpward*(p.y + d.y) + (uAt - uAcross*middle.x - uUpward*middle.y); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); }`,
-  /* glsl */`in vec2 vAt; flat in float vStrong; uniform vec3 uPale; void main() { float a = vStrong*smoothstep(-.5, .1, -vAt.y)*step(abs(vAt.x), .5); if (a < .01) discard; o = vec4(screen(uPale*mix(vec3(1.), uTint*1.25, .55)), a); }`,
+  vec3 w = uAcross*(p.x + d.x) + uUpward*(p.y + d.y) + (uAt - uAcross*middle.x - uUpward*middle.y); vPlace = w; gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); }`,
+  /* glsl */`in vec2 vAt; in vec3 vPlace; flat in float vStrong; uniform vec3 uPale, uAcross, uUpward; ${DRY_GLSL}
+/** Whether the camera sees the inside of a dry room there, at any height from its floor to its roof. */
+bool inside() { if (uDryHigh <= 0.) return false; vec3 v = cross(uAcross, uUpward); vec2 low = vPlace.xz - v.xz*(vPlace.y - uDryBox.w)/v.y, rise = v.xz*uDryHigh/v.y; for (int i = 0; i < 9; i++) if (isDry(low + rise*float(i)/8.)) return true; return false; }
+void main() { float a = vStrong*smoothstep(-.5, .1, -vAt.y)*step(abs(vAt.x), .5); if (a < .01 || inside()) discard; o = vec4(screen(uPale*mix(vec3(1.), uTint*1.25, .55)), a); }`,
   uniforms, { transparent: true, depthWrite: false, depthTest: false }));
   // Where drops land: a ring that grows on water, and three small drops that jump up from the ground.
   // What the camera sees there decides which: the sea lies lower than the ground, and the rocks of the shore get drops as the ground does. The rings on the sea are a second mesh, which the rocks in front of it hide.
-  const splashes = cards(MARKS.most), marked = (sea: boolean) => new THREE.Mesh(splashes, custom(/* glsl */`${HEIGHTS_GLSL}${SHARED}${SEEN_GLSL} uniform vec4 uPuddles[${SKY.uPuddles.value.length}]; uniform float uWet; out vec2 vAt; flat out float vAge, vWater, vShow, vOwn;
+  const splashes = cards(MARKS.most), marked = (sea: boolean) => new THREE.Mesh(splashes, custom(/* glsl */`${HEIGHTS_GLSL}${SHARED}${SEEN_GLSL}${DRY_GLSL} uniform vec4 uPuddles[${SKY.uPuddles.value.length}]; uniform float uWet; out vec2 vAt; flat out float vAge, vWater, vShow, vOwn;
 void main() { float beat = uSeconds/.62 + aOwn.z*7., turn = floor(beat), wide = max(uWide.x, uWide.y*1.6) + 4.; vAge = fract(beat); vOwn = aOwn.w; vec2 own = fract(aOwn.xy + turn*vec2(.7548, .5698)), across = normalize(uAcross.xz), down = vec2(-across.y, across.x);
   // Every other one near the middle of a puddle, if this turn has one there, so that puddles are never still.
   vec2 box = vec2(uWide.x + 3., uWide.y*1.6 + 3.), middle = vec2(dot(uAt.xz, across), dot(uAt.xz, down)), q = around(own, middle, box), p = across*q.x + down*q.y;
   int k = int(fract(aOwn.w*13. + turn*.618)*52.); vec4 u = k < ${SKY.uPuddles.value.length} ? uPuddles[k] : vec4(0.); if (u.z > 0. && uWet > .5) { float a = own.x*6.283, b = a + u.w*6.283; p = u.xy + vec2(cos(a), sin(a))*sqrt(own.y)*max(.04, u.z*smoothstep(0., .8, uWet)*(1. + .16*sin(b*2.) + .1*sin(b*3. + u.w*17.) + .05*sin(b*5. + u.w*31.)) - .26); }
   float shore = texture(uMap, (p - uMapBox.xy)*uMapBox.zw).a*8. - 4.; bool pool = u.z > 0. && uWet > .5; vec4 there = pool ? vec4(0.) : seen(p); bool atSea = there.x > 1.5, ground = there.x < .5;
   // A ring needs water all around it, so none lie across a bank.
-  vWater = (ground && shore < -.1) || pool || atSea ? 1. : 0.; vShow = step(aOwn.z, uRain)*(there.x > 2.5 || (ground && !pool && shore > -.34 && shore < .15) ? 0. : 1.)*(atSea == ${sea} ? 1. : 0.); vAt = position.xy*2.;
-  vec3 w = atSea ? there.yzw + vec3(0., .03, 0.) : vec3(p.x, standsOn(p) + .02, p.y); float r = pool ? .2 : .26; if (vWater > .5) w.xz += (across*vAt.x + down*vAt.y)*r; else w += (uAcross*vAt.x + uUpward*(vAt.y + .67))*.14; gl_Position = vShow < .5 ? vec4(2., 2., 2., 1.) : projectionMatrix*viewMatrix*vec4(w, 1.); }`,
-  /* glsl */`in vec2 vAt; flat in float vAge, vWater, vShow, vOwn; uniform vec3 uPale; void main() { if (vShow < .5) discard; float a;
+  vWater = (ground && shore < -.1) || pool || atSea ? 1. : 0.; vShow = smoothstep(aOwn.z*.85, aOwn.z*.85 + .15, uRain)*(isDry(p) || there.x > 2.5 || (ground && !pool && shore > -.34 && shore < .15) ? 0. : 1.)*(atSea == ${sea} ? 1. : 0.); vAt = position.xy*2.;
+  vec3 w = atSea ? there.yzw + vec3(0., .03, 0.) : vec3(p.x, standsOn(p) + .02, p.y); float r = pool ? .2 : .26; if (vWater > .5) w.xz += (across*vAt.x + down*vAt.y)*r; else w += (uAcross*vAt.x + uUpward*(vAt.y + .67))*.14; gl_Position = vShow < .01 ? vec4(2., 2., 2., 1.) : projectionMatrix*viewMatrix*vec4(w, 1.); }`,
+  /* glsl */`in vec2 vAt; flat in float vAge, vWater, vShow, vOwn; uniform vec3 uPale; void main() { if (vShow < .01) discard; float a;
   if (vWater > .5) { float l = length(vAt); a = smoothstep(.11, .05, abs(l - (.15 + .75*vAge)))*(1. - vAge)*.8; }
   else { float t = vAge*1.7; if (t > 1.) discard; a = 0.; for (int i = -1; i < 2; i++) { vec2 at = vec2(float(i)*(.25 + .5*t), -.72 + (i == 0 ? 4.9 : 4.)*t*(1. - t)*(.8 + .4*vOwn)); a = max(a, smoothstep(.17, .11, length((vAt - at)*vec2(1.15, .85)))); } a *= .62*(1. - t*t); }
-  if (a < .02) discard; o = vec4(screen(uPale*mix(vec3(1.), uTint*1.25, .5)), a); }`,
+  a *= vShow; if (a < .02) discard; o = vec4(screen(uPale*mix(vec3(1.), uTint*1.25, .5)), a); }`,
   uniforms, { ...ON_GROUND, depthTest: sea, transparent: true, side: THREE.DoubleSide })), marks = marked(false), onSea = marked(true);
   for (const mesh of [streaks, marks, onSea]) { mesh.frustumCulled = false; mesh.visible = false; }
   marks.renderOrder = onSea.renderOrder = 2; streaks.renderOrder = 40;
   const ball = () => new THREE.SphereGeometry(1, 9, 7), drops = new Batch(bare(part(ball(), WATER)), true), hoop = (thick: number, color: number) => new Batch(bare(part(new THREE.TorusGeometry(1, thick, 5, 40).rotateX(Math.PI / 2).scale(1, 0.3, 1), color)), true), rings = hoop(0.04, WATER), small = hoop(0.1, SOFT);
   group.add(streaks, marks, onSea, drops.group, rings.group, small.group);
-  let flying: Drop[] = [], growing: Ring[] = [], open = 1;
+  let flying: Drop[] = [], growing: Ring[] = [], open = 1, was: { x: number; z: number } | null = null;
   const place = (x: number, y: number, z: number, size: number, tall = size) => new THREE.Matrix4().makeScale(size, tall, size).setPosition(x, y, z);
 
   /** Water jumps up around someone's feet. way: where they go, or null for all around. big: from 0 to 1. */
@@ -100,18 +107,23 @@ void main() { float beat = uSeconds/.62 + aOwn.z*7., turn = floor(beat), wide = 
       const s = Math.min(elapsed, 100) / 1000, me = game.me?.shown, within = inCave(game);
       // No rain and no puddles under the ground. It fades as the dark around the room does.
       open = clamp(open + (within ? -1 : 1) * s / FADES);
-      const rain = SKY.uRain.value * open, wet = within ? 0 : SKY.uWet.value;
+      if (me && SKY.uRain.value > 0) {
+        const white = smooth(SNOWS.from, SNOWS.to, snowyAround(me.x, me.z)), step = was && Math.hypot(was.x - me.x, was.z - me.z) < 8 ? s / SNOWS.turns : 1;
+        snowfall.much += Math.max(-step, Math.min(step, white - snowfall.much)); was = { x: me.x, z: me.z };
+      } else { snowfall.much = 0; was = null; }
+      const rain = SKY.uRain.value * open * (1 - snowfall.much), wet = within ? 0 : SKY.uWet.value;
       uniforms.uRain.value = rain;
+      if (me) shelter(game.land, me);
       streaks.visible = marks.visible = onSea.visible = rain > 0.01;
       const { uAt: { value: at }, uWide: { value: { x: wide, y: tall } } } = PICTURE, room = Math.sqrt(Math.min(2.2, wide / tall) / 1.6);
       streaks.geometry.instanceCount = Math.min(STREAKS.most, Math.round(STREAKS.each * 16 * room)); splashes.instanceCount = Math.min(MARKS.most, Math.round(MARKS.each * tall * room));
       if (me && wet > 0) puddles.frame(at.x, at.z, Math.hypot(wide, tall * 1.6) / 2, now);
       uniforms.uSeconds.value = (now / 1000) % 3600;
       if (wet > 0.35) for (const person of game.people.values()) {
-        const { x, z } = person.shown, pool = puddles.at(x, z), was = feet.get(person.id);
-        const own: Feet = was && Math.hypot(was.x - x, was.z - z) < 2 ? was : { x, z, walked: 0, out: pool ? 0 : DRY_FOR, hop: -Infinity, landed: true, left: false };
+        const { x, z } = person.shown, pool = puddles.at(x, z), before = feet.get(person.id);
+        const own: Feet = before && Math.hypot(before.x - x, before.z - z) < 2 ? before : { x, z, walked: 0, out: pool ? 0 : DRY_FOR, hop: -Infinity, landed: true, left: false };
         feet.set(person.id, own);
-        const dx = x - own.x, dz = z - own.z, went = Math.hypot(dx, dz), speed = went / Math.max(s, 0.001), way = went > 0.001 ? Math.atan2(dx, dz) : null, dry = game.land.map.wild ? game.land.map.wild.shore(x, z) > 0.1 : true, free = !fight.busy(person.id, now) && !person.pose?.afloat && !person.pose?.lie && !fight.isDown;
+        const dx = x - own.x, dz = z - own.z, went = Math.hypot(dx, dz), speed = went / Math.max(s, 0.001), way = went > 0.001 ? Math.atan2(dx, dz) : null, dry = game.land.map.wild ? game.land.map.wild.shore(x, z) > 0.1 && !onSnow(x, z) : true, inHouse = isDry(x, z) || floorAt(game.land.on(person.shown.story ?? 0), person.shown) !== undefined, free = !fight.busy(person.id, now) && !person.pose?.afloat && !person.pose?.lie && !fight.isDown;
         own.walked += went; own.x = x; own.z = z;
         const begin = () => { own.hop = now; own.landed = false; };
         // Someone who comes to a puddle jumps right in, once. The push off is heard too, because whoever walks straight through a small one lands behind it.
@@ -127,7 +139,7 @@ void main() { float beat = uSeconds/.62 + aOwn.z*7., turn = floor(beat), wide = 
           own.landed = true; own.walked = 0;
           if (pool) { splash(x, z, null, 1); ring(x, z, reach(pool, x, z), 0.85); ring(x, z, reach(pool, x, z) * 0.6, 0.65); fight.note({ t: 'splash', who: person.id, big: 1 }); }
         }
-        else if (dry && own.landed && way !== null && own.walked > (pool ? STEP.puddle : STEP.ground)) {
+        else if (dry && !inHouse && own.landed && way !== null && own.walked > (pool ? STEP.puddle : STEP.ground)) {
           own.walked = 0;
           const fast = speed > FAST;
           if (pool) {

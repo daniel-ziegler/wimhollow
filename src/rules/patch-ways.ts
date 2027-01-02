@@ -1,7 +1,7 @@
-// Where every patch comes from, in two parts. The basic ones simply come to everyone: with the needle, from the first puzzles after it, with the first levels and with the first pendant.
+// Where every patch comes from, in two parts. The basic ones everyone picks for themselves: one at a time to work toward, and each new level and each solved puzzle brings the one they picked (features/patch-picks.ts). Only the first two come with the needle, and two with the first pendant.
 // The others belong to one of three kinds that the spirit in the Glowing Deeps teaches, one kind after the other: a short practice on an empty patchwork (client/ui/patch-practice.ts), and then she sews every patch of that kind for whoever brings what it is made of. A few she can't sew, and names the enemy that teaches it.
 // Everything in `RESTING` is for after Alpha 1: nobody learns it, and whoever has one keeps it.
-// On trial (`WAYS`). features/patch-teacher.ts runs it. tests/patch-ways.test.ts checks that every patch has one place in these lists.
+// `PATCH_WAYS` turns it on in normal worlds. features/patch-teacher.ts runs the spirit's part. tests/patch-ways.test.ts checks that every patch has one place in these lists.
 import type { ImpKind } from './features/kinds';
 import type { ItemId, RecipeId } from './items';
 import { isTrick, TRICKS } from './patch-tricks';
@@ -10,20 +10,18 @@ type Patch = ItemId & RecipeId;
 /** Worlds where patches come like this. Everywhere else patch-order.ts decides. */
 export const WAYS = new WeakSet<object>();
 
-/** What the first puzzles after the needle bring, whichever people solve, besides what those bring anyway. */
-export const PUZZLE_PATCHES: readonly (readonly Patch[])[] = [['mosquito', 'puffcap'], ['lucky_penny', 'stag_beetle']];
-/** What reaching a level brings. */
-export const LEVEL_PATCHES: { readonly [level: number]: readonly Patch[] } = {
-  2: ['fire_patch', 'lightning_patch', 'life_patch'],
-  3: ['turtle'],
-  4: ['shadow_patch', 'radiance_patch'],
-  5: ['grasshopper', 'wind_patch'],
-  7: ['quilted_heart'],
-  9: ['gem_heart'],
-};
+/** One switch for all of it in normal worlds. `off` goes back to patches by chance: nobody loses one that they have or know. */
+export const PATCH_WAYS = { on: true };
 
-/** Nobody can craft these two, so a level brings the patch itself. Elsewhere they are lucky finds (features/drops.ts). */
-export const LEVEL_GIFTS: { readonly [level: number]: ItemId } = { 3: 'acorn_rattle', 5: 'bluebell' };
+/** The basic patches, in the three rows that people pick from. They choose one to work toward, and the next level or puzzle brings it, ready to sew on, with its recipe. from: the level at which it can be picked, so that there are only six to choose from at the start. */
+export interface Pick { readonly patch: ItemId; readonly from: number }
+export const PICKS: readonly { readonly name: string; readonly of: readonly Pick[] }[] = [
+  { name: 'Hit harder', of: [{ patch: 'lucky_penny', from: 1 }, { patch: 'quick_feather', from: 1 }, { patch: 'stag_beetle', from: 2 }, { patch: 'grumpy_stone', from: 3 }, /* It lives off empty pockets, and nobody has one before. */ { patch: 'shy_snail', from: 4 }, { patch: 'puffcap', from: 4 }, { patch: 'grasshopper', from: 5 }] },
+  { name: 'Elements', of: [{ patch: 'fire_patch', from: 1 }, { patch: 'lightning_patch', from: 1 }, { patch: 'life_patch', from: 2 }, { patch: 'shadow_patch', from: 3 }, { patch: 'radiance_patch', from: 4 }, { patch: 'wind_patch', from: 5 }] },
+  { name: 'Stay alive', of: [{ patch: 'mosquito', from: 1 }, { patch: 'bluebell', from: 1 }, { patch: 'turtle', from: 2 }, { patch: 'acorn_rattle', from: 3 }, { patch: 'quilted_heart', from: 6 }, { patch: 'gem_heart', from: 9 }] },
+];
+export const PICKED: readonly Pick[] = PICKS.flatMap(row => row.of);
+export const pickOf = (item: unknown): Pick | undefined => PICKED.find(p => p.patch === item);
 
 /** The kinds that she teaches, in this order. */
 export const LESSONS = ['chain', 'strong', 'big'] as const;
@@ -40,9 +38,9 @@ export const CHAIN_GIFT: { readonly [P in Patch]?: number } = { woodpecker: 1, f
 
 /** Not in Alpha 1. */
 export const RESTING: ReadonlySet<ItemId> = new Set<Patch>([
-  'quick_feather', 'twin_cherry', 'bramble_thorn', 'red_kerchief', 'grumpy_stone', 'sun_button',
+  'twin_cherry', 'bramble_thorn', 'red_kerchief', 'sun_button',
   'candle', 'storm_kite', 'seedling', 'wind_chime', 'black_cat', 'star_lantern', 'frog', 'bird_bath', 'garden_gnome', 'beehive',
-  'sunflower', 'pinwheel', 'shy_snail', 'magpie_nest', 'hot_coal', 'fairy_ring',
+  'sunflower', 'pinwheel', 'magpie_nest', 'hot_coal', 'fairy_ring',
   'full_moon', 'swallow', 'rain_barrel', 'blood_thistle', 'kettle_drum', 'hourglass', 'cuckoo_clock', 'daisy_chain',
   'raindrop', 'forked_twig', 'clothespin', 'honey_drop', 'tinderbox', 'night_owl',
   'knife_patch', 'claw_patch', 'sunbeam_patch', 'whirlwind_patch', 'bolt_patch', 'firefly', 'snowball', 'jam_jar', 'burdock',

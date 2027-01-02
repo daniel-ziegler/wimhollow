@@ -50,7 +50,7 @@ const buildsOn = (id: MapId): ItemId[] => listItems(RECIPES[id].needs).map(([ite
 type ShopPage = 'things' | 'riddles';
 const PAGES = { things: { tab: 'Things', title: 'The finest things', sub: 'A spirit to ride, and maps to where you learn to make weapons.' }, riddles: { tab: 'Knowledge', title: 'What he knows', sub: 'He knows where things are. He won’t make it easy.' } } as const;
 /** For the old spirit, whose shop this is. at: who has it open. */
-export const mapShop = { isOpen: false, at: null as 'spirit' | 'board' | 'teacher' | null, box: null as HTMLElement | null, open(_page: ShopPage = 'things') {}, /** The list of the teacher of patches, in the same window (ui/patch-teacher.ts). */ teaches() {}, /** Set by features/patch-teacher.ts: begins that lesson. */ learns(_lesson: Lesson) {}, close() {}, draw() {} };
+export const mapShop = { isOpen: false, at: null as 'spirit' | 'board' | 'teacher' | null, box: null as HTMLElement | null, open(_page: ShopPage = 'things') {}, /** The list of the teacher of patches, in the same window (ui/patch-teacher.ts). */ teaches() {}, /** Set by features/patch-teacher.ts: begins that lesson. */ learns(_lesson: Lesson) {}, /** A practice is open. */ practises: false, close() {}, draw() {} };
 
 export const weaponMaps: StartScreen = app => {
   const { game } = app, fight = fightOf(game), box = document.createElement('section');

@@ -5,6 +5,7 @@ import { V, bare, join, part, seeded, Batch } from './kit';
 import { Piece, bloom, grow, block, drum, wedge } from './pieces';
 import { scribbled } from '../../src/client/view/ruin/carving';
 import { Dice } from '../../src/client/view/ruin/breaking';
+import { water } from './water';
 import { MARKS } from './marks.js';
 const FACE = .733;
 /** A smooth slab with worn corners whose front is exactly flat, so that words can be cut into it. rows: how many lines. */
@@ -30,10 +31,12 @@ export function cutsOf(p, tint) {
     if (c.loaf) for (const [color, dx, dy, dz] of [[0xe9d9bb, .012, -.012, .003], [0x5b5160, 0, 0, .005]]) { const b = new Batch(join(MARKS.loaf.map(l => flat(l.map(([x, y]) => [x * c.loaf.r + dx, y * c.loaf.r + c.loaf.y + dy]), color)))); b.place([new THREE.Matrix4().makeTranslation(0, 0, c.t + dz)]); inner.add(b.group); }
     if (c.gone) { const q = seeded(8), list = []; for (let i = 0; i < 46; i++) { const x = (q() - .5) * c.gone.w, y = c.gone.y + (q() - .5) * c.gone.h, a = .8 + q() * .7, l = .05 + q() * .06, w = .014 + q() * .012; list.push(flat([[-l, 0], [0, -w], [l, 0], [0, w]].map(([u, v]) => [x + u * Math.cos(a) - v * Math.sin(a), y + u * Math.sin(a) + v * Math.cos(a)]), q() < .5 ? 0xe6d8c2 : 0x86797d)); } const b = new Batch(join(list)); b.place([new THREE.Matrix4().makeTranslation(0, 0, c.t + .005)]); inner.add(b.group); }
   }
+  for (const w of p.waters ?? []) { const m = water(w, k, p.q); m.position.set(...w.at.map(v => v * k)); g.add(m); }
   for (const [shape, at] of p.adds ?? []) { const b = new Batch(shape); b.place([new THREE.Matrix4().makeTranslation(...at.map(v => v * k)).scale(V(k, k, k))]); g.add(b.group); }
   return g;
 }
 const disc = (r, color) => bare(part(new THREE.CylinderGeometry(r, r, .02, 28), color));
+const wet = (p, o) => { (p.waters ??= []).push(o); return p; };
 const add = (p, shape, at) => { (p.adds ??= []).push([shape, at]); return p; };
 const col = (p, x, z, n, r = .3, h = .5, tilt = 0) => { for (let i = 0; i < n; i++) p.lay(drum(r, h), [x + tilt * i * h, .1 + h / 2 + i * h, z], [0, p.dice.between(0, 6), -tilt], { half: i === n - 1 ? .9 : .1, split: .12, worn: .6 }); return p; };
 const post = (p, x, z, n, w = .5, h = .42) => { for (let i = 0; i < n; i++) p.lay(block(w - (i % 2) * .05, h, w), [x, h / 2 - .04 + i * h, z], [0, p.dice.either(0, .07), 0], { half: i === n - 1 ? .5 : .12, split: .15 }); return p; };
@@ -43,7 +46,7 @@ const purple = { moss: TEAL, tint: [1, .9, 1.16] }, white = { moss: SNOW, mossy:
 export const SMALL = {
   // 1. A round well with one post of its roof still up
   woods: { open: [[-2.3, 1.6, 1.0]], o: { leaves: IVY, mossy: 1.3 }, make() {
-    const p = new Piece(0, 0, FACE - .12, 3, { size: 1.15, ivy: 1.1 }); p.tower(1.0, () => .8, .36); add(p, disc(.86, 0x2c5f78), [0, .5, 0]);
+    const p = new Piece(0, 0, FACE - .12, 3, { size: 1.15, ivy: 1.1 }); p.tower(1.0, () => .8, .36); wet(p, { at: [0, .36, 0], round: .74, half: [.86, .86], rim: .36 });
     post(p, -1.45, -.25, 5, .4, .44); post(p, 1.45, -.25, 2, .4, .44); p.lay(block(1.5, .26, .4), [2.35, .16, .75], [.08, .5, .05], { half: .5, split: .5 });
     plate(p, .95, 1.0, [-1.85, .52, .95], [-.2, .1, .03], { rows: 5, seed: 1 }); p.fallen([[1.5, 1.5, .3], [-2.3, .7, .3], [.3, 1.6, .2]]); return [p]; } },
   // 2. The stand that a lamp was taken from
@@ -53,6 +56,15 @@ export const SMALL = {
     p.lay(block(1.3, 1.05, 1.0), [0, .98, -.12], [0, 0, 0], { half: 0, split: 0, worn: .5 }); p.lay(block(1.55, .2, 1.25), [0, 1.58, -.12], [0, .02, 0], { half: 0, split: 0, worn: .45 });
     p.lay(drum(.5, .12, 12), [0, 1.72, -.12], [0, 0, 0], { half: 0, split: 0, worn: .3 }); add(p, disc(.34, 0x3b3350), [0, 1.79, -.12]); for (const a of [.8, 2.36, 3.9, 5.5]) add(p, disc(.055, 0x3b3350), [Math.sin(a) * .6, 1.69, -.12 + Math.cos(a) * .52]);
     plate(p, 1.02, .92, [0, 1.0, .44], [0, 0, .01], { rows: 4, loaf: true, seed: 2, t: .12 }); p.fallen([[-1.9, 1.2, .4], [2.0, -.3, .36], [-2.2, .2, .24]]); return [p]; } },
+  // A huge spool of stone without its thread, and the needle that leans on it
+  spool: { o: { leaves: DUSK, ...purple }, make() {
+    const p = new Piece(0, 0, FACE - .14, 13, { size: 1.1, mound: .2, ivy: .4, bare: q => (q.z > .3 && q.x < .2) || q.x > 1.3 || (q.y > .4 && q.y < 1.5 && q.z > 0) }), x = .62, z = -.35;
+    p.lay(drum(.7, .18, 14), [x, .1, z], [0, .2, 0], { half: .1, split: .2, worn: .5 }); for (let i = 0; i < 8; i++) p.lay(drum(i % 2 ? .4 : .47, .17, 14), [x, .27 + i * .16, z], [0, i * .7, 0], { half: 0, split: 0, worn: .25 }); p.lay(drum(.68, .18, 14), [x, 1.56, z], [.05, .5, .03], { half: .25, split: .2, worn: .5 }); add(p, disc(.13, 0x3b3350), [x, 1.665, z]);
+    // The needle stands with its point in the ground. Its eye is a dark oval on a flat head.
+    const lean = [-.12, 0, -.16], up = V(0, 1, 0).applyEuler(new THREE.Euler(...lean, 'YXZ')), foot = V(1.52, -.1, .3), on = n => foot.clone().addScaledVector(up, n).toArray();
+    p.lay(new THREE.CylinderGeometry(.1, .035, 2.0, 7), on(1.0), lean, { half: 0, split: 0, worn: .2 }); p.lay(new THREE.CylinderGeometry(.1, .15, .5, 8).scale(1, 1, .6), on(2.2), lean, { half: 0, split: 0, worn: .3 });
+    const eye = bare(part(new THREE.CylinderGeometry(1, 1, .02, 20).rotateX(Math.PI / 2).scale(.055, .16, 1).translate(0, 0, .1).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...lean, 'YXZ'))), 0x3b3350)); add(p, eye, on(2.2));
+    plate(p, 1.15, 1.15, [-.75, .56, .3], [-.17, .06, .03], { rows: 5, seed: 21, top: 'round' }); p.fallen([[-1.7, .5, .3], [.3, 1.1, .24], [2.0, 1.0, .26]]); return [p]; } },
   // 3. The end of a quay
   shore: { o: { leaves: IVY, mossy: .9 }, make() {
     const p = new Piece(0, 0, FACE + .16, 9, { size: 1.15, ivy: .35 }); for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) { if (i === 4 && j === 0) continue; p.lay(block(.88, .5, .8), [-2 + i * .9, .18 - (i === 4 ? .1 : 0), -.9 + j * .82], [i > 2 ? .06 : 0, p.dice.either(0, .03), i > 2 ? -.05 : 0], { half: i > 2 ? .6 : .12, split: .3, worn: .8 }); }
@@ -78,7 +90,7 @@ export const SMALL = {
   flowers: { open: [[0, 1.2, 1.4], [2.4, 1.8, .7]], o: { leaves: IVY }, make() {
     const p = new Piece(0, 0, FACE - .15, 4, { size: 1.15, ivy: 1.1, bare: q => q.z > .1 && Math.abs(q.x) < .7 && q.y < 1.4 }); p.paving(-1.3, 1.3, .5, 1.7, .3); post(p, -.95, -.2, 4, .5, .4); post(p, .95, -.2, 4, .5, .4); p.wall([-.75, -.5], [.75, -.5], () => 1.5, .3);
     p.lay(block(2.7, .3, 1.0), [0, 1.74, -.2], [0, .02, .02], { half: .25, split: .5 }).lay(block(1.7, .26, .8), [-.12, 2.03, -.22], [0, -.03, .03], { half: .3, split: .3 }).lay(block(.8, .24, .6), [-.1, 2.28, -.24], [0, .05, 0], { half: .5, split: 0 });
-    plate(p, 1.12, 1.15, [0, .72, -.02], [-.12, 0, 0], { rows: 5, seed: 12, size: .07 }); p.lay(drum(.42, .32, 10), [.1, .14, 1.2], [0, 0, 0], { half: 0, split: 0, worn: .5 }); add(p, disc(.29, 0x4f7f8c), [.1, .315, 1.2]); p.fallen([[-1.6, 1.0, .32], [1.8, .7, .36], [2.2, -.4, .24]]); p.flower = true; return [p]; } },
+    plate(p, 1.12, 1.15, [0, .72, -.02], [-.12, 0, 0], { rows: 5, seed: 12, size: .07 }); p.lay(drum(.42, .32, 10), [.1, .14, 1.2], [0, 0, 0], { half: 0, split: 0, worn: .5 }); wet(p, { at: [.1, .315, 1.2], round: .29, half: [.29, .29], rim: .05, tones: [0x35606d, 0x4f8592, 0xa9cdd0] }); p.fallen([[-1.6, 1.0, .32], [1.8, .7, .36], [2.2, -.4, .24]]); p.flower = true; return [p]; } },
   // 8. A bread oven for everyone
   caps: { o: { leaves: DUSK, ...purple }, make() {
     const p = new Piece(-.2, -.2, FACE - .12, 11, { size: 1.15, ivy: .75, bare: q => q.z > .9 && q.y < 1.3 });
@@ -118,7 +130,7 @@ export const SMALL = {
   // 15. A bath with room for sixty
   springs: { o: { leaves: FIR, high: true, mossy: 1.2 }, make() {
     const p = new Piece(-.2, 0, FACE - .16, 25, { size: 1.08, ivy: .7 }); const rim = (x0, z0, x1, z1, n) => { for (let i = 0; i < n; i++) { const t = (i + .5) / n, a = Math.atan2(z0 - z1, x1 - x0); p.lay(block(Math.hypot(x1 - x0, z1 - z0) / n - .01, .46, .44), [x0 + (x1 - x0) * t, .16, z0 + (z1 - z0) * t], [0, a, 0], { half: .1, split: .25, worn: .7 }); } };
-    rim(-1.7, -1.1, 1.5, -1.1, 4); rim(-1.7, 1.1, 1.5, 1.1, 4); rim(-1.9, -1.3, -1.9, 1.3, 3); rim(1.7, -1.3, 1.7, 1.3, 3); add(p, bare(part(new THREE.BoxGeometry(3.3, .02, 2.1), 0x5cc3cc)), [-.1, .24, 0]); for (const [x, z, w] of [[-1, -.5, .7], [.5, -.1, .9], [-.6, .5, .5], [1, .55, .4]]) add(p, bare(part(new THREE.CapsuleGeometry(.018, w, 3, 6).rotateZ(1.571).scale(1, .2, 1), 0xc9f2f0)), [x, .262, z]);
+    rim(-1.7, -1.1, 1.5, -1.1, 4); rim(-1.7, 1.1, 1.5, 1.1, 4); rim(-1.9, -1.3, -1.9, 1.3, 3); rim(1.7, -1.3, 1.7, 1.3, 3); wet(p, { at: [-.1, .25, 0], half: [1.65, 1.05], rim: .16, tones: [0x2f8f9f, 0x58bcc6, 0xb4e6e2] });
     col(p, -1.9, -1.75, 4, .27, .52); col(p, -.1, -1.75, 3, .27, .52, .03); col(p, 1.7, -1.75, 1, .27, .52); p.lay(block(2.1, .28, .6), [-1.0, 2.33, -1.75], [0, 0, -.13], { half: .3, split: .4 }); p.lay(drum(.27, 1.1), [2.6, .22, -.7], [1.571, .5, 0], { half: .2, split: .3 });
     plate(p, 1.15, 1.05, [-.5, .55, 1.75], [-.2, -.08, .02], { rows: 5, seed: 28 }); p.fallen([[-1.9, 1.9, .3], [2.6, .6, .28]]); return [p]; } },
   // 16. One long table without a head

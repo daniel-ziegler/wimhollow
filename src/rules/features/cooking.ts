@@ -2,7 +2,7 @@
 // A mix that doesn't work gives its ingredients back, and the book writes down that it was tried. The station grows in its place, see rules/station.ts, and then takes more kinds of dishes.
 import type { Adventure, Note } from '../adventure';
 import { chestsBy, stockOf, takeWith } from './storage';
-import { PLAYER_RADIUS, USE_REACH, USE_SLACK } from '../config';
+import { LEAVE_REACH, PLAYER_RADIUS, USE_SLACK } from '../config';
 import { isSaltCount, mostAt, oddsOf, SALT, TEACHES, type Skill } from '../cooks';
 import { cookOf, KNACK, levelAt, type KnackId } from '../professions';
 import { COOK_MS, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FLIP, inVersion, isDishId, isIngredient, isOnMenu, isPart, isPlain, isPlatter, isRareDish, mixKey, pairOf, plainPart, POT, VERSIONS, versionOf, type Book, type DishId, type PageFrom, type Part, type Plain, type Version } from '../dishes';
@@ -37,7 +37,7 @@ export type CookingNews =
   /** To someone who has the recipe book. read: they opened it just now, for the first time or again. */
   | { has: true; read?: 'first' | 'again' }
   /** To each person: what they have learned about cooking. level: the one that they have just reached. */
-  | { learned: number; level?: number }
+  | { learned: number; level?: number; found?: true }
   /** To whoever cooked. dish: null when the mix gave nothing. item: what went into the bag, the best of them, and how many in all. of: how many came out in each version. pair: two of them that do go together. */
   | { done: { fire: number; dish: DishId | null; item: ItemId | null; many: number; of: { readonly [V in Version]?: number }; season: Season | null; /** What came back out of the pot because of the cook's level. */ back: Items; first: boolean; /** What this person got for making it for the first time themselves, or 0. */ xp: number; pair: Plain[] | null } }
   /** To each person: the spices on the dishes in their bag. */
@@ -76,7 +76,7 @@ export function loseLadle(adventure: Adventure) { adventure.remember(LADLE_WON, 
 /** Whatever can lie on a fire. */
 export type Put = Part | SpiceId | typeof SALT.item;
 export const itemsOf = (parts: readonly Put[]): Items => { const items: Items = {}; for (const one of parts) items[one] = (items[one] ?? 0) + 1; return items; };
-const near = ({ land }: Adventure, fire: Thing, player: Player) => farFrom(fire, player) <= USE_REACH + USE_SLACK && land.reaches(player, fire);
+const near = ({ land }: Adventure, fire: Thing, player: Player) => farFrom(fire, player) <= LEAVE_REACH + USE_SLACK && land.reaches(player, fire);
 
 /** A page of a recipe from this place that nobody knows yet, at random. For bosses, chests and other finds. by: who found it. Returns what it was, or null if there is none left, or if none of those who found it on their way can cook yet. What a boss had is never lost like that. */
 export function findPage(adventure: Adventure, from: PageFrom, ...by: readonly Player[]): DishId | null {
@@ -147,16 +147,17 @@ export function skillOf(adventure: Adventure, player: Named): Skill {
   const note = adventure.recall(skillAt(adventure, player)) as Partial<Skill> | undefined;
   return { learned: Number(note?.learned) || 0, made: (note?.made ?? []).filter(isDishId) };
 }
-export function setSkill(adventure: Adventure, player: Player, to: Skill) {
+/** found: this was their first dish. */
+export function setSkill(adventure: Adventure, player: Player, to: Skill, found = false) {
   const { learned } = skillOf(adventure, player), before = levelAt('cooking', learned), level = levelAt('cooking', to.learned);
   adventure.remember(skillAt(adventure, player), to as unknown as Note);
-  adventure.news('cooking', { learned: to.learned, ...(level > before && { level }) }, player);
+  adventure.news('cooking', { learned: to.learned, ...(level > before && { level }), ...(found && { found }) }, player);
 }
 
 /** This person made this dish, or so many of it at once, and learns from each. first: whether it is new to everyone, and then the book has it from now on. xp: what they got if it is new to them. */
 export function madeDish(adventure: Adventure, player: Player, dish: DishId, times = 1): { first: boolean; xp: number } {
   const { learned, made } = skillOf(adventure, player), own = made.includes(dish);
-  setSkill(adventure, player, { learned: learned + (own ? TEACHES.again : TEACHES.first) + (times - 1) * TEACHES.again, made: own ? made : [...made, dish] });
+  setSkill(adventure, player, { learned: learned + (own ? TEACHES.again : TEACHES.first) + (times - 1) * TEACHES.again, made: own ? made : [...made, dish] }, learned === 0);
   const book = bookOf(adventure), first = !book.made.includes(dish);
   if (first) writeBook(adventure, { ...book, made: [...book.made, dish] });
   return { first, xp: own ? 0 : madeNewDish(adventure, player) };

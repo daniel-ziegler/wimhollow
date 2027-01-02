@@ -3,7 +3,7 @@
 // Whatever you unlock for the first time comes up big instead (gift.ts, recipe-card.ts), wherever it came from, because Becca asked for that. Only what a friend unlocked for you is small, because Tobias asked for that.
 // In a fight nothing comes up, and what shows then goes away. All of it waits until the fight has been over for a while.
 import type { DishId } from '../../rules/dishes';
-import type { ItemId } from '../../rules/items';
+import type { ItemId, RecipeId } from '../../rules/items';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
 import { choppingOf } from '../chopping/chopping';
@@ -64,6 +64,8 @@ export const moments = {
   got: (_item: ItemId, _now: string): void => {},
   /** A page of the recipe book was found, by whom if it was one person. ui/features/bag.ts shows it like a new recipe. */
   page: (_dish: DishId, _by?: number): void => {},
+  /** Shows the big card of a recipe again that came with a choice. ui/features/bag.ts does it. */
+  recipe: (_recipe: RecipeId): void => {},
   /** Someone gave you something that you shouldn't miss. ui/features/bag.ts shows it on the big card of a new recipe, which stays until you close it. */
   gift: (_given: Given): void => {},
   /** Whether one of your own still has to come or shows, so that Wim waits with talking. */

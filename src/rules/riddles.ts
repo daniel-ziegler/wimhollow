@@ -1,5 +1,5 @@
 // What the old spirit on its stump knows about where things are found: for each thing, a mild riddle about every area that has it. features/riddles.ts trades them.
-// Only the divided land has it. Each line has to fit what really lies there: ROCKS and DEEP in features/mining-spots.ts, AMOUNTS in features/area-mix.ts, GLOWCAPS in plenty.ts and CLIMB_AREAS in climb.ts. tests/weapon-maps.test.ts compares them with the land.
+// Only the divided land has it. Each line has to fit what really lies there: ROCKS, DEEP and EARLY_SILVER in features/mining-spots.ts, AMOUNTS in features/area-mix.ts, GLOWCAPS in plenty.ts and CLIMB_AREAS in climb.ts. tests/weapon-maps.test.ts compares them with the land.
 import { climbAt, type ClimbId } from './climb';
 import type { AreaId } from './areas-map';
 import { hardGround } from './hard-places';
@@ -20,11 +20,15 @@ export const RIDDLES = {
   amber: { how: 'mine', riddles: {
     giants: 'Find the trees so big that nobody has seen their tops. Look on the ground, not up, silly.',
     woods: 'Cross a bridge away from where you first woke up. It hides among plain green trees, and some of it near the bees.',
-    birches: 'White trunks, purple flowers. Yes, right here, under my nose. There isn’t much, so don’t get greedy.',
+    hollow: 'Where the trees turn purple, something golden sits between them. Even you can’t miss it.',
     start: 'You ran right past it, on the same high ground where you woke up. Look far away from your waterfall.',
   } },
   dawnsilver: { how: 'mine', riddles: {
-    foot: 'It begins where the mountain begins. One bridge up, and use your eyes.',
+    birches: 'White trunks, purple flowers. Yes, right here, under my nose. There isn’t much, so don’t get greedy.',
+    hollow: 'Where the trees turn purple, don’t stop at the first ones. Keep going until it gets narrow, then look around.',
+    caps: 'Walk where the mushrooms are your roof. A few shine right where you come in.',
+    puffs: 'Big, soft, round things, everywhere. What you want is hard and shiny, and sits at their edge.',
+    foot: 'Most of it begins where the mountain begins. One bridge up, and use your eyes.',
     larch: 'On the mountain, the trees in one place turned gold and stayed that way. Silver under gold. Ha.',
     bridges: 'Old stone bridges, and a long way down. Look at the rocks, not at the drop.',
     springs: 'The water up there is hot enough for tea. Something shiny sits beside the steam.',
@@ -34,17 +38,16 @@ export const RIDDLES = {
     peaks: 'Climb until there is nothing left to climb. Then stop puffing and start digging.',
   } },
   rose_quartz: { how: 'mine', riddles: {
-    hollow: 'It is as pink as the evening. Look where the trees turn purple and the first mushrooms glow.',
-    caps: 'Walk where the mushrooms are your roof. The pink rocks like the shade.',
     shelves: 'Someone cut down giants long ago and left the stumps. Something pink sits between them.',
     puffs: 'Big, soft, round things, everywhere. The hard pink ones are what you want.',
-    glow: 'Even where it is never quite day, there is a little pink. Bring good eyes.',
+    caps: 'Walk where the mushrooms are your roof, and then walk further. The pink rocks like the shade.',
+    flowers: 'Flowers as tall as trees, and the pink thing you want isn’t one of them. Look where it gets rocky.',
   } },
   nightglass: { how: 'mine', riddles: {
     glow: 'Black as night, so where would it be? Where night never leaves and the pools shine by themselves.',
   } },
   starberry: { how: 'pick', riddles: {
-    start: 'You woke up nearly on top of them. Look beside the paths, sleepyhead.',
+    start: 'On the same high ground where you woke up, but not right beside you. Look along the paths, sleepyhead.',
     woods: 'Over any bridge from where you began, then stay near the path. They like plain green woods.',
   } },
   dewberry: { how: 'pick', riddles: {
@@ -79,13 +82,13 @@ export const RIDDLES = {
   } },
   golden_acorn: { how: 'pick', riddles: {
     giants: 'Which tree drops a golden acorn? The kind that three of you couldn’t hug.',
-    hollow: 'The purple trees drop some too. Look around the first ones you meet.',
+    hollow: 'The purple trees drop one now and then. Look around the first ones you meet.',
     caps: 'Some rolled in under the great big mushrooms. Don’t ask me how.',
-    woods: 'One or two lie in the plain woods past the bridges. You’ll need luck, or a clever crow.',
+    woods: 'A single one lies in the plain woods past the bridges. You’ll need luck, or a clever crow.',
   } },
   glowcap: { how: 'pick', riddles: {
-    hollow: 'They stand in little groups and light the way, as soon as the trees turn purple. You can’t miss them.',
-    glow: 'Where it is darkest, look for the little lamps. Whole families of them.',
+    hollow: 'One here, one there, and they light the way as soon as the trees turn purple.',
+    glow: 'Where it is darkest, look for the little lamps. No place has more of them.',
   } },
   moon_moss: { how: 'pick', riddles: {
     shelves: 'Moss loves old dead wood. So find the oldest, deadest, widest wood there is.',

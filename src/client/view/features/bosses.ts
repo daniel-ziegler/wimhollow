@@ -1,4 +1,5 @@
 // The fights with the Seamantis and the Bellwether: how they wait at home, where they will hit, and everything that flies, falls and grows around them.
+import { HIS_PARTS } from './brightbeard-shapes';
 import * as THREE from 'three';
 import { BOSS, BOSS_KINDS, homeOf, type BossKind, type BossNews } from '../../../rules/features/bosses';
 import { CHASE, SWINGS, GUARD } from '../../../rules/features/bosses/alike';
@@ -8,12 +9,14 @@ import { CLONE } from '../../../rules/features/bosses/clones';
 import type { WeaponName } from '../../../rules/features/combat';
 import { CLOCK, DOLLS, DUSK, numsOf, TIDES, TWIN } from '../../../rules/features/bosses/last';
 import { WATCH } from '../../../rules/features/bosses/knightshift';
+import { ROAMS, type RoamNews } from '../../../rules/features/bosses/roams';
 import { PANDA } from '../../../rules/features/bosses/pandragon';
 import { LARGE, MANTIS, THROW, THREAD, mantisLies } from '../../../rules/features/bosses/seamantis';
 import { doll, dollArms } from './last-shapes';
 import type { ItemId } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
+import { BIG_BOSS, legible } from '../../legible';
 import type { Element } from '../../pack/look';
 import { explorer, JOINTS, outfitOf } from '../explorer';
 import { Batch } from '../ink';
@@ -38,7 +41,7 @@ import { flat, Marks } from './boss-marks';
 import { DazedStars } from './boss-stunned';
 import { coresOf } from './cores';
 import { elementsOf } from '../../elements';
-import { actor, moves, whitens } from '../../others';
+import { actor, brightbeardAt, moves, whitens } from '../../others';
 import { bossShake } from '../../shaking';
 import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
@@ -54,6 +57,7 @@ import { KnightshiftFigure } from './knightshift-figure';
 import { PandragonFigure } from './pandragon-figure';
 import { bun, LEAF, LEAF_PALE, ROSE_PALE, safeFlower, snackPanda, thorns } from './pandragon-shapes';
 import { SilkFigure } from './seamantis-silk';
+import { MIDNIGHT_AIR, WINE } from './midnight';
 import { drain, ribbon, tail, web, WEB } from './seamantis-large';
 import { far } from '../../../rules/numbers';
 
@@ -85,6 +89,11 @@ const SIZE: Record<BossKind, { wide: number; out: number; high: number; make: (l
   bellwether: { wide: 1.7, out: 1.55, high: 1.15, make: () => (REMADE.on ? new TollstormFigure() : new BellwetherFigure()).fuse() }, seamantis: { wide: 1.3, out: 1.05, high: 1.2, make: last => new SeamantisFigure(last ? 'last' : 'usual').fuse() },
   knightshift: { wide: 0.7, out: 0.45, high: 1.35, make: () => new KnightshiftFigure().fuse() }, snufferer: { wide: 1.9, out: 1.4, high: 2, make: () => new PandragonFigure().fuse() },
 };
+/** One of each boss that waits somewhere, made while the page waits for the land (main.ts). The world tells of all of them in its first moment. */
+const ready = new Map<BossKind, BossFigure>();
+export const BOSSES = [...HIS_PARTS, ...(Object.keys(SIZE) as BossKind[]).map(kind => () => { if (!ready.has(kind)) ready.set(kind, SIZE[kind].make(false)); })];
+/** That one goes to whoever asks first. Later ones are made anew, because each fight changes its own. */
+function bossFigure(kind: BossKind, last: boolean): BossFigure { const had = last ? undefined : ready.get(kind); if (had) ready.delete(kind); return had ?? SIZE[kind].make(last); }
 /** The silk bursts this long after she has begun to move in it, in seconds. */
 const BURSTS = 0.35, /** Above the grass of the mountain, which is a little uneven. */ OVER = 0.07, SEEN = 40, SIDES = 96;
 /** Someone's shadow that stands up: the shape of a player, violet with a pale hem, a black face and bright eyes, so that nobody takes it for a friend or for a shadow on the ground. */
@@ -93,12 +102,12 @@ function shadeShape() {
   return join((['left', 'right', 'body', 'armL', 'armR', 'head'] as const).map(name => put(parts[name], JOINTS[name]))).scale(0.031, 0.031, 0.031);
 }
 /** Around its feet, and in a row on the ground from there to whom it belongs to. */
-/** What a clone shoots: a splinter of shadow with the red edge that all of them have. */
-const shadowBolt = () => join([part(new THREE.ConeGeometry(0.1, 0.62, 5).rotateX(Math.PI / 2), 0x2a1240), part(new THREE.ConeGeometry(0.15, 0.26, 5).rotateX(Math.PI / 2).translate(0, 0, 0.12), 0xe0405c)]);
-const DARKS = [0xff6a6a, 0xa3173a, 0x7a2bb4, 0x2a1240].map(c => new THREE.Color(c));
+/** What a clone shoots: a splinter of shadow in the dark red that all of them have. */
+const shadowBolt = () => join([part(new THREE.ConeGeometry(0.1, 0.62, 5).rotateX(Math.PI / 2), WINE.deep), part(new THREE.ConeGeometry(0.15, 0.26, 5).rotateX(Math.PI / 2).translate(0, 0, 0.12), WINE.light)]);
+const DARKS = [WINE.rose, WINE.light, WINE.main, WINE.night].map(c => new THREE.Color(c));
 const shadeRing = () => bare(part(new THREE.TorusGeometry(0.62, 0.045, 6, 40).rotateX(Math.PI / 2), 0xd9c4ff)), shadeDot = () => bare(part(new THREE.SphereGeometry(0.085, 10, 8).scale(1, 0.4, 1), 0xb79bf0));
 /** How high each jump goes, in tiles. */
-const HIGH: Record<string, number> = { flops: 5, bounds: 5, leaps: 6.5, vaults: 2.2, hops: 0.6, leap: RAM.leap.high, pounce: 4.3, hop: 1.6 };
+const HIGH: Record<string, number> = { flops: 5, bounds: 5, leaps: 6.5, vaults: 2.2, pounces: 1.5, hops: 0.6, leap: RAM.leap.high, pounce: 4.3, hop: 1.6 };
 
 /** Where the Seamantis is this many seconds after she took off, from where she knelt: once around, a little toward you so that it all shows, and off up the picture. */
 function flewAt(s: number): { x: number; y: number; z: number; way: number } {
@@ -123,9 +132,13 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   coresOf(game).bosses.push(() => (figure?.group.visible ? figure.core : silk?.group.visible ? silk.core : null));
   /** What her scissors, and those of her shadow, leave in the air. */
   let cutter: BladeTrail | null = null, twinCutter: BladeTrail | null = null, glow: BladeGlow | null = null, light: LightTrail | null = null;
-  let figure: BossFigure | null = null, silk: SilkFigure | null = null, open = false, news: Boss | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 }, clock = 0, clocked = '';
+  let figure: BossFigure | null = null, silk: SilkFigure | null = null, open = false, news: Boss | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 }, clock = 0, clocked = '', lived = 0, thawed = 9, airborne = false, rises = 0, held = 0;
   // News comes ten times a second. In between it goes from where it was said to be last to where it is now, at an even speed.
   let before = { x: 0, z: 0, facing: 0 }, gap = 100;
+  /** When news came again after a break in the connection. For a moment it then glides to where it is, instead of being there in one picture. */
+  let again = -1e9;
+  /** What Brightbeard did last out in the world, and whether he has left from there in light. */
+  let errand = '', left = false;
   let shove = { x: 0, z: 0, size: 0 }, thump = 9, hard = 0, fell = false, shown = '';
   /** How high you stand, followed as View.lift does. Everything here is lifted by that, but the ram's clearing stays where it is while you are on the stairs below. */
   let lift = 0;
@@ -148,19 +161,20 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   let chain: (Spot & { r: number }) | null = null, ringOut = 0;
   const dollHurt: number[] = [];
 
-  /** The Shadow that the last Seamantis leaves on people: the same dark pool that lies under whoever takes more from a player's Shadow. It is below every warning on the ground. */
+  /** The Shadow that the last Seamantis leaves on people: the same dark pool that lies under whoever takes more from a player's Shadow, in her own red. It is below every warning on the ground. */
   let dark: ReturnType<typeof pools> | null = null;
   const dusky = new Map<number, { there: number; full: number; many: number }>();
   const dusks = (now: number, seconds: number) => {
     const on = new Map(isLast() ? news!.more.dusk as [number, number][] ?? [] : []);
     for (const [id, many] of on) {
       const was = dusky.get(id) ?? { there: 0, full: 0, many: 0 }; dusky.set(id, was);
-      // A dark cut on whoever gets one more, as where a player's shadow strikes.
-      if (many > was.many) { const who = () => { const p = personAt(id); return { x: p?.x ?? 0, y: 0.75, z: p?.z ?? 0 }; }; if (personAt(id)) elementsOf(game).drawn.push({ element: 'shadow', ms: 500, draw: fx => fx.open('shadow', who, null, 0.4 + 0.06 * many, 0.4, []) }); }
+      // A dark red cut across whoever gets one more.
+      const p = many > was.many ? personAt(id) : undefined;
+      if (p) { const side = Math.random() * 6.3, a = ahead(p, side, -0.9), b = ahead(p, side, 0.9), y = aboveYou(p.x, p.z); air.stab(new THREE.Vector3(a.x, y + 1.25, a.z), new THREE.Vector3(b.x, y + 0.3, b.z), 0.16 + 0.02 * many, MIDNIGHT_AIR, performance.now()); sparks.throw(p.x, 0.75, p.z, side, 9, 0.7, DARKS); burst('silk', p.x, 0.7, p.z, 5, 2, 0.8); }
       was.many = many;
     }
     if (!dusky.size && !dark?.mesh.visible) return;
-    if (!dark) { dark = pools(-7); group.add(dark.mesh); }
+    if (!dark) { dark = pools(-7, true); group.add(dark.mesh); }
     let n = 0; const ease = 1 - Math.exp(-seconds * 1000 / POOL.comes), place = new THREE.Matrix4();
     for (const [id, d] of dusky) {
       const many = on.get(id) ?? 0, p = personAt(id); d.there += ((many ? 1 : 0) - d.there) * ease; d.full += ((many || d.many) / DUSK.most - d.full) * ease;
@@ -219,11 +233,14 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const air = airOf(game);
   /** The last Seamantis is made of Shadow, so all the air that she moves is dark too, and Brightbeard's weapons are light. */
   const own = (body: BossKind) => (body === 'knightshift' ? 'radiance' as const : body === 'snufferer' ? 'life' as const : isLast() ? 'shadow' as const : undefined);
-  const ring = (body: BossKind, x: number, z: number, far: number, lasts = 0.28) => { const at = performance.now(); air.ring({ x, z, far, at, ends: at + lasts * 1000, from: 0.3, tint: tintOfBody(body, own(body)) }); };
+  /** The air that a boss moves now. The last Seamantis has her own kind of Shadow (midnight.ts). */
+  const airBy = (body: BossKind) => (body === 'seamantis' && isLast() ? MIDNIGHT_AIR : tintOfBody(body, own(body)));
+  const ring = (body: BossKind, x: number, z: number, far: number, lasts = 0.28) => { const at = performance.now(); air.ring({ x, z, far, at, ends: at + lasts * 1000, from: 0.3, tint: airBy(body) }); };
   /** One that carries off some of the boss. */
-  const gust = (body: BossKind, x: number, z: number, far: number, lasts = 0.32, element: Element | undefined = own(body)) => { const at = performance.now(); air.burst({ body, ...(element && { element }), x, z, from: 0.6, far, at, ends: at + lasts * 1000, air: 0.8, things: 0.7 }); };
+  const gust = (body: BossKind, x: number, z: number, far: number, lasts = 0.32, element: Element | undefined = own(body)) => { const at = performance.now(); air.burst({ body, ...(element && { element }), ...(body === 'seamantis' && isLast() && { tint: MIDNIGHT_AIR, colors: [WINE.night, WINE.dark, WINE.main, WINE.rose] }), x, z, from: 0.6, far, at, ends: at + lasts * 1000, air: 0.8, things: 0.7 }); };
   /** Light that falls from the sky, and lines of it over the ground: what Brightbeard's weapons do. */
-  const pillar = ({ x, z }: Spot, size: number) => elementsOf(game).drawn.push({ element: 'radiance', ms: 700, draw: fx => fx.strike('radiance', x, z, 520, size) });
+  /** own: where he himself comes down. There it is gone sooner, because it hides him and everybody around him. */
+  const pillar = ({ x, z }: Spot, size: number, own = false) => elementsOf(game).drawn.push({ element: 'radiance', ms: 700, draw: fx => fx.strike('radiance', x, z, own && legible.big ? 300 : 520, size) });
   const rays = (from: Spot, ways: readonly number[], near: number, long: number, wide: number) => { for (const w of ways) { const a = ahead(from, w, near), b = ahead(from, w, long); air.stab(new THREE.Vector3(a.x, aboveYou(from.x, from.z) + 0.5, a.z), new THREE.Vector3(b.x, aboveYou(from.x, from.z) + 0.35, b.z), wide, tintOfBody('knightshift', 'radiance'), performance.now()); } };
   /** His arrows on their way, from where he held them on his bow to the end of their line. */
   const arrows: { from: THREE.Vector3; to: THREE.Vector3; size: number; age: number; up: boolean }[] = [], FLIES = 0.15;
@@ -274,7 +291,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     hauled += went;
     if (hauled > 0.3) { hauled = 0; burst('dust', headAt.x, 0.12, headAt.z, 4, 1.8, 1.3); burst('chunk', headAt.x, 0.12, headAt.z, 1, 2, 0.6); if (scraped > 0.75) { scraped = 0; sound('skid'); } }
   };
-  const claw = (body: BossKind, x: number, z: number, dir: number, arc: number, far: number, more: { y?: number; deep?: number; ms?: number; back?: boolean } = {}) => air.sweep({ x, z, y: 0.8, dir, arc, far, tint: tintOfBody(body, own(body)), ...more }, performance.now());
+  const claw = (body: BossKind, x: number, z: number, dir: number, arc: number, far: number, more: { y?: number; deep?: number; ms?: number; back?: boolean } = {}) => air.sweep({ x, z, y: 0.8, dir, arc, far, tint: airBy(body), ...more }, performance.now());
   const shake = (strong: number) => { const much = bossShake(strong, thump > 0.5 ? 0 : hard * Math.exp(-thump * 9)); if (much !== null) { thump = 0; hard = much; } };
 
   // ---- The ring of the bell: a band that grows, but not past a boulder ----
@@ -417,14 +434,14 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'pound2': { const e = ahead({ x, z }, way, 2.5); pillar(e, 1.3); note('thud'); note('crash'); note('lit'); shake(0.4); ring('knightshift', e.x, e.z, 2.6, 0.3); burst('dust', e.x, 0.15, e.z, 30, 4.6, 1.9); burst('chunk', e.x, 0.15, e.z, 14, 4.4, 1); for (const d of [3.6, 4.8, 6, 7]) { const c = ahead({ x, z }, way, d); burst('chunk', c.x, 0.1, c.z, 4, 3, 0.8); burst('dust', c.x, 0.1, c.z, 6, 2.4, 1.4); } rays({ x, z }, [way], 2, WATCH.pounds.radius[2], 0.42); break; }
       case 'hop': note('leap'); burst('dust', x, 0.12, z, 12, 3, 1.4); break;
       case 'springs': note('soars'); shake(0.14); burst('dust', x, 0.12, z, 26, 4.4, 1.8); ring('knightshift', x, z, 1.8); break;
-      case 'bump': pillar({ x, z }, 1.5); note('thud'); note('crash'); note('lit'); shake(0.48); ring('knightshift', x, z, WATCH.bounds.radius + 0.3, 0.3); gust('knightshift', x, z, WATCH.bounds.radius + 0.8, 0.4, 'radiance'); burst('dust', x, 0.15, z, 44, 6, 2.2); burst('chunk', x, 0.2, z, 18, 5, 1); break;
-      case 'quake': pillar({ x, z }, 2.6); note('thud'); note('crash'); note('rumble'); note('blazes'); shake(0.75); ring('knightshift', x, z, WATCH.quakes.radius, 0.4); gust('knightshift', x, z, WATCH.quakes.radius, 0.5, 'radiance'); burst('dust', x, 0.15, z, 70, 10, 2.8); burst('chunk', x, 0.2, z, 34, 8, 1.3); break;
+      case 'bump': pillar({ x, z }, 1.5, true); note('thud'); note('crash'); note('lit'); shake(0.48); ring('knightshift', x, z, WATCH.bounds.radius + 0.3, 0.3); gust('knightshift', x, z, WATCH.bounds.radius + 0.8, 0.4, 'radiance'); burst('dust', x, 0.15, z, 44, 6, 2.2); burst('chunk', x, 0.2, z, 18, 5, 1); break;
+      case 'quake': pillar({ x, z }, 2.6, true); note('thud'); note('crash'); note('rumble'); note('blazes'); shake(0.75); ring('knightshift', x, z, WATCH.quakes.radius, 0.4); gust('knightshift', x, z, WATCH.quakes.radius, 0.5, 'radiance'); burst('dust', x, 0.15, z, 70, 10, 2.8); burst('chunk', x, 0.2, z, 34, 8, 1.3); break;
       // The ground breaks in lines all around him.
       case 'cracks': { const { lines, long } = WATCH.quakes, ways = Array.from({ length: lines }, (_, i) => way + i * Math.PI * 2 / lines); rays({ x, z }, ways, 1, long, 0.4); note('thud'); note('crash'); note('lit'); shake(0.4); for (const w of ways) for (const d of [3, 6, 9]) { const c = ahead({ x, z }, w, d); burst('chunk', c.x, 0.1, c.z, 2, 3.4, 0.8); burst('dust', c.x, 0.1, c.z, 3, 2.4, 1.3); } break; }
       // One arrow, straight through everybody.
       case 'arrow': looses({ x, z }, way); if (performance.now() - forked > 60) { forked = performance.now(); note('snap'); note('swoosh'); note('lit'); shake(0.12); } burst('dust', x, 0.12, z, 6, 2.4, 1.1); break;
       case 'skyward': note('soars'); note('lit'); shake(0.08); break;
-      case 'drops': pillar({ x, z }, 0.9); if (performance.now() - forked > 60) { forked = performance.now(); note('clang'); note('lit'); shake(0.12); } ring('knightshift', x, z, WATCH.rains.radius); burst('dust', x, 0.15, z, 12, 3, 1.4); falling.push({ x, z, age: 0 }); break;
+      case 'drops': pillar({ x, z }, legible.big ? BIG_BOSS.rains : 0.9); if (performance.now() - forked > 60) { forked = performance.now(); note('clang'); note('lit'); shake(0.12); } ring('knightshift', x, z, WATCH.rains.radius); burst('dust', x, 0.15, z, 12, 3, 1.4); falling.push({ x, z, age: 0 }); break;
       // His sword: cuts, once around, dashes, and the hours of the clock.
       case 'slice0': case 'slice1': case 'slice2': note('lit'); shake(0.1); break;
       case 'slice3': gust('knightshift', x, z, WATCH.slices.spin + 0.4, 0.35, 'radiance'); note('crash'); note('lit'); shake(0.36); burst('dust', x, 0.15, z, 34, 6, 1.9); break;
@@ -433,7 +450,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       // His spear: stabs, a wide sweep, a jump behind its point, and rows of spears that fly over everything.
       case 'thrust': rays({ x, z }, [way], 1, WATCH.thrusts.long, 0.45); note('snap'); note('swoosh'); shake(0.1); break;
       case 'sweeps': note('leap'); note('lit'); shake(0.24); burst('dust', x, 0.15, z, 22, 5, 1.7); break;
-      case 'pierces': pillar({ x, z }, 1.6); note('thud'); note('clang'); note('lit'); shake(0.45); ring('knightshift', x, z, WATCH.leaps.radius + 0.2, 0.3); burst('dust', x, 0.15, z, 36, 5, 2); burst('chunk', x, 0.2, z, 14, 4.6, 1); break;
+      case 'pierces': pillar({ x, z }, 1.6, true); note('thud'); note('clang'); note('lit'); shake(0.45); ring('knightshift', x, z, WATCH.leaps.radius + 0.2, 0.3); burst('dust', x, 0.15, z, 36, 5, 2); burst('chunk', x, 0.2, z, 14, 4.6, 1); break;
       case 'splits': { const { lines, long } = WATCH.leaps, many = lines[Number(news?.more.stage ?? 1) - 1]!, ways = Array.from({ length: many }, (_, i) => way + i * Math.PI * 2 / many); rays({ x, z }, ways, 0.6, long, 0.42); note('crash'); note('lit'); shake(0.32); for (const w of ways) for (const d of [3, 6]) { const c = ahead({ x, z }, w, d); burst('chunk', c.x, 0.1, c.z, 2, 3.2, 0.8); } break; }
       case 'flies': flights.push({ x, z, way, age: 0 }); if (performance.now() - forked > 60) { forked = performance.now(); note('soars'); note('lit'); shake(0.26); } break;
       // His shield: blows, its edge, a charge, and the light that burns everything but the place below it.
@@ -441,7 +458,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'bash2': { const e = ahead({ x, z }, way, 2); pillar(e, 1.1); note('thud'); note('crash'); note('lit'); shake(0.4); burst('dust', e.x, 0.15, e.z, 28, 4.6, 1.9); burst('chunk', e.x, 0.15, e.z, 14, 4.4, 1); rays({ x, z }, [way - 0.35, way, way + 0.35], 1.6, WATCH.bashes.radius[2], 0.4); break; }
       case 'charged': rays({ x, z }, [way], 0.4, WATCH.charges.long, 1.05); note('leap'); note('rumble'); note('lit'); shake(0.4); burst('dust', x, 0.12, z, 34, 5, 2.1); break;
       case 'burns': { const { radius, near } = WATCH.closes; note('blazes'); note('crash'); note('lit'); shake(0.6); gust('knightshift', x, z, radius, 0.5, 'radiance'); for (let i = 0; i < 14; i++) pillar(ahead({ x, z }, i * 2.4, near + 1.4 + (radius - near - 2) * (i % 3) / 2), 1.1); break; }
-      case 'bursts': pillar({ x, z }, 2); note('thud'); note('crash'); note('lit'); shake(0.5); ring('knightshift', x, z, WATCH.closes.bursts, 0.35); gust('knightshift', x, z, WATCH.closes.bursts + 0.4, 0.4, 'radiance'); burst('dust', x, 0.15, z, 44, 6, 2.2); break;
+      case 'bursts': pillar({ x, z }, 2, true); note('thud'); note('crash'); note('lit'); shake(0.5); ring('knightshift', x, z, WATCH.closes.bursts, 0.35); gust('knightshift', x, z, WATCH.closes.bursts + 0.4, 0.4, 'radiance'); burst('dust', x, 0.15, z, 44, 6, 2.2); break;
       case 'draws hammer': case 'draws sword': case 'draws spear': case 'draws shield': case 'draws bow': note('lit'); window.setTimeout(() => { if (news?.act === 'draws') { note(what.endsWith('bow') ? 'thread' : 'clang'); gust('knightshift', at.x, at.z, 2.4, 0.35, 'radiance'); } }, 380); break;
       // The Pandragon. Its paws, on four legs and on two, and its tail behind it.
       case 'bats0': case 'bats1': { const e = ahead({ x, z }, way, 3.2); note('thud'); shake(0.16); burst('dust', e.x, 0.15, e.z, 14, 3.4, 1.5); burst('petal', e.x, 0.3, e.z, 6, 2.6, 1); break; }
@@ -493,7 +510,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'snip': {
         note('snip');
         const side = news?.more.side === -1 ? -1 : 1;
-        for (const w of [at.facing, at.facing + side * MANTIS.snip.apart]) air.stab(new THREE.Vector3(x + Math.sin(w) * 0.9, aboveYou(x, z) + 0.5, z + Math.cos(w) * 0.9), new THREE.Vector3(x + Math.sin(w) * MANTIS.snip.long, aboveYou(x, z) + 0.5, z + Math.cos(w) * MANTIS.snip.long), 0.16, tintOfBody('seamantis', own('seamantis')), performance.now());
+        for (const w of [at.facing, at.facing + side * MANTIS.snip.apart]) air.stab(new THREE.Vector3(x + Math.sin(w) * 0.9, aboveYou(x, z) + 0.5, z + Math.cos(w) * 0.9), new THREE.Vector3(x + Math.sin(w) * MANTIS.snip.long, aboveYou(x, z) + 0.5, z + Math.cos(w) * MANTIS.snip.long), 0.16, airBy('seamantis'), performance.now());
         break;
       }
       // One of her dashes, and the snip at the end of it: the two blades meet in front of her.
@@ -516,7 +533,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'fray': frayed = 0; onButton = !!thread?.button && far(thread.button, { x, z }) < 0.3; note('fray'); sparks.throw(x, 0.7, z, Math.random() * 6, 12, 0.7, PALE); burst('silk', x, 0.7, z, 5, 2, 0.7); break;
       case 'snap': note('snap'); shake(0.06); burst('silk', x, 0.7, z, 16, 3.2, 1.1); burst('ember', x, 0.7, z, 8, 2.8, 1); sparks.throw(x, 0.7, z, Math.random() * 6, 24, 1.1, HOT); break;
       case 'shade': note('shade'); burst('dust', x, 0.3, z, 14, 1.8, 1.3); break;
-      case 'slash': air.sweep({ x, z, y: 0.6, dir: way, arc: MANTIS.shade.arc, far: MANTIS.shade.reach, tint: tintOfBody('seamantis', 'shadow') }, performance.now()); note('swoosh'); break;
+      case 'slash': air.sweep({ x, z, y: 0.6, dir: way, arc: MANTIS.shade.arc, far: MANTIS.shade.reach, tint: MIDNIGHT_AIR }, performance.now()); note('swoosh'); break;
       case 'clonedash': note('swoosh'); burst('dust', x, 0.12, z, 8, 2.2, 1.1); break;
       case 'cloneblow': note('swoosh'); break;
       case 'cloneshot': note('swoosh'); shadowBolts.push({ x, z, way, at: 0.4 }); break;
@@ -525,7 +542,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       // The last fight. One cut across the whole glade: a long line of air, and dust and petals all along it.
       case 'great': {
         shake(0.3); note('snip'); note('swoosh'); const high = aboveYou(at.x, at.z) + 0.5, end = ahead({ x, z }, way, long);
-        for (const off of [-0.35, 0, 0.35]) { const a = ahead({ x, z }, way + Math.PI / 2, off), b = ahead(end, way + Math.PI / 2, off * 0.3); air.stab(new THREE.Vector3(a.x, high, a.z), new THREE.Vector3(b.x, high, b.z), off ? 0.14 : 0.5, tintOfBody('seamantis', own('seamantis')), performance.now()); }
+        for (const off of [-0.35, 0, 0.35]) { const a = ahead({ x, z }, way + Math.PI / 2, off), b = ahead(end, way + Math.PI / 2, off * 0.3); air.stab(new THREE.Vector3(a.x, high, a.z), new THREE.Vector3(b.x, high, b.z), off ? 0.14 : 0.5, airBy('seamantis'), performance.now()); }
         for (let d = 1; d < long; d += 2) { const p = ahead({ x, z }, way, d); burst('dust', p.x, 0.12, p.z, 4, 2.6, 1.3); if (d % 4 === 1) burst('petal', p.x, 0.5, p.z, 3, 2.8, 1.1); }
         break;
       }
@@ -552,7 +569,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'flood': note('crash'); note('swoosh'); shake(0.28); gust('seamantis', x, z, TIDES.far, 0.5, 'shadow'); for (let i = 0; i < 16; i++) { const p = ahead({ x, z }, i / 16 * Math.PI * 2, TIDES.safe + 0.6 + (i % 3) * 1.6); burst('dust', p.x, 0.15, p.z, 5, 3.4, 1.6); if (i % 2) burst('petal', p.x, 0.6, p.z, 3, 3, 1.2); } break;
       case 'tick': {
         note('snip'); shake(0.1); const many = CLOCK.hands[Math.min(3, Math.max(1, Number(news?.more.stage ?? 1))) - 1]!, high = aboveYou(x, z) + 0.45;
-        for (let i = 0; i < many; i++) { const to = way + i / many * Math.PI * 2, a = ahead({ x, z }, to, 1.2), b = ahead({ x, z }, to, CLOCK.radius); air.stab(new THREE.Vector3(a.x, high, a.z), new THREE.Vector3(b.x, high, b.z), 0.5, tintOfBody('seamantis', own('seamantis')), performance.now()); for (let d = 2.5; d < CLOCK.radius; d += 2.5) { const p = ahead({ x, z }, to, d); burst('dust', p.x, 0.12, p.z, 3, 2.4, 1.2); } }
+        for (let i = 0; i < many; i++) { const to = way + i / many * Math.PI * 2, a = ahead({ x, z }, to, 1.2), b = ahead({ x, z }, to, CLOCK.radius); air.stab(new THREE.Vector3(a.x, high, a.z), new THREE.Vector3(b.x, high, b.z), 0.5, airBy('seamantis'), performance.now()); for (let d = 2.5; d < CLOCK.radius; d += 2.5) { const p = ahead({ x, z }, to, d); burst('dust', p.x, 0.12, p.z, 3, 2.4, 1.2); } }
         break;
       }
       case 'faded': burst('dust', x, 0.6, z, 20, 2.2, 1.4); note('untied'); break;
@@ -571,7 +588,10 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       const m = message as BossNews;
       switch (m.t) {
         case 'boss': {
-          if (!figure) { clear(); figure = SIZE[kind].make(m.more.last === true); group.add(figure.group); fade = figure instanceof PandragonFigure ? fading(figure.group, BOSS_LINE) : null; behind = new Opening(); if (figure instanceof KnightshiftFigure) { cutter = new BladeTrail(figure, LIT_SWINGS); light = new LightTrail(); group.add(light.mesh); } if (figure instanceof SeamantisFigure) cutter = new BladeTrail(figure, SCISSORED); if (m.more.last === true) { twin = new SeamantisFigure('shadow').fuse(); veil(twin.group, BOSS_LINE, 0.7); twinCutter = new BladeTrail(twin, SCISSORED); glow = new BladeGlow(); group.add(glow.mesh); twin.group.visible = false; group.add(twin.group); } at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; gap = 100; } else if (news) { before = between(performance.now()); gap = Math.min(150, Math.max(60, gap + (performance.now() - heard - gap) * 0.2)); }
+          if (!figure) { clear(); figure = bossFigure(kind, m.more.last === true); group.add(figure.group); fade = figure instanceof PandragonFigure ? fading(figure.group, BOSS_LINE, figure.flash) : null; behind = new Opening(); if (figure instanceof KnightshiftFigure) { cutter = new BladeTrail(figure, LIT_SWINGS); light = new LightTrail(); group.add(light.mesh); } if (figure instanceof SeamantisFigure) cutter = new BladeTrail(figure, SCISSORED); if (m.more.last === true) { twin = new SeamantisFigure('shadow').fuse(); veil(twin.group, BOSS_LINE, 0.7); twinCutter = new BladeTrail(twin, SCISSORED); glow = new BladeGlow(); group.add(glow.mesh); twin.group.visible = false; group.add(twin.group); } at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; gap = 100; } else if (news) { before = between(performance.now()); gap = Math.min(150, Math.max(60, gap + (performance.now() - heard - gap) * 0.2)); }
+          if (news && performance.now() - heard > 320) again = performance.now();
+          // From his round in the world to his yard, or the other way: he is simply there.
+          if (news && far(news, m) > 20) { at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; left = false; }
           news = m; heard = performance.now();
           if (m.act === 'home') { open = false; if (kind === 'seamantis' && !silk) { silk = new SilkFigure(); group.add(silk.group); } } else if (m.act !== 'rise') open = true;
           const list = (m.more.boulders ?? []) as [number, number, number][];
@@ -604,14 +624,23 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     frame(now, elapsed) {
       const seconds = Math.min(elapsed, 100) / 1000, home = homeOf(game.land.map, kind), me = game.people.get(game.you)?.shown;
       if (home && me) { const under = heightAt(me.x, me.z), floor = heightAt(home.x, home.z); lift += (under - lift) * (Math.abs(under - lift) > 3 ? 1 : 1 - Math.exp(-elapsed / 70)); group.position.y = floor ? floor + OVER - lift : 0; }
+      const roams = news?.act === 'home' ? news.more.roams as RoamNews | undefined : undefined, doing = roams ? roams.age + Math.min(0.3, (now - heard) / 1000) : 0; if (roams?.out && me) { const floor = heightAt(at.x, at.z); group.position.y = floor ? floor + OVER - lift : 0; }
       const seen = figure !== null && news !== null && Math.hypot(news.x - game.position.x, news.z - game.position.z) < SEEN;
       if (figure) figure.group.visible = seen && (open || !silk);
       if (silk) silk.group.visible = seen && !open;
-      if (!seen && fight.boss?.name === kind) fight.boss = null;
+      if (!seen && fight.boss?.name === kind) { fight.boss = null; if (kind === 'knightshift') brightbeardAt.at = null; }
+      if (!seen && kind === 'knightshift') fight.roams = null;
       if (figure && news && seen) {
-        const { act } = news, runs = news.more.runs === true, share = fight.frozen && !runs ? 0 : 1 - Math.exp(-seconds * (runs || news.more.air ? 60 : 18)), was = { ...at }, goal = between(now);
+        // How long the picture has been going on since a hit held it. In the air it catches up bit by bit, or it would be somewhere else at once.
+        thawed = fight.frozen ? 0 : thawed + seconds;
+        const { act } = news, runs = news.more.runs === true, goal = between(now);
+        const fast = runs ? 60 : news.more.air ? 14 + 46 * Math.min(1, thawed / 0.16) ** 2 : 18;
+        // In a fast run or roll too little time passes between two pictures to fall this far behind, unless the news was late.
+        if (fast > 30 && now - again > 500 && far(goal, at) > 2.5 && far(goal, at) < 16) again = now;
+        const share = fight.frozen && !runs ? 0 : 1 - Math.exp(-seconds * (14 + (fast - 14) * Math.min(1, (now - again) / 300) ** 2)), was = { ...at };
         // Its own clock, so that news which comes a little early or late doesn't make a move jump.
-        const told = news.age + Math.min(0.3, (now - heard) / 1000), key = `${act} ${news.more.again === true}`, still = fight.frozen; if (!still) clock += seconds;
+        // Some live faster than everybody else at times, and their moves go by as much faster.
+        const quick = Number(news.more.haste ?? 1), told = news.age + Math.min(0.3, (now - heard) / 1000) * quick, key = `${act} ${news.more.again === true}`, still = fight.frozen; if (!still) clock += seconds * quick;
         if (key !== clocked || Math.abs(told - clock) > 0.3) { clocked = key; clock = told; } else if (!still) clock += (told - clock) * Math.min(1, seconds * 7);
         const age = clock;
         at.x += (goal.x - at.x) * share; at.z += (goal.z - at.z) * share;
@@ -631,13 +660,22 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           burst('wool', x, y, z, 5, 1.5, 1.3); burst('ember', x, y, z, 1, 1.6, 0.9);
           if (Math.random() < 0.3) { const b = a + 1 + Math.random(); lightning().spark(() => ({ x, y, z }), () => ({ x: at.x + Math.sin(b) * r, y: y + 0.5, z: at.z + Math.cos(b) * r }), 0.9, 200); }
         }
-        fight.boss = act === 'beaten' ? null : { name: kind, x: at.x, z: at.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH, snufferer: PANDA }[kind].radius, resting: act === 'home' };
+        // Before a fight, out in the world: nobody can fight him there.
+        fight.roams = roams?.out && !left ? { x: at.x, z: at.z } : null;
+        if (roams && roams.does !== errand) { if (roams.does === 'runs' || roams.does === 'points' || roams.does === 'dares') fight.note({ t: 'boss', sound: 'huff', x: at.x, z: at.z }); errand = roams.does; } else if (!roams) errand = '';
+        if (roams?.does === 'dares') { if (!left && doing >= ROAMS.leaves) { left = true; pillar(at, 1.8); gust('knightshift', at.x, at.z, 3.4, 0.4, 'radiance'); burst('dust', at.x, 0.12, at.z, 26, 4, 1.8); fight.note({ t: 'boss', sound: 'soars', x: at.x, z: at.z }); } } else left = false;
+        if (left) figure.group.visible = false;
+        fight.boss = act === 'beaten' || roams?.out ? null : { name: kind, x: at.x, z: at.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH, snufferer: PANDA }[kind].radius, resting: act === 'home', act };
+        if (kind === 'knightshift') brightbeardAt.at = fight.boss;
         while (blows[0] && blows[0].at <= now) { const { m } = blows.shift()!; actor(m.by); blow(m); actor(null); }
         if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);
         const trembles = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;
         const air = news.more.air as [number, number] | null | undefined, t = air ? Math.min(1, Math.max(0, (age - air[0]) / (air[1] - air[0]))) : 0;
         // Up fast, a moment at the top, and down faster.
-        const high = act === 'leap' ? HIGH.leap! * soar(t) : act === 'pounce' && LARGE.on && air ? 4.6 * drops(t) : (act === 'pounce' && air && air[0] > 0.3 && air[1] - air[0] < 0.82 ? 2.9 : HIGH[act] ?? 0) * Math.sin(Math.PI * t ** 1.25) ** 0.8;
+        const flies = act === 'leap' ? HIGH.leap! * soar(t) : act === 'pounce' && LARGE.on && air ? 4.6 * drops(t) : (act === 'pounce' && air && air[0] > 0.3 && air[1] - air[0] < 0.82 ? 2.9 : HIGH[act] ?? 0) * Math.sin(Math.PI * t ** 1.25) ** 0.8;
+        // The news that it is in the air can come when it has long been rising. Then it gets there quickly instead of being there at once.
+        if (!!air !== airborne) { airborne = !!air; rises = held - flies; }
+        rises *= Math.exp(-seconds * 20); const high = held = Math.max(0, flies + rises);
         shadow.visible = high > 0.05; shadow.position.set(at.x, 0.06, at.z); shadow.scale.setScalar(SIZE[kind].wide * (1 - high * 0.07)); (shadow.material as THREE.MeshBasicMaterial).opacity = 0.4 * Math.min(1, high);
         figure.group.position.set(at.x + shove.x * shove.size + trembles, high, at.z + shove.z * shove.size); figure.group.rotation.y = at.facing;
         if (yields) {
@@ -662,7 +700,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           shown = act;
         }
         figure.shine(elapsed); figure.wears(act === 'beaten' ? undefined : elementsOf(game).wears.get(0), now);
-        if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(light ?? airOf(game), tintOfBody('seamantis', own('seamantis')), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); light?.frame(now); if (figure instanceof KnightshiftFigure) swings(figure, act, age, seconds); else if (figure instanceof PandragonFigure) paws(act, age); }
+        if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(light ?? airOf(game), airBy('seamantis'), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); light?.frame(now); if (figure instanceof KnightshiftFigure) swings(figure, act, age, seconds); else if (figure instanceof PandragonFigure) paws(act, age); }
         for (let i = breaths.length - 1; i >= 0; i--) if (now - breaths[i]!.at > BREATH_LASTS) breaths.splice(i, 1); else breath(airOf(game), breaths[i]!, now);
         blown.frame(breaths, now);
         {
@@ -704,7 +742,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       }
       // Her shadow: some of her strikes once more, a moment later. After her slashes it stands across from her.
       if (twin && news && figure) {
-        const around = news.more.twin as [number, number] | null | undefined, now_ = performance.now();
+        // Its time stands still with the picture, or it would leave out what a hit held.
+        if (!fight.frozen) lived += elapsed;
+        const around = news.more.twin as [number, number] | null | undefined, now_ = lived;
         /** In the third stage it is in her again, and trails a little behind all that she does. */
         const inside = news.more.stage === 3 && !['home', 'rise', 'beaten', 'turns', 'feast'].includes(news.act), wait = inside ? 130 : TWIN.after / Number(news.more.haste ?? 1) * 1000;
         if ((news.more.repeats === true || inside) && seen && !fight.frozen) lately.push({ at: now_, x: at.x, z: at.z, facing: at.facing, act: news.act, age: clock, high: figure.group.position.y, more: news.more, inside, around: around ? { x: around[0], z: around[1] } : null });
@@ -712,7 +752,12 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         if (['stunned', 'jammed', 'turns', 'feast', 'beaten', 'home'].includes(news.act)) lately = [];
         while (lately.length > 1 && lately[1]!.at <= now_ - wait) lately.shift();
         if (lately.length === 1 && lately[0]!.at < now_ - wait - 150) lately = [];
-        const then = lately[0] && lately[0].at <= now_ - wait ? lately[0] : null, was = twin.group.visible;
+        const then = lately[0] && lately[0].at <= now_ - wait ? { ...lately[0] } : null, next = lately[1], was = twin.group.visible;
+        // Between two of her pictures, or it would go on by one, none or two of them whenever pictures don't come evenly.
+        if (then && next && next.act === then.act && next.age >= then.age && Math.hypot(next.x - then.x, next.z - then.z) < 3) {
+          const k = Math.min(1, Math.max(0, (now_ - wait - then.at) / Math.max(1, next.at - then.at)));
+          then.x += (next.x - then.x) * k; then.z += (next.z - then.z) * k; then.facing += nearest(next.facing - then.facing) * k; then.age += (next.age - then.age) * k; then.high += (next.high - then.high) * k;
+        }
         twin.group.visible = then !== null && seen;
         if (then) {
           const { around: middle } = then, turned = middle ? Math.PI : 0, to = middle ? { x: 2 * middle.x - then.x, z: 2 * middle.z - then.z } : { x: then.x, z: then.z };
@@ -721,7 +766,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           twinAt = { x: old.x + (to.x - old.x) * share, z: old.z + (to.z - old.z) * share, facing: old.facing + nearest(then.facing + turned - old.facing) * share };
           if (!was && !then.inside) burst('dust', to.x, 0.6, to.z, 26, 2.8, 1.8);
           twin.group.position.set(twinAt.x, then.high, twinAt.z); twin.group.rotation.y = twinAt.facing; twin.shine(elapsed);
-          if (!fight.frozen) twinCutter?.pose(airOf(game), tintOfBody('seamantis', 'shadow'), then.act, then.age, Math.hypot(twinAt.x - old.x, twinAt.z - old.z), seconds, then.more, now);
+          if (!fight.frozen) twinCutter?.pose(airOf(game), MIDNIGHT_AIR, then.act, then.age, Math.hypot(twinAt.x - old.x, twinAt.z - old.z), seconds, then.more, now);
         } else { if (was && twinAt) burst('dust', twinAt.x, 0.8, twinAt.z, 26, 2.8, 1.8); twinAt = null; }
         if (glow && figure instanceof SeamantisFigure) {
           const { stage, repeats } = news.more, burns = !seen || ['beaten', 'home'].includes(news.act) ? 0 : news.act === 'turns' || news.act === 'feast' || repeats === true ? 1 : stage === 2 ? 0.42 : stage === 3 ? 0.6 : 0, [pivot, left, right] = figure.edges();
@@ -888,7 +933,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       for (let i = shadowBolts.length - 1; i >= 0; i--) {
         const b = shadowBolts[i]!, from = ahead(b, b.way, b.at); b.at += CLONE.shot.speed * seconds; const to = ahead(b, b.way, b.at);
         if (b.at > CLONE.shot.range) { shadowBolts.splice(i, 1); continue; }
-        bolts.push(matrix(to.x, 0.62, to.z, b.way, 1)); air.stab(new THREE.Vector3(from.x, 0.62, from.z), new THREE.Vector3(to.x, 0.62, to.z), 0.1, tintOfBody('seamantis', 'shadow'), now);
+        bolts.push(matrix(to.x, 0.62, to.z, b.way, 1)); air.stab(new THREE.Vector3(from.x, 0.62, from.z), new THREE.Vector3(to.x, 0.62, to.z), 0.1, MIDNIGHT_AIR, now);
       }
       place('shadow-bolt', shadowBolt, bolts);
       const tails: THREE.Matrix4[] = [], sewnOn: THREE.Matrix4[] = [], around: THREE.Matrix4[] = [];
@@ -908,7 +953,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         sewnOn.push(matrix(b.x, -sinks * 0.4, b.z, b.way, [1.15, 0.8 + 1.2 * Math.max(0, 1 - t / 0.3), Math.max(0.05, at)]));
       }
       for (let i = webs.length - 1; i >= 0; i--) { const w = webs[i]!, t = (w.age += seconds); if (t > 0.95) { webs.splice(i, 1); continue; } const size = 0.15 + 0.85 * (1 - (1 - Math.min(1, t / 0.16)) ** 2), sinks = Math.max(0, (t - 0.55) / 0.4), wide = size * nums().hem.radius / WEB; around.push(matrix(w.x, -sinks * 0.6, w.z, 0, [wide, 1 + 0.8 * Math.max(0, 1 - t / 0.35), wide])); }
-      place('tail', tail, tails); place('ribbon', ribbon, sewnOn); place('web', web, around);
+      const hers = isLast(), which = hers ? ' last' : ''; place(`tail${which}`, () => tail(hers), tails); place(`ribbon${which}`, () => ribbon(hers), sewnOn); place(`web${which}`, () => web(hers), around);
       place('needle', needle, up);
 
       const spots = ends(), bows: THREE.Matrix4[] = [], loose: THREE.Matrix4[] = [], on: THREE.Matrix4[] = [], off: THREE.Matrix4[] = [];
@@ -952,9 +997,10 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         const share = 1 - Math.exp(-seconds * (last ? 16 : 12)), more = Math.min(0.3, (now - heard) / 1000) * quicker; s.x += (shade.x - s.x) * share; s.z += (shade.z - s.z) * share; s.facing += nearest(shade.facing - s.facing) * share;
         s.age = shade.age + more; s.swing = shade.swing < 0 ? -1 : shade.swing + more; s.hurt += seconds;
         s.health = shade.health; s.full = shade.full; s.weapon = shade.weapon; s.move = shade.move; s.dash = shade.dash; s.speed += (far(s, was) / Math.max(0.001, seconds) - s.speed) * (1 - Math.exp(-seconds * 12));
+        // In the last fight a clone has a red edge and no ring: at night the ring was brighter than the one at your own feet, so people took the clone for themselves.
+        if (last) continue;
         const rise = Math.min(1, s.age / 0.5);
         feet.push(matrix(s.x, 0.07, s.z, 0, rise * (1 + 0.06 * Math.sin(now * 0.006))));
-        if (last) continue;
         // It gets up from the ground, and winds up before it strikes.
         const wind = s.swing < 0 ? 0 : s.swing < lands ? -Math.min(1, s.swing / (lands * 0.8)) * 0.75 : Math.max(0, 1 - (s.swing - lands) / 0.3) * 0.95, squash = Math.max(0, 1 - s.hurt / 0.2) * 0.18;
         stood.push(matrix(s.x, Math.sin(now * 0.004) * 0.03, s.z, s.facing + wind, [1.12 + squash, Math.max(0.03, rise) * 1.12 * (1 - squash), 1.12 + squash], s.swing >= 0 && s.swing < lands ? -0.12 * Math.min(1, s.swing / lands) : 0));

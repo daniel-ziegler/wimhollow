@@ -97,7 +97,8 @@ export class World {
   }
 
   join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...freeLanding(this.land.map, this.players.values()), facing: 0 }): Player {
-    const spot = isPerched(this.land.map, at.x, at.z) ? { x: at.x, z: at.z } : this.land.nearestFree(at.x, at.z);
+    // Whoever left in a pool is still in it when they come back.
+    const spot = isPerched(this.land.map, at.x, at.z) || this.land.bathes(at) ? { x: at.x, z: at.z } : this.land.nearestFree(at.x, at.z);
     const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, story: 0, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, quick: 1, charge: Infinity, dash: 0, dashWay: { dx: 0, dz: 0 }, run: { left: 0, since: 0, count: 0 }, dodge: 0, dashes: 0, face: null, pull: PULL.most, pulled: [0, 0], lunge: { left: 0, steps: 0, later: 0 }, stride: 1, shoved: null };
     this.players.set(player.id, player);
     return player;
@@ -114,6 +115,9 @@ export class World {
     player.ack = player.received;
     this.jumped.add(player);
   }
+
+  /** Something big that moves shoves someone out of its way, to where there is room. Unlike `moveTo` they keep the steps they have taken meanwhile, their dash and a push: without those their browser, which took them long ago, would see them jump back. */
+  shove(player: Player, x: number, z: number) { player.x = x; player.z = z; this.jumped.add(player); }
 
   /** Pushes someone this many tiles, over the next steps: fast at first, then slower. In one step it would look like a jump, to them and to friends. They can still walk and dash meanwhile, and walls and water stop them. */
   push(player: Player, dir: number, tiles: number) {
@@ -176,7 +180,7 @@ export class World {
     if (!comes && !done) return at;
     const { cavesOf } = this.land, walls = cavesOf.get(player);
     if (walls) cavesOf.set(at, walls);
-    while (done < DASH.steps.length) this.land.walk(at, way = { dx: way.dx, dz: way.dz, dash: ++done }, false, this.land.leaps.get(player));
+    while (done < DASH.steps.length) this.land.walk(at, way = { dx: way.dx, dz: way.dz, dash: ++done }, true, this.land.leaps.get(player));
     cavesOf.delete(at);
     return at;
   }

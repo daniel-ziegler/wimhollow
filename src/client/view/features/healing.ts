@@ -6,7 +6,7 @@ import { elementsOf } from '../../elements';
 import { fightOf, msOf } from '../../fight';
 import type { Game } from '../../game';
 import { hands } from '../../hands';
-import { BIG_BOSS, legible } from '../../legible';
+import { BIG_BOSS, legible, YOU } from '../../legible';
 import { mixOf } from '../../makings/mix';
 import { LOOK } from '../../pack/look';
 import { tuned } from '../../tune';
@@ -26,8 +26,8 @@ const COUNTS = 1100;
 /** A word over somebody's head. */
 interface Count { who: number; at: number; x: number; z: number; sprite: THREE.Sprite; /** From somebody else for somebody else. */ quiet: boolean; /** How big it is beside the others. */ size: number }
 /** Health that somebody gets, in the letters of the numbers over enemies (ui/features/damage-letters.ts), in green and with a plus. It comes out of their chest in the moment they are healed, white at first, and rises beside their head: harm is thrown to the side, help goes up. Each heal has a number of its own.
- * Sizes in tiles, times in milliseconds. little: up to so much is a small one, as each beat of a Simmering Pot, which is smaller and gone sooner. from, to: how high it begins and where it slows down, over the health bar of a friend. side: so far beside the head, the next one on the other side. */
-const GIVEN = { little: 2, big: 0.62, small: 0.52, stays: 800, short: 600, fades: 240, white: 50, waits: 25, takes: 230, pops: 1.3, from: 0.7, to: 2.4, rises: 0.3, side: 0.5, over: 0.42, quiet: 0.55, same: 60, close: 260 } as const;
+ * Sizes in tiles, times in milliseconds. little: up to so much is a small one, as each beat of a Simmering Pot, which is smaller and gone sooner. from, to: how high it begins and where it slows down, over the health bar of a friend. side: so far beside the head, the next one on the other side. joins: what friends give somebody within so long adds up in one number, because five healers in one fight buried whoever they healed in numbers. Your own heals always have theirs. */
+const GIVEN = { little: 2, big: 0.62, small: 0.52, stays: 800, short: 600, fades: 240, white: 50, waits: 25, takes: 230, pops: 1.3, from: 0.7, to: 2.4, rises: 0.3, side: 0.5, over: 0.42, quiet: 0.55, same: 60, close: 260, joins: 450 } as const;
 interface Given { who: number; by: number; from: string; much: number; at: number; x: number; z: number; side: number; up: number; sprite: THREE.Sprite; white: boolean; quiet: boolean }
 /** A friend's shield protects someone: in the same moment a small shield of light shows over their head and a line of light runs down over their body, which leaves a calm rim for as long as it lasts (body-light.ts). The shield soon drifts up and is gone. In milliseconds: it pops, it stays, it is gone, how long its light takes to run down over them, and to go at the end. big: in tiles. */
 const SIGN = { pops: 70, stays: 250, gone: 480, runs: 340, fades: 500, big: 0.74 };
@@ -93,8 +93,8 @@ function live(game: Game): Scene {
     elements.life.push(fx => fx.stream('life', staff, aim, () => {
       const b = mine(), now = performance.now();
       if (!b) return null;
-      const pulse = pulseOf(b, now), part = legible.big && who !== game.you && b.to === game.you ? BIG_BOSS.helps : 1;
-      return { ...pulse, swell: 1 + (pulse.swell - 1) * part, lands: pulse.lands * part, shown: clamp((now - since) / REACHES) * (1 - clamp((now - (b.ended || b.at + b.ms + WAITS)) / LETS_GO)) };
+      const pulse = pulseOf(b, now), part = legible.big && who !== game.you && b.to === game.you ? BIG_BOSS.helps : 1, calm = legible.you && who !== game.you && b.to === game.you;
+      return { ...pulse, ...(calm ? { around: YOU.around, short: YOU.short } : {}), swell: 1 + (pulse.swell - 1) * part, lands: pulse.lands * part * (calm ? YOU.around : 1), shown: clamp((now - since) / REACHES) * (1 - clamp((now - (b.ended || b.at + b.ms + WAITS)) / LETS_GO)) };
     }, BLOOM_BEAM));
   };
   /** Whose staff is on and finds nobody, so that nothing comes out of it. A puff waits until the staff points ahead, and at most READY milliseconds for the staff to be in their hands. */
@@ -189,6 +189,8 @@ function live(game: Game): Scene {
     // One heal that is told in parts.
     const had = given.find(g => g.who === who && g.by === by && g.from === from && now - g.at < GIVEN.same);
     if (had) { had.much += much; return; }
+    const joins = legible.you && by !== game.you ? given.find(g => g.who === who && g.by !== game.you && now - g.at < GIVEN.joins) : undefined;
+    if (joins) { joins.much += much; return; }
     // Beside the head where the last one is the longest ago, and higher if even that one is still close.
     const last = (side: number) => Math.max(-1e9, ...given.filter(g => g.who === who && g.side === side).map(g => g.at)), side = last(1) <= last(-1) ? 1 : -1, before = given.filter(g => g.who === who && g.side === side && now - g.at < GIVEN.close);
     const sprite = numbered(much); sprite.scale.setScalar(0); group.add(sprite);
@@ -214,7 +216,7 @@ function live(game: Game): Scene {
       const m = news as HealingNews, now = performance.now();
       if ('well' in m) for (const [who, health, most] of m.well) { const person = game.people.get(who); if (person) person.well = health / most; }
       else if ('balm' in m) for (const who of m.to) { let last = { x: 0, z: 0 }; const at = () => { const p = game.people.get(who)?.shown; if (p) last = { x: p.x, z: p.z }; return last; }; elements.life.push(fx => { fx.coil('life', at, 900, { r: 0.45, high: 1.4, loose: 0.3, turns: 2 }); fx.lift('life', at, 6, 900); }); }
-      else if ('heal' in m) { if (m.from !== 'steal') count(m.to, m.heal, m.from, m.much, now); if (m.got === 0) return; if (m.from === 'ethereal' || (m.from === 'sickle' && m.to !== m.heal) || (m.from === 'staff' && m.to !== m.heal && (['cloud_staff', 'moonwood_lantern'].includes(game.people.get(m.heal)?.holds ?? '') || ![...beams.values()].some(b => b.to === m.to && !b.ended)))) touch(m.to); if (m.from !== 'staff' && m.from !== 'steal' && m.from !== 'food') fight.note({ t: 'healed', who: m.to }); }
+      else if ('heal' in m) { if (m.from !== 'steal' && (m.got !== 0 || m.heal === game.you || !legible.you)) count(m.to, m.heal, m.from, m.much, now); if (m.got === 0) return; if (m.from === 'ethereal' || (m.from === 'sickle' && m.to !== m.heal) || (m.from === 'staff' && m.to !== m.heal && (['cloud_staff', 'moonwood_lantern'].includes(game.people.get(m.heal)?.holds ?? '') || ![...beams.values()].some(b => b.to === m.to && !b.ended)))) touch(m.to); if (m.from !== 'staff' && m.from !== 'steal' && m.from !== 'food') fight.note({ t: 'healed', who: m.to }); }
       else if ('ends' in m) { const b = beams.get(m.ends); if (b && !b.ended) b.ended = now; if (m.ends !== game.you || m.lost) fight.letGo(m.ends); }
       else if ('glow' in m) { if (m.ms) { const had = glows.get(m.glow); glows.set(m.glow, { at: had?.at ?? now, ends: now + m.ms }); if (!had) swarm(m.glow); } else glows.delete(m.glow); }
       else if ('guarded' in m) guard(m.guarded, m.ms, now);

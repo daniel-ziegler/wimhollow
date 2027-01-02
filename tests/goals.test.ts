@@ -27,6 +27,15 @@ describe('the goals', () => {
     const next = start([...first.kept].filter(([key]) => key.startsWith('goals:')));
     expect(next.last(next.join('Ada'))).toMatchObject({ read: true, won: false });
   });
+  it('stay dismissed for that person alone, also next time, and can be taken back', () => {
+    const first = start(), ada = first.join('Ada'), ben = first.join('Ben');
+    first.read(ada, { dismiss: 'farm.plant' }); first.read(ada, { dismiss: 'mount' }); first.read(ada, { restore: 'mount' });
+    first.read(ada, { dismiss: 'x'.repeat(5000) }); first.read(ada, { dismiss: 7 });
+    expect(first.last(ada)).toMatchObject({ dismissed: ['farm.plant'] });
+    expect(first.last(ben)).not.toHaveProperty('dismissed');
+    const next = start([...first.kept].filter(([key]) => key.startsWith('goals-dismissed:')));
+    expect(next.last(next.join('Ada'))).toMatchObject({ dismissed: ['farm.plant'] });
+  });
   it('never send someone to a boss that they have beaten, also once its pearl is used up', () => {
     const first = start(), ada = first.join('Ada'), ben = first.join('Ben');
     first.adventure.give(ada, { storm_pearl: 1 }); first.adventure.step();

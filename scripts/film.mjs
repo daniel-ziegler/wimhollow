@@ -18,14 +18,14 @@ function clockwork(same) {
   let held = false, at = 0, off = 0, next = [];
   const beats = new Map(), waits = new Map();
   let n = 0; const seed = () => { n = 20261229; };
-  const film = window.__film = { draws: false, frames: 0,
+  const film = window.__film = { draws: false, frames: 0, /** How long one picture is, in milliseconds. */ step: 1000 / 60,
     hold() { if (!held) at = real() - off; held = true; film.runs = false; },
     /** Only with `same`: goes on to this moment since the page was opened, or to the next whole one if the start took longer. */
     ready(ms) { film.hold(); seed(); film.tick(Math.ceil((at + 1) / ms) * ms - at); },
-    /** Lets this much time pass, in pictures of a sixtieth of a second, and draws the last one if asked to. */
+    /** Lets this much time pass, in pictures of `step`, and draws the last one if asked to. */
     tick(ms, draw) {
       for (let left = ms; left > 0.01;) {
-        const step = Math.min(left, 1000 / 60); left -= step; at += step;
+        const step = Math.min(left, film.step); left -= step; at += step;
         for (const beat of beats.values()) { if (at - beat.last > 1000) beat.last = at - beat.ms; while (at - beat.last >= beat.ms) { beat.last += beat.ms; beat.call(); } }
         for (const [id, wait] of waits) if (at >= wait.at) { waits.delete(id); wait.call(); }
         film.draws = draw && left <= 0.01;

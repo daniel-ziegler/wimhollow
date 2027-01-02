@@ -34,12 +34,13 @@ export const WISHES = {
 
   skillet: special('picnic_skillet', 'My picnic basket was robbed on the road. If you catch the thief, fry the sausage with two dewberries.', { golden_acorn: 1, amber: 2 }),
   omelet: special('whirly_omelet', 'The imps have stolen sausages again! Whirl one around in a hot pan with two heartbeets, please.', { edelweiss_seed: 1, amber: 2 }),
-  stubborn: special('stubborn_stew', 'I’m too stubborn to fall asleep on the road, and I want a stew that’s just as bad. One sausage, two star berries.', { starlit_fruit: 1, heartbeet_seed: 1 }),
   wayfinder: special('wayfinder_soup', 'I have walked in circles since Tuesday. There’s a soup for that: two glowcaps, and a bilberry to point the way.', { starlit_fruit: 1, golden_acorn: 1 }),
   pudding: special('cloud_pudding', 'A pudding as light as the sky up there. Cloudberries, twice, and a star berry on top.', { starlit_fruit: 1, edelweiss_seed: 1 }),
   shooting: special('shooting_star_pie', 'I saw a star fall, and now I’m hungry. Two bilberries as dark as the night, a cloudberry, and a hot oven.', { starlit_fruit: 1, edelweiss_seed: 1 }),
   nutshell: special('nutshell_pie', 'I’d like a pie as tough as a nut! Bake a Two-Squash Roast with a heartbeet, and a cloudberry from the Mountain on top.', { starlit_fruit: 1, heartbeet_seed: 2 }),
   magpie: special('magpie_pie', 'A magpie stole my spoon, and I want to win it back. It loves glazed carrots in a pie, with an acorn squash and a berry that shines like a star.', { starlit_fruit: 1, acorn_squash_seed: 2 }),
+  // The last, because it takes a rare fruit. What it gives back pays for the next one.
+  stubborn: special('stubborn_stew', 'I’m too stubborn to fall asleep on the road, and I want a stew that’s just as bad. One sausage, one star berry, and a fruit with starlight in it.', { starlit_fruit: 1, heartbeet_seed: 2 }),
 } as const satisfies Record<string, Wish>;
 export type WishId = keyof typeof WISHES;
 export const WISH_IDS = Object.keys(WISHES) as WishId[];

@@ -10,7 +10,8 @@ import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WAL
 import { CHUNK, oakFoot } from './forest';
 import { marketOf, mendedMarket, type MarketGround } from './market';
 import { westBy } from './moved';
-import { mountainOf, type Mountains } from './mountain';
+import { mountainOf, onMountain, type Mountains } from './mountain';
+import { climbs, paceAt, RIM, roomIn, shoreAt } from './pools';
 import { deckAt, NEAR_DECK, type Deck } from './decks';
 import { alongPerch, isPerched, STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
@@ -52,6 +53,8 @@ const bitAt = (tx: number, tz: number) => (tz % CHUNK) * CHUNK + (tx % CHUNK);
  * The server and the browser each keep one and run the same walk(), so the browser can move you at once
  * and the server still has the final say.
  */
+/** Cosine and sine of 10 to 80 degrees, for `slides`. */
+const TURNED = [[0.985, 0.174], [0.94, 0.342], [0.866, 0.5], [0.766, 0.643], [0.643, 0.766], [0.5, 0.866], [0.342, 0.94], [0.174, 0.985]] as const;
 export class Land {
   readonly objects = new Map<number, PlacedObject>();
   private readonly byTile = new Map<number, PlacedObject>();
@@ -129,6 +132,11 @@ export class Land {
   beyond(x: number, z: number) { return (this.mountain?.isBeyond(x, z) === true) || this.inMarket(x, z); }
   /** For places of which `beyond` is true: whether no cliff, wall or tree there is closer than this. */
   hasRoom(x: number, z: number, radius: number) { return this.inMarket(x, z) ? this.market!.hasRoom(x, z, radius) : this.mountain!.hasRoom(x, z, radius); }
+  /** How far inside the shore of a pool that people climb into a place is, see pools.ts. -1 is nowhere near one. */
+  shoreOfPool(x: number, z: number) { return !this.level && this.map.mountain === 'climb' && this.mountain!.isBeyond(x, z) ? shoreAt(x, z) : -1; }
+  /** Whether someone there is in a pool or on its rim, where nobody fights, gathers or uses anything. */
+  bathes({ x, z, story = 0 }: { x: number; z: number; story?: number }) { return !story && this.shoreOfPool(x, z) > RIM.from + 0.05; }
+  private readonly roomInPool = (u: number, v: number) => roomIn(u, v) ?? this.mountain!.roomIn(u, v);
   objectAt(tx: number, tz: number) { return this.byTile.get(this.key(tx, tz)); }
 
   add(object: PlacedObject) {
@@ -270,7 +278,7 @@ export class Land {
       for (const solid of this.solidsByTile.get(this.key(tx, tz)) ?? []) {
         if (solid.of !== undefined && this.felled.has(solid.of)) continue;
         if (!solid.rail) yield solid;
-        else if (!rails.includes(solid.rail)) { rails.push(solid.rail); yield { ...nearestOnRail(solid.rail, x, z), radius: solid.radius }; }
+        else if (!rails.includes(solid.rail)) { rails.push(solid.rail); yield nearestOnRail(solid.rail, x, z); }
       }
       const object = this.objectAt(tx, tz);
       if (object) yield { x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius };
@@ -339,10 +347,12 @@ export class Land {
     return this.dry(x, z) && !this.steep(x, z) && this.clearOf(x, z, radius, walls);
   }
   /** Whether someone can walk here: also in the shallow edge of the water, where nothing can be put. */
-  canWalk(x: number, z: number) {
-    if (this.beyond(x, z)) return this.hasRoom(x, z, PLAYER_RADIUS / 2) && this.clearOf(x, z, PLAYER_RADIUS, true);
+  /** wades: also in a pool of the springs. */
+  canWalk(x: number, z: number, wades = false) {
+    if (this.beyond(x, z)) return (wades ? this.roomIn(x, z) >= PLAYER_RADIUS / 2 - 0.02 : this.hasRoom(x, z, PLAYER_RADIUS / 2)) && this.clearOf(x, z, PLAYER_RADIUS, true);
     return !this.steep(x, z) && (this.dry(x, z) || (!this.level && this.map.wild !== undefined && tileAt(this.map, x, z) !== undefined && this.wading(x, z) < 1)) && this.clearOf(x, z, PLAYER_RADIUS, true);
   }
+  private roomIn(x: number, z: number) { const { u, v } = onMountain(x, z); return this.roomInPool(u, v); }
   private clearOf(x: number, z: number, radius: number, walls: boolean) {
     // The same as going through solidsNear, but without making anything on the way. A world asks this about a million times while it starts.
     const cx = Math.floor(x), cz = Math.floor(z), hits = (s: Circle) => { const dx = s.x - x, dz = s.z - z, need = s.radius + radius; return Math.abs(dx) < need && Math.abs(dz) < need && Math.hypot(dx, dz) < need - 1e-6; };
@@ -350,7 +360,7 @@ export class Land {
       if (!this.known(tx, tz)) continue;
       const key = this.key(tx, tz), scenery = this.sceneryByTile.get(key), solids = this.solidsByTile.get(key), object = this.byTile.get(key), things = this.thingsByTile.get(key);
       if (scenery) for (const s of scenery) if (hits(s) && !this.felled.has(s.id)) return false;
-      if (solids) for (const s of solids) if (hits(s.rail ? { ...nearestOnRail(s.rail, x, z), radius: s.radius } : s) && (s.of === undefined || !this.felled.has(s.of))) return false;
+      if (solids) for (const s of solids) if (hits(s.rail ? nearestOnRail(s.rail, x, z) : s) && (s.of === undefined || !this.felled.has(s.of))) return false;
       if (object && hits({ x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius })) return false;
       if (things) for (const thing of things) {
         const wide = solidRadius(thing);
@@ -416,6 +426,7 @@ export class Land {
   reaches(from: { x: number; z: number }, to: Thing | { x: number; z: number }): boolean {
     const { story = 0 } = from as Body;
     if (story !== this.level) return this.on(story).reaches(from, to);
+    if (this.bathes(from)) return false;
     if ('kind' in to && 'state' in to && storyOf(to) !== story) return false;
     // Rocks in the browser have a kind and thistlehogs a state, but only things have both.
     const thing = 'kind' in to && 'state' in to ? to : null;
@@ -538,6 +549,16 @@ export class Land {
     return moved;
   }
 
+  /**
+   * Along the edge of water, a bank or whatever else holds someone up, by turning the step away from it as little as it takes. Only along x or z, as it was once, people
+   * caught on every round edge that lay at a slant to both, such as a pond's. It always gets them further the way they walk, so nobody can shake to and fro.
+   */
+  private slides(body: Body, move: Move, scale: number, goes: (x: number, z: number) => boolean) {
+    const much = Math.min(scale, 0.25 / Math.hypot(move.dx, move.dz)), dx = move.dx * much, dz = move.dz * much;
+    for (const [cos, sin] of TURNED) for (const side of [1, -1]) if (goes(body.x + (dx * cos - side * dz * sin) * cos, body.z + (dz * cos + side * dx * sin) * cos)) return true;
+    return false;
+  }
+
   /** One step of walking. Changes the body. person: enemies and animals stay on their side of the bridge to the mountain. quick: so many times as fast, or in a dash as far. */
   walk(body: Body, move: Move, person = false, quick = 1) {
     if ((body.story ?? 0) !== this.level) { this.on(body.story).walk(body, move, person, quick); return; }
@@ -555,7 +576,7 @@ export class Land {
       for (let i = 0; i < pieces; i++) this.walk(body, { dx: move.dx * share, dz: move.dz * share }, person);
       return;
     }
-    const scale = (WALK_SPEED * STEP_MS) / 1000 / Math.max(1, length) * quick * (1 - WADE_SLOW * this.wading(body.x, body.z));
+    const scale = (WALK_SPEED * STEP_MS) / 1000 / Math.max(1, length) * quick * (1 - WADE_SLOW * this.wading(body.x, body.z)) * (person ? paceAt(this.shoreOfPool(body.x, body.z)) : 1);
     body.facing = Math.atan2(move.dx, move.dz);
     let x = body.x + move.dx * scale, z = body.z + move.dz * scale;
     // On the rock where newcomers begin, its own circles don't count until they step off.
@@ -575,7 +596,7 @@ export class Land {
       if (Math.abs(stairs.x - x) > 3 || Math.abs(stairs.z - z) > 3 || !isOn(stairs, { x, z }, 0.35)) continue;
       const { u, v } = onFlight(stairs, { x, z }), from = onFlight(stairs, body), long = sizeOf(stairs).long;
       // Not whoever walks past beside them, or leaves the landing.
-      if (storyOf(stairs) !== this.level && from.u > long - LANDING && u >= from.u) continue;
+      if (storyOf(stairs) !== this.level && (from.u < 0 || (from.u > long - LANDING && u >= from.u))) continue;
       if ((Math.abs(from.v) < sizeOf(stairs).wide / 2 + 0.1) && Math.abs(u - from.u) > Math.hypot(u - from.u, v - from.v) * 0.3 && u < long + 0.35) ({ x, z } = offFlight(stairs, u, v - Math.max(-GUIDE, Math.min(GUIDE, v))));
     }
     // Slide around round things, more than once so that corners between two of them settle.
@@ -594,9 +615,10 @@ export class Land {
     // The mountain's cliffs already keep people off just before the line where the painted land begins. Asked only past that line, they would be moved back over it
     // and walk up to it again, over and over.
     const atCliff = beyond || (person && this.mountain?.nearRim(x, z) === true);
+    const wades = atCliff && person && this.shoreOfPool(x, z) > -1 && climbs(body, { x, z });
     if (atCliff) {
       const at = { x, z };
-      if (!this.inMarket(x, z)) this.mountain!.keepClear(at);
+      if (!this.inMarket(x, z)) this.mountain!.keepClear(at, wades ? this.roomInPool : undefined);
       else {
         this.market!.keepIn(at);
         // Outside the market nothing is known of its cliffs, so whoever is moved back out stops where they were and slides along.
@@ -609,11 +631,11 @@ export class Land {
     }
     // Slide along water and the world's edge. A cliff never moves anyone against the way they walk, or they would shake in its corners.
     const goes = (toX: number, toZ: number) => {
-      if (((atCliff || wedged) && (toX - body.x) * move.dx + (toZ - body.z) * move.dz < 1e-6) || !this.canWalk(toX, toZ) || (this.raises > 0 && tooSteep(this, body, toX, toZ))) return false;
+      if (((atCliff || wedged) && (toX - body.x) * move.dx + (toZ - body.z) * move.dz < 1e-6) || !this.canWalk(toX, toZ, wades) || (this.raises > 0 && tooSteep(this, body, toX, toZ))) return false;
       body.x = toX; body.z = toZ;
       return true;
     };
-    if (!goes(x, z) && !goes(x, body.z)) goes(body.x, z);
+    if (!goes(x, z) && !(person && !atCliff && this.slides(body, move, scale, goes)) && !goes(x, body.z)) goes(body.x, z);
     if (body.story !== undefined && this.flights.size) body.story = storyHere(this.flights, body, body.story);
   }
 }

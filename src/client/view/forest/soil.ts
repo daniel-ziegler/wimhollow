@@ -96,6 +96,7 @@ function rootAt(tree: Scenery, x: number, z: number) {
 }
 const BIG_FOOT = 0.3; // the same on the roots of a giant trunk, which are higher
 const FOOT = 0.14; // how far around their middle someone feels the ground, which evens out small lumps
+const STEP_ON = 0.35; // so far beside a bridge someone begins to step up onto it
 /** How high someone stands here, on the soil and roots around an oak. It is only for looks: for the rules all ground is flat. */
 export function footingAt(map: WorldMap, x: number, z: number, story?: number) {
   const disc = discAt(x, z);
@@ -104,7 +105,7 @@ export function footingAt(map: WorldMap, x: number, z: number, story?: number) {
   if (map.mountain && (map.mountain === 'climb' ? isUpThere(x, z) : onMountain(x, z).v < GATE.v + 2) || map.market && marketOf(map.market).has(x, z)) return heightAt(x, z);
   const perch = perchHigh(map, x, z);
   if (perch > 0) return perch;
-  const deck = deckAt(map.wild?.decks, x, z);
+  const deck = deckAt(map.wild?.decks, x, z, STEP_ON);
   if (deck > 0) return deck;
   const heap = heapHigh(map, x, z);
   let root = 0;

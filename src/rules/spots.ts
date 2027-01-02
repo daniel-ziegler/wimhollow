@@ -63,27 +63,36 @@ export function sideIn(land: Land, tx: number, tz: number): 0 | 1 | null {
 }
 /** Why a turned floor can't lie around this corner, or null. */
 function turnedWhy(land: Land, { x, z }: Spot, grid: 'floor' | 'roof'): WhyNot | null {
-  // Each of those four lies over a quarter of it. A floor fills what is left between them, see shownOf() in floor-parts.ts.
-  const others = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => pieceAt(land, grid, { x: x + dx!, z: z + dz! })).length;
-  if (others > (grid === 'floor' ? 3 : 0)) return () => `It would lie over another turned ${grid}`;
   for (const dx of [-0.5, 0.5]) for (const dz of [-0.5, 0.5]) {
     const at = { x: x + dx, z: z + dz }, tile = tileAt(land.map, at.x, at.z);
     if (tile === undefined || tile === 'water') return () => WET;
     if (land.steep(at.x, at.z)) return () => STEEP;
     if (land.standing(Math.floor(at.x), Math.floor(at.z)).some(s => Math.abs(s.x - x) + Math.abs(s.z - z) < 1.1)) return () => TREE_IN_THE_WAY;
   }
-  return null;
+  // Each of those four lies over a quarter of it. A floor fills what is left between them, see shownOf() in floor-parts.ts.
+  const others = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => pieceAt(land, grid, { x: x + dx!, z: z + dz! })).length;
+  return others > (grid === 'floor' ? 3 : 0) ? () => (grid === 'floor' ? OVER_TURNED : 'It would lie over another turned roof') : null;
 }
+/** Whether an upper story carries a floor here, whatever lies beside it: over the story below, and not where stairs come up. */
+export const holdsTurned = (land: Land, tile: Pick<Thing, 'x' | 'z' | 'state'>): boolean => isHeld(land.on(land.level - 1), tile) && !isOverStairs(land, tile);
 
 /** Spots just outside the four sides of a floor or roof tile. */
-const around = (tile: Pick<Thing, 'x' | 'z' | 'state'>, far: number): Spot[] => {
+export const around = (tile: Pick<Thing, 'x' | 'z' | 'state'>, far: number): Spot[] => {
   const h = isTurned(tile) ? Math.SQRT1_2 : 0.5, c = isTurned(tile) ? Math.SQRT1_2 : 1, s = isTurned(tile) ? Math.SQRT1_2 : 0, out = h + far;
   return [[out, 0], [-out, 0], [0, out], [0, -out]].map(([a, b]) => ({ x: tile.x + a! * c + b! * s, z: tile.z - a! * s + b! * c }));
 };
 /** Spots all over a floor or roof tile. */
-const inside = (tile: Pick<Thing, 'x' | 'z' | 'state'>): Spot[] => [{ x: tile.x, z: tile.z }, ...around(tile, -0.12), ...around(tile, -0.3)];
+export const inside = (tile: Pick<Thing, 'x' | 'z' | 'state'>): Spot[] => [{ x: tile.x, z: tile.z }, ...around(tile, -0.12), ...around(tile, -0.3)];
 /** The stairs that go through a spot of this story: those that begin on it, and those that come up to it. */
 export const stairsAt = (land: Land, at: Spot, spare = 0): Thing | undefined => { for (const t of land.flights) if ((storyOf(t) === land.level || storyOf(t) === land.level - 1) && isOn(t, at, spare)) return t; return undefined; };
+/**
+ * Whether stairs from the story below need all of this tile. Slanting ones can lie half a tile off from turned floors. They take only some quarters of such a floor then,
+ * and the rest of it is there, right up to the stairs (shownOf in floor-parts.ts leaves those quarters out).
+ */
+function isOverStairs(land: Land, tile: Pick<Thing, 'x' | 'z' | 'state'>): boolean {
+  const over = inside(tile).flatMap(at => { const stairs = stairsAt(land, at); return stairs && storyOf(stairs) < land.level ? [stairs] : []; });
+  return over.length > 0 && (!isTurned(tile) || over.some(stairs => !formOf(stairs.state)) || [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].every(([dx, dz]) => over.some(stairs => isOn(stairs, { x: tile.x + dx!, z: tile.z + dz! }))));
+}
 /** Whether a wall of this story stands on the way from one spot to another. */
 function isParted(land: Land, from: Spot, to: Spot): boolean {
   const far = Math.hypot(to.x - from.x, to.z - from.z), dx = (to.x - from.x) / far, dz = (to.z - from.z) / far;
@@ -121,7 +130,7 @@ function storyWhy(land: Land, kind: ThingKind, tile: Pick<Thing, 'x' | 'z' | 'st
   const all = inside(tile);
   if (kind === 'floor') {
     if (!land.level) return null;
-    if (all.some(at => { const stairs = stairsAt(land, at); return stairs && storyOf(stairs) < land.level; })) return () => 'The stairs come up here';
+    if (isOverStairs(land, tile)) return () => 'The stairs come up here';
     return carriedWhy(land, tile);
   }
   // Those that come up to this story have room under its roof.
@@ -181,7 +190,7 @@ function crosses(land: Land, wall: Thing, but?: Thing): boolean {
 
 /** Why something can't go somewhere, in words for players. Only worked out when someone asks, because places are tried by the hundred. */
 export type WhyNot = () => string;
-export const TREE_IN_THE_WAY = 'A tree, bush or rock is in the way', SOMEONE_HERE = 'Someone is standing here', NO_SECOND = 'There’s one here already';
+export const TREE_IN_THE_WAY = 'A tree, bush or rock is in the way', SOMEONE_HERE = 'Someone is standing here', NO_SECOND = 'There’s one here already', OVER_TURNED = 'It would lie over another turned floor';
 const NO_FLOOR = 'There’s no floor here', WET = 'Too close to the water', STEEP = 'It’s too steep here', WALL_IN_THE_WAY = 'Another wall is in the way';
 /** What makes `isFree` say no, without walls and doors. */
 function blocked(land: Land, { x, z }: Spot, radius: number): string {

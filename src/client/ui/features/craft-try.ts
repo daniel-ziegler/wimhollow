@@ -14,7 +14,9 @@ import { isPatch } from '../../../rules/patchwork';
 import { REST, query, TEST } from '../../address';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
 import { FROM_MANTIS } from '../../../rules/teaches';
+import { gardenSounds } from '../../garden-sounds';
 import { pullsOf } from '../../pulls';
+import { TIGHT } from '../../../rules/mining';
 import { newPocket } from '../../new-pocket';
 import { askAbout, onAnswered } from '../answered';
 import { findTry } from '../find-rank';
@@ -22,7 +24,7 @@ import { toolRow } from '../tool-row';
 import { picture } from '../pictures';
 import { inOrder, stageOf } from '../recipe-order';
 import { describeSetup } from '../setup';
-import { clearView, foot, section, unfold, unfoldNamed } from '../sides';
+import { clearView, foot, hideSection, section, unfold, unfoldNamed } from '../sides';
 import { craftKnobs } from './craft-knobs';
 import { feelKnobs, movedKnobs, movedText, movedWords, readMoved } from './feel-knobs';
 import { handOver } from './hand-over';
@@ -36,6 +38,7 @@ const STAGES: Record<Stage, string> = { 0: 'The start', 1: 'First tools', 2: 'Fi
 const FINDS: Record<string, string> = { '': 'As usual', ...RARITY_WORDS };
 /** How many of a material one click gives. */
 const SOME = 5;
+const GARDEN_SOUNDS = 'Garden sounds';
 
 const textOf = (bag: Items) => listItems(bag).map(([item, n]) => (n > 1 ? `${item}*${n}` : item)).join(',');
 const readBag = (text: string): Items => Object.fromEntries(text.split(',').filter(Boolean).map(part => { const [item, n] = part.split('*'); return [item, Number(n) || 1]; }));
@@ -69,6 +72,7 @@ export function craftPage(app: App) {
 
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----
   onTryCraft(f => {
+    gardenSounds.on = !!f.sounds;
     about = f; chosen = isRecipeId(f.recipe) ? f.recipe : null;
     asks({ empty: true }); asks({ give: readBag(f.bag) }); know(f.stage ?? 3); shrineFor(f); app.say(f.line); clearView(); mark(); opens(f);
   });
@@ -133,7 +137,7 @@ export function craftPage(app: App) {
   const place = inside(
     row('', button('Everything grows back now', () => asks({ back: true })), button('Start the place over', () => asks({ again: true }))).part,
     ...CRAFT_IDS.filter(craft => craft !== 'cooking').map(levelsOf),
-    row('Wild plants', ...([[true, 'Pull them out, 2 seconds'], [false, 'Take them at once, as before']] as const).map(([on, name]) => pressed(button(name, () => { asks({ pulls: on }); setTimeout(mark, 200); }), () => pullsOf(game).on === on))).part,
+    row('Wild plants', ...([[true, 'Pull them out'], [false, 'Take them at once, as before']] as const).map(([on, name]) => pressed(button(name, () => { asks({ pulls: on }); setTimeout(mark, 200); }), () => pullsOf(game).on === on))).part,
     row('How fast things grow', ...SPEEDS.map(s => pressed(button(s === 1 ? 'As usual' : `${s} times`, () => { speed = s; asks({ speed }); mark(); }), () => speed === s))).part,
     row('What falls out of trees and rocks', ...['', ...RARITIES].map(r => pressed(button(FINDS[r]!, () => { find = r; asks({ find: find || null }); mark(); }), () => find === r))).part,
     row('Special finds', button('Show all four', () => findTry.showAll())).part,
@@ -149,6 +153,11 @@ export function craftPage(app: App) {
   marks.push(() => { knobs.wears([best('axe'), best('pick')]); remember(); });
   const sends = handOver({ linkOf, moved: movedKnobs, words: movedWords, changed: () => remember() });
 
+  section({ id: 'sounds', name: GARDEN_SOUNDS, side: 'left', element: inside(row('Harvesting, sowing and watering', ...([[true, 'Sound on'], [false, 'Sound off, as in the game']] as const).map(([on, name]) => pressed(button(name, () => { gardenSounds.on = on; mark(); }), () => gardenSounds.on === on))).part) });
+  // Mining as it was and as it is. The page runs the rules too, so both change at once.
+  section({ id: 'mining', name: 'Mining', side: 'left', element: inside(row('How close a blow has to be', ...([[false, 'Easier, as it is now'], [true, 'As before']] as const).map(([on, name]) => pressed(button(name, () => { TIGHT.on = on; mark(); }), () => TIGHT.on === on))).part, inside(button('Rocks grow back now', () => asks({ back: true })))) });
+  const quiet = () => { hideSection('sounds', !about?.sounds); const mines = about?.id === 'easier-mining'; hideSection('mining', !mines); if (!mines) TIGHT.on = false; };
+  marks.push(quiet); gardenSounds.on = !!about?.sounds;
   section({ id: 'place', name: 'Time and finds', side: 'left', element: place });
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, knobs.element) });
   foot(sends.element); told = sends.again;

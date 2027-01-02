@@ -1,6 +1,7 @@
 // The Boulder Brook since `wide-4`: a river that winds much more, and where people get across it. Old stone bridges, rows of stepping stones and shallow water take turns.
 //
 // Like forest.ts, this may only use + - * / and square roots, because every browser and the server must grow the same.
+import { WADE } from './config';
 import type { Deck } from './decks';
 import { noise } from './forest';
 import type { Solid, WorldMap } from './map';
@@ -56,32 +57,37 @@ export const sidesOf = (turn: Bridge): (readonly [x: number, z: number, r: numbe
   for (let i = -ends; i <= ends; i++) for (const side of [-SIDE.off, SIDE.off]) all.push([i * SIDE.apart * cos + side * sin, -i * SIDE.apart * sin + side * cos, SIDE.radius]);
   return all;
 };
-/** One side of a bridge: a straight line through this spot, from `from` to `to` along it. */
-export interface Rail { readonly x: number; readonly z: number; readonly cos: number; readonly sin: number; readonly from: number; readonly to: number }
-/** What stops people on a map, where each circle along a bridge knows the side that it is a part of, so that `Land` can take that for a smooth wall. The dents between the circles held whoever walked along them at a slant. */
-export function bridgeSides({ tiles, size, wild }: WorldMap, solids: readonly Solid[]): (Solid & { rail?: Rail })[] {
-  const added: (Solid & { rail: Rail })[] = [], rails = (wild?.decks ?? []).filter(d => d.long > 0).flatMap(({ x, z, cos, sin, long }) => [-SIDE.off, SIDE.off].map((side): Rail => {
-    const half = (long > HALF_LONG ? 15 : 9) * SIDE.apart, ax = x + side * sin, az = z + side * cos, ends = [half, half], more: number[] = [];
-    // Over the deep river an end can lie short of the land. The side goes on to there, or people would get caught in the corner behind it.
+/** How much of each end of a bridge is a ramp without sides, where people step on from anywhere: as much as is painted without stones along it, and low enough to step up to. */
+const RAMP = 1.6;
+/** One side of a bridge: a straight line through this spot, from `from` to `to` along it. Between two stones of a small ruin it is as thick as each of them at its ends: `radius` at 0, and `grows` with every tile. */
+export interface Rail { readonly x: number; readonly z: number; readonly cos: number; readonly sin: number; readonly from: number; readonly to: number; readonly radius?: number; readonly grows?: number }
+/** What stops people on a map, where each circle along a bridge knows the side that it is a part of, so that `Land` can take that for a smooth wall. The dents between the circles held whoever walked along them at a slant.
+ * The map has circles along the ramps too, and saved worlds stand on it, so those are left out here. */
+export function bridgeSides({ wild }: WorldMap, solids: readonly Solid[]): (Solid & { rail?: Rail })[] {
+  const added: (Solid & { rail: Rail })[] = [], deep = (x: number, z: number) => wild !== undefined && (-wild.shore(x, z) >= WADE || (wild.coast?.wading(x, z) ?? 0) >= 1);
+  const rails = (wild?.decks ?? []).filter(d => d.long > 0).flatMap(({ x, z, cos, sin, long }) => [-SIDE.off, SIDE.off].map((side): { rail: Rail; made: number } => {
+    const half = long - RAMP, made = (long > HALF_LONG ? 15 : 9) * SIDE.apart, ax = x + side * sin, az = z + side * cos, ends = [half, half];
+    // The water's real edge, because its tiles reach further in. Beside deep water the side goes on to where the land begins, or people would fall off the ramp, or get caught in the corner behind it.
     [-1, 1].forEach((way, i) => {
-      const wet = (t: number) => [1, 1.4, 1.8].some(off => { const out = side * off, u = x + way * t * cos + out * sin, v = z - way * t * sin + out * cos; return tiles[Math.floor(v) * size + Math.floor(u)] === 'water'; });
-      let last = 0;
-      for (let step = 1; step <= 8; step++) if (half + step * SIDE.apart / 2 < long + 1 && wet(half + step * SIDE.apart / 2)) last = step;
-      for (let step = 1; step <= last; step++) more.push(way * (ends[i] = half + step * SIDE.apart / 2));
+      const wet = (t: number) => [1.2, 1.4, 1.8].some(off => { const out = Math.sign(side) * off; return deep(x + way * t * cos + out * sin, z - way * t * sin + out * cos); });
+      for (let t = half; t < long + 1; t += SIDE.apart / 2) if (wet(t)) ends[i] = t;
     });
     const rail = { x: ax, z: az, cos, sin, from: -ends[0]!, to: ends[1]! };
-    for (const t of more) added.push({ x: ax + t * cos, z: az - t * sin, radius: SIDE.radius, rail });
-    return rail;
+    // The map's own circles end at `made`.
+    [-1, 1].forEach((way, i) => { for (let t = made + SIDE.apart / 2; t < ends[i]! + 0.01; t += SIDE.apart / 2) added.push({ x: ax + way * t * cos, z: az - way * t * sin, radius: SIDE.radius, rail }); });
+    return { rail, made };
   }));
-  return [...solids.map(s => {
-    const rail = s.radius === SIDE.radius ? rails.find(r => Math.abs(s.x - r.x) < 7 && Math.abs(s.z - r.z) < 7 && farFrom(r, s.x, s.z) < 0.01) : undefined;
-    return rail ? { ...s, rail } : s;
+  return [...solids.flatMap((s): (Solid & { rail?: Rail })[] => {
+    const of = s.radius === SIDE.radius ? rails.find(({ rail: r, made }) => Math.abs(s.x - r.x) < 7 && Math.abs(s.z - r.z) < 7 && farFrom({ ...r, from: -made, to: made }, s.x, s.z) < 0.01) : undefined;
+    return !of ? [s] : farFrom(of.rail, s.x, s.z) < 0.01 ? [{ ...s, rail: of.rail }] : [];
   }), ...added];
 }
-/** The spot on a side of a bridge that is nearest to a place. */
-export function nearestOnRail({ x, z, cos, sin, from, to }: Rail, px: number, pz: number) {
-  const t = Math.max(from, Math.min(to, (px - x) * cos - (pz - z) * sin));
-  return { x: x + t * cos, z: z - t * sin };
+/** The spot on a side of a bridge that is nearest to a place, and how thick it is there. */
+export function nearestOnRail({ x, z, cos, sin, from, to, radius = SIDE.radius, grows = 0 }: Rail, px: number, pz: number) {
+  // Where it gets thicker, its edge is nearest a little further that way.
+  const leans = grows ? Math.abs((px - x) * sin + (pz - z) * cos) * grows / Math.sqrt(1 - grows * grows) : 0;
+  const t = Math.max(from, Math.min(to, (px - x) * cos - (pz - z) * sin + leans));
+  return { x: x + t * cos, z: z - t * sin, radius: radius + grows * t };
 }
 const farFrom = (rail: Rail, x: number, z: number) => { const at = nearestOnRail(rail, x, z); return length(at.x - x, at.z - z); };
 /** Whether something this wide stands on the floor of a bridge, or in the way right at its end. */

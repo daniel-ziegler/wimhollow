@@ -11,6 +11,7 @@ import { airOf } from '../wind/wind';
 import { BlowSparks, HOT, PALE } from './blow-sparks';
 import { FlatBall, shed, slivers as pieces, Sparks } from './fireball-looks';
 import { elementsOf } from '../../elements';
+import { legible, YOU } from '../../legible';
 import { actor, moves, whitens } from '../../others';
 import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
@@ -22,6 +23,7 @@ import { fillMark, landMark, type LandLook } from './land-marks';
 import { stretch, stripMesh } from './strip';
 import type { FeatureView, Scene } from './scene';
 import { PLOPS, shard } from './toad-fall';
+import { Settle } from '../settle';
 import { ToadFigure } from './toad-figure';
 
 interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; }
@@ -52,7 +54,8 @@ const WIDE = 1.45;
 function live(game: Game): Scene {
   const group = new THREE.Group();
   coresOf(game).bosses.push(() => (toad?.group.visible ? toad.core : null));
-  let toad: ToadFigure | null = null, news: Extract<ToadNews, { t: 'toad' }> | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 };
+  let settle: Settle | null = null;
+  let toad: ToadFigure | null = null, news: Extract<ToadNews, { t: 'toad' }> | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 }, clock = 0, clocked = '';
   const fire = new Fire(), splinters = new Sparks(), parts = pieces().map(shape => new Batch(shape, true)), burns = new Map<number, Burn>(), balls = new Map<number, Ball>(), drops: Drop[] = [], shocks: Shock[] = [], shell: Bit[] = [];
   const staffAt = new THREE.Vector3();
   group.add(fire.mesh, ...parts.map(p => p.group));
@@ -212,7 +215,7 @@ function live(game: Game): Scene {
       const m = message as ToadNews;
       switch (m.t) {
         case 'toad':
-          if (!toad) { toad = new ToadFigure(); group.add(toad.group); at = { x: m.x, z: m.z, facing: m.facing }; burst('dust', m.x, 0.2, m.z, 18, 2.6, 1.6); }
+          if (!toad) { toad = new ToadFigure(); settle = new Settle(toad.group, false); group.add(toad.group); at = { x: m.x, z: m.z, facing: m.facing }; burst('dust', m.x, 0.2, m.z, 18, 2.6, 1.6); }
           news = m; heard = performance.now();
           break;
         case 'gone': if (news && actName(news.act) !== 'beaten') { burst('dust', news.x, 0.5, news.z, 26, 3, 2); burst('ember', news.x, 0.8, news.z, 14, 2.4); } leave(); break;
@@ -253,7 +256,11 @@ function live(game: Game): Scene {
       if (toad) toad.group.visible = seen;
       if (!seen) fight.boss = null;
       if (toad && news && seen) {
-        const act = actName(news.act), age = news.age + Math.min(0.3, (now - heard) / 1000), share = 1 - Math.exp(-seconds * (act === 'dash' || act === 'hunt' ? 22 : 12)), was = { ...at };
+        const act = actName(news.act), told = news.age + Math.min(0.3, (now - heard) / 1000);
+        // Its own clock, as in bosses.ts: when the picture goes on after a hit, it catches up instead of jumping ahead.
+        if (!fight.frozen) clock += seconds;
+        if (act !== clocked || Math.abs(told - clock) > 0.3) { clocked = act; clock = told; } else if (!fight.frozen) clock += (told - clock) * Math.min(1, seconds * 7);
+        const age = clock, share = 1 - Math.exp(-seconds * (act === 'dash' || act === 'hunt' ? 22 : 12)), was = { ...at };
         at.x += (news.x - at.x) * share; at.z += (news.z - at.z) * share;
         // Beaten, it staggers round to you, so that you see its face and the cracks above it.
         const facing = act === 'beaten' ? FALLS : news.facing;
@@ -273,7 +280,7 @@ function live(game: Game): Scene {
         thump += seconds;
         const push = calm.matches || thump > 0.5 || Math.hypot(game.position.x - at.x, game.position.z - at.z) > 14 ? 0 : 0.16 * Math.exp(-thump * 9) * Math.cos(thump * 38);
         nudge.x = nudge.z = push * 0.7;
-        fight.boss = act === 'beaten' ? null : { name: 'wartlock', x: at.x, z: at.z, radius: TOAD.radius, resting: isTucked(act) };
+        fight.boss = act === 'beaten' ? null : { name: 'wartlock', x: at.x, z: at.z, radius: TOAD.radius, resting: isTucked(act), act };
         while (blows[0] && blows[0].at <= now) { const { m } = blows.shift()!; actor(m.by); blow(m); actor(null); }
         // The picture holds still for a moment when a blow lands, and it only trembles.
         if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);
@@ -298,7 +305,7 @@ function live(game: Game): Scene {
         if (words.visible) { const t = age / TOAD.grumble.lasts, paint = words.material as THREE.MeshBasicMaterial; words.position.set(at.x, 2.5 + t * 0.5, at.z); words.scale.setScalar(Math.min(1, 0.5 + t * 4)); paint.opacity = Math.min(1, (1 - t) * 4); }
         toad.shine(elapsed); toad.wears(act === 'beaten' ? undefined : elementsOf(game).wears.get(0), now);
         dazed.frame(toad.crown, act === 'dizzy' ? age : null, toadLies(), now);
-        if (!fight.frozen) toad.pose(act, age, act === 'walk' || act === 'dash' || act === 'double' || act === 'hunt' || act === 'chase' || act === 'swing' ? Math.hypot(at.x - was.x, at.z - was.z) : 0, seconds);
+        if (!fight.frozen) { const walks = act === 'walk' || act === 'dash' || act === 'double' || act === 'hunt' || act === 'chase' || act === 'swing' ? Math.hypot(at.x - was.x, at.z - was.z) : 0, { pose } = toad; settle!.pose(act, age * 1000, 34, seconds, () => pose.call(toad, act, age, walks, seconds)); }
         if (smash && (act !== 'smash' || age >= TOAD.smash.lands)) endSmash();
         if (act === 'smash' && age < TOAD.smash.lands) {
           const { radius, lands } = TOAD.smash, { reach } = TOAD.shock, [x, z] = news.aim;
@@ -357,10 +364,11 @@ function live(game: Game): Scene {
         // Earth thrown up along the front.
         if (gone < 0) for (let n = Math.ceil(seconds * 130); n > 0; n--) { const a = Math.random() * 6.283; air.bits?.scatter('dust', s.x + Math.sin(a) * s.radius, 0.1, s.z + Math.cos(a) * s.radius, 1, 1.6, 1.4); }
       }
+      const you = legible.you ? game.me?.shown : null, me = you && { x: you.x, z: you.z, low: YOU.flames };
       for (const [id, b] of burns) {
         const left = 1 - (b.age += seconds) / b.lasts;
         if (!coolDown(b.ground, b.age, b.lasts)) { quench(b); burns.delete(id); continue; }
-        if (left > 0) fire.ground(b.x, b.z, b.radius, frontOf(b.age, b.radius), seconds, Math.min(1, left * 4), b.spots, Math.max(0, 1 - b.age / Math.min(0.9, b.lasts * 0.5)));
+        if (left > 0) fire.ground(b.x, b.z, b.radius, frontOf(b.age, b.radius), seconds, Math.min(1, left * 4), b.spots, Math.max(0, 1 - b.age / Math.min(0.9, b.lasts * 0.5)), me);
       }
       fire.update(seconds);
       const flown = splinters.step(seconds), some = flown.some(p => p.length > 0);

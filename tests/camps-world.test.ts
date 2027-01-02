@@ -8,9 +8,13 @@ import { wayTo } from '../src/client/allies/way';
 import { bossesOf, type BossKind } from '../src/rules/features/bosses';
 import { densOf, heal, hurtPlayer, impsIn } from '../src/rules/features/combat';
 import { hasBeaten, type LateKind } from '../src/rules/features/late';
+import { levelOf, MOST_LEVEL, xpUpTo } from '../src/rules/features/levels';
 import { FALLS, wakesAt } from '../src/rules/features/revive';
 import { openTrail } from '../src/rules/features/guide';
 import { CAMPS, stagesOf } from '../src/rules/features/camp-grounds';
+import { oldPuzzles } from '../src/rules/features/cave-doors';
+import { DENS } from '../src/rules/features/dens';
+import { kindOf } from '../src/rules/features/kinds';
 import { CALLS } from '../src/rules/features/rally';
 import { far } from '../src/rules/numbers';
 import { GROUNDS } from '../src/rules/isles-land';
@@ -29,8 +33,10 @@ function begin(saved = NEW_ADVENTURE, at = 1e12) {
   } as never, false, true);
   const run = (ms: number) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; world.step(STEP_MS); adventure.step(); } };
   const join = (name: string) => { const p = world.join(name, 0); adventure.joined(p); return p; };
-  return { adventure, run, join, things, notes, says, skip: (to: number) => { now = to; }, get now() { return now; } };
+  return { adventure, world, run, join, things, notes, says, skip: (to: number) => { now = to; }, get now() { return now; } };
 }
+/** Whoever joins with this name then is at the highest level. */
+const highest = (a: Adventure, name: string) => { const key = a.key({ name } as Player); a.remember(`levels:xp:${key}`, xpUpTo(MOST_LEVEL)); a.remember(`levels:shrines:${key}`, Array.from({ length: MOST_LEVEL - 1 }, (_, i) => `s${i}`)); };
 const beat = (imp: { hp: number; state: string }) => { imp.hp = 0; imp.state = 'dead'; };
 const FAR = { x: map.spawn.x, z: map.spawn.z };
 const go = (a: Adventure, p: Player, id: string, [r, u]: readonly [number, number]) => { const { x, z } = onSite(CAMP_SITES.find(s => s.id === id)!, [r, u]), at = a.land.nearestFree(x, z); a.moveTo(p, at.x, at.z); };
@@ -57,6 +63,19 @@ it('wakes whoever falls in a camp at its way in, where nobody is close, with a w
   // The whole way there: she falls, and a moment later she stands at the way in.
   go(adventure, ann, 'harbour', [0, 0]); hurtPlayer(adventure, ann, 9999, 0); w.run(FALLS + 500);
   expect(far(ann, onSite(CAMP_SITES.find(s => s.id === 'harbour')!, GROUNDS.harbour.begins))).toBeLessThan(5);
+}, 120_000);
+
+it('no home and no camp is where somebody at a puzzle would be noticed', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), all = oldPuzzles(adventure);
+  openTrail(adventure, 'done');
+  // From the edge of a puzzle. People stand up to 4.6 from it, at its sign.
+  const off = (at: { x: number; z: number }) => Math.min(...all.map(o => far(o, at) - Math.max(o.wide, o.deep) / 2));
+  for (const home of densOf(adventure).finish().all) expect(off(home), `${home.kind} at ${home.x}, ${home.z}`).toBeGreaterThan(home.start ? 9.9 : home.post ? 17 : DENS.puzzle - 0.1);
+  for (const site of CAMP_SITES) {
+    go(adventure, ann, site.id, GROUNDS[site.id].begins); w.run(200);
+    for (const foe of stagesOf(adventure).get(site.id)!.foesHere) expect(off(foe.home), `${foe.kind} in ${site.id}`).toBeGreaterThan(4.6 + Math.max(6.5, kindOf(foe).sight) + 2);
+    adventure.moveTo(ann, FAR.x, FAR.z); w.run(200);
+  }
 }, 120_000);
 
 it('runs a camp for several people, keeps what is beaten until night, and never doubles what stands there', () => {
@@ -100,6 +119,19 @@ it('opens a chest at the side of a camp only for whoever opened it, also once th
   stage().finish(); back(); expect([state(side), state(other)]).toEqual([true, false]);
   const has = () => adventure.bag(ann).golden_acorn ?? 0, before = has();
   open(other); expect(has()).toBeGreaterThan(before); expect(state(other)).toBe(true);
+}, 120_000);
+
+it('keeps the part of whoever lost their connection in a camp, once, but not of those who left long before', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), bo = w.join('Bo'), cy = w.join('Cy'), stage = () => stagesOf(adventure).get('harbour')!, acorns = (p: Player) => Object.values(adventure.bag(p)).reduce((sum, n) => sum + (n ?? 0), 0);
+  for (const p of [ann, bo, cy]) go(adventure, p, 'harbour', GROUNDS.harbour.begins);
+  w.run(300);
+  const leave = (p: Player) => { adventure.left(p); w.world.leave(p.id); }, had = [acorns(ann), acorns(bo), acorns(cy)];
+  leave(cy); w.skip(w.now + 4 * 60_000); w.run(100); leave(bo); w.run(1000);
+  stage().finish(); w.run(300);
+  const gained = acorns(ann) - had[0]!, back = w.join('Bo');
+  expect(gained).toBeGreaterThan(0); expect(acorns(back) - had[1]!).toBe(gained);
+  expect(acorns(w.join('Cy'))).toBe(had[2]);
+  leave(back); expect(acorns(w.join('Bo')) - had[1]!).toBe(gained);
 }, 120_000);
 
 it('is full for a new night, also when somebody was in the middle of it as the night began', () => {
@@ -230,4 +262,28 @@ it('leads from the storm doors to all three late bosses, and gives everyone who 
   for (const [away, long] of [[3, 4000]] as const) { for (const p of here) { const at = adventure.land.nearestFree(map.mantis!.x + away * 0.7, map.mantis!.z + away * 0.7); adventure.moveTo(p, at.x, at.z); } w.run(long); }
   expect(boss('seamantis')['late']).toBe('midnight');
   beatIt('seamantis'); expect(here.map(p => adventure.hasLearned(p, 'nightglass_daggers') && adventure.hasLearned(p, 'nightglass_shield'))).toEqual([true, true]);
+}, 120_000);
+
+it('lets Brightbeard wander the Giant Trees: he tells people that they are too weak, and dares whoever is ready', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), told: string[] = [], news = adventure.news.bind(adventure);
+  adventure.news = ((feature: string, data: { kind?: string; more?: { roams?: { says?: string } } }, player?: Player) => { const says = data.kind === 'knightshift' && data.more?.roams?.says; if (says && told.at(-1) !== says) told.push(says); news(feature as never, data as never, player); }) as never;
+  openTrail(adventure, 'done'); adventure.moveTo(ann, 102, 411); w.run(2000);
+  const him = () => bossesOf(adventure).find(b => b.kind === 'knightshift')!, until = (done: () => boolean, most = 60) => { for (let i = 0; i < most * 10 && !done(); i++) w.run(100); return done(); };
+  expect(far(him(), him().home)).toBeGreaterThan(100); expect(far(him(), ann)).toBeGreaterThan(15);
+  expect(until(() => told.length > 0)).toBe(true);
+  expect(told[0]).toContain('too weak'); expect(far(him(), ann)).toBeLessThan(3.5);
+  // She can walk right through him. He goes around her, and leaves her alone for some minutes.
+  expect(adventure.land.canWalk(him().x, him().z)).toBe(true); let least = 9; for (let i = 0; i < 150; i++) { w.run(100); least = Math.min(least, far(him(), ann)); } expect(least).toBeGreaterThan(1.2); w.run(45_000); expect(told.length).toBe(1); expect(him().act).toBe('home');
+  // He goes all the way around without getting stuck anywhere, with somebody always near enough to see him.
+  const been = new Set<string>(); for (let i = 0; i < 420; i++) { w.run(1000); const at = him(), to = adventure.land.nearestFree(at.x + 15, at.z); adventure.moveTo(ann, to.x, to.z); been.add(`${Math.round(at.x / 12)} ${Math.round(at.z / 12)}`); }
+  expect(been.size).toBeGreaterThan(18);
+  // Too early in his yard she only hears it there, and nothing wakes him.
+  adventure.remember('late:open', true); told.length = 0; go(adventure, ann, 'barracks', [0, 29]); w.run(2500);
+  expect(him().act).toBe('home'); expect(far(him(), him().home)).toBe(0);
+  // Whoever is ready comes first, also with Ann beside them: he dares them and is off to his yard, where he waits for them.
+  highest(adventure, 'Bo'); const bo = w.join('Bo'); adventure.give(bo, { storm_pearl: 1 }); expect(levelOf(adventure, bo)).toBe(MOST_LEVEL);
+  adventure.moveTo(ann, 101, 411); adventure.moveTo(bo, 103, 411); w.run(3000); w.skip(w.now + 15 * 60_000); told.length = 0;
+  expect(until(() => told.length > 0, 90)).toBe(true); expect(told[0]).toContain('yard'); w.run(6000);
+  expect(far(him(), him().home)).toBe(0); w.run(60_000); expect(far(him(), him().home)).toBe(0);
+  for (const p of [ann, bo]) go(adventure, p, 'barracks', [0, 30]); w.run(1000); expect(him().act).toBe('rise');
 }, 120_000);

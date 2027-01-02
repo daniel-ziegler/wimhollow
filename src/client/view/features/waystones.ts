@@ -5,7 +5,8 @@ import { DISSOLVES, RETURNS } from '../../../rules/features/waystones';
 import { noise } from '../../../rules/forest';
 import { between, clamp } from '../../../rules/numbers';
 import type { Game } from '../../game';
-import { travelsIn } from '../../waystones';
+import { isRidden, takenIn } from '../../steed/ride';
+import { sparklesIn, travelsIn } from '../../waystones';
 import { bare, join, put } from '../shapes';
 import { petal, rings, soft, times, toward, type Corner, type Tones } from '../soft';
 import { WimBody } from '../wim-body';
@@ -96,40 +97,72 @@ const standing = (parts: THREE.BufferGeometry[]) => join(parts.map(s => put(s, [
 class Way extends WimBody {
   private readonly stuffs = [0, 1, 2].map(i => this.stuff(WISPS, i === 1 ? '-.35' : '.6', 11)); private readonly shine = { value: 0 };
   private readonly aura = this.glow(this.group, this.shine); private readonly under = this.onGround();
-  /** k: how far it is, from 0 to 1. */
-  frame(x: number, z: number, k: number, arrives: boolean, now: number) {
-    const time = now / 1000, heart = V(x, 0.62, z), strong = sin(PI * clamp(k)) ** 0.7;
+  /** k: how far it is, from 0 to 1. big: around a rider and their mount. */
+  frame(x: number, z: number, k: number, arrives: boolean, now: number, big: boolean) {
+    const time = now / 1000, heart = V(x, big ? 1.25 : 0.62, z), wide = big ? 2.1 : 1, tall = big ? 1.9 : 1, strong = sin(PI * clamp(k)) ** 0.7;
     this.show(heart, time, 0);
-    this.aura.position.copy(heart); this.aura.scale.setScalar(1.25); this.shine.value = 0.6 * strong;
-    this.under.position.set(x, 0.03, z); this.under.scale.setScalar(0.01 + 1.8 * strong);
+    this.aura.position.copy(heart); this.aura.scale.setScalar(1.25 * wide); this.shine.value = 0.6 * strong;
+    this.under.position.set(x, 0.03, z); this.under.scale.setScalar(0.01 + 1.8 * wide * strong);
     this.stuffs.forEach((stuff, s) => {
       stuff.mesh.position.copy(heart);
       this.pieces(stuff, 14, i => { const starts = 0.05 + 0.5 * own(i + s * 14, 4), t = (k - starts) / 0.45; return arrives ? 1 - t : t; }, (i, f) => {
         const me = i + s * 14, from = (own(me, 1) - 0.5) * 0.5, high = own(me, 2) * 1.1 - 0.55, turn = me * 2.4 + f * 3.4;
-        return { x: from * (1 - f) + (0.18 + 0.75 * f) * cos(turn) * f, y: high + 1.25 * f ** 1.3 + 0.16 * sin(turn) * f };
-      }, (i, f) => ({ size: (0.6 + 0.55 * SIZES[(i + s * 4) % SIZES.length]!) * between(0, 0.15, f) * (1 - 0.6 * f), clear: between(0, 0.1, f) * (1 - between(0.65, 1, f)), long: 0.085, thick: 0.055 }), time);
+        return { x: (from * (1 - f) + (0.18 + 0.75 * f) * cos(turn) * f) * wide, y: high * tall + 1.25 * f ** 1.3 + 0.16 * sin(turn) * f };
+      }, (i, f) => ({ size: (big ? 1.5 : 1) * (0.6 + 0.55 * SIZES[(i + s * 4) % SIZES.length]!) * between(0, 0.15, f) * (1 - 0.6 * f), clear: between(0, 0.1, f) * (1 - between(0.65, 1, f)), long: 0.085, thick: 0.055 }), time);
     });
   }
 }
+/** The tiny sparkle once you have run past one: a few warm stars that pop up around its gem and are gone again. Warm, because blue is for travelling. ms: how long it takes. */
+const SPARKLE = { ms: 850, stars: 9, colors: [0xfffdf2, 0xffe9a6, 0xffd36b] } as const;
+class Sparkle {
+  readonly mesh: THREE.InstancedMesh; private readonly faces = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, FACES, 0, 'YXZ')); private many = 0;
+  constructor() {
+    const star = new THREE.Shape(), most = SPARKLE.stars * 3;
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, r = i % 2 ? 0.2 : 1; star[i ? 'lineTo' : 'moveTo'](sin(a) * r, cos(a) * r); }
+    this.mesh = new THREE.InstancedMesh(new THREE.ShapeGeometry(star), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }), most);
+    for (let i = 0; i < most; i++) this.mesh.setColorAt(i, C(SPARKLE.colors[i % 3]!));
+    this.mesh.renderOrder = 6; this.mesh.frustumCulled = false; this.mesh.count = 0;
+  }
+  begin() { this.many = 0; }
+  /** k: how far it is, from 0 to 1. */
+  add(x: number, z: number, k: number) {
+    const across = V(1, 0, 0).applyQuaternion(this.faces), up = V(0, 1, 0).applyQuaternion(this.faces), toward = V(0, 0, 1).applyQuaternion(this.faces);
+    for (let i = 0; i < SPARKLE.stars && this.many < SPARKLE.stars * 3; i++) {
+      const t = clamp((k - 0.4 * rnd(i, 71)) / 0.6), a = i / SPARKLE.stars * TAU + rnd(i, 72), out = (0.3 + 0.45 * rnd(i, 73)) * (0.6 + 0.4 * t), size = (0.14 + 0.14 * rnd(i, 74)) * sin(PI * t);
+      const at = V(x, 1.15, z).addScaledVector(across, cos(a) * out).addScaledVector(up, sin(a) * out + 0.25 * t).addScaledVector(toward, 0.6);
+      this.mesh.setMatrixAt(this.many++, new THREE.Matrix4().compose(at, this.faces, V(1, 1, 1).multiplyScalar(max(0.0001, size))));
+    }
+  }
+  end() { this.mesh.count = this.many; if (this.many) this.mesh.instanceMatrix.needsUpdate = true; }
+}
 function live(game: Game): Scene {
-  const group = new THREE.Group(), travels = travelsIn(game), spare = [new Way()], used = new Map<number, Way>();
-  group.add(spare[0]!.group); spare[0]!.group.visible = false;
-  const done = (who: number) => { const way = used.get(who); if (way) { way.group.visible = false; spare.push(way); used.delete(who); } };
+  const sparkles = sparklesIn(game), sparkle = new Sparkle(), group = new THREE.Group(), travels = travelsIn(game), taken = takenIn(game), spare = [new Way()], used = new Map<number, Way>();
+  group.add(sparkle.mesh, spare[0]!.group); spare[0]!.group.visible = false;
+  const done = (who: number) => { taken.delete(who); const way = used.get(who); if (way) { way.group.visible = false; spare.push(way); used.delete(who); } };
   return {
     group, early: true,
     frame(now) {
+      sparkle.begin();
+      for (const [id, at] of sparkles) {
+        const k = (now - at) / SPARKLE.ms, stone = [...game.land.ofKind('waystone')].find(s => s.state.stone === id);
+        if (k >= 1 || !stone) sparkles.delete(id); else sparkle.add(stone.x, stone.z, clamp(k));
+      }
+      sparkle.end();
       for (const who of [...used.keys()]) if (!travels.has(who)) done(who);
       for (const [who, { arrives, at }] of travels) {
         const person = game.people.get(who), k = (now - at) / (arrives ? RETURNS : DISSOLVES);
         // Someone who never arrives is just there again.
         if (!person || (arrives ? k >= 1 : k > 2.5)) { travels.delete(who); done(who); continue; }
         // Those who come back are drawn first where they were, until the news of their place is shown.
-        person.pose = { ...person.pose, gone: max(0.001, arrives ? 1 - between(0.3, 1, k) : between(0.22, 0.95, k)), lift: 0.28 * (arrives ? 1 - between(0.4, 1, k) : between(0, 0.9, k)) };
-        person.drawn = 0;
+        const rides = isRidden(game, who), gone = max(0.001, arrives ? 1 - between(0.3, 1, k) : between(0.22, 0.95, k)), lift = 0.28 * (arrives ? 1 - between(0.4, 1, k) : between(0, 0.9, k));
+        // The mount goes with its rider, and its drawing (steed.ts) moves both.
+        if (rides) taken.set(who, { gone, lift, leaves: !arrives }); else { taken.delete(who); person.pose = { ...person.pose, gone, lift }; }
+        // What is in their hand goes to their back before they come apart.
+        person.drawn = arrives ? 0 : Math.min(person.drawn, 1 - between(0, 0.22, k));
         let way = used.get(who);
         if (!way) { used.set(who, way = spare.pop() ?? new Way()); way.begin(); group.add(way.group); }
         way.group.visible = k > 0 && k < 1;
-        if (way.group.visible) way.frame(person.shown.x, person.shown.z, k, arrives, now);
+        if (way.group.visible) way.frame(person.shown.x, person.shown.z, k, arrives, now, rides);
       }
     },
   };

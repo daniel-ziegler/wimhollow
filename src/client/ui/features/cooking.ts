@@ -1,6 +1,6 @@
 // Cooking at a fire: a small panel under a close view of the pot, and the recipe book, which fills up as people find mixes that work.
 import { switchOff } from '../over-windows';
-import { pieHint, secretText, BOOK, CARD_MS, cookbook, cookSign, foundText, howToCook, LADLE_PICTURE, knowsDish, mixOf, oddsText, outcomeText, roseText, sortBar, sortClick, sortedDishes, whereDish, whereToFind, xpText } from '../cooking-page';
+import { pieHint, secretText, BOOK, CARD_MS, closeOnNext, cookbook, cookSign, foundText, howToCook, LADLE_PICTURE, knowsDish, mixOf, oddsText, outcomeText, roseText, sortBar, sortClick, sortedDishes, whereDish, whereToFind, xpText } from '../cooking-page';
 import { foodLines, spiced } from '../item-effects';
 import { TRY } from '../../address';
 import { LADLE, mostAt, SALT } from '../../../rules/cooks';
@@ -8,6 +8,7 @@ import { cookOf, KNACK } from '../../../rules/professions';
 import { clockOf, ghostTime } from '../../ghost-time';
 import { hands } from '../../hands';
 import { hasKnack, learned } from '../../skills';
+import { tellFound } from '../skill-up';
 import { wimText } from '../../wim-lines';
 import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FILLINGS, FLIP, INGREDIENTS, isDishId, isIngredient, isPart, isPlain, isPlatter, isRareIngredient, missingFrom, mixKey, pairOf, plainPart, PLATTERS, POT, VERSION_NAMES, VERSIONS, versionOf, type Book, type DishId, type Part, type Plain } from '../../../rules/dishes';
 import { BASICS, WITH_STEP } from '../../../rules/recipe-book';
@@ -16,7 +17,7 @@ import { beside, can, MADE, SINCE, spicesAt, STATION, stepOf, type How } from '.
 import { farFrom } from '../../../rules/things';
 import { holds, listItems, type ItemId, type Items } from '../../../rules/items';
 import { chestsBy, stockOf } from '../../../rules/features/storage';
-import { USE_REACH, USE_SLACK } from '../../../rules/config';
+import { LEAVE_REACH } from '../../../rules/config';
 import { hasRoom, whyNotGrow, type CookingNews, type NotYet } from '../../../rules/features/cooking';
 import { isFood } from '../../../rules/food';
 import { ITEMS } from '../../../rules/items';
@@ -29,6 +30,8 @@ import { moments } from '../moments';
 import { picture } from '../pictures';
 import { sizable } from '../sizable';
 import type { StartScreen } from './screen';
+import type { Look } from '../../view/view';
+import { isStep, runsOff } from '../walks';
 import './cooking.css';
 import './cook-stone.css';
 
@@ -61,7 +64,7 @@ export const cooking: StartScreen = app => {
     <button type="button" class="book">${BOOK}<span>Recipe book</span><b></b></button><button type="button" class="grow">Upgrade</button><button type="button" class="shut" aria-label="Leave the fire">${CROSS}</button>`;
   open.id = 'cookbook'; open.hidden = true; open.tabIndex = -1; open.setAttribute('role', 'dialog'); open.setAttribute('aria-label', 'Recipe book');
   open.innerHTML = `<div class="cover"><div class="left"><h2>Recipe book</h2><p class="found"></p><div class="sorts"></div><div class="dishes"></div></div><div class="right"></div><button type="button" class="shut" aria-label="Close the book">${CROSS}</button></div>`;
-  won.id = 'cooked'; won.hidden = true; won.setAttribute('role', 'status');
+  won.id = 'cooked'; won.hidden = true; won.setAttribute('role', 'status'); closeOnNext(won);
   grow.id = 'grow'; grow.hidden = true; grow.tabIndex = -1; grow.setAttribute('role', 'dialog'); grow.setAttribute('aria-label', 'Upgrade the station');
   signs.id = 'cook-parts'; signs.hidden = true; signs.setAttribute('role', 'group'); signs.setAttribute('aria-label', 'Where to cook');
   signs.innerHTML = HOWS.map(how => `<button type="button" data-how="${how}"><span>${PARTS[how].name}</span></button>`).join('');
@@ -131,7 +134,9 @@ export const cooking: StartScreen = app => {
     const odd = mix.length === POT && !dud && !mix.every(isIngredient) && how !== 'oven', next = STATION[step()], ready = next !== undefined && notYet() === null;
     panel.classList.toggle('cooks', cooks); panel.classList.toggle('spiced', room() > 0);
     const slot = (one: Part | SpiceId | undefined | null, what: string, more = '') => `<button type="button" class="slot ${one ? 'full' : ''} ${more}" data-slot="${what}" ${one ? `aria-label="Take out ${name(one)}"` : `disabled aria-label="${more ? 'No spice, which is fine' : 'Empty'}"`}>${one ? picture(one, false, true) : ''}${more ? `<em>${isSpice(one) ? SPICES[one].name : 'Spice'}</em>` : ''}</button>`;
-    put(slots, Array.from({ length: POT }, (_, i) => slot(mix[i], String(i))).join('<i>+</i>') + (room() ? `<i>+</i><span class="pinches">${Array.from({ length: room() }, (_, i) => slot(spices[i], `spice-${i}`, 'pinch')).join('')}</span>` : ''));
+    // Salt shows with the spices, in the last free place. It never takes one from them: once they fill all of theirs, it gets one more.
+    const pinches = Math.max(room(), spices.length + (salt ? 1 : 0)), salted = `<button type="button" class="slot full pinch" data-slot="salt" aria-label="Take out ${salt} ${ITEMS[SALT.item].name}">${picture(SALT.item, false, true)}${salt > 1 ? `<span class="count">${salt}</span>` : ''}<em>Salt</em></button>`;
+    put(slots, Array.from({ length: POT }, (_, i) => slot(mix[i], String(i))).join('<i>+</i>') + (pinches ? `<i>+</i><span class="pinches">${Array.from({ length: pinches }, (_, i) => salt && i === pinches - 1 ? salted : slot(spices[i], `spice-${i}`, 'pinch')).join('')}</span>` : ''));
     signs.hidden = cooks || step() < 2;
     for (const sign of signs.querySelectorAll<HTMLElement>('[data-how]')) { const of = sign.dataset.how as How; sign.hidden = !can(step(), of); sign.setAttribute('aria-pressed', String(of === place)); }
 const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter(known).sort((a, b) => Number(enough(b)) - Number(enough(a))), more = here.length - Math.min(mine.length, dishesShown());
@@ -187,7 +192,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     const why = notYet(), row = (enough: boolean, sign: string, text: string, have: number, want: number, tip = '') => `<li class="${enough ? 'enough' : ''}" ${tip}>${sign}<span>${text}</span><b>${Math.min(have, want)}/${want}</b></li>`;
     // Said before people have gathered everything, too, so that it doesn't come as a surprise at the end.
     const fire = fireNow(), tight = (why === 'items' || why === 'dishes') && fire !== undefined && !hasRoom(game.land, fire, n + 1, fire);
-    const WHY: Record<NotYet, string> = { grown: '', dishes: `Make ${next.dishes - book.made.length} more different ${next.dishes - book.made.length === 1 ? 'dish' : 'dishes'} first.`, items: 'You still need some materials.', room: 'It gets wider. Pack it up and put it where there is more open ground.', busy: 'Wait until the dish is done.' };
+    const WHY: Record<NotYet, string> = { grown: '', dishes: `Make ${next.dishes - book.made.length} more different ${next.dishes - book.made.length === 1 ? 'dish' : 'dishes'} first.${holds(stock(), next.needs) ? '' : ' You still need some materials, too.'}`, items: 'You still need some materials.', room: 'It gets wider. Pack it up and put it where there is more open ground.', busy: 'Wait until the dish is done.' };
     put(card, `<img class="next" src="${STEPS[`../station/step-${n + 1}.webp`] as string}" alt="" draggable="false"><div class="words"><h2>${next.name}</h2>
       <ul class="brings">${[...next.brings, `Your dishes come out ${oddsText(n + 1)}`].map(line => `<li>${line}</li>`).join('')}</ul>
       <ul class="needs">${listItems(next.needs).map(([item, want]) => row((stock()[item] ?? 0) >= want, picture(item, false, true), ITEMS[item].name, stock()[item] ?? 0, want, `data-tip="${item}"`)).join('')}${row(book.made.length >= next.dishes, BOOK, 'Different dishes made', book.made.length, next.dishes)}</ul>
@@ -210,19 +215,34 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
       ${knows ? `<div class="mix">${DISHES[shown].mix.map(one => `<span>${picture(one, false, true)}${name(one)}</span>`).join('')}</div>${made ? dishText(shown) : secretText(shown)}<p class="soft">Made ${MADE[DISHES[shown].how]}.${DISHES[shown].how === 'board' ? ' Keep an even beat, and it’s more likely to come out tasty or delicious.' : ''}</p>${made && pie ? `<p class="soft">${pie}</p>` : ''}${made ? '' : '<p class="soft">You found this page, but nobody has made it yet.</p>'}` : `<p>${where}</p>`}
       ${knows && at !== null ? `<button type="button" class="use" ${enough(shown) && !locked(shown) ? '' : 'disabled'}>${locked(shown) ? `Needs the ${bringer(shown)}` : !enough(shown) ? 'You need more ingredients' : DISHES[shown].how === 'board' ? 'Chop these' : 'Take these'}</button>` : ''}${tried}`);
   }
+  /** Where you stood when this opened. */
+  let from = { x: 0, z: 0 }, /** How far that was when the view last moved. */ seen = { x: 0, z: 0 };
+  /** How far you walked since then, for the view to keep both you and the station in it. */
+  const walked = () => ({ x: game.position.x - from.x, z: game.position.z - from.z });
   function view() {
     const fire = at === null ? undefined : game.land.things.get(at);
     if (!fire) { app.look(null); return; }
+    const by = walked(), far = Math.hypot(by.x, by.z), look = (to: Look) => app.look({ ...to, x: to.x + by.x / 2, z: to.z + by.z / 2, wide: to.wide + far, deep: to.deep + far });
     // The more there is beside the pot, the further back the view goes.
     const tall = innerHeight > innerWidth, wide = [3.6, 4.9, 5.1, 5.4][step() - 1]!, down = (tall ? [0.75, 1.2, 2.35, 2.35][step() - 1]! : [1.1, 1.55, 1.6, 1.45][step() - 1]!);
     // On a phone held sideways the panel is on the right, so the station goes to the left of it.
-    if (innerHeight <= 520) { app.look({ x: fire.x + DOWN * (0.9 + 3) - 0.35, z: fire.z + DOWN * (0.9 - 3) - 0.35, wide: step() > 1 ? 10.8 : 8, deep: 5 }); return; }
-    app.look({ x: fire.x + DOWN * down - 0.35, z: fire.z + DOWN * down - 0.35, wide, deep: [5.7, 6.9, 7.3, 8.4][step() - 1]! });
+    if (innerHeight <= 520) { look({ x: fire.x + DOWN * (0.9 + 3) - 0.35, z: fire.z + DOWN * (0.9 - 3) - 0.35, wide: step() > 1 ? 10.8 : 8, deep: 5 }); return; }
+    look({ x: fire.x + DOWN * down - 0.35, z: fire.z + DOWN * down - 0.35, wide, deep: [5.7, 6.9, 7.3, 8.4][step() - 1]! });
   }
   function inert() { const top = !grow.hidden ? grow : !open.hidden ? open : at !== null ? panel : null; switchOff(hud, top !== null, other => other === top || (top === panel && (other === signs || other === pan))); top?.focus({ preventScroll: true }); }
-  function show(id: number | null) {
+  /** What someone had chosen who walked off, for when they come back to the same station. What cooks by then is done without them. */
+  let leftHere: { fire: number; mix: Part[]; spices: readonly SpiceId[]; salt: number; place: How } | null = null;
+  /** strolls: they walked away, and didn't close it. */
+  function show(id: number | null, strolls = false) {
     if (at === id) return;
-    at = id; mix = []; spices = []; salt = 0; busy = 0; said = 0; place = 'pot'; signs.hidden = true;
+    if (at !== null) leftHere = strolls && mix.length && !busy ? { fire: at, mix, spices, salt, place } : null;
+    at = id; mix = []; spices = []; salt = 0; busy = 0; said = 0; place = 'pot'; signs.hidden = true; from = { x: game.position.x, z: game.position.z }; seen = { x: 0, z: 0 };
+    if (id !== null && leftHere?.fire === id) {
+      const was = leftHere;
+      // Somebody may have used something up meanwhile.
+      if (listItems([...was.mix, ...was.spices].reduce<Items>((sum, one) => ({ ...sum, [one]: (sum[one] ?? 0) + 1 }), was.salt ? { [SALT.item]: was.salt } : {})).every(([item, n]) => (stock()[item] ?? 0) >= n)) ({ mix, spices, salt, place } = was);
+    }
+    if (id !== null) leftHere = null;
     panel.hidden = id === null; won.hidden = true; open.hidden = true; grow.hidden = true;
     document.body.classList.toggle('at-pot', id !== null);
     view(); draw(); inert();
@@ -247,7 +267,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     const dish = dishOf(mix.map(plainPart));
     if (dish && DISHES[dish].how === 'board') { chop(); return; }
     wake(); flips.delete(at); missed = false; busy = performance.now() + cookMs() + 1500; said = 0; won.hidden = true;
-    app.ask('cooking', { fire: at, mix, where: place, times: times(), ...(spices.length && { season: spices }), ...(salt && { salt }) }); draw();
+    app.ask('cooking', { fire: at, mix, where: place, times: times(), ...(spices.length && { season: spices }), ...(salt && { salt }) }); draw(); panel.focus({ preventScroll: true });
   }
   /** What two that go together still need: the first time a hint, and after a second try that failed the plant itself. */
   function clue(pair: readonly Plain[] | null): string {
@@ -281,7 +301,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
   // What a spice does shows before anyone spends it.
   const point = (e: Event) => { const id = (e.target as Element).closest<HTMLElement>('[data-add]')?.dataset.add, now = isSpice(id) ? id : null; if (now !== pointed) { pointed = now; draw(); } };
   shelf.addEventListener('pointerover', point); shelf.addEventListener('focusin', point); shelf.addEventListener('pointerleave', () => { if (pointed) { pointed = null; draw(); } });
-  slots.addEventListener('click', e => { const i = (e.target as Element).closest<HTMLElement>('[data-slot]')?.dataset.slot; if (i?.startsWith('spice-')) change(mix, spices.filter((_, k) => `spice-${k}` !== i)); else if (i) change(mix.filter((_, k) => k !== Number(i))); });
+  slots.addEventListener('click', e => { const i = (e.target as Element).closest<HTMLElement>('[data-slot]')?.dataset.slot; if (i === 'salt') { if (performance.now() >= busy) { salt = 0; said = 0; draw(); } } else if (i?.startsWith('spice-')) change(mix, spices.filter((_, k) => `spice-${k}` !== i)); else if (i) change(mix.filter((_, k) => k !== Number(i))); });
   signs.addEventListener('click', e => { const how = (e.target as Element).closest<HTMLElement>('[data-how]')?.dataset.how as How | undefined; if (!how) return; place = how; change([]); panel.focus({ preventScroll: true }); });
   get('.makes-here').addEventListener('click', e => { if ((e.target as Element).closest('[data-rest]')) { shown = DISH_IDS.find(id => DISHES[id].how === place && !known(id)) ?? shown; turn(true); return; } const id = (e.target as Element).closest<HTMLElement>('[data-make]')?.dataset.make; if (isDishId(id)) make(id); });
   go.addEventListener('click', cook);
@@ -307,11 +327,13 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     else if (dish === 'how' || isDishId(dish)) { shown = dish === 'how' ? null : dish; drawBook(); right.scrollTo(0, 0); }
     else if (shown && on.closest('.use')) { if (DISHES[shown].how === 'board') chop(); else { change([...DISHES[shown].mix]); turn(false); } }
   });
-  // While this is open, no key reaches the world behind it.
+  // While this is open, no key reaches the world behind it, except those to walk.
   addEventListener('keydown', e => {
-    if (at === null || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (at === null || e.ctrlKey || e.metaKey || e.altKey || isStep(e)) return;
+    const flips = (e.code === 'Space' || e.code === 'Enter') && frying() && open.hidden && grow.hidden;
+    if (!flips && runsOff(e)) { e.preventDefault(); show(null, true); return; }
     e.stopImmediatePropagation();
-    if ((e.code === 'Space' || e.code === 'Enter') && frying() && open.hidden && grow.hidden) { e.preventDefault(); if (!e.repeat) flipIt(); return; }
+    if (flips) { e.preventDefault(); if (!e.repeat) flipIt(); return; }
     const digit = /^Digit([1-6])$/.exec(e.code), button = document.activeElement instanceof HTMLButtonElement;
     if (e.code === 'Escape' || (e.code === 'KeyE' && !e.repeat)) { if (!grow.hidden) plan(false); else if (!open.hidden) turn(false); else if (performance.now() >= busy) show(null); }
     else if (open.hidden && grow.hidden && digit) plus(shelfNow()[Number(digit[1]) - 1]!);
@@ -351,9 +373,9 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
         if (now.read === 'first') for (const id of BASICS) moments.page(id);
         if (now.read) cookbook.show();
       }
-      else if ('learned' in now) { learned.cooking = now.learned; if (now.level) cookbook.rose = now.level; draw(); cookbook.heard(); }
+      else if ('learned' in now) { learned.cooking = now.learned; if (now.level) cookbook.rose = now.level; if (now.found) tellFound('cooking'); draw(); cookbook.heard(); }
       else if ('seasoned' in now) hearSeasoned(game, now.seasoned);
-      else if ('done' in now) { if (now.done.fire === at) done(now.done); else if (now.done.item) app.say(`${now.done.many > 1 ? `${now.done.many} × ` : ''}${ITEMS[now.done.item].name} added to your bag. ${roseText()}`.trim()); }
+      else if ('done' in now) { if (now.done.fire === at) done(now.done); else if (!now.done.item) app.say('Those three don’t go together. You got everything back.'); else app.say(`${now.done.many > 1 ? `${now.done.many} × ` : ''}${ITEMS[now.done.item].name} added to your bag. ${roseText()}`.trim()); }
       else if ('grown' in now) {
         const { fire, step } = now.grown;
         if (TRY.includes('show=station')) app.ask('testing', { supplies: true });
@@ -368,7 +390,9 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     frame(now) {
       if (at === null) return;
       const fire = game.land.things.get(at), { x, z } = game.position;
-      if (!fire || farFrom(fire, { x, z }) > USE_REACH + USE_SLACK || !game.land.reaches(game.position, fire)) { show(null); return; }
+      if (!fire || farFrom(fire, { x, z }) > LEAVE_REACH || !game.land.reaches(game.position, fire)) { show(null, true); return; }
+      const by = walked();
+      if (Math.hypot(by.x - seen.x, by.z - seen.z) > 0.05) { seen = by; view(); }
       if (busy && now > busy) { busy = 0; draw(); }
       if (ghostTime(fire)) drawGhost();
       if (!won.hidden && now > wonFor) won.hidden = true;
@@ -388,6 +412,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
       }
       panel.style.setProperty('--done', busy ? String(Math.min(1, Math.max(0, 1 - (busy - 1500 - COOKING.reveal - now) / (cookMs() - COOKING.reveal)))) : '0');
     },
-    still: () => at !== null,
+    still: () => at !== null && 'near',
+    strays() { const fire = at === null ? undefined : game.land.things.get(at); return fire ? farFrom(fire, game.position) : null; },
   };
 };

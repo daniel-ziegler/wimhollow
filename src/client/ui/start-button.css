@@ -1,0 +1,16 @@
+/* A button that is the loading bar until the world is there. Only transforms move, so it goes on evenly while the page is busy. */
+.goes { position: relative; overflow: hidden; isolation: isolate; }
+.goes > .fill { display: none; }
+#front .goes.loads, #door .goes.loads { background: #b7a88c; color: #1d1830; box-shadow: 0 .28rem 0 rgb(29 24 48 / .42); cursor: progress; opacity: 1; }
+.goes.loads > .fill { display: block; position: absolute; z-index: -1; inset: 0; background: linear-gradient(var(--button-top) .32rem, var(--button) .32rem); border-right: 3px solid #1d1830; translate: calc((var(--done) - 1) * 100%) 0; transition: translate var(--over) cubic-bezier(.3, .5, .6, 1); will-change: translate; }
+.goes.loads > .fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / .5) 50%, transparent 65%); animation: gleams 1.8s linear infinite; }
+#front [type=submit].loads, #front nav .in.loads, #front nav .return.loads, #door .goes.loads { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.goes.nudged { animation: nudged .32s ease-out; }
+.goes.opens { animation: opens .45s cubic-bezier(.3, 1.6, .5, 1); }
+#front .goes.stuck, #door .goes.stuck { background: #e9a08c; font-size: 1.1rem; }
+@keyframes gleams { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes nudged { 25% { transform: translateX(-.35rem); } 60% { transform: translateX(.3rem); } }
+@keyframes opens { from { transform: scale(.96); } 50% { transform: scale(1.04); } }
+/* One thing to look at: where a button is the bar, the one below it goes. */
+.bar-in-button #loading .box { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .goes.loads > .fill::after, .goes.opens, .goes.nudged { animation: none; } }

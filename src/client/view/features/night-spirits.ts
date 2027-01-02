@@ -22,6 +22,8 @@ const SIZE = [1, 1.35] as const;
 const SHY = [1.7, 4.2] as const;
 /** Lights that rise around each form, and how many forms light up the flowers beside them. */
 const MOTES = 5, LIT = 4;
+/** How long one of those lights takes to come and go as other forms get closer to you, in seconds: none goes on or off at once. */
+const HANDS_OVER = 0.4;
 const MOST = 400;
 const FORM = 0, MOTE = 1, VEIL = 2;
 
@@ -66,6 +68,8 @@ export class NightSpirits {
   /** Whether a square is among the giant flowers, for the land in `land`. */
   private readonly cells = new Map<string, Cell | null>(); private land: unknown = null;
   private count = 0;
+  /** How much of its light each form has, by its square, and when that was. */
+  private readonly lights = new Map<number, number>(); private last = 0;
 
   constructor(private readonly game: Game) {
     const flat = new THREE.PlaneGeometry(2, 2), shape = new THREE.InstancedBufferGeometry();
@@ -105,12 +109,12 @@ export class NightSpirits {
     // By the clock, so that friends see the same ones.
     const t = Date.now() / 1000 % 86400, a = Math.floor(me.x / APART), b = Math.floor(me.z / APART), mine = heightAt(me.x, me.z);
     this.time.value = t % 3600;
-    const lit: (Lamp & { far: number })[] = [];
+    const lit: (Lamp & { far: number; id: number })[] = [];
     for (let j = b - AROUND; j <= b + AROUND; j++) for (let i = a - AROUND; i <= a + AROUND; i++) {
       const cell = this.cell(i, j);
       if (!cell || !(near?.(cell.x, cell.z, APART) ?? true)) continue;
       const round = ROUND[0] + (ROUND[1] - ROUND[0]) * cell.own, at = t / round + cell.own * 9, turn = Math.floor(at), age = (at - turn) * round, id = i * 131 + j * 17 + turn % 997;
-      this.put(VEIL, cell.x + Math.sin(t * 0.05 + cell.own * 6) * 2, cell.y + 0.35, cell.z + Math.cos(t * 0.04 + cell.own * 9) * 2, 3.4, cell.own, dark, own(id, 5) > 0.5 ? 1 : 0);
+      this.put(VEIL, cell.x + Math.sin(t * 0.05 + cell.own * 6) * 2, cell.y + 0.35, cell.z + Math.cos(t * 0.04 + cell.own * 9) * 2, 3.4, cell.own, dark, own(i * 131 + j * 17, 5) > 0.5 ? 1 : 0); // always the same color, because it never goes
       if (own(id, 1) > OFTEN) continue;
       const x = cell.x + (own(id, 2) - 0.5) * APART * 0.75, z = cell.z + (own(id, 4) - 0.5) * APART * 0.75, y = heightAt(x, z), far = Math.hypot(x - me.x, z - me.z);
       const shown = dark * clamp(Math.min(age / COMES, (round - age) / GOES)) * smooth(SHY[0], SHY[1], far), size = SIZE[0] + (SIZE[1] - SIZE[0]) * own(id, 6), hue = own(id, 7) < 0.5 ? 0.08 : 0.92;
@@ -121,9 +125,14 @@ export class NightSpirits {
         this.put(MOTE, x + Math.cos(turned) * (0.5 + 0.2 * m), y + 0.3 + k * 3, z + Math.sin(turned) * (0.5 + 0.2 * m), 0.1 + 0.03 * (m % 3), 0, shown * Math.min(1, k * 5, (1 - k) * 2.5) * 0.8, m % 2 ? 1 - hue : hue);
       }
       const color = hue > 0.5 ? LAMPLIGHT.mint : LAMPLIGHT.blue;
-      if (shown > 0.02) lit.push({ x, y: y - mine + 0.9, z, wide: 3.4, color: [color[0] * 0.55 * shown, color[1] * 0.55 * shown, color[2] * 0.55 * shown], far });
+      if (shown > 0.02) lit.push({ x, y: y - mine + 0.9, z, wide: 3.4, color: [color[0] * 0.55 * shown, color[1] * 0.55 * shown, color[2] * 0.55 * shown], far, id: i * 4096 + j });
     }
-    lamps.push(...lit.sort((p, q) => p.far - q.far).slice(0, LIT));
+    const part = 1 - Math.exp(-clamp(t - this.last) / HANDS_OVER), was = new Map(this.lights); this.last = t; this.lights.clear();
+    lit.sort((p, q) => p.far - q.far).forEach(({ id, color, x, y, z, wide }, i) => {
+      const before = was.get(id) ?? 0, much = before + ((i < LIT ? 1 : 0) - before) * part;
+      if (much < 0.001) return;
+      this.lights.set(id, much); lamps.push({ x, y, z, wide, color: [color[0] * much, color[1] * much, color[2] * much] });
+    });
     this.mesh.geometry.instanceCount = this.count; this.mesh.visible = this.count > 0;
     this.spots.needsUpdate = this.owns.needsUpdate = true;
   }

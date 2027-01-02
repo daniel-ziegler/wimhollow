@@ -3,7 +3,7 @@
 // For other features: contents(), putIn() and takeOut(). They save and tell everyone. If you take a chest down, call
 // takeOut() first, or what is inside is lost.
 import type { Adventure, Note } from '../adventure';
-import { USE_REACH, USE_SLACK } from '../config';
+import { LEAVE_REACH, USE_REACH, USE_SLACK } from '../config';
 import { holds, isItemId, ITEM_IDS, isSeed, itemInfo, ITEMS, listItems, outOf, toolSlotOf, type ItemId, type Items } from '../items';
 import { isPatch } from '../patchwork';
 import type { Land } from '../land';
@@ -12,6 +12,7 @@ import type { Player } from '../world';
 import { carried, hasPlaced, hasTaken, justFound, partWith, roomOf, slotsOf, staysInBag } from './bag';
 import { chestSpot, placeFor } from './building-plan';
 import { lacksForRoom, onlyInRooms } from '../rooms';
+import { hasPutChest } from './first-room';
 import { isDown } from './combat';
 import type { WimLineId } from '../wim-lines';
 import type { Feature } from './feature';
@@ -180,7 +181,7 @@ const toldOf = (adventure: Adventure) => { let told = hearers.get(adventure); if
 const lids = new WeakMap<Adventure, Map<number, number>>();
 const lidsOf = (adventure: Adventure) => { let open = lids.get(adventure); if (!open) lids.set(adventure, open = new Map()); return open; };
 const isUp = (adventure: Adventure, chest: number) => [...lidsOf(adventure).values()].includes(chest);
-const isNear = (chest: Thing, player: Player) => Math.hypot(chest.x - player.x, chest.z - player.z) <= USE_REACH + USE_SLACK;
+const isNear = (chest: Thing, player: Player) => Math.hypot(chest.x - player.x, chest.z - player.z) <= LEAVE_REACH + USE_SLACK;
 /** Someone opens a chest, or leaves theirs with null. Everyone sees its lid go up with the first and down with the last. */
 function hold(adventure: Adventure, player: number, chest: number | null) {
   const open = lidsOf(adventure), had = open.get(player) ?? null;
@@ -198,15 +199,16 @@ export const storage: Feature = {
   seen: { storage_chest: (adventure, _player, { id, state }) => (isUp(adventure, id) ? { ...state, up: true } : state) },
   left: (adventure, player) => hold(adventure, player.id, null),
   useItem: {
-    storage_chest(adventure, player, { x, z }) {
+    storage_chest(adventure, player, { x, z }, way = 0) {
       const lacks = lacksForRoom(adventure.land, placeFor('storage_chest', x, z));
       if (lacks) { adventure.say(player, onlyInRooms(lacks)); return; }
       const spot = chestSpot(adventure.land, adventure.players.values(), x, z);
       if (!spot) { adventure.say(player, 'There’s no room for a storage chest here.'); return; }
       if (!adventure.take(player, { storage_chest: 1 })) return;
       adventure.clearGround(spot.x, spot.z);
-      adventure.add('storage_chest', spot.x, spot.z);
+      adventure.add('storage_chest', spot.x, spot.z, { turn: way / 2 });
       hasPlaced(adventure, player, 'storage_chest');
+      hasPutChest(adventure, player, spot);
     },
   },
   use: {

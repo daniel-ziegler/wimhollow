@@ -2,12 +2,12 @@
 // into flat colors. What it shares with view/fire.ts is in view/flames.ts. Fire is just as it is in the game. The others keep the puffs, the four colors and the light, and only move and tear in their own way.
 import * as THREE from 'three';
 import { BOX_VERTEX, type FlameBox } from '../view/flame-box';
-import { ADDS, ANY_HEAT, between, Flames, lightFrom, NOISE as COMMON, SCREEN, some, type At, type NewPuff } from '../view/flames';
+import { ADDS, ANY_HEAT, between, Flames, lightFrom, MOST_LIGHT, NOISE as COMMON, SCREEN, some, type At, type NewPuff } from '../view/flames';
 import { ALL, LOOK, type Stuff } from './look';
 import { fewer, small } from '../others';
 
 const MOST = 2600, LIGHTS = 10;
-export const KINDS: Stuff[] = [...ALL, 'shield'];
+export const KINDS: Stuff[] = [...ALL, 'shield', 'pollen'];
 interface Motion { rate: number; life: readonly [number, number]; size: readonly [number, number]; heat: number; rise: number; swirl: number; core: number; /** How fast the noise in it moves. */ pace: number; ember: number }
 /** How puffs of each element behave. The first line is LOOK in view/fire.ts. */
 const MOTION: Record<Stuff, Motion> = {
@@ -19,6 +19,7 @@ const MOTION: Record<Stuff, Motion> = {
   radiance: { rate: 150, life: [0.3, 0.7], size: [0.16, 0.27], heat: 0.34, rise: 4.5, swirl: 1.2, core: 0.3, pace: 0.6, ember: 2.5 },
   life: { rate: 120, life: [0.35, 0.8], size: [0.14, 0.24], heat: 0.34, rise: 3, swirl: 2.4, core: 0.28, pace: 0.6, ember: 2 },
   shield: { rate: 120, life: [0.2, 0.5], size: [0.14, 0.24], heat: 0.34, rise: 2, swirl: 1.5, core: 0.28, pace: 0.8, ember: -5 },
+  pollen: { rate: 120, life: [0.3, 0.65], size: [0.18, 0.3], heat: 0.36, rise: 3.4, swirl: 4.2, core: 0.28, pace: 0.8, ember: -1 },
 };
 
 export const NOISE = /* glsl */`${COMMON}
@@ -37,9 +38,9 @@ void main() { float f = 1. - length(vAt); if (f <= 0.) discard; float n = ns(vAt
   float far = vFar + vLow*(.42 + min(0., vDown)*uUp.y/max(.1, sqrt(1. - uUp.y*uUp.y))); o = vec4(h, h*far, 0., 0.); }`;
 const LIGHT = `${lightFrom(LIGHTS)} light *= uGlow;`;
 /** The light around the flames, on everything, also on what stands in front of them. It only adds, and shadow takes light away. */
-const GLOW_FRAGMENT = `in vec2 vUv; out vec4 o; uniform vec2 uSize; uniform float uGlow; uniform int uKind; uniform vec3 uLight; uniform vec4 uLights[${LIGHTS}];
+const GLOW_FRAGMENT = `in vec2 vUv; out vec4 o; uniform vec2 uSize; uniform float uGlow, uMost; uniform int uKind; uniform vec3 uLight; uniform vec4 uLights[${LIGHTS}];
 void main() { ${LIGHT} o = uKind == 4 ? vec4(uLight*light*.3, light*.62) : vec4(uLight*light, 0.); }`;
-const FLAME_FRAGMENT = /* glsl */`in vec2 vUv; out vec4 o; uniform sampler2D uHeat; uniform vec2 uSize, uPan, uDepth; uniform float uCalm, uTime, uTear, uBands, uGrain, uCore, uSolid, uGlow; uniform int uKind; uniform vec3 uColors[4], uLight; uniform vec4 uLights[${LIGHTS}]; ${NOISE}
+const FLAME_FRAGMENT = /* glsl */`in vec2 vUv; out vec4 o; uniform sampler2D uHeat; uniform vec2 uSize, uPan, uDepth; uniform float uCalm, uTime, uTear, uBands, uGrain, uCore, uSolid, uGlow, uMost; uniform int uKind; uniform vec3 uColors[4], uLight; uniform vec4 uLights[${LIGHTS}]; ${NOISE}
 vec3 smoothFlame(float x) { vec3 c = mix(uColors[0]*.32, uColors[0], smoothstep(.06, .3, x)); c = mix(c, uColors[1], smoothstep(.26, .52, x)); c = mix(c, uColors[2], smoothstep(.5, .85, x)); return mix(c, uColors[3], smoothstep(.85, 1.45, x)); }
 vec3 flatFlame(float x) { const float e = .025; vec3 c = uColors[0]; c = mix(c, uColors[1], smoothstep(.36 - e, .36 + e, x)); c = mix(c, uColors[2], smoothstep(.62 - e, .62 + e, x)); return mix(c, uColors[3], smoothstep(.98 - e, .98 + e, x)); }
 void main() {
@@ -90,7 +91,7 @@ export class Field extends Flames {
     const over = { ...ADDS, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: BOX_VERTEX }, screen = new THREE.PlaneGeometry(2, 2);
     this.mesh = new THREE.Mesh(screen, new THREE.ShaderMaterial({
       ...over, depthTest: true, fragmentShader: `precision highp float; ${FLAME_FRAGMENT}`,
-      uniforms: { uBox: u(this.burning), uHeat: u(null), uSize: u(new THREE.Vector2()), uPan: u(new THREE.Vector2()), uDepth: u(new THREE.Vector2()), uTime: u(0), uTear: u(0), uCalm: u(0), uBands: u(0), uGrain: u(1), uCore: u(1), uSolid: u(1), uGlow: u(1), uKind: u(0), uLight: u(new THREE.Vector3()), uColors: u(Array.from({ length: 4 }, () => new THREE.Vector3())), uLights: u(Array.from({ length: LIGHTS }, () => new THREE.Vector4())) },
+      uniforms: { uBox: u(this.burning), uHeat: u(null), uSize: u(new THREE.Vector2()), uPan: u(new THREE.Vector2()), uDepth: u(new THREE.Vector2()), uTime: u(0), uTear: u(0), uCalm: u(0), uBands: u(0), uGrain: u(1), uCore: u(1), uSolid: u(1), uGlow: u(1), uMost: MOST_LIGHT, uKind: u(0), uLight: u(new THREE.Vector3()), uColors: u(Array.from({ length: 4 }, () => new THREE.Vector3())), uLights: u(Array.from({ length: LIGHTS }, () => new THREE.Vector4())) },
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 10; this.mesh.visible = false;
     const light = new THREE.Mesh(screen, new THREE.ShaderMaterial({ ...over, fragmentShader: `precision highp float; ${GLOW_FRAGMENT}`, uniforms: { ...this.mesh.material.uniforms, uBox: u(this.lit) } }));

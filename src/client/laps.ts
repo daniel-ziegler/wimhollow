@@ -4,7 +4,7 @@ import type { SlowPicture } from '../rules/speeds';
 
 /** Shorter parts say nothing, in milliseconds. */
 const LEAST_MS = 2, MOST = 4;
-const spent = new Map<string, number>();
+const spent = new Map<string, { ms: number }>();
 let at = 0;
 /** The longest parts of the picture before this one, and of everything that came in after it. */
 export let before: SlowPicture['parts'] = [];
@@ -12,9 +12,11 @@ export let before: SlowPicture['parts'] = [];
 /** Call where something begins that the last `lap` doesn't lead up to. */
 export function startLap() { at = performance.now(); }
 /** Call where a part ends, which began at the last call of either. */
-export function lap(part: string) { const now = performance.now(); spent.set(part, (spent.get(part) ?? 0) + now - at); at = now; }
+export function lap(part: string) { const now = performance.now(), known = spent.get(part); if (known) known.ms += now - at; else spent.set(part, { ms: now - at }); at = now; }
 /** Call first in each picture. */
 export function nextPicture() {
-  before = [...spent].filter(([, ms]) => ms >= LEAST_MS).sort((a, b) => b[1] - a[1]).slice(0, MOST).map(([part, ms]) => [part, Math.round(ms)]);
-  spent.clear(); startLap();
+  const long: [string, number][] = [];
+  for (const [part, one] of spent) { if (one.ms >= LEAST_MS) long.push([part, one.ms]); one.ms = 0; }
+  before = long.sort((a, b) => b[1] - a[1]).slice(0, MOST).map(([part, ms]) => [part, Math.round(ms)]);
+  startLap();
 }

@@ -61,6 +61,8 @@ function head(s: number): { skin: Shape; hair: Shape[] } {
 }
 
 // ---- His body ----
+/** The finger that he points with, straight out of his right fist along +z. */
+const finger = (light: boolean): Shape => { const skin = light ? 0xffdf7e : TAN, all = tube([[-0.07, 0.118, 0.03], [-0.062, 0.122, 0.19], [-0.05, 0.124, 0.36]], t => 0.056 - 0.012 * t, skin, 14, 14); return light ? all : even(all, 0.3); };
 /** A closed fist around something along +y, with his arm behind it, toward -z. q: 1 for his left hand, -1 for his right one. */
 function fist(q: number, light: boolean): Shape {
   const skin = light ? 0xffdf7e : TAN, f = (s: Shape) => (light ? s : even(s, 0.3)), out: Shape[] = [];
@@ -179,13 +181,19 @@ export const fallenShape = () => put(arrow(), [0, 2, 0], [Math.PI / 2, 0, 0]);
 /** One of his spears that flies over the ground, along +z. */
 export const thrownShape = () => put(raySpear(), [0, 0, 0], [Math.PI / 2, 0, 0]);
 
-const make = () => {
-  const heads = [1, 2, 3].map(head);
-  return {
-    face: heads[0]!.skin, hair: heads.map(h => h.hair), chest: join([...chest(false), strap()]), chestLight: join([...chest(true), bare(blob([0, 0.36, 0.12], [0.28, 0.2, 0.17], RAY2))]), cracks: cracks(), girdle: girdle(), kilt: kilt(), tail: tail(), plates: [-1, 1].map(plate),
-    fists: [-1, 1].map(q => [fist(q, false), fist(q, true)] as const), upper: [upper(false), upper(true)], fore: [fore(false), fore(true)], thigh: [thigh(false), thigh(true)], shin: [shin(false), shin(true)], foot: [foot(false), foot(true)],
-    hammer: greatHammer(HAMMER), sword: raySword(2.5), spear: raySpear(), bow: put(rayBow(), [0, 0, 0], [0, -Math.PI / 2, 0]), shield: rayShield(), string: string(), arrow: arrow(),
-  };
+const PARTS = {
+  heads: () => [1, 2, 3].map(head),
+  body: () => ({ chest: join([...chest(false), strap()]), chestLight: join([...chest(true), bare(blob([0, 0.36, 0.12], [0.28, 0.2, 0.17], RAY2))]), cracks: cracks(), girdle: girdle(), kilt: kilt(), tail: tail(), plates: [-1, 1].map(plate) }),
+  limbs: () => ({
+    finger: [finger(false), finger(true)] as const, fists: [-1, 1].map(q => [fist(q, false), fist(q, true)] as const), upper: [upper(false), upper(true)], fore: [fore(false), fore(true)], thigh: [thigh(false), thigh(true)], shin: [shin(false), shin(true)], foot: [foot(false), foot(true)],
+  }),
+  weapons: () => ({ hammer: greatHammer(HAMMER), sword: raySword(2.5), spear: raySpear(), bow: put(rayBow(), [0, 0, 0], [0, -Math.PI / 2, 0]), shield: rayShield(), string: string(), arrow: arrow() }),
 };
+type Parts = { [K in keyof typeof PARTS]: ReturnType<(typeof PARTS)[K]> };
+const parts: Partial<Parts> = {};
+const partOf = <K extends keyof Parts>(key: K): Parts[K] => (parts[key] ??= PARTS[key]() as Parts[K])!;
+/** Each makes a part of him ahead. */
+export const HIS_PARTS = (Object.keys(PARTS) as (keyof Parts)[]).map(key => () => { partOf(key); });
+const make = () => { const heads = partOf('heads'); return { face: heads[0]!.skin, hair: heads.map(h => h.hair), ...partOf('body'), ...partOf('limbs'), ...partOf('weapons') }; };
 let made: ReturnType<typeof make> | null = null;
 export const shapesOfHim = () => made ??= make();

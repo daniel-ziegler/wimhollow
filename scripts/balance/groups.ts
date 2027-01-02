@@ -6,6 +6,7 @@ import { CAMPS, campSize, crewFor, evenOut } from '../../src/rules/features/camp
 import { IMP_KIND_IDS, type ImpKind } from '../../src/rules/features/kinds';
 import { dangerAt, ranksAt, SPREAD } from '../../src/rules/features/tier-spread';
 import { TIER_IDS } from '../../src/rules/features/kinds/ranks';
+import { MOST_FOR } from '../../src/rules/features/kinds/for-few';
 import { fight, GEAR, mean, random } from './camp-fight';
 
 // LASTS=off fights them without the health of kinds/lasting.ts, to compare.
@@ -23,13 +24,13 @@ if (process.env.EACH) for (const [level, gear] of STEPS.slice(1)) for (const kin
   console.log(`level ${level} ${kind.padEnd(10)} ${row.join('   ')}   x${lasts}`);
 } else for (const [level, gear] of STEPS) {
   const { pieces, late } = GEAR[gear]!, danger = dangerAt(SPREAD.near + (SPREAD.far - SPREAD.near) * (level - 1) / 6, late);
-  for (const [people, [name, extra, up, health = 0]] of [[1, WAYS[0]!], ...[3, 4].flatMap(p => WAYS.map(w => [p, w] as const))] as [number, (typeof WAYS)[number]][]) {
+  for (const [people, [name, extra, up, health = 0]] of [[1, WAYS[0]!], [2, WAYS[0]!], ...[3, 4].flatMap(p => WAYS.map(w => [p, w] as const))] as [number, (typeof WAYS)[number]][]) {
     const met: number[] = [], all = KINDS.flatMap((kind, k) => Array.from({ length: +times }, (_, n) => {
       // The same camp for everyone, so that only the people and the extra ones differ.
-      const luck = random(level * 1009 + k * 97 + n * 31 + 5), crew = crewFor({ kind, inHollow: false }, CAMPS.from, 99, () => luck() * CAMPS.share) ?? [kind], many = campSize(danger, luck), ranks = evenOut(crew[0]!, ranksAt(danger, many, luck));
+      const luck = random(level * 1009 + k * 97 + n * 31 + 5), crew = crewFor({ kind, inHollow: false }, CAMPS.from, 99, () => luck() * CAMPS.share) ?? [kind], many = campSize(danger, luck), rolled = ranksAt(danger, people === 1 ? Math.min(MOST_FOR.home, many) : many, luck), ranks = people === 1 ? rolled : evenOut(crew[0]!, rolled);
       const add = Math.round(extra * (people - 1)), then = add ? ranksAt(danger, add + 1, luck).slice(1) : [];
       met.push(...ranks);
-      return fight([...ranks, ...then].map((rank, i) => ({ kind: crew[i % crew.length]!, rank: rank + up, lasts: (lasting ? lastsAt(crew[i % crew.length]!, danger, rank) : 1) * (1 + health * (people - 1) * (LASTING.share[crew[i % crew.length]!] ?? 1)) })), people, pieces, n + 1, +skill);
+      return fight([...ranks, ...then].map((rank, i) => ({ kind: crew[i % crew.length]!, rank: rank + up, lasts: (lasting ? lastsAt(crew[i % crew.length]!, danger, rank) : 1) * (1 + health * (people - 1) * (LASTING.share[crew[i % crew.length]!] ?? 1)) })), people, pieces, n + 1, +skill, 'home');
     }));
     const who = new Map<string, number>(); if (people === 1) for (const r of met) who.set(TIER_IDS[Math.min(5, r)]!, (who.get(TIER_IDS[Math.min(5, r)]!) ?? 0) + 1);
     console.log(`level ${level} ${gear.padEnd(8)} ${people} people, ${name.padEnd(18)} ${mean(all.map(r => r.seconds)).toFixed(1).padStart(5)} s   health lost each ${(mean(all.map(r => r.hurt)) * 100).toFixed(0).padStart(4)}%   ${[...who].map(([t, n]) => `${t} ${Math.round(n / met.length * 100)}%`).join(' ')}`);

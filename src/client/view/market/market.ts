@@ -93,7 +93,7 @@ void main() {
     light += vec3(.32, .62, 1.)*step(0., ring)*exp(-ring*2.6)*.5;
   }
   vec3 day = c;
-  if (uDark > 0.) c = screen(inLight(mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.0405, c)), lightOn(vWorld + uFrom*near)));
+  if (uDark > 0.) c = screen(inLight(mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.0405, c)), lightOnLand(vWorld + uFrom*near)));
   c = mix(c, day, bright) + light;
   o = vec4(c, 1.); gl_FragDepth = clamp((vDepth.x + near*vDepth.y)*.5 + .5, 0., 1.); }`, { uColor: { value: null }, uDepth: { value: null }, uInside: { value: null }, uInsideDepth: { value: null }, uBehind: { value: null }, uBehindDepth: { value: null }, uAfter: { value: null }, uAfterDepth: { value: null }, uMends: { value: 0 }, uMend: MEND.uMend, uCuts: { value: 0 }, uOpenings: { value: this.holes }, uFrom: { value: LOOK_FROM } }, { stencilWrite: false });
     const mesh = new THREE.Mesh(shape, paint);

@@ -1,6 +1,7 @@
 // The cook in the Mushroom Hollow: a mushroom whose hat is the lid of its pot. Its shape, made piece by piece so that no picture waits for it, and how it moves.
 // rules/features/cook.ts says what it does, and features/cook.ts here draws its fire, its steam and the smell of its soup.
 import * as THREE from 'three';
+import { known } from './settle';
 import { ball, eye, MARK, onEgg, piece, spot } from './face';
 import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from './ink';
 import { CLOTHS as C, egg, FLAT, merged, place, rope, SIDES, skin, tint } from './luggage';
@@ -58,7 +59,7 @@ export const sample = () => meshes(join([place(ball(4, 3), STALK)]));
 /** So long its hat is up when a mix turns out right or wrong, in milliseconds. */
 const CHEERS = 2600, SHAKES = 900;
 export class MushroomCook {
-  readonly group = new THREE.Group();
+  readonly group = known(new THREE.Group(), 'Mushroom cook');
   private readonly making = parts(); private readonly made: Record<Tag, THREE.BufferGeometry[]> = { body: [], hat: [], arm: [], still: [] };
   private readonly at = {} as Record<Tag, THREE.Group>;
   whole = false;

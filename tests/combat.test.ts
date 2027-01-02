@@ -151,7 +151,8 @@ describe('health', () => {
     const person = game.people.get(ada.id)!; let heard = m.all(ben).length, sees = false;
     const run = (ms: number, walks = false) => m.run(ms, () => {
       const news = m.all(ben); for (const n of news.slice(heard)) fight.receive(n, m.now); heard = news.length;
-      person.walking = walks; sees = isLying(fight, person, m.now);
+      // A friend falls where their walk ends, which is shown a moment after the news. Each picture looks whether it is time.
+      fight.frame(m.now, 50); person.walking = walks; sees = isLying(fight, person, m.now);
     });
     hurtPlayer(m.adventure, ada, 1000, 0); run(2000);
     return { m, ada, run, lies: () => sees };

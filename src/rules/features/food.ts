@@ -2,7 +2,7 @@
 // Letting go, a swing, a dash, the shield, another button, a net or losing the last heart ends it, and then the food isn't used up. An ordinary hit doesn't.
 // Buffs are saved, because the world starts anew whenever the game changes. Health that comes back isn't: one food does that at a time, and another kind takes its place.
 import type { Adventure, Note } from '../adventure';
-import { afterEating, afterShare, buffsNow, CALM_HEALS, canEat, EATS, foodWith, isBuffId, isEdible, isFood, isNight, isShared, NIGHT_CRITS, SHARES, type BuffId, type Buffs, type Eaten, type FoodId, type Healing } from '../food';
+import { afterEating, afterShare, buffsNow, CALM_HEALS, canEat, EATS, foodWith, isBuffId, isEdible, isFood, isNight, isShared, NIGHT_CRITS, SAVES_AGAIN, SHARES, type BuffId, type Buffs, type Eaten, type FoodId, type Healing } from '../food';
 import { itemInfo } from '../items';
 import { far } from '../numbers';
 import { isSeason, isTrick, SPICE, spicesIn, type Season } from '../spices';
@@ -58,9 +58,14 @@ const bitesIn = (adventure: Adventure) => bites.get(adventure) ?? bites.set(adve
 /** Their last steps arrive a little late, so they are held back only after so many milliseconds. SPARE: rounding. */
 const LATE = 400, SPARE = 0.02;
 setStops((adventure, player) => { const mine = bitesIn(adventure).get(player); if (mine) { bitesIn(adventure).delete(player); player.stride = 1; tell(adventure, player, { stops: true, nth: mine.nth }); } });
-const mayEat = (adventure: Adventure, player: Player, food: FoodId): boolean => { const { eaten, healing } = fedIn(adventure, player); return !isDown(adventure, player) && canEat(eaten, healing?.food ?? null, food, adventure.now, spiceOn(adventure, player, food) ?? undefined) && !!adventure.bag(player)[food]; };
+/** After a stew has kept someone on their feet, no other one helps them for SAVES_AGAIN, so that a batch of them is no row of lives. Returns how long that still is, in milliseconds, or 0 for other food. */
+const savedNote = (adventure: Adventure, player: Player) => `food-saved:${adventure.key(player)}`;
+const restsFor = (adventure: Adventure, player: Player, food: FoodId) => (foodWith(food).does?.saves ? Math.max(0, (Number(adventure.recall(savedNote(adventure, player))) || 0) - adventure.now) : 0);
+const mayEat = (adventure: Adventure, player: Player, food: FoodId): boolean => { const { eaten, healing } = fedIn(adventure, player); return !isDown(adventure, player) && !restsFor(adventure, player, food) && canEat(eaten, healing?.food ?? null, food, adventure.now, spiceOn(adventure, player, food) ?? undefined) && !!adventure.bag(player)[food]; };
 function bite(adventure: Adventure, player: Player, food: FoodId, nth: number) {
   stopEating(adventure, player);
+  const rests = Math.ceil(restsFor(adventure, player, food) / 60_000);
+  if (rests) adventure.say(player, `A stew has just saved you. The next one helps in ${rests} ${rests === 1 ? 'minute' : 'minutes'}.`);
   if (!mayEat(adventure, player, food)) { tell(adventure, player, { stops: true, nth }); return; }
   bitesIn(adventure).set(player, { food, nth, since: adventure.now, free: freeAt(adventure, player) });
   tell(adventure, player, { bites: food, nth });
@@ -128,7 +133,10 @@ function useUp(adventure: Adventure, player: Player, buff: BuffId) {
 
 SAVES.push((adventure, player) => {
   const { saves = 0 } = fedOf(player);
-  if (saves) { useUp(adventure, player, 'saves'); tell(adventure, player, { saved: true }); }
+  if (saves) {
+    if (fedIn(adventure, player).eaten.some(e => e.does.saves)) adventure.remember(savedNote(adventure, player), adventure.now + SAVES_AGAIN);
+    useUp(adventure, player, 'saves'); tell(adventure, player, { saved: true });
+  }
   return saves;
 });
 

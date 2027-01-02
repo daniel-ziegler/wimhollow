@@ -45,23 +45,17 @@ export function* carved(lines: readonly { strokes: readonly Stroke[]; up: number
     dig(Math.min(ax, bx) - room, Math.min(ay, by) - room, Math.max(ax, bx) + room, Math.max(ay, by) + room, (i, j) => {
       const t = Math.max(0, Math.min(1, ((i - ax) * ex + (j - ay) * ey) / long)), half = from + (to - from) * t, d = half - Math.hypot(i - ax - ex * t, j - ay - ey * t);
       // Flakes add at most this much, so nothing deeper comes of it.
-      return d + 0.32 * unit <= deep[j * wide + i]! ? 0 : d + flaked(i, j) * 0.3 * unit * Math.min(1, half / unit * 2.4);
+      return d + 0.12 * unit <= deep[j * wide + i]! ? 0 : d + flaked(i, j) * 0.09 * unit * Math.min(1, half / unit * 2.4);
     });
   };
-  for (const { strokes, up } of lines) for (const { points, wide: half, dot, salt, chip } of strokes) {
-    const at = points.map(([x, y]): Flat => [(x - left) * sharp, (y + up - bottom) * sharp]), reach = half * sharp;
-    if (dot) { groove(at[0]!, at[1]!, reach, reach * 0.85); continue; }
-    const far = [0];
-    at.slice(1).forEach(([x, y], i) => far.push(far[i]! + Math.hypot(x - at[i]![0], y - at[i]![1])));
-    const long = far.at(-1)!, steps = Math.max(2, Math.round(long / unit * 2));
-    const along = (d: number): Flat => { let i = 0; while (i < at.length - 2 && far[i + 1]! < d) i++; const [x, y] = at[i]!, [p, q] = at[i + 1]!, t = (d - far[i]!) / (far[i + 1]! - far[i]! || 1); return [x + (p - x) * t, y + (q - y) * t]; };
-    // The blade goes in and comes out in a point, and here and there the stone has worn.
-    const thick = (d: number) => reach * (0.86 + 0.3 * noise(d / unit / 1.9, 0, salt)) * (1 - 0.45 * Math.max(0, noise(d / unit / 2.6, 7, salt) - 0.72) / 0.28) * Math.min(1, 0.28 + Math.min(d, long - d) / unit * 0.55);
+  for (const { strokes, up } of lines) for (const { points, wide: half, dot, salt } of strokes) {
+    const [from, to] = points.map(([x, y]): Flat => [(x - left) * sharp, (y + up - bottom) * sharp]) as [Flat, Flat], reach = half * sharp;
+    if (dot) { groove(from, to, reach, reach * 0.85); continue; }
+    const long = Math.hypot(to[0] - from[0], to[1] - from[1]), steps = Math.max(2, Math.round(long / unit * 2));
+    const along = (d: number): Flat => [from[0] + (to[0] - from[0]) * d / long, from[1] + (to[1] - from[1]) * d / long];
+    // The blade goes in and comes out a little narrower.
+    const thick = (d: number) => reach * (0.93 + 0.14 * noise(d / unit / 2.4, 0, salt)) * Math.min(1, 0.7 + Math.min(d, long - d) / unit * 0.5);
     for (let k = 0; k < steps; k++) groove(along(long * k / steps), along(long * (k + 1) / steps), thick(long * k / steps), thick(long * (k + 1) / steps));
-    if (chip) {
-      const d = chip.along * long, [px, py] = along(d), out = thick(d) * 1.05, x = px + Math.cos(chip.side) * out, y = py + Math.sin(chip.side) * out, r = chip.wide * sharp, n = chip.rim.length;
-      dig(x - r * 1.4, y - r * 1.4, x + r * 1.4, y + r * 1.4, (i, j) => { const a = ((Math.atan2(j - y, i - x) - chip.turn) / 6.2832 + 2) % 1 * n, k = Math.floor(a), rim = chip.rim[k]! + (chip.rim[(k + 1) % n]! - chip.rim[k]!) * (a - k); return (r * rim - Math.hypot(i - x, j - y)) * 0.42; });
-    }
     yield;
   }
   const picture = new Uint8Array(wide * tall * 4), near = Math.max(1, Math.round(unit * 0.12));
@@ -81,6 +75,10 @@ export function* carved(lines: readonly { strokes: readonly Stroke[]; up: number
     }
     if (j % 48 === 0) yield;
   }
+  return cutPicture(picture, wide, tall);
+}
+/** The picture of the cut letters as the tablet wears it. */
+export function cutPicture(picture: Uint8Array<ArrayBuffer>, wide: number, tall: number): THREE.DataTexture {
   const texture = new THREE.DataTexture(picture, wide, tall);
   texture.colorSpace = THREE.SRGBColorSpace; texture.magFilter = THREE.LinearFilter; texture.minFilter = THREE.LinearMipmapLinearFilter; texture.generateMipmaps = true; texture.anisotropy = 4; texture.needsUpdate = true;
   return texture;

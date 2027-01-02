@@ -64,6 +64,7 @@ it('can’t shine on a boss or the first imps, who always come back', () => {
 it('is taught by Ondalo once, for its price and only up close', () => {
   const { adventure, ada, at } = world(), spot = traderSpot(map)!, learn = () => adventure.receive(ada, { t: 'ask', feature: 'trader', ask: { learn: 'spirit_lamp' } }), price = LESSONS.spirit_lamp;
   adventure.give(ada, { glow_gem: price.glow_gem * 2, glowcap: price.glowcap * 2 });
+  adventure.remember(`canoe:rode:${adventure.key(ada)}`, true);
   learn(); expect(adventure.hasLearned(ada, 'spirit_lamp')).toBe(false);
   at(spot.x + 2, spot.z); learn(); learn();
   expect(adventure.hasLearned(ada, 'spirit_lamp')).toBe(true); expect(adventure.bag(ada)).toMatchObject(price);

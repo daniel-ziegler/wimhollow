@@ -4,9 +4,11 @@ import type { Game } from '../../game';
 import { showTrader, traderIn } from '../../trader';
 import { footingAt } from '../forest/soil';
 import { GLASS_AT, Ondalo, sample } from '../ondalo';
-import { LAMPLIGHT, type Lamp } from '../sky';
+import type { Lamp } from '../sky';
 import type { FeatureView, Near, Scene } from './scene';
 
+/** The light of Ondalo's sea glass: mint, but so pale that the red robe is still red at night. */
+const SEAFOAM = [0.84, 1.06, 0.84] as const;
 /** How close someone is when its shape begins to be made, in tiles, and for how many milliseconds of each picture. A canoe takes four seconds from there. */
 const COMES = 60, MAKES_MS = 4;
 /** It looks down the screen. */
@@ -30,7 +32,7 @@ class TraderScene implements Scene {
     group.position.set(at.x, footingAt(this.game.land.map, at.x, at.z), at.z);
     figure.frame(now);
     const c = Math.cos(FACING), s = Math.sin(FACING);
-    this.lamps = [{ x: at.x + GLASS_AT.x * c + GLASS_AT.z * s, y: 1.2, z: at.z + GLASS_AT.z * c - GLASS_AT.x * s, wide: 3, color: LAMPLIGHT.mint }];
+    this.lamps = [{ x: at.x + GLASS_AT.x * c + GLASS_AT.z * s, y: 1.2, z: at.z + GLASS_AT.z * c - GLASS_AT.x * s, wide: 3, color: SEAFOAM }];
   }
 }
 

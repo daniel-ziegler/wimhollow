@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { smallRuinsOn } from '../../../rules/small-ruins';
 import type { Game } from '../../game';
 import { heap } from '../small-ruins/earth';
-import { DRAWINGS, Ruin } from '../small-ruins/ruin';
+import { DRAWINGS, FLOWS, Ruin } from '../small-ruins/ruin';
 import type { FeatureView, Near, Scene } from './scene';
 
 /** Tiles past the edge of the picture where one is made, and from where on it is given back. */
@@ -24,7 +24,8 @@ function live(game: Game): Scene {
   };
   return {
     group, earth, grounded: true,
-    frame(_now, elapsedMs, near) {
+    frame(now, elapsedMs, near) {
+      FLOWS.value = now / 1000 % 3600;
       const ruins = smallRuinsOn(game.land.map);
       group.visible = ruins.length > 0;
       let changed = false;

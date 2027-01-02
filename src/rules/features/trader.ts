@@ -10,6 +10,7 @@ import { hasPacks } from '../packs-trial';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
+import { isTraderOpen } from './meet-trader';
 
 /** What it has, and what it wants for the first of each, the second and so on. Nobody gets more of one than it has prices.
  * It rubs beeswax into its pack against the rain, and bell petals look like the flower that it woke up in. Those come from Bellstilts, so they are only in the later prices. */
@@ -43,16 +44,25 @@ export const priceOf = (ware: Ware, bag: Readonly<Items>): Items | null => (WARE
 const NEAR = 6;
 /** Where it stands, measured from where people step out of a canoe: to their left on the screen, clear of the canoes that lie there. */
 const ASIDE = { x: -3.1, z: 3 } as const;
+/** How far from the sea it stands at least, in tiles, so that no wave runs over its feet. */
+const DRY = 2.2;
 /** Null on lands whose river doesn't end at a beach. */
 export function traderSpot({ wild }: Pick<WorldMap, 'wild'>): Spot | null {
-  const out = wild?.river?.ride?.out;
-  return out ? { x: out[0] + ASIDE.x, z: out[1] + ASIDE.z } : null;
+  const out = wild?.river?.ride?.out, sea = wild?.coast;
+  if (!out) return null;
+  const at = { x: out[0] + ASIDE.x, z: out[1] + ASIDE.z };
+  // The sand isn't as wide on every land: where the sea reaches that place, it stands further up the beach.
+  for (let i = 0; sea && i < 24 && sea.land(at.x, at.z) < DRY; i++) {
+    const dx = sea.land(at.x + 0.5, at.z) - sea.land(at.x - 0.5, at.z), dz = sea.land(at.x, at.z + 0.5) - sea.land(at.x, at.z - 0.5), steep = Math.hypot(dx, dz) || 1;
+    at.x += dx / steep * 0.25; at.z += dz / steep * 0.25;
+  }
+  return at;
 }
 
-/** Whether this person is close enough to trade. */
+/** Whether this person is close enough to trade, and Ondalo talks to them yet. */
 export function besideTrader(adventure: Adventure, player: Player): boolean {
   const [stands] = adventure.thingsOf('trader');
-  return stands !== undefined && Math.hypot(stands.x - player.x, stands.z - player.z) <= NEAR;
+  return stands !== undefined && Math.hypot(stands.x - player.x, stands.z - player.z) <= NEAR && isTraderOpen(adventure, player);
 }
 /** `has`: how many of it they had when they asked, so that asking twice never pays twice. */
 function trade(adventure: Adventure, player: Player, ware: Ware, has: unknown) {

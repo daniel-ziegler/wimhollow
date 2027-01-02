@@ -9,6 +9,7 @@ import { onlyOf } from '../one-attack';
 import { GUARD } from './alike';
 import { BOSS, Boss, steps } from './boss';
 import { ahead, isIn, wayTo, type Mark, type Spot } from './marks';
+import { isReadyFor, Roaming } from './roams';
 
 export type KnightWeapon = 'sword' | 'spear' | 'bow' | 'hammer' | 'shield';
 /** What he does with each weapon: at his target, to move, and to everybody. */
@@ -18,10 +19,12 @@ const WEAPONS = Object.keys(MOVES) as KnightWeapon[];
 /** Everything to tune about his fight, in seconds and tiles. What has three numbers is for his three stages. */
 export const WATCH = {
   health: 3500, radius: 0.75, body: 0.5, stagger: 930,
-  /** He walks slowly. Only his moves are fast. `far`: from this far away he hurries. */
-  walks: { speed: 2.9, far: 8, hurries: 4.6, rests: 0.3, /** With the hammer, which he drags behind him. */ drags: 0.85 },
+  /** He walks slowly up to whoever is close. From `far` away he runs, faster than people do. */
+  walks: { speed: 2.9, far: 5.5, hurries: 5.6, rests: 0.3, /** With the hammer, which he drags behind him. */ drags: 0.85 },
   /** From the end of one big attack to the next, and from one sudden move to the next. In between he hits whoever he is after. first: how long after he got up. */
-  big: { first: 7, every: [7.5, 6.5, 5.5] }, moves: { first: 3.5, every: [7.5, 6.5, 5.5] },
+  big: { first: 7, every: [7.5, 6.5, 5.5] }, moves: { first: 3.5, every: [6.5, 5.6, 4.8] },
+  /** Between all that he jumps without hurting anybody: up to whoever is `near` or further beyond his reach, at most once in `again` seconds, and after a round of blows this often (chance) to another side of them. So the tank has to turn him again. */
+  pounces: { near: 1.5, again: 4, chance: 0.5, around: [0.9, 1.7], crouch: 0.2, flies: 0.44, most: 8, ends: 0.12 },
   /** A new weapon after each big attack this often, and always after the second. lasts: how long he takes to draw it out of the light. */
   draws: { chance: 0.7, lasts: 0.95 },
   /** How much more his hits at whoever he is after hurt than their numbers say. The tank and the healer have to hold that out. */
@@ -34,7 +37,7 @@ export const WATCH = {
   back: { lies: 1.7, whole: 4.4, turns: 0.7, rises: 1.7 },
 
   /** The hammer at his target: from the right, from the left, and then straight down, which tears the ground open far behind them. still: for how long before each he no longer turns. */
-  pounds: { lands: [1.15, 2.4, 4], still: 0.12, steps: [1.3, 1.3, 1.5], /** How far each of the first two pulls him along behind it, and for how long. */ pulls: 0.9, pulled: 0.32, radius: [4.8, 4.8, 7.5], arc: [1.2, 1.2, 0.36], hurts: [54, 54, 80], ends: 0.95 },
+  pounds: { lands: [1.15, 2.4, 4], still: 0.12, steps: [1.3, 1.3, 2], /** How far each of the first two pulls him along behind it, and for how long. */ pulls: 0.9, pulled: 0.32, radius: [4.8, 4.8, 7.5], arc: [1.2, 1.2, 0.36], hurts: [54, 54, 80], ends: 0.95 },
   /** He jumps onto somebody, hammer first. `times` in a row. */
   bounds: { crouch: 0.45, flies: 0.75, every: 1.55, times: [1, 2, 3], radius: 3.4, hurts: 40, ends: 0.7 },
   /** Away from him as fast as you can, and then the ground breaks in lines, first here and then between them: step from one side to the other. */
@@ -50,7 +53,7 @@ export const WATCH = {
   rains: { first: 1.9, every: 0.62, shows: 1.05, times: [5, 6, 8], radius: 1.9, more: 3, around: 6, hurts: 27, ends: 0.8 },
 
   /** The sword at his target: three quick cuts in front of him, and then once all the way around, which is for everybody who stands close. */
-  slices: { lands: [0.75, 1.4, 2.05, 3.25], still: 0.1, steps: [1, 1, 1.2], radius: 4.6, arc: 1.1, spin: 4.5, hurts: [30, 30, 35, 55], ends: 0.65 },
+  slices: { lands: [0.75, 1.4, 2.05, 3.25], still: 0.1, steps: [1, 1, 2.2], radius: 4.6, arc: 1.1, spin: 4.5, hurts: [30, 30, 35, 55], ends: 0.65 },
   /** One long dash after another, straight through somebody and everybody behind them. */
   dashes: { aims: 0.8, runs: 0.2, every: 1.15, times: [1, 2, 3], long: 10, wide: 0.95, hurts: 38, ends: 0.6 },
   /** The blade goes around him like the hand of a clock. Step through behind it: from his second stage on it stops after a round and comes back, and in the third there are two hands, across from each other. shows: how long each hour shows before. */
@@ -82,9 +85,15 @@ export class Knightshift extends Boss {
   readonly alone = WATCH.health; readonly radius = WATCH.radius; readonly body = WATCH.body;
   protected override readonly pace = 1; protected override readonly bar = WATCH.stagger;
   protected override get lies() { return GUARD.stunned; }
-  /** Nothing wakes him yet but the lab. */
+  /** Whoever is ready for him wakes him by coming near. */
   protected readonly key = null;
-  protected lockedFor() { return 'He doesn’t look up.'; }
+  protected override canWake(p: Player) { return isReadyFor(this.adventure, p); }
+  protected lockedFor(p: Player) { return `“${this.roams.sentTo(p)}”`; }
+  /** Before a fight he is out in the world. */
+  private readonly roams = new Roaming(this.adventure, this, this.home);
+  protected override strolls() { return this.roams.tick(this.people); }
+  protected override get abroad() { return this.act === 'home' && this.roams.out; }
+  protected override get busy() { return this.roams.news !== null; }
   protected readonly gift = null;
   protected override readonly late = 'knightshift';
   protected override readonly xp = LATE_XP.knightshift;
@@ -99,9 +108,11 @@ export class Knightshift extends Boss {
   protected override firmFor(here: readonly Player[]) { return WATCH.few[Math.min(4, Math.max(1, here.length)) - 1]!; }
   /** He goes after people in his own way, see `stalks`. */
   protected override get chases() { return false; }
-  protected override get light() { return this.flight !== null; }
+  protected override get light() { return this.flight !== null || this.abroad; }
   private of<T>(all: readonly T[]) { return all[this.stage - 1]!; }
 
+  /** In the lab he can be called while he is out. */
+  override rouse() { if (this.abroad) this.roams.return(0); super.rouse(); }
   protected override wakes() {
     warnEarly(this.adventure, this.here.filter(p => far(p, this) < BOSS.sees), this.name);
     this.stage = stageNow(SHIFT.from); this.weapon = this.other(null); this.begins('rises');
@@ -121,7 +132,9 @@ export class Knightshift extends Boss {
   protected override done() {
     const { big, moves } = WATCH;
     if (this.act === MOVES[this.weapon].big) { this.bigAt = this.step + steps(this.of(big.every)); this.moveAt = this.step + steps(moves.first); }
-    if (onlyOf(this.adventure, this.kind)) super.done(2); else this.begin('stalks');
+    if (onlyOf(this.adventure, this.kind)) super.done(2);
+    else if (this.act === MOVES[this.weapon].hits && this.weapon !== 'bow' && !this.swaps && this.target && this.adventure.random() < WATCH.pounces.chance) { this.around = this.adventure.random() < 0.5 ? -1 : 1; this.begin('pounces'); }
+    else this.begin('stalks');
   }
 
   protected override begins(act: string) {
@@ -157,10 +170,13 @@ export class Knightshift extends Boss {
     if (this.step >= this.bigAt) { this.begin(big); return; }
     if (this.step >= this.moveAt) { this.begin(moves); return; }
     if (away < reach) { this.begin(hits); return; }
+    if (this.weapon !== 'bow' && away > reach + WATCH.pounces.near && this.isReady('pounces')) { this.around = 0; this.begin('pounces'); return; }
     this.go(this.toward(who), (away > walks.far ? walks.hurries : walks.speed) * (this.weapon === 'hammer' ? walks.drags : 1));
   }
-  /** Steps along with a blow, and never through anybody. */
-  private stepIn(left: number, long: number) { if (left > 0.04 && left < 0.24 && this.target && far(this, this.target) > 1.7) this.go(this.facing, long / 0.2); }
+  /** Which way around somebody he jumps, or 0 for straight up to them. */
+  private around = 0;
+  /** Lunges along with a blow, and never through anybody. In his windup he stands still. */
+  private stepIn(left: number, long: number) { if (left > 0.04 && left < 0.17 && this.target && far(this, this.target) > 1.7) this.go(this.facing, long / 0.15); }
 
   // ---- The hammer ----
   private pound(n: number) {
@@ -270,7 +286,7 @@ export class Knightshift extends Boss {
   protected override get untouched() { return this.act === 'kneels' || this.act === 'rises'; }
 
   protected run(now: number) {
-    const { back, draws, pounds, bounds, quakes, shots, hops, vaults, rains, slices, dashes, clock, thrusts, leaps, rows, bashes, charges, closes } = WATCH;
+    const { back, draws, pounces, pounds, bounds, quakes, shots, hops, vaults, rains, slices, dashes, clock, thrusts, leaps, rows, bashes, charges, closes } = WATCH;
     const { act } = this;
     switch (act) {
       case 'stalks': this.stalks(now); break;
@@ -287,6 +303,17 @@ export class Knightshift extends Boss {
         const past = next > 0 ? now - pounds.lands[next - 1]! : -1;
         if (past > 0 && past < pounds.pulled && this.target && far(this, this.target) > 1.7) this.go(this.facing, pounds.pulls / pounds.pulled);
         if (now >= pounds.lands[2] + pounds.ends) this.done();
+        break;
+      }
+      case 'pounces': {
+        const { around, crouch, flies, most, ends, again } = pounces, { target } = this;
+        this.look(0.3);
+        if (target && this.at(crouch)) {
+          const off = this.around * (around[0] + this.adventure.random() * (around[1] - around[0]));
+          this.did('hop'); this.wait('pounces', again); this.fly(ahead(target, wayTo(target, this) + off, MOVES[this.weapon].reach * 0.68), flies, most);
+        }
+        if (this.at(crouch + flies)) this.did('hop');
+        if (now >= crouch + flies + ends) this.begin('stalks');
         break;
       }
       case 'bounds': {
@@ -386,5 +413,5 @@ export class Knightshift extends Boss {
   }
   /** Where he comes down. */
   private lands: Spot = { x: 0, z: 0 };
-  protected override more() { return { stage: this.stage, weapon: this.weapon, begun: this.begun, ...(this.act === 'clock' && { hand: [round(this.hand.way - this.facing), this.hand.side] }) }; }
+  protected override more() { return { ...(this.act === 'home' && this.roams.news && { roams: this.roams.news }), stage: this.stage, weapon: this.weapon, begun: this.begun, ...(this.act === 'clock' && { hand: [round(this.hand.way - this.facing), this.hand.side] }) }; }
 }

@@ -1,7 +1,7 @@
 // Hair and beard that turn into light: white and solid where they grow, then light, and at the ends whole locks come loose and drift off while the strand grows out again.
 // One strand is one shape from root to end, and all of it (color, softness, how clear it is) changes a little at every point, so no edge shows anywhere.
 import * as THREE from 'three';
-import { INK_VALUES, marks, PERSON, SOLID } from './ink';
+import { INK_VALUES, MAN, marks, PERSON, SOLID } from './ink';
 
 const uT = { value: 0 }, V = (p: readonly number[]) => new THREE.Vector3(p[0], p[1], p[2]);
 type P = readonly [number, number, number];
@@ -53,7 +53,7 @@ if (loose) a *= smoothstep(vMore.w - .15, vMore.w + .1, t);
   if (whole && !loose && t <= vFlow.z - .13) discard;
   // Light has no outline: its sides get soft, and a loose lock thins out as it goes.
   float airy = smoothstep(vFlow.z - .13, vFlow.z + .25, t);
-  a *= mix(1., smoothstep(.02, .8, ahead), airy*(whole ? .85 : 1.))*mix(1., whole ? .86 : 1. - smoothstep(vFlow.z, 1.02, t), airy)*(1. - smoothstep(.38, .98, age + .07*sin(t*23. + seed)));
+  a *= mix(1., smoothstep(.02, .8, ahead), airy*(whole ? .85 : 1.))*mix(1., whole ? .86 : 1. - smoothstep(vFlow.z, 1.02, t), airy)*(1. - smoothstep(.38, .98, age + .07*sin(t*23. + seed))); if (a < .03) discard;
 #endif
   float day = smoothstep(-.35, .75, dot(normalize(vN), uToSun)), rim = smoothstep(.5, .05, ahead);
   vec3 hair = WHITE*mix(vec3(.62, .64, .78), vec3(1.), day)*(1. - vMore.x*.16)*(1. - rim*.28);
@@ -101,7 +101,7 @@ export class HairSwing {
 }
 const paint = (vertexShader: string, fragmentShader: string, more: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, vertexShader, fragmentShader, ...more });
 const thin = { transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true } as const;
-const HAIR = paint(HAIR_V, HAIR_F, { defines: { SOLID_PART: 1 }, side: THREE.DoubleSide, ...marks(PERSON | SOLID) }), AIRY = paint(HAIR_V, HAIR_F, thin);
+const HAIR = paint(HAIR_V, HAIR_F, { defines: { SOLID_PART: 1 }, side: THREE.DoubleSide, ...marks(PERSON | SOLID | MAN) }), AIRY = paint(HAIR_V, HAIR_F, { ...thin, ...marks(MAN) });
 
 let made = 0;
 const chance = (n: number) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };

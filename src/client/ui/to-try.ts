@@ -5,6 +5,7 @@ import { tryFresh } from '../fresh';
 import { tryCraft } from '../fresh-craft';
 import { GIVEN } from '../given';
 import { linkOf, ONE_LIST, type Line } from '../one-list';
+import { inList, inOrder } from '../phone-list';
 import { doneTests, keepAnswered, takeBack, without } from './answered';
 import { kept } from './pane';
 
@@ -60,8 +61,8 @@ export function saidOf(f: ToTry): string {
   const here = words()[f.id], there = elsewhere.get(f.id);
   return (there && (!here || there.round > here.round) ? there.words : here?.words) ?? (GIVEN.some(([id, round, good]) => good && id === f.id && round >= f.round) ? 'Feels good' : f.said);
 }
-/** Those that wait for an answer, in the order of the list. */
-export const waiting = (): ToTry[] => LIST.filter(f => stateOf(f) !== 'done');
+/** Those that wait for an answer, in the order of the list: on a phone only what can be tried there. */
+export const waiting = (): ToTry[] => inOrder(LIST.filter(f => inList(f) && stateOf(f) !== 'done'));
 
 /** What came into the list since this browser last had it open, as marks. */
 const SEEN = 'list-seen', ARRIVED = 'list-arrived', seen = kept.read<string[]>(SEEN), arrived = new Set([...kept.read<string[]>(ARRIVED) ?? [], ...(seen ? LIST.map(mark).filter(m => !seen.includes(m)) : [])].filter(m => LIST.some(f => mark(f) === m)));

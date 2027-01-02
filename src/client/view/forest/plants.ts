@@ -8,14 +8,14 @@ import type { Stamp } from './stamps';
 import type { PlantKind } from './style';
 
 /** No reeds grow by themselves: every one that people see can be picked, see gathering.ts. */
-export const PLANTS = ['grass', 'fern', 'broad', 'lupin', 'foxglove', 'daisy', 'wild', 'reed', 'poppy', 'iris', 'duskfern', 'dusktuft', 'spire', 'snowbell', 'lily', 'boulder', 'pad'] as const satisfies readonly PlantKind[];
+export const PLANTS = ['grass', 'fern', 'broad', 'lupin', 'foxglove', 'daisy', 'wild', 'reed', 'poppy', 'iris', 'duskfern', 'dusktuft', 'spire', 'snowbell', 'bracken', 'lily', 'boulder', 'pad'] as const satisfies readonly PlantKind[];
 /** Usual width and height of the whole drawing, in tiles. */
 export const SIZES: Record<PlantKind, [number, number]> = {
   grass: [0.75, 0.58], fern: [1.55, 1.2], broad: [1.25, 1.05], lupin: [1.05, 1.15], foxglove: [1, 1.3], daisy: [0.8, 0.74], wild: [0.9, 0.8], reed: [0.95, 1.4],
-  poppy: [0.8, 0.8], iris: [0.85, 0.95], duskfern: [1.5, 1.1], dusktuft: [1.1, 0.85], spire: [0.95, 1.05], snowbell: [0.8, 0.75], lily: [0.42, 0.42], boulder: [0.6, 0.55], pad: [0.55, 0.55],
+  poppy: [0.8, 0.8], iris: [0.85, 0.95], duskfern: [1.5, 1.1], dusktuft: [1.1, 0.85], spire: [0.95, 1.05], snowbell: [0.8, 0.75], lily: [0.42, 0.42], boulder: [0.6, 0.55], pad: [0.55, 0.55], bracken: [1.5, 1.15],
 };
 /** How wide the grass or soil around each plant's foot is, in tiles. What isn't here needs none. */
-export const FEET: Partial<Record<PlantKind, number>> = { fern: 0.5, broad: 0.5, lupin: 0.92, foxglove: 0.85, daisy: 0.52, wild: 0.52, reed: 0.62, poppy: 0.42, iris: 0.48, duskfern: 0.5, dusktuft: 0.5, spire: 0.84, snowbell: 0.48 };
+export const FEET: Partial<Record<PlantKind, number>> = { fern: 0.5, bracken: 0.5, broad: 0.5, lupin: 0.92, foxglove: 0.85, daisy: 0.52, wild: 0.52, reed: 0.62, poppy: 0.42, iris: 0.48, duskfern: 0.5, dusktuft: 0.5, spire: 0.84, snowbell: 0.48 };
 export const FOOT_TALL = 0.4;
 export const MOST_PEOPLE = 6;
 /** The most people lying on the ground that plants make room for. */
@@ -32,6 +32,15 @@ export const PLAIN: ReadonlySet<Stamp> = new Set<Stamp>(['fern', 'grass', 'daisy
 export const FIRST_LYING = PLANTS.length - LYING;
 
 export interface Bed { data: Uint16Array<ArrayBuffer>; /** How many to draw for 0, 1, 2... plants on each tile. */ upTo: number[] }
+
+/** Writes the first plants of a bed into what the graphics chip gets, those closest to the camera first. They look the same in any order, but what is hidden behind another one is then left out before its color is worked out, and grass stands so close that this was most of the work. toward: where the camera looks from. */
+export function nearestFirst(data: Uint16Array, count: number, toward: { x: number; z: number }, into: Uint16Array) {
+  const near = new Float64Array(count), far = 65535 * 2;
+  // One number for each: how far back it stands, and behind the point which one it is.
+  for (let i = 0; i < count; i++) near[i] = Math.round(far - data[i * NUMBERS]! * toward.x - data[i * NUMBERS + 1]! * toward.z) + i / count;
+  near.sort();
+  for (let n = 0; n < count; n++) { const from = Math.round((near[n]! % 1) * count) * NUMBERS; for (let k = 0; k < NUMBERS; k++) into[n * NUMBERS + k] = data[from + k]!; }
+}
 
 type Flowers = readonly [kind: PlantKind, color: number, thick: number];
 const MEADOW: readonly Flowers[] = [['lupin', 0, 0.6], ['lupin', 1, 0.6], ['foxglove', 0, 0.5], ['daisy', 0, 0.75], ['daisy', 1, 0.6], ['wild', 0, 0.65], ['wild', 1, 0.65], ['poppy', 0, 0.6], ['iris', 0, 0.4], ['iris', 1, 0.4]];
@@ -94,6 +103,9 @@ export function clearing(cx: number, cz: number, tiles: Uint8Array): (x: number,
 /** How much of the ground without tall plants is worn down to earth, from 0 to 1. The rest is short grass, so that only some patches show their dirt. */
 export const wornAt = (x: number, z: number, bareness: number) => bareness * Math.min(1, Math.max(0, (noise(x * 0.3, z * 0.3, 43) - 0.56) * 5));
 
+/** The same for the Mushroom Hollow, whose bare ground has a color of its own. It shows in torn patches, because a whole one around an ore looks like a stamped oval. */
+export const wornInHollow = (x: number, z: number, bareness: number) => bareness * Math.min(1, Math.max(0, 0.5 + (noise(x * 0.75, z * 0.75, 43) - 0.5) * 3 + (noise(x * 2.2, z * 2.2, 47) - 0.5) * 1.4));
+
 /** A round spot that something solid stands on. */
 export interface Solid { x: number; z: number; r: number }
 /** The spots under each kind of scenery at size 1, as shapes.ts draws them. trunks.ts knows them for oaks. A felled tree leaves a stump, so its spot stays. */
@@ -136,6 +148,18 @@ function rockFaces(wild: Wild, cx: number, cz: number): (x: number, z: number) =
     }
     return [past, facing];
   };
+}
+/** Whether a place lies right at the edge of a rock face that the camera sees from the side or from behind. Ferns and flowers would hide what little shows of it, so that people only notice it when it stops them. */
+function atHiddenEdge(wild: Wild, cx: number, cz: number): (x: number, z: number) => boolean {
+  const west = cx * CHUNK, north = cz * CHUNK, ABOVE = 0.9, BELOW = 1.7, some: (readonly [ax: number, az: number, dx: number, dz: number, long: number])[] = [];
+  for (const { rim, bank } of wild.drops ?? []) if (!bank) for (let i = 1; i < rim.length; i++) {
+    const [ax, az] = rim[i - 1]!, [bx, bz] = rim[i]!, long = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / long, dz = (bz - az) / long;
+    if (long > 0 && dz * DOWN.x - dx * DOWN.z < 0.45 && Math.max(ax, bx) > west - 2 && Math.min(ax, bx) < west + CHUNK + 2 && Math.max(az, bz) > north - 2 && Math.min(az, bz) < north + CHUNK + 2) some.push([ax, az, dx, dz, long]);
+  }
+  return (x, z) => some.some(([ax, az, dx, dz, long]) => {
+    const on = Math.min(long, Math.max(0, (x - ax) * dx + (z - az) * dz)), off = (x - ax) * dz - (z - az) * dx;
+    return Math.hypot(x - ax - dx * on, z - az - dz * on) < (off > 0 ? BELOW : ABOVE);
+  });
 }
 /** A rim of a step whose front faces the camera less than this gets a ledge of rocks. */
 export const HIDDEN = 0.12;
@@ -202,7 +226,7 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
     const wide = kind === 'boulder' ? stoneWide(size) * 0.8 : SIZES[kind][0] * (kind === 'grass' ? 0.15 : 0.4), free = (s: Solid) => (s.x - x) ** 2 + (s.z - z) ** 2 > (s.r + wide) ** 2;
     return solids.every(free) && (kind === 'grass' || plain.every(free)) && (kind === 'boulder' || stones.every(free));
   };
-  const pastRim = rockFaces(wild, cx, cz), crest = crests(wild, cx, cz), steps = withStairs(wild.drops);
+  const pastRim = rockFaces(wild, cx, cz), crest = crests(wild, cx, cz), atEdge = atHiddenEdge(wild, cx, cz), steps = withStairs(wild.drops);
   let n = 0;
   for (let layer = 0; layer < layers; layer++) {
     yield;
@@ -238,7 +262,7 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
         else if ((t.woods > 0.3 || t.shore < 2.4) && t.ferny > 0.46 && noise(t.x * 0.8, t.z * 0.8, 32) > 0.42 && roll < 0.24) { kind = t.which > 0.42 ? 'fern' : 'broad'; }
         else if (roll > 0.992) kind = 'daisy';
       }
-      if (past > 0 && kind !== 'grass') { if (wet) continue; kind = 'grass'; color = 0; }
+      if (kind !== 'grass' && (past > 0 || atEdge(x, z))) { if (wet) continue; kind = 'grass'; color = 0; }
       // On the worn ground of the ring only its flowers grow, and some grass toward the trees.
       if (ring !== null && kind === 'grass' && roll > ring * 0.5) continue;
       if (!fits(kind, t.x + dx, t.z + dz, size)) {

@@ -1,8 +1,11 @@
 // The areas of a wide land (REGIONS in rules/wide-map.ts), each with one kind of enemy: what stands in them, and the chests that the imps in the camps guard.
 // Who lives there is in dens.ts.
+import { onSite } from '../camps-land';
+import { around, type Country } from '../countries';
 import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';
 import { far } from '../numbers';
+import { beside } from './cairns';
 import { staysShut } from './chest';
 import { LANDMARK_RADIUS, type LandmarkLook, type Thing } from '../things';
 import type { Player } from '../world';
@@ -11,6 +14,7 @@ import { areDensPlanned, densOf, impsIn, rouse } from './combat';
 import { luckyFind } from './drops';
 import type { Feature } from './feature';
 import { hides } from './gathering';
+import { isHidden, scenerySeenFrom } from './views';
 import { spotOf, standsOf, VILLAGE, VILLAGES, villageOf, type Village } from './villages';
 
 /** One thing to stand in an area: its look, how far from the middle, which way in radians, and its quarter turns. */
@@ -87,14 +91,64 @@ function furnish(adventure: Adventure, region: Region) {
   }
 }
 
+/** Around each home of a people's own country, by how it looks on the screen: tiles to the right and up. Its burrow is behind it. */
+const AT_HOME: readonly (readonly [look: LandmarkLook, right: number, up: number, turn?: number])[] = [['burrow', 0, 3.4], ['drygrass', -2.6, 2.9], ['drygrass', 2.5, 3.1, 1], ['thistles', 3.9, 1], ['thistle', -3.7, 0.6], ['drygrass', -3.2, -2.4, 2], ['thistle', 3, -2.6]];
+/** So far apart are the prints that lead along a trail, in tiles. */
+const PRINTS = 2.6;
+/** What shows who lives in a country (rules/countries.ts): scratched trunks beside the way, thistles and dry grass, a burrow at each home, and prints along the trails, also over the way. */
+function inhabit(adventure: Adventure, country: Country) {
+  const { land } = adventure, { wild } = land.map, stood: { x: number; z: number; r: number }[] = [], r2 = (n: number) => Math.round(n * 100) / 100;
+  const put = (look: LandmarkLook, x: number, z: number, turn = 0) => {
+    const r = LANDMARK_RADIUS[look], lies = look === 'pawprints';
+    const spot = (lies ? [{ x, z }] : around(x, z)).find(o => land.isFree(o.x, o.z, r + 0.1) && !stood.some(s => Math.hypot(s.x - o.x, s.z - o.z) < s.r + r + (lies ? 0 : 0.5)) && (lies || (wild?.path(o.x, o.z) ?? 9) > r + 1.5));
+    if (!spot) return;
+    ({ x, z } = spot);
+    if (!lies) for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) adventure.clearGround(x + dx, z + dz);
+    adventure.add('landmark', r2(x), r2(z), { look, turn }); stood.push({ x, z, r: lies ? 0.3 : r });
+  };
+  for (const [look, x, z, turn] of country.marks) put(look, x, z, turn);
+  for (const [x, z] of country.region.homes) for (const [look, right, up, turn] of AT_HOME) { const at = onSite({ x, z }, [right, up]); put(look, at.x, at.z, turn); }
+  for (const trail of country.trails) for (let i = 1, left = 0.6; i < trail.length; i++) {
+    const [a, b] = trail[i - 1]!, [c, d] = trail[i]!, long = Math.hypot(c - a, d - b);
+    // Prints look in one of four ways, whichever is closest to how the trail runs.
+    for (; left < long; left += PRINTS) put('pawprints', a + (c - a) * left / long, b + (d - b) * left / long, ((Math.round(Math.atan2(c - a, d - b) / (Math.PI / 2)) % 4) + 4) % 4);
+    left -= long;
+  }
+}
+
 /** Where the signs of the strongholds stand (hunts.ts), so that people see from a distance what they walk into. They aren't things, because homes are somewhere else after each start. Nobody bumps into one. */
 const signs = new WeakMap<Adventure, { at: { x: number; z: number }[]; next: number }>();
 /** How often it looks whether the group has come far enough for them, in milliseconds. */
 const SIGNS = 5000;
+/** How far from the middle of its home a sign may stand, in tiles, and where on the screen it has to show: its foot and stakes, and the pennants on both sides of its pole. */
+const ASIDE = [0, 1.5, 2.5, 3.5, 4.5, 5.5], SHOWS = [[0, 0], [0, 1.2], [-1.3, 2.4], [1.3, 2.4], [-1.3, 3.2], [1.3, 3.2]] as const;
+/** How far up the screen behind its foot the ground is that its pennants cover, in tiles, and how far apart two signs are at least: a camp with two such homes needs one. */
+const COVERS = 3.4, APART = 16;
+/** Whether a sign there would stand on a large rug, or hide one or a chest. */
+const isInTheWay = (land: Adventure['land'], o: { x: number; z: number }) => {
+  const near = (t: Thing, reach: number) => [0, 0.5, 1].some(part => Math.hypot(t.x - o.x + 0.669 * COVERS * part, t.z - o.z + 0.743 * COVERS * part) < reach);
+  return [...land.ofKind('landmark')].some(t => t.state.look === 'warrug' && near(t, 3.5)) || [...land.ofKind('camp_chest')].some(t => near(t, 1.9));
+};
+/** Whether its stakes would stand in something of the camp, such as a honey pot. */
+const isInSomething = (land: Adventure['land'], o: { x: number; z: number }) => [...land.ofKind('landmark')].some(t => Math.hypot(t.x - o.x, t.z - o.z) < 2);
+/** Where each sign stands, by its home. Looking through the trees takes a while, so it is done once. */
+const stands = new WeakMap<object, { x: number; z: number }>();
+/** The closest place to the middle of a home that no treetop hides from the camera, better one that leaves rugs and chests in view, and the middle itself where there is none. */
+function signAt({ land }: Adventure, home: { readonly x: number; readonly z: number }) {
+  let at = stands.get(home);
+  if (!at) {
+    const around = ASIDE.flatMap(r => Array.from({ length: r ? 12 : 1 }, (_, i) => ({ x: home.x + Math.sin(i * Math.PI / 6) * r, z: home.z + Math.cos(i * Math.PI / 6) * r }))), trees = scenerySeenFrom(land, home, 8);
+    const shown = around.filter(o => (o.x === home.x && o.z === home.z || land.isFree(o.x, o.z, 0.7)) && SHOWS.every(([across, high]) => !isHidden(land, beside(o, across, 0), high, trees)));
+    const clear = shown.filter(o => !isInTheWay(land, o)), { x, z } = clear.find(o => !isInSomething(land, o)) ?? clear[0] ?? shown[0] ?? home;
+    stands.set(home, at = { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
+  }
+  return at;
+}
 function sign(adventure: Adventure) {
   const had = signs.get(adventure);
   if ((had && adventure.now < had.next) || !areasOf(adventure).length || !areDensPlanned(adventure)) return;
-  const at = densOf(adventure).bigOnes().map(d => ({ x: Math.round(d.x * 100) / 100, z: Math.round(d.z * 100) / 100 }));
+  const at: { x: number; z: number }[] = [];
+  for (const d of densOf(adventure).bigOnes()) { const one = signAt(adventure, d); if (at.every(o => Math.hypot(o.x - one.x, o.z - one.z) >= APART)) at.push(one); }
   signs.set(adventure, { at, next: adventure.now + SIGNS });
   if (at.length !== (had?.at.length ?? 0)) adventure.news('regions', { big: at });
 }
@@ -110,7 +164,8 @@ export const regions: Feature = {
       const isMoved = region.id === 'spin' && adventure.land.map.divided, note = `regions:${region.id}${isMoved ? ':south' : ''}`;
       if (adventure.recall(note)) continue;
       const village = VILLAGES[region.id];
-      if (village) build(adventure, region, village); else furnish(adventure, region);
+      const { country } = adventure.land.map;
+      if (country?.region === region) inhabit(adventure, country); else if (village) build(adventure, region, village); else furnish(adventure, region);
       adventure.remember(note, village ? VILLAGE : true);
     }
     for (const region of areasOf(adventure)) {

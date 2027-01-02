@@ -4,7 +4,7 @@ import { AREAS, type AreaId } from '../areas-map';
 import type { Land } from '../land';
 import { onMountain } from '../mountain';
 import { far } from '../numbers';
-import { atOnce, spreadSlowly, type Spot } from './gathering-spots';
+import { atOnce, shuffled, spreadOut, type Spot } from './gathering-spots';
 import { hedgeOf, OUTSIDE, stageAt } from './grove';
 import type { ImpKind } from './kinds';
 
@@ -22,30 +22,31 @@ export const AMOUNTS = {
   stone: { meadow: 22, giants: 3, birches: 3, flowers: 3, brook: 14, 'region-down': 2 },
   // Most of them close to the start, where people need them first.
   gem_seed: { meadow: 14, flowers: 4, birches: 2, 'region-down2': 1 },
-  golden_acorn: { meadow: 2, giants: 9, 'region-camp2': 1 },
+  // A rare find, see ACORNS in plenty.ts. Raise its round after a change here or to rose_truffle, not SPREAD.
+  golden_acorn: { meadow: 1, giants: 3, 'region-camp2': 1 },
   // Those beside ponds don't count: each pond has none, one or two by its size, see `reedsAtPonds` in gathering-wide.ts.
   reed: { meadow: 14, brook: 22 },
   // For bags, and only here, close to Ondalo's beach: see gathering-wide.ts. Each further person in a group brings as many again (gathering-more.ts).
   brook_flax: { brook: 14 },
   // Glowcaps are in GLOWCAPS in plenty.ts.
   // Golden acorns in the Hollow, see HOLLOW in gathering.ts. Beside those of the first part of it, which `truffleSpots` in crow.ts picks.
-  rose_truffle: { caps: 6 },
+  rose_truffle: { caps: 2 },
   moon_moss: { hollow: 6, caps: 2, shelves: 12, 'region-bells': 1 },
-  // Of the crops, each of these is a small patch. Raise PATCHES in wild-crops.ts after a change to them, not SPREAD.
+  // Of the crops, each of these is one find, mostly a single plant (`PATCH` in wild-crops.ts). Becca wants them to be a rarer find everywhere. Raise PATCHES in wild-crops.ts after a change to them, not SPREAD.
   // Tobias wants each to have one home where people know to look for it, and only the carrots also grow a little in the meadow, close to the start. What grows as each kind is in WILD_CROPS in crops.ts.
-  wild_dewberry: { meadow: 24, brook: 7 },
-  wild_starberry: { meadow: 14 },
-  wild_unicorn_carrot: { meadow: 4 },
-  wild_acorn_squash: { giants: 7 },
+  wild_dewberry: { meadow: 14, brook: 4 },
+  wild_starberry: { meadow: 9 },
+  wild_unicorn_carrot: { meadow: 3 },
+  wild_acorn_squash: { giants: 6 },
   // These two are unicorn carrots and bilberries now.
-  wild_elderberry: { birches: 8 },
-  wild_bellsquash: { flowers: 9 },
+  wild_elderberry: { birches: 6 },
+  wild_bellsquash: { flowers: 7 },
   wild_lantern_gourd: {},
   wild_moonmorel: {},
-  wild_bilberry: { hollow: 3, puffs: 3 },
+  wild_bilberry: { hollow: 3, puffs: 2 },
   wild_button_squash: {},
-  wild_buckwheat: { puffs: 7 },
-  wild_heartbeet: { shelves: 7 },
+  wild_buckwheat: { puffs: 4 },
+  wild_heartbeet: { shelves: 6 },
   wild_moon_truffle: {},
 } as const satisfies { readonly [thing: string]: Amounts };
 /** Saved with a world, as the note `gathering:spread`: which round of the amounts it has. */
@@ -57,12 +58,12 @@ export const share = (...of: Parameters<typeof shareSlowly>) => atOnce(shareSlow
 export function* shareSlowly(land: Land, spots: readonly Spot[], amounts: Amounts, salt: number, clear: (spot: Spot) => boolean, widest = 32): Generator<void, Spot[]> {
   const known = new Map<Spot, boolean>(), isClear = (spot: Spot) => { let is = known.get(spot); if (is === undefined) known.set(spot, is = clear(spot)); return is; };
   const there = new Map<Place, Spot[]>();
-  for (const spot of spots) { const place = placeOf(land, spot); if (!(place in amounts)) continue; const list = there.get(place); if (list) list.push(spot); else there.set(place, [spot]); }
+  for (const [i, spot] of spots.entries()) { if (i % 300 === 299) yield; const place = placeOf(land, spot); if (!(place in amounts)) continue; const list = there.get(place); if (list) list.push(spot); else there.set(place, [spot]); }
   const all: Spot[] = [];
   for (const [place, most] of Object.entries(amounts)) {
-    const here = there.get(place as Place) ?? [];
+    const here = shuffled(there.get(place as Place) ?? [], salt);
     let found: Spot[] = [];
-    for (let apart = widest; apart > 1.4; apart *= 0.8) { const next = yield* spreadSlowly(here, most!, apart, salt, isClear); if (next.length > found.length) found = next; if (found.length === most) break; }
+    for (let apart = widest; apart > 1.4; apart *= 0.8) { const next = yield* spreadOut(here, most!, apart, isClear); if (next.length > found.length) found = next; if (found.length === most) break; }
     all.push(...found);
   }
   return all;

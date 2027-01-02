@@ -1,5 +1,6 @@
 // The browser's side of the prototype's features: passes news to each feature's own files, and knows what E would use.
 // Features live in view/features/ (drawing) and ui/features/ (screens). This file only connects them.
+import { HOME } from './home';
 import { Group } from 'three';
 import { APART, WORLD } from './address';
 import { USE_REACH } from '../rules/config';
@@ -20,15 +21,18 @@ import type { Game } from './game';
 import type { Target } from './hover/info';
 import { lap } from './laps';
 import { actor, others, ownerOf, settle } from './others';
-import { ghostAt, placing } from './placing';
+import { ghostAt, placing, wayOf } from './placing';
 import { pullsOf } from './pulls';
 import { FEATURE_SCREENS } from './ui/features';
+import { overHeads } from './ui/over-heads';
 import type { App, Offer, Screen } from './ui/features/screen';
+import type { Still } from './ui/walks';
 import { hint, rest } from './ui/hints';
 import { label, overButton, useOf } from './ui/use';
-import { ahead, gently } from './view/ahead';
+import { ahead } from './view/ahead';
 import { FEATURE_VIEWS } from './view/features';
-import { CREATURES, grownLater } from './view/features/figures';
+import { CREATURES } from './view/features/figures';
+import { growLater } from './view/growth';
 import type { Near, Scene } from './view/features/scene';
 import type { Walker } from './view/land';
 import type { Lamp } from './view/sky';
@@ -42,6 +46,8 @@ const OVER = 0.25, FIGHTING = 5, IN_REACH = 1.8;
 const ASIDE = 1.8;
 /** In tiles: with an angry enemy this close, a click on something to gather is a blow too, and never walks there. In milliseconds: also for a moment after the last one fell, because people go on clicking. */
 const IN_A_FIGHT = 8, CALMS = 700;
+/** In milliseconds: how long a harvest shows before the button for the next step comes over it. */
+const HARVEST_SHOWS = 800;
 
 /** Characters and places that a test link's empty land can't have, so it doesn't spend time on them. */
 const ELSEWHERE: ReadonlySet<string> = new Set<FeatureName>(['folk', 'crow', 'regions', 'hollow']);
@@ -79,6 +85,10 @@ export class Adventuring implements App {
   constructor(readonly game: Game, private readonly view: View, private readonly links: Links) {
     this.errand = new Errand(game, thing => this.useThing(thing), text => this.say(text));
     this.button.classList.add('now');
+  }
+  /** Begins every feature, one after the other, so that the page can answer in between. Call it once, and wait for all of it. */
+  * begin(): Generator<void> {
+    const { game, view } = this;
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
       if (APART && ELSEWHERE.has(name) && !(name === 'regions' && WORLD === 'isles')) continue;
       const scene = live?.(game);
@@ -89,19 +99,23 @@ export class Adventuring implements App {
       if (scene.earth) { view.earth.push(scene.earth); view.paintEarth(); }
       if (scene.leafy) { view.leafy.push(...scene.leafy); view.paintEarth(); }
       if (scene.onLand) view.follow(land => scene.onLand!(land));
+      yield;
     }
     for (const [name, start] of Object.entries(FEATURE_SCREENS)) {
       const screen = start?.(this);
-      if (screen) this.screens.push([name as FeatureName, screen]);
+      if (screen) { this.screens.push([name as FeatureName, screen]); this.named.set(name, `${name} screen`); }
+      yield;
     }
+    // Made before anybody plays, because putting it in makes the browser style the whole interface again.
+    overHeads();
     ahead(() => view.prepare(view.outline.group));
     for (const part of [view, ...this.scenes.map(([, scene]) => scene)]) if (part.first) ahead(() => {
       const all = new Group();
       all.add(...part.first!()); all.traverse(o => { o.frustumCulled = false; });
       this.figures.push(all); view.prepare(all);
     });
-    for (const make of CREATURES) ahead(() => { const { group } = make(); this.figures.push(group); this.creatures.push(group); view.prepare(group); });
-    gently(grownLater(group => view.prepare(group)), () => {}, () => false);
+    for (const make of CREATURES) ahead(() => { if (!make.part()) return false; const { group } = make(); this.figures.push(group); this.creatures.push(group); view.prepare(group); return true; });
+    growLater(group => view.prepare(group));
   }
   /** One of each creature, and samples of everything else that comes later, until `warm`. */
   private figures: Group[] = [];
@@ -121,7 +135,7 @@ export class Adventuring implements App {
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
   say(text: string) { this.links.say(text); }
   unsay(text: string) { this.links.unsay(text); }
-  useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.untell(); this.links.send({ t: 'useItem', item, x, z }); }
+  useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.untell(); this.links.send({ t: 'useItem', item, x, z, ...(wayOf(item) && { way: wayOf(item) }) }); }
   /** What was said about where to put the thing in hand, and takes that away once it is put there or put back. */
   private told = '';
   private untell() { if (this.told) this.unsay(this.told); this.told = ''; }
@@ -138,6 +152,7 @@ export class Adventuring implements App {
   onScreen(at: { x: number; y: number; z: number }) { return this.view.onScreen(at); }
   shelter(trees: readonly Scenery[]) { this.view.forest?.shelter(trees); }
   hold(item: ItemId | null) { this.held = item; }
+  walkTo(...spots: { x: number; z: number }[]) { if (!this.still) this.errand.go(...spots); }
   walkToBench(way: WayToBench, finds: ToBench, arrives: () => void) { this.errand.walk(way, finds, bench => { arrives(); this.links.send({ t: 'use', id: bench.id }); }); }
   dropTool() { this.links.dropTool(); }
   aim(item: ItemId | null) {
@@ -172,15 +187,19 @@ export class Adventuring implements App {
     for (const [, screen] of this.screens) screen.changed?.();
   }
 
+  /** What the time of each screen is called, see laps.ts. */
+  private readonly named = new Map<string, string>();
   frame(now: number, elapsed: number, online: boolean) {
     if (this.thingsChanged) this.changed();
     touchOf(this.game).frame(now, (feature, news) => { this.foretell(feature, news); });
-    this.target = online && !this.game.people.get(this.game.you)?.pose?.afloat ? this.nearest(this.game.position, USE_REACH, noRoomFor, this.aside) ?? this.nearest(this.game.position, USE_REACH, undefined, this.aside) : null;
+    // Nothing is offered to whoever dissolves on the way to a waystone, or is going home.
+    const pose = this.game.people.get(this.game.you)?.pose, free = online && !pose?.gone && !HOME.going;
+    this.target = free && !pose?.afloat ? this.nearest(this.game.position, USE_REACH, noRoomFor, this.aside) ?? this.nearest(this.game.position, USE_REACH, undefined, this.aside) : null;
     this.offer?.sign?.classList.remove('now');
     this.offer = null;
     const { x, z } = this.game.position;
     let far = this.target ? farToUse(this.target, { x, z }) + this.aside(this.target) : Infinity;
-    if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(), counts = offer?.far ? offer.far + this.aside(offer.at) : 0; if (offer && counts < far && (!offer.far || offer.through || this.game.land.reaches(this.game.position, offer.at))) { this.offer = offer; far = counts; } }
+    if (free) for (const [, screen] of this.screens) { const offer = screen.offer?.(), counts = offer?.far ? offer.far + this.aside(offer.at) : 0; if (offer && counts < far && (!offer.far || offer.through || this.game.land.reaches(this.game.position, offer.at))) { this.offer = offer; far = counts; } }
     if (this.offer) this.target = null;
     if (this.inFight(now)) this.fought = now;
     if (!online || this.still) this.errand.stop();
@@ -189,12 +208,12 @@ export class Adventuring implements App {
     if (pointed && useWord(pointed) && (!this.fighting(now) || this.reaches(pointed))) { this.target = pointed; this.offer = null; }
     this.offer?.sign?.classList.add('now');
     this.mark(elapsed);
-    const near: Near = (x, z, radius) => this.view.near(x, z, radius, this.game.me?.shown);
+    const shown = this.game.me?.shown, near: Near = (x, z, radius) => this.view.near(x, z, radius, shown);
     lap('steps');
     others.you = this.game.you; const fight = fightOf(this.game); settle(fight.inCombat || fight.isDown, elapsed);
     for (const [name, scene] of this.scenes) { actor(null); scene.frame?.(now, elapsed, near); lap(name); }
     actor(null);
-    for (const [name, screen] of this.screens) { screen.frame?.(now, elapsed); lap(`${name} screen`); }
+    for (const [name, screen] of this.screens) { screen.frame?.(now, elapsed); lap(this.named.get(name) ?? name); }
     const walkers: Walker[] = [], lamps: Lamp[] = [];
     this.view.nudge.x = this.view.nudge.z = 0;
     for (const [, scene] of this.scenes) {
@@ -206,19 +225,26 @@ export class Adventuring implements App {
     }
     this.view.walkers = walkers; this.view.lamps = lamps;
   }
+  /** What was ripe and under E in the last picture, and when you harvested last. */
+  private ripe: number | null = null;
+  private harvested = -Infinity;
   /** Puts the button over what E would use, and the faint white line around it. */
   private mark(elapsed: number) {
     const { offer, target, button, view: { outline } } = this, { x, z } = this.game.position;
     outline.point(this.view.portrait ? null : offer?.figure ? { figure: offer.figure } : offer?.thing !== undefined ? { thing: offer.thing } : target && { thing: target.id });
     const use = offer ?? (target && { ...useOf(target), ...(pullsOf(this.game).takes(target) && { word: 'Pull' }) }), at = offer ? offer.at : target && outline.top !== null ? { x: target.x, y: outline.top + OVER, z: target.z } : null;
     if (use) label(button, use);
+    // What comes out of the ground would be hidden behind what you can do next.
+    const now = performance.now(), ripe = !offer && target !== null && use?.word === 'Pick' ? target.id : null;
+    if (this.ripe !== null && ripe !== this.ripe && target?.id === this.ripe) this.harvested = now;
+    this.ripe = ripe;
     const fight = fightOf(this.game);
     button.classList.toggle('fight', (fight.nearest(x, z, FIGHTING, true) ?? fight.nearest(x, z, IN_REACH)) !== null);
     // Something optional has its button only now and then.
     const shows = use?.loose && this.taken ? null : use?.optional && at ? hint(use.name, elapsed) : 'show';
     button.classList.toggle('fade', shows === 'fade');
     const hidden = !offer && target && this.scenes.some(([, { hides }]) => hides === target.id);
-    this.pin(button, offer?.sign || hidden || !shows ? null : at);
+    this.pin(button, offer?.sign || hidden || this.still || !shows || (!offer && now - this.harvested < HARVEST_SHOWS) ? null : at);
   }
   /** The closest thing that can be used right now, with no wall between you and it. more: how much farther away something counts. */
   private nearest(from: { x: number; z: number }, reach: number, leave?: (thing: Thing) => boolean, more?: (thing: Thing) => number): Thing | null {
@@ -243,6 +269,8 @@ export class Adventuring implements App {
     const { x, z } = this.game.position, fight = fightOf(this.game), near = fight.nearest(x, z, IN_A_FIGHT, true);
     return near !== null && !(near === fight.boss && fight.boss.resting) || fight.busy(this.game.you, now) && fight.nearest(x, z, IN_REACH) !== null;
   }
+  /** Whether nothing has fought you for a while. */
+  get peaceful() { return !this.fighting(performance.now()); }
   private fighting(now: number) { return now - this.fought < CALMS; }
 
   /** Everything that E, a click or a tap uses goes through here. */
@@ -260,10 +288,15 @@ export class Adventuring implements App {
   pace(move: Move | null): Move | null {
     const pace = Math.min(1, ...this.screens.map(([, screen]) => screen.pace?.() ?? 1));
     const paced = move && pace < 1 ? { dx: Math.round(move.dx * pace * 1000) / 1000, dz: Math.round(move.dz * pace * 1000) / 1000 } : move;
-    return this.still ? paced : this.screens.reduce((step, [, screen]) => (screen.steer ? screen.steer(step) : step), paced);
+    return this.footing === true ? paced : this.screens.reduce((step, [, screen]) => (screen.steer ? screen.steer(step) : step), paced);
   }
-  /** Whether something keeps you from walking right now. */
+  /** Whether something has you right now: you are down, or a window is open. */
   get still(): boolean { return this.screens.some(([, screen]) => screen.still?.() ?? false); }
+  /** What that means for walking: true keeps you where you are, whatever else is open. */
+  get footing(): Still { let least: Still = false; for (const [, screen] of this.screens) { const is = screen.still?.() ?? false; if (is === true) return true; if (is && least !== 'near') least = is; } return least; }
+
+  /** How many tiles you are from the place whose window is open, or null without one. */
+  get strays(): number | null { for (const [, screen] of this.screens) { const far = screen.strays?.() ?? null; if (far !== null) return far; } return null; }
 
   /** Returns true if a key did something here. */
   key(code: string): boolean {

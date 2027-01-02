@@ -259,12 +259,12 @@ function live(game: Game): Scene {
         actor(who);
         const person = game.people.get(who), much = chargeOf(now - since); if (!person) { fight.charging.delete(who); continue; }
         if (person.holds === 'edelweiss_spear' && person.pose) {
-          // For each stab more it ticks, and a spark flies off the point. More and more light gathers there.
-          const ms = now - since, level = stabsAfter(ms), had = levels.get(who), full = rushCharge(ms), tip = () => { const { x, y, z } = onBlade(person.shown, { ...person.pose!, turn: person.pose!.turn ?? person.shown.facing }, tipOf('edelweiss_spear') - 0.1, spot); return { x, y, z }; };
+          // For each stab more it ticks, and the point flashes. More and more light gathers there, in the color of the element.
+          const ms = now - since, element = elementsOf(game).made.get(who)?.[0] ?? null, level = stabsAfter(ms), had = levels.get(who), full = rushCharge(ms), tip = () => { const { x, y, z } = onBlade(person.shown, { ...person.pose!, turn: person.pose!.turn ?? person.shown.facing }, tipOf('edelweiss_spear') - 0.1, spot); return { x, y, z }; };
           if (had?.since !== since) levels.set(who, { since, level: 1 });
-          else if (level > had.level) { had.level = level; const at = tip(); send(null, { x: at.x, z: at.z, far: level === 3 ? 0.75 : 0.45, soft: 0.9, at: now, ends: now + 150 }); fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === 3 ? 6 : 3 }); }
+          else if (level > had.level) { had.level = level; flashAt(tip, level === 3 ? 1.5 : 0.9, element, now); fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === 3 ? 6 : 3 }); }
           const { mesh, paint } = glintOf(who), at = tip();
-          paint.color.set(DAWN.edge); mesh.visible = true; mesh.position.set(at.x, at.y, at.z); mesh.quaternion.copy(FACING); mesh.rotateZ(now / 260 * GLINT.spin); mesh.scale.setScalar(GLINT.size * (0.08 + 0.06 * level + 0.08 * full) * (1 + 0.12 * Math.sin(now / 45))); paint.opacity = 0.35 + 0.6 * full;
+          if (element) paint.color.copy(tintOf('edelweiss_spear', element)[1]); else paint.color.set(DAWN.edge); mesh.visible = true; mesh.position.set(at.x, at.y, at.z); mesh.quaternion.copy(FACING); mesh.rotateZ(now / 260 * GLINT.spin); mesh.scale.setScalar(GLINT.size * (0.08 + 0.06 * level + 0.08 * full) * (1 + 0.12 * Math.sin(now / 45))); paint.opacity = 0.35 + 0.6 * full;
           continue;
         }
         if (person.holds !== 'storm_staff' || !person.pose) continue;
@@ -324,10 +324,10 @@ function live(game: Game): Scene {
         if (!person?.pose || !move || !(move.line ?? own.line)) continue;
         const q = (now - whenOf(s, move.contact) + SHOOTS) / look.lasts;
         if (q <= 0 || q >= 1) continue;
-        const { shown, pose } = person, end = tipOf(s.weapon), far = Math.hypot(onBlade(shown, pose, end, spot).x - shown.x, spot.z - shown.z), out = 1 - (1 - clamp(q * look.lasts / SHOOTS)) ** 2, leaves = clamp((q - 0.4) / 0.6);
+        const element = elementsOf(game).made.get(who)?.[0] ?? null, { shown, pose } = person, end = tipOf(s.weapon), far = Math.hypot(onBlade(shown, pose, end, spot).x - shown.x, spot.z - shown.z), out = 1 - (1 - clamp(q * look.lasts / SHOOTS)) ** 2, leaves = clamp((q - 0.4) / 0.6);
         const to = end + Math.min(look.shoots, Math.max(0.12, (move.reach ?? own.reach) - far)) * out, back = 0.35 + (to - 0.35) * 0.75 * leaves ** 1.5;
         const big = s.weapon === 'nightglass_halberd' ? JABS[s.move]! : s.move === own.moves.length - 1 || s.move === own.moves.length + (own.then?.length ?? 0) ? 1.5 : s.move === own.moves.length - 2 ? 1.2 : 1;
-        thrust(airOf(game), { at: shown, pose, from: back, to, wide: 0.17 * look.wide * big, strong: look.strong, over: leaves, seed: s.move * 0.37 + 0.2, tint: tintOf(s.weapon, null) });
+        thrust(airOf(game), { at: shown, pose, from: back, to, wide: 0.17 * look.wide * big, strong: look.strong, over: leaves, seed: s.move * 0.37 + 0.2, tint: tintOf(s.weapon, element), element: element !== null });
       }
     },
   };

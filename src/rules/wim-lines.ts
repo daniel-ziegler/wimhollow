@@ -24,7 +24,7 @@ const go = (where: string, ...rows: string[]) => ({ part: TRAIL, when: where + '
 const fresh = (goal: string, text: string) => ({ part: NEW, when: `Beside you, just before the goal about ${goal} comes up`, in: INTRO, text }) as const;
 const now = (goal: string, text: string) => ({ part: FREE, when: `You click on him, and your goal is ${goal}`, in: GEAR, text }) as const;
 const warn = (place: string, text: string) => ({ part: WARN, when: `You come close to ${place}, and your level is low for it. He says it once`, in: GEAR, text }) as const;
-const stones = (place: string, text: string) => ({ part: WARN, when: `You pass the old stones into ${place}, and haven’t beaten the Seamantis yet. After the first time there he takes turns between a few of these`, in: GEAR, text }) as const;
+const stones = (place: string, text: string) => ({ part: WARN, when: `You pass the old stones into ${place}, and your level is below that area’s. After the first time there he takes turns between a few of these`, in: GEAR, text }) as const;
 const how = (thing: string, text: string, where: readonly WimWorld[] = GEAR) => ({ part: HOW, when: `Under the list of what you still need: ${thing}`, in: where, text }) as const;
 
 /** The ids are saved, so never rename one. One whose words are gone from the game can go. */
@@ -83,6 +83,7 @@ export const WIM_LINES = {
   'make.gather': { part: ANY, when: 'You ask Wim, and still need things to make something. Pictures of them show below', in: ALL, text: 'For the {thing}, I think we need these:', fills: THING },
   'make.bench': { part: ANY, when: 'You ask Wim, and have everything to make it at a workbench', in: ALL, text: 'You have it all! Go on, make the {thing} at a workbench. Can I watch?', fills: THING },
   'make.hand': { part: ANY, when: 'You ask Wim, and have everything to make it without a workbench', in: GEAR, text: 'You have it all! Look for the {thing} under Recipes in your bag.', fills: THING },
+  'make.patch': { part: ANY, when: 'You ask Wim, and have everything to craft a patch, which you do in the recipe book', in: GEAR, text: 'You have it all! You can craft the {thing} right here. Can I watch?', fills: THING },
   putBench: { part: ANY, when: 'You ask Wim with a workbench in your bag', in: ALL, text: 'Are you carrying a whole workbench? Put it down somewhere nice.' },
 
   'warn.woods': stones('the woods past the bridges, on land where a river runs around the start', 'I wouldn’t cross yet. It might not be safe over there.'),
@@ -109,6 +110,7 @@ export const WIM_LINES = {
   'now.xp': now('to earn XP for the first level', 'You’re starting to glow a little. Do a few more things.'),
   'now.shrine': now('to level up at a shrine', 'You’re brighter than before. A shrine would like that.'),
   'now.roles': now('to make a shield or a staff', 'A shield or a staff? I’d pick one. You have the hands.'),
+  'now.role-on': now('to put the new shield or staff on', 'It won’t do much in your bag. Put it on your Patchwork.'),
   'now.stones': now('the stacked stones', 'Somebody stacked stones in the Mushroom Hollow. They never finished. Rude.'),
   'now.soup': now('to follow the smell of soup', 'Sniff, sniff. This way, this way.'),
   'now.pot': now('the mushroom cook’s riddle', 'Three things go in. I would eat all of them.'),
@@ -127,6 +129,8 @@ export const WIM_LINES = {
   'now.camp': now('to clear an enemy camp', 'A whole camp of them! It fills up again every night. Bring a friend and there’s more for everyone.'),
   'now.midnight': now('to face the Seamantis again', 'She’s awake again. She has you in her silk now. Lots of you.'),
   'now.market': now('to find the market', 'The market! It’s behind a door in the cliffs, by the giant trees. Come on, come on.'),
+  'now.mender': now('to find the old mender, far in the south', 'She’s far down south, where the mushrooms glow. I marked it on your map!'),
+  'now.favor': now('to gather what the old mender asked for', 'Glowcaps, and her lost yarn. She loses a lot of yarn.'),
   'now.gate': now('to get off Ondalo’s beach, while its gate is shut', 'There’s a gate in the cliff. It only opens from in here. Lucky us.'),
   'now.tower': now('to light the lantern tower in the market, in worlds from before the city half rebuilt itself', 'The old lantern in the market is still dark. Your pearl could wake it.'),
   'now.mend': now('to go back to the market, with the power of the Tollstorm', 'It’s still calling me. Back to the market! Quick, quick!'),
@@ -158,6 +162,11 @@ export const WIM_LINES = {
 
   'late.doors': { part: FREE, when: 'The ending is over, and you are strong enough for the two bosses behind the storm doors. He says it once', in: GEAR, text: 'The storm is gone, and two old doors stand open. Far, far away. I’ll show you!' },
   'late.midnight': { part: FREE, when: 'You have beaten both bosses behind the storm doors', in: GEAR, text: 'Did you feel that? Back at the silky glade. She’s awake. And she’s angry.' },
+  'mender.statue': { part: FREE, when: 'After his memory of the market he wanders off to a broken statue there, and you come up to him', in: GEAR, text: 'Wait. I know that swirl.' },
+  'mender.hums': { part: FREE, when: 'At the broken statue in the market, right after that', in: GEAR, text: 'She hummed. Always hummed. And I got so sleepy...' },
+  'mender.goes': { part: FREE, when: 'Right after that, as the goal to find the one who hums comes. Then he leads you there', in: GEAR, text: 'Maybe she still hums! Come!' },
+  'mender.hears': { part: FREE, when: 'You were done with the market before the old mender was in the game. He says it once, and her place is circled on your map', in: GEAR, text: 'Somebody is humming, way down south. I know that hum!' },
+  'mender.near': { part: FREE, when: 'You follow him to the old mender, and come close to her for the first time', in: GEAR, text: 'Shh. Hear it?' },
   'mend.calls': { part: FREE, when: 'You beat the Tollstorm, and he has taken in the power shard that it left. Then the goal about going back to the market comes up. He says it once', in: GEAR, text: 'I feel funny. I think something is calling me back to the market.' },
   'mend.way': { part: FREE, when: 'You come back to the ruined market with him after the Tollstorm. One row after the other', in: GEAR, rows: true, text: 'Here, here! Home place!\nCome to the middle. Quick, quick!' },
   'mend.wakes': { part: FREE, when: 'You are at the round gate in the middle of the market, and he feels a power, just before half of the city rebuilds itself. One row after the other', in: GEAR, rows: true, text: 'Hmm…\nI feel… something.\nThere is something I must do!' },
@@ -200,16 +209,16 @@ export const WIM_LINES = {
   'how.trail.branch': how('branches', 'Pick them up under trees, or split light wood at a workbench, with an axe'), 'how.trail.stone': how('stones', 'Pick them up beside water'),
   'how.trail.thistle_tuft': how('thistle tufts', 'Beat an imp. Each one drops it'), 'how.trail.glow_gem': how('gem fruit', 'Some lies at the end of the old dirt path. More grows from gem seeds in a planter'),
   'how.brook_flax': how('brook flax', 'Pick it along the Boulder Brook, right behind Ondalo’s beach', ALL),
-  'how.reed': how('reeds', 'Pick it along the water in the forest', ALL), 'how.amber': how('amber', 'Break amber rocks with a pickaxe, a bit further out in the forest', ALL),
+  'how.reed': how('reeds', 'Pick it along the water in the forest', ALL), 'how.amber': how('amber', 'Break amber rocks with a pickaxe. Most are at the Giant Trees and in the Mushroom Hollow', ALL),
   'how.glowcap': how('glowcaps', 'Pick one in the Mushroom Hollow', ALL), 'how.moon_moss': how('moon moss', 'Pick it in the Mushroom Hollow', ALL),
   'how.gear.birch_wood': how('light wood', 'Cut green trees with an axe'), 'how.gear.oak_wood': how('purple wood', 'Cut the purple trees of the Mushroom Hollow with an Amber Axe'), 'how.gear.redwood': how('birch wood', 'Cut the white birches of the Birch Grove with a Silver Axe'),
-  'how.gear.dawnsilver': how('dawnsilver', 'Break silver rocks on the mountain with an Amber Pickaxe'),
-  'how.gear.rose_quartz': how('rose quartz', 'Break the pink rocks of the Mushroom Hollow with a Silver Pickaxe'), 'how.gear.nightglass': how('nightglass', 'Break the dark rocks of the Glowing Deeps with a Rose Quartz Pickaxe'),
+  'how.gear.dawnsilver': how('dawnsilver', 'Break silver rocks with an Amber Pickaxe. Some stand in the Birch Grove and deep in the Mushroom Hollow, and most on the mountain'),
+  'how.gear.rose_quartz': how('rose quartz', 'Break the pink rocks of the Puffball Field, the Shelf Stumps and the Giant Flowers with a Silver Pickaxe'), 'how.gear.nightglass': how('nightglass', 'Break the dark rocks of the Glowing Deeps with a Rose Quartz Pickaxe'),
   'how.gear.golden_wood': how('golden wood', 'Cut a Golden Tree with a Silver Axe. A few stand in the forest, and you see them from far away'), 'how.gear.moon_wood': how('moon wood', 'Cut a Moon Tree in the Mushroom Hollow with a Rose Quartz Axe'), 'how.gear.ember_wood': how('ember wood', 'Cut an Ember Pine on the mountain with a Rose Quartz Axe'),
   'how.gear.bark_curl': how('bark curls', 'Falls out of green trees while you cut them. After five without one, the next has it for sure'), 'how.gear.owl_feather': how('owl feathers', 'Rarely falls out of green trees while you cut them'),
   'how.gear.clover': how('clover', 'Rarely falls out of the purple trees of the Mushroom Hollow while you cut them'),
   'how.gear.red_resin': how('birch sap', 'Rarely falls out of the white birches of the Birch Grove while you cut them'),
-  'how.gear.star_iron': how('star iron', 'Lies in plain rocks that you break. After nine without one, the next has it for sure'), 'how.gear.blue_amber': how('blue amber', 'Rarely lies in amber rocks that you break'), 'how.gear.moonstone': how('moonstone', 'Lies in silver rocks that you break, on the mountain. After seven without one, the next has it for sure'),
+  'how.gear.star_iron': how('star iron', 'Lies in plain rocks that you break. After nine without one, the next has it for sure'), 'how.gear.blue_amber': how('blue amber', 'Rarely lies in amber rocks that you break'), 'how.gear.moonstone': how('moonstone', 'Lies in silver rocks that you break. After seven without one, the next has it for sure'),
   'how.gear.pale_silk': how('pale silk', 'Beat a Veteran. Each one drops some, and weaker enemies now and then'),
   // On land without a first trail, `how.trail` doesn't count.
   'how.gear.glow_gem': how('gem fruit, on land without a first trail', 'Plant gem seeds in a planter and pick what grows', []), 'how.gear.thistle_tuft': how('thistle tufts, on land without a first trail', 'Fight imps and thistle cubs until one drops it', []),

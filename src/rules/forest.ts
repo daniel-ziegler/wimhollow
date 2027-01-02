@@ -47,6 +47,8 @@ export interface Wild {
   area?(x: number, z: number): number;
   /** The area that the ground looks like, for drawing only: the lab's islands lie in none. */
   homes?(x: number, z: number): number;
+  /** How much of a people's own country this is, from 0 to 1, see countries.ts. */
+  country?(x: number, z: number): number;
   /** Tiles from here to the edge of that area. */
   deep?(x: number, z: number): number;
   /** Bridges and stones that people walk on over water. */

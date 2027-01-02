@@ -5,9 +5,10 @@ import { STEP_MS } from '../rules/config';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { WAS_RESET, WAS_RETURNED } from '../rules/features/testing';
 import { isDifficulty } from '../rules/features/difficulty';
-import { cleanName, cleanTitle, isSecret, MOST_FRIENDS, newCode, readCode, seenName, UNUSED_DAYS, type FriendsAsk, type FriendsNo, type FriendsState } from '../rules/friends';
+import { cleanName, cleanTitle, isSecret, UNLIKE_SHARED, newCode, readCode, seenName, UNUSED_DAYS, type FriendsAsk, type FriendsNo, type FriendsState } from '../rules/friends';
 import { ADVENTURES, HOME, isLandName, isWorldName, LANDS, WORLDS, type LandName, type WorldName } from '../rules/lands';
 import { openAttempts } from './attempt-save';
+import { BOARDS_PATH, savedBoards } from './boards';
 import { SaveError } from '../rules/adventure';
 import type { WorldMap } from '../rules/map';
 import { CLOSE, MAX_MESSAGE_LENGTH } from '../rules/protocol';
@@ -20,13 +21,15 @@ import type { Env } from './index';
 import { landFile, readLand } from './land-file';
 import { goesOn, moveLand } from './move-land';
 import { beginWith, isNew, newWorldFile, type NewWorld } from './new-world';
+import { Beat } from './beat';
+import { packed, takesPacks } from './packs';
 import { Room } from './room';
 import { keepIn, Rows } from '../client/solo/keep';
 import { Together } from '../client/allies/together';
 import { middleOf } from '../rules/daytime';
 import { BUSY_PATH, KNOCKS, TOGETHER } from '../rules/together';
 import { Save, type Database, type Row } from './save';
-import { bringBack, keepCopy, startOver } from './start-over';
+import { bringBack, keepCopy, landBefore, startOver } from './start-over';
 import { WildSave } from './wild-save';
 
 /** Friends' worlds are named with this and their id. */
@@ -46,6 +49,8 @@ export class WorldHost extends DurableObject<Env> {
   private readonly health: Health;
   /** Something went wrong, and it is about to restart from the save. */
   private over = false;
+  /** It is being reset, or an earlier world brought back. */
+  private renewing = false;
   private readonly world: WorldName;
   /** Only in a world for friends. */
   private readonly friends: FriendsSave | null;
@@ -57,13 +62,15 @@ export class WorldHost extends DurableObject<Env> {
   private readonly lands = new Map<LandName, WorldMap>();
   /** What it begins with, if nobody was ever here. */
   private begins: NewWorld | undefined;
-  private timer: ReturnType<typeof setInterval> | undefined;
+  /** Something was written since the last look at how long that takes, and when that was. */
+  private wrote = false; private timedAt = 0;
+  private readonly timer = new Beat(STEP_MS, () => this.safely(() => { this.health.stepped(); this.room.step(); this.runTimer(); this.timeSaves(); }));
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     const { storage } = ctx;
     const db: Database = {
-      run: (sql, ...values) => { try { return storage.sql.exec(sql, ...values).toArray() as Row[]; } catch (cause) { throw new SaveError('The save failed', { cause }); } },
+      run: (sql, ...values) => { if (!sql.startsWith('SELECT')) this.wrote = true; try { return storage.sql.exec(sql, ...values).toArray() as Row[]; } catch (cause) { throw new SaveError('The save failed', { cause }); } },
       together: work => storage.transactionSync(work),
     };
     // Cloudflare can start a world without telling it its name. Find it by its id then, so that no world opens another one's save.
@@ -106,6 +113,7 @@ export class WorldHost extends DurableObject<Env> {
   }
   /** The land that the build made ahead (land-file.ts). Without it the world makes its land by itself, which takes several seconds. */
   private async fetchLand(name: LandName) {
+    if (this.lands.has(name)) return;
     const shared = sharedLands.get(name);
     if (shared) { this.lands.set(name, shared); return; }
     const from = Date.now();
@@ -139,9 +147,8 @@ export class WorldHost extends DurableObject<Env> {
   private open(name: WorldName, db: Database): Room {
     if (this.together) return this.openTogether();
     const wild = name === 'main' ? undefined : new WildSave(db, WORLDS[name]);
-    const { friends } = this, adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), think: ADVENTURES[name].gear ? this.think() : undefined, failed: (what: string, error: unknown) => { console.error(`Error in ${what}. The rest of the world goes on`, error); this.health.failed(what, error); }, startOver: () => this.startOver(name, db), bringBack: () => this.bringBack(name, db),
-      // Strangers play in these: no test tools, nothing written down for the team, and nobody who answers live.
-      ...(friends && { testing: false, attempts: undefined, think: undefined, startOver: undefined, bringBack: undefined, most: MOST_FRIENDS }) };
+    const { friends } = this, adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), think: ADVENTURES[name].gear ? this.think() : undefined, failed: (what: string, error: unknown) => { console.error(`Error in ${what}. The rest of the world goes on`, error); this.health.failed(what, error); }, startOver: () => this.startOver(name, db), bringBack: (no: (why: string) => void) => this.bringBack(name, db, no),
+      ...(friends && UNLIKE_SHARED) };
     const save = new Save(db), { begins } = this;
     this.begins = undefined;
     // Only this once: a world that was reset has its tables, and works it out by itself.
@@ -164,15 +171,31 @@ export class WorldHost extends DurableObject<Env> {
     });
   }
 
-  /** The test tools' reset. The old room is over before anyone can come in again, so nothing from it reaches the new save. */
+  /**
+   * The test tools' reset. The old room is over before anyone can come in again, so nothing from it reaches the new save.
+   * A new world may begin on other land than this one stands on (`STAYED`). Making that here takes longer than Cloudflare lets a world
+   * run, which then ends it with nothing saved and nobody told. So what the build made ahead is fetched first.
+   */
   private startOver(name: WorldName, db: Database) {
-    startOver(db, Date.now());
-    this.openAgain(name, db, WAS_RESET);
+    this.whenFetched(() => [this.fetchNew(name), this.fetchLand(WORLDS[name])], () => {
+      if (!this.lands.has(WORLDS[name])) { this.begins = undefined; this.room.sayToAll('The world could not be reset just now. Nothing was lost. Please try again.'); return; }
+      startOver(db, Date.now());
+      this.openAgain(name, db, WAS_RESET);
+    });
   }
-  private bringBack(name: WorldName, db: Database): string | null {
-    const why = bringBack(db, Date.now());
-    if (!why) this.openAgain(name, db, WAS_RETURNED);
-    return why;
+  /** `no` hears why, if it can't. */
+  private bringBack(name: WorldName, db: Database, no: (why: string) => void) {
+    const land = landBefore(db);
+    this.whenFetched(() => isLandName(land) ? [...new Set([land, goesOn(land, WORLDS[name])])].map(l => this.fetchLand(l)) : [], () => {
+      const why = bringBack(db, Date.now());
+      if (why) no(why); else this.openAgain(name, db, WAS_RETURNED);
+    });
+  }
+  /** Nothing else happens in the world meanwhile, and a second press meanwhile does nothing. What is fetched has to begin in there: an answer to anything begun before would wait for the end of it, and the other way round. */
+  private whenFetched(fetch: () => Promise<void>[], then: () => void) {
+    if (this.renewing) return;
+    this.renewing = true;
+    void this.ctx.blockConcurrencyWhile(async () => { await Promise.all(fetch()); this.safely(then); this.renewing = false; });
   }
   private openAgain(name: WorldName, db: Database, said: string) {
     const old = this.room;
@@ -185,6 +208,8 @@ export class WorldHost extends DurableObject<Env> {
     if (this.friends) return this.knock(this.friends);
     // Without waking the room: if it sleeps, nobody is in it.
     if (this.together && new URL(request.url).pathname === BUSY_PATH) return Response.json({ busy: !!this.opened && !this.opened.empty }, { headers: { 'Cache-Control': 'no-store' } });
+    // From the save alone, without waking the room.
+    if (new URL(request.url).pathname === BOARDS_PATH) { const boards = savedBoards(this.db, Number(new URL(request.url).searchParams.get('back')) || 0); return Response.json(boards ?? { state: 'not-found' }, { status: boards ? 200 : 404, headers: { 'Cache-Control': 'no-store' } }); }
     if (new URL(request.url).pathname === ATTEMPTS_PATH) return Response.json(this.room.attempts(this.world), { headers: { 'Cache-Control': 'no-store' } });
     if (new URL(request.url).pathname === HEALTH_PATH && !this.opened) { const from = Date.now(); void this.room; await clockGoesOn(); this.health.took('worldOpened', Date.now() - from); }
     if (new URL(request.url).pathname === HEALTH_PATH) return Response.json({ world: this.world, resting: this.room.empty, saveBytes: this.ctx.storage.sql.databaseSize, ...this.health.report() });
@@ -192,8 +217,8 @@ export class WorldHost extends DurableObject<Env> {
     // Plain accept(), not Cloudflare's hibernating sockets: the timer keeps this object awake while anyone plays,
     // and with nobody connected it goes to sleep by itself.
     server.accept();
-    const guest = this.room.connect(server);
-    server.addEventListener('message', event => this.safely(() => guest.message(event.data)));
+    const to = packed(server), guest = this.room.connect(to);
+    server.addEventListener('message', event => this.safely(() => { to.packs ||= takesPacks(event.data); guest.message(event.data); }));
     const closed = () => this.safely(() => { guest.closed(); this.runTimer(); });
     server.addEventListener('close', closed);
     server.addEventListener('error', closed);
@@ -201,11 +226,19 @@ export class WorldHost extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: browser, ...(this.together && { headers: { 'Sec-WebSocket-Protocol': KNOCKS } }) });
   }
 
+  /** Cloudflare holds back what the world says until all that it saved before is safe in several places. Once a second this measures how long that takes. */
+  private timeSaves() {
+    const from = Date.now();
+    if (!this.wrote || from - this.timedAt < 1000) return;
+    this.wrote = false; this.timedAt = from;
+    this.ctx.storage.sync().then(() => this.health.saved(Date.now() - from), () => { /* the save says so itself */ });
+  }
+
   private runTimer() {
     // Nobody comes into a world again that was just deleted.
-    if (!this.opened) { clearInterval(this.timer); this.timer = undefined; return; }
-    if (this.room.empty) { if (this.timer !== undefined) clearInterval(this.timer); this.timer = undefined; this.health.rests(); }
-    else this.timer ??= setInterval(() => this.safely(() => { this.health.stepped(); this.room.step(); this.runTimer(); }), STEP_MS);
+    if (!this.opened) { this.timer.stop(); return; }
+    if (this.room.empty) { this.timer.stop(); this.health.rests(); }
+    else this.timer.start();
   }
 
   // ---- a world for friends (docs/guide/friends.md) ----
@@ -233,7 +266,9 @@ export class WorldHost extends DurableObject<Env> {
       const person = friends.person(print);
       if (!person) { away(CLOSE.removed, 'No character here'); return; }
       this.safely(() => {
-        guest = this.room.connect(server);
+        const to = packed(server);
+        to.packs = takesPacks(data);
+        guest = this.room.connect(to);
         // The name is the one that belongs to the secret, whatever the browser says.
         guest.message(JSON.stringify({ ...said, name: person.name, secret: undefined }));
         friends.visited(Date.now());

@@ -9,7 +9,7 @@ export const HIDEAWAY = {
     trumpet: 0.65, lampod: 0.6, glowstone: 0.7, shelfstump: 0.75, fallenshelf: 0.7, crackedpuff: 0.75, puffnest: 0.8,
     cairnniche: 0.8, cloudnest: 0.85, needleheap: 1, nest: 0.75, steamcone: 0.75, warmbowl: 0.8, snowhole: 0.95, bigcone: 0.6, geode: 0.85, crystalnook: 0.9, iceblock: 0.9, icehole: 0.95,
   },
-  /** Until there is something in it again: a day in the game. */
-  back: ROUND_MS,
+  /** Until there is something in it again: two days in the game, because Becca found one too quick. */
+  back: 2 * ROUND_MS,
 } as const;
 export type HideawayLook = keyof typeof HIDEAWAY.looks;

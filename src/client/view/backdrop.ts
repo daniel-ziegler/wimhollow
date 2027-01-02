@@ -15,6 +15,10 @@ const TAKES = 90, FEWEST_SHARES = 4, MOST_SHARES = 6;
 const SPARE = 1.4;
 /** The same where pictures are slow, and people walk further before the next one is done. With too little, all of it had to be drawn at once in every second or third picture. */
 const SPARE_SLOW = 3.2;
+/** The same in a closer view of one place, such as a puzzle, where the camera stands still and each tile has many more points. */
+const SPARE_STILL = 0.6;
+/** Points: its picture's size goes up and down by this much at a time. */
+const STEP = 128;
 /** Pictures count as slow from so many milliseconds on, and until they are this quick again. */
 const SLOW = { from: 45, until: 30 };
 
@@ -27,6 +31,9 @@ export type Holes = readonly [THREE.Vector4, THREE.Vector4];
 export const noHoles = (): Holes => [new THREE.Vector4(), new THREE.Vector4()];
 export const copyHoles = (to: Holes, from: Holes) => to.forEach((hole, i) => hole.copy(from[i]!));
 interface Drawn { holes: Holes; /** The lights it was drawn in, the same for all its shares. */ lights: Lit; camera: THREE.OrthographicCamera; seconds: number; target: THREE.WebGLRenderTarget; at: THREE.Vector3; tall: number; near: number; wide: number; high: number; /** Of its points, for each of the picture it was drawn for. */ fine: number; /** Tiles past the picture's edge. */ spare: number }
+
+/** Those closest to the camera first, over all shares, so that what they hide is left out before its color is worked out. */
+const nearest = (all: THREE.Object3D[], away: THREE.Vector3) => { const far = ({ matrixWorld: { elements: m } }: THREE.Object3D) => m[12]! * away.x + m[13]! * away.y + m[14]! * away.z; return all.sort((a, b) => far(a) - far(b)); };
 
 export class Backdrop {
   /** Lie behind everything: one has its colors and hides what is behind trees or below the ground, and one marks where trees are. */
@@ -45,6 +52,8 @@ export class Backdrop {
   private pace = 16;
   /** How many tiles past the edge the next one shows. */
   spare = SPARE;
+  /** Whether the camera looks at one place and doesn't follow anybody. */
+  still = false;
   private readonly was = new THREE.Color();
   private readonly stage = new THREE.Scene();
   private readonly sight = new THREE.OrthographicCamera();
@@ -55,12 +64,12 @@ export class Backdrop {
     const vectors = () => Array.from({ length: MOST_MOVED }, () => new THREE.Vector4()), none = this.shown.lights.lamps;
     this.stage.matrixWorldAutoUpdate = false; // and no background, for which Three.js would wipe away the earlier shares
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      glslVersion: THREE.GLSL3, uniforms: { uColor: { value: null }, uDepth: { value: null }, uFrom: { value: new THREE.Vector2() }, uCloser: { value: 0 }, uFine: { value: 1 },
+      glslVersion: THREE.GLSL3, uniforms: { uColor: { value: null }, uDepth: { value: null }, uFrom: { value: new THREE.Vector2() }, uCloser: { value: 0 }, uFine: { value: 1 }, uSlope: { value: 0 },
         uTint: SKY.uTint, uTop: SKY.uTop, uDark: SKY.uDark, uLamps: { value: none }, uLampColors: { value: none }, uLampCount: { value: 0 },
         uGone: { value: vectors() }, uGoneColors: { value: vectors() }, uCame: { value: vectors() }, uCameColors: { value: vectors() }, uMoved: { value: new THREE.Vector2() },
         uCorner: { value: new THREE.Vector3() }, uRight: { value: this.right }, uUp: { value: this.up }, uAway: { value: this.away }, uPoint: { value: 0 }, uDeep: { value: 0 } }, depthFunc: THREE.AlwaysDepth,
       vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }',
-      fragmentShader: `precision highp float; precision highp sampler2D; uniform sampler2D uColor, uDepth; uniform vec2 uFrom; uniform float uCloser, uFine; out vec4 o;
+      fragmentShader: `precision highp float; precision highp sampler2D; uniform sampler2D uColor, uDepth; uniform vec2 uFrom; uniform float uCloser, uFine, uSlope; out vec4 o;
 uniform vec4 uLamps[${MOST_LAMPS}], uLampColors[${MOST_LAMPS}], uGone[${MOST_MOVED}], uGoneColors[${MOST_MOVED}], uCame[${MOST_MOVED}], uCameColors[${MOST_MOVED}];
 uniform vec3 uTint, uTop, uCorner, uRight, uUp, uAway; uniform vec2 uMoved; uniform float uDark, uPoint, uDeep; uniform int uLampCount;
 ${FADES_GLSL}vec3 from(vec4 lamp, vec4 color, vec3 p) { vec3 d = (p - lamp.xyz)*vec3(1., .75, 1.); float f = 1. - dot(d, d)/(lamp.w*lamp.w); return f > 0. ? color.rgb*fades(f, color.w) : vec3(0.); }
@@ -77,7 +86,8 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; ivec2 n = ivec2(at), by =
   // Past the edge of the land nothing is drawn. A point right at it must not mix with that, or a dark line shows where a river meets the sea.
   if (d < 1. && max(texelFetch(uDepth, n + ivec2(by.x, 0), 0).r, max(texelFetch(uDepth, n + ivec2(0, by.y), 0).r, texelFetch(uDepth, n + by, 0).r)) >= 1.) c = texelFetch(uColor, n, 0).rgb;
   if (uMoved.x + uMoved.y > 0. && d < 1.) c = moved(c, uCorner + uRight*(gl_FragCoord.x*uPoint) + uUp*(gl_FragCoord.y*uPoint) + uAway*((d + uCloser)*uDeep));
-  o = vec4(c, 1.); gl_FragDepth = d >= 1. ? 1. : d + uCloser; }`,
+  // Its depth is that of the middle of its point, and this one lies up to half a point beside it. On the ground that is further away or closer, which was more than what lies just on the ground is above it: the ground came through rock steps in thin stripes.
+  o = vec4(c, 1.); gl_FragDepth = d >= 1. ? 1. : d + uCloser + (fract(at.y) - .5)*uSlope; }`,
     }));
     const trees = new THREE.Mesh(this.mesh.geometry, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.mesh.material.uniforms, vertexShader: this.mesh.material.vertexShader, colorWrite: false, depthWrite: false, depthTest: false, ...marks(TREE),
       fragmentShader: 'precision highp float; uniform sampler2D uColor; uniform vec2 uFrom; uniform float uFine; out vec4 o; void main() { if (texelFetch(uColor, ivec2(gl_FragCoord.xy*uFine + uFrom), 0).a > .75) discard; o = vec4(1.); }' }));
@@ -153,6 +163,7 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; ivec2 n = ivec2(at), by =
       target.scissorTest = false;
     }
     u.uColor!.value = this.shown.target.texture; u.uDepth!.value = this.shown.target.depthTexture; (u.uFrom!.value as THREE.Vector2).set(at.x, at.y); u.uCloser!.value = at.closer; u.uFine!.value = at.fine;
+    u.uSlope!.value = tall / (high * at.fine) * this.up.y / -this.away.y / (camera.far - camera.near);
     this.follow(camera, tall / high, wide, high);
     land.left(this.shown.holes);
   }
@@ -194,22 +205,34 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; ivec2 n = ivec2(at), by =
   }
   private readonly shows = (o: THREE.Object3D) => o.visible && !this.late.has(o) && (!o.frustumCulled || this.frustum.intersectsObject(o));
 
+  /** Which share of something's place on the picture a camera shows, about, from 0 to 1. */
+  private within(o: THREE.Object3D, { position, left, right, top, bottom }: THREE.OrthographicCamera) {
+    const shape = (o as THREE.Mesh).geometry; if (!shape.boundingSphere) shape.computeBoundingSphere();
+    const { center, radius: r } = shape.boundingSphere!, at = this.step.copy(center).applyMatrix4(o.matrixWorld).sub(position), x = at.dot(this.right), y = at.dot(this.up), shows = (at: number, least: number, most: number) => Math.max(0, Math.min(at + r, most) - Math.max(at - r, least)) / (2 * r);
+    return shows(x, left, right) * shows(y, bottom, top);
+  }
   private begin(camera: THREE.OrthographicCamera, { trees, plants, ground, arranged, holes }: Behind, seconds: number, wide: number, high: number, tall: number, parts: number) {
-    const { next } = this, points = high / tall * this.fine, spare = Math.ceil(this.spare * points) + 1, w = Math.ceil(wide * this.fine) + spare * 2, h = Math.ceil(high * this.fine) + spare * 2;
-    if (next.target.width !== w || next.target.height !== h) next.target.setSize(w, h);
-    Object.assign(next, { tall, near: camera.near, wide, high, fine: this.fine, spare: this.spare }); next.at.copy(camera.position); copyHoles(next.holes, holes); keepLights(next.lights); next.seconds = seconds;
+    const { next } = this, { target } = next, points = high / tall * this.fine, most = this.still ? SPARE_STILL : this.spare, needs = [wide, high].map(n => Math.ceil(n * this.fine) + (Math.ceil(most * points) + 1) * 2) as [number, number];
+    // A camera that comes closer needs another size for every picture. New ones each time, of some 40 MB, came faster than graphics chips let go of the old, and some lost the picture. So it keeps its size on the way, where the next picture is drawn whole anyway and needs hardly anything past its edge, and gets the right one once the camera rests. That comes in steps too, and one that is a little too large stays.
+    const room = Math.min(target.width - wide * this.fine, target.height - high * this.fine) / 2 - 2, onItsWay = this.shown.tall !== tall && this.fits(this.shown, wide, high) && this.fits(next, wide, high) && room > 0;
+    const suits = (has: number, need: number) => has >= need && has < need + STEP * 2;
+    if (!onItsWay && !(suits(target.width, needs[0]) && suits(target.height, needs[1]))) target.setSize(...needs.map(n => Math.ceil(n / STEP) * STEP) as [number, number]);
+    const { width: w, height: h } = target, spare = onItsWay ? Math.min(most, room / points) : most;
+    Object.assign(next, { tall, near: camera.near, wide, high, fine: this.fine, spare }); next.at.copy(camera.position); copyHoles(next.holes, holes); keepLights(next.lights); next.seconds = seconds;
     // Its points always lie on the same places of the land, or edges would shiver with each new one while you walk.
     for (const way of [this.right, this.up]) { const at = next.at.dot(way) * points; next.at.addScaledVector(way, (Math.round(at) - at) / points); }
     next.camera.copy(camera, false); next.camera.position.copy(next.at); next.camera.updateMatrixWorld();
     Object.assign(next.camera, { left: -w / 2 / points, right: w / 2 / points, top: h / 2 / points, bottom: -h / 2 / points });
     next.camera.updateProjectionMatrix(); this.see(next);
     const copies = (o: THREE.Object3D) => (o as THREE.InstancedMesh).count ?? ((o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry).instanceCount ?? 1;
+    // Plants and ground cost as much as they cover of it: a piece at the edge, hardly a tenth of one in the middle.
+    const work = (o: THREE.Object3D, kind: readonly THREE.Object3D[]) => copies(o) * (kind === trees ? 1 : 0.05 + this.within(o, next.camera));
     this.shares = [[]]; this.fresh = true; this.arranged = arranged; this.trees = 0;
     // How much of the work each kind is, about. Every share gets as much of it as the others.
     let done = 0;
-    for (const [kind, much] of [[trees, 0.35], [plants, 0.4], [ground, 0.25]] as const) {
-      const seen = kind.filter(this.shows), all = seen.reduce((n, o) => n + copies(o), 0);
-      for (const o of seen) { if (done > this.shares.length / parts - 0.02 && this.shares.length < parts) this.shares.push([]); this.shares.at(-1)!.push(o); done += much * copies(o) / all; }
+    for (const [kind, much] of [[trees, 0.2], [plants, 0.55], [ground, 0.25]] as const) {
+      const seen = kind === plants ? nearest(kind.filter(this.shows), this.away) : kind.filter(this.shows), all = seen.reduce((n, o) => n + work(o, kind), 0);
+      for (const o of seen) { if (done > this.shares.length / parts - 0.02 && this.shares.length < parts) this.shares.push([]); this.shares.at(-1)!.push(o); done += much * work(o, kind) / all; }
       if (kind === trees) this.trees = this.shares.length;
     }
   }

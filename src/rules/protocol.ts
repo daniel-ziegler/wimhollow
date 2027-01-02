@@ -1,10 +1,11 @@
 // Every message between browser and server. A browser can send anything at all, so the server only accepts
 // what parseClientMessage() lets through.
-import { DASH, MAX_NAME_LENGTH, MAX_STEPS_PER_MESSAGE, PULL } from './config';
+import { DASH, MAX_STEPS_PER_MESSAGE, PULL } from './config';
 import { isFeatureName, type FeatureName } from './features';
 import { isItemId, type ItemId, type Items, type RecipeId } from './items';
 import type { Changes, Cleared, Move } from './land';
 import type { LandName } from './lands';
+import { cleanName } from './names';
 import { isObjectKind, type ObjectKind, type PlacedObject } from './objects';
 import type { Note } from './adventure';
 import type { Thing } from './things';
@@ -24,13 +25,14 @@ export type ClientMessage =
   // The rest only work in worlds with the prototype's features.
   /** Use a thing you stand next to. */
   | { t: 'use'; id: number }
-  /** Use an item from your bag on a spot nearby. */
-  | { t: 'useItem'; item: ItemId; x: number; z: number }
+  /** Use an item from your bag on a spot nearby. way: how someone rotated it before, in eighths of a turn (`ROTATES` in features/placing.ts). */
+  | { t: 'useItem'; item: ItemId; x: number; z: number; way?: number }
   /** One feature's own message. The feature checks what is in it. */
   | { t: 'ask'; feature: FeatureName; ask: Record<string, unknown> }
   | { t: 'here' }
   /** They are going to the main menu. The answer is `safe`, once all of theirs is saved. */
-  | { t: 'leave' };
+  /** back: only for a while, because this browser can't draw the world right now. */
+  | { t: 'leave'; back?: true };
 
 export interface PlayerInfo { id: number; name: string; look: number; x: number; z: number; facing: number; story?: number }
 
@@ -40,7 +42,8 @@ export type Moved = [id: number, x: number, z: number, facing: number, story?: n
 export type ServerMessage =
   | { t: 'welcome'; you: number; tick: number; players: PlayerInfo[]; objects: PlacedObject[]; wild?: Changes & { land: LandName }; adventure?: { things: Thing[]; bag: Items; recipes: RecipeId[] } }
   | { t: 'joined'; player: PlayerInfo }
-  | { t: 'left'; id: number }
+  /** away: they are coming back, see `leave`. */
+  | { t: 'left'; id: number; away?: true }
   /** moved: who moved since the last message. ack: the last of your own steps the server has taken. */
   | { t: 'tick'; tick: number; moved: Moved[]; ack?: number }
   | { t: 'placed'; object: PlacedObject }
@@ -67,12 +70,7 @@ export const CLOSE = { elsewhere: 4001, idle: 4002, full: 4003, badMessage: 4004
 
 export const MAX_MESSAGE_LENGTH = 1024;
 
-/** A tidy name, or null if it can't be one. */
-export function cleanName(value: unknown): string | null {
-  if (typeof value !== 'string' || value.length > 200) return null;
-  const name = value.normalize('NFKC').replace(/[^\p{L}\p{M}\p{N} '._-]/gu, '').replace(/\s+/g, ' ').trim();
-  return /[\p{L}\p{N}]/u.test(name) && [...name].length <= MAX_NAME_LENGTH ? name : null;
-}
+export { cleanName };
 /** Two spellings with the same key are the same person. */
 export const nameKey = (name: string) => name.toLowerCase();
 
@@ -121,12 +119,14 @@ export function parseClientMessage(text: unknown): ClientMessage | null {
     case 'use':
       return whole(m.id) ? { t: 'use', id: m.id } : null;
     case 'useItem':
-      return isItemId(m.item) && spot(m.x) && spot(m.z) ? { t: 'useItem', item: m.item, x: m.x, z: m.z } : null;
+      return isItemId(m.item) && spot(m.x) && spot(m.z) && (m.way === undefined || (whole(m.way) && m.way >= 0 && m.way < 8)) ? { t: 'useItem', item: m.item, x: m.x, z: m.z, ...(m.way !== undefined && { way: m.way }) } : null;
     case 'ask':
       return isFeatureName(m.feature) && typeof m.ask === 'object' && m.ask !== null && !Array.isArray(m.ask)
         ? { t: 'ask', feature: m.feature, ask: m.ask as Record<string, unknown> } : null;
-    case 'here': case 'leave':
-      return { t: m.t };
+    case 'here':
+      return { t: 'here' };
+    case 'leave':
+      return m.back === true ? { t: 'leave', back: true } : { t: 'leave' };
     default:
       return null;
   }

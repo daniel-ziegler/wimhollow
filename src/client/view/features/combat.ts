@@ -1,6 +1,8 @@
 // Draws the fight: imps, fists, the sword, hits, and the strip of ground an imp is about to jump across.
+import { litBy, OWN_HIT, ringBy } from '../../own-hit';
 import { snapOf } from './snaps';
 import { AT_PERSON } from '../../../rules/features/kinds/drizzlepot';
+import { WHIRL_RISE } from '../../../rules/features/kinds/whirl';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { aiming, CROSSBOW_READY } from './crossbow-pose';
@@ -27,6 +29,7 @@ import { WHIRL, whirled } from './finale';
 import { Pivot } from '../moves/pivot';
 import { dashOf } from '../../dash';
 import { beganAt, fightOf, msOf, whirling, ownStops, sends, PIVOT, TURNING, type Happening, type SeenImp, type Swing } from '../../fight';
+import { looksFrom } from '../../revive';
 import type { Blade, Game, More, Person, Pose } from '../../game';
 import { DROPS, INGREDIENTS_OF } from '../../../rules/features/drops';
 import { type ItemId } from '../../../rules/items';
@@ -62,6 +65,7 @@ import { LATER } from './dash';
 import { gaits } from '../moves/gait';
 import { LeaveSign, shakeOf } from './leaves';
 import { FIGURES, type Figure } from './figures';
+import { Settle } from '../settle';
 import { dressFor, postureOf } from './rank-looks';
 import { reactsOf } from '../../../rules/features/reacts';
 import { restOf, slower, softFor, WHITE_RESTS } from './reacts';
@@ -76,6 +80,8 @@ import { rankWays, waysText } from './rank-ways';
 import { HIT_LOOKS, hitLook, hitsOf } from './hit-looks';
 import { hex, LOOK, type Element } from '../../pack/look';
 import { fourOf, looseOnly } from '../../makings/mix';
+import { MAKINGS } from '../../makings/matter';
+import { coreOf } from '../../pack/stone';
 import { TINTS, tintOf, wind } from '../wind/looks';
 import { tinted } from '../wind/burst';
 import { airOf, type Blade as WindBlade, type Wind } from '../wind/wind';
@@ -90,6 +96,7 @@ import { tuneSpin, tuneSwings, type TrailLook } from './swing-knobs';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import { actor, doerOf, isOther, jolts, moves, onEnemy, share, small } from '../../others';
 import { ownShake } from '../../shaking';
+import { legible, manyBars, wantsBar } from '../../legible';
 
 const HEART = COLORS.corals[2], CREAM = COLORS.golds[3], GOLD = COLORS.golds[1];
 /** Towards the camera, for marks that float above things. It is right from the start, and copied from the camera whenever bits fly. */
@@ -121,22 +128,26 @@ export class Lane {
 
 const BACK = new THREE.Matrix4(), TURN = new THREE.Matrix4();
 const YELLOW = 0xffd23f;
-/** The "!" in one piece, its ink first and the color on top. */
-function bang(color: number) {
+/** The "!" in one piece, its ink first and the color on top. edge: a pale one around it all, to tell it from red bars behind it. */
+function bang(color: number, edge?: number) {
   const paint = (shape: THREE.BufferGeometry, c: number) => { const { r, g, b } = new THREE.Color(c), n = shape.getAttribute('position').count; return shape.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [r, g, b]).flat(), 3)); };
   const stroke = () => new THREE.PlaneGeometry(0.1, 0.24).translate(0, 0.2, 0), dot = () => new THREE.PlaneGeometry(0.1, 0.1);
-  return mergeGeometries([paint(stroke().scale(1.6, 1.16, 1), INK), paint(dot().scale(1.6, 1.6, 1), INK), paint(stroke(), color), paint(dot(), color)])!;
+  return mergeGeometries([...(edge === undefined ? [] : [paint(stroke().scale(2.3, 1.34, 1), edge), paint(dot().scale(2.3, 2.3, 1), edge)]), paint(stroke().scale(1.6, 1.16, 1), INK), paint(dot().scale(1.6, 1.6, 1), INK), paint(stroke(), color), paint(dot(), color)])!;
 }
 /** So long an enemy shows that it was startled, in milliseconds. */
 const STARTLED = 1000;
 /** And so long its bar stays after a blow, also when it has more health than the bar shows, as those who only stand there in the lab do. */
 const SHOWS = 3000;
 /** Yellow while a cub waits for you to turn your back, red when something comes at you. An angry cub has none, because its ambush is over. */
-const BANGS = { ready: bang(YELLOW), now: bang(HEART) }, BANG = mark(0xffffff, 6);
+const BANGS = { ready: bang(YELLOW), now: bang(HEART), clear: bang(HEART, CREAM) }, BANG = mark(0xffffff, 6);
 BANG.vertexColors = true;
 /** Attacks of the mountain's enemies that are on their way. */
 const COMING: ReadonlySet<SeenImp['state']> = new Set(['snarl', 'brace', 'crouch']);
+/** A Whirligill spins for about five seconds in a row, and in a pack a "!" stood over every one of them all that time, so it said nothing. Now it has one until it is at full speed, and after that only while it is close to you: closer than `comes` tiles, until it is farther than `leaves`. */
+const SPINS = { comes: 3.2, leaves: 4.2 };
 class Marks {
+  /** You are close to it. */
+  near = false;
   readonly group = new THREE.Group();
   private readonly bang = new THREE.Mesh(BANGS.now, BANG);
   private readonly health; private readonly bar;
@@ -155,10 +166,12 @@ class Marks {
     this.group.add(this.bang);
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || imp.kind === 'thistlurk'), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || (imp.state === 'swell' && (imp.kind !== 'drizzlepot' || imp.form === AT_PERSON)) || COMING.has(imp.state));
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || imp.kind === 'thistlurk'), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), spins = legible.bars && imp.kind === 'whirl' && imp.state === 'rush' && imp.t > WHIRL_RISE.over && !this.near, coming = !angry && !spins && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || (imp.state === 'swell' && (imp.kind !== 'drizzlepot' || imp.form === AT_PERSON)) || COMING.has(imp.state));
     const tall = barHeight(imp), hp = fullHealth(kindOf(imp), imp, !!imp.gear);
     this.health.show(imp.hp, hp, imp.hitAt, now);
     this.bar.visible = imp.barred = !FIGURES[imp.kind].frail?.(imp) && (imp.fought || imp.hp < hp || now - imp.hitAt < SHOWS || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad)));
+    // In a crowd the bar of one that nobody has hurt says nothing.
+    if (alive && this.bar.visible) { wantsBar(); if (manyBars() && imp.hp >= hp && now - imp.hitAt > SHOWS) this.bar.visible = imp.barred = false; }
     if (this.badge) { this.badge.visible = this.bar.visible; this.badge.position.x = besideBar(wideFor(hp, this.health.rank), imp.rank); }
     this.bar.renderOrder = imp.front === undefined ? 5 : orderOf(imp.front).bar; if (this.badge) this.badge.renderOrder = imp.front === undefined ? 6 : orderOf(imp.front).badge;
     this.group.visible = alive;
@@ -170,7 +183,7 @@ class Marks {
     this.readied = ready; this.came = coming;
     const age = now - this.since, pop = 1.35 * (1 + 0.7 * Math.exp(-age / 90)) * clamp(age / 50 + 0.3);
     this.bang.visible = imp.warns = ready || coming;
-    this.bang.geometry = ready ? BANGS.ready : BANGS.now;
+    this.bang.geometry = ready ? BANGS.ready : legible.bars ? BANGS.clear : BANGS.now;
     const over = this.bar.visible ? 0.22 : 0.1;
     if (this.stars) this.stars.position.y = over + 0.04 + overHorns(this.kind, imp.rank, kindOf(imp).power?.size ?? 1);
     this.bang.position.y = this.stars ? over + 0.24 + overStars(this.kind, imp.rank, kindOf(imp).power?.size ?? 1) : this.bar.visible ? 0.16 + frameOver(rankWays.tier === 'body' ? imp.rank : 0) : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;
@@ -201,6 +214,8 @@ function* figureFor({ kind, rank }: SeenImp): Generator<void, Figure> {
   yield* fuseSlowly(figure.group);
   return figure;
 }
+/** How soon an enemy is in its next move (view/settle.ts), in milliseconds. A blow keeps its snap: only the first picture or two lie between. */
+const SETTLES = { blow: 13, fall: 22, other: 34 } as const, BLOWS: ReadonlySet<SeenImp['state']> = new Set(['slash', 'pounce', 'snap', 'slap', 'spring', 'blow', 'rush']);
 /** When a large one that is beaten hits the ground, and when it comes apart, in milliseconds. */
 const TOPPLES = { lands: 390, bursts: 600 };
 class Foe {
@@ -214,6 +229,8 @@ class Foe {
   /** How a look of hits presses it together: which way, how far, and since when. */
   private readonly squeeze = { way: 0, much: 0, at: -1e9 };
   readonly shows = waysText();
+  /** How far you are from it, for its "!". */
+  comesNear(far: number) { this.marks.near = far < (this.marks.near ? SPINS.leaves : SPINS.comes); }
   /** The last blow that moved it. Those that come right after it only make it white. */
   private movedAt = -1e9; private litAt = -1e9; private hitAt = -1e9; private feltAt = -1e9; private litBy: number | undefined;
   /** What it did in the last picture, since when it has been hurt, and whether that broke off an attack, which everybody has to see. */
@@ -222,10 +239,10 @@ class Foe {
   private leant = 0;
   /** How high it flies just now. */
   private aloft = 0;
-  private readonly figure: Figure; private readonly lane; private readonly marks;
+  private readonly figure: Figure; private readonly lane; private readonly marks; private readonly settle: Settle;
   constructor(imp: SeenImp, private readonly game: Game, figure = finished(figureFor(imp))) {
     const { kind, rank } = imp;
-    this.figure = figure; this.lane = new Lane(kind); this.marks = new Marks(kind, rank);
+    this.figure = figure; this.settle = new Settle(figure.group); this.lane = new Lane(kind); this.marks = new Marks(kind, rank);
     this.leans.matrixAutoUpdate = false; this.leans.add(this.figure.group);
     this.group.add(this.lane.mesh, this.leans, this.marks.group);
     this.sting = game.gear ? new Sting(this.figure) : null; this.worn = game.gear ? new Worn(this.figure.group, this.figure.bare) : null;
@@ -303,7 +320,12 @@ class Foe {
     this.lean(imp, now, seconds);
     const seen = slower(this.calmly(imp, now), now, soft, this.movedAt, this.litAt, this.litBy), much = onEnemy(imp.yoursAt, now);
     seen.gentle = !!imp.gentle && dead;
-    if (this.sting) this.sting.pose(seen, now, seconds, onFoes.few ? undefined : elementsOf(this.game).ails.get(imp.id), !onFoes.few && elementsOf(this.game).shocks(imp), elementsOf(this.game).wears.has(imp.id), much); else this.figure.pose(seen, now, seconds);
+    // Its blast is seen and heard at once, while it is drawn a little behind. It is thrown back by it in the same moment.
+    const blew = now - (imp.blewAt ?? -Infinity);
+    if (imp.state === 'wind' && blew < 400) { seen.state = 'blow'; seen.t = blew; } else if (imp.state === 'blow' && blew < 1000) seen.t = Math.max(seen.t, blew);
+    this.settle.pose(seen.state, seen.t, dead ? SETTLES.fall : BLOWS.has(seen.state) ? SETTLES.blow : SETTLES.other, seconds, () => {
+      if (this.sting) this.sting.pose(seen, now, seconds, onFoes.few ? undefined : elementsOf(this.game).ails.get(imp.id), !onFoes.few && elementsOf(this.game).shocks(imp), elementsOf(this.game).wears.has(imp.id), much); else this.figure.pose(seen, now, seconds);
+    });
     this.worn?.frame(imp.state === 'dead' ? undefined : elementsOf(this.game).wears.get(imp.id), imp.facing, imp.id, now, isWinding(imp.state) ? clamp((1 - imp.held) / 0.35) : 0);
     // On the mountain all of it goes up or down with the ground there. In the forest only its feet do.
     if (this.game.land.beyond(imp.x, imp.z)) this.group.position.y = aboveYou(imp.x, imp.z);
@@ -557,6 +579,16 @@ const RAMMING: readonly [Cut, Cut] = [
   { ...SHOVES[0], body: [SHOVES[0].body[0], [0.95, 0.52, 4.8, 3.2, 0, 0, 0.1, -1.1], [1.5, 0.1, 3.4, 1, 0, 0, 0.5, -0.6]], blade: [SHOVES[0].blade[0], facing(0, [0.05, 0.04], 1.95, 0.14), facing(1.5, [1.55, 0.2], 1.15, 0.2)], from: 164, for: 56, stays: 20, rest: 370, holds: 60, oomph: 2.1 },
   { ...SHOVES[1], body: [SHOVES[1].body[0], [-0.85, 0.52, 4.8, -3.2, 0, 0, 0.9, 0.5], [-1.5, 0.1, 3.4, -1, 0, 0, 0.9, 0.4]], blade: [SHOVES[1].blade[0], facing(0, [-0.05, 0.04], 1.95, 0.14), facing(-1.5, [-1.75, 0.2], 1.15, 0.2)], from: 164, for: 56, stays: 20, rest: 370, holds: 60, oomph: 2.1 },
 ];
+/** The huge bash at the end of it, from each side. The turn runs out into it: they sink behind the shield with everything drawn back, and then all of it goes ahead at once and stays there for a moment. */
+const CRASHING: readonly [Cut, Cut] = [
+  { ...BASHES, body: [[-1.75, -0.18, 4, -3.6, 0, 0, 1, 0.45, -0.1], [1.05, 0.6, 6.2, 5, 0, 0, 0, -1.2, 0.2], [0.5, 0.3, 4.4, 2.2, 0, 0, 0.3, -0.7, 0.1]], blade: [facing(-1, [-2.2, 0.75], 1.2, -0.1), facing(0, [0.05, 0.3], 2.15, 0.16), facing(0.25, [0.3, -0.05], 1.5, 0.1)], from: 186, for: 54, stays: 150, rest: 790, holds: 90, oomph: 3.2 },
+  { ...BASHES, body: [[1.7, -0.16, 4, 3.4, 0, 0, 0.5, 0.25, -0.1], [-0.95, 0.6, 6.2, -5, 0, 0, 1, 0.6, 0.2], [-0.5, 0.3, 4.4, -2.2, 0, 0, 0.8, 0.3, 0.1]], blade: [facing(1.15, [1.7, 0.7], 1.05, -0.1), facing(0, [-0.05, 0.3], 2.15, 0.16), facing(-0.3, [-0.5, -0.05], 1.4, 0.1)], from: 186, for: 54, stays: 150, rest: 790, holds: 90, oomph: 3.2 },
+];
+/** The thump of the Silver Shield, from each side: straight in with all of its face, and back out to the same side, where the first slash begins. */
+const THUMPS: readonly [Cut, Cut] = [
+  { ...SHOVES[0], body: [SHOVES[0].body[0], [0.95, 0.5, 4.6, 3, 0, 0, 0.1, -1.1], [-0.9, 0.08, 3, -0.8, 0, 0, 0.8, 0.1]], blade: [SHOVES[0].blade[0], facing(0, [0.05, 0.04], 1.95, 0.14), facing(-0.9, [-1.5, -0.1], 1.1, 0)], from: 164, for: 56, stays: 45, rest: 390, holds: 60, oomph: 2 },
+  { ...SHOVES[1], body: [SHOVES[1].body[0], [-0.85, 0.5, 4.6, -3, 0, 0, 0.9, 0.5], [0.9, 0.08, 3, 0.8, 0, 0, 0.5, -0.3]], blade: [SHOVES[1].blade[0], facing(0, [-0.05, 0.04], 1.95, 0.14), facing(0.9, [1.45, -0.1], 1.1, 0)], from: 164, for: 56, stays: 45, rest: 390, holds: 60, oomph: 2 },
+];
 /** A shield is drawn as far back as it goes and let go straight ahead, as a disc is thrown. The empty arm swings on. */
 const HURL: Cut = { body: [[-1.7, -0.1, 3.8, -1.4, 0, 0, 1, 0.3], [0.65, 0.34, 3.4, 1.7, 0, 0, 0.2, -1], [1.15, 0.36, 3.2, 1.7, 0, 0, 0.2, -1]], blade: [{ yaw: -2.85, elev: 0.02, wrist: 0, roll: Math.PI, far: 1.1 }, { yaw: 0.05, elev: 0.04, wrist: 0, roll: Math.PI, far: 1.5 }, { yaw: 0.95, elev: 0.2, wrist: 0, roll: Math.PI, far: 1.3 }], from: 238, for: 114, rest: 640, holds: 40, oomph: 1.35 };
 /** How each weapon is held between two swings: ready for the next, and once nothing is near. */
@@ -649,17 +681,18 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     // The right click: a short throw from the hip.
     { ...HURL, body: [[-1.35, 0, 3.2, -1.1, 0, 0, 0.9, 0.3], HURL.body[1], HURL.body[2]], from: 160, for: 92, rest: 520, holds: 40, oomph: 1.15 },
   ],
-  // The same two slashes, a pause, the two once more, and then the whole body whirls around three times with the shield held out. The right click is the throw.
+  // A thump with its face, the two slashes with its rim, and then the whole body whirls around three times with the shield held out. The right click is the throw.
   silver_shield: [
-    PAIR[0], { ...PAIR[1], rest: 610 }, ...PAIR, ...WHIRLED, HURL,
+    THUMPS[0], PAIR[0], { ...PAIR[1], rest: 320 }, WHIRLED[0], WHIRLED[1], { ...WHIRLED[2], rest: 450 }, HURL,
   ],
-  // A slash up from the right, a slash up from the left across it, a quick bash through the middle of that cross, and then the whole body whirls around once with the shield held out. Its ghosts stay behind on all of these ways (nightglass-shield.ts).
+  // A slash up from the right, a slash up from the left across it, a quick bash through the middle of that cross, then the whole body whirls around with the shield held out, and right on into one huge bash. Its ghosts stay behind on all of these ways (nightglass-shield.ts).
   nightglass_shield: [
     { body: [[-1.3, 0.12, 4.2, -1.1, 0, 0, 0.8, 0.1], [0.9, 0.02, 1.4, 1.3, 0, 0, 0.3, -0.6], [1.05, 0, 1.6, 1.2, 0, 0, 0.3, -0.6]], blade: [plate(-2.2, -0.42, 1.05), plate(1.75, 0.5, 1.45, [1.35, 0.4]), plate(2.1, 0.42, 1.25, [1.5, 0.3])], from: 130, for: 96, rest: 330, holds: 60, oomph: 1.25 },
     { body: [[1.25, 0.12, 4.2, 1.1, 0, 0, 0.4, -0.5], [-0.8, 0.02, 1.4, -1.2, 0, 0, 0.7, 0.2], [-1, 0, 1.6, -1.2, 0, 0, 0.7, 0.2]], blade: [plate(2.15, -0.4, 1.05, [1.5, -0.45]), plate(-1.85, 0.5, 1.45), plate(-2.15, 0.4, 1.2)], from: 130, for: 96, rest: 340, holds: 60, oomph: 1.25 },
     RAMMING[0],
-    // It goes on from where the bash has carried them, the same way around, and runs out to the side where the next round begins.
-    { body: [[1.75, 0.04, 5, 0.6, 0, 0, 0.6, -0.4], [0.4, 0.18, 2.2, 1.2, 0, 0, 0.9, 0.5], [1.25, 0.24, 4, 1.4, 0, 0, 0.5, -0.5]], blade: [plate(1.85, 0.12, 1.15, [1.6, 0.15]), plate(0.45, 0.06, 1.7), plate(1.7, 0.02, 1.35, [1.45, 0])], spin: Math.PI * 2, leaps: { high: 5.5, from: 120, to: 390 }, pace: [0.7, 0.7], from: 70, for: 310, stays: 20, rest: 700, holds: 50, oomph: 2.5 },
+    // It goes on from where the bash has carried them, the same way around, and a little more than once, so that it ends drawn back for the last bash.
+    { body: [[1.75, 0.04, 5, 0.6, 0, 0, 0.6, -0.4], [-1.3, -0.05, 3, -2, 0, 0, 0.9, 0.5], [-1.6, -0.16, 3.8, -3, 0, 0, 1, 0.45]], blade: [plate(1.85, 0.12, 1.15, [1.6, 0.15]), plate(-1.75, 0.16, 1.65), plate(-2.2, 0.45, 1.2)], spin: Math.PI * 4, leaps: { high: 4.5, from: 70, to: 330 }, pace: [0.8, 0.9], from: 30, for: 345, stays: 0, rest: 620, holds: 50, oomph: 1.5 },
+    CRASHING[0],
     // The right click: a throw from the hip, in which only its ghost lets go.
     { ...HURL, body: [[-1.4, 0, 3.4, -1.2, 0, 0, 0.9, 0.3], HURL.body[1], HURL.body[2]], from: 54, for: 76, rest: 340, holds: 60, oomph: 1.3 },
     // The dash to it, behind the shield all the way.
@@ -679,7 +712,7 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { flows: true, body: [[-0.95, -0.04, 1.8, -0.8, 0, 0, 0.6, 0.3], [0.8, 0.2, 2.8, 1.1, 0, 0, 0.3, -0.5], [1.05, 0.12, 2.4, 1, 0, 0, 0.4, -0.2]], blade: [flat(-2.1, 0.3, 1.25), flat(1.35, 0.1, 1.5), beside(flat(1.95, 0.25, 1.4))], from: 100, for: 104, rest: 374, holds: 96, oomph: 1.2 },
     { glows: true, lofts: true, strains: [226, 417], body: [[1.6, 0.1, 5.2, 1.3, 0, 0, 0.3, -0.7, 0.35], [-1, 0.26, 3, -1.5, 0, 0, 0.8, 0.5, 0.1], READY], blade: [{ ...flat(2.5, 0.4, 1.2), hands: { yaw: 1.5, elev: -0.1 } }, flat(-1.6, 0.06, 1.65), READY_BLADE], pace: [0.25, 0.5], from: 411, for: 117, stays: 148, rest: 913, holds: 148, oomph: 2 },
     // The right click: they fold together over the light, and thrust it up over their head with the whole body.
-    { thrust: true, glows: true, body: [[-0.5, 0.32, 6, 0.5, 0, 0, 0.6, 0.3, 0.6], [0.15, -0.16, -1.6, 0.9, 0, 0, 1.6, 0.9, -0.3], [0.1, -0.08, 0, 0.8, 0, 0, 1.1, 0.8, -0.15]], blade: [{ ...flat(-0.2, 0.9, 0.85), hands: { yaw: -0.2, elev: -0.5 } }, { ...flat(0, 1.45, 1.35), hands: { yaw: 0.1, elev: 0.95 } }, { ...flat(0, 1.4, 1.2), hands: { yaw: 0.1, elev: 0.7 } }], leaps: { high: 4, from: 185, to: 400 }, from: 175, for: 75, stays: 90, rest: 620, holds: 110, oomph: 1.8 },
+    { thrust: true, glows: true, body: [[-0.5, 0.24, 5, 0.5, 0, 0, 0.6, 0.3, 0.35], [0.15, -0.16, -1.6, 0.9, 0, 0, 1.6, 0.9, -0.3], [0.1, -0.08, 0, 0.8, 0, 0, 1.1, 0.8, -0.15]], blade: [{ ...flat(-0.2, 0.9, 0.85), hands: { yaw: -0.2, elev: -0.5 } }, { ...flat(0, 1.45, 1.35), hands: { yaw: 0.1, elev: 0.95 } }, { ...flat(0, 1.4, 1.2), hands: { yaw: 0.1, elev: 0.7 } }], leaps: { high: 4, from: 185, to: 400 }, from: 175, for: 75, stays: 90, rest: 620, holds: 110, oomph: 1.8 },
   ],
   // How they play it is in moves/harp-play.ts. Here is only when the hand crosses the strings, and with how much weight.
   moonwood_lantern: [
@@ -728,7 +761,7 @@ const BEST: readonly Cut[] = [CUTS[0]!, CUTS[1]!, { ...CUTS[2]!, hangs: true, lo
 /** How much quicker each blow goes from fully drawn to where it ends, as a part of the time that its cut has above. It lands at the same moment: it is drawn back for longer instead, and has longer until the next one, so a combo takes as long as before. The further and the lighter a weapon swings, the more. Stabs, whole turns and what already falls within 60 ms stay as they are. Whoever changes these measures BLADE_WAYS again (rules/features/blade-way.ts). */
 const SNAPS: { readonly [W in WeaponName]?: readonly number[] } = {
   thorn_sword: [0.2, 0.2], moonsliver: [0, 0.25, 0.25, 0.25], greatsword: [0.2, 0.2], frostfang: [0.3, 0.3, 0.27], harvest_sickle: [0.2, 0.25, 0.25], bellringer: [0.2, 0.2, 0.15],
-  cloud_staff: [0.2, 0.15], silver_shield: [0, 0, 0, 0, 0, 0, 0, 0.15],
+  cloud_staff: [0.2, 0.15], silver_shield: [0, 0, 0, 0, 0, 0, 0.15],
 };
 /** For how much longer each blow is drawn back, and rests before the next one, in milliseconds. The cuts above are without it, and `contact` and `time` in WEAPONS with it, so change both together. */
 const CALMER: { readonly [W in WeaponName]?: readonly (readonly [winds: number, waits: number])[] } = {
@@ -772,8 +805,8 @@ const OTHERS: { readonly [W in WeaponName]?: (cuts: readonly Cut[]) => readonly 
   harvest_sickle: ([a, b, c, d, e, ...rest]) => [asCut(a!, b!), asCut(b!, a!), asCut(c!, b!), spinsBack(d!, { ...d!.blade[0], yaw: -d!.blade[0].yaw, hands: { yaw: -d!.blade[0].yaw, elev: d!.blade[0].elev } }), spinsBack(e!, { ...e!.blade[0], yaw: -e!.blade[0].yaw }), ...rest],
   frostfang: ([a, b, c, ...rest]) => [mirrorCut(a!), mirrorCut(b!), mirrorCut(c!), ...rest],
   bellringer: ([a, b, ...rest]) => [asCut(a!, b!), asCut(b!, a!), ...rest],
-  silver_shield: ([a, b, c, d, first, second, third, ...rest]) => [asCut(a!, b!), asCut(b!, a!), asCut(c!, d!), asCut(d!, c!), spinsBack(first!, b!.blade[0]), spinsAgain(second!), spinsAgain(third!), ...rest],
-  nightglass_shield: ([a, b, bash, spin, ...rest]) => [asCut(a!, b!), asCut(b!, a!), asCut(bash!, RAMMING[1]), (({ blade, ...cut }) => ({ ...cut, blade: [blade[0], blade[1], plate(-1.7, 0.02, 1.35)] }))(spinsBack(spin!, plate(-1.9, 0.12, 1.1))) satisfies Cut, ...rest],
+  silver_shield: ([thump, a, b, first, second, third, ...rest]) => [asCut(thump!, THUMPS[1]), asCut(a!, b!), asCut(b!, a!), spinsBack(first!, b!.blade[0]), spinsAgain(second!), spinsAgain(third!), ...rest],
+  nightglass_shield: ([a, b, bash, spin, crash, ...rest]) => [asCut(a!, b!), asCut(b!, a!), asCut(bash!, RAMMING[1]), spinsBack(spin!, plate(-1.9, 0.12, 1.1)), asCut(crash!, CRASHING[1]), ...rest],
 };
 /** Whose round ends on the side across from where it began, so that the next one comes back from there. */
 const CROSSES: ReadonlySet<WeaponName> = new Set(['greatsword', 'silver_shield', 'nightglass_shield']);
@@ -1095,6 +1128,8 @@ function slashOf(game: Game, swing: Swing, { x, z }: { x: number; z: number }, n
 export const SLASH = { thick: 1.35 };
 /** Whether an element on this weapon draws the trail, and there is no wind. One that is air itself leaves the trail to the wind. */
 export const ownTrail = (weapon: WeaponName, e: Stuff | null | undefined) => e === 'fire' || (!!e && !looseOnly(e) && kinOf(weapon) === 'thorn_sword');
+/** Lightning runs as bolts through the wind of everything else that cuts or strikes. Blue wind alone looked like plain silver, and bolts alone had no weight. */
+const sparks = (weapon: WeaponName, e: Element) => e === 'lightning' && !coreOf(weapon) && (MAKINGS[weapon].way === 'cut' || MAKINGS[weapon].way === 'blunt');
 /** The bands of a trail, from its edge inward: how far in, as part of its width, which color, and how strong. Each two make one. */
 const BANDS: readonly (readonly [inside: number, color: 0 | 1 | 2, alpha: number])[] = [[0, 0, 1], [0.13, 0, 1], [0.13, 1, 0.95], [0.42, 1, 0.8], [0.42, 2, 0.62], [1, 2, 0]];
 /** The crescent a sword leaves in the air, laid over the way the blade really went: a white edge, a pale band behind it, and a color that fades toward the hand. It is pointed at its tail. When the swing is over, the tail runs after the blade until nothing is left. */
@@ -1149,12 +1184,12 @@ const twins = new WeakMap<object, object>(), twinKey = (swing: object): object =
 /** One move of a weapon by itself, as somebody does it in the middle of their combo, for a ghost of them (features/echoes.ts). It is always the swing that the game has now. */
 export interface Solo { /** When it lands, in milliseconds. */ contact: number; /** It goes straight ahead and leaves no trail around them. */ straight: boolean; pose(ms: number, turn: number): Pose; /** Its trail, as in `Slash.wind`. */ wind(key: object, at: { x: number; z: number }, turn: number, ms: number, big: number, element: Element | null, /** That of the blade in the other hand, for a blow of both. */ twin?: boolean): WindBlade | null }
 export function soloOf(weapon: WeaponName, which: number, turned = false): Solo {
-  const own = HELD(weapon), kin = kinOf(weapon), { length } = WEAPONS[weapon].moves, move = which % length, { contact } = moveIn(weapon, move);
+  const own = HELD(weapon), kin = kinOf(weapon), { length } = WEAPONS[weapon].moves, spins = weapon === 'nightglass_daggers' && which > length, move = spins ? which : which % length, { contact } = moveIn(weapon, move);
   let held: Moved = { stance: own.stance, blade: own.ready, hop: 0, more: null }, before: { moves: (ms: number) => Moved; ms: number; move: number } | null = null, came = STILL, moves: (ms: number) => Moved;
   if (weapon === 'fists') { moves = ms => ({ ...held, stance: punching(move, ms, GUARD) }); return { contact, straight: true, pose: (ms, turn) => poseOf(moves(ms).stance, null, turn), wind: () => null }; }
   if (kin === 'willow_bow' || kin === 'bloom_staff') { const { stance, blade } = held; moves = ms => ({ ...(kin === 'bloom_staff' ? casting(ms, stance, blade, move) : weapon === 'emberwood_crossbow' ? aiming(move, ms, stance, blade) : drawing(weapon, move, ms, stance, blade)), hop: 0 }); return { contact, straight: true, pose: (ms, turn) => { const h = moves(ms); return poseOf(h.stance, h.blade, turn, 0, 0, h.more ?? null); }, wind: () => null }; }
-  // Through the swings before it, but only where they end.
-  for (let n = 0; ; n++) {
+  // Through the swings before it, but only where they end. The daggers' turns after a switch come after each other, and not after the combo.
+  for (let n = spins ? length + 1 : 0; ; n++) {
     const drawn = drawnMove({ move: n, turned });
     moves = movesAfter(weapon, drawn, held, before, came);
     if (n === move) break;
@@ -1218,6 +1253,8 @@ const TAKES_OUT = 140;
 const TAKES = 90;
 /** Milliseconds: how long someone hurt is white, how long they are bent, and one blink after that. */
 const FLASH = 130, REEL = 420, BLINK = 170;
+/** So far over anybody bends at most, in radians. */
+const BENDS = 0.85;
 /** What the drawing remembers of one person. from: the stance their punch began in. thrown: whether its streak or its dust has been shown. */
 interface Held { /** What is left of a push that they give way to, and how much of it goes with each millisecond. */ owes?: { left: number; each: number }; /** How far the Silver Staff was charged as the button was let go, from 0 to 1. */ charged: number; /** How they turn around for a blow the other way. */ pivot: Pivot; /** The way of the last blow or turn to one that `pivot` knows about. */ sought: Swing | 'dash' | null; /** How much of a blow this is, 0 to 1: that may go into the ground. */ strikes: number; /** The swing that a dash broke off. */ broke: Swing | null; brokeAt: number; /** What `more` was when the swing began. */ fromMore: More | null; /** How far the whole body has turned around in a swing, in radians. */ spin: number; /** Whether `moves` is what they still do. */ flows: boolean; lie: number; ready: number; turn: number | null; /** How fast they turn, in radians each second. */ turns: number; stance: Stance; from: Stance; /** How body and blade moved as this swing began, how they move now, and where they were in the last picture. */ came: Going; goes: Going; /** A dash broke off their swing: the blade goes on for a moment as fast as it went. */ coasts: { goes: Going; at: number } | null; last: { stance: Stance; blade: Blade } | null; swing: Swing | null; /** How far into it the last picture was, in milliseconds. */ was: number; streak: Streak; thrown: boolean; blade: Blade; fromBlade: Blade; /** What a way on trial adds, and its swing. */ more: More | null; moves: ((ms: number) => Moved) | null; slash: Slash; /** When they last swung, or something was after them. */ fought: number }
 
@@ -1301,7 +1338,7 @@ class CombatScene implements Scene {
       if (foe && imp.rank && foe.shows !== waysText()) { this.group.remove(foe.group); foe.dispose(); foe = undefined; }
       if (!foe && !this.foes.has(imp.id)) continue;
       if (!foe) { this.foes.set(imp.id, foe = new Foe(imp, this.game)); this.group.add(foe.group); }
-      foe.frame(imp, now, seconds);
+      foe.comesNear(far(imp)); foe.frame(imp, now, seconds);
       if (imp.state === 'dead' && near(imp.x, imp.z, 2)) this.falls(imp, foe, now);
     }
     this.stir.still(); this.people(now, seconds, near); actor(null);
@@ -1362,8 +1399,8 @@ class CombatScene implements Scene {
       // Nothing stays halfway over the shoulder. A beam that they let go of at once, a dash, or something from the bar that they took and put back stops it there, and then it goes on into the hand.
       else if (person.drawn > 0 && person.drawn < 1 && person.hand === null && !busy && !fight.charging.has(person.id)) person.drawn = Math.min(1, person.drawn + seconds * 1000 / (slung?.out ?? TAKES_OUT));
       const fighting = busy || (slung ? !down && person.drawn === 1 : !down && ((swing && now - swing.at < 700) || fight.nearest(shown.x, shown.z, 5, true) !== null && (!sword || person.drawn === 1)));
-      held.lie += ((down ? 1 : 0) - held.lie) * ease(14); held.ready += ((fighting ? 1 : 0) - held.ready) * ease(9);
-      if (swing && swing !== held.swing) { gaits.get(person.id)?.strikes(); held.coasts = null; const last = held.swing, wasMoves = held.moves, wasAt = held.was, before = held.flows && held.moves && last?.weapon === 'storm_staff' && swing.weapon === 'storm_staff' ? { moves: held.moves, ms: msOf(last, swing.at), move: last.move } : null, spun = held.spin, sped = held.moves && swing.weapon === 'edelweiss_spear' ? speedOf(held.moves, held.was) : null, whippedOn = held.moves && last && (whips(swing.weapon, drawnMove(swing)) || hurls(swing.weapon, drawnMove(swing))) ? speedOf(held.moves, held.was) : null; held.swing = swing; held.was = swing.into ?? 0; held.from = held.stance; held.fromMore = held.more; held.came = held.goes; held.last = null; held.fromBlade = swing.weapon === 'storm_staff' || swing.weapon === 'bellringer' ? unwound(held.blade, cutAt(swing.weapon, drawnMove(swing))!.blade[0]) : held.blade; held.thrown = false; const way = ways.get(person.id); held.moves = swing.weapon === 'nightglass_daggers' ? daggerMoves(swing.move, { stance: held.stance, blade: held.blade, more: held.more, hop: 0, spin: spun }, wasMoves && last?.weapon === 'nightglass_daggers' ? { moves: wasMoves, ms: wasAt } : null) : swing.weapon === 'moonwood_lantern' ? harpMoves(swing.move, { stance: held.stance, blade: held.blade, more: held.more }, wasMoves && last?.weapon === 'moonwood_lantern' ? { moves: wasMoves, ms: wasAt } : null) : swing.turns ? twirling(swing.turns, held.from, held.fromBlade, held.came) : way && way !== 'today' && swing.weapon === 'thorn_sword' ? onTrial(way, swing.move, held.from, held.fromBlade, held.more) : whips(swing.weapon, drawnMove(swing)) || hurls(swing.weapon, drawnMove(swing)) ? whipping(swing.weapon, drawnMove(swing), held.from, held.fromBlade, held.more, whippedOn, !!whippedOn && gathers({ weapon: last!.weapon, move: drawnMove(last!) }, { weapon: swing.weapon, move: drawnMove(swing) })) : swing.weapon === 'edelweiss_spear' ? springing(swing.weapon, swing.move, held.from, held.fromBlade, held.more, sped) : swing.weapon === 'storm_staff' && swing.move <= 4 ? stormMoves(swing.move, { stance: held.stance, blade: held.blade, spin: spun, hop: 0 }, before, held.came) : swing.weapon === 'storm_staff' ? shooting({ stance: held.stance, blade: held.blade, hop: 0 }, held.charged, moveIn(swing.weapon, swing.move).contact, pours(elements.edges.get(person.id))) : null; held.charged = 0; held.flows = false; if (element && sword) elements.cuts.push({ who: person.id, weapon: swing.weapon, move: drawnMove(swing), from: held.from, fromBlade: held.fromBlade, moves: held.moves }); }
+      held.lie += ((down ? 1 : 0) - held.lie) * ease(down ? 14 : 8); held.ready += ((fighting ? 1 : 0) - held.ready) * ease(9);
+      if (swing && swing !== held.swing) { person.blow = (person.blow ?? 0) + 1; gaits.get(person.id)?.strikes(); held.coasts = null; const last = held.swing, wasMoves = held.moves, wasAt = held.was, before = held.flows && held.moves && last?.weapon === 'storm_staff' && swing.weapon === 'storm_staff' ? { moves: held.moves, ms: msOf(last, swing.at), move: last.move } : null, spun = held.spin, sped = held.moves && swing.weapon === 'edelweiss_spear' ? speedOf(held.moves, held.was) : null, whippedOn = held.moves && last && (whips(swing.weapon, drawnMove(swing)) || hurls(swing.weapon, drawnMove(swing))) ? speedOf(held.moves, held.was) : null; held.swing = swing; held.was = swing.into ?? 0; held.from = held.stance; held.fromMore = held.more; held.came = held.goes; held.last = null; held.fromBlade = swing.weapon === 'storm_staff' || swing.weapon === 'bellringer' ? unwound(held.blade, cutAt(swing.weapon, drawnMove(swing))!.blade[0]) : held.blade; held.thrown = false; const way = ways.get(person.id); held.moves = swing.weapon === 'nightglass_daggers' ? daggerMoves(swing.move, { stance: held.stance, blade: held.blade, more: held.more, hop: 0, spin: spun }, wasMoves && last?.weapon === 'nightglass_daggers' ? { moves: wasMoves, ms: wasAt } : null) : swing.weapon === 'moonwood_lantern' ? harpMoves(swing.move, { stance: held.stance, blade: held.blade, more: held.more }, wasMoves && last?.weapon === 'moonwood_lantern' ? { moves: wasMoves, ms: wasAt } : null) : swing.turns ? twirling(swing.turns, held.from, held.fromBlade, held.came) : way && way !== 'today' && swing.weapon === 'thorn_sword' ? onTrial(way, swing.move, held.from, held.fromBlade, held.more) : whips(swing.weapon, drawnMove(swing)) || hurls(swing.weapon, drawnMove(swing)) ? whipping(swing.weapon, drawnMove(swing), held.from, held.fromBlade, held.more, whippedOn, !!whippedOn && gathers({ weapon: last!.weapon, move: drawnMove(last!) }, { weapon: swing.weapon, move: drawnMove(swing) })) : swing.weapon === 'edelweiss_spear' ? springing(swing.weapon, swing.move, held.from, held.fromBlade, held.more, sped) : swing.weapon === 'storm_staff' && swing.move <= 4 ? stormMoves(swing.move, { stance: held.stance, blade: held.blade, spin: spun, hop: 0 }, before, held.came) : swing.weapon === 'storm_staff' ? shooting({ stance: held.stance, blade: held.blade, hop: 0 }, held.charged, moveIn(swing.weapon, swing.move).contact, pours(elements.edges.get(person.id))) : null; held.charged = 0; held.flows = false; if (sword && (element || (!sends(swing) && elements.made.get(person.id)?.some(e => sparks(weapon, e))))) elements.cuts.push({ who: person.id, weapon: swing.weapon, move: drawnMove(swing), from: held.from, fromBlade: held.fromBlade, moves: held.moves }); }
       held.slash.mesh.visible = false;
       const lingering = !busy && !down && swing !== undefined && msOf(swing, now) < moveIn(swing.weapon, swing.move).time + lingers(swing.weapon, drawnMove(swing));
       if (!busy) yields(held, seconds);
@@ -1462,6 +1499,7 @@ class CombatScene implements Scene {
       if (person.id === game.you) fight.bladeAt = sideOf(held.blade);
       // Turns quickly into a punch, and gently back to the way you walk.
       const look = down ? undefined : fight.looks.get(person.id), to = look ?? shown.facing;
+      const from = looksFrom.get(person.id); if (from !== undefined) { held.turn = from; held.turns = 0; looksFrom.delete(person.id); }
       if (held.turn === null && look !== undefined) { held.turn = shown.facing; held.turns = 0; }
       if (held.turn !== null) {
         // It sets off gently and slows down before it is there, also on the way back, or it would look like a flip. While they draw back, there is only so much time left until the blow lands.
@@ -1484,25 +1522,34 @@ class CombatScene implements Scene {
       if (pivot) { stance[2] = (stance[2] ?? 0) + pivot.low; blade.yaw += pivot.trails; if (!cutAt(weapon, busy ? drawnMove(swing!) : 0)?.thrust) blade.elev += pivot.lifts; }
       const calm = kinOf(weapon) === 'willow_bow' || kinOf(weapon) === 'greatsword' || weapon === 'edelweiss_spear' || weapon === 'nightglass_daggers' || weapon === 'moonwood_lantern' || sword && isSword(weapon) ? person.drawn === 0 : (person.drawn === 0 || Math.abs(held.blade.yaw - CARRY.yaw) + Math.abs(held.blade.elev - CARRY.elev) < 0.05);
       person.pose = held.turn === null && !spin && held.lie < 0.01 && held.ready < 0.01 && (!sword || calm) && !held.more ? null : poseOf(stance as unknown as Stance, sword && person.drawn > 0 ? blade : null, spin ? (held.turn ?? shown.facing) + spin : held.turn, held.lie, hop, held.more);
-      // The spear and the Wooden Staff never go into the ground, also when a dash catches the spear in a stab.
-      const blow = weapon !== 'edelweiss_spear' && weapon !== 'bloom_staff' && (busy || lingering && held.broke !== swing); held.strikes += (Number(blow) - held.strikes) * ease(blow ? 30 : held.broke === swing ? 90 : 9);
+      // The spear, the Wooden Staff and the Storm Staff never go into the ground, also when a dash catches the spear in a stab.
+      const blow = weapon !== 'edelweiss_spear' && weapon !== 'bloom_staff' && weapon !== 'storm_staff' && (busy || lingering && held.broke !== swing); held.strikes += (Number(blow) - held.strikes) * ease(blow ? 30 : held.broke === swing ? 90 : 9);
       if (person.pose) person.pose.strikes = held.strikes * (pivot && !(swing && cutAt(swing.weapon, drawnMove(swing))?.arc) ? 1 - held.pivot.low : 1);
       if (person.pose && spin) person.pose.spin = spin;
       if (person.pose && pivot?.head) person.pose.seeks = pivot.head;
+      if (busy) person.blown = held.was; else delete person.blown;
       this.reel(person, now);
     }
   }
 
+  /** How far the last blow has bent each of them just now, and what was left of the one before it: lean, twist and drop. */
+  private readonly bent = new Map<number, { at: number; now: [number, number, number]; left: [number, number, number] }>();
   /** Someone hurt turns white, bends the way they were pushed, and blinks for as long as nothing can hurt them again. */
   private reel(person: Person, now: number) {
-    const hurt = this.fight.hurts.get(person.id), since = hurt ? now - hurt.at : 1e9;
-    person.flash = 0;
+    const hurt = this.fight.hurts.get(person.id), since = hurt ? now - hurt.at : 1e9, own = OWN_HIT.on && person.id === this.game.you ? this.fight.ownHurt : null;
+    person.flash = 0; person.blush = 0; person.ring = own ? ringBy(own, since) : 0;
+    if (own) { const { lit, red } = litBy(own, since); person.flash = lit; person.blush = red; }
     if (!hurt || since > Math.max(HERO.safe, REEL)) return;
-    const down = this.fight.down.has(person.id), k = Math.sin(Math.PI * Math.min(1, since / REEL) ** 0.45);
-    person.flash = since < FLASH ? 0.9 * (1 - (since / FLASH) ** 3) : down || this.calm.matches || since > HERO.safe ? 0 : 0.42 * Number((since - FLASH) % BLINK > BLINK / 2);
-    if (down || since > REEL) return;
-    const pose = person.pose ?? {}, way = hurt.dir - (pose.turn ?? person.shown.facing);
-    person.pose = { ...pose, lean: (pose.lean ?? 0) + 0.6 * k * Math.cos(way), twist: (pose.twist ?? 0) + 0.5 * k * Math.sin(way), drop: (pose.drop ?? 0) + 2.5 * k };
+    const down = this.fight.down.has(person.id), k = Math.sin(Math.PI * Math.min(1, since / REEL) ** 0.45) * clamp(since / 45) /* It takes three pictures to get there, or the head is somewhere else from one to the next. */;
+    if (!own) person.flash = since < FLASH ? 0.9 * (1 - (since / FLASH) ** 3) : down || this.calm.matches || since > HERO.safe ? 0 : 0.42 * Number((since - FLASH) % BLINK > BLINK / 2);
+    if (down || since > REEL) { this.bent.delete(person.id); return; }
+    const pose = person.pose ?? {}, bends = own ? 0.6 + 0.9 * own.much : 1, way = hurt.dir - (pose.turn ?? person.shown.facing);
+    // A blow right after another one goes on from how far that had bent them, or they would stand up straight for one picture in between.
+    let was = this.bent.get(person.id); if (!was) this.bent.set(person.id, was = { at: hurt.at, now: [0, 0, 0], left: [0, 0, 0] });
+    if (was.at !== hurt.at) { was.at = hurt.at; was.left = was.now; }
+    const stays = Math.exp(-since / 55), [lean, twist, drop] = was.now = [0.6 * bends * k * Math.cos(way) + was.left[0] * stays, 0.5 * bends * k * Math.sin(way) + was.left[1] * stays, 2.5 * bends * k + was.left[2] * stays];
+    const leant = pose.lean ?? 0, most = Math.max(pose.strikes ? 0.6 : BENDS, Math.abs(leant)); // A swing leans too, and both together would lay them flat on the ground.
+    person.pose = { ...pose, lean: Math.max(-most, Math.min(most, leant + lean)), twist: (pose.twist ?? 0) + twist, drop: (pose.drop ?? 0) + drop * (pose.strikes ? clamp(1 - Math.abs(leant) / 0.6) : 1) /* Whoever bends down for a swing already is low enough. */ };
   }
 
   /** The blade gets there, whether or not it hits anything. The last cut goes into the ground. */
@@ -1597,6 +1644,16 @@ class CombatScene implements Scene {
         if (blade && across !== 0) this.gashes.show(h.x - Math.sin(h.dir) * 0.15, 0.62, h.z - Math.cos(h.dir) * 0.15, h.dir, across, (heavy ? 1.15 : 0.95) * hard, FACING, now);
         break;
       }
+      // Low, where the boots are, and driven away from them. The color is the element's, the shape that of a blow.
+      case 'kick': {
+        if (h.first && h.by === this.game.you) this.jolt(h.dir, ownShake(0.09, now), now, 0.09);
+        if (spares(h.by)) break;
+        const { wide, tall } = FIGURES[h.kind], imp = this.fight.imps.get(h.imp);
+        bits.throw('dust', h.among > 3 ? 2 : 4, h.x - Math.sin(h.dir) * wide * 0.5, h.z - Math.cos(h.dir) * wide * 0.5, h.dir, 0.6, 2.8, DUST);
+        this.marks.show({ id: h.imp, by: h.by, x: h.x, z: h.z, dir: h.dir, weapon: 'fists', move: 0, across: 0, hard: 1.2, element: h.element, wide, tall, among: h.among, quiet: h.by !== this.game.you, from: undefined, y: 0.38 }, FACING);
+        if (imp && moves(h.by)) this.foes.get(h.imp)?.squeezed(imp, h.dir, 0.3, now);
+        break;
+      }
       case 'beaten': if (h.by === this.game.you) this.kicks(h.dir, 0.15, now); bits.throw('petal', 26, h.x + Math.sin(h.dir) * 0.6, h.z + Math.cos(h.dir) * 0.6, 0, Math.PI, 3.6, [...mixOf(h.weapon, elementsOf(this.game).edges.get(h.by), h.kind).body.colors, CREAM]); bits.throw('dust', 8, h.x, h.z, 0, Math.PI, 2, DUST); break;
       case 'slam': {
         // The ground shakes for whoever is near.
@@ -1615,8 +1672,11 @@ class CombatScene implements Scene {
         const at = this.game.people.get(h.who)?.shown;
         // A blow that takes a lot looks like it: from 25 on up to twice as large at 85.
         const hard = h.t === 'woke' ? 0 : clamp(((h.did ?? 0) - 25) / 60);
-        if (h.t !== 'woke' && h.who === this.game.you) this.jolt(h.dir, 0.32 * (1 + 0.8 * hard), now);
-        if (at && h.t !== 'woke') this.star(at.x - Math.sin(h.dir) * 0.25, 0.75, at.z - Math.cos(h.dir) * 0.25, 0.7 * (1 + hard), now);
+        const own = OWN_HIT.on && h.t !== 'woke' && h.who === this.game.you ? this.fight.ownHurt : null;
+        if (h.t !== 'woke' && h.who === this.game.you) this.jolt(h.dir, own ? 0.16 + 0.44 * own.much : 0.32 * (1 + 0.8 * hard), now);
+        // On you it stands where the blow came in and not over you, so that you see yourself light up.
+        if (at && own) this.star(at.x - Math.sin(own.dir) * 0.5, 0.75, at.z - Math.cos(own.dir) * 0.5, 0.34 + 0.5 * own.much, now);
+        else if (at && h.t !== 'woke') this.star(at.x - Math.sin(h.dir) * 0.25, 0.75, at.z - Math.cos(h.dir) * 0.25, 0.7 * (1 + hard), now);
         if (at && h.t !== 'woke' && hard > 0.2) { airOf(this.game).ring({ x: at.x, z: at.z, far: 1 + 0.9 * hard, at: now, ends: now + 200, from: 0.3, tint: tinted([0xfffaf0, 0xf0c79a]) }); bits.throw('dust', Math.round(8 * hard), at.x, at.z, h.dir, 1.2, 3.4, DUST); }
         if (at) bits.throw('petal', h.t === 'woke' ? 12 : Math.round(13 * (1 + hard)), at.x, at.z, h.t === 'woke' ? 0 : h.dir, h.t === 'woke' ? Math.PI : 0.9, h.t === 'woke' ? 2.4 : 3.6, h.t === 'woke' ? FRESH : WARM);
         break;

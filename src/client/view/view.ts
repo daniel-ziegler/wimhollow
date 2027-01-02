@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { timedNow } from '../keep-clear';
 import { mayFlicker, type DarkWatch } from './dark';
-import { APART as TESTING_ONE, QUICK } from '../address';
+import { APART as TESTING_ONE } from '../address';
 import { lap } from '../laps';
 import { Backdrop } from './backdrop';
 import { Edges } from './edges';
@@ -13,10 +13,10 @@ import { isPerched, landingOn, perchHigh, revivedOn } from '../../rules/waterfal
 import { companionOf } from '../companion';
 import { fightOf } from '../fight';
 import type { Game, Person } from '../game';
-import { LEVELS, type Level } from '../quality';
+import { drawsSimply, FINEST, onChip, type Level } from '../quality';
 import { bigRootHigh } from './areas/heaps';
 import { footingAt } from './forest/soil';
-import { youAre } from './decks';
+import { bridgeHigh, youAre } from './decks';
 import { hasGround, heightAt, yours } from './mountain/ground';
 import { renewComing, sendComing } from './decoded';
 import { ForestView } from './forest/forest';
@@ -27,19 +27,24 @@ import { ObjectsView } from './objects';
 import { Outline } from './outline';
 import { Shaders } from './shaders';
 import { COLORS } from './palette';
-import { gently } from './ahead';
-import { PeopleView } from './people';
+import { PARTS_SEEN, PeopleView } from './people';
 import { PICTURE, FADE, LAMPLIGHT, lightLamps, moment, shine, weather, showMoons, type Lamp } from './sky';
 import { putInPlace } from './placing';
 import { standOn } from './decks';
 import { ThingsView } from './things';
+import { landingsOf } from './landing';
 import { rattleOf } from './rattle';
+import { STRONG } from '../speed';
+import { kept } from '../ui/pane';
 
 /** This close, an enemy opens what hides it from you, in tiles. */
 const FOE_NEAR = 4;
 const DISTANCE = 60, SHADOW_REACH = 17;
 /** Tiles beyond the edge of the picture that still count as near: a few seconds of walking, and room for zooming out. */
 const SOON = 20;
+/** How many tiles of height people can have in view: the closest, and the furthest. Further out costs more to draw, and names and signs cover more of the world. */
+const CLOSEST = 7, FURTHEST = 24, usualTall = () => (innerWidth < innerHeight ? 14 : 16);
+const inReach = (tall: number) => Math.min(FURTHEST, Math.max(CLOSEST, tall));
 const RIGHT = new THREE.Vector3(), UP = new THREE.Vector3(), TOWARD = new THREE.Vector3();
 const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
 
@@ -54,6 +59,9 @@ const PIN_ROOM = 84;
 /** A point of the world that an element stays over. free: also at the very top of the screen, where others keep their distance. Whoever gives one may move it. */
 export interface Pin { /** How wide it is, for one that stays inside the picture at its sides. */ wide?: number; x: number; y: number; z: number; free?: boolean }
 
+/** Where something that is at `at` and moves at `v` a second is a moment later on its way to `to`, and how fast it is then. It sets off softly and never goes past. slow: how far it is behind something that moves evenly, in milliseconds. */
+function glides(at: number, v: number, to: number, slow: number, ms: number): [at: number, v: number] { const firm = 2000 / slow, t = ms / 1000, off = at - to, push = (v + firm * off) * t, left = Math.exp(-firm * t); return [to + (off + push) * left, (v - firm * push) * left]; }
+
 export class View {
   look: Look | null = null;
   /** For something very tall that you fight: shows at least this many tiles of height, around a place `up` tiles further up the picture than you. Whoever has zoomed out further keeps that. */
@@ -64,6 +72,8 @@ export class View {
   covered = false;
   /** The height in view while it moves toward `look` or back. */
   private easing: number | null = null;
+  /** How fast the view moves right now, in tiles a second, and how fast its height changes, so that it goes on from there when it is to look somewhere else. lasts: for how long after that it still does, in milliseconds. slow: see `Look.pace`. */
+  private readonly glide = { x: 0, z: 0, tall: 0, lasts: 0, slow: 110 };
   /** A close view of yourself: your feet are at x, y on the screen, and a tile is `tile` points tall. share: from 0, the usual view, to 1. unseen: without you in it. */
   portrait: { x: number; y: number; tile: number; share: number; unseen?: boolean } | null = null;
   readonly renderer: THREE.WebGLRenderer;
@@ -100,22 +110,25 @@ export class View {
   readonly shaders: Shaders;
   private sharpness = 1;
   /** How finely it draws. Phones have more points than the finest shows, but nobody tells them apart in motion, and each one costs. */
-  private level: Level = LEVELS[0]!;
-  private tall = innerWidth < innerHeight ? 14 : 16; // tiles of height in view
+  private level: Level = FINEST;
+  /** Tiles of height in view, on its way to what people `chose`. */
+  private tall = inReach(kept.read<number>('zoom') || usualTall());
+  private chosen = this.tall;
   private width = 1;
   private height = 1;
 
   constructor(private readonly canvas: HTMLCanvasElement, labels: HTMLElement, land: Land) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, ...STRONG });
+    onChip(this.renderer.getContext() as WebGL2RenderingContext);
     this.shaders = new Shaders(this.renderer);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = new THREE.Color(COLORS.sky);
     this.people = new PeopleView(labels);
-    if (!TESTING_ONE) gently(this.people.weapons(), () => {}, () => false);
+    if (!TESTING_ONE) this.people.weapons();
     this.sun.castShadow = true;
     this.scene.matrixWorldAutoUpdate = false; // `draw` does it itself, before it leaves out what is off the picture
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.setScalar(drawsSimply() ? 1024 : 2048);
     this.sun.shadow.normalBias = 0.04;
     Object.assign(this.sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 90 });
     this.scene.add(new THREE.HemisphereLight(COLORS.skyLight, COLORS.groundLight, 1.5), this.sun, this.sun.target, this.objects.group, this.things.group, this.people.group, this.outline.group);
@@ -201,13 +214,18 @@ export class View {
     const all = new THREE.Group(), size = this.renderer.getSize(new THREE.Vector2());
     all.add(...groups); all.position.copy(this.focus);
     this.scene.add(all); this.scene.updateMatrixWorld();
+    const until = performance.now() + most;
+    // All shaders first, a few at a time. The picture after that would otherwise wait for every one of them at once.
+    await this.shaders.catchUp(this.scene, this.camera, until);
+    await this.shaders.meet(this.scene, share => pause(share * 0.4), until);
+    await this.shaders.lay(this.scene, this.camera, () => pause(0.4), until);
     cullBatches(this.scene, this.camera, () => {});
     this.renderer.setViewport(0, 0, 32, 32);
     this.renderer.render(this.scene, this.camera);
     this.renderer.setViewport(0, 0, size.x, size.y);
-    const until = performance.now() + most;
+    await pause(0.4);
     await this.shaders.catchUp(this.scene, this.camera, until);
-    await this.shaders.rehearse(this.scene, this.camera, pause, until);
+    await this.shaders.rehearse(this.scene, this.camera, share => pause(0.4 + share * 0.6), until);
     this.scene.remove(all);
     if (this.forest) await this.backdrop.rehearse(this.shaders, this.forest.behindFirst(), this.camera, until);
   }
@@ -240,7 +258,10 @@ export class View {
 
   /** How many tiles of height are in view. */
   get zoomed() { return this.tall; }
-  zoom(factor: number) { this.tall = Math.min(22, Math.max(7, this.tall * factor)); this.aim(); }
+  /** Closer or further for good, above 1 further. It gets there within a few pictures, and this browser remembers it. */
+  zoom(factor: number) { this.chosen = inReach(this.chosen * factor); kept.write('zoom', this.chosen); }
+  /** The same at once, and not remembered. */
+  zoomTo(tall: number) { this.tall = this.chosen = inReach(tall); this.aim(); }
 
   /** near: how far from the camera the picture begins. */
   private aim(near = 1) {
@@ -322,36 +343,46 @@ export class View {
     shine(forest ? moment() : null, this.inHollow, this.deeps);
     if (!forest) return;
     const reach = Math.hypot(this.tall * this.width / this.height, this.tall * 1.6) / 2, far = (l: Lamp) => Math.hypot(l.x - x, l.z - z) - l.wide * FADE;
-    const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps, ...this.lamps].filter(l => far(l) < reach).map(l => forest.inWind(l)).sort((a, b) => far(a) - far(b));
-    lightLamps([...people.map(p => ({ x: p.x, y: 0.5 + heightAt(p.x, p.z, p.story ?? 0), z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
+    const lit: { lamp: Lamp; away: number }[] = [];
+    for (const all of [forest.lamps(), this.objects.lamps, this.things.lamps, this.lamps]) for (const lamp of all) { const away = far(lamp); if (away < reach) lit.push({ lamp, away }); }
+    const lamps = lit.sort((a, b) => a.away - b.away).map(({ lamp }) => forest.inWind(lamp));
+    // On a bridge it lights the floor there, and hardly the cliff and the water far below.
+    lightLamps([...people.map(p => { const up = bridgeHigh(p.x, p.z); return { x: p.x, y: 0.5 + heightAt(p.x, p.z, p.story ?? 0) + up, z: p.z, wide: 2.6 - 0.45 * up, color: LAMPLIGHT.person }; }).filter(l => far(l) < reach), ...lamps]);
     showMoons(forest.moonsNear(x, z));
   }
 
-  /** The middle of the last picture, and how far from it the ground still showed. Until the first one, everything counts as near. */
+  /** The middle of the last picture, and how far from it the ground still showed. Until the first one nobody knows, so everything counts as near for whoever doesn't say where you are. */
   private readonly seen = { x: 0, z: 0, far: Infinity };
   /** From the middle of the picture to its corners, in tiles on the ground. */
   private get farthest() { return Math.hypot(this.tall * this.width / this.height, this.tall / this.land.lookFrom.y) / 2; }
   /** Whether something this wide around a place shows in this picture, or could within a few steps. */
   near(x: number, z: number, radius: number, me?: { x: number; z: number }) {
-    // Before the first picture everything counts as near, so all of it is made behind the loading screen. That takes seconds.
-    if (QUICK && this.seen.far === Infinity && me) return Math.hypot(me.x - x, me.z - z) < this.farthest + radius + SOON;
+    // Until the first picture there is only the place where you begin. What is further off is made as you come near.
+    if (this.seen.far === Infinity && me) return Math.hypot(me.x - x, me.z - z) < this.farthest + radius + SOON;
     // The picture jumps at once to a place that is far off, so where it goes counts too.
     const { seen } = this, to = this.look ?? me, reach = seen.far + radius + SOON;
     return Math.hypot(seen.x - x, seen.z - z) < reach || (to !== undefined && Math.hypot(to.x - x, to.z - z) < reach);
   }
 
   /** tour: somewhere else to look and how many tiles to show, for the speed test. */
+  /** Goes on with the land around where a new world begins, while the first screen covers it, and says whether all of it is there. */
+  settles(): boolean { this.draw(null, performance.now(), 0, { x: this.focus.x, z: this.focus.z, tall: this.tall }); return !this.forest?.missing; }
+
   draw(game: Game | null, now: number, elapsedMs: number, tour: { x: number; z: number; tall: number } | null = null) {
     const me = game?.me;
     if (!this.blind && !this.covered) this.fitCanvas();
+    // While it changes at all, the backdrop has to be drawn whole each time, so the last bit is one step.
+    if (this.tall !== this.chosen) { const next = this.chosen + (this.tall - this.chosen) * Math.exp(-elapsedMs / 80); this.tall = Math.abs(next / this.chosen - 1) < 0.004 ? this.chosen : next; }
     if (me) {
       bridgesNear(this.map?.wild?.decks, this.focus.x, this.focus.z);
       const { room } = this, l = room ? Math.hypot(this.land.lookFrom.x, this.land.lookFrom.z) : 1, to = this.look ?? (room ? { x: me.shown.x - this.land.lookFrom.x / l * room.up, z: me.shown.z - this.land.lookFrom.z / l * room.up } : me.shown);
       const away = this.look !== null || (this.easing !== null && !room), slow = away ? this.look?.pace ?? 260 : 110;
       const far = Math.hypot(to.x - this.focus.x, to.z - this.focus.z) > (away ? 45 : 16);
-      const share = far ? 1 : 1 - Math.exp(-elapsedMs / slow);
-      this.focus.x += (to.x - this.focus.x) * share;
-      this.focus.z += (to.z - this.focus.z) * share;
+      const share = far ? 1 : 1 - Math.exp(-elapsedMs / slow), { glide, focus } = this, was = { x: focus.x, z: focus.z };
+      glide.lasts = far || room ? 0 : away ? 900 : Math.max(0, glide.lasts - elapsedMs); glide.slow = away || !glide.lasts ? slow : slow + (glide.slow - slow) * Math.exp(-elapsedMs / 220);
+      // To somewhere else and back it sets off gently and keeps what speed it has. It stays as far behind whoever moves as it would without.
+      if (glide.lasts) for (const way of ['x', 'z'] as const) [focus[way], glide[way]] = glides(focus[way], glide[way], to[way], glide.slow, elapsedMs);
+      else { for (const way of ['x', 'z'] as const) { focus[way] += (to[way] - focus[way]) * share; glide[way] = far ? 0 : (focus[way] - was[way]) / Math.max(elapsedMs, 1) * 1000; } }
       const high = me.shown, under = (youAre(high), heightAt(high.x, high.z, high.story ?? 0));
       this.lift += (under - this.lift) * (far ? 1 : 1 - Math.exp(-elapsedMs / 70)); yours.lift = this.lift;
       this.focus.y += ((this.look ? heightAt(to.x, to.z) : this.lift) - this.focus.y) * share;
@@ -359,8 +390,9 @@ export class View {
     const { tall } = this, { look } = this, least = Math.max(tall, this.room?.tall ?? 0);
     if (look || this.easing !== null || least > tall) {
       const goal = look ? Math.max(look.deep * this.land.lookFrom.y + 0.6, look.wide * this.height / this.width) : least;
-      this.easing = goal + ((this.easing ?? tall) - goal) * Math.exp(-elapsedMs / (look?.pace ?? 260));
-      if (Math.abs(this.easing - goal) < 0.005) this.easing = goal; // Less than a point of the screen. While it changes at all, the backdrop has to be drawn whole each time.
+      if (this.easing === null) this.glide.tall = 0;
+      [this.easing, this.glide.tall] = glides(this.easing ?? tall, this.glide.tall, goal, look?.pace ?? 260, elapsedMs);
+      if (Math.abs(this.easing - goal) < 0.005) { this.easing = goal; this.glide.tall = 0; } // Less than a point of the screen. While it changes at all, the backdrop has to be drawn whole each time.
       this.tall = this.easing;
       if (!look && least === tall && Math.abs(this.easing - tall) < 0.02) this.easing = null;
     }
@@ -388,15 +420,17 @@ export class View {
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (this.known !== hasGround()) { this.known = hasGround(); this.things.stale = true; }
-    if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land, rattle, me ? me.shown : null, this.wimAt(game), this.land.lookFrom, elapsedMs, this.forest?.hurried); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
+    if (game) { const rattle = rattleOf(game), landings = landingsOf(game); rattle.frame(now); landings.frame(now); game.justPut ??= thing => landings.begin(thing, game.position); game.justGone ??= thing => landings.leave(thing, game.position, [...game.people.values()].map(p => p.shown)); this.things.frame(game.land, rattle, landings, me ? me.shown : null, this.wimAt(game), this.land.lookFrom, elapsedMs, this.forest?.hurried); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
     if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height, (x, z) => this.near(x, z, 2, me?.shown), timedNow(game));
     this.people.group.visible = !this.look?.alone;
     lap('people and things');
     this.movePins();
     // Where the body is, which can be thrown a little way off (`Pose.step`). It lies on its back, or face down with `lie` below 0.
     const bodyOf = ({ shown, pose }: Person) => { const { step = 0, turn = shown.facing } = pose ?? {}; return step ? { ...shown, x: shown.x + Math.sin(turn) * step, z: shown.z + Math.cos(turn) * step } : shown; };
-    const others = [...(game?.people.values() ?? [])].map(bodyOf), mine = me && bodyOf(me);
-    const beds = [...(game?.people.values() ?? [])].flatMap(person => {
+    // In the close view nobody else counts either: plants would make way for a friend whom you can't see, and come and go behind the rocks.
+    const here = this.portrait && this.portrait.share > 0.5 && me ? [me] : [...(game?.people.values() ?? [])];
+    const others = here.map(person => ({ ...bodyOf(person), afloat: !!person.pose?.afloat })), mine = me && bodyOf(me);
+    const beds = here.flatMap(person => {
       const { lie = 0, turn = person.shown.facing } = person.pose ?? {}, { x, z } = bodyOf(person);
       return Math.abs(lie) > 0.01 ? [{ x: x - Math.sin(turn) * 0.5 * Math.sign(lie), z: z - Math.cos(turn) * 0.5 * Math.sign(lie), lie: Math.abs(lie) }] : [];
     });
@@ -415,13 +449,13 @@ export class View {
       const { info } = this.renderer; info.autoReset = false; info.reset(); // F2 counts the backdrop too
       this.forest?.send(this.renderer);
       lap('sending pictures');
-      if (this.forest) this.backdrop.frame(this.renderer, this.shaders, this.camera, this.forest.backdrop, this.forest.clock, elapsedMs);
+      if (this.forest) { this.backdrop.still = this.look !== null; this.backdrop.frame(this.renderer, this.shaders, this.camera, this.forest.backdrop, this.forest.clock, elapsedMs); }
       lap('backdrop');
       this.shaders.wait(this.scene, this.camera, now);
       lap('shaders');
       this.renderer.render(this.scene, this.camera);
       // For scripts/cut-off.mjs, which draws each effect once more by itself and looks at its edges.
-      (window as { drawnFor?: (all: object) => void }).drawnFor?.({ renderer: this.renderer, scene: this.scene, camera: this.camera, ShaderMaterial: THREE.ShaderMaterial, WebGLRenderTarget: THREE.WebGLRenderTarget });
+      (window as { drawnFor?: (all: object) => void }).drawnFor?.({ limbs: PARTS_SEEN, renderer: this.renderer, scene: this.scene, camera: this.camera, ShaderMaterial: THREE.ShaderMaterial, WebGLRenderTarget: THREE.WebGLRenderTarget });
       this.shaders.show();
       lap('drawing');
       this.over?.draw(this.renderer, this.camera, this.width, this.height); info.autoReset = false;

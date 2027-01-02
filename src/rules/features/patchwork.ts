@@ -5,6 +5,7 @@ import type { Adventure } from '../adventure';
 import { ITEMS, WEAR_SLOTS, type Items, type Worn } from '../items';
 import { isPatch, MOST_POCKETS, NEW_BOARD, pack, sameBoard, settle, unpack, withAllPockets, wornOn, type Board, type Packed } from '../patchwork';
 import { isFor, loosened, regeared, resewn, type Layouts } from '../refit';
+import { PLACES, type PlacesOn } from '../patch-places';
 import { SPOTS, type SpotsOn } from '../patch-spots';
 import type { Player } from '../world';
 import { inCombat, NOT_NOW } from './in-combat';
@@ -115,6 +116,12 @@ export function respot(adventure: Adventure, player: Player, on: SpotsOn) {
   const pockets = room(adventure, player), worn = wornBy(adventure, player), board = fit(on === was ? before : resewn(before, was), adventure.bag(player), worn, pockets, rosesOf(adventure, player));
   adventure.remember(layoutsNote(adventure, player), [pack(board)]);
   keep(adventure, player, board, worn, pockets);
+}
+/** For trying things: where patches lie counts in this way from here on (patch-places.ts). The patchwork stays as it is, and what it does is worked out again. */
+export function replace(adventure: Adventure, player: Player, on: PlacesOn) {
+  const board = boardOf(adventure, player);
+  PLACES.on = on;
+  keep(adventure, player, { ...board }, wornBy(adventure, player), room(adventure, player));
 }
 /** For trying things: this many pockets, or null for as many as the level gives. */
 export function liftPockets(adventure: Adventure, player: Player, pockets: number | null) {

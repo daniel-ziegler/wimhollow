@@ -11,6 +11,7 @@ import { CAMP_SITES } from '../src/rules/camps-land';
 import { LANDS, STAYED, WORLDS, type LandName } from '../src/rules/lands';
 import { tileAt } from '../src/rules/map';
 import type { ServerMessage } from '../src/rules/protocol';
+import { isGrownAnew } from '../src/rules/solid-areas';
 import { thingInfo, type Thing, type ThingKind, type ThingState } from '../src/rules/things';
 import { AdventureSave } from '../src/server/adventure-save';
 import { goesOn, mayFollow, moveLand } from '../src/server/move-land';
@@ -207,6 +208,15 @@ it('a world with camps stays on its own land, with what people built where newer
   expect(next.wild.land).toBe('camped-4'); expect(next.adventure.load().things.find(t => t.id === 90_001)).toMatchObject({ x: site.x, z: site.z });
   // Each still has its own camps, and people get in.
   for (const [name, camps] of [['camped-3', 11], ['camped-4', 15]] as const) { const map = LANDS[name](); expect(map.camps).toHaveLength(camps); if (name === 'camped-4') expect(map.camps!.find(s => s.id === 'beds')!.x).toBe(519); }
+}, 120_000);
+it.each([['divided-13', 'divided-14'], ['camped-10', 'camped-20']] as const)('a world on %s goes to %s, and nothing large grows into what people built there', (from, to) => {
+  expect(goesOn(from, WORLDS.divided)).toBe(to);
+  const first = { wild: new WildSave(db, from), save: new Save(db), adventure: new AdventureSave(db) }, old = new Land(LANDS[from]()), fresh = LANDS[to]().scenery.filter(s => s.kind === 'grand' && isGrownAnew(s) && old.isFree(s.x, s.z, 0.7)).slice(0, 40);
+  expect(fresh.length).toBeGreaterThan(20);
+  fresh.forEach(({ x, z }, i) => first.adventure.thing({ id: 90_001 + i, kind: 'workbench', x, z, state: {} }));
+  const next = start(goesOn(from, WORLDS.divided)), { things } = next.adventure.load(), land = new Land(LANDS[to](), [], next.wild.changes());
+  expect(next.wild.land).toBe(to);
+  expect(fresh.filter(({ x, z }, i) => { const t = things.find(t => t.id === 90_001 + i); return t?.x !== x || t.z !== z || !land.isFree(x, z); })).toEqual([]);
 }, 120_000);
 it('takes bases, puzzles, people and their homes along where the start plateau grew, and leaves what is elsewhere', () => {
   const { adventure, save } = start('divided-8'), put = (id: number, kind: ThingKind, x: number, z: number, state: ThingState = {}) => adventure.thing({ id, kind, x, z, state });

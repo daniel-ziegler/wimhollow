@@ -7,6 +7,7 @@ import { fromMountain } from '../mountain';
 import { far } from '../numbers';
 import { inCanoesWay } from '../ride';
 import { AMOUNTS, ON_WIDE_MOUNTAIN, placeOf, share, type Place } from './area-mix';
+import { ACORNS } from '../plenty';
 import { truffleSpots } from './crow';
 import { besideWater, branchesUnder, inHollow, open, spread, vineCovers, type Hides, type Spot } from './gathering-spots';
 import { tileAt } from '../map';
@@ -168,7 +169,7 @@ export const WIDE_LYING: { readonly [I in Lying]?: (land: Land, closed: Closed, 
   // Glowcaps grow in groups, see sprouts.ts.
   rose_truffle: (land, closed, hides) => {
     // Beside the mushroom families, some of them close to the stone puzzle, because the crow there wants them.
-    const old = truffleSpots(land, hides).filter(s => placeOf(land, s) !== 'caps');
+    const old = truffleSpots(land, hides, ACORNS.beside, ACORNS.close).filter(s => placeOf(land, s) !== 'caps');
     return [...old, ...outside(land, closed, hides, 'rose_truffle', purple(land, 271).filter(s => placeOf(land, s) === 'caps'), 273)];
   },
   moon_moss: (land, closed, hides) => { const covered = vineCovers(land); return outside(land, closed, hides, 'moon_moss', purple(land, 88), 90, 24, s => !covered(s) && land.isFree(s.x, s.z, 1.2)); },
