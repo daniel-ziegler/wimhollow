@@ -4,7 +4,8 @@ import { whereIs } from '../../goals';
 import { breaks, LARDER, PLACES, RIDDLE, type FromLarder } from '../../../rules/cook';
 import { itemInfo } from '../../../rules/items';
 import { companionOf } from '../../companion';
-import { cookIn, cookStageOf, hearCook, setSmell, smellSince, smellsSoup, tastes } from '../../cook';
+import { cookIn, cookStageOf, hearCook, pour, POURS, setSmell, smellSince, smellsSoup, tastes } from '../../cook';
+import { plop, wake } from '../../view/slicing/sounds';
 import { spiritIn } from '../../stump-spirit';
 import { fightOf } from '../../fight';
 import { hasWonHere } from '../../goals';
@@ -44,7 +45,7 @@ const CROSS = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke
 export const cook: StartScreen = app => {
   const { game } = app, fight = fightOf(game), wim = companionOf(game), hud = document.getElementById('hud')!, bubble = document.createElement('div'), panel = document.createElement('section');
   /** What it still has to say, and since when it says the first of that. */
-  let lines: string[] = [], since = 0, open = false, mix: (FromLarder | null)[] = Array(PLACES).fill(null), broken = -1, wrongs = 0, calm = 0, sent = false, says = '', chats = 0, gift = Infinity, seen = false, last = 0;
+  let lines: string[] = [], since = 0, open = false, mix: (FromLarder | null)[] = Array(PLACES).fill(null), broken = -1, wrongs = 0, calm = 0, sent = false, says = '', chats = 0, gift = Infinity, seen = false, last = 0, wrongAt = Infinity;
   bubble.id = 'cook-says'; bubble.className = 'wim-says'; bubble.hidden = true; bubble.setAttribute('role', 'status');
   panel.id = 'riddle'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'The cook’s riddle');
   hud.append(bubble, panel);
@@ -52,12 +53,14 @@ export const cook: StartScreen = app => {
 
   const away = () => { const at = cookIn(game); return at ? Math.hypot(at.x - game.position.x, at.z - game.position.z) : Infinity; };
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
-  function say(all: readonly string[], after = 0) { lines = [...all]; since = performance.now() + after; bubble.innerHTML = `<h3>Mushroom cook</h3><p>${lines[0]}</p>`; }
+  // Wim's own words would stand half behind the cook's.
+  function say(all: readonly string[], after = 0) { if (!wim.isAnswer) wim.hush(); lines = [...all]; since = performance.now() + after; bubble.innerHTML = `<h3>Mushroom cook</h3><p>${lines[0]}</p>`; }
   function goOn() {
+    showing.after = 0;
     lines.shift();
     if (lines.length) say(lines); else { app.pin(bubble, null); if (cookStageOf(game) === 'met') show(); }
   }
-  function close() { open = false; panel.hidden = true; lines = []; sent = false; app.pin(bubble, null); }
+  function close() { open = false; wrongAt = Infinity; showing.after = 0; panel.hidden = true; lines = []; sent = false; app.pin(bubble, null); }
   function show() { open = true; sent = false; says = ''; panel.hidden = false; draw(); }
   function talk() {
     if (open) { close(); return; }
@@ -71,8 +74,8 @@ export const cook: StartScreen = app => {
     const down = panel.querySelector('.in')?.scrollTop ?? 0;
     panel.innerHTML = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><div class="asks"><h2>What goes in the pot?</h2><p>Four go in, in order. Two stay out.</p>
       <ol class="words">${RIDDLE.map((line, i) => `<li${i === broken ? ' class="broken"' : ''}>${line.says}</li>`).join('')}</ol></div>
-      <div class="mix"><div class="pot">${mix.map((item, i) => `<div>${item ? `<button type="button" data-out="${i}" aria-label="Take out the ${itemInfo(item).name}">${picture(item, false, true)}</button>` : '<i></i>'}<b>${i === 0 ? 'First' : i === PLACES - 1 ? 'Last' : i + 1}</b></div>`).join('')}</div>
-      <p class="says" role="status">${says || (isFull && !sent ? 'Take one out to change it.' : '')}</p>
+      <div class="mix"><div class="pot${sent ? ' pours' : ''}" style="--every:${POURS.every}ms">${mix.map((item, i) => `<div>${item ? `<button type="button" data-out="${i}" aria-label="Take out the ${itemInfo(item).name}">${picture(item, false, true)}</button>` : '<i></i>'}<b>${i === 0 ? 'First' : i === PLACES - 1 ? 'Last' : i + 1}</b></div>`).join('')}</div>
+      <p class="says" role="status">${sent ? 'In they go!' : says || (isFull && !sent ? 'Take one out to change it.' : '')}</p>
       <div class="larder">${LARDER.map(item => `<button type="button" data-in="${item}" ${mix.includes(item) ? `class="in-pot" aria-pressed="true"` : isFull ? 'disabled' : ''}>${picture(item, false, true)}<span>${itemInfo(item).name}</span></button>`).join('')}</div>
       <button type="button" class="stir" ${!isFull || sent ? 'disabled' : ''}>Put them in the pot</button></div></div>`;
     panel.querySelector('.in')!.scrollTop = down;
@@ -83,7 +86,12 @@ export const cook: StartScreen = app => {
     else if (held >= 0 && !sent) { mix[held] = null; draw(); }
     else if (item && free >= 0 && !sent) { mix[free] = item; says = ''; broken = -1; draw(); }
     else if (out && !sent) { mix[Number(out)] = null; draw(); }
-    else if (on.closest('.stir') && free < 0 && !sent) { sent = true; app.ask('cook', { mix }); draw(); }
+    else if (on.closest('.stir') && free < 0 && !sent) {
+      const all = mix.flatMap(food => food ?? []);
+      // First they fly, because in a world of your own the answer is there at once.
+      sent = true; pour(game, all); draw(); wake(); app.ask('cook', { mix });
+      all.forEach((_, i) => setTimeout(() => plop(i * 2, false), POURS.every * i + POURS.flies));
+    }
     // So that the keys reach the game again.
     (document.activeElement as HTMLElement | null)?.blur();
   });
@@ -101,16 +109,21 @@ export const cook: StartScreen = app => {
     welcome() { close(); mix.fill(null); broken = -1; calm = 0; setSmell(game, null); hearCook(game, null); gift = Infinity; seen = false; wrongs = 0; },
     news(news) {
       const now = news as CookNews;
-      if ('wrong' in now) { tastes(game, false); says = WRONG[Math.min(wrongs++, WRONG.length - 1)]!; broken = wrongs >= HELPS_FROM ? breaks(mix.filter(item => item !== null)) : -1; sent = false; draw(); return; }
+      if ('wrong' in now) { wrongAt = tastes(game, false); return; }
       hearCook(game, now.stage);
       if (!now.now || now.stage !== 'done') return;
-      close(); tastes(game, true); say(spiritIn(game) ? [...THANKS, ...FAVOR] : THANKS, TASTES_MS); gift = performance.now() + TASTES_MS + GIFT_MS;
+      close();
+      const at = tastes(game, true), waits = at - performance.now() + TASTES_MS;
+      say(spiritIn(game) ? [...THANKS, ...FAVOR] : THANKS, waits); gift = performance.now() + waits + GIFT_MS;
+      // First the foods hop in, the hat goes up and it says that it was right. The card of the recipe used to cover all of that.
+      showing.after = since + readFor(THANKS[0]!) + 200;
     },
     key(code) { if (!open || code !== 'Escape') return false; close(); return true; },
     frame(now) {
       const at = cookIn(game), passed = Math.min(100, now - last); last = now;
       // The card of its new recipes lay over its thanks, which were gone by the time that people had read it.
-      if (lines.length && showing.big) { since += passed; gift += passed; }
+      if (now >= wrongAt) { wrongAt = Infinity; says = WRONG[Math.min(wrongs++, WRONG.length - 1)]!; broken = wrongs >= HELPS_FROM ? breaks(mix.filter(item => item !== null)) : -1; sent = false; draw(); }
+      if (lines.length && showing.big && now >= showing.after) { since += passed; gift += passed; }
       if (now > gift) { gift = Infinity; moments.tell({ title: 'A gift from the cook', rows: [{ picture: picture('recipe_book'), name: itemInfo('recipe_book').name, text: 'It is in your bag, under Cooking' }, { picture: picture('cooking_fire'), name: itemInfo('cooking_fire').name, text: `It is in your ${whereIs(game, 'cooking_fire')}. Place it on the ground` }, ...(spiritIn(game) ? [{ picture: picture('heartbeet_soup'), name: 'Warm soup', text: 'For his old friend Burlwick. Follow the yellow leaves' }] : [])] }); }
       if (!at) return;
       // It says so first, and only then the smell shows. Once Wim has said it, `leadsIn` does nothing more.

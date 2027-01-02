@@ -66,8 +66,8 @@ void main() {
   float d = vAt.x, q = vAt.y/uSize.y*.5 + .5, bends = d + .3*wander(q*1.2 + d*.3 + uSeed + uT*.5);
   float high = uOn*(.3 + .75*soft(d*.55 + uSeed + uT*.6))*(.7 + .3*soft(bends*3.1 - uT*1.3)), up = q/max(.02, high);
   float rays = pow(soft(bends*2.6 + uSeed*2. + uT*.9), 2.2)*.8 + .4*pow(soft(bends*6.3 - uT*1.4), 3.);
-  float fades = pow(max(0., 1. - up), .95), airy = (.3 + 1.15*rays)*fades, bright = .9*rays*rays*fades*fades + .6*(1. - uSpeed)*exp(-q*q/.0016)*min(1., uOn*2.);
-  float edge = smoothstep(0., 1.3, d)*smoothstep(uSize.x, uSize.x - 2.2, d)*mix(1., smoothstep(0., .16, q), uSpeed); shine(bright*edge, airy*edge);
+  float fades = pow(max(0., 1. - up), .95), airy = (.3 + 1.15*rays)*fades, bright = .9*rays*rays*fades*fades + .6*(1. - uSpeed)*exp(-(q - .04)*(q - .04)/.0016)*min(1., uOn*2.);
+  float edge = smoothstep(0., 1.3, d)*smoothstep(uSize.x, uSize.x - 2.2, d)*mix(smoothstep(0., .05, q), smoothstep(0., .16, q), uSpeed)*smoothstep(1., .8, q); shine(bright*edge, airy*edge);
 }`;
 /** Light that wells up out of the ground around somebody's feet and holds them, like roots made of light. It lies flat. uOn: how far it has spread, from 0 to 1. uSpeed: how bright it flares. */
 const POOL = /* glsl */`${SHARED}
@@ -87,7 +87,7 @@ const RISES = /* glsl */`${SHARED}
 void main() {
   float x = vAt.y/uSize.y, d = vAt.x/uSize.x - .2*(1. - sqrt(max(0., 1. - x*x))); if (d < 0.) discard;
   float high = (.62 + .38*uSpeed)*(.6 + .55*soft(x*2.6 + uSeed + uT*.5)), rays = .35 + .9*pow(soft(x*5. + uSeed*3. - uT*.8), 1.6);
-  float fades = pow(max(0., 1. - d/high), 1.5)*uOn, side = pow(max(0., 1. - x*x), .8);
+  float fades = pow(max(0., 1. - d/high), 1.5)*uOn, side = pow(max(0., 1. - x*x), .8)*smoothstep(1., .75, abs(x))*smoothstep(0., .14, d)*smoothstep(1., .75, vAt.x/uSize.x);
   shine((.4 + .5*uSpeed)*rays*rays*fades*fades*side, (.55 + .75*rays)*fades*side);
 }`;
 /** What the last and strongest arrow of the greatbow leaves: one broad, straight body of white light, with the air torn open to both sides behind its tip. */
