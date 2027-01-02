@@ -126,7 +126,7 @@ export const combat: StartScreen = app => {
   let last = 0, dripped = -1e9;
   return {
     welcome() { edge.clear(); dripped = -1e9; later.welcome(); damage.clear(); stacks.clear(); trying?.welcome(); },
-    still: () => fight.isDown,
+    still: () => fight.lies,
     pace: () => fight.pace,
     key(code) {
       if (code === 'Space') sounds.wake();
@@ -155,9 +155,9 @@ export const combat: StartScreen = app => {
       if (free() && !fight.waiting) fight.between?.(now, held.size ? since : null);
       if (held.size && now - since > holdOf(fight.weapon) && free() && !fight.channels) fight.want(now, true);
       // It ends at once as the button is let go, and is back for whoever still holds it when they stand up again.
-      if (fight.channels && held.size && !fight.channel && !fight.isDown && !clickless() && free()) begin(now, aim());
+      if (fight.channels && held.size && !fight.channel && !fight.lies && !clickless() && free()) begin(now, aim());
       // It ends with the last heart, at a puzzle, and with another weapon in hand. A dash only breaks it off for a moment.
-      if (fight.channel && ((!held.size && now > stays) || !fight.channels || fight.isDown || clickless())) stop();
+      if (fight.channel && ((!held.size && now > stays) || !fight.channels || fight.lies || clickless())) stop();
       if (fight.channel && free()) fight.want(now, true);
       // Whoever lets go in a dash, or while their shield is on its way, wants no more.
       if (!held.size && !fight.channel) fight.unwant();

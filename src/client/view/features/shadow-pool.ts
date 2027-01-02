@@ -3,12 +3,11 @@
 import * as THREE from 'three';
 import { clamp } from '../../../rules/numbers';
 import { NOISE } from '../flames';
-import { PERSON } from '../ink';
 
-/** How far the pool reaches beyond the enemy, in tiles for the root of the stacks, and at most. follows: how fast it grows and draws back, in milliseconds. beats: how long a new stack shows. */
-const POOL = { first: 0.2, each: 0.27, most: 2.1, grows: 90, goes: 260, beats: 240, comes: 160 } as const;
+/** How far the pool reaches beyond the enemy, in tiles for the stacks to this power, and at most. draws: how much of it goes up into the figure for a big blow. It is not used up by that, so only a little. follows: how fast it grows and draws back, in milliseconds. beats: how long a new stack shows. */
+const POOL = { first: 0.14, each: 0.24, power: 0.76, most: 2.5, draws: 0.12, grows: 90, goes: 260, beats: 240, comes: 160 } as const;
 /** From so many stacks on a big blow bursts, and with so many it is at its largest. bigger: so many times your usual blow is a big one, and the most that counts. lasts: in milliseconds. */
-const BURST = { from: 4, full: 20, bigger: 1.3, most: 2.6, lasts: 620, again: 220 } as const;
+const BURST = { from: 3.5, full: 20, bigger: 1.3, most: 2.6, lasts: 720, again: 220 } as const;
 
 const FLAT = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
 /** From outside to inside: a thin bright edge, violet, and then nearly black. */
@@ -29,7 +28,7 @@ void main() {
   float on = clamp(dot(vAt, uTo)/max(dot(uTo, uTo), .01), 0., 1.), arm = mix(.34, .2, on)*(.7 + .5*uMuch) + .1*(ns(vAt*3. + uClock*.4) - .5) - length(vAt - uTo*on);
   float k = .35, h = clamp(.5 + .5*(pool - arm)/k, 0., 1.), in1 = mix(arm, pool, h) + k*h*(1. - h);
   in1 = mix(in1 - 1.2, in1, uShow);
-  vec4 c = ink(in1, .035 + .03*uBeat + .05*uBurst, .5 + .42*uMuch, max(uBeat, uBurst));
+  vec4 c = ink(in1, .045 + .035*uBeat + .06*uBurst, .6 + .34*uMuch, max(uBeat, uBurst));
   // Inside something is pulled to the middle, in thin curved streaks.
   float turn = atan(way.x, way.y) + 1.4*r/max(far, .1), streak = smoothstep(.66, .8, ns(vec2(turn*3.2, r*1.6 + uClock*1.1)))*smoothstep(.12, .4, in1)*(.18 + .5*uMuch + .6*uBurst);
   c.rgb += vec3(.42, .17, .72)*streak*c.a*.7;
@@ -37,13 +36,13 @@ void main() {
 }` });
 /** The cut of the figure when it has drawn all of the shadow up into itself: one wide blow from over its head down through the enemy. */
 const cut = () => new THREE.ShaderMaterial({
-  // Never over a person.
-  ...FLAT, stencilWrite: true, stencilRef: PERSON, stencilFuncMask: PERSON, stencilWriteMask: 0, stencilFunc: THREE.NotEqualStencilFunc, uniforms: { uAge: { value: 0 }, uSeed: { value: 0 }, uSide: { value: 1 } },
+  // The mark PERSON can't keep it off people, because small enemies have it too, and then nothing of it shows. So it ends over the enemy, before it gets to whoever stands in front.
+  ...FLAT, uniforms: { uAge: { value: 0 }, uSeed: { value: 0 }, uSide: { value: 1 } },
   vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy; vec4 w = modelMatrix*vec4(0., 0., 0., 1.); vec3 side = normalize(vec3(viewMatrix[0][0], 0., viewMatrix[2][0])), off = normalize(vec3(viewMatrix[0][2], 0., viewMatrix[2][2])); float big = length(modelMatrix[0].xyz); w.xyz += side*position.x*big + off*length(modelMatrix[2].xyz); w.y += position.y*big; gl_Position = projectionMatrix*viewMatrix*w; }',
   fragmentShader: /* glsl */`precision highp float; varying vec2 vAt; uniform float uAge, uSeed, uSide; ${NOISE} ${TONES}
 void main() {
   // Around the shoulder of the figure: 0 is straight up, and it grows toward the enemy and down.
-  vec2 p = vec2(vAt.x*uSide, vAt.y) - vec2(.5, .2); float r = length(p), turn = atan(-p.x, p.y), head = mix(-.5, 2.02, 1. - pow(1. - min(1., uAge*7.), 2.)), tail = mix(-.5, 2.02, smoothstep(.1, .8, uAge)), u = (turn - tail)/max(head - tail, .01);
+  vec2 p = vec2(vAt.x*uSide, vAt.y) - vec2(.6, .2); float r = length(p), turn = atan(-p.x, p.y), head = mix(-.5, 1.8, 1. - pow(1. - min(1., uAge*7.), 2.)), tail = mix(-.5, 1.8, smoothstep(.1, .8, uAge)), u = (turn - tail)/max(head - tail, .01);
   if (u < 0. || u > 1.) discard;
   float body = pow(u, .55)*pow(1. - u, .2)*1.15, streak = ns(vec2(r*26. + uSeed, turn*1.3 - uAge*2.)), torn = fb(vec2(r*9. + uSeed, turn*2.2 - uAge*3.));
   float outer = .74 - r + .012*(streak - .5), inner = r - (.74 - .36*body*(1. - .55*smoothstep(.2, 1., uAge))) - .16*streak*streak;
@@ -66,7 +65,7 @@ export class ShadowPool {
   strikes(much: number): number {
     const more = this.usual ? much / this.usual : 1; this.usual = this.usual ? this.usual + (much - this.usual) * 0.18 : much;
     if (more < BURST.bigger || this.many < BURST.from || this.age * BURST.lasts < BURST.again) return 0;
-    this.power = clamp((this.many - BURST.from) / (BURST.full - BURST.from) * 0.55 + 0.45) * clamp(0.7 + 0.3 * (more - BURST.bigger) / (BURST.most - BURST.bigger)); this.age = 0; this.sharp.uniforms.uSeed!.value = Math.random() * 20;
+    this.power = (clamp((this.many - BURST.from) / (BURST.full - BURST.from)) ** 0.6 * 0.7 + 0.3) * clamp(0.7 + 0.3 * (more - BURST.bigger) / (BURST.most - BURST.bigger)); this.age = 0; this.sharp.uniforms.uSeed!.value = Math.random() * 20;
     return this.power;
   }
   frame(casts: Casts | null, elapsedMs: number) {
@@ -75,11 +74,11 @@ export class ShadowPool {
     const many = casts?.many ?? 0; this.many = to(this.many, many, many > this.many ? POOL.grows : POOL.goes); this.show = to(this.show, casts ? 1 : 0, casts ? POOL.comes : POOL.goes);
     this.beat = Math.max(0, this.beat - ms / POOL.beats); this.age += ms / BURST.lasts; this.clock += ms / 1000 * (1 + this.many * 0.04);
     const { at } = this, { pool, slash } = this; pool.visible = !!at && this.show > 0.01; slash.visible = !!at && this.age < 1; if (!at) return;
-    const wide = (at.wide + POOL.first + Math.min(POOL.most, POOL.each * Math.sqrt(this.many)) + 0.1 * this.beat) * (1 - 0.6 * (casts?.drawn ?? 0)), burst = this.age < 1 ? this.power * (1 - Math.exp(-this.age * 30)) * (1 - this.age) ** 2 : 0, dx = at.from.x - at.x, dz = at.from.z - at.z, half = Math.max(wide * 1.45 + 1.6 * burst, Math.hypot(dx, dz) + 0.6), u = this.flat.uniforms;
+    const wide = (at.wide + POOL.first + Math.min(POOL.most, POOL.each * this.many ** POOL.power) + 0.1 * this.beat) * (1 - POOL.draws * (casts?.drawn ?? 0)), burst = this.age < 1 ? this.power * (1 - Math.exp(-this.age * 30)) * (1 - this.age) ** 2 : 0, dx = at.from.x - at.x, dz = at.from.z - at.z, half = Math.max(wide * 1.45 + 1.6 * burst, Math.hypot(dx, dz) + 0.6), u = this.flat.uniforms;
     pool.position.set(at.x, at.y + 0.05, at.z); pool.scale.set(half, 1, half);
-    u.uHalf!.value = half; u.uWide!.value = wide; u.uMuch!.value = clamp(this.many / 20); u.uBeat!.value = this.beat; u.uBurst!.value = burst; u.uShow!.value = this.show; u.uClock!.value = this.clock; (u.uTo!.value as THREE.Vector2).set(dx, dz);
+    u.uHalf!.value = half; u.uWide!.value = wide; u.uMuch!.value = clamp(this.many / 20) ** 0.6; u.uBeat!.value = this.beat; u.uBurst!.value = burst; u.uShow!.value = this.show; u.uClock!.value = this.clock; (u.uTo!.value as THREE.Vector2).set(dx, dz);
     // It faces the camera, and begins on the side where the figure stands.
-    if (slash.visible) { const big = 1.5 + at.wide * 0.9 + 1.5 * this.power, v = this.sharp.uniforms; slash.position.set(at.x, at.y, at.z); slash.scale.set(big, big, at.wide * 0.8); v.uAge!.value = this.age; if (this.age < 0.05) v.uSide!.value = RIGHT.x * dx + RIGHT.z * dz < 0 ? -1 : 1; }
+    if (slash.visible) { const big = 1.7 + at.wide * 0.9 + 3 * this.power, v = this.sharp.uniforms; slash.position.set(at.x, at.y, at.z); slash.scale.set(big, big, at.wide * 0.8); v.uAge!.value = this.age; if (this.age < 0.05) v.uSide!.value = RIGHT.x * dx + RIGHT.z * dz < 0 ? -1 : 1; }
   }
   dispose() { this.flat.dispose(); this.sharp.dispose(); this.group.removeFromParent(); }
 }

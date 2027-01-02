@@ -5,10 +5,12 @@
 // The others are there to compare in /?test=feel&source=both: a small sign beside the number, only the way it moves, and only a fixed place.
 import { overHeads } from '../over-heads';
 import { whole } from '../../../rules/numbers';
+import { TRICKS } from '../../../rules/element-tricks';
 import { VERBS } from '../../../rules/element-verbs';
 import type { Source } from '../../../rules/features/sources';
 import { elementsOf } from '../../elements';
 import { fightOf, type Harm } from '../../fight';
+import { myShadow } from '../../tricks';
 import { barHeight } from '../../view/features/bar-height';
 import { FIGURES } from '../../view/features/figures';
 import type { Pin } from '../../view/view';
@@ -65,6 +67,9 @@ const LIFT: Readonly<Record<Birth, number>> = { high: 0.4, close: 0 };
 const EVEN = { size: 1.85, by: 0.32, least: 0.74, most: 1.2, golden: 1.04, usual: 9, blows: 800, heavy: 900, others: 800 } as const;
 /** In the even version: what burns or bites somebody again and again adds up in one number for each element, as long as the last bite came within `within` and the first within `most` milliseconds. Its letters say which element it is, so this hides nothing, and many bites of 0.3 no longer look like as many of 1. It jumps a little with each, `jumps` times as large. */
 const SUMS = { of: new Set<Source>(['fire', 'shadow', 'life', 'wind', 'radiance']), within: 650, most: 1500, stays: 650, jumps: 1.16, takes: 130 } as const;
+/** Shadow on trial: each blow of your shadow has a number of its own, which takes the place of the one before, because one sum that began anew with each combo looked as if the stacks did too. The more stacks are on your target, the larger it is, from `least` up to `most` times with `full` of them. Only what one blow sets off within `within` milliseconds adds up. out: how far beside its enemy it stands, on the side of your shadow, so that it covers neither of you. */
+const SHADES = { within: 110, least: 1, most: 1.7, full: 20, out: 1.2 } as const;
+const shades = (from: Source) => from === 'shadow' && TRICKS.on && TRICKS.of === 'shadow';
 /** In the even version: numbers of one sweep on enemies side by side, which land within so many milliseconds, don't cover each other either. */
 const SWEEP = 200;
 /** A number is in its place this soon, before the next quick blow lands. */
@@ -186,10 +191,10 @@ export class SourceNumbers {
   /** Adds a bite to the number that the same element has on this enemy already. */
   private sums(h: Harm, now: number) {
     if (!this.even || !SUMS.of.has(h.from) || h.guess) return false;
-    const n = this.all.find(o => o.who === h.who && o.from === h.from && o.summed && now - o.summed.at < SUMS.within && now - o.summed.from < SUMS.most);
-    if (!n?.summed || !n.face) return false;
+    const one = shades(h.from), n = this.all.find(o => o.who === h.who && o.from === h.from && o.summed && now - o.summed.at < (one ? SHADES.within : SUMS.within) && now - o.summed.from < (one ? SHADES.within : SUMS.most));
+    if (!n?.summed || !n.face) { if (one) for (const o of this.all) if (o.who === h.who && o.from === h.from) this.fade(o, now, SENT_OFF); return false; }
     n.much += h.much; n.summed.at = now; n.stays = Math.max(n.stays, now - n.began + SUMS.stays);
-    const text = String(whole(n.much)), k = this.near(n.at), px = this.sized(n.much, false) * k; n.k = k;
+    const text = String(whole(n.much)), k = this.near(n.at), px = this.sized(n.much, false) * this.grown(h) * k; n.k = k;
     if (text !== n.text || Math.abs(px - n.px) > 0.5) this.letter(n, text, px, now);
     return true;
   }
@@ -204,6 +209,8 @@ export class SourceNumbers {
     const last = [...this.usual].sort((a, b) => a - b), usual = last.length < USUAL.least ? EVEN.usual : last[last.length >> 1]!;
     return 16.8 * SMALLER * EVEN.size * Math.max(EVEN.least, Math.min(EVEN.most, (much / Math.max(1, usual)) ** EVEN.by)) * (strong ? EVEN.golden : 1);
   }
+  /** How much larger your shadow's numbers are with the stacks that are on your target. */
+  private grown({ from }: Harm) { return shades(from) ? SHADES.least + (SHADES.most - SHADES.least) * Math.min(1, (myShadow(this.app.game)?.many ?? 0) / SHADES.full) ** 0.7 : 1; }
   private near(at: Pin) { return Math.max(LEAST, Math.min(LARGEST, this.tile({ x: at.x, y: 0, z: at.z, free: true }) / NEAR)); }
   private height(who: Harm['who']) {
     if (who === 'boss') return TALL[this.fight.boss?.name ?? 'wartlock'];
@@ -223,7 +230,7 @@ export class SourceNumbers {
     const { app } = this, way = SOURCES.way, joined = way === 'joined', { from } = h, blow = from === 'swing' || from === 'ability', strong = blow && (h.last || this.stands(h.much)), { color, size } = STYLE[from], k = this.near({ x: h.x, y: 0, z: h.z }), { even } = this;
     const part = CROWD[!blow ? 'bites' : h === this.lead ? 'lead' : 'rest'], less = was?.less ?? (this.crowd ? { size: 1 + (part.size - 1) * this.crowd, stays: 1 + (part.stays - 1) * this.crowd } : null);
     if (less && !was) for (const o of this.all) if (o.who === h.who && (blow ? o.from === 'swing' || o.from === 'ability' : o.from === from) && now - o.began > COMES) this.fade(o, now, SENT_OFF);
-    const px = (less?.size ?? 1) * (even ? this.sized(h.much, strong) * k : 16.8 * size * (strong ? (from === 'ability' ? 1.2 : STRONG) : 1) * (joined ? SMALLER * (strong ? CALMER : 1) : 1) * weight(h.much, blow) * k), text = String(whole(h.much)), signs = way === 'both' || way === 'signs';
+    const px = (less?.size ?? 1) * (even ? this.sized(h.much, strong) * this.grown(h) * k : 16.8 * size * (strong ? (from === 'ability' ? 1.2 : STRONG) : 1) * (joined ? SMALLER * (strong ? CALMER : 1) : 1) * weight(h.much, blow) * k), text = String(whole(h.much)), signs = way === 'both' || way === 'signs';
     const pin = document.createElement('div'), word = document.createElement('b'), shows = signs ? signOf(from) : '';
     pin.className = 'damage'; word.className = `round from${strong || from === 'ability' ? ' strong' : ''}`;
     if (!joined) word.innerHTML = `${shows}<span>${text}</span>${signs && from === 'ability' ? STROKE : ''}`;
@@ -319,7 +326,10 @@ export class SourceNumbers {
     switch (n.from) {
       case 'swing': case 'ability': at(1, OVER); return this.thrown(n, h);
       case 'fire': at(0.55); return { x0: out * 0.55, y0: up * 0.25, x: out, y: 0, rises: 34, waits: 15 };
-      case 'shadow': at(0.15); return { x0: out * 0.75, y0: up * 0.3, x: out, y: 0, rises: 8, waits: 15 };
+      case 'shadow': {
+        at(0.15); const mine = shades('shadow') ? myShadow(this.app.game) : null; if (!mine) return { x0: out * 0.75, y0: up * 0.3, x: out, y: 0, rises: 8, waits: 15 };
+        const beside = (mine.x < n.at.x ? -1 : 1) * (wide + n.w / 2) * SHADES.out; return { x0: beside * 0.6, y0: up * 0.3, x: beside, y: 0, rises: 8, waits: 15 };
+      }
       case 'lightning': at(0.85); return { x0: out * 0.5, y0: -1.3 * tile, x: out, y: 0, rises: 10 };
       // Out of the bubbles on the enemy, on the other side than burns, so that both can be read.
       case 'simmer': at(0.75); return { x0: -out * 0.4, y0: up * 0.2, x: -out, y: 0, rises: 26, waits: 15 };

@@ -327,7 +327,7 @@ class Foe {
     this.settle.pose(seen.state, seen.t, dead ? SETTLES.fall : BLOWS.has(seen.state) ? SETTLES.blow : SETTLES.other, seconds, () => {
       if (this.sting) this.sting.pose(seen, now, seconds, onFoes.few ? undefined : elementsOf(this.game).ails.get(imp.id), !onFoes.few && elementsOf(this.game).shocks(imp), elementsOf(this.game).wears.has(imp.id), much); else this.figure.pose(seen, now, seconds);
     });
-    this.worn?.frame(imp.state === 'dead' ? undefined : elementsOf(this.game).wears.get(imp.id), imp.facing, imp.id, now, isWinding(imp.state) ? clamp((1 - imp.held) / 0.35) : 0);
+    this.worn?.frame(imp.state === 'dead' ? undefined : elementsOf(this.game).wears.get(imp.id), imp.facing, imp.id, now, isWinding(imp.state) ? clamp((1 - imp.held) / 0.35) : 0, isWinding(imp.state));
     // On the mountain all of it goes up or down with the ground there. In the forest only its feet do.
     if (this.game.land.beyond(imp.x, imp.z)) this.group.position.y = aboveYou(imp.x, imp.z);
     // Long legs find the ground by themselves. The others stand in shallow water as deep as people do.
@@ -1742,14 +1742,14 @@ class CombatScene implements Scene {
       case 'power': {
         const mine = h.by === this.game.you, { x, z } = this.game.position, away = Math.hypot(x - h.x, z - h.z);
         const shakes = (much: number) => { if (away < 7 && moves(h.by)) this.jolt(FACING_DOWN, much * (1 - away / 7), now); };
-        const flat = (much: number) => { for (const imp of this.fight.imps.values()) if (Math.hypot(imp.x - h.x, imp.z - h.z) < h.reach + 0.5) { if (moves(h.by)) this.foes.get(imp.id)?.squeezed(imp, Math.atan2(imp.x - h.x, imp.z - h.z), much, now); this.star(imp.x, 0.62, imp.z, 0.55, now); } };
+        const flat = (much: number, stars = true) => { for (const imp of this.fight.imps.values()) if (Math.hypot(imp.x - h.x, imp.z - h.z) < h.reach + 0.5) { if (moves(h.by)) this.foes.get(imp.id)?.squeezed(imp, Math.atan2(imp.x - h.x, imp.z - h.z), much, now); if (stars) this.star(imp.x, 0.62, imp.z, 0.55, now); } };
         switch (h.does) {
           case 'rush': case 'giant': bits.throw('dust', 10, h.x, h.z, 0, Math.PI, 3.4, DUST, 0.08, 0.3); this.stir.ring(h.x, h.z, h.does === 'giant' ? 2.6 : 1.9, 1, now + 120); shakes(h.does === 'giant' ? 0.16 : 0.1); break;
           case 'leap': bits.throw('dust', 9, h.x, h.z, h.dir + Math.PI, 1, 3, DUST); break;
           case 'pile': flat(0.35); bits.throw('dust', 12, h.x, h.z, 0, Math.PI, 3.2, DUST, 0.08, 0.6); this.stir.ring(h.x, h.z, 2.4, 1.2, now); if (mine) this.fight.halt(60); shakes(0.24); break;
           case 'slam': flat(0.5); bits.throw('dust', 18, h.x, h.z, 0, Math.PI, 5.2, DUST, 0.08, 0.6); bits.throw('dust', 9, h.x, h.z, 0, Math.PI, 3.6, SOIL, 0.1, 0.4); this.stir.ring(h.x, h.z, h.reach + 1.4, 1.7, now); if (mine) this.fight.halt(85); shakes(0.4); break;
-          case 'huge': flat(0.55); this.star(h.x, 0.8, h.z, 1.7, now); bits.throw('dust', 20, h.x, h.z, 0, Math.PI, 6, DUST, 0.08, 0.7); bits.throw('dust', 9, h.x, h.z, h.dir, 1, 5, SOIL, 0.1, 0.4); this.stir.ring(h.x, h.z, 4.2, 1.9, now); if (mine) this.fight.halt(130); shakes(0.5); break;
-          case 'ambush': this.star(h.x, 0.7, h.z, 1.15, now); bits.throw('petal', 12, h.x, h.z, h.dir, 0.8, 6, [0xe9e3ff, 0x8f7ee0, 0xffffff]); if (mine) this.fight.halt(95); shakes(0.22); break;
+          case 'huge': flat(0.6, false); bits.throw('dust', 20, h.x, h.z, 0, Math.PI, 6, DUST, 0.08, 0.7); bits.throw('dust', 9, h.x, h.z, h.dir, 1, 5, SOIL, 0.1, 0.4); this.stir.ring(h.x, h.z, 4.2, 1.9, now); if (mine) this.fight.halt(130); shakes(0.5); break;
+          case 'ambush': this.star(h.x, 0.7, h.z, 0.7, now, true); bits.throw('petal', 12, h.x, h.z, h.dir, 0.8, 6, [0xe9e3ff, 0x8f7ee0, 0xffffff]); if (mine) this.fight.halt(95); shakes(0.22); break;
           case 'planted': bits.throw('dust', 9, h.x, h.z, 0, Math.PI, 2.6, DUST); this.stir.ring(h.x, h.z, 2.2, 1, now); shakes(0.16); break;
           default: break;
         }

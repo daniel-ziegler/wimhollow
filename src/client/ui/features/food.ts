@@ -61,9 +61,13 @@ export const food: StartScreen = app => {
   ring.id = 'biting'; ring.hidden = true;
   function hush() { biting = null; ring.hidden = true; app.pin(ring, null); }
   /** You let go or did something else, so the food stays. Once the ring is full it is as good as eaten. */
-  function stop() {
+  function stop(letGo = false) {
     if (!biting) return;
-    if (performance.now() - biting.since < EATS.takes) { app.ask('food', { stop: true }); says.classList.remove('on'); read = 0; }
+    if (performance.now() - biting.since < EATS.takes) {
+      app.ask('food', { stop: true }); says.classList.remove('on'); read = 0;
+      // Newcomers held it for a moment or two, and then thought that it does nothing.
+      if (letGo) app.say('Keep holding until the ring is full.');
+    }
     hush();
   }
   /** Says why you can't eat this now, and for how long. */
@@ -84,9 +88,9 @@ export const food: StartScreen = app => {
   AT_HAND.set(game, () => (hands.touch && !fight.inCombat ? biting?.item ?? mine() : null));
   const typing = (e: Event) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
   addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat && !typing(e)) key = true; }, true);
-  addEventListener('keyup', e => { if (e.code === 'KeyE') { key = false; if (biting?.by === 'key') stop(); } }, true);
+  addEventListener('keyup', e => { if (e.code === 'KeyE') { key = false; if (biting?.by === 'key') stop(true); } }, true);
   addEventListener('pointerdown', e => { pointer = e.pointerId; }, true);
-  for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, e => { if (pointer === e.pointerId) pointer = null; if (biting?.by === e.pointerId) stop(); }, true);
+  for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, e => { if (pointer === e.pointerId) pointer = null; if (biting?.by === e.pointerId) stop(e.type === 'pointerup'); }, true);
   addEventListener('blur', () => { key = false; pointer = null; stop(); });
   /** Food in hand that you can't eat yet, because the same dish still works, as good or better. */
   const refused = () => { const { held } = app; return isEdible(held) && !!game.bag[held] && !fight.isDown && stillWorks(game, held) ? held : null; };

@@ -16,9 +16,9 @@ import { allWith, bendsOf, GLOOMS, hurt, isGone, markOf, marksOf, putOn, tell, t
 interface Aim { who: Enemy; turned: number | null; base: number }
 /** A light that is about to burst, from everyone in `on` who glowed as they were hit. */
 interface Light { at: number; player: Player; swing: boolean; damage: number; on: Set<Enemy> }
-interface World { aims: Map<Player, Aim>; blows: { at: number; player: Player; who: Enemy; damage: number }[]; lights: Light[]; told: string }
+interface World { aims: Map<Player, Aim>; blows: { at: number; player: Player; who: Enemy; damage: number }[]; lights: Light[]; /** How much of the Glow on an enemy is whose. The stack itself is all of it together. */ glows: Map<Enemy, Map<Player, number>>; told: string }
 const worlds = new WeakMap<Adventure, World>();
-const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { aims: new Map(), blows: [], lights: [], told: '' }).get(adventure)!;
+const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { aims: new Map(), blows: [], lights: [], glows: new Map(), told: '' }).get(adventure)!;
 
 /** Everyone's shadow, and the target that it stands at. gifts: who stands in a light, and what they get. */
 export type TricksNews = { t: 'light'; by: number; glow: number; touched: number } | Now;
@@ -61,23 +61,28 @@ function lightOf(adventure: Adventure, player: Player, part: number): Gift {
   const { weapon, offhand } = buildOf(adventure, player).slots, item = weapon?.item ?? offhand?.item;
   return plus(item ? giftOf(item) : {}, besideOf(adventure, player, of => of === 'radiance_patch' || of === 'greater_radiance', part));
 }
+/** Glow of one player on somebody, and the stack for everyone to see. */
+function glowsOn(adventure: Adventure, player: Player, who: Enemy, more: number) {
+  const { glows } = worldOf(adventure), s = putOn(adventure, player, who, 'radiance'), own = glows.get(who) ?? glows.set(who, new Map()).get(who)!;
+  own.set(player, (own.get(player) ?? 0) + more); s.many += more;
+}
+const ownGlow = (adventure: Adventure, player: Player, who: Enemy) => worldOf(adventure).glows.get(who)?.get(player) ?? 0;
 GLOOMS.glares = (adventure, player, hits) => {
   const w = worldOf(adventure), { now } = adventure, swing = isSwing(hits[0] ?? {} as Struck);
   for (const { who, damage } of hits) {
     if (isGone(adventure, who)) continue;
-    const s = putOn(adventure, player, who, 'radiance');
-    if (s.many > 0) {
+    if (ownGlow(adventure, player, who) > 0) {
       let light = w.lights.find(l => l.player === player && l.swing === swing && (swing || l.at === now + GLARE.after));
       if (!light) w.lights.push(light = { at: now + GLARE.after, player, swing, damage: 0, on: new Set() });
       light.damage = Math.max(light.damage, damage); light.on.add(who);
     }
-    s.many += 1;
+    glowsOn(adventure, player, who, 1);
   }
 };
-/** One light, however many it comes from: each enemy in it is hurt once. It puts no Glow on and sets nothing off, and the buff is always the same size, so the two can't drive each other up. */
+/** One light, however many it comes from: each enemy in it is hurt once. It counts only the Glow of whoever it belongs to, or four people with Radiance would each have the light of all four. It puts no Glow on and sets nothing off, and the buff is always the same size, so the two can't drive each other up. */
 function shine(adventure: Adventure, { player, damage, on }: Light) {
   const from = [...on].filter(who => !isGone(adventure, who)); if (!from.length) return;
-  const near = new Set(from.flatMap(who => enemiesNear(adventure, who, GLARE.reach))), glow = allWith(adventure, 'radiance').reduce((sum, [who, s]) => sum + (near.has(who) ? s.many : 0), 0);
+  const near = new Set(from.flatMap(who => enemiesNear(adventure, who, GLARE.reach))), glow = [...near].reduce((sum, who) => sum + ownGlow(adventure, player, who), 0);
   tell(adventure, { t: 'shine', by: player.id, at: from.map(who => ({ at: markOf(who), reach: GLARE.reach, many: Math.min(5, 1 + glow / 12) })), ...(glow >= 40 && { big: true as const }) });
   for (const p of adventure.players.values()) if (!isDown(adventure, p) && (p === player || from.some(who => far(p, who) <= GLARE.reach))) giveTo(adventure, player, p, 'light', lightOf(adventure, player, p === player ? GLARE.keeps : GLARE.shares), GLARE.lasts);
   for (const who of near) hurt(adventure, player, who, damage * GLARE.part * glow, 'radiance');
@@ -86,18 +91,22 @@ function shine(adventure: Adventure, { player, damage, on }: Light) {
 
 export const tricks: Feature = {
   gear: true,
-  left(adventure, player) { const w = worldOf(adventure); w.aims.delete(player); w.blows = w.blows.filter(b => b.player !== player); w.lights = w.lights.filter(l => l.player !== player); },
+  left(adventure, player) { const w = worldOf(adventure); w.aims.delete(player); for (const own of w.glows.values()) own.delete(player); w.blows = w.blows.filter(b => b.player !== player); w.lights = w.lights.filter(l => l.player !== player); },
   step(adventure) {
     if (!TRICKS.on) return;
     const w = worldOf(adventure), { now } = adventure, due = w.blows.filter(b => b.at <= now), second = STEP_MS / 1000;
     w.blows = w.blows.filter(b => b.at > now);
     for (const { player, who, damage } of due) hurt(adventure, player, who, damage, 'shadow');
-    if (isBase()) for (const player of adventure.players.values()) { const mine = marksOf(adventure, player); if (mine) for (const [who, own] of mine.on) { own.many = own.many * (1 - GLOOM.fades) ** second - GLOOM.ends * second; if (own.many <= 0) mine.on.delete(who); } }
+    if (isBase()) for (const player of adventure.players.values()) { const mine = marksOf(adventure, player); if (mine) for (const [who, own] of mine.on) { own.many = own.many * (1 - (now - own.at > GLOOM.rests ? GLOOM.drops : GLOOM.fades)) ** second - GLOOM.ends * second; if (own.many <= 0) mine.on.delete(who); } }
     for (const [player, aim] of w.aims) if (!isBase() || isGone(adventure, aim.who) || isDown(adventure, player)) w.aims.delete(player);
     const lights = w.lights.filter(l => l.at <= now); w.lights = w.lights.filter(l => l.at > now);
     if (isBase()) {
       for (const light of lights) shine(adventure, light);
-      for (const [, s] of allWith(adventure, 'radiance')) { s.many = s.many * (1 - GLARE.fades) ** second - GLARE.ends * second; if (s.many <= 0) s.until = now; }
+      const all = allWith(adventure, 'radiance'), lit = new Set(all.map(([who]) => who)); for (const who of w.glows.keys()) if (!lit.has(who)) w.glows.delete(who);
+      for (const [who, s] of all) {
+        const own = w.glows.get(who); if (own) for (const [player, many] of own) { const left = many * (1 - GLARE.fades) ** second - GLARE.ends * second; if (left > 0) own.set(player, left); else own.delete(player); }
+        s.many = own ? [...own.values()].reduce((a, b) => a + b, 0) : 0; if (s.many <= 0) s.until = now;
+      }
     } else takeBack(adventure, 'light');
     const shadows = [...w.aims].flatMap(([player, { who, base }]) => { const own = marksOf(adventure, player)?.on.get(who); return own ? [{ by: player.id, at: markOf(who), x: round(who.x), z: round(who.z), many: Math.ceil(own.many), base: round(base) }] : []; });
     const gifts = gifted(adventure);

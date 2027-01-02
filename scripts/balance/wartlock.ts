@@ -8,8 +8,8 @@ import { fight, type Pieces } from './fight';
 const [, , times = '20', ...skills] = process.argv, mean = (all: number[]) => all.reduce((a, b) => a + b, 0) / all.length;
 // As in the stage "The Wartlock" (features/stages.ts). Nobody has a pendant yet, so nobody has energy.
 const board = (weapon: string): Pieces => [[weapon, 2, 1, 0], ['leather_boots', 5, 2, 0], ['ladybird', 3, 2, 0], ['fire_patch', 3, 3, 2], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]];
-const sword = board('thorn_sword'), staff = board('bloom_staff');
-const PARTIES: [string, Pieces[]][] = [['1 sword', [sword]], ['2 swords', [sword, sword]], ['1 sword, staff', [sword, staff]], ['3 swords', [sword, sword, sword]], ['2 swords, staff', [sword, sword, staff]], ['4 swords', [sword, sword, sword, sword]], ['3 swords, staff', [sword, sword, sword, staff]]];
+const sword = board('thorn_sword'), staff = board('bloom_staff'), shield = board('acorn_shield');
+const PARTIES: [string, Pieces[]][] = [['1 sword', [sword]], ['1 staff', [staff]], ['1 shield', [shield]], ['2 swords', [sword, sword]], ['1 sword, staff', [sword, staff]], ['3 swords', [sword, sword, sword]], ['2 swords, staff', [sword, sword, staff]], ['4 swords', [sword, sword, sword, sword]], ['3 swords, staff', [sword, sword, sword, staff]]];
 const parts = toad as unknown as Record<string, Record<string, unknown>>;
 for (const part of (process.env.SET ?? '').split(',').filter(Boolean)) { const [name, value] = part.split('='), [whose, ...keys] = name!.split('.'), last = keys.pop()!; let at = (whose === 'swings' ? SWINGS : whose === 'lacks' ? toad.TOAD_LACKS : parts[whose!.toUpperCase()]) as any; for (const k of keys) at = at[k]; at[last] = Number(value); }
 for (const skill of skills.length ? skills : ['0.4', '0.6']) for (const [name, roles] of PARTIES) for (const on of [false, true]) {

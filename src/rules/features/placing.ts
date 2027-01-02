@@ -2,7 +2,7 @@
 // Where each may go is in plants.ts, crafting.ts and building-plan.ts.
 import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import type { ItemId, Items } from '../items';
+import { listItems, type ItemId, type Items } from '../items';
 import { farToUse, type Thing } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
@@ -12,6 +12,7 @@ import type { Feature } from './feature';
 import { planterWord, takeBack } from './farming';
 import { ROW_IDS } from '../planters';
 import { HARVEST, READY } from './plants';
+import { fitting } from './bag';
 import { stored } from './storage';
 
 /**
@@ -32,9 +33,13 @@ const givesBack = ({ kind, state }: Thing): Items =>
 
 function pack(adventure: Adventure, player: Player, thing: Thing) {
   if (thing.kind !== 'canoe' && inCombat(adventure, player)) { adventure.say(player, `${NOT_BUILDING}.`); return; }
+  const back = givesBack(thing);
+  // With a full inventory it fell on the ground beside them, and they thought that it was gone. So it stays where it is. A plant only gives its seed back.
+  const fits = fitting(adventure, player, back);
+  if (!back.gem_seed && listItems(back).some(([item, count]) => fits[item] !== count)) { adventure.say(player, 'Your inventory is full. Make room first, then take this with you.'); return; }
   if (thing.kind === 'cooking_fire') packed(adventure, thing);
   adventure.remove(thing);
-  adventure.give(player, givesBack(thing));
+  adventure.give(player, back);
 }
 
 export const placing: Feature = {
