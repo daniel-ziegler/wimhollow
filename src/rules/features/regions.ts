@@ -120,8 +120,11 @@ function signAt({ land }: Adventure, home: { readonly x: number; readonly z: num
 function sign(adventure: Adventure) {
   const had = signs.get(adventure);
   if ((had && adventure.now < had.next) || !areasOf(adventure).length || !areDensPlanned(adventure)) return;
+  const homes = densOf(adventure).bigOnes(), next = homes.find(d => !stands.has(d));
+  // One in each step, because people would see all of them at once as a stop of the picture.
+  if (next) { signAt(adventure, next); if (homes.some(d => !stands.has(d))) return; }
   const at: { x: number; z: number }[] = [];
-  for (const d of densOf(adventure).bigOnes()) { const one = signAt(adventure, d); if (at.every(o => Math.hypot(o.x - one.x, o.z - one.z) >= APART)) at.push(one); }
+  for (const d of homes) { const one = signAt(adventure, d); if (at.every(o => Math.hypot(o.x - one.x, o.z - one.z) >= APART)) at.push(one); }
   signs.set(adventure, { at, next: adventure.now + SIGNS });
   if (at.length !== (had?.at.length ?? 0)) adventure.news('regions', { big: at });
 }

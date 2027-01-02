@@ -345,7 +345,8 @@ export const farming: Feature = {
     }
     // First the rain chains, because their water may have come while something still grew.
     stepChains(adventure);
-    for (const planter of adventure.things.values()) growTo(adventure, planter, adventure.now);
+    const { now } = adventure;
+    for (const planter of adventure.things.values()) growTo(adventure, planter, now);
   },
   useItem: {
     ...Object.fromEntries(ROW_IDS.map(item => [item, (adventure: Adventure, player: Player, { x, z }: Spot, way = 0) => {
