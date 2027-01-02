@@ -18,6 +18,8 @@ const ABOVE = 2, MANY = 4;
 const meals = new WeakMap<Player, { at: number; until: number }>();
 /** They ate something, or a friend shared it with them. until: when it stops working. */
 export const noteMeal = (adventure: Adventure, player: Player, lasts: number) => { meals.set(player, { at: adventure.now, until: adventure.now + lasts }); };
+/** It works no longer, because they fell. */
+export const forgetMeal = (player: Player) => { meals.delete(player); };
 
 /** What took someone's last heart, for how people play (plays.ts): a kind of enemy, a boss, or `or`. What nobody struck, such as a falling rock, counts as the boss's while one fights beside them. */
 export function whoFelled(player: Player, imps: ReadonlyMap<number, Imp>, foes: Iterable<Foe>, or: string, foe?: number): string {

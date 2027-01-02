@@ -19,6 +19,8 @@ import './food.css';
 
 /** How long the words stay, and how long before its end a sign begins to blink, in milliseconds. */
 const READ_MS = 6000, ENDS_MS = 20_000;
+/** How long the signs take to go when you fall, in milliseconds. */
+const LOST_MS = 1500;
 /** Eating comes after whatever stands within this many tiles, so that E at a fire with a crop in hand cooks it. */
 const BEHIND = 5;
 /** How long the ring stays full until the server says that it was eaten, in milliseconds. */
@@ -102,6 +104,13 @@ export const food: StartScreen = app => {
     const same = now().find(s => unboosted(s.food) === unboosted(item)), can = wouldEat(game, item), gone = can ? wouldLose(game, item).filter(id => id !== same?.food) : [], left = same && `${same.food === item ? '' : `${ITEMS[same.food].name} `}still works for ${leftText(same.until - performance.now())}`;
     return `${left ? `<p class="fx still ${can ? '' : 'pays'}"><i class="dot"></i><span>${can ? left[0]!.toUpperCase() + left.slice(1) : `Not now: ${left}`}</span></p>` : ''}${gone.length ? `<p class="fx still"><i class="dot"></i><span><b class="when">Takes the place of:</b> ${gone.map(id => ITEMS[id].name).join(', ')}</span></p>` : ''}${spiced(spiceOn(game, item))}`;
   });
+  /** You fell: the signs sink and fade before all goes dark, so that one sees them go. */
+  function lose() {
+    for (const [id, el] of signs) {
+      signs.delete(id); el.classList.add('lost'); el.removeAttribute('data-tip'); el.tabIndex = -1;
+      el.animate([{ opacity: 1, transform: 'none', filter: 'none' }, { opacity: 1, transform: 'none', filter: 'grayscale(1)', offset: 0.35 }, { opacity: 0, transform: 'translateY(14px)', filter: 'grayscale(1)' }], { duration: LOST_MS, easing: 'ease-in', fill: 'forwards' }).finished.finally(() => { el.remove(); draw(); });
+    }
+  }
   /** Puts the signs there that belong there, and only touches those that changed. */
   function draw() {
     const all = now();
@@ -128,7 +137,7 @@ export const food: StartScreen = app => {
       if (count.textContent !== says) { if (count.textContent && says) count.animate([{ transform: 'scale(1.6)' }, { transform: 'none' }], 300); count.textContent = says; count.hidden = !says; }
       row.append(el);
     }
-    row.hidden = !all.length;
+    row.hidden = !row.childElementCount;
   }
   return {
     welcome() { hush(); forgetFed(game); read = 0; says.classList.remove('on'); draw(); },
@@ -136,6 +145,8 @@ export const food: StartScreen = app => {
       const heard = news as FoodNews, saved = heard.who === game.you && heard.saved ? now().find(s => s.does.includes('saves')) : undefined, gone = heard.who === game.you && heard.now ? wouldLose(game, heard.now) : [];
       hearFed(game, heard);
       if (heard.who !== game.you) return;
+      // The card of what you just ate would promise something that is gone.
+      if (heard.lost) { lose(); says.classList.remove('on'); read = 0; }
       if (heard.now || heard.stops && biting && heard.nth === biting.nth) { if (heard.stops) { says.classList.remove('on'); read = 0; } hush(); }
       draw();
       if (saved) tell(saved.food, 'Still standing', [`Your ${ITEMS[saved.food].name.toLowerCase()} kept you on your feet.`]);
