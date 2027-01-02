@@ -30,7 +30,7 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
   'busy-fight': 'Fight the crowd with three friends, with the big sword button. Do you always see yourself, and which enemy is about to attack?',
   'pandragon': 'Look at it from all sides: the green spikes grow out of its scales, a mohawk runs from its forehead into them, and it has small tufts on its chest, flanks and tail.',
   'knightshift': 'Watch how he draws back and swings, how his weapons glow only while they are fast, and how his hair and beard flow. The tabs at the left choose his weapon and stage.',
-  'damage-sources': 'Fight with the big shield button. Are the numbers high enough now? Tap the camp’s name at the left for “As before”, to compare.',
+  'damage-sources': 'Fight with the big shield button. Do the big hits stay in front, and is the size right? Tap the camp’s name at the left for “As before”, to compare.',
   'bolt-elements': 'Press the round button with your weapon near the enemies, or hold it for 3 seconds. Then pick Shadow and Wind in the tabs at the left.',
   'three-backpacks': 'Walk to Ondalo, tap the button over him and look at the three backpacks at the top.',
   'name-tags': 'Walk around your friends and read their names, then fight with the big sword button. Then tap the round menu button at the top left and turn off “Names over friends”.',
