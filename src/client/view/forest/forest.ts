@@ -38,6 +38,7 @@ import { bankMap, bankSlowly } from '../coast/bank';
 import { CoastLine } from '../coast/line';
 import { Drops } from '../coast/drops';
 import { campLight } from './camp-ground';
+import { MINDS } from './bridge-ways';
 import { dirtAt, drawnSlowly, drawnWild, mapsOf, sizeOf } from './land-maps';
 import { CLUMPS } from './rocks';
 import { riverBand, riverStones, shoreAt } from './river';
@@ -528,7 +529,9 @@ export class ForestView implements LandView {
     const { map } = this.land;
     if (!map.mountain || open === this.pathed) return;
     this.pathed = open;
-    this.wild = drawnWild(open ? withMountainPath(map, map.wild!) : map.wild!); pathsAre(map, this.wild.path);
+    // Only bridges near the path are looked at again: all of them took half a second, in the blow that beats the Wartlock.
+    const near = (x: number, z: number) => mountainPath(map).some(([a, b]) => Math.hypot(a - x, b - z) < MINDS);
+    this.wild = drawnWild(open ? withMountainPath(map, map.wild!) : map.wild!, { wild: map.wild!, near: open ? near : () => false }); pathsAre(map, this.wild.path);
     const { data, width } = this.place.image as { data: Uint8Array; width: number }, start = this.margin * CHUNK, chunks = new Set<Chunk>();
     for (const [x, z] of mountainPath(map)) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) {
       const tx = Math.floor(x) + a, tz = Math.floor(z) + b, chunk = this.chunks.get(this.key(Math.floor(tx / CHUNK), Math.floor(tz / CHUNK)));
