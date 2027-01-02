@@ -1,11 +1,10 @@
 // A sign at the edge of the screen that points to what your Treasure map marks nearby. When it is new it comes large, in its own light, and nudges that way three times. Then it stays, smaller and still. Which finds: client/find-leads.ts.
-import { findLead, type FindLead, findLeads, LEAD_TONES, leadId, tellAgain, toldFor, TRIES_LEADS } from '../../find-leads';
+import { findLeads, LEAD_TONES, leadId, toldFor } from '../../find-leads';
 import type { Find } from '../../finds-near';
 import { FRIENDS_AT } from './map';
 import { drawIcon } from './map-icons';
-import { type StartScreen, side } from './screen';
+import { type StartScreen } from './screen';
 import './find-sign.css';
-import './look-try.css';
 
 /** In points: how far a find is inside the screen when its sign goes, and how much further out when it comes back. */
 const INSIDE = 46, AGAIN = 30;
@@ -21,20 +20,9 @@ type Point = { x: number; y: number };
 const isFree = ({ x, y }: Point) => [[0, 0], [-27, -24], [27, -24], [-27, 26], [27, 26]].every(([dx, dy]) => { const there = document.elementFromPoint(x + dx!, y + dy!); return !there || there.id === 'hud' || !there.closest('#hud, #side'); });
 interface Sign { box: HTMLElement; tip: SVGElement; out: boolean; gone: number | null; /** How far it has moved along the edge, to where nothing of the interface lies, and where it is on its way to. */ turn: number; to: number; looked: number }
 
-/** On trial: which of the two shows. */
-function choice() {
-  const panel = document.createElement('details'), title = document.createElement('summary'), row = document.createElement('div'), all: [FindLead, string][] = [['both', 'Both'], ['glimmer', 'Light'], ['sign', 'Sign']];
-  panel.className = 'look-try'; panel.open = true; title.textContent = 'Rare finds nearby';
-  const buttons = all.map(([how, name]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.addEventListener('click', () => { b.blur(); findLead.how = how; tellAgain(); show(); }); return b; }), again = document.createElement('button');
-  again.type = 'button'; again.textContent = 'Show again'; again.addEventListener('click', () => { again.blur(); tellAgain(); });
-  const show = () => buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(all[i]![0] === findLead.how)));
-  show(); row.append(...buttons, again); panel.append(title, row); side().append(panel);
-}
-
 export const findSign: StartScreen = app => {
   const { game } = app, all = document.createElement('div'), signs = new Map<string, Sign>();
   all.id = 'find-signs'; all.ariaHidden = 'true'; document.getElementById('hud')!.prepend(all);
-  if (TRIES_LEADS) choice();
   const drop = (id: string) => { signs.get(id)?.box.remove(); signs.delete(id); };
   function make(icon: Find['icon']): Sign {
     const box = document.createElement('div'), body = document.createElement('span'), canvas = document.createElement('canvas'), pen = canvas.getContext('2d')!;
@@ -47,7 +35,7 @@ export const findSign: StartScreen = app => {
   return {
     welcome() { [...signs.keys()].forEach(drop); },
     frame(now) {
-      const leads = findLead.how === 'sign' || findLead.how === 'both' ? findLeads(game) : [];
+      const leads = findLeads(game);
       if (!leads.length && !signs.size) return;
       const you = game.me?.shown, shown = new Set<string>(); if (!you) return;
       const from = app.onScreen({ x: you.x, y: 0.6, z: you.z }), taken = [...FRIENDS_AT];

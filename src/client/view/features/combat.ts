@@ -1709,7 +1709,7 @@ class CombatScene implements Scene {
       // A boss's own drawing does the rest.
       case 'thud': case 'clink': case 'block':
         if (h.t === 'clink' && h.sparks) this.sparks.throw(h.x, 0.6, h.z, h.dir + Math.PI, 4, 0.65, PALE, 2);
-        if (h.by === this.game.you) this.kicks(h.dir, h.t === 'clink' ? 0.03 : h.t === 'block' ? 0.16 : h.heavy ? 0.24 : 0.14, now); break;
+        if (h.by === this.game.you && !h.extra) this.kicks(h.dir, h.t === 'clink' ? 0.03 : h.t === 'block' ? 0.16 : h.heavy ? 0.24 : 0.14, now); break;
       case 'dash': {
         const at = this.game.people.get(h.who)?.shown, held = this.held.get(h.who); if (held) { held.coasts = { goes: held.goes, at: now }; held.broke = held.swing; held.brokeAt = now; }
         if (at) bits.throw('dust', 7, at.x, at.z, 0, Math.PI, 2, DUST);

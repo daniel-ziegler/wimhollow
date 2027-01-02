@@ -176,12 +176,12 @@ function live(game: Game): Scene {
   const fight = fightOf(game), blows: { m: Extract<ToadNews, { t: 'hit' }>; at: number }[] = [];
   const blow = (m: Extract<ToadNews, { t: 'hit' }>) => {
     const heavy = m.big || fight.isHeavy(m.by), who = game.people.get(m.by)?.shown ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - m.x, who.z - m.z), x = m.x + Math.sin(way) * 1.45, z = m.z + Math.cos(way) * 1.45;
-    fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy);
+    fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy, m.extra);
     fight.harm('boss', m.by, m.did ?? 0, m, m.far === true, m.extra === true, m.from ?? 'swing');
     // A blow that its armor stops only knocks off a few pale chips, and it doesn't flinch.
     if (m.blocked) { burst('dust', x, 0.95, z, 5, 2.2, 0.8); if (!m.far) slivers.throw(x, 1.05, z, way, 4, 0.6, PALE, 2); return; }
     // Only your own blows light it up fully, or it would be white all the time with several people around it.
-    toad?.hurt(heavy ? 1.6 : 1, (calm.matches ? 0.2 : 1) * whitens(m.by), moves(m.by)); const driven = m.far ? way + Math.PI : drivenBy(way + Math.PI, acrossOf(fight.weaponOf(m.by), fight.swings.get(m.by)?.move ?? 0, fight.swings.get(m.by)?.turned)); if (moves(m.by)) shove = { x: Math.sin(driven), z: Math.cos(driven), size: heavy ? 0.5 : 0.32 };
+    toad?.hurt(heavy ? 1.6 : 1, (calm.matches ? 0.2 : 1) * whitens(m.by) * (m.extra ? 0.3 : 1), moves(m.by) && !m.extra); const driven = m.far ? way + Math.PI : drivenBy(way + Math.PI, acrossOf(fight.weaponOf(m.by), fight.swings.get(m.by)?.move ?? 0, fight.swings.get(m.by)?.turned)); if (moves(m.by) && !m.extra) shove = { x: Math.sin(driven), z: Math.cos(driven), size: heavy ? 0.5 : 0.32 };
     const mine = m.by === game.you;
     // A fireball brings its own sparks.
     if (hitLook.now === 'star') { burst('ember', x, 1.1, z, heavy ? 12 : 6, 3.6, 1.1); burst('dust', x, 0.8, z, heavy ? 10 : 5, 3, 1.1); if (!m.far) slivers.throw(x, 1.1, z, way, (heavy ? 34 : 20) * (mine ? 1 : 0.4), (heavy ? 1.35 : 1) * (mine ? 1 : 0.75), HOT); }

@@ -53,7 +53,6 @@ import '../lacking.css';
 import { looksNow, overlay, picture, SATCHEL, showKinds } from '../pictures';
 import { moments } from '../moments';
 import { WHAT_NOW } from '../what-now';
-import { shownByRole } from '../../first-role';
 import { shownByPick } from '../../patch-picks';
 import { isAlone, RecipeCard, sign, spray, type Unlocked } from '../recipe-card';
 import { isArriving } from '../../arriving';
@@ -392,7 +391,7 @@ export const bag: StartScreen = app => {
   function sayAll() {
     // The page for the three paths (ladders.ts) says by itself what came, and a card on top of its cards would be in the way.
     if (TEST !== null && query.has('ladders')) { news.length = 0; return; }
-    const all = news.splice(0).filter(n => !(n.mine && ((n.recipe && shownByRole(game, n.recipe)) || shownByPick(n.recipe ? RECIPES[n.recipe].makes : n.item)))), others = all.filter(n => !n.mine), small: News[] = [];
+    const all = news.splice(0).filter(n => !(n.mine && shownByPick(n.recipe ? RECIPES[n.recipe].makes : n.item))), others = all.filter(n => !n.mine), small: News[] = [];
     const itemOf = (n: News): ItemId => n.item ?? n.page ?? RECIPES[n.recipe!].makes;
     const given = new Set(all.flatMap(n => (n.mine && n.item) || []));
     // Somebody who was just given the thing itself, as with the canoe, doesn't need a large card for its recipe too.
