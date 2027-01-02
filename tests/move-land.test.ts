@@ -222,6 +222,8 @@ it('takes a camp along that stands elsewhere now, and leaves what people built w
   for (const from of ['camped-10', 'camped-12', 'camped-20', 'camped-23', 'camped-32', 'camped-34'] as const) expect(goesOn(from, WORLDS.divided)).toBe('camped-35');
   // The homelands are only for new worlds.
   expect(goesOn('camped-35', WORLDS.divided)).toBe('camped-35');
+  // Its homes of enemies are elsewhere on the newest land, so a world there stays.
+  expect(goesOn('camped-40', WORLDS.divided)).toBe('camped-40');
   const old = LANDS['camped-34'](), was = old.camps!.find(s => s.id === 'quiet')!, is = CAMPS_EVENLY.find(s => s.id === 'quiet')!, first = { wild: new WildSave(db, 'camped-34'), save: new Save(db), adventure: new AdventureSave(db) };
   const begun = new Room(old, first.save, () => now, first.wild, { save: first.adventure, testing: true, gear: true, intro: true, random: () => 0.5 }), ofCamp = (things: readonly Thing[], id: string) => things.filter(t => t.state.camp === id);
   expect(begun).toBeDefined();

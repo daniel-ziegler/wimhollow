@@ -11,7 +11,7 @@ import { BALM, livens, staffOf } from '../../rules/features/healing';
 import { HEART_KINDS } from '../../rules/features/health';
 import { KNIVES } from '../../rules/features/offhands';
 import { givesOf, lessBy } from '../../rules/features/shield';
-import { ENERGIES, holdsOf } from '../../rules/spirit';
+import { ENERGIES, holdsOf, SPIRIT } from '../../rules/spirit';
 import { nextThread } from '../threads';
 import { threadLevel } from '../../rules/golden-thread';
 import { energyIn, isPast, isQuiver, isRecipeOnTrial, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type RecipeId } from '../../rules/items';
@@ -69,6 +69,7 @@ function gear(piece: SlotBuild): Stat[] {
   const { pace = 1 } = itemInfo(item).dash ?? {};
   const dash = (): Stat[] => [...(n.charges! > 1 ? [{ name: 'Dashes in a row', value: mark(`${n.charges}`, n.charges!, was.charges!) }] : []), cooldown(), ...(pace > 1 ? [{ name: 'Movement speed', value: `+${percent(pace - 1)}`, much: pace }] : [])];
   const energy = energyIn(item);
+  if (energy && SPIRIT.free) return [];
   if (energy) { const { fights, calm } = ENERGIES[energy], most = holdsOf(energy, piece.holds), flow = (much: number) => `${mark(`${round(much * piece.quicker)}`, piece.quicker, 1)} per second`; return [{ name: 'Energy', value: `${most}`, much: most }, { name: 'In Combat', value: `+${flow(fights)}`, much: fights * piece.quicker }, { name: 'Out of Combat', value: `+${flow(calm)}`, much: calm * piece.quicker }]; }
   switch (item as ItemId) {
     case 'acorn_shield': return worn(piece);

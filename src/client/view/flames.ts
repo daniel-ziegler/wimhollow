@@ -1,7 +1,7 @@
 // What all living flames have in common: fire.ts is the Wartlock's and the fireball's, and pack/field.ts burns in every element.
 // Hundreds of small soft puffs of heat are thrown off, rise and swirl. They are added up into one picture of heat, which a last step of each turns into colors.
 import * as THREE from 'three';
-import { FlameBox, sendFirst } from './flame-box';
+import { BOX_VERTEX, FlameBox, sendFirst } from './flame-box';
 import { hush, isQuiet, share } from '../others';
 import { drawsWithin } from './shaders';
 
@@ -28,8 +28,11 @@ float fb(vec2 p) { return ns(p)*.55 + ns(p*2.03 + 7.1)*.29 + ns(p*4.1 + 3.7)*.16
 export const SCREEN = /* glsl */`vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)); }`;
 /** How bright the shine around flames gets at most, for every fire there is: 1, and less while somebody fights a big boss (`BIG_BOSS.shine`). The flames of a whole group around it added up until it was all white. One blade's own shine hardly changes. */
 export const MOST_LIGHT = { value: 1 };
-/** How much light falls on this point, from so many lights. */
-export const lightFrom = (lights: number) => /* glsl */`float light = 0.; for (int i = 0; i < ${lights}; i++) if (uLights[i].w > 0.) { vec2 d = vUv*uSize - uLights[i].xy; float r = dot(d, d); light += uLights[i].w*(.36*exp(-r*uLights[i].z*2.8) + .09*exp(-r*uLights[i].z*.6)); } light = uMost*(1. - exp(-light/uMost));`;
+/** As many lights as one kind of fire can have. */
+export const MOST_LIGHTS = 10;
+/** How much light falls on this point, from so many lights. Working it out for every point of the screen, once for each element, cost more than the flames, and it is too soft to need that. So it goes into the blue of the picture of heat, which has half as many points across, and the paints of flames read it there (`LIT`). */
+const LIGHT_FRAGMENT = /* glsl */`in vec2 vUv; out vec4 o; uniform vec2 uSize; uniform float uMost; uniform vec4 uLights[${MOST_LIGHTS}]; void main() { float light = 0.; for (int i = 0; i < ${MOST_LIGHTS}; i++) { if (uLights[i].w <= 0.) break; vec2 d = vUv*uSize - uLights[i].xy; float r = dot(d, d); light += uLights[i].w*(.36*exp(-r*uLights[i].z*2.8) + .09*exp(-r*uLights[i].z*.6)); } o = vec4(0., 0., uMost*(1. - exp(-light/uMost)), 0.); }`;
+export const LIT = 'float light = texture(uHeat, vUv).b;';
 /** Whether there is any heat around this point. Most of the picture has none, and is done at once. */
 export const ANY_HEAT = /* glsl */`vec2 e = .2/uSize; float any = texture(uHeat, vUv).r; for (int i = 0; i < 8; i++) { float k = float(i)*.7854; any += texture(uHeat, vUv + e*vec2(cos(k), sin(k))*(i%2 == 0 ? 1. : .5)).r; }`;
 /** Paint that adds to what is there. */
@@ -50,6 +53,7 @@ export abstract class Flames {
   private readonly aPuff: THREE.InstancedBufferAttribute; private readonly aHeat: THREE.InstancedBufferAttribute; private readonly aLong: THREE.InstancedBufferAttribute;
   protected readonly paint: THREE.ShaderMaterial;
   private readonly heatScene = new THREE.Scene();
+  private readonly lamps: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly right = new THREE.Vector3(1, 0, 0); private readonly up = new THREE.Vector3(0, 1, 0);
   /** Where in the picture the flames and their light are. */
   protected readonly lit = new THREE.Vector4(); private readonly box = new FlameBox();
@@ -63,7 +67,9 @@ export abstract class Flames {
     this.shape.instanceCount = 0;
     this.paint = new THREE.ShaderMaterial({ ...ADDS, vertexShader, fragmentShader: `precision highp float; ${fragmentShader}`, uniforms: { uRight: { value: this.right }, uUp: { value: this.up }, uMiddle: { value: 0 }, uTime: { value: 0 }, ...uniforms } });
     const puffs = new THREE.Mesh(this.shape, this.paint);
-    puffs.frustumCulled = false; this.heatScene.add(puffs);
+    puffs.frustumCulled = false;
+    this.lamps = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ ...ADDS, vertexShader: BOX_VERTEX, fragmentShader: `precision highp float; ${LIGHT_FRAGMENT}`, uniforms: { uBox: { value: this.lit }, uSize: { value: new THREE.Vector2() }, uMost: MOST_LIGHT, uLights: { value: Array.from({ length: MOST_LIGHTS }, () => new THREE.Vector4()) } } }));
+    this.lamps.frustumCulled = false; this.heatScene.add(puffs, this.lamps);
   }
 
   protected abstract get fuel(): Fuel;
@@ -171,22 +177,25 @@ export abstract class Flames {
     right.setFromMatrixColumn(camera.matrixWorld, 0); up.setFromMatrixColumn(camera.matrixWorld, 1);
     this.paint.uniforms.uMiddle!.value = middle; this.paint.uniforms.uTime!.value = tiles.uTime!.value = beat % 200;
 
-    const was = renderer.getRenderTarget(), color = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), shadows = renderer.shadowMap.autoUpdate;
-    renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(heat); renderer.setClearColor(0, 0); renderer.clear();
-    renderer.render(this.heatScene, camera);
-    renderer.setRenderTarget(was); renderer.setClearColor(color, alpha); renderer.shadowMap.autoUpdate = shadows;
-
-    tiles.uHeat!.value = heat!.texture; tiles.uSize!.value.set(wide, tall); tiles.uDepth!.value.set(middle - camera.near, camera.far - camera.near);
+    tiles.uSize!.value.set(wide, tall); tiles.uDepth!.value.set(middle - camera.near, camera.far - camera.near);
     this.bound(this.box, camera, lift);
     // The noise stays with the land when the camera moves.
     tiles.uPan!.value.set(camera.position.dot(right), camera.position.dot(up));
-    const at = new THREE.Vector3();
-    (tiles.uLights!.value as THREE.Vector4[]).forEach((to, i) => {
+    const at = new THREE.Vector3(), lamps = this.lamps.material.uniforms;
+    this.lamps.visible = this.shown.length > 0; lamps.uSize!.value.set(wide, tall);
+    (lamps.uLights!.value as THREE.Vector4[]).forEach((to, i) => {
       const l = this.shown[i];
       if (!l) { to.set(0, 0, 1, 0); return; }
       at.set(l.x, l.y + lift, l.z).project(camera);
       to.set((at.x * 0.5 + 0.5) * wide, (at.y * 0.5 + 0.5) * tall, 1 / Math.max(1, l.power), l.power);
     });
+
+    const was = renderer.getRenderTarget(), color = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), shadows = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(heat); renderer.setClearColor(0, 0); renderer.clear();
+    renderer.render(this.heatScene, camera);
+    renderer.setRenderTarget(was); renderer.setClearColor(color, alpha); renderer.shadowMap.autoUpdate = shadows;
+
+    tiles.uHeat!.value = heat!.texture;
   }
   /** Finds the part of the picture that has to be painted. */
   protected abstract bound(box: FlameBox, camera: THREE.OrthographicCamera, lift: number): void;

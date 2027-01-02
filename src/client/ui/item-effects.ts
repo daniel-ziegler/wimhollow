@@ -50,6 +50,7 @@ import { DEEPER, energyIn, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '..
 import { BETTER as ROCK_FINDS, CLOVER, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
 import { ELEMENTS, isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
 import { RELEASES, SPIRIT } from '../../rules/spirit';
+import { PENDANTS, TANK } from '../../rules/tank-trial';
 import { HOMEWARD } from '../../rules/features/homeward';
 import { effectLines, linesOf, plainLines, plainOf, upper, type Does, type Effect, type Price, type Shape, type Stat } from './effect';
 import { patchEffects, releaseEffects, rightTriggers } from './effects';
@@ -378,7 +379,7 @@ export function itemEffects(item: ItemId, piece: SlotBuild = plain(item)): Effec
 /** What Shift does with a pendant, and what that costs. Null for any other item. */
 export function shiftOf(item: ItemId, piece: SlotBuild = plain(item)): { name: string; effects: Effect[]; price: Price } | null {
   const energy = energyIn(item);
-  return energy ? { name: RELEASES[energy].name, effects: releaseEffects(energy, piece.efficacy), price: { energy: RELEASES[energy].costs, wait: RELEASES[energy].wait } } : null;
+  return energy ? { name: RELEASES[energy].name, effects: TANK.pendants ? [{ does: { k: 'says', text: PENDANTS[energy].says } }, { does: { k: 'says', text: 'Sets off the patches that touch this pendant' } }] : releaseEffects(energy, piece.efficacy), price: { energy: RELEASES[energy].costs, wait: RELEASES[energy].wait } } : null;
 }
 
 /** The first line of all that, in plain words, for a small card or a list. */

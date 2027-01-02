@@ -9,10 +9,16 @@ const { sin, cos, exp, hypot, min, PI } = Math;
 export const SMALL = 0.74;
 /** The most parts that can melt together at once. */
 export const BLOBS = 26;
+/** So far outside its parts nothing of it is ever drawn: what melting, noise and a soft edge add is less. In its own measure, where its card reaches 2 to each side. */
+export const AROUND = 0.24;
 /** uBlob: x, y, how thick, how clear. uLong: the line it is stretched along, and how far away its color is. */
 export const SPARK = /* glsl */`${STUFF}
 uniform vec4 uBlob[${BLOBS}], uLong[${BLOBS}]; uniform int uBlobs;
 void main() { float d = 9., gone = 0., away = .3;
+  // Most of its card is empty, and that is clear long before the noise.
+  for (int i = 0; i < uBlobs; i++) { vec2 v = vAt - uBlob[i].xy, L = uLong[i].xy; d = min(d, length(v - L*clamp(dot(v, L)/max(dot(L, L), 1e-5), -1., 1.)) - uBlob[i].z); }
+  if (d > ${AROUND}) discard;
+  d = 9.;
   vec2 q = vAt + .02*vec2(climb(vAt*4. + 3.1, 6., 5.), climb(vAt*4. + 9.7, 6., 17.));
   for (int i = 0; i < uBlobs; i++) { vec4 B = uBlob[i], L = uLong[i]; vec2 v = q - B.xy; if (dot(v, v) > .5) continue;
     float t = clamp(dot(v, L.xy)/max(dot(L.xy, L.xy), 1e-5), -1., 1.), e = length(v - L.xy*t) - B.z*(1. - .45*max(t, 0.));

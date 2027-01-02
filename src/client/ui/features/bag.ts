@@ -66,6 +66,7 @@ import { spiritOf } from '../../spirit';
 import { changesWell, isSeed, SEED_POCKETS, takesBoth, takesSpace } from '../../../rules/items';
 import { NO_SLOT } from '../../../rules/features/gear';
 import { type Energy } from '../../../rules/spirit';
+import { TANK } from '../../../rules/tank-trial';
 import { fightOf } from '../../fight';
 import { inCave } from '../../old-puzzles';
 import { goesOver, needsPlanter } from '../../../rules/features/farming';
@@ -539,7 +540,7 @@ export const bag: StartScreen = app => {
   const dashCalling = () => !open && calls !== WAND && dash.calls && !called.has('dash');
   /** Over the pendant, after the dash and the wand. */
   let energyCalls: Energy | null = null;
-  const energyCalling = () => { const energy = !open && calls === -1 && !dashCalling() ? spiritOf(game).calls : null; return energy && !called.has(energy) ? energy : null; };
+  const energyCalling = () => { const energy = !TANK.pendants && !open && calls === -1 && !dashCalling() ? spiritOf(game).calls : null; return energy && !called.has(energy) ? energy : null; };
   /** Counts how long the sign that shows now was really in sight. After that it never comes back. */
   function countCall(ms: number) {
     if (busy() || gift.item !== null || card.open || document.body.classList.contains('picking') || document.getElementById('loading')) return;
