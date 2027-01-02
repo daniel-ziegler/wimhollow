@@ -4,6 +4,7 @@ import { HEAT, VERBS } from '../../../rules/element-verbs';
 import { hueOf, largerAt } from '../../pack/heat';
 import { buildsNow } from '../../builds';
 import * as THREE from 'three';
+import { BLAZE, isBase } from '../../../rules/element-tricks';
 import { ELEMENTALS, mixed } from '../../../rules/elementals';
 import { isWinding, kindOf } from '../../../rules/features/kinds';
 import { ELEMENT_IDS, type Element } from '../../../rules/patchwork';
@@ -98,7 +99,7 @@ void main() {
 }
 /** So many stacks take all of a body: as many as there can be without any patch for that. */
 const FULL = 5;
-const fullOf = (element: Element) => ELEMENTALS[element].most;
+const fullOf = (element: Element) => (element === 'fire' && isBase() ? BLAZE.most : ELEMENTALS[element].most);
 /** The dark pool under whoever takes more Shadow damage from you. It reaches further and gets darker with more stacks. */
 export const POOL = tuned('shadow_patch', 'Dark pool under whoever takes more', { least: 0.55, most: 1.15, dark: 0.85, rim: 0.8, comes: 160 }, { least: ['How wide with few stacks, in tiles', 0.2, 2], most: ['How wide when full, in tiles', 0.3, 3], dark: ['How dark it is', 0, 1], rim: ['How bright its edge is', 0, 1], comes: ['How fast it comes and goes, ms', 40, 600] });
 /** Air that closes around an enemy whose attack the wind holds back, so that people see why it takes longer: how often, how long each goes on, and how far out it begins, for each tile of a small enemy's width. A boss is only held back between its attacks, so around it the air goes by more slowly, all the time. In milliseconds and tiles. */
@@ -254,7 +255,7 @@ class StackScene implements Scene {
         });
       })); break;
       // One stack more than fits: a small lick of flame, much smaller than what a gust does.
-      case 'more': m.at.slice(0, few ? 2 : 5).forEach((at, n) => this.in(n * 30, () => { const b = this.body(at); this.draw(m.of, 500, fx => { fx.open(m.of, b.at, null, 0.5, 0.35, []); if (!few) fx.lift(m.of, b.at, 2, 450); }); })); break;
+      case 'more': m.at.slice(0, few ? 2 : 5).forEach((at, n) => this.in(n * 30, () => { const b = this.body(at); this.draw(m.of, 500, fx => { if (!isBase()) fx.open(m.of, b.at, null, 0.5, 0.35, []); if (!few || isBase()) fx.lift(m.of, b.at, 2, 450); }); })); break;
       // It leaps over to those beside them.
       case 'over': if (m.of === 'fire' || m.of === 'wind') { const from = this.body(m.from), level = this.on.get(m.to[0]?.[0] ?? -1)?.has.find(h => h.element === 'fire')?.level ?? 1; for (const mark of m.to.slice(0, few ? 1 : HEAT.to)) { const to = this.body(mark); this.draw(m.of, 700, fx => fx.leap(m.of, from.at, to.at, { size: 0.7, front: to.front }), m.of === 'fire' ? hueOf(level) : 0); } } break;
       case 'heal': { const from = this.body(m.at), many = this.on.get(m.at[0])?.has.find(h => h.element === 'life')?.many ?? 1; this.draw('life', 900, fx => { for (const id of few ? m.to.filter(id => id === this.game.you || id === m.to[0]) : m.to) { fx.strand('life', from.at, this.person(id), { run: 140, stay: 130, go: 200, size: 0.45 + 0.12 * many, bow: 0.18, many: many > 3 && !few ? 2 : 1 }); fx.lift('life', this.person(id), 1 + Math.round(many / 3), 700); } }); break; }
@@ -266,6 +267,8 @@ class StackScene implements Scene {
   /** Whoever burns has flames on them: more and bigger ones for each stack, and with wind they roar. */
   private burn(one: On, now: number, imp?: SeenImp) {
     const fire = one.has.find(h => h.element === 'fire'), wind = one.has.find(h => h.element === 'wind');
+    // On trial (rules/element-tricks.ts): whoever is full wears a crown of three flames over the head, above the crowd, so that nobody has to count.
+    if (isBase() && fire && one.body && now >= one.flames && fire.many >= fire.most) { const { at, front } = one.body, big = bigOf(one.mark[0], imp), high = at().y + 0.55 + 0.5 * big; one.flames = now + FLAMES.every; hush(this.muchOn(one.mark[0], now) < 1); this.draw('fire', 700, fx => { for (const side of [0, -1, 1]) fx.mark('fire', side * (0.24 + front * 0.15), high - Math.abs(side) * 0.1, 0, (side ? 0.5 : 0.85) * (1 + 0.5 * big), FLAMES.lasts, Math.abs(side) * 50, () => at()); }, 1); hush(false); return; }
     if (onFoes.few || !fire || !one.body || now < one.flames) return;
     const hot = fire.level - 1, hue = hueOf(fire.level), stoked = VERBS.on ? 0 : wind ? mixed(fire.many, wind.many) : 0, { at, front } = one.body, part = Math.min(1, (fire.many - 1) / 4), size = (FLAMES.one + (FLAMES.five - FLAMES.one) * part) * (1 + (FLAMES.stoked / FLAMES.five - 1) * Math.min(1.4, stoked)) * largerAt(fire.level), big = bigOf(one.mark[0], imp), many = 1 + Math.round(part * (1 + 2 * big) + 2 * Math.min(1.5, stoked) + Math.min(2, hot * 0.5)), aside = 0.1 + front * (0.22 + 0.2 * big);
     one.flames = now + FLAMES.every / (VERBS.on ? Math.min(3, 1 + 0.5 * hot) : 1);

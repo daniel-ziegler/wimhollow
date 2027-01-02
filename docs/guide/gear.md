@@ -195,6 +195,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 - **On phones** nothing pops up beside a finger, so what a picked patch does stands below the patches, as long as it needs to be, and the whole page scrolls. On a phone on its side it stands where the panel is until the patch is let go. Try `/?test=patch-snap` upright and sideways after a change there.
 - **How to drag a patch** is shown by an arrow from the list to a pocket where it fits (`ShowsHow` in `patchwork-place.ts`), once each time the page opens, until that person has ever had a patch on. The world remembers it (`patchwork:placed:` in `rules/features/patchwork.ts`). `/?test=first-patch` always begins before that. No sentence explains it any more, and the handle says what it does while the mouse is on it.
 - **Lucky finds of patches** (`luckyFind` in `features/drops.ts`) begin once somebody's first patch is on, so that the first visit has only the patch that came with the Needle. The Acorn Rattle is only for people who have a shield or a healing weapon.
+- **Closed sides, on trial** (`/?test=rest&item=open-sides`, nowhere else): some patches connect only on certain sides, and the patch itself shows it, without arrows. An open side has loose threads, a closed one is folded into a hem, and two open sides that touch are sewn together. What points is drawn that way and turns with the patch, while its face stays upright. The sides are in `rules/open-sides.ts`, the drawing in `client/ui/open-sides-art.ts`. The real patchwork knows nothing of it.
 - **Dropping something on what lies there** swaps the two (`patchwork-swap.ts`): the other one takes the old place, in the same turn unless it does more in another one. What has no room there goes back to the list beside the board, but worn gear moves to the closest room and never comes off. It is all shown before letting go: what makes room travels to its new place again and again until it is let go (`showWay`), because a still arrow alone didn't tell people that something would move. On letting go both travel to their places (`SWAPS`, `play`, sliders at `/?test=patch-swap`). Plain moves always come first, and only what the pointer can't place otherwise swaps.
 - **What is held snaps** to the most logical free spot close by, and turns itself (`patchwork-snap.ts`), but only if one is clearly better than the others. In the middle of a square that square always wins, and a turn that the person chose stays. The sliders are at `/?test=patch-snap`.
 - **What is held hangs at the pointer** (`lift`, `hang` and `follow` in `patchwork.ts`): from the moment it is pressed, exactly where it lay, and it only lies on the squares where it fits. Everywhere else it follows freely with a red cross. The middle of the square it was grabbed by decides where it goes. `/?test=smooth-patchwork` has a switch to let it snap everywhere, as before (`FREE` in `patchwork-snap.ts`).
@@ -376,6 +377,17 @@ With the newer gear (`SPIRIT.on`), every hit puts a stack of each of its element
 - **Hot Coal** gives all gear around it a lot and stops patches that touch it, for builds with few patches. **Hearts** of all kinds count for each other.
 - **The Healing Wisp** (`features/healing-wisp.ts`) takes the place of the Healing Light there. `useWisp()` turns it on without the rest.
 - **The Damage number** (`played` in `client/ui/strength.ts`) counts dashes, Shift and chains there. `CHECK=1 npm run balance:touch` compares it with fights, `AUDIT=1` says what each patch is worth with one, two or three pieces of gear, and `CLIMB=1` searches the best boards and how many different ones are about as good.
+
+## A patchwork with few rules, on trial
+
+In the lab, `/?test=rest&item=new-board` (`&newboard` in the address, off everywhere else). Nothing of the board above counts there: `buildFrom` asks `NEW.on` and leaves `work` out.
+
+- **What each patch is** stands in `PATCHES` in `rules/new-board.ts`, one line for each, and its open sides in `rules/open-sides.ts`. `readBoard` says what a board comes to, and both the rules and the page ask it. The words are in `client/ui/new-board-words.ts`.
+- **What happens in a fight** is in `features/new-board.ts`. The Finisher, the right click, Shift and the dash set off what their gear touches, and each patch those that it touches, at 70% for each step (`STEP`). `partOf` makes what comes more often weaker: the seconds between two of them, over 4.
+- **A pendant with an ability of its own** calls `landedAt(adventure, player, { x, z })` when that lands. Without one, Shift does it where you stand.
+- **Two elements** on one piece take turns, hit by hit.
+- **Limits:** each patch goes off once for each of those four. Without that, two that touch would never stop.
+- `npm run balance -- --new-board` compares layouts in simulated fights.
 
 ## The three paths, on trial
 
