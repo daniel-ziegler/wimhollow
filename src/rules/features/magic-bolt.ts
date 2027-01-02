@@ -13,6 +13,7 @@ import { heal } from './healing';
 import { wrap, type Imp } from './imps';
 import { soak } from './stacks';
 import { tellTier } from './tier-news';
+import { afterMeeting, meets, metOf } from './meeting';
 import { slowly } from './simmer';
 import { dealsAs } from './sources';
 
@@ -46,14 +47,14 @@ export interface Stays extends Partial<Spares> { lasts: number; every: Grows; wi
 export const CHARGED = { bursts: 3 };
 /** null: it is there at once and jumps on from enemy to enemy, see storm-staff.ts. */
 export const BOLTS: Record<Element | 'none', BoltWay | null> = {
-  none: { speed: 28, size: [0.28, 0.45], part: 1, push: [1, 5], bursts: { wide: 1, part: 0.5 } },
+  none: { speed: 34, size: [0.28, 0.45], part: 1, push: [1, 5], bursts: { wide: 1, part: 0.5 } },
   // Its Burn is a fixed amount, so all in all slightly more than a plain bolt, on one enemy and on six.
   fire: { speed: 0, size: [0, 0], part: 1, push: [0, 0], pours: { lasts: 1750, every: 250, far: [3.6, 6.5], half: [0.38, 0.62], part: 0.4, others: 0.4, stacks: [2, 3], more: [1, 2] }, waits: 2.4 },
   lightning: null,
-  life: { speed: 24, size: [0.3, 0.45], part: 0.4, push: [0, 0], seeks: 6, stays: { lasts: 4000, every: [500, 500], wide: [1.7, 3.2], part: 0.7, heals: [1.2, 2.4] }, waits: 2.7 },
+  life: { speed: 29, size: [0.3, 0.45], part: 0.4, push: [0, 0], seeks: 6, stays: { lasts: 4000, every: [500, 500], wide: [1.7, 3.2], part: 0.7, heals: [1.2, 2.4] }, waits: 2.7 },
   wind: { speed: 11, size: [0.8, 1.5], part: 0.3, push: [6, 11], through: true, carries: { every: 250, part: 0.14 }, waits: 1.4 },
-  shadow: { speed: 24, size: [0.35, 0.5], part: 0.4, push: [0, 0], stays: { lasts: 1500, every: [250, 250], wide: [2.4, 4.6], part: 0.5, pulls: true, others: 0.75, stacks: [3, 5], more: [1, 2] }, bursts: { wide: 1.2, part: 0.3 }, waits: 1.8 },
-  radiance: { speed: 28, size: [0.42, 0.6], part: 0.4, push: [0, 0], stays: { lasts: 2000, every: [400, 200], wide: [4.5, 6], part: 1.1, shoots: { speed: 16, size: 0.3 } }, waits: 1.8 },
+  shadow: { speed: 29, size: [0.35, 0.5], part: 0.4, push: [0, 0], stays: { lasts: 1500, every: [250, 250], wide: [2.4, 4.6], part: 0.5, pulls: true, others: 0.75, stacks: [3, 5], more: [1, 2] }, bursts: { wide: 1.2, part: 0.3 }, waits: 1.8 },
+  radiance: { speed: 34, size: [0.42, 0.6], part: 0.4, push: [0, 0], stays: { lasts: 2000, every: [400, 200], wide: [4.5, 6], part: 1.1, shoots: { speed: 16, size: 0.3 } }, waits: 1.8 },
 };
 /** One of a pair of numbers, by how far it was charged. */
 export const grown = ([quick, full]: Grows, charge: number) => quick + (full - quick) * charge;
@@ -61,15 +62,18 @@ export const grown = ([quick, full]: Grows, charge: number) => quick + (full - q
 export const widthOf = ({ bursts }: BoltWay, charge: number) => (bursts ? bursts.wide * grown([1, CHARGED.bursts], charge) : 0);
 /** With lightning, a full charge leaves so many Charges more than the one of its hit. With that many they go off at once. */
 export const SPARKS = { more: 4 };
+/** How far ahead of the middle of whoever throws it a ball begins to fly: where the end of the staff is in front of them. */
+export const TIP = 1.9;
 /** Where it leaves the staff, how fast an enemy that is dragged has to be to go one tile, and how far ahead and to the side one that seeks looks. */
-const START = 0.5, TILE = 8, SEES = { far: 6, wide: 1.2 };
+export const START = 0.5;
+const TILE = 8, SEES = { far: 6, wide: 1.2 };
 const LAST = WEAPONS.storm_staff.moves.length - 1;
 
 type Enemy = Imp | Foe;
 /** What a press sent out: one bolt, and whatever comes of it. heard: those whose first hit counted as one of the staff. All others only put on what its element does. */
 interface Press { by: Player; piece: SlotBuild; damage: number; stagger: number; charge: number; heard: Set<Enemy>; struck: boolean; /** How many stacks a cone has put on each so far. */ stacks: Map<Enemy, number>; /** A patch threw it, so it is no blow of the weapon and sets nothing off. */ flung?: true; /** This part of it jumps on to the nearest other enemy, once. */ jumps?: number }
 /** met: whom it doesn't hit again. */
-interface Orb { id: number; press: Press; way: BoltWay; x: number; z: number; dir: number; left: number; size: number; part: number; small: boolean; met: Set<Enemy>; next: number }
+interface Orb { id: number; press: Press; way: BoltWay; x: number; z: number; dir: number; left: number; size: number; part: number; small: boolean; met: Set<Enemy>; next: number; /** It is still on the staff until then. lead: what it has to go at once as it leaves, along the staff. */ starts: number; lead: number }
 /** What pours out of a staff, or stays somewhere. */
 interface Lasting { /** Whom the bolt hit that brought it. */ first?: Enemy | null; press: Press; way: BoltWay; x: number; z: number; /** Which way it began to pour. */ dir?: number; from: number; next: number; count: number }
 interface State { next: number; orbs: Orb[]; lasting: Lasting[] }
@@ -78,13 +82,13 @@ const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states
 const wideOf = (who: Enemy) => ('radius' in who ? who.radius : 0.3);
 const wayTo = (from: { x: number; z: number }, to: { x: number; z: number }) => Math.atan2(to.x - from.x, to.z - from.z);
 
-function send(adventure: Adventure, press: Press, way: BoltWay, from: { x: number; z: number }, dir: number, far: number, size: number, part: number, small = false, met = new Set<Enemy>()) {
-  const state = stateOf(adventure), orb: Orb = { id: state.next++, press, way, x: from.x, z: from.z, dir, left: far, size, part, small, met, next: 0 };
+function send(adventure: Adventure, press: Press, way: BoltWay, from: { x: number; z: number }, dir: number, far: number, size: number, part: number, small = false, met = new Set<Enemy>(), rest = 0, lead = 0) {
+  const state = stateOf(adventure), orb: Orb = { id: state.next++, press, way, x: from.x, z: from.z, dir, left: far, size, part, small, met, next: 0, starts: adventure.now + rest, lead };
   state.orbs.push(orb);
-  tellTier(adventure, { t: 'orb', by: press.by.id, x: round(from.x), z: round(from.z), id: orb.id, element: press.piece.element, dir: round(dir), far: round(far), speed: way.speed, size: round(size), power: round(press.charge), small, ...(press.flung && { flung: true as const }) });
+  tellTier(adventure, { t: 'orb', by: press.by.id, x: round(from.x), z: round(from.z), id: orb.id, element: press.piece.element, dir: round(dir), far: round(far), speed: way.speed, size: round(size), power: round(press.charge), small, ...(press.flung && { flung: true as const }), ...(rest > 0 && { in: Math.round(rest) }) });
 }
-/** One press of someone's staff. stagger and damage: of a full hit. far: how far it can fly. to: how far away the mouse points, if it does. */
-export function shoot(adventure: Adventure, by: Player, piece: SlotBuild, way: BoltWay, dir: number, far: number, damage: number, stagger: number, charge: number, to: number | null = null) {
+/** One press of someone's staff. stagger and damage: of a full hit. far: how far it can fly. to: how far away the mouse points, if it does. rest: for how long it is still on the staff, in milliseconds. */
+export function shoot(adventure: Adventure, by: Player, piece: SlotBuild, way: BoltWay, dir: number, far: number, damage: number, stagger: number, charge: number, to: number | null = null, rest = 0) {
   const press: Press = { by, piece, damage, stagger, charge, heard: new Set(), struck: false, stacks: new Map() };
   if (way.pours) {
     stateOf(adventure).lasting.push({ press, way, x: by.x, z: by.z, dir, from: adventure.now, next: adventure.now, count: 0 });
@@ -93,7 +97,7 @@ export function shoot(adventure: Adventure, by: Player, piece: SlotBuild, way: B
   }
   // Nobody shoots through a wall right in front of them.
   const free = !adventure.land.stopsShot(by.x + Math.sin(dir) * START, by.z + Math.cos(dir) * START, 0.06), start = free ? START : 0;
-  send(adventure, press, way, { x: by.x + Math.sin(dir) * start, z: by.z + Math.cos(dir) * start }, dir, way.stays && to !== null ? Math.max(0.1, Math.min(far, to - start)) : far, grown(way.size, charge) * piece.bigger, way.part);
+  send(adventure, press, way, { x: by.x + Math.sin(dir) * start, z: by.z + Math.cos(dir) * start }, dir, way.stays && to !== null ? Math.max(0.1, Math.min(far, to - start)) : far, grown(way.size, charge) * piece.bigger, way.part, false, new Set(), rest, TIP - start);
 }
 /** The plain bolt that a patch throws (casts.ts). It throws nobody back, as with its Fireball. */
 export function flingBolt(adventure: Adventure, by: Player, dir: number, damage: number, own: readonly Element[], might = 1) {
@@ -121,6 +125,8 @@ function counts(adventure: Adventure, press: Press) {
 }
 /** Everyone whom something so wide around here reaches, the nearest first. */
 const within = (adventure: Adventure, at: { x: number; z: number }, wide: number) => enemiesNear(adventure, at, wide + 2).filter(who => gap(who, at) - wideOf(who) <= wide);
+/** What the browser calls it when it asks where the drawn one is (meeting.ts). */
+export const shotOf = ({ id }: { id: number }) => `orb ${id % 40}`;
 /** It hit somebody or got to its end, and does all that it does there. */
 function ends(adventure: Adventure, orb: Orb, first: Enemy | null) {
   const { press, way, dir, part, small } = orb, { charge, piece, by } = press, { stays, carries } = way;
@@ -128,19 +134,26 @@ function ends(adventure: Adventure, orb: Orb, first: Enemy | null) {
   const at = first ? { x: first.x, z: first.z } : { x: orb.x, z: orb.z };
   // What stays bursts only once it is over.
   const wide = small || stays ? 0 : widthOf(way, charge) * piece.bigger, near = wide ? within(adventure, at, wide).filter(who => who !== first) : [];
-  if (first) strike(adventure, press, first, dir, part, grown(way.push, charge), { soft: small });
-  for (const who of near) strike(adventure, press, who, wayTo(at, who), part * way.bursts!.part, grown(way.push, charge));
-  const next = first && press.jumps ? enemiesNear(adventure, first, TENDS.jumps.hits).find(who => who !== first && !('aside' in who && who.aside)) : undefined;
-  if (next) send(adventure, { ...press, damage: press.damage * press.jumps!, jumps: 0, heard: new Set(), stacks: new Map() }, { ...way, seeks: 9, size: [0.18, 0.18], bursts: { wide: 0, part: 0 } }, at, wayTo(at, next), gap(at, next) + 1.5, 0.18, part, true, new Set([first!]));
-  if (carries) for (const who of within(adventure, at, orb.size)) strike(adventure, press, who, wayTo(at, who), carries.part, grown(way.push, charge));
-  const lasts = small ? null : stays;
-  tellTier(adventure, { t: 'spent', by: by.id, x: round(at.x), z: round(at.z), id: orb.id, wide: round(lasts ? grown(lasts.wide, charge) * piece.bigger : wide), hits: near.length + (first ? 1 : 0), met: first && ('kind' in first ? first.id : 0), lasts: lasts?.lasts ?? 0, ends: round(lasts ? widthOf(way, charge) * piece.bigger : 0) });
+  const lasts = small ? null : stays, hits = () => {
+    if (first) strike(adventure, press, first, dir, part, grown(way.push, charge), { soft: small });
+    for (const who of near) strike(adventure, press, who, wayTo(at, who), part * way.bursts!.part, grown(way.push, charge));
+    const next = first && press.jumps ? enemiesNear(adventure, first, TENDS.jumps.hits).find(who => who !== first && !('aside' in who && who.aside)) : undefined;
+    if (next) send(adventure, { ...press, damage: press.damage * press.jumps!, jumps: 0, heard: new Set(), stacks: new Map() }, { ...way, seeks: 9, size: [0.18, 0.18], bursts: { wide: 0, part: 0 } }, at, wayTo(at, next), gap(at, next) + 1.5, 0.18, part, true, new Set([first!]));
+    if (carries) for (const who of within(adventure, at, orb.size)) strike(adventure, press, who, wayTo(at, who), carries.part, grown(way.push, charge));
+    tellTier(adventure, { t: 'spent', by: by.id, x: round(at.x), z: round(at.z), id: orb.id, wide: round(lasts ? grown(lasts.wide, charge) * piece.bigger : wide), hits: near.length + (first ? 1 : 0), met: first && ('kind' in first ? first.id : 0), lasts: lasts?.lasts ?? 0, ends: round(lasts ? widthOf(way, charge) * piece.bigger : 0) });
+  };
+  // Everything that one hit does shows in the picture in which the drawn ball touches them.
+  if (first) meets(adventure, by, shotOf(orb), metOf(first), hits); else hits();
   if (lasts) stateOf(adventure).lasting.push({ press, way, first, ...at, from: adventure.now, next: adventure.now + grown(lasts.every, charge), count: 0 });
-  counts(adventure, press);
+  if (first) afterMeeting(adventure, by, () => { counts(adventure, press); }); else counts(adventure, press);
 }
 /** Moves it for one step. Returns whether it goes on. */
 function fly(adventure: Adventure, orb: Orb): boolean {
-  const { way, press, met } = orb, far = way.speed * STEP_MS / 1000, { carries } = way;
+  const { way, press, met } = orb, { carries } = way;
+  if (adventure.now < orb.starts) return true;
+  // It goes along with whoever still has it on their staff, and is at the staff's end as it leaves.
+  const { lead } = orb, far = way.speed * STEP_MS / 1000 + lead;
+  if (lead) { orb.lead = 0; orb.x = press.by.x + Math.sin(orb.dir) * (TIP - lead); orb.z = press.by.z + Math.cos(orb.dir) * (TIP - lead); }
   if (way.seeks) {
     const to = enemiesNear(adventure, orb, SEES.far).find(who => !met.has(who) && Math.abs(wrap(wayTo(orb, who) - orb.dir)) < SEES.wide), most = way.seeks * STEP_MS / 1000;
     if (to) { const turn = Math.max(-most, Math.min(most, wrap(wayTo(orb, to) - orb.dir))); if (Math.abs(turn) > 0.01) { orb.dir = wrap(orb.dir + turn); tellTier(adventure, { t: 'bends', by: press.by.id, x: round(orb.x), z: round(orb.z), id: orb.id, dir: round(orb.dir) }); } }
@@ -151,7 +164,7 @@ function fly(adventure: Adventure, orb: Orb): boolean {
     if (adventure.land.stopsShot(x, z, 0.1)) { ends(adventure, orb, null); return false; }
     orb.x = x; orb.z = z; orb.left -= long;
     const touching = within(adventure, orb, orb.size).filter(who => !met.has(who));
-    if (way.through) { for (const who of touching) { met.add(who); strike(adventure, press, who, orb.dir, orb.part, grown(way.push, press.charge)); } if (touching.length) counts(adventure, press); }
+    if (way.through) { for (const who of touching) { met.add(who); meets(adventure, press.by, shotOf(orb), metOf(who), () => { strike(adventure, press, who, orb.dir, orb.part, grown(way.push, press.charge)); }); } if (touching.length) counts(adventure, press); }
     else if (touching.length) { ends(adventure, orb, touching[0]!); return false; }
     if (orb.left <= 0.001) { ends(adventure, orb, null); return false; }
   }

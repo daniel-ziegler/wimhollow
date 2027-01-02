@@ -46,6 +46,12 @@ function live(game: Game): Scene {
     elements.drawn.push({ element, ms: 1800, draw: fx => { fx.open(element, () => ({ x: of.x + x, y: 0.45, z: of.z + z }), null, size, r, []); } });
     return true;
   };
+  /** A small bang of a Firecracker. Fire only snaps there, because a whole burst for each would cover everybody in flames. */
+  const small = (element: Made, of: At, x: number, z: number) => {
+    if (element !== 'fire') return alive(element, of, x, z, BANGS.size, BANGS.wide);
+    elements.drawn.push({ element, ms: 700, draw: fx => { fx.snap(element, { x: of.x + x, y: 0.3, z: of.z + z }, BANGS.size); } });
+    return true;
+  };
   /** n: 0 for the first bang of a Seed Pod without an element, and 1 for a small one. */
   const pod = (n: 0 | 1, x: number, z: number, reach: number) => ground.bursts?.(x, z, POD.leaves[n], POD.colors, POD.ground[n], POD.fast * reach, n ? 0.25 : 0.4);
   /** Where this person is drawn, now and later, so that a burst stays underneath whoever walks on. */
@@ -62,7 +68,7 @@ function live(game: Game): Scene {
       air.burst({ x, z, by: of, from: 0.3, far: reach, at: now, ends: now + BURST.ends, air: 1.6, things: 0, high: 0.5, half: OPEN, tint: POD_AIR });
       pod(0, x, z, reach);
     } else made.forEach((element, i) => {
-      const lives = alive(element, of, 0, 0, pops ? BURST.size * 0.7 : BURST.size, reach);
+      const lives = pops ? small(element, of, 0, 0) : alive(element, of, 0, 0, BURST.size, reach);
       // The first brings the air, and the others only what they carry in it.
       air.burst({ element, x, z, by: of, from: 0.35, far: reach, at: now, ends: now + BURST.ends, air: i ? 0 : lives || pops ? 0.45 : 1.3, things: (lives || pops ? 1 : 1.7) / made.length, high: 0.55, half: OPEN });
     });
@@ -82,7 +88,7 @@ function live(game: Game): Scene {
       while (fresh.length) { const [first] = fresh as [BuckleNews], same = (m: BuckleNews) => m.by === first.by && m.x === first.x && m.z === first.z && m.pops === first.pops; actor(first.by); begin(fresh.filter(same), now); actor(null); fresh = fresh.filter(m => !same(m)); }
       gales = gales.filter(g => now - g.at < galeLasts(GALE)); for (const g of gales) { hush(g.quiet); gale(air, g, GALE, now); } hush(false);
       if (!bangs.length) return;
-      for (const { of, x: dx, z: dz, element, quiet } of bangs.filter(b => b.at <= now)) { const x = of.x + dx, z = of.z + dz; hush(quiet); if (!element) { pod(1, x, z, BANGS.wide); } else if (!alive(element, of, dx, dz, BANGS.size, BANGS.wide)) air.burst({ element, x, z, from: 0.1, far: BANGS.wide, at: now, ends: now + 150, air: 0.8, things: 0.8, half: OPEN }); }
+      for (const { of, x: dx, z: dz, element, quiet } of bangs.filter(b => b.at <= now)) { const x = of.x + dx, z = of.z + dz; hush(quiet); if (!element) { pod(1, x, z, BANGS.wide); } else if (!small(element, of, dx, dz)) air.burst({ element, x, z, from: 0.1, far: BANGS.wide, at: now, ends: now + 150, air: 0.8, things: 0.8, half: OPEN }); }
       hush(false);
       bangs = bangs.filter(b => b.at > now);
     },
