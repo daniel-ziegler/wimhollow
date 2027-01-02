@@ -2,7 +2,10 @@
 import type { Adventure, Note } from '../adventure';
 import { BANNER, GATHERING, GROWING, isCloth, isPower, LEAPING, leapTo, POWER_INFO, POWERS, RUSHING, VANISHING, type Cloth, type Power } from '../powers';
 import { STEP_MS } from '../config';
+import { itemInfo, type ItemId } from '../items';
+import { PIECES, type PieceInfo } from '../patchwork';
 import { RELEASES, SPIRIT, type Energy } from '../spirit';
+import { PENDANT_IDS, sellPendants } from '../weapon-maps';
 import type { Player } from '../world';
 import { ABILITIES, readyAgain, sooner, type Ability, type Aim } from './abilities';
 import { FOR_NOW, USED, used, type Build, type SlotBuild } from './build';
@@ -10,6 +13,7 @@ import { HIDDEN } from './chatting';
 import { AMBUSH, attackOf, enemiesNear, heal, healthOf, HURTS, isDown, keepSafe, KILLED, LEFTS, rearm, STRUCK, toss, zap } from './combat';
 import type { Feature } from './feature';
 import { endOf } from './kinds/thrown';
+import { lift } from './levels';
 
 /** What everyone hears. on: it begins, and lasts so many milliseconds (0: until it is used). off: it is over, used: by an attack. pulls: who is on the way to this spot, and where each lands. lands: a leap comes down. mends: the banner heals. */
 export type PowerNews =
@@ -169,6 +173,13 @@ export function usePowers() {
     Object.defineProperties(RELEASES[kind], { name: { get: () => POWER_INFO[POWERS.now].name }, wait: { get: () => POWER_INFO[POWERS.now].wait }, costs: { value: 0 } });
     (ABILITIES as Record<string, Ability>)[`${kind}_pendant`] = { get wait() { return POWER_INFO[POWERS.now].wait; }, get later() { return LATER.has(POWERS.now); }, use: (adventure, player, aim) => { DOES[POWERS.now](adventure, player, aim); return true; } };
   }
+  // The pendants of their own, each with its one ability, which Burlwick sells the maps of.
+  sellPendants();
+  for (const id of PENDANT_IDS) {
+    const power = itemInfo(id).power!;
+    (PIECES as { [I in ItemId]?: PieceInfo })[id] = PIECES.blue_pendant!;
+    (ABILITIES as Record<string, Ability>)[id] = { wait: POWER_INFO[power].wait, later: LATER.has(power), use: (adventure, player, aim) => { DOES[power](adventure, player, aim); return true; } };
+  }
 }
 /** Ends whatever goes on, and nothing of it happens any more. */
 function stop(adventure: Adventure, player: Player) {
@@ -181,8 +192,10 @@ function stop(adventure: Adventure, player: Player) {
 export const powers: Feature = {
   gear: true,
   /** From the page: another ability for Shift, which is ready at once, or another cloth on the banner. */
-  ask(adventure, player, { power, cloth }) {
+  ask(adventure, player, { power, cloth, level }) {
     if (!POWERS.on) return;
+    // On the page of the maps: a higher level, at which more of them are sold.
+    if (typeof level === 'number') { lift(adventure, player, level); return; }
     if (isCloth(cloth)) POWERS.cloth = cloth;
     if (isPower(power)) { stop(adventure, player); POWERS.now = power; }
     readyAgain(adventure, player, 'pendant');

@@ -1,6 +1,8 @@
 // The page for the abilities of pendants on trial (rules/powers.ts): which one Shift has, what the banner gives, whom you fight and who is with you, at the edge of the screen. On a phone it opens from one button.
 import { CLOTHS, isCloth, isPower, POWER_IDS, POWER_INFO, POWERS, type Cloth } from '../../../rules/powers';
 import type { ItemId } from '../../../rules/items';
+import { opensAt, PENDANT_IDS } from '../../../rules/weapon-maps';
+import { standingOf } from '../../levels';
 import type { StartScreen } from './screen';
 import './powers-try.css';
 
@@ -11,10 +13,14 @@ export const powersTry: StartScreen = app => {
   if (!POWERS.on) return {};
   const box = document.createElement('div'); let friends = 0, foes = 0, open = false;
   box.id = 'powers-try';
+  const maps = new URLSearchParams(location.search).get('test') === 'maps', levels = [...new Set(PENDANT_IDS.map(id => opensAt(id)!))].sort((a, b) => a - b);
+  box.classList.toggle('beside-maps', maps);
   const row = (name: string, all: readonly (readonly [string, boolean, string])[]) => `<div><b>${name}</b>${all.map(([text, on, does]) => `<button type="button" aria-pressed="${on}" data-do="${does}">${text}</button>`).join('')}</div>`;
   let held = app.game.worn.weapon ?? app.game.worn.offhand;
   const draw = () => {
     box.classList.toggle('open', open);
+    // Beside the board that sells the maps there is nobody to fight, and the pendants that you make decide what Shift does.
+    if (maps) { const { level } = standingOf(app.game); box.innerHTML = `<button type="button" class="fold" aria-expanded="${open}" data-do="fold">${open ? 'Close' : `Level ${level} · Change`}</button>` + row('Your level', levels.filter(n => n >= level).map(n => [String(n), n === level, `level:${n}`] as const)); return; }
     box.innerHTML = `<button type="button" class="fold" aria-expanded="${open}" data-do="fold">${open ? 'Close' : `${POWER_INFO[POWERS.now].name} · Change`}</button>`
       + row('Shift', POWER_IDS.map(id => [id === 'banner' ? 'Banner' : POWER_INFO[id].name, POWERS.now === id, `power:${id}`] as const))
       + (POWERS.now === 'banner' ? row('Banner', (Object.keys(CLOTHS) as Cloth[]).map(id => [CLOTHS[id].name, POWERS.cloth === id, `cloth:${id}`] as const)) : '')
@@ -27,11 +33,13 @@ export const powersTry: StartScreen = app => {
     if (what === 'fold') open = !open;
     if (what === 'power' && isPower(to)) { POWERS.now = to; app.ask('powers', { power: to }); app.say(`${POWER_INFO[to].name}: ${POWER_INFO[to].says}. Ready every ${POWER_INFO[to].wait / 1000} seconds.`); open = false; }
     if (what === 'cloth' && isCloth(to)) { app.ask('powers', { cloth: to }); POWERS.cloth = to; app.say(`${CLOTHS[to].name} banner: ${CLOTHS[to].says}.`); open = false; }
+    if (what === 'level') { app.ask('powers', { level: Number(to) }); open = false; }
     if (what === 'foes') { foes = Number(to); app.ask('testing', { meet: FOES[foes]![1] }); open = false; }
     if (what === 'arms') { app.ask('gear', { wear: to }); open = false; }
     if (what === 'with') { friends = Number(to); app.ask('testing', { friends }); open = false; }
     draw(); (document.activeElement as HTMLElement | null)?.blur();
   });
   draw(); document.getElementById('hud')!.append(box);
-  return { frame() { const now = app.game.worn.weapon ?? app.game.worn.offhand; if (now !== held) { held = now; draw(); } } };
+  let was = 0;
+  return { frame() { if (maps) { const { level } = standingOf(app.game); if (level !== was) { was = level; draw(); } return; } const now = app.game.worn.weapon ?? app.game.worn.offhand; if (now !== held) { held = now; draw(); } } };
 };
