@@ -13,6 +13,7 @@ import { placeOf, share, type Place } from './area-mix';
 import { inHollow, open, shuffled, spread, type Hides, type Spot } from './gathering-spots';
 import { isOut } from './gathering-wide';
 import { rockyAt, ROCKY } from './rocky';
+import { asideOf } from './off-paths';
 
 /** How many stand in each place, and how many more close to where people arrive, so that nobody has to search for their first one. None is closer than `from`: at the beginning there is only stone, and amber comes a little later. */
 const ROCKS: Readonly<Record<'stone' | 'amber', { near: number; from: number; within: number; amounts: { readonly [P in Place]?: number } }>> = {
@@ -112,7 +113,7 @@ export function rockSpots(land: Land, closed: Parameters<typeof open>[1], hides:
     return all;
   });
   const [rose, night] = (['rose_quartz', 'nightglass'] as const).map((ore, i) => { const all = gather(land, everywhere.filter(inBand(ore)), ore === 'rose_quartz' && !wild?.area ? ROSE_BEFORE : DEEP[ore], 841 + i, s => clear(s) && !(wild?.start && ore === 'rose_quartz' && found[1]!.some(a => far(a, s) < KEEP_OFF))); taken.push(...all); return all; });
-  const shiny = everywhere.filter(inBand('dawnsilver')), early = wild ? gather(land, shiny, EARLY_SILVER, 851, clear, byPath(shiny)) : [];
-  const silver = (land.map.mountain === 'climb' ? climbSpots('dawnsilver') : land.map.mountain ? SILVER.map(([u, v]) => fromMountain(u, v)) : []).filter(s => roomAround(land, s) && !closed.some(c => far(c, s) < c.radius + 1));
+  const shiny = everywhere.filter(inBand('dawnsilver')), early = wild ? gather(land, shiny, EARLY_SILVER, 851, clear, byPath(shiny)).map(s => asideOf(land, s, ROCK_WIDE)) : [];
+  const silver = (land.map.mountain === 'climb' ? climbSpots('dawnsilver').map(s => asideOf(land, s, ROCK_WIDE)) : land.map.mountain ? SILVER.map(([u, v]) => fromMountain(u, v)) : []).filter(s => roomAround(land, s) && !closed.some(c => far(c, s) < c.radius + 1));
   return { stone: found[0]!, amber: found[1]!, dawnsilver: [...silver, ...early], rose_quartz: rose!, nightglass: night!, early };
 }

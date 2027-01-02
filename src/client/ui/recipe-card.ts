@@ -1,5 +1,6 @@
 // The big card for every recipe that someone unlocks, after Becca's concept art, and for a gift that the story needs, like the moon piece. Only those from a friend's puzzle are said by moments.ts instead. It pops up in a burst of leaves, and flies into the bag when you go on.
 import type { DishId } from '../../rules/dishes';
+import { ARMS_DO } from '../../rules/teaches';
 import { ITEMS, listItems, RECIPES, type ItemId, type RecipeId } from '../../rules/items';
 import { KEY } from '../keys';
 import { LEAF, leaf, star, type Leaves } from './leaves';
@@ -74,7 +75,7 @@ export class RecipeCard {
   get element() { return this.all; }
   get open() { return !this.all.hidden; }
 
-  /** Several at once, as a puzzle or a new material teaches them, share one card with only their names. */
+  /** Several at once, as a puzzle or a new material teaches them, share one card with only their names, and the first weapons say what each is for. */
   show(recipes: readonly Unlocked[]) {
     const [recipe] = recipes;
     if (!recipe) return;
@@ -83,7 +84,7 @@ export class RecipeCard {
     this.card.classList.toggle('long', !many && !('book' in recipe) && ITEMS[makesOf(recipe)].name.length > LONG);
     if (many) {
       this.card.setAttribute('aria-label', `New recipes: ${listed.map(r => ITEMS[makesOf(r)].name).join(', ')}. Put them in your bag.`);
-      this.card.innerHTML = `${SHEET('New recipes!')}<span class="in">${listed.map(r => `<span>${pictureOf(r)}<strong>${ITEMS[makesOf(r)].name}</strong></span>`).join('')}</span>`;
+      this.card.innerHTML = `${SHEET('New recipes!')}<span class="in">${listed.map(r => `<span>${pictureOf(r)}<strong>${ITEMS[makesOf(r)].name}</strong>${'recipe' in r && ARMS_DO[r.recipe] ? `<small>${ARMS_DO[r.recipe]}</small>` : ''}</span>`).join('')}</span>`;
     } else if ('book' in recipe) this.whole(recipe.book); else this.one(recipe);
     this.age = 0; this.bursts = 0; this.left = null;
     this.all.hidden = false;

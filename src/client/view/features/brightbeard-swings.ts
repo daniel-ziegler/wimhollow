@@ -29,7 +29,7 @@ const holds = (set: number, goes: number, at: number, over = 1.07): Key[] => [[s
 
 /** One cut around him. set: when he stands in his windup. at: when it lands. far: until when he stays where it has swung out. from, to: how high it points before and after, and lifts, ends: how high his hands are then. slow: how much longer it takes than one with his sword. */
 interface Cut { d: number; set: number; at: number; far: number; from: number; to: number; lifts: number; ends: number; slow?: number; big?: number; /** How high he leaps into it. */ leaps?: number }
-const cut = ({ d, set, at: t, far: f, from, to, lifts, ends, slow: s = 1, big = 1, leaps = 0 }: Cut): Keys => ({
+const cut = ({ d, set, at: t, far: f, from, to, lifts, ends, slow: s = 0.84, big = 1, leaps = 0 }: Cut): Keys => ({
   hip: [[set, -0.3 * d], [t - 0.13 * s, -0.34 * d], [t - 0.045 * s, 0.6 * d], [t + 0.04 * s, 0.12 * d], [f, 0]],
   twist: [...holds(set, t - 0.085 * s, -1.5 * d * big), [t - 0.01 * s, 0.1 * d], [t + 0.05 * s, 0.86 * d * big], [t + 0.12 * s, 1.1 * d * big], [f, 1.12 * d * big]],
   around: [...holds(set, t - 0.06 * s, -1.05 * d), [t - 0.004 * s, 0], [t + 0.042 * s, 1], [t + 0.11 * s, 1.34], [f, 1.38]].map(([a, b], i) => [a!, i > 3 ? b! * d : b!] as const),
@@ -39,7 +39,7 @@ const cut = ({ d, set, at: t, far: f, from, to, lifts, ends, slow: s = 1, big = 
   pitch: [...holds(set, t - 0.055 * s, from, 1.1), [t, 0.05], [t + 0.05 * s, to * 0.7], [t + 0.12 * s, to], [f, to]],
   y: [[set, lifts], [t - 0.065 * s, lifts * 1.05], [t, 0.14], [t + 0.11 * s, ends], [f, ends]],
   high: leaps ? [[set, -0.44], [t - 0.25, -0.5], [t - 0.1, leaps], [t - 0.03, leaps * 0.7], [t + 0.05, -0.4], [t + 0.13, -0.46], [f, -0.42]] : [[set - 0.05, 0.05], [set, -0.44], [set + 0.07, -0.4], [t - 0.1 * s, -0.46], [t + 0.02 * s, -0.2], [t + 0.12 * s, -0.38], [f, -0.36]],
-  ahead: [...holds(set, t - 0.1 * s, -0.46), [t, 0.3], [t + 0.1 * s, 0.6], [f, 0.62]],
+  ahead: [...holds(set, t - 0.1 * s, -0.54), [t, 0.36], [t + 0.1 * s, 0.72], [f, 0.74]],
   side: [[set, -0.14 * d], [t - 0.09 * s, -0.16 * d], [t + 0.1 * s, 0.14 * d], [f, 0.14 * d]],
   lean: [[set, 0.2], [t - 0.1 * s, 0.16], [t, 0.34], [t + 0.1 * s, 0.44], [f, 0.42]],
   bank: [[set, 0.26 * d], [t - 0.08 * s, 0.3 * d], [t + 0.04 * s, -0.14 * d], [f, -0.16 * d]],
@@ -55,7 +55,7 @@ const S = WATCH.slices.lands, T = WATCH.thrusts.lands, P = WATCH.pounds.lands;
 const STAYS = 0.19, NEXT = STAYS + SNAP;
 /** Down from his right shoulder, down from his left, and once more from the right with all his weight. Each ends low and out beside him, so getting up into the next windup is a big, quick move of its own. Then he coils up low where that has ended, and whirls around once with everything that he has. */
 export const slices = played([
-  cut({ d: 1, set: 0.02, at: S[0], far: S[0] + STAYS, from: 0.42, to: -0.08, lifts: 0.34, ends: 0.02 }), cut({ d: -1, set: S[0] + NEXT, at: S[1], far: S[1] + STAYS, from: 0.42, to: -0.08, lifts: 0.34, ends: 0.02 }), cut({ d: 1, set: S[1] + NEXT, at: S[2], far: S[2] + STAYS + 0.08, from: 0.62, to: -0.14, lifts: 0.5, ends: -0.04, big: 1.04, leaps: 0.5 }),
+  cut({ d: 1, set: 0.02, at: S[0], far: S[0] + STAYS, from: 0.42, to: -0.08, lifts: 0.34, ends: 0.02 }), cut({ d: -1, set: S[0] + NEXT, at: S[1], far: S[1] + STAYS, from: 0.42, to: -0.08, lifts: 0.34, ends: 0.02 }), cut({ d: 1, set: S[1] + NEXT, at: S[2], far: S[2] + STAYS + 0.08, from: 0.62, to: -0.14, lifts: 0.5, ends: -0.04, big: 1.08, leaps: 0.7 }),
   ((t: number, set: number): Keys => ({
     spun: [[0, 0], [set - SNAP, 0], [set, 0.62], [t - 0.13, 0.7], [t + 0.02, -4.9], [t + 0.11, -6.5], [t + 0.5, -6.6], [t + 0.64, -Math.PI * 2]],
     hip: [[set, 0.2], [t - 0.16, 0.2], [t - 0.08, -0.5], [t, -0.2], [t + 0.2, 0]],
@@ -86,11 +86,11 @@ const stab = (set: number, t: number, stays: number): Keys => ({
 });
 export const stabs = played([stab(0.02, T[0], T[0] + 0.15), stab(T[0] + 0.26, T[1], T[1] + 0.15), stab(T[1] + 0.26, T[2], T[2] + 0.28)]);
 /** And then the whole length of the shaft, around him. */
-export const sweeps = played([cut({ d: 1, set: T[2] + 0.34, at: T[3], far: T[3] + 0.45, from: 0.2, to: 0.1, lifts: 0.26, ends: 0.14, slow: 1.1, big: 1.06 })]);
+export const sweeps = played([cut({ d: 1, set: T[2] + 0.34, at: T[3], far: T[3] + 0.45, from: 0.2, to: 0.1, lifts: 0.26, ends: 0.14, slow: 0.95, big: 1.06 })]);
 
 /** The hammer around him. He throws it up over his shoulder, and it hangs there while he strains against its weight. Then his hips tear it loose, it comes last and all at once, and takes him along behind it. */
 const heave = (d: number, set: number, t: number, lies: number): Keys => ({
-  ...cut({ d, set, at: t, far: lies, from: 0.5, to: 0.12, lifts: 0.3, ends: 0.1, slow: 1.2 }),
+  ...cut({ d, set, at: t, far: lies, from: 0.5, to: 0.12, lifts: 0.3, ends: 0.1, slow: 1 }),
   yaw: [...holds(set, t - 0.06, -1 * d, 1.06), [t, -0.05 * d], [t + 0.045, 1.05 * d], [t + 0.14, 1.5 * d], [t + 0.3, 1.64 * d], [lies, 1.62 * d]],
   pitch: [...holds(set, t - 0.065, 0.42, 1.2), [t - 0.002, -0.1], [t + 0.05, -0.04], [t + 0.16, 0.1], [lies, 0.14]],
   high: [[set, -0.34], [set + 0.08, -0.5], [t - 0.12, -0.54], [t + 0.02, -0.02], [t + 0.16, -0.4], [lies, -0.38]],
@@ -99,4 +99,4 @@ const heave = (d: number, set: number, t: number, lies: number): Keys => ({
   nod: [[set, 0.08], [t - 0.1, 0.1], [t, -0.08], [lies, 0]],
   strains: [[set, 0], [t - 0.35, 0.6], [t - 0.13, 1.4], [t - 0.06, 0], [lies, 0]],
 });
-export const heaves = played([heave(1, 0.06, P[0], P[0] + 0.42), heave(-1, P[0] + 0.6, P[1], P[1] + 0.44)]);
+export const heaves = played([heave(1, 0.06, P[0], P[0] + 0.38), heave(-1, P[0] + 0.54, P[1], P[1] + 0.38)]);

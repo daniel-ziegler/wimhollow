@@ -9,6 +9,7 @@ import { fromMountain, mountainOf, onMountain } from '../../../rules/mountain';
 import { fromMarket, marketOf } from '../../market-place';
 import type { MarketShape } from '../../../rules/market';
 import { mountainPath } from '../../../rules/mountain-path';
+import { onOlderPath } from '../../view/forest/older-path';
 import marketTrees from '../../view/market/trees-divided.json';
 import { waterIn, woodsOn } from '../../view/mountain/areas';
 import { highIn, snowIn } from '../../view/mountain/ground';
@@ -188,7 +189,7 @@ export function* paint<C extends HTMLCanvasElement | OffscreenCanvas = HTMLCanva
     const found: { x: number; z: number }[] = [];
     for (let z = 0, looked = 0; z < size; z++) for (let x = 0; x < size; x++) {
       const tile = map.tiles[z * size + x]!;
-      if (!wanted.includes(tile)) continue;
+      if (!wanted.includes(tile) || (tile === 'path' && onOlderPath(map, x + 0.5, z + 0.5))) continue;
       if (++looked % 60 === 0) yield;
       if (!(tile === 'water' && wild?.coast && wild.coast.land(x + 0.5, z + 0.5) < 1.6)) found.push({ x: x + 0.5, z: z + 0.5 });
     }

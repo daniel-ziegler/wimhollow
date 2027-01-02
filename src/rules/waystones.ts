@@ -38,7 +38,7 @@ export const WAYSTONES = {
   caps: { name: 'Mushroom Forest', x: 434.5, z: 602.5, of: ['caps'] },
   shelves: { name: 'Shelf Stumps', x: 487.5, z: 485.5, of: ['shelves'] },
   puffs: { name: 'Puffball Field', x: 649.5, z: 480.5, of: ['puffs'] },
-  glow: { name: 'Glowing Deeps', x: 599.5, z: 603.5, of: ['glow'] },
+  glow: { name: 'Glowing Deeps', x: 601.5, z: 603, of: ['glow'] },
   foot: { name: 'Foot of the Mountain', x: -36.5, z: -22.5, of: ['foot', 'larch', 'bridges', 'firs', 'lake'], mountain: true },
   springs: { name: 'Hot Springs', x: 84.5, z: -170.5, of: ['springs', 'crystal'], mountain: true },
   storm: { name: 'High Peaks', x: -243.5, z: -131.5, of: ['peaks'], mountain: true },
@@ -49,8 +49,10 @@ export const isWaystoneId = (id: unknown): id is WaystoneId => typeof id === 'st
 export const waystoneOf = (id: WaystoneId): Waystone => WAYSTONES[id];
 /** The one of the Glowing Deeps stands beside the Mender, left of her and off the path, where Becca wants it, close enough that whoever talks to her has been at it too. In WAYSTONES it keeps its place from before, because the land was made with room around that. */
 const BESIDE_MENDER: Spot = { x: 594.2, z: 652 };
+/** Two more stood on painted paths of the mountain, and stand beside them now. */
+const BESIDE_PATH: { readonly [id in WaystoneId]?: Spot } = { foot: { x: -35.5, z: -24.5 }, storm: { x: -246.5, z: -131.5 } };
 /** Where one stands on this land. */
-export const stoneAt = (map: WorldMap, id: WaystoneId): Spot => nowAt(map, id === 'glow' && hasMender(map) ? BESIDE_MENDER : waystoneOf(id));
+export const stoneAt = (map: WorldMap, id: WaystoneId): Spot => nowAt(map, id === 'glow' && hasMender(map) ? BESIDE_MENDER : BESIDE_PATH[id] ?? waystoneOf(id));
 /** Whether a land has them: only the one that they were measured on. */
 export const hasWaystones = (map: Pick<WorldMap, 'divided' | 'mountain'>) => Boolean(map.divided) && map.mountain === 'climb';
 

@@ -25,6 +25,8 @@ export interface CampSite {
   readonly roundEnds?: true;
   /** What stands in a ring around the part below its first step: boulders, or boulders and large mushrooms in turn. Around a camp between rocks it closes the gaps that its own boulders leave. */
   readonly ring?: 'rocks' | 'caps';
+  /** Which of those mushrooms stand a little further in, because a path passes by. */
+  readonly capsIn?: readonly number[];
   /** More boulders, where its own and the ring leave a gap: where, and how large. */
   readonly rocks?: readonly (readonly [right: number, up: number, size: number])[];
   /** Water in front of it that its boardwalks go over. Its own ground stays dry. */
@@ -50,13 +52,13 @@ export interface CampSite {
 }
 /** Each lies up the screen from a way, so that people see into it as they come. */
 export const CAMP_SITES: readonly CampSite[] = [
-  { id: 'quiet', x: 482, z: 110, horn: [1.2, -28], joins: [[500.7, 130.8], [500.4, 135], [498.4, 138]], ring: 'rocks' },
+  { id: 'quiet', x: 508, z: 110, horn: [1.2, -28], joins: [[526.7, 130.8], [527.8, 135], [529.4, 137.8]], ring: 'rocks' },
   { id: 'harbour', x: 236, z: 564, horn: [-1.6, -27], joins: [[248.3, 585.2], [250.6, 588.4], [252, 590.5]], lake: 7.5 },
   { id: 'terraces', x: 635, z: 283, horn: [5.6, -28], joins: [[656.6, 302.5], [660, 306]] },
   { id: 'court', x: 379, z: 555, horn: [1.7, -28.5], joins: [[398.4, 576.5], [401.4, 580]], ring: 'caps' },
   // Small ones for one to three people, close to a way.
   { id: 'supper', x: 338, z: 154, horn: [3.4, -19], joins: [[352.7, 170.3], [353.4, 171.4]] },
-  { id: 'pier', x: 286, z: 138, horn: [-7.6, -18.4], joins: [[297.1, 156.3], [297.6, 158]], lake: 8 },
+  { id: 'pier', x: 286, z: 138, horn: [-8.6, -18.8], joins: [[297.1, 156.3], [297.6, 158]], lake: 8 },
   { id: 'ring', x: 374, z: 342, horn: [3, -19.4], joins: [[388, 357.6], [387.6, 361], [387, 363]] },
   { id: 'lair', x: 606, z: 190, horn: [2.6, -21.6], joins: [[622.1, 207.8], [625, 207.4]], ring: 'rocks' },
   { id: 'watch', x: 102, z: 538, horn: [6.6, -38], joins: [[132.4, 565.8], [137, 565], [142, 562.6]], ring: 'rocks', asDrawn: true },
@@ -65,7 +67,7 @@ export const CAMP_SITES: readonly CampSite[] = [
   { id: 'town', x: 538, z: 622, horn: [-14, -51.6], joins: [[561.3, 676.3], [565, 677.6], [569.4, 677]], ring: 'rocks', bay: [[3, -40, 3, -20, 13.5], [-5, -21, 12, -21, 9], [18, -36, 18, -34, 8]] },
   // Each about one thing that a group has to do together. They come last, because the numbers of what stands in a camp go by its place in this list, and saved worlds know them.
   { id: 'beds', x: 448, z: 230, horn: [5.4, -28], joins: [[466.8, 248], [469, 251.4], [470, 252.6]] },
-  { id: 'shields', x: 586, z: 434, horn: [3.4, -27.6], joins: [[606.1, 456.3], [604.6, 454.6]], ring: 'rocks', rocks: [[13.4, -6.1, 2.8], [-6, 18.4, 2.8]] },
+  { id: 'shields', x: 586, z: 434, horn: [3.4, -26.2], joins: [[606.1, 456.3], [604.6, 454.6]], ring: 'rocks', rocks: [[13.4, -6.1, 2.8], [-6, 18.4, 2.8]] },
   { id: 'well', x: 590, z: 514, horn: [2.6, -27.8], joins: [[609.3, 537], [615.4, 537.6], [621.6, 534]], lake: 7.5, dryBelow: true, roundEnds: true },
   { id: 'brothers', x: 482, z: 534, horn: [3.4, -28.8], joins: [[502.7, 557], [504.2, 559.6]], lake: 6.5, dryBelow: true, roundEnds: true, asDrawn: true },
   // Behind doors that open once somebody has beaten the Tollstorm, each with a hard boss at its end (features/late.ts), in two far corners of the land.
@@ -75,7 +77,7 @@ export const CAMP_SITES: readonly CampSite[] = [
   { id: 'frozen', x: -278.1, z: -149.7, horn: [23.4, -17.8], joins: [[-253.2, -146]], asIs: true },
   // In front of the puzzles that teach weapons, for people who come together: three in the valley, four on the mountain, and one more in the Glowing Deeps.
   { id: 'puffball', x: 485, z: 423, horn: [3.4, -28.8], joins: [[507.6, 448.6], [510.4, 452.2]], ring: 'rocks' },
-  { id: 'tower', x: 461, z: 669, horn: [3.4, -32.6], joins: [[485.8, 697], [494, 697], [504.8, 694.5]], ring: 'caps' },
+  { id: 'tower', x: 461, z: 669, horn: [3.4, -32.6], joins: [[485.8, 697], [494, 697], [504.8, 694.5]], ring: 'caps', capsIn: [9, 11] },
   { id: 'drill', x: 594, z: 567, horn: [-0.2, -30.8], joins: [[615.2, 595.6]], ring: 'rocks' },
   { id: 'band', x: -40.2, z: -75.3, horn: [-0.5, -21.5], joins: [[-51.2, -60.7]], asIs: true, fromLeft: true },
   { id: 'flock', x: -294, z: 4, horn: [17.4, -14], joins: [[-272, 6]], asIs: true },
@@ -85,8 +87,10 @@ export const CAMP_SITES: readonly CampSite[] = [
 ];
 /** In front of the puzzles that teach weapons. */
 const AT_PUZZLES: ReadonlySet<GameIsle> = new Set(['puffball', 'tower', 'drill', 'band', 'flock', 'pass', 'quarry', 'lamps']);
+/** Those on 'camped-23', where the Too-Quiet Camp stood right below Burlwick's stump, where Becca doesn't want it. Never change it: a camp that goes elsewhere gets a list and a land of its own. */
+export const CAMPS_BY_BURLWICK: readonly CampSite[] = CAMP_SITES.map((site): CampSite => (site.id === 'quiet' ? { ...site, x: 482, z: 110, joins: [[500.7, 130.8], [500.4, 135], [498.4, 138]] } : site));
 /** Those on 'camped-22', where the horn of the Frozen Five stood with one foot on the stairs. */
-export const CAMPS_HORN_ON_STAIRS: readonly CampSite[] = CAMP_SITES.map((site): CampSite => (site.id === 'frozen' ? { ...site, horn: [19.4, -19] } : site));
+export const CAMPS_HORN_ON_STAIRS: readonly CampSite[] = CAMPS_BY_BURLWICK.map((site): CampSite => (site.id === 'frozen' ? { ...site, horn: [19.4, -19] } : site));
 /** Those on 'camped-12' and 'camped-21', with straight ways in, and two horns that touched what stands beside them. */
 export const CAMPS_STRAIGHT: readonly CampSite[] = CAMPS_HORN_ON_STAIRS.map((site): CampSite => ({ ...site, straight: true, ...(site.id === 'court' ? { horn: [2.6, -28.5] } : site.id === 'lair' ? { horn: [3.6, -21.6] } : {}) }));
 /** Those on 'camped-11', where the Brass Band stood right behind the bridge up the mountain, and two lakes ended in spikes. */
@@ -107,7 +111,9 @@ export const FIRST_CAMPS = CAMPS_BY_BRIDGE.slice(0, 11);
 export const CAMPS_BEFORE: readonly CampSite[] = CAMPS_WITHOUT_LATE.map(site => (site.id === 'beds' ? { ...site, x: 519, z: 211, joins: [[540.6, 232], [542.4, 231.6]] } : site));
 /** Where people come to it from the way that passes by. */
 export const entranceOf = ({ joins }: Pick<CampSite, 'joins'>) => { const [x, z] = joins[joins.length - 1]!; return { x, z }; };
-const FIRST = 2_000_000, EACH = 1_000, REACH = 62, STEP_HIGH = 1.9;
+/** Numbers of what stands around camps begin here. */
+export const CAMPS_FIRST = 2_000_000;
+const EACH = 1_000, REACH = 62, STEP_HIGH = 1.9;
 const COS = 0.743, SIN = 0.669;
 /** So far from its middle a camp changes the land at most, for the large one. */
 const SPAN: { readonly [I in GameIsle]?: number } = { town: 80, barracks: 92, larder: 92 };
@@ -229,7 +235,34 @@ const onBoards = (site: CampSite, x: number, z: number, around = 0) => { const {
 
 /** From a spot of a camp to the way that leads there. */
 function nearWay(site: CampSite, at: At) { const { x, z } = onSite(site, at); let far = 99; for (let i = 1; i < site.joins.length; i++) far = Math.min(far, away(x, z, ...site.joins[i - 1]!, ...site.joins[i]!)); return far; }
-function lay(site: CampSite, n: number): Laid {
+type PathFar = (x: number, z: number) => number;
+/** So much of a path stays free to each side of its middle, and so far something goes for it at most. */
+const PATH_FREE = 1, ASIDE = 3.5;
+/** So much room stays around whoever blows the great horn. */
+const BLOWS = 1;
+/** So much further it goes to stay on the camp's side of the path. */
+const INWARD = 1.5;
+const WAYS_ASIDE: readonly Point[] = [[1, 0], [0.924, 0.383], [0.707, 0.707], [0.383, 0.924], [0, 1], [-0.383, 0.924], [-0.707, 0.707], [-0.924, 0.383], [-1, 0], [-0.924, -0.383], [-0.707, -0.707], [-0.383, -0.924], [0, -1], [0.383, -0.924], [0.707, -0.707], [0.924, -0.383]];
+/** The same just beside a path that it would stand on: as close as it can, and inside of the camp if it can. */
+function besidePath(site: CampSite, s: Scenery, path: PathFar, room = BLOWS): Scenery {
+  const around = (at: Scenery) => (at.shape === undefined ? [{ x: at.x, z: at.z, radius: at.radius }] : greatSolids(at, at.shape));
+  const horn = onSite(site, site.horn), blower = { x: horn.x + 0.67, z: horn.z + 0.74 };
+  const free = (at: Scenery) => around(at).every(({ x, z, radius }) => length(x - blower.x, z - blower.z) - radius >= room && path(x, z) - radius >= PATH_FREE && nearWay(site, localTo(site, x, z)) - radius >= PATH_FREE);
+  // Only what is too close to a path that passes by, not what was put close to the camp's own way.
+  if (around(s).every(({ x, z, radius }) => path(x, z) - radius >= PATH_FREE)) return s;
+  const was = inCamp(site, s.x, s.z);
+  let outside: Scenery | null = null, upTo = ASIDE;
+  for (let far = 0.25; far <= upTo; far += 0.25) {
+    const found = WAYS_ASIDE.map(([a, b]) => ({ ...s, x: s.x + a * far, z: s.z + b * far })).filter(free);
+    if (!found.length) continue;
+    const best = found.reduce((most, at) => (inCamp(site, at.x, at.z) > inCamp(site, most.x, most.z) ? at : most));
+    if (inCamp(site, best.x, best.z) >= was) return best;
+    if (!outside) { outside = best; upTo = Math.min(ASIDE, far + INWARD); }
+  }
+  // A path counts for more than the room around the horn.
+  return outside ?? (room ? besidePath(site, s, path, 0) : s);
+}
+function lay(site: CampSite, n: number, path?: PathFar): Laid {
   const { ground, rims = [], highs, stands, greats = [], boards = [], begins, rocky } = GROUNDS[site.id], drops: Drop[] = [], faces: Solid[] = [];
   const ways: Worn = { ...wornOf(site), dust: [] }, even: CampSite = { ...site, straight: true };
   rims.forEach((rim, k) => {
@@ -238,7 +271,7 @@ function lay(site: CampSite, n: number): Laid {
     const step = stepDown((site.asDrawn ? loop : [...loop, ...loop.slice(0, 2)]).map(at => { const { x, z } = onSite(site, at); return [x, z] as const; }), highs?.[k] ?? STEP_HIGH, [], (x, z) => wornBy(even, ways, x, z));
     drops.push({ ...step.drop, own: true }); faces.push(...step.faces);
   });
-  const scenery: Scenery[] = [], put = (kind: Scenery['kind'], at: At, size: number, shape?: number) => { const { x, z } = onSite(site, at); scenery.push({ id: FIRST + n * EACH + scenery.length, kind, x, z, radius: shape !== undefined ? 0.5 : kind === 'rock' ? 0.55 * size : kind === 'bush' ? 0.45 : 0.35, size, ...(shape !== undefined && { shape }) }); };
+  const scenery: Scenery[] = [], put = (kind: Scenery['kind'], at: At, size: number, shape?: number) => { const { x, z } = onSite(site, at); const s: Scenery = { id: CAMPS_FIRST + n * EACH + scenery.length, kind, x, z, radius: shape !== undefined ? 0.5 : kind === 'rock' ? 0.55 * size : kind === 'bush' ? 0.45 : 0.35, size, ...(shape !== undefined && { shape }) }; scenery.push(path ? besidePath(site, s, path) : s); };
   for (const [r, u, kind, size = 1] of stands) if (kind !== 'mushroom') put(kind, [r, u], size);
   for (const [r, u, shape, size] of greats) put('rock', [r, u], size, shape);
   (site.rocks ?? []).forEach(([r, u, size], i) => put('rock', [r, u], size, i % 2 ? 4 : 10));
@@ -271,10 +304,11 @@ function lay(site: CampSite, n: number): Laid {
 }
 
 /** Where the large mushrooms of its ring stand. */
-export const capsOf = (site: CampSite) => (site.ring === 'caps' ? lay(site, CAMP_SITES.indexOf(site)).caps : []);
+export const capsOf = (site: CampSite) => (site.ring === 'caps' ? lay(site, CAMP_SITES.indexOf(site)).caps.map(([r, u], n): At => (site.capsIn?.includes(n) ? [r - 1.3, u] : [r, u])) : []);
 
-export function withCamps(land: WorldMap, sites: readonly CampSite[] = CAMP_SITES): WorldMap {
-  const old = land.wild!, { size } = land, all = sites.map(lay).filter(one => !one.site.asIs);
+/** With `free`, the boulders of a camp stand beside the paths that pass by it, and not on them. */
+export function withCamps(land: WorldMap, sites: readonly CampSite[] = CAMP_SITES, free = false): WorldMap {
+  const old = land.wild!, { size } = land, all = sites.map((site, n) => lay(site, n, free ? old.path : undefined)).filter(one => !one.site.asIs);
   /** The camps whose ground, or what they change around it, may reach here. Two can lie close together. */
   const near = (x: number, z: number) => { let found: Laid[] | null = null; for (const one of all) { const { site } = one, wide = SPAN[site.id] ?? 66; if (x > site.x - wide && x < site.x + wide && z > site.z - wide && z < site.z + wide) (found ??= []).push(one); } return found; };
   // Ground is asked for thousands of times while someone walks, and up to four camps reach over one spot. So each small square of the land knows once what of them can matter there. It leaves out only what can't change the answer.

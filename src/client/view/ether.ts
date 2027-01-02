@@ -1,6 +1,6 @@
 // Light as thin as breath: a few strands that wander, drift apart and dissolve, each time in another way. For what should look like a spirit and not like a drawn line.
 // Each piece is one flat strip between two places, and all that shows on it is worked out for every point of the picture, so it costs four corners and has no edges.
-// The Emberwood Greatbow uses it: behind its arrows, for the line on the ground, and for what is drawn in to that line (features/greatbow.ts).
+// The Emberwood Greatbow uses it: behind its arrows, for the way that they are about to take, for the line of its right click on the ground, and for what is drawn in to that line (features/greatbow.ts).
 import * as THREE from 'three';
 import { share } from '../others';
 
@@ -44,6 +44,19 @@ void main() {
   float edge = smoothstep(uSize.y, uSize.y*.5, abs(s))*smoothstep(0., 1.1, d)*smoothstep(uOn, uOn - 1.6, d)*(1. - .55*d/uSize.x);
   shine(bright*edge, airy*edge);
 }`;
+/** The way that an arrow is about to take through the air, as a spirit foresees it. uSpeed: how close it is to being let go, from 0 to 1. Its strands come together onto the way as that gets closer, and a faint light runs ahead along them. */
+const PATH = /* glsl */`${SHARED}
+void main() {
+  float d = vAt.x, s = vAt.y, bright = 0., airy = 0., loose = 1. - .75*uSpeed;
+  for (int i = 0; i < 2; i++) {
+    float k = float(i), seed = uSeed + k*23.1, far = (.05 + .09*k)*loose*smoothstep(0., 1.5, d);
+    float at = s - far*wander(d*(.45 + .2*k) + seed - uT*(.5 + .5*k)), w = (.012 + .012*uSpeed)*(.6 + .8*soft(d*.8 + seed*3. - uT)), x = abs(at), part = (1. - .4*k)*(.35 + .65*soft(d*.7 + seed*5. - uT*(2.4 + k)));
+    bright += part*exp(-x*x/(w*w)); airy += part*.3*exp(-x/(w*4. + .03));
+  }
+  airy += .22*(.5 + .5*soft(d*.45 - uT*1.8))*exp(-s*s/(.018 + .02*loose));
+  float edge = smoothstep(uSize.y, uSize.y*.5, abs(s))*smoothstep(0., .6, d)*smoothstep(uSize.x, uSize.x - 3., d)*(1. - .5*d/uSize.x);
+  shine(bright*edge, airy*edge);
+}`;
 /** Breath that is drawn in from both sides to the line in the middle. uOn: how far out it still is, from 1 to 0. */
 const DRAWN = /* glsl */`${SHARED}
 void main() {
@@ -63,7 +76,7 @@ void main() {
 }`;
 /** How long an arrow's wake stays in the air, in seconds. */
 export const WAKE_LASTS = 0.46;
-const KINDS = { wake: WAKE, line: LINE, drawn: DRAWN };
+const KINDS = { wake: WAKE, line: LINE, path: PATH, drawn: DRAWN };
 /** Its white heart, and the glow around that: moonlight on birch. */
 export const MOONLIT = { glow: '#b9c8ff', core: '#ffffff' };
 

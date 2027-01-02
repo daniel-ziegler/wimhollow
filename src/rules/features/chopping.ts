@@ -1,5 +1,6 @@
 // Every tree of the land but the giants can be cut with an axe, in worlds with gear. All of it is timing: strike when the light is on the gold part. The numbers are in rules/chopping.ts.
 // Each blow can shake something rare loose, for whoever made it. Whoever helped gets everything that the tree gives.
+import { ON_PATHS } from '../on-paths';
 import type { Adventure } from '../adventure';
 import { AXES, bestAxe, cuts, isCut, isRare, needsFor, RARE_SHARES, RARITIES, treeBy, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, STUMP, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type RareWood, type Rarity, type Tree, type Wood } from '../chopping';
 import { LUCKY } from '../mining';
@@ -165,9 +166,9 @@ function clear(adventure: Adventure, player: Player, it: Tree) {
   adventure.give(player, { [WOODS[wood].wood]: STUMP.gives });
 }
 
-/** Nothing is left of what grew in a puzzle or in front of the Mender, not even a stump, and it never comes back. Worlds that people play in lose theirs the next time they start. */
+/** Nothing is left of what grew in a puzzle, on a path or in front of the Mender, not even a stump, and it never comes back. Worlds that people play in lose theirs the next time they start. */
 function clearPuzzles(adventure: Adventure) {
-  const { down, bare } = stateOf(adventure), all = [...puzzleGround(adventure).flatMap(puzzle => insideOf(adventure, puzzle)), ...beforeMender(adventure)].filter(s => s.kind !== 'grand' && !bare.has(s.id));
+  const { down, bare } = stateOf(adventure), onPaths = adventure.land.map.divided ? adventure.land.map.scenery.filter(s => ON_PATHS.includes(s.id)) : [], all = [...puzzleGround(adventure).flatMap(puzzle => insideOf(adventure, puzzle)), ...beforeMender(adventure), ...onPaths].filter(s => s.kind !== 'grand' && !bare.has(s.id));
   if (!all.length) return;
   for (const { id } of all) { adventure.fell(id); bare.add(id); down.delete(id); }
   adventure.remember(BARE, [...bare]); adventure.remember(DOWN, [...down]);

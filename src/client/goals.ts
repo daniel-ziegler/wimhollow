@@ -33,10 +33,10 @@ import type { Thing } from '../rules/things';
 import type { WimLineId } from '../rules/wim-lines';
 import type { BossKind } from '../rules/features/bosses/boss';
 import type { DishId } from '../rules/dishes';
-import { itemInfo, listItems, RECIPE_IDS, RECIPES, type ItemId, type RecipeId, type Items } from '../rules/items';
+import { itemInfo, listItems, RECIPE_IDS, RECIPES, wearOf, type ItemId, type RecipeId, type Items } from '../rules/items';
 import { gearFor, ROLES } from '../rules/first-role';
 import { choosesRole, hasBegun, roleOf } from './first-role';
-import { FROM_MANTIS } from '../rules/teaches';
+import { FIRST_ARMS } from '../rules/teaches';
 import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
@@ -59,12 +59,13 @@ import { oldOn, oldStates } from './old-puzzles';
 import { mountainOf } from '../rules/mountain';
 import { LESSON, placeOfGarden } from '../rules/features/puzzle-places';
 import { GUIDE_STEPS, INTRO_STEPS, TUFTS, type GuideStep } from '../rules/features/guide-steps';
-import { AT_TABLET, fromRuin, ruinOf } from '../rules/features/ruin';
 import { favorOf, menderIn, menderOf, seeksStatue, statueIn } from './mender';
 import { hasMender, FAVOR, MENDER_NAME, YARN_AT } from '../rules/mender';
 import { spiritIn, spiritStageOf } from './stump-spirit';
 import { ownsSteed } from './steed/ride';
 import { STEED_PRICE } from '../rules/steed';
+import { WARES } from '../rules/features/trader';
+import { HOME } from './home';
 import { SPIRIT_NAME } from '../rules/stump-spirit';
 import { INTRO_SPOTS } from '../rules/intro-land';
 import { canSew, hasPocketFor, hasSewn } from './sewing';
@@ -195,14 +196,15 @@ function onward(game: Game, told: GoalsNews): Goal[] {
   const patches = kept(game, patchGoals(game, told)), { level } = standingOf(game), farm = level > 1 || (told.farm && told.farm !== 'pick') ? farmGoal(game, told) : [];
   // Whoever walked to the cook that early, such as with friends, has his riddle in the list all the same.
   const riddle = cookStageOf(game) === 'met' ? kept(game, soupGoal(game, told)) : [];
+  const home = kept(game, roomGoal(game));
   // What they have just chosen to be comes before the next patch.
-  if (patches.length) return [...(roleOf(game) ? kept(game, rolesGoal(game)).filter(goal => !goal.done) : []), ...patches, ...riddle, ...farm];
-  if (level === 1 && !told.won && !isDismissed(game, 'shrine1')) return [...shrineGoal(game), ...riddle, ...farm];
+  if (patches.length) return [...(roleOf(game) ? kept(game, rolesGoal(game)).filter(goal => !goal.done) : []), ...patches, ...riddle, ...home, ...farm];
+  if (level === 1 && !told.won && !isDismissed(game, 'shrine1')) return [...shrineGoal(game), ...riddle, ...home, ...farm];
   // A dismissed goal never holds the story back.
   const roles = kept(game, rolesGoal(game)), open = roles.every(goal => goal.done) || isBeyond(game, told);
   const soup = kept(game, soupGoal(game, told));
   // With the coal in their bag, people meet the cook first and then wake the Wartlock. After his riddle comes his friend, above the Wartlock (`friendGoal`).
-  return [...shrineGoal(game), ...roles, ...(soup.length && !told.won && game.bag.waking_coal && cookStageOf(game) !== 'done' ? soup : [...(open ? nextLight(game, told) : []), ...soup]), ...farm];
+  return [...shrineGoal(game), ...roles, ...(soup.length && !told.won && game.bag.waking_coal && cookStageOf(game) !== 'done' ? soup : [...(open ? nextLight(game, told) : []), ...soup]), ...home, ...farm];
 }
 /** Farther from the old spirit than this, only the yellow leaves lead there, because Becca wants people to look for them. In tiles. */
 const LEAVES_LEAD = 24;
@@ -219,33 +221,48 @@ function friendGoal(game: Game): Goal[] {
     hover() { if (isNear()) return null; const leaf = [...game.land.ofKind('leaf_patch')].sort((a, b) => far(a) - far(b))[0]; return leaf && far(leaf) > LEAVES_LOST ? { x: leaf.x, z: leaf.z } : null; },
   }];
 }
-/** What the old spirit wants for the Spirit Mount, from when it has shown it until you have one. Its price takes a while to gather, and with its shop closed nothing said what was still missing. */
+/** A room of your own, from right after the Seamantis, one kind of piece after the other (rules/features/first-room.ts). Nobody has to build it. */
+function roomGoal(game: Game): Goal[] {
+  const { home, outline } = firstRoom, goal = { done: false, id: 'first-room', aside: true, reached: () => !firstRoom.home } as const;
+  if (!home) return [];
+  if (home === 'wand') return [{ ...craftGoal(game, 'builders_wand'), ...goal }];
+  const now = roomNow(game.land), more = now ? now.left.length - (game.bag.branch ?? 0) : 0, short = 'Build a room with your wand', names = { wand: 'builders_wand' } as const;
+  if (!game.bag.branch) return [{ ...goal, short, text: `Gather branches for a room${more > 0 ? `: ${more} more` : ''}`, names: { branches: 'branch' }, places: () => [] }];
+  const says = !now?.next ? { text: `${short}: a floor, walls and a door` } : now.next === 'floor' ? { text: 'Lay the floor of your room with your wand', count: `${now.floors}/${ROOM_SIZE ** 2}` } : now.next === 'wall' ? { text: 'Put walls around your room with your wand', count: `${now.walls}/${now.of}` } : { text: 'Add a door to your room with your wand' };
+  return [{ ...goal, ...says, short, names, places: () => (outline ? [{ x: outline.x + ROOM_SIZE / 2, z: outline.z + ROOM_SIZE / 2, wide: ROOM_SIZE + 0.6, ...STARS }] : []) }];
+}
+/** What the old spirit asks for: a home of your own, and then its price for the Homeward Button. */
+function homeGoal(game: Game, at: { x: number; z: number }): Goal[] {
+  if (game.bag.homeward_button) return [];
+  const has = () => Boolean(game.bag.homeward_button), lacks = listItems(WARES.homeward_button[0]).flatMap(([item, of]) => { const more = of - (game.bag[item] ?? 0); return more > 0 ? [[item, more] as const] : []; });
+  // The same as the goal for the first room, for as long as that one shows.
+  if (!HOME.built && roomGoal(game).length && !isDismissed(game, 'first-room')) return [];
+  if (!HOME.built) return [{ text: 'Build a home with a floor, walls and a door', done: false, id: 'home', aside: true, reached: () => HOME.built, places: () => [] }];
+  return [{ short: 'Buy the Homeward Button', ...(lacks.length ? { text: 'Gather for the Homeward Button', still: lacks } : { text: `Buy the Homeward Button from ${SPIRIT_NAME}` }), done: false, id: 'home-button', aside: true, reached: has, places: () => (lacks.length ? [] : [{ x: at.x, z: at.z, wide: 4.2, deep: 2.8, tall: 2.4, count: 7, front: 2 }]) }];
+}
+/** What Ondalo wants for the Spirit Mount, from when you have met it until you have one. Its price takes a while to gather, and with its shop closed nothing said what was still missing. */
 function mountGoal(game: Game, at: { x: number; z: number }): Goal[] {
-  if (ownsSteed(game)) return [];
+  if (ownsSteed(game) || !hasMoonPiece(game)) return [];
   const lacks = listItems(STEED_PRICE).flatMap(([item, of]) => { const has = game.bag[item] ?? 0; return has < of ? [[item, of - has] as const] : []; });
-  return [{ short: 'Buy the Spirit Mount', ...(lacks.length ? { text: 'Gather for the Spirit Mount', still: lacks } : { text: `Buy the Spirit Mount from ${SPIRIT_NAME}` }), done: false, id: 'mount', aside: true, reached: () => ownsSteed(game), places: () => (lacks.length ? [] : [{ x: at.x, z: at.z, wide: 4.2, deep: 2.8, tall: 2.4, count: 7, front: 2 }]) }];
+  return [{ short: 'Buy the Spirit Mount', ...(lacks.length ? { text: 'Gather for the Spirit Mount', still: lacks } : { text: 'Buy the Spirit Mount from Ondalo' }), done: false, id: 'mount', aside: true, reached: () => ownsSteed(game), places: () => (lacks.length ? [] : [{ x: at.x, z: at.z, wide: 2.8, deep: 1.6, tall: 2.4, count: 7, front: 1 }]) }];
 }
 /** The cook in the Mushroom Hollow: first the smell of its soup, and then its riddle. */
 function soupGoal(game: Game, told: GoalsNews): Goal[] {
   const at = cookIn(game), stage = cookStageOf(game), places = (): Place[] => (at ? [{ x: at.x, z: at.z, wide: 3.2, deep: 2.2, tall: 1.8, count: 7, front: 2 }] : []);
-  if (stage === 'done') { const spirit = spiritIn(game); return spirit && spiritStageOf(game) === 'done' ? mountGoal(game, spirit) : []; }
+  if (stage === 'done') { const spirit = spiritIn(game), trader = traderIn(game); return spirit && spiritStageOf(game) === 'done' ? [...homeGoal(game, spirit), ...(trader ? mountGoal(game, trader) : [])] : []; }
   if (!at) return [];
   if (stage === 'met') return [{ text: 'Put the right ingredients in the pot', done: false, id: 'soup-pot', story: true, quest: false, reached: () => cookStageOf(game) === 'done', about: 'now.pot', places }];
   return smellsSoup(game, told.won) ? [{ text: 'Follow the smell of soup', done: false, id: 'soup', story: true, quest: false, reached: () => cookStageOf(game) !== null, about: 'now.soup', leads: 'new.soup', places }] : [];
 }
-/** After it: a first piece for one of the two other roles, or for the one that they have picked. */
+/** Whoever chose the shield or the staff with their first level (features/first-role.ts) and has none yet makes it, and puts it on. */
 function rolesGoal(game: Game): Goal[] {
   const role = roleOf(game);
-  if (choosesRole(game)) return [];
-  if (role) {
-    const { recipe, item } = ROLES[role], has = () => hasOrUsed(game.bag, item);
-    if (!recipe || !game.recipes.has(recipe) || hasBegun(game)) return [];
-    if (!has()) return [{ ...craftGoal(game, recipe), done: false, reached: has, id: 'roles', about: 'now.roles' }];
-    // In a playtest people made it and went on with the sword. Whoever wears the other one has made up their mind.
-    return game.bag[item] && !gearFor(game.worn) ? [{ text: `Put your ${itemInfo(item).name} on your Patchwork${hands.touch ? '' : ' (P)'}`, names: { ...byName([item]), Patchwork: 'patchwork' }, done: false, id: 'role-on', reached: () => hasBegun(game), about: 'now.role-on', places: () => [] }] : [];
-  }
-  const { recipes, bag } = FROM_MANTIS.recipes.every(r => game.recipes.has(r)) ? { recipes: FROM_MANTIS.recipes, bag: game.bag } : { recipes: [], bag: game.bag };
-  return recipes.length ? [{ text: `Explore what else you can craft, like an ${itemInfo(recipes[0]!).name} or a ${itemInfo(recipes[1]!).name}`, done: hasOrUsed(bag, 'acorn_shield') || hasOrUsed(bag, 'bloom_staff'), id: 'roles', crafts: recipes, about: 'now.roles', places: () => [] }] : [];
+  if (!role || choosesRole(game)) return [];
+  const { recipe, item } = ROLES[role], has = () => hasOrUsed(game.bag, item);
+  if (!recipe || !game.recipes.has(recipe) || hasBegun(game)) return [];
+  if (!has()) return [{ ...craftGoal(game, recipe), done: false, reached: has, id: 'roles', about: 'now.roles' }];
+  // In a playtest people made it and went on with the sword. Whoever wears the other one has made up their mind.
+  return game.bag[item] && !gearFor(game.worn) ? [{ text: `Put your ${itemInfo(item).name} on your Patchwork${hands.touch ? '' : ' (P)'}`, names: { ...byName([item]), Patchwork: 'patchwork' }, done: false, id: 'role-on', reached: () => hasBegun(game), about: 'now.role-on', places: () => [] }] : [];
 }
 /** The level that the goal was about, and when it was last seen so. How long it shows its tick after that, in milliseconds. */
 const LEVELED = new WeakMap<Game, { level: number; at: number }>(), TICKED = 6000;
@@ -651,7 +668,7 @@ export function nextFor(game: Game, now: Stop | null): Next {
  * The rules say how far you are yourself (`ownStep` in rules/features/guide-steps.ts). Whoever has lost their sword or boots since, or is past the Seamantis without her Needle, needs that first.
  */
 function ownStep(game: Game, group: GuideStep): GuideStep {
-  const { bag } = game, steps: readonly GuideStep[] = INTRO_STEPS, at = steps.indexOf(group), wears = (slot: 'weapon' | 'boots') => listItems(bag).some(([item]) => itemInfo(item).wear === slot);
+  const { bag } = game, steps: readonly GuideStep[] = INTRO_STEPS, at = steps.indexOf(group), wears = (slot: 'weapon' | 'boots') => listItems(bag).some(([item]) => wearOf(item) === slot);
   if (at <= steps.indexOf('sword')) return group;
   if (at >= steps.indexOf('mantis') && canSew(game)) return hasSewn(game) ? 'done' : 'sew';
   if (!wears('weapon')) return 'sword';
@@ -718,14 +735,12 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
     if (missing.includes('thistle_tuft') && at > steps.indexOf('sword')) return { ...says, places: imps, line: 'go.imps', leads: 'new.imps' };
     return { ...says, places: nowhere, line: 'go.more' };
   };
-  const camp = () => ({ x: INTRO_SPOTS.camp[0], z: INTRO_SPOTS.camp[1] });
-  /** The first room, one kind of piece after the other. Wim waits at its outline, but stays beside you while you look for branches. */
-  const room = (): Omit<Goal, 'done'> => {
-    const now = roomNow(game.land), more = now ? now.left.length - (bag.branch ?? 0) : 0, short = 'Build a room with your wand', wand = { wand: 'builders_wand' } as const;
-    if (!bag.branch) return { short, text: `Gather branches for a room${more > 0 ? `: ${more} more` : ''}`, names: { branches: 'branch' }, places: () => [], line: 'go.sticks', leads: 'go.build' };
-    const says = !now?.next ? { text: `${short}: a floor, walls and a door` } : now.next === 'floor' ? { text: 'Lay the floor of your room with your wand', count: `${now.floors}/${ROOM_SIZE ** 2}` } : now.next === 'wall' ? { text: 'Put walls around your room with your wand', count: `${now.walls}/${now.of}` } : { text: 'Add a door to your room with your wand' };
-    return { ...says, short, names: wand, places: () => [], hover: () => firstRoom.outline && { x: firstRoom.outline.x - 0.7, z: firstRoom.outline.z + ROOM_SIZE + 0.4 }, line: 'go.build', leads: 'go.build' };
+  /** Their first weapon, whichever they like. All of them take the gem fruit that grows meanwhile, and the sword the fewest sticks. */
+  const arms = (): Omit<Goal, 'done'> => {
+    const has = (id: RecipeId) => listItems(RECIPES[id].needs).every(([item, of]) => (bag[item] ?? 0) >= of), text = 'Craft your first weapon: a sword, a staff or a shield', goal = craft(text, FIRST_ARMS.find(has) ?? 'thorn_sword');
+    return { ...goal, short: 'Craft your first weapon', text, crafts: FIRST_ARMS, names: { sword: 'thorn_sword', staff: 'bloom_staff', shield: 'acorn_shield' } };
   };
+  const camp = () => ({ x: INTRO_SPOTS.camp[0], z: INTRO_SPOTS.camp[1] });
   const all: { readonly [S in GuideStep]?: () => Omit<Goal, 'done'> } = {
     puzzle: () => ({ ...solve(LESSON, atOld(game, LESSON), 'Solve the puzzle down the path', 'new.puzzle'), places: () => garden(LESSON) }),
     // Wim knows a good place for it, but any other is as good.
@@ -733,18 +748,13 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
     axe: () => craft('Craft an axe at your workbench', 'axe_stone', 'axe'),
     // Any tree will do.
     wood: () => ({ text: 'Cut down a tree with your axe', names: { axe: bestAxe(bag) ?? 'axe_stone' }, places: () => [], hover: tree, line: 'go.wood' }),
-    tablet: () => { const ruin = ruinOf(things), at = ruin && fromRuin(ruin, AT_TABLET.x, AT_TABLET.z + 1.2); return { text: 'Read the tablet in the ruins', places: () => (at ? [{ ...at, wide: 1.6, ...STARS }] : []), line: 'go.tablet', leads: 'new.tablet' }; },
     pick: () => craft('Craft a pickaxe', 'pick_stone', 'pickaxe'),
     rock: () => ({ text: 'Break a big gray rock with your pickaxe', names: { pickaxe: bestPick(bag) ?? 'pick_stone' }, places: () => near('ore_rock', 1.8, s => s.ore === 'stone' && !s.gone), line: 'go.rock' }),
     garden2: () => ({ ...solve('pen', atOld(game, 'pen'), 'Solve the puzzle up the forest path', 'new.garden2'), places: () => garden('pen') }),
     planter: () => (bag.planter ? { text: 'Put down your planter', names: { planter: 'planter' }, places: () => near('workbench', 1.8), line: 'go.put' } : craft('Craft a planter to grow things in', 'planter')),
     seed: () => ({ text: 'Plant your gem seed in the planter', names: { 'gem seed': 'gem_seed', planter: 'planter' }, places: () => near('planter', 1.2, s => !s.crop), line: 'go.seed' }),
-    wand: () => craft('Craft a Builder’s Wand', 'builders_wand'),
-    build: room,
-    // Chests only go in rooms. Whoever has none, because it is gone or they came this far before that was so, builds one first.
-    chest: () => (!bag.storage_chest ? craft('Craft a storage chest', 'storage_chest') : now === 'chest' && !firstRoom.room ? room() : { text: 'Put your storage chest in your room', names: { 'storage chest': 'storage_chest' }, places: () => (firstRoom.room ? [{ ...firstRoom.room, wide: 1.6, ...STARS }] : []), line: 'go.put' }),
     garden3: () => ({ ...solve('glen', atOld(game, 'glen'), 'Solve the puzzle farther along the path', 'new.garden3'), places: () => garden('glen') }),
-    sword: () => craft('Craft a Wooden Sword', 'thorn_sword'),
+    sword: arms,
     imps: () => ({ text: 'Beat thistle imps and collect their tufts', names: { tufts: 'thistle_tuft' }, ...((bag.thistle_tuft ?? 0) < TUFTS && { count: `${bag.thistle_tuft ?? 0}/${TUFTS}` }), places: imps, line: 'go.imps' }),
     boots: () => craft('Craft Woven Boots', 'leather_boots'),
     mantis: () => {
