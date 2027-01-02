@@ -90,6 +90,9 @@ it('the right click of the Moonwood Harp only goes on to the next song, and coun
   const m = meadow(sewn('moonwood_lantern', 'blue_pendant')!, 0), last = WEAPONS.moonwood_lantern.moves.length - 1, finishers = () => swings.filter(move => move >= last).length;
   swings = []; m.press('offhand'); m.run(2000);
   expect(songNow(m.adventure, m.ada)).toEqual({ song: 1, ready: false }); expect(finishers()).toBe(0);
+  // It waits a second between two songs.
+  m.press('offhand'); m.run(300); m.press('offhand'); m.run(1500); expect(songNow(m.adventure, m.ada).song).toBe(2);
+  m.press('offhand'); m.run(1500); m.press('offhand'); m.run(1500);
   m.press('pendant'); m.run(500); m.press('offhand'); m.run(2000);
   expect(songNow(m.adventure, m.ada)).toEqual({ song: 1, ready: false }); expect(finishers()).toBe(1);
 });
