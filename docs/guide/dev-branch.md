@@ -10,5 +10,6 @@ Read this if the person you work for is Tobias. It is no rule for anyone else: t
 - **The list for trying things is part of `dev`** (`test-links.md`), so whatever is merged is in it about a minute later. Something on trial stays behind its line in `client/fresh.ts` and off in the normal game until Tobias has chosen it, so that `dev` always shows the game as decided.
 - **`prototype` is joined into `dev` often**, so that the way back stays small. When both have a new land, the newest one of `dev` has to have what the one of `prototype` has.
 - **Its worlds are its own**, and none of the live game's or the prototype's. They may be started over. The map there hides unexplored land, as players see it. `?whole` in the address shows all of it.
+- **Builds take their lands from GitHub.** After each merge `lands.yml` makes those whose files changed and keeps them in the release `lands`, and Cloudflare's build takes them from there (`scripts/lands-ahead.ts`). Don't delete that release: every build would make all lands again and take minutes longer. A change to `package-lock.json`, `scripts/lands-ahead.ts` or the land itself makes them anew once, so keep those out of an urgent fix.
 
 If a branch was made before `dev` or has the lab's history, a pull request can show hundreds of files that aren't its own. Then cherry-pick its own commits onto a new branch from `dev`.
