@@ -15,14 +15,15 @@ import { BossLightning } from './boss-lightning';
 import type { Game, Person } from '../../game';
 import { mixOf } from '../../makings/mix';
 import { LOOK, type Element as Any } from '../../pack/look';
-import { DAWNLIGHT, GLINTS } from '../gear/dawnsilver';
-import { tintOf, wind, type Tint } from '../wind/looks';
-import { lance, type LanceOf } from '../wind/lance';
+import { DAWNLIGHT } from '../gear/dawnsilver';
+import { tintOf, wind } from '../wind/looks';
+import { Lance, lanceLasts, type LanceOf } from '../lance';
 import { thrust } from '../wind/thrust';
 import { airOf } from '../wind/wind';
 import { stepAgo } from '../moves/storm-charge';
 import { windingUp } from '../moves/storm-dance';
 import { onBlade, tipOf, wielded } from '../people';
+import { under } from './bits';
 import { cutOf, FACING } from './combat';
 import { middleOf } from './cores';
 import { ChargeMarks } from './charge-marks';
@@ -34,8 +35,6 @@ import { actor, fades, fewer, hush, isQuiet, moves, share } from '../../others';
 
 /** The outer and the inner color of each, by element. */
 const COLOR: Record<Element, readonly [number, number]> = { fire: [0xff8722, 0xfff0a8], lightning: [0x86b5f4, 0xe4ffff], life: [0x4fc26a, 0xe6ffc8], wind: [0x5cc4b8, 0xf2fffa], shadow: [0x6a35a8, 0xe2b8ff], radiance: [0xf2b93a, 0xfffbe0] };
-/** The same as the air that a lance of light is drawn with. */
-const HOT = Object.fromEntries(Object.entries(COLOR).map(([name, [shade, light]]) => [name, [new THREE.Color(light), new THREE.Color(shade)]])) as unknown as Record<Element, Tint>;
 const colorsOf = (element: Element | null) => (element ? COLOR[element] : DAWNLIGHT);
 /** So long the light waits at the tip of the Silver Staff for the server's word of the bolt, in milliseconds. */
 const LOADED = 250;
@@ -45,9 +44,12 @@ const STAFF_TIP = 0.86;
 const CRYSTAL = 0.86;
 /** How long each takes to go at the end, in milliseconds. */
 const RING_FADES = 220;
-const PLUMES = tuned('moonsliver', 'Lance of light', { size: 1, long: 2.1, early: 45, strong: 0.95, high: 0.5, twist: 0.2, strands: 6, opens: 1.3, fades: 460, glints: 6 }, { size: ['Width', 0.3, 3], long: ['Length', 0.5, 5], early: ['Leaves before the hit, ms', 0, 200], strong: ['Strength', 0, 1], high: ['Height', 0.05, 1.5], twist: ['Twist of the strands', 0, 0.8], strands: ['Strands at the end', 0, 14], opens: ['How far they open', 0.1, 2.5], fades: ['Time the end takes, ms', 60, 1200], glints: ['Glints at the end', 0, 30] });
-/** Radiance on it, more golden than elsewhere, because its heart is white already. */
-const GOLD: Tint = [new THREE.Color(0xffd964), new THREE.Color(0xf0a92c)];
+const PLUMES = tuned('moonsliver', 'Lance of light', { size: 1.15, long: 2, early: 45, strong: 1, high: 0.5, air: 1.5, fades: 170 }, { size: ['Width', 0.3, 3], long: ['Length', 0.5, 5], early: ['Leaves before the hit, ms', 0, 200], strong: ['Strength', 0, 1], high: ['Height', 0.05, 1.5], air: ['How wide the air tears open', 0, 4], fades: ['Time to run out at its end, ms', 40, 1000] });
+/** Its heart, its light and its rim: silver, or the element that is in the sword. */
+const LANCE: readonly [string, string, string] = ['#ffffff', '#cfe2fb', '#7fa6e0'];
+const lanceOf = (element: Element | null): readonly [string, string, string] => (element ? [LOOK[element].core, LOOK[element].bright, LOOK[element].middle] : LANCE);
+/** How far apart it blows through the grass below it, in tiles. */
+const STIRS = 0.9;
 /** What Radiance makes of it. ring: how large the ring of stars is where it ends, in tiles. */
 const SUN = tuned('radiance_patch', 'On the Silver Sword’s lance', { wide: 1.35, ring: 1.2 }, { wide: ['How broad the lance is', 0.5, 3], ring: ['Size of the ring where it ends', 0, 3] });
 knobsFor('moonsliver', 'Lance of light: how fast', FEATHER, { speed: ['Speed, tiles a second', 8, 60] });
@@ -73,7 +75,7 @@ const GLINT = tuned('edelweiss_spear', 'Light on the tip, charging', { size: 1 }
 
 const LAST = WEAPONS.moonsliver.moves.length - 1;
 /** What the last stab of the Silver Sword sends. guessed: whose it is, until the server has told how far it flies. */
-interface Feather extends Omit<LanceOf, 'from'> { /** It isn't yours. */ quiet: boolean; colors: readonly number[]; guessed?: number | undefined; over?: boolean }
+interface Feather extends Omit<LanceOf, 'from'> { by: number; /** What is drawn of it. */ light: Lance; /** It isn't yours. */ quiet: boolean; star: boolean; /** How far it has stirred the grass. */ stirred: number; guessed?: number | undefined; over?: boolean }
 interface Wave { x: number; z: number; far: number; soft: number; /** The Silver Hammer's own. */ bell?: true; at: number; ends: number; group: THREE.Group; paints: THREE.MeshBasicMaterial[] }
 
 /** A soft round light, brightest in its middle, one tile to each side. */
@@ -105,7 +107,7 @@ function live(game: Game): Scene {
   };
   /** The light of the Silver Sword leaves the blade. */
   const leaves = (by: number, element: Element | null, more: Pick<Feather, 'x' | 'z' | 'dir' | 'far' | 'wide' | 'at' | 'ends' | 'guessed'>) => {
-    feathers.push({ ...more, quiet: isQuiet(), seed: Math.random(), star: element === 'radiance', tint: element === 'radiance' ? GOLD : element ? HOT[element] : tintOf('moonsliver', null), colors: element ? COLOR[element] : GLINTS });
+    feathers.push({ ...more, by, light: new Lance(group), quiet: isQuiet(), seed: Math.random() * 900, star: element === 'radiance', colors: lanceOf(element), stirred: FEATHER.from });
     fight.note({ t: 'feather', by, x: more.x + Math.sin(more.dir) * FEATHER.from, z: more.z + Math.cos(more.dir) * FEATHER.from, dir: more.dir, n: 0 });
   };
   // The sparks of the Silver Staff while lightning is in it.
@@ -163,7 +165,7 @@ function live(game: Game): Scene {
   const end = (w: Wave) => drop(w.group, w.paints);
   return {
     group, first: () => [bolts.sample(), new THREE.Mesh(round, glowing()), ...light.first()],
-    welcome() { storm.clear(); bolts.clear(); marks.clear(); flares = []; waves.forEach(end); waves = []; feathers = []; light.clear(); sparkles.fill(null); },
+    welcome() { storm.clear(); bolts.clear(); marks.clear(); flares = []; waves.forEach(end); waves = []; for (const f of feathers) f.light.end(); feathers = []; light.clear(); sparkles.fill(null); },
     news(data) {
       const news = data as unknown as TierNews, now = performance.now(), { by, x, z } = news;
       switch (news.t) {
@@ -292,13 +294,15 @@ function live(game: Game): Scene {
         own.position.set(x, 0.12, z); own.scale.set(size, 1, size);
         for (const paint of paints) paint.opacity = (bell ? BELL.strong : 0.85) * left * soft;
       }
-      feathers = feathers.filter(f => now < f.ends + PLUMES.fades);
+      feathers = feathers.filter(f => { const stays = now < f.ends + lanceLasts(PLUMES); if (!stays) f.light.end(); return stays; });
       for (const f of feathers) {
         hush(f.quiet);
-        const air = airOf(game);
-        lance(air, { ...f, from: FEATHER.from, wide: f.wide * 0.42 * PLUMES.size * (f.star ? SUN.wide : 1) }, { ...PLUMES, strands: Math.round(PLUMES.strands) }, now);
-        if (f.star && now >= f.ends && !f.over && SUN.ring > 0.2) elementsOf(game).shines?.(f.x + Math.sin(f.dir) * f.far, f.z + Math.cos(f.dir) * f.far, SUN.ring, 5);
-        if (now >= f.ends && !f.over) { f.over = true; air.bits?.throw('petal', Math.round(PLUMES.glints), f.x + Math.sin(f.dir) * f.far, f.z + Math.cos(f.dir) * f.far, f.dir, 1.3, 4.5, f.colors, PLUMES.high, 0.5); }
+        const sin = Math.sin(f.dir), cos = Math.cos(f.dir), on = FEATHER.from + (f.far - FEATHER.from) * clamp((now - f.at) / Math.max(1, f.ends - f.at));
+        f.light.show({ ...f, from: FEATHER.from, wide: f.wide * 0.72 * PLUMES.size * (f.star ? SUN.wide : 1) }, PLUMES, now);
+        // What grows below it is blown along.
+        for (; f.stirred + STIRS <= on; f.stirred += STIRS) under.mow?.(f.x + sin * (f.stirred + STIRS), f.z + cos * (f.stirred + STIRS), 2, f.dir, 0.6, 3.6, 0.25);
+        if (now < f.ends || f.over) continue;
+        f.over = true; if (f.star && SUN.ring > 0.2) elementsOf(game).shines?.(f.x + sin * f.far, f.z + cos * f.far, SUN.ring, 5);
       }
       actor(null); light.frame(now);
       // The drop in the wand's hoop fills with light before each wave, and goes out softly.

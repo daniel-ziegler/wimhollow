@@ -78,6 +78,9 @@ export const wim: StartScreen = (app: App) => {
     const { drift } = mine, at = { x: mine.at.x + drift.x, y: mine.at.y, z: mine.at.z + drift.z }, up = at.y / UP;
     if (!mine.here || mine.telling || mine.keepsQuiet || isBusy() || away() > reach()) return false;
     if (![0, up].some(high => Math.hypot(x - at.x + DOWN.x * high, z - at.z + DOWN.z * high) < ON_IT)) return false;
+    // It leads you to people and waits beside them, so a tap on one of them means that one.
+    const on = app.tapped;
+    if (on?.side === 'folk' && on.key !== 'folk wim') return false;
     talk();
     return true;
   };

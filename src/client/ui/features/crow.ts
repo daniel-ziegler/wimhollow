@@ -153,6 +153,8 @@ export const crow: StartScreen = app => {
       const crow = at === null ? undefined : crows.get(at);
       app.pin(bubble, crow && !crow.busy && !asked ? { x: crow.x, y: atStones() ? 0.35 : OVER, z: crow.z } : null);
       if (!crow) return;
+      const along = app.onScreen({ x: crow.x, y: OVER, z: crow.z }).x / innerWidth;
+      bubble.classList.toggle('west', along < 0.35); bubble.classList.toggle('east', along > 0.65);
       const item = food(), isBack = !free() && (knows() || (!acorns() && back())), isGift = free() || isBack, count = acorns(), text = `${at} ${item} ${isBack ? 'back' : isGift || count}`;
       if (text === shows) return;
       shows = text;

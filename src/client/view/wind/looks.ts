@@ -46,9 +46,11 @@ export type Tint = readonly [light: THREE.Color, shade: THREE.Color];
 const tint = (light: THREE.ColorRepresentation, shade: THREE.ColorRepresentation): Tint => [new THREE.Color(light), new THREE.Color(shade)];
 /** Of a combo that a Firefly makes stronger, and of one that mends. Every other tint comes from what the weapon is made of and the element in it. */
 export const TINTS = { life: tint(0xf3ffd2, 0x8fd672), firefly: tint(0xf8ffc4, 0xa9d63c) } as const;
+/** The air of a weapon with Shadow in it. It is drawn as shadow that burns: dark inside, lit along its front, and torn behind. */
+export const DARK = new WeakSet<Tint>();
 const tints = new WeakMap<Mix, Tint>();
 /** The air that this weapon moves with this element in it (client/makings/). A burning blade has a trail of its own flames instead (view/features/elements.ts), and only its rings are wind. */
-export function tintOf(weapon: WeaponName, element: Element | null | undefined): Tint { const m = mixOf(weapon, element, null); let own = tints.get(m); if (!own) tints.set(m, own = tint(...m.air)); return own; }
+export function tintOf(weapon: WeaponName, element: Element | null | undefined): Tint { const m = mixOf(weapon, element, null); let own = tints.get(m); if (!own) { tints.set(m, own = tint(...m.air)); if (element === 'shadow') DARK.add(own); } return own; }
 const bodies = new Map<string, Tint>();
 /** The air that an enemy or a boss moves, in the color of what it is made of. */
 export function tintOfBody(enemy: Foe, element: Element | null = null): Tint { const key = `${enemy} ${element}`; let own = bodies.get(key); if (!own) bodies.set(key, own = tint(...airOfBody(enemy, element))); return own; }

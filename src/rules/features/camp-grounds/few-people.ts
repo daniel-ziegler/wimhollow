@@ -15,9 +15,9 @@ export interface Few {
   /** What a camp does by the clock takes so many times as long: flowers that grow back, a brother who gets up again, drums that wake others. Enemies also hold the puffball so much less. */
   readonly slower?: number;
 }
-export const FEW_PEOPLE: { readonly [I in GameIsle]?: { readonly 1?: Few; readonly 2?: Few; readonly 3?: Few; readonly 4?: Few } } = {
+export const FEW_PEOPLE: { readonly [I in GameIsle]?: { readonly 1?: Few; readonly 2?: Few; readonly 3?: Few; readonly 4?: Few; /** For three or more of whom nobody has a shield and nobody heals. Its Elites are as for two people then. */ readonly none?: Few } } = {
   court: { 1: { part: 0.5, milder: true, apart: 4000 }, 2: { part: 0.5, milder: true, apart: 4000 } },
-  puffball: { 1: { part: 0.5, milder: true, apart: 4000, slower: 1.5 }, 2: { part: 0.5, milder: true, apart: 4000, slower: 1.5 }, 3: { part: 1, apart: 4000, slower: 1.3 }, 4: { part: 1, apart: 4000, slower: 1.3 } },
+  puffball: { 1: { part: 0.5, milder: true, apart: 4000, slower: 1.5 }, 2: { part: 0.5, milder: true, apart: 4000, slower: 1.5 }, 3: { part: 1, apart: 4000, slower: 1.3 }, 4: { part: 1, apart: 4000, slower: 1.3 }, none: { part: 0.5, milder: true, apart: 4000, slower: 1.5 } },
   town: { 1: { part: 0.5, milder: true, apart: 4000, slower: 1.5 }, 2: { part: 0.4, milder: true, apart: 4000, slower: 1.5 } },
   beds: { 1: { part: 0.5, slower: 1.5 }, 2: { part: 0.5, slower: 1.5 } },
   shields: { 1: { part: 0.3, milder: true, apart: 4000 }, 2: { part: 0.5, milder: true, apart: 4000 } },
