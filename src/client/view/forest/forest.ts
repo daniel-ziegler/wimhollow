@@ -11,6 +11,7 @@ import type { Scenery } from '../../../rules/map';
 import { rareTreesOf, type RareWood } from '../../../rules/chopping';
 import { RARE_LOOKS } from '../../../rules/rare-tree';
 import { OBJECTS } from '../../../rules/objects';
+import { isRug, outOf, roomOf as pieceRoom, standsOf } from '../../../rules/furniture';
 import { solidRadius, thingInfo } from '../../../rules/things';
 import { LAMPLIGHT, LATE, lateShadows, SKY, type Lamp } from '../sky';
 import { LIGHT } from '../palette';
@@ -140,6 +141,12 @@ interface Copy { item: Scenery; tilt: number; stub: boolean }
 interface Chunk { cx: number; cz: number; ground: THREE.Mesh; plants: THREE.Mesh<THREE.InstancedBufferGeometry>; bed: Bed; scenery: Scenery[]; cleared: Uint8Array; /** What people put there, when its plants last grew. */ placed: string; /** Whether its plants have grown. */ planted: boolean; /** Whether its light and ground have to be worked out too, and not only its plants. */ light: boolean; /** What is left to do on it, a little in each picture. */ job: Generator<void> | null; /** Its flowers that shine at night, if it has some. */ lamp: Lamp | null }
 /** How far outside a chunk, in tiles, something still keeps its plants away. */
 const NEAR = 2;
+/** How far from a chunk something still matters to what grows in it: a large carpet reaches further than all else. */
+const nearOf = ({ r }: Solid) => Math.max(NEAR, r + 1);
+/** What lies flat in a camp, by half its width and depth. Nobody is stopped by it, but no grass comes up through it. Round things have one number. */
+const FLAT: { readonly [look: string]: readonly [wide: number, deep?: number] } = { warrug: [2.65], dancering: [1.9], roundbed: [1.05], bedroll: [0.52, 0.77], flowerbed: [0.84, 0.58] };
+/** Four spots that cover a rectangle around 0, 0 up to its corners. */
+const fourOver = (wide: number, deep: number) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => ({ x: x! * wide / 2, z: z! * deep / 2, r: Math.hypot(wide, deep) / 2 }));
 /** For how many pictures at most the trees wait until the backdrop has drawn all of them, and how many tiles you can go meanwhile. */
 const WAITS = 4, WAITS_WITHIN = 2.5;
 /** Half as wide as the shade of a tree's trunk, in tiles. */
@@ -584,18 +591,27 @@ export class ForestView implements LandView {
       if (thing.kind === 'leaf_patch') { for (const down of [0, 0.75]) yield { x: thing.x + down * 0.6691, z: thing.z + down * 0.7431, r: 0.52 }; continue; }
       // Nobody is stopped by a boat on the shore, but no grass stands in it.
       if (thing.kind === 'landmark' && thing.state.look === 'boat') { const way = Number(thing.state.turn ?? 0) * Math.PI / 2; for (const t of [-0.95, -0.35, 0.35, 0.95]) yield { x: thing.x + Math.cos(way) * t, z: thing.z - Math.sin(way) * t, r: 0.7 }; continue; }
+      const flat = thing.kind === 'landmark' ? FLAT[String(thing.state.look)] : undefined;
+      if (flat) {
+        const [wide, deep] = flat, way = Number(thing.state.turn ?? 0) * Math.PI / 2, c = Math.cos(way), s = Math.sin(way);
+        if (deep === undefined) yield { x: thing.x, z: thing.z, r: wide };
+        else for (const o of fourOver(wide, deep)) yield { x: thing.x + o.x * c + o.z * s, z: thing.z - o.x * s + o.z * c, r: o.r };
+        continue;
+      }
+      const rug = thing.kind === 'furniture' ? standsOf(thing) : null;
+      if (rug && isRug(rug.piece)) { const { x, z } = pieceRoom(rug.piece); for (const o of fourOver(x, z)) yield { ...outOf(rug, o), r: o.r }; continue; }
       const radius = thingInfo(thing.kind).grid ? 0.6 : thing.kind === 'pickup' ? 0.35 : thing.kind === 'loot' ? 0.6 : solidRadius(thing);
       if (radius > 0) yield { x: thing.x, z: thing.z, r: radius + 0.1 };
     }
   }
   /** Those in or near one chunk. */
   private placedIn(cx: number, cz: number): Solid[] {
-    return [...this.placed()].filter(({ x, z }) => x > cx * CHUNK - NEAR && z > cz * CHUNK - NEAR && x < (cx + 1) * CHUNK + NEAR && z < (cz + 1) * CHUNK + NEAR);
+    return [...this.placed()].filter(solid => { const { x, z } = solid, near = nearOf(solid); return x > cx * CHUNK - near && z > cz * CHUNK - near && x < (cx + 1) * CHUNK + near && z < (cz + 1) * CHUNK + near; });
   }
   /** The same for all chunks at once, by their `key`. Going through every thing again for each chunk took longer than drawing a picture, whenever anyone anywhere picked something up. */
   private placedByChunk(): Map<number, Solid[]> {
-    const all = new Map<number, Solid[]>(), first = (at: number) => Math.floor((at - NEAR) / CHUNK), last = (at: number) => Math.ceil((at + NEAR) / CHUNK) - 1;
-    for (const solid of this.placed()) for (let cz = first(solid.z); cz <= last(solid.z); cz++) for (let cx = first(solid.x); cx <= last(solid.x); cx++) {
+    const all = new Map<number, Solid[]>(), first = (at: number, near: number) => Math.floor((at - near) / CHUNK), last = (at: number, near: number) => Math.ceil((at + near) / CHUNK) - 1;
+    for (const solid of this.placed()) for (let near = nearOf(solid), cz = first(solid.z, near); cz <= last(solid.z, near); cz++) for (let cx = first(solid.x, near); cx <= last(solid.x, near); cx++) {
       if (!this.inside(cx, cz)) continue;
       const key = this.key(cx, cz), there = all.get(key);
       if (there) there.push(solid); else all.set(key, [solid]);
