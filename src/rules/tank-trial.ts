@@ -4,10 +4,11 @@ import type { ItemId } from './items';
 import { FLASH } from './element-verbs';
 import { CHAIN, PIECES, type PieceInfo } from './patchwork';
 import { CHAINED, useTouch } from './patch-touch';
+import { STRONG } from './strong-edge';
 import { SPIRIT, type Energy } from './spirit';
 
 /** breaks: whether a plate that breaks sets anything off. A switch on the page turns it off, to compare. */
-export const TANK = { on: false, breaks: true, /** The page with Radiance: whatever it touches is called Radiant and brings Glow. */ radiant: false, /** The page with the Black Cat: a board that deals damage. */ cat: false, /** crits: whether a critical hit sets off what touches the Lucky Penny. */ crits: true, /** The page with three pendants to swap, each with a Shift of its own (features/tank-pendants.ts). */ pendants: false };
+export const TANK = { on: false, breaks: true, /** The page with Radiance: whatever it touches is called Radiant and brings Glow. */ radiant: false, /** The page with the Black Cat: a board that deals damage. */ cat: false, /** The page with a strong place on each piece of gear. */ edge: false, /** crits: whether a critical hit sets off what touches the Lucky Penny. */ crits: true, /** The page with three pendants to swap, each with a Shift of its own (features/tank-pendants.ts). */ pendants: false };
 /** What Shift does with each of them there. wait: until it can be done again, in milliseconds. */
 export const PENDANTS: Record<Energy, { readonly name: string; readonly says: string; readonly wait: number }> = {
   blue: { name: 'Shell Up', says: 'Fills all your plates at once', wait: 12_000 },
@@ -33,6 +34,20 @@ export function useCat() {
   const all = PIECES as { [I in ItemId]?: PieceInfo };
   all.lucky_penny = { ...all.lucky_penny!, chain: { starts: 'crits' } };
   (CHAINED as { [I in ItemId]?: string }).crow_feather = 'Each enemy you defeat sets off the patches it touches';
+}
+/** The same patches around other weapons, for the page with the gold notches. */
+export const EDGE_BOARDS: { readonly [I in ItemId]?: typeof TANK_BOARD } = {
+  acorn_shield: TANK_BOARD,
+  moonsliver: [['moonsliver', 2, 3, 3], ['blue_pendant', 3, 2, 3], ['leather_boots', 2, 4, 1], ['grasshopper', 1, 3, 0], ['echo_shell', 2, 2, 0], ['firecracker', 3, 4, 0], ['turtle', 4, 4, 0], ['bluebell', 0, 0, 0], ['cloth_heart', 1, 0, 0], ['radiance_patch', 3, 5, 0]],
+  bellringer: [['bellringer', 2, 2, 3], ['leather_boots', 1, 3, 3], ['blue_pendant', 4, 3, 2], ['echo_shell', 2, 4, 0], ['turtle', 1, 2, 0], ['firecracker', 4, 2, 0], ['grasshopper', 3, 1, 1], ['radiance_patch', 5, 2, 0], ['bluebell', 0, 0, 0], ['cloth_heart', 1, 0, 0]],
+  cloud_staff: [['cloud_staff', 1, 3, 1], ['leather_boots', 2, 4, 1], ['blue_pendant', 3, 2, 1], ['echo_shell', 2, 2, 0], ['firecracker', 1, 4, 0], ['radiance_patch', 1, 5, 0], ['grasshopper', 3, 4, 3], ['turtle', 1, 2, 0], ['bluebell', 0, 0, 0], ['cloth_heart', 1, 0, 0]],
+};
+/** Without a number of patches for each piece of gear, and with one strong place on each. Call it after useTank. */
+export function useEdge() {
+  STRONG.on = true; TANK.edge = true;
+  const all = PIECES as { [I in ItemId]?: PieceInfo };
+  // What is better is larger, as the greater elements are already.
+  all.quilted_heart = { ...all.quilted_heart!, cells: [[0, 0], [1, 0]] }; all.gem_heart = { ...all.gem_heart!, cells: [[0, 0], [1, 0], [0, 1], [1, 1]] };
 }
 /** Full enemies flash with every fifth Glow more (FLASH in element-verbs.ts). Call it after useTank. */
 export function useRadiant() { TANK.radiant = true; FLASH.on = true; }

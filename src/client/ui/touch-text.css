@@ -6,3 +6,5 @@
 .touches.waits b { color: inherit; }
 .patchwork .now > .touches b { color: #b9efc0; }
 .patchwork .now > .touches.costs, .patchwork .now > .touches.costs b { color: #ffb3a8; }
+.touches .twice { color: #9a6a00; white-space: nowrap; }
+.patchwork .now > .touches .twice { color: #ffd76a; }

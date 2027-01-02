@@ -5,6 +5,7 @@ import { TENDED, wornIn, type Board, type Working } from '../../rules/patchwork'
 import type { Element } from '../../rules/patchwork';
 import { lentHits } from '../../rules/features/between';
 import { startOf } from './chain-text';
+import { STRONG } from '../../rules/strong-edge';
 import { TANK } from '../../rules/tank-trial';
 import { weaponNow } from './stats';
 import './touch-text.css';
@@ -13,6 +14,10 @@ const NAMES: Partial<Record<keyof Gifts, string>> = { wisp: 'Healing Wisp', pod:
 const line = (name: string, text: string, how: '' | 'costs' | 'waits' = '') => `<p class="touches ${how}"><b>${name}:</b> ${text}</p>`;
 /** "{hits}" in the words of GIFTS: how many they are with this weapon. */
 const told = (says: string, weapon?: ItemId | null) => { const many = lentHits(weapon ?? 'thorn_sword'); return says.replace('{hits}', many === 1 ? 'weapon hit' : `${many} weapon hits`); };
+/** On trial (rules/strong-edge.ts): a mark for what works twice as well, because it lies at the strong place of that gear. */
+const twice = (does: Working, from: number, to: number) => (STRONG.on && does.strong.get(to) === from ? ` <strong class="twice">×${STRONG.times} in the gold notch</strong>` : '');
+/** What the strong place is for, for a piece of gear. */
+const notch = (board: Board, id: number, does: Working) => { if (!STRONG.on) return ''; const by = does.strong.get(id); return line('Gold notch', by === undefined ? 'a patch there works twice as well' : `your ${ITEMS[board.pieces[by]!.item].name} works twice as well there`, by === undefined ? 'waits' : ''); };
 /** What something is called once an element has come to it, on trial on the page for Radiance: "Radiant Echo Shell". */
 const TURNED: { readonly [E in Element]?: string } = { radiance: 'Radiant', fire: 'Burning', shadow: 'Shadowy', wind: 'Windy', lightning: 'Charged' };
 const elementsAt = (board: Board, id: number, does: Working): readonly Element[] => {
@@ -52,12 +57,12 @@ export function touchHere(board: Board, id: number, does: Working, brief = false
   if (points) return does.arrows.filter(a => a.from === id && a.state === 'on' && a.to !== null).sort((a, b) => +!!a.hurts - +!!b.hurts).map(a => { const to = itemAt(a.to!), slot = wornIn(to), much = slot && does.cores[slot]!.added.find(c => c.from === id)?.change?.quicker; return line(ITEMS[to].name, !a.hurts ? `${gifts && slot && gifts[slot]?.says}, +${pct(much || 0)}` : slot ? `${pct(points.gear)} slower` : `works only ${pct(points.patch)}`, a.hurts ? 'costs' : ''); }).join('') || null;
   const touched = [...new Set(does.arrows.filter(a => a.from === id && a.state === 'on' && a.to !== null).map(a => a.to!))];
   if (gifts) {
-    const slots = new Map<keyof Gifts | null, ItemId>(touched.map(to => [TENDED[itemAt(to) as keyof typeof TENDED] ?? wornIn(itemAt(to)), itemAt(to)]));
-    return `${(Object.entries(gifts) as [keyof Gifts, NonNullable<(typeof gifts)[keyof Gifts]>][]).map(([slot, { says, costs }]) => { const on = slots.get(slot); return on ? line(ITEMS[on].name, told(says, weaponOn(board)), costs ? 'costs' : '') : brief ? '' : line(NAMES[slot]!, told(says, weaponOn(board)), 'waits'); }).join('')}${breaks(item, [...new Set(does.chains.filter(l => l.from === id).flatMap(l => l.next))].map(to => ITEMS[itemAt(to)].name))}${crits(item, [...new Set(does.chains.filter(l => l.from === id).flatMap(l => l.next))].map(to => ITEMS[itemAt(to)].name))}${item === 'hot_coal' && !brief ? line('Patches', 'those that touch it stop working', 'costs') : ''}`;
+    const at = new Map(touched.map(to => [itemAt(to), to])), slots = new Map<keyof Gifts | null, ItemId>(touched.map(to => [TENDED[itemAt(to) as keyof typeof TENDED] ?? wornIn(itemAt(to)), itemAt(to)]));
+    return `${(Object.entries(gifts) as [keyof Gifts, NonNullable<(typeof gifts)[keyof Gifts]>][]).map(([slot, { says, costs }]) => { const on = slots.get(slot); return on ? line(ITEMS[on].name, told(says, weaponOn(board)) + (costs ? '' : twice(does, id, at.get(on)!)), costs ? 'costs' : '') : brief ? '' : line(NAMES[slot]!, told(says, weaponOn(board)), 'waits'); }).join('')}${breaks(item, [...new Set(does.chains.filter(l => l.from === id).flatMap(l => l.next))].map(to => ITEMS[itemAt(to)].name))}${crits(item, [...new Set(does.chains.filter(l => l.from === id).flatMap(l => l.next))].map(to => ITEMS[itemAt(to)].name))}${item === 'hot_coal' && !brief ? line('Patches', 'those that touch it stop working', 'costs') : ''}`;
   }
   if (!CHAINED[item]) return ANYWHERE[item] ? touchLines(item) : null;
   const links = does.chains.filter(l => l.from === id), by = links.flatMap(l => (l.back ? [itemAt(does.cores[l.back]!.placed)] : [])), before = does.chains.filter(l => l.next.includes(id) && !(l.does && by.length)).map(l => ITEMS[l.item].name), sets = [...new Set(links.flatMap(l => l.next))].map(to => ITEMS[itemAt(to)].name);
-  const from = [...by.map(gear => `your ${startOf(gear)} (${ITEMS[gear].name})`), ...new Set(before)];
+  const from = [...by.map(gear => `your ${startOf(gear)} (${ITEMS[gear].name})${twice(does, id, board.pieces.findIndex(p => p.item === gear))}`), ...new Set(before)];
   return `<p class="touches-all">${CHAINED[item]}.</p>${from.length ? line('Set off by', listed(from)) : ''}${sets.length ? line('Sets off', listed([...new Set(sets)])) : ''}${addsHere(board, id, does)}`;
 }
 /** What patches give boots or a pendant to do for the next hits, which no number of that piece shows. */
@@ -71,5 +76,5 @@ export function touchingGear(board: Board, id: number, does: Working): string | 
   if (!slot) return null;
   const by = [...new Set(does.arrows.filter(a => a.to === id && a.state === 'on').map(a => a.from))].filter(from => !does.off.has(from));
   const rows = by.map(from => { const { item } = board.pieces[from]!, gift = GIFTS[item]?.[slot], quicker = POINTS[item] && does.cores[slot]!.added.find(a => a.from === from)?.change?.quicker; return quicker ? line(ITEMS[item].name, `${pct(Math.abs(quicker))} ${quicker > 0 ? 'faster' : 'slower'}`, quicker > 0 ? '' : 'costs') : gift ? line(ITEMS[item].name, told(gift.says, weaponOn(board)), gift.costs ? 'costs' : '') : CHAINED[item] && does.chains.some(l => l.from === from && l.back === slot) ? line(ITEMS[item].name, `set off by your ${startOf(board.pieces[id]!.item)}`) : ''; });
-  return [...new Set(rows)].join('');
+  return [...new Set(rows), notch(board, id, does)].join('');
 }
