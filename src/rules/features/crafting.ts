@@ -7,6 +7,7 @@ import { givesFor, isRecipeId, itemInfo, listItems, RECIPES, type Items, type Re
 import type { Land } from '../land';
 import { tileAt } from '../map';
 import { shinesOnHome } from '../spirit-lamp';
+import { isPatch } from '../patchwork';
 import { spotFor, type Spot } from '../spots';
 import { farToUse, thingInfo, type Thing } from '../things';
 import { arrivalOn } from '../waterfall';
@@ -17,6 +18,8 @@ import type { Feature } from './feature';
 import { hasOwnReached } from './guide-steps';
 import { madeFirst } from './levels';
 import { gardensOn, hidden, keepOut } from './gathering';
+import { NOT_CRAFTING } from './in-combat';
+import { canSew, inFight } from './patchwork';
 import { chestsBy, stockOf, takeWith } from './storage';
 
 /** What the workbench tells the browser: to open its screen, or how a craft went. made is null when it didn't work. */
@@ -108,6 +111,8 @@ function firstBench(adventure: Adventure, player: Player) {
 
 /** What can be made anywhere, straight from the bag: the workbench itself, in worlds where everyone knows it from the start. */
 export const byHand = (gear: boolean, recipe: RecipeId) => gear && recipe === 'workbench';
+/** Patches are sewn anywhere, by whoever has their Needle, because Tobias asked for that: trying one right when it is learned is the fun of it. Away from a workbench only with what people carry, and not in a fight. */
+export const sewnAnywhere = (gear: boolean, recipe: RecipeId, needle: boolean) => gear && needle && isPatch(RECIPES[recipe].makes);
 
 const benchesOf = (adventure: Adventure, player: Player) =>
   adventure.thingsOf('workbench').filter(t => farToUse(t, player) <= USE_REACH + USE_SLACK && adventure.land.reaches(player, t));
@@ -125,7 +130,10 @@ function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: nu
   // Everyone knows only the Golden Thread of their next level. The first stays learned, but another one would be wasted silk.
   if (recipe === 'golden_thread' && !adventure.recipesOf(player).includes(recipe)) return false;
   const hand = byHand(adventure.gear, recipe);
-  if (!hand && !atWorkbench(adventure, player)) { adventure.say(player, 'Walk back to a workbench to craft.'); return false; }
+  if (!hand && !atWorkbench(adventure, player)) {
+    if (!sewnAnywhere(adventure.gear, recipe, canSew(adventure, player))) { adventure.say(player, 'Walk back to a workbench to craft.'); return false; }
+    if (inFight(adventure, player)) { adventure.say(player, NOT_CRAFTING); return false; }
+  }
   const chests = [...new Set(hand ? [] : benchesOf(adventure, player).flatMap(bench => chestsBy(adventure.land, bench)))];
   if (!pay(adventure, player, recipe, count, chests)) return false;
   adventure.give(player, { [RECIPES[recipe].makes]: count * givesFor(recipe) });

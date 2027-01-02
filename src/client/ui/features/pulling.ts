@@ -1,10 +1,10 @@
-// Pulling a plant out of the ground: one press begins it, and a ring over the plant fills until it is out. Nobody has to hold the key, and holding it does the same. Any new step, dash or blow lets go.
+// Pulling a plant out of the ground: one press begins it, and a ring over the plant fills until it is out. Nobody has to hold the key, and holding it does the same.
+// Moving doesn't let go: E pressed once more does, or a tap on the ring, and a dash, a blow or a hit.
 // While the key or the button stays down, the next plant in reach follows by itself.
 import type { PullNews } from '../../../rules/features/pulling';
 import { USE_REACH } from '../../../rules/config';
 import { PULL } from '../../../rules/pulling';
 import { useWord } from '../../../rules/things';
-import type { Move } from '../../../rules/land';
 import { dashOf } from '../../dash';
 import { fightOf } from '../../fight';
 import { pullsOf, RISES_MS } from '../../pulls';
@@ -15,16 +15,17 @@ import './pulling.css';
 
 /** How long the ring stays full until the server says that it is out, in milliseconds. */
 const WAITS = 1500;
-/** Whoever still holds the direction they came from goes on pulling, up to this much of a turn: the cosine of 60 degrees. */
-const SAME = 0.5;
+/** E stops it only this long after it began, so that a double press doesn't. */
+const SURE = 300;
+/** When the word that it is out comes this late, people can walk anyway. */
+const LATE = 250;
 
 export const pulling: StartScreen = app => {
   const { game } = app, pulls = pullsOf(game), fight = fightOf(game), ring = document.createElement('div');
-  ring.id = 'pulling'; ring.hidden = true; ring.setAttribute('role', 'progressbar'); ring.setAttribute('aria-label', 'Pulling it out');
-  ring.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><circle class="done" cx="24" cy="24" r="20" pathLength="100"/></svg>';
+  ring.id = 'pulling'; ring.hidden = true;
+  ring.innerHTML = '<svg viewBox="0 0 48 48" role="progressbar" aria-label="Pulling it out"><circle cx="24" cy="24" r="20"/><circle class="done" cx="24" cy="24" r="20" pathLength="100"/><path d="m18 18 12 12m0-12L18 30"/></svg><button type="button" aria-label="Stop pulling" aria-keyshortcuts="E"><kbd aria-hidden="true">E</kbd>Stop</button>';
+  const bar = ring.querySelector('svg')!;
   document.getElementById('hud')!.append(ring);
-  /** Which way you walked as you began. undefined until the first step after that is asked for, and null once you stood still. */
-  let held: Move | null | undefined;
   /** Whether E or the button over a plant is down, and whether you are walking. */
   let down = false, walks = false;
   window.addEventListener('keydown', e => { if (e.code === 'KeyE' && !(e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable]'))) down = true; });
@@ -42,28 +43,30 @@ export const pulling: StartScreen = app => {
     if (plant) app.useThing(plant);
   };
   const stop = () => { if (!pulls.mine) return; pulls.letGo(game.you); pulls.asked++; app.ask('pulling', { stop: true }); };
+  /** You let go on purpose. Once it is as good as out, that comes too late. */
+  const quit = () => { const { mine } = pulls, ms = mine ? performance.now() - mine.since : 0; if (ms > SURE && ms < PULL.takes) stop(); };
+  ring.addEventListener('click', () => { ring.querySelector('button')!.blur(); quit(); });
   return {
     welcome() { pulls.welcome(); },
     news(news) { pulls.hear(news as PullNews); },
     uses(thing) {
       if (!pulls.takes(thing)) { stop(); return true; }
       if (pulls.mine?.thing === thing.id || fight.isDown) return false;
-      pulls.letGo(game.you); pulls.begin(game.you, thing.id); held = undefined; last = null;
+      pulls.letGo(game.you); pulls.begin(game.you, thing.id); last = null;
       return true;
     },
-    // So that E does nothing else meanwhile.
+    // So that E does nothing else meanwhile, and stops it.
     offer() {
       const { mine } = pulls, thing = mine && game.land.things.get(mine.thing);
-      return thing ? { ...useOf(thing), far: 0, at: { x: thing.x, y: 0, z: thing.z }, thing: thing.id, sign: ring, use() {} } : null;
+      return thing ? { ...useOf(thing), far: 0, at: { x: thing.x, y: 0, z: thing.z }, thing: thing.id, sign: ring, use: quit } : null;
     },
+    // People stay where they are until it is out, and a direction they hold by then counts at once. Only a dash still gets them away, the way they want to go.
     steer(move) {
+      const now = performance.now();
       walks = move !== null;
       if (!pulls.mine) return move;
-      if (held === undefined) held = move;
-      if (!move) { held = null; return null; }
-      if (held && move.dx * held.dx + move.dz * held.dz > SAME * Math.hypot(move.dx, move.dz) * Math.hypot(held.dx, held.dz)) return null;
-      stop();
-      return move;
+      if (dashOf(game).wanted(now)) { stop(); return move; }
+      return now - pulls.mine.since > PULL.takes + LATE ? move : null;
     },
     frame(now) {
       pulls.frame(now);
@@ -74,7 +77,7 @@ export const pulling: StartScreen = app => {
         else if (ms > PULL.takes + WAITS) stop();
         else {
           const done = Math.min(1, ms / PULL.takes);
-          ring.style.setProperty('--done', (100 * done).toFixed(1)); ring.setAttribute('aria-valuenow', `${Math.round(done * 100)}`);
+          ring.style.setProperty('--done', (100 * done).toFixed(1)); bar.setAttribute('aria-valuenow', `${Math.round(done * 100)}`);
           ring.hidden = false; app.pin(ring, { x: thing.x, y: heightAt(thing.x, thing.z) + 1.35, z: thing.z });
           return;
         }

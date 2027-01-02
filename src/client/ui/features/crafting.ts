@@ -18,6 +18,7 @@ import { canSew } from '../../sewing';
 import { soundFiles } from '../../sound-files';
 import { isPatch } from '../kinds';
 import { handOver } from './bag';
+import { held, patchCrafted } from './craft-card';
 import './bag.css';
 import './crafting.css';
 import type { StartScreen } from './screen';
@@ -256,6 +257,7 @@ export const crafting: StartScreen = app => {
     news(news) {
       const said = news as CraftingNews;
       if ('open' in said) { if (!handOver.atBench(said.open)) show(said.open); return; }
+      if (patchCrafted(said.made)) { if (said.made) { soundFiles.play('craft'); handOver.openBoard(); held.take(RECIPES[said.made].makes); } return; }
       if (handOver.crafted(said.made, said.count)) return;
       waiting = 0;
       if (!said.made) { draw(); return; }

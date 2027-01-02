@@ -112,6 +112,7 @@ import { View } from './view/view';
 import { DarkWatch } from './view/dark';
 import { finish } from './view/wear';
 import { windowed } from './ui/pane';
+import { pullsOf } from './pulls';
 
 const REFUSALS: Record<Refusal, string> = {
   far: 'That’s too far away. Walk closer.', taken: 'Something is already there.', water: 'You can’t put that there.',
@@ -591,6 +592,7 @@ const input = new Input({
   canvas,
   ground: (x, y) => view.ground(x, y),
   axes: () => view.axes,
+  waits: () => pullsOf(game).mine !== null,
   // Into the middle of a pond or a rock there is none, and then people stop at its edge.
   around(from, to) { const at = wayAround(game.land, from, to, 14); return at.short && at.left! > 1.2 ? null : at; },
   rides: () => steed.rides ? { x: steed.x, z: steed.z, stops: steed.speed ** 2 / (2 * RIDE.slows) } : null,
@@ -704,7 +706,7 @@ function picture() {
   colors?.frame(elapsed);
   if (game.me) game.me.picking = colors?.isOpen ?? false;
   game.advance(now, elapsed, () => {
-    const move = online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.still ? adventuring?.errand.active ? adventuring.errand.step() : speedCheck?.walks ?? input.direction(game.position) : null;
+    const move = online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.still ? adventuring?.errand.active ? pullsOf(game).mine ? null : adventuring.errand.step() : speedCheck?.walks ?? input.direction(game.position) : null;
     return adventuring ? adventuring.pace(move) : move;
   });
   speedCheck?.frame(now, online && loaded);

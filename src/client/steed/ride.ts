@@ -163,7 +163,7 @@ export class Steed {
     this.here = clamp(this.here + (on ? dt / RIDE.rises * 1.15 : -dt / RIDE.fades)); this.pop.go(1, dt);
     if (!this.here) return;
     if (on) {
-      const dx = at.x - this.x, dz = at.z - this.z, far = hypot(dx, dz), pace = far > 3 ? 0 : min(RIDE.fast * FASTEST, far / max(dt, 0.004)); this.x = at.x; this.z = at.z;
+      const dx = at.x - this.x, dz = at.z - this.z, far = hypot(dx, dz), pace = far > 3 ? 0 : min(RIDE.fast * FASTEST * 1.4 /* A friend who catches up is faster for a moment, and the hooves go along. */, far / max(dt, 0.004)); this.x = at.x; this.z = at.z;
       if (far > 5) { this.jump = null; this.high = 0; this.facing = at.facing; this.ground = footingAt(game.land.map, at.x, at.z); this.speed = 0; this.calls++; }
       this.speed += (pace - this.speed) * (1 - exp(-dt * 7));
       // News of where they face comes only a few times a second, so at a run it looks where it goes.

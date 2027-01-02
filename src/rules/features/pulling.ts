@@ -1,4 +1,4 @@
-// Pulling what grows out of the ground. One press of E begins it and it ends by itself. Whoever walks off, dashes, strikes or is hit lets go, and the plant stays as it was.
+// Pulling what grows out of the ground. One press of E begins it and it ends by itself. Whoever asks to stop, dashes, strikes, is hit or is moved away lets go, and the plant stays as it was. The browser keeps people where they are meanwhile, and lets them walk once it is out.
 // Only one person can pull a plant at a time. It is given by the feature it belongs to (`use`), once it is out.
 import type { Adventure, Note } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
@@ -46,7 +46,8 @@ function pull(adventure: Adventure, player: Player, mine: Pull) {
   if (isDown(adventure, player) || player.dash || adventure.land.nets.has(player) || freeAt(adventure, player) > mine.free) { letGo(adventure, player); return; }
   // A friend's sickle was quicker.
   if (!thing || useWord(thing) === null) { letGo(adventure, player); adventure.say(player, 'Someone else was quicker.'); return; }
-  if (now - mine.since > PULL.late) { mine.at ??= { x, z }; if (far(mine.at, player) > PULL.slips) { letGo(adventure, player); return; } }
+  // The time is over, so steps that are in already belong to what comes after.
+  if (now - mine.since > PULL.late && now - mine.since < PULL.takes) { mine.at ??= { x, z }; if (far(mine.at, player) > PULL.slips) { letGo(adventure, player); return; } }
   if (now - mine.since < PULL.takes) return;
   if (farToUse(thing, player) > USE_REACH + USE_SLACK || !adventure.land.reaches(player, thing)) { letGo(adventure, player); return; }
   pullsIn(adventure).delete(player);

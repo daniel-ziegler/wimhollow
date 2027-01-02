@@ -1,4 +1,6 @@
 // The builds that people can go after, on trial (rules/features/builds.ts): what this browser knows about them, which one you follow, and the goal that following it brings.
+import { sewnAnywhere } from '../rules/features/crafting';
+import { canSew } from './sewing';
 import { AREAS } from '../rules/areas-map';
 import { isAway, isRare, RARE_WOODS, rareTreesOf, treesOf, WOODS, type Wood } from '../rules/chopping';
 import { isOre, type Ore } from '../rules/mining';
@@ -57,6 +59,6 @@ export function buildGoals(game: Game): Goal[] {
     const needs = needsOf(piece), missing = needs.filter(([item, of]) => (game.bag[item] ?? 0) < of), first = missing[0];
     const text = first ? `${ITEMS[piece.patch].name}: find ${ITEMS[first[0]].name}` : `Craft your ${ITEMS[piece.patch].name}`;
     const bench = () => [...game.land.things.values()].filter(t => t.kind === 'workbench').map(t => ({ x: t.x, z: t.z, ...wide }));
-    return [{ text, done: false, id, chosen: true, crafts: [piece.patch], ...(first && { names: { [ITEMS[first[0]].name]: first[0] }, count: `${game.bag[first[0]] ?? 0}/${first[1]}` }), reached, places: () => (first ? placesFor(game, first[0]) : bench()) }];
+    return [{ text, done: false, id, chosen: true, crafts: [piece.patch], ...(first && { names: { [ITEMS[first[0]].name]: first[0] }, count: `${game.bag[first[0]] ?? 0}/${first[1]}` }), reached, places: () => (first ? placesFor(game, first[0]) : sewnAnywhere(game.gear, piece.patch, canSew(game)) ? [] : bench()) }];
   });
 }
