@@ -66,6 +66,7 @@ export const BLADE_WAYS: { readonly [W in WeaponName]?: readonly (BladeWay | nul
     sweeps([-60, 1.28], [-50, 1.17], [-40, 0.94], [-30, 0.58], [-20, 0.14], [-10, -0.31], [0, -0.75], [10, -1.14], [20, -1.46], [30, -1.69], [40, -1.84]),
     null,
     null,
+    null,
   ],
   silver_shield: [
     null,
