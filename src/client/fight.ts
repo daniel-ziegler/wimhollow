@@ -36,7 +36,7 @@ import type { BossKind } from '../rules/features/bosses';
 import { PLAYER_RADIUS, PULL, STEP_MS } from '../rules/config';
 import type { ItemId } from '../rules/items';
 import { bowPace, PACES } from '../rules/features/paces';
-import { bladeWay, DRAWN, passes, SPIN, turnsOf } from '../rules/features/twirl';
+import { cutsTo, DRAWN, passes, SPIN, turnsOf } from '../rules/features/twirl';
 import { roam } from '../rules/features/kinds/roomy';
 import { pushedBy, pushLeft, shorter, type Push } from '../rules/features/kinds/shared-push';
 import { alongThrow, endOf } from '../rules/features/kinds/thrown';
@@ -750,7 +750,7 @@ export class Fight {
 
   /** One picture of a spin. Your own blade cuts right as it comes past, and doesn't wait for the server's word. */
   private turn(who: number, swing: Swing, turns: number, now: number) {
-    const was = swing.way ?? DRAWN, is = Math.min(DRAWN + Math.PI * 2 * turns, bladeWay(now - swing.at, turns)), at = who === this.game.you ? this.game.position : this.game.people.get(who)?.shown, { reach = 0 } = moveIn(swing.weapon, swing.move);
+    const was = swing.way ?? DRAWN, is = cutsTo(now - swing.at, turns), at = who === this.game.you ? this.game.position : this.game.people.get(who)?.shown, { reach = 0 } = moveIn(swing.weapon, swing.move);
     swing.way = is;
     if (is === was || !at || this.down.has(who)) return;
     const nth = (way: number) => Math.floor((way - DRAWN) / (Math.PI * 2) + 1e-6);

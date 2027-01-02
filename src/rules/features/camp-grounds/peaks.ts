@@ -9,7 +9,7 @@ export const band: Camp = {
   gives: { blue_silk: 4 }, rare: true,
   build(s: OnStage) {
     s.put('drum', 7.6, -7.4, FRONT - 0.4); s.put('logseat', -5.4, -5.6, FRONT + 0.5); s.put('banner', -2.4, -11.4); s.put('banner', 5, -11);
-    s.squad([['oompaw', 'veteran', 2, -7], ['oompaw', 'veteran', -1.6, -6.4]], { near: 6 });
+    s.squad([['oompaw', 'veteran', 2, -5.4], ['oompaw', 'veteran', -1.6, -5]], { near: 6 });
     s.put('drum', -8.4, 8.6, FRONT + 0.3); s.put('totem', 6.4, 7.6, FRONT);
     s.squad([['oompaw', 'elite', -3, 7.4], ['oompaw', 'veteran', -6, 5.4], ['oompaw', 'veteran', 0.4, 5.6]], { near: 6 });
     s.says = 'They are practising. Beat the first two before the whole band joins in.';
