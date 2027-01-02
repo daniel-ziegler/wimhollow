@@ -79,7 +79,6 @@ const ICONS = {
   dawnsilver: ore('#d9e3ee', '#ffffff'),
   rose_quartz: ore('#f28db3', '#ffe3ea'),
   nightglass: ore('#3a4170', '#b4c2e2'),
-  cache: icon('M0 -10L3 -3L10 0L3 3L0 10L-3 3L-10 0L-3 -3Z', ['M0 -10L3 -3L10 0L3 3L0 10L-3 3L-10 0L-3 -3Z', '#a5a4f2', 1.4]),
   spent: icon(`${dot(0, 0, 8)}${LEFT}`, [dot(0, 0, 7), '#6f6a7a', 1], [LEFT, '#a59aa0', 1.2], ['M-3.6 0.2L-1 3L4 -3.2', null, 2.6]),
   waystone: { ...icon(`${HORNS_OF}${GEM_BIG}`, [HORNS_OF, '#fff3c0', 1.2], [GEM_BIG, '#3fa9ff', 1.2], [FACET_BIG, '#e4f6ff']), glow: '#7fd4ff' },
   // Not bought yet.

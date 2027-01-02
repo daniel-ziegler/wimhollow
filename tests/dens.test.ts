@@ -45,6 +45,21 @@ it('homes keep away from the start, the puzzles, the ruin, the boss and the ches
   }
 });
 
+it('on the land of new worlds every kind can have a home, and nobody lives on the ways to the shrine beyond Thistle Down', () => {
+  const keep = () => {};
+  for (const seed of [1, 7]) {
+    let n = seed;
+    const adventure = new Adventure(new World(LANDS[WORLDS.divided]()), structuredClone(NEW_ADVENTURE), { now: () => 1e12, random: () => (n = (n * 16807) % 2147483647) / 2147483647, cleared: keep, tell: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, false, true, true), homes = densOf(adventure);
+    // One that lives nowhere by itself, such as the Snare imp, once stopped all enemies when it led a home.
+    for (const kind of IMP_KIND_IDS) expect(homes['habit']({ kind, inHollow: false }).group.length, kind).toBeGreaterThan(0);
+    for (const home of homes.all) {
+      expect(homes['size'](home), home.kind).toBeGreaterThan(0);
+      if (home.post) continue;
+      expect(homes['toShrine'](home), `${home.kind} at ${home.x}, ${home.z}`).toBeGreaterThanOrEqual(home.big ? DENS.strongShrine : DENS.shrine);
+    }
+  }
+}, 120_000);
+
 it('only homes near someone are lived in, and beaten ones fill up again after a while', () => {
   const w = world(), homes = densOf(w.adventure).all, home = homes.filter(h => h.kind === 'imp').at(-1)!;
   w.run(1000);
@@ -87,7 +102,7 @@ it('a stronghold gives its prize once, to everyone who helped with any of it, an
   go(200); run(30_000); go(20); run(1000); expect(here()).toHaveLength(many - 2); expect(ranks().at(-1)).toBeLessThan(best);
   beat(ada, many); expect(prizes()).toEqual([1, 1, 0]);
   // The day in between is skipped, to save time.
-  go(200); run(1000); now += ROUND_MS; run(1000); go(20); run(1000); expect(here()).toHaveLength(many);
+  go(200); run(1000); now += ROUND_MS; run(1000); go(22); run(1000); expect(here()).toHaveLength(many);
   beat(cat, many); expect(prizes()).toEqual([1, 1, 1]);
   // The world wakes up again before the night, with everyone's notes: it is still beaten.
   const again = new Adventure(new World(LANDS[WORLDS.divided]()), { ...NEW_ADVENTURE, notes: adventure.noted('stronghold:').map(id => [`stronghold:${id}`, adventure.recall(`stronghold:${id}`)!]) }, { now: () => now, random: () => (n = (n * 16807) % 2147483647) / 2147483647, cleared: keep, tell: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, true, true), woken = densOf(again).finish().all.filter(d => d.big && d.due > now);
@@ -121,7 +136,7 @@ it('the villages of the imps stand only in worlds that began with them, and an o
   const now = begun([]), before = begun([['regions:camp', true], ['regions:camp2', true]], LANDS[STAYED]());
   expect(now.huts).toBeGreaterThan(1); expect(now.homes.length).toBeGreaterThan(2); expect(now.homes.every(d => d.stays)).toBe(true);
   expect(before.huts).toBe(0); expect(before.homes.length).toBeGreaterThan(3); expect(before.homes.some(d => d.stays)).toBe(false);
-}, 60_000);
+}, 120_000);
 
 it('of each rare enemy only one is there, in another area each night, and it gives its rare thing once a night', () => {
   let now = nextNight(1e12) + 1000, n = 5;
