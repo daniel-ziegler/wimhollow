@@ -13,15 +13,21 @@ const GATE = { near: 5, away: 10, few: 4, every: 600 } as const;
 /** The door at the start, and the gate before the boss, which has a light for each group that has to fall for it. leads: what waits behind it. */
 function doors(s: Stage, inner: number, keepers: readonly Keeper[], leads: string) {
   for (const u of [-41.4, inner]) for (const r of [-3.5, 3.5]) s.put('stormpillar', r, u, FRONT);
-  const door = s.gate([-2.2, -42], [2.2, -42], 'stormdoor', 'stormdooropen'), gate = s.gate([-2.2, inner], [2.2, inner], 'stormdoor', 'stormdooropen'), at = s.at(0, inner);
-  const squads = keepers.map(([, squad]) => squad), said = new Set<number>();
+  const door = s.gate([-2.2, -42], [2.2, -42], 'stormdoor', 'stormdooropen'), gate = s.gate([-2.2, inner], [2.2, inner], 'stormdoor', 'stormdooropen'), at = s.at(0, inner), before = s.at(0, -42);
+  const squads = keepers.map(([, squad]) => squad), said = new Set<number>(), hums = new Set<number>();
   let up = squads.filter(q => q.left).length, next = 0, told = '';
   s.leads = `The gate at the top is open: ${leads}`;
   if (lateOpen(s.adventure)) door.fall();
   if (s.done || (squads[0]?.foes.length === 0 && !up)) gate.fall();
-  if (!door.open) s.says = 'The door hums like the great storm on the mountain. As long as that storm goes on, nobody gets in.';
   s.each(() => {
     if (!door.open && lateOpen(s.adventure)) { door.fall(); s.says = 'The storm is over, and the door is open.'; }
+    // To everyone who stands before it, because outside the camp nobody reads what the camp says.
+    if (!door.open) for (const p of s.adventure.players.values()) {
+      const off = far(p, before);
+      if (off > GATE.away) hums.delete(p.id);
+      if (off > GATE.near || hums.has(p.id)) continue;
+      hums.add(p.id); s.adventure.say(p, 'The door hums like the great storm on the mountain. As long as that storm goes on, nobody gets in.');
+    }
     if (!gate.open) for (const [slab, squad] of keepers) { const post = gate.posts[slab]!, worn = squad.left ? LIGHT.lit : LIGHT.out; if (post.state.worn !== worn) s.adventure.change(post, { worn }); }
     const left = keepers.filter(([, squad]) => squad.left), many = left.reduce((n, [, squad]) => n + squad.left, 0), were = up;
     up = left.length;
@@ -94,7 +100,7 @@ export const larder: Camp = {
     const hollows: readonly { look: HoardLook; at: readonly [number, number]; who: readonly Who[]; more: readonly For[] }[] = [
       { look: 'hoardgold', at: [5.4, -26.4], who: [['whirl', 'elite', 0, -29], ['bellstilt', 'veteran', -4, -27.4], ['whirl', 'veteran', 3.4, -31]], more: [[4, ['whirl', 'veteran', 1, -25.4]]] },
       { look: 'hoardgreen', at: [-22.6, -8.6], who: [['prismhorn', 'elite', -19, -13], ['bellstilt', 'veteran', -20.6, -9.4]], more: [[3, ['drizzlepot', 'elite', -23, -12]], [4, ['whirl', 'veteran', -16.4, -10.6]]] },
-      { look: 'hoardred', at: [23, 5], who: [['huffball', 'elite', 20, 1]], more: [[3, ['whirl', 'elite', 17, 2.6]], [4, ['bellstilt', 'elite', 23.6, -1.4]]] },
+      { look: 'hoardred', at: [23, 5], who: [['huffball', 'elite', 20, 1]], more: [[3, ['whirl', 'elite', 17, 2.6]], [4, ['bellstilt', 'veteran', 23.6, -1.4]]] },
     ];
     const squads = hollows.map(({ look, at, who, more }) => {
       const heap = s.put(look, ...at), squad = s.squad(crowd(s, who, more), { near: 6.5 });

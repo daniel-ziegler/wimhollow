@@ -92,7 +92,7 @@ export const SIGNS = {
   thistlurk: { longer: 1.25 },
   /** The third slam of the Totterstack is a sweep all around it, so far next to a slam, after this long. */
   totter: { far: 1, wind: 800 },
-  /** Each time the Whirligill hits somebody it gets faster and wider by this part, `most` times, spins on for `longer`, and goes for the next one. */
+  /** Each time the Whirligill hits somebody it gets faster and wider by this part, `most` times, spins on for `longer`, and goes for the next one. With the last of those hits it is out of breath. Without that end it found somebody to hit for as long as a group stood there, and took 7 of 10 hearts that four people lost in the Pandragon's Pantry. */
   whirl: { faster: 0.14, wider: 0.12, most: 4, longer: 900, hop: 380 },
   /** The Woolgather leaps at everyone within `far`, one after the other. */
   fleecer: { far: 8 },

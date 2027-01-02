@@ -1,4 +1,4 @@
-// The camps that are too hard for one or two people, when only so many are in the world, and one that was for three and four. Everything that a camp does stays: its rule, its leader and whatever it is about.
+// The camps that are too hard for one or two people, when only so many are in the world, and a few that were for three or four. Everything that a camp does stays: its rule, its leader and whatever it is about.
 // Only how many come and how fast changes, and here are all of those numbers. On top of them comes what kinds/for-few.ts takes off each enemy.
 // Simulated players who play about as well as most people should win roughly half of these fights:
 // PLAY=1 PLACE=world SKILL=average PEOPLE=1,2 RUNS=12 ONLY=court npm run balance:crowds. Twelve fights swing by three or so.
@@ -16,9 +16,9 @@ export interface Few {
   readonly slower?: number;
 }
 export const FEW_PEOPLE: { readonly [I in GameIsle]?: { readonly 1?: Few; readonly 2?: Few; readonly 3?: Few; readonly 4?: Few; /** For three or more of whom nobody has a shield and nobody heals. Its Elites are as for two people then. */ readonly none?: Few } } = {
-  court: { 1: { part: 0.5, milder: true, apart: 4000 }, 2: { part: 0.5, milder: true, apart: 4000 } },
+  court: { 1: { part: 0.5, milder: true, apart: 4000 }, 2: { part: 0.5, milder: true, apart: 4000 }, 3: { part: 0.6, apart: 4000 } },
   puffball: { 1: { part: 0.5, milder: true, apart: 4000, slower: 1.5 }, 2: { part: 0.5, milder: true, apart: 4000, slower: 1.5 }, 3: { part: 1, apart: 4000, slower: 1.3 }, 4: { part: 1, apart: 4000, slower: 1.3 }, none: { part: 0.5, milder: true, apart: 4000, slower: 1.5 } },
-  town: { 1: { part: 0.5, milder: true, apart: 4000, slower: 1.5 }, 2: { part: 0.4, milder: true, apart: 4000, slower: 1.5 } },
+  town: { 1: { part: 0.5, milder: true, apart: 4000, slower: 1.5 }, 2: { part: 0.4, milder: true, apart: 4000, slower: 1.5 }, none: { part: 1 } },
   beds: { 1: { part: 0.5, slower: 1.5 }, 2: { part: 0.5, slower: 1.5 } },
   shields: { 1: { part: 0.3, milder: true, apart: 4000 }, 2: { part: 0.5, milder: true, apart: 4000 } },
   terraces: { 1: { part: 0.6, apart: 4000 } },

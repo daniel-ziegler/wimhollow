@@ -73,6 +73,8 @@ export class Stage {
   upOf(at: Spot) { return upOf(this.id, at); }
   /** Whether only one person is here. Then a small camp may go easier on them. */
   get alone() { return this.adventure.players.size < 2; }
+  /** The lab has its own groups, so nothing eases there for one without a tank or a healer. */
+  get fightersOnly(): boolean { return false; }
   /** Those who can fight. */
   get able(): Player[] { return this.here.filter(p => !isDown(this.adventure, p)); }
   nearest(to: Spot, within = Infinity): Player | null { return this.able.filter(p => far(p, to) < within).sort((a, b) => far(a, to) - far(b, to))[0] ?? null; }
