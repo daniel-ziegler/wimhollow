@@ -178,9 +178,9 @@ export class KnightshiftFigure extends BossFigure {
       else if (does === 'dashes') p = { ...p, ...coiled, high: -0.16, lean: 0.78, ahead: 0.3, look: 0, nod: -0.5, right: [-0.2, 0.3, -0.85], left: [0.2, 0.16, 0.3], blown: 1.9 };
       else if (does === 'looms') { const up = over(since, 0, 0.12), shakes = Math.sin(time * 46) * 0.014 * up; p = { ...p, ...coiled, high: 0.06 * up, lean: -0.12, ahead: -0.06, side: shakes, look: 0, nod: 0.1, twist: -0.7, hand: [-0.34, 0.86, 0.02], yaw: -1.5, pitch: 1, blown: 0.7 * (1 - up) + 0.3 }; loaded = up * (0.7 + 0.5 * Math.exp(-since * 9)); }
       else if (does === 'peers') {
-        // The sword sinks while his face comes closer and closer, to one side and to the other.
-        const near = over(since, 0.1, 0.5), tilts = Math.sin((since - 0.3) * 5.2) * near;
-        p = { ...p, ...both, high: -0.34 * near, lean: 0.62 * near, ahead: 0.3 * near, side: 0.07 * tilts, bank: 0.1 * tilts, twist: -0.25 * near, look: 0.22 * tilts, nod: -0.34 * near, hand: [mix(-0.34, -0.5, near), mix(0.86, 0.1, near), mix(0.02, -0.02, near)], yaw: -1.5, pitch: mix(1, 0.1, near), right: [-0.3, 0, -0.34], left: [0.28, 0, 0.3], blown: 0.25, both: 1 - near, lamp: [0.42, -0.06, 0.1] }; loaded = 0.5 * (1 - near);
+        // The sword sinks while he bends down over them, one foot in front, to one side and to the other. Then he comes closer still, until they are nose to nose.
+        const near = over(since, 0.08, 0.5), nose = over(since, 1.05, 1.25), tilts = Math.sin((since - 0.3) * 5.2) * near * (1 - nose);
+        p = { ...p, ...both, high: -0.5 * near - 0.06 * nose, lean: 0.95 * near + 0.14 * nose, ahead: 0.3 * near + 0.1 * nose, side: 0.09 * tilts, bank: 0.13 * tilts, twist: -0.25 * near * (1 - nose), look: 0.24 * tilts, nod: -0.62 * near - 0.1 * nose, hand: [mix(-0.34, -0.55, near), mix(0.86, 0.1, near), mix(0.02, -0.2, near)], yaw: -1.5, pitch: mix(1, 0.1, near), right: [-0.3, 0, -0.5], left: [0.28, 0, 0.42], blown: 0.25, both: 1 - near, lamp: [0.46, -0.06, -0.06] }; loaded = 0.5 * (1 - near);
       }
       // Off he goes, with a hand that waves them away behind him.
       else if (does === 'strides') { const waves = over(since, 0.15, 0.4) * (1 - over(since, 1.1, 1.4)); p = { ...p, ...free, nod: 0.16, look: 0.14 * Math.sin(since * 7) * waves, hand: [mix(-0.4, -0.72, waves) + 0.1 * Math.sin(since * 15) * waves, mix(-0.14, 0.5, waves), 0.05] }; }
