@@ -49,7 +49,7 @@ import { pickGoals, picksNow } from './patch-picks';
 import { wayOffBeach } from './beach-gate';
 import { remembersSoon, waitsToRemember } from './memory';
 import { LIGHT_AT, REMEMBERS_AT } from './market-place';
-import { goesBack, hasMoonPiece, moonDoor, toMarket } from './market';
+import { goesBack, hasMoonPiece, isMarketEarly, moonDoor, toMarket } from './market';
 import { mendStageOf } from './mending';
 import { traderIn } from './trader';
 import { towerOf, towerStageOf } from './tower';
@@ -727,14 +727,14 @@ function traderGoal(game: Game, told: GoalsNews): Goal[] {
 /** From the open moon door until you have the light from the temple, and Wim leads you up to it. Where the Mender has the light, until Wim has found her statue. */
 function exploreGoal(game: Game): Goal[] {
   const mist = mistOf(game);
-  if (!game.gear || !mist.waits || !hasMoonPiece(game) || moonDoor(game)?.state.open !== true) return [];
+  if (!game.gear || !mist.waits || !hasMoonPiece(game) || isMarketEarly(game) || moonDoor(game)?.state.open !== true) return [];
   if (hasMender(game.land.map)) return menderOf(game).stage ? [] : [{ text: 'Explore the market', done: false, id: 'explore', story: true, reached: () => menderOf(game).stage !== null, places: () => [], hover: () => (seeksStatue(game) ? statueIn(game) : null) }];
   return [{ text: 'Explore the market', done: false, id: 'explore', story: true, reached: () => mist.carries || mist.clearedAt !== null, places: () => [], hover: () => LIGHT_AT }];
 }
 /** From her statue to the Mender, and then what she asks for. The story only waits for it while people need her light: for everyone else she is somebody to visit, and Wim doesn't lead there. */
 function menderGoal(game: Game): Goal[] {
   const { stage } = menderOf(game), at = menderIn(game), story = mistOf(game).waits;
-  if (!at || (stage !== 'sent' && stage !== 'asked')) return [];
+  if (!at || isMarketEarly(game) || (stage !== 'sent' && stage !== 'asked')) return [];
   const places = () => [{ x: at.x, z: at.z, wide: 4, deep: 2.4, tall: 2.3, count: 7, front: 2 }];
   if (stage === 'sent') return [{ text: 'Find the one who hums, in the far south', done: false, id: 'mender', quest: story, ...(story && { story }), reached: () => menderOf(game).stage !== 'sent', about: 'now.mender', leads: menderOf(game).hears ? 'mender.hears' : 'mender.goes', places }];
   const { have, of } = favorOf(game), all = have >= of;

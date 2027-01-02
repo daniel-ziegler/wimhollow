@@ -25,11 +25,11 @@ export const market: StartScreen = app => {
   return {
     welcome() { hearMarket(game, null); hearMemory(game, false); line = null; card = null; },
     news(news) {
-      const { stage, now, remembers } = news as MarketNews;
+      const { stage, now, remembers, early } = news as MarketNews;
       hearMemory(game, remembers === true);
       if (now) { card = stage === 'go' ? 'waits' : null; line = stage === 'go' ? 'market.piece' : 'market.ruins'; at = performance.now() + (stage === 'go' ? AFTER_GIFT : AFTER_ARRIVING); }
       // Wim only sets off once it has said where to.
-      if (!now || stage !== 'go') hearMarket(game, stage);
+      if (!now || stage !== 'go') hearMarket(game, stage, early);
     },
     still: () => memory.runs,
     frame(now, elapsedMs) {

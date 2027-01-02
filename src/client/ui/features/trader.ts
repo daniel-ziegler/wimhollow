@@ -8,7 +8,7 @@ import { isLarger, LESSON_IDS, LESSONS, PACK_PRICES, priceOf, WARES, type Lesson
 import { fightOf } from '../../fight';
 import { STALL, STALL_IDS, type StallPatch } from '../../../rules/builds';
 import { buildsNow } from '../../builds';
-import { hasMoonPiece, moonDoor } from '../../market';
+import { hasMoonPiece, isMarketEarly, moonDoor } from '../../market';
 import { hands } from '../../hands';
 import { HOME } from '../../home';
 import { traderIn } from '../../trader';
@@ -112,7 +112,7 @@ export const trader: StartScreen = app => {
   const goOn = () => { if (line < lines.length - 1) say(line + 1); else show(); };
   /** You are done with its wares. */
   function leave() {
-    const gift = open && moonDoor(game) !== null && !hasMoonPiece(game) && gives === null && !fight.isDown;
+    const gift = open && moonDoor(game) !== null && !hasMoonPiece(game) && !isMarketEarly(game) && gives === null && !fight.isDown;
     close();
     if (gift) { gives = performance.now() + PAUSE_MS; given = false; bubble.innerHTML = `<h3>Ondalo</h3><p>${GIFT}</p>`; }
   }
