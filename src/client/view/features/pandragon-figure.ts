@@ -159,12 +159,12 @@ export class PandragonFigure extends BossFigure {
     const high = group.position.y + whole.position.y, flying = this.high > 0.02 || this.stage === 3 && act !== 'rears' && act !== 'rise' || act === 'rolls' || act === 'flops' && high > 0.3;
     // Its paws.
     const spots = [0, 1, 2, 3].map(i => [now[PAWS + i * 4]!, now[PAWS + i * 4 + 2]!] as const), stands = [0, 1, 2, 3].map(i => !flying && whole.position.y < 0.25 && now[PAWS + i * 4 + 1]! < 1.05);
-    for (const i of [0, 1]) { const y = now[PAWS + i * 4 + 1]! + whole.position.y, fast = seconds > 0 ? (this.heldUp[i]! - y) / seconds : 0; if (stands[i] && y < 1.1 && fast > 3) this.press.speed += Math.min(2.2, fast * 0.16); this.heldUp[i] = y; }
+    for (const i of [0, 1]) { const y = now[PAWS + i * 4 + 1]! + whole.position.y, fast = seconds > 0 ? (this.heldUp[i]! - y) / seconds : 0; if (stands[i] && y < 1.1 && fast > 3) this.press.speed += Math.min(6, fast * 0.4); this.heldUp[i] = y; }
     if (act === 'home' || act === 'beaten') stands.fill(false);
     this.steps.to(at, spots, stands, seconds).forEach(([x, z, up], i) => { const p = PAWS + i * 4; now[p] = x; now[p + 2] = z; now[p + 1]! += up; now[p + 3]! += 0.45 * up; });
     if (this.steps.landed) this.press.speed += 0.16 * this.steps.landed * this.going;
     // It comes down from a leap with all its weight.
-    if (this.air && !flying) this.press.speed += Math.min(5, this.fell * 0.5); this.air = flying && this.high > 0.02; if (this.air) this.fell = 9;
+    if (this.air && !flying) this.press.speed += Math.min(7, this.fell * 0.75); this.air = flying && this.high > 0.02; if (this.air) this.fell = 9;
     const give = this.press.to(0, seconds), [fl, fr, bl, br] = this.steps.up as [number, number, number, number], side = this.sway.to(0.2 * (fl - fr) + 0.16 * (bl - br), seconds), front = this.rises[0]!.to(0.2 * Math.max(fl, fr), seconds), rear = this.rises[1]!.to(0.16 * Math.max(bl, br), seconds);
     // Its back goes up over the leg that steps and its weight goes to the other side. Curled up it is one piece.
     const loose = this.loose = Math.max(0, Math.min(1, this.loose + seconds * (spins ? -10 : 5))), spine = this.back.to(now.slice(0, FRONT * 3), seconds), head = this.nods.to(now.slice(HEAD, HEAD + 6), seconds);
@@ -173,7 +173,7 @@ export class PandragonFigure extends BossFigure {
       for (let i = 0; i < FRONT + 3; i++) { const k = Math.min(1, i / 7), fades = i < FRONT ? 1 : 1 - (i - FRONT + 1) / 4; now[i * 3]! += side * fades * loose; now[i * 3 + 1]! += (front * (1 - k) + rear * k - give * (0.75 - 0.25 * k)) * fades * loose; }
     }
     // With each step its tail swings to the other side, the end of it most.
-    for (let i = FRONT; i < POINTS; i++) now[i * 3]! -= side * 2.4 * ((i - FRONT + 1) / (POINTS - FRONT)) ** 1.3 * loose;
+    for (let i = FRONT; i < POINTS; i++) now[i * 3]! -= side * 4.5 * ((i - FRONT + 1) / (POINTS - FRONT)) ** 1.3 * loose;
     now[PUFF]! += Math.max(-0.1, give * 0.4);
     now[HEAD + 3]! += give * 0.35; now[WING] = this.opensWings.to([now[WING]!], seconds)[0]!;
     this.trail.to(at, now, FRONT, POINTS, seconds, !spins && act !== 'home', whips ? 2.2 : act === 'rolls' ? 3 : 1);
@@ -215,7 +215,7 @@ export class PandragonFigure extends BossFigure {
       case 'bats': {
         to = [...POSES.prowls]; quick = 26; const { lands } = PANDA.bats;
         for (const n of [0, 1]) { const at = lands[n]!, i = n, s = n ? 1 : -1, up = over(age, at - 0.6, at - 0.16) * (1 - over(age, at - 0.1, at)), down = over(age, at - 0.12, at + 0.02) * (1 - over(age, at + 0.12, at + 0.4)); paw(i, s * (1.5 * up - 1.9 * down), 3.4 * up + 0.5 * down, 0.4 * up + 2.4 * down, -1.1 * up); lean(s * (0.5 * up - 0.5 * down), 0.5 * up - 0.5 * down, -0.4 * up + 0.7 * down); turn += s * (0.32 * up - 0.4 * down); }
-        const whip = lands[2]!, winds = over(age, whip - 0.75, whip - 0.2) * (1 - over(age, whip + 0.35, whip + 0.65)); tail = winds; turn += winds * lerp(0.7, -0.7, over(age, whip - 0.16, whip + 0.1)); nod(0, -winds * 0.5);
+        const whip = lands[2]!, winds = over(age, whip - 0.75, whip - 0.2) * (1 - over(age, whip + 0.2, whip + 0.65)); tail = winds; turn += winds * lerp(0.7, -0.7, over(age, whip - 0.16, whip + 0.1)); nod(0, -winds * 0.5);
         break;
       }
       case 'swipes': {
