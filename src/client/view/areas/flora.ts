@@ -1,4 +1,5 @@
 // What grows on the ground of each area, and how its grass and light differ from the rest of its biome. Only for looks, so it can be changed at any time.
+import { finished } from '../ahead';
 import * as THREE from 'three';
 import { AREAS, type AreaId } from '../../../rules/areas-map';
 import { chance, noise, type Wild } from '../../../rules/forest';
@@ -77,17 +78,20 @@ const GRASS: { readonly [A in AreaId]?: readonly number[] } = {
 };
 const TILES = 2; // for each point of the picture
 /** What the color of the grass is multiplied by everywhere. A half of what a point can hold is no change. */
-export function grassTints(wild: Wild, start: number, tiles: number, lighter: (x: number, z: number) => number = () => 1): THREE.DataTexture {
+export const grassTints = (...of: Parameters<typeof tintsSlowly>): THREE.DataTexture => finished(tintsSlowly(...of));
+/** The same in small parts, a few rows each. */
+export function* tintsSlowly(wild: Wild, start: number, tiles: number, lighter: (x: number, z: number) => number = () => 1): Generator<void, THREE.DataTexture> {
   const side = Math.ceil(tiles / TILES), data = new Uint8Array(side * side * 4).map((_, i) => (i % 4 === 3 ? 0 : 128)), light = (hex: number) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
   const by = AREAS.map(({ id, hollow }) => { const own = GRASS[id], usual = hollow ? STYLE.hollow.grass : STYLE.grass; return own && [0, 1, 2].map(i => own.reduce((sum, c, k) => sum + light(c)[i]! / light(usual[k]!)[i]!, 0) / own.length); });
   if (wild.area) for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
+    if (!i && j % 8 === 0) yield;
     const x = start + (i + 0.5) * TILES, z = start + (j + 0.5) * TILES, tint = by[wild.area(x, z)], light = lighter(x, z);
     if (!tint && light === 1) continue;
     const k = tint ? Math.min(1, wild.deep!(x, z) / 5) : 0;
     for (let c = 0; c < 3; c++) data[(j * side + i) * 4 + c] = Math.min(255, Math.round(128 * light * (1 + ((tint?.[c] ?? 1) - 1) * k)));
   }
   // The sand of the beaches, for `sandy` in paint.ts.
-  if (wild.coast) for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) data[(j * side + i) * 4 + 3] = Math.min(255, Math.max(0, (wild.coast.sand(start + (i + 0.5) * TILES, start + (j + 0.5) * TILES) + 4) * 32));
+  if (wild.coast) for (let j = 0; j < side; j++) { if (j % 8 === 0) yield; for (let i = 0; i < side; i++) data[(j * side + i) * 4 + 3] = Math.min(255, Math.max(0, (wild.coast.sand(start + (i + 0.5) * TILES, start + (j + 0.5) * TILES) + 4) * 32)); }
   const map = new THREE.DataTexture(data, side, side, THREE.RGBAFormat);
   map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
   return map;

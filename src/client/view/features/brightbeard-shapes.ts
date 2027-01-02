@@ -181,13 +181,19 @@ export const fallenShape = () => put(arrow(), [0, 2, 0], [Math.PI / 2, 0, 0]);
 /** One of his spears that flies over the ground, along +z. */
 export const thrownShape = () => put(raySpear(), [0, 0, 0], [Math.PI / 2, 0, 0]);
 
-const make = () => {
-  const heads = [1, 2, 3].map(head);
-  return {
-    face: heads[0]!.skin, hair: heads.map(h => h.hair), chest: join([...chest(false), strap()]), chestLight: join([...chest(true), bare(blob([0, 0.36, 0.12], [0.28, 0.2, 0.17], RAY2))]), cracks: cracks(), girdle: girdle(), kilt: kilt(), tail: tail(), plates: [-1, 1].map(plate),
+const PARTS = {
+  heads: () => [1, 2, 3].map(head),
+  body: () => ({ chest: join([...chest(false), strap()]), chestLight: join([...chest(true), bare(blob([0, 0.36, 0.12], [0.28, 0.2, 0.17], RAY2))]), cracks: cracks(), girdle: girdle(), kilt: kilt(), tail: tail(), plates: [-1, 1].map(plate) }),
+  limbs: () => ({
     finger: [finger(false), finger(true)] as const, fists: [-1, 1].map(q => [fist(q, false), fist(q, true)] as const), upper: [upper(false), upper(true)], fore: [fore(false), fore(true)], thigh: [thigh(false), thigh(true)], shin: [shin(false), shin(true)], foot: [foot(false), foot(true)],
-    hammer: greatHammer(HAMMER), sword: raySword(2.5), spear: raySpear(), bow: put(rayBow(), [0, 0, 0], [0, -Math.PI / 2, 0]), shield: rayShield(), string: string(), arrow: arrow(),
-  };
+  }),
+  weapons: () => ({ hammer: greatHammer(HAMMER), sword: raySword(2.5), spear: raySpear(), bow: put(rayBow(), [0, 0, 0], [0, -Math.PI / 2, 0]), shield: rayShield(), string: string(), arrow: arrow() }),
 };
+type Parts = { [K in keyof typeof PARTS]: ReturnType<(typeof PARTS)[K]> };
+const parts: Partial<Parts> = {};
+const partOf = <K extends keyof Parts>(key: K): Parts[K] => (parts[key] ??= PARTS[key]() as Parts[K])!;
+/** Each makes a part of him ahead. */
+export const HIS_PARTS = (Object.keys(PARTS) as (keyof Parts)[]).map(key => () => { partOf(key); });
+const make = () => { const heads = partOf('heads'); return { face: heads[0]!.skin, hair: heads.map(h => h.hair), ...partOf('body'), ...partOf('limbs'), ...partOf('weapons') }; };
 let made: ReturnType<typeof make> | null = null;
 export const shapesOfHim = () => made ??= make();

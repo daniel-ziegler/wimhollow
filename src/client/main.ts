@@ -59,7 +59,7 @@ import { RIDE, steed } from './steed/ride';
 import { solidRadius } from '../rules/things';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { isWaiting, standStill, whileWaiting } from './waiting';
-import { madeAhead, playedOn } from './land-ahead';
+import { madeAhead, playedOn, wasIn } from './land-ahead';
 import { Lab } from './ui/lab';
 import { Notes, type Around } from './ui/notes';
 import { device, SpeedPanel } from './ui/speed';
@@ -76,6 +76,14 @@ import { consent } from './consent';
 import { before, lap, nextPicture, startLap } from './laps';
 import { VERSION, fetchPage, leaveForUpdate, liftPicture, reloadAndReturn, reloadBehindPicture, wasUpdated, zoomBefore } from './still';
 import { pieceMs } from './calm';
+import { miningOf } from './mining/mining';
+import { Land } from '../rules/land';
+import { far } from '../rules/numbers';
+import type { ItemId } from '../rules/items';
+import { FENCINGS } from './fencing';
+import { ITEM_SHAPES, shapeOfItem } from './view/items';
+import { discEarly, isAncient } from './view/features/ancient';
+import { landingOn } from '../rules/waterfall';
 import { breath, Loading } from './ui/loading';
 import { showUpdate } from './ui/updated';
 import { world as opening } from './ui/start-button';
@@ -196,7 +204,7 @@ await stamps;
 if (game.intro) ringed.around = game.land.map.mantis ?? null;
 await loading.step('Growing the forest…', 0.55, 1.5);
 const lost = new Lost(canvas, alone);
-for (const _ of beforeForest(game.land.map)) await breath();
+for (let from = performance.now(), parts = beforeForest(game.land.map); !parts.next().done;) if (performance.now() - from > pieceMs()) { await breath(); from = performance.now(); }
 const view = await (async () => {
   try { return new View(canvas, document.getElementById('labels')!, game.land); } catch (error) {
     if (canDraw()) throw error;
@@ -284,17 +292,46 @@ await wake();
 await trees; view.forest?.standTrees();
 // What a forest without a worker still has to do itself.
 await wake();
-await loading.step('Lighting the fireflies…', 0.92, 2);
+await loading.step('Lighting the fireflies…', 0.9, 2);
 // Browsers build that beside the page, which has time for the bosses then.
 const lit = view.ready(10_000);
 await meanwhile(lit, drawsSimply() ? [] : spare);
 await lit;
 const simply = drawsSimply();
-if (!simply) await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 + 0.07 * done, 0.1), 15_000);
+if (!simply) await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.9 + 0.04 * done, 0.1), 15_000);
 if (!simply) await hover?.warm(adventuring!.creatures, 5_000);
 if (adventuring) adventuring.creatures.length = 0;
 if (view.forest) view.forest.hurried = true;
-view.blind = prepared = true;
+view.blind = true;
+/** Does all of it in short pieces, for as long as nobody is in the world yet. */
+const inPieces = async (work: Generator<unknown>, share?: number) => {
+  let from = performance.now();
+  for (;;) {
+    if (game.me) return;
+    try { if (work.next().done) return; } catch (error) { reportError(error); return; }
+    if (performance.now() - from < pieceMs()) continue;
+    if (share) await loading.step('Setting out the world…', share); else { await breath(); await calm(); }
+    from = performance.now();
+  }
+};
+/** What the world shows in its first moment, which used to be made after Start. */
+await inPieces((function* () { for (const job of simply ? [] : spare) { job(); yield; } })(), 0.96);
+if (begins && adventuring) await inPieces(view.things.readies(begins.things), 0.97);
+/** The land, the rocks and the first puzzle where new worlds begin. Somebody who was here before probably goes on elsewhere. */
+const startsHere = (share?: number) => inPieces((function* () {
+  const { map } = game.land, start = landingOn(map), things = begins?.things ?? [];
+  // As the new world will tell of it, or what grows here would have to make room once more.
+  if (begins) { const land = new Land(map, [], begins); for (const thing of things) land.putThing(thing); view.forest?.reset(land); yield; }
+  while (!view.settles()) yield;
+  if (!adventuring) return;
+  yield* miningOf(game).readies(things, start, 40);
+  const boards = new Set(things.filter(t => t.kind === 'garden').map(t => t.state.board));
+  for (const { garden } of FENCINGS) if (isAncient(garden) && boards.has(garden.id) && far(garden, start) < 80) yield* discEarly(garden);
+  for (const { state: { item } } of things) if (typeof item === 'string' && item in ITEM_SHAPES) { shapeOfItem(item as ItemId); yield; }
+})(), share);
+const isNewHere = !alone && !wasIn(world);
+if (isNewHere) await startsHere(0.99);
+prepared = true;
 
 document.body.classList.toggle('testing-one', APART);
 if (comes) { hud.show(true); void comes.then(who => { loading.say('Walking in…'); connectTogether(who.name); }); }
@@ -317,7 +354,7 @@ else if (alone) {
 } else if (KEEPS) {
   const zoom = zoomBefore();
   if (zoom) view.zoomTo(zoom);
-  if (FRONT) loading.rest();
+  if (FRONT) { loading.rest(); if (!isNewHere) void startsHere(); }
   void Promise.resolve(chosen).then(world => { if (typeof world === 'object' && world) visit(world); else if (FRIENDS === null) openSolo(world ?? ''); });
 } else {
   const zoom = zoomBefore();

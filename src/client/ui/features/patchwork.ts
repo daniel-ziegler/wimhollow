@@ -9,7 +9,7 @@ import { isFor, regeared, type Layouts } from '../../../rules/refit';
 import { energyIn, ITEMS, listItems, wearOf, type ItemId } from '../../../rules/items';
 import { elementOf, cellsOf, coveredBy, drawOf, edgeOf, FIELD, fits, inField, isDry, isPatch, keyOf, mostOf, MOST_POCKETS, NEW_BOARD, pack, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, squaresOf, TAG_IDS, unpack, WAYS, withAllPockets, within, work, wornIn, wornOn, lightOf, zoneOf, type Area, type Board, type Cell, type Element as Kind, type Placed, type Shown, type Spot, type Working } from '../../../rules/patchwork';
 import { percent } from '../stats';
-import { attachedOn, onceEach, chainOn, changes, rowsOf, shinesOn, levelsOf, shoneOn, stoppedBy, sumOf, whyNot, numbersTable, type Attached, drawsOn } from '../board-text';
+import { attachedOn, onceEach, chainOn, changes, rowsOf, shinesOn, levelsOf, shoneOn, stoppedBy, sumOf, whyNot, numbersTable, type Attached, drawsOn, dudLines, dudsOn, type Dud } from '../board-text';
 import { clothUrl, pictureUrl } from '../pictures';
 import { colorOfKind, nameOfKind, whereIn } from '../kind-text';
 
@@ -120,8 +120,8 @@ function arrow({ x, y, way, state, element, back, from, to }: Pick<Shown, 'x' | 
     const [bx, by] = WAYS[way]!, fill = state === 'on' ? BACK[back] : '#a9a493';
     return `<g transform="translate(${(x + 0.5 + bx * 0.45) * Q + bx * into} ${(y + 0.5 + by * 0.45) * Q + by * into}) rotate(${way * 90})${small}" ${from === undefined ? '' : `data-arrow="${from}" data-to="${to ?? ''}" data-back`} class="arrow ${state}"><path d="${back === 'pays' ? 'M-8 -13 L12 0 L-8 13 Z' : 'M9 -11 L-8 0 L9 11 Z'}" fill="${fill}" stroke="${LINE}" stroke-width="2.6" stroke-linejoin="round"/></g>`;
   }
-  const [dx, dy] = WAYS[way]!, cx = (x + 0.5 + dx * 0.44) * Q + dx * into, cy = (y + 0.5 + dy * 0.44) * Q + dy * into, fill = state === 'on' ? (element ? ELEMENT_COLORS[element] : '#ffc93d') : state === 'full' ? '#d9604c' : '#a9a493';
-  return `<g transform="translate(${cx} ${cy}) rotate(${way * 90})${small}" ${from === undefined ? '' : `data-arrow="${from}" data-to="${to ?? ''}"`} class="arrow ${state}"><path d="M-7 -11 L10 0 L-7 11 Z" fill="${fill}" stroke="${LINE}" stroke-width="2.6" stroke-linejoin="round"/>${state === 'full' ? `<path d="M-15 -8 L-15 8" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` : ''}</g>`;
+  const [dx, dy] = WAYS[way]!, cx = (x + 0.5 + dx * 0.44) * Q + dx * into, cy = (y + 0.5 + dy * 0.44) * Q + dy * into, fill = state === 'on' ? (element ? ELEMENT_COLORS[element] : '#ffc93d') : '#a9a493';
+  return `<g transform="translate(${cx} ${cy}) rotate(${way * 90})${small}" ${from === undefined ? '' : `data-arrow="${from}" data-to="${to ?? ''}"`} class="arrow ${state}"><path d="M-7 -11 L10 0 L-7 11 Z" fill="${fill}" stroke="${LINE}" stroke-width="2.6" stroke-linejoin="round"/></g>`;
 }
 /** To the middle of the seam that an arrow crosses, with the piece it points at to the right. */
 const over = ({ x, y, way }: Pick<Shown, 'x' | 'y' | 'way'>) => { const [dx, dy] = WAYS[way]!; return `translate(${(x + 0.5 + dx * 0.5) * Q} ${(y + 0.5 + dy * 0.5) * Q}) rotate(${way * 90})`; };
@@ -171,6 +171,11 @@ function currents(pieces: readonly Placed[], does: Working): string {
 /** From an element patch into each thing that it changes: a strap in its color over the seam, which ends in an arrow. Where a chain goes on over the same seam, its own arrow is there already. */
 function connectors({ currents, arrows }: Working, pieces: readonly Placed[]): string {
   return currents.filter(c => !isWire(pieces[c.to]!.item) && !arrows.some(a => a.x === c.x && a.y === c.y && a.way === c.way)).map(c => `<g class="connector" data-connects="${c.by.join(' ')}" data-to="${c.to}" transform="${over(c)} scale(.82)">${connector(ELEMENT_COLORS[c.element])}</g>`).join('');
+}
+/** A connection that does nothing: a small cross where its arrow is. An element has no arrow of its own, so that gets a gray one here. */
+function crossed({ arrows }: Working, duds: readonly Dud[]): string {
+  const cross = 'M-6.5 -6.5L6.5 6.5M6.5 -6.5L-6.5 6.5';
+  return duds.map(d => { const has = arrows.some(a => a.x === d.x && a.y === d.y && a.way === d.way), [dx, dy] = WAYS[d.way]!, by = has ? 0.44 : 0.5; return `<g class="dud" data-dud="${d.from}" data-to="${d.to}">${has ? '' : `<g transform="${over(d)} scale(.82)">${connector('#a9a493')}</g>`}<g transform="translate(${(d.x + 0.5 + dx * by) * Q} ${(d.y + 0.5 + dy * by) * Q})"><path d="${cross}" stroke="${LINE}" stroke-width="8.5" stroke-linecap="round"/><path d="${cross}" stroke="${BACK.pays}" stroke-width="4.6" stroke-linecap="round"/></g></g>`; }).join('');
 }
 /** The lower right square of a piece, where its badge is. */
 const cornerOf = (cells: readonly Cell[]) => cells.reduce((a, c) => (c[1] > a[1] || (c[1] === a[1] && c[0] > a[0]) ? c : a));
@@ -387,6 +392,7 @@ export const patchwork: StartScreen = app => {
     if (!why && does.likes.has(id)) { if (!lines.length) lines.push(patchLines(item).replace(likeLine(item), '')); lines.push(likeHere(board, id, does)); }
     const shone = why ? null : shoneOn(board, id, does);
     if (shone) { if (!lines.length) lines.push(patchLines(item)); lines.push(`<p class="none">${shone}</p>`); }
+    if (!why && lines.length) lines.push(...dudLines(board, id, does).map(t => `<p class="none part">${t}</p>`));
     return lines.length || why ? `<div class="tip-text">${head}${why ? `<p class="none why">${why}</p>${patchLines(item)}` : lines.join('')}</div>` : null;
   };
   PICTURE.of = shapeOf;
@@ -813,11 +819,13 @@ export const patchwork: StartScreen = app => {
       joins.over,
       does_.arrows.filter(a => !isMet(a, does_.arrows)).map(a => arrow(a, (a.state === 'on' && joins.moves.get(edgeOf(a.x, a.y, a.way))) || 0)),
       shown.pieces.map((_, id) => pips(id)).join(''),
+      crossed(does_, dudsOn(shown, does_)),
       shown.pieces.map((p, id) => sunny(cellsOf(p), does_.likes.get(id)?.adds ? 1 : Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)),
       liking.stitches, liking.badges,
       [...does_.levels].map(([id, level]) => { const of = does_.currents.find(c => c.to === id)?.element; return of ? levelMark(cellsOf(shown.pieces[id]!), level, of, !!wornIn(shown.pieces[id]!.item), grips.map(c => handleOf(shown, c))) : ''; }),
       chainNumbers(shown.pieces, does_),
-      [...new Set([...does_.off.keys(), ...does_.crowded.keys()])].map(id => (isDry(does_, id) ? dry : stopped)(cellsOf(shown.pieces[id]!))).join(''),
+      // An element that lost one thing may still work on another. Only without any it is crossed out as a whole.
+      [...new Set([...does_.off.keys(), ...[...does_.crowded.keys()].filter(id => !does_.currents.some(c => c.by.includes(id)))])].map(id => (isDry(does_, id) ? dry : stopped)(cellsOf(shown.pieces[id]!))).join(''),
       latest && !shows ? `<g class="new-pocket"><path d="${around([latest], Q, 1, 14)}"/></g>` : '',
       lesson && !(moving && preview?.ok) ? powers([lesson.pendant, ...[lesson.patch ?? lesson.move].flatMap(to => (to ? [to.cells] : []))]) : '',
       // What is picked shows above everything that is sewn, and only the handles above that.
@@ -841,7 +849,8 @@ export const patchwork: StartScreen = app => {
     const inHand = preview?.placed && preview.ok ? shown.pieces.findIndex(p => p.item === preview.placed!.item && p.x === preview.placed!.x && p.y === preview.placed!.y) : h?.what === 'piece' && h.from >= 0 && !preview ? h.from : -1;
     if (h) pointed = inHand < 0 ? null : inHand;
     /** What letting go would do: what the patch does for the piece it gets to, and every number that changes. */
-    const comes = () => { const mine = all.filter(a => a.from === inHand), shines = inHand < 0 ? [] : shinesOn(shown, inHand, does_); const others = changes(before, after), more = touch ? others : []; if (shines.length) return [...shines, ...more].join('<br>'); if (mine.length && !wornIn(mine[0]!.patch) && !does_.off.size) return `${doesHere(mine).join('')}${triggers(mine, inHand, o => ITEMS[shown.pieces[o]!.item].name).join('')}${[drawsOn(shown, inHand, does_)].flatMap(t => (t ? [aside(t)] : [])).join('')}`; const why = inHand < 0 ? null : whyNot(shown, inHand, does_), lines = [...all.filter(a => a.from === inHand).map(a => `<b>${a.text}.</b>`), ...more]; const drawn = why || inHand < 0 ? null : drawsOn(shown, inHand, does_); if (drawn) lines.unshift(drawn); return why ? [why, ...lines].join('<br>') : lines.join('<br>') || (others.length ? '' : 'Nothing changes.'); };
+    const says = () => { const mine = all.filter(a => a.from === inHand), shines = inHand < 0 ? [] : shinesOn(shown, inHand, does_); const others = changes(before, after), more = touch ? others : []; if (shines.length) return [...shines, ...more].join('<br>'); if (mine.length && !wornIn(mine[0]!.patch) && !does_.off.size) return `${doesHere(mine).join('')}${triggers(mine, inHand, o => ITEMS[shown.pieces[o]!.item].name).join('')}${[drawsOn(shown, inHand, does_)].flatMap(t => (t ? [aside(t)] : [])).join('')}`; const why = inHand < 0 ? null : whyNot(shown, inHand, does_), lines = [...all.filter(a => a.from === inHand).map(a => `<b>${a.text}.</b>`), ...more]; const drawn = why || inHand < 0 ? null : drawsOn(shown, inHand, does_); if (drawn) lines.unshift(drawn); return why ? [why, ...lines].join('<br>') : lines.join('<br>') || (others.length ? '' : 'Nothing changes.'); };
+    const comes = () => { const is = says(), not = inHand < 0 ? [] : dudLines(shown, inHand, does_); return !not.length ? is : `${is}${is && !is.endsWith('</p>') ? '<br>' : ''}${not.join('<br>')}`; };
     // The one that was just put on comes first.
     const isNew = (p: Placed) => p.item === newest?.item && p.x === newest.x && p.y === newest.y, loose = shown.pieces.flatMap((p, id) => { const why = whyNot(shown, id, does_); return why ? [{ text: `<b>${ITEMS[p.item].name}</b><br>${why}`, is: isNew(p) }] : []; }).sort((a, b) => +b.is - +a.is).map(l => l.text);
     const line = fights ? NOT_NOW : sorry ? sorry

@@ -31,3 +31,17 @@
 /* Only on a page made with SHOW=hints. */
 #hint-places { position: absolute; z-index: 3; top: max(.7rem, env(safe-area-inset-top)); left: 50%; display: flex; gap: .4rem; transform: translateX(-50%); pointer-events: auto; }
 #hint-places button { min-height: 2.4rem; padding: 0 .8rem; font-size: .85rem; white-space: nowrap; }
+/* The question before a hint that starts the puzzle over. Low in the middle, where neither a garden nor the stones are. */
+#crow-asks { position: absolute; z-index: 3; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); box-sizing: border-box; width: max-content; max-width: min(27rem, calc(100vw - 1.6rem)); padding: .8rem 1rem 1rem; border: 3px solid #1d1830; border-radius: 1.3rem; background: #fbf3dc; color: #1d1830; text-align: center; pointer-events: auto; transform: translateX(-50%); animation: over-in .2s; }
+#crow-asks[hidden] { display: none; }
+#crow-asks h2 { margin: 0; font: 600 1.25rem/1.25 Fredoka, sans-serif; }
+#crow-asks p { display: flex; align-items: center; justify-content: center; gap: .35rem; min-height: 1.9rem; margin: .15rem 0 .55rem; color: #6b4c36; font-size: .95rem; font-weight: 600; }
+#crow-asks p img { width: 1.9rem; height: 1.9rem; object-fit: contain; }
+#crow-asks nav { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+#crow-asks button { display: flex; flex: 1 0 auto; align-items: center; justify-content: center; gap: .5rem; min-height: 2.9rem; margin: 0; padding: .3rem 1rem; border: 2.5px solid #1d1830; border-radius: 1rem; background: #fffaf0; color: inherit; font: 600 1.05rem/1.2 Fredoka, sans-serif; white-space: nowrap; cursor: pointer; }
+#crow-asks button.go { background: var(--button); }
+#crow-asks button:is(:hover, :focus-visible) { background: var(--button-top); }
+#crow-asks kbd { min-width: 1.4rem; padding: 0 .3rem; border: 2px solid #1d1830; border-radius: .45rem; background: #fbf3dc; font: inherit; font-size: .8rem; line-height: 1.25rem; }
+:where(.by-touch) { #crow-asks kbd { display: none; } }
+/* The stones' own two buttons are right there. */
+#hud:has(#crow-asks:not([hidden])) #cairn-buttons { opacity: 0; visibility: hidden; }

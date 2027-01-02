@@ -1,12 +1,13 @@
 // What the forest's paints look up for every tile of the land: paths, stones, the Hollow and the sea. Working it out asks the land's formulas some million times, which took seconds of the loading screen.
 // So the build does it ahead for the land everyone plays on (landAhead in vite.config.ts), and the page takes that file beside the land's own (client/land-ahead.ts). Without it everything is worked out here, with the same result.
 // The build runs this file without a browser, so what it imports may need neither a page nor its address.
+import { finished } from '../ahead';
 import { CHUNK, type Wild } from '../../../rules/forest';
 import { LANDS, type LandName } from '../../../rules/lands';
 import type { WorldMap } from '../../../rules/map';
 import { seaDots } from '../coast/line';
 import { endingAtRims } from '../coast/rims';
-import { ontoBridges } from './bridge-ways';
+import { ontoBridges, waysSlowly } from './bridge-ways';
 import { inItsArea } from './camp-ground';
 import { fromPath } from './earth';
 import { wholeHollow } from './hollow-whole';
@@ -19,7 +20,8 @@ type Moon = ReturnType<typeof moonsIn>[number];
 export interface LandMaps { /** One point for each tile: how much of the Hollow, of the stone path and of earth is there, and how far inside the land it is. */ readonly place: Uint8Array; /** See `seaDots`. */ readonly sea: Uint8Array | null; readonly moons: readonly Moon[] }
 
 /** The land as it is drawn. */
-export const drawnWild = (wild: Wild): Wild => inItsArea(wholeHollow(ontoBridges(endingAtRims(wild))));
+export const drawnWild = (wild: Wild): Wild => finished(drawnSlowly(wild));
+export function* drawnSlowly(wild: Wild): Generator<void, Wild> { const ends = endingAtRims(wild); return inItsArea(wholeHollow(ontoBridges(ends, yield* waysSlowly(ends)))); }
 /** How many chunks are grown before and after the land's first edges, and in all along each side. */
 export const sizeOf = (map: WorldMap, wild: Wild) => { const margin = wild.apron ? APRON : MARGIN; return { margin, along: map.size / CHUNK + margin + MARGIN }; };
 export const dirtAt = ({ earthen, path, shore }: Wild, x: number, z: number, far = shore) => fromPath((earthen ?? path)(x, z), far(x, z)) * 255;

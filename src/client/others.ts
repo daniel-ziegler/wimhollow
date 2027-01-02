@@ -25,6 +25,8 @@ export function settle(fights: boolean, passed: number) {
   calm = fights ? Math.max(0, calm - passed / FADES) : Math.min(1, calm + passed / FADES); mix();
 }
 
+/** Where Brightbeard fights, whose hair of light hides whoever stands behind him. */
+export const brightbeardAt: { at: { readonly x: number; readonly z: number } | null } = { at: null };
 /** Whether you are in a fight, and not a few seconds after one. */
 export const inFight = (): boolean => calm < 0.5;
 

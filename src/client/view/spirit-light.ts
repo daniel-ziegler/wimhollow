@@ -2,7 +2,7 @@
 // The light around him is the one of an empowered player (aura.ts), worked out in the same way from how far each point is from him, but for somebody large, and stronger in each stage.
 import * as THREE from 'three';
 import { heldOnly, uLow } from './flowing';
-import { custom, paintForParts, PERSON } from './ink';
+import { custom, MAN, paintForParts, PERSON } from './ink';
 import { drawsWithin } from './shaders';
 
 const uT = { value: 0 }, uLook = { value: new THREE.Vector3(0, 0, 1) }, /** How strongly what is still a man gleams. */ uHow = { value: 0.4 };
@@ -14,7 +14,7 @@ float puffs(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); retu
 /** Only how deep it is, so that of what is clear one sees the nearest side and not everything inside. */
 const DEPTH = custom(FLAT, 'void main() { o = vec4(0.); }', {}, { colorWrite: false, transparent: true, side: THREE.DoubleSide });
 /** Marks where his body is, so that the light around him stays behind it. */
-const MAN = 64, MARKS = custom(FLAT, 'void main() { o = vec4(0.); }', {}, { colorWrite: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, stencilWrite: true, stencilWriteMask: MAN, stencilRef: MAN, stencilZPass: THREE.ReplaceStencilOp });
+const MARKS = custom(FLAT, 'void main() { o = vec4(0.); }', {}, { colorWrite: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, stencilWrite: true, stencilWriteMask: MAN, stencilRef: MAN, stencilZPass: THREE.ReplaceStencilOp });
 /** For the picture of his outline alone, which nobody sees: on a layer of its own. */
 const LAYER = 5, OUTLINE = custom(VERTEX, 'in vec3 vAt; uniform float uLow; void main() { if (vAt.y < uLow) discard; o = vec4(1.); }', { uLow }, { side: THREE.DoubleSide });
 /** The colors of his hair where it is light: nearly white inside, warm at the edges, and always moving. */

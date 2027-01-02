@@ -8,7 +8,7 @@ import { itemInfo, type ItemId } from '../../rules/items';
 import { wrap } from '../../rules/features/imps';
 import type { BlowNews, BrokeNews, MiningNews, ShakenNews } from '../../rules/features/mining';
 import { wayAround } from '../../rules/features/way';
-import { ORES, bestPick, BLOW, breaks, DONE, FINDS, firstFor, isGood, isOre, judge, pickFor, PICKS, POWER, ROCK_REACH, sweetFor, timeFor, workOf, type Ore, type PickId, type Quality, type Rarity } from '../../rules/mining';
+import { ORES, bestPick, BLOW, breaks, DONE, FINDS, firstFor, isGood, isOre, judge, pickFor, PICKS, POWER, rowAfter, TIGHT, ROCK_REACH, sweetFor, timeFor, workOf, type Ore, type PickId, type Quality, type Rarity } from '../../rules/mining';
 import { RARITY_WORDS } from '../../rules/rare';
 import { clamp, out3, smooth } from '../../rules/numbers';
 import type { Thing } from '../../rules/things';
@@ -48,7 +48,7 @@ const FEEL = {
   /** From carrying the pickaxe to raised, for the first blow at a rock. */ raise: 165,
   /** On the way down. The point lands this long after people let go, when the pickaxe is up. */ fall: 78,
   /** How long it stays in the rock: after a blow at the wrong time, a good one, and the one that breaks it. */ holds: [190, 125, 150],
-  /** Up again after a good blow, and after a bad one, where the pickaxe has to be pulled free. */ lift: 170, pulls: 420,
+  /** Up again after a good blow, and after a bad one, where the pickaxe has to be pulled free. */ lift: 170, pulls: 330, /** As it was, see TIGHT. */ pulled: 420,
   /** Off a rock that is too hard: how long it touches it, and how long it takes to be back at the side. */ touches: 34, flung: 620,
   /** A press shorter than this only gets people ready. */ tap: 150,
   /** Held this much too long, the pickaxe comes down by itself. */ tires: 420,
@@ -119,6 +119,10 @@ function ringOf(mesh: THREE.Mesh, inner: number, outer: number) {
 
 const push = (places: Map<ItemId, THREE.Matrix4[]>, item: ItemId, at: THREE.Matrix4) => { const all = places.get(item); if (all) all.push(at); else places.set(item, [at]); };
 
+/** Tiles: farther than any picture reaches. */
+const FAR_OFF = 60;
+const slowKind = (ore: Ore, shape: number) => RockKind.slowly(SEEDS[ore][shape]!, ore, SIZES[ore][shape]!, ore === 'stone' && shape >= HOLLOW);
+
 export class Mining implements Scene {
   readonly group = new THREE.Group(); readonly grounded = true; readonly early = true; readonly nudge = { x: 0, z: 0 };
   /** Bits and sparks know no height, so this moves to the height of the rock that was struck last. */
@@ -149,7 +153,7 @@ export class Mining implements Scene {
 
   /** Good blows in a row, and when the last blow was. */
   /** What stands under the word for your blow. */ private under = '';
-  private streak = 0; private stroke = -1e9; private stamina = 1; private winded = -1e9;
+  /** streak: how fast and strong blows are by now, of which a bad one leaves a half. inRow: how many were good without a bad one between. */ private streak = 0; private inRow = 0; private stroke = -1e9; private stamina = 1; private winded = -1e9;
   private side: 1 | -1 = 1; private going: { rock: Rock; /** Only to try it once, because it is too hard. */ tries: boolean; stuck: number; was: number; to: { x: number; z: number }; way: { x: number; z: number }; planned: number } | null = null;
   /** Since when people hold, whether the pickaxe is going up, and how long that takes. */
   private press: { at: number; started: boolean; sweet: number } | null = null; private isDown = false;
@@ -167,7 +171,7 @@ export class Mining implements Scene {
   welcome() {
     for (const rock of this.rocks.values()) this.group.remove(rock.at);
     this.rocks.clear(); this.squares.clear(); this.around.length = 0; this.miners.clear(); this.flying = []; this.drops = []; this.shown = null; this.links?.panel.dims(null);
-    this.listed = -1e9; this.streak = 0; this.stamina = 1; this.letGoOfAll(); this.moved = true;
+    this.listed = -1e9; this.streak = this.inRow = 0; this.stamina = 1; this.letGoOfAll(); this.moved = true;
   }
   news(sent: unknown) {
     const news = sent as MiningNews;
@@ -244,13 +248,24 @@ export class Mining implements Scene {
   }
   /** Kinds that are being made. */
   private readonly making = new Set<string>();
+  /** Makes the kinds of rock that stand this close to a place, before the land has them. */
+  * readies(things: readonly Thing[], { x, z }: { x: number; z: number }, near: number): Generator<void> {
+    for (const { kind, state, ...at } of things) {
+      if (kind !== 'ore_rock' || !isOre(state.ore) || state.gone || Math.hypot(at.x - x, at.z - z) > near) continue;
+      const shape = Number(state.shape ?? 0) % SIZES[state.ore].length, key = `${state.ore} ${shape}`;
+      if (!this.kinds.has(key)) this.keepKind(key, yield* slowKind(state.ore, shape));
+    }
+  }
+  private keepKind(key: string, made: RockKind) { this.kinds.set(key, made); this.group.add(...made.bodies.flatMap(b => [b.solid.group, b.glow.group]), ...made.shells.map(s => s.batch.group)); }
   /** Builds the shape of a rock when somebody comes near: in small parts, except behind the loading screen. */
   private build(rock: Rock) {
     const key = `${rock.ore} ${rock.shape}`, kind = this.kinds.get(key);
     if (!kind) {
       if (this.making.has(key)) return;
-      const work = RockKind.slowly(SEEDS[rock.ore][rock.shape]!, rock.ore, SIZES[rock.ore][rock.shape]!, rock.ore === 'stone' && rock.shape >= HOLLOW), done = (made: RockKind) => { this.kinds.set(key, made); this.group.add(...made.bodies.flatMap(b => [b.solid.group, b.glow.group]), ...made.shells.map(s => s.batch.group)); };
-      if (document.getElementById('loading')) { done(finished(work)); this.build(rock); } else { this.making.add(key); gently(work, done, () => false); }
+      const work = slowKind(rock.ore, rock.shape), done = (made: RockKind) => this.keepKind(key, made);
+      const { me } = this;
+      // Before the first picture every rock of the world counts as near. Those far away are made in small parts once somebody comes near them.
+      if (document.getElementById('loading')) { if (me && Math.hypot(rock.x - me.shown.x, rock.z - me.shown.z) > FAR_OFF) return; done(finished(work)); this.build(rock); } else { this.making.add(key); gently(work, done, () => false); }
       return;
     }
     rock.kind = kind; this.moved = true;
@@ -337,14 +352,14 @@ export class Mining implements Scene {
   /** Puts the pickaxe down without a blow, such as when an enemy comes. */
   letGoOfAll() { this.isDown = false; this.press = null; this.going = null; this.sounds.strain(null); }
   stopWalking() { this.going = null; }
-  private hold() { if (this.now - this.stroke > BLOW.rests) this.streak = 0; this.press = { at: this.now, started: false, sweet: sweetFor(this.streak) }; }
+  private hold() { if (this.now - this.stroke > BLOW.rests) this.streak = this.inRow = 0; this.press = { at: this.now, started: false, sweet: sweetFor(this.streak) }; }
   private readonly seen = new Seen();
   private letGo(press: { at: number; sweet: number }, at: number) {
     const rock = this.here(), { me, mine } = this;
     if (!rock || !me || mine.blow || !rock.glint || this.breathless) return;
     const off = Math.round(at - press.at - press.sweet), { blow: quality, under } = countBlow(judge(off, rock.ore, mine.pick, wider())), before = this.streak, work = Math.min(1, rock.work + workOf(off, before, rock.ore, mine.pick, quality) * arms());
     this.under = under;
-    this.streak = isGood(quality) ? before + 1 : 0;
+    this.streak = rowAfter(before, isGood(quality)); this.inRow = isGood(quality) ? this.inRow + 1 : 0;
     this.links?.strike(rock.id, off);
     this.start(me, mine, rock, quality, this.streak, work, mine.arm.strain);
   }
@@ -413,7 +428,7 @@ export class Mining implements Scene {
       if (this.stamina < 0.01) { this.winded = now; this.press = this.press && { ...this.press, started: false }; this.sounds.tired(); }
     }
     const breaks = rock.broken !== null || rock.work >= DONE;
-    m.last = { aim, at: now, holds: FEEL.holds[breaks ? 2 : good ? 1 : 0]! * (good || breaks ? pick.heavy : 1) * (perfect ? 1.35 : 1), lift: good || breaks ? FEEL.lift : FEEL.pulls };
+    m.last = { aim, at: now, holds: FEEL.holds[breaks ? 2 : good ? 1 : 0]! * (good || breaks ? pick.heavy : 1) * (perfect ? 1.35 : 1), lift: good || breaks ? FEEL.lift : TIGHT.on ? FEEL.pulled : FEEL.pulls };
     // It is pushed over, and flattened a little by a blow from above.
     const force = SHUDDER.push * (perfect ? 2 + 0.6 * flow : good ? 1.3 + 0.5 * flow : 0.8) * pick.heavy; rock.speed.x += Math.sin(dir) * force; rock.speed.z += Math.cos(dir) * force; rock.speed.flat += force * 0.55;
     if (own) this.jolt(dir, breaks ? 0.13 : perfect ? 0.1 + 0.03 * flow : good ? 0.055 + 0.03 * flow : 0.025);
@@ -427,7 +442,7 @@ export class Mining implements Scene {
     if (own) {
       if (perfect) this.sounds.perfect(streak - 1);
       if (good) { this.flashed = { at: now, size: perfect ? 0.8 + 0.16 * flow : 0.32, perfect }; for (const f of [...this.flash, ...this.ripple]) f.position.copy(target).addScaledVector(TO_CAMERA, 0.6); }
-      this.links?.panel.hit(quality, (perfect && this.under) || (streak > 1 ? `${streak} in a row` : ''), this.links.onScreen({ x: target.x, y: y + 0.6, z: target.z }));
+      this.links?.panel.hit(quality, (perfect && this.under) || (this.inRow > 1 ? `${this.inRow} in a row` : ''), this.links.onScreen({ x: target.x, y: y + 0.6, z: target.z }));
     }
     const cracks = this.crackable(rock);
     if (breaks) {
