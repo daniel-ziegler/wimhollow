@@ -234,6 +234,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'camp-pass', name: 'The Narrow Pass', about: 'Three groups on the only way up. For three or four, before the Edelweiss Spear', camp: 'pass', at: atCampOf('pass'), level: 7 },
   { id: 'camp-quarry', name: 'The Grumbling Quarry', about: 'Two strong Grumpeaks at the same time. For four, before the Rose Quartz Binding', camp: 'quarry', at: atCampOf('quarry'), level: 9 },
   { id: 'camp-town', name: 'Kettle Cliff', about: 'The town of the imps. The largest camp, for three or four', camp: 'town', at: atCampOf('town') },
+  { id: 'country-den', part: 'On trial', name: 'The Bramble Country', about: 'Thistle cubs live all around the Bramble Den. Follow the path up and see when you notice', camp: 'den', at: () => ({ x: 108, z: 481 }) },
   { id: 'rare-barkguard', part: 'Rare enemies', name: 'The Barkguard', about: 'Its shield takes nearly everything from the front', rare: 'barkguard', at: atRare('barkguard') },
   { id: 'rare-huffball', name: 'The Huffball', about: 'Dash as its tentacles arrive, or it drinks from you', rare: 'huffball', at: atRare('huffball') },
 
