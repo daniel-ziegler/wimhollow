@@ -2,7 +2,7 @@
 // At one you craft any known recipe, as many at once as the bag has enough for.
 import type { Adventure } from '../adventure';
 import { bestAxe } from '../chopping';
-import { PLAYER_RADIUS, USE_REACH, USE_SLACK } from '../config';
+import { LEAVE_REACH, PLAYER_RADIUS, USE_SLACK } from '../config';
 import { givesFor, isRecipeId, itemInfo, listItems, RECIPES, type Items, type Recipe, type RecipeId } from '../items';
 import type { Land } from '../land';
 import { tileAt } from '../map';
@@ -115,7 +115,7 @@ export const byHand = (gear: boolean, recipe: RecipeId) => gear && recipe === 'w
 export const sewnAnywhere = (gear: boolean, recipe: RecipeId, needle: boolean) => gear && needle && isPatch(RECIPES[recipe].makes);
 
 const benchesOf = (adventure: Adventure, player: Player) =>
-  adventure.thingsOf('workbench').filter(t => farToUse(t, player) <= USE_REACH + USE_SLACK && adventure.land.reaches(player, t));
+  adventure.thingsOf('workbench').filter(t => farToUse(t, player) <= LEAVE_REACH + USE_SLACK && adventure.land.reaches(player, t));
 const atWorkbench = (adventure: Adventure, player: Player) => benchesOf(adventure, player).length > 0;
 
 /** Takes what a craft needs: out of their inventory first, and the rest from chests by the workbench. All of it, or nothing and false. */

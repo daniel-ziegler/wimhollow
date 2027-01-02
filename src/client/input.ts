@@ -59,6 +59,8 @@ function opensBag(e: KeyboardEvent): boolean {
 /** Turns keys, mouse and touch into a direction to walk in. */
 export class Input {
   private readonly held = new Set<string>();
+  /** Keys that were down when `rest` was called. They walk again once they are pressed anew. */
+  private readonly rests = new Set<string>();
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private press: { id: number; since: number; pinched: boolean; walks: boolean; startX: number; startY: number } | null = null;
   private goal: { x: number; z: number; best: number; stuck: number; /** Around what is in the way. since: the steps since it looked for it, all: since the first time, still: those that got nowhere. */ way?: { x: number; z: number; since: number; all: number; still: number; lastX: number; lastZ: number } } | null = null;
@@ -69,9 +71,9 @@ export class Input {
       if (e.target instanceof HTMLInputElement && (!PULLED.has(e.target.type) || !/^(Key|Shift)/.test(e.code)) || e.ctrlKey || e.metaKey || e.altKey) return;
       const tab = opensBag(e);
       if (tab) e.preventDefault();
-      if (KEYS[e.code]) { this.held.add(e.code); this.goal = null; e.preventDefault(); } else if (!e.repeat) o.key(tab ? 'KeyI' : e.code);
+      if (KEYS[e.code]) { if (!e.repeat) this.rests.delete(e.code); if (!this.rests.has(e.code)) this.held.add(e.code); this.goal = null; e.preventDefault(); } else if (!e.repeat) o.key(tab ? 'KeyI' : e.code);
     });
-    window.addEventListener('keyup', e => this.held.delete(e.code));
+    window.addEventListener('keyup', e => { this.held.delete(e.code); this.rests.delete(e.code); });
     window.addEventListener('blur', () => this.release());
     document.addEventListener('visibilitychange', () => this.release());
 
@@ -140,8 +142,10 @@ export class Input {
   }
 
   /** Whatever kept keys from the world closed. Someone who pressed one to walk a moment before that and still holds it walks at once, and not only when the key repeats. */
-  again() { for (const code of keysDown) if (KEYS[code]) { this.held.add(code); this.goal = null; } }
-  release() { this.held.clear(); this.pointers.clear(); this.press = null; this.goal = null; }
+  again() { this.rests.clear(); for (const code of keysDown) if (KEYS[code]) { this.held.add(code); this.goal = null; } }
+  /** Stops whoever is walking, until they press a key or touch the ground again. */
+  rest() { for (const code of this.held) this.rests.add(code); this.held.clear(); this.press = null; this.goal = null; }
+  release() { this.held.clear(); this.rests.clear(); this.pointers.clear(); this.press = null; this.goal = null; }
 
   /** The direction for the next step, or null to stand still. */
   direction(body: Body): Move | null {
