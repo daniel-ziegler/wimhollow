@@ -29,8 +29,8 @@ export function sentTo(land: Ground, item: ItemId, own: Sending, from: Spot & { 
   const dir = gap(from, to) < 0.3 ? ahead : Math.atan2(to.x - from.x, to.z - from.z), most = Math.max(own.near, Math.min(own.far * bigger, gap(from, to)));
   return { item, from: { x: from.x, z: from.z }, dir, far: (own.walks ? walksTo : throwsTo)(land, from, dir, most), off, own, ...(own.walks && { story: from.story ?? 0 }) };
 }
-/** It stands at this spot from now on, until the same moment as before, because its owner has switched places with it. */
-export const switched = (sent: Sent, to: Spot & { story?: number }): Sent => ({ ...sent, from: { x: to.x, z: to.z }, far: 0, off: goneAt(sent) - sent.own.stays, story: to.story ?? 0, switches: (sent.switches ?? 0) - 1 });
+/** It stands at this spot from now on, until the same moment as before, because its owner has switched places with it. until: but at least until then. */
+export const switched = (sent: Sent, to: Spot & { story?: number }, until = 0): Sent => ({ ...sent, from: { x: to.x, z: to.z }, far: 0, off: Math.max(goneAt(sent), until) - sent.own.stays, story: to.story ?? 0, switches: (sent.switches ?? 0) - 1 });
 /** How far it has come. */
 export const cameBy = ({ far, off, own }: Sent, now: number) => Math.min(far, Math.max(0, now - off) / 1000 * own.fast);
 export const whereIs = (sent: Sent, now: number): Spot => { const on = cameBy(sent, now); return { x: sent.from.x + Math.sin(sent.dir) * on, z: sent.from.z + Math.cos(sent.dir) * on }; };

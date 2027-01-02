@@ -1173,12 +1173,12 @@ const twins = new WeakMap<object, object>(), twinKey = (swing: object): object =
 /** One move of a weapon by itself, as somebody does it in the middle of their combo, for a ghost of them (features/echoes.ts). It is always the swing that the game has now. */
 export interface Solo { /** When it lands, in milliseconds. */ contact: number; /** It goes straight ahead and leaves no trail around them. */ straight: boolean; pose(ms: number, turn: number): Pose; /** Its trail, as in `Slash.wind`. */ wind(key: object, at: { x: number; z: number }, turn: number, ms: number, big: number, element: Element | null, /** That of the blade in the other hand, for a blow of both. */ twin?: boolean): WindBlade | null }
 export function soloOf(weapon: WeaponName, which: number, turned = false): Solo {
-  const own = HELD(weapon), kin = kinOf(weapon), { length } = WEAPONS[weapon].moves, move = which % length, { contact } = moveIn(weapon, move);
+  const own = HELD(weapon), kin = kinOf(weapon), { length } = WEAPONS[weapon].moves, spins = weapon === 'nightglass_daggers' && which > length, move = spins ? which : which % length, { contact } = moveIn(weapon, move);
   let held: Moved = { stance: own.stance, blade: own.ready, hop: 0, more: null }, before: { moves: (ms: number) => Moved; ms: number; move: number } | null = null, came = STILL, moves: (ms: number) => Moved;
   if (weapon === 'fists') { moves = ms => ({ ...held, stance: punching(move, ms, GUARD) }); return { contact, straight: true, pose: (ms, turn) => poseOf(moves(ms).stance, null, turn), wind: () => null }; }
   if (kin === 'willow_bow' || kin === 'bloom_staff') { const { stance, blade } = held; moves = ms => ({ ...(kin === 'bloom_staff' ? casting(ms, stance, blade, move) : weapon === 'emberwood_crossbow' ? aiming(move, ms, stance, blade) : drawing(weapon, move, ms, stance, blade)), hop: 0 }); return { contact, straight: true, pose: (ms, turn) => { const h = moves(ms); return poseOf(h.stance, h.blade, turn, 0, 0, h.more ?? null); }, wind: () => null }; }
-  // Through the swings before it, but only where they end.
-  for (let n = 0; ; n++) {
+  // Through the swings before it, but only where they end. The daggers' turns after a switch come after each other, and not after the combo.
+  for (let n = spins ? length + 1 : 0; ; n++) {
     const drawn = drawnMove({ move: n, turned });
     moves = movesAfter(weapon, drawn, held, before, came);
     if (n === move) break;
