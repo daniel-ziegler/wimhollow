@@ -1,4 +1,5 @@
 // What you press to mine: hold the mouse, a finger or E at a rock, and let go when the ring is in the band.
+import { onForget } from '../../firsts';
 import { firstFor, ORES, pickFor, type Ore } from '../../../rules/mining';
 import { itemInfo } from '../../../rules/items';
 import { wand } from '../../building';
@@ -18,6 +19,7 @@ export const mining: StartScreen = app => {
   const { game } = app, rocks = miningOf(game), fight = fightOf(game), panel = new Panel(), canvas = document.getElementById('view')!;
   document.getElementById('hud')!.append(panel.root);
   let good = learned(), key = false, told = -Infinity, sawScenery = false;
+  onForget(() => { good = 0; });
   const danger = () => { const { x, z } = game.position; const angry = fight.nearest(x, z, ANGRY, true); return fight.isDown || angry !== null && !(angry === fight.boss && fight.boss.resting) || fight.nearest(x, z, IN_REACH) !== null; };
   /** Without any pickaxe. One that is too weak bounces off, and says what it takes. */
   const without = () => { if (performance.now() - told > 2500) { told = performance.now(); app.say('You need a pickaxe. Craft one at a workbench.'); } };

@@ -3,6 +3,7 @@
 import { isFor } from './keys';
 import { MOST_BOARD, MOST_BOARD_LETTERS, type BoardCode, type BoardEntry, type Plain } from '../rules/plays';
 import type { Packed } from '../rules/patchwork';
+import { isFor } from './keys';
 
 type Piece = (string | number)[];
 /** Milliseconds: how long the mouse rests on a patch on offer until that counts as looking at it, and how far apart in pixels a press and its end are for a drag. */

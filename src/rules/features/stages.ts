@@ -109,6 +109,8 @@ export interface Stage {
   readonly rare?: RareKind;
   /** After the story, just inside the inner gate of a late boss. `both`: with the two behind the doors beaten. Only on land that has them. */
   readonly late?: 'open' | 'both';
+  /** Where Brightbeard wanders (bosses/roams.ts). Only on land that has his yard. */
+  readonly roams?: true;
   /** How far on the way to the ruined market. Only on land that has it. */
   readonly market?: MarketStage;
   /** The city has been rebuilt already, so the story is over. */
@@ -251,6 +253,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'market', name: 'The ruined market', about: 'What is left of it, behind the door', at: a => fromMarket(ARRIVES.r, ARRIVES.u + 5, westBy(a.land.map)), market: 'seen', gone: ['moon_piece'] },
   { id: 'memory', name: 'Wim’s memory', about: 'Walk up to Wim in front of the round temple', at: a => fromMarket(1.6, -1.4, westBy(a.land.map)), market: 'seen' },
 
+  { id: 'brightbeard-weak', name: 'Brightbeard in the woods', about: 'He wanders the Giant Trees. Stand still until he finds you', at: () => ({ x: 102, z: 450 }), roams: true, market: 'seen' },
   { id: 'statue', name: 'The broken statue', about: 'Wim looks around in the market and recognizes somebody', at: a => fromMarket(1.6, -1.4, westBy(a.land.map)), market: 'seen' },
   { id: 'mender', name: 'The Mender', about: 'Talk to her in the Glowing Deeps, and gather what she asks for', at: () => ({ x: MENDER_AT.x + 2.4, z: MENDER_AT.z + 2.7 }), market: 'seen', level: 6, xp: 40 },
   {
@@ -273,6 +276,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'last-maps', name: 'Burlwick’s last maps', about: 'He sells the way to the last weapons, also to those that the late bosses teach', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), maps: ['flowers', 'glow', 'crystal', 'puffs', 'westdoor', 'southdoor'], level: 10, xp: 0, bag: { reed: 25, bilberry: 5, bellsquash: 2, bell_petal: 5, edelweiss: 3, acorn_squash: 4, pale_silk: 2, ember_wood: 3, ember_feather: 1, red_resin: 2, soft_fur: 2 } },
   { id: 'top-level', name: 'The highest level', about: 'Level up at the shrine beside you, and every outfit is yours', at: () => below(CAMP, 5.6), shrine: () => below(CAMP, 4), level: 9, xp: 7200 },
   { id: 'golden-thread', name: 'The Golden Thread', about: 'What golden silk is for at the highest level: a little stronger for good, level after level', at: a => below(ram(a), 18), beats: 'bellwether', just: true, market: 'seen', mended: true, level: 10, xp: 0, learns: ['golden_thread', 'gem_heart'], bag: { golden_thread: 1, golden_thread_2: 1, golden_silk: 30, gem_heart: 1 } },
+  { id: 'brightbeard-ready', name: 'Brightbeard dares you', about: 'You are level 10 now, and the Tollstorm is beaten. Stand still until he finds you', at: () => ({ x: 102, z: 450 }), roams: true, level: 10, xp: 0, late: 'open' },
   // At level 10 with what the way there gives, which is less than these ask for: the camps and rare finds bring the rest.
   { id: 'camp-barracks', name: 'Brightbeard’s Barracks', about: 'The way to Brightbeard, in the far west. For four at level 10', camp: 'barracks', at: atCampOf('barracks'), level: 10, xp: 0, late: 'open' },
   { id: 'knightshift', name: 'Brightbeard', about: 'He waits behind Brightbeard’s Barracks in the far west. For four at level 10', at: atLate('knightshift'), late: 'open' },
@@ -282,7 +286,7 @@ export const STAGES: readonly Stage[] = [
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
 /** The stages that a land has a place for. */
-export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!['statue', 'mender'].includes(s.id) || hasMender(map)) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.late || !!lateHome(map, 'knightshift')) && (!s.nearly || map.divided) && ((!s.rare && s.id !== 'hot-springs') || map.mountain === 'climb') && (!['cook', 'stump-spirit', 'burlwick-soup', 'spirit-mount', 'riddles', 'mount-bridge', 'mount-path', 'last-maps'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
+export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!['statue', 'mender'].includes(s.id) || hasMender(map)) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && ((!s.late && !s.roams) || !!lateHome(map, 'knightshift')) && (!s.nearly || map.divided) && ((!s.rare && s.id !== 'hot-springs') || map.mountain === 'climb') && (!['cook', 'stump-spirit', 'burlwick-soup', 'spirit-mount', 'riddles', 'mount-bridge', 'mount-path', 'last-maps'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
 export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === id);
 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);

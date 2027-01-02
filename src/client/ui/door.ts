@@ -5,6 +5,7 @@ import { enter, status, trouble, type DoorState } from '../connection';
 import { noAnswer } from '../drops';
 import { consent } from '../consent';
 import { RECORDED } from './small-print';
+import { waitsForWorld } from './start-button';
 
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const NOTES: Partial<Record<DoorState, string>> = {
@@ -36,9 +37,8 @@ export class Door {
   private needsCode = false;
   /** The front door has said that this browser has a pass. */
   private inside = false;
-  /** While it asks the server something, and whether the world is loaded. Only then can you walk in. */
+  /** While it asks the server something. The button itself waits for the world (start-button.ts). */
   private asking = false;
-  private loaded = false;
   /** The code from a join link, until it has been tried. */
   private linkCode: string;
 
@@ -48,6 +48,8 @@ export class Door {
   /** records: whether it asks if their play may be recorded. */
   constructor(private readonly go: (name: string) => void, records: boolean) {
     this.agrees = records ? this.offer() : null;
+    const words = document.createElement('span');
+    words.textContent = this.button.textContent; this.button.replaceChildren(words); waitsForWorld(this.button, words);
     this.code.value = this.linkCode = takeCodeFromAddress();
     this.name.value = localStorage.getItem('wimhollow-name') ?? '';
     get('enter').addEventListener('submit', event => { event.preventDefault(); void this.submit(); });
@@ -67,13 +69,14 @@ export class Door {
 
   /** The world is loaded, so from now on people can walk in. */
   ready() {
-    this.loaded = true;
     this.ask(this.asking);
     if (!get('door').hidden && !this.asking && document.activeElement === document.body) this.focus();
   }
 
   async open(note = '') {
-    get('door').hidden = false;
+    get('door').hidden = false; document.body.classList.add('bar-in-button');
+    // The menu may have changed it since.
+    if (this.agrees) this.agrees.checked = consent.on;
     this.say(note);
     this.ask(true);
     let state = await this.patiently(status, 'The world is restarting. One moment…');
@@ -107,7 +110,7 @@ export class Door {
     }
   }
 
-  private ask(asking: boolean) { this.asking = asking; this.button.disabled = asking || !this.loaded; }
+  private ask(asking: boolean) { this.asking = asking; this.button.disabled = asking; }
   private focus() { (this.name.value ? (this.needsCode ? this.code : this.button) : this.name).focus(); }
 
   private say(note: string) { get('door-note').textContent = note; if (note) liftPicture(); }
@@ -125,7 +128,7 @@ export class Door {
       this.code.value = '';
       localStorage.setItem('wimhollow-name', name);
       if (this.agrees) consent.on = this.agrees.checked;
-      get('door').hidden = true;
+      get('door').hidden = true; document.body.classList.remove('bar-in-button');
       (document.activeElement as HTMLElement | null)?.blur();
       this.go(name);
       return;

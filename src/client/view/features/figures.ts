@@ -10,7 +10,8 @@ import { windOf } from '../../../rules/features/imps';
 import { clamp } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import type { Walker } from '../land';
-import { fuse, fuseSlowly } from '../fused';
+import { inParts, type InParts } from '../ahead';
+import { fuseSlowly } from '../fused';
 import { BellstiltFigure } from './bellstilt-figure';
 import type { Core } from './cores';
 import { growAhead, type Spots } from './rank-looks';
@@ -88,6 +89,6 @@ export const COMING = (Object.keys(FIGURES) as ImpKind[]).filter(comes);
 /** One of a kind with all that its steps grow. */
 export function* grown(kind: ImpKind): Generator<void, Figure> { const figure = FIGURES[kind].make(); yield; yield* growAhead(kind, figure.spots); yield* fuseSlowly(figure.group); return figure; }
 /** One of each creature, to make its shapes before anyone meets it. Asked again, each gives the same one, so the page can begin with them while it waits for the land. */
-export const CREATURES: readonly (() => { readonly group: THREE.Group })[] = [
-  ...COMING.map(kind => () => { const figure = FIGURES[kind].make(); fuse(figure.group); return figure; }),
-  ...(APART ? [] : [() => new HogFigure(0)]), ...(comes('wartlock') ? [() => new ToadFigure()] : [])].map(make => { let made: { readonly group: THREE.Group } | null = null; return () => made ??= make(); });
+export const CREATURES: readonly InParts<{ readonly group: THREE.Group }>[] = [
+  ...COMING.map(kind => inParts(function* () { const figure = FIGURES[kind].make(); yield; yield* fuseSlowly(figure.group); return figure; })),
+  ...[...(APART ? [] : [() => new HogFigure(0)]), ...(comes('wartlock') ? [() => new ToadFigure()] : [])].map(make => inParts<{ readonly group: THREE.Group }>(function* () { return make(); }))];
