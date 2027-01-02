@@ -86,7 +86,7 @@ import { legibleText } from '../../legible';
 import { othersText, othersTry } from './others-try';
 import { FLASH, VERBS } from '../../../rules/element-verbs';
 import { basesTry, verbsTry } from './verbs-try';
-import { boldWays, useBases, usualWays } from '../../../rules/base-elements';
+import { boldWays, keptWays, useBases, usualWays } from '../../../rules/base-elements';
 import { bodiesTry } from './bodies-try';
 import { TANK } from '../../../rules/tank-trial';
 import { BODIES } from '../../view/features/element-bodies';
@@ -201,7 +201,7 @@ export function feelPage(app: App) {
   readRemade(froze ? null : (query.get('versions') ?? query.get('new')), true);
   if (query.has('slow') && !froze) slowdown.now = Math.min(2, Math.max(0, Number(query.get('slow')) || 0));
   const loopsIn = (f: Fresh | null): SpotsOn => (f?.id === 'spots' ? 'weapon' : 'off'), loops = query.get('loops'); SPOTS.on = isSpotsOn(loops) ? loops : loopsIn(about); joinsFrom(query);
-  const places = query.get('places'), basicsIn = (f: Fresh | null) => { PLACES.basics = f?.id === 'likes'; const bases = f?.id === 'element-bases'; useBases(bases); usualWays(); if (bases) boldWays(); BODIES.on = f?.id === 'element-bodies' || bases || query.get('bodies') === 'on'; VERBS.on = f?.id === 'element-verbs' || !!f?.id.startsWith('element-bolts') || f?.id === 'element-clones' || f?.id === 'element-rings' || BODIES.on || TANK.areas; FLASH.on = BODIES.on || TANK.radiant || TANK.areas || f?.id === 'element-rings' || f?.id === 'element-bolts-light'; }; if (isPlacesOn(places)) PLACES.on = places; basicsIn(about);
+  const places = query.get('places'), basicsIn = (f: Fresh | null) => { PLACES.basics = f?.id === 'likes'; const bases = f?.id === 'element-bases'; useBases(bases || TANK.builds); usualWays(); if (bases) boldWays(); if (TANK.builds) keptWays(); BODIES.on = f?.id === 'element-bodies' || bases || query.get('bodies') === 'on'; VERBS.on = TANK.builds || f?.id === 'element-verbs' || !!f?.id.startsWith('element-bolts') || f?.id === 'element-clones' || f?.id === 'element-rings' || BODIES.on || TANK.areas; FLASH.on = TANK.builds || BODIES.on || TANK.radiant || TANK.areas || f?.id === 'element-rings' || f?.id === 'element-bolts-light'; }; if (isPlacesOn(places)) PLACES.on = places; basicsIn(about);
   { const stops = query.get('stops'); if (isStrength(stops)) hitStop.strength = stops; }
   // How it was before, only by its link.
   WHIP.on = query.get('whip') !== 'off'; GAITS.on = query.get('walk') !== 'today'; PIVOT.on = query.get('pivot') !== 'today';

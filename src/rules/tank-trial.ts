@@ -1,7 +1,8 @@
 // On trial, only in the lab (`&tank`, client/alone.ts): a tank whose Turtle goes off. A Finisher builds a plate, a hit breaks it, and that sets off the patches of a chain that touch the Turtle.
 // It lies on the rule of patch-touch.ts, where a patch helps all it touches, and nothing costs energy there (SPIRIT.free).
 import type { ItemId } from './items';
-import { FLASH } from './element-verbs';
+import { FLASH, VERBS } from './element-verbs';
+import { keptWays, useBases } from './base-elements';
 import { CHAIN, PIECES, type PieceInfo } from './patchwork';
 import { CHAINED, useTouch } from './patch-touch';
 import { IDEAS } from './patch-ideas';
@@ -10,7 +11,7 @@ import { STRONG } from './strong-edge';
 import { SPIRIT, type Energy } from './spirit';
 
 /** breaks: whether a plate that breaks sets anything off. A switch on the page turns it off, to compare. */
-export const TANK = { on: false, breaks: true, /** The page with Radiance: whatever it touches is called Radiant and brings Glow. */ radiant: false, /** The page with the Black Cat: a board that deals damage. */ cat: false, /** The page with a strong place on each piece of gear. */ edge: false, /** The page where hearts and the Bluebell answer what goes off beside them. */ hearts: false, /** The page with an area patch for each base element. */ areas: false, /** The page with three patches whose best place has to be found. */ ideas: false, /** crits: whether a critical hit sets off what touches the Lucky Penny. */ crits: true, /** The page with three pendants to swap, each with a Shift of its own (features/tank-pendants.ts). */ pendants: false };
+export const TANK = { on: false, breaks: true, /** The page with Radiance: whatever it touches is called Radiant and brings Glow. */ radiant: false, /** The page with the Black Cat: a board that deals damage. */ cat: false, /** The page with a strong place on each piece of gear. */ edge: false, /** The page where hearts and the Bluebell answer what goes off beside them. */ hearts: false, /** The page with an area patch for each base element. */ areas: false, /** The page with a whole board for each base element, on top of `areas`. */ builds: false, /** The page with three patches whose best place has to be found. */ ideas: false, /** crits: whether a critical hit sets off what touches the Lucky Penny. */ crits: true, /** The page with three pendants to swap, each with a Shift of its own (features/tank-pendants.ts). */ pendants: false };
 /** What Shift does with each of them there. wait: until it can be done again, in milliseconds. */
 export const PENDANTS: Record<Energy, { readonly name: string; readonly says: string; readonly wait: number }> = {
   blue: { name: 'Shell Up', says: 'Fills all your plates at once', wait: 12_000 },
@@ -50,6 +51,18 @@ export const AREA_MOST = 203;
 export const AREA_KINDS = { candle: 'fire_patch', star_lantern: 'radiance_patch', black_cat: 'shadow_patch' } as const satisfies { readonly [I in ItemId]?: ItemId };
 export type AreaKind = keyof typeof AREA_KINDS;
 export const areaBoard = (kind: AreaKind, which: keyof typeof AREA_ROWS): [ItemId, number, number, number][] => AREA_ROWS[which].map(([item, x, y, turn]) => [item === AREA ? kind : item === OF ? AREA_KINDS[kind] : item, x, y, turn]);
+/** Three whole boards, one for each base element, whose chains start at gear in another way: with the Finisher, with a critical hit, and with a plate that breaks. Laid carelessly, and well. most: the best that a search found (areaWorth in area-patches.ts). */
+export const WHOLE_BOARDS: { readonly [K in AreaKind]: { readonly most: number; readonly begins: typeof TANK_BOARD; readonly good: typeof TANK_BOARD } } = {
+  candle: { most: 243,
+    begins: [['moonsliver', 1, 2, 2], ['leather_boots', 3, 4, 1], ['blue_pendant', 4, 2, 2], ['candle', 2, 2, 2], ['firecracker', 4, 4, 2], ['firecracker', 0, 3, 2], ['spirit_bolt', 0, 5, 2], ['echo_shell', 4, 3, 2], ['ladybird', 4, 1, 3], ['fire_patch', 1, 5, 0], ['fire_patch', 0, 2, 0]],
+    good: [['moonsliver', 0, 6, 1], ['leather_boots', 0, 2, 2], ['blue_pendant', 0, 3, 2], ['candle', 2, 5, 1], ['firecracker', 1, 3, 0], ['firecracker', 0, 4, 3], ['spirit_bolt', 1, 4, 0], ['echo_shell', 0, 5, 1], ['ladybird', 3, 6, 3], ['fire_patch', 1, 5, 1], ['fire_patch', 2, 3, 2]] },
+  black_cat: { most: 286,
+    begins: [['moonsliver', 1, 1, 3], ['leather_boots', 0, 3, 0], ['blue_pendant', 4, 1, 1], ['black_cat', 2, 2, 3], ['lucky_penny', 1, 2, 0], ['spirit_bolt', 5, 1, 2], ['claw_patch', 0, 2, 2], ['echo_shell', 0, 1, 0], ['ladybird', 3, 0, 1], ['shadow_patch', 2, 0, 0], ['shadow_patch', 4, 0, 2]],
+    good: [['moonsliver', 2, 5, 1], ['leather_boots', 4, 3, 0], ['blue_pendant', 6, 5, 2], ['black_cat', 4, 6, 3], ['lucky_penny', 4, 4, 0], ['spirit_bolt', 5, 6, 0], ['claw_patch', 5, 5, 0], ['echo_shell', 5, 4, 2], ['ladybird', 1, 5, 0], ['shadow_patch', 6, 6, 0], ['shadow_patch', 3, 6, 1]] },
+  star_lantern: { most: 242,
+    begins: [['acorn_shield', 1, 2, 1], ['leather_boots', 1, 4, 3], ['blue_pendant', 5, 4, 1], ['star_lantern', 0, 2, 0], ['turtle', 4, 2, 1], ['grasshopper', 0, 6, 2], ['firecracker', 0, 3, 1], ['spirit_bolt', 0, 4, 0], ['echo_shell', 4, 1, 3], ['radiance_patch', 1, 1, 1], ['radiance_patch', 4, 5, 2]],
+    good: [['acorn_shield', 3, 4, 3], ['leather_boots', 1, 4, 3], ['blue_pendant', 1, 6, 1], ['star_lantern', 4, 4, 2], ['turtle', 3, 6, 0], ['grasshopper', 4, 5, 2], ['firecracker', 2, 4, 3], ['spirit_bolt', 2, 6, 2], ['echo_shell', 2, 5, 2], ['radiance_patch', 2, 3, 2], ['radiance_patch', 3, 3, 2]] },
+};
 /** Call it before anything asks what a patch does. It can't be taken back on that page. */
 export function useCat() {
   useTank();
@@ -90,6 +103,13 @@ export function useAreas() {
   const all = PIECES as { [I in ItemId]?: PieceInfo }, { black_cat } = all;
   all.candle = { ...black_cat!, change: ({ seen = 0 }) => ({ flames: seen }), counts: { ...black_cat!.counts!, of: 'fire' } };
   all.star_lantern = { ...black_cat!, change: ({ seen = 0 }) => ({ halos: seen }), counts: { ...black_cat!.counts!, of: 'radiance' } };
+}
+/** A whole board for each base element, with the one form of it that is kept (base-elements.ts). Call it after useAreas. */
+export function useBuilds() {
+  TANK.builds = true; VERBS.on = true; FLASH.on = true; useBases(true); keptWays();
+  const all = PIECES as { [I in ItemId]?: PieceInfo };
+  all.claw_patch = { ...all.claw_patch!, arrows: [] };
+  (CHAINED as { [I in ItemId]?: string }).claw_patch = 'A claw of shadow rakes the nearest enemy';
 }
 /** Hearts and the Bluebell in the middle of the board. Call it after useTank. */
 export function useHearts() { TANK.hearts = true; RINGS.on = true; largeHearts(); }

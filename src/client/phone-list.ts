@@ -5,6 +5,7 @@ import { hands } from './hands';
 import { FIRST } from './one-list';
 
 export const ON_PHONE: Readonly<Record<string, string>> = {
+  'three-builds': 'Hold the big sword button and watch the flames jump with each Finisher. Then tap “Fire · Change” and pick Shadow: after a Finisher, dash through the enemy with the boots button. Then Radiance, against Ten. Do they feel like three different ways to play?',
   'element-bases': 'Pick an element at the left, then one of its three forms. Which form of each do you want to keep playing?',
   'area-patches': 'Hold the big sword button: your Finisher throws one flame. Then tap Menus, then Patchwork, and bring more Fire into the Candle’s area, until five fly at once.',
   'patch-ideas': 'Tap Menus, then Patchwork, and move things until the layout points at the top go up. Then close it and land Finishers to feel the difference.',

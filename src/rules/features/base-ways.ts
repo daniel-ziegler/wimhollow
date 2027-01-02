@@ -1,9 +1,10 @@
 // On trial in the lab (/?test=element-bases, WAYS in ../base-elements.ts): what Fire, Shadow and Radiance do in their really different versions.
 // Fire: a Finisher lights the ground where it lands. Shadow: a dash through the clone's target brings your last Finisher once more. Radiance: lights fall out of glowing enemies, for anyone to fetch.
 import type { Adventure, Note } from '../adventure';
-import { BASES, BONFIRE, DAWN, LIGHT, LIGHTS, SIDE, THROUGH, TORCH, WAYS } from '../base-elements';
+import { BASES, BONFIRE, DAWN, LIGHT, LIGHTS, SIDE, STOKES, THROUGH, TORCH, WAYS } from '../base-elements';
 import { VERBS } from '../element-verbs';
 import { far, round } from '../numbers';
+import { TANK } from '../tank-trial';
 import type { Player } from '../world';
 import { buildOf } from './build';
 import { enemiesNear, isDown, KILLED, STRUCK, type Struck } from './combat';
@@ -102,12 +103,14 @@ function fetch(adventure: Adventure) {
   }
 }
 
-const torches = new WeakMap<Stack, number>();
+const torches = new WeakMap<Stack, number>(), /** When somebody last threw it. */ threw = new WeakMap<Player, number>();
 export const torchOf = (s: Stack) => torches.get(s) ?? TORCH.heat;
 /** The fire on whoever a Finisher hit gets hotter, and everyone near catches it as it is. */
 function throws(adventure: Adventure, player: Player, who: Enemy) {
   const s = stackOn(adventure, who, 'fire'); if (!s) return;
-  const heat = Math.min(TORCH.hottest, torchOf(s) + TORCH.step), { most } = rulesFor('fire', buildOf(adventure, player).bends); torches.set(s, heat);
+  const build = buildOf(adventure, player), stokes = TANK.builds ? STOKES.from + STOKES.each * (build.slots.weapon?.flames ?? 0) : 1, was = torchOf(s);
+  // What somebody else made hotter than you could stays as it is.
+  const heat = Math.max(was, Math.min(TORCH.hottest * stokes, was + stokes * Math.min(TORCH.once, TORCH.step * (adventure.now - (threw.get(player) ?? -Infinity)) / 1000))), { most } = rulesFor('fire', build.bends); torches.set(s, heat); threw.set(player, adventure.now);
   const near = enemiesNear(adventure, who, TORCH.near + wide(who)).filter(o => o !== who);
   for (const o of near) { const had = stackOn(adventure, o, 'fire')?.many ?? 0; if (had < s.many) handOn(adventure, 'fire', s, o, s.many - had, most); const own = stackOn(adventure, o, 'fire'); if (own) torches.set(own, Math.max(torchOf(own), heat)); }
   tell(adventure, { t: 'thrown', from: markOf(who), to: near.map(markOf) });
