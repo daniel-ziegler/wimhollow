@@ -428,7 +428,7 @@ export class View {
       const { info } = this.renderer; info.autoReset = false; info.reset(); // F2 counts the backdrop too
       this.forest?.send(this.renderer);
       lap('sending pictures');
-      if (this.forest) this.backdrop.frame(this.renderer, this.shaders, this.camera, this.forest.backdrop, this.forest.clock, elapsedMs);
+      if (this.forest) { this.backdrop.still = this.look !== null; this.backdrop.frame(this.renderer, this.shaders, this.camera, this.forest.backdrop, this.forest.clock, elapsedMs); }
       lap('backdrop');
       this.shaders.wait(this.scene, this.camera, now);
       lap('shaders');
