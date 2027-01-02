@@ -1,5 +1,5 @@
 // The Moonwood Harp, the endgame weapon of supporters. Each swing sends out a note that bounces from one to the next by itself, from enemies to friends and back: it hurts the ones, heals the others, and whoever it helps feels the song that is played. The last one of the combo bounces twice as often.
-// There are four songs (rules/songs.ts), and an enemy that a note comes to feels the opposite of what friends do, except of the Healing Song. The right click goes on to the next one, at once and for nothing, and no patch takes that for a right click. People keep the songs they heard before until their time is over, so whoever plays can keep all of them up by going through them. The first one after Shift is the chorus instead: everyone around is healed and feels the song much more strongly, enemies too, for a moment.
+// There are four songs (rules/songs.ts), and an enemy that a note comes to feels the opposite of what friends do, except of the Healing Song. The right click goes on to the next one, at once and for nothing, as often as they like, and no patch takes that for a right click. But the first note of another song keeps them on it for `SONG.rests`, so that nobody gives everyone every song all the time. Each note stays with the song that it set off with. People keep the songs they heard before until their time is over. The first one after Shift is the chorus instead: everyone around is healed and feels the song much more strongly, enemies too, for a moment.
 // It is only for people who can heal and fight at once, so it hits one at a time and not very hard. What each bounce does is HARP in healing.ts.
 import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';
@@ -21,11 +21,11 @@ import { dealsAs } from './sources';
 
 export type HarpNews =
   /** A note sets off for somebody, from where it was last, or from the harp if hop is 0. who: a person. foe: the number of an enemy, 0 for a boss. Neither: nobody is there, and it goes out at x, z. */
-  | { t: 'hops'; id: number; by: number; hop: number; nth: number; who: number | null; foe: number | null; x: number; z: number; ms: number; element: Element | null }
+  | { t: 'hops'; id: number; by: number; hop: number; nth: number; song: number; who: number | null; foe: number | null; x: number; z: number; ms: number; element: Element | null }
   /** The note ends where it is. */
   | { t: 'ends'; id: number }
-  /** What somebody plays, and whether their next right click is the chorus. no: they asked for another song and didn't get it. */
-  | { t: 'plays'; who: number; song: number; ready: boolean; no?: true }
+  /** What somebody plays, and whether their next right click is the chorus. rests: for how long they still have to stay on it, in milliseconds. no: they asked for another song and didn't get it. */
+  | { t: 'plays'; who: number; song: number; ready: boolean; rests?: number; no?: true }
   /** They feel this song for so long, and strongly for so long. ms 0: no more. */
   | { t: 'feels'; who: number; song: number; ms: number; strong: number }
   /** An enemy feels the other side of this song for so long, and strongly for so long. foe: 0 for a boss. */
@@ -35,12 +35,12 @@ const tell = (adventure: Adventure, news: HarpNews, to?: Player) => adventure.ne
 
 type Enemy = Imp | Foe;
 /** whom: whoever it is on its way to, and since: when it left. met: everyone it was at. first: whether it has yet to come to its first enemy, and its first friend, because the end of a combo counts once for each. */
-interface Light { id: number; by: Player; nth: number; hop: number; hops: number; whom: Player | Enemy; arrives: number; power: number; met: Set<Player | Enemy>; first: { foe: boolean; friend: boolean } }
+interface Light { id: number; by: Player; /** Which one it carries, also after they went on to another. */ song: number; nth: number; hop: number; hops: number; whom: Player | Enemy; arrives: number; power: number; met: Set<Player | Enemy>; first: { foe: boolean; friend: boolean } }
 /** What somebody feels: which song from whom. */
 interface Feels extends Felt { by: Player }
-interface State { lights: Light[]; waiting: { by: Player; at: number; run: () => void }[]; next: number; /** What each plays, by their key, so that it stays when they load the page again. */ plays: Map<string, number>; /** Whose next right click is the chorus. */ ready: Set<Player>; feels: Map<Player, Map<number, Feels>>; /** What enemies feel. */ weighs: Map<Enemy, Map<number, Feels>> }
+interface State { lights: Light[]; waiting: { by: Player; at: number; run: () => void }[]; next: number; /** What each plays, by their key, so that it stays when they load the page again. */ plays: Map<string, number>; /** Which song their last note was of, and until when they have to stay on it, by their key too, so that neither other gear nor loading the page again ends it. */ stays: Map<string, { song: number; until: number }>; /** Whose next right click is the chorus. */ ready: Set<Player>; feels: Map<Player, Map<number, Feels>>; /** What enemies feel. */ weighs: Map<Enemy, Map<number, Feels>> }
 const states = new WeakMap<Adventure, State>();
-const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { lights: [], waiting: [], next: 1, plays: new Map(), ready: new Set(), feels: new Map(), weighs: new Map() }).get(adventure)!;
+const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { lights: [], waiting: [], next: 1, plays: new Map(), stays: new Map(), ready: new Set(), feels: new Map(), weighs: new Map() }).get(adventure)!;
 const LAST = WEAPONS.moonwood_lantern.moves.length - 1;
 const isPlayer = (adventure: Adventure, who: Player | Enemy): who is Player => 'dashes' in who && adventure.players.has((who as Player).id);
 const wideOf = (who: Enemy) => ('radius' in who ? who.radius : 0.3);
@@ -50,17 +50,30 @@ const missing = (adventure: Adventure, who: Player) => { const { health, most } 
 const might = (piece: SlotBuild | null) => (piece?.stronger ?? 1) * twiceOf(piece?.twice);
 
 const songOf = (adventure: Adventure, by: Player) => stateOf(adventure).plays.get(adventure.key(by)) ?? 0;
-const tellPlays = (adventure: Adventure, who: Player, to?: Player) => tell(adventure, { t: 'plays', who: who.id, song: songOf(adventure, who), ready: isReady(adventure, who) }, to);
+/** A press may come this much too early, because news doesn't always take equally long, in milliseconds. */
+const EARLY = 200;
+/** For how long they still have to stay on their song. */
+const restOf = (adventure: Adventure, by: Player) => Math.max(0, Math.round((stateOf(adventure).stays.get(adventure.key(by))?.until ?? 0) - adventure.now));
+const tellPlays = (adventure: Adventure, who: Player, to?: Player, no = false) => { const rests = restOf(adventure, who); tell(adventure, { t: 'plays', who: who.id, song: songOf(adventure, who), ready: isReady(adventure, who), ...(rests && { rests }), ...(no && { no: true }) }, to); };
 /** Whether their next right click is the chorus. A Surge that waits is for a right click too, also one from before they took the harp in hand. */
 const isReady = (adventure: Adventure, by: Player) => stateOf(adventure).ready.has(by) || surgeOf(adventure, by) > 1;
 /** What they play, and whether their next right click is the chorus. */
 export const songNow = (adventure: Adventure, by: Player) => ({ song: songOf(adventure, by), ready: isReady(adventure, by) });
-/** They go on to a song. */
-export function plays(adventure: Adventure, by: Player, song: number) { stateOf(adventure).plays.set(adventure.key(by), song); tellPlays(adventure, by); }
+/** They go on to a song, unless the first note of this one only just went out. */
+function plays(adventure: Adventure, by: Player, song: number) {
+  if (restOf(adventure, by) > EARLY) { tellPlays(adventure, by, by, true); return; }
+  stateOf(adventure).plays.set(adventure.key(by), song); tellPlays(adventure, by);
+}
+/** A note goes out. The first one of another song than before keeps them on it for a while. */
+function begins(adventure: Adventure, by: Player): number {
+  const { stays } = stateOf(adventure), key = adventure.key(by), song = songOf(adventure, by);
+  if (stays.get(key)?.song !== song) stays.set(key, { song, until: adventure.now + SONG.rests });
+  return song;
+}
 export const feelsOf = (adventure: Adventure, who: Player, song: number): number => feltNow(song, stateOf(adventure).feels.get(who)?.get(song), adventure.now);
-/** Somebody feels the song that `by` plays, besides those they heard before. */
-function sings(adventure: Adventure, by: Player, who: Player, strong = 0) {
-  const { feels } = stateOf(adventure), song = songOf(adventure, by), all = feels.get(who) ?? feels.set(who, new Map()).get(who)!, { now } = adventure, was = all.get(song);
+/** Somebody feels a song that `by` plays, besides those they heard before. */
+function sings(adventure: Adventure, by: Player, who: Player, song: number, strong = 0) {
+  const { feels } = stateOf(adventure), all = feels.get(who) ?? feels.set(who, new Map()).get(who)!, { now } = adventure, was = all.get(song);
   const lasts = SONG.lasts * (buildOf(adventure, by).slots.weapon?.efficacy ?? 1), next: Feels = { by, until: Math.max(was?.until ?? 0, now + Math.max(lasts, strong)), strong: Math.max(was?.strong ?? 0, now + strong) };
   all.set(song, next); paces(adventure, who);
   tell(adventure, { t: 'feels', who: who.id, song, ms: Math.round(next.until - now), strong: Math.round(next.strong - now) });
@@ -73,10 +86,10 @@ function renews(adventure: Adventure, by: Player, who: Player) {
     felt.until = until; tell(adventure, { t: 'feels', who: who.id, song, ms: Math.round(until - now), strong: Math.max(0, Math.round(felt.strong - now)) });
   }
 }
-/** An enemy feels the other side of the song that `by` plays. A thing with neither legs nor a mind of its own, such as a thread, feels nothing. */
-function weighs(adventure: Adventure, by: Player, who: Enemy, strong = 0) {
-  if (isGone(adventure, who) || !('kind' in who || who.mind) || !SONGS[songOf(adventure, by)]!.foes) return;
-  const all = stateOf(adventure).weighs, song = songOf(adventure, by), { now } = adventure, own = all.get(who) ?? all.set(who, new Map()).get(who)!, was = own.get(song);
+/** An enemy feels the other side of a song that `by` plays. A thing with neither legs nor a mind of its own, such as a thread, feels nothing. */
+function weighs(adventure: Adventure, by: Player, who: Enemy, song: number, strong = 0) {
+  if (isGone(adventure, who) || !('kind' in who || who.mind) || !SONGS[song]!.foes) return;
+  const all = stateOf(adventure).weighs, { now } = adventure, own = all.get(who) ?? all.set(who, new Map()).get(who)!, was = own.get(song);
   const lasts = SONG.lasts * (buildOf(adventure, by).slots.weapon?.efficacy ?? 1), next: Feels = { by, until: Math.max(was?.until ?? 0, now + Math.max(lasts, strong)), strong: Math.max(was?.strong ?? 0, now + strong) };
   own.set(song, next); burdens(adventure, who, own);
   tell(adventure, { t: 'weighs', by: by.id, foe: 'kind' in who ? who.id : 0, song, ms: Math.round(next.until - now), strong: Math.round(next.strong - now) });
@@ -122,14 +135,14 @@ function nextOf(adventure: Adventure, { whom, met }: Light, big: number): Player
 function sets(adventure: Adventure, light: Light, from: { x: number; z: number }, whom: Player | Enemy) {
   const ms = Math.max(HARP.least, gap(from, whom) / HARP.speed * 1000), person = isPlayer(adventure, whom);
   light.whom = whom; light.arrives = adventure.now + ms;
-  tell(adventure, { t: 'hops', id: light.id, by: light.by.id, hop: light.hop, nth: light.nth, who: person ? whom.id : null, foe: person ? null : 'kind' in whom ? (whom as Imp).id : 0, x: round(whom.x), z: round(whom.z), ms: Math.round(ms), element: buildOf(adventure, light.by).slots.weapon?.element ?? null });
+  tell(adventure, { t: 'hops', id: light.id, by: light.by.id, hop: light.hop, nth: light.nth, song: light.song, who: person ? whom.id : null, foe: person ? null : 'kind' in whom ? (whom as Imp).id : 0, x: round(whom.x), z: round(whom.z), ms: Math.round(ms), element: buildOf(adventure, light.by).slots.weapon?.element ?? null });
 }
 /** It is there. */
 function touches(adventure: Adventure, light: Light) {
-  const { by, whom, nth, power, met, first } = light, { heals, damage: hurts } = HARP.throws[nth]!, piece = buildOf(adventure, by).slots.weapon;
+  const { by, song, whom, nth, power, met, first } = light, { heals, damage: hurts } = HARP.throws[nth]!, piece = buildOf(adventure, by).slots.weapon;
   met.add(whom);
   if (isPlayer(adventure, whom)) {
-    sings(adventure, by, whom);
+    sings(adventure, by, whom, song);
     if (!mendsWith(piece)) return;
     const much = heal(adventure, by, whom, heals * power * (whom === by ? HARP.self : 1), 'staff', piece);
     if (whom === by) return;
@@ -143,20 +156,20 @@ function touches(adventure: Adventure, light: Light) {
   first.foe = false;
   dealsAs('swing', () => { wield(adventure, by, whom, dir, { damage, stagger: moveIn('moonwood_lantern', move).stagger, push: 0, still: true, light: move === LAST ? 'last' : 'light' }); });
   for (const heard of STRUCK) heard(adventure, { player: by, who: whom, damage, dir, move });
-  weighs(adventure, by, whom);
+  weighs(adventure, by, whom, song);
 }
 
 CASTS.moonwood_lantern = (adventure, player, at, quick, dir, move, into, { late }) => {
   const grand = grandOf(adventure, player), state = stateOf(adventure);
   state.waiting.push({ by: player, at: adventure.now + (moveIn('moonwood_lantern', move, grand.finale).contact - into) / quick - late, run: () => {
-    const piece = buildOf(adventure, player).slots.weapon, reach = WEAPONS.moonwood_lantern.reach * (piece?.bigger ?? 1) * grand.reach, power = might(piece) * grand.power, own = HARP.throws[move]!, id = state.next++;
+    const piece = buildOf(adventure, player).slots.weapon, reach = WEAPONS.moonwood_lantern.reach * (piece?.bigger ?? 1) * grand.reach, power = might(piece) * grand.power, own = HARP.throws[move]!, id = state.next++, song = begins(adventure, player);
     const way = at && gap(at, player) > 0.2 ? Math.atan2(at.x - player.x, at.z - player.z) : dir, whom = firstOf(adventure, player, at, way, reach);
     // Whoever plays always hears it.
-    sings(adventure, player, player);
+    sings(adventure, player, player, song);
     if (whom) {
-      const light: Light = { id, by: player, nth: move, hop: 0, hops: own.hops, whom, arrives: 0, power, met: new Set(), first: { foe: true, friend: true } };
+      const light: Light = { id, by: player, song, nth: move, hop: 0, hops: own.hops, whom, arrives: 0, power, met: new Set(), first: { foe: true, friend: true } };
       state.lights.push(light); sets(adventure, light, player, whom);
-    } else tell(adventure, { t: 'hops', id, by: player.id, hop: 0, nth: move, who: null, foe: null, x: round(player.x + Math.sin(way) * reach * 0.8), z: round(player.z + Math.cos(way) * reach * 0.8), ms: Math.round(reach * 0.8 / HARP.speed * 1000), element: piece?.element ?? null });
+    } else tell(adventure, { t: 'hops', id, by: player.id, hop: 0, nth: move, song, who: null, foe: null, x: round(player.x + Math.sin(way) * reach * 0.8), z: round(player.z + Math.cos(way) * reach * 0.8), ms: Math.round(reach * 0.8 / HARP.speed * 1000), element: piece?.element ?? null });
     for (const heard of WAVED) heard(adventure, { player, dir: way, damage: round(own.damage * power * glowOf(adventure, player)), move });
     if (move === LAST) for (const heard of CAST) heard(adventure, player, way);
   } });
@@ -170,15 +183,15 @@ const chorus: Ability = {
     // The browser asks for the next song by itself (`ask` below), so this is for everyone who plays without one.
     if (!isReady(adventure, player)) { plays(adventure, player, (songOf(adventure, player) + 1) % SONGS.length); return false; }
     return special(adventure, player, dir, () => {
-      const { lasts, reach, heals } = SONG.chorus, far = reach * piece.bigger, power = might(piece);
+      const { lasts, reach, heals } = SONG.chorus, song = songOf(adventure, player), far = reach * piece.bigger, power = might(piece);
       stateOf(adventure).ready.delete(player); tellPlays(adventure, player);
-      tell(adventure, { t: 'chorus', by: player.id, song: songOf(adventure, player), x: round(player.x), z: round(player.z), far: round(far) });
+      tell(adventure, { t: 'chorus', by: player.id, song, x: round(player.x), z: round(player.z), far: round(far) });
       for (const who of adventure.players.values()) {
         if (isDown(adventure, who) || gap(who, player) > far) continue;
-        sings(adventure, player, who, lasts * piece.efficacy); renews(adventure, player, who);
+        sings(adventure, player, who, song, lasts * piece.efficacy); renews(adventure, player, who);
         if (mendsWith(piece)) heal(adventure, player, who, heals * power, 'staff', piece);
       }
-      for (const who of enemiesNear(adventure, player, far)) weighs(adventure, player, who, lasts * piece.efficacy);
+      for (const who of enemiesNear(adventure, player, far)) weighs(adventure, player, who, song, lasts * piece.efficacy);
       // It counts as the end of a combo like every right click.
       for (const heard of SWUNG) heard(adventure, { player, damage: round(WEAPONS.moonwood_lantern.special.damage * power * glowOf(adventure, player)), dir, move: LAST });
     });
@@ -197,7 +210,7 @@ export const harp: Feature = {
   /** The next song, from whoever has it in hand. Anybody else hears what they still play. */
   ask(adventure, player, { song }) {
     if (!isSong(song)) return;
-    if (holds(adventure, player)) plays(adventure, player, song); else tell(adventure, { t: 'plays', who: player.id, song: songOf(adventure, player), ready: isReady(adventure, player), no: true }, player);
+    if (holds(adventure, player)) plays(adventure, player, song); else tellPlays(adventure, player, player, true);
   },
   step(adventure) {
     const s = stateOf(adventure), { now } = adventure, due = s.waiting.filter(w => now >= w.at - 1);

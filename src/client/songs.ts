@@ -1,7 +1,9 @@
 // The four songs of the Moonwood Harp as this browser knows them: what everyone plays, who feels which song, and how each looks and sounds. The rules are in rules/songs.ts and rules/features/harp.ts.
 // The notes in the world, the sign beside the weapon and the ones by your health are all drawn from `SONG_LOOKS`.
 import type { HarpNews } from '../rules/features/harp';
+import { moveIn } from '../rules/features/combat';
 import { feltNow, SONG, SONGS, type Felt } from '../rules/songs';
+import { fightOf, msOf, type Swing } from './fight';
 import type { Game } from './game';
 
 const INK = '#1d1830';
@@ -49,9 +51,9 @@ export function songChip(song: number): string {
 interface Playing { song: number; ready: boolean }
 /** every: how long it lasted when it began, for how much of that is left. */
 interface Heard extends Felt { every: number }
-interface Songs { /** The song that you asked for last. Until the rules have surely answered, an answer to an earlier press doesn't take you back to that one. */ asked: { song: number; until: number } | null; plays: Map<number, Playing>; feels: Map<number, Map<number, Heard>> }
+interface Songs { /** The song that you asked for last. Until the rules have surely answered, an answer to an earlier press doesn't take you back to that one. */ asked: { song: number; until: number } | null; /** Which song your last note was of, and until when you have to stay on it. */ stays: { song: number; until: number }; /** The swing whose note set off last. */ noted: Swing | null; plays: Map<number, Playing>; feels: Map<number, Map<number, Heard>> }
 const all = new WeakMap<Game, Songs>();
-const songsOf = (game: Game): Songs => all.get(game) ?? all.set(game, { asked: null, plays: new Map(), feels: new Map() }).get(game)!;
+const songsOf = (game: Game): Songs => all.get(game) ?? all.set(game, { asked: null, stays: { song: -1, until: 0 }, noted: null, plays: new Map(), feels: new Map() }).get(game)!;
 const FIRST: Playing = { song: 0, ready: false };
 /** What somebody plays, and whether their next right click is the strong one. */
 export const playsNow = (game: Game, who = game.you): Playing => songsOf(game).plays.get(who) ?? FIRST;
@@ -65,7 +67,11 @@ export const asksFor = (game: Game, song: number) => { songsOf(game).asked = { s
 export const songIn = (game: Game, m: HarpNews & { t: 'plays' }): number => { const { asked } = songsOf(game); return m.who === game.you && !m.no && asked && performance.now() < asked.until ? asked.song : m.song; };
 export function hearSongs(game: Game, m: HarpNews) {
   const { plays, feels } = songsOf(game), now = performance.now();
-  if (m.t === 'plays') { plays.set(m.who, { song: songIn(game, m), ready: m.ready }); if (m.no && m.who === game.you) songsOf(game).asked = null; }
+  if (m.t === 'plays') { plays.set(m.who, { song: songIn(game, m), ready: m.ready }); 
+    // You see your own notes set off first, so the rules only have a say in it when they say no, or as you come back.
+    if (m.who === game.you && m.rests && (m.no || songsOf(game).stays.song < 0)) songsOf(game).stays = { song: m.song, until: now + m.rests };
+    if (m.no && m.who === game.you) songsOf(game).asked = null;
+  }
   else if (m.t === 'feels') {
     const of = feels.get(m.who) ?? feels.set(m.who, new Map()).get(m.who)!;
     if (m.ms) of.set(m.song, { until: now + m.ms, strong: now + m.strong, every: Math.max(SONG.lasts, m.ms) }); else of.delete(m.song);
@@ -76,5 +82,14 @@ export const forgetSongs = (game: Game) => { all.delete(game); };
 export function keepPace(game: Game) {
   const { hastes } = game.land, much = feltNow(0, songsOf(game).feels.get(game.you)?.get(0), performance.now());
   if (much) hastes.set(game.position, 1 + much); else hastes.clear();
+}
+/** For how long you still have to stay on your song, in milliseconds. Call for each picture too: it sees your notes set off, and the first one of another song than before keeps you on it, as in the rules. */
+export function restsFor(game: Game, now: number): number {
+  const own = songsOf(game), s = fightOf(game).swings.get(game.you), { song } = playsNow(game);
+  if (s?.weapon === 'moonwood_lantern' && own.noted !== s) {
+    const late = msOf(s, now) - moveIn(s.weapon, s.move).contact;
+    if (late >= 0) { own.noted = s; if (own.stays.song !== song) own.stays = { song, until: now + SONG.rests - late }; }
+  }
+  return Math.max(0, own.stays.until - now);
 }
 export const nextSong = (song: number) => (song + 1) % SONGS.length;
