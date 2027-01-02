@@ -133,6 +133,23 @@ export class Behind {
   private show(step: number) { if (step !== this.now) { this.now = step; this.soften(SOFT[step]!); } }
 }
 
+/** A single picture that takes so long, in milliseconds, may be a graphics chip that is about to give up. Where the game's own code was busy for most of it, it takes longer to be sure. Past the last the computer slept. */
+const HANGS = 1500, HANGS_ANYHOW = 4000, SLEPT = 60_000;
+/** Twice within this time, and it stays plainer. */
+const TWICE = 600_000;
+/** How long after the first picture, and after the picture came back, long ones are only the chip being handed everything. */
+const HANDED = 10_000;
+/** How often it asks whether the chip's memory is full, and only if something new went there, because asking holds up the page a little. */
+const ASKS = 5000;
+const CAREFUL = 'quality-careful', TELLS = 'quality-careful-tells';
+/** 1 once the browser lost the picture here, and 2 after another time. It stays so in this browser until people pick another picture in the menu. */
+const careful = () => Number(kept.read<number>(CAREFUL)) || 0;
+/** Whether the graphics gave up here before, so that the game makes less ahead. */
+export const drawsSimply = () => careful() > 0;
+/** The graphics gave up, or are about to: from now on, and after loading again, the picture is plainer. Every page has its `Quality` go by that with `again`. */
+export function drawSimpler() { kept.write(CAREFUL, Math.min(2, careful() + 1)); kept.write(PICKED, 'low'); kept.write(TELLS, true); }
+const PLAINER = 'Your graphics stopped for a moment, so the picture is simpler now. You can change that in the menu, under Picture.';
+
 const PICKED = 'quality', FITS = 'quality-points', TOLD = 'no-chip-told';
 const NO_CHIP = 'This browser draws without your graphics chip, so the game is slow. Look for “graphics acceleration” in the browser’s settings, turn it on, and restart the browser.';
 const isPick = (v: unknown): v is Pick => v === 'auto' || v === 'low' || v === 'normal';
@@ -148,21 +165,45 @@ export class Quality {
   /** How long people have to play before they hear that there is no graphics chip, or null if they needn't. */
   private tells: number | null;
   /** show: draws like this from now on. say: tells people something for a moment. */
-  constructor(gl: WebGL2RenderingContext, private readonly window: () => Size, private readonly show: (level: Level) => void, private readonly say: (text: string) => void) {
+  constructor(private readonly gl: WebGL2RenderingContext, private readonly window: () => Size, private readonly show: (level: Level) => void, private readonly say: (text: string) => void, /** How many pictures and shapes the chip has. */ private readonly holds: () => number = () => 0) {
     this.tells = chipKind(chipName(gl)) === 'software' && !navigator.webdriver && !kept.read(TOLD) ? 8000 : null;
     this.begin();
   }
   /** How sharp the picture is right now, of 100, across and down. */
   get sharp(): number { const { points, ratio } = this.size, all = points * Math.min(ratio, FINEST.ratio) ** 2; return Math.round(100 * Math.sqrt(Math.min(1, this.levels[this.shown]!.points / all))); }
   get pick(): Pick { const picked = kept.read<unknown>(PICKED); return isPick(picked) ? picked : 'auto'; }
-  set pick(to: Pick) { kept.write(PICKED, to); if (to === 'auto') kept.write(FITS, 0); this.begin(); }
+  set pick(to: Pick) { kept.write(PICKED, to); kept.write(CAREFUL, 0); kept.write(TELLS, false); if (to === 'auto') kept.write(FITS, 0); this.begin(); }
+
+  /** Goes by what is kept, after `drawSimpler`. */
+  again() { this.settled = 0; this.hung = -Infinity; this.begin(); }
 
   /** What fits is kept as its number of points, which means the same in a window of any size. Pictures that a program takes are always the finest: it draws without a graphics chip, and nobody waits for it. */
   private begin() {
     const { pick } = this, fits = kept.read<number>(FITS), levels = this.levels = levelsFor((this.size = this.window()).points, this.size.ratio);
-    const finest = pick === 'low' ? within(levels, LOW) : SPARES ? within(levels, SPARES) : 0, last = typeof fits === 'number' && fits > 0 ? within(levels, fits * 1.1) : 0;
+    const finest = pick === 'low' ? careful() > 1 ? levels.length - 1 : within(levels, LOW) : SPARES ? within(levels, SPARES) : 0, last = typeof fits === 'number' && fits > 0 ? within(levels, fits * 1.1) : 0;
     this.fitting = pick === 'normal' || (pick === 'auto' && navigator.webdriver) ? null : new Fitting(pick === 'low' ? finest : last, finest, levels.length - 1);
     this.turn(this.fitting?.level ?? 0);
+  }
+  private settled = 0; private busy = 0; private hung = -Infinity; private held = 0; private asked = 0; private away = false;
+  /** Notices a chip that is about to give up, and steps down before it does. */
+  private strains(gap: number, counts: boolean, code: number) {
+    const now = performance.now(), { busy, away } = this, hidden = document.hidden;
+    this.busy = code; this.away = hidden || !counts;
+    if (hidden || !counts) return;
+    if (kept.read(TELLS) === true) { kept.write(TELLS, false); this.say(PLAINER); }
+    let full = false;
+    if (now - this.asked > ASKS) {
+      this.asked = now;
+      const held = this.holds();
+      if (held !== this.held) { this.held = held; for (let i = 0; i < 4 && !full; i++) { const error = this.gl.getError(); if (error === this.gl.NO_ERROR) break; full = error === this.gl.OUT_OF_MEMORY; } }
+    }
+    if (!this.settled) this.settled = now + HANDED;
+    const hangs = !away && now > this.settled && gap < SLEPT && (gap >= HANGS_ANYHOW || (gap >= HANGS && busy < gap * CODE));
+    if (!full && !hangs) return;
+    const twice = now - this.hung < TWICE; this.hung = now;
+    if (full || twice) { if (careful() < 2) { drawSimpler(); this.begin(); } return; }
+    // Once may have been something else. So it goes down for now, and up again by itself once pictures are quick.
+    if (this.fitting) { const { levels } = this, level = Math.max(this.fitting.level, within(levels, LOW)); this.fitting = new Fitting(level, this.pick === 'low' ? level : 0, levels.length - 1); this.turn(level); }
   }
   private turn(to: number) { this.shown = to; this.since = 0; this.show(this.levels[to]!); }
   /** Call for every picture. counts: whether it showed the world to someone playing. code: how long the game's own code took for it. */
@@ -170,6 +211,7 @@ export class Quality {
     if (this.tells !== null && counts && (this.tells -= gap) <= 0) { this.tells = null; kept.write(TOLD, true); this.say(NO_CHIP); }
     const size = this.window();
     if (size.points !== this.size.points || size.ratio !== this.size.ratio) this.begin();
+    this.strains(gap, counts, code);
     const { fitting, shown } = this;
     if (!fitting) return;
     if (shown !== fitting.level && (this.since += gap) >= GLIDE) this.turn(shown + Math.sign(fitting.level - shown));

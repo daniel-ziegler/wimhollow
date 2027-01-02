@@ -13,7 +13,7 @@ import { isPerched, landingOn, perchHigh, revivedOn } from '../../rules/waterfal
 import { companionOf } from '../companion';
 import { fightOf } from '../fight';
 import type { Game, Person } from '../game';
-import { FINEST, type Level } from '../quality';
+import { drawsSimply, FINEST, type Level } from '../quality';
 import { bigRootHigh } from './areas/heaps';
 import { footingAt } from './forest/soil';
 import { youAre } from './decks';
@@ -121,7 +121,7 @@ export class View {
     if (!TESTING_ONE) this.people.weapons();
     this.sun.castShadow = true;
     this.scene.matrixWorldAutoUpdate = false; // `draw` does it itself, before it leaves out what is off the picture
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.setScalar(drawsSimply() ? 1024 : 2048);
     this.sun.shadow.normalBias = 0.04;
     Object.assign(this.sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 90 });
     this.scene.add(new THREE.HemisphereLight(COLORS.skyLight, COLORS.groundLight, 1.5), this.sun, this.sun.target, this.objects.group, this.things.group, this.people.group, this.outline.group);
