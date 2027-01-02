@@ -17,8 +17,8 @@ import { ahead, wayTo, type Spot } from './marks';
 /** In seconds and tiles. */
 export const ROAMS = {
   walks: 2.1, /** As light, and to stay with somebody who walks on while he looks at them. */ dashes: 25, keeps: 7,
-  /** From how near he notices somebody, how close he comes, and how long he tries. */
-  sees: 13, stops: 2.3, tries: 6,
+  /** From how near he notices somebody (a little beyond the screen, so that his round doesn't pass anybody by), how close he comes, and how long he tries. */
+  sees: 20, stops: 2.3, tries: 6,
   /** How much room he leaves people when he walks past them. */
   room: 1.9,
   /** One after the other: he sees somebody and draws his sword, dashes up, holds it over them, lowers it and looks closer, points or throws his arms wide, walks off, and crouches before he dashes away. */
