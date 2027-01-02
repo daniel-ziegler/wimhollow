@@ -57,8 +57,10 @@ export const powersTry: StartScreen = app => {
     draw(); (document.activeElement as HTMLElement | null)?.blur();
   });
   draw(); document.getElementById('hud')!.append(box);
-  let was = 0, board = boardNow();
+  let was = 0, board = boardNow(), asked = maps;
   return { frame() {
+    // Not earlier: before the first picture there is no world yet that could hear it.
+    if (!asked) { asked = true; app.ask('powers', { waits: true }); }
     if (NEW.on) { const next = boardNow(); if (next !== board) { board = next; draw(); } return; }
     if (maps) { const { level } = standingOf(app.game); if (level !== was) { was = level; draw(); } return; } const now = app.game.worn.weapon ?? app.game.worn.offhand; if (now !== held) { held = now; draw(); } } };
 };
