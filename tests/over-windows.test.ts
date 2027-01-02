@@ -20,7 +20,7 @@ it('has every window switch things off this way', () => {
 // and what was in a closed window stays in the page. So a rule that hides something has to ask whether the window is open, too.
 it('hides nothing because of what is left in a closed window', () => {
   /** These are only in the page while they show, or say that they are on with a class. */
-  const GONE = ['#worn .call', '#moments > :not(.going)', '#more-gardens', '#map.big', '.dash-call', '.dash-call:not(.energy-call)', '.between-try', '#bag.with-chest .chest:not(.windowed)', '#hotbar .unfolded', '.unfold', '#gathered > p'];
+  const GONE = ['#worn .call', '#hotbar .call', '#moments > :not(.going)', '#more-gardens', '#map.big', '.dash-call', '.dash-call:not(.energy-call)', '.between-try', '#bag.with-chest .chest:not(.windowed)', '#hotbar .unfolded', '.unfold', '#gathered > p'];
   const wrong: string[] = [];
   for (const file of readdirSync('src/client', { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.css'))) {
     const css = readFileSync(`src/client/${file}`, 'utf8').replace(/\/\*.*?\*\//gs, '');

@@ -442,7 +442,7 @@ export const stacks: Feature = {
   },
 };
 /** How hot a fire looks, from 0 to 1. */
-const hotOf = (adventure: Adventure, s: Stack, who: Enemy) => Math.round((WAYS.fire === 'bonfire' ? Math.min(1, heatAt(adventure, who) / BONFIRE.hottest) : WAYS.fire === 'torch' ? torchOf(s) / TORCH.hottest : warmth(adventure.now - s.lit)) * 20) / 20;
+const hotOf = (adventure: Adventure, s: Stack, who: Enemy) => Math.round((WAYS.fire === 'bonfire' ? Math.min(1, heatAt(adventure, who) / BONFIRE.hottest) : WAYS.fire === 'torch' ? Math.min(1, torchOf(s) / TORCH.hottest) : warmth(adventure.now - s.lit)) * 20) / 20;
 const levelled = (adventure: Adventure, who: Enemy, s: Stack, of: Element, now: number): [level?: number, gusts?: number[], hot?: number] => (FLASH.on && of === 'radiance' ? [1 + Math.min(FLASH.every - 1, Math.floor(s.over + 0.001)), s.blown.length ? s.blown.map(until => Math.round(until - now)) : undefined] : VERBS.on ? s.blown.length ? [levelOf(s), s.blown.map(until => Math.round(until - now)), BASES.fire && of === 'fire' ? hotOf(adventure, s, who) : undefined] : BASES.fire && of === 'fire' ? [1, [], hotOf(adventure, s, who)] : [1] : []);
 function seen(adventure: Adventure): Extract<StacksNews, { t: 'on' }> {
   const { now } = adventure, all = [...worldOf(adventure).on].filter(([who]) => !isGone(adventure, who));

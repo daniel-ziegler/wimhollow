@@ -24,6 +24,8 @@ export const LIGHT = { blows: 0.15, least: 4, part: 0.01, weaker: 0.4, weakFor: 
  * radiance: a ring goes off on the enemy, or a light falls out of it, which somebody has to fetch, or your Finisher makes one burst out of all enemies near that are full of it. */
 export const WAYS: { fire: 'grows' | 'bonfire' | 'torch'; shadow: 'copies' | 'through' | 'side'; radiance: 'rings' | 'lights' | 'dawn' } = { fire: 'grows', shadow: 'copies', radiance: 'rings' };
 export const usualWays = () => { WAYS.fire = 'grows'; WAYS.shadow = 'copies'; WAYS.radiance = 'rings'; };
+/** The one of each that stays, as the page with three whole boards has them: each answers your Finisher, and each in another way. */
+export const keptWays = () => { WAYS.fire = 'torch'; WAYS.shadow = 'through'; WAYS.radiance = 'dawn'; };
 /** The really different ones. */
 export const boldWays = () => { WAYS.fire = 'bonfire'; WAYS.shadow = 'through'; WAYS.radiance = 'lights'; };
 /** reach: of a new fire, in tiles. Each Finisher inside makes it `wider`, up to `widest`, and `hotter`, up to `hottest`, and lets it last for `lasts` again. heat: of a new one, where 1 is how fire burns in the old form. outside: of whoever burns but stands in none. Everyone inside gets one more stack every `every`. most: so many for each person. */
@@ -32,12 +34,14 @@ export const BONFIRE = { reach: 1.7, wider: 0.35, widest: 3.8, heat: 1, hotter: 
 export const THROUGH = { part: 1, near: 0.7, keeps: 8000 };
 /** lands: how long a light is in the air. far: how far from the enemy it comes down. near: how close somebody has to come. lasts: after this it goes off by itself. times, reach: how hard and how far the ring of one that was fetched goes, and `alone` how hard one that wasn't. most: so many lie there at once, and then the oldest goes off. */
 export const LIGHTS = { lands: 420, far: 2.4, near: 1, lasts: 6000, times: 2, reach: 4, alone: 1, most: 6 };
-/** heat: of whoever starts to burn, as in BONFIRE. Each Finisher makes its target hotter by `step`, up to `hottest`, and everyone within `near` of it then burns as hot and as full. */
-export const TORCH = { heat: 0.35, step: 0.4, hottest: 2.5, near: 3 };
+/** heat: of whoever starts to burn, as in BONFIRE. Each Finisher makes its target hotter by `step` for every second since your last one, and by `once` at most, so that slow weapons feed it as much as quick ones. It goes up to `hottest`, and everyone within `near` of it then burns as hot and as full. */
+export const TORCH = { heat: 0.35, step: 0.22, once: 0.9, hottest: 3.5, near: 4 };
+/** With a Candle beside it (area-patches.ts), each Fire patch in its area makes your Finisher heat more and lets the fire get hotter: both are `from` plus `each` for every one of them. */
+export const STOKES = { from: 0.2, each: 0.25 };
 /** part: how much of the Finisher the clone does on top of what it copies anyway. wide: how far from the middle of the open side you may stand, and turns, more: how far on the next one opens, to either side, all in radians. */
 export const SIDE = { part: 1, wide: 1.05, turns: 1.5, more: 0.9 };
 /** part: of the Finisher's damage, for the first enemy that is full of Glow. Each further one within `near` adds `more` of that, and each Glow too many `extra`. reach: of the burst, and `wider` for each of them, up to `widest`. */
-export const DAWN = { part: 0.5, near: 4.5, more: 0.45, extra: 0.06, reach: 2.6, wider: 0.45, widest: 5.5 };
+export const DAWN = { part: 0.9, near: 4.5, more: 0.14, extra: 0.3, reach: 2.6, wider: 0.45, widest: 5.5 };
 /** What is different in their Hold. */
 export const baseHold = (element: Element, hold: Hold): Hold =>
   element === 'shadow' && BASES.shadow && hold.marks ? { ...hold, marks: { ...hold.marks, part: DARK.part } }

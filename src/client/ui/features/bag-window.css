@@ -7,7 +7,7 @@
 #hud.with-windows :is(#hotbar, #worn) .slot { cursor: pointer; }
 #hud.with-windows :is(#hint, #gathered) { visibility: hidden; }
 /* A sign over the bar stands where the hint is. */
-#hud:has(#hotbar .call, #worn .call) #hint { visibility: hidden; }
+#hud:has(#hotbar .call) #hint, #hud:has(#worn .call) #hint { visibility: hidden; }
 #hud:has(#bench:not([hidden])) .call { display: none; }
 
 /* ---- the slot for what you just crafted ---- */

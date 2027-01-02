@@ -24,9 +24,11 @@ export interface Country {
   readonly up?: true;
   /** Where its homes and trails are, if somebody chose them by hand. */
   readonly plan?: Plan;
+  /** Where somebody lives up there, in place of the homes of the plan. Those were 11 tiles apart, so that one fight brought the next home too, and the Blarebells' stood on the story's way to the Tollstorm. */
+  readonly lives?: readonly Point[];
 }
 export const COUNTRIES: readonly Country[] = [
-  { id: 'cubs', name: 'The Bramble Country', line: 'Thistle cubs live all around here. Their mother’s den is up in the rocks.', camps: ['den'], ground: [[74, 424, 54]], kind: 'cub' },
+  { id: 'cubs', name: 'The Bramble Country', line: 'Thistle cubs live all around here. Their mother’s den is up in the rocks.', camps: ['den'], ground: [[74, 424, 54]], kind: 'cub', crews: [['cub', 'cub', 'cub']] },
   { id: 'bees', name: 'The Honey Meadows', line: 'The bees keep their hives here, and the thistlurks guard them.', camps: ['beds', 'terraces'], ground: [[448, 232, 50], [500, 250, 34], [550, 262, 36], [596, 276, 40], [636, 286, 50]], kind: 'hive', crews: [['hive', 'thistlurk', 'hive'], ['hive', 'imp', 'hive']] },
   { id: 'nets', name: 'The Netmakers’ Shore', line: 'Snare imps dry their nets here. Mind your feet.', camps: ['harbour'], ground: [[238, 566, 54]], kind: 'imp', crews: [['netter', 'imp', 'imp'], ['imp', 'netter', 'imp']] },
   { id: 'dancers', name: 'The Dancing Caps', line: 'The mushrooms here dance at night, and they don’t like to be watched.', camps: ['court', 'tower'], ground: [[381, 557, 50], [418, 612, 46], [461, 666, 50]], kind: 'totter', crews: [['totter', 'whirl', 'imp'], ['totter', 'imp', 'totter']] },
@@ -34,13 +36,15 @@ export const COUNTRIES: readonly Country[] = [
   { id: 'imps', name: 'Kettle Country', line: 'All of this belongs to the imps, as far as their drums can be heard.', camps: ['town', 'drill'], ground: [[538, 626, 70], [590, 570, 46]], kind: 'imp', crews: [['imp', 'imp', 'netter', 'imp'], ['imp', 'imp', 'mender', 'imp']] },
   { id: 'watch', name: 'The Old Watch', line: 'The guards of the old city still walk their rounds here.', camps: ['barracks'], ground: [[204, 660, 58]], kind: 'imp', crews: [['imp', 'imp', 'mender'], ['imp', 'cub', 'imp']] },
   { id: 'pandas', name: 'The Bamboo Country', line: 'Everything good to eat here goes to the Pandragon.', camps: ['larder'], ground: [[682, 590, 54]], kind: 'bellstilt', crews: [['bellstilt', 'imp', 'imp']] },
-  { id: 'band', name: 'The Echo Slopes', line: 'The Blarebells practice here, and the rocks play along.', camps: ['band'], ground: [[-42, -78, 52]], kind: 'oompaw', crews: [['oompaw', 'imp', 'oompaw'], ['oompaw', 'imp', 'imp']], up: true },
-  { id: 'flock', name: 'The Woolly Heights', line: 'Woolgathers graze here, and their wool hangs on every bush.', camps: ['flock'], ground: [[-284, 0, 62]], kind: 'fleecer', up: true },
-  { id: 'moles', name: 'Grumpeak Ridge', line: 'The Grumpeaks live here, under every heap of stones.', camps: ['quarry', 'twins'], ground: [[28, -272, 78]], kind: 'moletain', up: true },
+  { id: 'band', name: 'The Echo Slopes', line: 'The Blarebells practice here, and the rocks play along.', camps: ['band'], ground: [[-42, -78, 52]], kind: 'oompaw', crews: [['oompaw', 'imp', 'oompaw'], ['oompaw', 'imp', 'imp']], up: true, lives: [[-17.5, -74.4], [-19.2, -52.4], [-44.9, -42.7], [-64.5, -32.1]] },
+  { id: 'flock', name: 'The Woolly Heights', line: 'Woolgathers graze here, and their wool hangs on every bush.', camps: ['flock'], ground: [[-284, 0, 62]], kind: 'fleecer', up: true, lives: [[-304.5, -18.9], [-259.1, -15.1], [-266, 29.9], [-285.3, 35.9], [-273.8, -36.2], [-233.3, -10.3]] },
+  { id: 'moles', name: 'Grumpeak Ridge', line: 'The Grumpeaks live here, under every heap of stones.', camps: ['quarry', 'twins'], ground: [[28, -272, 78]], kind: 'moletain', up: true, lives: [[23.2, -294], [36.1, -308.3], [-28, -247.4], [61.5, -327.4], [87.4, -303.9]] },
 ];
 /** Where their homes are, and the narrow trails from those to their camps. */
 export interface Plan { readonly homes: readonly Point[]; readonly trails: readonly (readonly Point[])[] }
 export const planOf = (country: Country): Plan => country.plan ?? PLANNED[country.id] ?? { homes: [], trails: [] };
+/** Where its enemies live. */
+export const livesIn = (country: Country): readonly Point[] => country.lives ?? planOf(country).homes;
 
 /** The homelands of `camped-40`, some homes of which were inside a ruin or behind something large. */
 export const COUNTRIES_FIRST: readonly Country[] = COUNTRIES.map(c => { const plan = FIRST_PLANNED[c.id]; return plan ? { ...c, plan } : c; });

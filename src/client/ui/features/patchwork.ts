@@ -1227,7 +1227,8 @@ export const patchwork: StartScreen = app => {
       box = svg.getBoundingClientRect();
       // Letting go of the pressed piece now is quick. Once the drawing has changed, the browser would place the whole page for it.
       const pressed = document.activeElement; if (pressed instanceof SVGElement && svg.contains(pressed)) pressed.blur();
-      if (touch) slips = [0, 0];
+      // A finger covers what is under it, so there it hangs a little higher.
+      if (touch) slips = [0, 0.95];
       document.body.classList.add('dragging'); document.body.append(grabbing);
     }
     const was = hover, first = begun;
