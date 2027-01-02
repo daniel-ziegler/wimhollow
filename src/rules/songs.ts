@@ -13,8 +13,8 @@ export const SONGS: readonly Song[] = [
 export const HEALS_MORE = 0.5;
 /** Which one it is, by its place in the list. */
 export const HEALING = 3;
-/** lasts: for how long somebody feels a song after a note came to them, in milliseconds. chorus: what the right click after Shift does: for how long it is strong, for everyone how near, in tiles, and what it heals. */
-export const SONG = { lasts: 5000, chorus: { lasts: 4000, reach: 8, heals: 12 } } as const;
+/** lasts: for how long somebody feels a song after a note came to them, in milliseconds. rests: for how long nobody can change their song once its first note is out. Until that note they change it as often as they like. chorus: what the right click after Shift does: for how long it is strong, for everyone how near, in tiles, and what it heals. */
+export const SONG = { lasts: 5000, rests: 2000, chorus: { lasts: 4000, reach: 8, heals: 12 } } as const;
 export const isSong = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < SONGS.length;
 /** What somebody feels of one song: until when, and until when it is strong. */
 export interface Felt { until: number; strong: number }

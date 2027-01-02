@@ -229,8 +229,8 @@ export class MagicBolts {
   grows(who: number, body: { x: number; z: number }, at: Spot, element: Element | null, much: number, now: number, swells = 0, ago: number | null = null, swing = 0) {
     // With each step it jumps in size and gives way again, and toward the end it can hardly be held.
     const jumps = ago === null || this.calm() ? 0 : Math.exp(-ago / 75), wild = this.calm() ? 0 : much ** 2, r = (0.1 + 0.2 * much) * (1 + LOOKS.swells * swells) * (1 + 0.3 * jumps + 0.05 * wild * Math.sin(now / 23)) * LOOKS.size / 0.75;
-    // It lies the way the tip goes as they swing, and its tail begins there.
-    const dir = Math.atan2(at.x - body.x, at.z - body.z) + Math.PI / 2, tail = 0.4 * swing ** 2, light = 0.8 + 0.5 * much + 0.6 * jumps + 0.5 * swells, spot = { x: at.x, y: at.y + r * 0.35, z: at.z };
+    // It lies the way the tip goes as they swing, and its tail begins there. Until then it sits right around the crystal, and it is a little above the tip when it leaves, where its flight begins.
+    const dir = Math.atan2(at.x - body.x, at.z - body.z) + Math.PI / 2, tail = 0.4 * swing ** 2, light = 0.8 + 0.5 * much + 0.6 * jumps + 0.5 * swells, spot = { x: at.x, y: at.y + r * 0.35 * swing ** 2, z: at.z };
     this.grown.set(who, { at: spot, dir, r, light, tail, when: now });
     this.orbs.show(element ?? 'silver', spot, { x: Math.sin(dir), y: 0, z: Math.cos(dir) }, r, now, FACING, { tail: LOOKS.long * tail, light: LOOKS.glow * light });
     if (!element && !this.calm() && Math.random() < 0.25 + 0.4 * much) { const a = Math.random() * 6.28, r = 0.45 + 0.35 * much; this.twinkle({ x: at.x + Math.sin(a) * r, y: at.y + (Math.random() - 0.3) * r, z: at.z + Math.cos(a) * r, vx: -Math.sin(a) * r * 3.4, vy: 0, vz: -Math.cos(a) * r * 3.4, at: now, lasts: 280, size: 0.1 }, SPARKLES); }
