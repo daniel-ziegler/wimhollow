@@ -18,7 +18,7 @@ export const puffball: Camp = {
   idea: 'Roll the giant puffball up to the gate. More of you push faster, and enemies push back.',
   name: 'The Rolling Puffball', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'hard',
   line: 'A palisade closes the only way, and no weapon gets through its gate. But a giant puffball lies at the bottom of the road. Stand next to it and it rolls uphill, faster with each of you. Enemies that fight beside it push it back, so some of you push while the others keep them away. Whoever stands in its way is run over. At the gate it bursts, and its dust stuns everyone behind it.',
-  gives: { blue_silk: 4 },
+  gives: { blue_silk: 4 }, steps: true,
   build(s: OnStage) {
     const lengths = ROAD.slice(1).map(([r, u], i) => Math.hypot(r - ROAD[i]![0], u - ROAD[i]![1])), long = lengths.reduce((a, b) => a + b, 0);
     /** The spot so many tiles along the road. */
@@ -33,8 +33,8 @@ export const puffball: Camp = {
     const waves: readonly { at: number; says: string; who: readonly Who[] }[] = [
       { at: 0.1, says: 'They want it back! Keep them off the puffball while others push.', who: [['imp', 'elite', -10.6, -9], ['imp', 'veteran', -11, -11], ['netter', 'scrapper', -9, -7.6]] },
       { at: 0.38, says: 'More of them from the right!', who: [['totter', 'elite', 11, 1.8], ['imp', 'veteran', 10, 0], ['whirl', 'veteran', 11.6, 4]] },
-      { at: 0.64, says: 'From the front and from behind!', who: [['imp', 'elite', 1, 11.6], ['netter', 'veteran', -1.4, 10.4], ['imp', 'elite', -4.6, -4.6, 0.7]] },
-      { at: 0.86, says: 'Nearly there. The last ones hold the gate!', who: [['totter', 'elite', 0, 14.6, 0.7], ['imp', 'elite', 4, 11]] },
+      { at: 0.64, says: 'From the front and from behind!', who: [['imp', 'elite', 1, 11.6], ['netter', 'veteran', -1.4, 10.4], ['imp', 'veteran', -4.6, -4.6]] },
+      { at: 0.86, says: 'Nearly there. The last ones hold the gate!', who: [['totter', 'veteran', 0, 14.6, 0.7], ['imp', 'elite', 4, 11]] },
     ];
     s.says = 'The gate won’t open for any weapon. Beat the guards and roll the puffball up the road.';
     s.lastChest(0, 31);
