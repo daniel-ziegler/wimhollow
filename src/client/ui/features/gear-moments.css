@@ -1,0 +1,36 @@
+/* What gear does by moment, on trial (ui/gear-moments.ts). */
+.patchwork .looks { display: flex; gap: .2rem; }
+#hud #bag .patchwork .looks button { min-height: 0; padding: .15rem .5rem; border: 2px solid var(--ink); border-radius: .5rem; background: #fffaf0; color: var(--ink); font: 700 .75rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; cursor: pointer; }
+#hud #bag .patchwork .looks button:hover { background: #fff1c9; }
+#hud #bag .patchwork .looks button[aria-pressed="true"] { background: var(--ink); color: #fffaf0; }
+:where(.by-touch) #hud #bag .patchwork .looks button { padding: .45rem .6rem; }
+.patchwork .moment { padding: .3rem .45rem .35rem; border: 2px solid var(--ink); border-radius: .6rem; background: color-mix(in srgb, var(--slot) 20%, #fffaf0); }
+#hud #bag .patchwork .by-moment > div > .moment { margin-top: .3rem; }
+.patchwork .moment .top { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .45rem; }
+.patchwork .moment h4 { margin: 0; font: 600 .92rem/1.25 Fredoka, sans-serif; }
+.patchwork .moment p { margin: 0; }
+.patchwork .moment p > span { display: inline-block; margin-right: .5rem; }
+.patchwork .moment i { flex: none; box-sizing: border-box; width: 1.5rem; height: 1.5rem; padding: 1px; border: 1.5px solid var(--ink); border-radius: .35rem; background: #fffaf0; }
+.patchwork .moment .with { background: var(--slot); }
+.patchwork .moment .who { display: flex; flex: none; align-items: center; gap: .15rem; }
+.patchwork .moment .then { color: #17766a; }
+#hud .patchwork .moment ul { display: flex; flex-direction: column; gap: .2rem; margin: .25rem 0 0; padding: 0; list-style: none; }
+#hud .patchwork .moment li { display: flex; align-items: center; gap: .4rem; margin: 0; padding: 0; border-radius: .4rem; }
+/* A step of a chain stands below what sets it off. */
+#hud .patchwork .moment li.after { margin-left: 1.1rem; }
+.patchwork .moment .after { position: relative; }
+.patchwork .moment li.after::before { content: "↳"; margin-left: -1rem; width: .6rem; font-weight: 800; color: #17766a; }
+.patchwork .moment.short summary { cursor: pointer; list-style: none; }
+.patchwork .moment.short summary::-webkit-details-marker { display: none; }
+.patchwork .moment.short summary::after { content: ""; flex: none; width: .5rem; height: .5rem; margin: 0 .2rem .2rem auto; border: solid var(--ink); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.patchwork .moment.short[open] summary::after { transform: rotate(-135deg); margin-bottom: -.2rem; }
+.patchwork .moment.short summary .who { flex-wrap: wrap; gap: .25rem; }
+.patchwork .moment.short summary .who > span { display: flex; align-items: center; gap: .15rem; }
+.patchwork .moment.short summary .after::before { content: "→"; font-weight: 800; color: #17766a; }
+.patchwork .moment.short summary .less::before { margin-right: .1rem; }
+#hud #bag .patchwork .moment .when { display: inline; font: inherit; font-weight: 800; }
+.patchwork .moment .does { display: block; }
+/* A patch that won't do anything then any more, while something is moved. */
+.patchwork .moment .gone { color: #a81d17; }
+.patchwork .moment .gone i { border-color: #c2261f; background: linear-gradient(to top right, transparent 46%, #c2261f 47% 53%, transparent 54%), #ffd9d2; }
+.patchwork .moment .gone i img { opacity: .55; }

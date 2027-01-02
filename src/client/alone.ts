@@ -68,6 +68,7 @@ import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { boardWith } from '../rules/features/build';
 import { lay, replace, respot } from '../rules/features/patchwork';
 import { useTouch } from '../rules/patch-touch';
+import { GEAR_LOOK } from './ui/gear-moments';
 import { usePendants } from '../rules/features/tank-pendants';
 import { RADIANT_BOARD, TANK, useAreas, useCat, useEdge, useHearts, useIdeas, useRadiant, useTank } from '../rules/tank-trial';
 import { isPlacesOn } from '../rules/patch-places';
@@ -104,6 +105,8 @@ const NIGHT = TRY.includes('show=night');
 /** The three paths through the first patches, on trial (rules/patch-ladders.ts). */
 const LADDERS = TEST !== null && query.has('ladders');
 /** Patches help everything they touch, on trial (rules/patch-touch.ts). */
+/** What gear does, told by moment, on trial (ui/gear-moments.ts). */
+if (TEST !== null && query.has('moments')) GEAR_LOOK.on = true;
 /** A tank whose Turtle goes off, on trial (rules/tank-trial.ts). */
 if (TEST !== null && query.has('tank')) { useTank(); if (query.get('tank') === 'radiant') useRadiant(); if (query.get('tank') === 'cat') useCat(); if (query.get('tank') === 'pendants') usePendants(); if (query.get('tank') === 'edge') useEdge(); if (query.get('tank') === 'hearts') useHearts(); if (query.get('tank') === 'ideas') useIdeas(); if (query.get('tank') === 'areas') { useCat(); useAreas(); } }
 if (LADDERS || TEST !== null && query.has('touch')) useTouch();

@@ -6,6 +6,10 @@ const shut = new WeakSet<Game>();
 /** Whether Ondalo doesn't talk to you yet, because you haven't got a canoe (`isTraderOpen` in rules/features/meet-trader.ts). */
 export const isTraderShut = (game: Game) => shut.has(game);
 export const hearTrader = (game: Game, isShut: boolean) => { if (isShut) shut.add(game); else shut.delete(game); };
+const traded = new WeakSet<Game>();
+/** Whether you have seen its wares since the page opened. Its gift only comes once you are done with them, so until then the goal says that there is more (`traderGoal` in goals.ts). */
+export const hasTraded = (game: Game) => traded.has(game);
+export const sawWares = (game: Game) => { traded.add(game); };
 const figures = new WeakMap<Game, Object3D>();
 export const showTrader = (game: Game, figure: Object3D) => { figures.set(game, figure); };
 export function traderIn(game: Game): { x: number; z: number; figure: Object3D | null } | null {
