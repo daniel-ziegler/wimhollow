@@ -286,10 +286,10 @@ export function inkPairs(pairs: readonly (readonly [number, number])[], size: nu
 }
 /** For a dark part of a creature in front of another dark one: its soft line gets darker and a little wider. */
 export function dark(shape: THREE.BufferGeometry) { const out = shape.getAttribute('aOut').array as Float32Array; for (let i = 0; i < out.length; i++) out[i]! *= 2; return shape; }
-/** A pale shape for what is hidden. Not for feet, which are always a little hidden by grass. */
-export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters, from = 0.3) => {
-  const paint = make(/* glsl */`out float vUp; void main() { vec4 w = PLACE*vec4(position, 1.); vUp = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`,
-    /* glsl */`in float vUp; uniform vec3 uColor; uniform float uFrom; void main() { if (vUp < uFrom) discard; o = vec4(screen(uColor), .35); }`, { transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, ...extra });
+/** A pale shape for what is hidden. Not for feet, which are always a little hidden by grass. own: how much of it is in the figure's own colors, so that people find themselves behind a trunk as well as behind a white birch. */
+export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters, from = 0.3, own = 0) => {
+  const paint = make(/* glsl */`${own ? 'in vec3 color; out vec3 vOwn; ' : ''}out float vUp; void main() { vec4 w = PLACE*vec4(position, 1.); vUp = w.y; ${own ? 'vOwn = color; ' : ''}gl_Position = projectionMatrix*viewMatrix*w; }`,
+    /* glsl */`in float vUp; ${own ? 'in vec3 vOwn; ' : ''}uniform vec3 uColor; uniform float uFrom; void main() { if (vUp < uFrom) discard; o = vec4(screen(${own ? `mix(uColor, vOwn, ${own.toFixed(2)})` : 'uColor'}), ${own ? '.62' : '.35'}); }`, { transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, ...extra });
   paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uFrom: { value: from } };
   return paint;
 };

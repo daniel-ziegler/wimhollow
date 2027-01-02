@@ -209,6 +209,7 @@ export class Adventuring implements App {
     const pointed = online ? this.pointed(true) : null;
     if (pointed && useWord(pointed) && (!this.fighting(now) || this.reaches(pointed))) { this.target = pointed; this.offer = null; }
     this.offer?.sign?.classList.add('now');
+    this.view.takes = this.target;
     this.mark(elapsed);
     const shown = this.game.me?.shown, near: Near = (x, z, radius) => this.view.near(x, z, radius, shown);
     lap('steps');

@@ -604,7 +604,7 @@ export class PeopleView {
   private readonly fill = inkFill(marks(PERSON | SOLID));
   private readonly line = inkLine(marks(PERSON | SOLID));
   /** Drawn only where something else stands in front, so you can see people behind trees. */
-  private readonly hidden = inkGhost(COLORS.golds[3], { ...marks(PERSON), stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc }, GHOST_FROM);
+  private readonly hidden = inkGhost(COLORS.golds[3], { ...marks(PERSON), stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc }, GHOST_FROM, 0.75);
   /** Around you, only where something hides you, so that you find yourself without a name over you. */
   private readonly around = inkHalo(0xfff3da, 3, HALO_FROM);
   private readonly whole = inkShape();
