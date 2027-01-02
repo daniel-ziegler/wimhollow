@@ -2,8 +2,10 @@
 import type { WeaponMapNews } from '../rules/features/weapon-maps';
 import { lateHome, type LateKind } from '../rules/features/late';
 import { GIANT_NAMES } from '../rules/features/one-attack';
-import { alongWith, BIOMES, hasWeaponMaps, MAP_IDS, puzzleOf, showsMap, WEAPON_MAPS, type BiomeId, type MapId } from '../rules/weapon-maps';
+import { alongWith, BIOMES, hasWeaponMaps, MAP_IDS, priceOf, puzzleOf, showsMap, WEAPON_MAPS, type BiomeId, type MapId } from '../rules/weapon-maps';
+import type { Items } from '../rules/items';
 import type { Game } from './game';
+import { standingOf } from './levels';
 
 /** Where each late boss is, and what to do there. */
 export const BOSS_MAPS: Readonly<Record<LateKind, { readonly place: string; readonly task: string }>> = {
@@ -31,8 +33,10 @@ export const weaponMapsOf = (game: Game): Told => all.get(game) ?? NOTHING;
 export type MapStep = 'far' | 'sold' | 'own' | 'known' | 'made';
 export function stepOf(game: Game, id: MapId): MapStep {
   const { been, own, made } = weaponMapsOf(game);
-  return game.bag[id] || made.has(id) ? 'made' : game.recipes.has(id) ? 'known' : own.has(id) ? 'own' : !showsMap(id, been) ? 'far' : 'sold';
+  return game.bag[id] || made.has(id) ? 'made' : game.recipes.has(id) ? 'known' : own.has(id) ? 'own' : !showsMap(id, been, standingOf(game).level) ? 'far' : 'sold';
 }
+/** What this map costs you now. */
+export const priceNow = (game: Game, id: MapId): Items => priceOf(id, one => weaponMapsOf(game).own.has(one) || game.recipes.has(one));
 /** The maps that this land has a place for. */
 export const mapsHere = (game: Game): MapId[] => MAP_IDS.filter(id => { const { boss } = WEAPON_MAPS[id]; return !boss || lateHome(game.land.map, boss) !== undefined; });
 export interface Marked { readonly id: MapId; /** All that you learn there. */ readonly all: readonly MapId[]; readonly step: MapStep; readonly x: number; readonly z: number; /** The nearest of those that you haven't learned yet. */ readonly next: boolean }

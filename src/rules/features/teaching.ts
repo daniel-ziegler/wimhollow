@@ -50,7 +50,7 @@ const note = (puzzle: string) => `teaches:${puzzle}`;
 const isTaught = (adventure: Adventure, puzzle: string) => adventure.recall(note(puzzle)) === true;
 /** The same for one person, where puzzles are everyone's own. */
 const ownNote = (key: string, puzzle: string) => `taught:${key}:${puzzle}`;
-const wasTaught = (adventure: Adventure, player: Player, puzzle: string) => (isEachOwn(adventure) ? adventure.recall(ownNote(adventure.key(player), puzzle)) === true : isTaught(adventure, puzzle));
+export const wasTaught = (adventure: Adventure, player: Player, puzzle: string) => (isEachOwn(adventure) ? adventure.recall(ownNote(adventure.key(player), puzzle)) === true : isTaught(adventure, puzzle));
 /** It teaches this person nothing more, or nobody where it is shared. */
 export const markTaught = (adventure: Adventure, player: Player, puzzle: string) => adventure.remember(isEachOwn(adventure) ? ownNote(adventure.key(player), puzzle) : note(puzzle), true);
 /** Every puzzle that this world has. */

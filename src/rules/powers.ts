@@ -10,7 +10,7 @@ export const POWER_INFO: Readonly<Record<Power, { readonly name: string; readonl
   gather: { name: 'Gather', says: 'Pulls every enemy around you into one pile at your feet, dazed', wait: 10_000, level: 3 },
   leap: { name: 'Leap', says: 'You jump to where you point and slam down. If that beats an enemy, half the cooldown comes back', wait: 8000, level: 9 },
   giant: { name: 'Giant', says: 'Your next attack or right click is twice as large and hits much harder', wait: 10_000, level: 6 },
-  vanish: { name: 'Vanish', says: 'Enemies lose you. Your first attack ends it, and is a Finisher that hits twice as hard', wait: 20_000, level: 12 },
+  vanish: { name: 'Vanish', says: 'Enemies lose you. Your first attack ends it, and is a Finisher that hits three times as hard', wait: 20_000, level: 12 },
   banner: { name: 'Rallying Banner', says: 'Everyone around it hits harder and is hurt less', wait: 45_000, level: 3 },
 };
 export const POWER_IDS = Object.keys(POWER_INFO) as Power[];
@@ -27,9 +27,9 @@ export const RUSHING = { lasts: 4000, quicker: 0.4, keeps: 0.7, most: 900 };
 export const GATHERING = { reach: 6.5, winds: 140, flies: 260, dizzy: 500, ring: 1, damage: 8, boss: 9, drags: 3.2 };
 export const LEAPING = { far: 6.5, least: 1.2, airs: 450, reach: 2.6, damage: 35, stagger: 500, push: 1.1, back: 0.5 };
 /** body: how large they are while it waits. weapon: how much larger the weapon is on top of that. shakes: whoever is this close to the first one it meets is hit as well, by any weapon. */
-export const GROWING = { bigger: 2, stronger: 2.5, shakes: 2.4, body: 1.45, weapon: 0.5 };
+export const GROWING = { bigger: 2, stronger: 2, shakes: 2.4, body: 1.45, weapon: 0.5 };
 /** late: a browser may be a little behind with its attack. shown: whoever only holds the button down stays hidden at least this long, so that it is seen at all. */
-export const VANISHING = { lasts: 4000, stronger: 2, late: 250, shown: 350 };
+export const VANISHING = { lasts: 4000, stronger: 3, late: 250, shown: 350 };
 export const BANNER = { stands: 20_000, reach: 4.5, ahead: 0.9, stronger: 0.15, less: 0.15, more: 0.2, heals: 0.05, every: 2000 };
 
 /** How far and which way a leap goes. Browser and server both ask here. */
