@@ -25,7 +25,7 @@ body:is(.at-garden, .at-pot, .at-table) #homeward { opacity: 0; pointer-events: 
 
 /* The screen turns the bluish white of spirits and opens again at home. */
 #blink { position: fixed; inset: 0; z-index: 5; background: radial-gradient(circle, #fbfeff, #dcefff 75%); opacity: 0; pointer-events: none; transition: opacity .7s; }
-#blink.shuts { opacity: 1; transition: opacity .6s ease-in; }
+#blink.is-light { opacity: 1; transition: opacity .6s ease-in; }
 
 /* On the big map, while you choose where your home is. */
 .home-card { position: absolute; z-index: 3; left: 50%; top: calc(100% + 1.1rem); translate: -50% 0; box-sizing: border-box; width: max-content; max-width: min(34rem, 100%); display: flex; align-items: center; justify-content: center; gap: .5rem .9rem; padding: .6rem .9rem .7rem; border: 3px solid #1d1830; border-radius: 1.4rem; background: #fbf3dc; box-shadow: 0 4px 0 rgb(29 24 48 / .42); color: #1d1830; cursor: default; }

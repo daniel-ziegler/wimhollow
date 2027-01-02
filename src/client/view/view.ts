@@ -9,7 +9,7 @@ import { Edges } from './edges';
 import { PLAYER_RADIUS } from '../../rules/config';
 import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
-import { boundFor } from '../bound';
+import { boundFor, drew, isVeiled } from '../bound';
 import { isPerched, landingOn, perchHigh, revivedOn } from '../../rules/waterfall';
 import { companionOf } from '../companion';
 import { fightOf } from '../fight';
@@ -455,9 +455,10 @@ export class View {
     });
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
-    if (this.forest) { this.forest.halfway = this.backdrop.halfway; this.forest.beyond = this.backdrop.spare; this.forest.ahead = game && this.map && fightOf(game).down.has(game.you) ? fightOf(game).wakes ?? revivedOn(this.map) : game ? boundFor(game) : null; }
+    if (this.forest) { this.forest.halfway = this.backdrop.halfway; this.forest.beyond = this.backdrop.spare; this.forest.veiled = !!game && isVeiled(game); this.forest.ahead = game && this.map && fightOf(game).down.has(game.you) ? fightOf(game).wakes ?? revivedOn(this.map) : game ? boundFor(game) : null; }
     const stands = tour || !game || !me || this.look?.opens ? 0 : bigRootHigh(game.land.map, me.shown.x, me.shown.z) && footingAt(game.land.map, me.shown.x, me.shown.z);
     this.land.frame({ high: stands, focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : mine ?? null, wim: tour || !game ? null : this.wimIn(game), fighting: !!game && fightOf(game).inCombat, foe: game && mine && !tour ? this.foeNear(game, mine) : null, fighters: game && mine && !tour ? this.fightersIn(game, mine, others, now) : [], people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
+    if (game && me) drew(game, me.shown, !this.forest?.lacking);
     lap('land');
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);
