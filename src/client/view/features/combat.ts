@@ -1759,6 +1759,8 @@ class CombatScene implements Scene {
           // The greatbow kicks back.
           if (h.by === this.game.you && this.fight.weaponOf(h.by) === 'emberwood_greatbow') this.kicks(back, this.fight.swings.get(h.by)?.move === 2 ? 0.14 : 0.09, now);
         } else if (h.does === 'quick' || h.does === 'twin') this.stir.loosed(h, h.dir, 1);
+        // Everyone comes onto the line of its right click.
+        else if (h.does === 'roots' && h.n && h.by === this.game.you) this.kicks(0.733, 0.08, now);
         break;
       }
       case 'cast': case 'healed': case 'swing': case 'echo': case 'struck': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'toot': case 'plug': case 'dizzy': case 'crag': break;

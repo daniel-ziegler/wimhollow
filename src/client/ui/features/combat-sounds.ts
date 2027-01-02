@@ -402,8 +402,8 @@ export class FightSounds {
           case 'hops': tone(t, 0.12, 180 * p, 48, 1.2); [0, 0.022, 0.044].forEach(d => { tone(t + d, 0.05, 260 * p, 90, 0.55, 'triangle'); hiss(t + d, 0.11, 5000 * p, 1300, 0.4, 0.003); }); break;
           case 'winds': tone(t, 0.022, 900 * p, 420, 0.13, 'square'); tone(t, 0.04, 260 * p, 160, 0.26, 'triangle'); hiss(t, 0.018, 3600, 1500, 0.24, 0.001); break;
           case 'bursts': tone(t, 0.32, 150, 36, 1.1); hiss(t, 0.28, 4800, 420, 0.75, 0.003); [0, 0.03, 0.055, 0.09].forEach((d, i) => { hiss(t + d, 0.04, 7600 - i * 500, 3400, 0.4 - i * 0.07, 0.001); tone(t + d, 0.1, (2100 + i * 330) * p, (2000 + i * 330) * p, 0.05, 'triangle'); }); break;
-          // The ground tears open along the line, wood creaks as it is pulled tight, and a thud as everyone stands on it.
-          case 'roots': hiss(t, 0.2, 420 * p, 1700 * p, 0.7, 0.01); tone(t, 0.16, 95 * p, 190 * p, 0.7, 'triangle'); [0.07, 0.13, 0.18].forEach((d, i) => tone(t + d, 0.05, (250 + i * 60) * p, (330 + i * 70) * p, 0.1, 'sawtooth')); if (h.n) { tone(t + 0.3, 0.2, 130 * p, 40, 1.1); hiss(t + 0.3, 0.1, 1300 * p, 260, 0.5, 0.003); } break;
+          // A breath drawn in along the line, and a thud with a soft ring as everyone stands on it.
+          case 'roots': hiss(t, 0.2, 420 * p, 1700 * p, 0.7, 0.01); tone(t, 0.16, 95 * p, 190 * p, 0.7, 'triangle'); hiss(t + 0.02, 0.28, 900 * p, 4200 * p, 0.45, 0.2); if (h.n) { tone(t + 0.3, 0.26, 130 * p, 36, 1.4); [660, 990].forEach((f, i) => tone(t + 0.3 + i * 0.02, 0.5, f, f * 0.997, 0.09, 'triangle')); hiss(t + 0.3, 0.1, 1300 * p, 260, 0.5, 0.003); } break;
           case 'stick': tone(t, 0.07, 250 * p, 110, 0.28, 'triangle'); hiss(t, 0.04, 1500, 500, 0.16, 0.002); break;
         }
         break;
