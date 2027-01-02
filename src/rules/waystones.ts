@@ -5,6 +5,7 @@ import { hardGround, levelThere } from './hard-places';
 import type { Items } from './items';
 import type { Land } from './land';
 import type { WorldMap } from './map';
+import { hasMender } from './mender';
 import { nowAt } from './moved';
 import { far } from './numbers';
 import { inCanoesWay } from './ride';
@@ -46,6 +47,10 @@ export type WaystoneId = keyof typeof WAYSTONES;
 export const WAYSTONE_IDS = Object.keys(WAYSTONES) as WaystoneId[];
 export const isWaystoneId = (id: unknown): id is WaystoneId => typeof id === 'string' && Object.hasOwn(WAYSTONES, id);
 export const waystoneOf = (id: WaystoneId): Waystone => WAYSTONES[id];
+/** The one of the Glowing Deeps stands beside the Mender, left of her and off the path, where Becca wants it, close enough that whoever talks to her has been at it too. In WAYSTONES it keeps its place from before, because the land was made with room around that. */
+const BESIDE_MENDER: Spot = { x: 594.2, z: 652 };
+/** Where one stands on this land. */
+export const stoneAt = (map: WorldMap, id: WaystoneId): Spot => nowAt(map, id === 'glow' && hasMender(map) ? BESIDE_MENDER : waystoneOf(id));
 /** Whether a land has them: only the one that they were measured on. */
 export const hasWaystones = (map: Pick<WorldMap, 'divided' | 'mountain'>) => Boolean(map.divided) && map.mountain === 'climb';
 
