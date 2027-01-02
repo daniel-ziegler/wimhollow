@@ -12,6 +12,7 @@ export const ON_PHONE: Readonly<Record<string, string>> = {
   'element-bases': 'Pick an element at the left, then one of its three forms. Which form of each do you want to keep playing?',
   'area-patches': 'Hold the big sword button: your Finisher throws one flame. Then tap Menus, then Patchwork, and bring more Fire into the Candle’s area, until five fly at once.',
   'patch-ideas': 'Tap Menus, then Patchwork, and move things until the layout points at the top go up. Then close it and land Finishers to feel the difference.',
+  'new-seekers': 'Tap “Patchwork”, then the Hot Coal on the board to see how many Fire patches it counts, and bring it more of them. Close it and fight. Then try another from the table. Which one made you want to build everything around it?',
   'new-prices': 'Tap “Patchwork”, then the Siphon between your sword and the Crow Feather: one gets weaker, and the other much stronger. Close it, fight, and then put it between other things. What did you like to weaken, and for what?',
   'new-hearts': 'Tap “Patchwork”, drag a heart from the table onto the board, fight, and swap it for another. Tap one to read what it does there. Which do you want, and did you care where it lay?',
   'new-board': 'Fight, then tap “Patchwork”, move a few patches and fight again. Tap one to read what it does right now, and again to turn it. Did moving them change how you fight?',

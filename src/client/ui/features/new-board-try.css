@@ -10,7 +10,7 @@
 #new-board-open { pointer-events: auto; position: fixed; right: 1.4rem; top: 7.5rem; z-index: 12; min-width: 5.5rem; }
 #new-board .says { box-sizing: border-box; min-height: 4em; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font: 700 .95rem/1.33 Nunito, sans-serif; }
 #new-board .room { flex: 1; min-height: 0; }
-#new-board .tabs { display: flex; justify-content: center; gap: .25rem; } #new-board .tabs:empty { display: none; }
+#new-board .tabs { display: flex; justify-content: center; gap: .2rem; } #new-board .tabs button { padding: 0 .42rem; font-size: .8rem; } #new-board .tabs:empty { display: none; }
 #new-board svg { display: block; width: 100%; height: 100%; touch-action: none; overflow: visible; cursor: default; }
 #new-board .piece { cursor: grab; }
 #new-board.drags, #new-board.drags .piece { cursor: grabbing; }

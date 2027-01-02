@@ -12,8 +12,8 @@ import { POWERS } from './powers';
 import { SPIRIT } from './spirit';
 import { useTricks } from './element-tricks';
 
-/** more: the page has every patch there is, and shows the hearts or those with a price first. */
-export const MORE = ['hearts', 'prices'] as const;
+/** more: the page has every patch there is, and shows the hearts, those with a price or those that look for a type first. */
+export const MORE = ['hearts', 'prices', 'seekers'] as const;
 export type More = (typeof MORE)[number];
 export const NEW: { on: boolean; more: More | null } = { on: false, more: null };
 /** Call it once, before the world starts. */
@@ -30,6 +30,7 @@ export interface PatchInfo {
   /** It gives this to all that it touches. */ readonly gives?: Element;
   /** It has this itself from the start. */ readonly own?: Element;
   readonly does?: Does;
+  /** It is so strong by itself, and more for each patch of this kind or element that it touches or that lies in its area. */ readonly grows?: { readonly plain: number; readonly each: number; readonly of: Kind | Element; readonly area?: number };
   readonly helps?: { readonly what: Much; /** Without anything else. */ readonly plain: number; /** For each patch of this kind that it touches, or of this element in its area. */ readonly each: number; readonly of: Kind | Element; /** How many squares its area reaches. Without it, only what it touches counts. */ readonly area?: number };
   /** Fire can have so many more stacks for each Fire patch that it touches. */ readonly holds?: number;
   /** It weakens what lies at its taking side, by PRICE.takes, and its giving side gets PRICE.gives times what that was worth: as strength, as speed, or by going off once more every few times. */ readonly price?: Into;
@@ -52,6 +53,12 @@ export const PATCHES = {
   healing_patch: { does: 'heals' },
   turtle: { does: 'plates' },
   crow_feather: { kind: 'bird', own: 'shadow', does: 'dives' },
+  beehive: { does: 'heals', grows: { plain: 0.5, each: 0.35, of: 'plant', area: 2 } },
+  frog: { does: 'dives', grows: { plain: 0.5, each: 0.35, of: 'bug' } },
+  magpie_nest: { kind: 'bird', does: 'plates', grows: { plain: 0.5, each: 0.35, of: 'bird' } },
+  hot_coal: { own: 'fire', does: 'bursts', grows: { plain: 0.5, each: 0.25, of: 'fire', area: 2 } },
+  night_owl: { kind: 'bird', own: 'shadow', does: 'dives', grows: { plain: 0.5, each: 0.25, of: 'shadow' } },
+  sunflower: { kind: 'plant', own: 'radiance', does: 'heals', grows: { plain: 0.5, each: 0.25, of: 'radiance' } },
   echo_shell: { repeats: 0.5 },
   bird_bath: { helps: { what: 'stronger', plain: 0, each: 0.1, of: 'bird', area: 2 } },
   star_lantern: { helps: { what: 'wider', plain: 0, each: 0.2, of: 'radiance', area: 2 } },
@@ -140,7 +147,7 @@ export function readBoard(pieces: readonly Lying[]): Read {
   });
   const holds = infos.reduce((sum, info, i) => sum + (info?.holds ? info.holds * countOf(read, i, 'fire') * light[i]! : 0), 0);
   const shells = infos.flatMap((info, i) => (info?.repeats ? sewn[i]!.filter(j => !infos[j] || infos[j]!.does).map(of => ({ at: i, of })) : []));
-  const plain = helped.map((h, i) => (1 + h.stronger) * light[i]!), paid = pay(pieces, infos, { elements, sets, gear, helped }, plain, light), health = Math.round(infos.reduce((sum, info, i) => sum + (info?.health ?? 0) * paid.strength[i]!, 0));
+  const plain = helped.map((h, i) => { const g = infos[i]?.grows; return (g ? g.plain + g.each * countOf(read, i, g.of, g.area) : 1) * (1 + h.stronger) * light[i]!; }), paid = pay(pieces, infos, { elements, sets, gear, helped }, plain, light), health = Math.round(infos.reduce((sum, info, i) => sum + (info?.health ?? 0) * paid.strength[i]!, 0));
   return { pieces, sewn, elements, helped, ...paid, much, sets, gear, holds: Math.round(holds), health, shells };
 }
 /** What the patches with a price come to. All of them count what things are worth without any price, and what one gives is nothing that the next one could take or make larger. So however many there are, a board gains PRICE.gives times what it lost, and a row of them never grows by itself. */
@@ -200,7 +207,7 @@ export const bendsOf = ({ holds }: Read, most: number): Bend[] => (holds ? [{ on
 export const SUPPLY: readonly PatchId[] = ['fire_patch', 'fire_patch', 'shadow_patch', 'shadow_patch', 'radiance_patch', 'firecracker', 'firecracker', 'healing_patch', 'crow_feather', 'turtle', 'echo_shell', 'black_cat', 'candle', 'ladybird', 'queen_bee', 'mosquito'];
 /** And for the page with the hearts, which are first, so that they lie side by side on the table. */
 export const ALL_HEARTS: readonly PatchId[] = ['cloth_heart', 'clover_heart', 'firefly_heart', 'dove_heart', 'heavy_heart', 'thorn_heart', 'raven_heart'];
-export const supply = (): readonly PatchId[] => (NEW.more ? [...ALL_HEARTS, 'siphon', 'siphon', 'quick_feather', 'quick_feather', 'twin_cherry', 'twin_cherry', 'bird_bath', 'star_lantern', 'crow_feather', ...SUPPLY] : SUPPLY);
+export const supply = (): readonly PatchId[] => (NEW.more ? [...ALL_HEARTS, 'siphon', 'siphon', 'quick_feather', 'quick_feather', 'twin_cherry', 'twin_cherry', 'bird_bath', 'star_lantern', 'magpie_nest', 'beehive', 'hot_coal', 'sunflower', 'frog', 'night_owl', 'crow_feather', ...SUPPLY] : SUPPLY);
 export type Arm = 'moonsliver' | 'cloud_staff' | 'silver_shield';
 export type Role = 'damage' | 'tank' | 'support';
 type Rows = readonly (readonly [ItemId, number, number, number])[];
@@ -241,7 +248,25 @@ const TRADES: typeof LAYOUTS = {
     silver_shield: [['silver_shield', 3, 5, 1], ['leather_boots', 4, 2, 0], ['blue_pendant', 6, 5, 3], ['healing_patch', 5, 4, 1], ['radiance_patch', 6, 4, 1], ['echo_shell', 3, 4, 1], ['ladybird', 2, 6, 0], ['queen_bee', 2, 5, 3], ['firecracker', 5, 3, 3], ['firecracker', 4, 1, 3], ['turtle', 5, 5, 2], ['fire_patch', 5, 6, 2], ['fire_patch', 3, 2, 0], ['candle', 2, 2, 2], ['quick_feather', 4, 3, 1]],
   },
 };
-export const layoutFor = (role: Role, arm: Arm): Rows => (NEW.more === 'prices' ? TRADES : LAYOUTS)[role][arm];
+/** And for the page with those that look for a type (`seekers` there). */
+const SEEKERS: typeof LAYOUTS = {
+  damage: {
+    moonsliver: [['moonsliver', 4, 1, 1], ['leather_boots', 2, 3, 0], ['blue_pendant', 1, 2, 3], ['fire_patch', 0, 1, 0], ['shadow_patch', 5, 3, 2], ['shadow_patch', 6, 2, 2], ['firecracker', 1, 1, 2], ['firecracker', 5, 2, 1], ['crow_feather', 3, 2, 2], ['echo_shell', 2, 0, 1], ['black_cat', 4, 2, 0], ['ladybird', 6, 0, 1], ['queen_bee', 5, 0, 0], ['mosquito', 4, 0, 3], ['hot_coal', 2, 1, 0]],
+    cloud_staff: [['cloud_staff', 2, 4, 3], ['leather_boots', 2, 1, 2], ['blue_pendant', 1, 2, 1], ['fire_patch', 4, 1, 2], ['shadow_patch', 2, 5, 2], ['shadow_patch', 1, 3, 2], ['firecracker', 5, 3, 0], ['firecracker', 4, 2, 3], ['crow_feather', 2, 2, 0], ['echo_shell', 0, 2, 0], ['black_cat', 2, 3, 1], ['ladybird', 4, 5, 2], ['queen_bee', 3, 5, 1], ['mosquito', 1, 4, 3], ['hot_coal', 3, 2, 3]],
+    silver_shield: [['silver_shield', 1, 0, 1], ['leather_boots', 0, 3, 1], ['blue_pendant', 1, 4, 0], ['fire_patch', 4, 2, 0], ['shadow_patch', 0, 2, 3], ['shadow_patch', 3, 0, 2], ['firecracker', 3, 2, 0], ['firecracker', 3, 1, 0], ['crow_feather', 3, 3, 2], ['echo_shell', 2, 4, 3], ['black_cat', 1, 2, 1], ['ladybird', 0, 1, 0], ['queen_bee', 0, 0, 2], ['mosquito', 4, 3, 0], ['hot_coal', 1, 2, 2]],
+  },
+  tank: {
+    moonsliver: [['moonsliver', 2, 3, 2], ['leather_boots', 4, 1, 2], ['blue_pendant', 2, 1, 2], ['turtle', 3, 4, 2], ['radiance_patch', 3, 1, 1], ['firecracker', 1, 2, 2], ['firecracker', 2, 6, 1], ['healing_patch', 2, 2, 0], ['echo_shell', 4, 4, 3], ['ladybird', 1, 5, 2], ['queen_bee', 1, 4, 0], ['mosquito', 1, 3, 2], ['fire_patch', 3, 5, 0], ['candle', 3, 6, 2], ['magpie_nest', 3, 2, 2], ['crow_feather', 5, 2, 0], ['night_owl', 5, 3, 0]],
+    cloud_staff: [['cloud_staff', 2, 5, 3], ['leather_boots', 1, 1, 3], ['blue_pendant', 3, 3, 2], ['turtle', 0, 5, 3], ['radiance_patch', 4, 4, 2], ['firecracker', 1, 6, 1], ['firecracker', 0, 4, 0], ['healing_patch', 3, 4, 1], ['echo_shell', 4, 3, 2], ['ladybird', 2, 6, 1], ['queen_bee', 3, 6, 1], ['mosquito', 4, 6, 0], ['fire_patch', 2, 2, 2], ['candle', 3, 2, 0], ['magpie_nest', 1, 3, 3], ['crow_feather', 1, 5, 2], ['night_owl', 0, 3, 1]],
+    silver_shield: [['silver_shield', 4, 0, 0], ['leather_boots', 3, 4, 2], ['blue_pendant', 2, 1, 0], ['turtle', 2, 4, 1], ['radiance_patch', 3, 0, 1], ['firecracker', 1, 3, 2], ['firecracker', 1, 2, 2], ['healing_patch', 3, 1, 3], ['echo_shell', 1, 1, 0], ['ladybird', 5, 2, 0], ['queen_bee', 6, 1, 0], ['mosquito', 6, 0, 1], ['fire_patch', 2, 5, 3], ['candle', 2, 6, 2], ['magpie_nest', 2, 2, 3], ['crow_feather', 4, 2, 0], ['night_owl', 4, 3, 2]],
+  },
+  support: {
+    moonsliver: [['moonsliver', 0, 5, 3], ['leather_boots', 2, 2, 0], ['blue_pendant', 3, 6, 1], ['healing_patch', 2, 4, 3], ['radiance_patch', 1, 3, 2], ['echo_shell', 5, 5, 2], ['ladybird', 1, 6, 2], ['queen_bee', 2, 6, 0], ['firecracker', 4, 4, 3], ['firecracker', 3, 3, 3], ['turtle', 2, 3, 3], ['fire_patch', 4, 6, 2], ['fire_patch', 1, 4, 0], ['candle', 5, 6, 0], ['beehive', 3, 4, 3]],
+    cloud_staff: [['cloud_staff', 2, 3, 1], ['leather_boots', 5, 1, 3], ['blue_pendant', 1, 1, 0], ['healing_patch', 5, 3, 2], ['radiance_patch', 2, 2, 3], ['echo_shell', 3, 0, 1], ['ladybird', 2, 4, 2], ['queen_bee', 3, 4, 0], ['firecracker', 4, 2, 3], ['firecracker', 4, 0, 3], ['turtle', 2, 1, 1], ['fire_patch', 5, 4, 2], ['fire_patch', 1, 2, 1], ['candle', 6, 4, 2], ['beehive', 3, 1, 0]],
+    silver_shield: [['silver_shield', 4, 2, 0], ['leather_boots', 6, 4, 1], ['blue_pendant', 4, 6, 3], ['healing_patch', 5, 4, 1], ['radiance_patch', 1, 4, 2], ['echo_shell', 3, 5, 0], ['ladybird', 6, 2, 3], ['queen_bee', 6, 3, 1], ['firecracker', 2, 4, 2], ['firecracker', 3, 3, 1], ['turtle', 3, 2, 1], ['fire_patch', 5, 5, 0], ['fire_patch', 4, 1, 0], ['candle', 3, 1, 3], ['beehive', 3, 4, 1]],
+  },
+};
+export const layoutFor = (role: Role, arm: Arm): Rows => (NEW.more === 'prices' ? TRADES : NEW.more === 'seekers' ? SEEKERS : LAYOUTS)[role][arm];
 /** Whether a patch does anything where it lies. */
 export function worksAt(read: Read, at: number): boolean {
   const info = patchOf(read.pieces[at]!.id), near = read.sewn[at]!; if (!info) return true;

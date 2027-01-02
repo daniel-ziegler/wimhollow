@@ -17,7 +17,7 @@ const COLORS: Record<SidedId, string> = {
   quick_feather: '#8fd8c4', firecracker: '#a3c763', woodpecker: '#dba468', echo_shell: '#eda0bd', spirit_bolt: '#4b4fa6',
   ladybird: '#f0634a', cloth_heart: '#e27fa6', fire_patch: '#ff9a68', lucky_penny: '#f2b63d',
   cloud_staff: SLOT_COLORS.weapon, silver_shield: SLOT_COLORS.weapon, healing_patch: '#9fd6a0', turtle: '#7fc2a0', black_cat: '#b9a7d6', queen_bee: '#f4c64a', mosquito: '#d9a0a0', candle: '#f3e2b8', crow_feather: '#a99fd0', shadow_patch: '#8d79cf', radiance_patch: '#ffe27a',
-  siphon: '#8fd0e8', twin_cherry: '#f2a0a8', bird_bath: '#8fc7d8', star_lantern: '#f6d888', clover_heart: '#9fd6a0', firefly_heart: '#f0a05a', dove_heart: '#f3e2b8', heavy_heart: '#8d79cf', thorn_heart: '#f0634a', raven_heart: '#a99fd0',
+  siphon: '#8fd0e8', twin_cherry: '#f2a0a8', beehive: '#f2c14e', frog: '#8fcf7a', magpie_nest: '#b99a72', hot_coal: '#e8703f', night_owl: '#8a7cc4', sunflower: '#f5d04e', bird_bath: '#8fc7d8', star_lantern: '#f6d888', clover_heart: '#9fd6a0', firefly_heart: '#f0a05a', dove_heart: '#f3e2b8', heavy_heart: '#8d79cf', thorn_heart: '#f0634a', raven_heart: '#a99fd0',
 };
 export const colorOf = (id: SidedId, has: readonly Element[] = []): string => (has[0] && DYES[has[0]]) ?? COLORS[id];
 /** What an element does to the cloth of whatever has it. */
@@ -90,7 +90,7 @@ const POINTING: { readonly [I in SidedId]?: (turn: number) => string } = {
 /** The picture of one without a direction, upright however it lies. */
 function upright(p: Lying, cells: readonly Cell[]): string {
   if (infoOf(p.id).gear && p.id !== 'blue_pendant') return shapedArt({ item: p.id, x: p.x, y: p.y, turn: p.turn }, cells, Q)!;
-  const x = cells.reduce((n, c) => n + c[0] + 0.5, 0) / cells.length * Q, y = cells.reduce((n, c) => n + c[1] + 0.5, 0) / cells.length * Q, size = 41;
+  const x = cells.reduce((n, c) => n + c[0] + 0.5, 0) / cells.length * Q, y = cells.reduce((n, c) => n + c[1] + 0.5, 0) / cells.length * Q, size = cells.length > 3 ? 78 : 41;
   return `<image href="${clothUrl(p.id)}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"/>`;
 }
 /** The cloth of a piece and the picture on it, which lies over the seams, so that a beak or a fuse reaches across. sewn: which of its edges have a seam, as "x y way", so that no threads hang there. plain: as patches look where arrows say it. dyed: the elements that it has. One colors all of the cloth, and two a half each. */

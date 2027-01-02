@@ -1,6 +1,6 @@
 // The page for the patchwork with few rules (/?test=rest&item=new-board, rules/new-board.ts): the board beside the fight, or over it on a phone, with all patches to drag and turn. Every change counts at once, also in the middle of a fight, and patches light up on the board as they go off.
 // Their cloth and the laces between them are in ui/patch-fabric.ts, and the pictures on it in ui/open-sides-art.ts.
-// `&newboard=hearts` and `&newboard=prices` are the same board with every patch there is. They lie on the table in groups, and those pages begin with the hearts and with the patches that have a price (/?test=rest&item=new-hearts, new-prices).
+// `&newboard=hearts`, `=prices` and `=seekers` are the same board with every patch there is. They lie on the table in groups, and those pages begin with the hearts and with the patches that have a price or look for a type (/?test=rest&item=new-hearts, new-prices, new-seekers).
 import { boardWith, type Row } from '../../../rules/features/build';
 import type { NewBoardNews } from '../../../rules/features/new-board';
 import { layoutFor, lyingOf, NEW, NEW_POCKETS, patchOf, placedOf, readBoard, supply, type Arm, type PatchInfo, type Role } from '../../../rules/new-board';
@@ -17,12 +17,12 @@ import { halo, linen } from './patchwork-cloth';
 import type { StartScreen } from './screen';
 import './new-board-try.css';
 
-/** above: how far above a finger a patch hangs, in squares. OFF: squares of the table have whole numbers too, far from those of the board. */
-const ABOVE = 0.95, DRAGS = { mouse: 4, touch: 8 }, OFF = 100, TABLE = { x: 0, y: FIELD + 0.3, w: FIELD, h: NEW.more ? 3 : 2 };
+/** above: how far above a finger a patch hangs, in squares. OFF: squares of the table have whole numbers too, far from those of the board. How far down it lies is a number that a computer has exactly (5 / 16), or the cloth of a patch with two rows doesn't find its own squares. */
+const ABOVE = 0.95, DRAGS = { mouse: 4, touch: 8 }, OFF = 100, TABLE = { x: 0, y: FIELD + 0.3125, w: FIELD, h: NEW.more ? 3 : 2 };
 /** With every patch there is, the table shows one of these at a time. Each has squares of its own there, GAP further down than the last. */
-const GROUPS: readonly (readonly [string, (info: PatchInfo) => boolean])[] = NEW.more ? [['Elements', i => !!i.gives], ['Triggers', i => !!i.does || !!i.repeats], ['Help', () => true], ['Hearts', i => !!i.health], ['Trades', i => !!i.price]] : [['All', () => true]], GAP = 10;
+const GROUPS: readonly (readonly [string, (info: PatchInfo) => boolean])[] = NEW.more ? [['Elements', i => !!i.gives], ['Seekers', i => !!i.grows], ['Triggers', i => !!i.does || !!i.repeats], ['Help', () => true], ['Hearts', i => !!i.health], ['Trades', i => !!i.price]] : [['All', () => true]], GAP = 10;
 const groupOf = (id: Lying['id']) => { const info = patchOf(id)!, at = GROUPS.findIndex(([name, has]) => name !== 'Help' && has(info)); return at < 0 ? GROUPS.findIndex(([name]) => name === 'Help') : at; };
-let tab = Math.max(0, GROUPS.findIndex(([name]) => name === (NEW.more === 'prices' ? 'Trades' : 'Hearts')));
+let tab = Math.max(0, GROUPS.findIndex(([name]) => name === { hearts: 'Hearts', prices: 'Trades', seekers: 'Seekers' }[NEW.more ?? 'hearts']));
 const ARMS = [['Sword', 'moonsliver'], ['Staff', 'cloud_staff'], ['Shield', 'silver_shield']] as const, ROLES = [['Damage', 'damage'], ['Tank', 'tank'], ['Support', 'support']] as const;
 /** Names as in the address, see crowdOf in rules/features/feel-try.ts. */
 const FOES = [['One', 'cub.elite'], ['Group', 'imp.veteran*6']] as const;
@@ -87,7 +87,7 @@ export const newBoardTry: StartScreen = app => {
   /** The squares around a patch that count for it, as one patch of light. */
   function area(all: readonly Lying[]): string {
     return all.flatMap((p, i) => {
-      const far = patchOf(p.id)?.helps?.area; if (!far || isOff(p)) return [];
+      const info = patchOf(p.id), far = info?.helps?.area ?? info?.grows?.area; if (!far || isOff(p)) return [];
       const inside = ([x, y]: Cell) => squaresOf(p).some(([u, v]) => Math.abs(x - u) + Math.abs(y - v) <= far) && onBoard([x, y]), squares = Array.from({ length: FIELD * FIELD }, (_, n): Cell => [n % FIELD, Math.floor(n / FIELD)]).filter(inside);
       const edges = squares.flatMap(([x, y]) => WAYS.flatMap(([dx, dy]) => (inside([x + dx, y + dy]) ? [] : [`M${(x + 0.5 + dx / 2 - dy / 2) * Q} ${(y + 0.5 + dy / 2 - dx / 2) * Q}l${dy * Q} ${dx * Q}`]))).join('');
       return [`<g class="area ${chosen === i ? 'on' : ''}">${squares.map(([x, y]) => `<rect x="${x * Q}" y="${y * Q}" width="${Q}" height="${Q}"/>`).join('')}<path d="${edges}"/></g>`];
