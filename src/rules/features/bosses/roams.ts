@@ -149,7 +149,7 @@ export class Roaming {
       if (due[0]) { this.who = due[0]; this.via = null; this.begin('spots'); return; }
     }
     // Nobody has seen him for a while, and somebody is in these woods: he turns up on their way instead of far off behind the trees.
-    if (this.step % 20 === 0) { this.unseen = this.people(body, ROAMS.seen * 0.75).length ? 0 : this.unseen + 1; if (this.unseen > ROAMS.turnsUp && this.leave(true)) this.unseen = 0; }
+    if (this.step % 20 === 0) { this.unseen = this.people(body, ROAMS.hides).length ? 0 : this.unseen + 1; if (this.unseen > ROAMS.turnsUp && this.leave(true)) this.unseen = 0; }
     if (this.does === 'looks') { if (now >= ROAMS.looks) this.begin('walks'); return; }
     this.walk();
   }

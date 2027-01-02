@@ -29,9 +29,11 @@ const own = (e: string | null | undefined): Element | null => (e && e !== 'frost
 /** Toward the camera, for what always shows its face. */
 const EYE = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.55, 0.733, 0, 'YXZ'));
 /** How far the bash pushes one ahead, in tiles, and for how long. How far those of the last turn drift out as it lands. */
-const PUSHED = { far: 1.5, ms: 240 }, DRIFTS = 0.7;
+const PUSHED = { far: 1.85, ms: 240 }, DRIFTS = 1;
+/** Those of a swing are larger than the shield and go further out, as far as it hits. */
+const SWEEPS = { size: 1.35, out: 0.3 };
 /** The huge bash at the end. While they turn and draw back, ghosts of the shield close in on it, one every so many milliseconds, and it glows more and more. Then a giant one goes ahead. from: how much larger they begin, and takes: how long each is on its way. */
-const CHARGES = { every: 62, takes: 150, from: 1.1, glow: 0.9 }, STREAKS = { every: 24, takes: 190, from: 1.15, wide: 0.1 }, CRASHES = { far: 2.1, ms: 330, grows: 1.15 };
+const CHARGES = { every: 62, takes: 150, from: 1.1, glow: 0.9 }, STREAKS = { every: 24, takes: 190, from: 1.15, wide: 0.1 }, CRASHES = { far: 2.5, ms: 330, grows: 1.15 };
 /** How they go to it: into the dark and out of it again, as with the daggers, only broader. */
 const TRIP = tuned('nightglass_shield', 'The dash', { goes: 35, comes: 150, back: 60, wide: 1.7, fade: 300, smoke: 14 }, { goes: ['Time to vanish, ms', 10, 200], comes: ['Comes out after, ms', 50, 400], back: ['Time to come out, ms', 10, 300], wide: ['Width of the streak', 0, 4], fade: ['The streak fades in, ms', 30, 1000], smoke: ['Puffs of dark', 0, 40] });
 /** The cut through somebody on the way of a dash: how long it is, in tiles, and how long it stays. */
@@ -116,7 +118,7 @@ export function ghosts(game: Game) {
         if ((swing.move < 2 || spins) && ms > contact - (spins ? 170 : 50) && ms < contact + (spins ? 150 : 45) && now - (last.get(swing) ?? -1e9) >= LOOKS.every * (spins ? 1.5 : 1)) {
           last.set(swing, now); joint.updateWorldMatrix(true, false);
           const e = joint.matrixWorld.elements, dir = Math.atan2(e[12]! - at.x, e[14]! - at.z);
-          echoes.push({ at: now, ms: LOOKS.stays * (spins ? 1.5 : 1), matrix: grounded(joint.matrixWorld), by: who, strong: spins ? LOOKS.slashes * (0.6 + 0.9 * clamp((ms - contact + 170) / 320)) : LOOKS.slashes, dir, far: spins ? DRIFTS : 0.12, grows: 0 });
+          echoes.push({ at: now, ms: LOOKS.stays * (spins ? 1.5 : 1), matrix: grounded(joint.matrixWorld).scale(size.setScalar(SWEEPS.size)), by: who, strong: spins ? LOOKS.slashes * (0.6 + 0.9 * clamp((ms - contact + 170) / 320)) : LOOKS.slashes, dir, far: spins ? DRIFTS : SWEEPS.out, grows: 0 });
         }
         // It charges from the beginning of the turn until the huge bash sets off.
         const turned = WEAPONS.nightglass_shield.moves[moves.length - 2]!.time, sets = moves[moves.length - 1]!.contact - 20, charged = spins ? ms / (turned + sets) : crashes && ms < sets ? (turned + ms) / (turned + sets) : 0;

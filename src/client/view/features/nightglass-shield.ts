@@ -24,9 +24,9 @@ const INSIDE = NIGHT_LIGHT;
 const colorsOf = (e: Element | null): readonly [number, number, number] => { if (!e) return INSIDE; const [deep, middle, , core] = fourOf(e); return [deep, middle, core]; };
 
 /** The front of air that a shove pushes ahead: how far it gets, in tiles, and how long it is there. */
-const GUST = { far: 2, ms: 210 };
+const GUST = { far: 2.35, ms: 210 };
 /** The one of the huge bash at the end: as far as that hits, and much broader. */
-const STORM = { far: 2.7, ms: 300 }, LAST = WEAPONS.nightglass_shield.moves.length - 1;
+const STORM = { far: 3.1, ms: 300 }, LAST = WEAPONS.nightglass_shield.moves.length - 1;
 
 interface Worn { group: THREE.Group; cores: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]; glows: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]; many: number; came: number[]; outAt: number; had: number }
 interface Beam { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; at: number; dir: number; x: number; z: number; far: number; ms: number }
