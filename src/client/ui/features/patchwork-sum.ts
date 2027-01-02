@@ -1,4 +1,4 @@
-// The panel at the right of the patchwork, in two cards. Gear: what each piece does right now, and all that patches do to this very piece. Bonuses: only what is for everything (gains.ts):
+// The panel at the right of the patchwork, in two cards, with Bonuses first, right below Damage and how much you can take. Gear: what each piece does right now, and all that patches do to this very piece. Bonuses: only what is for everything (gains.ts):
 // numbers without a piece, what patches change about elements, the elements with their steps, and what the fight sets off. Each thing stands in one of the two. An element without a bonus yet stands last.
 // They get the board as it is and as it would be, so while a patch is moved, everything that changes is marked and numbers show what they were.
 // data-from and data-to are places in board.pieces: patchwork.ts lights up those when someone points at a line.
@@ -112,5 +112,5 @@ export function sumCards(before: Gains, after: Gains, board: Board, does: Workin
   const lostTags = moving ? before.tags.filter(b => !after.tags.some(t => t.tag === b.tag)).map((t): Tag => ({ ...t, count: 0, next: t.steps[0]!.at, from: [], steps: t.steps.map(s => ({ ...s, on: false })) })) : [];
   const elements = [...after.tags, ...lostTags].sort((a, b) => b.count - a.count).map(t => ({ on: t.steps[0]!.on, html: elementText(t, before.tags.find(b => b.tag === t.tag), board, moving, brief) })), part = (on: boolean) => elements.filter(e => e.on === on).map(e => e.html).join('');
   const bonuses = `${all ? `<div class="all">${all}</div>` : ''}${part(true)}${after.chains.filter(c => !c.by).map(chainText).join('')}${part(false)}`;
-  return `<section class="wears"><div><h3>Gear</h3>${gear}</div></section>${bonuses ? `<section class="bonuses"><div><h3>Bonuses</h3>${bonuses}</div></section>` : ''}`;
+  return `${bonuses ? `<section class="bonuses"><div><h3>Bonuses</h3>${bonuses}</div></section>` : ''}<section class="wears"><div><h3>Gear</h3>${gear}</div></section>`;
 }

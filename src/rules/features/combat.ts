@@ -72,7 +72,7 @@ export interface Weapon {
   /** The combo, one after another. time: until the next can begin. contact: when it lands. stagger: how far it brings a foe with a stagger bar toward falling. Imps have none. push: about 6.5 for each tile.
    * reach and arc: instead of the weapon's own. charges: the server follows the blow until it lands and hits one after the other. Quick cuts without it are decided as they land too, all at once.
    * pull: how far the weight of the swing takes you along, in tiles, or less when an enemy is close. When and which way is in swing-pull.ts. steps: it is a blow of a dash, which begins at once. line and ahead: instead of the weapon's own, and 0 for none. behind: for a `flurry`, everyone they ran past during this blow is hit too, and so many tiles further back. */
-  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; /** It throws them back so many tiles as it goes off. */ kicks?: number; /** So many times the damage from behind, and whoever is hit there doesn't turn around by it. */ back?: number; /** With nobody in reach it takes them up to so many tiles further, to whoever they go for. */ seeks?: number; reach?: number; arc?: number; line?: number; ahead?: number; behind?: number; steps?: boolean; charges?: boolean; /** It takes the same time however quick the weapon is. */ steady?: boolean; /** The next one follows by itself, so that a click plays both as fast as holding the button does. */ leads?: boolean; /** The weapon leaves the hand as this lands, see shield-throw.ts. */ throws?: boolean; /** It drags whoever it hits together, to a spot so many tiles ahead, see gather.ts. `push` is then only for those it beats. */ gathers?: number; /** It hits somewhere else than where the weapon is, so the browser waits for the server's word. */ afar?: boolean; /** Which finale it is, see finale.ts. */ finale?: number }[];
+  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; /** It throws them back so many tiles as it goes off. */ kicks?: number; /** So many times the damage from behind, and whoever is hit there doesn't turn around by it. */ back?: number; /** With nobody in reach it takes them up to so many tiles further, to whoever they go for. */ seeks?: number; reach?: number; arc?: number; line?: number; ahead?: number; behind?: number; steps?: boolean; charges?: boolean; /** It takes the same time however quick the weapon is. */ steady?: boolean; /** The next one follows by itself, so that a click plays both as fast as holding the button does. */ leads?: boolean; /** How fast they walk during this one, instead of the weapon's own. In a dash (`steps`) from the moment that it has taken them there. */ walks?: number; /** The weapon leaves the hand as this lands, see shield-throw.ts. */ throws?: boolean; /** It drags whoever it hits together, to a spot so many tiles ahead, see gather.ts. `push` is then only for those it beats. */ gathers?: number; /** It hits somewhere else than where the weapon is, so the browser waits for the server's word. */ afar?: boolean; /** Which finale it is, see finale.ts. */ finale?: number }[];
   /** What the right mouse button does with a weapon that takes both hands. It isn't part of the combo, and counts as the move after its last. */
   special?: Weapon['moves'][number];
   /** More blows of the special, one right after another, see `flurry`. They count as the moves after it. */
@@ -136,7 +136,7 @@ export const WEAPONS = {
     { time: 700, contact: 335, damage: 18, stagger: 13, push: 2.4, pull: 0.35, charges: true },
     { time: 860, contact: 440, damage: 24, stagger: 20, push: 2.8, pull: 0.4, reach: 2.6, arc: 2.55, charges: true },
     { time: 1060, contact: 480, damage: 33, stagger: 31, push: 6, pull: 0.5, reach: 3, line: 0.95, charges: true },
-  ], special: { time: 2640, contact: 260, damage: 10, stagger: 10, push: 0.5, pull: 0, reach: 2.4, arc: Math.PI, charges: true, steady: true } },
+  ], special: { time: 2640, contact: 110, damage: 10, stagger: 10, push: 0.5, pull: 0, reach: 2.4, arc: Math.PI, charges: true, steady: true } },
   /** They drag it around from one side and then from the other, and bring it down far ahead. */
   bellringer: { reach: 2.35, arc: 2.1, most: 12, hearts: 0, from: 5.2, moves: [
     { time: 1040, contact: 580, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
@@ -212,15 +212,15 @@ export const WEAPONS = {
     { time: 520, contact: 105, damage: 8.5, stagger: 12, push: 3, pull: 0.9, reach: 1.6, arc: Math.PI, charges: true },
   ], special: { time: 640, contact: 350, damage: 16, stagger: 20, push: 0, pull: 0, reach: 7.5, line: 0.95, charges: true, throws: true } },
   /** A slash up across, one back down across it, a quick bash through the middle of that cross, and then the whole body turns with the shield held out, which hits everyone around and charges it. That goes right on into one huge bash, which carries them to whoever they go for and lets out everything that it has stored (nightglass-shield.ts). The right click sends its ghost ahead, and `then` is the dash to it. */
-  nightglass_shield: { reach: 1.8, arc: 1.65, most: 8, hearts: 0, from: 4.2, moves: [
+  nightglass_shield: { reach: 1.8, arc: 1.65, most: 8, hearts: 0, from: 4.2, walks: 0.8, moves: [
     { time: 400, contact: 190, damage: 9, stagger: 14, push: 1.2, pull: 0.2, charges: true },
     { time: 420, contact: 180, damage: 9, stagger: 14, push: 1.2, pull: 0.2, charges: true },
     { time: 350, contact: 220, damage: 11, stagger: 18, push: 1, pull: 0.85, reach: 2, arc: 1, charges: true },
     { time: 390, contact: 220, damage: 5, stagger: 10, push: 0.3, pull: 0.4, reach: 2.35, arc: Math.PI, charges: true, leads: true },
     { time: 820, contact: 240, damage: 20, stagger: 34, push: 7, pull: 1.5, seeks: 1.4, reach: 2.6, arc: 1.2, charges: true },
-  ], special: { time: 340, contact: 130, damage: 6, stagger: 8, push: 0, pull: 0, reach: 9, line: 0.6, charges: true, afar: true }, then: [
+  ], special: { time: 340, contact: 130, damage: 6, stagger: 8, push: 0, pull: 0, reach: 9, line: 0.6, charges: true, afar: true, walks: 1 }, then: [
     // It hits whoever they pass on the way, at that moment (`RAMS` in nightglass-shield.ts), and nobody by itself.
-    { time: 420, contact: 90, damage: 7, stagger: 10, push: 1.5, pull: 0, steps: true, charges: true, afar: true },
+    { time: 420, contact: 90, damage: 7, stagger: 10, push: 1.5, pull: 0, steps: true, charges: true, afar: true, walks: 1 },
   ] },
   /** It takes both hands. Three slashes to and fro, the third the biggest, and two hits from a whole turn of the body. How it moves is one curve over all five, with these times in it (client/view/moves/storm-dance.ts), so change both together. Its special is in storm-staff.ts. */
   storm_staff: { reach: 2.55, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
@@ -968,7 +968,7 @@ class Fight {
   }
   /** Gives health back, and returns how much of it was missing. */
   heal(player: Player, amount: number): number {
-    const hero = this.hero(player), given = hero.downUntil ? 0 : Math.min(round(amount * (1 + (fedOf(player).mends ?? 0))), hero.most - hero.health);
+    const hero = this.hero(player), given = hero.downUntil ? 0 : Math.min(round(amount * MENDED.reduce((all, more) => all * (1 + more(this.adventure, player)), 1 + (fedOf(player).mends ?? 0))), hero.most - hero.health);
     if (given <= 0) return 0;
     hero.health += given;
     this.tell(player);
@@ -1121,6 +1121,8 @@ export const stun = (adventure: Adventure, who: Imp | Foe, ms: number, rests?: n
 /** Throws an enemy through the air to a place, and leaves it dizzy there, see Imps. */
 export const toss = (adventure: Adventure, who: Imp, to: { x: number; z: number; short: boolean }, ms: number, dizzy: number): boolean => fightIn(adventure).imps.toss(who, to, ms, dizzy);
 /** Gives someone health back who isn't knocked out. Returns how much they were missing of it. It is quiet, and nobody minds: healing.ts has what belongs to a weapon that heals. */
+/** How much more every healing gives somebody just now, as a part, such as from a song that they hear. */
+export const MENDED: ((adventure: Adventure, player: Player) => number)[] = [];
 export const heal = (adventure: Adventure, player: Player, amount: number): number => fightIn(adventure).heal(player, amount);
 /** Everything that can be hit within so many tiles of a spot, the nearest first. */
 export const enemiesNear = (adventure: Adventure, at: { x: number; z: number }, within: number): (Imp | Foe)[] => fightIn(adventure).near(at, within);

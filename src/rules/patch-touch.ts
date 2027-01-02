@@ -7,7 +7,7 @@ import { PIECES, type Change, type PieceInfo, type Tended, type Tends } from './
 import { PLACES } from './patch-places';
 import { useLadders } from './patch-ladders';
 
-/** What a patch does for one kind of gear. change: all the time. moment: each use of that gear gives the main hand something once, as the Firefly (stronger) and the Balm Leaf (mends) do, and this many times as much. says: in a few words. costs: it is a penalty. */
+/** What a patch does for one kind of gear. change: all the time. moment: each use of that gear gives the main hand something once, as the Firefly (stronger, for a few hits: `lentHits` in features/between.ts) and the Balm Leaf (mends) do, and this many times as much. A patch does one thing. "{hits}" in says: how many hits that is with the weapon. says: in a few words. costs: it is a penalty. */
 export interface Gift { readonly change?: Change; readonly moment?: { readonly gives: 'stronger' | 'mends'; readonly much: number }; readonly tends?: Tends; readonly says: string; readonly costs?: true }
 /** wisp, pod, bolt: for the Healing Wisp, the Seed Pod and the Spirit Bolt, if it touches them. */
 export type Gifts = { readonly [S in WearSlot | Tended]?: Gift };
@@ -22,21 +22,23 @@ export const TENDS = { jumps: { part: 0.25, heals: 8, hits: 5 }, candle: { gives
 const jumping = (says: string): Gift => ({ tends: { jumps: TENDS.jumps.part }, says });
 const lit = `${TENDS.candle.gives === 'guards' ? `takes ${TENDS.candle.much * 100}% less damage` : `hits ${TENDS.candle.much * 100}% harder`} for ${TENDS.candle.lasts / 1000} seconds`, candle: Tends = { candle: TENDS.candle.much };
 const weapon = (change: Change, says: string): Gifts => ({ weapon: { change, says } });
+const tougher = 'makes you take 29% less damage from hits for 3 seconds';
 /** Patches that do something for gear. Whatever isn't here and has no chain or element works anywhere. */
 export const GIFTS: { readonly [I in ItemId]?: Gifts } = {
-  ladybird: { weapon: { change: { stronger: 0.15 }, says: '+15% damage' }, boots: { moment: { gives: 'stronger', much: 1 / 3 }, says: '+20% damage in your next combo after a dash' }, pendant: { moment: { gives: 'stronger', much: 1 }, says: '+60% damage in your next combo after Shift' } },
+  ladybird: { weapon: { change: { stronger: 0.15 }, says: '+15% damage' }, boots: { moment: { gives: 'stronger', much: 1 / 3 }, says: '+20% damage on your next {hits} after a dash' }, pendant: { moment: { gives: 'stronger', much: 1 }, says: '+60% damage on your next {hits} after Shift' } },
   // It points, see POINTS.
   quick_feather: { weapon: { says: 'attacks faster' }, boots: { says: 'dashes again sooner' }, pendant: { says: 'gives more energy, and Shift again sooner' } },
   mosquito: { weapon: { change: { steals: 0.06 }, says: 'hits heal you for 6% of their damage' }, boots: { moment: { gives: 'mends', much: 1 }, says: 'your next hit after a dash heals you' }, pendant: { moment: { gives: 'mends', much: 4 }, says: 'your next hit after Shift heals you a lot' } },
   // Strong, and it slows down whatever else it touches, so it wants to lie by itself.
   grumpy_stone: { weapon: { change: { stronger: 0.5 }, says: '+50% damage' }, boots: { change: { quicker: -0.3 }, says: 'dash again 30% later', costs: true }, pendant: { change: { quicker: -0.3 }, says: '30% less energy', costs: true } },
   // Three squares, and no other patch beside it: the middle of a patchwork with few patches and all gear around it.
-  hot_coal: { weapon: { change: { stronger: 0.35 }, says: '+35% damage' }, boots: { change: { quicker: 0.5 }, moment: { gives: 'stronger', much: 2 / 3 }, says: 'dash again 50% sooner, and +40% damage in your next combo after it' }, pendant: { change: { quicker: 0.5 }, moment: { gives: 'stronger', much: 5 / 3 }, says: '50% more energy, and double damage in your next combo after Shift' } },
+  hot_coal: { weapon: { change: { stronger: 0.6 }, says: '+60% damage' }, boots: { change: { quicker: 0.5 }, says: 'dash again 50% sooner' }, pendant: { change: { quicker: 0.5 }, says: '50% more energy, and Shift again sooner' } },
   lucky_penny: weapon({ crits: 0.15 }, '15% of hits deal double damage'),
   stag_beetle: weapon({ finishes: 0.4 }, '+40% damage to enemies that are low on health'),
-  // Whoever protects draws enemies by it, so that takes no patch of its own.
-  turtle: { weapon: { change: { plates: 0.35, grudge: 0.4 }, says: 'each Finisher brings a plate that takes 35% off one hit, and enemies go for you' }, boots: { change: { quicker: -0.25 }, says: 'dash again 33% later', costs: true } },
-  red_kerchief: { boots: { change: { dares: 40 }, says: 'dash through enemies, and they go for you while you take 29% less damage for 3 seconds' } },
+  // Whoever protects draws enemies by their shield, so that takes no patch.
+  turtle: weapon({ plates: 0.35 }, 'each Finisher that hits brings a plate that takes 35% off one hit'),
+  // Each piece of gear that it touches has its own 3 seconds, and those add up.
+  red_kerchief: { weapon: { change: { dares: 40 }, says: `your Finisher ${tougher}` }, boots: { change: { dares: 40 }, says: `your dash ${tougher}` }, pendant: { change: { dares: 40 }, says: `Shift ${tougher}` } },
   honey_drop: { weapon: jumping('25% of each heal or hit jumps on to the nearest other'), wisp: jumping('25% of each heal jumps on to the nearest hurt friend'), pod: jumping('25% of each hit jumps on to the nearest other enemy'), bolt: jumping('jumps on to the nearest other enemy with 25%') },
   candle: { weapon: { tends: candle, says: `whoever it heals ${lit}` }, wisp: { tends: candle, says: `whoever it heals ${lit}, on top of other candles` } },
   garden_gnome: { weapon: { tends: { plates: 0.35 }, says: 'its Finisher on a friend gives them a plate that takes 35% off one hit' }, wisp: { tends: { plates: 0.35 }, says: 'whoever it flies to gets a plate that takes 35% off one hit' } },
@@ -51,7 +53,7 @@ export const ANYWHERE: { readonly [I in ItemId]?: string } = {
 };
 /** What sets a patch of a chain off or what it does, in a few words. */
 export const CHAINED: { readonly [I in ItemId]?: string } = {
-  woodpecker: 'Every 4th hit sets off the patches it touches', hedgehog: 'Each hit you take bursts around you, and sets off the patches it touches',
+  woodpecker: 'Every 4th hit sets off the patches it touches', hedgehog: 'Each hit you take bursts around you',
   firecracker: 'Bursts around you', spirit_bolt: 'Throws a bolt at the nearest enemy', healing_patch: 'Sends a light to whoever is hurt most, which heals them 6 a second for 4 seconds',
 };
 /** All patches of the trial. Elements work as in the game: on everything that they touch. */

@@ -1,16 +1,14 @@
-// Where Brightbeard and the Pandragon are about to hit, without any red: the attack itself builds up in the ground (Tobias, in-game comment 1076).
-// For Brightbeard the ground cracks open and radiance comes out of it. For the Pandragon roots run through it, and buds swell on them. It starts dark and thin, and gets brighter and wider until it hits.
+// Where Brightbeard is about to hit, without any red: the attack itself builds up in the ground (Tobias, in-game comment 1076).
+// For Brightbeard the ground cracks open and radiance comes out of it. The Pandragon has signs of its own (panda-signs.ts). It starts dark and thin, and gets brighter and wider until it hits.
 // Two things keep it as clear as the red shapes: a bright edge that is there at once, exactly where the rules have it, and a curtain of light that rises along that edge as the hit comes closer.
 import * as THREE from 'three';
 import type { Mark } from '../../../rules/features/bosses/marks';
 import { ON_GROUND } from '../ink';
 
-export type Power = 'radiance' | 'life';
+export type Power = 'radiance';
 /** deep: the ground that it darkens first. warm: what fills it. line: the cracks or roots, and hot: how all of it is just before it hits. rim, ink: the edge, and the thin dark line around it. */
 const PAINTS: Readonly<Record<Power, Record<'deep' | 'warm' | 'line' | 'hot' | 'rim' | 'ink', number>>> = {
   radiance: { deep: 0x7a4316, warm: 0xf3a52f, line: 0xffd566, hot: 0xfff6cf, rim: 0xfff0a8, ink: 0xa85a12 },
-  // The color of its roses, because green on grass hardly shows, and green on the ground helps people.
-  life: { deep: 0x5a1f3a, warm: 0xe0558f, line: 0xff9cc4, hot: 0xfff0f6, rim: 0xffc4dc, ink: 0x8f2456 },
 };
 const SHAPES = ['lane', 'wedge', 'round'] as const;
 const FRAGMENT = /* glsl */`varying vec2 vP, vW; uniform float uShare, uShow, uAge, uLong, uWide, uR, uArc, uHole, uN, uCount, uTurn; uniform vec3 uDeep, uWarm, uLine, uHot, uRim, uInk;

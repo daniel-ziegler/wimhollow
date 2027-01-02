@@ -36,7 +36,7 @@ export const ABILITIES: { readonly [I in ItemId]?: Ability } = { yellow_pendant:
 /** What the browser hears: this slot is ready again in `ready` of `every` milliseconds. */
 export interface AbilityNews { slot: PressSlot; ready: number; every: number }
 /** A press can arrive a little early. */
-export const EARLY = 150;
+const EARLY = 150;
 /** For so many milliseconds a press of Shift waits for its cooldown to end, or for the last bit of energy. Browser and server count both by themselves, so the browser can be a little ahead. */
 export const REMEMBERS = 400;
 const remembered = new WeakMap<Player, { until: number; ask: Record<string, unknown> }>();
@@ -64,15 +64,9 @@ export function readyAgain(adventure: Adventure, player: Player, slot: PressSlot
 const pressed = ({ slots }: Build, press: PressSlot): SlotBuild | null => slots[press] ?? (press === 'offhand' && slots.weapon && takesBoth(slots.weapon.item) ? slots.weapon : null);
 /** How long it waits, with its board. With the newer kind of gear the wait of a right click is in clicks.ts. */
 const everyOf = (piece: SlotBuild, ability: Ability): number => (ability.slower?.(piece) ?? 1) * waitWith(rightWait(piece.item) || ability.wait, piece);
-/** Whether it isn't ready yet. early: so many milliseconds before that is fine too. */
-export function isWaiting(adventure: Adventure, player: Player, slot: PressSlot, early = 0): boolean {
-  return !!pressed(buildOf(adventure, player), slot) && (waitsIn(adventure).get(keyOf(adventure, player, slot)) ?? 0) - early > adventure.now;
-}
-/** Makes the right click that somebody has just used wait longer, in milliseconds. */
-export function laterRight(adventure: Adventure, player: Player, ms: number) {
-  const all = waitsIn(adventure), key = keyOf(adventure, player, 'offhand'), ready = Math.max(adventure.now, all.get(key) ?? 0) + ms, left = ready - adventure.now;
-  all.set(key, ready);
-  adventure.news('abilities', { slot: 'offhand', ready: left, every: left } satisfies AbilityNews as Note, player);
+/** Whether it isn't ready yet. */
+export function isWaiting(adventure: Adventure, player: Player, slot: PressSlot): boolean {
+  return !!pressed(buildOf(adventure, player), slot) && (waitsIn(adventure).get(keyOf(adventure, player, slot)) ?? 0) > adventure.now;
 }
 /** Makes it ready this much sooner, in milliseconds. */
 export function sooner(adventure: Adventure, player: Player, slot: PressSlot, ms: number) {

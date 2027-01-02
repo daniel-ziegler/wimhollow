@@ -207,7 +207,7 @@ export function intoBarNow(adventure: Adventure, player: Player, item: ItemId) {
   if (slots !== kept) write(adventure, player, { ...kept, bar: slots.bar, part: slots.part, keeps: slots.keeps });
 }
 /** What people make many of, so they go on gathering for it once they have made one. */
-const MANY: ReadonlySet<ItemId> = new Set<ItemId>(['branch', 'stone_wall', 'reed_cloth', 'spirit_salt', 'heirloom_seed', 'blue_silk', 'violet_silk', 'golden_silk', 'glass_bead', 'bead_string', 'bead_corner']);
+const MANY: ReadonlySet<ItemId> = new Set<ItemId>(['branch', 'stone_wall', 'reed_cloth', 'spirit_salt', 'heirloom_seed', 'pale_silk', 'blue_silk', 'violet_silk', 'golden_silk', 'glass_bead', 'bead_string', 'bead_corner']);
 /** The recipes that someone still gathers for once they have this: nobody has to for what they just made or were given. */
 const gatheredFor = (chosen: readonly RecipeId[], item: ItemId) => (MANY.has(item) ? chosen : chosen.filter(id => RECIPES[id].makes !== item));
 /** Someone made this, but it lies on the ground, because their bag is full. */

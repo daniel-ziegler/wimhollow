@@ -125,3 +125,12 @@
   #wares .in > h2 { position: sticky; top: 0; z-index: 3; width: 0; margin-left: 0; white-space: nowrap; text-indent: .6rem; pointer-events: none; }
 }
 #wares .pack .slots { white-space: nowrap; }
+/* Treasures of the camps: which one you want, and below it the three ways to pay. */
+#wares article.swaps { display: block; }
+#wares .swaps .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .6rem 0; }
+#wares .swaps .picks button { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .5rem .3rem; border: 3px solid transparent; border-radius: 1.1rem; background: #f1e3bf; color: var(--ink); font: 600 1rem/1.1 Fredoka, sans-serif; cursor: pointer; }
+#wares .swaps .picks button:hover { background: #f8eed2; }
+#wares .swaps .picks button[aria-pressed=true] { border-color: var(--ink); background: #cfe6c4; }
+#wares .swaps .picks img { width: 3.4rem; height: 3.4rem; object-fit: contain; }
+#wares .swaps .picks small { font: 600 .9rem/1.1 Nunito, sans-serif; }
+#wares .swaps .pay + .pay { margin-top: .5rem; }

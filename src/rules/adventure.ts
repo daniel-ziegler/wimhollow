@@ -295,7 +295,7 @@ export class Adventure {
   /** Pushes someone this many tiles within the next moment, so that they are seen moving there. */
   push(player: Player, dir: number, tiles: number) { this.world.push(player, dir, tiles); }
   /** Lets an attack carry someone this far, in tiles, for so many steps. Their browser sends the steps, and walls and water still stop them. later: how much of it is for after the first blow. */
-  lunge(player: Player, tiles: number, steps: number, later = 0) { player.lunge = { left: tiles, steps, later }; }
+  lunge(player: Player, tiles: number, steps: number, later = 0, /** Trees and other small scenery don't stop it. */ through = false) { player.lunge = { left: tiles, steps, later, through }; }
   /** Takes someone along with something that moves, such as a canoe. Call it on every step. Until it ends their own steps do nothing. */
   carry(player: Player, x: number, z: number, facing: number) { this.world.carry(player, x, z, facing); }
 

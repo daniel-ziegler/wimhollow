@@ -1,11 +1,11 @@
-// The three songs of the Moonwood Harp as this browser knows them: what everyone plays, who feels which song, and how each looks and sounds. The rules are in rules/songs.ts and rules/features/harp.ts.
+// The four songs of the Moonwood Harp as this browser knows them: what everyone plays, who feels which song, and how each looks and sounds. The rules are in rules/songs.ts and rules/features/harp.ts.
 // The notes in the world, the sign beside the weapon and the ones by your health are all drawn from `SONG_LOOKS`.
 import type { HarpNews } from '../rules/features/harp';
 import { feltNow, SONG, SONGS, type Felt } from '../rules/songs';
 import type { Game } from './game';
 
 const INK = '#1d1830';
-/** color: of its note. pale: the light on it, and deep: its shade. note: its shape, in a square of 48. sign: what the song does for friends, a boot with a wing, a sword or a shield, in the same square, with holes where two parts overlap. broken: the same for enemies, a boot, a sword and a shield that broke. tilt: how far both lean, in degrees. */
+/** color: of its note. pale: the light on it, and deep: its shade. note: its shape, in a square of 48. sign: what the song does for friends, a boot with a wing, a sword, a shield or a heart with a cross, in the same square, with holes where two parts overlap. broken: the same for enemies, a boot, a sword and a shield that broke. The Healing Song does nothing to them. tilt: how far both lean, in degrees. */
 export interface SongLook { readonly color: string; readonly pale: string; readonly deep: string; readonly note: string; readonly sign: string; readonly broken: string; readonly tilt: number }
 export const SONG_LOOKS: readonly SongLook[] = [
   {
@@ -22,6 +22,11 @@ export const SONG_LOOKS: readonly SongLook[] = [
     color: '#ffc247', pale: '#fff1c4', deep: '#9a5d12', note: 'M32 4V34A11.5 9 0 1 1 26 26.5V4Z', tilt: 0,
     sign: 'M24 2C29 6 36 8 43 8V23C43 34 35 42 24 46 13 42 5 34 5 23V8C12 8 19 6 24 2ZM24 9V38.5C32 35 37 30 37 23V13.5C32 13 28 11.5 24 9Z',
     broken: 'M20 3C16 6 10 8 3 8V23C3 33 9 40 18 44L15 34 21 27 15 18ZM28 3C32 6 38 8 45 8V23C45 33 38 41 27 45L23 35 29 27 23 18Z',
+  },
+  {
+    color: '#63dc83', pale: '#e0ffe6', deep: '#1f7a45', note: 'M37 4V31C37 38 28 42 21 46 15 41 8 36 9 30 10 24 18 23 21 28 24 24 29 23 32 26V4Z', tilt: 0,
+    sign: 'M24 44C12 36 2 28 2 17 2 9 8 4 14 4 18 4 22 6 24 10 26 6 30 4 34 4 40 4 46 9 46 17 46 28 36 36 24 44ZM20.5 13V19.5H14V26.5H20.5V33H27.5V26.5H34V19.5H27.5V13Z',
+    broken: 'M22 42C11 34 2 27 2 17 2 9 8 4 14 4 18 4 21 6 23 9L18 18 26 25 20 33ZM27 41C37 34 46 27 46 17 46 9 40 4 34 4 31 4 28 5 26 8L22 17 30 24 24 33Z',
   },
 ];
 const signArt = (song: number, size: number) => { const { sign, tilt, pale, color } = SONG_LOOKS[song]!; return `<g transform="translate(24 24) rotate(${tilt}) scale(${size}) translate(-24 -24)"><path d="${sign}" fill="#fff" fill-rule="evenodd" stroke="${pale}" stroke-width="2" stroke-linejoin="round" paint-order="stroke" style="filter:drop-shadow(0 0 5px ${color}) drop-shadow(0 0 2px ${color})"/></g>`; };
@@ -44,9 +49,9 @@ export function songChip(song: number): string {
 interface Playing { song: number; ready: boolean }
 /** every: how long it lasted when it began, for how much of that is left. */
 interface Heard extends Felt { every: number }
-interface Songs { plays: Map<number, Playing>; feels: Map<number, Map<number, Heard>> }
+interface Songs { /** The song that you asked for last. Until the rules have surely answered, an answer to an earlier press doesn't take you back to that one. */ asked: { song: number; until: number } | null; plays: Map<number, Playing>; feels: Map<number, Map<number, Heard>> }
 const all = new WeakMap<Game, Songs>();
-const songsOf = (game: Game): Songs => all.get(game) ?? all.set(game, { plays: new Map(), feels: new Map() }).get(game)!;
+const songsOf = (game: Game): Songs => all.get(game) ?? all.set(game, { asked: null, plays: new Map(), feels: new Map() }).get(game)!;
 const FIRST: Playing = { song: 0, ready: false };
 /** What somebody plays, and whether their next right click is the strong one. */
 export const playsNow = (game: Game, who = game.you): Playing => songsOf(game).plays.get(who) ?? FIRST;
@@ -54,9 +59,13 @@ export const playsNow = (game: Game, who = game.you): Playing => songsOf(game).p
 export const feelsNow = (game: Game, who: number, now: number): { song: number; much: number; strong: boolean; left: number; part: number }[] => [...songsOf(game).feels.get(who) ?? []].filter(([, f]) => f.until > now).map(([song, f]) => ({ song, much: feltNow(song, f, now), strong: f.strong > now, left: f.until - now, part: Math.min(1, (f.until - now) / f.every) })).sort((a, b) => a.song - b.song);
 export const whoFeels = (game: Game): Iterable<number> => songsOf(game).feels.keys();
 
+/** You ask for a song. People may press again and again, quicker than the answers come. */
+export const asksFor = (game: Game, song: number) => { songsOf(game).asked = { song, until: performance.now() + 1500 }; };
+/** The song that somebody plays by this news. */
+export const songIn = (game: Game, m: HarpNews & { t: 'plays' }): number => { const { asked } = songsOf(game); return m.who === game.you && !m.no && asked && performance.now() < asked.until ? asked.song : m.song; };
 export function hearSongs(game: Game, m: HarpNews) {
   const { plays, feels } = songsOf(game), now = performance.now();
-  if (m.t === 'plays') plays.set(m.who, { song: m.song, ready: m.ready });
+  if (m.t === 'plays') { plays.set(m.who, { song: songIn(game, m), ready: m.ready }); if (m.no && m.who === game.you) songsOf(game).asked = null; }
   else if (m.t === 'feels') {
     const of = feels.get(m.who) ?? feels.set(m.who, new Map()).get(m.who)!;
     if (m.ms) of.set(m.song, { until: now + m.ms, strong: now + m.strong, every: Math.max(SONG.lasts, m.ms) }); else of.delete(m.song);

@@ -1,20 +1,20 @@
 // The Moonwood Harp, the endgame weapon of supporters. Each swing sends out a note that bounces from one to the next by itself, from enemies to friends and back: it hurts the ones, heals the others, and whoever it helps feels the song that is played. The last one of the combo bounces twice as often.
-// There are three songs (rules/songs.ts), and an enemy that a note comes to feels the opposite of what friends do. The right click goes on to the next one, once a second and for nothing, and no patch takes that for a right click. People keep the songs they heard before until their time is over, so whoever plays can keep all three up by going through them. The first one after Shift is the chorus instead: everyone around is healed and feels the song much more strongly, enemies too, for a moment.
+// There are four songs (rules/songs.ts), and an enemy that a note comes to feels the opposite of what friends do, except of the Healing Song. The right click goes on to the next one, at once and for nothing, and no patch takes that for a right click. People keep the songs they heard before until their time is over, so whoever plays can keep all of them up by going through them. The first one after Shift is the chorus instead: everyone around is healed and feels the song much more strongly, enemies too, for a moment.
 // It is only for people who can heal and fight at once, so it hits one at a time and not very hard. What each bounce does is HARP in healing.ts.
 import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';
 import { far as gap, round } from '../numbers';
 import type { Player } from '../world';
-import { feltNow, isSong, SONG, SONGS, weighsNow, type Felt } from '../songs';
-import { ABILITIES, EARLY, isWaiting, laterRight, type Ability } from './abilities';
+import { feltNow, HEALING, HEALS_MORE, isSong, SONG, SONGS, weighsNow, type Felt } from '../songs';
+import { ABILITIES, type Ability } from './abilities';
 import { GUARDS } from './aid';
 import { buildOf, FOR_NOW, type Build, type Element, type SlotBuild } from './build';
 import { twiceOf } from './way-numbers';
-import { BROKEN, CASTS, enemiesNear, foesIn, grandOf, healthOf, impsIn, isDown, moveIn, special, STRUCK, SWUNG, weaponOf, WEAPONS, wield, type Foe } from './combat';
+import { BROKEN, CASTS, enemiesNear, foesIn, grandOf, healthOf, impsIn, isDown, MENDED, moveIn, special, STRUCK, SWUNG, weaponOf, WEAPONS, wield, type Foe } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { balmOnHit, CAST, glow, heal, HEALED, HARP, livens, mendsWith, WAVED } from './healing';
+import { balmOnHit, CAST, glow, heal, HEALED, HARP, livens, MENDS_MORE, mendsWith, WAVED } from './healing';
 import { wrap, type Imp } from './imps';
 import { LET_GO, surgeOf } from './release';
 import { dealsAs } from './sources';
@@ -24,8 +24,8 @@ export type HarpNews =
   | { t: 'hops'; id: number; by: number; hop: number; nth: number; who: number | null; foe: number | null; x: number; z: number; ms: number; element: Element | null }
   /** The note ends where it is. */
   | { t: 'ends'; id: number }
-  /** What somebody plays, and whether their next right click is the chorus. */
-  | { t: 'plays'; who: number; song: number; ready: boolean }
+  /** What somebody plays, and whether their next right click is the chorus. no: they asked for another song and didn't get it. */
+  | { t: 'plays'; who: number; song: number; ready: boolean; no?: true }
   /** They feel this song for so long, and strongly for so long. ms 0: no more. */
   | { t: 'feels'; who: number; song: number; ms: number; strong: number }
   /** An enemy feels the other side of this song for so long, and strongly for so long. foe: 0 for a boss. */
@@ -58,8 +58,6 @@ export const songNow = (adventure: Adventure, by: Player) => ({ song: songOf(adv
 /** They go on to a song. */
 export function plays(adventure: Adventure, by: Player, song: number) { stateOf(adventure).plays.set(adventure.key(by), song); tellPlays(adventure, by); }
 export const feelsOf = (adventure: Adventure, who: Player, song: number): number => feltNow(song, stateOf(adventure).feels.get(who)?.get(song), adventure.now);
-/** They go on to the next song with the right click, which then has to wait. */
-function changes(adventure: Adventure, by: Player, song: number) { plays(adventure, by, song); laterRight(adventure, by, SONG.changes); }
 /** Somebody feels the song that `by` plays, besides those they heard before. */
 function sings(adventure: Adventure, by: Player, who: Player, strong = 0) {
   const { feels } = stateOf(adventure), song = songOf(adventure, by), all = feels.get(who) ?? feels.set(who, new Map()).get(who)!, { now } = adventure, was = all.get(song);
@@ -77,7 +75,7 @@ function renews(adventure: Adventure, by: Player, who: Player) {
 }
 /** An enemy feels the other side of the song that `by` plays. A thing with neither legs nor a mind of its own, such as a thread, feels nothing. */
 function weighs(adventure: Adventure, by: Player, who: Enemy, strong = 0) {
-  if (isGone(adventure, who) || !('kind' in who || who.mind)) return;
+  if (isGone(adventure, who) || !('kind' in who || who.mind) || !SONGS[songOf(adventure, by)]!.foes) return;
   const all = stateOf(adventure).weighs, song = songOf(adventure, by), { now } = adventure, own = all.get(who) ?? all.set(who, new Map()).get(who)!, was = own.get(song);
   const lasts = SONG.lasts * (buildOf(adventure, by).slots.weapon?.efficacy ?? 1), next: Feels = { by, until: Math.max(was?.until ?? 0, now + Math.max(lasts, strong)), strong: Math.max(was?.strong ?? 0, now + strong) };
   own.set(song, next); burdens(adventure, who, own);
@@ -101,14 +99,17 @@ FOR_NOW.push((adventure, player, build) => {
   made.set(much, next); return next;
 });
 GUARDS.push((adventure, player) => feelsOf(adventure, player, 2));
+MENDED.push((adventure, player) => feelsOf(adventure, player, HEALING));
+MENDS_MORE.push((adventure, healer) => (songOf(adventure, healer) === HEALING && holds(adventure, healer) ? HEALS_MORE : 0));
 LET_GO.push((adventure, player) => { if (holds(adventure, player)) { stateOf(adventure).ready.add(player); tellPlays(adventure, player); } });
 
-/** Whom a note goes to first: whoever is nearest the mouse, of the enemies and of the friends who are hurt. With neither there it goes to any friend, for the song. */
+/** Whom a note goes to first: whoever is nearest the mouse, of the enemies and of the friends who are hurt. With neither there it goes to any friend, for the song. Nobody has to aim with it: with nobody near the mouse it goes to the nearest friend, or else to the nearest enemy. */
 function firstOf(adventure: Adventure, by: Player, at: { x: number; z: number } | null, dir: number, reach: number): Player | Enemy | undefined {
   const spot = at ?? { x: by.x + Math.sin(dir) * 3, z: by.z + Math.cos(dir) * 3 }, foes = enemiesNear(adventure, by, reach + 1.5).filter(who => gap(who, by) - wideOf(who) <= reach);
   const friends = [...adventure.players.values()].filter(p => p !== by && !isDown(adventure, p) && gap(p, by) <= reach), off = (who: Player | Enemy) => gap(who, spot) - ('dashes' in who ? 0.3 : wideOf(who));
   const best = (all: (Player | Enemy)[]) => all.filter(who => off(who) <= HARP.near || Math.abs(wrap(Math.atan2(who.x - by.x, who.z - by.z) - dir)) <= HARP.aside).sort((a, b) => off(a) - off(b))[0];
-  return best([...foes, ...friends.filter(p => missing(adventure, p) > 0)]) ?? best(friends);
+  const nearest = (all: (Player | Enemy)[]) => all.sort((a, b) => gap(a, by) - gap(b, by))[0];
+  return best([...foes, ...friends.filter(p => missing(adventure, p) > 0)]) ?? best(friends) ?? nearest(friends) ?? nearest(foes);
 }
 /** Whom it hops to next: from an enemy to a friend, whoever needs it most, and from a friend to the nearest enemy. It goes to those it hasn't met first, and comes back to the others after that. With nobody of the other kind there it goes on among the same. */
 function nextOf(adventure: Adventure, { whom, met }: Light, big: number): Player | Enemy | undefined {
@@ -167,7 +168,7 @@ const chorus: Ability = {
   wait: 1000,
   use(adventure, player, { dir }, piece) {
     // The browser asks for the next song by itself (`ask` below), so this is for everyone who plays without one.
-    if (!isReady(adventure, player)) { changes(adventure, player, (songOf(adventure, player) + 1) % SONGS.length); return false; }
+    if (!isReady(adventure, player)) { plays(adventure, player, (songOf(adventure, player) + 1) % SONGS.length); return false; }
     return special(adventure, player, dir, () => {
       const { lasts, reach, heals } = SONG.chorus, far = reach * piece.bigger, power = might(piece);
       stateOf(adventure).ready.delete(player); tellPlays(adventure, player);
@@ -193,10 +194,10 @@ export const harp: Feature = {
     for (const [who, all] of feels) for (const [song, { until, strong }] of all) tell(adventure, { t: 'feels', who: who.id, song, ms: Math.max(0, Math.round(until - now)), strong: Math.max(0, Math.round(strong - now)) }, player);
   },
   left(adventure, player) { const s = stateOf(adventure); s.waiting = s.waiting.filter(w => w.by !== player); s.lights = s.lights.filter(l => l.by !== player); s.ready.delete(player); s.feels.delete(player); adventure.land.hastes.delete(player); },
-  /** The next song, from whoever has it in hand. Whoever asks too soon hears what they still play. */
+  /** The next song, from whoever has it in hand. Anybody else hears what they still play. */
   ask(adventure, player, { song }) {
-    if (!isSong(song) || !holds(adventure, player) || song === songOf(adventure, player)) return;
-    if (isWaiting(adventure, player, 'offhand', EARLY)) tellPlays(adventure, player); else changes(adventure, player, song);
+    if (!isSong(song)) return;
+    if (holds(adventure, player)) plays(adventure, player, song); else tell(adventure, { t: 'plays', who: player.id, song: songOf(adventure, player), ready: isReady(adventure, player), no: true }, player);
   },
   step(adventure) {
     const s = stateOf(adventure), { now } = adventure, due = s.waiting.filter(w => now >= w.at - 1);

@@ -17,6 +17,7 @@ import { side, type StartScreen } from './screen';
 import './isles.css';
 import { sliderLine } from './feel-knobs';
 import { othersSlider, restSlider } from './others-try';
+import { treasureIn } from '../../../rules/features/camp-grounds/treasures';
 import { hardMarks } from '../hard-marks';
 import { numbersTry } from './source-try';
 
@@ -50,7 +51,7 @@ export const isles: StartScreen = app => {
   let fits = true;
   const group = alliesTry(groupOf(query.get('party')), (party, dresses) => { if (party) fits = party.size === CAMPS[now].group; bring(party, dresses); go(now, false); }), bring = (party: Group | null, dress: boolean) => app.ask('testing', { party: party && groupText(party), dress: dress || !party });
   const tell = () => {
-    const camp = CAMPS[now], gets = [...(Object.entries(camp.gives) as [ItemId, number][]).map(([item, n]) => `${n} × ${ITEMS[item].name}`), ...(camp.rare && !camp.bonus?.includes('rare find') ? ['a rare find'] : [])].join(', ');
+    const camp = CAMPS[now], gets = [...(Object.entries({ ...treasureIn(now), ...camp.gives }) as [ItemId, number][]).map(([item, n]) => `${n} × ${ITEMS[item].name}`), ...(camp.rare && !camp.bonus?.includes('rare find') ? ['a rare find'] : [])].join(', ');
     name.textContent = `${IN_ORDER.indexOf(now) + 1}. ${camp.name} (${camp.size})`; line.textContent = camp.line;
     const hard = make('div'); hard.innerHTML = hardMarks(now);
     kind.replaceChildren(make('b', '', `${IN_ORDER.indexOf(now) + 1}. ${camp.name}`), hard, camp.idea, document.createElement('br'), `${KINDS[camp.kind]} Everyone wears gear for level ${camp.level}.`);
