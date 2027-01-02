@@ -1,6 +1,7 @@
 // The big card for every recipe that someone unlocks, after Becca's concept art, and for a gift that the story needs, like the moon piece. Only those from a friend's puzzle are said by moments.ts instead. It pops up in a burst of leaves, and flies into the bag when you go on.
 import type { DishId } from '../../rules/dishes';
 import { ITEMS, listItems, RECIPES, type ItemId, type RecipeId } from '../../rules/items';
+import { KEY } from '../keys';
 import { LEAF, leaf, star, type Leaves } from './leaves';
 import { picture } from './pictures';
 import './recipe-card.css';
@@ -33,6 +34,8 @@ const STAYS = 0.7, FLIES = 0.6;
 /** In letters: a longer name doesn't fit on one line of the card. */
 const LONG = 15;
 const WALKING = /^(Key[WASD]|Arrow\w+|Space)$/;
+/** Those that open a window do that too. The card often comes up just as people press one, and the key seemed broken. */
+const OPENS = [...(['patchwork', 'crafting', 'cooking', 'professions', 'map'] as const).map(k => KEY[k] as string), 'I'].map(k => `Key${k}`);
 
 /** Something that someone gave you, with what it is in a few words. It has a card to itself. */
 export interface Given { gift: ItemId; about: string }
@@ -65,7 +68,7 @@ export class RecipeCard {
     addEventListener('keydown', e => {
       if (!this.open || e.ctrlKey || e.metaKey || e.altKey) return;
       if (!e.repeat) this.close();
-      if (!WALKING.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); }
+      if (!WALKING.test(e.code) && !OPENS.includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); }
     }, true);
   }
   get element() { return this.all; }

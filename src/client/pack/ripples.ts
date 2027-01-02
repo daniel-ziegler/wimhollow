@@ -34,8 +34,6 @@ const MANNERS: Record<Stuff | 'air', Manner> = {
   shadow: { on: 0.3, out: -0.8, curl: 0.4, wild: 0, hard: 0.6, leaves: 0.4, green: [['spore', 5, 0.7, [0x6a2a9c, 0x9b4fd0, 0x2f1450]]], stone: [['spore', 4, 0.7, [0x6a2a9c, 0x9b4fd0]]] },
   radiance: { on: 0.2, out: 0.7, curl: 0, wild: 0, hard: 0.4, leaves: 0.3, green: [['spore', 5, 0.8, [golds[3], 0xfff0a6, 0xffffff]]], stone: [['spore', 4, 0.7, [golds[3], 0xfff0a6]]] },
   shield: { on: 0.5, out: 1, curl: 0, wild: 0, hard: 0.6, leaves: 0.6, green: [], stone: [['dust', 3, 1.4, DUST]] },
-  // A soft shove, and a little of it stays in the grass.
-  pollen: { on: 0.6, out: 0.8, curl: 0, wild: 0.1, hard: 0.5, leaves: 0.6, green: [], stone: [['dust', 3, 1.2, DUST]] },
   air: { on: 0.8, out: 0.5, curl: 0, wild: 0, hard: 0.8, leaves: 1, green: [], stone: [['dust', 3, 1.4, DUST]], sparks: PALE },
 };
 /** How fast a full push bends stems, in the units of `Tread`, as for a swing. */
@@ -68,7 +66,7 @@ export class Ripples {
     });
     // Over water it shines in it, and draws a ring here and there along its way.
     if (this.view?.groundAt(to.x, to.z) === 'water') {
-      if (e && e !== 'shield' && e !== 'pollen') this.view.kindle([e], mid.x, mid.z, wide, (_dx, _dz, away) => 1 - away / wide);
+      if (e && e !== 'shield') this.view.kindle([e], mid.x, mid.z, wide, (_dx, _dz, away) => 1 - away / wide);
       if ((this.gone += long) > 1.1) { this.gone = 0; this.view.splash(to.x, to.z); }
     }
     for (const s of this.around(mid, long / 2 + wide * 0.55)) this.strike(e, s, from, power);
@@ -109,7 +107,7 @@ export class Ripples {
   private strike(e: Stuff | null, s: Scenery, from: Spot, power: number) {
     const m = MANNERS[e ?? 'air'], hard = m.hard * power * this.power; if (hard < 0.08 || this.now < (this.struck.get(s.id) ?? -1)) return;
     this.struck.set(s.id, this.now + 0.45); this.air = 1.8;
-    const what = MADE_OF[s.kind], { bits } = this, to = Math.atan2(s.x - from.x, s.z - from.z), way = m.out < 0 ? to + Math.PI : to, x = s.x - Math.sin(to) * s.radius, z = s.z - Math.cos(to) * s.radius, n = (count: number) => Math.round(count * Math.min(1.4, 0.4 + hard) + Math.random() * 0.5), loose = (count: number) => few(e === 'shield' || e === 'pollen' ? null : e, n(count));
+    const what = MADE_OF[s.kind], { bits } = this, to = Math.atan2(s.x - from.x, s.z - from.z), way = m.out < 0 ? to + Math.PI : to, x = s.x - Math.sin(to) * s.radius, z = s.z - Math.cos(to) * s.radius, n = (count: number) => Math.round(count * Math.min(1.4, 0.4 + hard) + Math.random() * 0.5), loose = (count: number) => few(e === 'shield' ? null : e, n(count));
     this.view?.strike(s, way + (Math.random() - 0.5) * m.wild * 2, hard);
     if (what === 'stone') { for (const [sort, count, speed, colors] of m.stone) bits.throw(sort, loose(count), x, z, to + Math.PI, 1.2, speed, colors, 0.35, 0.2); if (m.sparks) this.sparks.throw(x, 0.45, z, to + Math.PI, n(4), 0.85, m.sparks); return; }
     if (what === 'mushroom') { bits.throw('spore', n(9), s.x + 0.5 * s.size, s.z + 0.55 * s.size, way, 1.6, 1.2, SPORES, 0.95 * s.size, 0.55 * s.size); for (const [sort, count, speed, colors] of m.green) bits.throw(sort, loose(count), x, z, way, 1.6, speed, colors, 0.6, 0.3); return; }

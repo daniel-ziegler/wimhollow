@@ -97,10 +97,17 @@ export const overPond = (land: Land, x: number, z: number) => pondAt(land.map, x
 export const stands = (land: Land, x: number, z: number) => land.isFree(x, z) || (land.canWalk(x, z) && (onBridge(land, x, z) || land.wading(x, z) === 0) && passable(land, x, z));
 /** Whether it can have come from one place to the other in a moment: straight there, or around what is in between, with no more than AROUND tiles of a detour. */
 const AROUND = 1.4, FINE = 0.15;
+/** Whether nothing is in the way straight from one place to the other. */
+export function straight(land: Land, from: { x: number; z: number }, to: { x: number; z: number }) {
+  const n = Math.ceil(hypot(to.x - from.x, to.z - from.z) / FINE);
+  for (let i = 1; i < n; i++) if (!passable(land, from.x + (to.x - from.x) * i / n, from.z + (to.z - from.z) * i / n)) return false;
+  return true;
+}
+/** At how many places at most a rider says with one message that they turned (`by` in features/steed.ts). */
+export const CORNERS = 6;
 export function crosses(land: Land, from: { x: number; z: number }, to: { x: number; z: number }) {
-  const far = hypot(to.x - from.x, to.z - from.z), n = Math.ceil(far / FINE); let straight = true;
-  for (let i = 1; i < n && straight; i++) straight = passable(land, from.x + (to.x - from.x) * i / n, from.z + (to.z - from.z) * i / n);
-  if (straight) return true;
+  if (straight(land, from, to)) return true;
+  const far = hypot(to.x - from.x, to.z - from.z);
   // From spot to spot, all of them so close together that no wall fits in between.
   const seen = new Set(['0,0']), open: [number, number][] = [[0, 0]];
   for (const [a, b] of open) {

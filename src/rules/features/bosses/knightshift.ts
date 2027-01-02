@@ -9,7 +9,7 @@ import { onlyOf } from '../one-attack';
 import { GUARD } from './alike';
 import { BOSS, Boss, steps } from './boss';
 import { ahead, isIn, wayTo, type Mark, type Spot } from './marks';
-import { isReadyFor, Roaming } from './roams';
+import { isLight, isReadyFor, Roaming } from './roams';
 
 export type KnightWeapon = 'sword' | 'spear' | 'bow' | 'hammer' | 'shield';
 /** What he does with each weapon: at his target, to move, and to everybody. */
@@ -413,5 +413,5 @@ export class Knightshift extends Boss {
   }
   /** Where he comes down. */
   private lands: Spot = { x: 0, z: 0 };
-  protected override more() { return { ...(this.act === 'home' && this.roams.news && { roams: this.roams.news }), stage: this.stage, weapon: this.weapon, begun: this.begun, ...(this.act === 'clock' && { hand: [round(this.hand.way - this.facing), this.hand.side] }) }; }
+  protected override more() { const roams = this.act === 'home' ? this.roams.news : null; return { ...(roams && { roams, ...(isLight(roams) && { runs: true }) }), stage: this.stage, weapon: roams ? 'sword' : this.weapon, begun: this.begun, ...(this.act === 'clock' && { hand: [round(this.hand.way - this.facing), this.hand.side] }) }; }
 }

@@ -1,5 +1,5 @@
-// The first choice of how to fight: a protector, a supporter or a fighter (rules/first-role.ts). It comes once for each person, with the level that teaches the shield and the staff (`keepUp` in guide.ts), and everyone in a group gets their own.
-// Picking one brings its first patch, in place of one that they could have picked with that level. Nothing is closed by it: both recipes are theirs anyway.
+// Two new things to try, and a first patch (rules/first-role.ts). It comes once for each person, with the level that teaches the shield and the staff (`keepUp` in guide.ts), and everyone in a group gets their own.
+// What they try first brings its patch, in place of one that they could have picked with that level. Nothing is closed by it: both recipes are theirs anyway.
 import type { Adventure, Note } from '../adventure';
 import { gearFor, isRole, ROLE_IDS, ROLE_LEVEL, ROLES, type Role } from '../first-role';
 import type { ItemId } from '../items';
@@ -7,7 +7,7 @@ import type { Player } from '../world';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { levelOf } from './levels';
-import { bringFor, canBring } from './patch-picks';
+import { bringFor, bringsPatches } from './patch-picks';
 
 /** offer: to one person, what each choice brings. roles: to everyone, who picked what, and who of them has worn such gear since, by the numbers of those who are here. */
 export type RoleNews = { offer: Record<Role, ItemId | null> } | { roles: Record<number, Role>; began: number[] };
@@ -18,11 +18,10 @@ const begun = (adventure: Adventure, player: Player) => `first-role-worn:${adven
 /** How often it looks at what people wear, in milliseconds. */
 const LOOKS = 500, looked = new WeakMap<Adventure, number>();
 const savedOf = (adventure: Adventure, player: Player) => adventure.recall(note(adventure.key(player)));
-const patchFor = (adventure: Adventure, player: Player, role: Role): ItemId | null => ROLES[role].fits.find(({ patch }) => canBring(adventure, player, patch))?.patch ?? null;
 
 function tellOffer(adventure: Adventure, player: Player) {
   if (savedOf(adventure, player) !== OFFERED) return;
-  adventure.news('firstRole', { offer: Object.fromEntries(ROLE_IDS.map(id => [id, patchFor(adventure, player, id)])) } as unknown as Note, player);
+  adventure.news('firstRole', { offer: Object.fromEntries(ROLE_IDS.map(id => [id, bringsPatches(adventure, player) ? ROLES[id].first : null])) } as unknown as Note, player);
 }
 function tellRoles(adventure: Adventure, to?: Player) {
   const roles: Record<number, Role> = {}, began: number[] = [];
@@ -52,9 +51,8 @@ export const firstRole: Feature = {
   /** { choose }: what they picked. Only once, because it brings a patch. */
   ask(adventure, player, { choose }) {
     if (!isRole(choose) || savedOf(adventure, player) !== OFFERED) return;
-    const patch = patchFor(adventure, player, choose);
     adventure.remember(note(adventure.key(player)), choose);
-    if (patch) bringFor(adventure, player, patch);
+    bringFor(adventure, player, ROLES[choose].first);
     tellRoles(adventure);
   },
 };

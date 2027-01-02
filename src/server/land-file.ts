@@ -42,25 +42,58 @@ export function writeLand(name: LandName): Uint8Array {
   return file;
 }
 
-/** The grids as they were, from where they begin in the file. */
-function unpack(file: Uint8Array, from: number, grids: readonly Packed[]): Uint8Array[] {
-  const all: Uint8Array[] = []; let at = from;
-  for (const { long, wide, like } of grids) {
-    const grid = new Uint8Array(long), other = like === undefined ? null : all[like]!;
-    for (let b = 0; b < wide; b++) for (let i = b; i < long; i += wide) grid[i] = file[at++]!;
-    if (other) for (let i = 0; i < long; i++) grid[i]! ^= other[i]!;
-    all.push(grid);
+/** Puts the grids back while the file comes in, so that the file, which is as large as the land, never lies in memory beside it. That was most of what a world needed as it opened, and together it was more than Cloudflare allows. */
+export class LandFile {
+  /** What came of the lists so far, and how long they are once the first four bytes say so. */
+  private head: Uint8Array | null = new Uint8Array(4); private got = 0;
+  private lists!: Lists;
+  private readonly grids: Uint8Array[] = [];
+  /** The grid that is being filled, which byte of its numbers, and where. */
+  private n = 0; private b = 0; private i = 0;
+
+  take(bytes: Uint8Array) {
+    let at = 0;
+    while (this.head && at < bytes.length) {
+      const { head } = this, more = bytes.subarray(at, at + head.length - this.got);
+      head.set(more, this.got); this.got += more.length; at += more.length;
+      if (this.got < head.length) return;
+      if (!this.lists && head.length === 4) { this.head = new Uint8Array(new DataView(head.buffer).getUint32(0)); this.got = 0; continue; }
+      this.lists = JSON.parse(new TextDecoder().decode(head)) as Lists;
+      this.head = null;
+    }
+    while (at < bytes.length) {
+      const packed = this.lists.grids[this.n];
+      if (!packed) throw new Error('This file is too long');
+      const { long, wide, like } = packed, grid = this.grids[this.n] ??= new Uint8Array(long);
+      let { i } = this;
+      while (i < long && at < bytes.length) { grid[i] = bytes[at++]!; i += wide; }
+      this.i = i;
+      if (i < long) return;
+      this.b++; this.i = this.b;
+      if (this.b < wide && this.i < long) continue;
+      if (like !== undefined) { const other = this.grids[like]!; for (let k = 0; k < long; k++) grid[k]! ^= other[k]!; }
+      this.n++; this.b = this.i = 0;
+    }
   }
-  return all;
+  /** Once everything came. Nobody else has the grids, so they are given away. */
+  done(): { lists: Lists; grids: Uint8Array[] } {
+    if (this.head) throw new Error('This file is cut off');
+    // A grid without numbers has no bytes that could begin it.
+    for (; this.lists.grids[this.n]?.long === 0; this.n++) this.grids[this.n] = new Uint8Array(0);
+    if (this.n !== this.lists.grids.length) throw new Error('This file is cut off');
+    return { lists: this.lists, grids: this.grids };
+  }
 }
 
 /** Made out here, because a function made in readLand would keep the whole file in memory, which is larger than the land. */
 const noChunks = () => { throw new Error('Only a land that was made whole knows its chunks'); };
 /** The same land as LANDS makes, except that nobody can ask it what stands in one chunk, which only drawing does. */
-export function readLand(name: LandName, file: Uint8Array): WorldMap {
-  const long = new DataView(file.buffer, file.byteOffset).getUint32(0), lists = JSON.parse(new TextDecoder().decode(file.subarray(4, 4 + long))) as Lists;
+export function readLand(name: LandName, file: Uint8Array | LandFile): WorldMap {
+  let whole: LandFile;
+  if (file instanceof Uint8Array) { whole = new LandFile(); whole.take(file); } else whole = file;
+  const { lists, grids } = whole.done();
   if (lists.name !== name) throw new Error(`This file is of ${lists.name}`);
-  const grids = unpack(file, 4 + long, lists.grids), columns = grids.splice(-2 * COLUMNS.length);
+  const columns = grids.splice(-2 * COLUMNS.length);
   putBack(lists.scenery, columns.slice(0, COLUMNS.length)); putBack(lists.solids, columns.slice(COLUMNS.length));
   const run = { reading: true, all: grids, wide: [], next: 0 }, map = makeWith(run, LANDS[name]);
   if (run.next !== run.all.length) throw new Error('This file is of another land');

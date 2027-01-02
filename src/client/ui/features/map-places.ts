@@ -44,6 +44,8 @@ export interface MapPlace {
   name: string;
   /** One short sentence under the name, for flavor. Leave it out when the name says enough, and never give away a puzzle or what wakes a boss. */
   line?: string;
+  /** An enemy camp, whose marks for how hard it is stand under its name. */
+  camp?: GameIsle;
   /** A bigger icon. */
   boss?: true;
   /** A smaller icon, for what there is a lot of. It never shows at the edge. */
@@ -138,7 +140,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   // Enemy camps with land of their own, and whoever calls people to one.
   ({ gear, land: { map: { camps } } }) => (gear && camps ? camps.map((site): MapPlace => {
     const { name, people } = CAMPS[site.id], by = RALLIES.of(site.id);
-    return { x: site.x, z: site.z, icon: CAMP_ICONS[site.id] ?? 'camp', name, line: by ? `${by} calls everyone here.` : `For ${people.toLowerCase()}. With each friend, everyone gets more.`, ...(by && { wanted: true, unseen: true as const }) };
+    return { x: site.x, z: site.z, icon: CAMP_ICONS[site.id] ?? 'camp', name, camp: site.id, line: by ? `${by} calls everyone here.` : `For ${people.toLowerCase()}. With each friend, everyone gets more.`, ...(by && { wanted: true, unseen: true as const }) };
   }) : []),
   // The areas of the wide land.
   game => {
@@ -155,7 +157,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   // Last, so that they hide nothing.
   game => stones(game, false),
   // What a good gatherer knows is there.
-  game => findsNear(game).map(({ x, z, name, icon }): MapPlace => ({ x, z, name, icon, unseen: true, small: true })),
+  game => findsNear(game).map(({ x, z, name, icon, prized }): MapPlace => ({ x, z, name, icon, unseen: true, ...(!prized && { small: true }) })),
   // Rare trees, once you have been near one. Never one that got away: nothing shows where it went.
   ({ land }) => rareTreesOf(land).flatMap(t => (isAway(land, t.id) ? [] : [{ x: t.x, z: t.z, icon: TREE_ICONS[t.wood as RareWood], name: nameOf(t), line: 'Everyone who stands by gets its wood.' }])),
 ];

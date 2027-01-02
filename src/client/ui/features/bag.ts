@@ -395,7 +395,9 @@ export const bag: StartScreen = app => {
     if (TEST !== null && query.has('ladders')) { news.length = 0; return; }
     const all = news.splice(0).filter(n => !(n.mine && ((n.recipe && shownByRole(game, n.recipe)) || shownByPick(n.recipe ? RECIPES[n.recipe].makes : n.item)))), others = all.filter(n => !n.mine), small: News[] = [];
     const itemOf = (n: News): ItemId => n.item ?? n.page ?? RECIPES[n.recipe!].makes;
-    for (const n of all) if (n.mine) { if (n.recipe) cards.push({ recipe: n.recipe }); else if (n.page) cards.push({ page: n.page }); else if (n.by !== undefined || isUnlock(n)) gifts.push(n.item!); else if (isCalled(n) || isFind(n) || isPlain(n)) landed = n.item!; else small.push(n); }
+    const given = new Set(all.flatMap(n => (n.mine && n.item) || []));
+    // Somebody who was just given the thing itself, as with the canoe, doesn't need a large card for its recipe too.
+    for (const n of all) if (n.mine && !(n.recipe && given.has(RECIPES[n.recipe].makes))) { if (n.recipe) cards.push({ recipe: n.recipe }); else if (n.page) cards.push({ page: n.page }); else if (n.by !== undefined || isUnlock(n)) gifts.push(n.item!); else if (isCalled(n) || isFind(n) || isPlain(n)) landed = n.item!; else small.push(n); }
     const tell = (some: News[], title: string, text?: string, begins?: () => void) => {
       const rows = [...some.filter(n => n.item), ...some.filter(n => !n.item)], more = rows.length - MOST_ROWS;
       moments.tell({
@@ -642,7 +644,9 @@ export const bag: StartScreen = app => {
   /** A patch, which is crafted right here instead of at a workbench. */
   const sews = (id: RecipeId) => benchAt === null && sewnAnywhere(game.gear, id, canSew(game));
   /** Whether the recipe book itself crafts it, at a workbench or as a patch. */
-  const craftsHere = (id: RecipeId) => (benchAt !== null || sews(id)) && !byHand(game.gear, id);
+  const craftsHere = (id: RecipeId) => (benchAt !== null || sews(id) || besideBench(id)) && !byHand(game.gear, id);
+  /** You stand at a workbench with all it takes in your bag, so there is no need to open that first. */
+  const besideBench = (id: RecipeId) => benchAt === null && bench.way?.steps.length === 0 && canMake(id);
   const canMake = (id: RecipeId) => { const all = byHand(game.gear, id) ? game.bag : stock(); return hasTool(game.bag, id) && holds(all, RECIPES[id].needs); };
   /** With `where`, what is still missing says where to get it. With `hints`, that comes up at the side when you point at it or tap it. */
   const needs = (id: RecipeId, where = false, hints = false, many = 1) => listItems(RECIPES[id].needs).map(([item, wanted]) => {

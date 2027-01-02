@@ -1,7 +1,7 @@
 // What people can point at with the mouse, where it is, and what the card at the top says about it.
 // To add something new, give it a line in FOES or THINGS_SAY, or a target of its own in `targets`.
-import { campOf } from '../../rules/features/camp-grounds';
-import { starsOf } from '../../rules/features/camp-grounds/stage';
+import type { GameIsle } from '../../rules/isles-land';
+import { campOf, CAMPS } from '../../rules/features/camp-grounds';
 import { REMADE } from '../../rules/features/kinds/remade';
 import { trickOf } from '../leads';
 import { trickNow } from '../patch-teacher';
@@ -39,7 +39,7 @@ import type { Shape } from './line';
 import { hands } from '../hands';
 
 export type Side = 'foe' | 'friend' | 'folk' | 'item';
-export interface Told { name: string; /** One or two words beside the name, or nothing. */ what: string; text: string; /** From 0 to 1. */ health: number | null; /** Its own picture, or null for a portrait. */ item: ItemId | null; /** What it holds or drops. */ has: ItemId | null; /** Of an enemy: its step on the ladder, which the card shows as its bar does. */ rank?: number }
+export interface Told { name: string; /** One or two words beside the name, or nothing. */ what: string; text: string; /** From 0 to 1. */ health: number | null; /** Its own picture, or null for a portrait. */ item: ItemId | null; /** What it holds or drops. */ has: ItemId | null; /** Of an enemy: its step on the ladder, which the card shows as its bar does. */ rank?: number; /** How hard this camp is stands on the card. */ camp?: GameIsle }
 export interface Target {
   key: string; side: Side; id: number; x: number; z: number;
   /** In tiles: how high it stands, how far it reaches to each side, and how high its lowest point floats. */
@@ -88,7 +88,6 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   wild_starberry: { tall: 0.45, wide: 0.5, text: 'Sweet, with stars for seeds.', what: 'Plant' },
   hideaway: { tall: 1.2, wide: 0.8, text: 'There could be something in it.' },
   lantern: { tall: 1.3, wide: 0.36, text: 'It glows all night.' },
-  glow_light: { tall: 1.6, wide: 0.5, text: 'It seems to know where glow caps grow.' },
   spirit_lamp: { tall: 2.3, wide: 0.42, text: 'Enemies do not spawn where its light falls.' },
   recipe_book: { tall: 0.5, wide: 0.5, text: 'Somebody wrote down what tastes good.' },
   cooking_fire: { tall: 1.35, wide: 0.8, text: 'Mix three things and see what comes out. It can be upgraded.' },
@@ -163,8 +162,8 @@ export class Around {
       }
       const camp = kind === 'landmark' && state.look === 'callhorn' ? campOf(state.camp) : null;
       if (camp) {
-        const stars = starsOf(camp);
-        out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: 2.3, wide: 1, low: 0, shape: { thing: id }, tell: () => ({ name: camp.name, what: stars === 1 ? '1 star of 5' : `${stars} stars of 5`, text: `For ${camp.people.charAt(0).toLowerCase()}${camp.people.slice(1)}. Blow the horn to call your friends.`, health: null, item: null, has: null }) });
+        const { name, people } = CAMPS[camp];
+        out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: 2.3, wide: 1, low: 0, shape: { thing: id }, tell: () => ({ name, what: '', text: `For ${people.charAt(0).toLowerCase()}${people.slice(1)}. Blow the horn to call your friends.`, health: null, item: null, has: null, camp }) });
         continue;
       }
       const say = THINGS_SAY[kind];

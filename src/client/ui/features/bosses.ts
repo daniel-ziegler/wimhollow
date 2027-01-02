@@ -7,7 +7,7 @@ import './toad.css';
 import './bosses.css';
 import { bodiesOf, BOSS, BOSS_KINDS, type BossKind, type BossNews } from '../../../rules/features/bosses';
 import { WATCH } from '../../../rules/features/bosses/knightshift';
-import { ROAMS, type RoamNews } from '../../../rules/features/bosses/roams';
+import type { RoamNews } from '../../../rules/features/bosses/roams';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import { MANTIS } from '../../../rules/features/bosses/seamantis';
 import { DOLLS, DUSK } from '../../../rules/features/bosses/last';
@@ -113,7 +113,7 @@ export const bosses: StartScreen = app => {
         if (kind === 'knightshift' && m.act === 'home') {
           // His bubble goes along with him, for as long as the rules say that he speaks.
           const roams = m.more.roams as RoamNews | undefined;
-          if (roams?.says && roams.age > 0.25 && !(roams.does === 'dares' && roams.age > ROAMS.leaves)) speaks = { x: m.x, z: m.z, text: roams.says, until: performance.now() + 400, named: true }; else if (speaks?.named) speaks.until = 0;
+          if (roams?.says && roams.age > 0.2) speaks = { x: m.x, z: m.z, text: roams.says, until: performance.now() + 400, named: true }; else if (speaks?.named) speaks.until = 0;
           if (roams?.out) { hide(kind); return; }
         }
         if (kind === 'seamantis' && m.act === 'beaten') yields ??= { x: m.x, z: m.z, at: performance.now() - m.age * 1000 };
