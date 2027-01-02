@@ -8,22 +8,15 @@ const VERTEX = /* glsl */`out vec2 vP; out vec3 vAt; uniform float uOver; void m
 const FRAGMENT = /* glsl */`in vec2 vP; in vec3 vAt; uniform float uReach, uCracks, uOpen;
 const vec3 EARTH = vec3(.3, .155, .08), LIGHT = vec3(.4, .225, .12), LIP = vec3(.147, .063, .044), DARK = vec3(.03, .012, .026);
 float n(vec2 p) { return mistNoise(p + 40.); }
-/** How far it is to the nearest border between two clods, and a number of the clod's own. */
-vec2 clod(vec2 p) { vec2 c = floor(p), f = fract(p); float a = 9., b = 9., own = 0.;
-  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(i, j), h = fract(sin(vec2(dot(c + g, vec2(127.1, 311.7)), dot(c + g, vec2(269.5, 183.3))))*43758.5); float d = length(g + .15 + .7*h - f); if (d < a) { b = a; a = d; own = h.x; } else b = min(b, d); }
-  return vec2(b - a, own); }
 void main() {
   float l = length(vP), ragged = (n(vP*1.5 + 3.) - .5)*.55 + (n(vP*5.) - .5)*.28, px = fwidth(l)*1.2;
   // Loose earth, from the middle outward.
   float d = (uReach + .34)*uOpen - l + ragged*min(1., uOpen*3.), earth = uOpen > 0. ? smoothstep(-px, px, d) : 0.;
-  vec2 big = clod(vP*.95 + ragged*.5), small = clod(vP*2.9 + 7.);
-  // Before that, cracks along the clods that will come loose. They get wider until the earth does.
-  float runs = smoothstep(0., .7, (uReach + .7)*uCracks - l + ragged*1.6), wide = .1*runs*uCracks, crack = step(.001, wide)*(1. - smoothstep(wide, wide + px*.95, big.x));
+  // Before that, cracks where two patches of noise meet. They get wider until the earth does.
+  float between = abs(n(vP*1.9 + ragged) - .5), runs = smoothstep(0., .7, (uReach + .7)*uCracks - l + ragged*1.6), wide = .07*runs*uCracks, crack = step(.001, wide)*(1. - smoothstep(wide, wide + px*1.5, between));
   float shown = max(earth, crack); if (shown < .01) discard;
-  // Turned earth: broad darker and lighter patches, single crumbs on them, and what is left of the cracks, which fall in.
+  // Turned earth: broad darker and lighter patches. Kept this plain on purpose: two graphics chips by AMD hung while an old puzzle and its cave came up, with single clods and crumbs worked out here for every point.
   float patchy = n(vP*1.1 + 21.)*.6 + n(vP*3.3 + 5.)*.4; vec3 c = mix(EARTH, LIGHT, smoothstep(.55, .57, patchy)*.55); c = mix(c, LIP, smoothstep(.4, .38, patchy)*.45);
-  float crumb = step(.8, small.y)*smoothstep(.2, .2 + px*4., small.x); c = mix(c, LIP, step(.8, small.y)*smoothstep(.1, .1 + px*4., small.x)*.6); c = mix(c, LIGHT*1.12, crumb);
-  c = mix(c, LIP*.8, (1. - smoothstep(.07, .1, big.x))*.7*(1. - smoothstep(.75, 1., uOpen)));
   // Its edge is a darker lip under the grass.
   c = mix(LIP, c, smoothstep(.05, .05 + px, d)); c = mix(DARK, c, earth);
   o = vec4(screen(inMist(inLight(c*mix(.72, 1.04, sunAt(vAt.xz)), lightOn(vAt)), mistOn(vAt))), shown);

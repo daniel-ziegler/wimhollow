@@ -5,7 +5,6 @@ import { INSIDE, MOUTH } from '../../../rules/cave';
 import { noise } from '../../../rules/forest';
 import { clamp } from '../../../rules/numbers';
 import { bare, put } from '../shapes';
-import { rocky } from './cave-rock';
 import { cut, petal, rings, soft, surface, toward, tube, turned, type Corner, type Three, type Tones } from '../soft';
 
 type Shape = THREE.BufferGeometry;
@@ -34,20 +33,20 @@ export const lit = (shape: Shape, from: { x: number; y: number; z: number } = CR
 /** A rock with flat sides and worn edges, as the boulders of the land. */
 export const stone = ([x, y, z]: Three, size: Three, seed: number, tones: Tones = STONE, moss = 0.5, turn: Three = [0, 0, 0], sharp = 26, colors: readonly [number, number, number] = MOSS, fine = 1) => {
   const planes = Array.from({ length: 15 }, (_, i) => { const up = 1 - 2 * (i + 0.5) / 15, a = i * 2.4 + rnd(i, seed + 2) * 1.1, f = Math.sqrt(1 - up * up); return { n: V(Math.cos(a) * f, up, Math.sin(a) * f), h: 0.78 + 0.24 * rnd(i, seed + 4) }; });
-  return rocky(put(soft(rings(Math.round(26 * fine), Math.round(40 * fine), (t, a) => {
+  return put(soft(rings(Math.round(26 * fine), Math.round(40 * fine), (t, a) => {
     const f = Math.sin(t * Math.PI), d = V(-Math.cos(a) * f, -Math.cos(t * Math.PI), Math.sin(a) * f), sum = planes.reduce((s, { n, h }) => s + Math.max(0, d.dot(n) / h) ** sharp, 0);
     return d.multiplyScalar(sum ** (-1 / sharp)).multiply(V(...size));
-  }), tones, c => { if (moss > 0 && c.n.y + 1.5 * (noise(c.p.x * 4.2 + seed, c.p.z * 4.2 + seed, 915) - 0.5) > 1.12 - moss * 0.45) tint(c, colors); }), [x, y, z], turn), seed, (size[0] + size[2]) / 2);
+  }), tones, c => { if (moss > 0 && c.n.y + 1.5 * (noise(c.p.x * 4.2 + seed, c.p.z * 4.2 + seed, 915) - 0.5) > 1.12 - moss * 0.45) tint(c, colors); }), [x, y, z], turn);
 };
 /** A cut stone with worn edges, a little crooked. */
 export const hewn = ([x, y, z]: Three, [w, h, d]: Three, seed: number, tones: Tones = STONE, turn: Three = [0, 0, 0], moss = 0.35, colors: readonly [number, number, number] = MOSS, crooked = 0.05, fine = 1) => {
   const p = 9, own = crooked * (rnd(seed, 71) - 0.5);
-  return rocky(put(soft(rings(Math.round(30 * fine), Math.round(44 * fine), (t, a) => {
+  return put(soft(rings(Math.round(30 * fine), Math.round(44 * fine), (t, a) => {
     const f = Math.sin(t * Math.PI), q = V(-Math.cos(a) * f, -Math.cos(t * Math.PI), Math.sin(a) * f), k = (Math.abs(q.x) ** p + Math.abs(q.y) ** p + Math.abs(q.z) ** p) ** (-1 / p);
     q.multiplyScalar(k);
     const worn = 1 - 0.1 * noise(q.x * 2.3 + seed, q.y * 2.3 + q.z * 1.7 + seed, 931) ** 2;
     return V(q.x * w / 2 * worn, q.y * h / 2 * worn, q.z * d / 2 * worn);
-  }), tones, c => { const m = c.n.y + 1.4 * (noise(c.p.x * 5 + seed, c.p.z * 5 + c.p.y * 3 + seed, 933) - 0.5); if (moss > 0 && m > 1.15 - moss * 0.5) tint(c, colors); }), [x, y, z], [turn[0] + own, turn[1] + own, turn[2] + own]), seed, (w + d) / 4);
+  }), tones, c => { const m = c.n.y + 1.4 * (noise(c.p.x * 5 + seed, c.p.z * 5 + c.p.y * 3 + seed, 933) - 0.5); if (moss > 0 && m > 1.15 - moss * 0.5) tint(c, colors); }), [x, y, z], [turn[0] + own, turn[1] + own, turn[2] + own]);
 };
 const tuft = (x: number, y: number, z: number, long = 0.3, tones: Tones = LEAF, turn = 0) => [-0.6, -0.1, 0.35, 0.8].map((bow, i) => put(soft(petal({ long: long * (0.8 + 0.12 * i), wide: 0.075, bend: 0.5 }), tones), [x, y, z], [0.4, turn + bow, 0]));
 export const fern = (x: number, y: number, z: number, size: number, turn = 0) => Array.from({ length: 7 }, (_, i) => put(put(soft(petal({ long: size, wide: size * 0.3, bend: 0.9, lobes: 7, tip: 2 }), [0x255f45, 0x3f8c52, 0x74b25c]), [0, 0, 0.04], [0.75, 0, 0]), [x, y, z], [0, turn + i * TAU / 7, 0]));
@@ -126,11 +125,11 @@ function wall(): Shape[] {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(index); g.computeVertexNormals();
   // The inside faces the room.
   const n = g.getAttribute('normal'); if (V(0, 0, 0).fromBufferAttribute(n, 75 * (rows + 1) + 5).z < 0) { g.setIndex(index.reverse()); g.computeVertexNormals(); }
-  return [rocky(bare(soft(g, ROCK, c => {
+  return [bare(soft(g, ROCK, c => {
     const top = c.n.y > 0.55 && c.p.y > 0.1;
     if (top) tint(c, [0x241c30, 0x33283c, 0x463850]);
     else { const m = noise(c.p.x * 2.1 + 4, c.p.y * 2.1 + c.p.z * 2, 964); if (m > 0.6 && c.p.y < 1.6) tint(c, INNER_MOSS, clamp((m - 0.6) * 6) * 0.8); if (Math.sin(c.p.y * 7 + 2.2 * noise(c.p.x * 1.2, c.p.z * 1.2, 965)) > 0.82) toward(c, C(0x8a7fb0), 0.3); }
-  })), 12, 0.7)];
+  }))];
 }
 function floor(): Shape[] {
   const disk = new THREE.CircleGeometry(1, 64); disk.rotateX(-Math.PI / 2); disk.scale(WIDE + 0.12, 1, DEEP + 0.12); disk.translate(0, 0.025, MIDDLE);
@@ -145,7 +144,7 @@ function floor(): Shape[] {
     if ((x / (WIDE - 0.1)) ** 2 + ((z - MIDDLE) / (DEEP - 0.12)) ** 2 > 0.94 && !(Math.abs(x) < 0.7 && z > 0)) continue;
     const corner = (k: number, round: number) => { const s = Math.floor(k) % 4, f = k - Math.floor(k), [a0, q0] = [[from, r0], [to, r0], [to, r1], [from, r1]][s]!, [a1, q1] = [[to, r0], [to, r1], [from, r1], [from, r0]][s]!, a = a0! + (a1! - a0!) * f, q = q0! + (q1! - q0!) * f, p = V(CRYSTAL.x + Math.sin(a) * q, 0, CRYSTAL.z + Math.cos(a) * q); return p.lerp(V(x, 0, z), round); };
     const high = 0.055 + 0.03 * rnd(i, seed + 3);
-    out.push(rocky(soft(rings(5, 32, (t, a) => { const k = a / TAU * 4, bow = 0.05 * Math.abs(Math.cos(a * 2)) ** 6; const p = corner(k, t < 0.45 ? 0.02 + bow : t < 0.7 ? 0.05 + bow : 0.12 + (t - 0.7) / 0.3 * 0.88); p.y = 0.02 + (t < 0.45 ? t / 0.45 * high * 0.7 : high * (t < 0.7 ? 0.9 : 1)); return p; }), PAVING, c => { const m = noise(c.p.x * 3 + 8, c.p.z * 3, 966); if (m > 0.64) tint(c, INNER_MOSS, 0.75); else toward(c, C(0x9087ac), 0.3 * rnd(i, seed + 5)); }), i * 3 + seed, 0.3));
+    out.push(soft(rings(5, 32, (t, a) => { const k = a / TAU * 4, bow = 0.05 * Math.abs(Math.cos(a * 2)) ** 6; const p = corner(k, t < 0.45 ? 0.02 + bow : t < 0.7 ? 0.05 + bow : 0.12 + (t - 0.7) / 0.3 * 0.88); p.y = 0.02 + (t < 0.45 ? t / 0.45 * high * 0.7 : high * (t < 0.7 ? 0.9 : 1)); return p; }), PAVING, c => { const m = noise(c.p.x * 3 + 8, c.p.z * 3, 966); if (m > 0.64) tint(c, INNER_MOSS, 0.75); else toward(c, C(0x9087ac), 0.3 * rnd(i, seed + 5)); }));
   } };
   pave(0.75, 1.22, 9, 81); pave(1.27, 1.78, 14, 84); pave(1.83, 2.36, 19, 87); pave(2.41, 2.95, 24, 90);
   return out;
@@ -155,9 +154,7 @@ function mural(): { solid: Shape[]; glow: Shape[] } {
   const solid: Shape[] = [], glow: Shape[] = [];
   const slab = (x: number, z: number, w: number, h: number, turn: number, seed: number, draw: (add: (points: readonly (readonly [number, number])[], wide?: number, closed?: boolean) => void) => void) => {
     const base = 0.3, m = new THREE.Matrix4().makeRotationY(turn).setPosition(x, 0, z), on = (u: number, v: number) => V(u, base + v, 0.187).applyMatrix4(m);
-    // What is cut into it has to be easy to read, so it stays smooth, without the strokes of cave-rock.ts.
-    const face = hewn([x, base + h / 2, z], [w, h, 0.36], seed, SLAB, [0, turn, 0], 0.35, INNER_MOSS, 0); delete face.userData.rock;
-    solid.push(face, hewn([x + Math.sin(turn) * 0.1, 0.17, z + Math.cos(turn) * 0.1], [w + 0.16, 0.3, 0.5], seed + 5, PAVING, [0, turn, 0], 0.3, INNER_MOSS));
+    solid.push(hewn([x, base + h / 2, z], [w, h, 0.36], seed, SLAB, [0, turn, 0], 0.35, INNER_MOSS, 0), hewn([x + Math.sin(turn) * 0.1, 0.17, z + Math.cos(turn) * 0.1], [w + 0.16, 0.3, 0.5], seed + 5, PAVING, [0, turn, 0], 0.3, INNER_MOSS));
     draw((points, wide = 0.036, closed = false) => glow.push(line(points, wide, on, closed)));
   };
   type Add = (points: readonly (readonly [number, number])[], wide?: number, closed?: boolean) => void;
