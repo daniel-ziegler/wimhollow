@@ -97,7 +97,7 @@ export function cloudStaff(): Shape {
   ]) };
 }
 
-/** Silver Staff: two horns of metal around a moonstone, and two silver leaves below. Its ray leaves between two small prongs at the back end. */
+/** Silver Staff: two horns of metal around a moonstone, and two silver leaves below. Its magic bolt grows on the moonstone. Two small prongs are at the back end. */
 export function stormStaff(): Shape {
   const y = 1.12, horn = (s: 1 | -1) => { const way: Flat = [[s * 0.02, y - 0.26], [s * 0.2, y - 0.16], [s * 0.27, y + 0.06], [s * 0.2, y + 0.28], [s * 0.07, y + 0.42]], wide = (t: number) => 0.058 * (1 - t) ** 0.6 + 0.006, deep = (t: number) => 0.046 * (1 - t * 0.8); return [piece(flank(way, wide, deep, -1), s > 0 ? light : body), piece(flank(way, wide, deep, 1), s > 0 ? body : light)]; };
   const ray = (s: 1 | -1) => piece(flank([[s * 0.05, y - 0.34], [s * 0.16, y - 0.27], [s * 0.25, y - 0.12]], (t: number) => 0.04 * Math.sin(Math.PI * Math.min(1, 0.25 + t * 0.75)) + 0.003, (t: number) => 0.022 * (1 - t * 0.8), s), s > 0 ? body : light);

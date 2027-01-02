@@ -46,6 +46,8 @@ import { side, type StartScreen } from './screen';
 
 /** An arrow points to a friend who is up to this many tiles away. It goes once they are `more` further, so that it doesn't flicker. */
 export const CLOSE = { far: 40, more: 3 } as const;
+/** Where the arrows to friends are right now, so that no other sign at the edge lies on one. */
+export const FRIENDS_AT: { x: number; y: number }[] = [];
 /** How many tiles fit across the small map, and at least across the big one. */
 const ACROSS = 58, BIG_ACROSS = 60;
 /** How far the small map zooms, against how it starts, and how many points a tile gets at most on the big one. */
@@ -542,6 +544,7 @@ export const map: StartScreen = app => {
   /** Puts an arrow at the edge of the screen for each friend who is close and outside it. */
   function point() {
     const me = game.me;
+    FRIENDS_AT.length = 0;
     if (!me) return;
     let from: { x: number; y: number } | null = null;
     const placed: { x: number; y: number; name: HTMLElement; says: string; more: number }[] = [], fights = inFight(), away = (p: Person) => Math.hypot(p.shown.x - me.shown.x, p.shown.z - me.shown.z);
@@ -571,6 +574,7 @@ export const map: StartScreen = app => {
       arrow.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -50%)`;
       (arrow.firstChild as SVGElement).style.transform = `rotate(${Math.atan2(x, -y).toFixed(3)}rad)`;
     }
+    FRIENDS_AT.push(...placed);
     for (const { name, says, more } of placed) { const text = more ? `${says} +${more}` : says; if (name.textContent !== text) name.textContent = text; }
     for (const [id, arrow] of arrows) if (!game.people.has(id)) { arrow.remove(); arrows.delete(id); }
   }
