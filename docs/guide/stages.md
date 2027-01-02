@@ -21,6 +21,6 @@ In a world that people play in, dev mode or `?whole` in the address brings the s
 - `market` is how far someone is on the way to the ruined market. Such a stage only shows where the land has one.
 - Recipes that come with a material, a step or a boss come by themselves. Only what puzzles teach needs `learns`.
 - Anything else that has to be remembered for your mission goes into `beginStage`, before its last `wait`. It runs before the player is told anything, so nothing is announced.
-- The bag has 12 spaces for loose things, and 9 more with each Deeper Backpack. What doesn't fit falls on the ground, and `npx vitest run tests/stages.test.ts` finds that for some of the stages.
+- The bag has 12 spaces for loose things, and more with a backpack. What doesn't fit falls on the ground, and `npx vitest run tests/stages.test.ts` finds that for some of the stages.
 
 Then open `/?stage=your-id` once, and do the first thing there is to do.

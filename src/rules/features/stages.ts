@@ -254,7 +254,7 @@ export const STAGES: readonly Stage[] = [
     bag: { birch_wood: 10, branch: 60, stone: 14, reed: 30, thistle_tuft: 8, glow_gem: 28, amber: 5, glowcap: 8, beeswax: 12, bell_petal: 6 } },
 
   {
-    id: 'moon-door', name: 'The moon door', about: 'Place the moon piece that the trader gave you', at: a => fromMarket(DOOR.r, DOOR.u + 6, westBy(a.land.map)), market: 'go', gets: { homeward_button: 1, deeper_backpack: 1, moon_piece: 1 },
+    id: 'moon-door', name: 'The moon door', about: 'Place the moon piece that the trader gave you', at: a => fromMarket(DOOR.r, DOOR.u + 6, westBy(a.land.map)), market: 'go', gets: { homeward_button: 1, flax_backpack: 1, moon_piece: 1 },
     bag: { birch_wood: 10, branch: 6, stone: 14, reed: 2, thistle_tuft: 8, glow_gem: 3, amber: 5, glowcap: 4, beeswax: 3, bark_curl: 2, starberry: 5 },
   },
   { id: 'market', name: 'The ruined market', about: 'What is left of it, behind the door', at: a => fromMarket(ARRIVES.r, ARRIVES.u + 5, westBy(a.land.map)), market: 'seen', gone: ['moon_piece'] },

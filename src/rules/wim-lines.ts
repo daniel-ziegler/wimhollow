@@ -77,7 +77,6 @@ export const WIM_LINES = {
   chest: { part: ANY, when: 'You put your first things into a storage chest. Not said for now, because raids are paused', in: ALL, text: 'Ooh, treasure! Word gets around in this forest, you know.' },
   'salt.some': { part: ANY, when: 'At the cooking station, when you put 3 spirit salt on a dish', in: GEAR, text: 'More.' },
   'salt.full': { part: ANY, when: 'At the cooking station, when you put 10 spirit salt on a dish, which is the most', in: GEAR, text: 'Okay.' },
-  'glow.trail': { part: ANY, when: 'A floating glow cap comes to you in the Mushroom Hollow, and wants you to follow it', in: GEAR, rows: true, text: 'Ooh, a floaty glow cap! Follow it, follow it!\nIt’s back! Follow, follow!' },
   'new.mole': { part: ANY, when: 'The first time you come close to a fence puzzle with two portals. He says it once', in: GEAR, text: 'Those portals? Mice hop right through. Rude.' },
   'new.hogs': { part: ANY, when: 'The first time you come close to a fence puzzle with thistlehogs. He says it once', in: GEAR, text: 'Two hogs. Fence them apart and they’ll cry.' },
   'make.gather': { part: ANY, when: 'You ask Wim, and still need things to make something. Pictures of them show below', in: ALL, text: 'For the {thing}, I think we need these:', fills: THING },
