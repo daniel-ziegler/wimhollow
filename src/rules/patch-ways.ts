@@ -29,7 +29,7 @@ export type Lesson = (typeof LESSONS)[number];
 export const isLesson = (id: unknown): id is Lesson => LESSONS.includes(id as Lesson);
 /** What each kind opens. Those of enemies (`TRICKS`) are all in the last. */
 export const TAUGHT: { readonly [L in Lesson]: readonly Patch[] } = {
-  chain: ['woodpecker', 'firecracker', 'echo_shell', 'glass_bead', 'bead_string', 'bead_corner', 'spirit_bolt', 'hedgehog', 'crow_feather', 'balm_leaf', 'slingshot'],
+  chain: ['woodpecker', 'firecracker', 'echo_shell', 'glass_bead', 'bead_string', 'bead_corner', 'spirit_bolt', 'hedgehog', 'crow_feather', 'balm_leaf', 'slingshot', 'queen_bee'],
   strong: ['greater_fire', 'greater_lightning', 'greater_life', 'greater_wind', 'greater_shadow', 'greater_radiance'],
   big: ['spinning_top', 'domino', 'simmering_pot', 'hand_mirror', 'prize_pumpkin'],
 };

@@ -17,7 +17,7 @@ export interface Guard {
   readonly stands: readonly LandmarkLook[];
 }
 /**
- * None at the first two puzzles, where people learn what maps are. The Bellringer's has the Frozen Five beside it, the Queen Bee's the Watered Garden, and the late bosses guard their own. Those with a camp of their own (CAMP_AT) have one only in older worlds.
+ * None at the first two puzzles, where people learn what maps are. The Bellringer's has the Frozen Five beside it, and the late bosses guard their own. Those with a camp of their own (CAMP_AT) have one only in older worlds.
  * The Rose Quartz Crossbow's is beside the Silver Shield's, and the Emberwood Greatbow's beside the Ember Clogs', so one pack is there for both.
  * `npm run balance:guards` measures how hard each is alone and for two.
  */
