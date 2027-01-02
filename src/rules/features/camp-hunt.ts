@@ -7,6 +7,7 @@ import { far } from '../numbers';
 import type { Player } from '../world';
 import { CAMPS } from './camp-grounds';
 import { noteOf, type Beaten, type Camp } from './camp-grounds/stage';
+import { fightersIn } from './kinds/for-few';
 import { hasWon } from './ending';
 import { levelOf } from './levels';
 
@@ -28,7 +29,7 @@ export function campNews(adventure: Adventure, player: Player): CampNews | null 
   const sites = adventure.land.map.camps?.filter(site => !LATE.has(site.id)), level = levelOf(adventure, player);
   if (!sites?.length || level < 5 || !hasWon(adventure, player)) return null;
   const isOver = (id: GameIsle) => { const note = adventure.recall(noteOf(id)) as Beaten | undefined; return note?.done === true && adventure.moment < note.until; };
-  const beaten = sites.filter(site => isOver(site.id)).map(site => site.id), many = adventure.players.size;
+  const beaten = sites.filter(site => isOver(site.id)).map(site => site.id), many = fightersIn(adventure);
   // Not far below their level either: there they would only lose time on the way up.
   const open = sites.filter(({ id }) => !beaten.includes(id) && CAMPS[id].level <= level && CAMPS[id].level >= level - BELOW && suits(CAMPS[id], many));
   const most = Math.max(...open.map(({ id }) => CAMPS[id].level)), last = sent.get(player);

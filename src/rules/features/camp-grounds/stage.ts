@@ -17,7 +17,7 @@ import type { Imp } from '../imps';
 import { fullHealth, kindOf, type ImpKind } from '../kinds';
 import { ease, FULL } from '../kinds/dread';
 import { fitTo, fitWithout, peopleIn } from '../kinds/for-few';
-import { helpersIn } from '../helpers';
+import { Helpers } from '../helpers';
 import { lastsAt } from '../kinds/lasting';
 import { FEW_PEOPLE, type Few } from './few-people';
 import { treasureIn } from './treasures';
@@ -234,10 +234,11 @@ export class Stage {
   /** Whether only one person is around, also a little outside of the camp. Then a small camp may go easier on them. */
   get alone() { return this.around < 2; }
   private get around(): number { return [...this.adventure.players.values()].filter(p => far(p, this.site) < ALONE).length; }
-  /** How many of the two are around: somebody with a shield, and somebody with a weapon that heals friends. Like `people`, it stays so for as long as anybody fights here. */
-  private helpers = 2;
-  private countHelpers() {
-    this.helpers = helpersIn(this.adventure, [...this.adventure.players.values()].filter(p => far(p, this.site) < ALONE));
+  /** How many of the two are around: somebody with a shield, and somebody with a weapon that heals friends. Settled between fights, see Helpers. What it changes meets only enemies that nobody has hurt yet. */
+  private helpers = 2; private readonly help = new Helpers();
+  private countHelpers(fights: boolean) {
+    const around = [...this.adventure.players.values()].filter(p => far(p, this.site) < ALONE);
+    this.helpers = fights ? this.help.during(this.adventure, around) : this.help.settle(this.adventure, around);
   }
   /** Who dropped out of the game while they were in this camp, by their key, and when. */
   private readonly away = new Map<string, number>();
@@ -502,7 +503,9 @@ export class Stage {
     this.renew(); this.greet();
     for (const p of this.here) if (!this.read.has(p.id)) this.hear(p);
     const people = peopleIn(adventure);
-    if (!this.foesHere.some(imp => imp.target !== null)) { this.people = people; this.countHelpers(); }
+    const fights = this.foesHere.some(imp => imp.target !== null);
+    if (!fights) this.people = people;
+    this.countHelpers(fights);
     for (const imp of this.foesHere) if (imp.target === null && imp.hp === fullHealth(kindOf(imp), imp, true)) this.suit(imp);
     if (this.done) { this.tell(); return; }
     this.squads.slice(0, this.first).forEach((squad, n) => { if (squad.foes.length && !squad.left && !this.noted.has(n)) { this.noted.add(n); this.beaten.squads.add(n); this.remember(); } });

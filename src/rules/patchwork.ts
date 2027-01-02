@@ -1,6 +1,7 @@
 // The patchwork board: how its pieces look, where they may lie, and what they do for each other. It is a page of the bag in worlds with gear.
 // Nothing here changes anything, so the browser and the server always agree. features/patchwork.ts keeps everyone's board, and features/build.ts
 // turns what lies on it into numbers for the fight.
+import { IDEAS, cherryOn, mirrorOn, mirrored, pinwheelOn } from './patch-ideas';
 import { ringsBy, RINGS } from './ringing';
 import { STRONG, strongIn } from './strong-edge';
 import { VERBS } from './element-verbs';
@@ -148,7 +149,7 @@ export interface ChainPart { starts?: 'hits' | 'kills' | 'hurt' | /** A Turtle's
 /** What patches throw or heal by themselves. */
 export type Spell = 'spirit' | 'fireball' | 'bolt' | 'heals' | 'knives' | 'whirlwind' | 'claw' | 'sunbeam';
 /** One patch of a chain on a board. next: which patches it sets off, by their places in board.pieces. fronts: the gear that it uses. */
-export interface Link extends ChainPart { from: number; item: ItemId; much: number; back: WearSlot | null; fronts: readonly WearSlot[]; next: readonly number[]; /** From element patches. */ elements: readonly Element[]; /** The level of its element, where that isn't 1, see ELEMENTS. */ might?: number }
+export interface Link extends ChainPart { /** On trial: it goes off two times, see patch-ideas.ts. */ twice?: true; from: number; item: ItemId; much: number; back: WearSlot | null; fronts: readonly WearSlot[]; next: readonly number[]; /** From element patches. */ elements: readonly Element[]; /** The level of its element, where that isn't 1, see ELEMENTS. */ might?: number }
 /** Milliseconds and tiles. step: from one patch to the next. What a chain costs is all that limits it, see COSTS in spirit.ts. grows, stored: the Efficacy that the rest of a chain gets from a Snowball and a full Jam Jar, and `most` is all it can pick up on its way. */
 export const CHAIN = {
   step: 130, sees: 9, hits: 4 as number, /** After every so many hits it waits at least this long, in milliseconds, before it counts again. 0: not at all. */ apart: 0 as number, jar: 3, grows: 1, stored: 2, most: 3,
@@ -565,13 +566,13 @@ export function work(board: Board, wired = false): Working {
   if (wired) return workOut(board, true);
   const known = worked.get(board);
   // While a board is being put together, pieces are still added to it.
-  if (known && known.pieces === board.pieces.length && known.spaces === board.spaces.length && known.spots === SPOTS.on && known.places === PLACES.on && known.verbs === VERBS.on && known.strong === STRONG.on && known.rings === RINGS.on) return known.is;
+  if (known && known.pieces === board.pieces.length && known.spaces === board.spaces.length && known.spots === SPOTS.on && known.places === PLACES.on && known.verbs === VERBS.on && known.strong === STRONG.on && known.rings === RINGS.on && known.ideas === IDEAS.on) return known.is;
   const is = workOut(board, false);
-  worked.set(board, { pieces: board.pieces.length, spaces: board.spaces.length, spots: SPOTS.on, places: PLACES.on, verbs: VERBS.on, strong: STRONG.on, rings: RINGS.on, is });
+  worked.set(board, { pieces: board.pieces.length, spaces: board.spaces.length, spots: SPOTS.on, places: PLACES.on, verbs: VERBS.on, strong: STRONG.on, rings: RINGS.on, ideas: IDEAS.on, is });
   return is;
 }
 /** What was worked out already. One step of a dragged patch asks this about the same few boards a dozen times. */
-const worked = new WeakMap<Board, { pieces: number; spaces: number; spots: SpotsOn; places: PlacesOn; verbs: boolean; strong: boolean; rings: boolean; is: Working }>();
+const worked = new WeakMap<Board, { pieces: number; spaces: number; spots: SpotsOn; places: PlacesOn; verbs: boolean; strong: boolean; rings: boolean; ideas: boolean; is: Working }>();
 function workOut(board: Board, wired: boolean): Working {
   const first = workWith(board, new Set(), wired), idle = new Set(board.pieces.flatMap((_, id) => (idles(board, id, first) ? [id] : [])));
   return idle.size ? workWith(board, idle, wired) : first;
@@ -750,6 +751,21 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     for (const s of sides) if (!cores.has(s.to)) efficacy.set(s.to, tidy(muchOf(s.to) * infos[id]!.points!.patch));
     points.set(id, { front, sides });
   }
+  /** What the Twin Cherry and the Hand Mirror do on trial (patch-ideas.ts): which patches go off twice, and which squares and patches belong to each of the three. */
+  const doubled = new Set<number>(), ideas: Area[] = [];
+  if (TOUCH.on && IDEAS.on) for (const id of all.filter(i => !off.has(i))) {
+    const { item } = pieces[id]!, does = (o: number) => !!infos[o]!.chain?.does;
+    if (cherryOn(item)) {
+      const ends = [pointsAt(id, [1, R]), pointsAt(id, [0, L])], at = ends.flatMap(e => (e.to !== null && does(e.to) ? [e.to] : []));
+      for (const o of at) doubled.add(o);
+      for (const { to } of stepsFrom(id)) if (!cores.has(to) && !at.includes(to) && !infos[to]!.health) off.set(to, id);
+      ideas.push({ from: id, cells: ends.map(({ x, y, way }): Cell => [x + WAYS[way]![0], y + WAYS[way]![1]]).filter(inField), feels: at });
+    } else if (mirrorOn(item)) {
+      const feels = all.filter(o => o !== id && !cores.has(o) && !off.has(o) && !turnsOf(o) && (() => { const there = cells[o]!.map(c => mirrored(c, cells[id]!)).map(c => (inField(c) ? owner.get(keyOf(...c)) : undefined)), [other] = there; return other !== undefined && other !== o && pieces[other]!.item === pieces[o]!.item && !off.has(other) && there.every(t => t === other); })());
+      for (const o of feels) efficacy.set(o, tidy(muchOf(o) * (1 + IDEAS.alike)));
+      ideas.push({ from: id, cells: feels.flatMap(o => cells[o]!), feels });
+    }
+  }
   for (const by of all) {
     const element = turnsOf(by);
     if (!element) continue;
@@ -917,11 +933,17 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
       }), to => cores.has(to) && !!infos[id]!.gifts![slotOf(to)]?.costs);
     }
     // A patch of a chain is set off by all gear that it touches, and sets off all others of a chain that it touches. Each goes off once in one chain (features/chains.ts).
-    const linked = all.filter(i => infos[i]!.chain && !off.has(i)), next = new Map(linked.map(id => [id, touches(id).filter(s => infos[s.to]!.chain?.does)])), gear = new Map(linked.map(id => [id, infos[id]!.chain!.does && !infos[id]!.chain!.starts ? touches(id).filter(s => cores.has(s.to)) : []]));
+    /** The first thing that lies in each direction of a Pinwheel, over all free squares. */
+    const rays4 = (id: number): Step[] => {
+      const [x, y] = cells[id]![0]!, seen: Cell[] = [], found = WAYS.flatMap(([dx, dy], way): Step[] => { for (let n = 1; n < FIELD; n++) { const c: Cell = [x + dx * n, y + dy * n]; if (!inField(c)) return []; seen.push(c); const to = owner.get(keyOf(...c)); if (to !== undefined) return off.has(to) ? [] : [{ from: id, to, x, y, way }]; } return []; });
+      ideas.push({ from: id, cells: seen, feels: found.filter(s => infos[s.to]!.chain?.does).map(s => s.to) });
+      return found;
+    };
+    const linked = all.filter(i => infos[i]!.chain && !off.has(i)), next = new Map(linked.map(id => [id, (pinwheelOn(pieces[id]!.item) ? rays4(id) : touches(id)).filter(s => infos[s.to]!.chain?.does)])), gear = new Map(linked.map(id => [id, infos[id]!.chain!.does && !infos[id]!.chain!.starts ? touches(id).filter(s => cores.has(s.to)) : []]));
     const alive = new Set(linked.filter(id => infos[id]!.chain!.starts ? infos[id]!.chain!.does || next.get(id)!.length : gear.get(id)!.length));
     for (const id of alive) for (const { to } of next.get(id)!) alive.add(to);
     for (const id of alive) {
-      const { item } = pieces[id]!, link = { ...infos[id]!.chain!, from: id, item, much: muchOf(id), fronts: [], next: next.get(id)!.map(s => s.to), elements: imbued.get(id) ?? [], ...((levels.get(id) ?? 1) > 1 && { might: levels.get(id)! }) }, backs = gear.get(id)!.map(s => slotOf(s.to));
+      const { item } = pieces[id]!, link = { ...infos[id]!.chain!, from: id, item, much: muchOf(id), fronts: [], next: next.get(id)!.map(s => s.to), elements: imbued.get(id) ?? [], ...((levels.get(id) ?? 1) > 1 && { might: levels.get(id)! }), ...(doubled.has(id) && { twice: true as const }) }, backs = gear.get(id)!.map(s => slotOf(s.to));
       for (const back of backs.length ? backs : [null]) chains.push({ ...link, back, much: link.much * (back ? timesAt(id, cores.get(gear.get(id)!.find(s => slotOf(s.to) === back)!.to)!.placed) : 1) });
       for (const { to } of gear.get(id)!) { const core = cores.get(to)!; core.used++; core.added.push({ from: id, does: item, starts: true }); }
       // Where two set each other off, one stitch is enough.
@@ -934,6 +956,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
       marks(beside);
     }
   }
+  areas.push(...ideas);
   const daisies: Daisy[] = [], hurriers: number[] = [];
   for (const id of all.filter(i => sewnOf(i) && !off.has(i)).sort((a, b) => cells[a]![0]![1] - cells[b]![0]![1] || cells[a]![0]![0] - cells[b]![0]![0])) {
     // A Raindrop does the work of the patch behind it for the piece in front of itself, and with that patch's back.

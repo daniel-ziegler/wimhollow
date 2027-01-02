@@ -5,6 +5,7 @@ import { ROUND_MS, nextNight } from '../daytime';
 import { biomeAt, type BiomeId } from '../weapon-maps';
 import type { Player } from '../world';
 import { areDensPlanned, densOf } from './combat';
+import { fightersIn } from './kinds/for-few';
 import { levelOf, MOST_LEVEL } from './levels';
 import { RARE_KINDS, type RareKind } from './rares';
 import { hasStorm } from './tower';
@@ -20,7 +21,7 @@ export function rareNews(adventure: Adventure, player: Player): RareNews | null 
   if (!areDensPlanned(adventure) || !hasStorm(adventure, player)) return null;
   const level = levelOf(adventure, player);
   if (level < FROM || level >= MOST_LEVEL) return null;
-  const dens = densOf(adventure), night = Math.round(nextNight(adventure.moment) / ROUND_MS), kinds = adventure.players.size > 1 ? RARE_KINDS : ALONE, there = kinds.filter(kind => dens.rareHome(kind));
+  const dens = densOf(adventure), night = Math.round(nextNight(adventure.moment) / ROUND_MS), kinds = fightersIn(adventure) > 1 ? RARE_KINDS : ALONE, there = kinds.filter(kind => dens.rareHome(kind));
   if (!there.length) return null;
   const beaten = there.filter(kind => !dens.rareNow(kind));
   for (let i = 0; i < there.length; i++) {

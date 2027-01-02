@@ -7,7 +7,7 @@ import { buildOf, type Build } from '../../src/rules/features/build';
 import { healthOf, isDown } from '../../src/rules/features/combat';
 import { liftPockets, lay } from '../../src/rules/features/patchwork';
 import { rightOf } from '../../src/rules/clicks';
-import { healthFor } from '../../src/rules/features/bosses/alike';
+import { CHASE, healthFor, SWINGS } from '../../src/rules/features/bosses/alike';
 import { Bellwether } from '../../src/rules/features/bosses/bellwether';
 import { ahead, inLane, isIn, outOf, type Mark } from '../../src/rules/features/bosses/marks';
 import { Seamantis } from '../../src/rules/features/bosses/seamantis';
@@ -118,6 +118,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
       const gap = Math.hypot(p.x - boss.x, p.z - boss.z), dir = Math.atan2(boss.x - p.x, boss.z - p.z), staff = slots.weapon?.item === 'bloom_staff' || slots.weapon?.item === 'cloud_staff' || slots.weapon?.item === 'moonwood_lantern', bow = slots.weapon?.item === 'willow_bow' || slots.weapon?.item === 'ramhorn_bow' || slots.weapon?.item === 'emberwood_crossbow' || slots.weapon?.item === 'emberwood_greatbow';
       const comes = toad ? toad.act === 'smash' && age > 0.3 && age < TOAD.smash.lands && Math.hypot(p.x - toad.aim.x, p.z - toad.aim.z) < TOAD.smash.radius + 0.3
         || (toad.act === 'slash' && age > 0.2 && age < TOAD.slash.lands || toad.act === 'double' && age < 0.95) && gap < TOAD.slash.radius + 0.2
+          || toad.act === 'swing' && age > 0.35 && age < CHASE.lands * SWINGS.wartlock.slower && gap < SWINGS.wartlock.reach + 0.2
         : marks.some(m => m.since > 0.3 && isIn(m.mark, p));
       const mark = CLEVER && other ? marks.find(m => m.since > 0.3 && isIn(m.mark, p))?.mark : undefined, storm = CLEVER && other instanceof Bellwether ? other as unknown as { rings: { x: number; z: number; radius: number }[]; wheel: { way: number; on: boolean; side: number } | null } : null;
       // A ring that is about to arrive, or an arm that is about to sweep over them.
