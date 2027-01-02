@@ -21,7 +21,7 @@ import { FIGURES } from '../view/features/figures';
 import type { View } from '../view/view';
 import { companionOf } from '../companion';
 import { ONDALO } from '../view/ondalo';
-import { traderIn } from '../trader';
+import { isTraderShut, traderIn } from '../trader';
 import { cookIn } from '../cook';
 import { figureOfMender, menderIn, menderOf } from '../mender';
 import { MENDER_NAME } from '../../rules/mender';
@@ -148,7 +148,7 @@ export class Around {
     const mends = menderIn(game);
     if (mends && near(mends)) out.push({ key: 'folk mender', side: 'folk', id: 0, x: mends.x, z: mends.z, tall: MENDER.tall, wide: MENDER.wide * 0.8, low: 0, shape: figured(figureOfMender(game)), tell: () => ({ name: menderOf(game).met ? MENDER_NAME : 'Old mender', what: 'Spirit', text: `Hums while she sews. ${hands.touch ? 'Tap' : 'Click'} to talk.`, health: null, item: null, has: null }) });
     if (cooks?.figure && near(cooks)) out.push({ key: 'folk cook', side: 'folk', id: 0, x: cooks.x, z: cooks.z, tall: COOK.tall, wide: COOK.wide, low: 0, shape: figured(cooks.figure), tell: () => ({ name: 'Mushroom cook', what: 'Cook', text: `Wears the lid of its own pot. ${hands.touch ? 'Tap' : 'Click'} to talk.`, health: null, item: null, has: null }) });
-    if (trades?.figure && near(trades)) out.push({ key: 'folk trader', side: 'folk', id: 0, x: trades.x, z: trades.z, tall: ONDALO.tall, wide: ONDALO.wide, low: 0, shape: figured(trades.figure), tell: () => ({ name: 'Ondalo', what: 'Trader', text: `Carries a little of everything. ${hands.touch ? 'Tap' : 'Click'} to trade.`, health: null, item: null, has: null }) });
+    if (trades?.figure && near(trades)) out.push({ key: 'folk trader', side: 'folk', id: 0, x: trades.x, z: trades.z, tall: ONDALO.tall, wide: ONDALO.wide, low: 0, shape: figured(trades.figure), tell: () => ({ name: 'Ondalo', what: 'Trader', text: isTraderShut(game) ? 'Too busy with that big bag to talk. Come back once you have a canoe.' : `Carries a little of everything. ${hands.touch ? 'Tap' : 'Click'} to trade.`, health: null, item: null, has: null }) });
     for (const [id, crow] of crows) if (near(crow)) out.push({ key: `folk crow ${id}`, side: 'folk', id: 0, x: crow.x, z: crow.z, tall: 1.3, wide: 0.35, low: 0.6, shape: { figure: crow.figure }, tell: () => ({ name: 'Crow', what: '', text: 'It has its eye on your bag.', health: null, item: null, has: null }) });
     for (const thing of game.land.things.values()) {
       const { kind, id, x, z, state } = thing;

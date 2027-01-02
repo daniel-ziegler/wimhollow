@@ -10,7 +10,7 @@ import { useWord, type Thing } from '../../../rules/things';
 import { wand } from '../../building';
 import { fightOf } from '../../fight';
 import { OUT, whyHere } from '../../old-puzzles';
-import { ghostAhead, ghostAt, glide, placing as hand, type Ghost } from '../../placing';
+import { canRotate, ghostAhead, ghostAt, glide, placing as hand, rotate, type Ghost } from '../../placing';
 import { hint } from '../hints';
 import { label, overButton, type Use } from '../use';
 import './placing.css';
@@ -35,11 +35,12 @@ const useOfItem = (item: ItemId): Use => ({ word: itemInfo(item).use ?? '', name
 const above = ({ item, x, z }: Ghost) => ({ x, y: OVER[item as keyof typeof OVER] ?? 1, z });
 
 export const placing: StartScreen = app => {
-  const { game } = app, fight = fightOf(game), sign = overButton(() => place(), () => hand.ghost !== null && isSeed(hand.ghost.item)), remove = document.createElement('button'), refusal = document.createElement('div');
+  const { game } = app, fight = fightOf(game), sign = overButton(() => place(), () => hand.ghost !== null && isSeed(hand.ghost.item)), remove = document.createElement('button'), refusal = document.createElement('div'), turner = document.createElement('button');
   refusal.id = 'no-place'; refusal.hidden = true; refusal.setAttribute('role', 'status');
   sign.id = 'place-sign'; remove.id = 'remove-sign'; remove.type = 'button'; remove.hidden = true;
+  turner.id = 'turn-sign'; turner.type = 'button'; turner.hidden = true; turner.innerHTML = '<kbd aria-hidden="true">R</kbd>Rotate'; turner.setAttribute('aria-keyshortcuts', 'R');
   // Under everything else on the screen.
-  document.getElementById('hud')!.prepend(remove, refusal);
+  document.getElementById('hud')!.prepend(remove, turner, refusal);
 
   // ---- putting down ----
   /** What the last ghost was worked out from. */
@@ -59,6 +60,9 @@ export const placing: StartScreen = app => {
     app.pin(refusal, now - refused > SAYS_AFTER ? { ...above({ ...ghost!, ...hand.shown }), ...(tight && { y: 0 }), wide: refusalWide } : null);
   }
   const place = () => { const { ghost } = hand; if (ghost) app.useItem(ghost.item, ghost); };
+  /** Turns what is in hand by 45 degrees, if it is something that people rotate. Nothing turns by itself. */
+  const turn = () => { const { ghost } = hand; if (!ghost || !canRotate(ghost.item)) return false; rotate(ghost.item); key = ''; return true; };
+  turner.addEventListener('click', () => { turner.blur(); turn(); });
   function aim(now: number) {
     const item = app.aimed, { facing } = game.position, { x, z } = game.me?.shown ?? game.position, { pointer } = app;
     if (!item || fight.isDown) { hand.ghost = null; key = ''; return; }
@@ -117,6 +121,7 @@ export const placing: StartScreen = app => {
       aim(now); glide(game, elapsed); takeBack(now, elapsed);
       const { ghost } = hand;
       refuse(now);
+      app.pin(turner, ghost && canRotate(ghost.item) ? { ...(hand.shown ?? ghost), y: 0 } : null);
       app.pin(sign, ghost?.allowed ? above({ ...ghost, ...hand.shown }) : null);
     },
     offer() {
@@ -124,6 +129,7 @@ export const placing: StartScreen = app => {
       return ghost?.allowed ? { ...useOfItem(ghost.item), at: above(ghost), far: Math.min(FIRST, Math.hypot(ghost.x - x, ghost.z - z)), through: true, use: place, sign } : null;
     },
     key(code) {
+      if (code === 'KeyR') return turn();
       if (code !== 'KeyQ' || !near) return false;
       start();
       return true;

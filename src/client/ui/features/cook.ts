@@ -5,7 +5,7 @@ import { breaks, LARDER, PLACES, RIDDLE, type FromLarder } from '../../../rules/
 import { itemInfo } from '../../../rules/items';
 import { companionOf } from '../../companion';
 import { cookIn, cookStageOf, hearCook, setSmell, smellSince, smellsSoup, tastes } from '../../cook';
-import { spiritIn, spiritStageOf } from '../../stump-spirit';
+import { spiritIn } from '../../stump-spirit';
 import { fightOf } from '../../fight';
 import { hasWonHere } from '../../goals';
 import { COOK } from '../../view/mushroom-cook';
@@ -26,7 +26,7 @@ const WRONG = ['Hmm. No. That tastes of wet socks.', 'Pfff! Now it tastes of old
 /** So long Wim has to be there in peace before it speaks of the soup, in milliseconds. */
 const SNIFFS_MS = 1500;
 const THANKS = ['Mmm! There it is. You listen well.', 'Take my little fire, and my book. I know it all by heart.', 'Dewberries grow right beside my pot. Three of them make a fine first dish.'], AGAIN = ['Stir, stir. Are you cooking yet?', 'Never trust a cook without a spot on the apron.', 'Glowcaps. Everybody tries the glowcaps first.'];
-/** What it asks of whoever knows how to cook now, by itself once they are close. Becca's idea: the two are old friends. */
+/** What it says of the soup that they have from it now, right after its thanks. Becca's idea: the two are old friends. Whoever runs off has the soup all the same (`giveSoup` in the rules), and the card of its gifts and the goal say what it is for. */
 const FAVOR = ['Oh, one more thing! I have an old friend, Burlwick. He sleeps all day.', 'Follow the yellow leaves and you’ll find him. Take him this soup, while it’s warm.', 'And mind his temper.'];
 /** In tiles: how close you can talk to it, how far you can go until it stops, and from where Wim sees the pot. */
 const REACH = 3.4, LEAVES = 5.5, SEES = 9;
@@ -42,7 +42,7 @@ const CROSS = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke
 export const cook: StartScreen = app => {
   const { game } = app, fight = fightOf(game), wim = companionOf(game), hud = document.getElementById('hud')!, bubble = document.createElement('div'), panel = document.createElement('section');
   /** What it still has to say, and since when it says the first of that. */
-  let lines: string[] = [], favors = false, since = 0, open = false, mix: (FromLarder | null)[] = Array(PLACES).fill(null), broken = -1, wrongs = 0, calm = 0, sent = false, says = '', chats = 0, gift = Infinity, seen = false, last = 0;
+  let lines: string[] = [], since = 0, open = false, mix: (FromLarder | null)[] = Array(PLACES).fill(null), broken = -1, wrongs = 0, calm = 0, sent = false, says = '', chats = 0, gift = Infinity, seen = false, last = 0;
   bubble.id = 'cook-says'; bubble.className = 'wim-says'; bubble.hidden = true; bubble.setAttribute('role', 'status');
   panel.id = 'riddle'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'The cook’s riddle');
   hud.append(bubble, panel);
@@ -53,20 +53,15 @@ export const cook: StartScreen = app => {
   function say(all: readonly string[], after = 0) { lines = [...all]; since = performance.now() + after; bubble.innerHTML = `<h3>Mushroom cook</h3><p>${lines[0]}</p>`; }
   function goOn() {
     lines.shift();
-    if (lines.length) say(lines); else { app.pin(bubble, null); if (cookStageOf(game) === 'met') show(); if (favors) { favors = false; handOver(); } }
+    if (lines.length) say(lines); else { app.pin(bubble, null); if (cookStageOf(game) === 'met') show(); }
   }
-  const owesSoup = () => cookStageOf(game) === 'done' && spiritStageOf(game) === null && spiritIn(game) !== null;
-  function handOver() {
-    app.ask('stumpSpirit', { favor: true });
-    moments.tell({ title: 'A bowl of soup for a friend', rows: [{ picture: picture('heartbeet_soup'), name: 'Warm soup', text: 'Follow the yellow leaves to Burlwick' }] });
-  }
-  function close() { favors = false; open = false; panel.hidden = true; lines = []; sent = false; app.pin(bubble, null); }
+  function close() { open = false; panel.hidden = true; lines = []; sent = false; app.pin(bubble, null); }
   function show() { open = true; sent = false; says = ''; panel.hidden = false; draw(); }
   function talk() {
     if (open) { close(); return; }
     if (lines.length) { if (performance.now() > since) goOn(); return; }
     const stage = cookStageOf(game);
-    if (stage === 'met') show(); else if (owesSoup()) { favors = true; say(FAVOR); } else if (stage === 'done') say([AGAIN[chats++ % AGAIN.length]!]); else { app.ask('cook', { hear: true }); say(HELLO); }
+    if (stage === 'met') show(); else if (stage === 'done') say([AGAIN[chats++ % AGAIN.length]!]); else { app.ask('cook', { hear: true }); say(HELLO); }
   }
   function draw() {
     if (!open) return;
@@ -107,14 +102,14 @@ export const cook: StartScreen = app => {
       if ('wrong' in now) { tastes(game, false); says = WRONG[Math.min(wrongs++, WRONG.length - 1)]!; broken = wrongs >= HELPS_FROM ? breaks(mix.filter(item => item !== null)) : -1; sent = false; draw(); return; }
       hearCook(game, now.stage);
       if (!now.now || now.stage !== 'done') return;
-      close(); tastes(game, true); say(THANKS, TASTES_MS); gift = performance.now() + TASTES_MS + GIFT_MS;
+      close(); tastes(game, true); say(spiritIn(game) ? [...THANKS, ...FAVOR] : THANKS, TASTES_MS); gift = performance.now() + TASTES_MS + GIFT_MS;
     },
     key(code) { if (!open || code !== 'Escape') return false; close(); return true; },
     frame(now) {
       const at = cookIn(game), passed = Math.min(100, now - last); last = now;
       // The card of its new recipes lay over its thanks, which were gone by the time that people had read it.
       if (lines.length && showing.big) { since += passed; gift += passed; }
-      if (now > gift) { gift = Infinity; moments.tell({ title: 'A gift from the cook', rows: [{ picture: picture('recipe_book'), name: itemInfo('recipe_book').name, text: 'It is in your bag, under Cooking' }, { picture: picture('cooking_fire'), name: itemInfo('cooking_fire').name, text: `It is in your ${whereIs(game, 'cooking_fire')}. Place it on the ground` }] }); }
+      if (now > gift) { gift = Infinity; moments.tell({ title: 'A gift from the cook', rows: [{ picture: picture('recipe_book'), name: itemInfo('recipe_book').name, text: 'It is in your bag, under Cooking' }, { picture: picture('cooking_fire'), name: itemInfo('cooking_fire').name, text: `It is in your ${whereIs(game, 'cooking_fire')}. Place it on the ground` }, ...(spiritIn(game) ? [{ picture: picture('heartbeet_soup'), name: 'Warm soup', text: 'For his old friend Burlwick. Follow the yellow leaves' }] : [])] }); }
       if (!at) return;
       // It says so first, and only then the smell shows. Once Wim has said it, `leadsIn` does nothing more.
       if (smellSince(game) === null && smellsSoup(game, hasWonHere(game))) {
@@ -123,7 +118,6 @@ export const cook: StartScreen = app => {
         else if (now - (calm ||= now) > SNIFFS_MS) wim.leadsIn('new.soup');
       }
       if (!seen && smellSince(game) !== null && away() < SEES && smellsSoup(game, hasWonHere(game)) && wim.here && !wim.words) { seen = true; wim.remarks({ text: wimText('soup.near'), needs: [] }); }
-      if (!open && !lines.length && gift === Infinity && !moments.own && owesSoup() && away() < REACH && !isBusy() && !isCovered()) talk();
       if (!open && !lines.length) return;
       if (away() > LEAVES || fight.isDown) { close(); return; }
       if (!lines.length || now < since) return;

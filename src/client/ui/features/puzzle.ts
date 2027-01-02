@@ -11,7 +11,7 @@ import { soundFiles } from '../../sound-files';
 import { clearing } from './clearing';
 import { gardenButtons } from './gardens-try';
 import { risingButtons } from './rising-try';
-import { wakeOffer } from './tablet';
+import { signWords, wakeOffer } from './tablet';
 import './puzzle.css';
 import type { StartScreen } from './screen';
 
@@ -134,6 +134,7 @@ export const puzzle: StartScreen = app => {
   for (const name of ['pointerup', 'pointercancel'] as const) window.addEventListener(name, e => { if (e.pointerId === finger) { e.stopImmediatePropagation(); release(); } }, true);
   window.addEventListener('blur', () => { if (finger !== null) release(); });
 
+  const words = signWords(app);
   return {
     offer: wakeOffer(app),
     welcome() {
@@ -156,6 +157,7 @@ export const puzzle: StartScreen = app => {
       else if (drawing && by !== app.game.you) fencing?.watch(drawing, by ?? 0);
     },
     frame(now) {
+      words();
       const { x, z } = app.game.position, fighting = fightOf(app.game).inCombat;
       point();
       // In a fight no garden takes the view or a press, and one that has them lets go.

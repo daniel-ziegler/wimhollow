@@ -2,7 +2,9 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
-import { fresh, isWon, move, movesText, readMoves, solve, STEPS } from '../src/rules/features/cairn-stones';
+import { after, allowed, fresh, isWon, lastGood, move, movesFrom, movesText, readMoves, solve, STEPS, type Move, type Step } from '../src/rules/features/cairn-stones';
+import { FOOD, hintFor, hintsAt } from '../src/rules/features/crow';
+import { CAIRN_PLACE_IDS, stepsAt } from '../src/rules/features/puzzle-places';
 import { beside, CAIRNS, cairnsSpot, fromMiddle, slabAcross } from '../src/rules/features/cairns';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
@@ -34,6 +36,46 @@ describe('the stones', () => {
   });
 });
 
+/** Any moves, until the stones can't be won any more. null: that didn't happen. */
+function lose(step: Step, seed: number): Move[] | null {
+  const moves: Move[] = [];
+  for (let n = 0, stones = fresh(step); n < 60; n++) {
+    const all = movesFrom(stones);
+    if (!all.length) return null;
+    const by = all[(seed = (seed * 48271) % 2147483647) % all.length]!;
+    moves.push(by); stones = move(step, stones, by);
+    if (isWon(stones)) return null;
+    if (!solve(step, stones)) return moves;
+  }
+  return null;
+}
+describe('the crow’s hints', () => {
+  const all = CAIRN_PLACE_IDS.flatMap(place => stepsAt(place).filter((_, i) => hintsAt(place, i)));
+  it('lead from the start to the end without a refusal, in every puzzle', () => {
+    for (const step of all) {
+      const moves: Move[] = [];
+      for (let left = solve(step, fresh(step))!.length; left > 0; left--) {
+        const good = lastGood(step, moves)!;
+        expect([good.kept, good.way.length, allowed(after(step, moves), good.way[0]!)]).toEqual([moves.length, left, true]);
+        moves.push(good.way[0]!);
+      }
+      expect(isWon(after(step, moves))).toBe(true);
+    }
+  });
+  it('go back exactly to before the move that lost the stones, however much came after it', () => {
+    let lost = 0;
+    for (const step of all) for (let seed = 1; seed <= 4; seed++) {
+      const moves = lose(step, seed);
+      if (!moves) continue;
+      lost++;
+      const more = [...moves];
+      for (let n = 0; n < 5; n++) { const next = movesFrom(after(step, more))[0]; if (next) more.push(next); }
+      expect(lastGood(step, more)!.kept).toBe(moves.length - 1);
+    }
+    expect(lost).toBeGreaterThan(8);
+  });
+});
+
 describe('playing it together', () => {
   let sqlite: DatabaseSync, now: number, room: Room;
   const db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
@@ -51,7 +93,7 @@ describe('playing it together', () => {
     now += STEP_MS; room.step();
     const seen = () => heard.flatMap(m => (m.t === 'welcome' ? m.adventure!.things : m.t === 'thing' ? [m.thing] : [])).filter(t => t.kind === 'cairns').at(-1)!.state;
     const slabs = () => new Set(heard.flatMap(m => (m.t === 'welcome' ? m.adventure!.things : m.t === 'thing' ? [m.thing] : [])).filter(t => t.kind === 'cairn_slab').map(t => t.id)).size;
-    return { heard, seen, slabs, ask: (ask: Record<string, unknown>) => say({ t: 'ask', feature: 'cairns', ask }), testing: (ask: Record<string, unknown>) => say({ t: 'ask', feature: 'testing', ask }), hangUp: () => line.closed() };
+    return { heard, seen, slabs, say, ask: (ask: Record<string, unknown>) => say({ t: 'ask', feature: 'cairns', ask }), testing: (ask: Record<string, unknown>) => say({ t: 'ask', feature: 'testing', ask }), hangUp: () => line.closed() };
   }
   const play = (who: ReturnType<typeof join>, step: number) => ways[step]!.forEach((by, at) => who.ask({ step, at, move: by }));
 
@@ -95,6 +137,26 @@ describe('playing it together', () => {
     expect([learned(ada), learned(ben)]).toEqual([['thorn_sword'], ['thorn_sword']]);
     ada.hangUp(); ben.hangUp(); db.run('DELETE FROM adventure_recipes'); start();
     expect(known(join('Cy'))).toEqual(['thorn_sword']);
+  });
+  it('takes lost stones back for a hint, for nothing, and takes an acorn only for a move it hasn’t shown', () => {
+    const ada = join('Ada'), place = 'cairns6', step = stepsAt(place)[2]!, crow = (ask: Record<string, unknown>) => ada.say({ t: 'ask', feature: 'crow', ask: { place, ...ask } });
+    // These can be lost, which the last ones of the first place can't.
+    const thing = [...room['adventure']!.thingsOf('cairns')][0]!;
+    room['adventure']!.change(thing, { place, step: 2, moves: '' });
+    const acorns = () => room['adventure']!.bag([...room['world'].players.values()][0]!)[FOOD.cairns] ?? 0, give = (n: number) => room['adventure']!.give([...room['world'].players.values()][0]!, { [FOOD.cairns]: n });
+    const lost = Array.from({ length: 50 }, (_, i) => lose(step, i + 1)).find(m => m !== null)!, { kept, way } = lastGood(step, lost)!, lay = (from: number) => lost.slice(from).forEach((by, i) => ada.ask({ place, step: 2, at: from + i, move: by }));
+    give(2);
+    // The free one is used up at the start.
+    crow({ made: 0, way: solve(step, fresh(step)) });
+    lay(0);
+    const ask = () => crow({ made: lost.length, way, back: kept });
+    ask();
+    expect(ada.seen().moves).toBe(movesText(lost.slice(0, kept)));
+    expect(hintFor(after(step, lost.slice(0, kept)), ada.seen().hint)).toEqual(way[0]);
+    const left = acorns();
+    expect(left).toBe(kept ? 1 : 2);
+    lay(kept); ask();
+    expect([ada.seen().moves, acorns()]).toEqual([movesText(lost.slice(0, kept)), left]);
   });
   it('ignores moves that break the rules, and anything that isn’t a move', () => {
     const ada = join('Ada');
