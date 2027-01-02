@@ -78,7 +78,7 @@ export class Room {
     this.enter();
     this.world = new World(map, save.objects(), save.nextObjectId(), wild?.changes());
     this.adventure = extra ? new Adventure(this.world, extra.save.load(), {
-      now, moment: extra.moment, watch: extra.watch, random: extra.random, keep: extra.save, attempts: extra.attempts, think: extra.think, failed: extra.failed,
+      now, moment: extra.moment, watch: extra.watch, random: extra.random, keep: extra.save, attempts: extra.attempts, think: extra.think, failed: extra.failed, solo: extra.solo,
       cleared: chunks => this.shareCleared(chunks),
       felled: id => this.shareFelled(id),
       grown: ids => { for (const id of ids) this.wild?.regrow(id); this.sendAll({ t: 'grown', ids }); },
