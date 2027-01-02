@@ -6,6 +6,7 @@ import '../src/rules/features';
 import { notePulling } from '../src/rules/pulling';
 import { placeOf } from '../src/rules/features/area-mix';
 import { cook } from '../src/rules/features/cook';
+import { beginWith } from '../src/rules/features/skills';
 import { gathering } from '../src/rules/features/gathering';
 import { wildCrops } from '../src/rules/features/wild-crops';
 import { LANDS, WORLDS } from '../src/rules/lands';
@@ -32,6 +33,7 @@ it('lets a new plant sprout elsewhere in the same area for each that was picked,
   const kinds = all.map(t => ({ t, is: (o: typeof t) => o.kind === t.kind && o.state.item === t.state.item, before: [...adventure.things.values()].filter(o => o.kind === t.kind && o.state.item === t.state.item).map(o => o.id) }));
   const crops: CropId[] = ['heartbeet', 'starberry', 'cloudberry', 'glowcap', 'edelweiss'];
   for (const [i, { t }] of kinds.entries()) {
+    beginWith(adventure, ada, 'gathering', 0); // Higher levels bring more.
     adventure.take(ada, adventure.bag(ada)); adventure.moveTo(ada, t.x + 0.5, t.z); adventure.receive(ada, { t: 'use', id: t.id });
     const { seed, fruit } = CROPS[crops[i]!], bag = adventure.bag(ada);
     expect(bag[seed]).toBeGreaterThanOrEqual(1); expect(bag[fruit] ?? 0).toBe([0, 3, 3, 3, 1][i]);
