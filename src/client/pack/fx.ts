@@ -249,15 +249,15 @@ export class Effects {
     this.passes(e, q => ({ x: x + way.x * far * q, z: z + way.z * far * q }), life, 0.3 + 0.35 * size, 0.6);
     this.add(life, (q, age, seconds) => { const at = { x: x + way.x * far * q, y: 0.72, z: z + way.z * far * q }; show(at, way, age); this.field.glow(at, 0.7 * size); if (age > 80) this.shed(e, at.x - way.x * 0.7, at.y, at.z - way.z * 0.7, dir, far / life * 1000, seconds); }, this.drop(s));
   }
-  /** A ball that somebody else flies. `now`: where it is, which way it goes and how big it is, or null once it is over. */
+  /** What goes along with a ball (orb.ts) that somebody else draws and flies: its light on the ground, the grass that it passes, and a few pieces that come off. `now`: where it is, which way it goes and how big it is, or null once it is over. */
   flies(e: Element, now: () => { at: End; dir: number; by: number } | null, size: number, speed: number, life: number) {
-    const { s, show } = this.comet(e, size); let was: Spot | null = null;
+    let was: Spot | null = null;
     this.add(life, (_, age, seconds) => {
-      const o = now(); s.mesh.visible = !!o; if (!o) return;
+      const o = now(); if (!o) return;
       const { at, dir, by } = o, way = { x: Math.sin(dir), y: 0, z: Math.cos(dir) };
-      show(at, way, age, by); this.field.glow(at, 0.6 * size * by); if (was) this.land?.pass(e, was, at, 0.3 + 0.3 * size, 0.7); was = { x: at.x, z: at.z };
+      this.field.glow(at, 0.6 * size * by); if (was) this.land?.pass(e, was, at, 0.3 + 0.3 * size, 0.7); was = { x: at.x, z: at.z };
       if (age > 60) this.shed(e, at.x - way.x * 0.6, at.y, at.z - way.z * 0.6, dir, speed, seconds);
-    }, this.drop(s));
+    });
   }
   /** A ball that grows in somebody's hand, leaves it after `charge` and flies to `to`. If it hits someone there, the same ball is pressed flat against them, and opens. */
   thrown(e: Element, hand: () => End, charge: number, to: () => End, life: number, size: number, hits: boolean) {
