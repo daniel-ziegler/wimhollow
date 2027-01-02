@@ -17,7 +17,7 @@ import { aboutPart, crowdAt, crowdNow, goOn, GUARD, healthFor, HOMEWARD, lacking
 import { ahead, isIn, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
 import { far, round } from '../../numbers';
 import { sourceOr, type Source } from '../sources';
-import { helpersIn } from '../helpers';
+import { Helpers } from '../helpers';
 
 export type BossKind = 'seamantis' | 'bellwether' | 'knightshift' | 'snufferer';
 /** Whose ground it is on, for `setBodies`. */
@@ -333,11 +333,13 @@ export abstract class Boss {
   private fit() {
     const was = this.crowd;
     this.fitCrowd();
-    if (this.eases && (this.helpers < 0 || !this.fights || this.crowd !== was)) this.helpers = helpersIn(this.adventure, this.here.filter(p => far(p, this) < BOSS.chase.loses));
+    if (!this.eases) return;
+    const around = this.here.filter(p => far(p, this) < BOSS.chase.loses);
+    this.helpers = this.helpers < 0 || !this.fights || this.crowd !== was ? this.help.settle(this.adventure, around) : this.help.during(this.adventure, around);
   }
-  /** Whether it goes easier on a group without a tank or a healer, see LACKS, and how many of the two there are. That is settled before the fight and again when somebody comes or goes, so changing gear in the middle of it changes nothing. */
+  /** Whether it goes easier on a group without a tank or a healer, see LACKS, and how many of the two there are. That is settled before the fight and again when somebody comes or goes, see Helpers. */
   protected get eases(): boolean { return false; }
-  private helpers = -1;
+  private helpers = -1; private readonly help = new Helpers();
   private fitCrowd() {
     const { crowd, fewer } = crowdNow(this, this.near(BOSS.sees), Math.max(1, this.near(BOSS.chase.loses)), BOSS.group.gone);
     this.fewer = fewer;

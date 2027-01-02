@@ -27,7 +27,7 @@ import { COLORS } from '../../view/palette';
 import { onPictureBack } from '../lost';
 import { bridgesOf, drawBridge, drawWalks, type MapBridge, type MapWalk, type Stretch, walksOf } from './map-bridges';
 import { paintedBeside } from './map-maker';
-import { MapPicture, pointsOf } from './map-picture';
+import { MapPicture } from './map-picture';
 import { drawIcon } from './map-icons';
 import { drawItemSign, ITEM_SIGN } from './map-item-sign';
 import { itemInfo } from '../../../rules/items';
@@ -172,17 +172,20 @@ export const map: StartScreen = app => {
     // While people play it is never painted at once, because that stops the game for up to two seconds. The first win over the Wartlock did that to everyone, for the path that it opens. The old picture stays until the new one is done.
     const late = () => over() || pathed !== asked, beside = async () => {
       const mine = inWork = { land, pathed: asked };
-      const had = WHOLE ? null : shownOf(), painted = await paintedBeside(game.landName, pointsOf(land), asked, had, ({ all, hints }) => foundSquares(land, all, hints));
+      const had = WHOLE ? null : shownOf(), painted = await paintedBeside(game.landName, asked, had, ({ all, hints }) => foundSquares(land, all, hints));
       if (inWork === mine) inWork = null;
       if (late()) return;
       if (painted) {
-        // Only what people have seen since then is new.
-        const made = new MapPicture(land, asked, painted.whole, painted.shown), known = new Set(had);
-        if (had) made.reveal(shownOf().filter(square => !known.has(square)));
-        picture = made; drawnAt = 0;
+        const made = new MapPicture(land, asked, painted.whole, () => { drawnAt = 0; }), known = new Set(had);
+        // One piece at a time, because taken in all at once the picture stopped the game.
+        gently((function* () { for (const { piece, image } of painted.shown) { yield; made.take(piece, image); } return made; })(), () => {
+          // Only what people have seen since then is new.
+          if (had) made.reveal(shownOf().filter(square => !known.has(square)));
+          picture = made; drawnAt = 0;
+        }, late);
       } else gently(MapPicture.slowly(land, asked, shownOf), show, late);
     };
-    const paint = () => { if (QUICK || exploredOf(game).size <= FEW || !document.getElementById('loading')) void beside(); else ahead(() => { if (!over()) { const made = new MapPicture(land, pathed); made.reveal(shownOf()); show(made); } }); }, asked = pathed;
+    const paint = () => { if (QUICK || exploredOf(game).size <= FEW || !document.getElementById('loading')) void beside(); else ahead(() => { if (!over()) { show(MapPicture.atOnce(land, pathed)); } }); }, asked = pathed;
     if (land.mountain) void groundReady(land).then(paint); else paint();
   }
   function grow(to: boolean) {
@@ -372,7 +375,7 @@ export const map: StartScreen = app => {
     pen.setTransform(k * RIGHT.x * sharp, k * DOWN.x * sharp, k * RIGHT.z * sharp, k * DOWN.z * sharp, canvas.width / 2, canvas.height / 2);
     pen.translate(-middle.x, -middle.z);
     if (big && !WHOLE && explorable) pen.drawImage(explorable.shape, explorable.start, explorable.start);
-    if (picture) { const { shown, start, fine } = picture; pen.drawImage(shown, start, start, shown.width / fine, shown.height / fine); }
+    picture?.draw(pen, (at, far) => { const { x, y } = spot(at); return Math.abs(x) < wide / 2 + far * k && Math.abs(y) < high / 2 + far * k; });
     pen.save();
     pen.setTransform(sharp, 0, 0, sharp, canvas.width / 2, canvas.height / 2);
     drawWalks(pen, walks.flatMap(({ from, to }): Stretch[] => { const a = spot(from), b = spot(to), off = (p: number, q: number, most: number) => Math.min(Math.abs(p), Math.abs(q)) > most / 2 + 30; return off(a.x, b.x, wide) || off(a.y, b.y, high) ? [] : [[a.x, a.y, b.x, b.y]]; }), k);
