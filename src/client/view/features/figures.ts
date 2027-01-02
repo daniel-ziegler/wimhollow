@@ -32,7 +32,7 @@ import { MoletainFigure } from './moletain-figure';
 import { OompawFigure } from './oompaw-figure';
 import type { StripLook } from './strip';
 import { DrizzlepotFigure } from './supporter-figures';
-import { slamStrip, tallOfTotter, TotterFigure } from './totter';
+import { slamStrip, tallOfTotter, totterSlowly, TotterFigure } from './totter';
 import { ToadFigure, toadSlowly } from './toad-figure';
 import { ThistlurkFigure, whirlStrip } from './thistlurk-figure';
 import { WhirlFigure } from './whirl-figure';
@@ -90,6 +90,6 @@ export const COMING = (Object.keys(FIGURES) as ImpKind[]).filter(comes);
 export function* grown(kind: ImpKind): Generator<void, Figure> { const figure = FIGURES[kind].make(); yield; yield* growAhead(kind, figure.spots); yield* fuseSlowly(figure.group); return figure; }
 /** One of each creature, to make its shapes before anyone meets it. Asked again, each gives the same one, so the page can begin with them while it waits for the land. */
 export const CREATURES: readonly InParts<{ readonly group: THREE.Group }>[] = [
-  ...COMING.map(kind => inParts(function* () { const figure = FIGURES[kind].make(); yield; yield* fuseSlowly(figure.group); return figure; })),
+  ...COMING.map(kind => inParts(function* () { if (kind === 'totter') yield* totterSlowly(); const figure = FIGURES[kind].make(); yield; yield* fuseSlowly(figure.group); return figure; })),
   ...(APART ? [] : [inParts<{ readonly group: THREE.Group }>(function* () { return new HogFigure(0); })]),
   ...(comes('wartlock') ? [inParts<{ readonly group: THREE.Group }>(function* () { yield* toadSlowly(); yield; return new ToadFigure(); })] : [])];

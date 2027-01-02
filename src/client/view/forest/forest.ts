@@ -238,6 +238,8 @@ export class ForestView implements LandView {
   readonly settings: ForestSettings = usualSettings();
   /** Chunks in and around the picture that haven't grown yet. */
   missing = 0;
+  /** The same, without what lies just off the screen. */
+  lacks = 0;
   /** Whether anything still has to grow again, also out of sight. */
   get regrows() { return this.due.size > 0; }
   /** Whether land was missing that shows, as this picture began. */
@@ -825,6 +827,7 @@ export class ForestView implements LandView {
     this.shore?.frame(look, this.hurried); this.drops?.frame(look, this.hurried); this.market?.frame(look, this.hurried);
     this.missing = missing.length + again + (this.mountain?.missing ?? 0) + (this.market?.missing ?? 0) + (this.shore?.missing ?? 0) + (this.drops?.missing ?? 0);
     this.lacking = missing.some(m => m.far <= 0);
+    this.lacks = this.missing - missing.filter(m => m.far > EDGE).length;
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
     // Shores and what grows again have had their part of this picture already, and all of them together used to make one that stood out.
     const share = missing.length ? Math.max(growFor(missing[0]!.far), Math.min(8, look.elapsed * 250)) : GROW_MS.coming; // a slow computer has fewer pictures for it
