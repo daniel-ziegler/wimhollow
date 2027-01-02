@@ -278,6 +278,9 @@ it('the one near the Wartlock has no sign before it is beaten, and its cave give
   canoe.useItem!.canoe!(adventure, you, near);
   const boat = adventure.thingsOf('canoe')[0]!;
   canoe.use!.canoe!(adventure, you, boat);
+  expect(isForRiver(adventure, you)).toBe(true);
+  wait(60_000);
+  for (let i = 0; i < 3; i++) canoe.step!(adventure);
   expect(isForRiver(adventure, you)).toBe(false);
 }, 60_000);
 

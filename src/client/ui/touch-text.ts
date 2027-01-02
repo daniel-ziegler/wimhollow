@@ -1,10 +1,11 @@
 // What patches say on trial, where they help everything they touch (rules/patch-touch.ts): one short line for each kind of gear, in the words of GIFTS. On the board, lines of gear that a patch doesn't touch are pale, so people see what another place would bring.
 import { ITEMS, type ItemId } from '../../rules/items';
 import { ANYWHERE, CHAINED, GIFTS, POINTS, TOUCH, type Gifts } from '../../rules/patch-touch';
-import { TENDED, wornIn, type Board, type Working } from '../../rules/patchwork';
+import { PIECES, TENDED, wornIn, type Board, type Working } from '../../rules/patchwork';
 import type { Element } from '../../rules/patchwork';
 import { lentHits } from '../../rules/features/between';
 import { startOf } from './chain-text';
+import { BEATS, RINGS, ringsBy } from '../../rules/ringing';
 import { STRONG } from '../../rules/strong-edge';
 import { TANK } from '../../rules/tank-trial';
 import { weaponNow } from './stats';
@@ -38,10 +39,14 @@ const breaks = (item: ItemId, sets: readonly string[] | null) => (item !== 'turt
 /** What a Lucky Penny does besides on the page with the Black Cat. */
 const crits = (item: ItemId, sets: readonly string[] | null) => (item !== 'lucky_penny' || !TANK.cat || !TANK.crits || sets?.length === 0 ? '' : line('A critical hit', `sets off ${sets ? `the ${listed(sets)}` : 'the patches it touches'}`));
 const CAT = 'The weapon it points at gets 10% more critical hits for each Shadow patch in its area';
+/** What hearts and the Bluebell do, on trial (rules/ringing.ts). */
+const rung = (item: ItemId) => (item === 'bluebell' ? `When something it touches goes off, you take ${pct(RINGS.bell.guards)} less damage for ${RINGS.bell.lasts / 1000} seconds. This adds up, to ${pct(RINGS.bell.guards * RINGS.bell.most)}` : `When something it touches goes off, it heals you for ${BEATS[item]}`);
+const ringing = (item: ItemId) => `<p class="touches-all">${rung(item)}.</p>${PIECES[item]!.health ? `<p class="touches-all">+${PIECES[item]!.health} health.</p>` : ''}`;
 /** What a patch does, wherever it lies. Null if this rule is off, or has no words of its own for it. */
 export function touchLines(item: ItemId): string | null {
   const gifts = TOUCH.on && GIFTS[item];
   if (!TOUCH.on) return null;
+  if (ringsBy(item)) return ringing(item);
   if (item === 'black_cat' && TANK.cat) return `<p class="touches-all">${CAT}.</p>`;
   const points = POINTS[item];
   if (points) return `${line('In front', `gear gets ${pct(points.quicker)} faster, and ${pct(points.each)} more for each thing on the other sides`)}${line('Other sides', `gear gets ${pct(points.gear)} slower, patches work only ${pct(points.patch)}`, 'costs')}`;
@@ -52,6 +57,7 @@ export function touchLines(item: ItemId): string | null {
 export function touchHere(board: Board, id: number, does: Working, brief = false): string | null {
   const item = board.pieces[id]!.item, gifts = TOUCH.on && GIFTS[item], itemAt = (to: number) => board.pieces[to]!.item;
   if (!TOUCH.on || does.off.has(id)) return null;
+  if (ringsBy(item)) { const by = does.rings.find(r => r.from === id)?.by ?? []; return `${ringing(item)}${by.length ? line('Here', listed(by.map(b => (typeof b === 'number' ? `the ${ITEMS[itemAt(b)].name}` : `your ${startOf(itemAt(does.cores[b]!.placed))}`)))) : line('Here', 'nothing beside it goes off', 'waits')}`; }
   if (item === 'black_cat' && TANK.cat) { const seen = does.areas.find(a => a.from === id)?.feels ?? [], on = does.arrows.some(a => a.from === id && a.state === 'on'); return `<p class="touches-all">${CAT}.</p>${on ? line('Here', `+${seen.length * 10}% critical hits, from ${seen.length} Shadow ${seen.length === 1 ? 'patch' : 'patches'}`) : line('Here', 'nothing, because it points at no weapon', 'waits')}`; }
   const points = POINTS[item];
   if (points) return does.arrows.filter(a => a.from === id && a.state === 'on' && a.to !== null).sort((a, b) => +!!a.hurts - +!!b.hurts).map(a => { const to = itemAt(a.to!), slot = wornIn(to), much = slot && does.cores[slot]!.added.find(c => c.from === id)?.change?.quicker; return line(ITEMS[to].name, !a.hurts ? `${gifts && slot && gifts[slot]?.says}, +${pct(much || 0)}` : slot ? `${pct(points.gear)} slower` : `works only ${pct(points.patch)}`, a.hurts ? 'costs' : ''); }).join('') || null;
