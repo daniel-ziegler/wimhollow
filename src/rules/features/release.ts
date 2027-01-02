@@ -15,7 +15,7 @@ import { wornBy } from './gear';
 import { refill, spend } from './spirit';
 
 /** What everyone hears: this person's energy is let go for so many milliseconds, or it is used up (0). gone: nobody used it, it only ended. dashes: how many more the boots hold in a Flit. more: one that is there already goes on for that long from now. */
-export interface ReleaseNews { by: number; kind: Energy; ms: number; gone?: true; more?: true; dashes?: number; /** What the pendant has from the board. */ element?: Element; /** A Kettle Drum goes along with it, which has a ring of its own. */ drums?: true; /** Only in your own browser: Shift was pressed again while a Surge waits, so it flares once more. */ again?: true }
+export interface ReleaseNews { by: number; kind: Energy; ms: number; gone?: true; more?: true; dashes?: number; /** What the pendant has from the board. */ element?: Element; /** A Kettle Drum goes along with it, which has a ring of its own. */ drums?: true; /** Only in your own browser: Shift was pressed again while a Surge waits, so it flares once more. */ again?: true; /** On trial: only the light on whoever pressed Shift (tank-pendants.ts). */ brief?: true }
 interface On { kind: Energy; /** When it began. */ at: number; until: number; /** The last attack that gave some back, see attackOf(). */ swing: number }
 const on = new WeakMap<Player, On>();
 /** A dash that someone began in the last moment of a Flit may be heard so much later. Milliseconds. */

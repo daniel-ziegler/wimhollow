@@ -168,12 +168,15 @@ function flash(adventure: Adventure, player: Player, hits: readonly { who: Enemy
   }
   if (!lit.length) return;
   tell(adventure, { t: 'flash', by: player.id, at: lit.map(({ who, reach }) => ({ at: markOf(who), reach })) });
+  // Rings that overlap hurt each enemy once, with one number for all of them, or a crowd would disappear behind them.
+  const harms = new Map<Enemy, number>();
   for (const { who, damage, near } of lit) for (const o of near) {
     if (isGone(adventure, o)) continue;
     const from = on.get(who)?.get('radiance');
     if (o !== who && from) handOn(adventure, 'radiance', from, o, FLASH.gives, rulesFor('radiance', bendsOf(adventure, player)).most);
-    hurt(adventure, player, o, damage, 'radiance');
+    harms.set(o, (harms.get(o) ?? 0) + damage);
   }
+  for (const [o, damage] of harms) if (!isGone(adventure, o)) hurt(adventure, player, o, damage, 'radiance');
 }
 /** Fire catches on others, and what is on somebody who falls goes over to those beside them. */
 function goesOver(adventure: Adventure, who: Enemy, all: ReadonlyMap<Element, Stack>, fell: boolean) {

@@ -80,7 +80,7 @@ function live(game: Game): Scene {
     group,
     welcome() { for (const who of [...auras.keys()]) drop(who); },
     news(news) {
-      const { by, kind, ms, more, drums, again, element, gone } = news as unknown as ReleaseNews, now = performance.now(), had = auras.get(by);
+      const { by, kind, ms, more, drums, again, element, gone, brief } = news as unknown as ReleaseNews, now = performance.now(), had = auras.get(by);
       // One that is used in the same moment still shows as it goes.
       if (ms === 0) { if (had) { const uses = kind === 'blue' && !gone; had.ends = Math.min(had.ends, now + (uses ? FLARES : FADES)); if (uses) had.used = now; } return; }
       // Pressed again while it waits: it flares once more.
@@ -92,7 +92,7 @@ function live(game: Game): Scene {
       const all = new THREE.Group(), on = stuck(by), tones = element ? tonesOf(element) : POWERS[kind], [edge, middle, core] = tones as readonly [string, string, string];
       const glint = [edge, middle, core].map((color, i) => { const m = new THREE.Mesh(disc, fades(new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }))); m.renderOrder = 4 + i * 0.01; m.quaternion.copy(FACING); m.visible = false; all.add(m); return m; });
       const wisps = Array.from({ length: WISP.many }, () => { const w = new Ribbon([edge, middle, core], 4); w.mesh.visible = false; all.add(w.mesh); return w; });
-      const shells = kind === 'blue' ? [true, false].map(back => { const m = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(none, shine(back, tones)); m.frustumCulled = false; on.add(m); return m; }) : [];
+      const shells = kind === 'blue' && !brief ? [true, false].map(back => { const m = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(none, shine(back, tones)); m.frustumCulled = false; on.add(m); return m; }) : [];
       on.visible = false; all.add(on); group.add(all); lightUp(by).seen = false; lightUp(by).tones = tones;
       auras.set(by, { kind, at: now, ends: now + ms, used: -1, again: -1e9, drums: !!drums, group: all, glint, wisps, on, shells });
     },
