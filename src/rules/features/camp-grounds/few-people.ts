@@ -22,5 +22,10 @@ export const FEW_PEOPLE: { readonly [I in GameIsle]?: { readonly 1?: Few; readon
   beds: { 1: { part: 0.5, slower: 1.5 }, 2: { part: 0.5, slower: 1.5 } },
   shields: { 1: { part: 0.3, milder: true, apart: 4000 }, 2: { part: 0.5, milder: true, apart: 4000 } },
   terraces: { 1: { part: 0.6, apart: 4000 } },
+  lamps: { 1: { part: 0.6, milder: true } },
+  band: { 1: { part: 1, milder: true } },
+  flock: { 1: { part: 0.6 } },
+  watch: { 1: { part: 0.6 } },
+  ring: { 2: { part: 1, milder: true } },
   brothers: { 1: { part: 0.5, milder: true, apart: 4000, slower: 2 } },
 };
