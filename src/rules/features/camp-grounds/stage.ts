@@ -2,7 +2,7 @@
 // Each camp has a file of its own beside this one and only says what stands where and what happens. index.ts runs them.
 // What stands there is saved with the world. A stage finds it again by its place, so it can be taken down while nobody is near and built once more.
 import type { Adventure } from '../../adventure';
-import { campAt, capsOf, localTo, onSite, type CampSite } from '../../camps-land';
+import { campAt, capsOf, isAtCamp, localTo, onSite, type CampSite } from '../../camps-land';
 import { nextNight } from '../../daytime';
 import { deckMiddle, GROUNDS, type At, type GameIsle } from '../../isles-land';
 import { type ItemId, type Items } from '../../items';
@@ -226,7 +226,7 @@ export class Stage {
     for (const p of this.greeted) if (!this.hears(p) || this.adventure.players.get(p.id) !== p) this.greeted.delete(p);
     for (const p of this.adventure.players.values()) if (!this.greeted.has(p) && this.hears(p)) { this.greeted.add(p); for (const news of this.last.values()) this.adventure.news('isles', news as never, p); }
   }
-  private holds(at: Spot) { return campAt(this.adventure.land.map, at.x, at.z) === this.site; }
+  private holds(at: Spot) { return isAtCamp(this.adventure.land.map, this.site, at.x, at.z); }
   /** How far up the screen from the middle something is. */
   upOf(at: Spot) { return localTo(this.site, at.x, at.z)[1]; }
   /** Everyone in this camp, also who is knocked out. */

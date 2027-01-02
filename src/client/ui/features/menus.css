@@ -35,6 +35,9 @@
 #hud#hud #hotbar .heads .unfold { position: relative; left: auto; bottom: auto; translate: none; pointer-events: auto; }
 #hud #hotbar .heads .menu { position: relative; display: flex; align-items: center; gap: .4rem; height: max(46 * var(--p), 1.55rem); padding: 0 .75rem; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: .85rem .85rem .3rem .3rem; background: var(--button); color: var(--ink); font: 600 .88rem/1 Fredoka, sans-serif; white-space: nowrap; pointer-events: auto; cursor: pointer; touch-action: manipulation; }
 #hud #hotbar .heads .menu:is(:hover, [aria-pressed=true]) { background: var(--button-top); }
+/* A finger needs more than what you see. The two tabs share the gap between them. */
+#hotbar .heads .menu::after { content: ""; position: absolute; inset: -.75rem -.9rem -.2rem -.15rem; }
+#hotbar .heads .unfold::before { right: -.15rem; }
 #hotbar .heads .menu .book { display: none; }
 #hud.shows-rows #hotbar > .unfold { bottom: calc(100% + 3 * var(--p) + var(--up)); }
 
@@ -45,6 +48,8 @@
 #hotbar .deeds { flex: none; display: flex; align-items: center; gap: .3rem; color: var(--paper); }
 #hotbar .deeds small { margin-right: .1rem; font: 600 .78rem/1 Fredoka, sans-serif; }
 #hud #hotbar .deeds button { height: 1.6rem; padding: 0 .55rem; display: flex; align-items: center; gap: .3rem; border: max(2.5 * var(--p), 1.5px) solid var(--ink); border-radius: 1rem; background: var(--button); color: var(--ink); font: 600 .76rem/1 Fredoka, sans-serif; cursor: pointer; }
+#hud #hotbar .deeds button { position: relative; }
+#hotbar .deeds button::before { content: ""; position: absolute; inset: -.5rem -.15rem; }
 #hud #hotbar .deeds button:hover { background: var(--button-top); }
 #hud #hotbar .deeds .clad { margin-left: .35rem; padding-left: .25rem; }
 #hotbar .deeds .clad svg { width: 1.35rem; height: 1.35rem; }

@@ -210,6 +210,7 @@
 #hud .dash-call { --at: 72%; pointer-events: none; }
 /* Over an open map a sign would point at something behind it. */
 #hud:has(#map.big) .call { visibility: hidden; }
+#hud:has(#menu:not([hidden])) .call { visibility: hidden; }
 /* On a phone your tools and gear stood over the edge of the map. */
 @media (max-width: 740px) { #hud:has(#map.big) #worn .kit { visibility: hidden; } }
 @media (max-height: 560px) { #hud:has(#map.big) #worn, #hud:has(#map.big) #worn * { visibility: hidden; } }
