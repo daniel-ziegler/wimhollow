@@ -16,7 +16,7 @@ export const newWorldFile = (name: WorldName) => `/lands/new-${name}.gz`;
 interface NewWorld { land: LandName; testing: boolean; felled: number[]; cleared: Cleared[]; things: Thing[]; recipes: string[]; notes: [key: string, value: Note][] }
 
 /** Starts the world once without anyone in it, and keeps everything that it saves. */
-export function makeNewWorld(name: WorldName, map: WorldMap = LANDS[WORLDS[name]](), random = () => 0.5, now = () => 0): NewWorld {
+export function makeNewWorld(name: WorldName, map: WorldMap = LANDS[WORLDS[name]](), random = () => 0.5, now = () => 0, testing = ADVENTURES[name]!.testing): NewWorld {
   const land = WORLDS[name], felled = new Set<number>(), cleared = new Map<number, Cleared>(), things = new Map<number, string>(), recipes = new Set<string>(), notes = new Map<string, string>();
   const never = () => { throw new Error('Nobody is there yet'); };
   // As text, because the rules may go on changing what they gave.
@@ -27,8 +27,8 @@ export function makeNewWorld(name: WorldName, map: WorldMap = LANDS[WORLDS[name]
   };
   const wild = { land, changes: () => ({ felled: [], cleared: [] }), moveTo: never, fell: (id: number) => { felled.add(id); }, regrow: (id: number) => { felled.delete(id); }, clear: (chunks: readonly Cleared[]) => { for (const [chunk, low, high] of chunks) cleared.set(chunk, [chunk, low, high]); } };
   const save = { objects: () => [], nextObjectId: () => 1, addObject: never, deleteObject: never, player: () => null, playerKeys: () => [], playerCount: () => 0, putPlayer: never };
-  new Room(map, save, now, wild, { ...ADVENTURES[name]!, save: adventure, random });
-  return { land, testing: ADVENTURES[name]!.testing, felled: [...felled], cleared: [...cleared.values()], things: [...things.values()].map(t => JSON.parse(t) as Thing), recipes: [...recipes], notes: [...notes].map(([key, value]) => [key, JSON.parse(value) as Note]) };
+  new Room(map, save, now, wild, { ...ADVENTURES[name]!, testing, save: adventure, random });
+  return { land, testing, felled: [...felled], cleared: [...cleared.values()], things: [...things.values()].map(t => JSON.parse(t) as Thing), recipes: [...recipes], notes: [...notes].map(([key, value]) => [key, JSON.parse(value) as Note]) };
 }
 
 /** Whether nothing was ever saved here. */

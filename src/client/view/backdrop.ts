@@ -15,6 +15,8 @@ const TAKES = 90, FEWEST_SHARES = 4, MOST_SHARES = 6;
 const SPARE = 1.4;
 /** The same where pictures are slow, and people walk further before the next one is done. With too little, all of it had to be drawn at once in every second or third picture. */
 const SPARE_SLOW = 3.2;
+/** Points: its picture's size goes up and down by this much at a time. */
+const STEP = 128;
 /** Pictures count as slow from so many milliseconds on, and until they are this quick again. */
 const SLOW = { from: 45, until: 30 };
 
@@ -204,8 +206,11 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; ivec2 n = ivec2(at), by =
     return shows(x, left, right) * shows(y, bottom, top);
   }
   private begin(camera: THREE.OrthographicCamera, { trees, plants, ground, arranged, holes }: Behind, seconds: number, wide: number, high: number, tall: number, parts: number) {
-    const { next } = this, points = high / tall * this.fine, spare = Math.ceil(this.spare * points) + 1, w = Math.ceil(wide * this.fine) + spare * 2, h = Math.ceil(high * this.fine) + spare * 2;
-    if (next.target.width !== w || next.target.height !== h) next.target.setSize(w, h);
+    const { next } = this, points = high / tall * this.fine, spare = Math.ceil(this.spare * points) + 1, least = Math.ceil(wide * this.fine) + spare * 2, lowest = Math.ceil(high * this.fine) + spare * 2;
+    // A camera that comes closer needs another size for every picture. New ones each time, of some 40 MB, came faster than graphics chips let go of the old, and some lost the picture. So they come in large steps, and one that is a little too large stays.
+    const { target } = next, suits = (has: number, needs: number) => has >= needs && has < needs + STEP * 2;
+    if (!suits(target.width, least) || !suits(target.height, lowest)) target.setSize(Math.ceil(least / STEP) * STEP, Math.ceil(lowest / STEP) * STEP);
+    const { width: w, height: h } = target;
     Object.assign(next, { tall, near: camera.near, wide, high, fine: this.fine, spare: this.spare }); next.at.copy(camera.position); copyHoles(next.holes, holes); keepLights(next.lights); next.seconds = seconds;
     // Its points always lie on the same places of the land, or edges would shiver with each new one while you walk.
     for (const way of [this.right, this.up]) { const at = next.at.dot(way) * points; next.at.addScaledVector(way, (Math.round(at) - at) / points); }
