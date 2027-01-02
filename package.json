@@ -25,6 +25,7 @@
     "holds": "node scripts/holds.mjs",
     "load-speed": "node scripts/load-speed.mjs",
     "smooth": "node scripts/smooth.mjs",
+    "hovers": "node scripts/hovers.mjs",
     "grown": "node scripts/grown.mjs",
     "crowds": "node scripts/crowds.mjs",
     "wifi": "node scripts/wifi.mjs",
