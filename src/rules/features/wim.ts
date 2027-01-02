@@ -49,6 +49,8 @@ function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
   return says('make.gather', { thing: name }, listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item, of]) => { const hint = hintFor(adventure, item); return { item, have: bag[item] ?? 0, of, how: hint ? wimLine(hint).text : '', ...(hint && { hint }) }; }));
 }
 
+/** What to do at its steps that neither make something nor are a puzzle, in the words of the goal (`all` in client/goals.ts). */
+const TO_DO: { readonly [S in GuideStep]?: string } = { wood: 'Cut down a tree with your axe', rock: 'Break a big gray rock with your pickaxe', seed: 'Plant your gem seed in the planter', imps: 'Beat thistle imps and collect their tufts' };
 /** What a step of the longer first trail makes. */
 const MAKES: { readonly [S in GuideStep]?: RecipeId } = { axe: 'axe_stone', pick: 'pick_stone', planter: 'planter', sword: 'thorn_sword', boots: 'leather_boots' };
 export const madeAt = (step: GuideStep): RecipeId | null => MAKES[step] ?? null;
@@ -56,6 +58,9 @@ function nextOnIntro(adventure: Adventure, player: Player, step: GuideStep): Wim
   // Any of the first weapons will do, so it names the sword only while there isn't enough for one.
   const recipe = step === 'sword' ? FIRST_ARMS.find(arm => holds(adventure.bag(player), RECIPES[arm].needs)) ?? 'thorn_sword' : madeAt(step);
   if (recipe) return make(adventure, player, recipe);
+  if (step === 'bench') return adventure.bag(player).workbench ? says('putBench') : make(adventure, player, 'workbench');
+  const now = TO_DO[step];
+  if (now) return says('now.any', { goal: now });
   // Its own lines are about the puzzle, and that one is solved.
   const cave = adventure.thingsOf('garden').map(g => String(g.state.board)).find(id => hasSolved(adventure, player, id) && !hasOpened(adventure, player, id));
   return cave === undefined ? null : says('now.any', { goal: lookInside(cave) });
