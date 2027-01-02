@@ -192,9 +192,9 @@ const isBeyond = (game: Game, told: GoalsNews) => told.won || Boolean(game.bag.w
 /** What there is to do after the first trail, mostly one thing after the other, because four goals at once were too many to begin with. Nothing is locked by it: whoever does something else first finds that it is done. */
 function onward(game: Game, told: GoalsNews): Goal[] {
   const patches = patchGoals(game, told), { level } = standingOf(game), farm = level > 1 || (told.farm && told.farm !== 'pick') ? farmGoal(game, told) : [];
-  // What they have just chosen to be comes before the next patch.
   // Whoever walked to the cook that early, such as with friends, has his riddle in the list all the same.
   const riddle = cookStageOf(game) === 'met' ? soupGoal(game, told) : [];
+  // What they have just chosen to be comes before the next patch.
   if (patches.length) return [...(roleOf(game) ? rolesGoal(game).filter(goal => !goal.done) : []), ...patches, ...riddle, ...farm];
   if (level === 1 && !told.won) return [...shrineGoal(game), ...riddle, ...farm];
   const roles = rolesGoal(game), open = roles.every(goal => goal.done) || isBeyond(game, told);
