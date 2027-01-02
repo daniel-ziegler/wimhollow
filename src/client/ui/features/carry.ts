@@ -26,6 +26,7 @@ export interface Host {
   drop(item: ItemId, stack?: Stack, at?: { x: number; y: number } | null): void;
   /** The rows above the hotbar are unfolded, without the bag's window: one click sends something to the other side at once. */ quick(): boolean;
   /** Whether a click on gear is all it takes to put it on. */ wearsAtOnce(item: ItemId): boolean;
+  /** Takes something in hand for the world at once, and closes the inventory. False if it does nothing there. */ reaches(item: ItemId, from: number | null, at: { x: number; y: number }): boolean;
   /** Hears about every click on a place. True if that is all it does, so that nothing is taken up. */ chooses(item: ItemId | null): boolean;
   say(text: string): void; draw(): void;
   /** Opens the page of the Cooking Book. */ reads(): void;
@@ -234,6 +235,8 @@ export function carrying(host: Host) {
   function click(place: Place | null, h: ReturnType<typeof lying>, shift: boolean, when: number, point: { x: number; y: number }) {
     const key = place ? keyOf(place) + (place.in === 'gear' ? h?.item ?? '' : '') : '', twice = !!key && clicked.key === key && when - clicked.when < TWICE;
     clicked = { key: twice ? '' : key, when };
+    // What can be placed, planted or eaten goes right into the hand. Beside a chest a click is for moving things, and so is one with Shift.
+    if (h && !held && !shift && !host.chest() && (place!.in === 'bag' || place!.in === 'gear' || place!.in === 'bar' || place!.in === 'new') && host.reaches(h.item, place!.in === 'bar' ? place!.slot : null, point)) return;
     // What you wear has its own row of other gear for a click (ui/swaps.ts).
     if (host.quick()) { if (h?.item === 'recipe_book' && !host.chest()) host.reads(); else if (h && place!.in !== 'worn') across(h); return; }
     if ((shift || twice) && h) { across(h); return; }
