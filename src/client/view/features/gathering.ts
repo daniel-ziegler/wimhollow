@@ -7,7 +7,7 @@ import { GEAR_ITEMS } from '../../../rules/gear-items';
 import { isItemId, type ItemId } from '../../../rules/items';
 import type { Game } from '../../game';
 import { floorAt } from '../../../rules/spots';
-import { Batch } from '../ink';
+import { Batch, inkLying } from '../ink';
 import { pullsOf } from '../../pulls';
 import { heightAt } from '../mountain/ground';
 import { soilAt } from '../forest/soil';
@@ -78,6 +78,8 @@ function sway(at: THREE.Matrix4, now: number, game: Game) {
   at.premultiply(MOVE.makeTranslation(-x, -y, -z)).premultiply(MOVE.set(1, aside, 0, 0, 0, 1, 0, 0, 0, along, 1, 0, 0, 0, 0, 1)).premultiply(MOVE.makeTranslation(x, y, z));
 }
 const MOVE = new THREE.Matrix4(), NONE: readonly THREE.Matrix4[] = [];
+/** From how many tiles away something shows through what hides it, and from where on fully. MOST_HIDDEN: of one kind at once. */
+const THROUGH = { from: 7.5, to: 5.5 } as const, MOST_HIDDEN = 24;
 /** From 0 to 1, a little past it and back. */
 const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);
 /** A star with four long points, which looks the same from the camera's side at any turn. */
@@ -95,6 +97,21 @@ function live(game: Game): Scene {
   let turns = new Map<number, number>(), turnedAll = false;
   /** What grew in the last picture, for whatever is gone for good once somebody pulled it out. */
   let grew = new Map<number, Pile>();
+  /** The same things once more, drawn only where leaves or ferns hide them from someone close by. */
+  const through = inkLying(THROUGH), behind = new Map<ItemId, THREE.InstancedMesh[]>();
+  const showHidden = (item: ItemId, places: readonly THREE.Matrix4[]) => {
+    const { x, z } = game.position; let count = 0, meshes = behind.get(item);
+    for (const at of places) {
+      if (count === MOST_HIDDEN || Math.hypot(at.elements[12]! - x, at.elements[14]! - z) > THROUGH.from) continue;
+      if (!meshes) {
+        behind.set(item, meshes = batchesOf(item).batches.map(b => { const mesh = new THREE.InstancedMesh(b.shape, through, MOST_HIDDEN); mesh.frustumCulled = false; mesh.renderOrder = 2.4; group.add(mesh); return mesh; }));
+        for (const mesh of meshes) mesh.instanceMatrix = meshes[0]!.instanceMatrix;
+      }
+      meshes[0]!.setMatrixAt(count++, at);
+    }
+    for (const mesh of meshes ?? []) { mesh.count = count; mesh.visible = count > 0; }
+    if (count) meshes![0]!.instanceMatrix.needsUpdate = true;
+  };
   group.add(stars.group, hanging.group);
   /** One that someone dropped comes and goes, so no other branch looks at it. */
   const turned = (item: ItemId, id: number) => {
@@ -175,7 +192,8 @@ function live(game: Game): Scene {
       for (const branch of lying.get('branch') ?? []) branch.multiply(layDown);
       if (!pulls.on) for (const reed of lying.get('reed') ?? []) sway(reed, now, game);
       hanging.place(under);
-      for (const [item, { batches }] of drawn) for (const b of batches) b.place(lying.get(item) ?? NONE, ids.get(item));
+      (through.uniforms.uYou!.value as THREE.Vector2).set(game.position.x, game.position.z);
+      for (const [item, { batches }] of drawn) { const places = lying.get(item) ?? NONE; for (const b of batches) b.place(places, ids.get(item)); showHidden(item, places); }
       stars.place(shining);
       for (const it of rising.values()) { it.stars.place(it.places); it.places.length = 0; }
     },

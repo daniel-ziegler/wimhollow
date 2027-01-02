@@ -11,8 +11,8 @@ export function clearingOf(query: URLSearchParams) { if (query.get('trees') === 
 export interface Fighter { x: number; z: number; room: number }
 /** How far from you a fight counts, in tiles, for friends and for enemies. An enemy further away than `line` also gets the middle of the way to it cleared, where whatever you throw at it flies. */
 export const AROUND = { friends: 11, foes: 11, line: 3.5 };
-/** What stays free around you, where you strike, around the others, and on the way between. */
-export const ROOM = { you: 1.5, others: 0.5, between: 0.4 };
+/** What stays free around you, where you strike, around the others, and on the way between. beside: outside of fights, around an enemy next to you and what E would take, which only have to show themselves. */
+export const ROOM = { you: 1.5, others: 0.5, between: 0.4, beside: 0 };
 /** How long a fight goes on for the trees after its last moment, so that they don't come back between two enemies, in seconds. */
 export const LINGERS = 2;
 /** About how long the leaves take to go and to come back, and how long nobody has to be behind a tree before they do, in seconds. */

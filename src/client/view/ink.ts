@@ -286,11 +286,20 @@ export function inkPairs(pairs: readonly (readonly [number, number])[], size: nu
 }
 /** For a dark part of a creature in front of another dark one: its soft line gets darker and a little wider. */
 export function dark(shape: THREE.BufferGeometry) { const out = shape.getAttribute('aOut').array as Float32Array; for (let i = 0; i < out.length; i++) out[i]! *= 2; return shape; }
-/** A pale shape for what is hidden. Not for feet, which are always a little hidden by grass. */
-export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters, from = 0.3) => {
-  const paint = make(/* glsl */`out float vUp; void main() { vec4 w = PLACE*vec4(position, 1.); vUp = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`,
-    /* glsl */`in float vUp; uniform vec3 uColor; uniform float uFrom; void main() { if (vUp < uFrom) discard; o = vec4(screen(uColor), .35); }`, { transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, ...extra });
+/** A pale shape for what is hidden. Not for feet, which are always a little hidden by grass. own: how much of it is in the figure's own colors, so that people find themselves behind a trunk as well as behind a white birch. */
+export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters, from = 0.3, own = 0) => {
+  const paint = make(/* glsl */`${own ? 'in vec3 color; out vec3 vOwn; ' : ''}out float vUp; void main() { vec4 w = PLACE*vec4(position, 1.); vUp = w.y; ${own ? 'vOwn = color; ' : ''}gl_Position = projectionMatrix*viewMatrix*w; }`,
+    /* glsl */`in float vUp; ${own ? 'in vec3 vOwn; ' : ''}uniform vec3 uColor; uniform float uFrom; void main() { if (vUp < uFrom) discard; o = vec4(screen(${own ? `mix(uColor, vOwn, ${own.toFixed(2)})` : 'uColor'}), ${own ? '.62' : '.35'}); }`, { transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, ...extra });
   paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uFrom: { value: from } };
+  return paint;
+};
+/** Only what is this far in front of it hides it, in tiles. */
+const LYING_CLEAR = '.2';
+/** What lies on the ground, in its own colors through the leaves and ferns that hide it, for whoever is close: from `reach.from` tiles away it grows clearer until `reach.to`. What is right at its foot, such as grass, doesn't count, and it never shows over people, creatures or things. */
+export const inkLying = (reach: { from: number; to: number }) => {
+  const paint = make(/* glsl */`in vec3 color; uniform vec2 uYou; out vec3 vOwn; out float vClose; void main() { vec4 w = PLACE*vec4(position, 1.); vOwn = color; vClose = smoothstep(${reach.from.toFixed(1)}, ${reach.to.toFixed(1)}, distance(w.xz, uYou)); gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*${LYING_CLEAR}; }`,
+    /* glsl */`in vec3 vOwn; in float vClose; void main() { if (vClose < .01) discard; o = vec4(screen(mix(vOwn, vec3(1.), .12)), .88*vClose); }`, { transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.EqualStencilFunc, stencilFuncMask: SOLID | PERSON | SHAPE, stencilWriteMask: 0 });
+  paint.uniforms = { ...INK_VALUES, uYou: { value: new THREE.Vector2(1e6, 1e6) } };
   return paint;
 };
 /** Around a figure in one color, but only where something hides it, because out in the open creatures have only their soft line. Draw it after `inkGhost` with `HIDDEN`, which marks the inside. from: nothing shows below this height, because grass always hides a little there. */

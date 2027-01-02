@@ -441,6 +441,8 @@ export class FightSounds {
       case 'tip': tone(t, 0.22, 1568 * p, 1580 * p, 0.17, 'triangle'); tone(t, 0.12, 180 * p, 60, 0.6); hiss(t, 0.05, 6500, 3000, 0.4, 0.001); break;
       // A big bell, whose parts don't quite fit together, as in any bell.
       // A big drum: the stick, the skin whose tone falls, and what is below. Then the skin once more, softer.
+      // A heavy blade far down, hardly changed recordings.
+      case 'reaps': this.woven?.play(tuned(([['hew', 1, 0.72], ['pound', 0.9, 0.75], ['gust', 0.35, 0.7, 0.5]] as const).map(([source, loud_, rate, fades]): Sounding => ({ layer: 'hit', source, at: 0, loud: loud_ * (0.7 + 0.5 * h.much), rate, ...(fades && { fades }) })), { ...tune, loud: 1 }), t + tune.late / 1000, loud, 1, { out, pitch: tune.pitch, long: tune.long, vary: tune.vary }); break;
       case 'drum': hiss(t, 0.05, 3200, 500, 1, 0.001); tone(t, 0.62, 168 * p, 58, 1.1); tone(t, 0.34, 252 * p, 96, 0.42, 'triangle'); tone(t, 0.42, 92, 30, 1); hiss(t + 0.02, 0.45, 620, 110, 0.5, 0.01); tone(t + 0.17, 0.4, 132 * p, 56, 0.4); break;
       case 'toll': [[262, 0.5, 1.3], [524, 0.3, 1], [629, 0.2, 0.8], [786, 0.16, 0.7], [1056, 0.12, 0.5]].forEach(([f, v, long]) => tone(t, long!, f!, f! * 0.995, v!)); tone(t, 0.36, 100, 34, 0.9); hiss(t, 0.3, 500, 2200, 0.3, 0.05); break;
       // In a Flit: the same air, lighter and quicker. It hits nobody, so it has no edge.

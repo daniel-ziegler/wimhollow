@@ -180,6 +180,8 @@ export type Happening =
   /** The Moonwood Harp, see view/features/harp.ts: a note bounces on, somebody goes on to another song, or plays it for everyone. n: which one of the melody. */
   | { t: 'hop' | 'song' | 'chorus'; by: number; x: number; z: number; song: number; /** Of a note: which stroke of the combo sent it out. */ n: number; /** How often this note has bounced. */ hop?: number }
   /** Someone comes down with a Kettle Drum, see view/features/energy.ts. */
+  /** Somebody's shadow has drawn itself all up and cuts through its target, see view/features/shadow-pool.ts. much: from 0 to 1. */
+  | { t: 'reaps'; by: number; x: number; z: number; much: number }
   | { t: 'drum'; by: number; x: number; z: number; reach: number }
   /** A turn of the Silver Greatsword's spin begins, and after the last one it comes to rest. n: which of them, from 0, and of: how many there are. */
   | { t: 'turn'; by: number; x: number; z: number; dir: number; n: number; of: number }

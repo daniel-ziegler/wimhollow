@@ -35,7 +35,7 @@ const { bite, leap } = WOOL, wool = <T extends object>(of: T, at: Numbers<T> & (
 const of = (kind: ImpKind, part: string) => <T extends object>(from: T, at: Numbers<T> & (string | number), id: string, name: string, min: number, max: number, step: number, parts = 1) => slider(kind, part, from, at, name, min, max, step, parts, id);
 const peak = of('moletain', 'Grumpeak'), blare = of('oompaw', 'Blarebell'), glue = of('hive', 'Grumblehive'), imp = of('imp', 'Thistle imp'), stack = of('totter', 'Totterstack'), top = of('whirl', 'Whirligill'), stilts = of('bellstilt', 'Bellstilt');
 const snare = of('netter', 'Snare imp'), sap = of('mender', 'Healer imp');
-const storm = (at: Exclude<keyof typeof STORM, 'keeps' | 'tired'>, name: string, min: number, max: number, step: number) => slider('bellwether', 'Tollstorm', STORM, at, name, min, max, step);
+const storm = (at: keyof typeof STORM, name: string, min: number, max: number, step: number) => slider('bellwether', 'Tollstorm', STORM, at, name, min, max, step);
 /** What each step has more of than a Grunt. */
 const CLIMB: readonly (readonly [MoreId, ImpKind, part: string, name: string, most: number])[] = [
   ['imp', 'imp', 'Thistle imp', 'more slashes in a row', 4], ['cub', 'cub', 'Thistle cub', 'more slashes in a row', 4], ['thistlurk', 'thistlurk', 'Thistlurk', 'more whirls in a row, if it misses', 5], ['whirl', 'whirl', 'Whirligill', 'more runs before it is dizzy', 4],
