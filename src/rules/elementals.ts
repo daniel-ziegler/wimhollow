@@ -25,6 +25,8 @@ export interface Hold {
   bares?: { part: number };
   /** At the most there can be they go off, and every other element on that enemy gets a level stronger (element-verbs.ts). What is left on someone who falls goes on to the nearest within `far`. */
   gusts?: { blows: number; reach: number; apart: number; far: number };
+  /** At the most there can be they go off in a bolt that jumps on, does damage by all stacks on each enemy and carries the other elements along (element-verbs.ts). */
+  bolts?: { each: number; jumps: number; reach: number };
 }
 export interface Elemental { /** What people see. */ name: string; /** What its stacks are called. */ stack: string; /** The most stacks. */ most: number; /** Without another hit they are gone after this long. */ lasts: number; hold: Hold }
 

@@ -1,4 +1,4 @@
-// How a fire looks that a gust has made faster (rules/element-verbs.ts): larger, and nearly white. On trial in the lab.
+// How a fire looks that gusts have made faster (rules/element-verbs.ts): nearly white, and larger with each of them. On trial in the lab.
 import { LOOK, type Paint } from './look';
 
 /** From the edge in, then the light around it, and what its symbol is filled with and lit by. */
@@ -9,7 +9,7 @@ const HOT: readonly Hot[] = [
 /** Which color a level has: 0 is the fire that everyone knows. */
 export const hueOf = (level: number): number => Math.min(HOT.length, Math.max(0, level - 1));
 /** How much larger its flames are. */
-export const largerAt = (level: number): number => (level > 1 ? 1.45 : 1);
+export const largerAt = (level: number): number => 1 + 0.35 * Math.min(4, level - 1);
 export const paintOf = (hue: number): Paint => { const hot = HOT[hue - 1], own = LOOK.fire; return hot ? { ...own, deep: hot.deep, middle: hot.middle, bright: hot.bright, core: hot.core, glow: hot.glow } : own; };
 /** The three colors that it has on a body, from dark to light. */
 export const tonesOf = (hue: number): readonly [string, string, string] | null => { const hot = HOT[hue - 1]; return hot ? [hot.deep, hot.middle, hot.bright] : null; };
