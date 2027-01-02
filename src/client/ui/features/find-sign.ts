@@ -1,6 +1,7 @@
 // A sign at the edge of the screen that points to what your Treasure map marks nearby. When it is new it comes large, in its own light, and nudges that way three times. Then it stays, smaller and still. Which finds: client/find-leads.ts.
 import { findLeads, LEAD_TONES, leadId, toldFor } from '../../find-leads';
 import type { Find } from '../../finds-near';
+import { isFree, LOOKS, TURNS } from '../free-edge';
 import { FRIENDS_AT } from './map';
 import { drawIcon } from './map-icons';
 import { type StartScreen } from './screen';
@@ -12,12 +13,7 @@ const INSIDE = 46, AGAIN = 30;
 const AFTER = 350, NEW = 1500;
 /** How long one takes to go, in milliseconds (find-sign.css). */
 const GOES = 300;
-/** How far along the edge it may move, in steps to both sides, and how often it looks whether that is needed, in milliseconds. */
-const TURNS = [0, 0.18, -0.18, 0.36, -0.36, 0.54, -0.54, 0.72, -0.72, 0.9, -0.9], LOOKS = 300;
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
-type Point = { x: number; y: number };
-/** Whether only the world is there, and no button, map or list. */
-const isFree = ({ x, y }: Point) => [[0, 0], [-27, -24], [27, -24], [-27, 26], [27, 26]].every(([dx, dy]) => { const there = document.elementFromPoint(x + dx!, y + dy!); return !there || there.id === 'hud' || !there.closest('#hud, #side'); });
 interface Sign { box: HTMLElement; tip: SVGElement; out: boolean; gone: number | null; /** How far it has moved along the edge, to where nothing of the interface lies, and where it is on its way to. */ turn: number; to: number; looked: number }
 
 export const findSign: StartScreen = app => {

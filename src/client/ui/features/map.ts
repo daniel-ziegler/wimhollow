@@ -43,6 +43,7 @@ import './map.css';
 import { sizeOf } from '../size';
 import { Pane } from '../pane';
 import { MORE_TIPS, Tip } from '../tip';
+import { isFree, LOOKS, TURNS } from '../free-edge';
 import { side, type StartScreen } from './screen';
 
 /** An arrow points to a friend who is up to this many tiles away. It goes once they are `more` further, so that it doesn't flicker. */
@@ -156,6 +157,8 @@ export const map: StartScreen = app => {
     if (percent.data !== now) percent.data = now;
     if (!explored.isConnected) share.replaceChildren('Explored ', explored);
   }
+  /** How far each arrow has moved along the edge, out from under a list or button, and where it is on its way to. */
+  const moved = new Map<number, { turn: number; to: number; looked: number }>();
   const arrows = new Map<number, HTMLElement>(), calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   /** The squares of land on the map. */
@@ -574,7 +577,7 @@ export const map: StartScreen = app => {
       let arrow = arrows.get(person.id);
       const near = far < CLOSE.far + (arrow && !arrow.hidden ? CLOSE.more : 0), to = near ? app.onScreen({ x: person.shown.x, y: 0.6, z: person.shown.z }) : null;
       // Not in a fight: everyone is close then, and on a phone their names lay over it.
-      if (!to || fights || (to.x > 0 && to.x < innerWidth && to.y > 0 && to.y < innerHeight)) { if (arrow) arrow.hidden = true; continue; }
+      if (!to || fights || (to.x > 0 && to.x < innerWidth && to.y > 0 && to.y < innerHeight)) { if (arrow) arrow.hidden = true; moved.delete(person.id); continue; }
       if (!arrow) {
         arrow = document.createElement('div');
         arrow.innerHTML = '<svg viewBox="-13 -13 26 26"><path d="M0 -10.5 8.5 8 0 4.2 -8.5 8Z"/></svg><b></b>';
@@ -585,17 +588,23 @@ export const map: StartScreen = app => {
       }
       from ??= app.onScreen({ x: me.shown.x, y: 0.6, z: me.shown.z });
       // Around an oval, which keeps clear of what lies in the corners, and of the bar.
-      const x = to.x - from.x, y = to.y - from.y, middle = { x: innerWidth / 2, y: (innerHeight - 60) / 2 }, wide = middle.x - 52, high = middle.y - 58, share = 1 / Math.hypot(x / wide, y / high);
-      const at = { x: middle.x + x * share, y: middle.y + y * share }, other = placed.find(o => Math.abs(o.x - at.x) < 58 && Math.abs(o.y - at.y) < 40);
+      const x = to.x - from.x, y = to.y - from.y, middle = { x: innerWidth / 2, y: (innerHeight - 60) / 2 }, wide = middle.x - 52, high = middle.y - 58, place = (turn: number) => { const a = Math.atan2(y / high, x / wide) + turn; return { x: middle.x + Math.cos(a) * wide, y: middle.y + Math.sin(a) * high }; };
+      const now = performance.now(), fresh = !moved.has(person.id), way = moved.get(person.id) ?? { turn: 0, to: 0, looked: -Infinity }; moved.set(person.id, way);
+      if (now - way.looked > LOOKS) {
+        way.looked = now; if (!isFree(place(way.to)) || (way.to && isFree(place(0)))) way.to = TURNS.find(turn => isFree(place(turn))) ?? 0;
+        if (fresh) way.turn = way.to;
+      }
+      way.turn += (way.to - way.turn) * 0.12;
+      const at = place(way.turn), other = placed.find(o => Math.abs(o.x - at.x) < 58 && Math.abs(o.y - at.y) < 40);
       if (other) { other.more++; arrow.hidden = true; continue; }
       placed.push({ ...at, name: arrow.querySelector('b')!, says: person.name, more: 0 });
       arrow.hidden = false;
       arrow.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -50%)`;
-      (arrow.firstChild as SVGElement).style.transform = `rotate(${Math.atan2(x, -y).toFixed(3)}rad)`;
+      (arrow.firstChild as SVGElement).style.transform = `rotate(${Math.atan2(to.x - at.x, at.y - to.y).toFixed(3)}rad)`;
     }
     FRIENDS_AT.push(...placed);
     for (const { name, says, more } of placed) { const text = more ? `${says} +${more}` : says; if (name.textContent !== text) name.textContent = text; }
-    for (const [id, arrow] of arrows) if (!game.people.has(id)) { arrow.remove(); arrows.delete(id); }
+    for (const [id, arrow] of arrows) if (!game.people.has(id)) { arrow.remove(); arrows.delete(id); moved.delete(id); }
   }
 
   return {
