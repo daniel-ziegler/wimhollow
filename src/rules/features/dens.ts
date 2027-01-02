@@ -509,7 +509,7 @@ export class Dens {
     // Whoever comes later begins as peacefully, wherever they are.
     const learners = people.filter(p => isOnOwn(this.adventure, p)), needy = learners.filter(p => needsImps(this.adventure, p));
     const calm = isIntro(this.adventure), waits = calm && !hasReached(this.adventure, 'imps'), glade = this.adventure.land.map.mantis;
-    const night = nightNow(this.adventure), ending = isEnding(this.adventure);
+    const night = nightNow(this.adventure), ending = isEnding(this.adventure), many = peopleIn(this.adventure);
     for (const den of this.all) {
       // Nearly every home is empty and far from everyone, and nothing below would happen there.
       if (!living.has(den) && !people.some(p => far(p, den) <= DENS.wakes)) continue;
@@ -526,7 +526,7 @@ export class Dens {
       if (ending) { for (const imp of extra) imp.leaves ??= now + this.adventure.random() * NIGHT.goes.over; }
       else if (night !== null && !den.rare && !extra.length && !(calm && (den === this.first || den.start))) this.fill(den, night, people);
       // Somebody came into the world or left it: as long as nobody could see it and nobody fights there, all of them make room for as many as are right now.
-      const other = this.fits(den) && den.people !== undefined && den.people !== peopleIn(this.adventure) && !den.short && near >= DENS.unseen && here.every(imp => imp.target === null);
+      const other = this.fits(den) && den.people !== undefined && den.people !== many && !den.short && near >= DENS.unseen && here.every(imp => imp.target === null);
       if (here.length > extra.length && !other) {
         // Those who were left of a camp make room for all of them, unless somebody could see it or is in a fight with them.
         if (!den.short || now < den.due || !this.isCamp(den) || near < DENS.unseen || here.some(imp => imp.target !== null)) continue;
@@ -539,7 +539,7 @@ export class Dens {
       if (now < (den.again ?? 0)) continue;
       const fresh = now >= den.due;
       if (fresh && den.short && near < DENS.unseen && this.isCamp(den)) continue;
-      if (fresh) { den.people = peopleIn(this.adventure); den.left = this.size(den); } else if (!den.left) continue;
+      if (fresh) { den.people = many; den.left = this.size(den); } else if (!den.left) continue;
       // Never by `due`: those who are left of a camp would come back as the whole camp a moment later.
       if (!this.settle(den, fresh)) den.again = now + 10_000;
     }
