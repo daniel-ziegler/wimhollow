@@ -9,3 +9,10 @@
 :where(:root:not(.by-touch) input:hover) { outline: none; }
 /* What Wim says goes away when it is clicked. */
 :where(:root:not(.by-touch)) .wim-says:hover { filter: brightness(1.05); }
+/* The tabs of a window have a seam above them already, and Tobias didn't like a second one: they only get lighter and grow a little, out of the window's edge. */
+:is(#bag, #bench) .tabs button { transform-origin: bottom; transition: filter .12s, scale .12s ease-out; }
+:root:not(.by-touch) :is(#bag, #bench) .tabs button:hover:not(:focus-visible) { outline: none; }
+:root:not(.by-touch) :is(#bag, #bench) .tabs button:hover { filter: brightness(1.1); scale: 1.04; }
+:root:not(.by-touch) :is(#bag, #bench) .tabs button:active { filter: brightness(.95); scale: 1; }
+/* The open one is of one piece with its page, so it keeps its color. */
+:root:not(.by-touch) :is(#bag, #bench) .tabs [aria-selected="true"]:is(:hover, :active) { filter: none; }
