@@ -169,10 +169,10 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
         else if (shore < -0.7 && !t.flows && t.rocky > 0.5 && roll < 0.36) { kind = roll < 0.12 ? 'lily' : 'pad'; if (layer > 3) continue; }
         else continue;
       } else if (layer < LEADING) {
-        const own = wild.plain ? null : shore > 0.35 ? floraAt(wild, t.x + dx, t.z + dz, roll, shore) : undefined;
+        const own = wild.plain ? null : (wild as any).flora ? (wild as any).flora(t.x + dx, t.z + dz, roll, layer) : shore > 0.35 ? floraAt(wild, t.x + dx, t.z + dz, roll, shore) : undefined;
         const drift = own === undefined && shore > 0.6 ? driftAt(t.x + dx, t.z + dz, t.woods, t.path, t.hollow) : null;
         if (wild.plain) { if (roll > 0.985) kind = 'daisy'; }
-        else if (own !== undefined) { if (own && t.path > 1.2) [kind, color] = own; }
+        else if (own !== undefined) { if (own && (t.path > 1.2 || (wild as any).flora)) [kind, color] = own; }
         else if (t.hollow) { if (drift && shore > 1.2) { if (roll < drift[2]) [kind, color] = drift; } else if (roll > 0.994) kind = 'dusktuft'; }
         else if (drift) { if (roll < drift[2]) [kind, color] = drift; }
         else if ((t.woods > 0.3 || t.shore < 2.4) && t.ferny > 0.46 && noise(t.x * 0.8, t.z * 0.8, 32) > 0.42 && roll < 0.24) { kind = t.which > 0.42 ? 'fern' : 'broad'; }

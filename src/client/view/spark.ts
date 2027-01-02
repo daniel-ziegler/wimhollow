@@ -19,6 +19,7 @@ void main() { float d = 9., gone = 0., away = .3;
     if (i == 0) { d = e; gone = B.w; away = L.z; continue; }
     float k = .025 + 1.1*min(B.z, .065), m = clamp(.5 + .5*(d - e)/k, 0., 1.); gone = mix(gone, max(B.w, gone*smoothstep(.004, -.004, d)), m); away = mix(away, L.z, m); d = mix(d, e, m) - k*m*(1. - m)*smoothstep(.3, .8, B.w); }
   d -= .009*climb(vAt*vec2(7., 5.) + 1.7, 6., 31.);
+  if (d > .2) discard;
   show(d, away, climb(vAt*vec2(13., 7.), 5., 51.), gone); }`;
 
 /** A piece on its way out. dir: which way. back: it flows back in. at and v: where it is on the screen and how fast, once it is free. */

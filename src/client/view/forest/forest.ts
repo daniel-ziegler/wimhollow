@@ -504,7 +504,7 @@ export class ForestView implements LandView {
           for (const s of dark) { const dx = x - s.x, dz = z - s.z; least = Math.min(least, (Math.sqrt(dx * dx + dz * dz) + ragged - s.r) / 0.5 + 0.5); }
           return Math.max(0, least) * 255;
         };
-        const at = ((z0 + j) * wide + x0 + i) * 4, sun = sunUnder(this.wild, x, z);
+        const at = ((z0 + j) * wide + x0 + i) * 4, sun = sunUnder(this.wild, x, z) * ((this.wild as any).sunny?.(x, z, 0) ?? 1);
         this.dots[at] = light(near) * sun; this.late[at / 4] = light(later) * sun;
         this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - (this.wild.earthen ?? this.wild.path)(x, z))) * 255; // a half is one tile out
         const bare = bareness(x, z);

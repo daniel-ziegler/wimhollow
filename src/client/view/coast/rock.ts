@@ -66,9 +66,9 @@ function uneven(s: number, apart: number, seed: number) {
   return chance(k, 2, seed) + (chance(k + 1, 2, seed) - chance(k, 2, seed)) * (s - a) / (b - a);
 }
 const TURF_ROWS = 5, DOWN_STEP = 0.125;
-interface Face { readonly out: number; readonly lean: number; readonly seed: number; /** Whether nobody sees its front, only its rim. */ readonly behind?: boolean; /** For each column, how far it comes out, from 0 for back under the rim to 1. */ readonly full?: readonly number[] }
+interface Face { readonly out: number; readonly lean: number; readonly seed: number; /** Whether nobody sees its front, only its rim. */ readonly behind?: boolean; /** For each column, how far it comes out, from 0 for back under the rim to 1. */ readonly full?: readonly number[]; /** How far its grass goes on inside the rim. */ readonly inside?: number }
 /** A rock face below a rim, with buttresses, clefts and ledges of very different sizes. Its first and last column only shape the ones beside them. */
-export function* face(rims: readonly Rim[], level: Level, into: Shapes, { out, lean, seed, behind, full }: Face) {
+export function* face(rims: readonly Rim[], level: Level, into: Shapes, { out, lean, seed, behind, full, inside = 0.4 }: Face) {
   const steps = rims.map(({ x, z }) => (behind ? 4 : Math.ceil((0.5 - level(x, z)) / DOWN_STEP))), rows = TURF_ROWS + Math.max(...steps) + 1, at: number[] = [], look: number[] = [], index: number[] = [];
   for (let c = 0; c < rims.length; c++) {
     if (c % 12 === 11) yield;
@@ -89,7 +89,7 @@ export function* face(rims: readonly Rim[], level: Level, into: Shapes, { out, l
     const [rim] = surface(high), last = steps[c]!;
     for (let i = 0; i < rows; i++) {
       let y: number, far: number, tone = 0.5, cleft = 0;
-      if (i < TURF_ROWS) { const w = 1 - i / TURF_ROWS; far = rim - 0.05 - w * (rim + 0.4); y = 0.012 + (high - 0.03) * (1 - w) ** 2; }
+      if (i < TURF_ROWS) { const w = 1 - i / TURF_ROWS; far = rim - 0.05 - w * (rim + inside); y = 0.012 + (high - 0.03) * (1 - w) ** 2; }
       else { y = high - Math.min(1, (i - TURF_ROWS) / last) * (behind ? 0.6 : high - foot); [far, tone, cleft] = surface(y); }
       at.push(x + nx * far, y, z + nz * far); look.push(tone, KIND.turf, cleft);
     }

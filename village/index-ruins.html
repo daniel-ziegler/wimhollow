@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Spirit City in Ruins</title>
+<meta name="claude:search" content="A small world to walk through: the mossy ruins of a city of domed stone houses, hundreds of years after its machines were taken out, with round holes in the roofs, empty channels in the streets and two fallen islands. Walk with the keys, the mouse or a finger, and switch between day and night, when fireflies come out.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<style>
+  :root { color-scheme: light; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1f4a45; font: 600 16px/1.4 "Nunito", "Avenir Next", "Trebuchet MS", system-ui, sans-serif; color: #4d3b30; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  #time { position: fixed; top: 16px; right: 16px; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 18px 6px 12px; border: 2px solid #b89a7c; border-radius: 24px; background: #f0e3cd; color: inherit; font: inherit; cursor: pointer; box-shadow: 0 2px 0 #a78a6e; }
+  #time:hover { background: #f8eedb; } #time:active { transform: translateY(2px); box-shadow: none; } #time:focus-visible { outline: 3px solid #3f9c98; outline-offset: 2px; }
+  #time svg { width: 26px; height: 26px; }
+  #how { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 9px 18px; border-radius: 18px; background: #f0e3cdee; text-align: center; font-size: 15px; transition: opacity .8s; pointer-events: none; }
+  #wait { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; background: #1f4a45; color: #f0e3cd; text-align: center; transition: opacity .7s; }
+  #wait svg { width: 84px; height: 84px; } #wait p { margin: 0; font-size: 19px; }
+  .gone { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="The ruins of the city"></canvas>
+<div id="labels" hidden></div>
+<button id="time" type="button" hidden></button>
+<div id="how" class="gone"></div>
+<div id="wait" role="status"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M4 -9.5A10 10 0 1 0 9.5 5A8 8 0 1 1 4 -9.5Z" fill="#ffd873"/></svg><p id="says">Building the ruins…</p></div>
+<script type="module" src="./ruins-play.ts"></script>
+</body>
+</html>

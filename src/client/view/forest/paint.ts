@@ -82,6 +82,13 @@ vec3 softly(vec3 c, float leafy) { float much = max(leafy, petals);
 const UNMARKED = { ...marks(TREE), stencilRef: 0 };
 
 /** place says where the Mushroom Hollow is, and where the path of stones runs, each from 0 to 1, and how far the dirt paths are. It covers the same ground as the map. */
+const LAND = () => { const e = (globalThis as any).__earth; return e ? /* glsl */`uniform sampler2D uLand;
+/** The earth of the ruins: how high it is, whether a stone lies there, and which shade its grass has. */
+vec3 earthAt(vec2 p) { p -= ${e.mid.toFixed(1)}; vec2 a = (vec2(p.x*${e.rx} + p.y*(${e.rz}), p.x*${e.dx} + p.y*(${e.dz})) - vec2(${e.from}))/${e.step}; ivec2 i = clamp(ivec2(floor(a)), ivec2(0), textureSize(uLand, 0) - 2); vec2 f = clamp(a - vec2(i), 0., 1.);
+  vec2 m = mix(mix(texelFetch(uLand, i, 0).rb, texelFetch(uLand, i + ivec2(1, 0), 0).rb, f.x), mix(texelFetch(uLand, i + ivec2(0, 1), 0).rb, texelFetch(uLand, i + 1, 0).rb, f.x), f.y); return vec3(m.x, texelFetch(uLand, i + ivec2(step(.5, f)), 0).g, m.y); }
+vec3 ownTurf(vec2 p) { float t = earthAt(p).z; return uGrass[t > .66 ? 1 : t > .4 ? 0 : t > .31 ? 2 : 3]; }
+#define turf(p, s) ownTurf(p)
+` : ''; };
 export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread, mapBox: THREE.Vector4, tints: THREE.Texture, axes: { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }, /** The only drawings of plants that this land needs. */ only?: ReadonlySet<Stamp>) {
   const kinds = PLANTS.map(k => STYLE.plants[k]), w = STYLE.water, h = STYLE.hollow;
   const u = {
@@ -239,6 +246,9 @@ ${SAND}
 #ifdef HILL
 ${HIGH_GLSL}${SLOPE}
 #endif
+#ifdef EARTH
+      const int REED = ${PLANTS.indexOf('reed')};
+${LAND()}#endif
       out vec2 vUv, vGround; out vec3 vFoot; flat out vec2 vFootCell; flat out vec3 vLeaf, vPetal, vLight; flat out float vSun, vTuft, vShine, vMist, vTip; out vec2 vCard;
       /** 1 where a light makes the flowers around it shine. */
       float shining(vec3 p) { if (uDark <= 0.) return 0.; for (int i = 0; i < uLampCount; i++) { if (uLampColors[i].w > .5 && length(p.xz - uLamps[i].xz) < uLamps[i].w*.65) return uDark*uDark; } return 0.; }
@@ -247,6 +257,9 @@ ${HIGH_GLSL}${SLOPE}
         bool lying = k >= ${FIRST_LYING}; float up = position.y + .5; vec2 size = uSize[k]*(k == SHORE ? ${STONE.least} + ${STONE.more}*r*r : .78 + .44*r); vTip = k > 0 ? 1. : r2 > .93 ? 1.14 : r2 < .06 ? .86 : 1.; vLeaf = k == 0 ? turf(at.xz, 0.) : uLeaf[k]*(r2 < .5 ? .84 : 1.12); vPetal = uPetal[k*3 + petal]; float base = 0.;
 #ifdef HILL
         base = high(at.xz); at.y = base; if (k == 0) vLeaf *= sloping(at.xz);
+#endif
+#ifdef EARTH
+        { vec3 e = earthAt(at.xz); base = e.x; at.y = base; if (e.y > .5 && k != REED) size = vec2(0.); }
 #endif
 #ifdef PLOT
         size *= k == 0 ? ${SHORT} : .5;
@@ -273,6 +286,8 @@ ${HIGH_GLSL}${SLOPE}
         // Close to a body they count as lying flat, so that tall ones don't hide a person's face or seem to go through an animal.
         float high = lying ? 0. : clear*up*size.y*dot(normalize(vec3(0., 1., 0.) + uUp*.35), uUp)/uUp.y;
         vec4 root = projectionMatrix*viewMatrix*vec4(at + vec3(0., high, 0.), 1.); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); gl_Position.z = root.z; if (lying) gl_Position.z = (projectionMatrix*viewMatrix*vec4(w + vec3(0., .02 + .02*r, 0.), 1.)).z; }`, /* glsl */`
+#ifdef EARTH
+${LAND()}#endif
       in vec2 vUv, vCard, vGround; in vec3 vFoot; flat in vec2 vFootCell; uniform vec3 uGround[9]; flat in vec3 vLeaf, vPetal, vLight; flat in float vSun, vTuft, vShine, vMist, vTip; uniform sampler2D uShore;
       vec4 shoreStone(vec2 uv) { vec4 t = texture(uShore, uv); return vec4(t.rgb/max(t.a, .01), step(.5, t.a)); }
       void main() {
@@ -353,7 +368,7 @@ ${HIGH_GLSL}${SLOPE}
 
   return {
     values: u,
-    ground: ground({}), plants: plants(),
+    ground: ground({}), plants: (globalThis as any).__earth ? Object.assign(plants({ defines: { EARTH: '' } }), { uniforms: { ...u, uLand: { value: (globalThis as any).__earth.map } } }) : plants(),
     /** For the bank at the waterfall. Nothing else has to work out heights. */
     bank: ground({ defines: HILL }), bankPlants: plants({ defines: HILL }),
     /** For the running water of the brook, see river.ts. */

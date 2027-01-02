@@ -69,7 +69,7 @@ const usual = (shape: THREE.BufferGeometry): Paint => { shape.computeBoundingBox
 const leafy = (long: number, wide: number) => { const g = blade(long, wide, new THREE.SphereGeometry(1, 8, 5)), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.abs(p.getX(i)) * 0.35); return g; };
 
 /** Collects the parts of one shape. Bright parts shine in the shade too. */
-class Sculpt {
+export class Sculpt {
   private readonly solid: THREE.BufferGeometry[] = [];
   private readonly bright: THREE.BufferGeometry[] = [];
   private readonly nightly: THREE.BufferGeometry[] = [];

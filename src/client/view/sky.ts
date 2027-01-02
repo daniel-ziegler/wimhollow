@@ -23,7 +23,7 @@ interface Light {
 const DAY: Light = { sun: LIGHT.sun, shade: LIGHT.shade, tint: [1, 1, 1], top: [1, 1, 1], dark: 0, mist: 0, moon: 0, late: 0 };
 const DAWN: Light = { ...DAY, sun: [1.75, 1.22, 1.12], shade: [0.56, 0.62, 1.02], tint: [1.02, 0.82, 0.86], top: [1.75, 1.22, 0.92], dark: 0.3, mist: 1 };
 const DUSK: Light = { ...DAY, sun: [1.72, 1.12, 0.98], shade: [0.5, 0.56, 1], tint: [0.86, 0.5, 0.47], top: [2.1, 1.12, 0.55], dark: 0.62, late: 1 };
-const NIGHT: Light = { ...DAY, sun: [1.5, 1.6, 1.6], shade: [0.5, 0.7, 0.9], tint: [0.115, 0.175, 0.34], top: [0.9, 1.08, 1.3], dark: 1, moon: 1, late: 1 };
+const NIGHT: Light = (globalThis as any).__cave?.light ?? { ...DAY, sun: [1.5, 1.6, 1.6], shade: [0.5, 0.7, 0.9], tint: [0.115, 0.175, 0.34], top: [0.9, 1.08, 1.3], dark: 1, moon: 1, late: 1 };
 /** The forest's light, and the Mushroom Hollow's, which keeps its purple. */
 const FOREST: Record<Phase, Light> = { dawn: DAWN, day: DAY, dusk: DUSK, night: NIGHT };
 const HOLLOW: Record<Phase, Light> = {
@@ -39,7 +39,7 @@ const DEEPS: Light = { ...DAY, tint: [0.3, 0.31, 0.6], top: [1.15, 1.1, 1.1], da
 export interface Lamp { x: number; y: number; z: number; wide: number; color: Three; flower?: boolean }
 /** A light fades out over this many times its `wide`. */
 export const FADE = 1.3;
-export const MOST_LAMPS = 28, MOST_MOONS = 4;
+export const MOST_LAMPS: number = (globalThis as { __lamps?: number }).__lamps ?? 150, MOST_MOONS = 4;
 export const LAMPLIGHT = { gold: [1.45, 0.86, 0.38], person: [0.95, 0.62, 0.36], blue: [0.42, 0.85, 1.35], mint: [0.4, 1.25, 0.95], pink: [1.35, 0.5, 0.9], rose: [1.25, 0.55, 0.62], violet: [0.95, 0.5, 1.4], pale: [0.92, 0.88, 0.66] } as const satisfies Record<string, Three>;
 
 const EARLY = new THREE.Vector3(...LIGHT.from).normalize();
@@ -95,7 +95,7 @@ export function shine(now: number | null, hollow: number, deeps = 0) {
   SKY.uSun.value.set(...light.sun); SKY.uShade.value.set(...light.shade); SKY.uTint.value.set(...light.tint); SKY.uTop.value.set(...light.top);
   SKY.uDark.value = light.dark; SKY.uMist.value = light.mist; SKY.uMoon.value = light.moon; SKY.uLate.value = light.late;
   // Passes high overhead, so shadows shrink and grow again on the other side.
-  SKY.uToSun.value.lerpVectors(EARLY, LATE, light.late).normalize();
+  SKY.uToSun.value.lerpVectors(EARLY, LATE, light.late).normalize(); if ((globalThis as any).__cave) SKY.uToSun.value.set(...((globalThis as any).__cave.sun as [number, number, number])).normalize();
 }
 /** The lights to show, the most important first. */
 export function lightLamps(lamps: readonly Lamp[]) {
