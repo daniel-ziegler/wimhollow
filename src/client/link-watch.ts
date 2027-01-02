@@ -28,7 +28,7 @@ export class LinkWatch {
     this.came = []; this.back = []; this.shown = this.breaks = 0; this.puts = corrections;
     if (came.length < 20) return null;
     const late = new Map<number, number>(); let slow = 0;
-    // A world that falls behind never makes up for it, while news that only came late is followed by news in time. So each five seconds are measured against their own quickest step.
+    // A world that falls behind never makes up for it, while news that only came late is followed by news in time. So each hundred messages are measured against their own quickest step.
     let least: number | null = null;
     for (let i = 0; i < came.length; i += 100) {
       const some = came.slice(i, i + 100).filter(ms => !Number.isNaN(ms)), broke = some.length < Math.min(100, came.length - i);
