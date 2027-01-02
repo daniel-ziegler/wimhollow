@@ -2,7 +2,7 @@
 // A mix that doesn't work gives its ingredients back, and the book writes down that it was tried. The station grows in its place, see rules/station.ts, and then takes more kinds of dishes.
 import type { Adventure, Note } from '../adventure';
 import { chestsBy, stockOf, takeWith } from './storage';
-import { PLAYER_RADIUS, USE_REACH, USE_SLACK } from '../config';
+import { LEAVE_REACH, PLAYER_RADIUS, USE_SLACK } from '../config';
 import { isSaltCount, mostAt, oddsOf, SALT, TEACHES, type Skill } from '../cooks';
 import { cookOf, KNACK, levelAt, type KnackId } from '../professions';
 import { COOK_MS, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FLIP, inVersion, isDishId, isIngredient, isOnMenu, isPart, isPlain, isPlatter, isRareDish, mixKey, pairOf, plainPart, POT, VERSIONS, versionOf, type Book, type DishId, type PageFrom, type Part, type Plain, type Version } from '../dishes';
@@ -76,7 +76,7 @@ export function loseLadle(adventure: Adventure) { adventure.remember(LADLE_WON, 
 /** Whatever can lie on a fire. */
 export type Put = Part | SpiceId | typeof SALT.item;
 export const itemsOf = (parts: readonly Put[]): Items => { const items: Items = {}; for (const one of parts) items[one] = (items[one] ?? 0) + 1; return items; };
-const near = ({ land }: Adventure, fire: Thing, player: Player) => farFrom(fire, player) <= USE_REACH + USE_SLACK && land.reaches(player, fire);
+const near = ({ land }: Adventure, fire: Thing, player: Player) => farFrom(fire, player) <= LEAVE_REACH + USE_SLACK && land.reaches(player, fire);
 
 /** A page of a recipe from this place that nobody knows yet, at random. For bosses, chests and other finds. by: who found it. Returns what it was, or null if there is none left, or if none of those who found it on their way can cook yet. What a boss had is never lost like that. */
 export function findPage(adventure: Adventure, from: PageFrom, ...by: readonly Player[]): DishId | null {

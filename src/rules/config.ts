@@ -30,6 +30,8 @@ export const BUILD_REACH = 10;
 /** How close you must be to use something. The server allows a little more, because it hears of your steps late. */
 export const USE_REACH = 2;
 export const USE_SLACK = 0.8;
+/** People can walk while the window of a workbench, a chest or a cooking station is open. Farther away than this it closes by itself. Well beyond USE_REACH, so that it doesn't close with the first step. */
+export const LEAVE_REACH = 3.6;
 export const MAX_OBJECTS = 1500;
 
 /** A little above the 9 people expected, so a stuck connection never locks someone out. */
