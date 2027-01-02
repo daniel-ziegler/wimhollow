@@ -8,14 +8,14 @@ import type { Stamp } from './stamps';
 import type { PlantKind } from './style';
 
 /** No reeds grow by themselves: every one that people see can be picked, see gathering.ts. */
-export const PLANTS = ['grass', 'fern', 'broad', 'lupin', 'foxglove', 'daisy', 'wild', 'reed', 'poppy', 'iris', 'duskfern', 'dusktuft', 'spire', 'snowbell', 'lily', 'boulder', 'pad'] as const satisfies readonly PlantKind[];
+export const PLANTS = ['grass', 'fern', 'broad', 'lupin', 'foxglove', 'daisy', 'wild', 'reed', 'poppy', 'iris', 'duskfern', 'dusktuft', 'spire', 'snowbell', 'bracken', 'lily', 'boulder', 'pad'] as const satisfies readonly PlantKind[];
 /** Usual width and height of the whole drawing, in tiles. */
 export const SIZES: Record<PlantKind, [number, number]> = {
   grass: [0.75, 0.58], fern: [1.55, 1.2], broad: [1.25, 1.05], lupin: [1.05, 1.15], foxglove: [1, 1.3], daisy: [0.8, 0.74], wild: [0.9, 0.8], reed: [0.95, 1.4],
-  poppy: [0.8, 0.8], iris: [0.85, 0.95], duskfern: [1.5, 1.1], dusktuft: [1.1, 0.85], spire: [0.95, 1.05], snowbell: [0.8, 0.75], lily: [0.42, 0.42], boulder: [0.6, 0.55], pad: [0.55, 0.55],
+  poppy: [0.8, 0.8], iris: [0.85, 0.95], duskfern: [1.5, 1.1], dusktuft: [1.1, 0.85], spire: [0.95, 1.05], snowbell: [0.8, 0.75], lily: [0.42, 0.42], boulder: [0.6, 0.55], pad: [0.55, 0.55], bracken: [1.5, 1.15],
 };
 /** How wide the grass or soil around each plant's foot is, in tiles. What isn't here needs none. */
-export const FEET: Partial<Record<PlantKind, number>> = { fern: 0.5, broad: 0.5, lupin: 0.92, foxglove: 0.85, daisy: 0.52, wild: 0.52, reed: 0.62, poppy: 0.42, iris: 0.48, duskfern: 0.5, dusktuft: 0.5, spire: 0.84, snowbell: 0.48 };
+export const FEET: Partial<Record<PlantKind, number>> = { fern: 0.5, bracken: 0.5, broad: 0.5, lupin: 0.92, foxglove: 0.85, daisy: 0.52, wild: 0.52, reed: 0.62, poppy: 0.42, iris: 0.48, duskfern: 0.5, dusktuft: 0.5, spire: 0.84, snowbell: 0.48 };
 export const FOOT_TALL = 0.4;
 export const MOST_PEOPLE = 6;
 /** The most people lying on the ground that plants make room for. */
