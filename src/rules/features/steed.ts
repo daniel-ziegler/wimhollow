@@ -53,16 +53,16 @@ function cornersOf(by: unknown) {
   return all;
 }
 /** Whether they can have ridden there, and no farther than `most`. */
-function came(land: Adventure['land'], from: { x: number; z: number }, by: unknown, to: { x: number; z: number }, most: number) {
+function came(land: Adventure['land'], from: { x: number; z: number }, by: unknown, to: { x: number; z: number }, most: number, whose: object) {
   const corners = cornersOf(by); if (!corners) return false;
   const all = [...corners, to]; let was = from, long = 0;
   for (const at of all) { long += far(was, at); was = at; }
   was = from;
-  return long <= most && all.every(at => { const goes = passable(land, at.x, at.z) && crosses(land, was, at); was = at; return goes; });
+  return long <= most && all.every(at => { const goes = passable(land, at.x, at.z, whose) && crosses(land, was, at, whose); was = at; return goes; });
 }
 
 /** On foot from here on. A bridge and the rim of a cliff are no places to put something, so `moveTo` would take them away from there. */
-const getOff = (adventure: Adventure, player: Player, x: number, z: number) => { rides.delete(player); if (stands(adventure.land, x, z)) adventure.carry(player, x, z, player.facing); else adventure.moveTo(player, x, z); };
+const getOff = (adventure: Adventure, player: Player, x: number, z: number) => { rides.delete(player); if (stands(adventure.land, x, z, player)) adventure.carry(player, x, z, player.facing); else adventure.moveTo(player, x, z); };
 
 /** Further than any blow pushes within a step: the way home or the door of a cave took them along. */
 const TAKEN = 1.5;
@@ -110,7 +110,7 @@ export const steed: Feature = {
     if (ride?.late && adventure.now < ride.late && far(ride, to) > most) return;
     // It comes up beside whoever stands right at a wall or a tree, but not behind that.
     // No jumping ahead, no place where it couldn't stand, and through no wall.
-    if (far(from, to) > most || !passable(land, to.x, to.z) || !(ride ? came(land, from, by, to, most) : land.reaches(from, to))) {
+    if (far(from, to) > most || !passable(land, to.x, to.z, player) || !(ride ? came(land, from, by, to, most, player) : land.reaches(from, to))) {
       // Their browser moved them by itself, so it has to hear where they are. Otherwise they would jump there only at their next step.
       if (ride) getOff(adventure, player, player.x, player.z); else adventure.carry(player, player.x, player.z, player.facing);
       adventure.news('steed', { back: true } satisfies SteedNews, player);

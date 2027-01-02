@@ -1052,6 +1052,7 @@ export class Fight {
     const { game } = this, { you } = game, out = sentOf(game), sent = out.get(you);
     if (!sent?.switches || this.isDown || this.away.has(you) || this.tooSoon(now)) return false;
     const to = whereIs(sent, now), { x, z, story = 0 } = game.position;
+    if (game.land.caveBetween({ x, z }, to)) return false;
     this.switchedAt = now;
     // Your steps until now, so that both sides agree on the spot that you leave.
     game.hurry(); first(to); game.jump({ ...to, story: sent.story ?? 0 });

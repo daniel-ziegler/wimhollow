@@ -18,11 +18,11 @@ export interface Sent { readonly item: ItemId; readonly from: Spot; readonly dir
 
 /** How far somebody could walk straight this way, up to `most`. */
 function walksTo(land: Ground, from: Spot & { story?: number }, dir: number, most: number): number {
-  const on = land.on(from.story); let long = 0;
-  while (long < most && on.canWalk(from.x + Math.sin(dir) * Math.min(most, long + 0.1), from.z + Math.cos(dir) * Math.min(most, long + 0.1))) long = Math.min(most, long + 0.1);
+  const on = land.on(from.story), goes = (to: number) => { const x = from.x + Math.sin(dir) * to, z = from.z + Math.cos(dir) * to; return on.canWalk(x, z) && !on.inCaveWall(x, z, from); }; let long = 0;
+  while (long < most && goes(Math.min(most, long + 0.1))) long = Math.min(most, long + 0.1);
   return long;
 }
-type Ground = Parameters<typeof throwsTo>[0] & { on(story?: number): { canWalk(x: number, z: number): boolean; passesTo(from: Spot, dir: number, most: number): number } };
+type Ground = Parameters<typeof throwsTo>[0] & { on(story?: number): { canWalk(x: number, z: number): boolean; inCaveWall(x: number, z: number, by?: object): boolean; passesTo(from: Spot, dir: number, most: number): number } };
 
 /** Its way from here to the spot that somebody points at, up to whatever solid stands in between. ahead: which way it goes if they stand on that spot. */
 export function sentTo(land: Ground, item: ItemId, own: Sending, from: Spot & { story?: number }, to: Spot, off: number, ahead: number, bigger = 1): Sent {
