@@ -275,8 +275,8 @@ export class Ally {
         if (friend && far(friend, want) > 6) want = ahead(friend, wayFrom(friend, want), 5.6);
         near = 1;
       } else {
-        // Behind it, each on their own side, but not through it.
-        const reach = target.radius * 0.7 + WEAPONS[weapon as keyof typeof WEAPONS].reach * 0.62, behind = target.facing + Math.PI + (this.nth % 2 ? 0.7 : -0.7), from = wayFrom(target, me);
+        // Behind it, each on their own side, but not through it. Beside the Pandragon, because its tail is behind it.
+        const reach = target.radius * 0.7 + WEAPONS[weapon as keyof typeof WEAPONS].reach * 0.62, behind = target.facing + (target.id === BOSS_IDS.snufferer ? (this.nth % 2 ? 1.57 : -1.57) : Math.PI + (this.nth % 2 ? 0.7 : -0.7)), from = wayFrom(target, me);
         want = ahead(target, target.target === me.id ? from : turned(from, behind, 0.9), Math.max(target.body + 0.1, reach));
       }
     }

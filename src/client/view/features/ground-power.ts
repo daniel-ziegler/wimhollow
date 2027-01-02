@@ -9,7 +9,8 @@ export type Power = 'radiance' | 'life';
 /** deep: the ground that it darkens first. warm: what fills it. line: the cracks or roots, and hot: how all of it is just before it hits. rim, ink: the edge, and the thin dark line around it. */
 const PAINTS: Readonly<Record<Power, Record<'deep' | 'warm' | 'line' | 'hot' | 'rim' | 'ink', number>>> = {
   radiance: { deep: 0x7a4316, warm: 0xf3a52f, line: 0xffd566, hot: 0xfff6cf, rim: 0xfff0a8, ink: 0xa85a12 },
-  life: { deep: 0x1f4a2b, warm: 0x58b83c, line: 0xa9ee5a, hot: 0xf2ffc9, rim: 0xe3ff9a, ink: 0x1d6b33 },
+  // The color of its roses, because green on grass hardly shows, and green on the ground helps people.
+  life: { deep: 0x5a1f3a, warm: 0xe0558f, line: 0xff9cc4, hot: 0xfff0f6, rim: 0xffc4dc, ink: 0x8f2456 },
 };
 const SHAPES = ['lane', 'wedge', 'round'] as const;
 const FRAGMENT = /* glsl */`varying vec2 vP, vW; uniform float uShare, uShow, uAge, uLong, uWide, uR, uArc, uHole, uN, uCount, uTurn; uniform vec3 uDeep, uWarm, uLine, uHot, uRim, uInk;
