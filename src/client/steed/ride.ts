@@ -3,6 +3,8 @@ import type { Game } from '../game';
 import { CLIMB_BRIDGE, fromMountain } from '../../rules/mountain';
 import { around, crosses, onBridge, passable, stands, STEED_FAST, treads } from '../../rules/steed';
 import { footingAt } from '../view/forest/soil';
+import { mountFrom } from '../../rules/professions';
+import { hasKnack } from '../skills';
 import { Follows } from './paths';
 
 const { PI, sin, cos, min, max, abs, exp, hypot, atan2 } = Math;
@@ -59,6 +61,8 @@ export const hearRiders = (game: Game, ids: readonly number[]) => { riders.set(g
 const taken = new WeakMap<Game, Map<number, { gone: number; lift: number; leaves: boolean }>>();
 export const takenIn = (game: Game) => { let all = taken.get(game); if (!all) taken.set(game, all = new Map()); return all; };
 export const isRidden = (game: Game, who: number) => (who === game.you ? steed.rides : ridersIn(game).has(who));
+/** Friends may have picked what makes theirs faster, and theirs is shown as fast as it goes. */
+const FASTEST = mountFrom(() => true);
 export class Steed {
   x = 0; z = 0; facing = 0.9; speed = 0; turns = 0; ground = 0; placed = false;
   mode: Mode = 'free'; /** Seconds in this mode. */ t = 0;
@@ -98,7 +102,7 @@ export class Steed {
     // Right beside a wall or a tree there is no room for it, so it comes up a step away.
     find: if (!treads(land, x, z)) for (let far = 0.2; far < 2; far += 0.2) for (let i = 0; i < 16; i++) { const p = { x: x + sin(i * PI / 8) * far, z: z + cos(i * PI / 8) * far }; if (treads(land, p.x, p.z) && land.reaches({ x, z }, p)) { at = p; break find; } }
     this.x = at.x; this.z = at.z; this.from = { x: x - at.x, y: 0, z: z - at.z, facing }; this.facing = walks ? atan2(this.walks.x, this.walks.z) : facing; this.ground = footingAt(land.map, at.x, at.z);
-    this.speed = walks ? min(pace * 1.1, RIDE.fast) : 0; this.moves = walks ? 1 : 0; this.gallop = ease((this.speed - 2.4) / 3); this.turns = this.backs = this.up = this.high = 0; this.jump = null; this.lift.x = this.lift.v = this.tilt.x = this.tilt.v = this.dip.x = this.dip.v = 0;
+    this.speed = walks ? min(pace * 1.1, RIDE.fast * mountFrom(hasKnack)) : 0; this.moves = walks ? 1 : 0; this.gallop = ease((this.speed - 2.4) / 3); this.turns = this.backs = this.up = this.high = 0; this.jump = null; this.lift.x = this.lift.v = this.tilt.x = this.tilt.v = this.dip.x = this.dip.v = 0;
     this.here = 0; this.pop.x = 0.2; this.pop.v = 0; this.calls++; this.mode = 'up'; this.t = 0; this.leaving = false;
   }
   /** Someone is on it, or about to be, or on the way down. */
@@ -140,7 +144,7 @@ export class Steed {
     if (much && abs(off) < 0.75 && this.looksOver(land)) { this.leap(dt); this.finish(game, dt); return; }
     // It leans into its turns, tighter when it is slow, and slows down for a sharp one.
     const most = mix(5.4, 3.3, quick); this.turns += (clamp(off * 6, -most, most) * (0.4 + 0.6 * clamp(this.speed / 1.5)) - this.turns) * (1 - exp(-dt * 9)); this.facing = wrap(this.facing + this.turns * dt);
-    const goal = much * RIDE.fast * (0.35 + 0.65 * clamp(cos(off * 0.8))), gap = goal - this.speed;
+    const goal = much * RIDE.fast * mountFrom(hasKnack) * (0.35 + 0.65 * clamp(cos(off * 0.8))), gap = goal - this.speed;
     if (this.speed >= 0) this.speed = max(0, this.speed + clamp(gap * (this.waits ? 12 : 3.2), this.waits ? -RIDE.stops : -RIDE.slows, RIDE.gains) * dt);
     if (this.speed > 0.01) {
       // Around whatever is in the way: the first direction that is free.
@@ -159,7 +163,7 @@ export class Steed {
     this.here = clamp(this.here + (on ? dt / RIDE.rises * 1.15 : -dt / RIDE.fades)); this.pop.go(1, dt);
     if (!this.here) return;
     if (on) {
-      const dx = at.x - this.x, dz = at.z - this.z, far = hypot(dx, dz), pace = far > 3 ? 0 : min(RIDE.fast, far / max(dt, 0.004)); this.x = at.x; this.z = at.z;
+      const dx = at.x - this.x, dz = at.z - this.z, far = hypot(dx, dz), pace = far > 3 ? 0 : min(RIDE.fast * FASTEST, far / max(dt, 0.004)); this.x = at.x; this.z = at.z;
       if (far > 5) { this.jump = null; this.high = 0; this.facing = at.facing; this.ground = footingAt(game.land.map, at.x, at.z); this.speed = 0; this.calls++; }
       this.speed += (pace - this.speed) * (1 - exp(-dt * 7));
       // News of where they face comes only a few times a second, so at a run it looks where it goes.

@@ -1,20 +1,23 @@
 // Whoever gets off the Spirit Mount is where they see themselves: the browser moves it, and the rules have to follow everywhere, also on the mountain, whose places are below 0.
 import { expect, it, vi } from 'vitest';
 import { Game } from '../src/client/game';
+import { learned, picked } from '../src/client/skills';
 import { hearSteed, Steed } from '../src/client/steed/ride';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
+import { keepPicked, setLearned } from '../src/rules/features/skills';
 import { giveSteed } from '../src/rules/features/steed';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
-import { stands, treads } from '../src/rules/steed';
+import { stands, STEED_FAST, treads } from '../src/rules/steed';
+import { FROM } from '../src/rules/professions';
 import { World } from '../src/rules/world';
 
 const map = LANDS[WORLDS.divided]();
 
 it.each([
-  ['the Hot Springs on the mountain', 117, -214.6], ['the Giant Trees', 118, 514], ['a ruin with a pond', 132, 210], ['a farm full of planters', 118, 514, true],
-] as [string, number, number, boolean?][])('riding and getting off at %s leaves you there', (_, x, z, farm) => {
+  ['the Hot Springs on the mountain', 117, -214.6], ['the Giant Trees', 118, 514], ['a ruin with a pond', 132, 210], ['a farm full of planters', 118, 514, true], ['the Giant Trees with Light feet', 118, 514, false, true],
+] as [string, number, number, boolean?, boolean?][])('riding and getting off at %s leaves you there', (_, x, z, farm, light) => {
   let now = 1e6; const clock = vi.spyOn(performance, 'now').mockImplementation(() => now), skip = () => {};
   const world = new World(map), you = world.join('Ada', 0, { x, z, facing: 0 }), steed = new Steed(); let backs = 0, here = false, leapt = 0, seen = 0; let passed = 0; const other = new Steed(), shown = { x, z, facing: 0 };
   const game = new Game(WORLDS.divided, m => { if (m.t === 'walk') world.receive(you, m.seq, m.moves, m.face); return true; }, true, true, map);
@@ -37,16 +40,19 @@ it.each([
     const at = { x: Math.floor(x) + i * 5 + a + 0.5, z: Math.floor(z) + k * 4 + b + 0.5 }; if ((a || b) && (i + k) % 3 === 0) continue;
     if (Math.hypot(at.x - x, at.z - z) > 2 && game.land.isFree(at.x, at.z)) adventure.add('planter', at.x, at.z, { crop: i % 2 ? 'starberry' : '', stage: 3, bed: 1 + i * 100 + k });
   }
-  let rode = 0;
+  // The pick that makes it faster: the rules have to let it go that fast too.
+  if (light) { setLearned(adventure, you, 'gathering', FROM.gathering.at(-1)!); keepPicked(adventure, you, ['light_feet']); learned.gathering = FROM.gathering.at(-1)!; picked.add('light_feet'); }
+  let rode = 0, top = 0;
   for (let i = 0; i < (farm ? 40 : 12); i++) {
     const a = i * 2.4, way = { dx: Math.sin(a), dz: Math.cos(a) }, from = { ...game.position };
-    steed.call(game); go(1500 + i * 90, way); steed.getOff(); go(1600, null);
+    steed.call(game); go(1500 + i * 90, way); top = Math.max(top, steed.speed); steed.getOff(); go(1600, null);
     const at = { ...game.position }; rode += Math.hypot(at.x - from.x, at.z - from.z);
     expect(steed.mode).toBe('free'); if (farm) expect(stands(game.land, at.x, at.z)).toBe(true);
     expect(Math.hypot(you.x - at.x, you.z - at.z), `ride ${i} at ${at.x}, ${at.z}`).toBeLessThan(0.1);
     go(200, way); expect(Math.hypot(game.position.x - at.x, game.position.z - at.z)).toBeLessThan(1.6);
   }
   expect(rode).toBeGreaterThan(100); expect(backs).toBe(0);
+  if (light) { expect(top).toBeGreaterThan(STEED_FAST * 1.05); picked.clear(); learned.gathering = 0; }
   if (farm) { expect(leapt).toBeGreaterThan(100); expect(seen / passed).toBeGreaterThan(0.6); }
   // The way home and the doors of the caves put a rider somewhere else, on foot, and nothing brings them back to where they rode.
   steed.call(game); go(1500, { dx: 1, dz: 0 }); adventure.moveTo(you, x + 40, z + 40); const there = { x: you.x, z: you.z }; go(800, null);
