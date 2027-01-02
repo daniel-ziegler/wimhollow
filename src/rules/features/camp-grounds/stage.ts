@@ -233,6 +233,8 @@ export class Stage {
   get here(): Player[] { return [...this.adventure.players.values()].filter(p => this.holds(p)); }
   /** Whether only one person is around, also a little outside of the camp. Then a small camp may go easier on them. */
   get alone() { return this.around < 2; }
+  /** Three or more, and nobody around has a shield or heals. */
+  get fightersOnly(): boolean { return this.around > 2 && !this.helpers; }
   private get around(): number { return [...this.adventure.players.values()].filter(p => far(p, this.site) < ALONE).length; }
   /** How many of the two are around: somebody with a shield, and somebody with a weapon that heals friends. Settled between fights, see Helpers. What it changes meets only enemies that nobody has hurt yet. */
   private helpers = 2; private readonly help = new Helpers();
