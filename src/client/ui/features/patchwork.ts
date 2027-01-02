@@ -49,6 +49,8 @@ import { pickCard } from './pick-card';
 import { craftCard, held as inHands } from './craft-card';
 import { strengthCard } from './strength-card';
 import { inGroups, MANY, ROLE_ROW, type Role } from '../patch-groups';
+import { ROLES } from '../../../rules/first-role';
+import { hasBegun, roleOf } from '../../first-role';
 import { BORDERS, widthsOf } from './patchwork-widths';
 import { appears, auras, back, bridge, connector, edgeLit, LAYERS, GROUND, halo, LINE, linen, MOTES, picks, seam, veil, type Helps } from './patchwork-cloth';
 import { allOf, clothAt, clothsOf, clusterAt, framed, handleOf, inGroup, joined, placeGroup, toggled } from './patchwork-group';
@@ -902,7 +904,7 @@ export const patchwork: StartScreen = app => {
     if (!many) role = null;
     roles.hidden = !many; roles.querySelectorAll<HTMLElement>('[data-role]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.role === role)));
     // What is searched for stands in the order of the search.
-    const parts = looks ? [{ name: '', some: found(have, search) }] : inGroups(have, role), buttons = parts.flatMap(({ name: heading, some }) => [many && heading ? `<h3>${heading}</h3>` : '', ...some.map(({ item, n, on, left }) => {
+    const brandNew = have.filter(({ item, left }) => left > 0 && firsts.has(item)), parts = looks ? [{ name: '', some: found(have, search) }] : [...(brandNew.length && !role ? [{ name: 'New', some: brandNew }] : []), ...inGroups(role ? have : have.filter(h => !brandNew.includes(h)), role)], buttons = parts.flatMap(({ name: heading, some }) => [many && heading ? `<h3>${heading}</h3>` : '', ...some.map(({ item, n, on, left }) => {
       const { name } = ITEMS[item], free = `${n - on} of ${n} free`, note = `${free}.${on ? ` ${n === 1 ? 'It is' : on === n ? 'All are' : on === 1 ? '1 is' : `${on} are`} on your patchwork.` : ''}${left > 0 || on === n ? '' : ` Only ${mostOf(item) === 1 ? 'one' : mostOf(item)} of these can be on it.`}`, inside = `${pictureOf(item)}<span>${name}</span><b class="count">${n - on}/${n}</b>`;
       return left > 0 ? `<button type="button" data-spare="${item}" aria-label="${name}, ${free}" ${touch ? '' : `data-tip="${item}" data-note="${note}"`}>${inside}</button>`
         : `<button type="button" class="used" data-used="${item}" aria-disabled="true" aria-label="${name}, ${free}" data-tip="${item}" data-note="${note}">${inside}</button>`;
@@ -914,6 +916,9 @@ export const patchwork: StartScreen = app => {
     for (const b of tray.querySelectorAll<HTMLElement>('[data-spare], [data-used]')) { const item = (b.dataset.spare ?? b.dataset.used) as ItemId, spare = !!b.dataset.spare; b.classList.toggle('on', spare && chosenItem === item); if (newItems.has(item)) b.dataset.new = item; else delete b.dataset.new; b.classList.toggle('gets', bagged.has(item)); b.classList.toggle('first', spare && shows?.item === item && !h); b.classList.toggle('powered', spare && !first && shows?.item === item && !h); }
     if (shows && !h) showHow(shows); else how.hide();
   }
+  /** Gear that stands first in the list while the window is open: what is new, and what begins the way of fighting that you picked. Otherwise it would be at the very end, below all patches. */
+  let firsts = new Set<ItemId>(), opens = false;
+  const findFirsts = () => { const role = roleOf(game), begins = role && !hasBegun(game) ? ROLES[role].item : null; firsts = new Set(spare().flatMap(({ item }) => (wornIn(item) && (item === begins || newItems.has(item)) ? [item] : []))); };
   /** The board is still being sewn on, until then. */
   let sewnAt = 0;
   function showHow(first: NonNullable<ReturnType<typeof firstPatch>>) {
@@ -1131,6 +1136,8 @@ export const patchwork: StartScreen = app => {
     if ((e.target as Element).closest('.does, .now u, .sum u, .steps-back, .finds')) return;
     // A finger on the texts scrolls them, and what is picked stays picked.
     if (touch && (e.target as Element).closest('.now, .sum')) return;
+    // The buttons of the cards above the pieces get their click. With something in hand, the press below would keep it for the board, and the button would do nothing.
+    if ((e.target as Element).closest('.picks button')) { if (held) { take(null); draw(); } return; }
     const found = under(e), at = svg.contains(e.target as Node) ? square(e) : null, adds = e.shiftKey && !!at;
     if (!found && !held && !at) return;
     // What a finger touched is drawn again while it moves, and its moves would go away with the old drawing.
@@ -1296,7 +1303,7 @@ export const patchwork: StartScreen = app => {
 
   page = {
     element, small,
-    show(value) { open = value; if (open) { opened = true; how.opens(); if (newPocket.waits) { latest = came && hasPocket(came) ? came : board.spaces.at(-1) ?? null; newPocket.mark(false); } } else { latest = null; stop(); search = find.value = ''; role = null; take(null); praise = ''; how.hide(); PINS.changed(); } const sews = open && begins; if (sews) { begins = false; sewnAt = performance.now() + SEWS_MS + 700; } draw(); if (sews) sewOn(field); },
+    show(value) { open = value; if (open) { if (!opens) { opens = true; findFirsts(); } opened = true; how.opens(); if (newPocket.waits) { latest = came && hasPocket(came) ? came : board.spaces.at(-1) ?? null; newPocket.mark(false); } } else { opens = false; latest = null; stop(); search = find.value = ''; role = null; take(null); praise = ''; how.hide(); PINS.changed(); } const sews = open && begins; if (sews) { begins = false; sewnAt = performance.now() + SEWS_MS + 700; } draw(); if (sews) sewOn(field); },
     begin() { begins = true; },
     clears() { const had = !!search; search = find.value = ''; if (had) draw(); return had; },
     control(code, shift) {

@@ -39,23 +39,25 @@ it('brings the basic patches that people pick by puzzles and levels, each once, 
   const fresh = () => { const has = Object.keys(RECIPES).filter(isRecipeId).filter(id => isPatch(RECIPES[id].makes) && adventure.hasLearned(you, id)), out = has.filter(id => !known.has(id)).sort(); known = new Set(has); return out; };
   expect(fresh()).toEqual(['cloth_heart', 'ladybird']);
   const pick = (patch: ItemId) => patchPicks.ask!(adventure, you, { pick: patch }), owns = (patch: ItemId) => adventure.bag(you)[patch] ?? 0;
-  // The first choice is free.
+  // How they want to fight comes before any pick, with the first level. It brings the patch of that role once, however often they choose.
+  pick('quick_feather'); run(600); expect(fresh()).toEqual([]);
+  lift(adventure, you, 2); run(600); pick('quick_feather'); expect(fresh()).toEqual([]);
+  firstRole.ask!(adventure, you, { choose: 'nobody' }); expect(fresh()).toEqual([]);
+  for (const choose of ['supporter', 'protector', 'supporter']) firstRole.ask!(adventure, you, { choose });
+  expect([fresh(), owns('life_patch'), owns('turtle')]).toEqual([['life_patch'], 1, 0]);
+  // It took the place of one of two, so one is left to have at once.
   pick('quick_feather'); expect([fresh(), owns('quick_feather')]).toEqual([['quick_feather'], 1]);
   // After that, what they picked comes with the next puzzle, and solving the same one again brings nothing.
   pick('lucky_penny'); run(600); expect(fresh()).toEqual([]);
   teachOwn(adventure, you, 'garden17'); expect([fresh(), owns('lucky_penny')]).toEqual([['lucky_penny'], 1]);
   pick('fire_patch'); teachOwn(adventure, you, 'garden17'); run(600); expect(fresh()).toEqual([]);
-  lift(adventure, you, 2); run(600); expect([fresh(), owns('fire_patch')]).toEqual([['fire_patch'], 1]);
-  // The same level asks how they want to fight, which brings the patch of that role once, however often they choose.
-  firstRole.ask!(adventure, you, { choose: 'nobody' }); expect(fresh()).toEqual([]);
-  for (const choose of ['supporter', 'protector', 'supporter']) firstRole.ask!(adventure, you, { choose });
-  expect([fresh(), owns('life_patch'), owns('turtle')]).toEqual([['life_patch'], 1, 0]);
+  lift(adventure, you, 3); run(600); expect([fresh(), owns('fire_patch')]).toEqual([['fire_patch'], 1]);
   // What is earned before they pick waits for them. Nothing comes twice or before its level.
   teachOwn(adventure, you, 'garden19'); run(600); expect(fresh()).toEqual([]);
   pick('lucky_penny'); pick('gem_heart'); pick('woodpecker'); expect(fresh()).toEqual([]);
   pick('mosquito'); expect(fresh()).toEqual(['mosquito']);
   pick('turtle'); expect(fresh()).toEqual([]);
-  lift(adventure, you, 5); run(600); expect(fresh()).toEqual(['turtle']);
+  lift(adventure, you, 6); run(600); expect(fresh()).toEqual(['turtle']);
   pick('acorn_rattle'); pick('wind_patch'); expect([fresh(), owns('acorn_rattle')]).toEqual([['wind_patch'], 1]);
   pick('puffcap'); run(3000); expect(fresh()).toEqual([]);
   adventure.give(you, { blue_pendant: 1 }); run(2200); expect(fresh()).toEqual([...WITH_PENDANT].sort());
