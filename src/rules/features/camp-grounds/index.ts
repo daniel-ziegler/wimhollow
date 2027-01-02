@@ -10,6 +10,7 @@ import { luckyFind } from '../drops';
 import type { Feature } from '../feature';
 import { gainXp } from '../levels';
 import { guardsIt, OPENERS } from '../regions';
+import { clearHorns } from '../views';
 import type { Thing } from '../../things';
 import type { Player } from '../../world';
 import { court } from './court';
@@ -67,6 +68,8 @@ export const isles: Feature = {
       new Stage(adventure, site, CAMPS[site.id], true);
       adventure.remember(`camp-built:${site.id}`, true);
     }
+    // Each time, because what grows is not saved, and so that it holds wherever the camps stand.
+    clearHorns(adventure);
   },
   joined(adventure, player) {
     for (const stage of stagesOf(adventure).values()) stage.back(player);
