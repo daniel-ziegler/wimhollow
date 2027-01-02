@@ -20,7 +20,7 @@ import { westBy } from '../moved';
 import type { WorldMap } from '../map';
 import { fromMountain, mountainOf } from '../mountain';
 import { fillBar, hasLookedAt, hasPlaced } from './bag';
-import { densOf } from './combat';
+import { densOf, drainPlayer, healthOf } from './combat';
 import type { RareKind } from './rares';
 import { backAt, type BossKind } from './bosses/boss';
 import { cairnsIn } from './cairns';
@@ -199,6 +199,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'mount-path', xp: 50, name: 'Riding along a path', about: 'Call the Spirit Mount with V and hold W: it follows the winding path until you steer another way', at: () => ({ x: 264.4, z: 226.2 }), cooks: true, rides: true },
   { id: 'mount-garden', xp: 50, name: 'Leaping over planters', about: 'Call the Spirit Mount with V and ride at the planters: it leaps over them by itself', at: openGround, cooks: true, rides: true },
   { id: 'farming', name: 'Farming and cooking', about: 'The goals from your first dish to a better kitchen', at: atCamp, cooks: true, gets: { recipe_book: 1 }, bag: { birch_wood: 6, branch: 20, stone: 20, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3, cooking_fire: 1 } },
+  { id: 'first-dish', name: 'Your first dish', about: 'You are hurt: eat a Dewberry Bowl and watch your health come back, or cook one from three dewberries', at: () => below(CAMP, 5.6, 5), cooks: true, bag: { dewberry_compote: 2, dewberry: 6, starberry: 2, cooking_fire: 1 } },
   { id: 'house', name: 'A house to decorate', about: 'Nearly level 2: put a window or furniture in, pick a buff, rest inside for 10 seconds and walk out', at: atCamp, cooks: true, bag: { branch: 60, stone: 40, reed: 20, thistle_tuft: 5, glow_gem: 5 } },
   { id: 'large-house', name: 'A large house', about: 'Two floors and nearly level 6, with every buff to pick', at: atCamp, cooks: true, bag: { branch: 60, stone: 40, reed: 20, thistle_tuft: 5, glow_gem: 5 } },
   {
@@ -418,6 +419,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   adventure.take(player, over);
   adventure.give(player, Object.fromEntries(listItems(has).flatMap(([item, count]) => (count > (now[item] ?? 0) ? [[item, count - (now[item] ?? 0)]] : []))) as Items);
   wearAll(adventure, player, all.wears);
+  if (id === 'first-dish') drainPlayer(adventure, player, Math.floor(healthOf(adventure, player).health * 0.8));
   if (all.sewn) {
     const HOME: { readonly [S in WearSlot]?: readonly [x: number, y: number] } = { weapon: [2, 1], pendant: [3, 1], boots: [5, 2] };
     const wears = (Object.entries(all.wears) as [WearSlot, ItemId][]).flatMap(([slot, item]): Placed[] => (HOME[slot] ? [{ item, x: HOME[slot][0], y: HOME[slot][1], turn: 0 }] : []));

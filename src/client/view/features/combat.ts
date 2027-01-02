@@ -2,6 +2,7 @@
 import { litBy, OWN_HIT, ringBy } from '../../own-hit';
 import { snapOf } from './snaps';
 import { AT_PERSON } from '../../../rules/features/kinds/drizzlepot';
+import { WHIRL_RISE } from '../../../rules/features/kinds/whirl';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { aiming, CROSSBOW_READY } from './crossbow-pose';
@@ -28,6 +29,7 @@ import { WHIRL, whirled } from './finale';
 import { Pivot } from '../moves/pivot';
 import { dashOf } from '../../dash';
 import { beganAt, fightOf, msOf, whirling, ownStops, sends, PIVOT, TURNING, type Happening, type SeenImp, type Swing } from '../../fight';
+import { looksFrom } from '../../revive';
 import type { Blade, Game, More, Person, Pose } from '../../game';
 import { DROPS, INGREDIENTS_OF } from '../../../rules/features/drops';
 import { type ItemId } from '../../../rules/items';
@@ -141,7 +143,11 @@ const BANGS = { ready: bang(YELLOW), now: bang(HEART), clear: bang(HEART, CREAM)
 BANG.vertexColors = true;
 /** Attacks of the mountain's enemies that are on their way. */
 const COMING: ReadonlySet<SeenImp['state']> = new Set(['snarl', 'brace', 'crouch']);
+/** A Whirligill spins for about five seconds in a row, and in a pack a "!" stood over every one of them all that time, so it said nothing. Now it has one until it is at full speed, and after that only while it is close to you: closer than `comes` tiles, until it is farther than `leaves`. */
+const SPINS = { comes: 3.2, leaves: 4.2 };
 class Marks {
+  /** You are close to it. */
+  near = false;
   readonly group = new THREE.Group();
   private readonly bang = new THREE.Mesh(BANGS.now, BANG);
   private readonly health; private readonly bar;
@@ -160,7 +166,7 @@ class Marks {
     this.group.add(this.bang);
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || imp.kind === 'thistlurk'), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || (imp.state === 'swell' && (imp.kind !== 'drizzlepot' || imp.form === AT_PERSON)) || COMING.has(imp.state));
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || imp.kind === 'thistlurk'), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), spins = legible.bars && imp.kind === 'whirl' && imp.state === 'rush' && imp.t > WHIRL_RISE.over && !this.near, coming = !angry && !spins && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || (imp.state === 'swell' && (imp.kind !== 'drizzlepot' || imp.form === AT_PERSON)) || COMING.has(imp.state));
     const tall = barHeight(imp), hp = fullHealth(kindOf(imp), imp, !!imp.gear);
     this.health.show(imp.hp, hp, imp.hitAt, now);
     this.bar.visible = imp.barred = !FIGURES[imp.kind].frail?.(imp) && (imp.fought || imp.hp < hp || now - imp.hitAt < SHOWS || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad)));
@@ -223,6 +229,8 @@ class Foe {
   /** How a look of hits presses it together: which way, how far, and since when. */
   private readonly squeeze = { way: 0, much: 0, at: -1e9 };
   readonly shows = waysText();
+  /** How far you are from it, for its "!". */
+  comesNear(far: number) { this.marks.near = far < (this.marks.near ? SPINS.leaves : SPINS.comes); }
   /** The last blow that moved it. Those that come right after it only make it white. */
   private movedAt = -1e9; private litAt = -1e9; private hitAt = -1e9; private feltAt = -1e9; private litBy: number | undefined;
   /** What it did in the last picture, since when it has been hurt, and whether that broke off an attack, which everybody has to see. */
@@ -1319,7 +1327,7 @@ class CombatScene implements Scene {
       if (foe && imp.rank && foe.shows !== waysText()) { this.group.remove(foe.group); foe.dispose(); foe = undefined; }
       if (!foe && !this.foes.has(imp.id)) continue;
       if (!foe) { this.foes.set(imp.id, foe = new Foe(imp, this.game)); this.group.add(foe.group); }
-      foe.frame(imp, now, seconds);
+      foe.comesNear(far(imp)); foe.frame(imp, now, seconds);
       if (imp.state === 'dead' && near(imp.x, imp.z, 2)) this.falls(imp, foe, now);
     }
     this.stir.still(); this.people(now, seconds, near); actor(null);
@@ -1480,6 +1488,7 @@ class CombatScene implements Scene {
       if (person.id === game.you) fight.bladeAt = sideOf(held.blade);
       // Turns quickly into a punch, and gently back to the way you walk.
       const look = down ? undefined : fight.looks.get(person.id), to = look ?? shown.facing;
+      const from = looksFrom.get(person.id); if (from !== undefined) { held.turn = from; held.turns = 0; looksFrom.delete(person.id); }
       if (held.turn === null && look !== undefined) { held.turn = shown.facing; held.turns = 0; }
       if (held.turn !== null) {
         // It sets off gently and slows down before it is there, also on the way back, or it would look like a flip. While they draw back, there is only so much time left until the blow lands.
@@ -1622,6 +1631,16 @@ class CombatScene implements Scene {
         const x = h.x - Math.sin(h.dir) * 0.4, z = h.z - Math.cos(h.dir) * 0.4, blade = kinOf(h.weapon) === 'thorn_sword' || (kinOf(h.weapon) === 'greatsword' && h.weapon !== 'storm_staff') || h.weapon === 'harvest_sickle';
         this.star(x, 0.62, z, (kinOf(h.weapon) === 'acorn_maul' ? 0.78 : blade ? 0.46 : 0.54) * (1 + (hard - 1) * HIT_LOOKS.star.heavy) * HIT_LOOKS.star.size, now);
         if (blade && across !== 0) this.gashes.show(h.x - Math.sin(h.dir) * 0.15, 0.62, h.z - Math.cos(h.dir) * 0.15, h.dir, across, (heavy ? 1.15 : 0.95) * hard, FACING, now);
+        break;
+      }
+      // Low, where the boots are, and driven away from them. The color is the element's, the shape that of a blow.
+      case 'kick': {
+        if (h.first && h.by === this.game.you) this.jolt(h.dir, ownShake(0.09, now), now, 0.09);
+        if (spares(h.by)) break;
+        const { wide, tall } = FIGURES[h.kind], imp = this.fight.imps.get(h.imp);
+        bits.throw('dust', h.among > 3 ? 2 : 4, h.x - Math.sin(h.dir) * wide * 0.5, h.z - Math.cos(h.dir) * wide * 0.5, h.dir, 0.6, 2.8, DUST);
+        this.marks.show({ id: h.imp, by: h.by, x: h.x, z: h.z, dir: h.dir, weapon: 'fists', move: 0, across: 0, hard: 1.2, element: h.element, wide, tall, among: h.among, quiet: h.by !== this.game.you, from: undefined, y: 0.38 }, FACING);
+        if (imp && moves(h.by)) this.foes.get(h.imp)?.squeezed(imp, h.dir, 0.3, now);
         break;
       }
       case 'beaten': if (h.by === this.game.you) this.kicks(h.dir, 0.15, now); bits.throw('petal', 26, h.x + Math.sin(h.dir) * 0.6, h.z + Math.cos(h.dir) * 0.6, 0, Math.PI, 3.6, [...mixOf(h.weapon, elementsOf(this.game).edges.get(h.by), h.kind).body.colors, CREAM]); bits.throw('dust', 8, h.x, h.z, 0, Math.PI, 2, DUST); break;

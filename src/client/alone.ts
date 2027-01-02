@@ -1,4 +1,5 @@
 // A world that runs in this page only: no server, no family code, nothing saved but your look. For trying things quickly.
+import { TIP } from '../rules/features/boots';
 import { CHECKS_SPEED, PUZZLE, query, STAGE, TEST, TRY } from './address';
 import { BEGINS } from './intro';
 import { drainPlayer, growHealth } from '../rules/features/combat';
@@ -128,6 +129,8 @@ export class Alone {
 
   /** map: the land, which the page has already made. Making it takes long, and nobody changes it: what people fell and clear is kept elsewhere. */
   constructor(private readonly name: WorldName, private readonly map: WorldMap, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }, /** What a new world begins with, if the build worked it out. */ private readonly begins: NewWorld | null = null) {
+    // The rules run in this page, so what they say is here at once.
+    if (!LAG) TIP.ahead = 1;
     if (LAG) {
       const { tell: at } = this, go = this.send.bind(this);
       this.tell = message => { window.setTimeout(() => at(message), LAG / 2); };
@@ -195,7 +198,7 @@ export class Alone {
       }
       this.behind = 0;
     }
-    if (__TRY__) Object.assign(globalThis, { goTo: (x: number, z: number) => this.adventure?.moveTo(this.you, x, z), thingsOf: (kind: ThingKind) => structuredClone(this.adventure?.thingsOf(kind)), giveMe: (items: Items) => this.adventure?.give(this.you, items) }); // for trying it from a script
+    if (__TRY__) Object.assign(globalThis, { whereAmI: () => ({ x: this.you.x, z: this.you.z }), goTo: (x: number, z: number) => this.adventure?.moveTo(this.you, x, z), thingsOf: (kind: ThingKind) => structuredClone(this.adventure?.thingsOf(kind)), giveMe: (items: Items) => this.adventure?.give(this.you, items) }); // for trying it from a script
     const { id, look, x, z, facing } = this.you;
     if (this.adventure && TRY.includes('show=rising')) forgetForRising(this.adventure);
     if (this.adventure && (query.has('builds') || query.has('stall') || query.has('choice'))) forgetBuilds(this.adventure, this.you, query.has('choice') || query.has('stall'));

@@ -141,6 +141,7 @@ const THEIRS: readonly (readonly [key: string, name: string, says: string, happe
   ['crag.rise', 'A stone comes up', 'Once for each stone of the row or fence.', g => ({ t: 'crag', sound: 'rise', ...at(g) }), 'moletain,only.moletain.row'],
   ['crag.crumble', 'A stone falls apart', '', g => ({ t: 'crag', sound: 'crumble', ...at(g) }), 'moletain,only.moletain.fence'],
   ['crag.bounce', 'A blast is thrown back', '', g => ({ t: 'crag', sound: 'bounce', ...at(g) }), null],
+  ['fume', 'Poison slips out', 'Little puffs before the Bellstilt’s cloud, louder towards the end.', g => ({ t: 'fume', much: 0.8, ...at(g) }), 'bellstilt,only.bellstilt.cloud'],
   ['slam', 'Something heavy comes down', 'Such as the Bellstilt with its poison cloud.', g => ({ t: 'slam', ...at(g) }), 'bellstilt,only.bellstilt.cloud'],
 ];
 const GIANTS = {
@@ -201,6 +202,7 @@ const USUAL: readonly Entry[] = [
   you('feather', 'Silver Sword', 'The feather of light from the finisher', 'It leaves the sword as the last hit lands.', g => ({ t: 'feather', by: g.you, ...at(g), dir: 0, n: 0 }), { does: 'combo', move: WEAPONS[SWORD].moves.length - 1, meet: ONE, feel: sword }),
   ...(Object.keys(POWERS) as Element[]).map((element): Entry => ({ key: `element.${element}`, group: 'Elements', name: POWERS[element].name, says: `What this element adds to a swing and a blow. The same on every weapon.${isWorn(element) ? '' : ' No gear has it yet, so there is no fight to hear it in.'}`, happens: hit(SWORD), alone: { move: 0, element }, scene: !isWorn(element) ? null : { does: 'combo', move: 0, meet: ONE, feel: feelOf(SWORD, element) } })),
   you('dash', 'You', 'Dash', 'Your dash, with nothing on it.', g => ({ t: 'dash', who: g.you }), { does: 'dash', meet: 'none', feel: sword }),
+  you('kick', 'You', 'The ring of your boots hits', 'Boots with an element, at the end of a dash. Once, however many enemies it meets.', g => ({ t: 'kick', by: g.you, imp: -1, kind: 'imp', ...at(g), dir: 0, element: 'radiance', among: 1, first: true }), null),
   you('release.yellow', 'You', 'Shift with the yellow pendant: Rush', 'The energy leaves the pendant and reaches the weapon.', g => ({ t: 'release', who: g.you, kind: 'yellow', again: false }), { does: 'shift', meet: ONE, feel: sword }),
   you('release.blue', 'You', 'Shift with the blue pendant: Surge', 'Deeper and slower than Rush.', g => ({ t: 'release', who: g.you, kind: 'blue', again: false }), { does: 'shift', meet: ONE, feel: feelOf(SWORD, null, 'blue_pendant') }),
   you('release.white', 'You', 'Shift with the white pendant: Flit', 'You get light. The dashes after it have a sound of their own.', g => ({ t: 'release', who: g.you, kind: 'white', again: false }), { does: 'shift', meet: ONE, feel: feelOf(SWORD, null, 'white_pendant') }),

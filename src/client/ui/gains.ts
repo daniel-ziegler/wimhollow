@@ -9,6 +9,7 @@ import { TOUGH } from '../../rules/features/tough';
 import { givenBy, ownGrudge } from '../../rules/features/shield';
 import { energyIn, ITEMS, shieldSlot, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { BONUS, ELEMENTS, pieceOf, PRICE, stepOf, TAG_IDS, TAG_STEPS, work, wornOn, type Board, type Change, type Core, type Tag } from '../../rules/patchwork';
+import { CLOTH } from '../../rules/patch-places';
 import { attachedOn, onceEach, NAMES, PLENTY, signed, sumOf, type Fact } from './board-text';
 import { chainsOn, type Chain } from './chain-text';
 import { inOne, STATS, toneOf, upper, type Effect } from './effect';
@@ -88,6 +89,7 @@ export function gainsOf(board: Board): Gains {
   /** The shield itself, for what it gives. */
   const from = (much: number): Part[] => (shield && much ? [{ from: cores[shield]?.placed ?? null, name: ITEMS[worn[shield]!].name, value: `+${much}` }] : []);
   add('health', NAMES.health, health, `+${health}`, null, [...from(gives.health), ...[...does.healths].map(([from, n]) => ({ from, name: nameOf(from), value: `+${n}` }))]);
+  add('knits', NAMES.knits, does.knits, `+${Math.round(does.knits * 10) / 10}`, null, [...does.likes].flatMap(([from, { all }]) => ((all?.length ?? 0) >= CLOTH.from ? [{ from, name: nameOf(from), value: `+${CLOTH.heals}` }] : [])));
   add('armor', NAMES.armor, gives.armor, `+${gives.armor}`, null, from(gives.armor));
   add('pricks', NAMES.pricks, does.pricks, signed(does.pricks), null, [...Object.values(cores).flatMap(core => core.added.map(({ from, change }) => ({ from, pricks: change?.pricks }))), ...[...does.kindles].map(([from, { pricks }]) => ({ from, pricks }))].flatMap(({ from, pricks }) => (pricks ? [{ from, name: nameOf(from), value: signed(pricks) }] : [])), true);
   const first = stepOf(tags.fire.count) ? BONUS.first * tags.fire.much : 0, hotter = does.bends.reduce((n, { more }) => n * (1 + (more?.['burns.rate'] ?? 0)), 1 + first) - 1, raised = Math.max(0, (cores.weapon?.elements.includes('fire') ? cores.weapon.level ?? 1 : 1) - 1) * ELEMENTS.hotter;

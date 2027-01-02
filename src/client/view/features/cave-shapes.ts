@@ -101,7 +101,7 @@ function growing(): Shape[] {
   return out;
 }
 /** The mound with all that grows on it, without its door. */
-export const hill = () => [...mound(), ...growing()];
+export function* hill(): Generator<void, Shape[]> { const earth = mound(); yield; return [...earth, ...growing()]; }
 
 // ---- inside ----
 const { wide: WIDE, deep: DEEP, z: MIDDLE } = INSIDE;
@@ -229,7 +229,9 @@ export function whirl(): Shape {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(index);
   return g;
 }
-export function inside(): { solid: Shape[]; glow: Shape[]; ground: Shape[]; moving: Moving } {
-  const old = mural(), stands = machine(), rest = left();
+export function* inside(): Generator<void, { solid: Shape[]; glow: Shape[]; ground: Shape[]; moving: Moving }> {
+  const old = mural(); yield;
+  const stands = machine(); yield;
+  const rest = left(); yield;
   return { ground: [...wall(), ...floor()].map(s => lit(s)), solid: [old, stands, rest].flatMap(p => p.solid).map(s => lit(s)), glow: [...old.glow, ...rest.glow], moving: stands.moving };
 }

@@ -1,3 +1,4 @@
+import { AtTip } from './at-tip';
 import './old-link';
 import './no-lab';
 import { bossesFor } from '../rules/features/bosses/worlds';
@@ -111,6 +112,7 @@ import { View } from './view/view';
 import { DarkWatch } from './view/dark';
 import { finish } from './view/wear';
 import { windowed } from './ui/pane';
+import { SeeThrough, type Still } from './ui/walks';
 import { pullsOf } from './pulls';
 
 const REFUSALS: Record<Refusal, string> = {
@@ -202,6 +204,8 @@ const spare = ADVENTURES[world] ? [...CREATURES, ...(APART ? [] : BOSSES)] : [];
 await meanwhile(ahead, spare);
 const { name: landName, map: landMade, begins } = await ahead;
 const game = new Game(landName, message => connection?.send(message) ?? false, ADVENTURES[world]?.gear, ADVENTURES[world]?.intro, landMade);
+/** What a dash sets off waits for its tip. */
+const atTip = new AtTip(game);
 if (stamps) await meanwhile(stamps, spare);
 await stamps;
 if (game.intro) ringed.around = game.land.map.mantis ?? null;
@@ -444,7 +448,8 @@ function connectTogether(name: string) {
   }, () => null, null, roomKey()));
 }
 
-function receive(sent: ServerMessage) { startLap(); take(sent); lap(`message ${sent.t === 'news' ? sent.feature : sent.t}`); }
+function receive(sent: ServerMessage) { if (!atTip.keeps(sent, performance.now())) hear(sent); }
+function hear(sent: ServerMessage) { startLap(); take(sent); lap(`message ${sent.t === 'news' ? sent.feature : sent.t}`); }
 function take(sent: ServerMessage) {
   const message = understood(sent);
   if (!message) return;
@@ -673,7 +678,8 @@ const freezes = new Freezes(world);
 let last = performance.now();
 /** What lies over the world while it is open. On a phone it fills the screen, so the world isn't drawn. Behind windows every picture is, also while something is dragged: drawn less often, the world jerked. Where that is too slow, it gets less sharp instead (`Behind`). */
 const behind = new Behind(share => view.soften(share));
-let overBefore = false, keptKeys = false;
+let overBefore = false, keptKeys = false, footing: Still = false, walks = false;
+const seeThrough = new SeeThrough(document.getElementById('hud')!);
 const covers = ['bag', 'bench'].map(id => document.getElementById(id));
 
 view.renderer.setAnimationLoop(() => {
@@ -689,10 +695,12 @@ function picture() {
   last = now; nextPicture();
   // Before you are in, the loading screen covers everything.
   if (!loaded && !game.me) return;
+  for (const message of atTip.due(now)) hear(message);
   if (!lost.shown) lost.drew(elapsed);
   meter.begin(elapsed);
   // You look at the mouse, whichever way you walk. When it rests, and without one, as on a phone, you look where you walk.
-  if (!online || !mouse.at || !mouse.follows(now)) game.face = null;
+  // With a window open the mouse is for that.
+  if (!online || !mouse.at || !mouse.follows(now) || (walks && adventuring?.still)) game.face = null;
   else if (!adventuring?.still) {
     const to = view.ground(mouse.at.x, mouse.at.y), { shown } = game.me ?? { shown: game.position }, dx = to.x - shown.x, dz = to.z - shown.z;
     if (Math.hypot(dx, dz) > 0.3) game.face = Math.atan2(dx, dz);
@@ -700,10 +708,17 @@ function picture() {
   if (loaded) waking?.frame(elapsed);
   colors?.frame(elapsed);
   if (game.me) game.me.picking = colors?.isOpen ?? false;
+  const stands = adventuring?.footing ?? false;
+  if (stands !== footing) { if (stands === 'near') input.rest(); else if (footing === 'near') input.again(); footing = stands; }
+  let steps = 0, moves = 0;
   game.advance(now, elapsed, () => {
-    const move = online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.still ? adventuring?.errand.active ? pullsOf(game).mine ? null : adventuring.errand.step() : speedCheck?.walks ?? input.direction(game.position) : null;
+    const move = online && loaded && !lost.shown && !colors?.isOpen && adventuring?.footing !== true ? adventuring?.errand.active ? pullsOf(game).mine ? null : adventuring.errand.step() : speedCheck?.walks ?? input.direction(game.position) : null;
+    steps++; if (move) moves++;
     return adventuring ? adventuring.pace(move) : move;
   });
+  // Not every picture has a step.
+  if (steps) walks = moves > 0;
+  seeThrough.frame(now, walks && !!footing && !!game.me, () => { const { x, z } = game.me!.shown; return view.onScreen({ x, y: 0.7, z }); });
   speedCheck?.frame(now, online && loaded);
   view.objects.preview(preview());
   if (loaded) hover?.point(now);

@@ -26,6 +26,7 @@ import { pullsOf } from './pulls';
 import { FEATURE_SCREENS } from './ui/features';
 import { overHeads } from './ui/over-heads';
 import type { App, Offer, Screen } from './ui/features/screen';
+import type { Still } from './ui/walks';
 import { hint, rest } from './ui/hints';
 import { label, overButton, useOf } from './ui/use';
 import { ahead } from './view/ahead';
@@ -243,7 +244,7 @@ export class Adventuring implements App {
     const shows = use?.loose && this.taken ? null : use?.optional && at ? hint(use.name, elapsed) : 'show';
     button.classList.toggle('fade', shows === 'fade');
     const hidden = !offer && target && this.scenes.some(([, { hides }]) => hides === target.id);
-    this.pin(button, offer?.sign || hidden || !shows || (!offer && now - this.harvested < HARVEST_SHOWS) ? null : at);
+    this.pin(button, offer?.sign || hidden || this.still || !shows || (!offer && now - this.harvested < HARVEST_SHOWS) ? null : at);
   }
   /** The closest thing that can be used right now, with no wall between you and it. more: how much farther away something counts. */
   private nearest(from: { x: number; z: number }, reach: number, leave?: (thing: Thing) => boolean, more?: (thing: Thing) => number): Thing | null {
@@ -287,10 +288,12 @@ export class Adventuring implements App {
   pace(move: Move | null): Move | null {
     const pace = Math.min(1, ...this.screens.map(([, screen]) => screen.pace?.() ?? 1));
     const paced = move && pace < 1 ? { dx: Math.round(move.dx * pace * 1000) / 1000, dz: Math.round(move.dz * pace * 1000) / 1000 } : move;
-    return this.still ? paced : this.screens.reduce((step, [, screen]) => (screen.steer ? screen.steer(step) : step), paced);
+    return this.footing === true ? paced : this.screens.reduce((step, [, screen]) => (screen.steer ? screen.steer(step) : step), paced);
   }
-  /** Whether something keeps you from walking right now. */
+  /** Whether something has you right now: you are down, or a window is open. */
   get still(): boolean { return this.screens.some(([, screen]) => screen.still?.() ?? false); }
+  /** What that means for walking: true keeps you where you are, whatever else is open. */
+  get footing(): Still { let least: Still = false; for (const [, screen] of this.screens) { const is = screen.still?.() ?? false; if (is === true) return true; if (is && least !== 'near') least = is; } return least; }
 
   /** Returns true if a key did something here. */
   key(code: string): boolean {

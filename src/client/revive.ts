@@ -11,6 +11,8 @@ const DARKENS = 1200, DARK = FALLS - 250;
 /** The hearts come back one after the other in this time, in seconds. */
 const HEARTS = [REVIVE.flow + 0.7, REVIVE.flow + 2.1] as const;
 
+/** Which way those look who are just getting up, who look at Wim and not where they are headed. Whatever they do next turns them from there. */
+export const looksFrom = new Map<number, number>();
 /** Seconds since they lay down beside the waterfall. Infinity for whoever is none of Wim's worries. */
 export const revivedFor = (fight: Fight, who: number, now: number) => (now - (fight.woke.get(who) ?? -Infinity)) / 1000;
 /** Whether you can't do anything yet. */

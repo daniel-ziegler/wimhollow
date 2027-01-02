@@ -21,7 +21,7 @@ import { canBeRose } from '../../../rules/features/rose';
 import { isRose, roseName } from '../../rose';
 import { OUTFIT_HEALTH, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown, canStore, chestsBy, contents, matching as matchingIn, stockOf } from '../../../rules/features/storage';
-import { USE_REACH, USE_SLACK } from '../../../rules/config';
+import { LEAVE_REACH } from '../../../rules/config';
 import { farToUse } from '../../../rules/things';
 import { craftSounds } from '../../craft-sounds';
 import { CraftShow } from '../craft-show';
@@ -80,6 +80,7 @@ import { newPocket } from '../../new-pocket';
 import { newItems, newMark } from '../new-items';
 import { roomLeft } from '../../room-left';
 import { kept, little, onRoom, Pane, room, roomForTwo, roomOnce, windowed } from '../pane';
+import { isStep, runsOff } from '../walks';
 import '../small.css';
 import { madeRow, matching, recipeOf, searchField, wayBack } from '../recipe-needs';
 import { boardPage as anyBoard } from './patchwork';
@@ -1552,7 +1553,7 @@ export const bag: StartScreen = app => {
     e.preventDefault(); e.stopImmediatePropagation();
     tip.act();
   }, true);
-  // While the bag is open, the keys for walking and fighting must not reach the world behind it.
+  // While the bag is open, the keys for fighting must not reach the world behind it. Those to walk do.
   addEventListener('keydown', e => {
     if (open && e.target instanceof HTMLInputElement && e.target.closest('.patchwork .finds')) { e.stopImmediatePropagation(); if (e.code === 'Escape') boardPage()?.clears(); if (e.code === 'Enter' || e.code === 'Escape') e.target.blur(); return; }
     if (open && e.target instanceof HTMLInputElement && main.contains(e.target)) { e.stopImmediatePropagation(); if (e.code === 'Escape' || e.code === 'Enter') { if (e.code === 'Escape' && (page === 'recipes' ? seek : page === 'cooking' ? seekDish : search)) { if (page === 'recipes') seek = ''; else if (page === 'cooking') seekDish = ''; else search = ''; draw(); if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur(); } else { if (e.code === 'Enter' && page === 'recipes' && seek.trim()) main.querySelector<HTMLElement>('.recipes [data-recipe]')?.click(); e.target.blur(); } } return; }
@@ -1563,6 +1564,8 @@ export const bag: StartScreen = app => {
     if (open && (e.code === 'KeyE' || e.code === 'KeyB') && onTop() && page === 'items' && !bagShut && !parting && !carry.held && !(e.repeat || e.ctrlKey || e.metaKey || e.altKey)) { const item = tellsOf(), deed = item && deedFor(item); if (deed?.key && e.code === `Key${deed.key}`) { e.preventDefault(); note = ''; deed.run(); lets(item!); draw(); } }
     if (!open && unfolded && e.code === 'KeyQ' && !parting && !carry.moving && !(e.repeat || e.ctrlKey || e.metaKey || e.altKey) && hotbar.querySelector('.unfolded [data-item]:hover, .strap [data-tip]:hover')) { e.stopImmediatePropagation(); dropPointed(e.shiftKey); if (note) app.say(note); return; }
     if (open && e.code === 'KeyQ' && page === 'items' && !bagShut && !parting && !carry.moving && !(e.repeat || e.ctrlKey || e.metaKey || e.altKey)) dropPointed(e.shiftKey);
+    if (open && !parting && isStep(e)) return;
+    if (open && !parting && runsOff(e)) { e.preventDefault(); show(false); return; }
     if (open && !/^(KeyI|KeyP|Escape|Digit[0-9]|Tab)$/.test(e.code) && !(small() && menuFor(e.code))) e.stopImmediatePropagation();
   }, true);
 
@@ -1579,7 +1582,8 @@ export const bag: StartScreen = app => {
   handOver.takeUp = item => { if (inSlot(hand) === item) return; const slot = item === 'builders_wand' && game.gear ? WAND : item === made ? FRESH : bar.indexOf(item); if (slot >= 0) { hand = null; take(slot); } else reaches(item); };
 
   return {
-    still: () => open,
+    // Where the window fills the screen, nobody sees where they go.
+    still: () => open && (!windowed() && !belowChest() ? true : chest() || benchAt !== null ? 'near' : 'roams'),
     welcome() { onTrail = AGAIN; fills = false; trailAt = performance.now() + 1500; lay(NO_SLOTS); made = null; before = null; beforeMine = {}; unseen.clear(); newItems.clear(); settled = performance.now() + SETTLES_MS; chosen = []; placed = null; hand = loose = back = null; told = ''; handed = false; waits = null; old = null; known = new Set(game.recipes); news = []; solved = null; gifts = []; cards = []; gift.hide(); card.hide(); moments.clear(); drop(); landed = null; app.hold(null); show(false); },
     changed() {
       for (const id of game.recipes) if (!known.has(id)) { known.add(id); const by = game.foundBy.get(id); if (by === undefined) hear({ recipe: id }, SAID_AFTER_MS); else { news.push({ recipe: id, mine: false, by }); sayAt = performance.now() + SAID_AFTER_MS; } }
@@ -1643,7 +1647,7 @@ export const bag: StartScreen = app => {
       const looks = looksNow();
       if (looks !== lookedLike) { lookedLike = looks; draw(); }
       swaps.frame();
-      if (benchAt !== null) { const table = game.land.things.get(benchAt); if (!table || farToUse(table, game.position) > USE_REACH + USE_SLACK || !game.land.reaches(game.position, table)) show(false); }
+      if (benchAt !== null) { const table = game.land.things.get(benchAt); if (!table || farToUse(table, game.position) > LEAVE_REACH || !game.land.reaches(game.position, table)) { if (page === 'recipes') show(false); else { benchAt = null; draw(); } } }
       // A fight needs the room. Whoever unfolds it in one gets to see it.
       if (unfolded) { const now = fights(); if (!now) bold = false; if (!carry.moving && (busy() || fightOf(game).isDown || (now && !bold))) unfold(false); }
       if (!forStove()) { if (stove.way !== undefined) stove.forget(); } else if (stove.frame(game.land, game.position, now)) { if (note === `${NO_STOVE}.`) note = ''; draw(); }
@@ -1652,7 +1656,7 @@ export const bag: StartScreen = app => {
       countCall(elapsed);
       makeWay(now);
       const at = chest();
-      if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > USE_REACH + 0.4 || !game.land.reaches(game.position, at))) show(false);
+      if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > LEAVE_REACH || !game.land.reaches(game.position, at))) show(false);
       if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && (calling() !== calls || dashCalling() !== dashCalls || energyCalling() !== energyCalls)) draw(); }
       const covered = busy() || isVictory() || dishShows() || document.body.matches('.picking, .in-new-outfit, .at-roles') || document.getElementById('loading') !== null;
       const toPatches = patchCalls.frame(now, open && showsBoard) && (open || !covered && !isBig());

@@ -1,4 +1,4 @@
-// The health over a friend's head: a small round green bar, where enemies have an angular red one with marks and horns. It shows only while they are hurt, and always while you hold something that heals.
+// The health over a friend's head: a small round green bar, where enemies have an angular red one with marks and horns. It shows only while they are hurt, and always while you hold something that heals, unless there are many of them (CROWD).
 import { legible } from './legible';
 import { hurtSign } from './others';
 
@@ -8,8 +8,8 @@ export const allyBars = { heals: false, meant: null as number | null };
 const HIGHER = 6;
 /** From this part of their health on nobody counts as hurt. */
 const WELL = 0.985;
-/** With so many friends in sight, as in a playtest of fourteen, full bars lay in stacks over the fight. Then only whoever needs help shows one: below `low` of their health, or anybody hurt while you hold something that heals. It ends again below `few`, and a bar goes a little above `low`. */
-const CROWD = { many: 6, few: 5, low: 0.7, gone: 0.06 };
+/** With so many friends in sight, as in a playtest of fourteen, full bars lay in stacks over the fight. Then only whoever needs help shows one: below `low` of their health, or anybody hurt while you hold something that heals. It ends again two below that, and a bar goes a little above `low`. With something that heals in your hand everyone's shows, so the stacks begin earlier: from `healing` friends on those who have all their health show none. */
+const CROWD = { many: 6, healing: 4, low: 0.7, gone: 0.06 };
 let crowded = false;
 
 export class AllyBar {
@@ -32,7 +32,8 @@ export class AllyBar {
   }
   /** Whoever stands lowest keeps their bar right over their head, and the others' move up as far as they have to, so that none covers another in a pile. */
   static place(bars: AllyBar[], seconds: number) {
-    crowded = bars.filter(bar => !bar.element.hidden).length >= (crowded ? CROWD.few : CROWD.many);
+    const from = allyBars.heals ? CROWD.healing : CROWD.many;
+    crowded = bars.filter(bar => !bar.element.hidden).length >= (crowded ? from - 1 : from);
     const shown = bars.filter(bar => bar.on && !bar.element.hidden).sort((a, b) => b.y - a.y), { wide, high } = sizeOf(shown[0]);
     const placed: { x: number; y: number }[] = [];
     for (const bar of shown) {

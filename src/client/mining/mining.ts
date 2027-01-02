@@ -606,7 +606,7 @@ export class Mining implements Scene {
       arm.up = 1; m.turn = blow.turn + wrap(blow.aim.turn - blow.turn) * smooth(t); who.pose = falling(t, blow.aim, blow.strain, m.turn);
     } else if (last && now < last.at + last.holds) { who.pose = biting(last.aim, (now - last.at) / last.holds); m.turn = last.aim.turn; lean = 1; arm.up = 1; }
     else if (last?.flung && lifts < 1) { arm.up = blow ? Math.max(0.02, clamp(1 - (blow.from - now) / FEEL.raise)) : 0.02; who.pose = flung(last.aim, lifts, m.turn, blow ? arm.up : 0); lean = 1 - 1.5 * out3(clamp(lifts / 0.3)) + 0.5 * smooth(clamp((lifts - 0.45) / 0.55)); }
-    else if (last && lifts < 1 && !who.walking) { who.pose = raised(arm, m.turn, now, last.aim, lifts); lean = 1 - smooth(lifts); }
+    else if (last && lifts < 1) { if (!blow) arm.up = 1; /* It comes all the way up, also when the rock is gone, and only then goes down. */ who.pose = raised(arm, m.turn, now, last.aim, lifts); lean = 1 - smooth(lifts); }
     else { who.pose = raised(arm, blow || wants ? m.turn : turnsBack(m.turn, who.shown.facing, m.out), now, null, 1); if (who.walking || lifts >= 1) m.last = null; }
     if (own && this.breathless) who.pose = { ...who.pose, asleep: true };
     m.feet.put(who, now, seconds, !!blow || !who.walking && (!!wants || lifts < 1), rock ? Math.atan2(rock.x - who.shown.x, rock.z - who.shown.z) : m.turn, (blow ?? last)?.aim.lunge, lean, arm.up);
