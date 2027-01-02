@@ -1445,7 +1445,7 @@ class CombatScene implements Scene {
           if (!held.thrown && real >= (kinOf(swing.weapon) === 'willow_bow' ? looseAt(swing.weapon, swing.move) : contact)) {
             held.thrown = true; this.land(person.id, shown, swing, now);
             // The sound comes right with the string, and doesn't wait for the server's word of the arrows.
-            if (kinOf(swing.weapon) === 'willow_bow') fight.note({ t: 'bow', does: swing.weapon === 'emberwood_crossbow' ? swing.move === 5 ? 'huge' : swing.move > 5 ? 'hops' : 'bolt' : swing.weapon === 'ramhorn_bow' ? (['quick', 'twin', 'ray', 'fan'] as const)[swing.move]! : volleyOf(swing.weapon, swing.move).kind, by: person.id, x: shown.x, z: shown.z, dir: swing.dir, n: 1 });
+            if (kinOf(swing.weapon) === 'willow_bow') fight.note({ t: 'bow', does: swing.weapon === 'emberwood_crossbow' ? swing.move === 5 ? 'huge' : swing.move > 5 ? 'hops' : 'bolt' : swing.weapon === 'ramhorn_bow' ? (['quick', 'twin', 'ray', 'fan'] as const)[swing.move]! : swing.weapon === 'emberwood_greatbow' && swing.move === 2 ? 'finale' : volleyOf(swing.weapon, swing.move).kind, by: person.id, x: shown.x, z: shown.z, dir: swing.dir, n: 1 });
           }
         } else held.stance = punching(swing.move, ms, held.from);
         if (swing.weapon === 'fists' && !held.thrown && ms >= contact * 0.6) { 
@@ -1762,17 +1762,17 @@ class CombatScene implements Scene {
         const back = h.dir + Math.PI;
         if (h.does === 'pierce') {
           // What the arrow does to whom it met comes with the hit itself, see `struck`.
-          if (h.n < 4) this.star(h.x - Math.sin(h.dir) * 0.2, 0.62, h.z - Math.cos(h.dir) * 0.2, 0.5, now, true);
+          const last = this.fight.weaponOf(h.by) === 'emberwood_greatbow' && this.fight.swings.get(h.by)?.move === 2;
+          if (h.n < 4) this.star(h.x - Math.sin(h.dir) * 0.2, 0.62, h.z - Math.cos(h.dir) * 0.2, last ? 0.95 : 0.5, now, true);
+          if (last) this.stir.loosed(h, h.dir, 1.2);
           bits.throw('dust', 2, h.x, h.z, h.dir, 0.35, 5, [CREAM]);
         } else if (h.does === 'stick') { bits.throw('dust', 3, h.x, h.z, back, 0.7, 1.8, DUST); under.mow?.(h.x, h.z, 1, back, 0.7, 2); this.stir.arrow(h.by, h, h.dir, now); }
-        else if (h.does === 'fan' || h.does === 'ray') {
-          bits.throw('dust', 7, h.x, h.z, back, 0.8, 2.2, DUST);
-          this.stir.loosed(h, h.dir, 1.6);
-          // The greatbow kicks back.
-          if (h.by === this.game.you && this.fight.weaponOf(h.by) === 'emberwood_greatbow') this.kicks(back, this.fight.swings.get(h.by)?.move === 2 ? 0.14 : 0.09, now);
+        else if (h.does === 'fan' || h.does === 'ray' || h.does === 'finale') {
+          bits.throw('dust', h.does === 'finale' ? 16 : 7, h.x, h.z, back, 0.8, 2.2, DUST);
+          this.stir.loosed(h, h.dir, h.does === 'finale' ? 2.6 : 1.6);
         } else if (h.does === 'quick' || h.does === 'twin') this.stir.loosed(h, h.dir, 1);
         // Everyone comes onto the line of its right click.
-        else if (h.does === 'roots' && h.n && h.by === this.game.you) this.kicks(0.733, 0.08, now);
+        else if (h.does === 'slams') { if (h.by === this.game.you) { this.jolt(0.733, ownShake(0.16, now), now, 0.16); this.fight.halt(45); } }
         break;
       }
       case 'cast': case 'healed': case 'swing': case 'echo': case 'struck': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'toot': case 'plug': case 'dizzy': case 'crag': break;
