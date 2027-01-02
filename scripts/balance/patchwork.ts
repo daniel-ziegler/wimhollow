@@ -27,14 +27,14 @@ const skip = () => {};
 export interface Measured { damage: number; heals: number; triggers: Map<string, number>; rights: number; beaten: number }
 const RANK = rankOf('champion');
 const AT: readonly (readonly [number, number])[] = [[0, 1.15], [-1.0, 1.25], [1.0, 1.25], [-0.5, 2.1], [0.5, 2.1]];
-export function measure(rows: readonly Row[], { foes = 1, seconds = 40, seed = 1, dashes = 4000 } = {}): Measured {
-  let now = 1e12, ready = 0;
+export function measure(rows: readonly Row[], { foes = 1, seconds = 40, seed = 1, dashes = 4000, /** They press Shift whenever it is ready. */ shifts = false } = {}): Measured {
+  let now = 1e12, ready = 0, shift = 0;
   const triggers = new Map<string, number>(), world = new World(OPEN as never), adventure = new Adventure(world, NEW_ADVENTURE, {
     now: () => now, random: random(seed), cleared: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip },
     tell(message) {
       if (message.t !== 'news') return;
       // Patches make a right click ready sooner, so go by what the game says.
-      if (message.feature === 'abilities') { const { slot, ready: left } = message.news as { slot?: string; ready?: number }; if (slot === 'offhand') ready = now + (left ?? 0); return; }
+      if (message.feature === 'abilities') { const { slot, ready: left } = message.news as { slot?: string; ready?: number }; if (slot === 'offhand') ready = now + (left ?? 0); else if (slot === 'pendant') shift = now + (left ?? 0); return; }
       if (message.feature !== 'between') return;
       const n = message.news as { chain?: { item: string }; moment?: { item: string } }, item = n.chain?.item ?? n.moment?.item;
       if (item) triggers.set(item, (triggers.get(item) ?? 0) + 1);
@@ -47,7 +47,7 @@ export function measure(rows: readonly Row[], { foes = 1, seconds = 40, seed = 1
   adventure.give(you, count); liftPockets(adventure, you, 40); lay(adventure, you, boardWith(rows)); calmDown(you);
   adventure.moveTo(you, spawn.x, spawn.z);
   const spots = AT.slice(0, foes), all: (Imp | null)[] = spots.map(() => null), full = fullHealth(kindOf({ kind: 'imp', rank: RANK } as Imp), { form: 0 } as Imp, true), had = spots.map(() => 0);
-  const hero = healthOf(adventure, you) as { health: number; most: number; move: number; blow: unknown }, worn = wornOn(boardWith(rows)), right = rightOf(worn.weapon), last = WEAPONS[weaponOf(worn)].moves.length - 1;
+  const hero = healthOf(adventure, you) as { health: number; most: number; move: number; finale: number; blow: unknown }, worn = wornOn(boardWith(rows)), right = rightOf(worn.weapon), last = WEAPONS[weaponOf(worn)].moves.length - 1, finales = buildFrom(boardWith(rows), worn).slots.weapon?.finales ?? 0;
   let damage = 0, heals = 0, beaten = 0, rights = 0, seq = 0, dash = 0, next = now + 1500, hurts = now + 2000, side = 1, low = hero.most * 0.6;
   // A second and a half to land in the world.
   const begins = now + 1000, ends = begins + seconds * 1000;
@@ -69,7 +69,8 @@ export function measure(rows: readonly Row[], { foes = 1, seconds = 40, seed = 1
       world.look(you, 0);
       if (dashes && now >= next && you.charge >= 1) { dash = 1; next = now + dashes; world.receive(you, ++seq, [{ dx: side, dz: 0, dash }], 0); }
       else {
-        if (right && now >= ready && !hero.blow && (last < 1 || hero.move === last || hero.move < 0 || hero.move > last)) { FEATURES.abilities.ask!(adventure, you, { press: 'offhand', dir: 0, x: you.x, z: you.z + 1.2 }); if (now >= ready) ready = now + 200; if (ready > now + 200 || !right.wait) rights++; }
+        if (right && now >= ready && !hero.blow && (last < 1 || hero.move === last && hero.finale >= finales || hero.move < 0 || hero.move > last)) { FEATURES.abilities.ask!(adventure, you, { press: 'offhand', dir: 0, x: you.x, z: you.z + 1.2 }); if (now >= ready) ready = now + 200; if (ready > now + 200 || !right.wait) rights++; }
+        if (shifts && now >= shift && now > begins + 3000) { FEATURES.abilities.ask!(adventure, you, { press: 'pendant', dir: 0 }); if (now >= shift) shift = now + 200; }
         FEATURES.combat.ask!(adventure, you, { punch: 0, seen: now });
       }
     }

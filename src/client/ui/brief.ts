@@ -1,5 +1,6 @@
 // The short version of a tooltip: what you understand at a glance. Holding Control shows everything (tipBody in tip.ts), and letting go the short one again.
 // Nothing here is written for an item either. It picks from the same data as the whole tooltip: which of its numbers and effects come first. docs/guide/texts.md says what each kind of item shows.
+import { TOUCH } from '../../rules/patch-touch';
 import { likeLine, likeOf } from './like-text';
 import { hands } from '../hands';
 import { WEAPONS, isWeapon } from '../../rules/features/combat';
@@ -87,7 +88,7 @@ function other(item: ItemId): string {
 const lengthOf = (html: string) => plainOf(html).replace(/\s+/g, ' ').trim().length;
 /** The short version of what stands below the name and the kind. Null where the whole one is short already. */
 export function briefOf(item: ItemId, all: string): string | null {
-  if (isPatch(item) && !sews()) return null;
+  if (isPatch(item) && (!sews() || TOUCH.on)) return null;
   const short = wearOf(item) ? gear(item) : isPatch(item) ? patch(item) : other(item), long = lengthOf(all);
   return !short || long < 120 || lengthOf(short) > long * 0.6 ? null : short;
 }

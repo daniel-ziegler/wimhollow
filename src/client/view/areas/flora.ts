@@ -50,11 +50,20 @@ const GROWS: Record<AreaId, (x: number, z: number, roll: number, shore: number) 
   shelves: (x, z, roll) => { const m = patch(x, z, 2.4, 19); return patch(x, z, 2.8, 5) > 0.62 && roll < 0.4 ? ['duskfern', 0] : m > 0.7 && roll < 0.4 ? ['dusktuft', 0] : m < 0.22 && roll < 0.4 ? ['spire', 1] : null; },
   puffs: (x, z, roll) => { const m = patch(x, z, 2.4, 19); return patch(x, z, 3, 5) > 0.66 && roll < 0.42 ? ['dusktuft', 0] : m > 0.7 && roll < 0.4 ? ['spire', 0] : m < 0.3 && roll < 0.3 ? ['snowbell', 1] : null; },
 };
+/** Golden bracken in wide drifts, with open grass between them and hardly any flowers. */
+function amongCubs(x: number, z: number, roll: number): Plant | null {
+  const gold = patch(x, z, 4.2, 71);
+  if (gold > 0.5) return roll < 0.3 || roll > 0.9 ? ['bracken', 0] : null;
+  return gold < 0.3 && roll < 0.2 ? ['fern', 0] : roll > 0.992 ? ['poppy', 0] : null;
+}
 /** The plant of an area at a spot, null for grass, or undefined outside all areas. */
 export function floraAt(wild: Wild, x: number, z: number, roll: number, shore: number): Plant | null | undefined {
   const n = wild.area?.(x, z) ?? -1;
   // Toward its edge an area gives way, one plant after another.
   if (n < 0 || wild.deep!(x, z) < 3.5 * chance(Math.floor(x * 1.7), Math.floor(z * 1.7), 811)) return undefined;
+  // Where thistle cubs live, their own plants take the place of most others, one after another toward its edge.
+  const own = wild.country?.(x, z) ?? 0;
+  if (own > 0 && chance(Math.floor(x * 1.3), Math.floor(z * 1.3), 813) < own) return amongCubs(x, z, roll);
   return GROWS[AREAS[n]!.id](x, z, roll, shore);
 }
 
@@ -76,6 +85,8 @@ export const sunUnder = (wild: Wild, x: number, z: number) => { const k = shareO
 const GRASS: { readonly [A in AreaId]?: readonly number[] } = {
   giants: [0x4f9455, 0x66a555, 0x3f8453, 0x2f7050], caps: [0x8465aa, 0xa07fbe, 0x70529a, 0x5c4488], glow: [0x6460b4, 0x7a7ac6, 0x5550a2, 0x474492], shelves: [0x8468a6, 0xa184b8, 0x715696, 0x614886], puffs: [0x8965be, 0xa47fd1, 0x7452ab, 0x5e4198],
 };
+/** What the grass is multiplied by in the cubs' country: dry and golden. */
+const DRY = [1.8, 1.24, 0.8];
 const TILES = 2; // for each point of the picture
 /** What the color of the grass is multiplied by everywhere. A half of what a point can hold is no change. */
 export const grassTints = (...of: Parameters<typeof tintsSlowly>): THREE.DataTexture => finished(tintsSlowly(...of));
@@ -85,10 +96,10 @@ export function* tintsSlowly(wild: Wild, start: number, tiles: number, lighter: 
   const by = AREAS.map(({ id, hollow }) => { const own = GRASS[id], usual = hollow ? STYLE.hollow.grass : STYLE.grass; return own && [0, 1, 2].map(i => own.reduce((sum, c, k) => sum + light(c)[i]! / light(usual[k]!)[i]!, 0) / own.length); });
   if (wild.area) for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
     if (!i && j % 8 === 0) yield;
-    const x = start + (i + 0.5) * TILES, z = start + (j + 0.5) * TILES, tint = by[wild.area(x, z)], light = lighter(x, z);
-    if (!tint && light === 1) continue;
+    const x = start + (i + 0.5) * TILES, z = start + (j + 0.5) * TILES, tint = by[wild.area(x, z)], light = lighter(x, z), dry = wild.country?.(x, z) ?? 0;
+    if (!tint && light === 1 && !dry) continue;
     const k = tint ? Math.min(1, wild.deep!(x, z) / 5) : 0;
-    for (let c = 0; c < 3; c++) data[(j * side + i) * 4 + c] = Math.min(255, Math.round(128 * light * (1 + ((tint?.[c] ?? 1) - 1) * k)));
+    for (let c = 0; c < 3; c++) data[(j * side + i) * 4 + c] = Math.min(255, Math.round(128 * light * (1 + ((tint?.[c] ?? 1) - 1) * k) * (1 + (DRY[c]! - 1) * dry)));
   }
   // The sand of the beaches, for `sandy` in paint.ts.
   if (wild.coast) for (let j = 0; j < side; j++) { if (j % 8 === 0) yield; for (let i = 0; i < side; i++) data[(j * side + i) * 4 + 3] = Math.min(255, Math.max(0, (wild.coast.sand(start + (i + 0.5) * TILES, start + (j + 0.5) * TILES) + 4) * 32)); }

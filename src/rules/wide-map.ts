@@ -150,6 +150,8 @@ export interface Region {
   readonly apart: number; readonly group: readonly number[];
   /** How far its open ground reaches, or 0 where the trees stay. */
   readonly open: number;
+  /** Where its homes are, in place of some by chance. */
+  readonly homes?: readonly Point[];
 }
 export const REGIONS: readonly Region[] = [
   { id: 'camp', name: 'The Imp Camp', line: 'Imps live here, and they guard a chest.', x: 183, z: 86, radius: 15, kind: 'imp', apart: 8, group: [1, 2, 1], open: 12 },
