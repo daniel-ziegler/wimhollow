@@ -14,7 +14,7 @@ import { BIOMES, shrineSpots } from './shrine-spots';
 
 export const MOST_LEVEL = 16;
 /** The XP that it takes to get from level 1 to 2, from 2 to 3 and so on. The first ones come quickly, and then each takes clearly more than the one before.
- * Tobias asked for about 75% more time up to level 16 than level 10 took before (14,270 XP), on a similar curve. `npm run balance:xp` measures how much hunting gives.
+ * Tobias asked for about 75% more time up to level 16 than level 10 took before (14,270 XP), on a similar curve. `npm run balance:climb` measures how long each one takes, and `npm run balance:xp` how much hunting gives.
  * The last line counts, and the ones before are what the levels took once. To change the numbers, add a line with a new note and never edit one that is merged: each world goes through the lines it hasn't had yet, so everyone keeps their level and their share of the next one (`keepShare`). */
 export const NUMBERS: readonly { /** Saved with each world that has these. */ readonly note: string; readonly takes: readonly number[] }[] = [
   { note: 'levels:longer', takes: [60, 120, 180, 240, 300, 360, 420, 480, 540] },
@@ -22,6 +22,8 @@ export const NUMBERS: readonly { /** Saved with each world that has these. */ re
   { note: 'levels:steepest', takes: [60, 140, 300, 600, 1100, 1900, 3050, 4700, 7200] },
   { note: 'levels:gentler', takes: [60, 140, 250, 420, 700, 1200, 2100, 3650, 5750] },
   { note: 'levels:sixteen', takes: [60, 130, 190, 260, 350, 470, 640, 870, 1180, 1600, 2150, 2850, 3750, 4750, 5750] },
+  // With those, fights showed the way to 16 as only 25 to 75% longer than the one to 10 was, because people gain XP faster the further they come.
+  { note: 'levels:longer-end', takes: [60, 130, 190, 260, 350, 470, 640, 870, 1180, 1600, 2600, 3500, 4550, 5850, 8000] },
 ];
 const TAKES = NUMBERS.at(-1)!.takes;
 /** The XP that it takes to get from this level to the next. */

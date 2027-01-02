@@ -16,7 +16,7 @@ import { levelOfChampion, powerOf, tierOf } from '../../src/rules/features/kinds
 import { lift, MOST_LEVEL, XP, xpUpTo } from '../../src/rules/features/levels';
 import { silkFor } from '../../src/rules/features/silk';
 import { trickle } from '../../src/rules/features/teaching';
-import { dangerOf, stormXp } from '../../src/rules/features/tier-spread';
+import { dangerOf, homeXp } from '../../src/rules/features/tier-spread';
 import { levelThere } from '../../src/rules/hard-places';
 import { THREAD, threadOf, TOP_THREAD } from '../../src/rules/golden-thread';
 import { RECIPES, recipesOf, type ItemId } from '../../src/rules/items';
@@ -72,7 +72,7 @@ const dens = densOf(adventure).finish(), inner = dens as unknown as { size(den: 
 interface Home { den: Den; foes: { kind: ImpKind; rank: number; lasts: number }[]; xp: number; strong: boolean }
 const homes: Home[] = dens.all.map(den => {
   const strong = dens.strong(den), foes = dens.ranksOf(den, inner.size(den), true).map((rank, i) => { const kind = strong?.[i]?.[0] ?? den.crew?.[i % den.crew.length] ?? den.kind; return { kind, rank, lasts: lastsAt(kind, dangerOf(adventure, den, inner.fromStart(den)), rank, !!strong) }; });
-  return { den, foes, strong: !!strong, xp: foes.reduce((n, f) => n + Math.round((f.kind === 'bellstilt' ? XP.bellstilt : XP.enemy) * powerOf(f.kind, f.rank).worth * stormXp(adventure, den)), 0) };
+  return { den, foes, strong: !!strong, xp: foes.reduce((n, f) => n + Math.round((f.kind === 'bellstilt' ? XP.bellstilt : XP.enemy) * powerOf(f.kind, f.rank).worth * homeXp(adventure, den)), 0) };
 }).filter(h => (levelThere(adventure.land, h.den.x, h.den.z) ?? 1) >= 5);
 const known = new Map<string, { seconds: number; hurt: number }>(), due = new Map<Den, number>();
 const fought = (h: Home) => {
