@@ -31,6 +31,10 @@ export const WHIRL = {
   /** Knocked away while it spins. */
   fly: { speed: 11, time: 750, near: 0.45, /** It harms no enemy that it meets. It and they are stunned for this long. */ stuns: 500 },
 } as const;
+/** How it gets going, each time it begins to spin: nearly on the spot at first, and then faster and faster. Tobias found that it dashed at people right from the start. Most are parts of its full swing, and `curve` bends how that becomes speed, so that it gains little at first and more later.
+ * from: how fast it begins. over: how long it takes from there to full speed, in milliseconds. hurts: below this it goes round too slowly to hurt anybody. longer: how much longer each run lasts, to make up for the slow beginning.
+ * thrown: what a hit, or running into somebody, leaves of its speed at most. wall: the same for a bounce. */
+export const WHIRL_RISE = { from: 0.15, over: 1200, curve: 1.5, hurts: 0.35, longer: 700, thrown: 0.55, wall: 0.7 };
 /** What is different in worlds with gear. */
 export const WHIRL_WITH_GEAR = {
   speed: 7.2, spin: 3600, walk: 4, turn: 3, sway: { least: 0.1, most: 0.3 },
@@ -38,8 +42,8 @@ export const WHIRL_WITH_GEAR = {
   aim: 1.6,
   /** A hit while it spins makes it hop back, but not one that comes within `calm` after another. */
   calm: 400,
-  /** How fast it hops back at first and for how long, slower and slower. Then it needs `gains` to be at full speed again. */
-  hit: { speed: 9, time: 400 }, wall: { speed: 3, time: 200 }, met: { speed: 6, time: 700 }, gains: 250,
+  /** How fast it hops back at first and for how long, slower and slower. Then it goes on from what WHIRL_RISE leaves it. */
+  hit: { speed: 9, time: 400 }, wall: { speed: 3, time: 200 }, met: { speed: 6, time: 700 },
   /** Thrown back while it doesn't spin. */
   light: 7,
 } as const;
@@ -119,8 +123,10 @@ export interface Top { damage: number; stuns: number; /** Batted away, it is diz
 const ENDS = 0.35;
 export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): boolean {
   const { adventure, t, who } = step, { now, gear } = adventure, { memory } = imp, walk = gear ? WHIRL_WITH_GEAR.walk : WHIRLIGILL.speed;
-  /** At full speed at once, the way it is going. */
+  /** So fast at once, the way it is going. */
   const fly = (speed: number) => { imp.vx = Math.sin(imp.dir) * speed * step.quick; imp.vz = Math.cos(imp.dir) * speed * step.quick; imp.facing = imp.dir; };
+  /** It loses speed, down to this part of it. */
+  const slows = (to: number) => { memory.pace = Math.min(memory.pace ?? to, to); };
   const { thrown } = imp, flung = !!thrown && now < thrown.at + thrown.ms;
   // Flying, it goes straight on through whoever it meets, and stuns them. That stuns itself too, as it lands.
   if (thrown?.flies && flung) for (const other of step.others) if (other.state !== 'dead' && other.state !== 'sprout' && !thrown.met.has(other.id) && step.far(other) < WHIRL.fly.near + step.wide(other)) { thrown.met.add(other.id); step.daze(other, own.stuns); }
@@ -144,18 +150,19 @@ export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): b
       if (memory.shoved) { memory.shoved = 0; if (!memory.waited && t > WHIRLIGILL.wind - 300) { memory.waited = 1; imp.since += 300; } }
       if (who && t < WHIRLIGILL.wind - WHIRLIGILL.lock) imp.dir += clamp(wrap(step.to(who) - imp.dir), 0.35);
       imp.facing = imp.dir;
-      if (t >= WHIRLIGILL.wind) { if (!memory.again) imp.form = 0; memory.waited = 0; memory.runs = memory.again ? memory.runs! + 1 : 0; memory.again = 0; memory.bounces = 0; memory.hit = 0; memory.sore = 0; memory.way = imp.dir; memory.even = 0; memory.gap = Infinity; memory.clock = now; memory.back = 0; memory.struck = 0; const { least, most } = (gear ? WHIRL_WITH_GEAR : WHIRL).sway; memory.sway = (adventure.random() < 0.5 ? -1 : 1) * (least + adventure.random() * (most - least)); step.set('rush'); }
+      if (t >= WHIRLIGILL.wind) { if (!memory.again) imp.form = 0; memory.waited = 0; memory.runs = memory.again ? memory.runs! + 1 : 0; memory.again = 0; memory.bounces = 0; memory.hit = 0; memory.sore = 0; memory.way = imp.dir; memory.even = 0; memory.gap = Infinity; memory.clock = now; memory.back = 0; memory.struck = 0; memory.pace = WHIRL_RISE.from; const { least, most } = (gear ? WHIRL_WITH_GEAR : WHIRL).sway; memory.sway = (adventure.random() < 0.5 ? -1 : 1) * (least + adventure.random() * (most - least)); step.set('rush'); }
       return true;
     case 'rush': {
       /** Goes on this way, and begins to sway anew from there. */
-      if (flung) { imp.facing = imp.dir = Math.atan2(thrown.to.x - thrown.from.x, thrown.to.z - thrown.from.z); memory.clock = now; memory.back = now; memory.wall = 0; if (who) memory.way = step.to(who); memory.even = t; return true; }
+      if (flung) { imp.facing = imp.dir = Math.atan2(thrown.to.x - thrown.from.x, thrown.to.z - thrown.from.z); slows(WHIRL_RISE.thrown); memory.clock = now; memory.back = now; memory.wall = 0; if (who) memory.way = step.to(who); memory.even = t; return true; }
       const off = (way: number) => { imp.dir = memory.way = way; memory.even = t; };
       const { speed: usual, spin, turn, aim } = gear ? WHIRL_WITH_GEAR : WHIRL, speed = usual * (1 + SIGNS.whirl.faster * imp.form), hops = now < (memory.back ?? 0);
+      if (!hops) memory.pace = Math.min(1, (memory.pace ?? WHIRL_RISE.from) + STEP_MS / WHIRL_RISE.over * (1 - WHIRL_RISE.from));
       if (hops) {
         imp.dir = memory.backWay!;
         if (bounce(imp, step, memory.backSpeed!)) memory.backWay = imp.dir;
-      } else if (bounce(imp, step, speed)) {
-        memory.bounces!++;
+      } else if (bounce(imp, step, speed * memory.pace! ** WHIRL_RISE.curve)) {
+        memory.bounces!++; slows(WHIRL_RISE.wall);
         if (gear) hopBack(imp, imp.dir, WHIRL_WITH_GEAR.wall, true);
         off(imp.dir + (who ? clamp(wrap(step.to(who) - imp.dir), aim) : 0));
       } else {
@@ -165,14 +172,14 @@ export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): b
       const seen = trail(imp, now - WHIRL.late);
       memory.clock = now; memory.gap = Math.min(...[...adventure.players.values()].filter(p => step.may(p)).map(p => Math.hypot(p.x - seen.x, p.z - seen.z)));
       // While it hops back it hurts nobody, although people still see it come for a moment.
-      if (!hops && now >= memory.hit!) for (const p of adventure.players.values()) if (Math.hypot(p.x - seen.x, p.z - seen.z) < touchOf(imp.form) * step.reach && !step.strikes(p) && step.may(p) && step.sees(p) && step.hurt(p, own.damage)) { memory.hit = now + WHIRL.again; if (isScary(imp)) { goOn(imp, step, p, away(p, seen)); break; } if (gear) hopBack(imp, away(p, seen), WHIRL_WITH_GEAR.met); else off(away(p, seen)); }
-      if (memory.bounces! > WHIRL.bounces || t > spin + SIGNS.whirl.longer * imp.form) {
+      if (!hops && memory.pace! >= WHIRL_RISE.hurts && now >= memory.hit!) for (const p of adventure.players.values()) if (Math.hypot(p.x - seen.x, p.z - seen.z) < touchOf(imp.form) * step.reach && !step.strikes(p) && step.may(p) && step.sees(p) && step.hurt(p, own.damage)) { memory.hit = now + WHIRL.again; if (isScary(imp)) { goOn(imp, step, p, away(p, seen)); break; } slows(WHIRL_RISE.thrown); if (gear) hopBack(imp, away(p, seen), WHIRL_WITH_GEAR.met); else off(away(p, seen)); }
+      if (memory.bounces! > WHIRL.bounces || t > spin + WHIRL_RISE.longer + SIGNS.whirl.longer * imp.form) {
         // A higher one takes another run-up at once.
         if (who && memory.runs! < moreOf('whirl', imp.rank)) { memory.again = 1; imp.dir = step.to(who); step.set('wind'); return true; }
         memory.ready = now + WHIRLIGILL.tired + WHIRL.every; step.set('tired'); return true; }
       const left = ((memory.back ?? 0) - now) / (memory.backFor || 1);
       if (left > 0) { imp.dir = memory.backWay!; fly(memory.backSpeed! * left); if (who && !memory.wall) memory.way = step.to(who); memory.even = t; return true; }
-      fly(speed * Math.min(1, 0.4 + t / 250, gear ? 0.2 + (now - (memory.back ?? 0)) / WHIRL_WITH_GEAR.gains : 1));
+      fly(speed * memory.pace! ** WHIRL_RISE.curve);
       return true;
     }
     case 'slash': {

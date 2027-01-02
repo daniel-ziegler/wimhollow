@@ -84,6 +84,8 @@ export class LastSeamantis extends Seamantis {
   /** Whoever hasn't had their own fight with the Seamantis yet isn't part of this one. */
   protected override counts(p: Player) { return !isOnOwn(this.adventure, p); }
   protected override canWake(p: Player) { return this.counts(p); }
+  /** Tonight she is there for everyone. */
+  protected override thereFor() { return true; }
   protected override gifts(p: Player) { return this.giftsOf(p); }
   stage = 1;
   /** Whether her shadow repeats what she does now, and the spot around which it stands across from her then, if it does. */

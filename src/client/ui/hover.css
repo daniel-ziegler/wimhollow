@@ -1,0 +1,11 @@
+/* Every button answers to the mouse, because Tobias asked for that: it gets a little lighter, and a seam in the color of its own words shows along its edge, as if it were sewn on.
+   Nothing here weighs anything (`:where`), so whatever a button says for itself wins, and a new button needs nothing at all. `npm run hovers` tries it in every window.
+   The seam lies inside the button, where no window cuts it off. Fingers don't hover: there it would stay after each tap.
+   The ring for the keyboard is in style.css. */
+:where(button, summary, select, a[href], [role="button"], [role="tab"], label:has(> input), input:is([type="checkbox"], [type="radio"], [type="range"])) { transition: filter .12s; }
+:where(:root:not(.by-touch) :is(button, summary, select, a[href], [role="button"], [role="tab"], label:has(> input), input:is([type="checkbox"], [type="radio"], [type="range"])):hover:not(:disabled, [aria-disabled="true"])) { filter: brightness(1.07); outline: 1.5px dashed color-mix(in srgb, currentColor 45%, transparent); outline-offset: -4px; }
+:where(:root:not(.by-touch) :is(button, summary, select, a[href], [role="button"], [role="tab"], label:has(> input)):active:not(:disabled, [aria-disabled="true"])) { filter: brightness(.93); }
+/* A slider's box is larger than what one sees of it, and a tick box is too small, so they only get lighter. */
+:where(:root:not(.by-touch) input:hover) { outline: none; }
+/* What Wim says goes away when it is clicked. */
+:where(:root:not(.by-touch)) .wim-says:hover { filter: brightness(1.05); }

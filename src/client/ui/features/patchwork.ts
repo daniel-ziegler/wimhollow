@@ -23,6 +23,9 @@ import { itemEffects } from '../item-effects';
 import { chainRow, chainsOn } from '../chain-text';
 import { JOINS, loopsAlone, loopsOf } from './patchwork-loops';
 import { symbolAt } from '../stack-symbols';
+import { likeBadge, likeHere, likeLine, likeOf } from '../like-text';
+import { PLACES } from '../../../rules/patch-places';
+import { RESTING } from '../../../rules/patch-ways';
 import { SPOTS, spotsIn } from '../../../rules/patch-spots';
 import { around } from '../kinds';
 import { INSTEAD, isAside, kindLine, MORE_TIPS, partsOf, patchLines, PICTURE, PINS, stayCalm, tipBody, tipText, weaponText } from '../tip';
@@ -168,6 +171,16 @@ function currents(pieces: readonly Placed[], does: Working): string {
 function connectors({ currents, arrows }: Working, pieces: readonly Placed[]): string {
   return currents.filter(c => !isWire(pieces[c.to]!.item) && !arrows.some(a => a.x === c.x && a.y === c.y && a.way === c.way)).map(c => `<g class="connector" data-connects="${c.by.join(' ')}" data-to="${c.to}" transform="${over(c)} scale(.82)">${connector(ELEMENT_COLORS[c.element])}</g>`).join('');
 }
+/** The lower right square of a piece, where its badge is. */
+const cornerOf = (cells: readonly Cell[]) => cells.reduce((a, c) => (c[1] > a[1] || (c[1] === a[1] && c[0] > a[0]) ? c : a));
+/** For the trial of where patches lie (rules/patch-places.ts): what each patch likes, and a stitch to it where they touch. */
+function likings(pieces: readonly Placed[], does: Working): { stitches: string; badges: string } {
+  const all = [...does.likes];
+  return {
+    stitches: all.flatMap(([id, { by }]) => by.map(o => { const mine = cellsOf(pieces[id]!), other = new Set(cellsOf(pieces[o]!).map(c => keyOf(...c))); const at = mine.flatMap(([x, y]) => WAYS.flatMap(([dx, dy]): [number, number, number, number][] => (x + dx >= 0 && x + dx < FIELD && other.has(keyOf(x + dx, y + dy)) ? [[x, y, dx, dy]] : [])))[0]; if (!at) return ''; const [x, y, dx, dy] = at, cx = (x + 0.5 + dx * 0.5) * Q, cy = (y + 0.5 + dy * 0.5) * Q, line = [-16, 0, 16].map(n => `M${cx + dy * n - dx * 8} ${cy + dx * n - dy * 8}L${cx + dy * n + dx * 8} ${cy + dx * n + dy * 8}`).join(''); return `<path d="${line}" fill="none" stroke="${LINE}" stroke-width="8" stroke-linecap="round"/><path d="${line}" fill="none" stroke="#ffc93d" stroke-width="4.4" stroke-linecap="round"/>`; })).join(''),
+    badges: all.map(([id, { like, adds }]) => { if (!adds && PLACES.on !== 'likes') return ''; const [x, y] = cornerOf(cellsOf(pieces[id]!)); return likeBadge(like, (x + 1) * Q - 2, (y + 1) * Q - 2, adds ? does.much.get(id) ?? 1 : 1); }).join(''),
+  };
+}
 /** The level of the element on a piece: one to three small signs of it, such as flames. On a patch they are at the lower left corner. top: on gear they are at the upper left, because the dots for its patches are below, and beside the handle of a pocket if that is there. */
 function levelMark(cells: readonly Cell[], level: number, element: Kind, top: boolean, handles: readonly (readonly [number, number])[]): string {
   const [x, y] = cells.reduce((a, c) => ((top ? c[1] < a[1] : c[1] > a[1]) || (c[1] === a[1] && c[0] < a[0]) ? c : a)), aside = handles.some(h => h[0] === x && h[1] === (top ? y : y + 1)) ? 13 : 0;
@@ -188,8 +201,8 @@ const plainBack = (item: ItemId, cells: readonly Cell[], thick = 1) => (isWire(i
 /** A piece by itself, for the pieces beside the board. */
 function alone(item: ItemId, turn = 0, over = false, least = 2): string {
   const placed: Placed = { item, x: 0, y: 0, turn, ...(over && { over: true as const }) }, cells = cellsOf(placed), wide = Math.max(...cells.map(c => c[0])) + 1, tall = Math.max(...cells.map(c => c[1])) + 1, size = Math.max(wide, tall, least), places = loopsAlone(placed);
-  const free = pieceOf(item)!.arrows.map(([cell, way]) => { const [x, y] = cells[cell]!; return arrow({ x, y, way: (way + turn) % 4, state: 'on', element: pieceOf(item)!.turns ?? null }); }).join('') + behind(item, cells, turn);
-  return `<svg viewBox="${(wide - size) / 2 * Q - 4} ${(tall - size) / 2 * Q - 4} ${size * Q + 8} ${size * Q + 8}" aria-hidden="true">${places.below}${plainBack(item, cells, Math.min(size / 1.25, 2))}${art(placed)}${side(placed)}${free}${places.over}</svg>`;
+  const free = pieceOf(item)!.arrows.map(([cell, way]) => { const [x, y] = cells[cell]!; return arrow({ x, y, way: (way + turn) % 4, state: 'on', element: pieceOf(item)!.turns ?? null }); }).join('') + behind(item, cells, turn), like = likeOf(item), [bx, by] = cornerOf(cells), badge = like ? likeBadge(like, (bx + 1) * Q - 2, (by + 1) * Q - 2, 1) : '';
+  return `<svg viewBox="${(wide - size) / 2 * Q - 4} ${(tall - size) / 2 * Q - 4} ${size * Q + 8} ${size * Q + 8}" aria-hidden="true">${places.below}${plainBack(item, cells, Math.min(size / 1.25, 2))}${art(placed)}${side(placed)}${free}${places.over}${badge}</svg>`;
 }
 /** A piece as it hangs at the pointer, as large as on the board. hangs: the square of it that the pointer has. */
 function hanging(item: ItemId, turn: number, over: boolean, hangs: number): string {
@@ -360,6 +373,7 @@ export const patchwork: StartScreen = app => {
     for (const [o, by] of does.off) if (by === id && o !== id) lines.push(row('pays', ITEMS[board.pieces[o]!.item].name, 'stops working'));
     const drawn = why ? null : drawsOn(board, id, does);
     if (drawn) lines.push(aside(drawn));
+    if (!why && does.likes.has(id)) { if (!lines.length) lines.push(patchLines(item).replace(likeLine(item), '')); lines.push(likeHere(board, id, does)); }
     const shone = why ? null : shoneOn(board, id, does);
     if (shone) { if (!lines.length) lines.push(patchLines(item)); lines.push(`<p class="none">${shone}</p>`); }
     return lines.length || why ? `<div class="tip-text">${head}${why ? `<p class="none why">${why}</p>${patchLines(item)}` : lines.join('')}</div>` : null;
@@ -376,7 +390,7 @@ export const patchwork: StartScreen = app => {
   const spare = () => listItems(game.bag).flatMap(([item, n]) => { const left = pieceOf(item) ? Math.min(n, mostOf(item)) - onBoard(item) : 0; return left > 0 ? [{ item, left }] : []; })
     .sort((a, b) => rank(a.item) - rank(b.item));
   /** The list beside the board: everything you have that is made for it, also what is on it already. So nothing moves when you put something on. left: how many could still go on. */
-  const owned = () => listItems(game.bag).flatMap(([item, n]) => { const on = onBoard(item); return pieceOf(item) ? [{ item, n: Math.max(n, on), on, left: Math.min(n, mostOf(item)) - on }] : []; })
+  const owned = () => listItems(game.bag).flatMap(([item, n]) => { const on = onBoard(item); /* What waits for later likes nothing yet. */ return pieceOf(item) && !(PLACES.on !== 'off' && !on && RESTING.has(item)) ? [{ item, n: Math.max(n, on), on, left: Math.min(n, mostOf(item)) - on }] : []; })
     .sort((a, b) => rank(a.item) - rank(b.item));
   /** Patches in the bag that don't fit on the board, because one of that kind is all it takes. */
   const extra = () => listItems(game.bag).flatMap(([item, n]) => (isPatch(item) && n > mostOf(item) ? [{ item, n: n - mostOf(item) }] : []));
@@ -427,8 +441,8 @@ export const patchwork: StartScreen = app => {
   }
   /** How much works there. What a patch hurts counts against it, except where it can't do without. */
   const working = (b: Board) => {
-    const { arrows, areas, off } = work(b), sharp = (a: Shown) => { const { sewn, shades } = pieceOf(b.pieces[a.from]!.item)!; return a.back === 'pays' && (!!shades || !!sewn && 'push' in sewn); };
-    return arrows.reduce((n, a) => n + (a.state !== 'on' ? 0 : sharp(a) ? -0.5 : 1), 0) + areas.reduce((n, a) => n + (zoneOf(b.pieces[a.from]!.item) ? a.feels.length : -a.feels.length), 0) - off.size;
+    const { arrows, areas, off, likes } = work(b), sharp = (a: Shown) => { const { sewn, shades } = pieceOf(b.pieces[a.from]!.item)!; return a.back === 'pays' && (!!shades || !!sewn && 'push' in sewn); };
+    return arrows.reduce((n, a) => n + (a.state !== 'on' ? 0 : sharp(a) ? -0.5 : 1), 0) + areas.reduce((n, a) => n + (zoneOf(b.pieces[a.from]!.item) ? a.feels.length : -a.feels.length), 0) + [...likes.values()].reduce((n, l) => n + l.adds, 0) - off.size;
   };
   /** Lets what is in hand change places with what lies there: with as little as possible back in the bag, and best by the square that was grabbed. */
   function swap(h: Held, at: Cell): Try | null {
@@ -517,12 +531,13 @@ export const patchwork: StartScreen = app => {
   }
   /** Lights up where it would do something: for a charm where its arrow helps, for a pocket the squares beside what you wear. */
   function lights(h: Held): Set<number> {
-    const squares = new Set<number>(), all = Array.from({ length: FIELD * FIELD }, (_, i): Cell => [i % FIELD, Math.floor(i / FIELD)]);
+    const squares = new Set<number>(), liked = new Set<number>(), all = Array.from({ length: FIELD * FIELD }, (_, i): Cell => [i % FIELD, Math.floor(i / FIELD)]);
     if (h.what === 'piece') {
       const info = pieceOf(h.item)!, base = working(settled(without(h)));
       if (info.links) return squares;
-      for (const at of all) for (let t = 0; t < 4; t++) { if (t && isEven(h.item)) break; const fit = attempt(h, at, t, 0), a = fit.ok ? fit : carried(h, at, t, 0) ?? fit; if (a.ok && (info.conducts ? work(a.board).flows.some(f => a.board.pieces[f.to]!.item === h.item && cellsOf(a.board.pieces[f.to]!).some(c => keyOf(...c) === keyOf(...at))) : info.arrows.length || zoneOf(h.item) || drawOf(h.item) ? working(a.board) > base : true)) for (const c of a.cells) squares.add(keyOf(...c)); }
-      return squares;
+      for (const at of all) for (let t = 0; t < 4; t++) { if (t && isEven(h.item)) break; const fit = attempt(h, at, t, 0), a = fit.ok ? fit : carried(h, at, t, 0) ?? fit; if (a.ok && (info.conducts ? work(a.board).flows.some(f => a.board.pieces[f.to]!.item === h.item && cellsOf(a.board.pieces[f.to]!).some(c => keyOf(...c) === keyOf(...at))) : info.arrows.length || zoneOf(h.item) || drawOf(h.item) ? working(a.board) > base : true)) { const pleased = PLACES.on !== 'off' && !info.arrows.length && a.placed && !!work(a.board).likes.get(a.board.pieces.findIndex(p => p.item === h.item && p.x === a.placed!.x && p.y === a.placed!.y))?.adds; for (const c of a.cells) { squares.add(keyOf(...c)); if (pleased) liked.add(keyOf(...c)); } } }
+      // What works anywhere shows where it works better.
+      return liked.size ? liked : squares;
     }
     const worn = new Set(board.pieces.filter(p => pieceOf(p.item)!.links).flatMap(cellsOf).map(c => keyOf(...c)));
     if (h.what === 'space') for (const [x, y] of all) if (attempt(h, [x, y], 0, 0).ok && WAYS.some(([dx, dy]) => x + dx >= 0 && x + dx < FIELD && worn.has(keyOf(x + dx, y + dy)))) squares.add(keyOf(x, y));
@@ -726,7 +741,7 @@ export const patchwork: StartScreen = app => {
   /** What lies above the pieces. It is a drawing of its own, so that only what changed in it is drawn again. */
   let above: { on: Element; is: ReturnType<typeof drawnIn> } | null = null;
   /** The pictures in the list, which only change when somebody turns one, or when the battery on the board has another element. */
-  const pictures = new Map<string, string>(), pictureOf = (item: ItemId) => { const key = `${SPOTS.on} ${JOINS.as} ${item} ${turns.get(item)} ${overs.has(item)} ${isCell(item) || isSip(item) || isWire(item) || isLooped(item) ? energy : ''}`; let is = pictures.get(key); if (is === undefined) pictures.set(key, is = alone(item, turns.get(item), overs.has(item), 1.25)); return is; };
+  const pictures = new Map<string, string>(), pictureOf = (item: ItemId) => { const key = `${SPOTS.on} ${PLACES.on} ${JOINS.as} ${item} ${turns.get(item)} ${overs.has(item)} ${isCell(item) || isSip(item) || isWire(item) || isLooped(item) ? energy : ''}`; let is = pictures.get(key); if (is === undefined) pictures.set(key, is = alone(item, turns.get(item), overs.has(item), 1.25)); return is; };
   /** A swap moved pieces about in the drawing, so it has to be drawn anew. That happens once they have landed, so that the next drag doesn't wait for it. */
   let moved = false, tidies = 0;
   /** Writes the numbers beside the board, if that hasn't happened yet for the last drawing. Returns whether anything changed. */
@@ -775,6 +790,7 @@ export const patchwork: StartScreen = app => {
     if (moved) { moved = false; cloth.forget(); }
     const news = cloth.draw([h?.what === 'piece' && !reads(h) ? dusk(!pieceOf(h.item)!.free && h.from < 0) : '', wrapped(grid), spaces, places, wrapped(joins.below), ...pieces, '<g class="upper"></g>']), over_ = svg.querySelector(':scope > .upper')!;
     if (above?.on !== over_) above = { on: over_, is: drawnIn(over_) };
+    const liking = likings(shown.pieces, does_);
     const lines = above.is.draw(([
       yes,
       does_.arrows.map(a => { const from = shown.pieces[a.from]!, beside = a.state === 'on' && next(a); return beside && !(battery?.pieces.includes(a.from) && battery.pieces.includes(shown.pieces.indexOf(beside))) ? `<g class="seam" data-seam="${a.from} ${shown.pieces.indexOf(beside)}" transform="${over(a)}">${seam(helps(from, a.from), wornIn(from.item), wornIn(beside.item))}</g>` : ''; }),
@@ -786,7 +802,8 @@ export const patchwork: StartScreen = app => {
       joins.over,
       does_.arrows.filter(a => !isMet(a, does_.arrows)).map(a => arrow(a, (a.state === 'on' && joins.moves.get(edgeOf(a.x, a.y, a.way))) || 0)),
       shown.pieces.map((_, id) => pips(id)).join(''),
-      shown.pieces.map((p, id) => sunny(cellsOf(p), Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)),
+      shown.pieces.map((p, id) => sunny(cellsOf(p), does_.likes.get(id)?.adds ? 1 : Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)),
+      liking.stitches, liking.badges,
       [...does_.levels].map(([id, level]) => { const of = does_.currents.find(c => c.to === id)?.element; return of ? levelMark(cellsOf(shown.pieces[id]!), level, of, !!wornIn(shown.pieces[id]!.item), grips.map(c => handleOf(shown, c))) : ''; }),
       chainNumbers(shown.pieces, does_),
       [...new Set([...does_.off.keys(), ...does_.crowded.keys()])].map(id => (isDry(does_, id) ? dry : stopped)(cellsOf(shown.pieces[id]!))).join(''),
@@ -808,7 +825,7 @@ export const patchwork: StartScreen = app => {
 
     const before = sumOf(board), after = sumOf(shown), all = attachedOn(shown, does_);
     blamed = shown.pieces.flatMap((_, id) => stoppedBy(shown, id, does_).map((by): [number, number] => [id, by]));
-    linked = [...blamed, ...all.map((a): [number, number] => [a.from, a.to]), ...does_.shines.map((s): [number, number] => [s.from, s.to]), ...does_.areas.flatMap(a => a.feels.map((f): [number, number] => [a.from, f])), ...does_.flows.map((f): [number, number] => [f.from, f.to]), ...does_.currents.flatMap(c => c.by.map((by): [number, number] => [by, c.to])), ...does_.arrows.flatMap((a): [number, number][] => (a.state === 'on' && a.to !== null && (pieceOf(shown.pieces[a.from]!.item)!.passes || pieceOf(shown.pieces[a.from]!.item)!.chain || does_.kindles.has(a.from)) ? [[a.from, a.to]] : []))];
+    linked = [...blamed, ...all.map((a): [number, number] => [a.from, a.to]), ...does_.shines.map((s): [number, number] => [s.from, s.to]), ...[...does_.likes].flatMap(([id, l]) => l.by.map((by): [number, number] => [id, by])), ...does_.areas.flatMap(a => a.feels.map((f): [number, number] => [a.from, f])), ...does_.flows.map((f): [number, number] => [f.from, f.to]), ...does_.currents.flatMap(c => c.by.map((by): [number, number] => [by, c.to])), ...does_.arrows.flatMap((a): [number, number][] => (a.state === 'on' && a.to !== null && (pieceOf(shown.pieces[a.from]!.item)!.passes || pieceOf(shown.pieces[a.from]!.item)!.chain || does_.kindles.has(a.from)) ? [[a.from, a.to]] : []))];
     tones = all;
     const inHand = preview?.placed && preview.ok ? shown.pieces.findIndex(p => p.item === preview.placed!.item && p.x === preview.placed!.x && p.y === preview.placed!.y) : h?.what === 'piece' && h.from >= 0 && !preview ? h.from : -1;
     if (h) pointed = inHand < 0 ? null : inHand;

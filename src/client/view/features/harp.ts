@@ -2,6 +2,7 @@
 // Each song has its own note and color (client/songs.ts), so everybody sees which one is played. An element in the harp colors the tail. The rules are in rules/features/harp.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
+import { WEAPONS } from '../../../rules/features/combat';
 import type { HarpNews } from '../../../rules/features/harp';
 import { clamp, smooth } from '../../../rules/numbers';
 import { SONG, SONGS } from '../../../rules/songs';
@@ -18,6 +19,7 @@ import { onBlade } from '../people';
 import type { FeatureView, Scene } from './scene';
 
 const LOOKS = tuned('moonwood_lantern', 'Notes that bounce', { size: 0.86, tail: 260, wide: 0.075, high: 0.42, bends: 0.16, around: 0.36, chips: 2, halo: 1.5 }, { size: ['Size of a note, tiles', 0.1, 1.5], tail: ['How long its tail is, ms', 40, 500], wide: ['Width of its tail', 0.02, 0.4], high: ['How high it bounces between two', 0, 2.5], bends: ['How far it swings to the side', 0, 1.5], around: ['Notes around whoever feels a song', 0, 0.8], chips: ['Small notes that hop off where one bounces', 0, 8], halo: ['Light around the harp in a hand', 0, 3] });
+const WALKS = tuned('moonwood_lantern', 'Walking', { walks: WEAPONS.moonwood_lantern.walks }, { walks: ['Walking speed while you play', 0, 1] }, () => { Object.assign(WEAPONS.moonwood_lantern, { walks: WALKS.walks }); });
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 type Three = readonly [string, string, string];
 const tailOf = (song: number, e: Element | null): Three => { if (!e) { const { color, pale } = SONG_LOOKS[song]!; return [color, pale, '#ffffff']; } const [deep, middle, , core] = fourOf(e); return [hex(deep), hex(middle), hex(core)]; };
