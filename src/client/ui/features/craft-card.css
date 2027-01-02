@@ -8,10 +8,10 @@
 .patchwork .crafts-patch .turns { width: 1.1rem; height: 1.1rem; margin-left: auto; transition: rotate .15s; }
 .patchwork .crafts-patch [aria-expanded="true"] .turns { rotate: 180deg; }
 .patchwork .crafts-patch .known { display: flex; flex-wrap: wrap; gap: .3rem; max-height: 9.9rem; padding: .2rem; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; }
-#hud #bag .patchwork .crafts-patch [data-sew] { flex: none; box-sizing: border-box; width: 2.9rem; height: 2.9rem; padding: .2rem; border: 2px solid var(--ink); border-radius: .6rem; background: var(--scrap-lit); cursor: pointer; }
-#hud #bag .patchwork .crafts-patch [data-sew]:is(:hover, :focus-visible, [aria-pressed="true"]) { outline: 3px solid var(--button-top); outline-offset: -2px; }
+#hud #bag .patchwork .crafts-patch [data-shows] { flex: none; box-sizing: border-box; width: 2.9rem; height: 2.9rem; padding: .2rem; border: 2px solid var(--ink); border-radius: .6rem; background: var(--scrap-lit); cursor: pointer; }
+#hud #bag .patchwork .crafts-patch [data-shows]:is(:hover, :focus-visible, [aria-pressed="true"]) { outline: 3px solid var(--button-top); outline-offset: -2px; }
 #hud #bag .patchwork .crafts-patch .lacks { background: none; border-style: dashed; }
-.patchwork .crafts-patch [data-sew] > * { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.patchwork .crafts-patch [data-shows] > * { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .patchwork .crafts-patch .lacks > * { opacity: .45; }
 .patchwork .crafts-patch ul { display: grid; gap: .2rem; margin-block: 0; padding: 0; list-style: none; }
 .patchwork .crafts-patch li { display: grid; grid-template-columns: 1.7rem minmax(0, 1fr) auto; align-items: center; gap: .4rem; color: #ffc9a8; font-weight: 700; }

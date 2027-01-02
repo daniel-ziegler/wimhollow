@@ -58,15 +58,15 @@ export function craftCard(app: App, before: Element, now: () => { fights: boolea
     if (!open) return [head];
     if (!chosen || !known.includes(chosen)) chosen = ready[0] ?? known[0]!;
     const { makes } = RECIPES[chosen], can = ready.includes(chosen), gain = weapon ? gainOf(weapon, makes) : '';
-    return [head, `<div class="known">${[...ready, ...known.filter(id => !ready.includes(id))].map(id => `<button type="button" class="${ready.includes(id) ? '' : 'lacks'}" data-sew="${id}" data-tip="${RECIPES[id].makes}" aria-label="${ITEMS[RECIPES[id].makes].name}${ready.includes(id) ? '' : ', something is missing'}" aria-pressed="${id === chosen}">${picture(RECIPES[id].makes)}</button>`).join('')}</div>`,
+    return [head, `<div class="known">${[...ready, ...known.filter(id => !ready.includes(id))].map(id => `<button type="button" class="${ready.includes(id) ? '' : 'lacks'}" data-shows="${id}" data-tip="${RECIPES[id].makes}" aria-label="${ITEMS[RECIPES[id].makes].name}${ready.includes(id) ? '' : ', something is missing'}" aria-pressed="${id === chosen}">${picture(RECIPES[id].makes)}</button>`).join('')}</div>`,
       `<div class="next"><span class="of" tabindex="0" data-tip="${makes}">${picture(makes)}</span><div><b>${ITEMS[makes].name}</b>${gain ? `<span class="gain">${gain}</span>` : ''}</div></div>`, `<ul>${needs(chosen, board)}</ul>`,
       `<button type="button" class="take" data-sews="craft" ${can && !fights ? '' : 'disabled'}>${can || fights ? 'Craft' : 'Something is missing'}</button>${fights ? `<p class="how">${NOT_CRAFTING}</p>` : ''}`];
   };
   const draw = () => { if (!card.closest('#bag')?.checkVisibility()) return; const all = parts(); card.hidden = !all.length; drawn.draw(all); };
   card.addEventListener('click', event => {
-    const at = (event.target as Element).closest<HTMLElement>('[data-sew], [data-sews]');
+    const at = (event.target as Element).closest<HTMLElement>('[data-shows], [data-sews]');
     if (!at) return;
-    if (at.dataset.sew) chosen = at.dataset.sew as RecipeId;
+    if (at.dataset.shows) chosen = at.dataset.shows as RecipeId;
     else if (at.dataset.sews === 'open') open = !open;
     else if (chosen) craftPatch(app, chosen);
     draw();
