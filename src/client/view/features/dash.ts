@@ -5,10 +5,9 @@ import type { Game } from '../../game';
 import { beganAt, fightOf } from '../../fight';
 import { shareOf } from '../../others';
 import { gaits, walkAll } from '../moves/gait';
-import { Ether, GUST_LASTS } from '../ether';
+import { TornAir } from '../torn-air';
 import { COLORS } from '../palette';
 import { tuned } from '../../tune';
-import { FACING } from './combat';
 import type { FeatureView, Scene } from './scene';
 
 export const LASTS = DASH.steps.length * STEP_MS;
@@ -25,26 +24,17 @@ export function ribbon(wide: number, color: number, order: number) {
   return mesh;
 }
 
-/** In seconds: how long the air behind a dash takes to come apart. */
-const AGES = 0.34;
-/** In tiles: its strip ends so far in front of them, because it fades toward its end (view/ether.ts) and is to be bright right behind their back. */
-const AHEAD = 0.8;
-
 /** A run in place of a dash. opens: how long the longer, brighter streak of its start shows. seen, gold: how strongly its two colors show from then on. behind: how far the air trails, in milliseconds of the way there. */
 const SPRINT = { lasts: RUN.steps * STEP_MS, opens: 260, behind: 230, fades: 220, longest: 1.35, seen: 0.75, gold: 0.6 } as const;
 interface Sprint { at: number; tail: { x: number; z: number } | null; air: ReturnType<typeof ribbon>; gold: ReturnType<typeof ribbon> }
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`, AIR = { glow: hex(COLORS.teals[2]), core: hex(COLORS.golds[3]) };
-interface Run { /** The blade of a Flit (flit.ts) is there in place of the streak. */ flit: boolean; at: number; from: THREE.Vector3 | null; /** The air that it tears open, from where it began to the person, and which pattern that has. */ air: Ether; seed: number }
+interface Run { /** The blade of a Flit (flit.ts) is there in place of the streak. */ flit: boolean; at: number; from: THREE.Vector3 | null; air: TornAir }
 
 class DashScene implements Scene {
   readonly group = new THREE.Group();
   private readonly runs = new Map<number, Run>();
   private readonly sprints = new Map<number, Sprint>();
-  /** Air of dashes that are over, for the next ones. */
-  private readonly spare: Ether[] = [];
-  private readonly here = new THREE.Vector3();
-  private readonly eye = new THREE.Vector3(0, 0, -1).applyQuaternion(FACING);
   constructor(private readonly game: Game) {}
 
   private sprint(who: number, at: number) {
@@ -70,12 +60,7 @@ class DashScene implements Scene {
 
   private begin(who: number, at: number, flit = false) {
     let run = this.runs.get(who);
-    if (!run) {
-      const air = this.spare.pop() ?? new Ether('gust', 1);
-      this.group.add(air.mesh);
-      this.runs.set(who, run = { flit, at, from: null, air, seed: 0 });
-    }
-    run.seed = Math.random() * 50;
+    if (!run) this.runs.set(who, run = { flit, at, from: null, air: new TornAir(this.group) });
     run.at = at; run.from = null; run.flit = flit;
   }
 
@@ -86,15 +71,14 @@ class DashScene implements Scene {
     this.sprinting(now, elapsedMs);
     for (const [id, run] of this.runs) {
       const person = people.get(id), ms = now - run.at, over = Math.max(0, ms - LASTS) / LOOKS.fade;
-      if (!person || over >= 1) { run.air.mesh.visible = false; this.spare.push(run.air); this.runs.delete(id); continue; }
-      run.air.mesh.visible = false;
+      if (!person || over >= 1) { run.air.end(); this.runs.delete(id); continue; }
+      run.air.hide();
       if (ms < 0) continue;
       const { x, z } = person.shown;
       // Others are seen a moment late, but their blows at once. One that came out of this dash is already on its way, so they don't dive anymore.
-      if (!run.from) { run.from = new THREE.Vector3(x, 0.45, z); const swing = id === you ? null : fightOf(this.game).swings.get(id); if (!swing || beganAt(swing) < run.at - LATER) gaits.get(id)?.dash(); }
+      if (!run.from) { run.from = new THREE.Vector3(x, 0, z); const swing = id === you ? null : fightOf(this.game).swings.get(id); if (!swing || beganAt(swing) < run.at - LATER) gaits.get(id)?.dash(); }
       const far = Math.hypot(x - run.from.x, z - run.from.z);
-      // Each part of it tears and fades by how long ago they came through there, and after the dash all of it does so quickly.
-      if (!run.flit && far > 0.1) run.air.show(run.from, this.here.set(x + (x - run.from.x) / far * AHEAD, 0.45, z + (z - run.from.z) / far * AHEAD), 0.95 * LOOKS.wide, this.eye, { much: (1 - over) * shareOf(id), seed: run.seed, now, on: far, speed: Math.max(0.5, far / Math.min(ms, LASTS) * 1000) * (1 - 0.5 * over) * AGES / GUST_LASTS, ...AIR });
+      if (!run.flit) run.air.show(run.from, { x, z }, { wide: 0.95 * LOOKS.wide, much: shareOf(id), over, now, speed: far / Math.min(ms, LASTS) * 1000, ...AIR });
       if (gaits.has(id)) continue;
       const k = Math.min(1, ms / 40) * (1 - over), was = person.pose;
       person.pose = {
