@@ -20,6 +20,7 @@ import { madeFirst } from './levels';
 import { gardensOn, hidden, keepOut } from './gathering';
 import { NOT_CRAFTING } from './in-combat';
 import { canSew, inFight } from './patchwork';
+import { isSilk } from './silk';
 import { chestsBy, stockOf, takeWith } from './storage';
 
 /** What the workbench tells the browser: to open its screen, or how a craft went. made is null when it didn't work. */
@@ -111,8 +112,8 @@ function firstBench(adventure: Adventure, player: Player) {
 
 /** What can be made anywhere, straight from the bag: the workbench itself, in worlds where everyone knows it from the start. */
 export const byHand = (gear: boolean, recipe: RecipeId) => gear && recipe === 'workbench';
-/** Patches are sewn anywhere, by whoever has their Needle, because Tobias asked for that: trying one right when it is learned is the fun of it. Away from a workbench only with what people carry, and not in a fight. */
-export const sewnAnywhere = (gear: boolean, recipe: RecipeId, needle: boolean) => gear && needle && isPatch(RECIPES[recipe].makes);
+/** Patches are sewn anywhere, by whoever has their Needle, because Tobias asked for that: trying one right when it is learned is the fun of it. So is the silk that they take. Away from a workbench only with what people carry, and not in a fight. */
+export const sewnAnywhere = (gear: boolean, recipe: RecipeId, needle: boolean) => gear && (isSilk(RECIPES[recipe].makes) || (needle && isPatch(RECIPES[recipe].makes)));
 
 const benchesOf = (adventure: Adventure, player: Player) =>
   adventure.thingsOf('workbench').filter(t => farToUse(t, player) <= LEAVE_REACH + USE_SLACK && adventure.land.reaches(player, t));
