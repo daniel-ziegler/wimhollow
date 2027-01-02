@@ -25,7 +25,7 @@ import type { Held } from './held';
 import { makePaint, type Paint } from './paint';
 import { wornByPuzzles } from './puzzle-ground';
 import { wornBySpirit } from './spirit-ground';
-import { clearedAround, clearing, growBed, nearestFirst, NUMBERS, PLAIN, PLANTS, solidsUnder, wornAt, type Bed, type Solid } from './plants';
+import { clearedAround, clearing, growBed, nearestFirst, NUMBERS, PLAIN, PLANTS, solidsUnder, wornAt, wornInHollow, type Bed, type Solid } from './plants';
 import { logCovers } from '../features/hollow-log';
 import { HollowThings } from './hollow-things';
 import { layOut, type Plot } from './plot';
@@ -728,7 +728,7 @@ export class ForestView implements LandView {
         this.dots[at] = light(nearRow, nearTrunks) * sun; this.late[at / 4] = light(laterRow, laterTrunks) * sun;
         this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - (this.wild.earthen ?? this.wild.path)(x, z))) * 255; // a half is one tile out
         const bare = bareness(x, z);
-        this.dots[at + 2] = ((this.wild.hollow?.(x, z) ?? 0) > 0.3 ? bare : wornBySpirit(this.land.map, x, z, wornByPuzzles(this.land.map, x, z, wornAt(x, z, bare)))) * 255; // bare ground of its own color in the Hollow, and earth elsewhere
+        this.dots[at + 2] = ((this.wild.hollow?.(x, z) ?? 0) > 0.3 ? wornInHollow(x, z, bare) : wornBySpirit(this.land.map, x, z, wornByPuzzles(this.land.map, x, z, wornAt(x, z, bare)))) * 255; // bare ground of its own color in the Hollow, and earth elsewhere
         const land = shoreAt(stones, x, z, this.wild.shore(x, z)), shore = this.wild.falls ? drawnShore(x, z, land, this.wild.falls) : land;
         this.dots[at + 3] = Math.min(1, Math.max(0, (shore + 4) / 8)) * 255;
         // The sun on the ruined market is painted on already, and there is no water.
