@@ -22,13 +22,12 @@ export interface FoodNews { who: number; eaten: { food: FoodId; left: number; la
 interface Fed { eaten: Eaten[]; healing: { food: FoodId; next: number; left: number; heals: Healing } | null }
 const all = new WeakMap<Adventure, Map<string, Fed>>();
 const noteOf = (key: string) => `food:${key}`, toldNote = (key: string) => `food-heals:${key}`;
-/** Once, the first time that somebody rests with this part of their health or less, they hear what heals faster. */
+/** With this part of their health or less, resting takes so long that it is worth telling them what heals faster. */
 const LOW = 0.6;
-function hint(adventure: Adventure, player: Player) {
-  const note = toldNote(adventure.key(player)), { health, most } = healthOf(adventure, player);
-  if (health > most * LOW || isDown(adventure, player) || inCombat(adventure, player) || !restsSlowly(adventure, player) || adventure.recall(note)) return;
-  adventure.remember(note, true);
-  adventure.say(player, 'Resting heals you slowly. Star berries heal you fast.');
+/** Whether someone rests and is hurt that much, where resting is slow. Whoever was told before there was a tip about it isn't told again. */
+export function needsHealing(adventure: Adventure, player: Player): boolean {
+  const { health, most } = healthOf(adventure, player);
+  return health <= most * LOW && !isDown(adventure, player) && !inCombat(adventure, player) && restsSlowly(adventure, player) && !adventure.recall(toldNote(adventure.key(player)));
 }
 
 /** What was saved, without anything that this version doesn't know. */
@@ -177,7 +176,7 @@ export const food: Feature = {
   step(adventure) {
     const { now } = adventure;
     for (const player of adventure.players.values()) {
-      chew(adventure, player); hint(adventure, player);
+      chew(adventure, player);
       const fed = fedIn(adventure, player), { healing } = fed;
       if (healing) {
         const { much, each } = healing.heals;
