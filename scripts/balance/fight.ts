@@ -32,7 +32,7 @@ const HOLDS = new Set<string>(['storm_staff']);
 
 export type BossName = 'seamantis' | 'wartlock' | 'bellwether';
 export type Pieces = readonly (readonly (string | number)[])[];
-export interface Result { won: boolean; seconds: number; downs: number; /** How often nobody was left standing. */ wipes: number; stuns: number; taken: number[]; healed: number[]; aimed: number[]; dealt: number; /** How often the boss did what. */ acts: Record<string, number>; /** For each attack: the harm of all its hits, how many hits, how many people were hit at the same moment on average, and whom it knocked out. */ blame: Record<string, { harm: number; hits: number; at: number[]; downs: number }> }
+export interface Result { won: boolean; seconds: number; downs: number; /** How often nobody was left standing. */ wipes: number; stuns: number; taken: number[]; healed: number[]; aimed: number[]; dealt: number; /** The part of its health that the boss had left. */ left: number; /** How often the boss did what. */ acts: Record<string, number>; /** For each attack: the harm of all its hits, how many hits, how many people were hit at the same moment on average, and whom it knocked out. */ blame: Record<string, { harm: number; hits: number; at: number[]; downs: number }> }
 
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
 const random = (seed: number) => { let n = seed; return () => (n = (n * 48271) % 2147483647) / 2147483647; };
@@ -57,10 +57,10 @@ function wayOut(p: { x: number; z: number }, all: readonly Mark[]): number {
   return 0;
 }
 /** skill: how likely someone sees an attack coming in time, and how much of the time that they could hit they do. */
-export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as BossName, health = 0, skill = 0.4, seed = 1, most = 300, rights = false, /** They leave a mark by the shortest way out of all of them, and not away from the boss. */ /** So many seconds they are gone after a fall, because in the game they wake up far away. Once all are gone at the same time, the fight is lost. */ walks = 0, sidesteps = false } = {}): Result & { builds: Build[] } {
+export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as BossName, health = 0, skill = 0.4, seed = 1, most = 300, rights = false, /** The Seamantis as at a first meeting. */ first = FIRST, /** The part of its health that a boss which keeps its wounds (`keeps` in boss.ts) still has from the try before. */ starts = 1, /** They leave a mark by the shortest way out of all of them, and not away from the boss. */ /** So many seconds they are gone after a fall, because in the game they wake up far away. Once all are gone at the same time, the fight is lost. */ walks = 0, sidesteps = false } = {}): Result & { builds: Build[] } {
   let now = 1e12;
   const luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, { spawn } = OPEN;
-  const world = new World(OPEN as never), result: Result = { won: false, seconds: most, downs: 0, wipes: 0, stuns: 0, taken: roles.map(() => 0), healed: roles.map(() => 0), aimed: roles.map(() => 0), dealt: 0, acts: {}, blame: {} };
+  const world = new World(OPEN as never), result: Result = { won: false, seconds: most, downs: 0, wipes: 0, stuns: 0, taken: roles.map(() => 0), healed: roles.map(() => 0), aimed: roles.map(() => 0), dealt: 0, left: 0, acts: {}, blame: {} };
   interface Danger { x: number; z: number; r: number; seen: number; until: number; id: number }
   let dangers: Danger[] = [], serial = 0, lobbed = 0, doing = () => 'other';
   interface Bot { p: Player; pieces: Pieces; seq: number; health: number; minds: Map<string, boolean>; gone: number; dash: number; dashAt: number; rests: number; from: Record<string, number> }
@@ -85,7 +85,8 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
   const builds = bots.map(b => buildOf(adventure, b.p));
   for (const b of bots) b.health = healthOf(adventure, b.p).health;
   const other = which === 'wartlock' ? null : new (which === 'seamantis' ? Seamantis : Bellwether)(adventure, { x: spawn.x, z: spawn.z });
-  if (other && which === 'seamantis' && FIRST) Object.defineProperty(other, 'gentle', { get: () => true, set: () => {} });
+  if (other && which === 'seamantis' && first) Object.defineProperty(other, 'gentle', { get: () => true, set: () => {} });
+  if (other && starts < 1) Object.defineProperty(other, 'left', { get: () => starts, set: () => {} });
   if (health) { if (other) Object.defineProperty(other, 'alone', { value: health }); else Object.assign(TOAD.gear, { health }); }
   if (other) { for (const { p } of bots) adventure.give(p, { golden_thimble: 1, sky_bell: 1 }); other.arrive(); } else wakeToad(adventure, spawn, true);
   let act = '', attack = 0, wiped = false;
@@ -163,5 +164,6 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
     }
     world.step(STEP_MS); adventure.step(); other?.tick();
   }
+  const end = other ?? toadOf(adventure); result.left = result.won || !end ? 0 : end.health / end.full;
   return { ...result, builds };
 }

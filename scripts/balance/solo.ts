@@ -1,3 +1,4 @@
+// Its boards carry a shield beside a weapon, which the game no longer allows, so for the Tollstorm go by `npm run balance:story`.
 // "npm run balance:solo": someone alone against the Wartlock and the Tollstorm as they are in a world of one's own (bosses/worlds.ts), with what people have by then. Whoever falls has lost, as in the game.
 // "WORLD=shared" is someone alone in a world for several people. SOLO=400 and HARM=0.5 try another health and harm of the Wartlock alone.
 // "-- 30 0.5 0.7" does 30 fights each, with players who see half and 70% of what comes.
