@@ -13,7 +13,7 @@ const made = await build({ root, configFile: false, logLevel: 'warn', build: { w
 const browser = await playwright.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), page = await browser.newPage();
 page.on('pageerror', e => console.log(`ERR ${e.stack}`)); page.on('console', m => { if (m.type() === 'error') console.log(m.text().slice(0, 900)); });
 await page.addScriptTag({ content: [made].flat()[0].output[0].code });
-const ids = process.argv.length > 2 ? process.argv.slice(2) : ['woods', 'hollow', 'shore', 'birches', 'giants', 'brook', 'flowers', 'caps', 'shelves', 'puffs', 'glow', 'foot', 'larch', 'bridges', 'springs', 'firs', 'lake', 'crystal', 'peaks'];
+const ids = process.argv.length > 2 ? process.argv.slice(2) : ['woods', 'hollow', 'spool', 'shore', 'birches', 'giants', 'brook', 'flowers', 'caps', 'shelves', 'puffs', 'glow', 'foot', 'larch', 'bridges', 'springs', 'firs', 'lake', 'crystal', 'peaks'];
 for (const id of ids) {
   const began = Date.now(), all = await page.evaluate(i => window.paintRuin(i), id);
   for (const what of ['color', 'near', 'read', 'water']) if (all[what]) writeFileSync(`${OUT}${id}-${what}.webp`, Buffer.from(all[what].split(',')[1], 'base64'));

@@ -56,6 +56,15 @@ export const SMALL = {
     p.lay(block(1.3, 1.05, 1.0), [0, .98, -.12], [0, 0, 0], { half: 0, split: 0, worn: .5 }); p.lay(block(1.55, .2, 1.25), [0, 1.58, -.12], [0, .02, 0], { half: 0, split: 0, worn: .45 });
     p.lay(drum(.5, .12, 12), [0, 1.72, -.12], [0, 0, 0], { half: 0, split: 0, worn: .3 }); add(p, disc(.34, 0x3b3350), [0, 1.79, -.12]); for (const a of [.8, 2.36, 3.9, 5.5]) add(p, disc(.055, 0x3b3350), [Math.sin(a) * .6, 1.69, -.12 + Math.cos(a) * .52]);
     plate(p, 1.02, .92, [0, 1.0, .44], [0, 0, .01], { rows: 4, loaf: true, seed: 2, t: .12 }); p.fallen([[-1.9, 1.2, .4], [2.0, -.3, .36], [-2.2, .2, .24]]); return [p]; } },
+  // A huge spool of stone without its thread, and the needle that leans on it
+  spool: { o: { leaves: DUSK, ...purple }, make() {
+    const p = new Piece(0, 0, FACE - .14, 13, { size: 1.1, mound: .2, ivy: .4, bare: q => (q.z > .3 && q.x < .2) || q.x > 1.3 || (q.y > .4 && q.y < 1.5 && q.z > 0) }), x = .62, z = -.35;
+    p.lay(drum(.7, .18, 14), [x, .1, z], [0, .2, 0], { half: .1, split: .2, worn: .5 }); for (let i = 0; i < 8; i++) p.lay(drum(i % 2 ? .4 : .47, .17, 14), [x, .27 + i * .16, z], [0, i * .7, 0], { half: 0, split: 0, worn: .25 }); p.lay(drum(.68, .18, 14), [x, 1.56, z], [.05, .5, .03], { half: .25, split: .2, worn: .5 }); add(p, disc(.13, 0x3b3350), [x, 1.665, z]);
+    // The needle stands with its point in the ground. Its eye is a dark oval on a flat head.
+    const lean = [-.12, 0, -.16], up = V(0, 1, 0).applyEuler(new THREE.Euler(...lean, 'YXZ')), foot = V(1.52, -.1, .3), on = n => foot.clone().addScaledVector(up, n).toArray();
+    p.lay(new THREE.CylinderGeometry(.1, .035, 2.0, 7), on(1.0), lean, { half: 0, split: 0, worn: .2 }); p.lay(new THREE.CylinderGeometry(.1, .15, .5, 8).scale(1, 1, .6), on(2.2), lean, { half: 0, split: 0, worn: .3 });
+    const eye = bare(part(new THREE.CylinderGeometry(1, 1, .02, 20).rotateX(Math.PI / 2).scale(.055, .16, 1).translate(0, 0, .1).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...lean, 'YXZ'))), 0x3b3350)); add(p, eye, on(2.2));
+    plate(p, 1.15, 1.15, [-.75, .56, .3], [-.17, .06, .03], { rows: 5, seed: 21, top: 'round' }); p.fallen([[-1.7, .5, .3], [.3, 1.1, .24], [2.0, 1.0, .26]]); return [p]; } },
   // 3. The end of a quay
   shore: { o: { leaves: IVY, mossy: .9 }, make() {
     const p = new Piece(0, 0, FACE + .16, 9, { size: 1.15, ivy: .35 }); for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) { if (i === 4 && j === 0) continue; p.lay(block(.88, .5, .8), [-2 + i * .9, .18 - (i === 4 ? .1 : 0), -.9 + j * .82], [i > 2 ? .06 : 0, p.dice.either(0, .03), i > 2 ? -.05 : 0], { half: i > 2 ? .6 : .12, split: .3, worn: .8 }); }
