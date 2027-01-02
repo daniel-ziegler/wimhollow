@@ -60,6 +60,8 @@
 /* What belongs together, while one of it is pointed at or in hand. */
 .patchwork .links .linked.pays .halo { stroke: #ff6a5c; }
 .patchwork .links .linked.sets .halo { stroke: #6fe3ce; }
+/* What triggers the patch under the mouse. Wide enough to show beside the line of energy around it. */
+.patchwork .links .linked.sets .halo path:last-child { stroke-width: 19; }
 .patchwork .arrow path { transform-box: fill-box; }
 .patchwork .arrow.goes path { animation: goes .7s ease-in-out infinite alternate; }
 @keyframes goes { to { transform: translateX(6px); } }
