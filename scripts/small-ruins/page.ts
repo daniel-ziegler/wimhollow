@@ -14,7 +14,7 @@ import { cutsOf, SMALL } from './ruins';
 import { seeded, V } from './kit';
 
 /** How much stays free above the words on stones with a round top. */
-const ROUND = { bridges: .34, shore: .16, foot: .2 };
+const ROUND = { spool: .16, bridges: .34, shore: .16, foot: .2 };
 const SHARP = 190, CLOSE = 560, round2 = v => Math.round(v * 100) / 100;
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); renderer.setClearColor(0, 0);
 lightFrom(null); INK_VALUES.uMapBox.value.set(0, 0, 0, 0);

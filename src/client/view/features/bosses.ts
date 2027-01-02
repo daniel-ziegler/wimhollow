@@ -8,6 +8,7 @@ import { CLONE } from '../../../rules/features/bosses/clones';
 import type { WeaponName } from '../../../rules/features/combat';
 import { CLOCK, DOLLS, DUSK, numsOf, TIDES, TWIN } from '../../../rules/features/bosses/last';
 import { WATCH } from '../../../rules/features/bosses/knightshift';
+import { ROAMS, type RoamNews } from '../../../rules/features/bosses/roams';
 import { PANDA } from '../../../rules/features/bosses/pandragon';
 import { LARGE, MANTIS, THROW, THREAD, mantisLies } from '../../../rules/features/bosses/seamantis';
 import { doll, dollArms } from './last-shapes';
@@ -134,6 +135,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   let before = { x: 0, z: 0, facing: 0 }, gap = 100;
   /** When news came again after a break in the connection. For a moment it then glides to where it is, instead of being there in one picture. */
   let again = -1e9;
+  /** What Brightbeard did last out in the world, and whether he has left from there in light. */
+  let errand = '', left = false;
   let shove = { x: 0, z: 0, size: 0 }, thump = 9, hard = 0, fell = false, shown = '';
   /** How high you stand, followed as View.lift does. Everything here is lifted by that, but the ram's clearing stays where it is while you are on the stairs below. */
   let lift = 0;
@@ -581,6 +584,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         case 'boss': {
           if (!figure) { clear(); figure = bossFigure(kind, m.more.last === true); group.add(figure.group); fade = figure instanceof PandragonFigure ? fading(figure.group, BOSS_LINE, figure.flash) : null; behind = new Opening(); if (figure instanceof KnightshiftFigure) { cutter = new BladeTrail(figure, LIT_SWINGS); light = new LightTrail(); group.add(light.mesh); } if (figure instanceof SeamantisFigure) cutter = new BladeTrail(figure, SCISSORED); if (m.more.last === true) { twin = new SeamantisFigure('shadow').fuse(); veil(twin.group, BOSS_LINE, 0.7); twinCutter = new BladeTrail(twin, SCISSORED); glow = new BladeGlow(); group.add(glow.mesh); twin.group.visible = false; group.add(twin.group); } at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; gap = 100; } else if (news) { before = between(performance.now()); gap = Math.min(150, Math.max(60, gap + (performance.now() - heard - gap) * 0.2)); }
           if (news && performance.now() - heard > 320) again = performance.now();
+          // From his round in the world to his yard, or the other way: he is simply there.
+          if (news && far(news, m) > 20) { at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; left = false; }
           news = m; heard = performance.now();
           if (m.act === 'home') { open = false; if (kind === 'seamantis' && !silk) { silk = new SilkFigure(); group.add(silk.group); } } else if (m.act !== 'rise') open = true;
           const list = (m.more.boulders ?? []) as [number, number, number][];
@@ -613,10 +618,12 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     frame(now, elapsed) {
       const seconds = Math.min(elapsed, 100) / 1000, home = homeOf(game.land.map, kind), me = game.people.get(game.you)?.shown;
       if (home && me) { const under = heightAt(me.x, me.z), floor = heightAt(home.x, home.z); lift += (under - lift) * (Math.abs(under - lift) > 3 ? 1 : 1 - Math.exp(-elapsed / 70)); group.position.y = floor ? floor + OVER - lift : 0; }
+      const roams = news?.act === 'home' ? news.more.roams as RoamNews | undefined : undefined, doing = roams ? roams.age + Math.min(0.3, (now - heard) / 1000) : 0; if (roams?.out && me) { const floor = heightAt(at.x, at.z); group.position.y = floor ? floor + OVER - lift : 0; }
       const seen = figure !== null && news !== null && Math.hypot(news.x - game.position.x, news.z - game.position.z) < SEEN;
       if (figure) figure.group.visible = seen && (open || !silk);
       if (silk) silk.group.visible = seen && !open;
       if (!seen && fight.boss?.name === kind) fight.boss = null;
+      if (!seen && kind === 'knightshift') fight.roams = null;
       if (figure && news && seen) {
         // How long the picture has been going on since a hit held it. In the air it catches up bit by bit, or it would be somewhere else at once.
         thawed = fight.frozen ? 0 : thawed + seconds;
@@ -647,7 +654,12 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           burst('wool', x, y, z, 5, 1.5, 1.3); burst('ember', x, y, z, 1, 1.6, 0.9);
           if (Math.random() < 0.3) { const b = a + 1 + Math.random(); lightning().spark(() => ({ x, y, z }), () => ({ x: at.x + Math.sin(b) * r, y: y + 0.5, z: at.z + Math.cos(b) * r }), 0.9, 200); }
         }
-        fight.boss = act === 'beaten' ? null : { name: kind, x: at.x, z: at.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH, snufferer: PANDA }[kind].radius, resting: act === 'home', act };
+        // Before a fight, out in the world: nobody can fight him there.
+        fight.roams = roams?.out && !left ? { x: at.x, z: at.z } : null;
+        if (roams && roams.does !== errand) { if (roams.does === 'runs' || roams.does === 'points' || roams.does === 'dares') fight.note({ t: 'boss', sound: 'huff', x: at.x, z: at.z }); errand = roams.does; } else if (!roams) errand = '';
+        if (roams?.does === 'dares') { if (!left && doing >= ROAMS.leaves) { left = true; pillar(at, 1.8); gust('knightshift', at.x, at.z, 3.4, 0.4, 'radiance'); burst('dust', at.x, 0.12, at.z, 26, 4, 1.8); fight.note({ t: 'boss', sound: 'soars', x: at.x, z: at.z }); } } else left = false;
+        if (left) figure.group.visible = false;
+        fight.boss = act === 'beaten' || roams?.out ? null : { name: kind, x: at.x, z: at.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH, snufferer: PANDA }[kind].radius, resting: act === 'home', act };
         while (blows[0] && blows[0].at <= now) { const { m } = blows.shift()!; actor(m.by); blow(m); actor(null); }
         if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);
         const trembles = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;

@@ -84,6 +84,10 @@ export class Adventuring implements App {
   constructor(readonly game: Game, private readonly view: View, private readonly links: Links) {
     this.errand = new Errand(game, thing => this.useThing(thing), text => this.say(text));
     this.button.classList.add('now');
+  }
+  /** Begins every feature, one after the other, so that the page can answer in between. Call it once, and wait for all of it. */
+  * begin(): Generator<void> {
+    const { game, view } = this;
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
       if (APART && ELSEWHERE.has(name) && !(name === 'regions' && WORLD === 'isles')) continue;
       const scene = live?.(game);
@@ -94,10 +98,12 @@ export class Adventuring implements App {
       if (scene.earth) { view.earth.push(scene.earth); view.paintEarth(); }
       if (scene.leafy) { view.leafy.push(...scene.leafy); view.paintEarth(); }
       if (scene.onLand) view.follow(land => scene.onLand!(land));
+      yield;
     }
     for (const [name, start] of Object.entries(FEATURE_SCREENS)) {
       const screen = start?.(this);
       if (screen) { this.screens.push([name as FeatureName, screen]); this.named.set(name, `${name} screen`); }
+      yield;
     }
     // Made before anybody plays, because putting it in makes the browser style the whole interface again.
     overHeads();
@@ -107,7 +113,7 @@ export class Adventuring implements App {
       all.add(...part.first!()); all.traverse(o => { o.frustumCulled = false; });
       this.figures.push(all); view.prepare(all);
     });
-    for (const make of CREATURES) ahead(() => { const { group } = make(); this.figures.push(group); this.creatures.push(group); view.prepare(group); });
+    for (const make of CREATURES) ahead(() => { if (!make.part()) return false; const { group } = make(); this.figures.push(group); this.creatures.push(group); view.prepare(group); return true; });
     growLater(group => view.prepare(group));
   }
   /** One of each creature, and samples of everything else that comes later, until `warm`. */

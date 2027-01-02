@@ -1,4 +1,5 @@
 // What a new level brought, from the light at the shrine until its owner has seen it in the patchwork. The moment itself is in ui/level-up.ts and view/features/levels.ts.
+import { onForget } from './firsts';
 import { kept } from './ui/pane';
 
 /** Milliseconds after a new level: when the shrine's light leaves it, and when it is in you. */
@@ -17,3 +18,4 @@ export const newPocket = {
   /** The bag draws itself anew (ui/features/bag.ts). */
   changed: (): void => {},
 };
+onForget(() => { newPocket.waits = newPocket.flies = false; newPocket.changed(); });

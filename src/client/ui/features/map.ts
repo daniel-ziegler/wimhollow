@@ -35,7 +35,8 @@ import { placesOn, type MapPlace } from './map-places';
 import { isWaystoneId } from '../../../rules/waystones';
 import { TRAVEL } from '../../waystones';
 import { explorableOn, shareOf, type Explorable } from './map-share';
-import { foundSquares, hintsOf, squaresOf, WHOLE } from './map-whole';
+import { foundSquares, hintsOf, squaresOf } from './map-whole';
+import { WHOLE } from '../../played';
 import './map.css';
 import { sizeOf } from '../size';
 import { Pane } from '../pane';
@@ -252,7 +253,7 @@ export const map: StartScreen = app => {
   });
   for (const end of ['pointerup', 'pointercancel'] as const) addEventListener(end, e => { fingers.delete(e.pointerId); });
 
-  /** Nothing is on the map before you have seen where it is, except your friends. On the prototype all of it is. */
+  /** Nothing is on the map before you have seen where it is, except your friends. Where the team looks things over all of it is (client/played.ts). */
   const isSeen = (at: Spot) => WHOLE || isExplored(game, at);
   function look() {
     stale = false;

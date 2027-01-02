@@ -35,7 +35,7 @@ import { WEAPON_MAPS } from '../../../rules/weapon-maps';
 import { BOSS_MAPS, mapGoal, markedOn } from '../../weapon-maps';
 import { itemInfo, type ItemId } from '../../../rules/items';
 import type { IconName } from './map-icons';
-import { WHOLE } from './map-whole';
+import { WHOLE } from '../../played';
 
 export interface MapPlace {
   x: number; z: number;

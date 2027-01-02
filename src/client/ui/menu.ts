@@ -22,7 +22,7 @@ interface Ways {
   pauses: boolean;
   /** Out of this world. save: null where nothing is ever saved, and otherwise it says why it didn't work, or null once all is saved. go: saved is false for whoever leaves all the same. */
   leaves: { label: string; note?: string; save: (() => Promise<string | null>) | null; go(saved: boolean): void } | null;
-  /** Whether they let us record how they play, in the alpha (client/consent.ts). */
+  /** Whether they let us record how they play, where that runs (client/consent.ts). */
   records: { on: boolean } | null;
 }
 /** The size of everything that lies over the world, in percent. public/still.js sets it before the page shows. */

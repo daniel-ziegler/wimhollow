@@ -7,7 +7,7 @@ import { AreaThings, shadesOf } from '../areas/things';
 import { deckAt } from '../../../rules/decks';
 import { CHUNK, chance, noise } from '../../../rules/forest';
 import { chunkOf, type Cleared, type Land } from '../../../rules/land';
-import type { Scenery } from '../../../rules/map';
+import type { Scenery, WorldMap } from '../../../rules/map';
 import { rareTreesOf, type RareWood } from '../../../rules/chopping';
 import { RARE_LOOKS } from '../../../rules/rare-tree';
 import { OBJECTS } from '../../../rules/objects';
@@ -152,6 +152,15 @@ const LIES = 1;
 /** Fewer plants than 4 on a tile, here for a square of 2 by 2, are only the edge of a path, or something single in a crack. Grass has about 14. */
 const SPARSE = 16;
 
+/** What takes longest of a land's view, made one after the other before it, for the next one of this land. */
+let begun: { map: WorldMap; wild: ReturnType<typeof drawnWild>; tints?: THREE.DataTexture; bank?: ReturnType<typeof bankMap> } | null = null;
+export function* beforeForest(map: WorldMap): Generator<void> {
+  if (!map.wild) return;
+  const made: NonNullable<typeof begun> = { map, wild: drawnWild(map.wild) }, { margin, along } = sizeOf(map, made.wild); yield;
+  made.tints = grassTints(made.wild, -margin * CHUNK, along * CHUNK, campLight(map)); yield;
+  made.bank = bankMap(made.wild); begun = made; yield;
+}
+
 export class ForestView implements LandView {
   readonly group = new THREE.Group();
   /** What backdrop.ts draws. */
@@ -285,7 +294,8 @@ export class ForestView implements LandView {
   private readonly market: Market | null = null;
 
   constructor(private land: Land) {
-    this.wild = drawnWild(land.map.wild!); pathsAre(land.map, this.wild.path);
+    const had = begun?.map === land.map ? begun : null; begun = null;
+    this.wild = had?.wild ?? drawnWild(land.map.wild!); pathsAre(land.map, this.wild.path);
     this.away = this.lookFrom.clone().negate();
     this.right = new THREE.Vector3().crossVectors(this.away, new THREE.Vector3(0, 1, 0)).normalize();
     this.up = new THREE.Vector3().crossVectors(this.right, this.away);
@@ -313,7 +323,7 @@ export class ForestView implements LandView {
     if (this.hollow) this.group.add(this.hollow.group);
     if (this.wild.area) { this.areas = new AreaThings(land.map.scenery, id => this.land.felled.has(id), id => this.bare.has(id), { right: this.right, up: this.up, from: this.lookFrom }, (x, z) => (coast?.land(x, z) ?? 1) < 0); this.group.add(this.areas.group); }
     this.ripples = new Ripples((x, z) => this.inWater(x, z));
-    this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), grassTints(this.wild, start, tiles, campLight(land.map)), bankMap(this.wild), { right: this.right, up: this.up, away: this.away }, this.wild.plain && !this.wild.trees ? PLAIN : undefined);
+    this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), had?.tints ?? grassTints(this.wild, start, tiles, campLight(land.map)), had?.bank ?? bankMap(this.wild), { right: this.right, up: this.up, away: this.away }, this.wild.plain && !this.wild.trees ? PLAIN : undefined);
     this.clippings = new Clippings(this.paint.clippings);
     if (this.areas) { this.heaps = new Heaps(land.map.scenery, this.paint.soil); this.group.add(this.heaps.group); }
     this.group.add(feet(this.paint.values.uTime, this.paint.values.uPeople));

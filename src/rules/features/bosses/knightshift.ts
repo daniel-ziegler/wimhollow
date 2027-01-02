@@ -9,6 +9,7 @@ import { onlyOf } from '../one-attack';
 import { GUARD } from './alike';
 import { BOSS, Boss, steps } from './boss';
 import { ahead, isIn, wayTo, type Mark, type Spot } from './marks';
+import { isReadyFor, Roaming } from './roams';
 
 export type KnightWeapon = 'sword' | 'spear' | 'bow' | 'hammer' | 'shield';
 /** What he does with each weapon: at his target, to move, and to everybody. */
@@ -82,9 +83,15 @@ export class Knightshift extends Boss {
   readonly alone = WATCH.health; readonly radius = WATCH.radius; readonly body = WATCH.body;
   protected override readonly pace = 1; protected override readonly bar = WATCH.stagger;
   protected override get lies() { return GUARD.stunned; }
-  /** Nothing wakes him yet but the lab. */
+  /** Whoever is ready for him wakes him by coming near. */
   protected readonly key = null;
-  protected lockedFor() { return 'He doesn’t look up.'; }
+  protected override canWake(p: Player) { return isReadyFor(this.adventure, p); }
+  protected lockedFor(p: Player) { return `“${this.roams.sentTo(p)}”`; }
+  /** Before a fight he is out in the world. */
+  private readonly roams = new Roaming(this.adventure, this, this.home);
+  protected override strolls() { return this.roams.tick(this.people); }
+  protected override get abroad() { return this.act === 'home' && this.roams.out; }
+  protected override get busy() { return this.roams.news !== null; }
   protected readonly gift = null;
   protected override readonly late = 'knightshift';
   protected override readonly xp = LATE_XP.knightshift;
@@ -99,9 +106,11 @@ export class Knightshift extends Boss {
   protected override firmFor(here: readonly Player[]) { return WATCH.few[Math.min(4, Math.max(1, here.length)) - 1]!; }
   /** He goes after people in his own way, see `stalks`. */
   protected override get chases() { return false; }
-  protected override get light() { return this.flight !== null; }
+  protected override get light() { return this.flight !== null || this.abroad; }
   private of<T>(all: readonly T[]) { return all[this.stage - 1]!; }
 
+  /** In the lab he can be called while he is out. */
+  override rouse() { if (this.abroad) this.roams.return(0); super.rouse(); }
   protected override wakes() {
     warnEarly(this.adventure, this.here.filter(p => far(p, this) < BOSS.sees), this.name);
     this.stage = stageNow(SHIFT.from); this.weapon = this.other(null); this.begins('rises');
@@ -159,8 +168,8 @@ export class Knightshift extends Boss {
     if (away < reach) { this.begin(hits); return; }
     this.go(this.toward(who), (away > walks.far ? walks.hurries : walks.speed) * (this.weapon === 'hammer' ? walks.drags : 1));
   }
-  /** Steps along with a blow, and never through anybody. */
-  private stepIn(left: number, long: number) { if (left > 0.04 && left < 0.24 && this.target && far(this, this.target) > 1.7) this.go(this.facing, long / 0.2); }
+  /** Lunges along with a blow, and never through anybody. In his windup he stands still. */
+  private stepIn(left: number, long: number) { if (left > 0.04 && left < 0.17 && this.target && far(this, this.target) > 1.7) this.go(this.facing, long / 0.15); }
 
   // ---- The hammer ----
   private pound(n: number) {
@@ -386,5 +395,5 @@ export class Knightshift extends Boss {
   }
   /** Where he comes down. */
   private lands: Spot = { x: 0, z: 0 };
-  protected override more() { return { stage: this.stage, weapon: this.weapon, begun: this.begun, ...(this.act === 'clock' && { hand: [round(this.hand.way - this.facing), this.hand.side] }) }; }
+  protected override more() { return { ...(this.act === 'home' && this.roams.news && { roams: this.roams.news }), stage: this.stage, weapon: this.weapon, begun: this.begun, ...(this.act === 'clock' && { hand: [round(this.hand.way - this.facing), this.hand.side] }) }; }
 }

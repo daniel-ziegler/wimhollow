@@ -8,6 +8,8 @@ export const FRIENDS_PATH = '/api/friends';
 export const TEAM_PRINT = 'cc263ec9b31096c282780014bb9828a800882ab8e3573fe38e426804910c7554';
 /** How many can play in one world at the same time. Becca chose 4 for the alpha. The team's own playtests have more people. Never above MAX_PLAYERS. */
 export const MOST_FRIENDS = ALPHA ? 4 : MAX_PLAYERS;
+/** All that is different in the rules of a world for friends from the one that everyone shares. Strangers play in these: no test tools, no reset, nothing written down for the team, and nobody who answers live. Whatever changes the game itself never goes here, or a playtest in one says nothing about the other (tests/same-worlds.test.ts). */
+export const UNLIKE_SHARED = { testing: false, attempts: undefined, think: undefined, startOver: undefined, bringBack: undefined, most: MOST_FRIENDS } as const;
 /** How many can have a character in one world, whether they play or not. */
 export const MOST_MEMBERS = 24;
 /** A world that nobody has visited for this long is deleted. The privacy text says it too (client/ui/small-print.ts). */
