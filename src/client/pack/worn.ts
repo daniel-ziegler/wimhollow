@@ -9,7 +9,7 @@ import { linear, NOISE } from './field';
 import { tonesOf } from './heat';
 
 /** What an enemy wears: how far it is taken by each element, in the order of ELEMENT_IDS, from 0 to 1 and a little more with more than five stacks. */
-export interface Wears { has: number[]; /** How much of all this shows, from 0 to 1: less if only others hit it (others.ts). */ much?: number; /** How much wind stokes its fire. */ stoked: number; /** Which color a hot fire has (heat.ts), 0 for the usual one. */ hue?: number; /** The one element that shows on it (on-foes.ts). */ only?: Element | undefined; /** Where it stands and how tall it is, in tiles. */ x: number; y: number; z: number; tall: number; /** 0 for the size of an imp, up to 1 for a giant. */ big: number }
+export interface Wears { has: number[]; /** How much of all this shows, from 0 to 1: less if only others hit it (others.ts). */ much?: number; /** How much wind stokes its fire. */ stoked: number; /** Its fire climbs up it as one calm flame (rules/element-tricks.ts), and with 1 all of it burns. */ calm?: boolean; /** Which color a hot fire has (heat.ts), 0 for the usual one. */ hue?: number; /** The one element that shows on it (on-foes.ts). */ only?: Element | undefined; /** Where it stands and how tall it is, in tiles. */ x: number; y: number; z: number; tall: number; /** 0 for the size of an imp, up to 1 for a giant. */ big: number }
 /** How much less each element takes for every other one that is there too. */
 const SHARES = 0.3;
 /** How much of the body each one takes, for the sliders of ?test=feel. */
@@ -18,7 +18,7 @@ export const SHOWS: Record<Element, number> = { fire: 1, lightning: 1, life: 1, 
 const vertex = (place: string) => /* glsl */`${place}
 out vec3 vAt, vN, vSeen; void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vN = mat3(place)*normal; vSeen = mat3(viewMatrix)*vN; gl_Position = projectionMatrix*viewMatrix*w; }`;
 const FRAGMENT = /* glsl */`precision highp float; in vec3 vAt, vN, vSeen; out vec4 o; ${NOISE}
-uniform float uHas[6], uTime, uSeed, uStoked, uSolid, uHeld, uBig; uniform vec4 uBody; uniform vec2 uTurn; uniform vec3 uTones[18];
+uniform float uHas[6], uTime, uSeed, uStoked, uSolid, uHeld, uBig, uCalm; uniform vec4 uBody; uniform vec2 uTurn; uniform vec3 uTones[18];
 float n3(vec3 p) { float z = floor(p.z), f = p.z - z; f = f*f*(3. - 2.*f); return mix(ns(p.xy + z*vec2(17.3, 9.1)), ns(p.xy + (z + 1.)*vec2(17.3, 9.1)), f); }
 vec4 all = vec4(0.);
 void lay(vec3 c, float a) { all = vec4(mix(all.rgb, c, a/max(.001, a + all.a*(1. - a))), a + all.a*(1. - a)); }
@@ -40,7 +40,11 @@ void main() {
     if (s > .5) { vec3 c = cell(vec2(around*12., p.y*5.5)); vec2 q = vec2(around*12., p.y*5.5) - c.xy; float r = length(q), leaf = .3 + .09*cos(atan(q.x, q.y)*5.); if (c.z < (s - .45)*.8 && r < leaf) lay(r < .12 ? vec3(1., .82, .3) : vec3(1., .66, .8), 1.); }
   }
   // Fire: flames lick up over it from below and at its edges, over a warm glow, with a few charred spots that glow around their rims. Its own colors and its face stay visible even at the most. The larger it is, the less of it burns, or it would be a lump of lava.
-  s = uHas[0]; if (s > .01) {
+  s = uHas[0]; if (s > .01 && uCalm > .5) {
+    // On trial: one flame that climbs from the feet, as high as it is full. Its edge moves slowly in round tongues, and what is under it stays visible.
+    float turn = around*6.2832, over = .24 + 1.28*s - up + .09*sin(turn*3. + uTime*1.9)*(.5 + .5*sin(turn*2. - uTime*1.3)) + .03*sin(turn*5. - uTime*2.7);
+    if (over > 0.) lay(over < .08 ? uTones[2] : over < .26 ? uTones[1] : mix(uTones[1], uTones[0], .6), over < .08 ? 1. : over < .26 ? .9 : .55 + .25*edge);
+  } else if (s > .01) {
     float hot = clamp(uStoked, 0., 1.), less = 1. - .45*uBig, wide = mix(4.4, 2.9, uBig), rim = smoothstep(.3, 1., edge);
     lay(uTones[1], (.1 + .5*rim)*min(1., s)*(.8 + .2*less));
     // Soot, only a little, and never as dark as a hole.
@@ -75,7 +79,7 @@ const TONES: Record<Element, readonly [string, string, string]> = {
   fire: ['#d8401c', '#ff8a2a', '#ffe07a'], lightning: ['#24407e', '#7fd4ff', '#f4ffff'], life: ['#3f8f43', '#84cf55', '#d3f58c'], wind: ['#5cbdb2', '#bdf0e4', '#f7fffc'], shadow: ['#1a0a2c', '#5b2a8c', '#c46bff'], radiance: ['#f0a02c', '#ffd34f', '#fff8d2'],
 };
 const paint = (parts: boolean) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vertex(parts ? PARTS.place : '#define PLACE modelMatrix'), fragmentShader: FRAGMENT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3, defines: parts ? { ...PARTS.define } : {}, uniforms: {
-  ...(parts && PARTS.uniform()), uHas: { value: ELEMENT_IDS.map(() => 0) }, uTime: { value: 0 }, uSeed: { value: 0 }, uStoked: { value: 0 }, uSolid: { value: 1 }, uHeld: { value: 0 }, uBig: { value: 0 }, uBody: { value: new THREE.Vector4() }, uTurn: { value: new THREE.Vector2(1, 0) }, uTones: { value: ELEMENT_IDS.flatMap(e => TONES[e].map(linear)) } } });
+  ...(parts && PARTS.uniform()), uHas: { value: ELEMENT_IDS.map(() => 0) }, uTime: { value: 0 }, uSeed: { value: 0 }, uStoked: { value: 0 }, uSolid: { value: 1 }, uHeld: { value: 0 }, uCalm: { value: 0 }, uBig: { value: 0 }, uBody: { value: new THREE.Vector4() }, uTurn: { value: new THREE.Vector2(1, 0) }, uTones: { value: ELEMENT_IDS.flatMap(e => TONES[e].map(linear)) } } });
 /** For the loading screen, so that the first hit is no surprise for the graphics chip. */
 export const samples = () => [true, false].map(parts => new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), paint(parts)));
 
@@ -87,7 +91,7 @@ function dress(own: THREE.ShaderMaterial, wears: Wears | undefined, facing: numb
   ELEMENT_IDS.forEach((e, i) => { (u.uHas!.value as number[])[i] = wears.has[i]! * SHOWS[e] * share; });
   const hot = tonesOf(wears.hue ?? 0) ?? TONES.fire;
   (u.uTones!.value as THREE.Vector3[]).slice(0, 3).forEach((tone, i) => tone.copy(linear(hot[i]!)));
-  u.uSolid!.value = wears.much ?? 1; u.uTime!.value = now / 1000 % 600; u.uSeed!.value = seed; u.uStoked!.value = wears.stoked; u.uBig!.value = wears.big; u.uBody!.value.set(wears.x, wears.z, wears.tall, wears.y); u.uTurn!.value.set(Math.cos(facing), Math.sin(facing));
+  u.uSolid!.value = wears.much ?? 1; u.uTime!.value = now / 1000 % 600; u.uSeed!.value = seed; u.uStoked!.value = wears.stoked; u.uCalm!.value = wears.calm ? 1 : 0; u.uBig!.value = wears.big; u.uBody!.value.set(wears.x, wears.z, wears.tall, wears.y); u.uTurn!.value.set(Math.cos(facing), Math.sin(facing));
   return true;
 }
 

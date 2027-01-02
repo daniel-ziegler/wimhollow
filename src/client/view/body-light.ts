@@ -33,7 +33,7 @@ export function glowOf(who: number): Glow | null {
   const own = all.get(who); if (!own) return null;
   if (own.guard > 0.01) return { colors: GUARD_TONES, shown: own.guard * shareOf(who), covers: own.covers, shell: 1 };
   if (own.kind === 'blue' && own.power > 0.01) return { colors: (own.tones ?? POWERS.blue) as Glow['colors'], shown: READY * Math.min(1, own.power / 0.3) * (1 - own.draw) * shareOf(who), covers: 9, shell: 0 };
-  if (own.strong > 0.01) return { colors: POWERS.yellow, shown: own.strong * shareOf(who), covers: 9, shell: 0 };
+  if (own.strong > 0.01) return { colors: POWERS.yellow, shown: own.strong * Math.max(.8, shareOf(who)), covers: 9, shell: 0 };
   return null;
 }
 /** How strong the soft light is. */
