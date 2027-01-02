@@ -12,6 +12,8 @@ export const HEAT = {
   /** At the most stacks it catches on those so close by, a stack in so long, and never more than `least` that way. */ catches: 1.7, every: 1200, least: 3,
   /** Whoever falls while burning hands it on, as hot as it is, to so many others so close by. */ leaps: 2.6, to: 3,
 };
+/** Wind on an enemy with enough Shadow of somebody brings one more clone of them beside it, for so long. Each has its own time, as with Fire, and is as strong as the first one. Shadow itself stays as it is. */
+export const CLONES_MORE = { stays: 4000 };
 /** What one more stack does on an enemy that is already full of that element, wherever it comes from. Nothing else is ever set off by it.
  * fire: a small flare-up, which is so many milliseconds of its full burn at once. Wind and Radiance count it toward their next gust or flash instead, and Lightning never stays full. */
 export const FULL = { fire: 500 };

@@ -209,7 +209,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'least': return `at least ${n(`+${does.much}`)} health`;
     case 'bared': return `the enemy takes ${pct(does.part)} more damage from everyone`;
     case 'bolts': return `a bolt hits this enemy and ${n(does.jumps)} others for ${n(does.each)} damage per stack of any element on them, and gives the others one stack of each element`;
-    case 'raises': return `makes Fire on the enemy burn ${n(pct(HEAT.faster))} faster for ${n(HEAT.stays / 1000)} s, and several add up`;
+    case 'raises': return `makes Fire on the enemy burn ${n(pct(HEAT.faster))} faster for ${n(HEAT.stays / 1000)} s, and brings one more of your clones, if you have one there. Several add up`;
     case 'mixes': return 'strengthens the other elements on the enemy';
     case 'marked': return `your ${ELEMENTALS[does.state].name} damage to it is ${pct(does.part)} higher${per}`;
     case 'highest': return 'only for your enemy with the most stacks, and for each one at the maximum';
