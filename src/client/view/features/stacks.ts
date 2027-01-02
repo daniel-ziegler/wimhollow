@@ -225,6 +225,12 @@ class StackScene implements Scene {
         if (fire && !spares(m.by)) { const big = largerAt(fire[1]); this.draw('fire', 900, fx => { fx.open('fire', b.at, null, 0.6 * big, 0.5 * big, []); if (!few) fx.lift('fire', b.at, 5, 650); fx.flash(x, 0.8, z, 0.35 * big); }, hueOf(fire[1])); }
       }));
         break;
+      // More Glow than fits goes off: the big circle of light, and a flash on the body.
+      case 'flash': m.at.slice(0, few ? 1 : 3).forEach(({ at, reach }, n) => this.in(n * 60, () => {
+        const { x, z } = this.body(at).at();
+        this.lights.push({ x, z, reach, at: this.now, big: true, clear: share(), seed: (x * 7 + z * 13) % 6, web: Math.random() * 50, many: FULL });
+        this.draw('radiance', 900, fx => { fx.ring('radiance', x, z, 0.4, reach, 420); if (!few) fx.ring('radiance', x, z, 0.2, reach * 0.62, 420); fx.open('radiance', this.body(at).at, null, 1.5, 1.5, []); fx.flash(x, 0.8, z, 1.7, 0.4); if (!few) fx.lift('radiance', this.body(at).at, 9, 750); });
+      })); break;
       // It leaps over to those beside them.
       case 'over': if (m.of === 'fire' || m.of === 'wind') { const from = this.body(m.from), level = this.on.get(m.to[0]?.[0] ?? -1)?.has.find(h => h.element === 'fire')?.level ?? 1; for (const mark of m.to.slice(0, few ? 1 : HEAT.to)) { const to = this.body(mark); this.draw(m.of, 700, fx => fx.leap(m.of, from.at, to.at, { size: 0.7, front: to.front }), m.of === 'fire' ? hueOf(level) : 0); } } break;
       case 'heal': { const from = this.body(m.at), many = this.on.get(m.at[0])?.has.find(h => h.element === 'life')?.many ?? 1; this.draw('life', 900, fx => { for (const id of few ? m.to.filter(id => id === this.game.you || id === m.to[0]) : m.to) { fx.strand('life', from.at, this.person(id), { run: 140, stay: 130, go: 200, size: 0.45 + 0.12 * many, bow: 0.18, many: many > 3 && !few ? 2 : 1 }); fx.lift('life', this.person(id), 1 + Math.round(many / 3), 700); } }); break; }

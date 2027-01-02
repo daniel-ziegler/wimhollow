@@ -189,7 +189,7 @@ export type Happening =
   | { t: 'bow'; does: 'quick' | 'fan' | 'twin' | 'ray' | 'stick' | 'pierce' | 'bolt' | 'huge' | 'hops' | 'winds' | 'bursts' | 'roots' | 'slams' | 'finale'; by: number; x: number; z: number; dir: number; n: number }
   | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName; /** With something thrown. */ far?: boolean; /** The last one that a swing came to, of several. */ last?: boolean }
   /** A blow on the boss: one that went in, and one that its armor stopped. `block`: petals stop a whole blow on someone, see view/features/right-clicks-more.ts. */
-  | { t: 'thud' | 'clink' | 'block'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean; /** The hard side of a small enemy, whose drawing shows no sparks of its own. */ sparks?: boolean }
+  | { t: 'thud' | 'clink' | 'block'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean; /** On top of a blow, such as a burn. */ extra?: boolean; /** The hard side of a small enemy, whose drawing shows no sparks of its own. */ sparks?: boolean }
   /** A blow on a tree, a bush, a rock or a mushroom, which only shows and sounds. */
   | { t: 'struck'; by: number; what: Matter; x: number; z: number; weapon: WeaponName }
   /** Something heavy comes down on the ground. weight: 1 for the whole boss. */
@@ -853,11 +853,12 @@ export class Fight {
   /** Whether this person's blow is a heavy one, such as the last of a combo. */
   isHeavy(who: number) { const swing = this.swings.get(who); return swing !== undefined && this.moveOf(swing).charges === true; }
   /** A blow landed on the boss. */
-  struck(by: number, x: number, z: number, dir: number, blocked: boolean, heavy: boolean) {
-    this.news_.push({ t: blocked ? 'clink' : 'thud', by, x, z, dir, weapon: this.weaponOf(by), heavy });
+  /** extra: it came on top of a blow, such as a burn that goes on. In a group those come several times a second, and nobody knows whose they are, so they neither hold nor shake the picture. */
+  struck(by: number, x: number, z: number, dir: number, blocked: boolean, heavy: boolean, extra = false) {
+    this.news_.push({ t: blocked ? 'clink' : 'thud', by, x, z, dir, weapon: this.weaponOf(by), heavy, ...(extra && { extra }) });
     const mine = by === this.game.you ? this.swings.get(by) : undefined;
     if (by === this.game.you && !blocked) this.yoursOnBoss = this.now;
-    if (mine && !blocked && !mine.turns) this.holdFor(stopOf(mine.weapon, mine.move) * HEAVY * (mine.finale ? FINALE.stop : 1) * this.fresh);
+    if (mine && !extra && !blocked && !mine.turns) this.holdFor(stopOf(mine.weapon, mine.move) * HEAVY * (mine.finale ? FINALE.stop : 1) * this.fresh);
   }
 
   private blowName(swing: Swing) { return `${swing.weapon} ${swing.move} ${swing.finale ?? 0}`; }

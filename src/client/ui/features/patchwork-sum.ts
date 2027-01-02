@@ -13,6 +13,7 @@ import { tagsShown } from '../../tags-shown';
 import { abilityOf, type Fact } from '../board-text';
 import { lower, plainOf, pricesOf, STATS, WHENS, type Price } from '../effect';
 import { stepsList, type Chain } from '../chain-text';
+import { TANK } from '../../../rules/tank-trial';
 import { colorOfChain } from './patchwork-order';
 import type { Added, Gains, Part, Stat } from '../gains';
 import { rightPriceOf, shiftOf, withPiece } from '../item-effects';
@@ -51,7 +52,9 @@ function buttonText(name: string, price: Price, was: Price | null, about: string
 const rightPrice = (item: ItemId, core: Core | undefined): Price | null => (SPIRIT.on && rightKnown() && rightOf(item) ? withPiece(rightPriceOf(item, core?.elements[0]), core, rightPriceOf(item).wait) : null);
 const fromOf = (all: Iterable<number | null>) => [...new Set(all)].filter(n => n !== null).join(' ');
 /** Pointing at its start lights up the whole chain, and at a step what does that. */
-const chainText = (c: Chain) => `<div class="chain" style="--chain:${colorOfChain(c)}" data-from="${fromOf([...c.from, ...c.steps.flatMap(s => s.from)])}"><b>${c.starts}:</b> ${stepsList(c, s => `data-from="${s.from.join(' ')}"`)}</div>`;
+/** On the pages for the tank each step has the picture of its patch in place of a number. */
+const stepMark = (board: Board, from: readonly number[]) => (TANK.on ? `<i class="step">${picture(board.pieces[from[0]!]!.item, false, true)}</i>` : '');
+const chainText = (board: Board) => (c: Chain) => `<div class="chain${TANK.on ? ' pictured' : ''}" style="--chain:${colorOfChain(c)}" data-from="${fromOf([...c.from, ...c.steps.flatMap(s => s.from)])}"><b>${c.starts}:</b> ${stepsList(c, s => `data-from="${s.from.join(' ')}"`, s => stepMark(board, s.from))}</div>`;
 
 type Tag = Gains['tags'][number];
 /** A row for each of these steps, with how many more it takes. */
@@ -103,7 +106,7 @@ export function sumCards(before: Gains, after: Gains, board: Board, does: Workin
     const more = statsFor(slot, from).filter(({ stat }) => !inThem.has(stat.sort)).map(s => s.html);
     const draws = slot === 'pendant' && after.draws.length ? `<p class="draws"><span>${STATS.energy} per use</span>${after.draws.map(d => `<span class="gain" data-from="${d.from}"><i>${picture(board.pieces[d.from]!.item, false, true)}</i><b>${d.costs}</b></span>`).join('')}</p>` : '';
     return `<div class="worn" style="--slot:${SLOT_COLORS[slot]}" data-to="${from}" data-from="${fromOf(core?.added.map(a => a.from) ?? [])}"><i>${picture(item, false, true)}</i><div><h3>${ITEMS[item].name}${core && !spotsIn(item) && !TOUCH.on ? `<small>${core.used}/${core.links} patches</small>` : ''}</h3>
-      <p>${shift ? '' : `<span>${abilityOf(item)}</span>`}${shown.join('')}${more.join('')}</p>${price ? buttonText(shift ? abilityOf(item) : WHENS.right, price, moving && was ? priceOf(was.core) : null, partsOf(waits, from)) : ''}${draws}${from === null ? '' : momentsAt(board, from, does)}${addsText(lines, from)}${after.chains.filter(c => c.by === slot).map(chainText).join('')}</div></div>`;
+      <p>${shift ? '' : `<span>${abilityOf(item)}</span>`}${shown.join('')}${more.join('')}</p>${price ? buttonText(shift ? abilityOf(item) : WHENS.right, price, moving && was ? priceOf(was.core) : null, partsOf(waits, from)) : ''}${draws}${from === null ? '' : momentsAt(board, from, does)}${addsText(lines, from)}${after.chains.filter(c => c.by === slot).map(chainText(board)).join('')}</div></div>`;
   }).join('');
 
   // For everything: what is no piece's own, the elements, and what the fight sets off.
@@ -111,6 +114,6 @@ export function sumCards(before: Gains, after: Gains, board: Board, does: Workin
   // What is about to be gone altogether stays until it is.
   const lostTags = moving ? before.tags.filter(b => !after.tags.some(t => t.tag === b.tag)).map((t): Tag => ({ ...t, count: 0, next: t.steps[0]!.at, from: [], steps: t.steps.map(s => ({ ...s, on: false })) })) : [];
   const elements = [...after.tags, ...lostTags].sort((a, b) => b.count - a.count).map(t => ({ on: t.steps[0]!.on, html: elementText(t, before.tags.find(b => b.tag === t.tag), board, moving, brief) })), part = (on: boolean) => elements.filter(e => e.on === on).map(e => e.html).join('');
-  const bonuses = `${all ? `<div class="all">${all}</div>` : ''}${part(true)}${after.chains.filter(c => !c.by).map(chainText).join('')}${part(false)}`;
+  const bonuses = `${all ? `<div class="all">${all}</div>` : ''}${part(true)}${after.chains.filter(c => !c.by).map(chainText(board)).join('')}${part(false)}`;
   return `${bonuses ? `<section class="bonuses"><div><h3>Bonuses</h3>${bonuses}</div></section>` : ''}<section class="wears"><div><h3>Gear</h3>${gear}</div></section>`;
 }

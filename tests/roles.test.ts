@@ -843,7 +843,7 @@ describe('a bow and its quiver', () => {
     const at = loose.map(foe => [foe.x, foe.z]); n.run(300); expect(loose.map(foe => [foe.x, foe.z])).toEqual(at);
     n.run(2500); expect(loose.map(foe => [foe.x, foe.z])).not.toEqual(at);
     // A large one is held where it stands, and the glow under it lasts as long as that does.
-    const o = meadow(), cleo = o.join('Cleo', X, Z, 'emberwood_greatbow', 'wooden_quiver', 'yellow_pendant'), large = o.imp(X + 2, Z + 5); large.rank = rankOf('champion'); expect(isLarge(large)).toBe(true);
+    const o = meadow(), cleo = o.join('Cleo', X, Z, 'emberwood_greatbow', 'wooden_quiver', 'yellow_pendant'), large = o.imp(X + 2, Z + 5); Object.assign(large, { rank: rankOf('champion') }); expect(isLarge(large)).toBe(true);
     for (const wear of ['emberwood_greatbow', 'yellow_pendant']) o.ask(cleo, 'gear', { wear });
     o.run(300, () => { large.state = 'hurt'; }); o.ask(cleo, 'abilities', { press: 'offhand', dir: 0, x: X, z: Z + 6 });
     let held = 0, stood: number[] = []; for (let t = 0; t < 2500; t += STEP_MS) { o.run(STEP_MS); if (large.rooted && o.now() >= large.rooted.from && o.now() < large.rooted.until) { if (!held++) stood = [large.x, large.z]; expect([large.x, large.z]).toEqual(stood); } }

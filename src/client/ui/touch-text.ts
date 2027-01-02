@@ -2,6 +2,7 @@
 import { ITEMS, type ItemId } from '../../rules/items';
 import { ANYWHERE, CHAINED, GIFTS, POINTS, TOUCH, type Gifts } from '../../rules/patch-touch';
 import { TENDED, wornIn, type Board, type Working } from '../../rules/patchwork';
+import type { Element } from '../../rules/patchwork';
 import { lentHits } from '../../rules/features/between';
 import { startOf } from './chain-text';
 import { TANK } from '../../rules/tank-trial';
@@ -12,6 +13,18 @@ const NAMES: Partial<Record<keyof Gifts, string>> = { wisp: 'Healing Wisp', pod:
 const line = (name: string, text: string, how: '' | 'costs' | 'waits' = '') => `<p class="touches ${how}"><b>${name}:</b> ${text}</p>`;
 /** "{hits}" in the words of GIFTS: how many they are with this weapon. */
 const told = (says: string, weapon?: ItemId | null) => { const many = lentHits(weapon ?? 'thorn_sword'); return says.replace('{hits}', many === 1 ? 'weapon hit' : `${many} weapon hits`); };
+/** What something is called once an element has come to it, on trial on the page for Radiance: "Radiant Echo Shell". */
+const TURNED: { readonly [E in Element]?: string } = { radiance: 'Radiant', fire: 'Burning', shadow: 'Shadowy', wind: 'Windy', lightning: 'Charged' };
+const elementsAt = (board: Board, id: number, does: Working): readonly Element[] => {
+  const { item } = board.pieces[id]!, slot = wornIn(item), core = slot && does.cores[slot];
+  return core ? [...core.elements, ...(core.embers ?? [])] : does.chains.find(l => l.from === id && l.does)?.elements ?? [];
+};
+export const nameHere = (board: Board, id: number, does: Working): string => {
+  const { name } = ITEMS[board.pieces[id]!.item], first = TANK.radiant ? elementsAt(board, id, does)[0] : undefined;
+  return first && TURNED[first] ? `${TURNED[first]} ${name}` : name;
+};
+/** The line that says what the element there adds. */
+const addsHere = (board: Board, id: number, does: Working) => { const all = TANK.radiant ? elementsAt(board, id, does) : [], many = does.levels?.get(id) ?? 1; return all.includes('radiance') ? line('Radiant', `adds ${many > 1 ? many : 1} Glow to every enemy it hits`) : ''; };
 const weaponOn = (board: Board) => Object.values(board.pieces).map(p => p.item).find(i => wornIn(i) === 'weapon');
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const listed = (all: readonly string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0] ?? '');
@@ -40,7 +53,7 @@ export function touchHere(board: Board, id: number, does: Working, brief = false
   if (!CHAINED[item]) return ANYWHERE[item] ? touchLines(item) : null;
   const links = does.chains.filter(l => l.from === id), by = links.flatMap(l => (l.back ? [itemAt(does.cores[l.back]!.placed)] : [])), before = does.chains.filter(l => l.next.includes(id) && !(l.does && by.length)).map(l => ITEMS[l.item].name), sets = [...new Set(links.flatMap(l => l.next))].map(to => ITEMS[itemAt(to)].name);
   const from = [...by.map(gear => `your ${startOf(gear)} (${ITEMS[gear].name})`), ...new Set(before)];
-  return `<p class="touches-all">${CHAINED[item]}.</p>${from.length ? line('Set off by', listed(from)) : ''}${sets.length ? line('Sets off', listed([...new Set(sets)])) : ''}`;
+  return `<p class="touches-all">${CHAINED[item]}.</p>${from.length ? line('Set off by', listed(from)) : ''}${sets.length ? line('Sets off', listed([...new Set(sets)])) : ''}${addsHere(board, id, does)}`;
 }
 /** What patches give boots or a pendant to do for the next hits, which no number of that piece shows. */
 export const momentsAt = (board: Board, id: number, does: Working): string => {

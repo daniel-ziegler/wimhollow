@@ -407,6 +407,10 @@
 #hud .chain .steps:not(.one) li::before { counter-increment: step; content: counter(step); position: absolute; left: -1.55rem; top: -.02rem; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: var(--chain); color: #fff; font-size: .85rem; font-weight: 800; line-height: 1.15rem; text-align: center; }
 .patchwork .order { pointer-events: none; }
 .patchwork .order text { fill: #fff; stroke: none; font-weight: 800; text-anchor: middle; }
+#hud .chain.pictured .steps.steps { padding-left: 1.9rem; }
+#hud .chain.pictured .steps.steps li { position: relative; min-height: 1.4rem; }
+#hud .chain.pictured .steps.steps li::before { content: none; }
+#hud .chain.pictured i.step { position: absolute; left: -1.9rem; top: -.1rem; width: 1.5rem; height: 1.5rem; }
 #hud .tip-text .steps.one { padding-left: 1.15rem; }
 /* A swap: what you hold is lifted, and what is below it shows its way to its new place again and again (showWay). */
 .patchwork .cloths :is(.piece, .flier, .flies, .lands) { transform-box: fill-box; transform-origin: center; }
