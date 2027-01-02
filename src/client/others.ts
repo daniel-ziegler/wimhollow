@@ -46,7 +46,7 @@ export const crowd = { few: true, small: 4000, big: 1000 };
 /** Always heard: somebody goes down, or gets up. */
 const DOWN: ReadonlySet<string> = new Set(['fell', 'woke', 'flop']);
 /** Worth hearing by themselves. */
-const BIG: ReadonlySet<string> = new Set(['beaten', 'release', 'blast', 'boom', 'toll', 'drum', 'crashed', 'lets-out', 'block', 'chorus']);
+const BIG: ReadonlySet<string> = new Set(['beaten', 'release', 'blast', 'boom', 'toll', 'drum', 'reaps', 'crashed', 'lets-out', 'block', 'chorus']);
 const BLOWS: ReadonlySet<string> = new Set(['hit', 'thud']);
 /** A blow on a friend that takes this much is a big thing. */
 const HARD = 25;
