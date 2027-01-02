@@ -15,8 +15,8 @@ export interface CampNews { /** Those that are over until nightfall. */ readonly
 /** Behind the storm doors, where goals of their own lead. */
 const LATE: ReadonlySet<GameIsle> = new Set<GameIsle>(['barracks', 'larder']);
 const NUMBERS = ['one', 'two', 'three', 'four'];
-/** Camps that one or two people aren't sent to, for each of those numbers: average players won fewer than six of ten fights there (`PLACE=world PAUSE=0.9 PLAY=1 SKILL=average PEOPLE=1,2 npm run balance:crowds`), or it couldn't be measured, as in the Twins. All others ease enough for them (camp-grounds/few-people.ts). Whoever changes a camp's strength measures it again. */
-const TOO_HARD: readonly (readonly GameIsle[])[] = [[], ['quiet', 'lamps', 'beds', 'shields', 'court', 'twins'], ['lamps', 'beds', 'shields', 'puffball', 'frozen', 'court', 'town', 'twins']];
+/** Camps that one or two people aren't sent to, for each of those numbers: average players won fewer than six of ten fights there (`PLACE=world PAUSE=0.9 PLAY=1 SKILL=average PEOPLE=1,2 npm run balance:crowds`). All others ease enough for them (camp-grounds/few-people.ts). Whoever changes a camp's strength measures it again. */
+const TOO_HARD: readonly (readonly GameIsle[])[] = [[], ['quiet', 'lamps', 'beds', 'shields', 'court'], ['lamps', 'beds', 'shields', 'puffball', 'frozen', 'court', 'town']];
 /** Whether a camp is for so many people. From three on its own words say so, such as "Two to four". */
 function suits(id: GameIsle, { people, group }: Camp, many: number): boolean {
   const hard = TOO_HARD[many];
