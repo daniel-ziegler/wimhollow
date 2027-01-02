@@ -119,6 +119,9 @@ export class Bellwether extends Boss {
   protected lockedFor() { return 'It sleeps too deeply to notice. A Sky Bell would wake it.'; }
   protected readonly gift = { item: 'storm_pearl', makes: 'bolt_patch', whose: 'Its', pendant: 'yellow_pendant' } as const;
 
+  // It covered most of it on a phone, just as its shard comes together.
+  protected override readonly speaks = false;
+
   constructor(adventure: Adventure, home: Spot) {
     super(adventure, home);
     for (let i = 0; i < RAM.boulders.count; i++) this.raise(i);
