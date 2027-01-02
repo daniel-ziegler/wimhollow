@@ -5,9 +5,9 @@ import { isPatch, pocketsIn, roomOf } from '../../../rules/patchwork';
 import { CHAIN_GIFT } from '../../../rules/patch-ways';
 import { PENDANTS } from '../../../rules/teaches';
 import { standingOf } from '../../levels';
-import { hearPicks, leftToDo, onPicks, picksNow, rowsNow, towardLevel } from '../../patch-picks';
+import { hearPicks, leftToDo, onPicks, picksNow, rowsNow, takes, towardLevel } from '../../patch-picks';
 import { ROLES } from '../../../rules/first-role';
-import { leanOf } from '../../first-role';
+import { hasBegun, leanOf, roleOf } from '../../first-role';
 import { drawnIn } from '../drawn';
 import { picture } from '../pictures';
 import { gainOf } from '../pick-gain';
@@ -34,6 +34,10 @@ export function pickCard(app: App, before: Element) {
   let chooses = false;
   /** The picture they pressed, to read about it. Only the button under it picks, so that no press takes a patch by accident. */
   let looks: ItemId | null = null;
+  /** So many they had got when they put off the practice. It comes back once they have picked what they earned and got another. */
+  let putOff = -1;
+  /** Until when it says that a fight comes first. The usual line for that would be hidden behind the window. */
+  let fightsUntil = 0;
   /** Patches that were on the board once. Whoever takes one off again knows how it goes. */
   const known = new Set<ItemId>();
   const pocketsLeft = () => { const board = boardNow(); return board ? pocketsIn(board).size - board.pieces.reduce((n, p) => n + roomOf(p.item), 0) : 0; };
@@ -59,7 +63,7 @@ export function pickCard(app: App, before: Element) {
   };
   const drawn = drawnIn(card), parts = (): string[] => {
     const news = picksNow(game), lean = leanOf(game), fits = lean ? ROLES[lean.role].fits : [], why = (patch: ItemId) => fits.find(f => f.patch === patch)?.why ?? '';
-    if (!news) return [];
+    if (!news || news.waits) return [];
     const rows = suited(rowsNow(game));
     // The very first patch goes on the board before anything else comes up.
     if (!news.took.length && !boardNow()?.pieces.some(p => isPatch(p.item)) && (Object.keys(game.bag) as ItemId[]).some(id => game.bag[id] && isPatch(id))) return [];
@@ -67,7 +71,7 @@ export function pickCard(app: App, before: Element) {
     const links = chained();
     if (links.length) return ['<h3 class="ready">You got these!</h3>', `<div class="links">${links.map(id => `<span class="of" tabindex="0" data-tip="${id}">${picture(id)}${CHAIN_GIFT[id as keyof typeof CHAIN_GIFT]! > 1 ? `<b>×${CHAIN_GIFT[id as keyof typeof CHAIN_GIFT]}</b>` : ''}</span>`).join('')}</div>`,
       `<p class="do">Put the ${ITEMS.firecracker.name} beside your pendant, and turn the ${ITEMS.woodpecker.name} to point at it.${pocketsLeft() < 2 ? ' Drop them on other patches to swap.' : ''}</p>`, '<button type="button" data-picks="later">Later</button>'];
-    const got = earned ? '' : fresh(news.took), chains = PENDANTS.some(id => game.bag[id]) && lessonNow(game) === 'chain' ? ['<h3 class="ready">New: chains</h3>', '<p class="how">With a pendant, patches can set each other off.</p>', '<button type="button" data-picks="chain">Try it out</button>'] : [];
+    const got = earned ? '' : fresh(news.took), chains = PENDANTS.some(id => game.bag[id]) && lessonNow(game) === 'chain' && !(putOff >= 0 && (earned || putOff === news.took.length)) ? ['<h3 class="ready">New: chains</h3>', performance.now() < fightsUntil ? '<p class="do">Finish the fight first.</p>' : '<p class="how">With a pendant, patches can set each other off.</p>', '<button type="button" data-picks="chain">Try it out</button>', `<button type="button" data-picks="off">${earned && rows.length ? 'Later, pick a patch first' : 'Later'}</button>`] : [];
     // One thing at a time: first the new patch goes on the board, and then comes the next choice.
     if (got) return ['<h3 class="ready">You got it!</h3>', got, '<button type="button" data-picks="later">Pick the next one</button>'];
     if (chains.length) return chains;
@@ -76,7 +80,11 @@ export function pickCard(app: App, before: Element) {
     if (!rows.length) return [];
     const shown = rows.flatMap(row => row.of).find(p => p.patch === looks), about = shown && [`<div class="next about"><span class="of">${picture(shown.patch)}</span><div><b>${ITEMS[shown.patch].name}</b>${why(shown.patch) ? `<span class="why">${why(shown.patch)}</span>` : ''}${gain(shown.patch) ? `<span class="gain">${gain(shown.patch)}</span>` : ''}</div></div>`,
       shown.from > level ? `<p class="how">You can pick it from level ${shown.from} on.</p>` : `<button type="button" class="take" data-picks="take">${earned ? 'Get this one' : 'Pick this one'}</button>`];
-    return [`<h3 class="${earned ? 'ready' : ''}">${earned ? `Pick ${earned > 1 ? `${earned} patches` : 'a patch'} to get now` : 'Pick your next patch'}</h3>`, `<p class="how">${earned ? 'Every level and every puzzle brings you one.' : 'Your next level or puzzle brings it.'}</p>`,
+    // Says what the last one was spent on, above all when the choice of how to fight brought it.
+    const last = news.took.at(-1), role = roleOf(game), came = earned && last && game.bag[last] ? `You got your ${ITEMS[last].name}${news.took.length === 1 && role && ROLES[role].fits.some(f => f.patch === last) ? ` for starting as a ${ROLES[role].name}` : ''}. You have ${earned} more to pick.` : '';
+    // The first gear for what they picked lies in the list below. Three rows of patches would push it out of sight.
+    if (earned && !chooses && role && !hasBegun(game) && ROLES[role].recipe && game.bag[ROLES[role].item]) return [came ? `<p class="do">${came}</p>` : '', '<button type="button" data-picks="change">Pick a patch</button>'];
+    return [`<h3 class="${earned ? 'ready' : ''}">${earned ? `Pick ${earned > 1 ? `${earned} patches` : 'a patch'} to get now` : 'Pick your next patch'}</h3>`, `<p class="${came ? 'do' : 'how'}">${came ? came : earned ? 'Every level and every puzzle brings you one.' : 'Your next level or puzzle brings it.'}</p>`,
       ...rows.map(row => `<div class="sort"><small>${row.name}</small><div>${row.of.map(({ patch, from }) => {
         const { name } = ITEMS[patch], waits = from > level, notes = [waits ? `From level ${from} on.` : '', gain(patch) ? `About ${gain(patch)}.` : ''].filter(Boolean).join(' ');
         return `<button type="button" data-pick="${patch}" data-tip="${patch}" data-note="${notes}" ${waits ? 'class="waits"' : ''} aria-label="${name}. ${notes}" ${patch === (looks ?? pick) ? 'aria-pressed="true"' : ''}>${picture(patch)}${waits ? `<b>Lv ${from}</b>` : ''}</button>`;
@@ -93,10 +101,11 @@ export function pickCard(app: App, before: Element) {
   card.addEventListener('click', event => {
     const at = (event.target as Element).closest<HTMLElement>('[data-pick], [data-picks]');
     if (!at) return;
-    if (at.dataset.picks === 'chain') { chainPractice.start?.(); return; }
+    if (at.dataset.picks === 'chain') { if (chainPractice.start?.() === false) { fightsUntil = performance.now() + 3000; draw(); } return; }
+    if (at.dataset.picks === 'off') { putOff = picksNow(game)?.took.length ?? 0; draw(); return; }
     if (at.dataset.picks === 'later') { const links = chained(), last = picksNow(game)?.took.at(-1); if (links.length) for (const id of links) known.add(id); else if (last) known.add(last); draw(); return; }
     if (at.dataset.pick) looks = at.dataset.pick as ItemId;
-    else if (at.dataset.picks === 'take' && looks) { app.ask('patchPicks', { pick: looks }); looks = null; chooses = false; }
+    else if (at.dataset.picks === 'take' && looks) { if (picksNow(game)?.earned) takes(looks); app.ask('patchPicks', { pick: looks }); looks = null; chooses = false; }
     else if (at.dataset.picks === 'change') chooses = true;
     draw();
     // On a phone the button would be below the edge of the screen.

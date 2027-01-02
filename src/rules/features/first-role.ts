@@ -29,6 +29,8 @@ function tellRoles(adventure: Adventure, to?: Player) {
   for (const player of adventure.players.values()) { const role = savedOf(adventure, player); if (isRole(role)) roles[player.id] = role; if (adventure.recall(begun(adventure, player))) began.push(player.id); }
   adventure.news('firstRole', { roles, began } as unknown as Note, to);
 }
+/** Whether somebody has yet to choose, now or with their first level. Their first patch to pick waits for it, so that the choice comes before anything that hangs on it. */
+export const willChoose = (adventure: Adventure, player: Player) => { const saved = savedOf(adventure, player); return saved === OFFERED || (saved === undefined && levelOf(adventure, player) < ROLE_LEVEL); };
 /** Call this when someone has just learned the shield and the staff. Whoever is further already, as in a stage, isn't asked any more. */
 export function offerRole(adventure: Adventure, player: Player) {
   if (savedOf(adventure, player) !== undefined || levelOf(adventure, player) !== ROLE_LEVEL) return;

@@ -1,0 +1,45 @@
+/* Three cards, one for each path, and the bar that starts the next fight. Only on the page that tries them. */
+#ladders, #ladder-bar { --ink: #1d1830; color: var(--ink); font: 800 1rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; pointer-events: auto; }
+#ladders { position: fixed; inset: 0; z-index: 8; user-select: none; -webkit-user-select: none; }
+#ladders[hidden], #ladder-bar[hidden] { display: none; }
+/* The patchwork covers the whole phone, and what the list says lies over the cards there. */
+body:has(#bag:not([hidden])) #ladder-bar, body:has(#ladder-bar:not([hidden])) .dash-call { display: none !important; }
+body:has(#ladders:not([hidden])) #newer-about { visibility: hidden; }
+#ladders .dim { position: absolute; inset: 0; background: #1f1c46; opacity: .66; animation: reward-dim .4s; }
+#ladders .middle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4rem; padding: 1rem; }
+#ladders h2 { margin: 0; color: #fbf3dc; font: 600 clamp(1.5rem, 4vw, 2.3rem)/1 Fredoka, sans-serif; }
+#ladders .cards { display: flex; gap: 1.3rem; }
+#ladders [data-pick] { --path: #e9b872; position: relative; display: grid; grid-template-rows: auto auto auto 1fr auto; justify-items: center; gap: .35rem; width: 15.5rem; padding: 0 1rem 1rem; overflow: hidden; border: 4px solid var(--ink); border-radius: 1.9rem; background: #efd3a3; color: inherit; font: inherit; text-align: center; box-shadow: 0 7px 0 rgb(29 24 48 / .5); cursor: pointer; transition: translate .15s, background .15s; animation: reward-pop .4s backwards; }
+#ladders [data-pick]:nth-child(2) { animation-delay: .08s; }
+#ladders [data-pick]:nth-child(3) { animation-delay: .16s; }
+#ladders [data-path=supporter] { --path: #a9d77c; }
+#ladders [data-path=fighter] { --path: #f0a08c; }
+#ladders [data-path=protector] { --path: #8fc4e8; }
+#ladders [data-pick]:hover { translate: 0 -6px; background: #fbf3dc; }
+#ladders [data-pick]:focus-visible { outline: 3px solid #8ff5df; outline-offset: 5px; }
+#ladders small { justify-self: stretch; margin: 0 -1rem .5rem; padding: .5rem; border-bottom: 3px solid var(--ink); background: var(--path); font: 600 1.15rem/1 Fredoka, sans-serif; }
+#ladders :is(img, .no-picture) { width: 7rem; height: 7rem; object-fit: contain; }
+#ladders strong { font: 600 1.45rem/1.1 Fredoka, sans-serif; }
+#ladders p { margin: 0 0 .6rem; font-size: 1.08rem; text-wrap: balance; }
+#ladders .steps { display: flex; gap: .4rem; }
+#ladders .steps i { width: .8rem; height: .8rem; border: 2px solid var(--ink); border-radius: 50%; background: #fbf3dc; }
+#ladders .steps .had { background: var(--ink); }
+#ladders .steps .now { background: var(--path); scale: 1.3; }
+#ladders kbd { position: absolute; right: .8rem; bottom: .8rem; min-width: 1.5rem; padding: .1rem; border: 2px solid var(--ink); border-radius: .5rem; background: #fbf3dc; font: inherit; font-size: .85rem; }
+#ladder-bar { position: fixed; left: 50%; bottom: 6.6rem; z-index: 9; translate: -50% 0; display: flex; align-items: center; gap: .8rem; max-width: calc(100vw - 1rem); padding: .5rem .6rem .5rem 1.1rem; border: 3px solid var(--ink); border-radius: 1.6rem; background: #fbf3dc; }
+#ladder-bar b { font: 600 1.1rem/1.1 Fredoka, sans-serif; white-space: nowrap; }
+#ladder-bar span { text-wrap: balance; }
+#ladder-bar button, #ladder-bar a { min-height: 2.6rem; padding: 0 1.2rem; border: 3px solid var(--ink); border-radius: 1.3rem; background: #e3d3b4; color: inherit; font: 600 1.05rem/1 Fredoka, sans-serif; text-decoration: none; cursor: pointer; }
+#ladder-bar a { display: inline-flex; align-items: center; }
+#ladder-bar .ready { background: linear-gradient(var(--button-top) 50%, var(--button) 50%); }
+#ladder-bar :is(button, a):hover { filter: brightness(1.08); }
+#ladder-bar .others { display: flex; flex-wrap: wrap; gap: .5rem; }
+@media (max-aspect-ratio: 1/1) {
+  body:has(#ladders:not([hidden])) #newer { visibility: hidden; }
+  #ladders .middle { gap: .9rem; }
+  #ladders .cards { flex-direction: column; gap: .8rem; width: min(25rem, 100%); }
+  #ladders [data-pick] { grid-template: auto auto 1fr auto / 5.6rem 1fr; column-gap: .8rem; justify-items: start; width: 100%; padding-bottom: .7rem; text-align: left; }
+  #ladders small { grid-column: 1 / -1; padding: .35rem 1rem; }
+  #ladders :is(img, .no-picture) { grid-row: 2 / 5; align-self: center; width: 5.6rem; height: 5.6rem; }
+  #ladders p { margin: 0; font-size: 1rem; text-wrap: wrap; }
+}

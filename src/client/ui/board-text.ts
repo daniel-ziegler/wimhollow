@@ -150,14 +150,6 @@ function together(names: readonly string[]): string {
   const all = [...new Set(names)].map(name => { const n = names.filter(o => o === name).length; return n > 1 ? `${n} ${name}s` : name; });
   return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0] ?? '';
 }
-/** Where a patch in a chain goes on from here, or null if this is its end. */
-export function chainOn(board: Board, from: number, does: Working): string | null {
-  const link = does.chains.find(l => l.from === from), nameOf = (id: number) => ITEMS[board.pieces[id]!.item].name;
-  if (!link) return null;
-  const next = link.does === 'uses' ? [...does.chains, ...does.moments].filter(o => o.back && link.fronts.includes(o.back) && o.from !== from).map(o => o.from) : link.next, uses = link.fronts.map(slot => does.cores[slot]!.item);
-  const said = [...uses.map(item => `${ITEMS[item].name}${link.much > 1 ? ` at ${part(link.much)} strength` : ''}`), ...(next.length ? [together(next.map(nameOf))] : [])];
-  return said.length ? row('gains', 'Here', said.join(', then ')) : null;
-}
 /** What a patch has from the Efficacy that others give it: who gives it, and what it would do without. */
 export function shoneOn(board: Board, id: number, does: Working): string | null {
   const much = does.much.get(id), from = does.shines.filter(s => s.to === id), placed = board.pieces[id]!;
@@ -175,7 +167,7 @@ function copiedBy(board: Board, drop: Placed, seen: readonly Placed[] = []): Sew
 /** What a patch that uses energy says about it where it lies, or null if it is not one of them. */
 export function drawsOn({ pieces }: Board, id: number, does: Working): string | null {
   const flow = does.flows.find(f => f.to === id), pendant = does.cores.pendant;
-  return !flow || !pendant || !flow.draws && !pieceOf(pieces[id]!.item)!.conducts ? null : flow.draws ? `Connected: ${flow.draws} ${STATS.energy} each time.` : `Connected to your ${ITEMS[pendant.item].name}.`;
+  return !flow || !pendant || !flow.draws && !pieceOf(pieces[id]!.item)!.conducts ? null : flow.draws ? `Costs ${flow.draws} ${STATS.energy} each time.` : `Connected to your ${ITEMS[pendant.item].name}.`;
 }
 /** Why a patch does nothing. Null if it does something, or if it needs no piece, such as a heart. */
 export function whyNot(board: Board, id: number, does: Working = work(board)): string | null { const why = whyOf(board, id, does); return why && whyText(why); }

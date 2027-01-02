@@ -4,6 +4,8 @@ import type { MenderNews } from '../../../rules/features/mender';
 import { FAVOR, MENDER_NAME, YARN_AT } from '../../../rules/mender';
 import { companionOf } from '../../companion';
 import { fightOf } from '../../fight';
+import { steed } from '../../steed/ride';
+import { hands } from '../../hands';
 import { favorOf, hearMender, menderIn, menderOf, seeksStatue, setTalking, statueIn, yarnLeft } from '../../mender';
 import { teacherNews } from '../../patch-teacher';
 import { aboveYou } from '../../view/mountain/ground';
@@ -21,8 +23,8 @@ import './mender.css';
 const REACH = 5.2, LEAVES = 8.5, PICKS = 2.2, HEARS = 15;
 /** With an angry enemy this close, a click fights. */
 const ANGRY = 5;
-/** In the market, in milliseconds: how long Wim is silent after its memory before it wanders off, and how long it looks around at each stop. In tiles: from how close it speaks about the statue, how close it counts as there, and how far ahead of you it goes at most. */
-const WANDERS = { first: 7000, looks: 2600, hears: 4.5, there: 0.5, ahead: 9 } as const;
+/** In the market, in milliseconds: how long Wim is silent after its memory before it wanders off, and how long it looks around at each stop. In tiles: from how close it speaks about the statue, how close it counts as there, how far ahead of you it goes at most, and how close to the statue you are there before it has looked around. */
+const WANDERS = { first: 7000, looks: 2600, hears: 4.5, there: 0.5, ahead: 9, found: 5 } as const;
 /** Where it looks first, from the statue: across the screen and down it. */
 const LOOKS = [{ right: -7, down: -6 }, { right: -4.5, down: 3 }] as const, RIGHT = { x: 0.7431, z: -0.6691 }, DOWN = { x: 0.6691, z: 0.7431 };
 const readFor = (line: string) => 1500 + line.length * 42;
@@ -30,6 +32,8 @@ const readFor = (line: string) => 1500 + line.length * 42;
 /** Her first words, whoever comes. */
 const HELLO = ['Oh, look at those elbows. Come here, little one.', 'I mended for the whole city once. Rich coats, poor coats. A hole is a hole.', 'Then they said my thread glowed too brightly. So I took it, and I went. Slowly.'];
 const ASKS = ['I see that your journey pulls you to the far north. But you will need help to cross the mist.', `Bring me ${FAVOR.glowcap} glowcaps, and the yarn I lost on the way here. I do lose yarn.`];
+/** The first time, once the waystone beside her has come alight for you. */
+const stoneLine = (touch: boolean) => `That stone beside me is awake for you now. ${touch ? 'Tap' : 'Click'} it on your map, and you are back here.`;
 /** When others are in the world too. */
 const TOGETHER = 'If a friend picks glowcaps around here, I count them for all of you.';
 /** Whoever has no use for her light any more. */
@@ -60,7 +64,7 @@ export const mender: StartScreen = app => {
     if (isTeaching()) { mapShop.close(); return; }
     if (lines.length) { if (performance.now() - since > 250) goOn(); return; }
     const { stage, met } = menderOf(game), { have, of } = favorOf(game), opens = lessons();
-    const all = [...(met ? [] : HELLO)];
+    const all = [...(met ? [] : HELLO), ...(met || stage === 'sent' ? [] : [stoneLine(hands.touch)])];
     if (stage === 'asked') {
       if (have >= of) { lines = [{ says: GIVES }]; app.ask('mender', { gives: true }); begin(); return; }
       lines = [{ says: WAITS, ...(opens && { then: opens }) }]; begin(); return;
@@ -77,14 +81,20 @@ export const mender: StartScreen = app => {
   /** Wim looks around in the market, sees the statue, and remembers her a little. */
   function wanders(elapsedMs: number) {
     if (!seeksStatue(game) || !game.land.inMarket(game.position.x, game.position.z)) { if (waiting) { waiting = false; wim.awaits = null; } free = stop = stood = 0; speaks = null; return; }
+    wim.hurries = steed.rides;
+    const at = statueIn(game);
     if (speaks) {
+      // Whoever rides on takes it along, and hears the rest on the way.
+      if (steed.rides && to(at) > WANDERS.found) { waiting = false; wim.awaits = null; }
       if (wim.words || isCovered()) return;
       if (speaks === 'swirl') { speaks = 'hums'; wim.remarks({ text: wimText('mender.hums'), needs: [] }); return; }
       speaks = null; app.ask('mender', { statue: true }); return;
     }
     if (!wim.words && !isCovered()) free += Math.min(elapsedMs, 100);
     if (free < WANDERS.first) return;
-    const at = statueIn(game), by = LOOKS[stop], goal = by ? { x: at.x + by.right * RIGHT.x + by.down * DOWN.x, z: at.z + by.right * RIGHT.z + by.down * DOWN.z } : { x: at.x + 1.5 * DOWN.x, z: at.z + 1.5 * DOWN.z };
+    // A mount is past each stop before Wim has looked around there, and whoever stands at the statue already has found it.
+    if (steed.rides || to(at) < WANDERS.found) stop = LOOKS.length;
+    const by = LOOKS[stop], goal = by ? { x: at.x + by.right * RIGHT.x + by.down * DOWN.x, z: at.z + by.right * RIGHT.z + by.down * DOWN.z } : { x: at.x + 1.5 * DOWN.x, z: at.z + 1.5 * DOWN.z };
     // It stays in your sight, and goes on when you follow.
     const off = to(goal), near = Math.min(1, WANDERS.ahead / off), spot = { x: game.position.x + (goal.x - game.position.x) * near, z: game.position.z + (goal.z - game.position.z) * near };
     waiting = true; wim.awaits = { ...spot, y: aboveYou(spot.x, spot.z) + 1.15 };
@@ -102,11 +112,11 @@ export const mender: StartScreen = app => {
   return {
     welcome() { leave(); hearMender(game, null); heard = false; if (waiting) { waiting = false; wim.awaits = null; } },
     news(news) {
-      const told = news as MenderNews, before = menderOf(game).stage;
+      const told = news as MenderNews, { stage: before, met } = menderOf(game), stone = !met && told.met ? [stoneLine(hands.touch)] : [];
       hearMender(game, told);
       if (!told.now || before !== 'sent') return;
-      if (told.stage === 'asked') { lines = [...ASKS, ...(game.people.size ? [TOGETHER] : [])].map(says => ({ says })); const opens = lessons(); if (opens) lines.at(-1)!.then = opens; begin(); }
-      if (told.stage === 'done') { const opens = lessons(); lines = [{ says: PASSED, ...(opens && { then: opens }) }]; begin(); }
+      if (told.stage === 'asked') { lines = [...ASKS, ...(game.people.size ? [TOGETHER] : []), ...stone].map(says => ({ says })); const opens = lessons(); if (opens) lines.at(-1)!.then = opens; begin(); }
+      if (told.stage === 'done') { const opens = lessons(); lines = [PASSED, ...stone].map(says => ({ says })); if (opens) lines.at(-1)!.then = opens; begin(); }
     },
     frame(now, elapsedMs) {
       const at = menderIn(game);

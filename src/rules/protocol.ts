@@ -25,8 +25,8 @@ export type ClientMessage =
   // The rest only work in worlds with the prototype's features.
   /** Use a thing you stand next to. */
   | { t: 'use'; id: number }
-  /** Use an item from your bag on a spot nearby. */
-  | { t: 'useItem'; item: ItemId; x: number; z: number }
+  /** Use an item from your bag on a spot nearby. way: how someone rotated it before, in eighths of a turn (`ROTATES` in features/placing.ts). */
+  | { t: 'useItem'; item: ItemId; x: number; z: number; way?: number }
   /** One feature's own message. The feature checks what is in it. */
   | { t: 'ask'; feature: FeatureName; ask: Record<string, unknown> }
   | { t: 'here' }
@@ -119,7 +119,7 @@ export function parseClientMessage(text: unknown): ClientMessage | null {
     case 'use':
       return whole(m.id) ? { t: 'use', id: m.id } : null;
     case 'useItem':
-      return isItemId(m.item) && spot(m.x) && spot(m.z) ? { t: 'useItem', item: m.item, x: m.x, z: m.z } : null;
+      return isItemId(m.item) && spot(m.x) && spot(m.z) && (m.way === undefined || (whole(m.way) && m.way >= 0 && m.way < 8)) ? { t: 'useItem', item: m.item, x: m.x, z: m.z, ...(m.way !== undefined && { way: m.way }) } : null;
     case 'ask':
       return isFeatureName(m.feature) && typeof m.ask === 'object' && m.ask !== null && !Array.isArray(m.ask)
         ? { t: 'ask', feature: m.feature, ask: m.ask as Record<string, unknown> } : null;

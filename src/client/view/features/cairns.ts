@@ -8,7 +8,7 @@ import { STACKINGS } from '../../stacking';
 import { Batch } from '../ink';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
-import { paved, SAYS, topOf, windings } from './ancient';
+import { paved, pavedSlowly, SAYS, tablet, topOf, windings } from './ancient';
 import { rises } from './rising';
 import type { Game } from '../../game';
 import { bare, join, part, put } from '../shapes';
@@ -192,6 +192,9 @@ function pilesAt(game: Game, placeId: CairnPlace): Scene {
   // Where the lifted stones may land: pale, or gold where they would lock or finish a cairn.
   const chalk = [0xfff3c0, golds[1]].map((color, gold) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: gold ? 0.75 : 0.42, depthWrite: false }));
   const ghosts = RADIUS.slice(1).map((_, i) => chalk.map(paint => { const mesh = new THREE.InstancedMesh(rough(0, i + 1), paint, 4); mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 2; group.add(mesh); return mesh; }));
+  // The move that the crow shows: the very stones, pale, where they would lie. Only a shape in gold looked like any other stone of that size, and people moved the wrong one.
+  const faint = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.72 }), tips = new Map<number, THREE.Mesh>();
+  const tipOf = (id: number) => { let mesh = tips.get(id); if (!mesh) { tips.set(id, mesh = new THREE.Mesh(join([...stone(markOf(id), sizeOf(id)), ...carved(markOf(id), sizeOf(id), MARKS[markOf(id)]!.lit, 0.012)]), faint)); mesh.renderOrder = 2; group.add(mesh); } return mesh; };
   const ring = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: golds[3], transparent: true, depthWrite: false }));
   const edges = new Map<number, THREE.BufferGeometry>(), edgeOf = (id: number) => { let e = edges.get(id); if (!e) edges.set(id, e = edge(Math.floor(id / 10), id % 10)); return e; };
   group.add(ring);
@@ -239,6 +242,8 @@ function pilesAt(game: Game, placeId: CairnPlace): Scene {
         show(`slate ${which} ${board.sizes}`, place(at(across, 0, down - 0.35), Math.max(0.001, pop((now - stepAt - which * 90) / 420))));
       }
 
+      // In the hand they still show where they go.
+      const isTip = stacking.tip && allowed(shown, stacking.tip) && (!held || (held.from === stacking.tip[0] && held.count === stacking.tip[1])), tip = isTip ? stacking.tip : null, tipped = tip ? shown.spots[tip[0]]!.slice(-tip[1]) : [];
       const put = (id: number, to: THREE.Vector3, size: number, bright: boolean, seam: boolean, hand: boolean, order: number) => {
         let g = going.get(id);
         const rest = g && g.to.distanceToSquared(to) < 1e-6 && g.small[1] === size;
@@ -259,6 +264,7 @@ function pilesAt(game: Game, placeId: CairnPlace): Scene {
           if (what === 'no' && s < 420) lean = Math.sin(s / 420 * Math.PI * 4) * 0.13 * (1 - s / 420);
           if (what === 'hop' && s < 900) p.y += Math.abs(Math.sin(s / 900 * Math.PI * 2)) * 0.2;
         }
+        if (!held && tipped.includes(id)) p.y += 0.05 + Math.sin(now / 420) * 0.05;
         if (solved && now - solvedAt > 1500 && now - solvedAt < 3300) p.y += Math.max(0, Math.sin((now - solvedAt - 1500 - markOf(id) * 160) / 300 * Math.PI)) * 0.12;
         const grow = pop((now - stepAt - 200 - order * 70) / 380), m = place(p, Math.max(0.001, (g.small[0] + (g.small[1] - g.small[0]) * k) * grow), tall, wide, lean), key = `${markOf(id)} ${sizeOf(id)}`;
         // The mark lights up when the stone has landed, not before.
@@ -303,24 +309,31 @@ function pilesAt(game: Game, placeId: CairnPlace): Scene {
       }
 
       // What the crow showed: all the stones of that move, where they would lie.
-      const tip = !held && stacking.tip && allowed(shown, stacking.tip) ? stacking.tip : null, tipped = tip ? shown.spots[tip[0]]!.slice(-tip[1]) : [], tipAt = tip ? heights([...shown.spots[tip[2]]!, ...tipped]).slice(-tip[1]) : [];
+      const tipAt = tip ? heights([...shown.spots[tip[2]]!, ...tipped]).slice(-tip[1]) : [];
       const lifted = held ? shown.spots[held.from]!.at(-held.count) : undefined;
       ghosts.forEach((pair, i) => pair.forEach((mesh, gold) => {
         let n = 0;
-        if (held && lifted !== undefined && sizeOf(lifted) === i + 1) shown.spots.forEach((pile, slabNumber) => {
+        if (held && !tip && lifted !== undefined && sizeOf(lifted) === i + 1) shown.spots.forEach((pile, slabNumber) => {
           const lock = locks(lifted, pile.at(-1)) || (!pile.length && held.count === board.sizes);
           if (lock !== (gold === 1) || !allowed(shown, [held.from, held.count, slabNumber])) return;
           mesh.setMatrixAt(n++, place(at(slabAcross(slabNumber), SLAB + heights([...pile, lifted]).at(-1)! + 0.01, 0), 1.01 + Math.sin(now / 220) * 0.015));
         });
-        if (gold === 1) tipped.forEach((id, k) => { if (sizeOf(id) === i + 1) mesh.setMatrixAt(n++, place(at(slabAcross(tip![2]), SLAB + tipAt[k]! + 0.01, 0), 1 + Math.sin(now / 420) * 0.03)); });
         mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
       }));
+      for (const mesh of tips.values()) mesh.visible = false;
+      tipped.forEach((id, k) => { const mesh = tipOf(id); mesh.visible = true; place(at(slabAcross(tip![2]), SLAB + tipAt[k]! + 0.01, 0), 1 + Math.sin(now / 420) * 0.03).decompose(mesh.position, mesh.quaternion, mesh.scale); });
     },
   };
 }
 
 /** Those of the other places are only made in a world that has them, and those on round stones once you come near. */
 let stone0: ReturnType<typeof paved> | null = null;
+/** What all of them share, and the tablets of every old puzzle, in parts before anybody is near one. */
+export function* cairnsEarly(map: Parameters<typeof oldCairns>[0]): Generator<void> {
+  for (const says of [SAYS.stones, SAYS.fence]) { tablet(says); yield; }
+  const [first] = oldCairns(map);
+  if (first) stone0 ??= yield* pavedSlowly(topOf(first));
+}
 function live(game: Game): Scene {
   const group = new THREE.Group(), made = new Map<CairnPlace, Scene>();
   return {

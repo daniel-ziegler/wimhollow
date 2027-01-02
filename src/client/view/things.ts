@@ -19,6 +19,7 @@ import { STORY, storyOf } from '../../rules/flights';
 import { floorAt } from '../../rules/spots';
 import { skinOf, styleOf } from '../../rules/house';
 import { pairsOf } from '../../rules/double-doors';
+import { furnishing } from '../furnishing';
 import { wand } from '../building';
 import { cutsOf, pastWalls, Roofs, roofWord, wallsUnder, whole } from '../../rules/roofs';
 import type { Land } from '../../rules/land';
@@ -133,23 +134,25 @@ export class ThingsView {
   /** me: where you stand. from: the way to the camera, 1 long. hurried: the loading screen covers the world, so every shape can be made at once. */
   frame(land: Land, rattle: Rattle, landings: Landings, me: (Spot & { story?: number }) | null, wim: (Spot & { y: number }) | null, from: THREE.Vector3, elapsedMs: number, hurried = false) {
     this.rested += elapsedMs;
-    const story = me?.story ?? 0, on = land.on(story), stands = me ? `${spot(Math.floor(me.x), Math.floor(me.z))},${story}${wand.roofing ? ' roofing' : wand.walling ? ' walling' : ''}` : '';
+    // Whoever builds or furnishes anything but a roof sees into every house, also from outside.
+    const bare = (wand.out || furnishing.out) && !wand.roofing;
+    const walling = wand.walling || furnishing.hanging, story = me?.story ?? 0, on = land.on(story), stands = me ? `${spot(Math.floor(me.x), Math.floor(me.z))},${story}${wand.roofing ? ' roofing' : walling ? ' walling' : ''}${bare ? ' bare' : ''}` : '';
     let fresh = this.stale || held.changed || landings.changed;
     if (fresh) this.look(land.things.values());
     if (fresh || stands !== this.stood) {
       this.stood = stands;
-      // In a room its roof is away, and the walls that would hide it are low. Whoever works on the roof sees both whole, as from outside, and whoever works on walls sees those whole. Higher stories are away in any case.
+      // In a room its roof is away, and the walls that would hide it are low. Whoever works on the roof sees both whole, as from outside, and whoever works on walls, or on what hangs on them, sees those whole. Higher stories are away in any case.
       this.room = me && (this.tall.length || this.roofs.size) ? roomAt(on, this.roofs, me) ?? (this.roofs.over(me.x, me.z, story) || floorAt(land.on(story + 1), me) ? new Set() : null) : null;
-      const open = this.room && me && !wand.roofing ? whole(this.roofs, [...this.roofs.at.values()].filter(t => storyOf(t) === story && (t === this.roofs.over(me.x, me.z, story) || isIn(this.room!, t)))) : new Set<Thing>();
+      const open = bare ? new Set(this.roofs.at.values()) : this.room && me && !wand.roofing ? whole(this.roofs, [...this.roofs.at.values()].filter(t => storyOf(t) === story && (t === this.roofs.over(me.x, me.z, story) || isIn(this.room!, t)))) : new Set<Thing>();
       const above = this.room && me ? this.above(land, me, story, this.room) : new Set<number>();
       for (const t of this.roofs.at.values()) if (above.has(t.id)) open.add(t);
-      if (low.set(me && !wand.roofing && !wand.walling ? this.lowered(land, me, story, from) : new Set()) || above.size !== storiesAway.size || [...above].some(id => !storiesAway.has(id)) || open.size !== roofsAway.length || roofsAway.some(t => !open.has(t))) fresh = true;
+      if (low.set(me && !wand.roofing && !walling ? this.lowered(land, me, story, from) : new Set()) || above.size !== storiesAway.size || [...above].some(id => !storiesAway.has(id)) || open.size !== roofsAway.length || roofsAway.some(t => !open.has(t))) fresh = true;
       if (fresh) { roofsAway = [...open]; storiesAway = above; this.shows = new Roofs([...this.roofs.at.values()].filter(t => !open.has(t)), this.roofs.cuts); landings.changed = false; this.arrange([...land.things.values(), ...landings.leaving]); }
     }
     this.fades.frame(elapsedMs);
     const ground = me ? heightAt(me.x, me.z, story) : 0;
-    // Nothing opens in a roof that you lay over yourself.
-    const shut = this.room !== null && wand.roofing && me !== null && this.shows.over(me.x, me.z, story) !== undefined;
+    // Nothing opens in a roof while you work on one, also where it hides you behind the house.
+    const shut = wand.roofing && this.shows.size > 0;
     this.through.frame(this.tall.filter(t => storyOf(t) >= story && !low.ids.has(t.id) && !storiesAway.has(t.id)), this.gates, this.shows, me && !shut ? { x: me.x, y: ground, z: me.z } : null, shut ? null : wim, ground, story, from, elapsedMs / 1000);
     if (me && !fresh && !this.waits.size && this.tall.length && this.rested >= APART) { this.rested = 0; this.lower(me); }
     const struck = new Set([...rattle.ids, ...landings.ids]), were = this.shaking;
@@ -289,6 +292,9 @@ export class ThingsView {
     yield;
     for (const [key, list] of lists) if (!this.looks.has(key) && (this.beside(key, list, null, true) ?? true)) { this.place(key); yield; }
   }
+
+  /** Makes the shape of one look before the first of them is there, such as of what the world itself sets down. */
+  ready(kind: ThingKind, look: string) { const key = `${kind}/${look}`; if (!this.looks.has(key)) this.place(key); }
 
   private place(key: string, { places, ids }: Pick<Places, 'places' | 'ids'> = { places: [], ids: [] }) {
     let look = this.looks.get(key);

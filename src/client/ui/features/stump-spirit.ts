@@ -29,13 +29,13 @@ const UP = 0.8391, DOWN = { x: 0.6691, z: 0.7431 };
 
 export const stumpSpirit: StartScreen = app => {
   const { game } = app, fight = fightOf(game), bubble = document.createElement('div');
-  let beats: Beat[] = [], since = 0, greeted = false, begun = false, sold = false;
+  let beats: Beat[] = [], since = 0, greeted = false, begun = false, sold = false, /** They talk to it from the mount, and it waits until they stand. */ getsOff = false;
   const naming = mountName(app, name => { if (beats.length || moodOf(game).mood === 'asleep') return; if (!name) { beats = stone(); begin(); return; } beats = [{ mood: 'awake', says: `${name}, hm? Suits it.` }, ...stone(), { mood: 'awake', says: hands.touch ? 'Off you go, then. Tap the whistle.' : `Off you go, then. Press ${KEY.mount} to blow the whistle.` }]; begin(); });
   bubble.id = 'stump-says'; bubble.className = 'wim-says'; bubble.hidden = true; bubble.setAttribute('role', 'status');
   document.getElementById('hud')!.append(bubble);
 
   const away = () => { const at = spiritIn(game); return at ? Math.hypot(at.x - game.position.x, at.z - game.position.z) : Infinity; };
-  const isBusy = () => steed.rides || fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
+  const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
   function begin() {
     const [beat] = beats;
     if (!beat) { app.pin(bubble, null); return; }
@@ -64,7 +64,9 @@ export const stumpSpirit: StartScreen = app => {
   };
   handOver.renames = () => { mapShop.close(); naming.open(); };
   function talk() {
-    if (naming.isOpen) return;
+    if (naming.isOpen || steed.leaving) return;
+    // It wants to see you on your feet, so you get off first, and then it wakes.
+    if (steed.rides) { steed.getOff(); getsOff = true; return; }
     if (mapShop.isOpen) { mapShop.close(); return; }
     if (beats.length) { if (beats[0]!.says && performance.now() - since > 250) goOn(); return; }
     const stage = spiritStageOf(game);
@@ -95,6 +97,7 @@ export const stumpSpirit: StartScreen = app => {
       // The stage of the purchase begins with it.
       if (STAGE === 'spirit-mount' && !begun && spiritStageOf(game) === 'done' && !document.getElementById('loading')) { begun = greeted = true; if (!ownsSteed(game) && away() <= REACH) { beats = [...PRIZE]; begin(); } }
       if ((STAGE === 'riddles' || STAGE === 'last-maps') && !begun && spiritStageOf(game) === 'done' && !document.getElementById('loading')) { begun = greeted = true; if (away() <= REACH) { setMood(game, 'awake'); calls(); mapShop.open(STAGE === 'riddles' ? 'riddles' : 'things'); } }
+      if (getsOff && !steed.rides) { getsOff = false; if (away() <= LEAVES && !isBusy()) talk(); }
       const { mood } = moodOf(game);
       if ((mood !== 'asleep' || beats.length) && (away() > LEAVES || fight.isDown || steed.rides)) { leave(); return; }
       if (mapShop.isOpen) sold = true;

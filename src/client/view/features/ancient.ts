@@ -46,16 +46,17 @@ function* aroundSlowly(R: number): Generator<void, { solid: Shape[]; runes: Shap
   }
   return { solid, runes };
 }
-const around = (R: number) => finished(aroundSlowly(R));
 /** The round stone that stacked stones stand on: paved, with nothing on it that people have to understand. */
-export function paved(R: number) {
-  const { solid, runes } = around(R), glow: Shape[] = [], out = R - 0.45;
+export const paved = (R: number) => finished(pavedSlowly(R));
+export function* pavedSlowly(R: number): Generator<void, { solid: Shape; glow: Shape; runes: Shape }> {
+  const { solid, runes } = yield* aroundSlowly(R), glow: Shape[] = [], out = R - 0.45;
   for (const [n, [r0, r1, many]] of ([[0, out * 0.27, 1], [out * 0.27, out * 0.62, 7], [out * 0.62, out, 12]] as const).entries()) for (let i = 0; i < many; i++) {
     const gap = 0.035, turn = n * 0.4, a = turn + i / many * TAU, b = turn + (i + 1) / many * TAU, arc = (r: number, back: boolean) => Array.from({ length: 7 }, (_, k) => { const off = gap / r, t = a + off + (b - a - off * 2) * (back ? 1 - k / 6 : k / 6); return new THREE.Vector2(Math.sin(t) * r, Math.cos(t) * r); });
     const shade = 0.93 + 0.12 * noise(n * 9 + i * 3.1, 4, 983), edge = many === 1 ? Array.from({ length: 24 }, (_, k) => new THREE.Vector2(Math.sin(k / 24 * TAU) * (r1 - gap), Math.cos(k / 24 * TAU) * (r1 - gap))) : [...arc(r0 + gap, false), ...arc(r1 - gap, true)];
     solid.push(slab(edge, -0.09, 0, SLAB, c => { for (const k of [c.deep, c.main, c.pale]) k.multiplyScalar(shade); mossy(0.22)(c); }));
   }
   glow.push(ring(0, 0, out * 0.2, 0.03, 0.006, FAINT));
+  yield;
   return { solid: join(solid), glow: join(glow), runes: join(runes) };
 }
 /** The round stone with its beds, and everything on it that never moves. rune: the marks around it, which light up when the puzzle is solved. */
@@ -196,9 +197,9 @@ const tablets = new Map<string, ReturnType<typeof carve>>();
 export function keep(says: readonly string[], words: ReturnType<typeof carve>, bits: readonly Shape[]) { tablets.set(says.join(), words); crumbs ??= [...bits]; }
 export const tablet = (says: readonly string[]) => { const key = says.join(), made = tablets.get(key) ?? carve(says); tablets.set(key, made); return made; };
 function carve(SAYS: readonly string[]) {
-  const lean = -0.5, size = 0.125, on = (x: number, y: number, z = 0.092) => V(x, 0.47 + y, 0).add(V(0, 0, z)).applyAxisAngle(V(1, 0, 0), 0).sub(V(0, 0.47, 0)).applyAxisAngle(V(1, 0, 0), lean).add(V(0, 0.47, 0)), wide = Math.max(...SAYS.map(l => longOf(l, size))) + 0.26;
+  const lean = -0.5, size = 0.145, on = (x: number, y: number, z = 0.092) => V(x, 0.47 + y, 0).add(V(0, 0, z)).applyAxisAngle(V(1, 0, 0), 0).sub(V(0, 0.47, 0)).applyAxisAngle(V(1, 0, 0), lean).add(V(0, 0.47, 0)), wide = Math.max(...SAYS.map(l => longOf(l, size))) + 0.26;
   const solid = [hewn([0, 0.47, 0], [wide, 0.64, 0.17], 301, SLAB, [lean, 0, 0], 0.1, MOSS, 0), hewn([0, 0.14, -0.06], [wide * 0.62, 0.36, 0.3], 303, RING, [0, 0, 0], 0.5), stone([-wide * 0.42, 0.06, 0.12], [0.15, 0.1, 0.13], 305), stone([wide * 0.45, 0.05, 0.06], [0.12, 0.08, 0.11], 308)];
-  const glow = SAYS.flatMap((says, i) => letters(says, size).map(({ points, dot }) => { const y = 0.065 - i * 0.215; return line(dot ? [[points[0]![0], points[0]![1] + y + 0.006], [points[1]![0], points[1]![1] + y - 0.006]] : points.map(([x, up]) => [x, up + y] as const), dot ? 0.03 : 0.024, (x, up) => on(x, up)); }));
+  const glow = SAYS.flatMap((says, i) => letters(says, size).map(({ points, dot }) => { const y = 0.065 - i * 0.215; return line(dot ? [[points[0]![0], points[0]![1] + y + 0.006], [points[1]![0], points[1]![1] + y - 0.006]] : points.map(([x, up]) => [x, up + y] as const), dot ? 0.03 : 0.019, (x, up) => on(x, up)); }));
   const sign = [line(Array.from({ length: 22 }, (_, i) => [Math.sin(i * 0.56) * (0.018 + i * 0.0072), Math.cos(i * 0.56) * (0.018 + i * 0.0072)] as const), 0.036, (x, y) => on(x, y)), line(circle(0, 0, 0.225, 20), 0.028, (x, y) => on(x, y), true)];
   for (const s of [-1, 1]) for (const [i, high] of [0.13, 0.09, 0.05].entries()) sign.push(line([[s * (0.33 + i * 0.13), high], [s * (0.33 + i * 0.13), -high]], 0.03, (x, y) => on(x, y)));
   return { solid: join(solid), glow: join(glow), sign: join(sign) };

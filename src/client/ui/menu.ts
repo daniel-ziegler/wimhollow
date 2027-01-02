@@ -56,7 +56,7 @@ const KEYS: readonly (readonly [keys: readonly string[], does: string])[] = [
   [[KEY.cooking], 'Cooking'],
   [[KEY.professions], 'Professions'],
   [[KEY.build], 'Build'],
-  [['R'], 'Rotate what you build'],
+  [['R'], 'Rotate what you build or place'],
   [['X'], 'Take back what you built'],
   [[KEY.furnish], 'Furnish your home'],
   [[KEY.map], 'Map'],

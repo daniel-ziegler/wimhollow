@@ -410,6 +410,8 @@ export class Companion {
   telling = false;
   /** It flies here and waits for you, however far you go. See ui/features/memory.ts. */
   awaits: { x: number; y: number; z: number } | null = null;
+  /** You ride, so it flies there faster than your mount runs. */
+  hurries = false;
   /** You are on ground of its own, the ruined market or the mountain. Tobias wants nobody to talk to it there until they are back: it stays with you, leads you and says what belongs to the story there, and keeps the rest for later. Only its memory of the market still waits for you to talk to it. */
   get keepsQuiet() { const { land, position: { x, z } } = this.game; return land.beyond(x, z) && !waitsToRemember(this.game); }
   /** Whether you can see it. */
@@ -444,7 +446,7 @@ export class Companion {
     this.swingsOn(quiet ? 0 : dt, stays);
     const { awaits } = this;
     if (awaits) {
-      const dx = awaits.x - this.at.x, dz = awaits.z - this.at.z, off = Math.hypot(dx, dz), step = off && Math.min(off, Math.min(PACE.awaits, 1 + off * 2) * dt) / off;
+      const dx = awaits.x - this.at.x, dz = awaits.z - this.at.z, off = Math.hypot(dx, dz), step = off && Math.min(off, Math.min(this.hurries ? PACE.fastest : PACE.awaits, 1 + off * (this.hurries ? 4 : 2)) * dt) / off;
       this.at.x += dx * step; this.at.z += dz * step; this.at.y += (awaits.y + 0.09 * Math.sin(now * 0.0023) - this.at.y) * (1 - Math.exp(-dt * 7));
       this.going.x = this.going.z = 0; this.last = { x: me.x, z: me.z }; this.leads = true;
       this.beckons(me, ms, stays || hides);

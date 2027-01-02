@@ -6,11 +6,12 @@ import { isPatch } from '../patchwork';
 import { PATCH_WAYS, PICKED, pickOf, WAYS } from '../patch-ways';
 import type { Player } from '../world';
 import type { Feature } from './feature';
+import { willChoose } from './first-role';
 import { isOnOwn } from './guide-steps';
 import { levelOf } from './levels';
 
-/** To one person. pick: what they work toward. earned: so many that they can still pick and have at once. took: what came like this. */
-export interface PicksNews { pick: ItemId | null; earned: number; took: ItemId[] }
+/** To one person. pick: what they work toward. earned: so many that they can still pick and have at once. took: what came like this. waits: how they want to fight comes first (first-role.ts), and then the first pick. */
+export interface PicksNews { pick: ItemId | null; earned: number; took: ItemId[]; waits?: boolean }
 interface Mine extends PicksNews { /** The highest level that has brought one. */ level: number }
 /** Saved by each person's key. Never rename it. */
 const note = (key: string) => `patch-picks:${key}`;
@@ -33,25 +34,28 @@ function mineOf(adventure: Adventure, player: Player): Mine | null {
 }
 const keep = (adventure: Adventure, player: Player, mine: Mine) => adventure.remember(note(adventure.key(player)), { ...mine } as unknown as Note);
 const hasIt = (adventure: Adventure, player: Player, mine: PicksNews, patch: ItemId) => mine.took.includes(patch) || !!adventure.bag(player)[patch] || (isRecipeId(patch) && adventure.hasLearned(player, patch));
-/** What they have picked comes as soon as they have earned one. */
-function bring(adventure: Adventure, player: Player, mine: Mine) {
+/** What they have picked comes as soon as they have earned one. Returns whether it did. */
+function bring(adventure: Adventure, player: Player, mine: Mine): boolean {
   const { pick } = mine;
-  if (!pick || mine.earned < 1) return;
+  if (!pick || mine.earned < 1) return false;
   const isNew = !hasIt(adventure, player, mine, pick);
   mine.pick = null;
   // A friend gave them one or taught them it meanwhile, so they can pick another.
   if (isNew) { mine.earned--; mine.took.push(pick); }
   keep(adventure, player, mine);
-  if (!isNew) return;
+  if (!isNew) return false;
   adventure.give(player, { [pick]: 1 }); adventure.news('bag', { got: pick }, player);
   if (isRecipeId(pick)) adventure.learnFor(player, pick);
+  return true;
 }
-/** Call this when someone solved a puzzle that is their own. Returns whether it brought them something. */
+/** Call this when someone solved a puzzle that is their own. Returns whether a patch came right away. One that waits until they pick is nothing that they see in the cave, so it doesn't count. */
 export function earned(adventure: Adventure, player: Player): boolean {
   const mine = mineOf(adventure, player);
   if (!mine || PICKED.filter(p => !hasIt(adventure, player, mine, p.patch)).length <= mine.earned) return false;
-  mine.earned++; keep(adventure, player, mine); bring(adventure, player, mine); tell(adventure, player);
-  return true;
+  mine.earned++; keep(adventure, player, mine);
+  const came = bring(adventure, player, mine);
+  tell(adventure, player);
+  return came;
 }
 /** Whether `bringFor` would bring someone this basic patch now. */
 export function canBring(adventure: Adventure, player: Player, patch: ItemId): boolean {
@@ -71,7 +75,7 @@ export function bringFor(adventure: Adventure, player: Player, patch: ItemId) {
 function tell(adventure: Adventure, player: Player) {
   const mine = mineOf(adventure, player);
   if (!mine) return;
-  const { pick, earned, took } = mine, news: PicksNews = { pick, earned, took }, all = JSON.stringify(news);
+  const { pick, earned, took } = mine, news: PicksNews = { pick, earned, took, ...(willChoose(adventure, player) && { waits: true }) }, all = JSON.stringify(news);
   if (told.get(player) === all) return;
   told.set(player, all); adventure.news('patchPicks', news as unknown as Note, player);
 }
@@ -93,7 +97,7 @@ export const patchPicks: Feature = {
   },
   /** { pick }: the patch that they want next. */
   ask(adventure, player, { pick }) {
-    const mine = WAYS.has(adventure) ? mineOf(adventure, player) : null, wants = pickOf(pick);
+    const mine = WAYS.has(adventure) && !willChoose(adventure, player) ? mineOf(adventure, player) : null, wants = pickOf(pick);
     if (!mine || !wants || !isPatch(wants.patch) || levelOf(adventure, player) < wants.from || hasIt(adventure, player, mine, wants.patch)) return;
     mine.pick = wants.patch; keep(adventure, player, mine); bring(adventure, player, mine); tell(adventure, player);
   },
