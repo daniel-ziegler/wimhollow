@@ -579,6 +579,11 @@ const RAMMING: readonly [Cut, Cut] = [
   { ...SHOVES[0], body: [SHOVES[0].body[0], [0.95, 0.52, 4.8, 3.2, 0, 0, 0.1, -1.1], [1.5, 0.1, 3.4, 1, 0, 0, 0.5, -0.6]], blade: [SHOVES[0].blade[0], facing(0, [0.05, 0.04], 1.95, 0.14), facing(1.5, [1.55, 0.2], 1.15, 0.2)], from: 164, for: 56, stays: 20, rest: 370, holds: 60, oomph: 2.1 },
   { ...SHOVES[1], body: [SHOVES[1].body[0], [-0.85, 0.52, 4.8, -3.2, 0, 0, 0.9, 0.5], [-1.5, 0.1, 3.4, -1, 0, 0, 0.9, 0.4]], blade: [SHOVES[1].blade[0], facing(0, [-0.05, 0.04], 1.95, 0.14), facing(-1.5, [-1.75, 0.2], 1.15, 0.2)], from: 164, for: 56, stays: 20, rest: 370, holds: 60, oomph: 2.1 },
 ];
+/** The thump of the Silver Shield, from each side: straight in with all of its face, and back out to the same side, where the first slash begins. */
+const THUMPS: readonly [Cut, Cut] = [
+  { ...SHOVES[0], body: [SHOVES[0].body[0], [0.95, 0.5, 4.6, 3, 0, 0, 0.1, -1.1], [-0.9, 0.08, 3, -0.8, 0, 0, 0.8, 0.1]], blade: [SHOVES[0].blade[0], facing(0, [0.05, 0.04], 1.95, 0.14), facing(-0.9, [-1.5, -0.1], 1.1, 0)], from: 164, for: 56, stays: 45, rest: 390, holds: 60, oomph: 2 },
+  { ...SHOVES[1], body: [SHOVES[1].body[0], [-0.85, 0.5, 4.6, -3, 0, 0, 0.9, 0.5], [0.9, 0.08, 3, 0.8, 0, 0, 0.5, -0.3]], blade: [SHOVES[1].blade[0], facing(0, [-0.05, 0.04], 1.95, 0.14), facing(0.9, [1.45, -0.1], 1.1, 0)], from: 164, for: 56, stays: 45, rest: 390, holds: 60, oomph: 2 },
+];
 /** A shield is drawn as far back as it goes and let go straight ahead, as a disc is thrown. The empty arm swings on. */
 const HURL: Cut = { body: [[-1.7, -0.1, 3.8, -1.4, 0, 0, 1, 0.3], [0.65, 0.34, 3.4, 1.7, 0, 0, 0.2, -1], [1.15, 0.36, 3.2, 1.7, 0, 0, 0.2, -1]], blade: [{ yaw: -2.85, elev: 0.02, wrist: 0, roll: Math.PI, far: 1.1 }, { yaw: 0.05, elev: 0.04, wrist: 0, roll: Math.PI, far: 1.5 }, { yaw: 0.95, elev: 0.2, wrist: 0, roll: Math.PI, far: 1.3 }], from: 238, for: 114, rest: 640, holds: 40, oomph: 1.35 };
 /** How each weapon is held between two swings: ready for the next, and once nothing is near. */
@@ -671,9 +676,9 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     // The right click: a short throw from the hip.
     { ...HURL, body: [[-1.35, 0, 3.2, -1.1, 0, 0, 0.9, 0.3], HURL.body[1], HURL.body[2]], from: 160, for: 92, rest: 520, holds: 40, oomph: 1.15 },
   ],
-  // The same two slashes, a pause, the two once more, and then the whole body whirls around three times with the shield held out. The right click is the throw.
+  // A thump with its face, the two slashes with its rim, and then the whole body whirls around three times with the shield held out. The right click is the throw.
   silver_shield: [
-    PAIR[0], { ...PAIR[1], rest: 610 }, ...PAIR, ...WHIRLED, HURL,
+    THUMPS[0], PAIR[0], { ...PAIR[1], rest: 320 }, WHIRLED[0], WHIRLED[1], { ...WHIRLED[2], rest: 450 }, HURL,
   ],
   // A slash up from the right, a slash up from the left across it, a quick bash through the middle of that cross, and then the whole body whirls around once with the shield held out. Its ghosts stay behind on all of these ways (nightglass-shield.ts).
   nightglass_shield: [
@@ -750,7 +755,7 @@ const BEST: readonly Cut[] = [CUTS[0]!, CUTS[1]!, { ...CUTS[2]!, hangs: true, lo
 /** How much quicker each blow goes from fully drawn to where it ends, as a part of the time that its cut has above. It lands at the same moment: it is drawn back for longer instead, and has longer until the next one, so a combo takes as long as before. The further and the lighter a weapon swings, the more. Stabs, whole turns and what already falls within 60 ms stay as they are. Whoever changes these measures BLADE_WAYS again (rules/features/blade-way.ts). */
 const SNAPS: { readonly [W in WeaponName]?: readonly number[] } = {
   thorn_sword: [0.2, 0.2], moonsliver: [0, 0.25, 0.25, 0.25], greatsword: [0.2, 0.2], frostfang: [0.3, 0.3, 0.27], harvest_sickle: [0.2, 0.25, 0.25], bellringer: [0.2, 0.2, 0.15],
-  cloud_staff: [0.2, 0.15], silver_shield: [0, 0, 0, 0, 0, 0, 0, 0.15],
+  cloud_staff: [0.2, 0.15], silver_shield: [0, 0, 0, 0, 0, 0, 0.15],
 };
 /** For how much longer each blow is drawn back, and rests before the next one, in milliseconds. The cuts above are without it, and `contact` and `time` in WEAPONS with it, so change both together. */
 const CALMER: { readonly [W in WeaponName]?: readonly (readonly [winds: number, waits: number])[] } = {
@@ -794,7 +799,7 @@ const OTHERS: { readonly [W in WeaponName]?: (cuts: readonly Cut[]) => readonly 
   harvest_sickle: ([a, b, c, d, e, ...rest]) => [asCut(a!, b!), asCut(b!, a!), asCut(c!, b!), spinsBack(d!, { ...d!.blade[0], yaw: -d!.blade[0].yaw, hands: { yaw: -d!.blade[0].yaw, elev: d!.blade[0].elev } }), spinsBack(e!, { ...e!.blade[0], yaw: -e!.blade[0].yaw }), ...rest],
   frostfang: ([a, b, c, ...rest]) => [mirrorCut(a!), mirrorCut(b!), mirrorCut(c!), ...rest],
   bellringer: ([a, b, ...rest]) => [asCut(a!, b!), asCut(b!, a!), ...rest],
-  silver_shield: ([a, b, c, d, first, second, third, ...rest]) => [asCut(a!, b!), asCut(b!, a!), asCut(c!, d!), asCut(d!, c!), spinsBack(first!, b!.blade[0]), spinsAgain(second!), spinsAgain(third!), ...rest],
+  silver_shield: ([thump, a, b, first, second, third, ...rest]) => [asCut(thump!, THUMPS[1]), asCut(a!, b!), asCut(b!, a!), spinsBack(first!, b!.blade[0]), spinsAgain(second!), spinsAgain(third!), ...rest],
   nightglass_shield: ([a, b, bash, spin, ...rest]) => [asCut(a!, b!), asCut(b!, a!), asCut(bash!, RAMMING[1]), (({ blade, ...cut }) => ({ ...cut, blade: [blade[0], blade[1], plate(-1.7, 0.02, 1.35)] }))(spinsBack(spin!, plate(-1.9, 0.12, 1.1))) satisfies Cut, ...rest],
 };
 /** Whose round ends on the side across from where it began, so that the next one comes back from there. */
