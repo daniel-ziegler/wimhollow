@@ -3,6 +3,7 @@
 import { isFor } from '../../keys';
 import { besideWalls, canHave, costOf, FURNITURE_FLOOR, hangs, heightOf, hungOn, into, isLittle, nameOf, outOf, refusalOf, roomOf, standsOf, type Closed, type PieceId, type Stands } from '../../../rules/furniture';
 import { closedOn, FURNISH_REACH, type FurnishingNews } from '../../../rules/features/furnishing';
+import { NOT_BUILDING } from '../../../rules/features/in-combat';
 import { holds } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
 import { hands } from '../../hands';
@@ -70,6 +71,7 @@ export const furnishing: StartScreen = app => {
     const { held, at } = mine;
     closedGround.at = null; mine.behind = false;
     if (!held || !at) { mine.why = null; return; }
+    if (fight.inCombat) { mine.why = NOT_BUILDING; return; }
     if (Math.hypot(at.x - game.position.x, at.z - game.position.z) > FURNISH_REACH) { mine.why = 'Too far away'; return; }
     const refused = refusalOf(here(), people(), closed, at, new Set([...(held.from ? [held.from] : []), ...kidsOf(held.from).map(t => t.id), ...waits.keys()]));
     // It would hang here if it were rotated.
@@ -137,6 +139,7 @@ export const furnishing: StartScreen = app => {
     draw();
   }
   function putAway(only?: number) {
+    if (fight.inCombat && (only || !mine.held || mine.held.from)) { app.say(`${NOT_BUILDING}. You can go on as soon as the fight is over.`); return; }
     const id = only ?? (mine.held ? mine.held.from : mouse ? pieceAt(mouse)?.id : 0);
     if (id) { wait([id, ...kidsOf(id).map(t => t.id)]); app.ask('furnishing', { away: id }); }
     if (only === undefined) mine.held = mine.at = null;
