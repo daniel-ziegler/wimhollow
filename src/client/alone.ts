@@ -51,7 +51,7 @@ import { GROUNDS, isIsle, onIsle, type IsleId } from '../rules/isles-land';
 import { tryNight } from '../rules/features/night-try';
 import { tryRaid } from '../rules/features/raid-try';
 import { beginStage, fallsAt, FIRST_STAGE, isStage } from '../rules/features/stages';
-import { Situation } from '../rules/features/situation';
+import { Situation, trainAs } from '../rules/features/situation';
 import { giveLight } from '../rules/features/mist';
 import { giveMoonPiece } from '../rules/features/market';
 import { DOOR, fromMarket } from './market-place';
@@ -194,6 +194,7 @@ export class Alone {
       this.behind = 3000;
       beginStage(adventure, this.you, FROM, ms => { for (let t = 0; t < ms; t += STEP_MS) { this.behind = Math.max(0, this.behind - STEP_MS); this.world.step(STEP_MS); adventure.step(); } }, PUZZLE);
       if (at) adventure.moveTo(this.you, at.x, at.z);
+      trainAs(adventure, this.you, query);
       // With friends from the computer everyone has the gear of the lab in place of what the stage gave them (ui/features/stage-allies.ts). It is all there before the page shows, and nothing of it is announced.
       const group = STAGE === null ? null : groupOf(query.get('party'));
       if (group) {
