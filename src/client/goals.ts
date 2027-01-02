@@ -95,6 +95,8 @@ export interface Goal {
   story?: true;
   /** Whether it belongs to the main story, where that isn't the same as `story`: Wim also leads people to the cook, but cooking is no story quest. */
   quest?: boolean;
+  /** Signs in the world show the way, so the maps and Wim stay quiet about it while you are near them. It is still the goal that you follow. */
+  signs?: true;
   /** Something beside the way through the game, so the map doesn't send you there. */
   aside?: true;
   /** How many of what are still missing, for a goal that stays in the list for long. They stand below its words as pictures, because all their names took four lines of a phone. */
@@ -185,22 +187,29 @@ const isBeyond = (game: Game, told: GoalsNews) => told.won || Boolean(game.bag.w
 /** What there is to do after the first trail, mostly one thing after the other, because four goals at once were too many to begin with. Nothing is locked by it: whoever does something else first finds that it is done. */
 function onward(game: Game, told: GoalsNews): Goal[] {
   const patches = patchGoals(game, told), { level } = standingOf(game), farm = level > 1 || (told.farm && told.farm !== 'pick') ? farmGoal(game, told) : [];
-  if (patches.length) return [...patches, ...farm];
-  if (level === 1 && !told.won) return [...shrineGoal(game), ...farm];
+  // Whoever walked to the cook that early, such as with friends, has his riddle in the list all the same.
+  const riddle = cookStageOf(game) === 'met' ? soupGoal(game, told) : [];
+  if (patches.length) return [...patches, ...riddle, ...farm];
+  if (level === 1 && !told.won) return [...shrineGoal(game), ...riddle, ...farm];
   const roles = rolesGoal(game), open = roles.every(goal => goal.done) || isBeyond(game, told);
   const soup = soupGoal(game, told);
-  // With the coal in their bag, people meet the cook first and then wake the Wartlock. The way to the cook's friend is long, so the Wartlock shows beside it.
+  // With the coal in their bag, people meet the cook first and then wake the Wartlock. After his riddle comes his friend, above the Wartlock (`friendGoal`).
   return [...shrineGoal(game), ...roles, ...(soup.length && !told.won && game.bag.waking_coal && cookStageOf(game) !== 'done' ? soup : [...(open ? nextLight(game, told) : []), ...soup]), ...farm];
 }
 /** Farther from the old spirit than this, only the yellow leaves lead there, because Becca wants people to look for them. In tiles. */
 const LEAVES_LEAD = 24;
-/** The soup for the cook's old friend, who sleeps on a stump (rules/features/stump-spirit.ts). */
-function friendGoal(game: Game, cook: () => Place[]): Goal[] {
-  const at = spiritIn(game), stage = spiritStageOf(game);
-  if (at && stage === 'done') return mountGoal(game, at);
-  if (!at || !cook().length) return [];
-  if (stage === null) return [{ text: 'Talk to the mushroom cook again', done: false, id: 'soup-again', reached: () => spiritStageOf(game) !== null, places: cook }];
-  return [{ text: 'Follow the yellow leaves to the cook’s old friend', done: false, id: 'soup-friend', story: true, quest: false, reached: () => spiritStageOf(game) === 'done', about: 'now.friend', places: () => (Math.hypot(at.x - game.position.x, at.z - game.position.z) < LEAVES_LEAD ? [{ x: at.x, z: at.z, wide: 4.2, deep: 2.8, tall: 2.4, count: 7, front: 2 }] : []) }];
+/** Farther from every leaf than this, the maps and Wim show where the closest one is. In tiles. */
+const LEAVES_LOST = 30;
+/** The soup for the cook's old friend, who sleeps on a stump (rules/features/stump-spirit.ts). It is part of the story and comes right after the riddle, above everything else, whatever level people have by then, because Becca asked for that. */
+function friendGoal(game: Game): Goal[] {
+  const at = spiritIn(game), far = (p: { x: number; z: number }) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
+  if (!at || spiritStageOf(game) !== 'sent') return [];
+  const isNear = () => far(at) < LEAVES_LEAD;
+  return [{
+    text: `Follow the yellow leaves and bring the cook’s soup to ${SPIRIT_NAME}`, done: false, id: 'soup-friend', story: true, signs: true, reached: () => spiritStageOf(game) === 'done', about: 'now.friend',
+    places: () => (isNear() ? [{ x: at.x, z: at.z, wide: 4.2, deep: 2.8, tall: 2.4, count: 7, front: 2 }] : []),
+    hover() { if (isNear()) return null; const leaf = [...game.land.ofKind('leaf_patch')].sort((a, b) => far(a) - far(b))[0]; return leaf && far(leaf) > LEAVES_LOST ? { x: leaf.x, z: leaf.z } : null; },
+  }];
 }
 /** What the old spirit wants for the Spirit Mount, from when it has shown it until you have one. Its price takes a while to gather, and with its shop closed nothing said what was still missing. */
 function mountGoal(game: Game, at: { x: number; z: number }): Goal[] {
@@ -211,7 +220,7 @@ function mountGoal(game: Game, at: { x: number; z: number }): Goal[] {
 /** The cook in the Mushroom Hollow: first the smell of its soup, and then its riddle. */
 function soupGoal(game: Game, told: GoalsNews): Goal[] {
   const at = cookIn(game), stage = cookStageOf(game), places = (): Place[] => (at ? [{ x: at.x, z: at.z, wide: 3.2, deep: 2.2, tall: 1.8, count: 7, front: 2 }] : []);
-  if (stage === 'done') return friendGoal(game, places);
+  if (stage === 'done') { const spirit = spiritIn(game); return spirit && spiritStageOf(game) === 'done' ? mountGoal(game, spirit) : []; }
   if (!at) return [];
   if (stage === 'met') return [{ text: 'Put the right ingredients in the pot', done: false, id: 'soup-pot', story: true, quest: false, reached: () => cookStageOf(game) === 'done', about: 'now.pot', places }];
   return smellsSoup(game, told.won) ? [{ text: 'Follow the smell of soup', done: false, id: 'soup', story: true, quest: false, reached: () => cookStageOf(game) !== null, about: 'now.soup', leads: 'new.soup', places }] : [];
@@ -513,7 +522,7 @@ function followed(game: Game, told: GoalsNews): Goal | null {
   if (!game.intro) return null;
   // What you asked for yourself comes first (builds.ts), and what is only beside the way comes last.
   const order = [...all.filter(goal => goal.chosen), ...all.filter(goal => !goal.chosen && !goal.aside), ...all.filter(goal => !goal.chosen && goal.aside)];
-  const goal = order.find(goal => nameOf(goal) === LAST.get(game) || goal.places().length || goal.hover?.(null)) ?? order[0] ?? null;
+  const goal = order.find(goal => nameOf(goal) === LAST.get(game) || goal.signs || goal.places().length || goal.hover?.(null)) ?? order[0] ?? null;
   if (goal) LAST.set(game, nameOf(goal));
   return goal;
 }
@@ -750,7 +759,7 @@ function towerGoal(game: Game): Goal[] {
 /** With the light from the temple. */
 const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: mistOf(game).north ? 'Clear the mountain mist in the north' : 'Clear the mountain mist', done: false, id: 'mist', story: true, about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
 /** The weapon and the Wartlock are your own, and on land where they lie in the ground the puzzles too. */
-const workOut = (game: Game, told: GoalsNews): Goal[] => [...trailGoal(game), ...buildGoals(game), ...workGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...(mistOf(game).waits ? menderGoal(game) : []), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told), ...pickGoals(game), ...(mistOf(game).waits ? [] : menderGoal(game)), ...mapGoals(game)];
+const workOut = (game: Game, told: GoalsNews): Goal[] => [...friendGoal(game), ...trailGoal(game), ...buildGoals(game), ...workGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...(mistOf(game).waits ? menderGoal(game) : []), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told), ...pickGoals(game), ...(mistOf(game).waits ? [] : menderGoal(game)), ...mapGoals(game)];
 let holds = false, held: { game: Game; told: GoalsNews; chosen: string; goals: Goal[] } | null = null;
 /** Makes a picture in which the goals are worked out only once: the list, both maps, Wim and the fireflies all ask for them, several times in every picture. */
 export function withOneListOfGoals(picture: () => void) { holds = true; try { picture(); } finally { holds = false; held = null; } }
