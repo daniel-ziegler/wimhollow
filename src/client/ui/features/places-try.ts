@@ -1,12 +1,11 @@
-// The section "Where patches lie" of ?test=feel (/?test=likes): two ways for the place of a patch to matter, and as it is now. The rule is in rules/patch-places.ts, the badges in ui/like-text.ts.
+// The section "Where patches lie" of ?test=feel (/?test=likes): a few patches that like something beside them and Cloth Hearts that grow together, and as it is now. The rule is in rules/patch-places.ts, the badges in ui/like-text.ts.
 import { PLACES, type PlacesOn } from '../../../rules/patch-places';
 import type { App } from './screen';
 import { button, inside, row, type marking } from './try-parts';
 
 const SAYS: readonly (readonly [PlacesOn, string, string])[] = [
-  ['likes', 'Every patch likes something', 'A patch works twice as well while it touches what its small badge shows.'],
-  ['gear', 'Close to gear', 'A patch works twice as well beside gear, and three times as well beside two pieces. What its arrow points at doesn’t count.'],
-  ['off', 'As now', 'Most patches only need to touch or point at the right gear.'],
+  ['likes', 'Some patches like something', 'A few patches are 50% stronger while they touch what their small badge shows. Cloth Hearts that are sewn together give more health.'],
+  ['off', 'As now', 'Patches only need to touch or point at the right gear, and hearts give less health close to each other.'],
 ];
 /** For the address, and nothing if it is as the page began. */
 export const placesText = (usual: PlacesOn) => (PLACES.on === usual ? '' : `&places=${PLACES.on}`);

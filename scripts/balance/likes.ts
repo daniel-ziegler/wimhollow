@@ -29,7 +29,7 @@ const score = (rows: readonly Row[], role: Role): number => {
   return role === 'damage' ? d * (t / 100) ** 0.35 : role === 'tank' ? (t / 100) * d ** 0.3 * (w.grudge || 1) ** 0.3 * (1 + h / 10) ** 0.3 : (h + 1) * (t / 100) ** 0.35 * d ** 0.15;
 };
 const key = (rows: readonly Row[], gear: number) => rows.slice(gear).map(r => r[0]).sort();
-const RULES: Record<string, () => void> = { today: () => { PLACES.on = 'off'; }, gear: () => { PLACES.on = 'gear'; }, likes: () => { PLACES.on = 'likes'; } };
+const RULES: Record<string, () => void> = { today: () => { PLACES.on = 'off'; }, likes: () => { PLACES.on = 'likes'; } };
 function search(stage: keyof typeof STAGES, role: Role, seed: number, tries: number): { rows: Row[]; n: number } {
   const { pockets, pool, gear } = STAGES[stage], rnd = random(seed * 977 + 3), int = (n: number) => Math.floor(rnd() * n), G = gear[role].length;
   let now: Row[] = [];
@@ -43,8 +43,8 @@ function search(stage: keyof typeof STAGES, role: Role, seed: number, tries: num
     else if (r < 0.45) { const k = int(G); next[k] = [next[k]![0], int(7), int(7), int(4)]; }
     else if (r < 0.55 && next.length > G + 1) { const a = G + int(next.length - G), b = G + int(next.length - G), [p, q] = [next[a]!, next[b]!]; next[a] = [q[0], p[1], p[2], p[3]]; next[b] = [p[0], q[1], q[2], q[3]]; }
     else { if (rnd() < 0.5 && next.length > G) next.splice(G + int(next.length - G), 1); const o = next[int(next.length)]!; next.push([mine[int(mine.length)]!, o[1] + int(5) - 2, o[2] + int(5) - 2, int(4)]); }
-    // One of each, as people have them.
-    if (new Set(next.map(r => r[0])).size < next.length || !fitsIn(next, pockets)) continue;
+    // One of each, as people have them, but any number of Cloth Hearts.
+    if (new Set(next.filter(r => r[0] !== 'cloth_heart').map(r => r[0])).size + next.filter(r => r[0] === 'cloth_heart').length < next.length || !fitsIn(next, pockets)) continue;
     const n = score(next, role), heat = 0.05 * (1 - i / tries) + 0.001;
     if (n >= had || rnd() < Math.exp((n / had - 1) / heat)) { now = next; had = n; if (n > top) { top = n; best = now; } }
   }
@@ -64,7 +64,7 @@ function careless(rows: readonly Row[], pockets: number, role: Role, rnd: () => 
   return all.sort((a, b) => a - b)[6]!;
 }
 const overlap = (a: readonly string[], b: readonly string[]) => a.filter(x => b.includes(x)).length / new Set([...a, ...b]).size;
-const [, , stage = 'early', only = 'damage', only_ = ''] = process.argv as string[] as [string, string, keyof typeof STAGES, Role, string]; if (process.env.ADDS) LIKED.adds = LIKED.each = +process.env.ADDS; const CLIMBS = +(process.env.CLIMBS ?? 16), TRIES = +(process.env.TRIES ?? 2500);
+const [, , stage = 'early', only = 'damage', only_ = ''] = process.argv as string[] as [string, string, keyof typeof STAGES, Role, string]; if (process.env.ADDS) LIKED.adds = +process.env.ADDS; const CLIMBS = +(process.env.CLIMBS ?? 16), TRIES = +(process.env.TRIES ?? 2500);
 for (const role of ROLES.filter(r => r === only)) for (const rule of Object.keys(RULES)) {
   RULES[rule]!();
   if (only_ && rule !== only_) continue;

@@ -62,6 +62,7 @@
     "balance:whole": "node scripts/balance/run.mjs --whole",
     "balance:strength": "node scripts/balance/run.mjs --strength",
     "balance:likes": "node scripts/balance/run.mjs --likes",
+    "balance:hearts": "node scripts/balance/run.mjs --hearts",
     "balance:spots": "node scripts/balance/run.mjs --spots",
     "balance:patchwork": "node scripts/balance/run.mjs --patchwork",
     "balance:tiers": "node scripts/balance/run.mjs --tiers",
