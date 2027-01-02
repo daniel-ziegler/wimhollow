@@ -348,6 +348,7 @@ const startsHere = (share?: number) => inPieces((function* () {
   const boards = new Set(things.filter(t => t.kind === 'garden').map(t => t.state.board));
   for (const { garden } of FENCINGS) if (isAncient(garden) && boards.has(garden.id) && far(garden, start) < 80) yield* discEarly(garden);
   for (const { state: { item } } of things) if (typeof item === 'string' && item in ITEM_SHAPES) { shapeOfItem(item as ItemId); yield; }
+  yield* view.measures();
 })(), share);
 const isNewHere = !alone && !wasIn(world);
 if (isNewHere) await startsHere(0.99);

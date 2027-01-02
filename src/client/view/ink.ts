@@ -554,5 +554,11 @@ export function cullBatches(scene: THREE.Scene, camera: THREE.OrthographicCamera
   scene.traverseVisible(o => { if (o instanceof Copies) { o.batch.cull(frame); each(o.batch); } else if (o instanceof THREE.InstancedMesh) many.push(o); });
   sendShown(many);
 }
+/** Measures every shape that has copies somewhere, one at a time. Otherwise the first picture does all of them at once. */
+export function* measureShapes(scene: THREE.Object3D): Generator<void> {
+  const shapes = new Set<THREE.BufferGeometry>();
+  scene.traverse(o => { if (o instanceof Copies) shapes.add(o.batch.shape); });
+  for (const shape of shapes) if (!shape.boundingSphere) { shape.computeBoundingSphere(); yield; }
+}
 /** The two stages of `inkFill`, for a paint of one's own that adds to them. Take both, because what the second reads comes from the first. */
 export { FILL, STEPS };

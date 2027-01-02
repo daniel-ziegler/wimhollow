@@ -118,6 +118,17 @@ const landAhead: Plugin = {
   },
 };
 
+/** Tells the page which files the helper that grows the trees needs (client/land-ahead.ts). */
+const helpersAhead: Plugin = {
+  name: 'helpers-ahead', enforce: 'post',
+  generateBundle(_, bundle) {
+    const page = bundle['index.html'], textOf = (name: string) => { const file = bundle[name]; return file?.type === 'asset' ? String(file.source) : file?.code ?? ''; }, named = (name: string) => Object.keys(bundle).filter(file => file.startsWith(`assets/${name}-`) && file.endsWith('.js'));
+    const first = [...named('helper'), ...named('crop-worker')], needs = first.flatMap(file => [...textOf(file).matchAll(/(?:from|import)"\.\/([\w-]+\.js)"/g)].map(([, name]) => `assets/${name}`)), all = [...new Set([...first, ...needs, ...named('stamp-worker')])];
+    if (first.length !== 2 || page?.type !== 'asset') throw new Error('The build made no helpers');
+    page.source = String(page.source).replace('</head>', `<meta name="helpers" content="${all.map(file => `${process.env.LINK ? './' : '/'}${file}`).join(' ')}"></head>`);
+  },
+};
+
 /** Small pictures go into the script, except the furniture's, which would make the script a tenth larger, the sounds and those of the mountain, the market and the small ruins: the game fetches them, and the page's rules (public/_headers) don't allow that for what is in the script. */
 const asFiles = (path: string) => /\/((mountain|market)\/pictures(-divided)?|small-ruins|fight-clips|client\/sounds|ui\/furniture)\//.test(path) ? false : undefined;
 
@@ -176,6 +187,8 @@ export default defineConfig(({ mode }) => {
     base: process.env.LINK ? './' : '/',
     define: { __LINK__: JSON.stringify(process.env.LINK ?? ''), __ALPHA__: String(alpha), __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __MADE__: String(made), __MERGED__: JSON.stringify(merged), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
     build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : asFiles, chunkSizeWarningLimit: 900, reportCompressedSize: false, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
-    plugins: trying ? [statesPlugin(), onePage] : [statesPlugin(), stylesInside, versionFile, landAhead, copyMayTell],
+    // So that what works beside the game can share files (src/client/helper.ts).
+    worker: { format: 'es' },
+    plugins: trying ? [statesPlugin(), onePage] : [statesPlugin(), stylesInside, versionFile, helpersAhead, landAhead, copyMayTell],
   };
 });
