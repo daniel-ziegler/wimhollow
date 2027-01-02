@@ -97,7 +97,7 @@ export const tricks: Feature = {
     const w = worldOf(adventure), { now } = adventure, due = w.blows.filter(b => b.at <= now), second = STEP_MS / 1000;
     w.blows = w.blows.filter(b => b.at > now);
     for (const { player, who, damage } of due) hurt(adventure, player, who, damage, 'shadow');
-    if (isBase()) for (const player of adventure.players.values()) { const mine = marksOf(adventure, player); if (mine) for (const [who, own] of mine.on) { own.many = own.many * (1 - GLOOM.fades) ** second - GLOOM.ends * second; if (own.many <= 0) mine.on.delete(who); } }
+    if (isBase()) for (const player of adventure.players.values()) { const mine = marksOf(adventure, player); if (mine) for (const [who, own] of mine.on) { own.many = own.many * (1 - (now - own.at > GLOOM.rests ? GLOOM.drops : GLOOM.fades)) ** second - GLOOM.ends * second; if (own.many <= 0) mine.on.delete(who); } }
     for (const [player, aim] of w.aims) if (!isBase() || isGone(adventure, aim.who) || isDown(adventure, player)) w.aims.delete(player);
     const lights = w.lights.filter(l => l.at <= now); w.lights = w.lights.filter(l => l.at > now);
     if (isBase()) {

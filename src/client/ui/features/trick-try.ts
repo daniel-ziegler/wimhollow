@@ -10,7 +10,7 @@ import type { StartScreen } from './screen';
 import './trick-try.css';
 
 /** Names as in the address, see crowdOf in rules/features/feel-try.ts. */
-const FOES = [['One', 'cub.elite'], ['Three', 'cub.veteran*3'], ['Group', 'imp.veteran*8'], ['Spread out', 'imp.veteran*8,apart'], ['Stands still', 'cub.elite,still']] as const;
+const FOES = [['One', 'cub.elite'], ['Three', 'cub.veteran*3'], ['Group', 'imp*6'], ['Spread out', 'imp*6,apart'], ['Stands still', 'cub.elite,still']] as const;
 const ELEMENTS = [['Shadow', 'shadow'], ['Radiance', 'radiance'], ['Fire', 'fire']] as const satisfies readonly (readonly [string, Of])[];
 const ARMS: Record<Held, string> = { moonsliver: 'Sword', harvest_sickle: 'Sickle', bellringer: 'Hammer', cloud_staff: 'Wand' };
 const part = (n: number) => `+${Math.round(n * 100)}%`;
