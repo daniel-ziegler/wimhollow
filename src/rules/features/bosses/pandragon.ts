@@ -99,6 +99,7 @@ export class Pandragon extends Boss {
   protected lockedFor() { return 'It snores.'; }
   protected readonly gift = null;
   protected override readonly late = 'snufferer';
+  protected override readonly speaks = false;
   protected override readonly xp = LATE_XP.snufferer;
   /** 1, 2 or 3. */
   stage = 1;

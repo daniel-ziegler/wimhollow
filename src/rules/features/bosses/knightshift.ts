@@ -96,6 +96,7 @@ export class Knightshift extends Boss {
   protected override get busy() { return this.roams.news !== null; }
   protected readonly gift = null;
   protected override readonly late = 'knightshift';
+  protected override readonly speaks = false;
   protected override readonly xp = LATE_XP.knightshift;
   /** 1, 2 or 3. */
   stage = 1;

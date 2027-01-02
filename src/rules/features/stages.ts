@@ -111,6 +111,8 @@ export interface Stage {
   readonly beats?: Win; readonly just?: true;
   /** It begins with the last blow, and the game does the rest as always: the fall, the prizes and what comes after. What it brings stands in `gets` for the later stages. */
   readonly falls?: true;
+  /** The same for a late boss, whose stage has no `beats`. Each hit takes all that is left of it, also after it got up again. */
+  readonly last?: 'knightshift' | 'snufferer';
   /** It begins on the way to this camp. Only on land that has it. */
   readonly camp?: GameIsle;
   /** It begins near this rare enemy. Only on land where that has homes. */
@@ -155,7 +157,7 @@ function stageGarden(adventure: Adventure, { x, z }: Spot) {
 }
 
 /** Just inside the ring where it fights, or below the glade. */
-const atLate = (kind: LateKind) => (a: Adventure): Spot => { const { map } = a.land, site = map.camps?.find(c => c.id === (kind === 'knightshift' ? 'barracks' : 'larder')); return kind === 'midnight' ? below(mantis(a), 14) : site ? onSite(site, [0, 19]) : CAMP; };
+const atLate = (kind: LateKind, up = 19) => (a: Adventure): Spot => { const { map } = a.land, site = map.camps?.find(c => c.id === (kind === 'knightshift' ? 'barracks' : 'larder')); return kind === 'midnight' ? below(mantis(a), 14) : site ? onSite(site, [0, up]) : CAMP; };
 const atCampOf = (id: GameIsle) => (a: Adventure): Spot => { const site = a.land.map.camps?.find(c => c.id === id); return site ? entranceOf(site) : CAMP; };
 
 /** Some way from where this rare enemy is now, so that people see it before it sees them. */
@@ -299,8 +301,10 @@ export const STAGES: readonly Stage[] = [
   // At level 10 with what the way there gives, which is less than these ask for: the camps and rare finds bring the rest.
   { id: 'camp-barracks', name: 'Brightbeard’s Barracks', about: 'The way to Brightbeard, in the far west. For four at level 10', camp: 'barracks', at: atCampOf('barracks'), level: 10, xp: 0, late: 'open' },
   { id: 'knightshift', name: 'Brightbeard', about: 'He waits behind Brightbeard’s Barracks in the far west. For four at level 10', at: atLate('knightshift'), late: 'open' },
+  { id: 'brightbeard-falls', name: 'Brightbeard falls', about: 'One hit beats him, each time he gets up. See what he leaves behind', at: atLate('knightshift', 30), late: 'open', last: 'knightshift' },
   { id: 'camp-larder', name: 'The Pandragon’s Pantry', about: 'The way to the Pandragon, in the far south. For four at level 10', camp: 'larder', at: atCampOf('larder'), late: 'open' },
   { id: 'snufferer', name: 'The Pandragon', about: 'Half dragon, half red panda, in the far south. For four at level 10', at: atLate('snufferer'), late: 'open' },
+  { id: 'pandragon-falls', name: 'The Pandragon falls', about: 'One hit beats it, in each of its stages. See what it leaves behind', at: atLate('snufferer', 28), late: 'open', last: 'snufferer' },
   { id: 'midnight', name: 'The Midnight Seamantis', about: 'Back in the first glade, once both are beaten. For four at level 10', at: atLate('midnight'), late: 'both' },
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
@@ -466,6 +470,6 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   if (stage.falls && stage.beats === 'wartlock') nearlyBeaten(adventure, player);
 }
 /** The boss whose last blow a stage begins with. */
-export const fallsAt = (id: string): Win | null => { const stage = STAGES.find(s => s.id === id); return stage?.falls ? stage.beats! : null; };
+export const fallsAt = (id: string): Win | 'knightshift' | 'snufferer' | null => { const stage = STAGES.find(s => s.id === id); return stage?.last ?? (stage?.falls ? stage.beats! : null); };
 /** The three puzzles of the first trail. */
 const TRAIL: readonly string[] = ['dawn', 'pen', 'glen'];
