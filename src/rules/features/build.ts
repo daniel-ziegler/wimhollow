@@ -133,11 +133,11 @@ export const laidBoard = (id: BoardId): Board => boardWith(LAID[id].pieces);
 const PLAIN = {  efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false } as const;
 /** The same for the board on trial (rules/new-board.ts). What goes off there is in features/new-board.ts, so nothing of it is here. */
 function newBuildFrom({ pieces }: Board, worn: Worn): Build {
-  const read = readPlaced(pieces), { rings, health, knits, tends, pricks, guards, clings, buckled, moments, daisies, chains, tags } = work({ spaces: [], pieces: [] });
+  const read = readPlaced(pieces), { rings, knits, tends, pricks, guards, clings, buckled, moments, daisies, chains, tags } = work({ spaces: [], pieces: [] }), { health } = read;
   const slot = (id: WearSlot): SlotBuild | null => {
     const item = worn[id], at = read.gear[id]; if (!item || isQuiver(item)) return null;
-    const has = at !== undefined && read.pieces[at]!.id === item, { stronger, quicker, crits } = has ? read.helped[at]! : { stronger: 0, quicker: 0, crits: 0 }, elements = has ? read.elements[at]! : [];
-    return { ...PLAIN, item, grudge: ownGrudge(item), elements, element: elements[0] ?? null, stronger: Math.round((1 + stronger) * 1000) / 1000, quicker: 1 + quicker, ...(crits && { crits }) };
+    const has = at !== undefined && read.pieces[at]!.id === item, { quicker, crits, wider } = has ? read.helped[at]! : { quicker: 0, crits: 0, wider: 0 }, elements = has ? read.elements[at]! : [];
+    return { ...PLAIN, item, grudge: ownGrudge(item), elements, element: elements[0] ?? null, stronger: has ? Math.round(read.strength[at]! * 1000) / 1000 : 1, quicker: 1 + quicker + (has ? read.faster[at]! : 0), bigger: 1 + wider, ...(crits && { crits }) };
   };
   return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, rings, health, knits, tends, pricks, guards, clings, buckled, moments, daisies, chains, tags, bends: bendsOf(read, BLAZE.most) };
 }

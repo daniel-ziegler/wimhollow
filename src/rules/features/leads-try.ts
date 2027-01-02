@@ -1,7 +1,7 @@
 // A page to try how one patch leads to the next (`&leads`, client/alone.ts): someone begins with one patch of each step they have come to, a few enemies keep coming, and some of them are strong ones that teach their own trick.
 // Only for one person in a world of their own. Nothing here runs anywhere else.
 import type { Adventure } from '../adventure';
-import { isRecipeId, type ItemId } from '../items';
+import { isOnTrial, isRecipeId, type ItemId } from '../items';
 import { far } from '../numbers';
 import { LEADS, nextLead } from '../patch-leads';
 import { PATCH_STEPS, patchesOf } from '../patch-order';
@@ -25,7 +25,7 @@ const ORDINARY: readonly ImpKind[] = ['imp', 'cub', 'imp', 'totter'];
 const CHAIN: readonly ItemId[] = ['woodpecker', 'firecracker', 'glass_bead'];
 interface Trial { due: number; group: number; foes: Set<number>; readonly had: Set<ItemId> }
 const trials = new WeakMap<Adventure, Trial>();
-const patches = (Object.keys(PIECES) as ItemId[]).filter(isPatch);
+const patches = (Object.keys(PIECES) as ItemId[]).filter(id => isPatch(id) && !isOnTrial(id));
 
 /** Takes away all the patches that someone has at this stage, and gives them a few to begin with and two more weapons. Call it before they are told what they have. */
 export function prepareLeads(adventure: Adventure, player: Player) {

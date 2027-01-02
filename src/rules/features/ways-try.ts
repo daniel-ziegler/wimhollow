@@ -1,7 +1,7 @@
 // A page to try the teacher of patches (`&ways=teacher`, client/alone.ts): someone knows all the basic patches, stands in front of the board that stands in for her, and has what some of hers are made of. A Veteran that teaches its trick waits nearby.
 // Only for one person in a world of their own. Nothing here runs anywhere else.
 import type { Adventure } from '../adventure';
-import { isRecipeId, listItems, RECIPES, type ItemId } from '../items';
+import { isOnTrial, isRecipeId, listItems, RECIPES, type ItemId } from '../items';
 import { far } from '../numbers';
 import { PICKED } from '../patch-ways';
 import { isPatch, PIECES } from '../patchwork';
@@ -20,7 +20,7 @@ const CAN = ['spirit_bolt', 'hedgehog', 'bead_corner', 'greater_fire'] as const;
 /** lasts: the part of its health that the Veteran has, because people come with simple gear. */
 const TRY = { lasts: 0.7, rests: 6000, near: [8, 11] } as const;
 const trials = new WeakMap<Adventure, { due: number; foe: number | null }>();
-const patches = (Object.keys(PIECES) as ItemId[]).filter(isPatch);
+const patches = (Object.keys(PIECES) as ItemId[]).filter(id => isPatch(id) && !isOnTrial(id));
 
 /** Call it before they are told what they have. */
 export function prepareWays(adventure: Adventure, player: Player) {
