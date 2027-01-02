@@ -1,0 +1,16 @@
+// How hard each enemy camp is, from 1 to 10, and which enemy is the strongest there. People see both on the board at a camp's horn before they go in, on the card for pointing at it, on the map and on the page for camps.
+// The numbers are measured and the same scale for all camps: one group of four average players in the same gear goes through each of them, with the boards of level 5, 7 and 10 in turn
+// (`SAME=1 PLAY=1 SKILL=average PEOPLE=4 AT=5 npm run balance:crowds`, docs/guide/league.md). Whoever changes how hard a camp is changes its number here, and nothing else.
+import type { GameIsle } from '../../isles-land';
+import { rankOf, type TierId } from '../kinds/ranks';
+
+/** As many marks as there are on every board. */
+export const MARKS = 10;
+interface Hardness { /** From 1 to MARKS. */ readonly marks: number; /** The strongest enemy that a full group meets. */ readonly rank: number }
+const of = (marks: number, tier: TierId, level = 1): Hardness => ({ marks, rank: rankOf(tier, level) });
+export const HARDNESS: { readonly [I in GameIsle]: Hardness } = {
+  supper: of(1, 'elite'), pier: of(1, 'elite'), ring: of(1, 'elite'), quiet: of(2, 'elite'), watch: of(3, 'master'),
+  well: of(4, 'master'), lair: of(4, 'master'), den: of(4, 'master'), drill: of(4, 'master'), harbour: of(4, 'master'), terraces: of(4, 'master'), tower: of(4, 'elite'), band: of(4, 'elite'), flock: of(4, 'master'), pass: of(4, 'elite'),
+  lamps: of(4, 'champion'), beds: of(4, 'elite'), shields: of(4, 'master'), puffball: of(4, 'champion'), quarry: of(7, 'master'), frozen: of(7, 'champion', 5),
+  court: of(9, 'master'), larder: of(9, 'elite'), brothers: of(9, 'champion'), town: of(9, 'champion'), barracks: of(9, 'champion'),
+};
