@@ -100,6 +100,8 @@ function whole(): URLSearchParams {
   return all;
 }
 export const query = whole();
+/** Whether patches are drawn as cloth that shows its element and its open sides (ui/patch-fabric.ts): ?cloth. Off for everyone else until that look is chosen. */
+export const WOVEN = OURS && query.has('cloth');
 /** The sound lab (client/ui/sounds/): every sound of a fight one by one. It has a panel of its own in place of what the feel lab shows. */
 export const SOUND_LAB = TEST === 'sound';
 const asked = query.get('world');

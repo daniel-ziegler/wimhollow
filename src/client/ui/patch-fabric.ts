@@ -1,5 +1,10 @@
 // What a patch is made of: its cloth says its element, by color and by how it is woven, so that nobody has to tell colors apart. Its edges say where it connects: loose threads on a side that is open, a thick folded hem on one that is closed. Two patches that connect are laced together.
-import type { Element } from '../../rules/patchwork';
+// How the board calls this:
+//   patchCloth(cellsOf(piece), element, (x, y, way) => 'open' | 'closed' | 'sewn')   in place of `back(...)`, without the picture
+//   laced(from, to)                                                                in place of `seam(...)`, in the same place and turn
+// Nothing in the game uses it yet. Whoever does asks WOVEN in address.ts first: it is off, and `?cloth` in the address turns it on for one page.
+// All that is a matter of taste is in FABRICS, ENDS, FRINGE, HEM and LACE.
+import type { Cell, Element } from '../../rules/patchwork';
 import { clothFor, dark, lie, light, LINE, thread, tiled } from './features/patchwork-cloth';
 
 const Q = 64, n1 = (n: number) => n.toFixed(1);
@@ -38,31 +43,94 @@ export const FABRICS: { readonly [E in Element]?: Fabric } = {
 export const fabricOf = (element: Element | null): Fabric => (element ? FABRICS[element] : undefined) ?? PLAIN;
 const clothOf = (element: Element | null) => { const f = fabricOf(element); return f.paint ? tiled(`fabric-${element}`, f.wide!, pen => f.paint!(pen, f.wide!)) : clothFor(null); };
 
-/** What a side does, from the top on and clockwise. */
+/** What a side of a square does. open: something can connect there. closed: nothing can. sewn: something is connected, so `laced` belongs on it. */
 export type Side = 'open' | 'closed' | 'sewn';
-export type Sides = readonly [top: Side, right: Side, bottom: Side, left: Side];
+/** What the outer side of a square does. x, y: the square. way: 0 for the top, then clockwise. Asked only for sides at the patch's edge. */
+export type SideOf = (x: number, y: number, way: number) => Side;
 /** How far inside its square the cloth ends. */
 const ENDS: Readonly<Record<Side, number>> = { open: 8, closed: 4, sewn: 1 };
-const HEM = 6.5;
-const TURNED = (i: number) => `rotate(${i * 90} ${Q / 2} ${Q / 2})`;
-/** A patch on one square, whose corner at the top left is at 0, 0, without its picture. */
-export function patchOn(element: Element | null, sides: Sides): string {
-  const f = fabricOf(element), [t, r, b, l] = sides.map(s => ENDS[s]) as [number, number, number, number], R = Q - r, B = Q - b, c = 9, [tl, tr, br, bl] = [3, 0, 1, 2].map((a, i) => (sides[a] === 'sewn' || sides[i] === 'sewn' ? 1 : c)) as [number, number, number, number];
-  const edge = `M${l + tl} ${t}H${R - tr}Q${R} ${t} ${R} ${t + tr}V${B - br}Q${R} ${B} ${R - br} ${B}H${l + bl}Q${l} ${B} ${l} ${B - bl}V${t + tl}Q${l} ${t} ${l + tl} ${t}Z`, clip = `patch-${element}-${sides.join('-')}`;
-  // Loose threads, each bent a little in its own way. They lie below the cloth, so that they come out of it.
-  const loose = sides.map((s, i) => s !== 'open' ? '' : (() => {
-    const all = Array.from({ length: 11 }, (_, n) => { const x = 14.5 + n * 3.5, bend = [1, -0.8, 0.5, -1.2, 0.9, -0.3, 1.2, -1, 0.6, -0.9, 0.7][n]!, out = [2.6, 3.8, 1.8, 3.2, 2.2, 4, 2, 3.4, 1.8, 3.6, 2.6][n]!; return `M${n1(x)} 10Q${n1(x - bend * 0.7)} 6 ${n1(x + bend)} ${out}`; });
-    return `<g transform="${TURNED(i)}" fill="none" stroke-linecap="round"><path d="${all.join('')}" stroke="${LINE}" stroke-width="3.5"/><path d="${all.filter((_, n) => n % 2).join('')}" stroke="${f.yarn[1]}" stroke-width="1.9"/><path d="${all.filter((_, n) => !(n % 2)).join('')}" stroke="${f.yarn[0]}" stroke-width="1.9"/></g>`;
-  })()).join('');
-  const hems = sides.map((s, i) => s !== 'closed' ? '' : `<g transform="${TURNED(i)}"><path d="M0 0H64V${4 + HEM}H0Z" fill="${f.hem}"/><path d="M0 ${4 + HEM}H64" stroke="${dark(f.hem, 0.45)}" stroke-width="1.8"/><path d="M0 6.6H64" stroke="${light(f.hem, 0.35)}" stroke-width="1.4"/></g>`).join('');
-  const sewn = sides.map((s, i) => s !== 'closed' ? '' : `<g transform="${TURNED(i)}">${thread(Array.from({ length: 6 }, (_, n) => `M${14 + n * 7.2} ${4 + HEM + 2.4}l1.8 -5`).join(''), f.stitch, 1.9)}</g>`).join('');
-  return `${loose}${lie(edge, clothOf(element), LINE)}<clipPath id="${clip}"><path d="${edge}"/></clipPath><g clip-path="url(#${clip})">${hems}</g><path d="${edge}" fill="none" stroke="${LINE}" stroke-width="2.6"/>${sewn}`;
+/** Loose threads: how far apart, how wide, and how each of them in turn bends and how near it comes to the edge of the square. */
+const FRINGE = { apart: 3.5, wide: 1.9, line: 3.5, bends: [1, -0.8, 0.5, -1.2, 0.9, -0.3, 1.2, -1, 0.6, -0.9, 0.7], ends: [2.6, 3.8, 1.8, 3.2, 2.2, 4, 2, 3.4, 1.8, 3.6] } as const;
+/** The folded hem: how deep, and how far apart its stitches are. */
+const HEM = { deep: 6.5, apart: 7.2 } as const;
+const ROUND = 9, DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
+
+type Point = readonly [x: number, y: number];
+type Turn = 'out' | 'in' | 'on';
+/** One outer side of one square. next: the side that follows clockwise, and how the edge turns there. */
+interface Edge { readonly x: number; readonly y: number; readonly way: number; readonly side: Side; next: Edge; before: Edge; turn: Turn }
+/** All ways around the squares, clockwise. A patch with a hole has two. */
+function edgesOf(cells: readonly Cell[], sideOf: SideOf): Edge[][] {
+  const has = (x: number, y: number) => cells.some(c => c[0] === x && c[1] === y), name = (x: number, y: number, way: number) => `${x},${y},${way}`;
+  const all = new Map<string, Edge>();
+  for (const [x, y] of cells) DIRS.forEach(([dx, dy], way) => { if (!has(x + dx, y + dy)) all.set(name(x, y, way), { x, y, way, side: sideOf(x, y, way), turn: 'out' } as Edge); });
+  for (const e of all.values()) {
+    const [ox, oy] = DIRS[e.way]!, [dx, dy] = DIRS[(e.way + 1) % 4]!, on = has(e.x + dx, e.y + dy), into = on && has(e.x + dx + ox, e.y + dy + oy);
+    e.turn = into ? 'in' : on ? 'on' : 'out';
+    e.next = all.get(into ? name(e.x + dx + ox, e.y + dy + oy, (e.way + 3) % 4) : on ? name(e.x + dx, e.y + dy, e.way) : name(e.x, e.y, (e.way + 1) % 4))!;
+    e.next.before = e;
+  }
+  const rings: Edge[][] = [], seen = new Set<Edge>();
+  for (const first of all.values()) { if (seen.has(first)) continue; const ring: Edge[] = []; for (let e = first; !seen.has(e); e = e.next) { seen.add(e); ring.push(e); } rings.push(ring); }
+  return rings;
 }
-/** Two patches laced together, around the middle of their seam, from left to right. */
-export function laced(from: Element | null, to: Element | null, hemmed: readonly [boolean, boolean] = [false, false]): string {
-  const d = (way: number, hemmed: boolean) => { const far = hemmed ? 28 : 24; return `M0 -22.5Q${way * 3} -22.5 ${way * 5} ${-far + 0.5}L${way * 8} ${-far}V${far}L${way * 5} ${far - 0.5}Q${way * 3} 22.5 0 22.5`; };
-  const half = (way: number, e: Element | null, hemmed: boolean) => { const path = d(way, hemmed), [up, down] = path.split('V') as [string, string]; return `<path d="${path}Z" fill="${clothOf(e)}"/><path d="${up}M${way * 8} ${down}" fill="none" stroke="${LINE}" stroke-width="2.6"/>`; };
-  const at = [-13.5, -4.5, 4.5, 13.5], holes = at.flatMap(y => [-6.5, 6.5].map(x => `<circle cx="${x}" cy="${y}" r="2.2" fill="#1d1830" opacity=".55"/>`)).join('');
-  const yarn = at.map((y, i) => `M-6.5 ${y}H6.5${i < at.length - 1 ? `M-6.5 ${y}L6.5 ${y + 9}M6.5 ${y}L-6.5 ${y + 9}` : ''}`).join('');
-  return `${half(-1, from, hemmed[0])}${half(1, to, hemmed[1])}<path d="M0 -21V21" stroke="#1d1830" stroke-opacity=".5" stroke-width="2"/>${holes}<path d="${yarn}" fill="none" stroke="${LINE}" stroke-width="4.4" stroke-linecap="round"/><path d="${yarn}" fill="none" stroke="#fff3da" stroke-width="2.3" stroke-linecap="round"/>`;
+/** From a side's own view, where it is the top of its square, to the board. */
+const put = ({ x, y, way }: Edge, a: number, b: number): Point => { const [u, v] = way === 0 ? [a, b] : way === 1 ? [Q - b, a] : way === 2 ? [Q - a, Q - b] : [b, Q - a]; return [x * Q + u, y * Q + v]; };
+const at = (e: Edge, a: number, b: number) => put(e, a, b).map(n1).join(' ');
+/** Where the cloth ends. */
+function edgeOf(ring: readonly Edge[]): string {
+  const points = ring.flatMap(e => {
+    const mine = ENDS[e.side], its = ENDS[e.next.side], sewn = e.side === 'sewn' || e.next.side === 'sewn';
+    if (e.turn === 'on') return mine === its ? [] : [{ p: put(e, Q, mine), r: 2 }, { p: put(e, Q, its), r: 2 }];
+    return [{ p: put(e, e.turn === 'out' ? Q - its : Q + its, mine), r: sewn ? 1 : e.turn === 'out' ? ROUND : ROUND * 0.6 }];
+  });
+  const toward = (from: Point, to: Point, r: number) => { const long = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1, t = Math.min(r, long / 2) / long; return `${n1(from[0] + (to[0] - from[0]) * t)} ${n1(from[1] + (to[1] - from[1]) * t)}`; };
+  return `${points.map(({ p, r }, i) => `${i ? 'L' : 'M'}${toward(p, points.at(i - 1)!.p, r)}Q${n1(p[0])} ${n1(p[1])} ${toward(p, points[(i + 1) % points.length]!.p, r)}`).join('')}Z`;
 }
+/** A name that is the same for the same edge, so that a board drawn again gives the same text. */
+const nameOf = (edge: string) => { let h = 0; for (let i = 0; i < edge.length; i++) h = (h * 31 + edge.charCodeAt(i)) | 0; return `patch-cloth-${(h >>> 0).toString(36)}`; };
+/** The cloth of a patch on these squares, without its picture. */
+export function patchCloth(cells: readonly Cell[], element: Element | null, sideOf: SideOf): string {
+  const f = fabricOf(element), rings = edgesOf(cells, sideOf), edge = rings.map(edgeOf).join(''), edges = rings.flat(), deep = ENDS.closed + HEM.deep, clip = nameOf(edge);
+  // All of one color is one path, because every element more makes dragging slower.
+  const loose: [string, string] = ['', ''];
+  let hem = '', inner = '', shine = '', stitches = '';
+  for (const e of edges) {
+    // How far along this side what lies on it goes: on into the next square, or up to the corner.
+    const goesOn = (to: Edge, turn: Turn) => turn === 'on' && to.side === e.side, from = goesOn(e.before, e.before.turn) ? 0 : 13, until = Q - (goesOn(e.next, e.turn) ? 0 : 13);
+    if (e.side === 'open') {
+      const many = Math.round((until - from) / FRINGE.apart), one = (until - from) / many;
+      for (let n = 0; n < many; n++) { const x = from + (n + 0.5) * one, bend = FRINGE.bends[n % FRINGE.bends.length]!; loose[n % 2] += `M${at(e, x, 10)}Q${at(e, x - bend * 0.7, 6)} ${at(e, x + bend, FRINGE.ends[n % FRINGE.ends.length]!)}`; }
+    } else if (e.side === 'closed') {
+      const start = e.before.turn === 'in' ? -ENDS[e.before.side] : 0, end = e.turn === 'in' ? Q + (e.next.side === 'closed' ? deep : ENDS[e.next.side]) : Q;
+      hem += `M${at(e, start, 0)}L${at(e, end, 0)}L${at(e, end, deep)}L${at(e, start, deep)}Z`;
+      // Where two hems meet, one is folded over the other, with a slanting line from the corner.
+      const mitred = (to: Edge, turn: Turn) => to.side === 'closed' && turn !== 'on' ? turn === 'out' ? deep : -deep : 0, a = mitred(e.before, e.before.turn), b = mitred(e.next, e.turn);
+      inner += `M${at(e, a || start, deep)}L${at(e, b ? Q - b : end, deep)}${b ? `L${at(e, e.turn === 'out' ? Q : Q + ENDS.closed, e.turn === 'out' ? 0 : ENDS.closed)}` : ''}`;
+      shine += `M${at(e, from, 6.6)}L${at(e, until, 6.6)}`;
+      const many = Math.round((until - from) / HEM.apart), one = (until - from) / many;
+      for (let n = 0; n < many; n++) { const x = from + (n + 0.5) * one - 0.9; stitches += `M${at(e, x, deep + 2.4)}L${at(e, x + 1.8, deep - 2.6)}`; }
+    }
+  }
+  const yarns = loose[0] && `<g fill="none" stroke-linecap="round"><path d="${loose.join('')}" stroke="${LINE}" stroke-width="${FRINGE.line}"/>${loose.map((d, i) => `<path d="${d}" stroke="${f.yarn[i]}" stroke-width="${FRINGE.wide}"/>`).join('')}</g>`;
+  const hems = hem && `<clipPath id="${clip}"><path d="${edge}"/></clipPath><g clip-path="url(#${clip})" fill="none"><path d="${hem}" fill="${f.hem}"/><path d="${inner}" stroke="${dark(f.hem, 0.45)}" stroke-width="1.8"/><path d="${shine}" stroke="${light(f.hem, 0.35)}" stroke-width="1.4"/></g><path d="${edge}" fill="none" stroke="${LINE}" stroke-width="2.6"/>${thread(stitches, f.stitch, 1.9)}`;
+  // The threads lie below the cloth, so that they come out of it.
+  return `${yarns}${lie(edge, clothOf(element), LINE)}${hems}`;
+}
+
+/** What is laced: the cloth of an element, plain cloth (null), or gear, by its color. */
+export type Laced = Element | null | { readonly gear: string };
+/** The yarn between two pieces: its color, and how far up and down the seam it goes. */
+const LACE = { yarn: '#fff3da', wide: 2.3, line: 4.4, at: [-13.5, -4.5, 4.5, 13.5], far: 6.5 } as const;
+/** Two pieces laced together, around the middle of their seam, from left to right. `seam` of the board is drawn in the same place. */
+export function laced(from: Laced, to: Laced): string {
+  // Between the two rows of holes one cloth goes over into the other. Above and below, each keeps its own edge.
+  // It takes away no more than the edges of both, because the weave would not go on here.
+  const half = (way: number, of: Laced) => { const gear = of && typeof of === 'object'; return `<path d="M0 -20H${way * (gear ? 5 : 2.6)}V20H0Z" fill="${gear ? of.gear : clothOf(of)}"/>`; };
+  const end = (of: Laced) => (of && typeof of === 'object' ? 3.5 : 1);
+  const { at: rows, far } = LACE, holes = rows.flatMap(y => [-far, far].map(x => `<circle cx="${x}" cy="${y}" r="2.2" fill="#1d1830" opacity=".55"/>`)).join('');
+  const yarn = rows.map((y, i) => `M${-far} ${y}H${far}${i < rows.length - 1 ? `M${-far} ${y}L${far} ${rows[i + 1]}M${far} ${y}L${-far} ${rows[i + 1]}` : ''}`).join('');
+  return `${half(-1, from)}${half(1, to)}<path d="${[-20, 20].map(y => `M${-end(from)} ${y}H${end(to)}`).join('')}" stroke="${LINE}" stroke-width="2.6" stroke-linecap="round"/><path d="M0 -19V19" stroke="#1d1830" stroke-opacity=".5" stroke-width="2"/>${holes}<path d="${yarn}" fill="none" stroke="${LINE}" stroke-width="${LACE.line}" stroke-linecap="round"/><path d="${yarn}" fill="none" stroke="${LACE.yarn}" stroke-width="${LACE.wide}" stroke-linecap="round"/>`;
+}
+/** A thin cream edge around a picture, so that it stands out from a strong cloth: put CUT into the board's <defs>, and filter="url(#patch-cut)" on the picture of each patch that has an element. */
+export const CUT = '<filter id="patch-cut" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="1.5"/><feGaussianBlur stdDeviation=".5"/><feComponentTransfer result="a"><feFuncA type="linear" slope="4" intercept="-1"/></feComponentTransfer><feFlood flood-color="#fff3da"/><feComposite in2="a" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
