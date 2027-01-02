@@ -1,44 +1,54 @@
 // What patches say on trial, where they help everything they touch (rules/patch-touch.ts): one short line for each kind of gear, in the words of GIFTS. On the board, lines of gear that a patch doesn't touch are pale, so people see what another place would bring.
 import { ITEMS, type ItemId } from '../../rules/items';
-import { ANYWHERE, CHAINED, GIFTS, TOUCH, type Gifts } from '../../rules/patch-touch';
-import { wornIn, type Board, type Working } from '../../rules/patchwork';
+import { ANYWHERE, CHAINED, GIFTS, POINTS, TOUCH, type Gifts } from '../../rules/patch-touch';
+import { TENDED, wornIn, type Board, type Working } from '../../rules/patchwork';
+import { lentHits } from '../../rules/features/between';
 import { startOf } from './chain-text';
+import { weaponNow } from './stats';
 import './touch-text.css';
 
-const NAMES: Partial<Record<keyof Gifts, string>> = { wisp: 'Healing Wisp', weapon: 'Weapon', boots: 'Boots', pendant: 'Pendant' };
+const NAMES: Partial<Record<keyof Gifts, string>> = { wisp: 'Healing Wisp', pod: 'Seed Pod', bolt: 'Spirit Bolt', weapon: 'Weapon', boots: 'Boots', pendant: 'Pendant' };
 const line = (name: string, text: string, how: '' | 'costs' | 'waits' = '') => `<p class="touches ${how}"><b>${name}:</b> ${text}</p>`;
+/** "{hits}" in the words of GIFTS: how many they are with this weapon. */
+const told = (says: string, weapon?: ItemId | null) => { const many = lentHits(weapon ?? 'thorn_sword'); return says.replace('{hits}', many === 1 ? 'weapon hit' : `${many} weapon hits`); };
+const weaponOn = (board: Board) => Object.values(board.pieces).map(p => p.item).find(i => wornIn(i) === 'weapon');
+const pct = (n: number) => `${Math.round(n * 100)}%`;
 const listed = (all: readonly string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0] ?? '');
 /** What a patch does, wherever it lies. Null if this rule is off, or has no words of its own for it. */
 export function touchLines(item: ItemId): string | null {
   const gifts = TOUCH.on && GIFTS[item];
   if (!TOUCH.on) return null;
+  const points = POINTS[item];
+  if (points) return `${line('In front', `gear gets ${pct(points.quicker)} faster, and ${pct(points.each)} more for each thing on the other sides`)}${line('Other sides', `gear gets ${pct(points.gear)} slower, patches work only ${pct(points.patch)}`, 'costs')}`;
   if (!gifts) { const says = CHAINED[item] ?? ANYWHERE[item]; return says ? `<p class="touches-all">${says}.</p>${CHAINED[item] && !/^Every|^Each hit/.test(says) ? line('Set off by', 'any gear it touches') : ''}` : null; }
-  return `${(Object.entries(gifts) as [keyof Gifts, NonNullable<(typeof gifts)[keyof Gifts]>][]).map(([slot, { says, costs }]) => line(NAMES[slot]!, says, costs ? 'costs' : '')).join('')}${item === 'hot_coal' ? line('Patches', 'those that touch it stop working', 'costs') : ''}`;
+  return `${(Object.entries(gifts) as [keyof Gifts, NonNullable<(typeof gifts)[keyof Gifts]>][]).map(([slot, { says, costs }]) => line(NAMES[slot]!, told(says, weaponNow()), costs ? 'costs' : '')).join('')}${item === 'hot_coal' ? line('Patches', 'those that touch it stop working', 'costs') : ''}`;
 }
 /** The same for one on the board: what it does right there. */
 export function touchHere(board: Board, id: number, does: Working, brief = false): string | null {
   const item = board.pieces[id]!.item, gifts = TOUCH.on && GIFTS[item], itemAt = (to: number) => board.pieces[to]!.item;
   if (!TOUCH.on || does.off.has(id)) return null;
+  const points = POINTS[item];
+  if (points) return does.arrows.filter(a => a.from === id && a.state === 'on' && a.to !== null).sort((a, b) => +!!a.hurts - +!!b.hurts).map(a => { const to = itemAt(a.to!), slot = wornIn(to), much = slot && does.cores[slot]!.added.find(c => c.from === id)?.change?.quicker; return line(ITEMS[to].name, !a.hurts ? `${gifts && slot && gifts[slot]?.says}, +${pct(much || 0)}` : slot ? `${pct(points.gear)} slower` : `works only ${pct(points.patch)}`, a.hurts ? 'costs' : ''); }).join('') || null;
   const touched = [...new Set(does.arrows.filter(a => a.from === id && a.state === 'on' && a.to !== null).map(a => a.to!))];
   if (gifts) {
-    const slots = new Map(touched.map(to => [itemAt(to) === 'healing_patch' ? 'wisp' : wornIn(itemAt(to)), itemAt(to)]));
-    return `${(Object.entries(gifts) as [keyof Gifts, NonNullable<(typeof gifts)[keyof Gifts]>][]).map(([slot, { says, costs }]) => { const on = slots.get(slot); return on ? line(ITEMS[on].name, says, costs ? 'costs' : '') : brief ? '' : line(NAMES[slot]!, says, 'waits'); }).join('')}${item === 'hot_coal' && !brief ? line('Patches', 'those that touch it stop working', 'costs') : ''}`;
+    const slots = new Map<keyof Gifts | null, ItemId>(touched.map(to => [TENDED[itemAt(to) as keyof typeof TENDED] ?? wornIn(itemAt(to)), itemAt(to)]));
+    return `${(Object.entries(gifts) as [keyof Gifts, NonNullable<(typeof gifts)[keyof Gifts]>][]).map(([slot, { says, costs }]) => { const on = slots.get(slot); return on ? line(ITEMS[on].name, told(says, weaponOn(board)), costs ? 'costs' : '') : brief ? '' : line(NAMES[slot]!, told(says, weaponOn(board)), 'waits'); }).join('')}${item === 'hot_coal' && !brief ? line('Patches', 'those that touch it stop working', 'costs') : ''}`;
   }
   if (!CHAINED[item]) return ANYWHERE[item] ? touchLines(item) : null;
   const links = does.chains.filter(l => l.from === id), by = links.flatMap(l => (l.back ? [itemAt(does.cores[l.back]!.placed)] : [])), before = does.chains.filter(l => l.next.includes(id) && !(l.does && by.length)).map(l => ITEMS[l.item].name), sets = [...new Set(links.flatMap(l => l.next))].map(to => ITEMS[itemAt(to)].name);
   const from = [...by.map(gear => `your ${startOf(gear)} (${ITEMS[gear].name})`), ...new Set(before)];
   return `<p class="touches-all">${CHAINED[item]}.</p>${from.length ? line('Set off by', listed(from)) : ''}${sets.length ? line('Sets off', listed([...new Set(sets)])) : ''}`;
 }
-/** What patches give boots or a pendant to do for the next combo, which no number of that piece shows. */
+/** What patches give boots or a pendant to do for the next hits, which no number of that piece shows. */
 export const momentsAt = (board: Board, id: number, does: Working): string => {
   const slot = TOUCH.on && wornIn(board.pieces[id]!.item);
-  return slot ? [...new Set(does.arrows.filter(a => a.to === id && a.state === 'on').map(a => a.from))].map(from => { const { item } = board.pieces[from]!, gift = GIFTS[item]?.[slot]; return gift?.moment ? line(ITEMS[item].name, gift.says) : ''; }).join('') : '';
+  return slot ? [...new Set(does.arrows.filter(a => a.to === id && a.state === 'on').map(a => a.from))].map(from => { const { item } = board.pieces[from]!, gift = GIFTS[item]?.[slot]; return gift?.moment ? line(ITEMS[item].name, told(gift.says, weaponOn(board))) : ''; }).join('') : '';
 };
 /** What all patches around a piece of gear do for it, each in one line. */
 export function touchingGear(board: Board, id: number, does: Working): string | null {
   const slot = TOUCH.on && wornIn(board.pieces[id]!.item);
   if (!slot) return null;
   const by = [...new Set(does.arrows.filter(a => a.to === id && a.state === 'on').map(a => a.from))].filter(from => !does.off.has(from));
-  const rows = by.map(from => { const { item } = board.pieces[from]!, gift = GIFTS[item]?.[slot]; return gift ? line(ITEMS[item].name, gift.says, gift.costs ? 'costs' : '') : CHAINED[item] && does.chains.some(l => l.from === from && l.back === slot) ? line(ITEMS[item].name, `set off by your ${startOf(board.pieces[id]!.item)}`) : ''; });
+  const rows = by.map(from => { const { item } = board.pieces[from]!, gift = GIFTS[item]?.[slot], quicker = POINTS[item] && does.cores[slot]!.added.find(a => a.from === from)?.change?.quicker; return quicker ? line(ITEMS[item].name, `${pct(Math.abs(quicker))} ${quicker > 0 ? 'faster' : 'slower'}`, quicker > 0 ? '' : 'costs') : gift ? line(ITEMS[item].name, told(gift.says, weaponOn(board)), gift.costs ? 'costs' : '') : CHAINED[item] && does.chains.some(l => l.from === from && l.back === slot) ? line(ITEMS[item].name, `set off by your ${startOf(board.pieces[id]!.item)}`) : ''; });
   return [...new Set(rows)].join('');
 }

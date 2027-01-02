@@ -216,7 +216,7 @@ export class MagicBolts {
   /** Flames, or whatever else pours out of a staff for a while. tip: where its end is, which they come out of. They reach as far and as wide as the server says. */
   pours({ by, x, z, dir, element, far, half, lasts }: Pours, tip: () => Spot) {
     if (!element) return;
-    const person = () => this.game.people.get(by), at = () => (by === this.game.you ? this.game.position : person()?.shown ?? { x, z }), way = () => person()?.shown.facing ?? dir;
+    const person = () => this.game.people.get(by), at = () => (by === this.game.you ? this.game.position : person()?.shown ?? { x, z }), way = () => fightOf(this.game).looks.get(by) ?? person()?.shown.facing ?? dir;
     // `breath` begins a little ahead of where it is told to.
     const lead = Math.max(0, Math.hypot(tip().x - at().x, tip().z - at().z) - AHEAD), r = far - lead, out = () => { const o = at(), a = way(); return { x: o.x + Math.sin(a) * lead, y: tip().y, z: o.z + Math.cos(a) * lead }; };
     fightOf(this.game).pouring.set(by, performance.now() + lasts);

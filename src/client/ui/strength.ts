@@ -11,7 +11,7 @@ import { TOUCH, WISP } from '../../rules/patch-touch';
 import { COSTS, ENERGIES, RELEASES, SPIRIT } from '../../rules/spirit';
 import { energyIn, itemInfo } from '../../rules/items';
 import { chainEffects } from './effects';
-import { MOMENT } from '../../rules/features/between';
+import { lentHits, MOMENT } from '../../rules/features/between';
 import { BALM } from '../../rules/features/healing';
 import { numbersOf } from './numbers';
 
@@ -48,11 +48,12 @@ function played(build: Build, still: Strength): Strength {
   const shifts = kind && SPIRIT.on ? 1 / Math.max(RELEASES[kind].wait / 1000, RELEASES[kind].costs / (ENERGIES[kind].fights * lively)) : 0, energy = kind ? ENERGIES[kind].fights * lively - shifts * RELEASES[kind].costs : 0;
   const ways = [back + 0.2, Math.max(4, back)].map((every): Strength => {
     const dashes = boots ? 1 / every : 0, hitting = 1 - dashes * DASHING, often = { weapon: combos * hitting, boots: dashes, pendant: shifts } as Partial<Record<string, number>>;
-    // What dashes and Shift give the next combo. Two at once for the same combo don't add up.
+    // What dashes and Shift give the next hits. Two at once for the same hits don't add up.
+    const lent = combos * hitting * (deals?.length ?? 1) / lentHits(weapon.item);
     let stronger = 0, mends = 0;
     for (const back of ['boots', 'pendant']) for (const gives of ['stronger', 'mends'] as const) {
       const much = moments.filter(m => m.back === back && m.gives === gives).reduce((n, m) => n + m.much, 0);
-      if (gives === 'stronger') stronger += (MOMENT.stronger - 1) * much * Math.min(1, (often[back] ?? 0) / (combos * hitting)); else mends += BALM.heals * much * (often[back] ?? 0);
+      if (gives === 'stronger') stronger += (MOMENT.stronger - 1) * much * Math.min(1, (often[back] ?? 0) / lent); else mends += BALM.heals * much * (often[back] ?? 0);
     }
     if (kind === 'blue') stronger += shifts * (RELEASES.blue.stronger - 1) / (combos * hitting);
     let deal = 0, heal = 0, price = 0, wisps = 0;

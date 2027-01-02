@@ -5,7 +5,7 @@ import type { SteedNews } from '../../../rules/features/steed';
 import { fightOf } from '../../fight';
 import { hearRiders, hearSteed, hearSteedName, ownsSteed, steed, steedName } from '../../steed/ride';
 import { whistle } from '../../steed/whistle';
-import { handOver } from '../../stump-spirit';
+import { drawWares, handOver } from '../../trader';
 import { water } from '../../steed/water';
 import { isReading } from '../../view/features/companion';
 import { TRY } from '../../address';
@@ -14,7 +14,6 @@ import { hands } from '../../hands';
 import { picture } from '../pictures';
 import { travelsIn } from '../../waystones';
 import type { StartScreen } from './screen';
-import { mapShop } from './weapon-maps';
 import './steed.css';
 
 const VIEW = { wide: 13, deep: 18, pace: 380 } as const, AHEAD = 0.1;
@@ -49,7 +48,7 @@ export const steedScreen: StartScreen = app => {
       if ('riders' in now) { hearRiders(game, now.riders); return; }
       if ('came' in now) { steed.arrive(game, now.came); return; }
       if ('back' in now) { steed.end(); game.landed = null; return; }
-      hearSteed(game, now.own); hearSteedName(game, now.name); mapShop.draw();
+      hearSteed(game, now.own); hearSteedName(game, now.name); drawWares.now();
       // A tap calls it, so for fingers no tooltip covers the way.
       if (hands.touch) delete round.dataset.tip; else round.dataset.tip = 'spirit_whistle';
       if (now.name) round.dataset.note = `Calls ${now.name}`; else delete round.dataset.note;

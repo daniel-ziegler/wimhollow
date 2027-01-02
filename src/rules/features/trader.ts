@@ -1,4 +1,5 @@
-// Ondalo, the trader on the beach where the river ends. It gives useful things for what people find: the Homeward Button once to each person, and three backpacks (PACKS in items.ts).
+// Ondalo, the trader on the beach where the river ends. It gives useful things for what people find: the Spirit Mount (steed.ts) and three backpacks (PACKS in items.ts).
+// The Homeward Button is the old spirit's on land that has it (stump-spirit.ts), for whoever has built a home, and Ondalo's only on older land. Becca swapped the two, because a home comes early and the mount later.
 // A backpack does its work by being in the bag (spacesIn in items.ts). What the Homeward Button does is in homeward.ts.
 import type { Adventure } from '../adventure';
 import { HAS_STALL, isStallPatch, STALL, type StallPatch } from '../builds';
@@ -7,20 +8,23 @@ import type { WorldMap } from '../map';
 import type { Spot } from '../spots';
 import type { FROM_TRADER } from '../teaches';
 import type { Player } from '../world';
+import { campsGive, isTreasure, swapsFor, type Treasure } from './camp-grounds/treasures';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { isTraderOpen } from './meet-trader';
+import { hasSpirit } from '../stump-spirit';
+import { besideSpirit, hasBuiltHome } from './stump-spirit-stage';
 
 /** What it has, and what it wants for the first of each, the second and so on. Nobody gets more of one than it has prices. */
 export const WARES = {
   homeward_button: [{ glow_gem: 3, glowcap: 5 }],
 } as const satisfies { readonly [I in ItemId]?: readonly Items[] };
 /** Its three backpacks. Tobias wants people to be able to skip to the best one right away, and each to be much harder to get than the one before. So flax from the brook behind its beach is in all of them, and above the first one the rarer drops of strong enemies (RARE_DROPS in drops.ts) are what takes long: a mane from the forest, an eye from the Hollow, a heart from the mountain.
- * By "npm run balance:farm", hunting only for these takes somebody alone about 4 hours for the second and 9 for the third, and each of four people about 1 and 2 hours. Most are manes, because the Barkguard, the one rare enemy that somebody alone can beat, gives one for sure every night (18 minutes): with it that is about 2 and 5 hours alone. The first takes one Bellstilt, whose first petal is sure. */
+ * The big camps give all three for sure, one or two each night and camp (camp-grounds/treasures.ts), so the second is four camps or so and the third nine. The first takes one Bellstilt, whose first petal is sure. */
 export const PACK_PRICES: Readonly<Record<Pack, Items>> = {
   flax_backpack: { brook_flax: 8, branch: 12, bell_petal: 1 },
-  amber_backpack: { brook_flax: 14, amber: 8, golden_mane: 2, whirl_eye: 1 },
-  golden_backpack: { brook_flax: 28, golden_wood: 6, golden_mane: 4, whirl_eye: 1, mountain_heart: 1 },
+  amber_backpack: { brook_flax: 14, amber: 8, golden_mane: 2, whirl_eye: 2 },
+  golden_backpack: { brook_flax: 28, golden_wood: 6, golden_mane: 3, whirl_eye: 3, mountain_heart: 3 },
 };
 /** Whether this backpack is larger than what someone has, so that they can still use it. */
 export const isLarger = (pack: Pack, bag: Readonly<Items>) => PACKS[pack] > backpacks(bag);
@@ -58,10 +62,13 @@ export function besideTrader(adventure: Adventure, player: Player): boolean {
   const [stands] = adventure.thingsOf('trader');
   return stands !== undefined && Math.hypot(stands.x - player.x, stands.z - player.z) <= NEAR && isTraderOpen(adventure, player);
 }
+/** Whether they are with whoever sells the Homeward Button and moves homes. */
+export const besideHomeSeller = (adventure: Adventure, player: Player) => (hasSpirit(adventure.land.map) ? besideSpirit : besideTrader)(adventure, player);
 /** `has`: how many of it they had when they asked, so that asking twice never pays twice. */
 function trade(adventure: Adventure, player: Player, ware: Ware, has: unknown) {
   const bag = adventure.bag(player), price = priceOf(ware, bag);
-  if (!price || !besideTrader(adventure, player) || (has ?? 0) !== (bag[ware] ?? 0)) return;
+  const beside = ware === 'homeward_button' ? besideHomeSeller(adventure, player) && (!hasSpirit(adventure.land.map) || hasBuiltHome(adventure, player)) : besideTrader(adventure, player);
+  if (!price || !beside || (has ?? 0) !== (bag[ware] ?? 0)) return;
   if (adventure.take(player, price)) adventure.give(player, { [ware]: 1 });
 }
 /** The new backpack takes the place of a smaller one. */
@@ -78,6 +85,12 @@ export function changeOld(adventure: Adventure, player: Player) {
 function teach(adventure: Adventure, player: Player, recipe: Lesson & RecipeId) {
   if (!besideTrader(adventure, player) || adventure.hasLearned(player, recipe)) return;
   if (adventure.take(player, LESSONS[recipe])) adventure.learnFor(player, recipe);
+}
+
+/** One treasure of the camps for two of another land, or for a lot of what people gather. way: which of those prices. Only where camps give them. */
+function swap(adventure: Adventure, player: Player, item: Treasure, way: unknown) {
+  const price = typeof way === 'number' ? swapsFor(item)[way] : undefined;
+  if (price && campsGive(adventure.land.map) && besideTrader(adventure, player) && adventure.take(player, price)) adventure.give(player, { [item]: 1 });
 }
 
 /** On trial (`HAS_STALL`): a patch, once. */
@@ -97,9 +110,10 @@ export const trader: Feature = {
     adventure.add('trader', at.x, at.z);
   },
   joined: changeOld,
-  ask(adventure, player, { trade: ware, has, learn, patch, backpack }) {
+  ask(adventure, player, { trade: ware, has, learn, patch, backpack, treasure, way }) {
     if (isDown(adventure, player)) return;
     if (isWare(ware)) trade(adventure, player, ware, has);
+    else if (isTreasure(treasure)) swap(adventure, player, treasure, way);
     else if (isPack(backpack)) pack(adventure, player, backpack);
     else if (isLesson(learn)) teach(adventure, player, learn);
     else if (isStallPatch(patch)) sew(adventure, player, patch);

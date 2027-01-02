@@ -3,7 +3,9 @@
 import type { Adventure, Note } from '../adventure';
 import { far } from '../numbers';
 import type { Player } from '../world';
-import { acted, buildOf } from './build';
+import { TOUCH } from '../patch-touch';
+import type { WearSlot } from '../items';
+import { acted, buildOf, USED } from './build';
 import { ARMORS, enemiesNear, HURTS, isDown, STRUCK } from './combat';
 import type { Feature } from './feature';
 import { grudgesOf } from './grudges';
@@ -14,9 +16,9 @@ export const TOUGH = { plates: { most: 3, rests: 300, lasts: 12_000, least: 0.6 
 /** What everyone sees of someone: how many plates, how many enemies the Burdock counts, and for how many milliseconds the Kerchief still flies. broke: a plate took part of a hit right now. */
 export interface ToughNews { by: number; plates: number; burrs: number; dares: number; broke?: true }
 
-interface Has { plates: number; /** What those from a friend take off. */ given: number; /** When the last one came. */ came: number; burrs: number; /** Until when the Kerchief gives armor. */ dares: number; /** The dash that `met` is about, and whom it went through. */ dash: number; met: Set<object>; told: string }
+interface Has { plates: number; /** What those from a friend take off. */ given: number; /** When the last one came. */ came: number; burrs: number; /** Until when the Kerchief gives armor. */ dares: number; /** Where patches help all they touch: until when for each piece of gear that it touches. */ after: Map<WearSlot, number>; /** The dash that `met` is about, and whom it went through. */ dash: number; met: Set<object>; told: string }
 const all = new WeakMap<Player, Has>();
-const of = (player: Player): Has => all.get(player) ?? all.set(player, { plates: 0, given: 0, came: -Infinity, burrs: 0, dares: 0, dash: -1, met: new Set(), told: '0 0 0' }).get(player)!;
+const of = (player: Player): Has => all.get(player) ?? all.set(player, { plates: 0, given: 0, came: -Infinity, burrs: 0, dares: 0, after: new Map(), dash: -1, met: new Set(), told: '0 0 0' }).get(player)!;
 /** Tells everyone, but only when something changed. */
 function tell(adventure: Adventure, player: Player, broke = false) {
   const has = of(player), text = `${has.plates} ${has.burrs} ${has.dares}`;
@@ -47,7 +49,15 @@ ARMORS.push((adventure, player) => {
   const has = all.get(player);
   if (!has) return 0;
   const build = buildOf(adventure, player);
+  if (TOUCH.on) return has.burrs * build.clings + [...has.after].reduce((sum, [slot, until]) => sum + (adventure.now < until ? build.slots[slot]?.dares ?? 0 : 0), 0);
   return has.burrs * build.clings + (adventure.now < has.dares ? build.slots.boots?.dares ?? 0 : 0);
+});
+
+/** The Red Kerchief where patches help all they touch: a dash, a Finisher or Shift, and nobody has to be hit. */
+USED.push((adventure, player, slot) => {
+  if (!TOUCH.on || !buildOf(adventure, player).slots[slot]?.dares || isDown(adventure, player)) return;
+  const has = of(player);
+  has.dares = adventure.now + TOUGH.dares.lasts; has.after.set(slot, has.dares); tell(adventure, player); acted(adventure, player, 'red_kerchief');
 });
 
 export const tough: Feature = {
@@ -61,7 +71,8 @@ export const tough: Feature = {
       const has = of(player);
       if (has.plates && (down || !(weapon?.plates || has.given) || adventure.now > has.came + TOUGH.plates.lasts)) has.plates = has.given = 0;
       has.burrs = build.clings && !down ? Math.min(TOUGH.burrs.most, enemiesNear(adventure, player, TOUGH.burrs.reach + 2).filter(who => !('aside' in who && who.aside) && far(who, player) - ('radius' in who ? who.radius : 0.3) <= TOUGH.burrs.reach).length) : 0;
-      if (down || !boots?.dares) has.dares = 0;
+      if (TOUCH.on) { if (down) { has.dares = 0; has.after.clear(); } }
+      else if (down || !boots?.dares) has.dares = 0;
       else if (player.dash) {
         if (has.dash !== player.dashes) { has.dash = player.dashes; has.met.clear(); }
         for (const who of enemiesNear(adventure, player, 1.5)) {

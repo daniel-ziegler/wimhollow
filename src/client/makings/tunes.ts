@@ -24,7 +24,7 @@ export const TUNES: Readonly<Record<string, Partial<Tune>>> = {
   'scene.spool': { take: 'thread' }, 'scene.stitch': { take: 'thread' }, 'scene.tighten': { take: 'thread' }, 'scene.threaded': { take: 'thread' }, 'scene.unwound': { take: 'thread' },
 };
 /** Sounds that the game didn't have before, and that only the sound lab plays until they are approved. Take a key out once it is. */
-export const NEW: ReadonlySet<string> = new Set([...['claw', 'smash', 'rush', 'gathers', 'throws', 'pours', 'bursts', 'great', 'quenched'].map(sound => `wartlock.${sound}`), ...SCENE_SOUNDS.filter(sound => !BORROWED[sound]).map(sound => `scene.${sound}`), 'slash.thistlurk.big', 'sends', 'comes', 'pops'].filter(key => !Object.hasOwn(TUNES, key)));
+export const NEW: ReadonlySet<string> = new Set([...['claw', 'smash', 'rush', 'gathers', 'throws', 'pours', 'bursts', 'great', 'quenched'].map(sound => `wartlock.${sound}`), ...SCENE_SOUNDS.filter(sound => !BORROWED[sound]).map(sound => `scene.${sound}`), 'slash.thistlurk.big', 'sends', 'comes', 'arrives', 'pops'].filter(key => !Object.hasOwn(TUNES, key)));
 /** What the sound lab is trying right now. Empty everywhere else. */
 export const trying = new Map<string, Tune>();
 export const shippedOf = (key: string): Tune => ({ ...PLAIN, ...(Object.hasOwn(TUNES, key) ? TUNES[key] : null) });

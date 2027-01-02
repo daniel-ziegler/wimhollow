@@ -16,13 +16,13 @@ import { ahead, wayTo, type Spot } from './marks';
 
 /** In seconds and tiles. */
 export const ROAMS = {
-  walks: 2.1, /** As light, and to stay with somebody who walks on while he looks at them. */ dashes: 25, keeps: 7,
+  walks: 2.1, /** As light, and to stay with somebody who walks on while he looks at them. */ dashes: 34, keeps: 7,
   /** From how near he notices somebody (a little beyond the screen, so that his round doesn't pass anybody by), how close he comes, and how long he tries. */
-  sees: 20, stops: 2.3, tries: 6,
+  sees: 20, stops: 2.3, /** How close he comes to look at them, and how fast he steps up and away again. */ peersFrom: 1.95, leans: 2.4, tries: 6,
   /** How much room he leaves people when he walks past them. */
   room: 1.9,
   /** One after the other: he sees somebody and draws his sword, dashes up, holds it over them, lowers it and looks closer, points or throws his arms wide, walks off, and crouches before he dashes away. */
-  spots: 0.55, looms: 0.6, peers: 1.15, points: 3.8, dares: 4.4, strides: 1.7, crouches: 0.3,
+  spots: 0.55, looms: 0.6, peers: 1.7, points: 3.8, dares: 4.4, strides: 1.7, crouches: 0.3,
   /** Everybody this near heard it, and for so many minutes he lets them be. */
   hears: 9, again: 6, againReady: 12,
   /** He stands and looks about at every third place. */
@@ -136,8 +136,8 @@ export class Roaming {
       case 'spots': this.look(this.who); if (now >= ROAMS.spots) this.begin('dashes'); return;
       case 'dashes': this.dash(people, now); return;
       case 'looms': this.keep(); if (now >= ROAMS.looms) this.begin('peers'); return;
-      case 'peers': this.keep(); if (now >= ROAMS.peers) { if (this.who && people.includes(this.who) && far(this.who, body) < ROAMS.sees) this.tells(this.who); else this.begin('walks'); } return;
-      case 'points': this.look(this.who); if (now >= ROAMS.points) this.turnsAway(false); return;
+      case 'peers': this.keep(ROAMS.peersFrom); if (now >= ROAMS.peers) { if (this.who && people.includes(this.who) && far(this.who, body) < ROAMS.sees) this.tells(this.who); else this.begin('walks'); } return;
+      case 'points': this.look(this.who); this.backs(); if (now >= ROAMS.points) this.turnsAway(false); return;
       case 'dares': if (now < 2.4) this.look(this.who); else body.facing = turned(body.facing, wayTo(body, this.home), 0.2); if (now >= ROAMS.dares) { this.turnsAway(true); this.begin('flies'); } return;
       case 'strides': { const at = { x: body.x, z: body.z }; this.go(this.off!, ROAMS.walks); if (now >= ROAMS.strides || (now > 0.5 && far(at, body) < 0.01)) this.begin('flies'); return; }
       case 'flies': this.fly(now); return;
@@ -171,10 +171,21 @@ export class Roaming {
     body.facing = wayTo(body, who); this.begin('looms');
   }
   /** Stays in front of somebody who walks on. */
-  private keep() {
-    const { who, body } = this;
+  private keep(near: number = ROAMS.stops) {
+    const { who, body } = this, gap = who ? far(who, body) : 0;
+    if (who && gap > near && gap <= ROAMS.stops + 0.7) this.shift(who, Math.min(gap - near, ROAMS.leans / steps(1)));
     if (who && far(who, body) > ROAMS.stops + 0.7 && far(who, body) < ROAMS.sees) this.go(this.before(who), ROAMS.keeps);
     this.look(who);
+  }
+  /** Away again from whoever he looked at so closely, so that there is room for his finger. */
+  private backs() {
+    const { who, body } = this, gap = who ? far(who, body) : ROAMS.stops;
+    if (who && gap < ROAMS.stops - 0.05) this.shift(who, Math.max(gap - ROAMS.stops, -ROAMS.leans * 1.6 / steps(1)));
+  }
+  /** Toward somebody, or away from them, and never into anything. */
+  private shift(who: Player, long: number) {
+    const { body } = this, to = ahead(body, wayTo(body, who), long);
+    if (this.adventure.land.isFree(to.x, to.z, 0.4)) { body.x = to.x; body.z = to.z; }
   }
   /** Where he dashes off to: his yard, or some part of his round that nobody can see, and rather not past whoever he spoke to. */
   private turnsAway(home: boolean) {

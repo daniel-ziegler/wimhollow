@@ -6,6 +6,7 @@ import type { GameIsle } from '../isles-land';
 import { far } from '../numbers';
 import { LANDMARK_RADIUS, type LandmarkLook } from '../things';
 import { hasWeaponMaps, puzzleOf, type MapId } from '../weapon-maps';
+import { onClimbPath } from './off-paths';
 import type { ImpKind } from './kinds';
 import type { TierId } from './kinds/ranks';
 
@@ -75,7 +76,7 @@ function furnish(adventure: Adventure, at: Spot, { stands }: Guard) {
     const r = LANDMARK_RADIUS[look];
     for (const [turn, out] of NUDGES) {
       const a = (i + turn) / all.length * Math.PI * 2, x = tidy(at.x + Math.sin(a) * (POST.ring + out)), z = tidy(at.z + Math.cos(a) * (POST.ring + out));
-      if (!land.isFree(x, z, r + 0.15) || (land.map.wild?.path(x, z) ?? 9) < r + 0.7) continue;
+      if (!land.isFree(x, z, r + 0.15) || (land.map.wild?.path(x, z) ?? 9) < r + 0.7 || onClimbPath(land, { x, z }, r)) continue;
       adventure.clearGround(x, z);
       adventure.add('landmark', x, z, { look, turn: i % 4 });
       return;

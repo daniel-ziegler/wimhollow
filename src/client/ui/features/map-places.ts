@@ -20,7 +20,7 @@ import { FENCINGS } from '../../fencing';
 import { cookIn, cookStageOf } from '../../cook';
 import { findsNear } from '../../finds-near';
 import { spiritIn, spiritStageOf } from '../../stump-spirit';
-import { SPIRIT_NAME } from '../../../rules/stump-spirit';
+import { hasSpirit, SPIRIT_NAME } from '../../../rules/stump-spirit';
 import { farmMarks, mantisWaits, trackedGoals } from '../../goals';
 import { isAway, nameOf, rareTreesOf, type RareWood } from '../../../rules/chopping';
 import type { Game } from '../../game';
@@ -85,8 +85,8 @@ const reviewed = (game: Game): MapPlace[] => {
   const ride = gear ? rideOf(map) : null;
   return [
     { ...map.spawn, icon: 'start', name: 'Start', line: 'Everyone begins here.' },
-    ...MARKED.flatMap(kind => [...land.ofKind(kind)]).flatMap((t): MapPlace[] => (t.kind === 'trader' ? [{ x: t.x, z: t.z, icon: 'trader', name: 'Ondalo', line: 'The trader at the end of the river.' }]
-      : t.kind === 'stump_spirit' && spiritStageOf(game) === 'done' ? [{ x: t.x, z: t.z, icon: 'stump', name: SPIRIT_NAME, line: 'It sells the Spirit Mount and weapon maps.' }]
+    ...MARKED.flatMap(kind => [...land.ofKind(kind)]).flatMap((t): MapPlace[] => (t.kind === 'trader' ? [{ x: t.x, z: t.z, icon: 'trader', name: 'Ondalo', line: hasSpirit(land.map) ? 'The trader at the end of the river. Sells the Spirit Mount.' : 'The trader at the end of the river.' }]
+      : t.kind === 'stump_spirit' && spiritStageOf(game) === 'done' ? [{ x: t.x, z: t.z, icon: 'stump', name: SPIRIT_NAME, line: 'It sells the Homeward Button and weapon maps.' }]
       : t.kind === 'mender' && menderOf(game).met ? [{ x: t.x, z: t.z, icon: 'yarn', name: MENDER_NAME, line: 'She mends, and she teaches patches.' }]
       : t.kind === 'moon_door' ? [{ x: t.x, z: t.z, icon: 'moon', name: 'Moon door', line: t.state.open ? 'It is open.' : 'It opens with a moon piece.' }]
       : t.kind === 'beach_gate' && isMiddle(t, map) ? [{ x: t.x, z: t.z, icon: 'gate', name: 'Driftwood gate', line: t.state.open ? 'It is open.' : 'It is barred on the side of the beach.' }] : [])),
@@ -140,7 +140,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   // Enemy camps with land of their own, and whoever calls people to one.
   ({ gear, land: { map: { camps } } }) => (gear && camps ? camps.map((site): MapPlace => {
     const { name, people } = CAMPS[site.id], by = RALLIES.of(site.id);
-    return { x: site.x, z: site.z, icon: CAMP_ICONS[site.id] ?? 'camp', name, camp: site.id, line: by ? `${by} calls everyone here.` : `For ${people.toLowerCase()}. With each friend, everyone gets more.`, ...(by && { wanted: true, unseen: true as const }) };
+    return { x: site.x, z: site.z, icon: CAMP_ICONS[site.id] ?? 'camp', name, camp: site.id, line: by ? `${by} calls everyone here.` : `For ${people.toLowerCase()}. With each friend, everyone gets more silk.`, ...(by && { wanted: true, unseen: true as const }) };
   }) : []),
   // The areas of the wide land.
   game => {

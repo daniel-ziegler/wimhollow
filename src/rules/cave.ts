@@ -4,6 +4,7 @@ import type { Adventure } from './adventure';
 import type { Items, RecipeId } from './items';
 import type { WorldMap } from './map';
 import type { Land } from './land';
+import { FIRST_ARMS } from './teaches';
 import type { ThingState } from './things';
 import type { Player } from './world';
 
@@ -21,7 +22,7 @@ export const CAVES: readonly Cave[] = [
   // In the open ground west of the Wartlock, on the way from there to the river.
   { board: 'more-2', place: 'garden4', x: 288, z: 278.5, after: 'wartlock', gives: { canoe: 1 }, learns: ['canoe'], river: { x: 157, z: 327 } },
   // The last puzzle of the first trail.
-  { board: 'glen', place: 'garden3', gives: { golden_acorn: 1 }, learns: ['workbench', 'builders_wand'] },
+  { board: 'glen', place: 'garden3', gives: { golden_acorn: 1 }, learns: ['workbench', ...FIRST_ARMS] },
 ];
 /** Whether the puzzles of this land lie in the ground. */
 export const risesOn = ({ divided, cave }: Pick<WorldMap, 'divided' | 'cave'>) => divided === true || cave === true;

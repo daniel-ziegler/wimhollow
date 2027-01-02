@@ -13,7 +13,7 @@ import { DREAM_TIME } from '../ink';
 import { hush, inFight, share } from '../../others';
 import { legible, YOU } from '../../legible';
 import { Ribbon } from '../../pack/vine';
-import { feelsNow, playsNow, SONG_LOOKS, whoFeels } from '../../songs';
+import { feelsNow, playsNow, songIn, SONG_LOOKS, whoFeels } from '../../songs';
 import { tuned } from '../../tune';
 import { onBlade } from '../people';
 import type { Pose } from '../../game';
@@ -188,12 +188,13 @@ function live(game: Game): Scene {
       else if (m.t === 'feels') { if (m.strong > SONG.chorus.lasts * 0.9) jumps(m.song, m.who, null, m.who, true); }
       else if (m.t === 'weighs') { if (m.strong > SONG.chorus.lasts * 0.9) jumps(m.song, null, m.foe, m.by, true); }
       else if (m.t === 'plays') {
-        const had = last.get(m.who), at = game.people.get(m.who)?.shown; last.set(m.who, m.song);
-        if ((had ?? 0) === m.song || (had === undefined && m.who !== game.you) || !at) return;
+        const song = songIn(game, m), had = last.get(m.who), at = game.people.get(m.who)?.shown; last.set(m.who, song);
+        if ((had ?? 0) === song || (had === undefined && m.who !== game.you) || !at) return;
         for (const s of signs) if (s.who === m.who) s.at = -Infinity;
-        const named = m.who === game.you || !legible.you, sprite = named ? spriteOf(names[m.song] ??= signMap(m.song), 40) : spriteOf(worksOf(m.song, false), 40); sprite.material.depthTest = false; signs.push({ sprite, at: now, who: m.who, named });
-        swirl(m.song, at.x, at.z, 1.7, 560, 0, m.who);
-        fight.note({ t: 'song', by: m.who, x: at.x, z: at.z, song: m.song, n: 0 });
+        const named = m.who === game.you || !legible.you, sprite = named ? spriteOf(names[song] ??= signMap(song), 40) : spriteOf(worksOf(song, false), 40); sprite.material.depthTest = false; signs.push({ sprite, at: now, who: m.who, named });
+        for (const w of swirls) if (w.by === m.who && !w.notes.length) w.at = -Infinity;
+        swirl(song, at.x, at.z, 1.7, 560, 0, m.who);
+        fight.note({ t: 'song', by: m.who, x: at.x, z: at.z, song, n: 0 });
       } else if (m.t === 'chorus') {
         swirl(m.song, m.x, m.z, m.far, 900, 12, m.by);
         fight.note({ t: 'chorus', by: m.by, x: m.x, z: m.z, song: m.song, n: 0 });

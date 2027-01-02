@@ -9,21 +9,21 @@ export interface Step { readonly patch: ItemId; /** What it does, in a few words
 /** From the first step to the last. */
 export const LADDERS: { readonly [R in Role]: readonly Step[] } = {
   supporter: [
-    { patch: 'healing_patch', says: 'Your Finisher sends a light that heals whoever is hurt most' },
-    { patch: 'honey_drop', says: 'Half of what you heal jumps on to another hurt friend' },
-    { patch: 'candle', says: 'Whoever you heal hits 25% harder' },
-    { patch: 'garden_gnome', says: 'Whoever you heal gets a plate that softens their next hit' },
+    { patch: 'healing_patch', says: 'Your Finisher (your weapon’s last, big hit) sends a light that heals whoever is hurt most' },
+    { patch: 'candle', says: 'Whoever you heal takes 10% less damage, once for each thing that heals them' },
+    { patch: 'garden_gnome', says: 'Your Finisher on a friend gives them a plate that softens one hit' },
+    { patch: 'honey_drop', says: 'A quarter of what it touches jumps on to the next one: heals and hits' },
   ],
   fighter: [
-    { patch: 'quick_feather', says: 'You attack 35% faster, but boots that touch it get slower' },
-    { patch: 'firecracker', says: 'Your Finisher sets off a burst around you' },
+    { patch: 'quick_feather', says: 'Your weapon in front of it gets faster, and more so for each thing that it weakens on its other sides' },
+    { patch: 'firecracker', says: 'Your Finisher (your weapon’s last, big hit) bursts around you' },
     { patch: 'mosquito', says: 'Your hits heal you' },
     { patch: 'lucky_penny', says: 'Some of your hits do double damage' },
   ],
   protector: [
-    { patch: 'turtle', says: 'Each Finisher gives you a plate that softens the next hit' },
+    { patch: 'turtle', says: 'Each Finisher (your weapon’s last, big hit) gives you a plate that softens the next hit you take' },
     { patch: 'cloth_heart', says: 'More health, and more again beside other hearts' },
-    { patch: 'red_kerchief', says: 'Dash through enemies: they go for you, and you take less damage' },
+    { patch: 'red_kerchief', says: 'After your dash, Finisher or Shift you take less damage: whichever it touches' },
     { patch: 'hedgehog', says: 'Each hit you take bursts around you' },
   ],
 };

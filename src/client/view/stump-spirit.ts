@@ -71,8 +71,8 @@ export class StumpSpirit {
     // It ducks, flies up with its arms, and lands with a bump and one more hop.
     const leaps = mood === 'startles' ? JUMP.high * arcOf(ms, JUMP.from, JUMP.lands) + JUMP.again * arcOf(ms, JUMP.lands, JUMP.ends) : 0, flung = mood === 'startles' ? arcOf(ms, JUMP.from, JUMP.lands + 120) ** 0.6 : 0;
     if (mood === 'startles' && (ms < 60 || (ms > JUMP.lands && ms < JUMP.lands + 40))) this.hop.v = -2.4;
-    const nod = this.nod.go(sleeps ? 0.3 + 0.045 * breath : mood === 'startles' ? -0.16 : mood === 'looks' ? 0.2 : mood === 'calls' ? -0.1 : grumbles ? 0.1 : 0.03 + 0.1 * near * (1 - sips) - (0.1 + 0.3 * drunk) * sips + 0.05 * gulp, dt);
-    const turn = this.turn.go(mood === 'angry' ? 0.2 * sin(ms / 170) * clamp(1.6 - ms / 1500) : mood === 'calls' ? 0.38 : 0, dt), side = this.side.go(sleeps ? 0.16 : mood === 'looks' ? 0.13 : 0, dt), hop = this.hop.go(0, dt);
+    const nod = this.nod.go(sleeps ? 0.3 + 0.045 * breath : mood === 'startles' ? -0.16 : mood === 'looks' ? 0.2 : grumbles ? 0.1 : 0.03 + 0.1 * near * (1 - sips) - (0.1 + 0.3 * drunk) * sips + 0.05 * gulp, dt);
+    const turn = this.turn.go(mood === 'angry' ? 0.2 * sin(ms / 170) * clamp(1.6 - ms / 1500) : 0, dt), side = this.side.go(sleeps ? 0.16 : mood === 'looks' ? 0.13 : 0, dt), hop = this.hop.go(0, dt);
     const lifted = this.arms.go(t > 200 && t < DRINK.down + 80 ? 1 : 0, dt), up = max(0, hop) * 0.95 + leaps, tall = 1 + 0.016 * breath * (sleeps ? 1.5 : 1) - min(0, hop) * -0.25;
     body.scale.set(1 / Math.sqrt(tall), tall, 1 / Math.sqrt(tall)); body.position.y = high.body + up;
     head.position.y = high.head + up + (tall - 1) * 0.5; head.rotation.set(nod, turn, side + shock * 0.05 * sin(ms / 28), 'YXZ');

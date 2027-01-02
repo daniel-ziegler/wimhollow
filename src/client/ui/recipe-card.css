@@ -6,6 +6,8 @@
 #unlocked .dim { position: absolute; inset: 0; background: #12303a; opacity: 0; }
 /* The bar makes room for the words under the card. The bag stays, because the card flies there. */
 #hud:has(#unlocked:not([hidden])) :is(#hotbar, #worn, #menus) { opacity: 0; }
+/* The mouse often rests on the bar as the card comes, and what it says about a slot there would cover what the recipe needs. */
+#hud:has(#unlocked:not([hidden])) #tip { visibility: hidden; }
 #hud #unlocked .card { position: absolute; left: 50%; top: 50%; width: calc(410 * var(--c)); height: calc(560 * var(--c)); margin: calc(-292 * var(--c)) 0 0 calc(-205 * var(--c)); padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink); font: inherit; }
 #unlocked .card:focus-visible { outline: none; }
 #unlocked .card:focus-visible .sheet { outline: 4px solid #fff3c0; }
@@ -39,6 +41,9 @@
 /* Its name stands below anyway. */
 #unlocked .many .no-picture { box-sizing: border-box; border: calc(4 * var(--c)) dashed #d3b77d; border-radius: 50%; font-size: 0; }
 #unlocked .many strong { margin: calc(5 * var(--c)) 0 0; font-size: calc(23 * var(--c)); line-height: 1.05; text-align: center; white-space: normal; }
+/* One that is left over stands in the middle. */
+#unlocked .many:not(.lots) .in > span:last-child:nth-child(odd) { grid-column: 1 / -1; }
+#unlocked .many small { margin-top: calc(3 * var(--c)); font: 800 max(12px, calc(17 * var(--c)))/1.15 Nunito, sans-serif; text-align: center; text-wrap: balance; color: #7a4d2a; }
 #unlocked .lots .in { grid-template-columns: repeat(3, 1fr); gap: calc(8 * var(--c)) calc(6 * var(--c)); }
 #unlocked .lots .in :is(img, .no-picture) { width: calc(68 * var(--c)); height: calc(68 * var(--c)); }
 #unlocked .lots strong { font-size: calc(18 * var(--c)); }

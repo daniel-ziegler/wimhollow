@@ -31,7 +31,7 @@ import { hastenRequests } from './requests';
 import { levelOf, readyAt } from './levels';
 import { lay } from './patchwork';
 import { NEW_BOARD, type Board } from '../patchwork';
-import { FROM_MANTIS } from '../teaches';
+import { FIRST_ARMS } from '../teaches';
 
 /** What people use, and where it stands: so many tiles to the right of the middle, and so many up the screen. */
 const STATIONS: readonly (readonly [kind: ThingKind, right: number, up: number, state?: { step: number }])[] = [['workbench', 0, 3.2], ['storage_chest', 2.4, 3], ['cooking_fire', -4, 2.2, { step: 4 }], ['trader', -6.2, 0.4]];
@@ -52,7 +52,7 @@ const SEWN: Record<'first' | 'later', Pick<Board, 'spaces' | 'pieces'>> = {
   later: { spaces: [...NEW_BOARD.spaces, [3, 3], [4, 3], [1, 2]], pieces: [{ item: 'ladybird', x: 3, y: 2, turn: 0 }, { item: 'wind_patch', x: 4, y: 2, turn: 0 }, { item: 'fire_patch', x: 3, y: 3, turn: 2 }, { item: 'cloth_heart', x: 4, y: 3, turn: 0 }] },
 };
 /** What the first level teaches in the game. */
-const FIRST_LEVEL: readonly RecipeId[] = FROM_MANTIS.recipes;
+const FIRST_LEVEL: readonly RecipeId[] = FIRST_ARMS.slice(1);
 let shrines = 0;
 /** The moment before a level-up, again and again. */
 function putShrine(adventure: Adventure, player: Player, level: number) {

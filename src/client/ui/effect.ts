@@ -1,10 +1,10 @@
 // The one writer of everything that a tooltip says about the rules. An effect is data: when it happens, what it does, to whom, how much, for how long. This file turns it into a line,
 // always with the same words in the same order. Nobody writes a sentence for an item: effects.ts derives the data from the rules, and tests/effects.test.ts fails if a text gets in.
 // docs/guide/texts.md says how to add something. Every word that a tooltip can use is in one of the lists here.
-import { SONGS } from '../../rules/songs';
 import { ELEMENTALS } from '../../rules/elementals';
 import type { Target } from '../../rules/clicks';
 import { ELEMENTS, type Element, type Kind, type Tag } from '../../rules/patchwork';
+import { lessBy } from '../../rules/features/shield';
 import { BORROW } from '../../rules/features/buckle';
 import type { Rarity } from '../../rules/chopping';
 import { hands } from '../hands';
@@ -17,7 +17,7 @@ import { ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 export type When = keyof typeof WHENS | { readonly nth: number; readonly of?: 'trigger' } | { readonly healed: number } | { readonly stacks: number } /** Which hits of a combo, from 1. */ | { readonly hits: readonly number[]; /** The last of them is the Finisher. */ readonly last?: true } /** The button was held for so many milliseconds. */ | { readonly held: number } /** No friend is within so many tiles. */ | { readonly alone: number; /** For so many milliseconds. */ readonly ms: number };
 export const WHENS = {
   hit: 'On Hit', finisher: 'Finisher', trigger: 'On Trigger', dash: 'On Dash', shift: 'On Shift', /** Phones have a round button for it. */ get right() { return hands.touch ? 'Weapon Ability' : 'Right Click'; }, kill: 'On Kill', hurt: 'When Hurt', heal: 'On Heal', fight: 'In Combat', calm: 'Out of Combat', strike_next: 'Next Strike', rush: 'On Kill during Rush', surge: 'On Surge', flit: 'On Flit', burning_kill: 'On Kill of a Burning enemy', dash_hit: 'Dash through an enemy', dash_end: 'End of the dash', use: 'On Use', harvest: 'On Harvest',
-  no_red: 'Without gear', over: 'Turned over', tap: 'Tapped', was_hit: 'When hit', nobody: 'No friend aimed at', stopped: 'When it stops a hit', sung: 'After Shift', song_run: 'Running Song', song_dance: 'Dancing Song', song_guard: 'Guarding Song', perfect: 'Perfect blow', combo: 'During a Combo', shift_hit: 'On Hit during Rush', passes: 'When an arrow passes a friend', low: 'Below half health', night: 'At night', again: 'Pressed again', marked: 'Next hit on a marked enemy',
+  no_red: 'Without gear', over: 'Turned over', tap: 'Tapped', was_hit: 'When hit', nobody: 'No friend aimed at', stopped: 'When it stops a hit', sung: 'After Shift', song_run: 'Running Song', song_dance: 'Dancing Song', song_guard: 'Guarding Song', song_heal: 'Healing Song', plays_heal: 'While you play the Healing Song', perfect: 'Perfect blow', combo: 'During a Combo', shift_hit: 'On Hit during Rush', passes: 'When an arrow passes a friend', low: 'Below half health', night: 'At night', again: 'Pressed again', marked: 'Next hit on a marked enemy',
 } as const;
 /** Which piece a patch does something to: what its yellow arrows point at, or what lies at its red or green arrow. No line says so in words, because the arrow in front of it has that color. */
 export type At = 'front' | 'either' | 'back' | 'starts';
@@ -27,7 +27,7 @@ const WHATS: Record<What, string> = { gear: 'Gear', special: 'Ability', patch: '
 
 /** Who gets it. */
 export type Who = keyof typeof WHOS | { readonly more: number };
-export const WHOS = { them: 'them', enemy: 'the enemy', hit: 'every enemy hit', all: 'all enemies', others: 'all other enemies', missed: 'all enemies the hit missed', line: 'all enemies in a line', way: 'all enemies in its way', cone: 'all enemies in a cone ahead', first: 'the first enemy in its way', random: '1 random enemy', nearest: 'the nearest enemy', you: 'you', friend: 'the friend you aim at', passed: 'that friend', crossed: 'every hurt friend in its way', friends: 'friends', same: 'the same person', group: 'you and friends', everyone: 'you, friends and enemies', weakest: 'the friend with the least health', both: 'you and the friend with the least health', needy: 'whoever has the least health, you or a friend,', tied: 'all other enemies with Shadow, split between them,' } as const;
+export const WHOS = { them: 'them', enemy: 'the enemy', hit: 'every enemy hit', all: 'all enemies', others: 'all other enemies', missed: 'all enemies the hit missed', line: 'all enemies in a line', way: 'all enemies in its way', cone: 'all enemies in a cone ahead', first: 'the first enemy in its way', random: '1 random enemy', nearest: 'the nearest enemy', you: 'you', friend: 'the friend you aim at', passed: 'that friend', crossed: 'every hurt friend in its way', friends: 'friends', beside: 'friends it flies past', same: 'the same person', group: 'you and friends', everyone: 'you, friends and enemies', weakest: 'the friend with the least health', both: 'you and the friend with the least health', needy: 'whoever has the least health, you or a friend,', tied: 'all other enemies with Shadow, split between them,' } as const;
 
 /** Whom a click of a weapon is for, see rules/clicks.ts. The only words for that. */
 export const TARGETS: Record<Target, string> = { enemies: 'Enemies', friends: 'Friends', both: 'Both' };
@@ -35,7 +35,7 @@ export const TARGETS: Record<Target, string> = { enemies: 'Enemies', friends: 'F
 /** Numbers that something adds to. */
 export type Stat = keyof typeof STATS;
 export const STATS = {
-  both: 'damage and healing', damage: 'damage', healing: 'healing', mended: 'healing you get', regen: 'health regeneration', efficacy: 'Efficacy', speed: 'Speed', attack: 'attack speed', range: 'range', grudge: 'Grudge', steal: 'Life Steal', crit: 'Critical Hit chance', health: 'health', armor: 'Armor', taken: 'damage taken', hits: 'damage taken from hits', cooldown: 'cooldown', charge: 'dash charge', cooldowns: 'cooldown for boots, pendant and right click',
+  both: 'damage and healing', damage: 'damage', healing: 'healing', mended: 'healing you get', regen: 'health regeneration', efficacy: 'Efficacy', speed: 'Speed', attack: 'attack speed', range: 'range', grudge: 'Grudge', steal: 'Life Steal', crit: 'Critical Hit chance', health: 'health', armor: 'Toughness', taken: 'damage taken', hits: 'damage taken from hits', cooldown: 'cooldown', charge: 'dash charge', cooldowns: 'cooldown for boots, pendant and right click',
   chase: 'chase distance', knocked: 'knockback taken', dazed: 'time stopped by a hit', rest: 'time between attacks', scale: 'size', burst: 'size of its explosion', xp: 'XP',
   window: 'time for it', growth: 'growth speed', starlit: 'chance of a Starlit Fruit', giant: `chance that a harvest counts ×${TRINKETS.giant_melon.more}`, stays: 'chance that the plant stays', seed: 'chance of an extra seed', crops: 'yield per plant', imbued: 'strength of its elements',
   energy: 'Energy', holds: 'maximum Energy', flow: 'Energy per second', size: 'weapon size', walk: 'movement speed', dash: 'dash cooldown', right: 'right click cooldown', shift: 'Shift cooldown', press: 'cooldown of its dash, right click or Shift',
@@ -62,7 +62,7 @@ const USES = {
   dish: (n: string, what: string) => `cook it with ${n} ${what}`,
   cooks: (n: string) => `place it, then cook ${n} crops into a dish`, breaks: (_: string, what: string, less?: string) => `breaks ${allOf(what, less)}`, cuts: (_: string, what: string, less?: string) => `cuts ${allOf(what, less)}`, breaks_in: (n: string, what: string) => `breaks ${what} in about ${n} seconds`, cuts_in: (n: string, what: string) => `cuts ${what} in about ${n} seconds`, grows: () => `grows in a planter or garden plot`, nothing: () => 'no effect', arrows: () => 'needed to shoot a bow', all_tags: () => 'counts as every Tag',
 } satisfies Record<string, (n: string, what: string) => string>;
-const SOURCES = { forest: 'forest', hollow: 'Mushroom Hollow', mountain: 'mountain', water: 'water’s edge in the forest', brook: 'Boulder Brook (behind Ondalo’s beach)', planters: 'what you grow in planters', trader: 'Ondalo', stump: 'Burlwick', cook: 'the mushroom cook', foes: 'Grunts (now and then)', veterans: 'Veterans', elites: 'Elites and stronger', bosses: 'later bosses', champions: 'camps led by a Champion', chests: 'chests of the hardest camps', bench: 'workbench', silks: 'other silk (in your bag)' } as const;
+const SOURCES = { forest: 'forest', hollow: 'Mushroom Hollow', mountain: 'mountain', water: 'water’s edge in the forest', brook: 'Boulder Brook (behind Ondalo’s beach)', planters: 'what you grow in planters', trader: 'Ondalo', stump: 'Burlwick', cook: 'the mushroom cook', foes: 'Grunts (now and then)', veterans: 'Veterans', elites: 'Elites and stronger', bosses: 'later bosses', champions: 'camps led by a Champion', chests: 'chests of the hardest camps', valleycamps: 'big enemy camps in the valley', hollowcamps: 'big enemy camps in the Mushroom Hollow', mountaincamps: 'big enemy camps on the mountain', swaps: 'Ondalo, who swaps treasures', bench: 'workbench', silks: 'other silk (Crafting tab)' } as const;
 
 /** One thing that happens. */
 export type Does =
@@ -89,7 +89,7 @@ export type Does =
   /** A patch throws or casts something, called like the patch, and does is what that does. */ | { readonly k: 'spell'; readonly item: ItemId; readonly many?: number; readonly does: Does } | /** What it does besides, to so many more enemies, or to everyone else so near. state: every enemy hit gets one of these. */ { readonly k: 'splash'; readonly much: number; readonly within: number; readonly more?: number; readonly state?: Element; readonly many?: number }
   /** Whom a hit reaches, see SHAPES. */ | { readonly k: 'area'; readonly shape: Shape; readonly far?: number }
   /** Several blows, one after another. */ | { readonly k: 'blows'; readonly each: readonly number[]; readonly heals?: true }
-  | { readonly k: 'arrows'; readonly many: number } | { readonly k: 'fewer'; readonly part: number } | /** An arrow gets stronger with each enemy that it goes through. */ { readonly k: 'harder'; readonly by: number; readonly most: number } | /** What stands so near its way ends up on it. */ { readonly k: 'lines_up'; readonly far: number } | { readonly k: 'back'; readonly part: number } | { readonly k: 'away' } | { readonly k: 'fetches' } | /** On a hook. */ { readonly k: 'hooks' } | /** A note that goes from one to the next. */ { readonly k: 'hops'; readonly many: number } | /** On to the next of three. */ { readonly k: 'songs' } | /** The song that is played does this much, in place of its usual. */ { readonly k: 'louder'; readonly part: number } | { readonly k: 'notices'; readonly far: number } | { readonly k: 'slips' } | { readonly k: 'strikes'; readonly sooner: number } | { readonly k: 'behind'; readonly by: number } | { readonly k: 'tip'; readonly from: number; readonly by: number }
+  | { readonly k: 'arrows'; readonly many: number } | { readonly k: 'fewer'; readonly part: number } | /** An arrow gets stronger with each enemy that it goes through. */ { readonly k: 'harder'; readonly by: number; readonly most: number } | /** What stands so near its way ends up on it. */ { readonly k: 'lines_up'; readonly far: number } | { readonly k: 'back'; readonly part: number } | { readonly k: 'away' } | { readonly k: 'fetches' } | /** On a hook. */ { readonly k: 'hooks' } | /** A note that goes from one to the next. */ { readonly k: 'hops'; readonly many: number } | /** On to the next of three. */ { readonly k: 'songs' } | /** The song that is played does this much, in place of its usual. */ { readonly k: 'louder' } | { readonly k: 'notices'; readonly far: number } | { readonly k: 'slips' } | { readonly k: 'strikes'; readonly sooner: number } | { readonly k: 'behind'; readonly by: number } | { readonly k: 'tip'; readonly from: number; readonly by: number }
   | { readonly k: 'knife'; readonly much: number } | { readonly k: 'sticks'; readonly by: number } | { readonly k: 'returns'; readonly ms: number } | { readonly k: 'spins' } | { readonly k: 'jumps'; readonly many: number } | { readonly k: 'rays'; readonly many: number; readonly part: number } | { readonly k: 'seeks' | 'draws' | 'carries' }
   /** What an item is for, see USES. */ | { readonly k: 'use'; readonly use: keyof typeof USES; readonly many?: number; /** In place of many: a part. */ readonly percent?: number; readonly item?: ItemId; readonly names?: readonly string[] }
   /** Where to get it. */ | { readonly k: 'source'; readonly from: keyof typeof SOURCES | { readonly name: string }; readonly rarity?: Rarity; readonly needs?: ItemId } | { readonly k: 'leap' }
@@ -114,7 +114,7 @@ export interface Effect {
   /** Each stack does this. How many there can be, and how long they stay. */ readonly stacks?: { readonly most: number; readonly ms: number };
   /** Hits on an enemy with stacks of this. */ readonly state?: Element;
   /** It happens at most once in this time. */ readonly rests?: number;
-  /** Until the piece was used once. */ readonly next?: 'use' | 'combo' | 'hit' | /** Whatever the gear is. */ 'either';
+  /** Until the piece was used once. */ readonly next?: 'use' | 'hit' | /** So many hits of a weapon. */ number | /** Whatever the gear is. */ 'either';
   readonly if?: If;
   /** Once for each swing, however many it hits. */ readonly once?: true;
   /** Several of the same come to this part at most, such as Bluebells or waterings. */ readonly capped?: number;
@@ -130,6 +130,8 @@ const tiles = (far: number) => `${n(far)} ${far === 1 ? 'tile' : 'tiles'}`;
 const pct = (part: number) => n(`${Math.round(part * 1000) / 10 % 1 && part < 0.1 ? Math.round(part * 1000) / 10 : Math.round(part * 100)}%`);
 export const time = (ms: number) => n(ms >= 120_000 ? `${round(ms / 60_000)} min` : `${round(ms / 1000)} s`);
 const signed = (by: number, flat = false) => n(`${by < 0 ? '−' : '+'}${flat ? round(Math.abs(by)) : `${Math.round(Math.abs(by) * 100)}%`}`);
+/** What armor means to whoever has it. Players never read the word armor or its number, only this: the part that it takes off each hit. */
+export const lessOf = (armor: number) => `${Math.round(lessBy(armor) * 100)}%`;
 const oneOf = (names: readonly string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)!}` : names[0] ?? '');
 /** What lies at an arrow. */
 const whatOf = ({ what = 'gear', items }: Pick<Effect, 'what' | 'items'>): string => (items ? oneOf(items.map(item => ITEMS[item].name)) : typeof what === 'string' ? WHATS[what] : oneOf(what.map((w, i) => (i ? WHATS[w].toLowerCase() : WHATS[w]))));
@@ -149,7 +151,7 @@ function allOf(what: string, less?: string) { return [what, less && `everything 
 function deed(does: Does, who: string, per = '', many = false, told = false): string {
   const to = who && ` to ${who}`;
   switch (does.k) {
-    case 'stat': return `${signed(does.by, does.flat)} ${STATS[does.stat]}${does.stat === 'charge' && does.by > 1 ? 's' : ''}${per}${who && ` for ${who}`}`;
+    case 'stat': if (does.stat === 'armor') return `${who || 'you'} take${who ? 's' : ''} ${n(lessOf(does.by))} less damage from hits${per}`; return `${signed(does.by, does.flat)} ${STATS[does.stat]}${does.stat === 'charge' && does.by > 1 ? 's' : ''}${per}${who && ` for ${who}`}`;
     case 'damage': return told ? `hits ${who}` : `deals ${amountOf(does)}${per}${to}`;
     case 'reaches': return `${does.moves ? 'moves you ahead and ' : ''}hits ${who}`;
     case 'level': return [does.far !== undefined && `${tiles(round(does.far))} ahead`, `${does.each.length > 1 ? `${n(does.each.length)} hits for ` : ''}${does.each.map(much => n(round(much))).join('\u00a0· ')} damage`, does.within !== undefined && `${tiles(round(does.within))} far`].filter(Boolean).join(', ');
@@ -239,7 +241,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'spins': return 'spins while you can walk';
     case 'hops': return `bounces on from enemy to friend and back, up to ${n(does.many)} more times`;
     case 'songs': return 'plays the next song';
-    case 'louder': return `${pct(does.part)} in place of ${pct(SONGS[0]!.much)} from your song for ${who}`;
+    case 'louder': return `makes your song more than twice as strong for ${who}`;
     case 'jumps': return `jumps to up to ${n(does.many)} more enemies`;
     case 'rays': return `shoots up to ${n(does.many)} rays at ${who}, together ${pct(does.part)} of the hit’s damage`;
     case 'draws': return `pulls ${who} into its middle`;
@@ -268,7 +270,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'firm': return 'nothing pushes you';
     case 'sure': return 'honey doesn’t slow you';
     case 'plate': return `gives you a plate that takes ${pct(does.part)} off one hit, up to ${n(does.most)} plates`;
-    case 'crowd': return `${signed(does.armor, true)} ${STATS.armor} per enemy within ${tiles(does.within)}, up to ${n(does.most)} enemies`;
+    case 'crowd': return `you take ${n(lessOf(does.armor * does.most))} less damage from hits with ${n(does.most)} enemies within ${tiles(does.within)}, and a part of it with fewer`;
     case 'negates': return `negates the next hit on ${who}`;
   }
 }
@@ -302,7 +304,7 @@ export function textOf(e: Effect): string {
   const { when, at, gear, place, does, to, within, per, where, times, every, lasts, waits, next, if: cond, once, capped, rests, over, state, stacks } = e;
   const who = to === undefined ? '' : `${typeof to === 'object' ? `${n(to.more)} more enemies` : WHOS[to]}${within === undefined || to === 'you' ? '' : ` within ${tiles(round(within))}`}`;
   // A piece of the patchwork that something sets off: "the gear gets +60% damage and healing". What says for each kind of gear what it gets needs no more.
-  const there = gear ? `the ${ITEMS[gear].name}` : e.special && at === 'front' && !(does.k === 'by' && does.of.some(([, d]) => d.k === 'gain')) ? 'the gear it points at' : when && at && does.k !== 'by' && !isOnly(e) ? 'the gear' : '', use = next === 'combo' ? 'Combo' : next === 'either' ? `Combo (${WHATS.weapon.toLowerCase()}) or use` : next, later = next && does.k === 'stat', piece = later || (there && does.k === 'by') ? there && `${there} gets ` : next ? `next ${use}${there && ` of ${there}`} ` : there && `${there}: `;
+  const there = gear ? `the ${ITEMS[gear].name}` : e.special && at === 'front' && !(does.k === 'by' && does.of.some(([, d]) => d.k === 'gain')) ? 'the gear it points at' : when && at && does.k !== 'by' && !isOnly(e) ? 'the gear' : '', use = typeof next === 'number' ? (next === 1 ? 'hit' : `${n(next)} hits`) : next === 'either' ? `few hits (${WHATS.weapon.toLowerCase()}) or use` : next, later = next && does.k === 'stat', piece = later || (there && does.k === 'by') ? there && `${there} gets ` : next ? `next ${use}${there && ` of ${there}`} ` : there && `${there}: `;
   const each = `${per ? ` ${perOf(per)}` : ''}${state && per === 'stack' ? ` of ${ELEMENTALS[state].stack}` : ''}${where ? ` ${placeOf(where)}` : ''}`, said = deed(does, who, each, !!place, e.told), left = said.includes(each) ? '' : each;
   return [piece, every && `every ${time(every)}, `, said, times && `, ${n(times)} times`, left, later && ` for ${there ? 'its' : 'the'} next ${use}`, lasts && ` for ${time(lasts)}`, waits && ` within ${time(waits)}`, stacks && (when ? `, up to ${n(stacks.most)} stacks for ${time(stacks.ms)}` : ` for ${time(stacks.ms)}, up to ${n(stacks.most)} stacks`), over && ` over ${time(over)}`,
     cond && ` ${does.k === 'stat' && typeof cond === 'object' && 'below' in cond ? `against enemies ${ifOf(cond)}` : ifOf(cond)}`, once && ', once per swing', capped && ` (capped at ${pct(capped)})`, rests && `, at most every ${time(rests)}`,

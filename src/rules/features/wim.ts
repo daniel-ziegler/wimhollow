@@ -3,9 +3,11 @@
 import { lookInside } from '../cave';
 import { byHand, sewnAnywhere } from './crafting';
 import type { Adventure, Note } from '../adventure';
-import { holds, itemInfo, listItems, RECIPES, type ItemId, type RecipeId } from '../items';
+import { holds, itemInfo, listItems, RECIPES, wearOf, type ItemId, type RecipeId } from '../items';
 import { isPatch } from '../patchwork';
-import { FIRST_PATCH } from '../teaches';
+import { ROLES } from '../first-role';
+import { FIRST_ARMS } from '../teaches';
+import { roleNow } from './first-role';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { filled, isWimLine, wimLine, type Fills, type WimLineId } from '../wim-lines';
@@ -48,10 +50,11 @@ function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
 }
 
 /** What a step of the longer first trail makes. */
-const MAKES: { readonly [S in GuideStep]?: RecipeId } = { axe: 'axe_stone', pick: 'pick_stone', planter: 'planter', wand: 'builders_wand', chest: 'storage_chest', sword: 'thorn_sword', boots: 'leather_boots' };
+const MAKES: { readonly [S in GuideStep]?: RecipeId } = { axe: 'axe_stone', pick: 'pick_stone', planter: 'planter', sword: 'thorn_sword', boots: 'leather_boots' };
 export const madeAt = (step: GuideStep): RecipeId | null => MAKES[step] ?? null;
 function nextOnIntro(adventure: Adventure, player: Player, step: GuideStep): WimSays | null {
-  const recipe = madeAt(step);
+  // Any of the first weapons will do, so it names the sword only while there isn't enough for one.
+  const recipe = step === 'sword' ? FIRST_ARMS.find(arm => holds(adventure.bag(player), RECIPES[arm].needs)) ?? 'thorn_sword' : madeAt(step);
   if (recipe) return make(adventure, player, recipe);
   // Its own lines are about the puzzle, and that one is solved.
   const cave = adventure.thingsOf('garden').map(g => String(g.state.board)).find(id => hasSolved(adventure, player, id) && !hasOpened(adventure, player, id));
@@ -79,14 +82,15 @@ function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): Wim
 function nextWithGear(adventure: Adventure, player: Player): WimSays {
   const step = ownStep(adventure, player), trail = step && nextOnTrail(adventure, player, step);
   if (trail) return trail;
-  const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon'), row = GARDENS.filter(g => !isMissing(adventure.land.map, g.id)).map(g => hasSolved(adventure, player, g.id));
+  const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => wearOf(item) === 'weapon'), row = GARDENS.filter(g => !isMissing(adventure.land.map, g.id)).map(g => hasSolved(adventure, player, g.id));
   if (!row[0]) return says('puzzle1');
   if (!armed && !adventure.thingsOf('workbench').length) return bag.workbench ? says('putBench') : make(adventure, player, 'workbench');
   if (!armed) return make(adventure, player, 'thorn_sword');
   if (bag.golden_thimble && !bag.needle) return says('thimble');
   if (bag.needle && !hasSewn(adventure, player)) {
     if (listItems(bag).some(([item]) => isPatch(item))) return says('needle');
-    if (adventure.hasLearned(player, FIRST_PATCH)) return make(adventure, player, FIRST_PATCH);
+    const first = [ROLES[roleNow(adventure, player)].first, 'ladybird' as const].find(id => adventure.hasLearned(player, id));
+    if (first) return make(adventure, player, first);
   }
   if (hasWon(adventure, player)) {
     const rest = [...adventure.thingsOf('garden'), ...adventure.thingsOf('cairns')].some(t => puzzleFor(adventure, player, t).solved !== true);
@@ -106,7 +110,7 @@ export function nextStep(adventure: Adventure, player: Player): WimSays {
     // Shrines can be far away, so what comes next is said along with it.
     return canLevelUp(adventure, player) && (ownStep(adventure, player) ?? 'done') === 'done' ? before(['shrine', adventure.thingsOf('shrine').some(s => !hasUsed(adventure, player, s) && hasSeen(player, s)) ? 'shrine.map' : 'shrine.look'], next) : next;
   }
-  const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon');
+  const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => wearOf(item) === 'weapon');
   if (hasWon(adventure, player)) return says('small.done');
   if (!adventure.knows('builders_wand')) {
     const gardens = adventure.thingsOf('garden'), solved = gardens.filter(g => g.state.solved === true).length;

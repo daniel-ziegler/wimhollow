@@ -3,8 +3,8 @@
 import { THREAD, THREAD_ITEMS, threadLevel, type HigherThread } from '../../rules/golden-thread';
 import { manages, secondsFor, TIERS, type Tier } from '../../rules/hardness';
 import { HOOK_IN } from '../../rules/features/halberd';
-import { SONG, SONGS } from '../../rules/songs';
-import { CRACKS, DASHES as TO_GHOST, GHOST, MARK, PASSES } from '../../rules/features/nightglass-shield';
+import { HEALS_MORE, SONG, SONGS } from '../../rules/songs';
+import { ARRIVES, CRACKS, DASHES as TO_GHOST, GHOST, MARK, PASSES } from '../../rules/features/nightglass-shield';
 import { COPIES, FIGURE, SWITCHES } from '../../rules/features/daggers';
 import { AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, type AxeId } from '../../rules/chopping';
 import { rightOf } from '../../rules/clicks';
@@ -26,6 +26,8 @@ import type { SlotBuild } from '../../rules/features/build';
 import { isWeapon, moveIn, WEAPONS, type Weapon, type WeaponName } from '../../rules/features/combat';
 import { BEE } from '../../rules/features/bee';
 import { SOFTENS, WHIRLS } from '../../rules/features/larder';
+import { isTreasure, type Treasure } from '../../rules/features/camp-grounds/treasures';
+import { RARE_KINDS } from '../../rules/features/rares';
 import { DROPS, INGREDIENTS_OF, RARE_DROPS, TROPHIES } from '../../rules/features/drops';
 import { LIFE, LIGHTNING, THROW as CAST } from '../../rules/features/elements';
 import { GLOW } from '../../rules/features/glow';
@@ -42,7 +44,7 @@ import { LUNGE, RUSH, stabsOf } from '../../rules/features/spear';
 import { STORM } from '../../rules/features/storm-staff';
 import { HEART_KINDS } from '../../rules/features/health';
 import { FEATHER, TOLL } from '../../rules/features/tiers';
-import { spinning, turnsOf } from '../../rules/features/twirl';
+import { fullAt, turnsOf } from '../../rules/features/twirl';
 import { GUARDED, HELPING, targetOf } from '../../rules/helping';
 import { DEEPER, energyIn, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
 import { BETTER as ROCK_FINDS, CLOVER, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
@@ -58,8 +60,9 @@ const damage = (much: number): Does => ({ k: 'damage', much });
 
 // ---- main hands ----
 
-/** What each song of the Moonwood Harp does to whoever hears it: something good for friends, and the opposite for enemies. */
+/** What each song of the Moonwood Harp does to whoever hears it: something good for friends, and the opposite for enemies. The Healing Song makes you heal more instead. */
 const songs = (more: Pick<Effect, 'lasts'>): Effect[] => SONGS.flatMap(({ id, much, foes }): Effect[] => {
+  if (id === 'heal') return [{ when: 'song_heal', does: stat('mended', much), to: 'group', ...more }, { when: 'plays_heal', does: stat('healing', HEALS_MORE) }];
   const when = `song_${id}` as const, does = (good: number, bad: number) => (id === 'run' ? [stat('walk', good), stat('walk', -bad)] : id === 'dance' ? [stat('attack', good), stat('attack', -bad)] : [stat('taken', -good), stat('taken', bad)]) as [Does, Does], [good, bad] = does(much, foes);
   return [{ when, does: good, to: 'group', ...more }, { when, does: bad, to: 'hit', ...more }];
 });
@@ -91,7 +94,6 @@ export function rangesOf(name: WeaponName, bigger = 1): number[] {
 export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as ItemId)): Effect[] {
   const weapon: Weapon = WEAPONS[name], { bigger, efficacy } = piece, power = powerOf(piece), last = weapon.moves.length, reaches = reachesOf(name), finisher = 'finisher' as const, life = 'life' as const;
   const areas = reaches.map(({ shape, hits }): Effect => ({ ...(reaches.length > 1 && { when: hits.length === 1 && hits[0] === last ? finisher : { hits, ...(hits.at(-1) === last && { last: true as const }) } }), does: { k: 'area', shape } }));
-  const guards: Effect = { when: finisher, does: stat('taken', -GUARDED.much), to: 'friends', within: GUARDED.tiles * bigger, lasts: GUARDED.lasts * efficacy };
   const glow: Effect = { with: life, when: finisher, does: stat('damage', GLOW.stronger - 1), to: name === 'cloud_staff' || name === 'moonwood_lantern' ? 'friends' : name === 'harvest_sickle' ? 'weakest' : 'friend', lasts: GLOW.lasts };
   /** What heals friends by itself says so without a word about Life. */
   const own = HELPING.bare ? {} : { with: life }, told = numbersOf(piece).heals ? { told: true as const } : {}, target: Effect = { does: { k: 'target', at: targetOf(name as ItemId, 'left', piece.elements.includes(life)) } };
@@ -108,9 +110,7 @@ export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as 
       case 'moonwood_lantern': return [{ does: { k: 'hops', many: HARP.throws[0]!.hops - 1 } }, { when: finisher, does: { k: 'hops', many: HARP.throws.at(-1)!.hops - 1 } }, { ...own, ...told, does: { k: 'blows', each: HARP.throws.map(t => t.heals * power), heals: true }, to: 'friends' }, { does: { k: 'heal', part: HARP.self, of: 'that' }, to: 'you' }, ...songs({ lasts: SONG.lasts * efficacy }), glow];
       case 'harvest_sickle': return [{ ...own, ...told, when: finisher, does: { k: 'heal', much: sweepHeals() * power }, to: 'weakest', within: SICKLE.reach, if: 'hits' }, { with: life, when: finisher, does: { k: 'heal', much: SICKLE.heals * power }, to: 'you', if: 'hits' }, glow];
       case 'nightglass_halberd': return [{ when: { hits: [2, 3, 5] }, does: { k: 'pull' }, to: 'hit' }];
-      case 'acorn_shield': return [guards];
-      case 'silver_shield': return [guards];
-      case 'nightglass_shield': return [guards, { when: finisher, does: damage(weapon.moves[last - 1]!.damage * power * CRACKS.part), to: 'all', within: CRACKS.wide * bigger, per: { taken: CRACKS.most } }, { when: finisher, does: { k: 'stun' }, to: 'all', within: CRACKS.wide * bigger, lasts: CRACKS.stuns * efficacy, if: { taken: CRACKS.most } }];
+      case 'nightglass_shield': return [{ when: finisher, does: damage(weapon.moves[last - 1]!.damage * power * CRACKS.part), to: 'all', within: CRACKS.wide * bigger, per: { taken: CRACKS.most } }, { when: finisher, does: { k: 'stun' }, to: 'all', within: CRACKS.wide * bigger, lasts: CRACKS.stuns * efficacy, if: { taken: CRACKS.most } }];
     }
     return [];
   })();
@@ -158,12 +158,14 @@ export function rightEffects(item: ItemId, piece: SlotBuild = plain(item), eleme
   const all = rightDoes(item, piece, elements);
   return all.length ? [{ does: { k: 'target', at: targetOf(item, 'right', item === 'storm_staff' ? piece.element === 'life' : piece.elements.includes('life')) } }, ...all] : all;
 }
+/** A shield that flies past friends protects them. */
+const passing = ({ efficacy }: SlotBuild): Effect => ({ does: stat('taken', -GUARDED.much), to: 'beside', lasts: GUARDED.lasts * efficacy });
 function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Effect[] {
   if (!isWeapon(item)) return [];
   const { special }: Weapon = WEAPONS[item], { bigger, efficacy, quicker } = piece, power = powerOf(piece), hit = damage((special?.damage ?? 0) * power), reach = (special?.reach ?? 0) * bigger;
   if (isThrown(item)) {
     const own = THROWS[item];
-    return [{ does: hit, to: 'way', within: own.far * bigger }, { does: { k: 'back', part: own.back } }, ...(own.pulls ? [{ does: { k: 'fetches' }, to: 'hit' } satisfies Effect] : []), { does: { k: 'grudge', much: throwGrudge(item, piece.grudge), per: 'times' } }, { does: { k: 'away' }, bad: true }];
+    return [{ does: hit, to: 'way', within: own.far * bigger }, { does: { k: 'back', part: own.back } }, ...(own.pulls ? [{ does: { k: 'fetches' }, to: 'hit' } satisfies Effect] : []), passing(piece), { does: { k: 'grudge', much: throwGrudge(item, piece.grudge), per: 'times' } }, { does: { k: 'away' }, bad: true }];
   }
   switch (item) {
     case 'thorn_sword': return [{ does: { k: 'move', far: LEAP.far } }, { does: hit, to: 'line' }];
@@ -171,18 +173,18 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
     case 'nightglass_daggers': return [{ does: { k: 'figure', part: COPIES.part }, lasts: FIGURE.stays }, { when: 'again', does: { k: 'switches' }, times: SWITCHES }];
     case 'greatsword': return [{ does: hit, to: 'cone', within: reach }, { does: { k: 'stun' }, to: 'hit', lasts: TOSS.dizzy * efficacy }, { does: { k: 'toss', much: special!.damage * TOSS.part * power }, to: 'hit' }, { does: damage(special!.damage * TOSS.splash * power), to: 'others', within: TOSS.near * bigger }];
     case 'nightglass_halberd': return [{ does: { k: 'hooks' }, to: 'first', within: HOOK_IN.reach * bigger }, { does: { k: 'blows', each: [HOOK_IN.catches, HOOK_IN.lands].map(part => special!.damage * part * power) }, to: 'first' }, { does: { k: 'stun' }, to: 'first', lasts: HOOK_IN.dizzy * efficacy }, { does: hit, to: 'others', within: reach }, { does: { k: 'pull' }, to: 'others' }];
-    case 'frostfang': { const { many, each } = turnsOf(quicker); return [{ does: { k: 'spins' }, lasts: spinning(many).for }, { does: damage(special!.damage * each * power), to: 'all', within: reach, times: many }]; }
+    case 'frostfang': { const { many, each } = turnsOf(quicker); return [{ does: { k: 'spins' }, lasts: fullAt(many, many) - special!.contact }, { does: damage(special!.damage * each * power), to: 'all', within: reach, times: many }]; }
     case 'harvest_sickle': return [{ does: hit, to: 'way', within: THROW.far * bigger, times: cutsOf(quicker) }, { does: { k: 'back', part: 1 }, times: cutsOf(quicker) }];
     case 'acorn_maul': return [{ does: { k: 'pull' }, to: 'all', within: HOOK.wide * bigger }, { does: hit, to: 'hit' }];
     case 'bellringer': return [{ does: { k: 'move', far: SLAM.far } }, { does: hit, to: 'all', within: SLAM.wide * bigger }, { does: damage(special!.damage * SLAM.part * power), to: 'others', within: SLAM.ring * bigger }, { does: { k: 'stun' }, to: 'all', within: SLAM.ring * bigger, lasts: SLAM.stuns * efficacy }, { when: { held: SLAM.full }, does: stat('damage', SLAM.more.damage - 1) }, { when: { held: SLAM.full }, does: stat('range', SLAM.more.ring - 1) }];
-    case 'nightglass_shield': return [{ does: hit, to: 'way', within: GHOST.far * bigger }, { does: { k: 'mark' }, to: 'hit', lasts: MARK.lasts }, { when: 'again', does: { k: 'move', far: GHOST.far, after: true } }, { when: 'again', does: damage(moveIn(item, TO_GHOST).damage * power), to: 'way' }, { when: 'marked', does: damage(MARK.damage * power) }, { when: 'marked', does: { k: 'taunt' }, to: 'them', lasts: MARK.taunts * efficacy }, { does: { k: 'grudge', much: PASSES.grudge + piece.grudge - ownGrudge(item), per: 'times' } }];
+    case 'nightglass_shield': return [{ does: hit, to: 'way', within: GHOST.far * bigger }, passing(piece), { does: { k: 'mark' }, to: 'hit', lasts: MARK.lasts }, { when: 'again', does: { k: 'move', far: GHOST.far, after: true } }, { when: 'again', does: damage(moveIn(item, TO_GHOST).damage * power), to: 'way' }, { when: 'again', does: damage(ARRIVES.damage * power), to: 'all', within: ARRIVES.wide * bigger }, { when: 'again', does: { k: 'grudge', much: ARRIVES.grudge + piece.grudge - ownGrudge(item), per: 'times' } }, { when: 'marked', does: damage(MARK.damage * power) }, { when: 'marked', does: { k: 'taunt' }, to: 'them', lasts: MARK.taunts * efficacy }, { does: { k: 'grudge', much: PASSES.grudge + piece.grudge - ownGrudge(item), per: 'times' } }];
     case 'willow_bow': return [{ does: { k: 'arrows', many: BOW.fan.length }, times: volleys().length }, { does: hit, to: 'first', within: WEAPONS[item].reach * bigger }, { does: { k: 'fewer', part: BOW.again } }];
     case 'emberwood_crossbow': return [{ does: { k: 'move', far: HOP.far, back: true } }, { does: { k: 'arrows', many: HOP.fan.length } }, { does: hit, to: 'first', within: reach }, { does: { k: 'fewer', part: HOP.again } }];
     case 'emberwood_greatbow': return [{ does: hit, to: 'way', within: reach }, { does: { k: 'lines_up', far: ROOTS.wide * bigger }, lasts: ROOTS.holds }, { does: { k: 'harder', by: GREAT.harder, most: GREAT.harder * GREAT.most } }];
     case 'ramhorn_bow': return [{ does: hit, to: 'all', within: RAIN.wide * bigger, times: RAIN.hits, over: RAIN.hits * RAIN.every }];
     case 'bloom_staff': return [{ does: hit, to: 'all', within: reach }, { does: { k: 'push' }, to: 'hit' }, { does: { k: 'negates' }, to: 'group', within: PETALS.near * bigger, lasts: PETALS.lasts * efficacy }, { when: 'stopped', does: hit, to: 'all', within: reach }];
     case 'cloud_staff': return [{ does: hit, to: 'all', within: reach }, { does: { k: 'push' }, to: 'hit' }, { ...(!HELPING.bare && { with: 'life' as const }), does: { k: 'heal', much: BURST.heals * power }, to: 'friends', within: reach }, { with: 'life', does: { k: 'heal', much: BURST.self * power }, to: 'you' }];
-    case 'moonwood_lantern': return [{ does: { k: 'songs' } }, { when: 'sung', does: { k: 'heal', much: SONG.chorus.heals * power }, to: 'group', within: SONG.chorus.reach * bigger }, { when: 'sung', does: { k: 'louder', part: SONGS[0]!.strong }, to: 'everyone', within: SONG.chorus.reach * bigger, lasts: SONG.chorus.lasts * efficacy }];
+    case 'moonwood_lantern': return [{ does: { k: 'songs' } }, { when: 'sung', does: { k: 'heal', much: SONG.chorus.heals * power }, to: 'group', within: SONG.chorus.reach * bigger }, { when: 'sung', does: { k: 'louder' }, to: 'everyone', within: SONG.chorus.reach * bigger, lasts: SONG.chorus.lasts * efficacy }];
     case 'edelweiss_spear': return [1, 2, 3].flatMap((many): Effect[] => {
       const when = many === 1 ? 'tap' as const : { held: RUSH.held[many - 2]! }, far = [LUNGE.one, LUNGE.two, LUNGE.three][many - 1]!;
       return [{ when, does: { k: 'move', far } }, { when, does: { k: 'blows', each: stabsOf(many).map(m => moveIn('edelweiss_spear', m).damage * power) }, to: 'line' }];
@@ -211,7 +213,7 @@ const WILD_IN: Record<WildKind, 'forest' | 'hollow' | 'mountain'> = {
 /** What lies on the ground, as in LYING in rules/features/gathering.ts, and what only comes once. */
 const LIES: { readonly [I in ItemId]?: Source } = {
   gem_seed: { from: 'forest' }, branch: { from: 'forest' }, stone: { from: 'water' }, glowcap: { from: 'hollow' }, golden_acorn: { from: 'forest', rarity: 'rare' }, reed: { from: 'water' }, brook_flax: { from: 'brook' }, moon_moss: { from: 'hollow' }, edelweiss: { from: 'mountain' }, cloud_wool: { from: 'mountain' },
-  starlit_fruit: { from: 'planters', rarity: 'rare' }, heirloom_seed: { from: 'planters', rarity: 'epic' }, recipe_book: { from: 'cook' }, homeward_button: { from: 'trader' }, spirit_whistle: { from: 'stump' }, deeper_backpack: { from: 'trader' }, flax_backpack: { from: 'trader' }, amber_backpack: { from: 'trader', rarity: 'rare' }, golden_backpack: { from: 'trader', rarity: 'epic' }, moon_piece: { from: 'trader' },
+  starlit_fruit: { from: 'planters', rarity: 'rare' }, heirloom_seed: { from: 'planters', rarity: 'epic' }, recipe_book: { from: 'cook' }, homeward_button: { from: 'stump' }, spirit_whistle: { from: 'trader' }, deeper_backpack: { from: 'trader' }, flax_backpack: { from: 'trader' }, amber_backpack: { from: 'trader', rarity: 'rare' }, golden_backpack: { from: 'trader', rarity: 'epic' }, moon_piece: { from: 'trader' },
 };
 type Boss = GiantId;
 const bossName = (boss: Boss) => GIANT_NAMES[boss].replace(/^The /, 'the ');
@@ -219,6 +221,10 @@ const FIRST: { readonly [I in ItemId]?: Boss } = { ember: 'wartlock', living_thr
 const bare = (name: string) => name.replace(/^the /, '');
 /** Several of them. Some are called by what they hold, such as Rose quartz, and that has no plural. */
 const rock = (ore: Ore) => ({ name: `${ORES[ore].name.toLowerCase().replace(/ ?rock$/, '')} rocks`.trim() });
+
+/** Whether this world has camps, which then give the treasures that strong enemies drop elsewhere (camp-grounds/treasures.ts). Set by ui/features/rally.ts. */
+export const CAMPS_HERE = { on: false };
+const CAMPS_WITH: Readonly<Record<Treasure, Source['from']>> = { golden_mane: 'valleycamps', whirl_eye: 'hollowcamps', mountain_heart: 'mountaincamps' };
 
 /** Everywhere that this comes from. */
 export function sourcesOf(item: ItemId): Source[] {
@@ -239,7 +245,9 @@ export function sourcesOf(item: ItemId): Source[] {
   if (item === 'violet_silk') all.push({ from: 'silks' }, { from: 'bosses' }, { from: 'champions' }, { from: 'chests' });
   if (item === 'golden_silk') all.push({ from: 'silks' });
   for (const id of CROP_IDS) if (cropInfo(id).fruit === item) all.push(...WILD_KINDS.filter(kind => WILD_CROPS[kind] === id && !FARM_ONLY.includes(id)).map((kind): Source => ({ from: WILD_IN[kind] })), { from: 'planters' });
-  for (const kind of IMP_KIND_IDS) { const from = { name: kindNow(kind).many }; if (DROPS[kind] === item || INGREDIENTS_OF[kind] === item || (item === 'thistle_tuft' && kind === 'imp')) all.push({ from }); if (RARE_DROPS[kind] === item) all.push({ from, rarity: 'rare' }); }
+  const fromCamps = CAMPS_HERE.on && isTreasure(item);
+  if (fromCamps) all.push({ from: CAMPS_WITH[item] }, ...RARE_KINDS.filter(kind => RARE_DROPS[kind] === item).map((kind): Source => ({ from: { name: `the rare ${kindNow(kind).one}` } })), { from: 'swaps' });
+  for (const kind of IMP_KIND_IDS) { const from = { name: kindNow(kind).many }; if (DROPS[kind] === item || INGREDIENTS_OF[kind] === item || (item === 'thistle_tuft' && kind === 'imp')) all.push({ from }); if (RARE_DROPS[kind] === item && !fromCamps) all.push({ from, rarity: 'rare' }); }
   for (const boss of Object.keys(TROPHIES) as (keyof typeof TROPHIES)[]) if (TROPHIES[boss] === item || FIRST[item] === boss) all.push({ from: { name: bossName(boss) } });
   // Two wild plants with the same fruit can stand in the same place.
   return all.filter((source, i) => all.findIndex(o => JSON.stringify(o) === JSON.stringify(source)) === i);

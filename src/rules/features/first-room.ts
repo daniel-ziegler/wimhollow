@@ -1,15 +1,14 @@
-// The first room that people are guided to build on the longer first trail: a floor of 3 by 3 tiles with walls around it and one door, for their storage chest.
-// Everyone has a place of their own in a clearing near their workbench, which the browser draws as an outline (client/view/features/first-room.ts). Any other room is as good, if they put up most of it themselves: everyone builds one of their own, because Becca wants nobody to get past that with a friend's.
+// The first room that people are guided to build, once the longer first trail is over and if they like: a floor of 3 by 3 tiles with walls around it and one door, where storage chests can stand. It is a side goal from right after the Seamantis, and nobody has to meet anyone for it.
+// Everyone has a place of their own in a clearing near their workbench, which the browser draws as an outline (client/view/features/first-room.ts). Any other room is as good, and so is one that they helped to build.
 import type { Adventure } from '../adventure';
 import { campAt } from '../camps-land';
 import type { Land } from '../land';
 import { pieceAt, type Spot } from '../spots';
-import { lacksForRoom, piecesAround, roomAt } from '../rooms';
+import { lacksForRoom, piecesAround } from '../rooms';
 import { thingInfo, type Thing } from '../things';
 import type { Player } from '../world';
 import { planFor } from './building-plan';
-import { hasDone } from './did';
-import { isKeyOnOwn, isOnOwn, ownStep } from './guide-steps';
+import { hasMade } from './did';
 import { behindGrand, hidden } from './gathering';
 
 export const ROOM_SIZE = 3;
@@ -92,6 +91,18 @@ export function placeForRoom(land: Land, from: Spot, taken: readonly Spot[] = []
 }
 
 // ---- for each person ----
+/** true while they still have this goal. Whoever was past the trail before it came there has none. */
+const homeNote = (key: string) => `guide:home:${key}`;
+export function beginHome(adventure: Adventure, player: Player) { const note = homeNote(adventure.key(player)); if (adventure.recall(note) === undefined) adventure.remember(note, true); }
+/** They have their room, or need none. */
+export const endHome = (adventure: Adventure, player: Player) => { adventure.remember(homeNote(adventure.key(player)), false); };
+/** What is next for it: the wand or the room. null: nothing. */
+export type HomeStep = 'wand' | 'room';
+export function homeStep(adventure: Adventure, player: Player): HomeStep | null {
+  if (adventure.recall(homeNote(adventure.key(player))) !== true) return null;
+  if (roomOf(adventure, player)) { endHome(adventure, player); return null; }
+  return adventure.bag(player).builders_wand || hasMade(adventure, player, 'builders_wand') ? 'room' : 'wand';
+}
 const placeNote = (key: string) => `guide:room:${key}`, builtNote = (key: string) => `guide:room-built:${key}`;
 const read = (saved: unknown): Spot | null => { const [x, z] = typeof saved === 'string' ? saved.split(',').map(Number) : []; return Number.isFinite(x) && Number.isFinite(z) ? { x: x!, z: z! } : null; };
 /** The outline that someone gets, by its lowest corner. */
@@ -115,17 +126,8 @@ export function hasMadeRoom(adventure: Adventure, piece: Thing) {
     if (!floor || seen.has(floor)) continue;
     for (const one of pieces) if (thingInfo(one.kind).grid === 'floor') seen.add(one);
     const owner = [...new Set([...pieces.map(t => String(t.state.by ?? '')), String(piece.state.by ?? '')])].find(key => key && isMostlyBy(adventure, key, pieces));
-    if (owner && isKeyOnOwn(adventure, owner)) adventure.remember(builtNote(owner), `${at.x},${at.z}`);
-    // Whoever only helped hears why their goal stays.
-    for (const p of adventure.players.values()) { const key = adventure.key(p); if (key !== owner && ownStep(adventure, p) === 'build' && pieces.some(t => t.state.by === key)) adventure.say(p, 'Friends built most of this room. Build one of your own, too.'); }
+    if (owner && adventure.recall(homeNote(owner)) === true) adventure.remember(builtNote(owner), `${at.x},${at.z}`);
   }
-}
-/** Someone put a storage chest down here. Only one in a room of their own brings them further. */
-export function hasPutChest(adventure: Adventure, player: Player, at: Spot) {
-  if (!isOnOwn(adventure, player)) return;
-  const own = roomOf(adventure, player), room = own && roomAt(adventure.land, own), there = roomAt(adventure.land, at);
-  if (room && typeof room !== 'string' && typeof there !== 'string' && [...there.parts].some(part => room.parts.has(part))) hasDone(adventure, player, 'chest');
-  else if (ownStep(adventure, player) === 'chest') adventure.say(player, 'This is a friend’s room. Put a chest in your own, too.');
 }
 /** Whether an outline has become somebody else's ground: friends have built there and its owner hasn't, or friends have put up so much that it can't be mostly theirs any more. */
 function isTakenOver(land: Land, place: Spot, key: string): boolean {

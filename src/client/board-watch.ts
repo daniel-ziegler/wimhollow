@@ -76,7 +76,7 @@ export class BoardWatch {
     const offered = [...this.open.on.querySelectorAll<HTMLElement>('.picks [data-pick]')].filter(e => !e.classList.contains('waits')).map(e => e.dataset.pick!), all = offered.join();
     if (all !== this.open.offered) { this.open.offered = all; if (offered.length) this.add('offer', offered); }
   }
-  /** Damage, Toughness and Healing, as the window says them. */
+  /** Damage, what you can take and healing, as the window says them. */
   private numbers(on: HTMLElement): Plain { return [...on.querySelectorAll('.strength > div')].map(e => [e.querySelector('span')?.textContent ?? '', e.querySelector('b')?.textContent ?? '']); }
   private rested() {
     const { rests } = this, ms = rests ? performance.now() - rests.at : 0;

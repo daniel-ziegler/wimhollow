@@ -13,7 +13,7 @@ import { isLoose, isRecipeId, itemInfo, wearOf, itemsOf, ITEMS, listItems, recip
 import { isPatch } from '../../../rules/patchwork';
 import { REST, query, TEST } from '../../address';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
-import { FROM_MANTIS } from '../../../rules/teaches';
+import { FIRST_ARMS } from '../../../rules/teaches';
 import { gardenSounds } from '../../garden-sounds';
 import { pullsOf } from '../../pulls';
 import { TIGHT } from '../../../rules/mining';
@@ -67,7 +67,7 @@ export function craftPage(app: App) {
   const give = (item: ItemId, n: number) => { asks({ give: { [item]: n } }); };
 
   // ---- a level-up at a shrine ----
-  const shrine = (level: number) => { newPocket.mark(false); if (level === 1) for (const id of FROM_MANTIS.recipes) game.recipes.delete(id); asks({ shrine: level }); mark(); };
+  const shrine = (level: number) => { newPocket.mark(false); if (level === 1) for (const id of FIRST_ARMS.slice(1)) game.recipes.delete(id); asks({ shrine: level }); mark(); };
   const shrineFor = (f: FreshCraft) => { if (f.levels) shrine(1); for (const craft of CRAFT_IDS) if (f.at?.[craft]) asks({ craft, level: f.at[craft]! }); if (f.ready) asks({ ready: f.ready }); if (f.book) asks({ book: true }); asks({ pulls: true }); setTimeout(mark, 200); };
 
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----

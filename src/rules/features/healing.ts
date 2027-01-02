@@ -84,6 +84,8 @@ export const WAVED: ((adventure: Adventure, wave: { player: Player; dir: number;
 type HealFrom = 'staff' | 'sickle' | 'balm' | 'lent' | 'steal' | 'ethereal' | 'pendant' | 'food' | 'garden';
 /** What the browser hears. */
 export type HealingNews =
+  /** Their beam goes on from whoever it is on to this one. */
+  | { bends: number; to: number | null; foe: number | null }
   /** A friend's shield protects this person for a while. */
   | { guarded: number; ms: number }
   /** Someone's staff begins, at a person or at an enemy. ms: how long it takes. */
@@ -123,9 +125,11 @@ export function heal(adventure: Adventure, healer: Player, to: Player, much: num
 }
 /** What a Simmering Pot at the main hand slows down. */
 const OF_WEAPONS: ReadonlySet<HealFrom> = new Set<HealFrom>(['staff', 'sickle', 'ethereal']);
+/** How much more somebody heals just now, themselves included, as a part, such as while they play the Healing Song. */
+export const MENDS_MORE: ((adventure: Adventure, healer: Player) => number)[] = [];
 function healNow(adventure: Adventure, healer: Player, to: Player, much: number, from: HealFrom, piece: SlotBuild | null): number {
-  const given = tidy(much * (1 + fromHome(healer).heals)), got = giveHealth(adventure, to, given);
-  if (given > 0 && !isDown(adventure, to)) tell(adventure, { heal: healer.id, to: to.id, much: given, ...(tidy(got) < given && { got: tidy(got) }), from });
+  const given = tidy(much * MENDS_MORE.reduce((all, more) => all * (1 + more(adventure, healer)), 1 + fromHome(healer).heals)), got = giveHealth(adventure, to, given);
+  if (given > 0 && !isDown(adventure, to)) tell(adventure, { heal: healer.id, to: to.id, much: Math.max(given, tidy(got)), ...(tidy(got) < given && { got: tidy(got) }), from });
   if (!got) return 0;
   for (const heard of GIVEN) heard(adventure, healer, got);
   const grudges = grudgesOf(adventure), minds = (foe: number, target: number | null) => [healer.id, to.id].some(id => target === id || grudges.has(foe, id));
@@ -213,6 +217,13 @@ CASTS.bloom_staff = (adventure, player, at, quick) => {
 };
 // Nobody hears that it ended: whoever holds the button has the next one at once, and whoever let go says so (`stop`).
 BROKEN.push((adventure, player) => { const mine = healingIn(adventure), had = mine.casts.length; mine.casts = mine.casts.filter(c => c.player !== player); return mine.casts.length < had; });
+/** What their beam does jumps on from whoever it is on to somebody else, and a smaller beam shows it. False if they have no beam there. */
+export function bendBeam(adventure: Adventure, player: Player, from: { to?: Player; foe?: Imp | Foe }, next: { to?: Player; foe?: Imp | Foe }): boolean {
+  const kept = healingIn(adventure).kept.get(player);
+  if (!kept || (from.to ? kept.to !== from.to : kept.foe !== from.foe)) return false;
+  tell(adventure, { bends: player.id, to: next.to?.id ?? null, foe: idOf(next.foe ?? null) });
+  return true;
+}
 const idOf = (foe: Imp | Foe | null): number | null => (foe ? ('id' in foe ? foe.id : foe.mind?.id ?? null) : null);
 /** The mouse is on somebody else now, or nearer to another enemy, so the beam goes over to them, with the pulses that are left. id: which enemy it is, for one that has walked on meanwhile or stands in a crowd. */
 function turn(adventure: Adventure, player: Player, at: Spot, id: unknown) {

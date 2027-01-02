@@ -9,7 +9,8 @@ import { hands } from '../hands';
 import { KEY } from '../keys';
 import { buffSign } from './buff-signs';
 import { bullet } from './effect';
-import { withWords } from './words';
+import { levelBar, levelDots, levelSteps, type Step } from './level-path';
+import { MORE_TIPS } from './tip';
 
 export const BUILDING = 'building';
 export const home: { now: HouseNews | null } = { now: null };
@@ -21,7 +22,7 @@ const pc = (part: number) => `${Math.round(part * 100)}%`;
 /** What one of them does, in words. */
 export function says(id: ComfortId): string {
   const { buffs, heals, walks, saves, warms } = doneBy([id]), { armor, strikes, hearts, flow, quick, luck, crits, dash } = buffs;
-  if (armor) return `You take ${pc(lessBy(armor))} less damage`;
+  if (armor) return `You take ${pc(lessBy(armor))} less damage from hits`;
   if (strikes) return `You deal ${pc(strikes)} more damage`;
   if (hearts) return `${hearts * HEART_KINDS[0].adds} more health`;
   if (flow) return `Spirit energy comes back ${pc(flow)} faster`;
@@ -70,11 +71,13 @@ function picks(at: number): string {
 /** Everything of it beside the list: the level with its buffs, and the card at the right, which a phone has no room for. */
 export function buildingPage(bag: Readonly<Items>): string {
   const { house, level, next, part } = standing(), wand = ITEMS.builders_wand.name, minutes = lastsAt(Math.max(1, level)) / 60_000;
-  const track = `<ol class="track" style="--done:${Math.max(0, Math.min(1, (level - 1 + part) / (TOP_HOUSE - 1)))}" aria-label="Level ${level} of ${TOP_HOUSE}">${HOUSE_FROM.map((_, i) => { const at = i + 1; return `<li class="${isPickLevel(at) ? 'big' : ''} ${at <= level ? 'got' : ''} ${at === level ? 'now' : ''}"><b>${at}</b>${isPickLevel(at) ? '<small>Buff</small>' : ''}</li>`; }).join('')}</ol>`;
   const start = bag.builders_wand ? `${hands.touch ? `Take your ${wand}` : `Press ${KEY.build}`} and build a house. It needs:` : `Craft a ${wand} at a workbench, then build a house. It needs:`;
-  const more = next === undefined || !house ? '' : `Level ${level + 1} in ${next - house.points} points${brings(level + 1) ? `: ${brings(level + 1).toLowerCase()}` : ''}`;
-  return `<div class="craft"><header><i class="home">${HOUSE}</i><div><h2>Home building</h2><p>${house ? `Your house, level ${level}` : 'No house yet'}</p></div><span>${!house ? '' : next === undefined ? 'Highest level' : `${house.points} of ${next} points`}</span></header>${track}
-    ${house ? countsList(house) : `<section class="first-house"><h3>${start}</h3>${needsList()}</section>`}
-    <p class="leaving">Rest at home for ${AWAY.rests / 1000} seconds. When you leave, your buffs work for ${minutes} minutes.</p>${PICKS_AT.map(picks).join('')}</div>
-    <aside class="telling"><h2>${!house ? 'Build a house to reach level 1' : more || 'Your house is at its highest level'}</h2><div class="says tip-text"><h3>What gives points</h3>${withWords(['Furniture, flowers and windows, and new kinds the most', 'A larger house, and upper floors'].map(bullet).join(''))}<h3>Good to know</h3>${withWords(['The level is your house’s, so it goes down when you take things away', 'Friends who live there share the level, and each picks their own buffs'].map(bullet).join(''))}</div></aside>`;
+  const steps = HOUSE_FROM.map((_, i) => i + 1).filter(at => at > level && at <= level + 3).map((at): Step => ({ at, brings: at > 1 && lastsAt(at) > lastsAt(at - 1) ? [`Your buffs last ${lastsAt(at) / 60_000} minutes`] : at === 1 ? ['Your first house'] : [], ...(isPickLevel(at) && { pick: true, picks: 'Pick a buff', choices: COMFORT_IDS.filter(id => COMFORTS[id].at === at).map(id => ({ picture: `<i class="home">${comfortSign(id)}</i>`, name: COMFORTS[id].name, tip: `comfort-${id}` })) }) }));
+  const open = PICKS_AT.filter(at => waitsAt(at)), others = PICKS_AT.filter(at => at <= level && !waitsAt(at));
+  return `<div class="craft"><header><i class="home">${HOUSE}</i><h2>Home building</h2></header>
+    ${house ? levelBar({ level, ...(next !== undefined && { next: level + 1 }), part, have: next === undefined ? 'Highest level' : `${house.points - (HOUSE_FROM[level - 1] ?? 0)} / ${next - (HOUSE_FROM[level - 1] ?? 0)} points`, gain: 'Gain points with furniture, flowers, windows and more room', tip: 'levels-building' }) : `<section class="first-house"><h3>${start}</h3>${needsList()}</section>`}
+    ${open.map(picks).join('')}${steps.length ? levelSteps(level, steps) : ''}${house ? `<h3 class="part-of">What your house has</h3>${countsList(house)}` : ''}${others.map(picks).join('')}
+    <p class="leaving">Rest at home for ${AWAY.rests / 1000} seconds. When you leave, your buffs work for ${minutes} minutes.</p></div>`;
 }
+for (const id of COMFORT_IDS) MORE_TIPS.set(`comfort-${id}`, () => `<div class="tip-text"><h2>${COMFORTS[id].name}</h2><p class="kind"><span>${COMFORTS[id].role}</span></p>${bullet(says(id))}</div>`);
+MORE_TIPS.set('levels-building', () => `<div class="tip-text"><h2>Level ${standing().level} of ${TOP_HOUSE}</h2>${levelDots(standing().level, TOP_HOUSE, isPickLevel)}${['It’s your house’s level, so it goes down when you take things away', 'Friends who live there share it, and each picks their own buffs'].map(bullet).join('')}</div>`);

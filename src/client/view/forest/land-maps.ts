@@ -7,11 +7,12 @@ import { LANDS, type LandName } from '../../../rules/lands';
 import type { WorldMap } from '../../../rules/map';
 import { seaDots } from '../coast/line';
 import { endingAtRims } from '../coast/rims';
-import { ontoBridges, waysSlowly } from './bridge-ways';
+import { ontoBridges, waysSlowly, type Known } from './bridge-ways';
 import { inItsArea } from './camp-ground';
 import { fromPath } from './earth';
 import { wholeHollow } from './hollow-whole';
 import { moonsIn } from './moons';
+import { withoutOlderPath } from './older-path';
 
 const MARGIN = 4; // chunks grown past the edge of the world, so you never see it end
 const APRON = 12; // the same past its first edges, where the land itself goes on there
@@ -19,9 +20,15 @@ const APRON = 12; // the same past its first edges, where the land itself goes o
 type Moon = ReturnType<typeof moonsIn>[number];
 export interface LandMaps { /** One point for each tile: how much of the Hollow, of the stone path and of earth is there, and how far inside the land it is. */ readonly place: Uint8Array; /** See `seaDots`. */ readonly sea: Uint8Array | null; readonly moons: readonly Moon[] }
 
-/** The land as it is drawn. */
-export const drawnWild = (wild: Wild): Wild => finished(drawnSlowly(wild));
-export function* drawnSlowly(wild: Wild): Generator<void, Wild> { const ends = endingAtRims(wild); return inItsArea(wholeHollow(ontoBridges(ends, yield* waysSlowly(ends)))); }
+/** What was found at the bridges of a land. */
+const atBridges = new WeakMap<Wild, Known['ends']>();
+/** The land as it is drawn. from: the same land before some of its paths changed, which was drawn already, and where they did. */
+export const drawnWild = (wild: Wild, from?: { readonly wild: Wild; readonly near: Known['near'] }): Wild => finished(drawnSlowly(wild, from));
+export function* drawnSlowly(wild: Wild, from?: { readonly wild: Wild; readonly near: Known['near'] }): Generator<void, Wild> {
+  const ends = endingAtRims(wild), found: Known['ends'][number][] = [], known = from && atBridges.get(from.wild), ways = yield* waysSlowly(ends, known && { ends: known, near: from!.near }, found);
+  atBridges.set(wild, found);
+  return inItsArea(wholeHollow(withoutOlderPath(ontoBridges(ends, ways))));
+}
 /** How many chunks are grown before and after the land's first edges, and in all along each side. */
 export const sizeOf = (map: WorldMap, wild: Wild) => { const margin = wild.apron ? APRON : MARGIN; return { margin, along: map.size / CHUNK + margin + MARGIN }; };
 export const dirtAt = ({ earthen, path, shore }: Wild, x: number, z: number, far = shore) => fromPath((earthen ?? path)(x, z), far(x, z)) * 255;

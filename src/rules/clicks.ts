@@ -13,7 +13,7 @@ export const CLICKS: { readonly [I in ItemId]?: Clicks } = {
   thorn_sword: { left: 'enemies', right: { at: 'enemies', wait: 3000, costs: 14 } },
   moonsliver: { left: 'enemies', right: { at: 'enemies', wait: 1500, costs: 13 } },
   greatsword: { left: 'enemies', right: { at: 'enemies', wait: 6000, costs: 24 } },
-  nightglass_shield: { left: 'both', right: { at: 'enemies', wait: 5000, costs: 22 } },
+  nightglass_shield: { left: 'enemies', right: { at: 'both', wait: 5000, costs: 22 } },
   frostfang: { left: 'enemies', right: { at: 'enemies', wait: 8000, costs: 24 } },
   harvest_sickle: { left: 'both', right: { at: 'enemies', wait: 2500, costs: 12 } },
   acorn_maul: { left: 'enemies', right: { at: 'enemies', wait: 6000, costs: 24 } },
@@ -25,11 +25,11 @@ export const CLICKS: { readonly [I in ItemId]?: Clicks } = {
   bloom_staff: { left: 'both', right: { at: 'both', wait: 10000, costs: 24 } },
   cloud_staff: { left: 'both', right: { at: 'both', wait: 8000, costs: 24 } },
   edelweiss_spear: { left: 'enemies', right: { at: 'enemies', wait: 3500, costs: 17 } },
-  acorn_shield: { left: 'both', right: { at: 'enemies', wait: 4000, costs: 17 } },
-  silver_shield: { left: 'both', right: { at: 'enemies', wait: 6000, costs: 24 } },
+  acorn_shield: { left: 'enemies', right: { at: 'both', wait: 4000, costs: 17 } },
+  silver_shield: { left: 'enemies', right: { at: 'both', wait: 6000, costs: 24 } },
   nightglass_halberd: { left: 'enemies', right: { at: 'enemies', wait: 8000, costs: 24 } },
   nightglass_daggers: { left: 'enemies', right: { at: 'enemies', wait: 6000, costs: 24 } },
-  moonwood_lantern: { left: 'both', right: { at: 'friends', wait: 1000, costs: 0 } },
+  moonwood_lantern: { left: 'both', right: { at: 'friends', wait: 0, costs: 0 } },
   storm_staff: { left: 'enemies', right: { at: 'enemies', wait: 1500, costs: 9 } },
 };
 /** How long the right click of a weapon waits, in milliseconds. 0 without one, or with the older kind of gear. */

@@ -6,11 +6,10 @@ import { FIRE, LIFE } from '../../rules/features/elements';
 import { FADED, GRUDGE } from '../../rules/features/grudges';
 import { COMBAT } from '../../rules/features/in-combat';
 import { KEEN } from '../../rules/features/keen';
-import { lessBy } from '../../rules/features/shield';
 import { SPIRIT } from '../../rules/spirit';
 import { KINDS, type Element, type Kind } from '../../rules/patchwork';
 import { ITEMS, type ItemId } from '../../rules/items';
-import { bullet, effectLines, time, WHENS, type Effect } from './effect';
+import { bullet, effectLines, STATS, time, WHENS, type Effect } from './effect';
 import { releaseEffects, stateEffects } from './effects';
 import { RATE } from './rate';
 import { hands } from '../hands';
@@ -31,7 +30,7 @@ export const WORDS = {
   on_hit: { name: 'On Hit', find: 'on hit', get means() { return rule(hands.touch ? 'By attacks and by the Ability of your weapon, for each enemy they hit.' : 'By attacks (left click) and by the Right Click of your weapon, for each enemy they hit.'); } },
   // What counts as one is in features/chains.ts, tags.ts and larder.ts, which all count the same way.
   weapon_hit: { name: 'Weapon Hit', find: 'weapon hits?', capital: true, get means() { return rule(`An attack or a ${WHENS.right} that hits any enemy.`, `Counts as ${num(1)}, however many enemies it hits at once.`, 'Ghosts, Burn and other gear don’t count.'); } },
-  finisher: { name: 'Finisher', find: 'finishers?', means: rule('The last hit of a Combo.') },
+  finisher: { name: 'Finisher', find: 'finishers?', means: rule('The last, big hit of your weapon, before it begins again.') },
   // Tobias calls the left click an attack, whose blows are hits, and everything else an ability. This is what sets off a patch at its green arrow, and nothing else, so it names the Finisher too, which does that although it is an attack. Whatever is only a part of this, such as the cooldown of the right click, says so itself.
   special: { name: 'Ability', find: 'abilit(?:y|ies)', capital: true, get means() { return rule('What you do with the gear behind the patch:', `Weapon: ${hands.touch ? 'its second round button' : WHENS.right}, or a ${WHENS.finisher}`, 'Boots: Dash', 'Pendant: Shift'); } },
   trigger: { name: 'On Trigger', find: 'on trigger|triggers?', means: rule('By the gear behind the patch: a dash, Shift, or a weapon’s Right Click or Finisher.', 'Or by a patch that points at it.') },
@@ -48,7 +47,7 @@ export const WORDS = {
   rush: { name: RELEASES.yellow.name, find: 'rush', capital: true, get means() { return effectLines(releaseEffects('yellow')); } },
   flit: { name: RELEASES.white.name, find: 'flit', capital: true, get means() { return effectLines(releaseEffects('white')); } },
   surge: { name: RELEASES.blue.name, find: 'surge', capital: true, get means() { return effectLines(releaseEffects('blue')); } },
-  armor: { name: 'Armor', find: 'armor', means: rule(`Every hit deals less damage to you: ${[10, 25, 100].map(n => `${num(n)} Armor: −${pct(lessBy(n))}`).join(', ')}`, 'Poison ignores Armor.') },
+  armor: { name: STATS.armor, find: 'toughness|less damage from hits', means: rule('Every hit on you deals less damage.', 'More of it from several things helps a little less than their sum.', 'Poison ignores it.') },
   steal: { name: 'Life Steal', find: 'life steal|steals? life', means: rule('Heals you for this part of the damage you deal.', `Up to ${num(LIFE.steal.most)} health per second.`) },
   crit: { name: 'Critical Hit', find: 'critical hits?', means: rule(`Deals ${pct(1 + KEEN.crit)} damage.`) },
   speed: { name: 'Speed', find: '(?<!movement |attack )speed', capital: true, means: rule('Weapon: faster attacks', 'Other gear: shorter cooldown') },

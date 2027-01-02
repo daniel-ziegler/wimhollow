@@ -2,6 +2,10 @@
 #hud .recipes .pockets > h3 { grid-column: 1 / -1; display: flex; align-items: center; gap: .7em; margin: 0; font: 600 max(30 * var(--p), 1.02rem)/1.1 Fredoka, sans-serif; color: var(--t3); }
 #hud .recipes .pockets > h3::after { content: ""; flex: 1; border-top: max(2 * var(--p), 1px) dashed var(--t2); }
 #hud .recipes .pockets > button + h3 { margin-top: calc(10 * var(--p)); }
+/* The patches have a search of their own, at the end of their heading. */
+#hud#hud .recipes .finds-patches::after { order: 1; }
+#hud .recipes .finds-patches .search { order: 2; flex: 0 1 11rem; margin: 0; }
+#hud .recipes .patch-room { grid-column: 1 / -1; }
 /* What people have enough for is lit, and in color. */
 #bag .recipes .pocket.ready:not(.chosen, .new, .picked) { background: var(--t1); box-shadow: inset 0 calc(15 * var(--p)) 0 var(--t2), inset 0 calc(18 * var(--p)) 0 var(--ink); }
 /* A new one at the workbench. In the bag it has leaves too, see recipe-card.css. */

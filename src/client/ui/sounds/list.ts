@@ -93,6 +93,7 @@ const MORE: { readonly [W in WeaponName]?: readonly (readonly [key: string, name
     ['lets-out', 'The finisher lets the light out', 'Stronger with each crack. Alone you hear it with all five.', 2, g => ({ t: 'lets-out', by: g.you, ...at(g), dir: 0, n: 5 }), 'imp'],
     ['sends', 'Right click: its ghost flies out', '', 'right', g => ({ t: 'sends', by: g.you, ...at(g), dir: 0, n: 0 })],
     ['comes', 'Right click again: you dash to it', '', 'right', g => ({ t: 'comes', by: g.you, ...at(g), dir: 0, n: 0 })],
+    ['arrives', 'You get to it, and it breaks', '', 'right', g => ({ t: 'arrives', by: g.you, ...at(g), dir: 0, n: 0 })],
     ['pops', 'You hit somebody it marked', '', 0, g => ({ t: 'pops', by: g.you, ...at(g), dir: 0, n: 0 }), 'imp'],
   ],
   moonwood_lantern: [
@@ -194,7 +195,7 @@ const BIG: readonly Entry[] = [
   you('slash.thistlurk.big', TONIGHT, 'Elite Thistlurk: it whirls back', 'Straight back along the way that it came.', g => ({ t: 'slash', kind: 'thistlurk', imp: -1, ...at(g), big: true } as unknown as Happening), { does: 'wait', meet: 'thistlurk.elite', feel: sword, dread: true }),
 ];
 /** What else came with them, and stands in its place among the weapons and enemies. */
-const isTonight = (key: string) => /\.(nightglass_\w+|moonwood_lantern|emberwood_greatbow|barkguard|huffball|prismhorn)(\.|$)/.test(key) || ['hop', 'song', 'chorus', 'cracks', 'lets-out', 'sends', 'comes', 'pops', 'bow.bolt', 'bow.huge', 'bow.bursts', 'bow.winds', 'bow.hops', 'crouch.imp', 'spring.imp', 'brace.oompaw', 'toot.oompaw'].includes(key);
+const isTonight = (key: string) => /\.(nightglass_\w+|moonwood_lantern|emberwood_greatbow|barkguard|huffball|prismhorn)(\.|$)/.test(key) || ['hop', 'song', 'chorus', 'cracks', 'lets-out', 'sends', 'comes', 'arrives', 'pops', 'bow.bolt', 'bow.huge', 'bow.bursts', 'bow.winds', 'bow.hops', 'crouch.imp', 'spring.imp', 'brace.oompaw', 'toot.oompaw'].includes(key);
 const SCARY: Readonly<Record<string, string>> = { 'crouch.imp': 'imp.elite', 'spring.imp': 'imp.elite', 'brace.oompaw': 'oompaw.elite', 'toot.oompaw': 'oompaw.elite' };
 const named = ({ group, name }: Entry): string => { const all = group === 'Enemies' ? name : `${group}: ${name.startsWith('An Elite') ? name : name[0]!.toLowerCase() + name.slice(1)}`; return all[0]!.toUpperCase() + all.slice(1); };
 const USUAL: readonly Entry[] = [
@@ -212,7 +213,7 @@ const USUAL: readonly Entry[] = [
   you('fell', 'You', 'You lose your last heart', '', g => ({ t: 'fell', who: g.you, dir: 0 }), null),
   you('flop', 'You', 'You land on the ground', 'After your last heart.', g => ({ t: 'flop', who: g.you, ...at(g) }), null),
   you('woke', 'You', 'You are back', '', g => ({ t: 'woke', who: g.you }), null),
-  you('clink', 'You', 'Your blow does nothing', 'Armor or a shell stops it.', g => ({ t: 'clink', by: g.you, ...at(g), dir: 0, weapon: SWORD, heavy: false }), null),
+  you('clink', 'You', 'Your blow does nothing', 'A thick skin or a shell stops it.', g => ({ t: 'clink', by: g.you, ...at(g), dir: 0, weapon: SWORD, heavy: false }), null),
   you('block', 'You', 'A blow on you is stopped whole', '', g => ({ t: 'block', by: g.you, ...at(g), dir: 0, weapon: SWORD, heavy: false }), null),
   you('fizzle', 'You', 'Nothing comes out', 'A beam or healing that finds nobody.', g => ({ t: 'fizzle', who: g.you, part: 1 }), null),
   you('echo', 'Patches', 'A ghost of you strikes', '', g => ({ t: 'echo', who: g.you, ...at(g), heavy: 0.4 }), null),

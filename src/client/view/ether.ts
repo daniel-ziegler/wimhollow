@@ -1,6 +1,6 @@
 // Light as thin as breath: a few strands that wander, drift apart and dissolve, each time in another way. For what should look like a spirit and not like a drawn line.
 // Each piece is one flat strip between two places, and all that shows on it is worked out for every point of the picture, so it costs four corners and has no edges.
-// The Emberwood Greatbow uses it: behind its arrows, for the line on the ground, and for what is drawn in to that line (features/greatbow.ts).
+// The Emberwood Greatbow uses it: behind its arrows, for the way that they are about to take, for the line of its right click on the ground, and for what is drawn in to that line (features/greatbow.ts).
 import * as THREE from 'three';
 import { share } from '../others';
 
@@ -31,6 +31,44 @@ void main() {
   float edge = smoothstep(uSize.y, uSize.y*.6, abs(s))*smoothstep(0., .5, d)*smoothstep(uSize.x, uSize.x - .8, d);
   edge *= smoothstep(0., .55, behind); shine(bright*edge, airy*edge);
 }`;
+/** What the arrow of the greatbow's right click leaves: two thick streams of light that wind around its way, wider and wider, around a bright core. */
+const TORRENT = /* glsl */`${SHARED}
+void main() {
+  float d = vAt.x, s = vAt.y, behind = uOn - d; if (behind < 0.) discard;
+  float age = clamp(behind/uSpeed/LASTS, 0., 1.), bright = 0., airy = 0., opens = smoothstep(0., 2.2, behind)*(.2 + .34*age);
+  for (int i = 0; i < 3; i++) {
+    float k = float(i), seed = uSeed + k*31.7, turn = d*.8 - age*1.5 + k*2.6 + 2.1*wander(d*.33 + seed), front = .5 + .5*cos(turn);
+    float at = s - opens*sin(turn)*(.35 + 1.1*soft(d*.55 + seed)) - .1*age*wander(d*1.4 + seed), w = (.028 + .05*age)*(.4 + .9*front)*(.35 + 1.3*soft(d*.6 + seed*3.))*(1.25 - .35*k), x = abs(at);
+    float part = (.35 + .65*front)*smoothstep(.05 + .6*age, .5 + .5*age, soft(d*.55 + seed*5. + age*.5));
+    bright += part*exp(-x*x/(w*w)); airy += part*.42*exp(-x/(w*3.5 + .04));
+  }
+  float left = pow(1. - age, 1.5); bright *= left; airy *= left;
+  float w = .075 + .04*behind, body = exp(-behind/2.2); bright += body*exp(-s*s/(w*w)); airy += .75*exp(-behind/3.2)*exp(-s*s/(w*w*10.));
+  airy += 1.1*exp(-pow((d - 1.2)/.6, 2.) - s*s/.1)*pow(max(0., 1. - age*2.6), 2.);
+  float edge = smoothstep(uSize.y, uSize.y*.6, abs(s))*smoothstep(0., .5, d)*smoothstep(uSize.x, uSize.x - .8, d)*smoothstep(0., .55, behind); shine(bright*edge, airy*edge);
+}`;
+/** Light that streams in from all around to the middle, where the tip of an arrow is. uOn: how far it has come, from 0 to 1. */
+const GATHERS = /* glsl */`${SHARED}
+void main() {
+  vec2 p = vec2(vAt.x - uSize.x*.5, vAt.y)/uSize.y; float r = length(p), bright = 0., airy = 0.;
+  float turn = atan(p.y, p.x) + 1.1*r*r - .5*uOn;
+  for (int i = 0; i < 2; i++) {
+    float k = float(i), many = 7. + 4.*k, at = (turn/6.28318 + .5 + .07*wander(r*2. + uSeed + k*9.))*many, cell = mod(floor(at), many), own = rnd(cell*1.7 + uSeed + k*13.), x = abs(fract(at) - .5)*r*6.28/many;
+    float t = fract(own*3.7 + uOn*(1.3 + .5*own)), head = 1. - t, tail = (r - head)/(.16 + .3*own), part = smoothstep(0., .12, tail)*pow(max(0., 1. - tail), 1.5)*step(0., tail)*smoothstep(0., .25, t)*step(.25, own);
+    float w = .012 + .016*own; bright += part*exp(-x*x/(w*w)); airy += .35*part*exp(-x/(w*3.));
+  }
+  airy += (.25 + .75*uOn)*.8*exp(-r*r/(.012 + .03*uOn)); bright += uOn*uOn*.9*exp(-r*r/.006);
+  float edge = smoothstep(1., .7, r); shine(bright*edge, airy*edge);
+}`;
+/** A curtain of light that stands on the ground, like the northern lights: bright at its foot, and torn into rays that wander along it. uOn: how high it is, from 0 to 1. */
+const VEIL = /* glsl */`${SHARED}
+void main() {
+  float d = vAt.x, q = vAt.y/uSize.y*.5 + .5, bends = d + .3*wander(q*1.2 + d*.3 + uSeed + uT*.5);
+  float high = uOn*(.3 + .75*soft(d*.55 + uSeed + uT*.6))*(.7 + .3*soft(bends*3.1 - uT*1.3)), up = q/max(.02, high);
+  float rays = pow(soft(bends*2.6 + uSeed*2. + uT*.9), 2.2)*.8 + .4*pow(soft(bends*6.3 - uT*1.4), 3.);
+  float fades = pow(max(0., 1. - up), .95), airy = (.3 + 1.15*rays)*fades, bright = .9*rays*rays*fades*fades + .6*exp(-q*q/.0016)*min(1., uOn*2.);
+  float edge = smoothstep(0., 1.3, d)*smoothstep(uSize.x, uSize.x - 2.2, d); shine(bright*edge, airy*edge);
+}`;
 /** A line that lies on the ground like light through mist. uOn: how far it has run. uSpeed: how lively it is, from 0 to 1. */
 const LINE = /* glsl */`${SHARED}
 void main() {
@@ -42,6 +80,19 @@ void main() {
   }
   airy += .2*(.6 + .4*soft(d*.5 - uT))*exp(-s*s/(.04 + .03*uSpeed));
   float edge = smoothstep(uSize.y, uSize.y*.5, abs(s))*smoothstep(0., 1.1, d)*smoothstep(uOn, uOn - 1.6, d)*(1. - .55*d/uSize.x);
+  shine(bright*edge, airy*edge);
+}`;
+/** The way that an arrow is about to take through the air, as a spirit foresees it. uSpeed: how close it is to being let go, from 0 to 1. Its strands come together onto the way as that gets closer, and a faint light runs ahead along them. */
+const PATH = /* glsl */`${SHARED}
+void main() {
+  float d = vAt.x, s = vAt.y, bright = 0., airy = 0., loose = 1. - .75*uSpeed;
+  for (int i = 0; i < 2; i++) {
+    float k = float(i), seed = uSeed + k*23.1, far = (.05 + .09*k)*loose*smoothstep(0., 1.5, d);
+    float at = s - far*wander(d*(.45 + .2*k) + seed - uT*(.5 + .5*k)), w = (.012 + .012*uSpeed)*(.6 + .8*soft(d*.8 + seed*3. - uT)), x = abs(at), part = (1. - .4*k)*(.35 + .65*soft(d*.7 + seed*5. - uT*(2.4 + k)));
+    bright += part*exp(-x*x/(w*w)); airy += part*.3*exp(-x/(w*4. + .03));
+  }
+  airy += .22*(.5 + .5*soft(d*.45 - uT*1.8))*exp(-s*s/(.018 + .02*loose));
+  float edge = smoothstep(uSize.y, uSize.y*.5, abs(s))*smoothstep(0., .6, d)*smoothstep(uSize.x, uSize.x - 3., d)*(1. - .5*d/uSize.x);
   shine(bright*edge, airy*edge);
 }`;
 /** Breath that is drawn in from both sides to the line in the middle. uOn: how far out it still is, from 1 to 0. */
@@ -63,9 +114,11 @@ void main() {
 }`;
 /** How long an arrow's wake stays in the air, in seconds. */
 export const WAKE_LASTS = 0.46;
-const KINDS = { wake: WAKE, line: LINE, drawn: DRAWN };
+const KINDS = { wake: WAKE, torrent: TORRENT, gathers: GATHERS, veil: VEIL, line: LINE, path: PATH, drawn: DRAWN };
 /** Its white heart, and the glow around that: moonlight on birch. */
 export const MOONLIT = { glow: '#b9c8ff', core: '#ffffff' };
+/** The glow of its right click, which is deeper, so that both are told apart at a glance. */
+export const DEEP_LIGHT = '#7f86ff';
 
 const along = new THREE.Vector3(), across = new THREE.Vector3(), face = new THREE.Vector3(), SQUARE = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
 export class Ether {

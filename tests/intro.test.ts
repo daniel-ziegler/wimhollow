@@ -4,6 +4,8 @@ import { expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { hasPlaced } from '../src/rules/features/bag';
 import { hasDone } from '../src/rules/features/did';
+import { firstPatchFor, roleNow, roleTaken } from '../src/rules/features/first-role';
+import { wearAll } from '../src/rules/features/gear';
 import { guide, openTrail } from '../src/rules/features/guide';
 import { GUIDE_NOTE, needsImps, ownStep, ownStepNote } from '../src/rules/features/guide-steps';
 import { allFences, holds } from '../src/rules/features/puzzle-board';
@@ -11,11 +13,11 @@ import { CAIRN_PLACE_IDS, gardensOf, puzzlesAt } from '../src/rules/features/puz
 import { isPatchTime, openStep } from '../src/rules/features/patch-steps';
 import { gainXp, levelOf, lift, madeFirst, MOST_LEVEL, xpUpTo } from '../src/rules/features/levels';
 import { teach, trickle } from '../src/rules/features/teaching';
-import { RECIPES, recipesOf, type RecipeId } from '../src/rules/items';
+import { RECIPES, recipesOf, type ItemId, type RecipeId } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { isPatch } from '../src/rules/patchwork';
 import { FROM_LEVEL, PATCH_PARTS, PATCH_STEPS } from '../src/rules/patch-order';
-import { FROM_MANTIS, INTRO_KEEPS, MOMENTS } from '../src/rules/teaches';
+import { FIRST_ARMS, INTRO_KEEPS, MOMENTS } from '../src/rules/teaches';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
@@ -56,12 +58,13 @@ it('gives whoever begins with the last puzzle all that a sword takes', () => {
   w.make('pick_stone'); hasDone(w.adventure, w.ada, 'mined'); w.wait(1000);
   expect(w.step()).toBe('planter');
   expect(knows(w, 'thorn_sword', 'planter', 'axe_stone', 'pick_stone')).toEqual([]);
-  expect(w.adventure.bag(w.ada)).toMatchObject({ workbench: 1, thistle_tuft: 2 });
+  expect(w.adventure.bag(w.ada)).toMatchObject({ workbench: 1, thistle_tuft: 1 });
   expect(w.adventure.bag(w.ada).golden_thimble).toBeUndefined();
   hasPlaced(w.adventure, w.ada, 'planter'); w.wait(600);
   expect(w.adventure.bag(w.ada).gem_seed).toBe(1);
-  // Two wands use up both tufts, and no imps come before the sword.
-  w.adventure.take(w.ada, { thistle_tuft: 2 }); w.wait(600);
+  // All three first weapons come together, and no imps before one is made.
+  expect(knows(w, ...FIRST_ARMS)).toEqual([]);
+  w.adventure.take(w.ada, { thistle_tuft: 1 }); w.wait(600);
   expect(w.adventure.bag(w.ada).thistle_tuft).toBe(1);
   w.adventure.give(w.ada, { thistle_tuft: 1 });
   // Whoever has made a sword needs none of what they left out. They have enough tufts already, but still beat an imp themselves.
@@ -73,7 +76,6 @@ it('gives whoever begins with the last puzzle all that a sword takes', () => {
   expect(w.step()).toBe('boots');
   // No thistle cub lives near before the Seamantis, so there would be no way to the boots.
   expect(w.adventure.bag(w.ada).soft_fur).toBe(1);
-  expect(knows(w, 'builders_wand', 'storage_chest')).toEqual([]);
   // What wakes the Seamantis comes only when she is next.
   expect(w.adventure.bag(w.ada).golden_thimble).toBeUndefined();
   w.make('leather_boots');
@@ -108,7 +110,7 @@ it('has everything that the trail kept in a world saved after its end, and the c
   const w = world();
   // Saved so before, by code that taught less at the end.
   w.adventure.remember(GUIDE_NOTE, 'done'); w.adventure.remember(ownStepNote(w.adventure.key(w.ada)), 'done'); w.wait(1000);
-  const later = [...FROM_MANTIS.recipes, ...(Object.keys(MOMENTS) as (keyof typeof MOMENTS)[])], key = w.adventure.key(w.ada);
+  const later = [...(Object.keys(MOMENTS) as (keyof typeof MOMENTS)[])], key = w.adventure.key(w.ada);
   expect(knows(w, ...INTRO_KEEPS.filter(id => !(later as readonly string[]).includes(id)))).toEqual([]);
   expect(knows(w, 'cooking_fire', ...later)).toEqual(['cooking_fire', ...later]);
   w.adventure.give(w.ada, { unicorn_carrot: 1 }); w.wait(1000);
@@ -121,7 +123,7 @@ it('has everything that the trail kept in a world saved after its end, and the c
   w.adventure.remember(`farming:grown:${key}`, true); w.adventure.remember(`mined:amber:${key}`, true); w.adventure.remember(`cooking:skill:${key}`, { learned: 1, made: ['dewberry_compote'] }); w.adventure.remember(`levels:shrines:${key}`, ['1']);
   // Spirit salt comes with the first upgrade of a cooking fire.
   w.adventure.add('cooking_fire', w.ada.x + 2, w.ada.z, { step: 2 }); w.wait(1000);
-  expect(knows(w, 'pail_lily', ...later)).toEqual([...FROM_MANTIS.recipes, 'golden_thread']);
+  expect(knows(w, 'pail_lily', ...later)).toEqual(['golden_thread']);
   lift(w.adventure, w.ada, MOST_LEVEL); w.wait(1000);
   expect(knows(w, 'golden_thread')).toEqual([]);
 }, 120_000);
@@ -181,3 +183,24 @@ it('takes out the workbenches that used to stand ready, and never one that someb
   guide.open!(w.adventure);
   expect(w.adventure.thingsOf('workbench').map(t => t.x)).toEqual(old.map(([x]) => x + 1.5));
 }, 60_000);
+
+it('never leaves anyone without a first weapon, and brings the patch of each that they fight with', () => {
+  const db = new DatabaseSync(':memory:'), w = world('intro', undefined, db), role = (who = w.ada) => roleTaken(w.adventure, who);
+  w.ask('firstRole', { choose: 'protector' }); expect(role()).toBe(null);
+  openTrail(w.adventure, 'sword'); w.wait(1000);
+  expect([w.step(), knows(w, ...FIRST_ARMS)]).toEqual(['sword', []]);
+  w.ask('firstRole', { choose: 'nobody' }); expect(role()).toBe(null);
+  // Whoever closes the game before they chose is asked again, and choosing twice changes nothing.
+  const again = world('intro', undefined, db); again.wait(600);
+  again.ask('firstRole', { choose: 'protector' }); again.ask('firstRole', { choose: 'fighter' });
+  expect([again.step(), roleTaken(again.adventure, again.ada)]).toEqual(['sword', 'protector']);
+  // Making another than the one they took is as good.
+  again.make('bloom_staff'); expect(again.step()).toBe('imps');
+  const { adventure, ada } = again, has = (item: ItemId) => adventure.bag(ada)[item] ?? 0;
+  expect(roleNow(adventure, ada)).toBe('supporter');
+  expect(firstPatchFor(adventure, ada)).toBe('supporter');
+  // What comes along with a second weapon waits for the needle and until they wear it, and comes once.
+  again.make('acorn_shield'); wearAll(adventure, ada, { weapon: 'acorn_shield' }); again.wait(1200); expect(has('turtle')).toBe(0);
+  adventure.give(ada, { needle: 1 }); again.wait(1200); expect(has('turtle')).toBe(1);
+  wearAll(adventure, ada, { weapon: 'bloom_staff' }); again.wait(1200); wearAll(adventure, ada, { weapon: 'acorn_shield' }); again.wait(1200); expect([has('turtle'), has('healing_patch')]).toEqual([1, 0]);
+});
