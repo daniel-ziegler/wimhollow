@@ -62,6 +62,7 @@ What can be asked for, also together. Names are the ids in the code, `*5` is how
 | `quiet` | The same outside the meadow, so that no scroll with a new recipe comes up over what you want to show |
 | `hearts=5` | That many more hearts |
 | `friends=2` | Helpers that fight beside you |
+| `called` | The computer's friends have made-up names like people's over their heads, in place of “Tank” or “Healer” |
 | `hurt` | Those helpers only stand there and lose health again and again, to heal them |
 | `open=crafting` | Begins with that window open: any name of `KEY` in `client/keys.ts`, `use` for whatever stands beside you (E), or `shop` beside Ondalo. It works behind a stage too. `pick=pail` also chooses that recipe (`client/ui/opens-window.ts`) |
 | `lacks=pale`, `compare` | How recipes look that you know but can't craft yet: `wash`, `pale` or `sign`. `compare` adds a small box that switches between them (`client/ui/lacking.ts`) |

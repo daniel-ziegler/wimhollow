@@ -5,7 +5,7 @@ import { hurtSign } from './others';
 /** heals: you hold something that heals, so everyone's shows and is thicker. meant: whom your healing goes to right now. aimBars in ui/features/combat.ts keeps both up to date. */
 export const allyBars = { heals: false, meant: null as number | null };
 /** How far it is over the place where names used to stand, in points of the screen, so that it stays clear of hoods. */
-const HIGHER = 6;
+export const HIGHER = 6;
 /** From this part of their health on nobody counts as hurt. */
 const WELL = 0.985;
 /** With so many friends in sight, as in a playtest of fourteen, full bars lay in stacks over the fight. Then only whoever needs help shows one: below `low` of their health, or anybody hurt while you hold something that heals. It ends again two below that, and a bar goes a little above `low`. With something that heals in your hand everyone's shows, so the stacks begin earlier: from `healing` friends on those who have all their health show none. */
@@ -16,12 +16,14 @@ export class AllyBar {
   readonly element = document.createElement('i');
   private said = '';
   /** Over whose head it is, on the screen, and how far it moved up from there for another one. */
-  x = 0; y = 0; private up = 0;
+  x = 0; y = 0; private up = 0; private to = 0;
   private on = false;
   constructor() {
     this.element.className = 'ally-bar';
     this.element.innerHTML = '<svg viewBox="0 0 32 30" aria-hidden="true"><path d="M16 27C5 19 2.5 14 3 9.5 3.5 5 7 2.8 10.2 3 13 3.2 15 5 16 7.5 17 5 19 3.2 21.8 3 25 2.8 28.5 5 29 9.5 29.5 14 27 19 16 27Z" fill="#ff9a4d" stroke="#1d1830" stroke-width="4"/></svg><em><b></b><u></u></em>';
   }
+  /** Where it is on the screen once it has moved there, for the name over it (name-tags.ts). Null while it doesn't show. */
+  box() { return this.on && !this.element.hidden ? { x: this.x, half: measured.wide / 2, top: this.to - HIGHER - measured.high + 5, low: this.to - HIGHER } : null; }
   show(who: number, well: number) {
     const low = well < hurtSign.below, many = legible.bars && crowded, on = well > 0 && (allyBars.meant === who || (many ? well < (allyBars.heals ? WELL : CROWD.low + (this.on ? CROWD.gone : 0)) : allyBars.heals || well < WELL)), says = `${on} ${low} ${allyBars.heals} ${allyBars.meant === who} ${well.toFixed(3)}`;
     if (says === this.said) return;
@@ -40,7 +42,7 @@ export class AllyBar {
       let { y } = bar;
       // From below to above, so that moving out of the way of one never ends on another.
       for (const other of placed.sort((a, b) => b.y - a.y)) if (Math.abs(other.x - bar.x) < wide && Math.abs(other.y - y) < high) y = other.y - high;
-      placed.push({ x: bar.x, y });
+      placed.push({ x: bar.x, y }); bar.to = y;
       bar.up += (bar.y - y - bar.up) * (1 - Math.exp(-seconds * 14));
     }
     for (const bar of bars) bar.element.style.transform = `translate(-50%, -100%) translate(${bar.x.toFixed(1)}px, ${(bar.y - bar.up - HIGHER).toFixed(1)}px)`;
