@@ -1,5 +1,6 @@
 // The one tooltip for items. Anything on the screen with data-tip="<item id>" gets it: point at it, move there with the Tab key, or tap it on a phone.
 // Nobody writes what it says: effects.ts and item-effects.ts have it as data from the rules, and effect.ts turns that into lines. See docs/guide/texts.md.
+import { likeLine } from './like-text';
 import { hands } from '../hands';
 import type { Cell } from '../../rules/patchwork';
 import { picks } from './features/patchwork-cloth';
@@ -36,7 +37,7 @@ export function kindLine(item: ItemId): string {
 /** The same for a card: how rare it is stands on a label in its color (rare-look.ts). */
 export const kindHtml = (item: ItemId): string => { const word = rareWords(item); return word ? `<span class="rare-word"${rareMark(item)}>${mark(item)}${word}</span>` : kindLine(item); };
 /** Everything that a patch does, wherever it lies, and what it costs each time. */
-export const patchLines = (item: ItemId): string => { const energy = SPIRIT.on && drawOf(item); return `${energy ? priceLine({ energy, each: 'trigger' }) : ''}${effectLines(patchEffects(item, RATE.bends()), { arrows: true })}`; };
+export const patchLines = (item: ItemId): string => { const energy = SPIRIT.on && drawOf(item); return `${energy ? priceLine({ energy, each: 'trigger' }) : ''}${effectLines(patchEffects(item, RATE.bends()), { arrows: true })}${likeLine(item)}`; };
 /** A part of a tooltip with a heading of its own, such as the right click. */
 const part = (name: string, effects: readonly Effect[], price: Price) => (effects.length ? buttonPart(name, effects, price) : '');
 /** The right click of a main hand. elements: what each element would do to it too. */
