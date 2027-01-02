@@ -5,7 +5,7 @@ import { STEP_MS } from '../rules/config';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { WAS_RESET, WAS_RETURNED } from '../rules/features/testing';
 import { isDifficulty } from '../rules/features/difficulty';
-import { cleanName, cleanTitle, isSecret, MOST_FRIENDS, newCode, readCode, seenName, UNUSED_DAYS, type FriendsAsk, type FriendsNo, type FriendsState } from '../rules/friends';
+import { cleanName, cleanTitle, isSecret, UNLIKE_SHARED, newCode, readCode, seenName, UNUSED_DAYS, type FriendsAsk, type FriendsNo, type FriendsState } from '../rules/friends';
 import { ADVENTURES, HOME, isLandName, isWorldName, LANDS, WORLDS, type LandName, type WorldName } from '../rules/lands';
 import { openAttempts } from './attempt-save';
 import { BOARDS_PATH, savedBoards } from './boards';
@@ -145,8 +145,7 @@ export class WorldHost extends DurableObject<Env> {
     if (this.together) return this.openTogether();
     const wild = name === 'main' ? undefined : new WildSave(db, WORLDS[name]);
     const { friends } = this, adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), think: ADVENTURES[name].gear ? this.think() : undefined, failed: (what: string, error: unknown) => { console.error(`Error in ${what}. The rest of the world goes on`, error); this.health.failed(what, error); }, startOver: () => this.startOver(name, db), bringBack: (no: (why: string) => void) => this.bringBack(name, db, no),
-      // Strangers play in these: no test tools, nothing written down for the team, and nobody who answers live.
-      ...(friends && { testing: false, attempts: undefined, think: undefined, startOver: undefined, bringBack: undefined, most: MOST_FRIENDS }) };
+      ...(friends && UNLIKE_SHARED) };
     const save = new Save(db), { begins } = this;
     this.begins = undefined;
     // Only this once: a world that was reset has its tables, and works it out by itself.
