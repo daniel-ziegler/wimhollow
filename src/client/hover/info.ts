@@ -1,5 +1,7 @@
 // What people can point at with the mouse, where it is, and what the card at the top says about it.
 // To add something new, give it a line in FOES or THINGS_SAY, or a target of its own in `targets`.
+import { campOf } from '../../rules/features/camp-grounds';
+import { starsOf } from '../../rules/features/camp-grounds/stage';
 import { REMADE } from '../../rules/features/kinds/remade';
 import { trickOf } from '../leads';
 import { trickNow } from '../patch-teacher';
@@ -157,6 +159,12 @@ export class Around {
         const item = state.item;
         if (!isItemId(item)) continue;
         out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: 0.35, wide: 0.3, low: 0, shape: { thing: id }, tell: () => ({ name: itemInfo(item).name, what: Number(state.count) > 1 ? `× ${state.count}` : '', text: ITEMS_SAY[item] ?? shortOf(item), health: null, item, has: null }) });
+        continue;
+      }
+      const camp = kind === 'landmark' && state.look === 'callhorn' ? campOf(state.camp) : null;
+      if (camp) {
+        const stars = starsOf(camp);
+        out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: 2.3, wide: 1, low: 0, shape: { thing: id }, tell: () => ({ name: camp.name, what: stars === 1 ? '1 star of 5' : `${stars} stars of 5`, text: `For ${camp.people.charAt(0).toLowerCase()}${camp.people.slice(1)}. Blow the horn to call your friends.`, health: null, item: null, has: null }) });
         continue;
       }
       const say = THINGS_SAY[kind];
