@@ -1,6 +1,7 @@
 // The fight sounds one at a time, on the page for combat (/?test=feel), the most frequent first. Tobias heard all of them at once on 31 December 2026 and wants to say something about each: "Maybe I will have to go through these one at a time".
 // Each is an ordinary entry with the usual comment box, in a fight with one enemy or a few, where only the sounds are heard that it is about (`hears`). The first is /?test=sound-moonsliver, and “Next” goes on from there.
 // When a sound changed after a comment, count the `round` of its entry up and say what is new. Sliders and more versions of each sound are in the sound lab (/?test=sound).
+import { ALPHA } from '../rules/alpha';
 import type { Fresh } from './fresh';
 
 const GEAR = (weapon: string) => `${weapon},-,yellow_pendant,leather_boots`;
@@ -14,7 +15,7 @@ const again = (what: string): Partial<Fresh> => ({ round: 2, about: `${what} Und
 /** A weapon: its swings, its blows, and whatever else its attacks make. */
 const weapon = (id: string, name: string, more = '') => sound(id, name, 'Hold left click for the whole combo, then PRESS.', `(swing|hit|thud)\\.${id}\\..+${more}`, { feel: GEAR(id) });
 
-export const FRESH_SOUNDS: readonly Fresh[] = [
+export const FRESH_SOUNDS: readonly Fresh[] = ALPHA ? [] : [
   { ...weapon('moonsliver', 'Silver Sword'), ...again('New in this round: only the hits. Each is now one whole sound: a sharp cut, a thump, and a few leaves of what it hits. The last one of the combo is much heavier. The swings stay as they were.') },
   sound('beaten', 'An enemy falls', 'Knock the imps over, one after the other. They come again.', 'beaten\\..+|drop|tuft', { fight: 'imp*3', ...again('New in this round: every enemy falls with a sound of its own, on top of a soft thud. At the right, under Enemies, you can call any other one and knock it over.') }),
   sound('imp', 'The imp', 'Don’t fight. Let it come, and hear it warn you and strike.', '(?!beaten)[a-z]+\\.imp', { fight: 'imp', ...again('New in this round: the imp has a new voice. It snarls while it winds up, you hear its claw as it strikes, and it sniffs at you after it hit you.') }),
