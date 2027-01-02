@@ -64,7 +64,7 @@ export interface Build {
   readonly slots: Readonly<Record<WearSlot, SlotBuild | null>>;
   /** Health that the hearts add. */
   readonly health: number;
-  /** What part less damage this person and friends close by take, from their Bluebells. See SHELTER in combat.ts. */
+  /** What part less damage this person takes, from their Bluebells. See SHELTER in combat.ts. */
   readonly guards: number;
   /** So much armor for each enemy close by, from their Burdocks, see features/tough.ts. */
   readonly clings: number;

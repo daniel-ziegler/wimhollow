@@ -38,14 +38,14 @@ export function groupOf(item: ItemId): Group | null {
 
 /** Who it is for. What nearly every build can use is for all of them, so that no button hides something useful. */
 export function rolesOf(item: ItemId): readonly Role[] {
-  const piece = pieceOf(item)!, { bends, chain, guards } = piece, turns = elementOf(item);
+  const piece = pieceOf(item)!, { bends, chain } = piece, turns = elementOf(item);
   switch (groupOf(item)) {
     case 'gear': return !isWeapon(item) && !isShield(item) ? ALL : isShield(item) ? ['tank'] : staffOf(item) ? ['healer'] : ['damage'];
     case 'element': return turns === 'life' ? ALL : bends?.on === 'life' ? ['healer'] : turns || bends?.on ? ['damage'] : ALL;
     // Damage and healing grow together, except where only a hit counts.
     case 'damage': { const is = changeOf(item); return is.crits || is.finishes || is.opens ? ['damage'] : ['damage', 'healer']; }
     case 'speed': return ['damage', 'healer'];
-    case 'health': return guards || momentOf(item) ? ['tank', 'healer'] : changeOf(item).steals ? ['tank', 'damage'] : ['tank'];
+    case 'health': return momentOf(item) ? ['tank', 'healer'] : changeOf(item).steals ? ['tank', 'damage'] : ['tank'];
     case 'chain': return chain!.starts === 'hurt' || chain!.spell === 'heals' ? ['tank', 'healer'] : chain!.does === 'casts' || chain!.does === 'bursts' || chain!.does === 'echoes' ? ['damage'] : ALL;
     default: return ALL;
   }

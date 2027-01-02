@@ -21,7 +21,7 @@ import { cookStageOf, smellsSoup } from '../../cook';
 import { findsNear } from '../../finds-near';
 import { spiritStageOf } from '../../stump-spirit';
 import { SPIRIT_NAME } from '../../../rules/stump-spirit';
-import { farmMarks, hasWonHere, trackedGoals } from '../../goals';
+import { farmMarks, hasWonHere, mantisWaits, trackedGoals } from '../../goals';
 import { isAway, nameOf, rareTreesOf, type RareWood } from '../../../rules/chopping';
 import type { Game } from '../../game';
 import { HOME } from '../../home';
@@ -111,7 +111,8 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
     x, z, icon: 'garden' as const, name: all.map(one => itemInfo(one).name).join(' and '), unseen: true as const, wanted: step === 'own' && follows.has(mapGoal(id)), ...(step === 'own' && { track: mapGoal(id) }), shows: { item: id, how: step === 'made' ? 'made' as const : step === 'known' ? 'known' as const : 'waits' as const },
     line: step === 'made' ? 'You have made it.' : step === 'known' ? 'You know the recipe. Craft it at a workbench.' : WEAPON_MAPS[id].boss ? BOSS_MAPS[WEAPON_MAPS[id].boss].task : 'Solve this puzzle to learn the recipe.',
   })); },
-  ({ gear, land: { map: { mantis } } }) => (gear && mantis ? [{ x: mantis.x, z: mantis.z, icon: 'seamantis', name: 'The Seamantis', line: 'Someone sleeps in all that silk.', boss: true }] : []),
+  // Gone once you have beaten her, because she doesn't wake for you again until she is the Midnight Seamantis.
+  game => { const { gear, land: { map: { mantis } } } = game; return gear && mantis && mantisWaits(game) ? [{ x: mantis.x, z: mantis.z, icon: 'seamantis', name: 'The Seamantis', line: 'Someone sleeps in all that silk.', boss: true }] : []; },
   ({ gear, land: { map } }) => (gear ? ([['knightshift', 'Brightbeard', 'He is old, and he would love a fight.'], ['snufferer', 'The Pandragon', 'It was asleep. Now it isn’t.']] as const).flatMap(([kind, name, line]) => { const at = lateHome(map, kind); return at ? [{ ...at, icon: kind, name, line, boss: true as const }] : []; }) : []),
   ({ gear, land: { map: { ram } } }) => (gear && ram ? [{ x: ram.x, z: ram.z, icon: 'bellwether', name: 'The Tollstorm', line: 'It sleeps very deeply.', boss: true }] : []),
   ({ land: { map: { boss } } }) => (boss ? [{ x: boss.x, z: boss.z, icon: 'wartlock', name: 'The Wartlock', line: 'Something snores in that shell.', boss: true }] : []),
