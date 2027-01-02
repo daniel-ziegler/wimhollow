@@ -1735,6 +1735,8 @@ class CombatScene implements Scene {
         else if (h.does === 'fan' || h.does === 'ray') {
           bits.throw('dust', 7, h.x, h.z, back, 0.8, 2.2, DUST);
           this.stir.loosed(h, h.dir, 1.6);
+          // The greatbow kicks back.
+          if (h.by === this.game.you && this.fight.weaponOf(h.by) === 'emberwood_greatbow') this.kicks(back, this.fight.swings.get(h.by)?.move === 2 ? 0.14 : 0.09, now);
         } else if (h.does === 'quick' || h.does === 'twin') this.stir.loosed(h, h.dir, 1);
         break;
       }
