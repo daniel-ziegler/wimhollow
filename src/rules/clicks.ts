@@ -29,7 +29,7 @@ export const CLICKS: { readonly [I in ItemId]?: Clicks } = {
   silver_shield: { left: 'enemies', right: { at: 'both', wait: 6000, costs: 24 } },
   nightglass_halberd: { left: 'enemies', right: { at: 'enemies', wait: 8000, costs: 24 } },
   nightglass_daggers: { left: 'enemies', right: { at: 'enemies', wait: 6000, costs: 24 } },
-  moonwood_lantern: { left: 'both', right: { at: 'friends', wait: 1000, costs: 0 } },
+  moonwood_lantern: { left: 'both', right: { at: 'friends', wait: 0, costs: 0 } },
   storm_staff: { left: 'enemies', right: { at: 'enemies', wait: 1500, costs: 9 } },
 };
 /** How long the right click of a weapon waits, in milliseconds. 0 without one, or with the older kind of gear. */

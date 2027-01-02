@@ -9,3 +9,4 @@ The strings are from the harp in [tonejs-instruments](https://github.com/nbrosow
 | `run.mp3` | F4, A4, C5, E5 |
 | `dance.mp3` | E3, G3, B3, E4 |
 | `guard.mp3` | F2, C3, A3, F4 |
+| `heal.mp3` | C3, G3, E4, C5 |

@@ -3,7 +3,7 @@
 import { THREAD, THREAD_ITEMS, threadLevel, type HigherThread } from '../../rules/golden-thread';
 import { manages, secondsFor, TIERS, type Tier } from '../../rules/hardness';
 import { HOOK_IN } from '../../rules/features/halberd';
-import { SONG, SONGS } from '../../rules/songs';
+import { HEALS_MORE, SONG, SONGS } from '../../rules/songs';
 import { ARRIVES, CRACKS, DASHES as TO_GHOST, GHOST, MARK, PASSES } from '../../rules/features/nightglass-shield';
 import { COPIES, FIGURE, SWITCHES } from '../../rules/features/daggers';
 import { AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, type AxeId } from '../../rules/chopping';
@@ -60,8 +60,9 @@ const damage = (much: number): Does => ({ k: 'damage', much });
 
 // ---- main hands ----
 
-/** What each song of the Moonwood Harp does to whoever hears it: something good for friends, and the opposite for enemies. */
+/** What each song of the Moonwood Harp does to whoever hears it: something good for friends, and the opposite for enemies. The Healing Song makes you heal more instead. */
 const songs = (more: Pick<Effect, 'lasts'>): Effect[] => SONGS.flatMap(({ id, much, foes }): Effect[] => {
+  if (id === 'heal') return [{ when: 'song_heal', does: stat('mended', much), to: 'group', ...more }, { when: 'plays_heal', does: stat('healing', HEALS_MORE) }];
   const when = `song_${id}` as const, does = (good: number, bad: number) => (id === 'run' ? [stat('walk', good), stat('walk', -bad)] : id === 'dance' ? [stat('attack', good), stat('attack', -bad)] : [stat('taken', -good), stat('taken', bad)]) as [Does, Does], [good, bad] = does(much, foes);
   return [{ when, does: good, to: 'group', ...more }, { when, does: bad, to: 'hit', ...more }];
 });
@@ -183,7 +184,7 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
     case 'ramhorn_bow': return [{ does: hit, to: 'all', within: RAIN.wide * bigger, times: RAIN.hits, over: RAIN.hits * RAIN.every }];
     case 'bloom_staff': return [{ does: hit, to: 'all', within: reach }, { does: { k: 'push' }, to: 'hit' }, { does: { k: 'negates' }, to: 'group', within: PETALS.near * bigger, lasts: PETALS.lasts * efficacy }, { when: 'stopped', does: hit, to: 'all', within: reach }];
     case 'cloud_staff': return [{ does: hit, to: 'all', within: reach }, { does: { k: 'push' }, to: 'hit' }, { ...(!HELPING.bare && { with: 'life' as const }), does: { k: 'heal', much: BURST.heals * power }, to: 'friends', within: reach }, { with: 'life', does: { k: 'heal', much: BURST.self * power }, to: 'you' }];
-    case 'moonwood_lantern': return [{ does: { k: 'songs' } }, { when: 'sung', does: { k: 'heal', much: SONG.chorus.heals * power }, to: 'group', within: SONG.chorus.reach * bigger }, { when: 'sung', does: { k: 'louder', part: SONGS[0]!.strong }, to: 'everyone', within: SONG.chorus.reach * bigger, lasts: SONG.chorus.lasts * efficacy }];
+    case 'moonwood_lantern': return [{ does: { k: 'songs' } }, { when: 'sung', does: { k: 'heal', much: SONG.chorus.heals * power }, to: 'group', within: SONG.chorus.reach * bigger }, { when: 'sung', does: { k: 'louder' }, to: 'everyone', within: SONG.chorus.reach * bigger, lasts: SONG.chorus.lasts * efficacy }];
     case 'edelweiss_spear': return [1, 2, 3].flatMap((many): Effect[] => {
       const when = many === 1 ? 'tap' as const : { held: RUSH.held[many - 2]! }, far = [LUNGE.one, LUNGE.two, LUNGE.three][many - 1]!;
       return [{ when, does: { k: 'move', far } }, { when, does: { k: 'blows', each: stabsOf(many).map(m => moveIn('edelweiss_spear', m).damage * power) }, to: 'line' }];
