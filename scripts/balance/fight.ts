@@ -4,7 +4,7 @@ import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import { STEP_MS } from '../../src/rules/config';
 import { FEATURES } from '../../src/rules/features';
 import { buildOf, type Build } from '../../src/rules/features/build';
-import { healthOf, isDown } from '../../src/rules/features/combat';
+import { heal, healthOf, isDown } from '../../src/rules/features/combat';
 import { liftPockets, lay } from '../../src/rules/features/patchwork';
 import { rightOf } from '../../src/rules/clicks';
 import { CHASE, healthFor, SWINGS } from '../../src/rules/features/bosses/alike';
@@ -27,6 +27,9 @@ const CLEVER = process.env.DODGE !== 'old';
 export const MORE = (process.env.MORE ?? '').split(',').filter(Boolean).map(Number);
 // "FIRST=on" gives the Seamantis the weaker blows of a first meeting.
 const FIRST = process.env.FIRST === 'on';
+
+// Whoever fell wakes up with a fifth of their health, and eats a star berry on the way back. EATS=0: they run straight back in.
+const EATS = Number(process.env.EATS ?? 80);
 
 const HOLDS = new Set<string>(['storm_staff']);
 
@@ -109,7 +112,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
       b.health = me.health;
       if (minds === p) result.aimed[k]! += STEP_MS / 1000;
       if (walks && isDown(adventure, p) && now >= b.gone) b.gone = now + walks * 1000;
-      if (now < b.gone) { adventure.moveTo(p, spawn.x - 24, spawn.z + k * 2); if (now + STEP_MS >= b.gone) adventure.moveTo(p, boss.x - 9, boss.z); }
+      if (now < b.gone) { adventure.moveTo(p, spawn.x - 24, spawn.z + k * 2); if (now + STEP_MS >= b.gone) { adventure.moveTo(p, boss.x - 9, boss.z); if (!isDown(adventure, p)) heal(adventure, p, EATS); } }
       if (now < b.gone || isDown(adventure, p)) continue;
       const notices = (key: string) => { if (!b.minds.has(key)) b.minds.set(key, will() < skill); return b.minds.get(key)!; };
       let dx = 0, dz = 0, flees = false, hurry = false;
