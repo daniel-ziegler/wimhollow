@@ -3,6 +3,8 @@
 export type Power = 'rush' | 'gather' | 'leap' | 'giant' | 'vanish' | 'banner';
 /** What the Rallying Banner gives besides its usual help. Later that comes from the patches that touch the pendant. */
 export type Cloth = 'plain' | 'damage' | 'healing' | 'fire';
+/** How the cloth looks. Two elements have a look of their own and are no help that somebody picks. */
+export type ClothLook = Cloth | 'shadow' | 'radiance';
 export const POWERS: { on: boolean; now: Power; cloth: Cloth } = { on: false, now: 'rush', cloth: 'plain' };
 /** wait: milliseconds from one press to the next. level: from which one on its map can be bought. */
 export const POWER_INFO: Readonly<Record<Power, { readonly name: string; readonly says: string; readonly wait: number; readonly level: number }>> = {

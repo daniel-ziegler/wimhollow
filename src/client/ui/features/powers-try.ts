@@ -14,7 +14,7 @@ const FOES = [['Group', 'imp.veteran*3,cub'], ['Eight small', 'imp*8'], ['One st
 const ARMS = [['Sword', 'moonsliver'], ['Hammer', 'bellringer'], ['Shield', 'acorn_shield'], ['Staff', 'storm_staff'], ['Bow', 'willow_bow']] as const satisfies readonly (readonly [string, ItemId])[];
 export const powersTry: StartScreen = app => {
   if (!POWERS.on) return {};
-  const box = document.createElement('div'); let friends = 0, foes = 0, open = false;
+  const box = document.createElement('div'); let friends = 0, foes = 0, open = false, told = '', until = 0;
   box.id = 'powers-try';
   const maps = new URLSearchParams(location.search).get('test') === 'maps', levels = [...new Set(PENDANT_IDS.map(id => opensAt(id)!))].sort((a, b) => a - b);
   box.classList.toggle('beside-maps', maps); box.classList.toggle('beside-board', NEW.on);
@@ -26,11 +26,16 @@ export const powersTry: StartScreen = app => {
     return all.length ? `Patches at your pendant add, for everyone beside the banner: ${all.join(', ')}.` : 'Patches that touch your pendant also work for everyone beside the banner.';
   };
   let held = app.game.worn.weapon ?? app.game.worn.offhand;
+  /** On an upright phone the usual card would lie right over you and hide what you try, so it stands down here for a while. */
+  const tell = (text: string) => {
+    if (!matchMedia('(max-aspect-ratio: 1/1)').matches) { app.say(text); return; }
+    told = text; clearTimeout(until); until = window.setTimeout(() => { told = ''; draw(); }, 6000);
+  };
   const draw = () => {
     box.classList.toggle('open', open);
     // Beside the board that sells the maps there is nobody to fight, and the pendants that you make decide what Shift does.
     if (maps) { const { level } = standingOf(app.game); box.innerHTML = `<button type="button" class="fold" aria-expanded="${open}" data-do="fold">${open ? 'Close' : `Level ${level} · Change`}</button>` + row('Your level', levels.filter(n => n >= level).map(n => [String(n), n === level, `level:${n}`] as const)); return; }
-    box.innerHTML = `<button type="button" class="fold" aria-expanded="${open}" data-do="fold">${open ? 'Close' : `${POWER_INFO[POWERS.now].name} · Change`}</button>`
+    box.innerHTML = (told && !open ? `<p>${told}</p>` : '') + `<button type="button" class="fold" aria-expanded="${open}" data-do="fold">${open ? 'Close' : `${POWER_INFO[POWERS.now].name} · Change`}</button>`
       + row('Shift', POWER_IDS.map(id => [id === 'banner' ? 'Banner' : POWER_INFO[id].name, POWERS.now === id, `power:${id}`] as const));
     // The new patchwork has buttons of its own for the rest, and its patches decide what a banner gives.
     if (NEW.on) { if (POWERS.now === 'banner') box.innerHTML += `<p>${gives()}</p>`; return; }
@@ -43,8 +48,8 @@ export const powersTry: StartScreen = app => {
     const does = (e.target as Element).closest<HTMLElement>('[data-do]')?.dataset.do, [what, to = ''] = does?.split(':') ?? [];
     if (!what) return;
     if (what === 'fold') open = !open;
-    if (what === 'power' && isPower(to)) { POWERS.now = to; app.ask('powers', { power: to }); app.say(`${POWER_INFO[to].name}: ${POWER_INFO[to].says}. Ready every ${POWER_INFO[to].wait / 1000} seconds.`); open = false; }
-    if (what === 'cloth' && isCloth(to)) { app.ask('powers', { cloth: to }); POWERS.cloth = to; app.say(`${CLOTHS[to].name} banner: ${CLOTHS[to].says}.`); open = false; }
+    if (what === 'power' && isPower(to)) { POWERS.now = to; app.ask('powers', { power: to }); tell(`${POWER_INFO[to].name}: ${POWER_INFO[to].says}. Ready every ${POWER_INFO[to].wait / 1000} seconds.`); open = false; }
+    if (what === 'cloth' && isCloth(to)) { app.ask('powers', { cloth: to }); POWERS.cloth = to; tell(`${CLOTHS[to].name} banner: ${CLOTHS[to].says}.`); open = false; }
     if (what === 'level') { app.ask('powers', { level: Number(to) }); open = false; }
     if (what === 'foes') { foes = Number(to); app.ask('testing', { meet: FOES[foes]![1] }); open = false; }
     if (what === 'arms') { app.ask('gear', { wear: to }); open = false; }

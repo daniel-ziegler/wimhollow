@@ -33,9 +33,10 @@ const KINDS = {
   around: /* glsl */`
   float l = length(vP), turn = atan(vP.x, vP.y), d = uR - l; if (d < 0.) discard;
   // Light that lies along the edge and licks inward in slow tongues. The ground inside stays free.
-  float flow = ns(vec2(cos(turn), sin(turn))*3.6 + vec2(uAge*.16, uSeed)), tongue = .22 + 1.05*flow*flow, come = smoothstep(0., .2, uAge*2.2 - abs(turn)/3.14159);
-  float glow = pow(max(0., 1. - d/tongue), 1.6), line = smoothstep(0., .03, d)*(1. - smoothstep(.05, .1 + .06*flow, d));
-  vec3 c = mix(uColor, vec3(1.), .25*glow + .45*line); float a = (glow*(.34 + .3*uMuch) + line*(.5 + .4*uMuch))*come;`,
+  float flow = ns(vec2(cos(turn), sin(turn))*3.6 + vec2(uAge*.16, uSeed)), lick = ns(vec2(turn*7. + uSeed, uAge*.5)), tongue = .18 + 1.25*flow*flow*(.45 + .9*lick), come = smoothstep(0., .2, uAge*2.2 - abs(turn)/3.14159);
+  // Here and there it nearly goes out, and comes back elsewhere, so it never looks like a drawn circle.
+  float strong = .16 + 1.1*smoothstep(.25, .8, flow*.65 + lick*.45), glow = pow(max(0., 1. - d/tongue), 1.3)*smoothstep(0., .16, d)*strong, line = smoothstep(0., .04, d)*(1. - smoothstep(.02 + .1*flow*lick, .07 + .16*flow*lick, d))*smoothstep(.42, .66, flow*.6 + lick*.5)*.6;
+  vec3 c = mix(uColor, vec3(1.), .25*glow + .45*line); float a = (glow*(.5 + .35*uMuch) + line*(.5 + .4*uMuch) + .1*smoothstep(0., .05, d)*(1. - smoothstep(.05, .5, d)))*come;`,
   /** uMuch: how far along they are. */
   furrow: /* glsl */`
   float on = vP.y/uR, x = vP.x + .06*(ns(vec2(vP.y*2., uSeed)) - .5), torn = ns(vec2(vP.x*9. + uSeed, vP.y*2.2)); if (on < 0. || on > uMuch) discard;
@@ -82,6 +83,8 @@ export class PowerMarks {
   mist(x: number, z: number, now: number) {
     const mesh = new THREE.Mesh(BOARD, mistPaint()); mesh.position.set(x, heightAt(x, z), z); mesh.quaternion.copy(FACING); mesh.renderOrder = 2.2; this.group.add(mesh); this.mists.push({ mesh, at: now });
   }
+  /** One of each, for the samples that are drawn behind the loading screen. */
+  samples(): THREE.Object3D[] { return [...(Object.keys(KINDS) as Kind[]).map(kind => new THREE.Mesh(PLANE, paintOf(kind, 1, 0.5, '#ffffff'))), new THREE.Mesh(BOARD, mistPaint())]; }
   clear() { for (const m of [...this.all]) this.drop(m); for (const m of this.mists.splice(0)) { this.group.remove(m.mesh); m.mesh.material.dispose(); } }
   frame(now: number) {
     for (const m of [...this.all]) { const ms = now - m.at, u = m.mesh.material.uniforms; if (ms > m.lasts) { this.drop(m); continue; } u.uAge!.value = Math.max(0, ms) / 1000; u.uMuch!.value = m.much; u.uShown!.value = m.shown; }

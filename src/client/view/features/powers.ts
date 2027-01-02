@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { PowerNews } from '../../../rules/features/powers';
 import { clamp, mix, smooth } from '../../../rules/numbers';
-import { BANNER, GATHERING, GROWING, LEAPING, POWERS, type Cloth, type Power } from '../../../rules/powers';
+import { BANNER, GATHERING, GROWING, LEAPING, POWERS, type ClothLook, type Power } from '../../../rules/powers';
 import { dashOf } from '../../dash';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
@@ -38,17 +38,19 @@ const LIFT = 1.55, /** When the foot of a banner meets the ground after the pres
 const grown = (ms: number) => (ms < 90 ? mix(1, 0.9, smooth(ms / 90)) : ms < 230 ? mix(0.9, GROWING.body + 0.2, smooth((ms - 90) / 140)) : ms < 400 ? mix(GROWING.body + 0.2, GROWING.body, smooth((ms - 230) / 170)) : GROWING.body);
 const SHRINKS = { waits: 160, takes: 260 };
 
-/** Cloth and its darker and paler side, the sign on it, and the seam on the ground. */
-const LOOKS: Record<Cloth, { cloth: Tones; seam: string; sign: readonly (readonly [number, number])[] }> = {
+/** ClothLook and its darker and paler side, the sign on it, and the seam on the ground. */
+const LOOKS: Record<ClothLook, { cloth: Tones; seam: string; sign: readonly (readonly [number, number])[] }> = {
   plain: { cloth: [0x27468c, 0x3f74c9, 0x86b4f0], seam: '#5b95ea', sign: Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2, r = i % 2 ? 0.11 : 0.25; return [Math.sin(a) * r, Math.cos(a) * r] as const; }) },
   damage: { cloth: [0x8c2333, 0xd0424a, 0xf58a78], seam: '#ec5f58', sign: [[0, 0.3], [0.07, 0.2], [0.07, -0.08], [0.18, -0.08], [0.18, -0.15], [0.05, -0.15], [0.05, -0.29], [-0.05, -0.29], [-0.05, -0.15], [-0.18, -0.15], [-0.18, -0.08], [-0.07, -0.08], [-0.07, 0.2]] },
   healing: { cloth: [0x2c6b46, 0x4fa964, 0x9fdc92], seam: '#6fce7c', sign: [[0, 0.12], [0.07, 0.21], [0.17, 0.22], [0.24, 0.14], [0.22, 0.02], [0.12, -0.12], [0, -0.24], [-0.12, -0.12], [-0.22, 0.02], [-0.24, 0.14], [-0.17, 0.22], [-0.07, 0.21]] },
   fire: { cloth: [0x9a3d14, 0xe8792a, 0xffbd5a], seam: '#ff9440', sign: [[0.02, 0.32], [0.05, 0.16], [0.13, 0.08], [0.15, 0.17], [0.21, 0.02], [0.19, -0.13], [0.09, -0.24], [-0.07, -0.25], [-0.18, -0.15], [-0.2, 0], [-0.13, 0.1], [-0.1, 0.02], [-0.05, 0.16]] },
+  shadow: { cloth: [0x2a2148, 0x54428c, 0x9a82d8], seam: '#8f74e0', sign: [[0.174, 0.207], [0.234, 0.135], [0.266, 0.047], [0.266, -0.047], [0.234, -0.135], [0.174, -0.207], [0.092, -0.254], [0.0, -0.27], [-0.092, -0.254], [-0.174, -0.207], [-0.234, -0.135], [-0.266, -0.047], [-0.266, 0.047], [-0.234, 0.135], [-0.174, 0.207], [-0.113, 0.15], [-0.137, 0.085], [-0.137, 0.015], [-0.113, -0.05], [-0.069, -0.103], [-0.008, -0.138], [0.06, -0.15], [0.128, -0.138], [0.189, -0.103], [0.233, -0.05], [0.257, 0.015], [0.257, 0.085], [0.233, 0.15]] },
+  radiance: { cloth: [0xd9b56a, 0xfff0c2, 0xfffdf2], seam: '#ffdf7d', sign: Array.from({ length: 32 }, (_, i) => { const a = i / 32 * Math.PI * 2, r = [0.15, 0.17, 0.29, 0.17][i % 4]!; return [Math.sin(a) * r, Math.cos(a) * r] as const; }) },
 };
 const WOOD: Tones = [0x5a3826, 0x94613c, 0xc99259], GOLD: Tones = [0xa9681f, 0xedb23f, 0xffe59a], CREAM: Tones = [0xcbb48c, 0xf6ead0, 0xfffaf0], HIGH = 2.45, CLOTH = { wide: 0.52, tall: 1.35 };
 const flatOf = (points: readonly (readonly [number, number])[], deep: number) => new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth: deep, bevelEnabled: false });
 /** The pole stands at 0,0, and the cloth hangs from y 0, so that it can swing. */
-function bannerShape(cloth: Cloth) {
+function bannerShape(cloth: ClothLook) {
   const look = LOOKS[cloth], { wide, tall } = CLOTH;
   const hung = (w: number, top: number, low: number) => flatOf([[-w, top], [w, top], [w, low], [w * 0.5, low - 0.16], [0, low + 0.12], [-w * 0.5, low - 0.16], [-w, low]], 0.03);
   return {
@@ -66,7 +68,7 @@ const GRIPS = ['#3b62c4', '#8fc2ff', '#f4fbff'], GLOOM = [0xbfb0ff, 0x8f7ee0, 0x
 const HEAVY: Tint = [new THREE.Color(0xfff6d8), new THREE.Color(0xf0c067)], PULLS: Tint = [new THREE.Color(0xf4fbff), new THREE.Color(0x8fc2ff)], UNSEEN: Tint = [new THREE.Color(0xf3eeff), new THREE.Color(0x8f7ee0)];
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), state = powersOf(game), doing = new Map<number, { power: Power; at: number; dir: number; fell?: true }>(), air = airOf(game);
-  const marks = new PowerMarks(), landings = new Map<number, MarkOnGround>(), pulls: Pull[] = [], stands = new Map<number, Stands>(), shrinks = new Map<number, number>(), shapes = new Map<Cloth, ReturnType<typeof bannerShape>>(), eye = new THREE.Vector3(-0.55, -0.66, -0.55).normalize();
+  const marks = new PowerMarks(), landings = new Map<number, MarkOnGround>(), pulls: Pull[] = [], stands = new Map<number, Stands>(), shrinks = new Map<number, number>(), shapes = new Map<ClothLook, ReturnType<typeof bannerShape>>(), eye = new THREE.Vector3(-0.55, -0.66, -0.55).normalize();
   const spot = (who: number) => (who === game.you ? game.me?.shown ?? game.position : game.people.get(who)?.shown) ?? null;
   const fill = inkFill(), line = inkLine();
 
@@ -118,6 +120,12 @@ function live(game: Game): Scene {
   }
   return {
     group, grounded: true, early: true,
+    // Only on the page where they can be tried, and later wherever somebody wears such a pendant.
+    first() {
+      if (!POWERS.on) return [];
+      const ribbon = new Ribbon(GRIPS, 9, 12), { pole } = bannerShape('plain'); fades(ribbon.mesh.material);
+      return [...marks.samples(), ribbon.mesh, ...[fill, line, shadow].map(paint => new THREE.Mesh(pole, paint))];
+    },
     welcome() { marks.clear(); landings.clear(); blows.length = 0; armed = null; pulls.splice(0).forEach(dropPull); for (const s of stands.values()) dropStand(s); doing.clear(); shrinks.clear(); state.clear(); },
     news(news) {
       const m = news as PowerNews & { own?: true }, now = performance.now();
