@@ -26,9 +26,9 @@ const random = (seed: number) => { let n = (seed * 48271 + 11) % 2147483647; ret
 
 /** right: when they right-click. dash: only out of the way, or also into enemies to strike out of it. charge: hold what can be held until it is full. */
 export interface Habit { right: 'often' | 'surge' | 'never'; dash: 'away' | 'into'; charge: boolean }
-export interface Fight { /** Their step on the ladder by its name, or by its number: 5 is a Champion 1. */ foes: readonly (readonly [ImpKind, TierId | number])[]; /** A friend with a plain sword fights beside them. */ friend?: true; /** So many people with this same build fight together. */ team?: number; /** Enemies last so many times as long, without hitting any harder: a high step of the ladder would knock people out with one blow, and then heal. */ tough?: number }
+export interface Fight { /** Their step on the ladder by its name, or by its number: 5 is a Champion 1. */ foes: readonly (readonly [ImpKind, TierId | number])[]; /** A friend with a plain sword fights beside them. */ friend?: true; /** So many people with this same build fight together. */ team?: number; /** People with different builds fight together, instead of `team`. */ mixed?: readonly (readonly Row[])[]; /** Enemies last so many times as long, without hitting any harder: a high step of the ladder would knock people out with one blow, and then heal. */ tough?: number }
 /** seconds: until all enemies are gone. lost: health that was lost and not healed, as a part of all health, so 1 is a whole life. healed: the same for what came back. */
-export interface Outcome { seconds: number; lost: number; healed: number; lowest: number; won: boolean; friend: number; rights: number; shifts: number; /** How often they wanted to right-click and had too little energy, in half seconds. */ short: number; /** How often each patch that acts by itself did. */ acts: Record<string, number> }
+export interface Outcome { seconds: number; lost: number; healed: number; lowest: number; won: boolean; friend: number; rights: number; shifts: number; /** How often they wanted to right-click and had too little energy, in half seconds. */ short: number; /** How often each patch that acts by itself did. */ acts: Record<string, number>; /** What each of them lost and got back, as parts of their own health. */ each: readonly { lost: number; healed: number }[] }
 
 const COMES = new Set(['wind', 'pounce', 'slash', 'bounce', 'crouch', 'spring', 'snarl', 'snap', 'slap', 'rush', 'blow', 'peek', 'brace', 'emerge']);
 const FAR_KINDS = new Set<ImpKind>(['netter', 'hive', 'bellstilt']);
@@ -41,7 +41,7 @@ const MOST = 120_000;
 export interface Skill { /** The part of attacks they see coming. */ sees: number; /** How far off they aim, in radians. */ aims: number; /** The part of the time they do nothing. */ rests: number }
 export const PERSON: Skill = { sees: 0.6, aims: 0.12, rests: 0.12 };
 
-export function arena(rows: readonly Row[], { foes, friend, team = 1, tough = 1 }: Fight, habit: Habit, seed = 1, skill: Skill = PERSON): Outcome {
+export function arena(rows: readonly Row[], { foes, friend, team = 1, mixed, tough = 1 }: Fight, habit: Habit, seed = 1, skill: Skill = PERSON): Outcome {
   let now = 1e12;
   const luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, world = new World(OPEN as never), { spawn } = OPEN, acts: Record<string, number> = {};
   const ready = new Map<number, Record<string, number>>();
@@ -54,7 +54,7 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, tough = 1 
       else if (message.feature === 'stacks') { const { t } = message.news as { t: string }; if (t !== 'on') acts[t] = (acts[t] ?? 0) + 1; }
     },
   } as never, true, true);
-  const bots = (friend ? [rows, FRIEND] : Array.from({ length: team }, () => rows)).map((mine, i) => {
+  const bots = (friend ? [rows, FRIEND] : mixed ?? Array.from({ length: team }, () => rows)).map((mine, i) => {
     const p = world.join(`P${i}`, 0 as never);
     adventure.joined(p);
     const count: Partial<Record<ItemId, number>> = { needle: 1 };
@@ -139,5 +139,5 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, tough = 1 
     }
   }
   const [me, other] = bots;
-  return { seconds, lost: me!.lost, healed: me!.healed, lowest: me!.lowest, won, friend: other?.lost ? other.lost - other.healed : 0, rights: me!.rights, shifts: me!.shifts, short: me!.short, acts };
+  return { seconds, lost: me!.lost, healed: me!.healed, lowest: me!.lowest, won, friend: other?.lost ? other.lost - other.healed : 0, rights: me!.rights, shifts: me!.shifts, short: me!.short, acts, each: bots.map(({ lost, healed }) => ({ lost, healed })) };
 }

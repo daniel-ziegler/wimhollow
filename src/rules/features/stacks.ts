@@ -252,6 +252,8 @@ const doesOn = (adventure: Adventure, who: Enemy): { element: Element; s: Stack;
   const all = worldOf(adventure).on.get(who);
   return all ? [...all].map(([element, s]) => { const rules = rulesFor(element, bendsOf(adventure, s.by)); return { element, s, most: rules.most, hold: holdOn(adventure, who, all, element, rules) }; }) : [];
 };
+/** Fire doesn't grow with the weapon, so a ring of light makes it stronger here. The rest already has it from the blow. */
+const lit = (adventure: Adventure, by: Player) => (BASES.radiance && (shining.get(by) ?? 0) > adventure.now ? 1 + LIGHT.stronger : 1);
 function hurt(adventure: Adventure, player: Player, who: Enemy, damage: number, by: Element) { if (damage >= 0.05 && !isGone(adventure, who)) dealsAs(by, () => { harm(adventure, player, who, tenth(damage)); }); }
 
 const room = new WeakMap<Player, { left: number; at: number }>();
@@ -423,7 +425,7 @@ export const stacks: Feature = {
           // From when it was due and not from now, or the steps of the world would make a fast one slower than it says.
           const bites = VERBS.on ? 1 + Math.floor(Math.min(now - s.bite, STEP_MS) / every) : 1;
           s.bite = VERBS.on ? Math.max(s.bite + bites * every, now - STEP_MS) : now + every;
-          for (const { by, rate } of burnOf(adventure, who, all, element, s)) hurt(adventure, by, who, rate * s.many * bites * every / 1000, element);
+          for (const { by, rate } of burnOf(adventure, who, all, element, s)) hurt(adventure, by, who, rate * s.many * bites * every / 1000 * (element === 'fire' ? lit(adventure, by) : 1), element);
         }
       }
       // Stacks of whoever fell stay until here, so that what a defeat sets off can still ask for them.
