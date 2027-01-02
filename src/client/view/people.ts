@@ -79,6 +79,8 @@ const along = (way: readonly [number, number, number], out: readonly [number, nu
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
 };
 const HANGS = along([FIST[0], FIST[1], FIST[2]], [1, 0, 0]);
+/** Nothing of these ever hits the ground, so they stay above it in the middle of an attack too, such as while somebody walks along and leans. */
+const PLAYED: ReadonlySet<string> = new Set(['moonwood_lantern', 'cloud_staff', 'bloom_staff']);
 /** Over someone who is hurt. */
 const FLASH = 0xfff8e4, HURT = new THREE.Color(OWN_HIT.color), RING = new THREE.Color(0xfff3c0);
 /** Where the shield sits: so far down the arm and out from it, how big it is, and the arm in front of the chest while it is raised. `roll` keeps the acorn's tip up, hanging and raised. */
@@ -1013,7 +1015,7 @@ export class PeopleView {
     if (drawn <= 0) this.wornClear(up, joint, sheathed ? this.cover! : shape, ease);
     else if (!thing.string.length) {
       // On its way to the back it goes from the one to the other, or it would turn all at once as it gets there.
-      const much = 1 - (pose?.strikes ?? 0), hand = inHand(drawn);
+      const strikes = pose?.strikes ?? 0, much = 1 - (PLAYED.has(thing.item) ? strikes * 0.5 : strikes), hand = inHand(drawn);
       clears(up, joint, shape, (pose?.blade?.slide ?? 0) / SIZE, much * hand, CLEAR.high, undefined, ease, 2);
       if (hand < 1) this.wornClear(up, joint, sheathed ? this.cover! : shape, 1, much * (1 - hand));
     }

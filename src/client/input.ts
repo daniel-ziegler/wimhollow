@@ -28,6 +28,8 @@ interface Options {
   ground(clientX: number, clientY: number): { x: number; z: number };
   /** Which way right and down on the screen point along the ground. */
   axes(): { right: { x: number; z: number }; down: { x: number; z: number } };
+  /** Whether people stay where they are for a moment, such as while they pull a plant out. */
+  waits?(): boolean;
   zoom(factor: number): void;
   /** The scroll wheel turned by one notch: 1 is down. */
   turn(way: 1 | -1): void;
@@ -161,6 +163,8 @@ export class Input {
       return Math.hypot(at.x - from.x, at.z - from.z) > 0.35 ? unit(at.x - from.x, at.z - from.z) : null;
     }
     if (this.goal) {
+      // It waits for people who can't walk right now, and isn't given up meanwhile.
+      if (this.o.waits?.()) return null;
       const goal = this.goal, dx = goal.x - from.x, dz = goal.z - from.z, distance = Math.hypot(dx, dz);
       if (goal.way && !mount) return this.detour(goal, goal.way, from, distance);
       // Something put you elsewhere, far from where you were going.
