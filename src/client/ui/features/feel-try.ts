@@ -254,7 +254,7 @@ export function feelPage(app: App) {
   if (query.get('woven') === 'off') weaving.on = false;
   TURNED.on = query.has('over') ? query.get('over') === 'new' : GAME.turned;
   MEETS.on = query.has('blows') ? query.get('blows') === 'met' : GAME.met;
-  newSounds.offered = true; newSounds.on = query.has('sounds') ? query.get('sounds') === 'new' : !!about?.sounds;
+  newSounds.offered = true; newSounds.on = query.has('sounds') ? query.get('sounds') === 'new' : !!about?.sounds; pretendNames(!!about?.called || query.has('called'));
   const hears = (f: Fresh | null) => { newSounds.only = f?.hears ? new RegExp(`^(?:${f.hears})$`) : null; }; hears(about);
   const crowdFor = (f: Fresh | null) => crowdOf(f?.fight ?? 'still')!, friendsFor = (f: Fresh | null) => (f?.ally ? 2 : 0), partyFor = (f: Fresh | null) => groupOf(f?.party);
   let crowd: Crowd = crowdOf(query.get('fight')) ?? crowdFor(about);
