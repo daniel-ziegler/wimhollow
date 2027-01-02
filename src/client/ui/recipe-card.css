@@ -39,6 +39,9 @@
 /* Its name stands below anyway. */
 #unlocked .many .no-picture { box-sizing: border-box; border: calc(4 * var(--c)) dashed #d3b77d; border-radius: 50%; font-size: 0; }
 #unlocked .many strong { margin: calc(5 * var(--c)) 0 0; font-size: calc(23 * var(--c)); line-height: 1.05; text-align: center; white-space: normal; }
+/* One that is left over stands in the middle. */
+#unlocked .many:not(.lots) .in > span:last-child:nth-child(odd) { grid-column: 1 / -1; }
+#unlocked .many small { margin-top: calc(3 * var(--c)); font: 800 max(12px, calc(17 * var(--c)))/1.15 Nunito, sans-serif; text-align: center; text-wrap: balance; color: #7a4d2a; }
 #unlocked .lots .in { grid-template-columns: repeat(3, 1fr); gap: calc(8 * var(--c)) calc(6 * var(--c)); }
 #unlocked .lots .in :is(img, .no-picture) { width: calc(68 * var(--c)); height: calc(68 * var(--c)); }
 #unlocked .lots strong { font-size: calc(18 * var(--c)); }

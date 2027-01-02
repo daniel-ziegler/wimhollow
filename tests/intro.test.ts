@@ -15,7 +15,7 @@ import { RECIPES, recipesOf, type RecipeId } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { isPatch } from '../src/rules/patchwork';
 import { FROM_LEVEL, PATCH_PARTS, PATCH_STEPS } from '../src/rules/patch-order';
-import { FROM_MANTIS, INTRO_KEEPS, MOMENTS } from '../src/rules/teaches';
+import { FIRST_ARMS, INTRO_KEEPS, MOMENTS } from '../src/rules/teaches';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
@@ -56,12 +56,13 @@ it('gives whoever begins with the last puzzle all that a sword takes', () => {
   w.make('pick_stone'); hasDone(w.adventure, w.ada, 'mined'); w.wait(1000);
   expect(w.step()).toBe('planter');
   expect(knows(w, 'thorn_sword', 'planter', 'axe_stone', 'pick_stone')).toEqual([]);
-  expect(w.adventure.bag(w.ada)).toMatchObject({ workbench: 1, thistle_tuft: 2 });
+  expect(w.adventure.bag(w.ada)).toMatchObject({ workbench: 1, thistle_tuft: 1 });
   expect(w.adventure.bag(w.ada).golden_thimble).toBeUndefined();
   hasPlaced(w.adventure, w.ada, 'planter'); w.wait(600);
   expect(w.adventure.bag(w.ada).gem_seed).toBe(1);
-  // Two wands use up both tufts, and no imps come before the sword.
-  w.adventure.take(w.ada, { thistle_tuft: 2 }); w.wait(600);
+  // All three first weapons come together, and no imps before one is made.
+  expect(knows(w, ...FIRST_ARMS)).toEqual([]);
+  w.adventure.take(w.ada, { thistle_tuft: 1 }); w.wait(600);
   expect(w.adventure.bag(w.ada).thistle_tuft).toBe(1);
   w.adventure.give(w.ada, { thistle_tuft: 1 });
   // Whoever has made a sword needs none of what they left out. They have enough tufts already, but still beat an imp themselves.
@@ -73,7 +74,6 @@ it('gives whoever begins with the last puzzle all that a sword takes', () => {
   expect(w.step()).toBe('boots');
   // No thistle cub lives near before the Seamantis, so there would be no way to the boots.
   expect(w.adventure.bag(w.ada).soft_fur).toBe(1);
-  expect(knows(w, 'builders_wand', 'storage_chest')).toEqual([]);
   // What wakes the Seamantis comes only when she is next.
   expect(w.adventure.bag(w.ada).golden_thimble).toBeUndefined();
   w.make('leather_boots');
@@ -108,7 +108,7 @@ it('has everything that the trail kept in a world saved after its end, and the c
   const w = world();
   // Saved so before, by code that taught less at the end.
   w.adventure.remember(GUIDE_NOTE, 'done'); w.adventure.remember(ownStepNote(w.adventure.key(w.ada)), 'done'); w.wait(1000);
-  const later = [...FROM_MANTIS.recipes, ...(Object.keys(MOMENTS) as (keyof typeof MOMENTS)[])], key = w.adventure.key(w.ada);
+  const later = [...(Object.keys(MOMENTS) as (keyof typeof MOMENTS)[])], key = w.adventure.key(w.ada);
   expect(knows(w, ...INTRO_KEEPS.filter(id => !(later as readonly string[]).includes(id)))).toEqual([]);
   expect(knows(w, 'cooking_fire', ...later)).toEqual(['cooking_fire', ...later]);
   w.adventure.give(w.ada, { unicorn_carrot: 1 }); w.wait(1000);
@@ -121,7 +121,7 @@ it('has everything that the trail kept in a world saved after its end, and the c
   w.adventure.remember(`farming:grown:${key}`, true); w.adventure.remember(`mined:amber:${key}`, true); w.adventure.remember(`cooking:skill:${key}`, { learned: 1, made: ['dewberry_compote'] }); w.adventure.remember(`levels:shrines:${key}`, ['1']);
   // Spirit salt comes with the first upgrade of a cooking fire.
   w.adventure.add('cooking_fire', w.ada.x + 2, w.ada.z, { step: 2 }); w.wait(1000);
-  expect(knows(w, 'pail_lily', ...later)).toEqual([...FROM_MANTIS.recipes, 'golden_thread']);
+  expect(knows(w, 'pail_lily', ...later)).toEqual(['golden_thread']);
   lift(w.adventure, w.ada, MOST_LEVEL); w.wait(1000);
   expect(knows(w, 'golden_thread')).toEqual([]);
 }, 120_000);

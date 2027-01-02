@@ -33,8 +33,12 @@ export const SMALL_RUINS: readonly SmallRuin[] = [
 ];
 
 const NONE: readonly SmallRuin[] = [];
-/** The small ruins of a land. Their places were picked for `divided-7`. */
-export const smallRuinsOn = (map: WorldMap): readonly SmallRuin[] => (map.divided && map.beachGate && map.mountain === 'climb' ? map.moved ? SMALL_RUINS.map(r => nowAt(map, r)) : SMALL_RUINS : NONE);
+/** How far four of them went since they were picked, in tiles: they stood on a path or right at its edge. */
+const ASIDE: { readonly [id: string]: readonly [x: number, z: number] } = { shelves: [1.5, -11], giants: [8.5, 1], hollow: [5, 3.5], firs: [-3.7, 3.3] };
+/** Where they were picked, for `divided-7`. Only for making land: what grows there left room around these places, so it must not change. Everybody else asks `smallRuinsOn`. */
+export const ruinsAsPicked = (map: WorldMap): readonly SmallRuin[] => (map.divided && map.beachGate && map.mountain === 'climb' ? map.moved ? SMALL_RUINS.map(r => nowAt(map, r)) : SMALL_RUINS : NONE);
+/** The small ruins of a land, where they stand. */
+export const smallRuinsOn = (map: WorldMap): readonly SmallRuin[] => ruinsAsPicked(map).map(r => { const by = ASIDE[r.id]; return by ? { ...r, x: r.x + by[0], z: r.z + by[1] } : r; });
 /** From this wide on, a stone also stops what is thrown. */
 const TALL = 0.4;
 /** Stones so close together that nobody fits between them stop people as one, in a straight line from stone to stone. In the dents between them people caught on a ruin that looks round, such as the well. */

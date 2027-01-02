@@ -2,6 +2,7 @@
 // On the longer trail everyone goes by themselves, because Becca wants each person to learn all of it: `ownStep` is how far someone is, and the group is as far as whoever is furthest.
 import type { Adventure } from '../adventure';
 import type { RecipeId } from '../items';
+import { FIRST_ARMS } from '../teaches';
 import type { Player } from '../world';
 import { did, hasMade } from './did';
 import { GARDENS } from './puzzle-board';
@@ -14,12 +15,14 @@ export const GUIDE_STEPS = ['puzzle', 'bench', 'seed', 'tuft', 'sword', 'done'] 
  * solve the easy puzzle, make a camp beside the ruin with the first tools, then up through the forest to two more puzzles, and on to the first fights.
  * A puzzle or a place teaches something, people make and use it, and only then comes the next puzzle. Tobias asked for that.
  */
-export const INTRO_STEPS = ['puzzle', 'bench', 'axe', 'wood', 'tablet', 'pick', 'rock', 'garden2', 'planter', 'seed', 'wand', 'build', 'chest', 'garden3', 'sword', 'imps', 'boots', 'mantis', 'sew', 'done'] as const;
+export const INTRO_STEPS = ['puzzle', 'bench', 'axe', 'wood', 'pick', 'rock', 'garden2', 'planter', 'seed', 'garden3', 'sword', 'imps', 'boots', 'mantis', 'sew', 'done'] as const;
 export type GuideStep = (typeof GUIDE_STEPS)[number] | (typeof INTRO_STEPS)[number];
 /** The steps of this world, in their order. */
 export const stepsOf = (intro: boolean): readonly GuideStep[] => (intro ? INTRO_STEPS : GUIDE_STEPS);
 /** On the longer trail, what the group learns as a step begins. Its puzzles have taught some of it by then, see INTRO_TEACHES in rules/teaches.ts, but whoever does things in another order gets it here at the latest. */
-export const LEARNS: { readonly [S in GuideStep]?: readonly RecipeId[] } = { axe: ['axe_stone'], pick: ['pick_stone'], planter: ['planter'], wand: ['builders_wand'], chest: ['storage_chest'], sword: ['thorn_sword'], boots: ['leather_boots'], done: ['cloth_heart'] };
+export const LEARNS: { readonly [S in GuideStep]?: readonly RecipeId[] } = { axe: ['axe_stone'], pick: ['pick_stone'], planter: ['planter'], sword: FIRST_ARMS, boots: ['leather_boots'], done: ['cloth_heart', 'builders_wand'] };
+/** Steps that are gone, and where people in a world saved at one go on. Reading the ruin's tablet is up to everyone, and building comes after the Seamantis (`homeStep` in first-room.ts), because a start with both had too much in it. */
+const GONE: { readonly [saved: string]: (typeof INTRO_STEPS)[number] } = { tablet: 'pick', wand: 'garden3', build: 'garden3', chest: 'garden3' };
 export const GUIDE_NOTE = 'guide:step';
 /** What the group is learning now, on the longer trail whoever is furthest. null on land without a first trail. */
 export function guideStep(adventure: Adventure): GuideStep | null {
@@ -31,6 +34,7 @@ function readStep(adventure: Adventure, saved: unknown): GuideStep {
   if (saved === 'briar') return 'done';
   // Wim used to sit in a lantern, which people lit before the workbench here. Elsewhere that came first of all.
   if (saved === 'lantern' && adventure.intro) return 'bench';
+  if (adventure.intro && typeof saved === 'string' && Object.hasOwn(GONE, saved)) return GONE[saved]!;
   const steps = stepsOf(adventure.intro);
   return steps.find(s => s === saved) ?? steps[0]!;
 }
