@@ -1,5 +1,7 @@
 // What everything in the game does, as data for effect.ts, which turns it into lines. Nothing here is written for one item: it is read from the rules, so a new patch or a changed number has its tooltip by itself.
 // There are no texts here, only ids and numbers from the rules. tests/effects.test.ts checks that, and compares the numbers with a fight.
+import { isBase } from '../../rules/element-tricks';
+import { BASE_SAYS } from './trick-words';
 import { WISP } from '../../rules/patch-touch';
 import { ELEMENTALS, rulesFor, STRENGTHENED, type Bend, type Hold } from '../../rules/elementals';
 import { RUN, STEP_MS } from '../../rules/config';
@@ -64,6 +66,7 @@ const times = (does: Does, many: number): Does => (does.k === 'slow' || does.k =
 /** All that an element does, in the order in which it happens: how a stack gets there, what each does, how many there can be and for how long, and what they come to together. */
 export function stateEffects(e: Element, bends: readonly Bend[] = []): Effect[] {
   const { most, lasts, hold } = rulesFor(e, bends);
+  if (isBase() && BASE_SAYS[e]) return BASE_SAYS[e]!().map((text): Effect => ({ does: { k: 'says', text } }));
   const all = holdEffects(hold, most), nth = all.findIndex(a => a.per === 'stack' || Array.isArray(a.per) && a.per.includes('stack')), each = all[nth];
   if (each) {
     // What goes on all the time reads as "7% for 6 s, up to 5 stacks". What a hit does needs to say that it counts for each stack.

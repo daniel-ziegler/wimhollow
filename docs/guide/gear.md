@@ -387,7 +387,12 @@ In the lab, `/?test=rest&item=new-board` (`&newboard` in the address, off everyw
 - **A pendant with an ability of its own** calls `landedAt(adventure, player, { x, z })` when that lands. Without one, Shift does it where you stand.
 - **Two elements** on one piece take turns, hit by hit.
 - **Limits:** each patch goes off once for each of those four. Without that, two that touch would never stop.
-- `npm run balance -- --new-board` compares layouts in simulated fights.
+- **Hearts:** `/?test=rest&item=new-hearts` (`&newboard=hearts`) has seven kinds on the same board. Each gives health, and most do one thing more. They have no "heart" type and nothing in common that another patch could look for, and the element of one is its own and isn't given on. Their ids are on trial (`LAB_ONLY` in `rules/items.ts`), so nothing else lists them.
+- **Patches that look for a type:** `/?test=rest&item=new-seekers` (`&newboard=seekers`) has one for each type that goes off and grows with it (`grows` in `PATCHES`). Another one is a line there, one in `open-sides.ts` and a color in `open-sides-art.ts`.
+- **Patches with a price:** `/?test=rest&item=new-prices` (`&newboard=prices`) has the Siphon, the Quick Feather and the Twin Cherry. Each weakens what lies at its taking side by 30%, and its giving side gets three times what that was worth (`PRICE`), as strength, as speed or by going off once more every few times. What a piece is worth is measured in whole actions (`WORTH`, `pay`), so an idle patch gives nothing. What they give only adds up: strength from two Siphons isn't multiplied (`pushOf`), and what a Quick Feather made faster gets less of the others. Keep it so, because two of them in a row once made a board ten times as strong. `npm run balance -- --new-board row` looks for the best boards with several of them.
+- **How strong a piece is** (`strength` in `readBoard`) counts for the hits of a weapon, for all that boots, pendants and patches set off, and for a heart's health.
+- **The cloth** comes from `client/ui/patch-fabric.ts`, which this board turns on by itself (`WOVEN` in `client/address.ts`).
+- `npm run balance -- --new-board` compares layouts in simulated fights, and `-- --new-board hearts` the hearts: how much damage somebody does until they fall.
 
 ## The three paths, on trial
 

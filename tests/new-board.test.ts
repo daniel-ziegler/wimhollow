@@ -5,6 +5,7 @@ import { boardWith, type Row } from '../src/rules/features/build';
 import { landedAt, startNewBoard } from '../src/rules/features/new-board';
 import { lay, liftPockets } from '../src/rules/features/patchwork';
 import { LANDS } from '../src/rules/lands';
+import { lyingOf, readBoard } from '../src/rules/new-board';
 import { World } from '../src/rules/world';
 
 test('one Shift sets off each patch once, and a shell repeats it once', () => {
@@ -23,4 +24,14 @@ test('one Shift sets off each patch once, and a shell repeats it once', () => {
   const first = rests();
   expect(first).toBeGreaterThan(9); expect(first).toBeLessThanOrEqual(2 * 9 + 2 * 2 + 2);
   expect(rests()).toBe(0);
+});
+
+test('patches that take from each other in a ring come to an end, and give no more than what was taken is worth', () => {
+  const lying = (rows: readonly Row[]) => rows.flatMap(([item, x, y, turn]) => lyingOf({ item, x, y, turn }) ?? []);
+  // Two crows at the boots, and a Siphon each way between them, one of them with a cherry behind it.
+  const ring = readBoard(lying([['leather_boots', 2, 2, 0], ['crow_feather', 2, 1, 0], ['crow_feather', 4, 2, 0], ['siphon', 3, 1, 0], ['crow_feather', 4, 1, 0], ['siphon', 3, 3, 2], ['crow_feather', 2, 3, 0], ['crow_feather', 4, 3, 0], ['twin_cherry', 5, 2, 0], ['crow_feather', 7, 2, 0]]));
+  expect(ring.prices.length).toBeGreaterThan(1);
+  const before = ring.worth.reduce((a, b) => a + b, 0), lost = ring.prices.reduce((sum, p) => sum + p.moved, 0);
+  expect(lost).toBeLessThan(before);
+  for (const { from, to, moved } of ring.prices) { expect(moved).toBeLessThan(ring.worth[from]!); expect(Number.isFinite(ring.strength[to]!) && ring.strength[to]! > 0).toBe(true); }
 });
