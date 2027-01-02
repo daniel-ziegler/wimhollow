@@ -113,6 +113,17 @@ function joined(pieces: readonly Piece[]): THREE.BufferGeometry {
   all.setAttribute('aPart', new THREE.BufferAttribute(part, 1)); all.setIndex(index);
   return all;
 }
+/** The same shape with far fewer corners, for the frayed edge of a shadow, where nobody sees small things: all corners of a part that lie in the same small cube become one. cube: in the units that people are drawn in, about 23 from foot to shoulder. It uses the corners of the whole shape, so it takes hardly any memory. */
+function roughOf(all: THREE.BufferGeometry, cube = 1.6): THREE.BufferGeometry {
+  const at = all.getAttribute('position'), part = all.getAttribute('aPart'), from = all.index!, first = new Map<number, number>(), to = new Uint32Array(at.count), index: number[] = [];
+  for (let i = 0; i < at.count; i++) { const key = [at.getX(i), at.getY(i), at.getZ(i)].reduce((k, v) => k * 1024 + Math.round(v / cube) + 512, part.getX(i)); let one = first.get(key); if (one === undefined) first.set(key, one = i); to[i] = one; }
+  for (let i = 0; i < from.count; i += 3) { const a = to[from.getX(i)]!, b = to[from.getX(i + 1)]!, c = to[from.getX(i + 2)]!; if (a !== b && b !== c && c !== a) index.push(a, b, c); }
+  const rough = new THREE.BufferGeometry(); for (const name of ['position', 'normal', 'color', 'aPart']) rough.setAttribute(name, all.getAttribute(name)); rough.setIndex(index);
+  all.addEventListener('dispose', () => rough.dispose());
+  return rough;
+}
+const ROUGH = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+const rough = (all: THREE.BufferGeometry) => ROUGH.get(all) ?? ROUGH.set(all, roughOf(all)).get(all)!;
 /** Someone's figure, which is put into the pose of each of their ghosts in turn. */
 class Double {
   private readonly view = new PeopleView(document.createElement('div'), {});
@@ -140,7 +151,7 @@ class Mesh {
   readonly frays = [fray(0.2, NIGHT.light, 0.6), fray(0.1, NIGHT.middle, 0.9)].map((paint, i) => { const mesh = new THREE.Mesh(new THREE.BufferGeometry(), paint); paint.uniforms.uParts!.value = this.places; mesh.renderOrder = 2.76 + i / 100; mesh.frustumCulled = false; mesh.visible = false; this.group.add(mesh); return { paint, mesh }; });
   used = false;
   constructor() { this.sheet.renderOrder = 2.75; this.sheet.frustumCulled = false; this.group.add(this.sheet); }
-  show(shape: THREE.BufferGeometry) { for (const mesh of [...this.both, ...this.frays.map(f => f.mesh)]) mesh.geometry = shape; }
+  show(shape: THREE.BufferGeometry) { for (const mesh of this.both) mesh.geometry = shape; }
   dispose() { this.near.dispose(); this.light.dispose(); this.halo.dispose(); for (const { paint } of this.frays) paint.dispose(); }
 }
 
@@ -181,7 +192,7 @@ function live(game: Game): Scene {
       mesh.show(all); mesh.group.visible = true; paintOf(mesh, MIDNIGHT);
       (u.uBody!.value as THREE.Color).copy(MIDNIGHT.body); (u.uLight!.value as THREE.Color).copy(MIDNIGHT.light); (u.uEye!.value as THREE.Vector3).copy(eye);
       u.uShow!.value = 1; u.uSolid!.value = DARK.solid; u.uEdge!.value = DARK.edge; u.uOwn!.value = 0; u.uFlash!.value = flash; u.uNight!.value = 1; u.uWisp!.value = DARK.mist; u.uShimmer!.value = 0; u.uClock!.value = now / 1000 + s.id; u.uFloor!.value = mesh.near.uniforms.uFloor!.value = floor; u.uGone!.value = mesh.near.uniforms.uGone!.value = gone;
-      mesh.frays.forEach(({ paint, mesh: around }) => { around.visible = DARK.wisps > 0; const f = paint.uniforms; f.uWisps!.value = DARK.wisps; f.uShow!.value = 1; f.uGone!.value = gone; f.uFloor!.value = floor; f.uClock!.value = now / 1000 + s.id; });
+      mesh.frays.forEach(({ paint, mesh: around }) => { around.visible = DARK.wisps > 0; around.geometry = rough(all); const f = paint.uniforms; f.uWisps!.value = DARK.wisps; f.uShow!.value = 1; f.uGone!.value = gone; f.uFloor!.value = floor; f.uClock!.value = now / 1000 + s.id; });
       mesh.halo.uniforms.uShow!.value = 0;
     }
   };
@@ -319,7 +330,7 @@ function live(game: Game): Scene {
         const { dark } = news;
         if (dark !== undefined) { (u.uBody!.value as THREE.Color).copy(NIGHT.body); (u.uLight!.value as THREE.Color).copy(NIGHT.light); u.uShow!.value *= mix(DARK.faint, 1, dark) / Math.max(0.01, crowd); u.uSolid!.value = DARK.solid; u.uEdge!.value = DARK.edge; u.uOwn!.value = 0; u.uFlash!.value = flash * 0.3; }
         u.uNight!.value = dark === undefined ? 0 : 1;
-        mesh.frays.forEach(({ paint, mesh: around }) => { around.visible = dark !== undefined && DARK.wisps > 0; const f = paint.uniforms; f.uWisps!.value = DARK.wisps; f.uShow!.value = u.uShow!.value; f.uGone!.value = gone; f.uFloor!.value = floor; f.uClock!.value = t / 1000 + g.place; });
+        mesh.frays.forEach(({ paint, mesh: around }) => { around.visible = dark !== undefined && DARK.wisps > 0; if (around.visible) around.geometry = rough(all); const f = paint.uniforms; f.uWisps!.value = DARK.wisps; f.uShow!.value = u.uShow!.value; f.uGone!.value = gone; f.uFloor!.value = floor; f.uClock!.value = t / 1000 + g.place; });
         u.uWisp!.value = dark === undefined ? LIGHT.mist : DARK.mist; u.uShimmer!.value = dark === undefined ? LIGHT.shimmer : 0; u.uClock!.value = t / 1000 + g.place; u.uFloor!.value = mesh.near.uniforms.uFloor!.value = floor;
         // A little toward the camera, or the ground would cut it off.
         const { halo: h, sheet } = mesh, on = { x, z, facing: goal.dir }, flat = (name: string, p: THREE.Vector3) => { p.sub(sheet.position).applyQuaternion(back); (h.uniforms[name]!.value as THREE.Vector2).set(p.x, p.y); };

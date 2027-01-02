@@ -179,6 +179,8 @@ export function* toadSlowly(): Generator<void> {
   shapes = { shell: outer, head: top, ...rest, ...hands, legs: [-1, 1].flatMap(s => LEGS.map(l => leg(s, l))), lies: lowest(outer) };
 }
 const make = () => { if (!shapes) finished(toadSlowly()); return shapes!; };
+/** Whether all its shapes are there, so that making one stops no picture. */
+export const hasToad = () => shapes !== null;
 
 /** The poses below are drawn for a blow at 1 second and an end at `end`. This fits them to how fast it really is. */
 const fit = (age: number, { lands, lasts }: { lands: number; lasts: number }, blow: number, end: number) => age < lands ? (age / lands) * blow : blow + ((age - lands) / (lasts - lands)) * (end - blow);
