@@ -67,6 +67,14 @@ function sings(adventure: Adventure, by: Player, who: Player, strong = 0) {
   all.set(song, next); paces(adventure, who);
   tell(adventure, { t: 'feels', who: who.id, song, ms: Math.round(next.until - now), strong: Math.round(next.strong - now) });
 }
+/** Every song that they still hear begins again, whoever played it. The chorus does that for everyone it reaches. */
+function renews(adventure: Adventure, by: Player, who: Player) {
+  const { now } = adventure, until = now + SONG.lasts * (buildOf(adventure, by).slots.weapon?.efficacy ?? 1);
+  for (const [song, felt] of stateOf(adventure).feels.get(who) ?? []) {
+    if (felt.until <= now || felt.until >= until) continue;
+    felt.until = until; tell(adventure, { t: 'feels', who: who.id, song, ms: Math.round(until - now), strong: Math.max(0, Math.round(felt.strong - now)) });
+  }
+}
 /** An enemy feels the other side of the song that `by` plays. A thing with neither legs nor a mind of its own, such as a thread, feels nothing. */
 function weighs(adventure: Adventure, by: Player, who: Enemy, strong = 0) {
   if (isGone(adventure, who) || !('kind' in who || who.mind)) return;
@@ -166,7 +174,7 @@ const chorus: Ability = {
       tell(adventure, { t: 'chorus', by: player.id, song: songOf(adventure, player), x: round(player.x), z: round(player.z), far: round(far) });
       for (const who of adventure.players.values()) {
         if (isDown(adventure, who) || gap(who, player) > far) continue;
-        sings(adventure, player, who, lasts * piece.efficacy);
+        sings(adventure, player, who, lasts * piece.efficacy); renews(adventure, player, who);
         if (mendsWith(piece)) heal(adventure, player, who, heals * power, 'staff', piece);
       }
       for (const who of enemiesNear(adventure, player, far)) weighs(adventure, player, who, lasts * piece.efficacy);
