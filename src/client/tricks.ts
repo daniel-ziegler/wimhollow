@@ -13,10 +13,10 @@ import { soloOf } from './view/features/combat';
 interface One { x: number; z: number; since: number; drawn: number }
 /** From so many stacks on it grows for a big blow, which does so many times the harm of the first one. least, more: how much larger it gets, with few stacks and with many on top. stays: how long after it lands, and goes how fast it is itself again, in milliseconds. */
 const GROWS = { from: 4, full: 20, harm: 1.4, least: 0.5, more: 0.55, out: 0.55, stays: 200, goes: 110 } as const;
-export interface Tricks { now: Now; ones: Map<number, One>; before: number; /** Your last Radiance light: how much Glow was in it, and on how many. */ light: { glow: number; touched: number; at: number } | null }
+export interface Tricks { now: Now; ones: Map<number, One>; before: number; /** Your last Radiance light: how much Glow was in it, and on how many. */ light: { glow: number; touched: number; at: number } | null; /** When a Radiance light last reached each person. */ readonly reached: Map<number, number> }
 const known = new WeakMap<Game, Tricks>();
 export const NOTHING: Now = { t: 'now', shadows: [], gifts: [], fires: { all: 0, full: 0 } };
-export const tricksOf = (game: Game): Tricks => known.get(game) ?? known.set(game, { now: NOTHING, ones: new Map(), before: 0, light: null }).get(game)!;
+export const tricksOf = (game: Game): Tricks => known.get(game) ?? known.set(game, { now: NOTHING, ones: new Map(), before: 0, light: null, reached: new Map() }).get(game)!;
 
 /** Where somebody's target is as it is drawn, and how wide it is. */
 export function targetOf(game: Game, { at, x, z }: Now['shadows'][number]): { x: number; z: number; wide: number } {
