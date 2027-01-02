@@ -14,6 +14,7 @@ import { LANDS, WORLDS } from '../../src/rules/lands';
 import type { Land } from '../../src/rules/land';
 import { levelThere } from '../../src/rules/hard-places';
 import { World } from '../../src/rules/world';
+import { paceNow } from '../../src/rules/features/paces';
 import { sewnBoard } from '../../src/rules/features/feel-try';
 import { GEAR, mean, quiet, random } from './camp-fight';
 import { equip } from './fight';
@@ -121,9 +122,9 @@ function run(id: GameIsle, people: number, gear: keyof typeof GEAR, seed: number
       // Caught on a corner: aside for a moment.
       if (now >= bot.wasAt) { if (go !== null && gapTo(bot.was, p) < 0.15) { bot.off = will() < 0.5 ? 1.3 : -1.3; bot.offUntil = now + 350; } bot.was = { x: p.x, z: p.z }; bot.wasAt = now + 400; }
       if (go !== null && now < bot.offUntil) go += bot.off;
-      const dash = bot.dash;
+      const dash = bot.dash, pace = dash ? 1 : paceNow(adventure, p);
       if (dash) bot.dash = dash < 4 ? dash + 1 : 0;
-      if (go !== null) world.receive(p, ++bot.seq, [{ dx: Math.sin(go), dz: Math.cos(go), ...(dash && { dash }) }], target ? face : go); else if (target) world.look(p, face);
+      if (go !== null) world.receive(p, ++bot.seq, [{ dx: Math.sin(go) * pace, dz: Math.cos(go) * pace, ...(dash && { dash }) }], target ? face : go); else if (target) world.look(p, face);
       if (target && !danger && !mark && !dash && gapTo(target, p) < weapon.reach + body) FEATURES.combat.ask!(adventure, p, { punch: face, seen: now - 100 });
     }
     world.step(STEP_MS); adventure.step();

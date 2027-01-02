@@ -111,6 +111,8 @@ interface Kept { to: Player | null; foe: Imp | Foe | null; free: number }
 interface Healing { casts: Cast[]; kept: Map<Player, Kept>; /** Friends whom an ethereal blade is about to touch. */ touches: { at: number; player: Player; run: () => void }[]; balms: Map<string, number>; told: string; toldAt: number }
 const all = new WeakMap<Adventure, Healing>();
 const healingIn = (adventure: Adventure): Healing => all.get(adventure) ?? all.set(adventure, { casts: [], kept: new Map(), touches: [], balms: new Map(), told: '', toldAt: 0 }).get(adventure)!;
+/** Whether the beam of their staff is on somebody else. */
+export const beamsOn = (adventure: Adventure, player: Player): boolean => { const kept = healingIn(adventure).kept.get(player); return !!kept && (kept.to !== null || kept.foe !== null); };
 const tell = (adventure: Adventure, news: HealingNews, to?: Player) => adventure.news('healing', news as Note, to);
 const tidy = (n: number) => Math.round(n * 10) / 10;
 const twice = (piece: SlotBuild | null) => twiceOf(piece?.twice);
