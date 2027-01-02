@@ -52,6 +52,8 @@ Read this before you change a puzzle, a chest, the crow, the ruin, the goals or 
 
 **The first fence garden shows how to drag:** until someone moves the staff themselves, a small hand comes, takes it one step along the answer and lets it go back (`Fencing.show` in `client/fencing.ts`, `client/view/features/hand.ts`). It stops for good once someone has dragged or solved one. Becca wants it instead of sparkles that fly to the goal.
 
+**A solved fence garden answers:** a ripple runs along the whole fence to the goal (`RIPPLE` in `client/view/features/puzzle.ts`), and each sunflower throws petals as it opens.
+
 **The pickaxe can't be skipped:** its goal gets its tick only when that person has a pickaxe, each for themselves. Whoever solves the next puzzles first stays at that step (`jumpFrom` in `rules/features/guide.ts`, `isLeft` in `client/goals.ts`).
 
 **The Mushroom Hollow has two goals:** first to follow the stone path there, and once someone has been inside, its puzzle.
