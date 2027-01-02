@@ -17,7 +17,7 @@ let over = 0;
 
 /** When each share of the work is done, in milliseconds since the page opened: how it went here the last time, or about how it goes, so that the bar moves evenly and its number is true. */
 type Times = [share: number, at: number][];
-const KEPT = 'opening-times', USUAL: Times = [[0, 600], [0.3, 5800], [0.55, 8200], [0.65, 9400], [0.85, 11_400], [0.92, 11_800], [0.99, 14_500], [1, 14_700]], FIRST = 0.12;
+const KEPT = 'opening-times', USUAL: Times = [[0, 600], [0.3, 5800], [0.55, 8200], [0.65, 9400], [0.85, 11_400], [0.9, 11_800], [0.94, 14_500], [0.96, 16_000], [0.97, 16_600], [0.99, 18_800], [1, 19_000]], FIRST = 0.12;
 const times: Times = (() => {
   try { const had: unknown = JSON.parse(localStorage.getItem(KEPT) ?? 'null'); if (Array.isArray(had) && had.length > 3 && had.every((p, i) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && (!i || (p[0] > had[i - 1][0] && p[1] >= had[i - 1][1]))) && had.at(-1)[0] === 1) return had as Times; } catch { /* private browsing */ }
   return USUAL;

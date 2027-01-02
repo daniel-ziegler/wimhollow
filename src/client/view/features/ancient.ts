@@ -99,7 +99,10 @@ export function* discSlowly(garden: Garden): Generator<void, { solid: Shape; glo
   return { solid: whole, glow: join(glow), runes: join(runes) };
 }
 /** All of it at once. */
-export const disc = (garden: Garden) => finished(discSlowly(garden));
+export const disc = (garden: Garden) => { const had = early.get(garden); early.delete(garden); return had ?? finished(discSlowly(garden)); };
+/** Makes one before anybody is in the world. It goes to whoever asks for it first. */
+export function* discEarly(garden: Garden): Generator<void> { early.set(garden, yield* discSlowly(garden)); }
+const early = new Map<Garden, Awaited<ReturnType<typeof discSlowly>> extends Generator<void, infer T> ? T : never>();
 /** How a goal's flag is made: which side its cloth flies to on the screen, and how much taller its staff is than usual. */
 export interface FlagWay { readonly side: -1 | 1; readonly taller: number }
 const CLOTH_WIDE = 0.86, CLOTH_TALL = 0.56, STAFF = 1.56;

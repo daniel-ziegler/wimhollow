@@ -1,4 +1,5 @@
 // The fights with the Seamantis and the Bellwether: how they wait at home, where they will hit, and everything that flies, falls and grows around them.
+import { HIS_PARTS } from './brightbeard-shapes';
 import * as THREE from 'three';
 import { BOSS, BOSS_KINDS, homeOf, type BossKind, type BossNews } from '../../../rules/features/bosses';
 import { CHASE, SWINGS, GUARD } from '../../../rules/features/bosses/alike';
@@ -89,7 +90,7 @@ const SIZE: Record<BossKind, { wide: number; out: number; high: number; make: (l
 };
 /** One of each boss that waits somewhere, made while the page waits for the land (main.ts). The world tells of all of them in its first moment. */
 const ready = new Map<BossKind, BossFigure>();
-export const BOSSES = (Object.keys(SIZE) as BossKind[]).map(kind => () => { if (!ready.has(kind)) ready.set(kind, SIZE[kind].make(false)); });
+export const BOSSES = [...HIS_PARTS, ...(Object.keys(SIZE) as BossKind[]).map(kind => () => { if (!ready.has(kind)) ready.set(kind, SIZE[kind].make(false)); })];
 /** That one goes to whoever asks first. Later ones are made anew, because each fight changes its own. */
 function bossFigure(kind: BossKind, last: boolean): BossFigure { const had = last ? undefined : ready.get(kind); if (had) ready.delete(kind); return had ?? SIZE[kind].make(last); }
 /** The silk bursts this long after she has begun to move in it, in seconds. */
