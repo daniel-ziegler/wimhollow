@@ -18,8 +18,7 @@ import { WITH_NEEDLE, WITH_PENDANT } from '../src/rules/teaches';
 import { World } from '../src/rules/world';
 
 it('gives every patch exactly one way, or lets it rest', () => {
-  // The Queen Bee has a map of its own (rules/weapon-maps.ts).
-  const all = PATCH_STEPS.flatMap(s => patchesOf(s.id)).filter(id => id !== 'queen_bee');
+  const all = PATCH_STEPS.flatMap(s => patchesOf(s.id));
   const ways: ItemId[] = [...WITH_NEEDLE, ...WITH_PENDANT, ...PICKED.map(p => p.patch), ...Object.values(TAUGHT).flat(), ...RESTING];
   expect([...ways].sort()).toEqual([...all].sort());
 });

@@ -45,7 +45,7 @@ export type WeaponMap = PuzzleMap | BossMap;
 const at = (level: number, biome: BiomeId, puzzle: PuzzlePlace, find: Items): WeaponMap => ({ biome, puzzle, needs: [biome], price: { ...PAPER, ...find }, level });
 const beats = (boss: LateKind, needs: readonly BiomeId[], find: Items): WeaponMap => ({ boss, needs, price: { ...PAPER, ...find }, level: 10 });
 /**
- * One for each area, and two in the Glowing Deeps and the Puffball Field. Not all are weapons: the Clover Boots, the Ember Clogs, the Queen Bee, which is a patch, and the Rose Quartz Binding, which makes one better. Each recipe makes the item of the same name. The first number is the character level.
+ * One for each area but the Giant Flowers, and two in the Glowing Deeps and the Puffball Field. Only gear belongs here, because Tobias wants it so: weapons, the Clover Boots, the Ember Clogs, and the Rose Quartz Binding, which makes a weapon better. Patches have their own ways (patch-ways.ts). Each recipe makes the item of the same name. The first number is the character level.
  * People have to have been to the area, and nothing else: the far areas keep the strong weapons. The level is the one of the area (`LEVELS` in hard-places.ts, `CLIMB_AREAS` in climb.ts), or of what the weapon is made of.
  * The puzzle itself teaches anyone who finds it, at any level.
  * A new weapon takes one line here: `at` for one that a puzzle teaches, or `beats` for one that a late boss does, which then has it in `LATE_TEACHES` too.
@@ -66,8 +66,6 @@ const MAPS = {
   cloud_staff: at(6, 'firs', 'garden21', { horn_chip: 1 }),
   edelweiss_spear: at(6, 'lake', 'garden14', { cloud_wool: 2 }),
   bellringer: at(7, 'peaks', 'garden12', { cloud_wool: 2 }),
-  // A patch, so that whoever has begun to save Golden silk can go straight for one.
-  queen_bee: at(8, 'flowers', 'cairns2:3', { bellsquash: 2 }),
   // What ember wood is for, besides the last pickaxe. Its level is that of the wood and not of the area: nobody has an axe for it much earlier.
   ember_clogs: at(8, 'glow', 'cairns3:2', { bell_petal: 2 }),
   // The last pile at the same place, with the same wood. It is the one endgame weapon that no boss teaches, so that everyone has something to go to the late bosses with.
