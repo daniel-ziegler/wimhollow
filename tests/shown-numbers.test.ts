@@ -56,7 +56,8 @@ describe('the numbers shown for a main hand', () => {
       m.run(1500, () => { foe.x = X; foe.z = Z + 1; });
       // A burn goes on into the next hit, so with fire only the sum is the same.
       const all = 1000 - foe.hp, sum = shown.deals!.reduce((a, b) => a + b, 0);
-      expect(all).toBeCloseTo(sum, 1);
+      // Each number that is shown is rounded to a tenth, so the sum may be off by half a tenth for each blow.
+      expect(Math.abs(all - sum)).toBeLessThanOrEqual(0.05 * shown.deals!.length + 1e-6);
       if (pendant !== 'fire_pendant') took.forEach((n, i) => { expect(n).toBeCloseTo(shown.deals![i]!, 1); });
     });
   }
