@@ -185,6 +185,8 @@ export const MOST_FOODS = 3;
 const idsIn = (does: Buffs) => Object.keys(does) as BuffId[];
 /** Another food with a buff that already works is of use once less than this part of it is left. */
 const RENEWS = 0.5;
+/** After food kept someone on their feet, they can't eat more of that kind for so long, in milliseconds. */
+export const SAVES_AGAIN = 600_000;
 /** Eating takes this long, in milliseconds, with the button held all the time, and people walk at this part of their speed meanwhile. Tobias wants it to be a real cost in a fight, and long enough to see what makes room. */
 export const EATS = { takes: 3000, pace: 0.4 } as const;
 const tricksOn = (season?: Season) => spicesIn(season).filter(isTrick);

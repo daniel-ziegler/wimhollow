@@ -3,7 +3,7 @@
 // The single sounds (sound-…) wait until a direction for them is chosen. Whoever makes the next ones counts up their round. Brightbeard (knightshift) waits for the round with new hair, and the cursor was chosen on another page.
 // Each stands here with its round, so whatever changes later asks again by itself. Take a line out to ask again without a change. What was answered gets `old: true` in its own file instead.
 const QUIET = new Set(`
-new-sounds 2, three-spells 2, three-collectors 0, staff-throws 0, your-group 3, radiance-circles 7, tollstorm-fierce 4, harder 2, mantis-chase 7, whirl-throw 2, staff-risky 0, wand-risky 2, shift-stops 0,
+new-sounds 2, three-spells 2, three-collectors 0, staff-throws 0, your-group 3, radiance-circles 7, tollstorm-fierce 4, harder 2, mantis-chase 7, whirl-throw 2, wand-risky 2, shift-stops 0,
 rare-prismhorn 3, rare-barkguard 2, stone-power 0, rare-barkguard-alone 0, rare-group-huffball 3, rare-group-prismhorn 3, rare-group-barkguard 0, land-foes 0, land-night 0, gap-lurk 3, gap-bell 3,
 camp-ring 4, camp-supper 4, camp-pier 4, camp-beds 4, camp-shields 4, camp-lamps 6, camp-harbour 6, camp-town 6,
 top-level 0, ghost-cook 0, exquisite 0, land-rain 0, land-cuts 2, hold-to-plant 0, find-card 0, cave 0, moon-crepes 2, star-pie 2, pan-whirl 0, picnic-smell 0, world-quiet 0, world-harbour 0, world-terraces 0, world-court 0, high-mountain 0, last-maps 2,

@@ -1,4 +1,5 @@
 // Every sound of a fight is made in code. Nothing plays before the first press, because browsers don't allow it.
+import { OWN_HIT } from '../../own-hit';
 import { fetchStrums, strumOf } from '../harp-strums';
 import { elementsOf } from '../../elements';
 import { spinning } from '../../../rules/features/twirl';
@@ -13,6 +14,7 @@ import { BOSS_SOUNDS } from './boss-sounds';
 import { WARTLOCK_SOUNDS } from './wartlock-sounds';
 import { SOUND_LAB } from '../../address';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
+import { WHIRL_RISE } from '../../../rules/features/kinds/whirl';
 import { slow } from '../../pace';
 import { hitOf, strengthOf, swingOf, type Asked, type Sounding } from '../../makings/sounds';
 import { newSounds } from '../../makings/new-sounds';
@@ -95,9 +97,13 @@ export class FightSounds {
   }
   /** much: how close it is, and how fresh. */
   private wayOf(h: Happening, game: Game, key: string, alone: boolean, much: number): AudioNode {
-    if (!newSounds.on || alone) return this.out;
+    const ouch = OWN_HIT.on && (h.t === 'bit' || h.t === 'fell') && h.who === game.you;
+    if ((!newSounds.on && !OWN_HIT.on) || alone) return this.out;
     const a = this.audio!, t = a.currentTime, by = doerOf(h);
     if (!this.ways) { const way = () => { const g = a.createGain(); g.connect(this.out); return g; }; this.ways = { mine: way(), theirs: way() }; }
+    // Everything else steps back for a moment, so that the blow on you is heard through a group without being louder.
+    if (!newSounds.on && ouch) for (const { gain } of [this.ways.theirs, this.ways.mine]) { gain.cancelScheduledValues(t); gain.setTargetAtTime(OWN_HIT.quiet, t, ROOM.falls); gain.setTargetAtTime(1, t + 0.16, ROOM.rises); }
+    if (!newSounds.on) return by === null || ouch ? this.out : by === game.you ? this.ways.mine : this.ways.theirs;
     if (WARNS.test(key) && !ANSWERS.has(key) || ((h.t === 'bit' || h.t === 'fell') && h.who === game.you)) {
       for (const [way, less] of [[this.ways.theirs, ROOM.theirs], [this.ways.mine, ROOM.mine]] as const) { const g = way.gain; g.cancelScheduledValues(t); g.setTargetAtTime(1 - (1 - less) * Math.min(1, much), t, ROOM.falls); g.setTargetAtTime(1, t + ROOM.stays, ROOM.rises); }
       return this.out;
@@ -215,7 +221,7 @@ export class FightSounds {
   play(h: Happening, game: Game, alone?: Alone) {
     const a = this.audio;
     if (!a || !this.on) return;
-    const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, close = alone ? 1 : (at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0) * loudness(h);
+    const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, close = alone ? 1 : (at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0) * loudness(h) * (OWN_HIT.on && (h.t === 'bit' || h.t === 'fell') && h.who === game.you ? 0.7 + 0.5 * (fightOf(game).ownHurt?.much ?? 0.6) : 1);
     if (close <= 0 || (!alone && !isHeard(h, performance.now(), h.t === 'swing' && h.move > 0 && h.move === WEAPONS[h.weapon].moves.length - 1))) return;
     const t = a.currentTime + 0.001;
     const key = keyOf(h), tired = alone ? 1 : this.worn(key, t); this.to = this.wayOf(h, game, key, !!alone, h.t === 'bit' || h.t === 'fell' ? 1 : tired * Math.sqrt(close));
@@ -475,8 +481,8 @@ export class FightSounds {
       case 'lurk': if (h.kind === 'fleecer') { for (let i = 0; i < 7; i++) tone(t + i * 0.07, 0.075, (i % 2 ? 268 : 236) * p, (i % 2 ? 236 : 262) * p, 0.13, 'sawtooth'); break; }
         [0, 0.06, 0.12, 0.18].forEach((d, i) => tone(t + d, 0.05, (330 + i * 25) * p, 260, 0.13, 'triangle')); break;
       case 'peek': tone(t, 0.1, 760 * p, 1240, 0.16); break;
-      // The Whirligill hums as it spins, up and then slowly down.
-      case 'rush': if (h.kind === 'whirl') { tone(t, 0.35, 260 * p, 620 * p, 0.12, 'triangle'); tone(t + 0.3, 1.8, 600 * p, 300 * p, 0.1, 'triangle'); hiss(t, 1.6, 900, 1500, 0.14, 0.2); break; }
+      // The Whirligill hums as it spins, up for as long as it gets faster (WHIRL_RISE) and then slowly down.
+      case 'rush': if (h.kind === 'whirl') { const up = WHIRL_RISE.over / 1000; hum(t, up + 0.15, 170 * p, 620 * p, 0.14, up); tone(t + up, 1.6, 600 * p, 300 * p, 0.1, 'triangle'); hiss(t, up + 1, 500, 1700, 0.15, up); break; }
         [980, 1240, 1040, 1320, 1120].forEach((f, i) => tone(t + i * 0.075, 0.065, f * p, f * 1.18, 0.2, 'triangle')); break;
       case 'slash': if (h.kind === 'whirl') { tone(t, 0.4, 1500 * p, 500 * p, 0.2, 'triangle'); hiss(t, 0.35, 3200, 900, 0.3, 0.02); break; }
         // It strikes as soon as this begins, only the cub turns into it a moment longer.

@@ -1,4 +1,5 @@
 :is(#toad-bar, #boss-bar) { position: absolute; top: max(.7rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(24rem, 52vw); padding: .3rem .8rem .55rem; border-radius: 1rem; background: rgb(24 28 52 / .82); text-align: center; }
+#boss-bar { transition: opacity .2s; } #boss-bar.spoken { opacity: 0; }
 :is(#toad-bar, #boss-bar) strong { display: block; font-size: 1rem; }
 :is(#toad-bar, #boss-bar) div { height: .7rem; border-radius: .4rem; background: rgb(255 248 228 / .22); overflow: hidden; }
 :is(#toad-bar, #boss-bar) i { display: block; height: 100%; border-radius: .4rem; background: #c94f86; transition: width .15s; }

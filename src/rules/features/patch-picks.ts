@@ -53,6 +53,21 @@ export function earned(adventure: Adventure, player: Player): boolean {
   mine.earned++; keep(adventure, player, mine); bring(adventure, player, mine); tell(adventure, player);
   return true;
 }
+/** Whether `bringFor` would bring someone this basic patch now. */
+export function canBring(adventure: Adventure, player: Player, patch: ItemId): boolean {
+  const mine = WAYS.has(adventure) ? mineOf(adventure, player) : null, wants = pickOf(patch);
+  return !!mine && !!wants && levelOf(adventure, player) >= wants.from && !hasIt(adventure, player, mine, patch);
+}
+/** Brings someone a patch along with something else that they chose. It takes the place of one that they have earned, if there is one. */
+export function bringFor(adventure: Adventure, player: Player, patch: ItemId) {
+  const mine = canBring(adventure, player, patch) ? mineOf(adventure, player) : null;
+  if (!mine) return;
+  const { pick } = mine;
+  mine.pick = patch; mine.earned = Math.max(1, mine.earned); bring(adventure, player, mine);
+  // What they were working toward stays.
+  if (pick && pick !== patch) { mine.pick = pick; keep(adventure, player, mine); }
+  tell(adventure, player);
+}
 function tell(adventure: Adventure, player: Player) {
   const mine = mineOf(adventure, player);
   if (!mine) return;

@@ -10,7 +10,7 @@ import type { Rarity } from '../../rules/chopping';
 import { hands } from '../hands';
 import { RARITY_WORDS } from '../../rules/rare';
 import { TRINKETS } from '../../rules/planters';
-import { BOUNTY } from '../../rules/food';
+import { BOUNTY, SAVES_AGAIN } from '../../rules/food';
 import { ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 
 /** What sets an effect off. nth: every so many hits of the weapon (WORDS.weapon_hit), or as often as something triggers the patch. healed: every so much health that you healed. */
@@ -255,7 +255,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'leads': return `a light leads you to ${n(does.many)} place${does.many === 1 ? '' : 's'} you haven’t found yet`;
     case 'lights': return `you glow in the dark, ${tiles(round(does.far))} far`;
     case 'hides': return `small enemies don’t notice you until you attack or touch them${does.longer ? ' twice' : ''}`;
-    case 'saves': return `the next hit that would knock you out leaves you with ${pct(does.part)} health`;
+    case 'saves': return `the next hit that would knock you out leaves you with ${pct(does.part)} health, at most once every ${SAVES_AGAIN / 60_000} minutes`;
     case 'stars': return `${n(does.many)} little stars circle you, and each deals ${n(does.damage)} damage to an enemy nearby every ${time(does.back)}`;
     case 'bounty': return `the next ${does.many === 1 ? 'wild plant, rock or tree gives' : `${n(does.many)} wild plants, rocks or trees give`} ${n(BOUNTY)} times as much`;
     case 'bee': return `what grows in each planter you pass gets ${pct(does.part)} riper, once a day, from a bee that follows you`;
@@ -414,6 +414,12 @@ function reason(why: Why): string {
 }
 /** "No effect: must point at gear." Without HTML. */
 export const whyText = (why: Why) => { const fix = remedy(why); return plainOf(`${upper(USES.nothing())}: ${reason(why)}.${fix ? ` ${fix}.` : ''}`); };
+/** "No effect on the Woven Boots: Fire is already there." For one connection of a patch that works somewhere else. */
+export const partText = (why: Why) => {
+  if (why.k === 'needs') return whyText(why);
+  const because = why.k === 'has' ? `${[...new Set(why.elements)].map(e => ELEMENTALS[e].name).join(' and ')} is already there` : why.k === 'full' ? 'no room for more patches' : why.k === 'lacks' ? `no ${why.stats.map(s => STATS[s]).join(', ').replace(/, (?=[^,]*$)/, ' or ')} there` : 'nothing to improve there';
+  return plainOf(`${upper(USES.nothing())} on the ${ITEMS[why.item].name}: ${because}.`);
+};
 /** What to do so that it works. Null where the reason says that already. */
 function remedy(why: Why): string | null {
   switch (why.k) {

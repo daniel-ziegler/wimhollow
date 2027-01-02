@@ -88,11 +88,11 @@ export function briefOf(item: ItemId, all: string): string | null {
   const short = wearOf(item) ? gear(item) : isPatch(item) ? patch(item) : other(item), long = lengthOf(all);
   return !short || long < 120 || lengthOf(short) > long * 0.6 ? null : short;
 }
-/** The same for a patch where it lies on the board, whose card says what it does right there: why it doesn't work, and its first lines. */
+/** The same for a patch where it lies on the board, whose card says what it does right there: why it or a part of it doesn't work, and its first lines. */
 export function briefCard(html: string): string | null {
   const page = document.createElement('div');
   page.innerHTML = html;
-  const text = page.querySelector('.tip-text'), rows = text ? [...text.children].filter(e => !e.matches('h2, .kind, .why, .price')) : [];
+  const text = page.querySelector('.tip-text'), rows = text ? [...text.children].filter(e => !e.matches('h2, .kind, .why, .part, .price')) : [];
   if (!text || rows.length < 4) return null;
   // An element patch works for everything around it, and a spell can have an element of its own there, so they have a line more.
   for (const row of rows.slice(/^(Element|Spell|Chain)/.test(text.querySelector('.kind')?.textContent ?? '') ? 3 : 2)) row.remove();

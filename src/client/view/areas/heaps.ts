@@ -52,6 +52,8 @@ function grow(key: string): Heap {
 }
 const grown = new Map<string, Heap>();
 const heapOf = (key: string) => { let heap = grown.get(key); if (!heap) grown.set(key, heap = grow(key)); return heap; };
+/** Makes those of this land ahead, one after the other. */
+export function* heapsSlowly(scenery: readonly Scenery[]): Generator<void> { for (const key of new Set(scenery.map(s => keyOf(s)))) if (key) { heapOf(key); yield; } }
 const keyOf = (s: Scenery) => (s.kind === 'grand' && GRANDS[s.look!]!.key in PAINTED ? GRANDS[s.look!]!.key : null);
 /** Where no other plants grow around a giant trunk, at size 1. */
 export const heapCovers = (key: string) => (key in PAINTED ? heapOf(key).covers : null);

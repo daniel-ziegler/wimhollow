@@ -1,4 +1,5 @@
 // The fights with the Seamantis and the Bellwether: how they wait at home, where they will hit, and everything that flies, falls and grows around them.
+import { HIS_PARTS } from './brightbeard-shapes';
 import * as THREE from 'three';
 import { BOSS, BOSS_KINDS, homeOf, type BossKind, type BossNews } from '../../../rules/features/bosses';
 import { CHASE, SWINGS, GUARD } from '../../../rules/features/bosses/alike';
@@ -40,7 +41,7 @@ import { flat, Marks } from './boss-marks';
 import { DazedStars } from './boss-stunned';
 import { coresOf } from './cores';
 import { elementsOf } from '../../elements';
-import { actor, moves, whitens } from '../../others';
+import { actor, brightbeardAt, moves, whitens } from '../../others';
 import { bossShake } from '../../shaking';
 import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
@@ -89,7 +90,7 @@ const SIZE: Record<BossKind, { wide: number; out: number; high: number; make: (l
 };
 /** One of each boss that waits somewhere, made while the page waits for the land (main.ts). The world tells of all of them in its first moment. */
 const ready = new Map<BossKind, BossFigure>();
-export const BOSSES = (Object.keys(SIZE) as BossKind[]).map(kind => () => { if (!ready.has(kind)) ready.set(kind, SIZE[kind].make(false)); });
+export const BOSSES = [...HIS_PARTS, ...(Object.keys(SIZE) as BossKind[]).map(kind => () => { if (!ready.has(kind)) ready.set(kind, SIZE[kind].make(false)); })];
 /** That one goes to whoever asks first. Later ones are made anew, because each fight changes its own. */
 function bossFigure(kind: BossKind, last: boolean): BossFigure { const had = last ? undefined : ready.get(kind); if (had) ready.delete(kind); return had ?? SIZE[kind].make(last); }
 /** The silk bursts this long after she has begun to move in it, in seconds. */
@@ -234,7 +235,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   /** One that carries off some of the boss. */
   const gust = (body: BossKind, x: number, z: number, far: number, lasts = 0.32, element: Element | undefined = own(body)) => { const at = performance.now(); air.burst({ body, ...(element && { element }), x, z, from: 0.6, far, at, ends: at + lasts * 1000, air: 0.8, things: 0.7 }); };
   /** Light that falls from the sky, and lines of it over the ground: what Brightbeard's weapons do. */
-  const pillar = ({ x, z }: Spot, size: number) => elementsOf(game).drawn.push({ element: 'radiance', ms: 700, draw: fx => fx.strike('radiance', x, z, 520, size) });
+  /** own: where he himself comes down. There it is gone sooner, because it hides him and everybody around him. */
+  const pillar = ({ x, z }: Spot, size: number, own = false) => elementsOf(game).drawn.push({ element: 'radiance', ms: 700, draw: fx => fx.strike('radiance', x, z, own && legible.big ? 300 : 520, size) });
   const rays = (from: Spot, ways: readonly number[], near: number, long: number, wide: number) => { for (const w of ways) { const a = ahead(from, w, near), b = ahead(from, w, long); air.stab(new THREE.Vector3(a.x, aboveYou(from.x, from.z) + 0.5, a.z), new THREE.Vector3(b.x, aboveYou(from.x, from.z) + 0.35, b.z), wide, tintOfBody('knightshift', 'radiance'), performance.now()); } };
   /** His arrows on their way, from where he held them on his bow to the end of their line. */
   const arrows: { from: THREE.Vector3; to: THREE.Vector3; size: number; age: number; up: boolean }[] = [], FLIES = 0.15;
@@ -428,8 +430,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'pound2': { const e = ahead({ x, z }, way, 2.5); pillar(e, 1.3); note('thud'); note('crash'); note('lit'); shake(0.4); ring('knightshift', e.x, e.z, 2.6, 0.3); burst('dust', e.x, 0.15, e.z, 30, 4.6, 1.9); burst('chunk', e.x, 0.15, e.z, 14, 4.4, 1); for (const d of [3.6, 4.8, 6, 7]) { const c = ahead({ x, z }, way, d); burst('chunk', c.x, 0.1, c.z, 4, 3, 0.8); burst('dust', c.x, 0.1, c.z, 6, 2.4, 1.4); } rays({ x, z }, [way], 2, WATCH.pounds.radius[2], 0.42); break; }
       case 'hop': note('leap'); burst('dust', x, 0.12, z, 12, 3, 1.4); break;
       case 'springs': note('soars'); shake(0.14); burst('dust', x, 0.12, z, 26, 4.4, 1.8); ring('knightshift', x, z, 1.8); break;
-      case 'bump': pillar({ x, z }, 1.5); note('thud'); note('crash'); note('lit'); shake(0.48); ring('knightshift', x, z, WATCH.bounds.radius + 0.3, 0.3); gust('knightshift', x, z, WATCH.bounds.radius + 0.8, 0.4, 'radiance'); burst('dust', x, 0.15, z, 44, 6, 2.2); burst('chunk', x, 0.2, z, 18, 5, 1); break;
-      case 'quake': pillar({ x, z }, 2.6); note('thud'); note('crash'); note('rumble'); note('blazes'); shake(0.75); ring('knightshift', x, z, WATCH.quakes.radius, 0.4); gust('knightshift', x, z, WATCH.quakes.radius, 0.5, 'radiance'); burst('dust', x, 0.15, z, 70, 10, 2.8); burst('chunk', x, 0.2, z, 34, 8, 1.3); break;
+      case 'bump': pillar({ x, z }, 1.5, true); note('thud'); note('crash'); note('lit'); shake(0.48); ring('knightshift', x, z, WATCH.bounds.radius + 0.3, 0.3); gust('knightshift', x, z, WATCH.bounds.radius + 0.8, 0.4, 'radiance'); burst('dust', x, 0.15, z, 44, 6, 2.2); burst('chunk', x, 0.2, z, 18, 5, 1); break;
+      case 'quake': pillar({ x, z }, 2.6, true); note('thud'); note('crash'); note('rumble'); note('blazes'); shake(0.75); ring('knightshift', x, z, WATCH.quakes.radius, 0.4); gust('knightshift', x, z, WATCH.quakes.radius, 0.5, 'radiance'); burst('dust', x, 0.15, z, 70, 10, 2.8); burst('chunk', x, 0.2, z, 34, 8, 1.3); break;
       // The ground breaks in lines all around him.
       case 'cracks': { const { lines, long } = WATCH.quakes, ways = Array.from({ length: lines }, (_, i) => way + i * Math.PI * 2 / lines); rays({ x, z }, ways, 1, long, 0.4); note('thud'); note('crash'); note('lit'); shake(0.4); for (const w of ways) for (const d of [3, 6, 9]) { const c = ahead({ x, z }, w, d); burst('chunk', c.x, 0.1, c.z, 2, 3.4, 0.8); burst('dust', c.x, 0.1, c.z, 3, 2.4, 1.3); } break; }
       // One arrow, straight through everybody.
@@ -444,7 +446,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       // His spear: stabs, a wide sweep, a jump behind its point, and rows of spears that fly over everything.
       case 'thrust': rays({ x, z }, [way], 1, WATCH.thrusts.long, 0.45); note('snap'); note('swoosh'); shake(0.1); break;
       case 'sweeps': note('leap'); note('lit'); shake(0.24); burst('dust', x, 0.15, z, 22, 5, 1.7); break;
-      case 'pierces': pillar({ x, z }, 1.6); note('thud'); note('clang'); note('lit'); shake(0.45); ring('knightshift', x, z, WATCH.leaps.radius + 0.2, 0.3); burst('dust', x, 0.15, z, 36, 5, 2); burst('chunk', x, 0.2, z, 14, 4.6, 1); break;
+      case 'pierces': pillar({ x, z }, 1.6, true); note('thud'); note('clang'); note('lit'); shake(0.45); ring('knightshift', x, z, WATCH.leaps.radius + 0.2, 0.3); burst('dust', x, 0.15, z, 36, 5, 2); burst('chunk', x, 0.2, z, 14, 4.6, 1); break;
       case 'splits': { const { lines, long } = WATCH.leaps, many = lines[Number(news?.more.stage ?? 1) - 1]!, ways = Array.from({ length: many }, (_, i) => way + i * Math.PI * 2 / many); rays({ x, z }, ways, 0.6, long, 0.42); note('crash'); note('lit'); shake(0.32); for (const w of ways) for (const d of [3, 6]) { const c = ahead({ x, z }, w, d); burst('chunk', c.x, 0.1, c.z, 2, 3.2, 0.8); } break; }
       case 'flies': flights.push({ x, z, way, age: 0 }); if (performance.now() - forked > 60) { forked = performance.now(); note('soars'); note('lit'); shake(0.26); } break;
       // His shield: blows, its edge, a charge, and the light that burns everything but the place below it.
@@ -452,7 +454,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'bash2': { const e = ahead({ x, z }, way, 2); pillar(e, 1.1); note('thud'); note('crash'); note('lit'); shake(0.4); burst('dust', e.x, 0.15, e.z, 28, 4.6, 1.9); burst('chunk', e.x, 0.15, e.z, 14, 4.4, 1); rays({ x, z }, [way - 0.35, way, way + 0.35], 1.6, WATCH.bashes.radius[2], 0.4); break; }
       case 'charged': rays({ x, z }, [way], 0.4, WATCH.charges.long, 1.05); note('leap'); note('rumble'); note('lit'); shake(0.4); burst('dust', x, 0.12, z, 34, 5, 2.1); break;
       case 'burns': { const { radius, near } = WATCH.closes; note('blazes'); note('crash'); note('lit'); shake(0.6); gust('knightshift', x, z, radius, 0.5, 'radiance'); for (let i = 0; i < 14; i++) pillar(ahead({ x, z }, i * 2.4, near + 1.4 + (radius - near - 2) * (i % 3) / 2), 1.1); break; }
-      case 'bursts': pillar({ x, z }, 2); note('thud'); note('crash'); note('lit'); shake(0.5); ring('knightshift', x, z, WATCH.closes.bursts, 0.35); gust('knightshift', x, z, WATCH.closes.bursts + 0.4, 0.4, 'radiance'); burst('dust', x, 0.15, z, 44, 6, 2.2); break;
+      case 'bursts': pillar({ x, z }, 2, true); note('thud'); note('crash'); note('lit'); shake(0.5); ring('knightshift', x, z, WATCH.closes.bursts, 0.35); gust('knightshift', x, z, WATCH.closes.bursts + 0.4, 0.4, 'radiance'); burst('dust', x, 0.15, z, 44, 6, 2.2); break;
       case 'draws hammer': case 'draws sword': case 'draws spear': case 'draws shield': case 'draws bow': note('lit'); window.setTimeout(() => { if (news?.act === 'draws') { note(what.endsWith('bow') ? 'thread' : 'clang'); gust('knightshift', at.x, at.z, 2.4, 0.35, 'radiance'); } }, 380); break;
       // The Pandragon. Its paws, on four legs and on two, and its tail behind it.
       case 'bats0': case 'bats1': { const e = ahead({ x, z }, way, 3.2); note('thud'); shake(0.16); burst('dust', e.x, 0.15, e.z, 14, 3.4, 1.5); burst('petal', e.x, 0.3, e.z, 6, 2.6, 1); break; }
@@ -622,7 +624,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       const seen = figure !== null && news !== null && Math.hypot(news.x - game.position.x, news.z - game.position.z) < SEEN;
       if (figure) figure.group.visible = seen && (open || !silk);
       if (silk) silk.group.visible = seen && !open;
-      if (!seen && fight.boss?.name === kind) fight.boss = null;
+      if (!seen && fight.boss?.name === kind) { fight.boss = null; if (kind === 'knightshift') brightbeardAt.at = null; }
       if (!seen && kind === 'knightshift') fight.roams = null;
       if (figure && news && seen) {
         // How long the picture has been going on since a hit held it. In the air it catches up bit by bit, or it would be somewhere else at once.
@@ -660,6 +662,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         if (roams?.does === 'dares') { if (!left && doing >= ROAMS.leaves) { left = true; pillar(at, 1.8); gust('knightshift', at.x, at.z, 3.4, 0.4, 'radiance'); burst('dust', at.x, 0.12, at.z, 26, 4, 1.8); fight.note({ t: 'boss', sound: 'soars', x: at.x, z: at.z }); } } else left = false;
         if (left) figure.group.visible = false;
         fight.boss = act === 'beaten' || roams?.out ? null : { name: kind, x: at.x, z: at.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH, snufferer: PANDA }[kind].radius, resting: act === 'home', act };
+        if (kind === 'knightshift') brightbeardAt.at = fight.boss;
         while (blows[0] && blows[0].at <= now) { const { m } = blows.shift()!; actor(m.by); blow(m); actor(null); }
         if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);
         const trembles = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;

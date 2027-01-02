@@ -112,8 +112,10 @@ it('lets nobody have what others solved or learned, until they beat the Seamanti
   const cat = w.join('Cat'); w.wait(500);
   expect([cat.step(), cat.sees('dawn'), cat.sees('even-1'), cat.knows().has('canoe'), guideStep(w.adventure)]).toEqual(['puzzle', false, false, false, 'done']);
   w.wait(6 * 60_000);
+  // Whoever has beaten her can't wake her again.
   again.goToHer(); w.wait(1000);
-  expect(w.mantis.act).not.toBe('home');
+  expect(w.mantis.act).toBe('home');
+  w.mantis.rouse(); w.wait(200);
   // They walk up to the fight and get nothing for it.
   cat.goToHer(-1); w.wait(500); w.beat(again.me);
   expect([cat.step(), w.adventure.bag(cat.me).needle]).toEqual(['puzzle', undefined]);

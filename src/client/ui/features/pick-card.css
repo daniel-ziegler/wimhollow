@@ -16,6 +16,7 @@
 .patchwork .picks .next b { display: block; font-size: .98rem; }
 #hud #bag .patchwork .picks [data-picks] { padding: .25rem .5rem; border: 2px solid var(--ink); border-radius: .5rem; background: var(--scrap-lit); color: var(--paper); font-size: .76rem; cursor: pointer; }
 .patchwork .picks .gain { display: block; color: #b9eda0; font-weight: 800; }
+.patchwork .picks .why { display: block; margin: 0; color: #ffe3a3; font-weight: 700; }
 .patchwork .picks .far { position: relative; overflow: hidden; margin: 0; padding: .18rem .5rem; border-radius: 1rem; background: rgb(0 0 0 / .28); text-align: center; font-weight: 700; font-size: .78rem; }
 .patchwork .picks .far i { position: absolute; inset: 0 auto 0 0; background: #8a6bd1; transition: width .3s; }
 .patchwork .picks .far span { position: relative; }
