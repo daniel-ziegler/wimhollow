@@ -13,13 +13,19 @@ vec3 lit(float bright) { vec3 c = mix(vShade, vLight, bright); c *= mix(vec3(.74
 /** A thin strand: bright, with a shaded lower side. a: strength. */
 const STRAND = /* glsl */`${COMMON}
 void main() { float e = abs(vUv.y), w = fwidth(vUv.y), a = 1. - smoothstep(1. - w*1.5, 1., e); o = vec4(lit(step(-.35, vUv.y)), a*vHow.y); }`;
-/** A gust that tears into streaks. x goes along the way of the blade in tiles, y from its edge (0) inward (1). a: strength, b: how much of it is still whole. With a seed below 0 it is made of light, and so as bright at night as by day. */
+/** A gust that tears into streaks. x goes along the way of the blade in tiles, y from its edge (0) inward (1). a: strength, b: how much of it is still whole. With a seed below 0 it is made of light, and so as bright at night as by day.
+ * With a seed from 2 on it is shadow (DARK in looks.ts): dark violet inside, with lighter streaks that run through it, a lit front, and a back that frays from the beginning. */
 const BRUSH = /* glsl */`${COMMON}
-void main() { float x = vUv.x, y = vUv.y, age = vHow.x, seed = vHow.w;
+void main() { float x = vUv.x, y = vUv.y, age = vHow.x, dark = step(1.5, vHow.w), seed = vHow.w - 2.*dark;
   float streak = noise(vec2(x*.8 + seed*9., y*7. + seed*31.)), fine = noise(vec2(x*2.2 - seed*5., y*19. + seed*13.)), n = streak*.65 + fine*.35;
-  float d = 1.28 - y*.95 - age*1.15 - (1. - n)*(.4 + .6*age) - (1. - vHow.z)*.9, two = fwidth(y)*2., edge = y - max(two, .04 + .07*age*noise(vec2(x*.5, seed*7.)));
+  float d = 1.28 - y*.95 - age*1.15 - (1. - n)*(.4 + .6*age) - (1. - vHow.z)*.9 - dark*(1. - n)*.7*smoothstep(.3, 1., y), two = fwidth(y)*2., edge = y - max(two, .04 + .07*age*noise(vec2(x*.5, seed*7.)));
   // Both sides end by themselves, at least two dots of the screen before the strip does.
   d = min(min(d, edge*6.), (1. - two - y)*3.); float w = fwidth(d) + .001; if (d <= 0.) discard;
+  if (dark > .5) {
+    // Its front glows, unevenly and thinner the older it is. Behind that lighter streaks lie in the dark, in clean steps.
+    float e = fwidth(y) + .001, front = (.09 + .15*streak)*(1. - .8*age), k = noise(vec2(x*1.4 + age*2. + seed*17., y*9. + seed*23.)), m = fwidth(k) + .02;
+    vec3 c = mix(vShade*.55, mix(vShade, vLight, .5), smoothstep(.56 - m, .56 + m, k - .12*y)); c = mix(c, vLight*vec3(1.35, 1.05, 1.5), 1. - smoothstep(front - e, front + e, edge));
+    o = vec4(screen(c), smoothstep(0., w*1.5, d)*vHow.y); return; }
   float bright = smoothstep(.2 - w, .2 + w, min(d, edge*3.4 + .12)); o = vec4(mix(lit(bright), screen(mix(vShade, vLight, bright)), seed < 0. ? .85 : 0.), smoothstep(0., w*1.5, d)*mix(.62, 1., bright)*vHow.y); }`;
 /** Bent grass shows its light side. It only makes the ground lighter, so grass, path and night stay what they are. y goes across the band, 0 at its front. */
 const GROUND = /* glsl */`${COMMON}
