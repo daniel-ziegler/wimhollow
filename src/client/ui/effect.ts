@@ -3,6 +3,7 @@
 // docs/guide/texts.md says how to add something. Every word that a tooltip can use is in one of the lists here.
 import { SPIRIT } from '../../rules/spirit';
 import { ELEMENTALS } from '../../rules/elementals';
+import { HEAT } from '../../rules/element-verbs';
 import type { Target } from '../../rules/clicks';
 import { ELEMENTS, type Element, type Kind, type Tag } from '../../rules/patchwork';
 import { lessBy } from '../../rules/features/shield';
@@ -206,7 +207,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'ends': return 'counts as the Finisher';
     case 'least': return `at least ${n(`+${does.much}`)} health`;
     case 'bared': return `the enemy takes ${pct(does.part)} more damage from everyone`;
-    case 'raises': return 'makes every other element on the enemy a level stronger';
+    case 'raises': return `makes Fire on the enemy burn ${n(`${HEAT.faster}×`)} as fast for ${n(HEAT.stays / 1000)} s`;
     case 'mixes': return 'strengthens the other elements on the enemy';
     case 'marked': return `your ${ELEMENTALS[does.state].name} damage to it is ${pct(does.part)} higher${per}`;
     case 'highest': return 'only for your enemy with the most stacks, and for each one at the maximum';
