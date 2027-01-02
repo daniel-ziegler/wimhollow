@@ -7,13 +7,25 @@ import { CHAINED, useTouch } from './patch-touch';
 import { SPIRIT } from './spirit';
 
 /** breaks: whether a plate that breaks sets anything off. A switch on the page turns it off, to compare. */
-export const TANK = { on: false, breaks: true, /** The page with Radiance: whatever it touches is called Radiant and brings Glow. */ radiant: false };
+export const TANK = { on: false, breaks: true, /** The page with Radiance: whatever it touches is called Radiant and brings Glow. */ radiant: false, /** The page with the Black Cat: a board that deals damage. */ cat: false, /** crits: whether a critical hit sets off what touches the Lucky Penny. */ crits: true };
 /** The board that Tobias played in the last playtest: item, x, y, turn. The Turtle lies where it touches the Seed Pod as well as the shield, and Radiance, the Echo Shell and the pendant made room for it. */
 export const TANK_BOARD: readonly (readonly [ItemId, number, number, number])[] = [
   ['acorn_shield', 3, 2, 3], ['leather_boots', 5, 3, 3], ['blue_pendant', 5, 1, 0], ['grasshopper', 2, 2, 0], ['turtle', 4, 3, 0], ['firecracker', 4, 2, 0], ['echo_shell', 4, 1, 0], ['radiance_patch', 5, 2, 0], ['bluebell', 0, 0, 0], ['cloth_heart', 1, 0, 0],
 ];
 /** The same with the greater Radiance, which touches the Echo Shell, the Seed Pod, the boots and the pendant at once. */
 export const RADIANT_BOARD: typeof TANK_BOARD = [...TANK_BOARD.filter(([item]) => item !== 'radiance_patch' && item !== 'blue_pendant'), ['blue_pendant', 6, 1, 0], ['greater_radiance', 5, 1, 1]];
+/** A board for damage around the Black Cat: Shadow patches in its area bring critical hits, and those set off the patches that touch the Lucky Penny. */
+export const CAT_BOARD: typeof TANK_BOARD = [
+  ['moonsliver', 3, 2, 0], ['leather_boots', 1, 5, 0], ['blue_pendant', 4, 5, 0], ['black_cat', 4, 2, 2], ['shadow_patch', 2, 2, 0], ['shadow_patch', 3, 1, 0], ['crow_feather', 5, 3, 0], ['lucky_penny', 4, 3, 0], ['firecracker', 4, 4, 0], ['echo_shell', 5, 4, 0], ['ladybird', 3, 5, 0],
+];
+/** Call it before anything asks what a patch does. It can't be taken back on that page. */
+export function useCat() {
+  useTank();
+  TANK.cat = true;
+  const all = PIECES as { [I in ItemId]?: PieceInfo };
+  all.lucky_penny = { ...all.lucky_penny!, chain: { starts: 'crits' } };
+  (CHAINED as { [I in ItemId]?: string }).crow_feather = 'Each enemy you defeat sets off the patches it touches';
+}
 /** Full enemies flash with every fifth Glow more (FLASH in element-verbs.ts). Call it after useTank. */
 export function useRadiant() { TANK.radiant = true; FLASH.on = true; }
 /** Call it before anything asks what a patch does. It can't be taken back on that page. */

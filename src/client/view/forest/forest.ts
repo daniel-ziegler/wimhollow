@@ -74,7 +74,7 @@ import { STYLE, usualSettings, type ForestSettings } from './style';
 const dotsOn = (size: number) => (size > 600 ? 3 : 4);
 const SPARE = 1; // chunks kept ready just off the screen
 /** How long a picture may spend on chunks just off its edge, in milliseconds: as you walk, and behind the loading screen. */
-const GROW_MS = { walking: 3, close: 8, /** Each picture behind the loading screen costs as much again, so there are few of them. */ hurried: 200 };
+const GROW_MS = { walking: 3, close: 8, /** Each picture behind the loading screen costs as much again, so there are few of them. */ hurried: 200, /** And while light covers the screen for a moment. */ veiled: 60 };
 /** The longer the closer the next one comes. Once it can be seen all of it has to be made at once, which stops the picture. */
 const growFor = (far: number) => GROW_MS.walking + (GROW_MS.close - GROW_MS.walking) * Math.min(1, Math.max(0, (SPARE * CHUNK - far) / (SPARE * CHUNK - EDGE)));
 /** This close to the picture, in tiles, a chunk that has begun to grow is finished at once: the backdrop is drawn a little wider than the picture. */
@@ -236,6 +236,10 @@ export class ForestView implements LandView {
   readonly settings: ForestSettings = usualSettings();
   /** Chunks in and around the picture that haven't grown yet. */
   missing = 0;
+  /** Whether land was missing that shows, as this picture began. */
+  lacking = false;
+  /** Whether light covers the screen for a moment, as on the way home (client/bound.ts). */
+  veiled = false;
   /** While nobody sees the picture, everything grows as fast as it can. */
   hurried = false;
   /** Where you are about to be moved, for whom the land there grows ahead. */
@@ -811,14 +815,15 @@ export class ForestView implements LandView {
     this.mountain?.frame(look, this.hurried);
     this.shore?.frame(look, this.hurried); this.drops?.frame(look, this.hurried); this.market?.frame(look, this.hurried);
     this.missing = missing.length + this.due.size + (this.mountain?.missing ?? 0) + (this.market?.missing ?? 0) + (this.shore?.missing ?? 0) + (this.drops?.missing ?? 0);
+    this.lacking = missing.some(m => m.far <= 0);
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
-    const grown = performance.now() + (this.hurried ? shareMs(GROW_MS.hurried) : Math.max(growFor(missing[0]?.far ?? 0), Math.min(8, look.elapsed * 250))); // a slow computer has fewer pictures for it
+    const grown = performance.now() + (this.hurried ? shareMs(GROW_MS.hurried) : this.veiled ? GROW_MS.veiled : Math.max(growFor(missing[0]?.far ?? 0), Math.min(8, look.elapsed * 250))); // a slow computer has fewer pictures for it
     for (const { cx, cz, far, chunk } of missing) {
       const now = (far <= 0 || (far <= EDGE && chunk !== undefined)) && !(this.hurried && shareMs(Infinity) < Infinity);
       if (!now && performance.now() >= grown) break;
       this.work(chunk ?? this.grow(cx, cz), now ? Infinity : grown);
     }
-    const until = performance.now() + Math.max(AHEAD_MS, Math.min(AHEAD_SLOW, look.elapsed * 300)); // like above: few pictures, so more in each
+    const until = performance.now() + (this.veiled ? GROW_MS.veiled : Math.max(AHEAD_MS, Math.min(AHEAD_SLOW, look.elapsed * 300))); // like above: few pictures, so more in each
     if (!missing.some(m => m.far <= 0)) for (const { cx, cz } of soon) { this.work(this.chunks.get(this.key(cx, cz)) ?? this.grow(cx, cz), until); if (performance.now() > until) break; }
     if (this.chunks.size > needed.size + 60) for (const [key, chunk] of this.chunks) if (!needed.has(key)) this.drop(chunk);
 

@@ -44,6 +44,7 @@ import { fightOf } from './fight';
 import { hands } from './hands';
 import type { Game } from './game';
 import { ROOM_SIZE } from '../rules/features/first-room';
+import { weaponGoal } from './better-weapon';
 import { buildGoals } from './builds';
 import { firstRoom, roomNow } from './first-room';
 import { workGoals } from './next-patch';
@@ -177,6 +178,8 @@ function craftGoal(game: Game, recipe: RecipeId, another = false): Pick<Goal, 't
   const lacks = [...new Set([item, ...missing])].flatMap(item => { const more = item ? (RECIPES[recipe].needs as Items)[item]! - (bag[item] ?? 0) : 0; return item && NAMES[item] ? [`${more}${bag[item] ? ' more' : ''} ${wordFor(item, more)}`] : []; });
   return { ...(item && lacks.length === missing.length ? { short: text, text: `${text}: ${listed(lacks)}` } : item ? { text } : { short: text, text: `${text}${!sewn ? ' at a workbench' : hands.touch ? '' : ' (C)'}` }), crafts: [recipe], places: sewn && !item ? () => [] : places };
 }
+/** The closest workbench. */
+const benchNear = (game: Game) => (): Place[] => { const far = (t: Thing) => Math.hypot(t.x - game.position.x, t.z - game.position.z), t = [...game.land.ofKind('workbench')].sort((a, b) => far(a) - far(b))[0]; return t ? [{ x: t.x, z: t.z, wide: 1.6, ...STARS }] : []; };
 /** Its key is in there, because people looked for it in the inventory. */
 const sewOn = (what: string) => `Open your Patchwork${hands.touch ? '' : ' (P)'} and sew your ${what} on`;
 /** Right after the first trail, one after the other: the Cloth Heart, which brings people to more imps, sewing it on, and only then a second Ladybird, whose first the Seamantis gave them. In a playtest the second one came while the heart was still in the bag. The Ladybird's pocket comes with the level after that. Another third patch is as good, and whoever is further than that needs neither. */
@@ -246,7 +249,7 @@ function mountGoal(game: Game, at: { x: number; z: number }): Goal[] {
 /** The cook in the Mushroom Hollow: first the smell of its soup, and then its riddle. */
 function soupGoal(game: Game, told: GoalsNews): Goal[] {
   const at = cookIn(game), stage = cookStageOf(game), places = (): Place[] => (at ? [{ x: at.x, z: at.z, wide: 3.2, deep: 2.2, tall: 1.8, count: 7, front: 2 }] : []);
-  if (stage === 'done') { const spirit = spiritIn(game), trader = traderIn(game); return spirit && spiritStageOf(game) === 'done' ? [...homeGoal(game, spirit), ...(trader ? mountGoal(game, trader) : [])] : []; }
+  if (stage === 'done') { const spirit = spiritIn(game), trader = traderIn(game); return spirit && spiritStageOf(game) === 'done' ? [...weaponGoal(game, benchNear(game)), ...homeGoal(game, spirit), ...(trader ? mountGoal(game, trader) : [])] : []; }
   if (!at) return [];
   if (stage === 'met') return [{ text: 'Put the right ingredients in the pot', done: false, id: 'soup-pot', story: true, quest: false, reached: () => cookStageOf(game) === 'done', about: 'now.pot', places }];
   return smellsSoup(game, told.won) ? [{ text: 'Follow the smell of soup', done: false, id: 'soup', story: true, quest: false, reached: () => cookStageOf(game) !== null, about: 'now.soup', leads: 'new.soup', places }] : [];
