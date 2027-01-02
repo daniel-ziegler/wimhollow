@@ -33,7 +33,7 @@ import { menus } from '../menus-on';
 import './menus.css';
 import './at-bench.css';
 import { BUILDING } from '../home-building';
-import { firstTrade, shownTrades, showsWhole, trades, tradesWait, type Trade } from '../../trades';
+import { firstTrade, isOpen, isPart, shownTrades, trades, tradesWait, type Trade } from '../../trades';
 import { professionsPage } from '../professions-page';
 import { stacksGrow } from '../../skills';
 import { isComfort } from '../../../rules/house-levels';
@@ -1412,7 +1412,7 @@ export const bag: StartScreen = app => {
     if (data.outfit !== undefined) { const next = game.outfits.find(id => id === data.outfit) ?? null; if (next !== seen) seenFor = 0; seen = next; if (onTop() && next !== clad()) app.ask('outfits', { wear: next }); }
     else if (data.puton !== undefined) { app.ask('outfits', { wear: seen }); seenFor = 0; }
     else if (data.page) { carry.let(); if (data.page === 'outfits') { seen = clad(); seenFor = 0; } if (data.page === 'professions') openTrade(firstTrade(game.bag)); page = data.page === 'recipes' || data.page === 'cooking' || data.page === 'outfits' || data.page === 'board' || data.page === 'professions' ? data.page : 'items'; shown = dish = find = null; trail = []; }
-    else if ('levels' in data) { trades.whole = !showsWhole(); find = null; draw(); main.querySelector('.craft')?.scrollTo(0, 0); return; }
+    else if (isPart(data.part)) { trades.open.set(data.part, !isOpen(data.part)); if (data.part === 'finds') find = null; draw(); return; }
     else if (isCraft(data.profession) || data.profession === BUILDING) { openTrade(data.profession); find = null; draw(); main.querySelector('.craft')?.scrollTo(0, 0); return; }
     else if (isComfort(data.comfort)) { app.ask('houses', { pick: data.comfort }); return; }
     else if (isKnack(data.knack)) { app.ask('knacks', { pick: data.knack, ...('free' in data && { free: true }) }); return; }
