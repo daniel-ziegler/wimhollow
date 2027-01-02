@@ -14,6 +14,7 @@ import { BOSS_SOUNDS } from './boss-sounds';
 import { WARTLOCK_SOUNDS } from './wartlock-sounds';
 import { SOUND_LAB } from '../../address';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
+import { WHIRL_RISE } from '../../../rules/features/kinds/whirl';
 import { slow } from '../../pace';
 import { hitOf, strengthOf, swingOf, type Asked, type Sounding } from '../../makings/sounds';
 import { newSounds } from '../../makings/new-sounds';
@@ -480,8 +481,8 @@ export class FightSounds {
       case 'lurk': if (h.kind === 'fleecer') { for (let i = 0; i < 7; i++) tone(t + i * 0.07, 0.075, (i % 2 ? 268 : 236) * p, (i % 2 ? 236 : 262) * p, 0.13, 'sawtooth'); break; }
         [0, 0.06, 0.12, 0.18].forEach((d, i) => tone(t + d, 0.05, (330 + i * 25) * p, 260, 0.13, 'triangle')); break;
       case 'peek': tone(t, 0.1, 760 * p, 1240, 0.16); break;
-      // The Whirligill hums as it spins, up and then slowly down.
-      case 'rush': if (h.kind === 'whirl') { tone(t, 0.35, 260 * p, 620 * p, 0.12, 'triangle'); tone(t + 0.3, 1.8, 600 * p, 300 * p, 0.1, 'triangle'); hiss(t, 1.6, 900, 1500, 0.14, 0.2); break; }
+      // The Whirligill hums as it spins, up for as long as it gets faster (WHIRL_RISE) and then slowly down.
+      case 'rush': if (h.kind === 'whirl') { const up = WHIRL_RISE.over / 1000; hum(t, up + 0.15, 170 * p, 620 * p, 0.14, up); tone(t + up, 1.6, 600 * p, 300 * p, 0.1, 'triangle'); hiss(t, up + 1, 500, 1700, 0.15, up); break; }
         [980, 1240, 1040, 1320, 1120].forEach((f, i) => tone(t + i * 0.075, 0.065, f * p, f * 1.18, 0.2, 'triangle')); break;
       case 'slash': if (h.kind === 'whirl') { tone(t, 0.4, 1500 * p, 500 * p, 0.2, 'triangle'); hiss(t, 0.35, 3200, 900, 0.3, 0.02); break; }
         // It strikes as soon as this begins, only the cub turns into it a moment longer.
