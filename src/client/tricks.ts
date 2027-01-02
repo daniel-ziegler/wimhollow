@@ -12,7 +12,7 @@ import { soloOf } from './view/features/combat';
 /** drawn: how much of the shadow on the ground it has drawn up into itself for a big blow, from 0 to 1. */
 interface One { x: number; z: number; since: number; drawn: number }
 /** From so many stacks on it grows for a big blow, which does so many times the harm of the first one. least, more: how much larger it gets, with few stacks and with many on top. stays: how long after it lands, and goes how fast it is itself again, in milliseconds. */
-const GROWS = { from: 4, full: 20, harm: 1.4, least: 0.5, more: 0.55, out: 0.55, stays: 200, goes: 110 } as const;
+const GROWS = { from: 4, full: 20, harm: 1.4, least: 0.38, more: 0.8, out: 0.55, stays: 200, goes: 110 } as const;
 export interface Tricks { now: Now; ones: Map<number, One>; before: number; /** Your last Radiance light: how much Glow was in it, and on how many. */ light: { glow: number; touched: number; at: number } | null; /** When a Radiance light last reached each person. */ readonly reached: Map<number, number> }
 const known = new WeakMap<Game, Tricks>();
 export const NOTHING: Now = { t: 'now', shadows: [], gifts: [], fires: { all: 0, full: 0 } };
@@ -33,7 +33,7 @@ export function standing(game: Game, now: number): Fight['shades'] {
     let one = ones.get(s.by); if (!one) ones.set(s.by, one = { x: owner.shown.x, z: owner.shown.z, since: now, drawn: 0 });
     const ms = own ? msOf(own, now - GLOOM.late) : -1, all = weapon ? WEAPONS[weapon].moves : [], big = !!own && s.many >= GROWS.from && all[own.move]!.damage >= all[0]!.damage * GROWS.harm, falls = big ? soloOf(weapon!, own.move).contact : 0;
     if (big && ms >= 0 && ms < falls + GROWS.stays) one.drawn = Math.max(one.drawn, smooth(clamp(ms / falls))); else one.drawn *= Math.exp(-past / GROWS.goes);
-    const strong = clamp((s.many - GROWS.from) / (GROWS.full - GROWS.from)), away = at.wide + 0.95 + GROWS.out * one.drawn, goal = { x: at.x + Math.sin(s.base) * away, z: at.z + Math.cos(s.base) * away };
+    const strong = clamp((s.many - GROWS.from) / (GROWS.full - GROWS.from)) ** 0.6, away = at.wide + 0.95 + GROWS.out * one.drawn, goal = { x: at.x + Math.sin(s.base) * away, z: at.z + Math.cos(s.base) * away };
     const ease = 1 - Math.exp(-past / 55), moves = Math.hypot(goal.x - one.x, goal.z - one.z) > 0.6; one.x += (goal.x - one.x) * ease; one.z += (goal.z - one.z) * ease;
     let t = -1;
     if (own && weapon && ms >= 0 && ms < moveIn(weapon, own.move).time) { const { contact } = soloOf(weapon, own.move), { lands } = cloneBlow(weapon, own.move); t = ms < contact ? lands * (ms / contact) ** (1 / 1.6) : lands + (ms - contact) / 1000 * 1.2; }
