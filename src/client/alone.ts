@@ -346,7 +346,7 @@ export class Alone {
     if (!adventure || this.wears === level || this.plays?.gear === 'first') return;
     this.wears = level; wearKit(adventure, you, role === 'tank' ? 'Tank' : role === 'healer' ? 'Healer' : 'Sword', level);
     // The page for damage numbers needs many quick hits.
-    if (query.has('numbers') && role === 'damage') this.dress(you, 'daggers_quick');
+    if (query.has('numbers') && role === 'damage') this.dress(you, 'shield_chain');
     for (const { player, place } of this.helpers?.members ?? []) wearKit(adventure, player, place, level);
   }
   /** Gives somebody all the pieces of a sewn patchwork, and puts it on. */
