@@ -83,7 +83,7 @@ export const newBoardTry: StartScreen = app => {
   function target({ piece, square, from, x, y, slip }: Hand): Lying[] | null { const [cx, cy] = squareAt(x - slip[0], y - slip[1]), [sx, sy] = squaresOf({ ...piece, x: 0, y: 0 })[square]!; return put({ ...piece, x: cx - sx, y: cy - sy }, from); }
   /** The elements that its cloth shows: what it gives, or what it got. */
   const dyes = (id: Lying['id'], got: readonly Power[] = []): readonly Power[] => { const gives = patchOf(id)?.gives; return !gives ? got : WOVEN ? [gives] : []; };
-  const artOf = (p: Lying, sewn: ReadonlySet<string>, got?: readonly Power[]) => (WOVEN ? wovenPiece(p, sewn, dyes(p.id, got)) : pieceArt(p, sewn, false, dyes(p.id, got)));
+  const artOf = (p: Lying, sewn: ReadonlySet<string>, got?: readonly Power[]) => (WOVEN ? wovenPiece(p, sewn, dyes(p.id, got)) : pieceArt(p, false, dyes(p.id, got)));
   function hangs({ piece, square, x, y, slip }: Hand): string {
     const p = { ...piece, x: 0, y: 0 }, { below, above } = artOf(p, new Set()), [sx, sy] = squaresOf(p)[square]!;
     return `<g class="hangs" transform="translate(${(x - slip[0]) * Q} ${(y - slip[1]) * Q}) scale(1.06) translate(${-(sx + 0.5) * Q} ${-(sy + 0.5) * Q})">${below}${above}</g>`;

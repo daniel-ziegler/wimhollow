@@ -1,11 +1,13 @@
 // A board to try patches that connect only on certain sides, only at /?test=rest&item=open-sides (`&sides` in the address). Nobody fights here, and nothing is saved: it is only about whether people see where a patch connects.
-// What connects to what is in rules/open-sides.ts, and how it looks in open-sides-art.ts.
-import { WAYS, type Cell } from '../../rules/patchwork';
+// What connects to what is in rules/open-sides.ts, and how it looks in woven-piece.ts, or with arrows in open-sides-art.ts.
+import { WAYS, type Cell, type Element as Power } from '../../rules/patchwork';
 import { infoOf, sideOf, SIDED, squaresOf, touches, turnedOnce, type Lying, type Side, type SidedId } from '../../rules/open-sides';
 import { halo, linen } from './features/patchwork-cloth';
 import { hands } from '../hands';
 import { isFor } from '../keys';
 import { arrows, pieceArt, Q, seam } from './open-sides-art';
+import { CUT } from './patch-fabric';
+import { lacedAt, wovenPiece } from './woven-piece';
 import './open-sides.css';
 
 const WIDE = 6, /** How far above a finger a patch hangs, in squares, so that the finger doesn't cover it. */ ABOVE = 0.95, DRAGS = { mouse: 4, touch: 8 };
@@ -63,6 +65,8 @@ export function openSides(): void {
   }
 
   // ---- drawing ----
+  /** The finished cloth of the new board, or for arrows the plain one of before. */
+  const dyeOf = (p: Lying): readonly Power[] => (p.id === 'fire_patch' ? ['fire'] : []), artOf = (p: Lying, sewn: ReadonlySet<string>) => (old ? pieceArt(p, true) : wovenPiece(p, sewn, dyeOf(p)));
   const moved = (p: Lying): Lying => { const [x, y] = drawnAt([p.x, p.y]); return { ...p, x, y }; };
   function view() {
     const { width, height } = room.getBoundingClientRect(), was = upright;
@@ -75,11 +79,11 @@ export function openSides(): void {
     const over = hand?.moved ? target(hand) : null, all = over?.all ?? pieces, seams = joins(all).filter(t => t.sewn), key = (t: (typeof seams)[number]) => `${all[t.from]!.id} ${all[t.to]!.id} ${t.x} ${t.y} ${t.way}`;
     const sewnAt = (i: number) => new Set(seams.flatMap(t => { const [dx, dy] = WAYS[t.way]!; return t.from === i ? [`${t.x} ${t.y} ${t.way}`] : t.to === i ? [`${t.x + dx} ${t.y + dy} ${(t.way + 2) % 4}`] : []; }));
     const shown = all.map((p, i) => ({ p, i })).filter(({ i }) => !hand?.moved || over || i !== hand.from);
-    const arts = shown.map(({ p, i }) => ({ p, i, ...pieceArt(moved(p), sewnAt(i), old) })), one = ({ p }: (typeof shown)[number], drawn: string) => `<g class="piece ${shakes === p.id ? 'shakes' : ''}" data-id="${p.id}">${drawn}</g>`;
+    const arts = shown.map(({ p, i }) => ({ p, i, ...artOf(moved(p), sewnAt(i)) })), one = ({ p }: (typeof shown)[number], drawn: string) => `<g class="piece ${shakes === p.id ? 'shakes' : ''}" data-id="${p.id}">${drawn}</g>`;
     const reaches = (s: (typeof seams)[number]) => [sideOf(all[s.from]!, s.way), sideOf(all[s.to]!, (s.way + 2) % 4)].some(side => side !== 'open') || [all[s.from]!, all[s.to]!].some(p => p.id === 'spirit_bolt');
     const t = table(), ground = linen(Array.from({ length: WIDE * WIDE }, (_, i) => [i % WIDE, Math.floor(i / WIDE)] as const)), tray = `<rect x="${t.x * Q}" y="${t.y * Q}" width="${t.w * Q}" height="${t.h * Q}" rx="16" fill="#cdb894" fill-opacity=".55" stroke="#a78d64" stroke-width="2.4"/>`;
     const points = old ? shown.map(({ p, i }) => { const sewn = sewnAt(i); return arrows(moved(p), (x, y, way) => p.x < OFF / 2 && sewn.has(`${x} ${y} ${way}`)); }).join('') : '';
-    svg.innerHTML = `${ground}${tray}${arts.map(a => one(a, a.below)).join('')}${seams.map(s => `<g class="${before.has(key(s)) ? '' : 'new'}">${seam(s.x, s.y, s.way, reaches(s))}</g>`).join('')}${over ? halo(squaresOf(moved(all[hand!.from]!))) : ''}${arts.map(a => one(a, a.above)).join('')}${points}${hand?.moved && !over ? hangs(hand) : ''}`;
+    svg.innerHTML = `<defs>${CUT}</defs>${ground}${tray}${arts.map(a => one(a, a.below)).join('')}${seams.map(s => `<g class="${before.has(key(s)) ? '' : 'new'}">${old ? seam(s.x, s.y, s.way, reaches(s)) : lacedAt(s.x, s.y, s.way, all[s.from]!, all[s.to]!, dyeOf(all[s.from]!), dyeOf(all[s.to]!))}</g>`).join('')}${over ? halo(squaresOf(moved(all[hand!.from]!))) : ''}${arts.map(a => one(a, a.above)).join('')}${points}${hand?.moved && !over ? hangs(hand) : ''}`;
     before = new Set(seams.map(key)); shakes = null;
     says.textContent = sentence(all);
     for (const b of box.querySelectorAll<HTMLElement>('[data-arrows]')) b.setAttribute('aria-pressed', String(!!b.dataset.arrows === old));
@@ -87,7 +91,7 @@ export function openSides(): void {
   }
   /** What hangs at the pointer while there is no place for it. Over a place it lies there already, sewn on, so that people see what it would connect to. */
   function hangs({ piece, square, x, y, slip }: Hand): string {
-    const p = { ...piece, x: 0, y: 0 }, { below, above } = pieceArt(p, new Set(), old), [sx, sy] = squaresOf(p)[square]!, cx = (x - slip[0]) * Q, cy = (y - slip[1]) * Q;
+    const p = { ...piece, x: 0, y: 0 }, { below, above } = artOf(p, new Set()), [sx, sy] = squaresOf(p)[square]!, cx = (x - slip[0]) * Q, cy = (y - slip[1]) * Q;
     return `<g class="hangs" transform="translate(${cx} ${cy}) scale(1.06) translate(${-(sx + 0.5) * Q} ${-(sy + 0.5) * Q})">${below}${above}${old ? arrows(p, () => false) : ''}</g>`;
   }
 

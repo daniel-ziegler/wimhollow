@@ -26,7 +26,7 @@ export function lit(paint: THREE.ShaderMaterial, who: number, up: THREE.Object3D
   const u = paint.uniforms, tones = (name: string, colors: readonly string[]) => (u[name]!.value as THREE.Color[]).forEach((c, i) => c.set(colors[i]!));
   tones('uPowers', own.tones ?? POWERS[own.kind]); tones('uGuards', GUARD_TONES); (u.uFrom!.value as THREE.Vector3).copy(own.at); (u.uFace!.value as THREE.Vector3).set(...FACE).applyMatrix4(up.matrixWorld);
   if (own.gives !== undefined && own.strong > 0.01 && own.power < 0.01) {
-    tones('uPowers', POWERS.yellow); u.uFoot!.value = foot; u.uPower!.value = own.strong * (0.08 + 1.05 * own.gives) * shareOf(who); u.uFront!.value = 9; u.uDraw!.value = 0; u.uFlow!.value = performance.now() / 1000; u.uGuard!.value = own.guard * shareOf(who); u.uCovers!.value = own.covers;
+    tones('uPowers', POWERS.yellow); u.uFoot!.value = foot; u.uPower!.value = own.strong * (0.16 + 0.97 * own.gives) * shareOf(who); u.uFront!.value = 9; u.uDraw!.value = 0; u.uFlow!.value = performance.now() / 1000; u.uGuard!.value = own.guard * shareOf(who); u.uCovers!.value = own.covers;
     return true;
   }
   u.uFoot!.value = foot; u.uPower!.value = own.power * shareOf(who); u.uFront!.value = own.front; u.uDraw!.value = own.draw; u.uFlow!.value = own.flow; u.uGuard!.value = own.guard * shareOf(who); u.uCovers!.value = own.covers;
@@ -37,7 +37,7 @@ export function glowOf(who: number): Glow | null {
   const own = all.get(who); if (!own) return null;
   if (own.guard > 0.01) return { colors: GUARD_TONES, shown: own.guard * shareOf(who), covers: own.covers, shell: 1 };
   if (own.kind === 'blue' && own.power > 0.01) return { colors: (own.tones ?? POWERS.blue) as Glow['colors'], shown: READY * Math.min(1, own.power / 0.3) * (1 - own.draw) * shareOf(who), covers: 9, shell: 0 };
-  if (own.strong > 0.01) return { colors: POWERS.yellow, shown: own.strong * Math.max(.8, shareOf(who)) * (0.4 + 0.6 * (own.gives ?? 1)), covers: 9, shell: 0, size: 0.5 + 1.1 * (own.gives ?? 0.455) };
+  if (own.strong > 0.01) return { colors: POWERS.yellow, shown: own.strong * Math.max(.8, shareOf(who)) * (0.72 + 0.28 * Math.min(1, 2 * (own.gives ?? 1))), covers: 9, shell: 0, size: own.gives === undefined ? 1 : 0.72 + 1.03 * own.gives };
   return null;
 }
 /** How strong the soft light is. */
