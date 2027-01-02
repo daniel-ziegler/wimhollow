@@ -2,6 +2,7 @@
 // Only how many come and how fast changes, and here are all of those numbers. On top of them comes what kinds/for-few.ts takes off each enemy.
 // Simulated players who play about as well as most people should win roughly half of these fights:
 // PLAY=1 PLACE=world SKILL=average PEOPLE=1,2 RUNS=12 ONLY=court npm run balance:crowds. Twelve fights swing by three or so.
+// The Frozen Five needs nothing here: with rests between its fights (PAUSE=0.9) somebody alone wins about half already.
 import type { GameIsle } from '../../isles-land';
 
 export interface Few {
@@ -15,12 +16,11 @@ export interface Few {
   readonly slower?: number;
 }
 export const FEW_PEOPLE: { readonly [I in GameIsle]?: { readonly 1?: Few; readonly 2?: Few } } = {
-  court: { 1: { part: 0.5, milder: true, apart: 4000 }, 2: { part: 0.6, milder: true, apart: 3000 } },
-  puffball: { 1: { part: 0.5, apart: 4000, slower: 1.5 }, 2: { part: 0.6, apart: 3000, slower: 1.5 } },
-  town: { 1: { part: 0.6, apart: 4000, slower: 1.5 }, 2: { part: 0.6, apart: 3000, slower: 1.5 } },
-  beds: { 1: { part: 0.6, slower: 1.5 }, 2: { part: 0.6, slower: 1.5 } },
-  shields: { 1: { part: 0.6, apart: 4000 }, 2: { part: 0.6, apart: 3000 } },
+  court: { 1: { part: 0.5, milder: true, apart: 4000 }, 2: { part: 0.5, milder: true, apart: 4000 } },
+  puffball: { 1: { part: 0.5, milder: true, apart: 4000, slower: 1.5 }, 2: { part: 0.5, milder: true, apart: 4000, slower: 1.5 } },
+  town: { 1: { part: 0.5, milder: true, apart: 4000, slower: 1.5 }, 2: { part: 0.4, milder: true, apart: 4000, slower: 1.5 } },
+  beds: { 1: { part: 0.5, slower: 1.5 }, 2: { part: 0.5, slower: 1.5 } },
+  shields: { 1: { part: 0.3, milder: true, apart: 4000 }, 2: { part: 0.5, milder: true, apart: 4000 } },
   terraces: { 1: { part: 0.6, apart: 4000 } },
-  brothers: { 1: { part: 0.5, apart: 4000, slower: 2 } },
-  frozen: { 1: { part: 0.6 } },
+  brothers: { 1: { part: 0.5, milder: true, apart: 4000, slower: 2 } },
 };
