@@ -24,7 +24,7 @@ const REACH = 5.2, LEAVES = 8.5, PICKS = 2.2, HEARS = 15;
 /** With an angry enemy this close, a click fights. */
 const ANGRY = 5;
 /** In the market, in milliseconds: how long Wim is silent after its memory before it wanders off, and how long it looks around at each stop. In tiles: from how close it speaks about the statue, how close it counts as there, how far ahead of you it goes at most, and how close to the statue you are there before it has looked around. */
-const WANDERS = { first: 7000, looks: 2600, hears: 4.5, there: 0.5, ahead: 9, found: 5 } as const;
+const WANDERS = { first: 7000, looks: 2600, hears: 6, there: 0.5, ahead: 9, found: 5 } as const;
 /** Where it looks first, from the statue: across the screen and down it. */
 const LOOKS = [{ right: -7, down: -6 }, { right: -4.5, down: 3 }] as const, RIGHT = { x: 0.7431, z: -0.6691 }, DOWN = { x: 0.6691, z: 0.7431 };
 const readFor = (line: string) => 1500 + line.length * 42;

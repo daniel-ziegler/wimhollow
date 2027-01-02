@@ -223,6 +223,8 @@
 .by-touch #hud:has(.dash-call:not(.energy-call)) #dash::before { content: "Tap to dash"; }
 .by-touch #hud #pendant:not([data-call=""])[data-call]::before { content: attr(data-call); }
 .by-touch #hud:has(.dash-call:not(.energy-call)) #dash::before, .by-touch #hud #pendant:not([data-call=""])[data-call]::before { position: absolute; right: calc(100% + .7rem); top: 50%; translate: 0 -50%; padding: .45rem .95rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: var(--button-top); color: var(--ink); font: 600 1.05rem/1.2 Fredoka, sans-serif; white-space: nowrap; box-shadow: 0 .3rem 0 rgb(29 24 48 / .42); animation: bag-call 1.1s ease-in-out infinite alternate; }
+/* The buttons for going home and for the mount stand to the left of the boots, so this sign stands over the boots. */
+.by-touch #hud#hud:has(.dash-call:not(.energy-call)) #dash:not([data-brief])::before { top: auto; right: 0; bottom: calc(100% + .7rem); translate: none; }
 /* In a fight enemies stand there, so the sign is only a small name on its button. */
 .by-touch #hud#hud:has(.dash-call:not(.energy-call)) #dash[data-brief]::before, .by-touch #hud#hud #pendant[data-brief]:not([data-call=""])[data-call]::before { right: auto; left: 50%; top: auto; bottom: -.5rem; translate: -50% 0; padding: .1rem .5rem; border-width: 2px; font-size: .85rem; box-shadow: none; }
 .by-touch #hud#hud:has(.dash-call:not(.energy-call)) #dash[data-brief]::before { content: "Dash"; }

@@ -10,6 +10,8 @@ import { heightAt } from '../mountain/ground';
 const BALL = { size: 0.27, behind: 0.85, seen: 40, leap: 3 } as const;
 /** From this close to her, a new one rolls out of her lap. Its way then shortens by this share every second. */
 const FROM_HER = 9, COMES = 2.4;
+/** Where a new one comes to rest beside whoever gets it, in tiles: to the left in the picture, and a little toward the camera. */
+const ASIDE = { x: -0.5, z: 1.15 } as const;
 /** How long it takes to come apart once its light is used up, in milliseconds. */
 const GONE = { from: 500, to: 1300 } as const;
 interface Ball { group: THREE.Group; way: { x: number; z: number }[]; behind: number; x: number; z: number }
@@ -35,7 +37,9 @@ export class RollingLights {
         if (!group) return;
         // It is there at once for whoever had it before, and rolls to whoever has just got it from her.
         const near = Math.hypot(at.x - MENDER_AT.x, at.z - MENDER_AT.z) < FROM_HER, from = near ? { x: MENDER_AT.x + 1.1, z: MENDER_AT.z + 1.1 } : { x: at.x - 0.6, z: at.z - 0.6 };
-        ball = { group, way: [{ x: at.x, z: at.z }, from], behind: near ? Math.hypot(at.x - from.x, at.z - from.z) : BALL.behind, ...from };
+        // Hers comes around to the side that the camera sees, because straight from her it would stop hidden behind whoever gets it.
+        const way = near ? [{ x: at.x, z: at.z }, { x: at.x + ASIDE.x, z: at.z + ASIDE.z }, from] : [{ x: at.x, z: at.z }, from];
+        ball = { group, way, behind: near ? way.slice(1).reduce((sum, b, i) => sum + Math.hypot(b.x - way[i]!.x, b.z - way[i]!.z), 0) : BALL.behind, ...from };
         all.set(who, ball); this.group.add(group);
       }
       const { way, group } = ball, last = way[0]!, went = Math.hypot(at.x - last.x, at.z - last.z);
