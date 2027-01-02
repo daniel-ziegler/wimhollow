@@ -96,16 +96,12 @@ html[data-look] {
     .search:not(.finds) { background: var(--l-field); }
     .skill i { border-color: transparent; background: var(--l-fill-under); }
     .skill u { background: var(--l-fill); }
-    .pockets > h3, .whole h3, .silks h3 { color: var(--l-text); }
+    .pockets > h3, .whole h3 { color: var(--l-text); }
     .whole h3 b, .pockets h3 b { color: var(--l-dim); }
     .whole h3 b.full { color: color-mix(in srgb, #d2452c 78%, var(--l-text)); }
     .pockets > h3::after { border-color: var(--l-dim); opacity: .6; }
-    .silks { background: var(--l-box); }
-    .silks button, .sort-by button { border-color: var(--l-line); }
-    .silks .sorts button { background: none; color: var(--l-dim); }
-    .silks .sorts [aria-pressed=true] { background: var(--l-button); color: var(--l-ink); }
+    .sort-by button { border-color: var(--l-line); }
     .sort-by { color: var(--l-dim); }
-    .silks .turns button:disabled { background: none; color: var(--l-dim); }
     .seed-bag { border-color: var(--l-page-line); border-radius: 16px; background: var(--l-seeds); }
     .seed-bag h3, .seed-bag h3 b { color: var(--l-seeds-text); }
     .nine.bar { background: var(--l-strip); box-shadow: 0 0 0 2px var(--l-strip-line), var(--l-strip-shadow, 0 0 #0000); }

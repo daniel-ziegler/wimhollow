@@ -431,9 +431,10 @@ export const GEAR_RECIPES = {
   blue_pendant: { makes: 'blue_pendant', needs: { glow_gem: 4, reed: 2, amber: 2, blue_amber: 1 } },
   white_pendant: { makes: 'white_pendant', needs: { glow_gem: 4, reed: 2, moonstone: 2, mountain_heart: 1 } },
   silver_shield: { makes: 'silver_shield', needs: { acorn_shield: 1, oak_wood: 2, dawnsilver: 8, iron_nugget: 2, star_iron: 1, whirl_eye: 1 } },
-  // Four of one silk make the next.
   spirit_salt: { makes: 'spirit_salt', needs: { pale_silk: 1, stone: 1 } },
   heirloom_seed: { makes: 'heirloom_seed', needs: { starlit_fruit: 5 } },
+  // Four of one silk make the next. A Blue one also gives four Pale ones back, so that nobody lacks those later on. Violet and Golden ones don't go back.
+  pale_silk: { makes: 'pale_silk', needs: { blue_silk: 1 }, gives: 4 },
   blue_silk: { makes: 'blue_silk', needs: { pale_silk: 4 } },
   violet_silk: { makes: 'violet_silk', needs: { blue_silk: 4 } },
   golden_silk: { makes: 'golden_silk', needs: { violet_silk: 4 } },

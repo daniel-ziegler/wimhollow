@@ -153,8 +153,8 @@ function lightsGoal(game: Game, told: GoalsNews): Goal[] {
   const { bag } = game, lit = [bag.living_thread || bag.healing_patch, told.won, told.storm].filter(Boolean).length;
   return [{ text: 'Wake the three old lights', done: lit === 3, count: `${lit}/3`, id: 'lights', places: () => [] }];
 }
-/** Whether they have this or something that was made out of it, such as the Silver Shield out of an Acorn Shield. */
-export const hasOrUsed = (bag: Game['bag'], item: ItemId): boolean => Boolean(bag[item]) || RECIPE_IDS.some(id => item in RECIPES[id].needs && hasOrUsed(bag, RECIPES[id].makes));
+/** Whether they have this or something that was made out of it, such as the Silver Shield out of an Acorn Shield. Pale silk out of Blue is left out, because that goes round in a circle. */
+export const hasOrUsed = (bag: Game['bag'], item: ItemId): boolean => Boolean(bag[item]) || RECIPE_IDS.some(id => item in RECIPES[id].needs && id !== 'pale_silk' && hasOrUsed(bag, RECIPES[id].makes));
 /** So many patches somebody has, sewn on or not. */
 const patchesIn = (game: Game) => listItems(game.bag).reduce((sum, [item, count]) => sum + (isPatch(item) ? count : 0), 0);
 const HEARTS = ['cloth_heart', 'quilted_heart', 'gem_heart'] as const satisfies readonly ItemId[];
