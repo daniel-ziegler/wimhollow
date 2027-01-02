@@ -19,6 +19,15 @@ export const FACING = { uR: { value: RIGHT }, uU: { value: UP }, uV: { value: LO
 export const card = (near: string) => /* glsl */`uniform vec3 uR, uU, uV; uniform vec2 uShape; out vec2 vAt; void main() { vAt = position.xy; float s = length(modelMatrix[0].xyz);
   gl_Position = projectionMatrix*viewMatrix*vec4(modelMatrix[3].xyz + (uR*vAt.x*uShape.x + uU*vAt.y*uShape.y + uV*${near})*s, 1.); }`;
 
+/** The same for a card that is 2 to each side, but only the part `uOnly` of it: left, bottom, right, top. What is on it takes a long time to work out for every point, and most of the card is empty. */
+export const cardPart = (near: string) => card(near).replace('out vec2 vAt;', 'uniform vec4 uOnly; out vec2 vAt;').replace('vAt = position.xy;', 'vAt = mix(uOnly.xy, uOnly.zw, position.xy*.25 + .5);');
+/** Finds that part. */
+export class Only {
+  readonly value = new THREE.Vector4();
+  none() { this.value.set(2, 2, -2, -2); }
+  add(x: number, y: number, reach: number) { const v = this.value; v.set(Math.max(-2, Math.min(v.x, x - reach)), Math.max(-2, Math.min(v.y, y - reach)), Math.min(2, Math.max(v.z, x + reach)), Math.min(2, Math.max(v.w, y + reach))); }
+}
+
 export const STUFF = /* glsl */`in vec2 vAt; uniform float uT, uBend, uBeat, uDark, uLine; uniform vec3 uA, uB; uniform vec4 uPos[${PIECES}], uForm[${PIECES}]; uniform int uPieces; out vec4 o;
 float slope(vec2 i, vec2 f, float rows, float s) { i.y = mod(i.y, rows); float a = fract(sin(dot(i + s, vec2(127.1, 311.7)))*43758.5453)*6.2832; return dot(vec2(cos(a), sin(a)), f); }
 // Noise that climbs, and is back where it was after a round.
