@@ -43,11 +43,12 @@ function give(adventure: Adventure, { id, cave, stones }: Old, { me, change }: M
   change({ cave: as });
   // The screens show what comes now as what this person found.
   adventure.news('bag', { solved: me.id }, me);
-  for (const recipe of cave.learns ?? []) adventure.learnFor(me, recipe);
+  const learned = (cave.learns ?? []).map(recipe => adventure.learnFor(me, recipe));
   // Several stones one after another each teach something, all of it together now.
   const news = (stones && isCairnPlace(id) ? puzzlesAt(id) : [cave.place]).map(puzzle => teachOwn(adventure, me, puzzle));
-  // Never an empty cave, also for whoever knows all of it already. One with something of its own gives that.
-  if (!cave.gives && !news.includes(true)) findInstead(adventure, me);
+  // Never an empty cave, also for whoever knows all of it already. One with something of its own gives that, but the canoe only comes to whoever has beaten the Wartlock.
+  const gives = cave.gives !== undefined && (!cave.after || hasWon(adventure, me));
+  if (!gives && !learned.includes(true) && !news.includes(true)) findInstead(adventure, me);
 }
 function step(adventure: Adventure, at: Old, own: Mine) {
   const { key, me, state } = own, cave = caveIn(state);

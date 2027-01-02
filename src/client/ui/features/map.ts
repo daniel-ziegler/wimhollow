@@ -404,8 +404,8 @@ export const map: StartScreen = app => {
       const lies = () => shown.find(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.wide + wide) * (WHOLE && big ? 0.34 : 0.42));
       let over = lies();
       // Where a map leads always shows, because people paid for it. It moves aside instead.
-      if (over && place.shows) { const away = Math.hypot(p.x - over.x, p.y - over.y), by = (over.wide + wide) * 0.43 / (away || 1); p.x = over.x + (away ? p.x - over.x : 1) * by; p.y = over.y + (p.y - over.y) * by; over = lies(); }
-      if (over && !place.shows) continue;
+      if (over && (place.shows || place.over)) { const away = Math.hypot(p.x - over.x, p.y - over.y), by = (over.wide + wide) * 0.43 / (away || 1); p.x = over.x + (away ? p.x - over.x : 1) * by; p.y = over.y + (p.y - over.y) * by; over = lies(); }
+      if (over && !place.shows && !place.over) continue;
       shown.push({ place, x: p.x, y: p.y, wide });
     }
     // The way from you to the place that was asked for.
@@ -418,8 +418,8 @@ export const map: StartScreen = app => {
     }
     // The first ones last, so that they lie on top.
     for (const { place, wide, ...p } of [...shown].reverse()) sign(p, wide / 24 / small, 0, () => (place.shows ? drawItemSign(pen, place.shows.item, place.shows.how) : drawIcon(pen, place.icon, place.faded)));
-    /** Whether one of your weapon maps leads to this place of the picture. Its goal then only shines around the weapon and covers neither it nor its name. */
-    const paid = (p: { x: number; y: number }) => shown.some(o => o.place.shows?.how === 'waits' && Math.hypot(o.x - p.x, o.y - p.y) < 22);
+    /** Whether one of your weapon maps leads to this place of the picture, or the mushroom cook is there. Its goal then only shines around that and covers neither it nor its name. */
+    const paid = (p: { x: number; y: number }) => shown.some(o => (o.place.shows?.how === 'waits' || o.place.over) && Math.hypot(o.x - p.x, o.y - p.y) < 22);
     // Also where nobody has been yet, because it is where you are sent.
     const wim = companionOf(game), found = leadsOn(game.position), next: ReturnType<typeof whereNext> = found ? { ...found, wide: 1, deep: 1, tall: 1, count: 0, sign: undefined } : whereNext(game);
     // While Wim leads you, it is the sign for where to go. After the first trail there may be a closer goal beside the story.
@@ -459,6 +459,7 @@ export const map: StartScreen = app => {
     });
     // Once more, over the light of a goal at the same place.
     for (const { place, wide: size, x, y } of shown) {
+      if (place.over) sign({ x, y }, size / 24 / small, 0, () => drawIcon(pen, place.icon));
       if (place.shows?.how !== 'waits') continue;
       const points = big ? isPointed(place) : undefined, ring = calm.matches ? 0.4 : performance.now() % NEXT.rings / NEXT.rings;
       if (points) sign({ x, y }, 1, 0, () => { pen.beginPath(); pen.arc(0, 0, 18 + ring * 16, 0, 7); pen.globalAlpha = (1 - ring) * fades; pen.strokeStyle = '#ffc93d'; pen.lineWidth = 4; pen.stroke(); pen.globalAlpha = 1; });

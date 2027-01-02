@@ -30,6 +30,12 @@ export const seenBy = (player: Player): ReadonlySet<number> => walks.get(player)
 /** Whether this spot is on someone's map. */
 export const hasSeen = (player: Player, { x, z }: { x: number; z: number }): boolean => walks.get(player)?.seen.has(squareAt(x, z)) ?? false;
 
+/** The same from what is saved, also before they have joined. */
+export function isOnSavedMap(adventure: Adventure, player: Player): (at: { x: number; z: number }) => boolean {
+  const saved = adventure.recall(note(adventure, player)), seen = new Set<unknown>(Array.isArray(saved) ? saved : []);
+  return ({ x, z }) => seen.has(squareAt(x, z));
+}
+
 /** The squares that someone at this spot sees. */
 function around(at: { x: number; z: number }, { size, mountain }: WorldMap): number[] {
   const { x, z } = placeOf(squareAt(at.x, at.z)), first = mountain ? -pastOf(mountain) / SQUARE : 0, last = Math.ceil(size / SQUARE) - 1, found: number[] = [];

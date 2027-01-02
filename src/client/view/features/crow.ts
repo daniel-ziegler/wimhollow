@@ -188,7 +188,7 @@ function live(game: Game): Scene {
     news(news) {
       const said = news as CrowNews, place = places.find(p => p.id === said.at);
       if (!place) return;
-      if ('stuck' in said) { place.bird.add({ what: 'no', ms: NO_MS }); return; }
+      if ('back' in said) { place.bird.add({ what: 'no', ms: NO_MS }); return; }
       const from = game.people.get(said.fed)?.shown;
       if (from && !said.free) flying.push({ item: place.food, from: new THREE.Vector3(from.x, 0.7 + heightAt(from.x, from.z), from.z), bird: place.bird, began: performance.now() });
       place.bird.add({ what: 'wait', ms: FOOD_MS }, { what: 'gulp', ms: GULP_MS });

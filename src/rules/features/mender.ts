@@ -9,6 +9,7 @@ import { stand } from './cook';
 import type { Feature } from './feature';
 import { marketStage, sawMemory } from './market';
 import { capsOfFriends, hasFreshCaps } from './mender-caps';
+import { power } from './waystones';
 import { giveLight, hasLight, isMistCleared, type MistNews } from './mist';
 
 /** sent: Wim knows who she is, and they are on the way. asked: she has asked for her favor. done: they have her light, or never needed it. Saved, so never rename them. */
@@ -36,6 +37,8 @@ export const mender: Feature = {
   },
   joined(adventure, player) {
     if (!hasMender(adventure.land.map)) return;
+    // Whoever met her before the waystone stood beside her.
+    if (hasMet(adventure, player)) power(adventure, player, 'glow');
     // Whoever was done with the market before she was there, or joined friends who were: nobody sends them back to her statue.
     const hears = menderStage(adventure, player) === null && sawMemory(adventure, player) && needsNone(adventure, player) && !adventure.land.inMarket(player.x, player.z);
     if (hears) setMenderStage(adventure, player, 'sent');
@@ -56,6 +59,8 @@ export const mender: Feature = {
     } else if (met === true) {
       if (!isBy(MENDER_AT, MENDER_REACH.talk) || (hasMet(adventure, player) && stage !== 'sent')) return;
       adventure.remember(metOf(adventure, player), true);
+      // The waystone beside her is theirs from now on, which Becca asked for.
+      power(adventure, player, 'glow');
       if (stage === 'sent') setMenderStage(adventure, player, needsNone(adventure, player) ? 'done' : 'asked');
       tell(adventure, player);
     } else if (typeof piece === 'number') {
