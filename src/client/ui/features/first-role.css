@@ -54,7 +54,7 @@
 #roles .shut svg { width: 100%; height: 100%; }
 /* Its first patch comes onto the board beside it, and a seam runs around it. */
 #roles .sews { display: flex; flex-direction: column; align-items: center; width: min(calc(640 * var(--r)), 100vw - 20px); padding-top: calc(66 * var(--r)); }
-#roles .board { width: calc(430 * var(--r)); height: calc(360 * var(--r)); }
+#roles .board { width: min(calc(430 * var(--r)), 100vw - 56px); height: min(calc(360 * var(--r)), 84vw - 47px); }
 #roles .board svg { width: 100%; height: 100%; overflow: visible; }
 #roles .board .comes-on { transform-box: fill-box; transform-origin: center; transform: translate(90px, -130px) rotate(24deg) scale(1.5); opacity: 0; }
 #roles .board.sewn .comes-on { transform: none; opacity: 1; transition: transform .55s .4s cubic-bezier(.3, 1.3, .5, 1), opacity .2s .35s; }
