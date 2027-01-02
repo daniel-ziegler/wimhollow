@@ -142,13 +142,6 @@ export async function takeWorld(id: string, holder: string): Promise<Opened> {
     return answer;
   });
 }
-/** A new world has some thousand rows, and asking for all of them at once held the picture up for half a second on a phone. Each lot is asked for in answer to the one before, so it is still all of them or none. */
-const LOT = 100;
-function putSome(store: IDBObjectStore, id: string, rows: readonly [string, string | null][], from = 0) {
-  let last: IDBRequest | null = null;
-  for (const [key, text] of rows.slice(from, from + LOT)) last = text === null ? store.delete([id, key]) : store.put(text, [id, key]);
-  if (last && from + LOT < rows.length) last.onsuccess = () => putSome(store, id, rows, from + LOT);
-}
 export type Changed = Partial<Pick<Entry, 'played' | 'spent' | 'ahead' | 'format'>>;
 /** Everything that changed, together. Refused when another page has the world by now, or it was deleted. */
 export async function writeWorld(id: string, holder: string, rows: ReadonlyMap<string, string | null>, changed: Changed, look?: Picks): Promise<void> {
@@ -156,7 +149,8 @@ export async function writeWorld(id: string, holder: string, rows: ReadonlyMap<s
     entryIn(tx, id, entry => {
       if (!entry || entry.holder !== holder) { stop(entry ? 'elsewhere' : 'gone'); return; }
       tx.objectStore('worlds').put({ ...entry, ...changed, ...(look && { about: { ...entry.about, look } }) });
-      putSome(tx.objectStore('rows'), id, [...rows]);
+      const store = tx.objectStore('rows');
+      for (const [key, text] of rows) if (text === null) store.delete([id, key]); else store.put(text, [id, key]);
     });
     return { result: null };
   });
