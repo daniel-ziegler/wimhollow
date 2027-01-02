@@ -505,7 +505,7 @@ export class Effects {
       if (q > 0.8) return;
       dir = toward();
       const { x, z, y = 0.6 } = at(), n = (e ? puff * LOOK[e].amount : 90) * seconds, speed = r * 3.7;
-      for (let i = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); i > 0; i--) { const a = dir + (Math.random() + Math.random() - 1) * half * 1.15, v = speed * (0.55 + 0.5 * Math.random()); if (e) this.field.jet({ x: x + Math.sin(dir) * 0.4, y, z: z + Math.cos(dir) * 0.4 }, Math.sin(a) * v, -0.9, Math.cos(a) * v, 1.25 * (1 + 0.45 * wide) * (0.75 + 0.5 * Math.random()), 1.15); }
+      for (let i = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); i > 0; i--) { const a = dir + (Math.random() + Math.random() - 1) * half * 1.15, v = speed * (0.55 + 0.5 * Math.random()); if (e) this.field.jet({ x: x + Math.sin(dir) * 0.4, y, z: z + Math.cos(dir) * 0.4 }, Math.sin(a) * v, -0.9, Math.cos(a) * v, 1.25 * small() * (1 + 0.45 * wide) * (0.75 + 0.5 * Math.random()), 1.15); }
       if (e) { for (const f of [0.2, 0.5, 0.8]) this.field.glow({ x: x + Math.sin(dir) * r * f, y: 0.5, z: z + Math.cos(dir) * r * f }, 0.8); this.shed(e, x + Math.sin(dir), 0.6, z + Math.cos(dir), dir, speed * 1.6, seconds * 3); }
     });
     if (!e) this.slash('wind', at().x, at().z, dir, 0.6, r * 0.8, life * 0.5);
