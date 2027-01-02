@@ -61,7 +61,10 @@ export class PlayWatch {
       const m = message.news as Record<string, unknown>;
       if (message.feature === 'combat') {
         if (m.hp === 0 && m.by === game.you) { const imp = fightOf(game).imps.get(Number(m.hit)); if (imp && imp.hp > 0) this.note('beat', imp.kind); }
-        if (typeof m.down === 'boolean') { if (m.down && !this.down) { this.note('lost', ''); this.board.add('lost'); } this.down = m.down; }
+        // The blow or the poison that takes the last heart only says that none are left. `down` comes when they wake up.
+        const fell = m.down === true || ((m.bit === game.you || m.drained === game.you) && m.health === 0);
+        if (fell && !this.down) { this.note('lost', ''); this.board.add('lost'); }
+        if (fell || m.down === false) this.down = fell;
       } else if (message.feature === 'crafting') { if (typeof m.made === 'string') this.note('made', m.made); }
       else if (message.feature === 'levels') { if (m.up === game.you) this.note('level', String(m.level)); }
       else if (message.feature === 'bag') { if (typeof m.got === 'string') this.note('got', m.got); }

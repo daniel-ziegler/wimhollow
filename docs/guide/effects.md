@@ -125,3 +125,5 @@ Almost nothing. With four people and their elements, enemies were covered in eff
 Plants still catch the light of a burning enemy beside them, because that happens in the world and not on the enemy.
 - **With many healers** whoever they help must still be seen: what friends give within 0.45 seconds adds up in one green number, a friend's change of song shows its sign without the name, and from four friends on only those who are hurt have a health bar. `npm run crowds -- beams` films it.
 - **A "!" that stays on says nothing.** A Whirligill has one until it is at full speed, and after that only while it is close to you (`SPINS` in `client/view/features/combat.ts`).
+- **Only you have a bright ring at your feet in a fight.** The clones of the Midnight Seamantis had one too, and people took them for themselves at night. They have their red edge instead.
+- **What several friends do at once is one message.** A short message replaces the last one, so of seven friends who follow a horn only one name was ever read (`coming` in `client/ui/features/rally.ts`).
