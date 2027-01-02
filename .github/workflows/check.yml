@@ -50,6 +50,9 @@ jobs:
       # Every button has to change under the mouse. It is tried also when the step above failed.
       - run: npm run hovers
         if: ${{ !cancelled() }}
+      # And on a phone, every button that people need to play has to be in reach.
+      - run: npm run thumbs
+        if: ${{ !cancelled() }}
   # Links to things to test have to open fast, see docs/guide/test-links.md. Not on dev, where it found nothing in its last 210 runs: it has its say when dev goes into prototype.
   load-speed:
     if: github.ref != 'refs/heads/dev'
