@@ -1,4 +1,4 @@
-// The glowing trail behind Brightbeard's weapons: a band of golden light exactly where the blade went, hot along its tip and thin toward his hands. It only comes off the fast part of a swing (blade-trail.ts), in one smooth arc, and burns away from its older end.
+// The glowing trail behind Brightbeard's weapons: a band of golden light exactly where the blade went, hot along its tip and thin toward his hands, with a glow past its edge. It only comes off the fast part of a swing (blade-trail.ts), in one smooth arc, and burns away from its older end.
 import * as THREE from 'three';
 import type { Traced } from '../wind/wind';
 import { PAINT, rgb } from './wim';
@@ -6,10 +6,12 @@ import { PAINT, rgb } from './wim';
 interface Spot { tip: THREE.Vector3; inner: THREE.Vector3; at: number; gone: number }
 interface Band extends Traced { spots: Spot[]; seed: number; hard: number }
 /** How long a piece of it glows, in milliseconds, and how many pieces there can be. */
-const GLOWS = 260, MOST = 220;
+const GLOWS = 340, MOST = 260;
+/** How far its glow goes past the edge, where the edge is at 1. */
+const BEYOND = 1.2;
 
 export class LightTrail {
-  private readonly own = { uHeart: rgb(0xfffbe6), uMain: rgb(0xffc24d), uDeep: rgb(0xf08a24) };
+  private readonly own = { uHeart: rgb(0xffedb4), uMain: rgb(0xffb41c), uDeep: rgb(0xff7608) };
   private readonly at = new Float32Array(MOST * 6); private readonly how = new Float32Array(MOST * 8);
   private readonly shape = new THREE.BufferGeometry(); private bands: Band[] = [];
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -21,16 +23,18 @@ export class LightTrail {
     this.mesh = new THREE.Mesh(this.shape, new THREE.ShaderMaterial({
       ...PAINT, side: THREE.DoubleSide, uniforms: this.own,
       vertexShader: 'in vec4 aHow; out vec4 vHow; void main() { vHow = aHow; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
-      fragmentShader: /* glsl */`in vec4 vHow; uniform vec3 uHeart, uMain, uDeep; out vec4 o;
+      fragmentShader: /* glsl */`#define UMOST ${BEYOND.toFixed(3)}
+        in vec4 vHow; uniform vec3 uHeart, uMain, uDeep; out vec4 o;
         void main() {
           float u = vHow.x, old = clamp(vHow.y, 0., 1.), along = vHow.z, strong = vHow.w;
-          // It burns away toward the tip, in a few long tongues.
-          float tongue = .5 + .3*sin(along*1.7 + u*3.) + .2*sin(along*3.9 - u*5.), low = mix(.05, 1.05, pow(old, .75)) + (tongue - .5)*.34*(.35 + old);
-          float body = smoothstep(low, low + .3, u)*(1. - smoothstep(.975, 1., u)), edge = smoothstep(.6, .93, u - old*.12);
-          vec3 c = mix(mix(uDeep, uMain, smoothstep(low, low + .42, u)), uHeart, edge*(1. - old*.8));
-          float a = body*mix(.5, .96, edge)*(1. - smoothstep(.55, 1., old))*strong;
-          // Toward the inside it is light on what is behind it, and doesn't cover it.
-          o = vec4(c*a*(1. + .3*edge*(1. - old)), a*mix(.72, .95, edge));
+          // One flame: it burns away toward its edge, in slow, wide waves and without any stripes.
+          float wave = sin(along*.9 + u*2.) *.6 + sin(along*2.1 - u*3.)*.4, low = mix(-.08, 1.0, pow(old, .8)) + wave*.07*(.4 + old), deep = smoothstep(low, low + .62, u);
+          float body = smoothstep(low, low + .34, u)*(1. - smoothstep(.97, 1.02, u)), heart = smoothstep(.72 + .2*old, .95, u)*(1. - smoothstep(.985, 1.02, u))*(1. - old), beyond = (1. - smoothstep(1., UMOST, u))*step(.97, u);
+          vec3 c = mix(mix(uDeep, uMain, smoothstep(.15, .8, deep)), uHeart, heart*.9);
+          float gone = (1. - smoothstep(.6, 1., old))*strong, a = max(body*mix(.5, .97, deep), beyond*beyond*.62)*gone;
+          if (a < .004) discard;
+          // Toward the inside, and past its edge, it is light on what is behind it, and doesn't cover it.
+          o = vec4(mix(c, uMain, step(1.02, u))*a*(1. + .18*heart), a*mix(.55, .92, deep)*(1. - .6*step(1.0, u)));
         }`,
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; this.mesh.visible = false;
@@ -50,7 +54,7 @@ export class LightTrail {
       if (now - s.at > GLOWS * 1.2 || n >= MOST) return;
       // Its older end is thinner from the beginning, so that it is a crescent and never a ring.
       const end = spots.at(-1)!.gone, old = (now - s.at) / GLOWS + 0.42 * Math.max(0, (end - s.gone) / Math.max(5, end)) ** 1.4, strong = Math.min(1, s.gone / 0.9) * (0.55 + 0.45 * Math.min(1, (end - s.gone) / 0.25 + (i === spots.length - 1 ? 1 : 0)));
-      this.at.set([s.inner.x, s.inner.y, s.inner.z, s.tip.x, s.tip.y, s.tip.z], n * 6); this.how.set([0, old, s.gone + seed, strong, 1, old, s.gone + seed, strong], n * 8);
+      const { inner: a, tip: b } = s; this.at.set([a.x, a.y, a.z, a.x + (b.x - a.x) * BEYOND, a.y + (b.y - a.y) * BEYOND, a.z + (b.z - a.z) * BEYOND], n * 6); this.how.set([0, old, s.gone + seed, strong, BEYOND, old, s.gone + seed, strong], n * 8);
       if (i + 1 < spots.length && n + 1 < MOST) { const v = n * 2; (index.array as Uint16Array).set([v, v + 1, v + 2, v + 2, v + 1, v + 3], k); k += 6; }
       n++;
     });

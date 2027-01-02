@@ -1,6 +1,8 @@
 /* The Professions page (professions-page.ts), the two halves of the recipe book and the outfit beside what you wear (menus-on.ts). Colors come from the looks (looks.css), and the values after the comma are those of today. */
 #hud#hud #bag .page:has(> .professions) { padding: 12px 0 0; }
-#hud#hud #bag .professions { flex: 1; display: grid; grid-template: minmax(0, 1fr) / clamp(168px, 21cqw, 230px) minmax(0, 1fr) clamp(220px, 28cqw, 320px); gap: 0 16px; box-sizing: border-box; width: 100%; height: 100%; min-height: 0; padding: 0; color: var(--paper); }
+#hud#hud #bag .professions { flex: 1; display: grid; grid-template: minmax(0, 1fr) / clamp(168px, 21cqw, 230px) minmax(0, 1fr); gap: 0 16px; box-sizing: border-box; width: 100%; height: 100%; min-height: 0; padding: 0; color: var(--paper); }
+/* A third column for the card of a find, only while the finds are open. */
+#hud#hud #bag .professions.beside { grid-template-columns: clamp(168px, 21cqw, 230px) minmax(0, 1fr) clamp(220px, 28cqw, 320px); }
 #bag .professions :is(h2, h3, p, ol) { margin: 0; padding: 0; }
 
 /* ---- all of them, at the left ---- */
@@ -17,26 +19,10 @@ html[data-look=linen] #hud#hud #bag .professions .crafts [aria-pressed=true] str
 .professions .so-far u { display: block; height: 100%; background: var(--l-fill, #ffdf86); }
 
 /* ---- one of them ---- */
-#hud#hud #bag .professions .craft { min-width: 0; min-height: 0; padding: 2px 10px 22px 4px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--l-dim, #59b3a4) transparent; }
+#hud#hud #bag .professions .craft { min-width: 0; min-height: 0; padding: 4px 18px 22px 6px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--l-dim, #59b3a4) transparent; }
 #hud#hud #bag .professions .craft > header { display: flex; align-items: center; gap: .8rem; }
-#hud#hud #bag .professions .craft > header img { width: 3.1rem; height: 3.1rem; object-fit: contain; }
+#hud#hud #bag .professions .craft > header img { width: 2.5rem; height: 2.5rem; object-fit: contain; }
 #hud#hud #bag .professions .craft > header h2 { font: 600 1.55rem/1.05 Fredoka, sans-serif; color: var(--paper); text-shadow: none; }
-#hud#hud #bag .professions .craft > header p, #hud .professions .craft > header > span { font: 800 .92rem/1.2 Nunito, sans-serif; color: var(--t3); }
-#hud#hud #bag .professions .craft > header > span { margin-left: auto; white-space: nowrap; }
-#hud#hud #bag .professions .track { --dot: 1.35rem; position: relative; display: flex; justify-content: space-between; margin: .7rem .3rem 1.7rem; list-style: none; }
-#hud#hud #bag .professions .track::before, #hud .professions .track::after { content: ""; position: absolute; left: .6rem; right: .6rem; top: 1rem; height: .45rem; border-radius: 1rem; background: var(--l-fill-under, #573b2c); }
-#hud#hud #bag .professions .track::after { right: auto; width: calc((100% - 1.2rem) * var(--done)); background: var(--l-fill, #ffdf86); }
-#hud#hud #bag .professions .track li { position: relative; z-index: 1; display: grid; place-items: center; width: var(--dot); height: 2.45rem; }
-#hud#hud #bag .professions .track li.big { --dot: 2.1rem; }
-#hud#hud #bag .professions .track li.now { --dot: 2.45rem; }
-#hud#hud #bag .professions .track b { display: grid; place-items: center; width: var(--dot); height: var(--dot); box-sizing: border-box; border: 2px solid var(--l-dim, #59b3a4); border-radius: 50%; background: var(--l-card, #fff8e6); color: var(--l-card-dim, #7a5130); font: 600 .8rem/1 Fredoka, sans-serif; }
-#hud#hud #bag .professions .track .big b { font-size: 1.1rem; }
-#hud#hud #bag .professions .track .got b { border-color: var(--l-ink, #1d1830); background: var(--l-fill, #ffdf86); color: var(--l-on-fill, #1d1830); }
-#hud#hud #bag .professions .track .now b { font-size: 1.3rem; box-shadow: 0 0 0 3px var(--l-card, #fff8e6), 0 0 0 5px var(--l-ink, #1d1830); }
-#hud#hud #bag .professions .track small { position: absolute; top: 2.75rem; left: 50%; translate: -50% 0; font: 800 .8rem/1 Nunito, sans-serif; color: var(--t3); white-space: nowrap; }
-#hud#hud #bag .professions .track li:first-child small { left: 0; translate: 0 0; }
-#hud#hud #bag .professions .track li:last-child small { left: auto; right: 0; translate: 0 0; }
-#hud#hud #bag .professions .track .got small { color: var(--paper); }
 
 /* ---- what people pick ---- */
 #hud#hud #bag .professions .picks { margin-top: .6rem; }
@@ -45,10 +31,6 @@ html[data-look=linen] #hud#hud #bag .professions .crafts [aria-pressed=true] str
 /* Four to pick from stand in two rows. */
 #hud#hud #bag .professions .picks > .many { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #hud#hud #bag .professions .picks > .many > i { display: none; }
-#hud#hud #bag .professions .track.long { --dot: 1rem; }
-#hud#hud #bag .professions .track.long li.big { --dot: 1.6rem; }
-#hud#hud #bag .professions .track.long li.now { --dot: 1.9rem; }
-#hud#hud #bag .professions .track.long li:not(.big, .now) b { font-size: 0; }
 #hud#hud #bag .professions .picks > div > i { align-self: center; font: 800 .85rem/1 Nunito, sans-serif; color: var(--t3); }
 #hud#hud #bag .professions .pick { display: grid; grid-template-columns: 2.3rem minmax(0, 1fr); align-items: center; align-content: center; gap: .2rem .6rem; min-width: 0; min-height: 3.9rem; padding: .5rem .65rem; border: 2px solid var(--l-card-rule, #1d1830); border-radius: .9rem; background: var(--l-card, #fff8e6); color: var(--l-card-text, #1d1830); text-align: left; text-shadow: none; }
 #hud#hud #bag .professions .pick > img { position: static; width: 2.3rem; height: 2.3rem; object-fit: contain; }
@@ -76,34 +58,10 @@ html[data-look=linen] #hud#hud #bag .professions .crafts [aria-pressed=true] str
 #hud#hud #bag .professions .waits > div > i { color: #4a6138; }
 #hud#hud #bag .professions .waits .pick { border-color: var(--l-ink, #1d1830); box-shadow: 0 .2rem 0 rgb(29 24 48 / .4); }
 
-/* ---- only what comes next ---- */
-#hud#hud #bag .professions .craft > .so-far { height: .7rem; margin: .8rem 0 1rem; }
-#hud#hud #bag .professions .soon { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin-top: .8rem; list-style: none; }
-#hud#hud #bag .professions .soon li { padding: .7rem .85rem .8rem; border: 2px dashed var(--l-dim, #59b3a4); border-radius: 1rem; color: var(--paper); text-shadow: none; }
-#hud#hud #bag .professions .soon li.wide { grid-column: 1 / -1; }
-#hud#hud #bag .professions .soon li.next { border: 2px solid var(--l-card-rule, #1d1830); background: var(--l-card, #fff8e6); color: var(--l-card-text, #1d1830); }
-#hud#hud #bag .professions .soon li.done { border: 2px solid #5f9147; background: #e6f1d3; color: #25321b; }
-#hud#hud #bag .professions :is(.soon, .steady) h3 { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; margin-bottom: .3rem; font: 600 1.15rem/1.2 Fredoka, sans-serif; color: inherit; text-shadow: none; }
-#hud#hud #bag .professions .soon h3 small { font: 800 .82rem/1.2 Nunito, sans-serif; opacity: .8; }
-#hud#hud #bag .professions :is(.soon, .steady, .each) p { display: flex; justify-content: space-between; gap: .8rem; padding: .12rem 0; font: 700 .92rem/1.3 Nunito, sans-serif; }
-#hud#hud #bag .professions :is(.soon, .steady, .each) p b { flex: none; text-align: right; white-space: nowrap; }
-/* Two cards side by side are too narrow for a name beside its value. */
-#hud#hud #bag .professions .soon li:not(.wide) p { display: block; }
-#hud#hud #bag .professions .soon li:not(.wide) p b { display: block; text-align: left; font-size: 1.05rem; }
-#hud#hud #bag .professions :is(.soon, .each) p small { display: inline; font: inherit; opacity: .7; }
-#hud#hud #bag .professions :is(.soon, .each) .to-pick { display: block; font-weight: 800; }
-#hud#hud #bag .professions .choices { display: grid; gap: .5rem; margin-top: .4rem; }
-#hud#hud #bag .professions .choices > div { display: grid; grid-template-columns: 2.1rem minmax(0, 1fr); gap: .5rem; align-items: start; }
-#hud#hud #bag .professions .choices img { position: static; width: 2.1rem; height: 2.1rem; object-fit: contain; }
-#hud#hud #bag .professions .choices b { display: block; font: 600 1rem/1.15 Fredoka, sans-serif; }
-#hud#hud #bag .professions .choices small { display: block; margin-top: .1rem; font: 700 .82rem/1.25 Nunito, sans-serif; opacity: .85; }
-#hud#hud #bag .professions .choices .num { color: inherit; }
-#hud#hud #bag .professions .steady { margin-top: .6rem; padding: .7rem .95rem .75rem; border-radius: 1rem; background: var(--l-box, rgb(20 60 75 / .5)); color: var(--paper); text-shadow: none; }
-#hud#hud #bag .professions .steady h3 { font-size: 1rem; }
 
 /* ---- the parts that fold ---- */
 #hud#hud #bag .professions .fold { margin-top: .6rem; }
-#hud#hud #bag .professions .mine + .fold, #hud#hud #bag .professions .how + .fold { margin-top: 1.2rem; }
+#hud#hud #bag .professions .mine + .fold { margin-top: 1.2rem; }
 #hud#hud #bag .professions .fold > button { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 2.8rem; margin: 0; padding: 0 1rem; border: 2px solid var(--l-line, var(--ink)); border-radius: 1rem; background: var(--l-button, var(--button)); color: var(--l-ink, var(--ink)); text-align: left; text-shadow: none; cursor: pointer; }
 #hud#hud #bag .professions .fold > button:hover { filter: brightness(1.05); }
 #hud#hud #bag .professions .fold > button b { font: 600 1.05rem/1 Fredoka, sans-serif; }
@@ -111,17 +69,12 @@ html[data-look=linen] #hud#hud #bag .professions .crafts [aria-pressed=true] str
 #hud#hud #bag .professions .fold > button i { width: .5rem; height: .5rem; border: solid currentColor; border-width: 0 3px 3px 0; rotate: 45deg; translate: 0 -.12rem; }
 #hud#hud #bag .professions .fold > button[aria-expanded=true] i { rotate: -135deg; translate: 0 .12rem; }
 #hud#hud #bag .professions .fold > div { padding: .3rem .2rem .6rem; }
-#hud#hud #bag .professions .each { display: grid; list-style: none; }
-#hud#hud #bag .professions .each li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); align-items: center; gap: .7rem; padding: .4rem .2rem; border-top: 2px dashed var(--l-dim, #59b3a4); color: var(--paper); text-shadow: none; }
-#hud#hud #bag .professions .each strong { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--l-box, rgb(20 60 75 / .5)); font: 600 1rem/1 Fredoka, sans-serif; }
-#hud#hud #bag .professions .each .got strong { background: var(--l-fill, #ffdf86); color: var(--l-on-fill, #1d1830); }
 #hud#hud #bag .professions .mine { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-#hud#hud #bag .professions .how { display: none; }
 
 /* ---- home building ---- Its pictures are drawn and not files, and below its levels it says what the house has, or what the first one needs (home-building.ts). */
 #hud#hud #bag .professions i.home { display: block; width: 2.3rem; height: 2.3rem; line-height: 0; }
 #hud#hud #bag .professions i.home svg { display: block; width: 100%; height: 100%; overflow: visible; }
-#hud#hud #bag .professions .craft > header i.home { flex: none; width: 3.1rem; height: 3.1rem; }
+#hud#hud #bag .professions .craft > header i.home { flex: none; width: 2.5rem; height: 2.5rem; }
 #hud#hud #bag .professions .later i.home { opacity: .5; }
 #hud#hud #bag .professions .craft ul { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; }
 #hud#hud #bag .professions .counts { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -154,7 +107,6 @@ html[data-look=linen] #hud#hud #bag .professions .crafts [aria-pressed=true] str
 
 /* ---- the card ---- */
 #hud#hud #bag .professions .telling { position: relative; grid-area: 1 / 3; display: flex; max-height: none; margin: 4px 14px 14px 0; padding: 1rem 1.1rem; }
-#hud#hud #bag .professions .telling > h2 { font: 600 1.25rem/1.15 Fredoka, sans-serif; }
 #hud#hud #bag .professions .telling .says { font: 700 .95rem/1.35 Nunito, sans-serif; }
 #hud#hud #bag .professions .telling .says h3 { margin: .9rem 0 .15rem; font: 600 1.05rem/1.2 Fredoka, sans-serif; color: inherit; text-shadow: none; }
 #hud#hud #bag .professions .telling .says > p + p { margin-top: .4rem; }
@@ -167,24 +119,20 @@ html[data-look=linen] #hud#hud #bag .professions .crafts [aria-pressed=true] str
 /* ---- a phone and a narrow window ---- The list becomes a row, and the card comes up over the lower half. */
 @container pane (max-width: 760px) {
   #hud#hud #bag .page:has(> .professions) { padding: 18px 0 0; }
-  #hud#hud #bag .professions .track b, #hud#hud #bag .professions .track small { font-size: .68rem; }
-  #hud#hud #bag .professions { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 8px; }
+  #hud#hud #bag .professions, #hud#hud #bag .professions.beside { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 8px; }
   #hud#hud #bag .professions .crafts { flex-direction: row; gap: 6px; padding: 6px 10px 0; }
   #hud#hud #bag .professions .crafts button { flex: 1 1 0; max-width: 25%; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 3rem; padding: .3rem .3rem; border-radius: .9rem; font-size: .76rem; }
   #hud#hud #bag .professions .crafts button > img { width: 2.1rem; height: 2.1rem; }
   #hud#hud #bag .professions .crafts :is(span, small, .so-far) { display: none; }
   #hud#hud #bag .professions .crafts strong { position: absolute; left: auto; right: .1rem; bottom: -.3rem; width: 1.45rem; height: 1.45rem; font-size: .85rem; }
   #hud#hud #bag .professions .craft { padding: 4px 14px 90px; }
-  #hud#hud #bag .professions .craft > header > span { font-size: .8rem; }
   #hud#hud #bag .professions .picks > div { gap: .35rem; }
   #hud#hud #bag .professions .pick { grid-template-columns: minmax(0, 1fr); align-content: start; padding: .45rem .55rem; }
   #hud#hud #bag .professions .pick > :is(img, i.home) { display: none; }
   #hud#hud #bag .professions .counts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #hud#hud #bag .professions .crafts i.home { display: block; width: 2.1rem; height: 2.1rem; }
   #hud#hud #bag .professions .pick em { grid-column: 1; }
-  #hud#hud #bag .professions .track:not(#x) { --dot: 1.15rem; }
-  #hud#hud #bag .professions :is(.soon, .mine) { grid-template-columns: minmax(0, 1fr); }
-  #hud#hud #bag .professions .how { display: block; font: 700 .92rem/1.35 Nunito, sans-serif; color: var(--paper); }
+  #hud#hud #bag .professions .mine { grid-template-columns: minmax(0, 1fr); }
   #hud#hud #bag .professions .telling { display: none; }
   #hud#hud #bag .professions.opened .telling { position: absolute; z-index: 2; inset: auto 8px 8px; display: flex; max-height: 58%; margin: 0; }
   #hud#hud #bag .professions .telling .back { position: absolute; right: .5rem; top: .5rem; display: block; width: 2.4rem; height: 2.4rem; padding: .5rem; border: 2px solid var(--l-ink, #1d1830); border-radius: 50%; background: var(--l-button, #e5cea8); color: var(--l-ink, #1d1830); }
@@ -251,8 +199,3 @@ html[data-look=linen] #hud#hud #bag .professions .crafts [aria-pressed=true] str
 @media (max-width: 760px) { body:has(#bag:not([hidden]) .hint :is(button, .refused)) #rare-switch { display: none; } }
 #hud#hud #bag .gear-top :is(.pockets, .found) > .nothing { grid-column: 1 / -1; }
 
-/* Sixteen levels leave less room for the names of the ranks. */
-#hud#hud #bag .professions .track.long small { font-size: .62rem; }
-@media (max-width: 660px) { #hud#hud #bag .professions .track.long li:not(.big, .now) { display: none; } }
-/* On a phone the first name would run into the second. It also stands under the heading. */
-@media (max-width: 760px) { #hud#hud #bag .professions .track.long li:first-child:not(.now) small { visibility: hidden; } #hud#hud #bag .professions .track.long:has(li:first-child.now) li:nth-child(4) small { visibility: hidden; } }

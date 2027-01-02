@@ -6,7 +6,7 @@ import type { Fresh } from '../../fresh';
 import { inWords, isMoved, sliderLine, type Slider } from './feel-knobs';
 
 /** For all three bosses, in their harder fights. */
-const ALL = 'All bosses: chasing, armor and stuns';
+const ALL = 'All bosses: chasing, toughness and stuns';
 const PART = 'The harder Tollstorm';
 const one = <T extends object>(of: T, id: string, key: keyof T & string, name: string, min: number, max: number, step: number): Slider => ({ part: PART, key: `${id}.${key}`, name, min, max, step, was: Number(of[key]), get: () => Number(of[key]), set: value => { (of as Record<string, unknown>)[key] = value; useFierce(FIERCE.on); } });
 const KNOBS: readonly Slider[] = [
@@ -18,7 +18,7 @@ const KNOBS: readonly Slider[] = [
   one(GATHER, 'gather', 'lasts', 'Pause: how long it is empty, in seconds', 2, 9, 0.2), one(GATHER, 'gather', 'more', 'Pause: how much more your blows do', 1, 2, 0.05),
   one(SEWN, 'sewn', 'health', 'Five patches each: how much more health it has (0: none)', 0, 2, 0.05), one(SEWN, 'sewn', 'hurts', 'Five patches: how much harder it hits you (0: no harder)', 0, 2, 0.05),
 ];
-const GUARDS: readonly Slider[] = [{ ...one(GUARD, 'guard', 'stops', 'What part of every blow their armor stops (0: as before)', 0, 0.6, 0.02), part: ALL }, { ...one(GUARD, 'guard', 'stunned', 'How long they are stunned, in seconds (3: as before)', 1, 10, 0.5), part: ALL },
+const GUARDS: readonly Slider[] = [{ ...one(GUARD, 'guard', 'stops', 'What part of every blow their toughness stops (0: as before)', 0, 0.6, 0.02), part: ALL }, { ...one(GUARD, 'guard', 'stunned', 'How long they are stunned, in seconds (3: as before)', 1, 10, 0.5), part: ALL },
   ...[one(CHASE, 'chase', 'speed', 'How fast they run after you (you walk at 4.4)', 3, 8, 0.1), one(CHASE, 'chase', 'lands', 'Swings: how long they draw back, in seconds', 0.25, 1.2, 0.05), one(CHASE, 'chase', 'lasts', 'Swings: seconds from one to the next', 0.5, 2.5, 0.05), one(CHASE, 'chase', 'arc', 'Swings: how wide', 0.3, 1.5, 0.05), one(FIERCE, 'fierce', 'deadly', 'Large attacks of the Tollstorm: how much harder they hit on top', 1, 2.5, 0.05), one(CROWD, 'crowd', 'deadly', 'Large attacks of the Wartlock: how much harder they hit on top', 1, 2.5, 0.05),
     ...([['wartlock', 'The Wartlock'], ['bellwether', 'The Tollstorm'], ['seamantis', 'The Seamantis']] as const).flatMap(([id, name]) => [one(SWINGS[id], `swings_${id}`, 'share', `${name}: how much of the time it chases, between large attacks`, 0, 0.8, 0.02), one(SWINGS[id], `swings_${id}`, 'hurts', `${name}: damage of a swing`, 0, 80, 1)])].map(k => ({ ...k, part: ALL }))];
 export const fierceMoved = () => [...KNOBS, ...GUARDS].filter(isMoved);

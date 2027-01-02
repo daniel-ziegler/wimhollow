@@ -8,7 +8,7 @@ import { cropOf, isCovered } from './crops';
 import { mountainOf, onMountain } from './mountain';
 import { nearestOn, solidRadius, type Thing } from './things';
 
-/** What the old spirit on its stump wants for it. */
+/** What Ondalo wants for it. */
 export const STEED_PRICE = { glow_gem: 25, amber: 12, glowcap: 15, pale_silk: 3 } as const satisfies Items;
 /** How fast it goes, in tiles a second. */
 export const STEED_FAST = 8.1;

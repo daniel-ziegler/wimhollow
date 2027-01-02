@@ -2,7 +2,7 @@
 import { BLADE_WAYS } from '../../../rules/features/blade-way';
 import { COMBO, WEAPONS, type Weapon, type WeaponName } from '../../../rules/features/combat';
 import { PULL_SHAPES, type PullShape } from '../../../rules/features/swing-pull';
-import { SPIN, spinning } from '../../../rules/features/twirl';
+import { SPIN } from '../../../rules/features/twirl';
 import { knobsFor, tuned, type Words } from '../../tune';
 import type { Blade } from '../../game';
 import { WHIPPED } from '../moves/whip';
@@ -90,12 +90,12 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
 
 /** The Silver Greatsword's spin. Its numbers belong to the rules, which run in this page too. */
 export function tuneSpin() {
-  const special = WEAPONS.frostfang.special as Changing<Weapon['moves'][number]>, { from, for: long } = spinning(), { damage, reach = 0, push } = special;
-  const own = tuned('frostfang', 'Spin', { turns: SPIN.turns, long, wind: from, ends: SPIN.ends, damage, reach, walks: SPIN.walks, push, flings: SPIN.flings, wait: SPIN.wait }, {
-    turns: ['Turns at normal speed', 1, 12], long: ['How long it spins, ms', 500, 5000], wind: ['Drawing back, ms', 50, 700], ends: ['Coming to rest, ms', 50, 900], damage: ['Damage of each turn', 1, 50], reach: ['Reach, tiles', 1, 5],
+  const special = WEAPONS.frostfang.special as Changing<Weapon['moves'][number]>, { damage, reach = 0, push, contact, time } = special;
+  const own = tuned('frostfang', 'Spin', { turns: SPIN.turns, long: time - contact, wind: contact, runs: SPIN.runs, damage, reach, walks: SPIN.walks, push, flings: SPIN.flings, wait: SPIN.wait }, {
+    turns: ['Turns at normal speed', 1, 12], long: ['How long it spins, ms', 500, 5000], wind: ['Drawing back, ms', 50, 700], runs: ['Runs out after the last turn, radians', 0.3, 3], damage: ['Damage of each turn', 1, 50], reach: ['Reach, tiles', 1, 5],
     walks: ['Walking speed', 0, 1.2], push: ['Each turn pushes', 0, 8], flings: ['The last turn pushes', 0, 12], wait: ['Cooldown, ms', 0, 15_000],
   }, () => {
-    Object.assign(SPIN, { turns: own.turns, ends: own.ends, walks: own.walks, flings: own.flings, wait: own.wait });
-    Object.assign(special, { contact: own.wind, time: own.wind + own.long + own.ends, damage: own.damage, reach: own.reach, push: own.push });
+    Object.assign(SPIN, { turns: own.turns, runs: own.runs, walks: own.walks, flings: own.flings, wait: own.wait });
+    Object.assign(special, { contact: own.wind, time: own.wind + own.long, damage: own.damage, reach: own.reach, push: own.push });
   });
 }

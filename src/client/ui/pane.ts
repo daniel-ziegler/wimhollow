@@ -6,14 +6,16 @@ import './pane.css';
 interface Box { x: number; y: number; w: number; h: number; moved?: boolean }
 /** How much of a window's top stays on the screen, wherever someone drags it: across, and down. */
 export const HOLD = 220, TOP = 56;
-const SMALL = matchMedia('(max-width: 899px), (max-height: 559px)');
+/** Tests load this file through what they draw, and have no screen to ask. */
+const asks = (size: string): Pick<MediaQueryList, 'matches' | 'addEventListener'> => typeof matchMedia === 'undefined' ? { matches: false, addEventListener() { /* It never changes there. */ } } : matchMedia(size);
+const SMALL = asks('(max-width: 899px), (max-height: 559px)');
 /** Whether there is room for windows. */
 export const windowed = () => !SMALL.matches;
 /** A small window on a computer, as in small.css. Panes are as large as they can be there, and have a place of their own that is remembered. */
-const LITTLE = matchMedia('(max-width: 1279px), (max-height: 779px)');
+const LITTLE = asks('(max-width: 1279px), (max-height: 779px)');
 export const little = () => LITTLE.matches;
 /** Whether two panes fit next to each other without both being cramped. */
-const TWO = matchMedia('(min-width: 1200px)');
+const TWO = asks('(min-width: 1200px)');
 export const roomForTwo = () => TWO.matches;
 export const onRoom = (changed: () => void) => { for (const how of [SMALL, TWO]) how.addEventListener('change', changed); };
 

@@ -34,6 +34,7 @@ import { standOn } from './decks';
 import { ThingsView } from './things';
 import { landingsOf } from './landing';
 import { rattleOf } from './rattle';
+import { AROUND, clearing, LINGERS, ROOM, type Fighter } from './clearing';
 import { STRONG } from '../speed';
 import { kept } from '../ui/pane';
 
@@ -306,6 +307,23 @@ export class View {
     return near[++this.turnOfFoe % near.length] ?? null;
   }
 
+  private fought = -1e9;
+  /** Everyone in your fight, for the trees in front of them, and the way to enemies further off. */
+  private fightersIn(game: Game, me: { x: number; z: number }, people: readonly { x: number; z: number }[], now: number): Fighter[] {
+    const fight = fightOf(game), near = (at: { x: number; z: number }, far: number) => Math.hypot(at.x - me.x, at.z - me.z) < far, out: Fighter[] = [];
+    if (fight.inCombat) this.fought = now;
+    if (!clearing.on || now - this.fought > LINGERS * 1000) return out;
+    out.push({ x: me.x, z: me.z, room: ROOM.you });
+    for (const { x, z } of people) if (near({ x, z }, AROUND.friends)) out.push({ x, z, room: ROOM.others });
+    const foes: { x: number; z: number }[] = [...fight.imps.values()].filter(imp => imp.hp > 0 && imp.after);
+    if (fight.boss && !fight.boss.resting) foes.push(fight.boss);
+    for (const foe of foes) if (near(foe, AROUND.foes)) {
+      out.push({ x: foe.x, z: foe.z, room: ROOM.others });
+      if (!near(foe, AROUND.line)) out.push({ x: (foe.x + me.x) / 2, z: (foe.z + me.z) / 2, room: ROOM.between });
+    }
+    return out;
+  }
+
   /** Where a point of the world is on the screen, in points from the top left. */
   onScreen({ x, y, z }: { x: number; y: number; z: number }) {
     const at = new THREE.Vector3(x, y + heightAt(x, z), z).project(this.camera);
@@ -438,7 +456,7 @@ export class View {
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
     if (this.forest) { this.forest.halfway = this.backdrop.halfway; this.forest.beyond = this.backdrop.spare; this.forest.ahead = game && this.map && fightOf(game).down.has(game.you) ? fightOf(game).wakes ?? revivedOn(this.map) : null; }
     const stands = tour || !game || !me || this.look?.opens ? 0 : bigRootHigh(game.land.map, me.shown.x, me.shown.z) && footingAt(game.land.map, me.shown.x, me.shown.z);
-    this.land.frame({ high: stands, focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : mine ?? null, wim: tour || !game ? null : this.wimIn(game), fighting: !!game && fightOf(game).inCombat, foe: game && mine && !tour ? this.foeNear(game, mine) : null, people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
+    this.land.frame({ high: stands, focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : mine ?? null, wim: tour || !game ? null : this.wimIn(game), fighting: !!game && fightOf(game).inCombat, foe: game && mine && !tour ? this.foeNear(game, mine) : null, fighters: game && mine && !tour ? this.fightersIn(game, mine, others, now) : [], people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
     lap('land');
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);

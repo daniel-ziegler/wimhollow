@@ -12,6 +12,7 @@ import { inItsArea } from './camp-ground';
 import { fromPath } from './earth';
 import { wholeHollow } from './hollow-whole';
 import { moonsIn } from './moons';
+import { withoutOlderPath } from './older-path';
 
 const MARGIN = 4; // chunks grown past the edge of the world, so you never see it end
 const APRON = 12; // the same past its first edges, where the land itself goes on there
@@ -26,7 +27,7 @@ export const drawnWild = (wild: Wild, from?: { readonly wild: Wild; readonly nea
 export function* drawnSlowly(wild: Wild, from?: { readonly wild: Wild; readonly near: Known['near'] }): Generator<void, Wild> {
   const ends = endingAtRims(wild), found: Known['ends'][number][] = [], known = from && atBridges.get(from.wild), ways = yield* waysSlowly(ends, known && { ends: known, near: from!.near }, found);
   atBridges.set(wild, found);
-  return inItsArea(wholeHollow(ontoBridges(ends, ways)));
+  return inItsArea(wholeHollow(withoutOlderPath(ontoBridges(ends, ways))));
 }
 /** How many chunks are grown before and after the land's first edges, and in all along each side. */
 export const sizeOf = (map: WorldMap, wild: Wild) => { const margin = wild.apron ? APRON : MARGIN; return { margin, along: map.size / CHUNK + margin + MARGIN }; };

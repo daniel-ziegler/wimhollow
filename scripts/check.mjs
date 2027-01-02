@@ -2,6 +2,7 @@
 // touches how worlds are saved, because undoing a merge can't undo that. "npm test" runs every test, and so does
 // "npm run check -- --all", which GitHub does after each merge. "npm run check -- --quick" is only the types and the build without the lands made ahead, about 15 seconds, for a merge into dev. Before a release, "npm run check -- --release <the prototype's address>" also warns if a place looks quite different from what is online (places.mjs, about two minutes more).
 import { execSync, spawnSync } from 'node:child_process';
+import { warnOfMarks } from './marks.mjs';
 
 const SAVES = /^src\/(server\/|rules\/lands\.ts)/;
 
@@ -27,3 +28,5 @@ for (const step of steps) {
   const { status } = spawnSync('npm', ['run', ...[step].flat()], { stdio: 'inherit', shell: process.platform === 'win32' });
   if (status !== 0) process.exit(status ?? 1);
 }
+// Last, so that nobody misses it: camps that changed while the marks on their horns did not.
+if (part < 0 || process.argv[part + 1]?.startsWith('1/')) warnOfMarks();

@@ -1,0 +1,5 @@
+/* A small piece of the board at a camp's horn. */
+.hard-marks { display: inline-flex; align-items: center; gap: .35rem; margin: .22rem 0 .18rem; padding: .12rem .5rem .12rem .35rem; border: 2px solid #1d1830; border-radius: .4rem; background: #5f3943; vertical-align: middle; }
+.hard-marks svg { display: block; height: 1.25rem; width: auto; }
+.hard-marks path { stroke: #b3a9ae; stroke-width: 2; stroke-linecap: round; }
+.hard-marks path.on { stroke: #ff6a45; stroke-width: 3; filter: drop-shadow(0 0 1.6px #ff3b2e); }

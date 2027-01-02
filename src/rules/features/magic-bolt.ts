@@ -5,6 +5,7 @@ import type { Adventure } from '../adventure';
 import { STEP_MS } from '../config';
 import { far as gap, round } from '../numbers';
 import { SPIRIT } from '../spirit';
+import { TENDS } from '../patch-touch';
 import type { Player } from '../world';
 import { buildOf, type Element, type SlotBuild } from './build';
 import { enemiesNear, harm, isDown, STRUCK, SWUNG, WEAPONS, wield, type Foe } from './combat';
@@ -45,14 +46,14 @@ export interface Stays extends Partial<Spares> { lasts: number; every: Grows; wi
 export const CHARGED = { bursts: 3 };
 /** null: it is there at once and jumps on from enemy to enemy, see storm-staff.ts. */
 export const BOLTS: Record<Element | 'none', BoltWay | null> = {
-  none: { speed: 17, size: [0.28, 0.45], part: 1, push: [1, 5], bursts: { wide: 1, part: 0.5 } },
+  none: { speed: 28, size: [0.28, 0.45], part: 1, push: [1, 5], bursts: { wide: 1, part: 0.5 } },
   // Its Burn is a fixed amount, so all in all slightly more than a plain bolt, on one enemy and on six.
   fire: { speed: 0, size: [0, 0], part: 1, push: [0, 0], pours: { lasts: 1750, every: 250, far: [3.6, 6.5], half: [0.38, 0.62], part: 0.4, others: 0.4, stacks: [2, 3], more: [1, 2] }, waits: 2.4 },
   lightning: null,
-  life: { speed: 12, size: [0.3, 0.45], part: 0.4, push: [0, 0], seeks: 3, stays: { lasts: 4000, every: [500, 500], wide: [1.7, 3.2], part: 0.7, heals: [1.2, 2.4] }, waits: 2.7 },
-  wind: { speed: 7, size: [0.8, 1.5], part: 0.3, push: [6, 11], through: true, carries: { every: 250, part: 0.14 }, waits: 1.4 },
-  shadow: { speed: 8, size: [0.35, 0.5], part: 0.4, push: [0, 0], stays: { lasts: 1500, every: [250, 250], wide: [2.4, 4.6], part: 0.5, pulls: true, others: 0.75, stacks: [3, 5], more: [1, 2] }, bursts: { wide: 1.2, part: 0.3 }, waits: 1.8 },
-  radiance: { speed: 12, size: [0.42, 0.6], part: 0.4, push: [0, 0], stays: { lasts: 2000, every: [400, 200], wide: [4.5, 6], part: 1.1, shoots: { speed: 16, size: 0.3 } }, waits: 1.8 },
+  life: { speed: 24, size: [0.3, 0.45], part: 0.4, push: [0, 0], seeks: 6, stays: { lasts: 4000, every: [500, 500], wide: [1.7, 3.2], part: 0.7, heals: [1.2, 2.4] }, waits: 2.7 },
+  wind: { speed: 11, size: [0.8, 1.5], part: 0.3, push: [6, 11], through: true, carries: { every: 250, part: 0.14 }, waits: 1.4 },
+  shadow: { speed: 24, size: [0.35, 0.5], part: 0.4, push: [0, 0], stays: { lasts: 1500, every: [250, 250], wide: [2.4, 4.6], part: 0.5, pulls: true, others: 0.75, stacks: [3, 5], more: [1, 2] }, bursts: { wide: 1.2, part: 0.3 }, waits: 1.8 },
+  radiance: { speed: 28, size: [0.42, 0.6], part: 0.4, push: [0, 0], stays: { lasts: 2000, every: [400, 200], wide: [4.5, 6], part: 1.1, shoots: { speed: 16, size: 0.3 } }, waits: 1.8 },
 };
 /** One of a pair of numbers, by how far it was charged. */
 export const grown = ([quick, full]: Grows, charge: number) => quick + (full - quick) * charge;
@@ -66,7 +67,7 @@ const LAST = WEAPONS.storm_staff.moves.length - 1;
 
 type Enemy = Imp | Foe;
 /** What a press sent out: one bolt, and whatever comes of it. heard: those whose first hit counted as one of the staff. All others only put on what its element does. */
-interface Press { by: Player; piece: SlotBuild; damage: number; stagger: number; charge: number; heard: Set<Enemy>; struck: boolean; /** How many stacks a cone has put on each so far. */ stacks: Map<Enemy, number>; /** A patch threw it, so it is no blow of the weapon and sets nothing off. */ flung?: true }
+interface Press { by: Player; piece: SlotBuild; damage: number; stagger: number; charge: number; heard: Set<Enemy>; struck: boolean; /** How many stacks a cone has put on each so far. */ stacks: Map<Enemy, number>; /** A patch threw it, so it is no blow of the weapon and sets nothing off. */ flung?: true; /** This part of it jumps on to the nearest other enemy, once. */ jumps?: number }
 /** met: whom it doesn't hit again. */
 interface Orb { id: number; press: Press; way: BoltWay; x: number; z: number; dir: number; left: number; size: number; part: number; small: boolean; met: Set<Enemy>; next: number }
 /** What pours out of a staff, or stays somewhere. */
@@ -77,8 +78,8 @@ const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states
 const wideOf = (who: Enemy) => ('radius' in who ? who.radius : 0.3);
 const wayTo = (from: { x: number; z: number }, to: { x: number; z: number }) => Math.atan2(to.x - from.x, to.z - from.z);
 
-function send(adventure: Adventure, press: Press, way: BoltWay, from: { x: number; z: number }, dir: number, far: number, size: number, part: number, small = false) {
-  const state = stateOf(adventure), orb: Orb = { id: state.next++, press, way, x: from.x, z: from.z, dir, left: far, size, part, small, met: new Set(), next: 0 };
+function send(adventure: Adventure, press: Press, way: BoltWay, from: { x: number; z: number }, dir: number, far: number, size: number, part: number, small = false, met = new Set<Enemy>()) {
+  const state = stateOf(adventure), orb: Orb = { id: state.next++, press, way, x: from.x, z: from.z, dir, left: far, size, part, small, met, next: 0 };
   state.orbs.push(orb);
   tellTier(adventure, { t: 'orb', by: press.by.id, x: round(from.x), z: round(from.z), id: orb.id, element: press.piece.element, dir: round(dir), far: round(far), speed: way.speed, size: round(size), power: round(press.charge), small, ...(press.flung && { flung: true as const }) });
 }
@@ -99,7 +100,7 @@ export function flingBolt(adventure: Adventure, by: Player, dir: number, damage:
   const { weapon } = buildOf(adventure, by).slots, way = BOLTS.none!;
   if (!weapon) return;
   const piece: SlotBuild = { ...weapon, elements: own, element: own[0] ?? null, might, bigger: 1 }, start = adventure.land.stopsShot(by.x + Math.sin(dir) * START, by.z + Math.cos(dir) * START, 0.06) ? 0 : START;
-  send(adventure, { by, piece, damage, stagger: 0, charge: 0, heard: new Set(), struck: false, stacks: new Map(), flung: true }, way, { x: by.x + Math.sin(dir) * start, z: by.z + Math.cos(dir) * start }, dir, 9, way.size[1], way.part);
+  send(adventure, { by, piece, damage, stagger: 0, charge: 0, heard: new Set(), struck: false, stacks: new Map(), flung: true, jumps: buildOf(adventure, by).tends.bolt.jumps ?? 0 }, way, { x: by.x + Math.sin(dir) * start, z: by.z + Math.cos(dir) * start }, dir, 9, way.size[1], way.part);
 }
 const coneOf = ({ far, half }: NonNullable<BoltWay['pours']>, piece: SlotBuild, charge: number) => ({ far: round(grown(far, charge) * piece.bigger), half: round(grown(half, charge)) });
 /** soft: it neither pushes nor stops them. stacks: how many hits of a press leave a stack of its element. Any other element on the staff leaves one, with the first. Only the first hit of a press on somebody counts as one of the staff, or a cone of flames would set off everything seven times. */
@@ -129,6 +130,8 @@ function ends(adventure: Adventure, orb: Orb, first: Enemy | null) {
   const wide = small || stays ? 0 : widthOf(way, charge) * piece.bigger, near = wide ? within(adventure, at, wide).filter(who => who !== first) : [];
   if (first) strike(adventure, press, first, dir, part, grown(way.push, charge), { soft: small });
   for (const who of near) strike(adventure, press, who, wayTo(at, who), part * way.bursts!.part, grown(way.push, charge));
+  const next = first && press.jumps ? enemiesNear(adventure, first, TENDS.jumps.hits).find(who => who !== first && !('aside' in who && who.aside)) : undefined;
+  if (next) send(adventure, { ...press, damage: press.damage * press.jumps!, jumps: 0, heard: new Set(), stacks: new Map() }, { ...way, seeks: 9, size: [0.18, 0.18], bursts: { wide: 0, part: 0 } }, at, wayTo(at, next), gap(at, next) + 1.5, 0.18, part, true, new Set([first!]));
   if (carries) for (const who of within(adventure, at, orb.size)) strike(adventure, press, who, wayTo(at, who), carries.part, grown(way.push, charge));
   const lasts = small ? null : stays;
   tellTier(adventure, { t: 'spent', by: by.id, x: round(at.x), z: round(at.z), id: orb.id, wide: round(lasts ? grown(lasts.wide, charge) * piece.bigger : wide), hits: near.length + (first ? 1 : 0), met: first && ('kind' in first ? first.id : 0), lasts: lasts?.lasts ?? 0, ends: round(lasts ? widthOf(way, charge) * piece.bigger : 0) });

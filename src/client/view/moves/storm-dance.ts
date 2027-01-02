@@ -153,7 +153,6 @@ const CUTS_IN = { from: 90, to: 230 };
 /** How long after the last swing is over a press still goes on into the next round. Later, they draw back for it as from standing still. */
 const GOES_ROUND = 150;
 /** The first slices that went on from a round before. */
-const again = new WeakSet<Moves>();
 
 /** One swing of the combo, from 0 to 4. was: where they are as it begins, and before: the swing that they come from, with how far into that they are, if they are still in it. slice: the first slice, by its cut. */
 export function stormDance(move: number, was: Moment, before: { moves: Moves; ms: number; move: number } | null, slice: Moves): Moves {
@@ -178,10 +177,11 @@ export function stormDance(move: number, was: Moment, before: { moves: Moves; ms
     const q = clamp(Math.max(0, ms) / JOINS), all = plain(Math.max(0, ms)), is = q < 1 ? all.map((v, i) => v + curve(off[i]!, 0, drift[i]!, 0, JOINS, q)) : all;
     return momentOf(is);
   };
-  if (!move) again.add(goes);
   return goes;
 }
-/** Between which moments a swing leaves a trail. It runs on through all of them, and from one round into the next. Only the first slice out of standing still begins without one. The right click has none of this. */
-export const trailOf = (move: number, moves: Moves): { from: number; for: number } | null => (move > 4 ? null : move || again.has(moves) ? { from: -400, for: 400 + (BEGINS[move + 1] ?? ROUND) - BEGINS[move]! } : { from: 115, for: BEGINS[1] - 115 });
+/** How long before and after each blow lands the staff really cuts, in milliseconds. Only then it leaves a trail. In between it is drawn back in loops, and a trail there only looks messy. */
+const CUTS = [[35, 45], [45, 40], [50, 50], [50, 40], [85, 45]] as const;
+/** Between which moments a swing leaves a trail: only from the start to the end of its real slash. The right click has none of this. */
+export const trailOf = (move: number): { from: number; for: number } | null => { const cut = CUTS[move]; return cut ? { from: BLOWS[move]!.at - BEGINS[move]! - cut[0], for: cut[0] + cut[1] } : null; };
 /** How far they have wound up for the last slice, from 0 to 1. It grows all through the whirl, and is over when they stop on the way. */
 export const windingUp = (move: number, ms: number) => (move === 4 ? (ms < 270 ? clamp((ms + 50) / 320) : 0) : move < 2 || ms >= Math.min(RELEASE, BEGINS[move + 1]!) - BEGINS[move]! ? 0 : clamp((BEGINS[move]! + ms - 890) / (RELEASE - 890)));

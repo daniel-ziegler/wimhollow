@@ -97,7 +97,7 @@ const PACE = {
   trees: 6,
   /** After its last words as you wake up began, it leaves you alone for so long before it speaks of the first goal, in milliseconds. Becca asked for 15 to 20 seconds. */
   settles: 17_000,
-  /** The same after a tree of yours is down, before it speaks of the old ruins and sets off. Becca asked for at least 10 seconds. */
+  /** The same after a tree of yours is down, before it speaks of what comes next. Becca asked for at least 10 seconds. */
   /** How far to the left of you it waits at the stacked stones, in tiles. */ bySign: 1.3,
   chopped: 10_000,
   /** So long after you took the light it says that the mountain mist is in the north, in milliseconds, unless you are this close to it, in tiles. Becca asked for two minutes. */
@@ -120,6 +120,8 @@ const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 /** What it says before the next step when you ask, which comes once. */
 const ONCE: ReadonlySet<WimLineId> = new Set(['shrine', 'shrine.map', 'shrine.look']);
 
+/** Goals of the story with no fight at the end, see client/goals.ts. And how near its way you are when it counts as leading you, in tiles. */
+const PEACEFUL: ReadonlySet<string> = new Set(['river', 'trader', 'soup', 'soup-pot', 'soup-friend']), ON_ITS_WAY = 10;
 export class Companion {
   /** Where it is, and how high. */
   readonly at = { x: 0, y: 1.2, z: 0 };
@@ -188,12 +190,13 @@ export class Companion {
   hello() { this.hails = performance.now() - this.hailed > GREETS_AGAIN; }
   /** You have just woken up: its first words to you, one row after the other. */
   wakes(rows: readonly string[]) { this.remarks({ text: rows.join(' '), needs: [] }); this.beats = rows.flatMap(beatsOf); this.settling = PACE.settles; this.hello(); }
-  /** Call while a tree of yours comes down. On the first trail it leaves you some time then to look at what you got, before it leads you to the ruins. */
-  fells() { if ((this.step === 'wood' || this.step === 'tablet') && !this.told.has('new.tablet')) this.settling = Math.max(this.settling, PACE.chopped); }
+  /** Call while a tree of yours comes down. On the first trail it leaves you some time then to look at what you got, before it speaks of the pickaxe. */
+  fells() { if (this.felled || (this.step !== 'wood' && this.step !== 'pick')) return; this.felled = true; this.settling = Math.max(this.settling, PACE.chopped); }
+  private felled = false;
   /** You have only just woken up, or cut down your first tree, so what comes next can wait. */
   get settles() { return this.settling > 0; }
   /** You have only just cut down your first tree: it keeps its words for later, but the goal can show already. */
-  get letsLook() { return this.settling > 0 && this.step === 'tablet'; }
+  get letsLook() { return this.settling > 0 && this.step === 'pick'; }
   /** What the rules answered. again: you didn't ask again, but what you have changed while it talked. Then it goes on with the same words instead of starting over. */
   hears(says: WimSays, again: boolean) {
     // What it says before the next step comes only once.
@@ -345,13 +348,19 @@ export class Companion {
     if (quiet || !this.here || (this.words && !this.brief)) return;
     const first = !this.met.has(entered.place);
     this.met.add(entered.place); this.entered = null;
-    if (this.sends(entered.place)) return;
+    if (this.sends(entered.place, me)) return;
     let line: WimLineId = HARD[entered.place].line;
     if (!first) do line = AT_STONES[this.stones++ % AT_STONES.length]!; while (line === this.warnedWith);
     this.warnedWith = line; this.murmur(wimText(line)); this.urgent = true;
   }
-  /** It leads you in there itself, to the Mender, so it doesn't warn you of that place. */
-  private sends(place: HardId) { const { stage } = menderOf(this.game); return HARD[place].line === 'warn.glow' && (stage === 'sent' || stage === 'asked'); }
+  /** It leads you in there itself, to the Mender or along its way to somewhere peaceful, so it doesn't warn you of that place. Where a fight waits at the end it still does. */
+  private sends(place: HardId, me: Spot) {
+    const { stage } = menderOf(this.game);
+    if (HARD[place].line === 'warn.glow' && (stage === 'sent' || stage === 'asked')) return true;
+    if (!this.leading || !(this.toMarket || PEACEFUL.has(this.next.id ?? ''))) return false;
+    const { land } = this.game, { to, stop } = this.next, isIn = (s: Spot) => hardAt(land, s.x, s.z) === place || hardGround(land, s.x, s.z) === place, end = to ?? stop;
+    return (end !== null && isIn(end)) || (this.route?.steps.some(s => apart(s, me) < ON_ITS_WAY && isIn(s)) ?? false);
+  }
   private urgent = false;
   /** It is warning you at the old stones right now. That shows beside a small card too, because it would come too late after it. */
   get isWarning() { return this.words !== null && this.urgent; }
@@ -366,7 +375,7 @@ export class Companion {
     const { level } = standingOf(game), here = hardAt(game.land, me.x, me.z), speed = Math.hypot(this.pace.x, this.pace.z);
     for (const far of PACE.warns) {
       const x = me.x + this.pace.x / speed * far, z = me.z + this.pace.z / speed * far, place = hardAt(game.land, x, z);
-      const line: WimLineId | null = game.land.map.mountain && mountainOf(game.land.map).veilAt(x, z) > 0 && !mistOf(game).light.has(game.you) && mistOf(game).clearedAt === null && !game.land.beyond(me.x, me.z) ? 'warn.mist' : place && place !== here && !this.free && !this.sends(place) && ((HARD[place] as HardPlace).level ?? 0) > level ? HARD[place].line : null;
+      const line: WimLineId | null = game.land.map.mountain && mountainOf(game.land.map).veilAt(x, z) > 0 && !mistOf(game).light.has(game.you) && mistOf(game).clearedAt === null && !game.land.beyond(me.x, me.z) ? 'warn.mist' : place && place !== here && !this.free && !this.sends(place, me) && ((HARD[place] as HardPlace).level ?? 0) > level ? HARD[place].line : null;
       if (!line || warned.has(line)) continue;
       warned.add(line); this.murmur(wimText(line));
       return line;

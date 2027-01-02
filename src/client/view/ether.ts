@@ -1,0 +1,100 @@
+// Light as thin as breath: a few strands that wander, drift apart and dissolve, each time in another way. For what should look like a spirit and not like a drawn line.
+// Each piece is one flat strip between two places, and all that shows on it is worked out for every point of the picture, so it costs four corners and has no edges.
+// The Emberwood Greatbow uses it: behind its arrows, for the way that they are about to take, for the line of its right click on the ground, and for what is drawn in to that line (features/greatbow.ts).
+import * as THREE from 'three';
+import { share } from '../others';
+
+const VERTEX = /* glsl */`uniform vec2 uSize; uniform float uNear; out vec2 vAt; void main() { vAt = vec2(position.y*uSize.x, position.x*2.*uSize.y); vec4 at = modelViewMatrix*vec4(position, 1.); gl_Position = projectionMatrix*at; at.z += uNear; vec4 near = projectionMatrix*at; gl_Position.z = near.z/near.w*gl_Position.w; }`;
+const SHARED = /* glsl */`precision highp float; in vec2 vAt; out vec4 o; uniform vec2 uSize; uniform vec3 uGlow, uCore; uniform float uMuch, uT, uSeed, uOn, uSpeed;
+float rnd(float n) { return fract(sin(n*127.1 + 11.7)*43758.5453); }
+float soft(float x) { float i = floor(x), f = fract(x); f = f*f*(3. - 2.*f); return mix(rnd(i), rnd(i + 1.), f); }
+float wander(float x) { return soft(x)*2. - 1. + .5*(soft(x*2.3 + 40.)*2. - 1.); }
+/** Light lies over the picture and only partly covers it. bright: its white heart. airy: the glow around that. */
+void shine(float bright, float airy) { float a = clamp(bright + airy, 0., 1.)*uMuch; if (a < .004) discard; o = vec4(mix(uGlow, uCore, clamp(bright*1.5, 0., 1.))*a, a*.72); }
+`;
+/** What an arrow leaves in the air. Right behind it the light is one bright body. Then it comes apart into strands, which curl away from each other as they fade. */
+const WAKE = /* glsl */`${SHARED}
+void main() {
+  float d = vAt.x, s = vAt.y, behind = uOn - d; if (behind < 0.) discard;
+  float age = clamp(behind/uSpeed/LASTS, 0., 1.), bright = 0., airy = 0.;
+  for (int i = 0; i < 3; i++) {
+    float k = float(i), seed = uSeed + k*37.3, far = .03 + (.16 + .13*k)*smoothstep(0., .9, age);
+    float at = s - far*wander(d*(.42 + .13*k) + seed - age*.9) - .05*age*wander(d*1.7 + seed*2.), w = (.02 + .045*age)*(.35 + 1.1*soft(d*.7 + seed*3.)), x = abs(at);
+    float part = (k < .5 ? 1. : .62)*smoothstep(.12 + .5*age, .62 + .4*age, soft(d*.6 + seed*5. + age*.7));
+    bright += part*exp(-x*x/(w*w)); airy += part*.3*exp(-x/(w*4. + .03));
+  }
+  float left = pow(1. - age, 1.7); bright *= left*.8; airy *= left;
+  // The body of light that the arrow pulls along.
+  float w = .05 + .035*behind, body = exp(-behind/1.5); bright += body*.9*exp(-s*s/(w*w)); airy += .5*exp(-behind/2.4)*exp(-s*s/(w*w*9.));
+  // Where it left the bow the air flashes for a moment.
+  airy += .9*exp(-pow((d - 1.1)/.5, 2.) - s*s/.05)*pow(max(0., 1. - age*3.2), 2.);
+  float edge = smoothstep(uSize.y, uSize.y*.6, abs(s))*smoothstep(0., .5, d)*smoothstep(uSize.x, uSize.x - .8, d);
+  edge *= smoothstep(0., .55, behind); shine(bright*edge, airy*edge);
+}`;
+/** A line that lies on the ground like light through mist. uOn: how far it has run. uSpeed: how lively it is, from 0 to 1. */
+const LINE = /* glsl */`${SHARED}
+void main() {
+  float d = vAt.x, s = vAt.y, bright = 0., airy = 0.;
+  for (int i = 0; i < 2; i++) {
+    float k = float(i), seed = uSeed + k*23.1, far = .035 + .05*k + .1*uSpeed*k;
+    float at = s - far*wander(d*(.5 + .2*k) + seed + uT*(.35 - .8*k)), w = (.014 + .02*uSpeed)*(.5 + soft(d*.8 + seed*3. - uT*.6)), x = abs(at), part = (1. - .45*k)*(.3 + .7*soft(d*.9 + seed*5. - uT*(1.1 + k)));
+    bright += part*exp(-x*x/(w*w)); airy += part*.3*exp(-x/(w*3.5 + .03));
+  }
+  airy += .2*(.6 + .4*soft(d*.5 - uT))*exp(-s*s/(.04 + .03*uSpeed));
+  float edge = smoothstep(uSize.y, uSize.y*.5, abs(s))*smoothstep(0., 1.1, d)*smoothstep(uOn, uOn - 1.6, d)*(1. - .55*d/uSize.x);
+  shine(bright*edge, airy*edge);
+}`;
+/** The way that an arrow is about to take through the air, as a spirit foresees it. uSpeed: how close it is to being let go, from 0 to 1. Its strands come together onto the way as that gets closer, and a faint light runs ahead along them. */
+const PATH = /* glsl */`${SHARED}
+void main() {
+  float d = vAt.x, s = vAt.y, bright = 0., airy = 0., loose = 1. - .75*uSpeed;
+  for (int i = 0; i < 2; i++) {
+    float k = float(i), seed = uSeed + k*23.1, far = (.05 + .09*k)*loose*smoothstep(0., 1.5, d);
+    float at = s - far*wander(d*(.45 + .2*k) + seed - uT*(.5 + .5*k)), w = (.012 + .012*uSpeed)*(.6 + .8*soft(d*.8 + seed*3. - uT)), x = abs(at), part = (1. - .4*k)*(.35 + .65*soft(d*.7 + seed*5. - uT*(2.4 + k)));
+    bright += part*exp(-x*x/(w*w)); airy += part*.3*exp(-x/(w*4. + .03));
+  }
+  airy += .22*(.5 + .5*soft(d*.45 - uT*1.8))*exp(-s*s/(.018 + .02*loose));
+  float edge = smoothstep(uSize.y, uSize.y*.5, abs(s))*smoothstep(0., .6, d)*smoothstep(uSize.x, uSize.x - 3., d)*(1. - .5*d/uSize.x);
+  shine(bright*edge, airy*edge);
+}`;
+/** Breath that is drawn in from both sides to the line in the middle. uOn: how far out it still is, from 1 to 0. */
+const DRAWN = /* glsl */`${SHARED}
+void main() {
+  float d = vAt.x, s = vAt.y, side = sign(s), q = abs(s)/uSize.y, bright = 0., airy = 0.;
+  // A thin mist goes in front, in one wave that is nowhere straight.
+  float wave = uOn + .16*wander(d*.45 + uSeed + side*5.)*min(1., uOn*2.5), gone = q - wave;
+  airy += .34*(.55 + .45*soft(d*.8 + q*2. + uSeed))*smoothstep(-.1, .05, gone)*exp(-max(0., gone)/.2);
+  for (int i = 0; i < 2; i++) {
+    float k = float(i), seed = uSeed + k*19.7 + side*7.3;
+    // Each strand comes in after it on a bent way of its own, some long and some hardly there.
+    float u = (d + (.5 + .4*k)*wander(q*1.3 + seed)*q + .8*q*q*side)*(.55 + .4*k) + seed*3., cell = floor(u), own = rnd(cell*1.7 + seed*2.), at = abs(fract(u) - .5 - .5*(rnd(cell + seed) - .5)), goes = .25 + .55*own*own;
+    float t = clamp((q - wave + .1*rnd(cell*3.1 + seed))/goes, 0., 1.), w = .012 + .055*sin(3.1416*pow(t, .6))*(.4 + own), part = smoothstep(.0, .22, t)*pow(1. - t, 1.3)*smoothstep(.2, .7, own);
+    bright += .75*part*exp(-at*at/(w*w)); airy += part*.3*exp(-at/(w*2.5 + .02));
+  }
+  float edge = (1. - smoothstep(.72, 1., q))*smoothstep(.2, 1.4, d)*smoothstep(uSize.x, uSize.x - 1.4, d);
+  shine(bright*edge*.8, airy*edge);
+}`;
+/** How long an arrow's wake stays in the air, in seconds. */
+export const WAKE_LASTS = 0.46;
+const KINDS = { wake: WAKE, line: LINE, path: PATH, drawn: DRAWN };
+/** Its white heart, and the glow around that: moonlight on birch. */
+export const MOONLIT = { glow: '#b9c8ff', core: '#ffffff' };
+
+const along = new THREE.Vector3(), across = new THREE.Vector3(), face = new THREE.Vector3(), SQUARE = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+export class Ether {
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly uniforms = { uSize: { value: new THREE.Vector2() }, uGlow: { value: new THREE.Vector3() }, uCore: { value: new THREE.Vector3() }, uMuch: { value: 0 }, uT: { value: 0 }, uSeed: { value: 0 }, uOn: { value: 0 }, uSpeed: { value: 0 }, uNear: { value: 0 } };
+  constructor(kind: keyof typeof KINDS, order = 9) {
+    this.mesh = new THREE.Mesh(SQUARE, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: KINDS[kind].replace('LASTS', WAKE_LASTS.toFixed(2)), side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
+    this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.renderOrder = order; this.mesh.visible = false;
+  }
+  /** One picture of it, from one place to another and `wide` to each side. eye: from the camera into the world, or straight down for what lies on the ground. on and speed: see the kind. */
+  show(from: THREE.Vector3, to: THREE.Vector3, wide: number, eye: THREE.Vector3, { much, seed, now, on, speed, near = 0, glow = MOONLIT.glow, core = MOONLIT.core }: { much: number; seed: number; now: number; on: number; speed: number; /** So much nearer to the camera does it count, in tiles, so that short grass doesn't cover what lies on the ground. */ near?: number; glow?: string; core?: string }) {
+    const { uniforms: u, mesh } = this, long = along.subVectors(to, from).length(); mesh.visible = much > 0.01 && long > 0.05; if (!mesh.visible) return;
+    across.crossVectors(along, eye).normalize(); face.crossVectors(across, along).normalize();
+    mesh.matrix.makeBasis(across.multiplyScalar(wide * 2), along, face).setPosition(from); mesh.matrixWorldNeedsUpdate = true;
+    u.uSize.value.set(long, wide); u.uMuch.value = much * share(); u.uT.value = now / 1000 % 1000; u.uSeed.value = seed; u.uOn.value = on; u.uSpeed.value = speed; u.uNear.value = near;
+    for (const [value, color] of [[u.uGlow.value, glow], [u.uCore.value, core]] as const) { const n = Number.parseInt(color.slice(1), 16); value.set(n >> 16, n >> 8 & 255, n & 255).divideScalar(255); }
+  }
+  dispose() { this.mesh.material.dispose(); }
+}

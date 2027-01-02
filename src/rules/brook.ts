@@ -16,7 +16,7 @@ const BENDS: readonly Point[] = [
 /** What the river keeps to: the broken bridge, and where the path wades through it. */
 const KEPT: readonly Point[] = [[276.4, 594.3], [260, 520]];
 /** A river: its middle from its beginning to its end, how far the water has come at each of those points, and how far to each side its water may reach. */
-export interface River { readonly course: readonly Point[]; readonly run: readonly number[]; readonly aside: number;
+export interface River { readonly course: readonly Point[]; readonly run: readonly number[]; readonly aside: number; /** Its water comes in from the sea, where its course begins. */ readonly comes?: true;
   /** Where a canoe can go, on a river that has that: from how far down people get in, the last stretch, where it leaves the middle and slides onto the sand, and where they step out. */
   readonly ride?: { readonly from: number; readonly leaves: number; readonly landing: readonly Point[]; readonly out: Point } }
 const smoothed = (line: readonly Point[], times: number) => { for (let k = 0; k < times; k++) line = line.map(([x, z], i): Point => { const a = line[i - 1], b = line[i + 1]; return a && b ? [x / 2 + (a[0] + b[0]) / 4, z / 2 + (a[1] + b[1]) / 4] : [x, z]; }); return line; };

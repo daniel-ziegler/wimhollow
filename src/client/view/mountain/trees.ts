@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Scenery } from '../../../rules/map';
 import { fromMountain, onMountain } from '../../../rules/mountain';
 import { custom } from '../ink';
+import { Clearing, clearing, type Fighter } from '../clearing';
 import { openAt, Opening } from '../opening';
 import { BREEZE_GLSL } from './breeze';
 import { COS, FIRST, SIN, type Seen, type Sheet } from './picture';
@@ -33,13 +34,13 @@ const SOON = 0.12, FULL = -0.1;
 const BODY = [-0.3, 0.1, 0.5];
 /** Where the middle of a body is on the picture. */
 const highOf = (at: Place) => at.v - (at.y + 0.5) * COS / SIN;
-const BEND = /* glsl */`in vec4 aRoot, aCut, aCard; in float aDown; ${BREEZE_GLSL}
-uniform vec3 uStruck[${MOST_STRUCK}]; out vec2 vUv, vAt; out vec3 vWorld; out float vDown;
+const BEND = /* glsl */`in vec4 aRoot, aCut, aCard; in float aDown, aThin; ${BREEZE_GLSL}
+uniform vec3 uStruck[${MOST_STRUCK}]; out vec2 vUv, vAt; out vec3 vWorld; out float vDown; out vec3 vCard; flat out float vThin;
 const vec3 RIGHT = vec3(.7431, 0., -.6691), UPS = vec3(${n(-0.6691 * SIN)}, ${n(COS)}, ${n(-0.7431 * SIN)});
 /** The breeze here, so many seconds ago. */
 float gustAt(float ago) { return uWind.w*blows(uWind.x - ago - uWind.y - (aRoot.w - uWind.z)*.07); }
 void main() {
-  vUv = aCut.xy + position.xy*aCut.zw; float side = aCard.x + position.x*aCard.z, rise = aCard.y + position.y*aCard.w, tall = aCard.y + aCard.w, up = clamp(rise/tall, 0., 1.);
+  vUv = aCut.xy + position.xy*aCut.zw; float side = aCard.x + position.x*aCard.z, rise = aCard.y + position.y*aCard.w, tall = aCard.y + aCard.w, up = clamp(rise/tall, 0., 1.); vCard = vec3(side, rise, tall); vThin = aThin;
   float own = fract(aRoot.w*7.31 + aDown*3.17), t = uWind.x*(.92 + .16*own) + own*40., edge = clamp(side/(aCard.z*.5), -1., 1.);
   // The trunk hardly bends near the ground and most at its tip. Heavier trees give way later.
   float ago = .35*own + .05*tall, lean = tall*.085*(gustAt(ago + .22*up) + uWind.w*.05*sin(t*1.15 - up*.5))*pow(up, 1.7);
@@ -89,8 +90,9 @@ export class Trees {
       }
       shape.setAttribute('aRoot', new THREE.InstancedBufferAttribute(new Float32Array(root), 4)); shape.setAttribute('aCut', new THREE.InstancedBufferAttribute(new Float32Array(cut), 4));
       shape.setAttribute('aCard', new THREE.InstancedBufferAttribute(new Float32Array(size), 4)); shape.setAttribute('aDown', new THREE.InstancedBufferAttribute(new Float32Array(down), 1));
+      const thin = new THREE.InstancedBufferAttribute(new Float32Array(plants.length), 1); thin.setUsage(THREE.DynamicDrawUsage); shape.setAttribute('aThin', thin);
       shape.instanceCount = plants.length;
-      const mesh = new THREE.Mesh(shape, custom(BEND, /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in float vDown; uniform sampler2D uPicture; uniform float uShown; uniform vec4 uMe[2]; ${land}
+      const mesh = new THREE.Mesh(shape, custom(BEND, /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in float vDown; in vec3 vCard; flat in float vThin; uniform sampler2D uPicture; uniform float uShown; uniform vec4 uMe[2]; ${land}
 float chance(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
 /** Whether this spot is open around you, or around Wim. These trees are painted whole, so nobody knows their single sprays. The edge is made of pointed pieces like them instead, which stay where they are on the tree and go one at a time. */
 bool opened(vec4 me) {
@@ -104,9 +106,24 @@ bool opened(vec4 me) {
     vec2 v = mat2(cos(turn), -sin(turn), sin(turn), cos(turn))*off/(vec2(.075, .19)*(.85 + .3*b)*max(left, .001));
     if (left > .3 && abs(v.x) < 1. - v.y*v.y) return false; }
   return true; }
-void main() { vec4 c = texture(uPicture, vUv); if (c.a < .08) discard; c.rgb /= c.a;
+/** How much is left here of a tree that makes way for a fight, from 0 to 1. Gaps in the shape of its sprays open all over it, each in its own time and the upper ones first, until they meet. */
+float stays(float gone) {
+  const vec2 CELL = vec2(.34, .3); vec2 p = vCard.xy + vCard.z*vec2(3.7, 1.3), home = floor(p/CELL); float high = clamp(vCard.y/vCard.z, 0., 1.), left = 1.;
+  for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) {
+    vec2 id = home + vec2(i, j); float a = chance(id + 23.), b = chance(id + 71.), wide = smoothstep(0., .55, gone*1.55 - a*.6 - (1. - high)*.35), turn = (b - .5)*1.4; vec2 off = p - (id + .5 + (vec2(b, a) - .5)*.4)*CELL;
+    vec2 v = mat2(cos(turn), -sin(turn), sin(turn), cos(turn))*off/(vec2(.36, .56)*max(wide, .001)); left = min(left, smoothstep(-.12, .12, abs(v.x) + v.y*v.y - 1.)); }
+  return left*(1. - smoothstep(.8, 1., gone)); }
+/** The trunk below. It fades out upward, so that it shows what stands in the way and hides nobody behind it. */
+vec4 trunk() {
+  float high = min(.45*vCard.z, 2.2), up = vCard.y/high, wide = (.05 + .028*vCard.z)*(1. - up*.35) + .06*smoothstep(.3, 0., vCard.y), far = abs(vCard.x) - wide, side = vCard.x/max(wide, .01);
+  float grain = chance(floor(vec2(vCard.x*17. + sin(vCard.y*3.)*.5, vCard.y*2.6 + vCard.z)));
+  vec3 c = mix(vec3(.30, .17, .13), vec3(.47, .29, .20), smoothstep(-.9, .7, -side)); c *= .9 + .18*grain; c = mix(c, vec3(.16, .09, .09), smoothstep(-.035, -.012, far)*.8);
+  return vec4(c, smoothstep(.012, -.012, far)*step(0., vCard.y)*smoothstep(1., .45, up)); }
+void main() { vec4 c = texture(uPicture, vUv); float bare = 0.;
+  if (vThin > 0.) { vec4 wood = trunk(); float leaves = vThin >= 1. ? 0. : stays(vThin)*c.a; bare = wood.a*(1. - leaves)*smoothstep(0., .3, vThin); float all = leaves + bare; if (all < .08) discard; c = vec4((c.a > .01 ? c.rgb/c.a*leaves : vec3(0.)) + wood.rgb*bare, all); }
+  if (c.a < .08) discard; c.rgb /= c.a;
   // What hides you opens around you.
-  for (int i = 0; i < 2; i++) if (uMe[i].w > 0. && opened(uMe[i])) discard;
+  if (bare < .5) for (int i = 0; i < 2; i++) if (uMe[i].w > 0. && opened(uMe[i])) discard;
 ${sheet !== FIRST ? '' : /* glsl */`
   // At the edges of the land the trees fade into the clouds, as the ground does.
   c.a *= 1. - sideMist(vAt);`}
@@ -147,12 +164,31 @@ ${sheet !== FIRST ? '' : /* glsl */`
   }
 
   near(x: number, z: number, far: number): Scenery[] { return this.firs.filter(s => Math.hypot(s.x - x, s.z - z) - s.radius < far); }
+  private readonly cleared = new Clearing<Tree>();
+  /** Thins out the trees in front of those who fight. Places are in the mountain's tiles. */
+  clear(fighters: readonly (Place & { room: number })[], elapsed: number) {
+    const was = [...this.cleared.keys()];
+    if (!this.cleared.frame(fighters as unknown as readonly Fighter[], elapsed, () => this.hiding(fighters))) return;
+    const told = new Set([...was, ...this.cleared.keys()]);
+    for (const page of this.pages) {
+      const thin = page.mesh.geometry.getAttribute('aThin') as THREE.InstancedBufferAttribute; let changed = false;
+      page.plants.forEach((tree, i) => { if (told.has(tree)) { thin.setX(i, this.cleared.of(tree)); changed = true; } });
+      if (changed) thin.needsUpdate = true;
+    }
+  }
+  private *hiding(fighters: readonly (Place & { room: number })[]) {
+    for (const page of this.pages) if (page.ready) for (const tree of page.plants) for (const at of fighters) {
+      const [u, v, y, , , w, h] = tree; if (Math.abs(u - at.u) > 8 || v < at.v - 1 || v > at.v + 16) continue;
+      const middle = (v - highOf(at)) * SIN - y * COS, tall = h / this.px, half = w / this.px / 2;
+      if (BODY.some(part => { const up = middle + part, narrow = 1 - up / tall; return up > -at.room && up < tall + at.room * 0.5 && Math.abs(u - at.u) < half * Math.max(0, Math.min(1, narrow)) * 0.9 + at.room && at.v + 0.1 - v - half * 0.84 * narrow < 0; })) { yield tree; break; }
+    }
+  }
   private readonly opens = [new Opening(), new Opening()] as const;
   /** How wide it opens around you by now, and how far behind you trees still open. */
   private wide = OPEN; private up = 0;
   /** Opens the trees in front of you and of Wim, the more of them one covers. at: where you stand, in the mountain's tiles, and how high. Wim is half a tile above its own. */
   open(you: Place | null, wim: Place | null, elapsed: number, fighting = false, /** An enemy close to you. What hides it opens around you as well. */ foe: Place | null = null) {
-    this.wide += ((fighting ? IN_FIGHT : OPEN) - this.wide) * (1 - Math.exp(-elapsed / WIDENS));
+    this.wide += ((fighting && !clearing.on ? IN_FIGHT : OPEN) - this.wide) * (1 - Math.exp(-elapsed / WIDENS));
     this.around(this.me.value[0], this.opens[0], you, this.wide, BODY, elapsed, foe); this.around(this.me.value[1], this.opens[1], wim, WIM_OPEN, WIM, elapsed);
   }
   private around(value: THREE.Vector4, opening: Opening, at: Place | null, most: number, body: readonly number[], elapsed: number, foe: Place | null = null) {

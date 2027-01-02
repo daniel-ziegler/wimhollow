@@ -37,14 +37,14 @@ export const WATCH = {
   back: { lies: 1.7, whole: 4.4, turns: 0.7, rises: 1.7 },
 
   /** The hammer at his target: from the right, from the left, and then straight down, which tears the ground open far behind them. still: for how long before each he no longer turns. */
-  pounds: { lands: [1.15, 2.4, 4], still: 0.12, steps: [1.3, 1.3, 2], /** How far each of the first two pulls him along behind it, and for how long. */ pulls: 0.9, pulled: 0.32, radius: [4.8, 4.8, 7.5], arc: [1.2, 1.2, 0.36], hurts: [54, 54, 80], ends: 0.95 },
+  pounds: { lands: [1.05, 2.15, 3.5], still: 0.3, steps: [1.3, 1.3, 2], /** How far each of the first two pulls him along behind it, and for how long. */ pulls: 0.9, pulled: 0.32, radius: [4.8, 4.8, 7.5], arc: [1.2, 1.2, 0.36], hurts: [60, 60, 88], ends: 0.95 },
   /** He jumps onto somebody, hammer first. `times` in a row. */
   bounds: { crouch: 0.45, flies: 0.75, every: 1.55, times: [1, 2, 3], radius: 3.4, hurts: 40, ends: 0.7 },
   /** Away from him as fast as you can, and then the ground breaks in lines, first here and then between them: step from one side to the other. */
   quakes: { lands: 2.3, radius: 8.5, hurts: 54, waves: [2, 3, 4], first: 0.95, every: 0.78, lines: 12, long: 15, wide: 0.42, cracks: 27, ends: 0.9 },
 
   /** The bow at his target: each arrow goes through everybody behind them too. Nothing on the ground shows it, only how he aims. From his second stage on, the last is three at once. fans: how far apart those are. */
-  shots: { lands: [0.6, 1.02, 1.44, 1.86, 2.55], still: 0.1, long: 14, wide: 0.42, fans: 0.3, hurts: [24, 24, 24, 24, 40], ends: 0.3 },
+  shots: { lands: [0.6, 1.02, 1.44, 1.86, 2.55], still: 0.2, long: 14, wide: 0.42, fans: 0.3, hurts: [27, 27, 27, 27, 44], ends: 0.3 },
   /** After that he hops back from whoever is this near, and shoots on. */
   hops: { near: 7.5, crouch: 0.12, flies: 0.34, back: 4, ends: 0.1 },
   /** He jumps back, away from everybody, and shoots five at once as he lands. From his second stage on he shoots into the gaps too. */
@@ -53,21 +53,21 @@ export const WATCH = {
   rains: { first: 1.9, every: 0.62, shows: 1.05, times: [5, 6, 8], radius: 1.9, more: 3, around: 6, hurts: 27, ends: 0.8 },
 
   /** The sword at his target: three quick cuts in front of him, and then once all the way around, which is for everybody who stands close. */
-  slices: { lands: [0.75, 1.4, 2.05, 3.25], still: 0.1, steps: [1, 1, 2.2], radius: 4.6, arc: 1.1, spin: 4.5, hurts: [30, 30, 35, 55], ends: 0.65 },
+  slices: { lands: [0.68, 1.26, 1.84, 2.9], still: 0.3, steps: [1, 1, 2.2], radius: 4.6, arc: 1.1, spin: 4.5, hurts: [34, 34, 39, 60], ends: 0.65 },
   /** One long dash after another, straight through somebody and everybody behind them. */
   dashes: { aims: 0.8, runs: 0.2, every: 1.15, times: [1, 2, 3], long: 10, wide: 0.95, hurts: 38, ends: 0.6 },
   /** The blade goes around him like the hand of a clock. Step through behind it: from his second stage on it stops after a round and comes back, and in the third there are two hands, across from each other. shows: how long each hour shows before. */
   clock: { blades: 12, first: 1.6, every: [0.3, 0.27, 0.25], shows: 1.2, radius: 12, rounds: [1, 2, 2], hands: [1, 1, 2], turns: 0.75, hurts: 40, ends: 0.9 },
 
   /** The spear at his target: three stabs that go far through them, and then a wide sweep at the length of its shaft. */
-  thrusts: { lands: [0.75, 1.25, 1.75, 2.95], still: 0.1, steps: [0.9, 0.7, 0.7], long: 8.5, wide: 0.5, radius: 6.4, arc: 1.4, hurts: [32, 32, 32, 50], ends: 0.65 },
+  thrusts: { lands: [0.68, 1.13, 1.58, 2.62], still: 0.26, steps: [0.9, 0.7, 0.7], long: 8.5, wide: 0.5, radius: 6.4, arc: 1.4, hurts: [36, 36, 36, 55], ends: 0.65 },
   /** High up, and down onto whoever is furthest away. Then the ground breaks in a cross from there. */
   leaps: { crouch: 0.35, flies: 0.9, every: 2.6, times: [1, 1, 2], radius: 2.7, hurts: 40, shows: 0.8, lines: [4, 6, 8], long: 9, wide: 0.42, cracks: 28, ends: 0.6 },
   /** Spears of light fly over the whole ground side by side. Step from where it is safe now to where they have just been. From the second stage on they come from the side too. apart: from one to the next. wide: to each side. */
   rows: { first: 2, every: 1, waves: [3, 4, 6], many: 9, apart: 3.8, wide: 1.05, long: 32, hurts: 36, ends: 0.9 },
 
   /** The shield at his target: two blows that push them away, and then its edge comes down. */
-  bashes: { lands: [0.8, 1.55, 2.75], still: 0.12, steps: [1.4, 1.4, 1.2], radius: [3.8, 3.8, 6], arc: [1.15, 1.15, 0.6], hurts: [32, 32, 56], push: [2.2, 2.2, 1], ends: 0.7 },
+  bashes: { lands: [0.74, 1.4, 2.45], still: 0.3, steps: [1.4, 1.4, 1.2], radius: [3.8, 3.8, 6], arc: [1.15, 1.15, 0.6], hurts: [36, 36, 62], push: [2.2, 2.2, 1], ends: 0.7 },
   /** Behind his shield, straight on, and whoever is in the way flies. */
   charges: { aims: 0.95, runs: 0.42, every: 1.75, times: [1, 1, 2], long: 11, wide: 1.35, hurts: 42, ends: 0.7 },
   /** His light burns everything, but not whoever is close to him. Then it goes the other way around. true: close to him is safe. near: how far that reaches. */
@@ -184,7 +184,7 @@ export class Knightshift extends Boss {
     this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: radius[n]!, arc: arc[n]! }, lands[n]! - (lands[n - 1] ?? 0), m => {
       this.hurtIn(m, hurts[n]!, n === 2 ? 1.8 : 0.4); this.did(`pound${n}`, this, this.facing);
       if (n < 2) this.pound(n + 1);
-    }, { turns: true, swing: true });
+    }, { turns: true, swing: true, shows: false });
   }
   private wave(n: number, shows: number) {
     const { lines, long, wide, cracks } = WATCH.quakes; const start = this.facing + (n % 2) * Math.PI / lines;
@@ -232,7 +232,7 @@ export class Knightshift extends Boss {
   private hand = { way: 0, side: 1 };
   private slice(n: number) {
     const { lands, radius, arc, spin, hurts } = WATCH.slices, last = n === 3, mark: Mark = last ? { shape: 'spot', x: round(this.x), z: round(this.z), radius: spin } : { shape: 'wedge', x: 0, z: 0, way: 0, radius, arc };
-    this.warn(mark, lands[n]! - (lands[n - 1] ?? 0), m => { this.hurtIn(m, hurts[n]!, last ? 1.4 : 0.3); this.did(`slice${n}`, this, this.facing); if (!last) this.slice(n + 1); }, { turns: !last, swing: !last });
+    this.warn(mark, lands[n]! - (lands[n - 1] ?? 0), m => { this.hurtIn(m, hurts[n]!, last ? 1.4 : 0.3); this.did(`slice${n}`, this, this.facing); if (!last) this.slice(n + 1); }, { turns: !last, swing: !last, shows: false });
   }
   private hour(n: number) {
     const { blades, shows, radius, hurts, hands } = WATCH.clock, { way, side } = this.hand, at = n < blades ? n : 2 * blades - 1 - n, many = this.of(hands);
@@ -252,7 +252,7 @@ export class Knightshift extends Boss {
   private across = 0;
   private thrust(n: number) {
     const { lands, long, wide, radius, arc, hurts } = WATCH.thrusts, last = n === 3;
-    this.warn(last ? { shape: 'wedge', x: 0, z: 0, way: 0, radius, arc } : { shape: 'lane', x: 0, z: 0, way: 0, long, wide }, lands[n]! - (lands[n - 1] ?? 0), m => { this.hurtIn(m, hurts[n]!, last ? 1.2 : 0.3); this.did(last ? 'sweeps' : 'thrust', this, this.facing); if (!last) this.thrust(n + 1); }, { turns: true, swing: true, look: last ? '' : 'slash' });
+    this.warn(last ? { shape: 'wedge', x: 0, z: 0, way: 0, radius, arc } : { shape: 'lane', x: 0, z: 0, way: 0, long, wide }, lands[n]! - (lands[n - 1] ?? 0), m => { this.hurtIn(m, hurts[n]!, last ? 1.2 : 0.3); this.did(last ? 'sweeps' : 'thrust', this, this.facing); if (!last) this.thrust(n + 1); }, { turns: true, swing: true, shows: false });
   }
   /** Rows of spears over everything. The next ones fly where these don't, and after two of them from the side. */
   private row(n: number, shows: number) {
@@ -266,7 +266,7 @@ export class Knightshift extends Boss {
   // ---- The shield ----
   private bash(n: number) {
     const { lands, radius, arc, hurts, push } = WATCH.bashes;
-    this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: radius[n]!, arc: arc[n]! }, lands[n]! - (lands[n - 1] ?? 0), m => { this.hurtIn(m, hurts[n]!, push[n]!); this.did(`bash${n}`, this, this.facing); if (n < 2) this.bash(n + 1); }, { turns: true, swing: true });
+    this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: radius[n]!, arc: arc[n]! }, lands[n]! - (lands[n - 1] ?? 0), m => { this.hurtIn(m, hurts[n]!, push[n]!); this.did(`bash${n}`, this, this.facing); if (n < 2) this.bash(n + 1); }, { turns: true, swing: true, shows: false });
   }
   private burn(inside: boolean, shows: number) {
     const { radius, near, bursts, hurts } = WATCH.closes, at = { x: round(this.x), z: round(this.z) };

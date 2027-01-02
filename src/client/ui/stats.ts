@@ -22,7 +22,7 @@ import { numbersOf, plain } from './numbers';
 import { aboutRight, rightKnown } from './right-known';
 import { RATE } from './rate';
 import { rangesOf } from './item-effects';
-import { comboStrip } from './effect';
+import { comboStrip, lessOf, STATS } from './effect';
 import { days } from './days';
 import { WHAT_NOW } from './what-now';
 
@@ -41,7 +41,7 @@ const mark = (text: string, now: number, was: number | undefined, less = false) 
 const list = (all: readonly number[], was: readonly number[] = []) => all.map((n, i) => mark(String(n), n, was[i])).join(', ');
 const health = (much: number): Stat => ({ name: HEALTH, value: `+${much}`, much });
 /** What a shield gives as long as it is worn. */
-const worn = ({ item, grudge }: SlotBuild): Stat[] => { const gives = givesOf(item), by = grudge - 1; return [health(gives.health), { name: 'Armor', value: `+${gives.armor} <small>(−${percent(lessBy(gives.armor))} damage)</small>`, much: gives.armor }, { name: 'Grudge', value: mark(`${by < 0 ? '−' : '+'}${percent(Math.abs(by))}`, by, gives.grudge), much: Math.round(by * 100) }]; };
+const worn = ({ item, grudge }: SlotBuild): Stat[] => { const gives = givesOf(item), by = grudge - 1; return [health(gives.health), { name: STATS.armor, value: `−${lessOf(gives.armor)} damage`, much: Math.round(lessBy(gives.armor) * 100) }, { name: 'Grudge', value: mark(`${by < 0 ? '−' : '+'}${percent(Math.abs(by))}`, by, gives.grudge), much: Math.round(by * 100) }]; };
 
 /** The table of one piece as `piece` has it. */
 function gear(piece: SlotBuild): Stat[] {
@@ -109,14 +109,14 @@ export const SEWS = { always: false };
 
 /** What a weapon gives as long as it is in your hand, and not with a click. */
 export const PATCHES = 'Patches';
-const ALWAYS: readonly string[] = [HEALTH, 'Armor', 'Grudge', PATCHES];
+const ALWAYS: readonly string[] = [HEALTH, STATS.armor, 'Grudge', PATCHES];
 /** How many patches can go on it. Nothing says a word about patches before there is a needle. */
 function room(item: ItemId): Stat[] { const many = sews() ? roomIn(item, isRose(who()?.you ?? -1, item)) : 0; return many ? [{ name: PATCHES, value: spotsIn(item) ? `${many} places` : `up to ${many}`, much: many }] : []; }
 /** Whether a row belongs to no click. */
 const isAlways = (item: ItemId, { name }: Stat) => isWeapon(item) && ALWAYS.includes(name);
 const ORDER = [DAMAGE, JUMPS, HEALING, '', REACH, 'Speed', GLOWS, HEALTH];
 /** The numbers that also stand in the short version of a tooltip. */
-const BRIEF: readonly string[] = [DAMAGE, HEALING, HEALTH, 'Armor', 'Energy', 'In Combat', COOLDOWN, 'Movement speed', 'Gives', 'Ready after'];
+const BRIEF: readonly string[] = [DAMAGE, HEALING, HEALTH, STATS.armor, 'Energy', 'In Combat', COOLDOWN, 'Movement speed', 'Gives', 'Ready after'];
 /** The table as HTML. Beside a number: how much more or less than what is worn in the same place. */
 export function statTable(item: ItemId, which: 'all' | 'always' | 'click' | 'brief' = 'all'): string {
   const { wear } = itemInfo(item), worn = wear ? who()?.worn[wear] ?? null : null, told = (stats: Stat[]) => (rightKnown() ? stats : stats.filter(s => !aboutRight(s.name))), stats = told([...statsOf(item, (worn === item && pieceNow(item)) || undefined), ...(wear ? room(item) : [])]);

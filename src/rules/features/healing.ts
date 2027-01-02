@@ -49,7 +49,7 @@ export const lightAt = (far: number, ms: number): number => { const from = Math.
 /** The Moonwood Harp's notes, see harp.ts. throws: what one bounce heals or hurts, for each swing of the combo, and hops: whom it reaches in all. self: what part of it whoever holds the harp gets. hop: how far it goes from one to the next, in tiles. speed: in tiles a second, and least: the shortest hop, in milliseconds. aside: how far beside the way they look it finds somebody, in radians, and near: or this close to the mouse. */
 export const HARP = {
   throws: WEAPONS.moonwood_lantern.moves.map(({ damage }, i) => ({ damage, heals: 2.6, hops: i === 2 ? 8 : 4 })),
-  self: 0.5, hop: 5, speed: 17, least: 130, aside: 0.6, near: 1.5,
+  self: 0.5, hop: 5, speed: 24, least: 95, aside: 0.6, near: 1.5,
 };
 /** What a staff does, pulse by pulse over its whole combo: `damage` to an enemy, and `heals` for a friend with a Life Pendant. Null for any other item. */
 export const staffOf = (item: string | undefined): { readonly pulses: readonly { heals: number; damage: number }[] } | null => (item === 'bloom_staff' ? STAFF : item === 'cloud_staff' ? { pulses: WAVES_OF_LIGHT } : item === 'moonwood_lantern' ? { pulses: HARP.throws } : null);
@@ -84,6 +84,8 @@ export const WAVED: ((adventure: Adventure, wave: { player: Player; dir: number;
 type HealFrom = 'staff' | 'sickle' | 'balm' | 'lent' | 'steal' | 'ethereal' | 'pendant' | 'food' | 'garden';
 /** What the browser hears. */
 export type HealingNews =
+  /** Their beam goes on from whoever it is on to this one. */
+  | { bends: number; to: number | null; foe: number | null }
   /** A friend's shield protects this person for a while. */
   | { guarded: number; ms: number }
   /** Someone's staff begins, at a person or at an enemy. ms: how long it takes. */
@@ -213,6 +215,13 @@ CASTS.bloom_staff = (adventure, player, at, quick) => {
 };
 // Nobody hears that it ended: whoever holds the button has the next one at once, and whoever let go says so (`stop`).
 BROKEN.push((adventure, player) => { const mine = healingIn(adventure), had = mine.casts.length; mine.casts = mine.casts.filter(c => c.player !== player); return mine.casts.length < had; });
+/** What their beam does jumps on from whoever it is on to somebody else, and a smaller beam shows it. False if they have no beam there. */
+export function bendBeam(adventure: Adventure, player: Player, from: { to?: Player; foe?: Imp | Foe }, next: { to?: Player; foe?: Imp | Foe }): boolean {
+  const kept = healingIn(adventure).kept.get(player);
+  if (!kept || (from.to ? kept.to !== from.to : kept.foe !== from.foe)) return false;
+  tell(adventure, { bends: player.id, to: next.to?.id ?? null, foe: idOf(next.foe ?? null) });
+  return true;
+}
 const idOf = (foe: Imp | Foe | null): number | null => (foe ? ('id' in foe ? foe.id : foe.mind?.id ?? null) : null);
 /** The mouse is on somebody else now, or nearer to another enemy, so the beam goes over to them, with the pulses that are left. id: which enemy it is, for one that has walked on meanwhile or stands in a crowd. */
 function turn(adventure: Adventure, player: Player, at: Spot, id: unknown) {

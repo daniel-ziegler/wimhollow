@@ -1,4 +1,4 @@
-// The Spirit Mount that the old spirit on its stump sells: who has one, and where they ride. Everyone buys their own.
+// The Spirit Mount that Ondalo sells: who has one, and where they ride. Everyone buys their own.
 // The browser moves it (client/steed/ride.ts), because it goes where people can't walk, and tells where it is a few times a second. Here that is checked, and others see the rider glide there.
 import type { Adventure } from '../adventure';
 import { STEP_MS } from '../config';
@@ -12,11 +12,12 @@ import type { Feature } from './feature';
 import { isRiding } from './canoe';
 import { QUIET, rides, type Ride } from './riding';
 import { hasKnack } from './skills';
-import { besideSpirit } from './stump-spirit-stage';
+import { hasSpirit } from '../stump-spirit';
+import { besideTrader } from './trader';
 
 /** To one person: whether they have it. back: they couldn't be where they said, so they are here, and off it. riders: who rides right now, by number, to everyone. */
 /** came: to whoever traveled on it, where they and it are now. */
-/** name: what they call it. bought: right now, so the old spirit hands over the whistle. */
+/** name: what they call it. bought: right now, so Ondalo hands over the whistle. */
 export type SteedNews = { own: boolean; name?: string; bought?: true } | { back: true } | { came: { x: number; z: number; way: number } } | { riders: readonly number[] };
 
 /** What someone may be ahead of what is allowed, in tiles, for messages that come unevenly. */
@@ -90,11 +91,11 @@ export const steed: Feature = {
     const riders = ridersOf(adventure), now = riders.join();
     if (now !== (told.get(adventure) ?? '')) { told.set(adventure, now); adventure.news('steed', { riders } satisfies SteedNews); }
   },
-  /** { buy }: at the stump. { name }: what they call theirs from now on. { x, z, way }: they ride and are there. by: the corners that they went around on the way, as [x, z]. lands: they leap down to there, which takes them so many seconds. off: they get off there. */
+  /** { buy }: beside Ondalo, on the land that has the old spirit too, because older land never had the mount. { name }: what they call theirs from now on. { x, z, way }: they ride and are there. by: the corners that they went around on the way, as [x, z]. lands: they leap down to there, which takes them so many seconds. off: they get off there. */
   ask(adventure, player, { buy, name, x, z, way, off, lands, by }) {
     const { land } = adventure;
     if (buy === true) {
-      if (!ownsSteed(adventure, player) && !isDown(adventure, player) && besideSpirit(adventure, player) && adventure.take(player, STEED_PRICE)) giveSteed(adventure, player, true);
+      if (!ownsSteed(adventure, player) && !isDown(adventure, player) && hasSpirit(adventure.land.map) && besideTrader(adventure, player) && adventure.take(player, STEED_PRICE)) giveSteed(adventure, player, true);
       return;
     }
     if (name !== undefined) {

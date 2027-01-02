@@ -48,24 +48,29 @@ function rowsOf(river: River): Row[] {
   rowsOfRiver.set(river, rows);
   return rows;
 }
-const openFrom = new WeakMap<River, number>();
-/** How far the water has come where the sea is open across the whole river. */
-function opens(wild: Wild, river: River): number {
-  let from = openFrom.get(river);
+const openFrom = [new WeakMap<River, number>(), new WeakMap<River, number>()] as const;
+/** How far the water has come where the sea is open across the whole river: near its end, or near its beginning where it comes in from there. */
+function opens(wild: Wild, river: River, comes: boolean): number {
+  const known = openFrom[comes ? 1 : 0];
+  let from = known.get(river);
   if (from === undefined) {
     const rows = rowsOf(river), land = ({ x, z, dx, dz }: Row) => Math.max(...[-4, -2, 0, 2, 4].map(t => wild.coast?.land(x - dz * t, z + dx * t) ?? 0));
-    let i = rows.length - 1;
-    while (i > 0 && land(rows[i - 1]!) < 0) i--;
-    openFrom.set(river, from = rows[i]!.run);
+    let i = comes ? 0 : rows.length - 1;
+    if (comes) while (i < rows.length - 1 && land(rows[i + 1]!) < 0) i++; else while (i > 0 && land(rows[i - 1]!) < 0) i--;
+    known.set(river, from = rows[i]!.run);
   }
   return from;
 }
-/** For the sea around a river's mouth, the same as the band knows: how far its water has come, and how far it is from the middle. Then 1, less further away, and 0 where no river is near, and how many tiles out at sea the water is. */
+/** A mouth of a river: whether its water comes in from the sea there. A river that does so still runs out at its end. */
+interface Opening { readonly river: River; readonly comes: boolean }
+const openings = new WeakMap<Wild, Opening[]>();
+const openingsOf = (wild: Wild) => { let all = openings.get(wild); if (!all) openings.set(wild, all = riversOf(wild).flatMap(river => [{ river, comes: false }, ...(river.comes ? [{ river, comes: true }] : [])])); return all; };
+/** For the sea around a river's mouth, the same as the band knows: how far its water has come, and how far it is from the middle. Then 1, less further away, and 0 where no river is near, and how many tiles out at sea the water is, below 0 where it comes in from there. */
 export function flowAt(wild: Wild, x: number, z: number): [run: number, aside: number, near: number, out: number] {
   if (!wild.decks) return [0, 0, 0, 0];
-  const river = riversOf(wild).find(r => { const end = rowsOf(r).at(-1)!; return Math.hypot(end.x - x, end.z - z) <= OUT * 2; });
-  if (!river) return [0, 0, 0, 0];
-  const rows = rowsOf(river), from = Math.max(0, rows.length - Math.round(OUT * 2 / STEP));
+  const mouth = openingsOf(wild).find(({ river, comes }) => { const end = rowsOf(river).at(comes ? 0 : -1)!; return Math.hypot(end.x - x, end.z - z) <= OUT * 2; });
+  if (!mouth) return [0, 0, 0, 0];
+  const { river, comes } = mouth, every = rowsOf(river), many = Math.round(OUT * 2 / STEP), rows = comes ? every.slice(0, many) : every, from = Math.max(0, rows.length - many);
   let least = Infinity;
   for (let i = from; i < rows.length; i++) { const r = rows[i]!; least = Math.min(least, (r.x - x) ** 2 + (r.z - z) ** 2); }
   // Inside a bend two places along the river can be equally near. Going by the nearest alone folded the streaks along a line there, so further out all of them count, the nearer the more.
@@ -78,7 +83,7 @@ export function flowAt(wild: Wild, x: number, z: number): [run: number, aside: n
   }
   // It fades out all around, so that no line shows where the sea along a beach stops knowing of it.
   const near = Math.min(1, Math.max(0, (OUT - far) / 9));
-  return [run / all, aside / all, near * near * (3 - 2 * near), Math.max(0, run / all - opens(wild, river))];
+  return [run / all, aside / all, near * near * (3 - 2 * near), comes ? Math.min(0, run / all - opens(wild, river, true)) : Math.max(0, run / all - opens(wild, river, false))];
 }
 
 export function riverBand(map: WorldMap, paint: THREE.Material): THREE.Group {
@@ -92,7 +97,7 @@ function bandOf(map: WorldMap, river: River, paint: THREE.Material, group: THREE
   const bends = rows.map((_, i) => { const a = rows[Math.max(0, i - 5)]!, b = rows[Math.min(rows.length - 1, i + 5)]!; return (a.dx * b.dz - a.dz * b.dx) / Math.max(STEP, b.run - a.run); });
   const flow = new Float32Array(rows.length * count * 4), rock = new Float32Array(rows.length * count * 3), at = new Float32Array(rows.length * count * 3);
   rows.forEach((row, j) => {
-    const bend = bends[j]!, end = Math.min(1, row.run / 6);
+    const bend = bends[j]!, end = river.comes ? 1 : Math.min(1, row.run / 6);
     for (let i = 0; i < count; i++) {
       const t = -ASIDE + i * STEP, inside = t * bend > 0 ? Math.min(Math.abs(t), 0.9 / Math.abs(bend)) * Math.sign(t) : t, n = j * count + i;
       at.set([row.x - row.dz * inside, 0.004, row.z + row.dx * inside], n * 3);

@@ -69,16 +69,6 @@ export function flower(at: P, face: P, r: number, color: number, two?: number, n
   out.push(blob(V(...at).addScaledVector(f, r * 0.14).toArray(), [r * 0.24, r * 0.24, r * 0.24], YOLK));
   return out;
 }
-/** A thorny shoot through points. */
-export function vine(points: readonly P[], r: number, color: number, thorns = 8): Shape[] {
-  const c = new THREE.CatmullRomCurve3(points.map(p => V(...p))), out = [line(tube(points, t => r * (1 - t * 0.8) + 0.01, color, 14, 7))];
-  for (let i = 1; i < thorns; i++) {
-    const t = i / thorns, p = c.getPoint(t), w = c.getTangent(t), s = V(0, 1, 0).cross(w).normalize(), u = w.clone().cross(s), rr = r * (1 - t * 0.8);
-    const d = s.multiplyScalar(Math.cos(i * 2.4)).addScaledVector(u, Math.sin(i * 2.4)).addScaledVector(w, 0.35).normalize();
-    out.push(part(aim(new THREE.ConeGeometry(rr * 0.6, rr * 2.3, 5), p.addScaledVector(d, rr * 1.7).toArray(), d.toArray()), THORN));
-  }
-  return out;
-}
 
 // ---- Its head, around 0, looking along +z ----
 const EGG: Egg = { at: [0, 0, 0], size: [1.62, 1.3, 1.24] }, EYE = [0.72, -0.12] as const;
@@ -229,7 +219,21 @@ export function snackPanda(full = true): Shape[] {
 }
 /** A steamed bun on a leaf. */
 export const bun = (): Shape[] => [sheet([-0.32, -0.05, 0], [1, 0.05, 0], [0, 1, 0], 0.66, 0.2, LEAF, { bend: -0.1, tip: 1 }), blob([0, 0.08, 0], [0.23, 0.16, 0.23], CREAM), blob([0, 0.24, 0], [0.05, 0.04, 0.05], ROSE)];
-/** What shoots out of the ground: thorny vines around the middle, about a tile and a half high and wide, some with a flower. */
-export const thorns = (blooms = false): Shape[] => [...(blooms ? flower([0, 1.35, 0], [0.35, 0.8, 0.45], 0.42, ROSE, ROSE_PALE, 6) : []), ...[0, 1, 2, 3, 4].flatMap(i => { const a = i / 5 * TAU + i * 0.3, x = Math.sin(a), z = Math.cos(a), h = 1.1 + (i * 7 % 3) * 0.22; return vine([[x * 0.16, -0.12, z * 0.16], [x * 0.34, h * 0.5, z * 0.34], [x * 0.3, h * 0.9, z * 0.3], [x * 0.68, h * 1.12, z * 0.68]], 0.12, i % 2 ? STEM : 0x4a9647, 6); })];
+/** What shoots out of the ground: three thick briars that wind up out of a nest of leaves and hook outward at their tips, about a tile and a half high and wide. With blooms, a large rose sits in the middle and a bud on one of them. */
+export function thorns(blooms = false): Shape[] {
+  const out: Shape[] = [];
+  for (const [i, h, r] of [[0, 1.75, 0.2], [1, 1.3, 0.17], [2, 1.5, 0.185]] as const) {
+    const from = i / 3 * TAU + 0.3, at = (t: number): P => { const a = from + t * 1.5, far = 0.3 + 0.16 * Math.sin(t * Math.PI) + 0.62 * Math.max(0, t - 0.55) ** 1.3 * 2; return [Math.sin(a) * far, -0.15 + h * Math.sin(Math.min(1, t * 1.06) * 1.95), Math.cos(a) * far]; };
+    const points = [0, 0.14, 0.28, 0.42, 0.56, 0.7, 0.84, 1].map(at), curve = new THREE.CatmullRomCurve3(points.map(p => V(...p)));
+    out.push(shade(line(tube(points, t => r * (1 - t) ** 0.62 * (1 + 0.25 * Math.max(0, 1 - t * 4)) + 0.012, STEM, 18, 8)), [0, 0, 0], [0, 1, 0], h, [[0, 0x2c6a37], [0.45, i % 2 ? 0x4a9647 : STEM], [1, LEAF_PALE]]));
+    for (const [n, t] of [0.3, 0.48, 0.66].entries()) {
+      const p = curve.getPoint(t), w = curve.getTangent(t), flat = V(p.x, 0, p.z).normalize(), d = flat.applyAxisAngle(w, (n % 2 ? 1 : -1) * 0.75).addScaledVector(w, 0.5).normalize(), k = r * (1 - t) ** 0.62;
+      out.push(spike(p.addScaledVector(d, k * 0.55).toArray() as P, d.toArray() as P, w.clone().negate().toArray() as P, 0.3 - n * 0.04, 0.062, 0.085, [[0, 0x7fae4e], [0.35, THORN], [1, 0xfff6d8]], 0.3));
+    }
+  }
+  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + (i % 2) * 0.2, x = Math.sin(a), z = Math.cos(a); out.push(sheet([x * 0.16, 0, z * 0.16], [x, 0.5 - (i % 2) * 0.2, z], [-x * 0.5, 1, -z * 0.5], 0.66 + (i % 3) * 0.1, 0.2, i % 2 ? LEAF : LEAF_PALE, { bend: 0.34, cup: 0.25, tip: 1 })); }
+  if (blooms) out.push(...flower([0, 1, 0], [0.28, 1, 0.3], 0.56, ROSE, ROSE_PALE, 6), line(tube([[0, -0.1, 0], [0.04, 0.5, -0.03], [0, 1.02, 0]], () => 0.07, STEM, 6, 6)));
+  return out;
+}
 /** The flower that keeps people safe, one tile from its middle to its edge, flat on the ground. */
 export const safeFlower = (): Shape[] => Array.from({ length: 9 }, (_, i) => { const a = i / 9 * TAU; return bare(sheet([Math.sin(a) * 0.14, 0.03 + (i % 2) * 0.012, Math.cos(a) * 0.14], [Math.sin(a), 0.03, Math.cos(a)], [0, 1, 0], 0.84, 0.33, i % 2 ? ROSE_PALE : ROSE, { bend: 0, cup: 0.02, tip: 0.6, thick: 0.02 })); }).concat(bare(blob([0, 0.05, 0], [0.18, 0.05, 0.18], YOLK)));

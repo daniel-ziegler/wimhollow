@@ -1,41 +1,15 @@
 // The Spirit Mount follows a path by itself: whoever rides along one and just holds the same way is taken around its curves, over its bridges and up its steps.
 // It only chooses where the mount heads. Anything new from the rider, such as another key, counts at once, and what it can't cross stops it as always (ride.ts).
-import { CatmullRomCurve3, Vector3 } from 'three';
-import { CLIMB_AREAS, type ClimbId } from '../../rules/climb';
+import { climbPath } from '../../rules/climb-paths';
 import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
-import { fromMountain } from '../../rules/mountain';
 import { passable } from '../../rules/steed';
 import { steering } from './steering';
 
-const { PI, abs, atan2, cos, floor, hypot, min, sin } = Math;
+const { PI, abs, atan2, cos, hypot, min, sin } = Math;
 const wrap = (a: number) => a - 2 * PI * Math.round(a / (2 * PI));
 type Far = (x: number, z: number) => number;
 
-/** Where the painted paths of the larger mountain run, in the tiles of each area: `ways` and `joins` of its concept/biome-climb-….js. */
-const CLIMB_WAYS: { readonly [id in ClimbId]: readonly (readonly (readonly [u: number, v: number])[])[] } = {
-  foot: [[[0, 40], [1, 28], [-8, 16], [-30, 6], [-50, 4], [-64.3, 5], [-64.3, 1]], [[-8, 16], [14, 13], [40, 17], [68, 19]], [[3, 14], [8, 4], [8, -3]], [[8, -10], [20, -16], [38, -18]]],
-  bridges: [[[-40, 28], [-28, 27], [-21, 24]], [[-8, 8], [-2, 5], [10, 4]], [[25, 6.5], [33, 8], [42, 8]], [[42, 8], [45, 7.3], [48, 6.5], [53, 6.3]]],
-  springs: [[[-70, 13], [-56, 14], [-40, 16], [-26, 26], [6, 30], [22, 22], [16, -2], [-4, -16], [-13.5, -30], [-13.5, -38]], [[16, -2], [22, -4], [22, -8]], [[22, -16], [34, -22]], [[-79, 14.8], [-76, 14.1], [-73, 13.3], [-69, 13.1], [-65, 13.4]]],
-  larch: [[[53.5, 38], [52, 28], [40, 20], [22, 13], [8, 2], [6, -14], [0, -30], [-12.5, -42]], [[8, 2], [-8, 8], [-26, 8], [-34, 6], [-34, 2]], [[-34, -6], [-38, -13], [-50, -16]]],
-  firs: [[[7.8, 44], [6, 34], [18, 24], [40, 26], [62, 24], [87.8, 22], [87.8, 17]], [[18, 24], [30, 6], [44, -14], [53.8, -30], [53.8, -38]], [[6, 34], [-8, 18], [-24, 8], [-24, 3]], [[-24, -5], [-34, -14], [-50, -18]]],
-  lake: [[[-55.8, 8], [-50, 4], [-42, 10], [-34, 18], [-22, 25], [0, 29], [22, 28], [40, 22]]],
-  peaks: [[[-42.4, 38], [-41, 28], [-34, 18], [-34, 10]], [[-41, 28], [-20, 25], [4, 27], [16, 27]], [[-34, 2], [-26, -2], [-14, 2], [-8, -4]], [[-8, -12], [2, -16], [14, -13], [18, -14]], [[18, -21.5], [22, -25]]],
-  crystal: [[[-4.1, 46], [-6, 32], [-2, 18], [8, 4], [14, -8]], [[-6, 32], [-28, 20], [-46, 14], [-52, 5]], [[-2, 18], [22, 16], [46, 14], [62, 6]]],
-};
-/** Tiles to the middle of the nearest of those, or 99 a few tiles from any. */
-let climbing: Far | null = null;
-function climbWays(): Far {
-  const CELL = 8, NEAR = 3, cells = new Map<number, (readonly [ax: number, az: number, dx: number, dz: number])[]>(), key = (i: number, j: number) => (i + 500) * 4096 + j + 500;
-  for (const [id, ways] of Object.entries(CLIMB_WAYS) as [ClimbId, (typeof CLIMB_WAYS)[ClimbId]][]) for (const way of ways) {
-    const curve = new CatmullRomCurve3(way.map(([u, v]) => { const { x, z } = fromMountain(CLIMB_AREAS[id].u + u, CLIMB_AREAS[id].v + v); return new Vector3(x, 0, z); })), line = curve.getSpacedPoints(Math.ceil(curve.getLength() / 2));
-    line.slice(1).forEach((b, n) => {
-      const a = line[n]!, piece = [a.x, a.z, b.x - a.x, b.z - a.z] as const;
-      for (let i = floor((min(a.x, b.x) - NEAR) / CELL); i <= (Math.max(a.x, b.x) + NEAR) / CELL; i++) for (let j = floor((min(a.z, b.z) - NEAR) / CELL); j <= (Math.max(a.z, b.z) + NEAR) / CELL; j++) { const k = key(i, j), all = cells.get(k); if (all) all.push(piece); else cells.set(k, [piece]); }
-    });
-  }
-  return (x, z) => { let far = 99; for (const [ax, az, dx, dz] of cells.get(key(floor(x / CELL), floor(z / CELL))) ?? []) { const t = min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); far = min(far, hypot(ax + dx * t - x, az + dz * t - z)); } return far; };
-}
 const drawn = new WeakMap<WorldMap, Far>();
 /** The drawing says where its paths are, because they bend onto the bridges there and one appears later (view/forest/). */
 export const pathsAre = (map: WorldMap, far: Far) => { drawn.set(map, far); };
@@ -43,7 +17,7 @@ export const pathsAre = (map: WorldMap, far: Far) => { drawn.set(map, far); };
 export function pathsOf(map: WorldMap): Far {
   const ground = drawn.get(map) ?? map.wild?.path ?? (() => 99);
   if (map.mountain !== 'climb') return ground;
-  const up = climbing ??= climbWays(); return (x, z) => min(ground(x, z), up(x, z));
+  return (x, z) => min(ground(x, z), climbPath(x, z));
 }
 
 /** In tiles, radians and seconds. */
