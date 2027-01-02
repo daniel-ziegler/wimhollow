@@ -29,6 +29,7 @@ import { releaseOf } from '../../release';
 import './abilities.css';
 import { CLICKS, rightCosts } from '../../../rules/clicks';
 import { TANK } from '../../../rules/tank-trial';
+import { NEW } from '../../../rules/new-board';
 import { dashesWith, RELEASES, rushWith, SPIRIT } from '../../../rules/spirit';
 import { aimed, clickless, inPuzzle, keyAim, type StartScreen } from './screen';
 import { hands } from '../../hands';
@@ -181,7 +182,7 @@ export const abilities: StartScreen = app => {
     const kind = energy()!, { surge, drums } = releaseOf(game);
     shift = 0;
     // On trial, a pendant that only plays into the patches.
-    if (TANK.pendants) { sent = now; app.ask('abilities', { press: 'pendant', dir: Math.round((fight.looks.get(game.you) ?? game.position.facing) * 1000) / 1000 }); app.foretell('release', { by: game.you, kind, ms: 900, brief: true }); return; }
+    if (TANK.pendants || NEW.on) { sent = now; app.ask('abilities', { press: 'pendant', dir: Math.round((fight.looks.get(game.you) ?? game.position.facing) * 1000) / 1000 }); app.foretell('release', { by: game.you, kind, ms: 900, brief: true }); return; }
     // One Surge at a time. Whoever presses again sees and hears that it is there, and what takes it.
     if (kind === 'blue' && surge && !drums) { sent = now; app.foretell('release', { by: game.you, kind, ms: RELEASES.blue.lasts, again: true }); app.say('Your Surge is ready. Your next strike uses it.'); return; }
     // The server says why this comes to nothing.

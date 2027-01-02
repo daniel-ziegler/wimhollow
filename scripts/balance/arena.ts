@@ -51,6 +51,7 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, mixed, tou
       if (message.t !== 'news') return;
       if (message.feature === 'abilities') { const { slot, ready: left } = message.news as { slot?: string; ready?: number }; const id = to?.id ?? bots[0]?.p.id; if (slot && id !== undefined) (ready.get(id) ?? ready.set(id, {}).get(id)!)[slot] = now + (left ?? 0); }
       else if (message.feature === 'between') { const n = message.news as { chain?: { item: string }; moment?: { item: string } }, item = n.chain?.item ?? n.moment?.item; if (item) acts[item] = (acts[item] ?? 0) + 1; }
+      else if (message.feature === 'newBoard') for (const at of (message.news as { went: number[] }).went) acts[`went ${at}`] = (acts[`went ${at}`] ?? 0) + 1;
       else if (message.feature === 'stacks') { const { t } = message.news as { t: string }; if (t !== 'on') acts[t] = (acts[t] ?? 0) + 1; }
     },
   } as never, true, true);

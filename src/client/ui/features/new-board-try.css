@@ -1,0 +1,29 @@
+/* The patchwork with few rules (new-board-try.ts): beside the fight, and over it on a phone. */
+#new-board { position: fixed; right: .8rem; top: calc(var(--newer, 0rem) + 3.9rem); bottom: .8rem; z-index: 11; box-sizing: border-box; width: min(25rem, 42vw); padding: .6rem; display: flex; flex-direction: column; gap: .45rem; border: 2px solid #2b2140; border-radius: 1.1rem; background: #e9dcc2; color: #1d1830; color-scheme: light; pointer-events: auto; user-select: none; -webkit-user-select: none; }
+#new-board[hidden] { display: none; }
+#new-board .picks { display: flex; flex-wrap: wrap; gap: .35rem .6rem; }
+#new-board .picks div { display: flex; gap: .25rem; }
+#new-board button, #new-board-open { min-height: 2.2rem; padding: 0 .7rem; border: 2px solid #5d4349; border-radius: 1.1rem; background: #f4ead2; color: #1d1830; font: 600 .9rem/1 Fredoka, sans-serif; cursor: pointer; }
+#new-board button[aria-pressed='true'] { background: #fffdf5; box-shadow: inset 0 0 0 2px #2f7f83; }
+#new-board button:hover, #new-board-open:hover { filter: brightness(1.07); }
+#new-board-open { pointer-events: auto; position: fixed; right: .8rem; top: calc(var(--newer, 0rem) + 1.2rem); z-index: 12; min-width: 7rem; }
+#new-board .says { box-sizing: border-box; min-height: 4em; margin: 0; display: grid; place-items: center; text-align: center; font: 700 .95rem/1.33 Nunito, sans-serif; }
+#new-board .room { flex: 1; min-height: 0; }
+#new-board svg { display: block; width: 100%; height: 100%; touch-action: none; overflow: visible; cursor: default; }
+#new-board .piece { cursor: grab; }
+#new-board.drags, #new-board.drags .piece { cursor: grabbing; }
+#new-board .halo, #new-board .hangs, #new-board .area { pointer-events: none; }
+#new-board .hangs { filter: drop-shadow(0 6px 4px rgb(29 24 48 / .4)); }
+#new-board .area rect { fill: #7d66c8; opacity: .13; }
+#new-board .area path { fill: none; stroke: #6a53b8; stroke-width: 3.5; stroke-dasharray: 9 7; stroke-linecap: round; opacity: .55; }
+#new-board .area.on rect { opacity: .28; } #new-board .area.on path { opacity: 1; }
+#new-board .new .stitch { animation: new-board-sews .24s ease-out; }
+#new-board .shakes { animation: new-board-no-room .3s; }
+@keyframes new-board-sews { from { transform: scaleY(.1); opacity: 0; } 70% { transform: scaleY(1.15); } }
+@keyframes new-board-no-room { 25% { transform: translateX(-4px); } 60% { transform: translateX(4px); } }
+/* On a phone it lies over the fight. */
+@media (max-aspect-ratio: 1/1) {
+  #new-board { left: .3rem; right: .3rem; top: calc(var(--newer, 0rem) + 3.4rem); bottom: max(.3rem, env(safe-area-inset-bottom)); width: auto; padding: .5rem .4rem; }
+  #new-board .picks { justify-content: center; } #new-board-open { right: .5rem; top: calc(var(--newer, 0rem) + .8rem); }
+}
+@media (max-height: 500px) { #new-board { top: .4rem; bottom: .4rem; right: 8.6rem; width: 50vw; display: grid; grid-template: auto 1fr / 1fr 1.1fr; } #new-board .room { grid-row: 1 / 3; grid-column: 2; } #new-board-open { top: .5rem; } }

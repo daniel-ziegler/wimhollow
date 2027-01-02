@@ -24,8 +24,24 @@ export const SIDED = {
   fire_patch: { name: 'Lesser Fire Patch', cells: one, sides: ALL, says: { open: 'sets fire to' } },
   lucky_penny: { name: 'Lucky Penny', cells: one, sides: ALL, says: { open: 'brings luck to' } },
 } as const satisfies { readonly [I in ItemId]?: SidedInfo };
-export type SidedId = keyof typeof SIDED;
-export const infoOf = (id: SidedId): SidedInfo => SIDED[id];
+/** More of them for the board that people fight with (new-board.ts). The page with the open sides doesn't have these. */
+export const MORE = {
+  cloud_staff: { name: 'Silver Wand', cells: tall, sides: ALL, gear: true, says: {} },
+  silver_shield: { name: 'Silver Shield', cells: [[0, 0], [1, 0], [0, 1], [1, 1]], sides: ALL, gear: true, says: {} },
+  healing_patch: { name: 'Healing Light', cells: one, sides: ALL, says: {} },
+  turtle: { name: 'Turtle', cells: one, sides: ALL, says: {} },
+  black_cat: { name: 'Black Cat', cells: one, sides: ALL, says: {} },
+  queen_bee: { name: 'Queen Bee', cells: one, sides: ALL, says: {} },
+  mosquito: { name: 'Mosquito', cells: one, sides: ALL, says: {} },
+  candle: { name: 'Candle', cells: one, sides: ALL, says: {} },
+  crow_feather: { name: 'Crow Feather', cells: one, sides: ALL, says: {} },
+  shadow_patch: { name: 'Lesser Shadow Patch', cells: one, sides: ALL, says: {} },
+  radiance_patch: { name: 'Lesser Radiance Patch', cells: one, sides: ALL, says: {} },
+} as const satisfies { readonly [I in ItemId]?: SidedInfo };
+export type SidedId = keyof typeof SIDED | keyof typeof MORE;
+const ALL_OF: Readonly<Record<SidedId, SidedInfo>> = { ...SIDED, ...MORE };
+export const isSidedId = (id: ItemId): id is SidedId => Object.hasOwn(ALL_OF, id);
+export const infoOf = (id: SidedId): SidedInfo => ALL_OF[id];
 /** Whether any of its sides is folded. */
 export const isSided = (id: SidedId) => infoOf(id).sides.includes('closed');
 

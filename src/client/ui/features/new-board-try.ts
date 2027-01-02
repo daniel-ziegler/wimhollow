@@ -1,0 +1,153 @@
+// The page for the patchwork with few rules (/?test=rest&item=new-board, rules/new-board.ts): the board beside the fight, or over it on a phone, with all patches to drag and turn. Every change counts at once, also in the middle of a fight, and patches light up on the board as they go off.
+// How patches show which sides are open is the same as on the page for that (ui/open-sides-art.ts). The cloth is rough on purpose: its final look is still being drawn.
+import { boardWith, type Row } from '../../../rules/features/build';
+import type { NewBoardNews } from '../../../rules/features/new-board';
+import { layoutFor, lyingOf, NEW, NEW_POCKETS, patchOf, placedOf, readBoard, SUPPLY, type Arm, type Role } from '../../../rules/new-board';
+import { infoOf, sideOf, squaresOf, touches, turnedOnce, type Lying } from '../../../rules/open-sides';
+import { FIELD, pack, WAYS, type Cell } from '../../../rules/patchwork';
+import { hands } from '../../hands';
+import { wordsFor } from '../new-board-words';
+import { pieceArt, Q, seam } from '../open-sides-art';
+import { halo, linen } from './patchwork-cloth';
+import type { StartScreen } from './screen';
+import './new-board-try.css';
+
+/** above: how far above a finger a patch hangs, in squares. OFF: squares of the table have whole numbers too, far from those of the board. */
+const ABOVE = 0.95, DRAGS = { mouse: 4, touch: 8 }, OFF = 100, TABLE = { x: 0, y: FIELD + 0.3, w: FIELD, h: 2 };
+const ARMS = [['Sword', 'moonsliver'], ['Staff', 'cloud_staff'], ['Shield', 'silver_shield']] as const, ROLES = [['Damage', 'damage'], ['Tank', 'tank'], ['Support', 'support']] as const;
+/** Names as in the address, see crowdOf in rules/features/feel-try.ts. */
+const FOES = [['One', 'cub.elite'], ['Group', 'imp.veteran*6']] as const;
+interface Hand { readonly from: number; piece: Lying; readonly square: number; readonly pointer: number; readonly touch: boolean; x: number; y: number; readonly x0: number; readonly y0: number; readonly slip: readonly [number, number]; moved: boolean }
+
+const onBoard = ([x, y]: Cell) => x >= 0 && y >= 0 && x < FIELD && y < FIELD, onTable = ([x, y]: Cell) => x >= OFF && y >= 0 && x < OFF + TABLE.w && y < TABLE.h, isOff = (p: Lying) => p.x >= OFF / 2;
+const drawnAt = ([x, y]: Cell): Cell => (x >= OFF / 2 ? [x - OFF + TABLE.x, y + TABLE.y] : [x, y]), squareAt = (x: number, y: number): Cell => (y >= TABLE.y - 0.1 ? [Math.floor(x - TABLE.x) + OFF, Math.floor(y - TABLE.y)] : [Math.floor(x), Math.floor(y)]);
+const fits = (p: Lying, others: readonly Lying[]) => { const mine = squaresOf(p), taken = new Set(others.flatMap(squaresOf).map(String)); return (mine.every(onBoard) || !infoOf(p.id).gear && mine.every(onTable)) && !mine.some(c => taken.has(String(c))); };
+const onto = (p: Lying, others: readonly Lying[]): Lying | null => { for (let y = 0; y < TABLE.h; y++) for (let x = 0; x < TABLE.w; x++) { const there = { ...p, x: OFF + x, y }; if (fits(there, others)) return there; } return null; };
+/** A layout, and every other patch on the table. */
+function laid(role: Role, arm: Arm): Lying[] {
+  const all = layoutFor(role, arm).flatMap(([item, x, y, turn]) => lyingOf({ item, x, y, turn }) ?? []), left = [...SUPPLY] as string[];
+  for (const { id } of all) { const at = left.indexOf(id); if (at >= 0) left.splice(at, 1); }
+  for (const id of left) { const there = onto({ id: id as Lying['id'], x: 0, y: 0, turn: 0 }, all); if (there) all.push(there); }
+  return all;
+}
+
+export const newBoardTry: StartScreen = app => {
+  if (!NEW.on) return {};
+  const hud = document.getElementById('hud')!, box = document.createElement('section'), knob = document.createElement('button');
+  let arm: Arm = 'moonsliver', role: Role | null = 'damage', foes = 0, friend = false, met = false, open = !hands.touch, pieces = laid('damage', arm), hand: Hand | null = null, chosen: number | null = null, shakes: number | null = null, before = new Set<string>(), sent = '';
+  knob.id = 'new-board-open'; knob.type = 'button';
+  box.id = 'new-board'; box.setAttribute('aria-label', 'Patchwork');
+  box.innerHTML = '<div class="picks"></div><p class="says" role="status"></p><div class="room"><svg preserveAspectRatio="xMidYMin meet"></svg></div>';
+  const svg = box.querySelector('svg')!, says = box.querySelector<HTMLElement>('.says')!, picks = box.querySelector<HTMLElement>('.picks')!, m = 0.14;
+  svg.setAttribute('viewBox', `${-m * Q} ${-m * Q} ${(FIELD + 2 * m) * Q} ${(TABLE.y + TABLE.h + 2 * m) * Q}`);
+
+  const rows = (): Row[] => pieces.filter(p => !isOff(p)).map(placedOf).map(({ item, x, y, turn }) => [item, x, y, turn]);
+  /** Tells the rules, which count it from now on. */
+  const send = () => { const board = pack(boardWith(rows(), NEW_POCKETS)), text = JSON.stringify(board); if (text !== sent) { sent = text; app.ask('patchwork', { board }); } };
+  const meet = () => app.ask('testing', { meet: FOES[foes]![1] });
+  function choose() {
+    const group = (name: string, all: readonly (readonly [string, boolean, string])[]) => `<div role="group" aria-label="${name}">${all.map(([text, on, does]) => `<button type="button" aria-pressed="${on}" data-do="${does}">${text}</button>`).join('')}</div>`;
+    picks.innerHTML = group('Weapon', ARMS.map(([text, a]) => [text, a === arm, `arm:${a}`])) + group('Layout', ROLES.map(([text, r]) => [text, r === role, `role:${r}`])) + group('Enemies', FOES.map(([text], i) => [text, i === foes, `foes:${i}`])) + group('Friend', [['Friend', friend, 'friend:x']]);
+    knob.textContent = open ? 'Close' : 'Patchwork'; knob.setAttribute('aria-expanded', String(open)); box.hidden = !open; document.body.classList.toggle('new-board-open', open);
+  }
+
+  /** All pieces with this one there. What lies in its way swaps places with it, or goes to the table. null: no room. */
+  function put(p: Lying, from: number): Lying[] | null {
+    if (!fits(p, [])) return null;
+    const all = [...pieces]; all[from] = p;
+    const mine = new Set(squaresOf(p).map(String)), rest = all.map((o, i) => ({ o, i })).filter(({ i }) => i !== from), inWay = rest.filter(({ o }) => squaresOf(o).some(c => mine.has(String(c)))), still = rest.filter(r => !inWay.includes(r)).map(r => r.o);
+    for (const { o, i } of inWay) {
+      const was = pieces[from]!, there = [{ ...o, x: was.x, y: was.y }, ...(infoOf(o.id).gear ? [] : [onto(o, [...still, p])])].find(t => t && fits(t, [...still, p]));
+      if (!there) return null;
+      all[i] = there; still.push(there);
+    }
+    return all;
+  }
+  /** What the board comes to with everything there. Whatever lies on the table is loose, so it gets a place of its own far away. */
+  const read = (all: readonly Lying[]) => readBoard(all.map((p, i) => (isOff(p) ? { ...p, x: 1000 * (i + 1), y: 0 } : p)));
+  const moved = (p: Lying): Lying => { const [x, y] = drawnAt([p.x, p.y]); return { ...p, x, y }; };
+  function target({ piece, square, from, x, y, slip }: Hand): Lying[] | null { const [cx, cy] = squareAt(x - slip[0], y - slip[1]), [sx, sy] = squaresOf({ ...piece, x: 0, y: 0 })[square]!; return put({ ...piece, x: cx - sx, y: cy - sy }, from); }
+  function hangs({ piece, square, x, y, slip }: Hand, dyed: Parameters<typeof pieceArt>[3]): string {
+    const p = { ...piece, x: 0, y: 0 }, { below, above } = pieceArt(p, new Set(), false, dyed), [sx, sy] = squaresOf(p)[square]!;
+    return `<g class="hangs" transform="translate(${(x - slip[0]) * Q} ${(y - slip[1]) * Q}) scale(1.06) translate(${-(sx + 0.5) * Q} ${-(sy + 0.5) * Q})">${below}${above}</g>`;
+  }
+  /** The squares around a patch that count for it, as one patch of light. */
+  function area(all: readonly Lying[]): string {
+    return all.flatMap((p, i) => {
+      const far = patchOf(p.id)?.helps?.area; if (!far || isOff(p)) return [];
+      const inside = ([x, y]: Cell) => squaresOf(p).some(([u, v]) => Math.abs(x - u) + Math.abs(y - v) <= far) && onBoard([x, y]), squares = Array.from({ length: FIELD * FIELD }, (_, n): Cell => [n % FIELD, Math.floor(n / FIELD)]).filter(inside);
+      const edges = squares.flatMap(([x, y]) => WAYS.flatMap(([dx, dy]) => (inside([x + dx, y + dy]) ? [] : [`M${(x + 0.5 + dx / 2 - dy / 2) * Q} ${(y + 0.5 + dy / 2 - dx / 2) * Q}l${dy * Q} ${dx * Q}`]))).join('');
+      return [`<g class="area ${chosen === i ? 'on' : ''}">${squares.map(([x, y]) => `<rect x="${x * Q}" y="${y * Q}" width="${Q}" height="${Q}"/>`).join('')}<path d="${edges}"/></g>`];
+    }).join('');
+  }
+  function draw() {
+    if (!open) return;
+    const over = hand?.moved ? target(hand) : null, all = over ?? pieces, now = read(all), seams = touches(all).filter(t => t.sewn && !isOff(all[t.from]!)), key = (t: (typeof seams)[number]) => `${t.from} ${t.to} ${t.x} ${t.y} ${t.way}`;
+    const sewnAt = (i: number) => new Set(seams.flatMap(t => { const [dx, dy] = WAYS[t.way]!; return t.from === i ? [`${t.x} ${t.y} ${t.way}`] : t.to === i ? [`${t.x + dx} ${t.y + dy} ${(t.way + 2) % 4}`] : []; }));
+    const arts = all.map((p, i) => ({ p, i })).filter(({ i }) => !hand?.moved || over || i !== hand.from).map(({ p, i }) => ({ p, i, ...pieceArt(moved(p), sewnAt(i), false, patchOf(p.id)?.gives ? [] : now.elements[i]) })), one = ({ i }: (typeof arts)[number], drawn: string) => `<g class="piece ${shakes === i ? 'shakes' : ''}" data-at="${i}">${drawn}</g>`;
+    const tray = `<rect x="${TABLE.x * Q}" y="${TABLE.y * Q}" width="${TABLE.w * Q}" height="${TABLE.h * Q}" rx="16" fill="#cdb894" fill-opacity=".55" stroke="#a78d64" stroke-width="2.4"/>`, reaches = (s: (typeof seams)[number]) => [sideOf(all[s.from]!, s.way), sideOf(all[s.to]!, (s.way + 2) % 4)].some(side => side !== 'open');
+    svg.innerHTML = `${linen(Array.from({ length: FIELD * FIELD }, (_, i) => [i % FIELD, Math.floor(i / FIELD)] as const))}${tray}${area(all)}${arts.map(a => one(a, a.below)).join('')}${seams.map(s => `<g class="${before.has(key(s)) ? '' : 'new'}">${seam(s.x, s.y, s.way, reaches(s))}</g>`).join('')}${chosen !== null && (over || !hand?.moved) ? halo(squaresOf(moved(all[chosen]!))) : ''}${arts.map(a => one(a, a.above)).join('')}${hand?.moved && !over ? hangs(hand, []) : ''}`;
+    before = new Set(seams.map(key)); shakes = null;
+    says.textContent = chosen === null ? `Drag patches, and ${hands.touch ? 'tap' : 'click'} one to turn it and read what it does.` : wordsFor(now, chosen);
+    box.classList.toggle('drags', !!hand?.moved);
+  }
+
+  const at = (e: PointerEvent | MouseEvent) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM()!.inverse()); return [p.x / Q, p.y / Q] as const; };
+  /** The first tap only tells what it does, and the next ones turn it, so that nobody has to change anything to read. */
+  function turn(i: number, square: number) {
+    const rest = pieces.filter((_, j) => j !== i); let p = pieces[i]!;
+    for (let t = 0; t < 3; t++) { p = turnedOnce(p, square); for (const [dx, dy] of [[0, 0], ...WAYS] as const) { const there = { ...p, x: p.x + dx, y: p.y + dy }; if (fits(there, rest)) { pieces = pieces.map((o, j) => (j === i ? there : o)); role = null; choose(); draw(); send(); return; } } }
+    shakes = i; draw();
+  }
+  const turnHeld = () => { if (!hand?.moved) return false; hand.piece = { ...hand.piece, turn: (hand.piece.turn + 1) % 4 }; draw(); return true; };
+  let was: number | null = null;
+  svg.addEventListener('pointerdown', e => {
+    // A second finger, or the right button, turns what is in hand.
+    if (hand) { if (e.pointerId !== hand.pointer) turnHeld(); return; }
+    const [x, y] = at(e), cell = squareAt(x, y), from = pieces.findIndex(p => squaresOf(p).some(c => c[0] === cell[0] && c[1] === cell[1]));
+    if (from < 0) { if (chosen !== null) { chosen = null; draw(); } return; }
+    const piece = pieces[from]!, square = squaresOf(piece).findIndex(c => c[0] === cell[0] && c[1] === cell[1]);
+    was = chosen; chosen = from;
+    if (e.button === 2) { turn(from, square); return; }
+    if (e.button) return;
+    const touch = e.pointerType !== 'mouse', [mx, my] = drawnAt(cell);
+    hand = { from, piece, square, pointer: e.pointerId, touch, x, y, x0: e.clientX, y0: e.clientY, slip: touch ? [0, ABOVE] : [x - mx - 0.5, y - my - 0.5], moved: false };
+    svg.setPointerCapture(e.pointerId); draw();
+  });
+  svg.addEventListener('pointermove', e => {
+    if (!hand || e.pointerId !== hand.pointer || !hand.moved && Math.hypot(e.clientX - hand.x0, e.clientY - hand.y0) < DRAGS[hand.touch ? 'touch' : 'mouse']) return;
+    if (e.button === 2 && e.buttons & 2) { turnHeld(); return; }
+    hand.moved = true; [hand.x, hand.y] = at(e); draw();
+  });
+  const lets = (e: PointerEvent) => {
+    if (!hand || e.pointerId !== hand.pointer) return;
+    const h = hand, over = h.moved && e.type !== 'pointercancel' ? target(h) : null; hand = null;
+    if (over) { pieces = over; role = null; choose(); draw(); send(); } else if (h.moved) { shakes = h.from; draw(); } else if (e.type === 'pointerup' && was === h.from) turn(h.from, h.square); else draw();
+  };
+  svg.addEventListener('pointerup', lets); svg.addEventListener('pointercancel', lets);
+  svg.addEventListener('contextmenu', e => e.preventDefault());
+  svg.addEventListener('wheel', e => { if (turnHeld()) e.preventDefault(); }, { passive: false });
+  const shows = (is: boolean) => { open = is; hand = null; choose(); draw(); };
+  window.addEventListener('keydown', e => {
+    if (e.repeat || e.ctrlKey || e.metaKey || (e.target as Element).closest?.('input, textarea')) return;
+    if (e.code === 'KeyP' || e.code === 'Escape' && open && hands.touch) { shows(!open); e.preventDefault(); e.stopPropagation(); } else if (e.code === 'KeyR' && turnHeld()) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  knob.addEventListener('click', () => { shows(!open); knob.blur(); });
+  picks.addEventListener('click', e => {
+    const [does, what] = (e.target as Element).closest<HTMLElement>('[data-do]')?.dataset.do?.split(':') ?? []; if (!does || !what) return;
+    if (does === 'foes') foes = Number(what); else if (does === 'friend') { friend = !friend; app.ask('testing', { friends: friend ? 1 : 0, fights: true }); }
+    // Another weapon brings the same kind of layout for it, or the one for damage if this board is their own.
+    else { if (does === 'arm') arm = what as Arm; role = does === 'role' ? what as Role : role ?? 'damage'; pieces = laid(role, arm); chosen = null; send(); }
+    meet(); choose(); draw(); (document.activeElement as HTMLElement | null)?.blur();
+  });
+  hud.append(box, knob); choose(); draw();
+  return {
+    frame() { if (!met) { met = true; send(); } },
+    news(news) {
+      if (!open) return;
+      // The rules number what is on the board, in the order in which it was sent.
+      const on = pieces.flatMap((p, i) => (isOff(p) ? [] : [i]));
+      for (const n of (news as NewBoardNews).went) for (const g of svg.querySelectorAll(`[data-at="${on[n]}"]`)) g.animate([{ filter: 'brightness(1.5) drop-shadow(0 0 7px #ffd23f)' }, { filter: 'none' }], { duration: 420, easing: 'ease-out' });
+    },
+  };
+};
