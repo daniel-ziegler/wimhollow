@@ -8,7 +8,7 @@ import { backAt, missedNote, type Boss, type BossKind } from './boss';
 import { Knightshift } from './knightshift';
 import { type Spot } from './marks';
 import { LAST, LastSeamantis } from './last';
-import { Seamantis } from './seamantis';
+import { calledBack, Seamantis } from './seamantis';
 import { Pandragon } from './pandragon';
 import type { Player } from '../../world';
 import { isOnOwn } from '../guide-steps';
@@ -65,6 +65,7 @@ function settle(adventure: Adventure, kind: BossKind) {
 }
 /** For trying it: it is back home at once, also in the middle of a fight. */
 export function hurryBoss(adventure: Adventure, kind: BossKind) {
+  if (kind === 'seamantis') calledBack.add(adventure);
   if (adventure.recall(backAt(kind))) adventure.remember(backAt(kind), 0);
   all(adventure).get(kind)?.leave();
 }

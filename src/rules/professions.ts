@@ -61,6 +61,8 @@ export const pickedShare = (has: Has, same: boolean) => 1 + sumIf(has, { more_of
 export const STACKS = { each: 1 / 15 } as const;
 const stacksAt = (level: number) => 1 + (level - 1) * STACKS.each;
 export const stacksFrom = (learned: number, has: Has) => stacksAt(gatherer(learned)) * (1 + sumIf(has, { big_bundles: KNACK.bundles.stacks, bigger_bundles: KNACK.bundles.stacks }));
+/** How many times as fast their Spirit Mount goes. Boots and everything else change nothing there. */
+export const mountFrom = (has: Has) => 1 + sumIf(has, { light_feet: KNACK.hooves });
 /** How many times as fast they walk outside fights, with what boots do on top. The server and the browser both walk with this, so the server says when it changes. */
 export const paceFrom = (learned: number, has: Has) => 1 + sumOf('pace', gatherer(learned)) + sumIf(has, { light_feet: KNACK.feet });
 /** How many times as wide the gold part of their next blow is. */
@@ -105,7 +107,7 @@ export const waterFrom = (learned: number) => farmer(learned).water;
  * farm: how far one watering goes, in tiles, how much more a harvest gives with each of three, how much likelier the garden's finds are, how much faster everything grows, every which plant brings a Starlit Fruit, how much of a harvest a ghost brings, how long it leaves ripe plants for people first, in milliseconds, and how far its chest can be, how many plants grow huge and how much those give, how many bring a find from the wild, how many are ripe again at once, and how many of the garden's finds are two. */
 export const KNACK = {
   chain: { luck: 0.05, most: 20, waits: 120_000 }, net: 5, eye: 2, wave: { every: 5, reach: 6, hits: 2 },
-  feet: 0.2, double: 0.5, better: 0.05, same: 0.4, bundles: { stacks: 0.5, more: 0.2 }, arms: 0.4,
+  feet: 0.2, hooves: 0.1, double: 0.5, better: 0.05, same: 0.4, bundles: { stacks: 0.5, more: 0.2 }, arms: 0.4,
   cook: { another: 0.2, slow: 0.15, saves: 0.5, strong: 0.25, every: 300_000, reach: 2.5, exquisite: 0.5 },
   farm: { pours: 6, full: 0.2, alike: 0.4, fuller: 0.5, lucky: 0.4, soil: 0.25, star: 25, ghost: 0.6, waits: 60_000, reach: 8, giant: 1 / 5, huge: 3, digs: 1 / 12, again: 1 / 5, twins: 0.5 },
 } as const;
@@ -120,7 +122,7 @@ interface Knack { craft: Craft; at: Big; name: string; text: string; /** Its pic
 export const KNACKS = {
   // Three ways to gather, for people to mix: a rhythm of perfect blows, exploring, and hauling.
   hot_streak: { craft: 'gathering', at: 4, name: 'Hot streak', text: `Each perfect blow in a row: +${pc(KNACK.chain.luck)} chance of rare finds (up to ${pc(KNACK.chain.luck * KNACK.chain.most)}). Any other blow halves that`, item: 'golden_leaf' },
-  light_feet: { craft: 'gathering', at: 4, name: 'Light feet', text: `Outside fights: you walk ${pc(KNACK.feet)} faster`, item: 'cloud_wool' },
+  light_feet: { craft: 'gathering', at: 4, name: 'Light feet', text: `Outside fights: you walk ${pc(KNACK.feet)} faster. Your Spirit Mount runs ${pc(KNACK.hooves)} faster`, item: 'cloud_wool' },
   big_bundles: { craft: 'gathering', at: 4, name: 'Big bundles', text: `Everything you gather: +${pc(KNACK.bundles.stacks)} room in each stack`, item: 'deeper_backpack' },
   safety_net: { craft: 'gathering', at: 7, name: 'Safety net', text: `After every ${KNACK.net} perfect blows: your next good one counts as perfect too`, item: 'pick_amber' },
   treasure_map: { craft: 'gathering', at: 7, name: 'Treasure map', text: 'Rocks with ore and the finest trees: show on your map', item: 'amber' },

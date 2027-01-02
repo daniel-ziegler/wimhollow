@@ -12,7 +12,7 @@ import { RIPE } from '../src/rules/crops';
 import { pick } from '../src/rules/features/farming';
 import { fedOf } from '../src/rules/features/fed';
 import { eat as eatNow } from '../src/rules/features/food';
-import { FOODS, type FoodId } from '../src/rules/food';
+import { FOODS, SAVES_AGAIN, type FoodId } from '../src/rules/food';
 import { COMBAT, inCombat } from '../src/rules/features/in-combat';
 import { lightAt, snapsTo, WAVES_OF_LIGHT } from '../src/rules/features/healing';
 import { strike as ghost } from '../src/rules/features/echoes';
@@ -627,7 +627,12 @@ describe('food', () => {
     eatNow(m.adventure, ada, 'stubborn_stew'); m.run(100);
     drainPlayer(m.adventure, ada, 9999);
     expect(isDown(m.adventure, ada)).toBe(false);
-    drainPlayer(m.adventure, ada, 9999);
+    // Nor does a better one right after it, and it stays in the bag.
+    m.adventure.give(ada, { delicious_stubborn_stew: 1 });
+    expect([eatNow(m.adventure, ada, 'delicious_stubborn_stew'), m.adventure.bag(ada).delicious_stubborn_stew]).toEqual([false, 1]);
+    m.run(SAVES_AGAIN); expect(eatNow(m.adventure, ada, 'delicious_stubborn_stew')).toBe(true); m.run(100);
+    drainPlayer(m.adventure, ada, 9999); expect(isDown(m.adventure, ada)).toBe(false);
+    m.run(3000); drainPlayer(m.adventure, ada, 9999);
     expect(isDown(m.adventure, ada)).toBe(true);
   });
 

@@ -18,6 +18,7 @@ import type { Player } from '../world';
 import { arrivalOn } from '../waterfall';
 import { far } from '../numbers';
 import type { Feature } from './feature';
+import { offerRole } from './first-role';
 import { keepPlace, roomOf, roomPlaceOf } from './first-room';
 import { BACK_AFTER_MS, closedWithGear, hides } from './gathering';
 import { open } from './gathering-spots';
@@ -186,7 +187,7 @@ function keepUp(adventure: Adventure, player: Player) {
   const reached = (step: GuideStep) => hasOwnReached(adventure, player, step), isPast = (step: GuideStep) => reached(step) && ownStep(adventure, player) !== step, knows = (recipe: RecipeId) => adventure.hasLearned(player, recipe);
   INTRO_STEPS.forEach((step, i) => { const before = INTRO_STEPS[i - 1]; if (LEARNS[step] && (reached(step) || (before && HAS_DONE[before]?.(adventure, player)))) for (const recipe of LEARNS[step]) adventure.learnFor(player, recipe); });
   if (reached('imps')) layStop(adventure);
-  if (reached('sew') && levelOf(adventure, player) > 1) for (const recipe of FROM_MANTIS.recipes) adventure.learnFor(player, recipe);
+  if (reached('sew') && levelOf(adventure, player) > 1) { const fresh = FROM_MANTIS.recipes.map(recipe => adventure.learnFor(player, recipe)); if (fresh.some(Boolean)) offerRole(adventure, player); }
   // One for the wand and one for the sword, so that nobody needs a fight without a weapon.
   const isArmed = isPast('sword');
   if ((reached('wand') || knows('builders_wand') || knows('thorn_sword')) && !isArmed) handOver(adventure, player, 'tufts', { thistle_tuft: 2 });
