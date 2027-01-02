@@ -52,6 +52,7 @@
     "balance:farm": "node scripts/balance/run.mjs --farm",
     "balance:professions": "node scripts/balance/run.mjs --professions",
     "balance:mantis": "node scripts/balance/run.mjs --mantis",
+    "balance:story": "node scripts/balance/run.mjs --story",
     "balance:solo": "node scripts/balance/run.mjs --solo",
     "balance:wartlock": "node scripts/balance/run.mjs --wartlock",
     "balance:strongholds": "node scripts/balance/run.mjs --strongholds",

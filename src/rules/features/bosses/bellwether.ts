@@ -47,8 +47,9 @@ export const RAM = {
 } as const;
 /** What the Tollstorm has of its own, its new version (see kinds/remade.ts): a thundercloud on burnt branches, with a cracked bell for a face. The rest is as above.
  * `hits` blows while it tolls, and `more` for each further person, silence its bell: it stops, and `shakes` of its stagger bar fills.
- * `solo`: how much more health it has in a world of one's own, where it has the easier fight, so that it still prepares people for the bosses after it. */
-export const STORM = { hp: 1150, solo: 1.3, heavy: 36, light: 20, charge: 45, hits: 4, more: 2, shakes: 0.3 };
+ * `solo`: how much more health it has in a world of one's own, where it has the easier fight. `soloHarm`: its blows there do so much of what is written here.
+ * `keeps`: whoever is beaten there and comes back finds it as hurt as it was, but never closer to the end than this. With 0.15 a healer with a careless layout never got through what was left. So nobody is stuck before the end of the story, whatever they chose (`npm run balance:story`). */
+export const STORM = { hp: 1150, solo: 1.1, soloHarm: 0.5, keeps: 0.05, heavy: 36, light: 20, charge: 45, hits: 4, more: 2, shakes: 0.3 };
 /** The Tollstorm's harder fight, which it has in every world for several people (worlds.ts): the same attacks, but larger (`size`), some of them faster (`tempo`) and closer together (`pace`), its blows `hurts` times as hard, and the large ones that everyone sees coming `deadly` times on top of that, so that hardly anyone but a tank gets up from one,
  * and a storm after every so many attacks (`every`), which it has to rest from. Below half of its health its blows do `last` of that, so that four average players with the gear of their level win about 1 fight in 3 instead of 1 in 10. `next` is what it does next, for the buttons in the lab. Change it with `useFierce`. */
 export const FIERCE = { on: false, next: null as null | 'squall' | 'gather' | 'chase', size: 1.25, tempo: 0.78, pace: 1.25, every: 4, hurts: 1.35, deadly: 1.5, last: 0.72 };
@@ -86,7 +87,7 @@ interface Lamb extends Spot { id: number; facing: number; health: number; act: L
 export class Bellwether extends Boss {
   /** A camp of its level gives 350 once a night, and the bosses after it 400. */
   protected override readonly xp = 300;
-  protected override get eases() { return FIERCE.on && this.crowd > 1; }
+  protected override get eases() { return FIERCE.on; }
   readonly kind = 'bellwether'; readonly name = REMADE.on ? 'The Tollstorm' : 'The Bellwether'; readonly alone: number = REMADE.on ? STORM.hp : RAM.health; readonly radius = RAM.radius; readonly body = RAM.body;
   protected override readonly pace: number = RAM.pace; protected override readonly bar = RAM.stagger;
   /** `stuck`: with its horns in a boulder. */
@@ -151,7 +152,8 @@ export class Bellwether extends Boss {
     };
   }
   protected override firmFor(here: readonly Player[]) { return FIERCE.on && here.length ? round(1 + SEWN.health * here.reduce((all, p) => all + sewnBy(this.adventure, p, SEWN.most), 0) / here.length) : REMADE.on ? STORM.solo : 1; }
-  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, FIERCE.on ? Math.round(damage * FIERCE.hurts * (this.weak ? FIERCE.last : 1) * (1 + SEWN.hurts * sewnBy(this.adventure, p, SEWN.worst))) : damage, from, push); }
+  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, FIERCE.on ? Math.round(damage * FIERCE.hurts * (this.weak ? FIERCE.last : 1) * (1 + SEWN.hurts * sewnBy(this.adventure, p, SEWN.worst))) : REMADE.on ? Math.round(damage * STORM.soloHarm) : damage, from, push); }
+  protected override get keeps() { return REMADE.on && !FIERCE.on ? STORM.keeps : null; }
   protected override get harder() { return FIERCE.on; }
   protected override get hurried() { return FIERCE.next !== null; }
   /** Its armor is off in the pause after its storm too. */
