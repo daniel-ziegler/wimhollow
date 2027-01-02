@@ -100,7 +100,7 @@ export const WEAPONS = {
     { time: 1190, contact: 630, damage: 27, stagger: 28, push: 5, pull: 0.45, reach: 2.3, arc: 2.85, charges: true },
   ], special: { time: 920, contact: 345, damage: 10, stagger: 24, push: 0, pull: 0, reach: 2.6, arc: 1.15, charges: true } },
   /** Its beam is in healing.ts, with the damage of each pulse. The damage here is for the whole beam. */
-  bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.5, moves: [{ time: 1800, contact: 450, damage: 33, stagger: 1, push: 0, pull: 0, charges: true }], special: { time: 460, contact: 40, damage: 10, stagger: 14, push: 6, pull: 0, reach: 3, charges: true } },
+  bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.6, moves: [{ time: 1800, contact: 450, damage: 33, stagger: 1, push: 0, pull: 0, charges: true }], special: { time: 460, contact: 40, damage: 10, stagger: 14, push: 6, pull: 0, reach: 3, charges: true } },
   harvest_sickle: { reach: 1.72, arc: 1.75, most: 8, hearts: 0, from: 4.2, moves: [
     // A slash, two quick ones, and a short breath before two turns, which both hit all around.
     { time: 330, contact: 180, damage: 6, stagger: 5, push: 1.4, pull: 0.12 },
@@ -166,7 +166,7 @@ export const WEAPONS = {
     { time: 1050, contact: 600, damage: 49, stagger: 30, push: 4, pull: 0, charges: true },
   ], special: { time: 800, contact: 360, damage: 18, stagger: 8, push: 0, pull: 0, charges: true } },
   /** See cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
-  cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.6, loose: true, moves: [
+  cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.75, loose: true, moves: [
     { time: 450, contact: 165, damage: 4.5, stagger: 5, push: 0, pull: 0, charges: true },
     { time: 970, contact: 485, damage: 8.5, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
   ], special: { time: 640, contact: 250, damage: 9, stagger: 14, push: 9, pull: 0, reach: 3.2, charges: true } },
