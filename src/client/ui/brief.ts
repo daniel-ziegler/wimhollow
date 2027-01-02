@@ -1,5 +1,6 @@
 // The short version of a tooltip: what you understand at a glance. Holding Control shows everything (tipBody in tip.ts), and letting go the short one again.
 // Nothing here is written for an item either. It picks from the same data as the whole tooltip: which of its numbers and effects come first. docs/guide/texts.md says what each kind of item shows.
+import { likeLine, likeOf } from './like-text';
 import { hands } from '../hands';
 import { WEAPONS, isWeapon } from '../../rules/features/combat';
 import { isEdible } from '../../rules/food';
@@ -69,7 +70,7 @@ function patch(item: ItemId): string {
   // Its name says which element it gives. What a stack of that does is what people want to know.
   if (elementOf(item)) return `${price}${firsts(all, pieceOf(item)!.greater ? 3 : 2)}`;
   const kind = all.filter(e => toneOf(e) !== 'pays'), first = kind[0], good = first && HOWS.includes(first.does.k) ? kind.slice(0, 2) : kind.slice(0, 1), bad = all.find(e => toneOf(e) === 'pays');
-  return `${price}${firsts(good, 2, true)}${bad ? bad.does.k === 'by' ? '<p class="fx pays"><i class="pays"></i><span>Weakens the gear there</span></p>' : firsts([bad], 1, true) : ''}`;
+  return `${price}${firsts(good, 2, true)}${bad ? bad.does.k === 'by' ? '<p class="fx pays"><i class="pays"></i><span>Weakens the gear there</span></p>' : firsts([bad], 1, true) : ''}${likeOf(item) === 'cloth' ? '' : likeLine(item)}`;
 }
 /** Uses that only say where something goes. */
 const PLACES: readonly string[] = ['framed', 'sharpens', 'fills', 'grows', 'atop'];
