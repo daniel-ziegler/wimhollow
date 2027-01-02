@@ -11,6 +11,7 @@ import { inItsArea } from './camp-ground';
 import { fromPath } from './earth';
 import { wholeHollow } from './hollow-whole';
 import { moonsIn } from './moons';
+import { withoutOlderPath } from './older-path';
 
 const MARGIN = 4; // chunks grown past the edge of the world, so you never see it end
 const APRON = 12; // the same past its first edges, where the land itself goes on there
@@ -19,7 +20,7 @@ type Moon = ReturnType<typeof moonsIn>[number];
 export interface LandMaps { /** One point for each tile: how much of the Hollow, of the stone path and of earth is there, and how far inside the land it is. */ readonly place: Uint8Array; /** See `seaDots`. */ readonly sea: Uint8Array | null; readonly moons: readonly Moon[] }
 
 /** The land as it is drawn. */
-export const drawnWild = (wild: Wild): Wild => inItsArea(wholeHollow(ontoBridges(endingAtRims(wild))));
+export const drawnWild = (wild: Wild): Wild => inItsArea(wholeHollow(withoutOlderPath(ontoBridges(endingAtRims(wild)))));
 /** How many chunks are grown before and after the land's first edges, and in all along each side. */
 export const sizeOf = (map: WorldMap, wild: Wild) => { const margin = wild.apron ? APRON : MARGIN; return { margin, along: map.size / CHUNK + margin + MARGIN }; };
 export const dirtAt = ({ earthen, path, shore }: Wild, x: number, z: number, far = shore) => fromPath((earthen ?? path)(x, z), far(x, z)) * 255;
