@@ -36,7 +36,9 @@ export const houses: StartScreen = app => {
     if (lacks) return `<i>${HOUSE}</i><span><b>Not a house yet</b><small>${lacks}</small></span>`;
     if (house && by) {
       const from = HOUSE_FROM[house.level - 1]!, next = HOUSE_FROM[house.level], ids = now.picks.filter(id => COMFORTS[id].at <= house.level);
-      const under = PICKS_AT.some(waitsAt) ? '<small class="pick">Pick a buff!</small>' : !inside || !ids.length ? '' : rest === null ? '<small>Not while you fight</small>' : rest > 0 && rest > passed ? `<small>Buffs ready in ${Math.ceil((rest - passed) / 1000)}</small>` : '<small class="ready">Buffs ready for when you leave</small>';
+      // While something is still to pick, what they have already goes on counting under it. The moment they step out, what they took along shows here too.
+      const rests = !inside ? on && left > 0 ? `<small class="taken">${on.ids.map(id => `<em>${comfortSign(id)}</em>`).join('')}${clock(left)}</small>` : '' : !ids.length ? '' : rest === null ? '<small>Not while you fight</small>' : rest > 0 && rest > passed ? `<small>Buffs ready in ${Math.ceil((rest - passed) / 1000)}</small>` : '<small class="ready">Buffs ready for when you leave</small>';
+      const under = `${PICKS_AT.some(waitsAt) ? '<small class="pick">Pick a buff!</small>' : ''}${rests}`;
       return `<i>${HOUSE}</i><span><b>House level ${house.level}</b><u><s style="width:${next ? Math.round((house.points - from) / (next - from) * 100) : 100}%"></s></u>${under}</span>`;
     }
     return on && left > 0 ? `<i>${HOUSE}</i><span class="along">${on.ids.map(id => `<em>${comfortSign(id)}</em>`).join('')}<b>${clock(left)}</b></span>` : '';
