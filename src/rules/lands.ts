@@ -19,7 +19,7 @@ import { withHollowBeyond } from './hollow-beyond';
 import { FURTHER, withHollowFurther } from './hollow-further';
 import { withWiderHollow } from './hollow-wide';
 import { withGlade } from './mantis-glade';
-import { withCountries } from './countries';
+import { COUNTRIES_FIRST, withCountries } from './countries';
 import { isLone } from './lone-worlds';
 import { meadow } from './meadow';
 import { valley, type WorldMap } from './map';
@@ -232,7 +232,9 @@ export const LANDS = {
   'yard-1': craftYard,
   'rising-1': risingGround,
   /** The same with the camps in homelands, one for each people, see countries.ts. The numbers between are for other changes. */
-  'camped-40': () => withCountries(beforeCountries()),
+  'camped-40': () => withCountries(beforeCountries(), COUNTRIES_FIRST),
+  /** The same, and nobody's home is inside a ruin or behind something large. */
+  'camped-41': () => withCountries(beforeCountries()),
   /** Islands with one enemy camp each, for ?test=camps. */
   'isles-1': islesLand,
 } as const satisfies Record<string, () => WorldMap>;
@@ -240,9 +242,9 @@ export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'camped-40', meadow: 'meadow-1', grove: 'grove-1', yard: 'yard-1', rising: 'rising-1', isles: 'isles-1', camped: 'camped-40' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'camped-41', meadow: 'meadow-1', grove: 'grove-1', yard: 'yard-1', rising: 'rising-1', isles: 'isles-1', camped: 'camped-41' } as const satisfies Record<string, LandName>;
 /** The lands before those that saves may still stand on. The build makes them ahead too, because a move needs the old land and the new one, and making one of them during the move once took longer than the hosting allows. */
-export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2', 'divided-3', 'divided-5', 'divided-6', 'divided-7', 'divided-8', 'divided-9', 'divided-10', 'divided-11', 'divided-12', 'divided-13', 'divided-14', 'camped-2', 'camped-3', 'camped-4', 'camped-5', 'camped-6', 'camped-7', 'camped-8', 'camped-9', 'camped-10', 'camped-11', 'camped-12', 'camped-20', 'camped-21', 'camped-22', 'camped-23', 'camped-32', 'camped-34', 'camped-35'];
+export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2', 'divided-3', 'divided-5', 'divided-6', 'divided-7', 'divided-8', 'divided-9', 'divided-10', 'divided-11', 'divided-12', 'divided-13', 'divided-14', 'camped-2', 'camped-3', 'camped-4', 'camped-5', 'camped-6', 'camped-7', 'camped-8', 'camped-9', 'camped-10', 'camped-11', 'camped-12', 'camped-20', 'camped-21', 'camped-22', 'camped-23', 'camped-32', 'camped-34', 'camped-35', 'camped-40'];
 /** Where worlds stay that began before the newest land, which only new worlds get (`goesOn` in server/move-land.ts). */
 export const STAYED: LandName = 'divided-16';
 export type WorldName = keyof typeof WORLDS;

@@ -7,6 +7,8 @@ import { STEP_MS } from '../src/rules/config';
 import { around, COUNTRIES, insideOf, LOOSE, type Country, type Point } from '../src/rules/countries';
 import { densOf } from '../src/rules/features/combat';
 import { openTrail } from '../src/rules/features/guide';
+import { GRANDS } from '../src/rules/areas-map';
+import { FIRST_PLANNED } from '../src/rules/countries-first';
 import { beforeCountries } from '../src/rules/lands';
 import type { Scenery, WorldMap } from '../src/rules/map';
 import { fromMountain } from '../src/rules/mountain';
@@ -17,13 +19,18 @@ const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z), r1 = (n: num
 /** `path` only knows ways that are close, and says more than 80 for everywhere else. */
 /** Homes are so far apart beside a camp, and at the edge of a homeland. Each stands so far from the way, and so far inside. */
 const APART = { near: 12, edge: 21, up: 11 }, WAY = { from: 6, to: 90 }, INSIDE = 7;
-/** So many homes at most, and so many more for each further camp. Becca wants no more enemies in the Mushroom Hollow than there were. On the mountain as many as its hunting grounds had. */
-const MOST = { valley: 10, hollow: 5, more: 2, up: 7 };
+/** So many homes at most on the mountain, as many as its hunting grounds had. In the valley as many as on the last land, because Becca wants no more enemies in the Mushroom Hollow than there were. */
+const MOST = { up: 7 };
+/** At most this share of a home may be behind something large, within so many tiles of its middle. */
+const HIDDEN = 0.22, SEEN = 3.2;
 /** What a step costs off the way, on it, and through a tree that then goes. */
 const COST = { ground: 1, way: 0.45, tree: 2.6 };
 
 /** Every fir of the mountain's picture. */
 const FIRS = Object.values(JSON.parse(readFileSync('src/client/view/mountain/climb.json', 'utf8')) as Record<string, { trees?: { plants: [number, number][] } }>).flatMap(area => area.trees?.plants ?? []).map(([u, v]) => fromMountain(u, v));
+
+/** How far the picture of each large thing reaches from its foot: left, down, right and up on the screen. */
+const PICTURES = new Map(Object.values(JSON.parse(readFileSync('src/client/view/areas/sheets.json', 'utf8')) as Record<string, { cards: Record<string, number[][]> }>).flatMap(sheet => Object.entries(sheet.cards).map(([key, parts]) => [key, parts[0]!.slice(4, 8) as [number, number, number, number]] as const)));
 
 export function writeCountries() {
   // Trees and bushes go where somebody lives (`withCountries`), so the rules for homes don't see any in a homeland.
@@ -38,14 +45,20 @@ export function writeCountries() {
   const dens = densOf(a)!.finish() as unknown as { isGood(at: Spot, inHollow: boolean): boolean; isGoodUp(at: Spot): boolean; isLonely(at: Spot, onTrail: boolean, made: unknown): boolean; byPost(at: Spot): boolean; made(): unknown };
   const made = dens.made(), { land } = a, wild = map.wild!, hollowAt = (at: Spot) => (wild.hollow?.(at.x, at.z) ?? 0) >= 1;
   const fits = (at: Spot) => dens.isGood(at, hollowAt(at)) && dens.isLonely(at, false, made) && !dens.byPost(at);
+  const grand = whole.scenery.filter(s => s.kind === 'grand');
+  /** A home and all that stands around it needs its room beside ruins, and beside the feet of trunks. */
+  const hasRoom = (at: Spot) => !grand.some(g => { const { key, foot } = GRANDS[g.look!]!; return far(g, at) < (key.includes('-ruin') ? 8.5 : foot > 2 ? foot + 2.8 : 0); });
+  const suits = (at: Spot) => fits(at) && hasRoom(at) && hidden(at) < HIDDEN && isOpen(at);
   const things = [...a.things.values()], off = things.filter(t => ['garden', 'cairns', 'shrine', 'waystone', 'ruin', 'chest', 'mender', 'mushroom_cook'].includes(t.kind)).map(t => ({ x: t.x, z: t.z, r: t.kind === 'garden' ? 9 : t.kind === 'cairns' ? 8 : 3.5 }));
   const loose = LOOSE.map(l => ({ id: l.id, at: around(l.x, l.z, 14).find(fits) }));
   console.log('loose', JSON.stringify(loose));
   const out: Record<string, { homes: Point[]; trails: Point[][] }> = {};
   for (const country of COUNTRIES) {
-    if (country.plan) { console.log(country.id, 'by hand:', country.plan.homes.map(([x, z]) => Number(around(x, z, 5).some(fits))).join('')); continue; }
+    // The homes that people know already stay, as far as they still suit, and a homeland without any change keeps its trails too.
+    const last = FIRST_PLANNED[country.id]!, kept = last.homes.flatMap(([x, z]) => around(x, z, 3).find(suits) ?? []);
+    if (country.up || last.homes.every(([x, z]) => kept.some(k => k.x === x && k.z === z))) { out[country.id] = last; console.log(country.id, 'as before'); continue; }
     const camps = CAMP_SITES.filter(site => country.camps.includes(site.id)), toCamp = (at: Spot) => Math.min(...camps.map(c => far(c, at)));
-    const homes = country.up ? up(country) : valley(country, toCamp);
+    const homes = country.up ? up(country) : valley(country, toCamp, kept);
     out[country.id] = { homes: homes.map(h => [r1(h.x), r1(h.z)]), trails: country.up ? [] : trailsOf(homes, camps.map(entranceOf)) };
     console.log(country.id, homes.length, 'homes', out[country.id]!.trails.length, 'trails', homes.map(h => `${Math.round(h.x)},${Math.round(h.z)}`).join(' '));
   }
@@ -57,6 +70,29 @@ ${Object.entries(out).map(([id, plan]) => `  ${id}: {\n    homes: ${JSON.stringi
 };
 `);
 
+  /** Which share of a home is behind large things, whose pictures are about round. */
+  function hidden(at: Spot): number {
+    const near = grand.flatMap(g => { const picture = PICTURES.get(GRANDS[g.look!]!.key), dx = g.x - at.x, dz = g.z - at.z; return picture && far(g, at) < 24 ? [{ picture, right: 0.743 * dx - 0.669 * dz, down: 0.669 * dx + 0.743 * dz }] : []; });
+    let all = 0, behind = 0;
+    for (let a = -SEEN; a <= SEEN; a += 0.4) for (let b = -SEEN; b <= SEEN; b += 0.4) {
+      if (Math.hypot(a, b) > SEEN) continue;
+      all++;
+      // A tile down the screen is 0.766 of one up it.
+      if (near.some(({ picture: [l, low, r, high], right, down }) => down > b && ((a - right - (l + r) / 2) / ((r - l) / 2)) ** 2 + (((down - b) * 0.766 - (low + high) / 2) / ((high - low) / 2)) ** 2 < 1)) behind++;
+    }
+    return behind / all;
+  }
+  /** Whether people can walk away from a spot, so that nobody lives inside the walls of a ruin. */
+  function isOpen(at: Spot): boolean {
+    const seen = new Set(['0,0']), open: [number, number][] = [[0, 0]];
+    for (const [i, k] of open) for (const [p, q] of [[i + 1, k], [i - 1, k], [i, k + 1], [i, k - 1]] as const) {
+      const spot = { x: at.x + p / 2, z: at.z + q / 2 }, key = `${p},${q}`;
+      if (seen.has(key) || !land.isFree(spot.x, spot.z, 0.4)) continue;
+      if (far(spot, at) > 12) return true;
+      seen.add(key); open.push([p, q]);
+    }
+    return false;
+  }
   /** How many firs of the mountain's picture hide a spot: those just below it on the screen. */
   function behind(at: Spot): number {
     return FIRS.filter(f => { const dx = f.x - at.x, dz = f.z - at.z, right = 0.743 * dx - 0.669 * dz, down = 0.669 * dx + 0.743 * dz; return Math.abs(right) < 2.4 && down > -0.5 && down < 7.5; }).length;
@@ -66,11 +102,11 @@ ${Object.entries(out).map(([id, plan]) => `  ${id}: {\n    homes: ${JSON.stringi
     for (const at of all.sort((p, q) => far(p, { x, z }) + behind(p) * 14 - far(q, { x, z }) - behind(q) * 14)) if (here.length < MOST.up && here.every(o => far(o, at) >= APART.up)) here.push(at);
     return here;
   }
-  function valley(country: Country, toCamp: (at: Spot) => number): Spot[] {
-    const all: { at: Spot; worth: number }[] = [], here: Spot[] = [], most = (hollowAt({ x: country.ground[0]![0], z: country.ground[0]![1] }) ? MOST.hollow : MOST.valley) + MOST.more * (country.camps.length - 1);
+  function valley(country: Country, toCamp: (at: Spot) => number, kept: readonly Spot[]): Spot[] {
+    const all: { at: Spot; worth: number }[] = [], here: Spot[] = [...kept], most = FIRST_PLANNED[country.id]!.homes.length;
     for (const [x, z, r] of country.ground) for (let b = -r; b <= r; b += 2) for (let c = -r; c <= r; c += 2) {
       const at = { x: x + c + a.random(), z: z + b + a.random() }, way = Math.min(wild.path(at.x, at.z), (wild.earthen ?? wild.path)(at.x, at.z));
-      if (insideOf(country, at.x, at.z) < INSIDE || way < WAY.from || way > WAY.to || !fits(at)) continue;
+      if (insideOf(country, at.x, at.z) < INSIDE || way < WAY.from || way > WAY.to || !suits(at)) continue;
       // Close to the way, so that people see them, and close to a camp.
       all.push({ at, worth: toCamp(at) + Math.min(30, way) * 0.9 + a.random() * 14 });
     }
