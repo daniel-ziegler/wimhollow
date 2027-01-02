@@ -249,6 +249,13 @@ function oldPuzzle(game: Game): Goal[] {
   if (!old || old.given || state()!.waits) return [];
   return [{ text: old.cave ? 'Look inside the cave near the shelled beast' : 'Solve the old puzzle near the shelled beast', done: false, id: old.cave ? 'old-cave' : 'old-puzzle', story: true, reached: old.cave ? () => isGiven(state()) : () => state()?.solved === true, about: 'now.old', places: old.places }];
 }
+/** Caves of solved puzzles whose crystal nobody has opened yet, unless another goal leads there already. A cave takes a while to come up, so somebody in a playtest had walked on by then and thought that the puzzle had given nothing. */
+function leftCaves(game: Game, others: readonly Goal[]): Goal[] {
+  const waits = [...oldStates(game)].flatMap(([id, state]) => { const old = state.solved === true && !isGiven(state) ? atOld(game, id) : null; return old?.cave ? old.places() : []; });
+  if (!waits.length) return [];
+  const led = others.filter(goal => !goal.done).flatMap(goal => goal.places()), left = waits.filter(({ x, z }) => !led.some(p => p.x === x && p.z === z));
+  return left.length ? [{ text: left.length > 1 ? 'Get your rewards from the caves under the puzzles you solved' : 'Get your reward from the cave under the puzzle you solved', ...(left.length > 1 && { count: `${left.length} caves` }), done: false, id: 'left-cave', aside: true, places: () => left }] : [];
+}
 /** The canoe that this cave gave you, until you have ridden down the river in one. */
 function riverGoal(game: Game, told: GoalsNews): Goal[] {
   const at = told.river && landing(game);
@@ -755,9 +762,10 @@ let holds = false, held: { game: Game; told: GoalsNews; chosen: string; goals: G
 /** Makes a picture in which the goals are worked out only once: the list, both maps, Wim and the fireflies all ask for them, several times in every picture. */
 export function withOneListOfGoals(picture: () => void) { holds = true; try { picture(); } finally { holds = false; held = null; } }
 export function goalsOf(game: Game, told: GoalsNews): Goal[] {
-  if (!holds) return workOut(game, told);
+  const all = () => { const goals = workOut(game, told); return [...leftCaves(game, goals), ...goals]; };
+  if (!holds) return all();
   const chosen = chosenGoals().join();
-  if (held?.game !== game || held.told !== told || held.chosen !== chosen) held = { game, told, chosen, goals: workOut(game, told) };
+  if (held?.game !== game || held.told !== told || held.chosen !== chosen) held = { game, told, chosen, goals: all() };
   return [...held.goals];
 }
 function usualGoals(game: Game, told: GoalsNews): Goal[] {
