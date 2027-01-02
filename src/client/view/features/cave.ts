@@ -5,6 +5,7 @@ import { join } from '../shapes';
 import { CAVE, caveIn, FRONT, hasCave, INSIDE, isInside, TIMES, type Old } from '../../../rules/cave';
 import type { ThingState } from '../../../rules/things';
 import { oldOn, oldStates } from '../../old-puzzles';
+import { inParts, type InParts } from '../ahead';
 import { bare } from '../discs';
 import { groundAt } from '../mountain/ground';
 import { clamp } from '../../../rules/numbers';
@@ -32,7 +33,7 @@ const ease = (t: number) => { const k = clamp(t); return k * k * (3 - 2 * k); };
 /** How long the light runs through the room after the crystal has opened. */
 const BURSTS = 1100;
 /** The machine's moving parts. They turn slowly all the time. Once somebody opens the crystal they whirl faster and faster, light rises around it, and then it bursts out. */
-function works({ rings, cogs, gem, shards }: ReturnType<typeof inside>['moving']) {
+function works({ rings, cogs, gem, shards }: ReturnType<typeof rest>['moving']) {
   const group = new THREE.Group(), { x, y, z } = CRYSTAL, solid = (s: THREE.BufferGeometry) => { const b = new Batch(s); group.add(b.group); return b; }, bright = (s: THREE.BufferGeometry) => { const b = new Batch(s, true); group.add(b.group); return b; };
   const hoops = rings.map(solid), wheels = cogs.map(c => ({ ...c, batch: solid(c.shape) })), heart = bright(gem), bits = shards.map(s => ({ ...s, batch: bright(s.shape) })), sparks = new THREE.InstancedMesh(spark(), inkGlow(), 34);
   // Without shadows, unlike a Batch: so many of them would look like dirt on the floor.
@@ -115,12 +116,16 @@ function tinted(shape: THREE.BufferGeometry, ground: Exclude<Ground, 'green'>) {
 }
 /** The shapes of every cave, made once each. */
 const joined = (shapes: THREE.BufferGeometry[]) => join(shapes);
-const mounds = new Map<Ground, { solid: THREE.BufferGeometry; glow: THREE.BufferGeometry }>();
-const moundOn = (ground: Ground) => { let made = mounds.get(ground); if (!made) { const around = frame(), solid = [...hill(), ...around.solid]; if (ground !== 'green') for (const s of solid) tinted(s, ground); mounds.set(ground, made = { solid: joined(solid), glow: joined(around.glow) }); } return made; };
+const mounds = new Map<Ground, InParts<{ solid: THREE.BufferGeometry; glow: THREE.BufferGeometry }>>();
+const mound = (ground: Ground) => { let made = mounds.get(ground); if (!made) mounds.set(ground, made = inParts(function* () {
+  const around = frame(); yield;
+  const solid = [...yield* hill(), ...around.solid]; yield;
+  if (ground !== 'green') for (const s of solid) tinted(s, ground);
+  return { solid: joined(solid), glow: joined(around.glow) };
+})); return made; };
 const makeGate = () => { const both = ({ solid, glow }: ReturnType<typeof leaf>) => ({ solid: joined(solid), glow: joined(glow) }); return { leaves: [-1, 1].map(s => ({ s, ...both(leaf(s)) })), porch: both(porch()) }; };
 let gate: ReturnType<typeof makeGate> | null = null;
-const makeRest = () => { const i = inside(); return { ground: joined(i.ground), solid: joined(i.solid), glow: joined(i.glow), moving: i.moving }; };
-let rest: ReturnType<typeof makeRest> | null = null;
+const rest = inParts(function* () { const i = yield* inside(), ground = joined(i.ground); yield; return { ground, solid: joined(i.solid), glow: joined(i.glow), moving: i.moving }; });
 function one(game: Game, at: Old) {
   const group = new THREE.Group(), out = new THREE.Group(), within = new THREE.Group(), show = { value: 0 };
   const lamps: Lamp[] = [];
@@ -140,7 +145,7 @@ function one(game: Game, at: Old) {
     made = true;
     const here = new THREE.Matrix4(), one = (shape: THREE.BufferGeometry, bright = false) => { const b = new Batch(shape, bright, line, true); b.place([here]); return b.group; };
     const plain = (s: THREE.BufferGeometry, paints: THREE.Material[]) => paints.map(p => { const m = new THREE.Mesh(s, p); m.frustumCulled = false; return m; });
-    const { map } = game.land, high = groundAt(at.x, at.z) && groundAt(at.x, at.z) + 0.18, o = moundOn((map.wild?.hollow?.(at.x, at.z) ?? 0) > 0.5 ? 'purple' : map.wild?.beyond?.(at.x, at.z) ? 'snow' : 'green'), i = (rest ??= makeRest()); out.add(one(o.solid), ...plain(o.glow, [inkGlow(marks(SOLID))]));
+    const { map } = game.land, high = groundAt(at.x, at.z) && groundAt(at.x, at.z) + 0.18, o = mound((map.wild?.hollow?.(at.x, at.z) ?? 0) > 0.5 ? 'purple' : map.wild?.beyond?.(at.x, at.z) ? 'snow' : 'green')(), i = rest(); out.add(one(o.solid), ...plain(o.glow, [inkGlow(marks(SOLID))]));
     gate ??= makeGate(); behind.add(one(gate.porch.solid), ...plain(gate.porch.glow, [inkGlow()]));
     gate.leaves.forEach((l, k) => leaves[k]!.add(one(l.solid), ...plain(l.glow, [inkGlow()]))); out.add(...leaves, behind);
     within.add(...plain(i.ground, [inkFill(), inkLine()]), one(i.solid), ...plain(i.glow, [inkGlow()]), (moving = works(i.moving)).group, darkness(show));
@@ -190,8 +195,9 @@ function live(game: Game): Scene {
   const caves = oldOn(game.land.map).map(at => ({ at, ...one(game, at) })), group = new THREE.Group(), lamps: Lamp[] = [], nudge = { x: 0, z: 0 };
   if (caves.length) {
     group.add(...caves.map(c => c.group));
-    // Their shapes take a quarter of a second, which would stop the picture just as the first cave comes up. So they are made ahead, one after the other, while people look around.
-    [() => moundOn('green'), () => (gate ??= makeGate()), () => (rest ??= makeRest())].forEach((make, i) => setTimeout(make, 5000 + i * 1500));
+    // Their shapes take a quarter of a second, which would stop the picture just as the first cave comes up. So they are made ahead, in parts one after the other, while people look around.
+    const parts = [mound('green').part, () => { gate ??= makeGate(); return true; }, rest.part], go = () => { if (parts[0]!()) parts.shift(); if (parts.length) setTimeout(go, 120); };
+    setTimeout(go, 5000);
   }
   return {
     group, grounded: true, lamps, nudge,
