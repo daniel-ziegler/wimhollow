@@ -414,6 +414,12 @@ function reason(why: Why): string {
 }
 /** "No effect: must point at gear." Without HTML. */
 export const whyText = (why: Why) => { const fix = remedy(why); return plainOf(`${upper(USES.nothing())}: ${reason(why)}.${fix ? ` ${fix}.` : ''}`); };
+/** "No effect on the Woven Boots: Fire is already there." For one connection of a patch that works somewhere else. */
+export const partText = (why: Why) => {
+  if (why.k === 'needs') return whyText(why);
+  const because = why.k === 'has' ? `${[...new Set(why.elements)].map(e => ELEMENTALS[e].name).join(' and ')} is already there` : why.k === 'full' ? 'no room for more patches' : why.k === 'lacks' ? `no ${why.stats.map(s => STATS[s]).join(', ').replace(/, (?=[^,]*$)/, ' or ')} there` : 'nothing to improve there';
+  return plainOf(`${upper(USES.nothing())} on the ${ITEMS[why.item].name}: ${because}.`);
+};
 /** What to do so that it works. Null where the reason says that already. */
 function remedy(why: Why): string | null {
   switch (why.k) {

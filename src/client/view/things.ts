@@ -280,6 +280,16 @@ export class ThingsView {
     this.lists = lists;
   }
 
+  /** Makes the shapes of these one by one, before the land has them: behind the first screen, so that nobody waits for them after Start. */
+  * readies(things: readonly Thing[]): Generator<void> {
+    this.look(things); this.arrange(things);
+    const { lists } = this;
+    // The land's own things are arranged anew once they come.
+    this.lists = new Map(); this.changed = new Set(); this.fades.set([]); this.stale = true;
+    yield;
+    for (const [key, list] of lists) if (!this.looks.has(key) && (this.beside(key, list, null, true) ?? true)) { this.place(key); yield; }
+  }
+
   private place(key: string, { places, ids }: Pick<Places, 'places' | 'ids'> = { places: [], ids: [] }) {
     let look = this.looks.get(key);
     if (!look) {

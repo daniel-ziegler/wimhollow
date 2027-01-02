@@ -22,7 +22,7 @@ const CRAFT = TRY.includes('show=craft');
 /** Whether this page has them at all. */
 export const sidesOn = () => !SOUND_LAB && (CRAFT || TRY.includes('show=feel'));
 /** Where everything stands at first. What isn't named here comes last on its side. */
-const HOME: Layout = CRAFT ? { left: ['comments', 'sounds', 'place', 'sliders'], right: ['recipes', 'cooking', 'tools', 'materials', 'equipment'], closed: ['sliders'] }
+const HOME: Layout = CRAFT ? { left: ['comments', 'sounds', 'mining', 'place', 'sliders'], right: ['recipes', 'cooking', 'tools', 'materials', 'equipment'], closed: ['sliders'] }
   : { left: ['todo', 'busy', 'aggro', 'sources', 'starts', 'fierce-starts', 'comments', 'sliders'], right: ['gear', 'food', 'elements', 'patches', 'fight', 'reacts', 'sounds', 'mix'], closed: [] };
 /** Of these only one is open at a time, wherever they stand, picked at the top of the side. */
 const ONE: readonly string[] = HOME.right;

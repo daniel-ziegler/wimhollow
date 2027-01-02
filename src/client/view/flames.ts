@@ -26,8 +26,10 @@ float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return 
 float fb(vec2 p) { return ns(p)*.55 + ns(p*2.03 + 7.1)*.29 + ns(p*4.1 + 3.7)*.16; }`;
 /** Turns the colors of light into those of the screen. */
 export const SCREEN = /* glsl */`vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)); }`;
+/** How bright the shine around flames gets at most, for every fire there is: 1, and less while somebody fights a big boss (`BIG_BOSS.shine`). The flames of a whole group around it added up until it was all white. One blade's own shine hardly changes. */
+export const MOST_LIGHT = { value: 1 };
 /** How much light falls on this point, from so many lights. */
-export const lightFrom = (lights: number) => /* glsl */`float light = 0.; for (int i = 0; i < ${lights}; i++) if (uLights[i].w > 0.) { vec2 d = vUv*uSize - uLights[i].xy; float r = dot(d, d); light += uLights[i].w*(.36*exp(-r*uLights[i].z*2.8) + .09*exp(-r*uLights[i].z*.6)); } light = 1. - exp(-light);`;
+export const lightFrom = (lights: number) => /* glsl */`float light = 0.; for (int i = 0; i < ${lights}; i++) if (uLights[i].w > 0.) { vec2 d = vUv*uSize - uLights[i].xy; float r = dot(d, d); light += uLights[i].w*(.36*exp(-r*uLights[i].z*2.8) + .09*exp(-r*uLights[i].z*.6)); } light = uMost*(1. - exp(-light/uMost));`;
 /** Whether there is any heat around this point. Most of the picture has none, and is done at once. */
 export const ANY_HEAT = /* glsl */`vec2 e = .2/uSize; float any = texture(uHeat, vUv).r; for (int i = 0; i < 8; i++) { float k = float(i)*.7854; any += texture(uHeat, vUv + e*vec2(cos(k), sin(k))*(i%2 == 0 ? 1. : .5)).r; }`;
 /** Paint that adds to what is there. */
