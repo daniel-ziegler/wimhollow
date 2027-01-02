@@ -15,6 +15,7 @@
 #roles .halo { position: absolute; left: 50%; top: 44%; width: 104%; translate: -50% -50%; opacity: .25; }
 #roles .halo polygon { fill: var(--glow); }
 #roles .stage i { position: absolute; left: 50%; top: 78%; width: 54%; height: 11%; translate: -50% 0; border-radius: 50%; background: #143c4c; }
+#roles [data-role=supporter] .stage i { left: 71%; }
 #roles canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #roles .friends { position: absolute; left: calc(8 * var(--r)); top: calc(8 * var(--r)); display: grid; gap: calc(4 * var(--r)); justify-items: start; }
 #roles .friends span { max-width: calc(150 * var(--r)); overflow: hidden; padding: .1em .6em; border-radius: 1em; background: #fbf3dc; font-size: max(12px, 15 * var(--r)); text-overflow: ellipsis; white-space: nowrap; }

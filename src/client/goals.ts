@@ -34,8 +34,8 @@ import type { WimLineId } from '../rules/wim-lines';
 import type { BossKind } from '../rules/features/bosses/boss';
 import type { DishId } from '../rules/dishes';
 import { itemInfo, listItems, RECIPE_IDS, RECIPES, type ItemId, type RecipeId, type Items } from '../rules/items';
-import { ROLES } from '../rules/first-role';
-import { choosesRole, roleOf } from './first-role';
+import { gearFor, ROLES } from '../rules/first-role';
+import { choosesRole, hasBegun, roleOf } from './first-role';
 import { FROM_MANTIS } from '../rules/teaches';
 import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
@@ -223,7 +223,13 @@ function soupGoal(game: Game, told: GoalsNews): Goal[] {
 function rolesGoal(game: Game): Goal[] {
   const role = roleOf(game);
   if (choosesRole(game)) return [];
-  if (role) { const { recipe, item } = ROLES[role]; return recipe && game.recipes.has(recipe) ? [{ ...craftGoal(game, recipe), done: hasOrUsed(game.bag, item), id: 'roles', about: 'now.roles' }] : []; }
+  if (role) {
+    const { recipe, item } = ROLES[role], has = () => hasOrUsed(game.bag, item);
+    if (!recipe || !game.recipes.has(recipe) || hasBegun(game)) return [];
+    if (!has()) return [{ ...craftGoal(game, recipe), done: false, reached: has, id: 'roles', about: 'now.roles' }];
+    // In a playtest people made it and went on with the sword. Whoever wears the other one has made up their mind.
+    return game.bag[item] && !gearFor(game.worn) ? [{ text: `Put your ${itemInfo(item).name} on your Patchwork${hands.touch ? '' : ' (P)'}`, names: { ...byName([item]), Patchwork: 'patchwork' }, done: false, id: 'role-on', reached: () => hasBegun(game), about: 'now.role-on', places: () => [] }] : [];
+  }
   const { recipes, bag } = FROM_MANTIS.recipes.every(r => game.recipes.has(r)) ? { recipes: FROM_MANTIS.recipes, bag: game.bag } : { recipes: [], bag: game.bag };
   return recipes.length ? [{ text: `Explore what else you can craft, like an ${itemInfo(recipes[0]!).name} or a ${itemInfo(recipes[1]!).name}`, done: hasOrUsed(bag, 'acorn_shield') || hasOrUsed(bag, 'bloom_staff'), id: 'roles', crafts: recipes, about: 'now.roles', places: () => [] }] : [];
 }
