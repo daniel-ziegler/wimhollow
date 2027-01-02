@@ -18,8 +18,8 @@ function decksNear(decks: readonly Deck[], x: number, z: number): readonly Deck[
   }
   return found;
 }
-/** How high the stone is that somebody stands on here, or 0 where there is none. */
-export function deckAt(decks: readonly Deck[] | undefined, x: number, z: number): number {
+/** How high the stone is that somebody stands on here, or 0 where there is none. beside: for the picture, from so far beside a bridge on it goes up to the floor bit by bit, so that nobody jumps who steps onto a ramp from the side. */
+export function deckAt(decks: readonly Deck[] | undefined, x: number, z: number, beside = 0): number {
   if (!decks) return 0;
   let most = 0;
   for (const d of decksNear(decks, x, z)) {
@@ -27,7 +27,8 @@ export function deckAt(decks: readonly Deck[] | undefined, x: number, z: number)
     if (dx > reach || dx < -reach || dz > reach || dz < -reach) continue;
     if (d.long === 0) { const off = length(dx, dz); if (off < d.wide) most = Math.max(most, d.high * Math.min(1, 0.3 + (d.wide - off) * 5)); continue; }
     const t = (dx * d.cos - dz * d.sin) / d.long, across = dx * d.sin + dz * d.cos;
-    if (t > -1 && t < 1 && across > -d.wide && across < d.wide) most = Math.max(most, d.high * (1 - t * t));
+    const inside = d.wide + beside - Math.abs(across);
+    if (t > -1 && t < 1 && inside > 0) most = Math.max(most, d.high * (1 - t * t) * (beside ? Math.min(1, inside / beside) : 1));
   }
   return most;
 }
