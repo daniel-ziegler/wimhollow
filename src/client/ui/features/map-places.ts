@@ -17,11 +17,11 @@ import { fromMountain } from '../../../rules/mountain';
 import { fallsAt } from '../../../rules/waterfall';
 import { CAVE, caveIn, isGiven, risesOn } from '../../../rules/cave';
 import { FENCINGS } from '../../fencing';
-import { cookStageOf, smellsSoup } from '../../cook';
+import { cookIn, cookStageOf } from '../../cook';
 import { findsNear } from '../../finds-near';
-import { spiritStageOf } from '../../stump-spirit';
+import { spiritIn, spiritStageOf } from '../../stump-spirit';
 import { SPIRIT_NAME } from '../../../rules/stump-spirit';
-import { farmMarks, hasWonHere, trackedGoals } from '../../goals';
+import { farmMarks, trackedGoals } from '../../goals';
 import { isAway, nameOf, rareTreesOf, type RareWood } from '../../../rules/chopping';
 import type { Game } from '../../game';
 import { HOME } from '../../home';
@@ -52,6 +52,8 @@ export interface MapPlace {
   wanted?: boolean;
   /** Also where nobody has been yet. */
   unseen?: true;
+  /** It always shows: it moves aside for another icon in its place, and the light of a goal there shines around it. */
+  over?: true;
   /** Paler, for what is finished or used up. */
   faded?: boolean;
   /** This item in a round sign, in place of the icon: its puzzle still waits, its recipe is learned, or it is made and the sign is small. */
@@ -74,15 +76,14 @@ function rideOf(map: WorldMap) {
   if (at === undefined) rides.set(map, at = map.wild?.river?.ride ? besideRiver(map) : null);
   return at;
 }
-const MARKED = ['trader', 'mushroom_cook', 'stump_spirit', 'moon_door', 'beach_gate'] as const;
-/** Marked only where the whole land shows (map-whole.ts): places that people should come upon by themselves. The cook waits even there until its soup smells. */
+const MARKED = ['trader', 'stump_spirit', 'mender', 'moon_door', 'beach_gate'] as const;
+/** Marked only where the whole land shows (map-whole.ts): places that people should come upon by themselves. */
 const reviewed = (game: Game): MapPlace[] => {
   const { gear, land } = game, { map } = land;
   const ride = gear ? rideOf(map) : null;
   return [
     { ...map.spawn, icon: 'start', name: 'Start', line: 'Everyone begins here.' },
     ...MARKED.flatMap(kind => [...land.ofKind(kind)]).flatMap((t): MapPlace[] => (t.kind === 'trader' ? [{ x: t.x, z: t.z, icon: 'trader', name: 'Ondalo', line: 'The trader at the end of the river.' }]
-      : t.kind === 'mushroom_cook' && (cookStageOf(game) !== null || smellsSoup(game, hasWonHere(game))) ? [{ x: t.x, z: t.z, icon: 'soup', name: 'Mushroom cook', line: 'It teaches cooking, for the answer to its riddle.' }]
       : t.kind === 'stump_spirit' && spiritStageOf(game) === 'done' ? [{ x: t.x, z: t.z, icon: 'stump', name: SPIRIT_NAME, line: 'It sells the Spirit Mount and weapon maps.' }]
       : t.kind === 'mender' && menderOf(game).met ? [{ x: t.x, z: t.z, icon: 'yarn', name: MENDER_NAME, line: 'She mends, and she teaches patches.' }]
       : t.kind === 'moon_door' ? [{ x: t.x, z: t.z, icon: 'moon', name: 'Moon door', line: t.state.open ? 'It is open.' : 'It opens with a moon piece.' }]
@@ -115,6 +116,8 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   ({ gear, land: { map } }) => (gear ? ([['knightshift', 'Brightbeard', 'He is old, and he would love a fight.'], ['snufferer', 'The Pandragon', 'It was asleep. Now it isn’t.']] as const).flatMap(([kind, name, line]) => { const at = lateHome(map, kind); return at ? [{ ...at, icon: kind, name, line, boss: true as const }] : []; }) : []),
   ({ gear, land: { map: { ram } } }) => (gear && ram ? [{ x: ram.x, z: ram.z, icon: 'bellwether', name: 'The Tollstorm', line: 'It sleeps very deeply.', boss: true }] : []),
   ({ land: { map: { boss } } }) => (boss ? [{ x: boss.x, z: boss.z, icon: 'wartlock', name: 'The Wartlock', line: 'Something snores in that shell.', boss: true }] : []),
+  // For whoever has met it, on every map and for good, so that they find it again if they left before they had its soup.
+  game => { const at = cookIn(game), stage = cookStageOf(game); return at && stage ? [{ x: at.x, z: at.z, icon: 'cook', name: 'Mushroom cook', line: stage === 'met' ? 'Its riddle still waits for you.' : spiritIn(game) && spiritStageOf(game) === null ? 'It still has some soup for you.' : 'It taught you how to cook.', unseen: true, over: true }] : []; },
   // For the farming goal: where to fill the pail.
   game => { const { pond } = farmMarks(game); return pond ? [{ ...pond, icon: 'waterfall', name: 'Water', line: 'Fill your pail here.', wanted: true, unseen: true }] : []; },
   game => (WHOLE ? reviewed(game) : []),
