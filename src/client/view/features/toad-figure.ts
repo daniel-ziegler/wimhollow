@@ -1,4 +1,5 @@
 // The Wartlock: a toad living like a hermit crab in a shell that is also its wizard hat. It leans on its staff to stand.
+import { finished } from '../ahead';
 import * as THREE from 'three';
 import { slump as hangs, type Crown } from './boss-stunned';
 import type { Wears } from '../../pack/worn';
@@ -169,7 +170,15 @@ function lowest(shape: THREE.BufferGeometry) {
   turned.computeBoundingBox();
   return -turned.boundingBox!.min.y - 0.06;
 }
-const make = () => shapes ??= (({ shell, ...rest }) => ({ shell, ...rest, lies: lowest(shell) }))({ shell: shell(), head: head(), inside: mouthInside(), jaw: jaw(), staff: staff(), claw: claw(), finger: finger(), legs: [-1, 1].flatMap(s => LEGS.map(l => leg(s, l))) });
+/** In small parts, for whoever makes it ahead. */
+export function* toadSlowly(): Generator<void> {
+  if (shapes) return;
+  const outer = shell(); yield; const top = head(); yield;
+  const rest = { inside: mouthInside(), jaw: jaw(), staff: staff() }; yield;
+  const hands = { claw: claw(), finger: finger() }; yield;
+  shapes = { shell: outer, head: top, ...rest, ...hands, legs: [-1, 1].flatMap(s => LEGS.map(l => leg(s, l))), lies: lowest(outer) };
+}
+const make = () => { if (!shapes) finished(toadSlowly()); return shapes!; };
 
 /** The poses below are drawn for a blow at 1 second and an end at `end`. This fits them to how fast it really is. */
 const fit = (age: number, { lands, lasts }: { lands: number; lasts: number }, blow: number, end: number) => age < lands ? (age / lands) * blow : blow + ((age - lands) / (lasts - lands)) * (end - blow);

@@ -31,13 +31,32 @@ it('nobody gets caught along the sides of a bridge, or over them', () => {
   // A stone that lay on one stopped people unseen, because bridges are drawn over it.
   expect([...adventure.things.values()].filter(t => solidRadius(t) > 0 && isOnBridge(land.map.wild!.decks, t.x, t.z, solidRadius(t)))).toEqual([]);
   for (const { x, z, cos, sin, long } of land.map.wild!.decks!.filter(d => d.long > 0)) for (const way of [-1, 1]) for (const side of [-1, 1]) for (const slant of [0.4, 0.8, 1.2]) {
-    const along = way * Math.cos(slant), across = side * Math.sin(slant), body = { x: x - way * 5 * cos, z: z + way * 5 * sin, facing: 0 };
+    const along = way * Math.cos(slant), across = side * Math.sin(slant), body = { x: x - way * 4.5 * cos, z: z + way * 4.5 * sin, facing: 0 }, ramp = long - 2;
     const at = () => [(body.x - x) * cos - (body.z - z) * sin, (body.x - x) * sin + (body.z - z) * cos] as const;
     let off = 0;
-    for (let step = 0; step < 400 && at()[0] * way < long - 1; step++) { land.walk(body, { dx: along * cos + across * sin, dz: across * cos - along * sin }, true); off = Math.max(off, Math.abs(at()[1])); }
-    if (at()[0] * way < long - 1 || off > 1) held.push(`${x.toFixed(1)}, ${z.toFixed(1)}: ${way} ${side} ${slant}`);
+    for (let step = 0; step < 400 && at()[0] * way < ramp; step++) { land.walk(body, { dx: along * cos + across * sin, dz: across * cos - along * sin }, true); off = Math.max(off, Math.abs(at()[1])); }
+    if (at()[0] * way < ramp || off > 1) held.push(`${x.toFixed(1)}, ${z.toFixed(1)}: ${way} ${side} ${slant}`);
   }
   expect(held).toEqual([]);
+});
+
+it('people step onto the ramps of every bridge over a river from both sides, and nobody walks into deep water there', () => {
+  const { land } = started('divided').world, wrong: string[] = [];
+  for (const d of land.map.wild!.decks!.filter(d => d.long > 0)) for (const way of [-1, 1]) for (const side of [-1, 1]) {
+    const spot = (along: number, across: number) => ({ x: d.x + way * along * d.cos + side * across * d.sin, z: d.z - way * along * d.sin + side * across * d.cos, facing: 0 }), name = `${d.x.toFixed(1)}, ${d.z.toFixed(1)}: ${way} ${side}`;
+    const body = spot(d.long - 0.6, 1.9), to = spot(d.long - 0.6, 0);
+    // At two bridges out of the start the cliff goes along one side of the ramp.
+    if (land.wading(body.x, body.z) < 1) {
+      for (let step = 0; step < 30 && Math.hypot(to.x - body.x, to.z - body.z) > 0.3; step++) land.walk(body, { dx: to.x - body.x, dz: to.z - body.z }, true);
+      if (Math.hypot(to.x - body.x, to.z - body.z) > 0.3) wrong.push(`${name}: stopped`);
+    }
+    // Off the floor to that side, all along the bridge.
+    for (let along = 0; along < d.long; along += 0.3) {
+      const off = spot(along, 0), from = spot(0, 0), by = spot(0, 1), dx = by.x - from.x, dz = by.z - from.z;
+      for (let step = 0; step < 20; step++) { land.walk(off, { dx, dz }, true); if (land.wading(off.x, off.z) >= 1) { wrong.push(`${name}: in the water at ${along.toFixed(1)}`); break; } }
+    }
+  }
+  expect(wrong).toEqual([]);
 });
 
 it('a bridge carries everyone from end to end, and enemies after somebody on it never stand in the river beside it', () => {

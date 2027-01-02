@@ -11,6 +11,8 @@ if (PAGE) for (const type of ['keydown', 'pointerdown', 'input', 'pointerover'] 
 
 /** How long one piece of work behind the loading screen may take, in milliseconds. */
 export const pieceMs = () => (isAsked() ? 24 : 100);
+/** The same for what works picture by picture there, and otherwise takes up to `most` of each. */
+export const shareMs = (most: number) => (isAsked() ? 24 : most);
 /** Waits until nobody presses or types. */
 export async function calm() {
   while (isAsked() && waited < MOST_MS && performance.now() - touched < REST_MS) { const from = performance.now(); await new Promise(go => setTimeout(go, 30)); waited += performance.now() - from; }

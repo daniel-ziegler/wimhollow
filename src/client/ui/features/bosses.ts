@@ -132,6 +132,8 @@ export const bosses: StartScreen = app => {
         if (kind === 'knightshift') {
           const { back } = WATCH, stage = Number(m.more.stage), text = m.act === 'rise' && m.age > 0.6 ? KNIGHT.meets : m.act === 'kneels' && m.age > back.lies ? KNIGHT.again[stage - 1] : m.act === 'beaten' && m.age > 1 ? KNIGHT.ends : undefined;
           if (text && speaks?.text !== text) speaks = { x: m.x, z: m.z, text, until: performance.now() + 3400 };
+          // What he does next counts more than what he said.
+          if (speaks && !speaks.named && !['rise', 'wait', 'kneels', 'rises', 'beaten'].includes(m.act)) speaks.until = 0;
         }
         bar.hidden = m.act === 'beaten' || m.act === 'rise' || m.act === 'home';
         // It is so tall that its head and wings would be out of the picture.
@@ -160,6 +162,7 @@ export const bosses: StartScreen = app => {
       } else if (m.t === 'gone') { bossGone(songOf(kind)); app.game.land.setBodies(bodiesOf(kind), []); if (kind === 'seamantis') { darken(0); tied(null, null); yields = null; app.pin(says, null); } hide(kind); }
     },
     frame(now) {
+      if (!speaks && bar.classList.contains('spoken')) bar.classList.remove('spoken');
       let over: { x: number; y: number; z: number };
       if (speaks) {
         if (now > speaks.until || Math.hypot(speaks.x - app.game.position.x, speaks.z - app.game.position.z) > BOSS.shares) { speaks = null; app.pin(says, null); return; }
@@ -174,6 +177,8 @@ export const bosses: StartScreen = app => {
       // On a small screen it moves in from the edges, and its tip stays over her.
       const { x, y } = app.onScreen(over), half = says.offsetWidth / 2, aside = Math.max(0, EDGE + half - x) - Math.max(0, x + half + EDGE - innerWidth);
       says.style.marginTop = `${Math.max(0, EDGE + says.offsetHeight - y).toFixed(1)}px`; says.style.marginLeft = `${aside.toFixed(1)}px`; says.style.setProperty('--tip', `${(-aside).toFixed(1)}px`);
+      // High up on the screen the two would lie on top of each other.
+      if (!bar.hidden) { const a = says.getBoundingClientRect(), b = bar.getBoundingClientRect(); bar.classList.toggle('spoken', a.top < b.bottom && a.bottom > b.top && a.left < b.right && a.right > b.left); }
     },
   };
 };

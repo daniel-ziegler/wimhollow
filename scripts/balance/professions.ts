@@ -11,7 +11,7 @@ import { mining } from '../../src/rules/features/mining';
 import { wildCrops } from '../../src/rules/features/wild-crops';
 import { isItemId, listItems, type ItemId } from '../../src/rules/items';
 import { LANDS, WORLDS } from '../../src/rules/lands';
-import { BLOW, breaks, givesOf as givesOre, judge, oddsOf as rockOdds, ORES, PICK_IDS, sweetFor, workOf as rockWork, type Ore, type PickId } from '../../src/rules/mining';
+import { BLOW, breaks, givesOf as givesOre, judge, oddsOf as rockOdds, ORES, PICK_IDS, rowAfter, sweetFor, workOf as rockWork, type Ore, type PickId } from '../../src/rules/mining';
 import { armsFrom, FIND_TEACHES, FIRST_OF_KIND, FROM, KNACK, landed, levelAt, luckFrom, NO_FLOW, ROCK_TEACHES, TREE_TEACHES, WELL_TEACHES, wideFrom, yieldFrom, type KnackId } from '../../src/rules/professions';
 import { World } from '../../src/rules/world';
 import { quiet, random } from './camp-fight';
@@ -32,7 +32,7 @@ function fell(wood: Wood, axe: AxeId) {
 }
 function smash(ore: Ore, pick: PickId) {
   let work = 0, ms = 0, row = 0, blows = 0, perfects = 0;
-  while (work < 0.995) { const by = off(), quality = judge(by, ore, pick), good = quality === 'perfect' || quality === 'good'; work += rockWork(by, row, ore, pick); ms += Math.max(BLOW.apart, sweetFor(row) + 180); row = good ? row + 1 : 0; blows++; if (quality === 'perfect') perfects++; }
+  while (work < 0.995) { const by = off(), quality = judge(by, ore, pick), good = quality === 'perfect' || quality === 'good'; work += rockWork(by, row, ore, pick); ms += Math.max(BLOW.apart, sweetFor(row) + 180); row = rowAfter(row, good); blows++; if (quality === 'perfect') perfects++; }
   return { blows, seconds: ms / 1000, points: ROCK_TEACHES[ore] + (perfects / blows >= WELL ? WELL_TEACHES : 0) };
 }
 const mean = (does: () => { blows: number; seconds: number; points: number }) => { const all = Array.from({ length: 400 }, does), of = (key: 'blows' | 'seconds' | 'points') => all.reduce((s, a) => s + a[key], 0) / all.length; return { blows: of('blows'), seconds: of('seconds'), points: of('points') }; };

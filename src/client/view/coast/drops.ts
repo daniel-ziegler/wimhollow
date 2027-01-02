@@ -1,6 +1,7 @@
 // Steps down inside the land, such as the one to the Birch Grove: a rock face along the rim, and stairs down it.
 // Everyone walks on flat ground, so the lower side isn't really lower. The camera looks down at a fixed slant, and a rock face that stands in front of the rim looks just like one below it.
 // So each face is made below the rim, as at the shore, and then moved straight toward the camera until its foot is on the ground. In that strip nobody can walk, except on the stairs, which are laid flat on the ground.
+import { shareMs } from '../../calm';
 import * as THREE from 'three';
 import type { Coast } from '../../../rules/coast';
 import { SEEN_DOWN, type Drop, type Stairs } from '../../../rules/divided-land';
@@ -131,7 +132,7 @@ export class Drops {
   }
   frame(look: Look, hurried: boolean) {
     this.missing = 0;
-    const until = performance.now() + (hurried ? 100 : 2), wide = Math.hypot(look.wide, look.tall / 0.643) / 2;
+    const until = performance.now() + (hurried ? shareMs(100) : 2), wide = Math.hypot(look.wide, look.tall / 0.643) / 2;
     for (const part of this.parts) {
       const near = Math.hypot(part.x - look.focus.x, part.z - look.focus.z) <= wide + part.reach + SOON;
       // Otherwise every step that somebody has ever come by is drawn wherever they are.

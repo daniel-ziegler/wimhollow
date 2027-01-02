@@ -1,4 +1,6 @@
 // The shore around the island: rock faces, the Hollow's columns, boulders and the sea. Each piece is made a little at a time before it comes into the picture.
+import { finished } from '../ahead';
+import { shareMs } from '../../calm';
 import * as THREE from 'three';
 import { driftwood, INLAND, SEA, type Coast } from '../../../rules/coast';
 import { chance, type Wild } from '../../../rules/forest';
@@ -52,9 +54,9 @@ export class CoastView {
   /** Places along the shore, and whether each is the Hollow's. The sea takes its color from all of them, the nearest most, so that one runs into the other without a line. */
   private readonly kinds: readonly { readonly x: number; readonly z: number; readonly violet: number }[];
 
-  constructor(private readonly wild: Wild, private readonly coast: Coast, private readonly size: number, private readonly paint: Paint, private readonly right: THREE.Vector3, private readonly up: THREE.Vector3) {
+  constructor(private readonly wild: Wild, private readonly coast: Coast, private readonly size: number, private readonly paint: Paint, private readonly right: THREE.Vector3, private readonly up: THREE.Vector3, line = finished(CoastLine.slowly(coast, size))) {
     if (coast.clouds) { this.bank = paint.cliffs.clone(); this.bank.uniforms = paint.cliffs.uniforms; this.bank.side = THREE.DoubleSide; this.bank.fragmentShader = paint.cliffs.fragmentShader.replace(ROCK_FRAGMENT, () => PUFF_FRAGMENT); paint.cliffs.fragmentShader = intoClouds(paint.cliffs.fragmentShader, true); }
-    this.line = new CoastLine(coast, size);
+    this.line = line;
     this.level = (x, z) => coast.level(x, z);
     this.borders = this.turns();
     this.kinds = Array.from({ length: this.line.pieces * 3 }, (_, i) => { const { x, z } = this.line.middle(i / 3 - 0.5), inside = (at: number) => Math.min(size - 14, Math.max(14, at)); return { x, z, violet: this.violet(inside(x), inside(z)) ? 1 : 0 }; });
@@ -245,7 +247,7 @@ export class CoastView {
       const it = square; if (it.job) jobs.push({ far, run: () => (this.around(i * SQUARE, j * SQUARE).some(p => p.job) ? null : it.job), done: () => { it.job = null; } });
     }
     jobs.sort((a, b) => a.far - b.far);
-    const until = performance.now() + (hurried ? MOMENT.hurried : MOMENT.walking);
+    const until = performance.now() + (hurried ? shareMs(MOMENT.hurried) : MOMENT.walking);
     for (const job of jobs) {
       if (performance.now() > until) break;
       for (;;) { const run = job.run(); if (!run) break; if (run.next().done) { job.done(); break; } if (performance.now() > until) break; }

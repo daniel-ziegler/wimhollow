@@ -47,6 +47,8 @@ export async function unpacked(file: string): Promise<ArrayBuffer> {
 const LAST = 'last-land:';
 /** Some worlds stay on older land. Whoever comes back to one gets its file right away. */
 export function playedOn(world: WorldName, land: LandName) { try { localStorage.setItem(LAST + world, land); } catch { /* private browsing */ } }
+/** Whether this browser was in this world before, as far as it knows. */
+export function wasIn(world: WorldName): boolean { try { return localStorage.getItem(LAST + world) !== null; } catch { return false; } }
 function lastLand(world: WorldName): LandName { try { const last = localStorage.getItem(LAST + world); if (isLandName(last) && document.querySelector(`meta[name="land-${last}"]`)) return last; } catch { /* private browsing */ } return WORLDS[world]; }
 
 /** Asks for the files of this world. Call it early, because they arrive while the page is busy with the rest. */
