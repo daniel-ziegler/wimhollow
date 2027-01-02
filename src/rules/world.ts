@@ -109,7 +109,7 @@ export class World {
 
   /** Puts someone somewhere else at once, or as near as there is room. */
   moveTo(player: Player, x: number, z: number) {
-    Object.assign(player, this.land.nearestFree(x, z), { story: 0 });
+    Object.assign(player, this.land.nearestFree(x, z, player), { story: 0 });
     // Forget steps meant for the old place.
     player.queue.length = 0;
     player.dash = 0; player.shoved = null;

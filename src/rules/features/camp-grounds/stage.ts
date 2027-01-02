@@ -46,6 +46,8 @@ export interface Camp {
   readonly eases?: true;
   /** For one or two people, each group that comes later lacks its second enemy, and the others are one rank lower (`cameFor`). */
   readonly fewer?: true;
+  /** Its Elites grow stronger with the third, fourth and fifth person, and aren't in full strength for three already (`FEW` in kinds/dread.ts). Camps for one or for two people do that anyway. */
+  readonly steps?: true;
   /** The silk in its last chest. The treasure of its land comes on top (treasures.ts), and nothing else: Tobias wants no odds and ends there. */
   readonly gives: Items;
   /** XP for everyone there at the end, if it is another amount than its level gives (`CLEARED`). */
@@ -289,7 +291,7 @@ export class Stage {
   }
 
   /** What one or two people get less of here, for the camps in few-people.ts. */
-  private get less(): Few | undefined { return this.people < 3 ? FEW_PEOPLE[this.id]?.[this.people as 1 | 2] : undefined; }
+  private get less(): Few | undefined { return FEW_PEOPLE[this.id]?.[(this.people < 3 ? this.people : Math.min(5, Math.max(3, this.around))) as 1]; }
   /** So many times as long takes whatever this camp does by the clock. */
   get slower(): number { return this.less?.slower ?? 1; }
   /** Who of a group really comes, for the people who are in the world. whole: all of them, and only their ranks change. */
@@ -327,7 +329,7 @@ export class Stage {
   }
   /** For how many people its Elites are made easier now, FULL for not at all (`ease`). In a camp that is meant for one or two people, also if more can come, that goes for up to four, so that a friend never makes it harder. With fewer people in the world than it is meant for, its Elites are as for those who are there. */
   private get few(): number {
-    const { eases, people } = this.camp, says = people.toLowerCase(), fewest = says.startsWith('one') ? 1 : says.startsWith('two') ? 2 : FULL;
+    const { eases, people } = this.camp, says = people.toLowerCase(), fewest = says.startsWith('one') ? 1 : says.startsWith('two') ? 2 : this.camp.steps ? 3 : FULL;
     if (eases) return this.alone ? 1 : FULL;
     if (this.people < Math.min(3, fewest)) return this.people;
     return Math.max(fewest, Math.min(4, this.around));

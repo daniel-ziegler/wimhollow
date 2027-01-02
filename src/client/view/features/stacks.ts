@@ -225,9 +225,11 @@ class StackScene implements Scene {
       case 'copy': { const b = this.body(m.at); const size = (0.35 + 0.35 * m.part) * (few ? COPY : 1); this.draw('shadow', 500, fx => fx.open('shadow', b.at, null, size, size, [])); break; }
       // Air bursts out of them, and whatever it made stronger flares up in its new color.
       case 'gust': m.at.forEach(({ at, reach, raised }, n) => this.in(Math.min(160, n * 40), () => {
-        const b = this.body(at), { x, z } = b.at(), fire = raised.find(([of]) => of === 'fire');
+        const b = this.body(at), { x, z } = b.at(), fire = raised.find(([of]) => of === 'fire'), light = raised.some(([of]) => of === 'radiance');
         airOf(this.game).burst({ element: 'wind', x, z, from: 0.3, far: reach, at: this.now, ends: this.now + 420, high: 0.6, air: few ? 0.5 : 1, things: few || n ? 0.2 : 0.6 });
         if (fire && !spares(m.by)) { const big = largerAt(fire[1]); this.draw('fire', 900, fx => { fx.open('fire', b.at, null, 0.6 * big, 0.5 * big, []); if (!few) fx.lift('fire', b.at, 5, 650); fx.flash(x, 0.8, z, 0.35 * big); }, hueOf(fire[1])); }
+        // The Glow takes it in, so that the next ring is larger.
+        if (light) this.draw('radiance', 700, fx => { fx.open('radiance', b.at, null, 1, 0.9, []); if (!few) fx.lift('radiance', b.at, 5, 600); });
       }));
         break;
       // More Glow than fits goes off: the big circle of light, and a flash on the body.

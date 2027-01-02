@@ -5,12 +5,14 @@ import type { Game } from '../../game';
 import { beganAt, fightOf } from '../../fight';
 import { shareOf } from '../../others';
 import { gaits, walkAll } from '../moves/gait';
+import { Ether, GUST_LASTS } from '../ether';
 import { COLORS } from '../palette';
 import { tuned } from '../../tune';
+import { FACING } from './combat';
 import type { FeatureView, Scene } from './scene';
 
 export const LASTS = DASH.steps.length * STEP_MS;
-const LOOKS = tuned('leather_boots', 'Dash', { wide: 1, longest: 1.7, fade: 130, lean: 0.55, drop: 2.6, arms: 1.35 }, { wide: ['Width of the streak', 0, 4], longest: ['Length of the streak', 0, 5], fade: ['Time to fade, ms', 30, 800], lean: ['Leans forward', 0, 1.5], drop: ['Goes down', 0, 8], arms: ['Arms back', 0, 2.5] });
+const LOOKS = tuned('leather_boots', 'Dash', { wide: 1, fade: 200, lean: 0.55, drop: 2.6, arms: 1.35 }, { wide: ['Width of the streak', 0, 4], fade: ['Time to fade, ms', 30, 800], lean: ['Leans forward', 0, 1.5], drop: ['Goes down', 0, 8], arms: ['Arms back', 0, 2.5] });
 /** Others are drawn a moment behind the news. */
 export const LATER = 2.5 * STEP_MS;
 
@@ -23,16 +25,26 @@ export function ribbon(wide: number, color: number, order: number) {
   return mesh;
 }
 
+/** In seconds: how long the air behind a dash takes to come apart. */
+const AGES = 0.34;
+/** In tiles: its strip ends so far in front of them, because it fades toward its end (view/ether.ts) and is to be bright right behind their back. */
+const AHEAD = 0.8;
+
 /** A run in place of a dash. opens: how long the longer, brighter streak of its start shows. seen, gold: how strongly its two colors show from then on. behind: how far the air trails, in milliseconds of the way there. */
 const SPRINT = { lasts: RUN.steps * STEP_MS, opens: 260, behind: 230, fades: 220, longest: 1.35, seen: 0.75, gold: 0.6 } as const;
 interface Sprint { at: number; tail: { x: number; z: number } | null; air: ReturnType<typeof ribbon>; gold: ReturnType<typeof ribbon> }
 
-interface Run { /** The blade of a Flit (flit.ts) is there in place of the streak. */ flit: boolean; at: number; from: { x: number; z: number } | null; streak: THREE.Group }
+const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`, AIR = { glow: hex(COLORS.teals[2]), core: hex(COLORS.golds[3]) };
+interface Run { /** The blade of a Flit (flit.ts) is there in place of the streak. */ flit: boolean; at: number; from: THREE.Vector3 | null; /** The air that it tears open, from where it began to the person, and which pattern that has. */ air: Ether; seed: number }
 
 class DashScene implements Scene {
   readonly group = new THREE.Group();
   private readonly runs = new Map<number, Run>();
   private readonly sprints = new Map<number, Sprint>();
+  /** Air of dashes that are over, for the next ones. */
+  private readonly spare: Ether[] = [];
+  private readonly here = new THREE.Vector3();
+  private readonly eye = new THREE.Vector3(0, 0, -1).applyQuaternion(FACING);
   constructor(private readonly game: Game) {}
 
   private sprint(who: number, at: number) {
@@ -59,11 +71,11 @@ class DashScene implements Scene {
   private begin(who: number, at: number, flit = false) {
     let run = this.runs.get(who);
     if (!run) {
-      const streak = new THREE.Group();
-      streak.add(ribbon(0.3, COLORS.teals[2], 1), ribbon(0.17, COLORS.golds[3], 2));
-      this.group.add(streak);
-      this.runs.set(who, run = { flit, at, from: null, streak });
+      const air = this.spare.pop() ?? new Ether('gust', 1);
+      this.group.add(air.mesh);
+      this.runs.set(who, run = { flit, at, from: null, air, seed: 0 });
     }
+    run.seed = Math.random() * 50;
     run.at = at; run.from = null; run.flit = flit;
   }
 
@@ -74,15 +86,15 @@ class DashScene implements Scene {
     this.sprinting(now, elapsedMs);
     for (const [id, run] of this.runs) {
       const person = people.get(id), ms = now - run.at, over = Math.max(0, ms - LASTS) / LOOKS.fade;
-      if (!person || over >= 1) { this.group.remove(run.streak); for (const mesh of run.streak.children as THREE.Mesh<THREE.ShapeGeometry, THREE.Material>[]) { mesh.geometry.dispose(); mesh.material.dispose(); } this.runs.delete(id); continue; }
-      run.streak.visible = ms >= 0;
+      if (!person || over >= 1) { run.air.mesh.visible = false; this.spare.push(run.air); this.runs.delete(id); continue; }
+      run.air.mesh.visible = false;
       if (ms < 0) continue;
       const { x, z } = person.shown;
       // Others are seen a moment late, but their blows at once. One that came out of this dash is already on its way, so they don't dive anymore.
-      if (!run.from) { run.from = { x, z }; const swing = id === you ? null : fightOf(this.game).swings.get(id); if (!swing || beganAt(swing) < run.at - LATER) gaits.get(id)?.dash(); }
-      const dx = x - run.from.x, dz = z - run.from.z, far = Math.min(LOOKS.longest, Math.hypot(dx, dz)) * (1 - over);
-      run.streak.visible = far > 0.1 && !run.flit; for (const mesh of run.streak.children as THREE.Mesh<THREE.ShapeGeometry, THREE.Material>[]) mesh.material.opacity = shareOf(id);
-      run.streak.position.set(x, 0.5, z); run.streak.rotation.y = Math.atan2(dx, dz); run.streak.scale.set((1 - over * 0.6) * LOOKS.wide, 1, far);
+      if (!run.from) { run.from = new THREE.Vector3(x, 0.45, z); const swing = id === you ? null : fightOf(this.game).swings.get(id); if (!swing || beganAt(swing) < run.at - LATER) gaits.get(id)?.dash(); }
+      const far = Math.hypot(x - run.from.x, z - run.from.z);
+      // Each part of it tears and fades by how long ago they came through there, and after the dash all of it does so quickly.
+      if (!run.flit && far > 0.1) run.air.show(run.from, this.here.set(x + (x - run.from.x) / far * AHEAD, 0.45, z + (z - run.from.z) / far * AHEAD), 0.95 * LOOKS.wide, this.eye, { much: (1 - over) * shareOf(id), seed: run.seed, now, on: far, speed: Math.max(0.5, far / Math.min(ms, LASTS) * 1000) * (1 - 0.5 * over) * AGES / GUST_LASTS, ...AIR });
       if (gaits.has(id)) continue;
       const k = Math.min(1, ms / 40) * (1 - over), was = person.pose;
       person.pose = {

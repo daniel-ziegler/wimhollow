@@ -100,7 +100,7 @@ const figure: Ability = {
   },
   again(adventure, player, { at, dir }, piece) {
     const sent = sentBy(adventure, player), to = sent && at && whereSeen(sent, adventure.now, at);
-    if (!sent?.switches || !to || weaponOf(wornBy(adventure, player)) !== 'nightglass_daggers' || isAway(adventure, player) || adventure.land.cavesOf.has(player) || !adventure.land.on(sent.story).canWalk(to.x, to.z)) { if (sent) tell(adventure, { ...moved(sent, adventure.now, player.id), refused: true }, player); else tell(adventure, { t: 'fades', by: player.id }, player); return; }
+    if (!sent?.switches || !to || weaponOf(wornBy(adventure, player)) !== 'nightglass_daggers' || isAway(adventure, player) || adventure.land.caveBetween(player, to, player) || !adventure.land.on(sent.story).canWalk(to.x, to.z)) { if (sent) tell(adventure, { ...moved(sent, adventure.now, player.id), refused: true }, player); else tell(adventure, { t: 'fades', by: player.id }, player); return; }
     adventure.mayJump(player, { ...to, story: sent.story ?? 0 }, from => {
       const now = sentBy(adventure, player); if (!now || now !== sent) return;
       const next = switched(sent, from, adventure.now + SPINS), then = strength.get(sent)!; send(adventure, player, next); strength.set(next, then);

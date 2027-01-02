@@ -14,7 +14,7 @@ import { fightOf, msOf, whenOf, type Swing } from '../../fight';
 import type { Game } from '../../game';
 import { Ribbon } from '../../pack/vine';
 import { tuned } from '../../tune';
-import { DEEP_LIGHT, Ether, WAKE_LASTS } from '../ether';
+import { DEEP_LIGHT, Ether, GUST_LASTS, WAKE_LASTS } from '../ether';
 import { GREAT_LONG, greatArrow, willowArrow } from '../gear/worn';
 import { Batch } from '../ink';
 import { yours } from '../mountain/ground';
@@ -195,8 +195,15 @@ function live(game: Game): Scene {
   };
 
   /** The heavy arrow. It never comes down: at the end of its way it slows down and fades, and its trail with it. */
-  const wakes = new Map<SeenArrow, Ether>(), idle: Record<'wake' | 'torrent' | 'comet', Ether[]> = { wake: [], torrent: [], comet: [] }, lightOf = (a: SeenArrow) => (a.right ? 'torrent' : a.last ? 'comet' : 'wake');
+  const wakes = new Map<SeenArrow, Ether>(), idle: Record<'wake' | 'torrent' | 'comet' | 'gust', Ether[]> = { wake: [], torrent: [], comet: [], gust: [] }, lightOf = (a: SeenArrow) => (!a.great ? 'gust' : a.right ? 'torrent' : a.last ? 'comet' : 'wake');
   const turned = new THREE.Quaternion(), ghosts: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = []; let seen = 0;
+  /** The air that a long shot tears open. It lies where the arrow went, along the same curve, and comes apart after it. */
+  const seeds = new WeakMap<SeenArrow, number>();
+  const tears = (a: SeenArrow, look: Look, wide: number, now: number, ends = a.far) => {
+    const gone = (now - a.at) / 1000 * speedOf(a), all = Math.max(a.far, BOW.reach), bend = a.heavy ? 0 : (HIGH + DEEP + RISE * 0.5 * all) * (ends / all) ** 2 / 4;
+    let wake = wakes.get(a); if (!wake) { wakes.set(a, wake = idle.gust.pop() ?? new Ether('gust')); if (!wake.mesh.parent) group.add(wake.mesh); }
+    wake.show(tip(a, 0), tip(a, ends), wide * 1.35, EYE, { much: gone - ends < speedOf(a) * GUST_LASTS ? 1 : 0, seed: seeds.get(a) ?? seeds.set(a, Math.random() * 900).get(a)!, now, on: gone, speed: speedOf(a), bend, glow: TRAILS[look][1]!, core: TRAILS[look][2]! });
+  };
   const flies = (a: SeenArrow, look: Look, far: number, now: number, own: typeof ARROWS.willow_bow) => {
     const k = a.down ? clamp((now - a.down) / FADES) : 0, stopped = a.down > 0 && game.land.stopsShot(a.x + Math.sin(a.dir) * (a.far + 0.15), a.z + Math.cos(a.dir) * (a.far + 0.15), 0.06, a.great), on = far + (stopped ? 0 : DRIFTS * (1 - (1 - k) ** 2)), strong = a.great && a.right, more = strong ? STRONG : a.great && a.last ? FINALE : null, size = 1 + (own.bigSize * (more?.size ?? 1) - 1) * clamp(far / 1.2), at = tip(a, on), way = along(a, on), start = Math.max(0, on - own.bigLong * (1 - 0.75 * k));
     let mesh = ghosts[seen++]; if (!mesh) { mesh = new THREE.Mesh(solid.shape, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true })); mesh.renderOrder = 10; group.add(mesh); ghosts.push(mesh); }
@@ -208,6 +215,7 @@ function live(game: Game): Scene {
       const gone = (now - a.at) / 1000 * speedOf(a) ;
       wake.show(tip(a, 0), tip(a, a.far + (stopped ? 0 : DRIFTS)), more?.wide ?? own.bigWide, EYE, { much: 1, seed: Math.abs(a.at % 977), now, on: gone, speed: speedOf(a), ...(strong && { glow: DEEP_LIGHT }), ...(look !== 'birch' && { glow: TRAILS[look][1]!, core: TRAILS[look][2]! }) });
     }
+    else if (look !== 'rose') tears(a, look, own.bigWide, now, a.far + (stopped ? 0 : DRIFTS));
     else if (on > 0.05) lineOf(look)?.ribbon.show(q => tip(a, start + (on - start) * q), 0, 1, q => own.bigWide * q * (1 - k) ** 1.3, EYE);
   };
 
@@ -295,14 +303,15 @@ function live(game: Game): Scene {
           }
         }
         const far = flown(a, now);
-        if (!a.down && far >= (a.meets?.far ?? a.far)) { a.came = { at: tip(a, far), way: along(a, far) }; a.down = now; a.until = now + (a.great ? WAKE_LASTS * 1000 : a.heavy ? FADES : a.lies); if (!a.stuck && !a.heavy) fight.note({ t: 'bow', does: 'stick', by: a.by, x: a.came.at.x, z: a.came.at.z, dir: a.dir, n: 1 }); }
+        if (!a.down && far >= (a.meets?.far ?? a.far)) { a.came = { at: tip(a, far), way: along(a, far) }; a.down = now; a.until = now + (a.great ? WAKE_LASTS * 1000 : a.heavy ? GUST_LASTS * 1000 : a.lies); if (!a.stuck && !a.heavy) fight.note({ t: 'bow', does: 'stick', by: a.by, x: a.came.at.x, z: a.came.at.z, dir: a.dir, n: 1 }); }
         if (a.heavy) { flies(a, look, far, now, own); continue; }
         const at = rests(a, now), gone = a.until ? clamp((a.until - now) / GOES) : 1;
         // On the string it is as thin as it is there, and grows a little as it gets going.
         if (!a.down) { const k = clamp(far / 1.2); put(look, at, along(a, far), 1 + (size - 1) * k, 1 + (thick - 1) * k, k); }
         // The trail catches up with it once it came down.
         const since = a.down ? (now - a.down) / 150 : 0, long = a.ray ? own.bigLong : own.long;
-        if (since < 1 && far > 0.05) { const line = lineOf(look), start = Math.max(0, far - long * (1 - since)), wide = a.ray ? own.bigWide : own.wide; line?.ribbon.show(k => tip(a, start + (far - start) * k), 0, 1, k => wide * k * (1 - since * 0.6), EYE); }
+        if (a.ray && look !== 'rose') tears(a, look, own.bigWide, now, a.meets?.far ?? a.far);
+        else if (since < 1 && far > 0.05) { const line = lineOf(look), start = Math.max(0, far - long * (1 - since)), wide = a.ray ? own.bigWide : own.wide; line?.ribbon.show(k => tip(a, start + (far - start) * k), 0, 1, k => wide * k * (1 - since * 0.6), EYE); }
         if (a.down) {
           // It shivers when it goes in, and stands there leaning. In somebody, or up in a tree, it keeps the way it flew.
           const age = now - a.down, k = clamp(age / SETTLES), shiver = Math.sin(age / 16) * 0.3 * Math.exp(-age / 130), tilt = (a.fell ? 0.5 : 1 - 0.22 * clamp(age / 90)) + shiver * 0.4, way = new THREE.Vector3(Math.sin(a.dir + shiver) * Math.sin(tilt), -Math.cos(tilt), Math.cos(a.dir + shiver) * Math.sin(tilt));

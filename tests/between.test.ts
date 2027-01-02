@@ -166,7 +166,7 @@ it('every whole board to try has room for its pieces, and all of its patches wor
   try {
     for (const id of SEWN_IDS) {
       // Only there can a weapon have two elements.
-      VERBS.on = id.startsWith('verbs_') || id.startsWith('bolts_') || id.startsWith('clones_');
+      VERBS.on = id.startsWith('verbs_') || id.startsWith('bolts_') || id.startsWith('clones_') || id.startsWith('rings_');
       const laid = sewnBoard(id);
       // Its sword is of rose quartz, which no board says by itself.
       const board = id === 'rose_four' ? { ...laid, pieces: laid.pieces.map(p => (wornIn(p.item) === 'weapon' ? { ...p, rose: true as const } : p)) } : laid, { arrows, areas, chains: links, guards, clings, healths, currents } = work(board);

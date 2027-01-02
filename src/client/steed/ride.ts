@@ -27,7 +27,7 @@ export class Spring { v = 0; constructor(public x: number, readonly firm: number
 /** Lower ones it just steps over. At a run it leaps over the others. */
 const STEP = 0.36;
 /** Whether there is nothing here that it would have to leap over. */
-const plain = (land: Game['land'], x: number, z: number) => { if (land.isFree(x, z)) return true; if (!passable(land, x, z)) return false; const { low, beds } = around(land, x, z); return !beds.length && low.every(s => s.high <= STEP); };
+const plain = (land: Game['land'], x: number, z: number) => { if (!passable(land, x, z)) return false; if (land.isFree(x, z)) return true; const { low, beds } = around(land, x, z); return !beds.length && low.every(s => s.high <= STEP); };
 /** Leaps, in tiles and seconds. rocks, beds: how much of those it clears at most in one, so a whole row of planters. grazes: whoever passes this far from the middle of a planter and has room beside it goes around it, such as along a row. slowest: over planters it takes no longer, also from a stand, and no less than `quickest`. tucks: how far it pulls its legs up. */
 const OVER = { rocks: 3, beds: 7.5, grazes: 0.52, slowest: 0.95, quickest: 0.6, tucks: 0.15 } as const;
 /** The long one over to the mountain, which is a part of its land and not of the rivers'. */

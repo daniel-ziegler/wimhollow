@@ -108,9 +108,9 @@ export class ElementBodies {
       if (!one.seen) this.moves(one, 0, one.part, 0, elapsedMs); one.seen = false;
       if (one.there < 0.02) { this.ones.delete(id); continue; }
       if (n >= MOST) continue;
-      const { at, part, of } = one, jump = 1 + PACE.jumps * Math.max(0, 1 - (now - one.came) / PACE.settles), clear = one.there * at.much, wide = at.wide, high = of === 0 ? at.tall * (0.8 + 1.6 * part) * (0.7 + 0.3 * one.there) * jump * (1 + 0.15 * one.wind) : at.tall * (1.45 + 1.05 * part);
+      const { at, part, of } = one, jump = 1 + PACE.jumps * Math.max(0, 1 - (now - one.came) / PACE.settles), clear = one.there * at.much, wide = at.wide, high = of === 0 ? at.tall * (0.85 + 0.75 * part) * (0.7 + 0.3 * one.there) * jump * (1 + 0.05 * one.wind) : at.tall * (1.3 + 0.6 * part);
       const set = (to: { mesh: THREE.InstancedMesh; how: THREE.InstancedBufferAttribute; also: THREE.InstancedBufferAttribute }, sx: number, sy: number, y: number) => { to.mesh.setMatrixAt(n, AT.makeScale(sx, sy, sx).setPosition(at.x, at.y + y, at.z)); to.how.setXYZW(n, of, part, clear, id % 13); };
-      set(this.behind, 1, of === 2 ? 0 : high, 0); this.behind.also.setXYZW(n, one.beat, one.wind, of === 0 ? wide * (1.1 + 0.55 * part) : wide * (1.9 + 1.1 * part), wide * (0.5 + 0.12 * Math.min(3, wide)));
+      set(this.behind, 1, of === 2 ? 0 : high, 0); this.behind.also.setXYZW(n, one.beat, one.wind, of === 0 ? wide * (1.05 + 0.7 * part) : wide * (1.9 + 1.1 * part), wide * (0.5 + 0.12 * Math.min(3, wide)));
       const reach = wide * (of === 2 ? 1.3 + 0.55 * part : 1.7 + 0.9 * part) * jump; set(this.ground, reach, 1, 0.045); this.ground.also.setXYZW(n, one.beat, one.wind, 0, 0);
       n++;
     }
