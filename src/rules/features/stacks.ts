@@ -47,7 +47,7 @@ export type StacksNews =
   | { t: 'heal'; by: number; at: Mark; to: number[] };
 
 /** by: who put on the last one. fed: until when each person's own hits keep it up, for what burns, because everyone burns it with their own fire. built: the damage of all hits since the first one. */
-interface Stack { many: number; until: number; by: Player; fed: Map<Player, number>; bite: number; built: number; /** Only for element-verbs.ts. since: when it began. blown: how many levels Wind has added, and when the last one came or went. caught: when it last went over to others. */ since: number; blown: number; rose: number; caught: number; /** Only for FLASH: the Glow that came on top of a full enemy, the harm of the hits that brought it, and when it last went off. */ over: number; gained: number; flashed: number }
+interface Stack { many: number; until: number; by: Player; fed: Map<Player, number>; bite: number; built: number; /** Only for element-verbs.ts. blown: 1 once a gust has made it stronger. rose: when the last gust did. caught: when it last went over to others. */ blown: 0 | 1; rose: number; caught: number; /** Only for FLASH: the Glow that came on top of a full enemy, the harm of the hits that brought it, and when it last went off. */ over: number; gained: number; flashed: number }
 interface World { /** When Wind last went off on somebody. */ gusts: WeakMap<Enemy, number>; on: Map<Enemy, Map<Element, Stack>>; told: string; /** Stacks that belong to one person each. */ marks: Map<Player, Marks> }
 /** at: when they last hit it. */
 interface Own { many: number; most: number; until: number; at: number }
@@ -71,9 +71,9 @@ const bendsOf = (adventure: Adventure, player: Player): readonly Bend[] => build
 /** How many stacks of an element an enemy has. */
 export const stacksOn = (adventure: Adventure, who: Enemy, element: Element): number => worldOf(adventure).on.get(who)?.get(element)?.many ?? Math.max(0, ...[...worldOf(adventure).marks.values()].map(m => (m.of === element ? m.on.get(who)?.many ?? 0 : 0)));
 
-/** How strong an element has become on somebody, from 1 on (element-verbs.ts). */
-const levelOf = (adventure: Adventure, s: Stack) => 1 + Math.min(HEAT.own, Math.floor((adventure.now - s.since) / HEAT.grows)) + s.blown;
-const fresh = (adventure: Adventure, by: Player): Stack => ({ many: 0, until: 0, by, fed: new Map(), bite: adventure.now + BITE, built: 0, since: adventure.now, blown: 0, rose: adventure.now, caught: adventure.now, over: 0, gained: 0, flashed: -Infinity });
+/** 2 for whatever a gust has just made stronger, and otherwise 1 (element-verbs.ts). */
+const levelOf = (s: Stack) => 1 + s.blown;
+const fresh = (adventure: Adventure, by: Player): Stack => ({ many: 0, until: 0, by, fed: new Map(), bite: adventure.now + BITE, built: 0, blown: 0, rose: adventure.now, caught: adventure.now, over: 0, gained: 0, flashed: -Infinity });
 /** Puts stacks on somebody that come from another one and not from a hit. */
 function handOn(adventure: Adventure, element: Element, from: Stack, who: Enemy, many: number, most: number) {
   const { on } = worldOf(adventure), { now } = adventure, all = on.get(who) ?? on.set(who, new Map()).get(who)!, s = all.get(element) ?? fresh(adventure, from.by);
@@ -83,14 +83,14 @@ function handOn(adventure: Adventure, element: Element, from: Stack, who: Enemy,
 }
 /** So little that it counts as none, and is still there. */
 const SPENT = 0.001;
-/** Wind goes off on everyone who is full of it: it hits all around, and every other element there gets a level stronger and lasts again. */
+/** Wind goes off on everyone who is full of it: it hits all around, and every other element there gets stronger for a while and lasts again. */
 function gust(adventure: Adventure, player: Player, hits: readonly { who: Enemy }[]) {
   const { on, gusts } = worldOf(adventure), { now } = adventure, at: Extract<StacksNews, { t: 'gust' }>['at'] = [], blows: { who: Enemy; damage: number; reach: number }[] = [];
   for (const who of new Set(hits.map(h => h.who))) {
     const all = on.get(who), s = all?.get('wind'), rules = s && rulesFor('wind', bendsOf(adventure, s.by)), own = rules?.hold.gusts;
     if (!all || !s || !own || s.many < rules.most || now < (gusts.get(who) ?? -Infinity) + own.apart) continue;
     gusts.set(who, now);
-    const raised = [...all].filter(([of]) => of !== 'wind').map(([of, o]): [Element, number] => { o.blown++; o.rose = now; o.until = now + ELEMENTALS[of].lasts; for (const by of o.fed.keys()) o.fed.set(by, o.until); return [of, levelOf(adventure, o)]; });
+    const raised = [...all].filter(([of]) => of !== 'wind').map(([of, o]): [Element, number] => { o.blown = 1; o.rose = now; o.until = now + ELEMENTALS[of].lasts; for (const by of o.fed.keys()) o.fed.set(by, o.until); return [of, levelOf(o)]; });
     at.push({ at: markOf(who), reach: own.reach, raised }); blows.push({ who, damage: s.built * own.blows, reach: own.reach });
     // It counts from the start again, but stays on them, so that what Wind does all the time never stops because it went off.
     s.many = SPENT; s.built = 0; s.until = now + ELEMENTALS.wind.lasts;
@@ -124,7 +124,7 @@ function goesOver(adventure: Adventure, who: Enemy, all: ReadonlyMap<Element, St
   const fire = all.get('fire'), wind = all.get('wind'), over = (of: Element, s: Stack, to: Enemy[]) => { if (to.length) tell(adventure, { t: 'over', by: s.by.id, of, from: markOf(who), to: to.map(markOf) }); };
   if (fire && now < fire.until) {
     const { most } = rulesFor('fire', bendsOf(adventure, fire.by));
-    if (fell) { const to = others(HEAT.leaps).slice(0, HEAT.to); for (const o of to) { const s = handOn(adventure, 'fire', fire, o, Math.min(fire.many, HEAT.least), most); if (fire.blown > s.blown) { s.blown = fire.blown; s.rose = now; } s.since = Math.min(s.since, fire.since); } over('fire', fire, to); }
+    if (fell) { const to = others(HEAT.leaps).slice(0, HEAT.to); for (const o of to) { const s = handOn(adventure, 'fire', fire, o, Math.min(fire.many, HEAT.least), most); if (fire.blown > s.blown) { s.blown = fire.blown; s.rose = now; } } over('fire', fire, to); }
     else if (fire.many >= most && now >= fire.caught + HEAT.every) {
       fire.caught = now;
       const to = others(HEAT.catches).filter(o => (worldOf(adventure).on.get(o)?.get('fire')?.many ?? 0) < HEAT.least);
@@ -140,7 +140,7 @@ function goesOver(adventure: Adventure, who: Enemy, all: ReadonlyMap<Element, St
 /** What an element's stacks do on this enemy right now, with the patches of whoever put them on, and with what the other elements there add. */
 function holdOn(adventure: Adventure, all: ReadonlyMap<Element, Stack>, element: Element, rules: Rules): Hold {
   let { hold } = rules;
-  if (VERBS.on) { const s = all.get(element)!; return hold.burns ? { ...hold, burns: { rate: hold.burns.rate * heatOf(levelOf(adventure, s)) } } : hold; }
+  if (VERBS.on) { const s = all.get(element)!; return hold.burns ? { ...hold, burns: { rate: hold.burns.rate * heatOf(levelOf(s)) } } : hold; }
   for (const mix of MIXES) {
     const other = mix.on === element ? all.get(mix.by) : undefined;
     if (other) hold = bent(hold, mix.more, mix.plus, mixed(all.get(element)!.many, other.many) * Math.max(rules.mixes, rulesFor(mix.by, bendsOf(adventure, other.by)).mixes));
@@ -210,6 +210,8 @@ const burnOf = (adventure: Adventure, all: Map<Element, Stack>, element: Element
 
 /** What a hit with these elements does to everyone it hit. For a weapon this happens by itself. Anything else that hits, such as a dash, a burst or a throw, calls it. finisher: whether it was the last blow of a combo. */
 export function soak(adventure: Adventure, player: Player, elements: readonly Element[], hits: readonly { who: Enemy; damage: number }[], finisher = false, /** So many stacks for each hit. */ might = 1, /** What comes on top from a pendant, see release.ts. */ lent?: SlotBuild['lent'], /** Elements of which these hits put nothing on, but they use the stacks that are there: the earlier blows of a weapon whose element is only on its Finisher. */ uses: readonly Element[] = []) {
+  // Every hit fills them by one there, however large the patch is, so that people can count along.
+  if (VERBS.on) might = Math.min(1, might);
   if (lent && !elements.includes(lent.element)) elements = [...elements, lent.element];
   if (!elements.length && !uses.length) return;
   const { on } = worldOf(adventure), { now } = adventure, bends = bendsOf(adventure, player), lit: { at: Mark; reach: number; many: number }[] = [], strikes: { path: Enemy[]; many: number; damage: number; burst: NonNullable<Hold['bursts']> }[] = [], flared: { at: Mark; many: number; of: Element }[] = [], marked: Element[] = [];
@@ -302,7 +304,9 @@ export const stacks: Feature = {
       let slow = 1;
       for (const { element, s, hold: { burns, slows } } of doesOn(adventure, who)) {
         if (slows) slow -= slows.part * s.many;
-        if (burns && now >= s.bite) { s.bite = now + BITE; for (const { by, rate } of burnOf(adventure, all, element, s)) hurt(adventure, by, who, rate * s.many * BITE / 1000, element); }
+        // A faster fire bites more often, each time as hard as before.
+        const every = VERBS.on ? BITE / heatOf(levelOf(s)) : BITE;
+        if (burns && now >= s.bite) { s.bite = now + every; for (const { by, rate } of burnOf(adventure, all, element, s)) hurt(adventure, by, who, rate * s.many * every / 1000, element); }
       }
       // Stacks of whoever fell stay until here, so that what a defeat sets off can still ask for them.
       const gone = isGone(adventure, who);
@@ -310,7 +314,7 @@ export const stacks: Feature = {
       // A strong one minds it less, as with a stun.
       if ('kind' in who) { who.slowed = free ? 1 : Math.max(SLOWEST, slow); who.heavy = heavy(powerOf(who.kind, who.rank).dazed); } else if (who.mind) who.mind.slowed = heavy(1);
       if (VERBS.on) {
-        for (const s of all.values()) if (s.blown && now >= s.rose + HEAT.stays) { s.blown--; s.rose += HEAT.cools; }
+        for (const s of all.values()) if (s.blown && now >= s.rose + HEAT.stays) s.blown = 0;
         if (all.size) goesOver(adventure, who, all, gone);
       }
       if (gone || !all.size) world.on.delete(who);
@@ -319,8 +323,8 @@ export const stacks: Feature = {
     if (told !== world.told) { world.told = told; const who = hitters?.length === 1 ? hitters[0] : undefined; if (who) afterMeeting(adventure, who, () => tell(adventure, news)); else tell(adventure, news); }
   },
 };
-const levelled = (adventure: Adventure, s: Stack, of: Element): [level?: number] => (FLASH.on && of === 'radiance' ? [1 + Math.min(FLASH.every - 1, Math.floor(s.over + 0.001))] : VERBS.on ? [levelOf(adventure, s)] : []);
+const levelled = (s: Stack, of: Element): [level?: number] => (FLASH.on && of === 'radiance' ? [1 + Math.min(FLASH.every - 1, Math.floor(s.over + 0.001))] : VERBS.on ? [levelOf(s)] : []);
 function seen(adventure: Adventure): Extract<StacksNews, { t: 'on' }> {
   const { now } = adventure, all = [...worldOf(adventure).on].filter(([who]) => !isGone(adventure, who));
-  return { t: 'on', on: all.map(([who, own]) => ({ at: markOf(who), has: [...own].filter(([, s]) => s.many > SPENT).map(([e, s]): Seen => [e, Math.ceil(s.many - 0.001), Math.round(s.until - now), rulesFor(e, bendsOf(adventure, s.by)).most, ...levelled(adventure, s, e)]) })) };
+  return { t: 'on', on: all.map(([who, own]) => ({ at: markOf(who), has: [...own].filter(([, s]) => s.many > SPENT).map(([e, s]): Seen => [e, Math.ceil(s.many - 0.001), Math.round(s.until - now), rulesFor(e, bendsOf(adventure, s.by)).most, ...levelled(s, e)]) })) };
 }
